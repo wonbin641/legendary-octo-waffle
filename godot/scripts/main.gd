@@ -79,6 +79,7 @@ func _ready() -> void:
 	game.banner = banner; game.feed = feed; game.on_result = _on_result; game.on_down = _on_down
 	game.on_reward = func(id: String) -> void: reward.start(id, hud.size)
 	game.on_spoils = func(list: Array, rank: String, diff: String) -> void: reward.start_spoils(list, rank, diff, hud.size)
+	game.on_card = _card_cut
 	enemies.on_bite = game.bitten; enemies.on_poison = game.poison; enemies.on_stun = game.stun; enemies.banner = banner; game.hint = hint
 	game.on_flash = func(a: float, from: Vector3) -> void: hudd.hurt(a, from)
 	game.on_pay = func(n: int) -> void: if look_mode != "touch": hudd.money_pop(n)
@@ -474,6 +475,8 @@ func enter_play(intro := false) -> void:
 	if world.ship != null: world.ship.on_cut = _boss_cut
 	if intro and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null:   # (the toy room has its own way in: you come down under a parachute; stage 6 begins where you stand)
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_intro(game.stage, _go_play)
+	elif intro and (world.road != null or (world.altar != null and game.rm == null)):   # (6-A, and 6-B alone: a look over the place first)
+		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_tour(game.stage, cut.road_shots() if world.road != null else cut.caldera_shots(), _go_play)
 	else: _go_play()
 
 ## the fight starts (after the opening scene, or at once)
@@ -490,6 +493,19 @@ func _boss_cut(D: Dictionary, e: Enemies.Foe, done: Callable) -> void:
 
 func _back_to_play() -> void:
 	_set_state("playing"); player.invuln = maxf(player.invuln, 1.0); request_lock()
+
+## stage 6: a lord waking (Game.boss_card): a short look at him from between you and him, his name big, the fight holding still
+## meanwhile. The look comes from your side of him, nearer your eyes till nothing stands between (nor round the camera)
+func _card_cut(title: String, col: Color, at: Vector3, h: float) -> void:
+	if state != "playing": return
+	var eye := cam.global_position; var mid := at + Vector3(0, h * 0.6, 0)
+	var d := Vector3(eye.x - at.x, 0.0, eye.z - at.z); d = d.normalized() if d.length() > 0.1 else Vector3(0, 0, 1)
+	var from := mid + d * (4.5 + h * 1.6) + Vector3(0, 0.8 + h * 0.2, 0)
+	for i in 8:
+		if Phys.line_of_sight(from, mid) and Phys.collide_at(from.x, from.y - 0.4, from.z, 0.35, 0.8) == null: break
+		from = from.lerp(eye, 0.3)
+	_set_state("cutscene"); player.jet_end(); cut.touch = look_mode == "touch"
+	cut.start_card(title, col, mid, from, _back_to_play)
 
 func _on_result(kind: String) -> void:
 	if kind == "clear" and state == "playing" and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null:   # out by helicopter (the lab's door, the ship's airlock), then the result
@@ -737,7 +753,7 @@ func _cut_step(dt: float) -> void:
 ## follow (waiting to come back, under the bed, enemies about you, your shots and hurts, the last 30 seconds of the clock)
 var _near_t := 0.0; var _near := 0
 func music_ctx(dt: float) -> Dictionary:
-	if game.rm != null and (state == "playing" or state == "paused" or state == "down"):   # stage 6's team battles: their own music
+	if game.rm != null and (state == "playing" or state == "paused" or state == "down" or state == "cutscene"):   # stage 6's team battles: their own music (on through 6-A's look over the road and its lords' names)
 		var rc: Dictionary = game.rm.music(); rc.paused = state == "paused"
 		if game.ended: rc.what = ""
 		return rc

@@ -1,12 +1,14 @@
 class_name Codex
 extends RefCounted
 ## The two books (src/08g_codex.js): every gun's numbers (rate, damage, DPS and DPS with the reload, magazine, reload, range, speed,
-## the parts fitted), and every enemy of the eight stages (health, speed, arms, damage, traits, skills, pay). Numbers are read from the
-## tables the game runs on; the words are the browser game's. An enemy's card opens once a stage it is in has been cleared.
+## the parts fitted), and every enemy of the stages (health, speed, arms, damage, traits, skills, pay). Numbers are read from the
+## tables the game runs on; the words are the browser game's, and for the stages it has not got (5, 6-1, 6-A, 6-B) this one's (6-A's
+## demons are the party's foes: they pay the whole party shards, not you money). An enemy's card opens once a stage it is in has been
+## cleared.
 
-const CHIPS := [["all", "전체"], ["1", "1"], ["1-1", "1-1"], ["1-2", "1-2"], ["2", "2"], ["3", "3"], ["3-1", "3-1"], ["3-2", "3-2"], ["4-1", "4-1"], ["4-2", "4-2"], ["4-3", "4-3"]]
+const CHIPS := [["all", "전체"], ["1", "1"], ["1-1", "1-1"], ["1-2", "1-2"], ["2", "2"], ["3", "3"], ["3-1", "3-1"], ["3-2", "3-2"], ["4-1", "4-1"], ["4-2", "4-2"], ["4-3", "4-3"], ["5", "5"], ["6-1", "6-1"], ["6-A", "6-A"], ["6-B", "6-B"]]
 const INFO_GUN := "DPS는 탄창을 쏘는 동안의 초당 데미지, 재장전 포함은 탄창 하나를 쏘고 다시 넣기까지 평균입니다. 막대는 무기끼리 비교한 값입니다."
-const INFO_FOE := "동물 데미지는 절반으로 줄어든 실제 값입니다 (보스 고릴라와 졸개는 그대로). 탈것 위에서는 동물의 공격을 탈것이 대신 맞습니다. 처치 보상은 기본값이고, 머리로 잡으면 1.5배, 이미 깬 스테이지는 0원입니다."
+const INFO_FOE := "동물 데미지는 절반으로 줄어든 실제 값입니다 (보스 고릴라와 졸개는 그대로). 탈것 위에서는 동물의 공격을 탈것이 대신 맞습니다. 처치 보상은 기본값이고, 머리로 잡으면 1.5배, 이미 깬 스테이지는 0원입니다. 6-A는 일반 난이도에서 네 종족 파티가 받는 수치이고, 처치하면 돈 대신 파티 모두에게 마력 파편을 줍니다. 6-B의 화상은 꺼질 때까지 0.5초마다 탑니다 (초당 8, 최대 6초, 냉각 수조에 들어가면 꺼짐)."
 
 ## a whole number with thousands commas (toLocaleString)
 static func n(x: float) -> String: return Store.won(roundi(x)).trim_suffix("원")
@@ -89,6 +91,19 @@ static func foes() -> Array:
 		var e := {"st": ["4-1"], "name": R[t].name, "hp": n(R[t].hp), "pay": R[t].money}; e.merge(o, true); return e
 	var shot := func(S: Array) -> String: return "한 발 " + num(S[3]) + " · " + (num(S[0]) if S[0] == S[1] else num(S[0]) + "~" + num(S[1])) + "발씩, " + num(S[4]) + "~" + num(S[5]) + "초마다"
 	var BPH: Array = Robots.BPH
+	var TY: Dictionary = ToyFoes.TOYS; var FK: Dictionary = Folk.KINDS; var FD: Dictionary = Fiends.KINDS; var KN: Dictionary = Fiends.KARNOK; var BA: Dictionary = Fiends.BAAL; var IQ: Dictionary = Hellfolk.INQ
+	var pct := func(x: float) -> String: return str(roundi(x * 100.0)) + "%"
+	var span := func(a: Array) -> String: return num(a[0]) + "~" + num(a[1])
+	var HOT := "화상 (초당 " + num(Game.BURN.dps) + ")"   # (6-B: what burns on you, till it goes out or you wade through a quench trough)
+	var SHARD := func(k: int) -> String: return "마력 파편 +" + str(k) + " (파티 모두)"
+	var toy := func(t: String, o: Dictionary) -> Dictionary:
+		var e := {"st": ["5"], "name": TY[t].name, "hp": n(TY[t].hp), "speed": ms(TY[t].speed), "pay": TY[t].money}; e.merge(o, true); return e
+	var elf := func(t: String, o: Dictionary) -> Dictionary:
+		var e := {"st": ["6-1"], "name": FK[t].name, "hp": n(FK[t].hp), "speed": ms(FK[t].speed), "pay": FK[t].money}; e.merge(o, true); return e
+	var fiend := func(t: String, o: Dictionary) -> Dictionary:
+		var e := {"st": ["6-A"], "name": FD[t].name, "hp": n(FD[t].hp), "speed": ms(FD[t].speed) if float(FD[t].speed) > 0.0 else "제자리", "reward": SHARD.call(int(ModeRaid.SHARDS.kill))}; e.merge(o, true); return e
+	var demon := func(t: String, o: Dictionary) -> Dictionary:
+		var e := {"st": ["6-B"], "name": FK[t].name, "hp": n(FK[t].hp), "speed": ms(FK[t].speed), "pay": FK[t].money}; e.merge(o, true); return e
 	return [
 		# stage 1 and 1-1: men with pistols
 		{"st": ["1"], "name": T.name, "hp": n(T.hp), "speed": thug, "arms": "권총", "dmg": "한 발 9 · 1~3발씩 끊어 쏨", "trait": "부두 곳곳에 미리 자리 잡고 있음 · 보거나 총소리를 들으면 공격", "skill": "없음", "pay": 1000},
@@ -131,4 +146,46 @@ static func foes() -> Array:
 		bot.call("gdrone", {"boss": 2, "name": R.gdrone.name, "speed": ms(R.gdrone.speed) + " · 돌진 26 m/s (분노 32)", "arms": "쌍포", "dmg": shot.call(R.gdrone.shot) + " · 돌진 220 + 크게 밀쳐냄", "st": ["4-2"], "trait": "4-2의 보스 · 운전실에 혼자 · 황금 꿀벌 모양 · 운전실 문이 열린 뒤에야 나를 알아챔 (들어가면 문이 잠김) · 경보로 75 m 안의 로봇을 깨움 · 체력 50% 이하에서 분노 · 쓰러지면 메인홀 열쇠를 얻고 4-2 클리어 (보물상자 없음)", "skill": "드론 A 6~8대 소환 (동시에 최대 18대, 소환된 드론도 처치 수에 들어감) · 날갯짓 후 돌진", "pay": int(R.gdrone.money) * 10}),
 		{"st": ["4-3"], "boss": 1, "name": B4.name, "hp": n(B4.hp) + " (3페이즈)", "speed": " → ".join(BPH.map(func(p): return num(p.sp))) + " m/s", "arms": "레이저 · 유도 로켓 · 스파이더 마인", "dmg": "레이저 닿으면 즉사 · 로켓 100 (반경 3 m) · 마인 " + num(R.mine.dmg), "trait": "4-3의 보스 · 메인홀 (들어가면 문이 잠김) · 문이 열린 뒤에야 나를 알아챔 · 체력 1/3마다 껍데기가 벗겨지며 작고 빨라짐 · 처치하면 보물상자",
 			"skill": "레이저 (조준 " + "/".join(BPH.map(func(p): return num(p.charge))) + "초) · 로켓 " + "/".join(BPH.map(func(p): return num(p.rockets))) + "발 · 마인 " + "/".join(BPH.map(func(p): return num(p.mines))) + "개를 자기 아래로 떨굼 · 3페이즈에 해치 " + str(Ship.HATCHES.size()) + "곳에서 드론 32대 출격 (처치 수와 돈에 안 들어가고 보스가 죽으면 사라짐)", "pay": int(R.bdrone.money) * 20},
+		# stage 5: the toys of the children's room (the sweep's hundred; the team modes' toys are these)
+		toy.call("soldier", {"arms": "기관단총 · 저격총", "dmg": "기관단총 한 발 10 · 3~4발씩, 1.4~2.2초마다 · 저격총 한 발 30, 3.5~5초마다", "trait": "42명: 담요 참호와 책상에 20, 책상·2층침대·책장 위 저격수 10, 태엽·RC 자동차 위에 12 (쏘기만 하고 차를 몰지 않으며, 차가 부서지면 내려와 걸어 다님) · 저격수는 60 m까지 봄",
+			"skill": "위장: " + num(ToyFoes.CAMO_AFTER) + "초 동안 가만히 서 있으면 " + num(ToyFoes.CAMO_BLINK) + "초 안 보였다가 " + num(ToyFoes.CAMO_BLINK) + "초 보이기를 되풀이 (그동안 유도 로켓 조준이 안 걸리고 체력 막대도 숨음)"}),
+		toy.call("figure", {"arms": "기관단총 · 펌프 물총 (피규어마다 하나)", "dmg": "기관단총 한 발 6 · 6~9발씩, 34 m 안에서 1.2~1.9초마다 · 물총 6 × 6발, 13 m 안에서 1.6~2.2초마다 (맞으면 7초 동안 젖음)", "trait": "22명 · 책장, 옷장, 2층침대 위층, 블록 다리 같은 높은 곳", "skill": "이단 점프 (벽이 막거나 내가 더 높으면) · 높은 데서 떨어질 때 망토를 펴고 활강"}),
+		toy.call("rc", {"speed": "돌아다닐 때 " + ms(ToyFoes.RC_WANDER) + " · 들이받으러 올 때 최고 " + ms(ToyFoes.RC_TOP), "arms": "차체", "dmg": "들이받기 10~25 (빠를수록 셈) + 밀쳐냄 · 부서지면 배터리 스파크 최대 " + num(ToyFoes.SPARK_DMG) + " (반경 " + num(ToyFoes.SPARK_R) + " m)", "trait": "12대 · 침대 밑과 카펫 · 위에 탄 군인은 따로 세는 장난감이고 체력도 따로",
+			"skill": "가까이에서 보이면 달려와 들이받고, 아니면 쉬지 않고 아무 데로나 달림 (빠를수록 크게 돌고 미끄러짐) · 배터리 나눔: " + num(ToyFoes.SHARE_R) + " m 안의 장난감은 " + num(ToyFoes.SHARE_MUL) + "배 빨리 쏨"}),
+		toy.call("brick", {"arms": "권총", "dmg": "한 발 9 · 2~3발씩, 40 m 안에서 1.2~2.0초마다", "trait": "24명 · 블록 다리 위아래, 카펫의 블록 사이, 장난감 통 곁 · 체력이 1/4 줄 때마다 블록이 하나씩 떨어짐",
+			"skill": "벽을 곧장 타고 오름 (10 m까지) · 떨어진 블록을 주우면 1/4 회복, 맞지 않고 나를 못 보는 채로 5초가 지나면 다 회복 · 9~14초마다 앞에 블록 벽을 쌓음 (체력 60, 방 전체 " + str(ToyFoes.WALL_MAX) + "개까지)"}),
+		# stage 6-1: the elves of the Silverwood border, and the Archmage
+		elf.call("elf_ranger", {"arms": "연발 석궁", "dmg": "볼트 " + num(Folk.BOLT.dmg) + " · 세 발씩, 2.2~3.2초마다 · 튕긴 볼트 " + num(Folk.TRICK.dmg), "trait": "32명 · 엄폐물 뒤에서 쏨 · 46 m까지 봄", "skill": "나를 볼 수 없으면 거울 껍질 은백양 줄기에 튕겨 모퉁이 너머로 쏨 (4~6.5초마다, " + num(Folk.TRICK.warn) + "초 전에 들어가고 나가는 길이 빛줄로 보임)"}),
+		elf.call("elf_blade", {"arms": "쌍검", "dmg": "베기 " + num(Folk.CUT.dmg) + " (" + num(Folk.CUT.reach) + " m)", "trait": "13명 · 웅크려 매복하다 13 m 안에서 내가 보이면 덤빔 (먼 총소리에는 안 나옴)", "skill": "좌우로 대시하며 다가옴 · 길을 막는 것은 뛰어넘음 · 높은 곳(데크, 탑 갤러리)의 나에게 바람 걸음으로 한 번에 뛰어오름 (" + num(Folk.STEP_UP.min) + "~" + num(Folk.STEP_UP.max) + " m)"}),
+		elf.call("elf_sniper", {"arms": "장궁", "dmg": "화살 " + num(Folk.ARROW.dmg), "trait": "9명 · 나뭇가지 위 · 70 m까지 봄", "skill": "활을 당기는 " + num(Folk.ARROW.draw) + "초 동안 빛줄이 나에게 닿음 · 쏜 뒤 " + num(Folk.ARROW.rest) + "초 쉼"}),
+		elf.call("elf_mage", {"arms": "비전 지팡이", "dmg": "빛 구슬 " + num(Folk.ORB.dmg) + " (반경 " + num(Folk.ORB.splash) + " m)", "trait": "6명", "skill": "천천히 따라오는 빛 구슬 (" + num(Folk.ORB.life) + "초 동안, 3.8~4.8초마다) · 8 m 안으로 가면 순간 이동"}),
+		elf.call("archmage", {"boss": 1, "speed": "다가오지 않음 (천문대에서 순간 이동)", "arms": "비전 볼트 · 룬 · 혼천의 광선", "dmg": "볼트 18 × 5갈래 × 2번 · 룬 90 (반경 3 m, 1.4초 뒤) · 광선 " + num(Folk.BEAM.dmg) + " (닿을 때마다)", "trait": "보스 · 탑 꼭대기 천문대의 혼천의 곁 · 처치하면 보물상자 (남은 엘프가 있어도 스테이지 클리어)",
+			"skill": "5초마다 혼천의 둘레로 순간 이동 · 체력 2/3에서 바람검사 둘을 부름 (돈과 처치 수 없음), 바닥 위 0.5 m를 " + num(Folk.BEAM["for"]) + "초 동안 도는 광선 (뛰어넘음) · 1/3부터 일곱 갈래 볼트, 룬 둘, 광선 두 줄, 3초마다 순간 이동", "pay": int(FK.archmage.money) * 20}),
+		# stage 6-A: the demons on the road to the fallen tower (the four peoples' party meets them; they pay in shards)
+		fiend.call("guard", {"arms": "화염 미늘창 · 화염 창", "dmg": "미늘창 " + num(Fiends.HALBERD.dmg) + " (" + num(Fiends.HALBERD.reach) + " m) · " + num(Fiends.SPEAR.near) + "~" + num(Fiends.SPEAR.far) + " m에서 창 " + num(Fiends.SPEAR.dmg), "trait": "15명: 무너진 외성문의 잔해 뒤와 성벽에 12, 사슬 다리 가운데 쉼터에 3 · 파티가 다가오거나 맞으면 깨어남",
+			"skill": "가까우면 미늘창 (" + num(Fiends.HALBERD.cd) + "초마다), 멀면 화염 창을 던짐 (" + span.call(Fiends.SPEAR.cd) + "초마다)"}),
+		fiend.call("sniper", {"speed": "제자리 (기둥 위)", "arms": "저격 창", "dmg": "창 " + num(Fiends.LANCE.dmg) + " + 뒤로 밀려남 (다리 위라면 용암으로 떨어질 수도)", "trait": "4명 · 사슬 다리 양옆 기둥 위 · 90 m까지 봄", "skill": "붉은 조준선을 " + num(Fiends.LANCE.aim) + "초 비춘 뒤 던짐 · " + num(Fiends.LANCE.cd) + "초마다"}),
+		fiend.call("beast", {"arms": "없음", "dmg": "돌진 " + num(Fiends.CHARGE.dmg) + " + 옆으로 크게 내던짐 · 내려찍기 " + num(Fiends.SLAM.dmg) + " (반경 " + num(Fiends.SLAM.r) + " m)", "trait": "정예 · 사슬 다리 동쪽 끝에 1마리", "skill": num(Fiends.CHARGE.warn) + "초 예고 뒤 다리를 따라 돌진 (" + num(Fiends.CHARGE.cd) + "초마다) · 가까우면 내려찍기", "reward": SHARD.call(int(ModeRaid.SHARDS.elite))}),
+		fiend.call("defender", {"speed": "제자리 (계단 위)", "arms": "불 항아리", "dmg": "폭발 " + num(Fiends.LOB.dmg) + " (반경 " + num(Fiends.LOB.r) + " m) + 화상 (초당 " + num(Fiends.LOB.burn) + ", " + num(Fiends.LOB.burn_t) + "초)", "trait": "6명: 탑 나선 계단에 4, 꼭대기 층 난간에 2", "skill": "계단을 오르는 파티를 내려다보며 포물선으로 던짐 (" + span.call(Fiends.LOB.cd) + "초마다)"}),
+		fiend.call("imp", {"arms": "화염 볼트", "dmg": "볼트 " + num(Fiends.BOLT.dmg) + " · " + span.call(Fiends.BOLT.cd) + "초마다", "trait": "작고 빠르게 날아다님 · 바알이 심연의 태양을 충전할 때 " + str(int(BA.imps)) + "마리씩 부름", "skill": "없음", "reward": SHARD.call(int(ModeRaid.SHARDS.imp))}),
+		fiend.call("karnok", {"boss": 2, "hp": n(FD.karnok.hp) + " + 흑요석 보호막 " + n(FD.karnok.shield), "arms": "유황 사슬 투창 · 지옥불 사슬 · 처형 도끼",
+			"dmg": "투창 " + num(KN.jav) + " + 뒤로 밀려남 · 화염 파동 " + num(KN.wave) + " + 화상 · 사슬 회오리 " + num(KN.spin_dmg) + " (반경 " + num(KN.spin_r) + " m) · 처형 도끼 " + num(KN.hook_axe),
+			"trait": "중간보스 · 탑 상층 난간 · 결계 수정 둘(체력 " + n(KN.anchor_hp) + ", 비전과 물리로만 깨짐)이 살아 있는 동안 보호막이 초당 " + num(KN.anchor_regen) + " 참 · 투창을 룬 단검으로 튕겨 내면 " + num(KN.jav_back) + " 고정 피해와 보호막 −" + n(KN.jav_cut),
+			"skill": num(KN.jav_cd) + "초마다 투창 · " + num(KN.wave_cd) + "초마다 계단을 굴러 내려오는 나선 화염 파동 (점프로 넘음) · " + pct.call(KN.phase2) + "에서 계단으로 뛰어내림: 사슬 회오리 (" + num(KN.spin_t) + "초 동안 계단을 따라 돌진), 갈고리 납치 (" + num(KN.hook_wind) + "초 뒤 처형 도끼: 가슴의 영혼 코어에 " + num(KN.hook_cancel) + "을 넣거나 " + num(KN.hook_bomb_r) + " m 안에서 폭탄이 터지면 끊기고 " + num(KN.stagger) + "초 경직)",
+			"reward": SHARD.call(int(ModeRaid.SHARDS.kill)) + " · 남긴 타락한 마력 핵: 파티 모두 비기 100%, 파편 +" + str(int(KN.core_shards))}),
+		fiend.call("baal", {"boss": 1, "hp": n(FD.baal.hp) + " + 화염 방어막 " + n(FD.baal.shield), "speed": ms(FD.baal.speed) + " · 2페이즈에는 " + num(BA.hover) + " m 위에 뜸", "arms": "지옥불 구체 · 혈약 사슬 · 유황 균열 · 마그마 검",
+			"dmg": "부채꼴 " + num(BA.fan_dmg) + " · 균열 " + num(BA.rift_dmg) + " + 화상 · 할퀴기 " + num(BA.claw_dmg) + " · 유성 " + num(BA.meteor_dmg) + " · 흡수 초당 " + num(BA.drain_dps) + " · 태양 " + num(BA.sun_dmg) + " (모두에게) · 화로 초당 " + num(BA.aura_dps) + " · 검기 " + num(BA.wave_dmg),
+			"trait": "보스 · 용암에서 솟은 하늘 제단 (반지름 26 m) · 방어막은 " + num(BA.barrier_wait) + "초 동안 안 맞으면 초당 " + num(BA.barrier_regen) + "씩 다시 참 · " + pct.call(BA.phase2) + ", " + pct.call(BA.phase3) + "에서 다음 페이즈 · " + pct.call(BA.eclipse_at) + "에서 종말의 일식 (" + num(BA.eclipse_t) + "초 동안 영창하고 그동안 모든 공격 " + num(BA.eclipse_mul) + "배, 6 m 안에서 폭탄이 터질 때마다 2.5초 늦춰짐 · 끝까지 가면 실패)",
+			"skill": "1페이즈: 앞 120°에 구체 " + str(int(BA.fan_n)) + "개씩 " + str(int(BA.fan_waves)) + "번, 두 명을 가장자리 말뚝에 묶는 사슬 (체력 " + num(BA.bind_hp) + ", " + num(BA.bind_t) + "초 안에 끊지 못하면 용암으로), 바닥 40%에 균열 (" + num(BA.rift_warn) + "초 예고) · 2페이즈: 석주 셋을 부수고 유성우 " + num(BA.meteor_t) + "초, 영혼 흡수 광선 " + num(BA.drain_t) + "초, " + num(BA.sun_cd) + "초마다 심연의 태양 " + num(BA.sun_t) + "초 (날개 코어 둘(각 " + num(BA.core_hp) + ")을 부수면 추락해 " + num(BA.crash_t) + "초 동안 받는 피해 +50%) · 3페이즈: 제단이 21 m로 줄고 " + num(BA.rage) + "배 빨라짐, " + num(BA.aura_r) + " m 안의 화로 (받는 회복 절반), 3연격 마그마 검기",
+			"reward": SHARD.call(int(ModeRaid.SHARDS.kill)) + " · 토벌 승리 (등급에 따라 소재·명성 주화·전설 룬 유물)"}),
+		# stage 6-B: the demons of the obsidian altar's caldera (you alone, with your guns), and the Inquisitor
+		demon.call("dm_imp", {"arms": "발톱 · 불화살", "dmg": "불화살 " + num(Hellfolk.IMP.dmg) + " · 두 발씩, " + span.call(Hellfolk.IMP.cd) + "초마다", "trait": "8마리 · 날개로 날며 " + span.call(Hellfolk.IMP.ring) + " m 둘레를 맴돎", "skill": "쏘고 나면 " + num(Hellfolk.IMP.hang) + "초 멈춤 · 맞으면 다른 자리로 날아감"}),
+		demon.call("dm_guard", {"arms": "화염 미늘창 · 불창", "dmg": "미늘창 " + num(Hellfolk.HALBERD.dmg) + " + 밀쳐냄 · " + num(Hellfolk.SPEAR.near) + "~" + num(Hellfolk.SPEAR.far) + " m에서 불창 " + num(Hellfolk.SPEAR.dmg) + " + " + HOT, "trait": "11명", "skill": "가까우면 미늘창 (" + num(Hellfolk.HALBERD.cd) + "초마다), 멀면 떨어지며 나는 불창 (" + span.call(Hellfolk.SPEAR.cd) + "초마다)"}),
+		demon.call("dm_adept", {"arms": "지옥불 지팡이", "dmg": "불의 인장 " + num(Hellfolk.SEAL.dmg) + " (반경 " + num(Hellfolk.SEAL.r) + " m) + " + HOT + " · 불씨 " + num(Hellfolk.EMBER.dmg) + " + " + HOT, "trait": "6명", "skill": "발밑에 " + num(Hellfolk.SEAL.fuse) + "초 뒤 터지는 인장 (" + span.call(Hellfolk.SEAL.cd) + "초마다) · 따라오는 불씨 (" + span.call(Hellfolk.EMBER.cd) + "초마다) · 다가가면 불꽃 걸음으로 물러남"}),
+		demon.call("dm_sniper", {"arms": "유황 창", "dmg": "창 " + num(Hellfolk.LANCE.dmg) + " + 밀쳐냄 · " + num(Hellfolk.LANCE.near) + " m 안이면 " + num(Hellfolk.LANCE.quick) + "초 조준에 " + num(Hellfolk.LANCE.near_dmg), "trait": "10명: 회랑에 여섯, 첨탑 전망대에 넷", "skill": "붉은 조준선 " + num(Hellfolk.LANCE.aim) + "초 뒤 던짐 · " + num(Hellfolk.LANCE.rest) + "초 쉼"}),
+		demon.call("dm_warden", {"arms": "갈고리 사슬 · 철퇴", "dmg": "갈고리 " + num(Hellfolk.HOOK.dmg) + " + 끌어당김 · 내려찍기 " + num(Hellfolk.SLAM.dmg) + " (반경 " + num(Hellfolk.SLAM.r) + " m) + 밀쳐냄", "trait": "정예 2 · 판갑: 몸통에 맞은 총알은 " + pct.call(Hellfolk.ARMOUR) + "만 들어감", "skill": num(Hellfolk.HOOK.near) + "~" + num(Hellfolk.HOOK.far) + " m에서 붉은 선 " + num(Hellfolk.HOOK.warn) + "초 뒤 갈고리 (" + span.call(Hellfolk.HOOK.cd) + "초마다) · 가까우면 내려찍기"}),
+		demon.call("inquisitor", {"boss": 1, "arms": "심판의 창 · 낙인 · 화염 부채 · 사슬",
+			"dmg": "창 " + num(IQ.lance) + " + " + HOT + " · 낙인 " + num(IQ.brand) + " (반경 " + num(IQ.brand_r) + " m, " + num(IQ.brand_fuse) + "초 뒤) · 부채 " + num(IQ.fan_dmg) + " × " + str(int(IQ.fan_n)) + "발 × " + str(int(IQ.fan_waves)) + "번 · 사슬 휘두르기 " + num(IQ.sweep_dmg) + " + 밀쳐냄 + " + HOT,
+			"trait": "보스 · 북쪽 회랑에서 내려다보다가 " + num(IQ.rouse) + " m 안으로 다가가거나 맞거나 용암 조석이 오면 깨어남 · 처치하면 보물상자",
+			"skill": "심판의 창 세 발 (각각 붉은 선 " + num(IQ.lance_aim) + "초) · 낙인 셋 · 임프 소환 (" + str(int(IQ.imps[0])) + "마리씩 " + num(IQ.call[0]) + "초마다; 돈과 처치 수 없음) · " + pct.call(IQ.p2) + ": 첨탑과 회랑의 횃대를 오가며 화염 부채 · " + pct.call(IQ.p3) + ": 용암을 불러 올리고 제단으로 내려와 " + num(IQ.rage) + "배 빨라지고, " + num(IQ.sweep_r) + " m 안이면 사슬 휘두르기", "pay": int(FK.inquisitor.money) * 20}),
 	]

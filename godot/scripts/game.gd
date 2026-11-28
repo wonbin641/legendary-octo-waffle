@@ -37,6 +37,7 @@ var banner: Callable = Callable(); var feed: Callable = Callable(); var on_resul
 var on_down: Callable = Callable()   # on_down(kind): you have fallen (not in a team mode): the fight stops there and then
 var on_reward: Callable = Callable()   # on_reward(gun): a boss's chest gave you a gun you did not have: shown big (Reward)
 var on_spoils: Callable = Callable()   # on_spoils(list, rank, diff): 6-A won: what it gave, shown big (Reward)
+var on_card: Callable = Callable()     # on_card(name, colour, at, height): a lord of stage 6 wakes: his name over a look at him (Cut.start_card)
 var spoils: Array = []                 # what the raid just won gave (RaidLoot.grant): the result sheet says it too
 ## what a chest's opening is given to be seen before the stage can end: the new gun's card (Reward.LONG), or the banner saying
 ## you have every gun already
@@ -92,6 +93,8 @@ func _say(c: Callable, a: Array) -> void:
 func say_banner(title: String, sub: String, sec: float) -> void: _say(banner, [title, sub, sec])
 func say_feed(text: String) -> void: _say(feed, [text, 0])
 func say_hint(text: String, sec: float) -> void: _say(hint, [text, sec])
+## a lord of stage 6 waking (6-A's Karnok and Baal, 6-B's Inquisitor): his name, big, over a short look at him (h: his height)
+func boss_card(title: String, col: Color, at: Vector3, h: float) -> void: _say(on_card, [title, col, at, h])
 
 ## (6-B) set alight for t seconds (a burn already on you goes on as long as the longer of the two, six seconds at most)
 func set_burn(t_: float) -> void:

@@ -135,6 +135,7 @@ func _fight(st: int) -> void:
 	var side := KEY_A; var side_t := 0.0; var ticks := 0; var aim_err := 0.0; var aim_n := 0; var gave_up := ""; var moments := {}
 	var ledges := st == Store.ST_ALTAR   # (6-B: tiers over lava; a person does not walk off their edges, nor jump a lip with nothing past it)
 	for i in int(SECONDS.get(st, SECONDS_ELSE) / DT):
+		if main.state == "cutscene" and main.cut.kind() == "card": main.cut.skip(); moments["card"] = true   # (6-B: the Inquisitor's name as he wakes, skipped as a player would)
 		if g.ended or main.state != "playing": break
 		ticks += 1
 		var eye: Vector3 = main.cam.global_position
@@ -285,9 +286,10 @@ func _raid(race: String, secs: float) -> void:
 	seed(7500 + Races.ORDER.find(race) + off)
 	Store.settings.realmRace = race
 	main.command("start 13"); var rm = main.game.rm; rm.auto = true; rm.log_on = true
-	var ticks := 0
+	var ticks := 0; var cards: Array = []
 	for i in int(secs / DT):
 		if main.game.ended: break
+		if main.state == "cutscene" and main.cut.kind() == "card": cards.push_back(main.cut.card.text); main.cut.skip()   # (a lord's name as he wakes: seen, and skipped as a player would)
 		main.tick(DT); ticks += 1
 	var n := {}
 	for q: Array in rm.log:
@@ -296,9 +298,10 @@ func _raid(race: String, secs: float) -> void:
 	var sealed: int = rm.log.filter(func(q): return q[0] == "sealed").size()
 	var bosses: Array = rm.log.filter(func(q): return q[0] == "boss").map(func(q): return q[1])
 	var ok: bool = sealed == 2 and md.cleared.has(3) and md.core_taken and bosses == ["karnok", "baal"] and md.outcome != "" and main.game.ended and int(n.get("skill", 0)) >= 5 and int(n.get("bomb", 0)) >= 3 and int(n.get("ult", 0)) >= 2
+	ok = ok and cards == [str(Fiends.KINDS.karnok.name), str(Fiends.KINDS.baal.name)]   # (each lord's name shown as he woke, through the game's own screens)
 	if md.outcome == "won": ok = ok and main.game.result == "clear" and (Store.save.cleared as Array).has(13) and md.rank != "" and (main.game.spoils as Array).size() >= 2 and int(RaidLoot.data().runs) == 1 and int(RaidLoot.data().coins) >= 120
-	check("stage 6-A plays itself (your fighter too, as the %s of the party): the gate's guards and the bridge's snipers and beast fall and their seals lift, the party climbs the tower and brings Karnok down, takes his core and goes up onto the sky altar, and the raid is decided against Baal (%s; won: its spoils kept, by its rank); Shift, the bombs and the ultimates are used" % [Races.R[race].name, md.outcome],
-		ok, {"seconds": snappedf(ticks * DT, 0.1), "sealed": sealed, "bosses": bosses, "skill": n.get("skill", 0), "bomb": n.get("bomb", 0), "ult": n.get("ult", 0), "parry": n.get("parry", 0), "state": md.state(), "spoils": (main.game.spoils as Array).map(func(r): return RaidLoot.line(r))})
+	check("stage 6-A plays itself (your fighter too, as the %s of the party): the gate's guards and the bridge's snipers and beast fall and their seals lift, the party climbs the tower and brings Karnok down, takes his core and goes up onto the sky altar (each lord's name shown big as he wakes), and the raid is decided against Baal (%s; won: its spoils kept, by its rank); Shift, the bombs and the ultimates are used" % [Races.R[race].name, md.outcome],
+		ok, {"seconds": snappedf(ticks * DT, 0.1), "sealed": sealed, "bosses": bosses, "cards": cards, "skill": n.get("skill", 0), "bomb": n.get("bomb", 0), "ult": n.get("ult", 0), "parry": n.get("parry", 0), "state": md.state(), "spoils": (main.game.spoils as Array).map(func(r): return RaidLoot.line(r))})
 	main.command("menu")
 
 ## 6-A's keys through the game's own input: Tab into the next of the party, 1 to 4 into that one, B at the camp's altar

@@ -1475,6 +1475,43 @@ func _ready() -> void:
 			c_k == "shipdoor" and c_done[0] == 1 and c_back > 10.0 and S4.door_open == 0.0 and cam.global_position.distance_to(Vector3(w.start.x, Player.EYE, w.start.z)) < 0.3, [c_k, c_back, cam.global_position])
 	c_done[0] = 0; ct.start_outro(c_end); c_run.call(7.5)
 	check("out of 4-3 too through the airlock, and it shuts", c_done[0] == 1 and S4.door_open == 0.0 and ct.fade_to == 1.0)
+	# 6-A and 6-B alone open with a look over the place, its cuts dipped in black, down to your eyes at the end; skipped, the same
+	var c_ov := Control.new(); c_ov.size = Vector2(1280, 720); add_child(c_ov); ct.build_overlay(c_ov, ThemeDB.fallback_font, ThemeDB.fallback_font)   # (the screen's part: the fade, the name)
+	var c_alt0: String = str(Store.settings.get("altarMode", "solo")); Store.settings.altarMode = "solo"
+	for c_s6 in [Store.ST_ROAD, Store.ST_ALTAR]:
+		gm.begin(c_s6); c_done[0] = 0
+		var c_shots: Array = ct.road_shots() if c_s6 == Store.ST_ROAD else ct.caldera_shots()
+		var c_eye := pl.pos + Vector3(0, pl.eye, 0); var c_fw := Vector3(-sin(pl.yaw), 0, -cos(pl.yaw)); var c_dur := 0.0
+		for c_q: Dictionary in c_shots: c_dur += float(c_q.dur)
+		ct.start_tour(c_s6, c_shots, c_end); var c_k6 := ct.kind(); var c_seen := {}; var c_far := 0.0; var c_dips := 0; var c_in := 0; var c_boss := INF; var c_tt := 0.0
+		for i in 450:
+			var c_a0: float = ct.fade.color.a
+			ct.update(1.0 / 30.0); ct.tick_fade(1.0 / 30.0)
+			if not ct.active(): break
+			c_tt = float(ct.C.t); c_seen[int(ct.C.i)] = true; var c_p := cam.global_position; c_far = maxf(c_far, c_p.distance_to(c_eye))
+			if ct.fade.color.a > c_a0 + 0.3: c_dips += 1
+			if Phys.collide_at(c_p.x, c_p.y - 0.25, c_p.z, 0.2, 0.5) != null: c_in += 1
+			if gm.boss != null: c_boss = minf(c_boss, c_p.distance_to(gm.boss.pos))
+		var c_fwd := -cam.global_transform.basis.z
+		check("%s opens with a look over the place: %d shots, %.1f s, a dip into black at each cut, the camera never inside a wall; down to your eyes where you stand at the end, looking the way you face%s" % [Store.STAGE_TAG[c_s6], c_shots.size(), c_dur, " (the Inquisitor seen close on the north gallery)" if c_s6 == Store.ST_ALTAR else ""],
+			c_k6 == "tour" and c_done[0] == 1 and not ct.active() and c_seen.size() == c_shots.size() and c_dips == c_shots.size() - 1 and c_in == 0 and c_far > 60.0 and absf(c_tt + 1.0 / 30.0 - c_dur) < 0.05
+			and cam.global_position.distance_to(c_eye) < 0.01 and c_fwd.dot(c_fw) > 0.99 and ct.fade_to == 0.0 and (c_s6 != Store.ST_ALTAR or c_boss < 15.0), [c_k6, c_seen.keys(), c_dips, c_in, c_far, c_boss, cam.global_position, c_eye])
+		gm.begin(c_s6); c_done[0] = 0; ct.start_tour(c_s6, ct.road_shots() if c_s6 == Store.ST_ROAD else ct.caldera_shots(), c_end); c_run.call(1.0); ct.skip()
+		check("%s's look over the place skipped: play starts the same" % Store.STAGE_TAG[c_s6], c_done[0] == 1 and not ct.active() and ct.fade_to == 0.0)
+	Store.settings.altarMode = c_alt0
+	# a lord waking: a short look at him, his name big, then play again (watched or skipped)
+	for c_skip in [false, true]:
+		gm.begin(Store.ST_ALTAR); var c_iq: Enemies.Foe = gm.boss; var c_at := c_iq.pos + Vector3(0, 1.3, 0); c_done[0] = 0
+		ct.start_card("심연의 고문관", Hellfolk.CARD_COL, c_at, c_iq.pos + Vector3(6.0, 3.0, 8.0), c_end); var c_ck := ct.kind(); var c_look := 1.0; var c_n := 0
+		var c_name: bool = ct.card.visible and ct.card.text == "심연의 고문관" and ct.card.get_theme_color("font_color") == Hellfolk.CARD_COL and not ct.cap_title.visible
+		for i in 120:
+			if c_skip and i == 12: ct.skip()
+			ct.update(1.0 / 30.0)
+			if not ct.active(): break
+			c_n += 1; c_look = minf(c_look, (-cam.global_transform.basis.z).dot((c_at - cam.global_position).normalized()))
+		check("a lord's name as he wakes (6-A's Karnok and Baal, 6-B's Inquisitor): big in his colour over %s s looking at him, the fight holding still, then play again (%s)" % [Codex.num(Cut.CARD_T), "skipped" if c_skip else "watched"],
+			c_ck == "card" and c_name and c_done[0] == 1 and not ct.active() and not ct.card.visible and not ct.overlay.visible and c_look > 0.999 and (c_n == 12 if c_skip else absf((c_n + 1) / 30.0 - Cut.CARD_T) < 0.05), [c_ck, c_name, c_done[0], c_look, c_n])
+	c_ov.queue_free(); ct.overlay = null; ct.fade = null; ct.card = null; ct.cap = null; ct.cap_title = null; ct.cap_sub = null; ct.skip_lbl = null   # (back as the other checks have it)
 	# ---------------- the save code by mail ----------------
 	var ms := Store.save0(); ms.cleared = [1, 6]; ms.money = 119000; var mcode := SaveCode.encode(ms)
 	var mt := SaveCode.mail_text(ms, mcode, "2026-11-16 09:30"); var mlines: PackedStringArray = str(mt.body).split("\r\n")
@@ -1489,7 +1526,33 @@ func _ready() -> void:
 	var cx_all := Codex.foes(); var cx_by := {}
 	for e in cx_all: cx_by[e.name] = e
 	var cx_fields := cx_all.all(func(e): return e.has("st") and e.has("hp") and e.has("speed") and e.has("arms") and e.has("dmg") and e.has("trait") and e.has("skill"))
-	check("the enemy book: every enemy of the eight stages, 35 cards, each with health, speed, arms, damage, traits and skills", cx_all.size() == 35 and cx_fields, cx_all.size())
+	check("the enemy book: every enemy of the stages, 57 cards (the browser game's eight stages' 35, then stage 5's toys, 6-1's elves, 6-A's and 6-B's demons), each with health, speed, arms, damage, traits and skills", cx_all.size() == 57 and cx_fields, cx_all.size())
+	var cx_of := func(tag: String) -> Array: return cx_all.filter(func(e): return (e.st as Array).has(tag))
+	var cx_one6 := func(tag: String, nm: String) -> Dictionary:
+		for e in cx_of.call(tag):
+			if e.name == nm: return e
+		return {}
+	var cx_n := [cx_of.call("5").size(), cx_of.call("6-1").size(), cx_of.call("6-A").size(), cx_of.call("6-B").size()]
+	var cx_ka: Dictionary = cx_one6.call("6-A", Fiends.KINDS.karnok.name); var cx_ba: Dictionary = cx_one6.call("6-A", Fiends.KINDS.baal.name); var cx_iq: Dictionary = cx_one6.call("6-B", "심연의 고문관")
+	var cx_ag: Dictionary = cx_one6.call("6-A", "악마 경비병"); var cx_bg: Dictionary = cx_one6.call("6-B", "악마 경비병")
+	check("the stages the browser game has not got have theirs: stage 5's four toys, 6-1's four elves and the Archmage, 6-A's five demons with Karnok (the middle boss) and Baal (the boss), 6-B's five demons and the Inquisitor; each card from its own table, the bosses' pay what they pay",
+		cx_n == [4, 5, 7, 6] and str(cx_by["플라스틱 군인"].hp) == "110" and int(cx_by["액션 피규어"].pay) == int(ToyFoes.TOYS.figure.money) and str(cx_by["태엽·RC 유닛"].dmg).contains("스파크 최대 25")
+		and str(cx_by["엘프 저격수"].dmg) == "화살 70" and str(cx_by["엘프 바람검사"].dmg) == "베기 40 (2.3 m)" and int(cx_by["대마법사"].boss) == 1 and int(cx_by["대마법사"].pay) * Store.PAY == Game.boss_pay(Game.BOSS[10])
+		and int(cx_ka.get("boss", 0)) == 2 and int(cx_ba.get("boss", 0)) == 1 and str(cx_ba.get("hp", "")) == "22,000 + 화염 방어막 3,000" and str(cx_ka.get("hp", "")) == "8,000 + 흑요석 보호막 2,000"
+		and str(cx_ag.get("hp", "")) == "420" and str(cx_bg.get("hp", "")) == "300" and int(cx_bg.get("pay", 0)) == 1600 and str(cx_bg.get("dmg", "")).contains("화상 (초당 8)")
+		and int(cx_iq.get("boss", 0)) == 1 and int(cx_iq.get("pay", 0)) * Store.PAY == Game.boss_pay(Game.BOSS[16]) and str(cx_one6.call("6-B", "사슬 감시자").get("trait", "")).contains("75%만"),
+		[cx_n, cx_ka.get("hp"), cx_ba.get("hp"), cx_bg.get("dmg")])
+	check("6-A's demons are the party's foes: a kill gives the whole party shards (30, the beast 250, an imp 10), not you money; the book says so",
+		cx_of.call("6-A").all(func(e): return not e.has("pay") and str(e.get("reward", "")).begins_with("마력 파편 +")) and str(cx_one6.call("6-A", "용암 거수").reward) == "마력 파편 +250 (파티 모두)"
+		and str(cx_one6.call("6-A", "흑요석 임프").reward) == "마력 파편 +10 (파티 모두)" and str(cx_ka.reward).contains("파편 +400") and Codex.INFO_FOE.contains("마력 파편"), cx_of.call("6-A").map(func(e): return e.get("reward", "")))
+	var cxu := Ui.new(); add_child(cxu); cxu._build_codex(); var cx_dev0: bool = Store.settings.dev; Store.settings.dev = true
+	cxu.cx_tab = "enemy"; cxu.cx_st = "6-A"; cxu.render_codex()
+	var cx_texts: Array = cxu.cx_list.find_children("*", "Label", true, false).map(func(l): return (l as Label).text)
+	var cx_chips: Array = cxu.cx_list.find_children("*", "Button", true, false).map(func(b): return (b as Button).text)
+	Store.settings.dev = cx_dev0; cxu.queue_free()
+	check("the book's screen: a chip for each new stage (5, 6-1, 6-A, 6-B); 6-A's seven cards each with what a kill gives the party, none in money",
+		["스테이지 5", "스테이지 6-1", "스테이지 6-A", "스테이지 6-B"].all(func(t): return cx_chips.has(t)) and cx_texts.filter(func(t): return t == "처치 보상").size() == 7 and cx_texts.has("마력 파편 +250 (파티 모두)")
+		and not cx_texts.any(func(t): return str(t).ends_with("원")), [cx_chips.size(), cx_texts.filter(func(t): return t == "처치 보상").size()])
 	check("its numbers come from the game's tables, as the browser game writes them",
 		str(cx_by["조직 두목"].dmg).begins_with("한 발 14 ·") and str(cx_by["코뿔소"].dmg).begins_with("떨어질 때 50 +") and str(cx_by["코끼리"].dmg).begins_with("엄니 36 · 돌진 43 +")
 		and str(cx_by["기린"].trait).begins_with("머리를 맞히면 데미지 10배") and int(cx_by["거대 로랜드고릴라"].pay) == 50000 and str(cx_by["최첨단 감시 드론 B-3"].hp) == "9,000 (3페이즈)"
@@ -4658,9 +4721,11 @@ func _caldera(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, ca
 	# ---- the inquisitor, the tide, the clear ----
 	all_off.call(); gm.begin(16); A = w.altar
 	var inq: Enemies.Foe = gm.boss; Store.save.money = 0; var owned0: int = (Store.save.owned as Array).size()
-	pl.reset(0.0, 30.0, 0.0); pl.pos.y = Caldera.MID_Y; _altar_tick(gm, en, pl, g, pr, w, cam, 1.0); var calm := not bool(inq.k.get("roused", false))
+	var inq_cards: Array = []; gm.on_card = func(t: String, c: Color, at: Vector3, h: float) -> void: inq_cards.push_back([t, c, at, h])
+	pl.reset(0.0, 30.0, 0.0); pl.pos.y = Caldera.MID_Y; _altar_tick(gm, en, pl, g, pr, w, cam, 1.0); var calm := not bool(inq.k.get("roused", false)) and inq_cards.is_empty()
 	pl.pos = Vector3(-12.0, Caldera.GAL_Y, -49.0); Store.settings.dev = true; Store.settings.god = true
 	_altar_tick(gm, en, pl, g, pr, w, cam, 1.5); var roused := bool(inq.k.get("roused", false))
+	var inq_card: bool = inq_cards.size() == 1 and str(inq_cards[0][0]) == "심연의 고문관" and inq_cards[0][1] == Hellfolk.CARD_COL and (inq_cards[0][2] as Vector3).distance_to(inq.pos) < 3.0 and absf(float(inq_cards[0][3]) - float(Folk.KINDS.inquisitor.h)) < 1e-6
 	var sent1 := int(fk.sent.get("fan", 0)) + int(fk.sent.get("judge", 0)) + int(fk.sent.get("rune", 0)); var perch1 := inq.pos
 	en.damage(inq, inq.max_hp * 0.45, inq.pos + Vector3(0, 1.5, 0), Vector3.FORWARD, false); _altar_tick(gm, en, pl, g, pr, w, cam, 9.0)
 	var p2 := [int(inq.k.phase), en.list.filter(func(e): return e.extra and e.type == "dm_imp").size() > 0, int(fk.sent.get("fan", 0)) + int(fk.sent.get("judge", 0)) + int(fk.sent.get("rune", 0)) > sent1, inq.pos.distance_to(perch1) > 3.0]
@@ -4674,6 +4739,8 @@ func _caldera(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, ca
 	var st_under: bool = A.stones.all(func(s0): return float(s0.top) < A.lava_y)
 	check("the inquisitor looks down from the north gallery till you come near (or wound him, or the tide comes); then lances and brands; at 60% he steps from perch to perch with fans of fire and calls imps (they count and pay for nothing); at 30% he calls the tide and comes down on to the sanctum",
 		calm and roused and p2 == [2, true, true, true] and extra_free and p3 == [3, true, true, true], [calm, roused, p2, extra_free, p3])
+	check("as he wakes his name is shown big over a look at him (Game.boss_card: once, with where he stands and his height), not again as he goes on", inq_card and inq_cards.size() == 1, inq_cards.map(func(q): return q[0]))
+	gm.on_card = Callable()
 	check("the magma tide: the lava rises (to 1.85 m) over the trench's stones, and four floating slabs of obsidian come up out of it on the diagonals between the sanctum and the ring, stood on at 7 m", fl_ok and st_under and A.floats.size() == 4, [fl_ok, st_under])
 	Store.settings.dev = false; Store.settings.god = false
 	en.damage(inq, inq.hp + 10.0, inq.pos + Vector3(0, 1.5, 0), Vector3.FORWARD, false)
@@ -5533,7 +5600,7 @@ func _raid_fights(gm: Game, _en: Enemies, pl: Player, _g: Guns, _pr: Proj, w: Wo
 	reset_test_state(); seed(613)
 	Store.settings.realmRace = "dwarf"; Store.settings.realmBomb = "oil"
 	gm.begin(13); var rm: Realm = gm.rm; var md: ModeRaid = rm.mode; var kit: RealmKit = rm.kit; var R: DemonRoad = w.road; var fd: Fiends = md.fiends
-	rm.log_on = true
+	rm.log_on = true; var raid_cards: Array = []; gm.on_card = func(t: String, c: Color, at: Vector3, h: float) -> void: raid_cards.push_back([t, c, at, h])
 	var step := func(secs: float, dt := 1.0 / 60.0) -> void:
 		var t := 0.0
 		while t < secs - 1e-9: pl.update(dt, cam, 0.0); gm.rm.update(dt); w.road.update(dt, pl); t += dt
@@ -5645,6 +5712,7 @@ func _raid_fights(gm: Game, _en: Enemies, pl: Player, _g: Guns, _pr: Proj, w: Wo
 	step.call(0.5)
 	var anchors: Array = kit.things.filter(func(th): return str(th.kind) == "anchor" and float(th.hp) > 0.0)
 	var k_awake: bool = K.brain.get("awake", false) and md.boss_up == K and anchors.size() == 2
+	var k_card: bool = raid_cards.size() == 1 and str(raid_cards[0][0]) == str(K.name) and raid_cards[0][1] == ModeRaid.CARD_COL.karnok and (raid_cards[0][2] as Vector3).distance_to(K.pos) < 3.0 and absf(float(raid_cards[0][3]) - float(Fiends.KINDS.karnok.h)) < 1e-6
 	K.shield = 500.0; step.call(1.0); var regen := K.shield - 500.0
 	var a0: Dictionary = anchors[0] if anchors.size() > 0 else {}
 	var by_fire := kit.hurt_thing(a0, 100.0, "fire", you) if not a0.is_empty() else -1.0
@@ -5716,6 +5784,9 @@ func _raid_fights(gm: Game, _en: Enemies, pl: Player, _g: Guns, _pr: Proj, w: Wo
 		put.call(f, DemonRoad.altar_point(150.0 + party.find(f) * 55.0, 14.0))
 	step.call(0.3)
 	var b_awake: bool = BB.get("awake", false) and md.boss_up == B and md.cp == 4
+	check("6-A's lords show their names big as they wake (Game.boss_card): Karnok as the party comes into the tower, Baal as it comes up on to his altar, each once, each in his own colour",
+		k_card and raid_cards.size() == 2 and str(raid_cards[1][0]) == str(B.name) and raid_cards[1][1] == ModeRaid.CARD_COL.baal and absf(float(raid_cards[1][3]) - float(Fiends.KINDS.baal.h)) < 1e-6, raid_cards.map(func(q): return q[0]))
+	gm.on_card = Callable()
 	rm.ai_off = true; BB.bind_t = 99.0; BB.rift_t = 99.0; BB.fan_t = 99.0; BB.claw_t = 99.0
 	B.shield = 2000.0; BB.calm = 0.0; BB.last = B.hp + B.shield; step.call(float(Fiends.BAAL.barrier_wait) - 0.5); var held_sh := B.shield
 	step.call(2.0); var mended := B.shield - held_sh

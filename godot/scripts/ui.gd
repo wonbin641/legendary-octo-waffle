@@ -651,6 +651,7 @@ func render_codex() -> void:
 		if not Codex.seen(e.st): grid.add_child(_cx_card({"locked": true, "st": e.st}, true)); continue
 		var rows := [["체력", e.hp], ["이동속도", e.speed], ["무장", e.arms], ["데미지", e.dmg], ["특징", e.trait], ["스킬", e.skill]]
 		if e.has("pay"): rows.push_back(["처치 보상", Store.won(int(e.pay) * Store.PAY)])   # (twice the browser game's, as every income here)
+		elif e.has("reward"): rows.push_back(["처치 보상", str(e.reward)])   # (6-A: shards to the whole party, not money)
 		grid.add_child(_cx_card({"name": e.name, "st": e.st, "boss": e.get("boss", 0), "rows": rows}, true))
 	cx_list.add_child(lbl(Codex.INFO_FOE, f_body, 12, STEEL, true))
 

@@ -4,8 +4,9 @@ extends Node3D
 ## watch it pull away; after a clear it comes back, a rope ladder drops and you climb in. The lab has no helicopter: a look over the
 ## cages, the monkey slams his red button, every cage starts counting; leaving, the sealed door rolls up and you walk out. The ship:
 ## in the airlock the inner door rolls up and you step out (it shuts behind you); leaving, you walk back in and it shuts. At the ship's
-## two sealed doors, a second and a half inside before the door locks behind you. Space, Esc, Enter, E, a click or a tap skips;
-## skipped or not, it ends in the same state.
+## two sealed doors, a second and a half inside before the door locks behind you. Stage 6: 6-A and 6-B (alone) open with a look
+## over the place, and their lords show their names as they wake. Space, Esc, Enter, E, a click or a tap skips; skipped or not,
+## it ends in the same state.
 
 const OLIVE := "4a5236"; const DARK := "2a2d31"; const GLASS := "1d3448"; const STRIPE := "d6a12e"; const FLOOR := "3a3d38"
 
@@ -320,6 +321,71 @@ func _boss_intro(dt: float, t: float) -> void:
 	_look_from(cp, e.pos)
 	if t >= C.dur: finish()
 
+# ---------------- stage 6's way in (6-A, and 6-B alone) and its lords waking ----------------
+## a few shots over the place before the fight, each its own slow drift (from0 to from1, looking from at0 to at1), a cut between
+## two a dip into black; the last comes down to your eyes where you stand. The stage's name over all of it, each shot's line under
+func start_tour(stage: int, shots: Array, on_done: Callable) -> void:
+	var d := 0.0
+	for s: Dictionary in shots: d += float(s.dur)
+	C = {"kind": "tour", "t": 0.0, "dur": d, "done": on_done, "shots": shots, "i": -1}
+	heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
+	_show(_title(stage), str(shots[0].get("sub", ""))); set_fade(1.0, 0.0)
+
+func _tour(_dt: float, t: float) -> void:
+	var shots: Array = C.shots; var t0 := 0.0; var i := 0
+	while i < shots.size() - 1 and t >= t0 + float(shots[i].dur): t0 += float(shots[i].dur); i += 1
+	var s: Dictionary = shots[i]
+	if i != int(C.i):
+		if int(C.i) >= 0: set_fade(0.7, 0.0); _sub(str(s.get("sub", "")))
+		C.i = i
+	var k := ease_(clampf((t - t0) / float(s.dur), 0, 1))
+	_look_from((s.from0 as Vector3).lerp(s.from1, k), (s.at0 as Vector3).lerp(s.at1, k))
+	if t >= C.dur: finish()
+
+## the last shot of a tour: from behind you and above, down to your eyes, looking the way you face. Where that would come
+## through a wall or a roof (6-B's foundry is a tunnel), it comes lower and nearer: the first of those with nothing in the way
+func _home(dur: float, back: float, up: float, sub: String) -> Dictionary:
+	var eye := player.pos + Vector3(0, player.eye, 0); var fw := Vector3(-sin(player.yaw), 0, -cos(player.yaw)); var ahead := eye + fw * 20.0
+	var from := eye; var lift := 0.0
+	for q: Vector2 in [Vector2(back, up), Vector2(back, up * 0.3), Vector2(back * 0.6, up * 0.2), Vector2(back * 0.35, 0.5)]:
+		var p := eye - fw * q.x + Vector3(0, q.y, 0)
+		if Phys.line_of_sight(p, eye) and Phys.collide_at(p.x, p.y - 0.3, p.z, 0.3, 0.6) == null: from = p; lift = q.y; break
+	return {"dur": dur, "from0": from, "from1": eye, "at0": ahead + Vector3(0, -lift * 0.5, 0), "at1": ahead, "sub": sub}
+
+## 6-A: from the camp over the broken gate; along the chain bridge over the chasm to the tower; up past the tower's top to
+## the sky altar; and back to the party at the camp
+func road_shots() -> Array:
+	var T := DemonRoad.TC; var A := DemonRoad.AC
+	return [
+		{"dur": 3.0, "from0": Vector3(-160.0, 9.0, 21.0), "from1": Vector3(-148.0, 10.0, 17.0), "at0": Vector3(-96.0, 3.0, 3.0), "at1": Vector3(-88.0, 3.0, 0.0), "sub": "숲속 캠프 너머 무너진 외성문 · 잔해 뒤에 악마 경비병이 기다립니다"},
+		{"dur": 3.0, "from0": Vector3(DemonRoad.CLIFF, 11.0, -22.0), "from1": Vector3(DemonRoad.CLIFF + 20.0, 12.0, -19.0), "at0": Vector3(40.0, 4.0, 0.0), "at1": Vector3(T.x, 14.0, T.y), "sub": "용암 칼데라 위의 사슬 다리 · 기둥 위의 저격병과 다리 끝의 용암 거수"},
+		{"dur": 3.2, "from0": Vector3(T.x - 24.0, 44.0, T.y - 17.0), "from1": Vector3(T.x + 12.0, 42.0, T.y - 15.0), "at0": Vector3(T.x, DemonRoad.T_TOP + 2.0, T.y), "at1": Vector3(A.x - 2.0, DemonRoad.A_Y + 1.0, A.y), "sub": "탑의 나선 계단에는 사슬 집행관 카르녹 · 꼭대기 너머 하늘 제단에는 심연의 대군주 바알"},
+		_home(2.2, 7.0, 3.0, "네 종족의 파티가 함께 오릅니다")]
+
+## 6-B alone: the caldera from high over its rim; the Inquisitor on the north gallery, looking down; down to the west foundry
+## where you stand
+func caldera_shots() -> Array:
+	var b: Vector3 = game.boss.pos if game != null and game.boss != null else Caldera.at_deg(270.0, 50.5, Caldera.GAL_Y)
+	return [
+		{"dur": 3.2, "from0": Caldera.at_deg(50.0, 40.0, 25.0), "from1": Caldera.at_deg(95.0, 38.0, 23.0), "at0": Vector3(0.0, 5.0, 0.0), "at1": Vector3(0.0, 7.0, -8.0), "sub": "끓는 용암 위 세 층의 칼데라 · 가운데에 쇠사슬에 매달린 혈월의 심연 제단"},
+		{"dur": 2.8, "from0": b + Vector3(-5.0, 3.2, 13.0), "from1": b + Vector3(-2.5, 2.4, 9.0), "at0": b + Vector3(0.0, 1.8, 0.0), "at1": b + Vector3(0.0, 1.6, 0.0), "sub": "북쪽 감시 회랑에서 심연의 고문관이 내려다봅니다"},
+		_home(2.4, 8.0, 5.0, "악마를 모두 쓰러뜨리세요")]
+
+## a lord of stage 6 waking: a short look at him from between you and him, his name big at the bottom right; the fight holds
+## still meanwhile, as at the ship's sealed doors
+const CARD_T := 2.2
+func start_card(title: String, col: Color, at: Vector3, from: Vector3, on_done: Callable) -> void:
+	C = {"kind": "card", "t": 0.0, "dur": CARD_T, "done": on_done, "at": at, "from0": from, "from1": from.lerp(at, 0.14)}
+	heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
+	_show("", "")
+	if card != null: card.text = title; card.add_theme_color_override("font_color", col); card.visible = true
+	card_t = 0.0
+
+func _card(_dt: float, t: float) -> void:
+	var cp: Vector3 = (C.from0 as Vector3).lerp(C.from1, ease_(clampf(t / C.dur, 0, 1))); cp.y += sin(t * 9.0) * 0.01
+	_look_from(cp, C.at)
+	if t >= C.dur: finish()
+
 func _look_from(from: Vector3, to: Vector3) -> void:
 	cam.global_position = from
 	if from.distance_to(to) > 0.001: cam.look_at(to, Vector3.UP)
@@ -336,6 +402,8 @@ func update(dt: float) -> void:
 		"ship": _ship_intro(dt, t)
 		"shipdoor": _door_intro(dt, t)
 		"shipout": _ship_outro(dt, t)
+		"tour": _tour(dt, t)
+		"card": _card(dt, t)
 		"in": _heli_in(dt, t)
 		"out": _heli_out(dt, t)
 	if not C.is_empty() and (C.kind == "in" or C.kind == "out"): _wash(dt)
@@ -421,7 +489,7 @@ func finish() -> void:
 	C = {}; heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
 	if overlay != null: overlay.visible = false; card.visible = false
 	Snd.loop("rotor", 0.0)
-	if k == "in" or k == "lab" or k == "ship" or k == "shipdoor": fade_to = 0.0
+	if k == "in" or k == "lab" or k == "ship" or k == "shipdoor" or k == "tour": fade_to = 0.0
 	if k == "ship": world.ship.door_open = maxf(world.ship.door_open, 1.0); world.ship.closing = true   # the airlock shuts behind you
 	if k == "lab":
 		if not world.lab.pressed: world.lab.press(); Snd.play("siren")

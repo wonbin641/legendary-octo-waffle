@@ -15,6 +15,7 @@ const SWITCH_CD := 0.5              # (a key held down: not a blur of bodies)
 const AUTO_SWITCH := 1.5            # you fell for good: this long after, into one of the others still standing
 const BLESS := {"r": 3.6, "mul": 1.15, "t": 90.0}   # the camp's circle: 15% more from whoever stepped in it, for a minute and a half
 const CRATE := {"r": 2.4, "cd": 20.0}              # a supply crate: the weapon loaded and the bombs back (each of you once every 20 s)
+const CARD_COL := {"karnok": Color("ffb43a"), "baal": Color("ff3b4a")}   # (their names, shown big as they wake: the tower's keeper, the abyss's lord)
 const SHARDS := {"start": 600, "kill": 30, "imp": 10, "elite": 250, "core": 400}   # each of the party's (a demon down: everyone's)
 const STAND := {"elf": 18.0, "demon": 11.0, "dwarf": 4.0, "orc": 1.8}   # how near the others close in on what they fight
 const LAVA_Y := DemonRoad.LAVA + 1.2   # below this: in the lava, and done for
@@ -302,6 +303,7 @@ func boss_awake(f: Realm.Fighter) -> void:
 	boss_up = f; rm.duck_t = maxf(rm.duck_t, 1.6); rm.music_break += 1
 	Snd.play("rd_boss", 1.2)
 	if rm.game != null: rm.game.say_banner(str(f.name), "탑의 나선 계단을 지키는 사슬 집행관 · 결계 수정이 보호막을 채웁니다" if Fiends.kind_of(f) == "karnok" else "심연의 제단의 주인 · 석주 뒤에 숨고, 냉각진에서 화상을 끄세요", 3.0)
+	if rm.game != null: rm.game.boss_card(str(f.name), CARD_COL[Fiends.kind_of(f)], f.pos, float(Fiends.KINDS[Fiends.kind_of(f)].h))
 	rm.note(["boss", Fiends.kind_of(f)])
 
 ## what a lord's move asks of you, on the screen (the same words not again within six seconds)

@@ -26,6 +26,7 @@ const EMBER := {"speed": 11.0, "dmg": 28.0, "cd": [4.5, 6.0], "burn": 3.0, "rang
 const LANCE := {"speed": 125.0, "dmg": 50.0, "aim": 1.8, "rest": 3.6, "shove": 4.0, "near": 9.0, "quick": 1.0, "near_dmg": 30.0}
 const HOOK := {"near": 7.0, "far": 26.0, "warn": 0.75, "speed": 38.0, "dmg": 30.0, "pull": 15.0, "cd": [7.0, 9.0], "leash": 16.0}
 const SLAM := {"dmg": 55.0, "r": 4.0, "wind": 0.7, "cd": 2.6, "shove": 6.0}
+const CARD_COL := Color("ff6a3a")   # (his name, shown big as he wakes)
 const ARMOUR := 0.75   # what a warden's plates let through of a shot to the body
 ## the inquisitor: three parts by his health; his numbers
 const INQ := {"p2": 0.6, "p3": 0.3, "act": [3.2, 2.6, 2.0], "lance": 40.0, "lance_aim": 0.8, "lance_speed": 120.0, "brand": 50.0, "brand_fuse": 1.3, "brand_r": 2.6,
@@ -416,7 +417,7 @@ func _inquisitor(e: Enemies.Foe, dt: float, dist: float, _to: Vector2, face_yaw:
 	if not bool(k.get("roused", false)):   # he looks down on the fight till his time comes: the tide, you close by, or a wound
 		if (altar != null and altar.tide_on) or dist < float(INQ.rouse) or e.hp < e.max_hp:
 			k.roused = true; k.act = 1.5; k.call = 8.0; Snd.play("rd_roar_big", 1.0, e.pos)
-			if fk.game != null: fk.game.say_banner("심연의 고문관", "고문관이 직접 심판에 나섭니다", 2.4)
+			if fk.game != null: fk.game.say_banner("심연의 고문관", "고문관이 직접 심판에 나섭니다", 2.4); fk.game.boss_card(str(e.name), CARD_COL, e.pos, float(e.T.h))
 		else: fk.en._turn_toward(e, face_yaw, 2.0, dt); fk.en._ground_move(e, 0.0, 0.0, dt); fk._pose(e, 0.0, dt, "rest"); return
 	var f := e.hp / maxf(e.max_hp, 1.0); var ph := 1 if f > float(INQ.p2) else (2 if f > float(INQ.p3) else 3)
 	if ph != int(k.phase):
