@@ -81,7 +81,7 @@ var log_on := false; var log: Array = []   # the checks read what happened: [wha
 
 static func create(k: String, caldera := false) -> Realm:
 	var rm := Realm.new(); rm.key = k
-	if caldera: rm.mode = ModeSiegeCaldera.new() if k == "siege" else ModeSanctumCaldera.new()   # (6-B: the same rules on the caldera)
+	if caldera: rm.mode = ModeSiegeCaldera.new() if k == "siege" else (ModePlainCaldera.new() if k == "plain" else ModeSanctumCaldera.new())   # (6-B: the same rules on the caldera)
 	else: rm.mode = ModeSiege.new() if k == "siege" else (ModePlain.new() if k == "plain" else (ModeRaid.new() if k == "raid" else ModeSanctum.new()))
 	rm.mode.rm = rm; rm.mode.key = k
 	rm.kit = RealmKit.new(); rm.kit.rm = rm; rm.ai = RealmAI.new(); rm.ai.rm = rm; rm.look = RealmLook.new(); rm.look.rm = rm
@@ -93,7 +93,7 @@ static func picked() -> String:
 	return k if MODES.has(k) else "solo"
 
 ## the battle stage 6-B is set to play: alone with your guns (solo), or one of the team battles on the caldera
-const ALTAR_MODES := ["solo", "sanctum", "siege"]
+const ALTAR_MODES := ["solo", "sanctum", "siege", "plain"]
 static func picked_altar() -> String:
 	var k := str(Store.settings.get("altarMode", "solo"))
 	return k if ALTAR_MODES.has(k) else "solo"

@@ -31,10 +31,10 @@ func check(name: String, ok: bool, info = "") -> void:
 	if not ok: fails += 1
 
 # the pieces, each played in a game of its own: a fight in each stage (9: stage 5, the toy room, in its first mode; 10:
-# stage 6-1, the elves' Silverwood), 6-1's two team battles, 6-B's two on the caldera, 6-2 twice, 6-A's raid and its keys,
-# 6-1's battle keys, the toy flamethrower, falling
+# stage 6-1, the elves' Silverwood), 6-1's two team battles, 6-B's three on the caldera (its summon battle twice), 6-2 twice,
+# 6-A's raid and its keys, 6-1's battle keys, the toy flamethrower, falling
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16",
-	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "flame", "death"]
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "flame", "death"]
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
 # each in a game of its own (1.11.0), most fights pass on all ten (1-2: 7, stage 2: 8, 3-1: 9, 6-2's dwarf: 8), the toy
@@ -61,6 +61,7 @@ func _ready() -> void:
 		"realm": _realm(w[1], w[2], float(w[3]))
 		"caldera": _caldera(w[1], w[2], float(w[3]))
 		"plain": _plain(w[1], float(w[2]), w[3] == "end")
+		"cplain": _cplain(w[1], float(w[2]), w[3] == "end")
 		"raid": _raid(w[1], float(w[2]))
 		"raidkeys": _raid_keys()
 		"keys": _realm_keys()
@@ -252,6 +253,30 @@ func _plain(race: String, secs: float, to_end := true) -> void:
 	check("stage 6-2 plays itself (your fighter too, as a %s): the landmarks summon, both sides fight and fall%s" % [Races.R[race].name, ", and theirs fall one by one till the plain is taken (the stage cleared, its record kept for the %s)" % Races.R[race].name if to_end else ", and theirs are struck"],
 		ok, {"seconds": snappedf(ticks * DT, 0.1), "summons": n.get("summon", 0), "falls": n.get("down", 0), "hit": int(hit), "broken": broken, "state": md.state(), "result": main.game.result})
 	main.command("menu")
+
+## 6-B's summon battle played by itself (your fighter too, as one of a people): as 6-2's, on the caldera's tiers: the
+## landmarks in their niches summon, both sides fight and fall, the first one down brings the tide, few fall into the lava;
+## to the end (an elf takes the caldera), or a while (a dwarf at least strikes one of theirs)
+func _cplain(race: String, secs: float, to_end := true) -> void:
+	seed(7600 + Races.ORDER.find(race) + off)
+	Store.settings.altarMode = "plain"; Store.settings.realmRace = race
+	main.command("start 16"); var rm = main.game.rm; rm.auto = true; rm.log_on = true
+	var ticks := 0
+	for i in int(secs / DT):
+		if main.game.ended: break
+		main.tick(DT); ticks += 1
+	var n := {}; var hit := 0.0; var lava := 0
+	for q: Array in rm.log:
+		n[q[0]] = int(n.get(q[0], 0)) + 1
+		if q[0] == "thing" and q.size() > 4 and str(q[4]) == "them": hit += float(q[2])   # (what was done to theirs)
+		if q[0] == "down" and str(q[4]) == "lava": lava += 1
+	var md = rm.mode; var broken: int = rm.log.filter(func(q): return q[0] == "hall").size(); var downs := int(n.get("down", 0))
+	var used: int = int(n.get("chain", 0)) + int(n.get("leap", 0)) + int(n.get("gate", 0))
+	var ok: bool = int(n.get("summon", 0)) >= 8 and downs >= 4 and hit > (6000.0 if to_end else 500.0) and int(n.get("skill", 0)) >= 3 and used >= 3 and lava <= maxi(3, downs / 5)
+	if to_end: ok = ok and main.game.ended and main.game.result == "clear" and broken == 3 and int(n.get("tide", 0)) == 1 and Store.save.best.has("t16p" + race) and not (Store.save.cleared as Array).has(16)
+	check("stage 6-B's summon battle plays itself (your fighter too, as a %s): the landmarks in their niches summon, both sides fight and fall over the caldera's tiers, leaping its gaps and climbing its chains, and few fall into the lava%s" % [Races.R[race].name, ", and theirs fall one by one (the first bringing the tide) till the caldera is taken (its record kept for the %s)" % Races.R[race].name if to_end else ", and theirs are struck"],
+		ok, {"seconds": snappedf(ticks * DT, 0.1), "summons": n.get("summon", 0), "falls": downs, "lava": lava, "hit": int(hit), "broken": broken, "used": used, "tide": n.get("tide", 0), "state": md.state(), "result": main.game.result})
+	Store.settings.altarMode = "solo"; main.command("menu")
 
 ## 6-A played by itself (your fighter too, as one of the party): the party clears the gate and the bridge, climbs the tower and
 ## brings Karnok down, takes his core and goes up onto the altar; the raid is decided against Baal (won or lost: how well the

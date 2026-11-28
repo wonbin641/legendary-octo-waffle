@@ -1122,13 +1122,13 @@ func _build_brief() -> void:
 
 func open_brief(stage: int) -> void:
 	sel = stage; game.begin(stage); tac.setup(stage); back_stack.clear(); show_screen("brief"); _legend(br_leg_h, br_leg_v, false)
-	br_code.text = "스테이지 " + Store.STAGE_TAG[stage]; br_title.text = Game.STAGES[stage].name + (" · " + ToyMatch.SHORT[game.tm.key] if game.tm != null else (" · " + str(Realm.NAMES[game.rm.key]) if game.rm != null else ""))
+	br_code.text = "스테이지 " + Store.STAGE_TAG[stage]; br_title.text = Game.STAGES[stage].name + (" · " + ToyMatch.SHORT[game.tm.key] if game.tm != null else (" · " + game.rm.mode.mode_name() if game.rm != null else ""))
 	if game.rm != null and game.rm.key == "plain": br_title.text = Game.STAGES[stage].name + " · " + str(Races.R[Realm.picked_race()].name) + "로 출전"
 	br_note.text = Game.STAGES[stage].intro + (("\n동물 %d마리 · 감시탑 체력 10,000" % game.goal if stage == 7 else ("\n" + game.boss_msg if Store.ship(stage) == "bridge" else ("\n적 %d%s" % [game.goal, Game.STAGES[stage].unit] if game.boss == null else "\n" + game.boss_msg + "\n적 %d · 보스 1" % (game.goal - 1)))) if game.goal > 0 else "")   # (4-2: the gold bee alone)
 	if game.tm != null: br_note.text = game.tm.mode.brief() + ("\n이미 이긴 모드라 다시 하기 보상은 없습니다" if game.replay else "\n첫 승리 보너스 " + Store.won(game.tm.mode.bonus()))
 	if game.rm != null: br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + ("\n이미 이긴 모드라 다시 하기 보상은 없습니다" if game.replay else "\n첫 승리 보너스 " + Store.won(game.rm.mode.bonus()))
 	if game.rm != null and game.rm.mode is ModeRaid and game.replay: br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + "\n이 난이도는 이미 이겼습니다 · 돈은 없고, 토벌 보상(소재·주화·유물)은 이길 때마다"
-	if game.rm != null and game.rm.key == "plain": br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + ("\n이 종족으로 이미 깼습니다 · 다시 하기 보상은 없습니다" if game.replay else "\n이 종족으로 처음 깨면 보너스 " + Store.won(game.rm.mode.bonus()))
+	if game.rm != null and game.rm.key == "plain": br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + game.rm.mode.race_note(game.replay)
 	_mode_buttons(stage); br_map.queue_redraw()
 
 ## a button that is a picture: `paint` draws it (it is handed the button), a press calls `cb`
@@ -1257,8 +1257,8 @@ func _realm_rows(box: VBoxContainer, row: Callable) -> void:
 			b.disabled = not open; b.set_meta("pick", k); f.add_child(b)
 		box.add_child(lbl(ModeRaid.diff_line(dk), f_body, 12, INK, true))
 
-## stage 6-B's choices on the briefing: alone with your guns, or one of the team battles on the caldera (the same rules as
-## 6-1's: your people and your bomb picked as there); the building summon battle comes in the next update
+## stage 6-B's choices on the briefing: alone with your guns, or one of the battles on the caldera (the same rules as
+## 6-1's and 6-2's: your people and your bomb picked as there)
 const ALTAR_MODES := [["solo", "총을 든 나 혼자"], ["sanctum", "성소 각인전 (5:5)"], ["siege", "비전 핵 공성전 (5:5)"], ["plain", "건물 소환전"]]
 func _altar_buttons() -> void:
 	var box := vbox(8); box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; br_modes.add_child(box)
@@ -1350,7 +1350,7 @@ func render_altar() -> void:
 			sg.trap_pick = [sg.trap_pick[1], int(i)]; sg._lay_traps())
 
 func open_map(touch: bool) -> void:
-	tac.setup(game.stage); mp_code.text = ("스테이지 %s · %s" % [Store.STAGE_TAG[game.stage], ToyMatch.SHORT[game.tm.key]]) if game.tm != null else ("스테이지 %s · %s" % [Store.STAGE_TAG[game.stage], str(Realm.NAMES[game.rm.key])]) if game.rm != null else "스테이지 %s · 처치 %d / %d" % [Store.STAGE_TAG[game.stage], game.kills, game.goal]
+	tac.setup(game.stage); mp_code.text = ("스테이지 %s · %s" % [Store.STAGE_TAG[game.stage], ToyMatch.SHORT[game.tm.key]]) if game.tm != null else ("스테이지 %s · %s" % [Store.STAGE_TAG[game.stage], game.rm.mode.mode_name()]) if game.rm != null else "스테이지 %s · 처치 %d / %d" % [Store.STAGE_TAG[game.stage], game.kills, game.goal]
 	mp_hint.text = "게임 중 오른쪽 위 지도 버튼으로 다시 열 수 있습니다" if touch else "M 키로 열고 닫기"
 	_legend(mp_leg_h, mp_leg_v, true); show_screen("map"); mp_map.queue_redraw()
 

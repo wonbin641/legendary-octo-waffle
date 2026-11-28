@@ -58,6 +58,12 @@ const CAP := {"r": 5.0, "t": 4.0, "back": 18.0}                    # an ash-spor
 const BRIAR := {"slow": 0.85, "dps": 5.0, "heal": 4.0, "heal_r": 6.0}
 const CACTUS := {"dmg": 40.0, "r": 1.6}
 const LAVA := {"hit": 90.0, "every": 0.35, "rise": 2.3}            # in the lava: what each scald costs, how often, how high it throws you
+# 6-B's summon battle (ModePlainCaldera): each people's landmark in a niche cut into the caldera's wall, open to the sky.
+# The orcs' and the dwarves' behind the bases' terraces (west, east: the middle tier), the demons' and the elves' behind
+# the gallery's middles (the map's north and south: the top tier). Only that battle's caldera has them
+const BAYS := {"orc": Vector3(-1, 0, 0), "dwarf": Vector3(1, 0, 0), "demon": Vector3(0, 0, -1), "elf": Vector3(0, 0, 1)}   # the way out to each niche
+const BAY_W := 9.0; const BAY_IN := 54.6; const BAY_BACK := 65.0   # a niche: its half width; its floor's front edge and its back wall, out from the middle
+const HALL_R := {"orc": 58.5, "dwarf": 58.5, "demon": 59.5, "elf": 59.5}   # each landmark's middle, out from the caldera's
 
 const C_OBS := Color("15121a"); const C_OBS2 := Color("231c26"); const C_ROCK := Color("2e2626"); const C_ROCK2 := Color("3a302c"); const C_BASALT := Color("1f1a1c")
 const C_IRON := Color("3a3c40"); const C_IRON2 := Color("55575c"); const C_BONE := Color("cfc2a4")
@@ -101,6 +107,8 @@ var climb_on := false         # you are on a soul chain (a realm battle: nothing
 var graph_state := 0          # (a realm battle: the state the others' ways were last laid out for: CalderaField.key_of)
 var graph_base := {}          # (the part of their ways that never changes, worked out once)
 var sealed := false           # (the siege: the bridges sealed off the sanctum)
+var bays := false             # (the summon battle: the four niches in the wall)
+var plain: BannerPlain = null # (the landmarks in them)
 
 # ---------------- building helpers ----------------
 func _k(x: float, z: float) -> ArtKit: return kits[(1 if x > 0.0 else 0) + (2 if z > 0.0 else 0)]
@@ -155,6 +163,25 @@ func solid_band(a: Vector3, b: Vector3, w: float, y0: float, y1: float, kind := 
 static func at_deg(deg: float, r: float, y: float) -> Vector3:
 	var a := deg_to_rad(deg); return Vector3(cos(a) * r, y, sin(a) * r)
 
+## a niche's floor height (west and east: the terraces'; north and south: the gallery's), where its landmark stands and
+## the way it faces (toward the middle), the arc of the wall cut away for it, its way round the circle (deg)
+static func bay_y(race: String) -> float: return MID_Y if absf((BAYS[race] as Vector3).x) > 0.5 else GAL_Y
+static func hall_at(race: String) -> Vector3: return (BAYS[race] as Vector3) * float(HALL_R[race]) + Vector3(0, bay_y(race), 0)
+static func hall_front(race: String) -> Vector3: return -(BAYS[race] as Vector3)
+static func bay_half() -> float: return rad_to_deg(asin(BAY_W / RIM_R))
+static func bay_deg(race: String) -> float: var o: Vector3 = BAYS[race]; return fposmod(rad_to_deg(atan2(o.z, o.x)), 360.0)
+## a box in a niche's own frame (along: out from the middle, a0..a1; across it, c0..c1) in the world's: {x0, z0, x1, z1}
+static func bay_box(race: String, a0: float, a1: float, c0: float, c1: float) -> Dictionary:
+	var o: Vector3 = BAYS[race]
+	if absf(o.x) > 0.5: return {"x0": minf(o.x * a0, o.x * a1), "z0": c0, "x1": maxf(o.x * a0, o.x * a1), "z1": c1}
+	return {"x0": c0, "z0": minf(o.z * a0, o.z * a1), "x1": c1, "z1": maxf(o.z * a0, o.z * a1)}
+## whether a way round the circle (deg) is in the arc of the wall a niche is cut in (this caldera's, if it has them)
+func in_bay_arc(deg: float, margin := 0.0) -> bool:
+	if not bays: return false
+	for r: String in BAYS:
+		if absf(wrapf(deg - bay_deg(r), -180.0, 180.0)) < bay_half() + margin: return true
+	return false
+
 func post(type: String, p: Vector3, yaw: float, more := {}) -> void:
 	var q := {"type": type, "x": p.x, "y": p.y, "z": p.z, "yaw": yaw}; q.merge(more); posts.push_back(q)
 ## the way from p to the middle, as a yaw (what a demon faces at its post)
@@ -201,8 +228,10 @@ func _arc_inner(a0: float, a1: float) -> Array:
 	return out
 
 # ---------------- the map ----------------
-func build(w: World, group: Node3D) -> void:
-	world = w; G = group
+## summon: the people you are in 6-B's summon battle (the four niches cut, each landmark in its own; you start at
+## yours), or "" (the hunt and the other battles)
+func build(w: World, group: Node3D, summon := "") -> void:
+	world = w; G = group; bays = summon != ""
 	Phys.set_world_size(HALF); Phys.set_nav(int(HALF * 2.0) + 4, 1.0)
 	Phys.PIT = {"x0": -HALF - 10.0, "x1": HALF + 10.0, "z0": -HALF - 10.0, "z1": HALF + 10.0, "y": PIT_Y}
 	for i in 4: var k := ArtKit.new(); k.detail = 0.8; kits.push_back(k)
@@ -211,9 +240,16 @@ func build(w: World, group: Node3D) -> void:
 	_spires()   # (first: the ring's parapet and the gallery leave room for them)
 	_terraces()   # (before the ring too: the foundries' outer doors are openings in its parapet)
 	_rim(); _dais(); _bridges(); _ring(); _gallery(); _trench(); _ribs(); _floats(); _lava()
+	if bays: _bays()
 	_posts()
 	_meshes()
 	world.start = {"x": FOUNDRY.w.x - 2.0, "z": 0.0, "yaw": -PI / 2.0, "y": MID_Y}; world.spawns.clear()
+	if bays:   # the landmarks in their niches (BannerPlain's own, as on the plain), on their people's ground; you at yours
+		var places := {}
+		for r: String in BAYS: places[r] = {"at": hall_at(r), "front": hall_front(r), "door": hall_front(r), "ground": 6.4, "scorch": 6.4, "pal": 7.4}
+		plain = BannerPlain.new(); plain.build_halls(w, group, places, room_at)
+		var s0: Vector3 = BannerPlain.spots_at(summon, hall_at(summon), hall_front(summon))[1]; var f := hall_front(summon)
+		world.start = {"x": s0.x, "z": s0.z, "yaw": atan2(-f.x, -f.z), "y": s0.y}
 	for l: Vector3 in lamps_at: world.lamps.push_back({"x": l.x, "y": l.y, "z": l.z})
 	Phys.index_colliders(); Phys.build_nav()
 
@@ -231,16 +267,22 @@ func _meshes() -> void:
 
 ## the caldera's wall: a ring of black basalt round it all, ledges on it, lava falling down it in threads
 func _rim() -> void:
+	var cut := bay_half() if bays else 0.0   # (the summon battle: the niches are at the quarters' ends)
 	for q in 4:
 		var a0 := q * 90.0; var mid := at_deg(a0 + 45.0, 50.0, 0.0); var k := _k(mid.x, mid.z)
 		k.paint(C_BASALT, 0.1, 0.8, ArtKit.IRON)
-		k.ring_sector(0, 0, RIM_R, RIM_R + 8.0, deg_to_rad(a0), deg_to_rad(a0 + 90.0), PIT_Y - 1.0, 36.0, 24, false)
+		k.ring_sector(0, 0, RIM_R, RIM_R + 8.0, deg_to_rad(a0 + cut), deg_to_rad(a0 + 90.0 - cut), PIT_Y - 1.0, 36.0, 24, false)
 		k.paint(C_ROCK, 0.1, 0.85, ArtKit.IRON)
 		for j in 6:   # (ledges and buttresses of rock along it)
 			var a := a0 + 7.0 + j * 14.0; var y := 3.0 + fposmod(j * 7.3 + q * 3.1, 20.0)
+			if in_bay_arc(a, 1.0) or in_bay_arc(a + 6.0, 1.0): continue
 			k.ring_sector(0, 0, RIM_R - 1.2, RIM_R + 0.2, deg_to_rad(a), deg_to_rad(a + 6.0), y, y + 1.4, 3)
-	solid_ring(RIM_R, RIM_R + 4.0, 0.0, 360.0, PIT_Y - 1.0, 60.0)
+	var holes: Array = []
+	if bays:
+		for r: String in BAYS: holes.push_back(bay_box(r, BAY_IN - 1.1, BAY_BACK + 1.0, -BAY_W, BAY_W))
+	solid_ring(RIM_R, RIM_R + 4.0, 0.0, 360.0, PIT_Y - 1.0, 60.0, holes)
 	for i in 14:   # threads of lava down the wall
+		if in_bay_arc(i * 25.7 + 9.0, 2.5): continue
 		var a := deg_to_rad(i * 25.7 + 9.0); var p := Vector3(cos(a), 0, sin(a)) * (RIM_R - 0.05)
 		glow.ribbon(p + Vector3(0, 30.0 - fposmod(i * 3.7, 12.0), 0), p + Vector3(0, LAVA_Y + 0.2, 0), 0.5 + fposmod(i * 0.37, 0.6), C_LAVA.lerp(C_LAVA2, fposmod(i * 0.41, 1.0)), -p.normalized())
 
@@ -439,10 +481,10 @@ func _terraces() -> void:
 		for zz: float in [-3.2, 0.0, 3.2]: glow.strip(Vector3(s * (float(TER_X[1]) - 0.4), MID_Y + 0.02, zz * 1.4), Vector3(c.x + s * BASE_R * 0.2, MID_Y + 0.02, zz * 0.4), 0.16, C_EMBER.darkened(0.15), true)
 		# two iron lamps by the wall
 		for zz: float in [-5.2, 5.2]:
-			var lp := Vector3(s * (float(TER_X[1]) - 1.4), MID_Y, zz)
+			var lp := Vector3(s * (float(TER_X[1]) - 1.4), MID_Y, zz) if not bays else Vector3(s * 44.6, MID_Y, zz * 1.15)   # (the summon battle: by the foundry's door, the landmark where they were)
 			k.paint(C_IRON, 0.85, 0.5, ArtKit.IRON); k.at(lp); k.cyl(0.14, 0.1, 2.4, 6); k.pop(); k.at(lp + Vector3(0, 2.4, 0)); k.cyl(0.45, 0.6, 0.35, 8); k.pop()
 			glow.disc(lp.x, MID_Y + 2.76, lp.z, 0.42, C_LAVA2, 10); lamps_at.push_back(lp + Vector3(0, 3.1, 0))
-		for i in 3:   # ash banners on the wall over it
+		for i in (0 if bays else 3):   # ash banners on the wall over it (none where a niche is cut)
 			var a := (180.0 if side == "w" else 0.0) + (i - 1) * 9.0; var p := at_deg(a, RIM_R - 0.1, 0.0); var tn := at_deg(a + 90.0, 1.0, 0.0); var inw := -p.normalized()
 			var rows: Array = []
 			for j in 5: var u := j / 4.0; rows.push_back(PackedVector3Array([p - tn * 0.9 + Vector3(0, MID_Y + 9.0 - u * 6.5, 0) + inw * u * 0.3, p + tn * 0.9 + Vector3(0, MID_Y + 9.0 - u * 6.5, 0) + inw * u * 0.3]))
@@ -451,6 +493,59 @@ func _terraces() -> void:
 		# the foundry's outer door, open through the ring's parapet on to it
 		openings.push_back({"x0": minf(s * 40.6, s * 43.0), "z0": -1.4, "x1": maxf(s * 40.6, s * 43.0), "z1": 1.4, "door": true})
 		terraces.push_back({"side": side, "c": c, "box": {"x0": x0, "z0": z0, "x1": x1, "z1": z1}})
+
+## 6-B's summon battle: the four niches cut into the wall (the landmarks in them are BannerPlain's). Each: the wall under
+## its floor round as the rest of the wall, its floor of black glass with a vein of fire to the landmark, the wall's rock
+## standing on its two sides and at its back up to the rim, ash banners on its sides, two iron lamps at its mouth and
+## a lamp over its landmark. The west and east ones open off the terraces (a knee-high wall where the niche is wider than
+## the terrace, over the lava); the north and south ones off the gallery
+func _bays() -> void:
+	for race: String in BAYS:
+		var o: Vector3 = BAYS[race]; var ac := Vector3(absf(o.z), 0.0, absf(o.x)); var yb := bay_y(race); var low := yb < GAL_Y - 1.0; var th := 1.4 if low else 1.8
+		var d := bay_deg(race); var hd := bay_half(); var k := _k(o.x * 50.0 + 0.01, o.z * 50.0 + 0.01)
+		k.paint(C_BASALT, 0.1, 0.8, ArtKit.IRON); k.ring_sector(0, 0, RIM_R, RIM_R + 8.0, deg_to_rad(d - hd), deg_to_rad(d + hd), PIT_Y - 1.0, yb - th, 6, false)
+		var fl := bay_box(race, BAY_IN, BAY_BACK + 0.2, -BAY_W, BAY_W)
+		k.paint(C_OBS, 0.2, 0.55, ArtKit.OBSIDIAN, 3, 0.0); k.slab(float(fl.x0), yb - th, float(fl.z0), float(fl.x1), yb, float(fl.z1), true)
+		Phys.add_collider(float(fl.x0), PIT_Y - 1.0, float(fl.z0), float(fl.x1), yb, float(fl.z1), "concrete")
+		for sg: float in [-1.0, 1.0]:   # veins of fire along its floor, in from the mouth toward the landmark
+			var p0 := o * (BAY_IN + 0.5) + ac * sg * (BAY_W - 1.2) + Vector3(0, yb + 0.02, 0); var p1 := o * (BAY_BACK - 1.0) + ac * sg * 4.2 + Vector3(0, yb + 0.02, 0)
+			glow.strip(p0, p1, 0.16, C_EMBER.darkened(0.15), true)
+		k.paint(C_BASALT, 0.1, 0.8, ArtKit.IRON)
+		for sg: float in [-1.0, 1.0]:   # its side walls, the rock up to the rim's top
+			var w := bay_box(race, BAY_IN - 0.6, BAY_BACK + 1.0, BAY_W if sg > 0.0 else -BAY_W - 1.6, BAY_W + 1.6 if sg > 0.0 else -BAY_W)
+			k.slab(float(w.x0), PIT_Y - 1.0, float(w.z0), float(w.x1), 36.0, float(w.z1)); Phys.add_collider(float(w.x0), PIT_Y - 1.0, float(w.z0), float(w.x1), 60.0, float(w.z1), "concrete")
+			for j in 3:   # (ledges of rock on it, as on the rest of the wall)
+				var y := yb + 6.0 + j * 7.0 + fposmod(j * 3.1 + d * 0.01, 2.0); var e := bay_box(race, BAY_IN + 1.0 + j * 2.5, BAY_IN + 3.6 + j * 2.5, BAY_W - 0.9 if sg > 0.0 else -BAY_W, BAY_W if sg > 0.0 else -BAY_W + 0.9)
+				k.paint(C_ROCK, 0.1, 0.85, ArtKit.IRON); k.slab(float(e.x0), y, float(e.z0), float(e.x1), y + 1.2, float(e.z1))
+			k.paint(C_BASALT, 0.1, 0.8, ArtKit.IRON)
+		var bw := bay_box(race, BAY_BACK, BAY_BACK + 1.0, -BAY_W - 1.6, BAY_W + 1.6)
+		k.slab(float(bw.x0), yb - th, float(bw.z0), float(bw.x1), 36.0, float(bw.z1)); Phys.add_collider(float(bw.x0), yb, float(bw.z0), float(bw.x1), 60.0, float(bw.z1), "concrete")
+		if low:   # a knee-high wall over the lava where the niche is wider than the terrace before it
+			k.paint(C_OBS2, 0.2, 0.55, ArtKit.OBSIDIAN, 3, 0.0)
+			for sg: float in [-1.0, 1.0]:
+				var kw := bay_box(race, BAY_IN, BAY_IN + 0.5, TER_Z if sg > 0.0 else -BAY_W, BAY_W if sg > 0.0 else -TER_Z)
+				k.slab(float(kw.x0), yb, float(kw.z0), float(kw.x1), yb + 0.85, float(kw.z1)); Phys.add_collider(float(kw.x0), yb, float(kw.z0), float(kw.x1), yb + 0.85, float(kw.z1), "concrete")
+		for sg: float in [-1.0, 1.0]:   # ash banners on its side walls, facing across it
+			for j in 2:
+				var p := o * (BAY_IN + 2.2 + j * 5.6) + ac * sg * (BAY_W - 0.06); var inw := -ac * sg; var tn := o
+				var rows: Array = []
+				for i in 5: var u := i / 4.0; rows.push_back(PackedVector3Array([p - tn * 0.9 + Vector3(0, yb + 10.0 - u * 6.5, 0) + inw * u * 0.3, p + tn * 0.9 + Vector3(0, yb + 10.0 - u * 6.5, 0) + inw * u * 0.3]))
+				k.paint(Color("3a3436"), 0.0, 0.9, ArtKit.CLOTH); k.sheet(rows, inw)
+				k.paint(C_RUNE, 0.0, 0.5, ArtKit.PLAIN, 2, 0.8); k.toward(p + inw * 0.25 + Vector3(0, yb + 7.4, 0), -inw); k.rune(500 + j + (2 if sg > 0.0 else 0) + Races.ORDER.find(race) * 4, 0.8, 0.09, 0.0); k.pop()
+			var lp := o * (BAY_IN + 0.9) + ac * sg * (BAY_W - 0.9) + Vector3(0, yb, 0)   # an iron lamp at each side of its mouth
+			k.paint(C_IRON, 0.85, 0.5, ArtKit.IRON); k.at(lp); k.cyl(0.14, 0.1, 2.4, 6); k.pop(); k.at(lp + Vector3(0, 2.4, 0)); k.cyl(0.45, 0.6, 0.35, 8); k.pop()
+			glow.disc(lp.x, yb + 2.76, lp.z, 0.42, C_LAVA2, 10); lamps_at.push_back(lp + Vector3(0, 3.1, 0))
+		lamps_at.push_back(hall_at(race) + Vector3(0, 8.0, 0) + hall_front(race) * 11.0)   # (and one before its landmark, up over its floor)
+
+## whether a thing r metres round fits at p, on the floor of a niche, a terrace or the gallery: what of a landmark would
+## stand in the wall or out over the lava is left out (BannerPlain.build_halls)
+func room_at(p: Vector3, r: float) -> bool:
+	for race: String in BAYS:
+		if absf(p.y - bay_y(race)) < 1.5 and in_box(p.x, p.z, bay_box(race, BAY_IN, BAY_BACK, -BAY_W, BAY_W), -r): return true
+	for t: Dictionary in terraces:
+		if absf(p.y - MID_Y) < 1.5 and in_box(p.x, p.z, t.box, -r - 0.5): return true
+	var R := Vector2(p.x, p.z).length()
+	return absf(p.y - GAL_Y) < 1.5 and R > GAL_R0 + 0.5 + r and R < GAL_R1 - r
 
 ## sanguine briars: thorny red vines along a wall from a to b (touching them slows and cuts; they feed the demons near)
 func _briar(a: Vector3, b: Vector3, reach: float) -> void:
@@ -479,8 +574,10 @@ func _gallery() -> void:
 			for j in 3: var p := at_deg(lerpf(b0, b1, (j + 0.5) / 3.0), (GAL_R0 + GAL_R1) * 0.5, 0.0); k.at(Vector3(p.x, PIT_Y, p.z)); k.cyl(1.6, 1.1, GAL_Y - 1.8 - PIT_Y, 8, false); k.pop()   # (its piers, down into the lava)
 		solid_ring(GAL_R0, GAL_R1, a0, a1, GAL_Y - 1.8, GAL_Y, holes)
 		solid_ring(GAL_R0, GAL_R0 + 0.5, a0, a1, GAL_Y, GAL_Y + 0.95, holes)
-		for i in 9:   # ash banners on the wall behind it
-			var a := lerpf(a0 + 6.0, a1 - 6.0, i / 8.0); var p := at_deg(a, RIM_R - 0.1, 0.0); var tn := at_deg(a + 90.0, 1.0, 0.0); var inw := -p.normalized()
+		for i in 9:   # ash banners on the wall behind it (none by a niche)
+			var a := lerpf(a0 + 6.0, a1 - 6.0, i / 8.0)
+			if in_bay_arc(a, 2.5): continue
+			var p := at_deg(a, RIM_R - 0.1, 0.0); var tn := at_deg(a + 90.0, 1.0, 0.0); var inw := -p.normalized()
 			var rows: Array = []
 			for j in 5: var u := j / 4.0; rows.push_back(PackedVector3Array([p - tn * 0.9 + Vector3(0, GAL_Y + 9.0 - u * 6.5, 0) + inw * u * 0.3, p + tn * 0.9 + Vector3(0, GAL_Y + 9.0 - u * 6.5, 0) + inw * u * 0.3]))
 			var kb := _k(p.x, p.z); kb.paint(Color("3a3436"), 0.0, 0.9, ArtKit.CLOTH); kb.sheet(rows, inw)

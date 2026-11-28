@@ -84,6 +84,7 @@ func brief_line() -> String: return ""
 func brief() -> Array: return []
 func win_title() -> String: return "승리"
 func pause_line() -> String: return str(Realm.NAMES.get(key, ""))
+func mode_name() -> String: return str(Realm.NAMES.get(key, ""))   # (the screens' name for it: 6-B's summon battle is not the plain's)
 func record_key() -> String: return "t10" + key.substr(0, 2)   # (t10sa, t10si: beside the stages' own best times)
 func bonus() -> int: return 0
 func tac() -> Array: return []             # marks for the map: [{x, z, c, r, label}]

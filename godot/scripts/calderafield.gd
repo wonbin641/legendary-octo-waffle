@@ -230,8 +230,12 @@ static func leap(a: Caldera, rm, f) -> bool:
 	if pi >= path.size(): return false
 	var to: Vector3 = path[pi]; var d := Vector2(to.x - f.pos.x, to.z - f.pos.z)
 	if d.length() < 0.6 or d.length() > float(LEAP.far) or absf(to.y - f.pos.y) > 0.8: return false
-	var dir := Vector3(d.x, 0, d.y).normalized()
-	if not lava_under(a, f.pos + dir * float(LEAP.at)) or lava_under(a, to): return false
+	var dir := Vector3(d.x, 0, d.y).normalized(); var ahead: Vector3 = f.pos + dir * float(LEAP.at)
+	var gap := lava_under(a, ahead)
+	if not gap:   # (a knee-high lip at the edge first, the lava just past it, as the ring's inner edge where a floating slab comes up: over both)
+		var lip: float = Phys.ground_at(ahead.x, f.pos.y + 1.2, ahead.z, 0.2) - f.pos.y
+		gap = lip > 0.3 and lip < 0.95 and lava_under(a, f.pos + dir * (float(LEAP.at) + 0.9))
+	if not gap or lava_under(a, to): return false
 	var air := 2.0 * float(LEAP.up) / 19.0 + maxf(0.0, f.pos.y - to.y) * 0.08   # (the time in the air, a little more for a drop)
 	f.leaping = true; f.brain["fling"] = true; f.vel = dir * clampf(d.length() / air, float(LEAP.v_min), float(LEAP.v_max)); f.vy = float(LEAP.up); f.pos.y += 0.05; f.grounded = false
 	rm.note(["leap", f.id])

@@ -1130,6 +1130,7 @@ func _ready() -> void:
 	_realm_art(gm, pl, w, cam)
 	_caldera(gm, en, pl, g, pr, w, cam, fxn, lt)
 	_caldera_team(gm, en, pl, g, pr, w, cam)
+	_caldera_plain(gm, en, pl, w, cam)
 	_reward_card(gm, en, pl)
 	await _accounts()
 	# 1-1: the helmet takes the first shot to the head
@@ -4912,11 +4913,11 @@ func _has_col(mesh: Mesh, hex: String) -> bool:
 func _caldera_team(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, cam: Camera3D) -> void:
 	reset_test_state(); seed(1616)
 	var save0: Dictionary = Store.save
-	Store.settings.altarMode = "plain"; var plain_off := Realm.picked_altar() == "solo"
+	Store.settings.altarMode = "plain"; var plain_on := Realm.picked_altar() == "plain"
 	Store.settings.altarMode = "sanctum"; Store.settings.realmRace = "demon"; Store.settings.realmBomb = "oil"
 	gm.begin(16); var rm: Realm = gm.rm; var A: Caldera = w.altar; var ai: RealmAI = rm.ai
-	check("6-B's briefing opens the sanctum and the siege on the caldera (the building summon battle not yet: picked, it is the hunt); a team battle there is five a side with 6-1's rules and no demons at their posts, the inquisitor none",
-		plain_off and rm != null and rm.mode is ModeSanctumCaldera and rm.altar == A and rm.all.size() == 10 and rm.team_of("us").size() == 5 and en.list.is_empty() and gm.boss == null
+	check("6-B's briefing opens the sanctum, the siege and the building summon battle on the caldera; a team battle there is five a side with 6-1's rules and no demons at their posts, the inquisitor none",
+		plain_on and rm != null and rm.mode is ModeSanctumCaldera and rm.altar == A and rm.all.size() == 10 and rm.team_of("us").size() == 5 and en.list.is_empty() and gm.boss == null
 		and rm.mode.record_key() == "t16sa" and rm.mode.bonus() == 30000 * Store.PAY and rm.mode.music_set() == "rt", [rm.all.size(), en.list.size()])
 	var md: ModeSanctumCaldera = rm.mode; var me: Realm.Fighter = rm.me
 	rm.ai_off = true; rm.log_on = true; rm.look.base_shield(false)
@@ -5098,12 +5099,153 @@ func _caldera_team(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: Worl
 	u.queue_free()
 	var tm := TacMap.new(); tm.game = gm; tm.setup(Store.ST_ALTAR); var leg: Array = tm.legend(true)
 	var texts := leg.map(func(q): return str(q[1]))
-	check("6-B's briefing: the four battles (the building summon battle shut for now), and for a team battle your people and your bomb; the round map's legend shows the two sides and the match's marks",
-		picks.get("solo", false) and picks.get("sanctum", false) and picks.get("siege", false) and picks.has("plain") and not picks.plain and picks.get("demon", false) and picks.get("oil", false)
+	check("6-B's briefing: the four battles, all open, and for a team battle your people and your bomb; the round map's legend shows the two sides and the match's marks",
+		picks.get("solo", false) and picks.get("sanctum", false) and picks.get("siege", false) and picks.get("plain", false) and picks.get("demon", false) and picks.get("oil", false)
 		and texts.has("우리 편") and texts.has("적") and texts.has("우리 본진") and texts.has("비전 핵"), [picks, texts])   # (both wards down by now: the nucleus is what is left to show)
 	var wood_sa := ModeSanctum.new(); var wood_si := ModeSiege.new()
 	check("6-1's own sanctum and siege keep the Silverwood's places (the Moonwell's pavilion, the court's wards, the tower's nucleus)",
 		wood_sa.center() == ElfWood.WELL and wood_sa.zone_r() == ModeSanctum.ZONE and wood_si.sites == ModeSiege.SITES and wood_si.nuc == ModeSiege.NUC and wood_si.slots == ModeSiege.SLOTS and wood_si.nuc_where() == "천문대의", [wood_sa.center()])
+	Store.save = save0; reset_test_state(); gm.begin(16)
+
+## 6-B's building summon battle (scripts/mode_plain_caldera.gd, caldera.gd's niches, plain.gd's landmarks raised): 6-2's
+## rules on the caldera, each people's landmark in a niche cut into its wall, the others' places before them, the tide
+## on the first fall, and the screens
+func _caldera_plain(gm: Game, en: Enemies, pl: Player, w: World, cam: Camera3D) -> void:
+	reset_test_state(); seed(1717)
+	var save0: Dictionary = Store.save
+	Store.settings.altarMode = "sanctum"; gm.begin(16)
+	var shut_rim := not w.altar.bays and w.plain == null and Phys.collide_at(7.0, Caldera.GAL_Y + 3.0, 57.0, 0.4, 1.6) != null and Phys.collide_at(58.0, Caldera.MID_Y + 2.0, 8.0, 0.4, 1.6) != null
+	Store.settings.altarMode = "plain"; Store.settings.realmRace = "dwarf"; Store.settings.realmBomb = "oil"
+	gm.begin(16); var rm: Realm = gm.rm; var A: Caldera = w.altar; var md: ModePlainCaldera = rm.mode; var kit: RealmKit = rm.kit; var me: Realm.Fighter = rm.me; var P: BannerPlain = w.plain
+	rm.log_on = true
+	var step := func(secs: float, dt := 1.0 / 60.0) -> void:
+		var t := 0.0
+		while t < secs - 1e-9: pl.update(dt, cam, 0.0); A.update(dt, pl); gm.rm.update(dt); w.plain.update(dt); t += dt
+	var near_hall := func(p: Vector3, race: String, extra: float) -> bool: return Vector2(p.x - Caldera.hall_at(race).x, p.z - Caldera.hall_at(race).z).length() < float(BannerPlain.BODY[race][0]) + extra and absf(p.y - Caldera.hall_at(race).y) < 1.0
+	# ---- the niches and the landmarks in them ----
+	var open_bays := A.bays and Phys.collide_at(7.0, Caldera.GAL_Y + 3.0, 57.0, 0.4, 1.6) == null and Phys.collide_at(58.0, Caldera.MID_Y + 2.0, 8.0, 0.4, 1.6) == null
+	var walls := Phys.collide_at(9.8, Caldera.GAL_Y + 3.0, 60.0, 0.3, 1.6) != null and Phys.collide_at(0.0, Caldera.GAL_Y + 3.0, 65.5, 0.3, 1.6) != null and Phys.collide_at(-65.5, Caldera.MID_Y + 3.0, 0.0, 0.3, 1.6) != null and Phys.collide_at(-58.0, Caldera.MID_Y + 3.0, -9.8, 0.3, 1.6) != null
+	var floors := absf(Phys.ground_at(7.0, Caldera.GAL_Y + 1.0, 62.0, 0.3) - Caldera.GAL_Y) < 0.01 and absf(Phys.ground_at(-58.0, Caldera.MID_Y + 1.0, 8.0, 0.3) - Caldera.MID_Y) < 0.01 and absf(Phys.ground_at(7.0, Caldera.GAL_Y + 1.0, -63.5, 0.3) - Caldera.GAL_Y) < 0.01
+	var placed := true
+	for r: String in Races.ORDER:
+		var H: Dictionary = P.halls[r]; var bx: Array = H.boxes
+		if (H.at as Vector3).distance_to(Caldera.hall_at(r)) > 0.01 or (md.halls[r].pos as Vector3).distance_to(Caldera.hall_at(r)) > 0.01 or bx.is_empty() or not bx.all(func(b): return is_same((b as Phys.Box).ref, md.halls[r])): placed = false
+	var where_ok := Caldera.hall_at("orc").x < -50.0 and Caldera.hall_at("dwarf").x > 50.0 and Caldera.hall_at("demon").z < -50.0 and Caldera.hall_at("elf").z > 50.0 and Caldera.hall_at("orc").y == Caldera.MID_Y and Caldera.hall_at("dwarf").y == Caldera.MID_Y and Caldera.hall_at("demon").y == Caldera.GAL_Y and Caldera.hall_at("elf").y == Caldera.GAL_Y
+	var forge_faces: bool = (P.halls.dwarf.boxes as Array).any(func(b): return absf((b as Phys.Box).minx - (Caldera.hall_at("dwarf").x - 5.0)) < 0.01 and absf((b as Phys.Box).maxz - 6.0) < 0.01)   # (the forge turned: its great door toward the middle)
+	check("6-B's summon battle cuts four niches into the caldera's wall, open to the sky, walled at their sides and backs: the orcs' war totem behind the west terrace and the dwarves' rune forge behind the east one (the middle tier), the demons' rift gate off the north gallery and the elves' moon spire off the south one (the top tier), each landmark turned to the middle and its boxes carrying it; the caldera of the other battles keeps its wall whole",
+		shut_rim and open_bays and walls and floors and placed and where_ok and forge_faces, [shut_rim, open_bays, walls, floors, placed, where_ok, forge_faces])
+	# ---- who stands where first ----
+	var lone: bool = rm.all.size() == 1 and me.race == "dwarf" and md.mine == "dwarf" and md.halls.dwarf.team == "us" and ["elf", "orc", "demon"].all(func(r): return md.halls[r].team == "them")
+	var at_home: bool = near_hall.call(me.pos, "dwarf", 9.0)
+	var prep0 := md.phase == "prep" and md.altar_ok() and md.held(me)
+	step.call(ModePlain.PREP + 8.2)
+	var first := {}
+	for r: String in Races.ORDER: first[r] = md.of(r).size()
+	var on_floors := true
+	for r: String in Races.ORDER:
+		for f: Realm.Fighter in md.of(r):
+			if not near_hall.call(f.pos, r, 10.0): on_floors = false
+	check("it begins as 6-2 does: you alone before your own people's landmark (the dwarves' forge, on the east terrace), ten seconds to get ready at its altar; then each landmark summons one of its people on its own floor before its niche",
+		lone and at_home and prep0 and md.phase == "fight" and first == {"elf": 1, "dwarf": 1, "orc": 1, "demon": 1} and on_floors, [lone, at_home, prep0, md.phase, first, on_floors])
+	# ---- the others' ways and places ----
+	var ai: RealmAI = rm.ai; var ways := {}
+	for r: String in ["elf", "orc", "demon"]:
+		var path: Array = ai.route(md.hall_spots("dwarf")[1], md.hall_spots(r)[1], false)
+		ways[r] = path.size() > 2 and (path[path.size() - 1] as Vector3).distance_to(md.hall_spots(r)[1]) < 0.01
+	var stands_ok := true
+	for r: String in Races.ORDER:
+		var list: Array = md._stands[r]; var c := Caldera.hall_at(r)
+		if list.size() < 6 or list.filter(func(q): return bool(q[2])).size() < 4 or (md._guards[r] as Array).is_empty(): stands_ok = false
+		for q: Array in list:
+			if Vector2(Caldera.hall_front(r).x, Caldera.hall_front(r).z).dot(Vector2((q[0] as Vector3).x - c.x, (q[0] as Vector3).z - c.z)) < 0.0: stands_ok = false
+	for r: String in Races.ORDER:
+		for i in 5: md.summon(r)
+	rm.ai_off = true
+	for r: String in Races.ORDER: md.next[r] = 999.0
+	var raider: Realm.Fighter = md.of("orc").filter(func(f): return md.role[f.id] == "raid")[0]
+	var gr := md.goal(raider)
+	var axe: Realm.Fighter = md.of("dwarf").filter(func(f): return md.role[f.id] == "raid")[0]
+	var keep_me := me.pos; me.pos = Caldera.hall_at("demon") + Vector3(0, 0, 9.0)   # (you by the demons' niche: ours go for it)
+	rm.become(axe, "orc"); var g_close := md.goal(axe); rm.become(axe, "elf"); var g_far := md.goal(axe); rm.become(axe, "dwarf"); me.pos = keep_me
+	var guard: Realm.Fighter = md.of("demon").filter(func(f): return md.role[f.id] == "guard")[0]
+	var gg := md.goal(guard)
+	var dc := Caldera.hall_at("demon"); var far_d := Vector2(g_far.at.x - dc.x, g_far.at.z - dc.z).length()
+	var eye: Vector3 = (g_far.at as Vector3) + Vector3(0, 1.5, 0); var aim := dc + Vector3(0, 3.5, 0)
+	var seen_far := not Phys.raycast_static(eye, (aim - eye).normalized(), (aim - eye).length()) or (Phys.rh_box != null and is_same(Phys.rh_box.ref, md.halls.demon))
+	check("the others find their way from your landmark to each of theirs over the caldera's tiers; each landmark has its places before its niche, seen from: an orc strikes the demons' gate from its own floor up on the gallery, an elf from farther back where she sees it; their raider makes for yours, their guard keeps watch on his own floor before his niche",
+		not ways.values().has(false) and stands_ok and near_hall.call(gr.at, "dwarf", 16.0) and is_same(md.prize(raider), md.halls.dwarf) and near_hall.call(g_close.at, "demon", 4.5) and absf(float(g_far.at.y) - Caldera.GAL_Y) < 1.0 and far_d > 4.8 + 8.0 and seen_far
+		and near_hall.call(gg.at, "demon", 11.0) and Vector2(gg.at.x - dc.x, gg.at.z - dc.z).dot(Vector2(0, 1)) > 0.0 and md.prize(guard) == null, [ways, stands_ok, gr.at, g_close.at, g_far.at, far_d, seen_far, gg.at])
+	# ---- blows on a landmark ----
+	var tot: Dictionary = md.halls.orc
+	var a0 := kit.hurt_thing(tot, 100.0, "physical", me); var a1 := kit.hurt_thing(tot, 100.0, "physical", axe); tot.hp = ModePlain.HP
+	rm.become(me, "elf"); rm.mend(me)
+	me.pos = Caldera.hall_at("orc") + Vector3(14.0, 0.0, 0.0); me.aim = Vector3(-1, 0, 0); me.yaw = PI / 2.0
+	var bolt_t := 0.0
+	while bolt_t < 0.6: kit.act(me, {"fire": true}, 1.0 / 60.0); kit.step(1.0 / 60.0); bolt_t += 1.0 / 60.0
+	while bolt_t < 1.2: kit.act(me, {}, 1.0 / 60.0); kit.step(1.0 / 60.0); bolt_t += 1.0 / 60.0
+	var by_bolt := ModePlain.HP - float(tot.hp)
+	rm.become(me, "dwarf"); rm.mend(me); me.pos = keep_me
+	check("a blow on a landmark is as on the plain: yours in full, one of the summoned's a fifth; a bolt from the west terrace that meets the war totem's boxes strikes it",
+		is_equal_approx(a0, 100.0) and is_equal_approx(a1, 100.0 * ModePlain.TROOPS) and by_bolt > 30.0, [a0, a1, by_bolt])
+	# ---- a landmark broken stirs the caldera ----
+	var n_boxes := Phys.colliders.size(); var orc_men: Array = md.of("orc"); var sh0 := me.shards; tot.hp = 1.0
+	kit.hurt_thing(tot, 50.0, "physical", me)
+	var fell: bool = P.halls.orc.fallen and not md.standing("orc") and Phys.colliders.size() < n_boxes and (P.halls.orc.ruin_boxes as Array).size() > 0 and (P.halls.orc.ruin_boxes as Array).all(func(b): return (b as Phys.Box).miny >= Caldera.MID_Y - 0.01)
+	var hunting: bool = orc_men.all(func(f): return md.role[f.id] == "hunt")
+	var tide0: bool = A.tide_on and md.tided and absf(A.tide_time - ModePlainCaldera.TIDE_T) < 0.01
+	step.call(ModePlainCaldera.TIDE_T + 0.5)
+	var risen: bool = A.tide >= 1.0 and not ai.nodes.has("st_0") and ai.nodes.has("fl_45_0")
+	var el: Dictionary = md.halls.elf; el.hp = 1.0; kit.hurt_thing(el, 50.0, "physical", me); step.call(0.5)
+	check("a landmark broken, as on the plain (its boxes go, its ruin's come on its own floor, what it had summoned comes for you, 250 shards); and the first one down stirs the caldera: the magma tide rises over twelve seconds (the trench's stones out of the others' ways, the floating slabs in them) and stays up when another falls",
+		fell and hunting and me.shards - sh0 >= int(ModePlain.SHARDS.hall) and tide0 and risen and A.tide_on and not md.standing("elf"), [fell, hunting, tide0, risen, A.tide_on])
+	# ---- falling and coming back ----
+	var foe: Realm.Fighter = md.of("demon")[0]
+	me.inv = 0.0; rm.slay(me, foe); var will_back := me.back_t > ModePlain.BACK - 0.1
+	step.call(ModePlain.BACK + 0.3); var came_back: bool = me.alive and near_hall.call(me.pos, "dwarf", 9.0)
+	var lava_at := Vector3(0.0, A.lava_y - 0.4, -26.0); me.pos = lava_at; pl.pos = lava_at; me.inv = 0.0; step.call(0.05)
+	var lava_down := not me.alive and rm.log.any(func(q): return q[0] == "lava" and int(q[1]) == me.id)
+	step.call(ModePlain.BACK + 0.3); var back2: bool = me.alive and near_hall.call(me.pos, "dwarf", 9.0)
+	check("falling while your landmark stands, you are back before it on the east terrace in 8 s; the lava takes you as it takes anyone, and you are back there all the same",
+		will_back and came_back and lava_down and back2, [will_back, came_back, lava_down, back2])
+	# ---- the screens ----
+	var Hd := md.hud()
+	var tac_ok: bool = md.tac().size() == 4 and md.tac().all(func(q): return Vector2(float(q.x), float(q.z)).length() > 55.0) and str(md.tac()[1].c) == "5f9cff"
+	check("its screen: the four landmarks at the top under 건물 소환전 (yours marked); the map's four marks in the niches (yours blue) and the map wide enough for them; the caldera's battles' music; its own name on the map and the pause",
+		(Hd.halls as Array).size() == 4 and str(Hd.title) == "건물 소환전 · 드워프" and tac_ok and TacMap.half_of(16) > Caldera.BAY_BACK and md.music_set() == "rt" and md.mode_name() == "건물 소환전" and md.pause_line().begins_with("건물 소환전 · 심연의 흑요석 제단"), [Hd.title, md.tac(), TacMap.half_of(16)])
+	# ---- the battle won, and who won it ----
+	reset_test_state(); Store.save.cleared = [10, 11, 13]; Store.settings.altarMode = "plain"; Store.settings.realmRace = "elf"
+	var take := func() -> Array:
+		gm.begin(16); rm = gm.rm; md = rm.mode; kit = rm.kit; me = rm.me; rm.ai_off = true; md.set_phase("fight")
+		for r: String in Races.ORDER: md.next[r] = 999.0
+		var theirs: Array = Races.ORDER.filter(func(r): return r != md.mine)
+		for r: String in theirs: md.summon(r)
+		var m0: int = Store.save.money
+		for r: String in theirs: var th: Dictionary = md.halls[r]; th.hp = 1.0; kit.hurt_thing(th, 10.0, "physical", me)
+		var waiting := md.outcome == "" and md.foes_left() > 0
+		for f: Realm.Fighter in rm.all.duplicate():
+			if f.team == "them" and f.alive: f.inv = 0.0; rm.slay(f, me)
+		step.call(0.2); var decided := md.outcome == "won" and md.phase == "over"
+		step.call(ModePlain.OVER + 0.2)
+		return [waiting, decided, gm.ended and gm.result == "clear", Store.save.money - m0]
+	var t1: Array = take.call(); var t2: Array = take.call()
+	var rec: bool = Store.save.best.has("t16pelf") and not Store.save.best.has("t11elf") and not Store.save.cleared.has(16)
+	check("the battle is won when every landmark of theirs is broken and every one of theirs has fallen: the record kept for the people you won it with (6-B itself is cleared alone with your guns), a first win with each people paying 100,000 and again with the same people nothing",
+		t1[0] and t1[1] and t1[2] and int(t1[3]) == 50000 * Store.PAY and t2[2] and int(t2[3]) == 0 and rec and ModePlainCaldera.won_by().keys() == ["elf"], [t1, t2, rec])
+	# ---- the briefing ----
+	var fu := Ui.new(); fu.game = gm
+	fu.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); fu.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
+	fu.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); fu.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf")
+	add_child(fu); fu._build_brief(); fu._build_loadout(); fu._build_shop(); fu._build_over(); fu._build_dialog()
+	fu.tac = TacMap.new(); fu.tac.game = gm; fu.tac.f_mono = fu.f_mono; fu.tac.f_bold = fu.f_bold
+	Store.settings.realmRace = "orc"; fu.open_brief(16)
+	var picks := {}
+	for b in fu.find_children("*", "Button", true, false):
+		if b.has_meta("pick"): picks[str(b.get_meta("pick"))] = not b.disabled
+	var title: String = fu.br_title.text; var note: String = fu.br_note.text
+	fu.queue_free()
+	check("6-B's briefing for it: the four battles open (it picked), your people and your bomb; it says which people you go out as and what a first win with them pays; its lines tell of the niches and the tide",
+		picks.get("plain", false) and picks.get("solo", false) and Races.ORDER.all(func(r): return picks.get(r, false)) and Races.BOMBS.all(func(b): return picks.get(b, false))
+		and title == "심연의 흑요석 제단 · 오크로 출전" and note.contains("벽감") and note.contains("용암 조석") and note.contains("처음 이기면 보너스"), [picks, title, note.right(160)])
 	Store.save = save0; reset_test_state(); gm.begin(16)
 
 func _realm_art(gm: Game, pl: Player, w: World, cam: Camera3D) -> void:

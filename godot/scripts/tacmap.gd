@@ -64,7 +64,7 @@ static func half_of(st: int) -> float:
 	if st == Store.ST_ELF: return ElfWood.HALF   # (its map is folded in two: see _draw_strip)
 	if st == Store.ST_PLAIN: return BannerPlain.HALF
 	if st == Store.ST_ROAD: return DemonRoad.X1   # (folded in two as 6-1's: see _draw_road)
-	if st == Store.ST_ALTAR: return Caldera.RIM_R + 2.0
+	if st == Store.ST_ALTAR: return (Caldera.BAY_BACK + 1.5) if Realm.picked_altar() == "plain" else Caldera.RIM_R + 2.0   # (the summon battle: out to the niches' back walls)
 	return Lab.HALF + 2.0 if (st == 3 or st == 8) else (146.0 if st == 4 else (180.0 if st == 7 else (ToyRoom.HALF + 2.0 if st == Store.ST_TOY else 68.0)))
 
 func setup(st: int) -> void:
@@ -572,6 +572,10 @@ func _draw_caldera(ci, r: Rect2) -> void:
 	# up: the gallery's two halves and the spires at their ends, the hellfire rings on its edge
 	var top := Color("6e6478")
 	for side: String in Caldera.GALLERY: arc.call(Caldera.GAL_R0, Caldera.GAL_R1, float(Caldera.GALLERY[side][0]), float(Caldera.GALLERY[side][1]), top)
+	if live and w.altar.bays:   # the summon battle: the four niches cut into the wall (the terraces' height, the gallery's)
+		for race: String in Caldera.BAYS:
+			var b := Caldera.bay_box(race, Caldera.BAY_IN, Caldera.BAY_BACK, -Caldera.BAY_W, Caldera.BAY_W)
+			ci.draw_rect(Rect2(at.call(float(b.x0), float(b.z0)), Vector2(float(b.x1) - float(b.x0), float(b.z1) - float(b.z0)) * k), mid if Caldera.bay_y(race) < Caldera.GAL_Y - 1.0 else top)
 	if live:
 		for sp: Dictionary in w.altar.spires:
 			var b: Dictionary = sp.box; ci.draw_rect(Rect2(at.call(float(b.x0), float(b.z0)), Vector2(float(b.x1) - float(b.x0), float(b.z1) - float(b.z0)) * k), Color("8a7f96"))
