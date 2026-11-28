@@ -120,6 +120,11 @@ func _smoke() -> void:
 		Store.settings.realmMode = k; command("start 10"); command("sim 2")
 		print("smoke: stage 6-1 %s %s, %d fighters" % [k, state, game.rm.all.size() if game.rm != null else -1])
 	Store.settings.realmMode = was_r
+	var was_a := Realm.picked_altar()
+	for k in ["sanctum", "siege"]:   # 6-B's team battles on the caldera
+		Store.settings.altarMode = k; command("start 16"); command("sim 2")
+		print("smoke: stage 6-B %s %s, %d fighters, graph %d" % [k, state, game.rm.all.size() if game.rm != null else -1, game.rm.ai.nodes.size() if game.rm != null else -1])
+	Store.settings.altarMode = was_a
 	command("start 11"); command("sim 2")   # 6-2: the plain of the four banners
 	print("smoke: stage 6-2 %s, %d fighters, %d landmarks" % [state, game.rm.all.size() if game.rm != null else -1, game.rm.mode.halls.size() if game.rm != null else -1])
 	command("start 13"); command("sim 2")   # 6-A: the party of four up the road to the fallen tower
