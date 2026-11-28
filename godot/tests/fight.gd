@@ -31,10 +31,10 @@ func check(name: String, ok: bool, info = "") -> void:
 	if not ok: fails += 1
 
 # the pieces, each played in a game of its own: a fight in each stage (9: stage 5, the toy room, in its first mode; 10:
-# stage 6-1, the elves' Silverwood), 6-1's two team battles, 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the toy
-# flamethrower, falling
+# stage 6-1, the elves' Silverwood), 6-1's two team battles, 6-B's two on the caldera, 6-2 twice, 6-A's raid and its keys,
+# 6-1's battle keys, the toy flamethrower, falling
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16",
-	"realm sanctum elf 150", "realm siege orc 200", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "flame", "death"]
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "flame", "death"]
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
 # each in a game of its own (1.11.0), most fights pass on all ten (1-2: 7, stage 2: 8, 3-1: 9, 6-2's dwarf: 8), the toy
@@ -59,6 +59,7 @@ func _ready() -> void:
 	match w[0]:
 		"fight": _fight(int(w[1]))
 		"realm": _realm(w[1], w[2], float(w[3]))
+		"caldera": _caldera(w[1], w[2], float(w[3]))
 		"plain": _plain(w[1], float(w[2]), w[3] == "end")
 		"raid": _raid(w[1], float(w[2]))
 		"raidkeys": _raid_keys()
@@ -203,6 +204,33 @@ func _realm(mode: String, race: String, secs: float) -> void:
 		falls.us >= 3 and falls.them >= 3 and back >= 2 and int(n.get("skill", 0)) >= 5 and int(n.get("bomb", 0)) >= 3 and int(n.get("ult", 0)) >= 1 and moved,
 		{"seconds": snappedf(ticks * DT, 0.1), "falls": falls, "back": back, "skill": n.get("skill", 0), "bomb": n.get("bomb", 0), "ult": n.get("ult", 0), "state": md.state()})
 	Store.settings.realmMode = "solo"; main.command("menu")
+
+## one of 6-B's team battles on the caldera played by itself (your fighter too): as 6-1's, on the caldera's three tiers, and
+## the place in it: the others leap the trench's stones, climb its chains, step into its gates; few fall into the lava
+func _caldera(mode: String, race: String, secs: float) -> void:
+	seed(7500 + Realm.ALTAR_MODES.find(mode) + off)
+	Store.settings.altarMode = mode; Store.settings.realmRace = race
+	main.command("start 16"); var rm = main.game.rm; rm.auto = true; rm.log_on = true
+	var ticks := 0
+	for i in int(secs / DT):
+		if main.game.ended: break
+		main.tick(DT); ticks += 1
+	var n := {}; var falls := {"us": 0, "them": 0}; var lava := 0
+	for q: Array in rm.log:
+		n[q[0]] = int(n.get(q[0], 0)) + 1
+		if q[0] == "down":
+			falls[rm.by_id(int(q[1])).team] += 1
+			if str(q[4]) == "lava": lava += 1
+	var back: int = rm.all.filter(func(f): return f.deaths > 0 and f.alive).size()
+	var md = rm.mode; var moved := false; var what := ""
+	if mode == "sanctum": moved = float(md.gauge.us) + float(md.gauge.them) > 10.0 or md.round_n > 1; what = "the dais' gauges fill"
+	else: moved = int(n.get("take", 0)) > 0 and int(n.get("set", 0)) > 0; what = "the bomb is taken up and set at a ward on the gallery"
+	var downs: int = falls.us + falls.them
+	var used: int = int(n.get("chain", 0)) + int(n.get("leap", 0)) + int(n.get("gate", 0))
+	check("stage 6-B, %s on the caldera: a match plays itself (your fighter too, as a %s): both sides fight, fall and come back on their terraces; Shift, the bombs and the ultimates are used; %s; the others leap, climb and step through gates, and few fall into the lava" % [Realm.NAMES[mode], Races.R[race].name, what],
+		falls.us >= 3 and falls.them >= 3 and back >= 2 and int(n.get("skill", 0)) >= 5 and int(n.get("bomb", 0)) >= 3 and int(n.get("ult", 0)) >= 1 and moved and used >= 5 and lava <= maxi(3, downs / 5),
+		{"seconds": snappedf(ticks * DT, 0.1), "falls": falls, "lava": lava, "back": back, "skill": n.get("skill", 0), "bomb": n.get("bomb", 0), "ult": n.get("ult", 0), "chain": n.get("chain", 0), "leap": n.get("leap", 0), "gate": n.get("gate", 0), "state": md.state()})
+	Store.settings.altarMode = "solo"; main.command("menu")
 
 ## 6-2 played by itself (your fighter too, as one of a people): the landmarks summon, both sides fight and fall, you come back
 ## at yours; to the end (an elf takes the plain), or a while (a dwarf at least strikes one of theirs)

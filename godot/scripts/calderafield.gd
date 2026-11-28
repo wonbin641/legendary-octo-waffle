@@ -36,49 +36,78 @@ static func key_of(a: Caldera) -> int: return state_of(a) * 2 + (1 if a.sealed e
 static func graph(a: Caldera) -> Dictionary:
 	if a.graph_base.is_empty(): a.graph_base = _base(a)
 	var B: Dictionary = a.graph_base; var rising := state_of(a) == 1
-	var N: Dictionary = (B.nodes as Dictionary).duplicate(); var E: Array = (B.edges as Array).duplicate(); var mid: Array = B.mid
-	var climbs: Array = []; var slides: Array = []; var ports: Array = []; var low: Array = []; var extra: Array = []
-	var Y := Caldera.MID_Y
+	if not B.has("slabs"):   # (worked out as the match is laid out, not when the tide first comes: the slabs' floors put down for it a moment)
+		var boxes: Array = []
+		if state_of(a) < 2:
+			for f: Dictionary in a.floats: boxes.append_array(a.solid_band(Caldera.at_deg(float(f.deg), Caldera.FLOAT_IN, 0.0), Caldera.at_deg(float(f.deg), Caldera.FLOAT_OUT, 0.0), Caldera.FLOAT_W, Caldera.MID_Y - 0.8, Caldera.MID_Y))
+		B.slabs = _slab_ways(a, B)
+		for b in boxes: Phys.remove_collider(b)
+	var N: Dictionary = (B.nodes as Dictionary).duplicate(); var E: Array = (B.edges as Array).duplicate()
+	var climbs: Array = []; var slides: Array = []; var ports: Array = []
 	if not a.sealed:   # the bridges' heads on to the sanctum
 		for side: String in Caldera.ARCS:
 			if N.has("dc_" + side) and N.has("br_%s_0" % side): E.push_back(["dc_" + side, "br_%s_0" % side])
-	# the trench, while the lava is not over it: its stones; the stairs down to them; the chains; the gates
-	if state_of(a) < 2:
-		for i in a.stones.size():
-			var st: Dictionary = a.stones[i]; var at: Vector3 = st.at
-			N["st_%d" % i] = Vector3(at.x, float(st.top), at.z); low.push_back("st_%d" % i)
-		for s: float in [1.0, -1.0]:
-			var x := -9.0 * s; var zt := sqrt(Caldera.RING_R0 * Caldera.RING_R0 - x * x) * s; var nm := "tx_%d" % (0 if s > 0.0 else 1)
-			_put(N, extra, nm + "_top", Vector3(x, Y, zt + 1.0 * s))
-			N[nm + "_mid"] = Vector3(x, (Y + Caldera.LOW_Y) * 0.5, zt + 0.4 * s - 3.1 * s)
-			var foot := _stone_at(a, Vector3(x, Caldera.LOW_Y, zt - 7.2 * s))
-			if rising: E.append_array([[foot, nm + "_mid", true], [nm + "_mid", nm + "_top", true]])   # (up only)
-			else: E.append_array([[nm + "_top", nm + "_mid"], [nm + "_mid", foot]])
-		for i in a.chains.size():
-			var ch: Dictionary = a.chains[i]; var top: Vector3 = ch.top
-			_put(N, extra, "ch_%d" % i, top)
-			var foot := _stone_at(a, Caldera.at_deg(float(ch.deg), Caldera.RING_R0 - 1.4, Caldera.LOW_Y))
-			climbs.push_back([foot, "ch_%d" % i])
-			if not rising: slides.push_back(["ch_%d" % i, foot])
-		for side: String in Caldera.GATES: ports.push_back([_stone_at(a, Caldera.GATES[side]), "gt_" + side])
-		for i in low.size():   # the stones jumped between (or walked, where they touch)
-			var p: Vector3 = N[low[i]]
-			for j in range(i + 1, low.size()):
-				var q: Vector3 = N[low[j]]
-				if p.distance_to(q) < 6.6 and (walk_ok(p, q) or jump_ok(a, p, q)): E.push_back([low[i], low[j]])
-	else:   # the four floating slabs, out from the sanctum to the ring (a short leap on to each end)
-		for f: Dictionary in a.floats:
-			for k in 3: _put(N, extra, "fl_%d_%d" % [int(f.deg), k], Caldera.at_deg(float(f.deg), [15.0, 21.0, 27.0][k], Y))
-			for sd: float in [-9.0, 9.0]: _put(N, extra, "fe_%d_%d" % [int(f.deg), int(sd)], Caldera.at_deg(float(f.deg) + sd, 10.6, Y))   # (the sanctum's edge by it, clear of the pillar)
-			E.append_array([["fl_%d_0" % int(f.deg), "fl_%d_1" % int(f.deg)], ["fl_%d_1" % int(f.deg), "fl_%d_2" % int(f.deg)]])
-	# what came and went joined to its neighbours among the rest, walked or (on to the slabs) leapt
+	if state_of(a) < 2:   # the trench, while the lava is not over it (its ways worked out once: B.trench)
+		if not B.has("trench"): B.trench = _trench_ways(a, B)
+		var T: Dictionary = B.trench
+		N.merge(T.nodes); E.append_array(T.edges)
+		for q: Array in T.stairs:   # [top, mid, foot]: up only while the lava rises
+			if rising: E.append_array([[q[2], q[1], true], [q[1], q[0], true]])
+			else: E.append_array([[q[0], q[1]], [q[1], q[2]]])
+		for q: Array in T.chains:
+			climbs.push_back([q[1], q[0]])
+			if not rising: slides.push_back([q[0], q[1]])
+		ports = (T.ports as Array).duplicate()
+	else:   # the four floating slabs, out from the sanctum to the ring (B.slabs)
+		N.merge((B.slabs as Dictionary).nodes); E.append_array((B.slabs as Dictionary).edges)
+	return {"nodes": N, "edges": E, "climbs": climbs, "slides": slides, "ports": ports}
+
+## the trench's ways: its stones (jumped between, or walked where they touch), the stairs down to them ([top, mid, foot]),
+## the chains ([top, foot]), the gates ([gate, landing]); and their tops joined to the ring's waypoints by them
+static func _trench_ways(a: Caldera, B: Dictionary) -> Dictionary:
+	var N := {}; var E: Array = []; var stairs: Array = []; var chains: Array = []; var ports: Array = []; var low: Array = []; var extra: Array = []
+	var Y := Caldera.MID_Y
+	for i in a.stones.size():
+		var st: Dictionary = a.stones[i]; var at: Vector3 = st.at
+		N["st_%d" % i] = Vector3(at.x, float(st.top), at.z); low.push_back("st_%d" % i)
+	for s: float in [1.0, -1.0]:
+		var x := -9.0 * s; var zt := sqrt(Caldera.RING_R0 * Caldera.RING_R0 - x * x) * s; var nm := "tx_%d" % (0 if s > 0.0 else 1)
+		_put(N, extra, nm + "_top", Vector3(x, Y, zt + 1.0 * s))
+		N[nm + "_mid"] = Vector3(x, (Y + Caldera.LOW_Y) * 0.5, zt + 0.4 * s - 3.1 * s)
+		stairs.push_back([nm + "_top", nm + "_mid", _stone_at(a, Vector3(x, Caldera.LOW_Y, zt - 7.2 * s))])
+	for i in a.chains.size():
+		var ch: Dictionary = a.chains[i]; var top: Vector3 = ch.top
+		_put(N, extra, "ch_%d" % i, top)
+		chains.push_back(["ch_%d" % i, _stone_at(a, Caldera.at_deg(float(ch.deg), Caldera.RING_R0 - 1.4, Caldera.LOW_Y))])
+	for side: String in Caldera.GATES: ports.push_back([_stone_at(a, Caldera.GATES[side]), "gt_" + side])
+	for i in low.size():
+		var p: Vector3 = N[low[i]]
+		for j in range(i + 1, low.size()):
+			var q: Vector3 = N[low[j]]
+			if p.distance_to(q) < 6.6 and (walk_ok(p, q) or jump_ok(a, p, q)): E.push_back([low[i], low[j]])
+	_join(a, extra, N, B, E, false)
+	return {"nodes": N, "edges": E, "stairs": stairs, "chains": chains, "ports": ports}
+
+## the floating slabs' ways, and the sanctum's edge by each (clear of its pillar), joined to what is round them
+static func _slab_ways(a: Caldera, B: Dictionary) -> Dictionary:
+	var N := {}; var E: Array = []; var extra: Array = []; var Y := Caldera.MID_Y
+	for f: Dictionary in a.floats:
+		for k in 3: _put(N, extra, "fl_%d_%d" % [int(f.deg), k], Caldera.at_deg(float(f.deg), [15.0, 21.0, 27.0][k], Y))
+		for sd: float in [-9.0, 9.0]: _put(N, extra, "fe_%d_%d" % [int(f.deg), int(sd)], Caldera.at_deg(float(f.deg) + sd, 10.6, Y))
+		E.append_array([["fl_%d_0" % int(f.deg), "fl_%d_1" % int(f.deg)], ["fl_%d_1" % int(f.deg), "fl_%d_2" % int(f.deg)]])
+	_join(a, extra, N, B, E, true)
+	return {"nodes": N, "edges": E}
+
+## waypoints that come and go joined to their neighbours among the middle tier's (and each other), walked or, on to the
+## slabs, leapt
+static func _join(a: Caldera, extra: Array, N: Dictionary, B: Dictionary, E: Array, leaps: bool) -> void:
+	var BN: Dictionary = B.nodes
 	for nx: String in extra:
 		var p: Vector3 = N[nx]
-		for nm: String in mid + extra:
+		for nm: String in (B.mid as Array) + extra:
 			if nm == nx: continue
-			var q: Vector3 = N[nm]
-			if p.distance_to(q) < 6.6 and (walk_ok(p, q) or (nx.begins_with("fl") and jump_ok(a, p, q))): E.push_back([nx, nm])
-	return {"nodes": N, "edges": E, "climbs": climbs, "slides": slides, "ports": ports}
+			var q: Vector3 = N[nm] if N.has(nm) else BN[nm]
+			if p.distance_to(q) < 6.6 and (walk_ok(p, q) or (leaps and nx.begins_with("fl") and jump_ok(a, p, q))): E.push_back([nx, nm])
 
 ## the ways that never change: the sanctum, the bridges, the ring's arcs, the foundries and terraces, the spires, the
 ## gallery; each waypoint in the open joined to its neighbours where the way between can be walked

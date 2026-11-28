@@ -1129,6 +1129,7 @@ func _ready() -> void:
 	_raid_spoils(gm, pl, w, cam)
 	_realm_art(gm, pl, w, cam)
 	_caldera(gm, en, pl, g, pr, w, cam, fxn, lt)
+	_caldera_team(gm, en, pl, g, pr, w, cam)
 	_reward_card(gm, en, pl)
 	await _accounts()
 	# 1-1: the helmet takes the first shot to the head
@@ -4906,6 +4907,205 @@ func _has_col(mesh: Mesh, hex: String) -> bool:
 
 ## the art paper's looks: each people's weapon in your hands with its moving parts and the gauges on it, the rune
 ## dagger's parry, the bombs, the bodies at their own sizes
+## 6-B's team battles on the caldera: the sanctum and the siege with 6-1's rules, the caldera's places, its ways for the
+## others, and what it does to everyone in the fight
+func _caldera_team(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, cam: Camera3D) -> void:
+	reset_test_state(); seed(1616)
+	var save0: Dictionary = Store.save
+	Store.settings.altarMode = "plain"; var plain_off := Realm.picked_altar() == "solo"
+	Store.settings.altarMode = "sanctum"; Store.settings.realmRace = "demon"; Store.settings.realmBomb = "oil"
+	gm.begin(16); var rm: Realm = gm.rm; var A: Caldera = w.altar; var ai: RealmAI = rm.ai
+	check("6-B's briefing opens the sanctum and the siege on the caldera (the building summon battle not yet: picked, it is the hunt); a team battle there is five a side with 6-1's rules and no demons at their posts, the inquisitor none",
+		plain_off and rm != null and rm.mode is ModeSanctumCaldera and rm.altar == A and rm.all.size() == 10 and rm.team_of("us").size() == 5 and en.list.is_empty() and gm.boss == null
+		and rm.mode.record_key() == "t16sa" and rm.mode.bonus() == 30000 * Store.PAY and rm.mode.music_set() == "rt", [rm.all.size(), en.list.size()])
+	var md: ModeSanctumCaldera = rm.mode; var me: Realm.Fighter = rm.me
+	rm.ai_off = true; rm.log_on = true; rm.look.base_shield(false)
+	var step := func(secs: float, dt := 1.0 / 60.0) -> void:
+		var t := 0.0
+		while t < secs - 1e-9: pl.update(dt, cam, 0.0); A.update(dt, pl); rm.update(dt); t += dt
+	var foe := func(race: String) -> Realm.Fighter:
+		for f: Realm.Fighter in rm.all:
+			if f.team == "them" and f.race == race: return f
+		return null
+	var park := func() -> void:   # everyone whole and out of the way on the two terraces, you on the west one
+		rm.kit.clear(); rm.log.clear(); var i := 0
+		for f: Realm.Fighter in rm.all:
+			rm.mend(f); f.inv = 0.0; f.brain.clear()
+			var b: Vector3 = md.base_of(f.team); f.pos = b + Vector3(0, 0, (i % 5 - 2) * 1.6); f.vel = Vector3.ZERO; i += 1
+		pl.reset(me.pos.x, me.pos.z, 0.0); pl.pos = me.pos
+	# ---- the bases, the ways ----
+	var tw: Vector3 = Caldera.TERRACE.w; var te: Vector3 = Caldera.TERRACE.e
+	var on_floor := absf(Phys.ground_at(tw.x, tw.y + 0.6, tw.z, 0.3) - Caldera.MID_Y) < 0.01 and absf(Phys.ground_at(te.x, te.y + 0.6, te.z, 0.3) - Caldera.MID_Y) < 0.01
+	var door := CalderaField.walk_ok(Vector3(-43.5, 7.0, 0.0), Vector3(-30.8, 7.0, 0.0)); var side_shut := not CalderaField.walk_ok(Vector3(-44.0, 7.0, 6.6), Vector3(-38.0, 7.0, 7.6))
+	check("each side's base is a terrace of obsidian behind its soul foundry (west yours, east theirs), floored at the middle ring's height, the foundry's narrow way the only way out of it (its outer door open through the ring's wall, the wall shut beside the foundry)",
+		on_floor and door and side_shut and md.base_of("us") == tw and md.base_of("them") == te and A.terraces.size() == 2, [on_floor, door, side_shut])
+	var reach := func(from: Vector3) -> Array:
+		var s0: String = ai.nearest_node(from); var seen := {s0: true}; var open := [s0]
+		while not open.is_empty():
+			var c: String = open.pop_back()
+			for ed: Array in ai.adj[c]:
+				if not seen.has(ed[0]): seen[ed[0]] = true; open.push_back(ed[0])
+		return [seen.size(), ai.nodes.size()]
+	var rw: Array = reach.call(tw); var re: Array = reach.call(te)
+	var ends := {}
+	for q: Array in [["sanctum", Vector3(0, 7, 0)], ["the east base", te], ["ward A", Caldera.at_deg(290.0, 51.6, 14.0)], ["a lookout", Vector3(-41.3, 22.0, -30.0)], ["the trench", Caldera.at_deg(200.0, 21.5, 1.2)]]:
+		var path: Array = ai.route(tw, q[1], true); ends[q[0]] = path.size() > 2 and (path[path.size() - 1] as Vector3).distance_to(q[1]) < 0.01
+	var kinds := {}
+	for k: String in ai.adj:
+		for ed: Array in ai.adj[k]:
+			if ed.size() > 2: kinds[ed[2]] = int(kinds.get(ed[2], 0)) + 1
+	check("the others find their way about all three tiers: every waypoint reached from either base (the sanctum and its bridges, the ring's arcs, the foundries, the spires' stairs up to their lookouts, the gallery, the trench's stones), a way from the west base to each place; the chains climbed and slid, the gates stepped into",
+		rw[0] == rw[1] and re[0] == re[1] and rw[1] > 300 and not ends.values().has(false) and int(kinds.get("climb", 0)) == 4 and int(kinds.get("slide", 0)) == 4 and int(kinds.get("port", 0)) == 2, [rw, re, ends, kinds])
+	# ---- the sanctum ----
+	park.call(); md.set_phase("fight"); md.gauge = {"us": 0.0, "them": 0.0}
+	var dm: Realm.Fighter = rm.team_of("us")[1]; dm.pos = Vector3(1.0, Caldera.MID_Y, 0.5)
+	step.call(2.0)
+	check("the sanctum is the blood-moon dais in the middle, inside its horned pillars (not on a bridge, not in the trench under it): one of ours alone on it and our gauge fills, 1.25% a second",
+		md.in_zone(Vector3(0, 7, 0)) and md.in_zone(Vector3(6.0, 7.0, 6.0)) and not md.in_zone(Vector3(0, 7, 10.5)) and not md.in_zone(Vector3(0, 1.2, 0)) and absf(float(md.gauge.us) - 2.5) < 0.1 and float(md.gauge.them) == 0.0, md.gauge)
+	md.gauge.us = 49.95; step.call(0.2)
+	var risen: bool = A.tide_on and absf(A.tide_time - ModeSanctumCaldera.TIDE_T) < 0.01; var behind: String = rm.resonant
+	var back_us := md.back_time(dm); var back_them := md.back_time(foe.call("elf"))
+	step.call(ModeSanctumCaldera.TIDE_T + 0.5)
+	var no_stones := not ai.nodes.has("st_0") and ai.nodes.has("fl_45_0") and CalderaField.state_of(A) == 2
+	check("at 50% the sanctum's mana resounds and the caldera answers: the magma tide (over twelve seconds; the trench's stones gone from the others' ways, the four floating slabs in them), and the side behind comes back in 5 s for 7",
+		md.resonated and risen and behind == "them" and back_them == ModeSanctumCaldera.BACK_UP and back_us == ModeSanctum.BACK and no_stones and A.lava_y > Caldera.LOW_Y, [risen, behind, back_us, back_them, no_stones])
+	md._won_round("us"); md._next(); step.call(0.1)
+	check("a new round: the lava back down, the slabs sunk, the trench's stones in the others' ways again, the rune chains calm",
+		md.round_n == 2 and not A.tide_on and A.lava_y == Caldera.LAVA_Y and ai.nodes.has("st_0") and not ai.nodes.has("fl_45_0") and A.pulse == 0.0, [md.round_n, A.tide_on])
+	# ---- what the place does to everyone ----
+	park.call(); md.set_phase("fight")
+	var orc: Realm.Fighter = foe.call("orc"); orc.pos = Vector3(18.0, -0.3, 0.0); step.call(0.05)
+	var lava_down := not orc.alive and rm.log.any(func(q): return q[0] == "lava" and int(q[1]) == orc.id)
+	park.call(); md.set_phase("fight")
+	var elf: Realm.Fighter = foe.call("elf"); var gn: Vector3 = Caldera.GATES.n; elf.pos = Vector3(gn.x, gn.y, gn.z); elf.hp = 100.0; elf.port_t = 0.0; step.call(0.05)
+	var carried := elf.pos.distance_to(Caldera.GATE_TO.n) < 1.6 and absf(elf.hp - 65.0) < 0.5
+	park.call(); md.set_phase("fight")
+	var dw: Realm.Fighter = foe.call("dwarf"); var tq: Vector3 = A.troughs[0]; dw.pos = tq; dw.burn = 8.0; dw.burn_t = 4.0; step.call(0.05)
+	var quenched := dw.burn_t <= 0.0
+	check("whoever falls into the lava is gone (the paper's falls); a blood-pact gate takes 35 of one's health and sets him on the gallery over it; the foundry's quench trough puts out what burns on him",
+		lava_down and carried and quenched, [lava_down, elf.pos, elf.hp, quenched])
+	park.call(); md.set_phase("fight")
+	var br: Dictionary = A.briars[0]; var mid_b: Vector3 = ((br.a as Vector3) + (br.b as Vector3)) * 0.5
+	var dwarf2: Realm.Fighter = foe.call("dwarf"); dwarf2.pos = Vector3(mid_b.x, Caldera.MID_Y, mid_b.z); var hp0 := dwarf2.hp
+	var dmn: Realm.Fighter = foe.call("demon"); dmn.pos = Vector3(mid_b.x, Caldera.MID_Y, mid_b.z + signf(mid_b.z) * 2.6); dmn.hp = 100.0   # (out of the briars' reach, within their six metres)
+	step.call(1.0)
+	check("the sanguine briars slow and cut whoever brushes them, and mend the demons by them",
+		dwarf2.slows.has("briar") and dwarf2.hp < hp0 - 3.0 and dmn.hp > 102.0, [dwarf2.slows.keys(), hp0 - dwarf2.hp, dmn.hp])
+	park.call(); md.set_phase("fight")
+	var cac: Dictionary = {}
+	for c: Dictionary in A.cacti:
+		if (c.at as Vector3).y < 3.0 and float(c.t) <= 0.0: cac = c; break
+	var shoved: Realm.Fighter = foe.call("orc"); var cat: Vector3 = cac.at; shoved.pos = Vector3(cat.x + 0.3, cat.y, cat.z); shoved.hp = 200.0
+	var dwarf_me: Realm.Fighter = rm.team_of("us")[2]; shoved.hits[dwarf_me.id] = rm.clock; shoved.push = Vector3(-5.0, 0, 0)
+	step.call(0.05)
+	check("a glass-cactus a fighter is shoved into shatters on him: 40 to him, the one who sent him there the doer",
+		float(cac.t) > 100.0 and absf(shoved.hp - 160.0) < 1.0 and rm.log.any(func(q): return q[0] == "hurt" and int(q[1]) == shoved.id and str(q[5]) == "cactus"), [cac.t, shoved.hp])
+	park.call(); md.set_phase("fight")
+	var ring: Dictionary = A.amps[0]; var n: Vector3 = ring.n
+	var s := {"kind": "arrow", "vel": n * 100.0, "team": "us", "elem": "arcane"}
+	rm.kit._through(s, (ring.at as Vector3) - n * 1.0, n * 2.0)
+	var dmo: Realm.Fighter = rm.team_of("us")[3]; rm.become(dmo, "demon")
+	var cools := []
+	for at: Vector3 in [Vector3(0.0, Caldera.MID_Y, 0.0), Vector3(0.0, Caldera.MID_Y, 7.5)]:
+		dmo.pos = at; dmo.heat = 60.0; dmo.idle_t = 9.0; dmo.seal_t = 0.0; rm.kit._staff(dmo, {}, 0.5); cools.push_back(60.0 - dmo.heat)
+	check("a missile through one of the gallery's hellfire rings flies on as fire, a fifth faster; on the sanctum's cooling circle a demon's staff cools half as fast again",
+		bool(s.get("hell", false)) and s.elem == "fire" and absf((s.vel as Vector3).length() - 120.0) < 0.1 and float(cools[1]) > 0.0 and absf(float(cools[0]) / float(cools[1]) - Caldera.COOL_K) < 0.01, [s, cools])
+	park.call(); md.set_phase("fight")
+	var cap: Dictionary = A.caps[0]; A.burst(cap); var cl: Dictionary = A.clouds[A.clouds.size() - 1]
+	var hid: Realm.Fighter = foe.call("elf"); hid.pos = (cl.at as Vector3) - Vector3(0, 1.2, 0); hid.alive = true
+	var far_seer: Realm.Fighter = rm.team_of("us")[1]; far_seer.pos = hid.pos + Vector3(9.0, 0, 0)
+	var near_seer: Realm.Fighter = rm.team_of("us")[2]; near_seer.pos = hid.pos + Vector3(2.5, 0, 0)
+	check("an ash-spore cap's cloud hides whoever stands in it from anyone four metres off or more (the elves' arcane sight blinded in it as in smoke); close by he is seen",
+		not rm.kit.sees(far_seer, hid, 60.0) and rm.kit.in_smoke(hid.feet_mid()) and (rm.kit.sees(near_seer, hid, 60.0) or not Phys.line_of_sight(near_seer.eye_at(), hid.feet_mid())), [cl])
+	park.call(); md.set_phase("fight")
+	var bz: Dictionary = {}
+	for b: Dictionary in A.braziers:
+		if not bool(b.down): bz = b; break
+	var by_ = rm.team_of("us")[0]; A.hit_at((bz.at as Vector3) + Vector3(0, 0.6, 0), by_)
+	var fire_laid := rm.kit.fields.any(func(fd): return fd.kind == "fire" and fd.team == "us" and (fd.pos as Vector3).distance_to(bz.at) < 1.0)
+	check("a brazier a missile strikes goes over, its fire out on the ground for five seconds: a fire field laid by whoever knocked it over (it burns his foes, and feeds a demon's kinship with fire)", bool(bz.down) and fire_laid, [bz.down, rm.kit.fields.size()])
+	# ---- the others' feet: leaps, chains, the lava under a step ----
+	park.call(); md.set_phase("fight")
+	var lp: Realm.Fighter = foe.call("dwarf"); var st0: Dictionary = {}; var st1: Dictionary = {}
+	for i in A.stones.size():   # two stones with a gap between them to be leapt
+		for j in A.stones.size():
+			if i == j: continue
+			var p0: Vector3 = (A.stones[i].at as Vector3); var p1: Vector3 = (A.stones[j].at as Vector3)
+			var gap := Vector2(p0.x - p1.x, p0.z - p1.z).length() - (float(A.stones[i].r) + float(A.stones[j].r)) * 0.92
+			if gap > 1.6 and gap < 2.8 and absf(float(A.stones[i].top) - float(A.stones[j].top)) < 0.2 and st0.is_empty(): st0 = A.stones[i]; st1 = A.stones[j]
+	var from := Vector3((st0.at as Vector3).x, float(st0.top), (st0.at as Vector3).z); var to := Vector3((st1.at as Vector3).x, float(st1.top), (st1.at as Vector3).z)
+	var dirv := Vector3(to.x - from.x, 0, to.z - from.z).normalized()
+	lp.pos = from; lp.grounded = true; lp.leaping = false; lp.brain = {"path": [to], "pi": 0}; var leapt := false
+	for k in 60:   # (walking on toward it, till the lava is just ahead: then he leaps)
+		leapt = CalderaField.leap(A, rm, lp)
+		if leapt: break
+		lp.pos += dirv * 0.05
+	var t2 := 0.0
+	while t2 < 1.5 and lp.leaping: rm.ai._fall(lp, 1.0 / 60.0); t2 += 1.0 / 60.0
+	check("one of the others at a stone's edge with his next waypoint across the lava leaps it, as hard as sets him down on the far stone (the trench's stones are jumped between, not walked round)",
+		leapt and not lp.leaping and Vector2(lp.pos.x - to.x, lp.pos.z - to.z).length() < float(st1.r) * 0.92 and absf(lp.pos.y - to.y) < 0.05, [leapt, lp.pos, to])
+	park.call(); md.set_phase("fight")
+	var cl1: Realm.Fighter = foe.call("orc"); var ch: Dictionary = A.chains[0]; var foot := Caldera.at_deg(float(ch.deg), Caldera.RING_R0 - 1.4, Caldera.LOW_Y)
+	cl1.pos = Vector3(foot.x, Phys.ground_at(foot.x, 2.0, foot.z, 0.3), foot.z); cl1.grounded = true; cl1.brain = {"path": [ch.top], "pi": 0}
+	var t3 := 0.0; var started := CalderaField.carry(A, rm, cl1, 1.0 / 60.0)
+	while t3 < 3.0 and cl1.brain.has("chain"): CalderaField.carry(A, rm, cl1, 1.0 / 60.0); t3 += 1.0 / 60.0
+	var up_ok := started and absf(cl1.pos.y - Caldera.MID_Y) < 0.1 and Vector2(cl1.pos.x - (ch.top as Vector3).x, cl1.pos.z - (ch.top as Vector3).z).length() < 0.2 and t3 > 1.0
+	cl1.brain = {"path": [foot], "pi": 0}; cl1.grounded = true; var down_started := CalderaField.carry(A, rm, cl1, 1.0 / 60.0); var t4 := 0.0
+	while t4 < 3.0 and cl1.brain.has("chain"): CalderaField.carry(A, rm, cl1, 1.0 / 60.0); t4 += 1.0 / 60.0
+	check("one of the others climbs a soul chain from its foot to the ring's edge (as you would: about a second and a half) and slides down it the other way",
+		up_ok and down_started and absf(cl1.pos.y - foot.y) < 0.4 and Vector2(cl1.pos.x - foot.x, cl1.pos.z - foot.z).length() < 0.3, [up_ok, t3, cl1.pos, foot])
+	A.rise(12.0, true); A.tide = 0.3
+	var trapped: Realm.Fighter = foe.call("elf"); trapped.pos = Vector3((st0.at as Vector3).x, float(st0.top), (st0.at as Vector3).z)
+	var esc := CalderaField.escape(A, trapped); A.ebb()
+	check("a step over the lava is a step the others do not take (save on their way to the stone they leap for; a bridge is no lava); while the tide rises those in the trench make for the nearest way up out of it",
+		rm.mode.deadly(Vector3(16.0, 7.0, 8.0)) and not rm.mode.deadly(Vector3(16.0, 7.0, 0.0)) and not rm.mode.deadly(Vector3(36.0, 7.0, 0.0)) and not rm.mode.deadly(from) and not esc.is_empty() and absf((esc.at as Vector3).y - Caldera.MID_Y) < 0.1 and bool(esc.hurry), esc)
+	# ---- the siege ----
+	reset_test_state(); seed(1617)
+	Store.settings.altarMode = "siege"; Store.settings.realmRace = "elf"
+	gm.begin(16); rm = gm.rm; A = w.altar; ai = rm.ai; me = rm.me
+	var sg: ModeSiegeCaldera = rm.mode; rm.ai_off = true; rm.log_on = true; rm.look.base_shield(false)
+	step = func(secs: float, dt := 1.0 / 60.0) -> void:
+		var t := 0.0
+		while t < secs - 1e-9: pl.update(dt, cam, 0.0); A.update(dt, pl); rm.update(dt); t += dt
+	step.call(0.1)
+	var seal_at := Caldera.at_deg(180.0, ModeSiegeCaldera.SEAL_R, Caldera.MID_Y)
+	var sealed_now: bool = A.sealed and Phys.collide_at(seal_at.x, seal_at.y + 0.2, seal_at.z, 0.3, 1.6) != null
+	var around: Array = ai.route(tw, te, false); var crosses := false
+	for q: Vector3 in around:
+		if Vector2(q.x, q.z).length() < 12.0 and absf(q.y - Caldera.MID_Y) < 1.0: crosses = true
+	check("the siege on the caldera: you storm from the west terrace, they hold from the east; the ward altars stand on the gallery's eastern halves (A on the north, B on the south), the nucleus over the sanctum's cooling circle, its four bridges sealed while both wards stand (the others' ways round it)",
+		rm.mode is ModeSiegeCaldera and sg.base_of("us") == tw and sg.base_of("them") == te and absf((sg.sites.a as Vector3).y - Caldera.GAL_Y) < 0.01 and (sg.sites.a as Vector3).z < -40.0 and (sg.sites.b as Vector3).z > 40.0 and (sg.sites.a as Vector3).x > 0.0
+		and sg.nuc == Vector3(0, Caldera.MID_Y, 0) and sealed_now and not crosses and sg.record_key() == "t16si" and sg.bonus() == 40000 * Store.PAY, [sealed_now, crosses, sg.sites])
+	sg.set_phase("fight"); sg._ward_down("a"); step.call(0.1)
+	var path_in: Array = ai.route(Vector3(-ModeSiegeCaldera.STRIP, 7.0, 0.0), Vector3(0.0, 7.0, 0.0), false)
+	var spawn2: Vector3 = sg.spawn_at(me)
+	check("the first ward down: the seals gone (a way over the bridges again), the caldera's tide rising, the second part's circles out on the arcs' inner edges by the bridges' heads",
+		sg.stage == 2 and not A.sealed and Phys.collide_at(seal_at.x, seal_at.y + 0.2, seal_at.z, 0.3, 1.6) == null and A.tide_on and path_in.size() >= 2
+		and absf(spawn2.x + ModeSiegeCaldera.STRIP) < 0.2 and absf(spawn2.y - Caldera.MID_Y) < 0.1, [sg.stage, A.sealed, A.tide_on, spawn2])
+	var works_def: Array = sg.works(sg.defenders())
+	var rings_def := works_def.any(func(p): return (p as Vector3).distance_to(A.amps[0].at) < 0.01)
+	sg._ward_down("b")
+	check("the four hellfire rings are the siege's amplifying circle: the holders' while a ward stands, the stormers' once both are down; the holders' traps send whoever steps in one back to the west arc's inner edge",
+		rings_def and sg.amp_owner() == sg.attackers and sg.works(sg.attackers).any(func(p): return (p as Vector3).distance_to(A.amps[0].at) < 0.01) and absf(sg.gate.x + ModeSiegeCaldera.STRIP) < 0.01 and sg.trap_line().find("서쪽") >= 0, [rings_def, sg.amp_owner()])
+	# ---- the screens ----
+	var u := Ui.new(); u.game = gm
+	u.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); u.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
+	u.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); u.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf")
+	add_child(u); u._build_brief(); u.sel = Store.ST_ALTAR; Store.settings.altarMode = "sanctum"; u._mode_buttons(Store.ST_ALTAR)
+	var picks := {}
+	for b in u.find_children("*", "Button", true, false):
+		if b.has_meta("pick"): picks[str(b.get_meta("pick"))] = not b.disabled
+	u.queue_free()
+	var tm := TacMap.new(); tm.game = gm; tm.setup(Store.ST_ALTAR); var leg: Array = tm.legend(true)
+	var texts := leg.map(func(q): return str(q[1]))
+	check("6-B's briefing: the four battles (the building summon battle shut for now), and for a team battle your people and your bomb; the round map's legend shows the two sides and the match's marks",
+		picks.get("solo", false) and picks.get("sanctum", false) and picks.get("siege", false) and picks.has("plain") and not picks.plain and picks.get("demon", false) and picks.get("oil", false)
+		and texts.has("우리 편") and texts.has("적") and texts.has("우리 본진") and texts.has("비전 핵"), [picks, texts])   # (both wards down by now: the nucleus is what is left to show)
+	var wood_sa := ModeSanctum.new(); var wood_si := ModeSiege.new()
+	check("6-1's own sanctum and siege keep the Silverwood's places (the Moonwell's pavilion, the court's wards, the tower's nucleus)",
+		wood_sa.center() == ElfWood.WELL and wood_sa.zone_r() == ModeSanctum.ZONE and wood_si.sites == ModeSiege.SITES and wood_si.nuc == ModeSiege.NUC and wood_si.slots == ModeSiege.SLOTS and wood_si.nuc_where() == "천문대의", [wood_sa.center()])
+	Store.save = save0; reset_test_state(); gm.begin(16)
+
 func _realm_art(gm: Game, pl: Player, w: World, cam: Camera3D) -> void:
 	reset_test_state(); seed(1414)
 	var mk := func(race: String) -> Realm:

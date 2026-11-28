@@ -95,7 +95,6 @@ func near_own_work(f: Realm.Fighter) -> bool:
 
 ## whether smoke hangs between two places
 func smoked(a: Vector3, b: Vector3) -> bool:
-	if rm.altar != null and rm.altar.clouded(a, b): return true
 	for fd: Dictionary in fields:
 		if fd.kind != "smoke": continue
 		var c: Vector3 = fd.pos + Vector3(0, 1.2, 0); var ab := b - a; var l2 := ab.length_squared()
@@ -116,7 +115,7 @@ func sees(a: Realm.Fighter, b: Realm.Fighter, sight := -1.0) -> bool:
 	var ea := a.eye_at(); var eb := b.feet_mid(); var d := ea.distance_to(eb)
 	if d > (sight if sight > 0.0 else float(Races.R[a.race].sight)): return false
 	if b.me and rm.wood != null and rm.player != null and rm.wood.hides(rm.player, d): return false
-	if rm.altar != null and rm.altar.hidden(eb, d): return false   # (6-B: in an ash cloud, unseen from four metres off)
+	if rm.altar != null and d >= 4.0 and rm.altar.clouded(ea, eb): return false   # (6-B: an ash cloud between, or round him: unseen from four metres off)
 	if smoked(ea, eb): return false
 	return Phys.line_of_sight(ea, eb)
 
