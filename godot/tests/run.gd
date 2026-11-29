@@ -1123,6 +1123,7 @@ func _ready() -> void:
 	_sniper_art()
 	_rocket_art()
 	_gl_art()
+	_pistol_art()
 	_corpse_shot(gm, en, pl, g, cam)
 	_lmg_sound()
 	_toy_screen(gm, en, pl, g, pr, w, cam, lt)
@@ -3015,7 +3016,7 @@ func _rocket_art() -> void:
 	var hold: Vector4 = GunModels.reload_tip("rocket", 0.5); var arch: Vector4 = GunModels.reload_tip("rifle", 0.5)
 	var turned := absf(hold.w - 0.42) < 1e-6 and hold.x < 0.1 and GunModels.reload_tip("rocket", 0.0) == Vector4.ZERO and GunModels.reload_tip("rocket", 1.0).is_zero_approx() and GunModels.reload_tip("rocket", 0.7).is_equal_approx(hold)
 	var others := arch.is_equal_approx(Vector4(0.5, 0.6, 0.06, 0.0)) and GunModels.reload_tip("sniper", 0.0).is_zero_approx()
-	var shoulder: bool = GunModels.hip("rocket").z + box.end.z > 0.0 and float(GunModels.HIP_YAW.rocket) > 0.0 and GunModels.HIP_YAW.size() == 1
+	var shoulder: bool = GunModels.hip("rocket").z + box.end.z > 0.0 and float(GunModels.HIP_YAW.rocket) > 0.0 and GunModels.HIP_YAW.keys().all(func(k): return k in ["rocket", "pistol"])   # (the pistol turned in too since 1.25.0)
 	check("its reload, as the first picture shows it: your left hand leaves the fore grip, comes back with the next rocket beside the tube's mouth on your side, brings it in line %.0f cm ahead of the mouth, pushes it in by its nose (your arm going with it) and goes back to the grip; the launcher is held turned in a little while you do (its front %.2f rad in, others still tip and roll over), and on your shoulder its back is past your eye" % [RocketArt.LOAD_SLIDE * 100.0, hold.w],
 		off_grip and beside and in_line and pushing and home and arm_with and turned and others and shoulder, [st, hold, arch])
 	gmm.apply_look("rocket", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "tan"})
@@ -3078,6 +3079,81 @@ func _gl_art() -> void:
 	var art: ShaderMaterial = M.art
 	check("the customisation's paint goes onto the launcher's own material (its frame, barrel and cylinder; its grips darker)",
 		float(art.get_shader_parameter("paint_on")) > 0.5 and (art.get_shader_parameter("paint") as Color).is_equal_approx(Color("59633f")), [art.get_shader_parameter("paint")])
+	holder.free()
+
+# ---------------- the pistol remodelled as the reference pictures' Desert Eagle-style pistol (1.25.0) ----------------
+func _pistol_art() -> void:
+	var holder := Node3D.new(); add_child(holder); var gmm := GunModels.new(); gmm.build(holder)
+	var M: Dictionary = gmm.models.pistol; var g: Node3D = M.g; g.visible = true
+	var piece := func(n: String) -> MeshInstance3D: return g.get_node_or_null("ps_" + n) as MeshInstance3D
+	var names: Array = PistolArt.pieces().map(func(pc): return str(pc[0]))
+	var all_there := names.all(func(n): return piece.call(n) != null and (piece.call(n) as MeshInstance3D).material_override == M.art and (piece.call(n) as MeshInstance3D).visible)
+	gmm.apply_look("pistol", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "base"})
+	var box := AABB(); var first := true
+	for n in names:
+		var b := (piece.call(n) as MeshInstance3D).get_aabb(); box = b if first else box.merge(b); first = false
+	var others_own := [gmm.models.rifle, gmm.models.shotgun, gmm.models.smg, gmm.models.sniper, gmm.models.rocket, gmm.models.gl].all(func(R): return R.art != M.art)
+	var slide_box := (piece.call("slide") as MeshInstance3D).get_aabb()
+	var slots := (M.parts.sight as Dictionary).keys().size() == 3 and (M.parts.under as Dictionary).keys() == ["laser"] and (M.parts.muzzle as Dictionary).keys().size() == 3
+	check("the pistol is the pictures' Desert Eagle-style pistol: %d pieces of PistolArt's (its barrel's block, rail and front sight, the slide with its rear sight and safeties, the frame, the beavertail, the hammer, the guard, the trigger, the grip's panels and the magazine), each its own mesh on its one material, its muzzle where it always was (-0.16 m), its slide's back where the old one's was (+0.05 m), the beavertail past it over your hand; three optics, the laser and three muzzle parts go on it" % names.size(),
+		M.has("art") and names.size() == 13 and all_there and others_own and absf(box.position.z - (-0.16)) < 0.002 and absf(slide_box.end.z - 0.05) < 0.002 and box.end.z > 0.06 and box.end.z < 0.075
+		and box.size.x < 0.04 and slots, [box, slide_box, (M.parts.under as Dictionary).keys()])
+	# where the parts go: the optics on the barrel's rail, the laser on a short rail under the dust cover, the muzzle parts out of the bore ending at the flash
+	var fz := {}; var off := []
+	for mz in ["none", "sup", "comp", "hider"]:
+		gmm.apply_look("pistol", {"sight": "iron", "muzzle": mz, "under": "none", "paint": "base"}); fz[mz] = float(M.flash_z)
+		if mz != "none":
+			var t := 0.0
+			for c in (M.parts.muzzle[mz] as Node3D).get_children(): t = minf(t, (c as MeshInstance3D).get_aabb().position.z)
+			if absf(t - float(M.flash_z)) > 0.002: off.push_back("%s %.3f" % [mz, t])
+	var lb := (((M.parts.under.laser as Node3D).get_child(0) as MeshInstance3D).get_aabb() as AABB)
+	var laser_on := lb.end.y < PistolArt.UNDER_TEETH + 0.002 and lb.end.y > PistolArt.UNDER_TEETH - 0.004 and absf(lb.get_center().z - PistolArt.UNDER_Z) < 0.01 and (M.parts.under.laser as Node3D).get_child_count() >= 2
+	var on_rail := true
+	for pid in ["holo", "dot", "x2"]:
+		var om: MeshInstance3D = (M.parts.sight[pid] as Node3D).get_child(0); var ob: AABB = om.transform * om.get_aabb()   # (shrunk to a handgun's size about its foot)
+		on_rail = on_rail and ob.position.y < PistolArt.RAIL_TOP + 0.001 and ob.position.y > PistolArt.RAIL_TOP - 0.008 and absf(ob.get_center().z - PistolArt.SIGHT_Z) < 0.03
+	var small := ["holo", "dot", "x2"].all(func(pid): return ((M.parts.sight[pid] as Node3D).get_child(0) as Node3D).transform.basis.get_scale().is_equal_approx(Vector3.ONE * PistolArt.OPTIC_SCALE))
+	on_rail = on_rail and small and absf(PistolArt.OPTIC_SCALE - 0.65) < 1e-6
+	check("the flash comes out of the end of whatever is on the muzzle (the bore at -0.16 m, the can at -0.24, the brake at -0.20, the hider at -0.21); the laser clamps onto a short rail it brings under the dust cover; the optics, at a handgun's size (0.65 of a rifle's), sit on the rail along the barrel's top",
+		absf(float(fz.none) - (-0.16)) < 1e-6 and absf(float(fz.sup) - (-0.24)) < 1e-6 and absf(float(fz.comp) - (-0.20)) < 1e-6 and absf(float(fz.hider) - (-0.21)) < 1e-6 and off.is_empty()
+		and laser_on and on_rail, [fz, off, lb, on_rail])
+	gmm.apply_look("pistol", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "base"})
+	# after a shot: the slide back and home, the empty case out of the port to the right and up
+	var sl: Array = ["slide", "rsight", "safety"].map(func(n): return piece.call(n))
+	var at_back := func() -> bool: return sl.all(func(n): return absf((n as Node3D).position.z - PistolArt.SLIDE_BACK) < 1e-4)
+	var at_home := func() -> bool: return sl.all(func(n): return (n as Node3D).position.is_zero_approx())
+	var cs: Node3D = M.case
+	gmm.pistol("pistol", 0.0, -1.0); var still: bool = at_home.call() and not cs.visible
+	gmm.pistol("pistol", 0.035, -1.0); var back: bool = at_back.call() and cs.visible and cs.position.distance_to(PistolArt.PORT) < 0.04   # (just out of the port)
+	gmm.pistol("pistol", 0.12, -1.0); var flying := cs.visible and cs.position.x > PistolArt.PORT.x + 0.05 and cs.position.y > PistolArt.PORT.y + 0.05; var home1: bool = at_home.call()
+	gmm.pistol("pistol", 0.7, -1.0); var gone := not cs.visible
+	check("after each shot the slide comes back %.1f cm (its rear sight and safeties with it) and home by 0.11 s, and the empty case flies out of the port on its right, up and out, gone by 0.62 s" % (PistolArt.SLIDE_BACK * 100.0),
+		still and back and flying and home1 and gone, [still, back, flying, home1, gone, cs.position])
+	# the reload, as the first picture shows it
+	var mag: Node3D = M.mag[0]; var hm: Node3D = M.hand_mag; var hand: Node3D = M.hands[2]; var arm: Node3D = M.hands[3]
+	var p0: Vector3 = hand.get_meta("p0"); var a0: Vector3 = arm.get_meta("p0"); var right0: Vector3 = (M.hands[0] as Node3D).position
+	var st := {}
+	for k: float in [0.14, 0.3, 0.47, 0.6, 0.7, 0.73, 1.0]:
+		gmm.pistol("pistol", 9.0, k)
+		st[k] = [mag.visible, mag.position, hm.visible, hm.position, hand.position, arm.position - a0, (sl[0] as Node3D).position.z]
+	var dropped: bool = (st[0.14][1] as Vector3).dot(PistolArt.MAG_AXIS) > 0.05 and (st[0.14][4] as Vector3).distance_to(p0) > 0.15
+	var brought: bool = st[0.3][2] and not st[0.3][0] and (st[0.3][3] as Vector3).is_equal_approx(st[0.3][4] - PistolArt.MAG_HOLD) and (st[0.3][3] as Vector3).dot(PistolArt.MAG_AXIS) > 0.08
+	var pushing: bool = st[0.47][2] and (st[0.47][3] as Vector3).dot(PistolArt.MAG_AXIS) > 0.0 and (st[0.47][3] as Vector3).dot(PistolArt.MAG_AXIS) < 0.08
+	var seated: bool = st[0.6][0] and (st[0.6][1] as Vector3).is_zero_approx() and not st[0.6][2]
+	var racked: bool = absf(float(st[0.7][6]) - PistolArt.SLIDE_BACK) < 1e-4 and (st[0.7][4] as Vector3).is_equal_approx(PistolArt.RACK + Vector3(0, 0, PistolArt.SLIDE_BACK))
+	var let_go: bool = absf(float(st[0.73][6])) < 1e-6
+	var done: bool = (st[1.0][4] as Vector3).is_equal_approx(p0) and (st[1.0][5] as Vector3).is_zero_approx() and st[1.0][0] and not st[1.0][2]
+	var arm_with: bool = (st[0.3][5] as Vector3).is_equal_approx(st[0.3][4] - p0)
+	var right_stays := (M.hands[0] as Node3D).position.is_equal_approx(right0) and right0.is_equal_approx(PistolArt.GRIP) and p0.is_equal_approx(PistolArt.SUPPORT)
+	gmm.pistol("pistol", 9.0, -1.0)
+	var tip: Vector4 = GunModels.reload_tip("pistol", 0.5)
+	var tipped := tip.x < 0.0 and tip.z < 0.0 and tip.w > 0.2 and GunModels.reload_tip("pistol", 0.0).is_zero_approx() and GunModels.reload_tip("pistol", 1.0).is_zero_approx() and float(GunModels.HIP_YAW.get("pistol", 0.0)) > 0.2
+	check("its reload, as the first picture shows it: the magazine drops out of the grip as your left hand leaves it, your left hand brings the next one up under the grip and pushes it in, reaches over the slide's back, pulls it back and lets it go home, and goes back under your right hand, which stays on the grip; the pistol is held turned in at the hip as that picture holds it, and while you reload raised, nose up and turned in further, its left side toward you",
+		dropped and brought and pushing and seated and racked and let_go and done and arm_with and right_stays and tipped, [st, tip])
+	gmm.apply_look("pistol", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "gold"})
+	var art: ShaderMaterial = M.art
+	check("the customisation's paint goes onto the pistol's own material (its slide, barrel and frame; its grip darker)",
+		float(art.get_shader_parameter("paint_on")) > 0.5 and (art.get_shader_parameter("paint") as Color).is_equal_approx(Color(Custom.PAINTS[Custom.paint_index("gold")].c)), [art.get_shader_parameter("paint")])
 	holder.free()
 
 # ---------------- stage 2's zombie corpse shot on a touch screen (1.5.6) ----------------
