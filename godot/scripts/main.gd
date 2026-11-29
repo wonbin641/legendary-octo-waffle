@@ -244,6 +244,8 @@ func _pose_gun(dt: float) -> void:
 	if GM.get("tip") != null: gm_models.load_rocket(guns.cur, (1.0 - guns.reload_t / W.reload) if guns.reload_t > 0.0 else -1.0, guns.st().mag > 0)   # the rocket in its tube while one is loaded; the next one pushed in as you reload
 	if not toy and not (GM.get("pump", []) as Array).is_empty(): gm_models.pump(guns.cur, pump_k(guns.since_shot))   # the pump gun's stroke after each shot
 	if not toy and not (GM.get("bolt", []) as Array).is_empty(): gm_models.bolt(guns.cur, guns.since_shot)   # the bolt gun's cycle after each shot
+	if not toy and not (GM.get("cyl", []) as Array).is_empty():   # the revolving launcher's cylinder: a turn after each shot, open to be loaded
+		gm_models.revolver(guns.cur, guns.since_shot, guns.st().mag, int(minf(float(guns.st().reserve), 99.0)), (1.0 - guns.reload_t / W.reload) if guns.reload_t > 0.0 else -1.0)
 	if game.rm != null: pos = Vector3.ZERO; rot = Vector3.ZERO; game.rm.look.hip = hip_scale   # (a realm battle: your people's weapon is posed by RealmLook)
 	view.position = pos; view.rotation = rot
 	flash.visible = guns.flash_t > 0.0 and guns.ads < 0.5 and (not toy or guns.cur == "smg"); flash.position = Vector3(0, 0, -d[0] - 0.05) if toy else Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z)

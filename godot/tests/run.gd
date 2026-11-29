@@ -1122,6 +1122,7 @@ func _ready() -> void:
 	_smg_art()
 	_sniper_art()
 	_rocket_art()
+	_gl_art()
 	_corpse_shot(gm, en, pl, g, cam)
 	_lmg_sound()
 	_toy_screen(gm, en, pl, g, pr, w, cam, lt)
@@ -3021,6 +3022,62 @@ func _rocket_art() -> void:
 	var art: ShaderMaterial = M.art
 	check("the customisation's paint goes onto the launcher's own material (its tube and sight unit; its grips darker)",
 		float(art.get_shader_parameter("paint_on")) > 0.5 and (art.get_shader_parameter("paint") as Color).is_equal_approx(Color(Custom.PAINTS[Custom.paint_index("tan")].c)), [art.get_shader_parameter("paint")])
+	holder.free()
+
+func _gl_art() -> void:
+	var holder := Node3D.new(); add_child(holder); var gmm := GunModels.new(); gmm.build(holder)
+	var M: Dictionary = gmm.models.gl; var g: Node3D = M.g; g.visible = true
+	var piece := func(n: String) -> MeshInstance3D: return g.get_node_or_null("gl_" + n) as MeshInstance3D
+	var names: Array = GlArt.pieces().map(func(pc): return str(pc[0]))
+	var all_there := names.all(func(n): return piece.call(n) != null and (piece.call(n) as MeshInstance3D).material_override == M.art)
+	gmm.apply_look("gl", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "base"})
+	var box := AABB(); var first := true
+	for n in names:
+		var mi: MeshInstance3D = piece.call(n)
+		if not mi.visible: continue
+		var b := mi.get_aabb(); box = b if first else box.merge(b); first = false
+	var others_own := [gmm.models.rifle, gmm.models.shotgun, gmm.models.smg, gmm.models.sniper, gmm.models.rocket].all(func(R): return R.art != M.art)
+	var slots := (M.parts.sight as Dictionary).keys().size() == 3 and (M.parts.under as Dictionary).keys() == ["laser"] and (M.parts.muzzle as Dictionary).is_empty()
+	check("the grenade launcher is the pictures' revolving launcher: %d pieces of GlArt's (its cylinder, its crane and a round's brass for each of its six chambers among them), each its own mesh on its one material, its muzzle where it always was (-0.40 m) and no stock behind its grip (+0.21 m); the three optics go on its strap's rail, only the laser under its barrel" % names.size(),
+		M.has("art") and names.size() == 18 and all_there and others_own and absf(box.position.z - (-0.40)) < 0.002 and absf(box.end.z - 0.21) < 0.01 and slots, [box, (M.parts.under as Dictionary).keys()])
+	# the sights: up for the iron sights, folded under an optic (the launcher going down less for it, the optic's window on the eye line)
+	var fs: MeshInstance3D = piece.call("fsight"); var fsd: MeshInstance3D = piece.call("fsight_fold"); var rs: MeshInstance3D = piece.call("rsight"); var rsd: MeshInstance3D = piece.call("rsight_fold")
+	var iron_up := fs.visible and rs.visible and not fsd.visible and not rsd.visible; var li := float(gmm.lift.gl)
+	gmm.apply_look("gl", {"sight": "holo", "muzzle": "none", "under": "laser", "paint": "base"})
+	var folded := not fs.visible and not rs.visible and fsd.visible and rsd.visible and fsd.get_aabb().end.y < fs.get_aabb().end.y - 0.015 and rsd.get_aabb().end.y < rs.get_aabb().end.y - 0.015
+	var lo := float(gmm.lift.gl)
+	var lb := (((M.parts.under.laser as Node3D).get_child(0) as MeshInstance3D).get_aabb() as AABB)
+	var laser_on := lb.end.y < GlArt.UNDER_TEETH + 0.002 and lb.end.y > GlArt.UNDER_TEETH - 0.004 and absf(lb.get_center().z - GlArt.UNDER_Z) < 0.01 and (M.parts.under.laser as Node3D).get_child_count() >= 2
+	gmm.apply_look("gl", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "base"})
+	check("the front sight's hood and the rear sight's ring stand up for the iron sights and fold flat under an optic (aimed, the launcher goes down %.1f cm with the iron sights, %.1f cm with an optic); the laser clamps onto a short rail it brings under the barrel's front" % [li * 100.0, lo * 100.0],
+		iron_up and folded and li > lo + 0.01 and lo > 0.02 and laser_on, [iron_up, folded, li, lo, lb])
+	# the cylinder: a chamber on after each shot, the fired chamber's brass gone; out on its crane to be loaded, the rounds pushed in by pairs
+	var cyl: Node3D = piece.call("cyl"); var rounds: Array = M.rounds
+	var shown := func() -> int: return rounds.filter(func(r): return (r as Node3D).visible).size()
+	var axis := func() -> Vector3: return cyl.transform * Vector3(0, GlArt.CYL_Y, 0)
+	gmm.revolver("gl", 9.0, 6, 40, -1.0); var full: int = shown.call(); var t0 := cyl.transform
+	gmm.revolver("gl", 0.0, 5, 40, -1.0); var just := cyl.transform.is_equal_approx(t0)
+	gmm.revolver("gl", 0.3, 5, 40, -1.0); var turned_by := absf(cyl.transform.basis.get_euler().z - t0.basis.get_euler().z); var after: int = shown.call()
+	for m in [4, 3, 2]: gmm.revolver("gl", 9.0, m, 40, -1.0)
+	var two: int = shown.call()
+	var p0: Vector3 = (M.hands[0] as Node3D).get_meta("p0")
+	gmm.revolver("gl", 9.0, 0, 40, -1.0); var none: int = shown.call()
+	gmm.revolver("gl", 9.0, 0, 40, 0.16); var out_x: float = (axis.call() as Vector3).x
+	gmm.revolver("gl", 9.0, 0, 40, 0.205); var hand_off := (M.hands[0] as Node3D).position.distance_to(p0) > 0.15
+	gmm.revolver("gl", 9.0, 0, 40, 0.29); var in_hand: int = (M.hand_rounds as Array).filter(func(r): return (r as Node3D).visible).size()
+	var counts := []
+	for k: float in [0.34, 0.51, 0.68]: gmm.revolver("gl", 9.0, 0, 40, k); counts.push_back(shown.call())
+	gmm.revolver("gl", 9.0, 0, 3, 0.75); var short: int = shown.call()
+	gmm.revolver("gl", 9.0, 0, 40, 0.95); var home := (axis.call() as Vector3).distance_to(Vector3(0, GlArt.CYL_Y, 0)) < 1e-4
+	gmm.revolver("gl", 9.0, 6, 40, -1.0); var back: bool = (M.hands[0] as Node3D).position.is_equal_approx(p0) and int(shown.call()) == 6 and not (M.hand_rounds[0] as Node3D).visible
+	var tip: Vector4 = GunModels.reload_tip("gl", 0.5)
+	check("after each shot the cylinder turns a chamber on (%.0f degrees, done by 0.2 s) and the fired round's brass is gone from its chamber; reloading, as the first picture shows it, the cylinder swings out to your side (its axis %.1f cm out), your right hand brings two rounds at a time and pushes them in (shown: %s), only as many as you carry, the cylinder swings home and your hand goes back to the grip; the launcher is held tipped up and turned in while you do" % [rad_to_deg(turned_by), -out_x * 100.0, str(counts)],
+		full == 6 and just and absf(turned_by - PI / 3.0) < 0.01 and after == 5 and two == 2 and none == 0 and out_x < -0.04 and hand_off and in_hand == 2 and counts == [2, 4, 6]
+		and short == 3 and home and back and tip.x < 0.0 and tip.w > 0.2, [full, just, turned_by, after, two, none, out_x, in_hand, counts, short, home, back])
+	gmm.apply_look("gl", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "olive"})
+	var art: ShaderMaterial = M.art
+	check("the customisation's paint goes onto the launcher's own material (its frame, barrel and cylinder; its grips darker)",
+		float(art.get_shader_parameter("paint_on")) > 0.5 and (art.get_shader_parameter("paint") as Color).is_equal_approx(Color("59633f")), [art.get_shader_parameter("paint")])
 	holder.free()
 
 # ---------------- stage 2's zombie corpse shot on a touch screen (1.5.6) ----------------

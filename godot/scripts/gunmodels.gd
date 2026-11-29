@@ -14,6 +14,7 @@ const HIP_YAW := {"rocket": 0.22}
 ## its mouth (load_rocket), so you see the next rocket go in
 static func reload_tip(id: String, k: float) -> Vector4:
 	if id == "rocket": return Vector4(0.06, 0.0, 0.0, 0.42) * (smoothstep(0.0, 0.2, k) * (1.0 - smoothstep(0.84, 1.0, k)))
+	if id == "gl": return Vector4(-0.16, -0.22, -0.01, 0.3) * (smoothstep(0.0, 0.14, k) * (1.0 - smoothstep(0.86, 1.0, k)))   # (tipped up and turned in, the open cylinder toward you)
 	return Vector4(0.5, 0.6, 0.06, 0.0) * sin(k * PI)
 # where the muzzle is (z, y) and how high the line of sight sits over the gun's middle
 const MUZZLE := {"pistol": [-0.16, 0.012, 0.05], "shotgun": [-0.62, 0.012, 0.044], "rifle": [-0.56, 0.004, 0.074], "smg": [-0.26, 0.006, 0.068], "sniper": [-0.7, 0.006, 0.065],
@@ -25,7 +26,7 @@ const MOUNT_GEO := {
 	"rifle": {"sight": {"y": 0.0458, "z": -0.032}, "muzzle": {"r": 0.012, "len": 0.06}, "under": {"y": -0.032, "z": -0.2}},   # (its parts are M4Art's own: these say where they go)
 	"smg": {"sight": {"y": 0.0464, "z": 0.0042}, "muzzle": {"r": 0.0071, "len": 0.11}, "under": {"y": -0.0172, "z": -0.135}},   # (SmgArt's: its claw rail, its can, the handguard's bottom rail)
 	"sniper": {"sight": null, "muzzle": {"r": 0.0099, "len": 0.15}, "under": {"y": -0.0468, "z": -0.196}},   # (SniperArt's: no sight slot, its scope its own; its can, the short rail under its fore-end)
-	"gl": {"sight": {"y": 0.0725, "z": 0.04}, "muzzle": null, "under": {"y": -0.045, "z": -0.1, "laserOnly": true}},
+	"gl": {"sight": {"y": 0.0725, "z": 0.04}, "muzzle": null, "under": {"y": -0.045, "z": -0.1, "laserOnly": true}},   # (GlArt's own places since 1.24.0: its strap's rail, the laser under its barrel)
 	"lmg": {"sight": {"y": 0.085, "z": 0.02}, "muzzle": {"r": 0.014, "len": 0.14}, "under": {"y": -0.045, "z": -0.3}},
 	"rocket": {"sight": null, "muzzle": null, "under": null},
 }
@@ -130,11 +131,14 @@ func build(parent: Node3D) -> void:
 			"sniper":   # L-308: the bolt-action rifle of the reference pictures, in M4Art's make (SniperArt)
 				_art_body(M, "sn_", SniperArt.pieces())
 				hands.call(0.0, -0.085, 0.11, 0.0, -0.06, -0.24)
-			"gl":   # G-40 six-shot grenade launcher
-				_cyl(g, 0.06, 0.14, dark, 0, -0.01, -0.03); _cyl(g, 0.024, 0.3, metal, 0, 0.03, -0.24); _box(g, 0.04, 0.035, 0.26, metal, 0, 0.055, -0.02)
-				_box(g, 0.032, 0.09, 0.04, poly, 0, -0.08, -0.22, -0.1); _box(g, 0.032, 0.09, 0.04, poly, 0, -0.07, 0.1, 0.3); _box(g, 0.04, 0.06, 0.24, poly, 0, -0.005, 0.27)
-				_box(g, 0.03, 0.04, 0.006, dark, 0, 0.085, -0.12); iron.call(_box(g, 0.007, 0.007, 0.004, sight, 0, 0.075, -0.125)); _box(g, 0.064, 0.012, 0.05, accent, 0, 0.05, 0.05)
-				hands.call(0.0, -0.085, 0.11, 0.0, -0.085, -0.22)
+			"gl":   # G-40: the six-shot revolving launcher of the reference pictures, in M4Art's make (GlArt)
+				_art_body(M, "gl_", GlArt.pieces())
+				hands.call(0.0, GlArt.GRIP.y, GlArt.GRIP.z, 0.0, GlArt.FORE.y, GlArt.FORE.z)   # (on its pistol grip and its fore grip)
+				for i in 4: (M.hands[i] as Node3D).set_meta("p0", (M.hands[i] as Node3D).position)
+				M.hand_rounds = []   # the two rounds in your right hand as you load (revolver)
+				for i in 2:
+					var r := _add(g, M4Art.built("gl_hround", GlArt.hand_round), M.art, Vector3.ZERO); r.visible = false; r.set_meta("no_clear", true); M.hand_rounds.push_back(r)
+				M.cyl_turn = 0; M.cyl_mag = int(Weapons.LIST.gl.mag); M.cyl_from = 0.0   # (the cylinder's chambers turned so far, the rounds it had, where it turned from)
 			"lmg":   # M-200 light machine gun
 				_box(g, 0.07, 0.09, 0.42, metal, 0, 0, 0); _cyl(g, 0.013, 0.4, metal, 0, 0.01, -0.4); _box(g, 0.045, 0.03, 0.26, dark, 0, 0.035, -0.32)
 				_box(g, 0.075, 0.1, 0.13, olive, -0.025, -0.095, -0.02); _box(g, 0.02, 0.02, 0.14, dark, 0, 0.075, -0.06); _box(g, 0.06, 0.02, 0.18, dark, 0, 0.055, 0.04)
@@ -167,7 +171,7 @@ func _part_mats() -> Dictionary:
 ## material of its own (its paint is its own)
 func _art_body(M: Dictionary, pre: String, list: Array) -> void:
 	var g: Node3D = M.g; var art := M4Art.mat()
-	M.art = art; M.body = []; M.hot = []; M.iron_off = []; M.muzzle_base = []; M.pump = []; M.bolt = []; M.bolt_slide = []
+	M.art = art; M.body = []; M.hot = []; M.iron_off = []; M.muzzle_base = []; M.pump = []; M.bolt = []; M.bolt_slide = []; M.cyl = []; M.crane = []; M.rounds = []
 	for pc: Array in list:
 		var mi := _add(g, M4Art.built(pre + str(pc[0]), pc[2]), art, Vector3.ZERO); mi.name = pre + str(pc[0])
 		match str(pc[1]):
@@ -177,6 +181,9 @@ func _art_body(M: Dictionary, pre: String, list: Array) -> void:
 			"pump": M.pump.push_back(mi)
 			"bolt": M.bolt.push_back(mi)
 			"slide": M.bolt_slide.push_back(mi)
+			"cyl": M.cyl.push_back(mi)
+			"crane": M.crane.push_back(mi)
+			"round": M.rounds.push_back(mi)
 
 ## (an art gun) the aimed lift with some pieces out of the reckoning: those not shown with that sight
 func _clear_without(root: Node3D, at: Vector3, skip: Array) -> float:
@@ -196,6 +203,9 @@ func _art_spec(id: String) -> Dictionary:
 		"sniper":   # (no optics of the customisation's: its scope is its own)
 			return {"pre": "sn_", "rail": SniperArt.RAIL_TOP, "sight_z": 0.0, "under": Vector2(SniperArt.UNDER_TEETH, SniperArt.UNDER_Z), "urail": SniperArt.under_rail, "optics": false,
 				"muz": [["sup", SniperArt.sup, SniperArt.sup_rings], ["comp", SniperArt.comp, SniperArt.comp_ports], ["hider", SniperArt.hider3, null]], "case": SniperArt.casing}
+		"gl":   # (the optics on the top strap's rail over the cylinder; under the barrel's front only the laser, on a short rail it brings)
+			return {"pre": "gl_", "rail": GlArt.RAIL_TOP, "sight_z": GlArt.SIGHT_Z, "under": Vector2(GlArt.UNDER_TEETH, GlArt.UNDER_Z), "urail": GlArt.under_rail,
+				"laser_only": true, "muz": []}
 		"rocket":   # (nothing of the customisation's goes on it: no muzzle parts, grips or optics; its day sight its own)
 			return {"pre": "rk_", "rail": 0.0, "sight_z": 0.0, "under": null, "muz": [], "optics": false}
 		"smg":
@@ -233,6 +243,7 @@ func _art_parts(id: String, M: Dictionary) -> void:
 	# under the handguard or the pump: the two grips, the laser with its dot and faint beam
 	if spec.under != null:
 		for un: Array in [["vgrip", M4Art.vgrip], ["agrip", M4Art.agrip], ["laser", M4Art.laser]]:
+			if spec.get("laser_only", false) and str(un[0]) != "laser": continue
 			var u: Node3D = add.call("under", str(un[0])); put.call(u, pre + str(un[0]), moved.call(uo, un[1]), pm)
 			if spec.has("urail"): put.call(u, pre + "urail", spec.urail, pm)
 		var l: Node3D = M.parts.under.laser; var le := M4Art.laser_eye() + uo; dot.call(l, 0.0028, le)
@@ -316,6 +327,49 @@ func load_rocket(id: String, k: float, loaded: bool) -> void:
 	var grip := RocketArt.HOLD.lerp(RocketArt.PALM, smoothstep(0.48, 0.58, k))   # (carried under its body, then pushed by its nose)
 	var h := p0.lerp(away, smoothstep(0.0, 0.2, k)) if k < 0.22 else (r + grip if k < 0.82 else RocketArt.PALM.lerp(p0, smoothstep(0.82, 1.0, k)))
 	hand.position = h; arm.position = a0 + (h - p0)
+
+## the revolving launcher, every frame it is in your hands: its cylinder turns a chamber on after each shot (as the
+## shot's smoke clears: 0.05 to 0.2 s after it), and as you reload (k from 0 to 1; below 0 when not reloading) it does as its
+## first picture shows: the cylinder swings out to your side on its crane (to 0.12), your right hand leaves the grip (0.1 to 0.2), brings
+## two rounds at a time and pushes them into the empty chambers from behind (one pair each 0.17 from 0.3, as many as go in),
+## the cylinder swings home (0.8 to 0.9) and your hand goes back to the grip. The brass of a loaded round shows in its chamber
+func revolver(id: String, since_shot: float, mag: int, reserve: int, k: float) -> void:
+	var M: Dictionary = models[id]
+	if mag < int(M.cyl_mag): M.cyl_from = float(M.cyl_turn); M.cyl_turn = int(M.cyl_turn) + int(M.cyl_mag) - mag   # (a shot: the cylinder turns on)
+	M.cyl_mag = mag
+	var turn := lerpf(float(M.cyl_from), float(M.cyl_turn), smoothstep(0.05, 0.2, since_shot)) if k < 0.0 else float(M.cyl_turn)
+	var swing := 0.0; var loaded := mag; var p0: Vector3 = (M.hands[0] as Node3D).get_meta("p0"); var hand_at := p0
+	var held: Array = []; var push := 0.0
+	if k >= 0.0:
+		swing = smoothstep(0.0, 0.12, k) * (1.0 - smoothstep(0.8, 0.9, k))
+		var away := p0 + Vector3(0.12, -0.16, 0.06)   # (down to the right, where the rounds come from)
+		var take := mini(6 - mag, reserve); var pairs := ceili(take / 2.0)
+		hand_at = p0.lerp(away, smoothstep(0.1, 0.2, k))
+		for p in pairs:
+			var k0 := 0.3 + p * 0.17; var n := mini(2, take - p * 2)
+			if k >= k0 + 0.03: loaded = mag + mini(take, p * 2 + n)
+			if k < k0 - 0.1 or k >= k0 + 0.07: continue
+			var cs: Array = []; var mid := Vector3.ZERO   # (up from below to behind the two chambers, in, back down for the next)
+			for q in n: var c := _chamber_at(M, mag + p * 2 + q, swing, turn); cs.push_back(c); mid += c / float(n)
+			push = smoothstep(k0 - 0.02, k0 + 0.03, k)
+			hand_at = away.lerp(mid + Vector3(0, 0, ROUND_BACK * (1.0 - push) + 0.035), smoothstep(k0 - 0.1, k0 - 0.03, k)).lerp(away, smoothstep(k0 + 0.03, k0 + 0.07, k))
+			if k < k0 + 0.03: held = cs
+		if k >= 0.86: hand_at = away.lerp(p0, smoothstep(0.86, 1.0, k))
+	var xf := GlArt.cyl_xf(turn, swing)
+	for n: Node3D in M.cyl: n.transform = xf
+	for n: Node3D in M.crane: n.transform = GlArt.crane_xf(swing)
+	for j in 6:   # (chamber j's round: loaded if it comes under the hammer within the rounds there are)
+		var rd: Node3D = M.rounds[j]; rd.transform = xf; rd.visible = posmod(j - int(M.cyl_turn), 6) < loaded
+	(M.hands[0] as Node3D).position = hand_at
+	(M.hands[1] as Node3D).position = ((M.hands[1] as Node3D).get_meta("p0") as Vector3) + (hand_at - p0)
+	for i in 2:   # the rounds in your hand: their noses at the chambers' mouths, then pushed in
+		var r: Node3D = M.hand_rounds[i]; r.visible = i < held.size()
+		if r.visible: r.position = (held[i] as Vector3) + Vector3(0, 0, ROUND_BACK * (1.0 - push))
+const ROUND_BACK := 0.093   # (a round held ready: its base this far behind its chamber's mouth)
+## where the n-th round to fire next sits on the cylinder's back face (its chamber's middle), the cylinder turned and swung
+func _chamber_at(M: Dictionary, n: int, swing: float, turn: float) -> Vector3:
+	var j := posmod(n + int(M.cyl_turn), 6); var c := GlArt.chamber(j)
+	return GlArt.cyl_xf(turn, swing) * Vector3(c.x, c.y, GlArt.CYL_Z1)
 
 ## the parts, built once for every gun and shown or hidden as chosen
 func _parts(id: String, M: Dictionary) -> void:
