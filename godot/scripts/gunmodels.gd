@@ -5,7 +5,16 @@ extends RefCounted
 ## (-z is forward).
 
 const HIP := {"pistol": [0.16, -0.165, -0.4, -0.3], "shotgun": [0.19, -0.17, -0.47, -0.34], "rifle": [0.19, -0.18, -0.46, -0.27], "smg": [0.17, -0.17, -0.42, -0.27],
-	"sniper": [0.19, -0.18, -0.48, -0.26], "gl": [0.19, -0.17, -0.45, -0.3], "lmg": [0.2, -0.19, -0.5, -0.3], "rocket": [0.22, -0.15, -0.6, -0.36]}   # x, y, z at the hip; z when aiming
+	"sniper": [0.19, -0.18, -0.48, -0.26], "gl": [0.19, -0.17, -0.45, -0.3], "lmg": [0.2, -0.19, -0.5, -0.3], "rocket": [0.22, -0.16, -0.22, -0.14]}   # x, y, z at the hip; z when aiming
+## (the launcher, as its first picture holds it: close, on your shoulder, its back past your cheek and out of sight, its front
+## turned in a little at the hip so you see its left side)
+const HIP_YAW := {"rocket": 0.22}
+## how a gun is turned through a reload, k from 0 to 1: (dip, roll, drop, turn in) in radians, radians, metres, radians. Most
+## tip down and roll over (a sine's arch); the launcher turns its front in further and is held so while your left hand works at
+## its mouth (load_rocket), so you see the next rocket go in
+static func reload_tip(id: String, k: float) -> Vector4:
+	if id == "rocket": return Vector4(0.06, 0.0, 0.0, 0.42) * (smoothstep(0.0, 0.2, k) * (1.0 - smoothstep(0.84, 1.0, k)))
+	return Vector4(0.5, 0.6, 0.06, 0.0) * sin(k * PI)
 # where the muzzle is (z, y) and how high the line of sight sits over the gun's middle
 const MUZZLE := {"pistol": [-0.16, 0.012, 0.05], "shotgun": [-0.62, 0.012, 0.044], "rifle": [-0.56, 0.004, 0.074], "smg": [-0.26, 0.006, 0.068], "sniper": [-0.7, 0.006, 0.065],
 	"gl": [-0.4, 0.03, 0.112], "lmg": [-0.62, 0.01, 0.092], "rocket": [-0.72, 0.02, 0.112]}
@@ -132,13 +141,11 @@ func build(parent: Node3D) -> void:
 				_box(g, 0.05, 0.08, 0.26, poly, 0, -0.015, 0.33); _box(g, 0.034, 0.09, 0.04, poly, 0, -0.08, 0.13, 0.3); iron.call(_box(g, 0.006, 0.006, 0.005, sight, 0, 0.068, 0.12))
 				_box(g, 0.01, 0.01, 0.2, dark, 0.02, -0.01, -0.42); _box(g, 0.01, 0.01, 0.2, dark, -0.02, -0.01, -0.42)
 				hands.call(0.0, -0.085, 0.14, 0.0, -0.05, -0.27)
-			_:   # R-12 guided rocket launcher, carried on the shoulder
-				_cyl(g, 0.05, 0.85, olive, 0, 0.02, -0.2); _cyl(g, 0.058, 0.07, dark, 0, 0.02, -0.6); _cyl(g, 0.058, 0.05, dark, 0, 0.02, 0.2); _cyl(g, 0.054, 0.04, dark, 0, 0.02, -0.02)
-				_box(g, 0.04, 0.04, 0.12, dark, 0, 0.088, -0.18); _box(g, 0.032, 0.032, 0.008, lens, 0, 0.088, -0.245); iron.call(_box(g, 0.006, 0.006, 0.004, sight, 0, 0.112, -0.22))
-				_box(g, 0.03, 0.085, 0.038, poly, 0, -0.055, -0.08, 0.2); _box(g, 0.03, 0.075, 0.038, poly, 0, -0.05, -0.36, -0.1); _box(g, 0.05, 0.008, 0.06, accent, 0, 0.072, 0.1)
-				var cone := CylinderMesh.new(); cone.top_radius = 0.0; cone.bottom_radius = 0.04; cone.height = 0.12; cone.radial_segments = 10
-				M.tip = _add(g, cone, _mat("8a2a1c", 0.5, 0.3), Vector3(0, 0.02, -0.68), Vector3(-PI / 2, 0, 0))   # the loaded rocket's nose
-				hands.call(0.0, -0.09, -0.08, 0.0, -0.09, -0.36)
+			_:   # R-12 guided rocket launcher: the Javelin-style launcher of the reference pictures, in M4Art's make (RocketArt), carried on the shoulder
+				_art_body(M, "rk_", RocketArt.pieces())
+				var tip := _add(g, M4Art.built("rk_tip", RocketArt.tip), M.art, Vector3.ZERO); tip.name = "rk_tip"; M.tip = tip   # the loaded rocket in the tube's mouth (load_rocket)
+				hands.call(0.0, RocketArt.GRIP.y, RocketArt.GRIP.z, 0.0, RocketArt.FORE.y, RocketArt.FORE.z)   # (on its pistol grip and its fore grip)
+				for i in 4: (M.hands[i] as Node3D).set_meta("p0", (M.hands[i] as Node3D).position)
 		models[id] = M
 		_parts(id, M)
 
@@ -155,7 +162,7 @@ func _part_mats() -> Dictionary:
 		_pm = {"dk": dk, "dk2": dk2, "tube": tube_m, "glass": Gfx.see_through(gl), "red": red, "beam": Gfx.see_through(bm)}
 	return _pm
 
-## an art gun's body, in M4Art's make (the rifle's own pieces; the shotgun's, ShotgunArt's; the SMG's, SmgArt's; the sniper rifle's, SniperArt's): each piece its own mesh (an
+## an art gun's body, in M4Art's make (the rifle's own pieces; the shotgun's, ShotgunArt's; the SMG's, SmgArt's; the sniper rifle's, SniperArt's; the rocket launcher's, RocketArt's): each piece its own mesh (an
 ## aimed gun's lift is worked out from each piece's box: one mesh for the lot would be one box over all of it), on the one
 ## material of its own (its paint is its own)
 func _art_body(M: Dictionary, pre: String, list: Array) -> void:
@@ -189,6 +196,8 @@ func _art_spec(id: String) -> Dictionary:
 		"sniper":   # (no optics of the customisation's: its scope is its own)
 			return {"pre": "sn_", "rail": SniperArt.RAIL_TOP, "sight_z": 0.0, "under": Vector2(SniperArt.UNDER_TEETH, SniperArt.UNDER_Z), "urail": SniperArt.under_rail, "optics": false,
 				"muz": [["sup", SniperArt.sup, SniperArt.sup_rings], ["comp", SniperArt.comp, SniperArt.comp_ports], ["hider", SniperArt.hider3, null]], "case": SniperArt.casing}
+		"rocket":   # (nothing of the customisation's goes on it: no muzzle parts, grips or optics; its day sight its own)
+			return {"pre": "rk_", "rail": 0.0, "sight_z": 0.0, "under": null, "muz": [], "optics": false}
 		"smg":
 			return {"pre": "smg_", "rail": SmgArt.RAIL_TOP, "sight_z": SmgArt.SIGHT_Z, "under": Vector2(SmgArt.UNDER_TEETH, SmgArt.UNDER_Z),
 				"muz": [["sup", SmgArt.sup, SmgArt.sup_rings], ["comp", SmgArt.comp, SmgArt.comp_ports], ["hider", SmgArt.hider3, null]],
@@ -208,7 +217,7 @@ func _art_parts(id: String, M: Dictionary) -> void:
 	var glass: Material = PM.glass; var red: StandardMaterial3D = PM.red
 	var spec := _art_spec(id); var pre: String = spec.pre; var sg := id == "shotgun"
 	var so := Vector3(0, float(spec.rail) - M4Art.RAIL_TOP, float(spec.sight_z) - M4Art.SIGHT_Z)   # (M4Art's optics and grips, moved to this gun's rails)
-	var uo := Vector3(0, (spec.under as Vector2).x - M4Art.rail_under(), (spec.under as Vector2).y - M4Art.UNDER_Z)
+	var uo := Vector3.ZERO if spec.under == null else Vector3(0, (spec.under as Vector2).x - M4Art.rail_under(), (spec.under as Vector2).y - M4Art.UNDER_Z)
 	var add := func(slot: String, pid: String) -> Node3D:
 		var p := Node3D.new(); p.visible = false; g.add_child(p); M.parts[slot][pid] = p; return p
 	var put := func(p: Node3D, key: String, make: Callable, m: Material) -> MeshInstance3D: return _add(p, M4Art.built(key, make), m, Vector3.ZERO)
@@ -222,11 +231,12 @@ func _art_parts(id: String, M: Dictionary) -> void:
 		var q: Node3D = add.call("muzzle", str(mz[0])); put.call(q, pre + "mz_" + str(mz[0]), mz[1], PM.dk)   # ("mz_": not the gun's own hider's mesh)
 		if mz[2] != null: put.call(q, pre + "mz_" + str(mz[0]) + "_2", mz[2], PM.dk2)
 	# under the handguard or the pump: the two grips, the laser with its dot and faint beam
-	for un: Array in [["vgrip", M4Art.vgrip], ["agrip", M4Art.agrip], ["laser", M4Art.laser]]:
-		var u: Node3D = add.call("under", str(un[0])); put.call(u, pre + str(un[0]), moved.call(uo, un[1]), pm)
-		if spec.has("urail"): put.call(u, pre + "urail", spec.urail, pm)
-	var l: Node3D = M.parts.under.laser; var le := M4Art.laser_eye() + uo; dot.call(l, 0.0028, le)
-	_box(l, 0.0016, 0.0016, 0.9, PM.beam, 0, le.y, le.z - 0.45).set_meta("no_clear", true)
+	if spec.under != null:
+		for un: Array in [["vgrip", M4Art.vgrip], ["agrip", M4Art.agrip], ["laser", M4Art.laser]]:
+			var u: Node3D = add.call("under", str(un[0])); put.call(u, pre + str(un[0]), moved.call(uo, un[1]), pm)
+			if spec.has("urail"): put.call(u, pre + "urail", spec.urail, pm)
+		var l: Node3D = M.parts.under.laser; var le := M4Art.laser_eye() + uo; dot.call(l, 0.0028, le)
+		_box(l, 0.0016, 0.0016, 0.9, PM.beam, 0, le.y, le.z - 0.45).set_meta("no_clear", true)
 	var at := Vector3(0, -float(MUZZLE[id][2]), float(HIP[id][3]))
 	var li := _clear_without(g, at, M.iron_off); var lo := _clear_without(g, at, M.iron)
 	M.lift_iron = li; M.lift_optic = lo; lift[id] = li
@@ -288,6 +298,24 @@ func bolt(id: String, s: float) -> void:
 	if cs.visible:
 		cs.position = SniperArt.PORT + Vector3(-1.25, 0.95, 0.3) * te + Vector3(0, -4.2, 0) * te * te
 		cs.rotation = Vector3(te * 11.0, te * 17.0, te * 4.0)
+
+## the launcher's reload as its first picture shows it, k from 0 (begun) to 1 (done; below 0 when not reloading: the rocket in
+## its tube while one is loaded, your left hand on the fore grip): your left hand off the grip and down out of the way (to
+## 0.2), back with the next rocket, up beside the tube's mouth on your side (to 0.44), in line ahead of it (to 0.54), pushed in
+## by its nose (to 0.8), then your hand on the grip again
+func load_rocket(id: String, k: float, loaded: bool) -> void:
+	var M: Dictionary = models[id]; var tip: Node3D = M.tip; var hand: Node3D = M.hands[2]; var arm: Node3D = M.hands[3]
+	var p0: Vector3 = hand.get_meta("p0"); var a0: Vector3 = arm.get_meta("p0")
+	if k < 0.0:
+		tip.visible = loaded; tip.position = Vector3.ZERO; hand.position = p0; arm.position = a0; return
+	var away := p0 + Vector3(-0.18, -0.22, 0.05)   # (down to the left, where the next rocket comes from)
+	var ahead := Vector3(0, 0, -RocketArt.LOAD_SLIDE); var side := ahead + Vector3(-0.15, 0, 0)
+	var r := (away - RocketArt.HOLD).lerp(side, smoothstep(0.22, 0.44, k))
+	if k >= 0.44: r = side.lerp(ahead, smoothstep(0.44, 0.54, k)).lerp(Vector3.ZERO, smoothstep(0.54, 0.8, k))
+	tip.visible = k >= 0.22; tip.position = r if k >= 0.22 else Vector3.ZERO
+	var grip := RocketArt.HOLD.lerp(RocketArt.PALM, smoothstep(0.48, 0.58, k))   # (carried under its body, then pushed by its nose)
+	var h := p0.lerp(away, smoothstep(0.0, 0.2, k)) if k < 0.22 else (r + grip if k < 0.82 else RocketArt.PALM.lerp(p0, smoothstep(0.82, 1.0, k)))
+	hand.position = h; arm.position = a0 + (h - p0)
 
 ## the parts, built once for every gun and shown or hidden as chosen
 func _parts(id: String, M: Dictionary) -> void:

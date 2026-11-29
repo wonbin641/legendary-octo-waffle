@@ -1121,6 +1121,7 @@ func _ready() -> void:
 	_shotgun_art()
 	_smg_art()
 	_sniper_art()
+	_rocket_art()
 	_corpse_shot(gm, en, pl, g, cam)
 	_lmg_sound()
 	_toy_screen(gm, en, pl, g, pr, w, cam, lt)
@@ -2969,6 +2970,57 @@ func _sniper_art() -> void:
 	check("after each shot the bolt works, as the first picture shows it: your hand goes from the grip onto its ball, the handle comes up, the bolt back %.1f cm (its sleeve with it) and the empty case is thrown out of the port, then forward and down by the bolt's sound (0.52 s), your hand back on the grip" % (SniperArt.BOLT_BACK * 100.0),
 		cy[0] == Vector3.ZERO and cy[1].is_equal_approx(Vector3.ONE) and cy[2].z < cy[1].z and cy[3].y < 0.01 and cy[3].z == 0.0 and cy[4] == Vector3.ZERO
 		and back_ok and hand_on and not case_in and case_out and home and (gmm.models.rifle.bolt as Array).is_empty(), [cy, back_ok, hand_on, case_in, case_out, home])
+	holder.free()
+
+func _rocket_art() -> void:
+	var holder := Node3D.new(); add_child(holder); var gmm := GunModels.new(); gmm.build(holder)
+	var M: Dictionary = gmm.models.rocket; var g: Node3D = M.g; g.visible = true
+	var piece := func(n: String) -> MeshInstance3D: return g.get_node_or_null("rk_" + n) as MeshInstance3D
+	var names: Array = RocketArt.pieces().map(func(pc): return str(pc[0]))
+	var all_there := names.all(func(n): return piece.call(n) != null and (piece.call(n) as MeshInstance3D).material_override == M.art and (piece.call(n) as MeshInstance3D).visible)
+	gmm.apply_look("rocket", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "base"})
+	var box := AABB(); var first := true
+	for n in names:
+		var b := (piece.call(n) as MeshInstance3D).get_aabb(); box = b if first else box.merge(b); first = false
+	var no_parts := ["sight", "muzzle", "under"].all(func(sl): return (M.parts[sl] as Dictionary).is_empty())
+	var others_own := [gmm.models.rifle, gmm.models.shotgun, gmm.models.smg, gmm.models.sniper].all(func(R): return R.art != M.art)
+	check("the rocket launcher is the pictures' launcher: %d pieces of RocketArt's (the bumpers, the tube, the sight unit, its day sight, the straps, the handle, the trigger housing and three grips), each its own mesh on its one material, as long as it always was (its front at -0.72 m, its back at +0.24 m); nothing of the customisation's goes on it; aimed it goes down out of what you aim at (%.1f cm)" % [names.size(), float(gmm.lift.rocket) * 100.0],
+		M.has("art") and names.size() == 10 and all_there and others_own and absf(box.position.z - (-0.72)) < 0.004 and absf(box.end.z - 0.24) < 0.004 and box.size.x < 0.2
+		and no_parts and float(gmm.lift.rocket) > 0.05 and GunModels.clear_lift(g, gmm.ads("rocket"), GunModels.CLEAR) < 1e-4, [box, gmm.lift.rocket])
+	# the rocket in the tube's mouth while one is loaded, none while it is empty; your hands on its pistol grip and its fore grip
+	var tip: MeshInstance3D = M.tip; var tb := tip.get_aabb()
+	gmm.load_rocket("rocket", -1.0, true); var shown := tip.visible and tip.position == Vector3.ZERO
+	gmm.load_rocket("rocket", -1.0, false); var gone := not tip.visible
+	var in_mouth := tb.position.z > box.position.z and tb.position.z < RocketArt.zp(RocketArt.NOSE) and Vector2(tb.get_center().x, tb.get_center().y - RocketArt.BORE).length() < 0.002 and tb.size.x < RocketArt.MOUTH_R * 2.0
+	var gp := (piece.call("grip") as MeshInstance3D).get_aabb(); var fg := (piece.call("fgrip") as MeshInstance3D).get_aabb()
+	var right: Vector3 = (M.hands[0] as Node3D).position; var left: Vector3 = (M.hands[2] as Node3D).position
+	var on_grips := gp.has_point(right) and fg.has_point(left) and right.is_equal_approx(RocketArt.GRIP) and left.is_equal_approx(RocketArt.FORE)
+	check("while a rocket is loaded its seeker shows in the tube's mouth, a little inside the bumper's face; fired, the mouth is empty; your right hand is on the pistol grip and your left on the fore grip under the sight unit",
+		shown and gone and in_mouth and on_grips, [shown, gone, tb, right, left])
+	# the reload, as the first picture shows it: the left hand off the grip, back with the next rocket beside the mouth, in line, pushed in, back on the grip
+	var p0: Vector3 = (M.hands[2] as Node3D).get_meta("p0"); var arm: Node3D = M.hands[3]; var a0: Vector3 = arm.get_meta("p0")
+	var caps := (piece.call("caps") as MeshInstance3D).get_aabb()
+	var st := {}
+	for k: float in [0.2, 0.44, 0.54, 0.7, 0.8, 1.0]:
+		gmm.load_rocket("rocket", k, false)
+		st[k] = [tip.visible, tip.position, (M.hands[2] as Node3D).position, arm.position - a0]
+	var off_grip: bool = not st[0.2][0] and (st[0.2][2] as Vector3).distance_to(p0) > 0.15
+	var beside: bool = st[0.44][0] and (st[0.44][1] as Vector3).x < -0.1 and absf((st[0.44][1] as Vector3).z + RocketArt.LOAD_SLIDE) < 1e-4 and not AABB(tb.position + st[0.44][1], tb.size).intersects(caps)
+	var in_line: bool = (st[0.54][1] as Vector3).is_equal_approx(Vector3(0, 0, -RocketArt.LOAD_SLIDE)) and AABB(tb.position + st[0.54][1], tb.size).position.z + tb.size.z < box.position.z + 0.01
+	var pushing: bool = (st[0.7][1] as Vector3).z > -RocketArt.LOAD_SLIDE and (st[0.7][1] as Vector3).z < 0.0 and (st[0.7][2] as Vector3).is_equal_approx(st[0.7][1] + RocketArt.PALM)
+	var home: bool = (st[0.8][1] as Vector3).is_zero_approx() and (st[1.0][2] as Vector3).is_equal_approx(p0) and (st[1.0][3] as Vector3).is_zero_approx() and st[1.0][0]
+	var arm_with := (st[0.44][3] as Vector3).is_equal_approx((st[0.44][2] as Vector3) - p0)
+	gmm.load_rocket("rocket", -1.0, true)
+	var hold: Vector4 = GunModels.reload_tip("rocket", 0.5); var arch: Vector4 = GunModels.reload_tip("rifle", 0.5)
+	var turned := absf(hold.w - 0.42) < 1e-6 and hold.x < 0.1 and GunModels.reload_tip("rocket", 0.0) == Vector4.ZERO and GunModels.reload_tip("rocket", 1.0).is_zero_approx() and GunModels.reload_tip("rocket", 0.7).is_equal_approx(hold)
+	var others := arch.is_equal_approx(Vector4(0.5, 0.6, 0.06, 0.0)) and GunModels.reload_tip("sniper", 0.0).is_zero_approx()
+	var shoulder: bool = GunModels.hip("rocket").z + box.end.z > 0.0 and float(GunModels.HIP_YAW.rocket) > 0.0 and GunModels.HIP_YAW.size() == 1
+	check("its reload, as the first picture shows it: your left hand leaves the fore grip, comes back with the next rocket beside the tube's mouth on your side, brings it in line %.0f cm ahead of the mouth, pushes it in by its nose (your arm going with it) and goes back to the grip; the launcher is held turned in a little while you do (its front %.2f rad in, others still tip and roll over), and on your shoulder its back is past your eye" % [RocketArt.LOAD_SLIDE * 100.0, hold.w],
+		off_grip and beside and in_line and pushing and home and arm_with and turned and others and shoulder, [st, hold, arch])
+	gmm.apply_look("rocket", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "tan"})
+	var art: ShaderMaterial = M.art
+	check("the customisation's paint goes onto the launcher's own material (its tube and sight unit; its grips darker)",
+		float(art.get_shader_parameter("paint_on")) > 0.5 and (art.get_shader_parameter("paint") as Color).is_equal_approx(Color(Custom.PAINTS[Custom.paint_index("tan")].c)), [art.get_shader_parameter("paint")])
 	holder.free()
 
 # ---------------- stage 2's zombie corpse shot on a touch screen (1.5.6) ----------------
