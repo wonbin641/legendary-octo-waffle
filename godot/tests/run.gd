@@ -1117,6 +1117,7 @@ func _ready() -> void:
 	_fixes_153(gm, en, pl, g, pr, cam, fxn)
 	_fixes_154(gm, en, pl, w)
 	_aim_clear()
+	_rifle_art()
 	_corpse_shot(gm, en, pl, g, cam)
 	_lmg_sound()
 	_toy_screen(gm, en, pl, g, pr, w, cam, lt)
@@ -2766,6 +2767,46 @@ func _aim_clear() -> void:
 		if n0 > 0: lifted += 1
 	check("aimed, no gun hides what you aim at: nothing of the eight guns (iron sights or any optic, the biggest muzzle and under-barrel parts on) nor the nine toy guns comes within 6 %% of the screen's height of the middle, by rays through the middle; an optic's window stays on the eye line; held as before, %d of the 17 covered it" % lifted,
 		bad.is_empty() and lifted >= 12, bad)
+	holder.free()
+
+# ---------------- the rifle remodelled as the reference pictures' M4 (1.19.0) ----------------
+func _rifle_art() -> void:
+	var holder := Node3D.new(); add_child(holder); var gmm := GunModels.new(); gmm.build(holder)
+	var M: Dictionary = gmm.models.rifle; var g: Node3D = M.g; g.visible = true
+	var piece := func(n: String) -> Node3D: return g.get_node_or_null("m4_" + n) as Node3D
+	var names: Array = M4Art.pieces().map(func(pc): return str(pc[0]))
+	var all_there := names.all(func(n): return piece.call(n) is MeshInstance3D and ((piece.call(n) as MeshInstance3D).material_override == M.art))
+	var box := AABB(); var first := true
+	gmm.apply_look("rifle", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "base"})
+	for n in names:
+		var mi: MeshInstance3D = piece.call(n)
+		if not mi.visible: continue
+		var b := mi.get_aabb(); box = b if first else box.merge(b); first = false
+	check("the rifle is the pictures' M4: %d pieces of M4Art's, each its own mesh on the rifle's one material, as long as the rifle always was (the muzzle at -0.56 m, the butt at +0.38 m)" % names.size(),
+		M.has("art") and names.size() == 17 and all_there and absf(box.position.z - (-0.56)) < 0.002 and absf(box.end.z - 0.38) < 0.004 and box.size.x < 0.08, [box])
+	var shown := func(list: Array) -> Array: return list.map(func(n): return (piece.call(n) as Node3D).visible)
+	var iron_up: Array = shown.call(["fsb_frame", "fsb_post", "buis_up", "peq_top", "fsb_fold", "buis_down", "peq_left", "hider"])
+	var lift_i: float = gmm.lift.rifle
+	gmm.apply_look("rifle", {"sight": "holo", "muzzle": "sup", "under": "vgrip", "paint": "base"})
+	var optic_on: Array = shown.call(["fsb_frame", "fsb_post", "buis_up", "peq_top", "fsb_fold", "buis_down", "peq_left", "hider"])
+	var lift_o: float = gmm.lift.rifle
+	check("as the pictures show it: with the iron sights up, the front sight's frame and post stand, the rear sight is up and the tan laser box rides on top; with an optic on, the front sight lies folded, the rear sight is down and the laser box goes to the left rail (out of the sight's way); the A2 flash hider only when no muzzle part takes its place",
+		iron_up == [true, true, true, true, false, false, false, true] and optic_on == [false, false, false, false, true, true, true, false], [iron_up, optic_on])
+	var ys: float = GunModels.MUZZLE.rifle[2] + float(M.lift_optic); var riser := ys - M4Art.WIN_UP - M4Art.RAIL_TOP
+	var fold_top := 0.0
+	var fb := (piece.call("fsb_fold") as MeshInstance3D).get_aabb(); fold_top = fb.end.y
+	check("aimed, the rifle goes down only as far as it must: with the iron sights over the front sight (%.1f cm), with an optic only past its rails and parts (%.1f cm), the folded front sight lying low on the barrel (its top %.1f cm over the bore line); so the holographic sight stands on the rail as the picture's (%.1f mm under it), its window's middle on your eye" % [lift_i * 100.0, lift_o * 100.0, (fold_top - M4Art.BORE) * 100.0, riser * 1000.0],
+		lift_o < lift_i - 0.02 and absf(lift_o - float(M.lift_optic)) < 1e-6 and riser >= 0.0 and riser < 0.006 and fold_top < M4Art.RAIL_TOP - 0.01, [lift_i, lift_o, riser, fold_top])
+	gmm.apply_look("rifle", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "tan"})
+	var art: ShaderMaterial = M.art
+	var tan_on: bool = float(art.get_shader_parameter("paint_on")) > 0.5 and (art.get_shader_parameter("paint") as Color).is_equal_approx(Color("b39466"))
+	gmm.apply_look("rifle", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "gold"})
+	var gold_on: bool = absf(float(art.get_shader_parameter("paint_metal")) - 0.95) < 1e-6 and absf(float(art.get_shader_parameter("paint_rough")) - 0.2) < 1e-6
+	gmm.apply_look("rifle", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "base"})
+	var base_off: bool = float(art.get_shader_parameter("paint_on")) < 0.5 and float(art.get_shader_parameter("paint_metal")) < 0.0
+	var other: ShaderMaterial = M4Art.mat()
+	check("the customisation's paint goes onto the rifle's own material (desert tan, gold with its own shine) and comes off again; each rifle has its own (one gun's paint is not another's), the parts one shared",
+		tan_on and gold_on and base_off and other != art and other.get_shader_parameter("paint_on") in [null, 0.0] and M4Art.parts_mat() == M4Art.parts_mat(), [tan_on, gold_on, base_off])
 	holder.free()
 
 # ---------------- stage 2's zombie corpse shot on a touch screen (1.5.6) ----------------
