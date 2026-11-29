@@ -516,6 +516,24 @@ func lmg_smoke(id: String, sm: GunSmoke, xf: Transform3D, overheat: bool, heat: 
 			L.haze_e = 0.14
 			sm.emit(xf * Vector3(r.randf_range(-0.008, 0.008), 0.024, r.randf_range(-0.52, -0.38)), Vector3(r.randf_range(-0.01, 0.01), r.randf_range(0.04, 0.07), 0), r.randf_range(0.7, 1.0), 0.02, 0.07, 0.1 * (heat - 0.5) / 0.5, "haze")
 
+## a gun at rest, as the customisation screen shows it: whatever it was doing when the fight ended (a reload half done, the
+## pistol's slide back, the cylinder swung out, the machine gun's cases in the air, its flash, its bipod's legs still shaking)
+## put back as it sits in your hands between shots
+func rest(id: String) -> void:
+	var M: Dictionary = models[id]
+	if not (M.get("pump", []) as Array).is_empty(): pump(id, 0.0)
+	if not (M.get("bolt", []) as Array).is_empty(): bolt(id, 9.0)
+	if M.get("tip") != null: load_rocket(id, -1.0, true)
+	if M.has("hand_mag"): pistol(id, 9.0, -1.0)
+	if not (M.get("cyl", []) as Array).is_empty(): revolver(id, 9.0, int(M.cyl_mag), 0, -1.0)
+	if M.has("hand_drum"):
+		if M.has("lm"):
+			var L: Dictionary = M.lm
+			for i in LMG_CASES: (L.case_age as Array)[i] = 9.0
+			L.leg = Vector4.ZERO; L.jolt_r = Vector3.ZERO; L.jolt_p = Vector3.ZERO; L.climb = 0.0; L.burst = 0; L.wisp_t = 0.0
+		lmg(id, 9.0, int(M.lm.shots) if M.has("lm") else 0, -1.0, 0.0, 0.0)
+		(M.flash_art as Node3D).visible = false
+
 ## a point along a curve from a through near w to b (t from 0 to 1)
 static func _via(a: Vector3, w: Vector3, b: Vector3, t: float) -> Vector3:
 	return a.lerp(w, t).lerp(w.lerp(b, t), t)

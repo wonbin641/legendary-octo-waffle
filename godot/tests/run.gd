@@ -3282,6 +3282,18 @@ func _lmg_art() -> void:
 	var tipped := tip_a.y < -0.2 and tip_b.y > 0.2 and GunModels.reload_tip("lmg", 0.0).is_zero_approx() and GunModels.reload_tip("lmg", 1.0).is_zero_approx() and float(GunModels.HIP_YAW.get("lmg", 0.0)) > 0.3
 	check("its reload: your left hand leaves the handguard and presses the catch, rocks the drum forward out of the well about its front lug and carries it down, lets it fall and brings the next one up, hooks its front in and rocks it home, reaches over to the charging handle, pulls it back and lets it go, and goes back under the handguard, your right hand on the grip all the while; the gun is held turned in at the hip as the first picture holds it, and while you reload rolled to show the drum, then the other way for the handle",
 		pressed and rocked and carried and dropped and hooked and rocking and home_d and pulled and let_go and done and arm_with and right_stays and tipped, [pressed, rocked, carried, dropped, hooked, rocking, home_d, pulled, let_go, done, arm_with, right_stays, tip_a, tip_b])
+	# the customisation screen: the gun at rest, whatever it was doing when the fight ended
+	gmm.lmg("lmg", 0.0, 60, 0.3, dt, 0.0); fl.show_k(1.0, true); gmm.lmg("lmg", 0.01, 61, 0.3, dt, 0.0)
+	var busy := (M.cases as Array).any(func(c): return (c as Node3D).visible) and fl.visible and not (piece.call("drum") as Node3D).transform.is_equal_approx(Transform3D.IDENTITY)
+	gmm.rest("lmg")
+	var at_rest: bool = (M.cases as Array).all(func(c): return not (c as Node3D).visible) and not fl.visible and (piece.call("drum") as Node3D).transform.is_equal_approx(Transform3D.IDENTITY) \
+		and (piece.call("drum") as Node3D).visible and not (M.hand_drum as Node3D).visible and car.position.is_zero_approx() and legs.transform.is_equal_approx(Transform3D.IDENTITY) and (M.hands[2] as Node3D).position.is_equal_approx(p0)
+	var PM: Dictionary = gmm.models.pistol; gmm.pistol("pistol", 0.02, 0.3); var p_busy: bool = (PM.hand_mag as Node3D).visible
+	gmm.rest("pistol"); var p_rest: bool = not (PM.hand_mag as Node3D).visible and (PM.mag[0] as Node3D).position.is_zero_approx() and (PM.bolt_slide as Array).all(func(n): return (n as Node3D).position.is_zero_approx()) and not (PM.case as Node3D).visible
+	var GM_: Dictionary = gmm.models.gl; gmm.revolver("gl", 9.0, 2, 10, 0.5); var g_busy: bool = not (GM_.cyl[0] as Node3D).transform.is_equal_approx(GlArt.cyl_xf(float(GM_.cyl_turn), 0.0))
+	gmm.rest("gl"); var g_rest: bool = (GM_.cyl[0] as Node3D).transform.is_equal_approx(GlArt.cyl_xf(float(GM_.cyl_turn), 0.0)) and ((GM_.hands[0] as Node3D).position as Vector3).is_equal_approx((GM_.hands[0] as Node3D).get_meta("p0"))
+	check("the customisation screen shows a gun at rest whatever it was doing when the fight ended: the machine gun's drum home and its cases, flash and shaking legs gone, the pistol's magazine home and its slide forward, the revolving launcher's cylinder shut",
+		busy and at_rest and p_busy and p_rest and g_busy and g_rest, [busy, at_rest, p_busy, p_rest, g_busy, g_rest])
 	# the tracers: out of the gun's own muzzle where the view knows it
 	var gn := Guns.new(); var cm := Camera3D.new(); holder.add_child(cm); gn.cam = cm
 	var fixed := gn.muzzle(); gn.muzzle_at = Vector3(1, 2, 3); var own := gn.muzzle()

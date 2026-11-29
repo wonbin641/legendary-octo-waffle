@@ -843,7 +843,7 @@ func _process(delta: float) -> void:
 		cu_light.visible = cu
 		view.visible = cu
 		if cu:
-			cu_ang += dt * 0.45; gm_models.apply_look(ui.cu_gun, Custom.setup(ui.cu_gun)); gm_models.show_hands(ui.cu_gun, false)
+			cu_ang += dt * 0.45; gm_models.apply_look(ui.cu_gun, Custom.setup(ui.cu_gun)); gm_models.show_hands(ui.cu_gun, false); gm_models.rest(ui.cu_gun)   # (at rest, whatever it was doing when the fight ended)
 			var dist := 0.55 + absf(GunModels.MUZZLE[ui.cu_gun][0]) * 0.9; var hw := tan(deg_to_rad(cam.fov) / 2.0) * dist * hud.size.x / maxf(1.0, hud.size.y)
 			var bas := Basis(Vector3.UP, cu_ang); var mid := Vector3(0, 0, GunModels.MUZZLE[ui.cu_gun][0] / 2.0 + 0.12)
 			view.rotation = Vector3(0, cu_ang, 0); view.position = Vector3(-hw * (0.5 + 310.0 / hud.size.x), 0.02, -dist) - bas * mid
