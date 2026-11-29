@@ -15,7 +15,7 @@ const MOUNT_GEO := {
 	"shotgun": {"sight": {"y": 0.0392, "z": -0.0537}, "muzzle": {"r": 0.012, "len": 0.10}, "under": {"y": -0.0547, "z": -0.34}},   # (ShotgunArt's: its rail, its can, the rail under its pump)
 	"rifle": {"sight": {"y": 0.0458, "z": -0.032}, "muzzle": {"r": 0.012, "len": 0.06}, "under": {"y": -0.032, "z": -0.2}},   # (its parts are M4Art's own: these say where they go)
 	"smg": {"sight": {"y": 0.0464, "z": 0.0042}, "muzzle": {"r": 0.0071, "len": 0.11}, "under": {"y": -0.0172, "z": -0.135}},   # (SmgArt's: its claw rail, its can, the handguard's bottom rail)
-	"sniper": {"sight": null, "muzzle": {"r": 0.012, "len": 0.15}, "under": {"y": -0.06, "z": -0.3}},
+	"sniper": {"sight": null, "muzzle": {"r": 0.0099, "len": 0.15}, "under": {"y": -0.0468, "z": -0.196}},   # (SniperArt's: no sight slot, its scope its own; its can, the short rail under its fore-end)
 	"gl": {"sight": {"y": 0.0725, "z": 0.04}, "muzzle": null, "under": {"y": -0.045, "z": -0.1, "laserOnly": true}},
 	"lmg": {"sight": {"y": 0.085, "z": 0.02}, "muzzle": {"r": 0.014, "len": 0.14}, "under": {"y": -0.045, "z": -0.3}},
 	"rocket": {"sight": null, "muzzle": null, "under": null},
@@ -118,12 +118,8 @@ func build(parent: Node3D) -> void:
 			"smg":   # V-9: the MP5-style gun of the reference pictures, in M4Art's make (SmgArt)
 				_art_body(M, "smg_", SmgArt.pieces())
 				hands.call(0.0, -0.08, 0.08, 0.0, -0.1, -0.05)
-			"sniper":   # L-308 bolt-action sniper rifle
-				_box(g, 0.05, 0.06, 0.3, metal, 0, 0, 0); _cyl(g, 0.011, 0.55, metal, 0, 0.006, -0.42); _box(g, 0.045, 0.085, 0.32, olive, 0, -0.025, 0.26)
-				_box(g, 0.05, 0.05, 0.3, olive, 0, -0.035, -0.2); _cyl(g, 0.022, 0.3, dark, 0, 0.065, -0.02); _cyl(g, 0.029, 0.06, dark, 0, 0.065, -0.17); _cyl(g, 0.026, 0.05, dark, 0, 0.065, 0.13)
-				_cyl(g, 0.02, 0.004, lens, 0, 0.065, -0.201); _box(g, 0.012, 0.03, 0.02, dark, 0, 0.04, -0.06); _box(g, 0.012, 0.03, 0.02, dark, 0, 0.04, 0.05)
-				var bolt := _cyl(g, 0.008, 0.06, metal, 0.035, 0.015, 0.06); bolt.rotation = Vector3(0, 0, PI / 2)
-				_box(g, 0.034, 0.09, 0.04, olive, 0, -0.08, 0.1, 0.3)
+			"sniper":   # L-308: the bolt-action rifle of the reference pictures, in M4Art's make (SniperArt)
+				_art_body(M, "sn_", SniperArt.pieces())
 				hands.call(0.0, -0.085, 0.11, 0.0, -0.06, -0.24)
 			"gl":   # G-40 six-shot grenade launcher
 				_cyl(g, 0.06, 0.14, dark, 0, -0.01, -0.03); _cyl(g, 0.024, 0.3, metal, 0, 0.03, -0.24); _box(g, 0.04, 0.035, 0.26, metal, 0, 0.055, -0.02)
@@ -159,12 +155,12 @@ func _part_mats() -> Dictionary:
 		_pm = {"dk": dk, "dk2": dk2, "tube": tube_m, "glass": Gfx.see_through(gl), "red": red, "beam": Gfx.see_through(bm)}
 	return _pm
 
-## an art gun's body, in M4Art's make (the rifle's own pieces; the shotgun's, ShotgunArt's; the SMG's, SmgArt's): each piece its own mesh (an
+## an art gun's body, in M4Art's make (the rifle's own pieces; the shotgun's, ShotgunArt's; the SMG's, SmgArt's; the sniper rifle's, SniperArt's): each piece its own mesh (an
 ## aimed gun's lift is worked out from each piece's box: one mesh for the lot would be one box over all of it), on the one
 ## material of its own (its paint is its own)
 func _art_body(M: Dictionary, pre: String, list: Array) -> void:
 	var g: Node3D = M.g; var art := M4Art.mat()
-	M.art = art; M.body = []; M.hot = []; M.iron_off = []; M.muzzle_base = []; M.pump = []
+	M.art = art; M.body = []; M.hot = []; M.iron_off = []; M.muzzle_base = []; M.pump = []; M.bolt = []; M.bolt_slide = []
 	for pc: Array in list:
 		var mi := _add(g, M4Art.built(pre + str(pc[0]), pc[2]), art, Vector3.ZERO); mi.name = pre + str(pc[0])
 		match str(pc[1]):
@@ -172,6 +168,8 @@ func _art_body(M: Dictionary, pre: String, list: Array) -> void:
 			"optic": M.iron_off.push_back(mi); mi.visible = false
 			"muzzle": M.muzzle_base.push_back(mi)
 			"pump": M.pump.push_back(mi)
+			"bolt": M.bolt.push_back(mi)
+			"slide": M.bolt_slide.push_back(mi)
 
 ## (an art gun) the aimed lift with some pieces out of the reckoning: those not shown with that sight
 func _clear_without(root: Node3D, at: Vector3, skip: Array) -> float:
@@ -188,6 +186,9 @@ func _art_spec(id: String) -> Dictionary:
 		"shotgun":
 			return {"pre": "sg_", "rail": ShotgunArt.RAIL_TOP, "sight_z": ShotgunArt.SIGHT_Z, "under": Vector2(ShotgunArt.UNDER_TEETH, ShotgunArt.UNDER_Z), "urail": ShotgunArt.under_rail,
 				"muz": [["sup", ShotgunArt.sup, ShotgunArt.sup_rings], ["comp", ShotgunArt.comp, ShotgunArt.comp_ports], ["hider", ShotgunArt.hider3, null]]}
+		"sniper":   # (no optics of the customisation's: its scope is its own)
+			return {"pre": "sn_", "rail": SniperArt.RAIL_TOP, "sight_z": 0.0, "under": Vector2(SniperArt.UNDER_TEETH, SniperArt.UNDER_Z), "urail": SniperArt.under_rail, "optics": false,
+				"muz": [["sup", SniperArt.sup, SniperArt.sup_rings], ["comp", SniperArt.comp, SniperArt.comp_ports], ["hider", SniperArt.hider3, null]], "case": SniperArt.casing}
 		"smg":
 			return {"pre": "smg_", "rail": SmgArt.RAIL_TOP, "sight_z": SmgArt.SIGHT_Z, "under": Vector2(SmgArt.UNDER_TEETH, SmgArt.UNDER_Z),
 				"muz": [["sup", SmgArt.sup, SmgArt.sup_rings], ["comp", SmgArt.comp, SmgArt.comp_ports], ["hider", SmgArt.hider3, null]],
@@ -229,9 +230,13 @@ func _art_parts(id: String, M: Dictionary) -> void:
 	var at := Vector3(0, -float(MUZZLE[id][2]), float(HIP[id][3]))
 	var li := _clear_without(g, at, M.iron_off); var lo := _clear_without(g, at, M.iron)
 	M.lift_iron = li; M.lift_optic = lo; lift[id] = li
+	M.lift_sight = {}
+	if spec.has("case"):   # the bolt gun's empty case, thrown out when the bolt comes back (bolt); your right hand's place on the grip
+		var cs := _add(g, M4Art.built(pre + "case", spec.case), M.art, Vector3.ZERO); cs.visible = false; cs.set_meta("no_clear", true); M.case = cs
+		for i in 2: (M.hands[i] as Node3D).set_meta("p0", (M.hands[i] as Node3D).position)
+	if not spec.get("optics", true): return
 	var base: float = float(MUZZLE[id][2]) + lo
 	var ys_of := {"holo": maxf(base, float(spec.rail) + M4Art.WIN_UP), "dot": base, "x2": base}   # (each optic's eye line: the holographic sight's no lower than its rail lets it)
-	M.lift_sight = {}
 	for pid: String in ys_of: M.lift_sight[pid] = float(ys_of[pid]) - float(MUZZLE[id][2])
 	var key := func(ys: float) -> String: return "_%d" % roundi(ys * 10000.0)
 	var z := M4Art.SIGHT_Z + so.z
@@ -266,6 +271,23 @@ func _art_parts(id: String, M: Dictionary) -> void:
 func pump(id: String, k: float) -> void:
 	var dz := k * ShotgunArt.PUMP_STROKE
 	for n: Node3D in models[id].get("pump", []): n.position.z = float(n.get_meta("z0")) + dz
+
+## the bolt gun's cycle, s seconds after a shot (SniperArt.cycle), as its first picture shows it: your right hand off the
+## grip onto the bolt's ball, the handle up, the bolt back (the empty case thrown out of the port, tumbling away), forward,
+## the handle down as the bolt's sound plays, your hand back on the grip
+func bolt(id: String, s: float) -> void:
+	var M: Dictionary = models[id]; var c := SniperArt.cycle(s)
+	var b := Basis(Vector3.BACK, -c.y * SniperArt.BOLT_LIFT); var pivot := Vector3(0, SniperArt.BORE, 0)
+	var xf := Transform3D(b, pivot - b * pivot + Vector3(0, 0, c.z * SniperArt.BOLT_BACK))
+	for n: Node3D in M.bolt: n.transform = xf
+	for n: Node3D in M.bolt_slide: n.position = Vector3(0, 0, c.z * SniperArt.BOLT_BACK)
+	var reach: Vector3 = (xf * SniperArt.KNOB - ((M.hands[0] as Node3D).get_meta("p0") as Vector3)) * c.x
+	for i in 2: (M.hands[i] as Node3D).position = ((M.hands[i] as Node3D).get_meta("p0") as Vector3) + reach
+	var cs: Node3D = M.case; var te := s - SniperArt.EJECT_T
+	cs.visible = te >= 0.0 and te < 0.7
+	if cs.visible:
+		cs.position = SniperArt.PORT + Vector3(-1.25, 0.95, 0.3) * te + Vector3(0, -4.2, 0) * te * te
+		cs.rotation = Vector3(te * 11.0, te * 17.0, te * 4.0)
 
 ## the parts, built once for every gun and shown or hidden as chosen
 func _parts(id: String, M: Dictionary) -> void:

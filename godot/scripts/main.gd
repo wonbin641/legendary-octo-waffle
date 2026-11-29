@@ -242,6 +242,7 @@ func _pose_gun(dt: float) -> void:
 	var GM: Dictionary = gm_models.models.get(guns.cur, {})   # (none for the toy room's spray can: it is a toy only)
 	if GM.get("tip") != null: (GM.tip as Node3D).visible = guns.st().mag > 0   # the rocket's nose shows while one is loaded
 	if not toy and not (GM.get("pump", []) as Array).is_empty(): gm_models.pump(guns.cur, pump_k(guns.since_shot))   # the pump gun's stroke after each shot
+	if not toy and not (GM.get("bolt", []) as Array).is_empty(): gm_models.bolt(guns.cur, guns.since_shot)   # the bolt gun's cycle after each shot
 	if game.rm != null: pos = Vector3.ZERO; rot = Vector3.ZERO; game.rm.look.hip = hip_scale   # (a realm battle: your people's weapon is posed by RealmLook)
 	view.position = pos; view.rotation = rot
 	flash.visible = guns.flash_t > 0.0 and guns.ads < 0.5 and (not toy or guns.cur == "smg"); flash.position = Vector3(0, 0, -d[0] - 0.05) if toy else Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z)

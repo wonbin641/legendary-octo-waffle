@@ -1120,6 +1120,7 @@ func _ready() -> void:
 	_rifle_art()
 	_shotgun_art()
 	_smg_art()
+	_sniper_art()
 	_corpse_shot(gm, en, pl, g, cam)
 	_lmg_sound()
 	_toy_screen(gm, en, pl, g, pr, w, cam, lt)
@@ -2918,6 +2919,56 @@ func _smg_art() -> void:
 	check("the muzzle's flash comes out of the end of whatever is on it (the hider at -0.26 m, the can at -0.37, the brake at -0.30, the three-prong hider at -0.31; the rifle's and the shotgun's parts each their own too); the grips clamp onto the handguard's bottom rail; the customisation's paint goes onto the SMG's own material",
 		absf(float(fz.none) - (-0.26)) < 1e-6 and absf(float(fz.sup) - (-0.37)) < 1e-6 and absf(float(fz.comp) - (-0.30)) < 1e-6 and absf(float(fz.hider) - (-0.31)) < 1e-6 and off.is_empty()
 		and absf(ug.end.y - SmgArt.UNDER_TEETH) < 0.003 and absf(ug.get_center().z - SmgArt.UNDER_Z) < 0.01 and pink_on, [fz, tips, off, ug])
+	holder.free()
+
+# ---------------- the sniper rifle remodelled as the reference pictures' bolt-action rifle (1.22.0) ----------------
+func _sniper_art() -> void:
+	var holder := Node3D.new(); add_child(holder); var gmm := GunModels.new(); gmm.build(holder)
+	var M: Dictionary = gmm.models.sniper; var g: Node3D = M.g; g.visible = true
+	var piece := func(n: String) -> Node3D: return g.get_node_or_null("sn_" + n) as Node3D
+	var names: Array = SniperArt.pieces().map(func(pc): return str(pc[0]))
+	var all_there := names.all(func(n): return piece.call(n) is MeshInstance3D and ((piece.call(n) as MeshInstance3D).material_override == M.art))
+	gmm.apply_look("sniper", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "base"})
+	var box := AABB(); var first := true
+	for n in names:
+		var mi: MeshInstance3D = piece.call(n)
+		if not mi.visible: continue
+		var b := mi.get_aabb(); box = b if first else box.merge(b); first = false
+	check("the sniper rifle is the pictures' bolt-action rifle: %d pieces of SniperArt's (its scope among them: it has no sight to change), each its own mesh on the gun's one material, as long as it always was (the muzzle at -0.70 m, the butt at +0.42 m); aimed it still goes down out of what you aim at (%.1f cm) before the scope's view comes up" % [names.size(), float(gmm.lift.sniper) * 100.0],
+		M.has("art") and names.size() == 13 and all_there and [gmm.models.rifle, gmm.models.shotgun, gmm.models.smg].all(func(R): return R.art != M.art) and absf(box.position.z - (-0.70)) < 0.002
+		and absf(box.end.z - 0.42) < 0.004 and box.size.x < 0.1 and (M.parts.sight as Dictionary).is_empty() and float(gmm.lift.sniper) > 0.03, [box, gmm.lift.sniper])
+	var fz := {}; var off := []
+	for mz in ["none", "sup", "comp", "hider"]:
+		gmm.apply_look("sniper", {"sight": "iron", "muzzle": mz, "under": "none", "paint": "base"}); fz[mz] = float(M.flash_z)
+		if mz != "none":
+			var t := 0.0
+			for c in (M.parts.muzzle[mz] as Node3D).get_children(): t = minf(t, (c as MeshInstance3D).get_aabb().position.z)
+			if absf(t - float(M.flash_z)) > 0.002: off.push_back("%s %.3f" % [mz, t])
+	var brake_alone: bool = (piece.call("brake") as Node3D).visible == false
+	gmm.apply_look("sniper", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "base"}); brake_alone = brake_alone and (piece.call("brake") as Node3D).visible
+	var ug := (((M.parts.under.vgrip as Node3D).get_child(0) as MeshInstance3D).get_aabb() as AABB)
+	var rails := (M.parts.under as Dictionary).values().all(func(u): return (u as Node3D).get_child_count() >= 2)
+	gmm.apply_look("sniper", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "olive"})
+	var art: ShaderMaterial = M.art
+	var olive_on: bool = float(art.get_shader_parameter("paint_on")) > 0.5 and (art.get_shader_parameter("paint") as Color).is_equal_approx(Color("59633f"))
+	check("the three-port brake only when no muzzle part takes its place; the flash comes out of the end of whatever is on the muzzle (the brake at -0.70 m, the can at -0.85, the brake part at -0.74, the hider at -0.75); the grips and the laser clamp onto a short rail they bring under the fore-end; the customisation's paint goes onto the rifle's own material",
+		brake_alone and absf(float(fz.none) - (-0.70)) < 1e-6 and absf(float(fz.sup) - (-0.85)) < 1e-6 and absf(float(fz.comp) - (-0.74)) < 1e-6 and absf(float(fz.hider) - (-0.75)) < 1e-6
+		and off.is_empty() and absf(ug.end.y - (SniperArt.UNDER_TEETH + 0.001)) < 0.002 and absf(ug.get_center().z - SniperArt.UNDER_Z) < 0.01 and rails and olive_on, [fz, off, ug, rails])
+	# the bolt's cycle after a shot: the hand onto its ball, the handle up, back (the case out), forward, down, the hand home
+	var cy := [SniperArt.cycle(0.0), SniperArt.cycle(0.33), SniperArt.cycle(0.4), SniperArt.cycle(0.52), SniperArt.cycle(0.7)]
+	var bolt: Node3D = piece.call("bolt"); var sleeve: Node3D = piece.call("sleeve"); var glove: Node3D = M.hands[0]; var case_n: Node3D = M.case
+	var p0: Vector3 = glove.position
+	gmm.bolt("sniper", 0.25); var case_in := case_n.visible
+	gmm.bolt("sniper", 0.33)
+	var knob_at: Vector3 = bolt.transform * SniperArt.KNOB
+	var back_ok := absf(bolt.transform.origin.z - SniperArt.BOLT_BACK * cy[1].z) < 1e-4 and absf(sleeve.position.z - SniperArt.BOLT_BACK * cy[1].z) < 1e-4 and knob_at.y > SniperArt.KNOB.y + 0.03
+	var hand_on := glove.position.distance_to(knob_at) < 1e-4
+	gmm.bolt("sniper", 0.42); var case_out := case_n.visible and case_n.position.distance_to(SniperArt.PORT) > 0.05
+	gmm.bolt("sniper", 2.0)
+	var home := bolt.transform.is_equal_approx(Transform3D.IDENTITY) and sleeve.position.is_zero_approx() and glove.position.is_equal_approx(p0) and not case_n.visible
+	check("after each shot the bolt works, as the first picture shows it: your hand goes from the grip onto its ball, the handle comes up, the bolt back %.1f cm (its sleeve with it) and the empty case is thrown out of the port, then forward and down by the bolt's sound (0.52 s), your hand back on the grip" % (SniperArt.BOLT_BACK * 100.0),
+		cy[0] == Vector3.ZERO and cy[1].is_equal_approx(Vector3.ONE) and cy[2].z < cy[1].z and cy[3].y < 0.01 and cy[3].z == 0.0 and cy[4] == Vector3.ZERO
+		and back_ok and hand_on and not case_in and case_out and home and (gmm.models.rifle.bolt as Array).is_empty(), [cy, back_ok, hand_on, case_in, case_out, home])
 	holder.free()
 
 # ---------------- stage 2's zombie corpse shot on a touch screen (1.5.6) ----------------
