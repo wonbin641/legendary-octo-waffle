@@ -73,7 +73,11 @@ func reset(layout: Array) -> void:
 	loadout = layout.duplicate(); slots = loadout.filter(func(x): return x != null); none = slots.is_empty(); lock_to = ""
 	cur = slots[0] if not none else "pistol"
 
+## where a shot's tracer and smoke start: the gun in your hands' own muzzle, where its view knows it (the machine gun's,
+## turned in at the hip: main sets muzzle_at), else a point ahead of you, out to the right as the browser game's
+var muzzle_at := Vector3.INF
 func muzzle() -> Vector3:
+	if muzzle_at.is_finite(): return muzzle_at
 	var b := cam.global_basis
 	return cam.global_position + (-b.z) * 0.7 + b.x * 0.16 * (1.0 - ads) + b.y * (-0.12 * (1.0 - ads) - 0.03 - 0.06 * ads)
 

@@ -35,6 +35,7 @@ uniform float paint_metal = -1.0;     // its own metal and roughness (silver, go
 uniform float paint_rough = -1.0;
 uniform float env_k = 0.9;           // the soft studio in its reflections (the game has no sky reflections)
 uniform float wear_k = 1.0;
+uniform float heat = 0.0;            // the machine gun's heat (GunModels.heat): its metal reddens and glows
 varying vec3 opos; varying vec3 onrm;
 %s
 const vec3 S_TOP = vec3(0.86, 0.84, 0.8); const vec3 S_MID = vec3(0.34, 0.31, 0.28); const vec3 S_BOT = vec3(0.06, 0.055, 0.05);
@@ -92,11 +93,13 @@ void fragment() {
 		if (pat == 6) { base = mix(base, base * 1.32, clamp(edge * 0.8 + (fz.r > 0.9 ? 0.4 : 0.0) * near_k, 0.0, 1.0)); }   // scuffed paler at its edges
 		if (pat == 3) { base = mix(base, base * 1.6, clamp(edge * 0.5, 0.0, 1.0)); }   // a polymer edge rubbed shiny
 	}
+	float hot = (pat == 1 || pat == 2) ? heat : 0.0;   // (as the browser game's: the paint mixed towards 0x8a0d06 by k x 0.85, a glow of (0.42, 0.012, 0.004) x k, in its linear numbers)
+	base = mix(base, vec3(0.5412, 0.0510, 0.0235), hot * 0.85);
 	ALBEDO = albedo_of(base); METALLIC = metal; ROUGHNESS = rough;
 	vec3 n = NORMAL; vec3 v = VIEW; float nv = clamp(dot(n, v), 0.0, 1.0);
 	vec3 f0 = max(mix(vec3(0.04), base, metal), vec3(0.06));   // (the anodising's coat: a dielectric's sheen, a little more)
 	vec3 F = f0 + (max(vec3(1.0 - rough), f0) - f0) * pow(1.0 - nv, 5.0);
-	EMISSION = albedo_of(studio(reflect(-v, n), rough) * F * env_k * (1.0 - rough * 0.55));
+	EMISSION = albedo_of(studio(reflect(-v, n), rough) * F * env_k * (1.0 - rough * 0.55) + vec3(0.42, 0.012, 0.004) * hot);
 }
 """
 

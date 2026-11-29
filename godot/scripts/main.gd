@@ -26,6 +26,7 @@ var gm_models: GunModels
 var jet_puff_t := 0.0
 var cut: Cut   # the cutscenes: in by helicopter, out by helicopter, the lab, the ship, the look behind a sealed door
 var view: Node3D; var view_lens: Node3D; var gun_models := {}; var flash: MeshInstance3D; var flash_light: OmniLight3D
+var gun_smoke: GunSmoke   # the smoke about the gun in your hands (the machine gun's), in its lens
 var hud: Control; var touch_ui: Control; var fps_label: Label
 var hudd: Hud   # the fight's screen (scripts/hud.gd)
 var reward: Reward   # a boss's chest's new gun, shown big over it (scripts/reward.gd)
@@ -162,6 +163,7 @@ func _build_guns() -> void:
 	view_lens = Node3D.new(); cam.add_child(view_lens)   # (the gun's own lens: see _gun_lens)
 	view = Node3D.new(); world.hand_root = view; view_lens.add_child(view); _build_needle(cam)
 	gm_models = GunModels.new(); gm_models.build(view)
+	gun_smoke = GunSmoke.new(); view_lens.add_child(gun_smoke)
 	for id in Weapons.ORDER: gun_models[id] = gm_models.models[id].g
 	for id in Toys.ORDER:
 		var t := Toys.build(id); view.add_child(t); t.visible = false; toy_models[id] = t
@@ -247,10 +249,19 @@ func _pose_gun(dt: float) -> void:
 	if not toy and GM.has("hand_mag"): gm_models.pistol(guns.cur, guns.since_shot, (1.0 - guns.reload_t / W.reload) if guns.reload_t > 0.0 else -1.0)   # the pistol's slide after each shot; its magazine changed and its slide racked as you reload
 	if not toy and not (GM.get("cyl", []) as Array).is_empty():   # the revolving launcher's cylinder: a turn after each shot, open to be loaded
 		gm_models.revolver(guns.cur, guns.since_shot, guns.st().mag, int(minf(float(guns.st().reserve), 99.0)), (1.0 - guns.reload_t / W.reload) if guns.reload_t > 0.0 else -1.0)
+	if not toy and GM.has("hand_drum"):   # the machine gun: its carrier, its cases, its bipod's legs and its drum (changed as you reload), its jolt and climb as it fires
+		var lm: Array = gm_models.lmg(guns.cur, guns.since_shot, guns.shots, (1.0 - guns.reload_t / W.reload) if guns.reload_t > 0.0 else -1.0, dt, a)
+		pos += lm[0]; rot += lm[1]
 	if game.rm != null: pos = Vector3.ZERO; rot = Vector3.ZERO; game.rm.look.hip = hip_scale   # (a realm battle: your people's weapon is posed by RealmLook)
 	view.position = pos; view.rotation = rot
-	flash.visible = guns.flash_t > 0.0 and guns.ads < 0.5 and (not toy or guns.cur == "smg"); flash.position = Vector3(0, 0, -d[0] - 0.05) if toy else Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z)
-	flash_light.light_energy = (3.0 if not toy else (1.2 if guns.cur == "smg" else 0.0)) if guns.flash_t > 0.0 else flash_light.light_energy * exp(-dt * 30)
+	if not toy and GM.has("flash_art"): (GM.flash_art as MuzzleFlash).show_k(guns.flash_t / 0.045, guns.flash_t > 0.0 and guns.ads < 0.5 and shown)   # its own flash, shaped by its muzzle
+	if not toy and GM.has("hand_drum") and shown: gm_models.lmg_smoke(guns.cur, gun_smoke, view.transform, float(guns.wstate.lmg.smoke_t) > 0.0, float(guns.wstate.lmg.heat), dt, a)   # its smoke
+	gun_smoke.step(dt)
+	flash.visible = guns.flash_t > 0.0 and guns.ads < 0.5 and (not toy or guns.cur == "smg") and (toy or not GM.has("flash_art")); flash.position = Vector3(0, 0, -d[0] - 0.05) if toy else Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z)
+	flash_light.light_energy = ((2.2 if GM.has("flash_art") else 3.0) if not toy else (1.2 if guns.cur == "smg" else 0.0)) if guns.flash_t > 0.0 else flash_light.light_energy * exp(-dt * 30)
+	var own_muz: bool = not toy and GM.has("flash_art") and game.rm == null   # (the machine gun: its flash lights what is ahead of its muzzle, not the gun from your eye; its tracers start at its muzzle)
+	flash_light.position = view_lens.transform * (view.transform * Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z - 0.12)) if own_muz else Vector3.ZERO
+	guns.muzzle_at = cam.global_transform * (view_lens.transform * (view.transform * Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z))) if own_muz else Vector3.INF
 	var heat: Dictionary = guns.wstate.lmg  # the machine gun goes red as it heats
 	var hk: float = (0.9 + 0.1 * sin(time * 18.0)) if heat.hot else pow(heat.heat, 1.6)
 	if absf(hk - heat_k) > 0.004: heat_k = hk; gm_models.heat("lmg", hk)
@@ -827,6 +838,7 @@ func _process(delta: float) -> void:
 		for id in gun_models: (gun_models[id] as Node3D).visible = cu and id == ui.cu_gun
 		for id in toy_models: (toy_models[id] as Node3D).visible = false
 		ruler.visible = false; flash.visible = false; needle.visible = false
+		if gun_smoke != null and not gun_smoke.p.is_empty(): gun_smoke.clear()
 		if cu_light == null: cu_light = OmniLight3D.new(); cu_light.omni_range = 4.0; cu_light.light_energy = 0.9; cu_light.light_color = Color(1.0, 0.96, 0.9); cam.add_child(cu_light)
 		cu_light.visible = cu
 		view.visible = cu
