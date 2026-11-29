@@ -1118,6 +1118,7 @@ func _ready() -> void:
 	_fixes_154(gm, en, pl, w)
 	_aim_clear()
 	_rifle_art()
+	_shotgun_art()
 	_corpse_shot(gm, en, pl, g, cam)
 	_lmg_sound()
 	_toy_screen(gm, en, pl, g, pr, w, cam, lt)
@@ -2807,6 +2808,55 @@ func _rifle_art() -> void:
 	var other: ShaderMaterial = M4Art.mat()
 	check("the customisation's paint goes onto the rifle's own material (desert tan, gold with its own shine) and comes off again; each rifle has its own (one gun's paint is not another's), the parts one shared",
 		tan_on and gold_on and base_off and other != art and other.get_shader_parameter("paint_on") in [null, 0.0] and M4Art.parts_mat() == M4Art.parts_mat(), [tan_on, gold_on, base_off])
+	holder.free()
+
+# ---------------- the shotgun remodelled as the reference pictures' pump gun (1.20.0) ----------------
+func _shotgun_art() -> void:
+	var holder := Node3D.new(); add_child(holder); var gmm := GunModels.new(); gmm.build(holder)
+	var M: Dictionary = gmm.models.shotgun; var g: Node3D = M.g; g.visible = true
+	var piece := func(n: String) -> Node3D: return g.get_node_or_null("sg_" + n) as Node3D
+	var names: Array = ShotgunArt.pieces().map(func(pc): return str(pc[0]))
+	var all_there := names.all(func(n): return piece.call(n) is MeshInstance3D and ((piece.call(n) as MeshInstance3D).material_override == M.art))
+	gmm.apply_look("shotgun", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "base"})
+	var box := AABB(); var first := true
+	for n in names:
+		var mi: MeshInstance3D = piece.call(n)
+		if not mi.visible: continue
+		var b := mi.get_aabb(); box = b if first else box.merge(b); first = false
+	check("the shotgun is the pictures' pump gun: %d pieces of ShotgunArt's, each its own mesh on the gun's one material (M4Art's make, not the rifle's own), as long as the shotgun always was (the muzzle at -0.62 m, the butt at +0.40 m)" % names.size(),
+		M.has("art") and names.size() == 12 and all_there and M.art != gmm.models.rifle.art and absf(box.position.z - (-0.62)) < 0.002 and absf(box.end.z - 0.40) < 0.004 and box.size.x < 0.08, [box])
+	var shown := func(list: Array) -> Array: return list.map(func(n): return (piece.call(n) as Node3D).visible)
+	var sights := ["fsight", "ghost", "fsight_fold", "ghost_down"]
+	var iron_up: Array = shown.call(sights); var lift_i: float = gmm.lift.shotgun
+	gmm.apply_look("shotgun", {"sight": "holo", "muzzle": "sup", "under": "vgrip", "paint": "base"})
+	var optic_on: Array = shown.call(sights); var lift_o: float = gmm.lift.shotgun
+	check("with the iron sights the front sight's ears and the ghost ring stand; with an optic on both lie folded out of its way, so aimed the gun goes down only as far as its barrel and parts need (iron sights %.1f cm, an optic %.1f cm), and the optic stands that much over the rail" % [lift_i * 100.0, lift_o * 100.0],
+		iron_up == [true, true, false, false] and optic_on == [false, false, true, true] and lift_o < lift_i and absf(lift_o - float(M.lift_optic)) < 1e-6, [iron_up, optic_on, lift_i, lift_o])
+	# the pump: back after a shot (with what hangs under it and your left hand), home by the pump's sound
+	var pm: Node3D = piece.call("pump"); var vg: Node3D = M.parts.under.vgrip; var lh: Node3D = M.hands[2]
+	var z0 := [pm.position.z, vg.position.z, lh.position.z]
+	var MS = load("res://scripts/main.gd")
+	var ks := [MS.pump_k(0.0), MS.pump_k(0.16), MS.pump_k(0.3), MS.pump_k(9.0)]
+	gmm.pump("shotgun", MS.pump_k(0.16))
+	var back := [pm.position.z - z0[0], vg.position.z - z0[1], lh.position.z - z0[2]]
+	gmm.pump("shotgun", MS.pump_k(0.3))
+	var home := [pm.position.z - z0[0], vg.position.z - z0[1], lh.position.z - z0[2]]
+	check("after each shot the pump goes back %.0f cm, what hangs under it and your left hand with it, and is home again by 0.28 s, as the pump's sound plays; the rifle has no pump" % (ShotgunArt.PUMP_STROKE * 100.0),
+		ks[0] == 0.0 and ks[1] > 0.95 and ks[2] == 0.0 and ks[3] == 0.0 and back.all(func(d): return absf(d - ShotgunArt.PUMP_STROKE) < 1e-4) and home.all(func(d): return absf(d) < 1e-6)
+		and (gmm.models.rifle.pump as Array).is_empty(), [ks, back, home])
+	# the flash at the end of whatever is on the muzzle; the paint on the gun's own material
+	var fz := {}; var tips := {}
+	for mz in ["none", "sup", "comp", "hider"]:
+		gmm.apply_look("shotgun", {"sight": "iron", "muzzle": mz, "under": "none", "paint": "base"}); fz[mz] = float(M.flash_z)
+		if mz != "none":
+			var t := 0.0
+			for c in (M.parts.muzzle[mz] as Node3D).get_children(): t = minf(t, (c as MeshInstance3D).get_aabb().position.z)
+			tips[mz] = t
+	gmm.apply_look("shotgun", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "olive"})
+	var art: ShaderMaterial = M.art
+	var olive_on: bool = float(art.get_shader_parameter("paint_on")) > 0.5 and (art.get_shader_parameter("paint") as Color).is_equal_approx(Color("59633f"))
+	check("the muzzle's flash comes out of the end of whatever is on it (the barrel at -0.62 m, the can at -0.72, the brake at -0.66, the hider at -0.67), and the customisation's paint goes onto the shotgun's own material",
+		absf(float(fz.none) - (-0.62)) < 1e-6 and absf(float(fz.sup) - float(tips.sup)) < 0.002 and absf(float(fz.comp) - float(tips.comp)) < 0.002 and absf(float(fz.hider) - float(tips.hider)) < 0.002 and olive_on, [fz, tips])
 	holder.free()
 
 # ---------------- stage 2's zombie corpse shot on a touch screen (1.5.6) ----------------

@@ -180,6 +180,9 @@ func _build_guns() -> void:
 	flash.material_override = Gfx.see_through(fm); flash.visible = false; view.add_child(flash)
 	flash_light = OmniLight3D.new(); flash_light.light_color = Color(1, 0.8, 0.5); flash_light.omni_range = 9.0; flash_light.light_energy = 0.0; cam.add_child(flash_light)
 
+## the pump gun's stroke after a shot (0 home, 1 all the way back): back from 0.04 to 0.15 s, home again by 0.28 s, as the
+## pump's sound plays (Guns' _pump_t)
+static func pump_k(s: float) -> float: return _smooth(0.04, 0.15, s) * (1.0 - _smooth(0.18, 0.28, s))
 static func _smooth(a: float, b: float, x: float) -> float:
 	var k := clampf((x - a) / (b - a), 0.0, 1.0); return k * k * (3.0 - 2.0 * k)
 
@@ -238,6 +241,7 @@ func _pose_gun(dt: float) -> void:
 	if inspect: pos = Vector3(0.02, -0.03, -0.62 - d[0] * 0.25); rot = Vector3(0.18, 1.15, 0.0)   # held out to look at
 	var GM: Dictionary = gm_models.models.get(guns.cur, {})   # (none for the toy room's spray can: it is a toy only)
 	if GM.get("tip") != null: (GM.tip as Node3D).visible = guns.st().mag > 0   # the rocket's nose shows while one is loaded
+	if not toy and not (GM.get("pump", []) as Array).is_empty(): gm_models.pump(guns.cur, pump_k(guns.since_shot))   # the pump gun's stroke after each shot
 	if game.rm != null: pos = Vector3.ZERO; rot = Vector3.ZERO; game.rm.look.hip = hip_scale   # (a realm battle: your people's weapon is posed by RealmLook)
 	view.position = pos; view.rotation = rot
 	flash.visible = guns.flash_t > 0.0 and guns.ads < 0.5 and (not toy or guns.cur == "smg"); flash.position = Vector3(0, 0, -d[0] - 0.05) if toy else Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z)

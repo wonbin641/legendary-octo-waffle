@@ -453,12 +453,23 @@ const UNDER_Z := -0.20       # where the under-barrel parts clamp (under your le
 const WIN_UP := (479.0 - 378.0) * S   # the holographic sight's window, its middle over the rail (as in the picture: y 378)
 static func rail_under() -> float: return HG_Y - HG_H - 0.006   # the bottom rail's teeth
 
+## a tall riser's lightening cuts, both sides: dark slots between y0 and y1 along z0..z1, on its faces at +-x
+static func _windows(k: ArtKit, y0: float, y1: float, z0: float, z1: float, x: float) -> void:
+	var n := maxi(1, int(round((z1 - z0) / 0.02))); var w := (z1 - z0) / n
+	k.paint(C_DARK, 0.2, 0.8, PLAIN)
+	for i in n:
+		var zc := z0 + w * (i + 0.5)
+		for sx: float in [-1.0, 1.0]:
+			k.toward(Vector3(sx * x, (y0 + y1) * 0.5, zc), Vector3(-sx, 0, 0), Vector3.UP); k.extrude(ArtKit.rrect(w - 0.005, y1 - y0, minf(0.004, (w - 0.005) * 0.45), 3), 0.0006, 0.0, 0); k.pop()
+	k.paint(C_ALU2, 0.19, 0.5, ALU)
+
 ## a riser under an optic: a black block on its own clamp from the rail up to `top`
 static func _riser(k: ArtKit, top: float, length: float, z: float) -> void:
 	var h := top - RAIL_TOP
 	if h < 0.0015: return
 	k.paint(C_ALU2, 0.19, 0.5, ALU)
 	k.rbox(Vector3(0.03, h, length), Vector3(0, RAIL_TOP + h * 0.5, z), 0.0018, 2)
+	if h > 0.014: _windows(k, RAIL_TOP + 0.005, top - 0.005, z - length * 0.5 + 0.005, z + length * 0.5 - 0.005, 0.0151)   # (a tall one cut through to lighten it)
 	for sx: float in [-1.0, 1.0]: k.rbox(Vector3(0.004, 0.009, length * 0.9), Vector3(sx * 0.0152, RAIL_TOP - 0.002, z), 0.001, 1)   # its jaws round the rail
 	k.paint(C_STEEL, 0.35, 0.45, STEEL); k.at(Vector3(0.0172, RAIL_TOP - 0.001, z), Vector3(0, 0, -PI / 2.0)); k.cyl(0.005, 0.005, 0.004, 14); k.pop()   # its thumb screw
 
@@ -474,6 +485,7 @@ static func holo(k: ArtKit, ys: float) -> void:
 	k.paint(C_ALU2, 0.19, 0.5, ALU)
 	var bt := yp(470.0) + up
 	k.rbox(Vector3(0.032, bt - RAIL_TOP + 0.0015, zp(1212.0) - zp(1060.0)), Vector3(0, (bt + RAIL_TOP - 0.0015) * 0.5, (zp(1060.0) + zp(1212.0)) * 0.5), 0.0015, 1)   # its base
+	if bt - RAIL_TOP > 0.014: _windows(k, RAIL_TOP + 0.005, bt - 0.004, zp(1068.0), zp(1204.0), 0.0161); k.paint(C_ALU2, 0.19, 0.5, ALU)
 	for sx: float in [-1.0, 1.0]:   # the clamp's jaws round the rail
 		k.rbox(Vector3(0.004, 0.0085, zp(1208.0) - zp(1064.0)), Vector3(sx * 0.0148, RAIL_TOP - 0.0025, (zp(1064.0) + zp(1208.0)) * 0.5), 0.0008, 1)
 	k.paint(C_STEEL, 0.35, 0.45, STEEL)   # the clamp's lever along its left side, its round boss
