@@ -145,22 +145,23 @@ const RAIL_W := 0.0262; const RAIL_PITCH := 0.0119; const RAIL_TOOTH := 0.0066
 const RAIL_TOP := 0.0458                      # the rails' teeth top (the receiver's and the handguard's alike): y 479 in the picture
 const HG_X := 0.0290; const HG_H := 0.0329    # the handguard's half width and half height without its rails
 const HG_Y := RAIL_TOP - HG_H - 0.0060        # ...and its middle
-static func rail(k: ArtKit, z0: float, z1: float, base_h := 0.0016) -> void:
-	k.rbox(Vector3(RAIL_W * 0.78, base_h, z1 - z0), Vector3(0, base_h * 0.5, (z0 + z1) * 0.5), 0.0004, 1)
-	var n := int(floor((z1 - z0) / RAIL_PITCH)); var start := (z0 + z1) * 0.5 - (n - 1) * RAIL_PITCH * 0.5
-	var hw := RAIL_W * 0.5
-	var tooth := PackedVector2Array([Vector2(-hw, base_h), Vector2(hw, base_h), Vector2(hw, base_h + 0.0015), Vector2(hw - 0.0028, base_h + 0.0042),
-		Vector2(-hw + 0.0028, base_h + 0.0042), Vector2(-hw, base_h + 0.0015)])
+## (w and pitch: another gun's rail, narrower or finer)
+static func rail(k: ArtKit, z0: float, z1: float, base_h := 0.0016, w := RAIL_W, pitch := RAIL_PITCH) -> void:
+	k.rbox(Vector3(w * 0.78, base_h, z1 - z0), Vector3(0, base_h * 0.5, (z0 + z1) * 0.5), 0.0004, 1)
+	var n := int(floor((z1 - z0) / pitch)); var start := (z0 + z1) * 0.5 - (n - 1) * pitch * 0.5
+	var hw := w * 0.5; var ch := minf(0.0028, w * 0.107)
+	var tooth := PackedVector2Array([Vector2(-hw, base_h), Vector2(hw, base_h), Vector2(hw, base_h + 0.0015), Vector2(hw - ch, base_h + 0.0042),
+		Vector2(-hw + ch, base_h + 0.0042), Vector2(-hw, base_h + 0.0015)])
 	for i in n:
-		k.at(Vector3(0, 0, start + i * RAIL_PITCH)); k.extrude(tooth, RAIL_TOOTH, 0.0004, 1); k.pop()
+		k.at(Vector3(0, 0, start + i * pitch)); k.extrude(tooth, RAIL_TOOTH * pitch / RAIL_PITCH, 0.0004, 1); k.pop()
 
 ## rail numbers: the little white figures on every other tooth (as the pictures' "28"), each a few strokes. c: the teeth's
 ## top face (its z the rail's own), nrm its normal; u the way the figures read, v their up
-static func rail_marks(k: ArtKit, z0: float, z1: float, c: Vector3, nrm: Vector3, u: Vector3, v: Vector3) -> void:
+static func rail_marks(k: ArtKit, z0: float, z1: float, c: Vector3, nrm: Vector3, u: Vector3, v: Vector3, pitch := RAIL_PITCH) -> void:
 	k.paint(C_MARK, 0.0, 0.6, MARK)
-	var n := int(floor((z1 - z0) / RAIL_PITCH)); var start := (z0 + z1) * 0.5 - (n - 1) * RAIL_PITCH * 0.5
+	var n := int(floor((z1 - z0) / pitch)); var start := (z0 + z1) * 0.5 - (n - 1) * pitch * 0.5
 	for i in range(1, n - 1, 2):
-		var at := Vector3(c.x, c.y, start + i * RAIL_PITCH)
+		var at := Vector3(c.x, c.y, start + i * pitch)
 		_digit(k, 2, at - u * 0.00145, nrm, u, v); _digit(k, 8, at + u * 0.00145, nrm, u, v)
 
 ## a figure in seven little strokes on a face (facing nrm): u its width's way, v its height's

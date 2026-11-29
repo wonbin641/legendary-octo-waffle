@@ -1119,6 +1119,7 @@ func _ready() -> void:
 	_aim_clear()
 	_rifle_art()
 	_shotgun_art()
+	_smg_art()
 	_corpse_shot(gm, en, pl, g, cam)
 	_lmg_sound()
 	_toy_screen(gm, en, pl, g, pr, w, cam, lt)
@@ -2857,6 +2858,66 @@ func _shotgun_art() -> void:
 	var olive_on: bool = float(art.get_shader_parameter("paint_on")) > 0.5 and (art.get_shader_parameter("paint") as Color).is_equal_approx(Color("59633f"))
 	check("the muzzle's flash comes out of the end of whatever is on it (the barrel at -0.62 m, the can at -0.72, the brake at -0.66, the hider at -0.67), and the customisation's paint goes onto the shotgun's own material",
 		absf(float(fz.none) - (-0.62)) < 1e-6 and absf(float(fz.sup) - float(tips.sup)) < 0.002 and absf(float(fz.comp) - float(tips.comp)) < 0.002 and absf(float(fz.hider) - float(tips.hider)) < 0.002 and olive_on, [fz, tips])
+	holder.free()
+
+# ---------------- the SMG remodelled as the reference pictures' MP5-style gun (1.21.0) ----------------
+func _smg_art() -> void:
+	var holder := Node3D.new(); add_child(holder); var gmm := GunModels.new(); gmm.build(holder)
+	var M: Dictionary = gmm.models.smg; var g: Node3D = M.g; g.visible = true
+	var piece := func(n: String) -> Node3D: return g.get_node_or_null("smg_" + n) as Node3D
+	var names: Array = SmgArt.pieces().map(func(pc): return str(pc[0]))
+	var all_there := names.all(func(n): return piece.call(n) is MeshInstance3D and ((piece.call(n) as MeshInstance3D).material_override == M.art))
+	gmm.apply_look("smg", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "base"})
+	var box := AABB(); var first := true
+	for n in names:
+		var mi: MeshInstance3D = piece.call(n)
+		if not mi.visible: continue
+		var b := mi.get_aabb(); box = b if first else box.merge(b); first = false
+	check("the SMG is the pictures' gun of the MP5's kind: %d pieces of SmgArt's, each its own mesh on the gun's one material (M4Art's make, not the rifle's nor the shotgun's own), as long as the SMG always was (the muzzle at -0.26 m, the butt at +0.316 m)" % names.size(),
+		M.has("art") and names.size() == 16 and all_there and M.art != gmm.models.rifle.art and M.art != gmm.models.shotgun.art and absf(box.position.z - (-0.26)) < 0.002
+		and absf(box.end.z - 0.316) < 0.004 and box.size.x < 0.07, [box])
+	var shown := func(list: Array) -> Array: return list.map(func(n): return (piece.call(n) as Node3D).visible)
+	var sw := ["fsight", "peq_top", "fsight_fold", "peq_left", "hider"]
+	var iron_up: Array = shown.call(sw); var lift_i: float = gmm.lift.smg
+	var lifts := {}; var sights_on := {}
+	for sg in ["dot", "holo", "x2"]:
+		gmm.apply_look("smg", {"sight": sg, "muzzle": "sup", "under": "vgrip", "paint": "base"}); lifts[sg] = float(gmm.lift.smg)
+		sights_on[sg] = shown.call(sw)
+	var optic_on: Array = sights_on.dot
+	check("as the pictures show it: with the iron sights the hooded front sight stands and the tan laser box rides on the cocking tube; with an optic on, the hood lies folded flat and the laser box goes to the left rail (out of the sight's way); the slotted flash hider only when no muzzle part takes its place",
+		iron_up == [true, true, false, false, true] and sights_on.values().all(func(v): return v == [false, false, true, true, false]), [iron_up, optic_on])
+	var ys_d: float = GunModels.MUZZLE.smg[2] + float(lifts.dot); var ys_h: float = GunModels.MUZZLE.smg[2] + float(lifts.holo)
+	var riser := ys_h - M4Art.WIN_UP - SmgArt.RAIL_TOP
+	var fold_top := (piece.call("fsight_fold") as MeshInstance3D).get_aabb().end.y
+	var own_dot: Node3D = M.parts.sight.dot; var dot_box := AABB(); var lens_y := -1.0
+	for c in own_dot.get_children():
+		var mi := c as MeshInstance3D
+		if mi.mesh is ArrayMesh: dot_box = mi.get_aabb()
+		elif mi.mesh is CylinderMesh: lens_y = mi.position.y
+	check("aimed, the SMG goes down only as far as it must: past the hood with the iron sights (%.1f cm), with an optic only past its tube, rails and parts (%.1f cm), the folded hood no higher than the block it lies on (%.1f cm over the bore); the holographic sight stands on its rail as low as it can (%.1f mm over it), so the gun goes down further for it (%.1f cm); the red dot is the pictures' own micro sight on its mount, its lens on the eye line; the rifle's and the shotgun's optics as before" % [lift_i * 100.0, float(lifts.dot) * 100.0, (fold_top - SmgArt.BORE) * 100.0, riser * 1000.0, float(lifts.holo) * 100.0],
+		float(lifts.dot) < lift_i - 0.02 and absf(float(lifts.dot) - float(M.lift_optic)) < 1e-6 and absf(float(lifts.x2) - float(M.lift_optic)) < 1e-6 and float(lifts.holo) > float(lifts.dot)
+		and absf(float(lifts.holo) - float(M.lift_sight.holo)) < 1e-6 and riser >= 0.0 and riser < 0.001 and fold_top < SmgArt.TUBE_Y + SmgArt.TUBE_R + 0.001
+		and dot_box.position.y < SmgArt.RAIL_TOP and dot_box.position.y > SmgArt.RAIL_TOP - 0.01 and absf(lens_y - ys_d) < 1e-6 and absf(dot_box.get_center().z - SmgArt.SIGHT_Z) < 0.01
+		and [gmm.models.rifle, gmm.models.shotgun].all(func(R): return (R.lift_sight as Dictionary).values().all(func(v): return absf(float(v) - float(R.lift_optic)) < 1e-6)),
+		[lift_i, lifts, riser, fold_top, dot_box, lens_y, ys_d])
+	var fz := {}; var tips := {}; var off := []
+	for gid in ["smg", "rifle", "shotgun"]:   # (each art gun's: its muzzle parts its own, not its own hider's mesh)
+		var GM: Dictionary = gmm.models[gid]
+		for mz in ["none", "sup", "comp", "hider"]:
+			gmm.apply_look(gid, {"sight": "iron", "muzzle": mz, "under": "none", "paint": "base"})
+			if gid == "smg": fz[mz] = float(GM.flash_z)
+			if mz != "none":
+				var t := 0.0
+				for c in (GM.parts.muzzle[mz] as Node3D).get_children(): t = minf(t, (c as MeshInstance3D).get_aabb().position.z)
+				if gid == "smg": tips[mz] = t
+				if absf(t - float(GM.flash_z)) > 0.002: off.push_back("%s %s: %.3f, the flash at %.3f" % [gid, mz, t, float(GM.flash_z)])
+	var ug := (((M.parts.under.vgrip as Node3D).get_child(0) as MeshInstance3D).get_aabb() as AABB)
+	gmm.apply_look("smg", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "pink"})
+	var art: ShaderMaterial = M.art
+	var pink_on: bool = float(art.get_shader_parameter("paint_on")) > 0.5 and (art.get_shader_parameter("paint") as Color).is_equal_approx(Color("e27aa8"))
+	check("the muzzle's flash comes out of the end of whatever is on it (the hider at -0.26 m, the can at -0.37, the brake at -0.30, the three-prong hider at -0.31; the rifle's and the shotgun's parts each their own too); the grips clamp onto the handguard's bottom rail; the customisation's paint goes onto the SMG's own material",
+		absf(float(fz.none) - (-0.26)) < 1e-6 and absf(float(fz.sup) - (-0.37)) < 1e-6 and absf(float(fz.comp) - (-0.30)) < 1e-6 and absf(float(fz.hider) - (-0.31)) < 1e-6 and off.is_empty()
+		and absf(ug.end.y - SmgArt.UNDER_TEETH) < 0.003 and absf(ug.get_center().z - SmgArt.UNDER_Z) < 0.01 and pink_on, [fz, tips, off, ug])
 	holder.free()
 
 # ---------------- stage 2's zombie corpse shot on a touch screen (1.5.6) ----------------

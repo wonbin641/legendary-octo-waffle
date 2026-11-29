@@ -14,7 +14,7 @@ const MOUNT_GEO := {
 	"pistol": {"sight": {"y": 0.032, "z": -0.035}, "muzzle": {"r": 0.012, "len": 0.08}, "under": {"y": -0.031, "z": -0.095, "laserOnly": true}},
 	"shotgun": {"sight": {"y": 0.0392, "z": -0.0537}, "muzzle": {"r": 0.012, "len": 0.10}, "under": {"y": -0.0547, "z": -0.34}},   # (ShotgunArt's: its rail, its can, the rail under its pump)
 	"rifle": {"sight": {"y": 0.0458, "z": -0.032}, "muzzle": {"r": 0.012, "len": 0.06}, "under": {"y": -0.032, "z": -0.2}},   # (its parts are M4Art's own: these say where they go)
-	"smg": {"sight": {"y": 0.031, "z": -0.075}, "muzzle": {"r": 0.011, "len": 0.11}, "under": {"y": -0.031, "z": -0.12}},
+	"smg": {"sight": {"y": 0.0464, "z": 0.0042}, "muzzle": {"r": 0.0071, "len": 0.11}, "under": {"y": -0.0172, "z": -0.135}},   # (SmgArt's: its claw rail, its can, the handguard's bottom rail)
 	"sniper": {"sight": null, "muzzle": {"r": 0.012, "len": 0.15}, "under": {"y": -0.06, "z": -0.3}},
 	"gl": {"sight": {"y": 0.0725, "z": 0.04}, "muzzle": null, "under": {"y": -0.045, "z": -0.1, "laserOnly": true}},
 	"lmg": {"sight": {"y": 0.085, "z": 0.02}, "muzzle": {"r": 0.014, "len": 0.14}, "under": {"y": -0.045, "z": -0.3}},
@@ -115,11 +115,8 @@ func build(parent: Node3D) -> void:
 			"rifle":   # AR-7: the M4 of the reference pictures, in its own make (M4Art)
 				_art_body(M, "m4_", M4Art.pieces())
 				hands.call(0.0, -0.085, 0.105, 0.0, -0.05, M4Art.UNDER_Z)
-			"smg":   # V-9 submachine gun
-				_box(g, 0.048, 0.062, 0.26, metal, 0, 0, 0); _cyl(g, 0.01, 0.12, metal, 0, 0.006, -0.19)
-				_box(g, 0.03, 0.15, 0.045, poly, 0, -0.1, -0.05, -0.12); _box(g, 0.032, 0.09, 0.04, poly, 0, -0.07, 0.08, 0.3)
-				_box(g, 0.008, 0.008, 0.18, dark, 0.018, -0.005, 0.22); _box(g, 0.008, 0.008, 0.18, dark, -0.018, -0.005, 0.22); _box(g, 0.05, 0.06, 0.012, poly, 0, -0.01, 0.31)
-				_box(g, 0.03, 0.03, 0.05, dark, 0, 0.045, -0.01); iron.call(_box(g, 0.006, 0.006, 0.004, sight, 0, 0.058, -0.03)); _box(g, 0.05, 0.01, 0.08, accent, 0, -0.025, -0.1)
+			"smg":   # V-9: the MP5-style gun of the reference pictures, in M4Art's make (SmgArt)
+				_art_body(M, "smg_", SmgArt.pieces())
 				hands.call(0.0, -0.08, 0.08, 0.0, -0.1, -0.05)
 			"sniper":   # L-308 bolt-action sniper rifle
 				_box(g, 0.05, 0.06, 0.3, metal, 0, 0, 0); _cyl(g, 0.011, 0.55, metal, 0, 0.006, -0.42); _box(g, 0.045, 0.085, 0.32, olive, 0, -0.025, 0.26)
@@ -162,7 +159,7 @@ func _part_mats() -> Dictionary:
 		_pm = {"dk": dk, "dk2": dk2, "tube": tube_m, "glass": Gfx.see_through(gl), "red": red, "beam": Gfx.see_through(bm)}
 	return _pm
 
-## an art gun's body, in M4Art's make (the rifle's own pieces; the shotgun's, ShotgunArt's): each piece its own mesh (an
+## an art gun's body, in M4Art's make (the rifle's own pieces; the shotgun's, ShotgunArt's; the SMG's, SmgArt's): each piece its own mesh (an
 ## aimed gun's lift is worked out from each piece's box: one mesh for the lot would be one box over all of it), on the one
 ## material of its own (its paint is its own)
 func _art_body(M: Dictionary, pre: String, list: Array) -> void:
@@ -183,17 +180,34 @@ func _clear_without(root: Node3D, at: Vector3, skip: Array) -> float:
 	for n: Node in skip: n.remove_meta("no_clear")
 	return l
 
+## each art gun's own: its pieces' names, where M4Art's optics and grips go on it (the rifle's rail top, optic's middle,
+## bottom rail and grips' place, moved to its own), its muzzle parts (each from its own barrel), what else goes on with
+## the grips (the shotgun's short rail under its pump), its own red dot (the SMG's, as its pictures': the maker, the lens)
+func _art_spec(id: String) -> Dictionary:
+	match id:
+		"shotgun":
+			return {"pre": "sg_", "rail": ShotgunArt.RAIL_TOP, "sight_z": ShotgunArt.SIGHT_Z, "under": Vector2(ShotgunArt.UNDER_TEETH, ShotgunArt.UNDER_Z), "urail": ShotgunArt.under_rail,
+				"muz": [["sup", ShotgunArt.sup, ShotgunArt.sup_rings], ["comp", ShotgunArt.comp, ShotgunArt.comp_ports], ["hider", ShotgunArt.hider3, null]]}
+		"smg":
+			return {"pre": "smg_", "rail": SmgArt.RAIL_TOP, "sight_z": SmgArt.SIGHT_Z, "under": Vector2(SmgArt.UNDER_TEETH, SmgArt.UNDER_Z),
+				"muz": [["sup", SmgArt.sup, SmgArt.sup_rings], ["comp", SmgArt.comp, SmgArt.comp_ports], ["hider", SmgArt.hider3, null]],
+				"dot": [SmgArt.dot, SmgArt.DOT_LENS_Z, SmgArt.DOT_HOLE - 0.0003]}
+	return {"pre": "m4_", "rail": M4Art.RAIL_TOP, "sight_z": M4Art.SIGHT_Z, "under": Vector2(M4Art.rail_under(), M4Art.UNDER_Z),
+		"muz": [["sup", M4Art.sup, M4Art.sup_rings], ["comp", M4Art.comp, M4Art.comp_ports], ["hider", M4Art.hider3, null]]}
+
 ## an art gun's parts, made to go with it: the muzzle parts in the barrel's place (each gun's own), the grips and the laser
-## on the rail under the handguard (the rifle) or on a short rail under the pump (the shotgun: they go back with the pump),
-## the optics on the rail (M4Art's, where each gun's rail is). Aimed with the iron sights up, the gun goes down past its
-## front sight; with an optic on, its sights fold out of the way (the rifle's laser box goes to the left rail), so the gun
-## goes down only as far as its barrel, rails and parts need, and the optic stands only that much higher
+## on the rail under the handguard (the rifle, the SMG) or on a short rail under the pump (the shotgun: they go back with
+## the pump), the optics on the rail (M4Art's, where each gun's rail is; the SMG's red dot its own). Aimed with the iron
+## sights up, the gun goes down past its front sight; with an optic on, its sights fold out of the way (the rifle's and the
+## SMG's laser box goes to the left rail), so the gun goes down only as far as its barrel, rails and parts need, and the
+## optic stands only that much higher; or as much higher as it must to stand on its rail (the holographic sight's window
+## is high over its base: on the SMG's low rail the gun goes down further for it, M.lift_sight)
 func _art_parts(id: String, M: Dictionary) -> void:
 	var g: Node3D = M.g; var PM := _part_mats(); var pm := M4Art.parts_mat()
 	var glass: Material = PM.glass; var red: StandardMaterial3D = PM.red
-	var sg := id == "shotgun"; var pre := "sg_" if sg else "m4_"
-	var so := Vector3(0, ShotgunArt.RAIL_TOP - M4Art.RAIL_TOP, ShotgunArt.SIGHT_Z - M4Art.SIGHT_Z) if sg else Vector3.ZERO   # (M4Art's optics and grips, moved to this gun's rails)
-	var uo := Vector3(0, ShotgunArt.UNDER_TEETH - M4Art.rail_under(), ShotgunArt.UNDER_Z - M4Art.UNDER_Z) if sg else Vector3.ZERO
+	var spec := _art_spec(id); var pre: String = spec.pre; var sg := id == "shotgun"
+	var so := Vector3(0, float(spec.rail) - M4Art.RAIL_TOP, float(spec.sight_z) - M4Art.SIGHT_Z)   # (M4Art's optics and grips, moved to this gun's rails)
+	var uo := Vector3(0, (spec.under as Vector2).x - M4Art.rail_under(), (spec.under as Vector2).y - M4Art.UNDER_Z)
 	var add := func(slot: String, pid: String) -> Node3D:
 		var p := Node3D.new(); p.visible = false; g.add_child(p); M.parts[slot][pid] = p; return p
 	var put := func(p: Node3D, key: String, make: Callable, m: Material) -> MeshInstance3D: return _add(p, M4Art.built(key, make), m, Vector3.ZERO)
@@ -203,31 +217,43 @@ func _art_parts(id: String, M: Dictionary) -> void:
 	var disc := func(p: Node3D, r: float, at: Vector3) -> void:
 		var c := CylinderMesh.new(); c.top_radius = r; c.bottom_radius = r; c.height = 0.0004; c.radial_segments = 24; _add(p, c, glass, at, Vector3(PI / 2, 0, 0))
 	# the muzzle: the can first (the parts' one dark metal), the brake, the three-prong hider
-	var muz := [["sup", ShotgunArt.sup, ShotgunArt.sup_rings], ["comp", ShotgunArt.comp, ShotgunArt.comp_ports], ["hider", ShotgunArt.hider3, null]] if sg \
-		else [["sup", M4Art.sup, M4Art.sup_rings], ["comp", M4Art.comp, M4Art.comp_ports], ["hider", M4Art.hider3, null]]
-	for mz: Array in muz:
-		var q: Node3D = add.call("muzzle", str(mz[0])); put.call(q, pre + str(mz[0]), mz[1], PM.dk)
-		if mz[2] != null: put.call(q, pre + str(mz[0]) + "_2", mz[2], PM.dk2)
+	for mz: Array in spec.muz:
+		var q: Node3D = add.call("muzzle", str(mz[0])); put.call(q, pre + "mz_" + str(mz[0]), mz[1], PM.dk)   # ("mz_": not the gun's own hider's mesh)
+		if mz[2] != null: put.call(q, pre + "mz_" + str(mz[0]) + "_2", mz[2], PM.dk2)
 	# under the handguard or the pump: the two grips, the laser with its dot and faint beam
 	for un: Array in [["vgrip", M4Art.vgrip], ["agrip", M4Art.agrip], ["laser", M4Art.laser]]:
 		var u: Node3D = add.call("under", str(un[0])); put.call(u, pre + str(un[0]), moved.call(uo, un[1]), pm)
-		if sg: put.call(u, "sg_urail", ShotgunArt.under_rail, pm)
+		if spec.has("urail"): put.call(u, pre + "urail", spec.urail, pm)
 	var l: Node3D = M.parts.under.laser; var le := M4Art.laser_eye() + uo; dot.call(l, 0.0028, le)
 	_box(l, 0.0016, 0.0016, 0.9, PM.beam, 0, le.y, le.z - 0.45).set_meta("no_clear", true)
 	var at := Vector3(0, -float(MUZZLE[id][2]), float(HIP[id][3]))
 	var li := _clear_without(g, at, M.iron_off); var lo := _clear_without(g, at, M.iron)
 	M.lift_iron = li; M.lift_optic = lo; lift[id] = li
-	var ys: float = float(MUZZLE[id][2]) + lo; var key := "_%d" % roundi(ys * 10000.0); var z := M4Art.SIGHT_Z + so.z
+	var base: float = float(MUZZLE[id][2]) + lo
+	var ys_of := {"holo": maxf(base, float(spec.rail) + M4Art.WIN_UP), "dot": base, "x2": base}   # (each optic's eye line: the holographic sight's no lower than its rail lets it)
+	M.lift_sight = {}
+	for pid: String in ys_of: M.lift_sight[pid] = float(ys_of[pid]) - float(MUZZLE[id][2])
+	var key := func(ys: float) -> String: return "_%d" % roundi(ys * 10000.0)
+	var z := M4Art.SIGHT_Z + so.z
 	# the holographic sight: its two windows, the red ring and dot in the front one, on the eye line
-	var p: Node3D = add.call("sight", "holo"); put.call(p, pre + "holo" + key, moved.call(so, func(k: ArtKit) -> void: M4Art.holo(k, ys - so.y)), pm)
+	var ys: float = ys_of.holo
+	var p: Node3D = add.call("sight", "holo"); put.call(p, pre + "holo" + key.call(ys), moved.call(so, func(k: ArtKit) -> void: M4Art.holo(k, ys - so.y)), pm)
 	var win := QuadMesh.new(); win.size = M4Art.HOLO_WIN; _add(p, win, glass, Vector3(0, ys, M4Art.HOLO_FRONT + so.z)); _add(p, win, glass, Vector3(0, ys, M4Art.HOLO_BACK + so.z))
 	var ring := TorusMesh.new(); ring.inner_radius = 0.0037; ring.outer_radius = 0.0047; ring.rings = 24; ring.ring_segments = 6; _add(p, ring, red, Vector3(0, ys, M4Art.HOLO_FRONT + so.z - 0.0002), Vector3(PI / 2, 0, 0))
 	dot.call(p, 0.0008, Vector3(0, ys, M4Art.HOLO_FRONT + so.z - 0.0002))
-	# the red dot: a faint lens at the tube's front, the dot in it
-	p = add.call("sight", "dot"); put.call(p, pre + "dot" + key, moved.call(so, func(k: ArtKit) -> void: M4Art.dot(k, ys - so.y)), pm)
-	disc.call(p, 0.0146, Vector3(0, ys, z + 0.006 - 0.032)); dot.call(p, 0.0011, Vector3(0, ys, z + 0.006 - 0.031))
+	# the red dot: a faint lens at the tube's front, the dot in it (the gun's own red dot where it has one)
+	ys = ys_of.dot; p = add.call("sight", "dot")
+	if spec.has("dot"):
+		var own: Array = spec.dot; var ys_d := ys
+		put.call(p, pre + "dot" + key.call(ys), func(k: ArtKit) -> void: (own[0] as Callable).call(k, ys_d), pm)
+		disc.call(p, float(own[2]), Vector3(0, ys, float(own[1]))); dot.call(p, 0.0011, Vector3(0, ys, float(own[1]) + 0.001))
+	else:
+		var ys_m := ys
+		put.call(p, pre + "dot" + key.call(ys), moved.call(so, func(k: ArtKit) -> void: M4Art.dot(k, ys_m - so.y)), pm)
+		disc.call(p, 0.0146, Vector3(0, ys, z + 0.006 - 0.032)); dot.call(p, 0.0011, Vector3(0, ys, z + 0.006 - 0.031))
 	# the 2x: its wide front lens with a fine dark cross on it
-	p = add.call("sight", "x2"); put.call(p, pre + "x2" + key, moved.call(so, func(k: ArtKit) -> void: M4Art.x2(k, ys - so.y)), pm)
+	ys = ys_of.x2; var ys_x := ys
+	p = add.call("sight", "x2"); put.call(p, pre + "x2" + key.call(ys), moved.call(so, func(k: ArtKit) -> void: M4Art.x2(k, ys_x - so.y)), pm)
 	var fz := z + 0.008 - 0.0575; disc.call(p, 0.0186, Vector3(0, ys, fz))
 	_box(p, 0.034, 0.0006, 0.0006, PM.dk, 0, ys, fz + 0.0006); _box(p, 0.0006, 0.034, 0.0006, PM.dk, 0, ys, fz + 0.0006); dot.call(p, 0.0007, Vector3(0, ys, fz + 0.0009))
 	if sg:   # what goes back with the pump: the pump itself, what hangs under it, your left hand on it
@@ -310,11 +336,11 @@ func apply_look(id: String, s: Dictionary) -> void:
 		m.metallic = (p.metal if recv else p.metal * 0.6) if p.has("metal") else metal0; m.roughness = (p.rough if recv else p.rough + 0.2) if p.has("rough") else rough0
 	for m: StandardMaterial3D in M.hot:
 		if not m.has_meta("paint"): m.set_meta("paint", m.get_meta("color"))
-	if M.has("art"):   # the rifle: its own paint, the pieces that change with an optic, the A2 hider under a muzzle part, its lift
+	if M.has("art"):   # an art gun: its own paint, the pieces that change with an optic, its own hider under a muzzle part, its lift (each optic's own)
 		M4Art.set_paint(M.art, p)
 		for o in M.iron_off: (o as Node3D).visible = s.sight != "iron"
 		for o in M.muzzle_base: (o as Node3D).visible = s.muzzle == "none"
-		lift[id] = float(M.lift_iron) if s.sight == "iron" else float(M.lift_optic)
+		lift[id] = float(M.lift_iron) if s.sight == "iron" else float((M.lift_sight as Dictionary).get(s.sight, M.lift_optic))
 
 ## the machine gun goes red as it heats: k from 0 (cold) to 1. As the browser game's: its paint mixed towards 0x8a0d06 by
 ## k x 0.85 and a glow of (0.42, 0.012, 0.004) x k, both in three.js r128's linear numbers (World.lin for Godot's colours)
