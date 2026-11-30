@@ -10,6 +10,9 @@ const HIP := {"pistol": [0.16, -0.165, -0.4, -0.3], "shotgun": [0.19, -0.17, -0.
 ## turned in a little at the hip so you see its left side; the pistol and the machine gun, as their first pictures hold them,
 ## turned in too: the machine gun's drum and its receiver's side toward you)
 const HIP_YAW := {"rocket": 0.22, "pistol": 0.35, "lmg": 0.42}
+## how much of each shot's kick a gun's view takes (back, nose up): all of it but the machine gun's, which as the moving
+## picture of it firing is pushed back 2 to 3 cm and lifts its nose a degree or so, shaking as it goes (its own jolts: lmg)
+const KICK := {"lmg": Vector2(0.5, 0.3)}
 ## how a gun is turned through a reload, k from 0 to 1: (dip, roll, drop, turn in) in radians, radians, metres, radians. Most
 ## tip down and roll over (a sine's arch); the launcher turns its front in further and is held so while your left hand works at
 ## its mouth (load_rocket), so you see the next rocket go in
@@ -17,9 +20,9 @@ static func reload_tip(id: String, k: float) -> Vector4:
 	if id == "rocket": return Vector4(0.06, 0.0, 0.0, 0.42) * (smoothstep(0.0, 0.2, k) * (1.0 - smoothstep(0.84, 1.0, k)))
 	if id == "gl": return Vector4(-0.16, -0.22, -0.01, 0.3) * (smoothstep(0.0, 0.14, k) * (1.0 - smoothstep(0.86, 1.0, k)))   # (tipped up and turned in, the open cylinder toward you)
 	if id == "pistol": return Vector4(-0.3, -0.12, -0.05, 0.3) * (smoothstep(0.0, 0.14, k) * (1.0 - smoothstep(0.86, 1.0, k)))   # (raised, its nose up and turned in further, its left side toward you, as your left hand works under it and over it)
-	if id == "lmg":   # (rolled onto its right and raised as your left hand changes the drum under it; then rolled the other way, its top toward you, as it reaches over to the charging handle)
-		var tip := Vector4(0.06, -0.36, -0.035, 0.18).lerp(Vector4(0.1, 0.3, -0.02, 0.12), smoothstep(0.7, 0.78, k))
-		return tip * (smoothstep(0.0, 0.08, k) * (1.0 - smoothstep(0.88, 1.0, k)))
+	if id == "lmg":   # (rolled a little onto its right, raised and turned in further as your left hand changes the drum under it, so you see its side; then rolled the other way, its top toward you, as it reaches over to the charging handle. Its nose comes up and it is brought toward you and then forward as the moving picture's: lmg)
+		var tip := Vector4(0.0, -0.24, 0.0, 0.2).lerp(Vector4(0.0, 0.24, 0.0, 0.08), smoothstep(0.6, 0.68, k))
+		return tip * (smoothstep(0.0, 0.08, k) * (1.0 - smoothstep(0.86, 1.0, k)))
 	return Vector4(0.5, 0.6, 0.06, 0.0) * sin(k * PI)
 # where the muzzle is (z, y) and how high the line of sight sits over the gun's middle
 const MUZZLE := {"pistol": [-0.16, 0.012, 0.05], "shotgun": [-0.62, 0.012, 0.044], "rifle": [-0.56, 0.004, 0.074], "smg": [-0.26, 0.006, 0.068], "sniper": [-0.7, 0.006, 0.065],
@@ -386,20 +389,26 @@ func pistol(id: String, since_shot: float, k: float) -> void:
 		cs.rotation = Vector3(te * 9.0, te * 15.0, te * 4.0)
 
 ## the machine gun, every frame it is in your hands (shots: how many it has fired, its count going on; k: the reload from
-## 0 to 1, below 0 when not reloading), as its pictures and its kind of gun: after each shot the bolt carrier and the
-## charging handle come back and home (LmgArt.cycle), the empty case flies out of the port on its right, up and away
-## tumbling, the folded bipod's legs shake on their pivot and settle, and the gun jolts, each shot a little turned and rolled
-## its own way, and climbs a little the longer you hold the trigger. As you reload your left hand leaves the handguard and
-## presses the catch (to 0.12), rocks the drum forward out of the well (to 0.22), brings it down and lets it fall (to 0.32),
-## goes down for the next (to 0.44), brings it up under the well (to 0.56), hooks its front in (to 0.62) and rocks it home (to
-## 0.69), slaps it (to 0.73), reaches over the top to the charging handle (to 0.8), pulls it back (to 0.85) and lets it go,
-## and comes back to the handguard (to 0.97). Returns the view's own move for the jolt and the climb: [position, rotation]
+## 0 to 1, below 0 when not reloading), as the moving picture of it firing and reloading: after each shot the bolt carrier
+## and the charging handle come back and home (LmgArt.cycle), the empty case flies out of the port on its right, up and back
+## over the gun tumbling, the folded bipod's legs shake on their pivot and settle, and the gun jolts, each shot a little
+## turned and rolled its own way, and as you hold the trigger its nose climbs a little while it sinks back into your shoulder.
+## Your left hand is off it as it fires (down out of sight: it is held at the hip by its grip), on the fore grip when one is
+## fitted. As you reload your left hand comes up to the drum and takes hold of it (to 0.07), rocks it forward out of the well
+## about its front lug (to 0.14) and pulls it down and away out of sight (to 0.26), comes back up with the next one (0.36 to
+## 0.47), hooks its front into the well (to 0.53) and rocks it home (to 0.58), goes up the gun's side and over its top to the
+## charging handle (0.6 to 0.69), pulls it back (to 0.75) and lets it go, comes forward over the top (0.79 to 0.86), down the
+## side under the handguard (to 0.95) and away (to 1); and the gun is brought up and in as the drums are changed, its nose
+## up as the next one goes in, then forward as the handle is worked. Returns the view's own move: [position, rotation]
 const LMG_CASES := 12
-const LMG_GRAB := Vector3(-0.022, -0.096, -0.034)   # (your left hand's place on a drum it holds, from the drum's middle: under its front, on your side)
+const LMG_GRAB := Vector3(-0.072, -0.03, 0.03)   # (your left hand's place on a drum it holds, from the drum's middle: on its side toward you, at its back face)
+const LMG_AWAY := Vector3(-0.12, -0.34, 0.16)    # (your left hand's place off the gun as it fires, from its place under the handguard: down out of sight)
+const LMG_OUT := Vector3(-0.2, -0.42, 0.07)      # (the old drum pulled down and away out of sight, the next one brought up from there)
+const LMG_ELBOW := Vector3(-0.55, -0.3, 0.0)     # (your left elbow as your hand works about the gun: down to the left of it, so your forearm comes in from the lower left)
 func lmg(id: String, since_shot: float, shots: int, k: float, dt: float, aim: float) -> Array:
 	var M: Dictionary = models[id]
 	if not M.has("lm"): M.lm = {"shots": shots, "burst": 0, "first": false, "jolt_r": Vector3.ZERO, "jolt_p": Vector3.ZERO, "climb": 0.0, "leg": Vector4.ZERO,
-		"case_next": 0, "case_age": [], "case_r": [], "wisp": 0.0, "wisp_t": 0.0, "fired": 0, "smoke_shots": shots, "hot_t": 0.0, "wisp_e": 0.0, "port_e": 0.0, "haze_e": 0.0}
+		"case_next": 0, "case_age": [], "case_r": [], "wisp": 0.0, "wisp_t": 0.0, "cloud": 0, "fired": 0, "smoke_shots": shots, "hot_t": 0.0, "wisp_e": 0.0, "port_e": 0.0, "haze_e": 0.0}
 	var L: Dictionary = M.lm
 	if (L.case_age as Array).is_empty():
 		for i in LMG_CASES: (L.case_age as Array).push_back(9.0); (L.case_r as Array).push_back(0.0)
@@ -413,16 +422,17 @@ func lmg(id: String, since_shot: float, shots: int, k: float, dt: float, aim: fl
 		L.burst = int(L.burst) + n
 	for j in n:
 		var sn := shots - n + 1 + j; r.seed = hash(sn * 104729 + 3)
-		L.jolt_r = (L.jolt_r as Vector3) + Vector3(r.randf_range(0.004, 0.009), r.randf_range(-0.006, 0.006), r.randf_range(-0.014, 0.014))
-		L.jolt_p = (L.jolt_p as Vector3) + Vector3(r.randf_range(-0.0016, 0.0016), r.randf_range(0.0005, 0.0025), 0.003)
+		L.jolt_r = (L.jolt_r as Vector3) + Vector3(r.randf_range(0.0035, 0.0075), r.randf_range(-0.006, 0.006), r.randf_range(-0.014, 0.014))
+		L.jolt_p = (L.jolt_p as Vector3) + Vector3(r.randf_range(-0.003, 0.003), r.randf_range(-0.0015, 0.0025), r.randf_range(0.003, 0.006))
 		var lg: Vector4 = L.leg; lg.y += r.randf_range(0.9, 1.5); lg.w += r.randf_range(-0.7, 0.7); L.leg = lg   # (the legs: their swing about the pivot and side to side)
 		var ci := int(L.case_next); L.case_next = (ci + 1) % LMG_CASES; (L.case_age as Array)[ci] = -0.05 * (n - 1 - j); (L.case_r as Array)[ci] = r.randf()
 		if M.has("flash_art"): (M.flash_art as MuzzleFlash).fire(sn, bool(L.first) and j == 0)
 		if j == 0: L.first = false
 	var firing := since_shot < 0.12
 	if not firing and int(L.burst) > 0:   # (the burst over: its smoke to come, the more the longer it was)
-		L.wisp = minf(1.0, float(L.burst) / 40.0); L.wisp_t = minf(2.2, 0.4 + float(L.burst) * 0.03) if int(L.burst) >= 4 else 0.0; L.burst = 0
-	L.climb = move_toward(float(L.climb), minf(0.035, float(L.burst) * 0.0014), dt * 0.08) if firing else float(L.climb) * exp(-dt * 4.0)
+		L.wisp = minf(1.0, float(L.burst) / 40.0); L.wisp_t = minf(2.2, 0.4 + float(L.burst) * 0.03) if int(L.burst) >= 4 else 0.0
+		L.cloud = (3 if int(L.burst) >= 10 else 1) if int(L.burst) >= 4 else 0; L.burst = 0
+	L.climb = move_toward(float(L.climb), minf(0.02, float(L.burst) * 0.0009), dt * 0.05) if firing else float(L.climb) * exp(-dt * 3.0)
 	# the bipod's legs: a spring each way (their swing about the pivot, 13 a second, and side to side, 9), in small steps
 	var lg2: Vector4 = L.leg; var steps := clampi(ceili(dt / 0.004), 1, 40); var h := dt / steps
 	for st in steps:
@@ -432,61 +442,79 @@ func lmg(id: String, since_shot: float, shots: int, k: float, dt: float, aim: fl
 	L.leg = lg2
 	var lb := Basis(Vector3.RIGHT, lg2.x) * Basis(Vector3.UP, lg2.z)
 	for nd: Node3D in M.legs: nd.transform = Transform3D(lb, LmgArt.PIVOT - lb * LmgArt.PIVOT)
-	# the cases in flight
+	# the cases in flight: out of the port up and back over the gun, as the moving picture's, a little to the right
 	for i in LMG_CASES:
 		var cs: Node3D = M.cases[i]; var age: float = (L.case_age as Array)[i] + dt; (L.case_age as Array)[i] = age
 		cs.visible = age >= 0.0 and age < 0.6
 		if cs.visible:
-			var cr: float = (L.case_r as Array)[i]
-			cs.position = LmgArt.PORT + Vector3(1.45, 1.05, -0.22) * (0.9 + cr * 0.2) * age + Vector3(0, -5.5, 0) * age * age
+			var cr: float = (L.case_r as Array)[i]; var c2 := fposmod(cr * 7.31, 1.0)
+			cs.position = LmgArt.PORT + Vector3(0.22 + 0.18 * c2, 1.55 + 0.25 * cr, 0.75 + 0.3 * c2) * age + Vector3(0, -4.9, 0) * age * age
 			cs.rotation = Vector3(age * 13.0 + cr * 3.0, age * 18.0 + cr * 5.0, age * 6.0)
 	# the carrier, the drum, your left hand
 	var hand: Node3D = M.hands[2]; var arm: Node3D = M.hands[3]; var drum: Node3D = M.mag[0]; var hd: Node3D = M.hand_drum
 	var p0: Vector3 = hand.get_meta("p0"); var a0: Vector3 = arm.get_meta("p0")
-	var slide := LmgArt.cycle(since_shot); var hp := p0
+	var off_gun := p0 if bool(M.get("fore", false)) else p0 + LMG_AWAY   # (as it fires: on the fore grip, or down out of sight)
+	var slide := LmgArt.cycle(since_shot); var hp := off_gun; var mv_p := Vector3.ZERO; var mv_r := Vector3.ZERO
 	drum.transform = Transform3D.IDENTITY; drum.visible = true; hd.visible = false
 	if k >= 0.0:
 		slide = 0.0
-		var catch_at := LmgArt.CATCH + Vector3(-0.024, -0.02, -0.03); var below := p0 + Vector3(-0.07, -0.3, 0.12)
-		var rack := LmgArt.HANDLE + Vector3(0.008, 0.002, 0.0); var over := Vector3(0.0, LmgArt.RAIL_TOP + 0.05, LmgArt.HANDLE.z + 0.01)
 		var grab := LmgArt.DRUM_C + LMG_GRAB
-		# the old drum: rocked forward about its front lug, down and away, let fall
-		var a := 0.38 * smoothstep(0.1, 0.22, k) + 0.12 * smoothstep(0.22, 0.32, k)
-		var off := Vector3(-0.035, -0.11, -0.03) * smoothstep(0.22, 0.32, k)
-		if k >= 0.32:
-			var tf := (k - 0.32) * 5.2; off += Vector3(-0.12 * tf, -2.6 * tf * tf, 0.04 * tf); a += tf * 1.4
-		var xo := LmgArt.drum_xf(a, off)
-		drum.transform = xo; drum.visible = k < 0.46
-		# the new one: brought up tilted forward, hooked in at its front, rocked home
-		var ai := 0.62 - 0.2 * smoothstep(0.44, 0.56, k); var oi := Vector3(-0.05, -0.26, 0.05).lerp(Vector3(0, -0.032, -0.004), smoothstep(0.44, 0.56, k))
-		if k >= 0.56: ai = 0.42; oi = Vector3(0, -0.032, -0.004).lerp(Vector3.ZERO, smoothstep(0.56, 0.62, k))
-		if k >= 0.62: ai = 0.42 * (1.0 - smoothstep(0.62, 0.69, k)); oi = Vector3.ZERO
+		var rack := LmgArt.HANDLE + Vector3(0.008, 0.002, 0.0); var back := rack + Vector3(0, 0, LmgArt.CARRIER_BACK); var open := back + Vector3(0, 0.012, 0.004)
+		var side := Vector3(-0.07, 0.012, LmgArt.HANDLE.z - 0.03)                       # (up the gun's side toward you, ahead of the drum)
+		var over := Vector3(-0.005, LmgArt.RAIL_TOP + 0.05, LmgArt.HANDLE.z + 0.005)    # (over its top, to the handle on the far side)
+		var front := Vector3(-0.035, LmgArt.RAIL_TOP + 0.03, -0.13)                     # (forward over the top, at the dust cover's front)
+		var down := Vector3(-0.075, -0.015, -0.17)                                     # (down its side ahead of the drum)
+		var under := LmgArt.SUPPORT + Vector3(-0.02, -0.015, 0.0)                       # (under the handguard)
+		# the old drum: taken hold of, rocked forward about its front lug, pulled down and away out of sight
+		var a := 0.36 * smoothstep(0.08, 0.14, k) + 0.18 * smoothstep(0.14, 0.26, k)
+		var xo := LmgArt.drum_xf(a, LMG_OUT * smoothstep(0.14, 0.26, k))
+		drum.transform = xo; drum.visible = k < 0.26
+		# the next one: brought up from out of sight tilted forward, its front hooked into the well, rocked home
+		var ai := 0.54 - 0.12 * smoothstep(0.36, 0.47, k); var oi := LMG_OUT.lerp(Vector3(0, -0.03, -0.004), smoothstep(0.36, 0.47, k))
+		if k >= 0.47: ai = 0.42; oi = Vector3(0, -0.03, -0.004).lerp(Vector3.ZERO, smoothstep(0.47, 0.53, k))
+		if k >= 0.53: ai = 0.42 * (1.0 - smoothstep(0.53, 0.58, k)); oi = Vector3.ZERO
 		var xi := LmgArt.drum_xf(ai, oi)
-		if k >= 0.44 and k < 0.69: hd.visible = true; hd.transform = xi
-		if k >= 0.69: drum.transform = Transform3D.IDENTITY; drum.visible = true
-		if k < 0.07: hp = p0.lerp(catch_at, smoothstep(0.0, 0.07, k))
-		elif k < 0.12: hp = catch_at + Vector3(0, 0, -0.006) * sin(PI * smoothstep(0.07, 0.12, k))   # (your thumb on the catch, pressing it)
-		elif k < 0.16: hp = catch_at.lerp(xo * grab, smoothstep(0.12, 0.16, k))
-		elif k < 0.32: hp = xo * grab
-		elif k < 0.44: hp = (LmgArt.drum_xf(0.5, Vector3(-0.035, -0.11, -0.03)) * grab).lerp(below, smoothstep(0.32, 0.44, k))
-		elif k < 0.69: hp = below.lerp(xi * grab, smoothstep(0.44, 0.5, k)) if k < 0.5 else xi * grab
-		elif k < 0.73: hp = grab + Vector3(0, 0.012, 0) * sin(PI * smoothstep(0.69, 0.73, k))   # (a slap under it)
-		elif k < 0.8: hp = _via(grab, over, rack, smoothstep(0.73, 0.8, k))
-		elif k < 0.865:
-			slide = smoothstep(0.8, 0.85, k) * (1.0 - smoothstep(0.85, 0.865, k))   # (pulled back, then let go: home at once)
-			hp = rack + Vector3(0, 0, LmgArt.CARRIER_BACK * smoothstep(0.8, 0.85, k))
-		elif k < 0.97: hp = _via(rack + Vector3(0, 0, LmgArt.CARRIER_BACK), over + Vector3(-0.03, 0, -0.05), p0, smoothstep(0.865, 0.97, k))
+		if k >= 0.36 and k < 0.58: hd.visible = true; hd.transform = xi
+		if k >= 0.58: drum.transform = Transform3D.IDENTITY; drum.visible = true
+		# your left hand
+		if k < 0.07: hp = _via(off_gun, grab + Vector3(-0.06, -0.12, 0.06), grab, smoothstep(0.0, 0.07, k))   # (up from below to the drum)
+		elif k < 0.26: hp = xo * grab
+		elif k < 0.36: hp = LmgArt.drum_xf(0.54, LMG_OUT) * grab   # (out of sight, the next drum taken up)
+		elif k < 0.58: hp = xi * grab
+		elif k < 0.6: hp = grab + Vector3(0, 0.006, -0.002) * sin(PI * smoothstep(0.58, 0.6, k))   # (a last push up on it)
+		elif k < 0.69: hp = _thru([grab, side, over, rack], smoothstep(0.6, 0.69, k))
+		elif k < 0.79:
+			slide = smoothstep(0.69, 0.75, k) * (1.0 - smoothstep(0.75, 0.765, k))   # (pulled back, then let go: home at once)
+			hp = rack.lerp(back, smoothstep(0.69, 0.75, k)).lerp(open, smoothstep(0.765, 0.79, k))   # (its fingers open off it)
+		elif k < 0.86: hp = _via(open, over + Vector3(-0.02, 0.0, 0.0), front, smoothstep(0.79, 0.86, k))
+		elif k < 0.95: hp = _via(front, down, under, smoothstep(0.86, 0.95, k))
+		else: hp = under.lerp(off_gun, smoothstep(0.95, 1.0, k))
+		# the gun brought up, in toward the middle and toward you as the drums are changed (so you see them, as the picture shows
+		# them), its nose up as the next one goes in; forward, still a little up, as the handle is worked
+		var drums := smoothstep(0.02, 0.12, k) * (1.0 - smoothstep(0.58, 0.7, k))
+		var ahead := smoothstep(0.58, 0.7, k) * (1.0 - smoothstep(0.86, 1.0, k))
+		var nose := smoothstep(0.3, 0.42, k) * (1.0 - smoothstep(0.8, 0.95, k))
+		mv_p = Vector3(-0.05 * drums - 0.02 * ahead, 0.09 * drums + 0.05 * ahead, 0.02 * drums - 0.03 * ahead); mv_r = Vector3(0.055 * nose, 0, 0)
 	for nd: Node3D in M.bolt_slide: nd.position = Vector3(0, 0, slide * LmgArt.CARRIER_BACK)
-	hand.position = hp; arm.position = a0 + (hp - p0)
+	# your forearm: as it always sits behind your hand, or as you reload turned to reach from your elbow (as the picture's arm)
+	if not arm.has_meta("b0"): arm.set_meta("b0", arm.basis)
+	var sits := Transform3D(arm.get_meta("b0") as Basis, a0 + (hp - p0)); var reach := 0.0
+	if k >= 0.0: reach = smoothstep(0.0, 0.05, k) * (1.0 - smoothstep(0.95, 1.0, k))
+	hand.position = hp
+	if reach > 0.0:
+		var along := (LMG_ELBOW - hp).normalized(); var turned := Transform3D(Basis.looking_at(along, Vector3.UP), hp + along * 0.2)
+		arm.transform = sits.interpolate_with(turned, reach)
+	else: arm.transform = sits
 	var ak := 1.0 - aim * 0.6
 	var c: float = L.climb
-	return [((L.jolt_p as Vector3) + Vector3(0, c * 0.15, c * 0.3)) * ak, ((L.jolt_r as Vector3) + Vector3(c, 0, 0)) * ak]
+	return [((L.jolt_p as Vector3) + Vector3(0, -c * 0.6, c)) * ak + mv_p, ((L.jolt_r as Vector3) + Vector3(c, 0, 0)) * ak + mv_r]
 
-## (the machine gun's smoke: as lmg sees it) into the smoke about your gun, in its lens (xf: the gun's place in it): off the
-## barrel while it is overheated and a while after (the browser game's: a puff every 0.06 s, twenty at most at once, rising
-## slowly as they grow); with each shot a puff out of the muzzle, carried ahead (the burst's first the biggest); a burst over,
-## wisps curling up from the muzzle and out of the port for a while, the more the longer it was; and when it runs hot, a haze
-## off the barrel
+## (the machine gun's smoke: as lmg sees it) into the smoke about your gun, let out in its lens (xf: the gun's place in it):
+## off the barrel while it is overheated and a while after (the browser game's: a puff every 0.06 s, twenty at most at once,
+## rising slowly as they grow); with each shot a puff out of the muzzle, carried ahead and slowed, growing to a third of a
+## metre and more and lasting a second and more, so that as the gun fires on they gather into a grey cloud before it, as the moving
+## picture's (the burst's first the biggest); a burst over, that cloud hanging there and slowly rising, and wisps curling up
+## from the muzzle and out of the port for a while, the more the longer it was; and when it runs hot, a haze off the barrel
 func lmg_smoke(id: String, sm: GunSmoke, xf: Transform3D, overheat: bool, heat: float, dt: float, aim: float) -> void:
 	var M: Dictionary = models[id]
 	if not M.has("lm"): return
@@ -498,15 +526,21 @@ func lmg_smoke(id: String, sm: GunSmoke, xf: Transform3D, overheat: bool, heat: 
 			L.hot_t = 0.06
 			sm.emit(xf * Vector3(r.randf_range(-0.012, 0.012), 0.03, r.randf_range(-0.56, -0.3)), Vector3(r.randf_range(-0.025, 0.025), r.randf_range(0.05, 0.1), 0), r.randf_range(0.8, 1.2), 0.03, 0.115, 0.55, "hot")
 	var fired := int(L.shots) - int(L.smoke_shots); L.smoke_shots = L.shots
-	if fired > 0:
-		var big := 1.8 if float(L.climb) < 0.002 else 1.0
-		sm.emit(muz, xf.basis * Vector3(r.randf_range(-0.03, 0.03), 0.05, -0.22), r.randf_range(0.45, 0.65), 0.024 * big, 0.11 * big, 0.24 * big * see, "shot", 0.3)
+	if fired > 0 and (sm.count("shot") < 14 or int(L.shots) % 2 == 0):   # (in a long burst a puff each other shot: the cloud as thick, half the puffs to draw)
+		var big := 1.3 if float(L.climb) < 0.002 else 1.0
+		sm.emit(muz + xf.basis * Vector3(0, 0, -0.03), xf.basis * Vector3(r.randf_range(-0.14, 0.14), r.randf_range(0.08, 0.22), r.randf_range(-0.6, -0.25)), r.randf_range(1.1, 1.6),
+			0.08 * big, r.randf_range(0.36, 0.5) * big, 0.36 * big * see, "shot", 0.35)
+	if int(L.get("cloud", 0)) > 0:
+		for i in int(L.cloud):
+			sm.emit(muz + xf.basis * Vector3(r.randf_range(-0.04, 0.04), r.randf_range(-0.01, 0.03), r.randf_range(-0.16, -0.03)), xf.basis * Vector3(r.randf_range(-0.02, 0.02), r.randf_range(0.03, 0.07), r.randf_range(-0.06, -0.01)),
+				r.randf_range(2.5, 3.4), 0.2, r.randf_range(0.55, 0.7), 0.32 * maxf(0.5, float(L.wisp)) * see, "cloud", 0.08)
+		L.cloud = 0
 	if float(L.wisp_t) > 0.0:
 		L.wisp_t = float(L.wisp_t) - dt; L.wisp_e = float(L.wisp_e) - dt; L.port_e = float(L.port_e) - dt
 		var fade := clampf(float(L.wisp_t) / 0.8, 0.0, 1.0)
 		if float(L.wisp_e) <= 0.0:
 			L.wisp_e = 0.045
-			sm.emit(muz + Vector3(0, 0.004, 0), Vector3(r.randf_range(-0.015, 0.015), r.randf_range(0.05, 0.1), r.randf_range(-0.03, 0.01)), r.randf_range(1.3, 2.0), 0.012, 0.09, 0.45 * maxf(0.35, float(L.wisp)) * fade * see, "wisp", 0.06)
+			sm.emit(muz + Vector3(0, 0.004, 0), Vector3(r.randf_range(-0.015, 0.015), r.randf_range(0.05, 0.1), r.randf_range(-0.03, 0.01)), r.randf_range(1.6, 2.4), 0.03, 0.22, 0.6 * maxf(0.35, float(L.wisp)) * fade * see, "wisp", 0.06)
 		if float(L.port_e) <= 0.0:
 			L.port_e = 0.11
 			sm.emit(xf * (LmgArt.PORT + Vector3(0.006, 0.006, 0)), Vector3(r.randf_range(0.01, 0.04), r.randf_range(0.04, 0.08), 0), r.randf_range(0.9, 1.3), 0.014, 0.06, 0.3 * maxf(0.35, float(L.wisp)) * fade, "port", 0.05)
@@ -530,13 +564,18 @@ func rest(id: String) -> void:
 		if M.has("lm"):
 			var L: Dictionary = M.lm
 			for i in LMG_CASES: (L.case_age as Array)[i] = 9.0
-			L.leg = Vector4.ZERO; L.jolt_r = Vector3.ZERO; L.jolt_p = Vector3.ZERO; L.climb = 0.0; L.burst = 0; L.wisp_t = 0.0
+			L.leg = Vector4.ZERO; L.jolt_r = Vector3.ZERO; L.jolt_p = Vector3.ZERO; L.climb = 0.0; L.burst = 0; L.wisp_t = 0.0; L.cloud = 0
 		lmg(id, 9.0, int(M.lm.shots) if M.has("lm") else 0, -1.0, 0.0, 0.0)
 		(M.flash_art as Node3D).visible = false
 
 ## a point along a curve from a through near w to b (t from 0 to 1)
 static func _via(a: Vector3, w: Vector3, b: Vector3, t: float) -> Vector3:
 	return a.lerp(w, t).lerp(w.lerp(b, t), t)
+## a point along a smooth curve through all the points pts (t from 0 at the first to 1 at the last)
+static func _thru(pts: Array, t: float) -> Vector3:
+	var n := pts.size() - 1; var f := clampf(t, 0.0, 1.0) * n; var i := mini(int(f), n - 1); var u := f - i
+	var a: Vector3 = pts[maxi(i - 1, 0)]; var b: Vector3 = pts[i]; var c: Vector3 = pts[i + 1]; var d: Vector3 = pts[mini(i + 2, n)]
+	return b.cubic_interpolate(c, a, d, u)
 
 ## the revolving launcher, every frame it is in your hands: its cylinder turns a chamber on after each shot (as the
 ## shot's smoke clears: 0.05 to 0.2 s after it), and as you reload (k from 0 to 1; below 0 when not reloading) it does as its
@@ -641,6 +680,7 @@ func apply_look(id: String, s: Dictionary) -> void:
 	var ext: float = 0.0 if mm == null else (mm.len if s.muzzle == "sup" else (0.04 if s.muzzle == "comp" else (0.05 if s.muzzle == "hider" else 0.0)))
 	M.flash_z = MUZZLE[id][0] - ext
 	if M.has("flash_art"): (M.flash_art as MuzzleFlash).set_kind(str(s.muzzle)); (M.flash_art as Node3D).position = Vector3(0, MUZZLE[id][1], M.flash_z)
+	if M.has("hand_drum"): M.fore = str(s.under) in ["vgrip", "agrip"]   # (the machine gun: your left hand on its fore grip as it fires, if it has one; else off it: lmg)
 	var p: Dictionary = Custom.PAINTS[Custom.paint_index(s.paint)]
 	for m: StandardMaterial3D in M.body:
 		var metal0: float = m.get_meta("metal"); var rough0: float = m.get_meta("rough"); var recv := metal0 >= 0.3   # the receiver is the metallic one

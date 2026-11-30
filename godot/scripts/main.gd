@@ -220,8 +220,9 @@ func _pose_gun(dt: float) -> void:
 	var pos := Vector3(0.17 * lerpf(hip_scale, 1.0, a), -0.16, -0.3).lerp(TOY_ADS + Vector3(t_off.x, t_off.y, 0), a)
 	if not toy: pos = GunModels.hip(guns.cur).lerp(gm_models.ads(guns.cur), a); pos.x *= lerpf(hip_scale, 1.0, a)
 	var bob := clampf(player.speed_xz / 6.0, 0.0, 1.4) * (1.0 if player.grounded else 0.2) * (1.0 - a * 0.85); var ph := player.step_phase; var sprint := player.sprint_blend
-	pos.x += sin(ph) * 0.012 * bob + sprint * 0.04; pos.y += -absf(cos(ph)) * 0.012 * bob - sprint * 0.05 + player.land_dip * 0.4; pos.z += guns.kick_z * (1.0 - a * 0.5)
-	var rot := Vector3(guns.kick_rot * (1.0 - a * 0.5) - sprint * 0.35, sprint * 0.55, sin(ph) * 0.01 * bob)
+	var kk: Vector2 = Vector2.ONE if toy else GunModels.KICK.get(guns.cur, Vector2.ONE)   # (how much of the shot's kick the gun's view takes: the machine gun's less, its own jolts on top)
+	pos.x += sin(ph) * 0.012 * bob + sprint * 0.04; pos.y += -absf(cos(ph)) * 0.012 * bob - sprint * 0.05 + player.land_dip * 0.4; pos.z += guns.kick_z * kk.x * (1.0 - a * 0.5)
+	var rot := Vector3(guns.kick_rot * kk.y * (1.0 - a * 0.5) - sprint * 0.35, sprint * 0.55, sin(ph) * 0.01 * bob)
 	if not toy: rot.y += float(GunModels.HIP_YAW.get(guns.cur, 0.0)) * (1.0 - a)   # (the launcher turned in a little at the hip)
 	if guns.reload_t > 0.0:
 		var c := sin((1.0 - guns.reload_t / W.reload) * PI)
@@ -258,7 +259,7 @@ func _pose_gun(dt: float) -> void:
 	if not toy and GM.has("hand_drum") and shown: gm_models.lmg_smoke(guns.cur, gun_smoke, view.transform, float(guns.wstate.lmg.smoke_t) > 0.0, float(guns.wstate.lmg.heat), dt, a)   # its smoke
 	gun_smoke.step(dt)
 	flash.visible = guns.flash_t > 0.0 and guns.ads < 0.5 and (not toy or guns.cur == "smg") and (toy or not GM.has("flash_art")); flash.position = Vector3(0, 0, -d[0] - 0.05) if toy else Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z)
-	flash_light.light_energy = ((2.2 if GM.has("flash_art") else 3.0) if not toy else (1.2 if guns.cur == "smg" else 0.0)) if guns.flash_t > 0.0 else flash_light.light_energy * exp(-dt * 30)
+	flash_light.light_energy = ((3.0 * (GM.flash_art as MuzzleFlash).light() if GM.has("flash_art") else 3.0) if not toy else (1.2 if guns.cur == "smg" else 0.0)) if guns.flash_t > 0.0 else flash_light.light_energy * exp(-dt * 30)
 	var own_muz: bool = not toy and GM.has("flash_art") and game.rm == null   # (the machine gun: its flash lights what is ahead of its muzzle, not the gun from your eye; its tracers start at its muzzle)
 	flash_light.position = view_lens.transform * (view.transform * Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z - 0.12)) if own_muz else Vector3.ZERO
 	guns.muzzle_at = cam.global_transform * (view_lens.transform * (view.transform * Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z))) if own_muz else Vector3.INF

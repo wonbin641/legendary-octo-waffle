@@ -3213,35 +3213,36 @@ func _lmg_art() -> void:
 	gmm.lmg("lmg", 0.018, 1, -1.0, dt, 0.0); var back := absf(car.position.z - LmgArt.CARRIER_BACK) < 1e-4 and (legs.transform.basis.get_euler() as Vector3).length() > 0.002
 	var swung := (legs.transform.basis.get_euler() as Vector3).length()
 	gmm.lmg("lmg", 0.05, 1, -1.0, dt, 0.0); var home := car.position.is_zero_approx()
-	var flying := case0 != null and case0.visible and case0.position.x > c_at.x + 0.02 and case0.position.y > c_at.y + 0.01
+	var flying := case0 != null and case0.visible and case0.position.y > c_at.y + 0.01 and case0.position.z > c_at.z + 0.02 and case0.position.x > c_at.x
 	for i in 60: gmm.lmg("lmg", 0.05 + i * dt, 1, -1.0, dt, 0.0)
 	var settled := (legs.transform.basis.get_euler() as Vector3).length() < 0.0005 and not (M.cases as Array).any(func(c): return (c as Node3D).visible)
 	var jolted: bool = (jolt[1] as Vector3).x > 0.003 and absf((jolt[1] as Vector3).z) > 0.0 and (jolt[0] as Vector3).z > 0.002
 	var calm: Array = gmm.lmg("lmg", 9.0, 1, -1.0, dt, 0.0); var calm_ok := (calm[1] as Vector3).length() < 0.001 and (calm[0] as Vector3).length() < 0.001
-	check("after each shot the bolt carrier and the charging handle come back %.1f cm and home by 0.05 s, the empty case flies out of the port on the right, up and away, gone by 0.6 s, the folded bipod's legs shake on their pivot and settle, and the gun jolts (up, back, rolled its own way) and is still again" % (LmgArt.CARRIER_BACK * 100.0),
+	check("after each shot the bolt carrier and the charging handle come back %.1f cm and home by 0.05 s, the empty case flies out of the port on the right, up and back over the gun (as the moving picture's), gone by 0.6 s, the folded bipod's legs shake on their pivot and settle, and the gun jolts (up, back, rolled its own way) and is still again" % (LmgArt.CARRIER_BACK * 100.0),
 		still and c_at.distance_to(LmgArt.PORT) < 0.05 and back and home and flying and settled and jolted and calm_ok, [still, c_at, back, swung, home, flying, settled, jolt, calm])
 	# a long burst: up to twelve cases in the air at once, the gun climbing, then easing back; each shot's flash its own, the first the biggest
-	var fl: MuzzleFlash = M.flash_art; var in_air := 0; var scales := []
+	var fl: MuzzleFlash = M.flash_art; var in_air := 0; var scales := []; var kinds := {}; var lights := {}
 	for i in 30:
 		var sn := 2 + i
-		gmm.lmg("lmg", 0.0, sn, -1.0, dt, 0.0); fl.show_k(1.0, true); scales.push_back(fl.star5.scale.x)
+		gmm.lmg("lmg", 0.0, sn, -1.0, dt, 0.0); fl.show_k(1.0, true); scales.push_back(fl.reach()); kinds[fl.shape()] = int(kinds.get(fl.shape(), 0)) + 1; lights[fl.shape()] = fl.light()
 		for j in 2: gmm.lmg("lmg", (j + 1) * dt, sn, -1.0, dt, 0.0)
 		in_air = maxi(in_air, (M.cases as Array).filter(func(c): return (c as Node3D).visible).size())
 	var climb: float = float(M.lm.climb)
 	for i in 90: gmm.lmg("lmg", 0.06 + i * dt, 31, -1.0, dt, 0.0)
 	var eased := float(M.lm.climb) < climb * 0.25
-	var varied: bool = scales.size() == 30 and float(scales.max()) - float(scales.min()) > 0.05 and float(scales[0]) >= float((scales.slice(1) as Array).max())
-	check("a long burst keeps up to twelve empty cases in the air (one a shot, a shot each 0.05 s), the gun climbs a little the longer it fires and eases back after; each shot's flash is drawn its own way (its size from the shot), the burst's first the biggest",
-		in_air >= 10 and in_air <= GunModels.LMG_CASES and climb > 0.01 and eased and varied, [in_air, climb, M.lm.climb, scales.slice(0, 4)])
+	var varied: bool = scales.size() == 30 and float(scales.max()) - float(scales.min()) > 0.1 and float(scales[0]) >= float((scales.slice(1) as Array).max()) and float(scales[0]) > 0.45
+	var three: bool = int(kinds.get("plume", 0)) >= 8 and int(kinds.get("ball", 0)) >= 3 and int(kinds.get("spark", 0)) >= 3 and kinds.keys().size() == 3 and float(lights.get("spark", 9.0)) < float(lights.get("ball", 0.0))
+	check("a long burst keeps up to twelve empty cases in the air (one a shot, a shot each 0.05 s), the gun climbs a little the longer it fires and eases back after; each shot's flash is its own, one of the moving picture's three: a long plume of fire reaching out a third of a metre and more (the most often), a round fireball, or a small glow (lighting the gun less), the burst's first a plume, the longest",
+		in_air >= 10 and in_air <= GunModels.LMG_CASES and climb > 0.01 and eased and varied and three, [in_air, climb, M.lm.climb, scales.slice(0, 4), kinds, lights])
 	# the flash's shape, by what is on the muzzle; none down the sights
 	var shapes := {}
 	for mz in ["none", "hider", "comp", "sup"]:
-		gmm.apply_look("lmg", {"sight": "iron", "muzzle": mz, "under": "none", "paint": "base"}); fl.show_k(0.8, true); shapes[mz] = fl.shape()
+		gmm.apply_look("lmg", {"sight": "iron", "muzzle": mz, "under": "none", "paint": "base"}); fl.show_k(0.8, true); shapes[mz] = fl.shape() if mz != "none" else ("own" if fl.shape() in ["plume", "ball", "spark"] else fl.shape())
 	fl.show_k(0.8, false); var aimed_off := not fl.visible
 	fl.show_k(0.0, true); var gone := not fl.visible
 	gmm.apply_look("lmg", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "base"})
-	check("the machine gun's own flash is shaped by its muzzle: out of its own slotted hider a five-pointed star (one point out of each slot) and a tongue of fire, out of the three-prong hider three points, out of the brake the flame thrown out sideways, out of the can a dull glow; none down the sights, none when the shot's flash is over",
-		shapes == {"none": "star5", "hider": "star3", "comp": "jets", "sup": "glow"} and aimed_off and gone, [shapes])
+	check("the machine gun's own flash is shaped by its muzzle: out of its own hider the moving picture's flames, out of the three-prong hider three points, out of the brake the flame thrown out sideways, out of the can a dull glow; none down the sights, none when the shot's flash is over",
+		shapes == {"none": "own", "hider": "star3", "comp": "jets", "sup": "glow"} and aimed_off and gone, [shapes])
 	# the smoke: off the overheated barrel as the browser game's, out of the muzzle with each shot, wisps from the muzzle and the port after a burst
 	var sm := GunSmoke.new(); holder.add_child(sm); var xf := Transform3D.IDENTITY
 	for i in 60: gmm.lmg_smoke("lmg", sm, xf, true, 1.0, dt, 0.0); sm.step(dt)
@@ -3252,42 +3253,64 @@ func _lmg_art() -> void:
 	var shot_n := sm.count("shot")
 	gmm.lmg("lmg", 0.3, 39, -1.0, dt, 0.0)
 	for i in 30: gmm.lmg_smoke("lmg", sm, xf, false, 0.2, dt, 0.0); sm.step(dt)
-	var wisps := sm.count("wisp"); var port := sm.count("port")
+	var wisps := sm.count("wisp"); var port := sm.count("port"); var cloud := sm.count("cloud")
+	var shot_big: bool = sm.p.filter(func(q): return str(q[9]) == "shot").all(func(q): return float(q[5]) >= 0.3 and float(q[1]) >= 1.1)
 	sm.step(0.0); var drawn := (sm.mesh as ArrayMesh).get_surface_count() == 1
 	sm.clear(); sm.step(dt); var empty := (sm.mesh as ArrayMesh).get_surface_count() == 0
-	check("the machine gun's smoke: off its overheated barrel a puff every 0.06 s, twenty at most at once, rising 0.05 to 0.1 m a second as the browser game's; a puff out of the muzzle with each shot; a burst over, wisps curling up from the muzzle and out of the port; drawn as one mesh, none when there is none",
-		hot_ok and hot_rise and shot_n >= 6 and wisps >= 10 and port >= 2 and drawn and empty, [hot_n, shot_n, wisps, port, drawn, empty])
-	# the reload: the drum rocked out and let fall, the next one hooked in and rocked home, the charging handle pulled and let go
+	var lens := Node3D.new(); holder.add_child(lens); var sm2 := GunSmoke.new(); lens.add_child(sm2)
+	sm2.emit(Vector3(0, 0, -1), Vector3.ZERO, 2.0, 0.1, 0.1, 0.5, "t"); var w0: Vector3 = sm2.p[0][2]
+	lens.position = Vector3(1, 0, 0); lens.rotation.y = 0.5; sm2.step(0.1); var w1: Vector3 = sm2.p[0][2]
+	var hangs := w0.is_equal_approx(Vector3(0, 0, -1)) and w1.is_equal_approx(w0) and (sm2.mesh as ArrayMesh).get_surface_count() == 1
+	check("the machine gun's smoke: off its overheated barrel a puff every 0.06 s, twenty at most at once, rising 0.05 to 0.1 m a second as the browser game's; a puff out of the muzzle with each shot, growing to a third of a metre and more and lasting a second and more, so that they gather into a cloud before the gun as it fires on (as the moving picture's); a burst over, that cloud hanging there, wisps curling up from the muzzle and out of the port; each puff kept where it was let out as you turn away; drawn as one mesh, none when there is none",
+		hot_ok and hot_rise and shot_n >= 6 and shot_big and cloud >= 1 and wisps >= 10 and port >= 2 and hangs and drawn and empty, [hot_n, shot_n, shot_big, cloud, wisps, port, hangs, drawn, empty])
+	# the reload, as the moving picture: your left hand up from out of sight to the drum, the drum rocked out and pulled away out of sight,
+	# the next one brought up, hooked in and rocked home, the hand over the top to the charging handle, pulled and let go, and away again
 	var drum: Node3D = piece.call("drum"); var hd: Node3D = M.hand_drum; var hand: Node3D = M.hands[2]; var arm: Node3D = M.hands[3]
 	var p0: Vector3 = hand.get_meta("p0"); var a0: Vector3 = arm.get_meta("p0"); var right0: Vector3 = (M.hands[0] as Node3D).position
+	var grab := LmgArt.DRUM_C + GunModels.LMG_GRAB; var away := p0 + GunModels.LMG_AWAY
+	for i in 20: gmm.lmg("lmg", 9.0, 39, -1.0, 0.1, 0.0)   # (the last burst's climb settled)
 	var st := {}
-	for k: float in [0.1, 0.2, 0.3, 0.5, 0.6, 0.66, 0.7, 0.84, 0.87, 1.0]:
-		gmm.lmg("lmg", 9.0, 39, k, dt, 0.0)
-		st[k] = [drum.visible, drum.transform, hd.visible, hd.transform, hand.position, arm.position - a0, car.position.z]
+	for k: float in [0.0, 0.07, 0.12, 0.2, 0.3, 0.42, 0.5, 0.56, 0.6, 0.66, 0.72, 0.78, 0.9, 1.0]:
+		var mv: Array = gmm.lmg("lmg", 9.0, 39, k, dt, 0.0)
+		st[k] = [drum.visible, drum.transform, hd.visible, hd.transform, hand.position, arm.position - a0, car.position.z, mv]
 	var tilt := func(x: Transform3D) -> float: return x.basis.get_euler().x
-	var pressed: bool = (st[0.1][4] as Vector3).distance_to(LmgArt.CATCH) < 0.06 and (st[0.1][1] as Transform3D).is_equal_approx(Transform3D.IDENTITY)
-	var rocked: bool = tilt.call(st[0.2][1]) > 0.2 and ((st[0.2][1] as Transform3D) * LmgArt.LUG).distance_to(LmgArt.LUG) < 1e-4
-	var carried: bool = (st[0.3][4] as Vector3).distance_to((st[0.3][1] as Transform3D) * (LmgArt.DRUM_C + GunModels.LMG_GRAB)) < 1e-4
-	var dropped: bool = not st[0.5][0] and st[0.5][2] and tilt.call(st[0.5][3]) > 0.3
-	var hooked: bool = st[0.6][2] and ((st[0.6][3] as Transform3D) * LmgArt.LUG).distance_to(LmgArt.LUG) < 0.03 and tilt.call(st[0.6][3]) > 0.3
-	var rocking: bool = st[0.66][2] and tilt.call(st[0.66][3]) > 0.0 and tilt.call(st[0.66][3]) < 0.3
-	var home_d: bool = st[0.7][0] and (st[0.7][1] as Transform3D).is_equal_approx(Transform3D.IDENTITY) and not st[0.7][2]
-	var pulled: bool = absf(float(st[0.84][6]) - LmgArt.CARRIER_BACK * smoothstep(0.8, 0.85, 0.84)) < 1e-4 and float(st[0.84][6]) > 0.05
-	var let_go: bool = absf(float(st[0.87][6])) < 1e-6
-	var done: bool = (st[1.0][4] as Vector3).is_equal_approx(p0) and (st[1.0][5] as Vector3).is_zero_approx() and st[1.0][0] and not st[1.0][2]
-	var arm_with: bool = (st[0.3][5] as Vector3).is_equal_approx(st[0.3][4] - p0)
+	var from_below: bool = (st[0.0][4] as Vector3).is_equal_approx(away) and away.y < LmgArt.DRUM_C.y - 0.2
+	var took: bool = (st[0.07][4] as Vector3).distance_to(grab) < 0.002 and (st[0.07][1] as Transform3D).is_equal_approx(Transform3D.IDENTITY)
+	var rocked: bool = tilt.call(st[0.12][1]) > 0.2 and ((st[0.12][1] as Transform3D) * LmgArt.LUG).distance_to(LmgArt.LUG) < 1e-4
+	var pulled_out: bool = st[0.2][0] and ((st[0.2][1] as Transform3D) * LmgArt.DRUM_C).y < LmgArt.DRUM_C.y - 0.1 and (st[0.2][4] as Vector3).distance_to((st[0.2][1] as Transform3D) * grab) < 1e-4
+	var gone_out: bool = not st[0.3][0] and not st[0.3][2] and (st[0.3][4] as Vector3).y < LmgArt.DRUM_C.y - 0.3
+	var brought: bool = st[0.42][2] and not st[0.42][0] and tilt.call(st[0.42][3]) > 0.3 and (st[0.42][4] as Vector3).distance_to((st[0.42][3] as Transform3D) * grab) < 1e-4
+	var hooked: bool = st[0.5][2] and ((st[0.5][3] as Transform3D) * LmgArt.LUG).distance_to(LmgArt.LUG) < 0.03 and tilt.call(st[0.5][3]) > 0.3
+	var rocking: bool = st[0.56][2] and tilt.call(st[0.56][3]) > 0.0 and tilt.call(st[0.56][3]) < 0.3
+	var home_d: bool = st[0.6][0] and (st[0.6][1] as Transform3D).is_equal_approx(Transform3D.IDENTITY) and not st[0.6][2]
+	var over_top: bool = (st[0.66][4] as Vector3).y > LmgArt.RAIL_TOP
+	var pulled: bool = absf(float(st[0.72][6]) - LmgArt.CARRIER_BACK * smoothstep(0.69, 0.75, 0.72)) < 1e-4 and float(st[0.72][6]) > 0.03 and (st[0.72][4] as Vector3).x > 0.03
+	var let_go: bool = absf(float(st[0.78][6])) < 1e-6
+	var back_down: bool = (st[0.9][4] as Vector3).y < LmgArt.RAIL_TOP and (st[0.9][4] as Vector3).x < -0.03
+	var done: bool = (st[1.0][4] as Vector3).is_equal_approx(away) and (st[1.0][5] as Vector3).is_equal_approx(away - p0) and st[1.0][0] and not st[1.0][2]
+	var arm_with: bool = ((st[0.3][5] as Vector3) + a0).is_equal_approx((st[0.3][4] as Vector3) + (GunModels.LMG_ELBOW - (st[0.3][4] as Vector3)).normalized() * 0.2)
+	var moved: bool = ((st[0.2][7] as Array)[0] as Vector3).y > 0.06 and ((st[0.42][7] as Array)[1] as Vector3).x > 0.04 and ((st[0.72][7] as Array)[0] as Vector3).z < -0.02 and ((st[1.0][7] as Array)[0] as Vector3).length() < 0.001
 	var right_stays := (M.hands[0] as Node3D).position.is_equal_approx(right0) and right0.is_equal_approx(LmgArt.GRIP) and p0.is_equal_approx(LmgArt.SUPPORT)
 	gmm.lmg("lmg", 9.0, 39, -1.0, dt, 0.0)
-	var tip_a: Vector4 = GunModels.reload_tip("lmg", 0.3); var tip_b: Vector4 = GunModels.reload_tip("lmg", 0.82)
-	var tipped := tip_a.y < -0.2 and tip_b.y > 0.2 and GunModels.reload_tip("lmg", 0.0).is_zero_approx() and GunModels.reload_tip("lmg", 1.0).is_zero_approx() and float(GunModels.HIP_YAW.get("lmg", 0.0)) > 0.3
-	check("its reload: your left hand leaves the handguard and presses the catch, rocks the drum forward out of the well about its front lug and carries it down, lets it fall and brings the next one up, hooks its front in and rocks it home, reaches over to the charging handle, pulls it back and lets it go, and goes back under the handguard, your right hand on the grip all the while; the gun is held turned in at the hip as the first picture holds it, and while you reload rolled to show the drum, then the other way for the handle",
-		pressed and rocked and carried and dropped and hooked and rocking and home_d and pulled and let_go and done and arm_with and right_stays and tipped, [pressed, rocked, carried, dropped, hooked, rocking, home_d, pulled, let_go, done, arm_with, right_stays, tip_a, tip_b])
+	var tip_a: Vector4 = GunModels.reload_tip("lmg", 0.3); var tip_b: Vector4 = GunModels.reload_tip("lmg", 0.72)
+	var tipped := tip_a.y < -0.15 and tip_b.y > 0.15 and GunModels.reload_tip("lmg", 0.0).is_zero_approx() and GunModels.reload_tip("lmg", 1.0).is_zero_approx() and float(GunModels.HIP_YAW.get("lmg", 0.0)) > 0.3
+	check("its reload, as the moving picture: your left hand comes up from out of sight to the drum and takes hold of it, rocks it forward out of the well about its front lug and pulls it down and away out of sight, brings the next one up, hooks its front in and rocks it home, goes up the side and over the top to the charging handle, pulls it back and lets it go, comes down the side and away out of sight, your forearm reaching to it from your elbow down to the left, your right hand on the grip all the while; the gun brought up and in as the drums are changed, its nose up as the next one goes in, then forward as the handle is worked; held turned in at the hip as the first picture holds it, and while you reload rolled to show the drum, then the other way for the handle",
+		from_below and took and rocked and pulled_out and gone_out and brought and hooked and rocking and home_d and over_top and pulled and let_go and back_down and done and arm_with and moved and right_stays and tipped,
+		[from_below, took, rocked, pulled_out, gone_out, brought, hooked, rocking, home_d, over_top, pulled, let_go, back_down, done, arm_with, moved, right_stays, tip_a, tip_b])
+	# your left hand as it fires: off the gun, down out of sight (as the moving picture), or on the fore grip when one is fitted
+	gmm.lmg("lmg", 9.0, 39, -1.0, dt, 0.0); var off_hand := hand.position.is_equal_approx(away) and (arm.position - a0).is_equal_approx(away - p0)
+	var hip_at: Vector3 = GunModels.hip("lmg") + Basis(Vector3.UP, float(GunModels.HIP_YAW.lmg)) * away; var unseen := hip_at.y / -hip_at.z < -1.0   # (well below the bottom of the picture)
+	gmm.apply_look("lmg", {"sight": "iron", "muzzle": "none", "under": "vgrip", "paint": "base"}); gmm.lmg("lmg", 9.0, 39, -1.0, dt, 0.0); var on_grip := hand.position.is_equal_approx(p0)
+	gmm.lmg("lmg", 9.0, 39, 0.5, dt, 0.0); gmm.lmg("lmg", 9.0, 39, 1.0, dt, 0.0); var back_on := hand.position.is_equal_approx(p0)
+	gmm.apply_look("lmg", {"sight": "iron", "muzzle": "none", "under": "none", "paint": "base"}); gmm.lmg("lmg", 9.0, 39, -1.0, dt, 0.0)
+	check("as it fires your left hand is off the machine gun, down out of sight (the moving picture holds it at the hip by its grip alone); with a fore grip on it your left hand holds that, and goes back to it after a reload",
+		off_hand and unseen and on_grip and back_on, [off_hand, hip_at, on_grip, back_on])
 	# the customisation screen: the gun at rest, whatever it was doing when the fight ended
 	gmm.lmg("lmg", 0.0, 60, 0.3, dt, 0.0); fl.show_k(1.0, true); gmm.lmg("lmg", 0.01, 61, 0.3, dt, 0.0)
 	var busy := (M.cases as Array).any(func(c): return (c as Node3D).visible) and fl.visible and not (piece.call("drum") as Node3D).transform.is_equal_approx(Transform3D.IDENTITY)
 	gmm.rest("lmg")
 	var at_rest: bool = (M.cases as Array).all(func(c): return not (c as Node3D).visible) and not fl.visible and (piece.call("drum") as Node3D).transform.is_equal_approx(Transform3D.IDENTITY) \
-		and (piece.call("drum") as Node3D).visible and not (M.hand_drum as Node3D).visible and car.position.is_zero_approx() and legs.transform.is_equal_approx(Transform3D.IDENTITY) and (M.hands[2] as Node3D).position.is_equal_approx(p0)
+		and (piece.call("drum") as Node3D).visible and not (M.hand_drum as Node3D).visible and car.position.is_zero_approx() and legs.transform.is_equal_approx(Transform3D.IDENTITY) and (M.hands[2] as Node3D).position.is_equal_approx(away)
 	var PM: Dictionary = gmm.models.pistol; gmm.pistol("pistol", 0.02, 0.3); var p_busy: bool = (PM.hand_mag as Node3D).visible
 	gmm.rest("pistol"); var p_rest: bool = not (PM.hand_mag as Node3D).visible and (PM.mag[0] as Node3D).position.is_zero_approx() and (PM.bolt_slide as Array).all(func(n): return (n as Node3D).position.is_zero_approx()) and not (PM.case as Node3D).visible
 	var GM_: Dictionary = gmm.models.gl; gmm.revolver("gl", 9.0, 2, 10, 0.5); var g_busy: bool = not (GM_.cyl[0] as Node3D).transform.is_equal_approx(GlArt.cyl_xf(float(GM_.cyl_turn), 0.0))
