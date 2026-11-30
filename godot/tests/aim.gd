@@ -55,8 +55,8 @@ func _ready() -> void:
 	get_tree().quit(1 if fails > 0 else 0)
 
 ## the health bars, as drawn: an enemy at 60 % seven metres ahead, looked at from the north, east, south and west: along its
-## bar, the colour runs from its left end to 60 % of it and the rest is dark (the old bars' colour ran from the right seen from
-## the south, and hid behind the bar's own dark from the east and the west)
+## bar, the colour runs unbroken from its left end to 60 % of it (no marks at the quarters: 1.26.5) and the rest is dark (the
+## old bars' colour ran from the right seen from the south, and hid behind the bar's own dark from the east and the west)
 func _bar_check() -> void:
 	main.command("start 1"); await _wait(0.6); main.player.invuln = 1e9; main.hold = true; main.hud.visible = false; HpBar.clear()
 	var en = main.enemies; var p: Vector3 = main.player.pos; var e = null
@@ -73,16 +73,16 @@ func _bar_check() -> void:
 		var img := get_viewport().get_texture().get_image(); var sc := Vector2(img.get_size()) / cam.get_viewport().get_visible_rect().size
 		var t: Transform3D = e.bar.pivot.global_transform; var row := []
 		var lit := 0; var dark := 0
-		for q: float in [0.06, 0.15, 0.34, 0.42, 0.54, 0.67, 0.71, 0.84, 0.93]:   # (along the inside, clear of the quarter marks)
+		for q: float in [0.06, 0.15, 0.25, 0.34, 0.42, 0.5, 0.54, 0.67, 0.75, 0.84, 0.93]:   # (along the inside, the quarters too: nothing marks them)
 			var at := cam.unproject_position(t * Vector3(-HpBar.W * 0.5 + HpBar.BX + q * (HpBar.W - 2.0 * HpBar.BX), HpBar.H * 0.5, 0)) * sc
 			var c := img.get_pixelv(Vector2i(at.round()))
 			var red := c.r > 0.5 and c.r > c.g + 0.2 and c.r > c.b + 0.15; var black := c.r + c.g + c.b < 0.45
 			row.push_back("R" if red else ("." if black else "?"))
 			if q < 0.6: lit += int(red)
 			else: dark += int(black)
-		out[d[0]] = "".join(row); ok = ok and lit == 5 and dark == 4
+		out[d[0]] = "".join(row); ok = ok and lit == 7 and dark == 4
 	main.hold = false; main.hud.visible = true
-	check("the health bars as drawn: an enemy at 60 %, looked at from the north, east, south and west, its bar coloured from the left end to 60 % and dark beyond, every way", ok, out)
+	check("the health bars as drawn: an enemy at 60 %, looked at from the north, east, south and west, its bar coloured from the left end to 60 % with no marks at the quarters, and dark beyond, every way", ok, out)
 
 ## the rifle aimed (the world zoomed to 42 degrees): two points of it fall on the screen just where a camera at the hip's angle
 ## of view, with no zoom, would put them

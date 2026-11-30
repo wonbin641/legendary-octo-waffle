@@ -1127,6 +1127,7 @@ func _ready() -> void:
 	_lmg_art()
 	_menu_links()
 	_realm_pick_sound()
+	_realm_boss_sounds()
 	_hp_bars(gm, en, pl, g, cam)
 	_corpse_shot(gm, en, pl, g, cam)
 	_lmg_sound()
@@ -3724,26 +3725,44 @@ func _pitch_of(path: String) -> Vector3:
 		if i > 0: d += (x[i] - x[i - 1]) * (x[i] - x[i - 1])
 	return Vector3(float(w[1]) / TAU * sqrt(d / maxf(e, 1e-12)), pk, x.size() / float(w[1]))
 
-## how pure a sound is: its zero crossings where it is loud, against its RMS frequency (1 for a pure tone; a noisy click strays)
-func _tonal(path: String) -> float:
-	var w := _wav(path); var x: PackedFloat32Array = w[0]; var sr := float(w[1]); var pk := 0.0
-	for v in x: pk = maxf(pk, absf(v))
-	var zc := 0; var loud := 0; var e := 0.0; var d := 0.0
-	for i in range(1, x.size()):
-		e += x[i] * x[i]; d += (x[i] - x[i - 1]) * (x[i] - x[i - 1])
-		if absf(x[i]) > pk * 0.05 or absf(x[i - 1]) > pk * 0.05:
-			loud += 1
-			if (x[i - 1] < 0.0) != (x[i] < 0.0): zc += 1
-	return (zc / 2.0 / (maxf(1.0, loud) / sr)) / (sr / TAU * sqrt(d / maxf(e, 1e-12)))
-
-# ---------------- stage 6's briefing: a pick sounds as an oriole's call (1.26.3) ----------------
+# ---------------- stage 6's briefing: a pick sounds one clear bell-like note (1.26.5; the oriole's call of 1.26.3 before) ----------------
+## how loud a sound is between two moments (s), and its pitch there from its zero crossings
+func _rms_at(x: PackedFloat32Array, sr: float, a: float, b: float) -> float:
+	var e := 0.0; var i0 := clampi(int(a * sr), 0, x.size()); var i1 := clampi(int(b * sr), 0, x.size())
+	for i in range(i0, i1): e += x[i] * x[i]
+	return sqrt(e / maxf(1.0, i1 - i0))
+func _zc_hz(x: PackedFloat32Array, sr: float, a: float, b: float) -> float:
+	var n := 0; var i0 := clampi(int(a * sr), 1, x.size()); var i1 := clampi(int(b * sr), 1, x.size())
+	for i in range(i0, i1):
+		if (x[i - 1] < 0.0) != (x[i] < 0.0): n += 1
+	return n / 2.0 / maxf(b - a, 1e-6)
 func _realm_pick_sound() -> void:
-	var names := ["rm_pick", "rm_pick__1", "rm_pick__2", "rm_pick__3"]
-	var takes: Array = names.map(func(n): return _pitch_of("res://sounds/%s.wav" % n)); var pure: Array = names.map(func(n): return _tonal("res://sounds/%s.wav" % n))
-	var click := _pitch_of("res://sounds/reload0.wav")
-	check("stage 6's briefing picks (your people, your bomb, the battle, the difficulty) sound as an oriole's call, not a gun's click: four takes of a clear, light whistle, each sitting between 1.6 and 3.2 kHz (the click far above, a noise), pure (its zero crossings as many as its pitch), short and gentle",
-		Ui.PICK_SOUND == "rm_pick" and Snd.takes("rm_pick").size() == 4 and takes.all(func(t: Vector3) -> bool: return t.x > 1600.0 and t.x < 3200.0 and t.z > 0.12 and t.z < 0.3 and t.y < 0.3)
-		and pure.all(func(r: float) -> bool: return r > 0.85 and r < 1.15) and click.x > 5000.0, [takes, pure, click])
+	var path := "res://sounds/rm_pick.wav"; var p := _pitch_of(path)
+	var w := _wav(path); var x: PackedFloat32Array = w[0]; var sr := float(w[1])
+	var f1 := _zc_hz(x, sr, 0.02, 0.12); var f2 := _zc_hz(x, sr, 0.12, 0.25); var r0 := _rms_at(x, sr, 0.0, 0.05); var r1 := _rms_at(x, sr, 0.15, 0.2)
+	var click := _pitch_of("res://sounds/reload0.wav"); var pure := p.x / maxf(f1, 1.0)
+	check("stage 6's briefing picks (your people, your bomb, the battle, the difficulty) sound one clear, bright note a little like a small bell (no more the oriole's call): one take, the same every time; a single steady pitch, G6 (1568 Hz), from start to end (the oriole's slid up and down), clear (its RMS frequency its pitch: only faint overtones beside it), ringing out (under half as loud a sixth of a second on, gone by half a second), gentle; the gun's click far above it, a noise",
+		Ui.PICK_SOUND == "rm_pick" and Snd.takes("rm_pick").size() == 1 and absf(f1 - 1568.0) < 30.0 and absf(f2 - f1) < f1 * 0.01 and pure > 0.97 and pure < 1.08
+		and p.x > 1400.0 and p.x < 1800.0 and r1 < r0 * 0.45 and p.z > 0.3 and p.z < 0.5 and p.y < 0.3 and click.x > 5000.0, [f1, f2, pure, p, r0, r1, click])
+
+# ---------------- stage 6's lords: a bell when they appear, a roar without a buzz (1.26.5) ----------------
+## how sharp a sound's edges are: the RMS frequency of its slope (a buzzing saw or a hiss of noise sits in the thousands, a few
+## pure deep notes in the hundreds)
+func _edge_hz(path: String) -> float:
+	var w := _wav(path); var x: PackedFloat32Array = w[0]; var e1 := 0.0; var e2 := 0.0
+	for i in range(2, x.size()):
+		var d1 := x[i] - x[i - 1]; var d2 := x[i] - 2.0 * x[i - 1] + x[i - 2]; e1 += d1 * d1; e2 += d2 * d2
+	return float(w[1]) / TAU * sqrt(e2 / maxf(e1, 1e-12))
+func _realm_boss_sounds() -> void:
+	var out := {}; var ok := true
+	for n: String in ["rd_boss", "rd_roar_big"]:
+		var path := "res://sounds/%s.wav" % n; var w := _wav(path); var x: PackedFloat32Array = w[0]; var sr := float(w[1]); var L := x.size() / sr
+		var head := _rms_at(x, sr, 0.0, 0.3); var tail := _rms_at(x, sr, L - 0.3, L); var edge := _edge_hz(path); var p := _pitch_of(path)
+		out[n] = [snappedf(edge, 1.0), snappedf(head, 0.001), snappedf(tail, 0.001), snappedf(p.y, 0.001), snappedf(L, 0.01)]
+		ok = ok and edge < 600.0 and tail < head * 0.3 and p.y < 0.28 and L > 1.2 and L < 3.0
+	var edge_ref := _edge_hz("res://sounds/rd_crash.wav")   # (a crash, as it should be: noise)
+	check("stage 6's lords appear to a great bell tolling once over a soft dark chord (6-A: Karnok and Baal), and roar with a deep voice swelling and sinking a step (Karnok leaping down, Baal rising, the Inquisitor coming down himself): no saw's buzz and no hiss of noise in either (the edge of their sound in the hundreds of Hz; the old ones' was in the thousands, as a crash's still is), each dying away (its last 0.3 s under a third of its first), gentle at its peak",
+		ok and edge_ref > 1500.0, [out, edge_ref])
 
 # ---------------- the health bars over heads, in every stage (scripts/hpbar.gd) ----------------
 func _hp_bars(gm: Game, en: Enemies, pl: Player, g: Guns, cam: Camera3D) -> void:
@@ -3779,10 +3798,11 @@ func _hp_bars(gm: Game, en: Enemies, pl: Player, g: Guns, cam: Camera3D) -> void
 	HpBar.face_all(get_tree(), cam, 0.3); HpBar.face_all(get_tree(), cam, 0.1); var g_mid := b.ghost
 	for i in 8: HpBar.face_all(get_tree(), cam, 0.1)
 	var g2 := b.ghost; b.set_frac(0.9); var g3 := [b.frac, b.ghost]; var sm: ShaderMaterial = b.mat
-	check("a hit leaves the part it took pale for a moment (0.35 s), then drains it away (0.9 of the bar a second); a mend shows nothing pale; the bar's shader is told each (how much is left, the pale part's end)",
+	check("a hit leaves the part it took pale for a moment (0.35 s), then drains it away (0.9 of the bar a second); a mend shows nothing pale; the bar's shader is told each (how much is left, the pale part's end) and draws no marks along it",
 		is_equal_approx(g0[0], 0.6) and is_equal_approx(g0[1], 1.0) and is_equal_approx(g1, 1.0) and g_mid < 0.97 and g_mid > 0.85 and is_equal_approx(g2, 0.6) and is_equal_approx(g3[0], 0.9) and is_equal_approx(g3[1], 0.9)
 		and is_equal_approx(float(sm.get_shader_parameter("frac")), 0.9) and is_equal_approx(float(sm.get_shader_parameter("ghost")), 0.9) and sm.shader == HpBar.bar_shader()
-		and HpBar.bar_shader().code.contains("stencil_mode write, compare_always, %d;" % MoonShadow.UNSHADOWED) and b.quad.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, [g0, g1, g_mid, g2, g3])
+		and HpBar.bar_shader().code.contains("stencil_mode write, compare_always, %d;" % MoonShadow.UNSHADOWED) and b.quad.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		and not HpBar.SHADER.contains("tick") and not HpBar.SHADER.contains("0.25"), [g0, g1, g_mid, g2, g3])   # (1.26.5: no marks at the quarters)
 	b.queue_free()
 	# the number over whoever you last hurt
 	var foes: Array = en.list.filter(func(q): return q.alive and not q.boss and q.type != "zombie")

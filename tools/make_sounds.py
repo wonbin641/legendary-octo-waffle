@@ -82,21 +82,34 @@ def brass(f, gain, d, dur):
 def ember():
     """the hellfire staff's ember: a dry spit, a crackle"""
     return [N(0.07, 'bandpass', 1500, 650, 1.2, 0.7), T('sine', 340, 170, 0.045, 0.3), N(0.012, 'highpass', 4600, 3000, 1, 0.3, 0.008)]
-def whistle(path, dur, gain, d=0.0, vib=0.0, vib_hz=26.0):
-    """a bird's whistled note: a pure tone, a breath of its octave over it as a flute's, whose pitch follows path (a list of
-    (moment from 0 to 1, Hz), eased from one to the next) with a little warble (vib, as a part of the pitch, vib_hz a second);
-    it swells in quickly and dies away softly. No noise: nothing is drawn from the random numbers"""
-    n = int(dur * SR); out = [0.0] * n; ph = 0.0; k = 0
+def SPENT(dur):
+    """what a layer of noise this long used to draw from the random numbers, drawn and dropped: a sound remade without that
+    noise leaves every later sound's noise as it was"""
+    for _ in range(int(dur * SR)): random.random()
+    return 0.0, []
+def struck(f, parts, dur, gain, d=0.0, attack=0.004):
+    """something struck (a bell, a gong, a glass): each partial (ratio to f, loudness, how long it rings: the time it takes to
+    fall to a third) a pure sine dying away on its own; a few milliseconds' swell so it does not click, no noise"""
+    n = int(dur * SR); out = [0.0] * n; w = [(2 * math.pi * f * r / SR, g, 1.0 / (tau * SR)) for r, g, tau in parts]
     for i in range(n):
-        u = i / n; t = i / SR
-        while k < len(path) - 2 and u > path[k + 1][0]: k += 1
-        (u0, f0), (u1, f1) = path[k], path[k + 1]
-        s = min(1.0, max(0.0, (u - u0) / (u1 - u0))); s = s * s * (3 - 2 * s)
-        ph += f0 * (f1 / f0) ** s * (1.0 + vib * math.sin(2 * math.pi * vib_hz * t)) / SR
-        env = min(1.0, t / 0.006) * min(1.0, (n - i) / (0.025 * SR)) * (1.0 - 0.55 * u)
-        out[i] = gain * env * (math.sin(2 * math.pi * ph) + 0.12 * math.sin(4 * math.pi * ph) + 0.03 * math.sin(6 * math.pi * ph))
+        a = min(1.0, i / (attack * SR)) * min(1.0, (n - i) / (0.03 * SR))
+        out[i] = gain * a * sum(g * math.exp(-i * k) * math.sin(wv * i) for wv, g, k in w)
     return d, out
-W = whistle
+def swell(f0, f1, dur, gain, d=0.0, rise=0.18, vib=0.012, vib_hz=4.5, harm=(1.0, 0.3, 0.1)):
+    """a deep voice rising out of the dark and sinking away: its pitch from f0 to f1, a slow tremble, a few soft overtones (no
+    buzz), swelling in over rise and dying away to the end"""
+    n = int(dur * SR); out = [0.0] * n; ph = 0.0; r = rise * SR
+    for i in range(n):
+        u = i / n; t = i / SR; ph += f0 * (f1 / f0) ** u * (1.0 + vib * math.sin(2 * math.pi * vib_hz * t)) / SR
+        env = min(1.0, i / r) * (1.0 - u) ** 1.6
+        out[i] = gain * env * sum(h * math.sin(2 * math.pi * (k + 1) * ph) for k, h in enumerate(harm))
+    return d, out
+# a great bell's partials (ratio, loudness, ring time): its hum an octave down, the prime, the fifth, the octave, its dark
+# minor tenth, the twelfth and two above, each dying at its own pace. No two of them close in the low notes, where close
+# notes would beat and grate
+GREAT_BELL = [(0.5, 0.3, 1.8), (1.0, 0.5, 1.2), (1.5, 0.2, 0.8), (2.0, 0.42, 0.9), (2.378, 0.1, 0.5), (3.0, 0.14, 0.4), (4.0, 0.08, 0.25), (5.04, 0.04, 0.15)]
+# a small bell's (a hand bell's) partials: one clear note with a faint octave and the glassy overtones of the strike
+SMALL_BELL = [(1.0, 1.0, 0.13), (0.5, 0.08, 0.16), (2.0, 0.12, 0.07), (2.76, 0.07, 0.035), (5.4, 0.03, 0.014)]
 SOUNDS = {
     # ---- stage 5, the toy room: plastic, springs, rubber bands, water. no real gunfire ----
     # foam-dart blaster: a puff of compressed air and the trigger spring; the dart bounces off with a soft 'tong'
@@ -416,8 +429,10 @@ SOUNDS = {
         + [l for i, m in enumerate((86, 89, 93, 98)) for l in ping(NOTE(m), 0.16, 0.5 + 0.08 * i, 1.6)],
     # a seal lifting: its red glass breaking, a low boom under it
     'rd_seal': lambda: [T('sine', 200, 50, 0.6, 0.6), N(0.4, 'lowpass', 1800, 140, 0.7, 0.8)] + shatter(1.4, 0.7, 0.02) + [N(0.8, 'highpass', 3000, 6000, 0.7, 0.14, 0.2)],
-    # a lord appears: a low horn, a drum, fire
-    'rd_boss': lambda: horn(NOTE(38), 0.45, 0.0, 1.2) + [T('sine', 110, 40, 0.4, 0.9, 0.05), N(0.3, 'lowpass', 900, 100, 0.7, 0.9, 0.05), N(1.2, 'bandpass', 900, 400, 0.8, 0.35, 0.2)],
+    # a lord appears (1.26.5: the owner found the old one, a buzzing horn over a roar of noise, too unpleasant): a great bell
+    # tolls once, deep and round, a soft dark chord swells under it and a drum's muffled beat, nothing harsh and no noise
+    'rd_boss': lambda: [struck(NOTE(50), GREAT_BELL, 2.4, 0.6), T('sine', 92, 52, 0.35, 0.5)] + [H('sine', NOTE(m), NOTE(m), 2.2 - 0.1 * k, g, 0.05 + 0.08 * k, 0.6, 1.1)
+                        for k, (m, g) in enumerate(((38, 0.12), (50, 0.1), (57, 0.06), (65, 0.035)))] + [SPENT(0.3), SPENT(1.2)],   # (the chord: the bell's own notes)
     # a lord down: a great boom, a long rumble, what he was made of breaking
     'rd_boss_down': lambda: [T('sine', 220, 30, 1.4, 0.9), T('triangle', 110, 30, 1.2, 0.5), N(1.8, 'lowpass', 1600, 60, 0.7, 1.2)] + shatter(1.6, 0.6, 0.2) + [N(1.6, 'highpass', 2600, 5200, 0.7, 0.2, 0.4)],
     # a missile turned back into the one who threw it: iron on iron, a bright ring
@@ -441,7 +456,11 @@ SOUNDS = {
     'rd_slam': lambda: [T('sine', 150, 35, 0.5, 0.9), N(0.5, 'lowpass', 1500, 80, 0.7, 1.2), N(0.25, 'bandpass', 900, 400, 1, 0.5, 0.02)],
     'rd_slam_big': lambda: [T('sine', 120, 28, 0.8, 1.0), N(0.8, 'lowpass', 1300, 60, 0.7, 1.3), T('sawtooth', 60, 30, 0.6, 0.3), N(0.6, 'bandpass', 700, 300, 1, 0.5, 0.05)],
     'rd_land_big': lambda: [T('sine', 140, 30, 0.7, 1.0), N(0.6, 'lowpass', 1100, 70, 0.7, 1.2), N(0.4, 'bandpass', 1500, 600, 1, 0.4, 0.05)] + [N(0.02, 'bandpass', 2400 - 200 * k, 1300, 2, 0.3, 0.12 + 0.08 * k) for k in range(5)],
-    'rd_roar_big': lambda: [H('sawtooth', 62, 98, 0.3, 0.7, 0.0, 0.08, 0.05), H('sawtooth', 98, 48, 1.3, 0.7, 0.25, 0.05, 0.7), H('sawtooth', 74, 58, 1.4, 0.4, 0.1, 0.1, 0.7), H('square', 31, 24, 1.5, 0.35, 0.05, 0.2, 0.7), N(1.4, 'bandpass', 600, 300, 1.4, 1.1, 0.15)],
+    # a lord's roar (Karnok leaping down, Baal rising, the Inquisitor coming down himself; 1.26.5: no more the buzz of saws
+    # and noise): a deep voice swelling out of the dark with a slow tremble, sinking a step, its octave under it, a heavy
+    # muffled blow
+    'rd_roar_big': lambda: [swell(NOTE(45), NOTE(43), 1.6, 0.5, 0.0, 0.18, 0.012, 4.5, (1.0, 0.45, 0.22, 0.1)), swell(NOTE(33), NOTE(31), 1.6, 0.3, 0.03, 0.24, 0.012, 4.5),
+                            T('sine', 80, 42, 0.45, 0.6), SPENT(1.4)],
     # Karnok: the chain javelin, the chains, the whirlwind, the hook, the axe, his stagger
     'rd_jav': lambda: [N(0.3, 'bandpass', 900, 2800, 1.5, 0.7)] + clank(520, 0.35, 0.02) + clank(690, 0.3, 0.09) + clank(610, 0.25, 0.16),
     'rd_chain': lambda: [l for k in range(7) for l in clank(500 + 90 * (k % 3), 0.42 - 0.04 * k, 0.05 * k)],
@@ -489,13 +508,9 @@ SOUNDS = {
     'rd_craft': lambda: clank(880, 0.6) + clank(880, 0.5, 0.32) + [T('sine', 120, 60, 0.3, 0.5), N(0.3, 'lowpass', 1200, 200, 0.7, 0.4)] + [l for k, m in enumerate((67, 71, 74, 79)) for l in ping(NOTE(m), 0.28, 0.55 + 0.08 * k, 1.4)],
     # a mythic skin's choice box opened: paper torn, a sparkle
     'rd_box': lambda: [N(0.35, 'highpass', 1500, 4000, 1, 0.5)] + [N(0.02, 'highpass', 7000 - 400 * k, 5000, 1, 0.25, 0.3 + 0.05 * k) for k in range(8)] + ping(NOTE(84), 0.3, 0.3, 1.5),
-    # ---- stage 6's briefing: a pick (your people, your bomb, the battle, the difficulty) is an oriole's call, clear, light and
-    # merry: a fluted whistle of two or three notes, '꾀-꼴', '삐-요', each take its own turn of it (the bird never says it
-    # twice the same) ----
-    'rm_pick': lambda: [W([(0, 1700), (0.45, 2750), (1, 2450)], 0.075, 0.62), W([(0, 2600), (0.5, 1950), (0.85, 1850), (1, 2150)], 0.11, 0.56, 0.09, 0.012)],
-    'rm_pick__1': lambda: [W([(0, 2100), (0.3, 2900), (1, 2700)], 0.06, 0.6), W([(0, 2450), (0.6, 1720), (1, 1920)], 0.12, 0.55, 0.08, 0.015)],
-    'rm_pick__2': lambda: [W([(0, 1900), (0.5, 2600), (1, 2500)], 0.05, 0.58), W([(0, 2700), (1, 2300)], 0.05, 0.5, 0.06), W([(0, 2250), (0.7, 1750), (1, 2000)], 0.1, 0.53, 0.12, 0.012)],
-    'rm_pick__3': lambda: [W([(0, 1600), (0.5, 2200), (1, 2900)], 0.09, 0.6), W([(0, 2800), (0.5, 2400), (1, 2600)], 0.08, 0.5, 0.1, 0.02)],
+    # ---- stage 6's briefing: a pick (your people, your bomb, the battle, the difficulty) is one clear, bright note, a little
+    # like a small bell (1.26.5: no more the oriole's call): G6 struck, ringing out in a third of a second, the same every time ----
+    'rm_pick': lambda: [struck(NOTE(91), SMALL_BELL, 0.42, 0.6)],
 }
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]

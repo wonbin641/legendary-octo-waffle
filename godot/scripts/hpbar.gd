@@ -8,7 +8,7 @@ extends Node3D
 ## - big enough to read: from CLOSE to FAR metres off the same size on the screen (as its own size NEAR metres off), farther
 ##   than that shrinking only half as fast as what it is over;
 ## - a light frame round its whole length, dark inside, so the empty part shows against a dark night or a bright day;
-## - marks at a quarter, a half and three quarters (dark on the colour, light on the empty part);
+## - no marks along it (1.26.5: the owner wanted the quarter marks gone): one plain run of colour;
 ## - the part just lost shown pale for a moment (HOLD) before it drains away, so a hit's worth can be seen;
 ## - and over the bar of whoever you last hurt (mark), for a few seconds, what is left of its health as a number.
 ## It is one quad drawn by one shader (bar_shader): one draw for a bar, its edges smooth at any size.
@@ -23,7 +23,6 @@ const PULL := 2.5        # drawn this much nearer you (at most) than whom it is 
 const TOUCH := 1.7       # on a phone all of it is drawn this much bigger (its screen is so much smaller in the hand)
 const HOLD := 0.35; const DRAIN := 0.9   # the part just lost: held this long (s), then drained this much a second
 const SHOW_NUM := 3.0                    # how long the number stays over the bar last hurt (s)
-const TICKS := [0.25, 0.5, 0.75]         # (drawn by the shader)
 const FRAME := Color(0.86, 0.88, 0.92); const TRACK := Color(0.07, 0.08, 0.11); const LOST := Color(1.0, 0.9, 0.5)
 const OURS := Color("5f9cff")            # our side's colour (stage 5's and stage 6's team fights)
 
@@ -163,8 +162,8 @@ static func face_all(tree: SceneTree, cam: Camera3D, dt: float) -> void:
 	_num.global_position = (fk[0] as Vector3) + cb.y * (_focus.height() * float(fk[1]) + 0.012 * screen_k * (fk[0] as Vector3).distance_to(cp))
 	_num.text = txt; _num.visible = true
 
-## the bar itself: the frame, the dark inside, the colour to `frac`, the pale part from there to `ghost`, the marks at the
-## quarters, and the thin bar over it (`extra`, under 0: none). Its pixels are marked as the moon's shadow passes by (as
+## the bar itself: the frame, the dark inside, the colour to `frac`, the pale part from there to `ghost`, and the thin bar
+## over it (`extra`, under 0: none). Its pixels are marked as the moon's shadow passes by (as
 ## Gfx.unlit's), and every edge inside it is smoothed over the pixel it falls in
 const SHADER := """
 shader_type spatial;
@@ -174,7 +173,6 @@ uniform vec4 fill_col : source_color = vec4(1.0, 0.32, 0.38, 1.0);
 uniform vec4 frame_col : source_color = vec4(0.86, 0.88, 0.92, 1.0);
 uniform vec4 track_col : source_color = vec4(0.07, 0.08, 0.11, 1.0);
 uniform vec4 lost_col : source_color = vec4(1.0, 0.9, 0.5, 1.0);
-uniform vec4 tick_col : source_color = vec4(0.36, 0.38, 0.44, 1.0);
 uniform vec4 extra_col : source_color = vec4(0.91, 0.96, 1.0, 1.0);
 uniform float frac = 1.0;
 uniform float ghost = 1.0;
@@ -200,11 +198,6 @@ void fragment() {
 		float a_g = cov((t - ghost) * iw / px.x);
 		vec3 lit = mix(lost_col.rgb, fill_col.rgb, a_f);
 		vec3 c = mix(track_col.rgb, lit, max(a_f, a_g));
-		// the quarter marks: at least a pixel wide, dark on the colour, light on the empty part
-		float tw = max(0.022 / px.x, 1.0);
-		float m = 0.0;
-		for (int i = 1; i <= 3; i++) m = max(m, cov(abs(t - float(i) * 0.25) * iw / px.x - tw * 0.5));
-		c = mix(c, mix(tick_col.rgb, lit * 0.3, max(a_f, a_g)), m);
 		ALBEDO = mix(frame_col.rgb, c, inside);
 	}
 }
