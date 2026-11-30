@@ -37,6 +37,7 @@ var in_stage := false             # a stage is under way (the shop and the layou
 var strip: Control; var rail: Control; var board: Control; var detail: PanelContainer; var stage_btns := {}; var rail_btns: Array = []
 var d_code: Label; var d_name: Label; var d_note: Label; var d_best: Label; var d_spec: Label; var d_spec_list: Label; var d_go: Button; var d_msg: Label
 var strip_l: Label; var strip_r: Label; var brand: Control
+var strip_links: Array[Button] = []   # the menu's top line's links (menu_links)
 var shop_ctx := 0                 # the stage whose recommended kit the shop shows first (0: none)
 var shop_list: VBoxContainer; var shop_msg: Label; var shop_head: Label; var shop_money: Label
 var lo_list: VBoxContainer; var lo_sum: Label; var lo_msg: Label
@@ -82,6 +83,37 @@ func btn(text: String, kind := "ghost", cb: Callable = Callable()) -> Button:   
 	b.add_theme_color_override("font_disabled_color", Color(STEEL, 0.6))
 	if kind == "rail": b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	if cb.is_valid(): b.pressed.connect(cb)
+	return b
+
+## the pages the menu links to: on the web the Windows version's installer, and in every build (the web, the Windows
+## and Linux versions, the Android app) the game's post on FM Korea. [label, short label, address]
+const LINK_WINDOWS := "https://wonbin641.github.io/legendary-octo-waffle/download/Yarr07-Setup.exe"
+const LINK_POST := "https://www.fmkorea.com/10589972531"
+static func menu_links(web: bool) -> Array:
+	var l: Array = []
+	if web: l.push_back(["윈도우 버전 받기", "윈도우판", LINK_WINDOWS])
+	l.push_back(["에펨코리아 글", "펨코", LINK_POST])
+	return l
+
+## a page opened from the game: in a new tab on the web, in the device's browser elsewhere
+var opener := Callable()   # (the checks put their own here, so that nothing is opened)
+func open_link(url: String) -> void:
+	last_link = url
+	if opener.is_valid(): opener.call(url); return
+	if OS.has_feature("web"): JavaScriptBridge.eval("try{window.open(%s, '_blank', 'noopener')}catch(e){}" % JSON.stringify(url))
+	else: OS.shell_open(url)
+
+## a link in the menu's top line: plain text in the line's own letters that opens its page
+func _link_btn(text: String, url: String) -> Button:
+	var b := Button.new(); b.text = text; b.flat = true; b.focus_mode = Control.FOCUS_ALL; b.set_meta("url", url)
+	b.add_theme_font_override("font", f_mono); b.add_theme_font_size_override("font_size", 12)
+	for c in ["font_color", "font_focus_color"]: b.add_theme_color_override(c, SODIUM)
+	for c in ["font_hover_color", "font_pressed_color"]: b.add_theme_color_override(c, INK)
+	var fs := StyleBoxFlat.new(); fs.draw_center = false; fs.border_color = SODIUM; fs.set_border_width_all(1); fs.content_margin_left = 6; fs.content_margin_right = 6
+	b.add_theme_stylebox_override("focus", fs)
+	for st in ["normal", "hover", "pressed"]:
+		var e := StyleBoxEmpty.new(); e.content_margin_left = 6; e.content_margin_right = 6; b.add_theme_stylebox_override(st, e)
+	b.pressed.connect(func() -> void: open_link(url))
 	return b
 
 func hbox(sep := 8) -> HBoxContainer:
@@ -193,6 +225,9 @@ func _build_menu() -> void:
 	var sh := hbox(18); strip.add_child(sh)
 	strip_l = lbl("● 7번 야드 관제", f_mono, 12, SODIUM); strip_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; strip_l.clip_text = true; strip_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; sh.add_child(strip_l)
 	strip_r = lbl("", f_mono, 12, INK); sh.add_child(strip_r)
+	strip_links.clear()
+	for k: Array in menu_links(OS.has_feature("web")):   # (the links, at the line's right end)
+		var lb := _link_btn(str(k[0]) + " ↗", str(k[2])); lb.set_meta("long", str(k[0]) + " ↗"); lb.set_meta("short", str(k[1]) + " ↗"); sh.add_child(lb); strip_links.push_back(lb)
 	rail = PanelContainer.new(); rail.add_theme_stylebox_override("panel", _box(Color(0.04, 0.055, 0.1, 0.9), LINE, 0, 0)); root.add_child(rail)
 	var rv := vbox(0); rail.add_child(rv)
 	brand = Control.new(); brand.custom_minimum_size = Vector2(0, 150); rv.add_child(brand); brand.draw.connect(_draw_brand)
@@ -241,6 +276,7 @@ func _layout_menu() -> void:
 	if strip == null: return
 	var m := _mode(); var W := size.x; var H := size.y; var top := 34.0
 	strip.position = Vector2.ZERO; strip.size = Vector2(W, top)
+	for lb: Button in strip_links: lb.text = str(lb.get_meta("long" if m == "pc" else "short"))   # (shorter on a phone)
 	var rw := 232.0 if m == "pc" else (132.0 if m == "phone" else W)
 	var small := m != "pc"
 	brand.custom_minimum_size.y = 150.0 if m == "pc" else (44.0 if m == "portrait" else 40.0)
@@ -811,6 +847,10 @@ func render_settings() -> void:
 	set_body.add_child(_head("조작법"))
 	set_body.add_child(lbl("왼쪽 방향 패드 이동 (▲ 두 번 눌러 달리기) · 화면을 밀어 조준 · 발사 · 조준 · 장전 · 근접 · 무기 · 점프" if is_touch else
 		"WASD 이동 · Shift 달리기 · Space 점프 · 마우스 조준 · 좌클릭 발사 · 우클릭 조준 · R 재장전 · V 근접 · 1-7 무기 · 휠 무기 바꾸기 · Esc 일시정지 · 상점 · F3 FPS 표시", f_body, 13, INK, true))
+	set_body.add_child(_head("링크"))
+	var lk := HFlowContainer.new(); lk.add_theme_constant_override("h_separation", 8); lk.add_theme_constant_override("v_separation", 8); set_body.add_child(lk)
+	for k: Array in menu_links(OS.has_feature("web")):
+		var url := str(k[2]); var b := btn(str(k[0]) + " ↗", "small", func() -> void: open_link(url)); b.set_meta("url", url); lk.add_child(b)
 	set_body.add_child(lbl("버그 제보: ccoo112@naver.com", f_body, 12, STEEL))
 
 # ---------- one small dialog for save, load, reset and the developer password (Dialog and SaveMail in src/08f_meta.js) ----------
@@ -874,9 +914,7 @@ func mail_now() -> Dictionary:
 
 var last_link := ""   # (the checks read which page was opened)
 func _send_mail(how: String) -> void:
-	var m := mail_now(); var links := SaveCode.mail_links(mail_in.text, m.subject, m.body); last_link = links[how]
-	if OS.has_feature("web"): JavaScriptBridge.eval("try{window.open(%s, '_blank', 'noopener')}catch(e){}" % JSON.stringify(last_link))
-	else: OS.shell_open(last_link)
+	var m := mail_now(); var links := SaveCode.mail_links(mail_in.text, m.subject, m.body); open_link(str(links[how]))
 	dlg_msg.text = "메일 앱을 엽니다 · 열리지 않으면 Gmail이나 메일 내용 복사를 써 주세요" if how == "mailto" else "Gmail 쓰기 창을 엽니다"
 
 func _copy_mail() -> void:

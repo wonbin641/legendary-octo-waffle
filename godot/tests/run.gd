@@ -1125,6 +1125,7 @@ func _ready() -> void:
 	_gl_art()
 	_pistol_art()
 	_lmg_art()
+	_menu_links()
 	_corpse_shot(gm, en, pl, g, cam)
 	_lmg_sound()
 	_toy_screen(gm, en, pl, g, pr, w, cam, lt)
@@ -3326,6 +3327,30 @@ func _lmg_art() -> void:
 	check("the customisation's paint goes onto the machine gun's own material (its receiver, dust cover and handguard; its grip, stock and drum darker)",
 		float(art.get_shader_parameter("paint_on")) > 0.5 and (art.get_shader_parameter("paint") as Color).is_equal_approx(Color(Custom.PAINTS[Custom.paint_index("gold")].c)), [art.get_shader_parameter("paint")])
 	holder.free()
+
+# ---------------- the menu's links (1.26.2) ----------------
+func _menu_links() -> void:
+	var au := Ui.new(); au.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); au.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
+	au.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); au.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf"); au.on_settings = func() -> void: pass
+	add_child(au); au._build_menu(); au._build_settings()
+	var opened := []; au.opener = func(u: String) -> void: opened.push_back(u)
+	var web: Array = Ui.menu_links(true); var app: Array = Ui.menu_links(false)
+	var lists_ok: bool = web.size() == 2 and str(web[0][2]) == Ui.LINK_WINDOWS and str(web[1][2]) == Ui.LINK_POST and app.size() == 1 and str(app[0][2]) == Ui.LINK_POST
+	var addr_ok := Ui.LINK_POST == "https://www.fmkorea.com/10589972531" and Ui.LINK_WINDOWS == "https://wonbin641.github.io/legendary-octo-waffle/download/Yarr07-Setup.exe"
+	au.show_screen("menu"); au.size = Vector2(1280, 720); au._layout_menu()
+	var top: Array = au.strip_links
+	var top_ok: bool = top.size() == 1 and str((top[0] as Button).get_meta("url")) == Ui.LINK_POST and (top[0] as Button).is_visible_in_tree() and (top[0] as Button).text.contains("에펨코리아")
+	(top[0] as Button).pressed.emit(); var pressed_ok: bool = opened == [Ui.LINK_POST] and au.last_link == Ui.LINK_POST
+	au.size = Vector2(760, 400); au._layout_menu(); var short_ok: bool = (top[0] as Button).text.contains("펨코") and not (top[0] as Button).text.contains("에펨코리아")
+	au.open_sub("settings")
+	var set_btns: Array = (au.screens.settings as Control).find_children("*", "Button", true, false).filter(func(b): return (b as Button).has_meta("url"))
+	var set_ok: bool = set_btns.size() == 1 and str((set_btns[0] as Button).get_meta("url")) == Ui.LINK_POST
+	if set_ok: (set_btns[0] as Button).pressed.emit()
+	var set_press: bool = opened.size() == 2 and str(opened[1]) == Ui.LINK_POST
+	au.close_sub()
+	check("the menu links to the game's post on FM Korea in every build (at the right end of its top line, shorter on a phone, and in the settings), and on the web to the Windows version's installer as well; pressing one opens its page",
+		lists_ok and addr_ok and top_ok and pressed_ok and short_ok and set_ok and set_press, [lists_ok, addr_ok, top_ok, pressed_ok, short_ok, set_ok, set_press, opened])
+	au.free()
 
 # ---------------- stage 2's zombie corpse shot on a touch screen (1.5.6) ----------------
 ## a zombie knocked down 30 degrees off to the side, then the game's frames for a second: the most the aim came onto the body (degrees
