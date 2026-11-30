@@ -3745,7 +3745,7 @@ func _realm_pick_sound() -> void:
 		Ui.PICK_SOUND == "rm_pick" and Snd.takes("rm_pick").size() == 1 and absf(f1 - 1568.0) < 30.0 and absf(f2 - f1) < f1 * 0.01 and pure > 0.97 and pure < 1.08
 		and p.x > 1400.0 and p.x < 1800.0 and r1 < r0 * 0.45 and p.z > 0.3 and p.z < 0.5 and p.y < 0.3 and click.x > 5000.0, [f1, f2, pure, p, r0, r1, click])
 
-# ---------------- stage 6's lords: a bell when they appear, a roar without a buzz (1.26.5) ----------------
+# ---------------- 6-A's lords appear to a bell (their name cards' cutscenes, 1.26.5) ----------------
 ## how sharp a sound's edges are: the RMS frequency of its slope (a buzzing saw or a hiss of noise sits in the thousands, a few
 ## pure deep notes in the hundreds)
 func _edge_hz(path: String) -> float:
@@ -3755,14 +3755,14 @@ func _edge_hz(path: String) -> float:
 	return float(w[1]) / TAU * sqrt(e2 / maxf(e1, 1e-12))
 func _realm_boss_sounds() -> void:
 	var out := {}; var ok := true
-	for n: String in ["rd_boss", "rd_roar_big"]:
+	for n: String in ["rd_boss"]:
 		var path := "res://sounds/%s.wav" % n; var w := _wav(path); var x: PackedFloat32Array = w[0]; var sr := float(w[1]); var L := x.size() / sr
 		var head := _rms_at(x, sr, 0.0, 0.3); var tail := _rms_at(x, sr, L - 0.3, L); var edge := _edge_hz(path); var p := _pitch_of(path)
 		out[n] = [snappedf(edge, 1.0), snappedf(head, 0.001), snappedf(tail, 0.001), snappedf(p.y, 0.001), snappedf(L, 0.01)]
 		ok = ok and edge < 600.0 and tail < head * 0.3 and p.y < 0.28 and L > 1.2 and L < 3.0
 	var edge_ref := _edge_hz("res://sounds/rd_crash.wav")   # (a crash, as it should be: noise)
-	check("stage 6's lords appear to a great bell tolling once over a soft dark chord (6-A: Karnok and Baal), and roar with a deep voice swelling and sinking a step (Karnok leaping down, Baal rising, the Inquisitor coming down himself): no saw's buzz and no hiss of noise in either (the edge of their sound in the hundreds of Hz; the old ones' was in the thousands, as a crash's still is), each dying away (its last 0.3 s under a third of its first), gentle at its peak",
-		ok and edge_ref > 1500.0, [out, edge_ref])
+	check("6-A's lords (Karnok, the middle one, and Baal, the last) appear, as their name cards' cutscenes start, to a great bell tolling once over a soft dark chord: no saw's buzz and no hiss of noise in it (the edge of its sound in the hundreds of Hz; the old one's, a buzzing horn over noise, was in the thousands, as a crash's still is), dying away (its last 0.3 s under a third of its first), gentle at its peak; both lords' waking plays it",
+		ok and edge_ref > 1500.0 and FileAccess.get_file_as_string("res://scripts/mode_raid.gd").contains('Snd.play("rd_boss"') and FileAccess.get_file_as_string("res://scripts/fiends.gd").count("mode.boss_awake(f)") == 2, [out, edge_ref])
 
 # ---------------- the health bars over heads, in every stage (scripts/hpbar.gd) ----------------
 func _hp_bars(gm: Game, en: Enemies, pl: Player, g: Guns, cam: Camera3D) -> void:
