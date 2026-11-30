@@ -222,7 +222,9 @@ func hurt(v: Fighter, dmg: float, elem: String, by: Fighter, o := {}) -> float:
 	v.hp -= left
 	if by != null and by != v:
 		by.dealt += d; gain(by, d * float(Races.GAUGE.dmg)); v.hits[by.id] = clock
-		if by.me and not o.get("dot", false): marks.push_back({"t": 0.0, "head": float(o.get("head", 1.0)) > 1.0, "dmg": d}); Snd.play("rm_head" if float(o.get("head", 1.0)) > 1.0 else "rm_hit", 0.7)
+		if by.me and not o.get("dot", false):
+			marks.push_back({"t": 0.0, "head": float(o.get("head", 1.0)) > 1.0, "dmg": d}); Snd.play("rm_head" if float(o.get("head", 1.0)) > 1.0 else "rm_hit", 0.7)
+			if v.body.has("bar"): HpBar.mark(v.body.bar, v.max_hp)   # (what is left of his health shows over his bar)
 	if not o.get("dot", false): look.struck(v, elem, o.get("at", v.feet_mid()), from, d)
 	if v.me and player != null:
 		player.since_hurt = 0.0

@@ -100,9 +100,9 @@ func _rocket_hit(p: Dictionary, e) -> void:
 	enemies.noise(c, 70)
 	player.shake = maxf(player.shake, clampf(0.7 - c.distance_to(player.pos) * 0.02, 0.0, 0.7))
 	if e != null and e.alive and hitmark.is_valid():
-		enemies.blast = true; var fell: bool = enemies.damage(e, p.dmg, c, (p.vel as Vector3).normalized(), false); enemies.blast = false   # (the rocket's own hit is a blast's too)
-		hitmark.call(fell, false)
-	enemies.splash(c, p.radius, p.splash_dmg, e)
+		enemies.blast = true; enemies.yours = true; var fell: bool = enemies.damage(e, p.dmg, c, (p.vel as Vector3).normalized(), false); enemies.blast = false   # (the rocket's own hit is a blast's too)
+		enemies.yours = false; hitmark.call(fell, false)
+	enemies.yours = e == null; enemies.splash(c, p.radius, p.splash_dmg, e); enemies.yours = false   # (the number over the one it struck, else the one nearest)
 	_crates_near(c, p.radius)
 	# the blast does not spare you either: 35-100% of 500 inside 6 m, nothing through a wall
 	var body := Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z); var pd := c.distance_to(body); var pr: float = p.radius + Player.R
@@ -117,12 +117,12 @@ func _explode(p: Dictionary) -> void:
 			for i in 18: fx.glow(c, Vector3(randf_range(-1, 1), randf_range(-0.2, 1), randf_range(-1, 1)).normalized() * randf_range(2.0, float(p.radius) * 1.6), 0.55, 0.7, 0.06, Color(0.45, 1.0, 0.75, 0.85), 0.0, 2.0)
 		Snd.play("elf_flask", 1.0, c); enemies.noise(c, 40)
 		player.shake = maxf(player.shake, clampf(0.4 - c.distance_to(player.pos) * 0.02, 0.0, 0.4))
-		enemies.splash(c, p.radius, p.dmg); _crates_near(c, p.radius); return
+		enemies.yours = true; enemies.splash(c, p.radius, p.dmg); enemies.yours = false; _crates_near(c, p.radius); return
 	if fx: fx.explode(c, true)
 	Snd.play("boom", 1.0, c); enemies.noise(c, 60)
 	if stage == Store.ST_TOY: Music.blast(c)   # (the toy room's music: the tape stretches)
 	player.shake = maxf(player.shake, clampf(0.5 - c.distance_to(player.pos) * 0.02, 0.0, 0.5))
-	enemies.splash(c, p.radius, p.dmg)
+	enemies.yours = true; enemies.splash(c, p.radius, p.dmg); enemies.yours = false
 	_crates_near(c, p.radius)
 	var d := c.distance_to(Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z))
 	if d < p.radius and stage == 1: player.hurt(p.dmg * 0.35 * (1.0 - d / p.radius), c, "body")

@@ -150,11 +150,9 @@ func _body(f: Realm.Fighter) -> void:
 	elif k == "karnok": g.scale = Vector3.ONE * (f.H / 3.6)
 	elif k == "baal": g.scale = Vector3.ONE * (f.H / 5.4)
 	g.scale *= sc
-	var bar := Node3D.new(); bar.visible = false; _root().add_child(bar)
-	var bg := MeshInstance3D.new(); bg.mesh = en._bar_mesh; bg.material_override = en._bar_bg; bg.scale = Vector3(0.84, 0.08, 1); bar.add_child(bg)
-	var fill := MeshInstance3D.new(); fill.mesh = en._bar_mesh; fill.material_override = en._bar_fill; fill.scale = Vector3(0.8, 0.05, 1); bar.add_child(fill)
-	if bool(KINDS[k].get("boss", false)) or bool(KINDS[k].get("elite", false)): bar.scale = Vector3.ONE * 1.8
-	b.bar = bar; b.fill = fill
+	var bar := HpBar.new(Enemies.BAR_RED); _root().add_child(bar)
+	if bool(KINDS[k].get("boss", false)) or bool(KINDS[k].get("elite", false)): bar.base = 1.8
+	b.bar = bar
 	f.body = b
 	g.position = f.pos; g.rotation.y = atan2(f.aim.x, f.aim.z)
 
@@ -188,13 +186,12 @@ func place(f: Realm.Fighter, dt: float) -> void:
 		(b.wing_l as Node3D).rotation = Vector3(0, 0, fl * open); (b.wing_r as Node3D).rotation = Vector3(0, 0, -fl * open)
 	if st == "eclipse" and b.has("upper"): (b.upper as Node3D).rotation.x = 0.5
 	if b.has("core"): (b.core as Node3D).visible = st == "hook_wind" or float(f.brain.get("stagger", 0.0)) > 0.0
-	var bar: Node3D = b.bar
+	var bar: HpBar = b.bar
 	var boss := bool(KINDS[kind_of(f)].get("boss", false))
 	bar.visible = f.hp < f.max_hp and not boss   # (a boss's health is on the screen's top, not over his head)
 	if bar.visible:
 		bar.position = f.pos + Vector3(0, f.H + 0.5, 0)
-		if rm.cam != null: bar.global_transform.basis = rm.cam.global_transform.basis
-		var ff := clampf(f.hp / f.max_hp, 0.0, 1.0); (b.fill as Node3D).scale.x = 0.8 * ff; (b.fill as Node3D).position.x = -0.4 * (1.0 - ff)
+		bar.set_frac(f.hp / f.max_hp)
 
 ## a demon falls: ash and embers, drawn down into a crack
 func fell(f: Realm.Fighter) -> void:

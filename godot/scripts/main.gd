@@ -139,6 +139,7 @@ func apply_settings() -> void:
 	if look_mode == "touch" and world.use_ao: world.use_ao = false; world.set_ao(false)
 	if not is_touch and str(Store.settings.gfx) != world.gfx_mode: world.gfx_set_mode(str(Store.settings.gfx))   # the 그래픽 setting
 	enemies.phone = look_mode == "touch"   # no enemy casts the moon's shadow on a phone, as there
+	HpBar.screen_k = HpBar.TOUCH if look_mode == "touch" else 1.0   # (the health bars bigger on a phone's small screen)
 	Snd.volume = float(Store.settings.vol); Music.volume = float(Store.settings.get("music", 0.7)); player.sens = float(Store.settings.sens)
 	guns.auto_fire = look_mode == "touch" and bool(Store.settings.autoFire); guns.auto_jab = look_mode == "touch"
 	guns.corpse_shot = look_mode == "touch" and bool(Store.settings.get("corpseShot", true))   # (stage 2's zombie corpse shot: Guns._corpse_shot)
@@ -850,6 +851,7 @@ func _process(delta: float) -> void:
 			view.rotation = Vector3(0, cu_ang, 0); view.position = Vector3(-hw * (0.5 + 310.0 / hud.size.x), 0.02, -dist) - bas * mid
 			cu_light.position = Vector3(-hw * (0.5 + 310.0 / hud.size.x) + 0.3, 0.5, -dist + 0.7)
 	_gun_lens()
+	HpBar.face_all(get_tree(), cam, 0.0 if state == "paused" or hold else dt)   # (the health bars turned to you, once everything has moved)
 	cut.tick_fade(dt)
 	_perf_frame(delta, (Time.get_ticks_usec() - cpu0) / 1000.0)
 

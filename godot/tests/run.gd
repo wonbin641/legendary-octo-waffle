@@ -1127,6 +1127,7 @@ func _ready() -> void:
 	_lmg_art()
 	_menu_links()
 	_realm_pick_sound()
+	_hp_bars(gm, en, pl, g, cam)
 	_corpse_shot(gm, en, pl, g, cam)
 	_lmg_sound()
 	_toy_screen(gm, en, pl, g, pr, w, cam, lt)
@@ -3743,6 +3744,111 @@ func _realm_pick_sound() -> void:
 	check("stage 6's briefing picks (your people, your bomb, the battle, the difficulty) sound as an oriole's call, not a gun's click: four takes of a clear, light whistle, each sitting between 1.6 and 3.2 kHz (the click far above, a noise), pure (its zero crossings as many as its pitch), short and gentle",
 		Ui.PICK_SOUND == "rm_pick" and Snd.takes("rm_pick").size() == 4 and takes.all(func(t: Vector3) -> bool: return t.x > 1600.0 and t.x < 3200.0 and t.z > 0.12 and t.z < 0.3 and t.y < 0.3)
 		and pure.all(func(r: float) -> bool: return r > 0.85 and r < 1.15) and click.x > 5000.0, [takes, pure, click])
+
+# ---------------- the health bars over heads, in every stage (scripts/hpbar.gd) ----------------
+func _hp_bars(gm: Game, en: Enemies, pl: Player, g: Guns, cam: Camera3D) -> void:
+	var set0: Dictionary = (Store.settings as Dictionary).duplicate(true); var k0 := HpBar.screen_k; HpBar.screen_k = 1.0
+	var cam0 := cam.global_transform; var fov0 := cam.fov; cam.fov = 74.0
+	gm.begin(1); pl.invuln = 1e9
+	var vh := float(cam.get_viewport().get_visible_rect().size.y)
+	var b := HpBar.new(Enemies.BAR_RED); en.add_child(b); b.visible = true
+	var at := Vector3(3.0, 2.3, -4.0); b.position = at
+	var ends := func() -> Array:   # where the bar's two ends fall on the screen
+		var t: Transform3D = b.pivot.global_transform
+		return [cam.unproject_position(t * Vector3(-HpBar.W * 0.5, HpBar.H * 0.5, 0)), cam.unproject_position(t * Vector3(HpBar.W * 0.5, HpBar.H * 0.5, 0))]
+	var look_from := func(yaw: float, d: float) -> void:
+		cam.global_position = at + Vector3(sin(yaw), 0.0, cos(yaw)) * d + Vector3(0, -0.5, 0); cam.look_at(at, Vector3.UP)
+		HpBar.face_all(get_tree(), cam, 0.0)
+	var sides := []; var sides_ok := true
+	for yaw: float in [0.0, PI / 2, PI, -PI / 2]:
+		look_from.call(yaw, 8.0); var e2: Array = ends.call(); var l: Vector2 = e2[0]; var r: Vector2 = e2[1]
+		sides.push_back([snappedf(l.x, 0.1), snappedf(r.x, 0.1), snappedf(r.y - l.y, 0.01)])
+		sides_ok = sides_ok and r.x - l.x > vh * 0.09 and absf(r.y - l.y) < 0.05 and b.pivot.global_basis.orthonormalized().is_equal_approx(cam.global_basis.orthonormalized())
+	check("a health bar is turned to face you as a whole, from every side: its left end on your left and level, looked at from the north, east, south or west (the old bars' colour ran from the right seen from the south, and hid behind their own dark from the east and the west)",
+		sides_ok, sides)
+	var widths := []
+	for d: float in [3.0, 8.0, 20.0, 30.0, 60.0]:
+		look_from.call(0.3, d); var e3: Array = ends.call(); widths.push_back(snappedf((e3[1] as Vector2).x - (e3[0] as Vector2).x, 0.01))
+	var w0: float = widths[1]; HpBar.screen_k = HpBar.TOUCH; look_from.call(0.3, 8.0); var e4: Array = ends.call(); var w_touch := (e4[1] as Vector2).x - (e4[0] as Vector2).x; HpBar.screen_k = 1.0
+	var p20: Vector3 = HpBar.placed(Vector3.ZERO, Vector3(0, 0, -20), 1.0)[0]; var p4: Vector3 = HpBar.placed(Vector3.ZERO, Vector3(0, 0, -4), 1.0)[0]
+	check("a health bar keeps one size on the screen from 2.5 m out to 30 m (a tenth of the screen's height long), farther shrinks only half as fast as what it is over, and on a phone is drawn 1.7 times as big; it is drawn up to 2.5 m nearer you than whom it is over, so a wall beside them does not cut it",
+		widths.slice(0, 4).all(func(x: float) -> bool: return absf(x - w0) < w0 * 0.01) and w0 > vh * 0.09 and w0 < vh * 0.13 and widths[4] > w0 * 0.7 and widths[4] < w0 * 0.8
+		and absf(w_touch - w0 * HpBar.TOUCH) < w0 * 0.02 and p20.is_equal_approx(Vector3(0, 0, -17.5)) and p4.is_equal_approx(Vector3(0, 0, -2.6)), [widths, vh, w_touch])
+	# what it shows: the colour to how much is left, the part a hit took pale for a moment, then drained
+	b.reset(1.0); b.set_frac(0.6); var g0 := [b.frac, b.ghost]; HpBar.face_all(get_tree(), cam, 0.2); var g1 := b.ghost
+	HpBar.face_all(get_tree(), cam, 0.3); HpBar.face_all(get_tree(), cam, 0.1); var g_mid := b.ghost
+	for i in 8: HpBar.face_all(get_tree(), cam, 0.1)
+	var g2 := b.ghost; b.set_frac(0.9); var g3 := [b.frac, b.ghost]; var sm: ShaderMaterial = b.mat
+	check("a hit leaves the part it took pale for a moment (0.35 s), then drains it away (0.9 of the bar a second); a mend shows nothing pale; the bar's shader is told each (how much is left, the pale part's end)",
+		is_equal_approx(g0[0], 0.6) and is_equal_approx(g0[1], 1.0) and is_equal_approx(g1, 1.0) and g_mid < 0.97 and g_mid > 0.85 and is_equal_approx(g2, 0.6) and is_equal_approx(g3[0], 0.9) and is_equal_approx(g3[1], 0.9)
+		and is_equal_approx(float(sm.get_shader_parameter("frac")), 0.9) and is_equal_approx(float(sm.get_shader_parameter("ghost")), 0.9) and sm.shader == HpBar.bar_shader()
+		and HpBar.bar_shader().code.contains("stencil_mode write, compare_always, %d;" % MoonShadow.UNSHADOWED) and b.quad.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, [g0, g1, g_mid, g2, g3])
+	b.queue_free()
+	# the number over whoever you last hurt
+	var foes: Array = en.list.filter(func(q): return q.alive and not q.boss and q.type != "zombie")
+	var e: Enemies.Foe = foes[0]; var e2b: Enemies.Foe = foes[1]; e.hp = e.max_hp; e2b.hp = e2b.max_hp
+	cam.global_position = e.pos + Vector3(0, 1.6, 6.0); cam.look_at(e.pos + Vector3(0, 1.5, 0), Vector3.UP)
+	en.yours = true; en.damage(e, 37.0, e.pos + Vector3(0, 1.0, 0), Vector3(0, 0, -1), false); en.yours = false
+	en.damage(e2b, 20.0, e2b.pos + Vector3(0, 1.0, 0), Vector3(0, 0, -1), false)   # (not yours: an ally's shot, a fire, a fall)
+	e.bar.visible = true; e.bar.set_frac(e.hp / e.max_hp); e2b.bar.visible = true; e2b.bar.set_frac(e2b.hp / e2b.max_hp)
+	HpBar.face_all(get_tree(), cam, 0.016); var n1 := HpBar.number_text(); var lab_ok: bool = HpBar._num != null and HpBar._num.visible and HpBar._num.text == n1 and HpBar._num.global_position.y > e.bar.global_position.y
+	HpBar.face_all(get_tree(), cam, 3.1); var n2 := HpBar.number_text(); var lab_gone: bool = not HpBar._num.visible
+	var big := HpBar.new(); en.add_child(big); big.visible = true; big.reset(0.5); HpBar.mark(big, 12500.0); var n3 := HpBar.number_text(); big.visible = false; var n4 := HpBar.number_text(); big.queue_free()
+	check("over the bar of whoever you last hurt, what is left of its health shows as a number (left / all, with thousands marked) for 3 seconds; nobody else's hit moves it, and a bar out of sight shows none",
+		n1 == "%d / %d" % [roundi(e.max_hp) - 37, roundi(e.max_hp)] and lab_ok and n2 == "" and lab_gone and n3 == "6,250 / 12,500" and n4 == "", [n1, n2, n3, n4, lab_ok])
+	# a blast of yours: the number over the one nearest it
+	e.hp = e.max_hp; e2b.hp = e2b.max_hp; var spot := pl.pos + Vector3(0, 0, -6.0); spot.y = Phys.ground_at(spot.x, 2.0, spot.z, 0.4)
+	e.pos = spot + Vector3(0.6, 0, 0); e2b.pos = spot + Vector3(-3.0, 0, 0); HpBar.clear()
+	en.yours = true; en.splash(spot + Vector3(0.3, 1.0, 0), 6.0, 10.0); en.yours = false
+	check("a grenade or rocket of yours that hurts several: the number shows over the one nearest the blast", HpBar._focus == e.bar and e2b.hp < e2b.max_hp and e.hp < e.max_hp, [e.hp, e2b.hp])
+	# a real shot of yours, through the gun: the one it hits shows its number
+	e.hp = e.max_hp; e.pos = spot; e.g.position = spot; e2b.pos = spot + Vector3(30.0, 0, 0); e2b.g.position = e2b.pos; HpBar.clear()
+	g.reset(Weapons.ORDER.duplicate()); pl.reset(spot.x, spot.z + 5.0, 0.0); pl.pitch = -atan2(1.62 - 1.3, 5.0); pl.update(0.0, cam, 0.0)
+	g.cur = "pistol"; g.cooldown = 0.0; g.trigger = true; g.trigger_edge = true
+	for i in 3: g.update(1.0 / 30.0); pl.update(1.0 / 30.0, cam, 0.0)
+	g.trigger = false
+	check("a shot of yours through the gun that hits: the number shows over whom it hit", HpBar._focus == e.bar and e.hp < e.max_hp and not en.yours, [e.hp, e.max_hp])
+	# every kind's bar: the new bar, in its own colour
+	var kinds := {}
+	Store.settings.toyMode = "sweep"; Store.settings.realmMode = "solo"; Store.settings.altarMode = "solo"
+	for st: int in [1, 2, 7, 4, 9, 10, 16]:
+		gm.begin(st); var q = null
+		for o in en.list:
+			if o.alive and not o.boss: q = o; break
+		kinds[st] = [q.type, (q.bar as Object).get_class() if q.bar != null else "none", q.bar is HpBar and q.bar.get_parent() != null, q.bar.color.to_html(false) if q.bar is HpBar else "", q.bar.base if q.bar is HpBar else 0.0]
+	var want := {1: "ff5260", 2: "9be88f", 7: "f2a33a", 4: "8ec8ff", 9: "ff5260", 10: "ff5260", 16: "ff5260"}
+	var kinds_ok := true
+	for st: int in want: kinds_ok = kinds_ok and bool(kinds[st][2]) and str(kinds[st][3]) == want[st]
+	gm.begin(1); var boss = null
+	for o in en.list:
+		if o.boss: boss = o
+	check("every stage's enemies wear the new bar, each kind in its own colour: people, toys, elves and demons red, zombies green, the lab's animals amber (and a little bigger), the ship's robots pale blue; a boss's half as big again",
+		kinds_ok and is_equal_approx(float(kinds[7][4]), 1.2) and boss != null and is_equal_approx(boss.bar.base, 1.6), kinds)
+	# a zombie on the ground: its bar amber, counting down to when it gets up (nothing pale: a countdown is no wound), then green again
+	gm.begin(2); var z = null
+	for o in en.list:
+		if o.alive and o.type == "zombie" and not o.boss: z = o; break
+	z.hp = z.max_hp * 0.5; z.bar.set_frac(0.5); z.bar.visible = true; HpBar.mark(z.bar, z.max_hp); en._down(z, null); var zc0: Color = z.bar.color; var zf0 := [z.bar.frac, z.bar.ghost]; var z_num := HpBar.number_text()
+	en._update_downed(z, 1.0); var zf1 := [z.bar.frac, z.bar.ghost]; en._update_downed(z, Enemies.REVIVE); var zc2: Color = z.bar.color
+	check("a zombie knocked down: its bar turns amber and counts down to when it gets back up, with nothing pale and no number (it is no health); up again, it is green and full and hidden",
+		z_num == "" and zc0 == Enemies.BAR_AMBER and is_equal_approx(zf0[0], 1.0) and is_equal_approx(zf0[1], 1.0) and is_equal_approx(zf1[0], 1.0 - 1.0 / Enemies.REVIVE) and is_equal_approx(zf1[1], zf1[0])
+		and zc2 == Enemies.BAR_GREEN and not z.bar.visible and is_equal_approx(z.bar.frac, 1.0), [zf0, zf1])
+	# the team fights: ours blue, theirs red; a fighter's shield the thin bar over it; your hit there shows the number too
+	Store.settings.toyMode = "rush"; gm.begin(9); var tm: ToyMatch = gm.tm
+	var toys_ok: bool = tm != null and tm.allies.size() > 0 and tm.allies.all(func(a): return a.bar is HpBar and a.bar.color == HpBar.OURS) and en.list.all(func(o): return o.bar is HpBar and o.bar.color == Enemies.BAR_RED)
+	Store.settings.realmMode = "sanctum"; gm.begin(10); var rm: Realm = gm.rm; rm.mode.set_phase("fight")
+	var fb := rm.all.filter(func(f): return f.body.has("bar"))
+	var realm_ok := fb.size() >= 9 and fb.all(func(f): return f.body.bar is HpBar and f.body.bar.with_extra and f.body.bar.color == (HpBar.OURS if f.team == rm.me.team else Enemies.BAR_RED))
+	var ally = null; var foe = null
+	for f in rm.all:
+		if f == rm.me or not f.body.has("bar"): continue
+		if f.team == rm.me.team and ally == null: ally = f
+		elif f.team != rm.me.team and foe == null: foe = f
+	ally.hp = ally.max_hp * 0.5; ally.shield = 50.0; rm.look._place(ally, 0.016); var ally_bar: HpBar = ally.body.bar
+	foe.inv = 0.0; HpBar.clear(); rm.hurt(foe, 5.0, "physical", rm.me, {"fixed": true}); var foe_marked: bool = HpBar._focus == foe.body.bar
+	check("stage 5's and stage 6's team fights: our side's bars blue, theirs red (stage 6's with the thin white bar of a shield over it: 50 of 125 shows 40 %); a hit of yours on one of theirs shows its number",
+		toys_ok and realm_ok and ally_bar.visible and is_equal_approx(ally_bar.frac, 0.5) and is_equal_approx(ally_bar.extra_frac, 0.4) and foe_marked, [toys_ok, fb.size(), realm_ok, ally_bar.frac, ally_bar.extra_frac, foe_marked])
+	Store.settings = set0; HpBar.screen_k = k0; cam.global_transform = cam0; cam.fov = fov0; gm.begin(1)
 
 func _lmg_sound() -> void:
 	var takes: Array = ["shot_lmg", "shot_lmg__1", "shot_lmg__2", "shot_lmg__3"].map(func(n): return _pitch_of("res://sounds/%s.wav" % n))

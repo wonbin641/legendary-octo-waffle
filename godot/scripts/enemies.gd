@@ -38,7 +38,7 @@ const VIS_R := {1: 85.0, 6: 85.0, 5: 85.0, 2: 72.0, 3: 165.0, 8: 165.0, 7: 150.0
 
 class Foe:
 	var type := "thug"; var T: Dictionary; var K: Dictionary; var kit := "pistol"
-	var g: Node3D; var leg_l: Node3D; var leg_r: Node3D; var upper: Node3D; var arm_l: Node3D; var arm_r: Node3D; var bar: Node3D; var fill: MeshInstance3D
+	var g: Node3D; var leg_l: Node3D; var leg_r: Node3D; var upper: Node3D; var arm_l: Node3D; var arm_r: Node3D; var bar: HpBar
 	var pos := Vector3.ZERO; var vel := Vector3.ZERO; var vy := 0.0; var yaw := 0.0
 	var boss := false; var name := ""; var scale := 1.0; var R := 0.35; var H := 1.8; var mass := 1.0
 	var hp := 100.0; var max_hp := 100.0; var dmg_mul := 1.0; var diff := 0.0; var speed := 3.6
@@ -105,24 +105,16 @@ var toys: ToyFoes
 var folk: Folk
 var cause := ""        # what the hit being dealt right now comes from: a gun's name ("shotgun": stage 5's water gun), or nothing
 var blast := false     # ...and whether it is a blast's (splash damage)
-var _bar_green: StandardMaterial3D
-var _bar_amber: StandardMaterial3D
+var yours := false     # ...and whether it is yours: what is left of its health then shows over its bar (HpBar.mark)
 var _meshes := {}
 var _mat: StandardMaterial3D
-var _bar_bg: StandardMaterial3D
-var _bar_fill: StandardMaterial3D
-var _bar_mesh: QuadMesh
 
 func _ready() -> void:
 	_mat = StandardMaterial3D.new(); _mat.vertex_color_use_as_albedo = true; _mat.vertex_color_is_srgb = true; _mat.roughness = 0.85
-	_bar_bg = Gfx.unlit(Color(0.05, 0.06, 0.09), false); _bar_bg.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; _bar_bg.billboard_keep_scale = true
-	_bar_fill = Gfx.unlit(Color("ff5260"), false); _bar_fill.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; _bar_fill.billboard_keep_scale = true; _bar_fill.no_depth_test = false
-	_bar_green = _bar_fill.duplicate(); _bar_green.albedo_color = Color("9be88f"); _bar_amber = _bar_fill.duplicate(); _bar_amber.albedo_color = Color("f2a33a")
 	animals = Animals.new(); animals.en = self
 	robots = Robots.new(); robots.en = self
 	toys = ToyFoes.new(); toys.en = self
 	folk = Folk.new(); folk.en = self
-	_bar_mesh = QuadMesh.new(); _bar_mesh.size = Vector2(1, 1)
 
 func _box_mesh(key: String, parts: Array) -> ArrayMesh:
 	if not _meshes.has(key): _meshes[key] = Gfx.merge_boxes(parts)
@@ -167,10 +159,14 @@ func _build(e: Foe) -> void:
 		{"o": Vector3(0, 0.95, 0), "r": 0.22, "mult": 0.9, "weak": false, "bomb": false}, {"o": Vector3(0, 0.48, 0), "r": 0.24, "mult": 0.7, "weak": false, "bomb": false}]
 	# the bomb strapped to a bomber's chest: one bullet in it and it goes off
 	if K.get("vest", false): e.parts.insert(1, {"o": Vector3(0, 1.34, 0.18), "r": 0.2, "mult": 1.0, "weak": false, "bomb": true})
-	e.bar = Node3D.new(); e.bar.visible = false; add_child(e.bar)
-	var bg := MeshInstance3D.new(); bg.mesh = _bar_mesh; bg.material_override = _bar_bg; bg.scale = Vector3(0.7, 0.07, 1); e.bar.add_child(bg)
-	e.fill = MeshInstance3D.new(); e.fill.mesh = _bar_mesh; e.fill.material_override = _bar_fill; e.fill.scale = Vector3(0.66, 0.045, 1); e.bar.add_child(e.fill)
-	if zombie: e.fill.material_override = _bar_green
+	add_bar(e, BAR_GREEN if zombie else BAR_RED)
+
+## the health bars' colours (HpBar): red, a zombie's green, an animal's amber (and a zombie's while it lies counting down)
+const BAR_RED := Color("ff5260"); const BAR_GREEN := Color("9be88f"); const BAR_AMBER := Color("f2a33a")
+
+## a health bar for it (HpBar), coloured `c`: hidden till it is hurt, then over its head, turned to face you
+func add_bar(e: Foe, c: Color, parent: Node = null) -> void:
+	e.bar = HpBar.new(c); (parent if parent != null else self).add_child(e.bar)
 
 ## the browser game's goldGunMat: e2b23c, roughness 0.22, metalness 0.9, a warm glow of 4a3300 at 0.55
 var _gold_mat: StandardMaterial3D
@@ -232,7 +228,7 @@ func spawn(type: String, x: float, z: float, opts := {}) -> Foe:
 	if type != "zombie" and e.K.has("run"): e.speed = maxf(e.speed, e.K.run * 0.9)   # melee men close the distance quickly even before they see you
 	e.g.position = e.pos; e.g.rotation = Vector3(0, e.yaw, 0); e.g.scale = Vector3.ONE * sc
 	if type == "zombie": e.upper.rotation = Vector3(0.28, 0, 0)   # a zombie stoops from the start, asleep or not (as the browser game's spawn)
-	if e.boss: e.bar.scale = Vector3.ONE * 1.6
+	if e.boss: e.bar.base = 1.6
 	if beast: animals.init(e)
 	list.push_back(e)
 	return e
@@ -307,6 +303,7 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 	if quiet:   # bleeding: no flinch, no shove
 		if e.hp <= 0.0: kill(e, false, dir); return true
 		return false
+	if yours: HpBar.mark(e.bar, e.max_hp)
 	e.flinch = 1.0
 	if e.robot: Snd.play("metal", 1.0, _at)   # (as the browser game's damage: a robot rings of metal when it is hit)
 	if not e.robot and not e.toy: e.flash_t = 0.08   # (a beast shows it only while you ride it, as there)
@@ -336,7 +333,7 @@ func _down(e: Foe, dir) -> void:
 	if dir != null: e.fall_dir = 1.0 if sin(e.yaw) * dir.x + cos(e.yaw) * dir.z > 0.0 else -1.0
 	# where the body is once it lies flat, for bullets: along the fall direction, just off the ground
 	e.down_parts = e.parts.map(func(p): return {"o": Vector3(p.o.x, maxf(0.16, p.o.y * 0.12 + 0.08), e.fall_dir * p.o.y * 0.99), "r": p.r * 1.05, "mult": 1.0, "weak": p.weak, "bomb": false})
-	e.fill.material_override = _bar_amber
+	e.bar.set_color(BAR_AMBER); e.bar.reset(); HpBar.forget(e.bar)
 	Snd.play("thud", 1.0, e.pos); Snd.play("moan", 1.0, e.pos)
 	if not down_hint and say.is_valid(): down_hint = true; say.call("쓰러진 좀비는 3초 안에 한 번 더 쏴야 사라집니다 · 안 그러면 다시 일어납니다")
 
@@ -353,12 +350,12 @@ func _update_downed(e: Foe, dt: float) -> void:
 	else:
 		e.downed = false; e.rising = false; e.hp = e.max_hp; e.dash_used = false; e.revived = true   # too late for the bonus
 		e.state = "move"; e.alert = true; e.charge_cd = 3.0
-		e.g.rotation = Vector3(0, e.yaw, 0); e.fill.material_override = _bar_green; e.bar.visible = false
+		e.g.rotation = Vector3(0, e.yaw, 0); e.bar.set_color(BAR_GREEN); e.bar.reset(); e.bar.visible = false
 		if e.boss and banner.is_valid(): banner.call(e.name + " 부활", "쓰러지면 3초 안에 한 번 더 쏘세요", 2.2)
 		return
 	# the bar above the body counts down to the moment it gets back up
 	e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + 0.7 * e.scale, e.pos.z)
-	var f := clampf(1.0 - t / REVIVE, 0.0, 1.0); e.fill.scale.x = 0.66 * f; e.fill.position.x = -0.33 * (1.0 - f)
+	e.bar.reset(1.0 - t / REVIVE)   # (a countdown, not a wound: nothing left pale)
 
 ## zombie skills. ordinary zombies dash once when down to 30% health, and that dash poisons;
 ## the boss enrages at half health (red, much faster) and every few seconds rears up and charges, which stuns you
@@ -584,6 +581,7 @@ func splash(c: Vector3, radius: float, dmg: float, skip = null) -> void:
 	_splash(c, radius, dmg, skip)
 	blast = was
 func _splash(c: Vector3, radius: float, dmg: float, skip) -> void:
+	var mine := yours; yours = false; var best: Foe = null; var bk := -1.0   # (yours: the number shows over the one nearest the blast)
 	for e in list.duplicate():
 		if e == skip: continue
 		var d := Vector3(e.pos.x - c.x, e.pos.y + 1.0 - c.y, e.pos.z - c.z).length()
@@ -592,6 +590,9 @@ func _splash(c: Vector3, radius: float, dmg: float, skip) -> void:
 		if not Phys.line_of_sight(c, mid): continue
 		var k := 1.0 - minf(1.0, d / (radius + e.R))
 		damage(e, dmg * (0.35 + 0.65 * k), mid, Vector3((e.pos.x - c.x) / maxf(d, 0.001), 0, (e.pos.z - c.z) / maxf(d, 0.001)), false)
+		if mine and e.alive and k > bk: best = e; bk = k
+	yours = mine
+	if best != null: HpBar.mark(best.bar, best.max_hp)
 
 ## a bullet in a bomber's chest bomb: it goes off there and then, and the kill is yours
 func blow_vest(e: Foe, dir: Vector3) -> void:
@@ -903,8 +904,10 @@ func update(dt: float, _time: float) -> void:
 			if absf(e.g.rotation.y - e.yaw) > 0.00001: e.g.rotation.y = e.yaw
 			if e.hp < e.max_hp:   # a soldier gone still shows its bar from half as far
 				e.bar.visible = e.g.visible and not toys.gone(e) and (not toys.camo(e) or e.dist < vis * 0.5); e.bar.position = Vector3(e.pos.x, e.pos.y + e.H + 0.4 * e.scale, e.pos.z)
-				var tf := clampf(e.hp / e.max_hp, 0.0, 1.0); e.fill.scale.x = 0.66 * tf; e.fill.position.x = -0.33 * (1.0 - tf)
-			else: e.bar.visible = false
+				e.bar.set_frac(e.hp / e.max_hp)
+			else:
+				e.bar.visible = false
+				if e.bar.frac < 1.0: e.bar.reset()   # (mended while out of sight: whole again)
 			continue
 		if e.folk:
 			folk.update(e, dt, dist, to, face_yaw)
@@ -912,7 +915,8 @@ func update(dt: float, _time: float) -> void:
 			e.g.position = e.pos; e.g.rotation.y = e.yaw
 			if e.hp < e.max_hp:
 				e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + e.H + 0.4 * e.scale, e.pos.z)
-				var ff := clampf(e.hp / e.max_hp, 0.0, 1.0); e.fill.scale.x = 0.66 * ff; e.fill.position.x = -0.33 * (1.0 - ff)
+				e.bar.set_frac(e.hp / e.max_hp)
+			elif e.bar.visible: e.bar.visible = false; e.bar.reset()   # (mended whole: the briars)
 			continue
 		if e.robot:
 			robots.update(e, dt, dist, to, face_yaw)
@@ -920,7 +924,7 @@ func update(dt: float, _time: float) -> void:
 			e.g.position = e.pos; e.g.rotation.y = e.yaw
 			if e.hp < e.max_hp:
 				e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + (e.bar_y * e.scale if e.bar_y > -90.0 else e.H + 0.4 * e.scale), e.pos.z)
-				var rf := clampf(e.hp / e.max_hp, 0.0, 1.0); e.fill.scale.x = 0.66 * rf; e.fill.position.x = -0.33 * (1.0 - rf)
+				e.bar.set_frac(e.hp / e.max_hp)
 			continue
 		if e.animal:
 			animals.update(e, dt, _time, dist, face_yaw)
@@ -928,7 +932,7 @@ func update(dt: float, _time: float) -> void:
 			e.g.position = e.pos; e.g.rotation.y = e.yaw + e.yaw_off
 			if e.hp < e.max_hp and not e.ridden:
 				e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + e.H + 0.4 * e.scale, e.pos.z)
-				var af := clampf(e.hp / e.max_hp, 0.0, 1.0); e.fill.scale.x = 0.86 * af; e.fill.position.x = -0.43 * (1.0 - af)
+				e.bar.set_frac(e.hp / e.max_hp)
 			continue
 		var zombie := e.type == "zombie"
 		if not e.alert:
@@ -950,7 +954,7 @@ func update(dt: float, _time: float) -> void:
 			e.g.position = e.pos; e.g.rotation.y = e.yaw
 			if e.hp < e.max_hp:
 				e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + e.H + 0.4 * e.scale, e.pos.z)
-				var zf := clampf(e.hp / e.max_hp, 0.0, 1.0); e.fill.scale.x = 0.66 * zf; e.fill.position.x = -0.33 * (1.0 - zf)
+				e.bar.set_frac(e.hp / e.max_hp)
 			continue
 		if e.state == "move":
 			var fd := Phys.flow_dir(e.pos.x, e.pos.z)
@@ -983,7 +987,7 @@ func update(dt: float, _time: float) -> void:
 		e.g.position = e.pos; e.g.rotation.y = e.yaw
 		if e.hp < e.max_hp:
 			e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + e.H + 0.4 * e.scale, e.pos.z)
-			var f := clampf(e.hp / e.max_hp, 0.0, 1.0); e.fill.scale.x = 0.66 * f; e.fill.position.x = -0.33 * (1.0 - f)
+			e.bar.set_frac(e.hp / e.max_hp)
 	_separate()
 	for e in list:
 		if e.alive and e.awake and not e.downed and animals.m == null and e.ghost_t <= 0.0: _keep_out(e)   # riding, the animal under you does the shoving

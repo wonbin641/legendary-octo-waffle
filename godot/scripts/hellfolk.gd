@@ -89,9 +89,7 @@ func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 	if oy != 0.0:
 		for q: Dictionary in e.parts: q.o = (q.o as Vector3) + Vector3(0, oy, 0)
 		e.muzzle.y += oy; e.eye_h += oy
-	e.bar = Node3D.new(); e.bar.visible = false; en.add_child(e.bar)
-	var bg := MeshInstance3D.new(); bg.mesh = en._bar_mesh; bg.material_override = en._bar_bg; bg.scale = Vector3(0.7, 0.07, 1); e.bar.add_child(bg)
-	e.fill = MeshInstance3D.new(); e.fill.mesh = en._bar_mesh; e.fill.material_override = en._bar_fill; e.fill.scale = Vector3(0.66, 0.045, 1); e.bar.add_child(e.fill)
+	en.add_bar(e, Enemies.BAR_RED)
 	var Pp: Dictionary = opts.get("post", {}); var fly := bool(Pp.get("fly", false)) or type == "dm_imp"
 	e.fly = fly
 	e.k = {"dm": true, "post": Vector3(float(Pp.get("x", 0.0)), float(Pp.get("y", 0.0)), float(Pp.get("z", 0.0))), "perch": bool(Pp.get("perch", false)), "fly": fly,

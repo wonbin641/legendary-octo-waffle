@@ -24,7 +24,6 @@ var hip := 1.0               # (a narrow screen: the weapon comes in from the si
 var shield_nodes: Array = []
 var _mats := {}
 var _meshes := {}
-var _blue_bar: Material = null; var _white_bar: Material = null
 var _ghosts: Array = []    # what is left a moment where someone fell: {n, t}
 
 func _root() -> Node3D:
@@ -74,14 +73,8 @@ func build(f: Realm.Fighter) -> void:
 		var wa: Vector3 = B.wing_at
 		b.wing_r = _bpart(b.upper, Vector3(wa.x, wa.y, wa.z), B.wing, m); b.wing_l = _bpart(b.upper, Vector3(-wa.x, wa.y, wa.z), B.wing_l, m)
 		b.tail = _bpart(b.upper, B.tail_at, B.tail, m)
-	var bar := Node3D.new(); bar.visible = false; _root().add_child(bar)
-	var bg := MeshInstance3D.new(); bg.mesh = en._bar_mesh; bg.material_override = en._bar_bg; bg.scale = Vector3(0.84, 0.08, 1); bar.add_child(bg)
-	if _blue_bar == null:
-		_blue_bar = (en._bar_fill as StandardMaterial3D).duplicate(); (_blue_bar as StandardMaterial3D).albedo_color = Color("5f9cff")
-		_white_bar = (en._bar_fill as StandardMaterial3D).duplicate(); (_white_bar as StandardMaterial3D).albedo_color = Color("e8f4ff")
-	var fill := MeshInstance3D.new(); fill.mesh = en._bar_mesh; fill.material_override = _blue_bar if f.team == "us" else en._bar_fill; fill.scale = Vector3(0.8, 0.05, 1); bar.add_child(fill)
-	var sh := MeshInstance3D.new(); sh.mesh = en._bar_mesh; sh.material_override = _white_bar; sh.scale = Vector3(0.0, 0.03, 1); sh.position = Vector3(0, 0.07, 0); bar.add_child(sh)
-	b.bar = bar; b.fill = fill; b.sh = sh
+	var bar := HpBar.new(HpBar.OURS if f.team == "us" else Enemies.BAR_RED, true); _root().add_child(bar)   # (ours blue, theirs red; the thin white bar over it his shield)
+	b.bar = bar
 	f.body = b
 
 ## a part of a body: a pivot, and its mesh on it
@@ -130,12 +123,11 @@ func _place(f: Realm.Fighter, dt: float) -> void:
 		(b.wing_r as Node3D).rotation = Vector3(0.0, 0.5 - fl, 0.15 + fl * 0.4); (b.wing_l as Node3D).rotation = Vector3(0.0, -0.5 + fl, -0.15 - fl * 0.4)
 		(b.tail as Node3D).rotation = Vector3(0.1 * sin(rm.clock * 1.3 + float(b.ph)), 0.3 * sin(rm.clock * 1.7 + float(b.ph)), 0.0)
 	# the bar over his head: when he is hurt, shielded or marked
-	var bar: Node3D = b.bar
+	var bar: HpBar = b.bar
 	bar.visible = f.hp < f.max_hp - 0.5 or f.shield > 0.5 or f.over > 0.5 or f.mark_t > 0.0 or f.carrying
 	if bar.visible:
 		bar.position = f.pos + Vector3(0, f.H + 0.32, 0)
-		var q := clampf(f.hp / f.max_hp, 0.0, 1.0); (b.fill as Node3D).scale.x = 0.8 * q; (b.fill as Node3D).position.x = -0.4 * (1.0 - q)
-		var s := clampf((f.shield + f.over) / 125.0, 0.0, 1.0); (b.sh as Node3D).scale.x = 0.8 * s; (b.sh as Node3D).position.x = -0.4 * (1.0 - s)
+		bar.set_frac(f.hp / f.max_hp); bar.set_extra((f.shield + f.over) / 125.0)
 
 # ---------------- your own hands ----------------
 func _view() -> void:

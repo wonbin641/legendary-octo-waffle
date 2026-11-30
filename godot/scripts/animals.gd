@@ -302,9 +302,7 @@ func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 	_bar(e)
 
 func _bar(e: Enemies.Foe) -> void:   # the health bar above it
-	e.bar = Node3D.new(); e.bar.visible = false; en.add_child(e.bar)
-	var bg := MeshInstance3D.new(); bg.mesh = en._bar_mesh; bg.material_override = en._bar_bg; bg.scale = Vector3(0.9, 0.08, 1); e.bar.add_child(bg)
-	e.fill = MeshInstance3D.new(); e.fill.mesh = en._bar_mesh; e.fill.material_override = en._bar_amber; e.fill.scale = Vector3(0.86, 0.05, 1); e.bar.add_child(e.fill)
+	en.add_bar(e, Enemies.BAR_AMBER); e.bar.base = 1.2   # (a beast's a little bigger, as it always was)
 
 func init(e: Enemies.Foe) -> void:
 	e.angry = false; e.state = "wander"; e.state_t = rnd(2, 6); e.home = Vector2(e.pos.x, e.pos.z); e.wx = e.pos.x; e.wz = e.pos.z
@@ -473,7 +471,7 @@ func king_roar(e: Enemies.Foe) -> void:
 		if not o.alive or not o.animal or o.kong or o.caged or o.release_t > 0.0 or o.type == "tiger": continue
 		if Vector2(o.pos.x - e.pos.x, o.pos.z - e.pos.z).length() > 32.0: continue
 		o.hp = minf(o.max_hp, o.hp + o.max_hp * 0.35)
-		if o.hp >= o.max_hp: o.bar.visible = false
+		if o.hp >= o.max_hp: o.bar.visible = false; o.bar.reset()
 		o.buff = minf(1.5, o.buff + 0.1)
 		if o != e and not o.ridden:
 			o.kneel_t = 1.2; o.bs = ""; o.windup = 0.0; o.airborne = false; _rest(o)

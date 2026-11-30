@@ -49,9 +49,40 @@ func _ready() -> void:
 		main.guns.ads_held = false; await _wait(0.4)
 	check("aimed all the way, no gun hides what you aim at: the middle of the screen looks the same with the gun as without it, for every gun of stage 1",
 		covered.values().all(func(v): return v <= 0.01), covered)
+	main.guns.ads_held = false; await _bar_check()
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
+
+## the health bars, as drawn: an enemy at 60 % seven metres ahead, looked at from the north, east, south and west: along its
+## bar, the colour runs from its left end to 60 % of it and the rest is dark (the old bars' colour ran from the right seen from
+## the south, and hid behind the bar's own dark from the east and the west)
+func _bar_check() -> void:
+	main.command("start 1"); await _wait(0.6); main.player.invuln = 1e9; main.hold = true; main.hud.visible = false; HpBar.clear()
+	var en = main.enemies; var p: Vector3 = main.player.pos; var e = null
+	for q in en.list:
+		if q.alive and not q.boss and e == null: e = q
+		elif q.alive: q.pos += Vector3(400, 0, 400); q.g.position = q.pos; q.bar.visible = false
+	var cam: Camera3D = main.cam; var out := {}; var ok := true
+	for d: Array in [["north", 0.0], ["east", -PI / 2], ["south", PI], ["west", PI / 2]]:
+		var yaw: float = d[1]; var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
+		e.pos = p + fwd * 7.0; e.pos.y = Phys.ground_at(e.pos.x, 2.0, e.pos.z, 0.4); e.g.position = e.pos; e.g.visible = true
+		e.hp = e.max_hp * 0.6; e.bar.visible = true; e.bar.position = e.pos + Vector3(0, e.H + 0.4 * e.scale, 0); e.bar.reset(0.6)
+		main.player.yaw = yaw; main.player.pitch = 0.0; main.player.update(0.0, cam, 0.0)
+		await _frames(4)
+		var img := get_viewport().get_texture().get_image(); var sc := Vector2(img.get_size()) / cam.get_viewport().get_visible_rect().size
+		var t: Transform3D = e.bar.pivot.global_transform; var row := []
+		var lit := 0; var dark := 0
+		for q: float in [0.06, 0.15, 0.34, 0.42, 0.54, 0.67, 0.71, 0.84, 0.93]:   # (along the inside, clear of the quarter marks)
+			var at := cam.unproject_position(t * Vector3(-HpBar.W * 0.5 + HpBar.BX + q * (HpBar.W - 2.0 * HpBar.BX), HpBar.H * 0.5, 0)) * sc
+			var c := img.get_pixelv(Vector2i(at.round()))
+			var red := c.r > 0.5 and c.r > c.g + 0.2 and c.r > c.b + 0.15; var black := c.r + c.g + c.b < 0.45
+			row.push_back("R" if red else ("." if black else "?"))
+			if q < 0.6: lit += int(red)
+			else: dark += int(black)
+		out[d[0]] = "".join(row); ok = ok and lit == 5 and dark == 4
+	main.hold = false; main.hud.visible = true
+	check("the health bars as drawn: an enemy at 60 %, looked at from the north, east, south and west, its bar coloured from the left end to 60 % and dark beyond, every way", ok, out)
 
 ## the rifle aimed (the world zoomed to 42 degrees): two points of it fall on the screen just where a camera at the hip's angle
 ## of view, with no zoom, would put them

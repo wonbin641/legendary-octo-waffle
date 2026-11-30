@@ -145,9 +145,7 @@ func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 			e.arm_r = _node(e.upper, Vector3(0.32, 0.56, 0), [[0.13, 0.5, 0.14, 0, -0.24, 0, cb], [0.14, 0.14, 0.16, 0, -0.52, 0.02, "f4d35e"], [0.07, 0.34, 0.1, 0, -0.72, 0.03, "8d99ae"]], "tb_gun" + cb)
 			e.parts = [_hpart(Vector3(0, 1.6, 0), 0.17, 1.0, true), _hpart(Vector3(0, 1.15, 0), 0.32), _hpart(Vector3(0, 0.75, 0), 0.24, 0.9), _hpart(Vector3(0, 0.38, 0), 0.24, 0.7)]; e.muzzle = Vector3(0.22, 1.3, 0.8); e.k.tint = cb
 	en.bake_far(e, e.k.mat if type == "soldier" else en._mat)   # (far off it is drawn as the one mesh: see lod)
-	e.bar = Node3D.new(); e.bar.visible = false; en.add_child(e.bar)
-	var bg := MeshInstance3D.new(); bg.mesh = en._bar_mesh; bg.material_override = en._bar_bg; bg.scale = Vector3(0.7, 0.07, 1); e.bar.add_child(bg)
-	e.fill = MeshInstance3D.new(); e.fill.mesh = en._bar_mesh; e.fill.material_override = en._bar_fill; e.fill.scale = Vector3(0.66, 0.045, 1); e.bar.add_child(e.fill)
+	en.add_bar(e, Enemies.BAR_RED)
 
 ## a hundred toys about the room, each kind where it fights best. the same every time
 func populate(put: Callable, SR: World.Rng) -> void:
@@ -458,7 +456,7 @@ func rc_burst(e: Enemies.Foe) -> void:
 func _brick(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
 	var k := e.k; var T := e.T
 	# a quiet moment (nobody has hit it for 4 s and it cannot see you) snaps its bricks back on
-	if float(k.quiet) > 5.0 and not e.los and e.hp < e.max_hp: e.hp = e.max_hp; k.shed = 0; e.bar.visible = false; Snd.play("toy_click", 1.0, e.pos); brk.dress(e)
+	if float(k.quiet) > 5.0 and not e.los and e.hp < e.max_hp: e.hp = e.max_hp; k.shed = 0; e.bar.visible = false; e.bar.reset(); Snd.play("toy_click", 1.0, e.pos); brk.dress(e)
 	# a shed brick underfoot goes back on at once
 	if e.hp < e.max_hp:
 		for i in range(bricks.size() - 1, -1, -1):

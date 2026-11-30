@@ -102,9 +102,7 @@ func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 	e.arm_l = en._part(e.upper, Vector3(-0.27, 0.6, 0), "fk_al" + type, left); e.arm_r = en._part(e.upper, Vector3(0.27, 0.6, 0), "fk_ar" + type, right)
 	e.parts = [_hpart(Vector3(0, 1.72, 0.01), 0.15, 1.0, true), _hpart(Vector3(0, 1.3, 0), 0.3), _hpart(Vector3(0, 0.95, 0), 0.22, 0.9), _hpart(Vector3(0, 0.48, 0), 0.24, 0.7)]
 	e.muzzle = Vector3(0.27, 1.38, 0.75); e.eye_h = 1.65
-	e.bar = Node3D.new(); e.bar.visible = false; en.add_child(e.bar)
-	var bg := MeshInstance3D.new(); bg.mesh = en._bar_mesh; bg.material_override = en._bar_bg; bg.scale = Vector3(0.7, 0.07, 1); e.bar.add_child(bg)
-	e.fill = MeshInstance3D.new(); e.fill.mesh = en._bar_mesh; e.fill.material_override = en._bar_fill; e.fill.scale = Vector3(0.66, 0.045, 1); e.bar.add_child(e.fill)
+	en.add_bar(e, Enemies.BAR_RED)
 	var P: Dictionary = opts.get("post", {})
 	e.k = {"post": Vector3(float(P.get("x", 0.0)), float(P.get("y", 0.0)), float(P.get("z", 0.0))), "perch": bool(P.get("perch", false)), "cd": randf_range(0.6, 1.6), "burst": 0, "burst_t": 0.0,
 		"side": 1.0 if randf() < 0.5 else -1.0, "side_t": randf_range(1.0, 2.5), "trick": randf_range(2.0, 5.0), "aim": 0.0, "blink": randf_range(3.0, 6.0), "strike": 0.0, "hit": false,

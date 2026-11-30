@@ -73,7 +73,6 @@ var score := {"us": 0, "them": 0}
 var nodes := {}
 var adj := {}
 var lost_t := -1.0             # the match is over: the result in this long
-var _blue_bar: StandardMaterial3D
 var _ally_gun: StandardMaterial3D
 var _plan_t := 0.0
 
@@ -181,8 +180,7 @@ func add_unit(team: String, type: String, at: Vector3, opts := {}) -> Enemies.Fo
 	e.alert = true; e.awake = true; e.react = 0.4; e.pos.y = at.y; e.g.position = e.pos
 	if team == "us":
 		en.list.erase(e); allies.push_back(e); e.hp = ALLY_HP; e.max_hp = ALLY_HP; e.speed = 3.6 * randf_range(0.95, 1.05)
-		if _blue_bar == null: _blue_bar = (en._bar_fill as StandardMaterial3D).duplicate(); _blue_bar.albedo_color = Color("5f9cff")
-		e.fill.material_override = _blue_bar
+		e.bar.set_color(HpBar.OURS)
 	mode.on_respawn(e, team)
 	return e
 
@@ -333,7 +331,7 @@ func place(u: Enemies.Foe) -> void:
 	if absf(u.g.rotation.y - u.yaw) > 0.00001: u.g.rotation.y = u.yaw
 	if u.hp < u.max_hp and u.g.visible and not bool(u.k.get("gone", false)):
 		u.bar.visible = true; u.bar.position = Vector3(u.pos.x, u.pos.y + u.H + 0.4 * u.scale, u.pos.z)
-		var f := clampf(u.hp / u.max_hp, 0.0, 1.0); u.fill.scale.x = 0.66 * f; u.fill.position.x = -0.33 * (1.0 - f)
+		u.bar.set_frac(u.hp / u.max_hp)
 	else: u.bar.visible = false
 
 # ---------------- hits ----------------

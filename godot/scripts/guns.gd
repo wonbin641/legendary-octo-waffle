@@ -200,7 +200,7 @@ func _melee_strike() -> void:
 	if best.has("crate"): world.damage_crate(best.crate, 60, hit); Snd.play("toy_ruler" if toy else "melee", 1.0, hit); Snd.buzz(20); return
 	var e = best.e; var killed := false
 	if best.bomb and e.alive: enemies.blow_vest(e, best.d); killed = true
-	else: enemies.cause = "ruler" if toy else ""; killed = enemies.damage(e, Weapons.MELEE_DMG * (2.0 if best.weak else float(best.mult)), hit, best.d, best.weak); enemies.cause = ""
+	else: enemies.cause = "ruler" if toy else ""; enemies.yours = true; killed = enemies.damage(e, Weapons.MELEE_DMG * (2.0 if best.weak else float(best.mult)), hit, best.d, best.weak); enemies.cause = ""; enemies.yours = false
 	if e.alive and not e.boss: e.vel.x += best.d.x * 4.0; e.vel.z += best.d.z * 4.0   # and a shove
 	_say(hitmark, [killed, best.weak]); Snd.play("melee_metal" if e.robot else "melee", 1.0, hit); player.shake = maxf(player.shake, 0.12); Snd.buzz(30)
 
@@ -264,9 +264,9 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 				dmg *= amp
 				if eh.get("bomb", false) and eh.enemy.alive: enemies.blow_vest(eh.enemy, d); killed = true
 				else:
-					enemies.cause = cur if toy else ""   # (stage 5: what the toy in hand leaves on what it hits)
+					enemies.cause = cur if toy else ""; enemies.yours = true   # (stage 5: what the toy in hand leaves on what it hits)
 					if enemies.damage(eh.enemy, dmg, at, d, eh.weak): killed = true
-					enemies.cause = ""
+					enemies.cause = ""; enemies.yours = false
 				if (W.get("flame", false) or amp > 1.0) and eh.enemy.alive: enemies.ignite(eh.enemy)   # and sets it alight: it burns on for a while
 				hit_any = true
 				if eh.weak: head = true
