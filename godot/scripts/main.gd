@@ -1016,6 +1016,15 @@ func command(line: String) -> Dictionary:
 		"foe":   # the enemy at this place in the list: where it stands, which way it faces, what it is (for pictures beside the browser game's)
 			var e = enemies.list[int(a[1])] if int(a[1]) < enemies.list.size() else null
 			return {} if e == null else {"pos": [e.pos.x, e.pos.y, e.pos.z], "yaw": e.yaw, "type": e.type, "kit": e.kit, "boss": e.boss, "H": e.H, "R": e.R}
+		"wound":   # pictures and browser checks of the health bars: every living enemy within 20 m down to this share of its health, the nearest as if you had hit it (its number over its bar)
+			var share := float(a[1]) if a.size() > 1 else 0.5; var near = null; var nd := INF; var n := 0
+			for e in enemies.list:
+				var d: float = (e.pos as Vector3).distance_to(player.pos)
+				if not e.alive or d > 20.0: continue
+				e.hp = e.max_hp * share; n += 1
+				if d < nd: nd = d; near = e
+			if near != null: HpBar.mark(near.bar, near.max_hp)
+			return {"wounded": n}
 		"hudoff":   # pictures without the HUD (and without the gun in hand, unless "hudoff gun")
 			hud.visible = false; view.visible = a.size() > 1 and a[1] == "gun"; touch_ui.visible = false
 		"where":   # where the living ones of a kind are
