@@ -1126,6 +1126,7 @@ func _ready() -> void:
 	_pistol_art()
 	_lmg_art()
 	_menu_links()
+	_realm_pick_sound()
 	_corpse_shot(gm, en, pl, g, cam)
 	_lmg_sound()
 	_toy_screen(gm, en, pl, g, pr, w, cam, lt)
@@ -3721,6 +3722,27 @@ func _pitch_of(path: String) -> Vector3:
 		e += x[i] * x[i]; pk = maxf(pk, absf(x[i]))
 		if i > 0: d += (x[i] - x[i - 1]) * (x[i] - x[i - 1])
 	return Vector3(float(w[1]) / TAU * sqrt(d / maxf(e, 1e-12)), pk, x.size() / float(w[1]))
+
+## how pure a sound is: its zero crossings where it is loud, against its RMS frequency (1 for a pure tone; a noisy click strays)
+func _tonal(path: String) -> float:
+	var w := _wav(path); var x: PackedFloat32Array = w[0]; var sr := float(w[1]); var pk := 0.0
+	for v in x: pk = maxf(pk, absf(v))
+	var zc := 0; var loud := 0; var e := 0.0; var d := 0.0
+	for i in range(1, x.size()):
+		e += x[i] * x[i]; d += (x[i] - x[i - 1]) * (x[i] - x[i - 1])
+		if absf(x[i]) > pk * 0.05 or absf(x[i - 1]) > pk * 0.05:
+			loud += 1
+			if (x[i - 1] < 0.0) != (x[i] < 0.0): zc += 1
+	return (zc / 2.0 / (maxf(1.0, loud) / sr)) / (sr / TAU * sqrt(d / maxf(e, 1e-12)))
+
+# ---------------- stage 6's briefing: a pick sounds as an oriole's call (1.26.3) ----------------
+func _realm_pick_sound() -> void:
+	var names := ["rm_pick", "rm_pick__1", "rm_pick__2", "rm_pick__3"]
+	var takes: Array = names.map(func(n): return _pitch_of("res://sounds/%s.wav" % n)); var pure: Array = names.map(func(n): return _tonal("res://sounds/%s.wav" % n))
+	var click := _pitch_of("res://sounds/reload0.wav")
+	check("stage 6's briefing picks (your people, your bomb, the battle, the difficulty) sound as an oriole's call, not a gun's click: four takes of a clear, light whistle, each sitting between 1.6 and 3.2 kHz (the click far above, a noise), pure (its zero crossings as many as its pitch), short and gentle",
+		Ui.PICK_SOUND == "rm_pick" and Snd.takes("rm_pick").size() == 4 and takes.all(func(t: Vector3) -> bool: return t.x > 1600.0 and t.x < 3200.0 and t.z > 0.12 and t.z < 0.3 and t.y < 0.3)
+		and pure.all(func(r: float) -> bool: return r > 0.85 and r < 1.15) and click.x > 5000.0, [takes, pure, click])
 
 func _lmg_sound() -> void:
 	var takes: Array = ["shot_lmg", "shot_lmg__1", "shot_lmg__2", "shot_lmg__3"].map(func(n): return _pitch_of("res://sounds/%s.wav" % n))

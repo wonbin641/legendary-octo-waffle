@@ -82,6 +82,21 @@ def brass(f, gain, d, dur):
 def ember():
     """the hellfire staff's ember: a dry spit, a crackle"""
     return [N(0.07, 'bandpass', 1500, 650, 1.2, 0.7), T('sine', 340, 170, 0.045, 0.3), N(0.012, 'highpass', 4600, 3000, 1, 0.3, 0.008)]
+def whistle(path, dur, gain, d=0.0, vib=0.0, vib_hz=26.0):
+    """a bird's whistled note: a pure tone, a breath of its octave over it as a flute's, whose pitch follows path (a list of
+    (moment from 0 to 1, Hz), eased from one to the next) with a little warble (vib, as a part of the pitch, vib_hz a second);
+    it swells in quickly and dies away softly. No noise: nothing is drawn from the random numbers"""
+    n = int(dur * SR); out = [0.0] * n; ph = 0.0; k = 0
+    for i in range(n):
+        u = i / n; t = i / SR
+        while k < len(path) - 2 and u > path[k + 1][0]: k += 1
+        (u0, f0), (u1, f1) = path[k], path[k + 1]
+        s = min(1.0, max(0.0, (u - u0) / (u1 - u0))); s = s * s * (3 - 2 * s)
+        ph += f0 * (f1 / f0) ** s * (1.0 + vib * math.sin(2 * math.pi * vib_hz * t)) / SR
+        env = min(1.0, t / 0.006) * min(1.0, (n - i) / (0.025 * SR)) * (1.0 - 0.55 * u)
+        out[i] = gain * env * (math.sin(2 * math.pi * ph) + 0.12 * math.sin(4 * math.pi * ph) + 0.03 * math.sin(6 * math.pi * ph))
+    return d, out
+W = whistle
 SOUNDS = {
     # ---- stage 5, the toy room: plastic, springs, rubber bands, water. no real gunfire ----
     # foam-dart blaster: a puff of compressed air and the trigger spring; the dart bounces off with a soft 'tong'
@@ -474,6 +489,13 @@ SOUNDS = {
     'rd_craft': lambda: clank(880, 0.6) + clank(880, 0.5, 0.32) + [T('sine', 120, 60, 0.3, 0.5), N(0.3, 'lowpass', 1200, 200, 0.7, 0.4)] + [l for k, m in enumerate((67, 71, 74, 79)) for l in ping(NOTE(m), 0.28, 0.55 + 0.08 * k, 1.4)],
     # a mythic skin's choice box opened: paper torn, a sparkle
     'rd_box': lambda: [N(0.35, 'highpass', 1500, 4000, 1, 0.5)] + [N(0.02, 'highpass', 7000 - 400 * k, 5000, 1, 0.25, 0.3 + 0.05 * k) for k in range(8)] + ping(NOTE(84), 0.3, 0.3, 1.5),
+    # ---- stage 6's briefing: a pick (your people, your bomb, the battle, the difficulty) is an oriole's call, clear, light and
+    # merry: a fluted whistle of two or three notes, '꾀-꼴', '삐-요', each take its own turn of it (the bird never says it
+    # twice the same) ----
+    'rm_pick': lambda: [W([(0, 1700), (0.45, 2750), (1, 2450)], 0.075, 0.62), W([(0, 2600), (0.5, 1950), (0.85, 1850), (1, 2150)], 0.11, 0.56, 0.09, 0.012)],
+    'rm_pick__1': lambda: [W([(0, 2100), (0.3, 2900), (1, 2700)], 0.06, 0.6), W([(0, 2450), (0.6, 1720), (1, 1920)], 0.12, 0.55, 0.08, 0.015)],
+    'rm_pick__2': lambda: [W([(0, 1900), (0.5, 2600), (1, 2500)], 0.05, 0.58), W([(0, 2700), (1, 2300)], 0.05, 0.5, 0.06), W([(0, 2250), (0.7, 1750), (1, 2000)], 0.1, 0.53, 0.12, 0.012)],
+    'rm_pick__3': lambda: [W([(0, 1600), (0.5, 2200), (1, 2900)], 0.09, 0.6), W([(0, 2800), (0.5, 2400), (1, 2600)], 0.08, 0.5, 0.1, 0.02)],
 }
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]

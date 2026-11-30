@@ -1317,9 +1317,12 @@ func _altar_buttons() -> void:
 	if cur != "solo": _realm_rows(box, row); return
 	box.add_child(lbl("악마 37과 심연의 고문관 · 모두 쓰러뜨리면 클리어 · 절반을 쓰러뜨리면 용암 조석(하층이 잠기고 대각선에 발판 넷)\n혈약의 차원문은 체력 35로 감시 회랑까지 · 쇠사슬은 점프를 누르고 있으면 등반 · 증폭 화로를 지난 총알은 20% 더 세고 불이 붙습니다", f_body, 12, INK, true))
 
+## a pick on stage 6's briefing (your people, your bomb, the battle, the difficulty) sounds as an oriole's call: a clear,
+## light whistle of two or three notes, four takes of it (tools/make_sounds.py), where it used to be a gun's click
+const PICK_SOUND := "rm_pick"
 func _pick_setting(key: String, v: String) -> void:
 	if str(Store.settings.get(key, "")) == v: return
-	Store.settings[key] = v; Store.persist_settings(); Snd.play("reload0"); open_brief(sel)
+	Store.settings[key] = v; Store.persist_settings(); Snd.play(PICK_SOUND); open_brief(sel)
 
 # ================= the rune altar =================
 ## a realm battle's preparation: your people and your bombs changed, runes cut into the three slots for shards (and, when
