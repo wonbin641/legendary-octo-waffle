@@ -234,7 +234,7 @@ func draw(ci) -> void:
 ## Its bright part how hot it is (to Guns.HEAT_MAX, 120°C), the rest of it faint; its colour yellow when cool, orange as it heats,
 ## at 120 a bright red; the degrees at its right end. Jammed, it is that bright red, pulsing, and runs down with the seconds the jam
 ## has left, which show over it
-const HEAT_COLS := [[0.0, Color("ffd21f")], [0.45, Color("ffa01a")], [0.8, Color("ff5a12")], [1.0, Color("ff1006")]]
+const HEAT_COLS := [[0.0, Color("ffd21f")], [0.3, Color("ffc41d")], [0.58, Color("ff8c16")], [0.85, Color("ff4a10")], [1.0, Color("ff1006")]]   # (yellow to 36°C, orange by 70, red-orange at 102, red at 120)
 static func heat_color(k: float) -> Color:
 	k = clampf(k, 0.0, 1.0)
 	for i in range(1, HEAT_COLS.size()):
