@@ -124,9 +124,10 @@ static func clear() -> void:
 static func forget(bar: HpBar) -> void:
 	if _focus == bar: clear()
 
-## you hurt whoever has this bar (max: its full health): its number shows over it for a few seconds
+## you hurt whoever has this bar (max: its full health): its number shows over it for a few seconds. One whose number the
+## 상세 옵션 does not show leaves the number where it was (보스급만: a hit on the boss's escort leaves the boss's number up)
 static func mark(bar: HpBar, max_hp: float) -> void:
-	if bar == null or not is_instance_valid(bar): return
+	if bar == null or not is_instance_valid(bar) or not shows_number(bar): return
 	_focus = bar; _focus_t = SHOW_NUM; _focus_max = max_hp
 
 ## whether the number shows over this bar, as the settings' 상세 옵션 (hpNum) has it: 켜기 ("all", as it always was) over

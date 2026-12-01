@@ -4183,8 +4183,9 @@ func _hp_numbers(gm: Game, en: Enemies, pl: Player, cam: Camera3D) -> void:
 	for hn_e2 in en.list:
 		if hn_e2.boss and hn_boss == null: hn_boss = hn_e2
 		elif not hn_e2.boss and hn_one == null: hn_one = hn_e2
-	var hn_hit := func(hn_t) -> String:   # a shot of yours at it, its bar in view; then what the number reads and whether it is drawn
-		HpBar.clear(); en.yours = true; en.damage(hn_t, 10.0, hn_t.pos + Vector3(0, 1.0, 0), Vector3(0, 0, -1), false); en.yours = false
+	var hn_hit := func(hn_t, hn_fresh := true) -> String:   # a shot of yours at it, its bar in view; then what the number reads and whether it is drawn
+		if hn_fresh: HpBar.clear()
+		en.yours = true; en.damage(hn_t, 10.0, hn_t.pos + Vector3(0, 1.0, 0), Vector3(0, 0, -1), false); en.yours = false
 		hn_t.bar.visible = true; hn_t.bar.position = hn_t.pos + Vector3(0, hn_t.H + 0.4, 0); hn_t.bar.set_frac(hn_t.hp / hn_t.max_hp)
 		cam.global_position = hn_t.pos + Vector3(0, 1.6, 6.0); cam.look_at(hn_t.pos + Vector3(0, 1.5, 0), Vector3.UP)
 		HpBar.face_all(get_tree(), cam, 0.016)
@@ -4193,11 +4194,12 @@ func _hp_numbers(gm: Game, en: Enemies, pl: Player, cam: Camera3D) -> void:
 	var hn_want := func(hn_t2) -> String: return "%s / %s" % [Store.won(ceili(hn_t2.hp - 0.001)).trim_suffix("원"), Store.won(roundi(hn_t2.max_hp)).trim_suffix("원")]
 	Store.settings.hpNum = "all"; var hn_a1: String = hn_hit.call(hn_one); var hn_a1w: String = hn_want.call(hn_one); var hn_a2: String = hn_hit.call(hn_boss); var hn_a2w: String = hn_want.call(hn_boss)
 	Store.settings.hpNum = "boss"; var hn_b1: String = hn_hit.call(hn_one); var hn_b2: String = hn_hit.call(hn_boss); var hn_b2w: String = hn_want.call(hn_boss)
+	hn_hit.call(hn_one, false); var hn_b3 := HpBar.number_text(); var hn_kept: bool = HpBar._focus == hn_boss.bar and hn_b3 == hn_b2w   # (a hit on the escort after: the boss's number stays up)
 	Store.settings.hpNum = "off"; var hn_c1: String = hn_hit.call(hn_one); var hn_c2: String = hn_hit.call(hn_boss)
 	en.update(1.0 / 30.0, 0.0); var hn_bar_on: bool = hn_one.hp < hn_one.max_hp and hn_one.bar.visible == hn_one.g.visible and hn_one.bar.frac < 1.0   # (its bar as ever: shown while it is hurt and in sight)
 	Store.settings.hpNum = "boss"; HpBar.mark(hn_boss.bar, hn_boss.max_hp); HpBar.face_all(get_tree(), cam, 0.016); var hn_back: bool = HpBar._num.visible   # (chosen again in the middle of a fight: it shows again)
-	check("켜기 shows the number over everyone you hit, 보스급만 over the boss-class only, 끄기 over nobody; the bars themselves show all the same",
-		hn_a1 == hn_a1w and hn_a2 == hn_a2w and hn_b1 == "" and hn_b2 == hn_b2w and hn_c1 == "" and hn_c2 == "" and hn_bar_on and hn_back, [hn_a1, hn_a2, hn_b1, hn_b2, hn_c1, hn_c2, hn_bar_on, hn_back])
+	check("켜기 shows the number over everyone you hit, 보스급만 over the boss-class only (a hit on the others after leaves the boss's number up), 끄기 over nobody; the bars themselves show all the same",
+		hn_a1 == hn_a1w and hn_a2 == hn_a2w and hn_b1 == "" and hn_b2 == hn_b2w and hn_kept and hn_c1 == "" and hn_c2 == "" and hn_bar_on and hn_back, [hn_a1, hn_a2, hn_b1, hn_b2, hn_b3, hn_c1, hn_c2, hn_bar_on, hn_back])
 	# the settings' own section, in the menu's settings and the pause alike: 상세 옵션, 체력 숫자 with its three choices
 	var fb: Font = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
 	var hu := Ui.new(); hu.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); hu.f_body = fb; hu.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf")
