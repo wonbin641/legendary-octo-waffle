@@ -819,8 +819,11 @@ const CROSS_COL := [["ece6d8", "흰색"], ["5ed6b0", "초록"], ["ff5260", "빨�
 ## for every gun (총기 커스텀): red as it always was, or another
 const ADS_COL := [["ff4b3a", "빨강 (기본)"], ["4cff7a", "초록"], ["4fd2ff", "하늘"], ["ffe14a", "노랑"], ["ff9a2a", "주황"], ["ff6ad5", "분홍"], ["b48cff", "보라"], ["ffffff", "흰색"]]
 const GFX := [["auto", "자동"], ["high", "최고 화질"], ["fast", "프레임 우선"]]
+## 상세 옵션: the number of health left over whoever you hit (HpBar.shows_number), over everyone's as it always was, the
+## boss-class' only, or nobody's
+const HP_NUM := [["all", "켜기"], ["boss", "보스급만"], ["off", "끄기"]]
 ## the settings, in the browser game's order (main menu and pause alike): sensitivity, volume, auto fire (touch), graphics
-## (computers), the crosshair and its colour, the FPS readout (and, in developer mode, invincibility)
+## (computers), the crosshair and its colour, the FPS readout (and, in developer mode, invincibility); then the 상세 옵션
 func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 	into.add_child(_slider("터치 감도" if is_touch else "마우스 감도", "sens", 0.2, 3.0, 0.1, func(v: float) -> String: return "%.1f" % v))
 	into.add_child(_slider("음량", "vol", 0.0, 1.0, 0.05, func(v: float) -> String: return str(roundi(v * 100))))
@@ -846,6 +849,14 @@ func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 	var row := hbox(16); into.add_child(row)
 	row.add_child(_check("FPS 표시", "fps"))
 	if Store.settings.dev: row.add_child(_check("무적", "god"))
+	into.add_child(_head("상세 옵션"))
+	var hr := hbox(10); into.add_child(hr); var hl := lbl("체력 숫자", f_body, 14, INK); hl.custom_minimum_size = Vector2(96, 0); hr.add_child(hl)
+	var hi := 0
+	for i in HP_NUM.size():
+		if HP_NUM[i][0] == str(Store.settings.get("hpNum", "all")): hi = i
+	var ho := _option(HP_NUM.map(func(h): return h[1]), hi, func(j: int) -> void: Store.settings.hpNum = HP_NUM[j][0]; Store.persist_settings())
+	ho.set_meta("hp_num", true); hr.add_child(ho)
+	into.add_child(lbl("맞힌 적의 체력바 위에 남은 체력이 숫자로 잠깐 뜹니다. 보스급만 고르면 보스와 여왕벌드론, 용암 거수에게만 뜹니다 (체력바는 그대로 보입니다).", f_body, 12, STEEL, true))
 
 func render_settings() -> void:
 	clear(set_body)

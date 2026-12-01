@@ -523,17 +523,22 @@ func _ready() -> void:
 		if stn == 14:   # (the ship's main hall is the browser game's 5.16 hall since 1.28.0: the ship west of it as its 5.20 ship lays it out)
 			var hx9: float = Ship.ROOMS[2][0] - 1.0
 			var h_ref: Array = (R9.first as Array).filter(func(q): return float(q[0]) < hx9); var h_now: Array = Phys.colliders.filter(func(b): return b.minx < hx9)
-			var h_cb := 0; var h_hash := 0; var h_nb := 0; var h_nh := 0
+			var h_cb := 0; var h_br := 0; var h_hash := 0; var h_nb := 0; var h_nh := 0; var BR9: Dictionary = Ship.BRIDGE
 			for i in h_ref.size():
 				var b9 = h_now[i]; var q9: Array = h_ref[i]
-				if absf(b9.minx - q9[0]) > 2e-6 or absf(b9.minz - q9[1]) > 2e-6 or absf(b9.maxy - q9[2]) > 2e-6: h_cb += 1
+				if absf(b9.minx - q9[0]) > 2e-6 or absf(b9.minz - q9[1]) > 2e-6 or absf(b9.maxy - q9[2]) > 2e-6:
+					# (the bridge's gallery, railings and steps: turned round since 1.31.0, in the bridge as before)
+					if b9.minx >= BR9.x0 and b9.maxx <= BR9.x1 and b9.minz >= BR9.z0 and b9.maxz <= BR9.z1 and float(q9[0]) >= BR9.x0 and float(q9[0]) <= BR9.x1: h_br += 1
+					else: h_cb += 1
 			for b9 in h_now:
 				for v9: float in [b9.minx, b9.miny, b9.minz, b9.maxx, b9.maxy, b9.maxz]: h_hash = (h_hash * 31 + roundi(v9 * 1000.0) + 1000003) % 1000000007
 			for i in Phys.nav_blocked.size():
 				if Phys.nav_blocked[i] != 0 and (i % Phys.nav_n + 0.5) * Phys.nav_cs - Phys.nav_off < hx9: h_nb += 1; h_nh = (h_nh * 31 + i) % 1000000007
-			# (the 114 colliders and the grid west of the hall counted from this port's ship before 1.28.0, when all of it was the browser game's to the collider and the cell)
-			check("stage 4-2: the ship west of the main hall is laid out as in the browser game: its colliders in their order, the walking grid (the hall is the browser game's 5.16 one since 1.28.0)",
-				h_cb == 0 and h_ref.size() == 52 and h_now.size() == 114 and h_hash == 599330967 and h_nb == 75881 and h_nh == 703468510 and w.crates.size() == R9.crates.size(), [h_cb, h_ref.size(), h_now.size(), h_hash, h_nb, h_nh])
+			# (the 114 colliders and the grid west of the hall counted from this port's ship before 1.28.0, when all of it was the browser game's to the collider and the cell.
+			# Since 1.31.0 the bridge's stairs rise the way you come in, the owner's: of the browser game's first 52 its 15 there (the gallery's three decks,
+			# its three railings, the first nine steps) lie turned round, and the four crates on the stairs, each with the block under it, make 122; counted again then)
+			check("stage 4-2: the ship west of the main hall is laid out as in the browser game: its colliders in their order, the walking grid (the hall is the browser game's 5.16 one since 1.28.0, the bridge's stairs turned round since 1.31.0)",
+				h_cb == 0 and h_br == 15 and h_ref.size() == 52 and h_now.size() == 122 and h_hash == 392546579 and h_nb == 75879 and h_nh == 114930933 and w.crates.size() == R9.crates.size() + 4, [h_cb, h_br, h_ref.size(), h_now.size(), h_hash, h_nb, h_nh])
 		else: check("stage %s: the docks are laid out as in the browser game" % Store.STAGE_TAG[stn], ncol9 == int(R9.colliders) and cb == 0 and nb == int(R9.navBlocked) and nh == int(R9.navHash) and w.crates.size() + gh9.size() == R9.crates.size(), "%d colliders" % ncol9)
 		# (stages 3, 3-1 and 3-2: the lions are fewer and bigger, the owner's rule: the lab keeps six of its twelve in a checkerboard, the savanna every other of its fourteen)
 		var E9: Array = R9.enemies
@@ -600,17 +605,26 @@ func _ready() -> void:
 			if absf(gh9[j].x - gq9[0]) > 1e-4 or absf(gh9[j].y - gq9[1]) > 1e-4: cb9 += 1
 		if stn == 14:   # (the main hall's are its own since 1.28.0: on the walkway round its pit)
 			var hc_ref: Array = (R9.crates as Array).filter(func(q): return float(q[0]) < Ship.ROOMS[2][0]); var hc_now: Array = w.crates.filter(func(c): return float(c.x) < Ship.ROOMS[2][0])
-			var hc_bad := 0 if hc_ref.size() == hc_now.size() else 100
-			for i in mini(hc_ref.size(), hc_now.size()):
-				if absf(hc_now[i].x - hc_ref[i][0]) > 1e-4 or absf(hc_now[i].z - hc_ref[i][1]) > 1e-4: hc_bad += 1
+			# (since 1.31.0 the bridge's stairs are turned round: the one crate the browser game put where its west gallery now runs over is drawn again, on the
+			# bridge's floor, and four more lie on the stairs; the rest are where they were)
+			var hc_same := func(hc_c, hc_q) -> bool: return absf(float(hc_c.x) - float(hc_q[0])) < 1e-4 and absf(float(hc_c.z) - float(hc_q[1])) < 1e-4
+			var hc_gone: Array = hc_ref.filter(func(hc_q1): return not hc_now.any(func(hc_c1): return hc_same.call(hc_c1, hc_q1)))
+			var hc_new: Array = hc_now.filter(func(hc_c2): return not hc_ref.any(func(hc_q2): return hc_same.call(hc_c2, hc_q2)))
+			var BRc: Dictionary = Ship.BRIDGE
+			var hc_floor: Array = hc_new.filter(func(hc_c3): return float(hc_c3.y) < 0.01); var hc_stairs: Array = hc_new.filter(func(hc_c4): return float(hc_c4.y) > 0.1)
+			var hc_bad := 0 if hc_gone.size() == 1 and float(hc_gone[0][0]) >= BRc.x0 and float(hc_gone[0][0]) <= BRc.westX + 1.2 else 100
+			if hc_floor.size() != 1 or hc_stairs.size() != 4: hc_bad += 10
+			for hc_f in hc_floor:
+				var hc_under: bool = hc_f.x <= BRc.stairLo + 1.0 and (hc_f.z <= BRc.z0 + 6.2 or hc_f.z >= BRc.z1 - 6.2 or hc_f.x <= BRc.westX + 1.2)
+				if Ship.room_at(hc_f.x, hc_f.z).is_empty() or str(Ship.room_at(hc_f.x, hc_f.z)[5]) != "bridge" or hc_under: hc_bad += 1
 			var hc_hall: Array = w.crates.filter(func(c): return float(c.x) >= Ship.ROOMS[2][0]); var hc_dz: float = (Ship.DOORS[1].z0 + Ship.DOORS[1].z1) / 2.0
 			var hc_ok: bool = hc_hall.size() == Ship.HALL_CRATES
 			for hc9 in hc_hall:
 				var hcp := Vector2(hc9.x, hc9.z)
 				hc_ok = hc_ok and not Ship.in_pit(hc9.x, hc9.z, 1.4) and Ship.room_at(hc9.x, hc9.z) == Ship.ROOMS[2] and hcp.distance_to(Vector2(Ship.DOORS[1].x, hc_dz)) >= 8.0
 				for hb9 in Ship.HALL_BEATS: hc_ok = hc_ok and Geometry2D.get_closest_point_to_segment(hcp, Vector2(hb9[0], hb9[1]), Vector2(hb9[2], hb9[3])).distance_to(hcp) >= 1.8
-			check("stage 4-2: every crate along the corridor and in the bridge is where the browser game has it (seventeen), and the main hall's seven lie on its walkway, clear of the pit's rim, its door and the patrols' beats",
-				hc_bad == 0 and hc_ref.size() == 17 and hc_ok, [hc_bad, hc_hall.map(func(c): return Vector2(c.x, c.z))])
+			check("stage 4-2: every crate along the corridor and in the bridge is where the browser game has it (seventeen) but the one its west gallery now runs over, drawn again on the bridge's floor; four more on the stairs; and the main hall's seven lie on its walkway, clear of the pit's rim, its door and the patrols' beats",
+				hc_bad == 0 and hc_ref.size() == 17 and hc_now.size() == 21 and hc_ok, [hc_bad, hc_gone, hc_new.map(func(c): return Vector3(c.x, c.y, c.z)), hc_hall.map(func(c): return Vector2(c.x, c.z))])
 		else: check("stage %s: every crate is where the browser game has it" % Store.STAGE_TAG[stn], cb9 == 0, cb9)
 		if stn == 5:   # 1-2 puts you down in the bottom right corner of the map (the owner's choice); the enemies are as there
 			check("stage 1-2: you start in the corner at the bottom right of the map, not at the browser game's south edge", w.start.x > 54.0 and w.start.z > 54.0 and Vector2(R9.start[0], R9.start[1]).distance_to(Vector2(w.start.x, w.start.z)) > 40.0, w.start)
@@ -988,9 +1002,9 @@ func _ready() -> void:
 	check("4-1 is cleared when the last of its seventy robots is down, mines and all (not before)", s4_hold and gm.ended and gm.result == "clear" and Store.save.cleared.has(4) and not Store.save.cleared.has(14), [s4_hold, gm.kills, gm.ended])
 	gm.begin(14); s4_sh = w.ship; var bee4 = gm.mid; var s42_kinds := {}
 	for s4_e in en.list: s42_kinds[s4_e.type] = int(s42_kinds.get(s4_e.type, 0)) + 1
-	check("4-2: the queen bee (여왕벌드론, 5,000) sealed on the bridge with her escort, thirty drones and five drone bees (the owner's, 1.29.0); you start in the corridor by the bridge's door, facing it; the hall's key in the commander's console",
-		s4_sh.part == "bridge" and s42_kinds == {"gdrone": 1, "droneA": 30, "mbee": 5} and en.list[0] == bee4 and bee4 != null and bee4.name == "여왕벌드론" and bee4.max_hp == 5000.0 and bee4.scale == 1.25
-		and en.list.all(func(e): return e.sealed) and en.list.filter(func(e): return e.from_bee).size() == 35 and gm.boss == null and gm.goal == 36
+	check("4-2: the queen bee (여왕벌드론, 5,000) sealed on the bridge with her escort, ten drones and five drone bees (the owner's: thirty drones in 1.29.0, ten since 1.31.0); you start in the corridor by the bridge's door, facing it; the hall's key in the commander's console",
+		s4_sh.part == "bridge" and s42_kinds == {"gdrone": 1, "droneA": 10, "mbee": 5} and en.list[0] == bee4 and bee4 != null and bee4.name == "여왕벌드론" and bee4.max_hp == 5000.0 and bee4.scale == 1.25
+		and en.list.all(func(e): return e.sealed) and en.list.filter(func(e): return e.from_bee).size() == 15 and gm.boss == null and gm.goal == 16
 		and absf(pl.pos.x - float(Ship.STARTS.bridge.x)) < 0.01 and absf(pl.yaw - PI / 2) < 0.01 and s4_sh.key_obj.visible and not s4_sh.key, [s42_kinds, pl.pos])
 	en.damage(bee4, 100, bee4.pos, Vector3(0, 0, 1), false)
 	pl.pos = Vector3(67.0, 0, -7.5); s4_sh.update(0.02, 0.0)
@@ -1001,7 +1015,7 @@ func _ready() -> void:
 	en.damage(bee4, 1e6, bee4.pos, Vector3(0, 0, 1), false)
 	check("4-2: the queen pays ten times her price, doubled; her escort falls with her (counted, paying nothing); the door opens for good, the hall's key comes off the console with it, and 4-2 is cleared (no chest)",
 		Store.save.money == s4_m4 + 15000 * Store.PAY and s4_sh.doors[0].mode == "open" and gm.mid == null and s4_sh.key and not s4_sh.key_obj.visible and gm.ended and gm.result == "clear"
-		and Store.save.cleared.has(14) and lt.pending() == null and en.list.all(func(e): return not e.alive) and gm.kills == 36, [Store.save.money - s4_m4, gm.kills])
+		and Store.save.cleared.has(14) and lt.pending() == null and en.list.all(func(e): return not e.alive) and gm.kills == 16, [Store.save.money - s4_m4, gm.kills])
 	# ---- 4-2's bees (the owner's, 1.29.0): her drone bees and their arrows, her three ways, the escort round her ----
 	gm.begin(14); s4_sh = w.ship; var bz_q = gm.mid; var bz_B: Bees = en.robots.bees; var bz_R: Dictionary = Robots.ROBOTS; var bz_vest = Store.save.items.vest; Store.save.items.vest = 0
 	var bz_mb = en.list.filter(func(e): return e.type == "mbee")[0]
@@ -1088,16 +1102,16 @@ func _ready() -> void:
 	# of her (between you and her), and never comes after you
 	var bz_hold := Vector3(-110.0, 9.5, -7.5)
 	var bz_sw := func(you: Vector3) -> Array:
-		pl.pos = you; var near_you := INF; var far_q := 0.0
-		for i in 90:
+		pl.pos = you; var bz_ny := INF; var bz_fq := 0.0
+		for bzi in 90:
 			bz_q.pos = bz_hold; bz_q.k.mode = "rest"; bz_q.k.t = 0.0; en.update(1.0 / 30.0, 0.0); bz_q.pos = bz_hold
-			if i >= 45:
-				for e in bz_esc: near_you = minf(near_you, e.pos.distance_to(you + Vector3(0, 1.6, 0))); far_q = maxf(far_q, e.pos.distance_to(bz_hold))
-		var mid := Vector3.ZERO; var gap := INF
-		for e in bz_esc: mid += e.pos / float(bz_esc.size())
-		for a in bz_esc.size():
-			for b in range(a + 1, bz_esc.size()): gap = minf(gap, (bz_esc[a].pos as Vector3).distance_to(bz_esc[b].pos))
-		return [near_you, far_q, mid.x - bz_hold.x, gap]
+			if bzi >= 45:
+				for bze in bz_esc: bz_ny = minf(bz_ny, bze.pos.distance_to(you + Vector3(0, 1.6, 0))); bz_fq = maxf(bz_fq, bze.pos.distance_to(bz_hold))
+		var bz_md := Vector3.ZERO; var bz_gp := INF
+		for bze in bz_esc: bz_md += bze.pos / float(bz_esc.size())
+		for bza in bz_esc.size():
+			for bzb in range(bza + 1, bz_esc.size()): bz_gp = minf(bz_gp, (bz_esc[bza].pos as Vector3).distance_to(bz_esc[bzb].pos))
+		return [bz_ny, bz_fq, bz_md.x - bz_hold.x, bz_gp]
 	var bz_e: Array = bz_sw.call(Vector3(-95.0, 0.0, -7.5)); var bz_w: Array = bz_sw.call(Vector3(-121.0, Ship.BRIDGE.gy, -7.5))
 	check("4-2: the swarm guards her and never comes after you: held where she is, with you to the east of her it hangs on her east side, with you up on the west gallery on her west side; never more than 7 m from her, never near you, the drones apart from one another",
 		float(bz_e[0]) > 9.0 and float(bz_e[1]) <= float(Robots.SWARM.far) and float(bz_e[2]) > 0.8 and float(bz_w[0]) > 4.0 and float(bz_w[1]) <= float(Robots.SWARM.far) and float(bz_w[2]) < -0.8
@@ -1107,11 +1121,11 @@ func _ready() -> void:
 	var BRg: Dictionary = Ship.BRIDGE; var gyb: float = BRg.gy
 	var st_n: Array = _wood_walk(Vector3(-94.0, 0.0, -25.7), [[-109.0, -25.7]]); var st_s: Array = _wood_walk(Vector3(-94.0, 0.0, 10.7), [[-109.0, 10.7]])
 	var st_way := [Phys.ground_at(-98.3, gyb + 1.0, -25.5, 0.1), Phys.ground_at(-107.3, gyb + 1.0, -25.5, 0.1), Phys.ground_at(-120.5, gyb + 1.0, -7.5, 0.1), Phys.ground_at(-94.5, gyb + 1.0, -7.5, 0.1)]
-	var st_cr: Array = w.crates.filter(func(c): return float(c.y) > 0.1); var st_bad := []
-	for c in st_cr:
-		var under := Phys.ground_at(float(c.x) + 0.5, float(c.y) - 0.01, float(c.z), 0.05); var under2 := Phys.ground_at(float(c.x) - 0.5, float(c.y) - 0.01, float(c.z), 0.05)
-		var on_stair: bool = float(c.x) < BRg.stairLo and float(c.x) > BRg.stairHi and (float(c.z) < BRg.z0 + 5.0 or float(c.z) > BRg.z1 - 5.0)
-		if not on_stair or absf(under - float(c.y)) > 0.01 or absf(under2 - float(c.y)) > 0.01: st_bad.push_back([c.x, c.y, c.z, under, under2])
+	var st_cr: Array = w.crates.filter(func(stk): return float(stk.y) > 0.1); var st_bad := []
+	for stc in st_cr:
+		var st_u1 := Phys.ground_at(float(stc.x) + 0.5, float(stc.y) - 0.01, float(stc.z), 0.05); var st_u2 := Phys.ground_at(float(stc.x) - 0.5, float(stc.y) - 0.01, float(stc.z), 0.05)
+		var st_on: bool = float(stc.x) < BRg.stairLo and float(stc.x) > BRg.stairHi and (float(stc.z) < BRg.z0 + 5.0 or float(stc.z) > BRg.z1 - 5.0)
+		if not st_on or absf(st_u1 - float(stc.y)) > 0.01 or absf(st_u2 - float(stc.y)) > 0.01: st_bad.push_back([stc.x, stc.y, stc.z, st_u1, st_u2])
 	check("4-2: the bridge's stairs rise the way you come in: from by the door (their foot) up to the west, where the gallery runs round the window end; both can be climbed past their crates to the top (7 m); nothing up over the door now. Four crates on the stairs, two on each, each sitting level on its steps",
 		st_n[0] and st_s[0] and absf((st_n[1] as Vector3).y - gyb) < 0.1 and absf((st_s[1] as Vector3).y - gyb) < 0.1 and absf(float(st_way[0]) - gyb / BRg.steps) < 0.01 and absf(float(st_way[1]) - gyb) < 0.01
 		and absf(float(st_way[2]) - gyb) < 0.01 and float(st_way[3]) < 0.1 and s4_sh.doors[0].inward < 0.0 and st_cr.size() == 4 and st_bad.is_empty() and Ship.stair_crates().size() == 4, [st_n, st_s, st_way, st_cr.size(), st_bad])
@@ -1349,6 +1363,7 @@ func _ready() -> void:
 	_realm_pick_sound()
 	_realm_boss_sounds()
 	_hp_bars(gm, en, pl, g, cam)
+	_hp_numbers(gm, en, pl, cam)
 	_ads_and_lists(gm, pl, g, cam)
 	_corpse_shot(gm, en, pl, g, cam)
 	_lmg_sound()
@@ -2147,8 +2162,8 @@ func _ready() -> void:
 		e4_uv_ok and (e4_wm.material_override as StandardMaterial3D).albedo_texture == Ship.panel_tex() and (e4_fc.material_override as StandardMaterial3D).albedo_texture == Ship.plate_tex()
 		and ((e4_find.call("Floor_pass") as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.grate_tex() and ((e4_find.call("Floor_bridge") as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.carpet_tex())
 	var e4_pm: MeshInstance3D = e4_find.call("Pipes"); var e4_pmat := e4_pm.material_override as StandardMaterial3D; var e4_gl: MeshInstance3D = e4_find.call("Glow")
-	check("4: pipes along the passage and the corridor, the bridge's railings with posts (from x -107.4), rings up the reactor's column from the bottom of the pit to 40 m (steel, no shadow on them); the glowing strips unlit and unshadowed",
-		absf(e4_pm.mesh.get_aabb().position.x + 107.44) < 0.01 and absf(e4_pm.mesh.get_aabb().end.x - 116.74) < 0.01 and absf(e4_pm.mesh.get_aabb().position.y + 9.254) < 0.01 and absf(e4_pm.mesh.get_aabb().end.y - 40.454) < 0.01 and e4_pmat.albedo_color.is_equal_approx(World.lin("59627a")) and is_equal_approx(e4_pmat.roughness, 0.45) and is_equal_approx(e4_pmat.metallic, 0.6)
+	check("4: pipes along the passage and the corridor, the bridge's railings with posts (from x -118.0, its west gallery's since 1.31.0), rings up the reactor's column from the bottom of the pit to 40 m (steel, no shadow on them); the glowing strips unlit and unshadowed",
+		absf(e4_pm.mesh.get_aabb().position.x + 118.04) < 0.01 and absf(e4_pm.mesh.get_aabb().end.x - 116.74) < 0.01 and absf(e4_pm.mesh.get_aabb().position.y + 9.254) < 0.01 and absf(e4_pm.mesh.get_aabb().end.y - 40.454) < 0.01 and e4_pmat.albedo_color.is_equal_approx(World.lin("59627a")) and is_equal_approx(e4_pmat.roughness, 0.45) and is_equal_approx(e4_pmat.metallic, 0.6)
 		and e4_pmat.stencil_reference == MoonShadow.UNSHADOWED and (e4_gl.material_override as StandardMaterial3D).shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and (e4_gl.material_override as StandardMaterial3D).stencil_reference == MoonShadow.UNSHADOWED,
 		e4_pm.mesh.get_aabb())
 	var e4_bw: MeshInstance3D = e4_find.call("BridgeWindow"); var e4_hw: MeshInstance3D = e4_find.call("HallWindow"); var e4_signs := 0
@@ -4140,6 +4155,67 @@ func _hp_bars(gm: Game, en: Enemies, pl: Player, g: Guns, cam: Camera3D) -> void
 	check("stage 5's and stage 6's team fights: our side's bars blue, theirs red (stage 6's with the thin white bar of a shield over it: 50 of 125 shows 40 %); a hit of yours on one of theirs shows its number",
 		toys_ok and realm_ok and ally_bar.visible and is_equal_approx(ally_bar.frac, 0.5) and is_equal_approx(ally_bar.extra_frac, 0.4) and foe_marked, [toys_ok, fb.size(), realm_ok, ally_bar.frac, ally_bar.extra_frac, foe_marked])
 	Store.settings = set0; HpBar.screen_k = k0; cam.global_transform = cam0; cam.fov = fov0; gm.begin(1)
+
+# ---------------- 상세 옵션 (1.31.0): the number over whoever you hit, over everyone's, the boss-class' only, or nobody's ----------------
+func _hp_numbers(gm: Game, en: Enemies, pl: Player, cam: Camera3D) -> void:
+	var set0: Dictionary = (Store.settings as Dictionary).duplicate(true); var cam0 := cam.global_transform
+	check("상세 옵션: the number over whoever you hit is on for everyone, as it always was, until you choose otherwise (a computer and a phone alike)",
+		Store.settings0(false).hpNum == "all" and Store.settings0(true).hpNum == "all")
+	# who is boss-class: a stage's boss, the 4-2 queen (its middle boss), 6-A's bosses and its elite; nobody else
+	gm.begin(1); pl.invuln = 1e9
+	var hn_boss = null; var hn_one = null
+	for hn_e in en.list:
+		if hn_e.boss and hn_boss == null: hn_boss = hn_e
+		elif not hn_e.boss and hn_one == null: hn_one = hn_e
+	var hn_s1: bool = hn_boss != null and hn_one != null and en.list.all(func(hn_a): return hn_a.bar.boss == hn_a.boss)
+	gm.begin(14); var hn_q = gm.mid
+	var hn_s42: bool = hn_q != null and hn_q.bar.boss and en.list.filter(func(hn_b): return hn_b.bar.boss).size() == 1
+	gm.begin(13); var hn_md: ModeRaid = gm.rm.mode; var hn_fk := {}
+	for hn_f: Realm.Fighter in hn_md.demons():
+		var hn_k: String = Fiends.kind_of(hn_f); var hn_big: bool = bool(Fiends.KINDS[hn_k].get("boss", false)) or bool(Fiends.KINDS[hn_k].get("elite", false))
+		if hn_f.body.has("bar") and (hn_f.body.bar as HpBar).boss != hn_big: hn_fk[hn_k] = true
+	var hn_has_big: bool = hn_md.demons().any(func(hn_g): return hn_g.body.has("bar") and (hn_g.body.bar as HpBar).boss)
+	check("boss-class are a stage's boss (stage 1's here), the 4-2 queen bee (its middle boss; not her escort) and 6-A's bosses and its elite (용암 거수); nobody else",
+		hn_s1 and hn_s42 and hn_fk.is_empty() and hn_has_big, [hn_s1, hn_s42, hn_fk.keys(), hn_has_big])
+	# the number itself, by the setting: on (everyone's), boss-class only, off
+	gm.begin(1); pl.invuln = 1e9
+	hn_boss = null; hn_one = null
+	for hn_e2 in en.list:
+		if hn_e2.boss and hn_boss == null: hn_boss = hn_e2
+		elif not hn_e2.boss and hn_one == null: hn_one = hn_e2
+	var hn_hit := func(hn_t) -> String:   # a shot of yours at it, its bar in view; then what the number reads and whether it is drawn
+		HpBar.clear(); en.yours = true; en.damage(hn_t, 10.0, hn_t.pos + Vector3(0, 1.0, 0), Vector3(0, 0, -1), false); en.yours = false
+		hn_t.bar.visible = true; hn_t.bar.position = hn_t.pos + Vector3(0, hn_t.H + 0.4, 0); hn_t.bar.set_frac(hn_t.hp / hn_t.max_hp)
+		cam.global_position = hn_t.pos + Vector3(0, 1.6, 6.0); cam.look_at(hn_t.pos + Vector3(0, 1.5, 0), Vector3.UP)
+		HpBar.face_all(get_tree(), cam, 0.016)
+		var hn_txt := HpBar.number_text(); var hn_drawn: bool = HpBar._num != null and is_instance_valid(HpBar._num) and HpBar._num.visible
+		return hn_txt if hn_drawn else ("" if hn_txt == "" else "(not drawn) " + hn_txt)
+	var hn_want := func(hn_t2) -> String: return "%s / %s" % [Store.won(ceili(hn_t2.hp - 0.001)).trim_suffix("원"), Store.won(roundi(hn_t2.max_hp)).trim_suffix("원")]
+	Store.settings.hpNum = "all"; var hn_a1: String = hn_hit.call(hn_one); var hn_a1w: String = hn_want.call(hn_one); var hn_a2: String = hn_hit.call(hn_boss); var hn_a2w: String = hn_want.call(hn_boss)
+	Store.settings.hpNum = "boss"; var hn_b1: String = hn_hit.call(hn_one); var hn_b2: String = hn_hit.call(hn_boss); var hn_b2w: String = hn_want.call(hn_boss)
+	Store.settings.hpNum = "off"; var hn_c1: String = hn_hit.call(hn_one); var hn_c2: String = hn_hit.call(hn_boss)
+	en.update(1.0 / 30.0, 0.0); var hn_bar_on: bool = hn_one.hp < hn_one.max_hp and hn_one.bar.visible == hn_one.g.visible and hn_one.bar.frac < 1.0   # (its bar as ever: shown while it is hurt and in sight)
+	Store.settings.hpNum = "boss"; HpBar.mark(hn_boss.bar, hn_boss.max_hp); HpBar.face_all(get_tree(), cam, 0.016); var hn_back: bool = HpBar._num.visible   # (chosen again in the middle of a fight: it shows again)
+	check("켜기 shows the number over everyone you hit, 보스급만 over the boss-class only, 끄기 over nobody; the bars themselves show all the same",
+		hn_a1 == hn_a1w and hn_a2 == hn_a2w and hn_b1 == "" and hn_b2 == hn_b2w and hn_c1 == "" and hn_c2 == "" and hn_bar_on and hn_back, [hn_a1, hn_a2, hn_b1, hn_b2, hn_c1, hn_c2, hn_bar_on, hn_back])
+	# the settings' own section, in the menu's settings and the pause alike: 상세 옵션, 체력 숫자 with its three choices
+	var fb: Font = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
+	var hu := Ui.new(); hu.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); hu.f_body = fb; hu.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf")
+	hu.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf"); hu.on_settings = func() -> void: pass; add_child(hu)
+	var hv := VBoxContainer.new(); hu.add_child(hv); Store.settings.hpNum = "boss"; hu._settings_rows(hv, false)
+	var hn_ob: OptionButton = null; var hn_head := -1; var hn_row := -1
+	for i in hv.get_child_count():
+		var hc := hv.get_child(i)
+		if hc is Label and (hc as Label).text == "상세 옵션": hn_head = i
+		for o in hc.find_children("*", "OptionButton", true, false):
+			if o.has_meta("hp_num"): hn_ob = o; hn_row = i
+	var hn_items: Array = [] if hn_ob == null else range(hn_ob.item_count).map(func(j): return hn_ob.get_item_text(j))
+	var hn_sel: int = -1 if hn_ob == null else hn_ob.selected
+	if hn_ob != null: hn_ob.item_selected.emit(2)
+	var hn_off: String = str(Store.settings.hpNum)
+	check("the settings end in 상세 옵션: 체력 숫자 with 켜기, 보스급만 and 끄기, showing what is chosen; a choice there is kept",
+		hn_head >= 0 and hn_row == hn_head + 1 and hn_items == ["켜기", "보스급만", "끄기"] and hn_sel == 1 and hn_off == "off", [hn_head, hn_row, hn_items, hn_sel, hn_off])
+	hu.queue_free(); HpBar.clear(); Store.settings = set0; cam.global_transform = cam0; gm.begin(1)
 
 # ---------------- the aim's own mark once aimed, one colour for every gun; the drop-downs' lists in the game's font (1.27.0) ----------------
 func _ads_and_lists(gm: Game, pl: Player, g: Guns, cam: Camera3D) -> void:

@@ -229,6 +229,7 @@ func spawn(type: String, x: float, z: float, opts := {}) -> Foe:
 	e.g.position = e.pos; e.g.rotation = Vector3(0, e.yaw, 0); e.g.scale = Vector3.ONE * sc
 	if type == "zombie": e.upper.rotation = Vector3(0.28, 0, 0)   # a zombie stoops from the start, asleep or not (as the browser game's spawn)
 	if e.boss: e.bar.base = 1.6
+	e.bar.boss = e.boss or bool(e.T.get("mid", false))   # (boss-class: a stage's boss, and the 4-2 queen, its middle boss)
 	if beast: animals.init(e)
 	list.push_back(e)
 	return e

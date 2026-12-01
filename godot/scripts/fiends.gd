@@ -151,7 +151,7 @@ func _body(f: Realm.Fighter) -> void:
 	elif k == "baal": g.scale = Vector3.ONE * (f.H / 5.4)
 	g.scale *= sc
 	var bar := HpBar.new(Enemies.BAR_RED); _root().add_child(bar)
-	if bool(KINDS[k].get("boss", false)) or bool(KINDS[k].get("elite", false)): bar.base = 1.8
+	if bool(KINDS[k].get("boss", false)) or bool(KINDS[k].get("elite", false)): bar.base = 1.8; bar.boss = true   # (boss-class: the bosses and the elite)
 	b.bar = bar
 	f.body = b
 	g.position = f.pos; g.rotation.y = atan2(f.aim.x, f.aim.z)

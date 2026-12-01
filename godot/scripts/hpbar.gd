@@ -10,7 +10,9 @@ extends Node3D
 ## - a light frame round its whole length, dark inside, so the empty part shows against a dark night or a bright day;
 ## - no marks along it (1.26.5: the owner wanted the quarter marks gone): one plain run of colour;
 ## - the part just lost shown pale for a moment (HOLD) before it drains away, so a hit's worth can be seen;
-## - and over the bar of whoever you last hurt (mark), for a few seconds, what is left of its health as a number.
+## - and over the bar of whoever you last hurt (mark), for a few seconds, what is left of its health as a number: over
+##   everyone's, over the boss-class' only, or over nobody's, as the settings' 상세 옵션 has it (shows_number); the bars
+##   themselves show all the same.
 ## It is one quad drawn by one shader (bar_shader): one draw for a bar, its edges smooth at any size.
 
 const W := 1.0; const H := 0.16          # the frame, at its own scale (m): the bar's bottom edge sits where it is placed
@@ -30,6 +32,7 @@ var frac := 1.0      # how much is left, 0 to 1
 var ghost := 1.0     # where it was a moment ago (the pale part shows from frac to here)
 var hold := 0.0
 var base := 1.0      # its own scale (a boss's, an elite's bigger)
+var boss := false    # whoever it is over is boss-class (a stage's boss, the 4-2 queen, 6-A's elite): 보스급만 shows its number
 var color: Color     # its colour (each kind's own)
 var with_extra := false
 var extra_frac := 0.0   # the thin bar over it, 0 to 1 (hidden at 0)
@@ -126,9 +129,18 @@ static func mark(bar: HpBar, max_hp: float) -> void:
 	if bar == null or not is_instance_valid(bar): return
 	_focus = bar; _focus_t = SHOW_NUM; _focus_max = max_hp
 
+## whether the number shows over this bar, as the settings' 상세 옵션 (hpNum) has it: 켜기 ("all", as it always was) over
+## everyone's, 보스급만 ("boss") over the boss-class' only, 끄기 ("off") over nobody's
+static func shows_number(bar: HpBar) -> bool:
+	match str(Store.settings.get("hpNum", "all")):
+		"off": return false
+		"boss": return bar.boss
+	return true
+
 ## what the number over the bar last hurt reads, "" when there is none (for the checks too)
 static func number_text() -> String:
 	if _focus == null or not is_instance_valid(_focus) or _focus_t <= 0.0 or not _focus.is_visible_in_tree() or _focus_max <= 0.0: return ""
+	if not shows_number(_focus): return ""
 	var left := ceili(_focus.frac * _focus_max - 0.001)
 	return "%s / %s" % [Store.won(left).trim_suffix("원"), Store.won(roundi(_focus_max)).trim_suffix("원")]
 
