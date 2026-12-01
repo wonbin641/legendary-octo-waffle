@@ -1756,13 +1756,18 @@ func _ready() -> void:
 	var cx_all := Codex.foes(); var cx_by := {}
 	for e in cx_all: cx_by[e.name] = e
 	var cx_fields := cx_all.all(func(e): return e.has("st") and e.has("hp") and e.has("speed") and e.has("arms") and e.has("dmg") and e.has("trait") and e.has("skill"))
-	check("the enemy book: every enemy of the stages, 57 cards (the browser game's eight stages' 35, then stage 5's toys, 6-1's elves, 6-A's and 6-B's demons), each with health, speed, arms, damage, traits and skills", cx_all.size() == 57 and cx_fields, cx_all.size())
+	check("the enemy book: every enemy of the stages, 58 cards (the browser game's eight stages' 35 and 4-2's drone bees since 1.29.0, then stage 5's toys, 6-1's elves, 6-A's and 6-B's demons), each with health, speed, arms, damage, traits and skills", cx_all.size() == 58 and cx_fields, cx_all.size())
 	var cx_of := func(tag: String) -> Array: return cx_all.filter(func(e): return (e.st as Array).has(tag))
 	var cx_one6 := func(tag: String, nm: String) -> Dictionary:
 		for e in cx_of.call(tag):
 			if e.name == nm: return e
 		return {}
 	var cx_n := [cx_of.call("5").size(), cx_of.call("6-1").size(), cx_of.call("6-A").size(), cx_of.call("6-B").size()]
+	var cx_qb: Dictionary = cx_one6.call("4-2", "여왕벌드론"); var cx_mb: Dictionary = cx_one6.call("4-2", "수컷벌 드론"); var cx_d42: Dictionary = cx_one6.call("4-2", "드론 A")
+	check("the enemy book's 4-2 (1.29.0): the queen bee with her spear and hive and her three ways (the charge's 220, three drone bees, the honey's 10% a second and 30%), her drone bees with their 35-a-shot arrows, the little drones of her escort",
+		int(cx_qb.get("boss", 0)) == 2 and str(cx_qb.get("arms", "")) == "창 · 벌집" and str(cx_qb.get("dmg", "")).contains("220") and str(cx_qb.get("skill", "")).contains("3마리") and str(cx_qb.get("skill", "")).contains("초당 10%")
+		and str(cx_qb.get("skill", "")).contains("30%") and str(cx_mb.get("dmg", "")).begins_with("화살 35") and str(cx_mb.get("arms", "")) == "장궁" and str(cx_mb.get("hp", "")) == "300" and not cx_d42.is_empty(),
+		[cx_qb.get("skill", ""), cx_mb.get("dmg", "")])
 	var cx_ka: Dictionary = cx_one6.call("6-A", Fiends.KINDS.karnok.name); var cx_ba: Dictionary = cx_one6.call("6-A", Fiends.KINDS.baal.name); var cx_iq: Dictionary = cx_one6.call("6-B", "심연의 고문관")
 	var cx_ag: Dictionary = cx_one6.call("6-A", "악마 경비병"); var cx_bg: Dictionary = cx_one6.call("6-B", "악마 경비병")
 	check("the stages the browser game has not got have theirs: stage 5's four toys, 6-1's four elves and the Archmage, 6-A's five demons with Karnok (the middle boss) and Baal (the boss), 6-B's five demons and the Inquisitor; each card from its own table, the bosses' pay what they pay",
