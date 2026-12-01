@@ -14,6 +14,10 @@ const X0 := -154.0; const X1 := 154.0; const WZ := 22.0
 const START_Y := 3.0                                             # the terrace you start on
 const WIND := [-131.0, -96.0, 10.0]                              # the wind path: from x, to x, half its width
 const WELL := Vector3(-22.0, 0.5, 0.0); const WELL_R := 3.0      # the moonwell's pond (its water's height)
+const WELL_HEAL := 30.0   # its water's mending a second (1.33.0, the owner's: twice the 15 it was)
+## its mist (five seconds in the water): a dome MIST_R round the pond, near opaque from outside; inside it the air itself thickens
+## (1.33.0, the owner's: "so you cannot see ahead") toward MIST_FOG (as shown) and MIST_DENSITY: half gone at 2.8 m, all at 5 m
+const MIST_R := 6.2; const MIST_FOG := Vector3(0.72, 0.82, 0.84); const MIST_DENSITY := 0.3
 const PIT_X0 := 52.0; const PIT_X1 := 82.0; const PIT_Y := -6.0  # the ravine
 const TOP := 8.0                                                 # the decks up in the boughs
 const DK := 3.2                                                  # half a deck's width
@@ -587,7 +591,8 @@ func _dress() -> void:
 		bm.box(0.5, 0.12, 0.36, cos(a) * r, 2.2 + (i % 4) * 0.7, sin(a) * r, [Color("b0503a"), Color("3a6fb0"), Color("b89a3a"), Color("5a8a4a")][i % 4], a + i)
 	books = Node3D.new(); books.position = Vector3(TC.x, T_F2, TC.y); G.add_child(books); bm.node(_mat_lit, books)
 	# the mist that rises off the moonwell
-	var mm := MeshKit.new(); mm.dome(0, 0, 0, 6.2, Color(0.82, 0.95, 1.0, 0.5), 14, 4, 0.6, false, Color(0.9, 1.0, 1.0, 0.2)); mm.dome(0, 0, 0, 6.1, Color(0.82, 0.95, 1.0, 0.4), 14, 4, 0.6, true)
+	# (1.33.0, the owner's: thick, near opaque from outside, where it was a thin veil of 0.5 and 0.4)
+	var mm := MeshKit.new(); mm.dome(0, 0, 0, MIST_R, Color(0.82, 0.95, 1.0, 0.94), 14, 4, 0.6, false, Color(0.9, 1.0, 1.0, 0.86)); mm.dome(0, 0, 0, MIST_R - 0.1, Color(0.82, 0.95, 1.0, 0.9), 14, 4, 0.6, true)
 	var mmat := Gfx.unlit(Color(1, 1, 1, 0.0), false); mmat.vertex_color_use_as_albedo = true; mmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mmat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var mshown := Gfx.see_through(mmat)
 	mist_n = mm.node(mshown, G); mist_n.position = Vector3(WELL.x, 0.5, WELL.z); mist_n.visible = false; mist_n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mist_n.set_meta("mat", mshown)
@@ -710,17 +715,23 @@ func update(dt: float, p: Player) -> void:
 		well_t += dt; _well_snd -= dt
 		if p.hp < p.max_hp and _alone():
 			var a := 0.0
-			if rm != null and rm.me != null: a = rm.heal(rm.me, 15.0 * dt, rm.me); p.hp = maxf(0.0, rm.me.hp)   # (6-1's swap mode: the four peoples' one health)
-			elif rm == null: a = minf(p.max_hp, p.hp + 15.0 * dt) - p.hp; p.hp += a
+			if rm != null and rm.me != null: a = rm.heal(rm.me, WELL_HEAL * dt, rm.me); p.hp = maxf(0.0, rm.me.hp)   # (6-1's swap mode: the four peoples' one health)
+			elif rm == null: a = minf(p.max_hp, p.hp + WELL_HEAL * dt) - p.hp; p.hp += a
 			if a > 0.0 and _well_snd <= 0.0: _well_snd = 1.4; Snd.play("elf_well", 0.6)   # (drops falling, while it mends you)
-		_tell("well", "생명의 달샘 · 초당 체력 15 회복 · 5초 머물면 물안개")
+		_tell("well", "생명의 달샘 · 초당 체력 %d 회복 · 5초 머물면 짙은 물안개" % int(WELL_HEAL))
 		if fx != null and randf() < dt * 8.0: fx.glow(Vector3(WELL.x + randf_range(-2.0, 2.0), WELL.y + 0.1, WELL.z + randf_range(-2.0, 2.0)), Vector3(0, randf_range(0.6, 1.4), 0), 0.9, 0.12, 0.02, Color(0.6, 1.0, 0.95, 0.7), 0.0, 0.5)
-		if well_t >= 5.0 and mist < 1.0: _tell("mist", "물안개가 피어오릅니다 · 정자 안에서는 멀리서 보이지 않습니다")
+		if well_t >= 5.0 and mist < 1.0: _tell("mist", "짙은 물안개 · 안에서는 앞이, 밖에서는 안이 보이지 않습니다")
 	else: well_t = 0.0
 	mist = move_toward(mist, 1.0 if well_t >= 5.0 else 0.0, dt / (1.2 if well_t >= 5.0 else 4.0))
 	if mist_n != null:
 		mist_n.visible = mist > 0.01
 		if mist_n.visible: Gfx.set_alpha(mist_n.get_meta("mat") as Material, mist); mist_n.rotation.y += dt * 0.1
+	# inside the risen mist the air itself thickens: a few metres off everything has gone into it; out of the dome it clears
+	if world != null:
+		var mdist := Vector2(p.pos.x - WELL.x, p.pos.z - WELL.z).length()
+		var inside := 1.0 - smoothstep(MIST_R - 1.4, MIST_R + 0.2, mdist)
+		if p.pos.y > WELL.y + MIST_R * 0.6: inside = 0.0
+		world.thicken_air(mist * inside, MIST_FOG, MIST_DENSITY)
 	# the portals
 	if port_cd <= 0.0 and live and _alone():
 		for q: Dictionary in portals:

@@ -377,6 +377,26 @@ func dispose() -> void:
 	if group: group.queue_free(); group = null
 	Phys.clear(); crates.clear(); lamps.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; wood = null; plain = null; road = null; altar = null; village = null; lab = null; safari = null; ship = null; fire_mats.clear()
 
+## the stage's fog, its colour as shown (`fogc`) and its density: the fog layer over everything solid, Godot's own for what is
+## see-through, and the globals Forward+'s see-through layers read
+func _set_fog(fogc: Vector3, density: float) -> void:
+	var e: float = style.get("exposure", 1.15); var fog_scene := Gfx.scene_for(fogc, e)   # (three.js mixed the fog colour into the finished picture; this scene colour tone maps to it)
+	fog_mat.set_shader_parameter("col", Gfx.albedo_of(fog_scene)); fog_mat.set_shader_parameter("density", density)
+	fog_mat.set_shader_parameter("disp", fogc); fog_mat.set_shader_parameter("exposure", Gfx.exposure(e))   # (Forward+: mixed as shown)
+	env.fog_light_color = Color(fog_scene.x, fog_scene.y, fog_scene.z).linear_to_srgb(); env.fog_depth_end = sqrt(3.0) / density
+	Gfx.set_view_globals(Gfx.exposure(e), Gfx.TONE_WHITE, density, fogc, fog_scene, env.fog_depth_end)   # (Forward+'s see-through layers)
+
+## the air thickened round you (6-1's moonwell mist, 1.33.0): the stage's fog drawn toward `col` (as shown) and `density` by
+## `k`, 0 the stage's own and 1 the mist's, so that a few metres off everything has gone into it
+var _air_k := 0.0
+func thicken_air(k: float, col: Vector3, density: float) -> void:
+	k = clampf(k, 0.0, 1.0)
+	if absf(k - _air_k) < 0.002 and not (k == 0.0 and _air_k != 0.0): return
+	if style.is_empty() or style.get("toy", false): return
+	_air_k = k
+	_set_fog(Vector3(style.fog[0], style.fog[1], style.fog[2]).lerp(col, k), lerpf(float(style.density), density, k))
+func air_k() -> float: return _air_k
+
 func build_stage(stage: int) -> void:
 	dispose()
 	var S: Dictionary = STAGE_STYLE[Store.map_of(stage)]; style = S   # (4-2 and 4-3: 4-1's ship)
@@ -391,10 +411,7 @@ func build_stage(stage: int) -> void:
 	sky_mat.set_shader_parameter("zenith", Vector3(S.zenith[0], S.zenith[1], S.zenith[2]))
 	sky_mat.set_shader_parameter("glow", Vector3(S.glow[0], S.glow[1], S.glow[2]))
 	var fog_scene := Gfx.scene_for(fogc, e)   # three.js mixed the fog colour into the finished picture; this scene colour tone maps to it
-	fog_mat.set_shader_parameter("col", Gfx.albedo_of(fog_scene)); fog_mat.set_shader_parameter("density", float(S.density))
-	fog_mat.set_shader_parameter("disp", fogc); fog_mat.set_shader_parameter("exposure", Gfx.exposure(e))   # (Forward+: mixed as shown)
-	env.fog_light_color = Color(fog_scene.x, fog_scene.y, fog_scene.z).linear_to_srgb(); env.fog_depth_end = sqrt(3.0) / S.density
-	Gfx.set_view_globals(Gfx.exposure(e), Gfx.TONE_WHITE, float(S.density), fogc, fog_scene, env.fog_depth_end)   # (Forward+'s see-through layers)
+	_air_k = 0.0; _set_fog(fogc, float(S.density))
 	var hs := Color(S.hemi[0]); var hg := Color(S.hemi[1]); var hi: float = S.hemi[2]
 	env.ambient_light_color = lin(Color((hs.r + hg.r) / 2, (hs.g + hg.g) / 2, (hs.b + hg.b) / 2)); env.ambient_light_energy = hi
 	var half := lin(Color((hs.r - hg.r) / 2, (hs.g - hg.g) / 2, (hs.b - hg.b) / 2))

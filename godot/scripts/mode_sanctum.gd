@@ -121,7 +121,7 @@ func _resound(lead: String) -> void:
 ## what the screen says of the resonance, and what the place does at it
 func resound_title() -> String: return "마력 공명"
 func open_line() -> String: return "정자 안을 차지하세요"
-func resound_line() -> String: return ("우리" if rm.resonant == "us" else "적") + " 편의 포탈 대기 8초 · 달샘 회복 초당 25"
+func resound_line() -> String: return ("우리" if rm.resonant == "us" else "적") + " 편의 포탈 대기 8초 · 달샘 회복 초당 " + str(int(Realm.WELL_HEAL_UP))
 func on_resound(_lead: String) -> void: pass
 
 func _won_round(team: String) -> void:

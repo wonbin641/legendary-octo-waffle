@@ -4977,14 +4977,19 @@ func _elf_wood(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, c
 	pl.reset(ElfWood.WELL.x, ElfWood.WELL.z + 0.5, -PI / 2.0); pl.pos.y = ElfWood.WELL.y; _wood_hp(gm, pl, 400.0)
 	_wood_tick(gm, en, pl, g, pr, w, cam, 2.0); var well_hp := pl.hp; var mist_2s := W.mist; var hid_2s := W.hides(pl, 20.0)
 	_wood_tick(gm, en, pl, g, pr, w, cam, 4.5); var mist_on := W.mist; var hid_far := W.hides(pl, 20.0); var hid_near := W.hides(pl, 8.0)
+	var air_in := w.air_k(); var air_d: float = float(w.fog_mat.get_shader_parameter("density")); var air_c: Vector3 = w.fog_mat.get_shader_parameter("disp")
 	g.shots += 1; _wood_tick(gm, en, pl, g, pr, w, cam, 0.1); var hid_shot := W.hides(pl, 20.0)
 	_wood_tick(gm, en, pl, g, pr, w, cam, 2.2); var hid_again := W.hides(pl, 20.0)
 	_wood_hp(gm, pl, Player.MAX_HP - 5.0); _wood_tick(gm, en, pl, g, pr, w, cam, 1.0); var well_full := pl.hp
 	pl.pos = Vector3(ElfWood.WELL.x + 9.0, 0.0, ElfWood.WELL.z); _wood_hp(gm, pl, 400.0); _wood_tick(gm, en, pl, g, pr, w, cam, 1.0); var well_out := pl.hp; var hid_out := W.hides(pl, 20.0)
+	var air_out := w.air_k(); var mist_out := W.mist; var air_d0: float = float(w.fog_mat.get_shader_parameter("density"))
 	_wood_tick(gm, en, pl, g, pr, w, cam, 4.5); var mist_off := W.mist
-	check("the moonwell: its water mends you 15 a second (never past full), nowhere else does anything; hold it five seconds and mist rises over the pavilion, in which nobody farther off than 9 m sees you until you fire (two seconds, then hidden again); out of the water the mist thins away",
-		absf(well_hp - 430.0) < 1.0 and mist_2s == 0.0 and not hid_2s and mist_on == 1.0 and hid_far and not hid_near and not hid_shot and hid_again and well_full == Player.MAX_HP and well_out == 400.0 and not hid_out and mist_off == 0.0,
+	check("the moonwell: its water mends you 30 a second (the owner's, 1.33.0: twice the 15 it was; never past full), nowhere else does anything; hold it five seconds and mist rises over the pavilion, in which nobody farther off than 9 m sees you until you fire (two seconds, then hidden again); out of the water the mist thins away",
+		absf(well_hp - 460.0) < 1.0 and is_equal_approx(ElfWood.WELL_HEAL, 30.0) and mist_2s == 0.0 and not hid_2s and mist_on == 1.0 and hid_far and not hid_near and not hid_shot and hid_again and well_full == Player.MAX_HP and well_out == 400.0 and not hid_out and mist_off == 0.0,
 		[well_hp, mist_2s, mist_on, hid_far, hid_near, hid_shot, hid_again, well_full, well_out, mist_off])
+	check("inside the moonwell's mist the air itself thickens (the owner's, 1.33.0: so you cannot see ahead): the fog drawn to the mist's pale colour, half gone at 2.8 m and all at 5; a step out of its dome and the stage's own air again, though the mist itself still hangs there",
+		air_in == 1.0 and is_equal_approx(air_d, ElfWood.MIST_DENSITY) and air_c.is_equal_approx(ElfWood.MIST_FOG) and 1.0 - exp(-pow(ElfWood.MIST_DENSITY * 5.0, 2.0)) > 0.89
+		and air_out == 0.0 and mist_out > 0.5 and is_equal_approx(air_d0, float(w.style.density)), [air_in, air_d, air_c, air_out, mist_out, air_d0])
 	# the veil ferns
 	var fern: Dictionary = W.ferns[2]; var fmat: Material = fern.mat
 	pl.pos = Vector3(float(fern.x), float(fern.y), float(fern.z)); _wood_tick(gm, en, pl, g, pr, w, cam, 2.5)
@@ -5306,8 +5311,8 @@ func _swap_mode(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, 
 	_wood_tick(gm, en, pl, g, pr, w, cam, 4.5); var wl_hid := W.hides(pl, 20.0)
 	me.ammo = rm.kit.mag(me); me.fire_t = 0.0; g.trigger = true; _wood_tick(gm, en, pl, g, pr, w, cam, 1.0 / 30.0); g.trigger = false; _wood_tick(gm, en, pl, g, pr, w, cam, 1.0 / 30.0); var wl_shot := W.hides(pl, 20.0)
 	_wood_tick(gm, en, pl, g, pr, w, cam, 2.2); var wl_again := W.hides(pl, 20.0)
-	check("the moonwell mends the four peoples' one health 15 a second, whoever you are (the dwarf here; the team battles' well is not at it as well); in its mist your people's weapon gives you away as a gun did: two seconds, then hidden again",
-		me.race == "dwarf" and absf(wl_hp - 430.0) < 1.0 and wl_hid and not wl_shot and wl_again and not md.circles(), [me.race, wl_hp, wl_hid, wl_shot, wl_again])
+	check("the moonwell mends the four peoples' one health 30 a second (1.33.0), whoever you are (the dwarf here; the team battles' well is not at it as well); in its mist your people's weapon gives you away as a gun did: two seconds, then hidden again",
+		me.race == "dwarf" and absf(wl_hp - 460.0) < 1.0 and wl_hid and not wl_shot and wl_again and not md.circles(), [me.race, wl_hp, wl_hid, wl_shot, wl_again])
 	# ---- the portals carry you as they always did (the wood's: a second and a half between two); never the shadows ----
 	var po0: Dictionary = W.portals[0]; var po1: Dictionary = W.portals[1]
 	md.swap_t = 0.0; md.swap("orc"); pl.pos = po0.a; pl.vel = Vector3.ZERO; W.port_cd = 0.0; _wood_tick(gm, en, pl, g, pr, w, cam, 0.1)
@@ -5709,8 +5714,8 @@ func _realm_fights(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: Worl
 	var a_us: Realm.Fighter = ally.call("dwarf"); rm._port(a_us, q0); rm._port(oc, q0); var cd_us := a_us.port_t; var cd_them := oc.port_t
 	a_us.pos = ElfWood.WELL + Vector3(1.0, 0, 0); a_us.hp = 100.0; var hp0 := a_us.hp; stepm.call(1.0); var well_up := a_us.hp - hp0
 	md.resonated = true; rm.resonant = ""; a_us.hp = 100.0; stepm.call(1.0); var well_plain := a_us.hp - 100.0
-	check("at 50% the sanctum's mana resounds: from then the side behind waits eight seconds at a portal, not fifteen, and the moonwell mends 25 a second, not 15 (once a round)",
-		res and cd_us == 15.0 and cd_them == 8.0 and near.call(well_up, 25.0, 0.5) and near.call(well_plain, 15.0, 0.5), [res, cd_us, cd_them, well_up, well_plain])
+	check("at 50% the sanctum's mana resounds: from then the side behind waits eight seconds at a portal, not fifteen, and the moonwell mends 50 a second, not 30 (once a round; both twice what they were since 1.33.0)",
+		res and cd_us == 15.0 and cd_them == 8.0 and near.call(well_up, 50.0, 0.5) and near.call(well_plain, 30.0, 0.5), [res, cd_us, cd_them, well_up, well_plain])
 	set_up.call("elf"); me.pos = Vector3(Z.x, Phys.ground_at(Z.x, 1.5, Z.z + 4.5, 0.3), Z.z + 4.5); pl.pos = me.pos; md.gauge.us = 98.9; md.resonated = true; stepm.call(0.2); into.call(oc, 0.0, -4.5); stepm.call(5.0)
 	var ot := md.overtime and float(md.gauge.us) == 99.0 and md.phase == "fight"; var need0 := md.hold_need(); md.ot_t = 16.0; var need1 := md.hold_need(); md.ot_t = 31.0; var need2 := md.hold_need(); md.ot_t = 1.0
 	oc.pos = A; stepm.call(2.5); var not_done := md.phase == "fight"; stepm.call(0.7)

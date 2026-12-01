@@ -13,7 +13,7 @@ const SIDE := 5
 const SPAWN_SAFE := 2.0            # ours: nothing hurts someone this long after he is back
 const SPAWN_HASTE := 1.25          # ours: the base circle's speed for the first four seconds (the papers give the seconds)
 const SPAWN_HASTE_T := 4.0
-const WELL_HEAL := 15.0; const WELL_HEAL_UP := 25.0
+const WELL_HEAL := 30.0; const WELL_HEAL_UP := 50.0   # (the moonwell's mending a second, and once the sanctum resounds: twice the 15 and 25 they were since 1.33.0, the owner's)
 const PORT_CD := 15.0; const PORT_CD_UP := 8.0
 const AMP := {"speed": 1.3, "splash": 1.6, "splash_dmg": 0.3}   # the amplifying circle: a shot through it is 30% faster and bursts a little (ours: the burst's size)
 const WIND := 1.3
