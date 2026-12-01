@@ -200,8 +200,10 @@ func _ready() -> void:
 	check("in the toy room's fight the paper map at the top right is the map button (a tap on it opens the tactical map), and the battery, the tray and the map lie under none of the touch controls",
 		paper == lay.map and paper.size.x > 46.0 and map_open and under.is_empty(), [paper, ui.cur, under])
 	if map_open: main.close_map(); await _frames()
-	# stage 6: the alchemist's bomb is a pill low in the middle of the screen; a tap throws one, and the pill counts the seconds to the next
-	main.command("start 10"); await get_tree().create_timer(0.8).timeout; await _tap(Vector2(450, 200)); await get_tree().create_timer(0.2).timeout
+	# stage 6 with your guns (6-B on your own; 6-1 has been the swap mode since 1.30.0): the alchemist's bomb is a pill low in the
+	# middle of the screen; a tap throws one, and the pill counts the seconds to the next
+	Store.settings.altarMode = "solo"
+	main.command("start 16"); await get_tree().create_timer(0.8).timeout; await _tap(Vector2(450, 200)); await get_tree().create_timer(0.2).timeout
 	var fp: Dictionary = main._touch_pills(); var f_has := fp.has("flask"); var f_rect: Rect2 = fp.flask[0] if f_has else Rect2(); var f_word := str(fp.flask[1]) if f_has else ""
 	var f_clear := not f_rect.intersects(main._touch_rects().pad as Rect2); var fb: Dictionary = main._touch_buttons()
 	for k in fb:
@@ -209,8 +211,25 @@ func _ready() -> void:
 	await _tap(f_rect.get_center()); await get_tree().create_timer(0.2).timeout
 	var f_after := str(main._touch_pills().get("flask", [null, ""])[1]); var f_thrown: int = main.game.flasks; var f_cd: float = main.game.flask_cd
 	await _tap(f_rect.get_center()); await _frames(4)
-	check("on stage 6-1 the alchemist's bomb is a button low in the middle of the phone's screen, under none of the other controls: a tap throws one, then it counts the seconds to the next and a tap does nothing",
+	check("on stage 6-B on your own (with your guns) the alchemist's bomb is a button low in the middle of the phone's screen, under none of the other controls: a tap throws one, then it counts the seconds to the next and a tap does nothing",
 		f_has and f_word == "연금술 폭탄" and f_clear and f_rect.size.y >= 44.0 and f_thrown == 1 and f_cd > 11.0 and f_after == "연금술 폭탄 12초" and main.game.flasks == 1, [f_rect, f_word, f_clear, f_thrown, f_cd, f_after])
+	# 6-1's swap mode on the phone: no alchemist's bomb pill (your people's bomb is a round button); the round '교대' button
+	# makes you the next of the four
+	Store.settings.realmMode = "solo"
+	main.command("start 10"); await get_tree().create_timer(0.8).timeout; await _tap(Vector2(450, 200)); await get_tree().create_timer(0.2).timeout
+	var sw_rm = main.game.rm; var sw_p: Dictionary = main._touch_pills(); var sw_b: Dictionary = main._touch_buttons(); var sw_scr := Rect2(Vector2.ZERO, main.hud.size); var sw_clash := []
+	var sw_race0: String = sw_rm.me.race if sw_rm != null and sw_rm.me != null else ""
+	if sw_b.has("switch"):
+		var sp1: Vector2 = sw_b.switch[0]; var sr1: float = sw_b.switch[1]
+		if not sw_scr.grow(-2.0).encloses(Rect2(sp1 - Vector2.ONE * sr1, Vector2.ONE * sr1 * 2.0)): sw_clash.push_back("off")
+		if (main._touch_rects().pad as Rect2).grow(sr1).has_point(sp1): sw_clash.push_back("pad")
+		for k in sw_b:
+			if k != "switch" and sp1.distance_to(sw_b[k][0]) < sr1 + float(sw_b[k][1]) + 2.0: sw_clash.push_back(k)
+		await _tap(sp1); await _frames(4)
+	var sw_race1: String = sw_rm.me.race if sw_rm != null and sw_rm.me != null else ""
+	check("6-1's swap mode on the phone: no alchemist's bomb pill (your people's bomb is a round button); the round '교대' button, on the screen and clear of the others, makes you the next people (the elf, then the dwarf)",
+		sw_rm != null and sw_rm.mode is ModeSwap and not sw_p.has("flask") and sw_b.has("switch") and str(sw_b.switch[2]) == "교대" and sw_b.has("bomb") and sw_race0 == "elf" and sw_race1 == "dwarf" and sw_clash.is_empty(),
+		[sw_p.keys(), sw_b.keys(), sw_race0, sw_race1, sw_clash])
 	# stage 6-1's team battles on the phone: the altar is a button while the round is made ready; the round buttons are the
 	# people's own (attack, special, Shift, bomb, ultimate, dagger, parry) and lie clear of one another and of the arrows
 	Store.settings.realmMode = "sanctum"; Store.settings.realmRace = "orc"
