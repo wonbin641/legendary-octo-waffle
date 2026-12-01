@@ -57,7 +57,7 @@ func _ready() -> void:
 ## the settings a new player starts with (touch: a phone or a touch screen). corpseShot: stage 2's zombie corpse shot (Guns,
 ## touch only), on until you turn it off
 static func settings0(touch: bool) -> Dictionary:
-	return {"sens": 1.0, "vol": 0.7, "music": 0.7, "autoFire": touch, "corpseShot": true, "gfx": "auto", "fps": false, "dev": false, "god": false, "cross": "cross", "crossColor": "ece6d8", "mailTo": ""}
+	return {"sens": 1.0, "vol": 0.7, "music": 0.7, "autoFire": touch, "corpseShot": true, "gfx": "auto", "fps": false, "dev": false, "god": false, "cross": "cross", "crossColor": "ece6d8", "adsColor": "ff4b3a", "mailTo": ""}
 
 ## where the computer's quality ladder last settled (the browser game keeps it as yard07.gfxlvl); -1 when never
 func level_saved() -> int:

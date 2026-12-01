@@ -3,9 +3,12 @@ extends RefCounted
 ## Stage 4: inside a spaceship. From the airlock a narrow dog-leg passage climbs north into a long corridor (160 m). The bridge is at
 ## its west end (two storeys, a gallery at 7 m), the main hall at its east end with the reactor in the middle. Both have sliding doors.
 ## Ported from src/04f_ship.js: the same walls, the same colliders in the same order, the same crates.
-## The ship is played in three parts (Store.SHIP), the whole ship built for each: 4-1 (part "corr") from the airlock along the
-## corridor, its robots to clear, both doors shut; 4-2 ("bridge") from the corridor's west end into the bridge and its gold bee;
-## 4-3 ("hall") from its east end into the main hall and the boss drone. Only that part's robots are on board, and only its door opens.
+## The ship is played in three parts (Store.SHIP). 4-2 ("bridge") and 4-3 ("hall") are played on the whole ship: 4-2 from the
+## corridor's west end into the bridge and its gold bee, 4-3 from its east end into the main hall and the boss drone. Only that
+## part's robots are on board, and only its door opens. 4-1 ("corr") has a ship of its own since 1.27.0 (the owner's wish): just a
+## corridor bent like a ㄱ turned over to the right (┌), from the same airlock straight north up its west leg, then right along its
+## east leg to the bridge's door at its end, shut. No crates there (so no health potions), barricades along its walls, and behind
+## most of them a spider mine buried where the barricade hides it. Cleared, that door slides open and the gold bee comes out (Cut).
 
 const ROOMS := [   # x0, z0, x1, z1, ceiling height, kind
 	[-123.0, -28.0, -92.0, 13.0, 16.0, "bridge"], [-92.0, -12.5, 68.0, -2.5, 6.0, "corr"], [68.0, -48.0, 162.0, 45.0, 16.0, "hall"],
@@ -26,6 +29,18 @@ const HATCHES := [[75.2, -16.0], [75.2, 22.0], [90.0, 40.0], [118.0, 40.8], [150
 const PYR_OX := 27.0
 const PYR_OZ := 25.0
 const PYR_BOTTOM := -9.0
+# ---- 4-1's ship: the west leg (north from the airlock, 9.5 m wide, 95 m long), the east leg (10 m wide, 95 m long from the turn),
+# the room behind the bridge's door at its end (the bee's, only seen as the door opens), and the same airlock you start in
+const ROOMS_41 := [[-46.5, -70.0, -37.0, 25.0, 6.0, "corr"], [-37.0, -70.0, 58.0, -60.0, 6.0, "corr"], [58.0, -76.0, 78.0, -54.0, 9.0, "bridge"],
+	[-44.0, 25.0, -39.5, 29.5, 4.5, "lock"]]
+const DOOR_41 := {"x": 57.7, "z0": -70.0, "z1": -60.0, "h": 6.0, "name": "운전실", "inward": 1.0, "room": "bridge", "who": "gdrone", "title": "황금꿀벌드론", "tone": "bee", "part": "bridge"}
+## the barricades (3 m long, 0.7 m thick, 1.15 m high, a yellow top), 1.7 m off alternate walls every 12 m: [x, z, runs along x]
+const BARS_41 := [[-44.8, 12.0, false], [-38.7, 0.0, false], [-44.8, -12.0, false], [-38.7, -24.0, false], [-44.8, -36.0, false], [-38.7, -48.0, false],
+	[-28.0, -61.7, true], [-16.0, -68.3, true], [-4.0, -61.7, true], [8.0, -68.3, true], [20.0, -61.7, true], [32.0, -68.3, true], [44.0, -61.7, true]]
+const BAR_HALF := [1.5, 0.35]   # half its length, half its thickness
+const BEE_41 := Vector3(70.0, 3.6, -65.0)   # where the gold bee hangs in the dark behind the door, until it opens
+const MAP_41 := {"cx": 16.0, "cz": -23.0, "h": 64.0}   # the tactical map's frame round 4-1's corridor (TacMap)
+static var rooms: Array = ROOMS   # the ship being played: its rooms (4-1's own, or the whole ship's), set as it is built
 
 var part := "corr"         # which of the three parts is played (Store.SHIP): set before build
 var steps: Array = []     # {k, ax, az, y, w, land}
@@ -55,13 +70,24 @@ var screens_mat: StandardMaterial3D   # the bridge's screens, flickering
 var key_glow: MeshInstance3D
 
 static func room_at(x: float, z: float) -> Array:   # the room a point is in (the airlock does not count: you never get in there)
-	for R: Array in ROOMS:
+	for R: Array in rooms:
 		if R[5] != "lock" and x >= R[0] and x <= R[2] and z >= R[1] and z <= R[3]: return R
 	return []
 static func ceil_at(x: float, z: float) -> float:
-	for R: Array in ROOMS:
+	for R: Array in rooms:
 		if R[5] != "lock" and x >= R[0] and x <= R[2] and z >= R[1] and z <= R[3]: return R[4]
 	return 30.0
+## where a drone that finds itself in no room heads for: the main hall on the whole ship, the long east leg on 4-1's
+static func home_room() -> Array: return ROOMS_41[1] if rooms == ROOMS_41 else ROOMS[2]
+## the spot behind barricade b where it hides a mine from the corridor: in the strip between it and its wall, at along metres
+## from its middle
+static func behind_bar(b: int, along: float) -> Vector2:
+	var q: Array = BARS_41[b]; var R: Array = ROOMS_41[0] if not q[2] else ROOMS_41[1]
+	if q[2]:   # the east leg: the strip on the wall's side, across z
+		var wz: float = R[1] if q[1] < (R[1] + R[3]) / 2.0 else R[3]; var fz: float = q[1] - BAR_HALF[1] if wz < q[1] else q[1] + BAR_HALF[1]
+		return Vector2(q[0] + along, (wz + fz) / 2.0)
+	var wx: float = R[0] if q[0] < (R[0] + R[2]) / 2.0 else R[2]; var fx_: float = q[0] - BAR_HALF[1] if wx < q[0] else q[0] + BAR_HALF[1]
+	return Vector2((wx + fx_) / 2.0, q[1] + along)
 static func in_pit(x: float, z: float, m := 0.0) -> bool:
 	return absf(x - REACTOR.x) < PYR_OX + m and absf(z - REACTOR.z) < PYR_OZ + m
 
@@ -298,7 +324,7 @@ static func tex_boxes(list: Array) -> ArrayMesh:
 	return st.commit()
 
 func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
-	world = w
+	world = w; rooms = ROOMS_41 if part == "corr" else ROOMS
 	var ax := PYR_OX; var az := PYR_OZ
 	for k in range(1, 24):
 		var L: float = 0.0 if k % 8 != 0 else [3.0, 2.5][k / 8 - 1]; var sw := 0.55 + L
@@ -310,8 +336,10 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 	var box := func(x0: float, y0: float, z0: float, x1: float, y1: float, z1: float, col: String) -> void:
 		Phys.add_collider(x0, y0, z0, x1, y1, z1, "metal"); solid.push_back([x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, col])
 	# 1. the floor plan into a half-metre grid: every cell knows the ceiling over it (0 = outside the ship)
-	var CS := 0.5; var GX := -126.0; var GZ := -50.0; var NX := 580; var NZ := 192; var h_at := PackedFloat32Array(); h_at.resize(NX * NZ)
-	for Rm in ROOMS:
+	var CS := 0.5; var GX := -126.0; var GZ := -50.0; var NX := 580; var NZ := 192
+	if part == "corr": GX = -50.0; GZ = -80.0; NX = 264; NZ = 224   # (4-1's corridor: x -50..82, z -80..32)
+	var h_at := PackedFloat32Array(); h_at.resize(NX * NZ)
+	for Rm in rooms:
 		var i0 := roundi((Rm[0] - GX) / CS); var i1 := roundi((Rm[2] - GX) / CS); var j0 := roundi((Rm[1] - GZ) / CS); var j1 := roundi((Rm[3] - GZ) / CS)
 		for i in range(i0, i1):
 			for j in range(j0, j1): h_at[j * NX + i] = maxf(h_at[j * NX + i], Rm[4])
@@ -340,7 +368,7 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 	var floor_mat := {"corr": Gfx.std(Color.WHITE, 0.55, 0.45, plate_tex()), "pass": Gfx.std(Color.WHITE, 0.5, 0.6, grate_tex()), "bridge": Gfx.std(Color.WHITE, 0.9, 0.05, carpet_tex())}
 	floor_mat.lock = floor_mat.pass
 	var ceils := []
-	for Rm in ROOMS:
+	for Rm in rooms:
 		Phys.add_collider(Rm[0], Rm[4], Rm[1], Rm[2], Rm[4] + 0.4, Rm[3], "metal"); ceils.push_back([Rm[0], Rm[4], Rm[1], Rm[2], Rm[4] + 0.4, Rm[3]])
 		if Rm[5] == "hall": continue   # the hall's floor is laid round its hidden pit
 		var fs: float = 1.5 if Rm[5] == "pass" or Rm[5] == "lock" else (3.0 if Rm[5] == "bridge" else 6.0); var fx0: float = Rm[0]; var fz1: float = Rm[3]
@@ -352,6 +380,13 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 		var cy := CylinderMesh.new(); cy.top_radius = r; cy.bottom_radius = r; cy.height = a.distance_to(b); cy.radial_segments = 8; cy.rings = 0
 		pipes.append_from(cy, 0, Transform3D(Basis(Vector3.RIGHT, PI / 2) if absf(b.z - a.z) > absf(b.x - a.x) else Basis(Vector3.BACK, PI / 2), (a + b) / 2))
 	var screens := []
+	var sign_at := func(tex: Texture2D, sx: float, sy: float, sz: float, ry: float, sw: float) -> void:   # unlit, as the browser game's MeshBasicMaterial
+		var sm_ := MeshInstance3D.new(); var sq := QuadMesh.new(); sq.size = Vector2(sw, sw * 0.3125); sm_.mesh = sq; var smat_ := Gfx.unlit(Color.WHITE); smat_.albedo_texture = tex; sm_.material_override = smat_
+		sm_.position = Vector3(sx, sy, sz); sm_.rotation.y = ry; G.add_child(sm_)
+	if part == "corr":   # 4-1: its own ship, the ┌ corridor
+		_build_41(w, G, solid, glow, box, pipe, sign_at); _kit(G, solid, glow, pipes, kit_mat, glow_mat)
+		Phys.index_colliders(); Phys.build_nav()
+		w.start = (STARTS[part] as Dictionary).duplicate(); w.spawns.clear(); return
 	# 4. the passage from the airlock: red warning lamps, the airlock door behind you
 	pipe.call(Vector3(-43.7, 3.9, 13), Vector3(-43.7, 3.9, 25), 0.12); pipe.call(Vector3(-39.8, 3.7, 13), Vector3(-39.8, 3.7, 25), 0.09)
 	pipe.call(Vector3(-44, 3.9, 7.3), Vector3(-22, 3.9, 7.3), 0.12); pipe.call(Vector3(-44, 3.7, 12.7), Vector3(-22, 3.7, 12.7), 0.09)
@@ -362,12 +397,7 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 		var bl := MeshInstance3D.new(); bl.mesh = Gfx.box(Vector3(0.25, 0.25, 0.25)); bl.material_override = red; bl.position = Vector3(q[0], 3.4, q[1]); G.add_child(bl); w.blink.push_back(bl)
 	for q in [[-44.0, 7.0, -39.5, 13.0], [-26.5, 7.0, -22.0, 13.0], [-26.5, -2.5, -22.0, -1.6]]:   # hazard stripes at the turns
 		for i in range(0, roundi((q[2] - q[0]) / 0.5), 2): glow.push_back([0.5, 0.01, 0.12, q[0] + 0.25 + i * 0.5, 0.012, q[1] + 0.1, "e8b040"]); glow.push_back([0.5, 0.01, 0.12, q[0] + 0.25 + i * 0.5, 0.012, q[3] - 0.1, "e8b040"])
-	Phys.add_collider(-44, 0, DOOR_Z - 0.2, -39.5, 4.5, DOOR_Z + 0.2, "metal")
-	solid.push_back([0.35, 4.5, 0.5, -44.0 + 0.17, 2.25, DOOR_Z, "2a2f3a"]); solid.push_back([0.35, 4.5, 0.5, -39.5 - 0.17, 2.25, DOOR_Z, "2a2f3a"])
-	# inside the airlock: the outer hatch, a round window full of stars
-	var hw_ := MeshInstance3D.new(); hw_.mesh = _disc(1.3, 32); var hwm := Gfx.unlit(Color.WHITE); hwm.albedo_texture = space_tex(0.3); hw_.material_override = hwm
-	hw_.position = Vector3(-41.75, 2.2, 29.45); hw_.rotation.y = PI; G.add_child(hw_); solid.push_back([3.2, 3.2, 0.2, -41.75, 2.2, 29.5, "2a2f3a"])
-	w.lamps.push_back({"x": -41.75, "y": 3.6, "z": 27.5})
+	_airlock(w, G, solid)
 	# 5. the corridor (160 m): pipes, a light strip on each wall, panels in the ceiling, low barricades to hide behind
 	pipe.call(Vector3(-92, 5.2, -12.2), Vector3(68, 5.2, -12.2), 0.16); pipe.call(Vector3(-92, 4.7, -12.25), Vector3(68, 4.7, -12.25), 0.1)
 	pipe.call(Vector3(-92, 5.2, -2.8), Vector3(-26.5, 5.2, -2.8), 0.16); pipe.call(Vector3(-22, 5.2, -2.8), Vector3(68, 5.2, -2.8), 0.16)
@@ -384,25 +414,13 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 	for sx: float in [-80.0, -55.0, -40.0, -15.0, 8.0, 33.0, 52.0]:   # sealed side doors along the corridor walls (the doors' face)
 		side_x.push_back(Transform3D(Basis.IDENTITY, Vector3(sx, 1.6, -12.44))); side_x.push_back(Transform3D(Basis.IDENTITY, Vector3(sx + 6, 1.6, -2.56)))
 		glow.push_back([0.3, 0.12, 0.05, sx + 1.5, 1.7, -12.36, "ff3a2a"]); glow.push_back([0.3, 0.12, 0.05, sx + 4.5, 1.7, -2.64, "ff3a2a"])
-	var sign_at := func(tex: Texture2D, sx: float, sy: float, sz: float, ry: float, sw: float) -> void:   # unlit, as the browser game's MeshBasicMaterial
-		var sm_ := MeshInstance3D.new(); var sq := QuadMesh.new(); sq.size = Vector2(sw, sw * 0.3125); sm_.mesh = sq; var smat_ := Gfx.unlit(Color.WHITE); smat_.albedo_texture = tex; sm_.material_override = smat_
-		sm_.position = Vector3(sx, sy, sz); sm_.rotation.y = ry; G.add_child(sm_)
 	var sdm := Gfx.multimesh(Gfx.box(Vector3(2.4, 3.2, 0.12)), side_x); sdm.material_override = door_mat(2.4, 3.2); G.add_child(sdm); MoonShadow.no_receive(sdm)
 	sign_at.call(sign_tex("운전실", "left", Color("f2a33a")), -24.9, 3.3, -12.43, 0.0, 4.3); sign_at.call(sign_tex("메인홀", "right", Color("5ed6b0")), -18.1, 3.3, -12.43, 0.0, 4.3)
 	x = -86.0
 	while x <= 64.0: w.lamps.push_back({"x": x, "y": 5.2, "z": -7.5}); x += 12.0
 	for q in [[-41.75, 3.9, 18.0], [-33.0, 3.9, 10.0], [-24.25, 3.9, 2.5]]: w.lamps.push_back({"x": q[0], "y": q[1], "z": q[2]})
 	# 5b. the sliding doors onto the bridge and the hall: two leaves that part into the wall
-	for D: Dictionary in DOORS:
-		var d := D.duplicate(); var dw: float = D.z1 - D.z0; var dmat := door_mat(dw, D.h)
-		for nm in ["a", "b"]:
-			var leaf := MeshInstance3D.new(); leaf.mesh = leaf_mesh(dw, D.h, 0.3, nm == "a"); leaf.material_override = dmat; MoonShadow.caster(leaf); MoonShadow.no_receive(leaf); leaf.position = Vector3(D.x, 0.0, (D.z0 + D.z1) / 2); G.add_child(leaf); d[nm] = leaf
-		d.open = 0.0; d.mode = "shut"; d.col = Phys.add_collider(D.x - 0.2, 0, D.z0, D.x + 0.2, D.h, D.z1, "metal"); d.col.door = true; doors.push_back(d)
-		# a sign hung from the ceiling a few metres before the door, facing you as you come down the corridor: the name and 'straight on'
-		var out: float = -D.inward; var hx: float = D.x + out * 4.5
-		sign_at.call(sign_tex(D.name, "up", Color("f2a33a") if D.room == "bridge" else Color("5ed6b0")), hx, 4.5, -7.5, PI / 2 if out > 0 else -PI / 2, 4.4)
-		solid.push_back([0.04, 0.95, 0.04, hx, 5.52, -9.2, "2a2f3a"]); solid.push_back([0.04, 0.95, 0.04, hx, 5.52, -5.8, "2a2f3a"])
-		glow.push_back([0.06, 0.1, D.z1 - D.z0 + 0.4, D.x + (0.32 if D.x < 0 else -0.32), D.h + 0.15, -7.5, "e8b040"])
+	for D: Dictionary in DOORS: _door(G, D, solid, glow, sign_at)
 	# 6. the bridge: 31 x 41 m and 16 m high. A two-storey wall of windows onto space, rows of consoles facing it, the commander's
 	# platform behind them, and an open gallery at 7 m round the other three sides, a wide stair up the north and south walls
 	var BR := BRIDGE; var GY: float = BR.gy
@@ -547,14 +565,7 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 		sh.mesh = scyl; sh.material_override = shaft_mat; sh.position = Vector3(q[0], 1.7, q[1]); sh.visible = false; G.add_child(sh)
 		hatches.push_back({"x": q[0], "z": q[1], "a": la, "b": lb2, "glow": gq, "shaft": sh, "open": false, "k": 0.0})
 	MoonShadow.no_receive(hatches[0].a)
-	# light and draw: the solid kit (vertex colours), the airlock door, the pipes, everything that glows
-	var sm := MeshInstance3D.new(); sm.name = "Solid"; sm.mesh = Gfx.merge_boxes(solid); sm.material_override = kit_mat; G.add_child(sm); MoonShadow.caster(sm)
-	air_door = MeshInstance3D.new(); (air_door as MeshInstance3D).mesh = Gfx.box(Vector3(4.5, 4.5, 0.3)); (air_door as MeshInstance3D).material_override = Gfx.std(Color.WHITE, 0.5, 0.5, airlock_tex())
-	air_door.position = Vector3(-41.75, 2.25, DOOR_Z); G.add_child(air_door); MoonShadow.no_receive(air_door)
-	var pm := MeshInstance3D.new(); pm.name = "Pipes"; pm.mesh = pipes.commit(); pm.material_override = Gfx.std(World.lin("59627a"), 0.45, 0.6); G.add_child(pm); MoonShadow.no_receive(pm)
-	var gmesh := MeshInstance3D.new(); gmesh.name = "Glow"; gmesh.mesh = Gfx.merge_boxes(glow); gmesh.material_override = glow_mat; G.add_child(gmesh); MoonShadow.no_receive(gmesh)
-	# walking grid: only inside the ship
-	Phys.nav_mask = func(nx: float, nz: float) -> bool: return not room_at(nx, nz).is_empty()
+	_kit(G, solid, glow, pipes, kit_mat, glow_mat)
 	# supply crates along the corridor, in the bridge and round the hall
 	var fits := func(fx_: float, fz: float) -> bool:
 		var Rm := room_at(fx_, fz)
@@ -575,6 +586,88 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 	Phys.index_colliders(); Phys.build_nav()
 	w.start = (STARTS[part] as Dictionary).duplicate(); w.spawns.clear()
 
+## the airlock you start in (4-1) and leave by (4-2, 4-3): its inner door's frame and collider, the outer hatch's round window
+## full of stars, its lamp
+func _airlock(w: World, G: Node3D, solid: Array) -> void:
+	Phys.add_collider(-44, 0, DOOR_Z - 0.2, -39.5, 4.5, DOOR_Z + 0.2, "metal")
+	solid.push_back([0.35, 4.5, 0.5, -44.0 + 0.17, 2.25, DOOR_Z, "2a2f3a"]); solid.push_back([0.35, 4.5, 0.5, -39.5 - 0.17, 2.25, DOOR_Z, "2a2f3a"])
+	var hw_ := MeshInstance3D.new(); hw_.mesh = _disc(1.3, 32); var hwm := Gfx.unlit(Color.WHITE); hwm.albedo_texture = space_tex(0.3); hw_.material_override = hwm
+	hw_.position = Vector3(-41.75, 2.2, 29.45); hw_.rotation.y = PI; G.add_child(hw_); solid.push_back([3.2, 3.2, 0.2, -41.75, 2.2, 29.5, "2a2f3a"])
+	w.lamps.push_back({"x": -41.75, "y": 3.6, "z": 27.5})
+
+## a sliding door onto a room at a corridor's end: two leaves that part into the wall, and a sign hung from the ceiling a few metres
+## before it, facing you as you come down the corridor: the name and 'straight on'
+func _door(G: Node3D, D: Dictionary, solid: Array, glow: Array, sign_at: Callable) -> void:
+	var d := D.duplicate(); var dw: float = D.z1 - D.z0; var dmat := door_mat(dw, D.h); var zc: float = (D.z0 + D.z1) / 2
+	for nm in ["a", "b"]:
+		var leaf := MeshInstance3D.new(); leaf.mesh = leaf_mesh(dw, D.h, 0.3, nm == "a"); leaf.material_override = dmat; MoonShadow.caster(leaf); MoonShadow.no_receive(leaf); leaf.position = Vector3(D.x, 0.0, zc); G.add_child(leaf); d[nm] = leaf
+	d.open = 0.0; d.mode = "shut"; d.col = Phys.add_collider(D.x - 0.2, 0, D.z0, D.x + 0.2, D.h, D.z1, "metal"); d.col.door = true; doors.push_back(d)
+	var out: float = -D.inward; var hx: float = D.x + out * 4.5
+	sign_at.call(sign_tex(D.name, "up", Color("f2a33a") if D.room == "bridge" else Color("5ed6b0")), hx, 4.5, zc, PI / 2 if out > 0 else -PI / 2, 4.4)
+	solid.push_back([0.04, 0.95, 0.04, hx, 5.52, zc - 1.7, "2a2f3a"]); solid.push_back([0.04, 0.95, 0.04, hx, 5.52, zc + 1.7, "2a2f3a"])
+	glow.push_back([0.06, 0.1, D.z1 - D.z0 + 0.4, D.x + out * 0.32, D.h + 0.15, zc, "e8b040"])
+
+## light and draw: the solid kit (vertex colours), the airlock door, the pipes, everything that glows; and the walking grid, only
+## inside the ship
+func _kit(G: Node3D, solid: Array, glow: Array, pipes: SurfaceTool, kit_mat: Material, glow_mat: Material) -> void:
+	var sm := MeshInstance3D.new(); sm.name = "Solid"; sm.mesh = Gfx.merge_boxes(solid); sm.material_override = kit_mat; G.add_child(sm); MoonShadow.caster(sm)
+	air_door = MeshInstance3D.new(); (air_door as MeshInstance3D).mesh = Gfx.box(Vector3(4.5, 4.5, 0.3)); (air_door as MeshInstance3D).material_override = Gfx.std(Color.WHITE, 0.5, 0.5, airlock_tex())
+	air_door.position = Vector3(-41.75, 2.25, DOOR_Z); G.add_child(air_door); MoonShadow.no_receive(air_door)
+	var pm := MeshInstance3D.new(); pm.name = "Pipes"; pm.mesh = pipes.commit(); pm.material_override = Gfx.std(World.lin("59627a"), 0.45, 0.6); G.add_child(pm); MoonShadow.no_receive(pm)
+	var gmesh := MeshInstance3D.new(); gmesh.name = "Glow"; gmesh.mesh = Gfx.merge_boxes(glow); gmesh.material_override = glow_mat; G.add_child(gmesh); MoonShadow.no_receive(gmesh)
+	Phys.nav_mask = func(nx: float, nz: float) -> bool: return not room_at(nx, nz).is_empty()
+
+## 4-1's ship, the ┌ corridor (no crates): pipes under its ceiling, a blue light strip along each wall, panels of light overhead,
+## the barricades, sealed side doors, red lamps blinking by the airlock and at the turn, yellow dashes on the floor at the turn,
+## a sign at the top of the west leg pointing right, the bridge's door at the end of the east leg; behind it the bee's room, seen
+## only as that door opens: dark, a window onto space across its far wall, consoles along its sides
+func _build_41(w: World, G: Node3D, solid: Array, glow: Array, box: Callable, pipe: Callable, sign_at: Callable) -> void:
+	var V: Array = ROOMS_41[0]; var E: Array = ROOMS_41[1]; var B: Array = ROOMS_41[2]
+	var vx: float = (V[0] + V[2]) / 2.0; var ez: float = (E[1] + E[3]) / 2.0; var bz: float = (B[1] + B[3]) / 2.0
+	_airlock(w, G, solid)
+	var red := Gfx.unlit(World.lin("ff2a2a"))
+	for q in [[V[0] + 0.05, 2.8, 21.0], [V[2] - 0.05, 2.8, 21.0], [V[0] + 0.05, 3.4, E[1] + 2.0], [E[0] + 2.0, 3.4, E[1] + 0.05]]:
+		var bl := MeshInstance3D.new(); bl.mesh = Gfx.box(Vector3(0.25, 0.25, 0.25)); bl.material_override = red; bl.position = Vector3(q[0], q[1], q[2]); G.add_child(bl); w.blink.push_back(bl)
+	var dash := func(a: Vector2, b: Vector2) -> void:   # yellow dashes along the floor from a to b
+		var n := roundi(a.distance_to(b) / 0.5); var along_x := absf(b.x - a.x) > absf(b.y - a.y)
+		for i in range(0, n, 2):
+			var p := a.lerp(b, (i + 0.5) / n); glow.push_back([0.5 if along_x else 0.12, 0.01, 0.12 if along_x else 0.5, p.x, 0.012, p.y, "e8b040"])
+	dash.call(Vector2(V[0], E[3]), Vector2(V[2], E[3])); dash.call(Vector2(E[0], E[1]), Vector2(E[0], E[3])); dash.call(Vector2(DOOR_41.x - 2.0, E[1]), Vector2(DOOR_41.x - 2.0, E[3]))
+	pipe.call(Vector3(V[0] + 0.3, 5.2, V[3]), Vector3(V[0] + 0.3, 5.2, V[1] + 0.3), 0.16); pipe.call(Vector3(V[0] + 0.35, 4.7, V[3]), Vector3(V[0] + 0.35, 4.7, V[1] + 0.35), 0.1)
+	pipe.call(Vector3(V[2] - 0.3, 5.2, V[3]), Vector3(V[2] - 0.3, 5.2, E[3]), 0.16)
+	pipe.call(Vector3(V[0] + 0.3, 5.2, E[1] + 0.3), Vector3(E[2], 5.2, E[1] + 0.3), 0.16); pipe.call(Vector3(V[0] + 0.35, 4.7, E[1] + 0.35), Vector3(E[2], 4.7, E[1] + 0.35), 0.1)
+	pipe.call(Vector3(E[0], 5.2, E[3] - 0.3), Vector3(E[2], 5.2, E[3] - 0.3), 0.16)
+	glow.push_back([0.04, 0.06, V[3] - V[1], V[0] + 0.04, 2.4, (V[1] + V[3]) / 2, "3a9cff"]); glow.push_back([0.04, 0.06, V[3] - E[3], V[2] - 0.04, 2.4, (E[3] + V[3]) / 2, "3a9cff"])
+	glow.push_back([E[2] - V[0], 0.06, 0.04, (V[0] + E[2]) / 2, 2.4, E[1] + 0.04, "3a9cff"]); glow.push_back([E[2] - E[0], 0.06, 0.04, (E[0] + E[2]) / 2, 2.4, E[3] - 0.04, "3a9cff"])
+	var z: float = V[3] - 5.0
+	while z >= V[1] + 3.0: glow.push_back([1.2, 0.06, 3.2, vx, 5.97, z, "dfeeff"]); z -= 6.0
+	var x: float = E[0] + 3.0
+	while x <= E[2] - 3.0: glow.push_back([3.2, 0.06, 1.2, x, 5.97, ez, "dfeeff"]); x += 6.0
+	for q: Array in BARS_41:
+		var hx: float = BAR_HALF[0] if q[2] else BAR_HALF[1]; var hz: float = BAR_HALF[1] if q[2] else BAR_HALF[0]
+		box.call(q[0] - hx, 0.0, q[1] - hz, q[0] + hx, 1.15, q[1] + hz, "454d60"); solid.push_back([2 * hx + 0.04, 0.08, 2 * hz + 0.04, q[0], 1.16, q[1], "e8b040"])
+	var side := []; var turned := Basis(Vector3.UP, PI / 2)
+	for q in [[V[0] + 0.06, 2.0], [V[0] + 0.06, -26.0], [V[2] - 0.06, -10.0], [V[2] - 0.06, -38.0]]:
+		side.push_back(Transform3D(turned, Vector3(q[0], 1.6, q[1]))); glow.push_back([0.05, 0.12, 0.3, q[0] + (0.08 if q[0] < vx else -0.08), 1.7, q[1] + 1.5, "ff3a2a"])
+	for q in [[-4.0, E[1] + 0.06], [20.0, E[1] + 0.06], [8.0, E[3] - 0.06], [32.0, E[3] - 0.06]]:
+		side.push_back(Transform3D(Basis.IDENTITY, Vector3(q[0], 1.6, q[1]))); glow.push_back([0.3, 0.12, 0.05, q[0] + 1.5, 1.7, q[1] + (0.08 if q[1] < ez else -0.08), "ff3a2a"])
+	var sdm := Gfx.multimesh(Gfx.box(Vector3(2.4, 3.2, 0.12)), side); sdm.material_override = door_mat(2.4, 3.2); G.add_child(sdm); MoonShadow.no_receive(sdm)
+	sign_at.call(sign_tex("운전실", "right", Color("f2a33a")), vx, 3.3, E[1] + 0.07, 0.0, 4.3)
+	_door(G, DOOR_41, solid, glow, sign_at)
+	z = V[3] - 4.0
+	while z >= V[1] + 4.0: w.lamps.push_back({"x": vx, "y": 5.2, "z": z}); z -= 12.0
+	x = E[0] + 5.0
+	while x <= E[2] - 2.0: w.lamps.push_back({"x": x, "y": 5.2, "z": ez}); x += 12.0
+	var bwin := MeshInstance3D.new(); bwin.name = "BeeWindow"; var bwq := QuadMesh.new(); bwq.size = Vector2(16, 5); bwin.mesh = bwq; var bwm := Gfx.unlit(Color.WHITE); bwm.albedo_texture = space_tex(0.62)
+	bwin.material_override = bwm; bwin.position = Vector3(B[2] - 0.03, 4.6, bz); bwin.rotation.y = -PI / 2; G.add_child(bwin)
+	solid.push_back([0.2, 0.3, 16.4, B[2] - 0.1, 2.1, bz, "2a2f3a"]); solid.push_back([0.2, 0.3, 16.4, B[2] - 0.1, 7.1, bz, "2a2f3a"])
+	for cz: float in [B[1] + 0.5, B[3] - 0.5]:
+		for cx: float in [64.0, 70.0]: box.call(cx - 1.4, 0.0, cz - 0.3, cx + 1.4, 1.1, cz + 0.3, "2c3240"); glow.push_back([2.4, 0.9, 0.05, cx, 2.1, cz + (0.31 if cz < bz else -0.31), "3fd0ff"])
+	glow.push_back([B[2] - B[0], 0.06, 0.04, (B[0] + B[2]) / 2, 2.4, B[1] + 0.04, "3a9cff"]); glow.push_back([B[2] - B[0], 0.06, 0.04, (B[0] + B[2]) / 2, 2.4, B[3] - 0.04, "3a9cff"])
+	for lx: float in [63.0, 69.0, 75.0]:
+		for lz: float in [bz - 6.0, bz + 6.0]: glow.push_back([2.4, 0.05, 1.0, lx, 8.97, lz, "dfeeff"])
+	for q in [[68.0, 7.0, bz], [74.0, 7.0, bz - 6.0], [74.0, 7.0, bz + 6.0]]: w.lamps.push_back({"x": q[0], "y": q[1], "z": q[2]})
+
 func _wall(pass_: int, d: int, a: int, c: Dictionary, GX: float, GZ: float, CS: float, T: float) -> Array:
 	if pass_ == 0:
 		var zb := GZ + (a if d < 0 else a + 1) * CS
@@ -588,6 +681,7 @@ func _wall(pass_: int, d: int, a: int, c: Dictionary, GX: float, GZ: float, CS: 
 ## drone, its eight patrols and the hall's mines. Every part takes the same random draws in the same order as the whole ship always
 ## did (the browser game's), and puts on board only its own robots: each stands where it always stood
 func populate(put: Callable, SR: World.Rng, boss_opts: Dictionary) -> void:
+	if part == "corr": _populate_41(put, SR); return   # (4-1: its own ship)
 	var p := func(area: String, type: String, at: Dictionary, opts: Dictionary):
 		if area == part: return put.call(type, at, opts)
 		SR.rng(0, TAU); return null   # (another part's robot: put's own draw for its facing, taken all the same)
@@ -615,6 +709,52 @@ func populate(put: Callable, SR: World.Rng, boss_opts: Dictionary) -> void:
 	var mines := []
 	_mines(p, SR, mines, "corr", 16, -88.0, 64.0, -11.6, -3.4)
 	_mines(p, SR, mines, "hall", 20, ROOMS[2][0] + 1.5, ROOMS[2][2] - 1.5, ROOMS[2][1] + 1.5, ROOMS[2][3] - 1.5)
+
+## 4-1's seventy along the ┌ corridor, as many of each kind as the corridor always had: eighteen cameras high on its walls (six up
+## the west leg on alternate walls, one at its top looking back down it, one in the turn looking along the east leg, ten along that
+## on alternate walls), twelve patrols walking beats in two lanes clear of the barricades (five up the west leg, seven along the
+## east), twenty-four drones over it, and sixteen spider mines: twelve buried behind barricades, in the strip between a barricade
+## and its wall where the barricade hides them from the corridor (one barricade, picked at random, has none), four out on the open
+## floor. Nothing within a dozen metres of the airlock
+func _populate_41(put: Callable, SR: World.Rng) -> void:
+	var V: Array = ROOMS_41[0]; var E: Array = ROOMS_41[1]; var vx: float = (V[0] + V[2]) / 2.0; var ez: float = (E[1] + E[3]) / 2.0
+	for i in 6:
+		var west := i % 2 == 0; put.call("cctv", {"x": V[0] + 0.45 if west else V[2] - 0.45, "z": 6.0 - i * 12.0, "y": 5.55}, {"yaw": PI / 2 if west else -PI / 2})
+	put.call("cctv", {"x": vx, "z": E[1] + 0.45, "y": 5.55}, {"yaw": 0.0})
+	put.call("cctv", {"x": V[0] + 0.45, "z": ez, "y": 5.55}, {"yaw": PI / 2})
+	for i in 10:
+		var north := i % 2 == 0; put.call("cctv", {"x": -30.0 + i * 9.5, "z": E[1] + 0.45 if north else E[3] - 0.45, "y": 5.55}, {"yaw": 0.0 if north else PI})
+	for i in 5:
+		var lx: float = vx - 1.85 if i % 2 == 0 else vx + 1.85; var z0 := 10.0 - i * 14.0; var z1 := z0 - SR.rng(7, 10); var pz := z0 - SR.rng(0.5, 2)
+		var e = put.call("patrol", {"x": lx, "z": pz}, {"yaw": PI}); var wt := SR.rng(0, 2)
+		if e != null: e.k.wp = [Vector2(lx, z0), Vector2(lx, z1)]; e.k.wi = 1; e.k.waitT = wt
+	for i in 7:
+		var lz: float = ez - 2.1 if i % 2 == 0 else ez + 2.1; var x0 := -32.0 + i * 13.0; var x1 := minf(54.0, x0 + SR.rng(7, 10)); var px := x0 + SR.rng(0.5, 2)
+		var e2 = put.call("patrol", {"x": px, "z": lz}, {"yaw": PI / 2}); var wt2 := SR.rng(0, 2)
+		if e2 != null: e2.k.wp = [Vector2(x0, lz), Vector2(x1, lz)]; e2.k.wi = 1; e2.k.waitT = wt2
+	for i in 24:
+		var dx: float; var dz: float
+		if i < 10: dz = 8.0 - i * 7.0 + SR.rng(-1.5, 1.5); dx = SR.rng(V[0] + 2.0, V[2] - 2.0)
+		else: dx = -30.0 + (i - 10) * 6.0 + SR.rng(-1.5, 1.5); dz = SR.rng(E[1] + 2.0, E[3] - 2.0)
+		var dy := SR.rng(3, 4.6); var dyaw := SR.rng(0, TAU)
+		put.call("droneA", {"x": dx, "z": dz, "y": dy}, {"yaw": dyaw})
+	var spare := mini(int(SR.rng(0, BARS_41.size())), BARS_41.size() - 1); var laid: Array[Vector2] = []
+	for b in BARS_41.size():
+		if b == spare: continue
+		var at := behind_bar(b, SR.rng(-0.6, 0.6)); var myaw := SR.rng(0, TAU)
+		_bury(put.call("mine", {"x": at.x, "z": at.y, "y": -0.16}, {"yaw": myaw}), b); laid.push_back(at)
+	var n := 0; var tries := 0
+	while n < 4 and tries < 600:
+		tries += 1; var leg: Array = V if n < 2 else E
+		var x := SR.rng(leg[0] + 1.5, leg[2] - 1.5); var z := SR.rng(leg[1] + 1.5, leg[3] - 1.5)
+		if Vector2(x - START.x, z - START.z).length() < 18.0 or x > DOOR_41.x - 6.0 or Phys.collide_at(x, 0.05, z, 1.6, 0.6) != null: continue
+		if laid.any(func(m: Vector2) -> bool: return m.distance_to(Vector2(x, z)) < 5.0): continue
+		var myaw2 := SR.rng(0, TAU)
+		_bury(put.call("mine", {"x": x, "z": z, "y": -0.16}, {"yaw": myaw2}), -1); laid.push_back(Vector2(x, z)); n += 1
+
+## a mine put down buried, on the floor (cover: the barricade it lies behind, -1 out in the open)
+func _bury(e, cover: int) -> void:
+	if e != null: e.bs = "hidden"; e.k.baseY = 0.0; e.k.cover = cover
 
 ## spider mines, buried: n of them in that stretch, a few metres apart (from all laid before), only on flat floor, none by a door,
 ## a hatch or the dais. Those of another part are laid all the same (where they would lie), just not put on board

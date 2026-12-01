@@ -401,10 +401,11 @@ func _lock(ci, s: Vector2, W: Dictionary, guns: Guns, st: Dictionary) -> void:
 
 func _scope_and_cross(ci, s: Vector2, c: Vector2, W: Dictionary, guns: Guns, pl: Player) -> void:
 	var ink := Color(str(Store.settings.crossColor)); ink.a = 0.9
-	if guns.scoped():   # through the scope: black all round a circle, a fine cross
+	var aim := ads_ink()   # (the aim's own mark once aimed: one colour for every gun, 총기 커스텀)
+	if guns.scoped():   # through the scope: black all round a circle, a fine cross in the aim's colour
 		var r := minf(s.x, s.y) * 0.42
 		ci.draw_arc(c, r + s.length(), 0, TAU, 96, Color.BLACK, s.length() * 2.0); ci.draw_arc(c, r, 0, TAU, 96, Color.BLACK, 4.0)
-		ci.draw_line(c - Vector2(r, 0), c + Vector2(r, 0), Color(0, 0, 0, 0.85), 1.0); ci.draw_line(c - Vector2(0, r), c + Vector2(0, r), Color(0, 0, 0, 0.85), 1.0); return
+		ci.draw_line(c - Vector2(r, 0), c + Vector2(r, 0), Color(aim, 0.9), 1.0); ci.draw_line(c - Vector2(0, r), c + Vector2(0, r), Color(aim, 0.9), 1.0); return
 	if guns.none: return
 	# the gap: the spread itself, as it falls on the screen
 	var fov_r := deg_to_rad(m.cam.fov) / 2.0; var gap := roundf(tan(guns.current_spread()) / tan(fov_r) * s.y / 2.0 + 4.0)
@@ -418,7 +419,12 @@ func _scope_and_cross(ci, s: Vector2, c: Vector2, W: Dictionary, guns: Guns, pl:
 			_:
 				for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]: ci.draw_line(c + d * gap, c + d * (gap + 9.0), ink, 2.0)
 				ci.draw_circle(c, 1.5, ink)
-	if guns.ads > 0.6 and not W.get("scope", false): ci.draw_circle(c, 6.0, Color(1, 70 / 255.0, 50 / 255.0, 0.35)); ci.draw_circle(c, 3.0, Color("ff4b3a"))   # aiming down the sights: a red dot
+	if guns.ads > 0.6 and not W.get("scope", false): ci.draw_circle(c, 6.0, Color(aim, 0.35)); ci.draw_circle(c, 3.0, aim)   # aiming down the sights: a dot (red, unless another colour is chosen)
+
+## the colour of the aim's own mark once you aim down the sights (Store.settings.adsColor, chosen in 총기 커스텀 for every gun)
+static func ads_ink() -> Color:
+	var h := str(Store.settings.get("adsColor", "ff4b3a"))
+	return Color(h) if Color.html_is_valid(h) else Color("ff4b3a")
 
 ## running with the SMG: green streaks rushing out past the edges, a faint green round the rim
 func _wind(ci, s: Vector2, c: Vector2) -> void:

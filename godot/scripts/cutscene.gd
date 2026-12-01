@@ -3,8 +3,9 @@ extends Node3D
 ## The cutscenes (src/08d_cutscene.js). A helicopter brings you in: you sit in its open door over the drop point, slide down a rope and
 ## watch it pull away; after a clear it comes back, a rope ladder drops and you climb in. The lab has no helicopter: a look over the
 ## cages, the monkey slams his red button, every cage starts counting; leaving, the sealed door rolls up and you walk out. The ship:
-## in the airlock the inner door rolls up and you step out (it shuts behind you); leaving, you walk back in and it shuts. At the ship's
-## two sealed doors, a second and a half inside before the door locks behind you. Stage 6: 6-A and 6-B (alone) open with a look
+## in the airlock the inner door rolls up and you step out (it shuts behind you); 4-1 cleared, the bridge's door at the end of its
+## corridor slides open and the gold bee comes out to the doorway (1.27.0); 4-2 and 4-3 leave by the airlock, which shuts behind
+## you. At the ship's two sealed doors, a second and a half inside before the door locks behind you. Stage 6: 6-A and 6-B (alone) open with a look
 ## over the place, and their lords show their names as they wake. Space, Esc, Enter, E, a click or a tap skips; skipped or not,
 ## it ends in the same state.
 
@@ -276,7 +277,8 @@ func _door_intro(_dt: float, t: float) -> void:
 	if t >= C.dur: finish()
 
 func _start_ship_outro(on_done: Callable) -> void:
-	var st: Dictionary = Ship.START   # (out through the airlock, whichever part you cleared)
+	if world.ship.part == "corr": _start_bee_door(on_done); return
+	var st: Dictionary = Ship.START   # (4-2 and 4-3: out through the airlock)
 	C = {"kind": "shipout", "t": 0.0, "dur": 7.0, "done": on_done, "cam": Vector3(st.x + 1.5, 2.6, 15.2), "hiss": false, "faded": false}
 	heli.visible = false; fig.visible = true; fig.position = Vector3(st.x, 0, 18.5); fig.rotation = Vector3.ZERO
 	_show("탈출", "스테이지 %s 클리어 · 에어록으로 빠져나갑니다" % Store.STAGE_TAG[game.stage]); Snd.play("press")
@@ -313,13 +315,52 @@ func _boss_intro(dt: float, t: float) -> void:
 	var face := atan2(cam.global_position.x - e.pos.x, cam.global_position.z - e.pos.z); var dy: float = face - C.yaw0; dy = atan2(sin(dy), cos(dy))
 	e.yaw = C.yaw0 + dy * ease_(clampf((t - 0.5) / 0.8, 0, 1)); e.g.position = e.pos; e.g.rotation.y = e.yaw
 	if e.k.has("shells"): e.g.rotation.z = sin(t * 2.0) * 0.05
-	if e.type == "gdrone":   # the bee beating its wings, its eyes glowing brighter as it turns to you
-		e.g.rotation.z = sin(t * 2.6) * 0.06; e.k.spin = float(e.k.get("spin", 0.0)) + dt; var wf := sin(float(e.k.spin) * 48.0)
-		for W in e.k.get("wings", []): (W.g as Node3D).rotation.z = W.sx * (0.18 + wf * 0.42)
-		if e.k.has("bee_eye"): (e.k.bee_eye as ShaderMaterial).set_shader_parameter("emis", Vector3(0.25 + 0.9 * k, 0.05 + 0.15 * k, 0.0))
+	if e.type == "gdrone": e.g.rotation.z = sin(t * 2.6) * 0.06; _bee_beat(e, dt, k)   # the bee beating its wings, its eyes glowing brighter as it turns to you
 	var cp: Vector3 = (C.cam0 as Vector3).lerp(C.cam1, k); cp.y += sin(t * 9.0) * 0.01
 	_look_from(cp, e.pos)
 	if t >= C.dur: finish()
+
+## the gold bee's wings beating, its eyes glowing as bright as k (0 dark red, 1 full)
+func _bee_beat(e: Enemies.Foe, dt: float, k: float) -> void:
+	e.k.spin = float(e.k.get("spin", 0.0)) + dt; var wf := sin(float(e.k.spin) * 48.0)
+	for W in e.k.get("wings", []): (W.g as Node3D).rotation.z = W.sx * (0.18 + wf * 0.42)
+	if e.k.has("bee_eye"): (e.k.bee_eye as ShaderMaterial).set_shader_parameter("emis", Vector3(0.25 + 0.9 * k, 0.05 + 0.15 * k, 0.0))
+
+## 4-1 cleared (the owner's wish, 1.27.0): from down the corridor, the bridge's door at its end slides open on the dark, and the gold
+## bee comes up out of it to the doorway, wings beating, turns its eyes on you as they light up; its name stands big in the bottom
+## right (as at the sealed doors), the line under it says where you meet it; then black. It is only shown: put on board for the
+## look, it neither moves of itself nor counts. Skipped, it ends the same: the door open, the bee in the doorway, black
+const BEE_DOOR_T := 7.6
+func _start_bee_door(on_done: Callable) -> void:
+	var D: Dictionary = world.ship.doors[0]; var zc: float = (D.z0 + D.z1) / 2.0; var into: float = D.inward; var b0: Vector3 = Ship.BEE_41
+	var e := enemies.spawn("gdrone", b0.x, b0.z, {"y": b0.y, "scale": 1.25, "yaw": -PI / 2.0 * into})
+	e.no_pay = true; e.sealed = true; e.bar.visible = false
+	C = {"kind": "beedoor", "t": 0.0, "dur": BEE_DOOR_T, "done": on_done, "D": D, "e": e, "zc": zc, "beat": 0, "faded": false,
+		"cam0": Vector3(D.x - into * 14.0, 1.9, zc - 1.0), "cam1": Vector3(D.x - into * 9.0, 2.2, zc - 0.3), "b0": b0, "b1": Vector3(D.x + into * 2.8, 3.2, zc)}
+	heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
+	_show("스테이지 %s 클리어" % Store.STAGE_TAG[game.stage], "복도 끝 운전실 문이 열립니다"); Snd.play("press")
+
+func _bee_door(dt: float, t: float) -> void:
+	var D: Dictionary = C.D; var e: Enemies.Foe = C.e; var zc: float = C.zc
+	if C.beat == 0 and t > 0.4: C.beat = 1; Snd.play("clank", 1.0, Vector3(D.x, 2, zc)); Snd.play("swoosh", 1.0, Vector3(D.x, 2, zc))
+	_bee_at(C, t, ease_(clampf((t - 0.6) / 1.8, 0, 1)), ease_(clampf((t - 1.5) / 2.8, 0, 1)), dt)
+	if C.beat == 1 and t > 3.4:   # in the doorway, looking at you: its name
+		C.beat = 2; Snd.play("alarm"); _show("", "")
+		if card != null: card.text = str(D.title); card.add_theme_color_override("font_color", Color("ffd23a")); card.visible = true
+		card_t = 0.0
+	var cp: Vector3 = (C.cam0 as Vector3).lerp(C.cam1, ease_(clampf(t / 6.2, 0, 1))); cp.y += sin(t * 9.0) * 0.008
+	_look_from(cp, Vector3(D.x, 3.0, zc).lerp(e.pos, ease_(clampf((t - 1.2) / 1.6, 0, 1))))
+	if t > C.dur - 1.2 and not C.faded: C.faded = true; fade_to = 1.0
+	if t >= C.dur: finish()
+
+## the door open by d (0 shut, 1 all the way), the bee come out by k from where it hung to the doorway, bobbing, turned to the camera
+func _bee_at(S: Dictionary, t: float, d: float, k: float, dt: float) -> void:
+	var D: Dictionary = S.D; var e: Enemies.Foe = S.e
+	D.open = d; world.ship._slide(D)
+	var b: Vector3 = (S.b0 as Vector3).lerp(S.b1, k); e.pos = Vector3(b.x, b.y + sin(t * 3.4) * 0.22, b.z + sin(t * 1.9) * 0.35)
+	var look := atan2(cam.global_position.x - e.pos.x, cam.global_position.z - e.pos.z); var out := -PI / 2.0 * float(D.inward); var dy := look - out; dy = atan2(sin(dy), cos(dy))
+	e.yaw = out + dy * ease_(clampf((k - 0.55) / 0.45, 0, 1)); e.g.position = e.pos; e.g.rotation.y = e.yaw; e.g.rotation.z = sin(t * 2.6) * 0.06
+	_bee_beat(e, dt, ease_(clampf((t - 2.2) / 2.0, 0, 1)))
 
 # ---------------- stage 6's way in (6-A, and 6-B alone) and its lords waking ----------------
 ## a few shots over the place before the fight, each its own slow drift (from0 to from1, looking from at0 to at1), a cut between
@@ -402,6 +443,7 @@ func update(dt: float) -> void:
 		"ship": _ship_intro(dt, t)
 		"shipdoor": _door_intro(dt, t)
 		"shipout": _ship_outro(dt, t)
+		"beedoor": _bee_door(dt, t)
 		"tour": _tour(dt, t)
 		"card": _card(dt, t)
 		"in": _heli_in(dt, t)
@@ -482,7 +524,7 @@ func skip() -> void:
 	if not C.is_empty(): finish()
 
 func finish() -> void:
-	var done: Callable = C.get("done", Callable()); var k := kind()
+	var done: Callable = C.get("done", Callable()); var k := kind(); var keep := C
 	if k == "boss":
 		var be: Enemies.Foe = C.e
 		if be != null and is_instance_valid(be.bar): be.bar.visible = bool(C.get("bar", false)) and be.alive
@@ -491,6 +533,7 @@ func finish() -> void:
 	Snd.loop("rotor", 0.0)
 	if k == "in" or k == "lab" or k == "ship" or k == "shipdoor" or k == "tour": fade_to = 0.0
 	if k == "ship": world.ship.door_open = maxf(world.ship.door_open, 1.0); world.ship.closing = true   # the airlock shuts behind you
+	if k == "beedoor": _bee_at(keep, BEE_DOOR_T, 1.0, 1.0, 0.0); (keep.D as Dictionary).mode = "open"; fade_to = 1.0   # (skipped or not: the door open, the bee in it, black)
 	if k == "lab":
 		if not world.lab.pressed: world.lab.press(); Snd.play("siren")
 		world.lab.monkey_mode = "idle"

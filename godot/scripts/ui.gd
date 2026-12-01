@@ -9,7 +9,7 @@ const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵�
 	2: "불타는 오두막 마을 · 좀비 100마리 · 체력 없이 감염과 중독만 · 해독약 상자는 오두막 안에만", 7: "넓은 사파리 · 5분 뒤 동물 93마리가 가운데 감시탑으로 습격 · 탑 체력 10,000", 8: "우리를 하나씩 · 앞 우리 동물을 다 잡아야 원숭이 박사가 다음 우리를 엶 · 모든 우리 방탄유리",
 	9: "아이 방 전체가 싸움터 · 장난감 100개 · 플라스틱 군인, 액션 피규어, 태엽·RC 유닛, 조립 블록 피규어",
 	3: "우리 10개가 차례로 열리는 연구소 · 얼룩말·기린·코끼리를 타고 싸움 · 보스 고릴라는 방탄유리 우리에",
-	4: "우주선 에어록과 160 m 복도 · CCTV 포탑, 순찰 로봇, 드론 떼, 숨은 스파이더 마인 · 복도의 로봇을 모두 처치하면 클리어",
+	4: "우주선 에어록과 ┌자로 꺾인 복도 · CCTV 포탑, 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자·회복 물약 없음 · 로봇을 모두 처치하면 클리어",
 	14: "복도 서쪽 끝 2층 운전실 · 황금꿀벌드론 · 돌진과 부하 드론 · 쓰러뜨리면 메인홀 열쇠와 함께 클리어",
 	15: "복도 동쪽 끝 메인홀 · 3페이즈 보스 드론 B-3 · 레이저는 즉사 · 바닥 붕괴와 해치의 드론 떼 · 처치하면 보물상자",
 	10: "엘프의 숲 · 서쪽 경계에서 동쪽 대마법사의 탑까지 · 엘프 60명과 대마법사 · 회복 물약 상자 없음 · 달샘 연못이 체력을 채워 줍니다",
@@ -564,7 +564,7 @@ func render_loadout() -> void:
 	for i in 7:
 		var cur_id = Store.save.loadout[i]; var row := hbox(10); lo_list.add_child(row)
 		var k := lbl(str(i + 1), f_mono, 16, SODIUM); k.custom_minimum_size = Vector2(22, 0); row.add_child(k)
-		var ob := OptionButton.new(); ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ob.custom_minimum_size = Vector2(0, 44); ob.add_theme_font_override("font", f_body); ob.add_theme_font_size_override("font_size", 14); row.add_child(ob)
+		var ob := OptionButton.new(); ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ob.custom_minimum_size = Vector2(0, 44); ob.add_theme_font_override("font", f_body); ob.add_theme_font_size_override("font_size", 14); _list_font(ob); row.add_child(ob)
 		ob.add_item("비어 있음"); ob.set_item_metadata(0, null); var pick := 0
 		for id in Weapons.ORDER:
 			var ok := Store.gun_available(id)
@@ -596,8 +596,14 @@ func _build_custom() -> void:
 
 func _option(items: Array, picked: int, cb: Callable) -> OptionButton:
 	var ob := OptionButton.new(); ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ob.custom_minimum_size = Vector2(0, 44); ob.add_theme_font_override("font", f_body); ob.add_theme_font_size_override("font_size", 14)
+	_list_font(ob)
 	for t in items: ob.add_item(t)
 	ob.select(picked); ob.item_selected.connect(cb); return ob
+
+## a drop-down's list of choices in the game's own font: the list is a window of its own, which takes no font from the button,
+## and on the web (no system fonts behind Godot's own) its Korean came out as boxes
+func _list_font(ob: OptionButton) -> void:
+	var pm := ob.get_popup(); pm.add_theme_font_override("font", f_body); pm.add_theme_font_size_override("font_size", 15)
 
 func render_custom() -> void:
 	clear(cu_body)
@@ -616,6 +622,16 @@ func render_custom() -> void:
 		col.add_child(lbl(fit[ix].desc, f_body, 12, STEEL, true))
 	var prow := hbox(10); cu_body.add_child(prow); var pk := lbl("색", f_bold, 14, SODIUM); pk.custom_minimum_size = Vector2(60, 0); prow.add_child(pk)
 	prow.add_child(_option(Custom.PAINTS.map(func(p): return p.name), Custom.paint_index(set.paint), func(j: int) -> void: Custom.set_part(cu_gun, "paint", Custom.PAINTS[j].id); render_custom()))
+	# the aim's mark once you aim down the sights: one colour for every gun, not this gun's own
+	var arow := hbox(10); cu_body.add_child(arow); var ak := lbl("정조준\n조준선", f_bold, 14, SODIUM); ak.custom_minimum_size = Vector2(60, 0); arow.add_child(ak)
+	var aj := 0
+	for i in ADS_COL.size():
+		if ADS_COL[i][0] == str(Store.settings.get("adsColor", ADS_COL[0][0])): aj = i
+	var acol := vbox(2); acol.size_flags_horizontal = Control.SIZE_EXPAND_FILL; arow.add_child(acol); var apick := hbox(8); acol.add_child(apick)
+	var sw := ColorRect.new(); sw.color = Color(str(ADS_COL[aj][0])); sw.custom_minimum_size = Vector2(26, 26); sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER; sw.name = "AdsSwatch"; apick.add_child(sw)
+	var aob := _option(ADS_COL.map(func(c): return c[1]), aj, func(j: int) -> void: Store.settings.adsColor = ADS_COL[j][0]; Store.persist_settings(); render_custom())
+	aob.name = "AdsColor"; apick.add_child(aob)
+	acol.add_child(lbl("모든 총에 같이 적용 · 정조준하면 화면 가운데 나오는 점(저격총은 조준경의 십자선)의 색", f_body, 12, STEEL, true))
 	var W := Custom.weapon(cu_gun); var B: Dictionary = Weapons.LIST[cu_gun]
 	var line := func(name: String, key: String, fmt: String, scale_: float) -> String:
 		var a := float(B.get(key, 7.0)) * scale_; var b := float(W.get(key, 7.0)) * scale_
@@ -799,6 +815,9 @@ func _check(name: String, key: String) -> CheckBox:
 
 const CROSS := [["cross", "십자"], ["circle", "원"], ["big", "큰 원"], ["dot", "점"]]
 const CROSS_COL := [["ece6d8", "흰색"], ["5ed6b0", "초록"], ["ff5260", "빨강"], ["ffe14a", "노랑"], ["6fe4ff", "하늘"], ["ff8ac0", "분홍"], ["f2a33a", "주황"]]
+## the aim's own mark once you aim down the sights (the dot in the middle; through the sniper's scope its fine cross), one colour
+## for every gun (총기 커스텀): red as it always was, or another
+const ADS_COL := [["ff4b3a", "빨강 (기본)"], ["4cff7a", "초록"], ["4fd2ff", "하늘"], ["ffe14a", "노랑"], ["ff9a2a", "주황"], ["ff6ad5", "분홍"], ["b48cff", "보라"], ["ffffff", "흰색"]]
 const GFX := [["auto", "자동"], ["high", "최고 화질"], ["fast", "프레임 우선"]]
 ## the settings, in the browser game's order (main menu and pause alike): sensitivity, volume, auto fire (touch), graphics
 ## (computers), the crosshair and its colour, the FPS readout (and, in developer mode, invincibility)

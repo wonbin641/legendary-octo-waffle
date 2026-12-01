@@ -70,6 +70,7 @@ static func half_of(st: int) -> float:
 func setup(st: int) -> void:
 	part = Store.ship(st); st = Store.map_of(st)
 	stage = st; H = half_of(st); CX = 19.0 if st == 4 else 0.0; CZ = 0.0   # the ship runs east of 0
+	if part == "corr": H = Ship.MAP_41.h; CX = Ship.MAP_41.cx; CZ = Ship.MAP_41.cz   # (4-1: its ┌ corridor, a ship of its own)
 
 ## where you start on the ship: 4-1 in the airlock, 4-2 and 4-3 in the corridor by their door
 func _lz_letter(lab: bool) -> String: return "문" if lab else (("A" if part == "corr" else "S") if stage == 4 else "H")
@@ -676,6 +677,7 @@ func legend(live: bool) -> Array:
 	if stage == Store.ST_ELF:   # (no crates here: what the place does instead)
 		out.push_back(["en", "달샘 · 체력 회복", Color("8ff7ea"), ""]); out.push_back(["al", "포탈 · 점선 끝으로 이동", Color("b892ff"), ""]); out.push_back(["en", "포자 버섯 · 쏘면 상승 기류", Color("a56bff"), ""])
 		out.push_back(["cr", "나무 위 발판과 다리", Color(0.62, 0.42, 0.25), ""])
+	elif part == "corr": out.push_back(["cr", "바리케이드 · 뒤에 스파이더 마인이 숨어 있음", Color(str(THEME[4].block)), ""])   # (4-1: no crates)
 	else: out.push_back(["cr", "나무 상자", Color("a7804e"), ""])
 	if lab: out.push_back(["cg", "우리 · 번호와 열리는 시간", Color("c9d2da"), ""])
 	if live: out.push_back(["al", "흰 테두리 · 나를 쫓는 중", Color.WHITE, ""])

@@ -308,7 +308,7 @@ func _drone(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float
 			k.goalT = float(k.get("goalT", 0.0)) - dt
 			if not k.has("goal") or k.goalT <= 0.0 or Vector2(k.goal.x - e.pos.x, k.goal.z - e.pos.z).length() < 1.5:
 				var Rm := Ship.room_at(e.pos.x, e.pos.z)
-				if Rm.is_empty(): Rm = Ship.ROOMS[2]
+				if Rm.is_empty(): Rm = Ship.home_room()
 				k.goalT = rnd(3, 7); k.goal = Vector3(rnd(Rm[0] + 3, Rm[2] - 3), rnd(3.5, minf(10.0, Rm[4] - 1.5)), rnd(Rm[1] + 3, Rm[3] - 3))
 			var dx: float = k.goal.x - e.pos.x; var dz: float = k.goal.z - e.pos.z; var l := maxf(sqrt(dx * dx + dz * dz), 0.001)
 			var res := Phys.move_xz(e.pos, dx / l * 2.2 * dt, dz / l * 2.2 * dt, e.R, e.H, 0.8); e.pos = res[0]
