@@ -34,7 +34,10 @@ const PYR_BOTTOM := -12.0
 const ROOF_WALL := 20.0
 const ROOF_APEX := 46.0
 const REACTOR := {"x": 115.0, "z": -2.0, "r": 1.7, "base": -11.65, "dais": 3.5}   # standing on its low dais at the bottom of the pit
-const BRIDGE := {"gy": 7.0, "x0": -123.0, "x1": -92.0, "z0": -28.0, "z1": 13.0, "stairX0": -117.0, "stairX1": -107.4, "eastX": -97.0, "steps": 16}
+## the bridge: its floor, its gallery at gy round the west end and along the north and south walls (in from westX, out to stairHi),
+## the two stairs up those walls from stairLo by the door's end to stairHi: you climb the way you came in (the owner's, 1.31.0;
+## the browser game's gallery ran round the east end, over the door, its stairs rising back towards it)
+const BRIDGE := {"gy": 7.0, "x0": -123.0, "x1": -92.0, "z0": -28.0, "z1": 13.0, "stairLo": -98.0, "stairHi": -107.6, "westX": -118.0, "steps": 16}
 const DOORS := [{"x": -91.7, "z0": -12.5, "z1": -2.5, "h": 6.0, "name": "운전실", "inward": -1.0, "room": "bridge", "who": "gdrone", "title": "여왕벌드론", "tone": "bee", "part": "bridge"},
 	{"x": 67.7, "z0": -12.5, "z1": -2.5, "h": 6.0, "name": "메인홀", "inward": 1.0, "room": "hall", "who": "bdrone", "title": "최첨단 감시 드론 보스 B-3", "tone": "boss", "part": "hall"}]
 const KEY := Vector3(-105, 1.6, -7.5)   # the main hall's key, stuck upright in the commander's console on the bridge
@@ -471,31 +474,38 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 	# 5b. the sliding doors onto the bridge and the hall: two leaves that part into the wall
 	for D: Dictionary in DOORS: _door(G, D, solid, glow, sign_at)
 	# 6. the bridge: 31 x 41 m and 16 m high. A two-storey wall of windows onto space, rows of consoles facing it, the commander's
-	# platform behind them, and an open gallery at 7 m round the other three sides, a wide stair up the north and south walls
+	# platform behind them, and an open gallery at 7 m round the west end (before the windows) and along the north and south walls,
+	# a wide stair up each of those walls from the door's end: you climb the way you came in (1.31.0)
 	var BR := BRIDGE; var GY: float = BR.gy
 	var win := MeshInstance3D.new(); win.name = "BridgeWindow"; var wq := QuadMesh.new(); wq.size = Vector2(27, 11); win.mesh = wq
 	var winm := Gfx.unlit(Color.WHITE); winm.albedo_texture = space_tex(0.62); win.material_override = winm; win.position = Vector3(BR.x0 + 0.03, 8, -7.5); win.rotation.y = PI / 2; G.add_child(win)
 	solid.push_back([0.2, 0.3, 27.4, BR.x0 + 0.1, 2.4, -7.5, "2a2f3a"]); solid.push_back([0.2, 0.3, 27.4, BR.x0 + 0.1, 13.6, -7.5, "2a2f3a"]); solid.push_back([0.2, 11.4, 0.3, BR.x0 + 0.1, 8.0, -7.5, "2a2f3a"])
 	# the gallery floor, in three runs, with a blue light along its edge
-	var gal := [[BR.stairX1, BR.z0, BR.x1, BR.z0 + 5], [BR.stairX1, BR.z1 - 5, BR.x1, BR.z1], [BR.eastX, BR.z0 + 5, BR.x1, BR.z1 - 5]]
+	var gal := [[BR.x0, BR.z0, BR.stairHi, BR.z0 + 5], [BR.x0, BR.z1 - 5, BR.stairHi, BR.z1], [BR.x0, BR.z0 + 5, BR.westX, BR.z1 - 5]]
 	for q in gal: box.call(q[0], GY - 0.4, q[1], q[2], GY, q[3], "2f3542")
-	glow.push_back([BR.eastX - BR.stairX1, 0.05, 0.05, (BR.stairX1 + BR.eastX) / 2, GY - 0.2, BR.z0 + 5.02, "4fb8ff"]); glow.push_back([BR.eastX - BR.stairX1, 0.05, 0.05, (BR.stairX1 + BR.eastX) / 2, GY - 0.2, BR.z1 - 5.02, "4fb8ff"])
-	glow.push_back([0.05, 0.05, BR.z1 - BR.z0 - 10, BR.eastX - 0.02, GY - 0.2, (BR.z0 + BR.z1) / 2, "4fb8ff"])
+	glow.push_back([BR.stairHi - BR.westX, 0.05, 0.05, (BR.stairHi + BR.westX) / 2, GY - 0.2, BR.z0 + 5.02, "4fb8ff"]); glow.push_back([BR.stairHi - BR.westX, 0.05, 0.05, (BR.stairHi + BR.westX) / 2, GY - 0.2, BR.z1 - 5.02, "4fb8ff"])
+	glow.push_back([0.05, 0.05, BR.z1 - BR.z0 - 10, BR.westX + 0.02, GY - 0.2, (BR.z0 + BR.z1) / 2, "4fb8ff"])
 	# railings on its open edges (bullets and eyes go through them): two rails and a post every 2.5 m, in the pipes' steel
-	for q in [[BR.stairX1, BR.z0 + 4.95, BR.eastX, BR.z0 + 5.05], [BR.stairX1, BR.z1 - 5.05, BR.eastX, BR.z1 - 4.95], [BR.eastX - 0.05, BR.z0 + 5, BR.eastX + 0.05, BR.z1 - 5]]:
+	for q in [[BR.westX, BR.z0 + 4.95, BR.stairHi, BR.z0 + 5.05], [BR.westX, BR.z1 - 5.05, BR.stairHi, BR.z1 - 4.95], [BR.westX - 0.05, BR.z0 + 5, BR.westX + 0.05, BR.z1 - 5]]:
 		var rb := Phys.add_collider(q[0], GY, q[1], q[2], GY + 1.1, q[3], "metal"); rb.grate = true
 		var L: float = maxf(q[2] - q[0], q[3] - q[1]); var along: bool = q[2] - q[0] > q[3] - q[1]; var rcx: float = (q[0] + q[2]) / 2; var rcz: float = (q[1] + q[3]) / 2
 		pipes.append_from(_bx([L, 0.07, 0.07] if along else [0.07, 0.07, L]), 0, Transform3D(Basis.IDENTITY, Vector3(rcx, GY + 1.05, rcz)))
 		pipes.append_from(_bx([L, 0.05, 0.05] if along else [0.05, 0.05, L]), 0, Transform3D(Basis.IDENTITY, Vector3(rcx, GY + 0.55, rcz)))
 		var rt := 0.0
 		while rt <= L: pipes.append_from(_bx([0.08, 1.1, 0.08]), 0, Transform3D(Basis.IDENTITY, Vector3(q[0] + rt if along else rcx, GY + 0.55, rcz if along else q[1] + rt))); rt += 2.5
-	# the stairs: sixteen steps of 0.44 m (people and robots both climb them), solid down to the floor, a grating with a yellow edge
-	var step_run: float = (BR.stairX1 - BR.stairX0) / BR.steps; var stairs := []
+	# the stairs: sixteen steps of 0.44 m (people and robots both climb them) from the door's end up to the west, solid down to the
+	# floor, a grating with a yellow edge
+	var step_run: float = (BR.stairLo - BR.stairHi) / BR.steps; var stairs := []
 	for q in [[BR.z0, BR.z0 + 5], [BR.z1 - 5, BR.z1]]:
 		for k in range(1, int(BR.steps) + 1):
-			var x0: float = BR.stairX0 + (k - 1) * step_run; var h: float = (float(k) / BR.steps) * GY
+			var x0: float = BR.stairLo - k * step_run; var h: float = (float(k) / BR.steps) * GY
 			Phys.add_collider(x0, 0, q[0], x0 + step_run, h, q[1], "metal"); stairs.push_back([step_run, h, q[1] - q[0], x0 + step_run / 2, h / 2, (q[0] + q[1]) / 2])
 			glow.push_back([step_run * 0.9, 0.02, 0.06, x0 + step_run / 2, h + 0.011, q[1] - 0.1 if q[0] == BR.z0 else q[0] + 0.1, "e8b040"])
+	if part == "bridge":   # (4-2: under each crate on the stairs, the lower of its two steps built up level with the upper)
+		var rise: float = GY / BR.steps
+		for sc: Array in stair_crates():
+			var xa: float = BR.stairLo - int(sc[3]) * step_run; var hk: float = int(sc[3]) * rise
+			Phys.add_collider(xa, hk, float(sc[1]) - 0.6, xa + step_run, hk + rise, float(sc[1]) + 0.6, "metal"); stairs.push_back([step_run, rise, 1.2, xa + step_run / 2, hk + rise / 2, float(sc[1])])
 	var stair_mi := MeshInstance3D.new(); stair_mi.name = "Stairs"; stair_mi.mesh = tex_boxes(stairs); stair_mi.material_override = Gfx.std(Color.WHITE, 0.5, 0.6, grate_tex()); G.add_child(stair_mi); MoonShadow.caster(stair_mi)
 	# ground floor: two rows of consoles facing the windows, the commander's platform behind them, and screens on the walls under the gallery
 	for cx: float in [-118.5, -113.5]:
@@ -515,12 +525,12 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 	key_glow = MeshInstance3D.new(); var kq := QuadMesh.new(); kq.size = Vector2(1.4, 1.4); key_glow.mesh = kq; var kgm := StandardMaterial3D.new(); kgm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	kgm.albedo_texture = Gfx.glow_tex(Color(1, 220 / 255.0, 120 / 255.0, 0.95), Color(1, 170 / 255.0, 40 / 255.0, 0.2)); kgm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; kgm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	kgm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; kgm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; kgm.albedo_color = Color(1, 1, 1, 0.7); key_glow.material_override = Gfx.see_through(kgm); key_glow.position.y = 0.38; key_obj.add_child(key_glow)
-	for cz: float in [BR.z0 + 0.4, BR.z1 - 0.4]:
-		for cx: float in [-104.0, -99.0]: box.call(cx - 1.4, 0.0, cz - 0.3, cx + 1.4, 1.1, cz + 0.3, "2c3240"); screens.push_back([2.4, 0.9, 0.05, cx, 2.1, cz + (0.3 if cz < 0 else -0.3), "3fd0ff"])
-	# up on the gallery: consoles against the walls, and a big status board high on the east wall
-	for cx: float in [-104.0, -98.0]:
+	for cz: float in [BR.z0 + 0.4, BR.z1 - 0.4]:   # (under the gallery: the north and south walls west of the stairs)
+		for cx: float in [-111.0, -116.0]: box.call(cx - 1.4, 0.0, cz - 0.3, cx + 1.4, 1.1, cz + 0.3, "2c3240"); screens.push_back([2.4, 0.9, 0.05, cx, 2.1, cz + (0.3 if cz < 0 else -0.3), "3fd0ff"])
+	# up on the gallery: consoles against the walls and before the windows, and a big status board high on the east wall
+	for cx: float in [-111.0, -117.0]:
 		for cz: float in [BR.z0 + 0.4, BR.z1 - 0.4]: box.call(cx - 1.4, GY, cz - 0.3, cx + 1.4, GY + 1.1, cz + 0.3, "2c3240"); screens.push_back([2.4, 0.9, 0.05, cx, GY + 2.1, cz + (0.3 if cz < 0 else -0.3), "3fd0ff"])
-	for cz: float in [-19.0, -11.0, -4.0, 4.0]: box.call(BR.x1 - 0.7, GY, cz - 1.4, BR.x1 - 0.1, GY + 1.1, cz + 1.4, "2c3240"); screens.push_back([0.05, 0.9, 2.4, BR.x1 - 0.4, GY + 2.1, cz, "3fd0ff"])
+	for cz: float in [-19.0, -11.0, -4.0, 4.0]: box.call(BR.x0 + 0.1, GY, cz - 1.4, BR.x0 + 0.7, GY + 1.1, cz + 1.4, "2c3240"); screens.push_back([0.05, 0.9, 2.4, BR.x0 + 0.4, GY + 2.1, cz, "3fd0ff"])
 	screens.push_back([0.06, 2.6, 9.0, BR.x1 - 0.05, 12.0, -7.5, "3fd0ff"])
 	var scr := MeshInstance3D.new(); scr.name = "Screens"; scr.mesh = Gfx.merge_boxes(screens); screens_mat = StandardMaterial3D.new(); screens_mat.vertex_color_use_as_albedo = true; screens_mat.vertex_color_is_srgb = true
 	screens_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; scr.material_override = screens_mat; G.add_child(scr); MoonShadow.no_receive(scr)
@@ -531,7 +541,7 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 	for q in gal:
 		var gx: float = q[0] + 2
 		while gx < q[2] - 1: glow.push_back([1.6, 0.04, 0.6, gx, GY - 0.42, (q[1] + q[3]) / 2, "cfe6ff"]); gx += 5.0
-	for q in [[-115.0, 13.0, -16.0], [-115.0, 13.0, 1.0], [-104.0, 13.0, -7.5], [-100.0, 5.6, -25.5], [-100.0, 5.6, 10.5], [-100.0, GY + 3.5, -25.5], [-100.0, GY + 3.5, 10.5], [-94.5, GY + 3.5, -7.5]]: w.lamps.push_back({"x": q[0], "y": q[1], "z": q[2]})
+	for q in [[-115.0, 13.0, -16.0], [-115.0, 13.0, 1.0], [-104.0, 13.0, -7.5], [-115.0, 5.6, -25.5], [-115.0, 5.6, 10.5], [-115.0, GY + 3.5, -25.5], [-115.0, GY + 3.5, 10.5], [-120.5, GY + 3.5, -7.5]]: w.lamps.push_back({"x": q[0], "y": q[1], "z": q[2]})
 	_hall(w, G, S, R, solid, glow, pipes, box)
 	_kit(G, solid, glow, pipes, kit_mat, glow_mat)
 	# supply crates: along the corridor and in the bridge where they always lay (the stage's own draws, as the ship drew them before
@@ -542,16 +552,20 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 		if Rm.is_empty() or Rm[5] == "pass": return false
 		if in_pit(fx_, fz, 1.4) or Phys.box_at(fx_, fz, 1.3, 0.05, 1.25): return false   # never on the floor over the pit
 		return fx_ > Rm[0] + 1.2 and fx_ < Rm[2] - 1.2 and fz > Rm[1] + 1.2 and fz < Rm[3] - 1.2
-	var on_gallery := func(gx: float, gz: float) -> bool: return gx >= BR.stairX0 - 1 and gx <= BR.x1 and (gz <= BR.z0 + 6.2 or gz >= BR.z1 - 6.2 or gx >= BR.eastX - 1.2)
+	var on_gallery := func(gx: float, gz: float) -> bool: return gx >= BR.x0 and gx <= BR.stairLo + 1 and (gz <= BR.z0 + 6.2 or gz >= BR.z1 - 6.2 or gx <= BR.westX + 1.2)
 	var n_out := int(S.crates) - HALL_CRATES; var got := [0]; var HC := World.Rng.new(5161)
-	w._place_crates(G, int(S.crates), func() -> Array:
+	var on_stairs: Array = stair_crates() if part == "bridge" else []; var st_i := [0]
+	w._place_crates(G, int(S.crates) + on_stairs.size(), func() -> Array:
+			if got[0] >= int(S.crates):   # (4-2: the stairs' own, after all the ship's)
+				var sq: Array = on_stairs[mini(st_i[0], on_stairs.size() - 1)]; st_i[0] += 1; return [sq[0], sq[1], sq[2]]
 			while got[0] < n_out:
 				var k := R.next()
-				if k < 0.45: var a := R.rng(-90, 66); var b := R.rng(-11.8, -3.2); return [a, b]
-				if k < 0.65: var a2 := R.rng(-122, -98); var b2 := R.rng(-22, 7); return [a2, b2]
+				if k < 0.45: var a := R.rng(-90, 66); var b := R.rng(-11.8, -3.2); return [a, b, 0.0]
+				if k < 0.65: var a2 := R.rng(-122, -98); var b2 := R.rng(-22, 7); return [a2, b2, 0.0]
 				R.rng(69, 161); R.rng(-47.5, 43.5)   # (one in the hall: passed over)
-			var a3 := HC.rng(69, 161); var b3 := HC.rng(-47.5, 43.5); return [a3, b3],
-		func(px: float, pz: float) -> bool:
+			var a3 := HC.rng(69, 161); var b3 := HC.rng(-47.5, 43.5); return [a3, b3, 0.0],
+		func(px: float, pz: float, py: float) -> bool:
+			if py > 0.0: return true   # (on the stairs: its place is set)
 			if not fits.call(px, pz) or on_gallery.call(px, pz) or absf(px - DOORS[0].x) <= 3.0 or absf(px - DOORS[1].x) <= 3.0: return false
 			for hq in HATCHES:
 				if Vector2(hq[0] - px, hq[1] - pz).length() < 2.6: return false
@@ -559,7 +573,7 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 				if Vector2(px - DOORS[1].x, pz - (DOORS[1].z0 + DOORS[1].z1) / 2.0).length() < 8.0: return false
 				for b in HALL_BEATS:
 					if Geometry2D.get_closest_point_to_segment(Vector2(px, pz), Vector2(b[0], b[1]), Vector2(b[2], b[3])).distance_to(Vector2(px, pz)) < 1.8: return false
-			got[0] += 1; return true)
+			got[0] += 1; return true, true)   # (with a height: the stairs' crates)
 	Phys.index_colliders(); Phys.build_nav()
 	w.start = (STARTS[part] as Dictionary).duplicate(); w.spawns.clear()
 
@@ -844,19 +858,28 @@ func populate(put: Callable, SR: World.Rng, boss_opts: Dictionary) -> void:
 	_mines(p, SR, mines, "hall", 20, ROOMS[2][0] + 1.5, ROOMS[2][2] - 1.5, ROOMS[2][1] + 1.5, ROOMS[2][3] - 1.5)
 	if bee != null: _escort(put, bee)   # (4-2: after every draw the ship always took, from its own)
 
-## 4-2 (the owner's wish, 1.29.0): the queen bee's escort, sealed in with her: thirty little drones (드론 A) in three rings round her,
-## none in the line from the door to her, and five drone bees (수컷벌 드론, archers) in an arc between her and the door, higher up.
-## They fall with her (from_bee: no pay then, but counted), so her death clears 4-2
-const ESCORT_RINGS := [[4.6, 8, 8.4], [7.0, 10, 10.8], [9.4, 12, 12.2]]   # radius, how many, height
+## 4-2 (the owner's wishes, 1.29.0 and 1.31.0): the queen bee's escort, sealed in with her: ten little drones (드론 A) in a swarm about
+## her (Robots._swarm: each with a place of its own in a shell round her, none on the side toward the door, so that from the door you
+## see her), and five drone bees (수컷벌 드론, archers) in an arc between her and the door, higher up. They fall with her (from_bee:
+## no pay then, but counted), so her death clears 4-2
+const ESCORT_N := 10
+
+## 4-2's four crates on the stairs (the owner's, 1.31.0): two on each, each across a pair of steps (the lower one built up under it),
+## one by the wall low down and one toward the open side higher up, so that you climb past them: [x, z, its floor's height, the
+## lower of its two steps]
+static func stair_crates() -> Array:
+	var BR := BRIDGE; var run: float = (BR.stairLo - BR.stairHi) / BR.steps; var out := []
+	for q in [[4, BR.z0 + 1.0], [11, BR.z0 + 3.6], [6, BR.z1 - 1.0], [12, BR.z1 - 3.6]]:
+		var k: int = q[0]; out.push_back([BR.stairLo - k * run, float(q[1]), (k + 1) * BR.gy / BR.steps, k])
+	return out
 func _escort(put: Callable, q) -> void:
-	var ER := World.Rng.new(4290); var c: Vector3 = q.pos
-	for ring: Array in ESCORT_RINGS:
-		var r: float = ring[0]; var n: int = ring[1]
-		for i in n:
-			var a := (float(i) + 0.5 + ER.rng(-0.12, 0.12)) / n * TAU   # (half a step off: none straight between the door and her)
-			var y: float = float(ring[2]) + ER.rng(-0.5, 0.5) - (2.4 if (r > 9.0 and i % 2 == 1) else 0.0)
-			var d = put.call("droneA", {"x": c.x + cos(a) * r, "z": c.z + sin(a) * r, "y": y}, {"yaw": PI / 2})
-			if d != null: d.sealed = true; d.from_bee = true; d.k.orbit = [r, a, y - c.y, 0.2 if int(r) % 2 == 0 else -0.16]   # (its ring round her: Robots._guard)
+	var ER := World.Rng.new(4290); var c: Vector3 = q.pos; var SW: Dictionary = Robots.SWARM
+	for i in ESCORT_N:
+		var a := deg_to_rad(40.0 + (float(i) + 0.5) / ESCORT_N * 280.0 + ER.rng(-6.0, 6.0))   # (east, toward the door, is a = 0)
+		var b := ER.rng(-0.4, 0.45); var r: float = lerpf(float(SW.r[0]), float(SW.r[1]), float(i % 4) / 3.0)
+		var at := c + Vector3(cos(a) * cos(b), sin(b), sin(a) * cos(b)) * r
+		var d = put.call("droneA", {"x": at.x, "z": at.z, "y": at.y}, {"yaw": PI / 2})
+		if d != null: d.sealed = true; d.from_bee = true; d.k.swarm = {"r": r, "a": a, "b": b, "w": (0.55 + ER.rng(0.0, 0.35)) * (-1.0 if i % 3 == 0 else 1.0)}
 	for i in 5:
 		var m = put.call("mbee", {"x": -100.8 - absf(i - 2.0) * 1.1, "z": c.z + (i - 2.0) * 3.4, "y": 8.8 + ER.rng(-0.3, 0.4)}, {"yaw": PI / 2})
 		if m != null: m.sealed = true; m.from_bee = true

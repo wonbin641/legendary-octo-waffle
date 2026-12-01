@@ -280,6 +280,9 @@ func _drone(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float
 	if e.sealed:   # (4-2's escort, shut in with its queen: holding its place round her, bobbing)
 		if not k.has("baseY"): k.baseY = e.pos.y
 		e.pos.y = float(k.baseY) + sin(k.spin * 1.7 + k.seed) * 0.12; e.g.rotation.x = 0.04; return
+	if k.has("swarm") and game != null and game.mid != null and game.mid.alive:   # (4-2's escort: about its queen, whatever it knows of you)
+		if not e.alert and ((e.los and dist < T.sight) or dist < 8.0): en.alarm(e)
+		_swarm(e, dt, dist, face_yaw, 2.4 if Phys.PIT == null else Phys.ground_at(e.pos.x, e.pos.y + 0.3, e.pos.z, e.R) + 1.8, ceil); return
 	if not e.alert:
 		if (e.los and dist < T.sight) or dist < 8.0: en.alarm(e); call_near(e, 18.0)
 		else:
@@ -295,7 +298,6 @@ func _drone(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float
 			return
 	# no lower than 1.8 m over the floor under it (down in the hall's pit too), no higher than 22 m
 	var lo := 2.4 if Phys.PIT == null else Phys.ground_at(e.pos.x, e.pos.y + 0.3, e.pos.z, e.R) + 1.8
-	if k.has("orbit") and game != null and game.mid != null and game.mid.alive: _guard(e, dt, dist, face_yaw, lo, ceil); return
 	var ty := minf(clampf(player.pos.y + 4.0 + sin(k.spin * 1.3 + k.seed) * 1.2, lo, 22.0), ceil)
 	e.pos.y += (ty - e.pos.y) * (1.0 - exp(-dt * 1.4))
 	e.strafe_t -= dt
@@ -310,18 +312,33 @@ func _drone(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float
 	_turn(e, face_yaw, 4.0, dt); e.g.rotation.x = clampf(fwd * 0.18, -0.2, 0.2); e.react -= dt
 	if e.los and dist < T.range and e.react <= 0.0: fire(e, dt, dist)
 
-## 4-2's escort (1.29.0): it keeps to its ring round the queen bee, the ring turning, and shoots at you from there, pausing longer
-## between bursts than a drone of its own (thirty of them at once would be too many otherwise)
+## 4-2's escort (the owner's, 1.31.0): ten drones in a swarm about their queen, guarding her, never coming after you. Each keeps a
+## place of its own in a shell round her (SWARM.r), going round her at its own pace and height, some one way and some the other;
+## once they know of you the whole swarm leans to your side of her, between you and her. They keep clear of one another, never
+## stray more than SWARM.far from her (racing after her when she charges), and shoot at you from beside her while you are within
+## SWARM.reach of her, pausing longer between bursts than a drone of their own
+const SWARM := {"r": [2.8, 4.4], "lean": 1.6, "bias": 0.7, "far": 7.0, "gap": 1.5, "speed": 8.0, "rush": 18.0, "reach": 30.0}
 const GUARD_FIRE := 0.45
-func _guard(e: Enemies.Foe, dt: float, dist: float, face_yaw: float, lo: float, ceil: float) -> void:
-	var k := e.k; var q: Enemies.Foe = game.mid; var o: Array = k.orbit; var a: float = float(o[1]) + float(k.spin) * float(o[3])
-	var want := q.pos + Vector3(cos(a) * float(o[0]), float(o[2]) + sin(float(k.spin) * 1.3 + float(k.seed)) * 0.5, sin(a) * float(o[0]))
+func _swarm(e: Enemies.Foe, dt: float, dist: float, face_yaw: float, lo: float, ceil: float) -> void:
+	var k := e.k; var q: Enemies.Foe = game.mid; var S: Dictionary = k.swarm
+	S.a = float(S.a) + float(S.w) * dt
+	var to_you := Vector3(player.pos.x - q.pos.x, 0.0, player.pos.z - q.pos.z); var you_far := to_you.length()
+	to_you = to_you / you_far if you_far > 0.01 else Vector3.ZERO
+	var b: float = float(S.b) + sin(float(k.spin) * 0.7 + float(k.seed)) * 0.22
+	var d := Vector3(cos(float(S.a)) * cos(b), sin(b), sin(float(S.a)) * cos(b))
+	if e.alert: d = (d + to_you * float(SWARM.bias)).normalized()   # (knowing of you: to your side of her)
+	var want: Vector3 = q.pos + (to_you * float(SWARM.lean) if e.alert else Vector3.ZERO) + d * float(S.r)
+	for o in en.list:   # (clear of the others of the swarm)
+		if o == e or not o.alive or not o.k.has("swarm"): continue
+		var off: Vector3 = e.pos - o.pos; var ol := off.length()
+		if ol < float(SWARM.gap) and ol > 0.001: want += off / ol * (float(SWARM.gap) - ol) * 1.5
 	want.y = clampf(want.y, lo, ceil)
-	var dv := want - e.pos; var dl := Vector2(dv.x, dv.z).length(); var sp := minf(e.T.speed * 1.3, dl * 2.0)
+	var top: float = float(SWARM.rush) if Vector2(e.pos.x - q.pos.x, e.pos.z - q.pos.z).length() > float(SWARM.far) else float(SWARM.speed)
+	var dv := want - e.pos; var dl := Vector2(dv.x, dv.z).length(); var sp := minf(top, dl * 3.0)
 	if dl > 0.02: e.pos = Phys.move_xz(e.pos, dv.x / dl * sp * dt, dv.z / dl * sp * dt, e.R, e.H, 0.0)[0]
-	e.pos.y += dv.y * (1.0 - exp(-dt * 2.0))
-	_turn(e, face_yaw, 4.0, dt); e.g.rotation.x = 0.1; e.react -= dt
-	if e.los and dist < e.T.range and e.react <= 0.0: fire(e, dt * GUARD_FIRE, dist)
+	e.pos.y += dv.y * (1.0 - exp(-dt * 3.0))
+	_turn(e, face_yaw if e.alert else q.yaw, 4.0, dt); e.g.rotation.x = 0.1; e.react -= dt
+	if e.alert and e.los and dist < e.T.range and you_far < float(SWARM.reach) and e.react <= 0.0: fire(e, dt * GUARD_FIRE, dist)
 
 # ---------------- spider mine: buried in the floor; you come within reach and it springs up, scuttles at you and goes off (100).
 # one bullet sets it off too ----------------

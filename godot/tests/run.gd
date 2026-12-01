@@ -561,13 +561,13 @@ func _ready() -> void:
 			if (still9 and (absf(e9.pos.x - q9[0]) > 1e-4 or absf(e9.pos.z - q9[1]) > 1e-4)) or moved9 or e9.type != q9[7] or (absf(e9.pos.y - q9[2]) > 1e-3 and (Store.map_of(stn) != 4 or e9.type == "mine")) or e9.kit != q9[3] or (1 if e9.boss else 0) != int(q9[4]) or e9.max_hp != q9[5] or (1 if e9.helmet else 0) != int(q9[6]):
 				eb += 1
 				if efirst == "": efirst = "#%d %s %s vs %s" % [i, str(e9.pos), e9.kit, str(q9)]
-		var esc9: int = 35 if stn == 14 else 0   # (1.29.0, the owner's: 4-2's queen bee comes with her escort, thirty drones and five drone bees, put on board after her)
+		var esc9: int = 15 if stn == 14 else 0   # (the owner's, 1.29.0 and 1.31.0: 4-2's queen bee comes with her escort, ten drones and five drone bees, put on board after her)
 		check("stage %s: all %d stand where the browser game puts them, with the same weapons" % [Store.STAGE_TAG[stn], E9.size()], en.list.size() == E9.size() + esc9 and eb == 0 and gm.goal == int(R9.goal) - (R9.enemies.size() - E9.size()) + esc9, efirst)
 		if stn == 14:   # 4-2 and 4-3: theirs, as the browser game's ship has them (the hall's in the places of its 5.16 hall, below)
 			var part_bad := []
 			for st9: int in [14, 15]:
 				gm.begin(st9); var ids9: Array = SHIP9[st9]
-				if en.list.size() != ids9.size() + (35 if st9 == 14 else 0): part_bad.push_back("%d: %d robots" % [st9, en.list.size()]); continue
+				if en.list.size() != ids9.size() + (15 if st9 == 14 else 0): part_bad.push_back("%d: %d robots" % [st9, en.list.size()]); continue
 				for k9 in ids9.size():
 					var e9 = en.list[k9]; var q9: Array = R9.enemies[ids9[k9]]
 					var still9: bool = e9.type == "gdrone"
@@ -1075,13 +1075,46 @@ func _ready() -> void:
 	pl.invuln = 1e9; Store.save.items.vest = bz_vest
 	check("4-2: the queen's charge: her spear couched as she winds up, then straight at where you stood: 220 and a hard shove",
 		bz_spear > 0.9 and is_equal_approx(bz_hurt, float(Bees.QUEEN.dash_dmg)) and bz_push > 10.0, [bz_spear, bz_hurt, bz_push])
-	# the escort keeps to its rings round her, the rings turning, after the door shuts behind you
+	# the escort (the owner's, 1.31.0): ten drones in a swarm about her, guarding her, never coming after you
 	gm.begin(14); s4_sh = w.ship; bz_q = gm.mid; pl.pos = Vector3(-91.0, 0, -7.5); s4_sh.on_cut = Callable(); s4_sh.update(0.02, 0.0)
-	for i in 75: en.update(1.0 / 30.0, 0.0)   # (two and a half seconds: before her first charge could take her off)
-	var bz_esc: Array = en.list.filter(func(e): return e.alive and e.type == "droneA")
-	var bz_far: Array = bz_esc.filter(func(e): return Vector2(e.pos.x - bz_q.pos.x, e.pos.z - bz_q.pos.z).length() > float(Ship.ESCORT_RINGS[2][0]) + 4.0)
-	check("4-2: the thirty drones stay round their queen as her escort once you are inside, each on its ring, and shoot at you from there",
-		s4_sh.doors[0].mode == "locked" and bz_esc.size() == 30 and bz_esc.all(func(e): return e.alert and e.k.has("orbit")) and bz_far.size() <= 2 and Robots.GUARD_FIRE < 1.0, [bz_far.size(), bz_esc.size()])
+	var bz_esc: Array = en.list.filter(func(e): return e.alive and e.type == "droneA"); var bz_far := 0.0
+	for i in 75:   # (two and a half seconds: before her first charge could take her off)
+		en.update(1.0 / 30.0, 0.0)
+		for e in bz_esc: bz_far = maxf(bz_far, Vector2(e.pos.x - bz_q.pos.x, e.pos.z - bz_q.pos.z).length())
+	check("4-2: ten little drones (드론 A, thirty before) are her escort once you are inside: all awake, each with a place of its own in the swarm about her, none ever farther from her than 7 m",
+		s4_sh.doors[0].mode == "locked" and bz_esc.size() == Ship.ESCORT_N and Ship.ESCORT_N == 10 and bz_esc.all(func(e): return e.alert and e.k.has("swarm") and e.from_bee)
+		and bz_far <= float(Robots.SWARM.far) + 0.5 and float(Robots.SWARM.far) == 7.0 and Robots.GUARD_FIRE < 1.0, [bz_esc.size(), bz_far])
+	# held where she is, you off to the east and then up on the gallery to the west: the swarm stays about her, leaning to your side
+	# of her (between you and her), and never comes after you
+	var bz_hold := Vector3(-110.0, 9.5, -7.5)
+	var bz_sw := func(you: Vector3) -> Array:
+		pl.pos = you; var near_you := INF; var far_q := 0.0
+		for i in 90:
+			bz_q.pos = bz_hold; bz_q.k.mode = "rest"; bz_q.k.t = 0.0; en.update(1.0 / 30.0, 0.0); bz_q.pos = bz_hold
+			if i >= 45:
+				for e in bz_esc: near_you = minf(near_you, e.pos.distance_to(you + Vector3(0, 1.6, 0))); far_q = maxf(far_q, e.pos.distance_to(bz_hold))
+		var mid := Vector3.ZERO; var gap := INF
+		for e in bz_esc: mid += e.pos / float(bz_esc.size())
+		for a in bz_esc.size():
+			for b in range(a + 1, bz_esc.size()): gap = minf(gap, (bz_esc[a].pos as Vector3).distance_to(bz_esc[b].pos))
+		return [near_you, far_q, mid.x - bz_hold.x, gap]
+	var bz_e: Array = bz_sw.call(Vector3(-95.0, 0.0, -7.5)); var bz_w: Array = bz_sw.call(Vector3(-121.0, Ship.BRIDGE.gy, -7.5))
+	check("4-2: the swarm guards her and never comes after you: held where she is, with you to the east of her it hangs on her east side, with you up on the west gallery on her west side; never more than 7 m from her, never near you, the drones apart from one another",
+		float(bz_e[0]) > 9.0 and float(bz_e[1]) <= float(Robots.SWARM.far) and float(bz_e[2]) > 0.8 and float(bz_w[0]) > 4.0 and float(bz_w[1]) <= float(Robots.SWARM.far) and float(bz_w[2]) < -0.8
+		and float(bz_e[3]) > 0.7 and float(bz_w[3]) > 0.7, [bz_e, bz_w])
+	# the bridge's stairs rise the way you come in (the owner's, 1.31.0): from by the door up to the gallery round the west end, and on
+	# them four crates you climb past (two on each, across a pair of steps, the lower one built up under it)
+	var BRg: Dictionary = Ship.BRIDGE; var gyb: float = BRg.gy
+	var st_n: Array = _wood_walk(Vector3(-94.0, 0.0, -25.7), [[-109.0, -25.7]]); var st_s: Array = _wood_walk(Vector3(-94.0, 0.0, 10.7), [[-109.0, 10.7]])
+	var st_way := [Phys.ground_at(-98.3, gyb + 1.0, -25.5, 0.1), Phys.ground_at(-107.3, gyb + 1.0, -25.5, 0.1), Phys.ground_at(-120.5, gyb + 1.0, -7.5, 0.1), Phys.ground_at(-94.5, gyb + 1.0, -7.5, 0.1)]
+	var st_cr: Array = w.crates.filter(func(c): return float(c.y) > 0.1); var st_bad := []
+	for c in st_cr:
+		var under := Phys.ground_at(float(c.x) + 0.5, float(c.y) - 0.01, float(c.z), 0.05); var under2 := Phys.ground_at(float(c.x) - 0.5, float(c.y) - 0.01, float(c.z), 0.05)
+		var on_stair: bool = float(c.x) < BRg.stairLo and float(c.x) > BRg.stairHi and (float(c.z) < BRg.z0 + 5.0 or float(c.z) > BRg.z1 - 5.0)
+		if not on_stair or absf(under - float(c.y)) > 0.01 or absf(under2 - float(c.y)) > 0.01: st_bad.push_back([c.x, c.y, c.z, under, under2])
+	check("4-2: the bridge's stairs rise the way you come in: from by the door (their foot) up to the west, where the gallery runs round the window end; both can be climbed past their crates to the top (7 m); nothing up over the door now. Four crates on the stairs, two on each, each sitting level on its steps",
+		st_n[0] and st_s[0] and absf((st_n[1] as Vector3).y - gyb) < 0.1 and absf((st_s[1] as Vector3).y - gyb) < 0.1 and absf(float(st_way[0]) - gyb / BRg.steps) < 0.01 and absf(float(st_way[1]) - gyb) < 0.01
+		and absf(float(st_way[2]) - gyb) < 0.01 and float(st_way[3]) < 0.1 and s4_sh.doors[0].inward < 0.0 and st_cr.size() == 4 and st_bad.is_empty() and Ship.stair_crates().size() == 4, [st_n, st_s, st_way, st_cr.size(), st_bad])
 	# the words: '메인 메뉴' where the game said '처음 화면' (the owner's, 1.29.0)
 	var bz_old := []
 	for bz_f in DirAccess.get_files_at("res://scripts"):
