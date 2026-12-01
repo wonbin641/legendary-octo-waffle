@@ -536,9 +536,10 @@ func _ready() -> void:
 				if Phys.nav_blocked[i] != 0 and (i % Phys.nav_n + 0.5) * Phys.nav_cs - Phys.nav_off < hx9: h_nb += 1; h_nh = (h_nh * 31 + i) % 1000000007
 			# (the 114 colliders and the grid west of the hall counted from this port's ship before 1.28.0, when all of it was the browser game's to the collider and the cell.
 			# Since 1.31.0 the bridge's stairs rise the way you come in, the owner's: of the browser game's first 52 its 15 there (the gallery's three decks,
-			# its three railings, the first nine steps) lie turned round, and the four crates on the stairs, each with the block under it, make 122; counted again then)
+			# its three railings, the first nine steps) lie turned round, and the four crates on the stairs, each with the block under it, make 122; counted again then.
+			# Since 1.32.0 three crates more up on the gallery (the owner's): 125, the walking grid on the floor as it was)
 			check("stage 4-2: the ship west of the main hall is laid out as in the browser game: its colliders in their order, the walking grid (the hall is the browser game's 5.16 one since 1.28.0, the bridge's stairs turned round since 1.31.0)",
-				h_cb == 0 and h_br == 15 and h_ref.size() == 52 and h_now.size() == 122 and h_hash == 392546579 and h_nb == 75879 and h_nh == 114930933 and w.crates.size() == R9.crates.size() + 4, [h_cb, h_br, h_ref.size(), h_now.size(), h_hash, h_nb, h_nh])
+				h_cb == 0 and h_br == 15 and h_ref.size() == 52 and h_now.size() == 125 and h_hash == 389732133 and h_nb == 75879 and h_nh == 114930933 and w.crates.size() == R9.crates.size() + 7, [h_cb, h_br, h_ref.size(), h_now.size(), h_hash, h_nb, h_nh])
 		else: check("stage %s: the docks are laid out as in the browser game" % Store.STAGE_TAG[stn], ncol9 == int(R9.colliders) and cb == 0 and nb == int(R9.navBlocked) and nh == int(R9.navHash) and w.crates.size() + gh9.size() == R9.crates.size(), "%d colliders" % ncol9)
 		# (stages 3, 3-1 and 3-2: the lions are fewer and bigger, the owner's rule: the lab keeps six of its twelve in a checkerboard, the savanna every other of its fourteen)
 		var E9: Array = R9.enemies
@@ -611,9 +612,10 @@ func _ready() -> void:
 			var hc_gone: Array = hc_ref.filter(func(hc_q1): return not hc_now.any(func(hc_c1): return hc_same.call(hc_c1, hc_q1)))
 			var hc_new: Array = hc_now.filter(func(hc_c2): return not hc_ref.any(func(hc_q2): return hc_same.call(hc_c2, hc_q2)))
 			var BRc: Dictionary = Ship.BRIDGE
-			var hc_floor: Array = hc_new.filter(func(hc_c3): return float(hc_c3.y) < 0.01); var hc_stairs: Array = hc_new.filter(func(hc_c4): return float(hc_c4.y) > 0.1)
+			var hc_floor: Array = hc_new.filter(func(hc_c3): return float(hc_c3.y) < 0.01); var hc_stairs: Array = hc_new.filter(func(hc_c4): return float(hc_c4.y) > 0.1 and float(hc_c4.y) < BRc.gy - 0.1)
+			var hc_up: Array = hc_new.filter(func(hc_c5): return absf(float(hc_c5.y) - BRc.gy) < 0.01)   # (the gallery's three, since 1.32.0)
 			var hc_bad := 0 if hc_gone.size() == 1 and float(hc_gone[0][0]) >= BRc.x0 and float(hc_gone[0][0]) <= BRc.westX + 1.2 else 100
-			if hc_floor.size() != 1 or hc_stairs.size() != 4: hc_bad += 10
+			if hc_floor.size() != 1 or hc_stairs.size() != 4 or hc_up.size() != 3: hc_bad += 10
 			for hc_f in hc_floor:
 				var hc_under: bool = hc_f.x <= BRc.stairLo + 1.0 and (hc_f.z <= BRc.z0 + 6.2 or hc_f.z >= BRc.z1 - 6.2 or hc_f.x <= BRc.westX + 1.2)
 				if Ship.room_at(hc_f.x, hc_f.z).is_empty() or str(Ship.room_at(hc_f.x, hc_f.z)[5]) != "bridge" or hc_under: hc_bad += 1
@@ -623,8 +625,8 @@ func _ready() -> void:
 				var hcp := Vector2(hc9.x, hc9.z)
 				hc_ok = hc_ok and not Ship.in_pit(hc9.x, hc9.z, 1.4) and Ship.room_at(hc9.x, hc9.z) == Ship.ROOMS[2] and hcp.distance_to(Vector2(Ship.DOORS[1].x, hc_dz)) >= 8.0
 				for hb9 in Ship.HALL_BEATS: hc_ok = hc_ok and Geometry2D.get_closest_point_to_segment(hcp, Vector2(hb9[0], hb9[1]), Vector2(hb9[2], hb9[3])).distance_to(hcp) >= 1.8
-			check("stage 4-2: every crate along the corridor and in the bridge is where the browser game has it (seventeen) but the one its west gallery now runs over, drawn again on the bridge's floor; four more on the stairs; and the main hall's seven lie on its walkway, clear of the pit's rim, its door and the patrols' beats",
-				hc_bad == 0 and hc_ref.size() == 17 and hc_now.size() == 21 and hc_ok, [hc_bad, hc_gone, hc_new.map(func(c): return Vector3(c.x, c.y, c.z)), hc_hall.map(func(c): return Vector2(c.x, c.z))])
+			check("stage 4-2: every crate along the corridor and in the bridge is where the browser game has it (seventeen) but the one its west gallery now runs over, drawn again on the bridge's floor; four more on the stairs and three up on the gallery (1.32.0); and the main hall's seven lie on its walkway, clear of the pit's rim, its door and the patrols' beats",
+				hc_bad == 0 and hc_ref.size() == 17 and hc_now.size() == 24 and hc_ok, [hc_bad, hc_gone, hc_new.map(func(c): return Vector3(c.x, c.y, c.z)), hc_hall.map(func(c): return Vector2(c.x, c.z))])
 		else: check("stage %s: every crate is where the browser game has it" % Store.STAGE_TAG[stn], cb9 == 0, cb9)
 		if stn == 5:   # 1-2 puts you down in the bottom right corner of the map (the owner's choice); the enemies are as there
 			check("stage 1-2: you start in the corner at the bottom right of the map, not at the browser game's south edge", w.start.x > 54.0 and w.start.z > 54.0 and Vector2(R9.start[0], R9.start[1]).distance_to(Vector2(w.start.x, w.start.z)) > 40.0, w.start)
@@ -1049,15 +1051,19 @@ func _ready() -> void:
 	# her hive: three drone bees out of its hole, one after another, small at first and growing to their size as they fly out; each counts
 	var bz_n := en.list.size(); var bz_g0: int = gm.goal; var bz_new: Array = []; var bz_s0 := 0.0; var bz_d0 := 99.0
 	bz_q.sealed = false; bz_q.alert = true; bz_q.los = true; bz_q.k.roused = true; bz_q.k.skillT = 1e9; bz_q.k.mode = "call"; bz_q.k.t = 0.0; bz_q.k.left = 3; bz_q.k.next = 0.0; bz_B._set_pose(bz_q, "call")
-	for i in 180:
+	var bz_out_t := []
+	for i in 240:
+		var bz_n1 := en.list.size()
 		bz_B.queen(bz_q, 1.0 / 60.0, 12.0, Vector2(12.0, 0.0), 0.0)
+		if en.list.size() > bz_n1: bz_out_t.push_back(snappedf(float(bz_q.k.t), 0.01))
 		for bz_k in range(bz_n + bz_new.size(), en.list.size()):
 			bz_new.push_back(en.list[bz_k])
 			if bz_new.size() == 1: bz_s0 = en.list[bz_k].scale; bz_d0 = en.list[bz_k].pos.distance_to(bz_B.hole(bz_q)[0])
 		for bz_b in bz_new: bz_B.drone(bz_b, 1.0 / 60.0, 12.0, Vector2(12.0, 0.0), 0.0)
-	check("4-2: the queen holds up her hive and three drone bees come out of its hole one after another, a seventh of their size as they come out and their own size once clear; each one counts",
-		bz_new.size() == 3 and bz_new.all(func(e): return e.type == "mbee" and e.from_bee and is_equal_approx(e.scale, 1.0) and is_equal_approx(e.R, float(bz_R.mbee.r)))
-		and bz_s0 < 0.2 and bz_d0 < 0.05 and gm.goal == bz_g0 + 3 and str(bz_q.k.mode) == "move", [bz_new.size(), bz_s0, bz_d0, gm.goal - bz_g0, bz_q.k.mode])
+	var bz_call_ok: bool = bz_out_t.size() == 3 and absf(float(bz_out_t[0]) - float(Bees.QUEEN.call_at)) < 0.03 and absf(float(bz_out_t[1]) - float(bz_out_t[0]) - float(Bees.QUEEN.call_gap)) < 0.03
+	check("4-2: the queen holds up her hive and three drone bees come out of its hole one after another (from a second on, 0.55 s apart, since 1.32.0), a seventh of their size as they come out and their own size once clear; each one counts",
+		bz_call_ok and bz_new.size() == 3 and bz_new.all(func(e): return e.type == "mbee" and e.from_bee and is_equal_approx(e.scale, 1.0) and is_equal_approx(e.R, float(bz_R.mbee.r)))
+		and bz_s0 < 0.2 and bz_d0 < 0.05 and gm.goal == bz_g0 + 3 and str(bz_q.k.mode) == "move", [bz_out_t, bz_new.size(), bz_s0, bz_d0, gm.goal - bz_g0, bz_q.k.mode])
 	# her honey: under 60% she drinks: a tenth of her health back each second for five seconds (half in all); fifteen seconds 30% quicker, a green aura round her
 	bz_q.k.mode = "move"; bz_q.k.skillT = 0.0; bz_q.k.honey_cd = 0.0; bz_q.k.last = "call"; bz_q.hp = bz_q.max_hp * 0.4; bz_q.pos = Vector3(-110.0, 6.0, -7.5)
 	bz_B.queen(bz_q, 1.0 / 60.0, 12.0, Vector2(12.0, 0.0), 0.0)
@@ -1081,7 +1087,7 @@ func _ready() -> void:
 	pl.invuln = 0.0; pl.hp = 1000.0; pl.pos = Vector3(-96.0, 0.0, -16.0); pl.vel = Vector3.ZERO; bz_q.pos = Vector3(-108.0, 2.2, -16.0); bz_q.k.buff_t = 0.0
 	bz_q.k.mode = "wind"; bz_q.k.t = 0.0; bz_q.k.dash = {"mode": "wind", "at": Vector3(pl.pos.x, pl.pos.y + 1.2, pl.pos.z), "hit": false, "v": Vector3.ZERO}; bz_B._set_pose(bz_q, "charge")
 	var bz_spear := 0.0; var bz_hurt := 0.0; var bz_push := 0.0
-	for i in 150:
+	for i in 200:
 		var bz_to := Vector2(pl.pos.x - bz_q.pos.x, pl.pos.z - bz_q.pos.z); bz_q.k.skillT = 1e9
 		bz_B.queen(bz_q, 1.0 / 60.0, bz_to.length(), bz_to, 0.0)
 		if str(bz_q.k.mode) == "wind": bz_spear = float(bz_q.k.pose.spear)
@@ -1089,6 +1095,28 @@ func _ready() -> void:
 	pl.invuln = 1e9; Store.save.items.vest = bz_vest
 	check("4-2: the queen's charge: her spear couched as she winds up, then straight at where you stood: 220 and a hard shove",
 		bz_spear > 0.9 and is_equal_approx(bz_hurt, float(Bees.QUEEN.dash_dmg)) and bz_push > 10.0, [bz_spear, bz_hurt, bz_push])
+	# her pace (the owner's, 1.32.0: she was too strong): her charge wound up 1.3 s, long enough to step three metres out of its way
+	# at a walk, so it flies past; a stop of 1.5 s after it; and six to eight seconds about you between one way and the next
+	pl.invuln = 0.0; pl.hp = 1000.0; pl.pos = Vector3(-96.0, 0.0, -16.0); pl.vel = Vector3.ZERO; bz_q.pos = Vector3(-108.0, 2.2, -16.0); bz_q.k.buff_t = 0.0
+	bz_q.k.mode = "wind"; bz_q.k.t = 0.0; bz_q.k.dash = {"mode": "wind", "at": Vector3(pl.pos.x, pl.pos.y + 1.2, pl.pos.z), "hit": false, "v": Vector3.ZERO}; bz_B._set_pose(bz_q, "charge")
+	var bz_wind_t := -1.0; var bz_rest_t := -1.0; var bz_stop_t := -1.0; var bz_clock := 0.0; var bz_hp0 := pl.hp
+	for i in 300:
+		if i < 48: pl.pos.z -= 3.0 / 48.0   # (in the first 0.8 s of her wind-up: three metres aside, a walk)
+		var bz_to2 := Vector2(pl.pos.x - bz_q.pos.x, pl.pos.z - bz_q.pos.z); bz_q.k.skillT = 1e9
+		var bz_m0 := str(bz_q.k.mode); bz_B.queen(bz_q, 1.0 / 60.0, bz_to2.length(), bz_to2, 0.0); bz_clock += 1.0 / 60.0
+		if bz_m0 == "wind" and str(bz_q.k.mode) == "go": bz_wind_t = bz_clock
+		if bz_m0 == "go" and str(bz_q.k.mode) == "rest": bz_rest_t = bz_clock
+		if bz_m0 == "rest" and str(bz_q.k.mode) == "move" and bz_stop_t < 0.0: bz_stop_t = bz_clock
+	var bz_missed: bool = pl.hp == bz_hp0
+	bz_q.k.mode = "move"; bz_q.k.skillT = 0.0; bz_q.k.last = "call"; bz_q.hp = bz_q.max_hp; bz_q.los = true; pl.pos = Vector3(-96.0, 0.0, -16.0); bz_q.pos = Vector3(-108.0, 2.2, -16.0)
+	var bz_to3 := Vector2(pl.pos.x - bz_q.pos.x, pl.pos.z - bz_q.pos.z); bz_B.queen(bz_q, 1.0 / 60.0, bz_to3.length(), bz_to3, 0.0)
+	var bz_next := float(bz_q.k.skillT)
+	pl.invuln = 1e9
+	check("4-2: the queen gives you time (the owner's, 1.32.0): her charge winds up 1.3 s (was 0.75), long enough to walk three metres out of its way so it flies past you; 1.5 s still after it (was 1); 6 to 8 s about you between one way and the next (was 3.5 to 5), 4 s before her first",
+		absf(bz_wind_t - float(Bees.QUEEN.wind)) < 0.03 and is_equal_approx(float(Bees.QUEEN.wind), 1.3) and is_equal_approx(float(Bees.QUEEN.dash_speed), 20.0) and bz_missed
+		and bz_rest_t > 0.0 and absf(bz_stop_t - bz_rest_t - float(Bees.QUEEN.rest_t)) < 0.03 and is_equal_approx(float(Bees.QUEEN.rest_t), 1.5)
+		and str(bz_q.k.mode) == "wind" and bz_next >= 6.0 and bz_next <= 8.0 and Bees.QUEEN.gap == [6.0, 8.0] and is_equal_approx(float(Bees.QUEEN.first), 4.0)
+		and is_equal_approx(float(Bees.QUEEN.drink), 2.5) and is_equal_approx(float(Bees.QUEEN.honey_cd), 40.0), [bz_wind_t, bz_missed, bz_rest_t, bz_stop_t, bz_q.k.mode, bz_next])
 	# the escort (the owner's, 1.31.0): ten drones in a swarm about her, guarding her, never coming after you
 	gm.begin(14); s4_sh = w.ship; bz_q = gm.mid; pl.pos = Vector3(-91.0, 0, -7.5); s4_sh.on_cut = Callable(); s4_sh.update(0.02, 0.0)
 	var bz_esc: Array = en.list.filter(func(e): return e.alive and e.type == "droneA"); var bz_far := 0.0
@@ -1121,7 +1149,7 @@ func _ready() -> void:
 	var BRg: Dictionary = Ship.BRIDGE; var gyb: float = BRg.gy
 	var st_n: Array = _wood_walk(Vector3(-94.0, 0.0, -25.7), [[-109.0, -25.7]]); var st_s: Array = _wood_walk(Vector3(-94.0, 0.0, 10.7), [[-109.0, 10.7]])
 	var st_way := [Phys.ground_at(-98.3, gyb + 1.0, -25.5, 0.1), Phys.ground_at(-107.3, gyb + 1.0, -25.5, 0.1), Phys.ground_at(-120.5, gyb + 1.0, -7.5, 0.1), Phys.ground_at(-94.5, gyb + 1.0, -7.5, 0.1)]
-	var st_cr: Array = w.crates.filter(func(stk): return float(stk.y) > 0.1); var st_bad := []
+	var st_cr: Array = w.crates.filter(func(stk): return float(stk.y) > 0.1 and float(stk.y) < gyb - 0.1); var st_bad := []
 	for stc in st_cr:
 		var st_u1 := Phys.ground_at(float(stc.x) + 0.5, float(stc.y) - 0.01, float(stc.z), 0.05); var st_u2 := Phys.ground_at(float(stc.x) - 0.5, float(stc.y) - 0.01, float(stc.z), 0.05)
 		var st_on: bool = float(stc.x) < BRg.stairLo and float(stc.x) > BRg.stairHi and (float(stc.z) < BRg.z0 + 5.0 or float(stc.z) > BRg.z1 - 5.0)
@@ -1129,6 +1157,20 @@ func _ready() -> void:
 	check("4-2: the bridge's stairs rise the way you come in: from by the door (their foot) up to the west, where the gallery runs round the window end; both can be climbed past their crates to the top (7 m); nothing up over the door now. Four crates on the stairs, two on each, each sitting level on its steps",
 		st_n[0] and st_s[0] and absf((st_n[1] as Vector3).y - gyb) < 0.1 and absf((st_s[1] as Vector3).y - gyb) < 0.1 and absf(float(st_way[0]) - gyb / BRg.steps) < 0.01 and absf(float(st_way[1]) - gyb) < 0.01
 		and absf(float(st_way[2]) - gyb) < 0.01 and float(st_way[3]) < 0.1 and s4_sh.doors[0].inward < 0.0 and st_cr.size() == 4 and st_bad.is_empty() and Ship.stair_crates().size() == 4, [st_n, st_s, st_way, st_cr.size(), st_bad])
+	# and up on the gallery three more (the owner's, 1.32.0): one on each of its runs, by the railing, sitting on its floor, and the way
+	# along the wall past the consoles still clear all round, from the top of the north stairs to the top of the south ones
+	var gc_cr: Array = w.crates.filter(func(gck): return absf(float(gck.y) - gyb) < 0.01); var gc_bad := []; var gc_runs := {}
+	for gcc in gc_cr:
+		var gc_x: float = gcc.x; var gc_z: float = gcc.z
+		var gc_run := "north" if gc_z <= BRg.z0 + 5.0 and gc_x <= BRg.stairHi else ("south" if gc_z >= BRg.z1 - 5.0 and gc_x <= BRg.stairHi else ("west" if gc_x <= BRg.westX else ""))
+		gc_runs[gc_run] = true
+		var gc_under := []
+		for gco: Vector2 in [Vector2(0.55, 0.55), Vector2(-0.55, 0.55), Vector2(0.55, -0.55), Vector2(-0.55, -0.55)]: gc_under.push_back(Phys.ground_at(gc_x + gco.x, gyb - 0.01, gc_z + gco.y, 0.05))
+		var gc_rail: float = minf(absf(gc_z - (BRg.z0 + 5.0)), minf(absf(gc_z - (BRg.z1 - 5.0)), absf(gc_x - BRg.westX)))
+		if gc_run == "" or gc_under.any(func(gu): return absf(float(gu) - gyb) > 0.01) or gc_rail > 2.0: gc_bad.push_back([gc_x, gc_z, gc_run, gc_under, gc_rail])
+	var gc_walk: Array = _wood_walk(Vector3(-108.5, gyb, -26.2), [[-121.3, -26.2], [-121.3, 11.0], [-108.5, 11.0]])
+	check("4-2: up on the bridge's gallery three crates more (1.32.0): one on its north run, one on its south and one before the windows, each by the railing and sitting on the floor; the way along the wall past them and the consoles is clear all round",
+		gc_cr.size() == 3 and gc_bad.is_empty() and gc_runs.size() == 3 and Ship.gallery_crates().size() == 3 and gc_walk[0] and absf((gc_walk[1] as Vector3).y - gyb) < 0.05, [gc_cr.size(), gc_bad, gc_runs.keys(), gc_walk])
 	# the words: '메인 메뉴' where the game said '처음 화면' (the owner's, 1.29.0)
 	var bz_old := []
 	for bz_f in DirAccess.get_files_at("res://scripts"):

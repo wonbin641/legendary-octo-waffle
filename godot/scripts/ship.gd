@@ -554,9 +554,9 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 		return fx_ > Rm[0] + 1.2 and fx_ < Rm[2] - 1.2 and fz > Rm[1] + 1.2 and fz < Rm[3] - 1.2
 	var on_gallery := func(gx: float, gz: float) -> bool: return gx >= BR.x0 and gx <= BR.stairLo + 1 and (gz <= BR.z0 + 6.2 or gz >= BR.z1 - 6.2 or gx <= BR.westX + 1.2)
 	var n_out := int(S.crates) - HALL_CRATES; var got := [0]; var HC := World.Rng.new(5161)
-	var on_stairs: Array = stair_crates() if part == "bridge" else []; var st_i := [0]
+	var on_stairs: Array = (stair_crates() + gallery_crates()) if part == "bridge" else []; var st_i := [0]
 	w._place_crates(G, int(S.crates) + on_stairs.size(), func() -> Array:
-			if got[0] >= int(S.crates):   # (4-2: the stairs' own, after all the ship's)
+			if got[0] >= int(S.crates):   # (4-2: the stairs' own and the gallery's, after all the ship's)
 				var sq: Array = on_stairs[mini(st_i[0], on_stairs.size() - 1)]; st_i[0] += 1; return [sq[0], sq[1], sq[2]]
 			while got[0] < n_out:
 				var k := R.next()
@@ -565,7 +565,7 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 				R.rng(69, 161); R.rng(-47.5, 43.5)   # (one in the hall: passed over)
 			var a3 := HC.rng(69, 161); var b3 := HC.rng(-47.5, 43.5); return [a3, b3, 0.0],
 		func(px: float, pz: float, py: float) -> bool:
-			if py > 0.0: return true   # (on the stairs: its place is set)
+			if py > 0.0: return true   # (on the stairs or the gallery: its place is set)
 			if not fits.call(px, pz) or on_gallery.call(px, pz) or absf(px - DOORS[0].x) <= 3.0 or absf(px - DOORS[1].x) <= 3.0: return false
 			for hq in HATCHES:
 				if Vector2(hq[0] - px, hq[1] - pz).length() < 2.6: return false
@@ -867,6 +867,12 @@ const ESCORT_N := 10
 ## 4-2's four crates on the stairs (the owner's, 1.31.0): two on each, each across a pair of steps (the lower one built up under it),
 ## one by the wall low down and one toward the open side higher up, so that you climb past them: [x, z, its floor's height, the
 ## lower of its two steps]
+## 4-2's three crates up on the gallery (1.32.0, the owner's): one on each of its runs, the north, the south and the one before
+## the windows, each by the railing, so the way along the wall past its consoles stays clear: [x, z, y]
+static func gallery_crates() -> Array:
+	var BR := BRIDGE
+	return [[-113.0, BR.z0 + 3.6, BR.gy], [-115.0, BR.z1 - 3.6, BR.gy], [BR.westX - 1.4, -14.5, BR.gy]]
+
 static func stair_crates() -> Array:
 	var BR := BRIDGE; var run: float = (BR.stairLo - BR.stairHi) / BR.steps; var out := []
 	for q in [[4, BR.z0 + 1.0], [11, BR.z0 + 3.6], [6, BR.z1 - 1.0], [12, BR.z1 - 3.6]]:

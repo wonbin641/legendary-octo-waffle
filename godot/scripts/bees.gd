@@ -13,8 +13,15 @@ extends RefCounted
 ## reach over their shoulder for the next arrow from the quiver. Their arrows fly as arrows do (a little drop), and stick where
 ## they hit.
 
-const QUEEN := {"dash_dmg": 220.0, "dash_speed": 26.0, "wind": 0.75, "call_n": 3, "cap": 11, "grow": 0.9, "honey_below": 0.6, "honey_cd": 30.0,
-	"heal": 0.1, "heal_t": 5.0, "buff": 1.3, "buff_t": 15.0, "drink": 1.6}   # (cap: three more only while that keeps them at 11 or fewer)
+## the queen (1.32.0, the owner's: she was too strong): each of her ways takes longer from its start to its end, so there is
+## time to see it coming and get out of its way, and she goes on to the next less often. wind: the charge's wind-up (was 0.75 s),
+## dash_speed (was 26 m/s), go_t: the longest a charge flies, rest_t: the stop after it (was 1 s); call_at: the hive held up before
+## the first drone bee comes out (was 0.55 s), call_gap: between them (was 0.32 s), call_t: the least the call lasts (was 2 s);
+## drink: the honey drunk (was 1.6 s), honey_cd (was 30 s); gap: how long she moves about between two ways (was 3.5 to 5 s),
+## first: before her first (was 3 s). cap: three more drone bees only while that keeps them at 11 or fewer
+const QUEEN := {"dash_dmg": 220.0, "dash_speed": 20.0, "wind": 1.3, "go_t": 1.5, "rest_t": 1.5, "call_n": 3, "call_at": 1.0, "call_gap": 0.55, "call_t": 3.0,
+	"cap": 11, "grow": 0.9, "honey_below": 0.6, "honey_cd": 40.0, "heal": 0.1, "heal_t": 5.0, "buff": 1.3, "buff_t": 15.0, "drink": 2.5,
+	"gap": [6.0, 8.0], "first": 4.0}
 const DRONE := {"draw": 0.9, "loose": 0.18, "reach": 0.55, "rest": [1.2, 2.0], "near": 11.0, "far": 22.0}
 const ARROW := {"speed": 46.0, "grav": 6.0, "dmg": 35.0, "life": 2.6, "stick": 3.0}
 const MAX_ARROWS := 80
@@ -116,20 +123,20 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 			if not k.dash.hit and Vector3(pdx, e.pos.y - py, pdz).length() < e.R + 0.7:
 				k.dash.hit = true; player.hurt(float(QUEEN.dash_dmg), e.pos, "body"); Snd.play("thud", 1.0, player.pos); Snd.play("metal", 1.0, player.pos); Snd.buzz(160)
 				var l := maxf(sqrt(pdx * pdx + pdz * pdz), 0.001); player.vel.x += pdx / l * 13.0; player.vel.z += pdz / l * 13.0; player.vel.y = 4.5; player.grounded = false; player.shake = maxf(player.shake, 0.7)
-			if res[1] or k.dash.hit or float(k.t) > 1.5:
+			if res[1] or k.dash.hit or float(k.t) > float(QUEEN.go_t):
 				k.mode = "rest"; k.dash.mode = "rest"; k.t = 0.0
 				if res[1]:
 					Snd.play("thud", 1.0, e.pos); player.shake = maxf(player.shake, 0.25 if dist < 20.0 else 0.0)
 					if R.fx: R.fx.sparks(e.pos, 14, [1.0, 0.8, 0.4], 4.0)
 			return
-		"rest":   # after the charge: a sitting target for a second
-			if float(k.t) < 1.0: return
+		"rest":   # after the charge: a sitting target for a moment
+			if float(k.t) < float(QUEEN.rest_t): return
 			k.mode = "move"; k.erase("dash"); _set_pose(e, "idle"); BeeArt.mood(Q, false)
 		"call":   # the hive held up toward you; its drone bees out of the hole one after another
 			R._turn(e, face_yaw, 4.0, dt)
 			k.next = float(k.next) - dt
-			if float(k.t) > 0.55 and int(k.left) > 0 and float(k.next) <= 0.0: _bee_out(e); k.left = int(k.left) - 1; k.next = 0.32
-			if int(k.left) <= 0 and float(k.t) > 2.0: k.mode = "move"; _set_pose(e, "idle")
+			if float(k.t) > float(QUEEN.call_at) and int(k.left) > 0 and float(k.next) <= 0.0: _bee_out(e); k.left = int(k.left) - 1; k.next = float(QUEEN.call_gap)
+			if int(k.left) <= 0 and float(k.t) > float(QUEEN.call_t): k.mode = "move"; _set_pose(e, "idle")
 			return
 		"honey":   # the hive lifted, its honey poured into her mouth
 			_honey_stream(e, true)
@@ -145,9 +152,9 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 	var ty := clampf(player.pos.y + 3.2 + sin(float(k.spin) * 0.9) * 0.6, 2.8, (6.0 if e.pos.x > Rm[2] else float(Rm[4])) - 2.0)
 	e.pos.y += (ty - e.pos.y) * (1.0 - exp(-dt * 1.5)); R._turn(e, face_yaw, 3.0, dt); e.g.rotation.z = lerpf(e.g.rotation.z, -e.strafe * 0.1, 1.0 - exp(-dt * 3.0))
 	# her next way
-	k.skillT = float(k.get("skillT", 3.0)) - dt
+	k.skillT = float(k.get("skillT", float(QUEEN.first))) - dt
 	if float(k.skillT) > 0.0 or dist > 45.0: return
-	k.skillT = randf_range(3.5, 5.0); var last: String = k.get("last", "")
+	k.skillT = randf_range(float(QUEEN.gap[0]), float(QUEEN.gap[1])); var last: String = k.get("last", "")
 	if e.hp <= e.max_hp * float(QUEEN.honey_below) and float(k.honey_cd) <= 0.0: _honey(e); return
 	var bees := en.list.filter(func(o): return o.alive and o.type == "mbee").size()
 	var can_call: bool = bees + int(QUEEN.call_n) <= int(QUEEN.cap)
