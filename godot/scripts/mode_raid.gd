@@ -636,7 +636,7 @@ func brief() -> Array:
 		"바알: 석주 뒤 엄폐 · 혈약 사슬 4초 안에 끊기 · 냉각진 · 날개 코어 · 종말의 일식은 %d초 안에 처치 (폭탄이 영창을 늦춤)" % int(eclipse_time()),
 		"등급 S: 12분 안·쓰러짐 2번 이하·투창 2번 되돌리기·첫 태양 때 코어 파괴 · A: 16분·5번·일식 8초 안 · B: 20분·9번",
 		diff_line(diff),
-		"토벌 보상(이길 때마다): 등급에 따라 소재·명성 주화, 파티원마다 그 종족의 전설 룬 유물 기회 · 연금술 공방(처음 화면)에서 연성과 외형"]
+		"토벌 보상(이길 때마다): 등급에 따라 소재·명성 주화, 파티원마다 그 종족의 전설 룬 유물 기회 · 연금술 공방(메인 메뉴)에서 연성과 외형"]
 ## what a difficulty is, in a line
 static func diff_line(k: String) -> String:
 	var Q: Dictionary = RaidLoot.DIFF[k]

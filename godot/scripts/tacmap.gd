@@ -30,7 +30,7 @@ const KINDS := {
 	1: [["thug", "ff5260", "조직원"]],
 	5: [["thug", "ff5260", "총 · 수류탄 · 화염"], ["dagger", "ff9a3a", "단검"], ["saber", "4f8cff", "파란 광선검"], ["saber2", "ff5ad8", "쌍광선검"], ["bat", "cfd4dc", "야구방망이"], ["bomber", "ffd23a", "자폭맨"]],
 	2: [["zombie", "9be88f", "좀비"]],
-	4: [["cctv", "ffd23a", "CCTV 포탑"], ["patrol", "b8ff4a", "순찰 로봇"], ["droneA", "c58bff", "드론"], ["mine", "ff5a3a", "스파이더 마인 (움직일 때만)"], ["midboss", "ffb020", "황금꿀벌드론 · 4-2의 상대"]],
+	4: [["cctv", "ffd23a", "CCTV 포탑"], ["patrol", "b8ff4a", "순찰 로봇"], ["droneA", "c58bff", "드론"], ["mine", "ff5a3a", "스파이더 마인 (움직일 때만)"], ["mbee", "ff7ad9", "수컷벌 드론 · 화살"], ["midboss", "ffb020", "여왕벌드론 · 4-2의 상대"]],
 	6: [["thug", "ff5260", "오토바이 헬멧 조직원"]],
 	3: [["cat", "ff7a3a", "치타 · 호랑이 · 숫사자"], ["big", "ffc061", "물소 · 하마 · 코뿔소 · 기린 · 코끼리"], ["prey", "f0ede4", "얼룩말"], ["gorilla", "c58bff", "고릴라 졸개"], ["tame", "5ed6b0", "길들인 동물"]],
 	8: [["cat", "ff7a3a", "치타 · 호랑이 · 숫사자"], ["big", "ffc061", "물소 · 하마 · 코뿔소 · 기린 · 코끼리"], ["prey", "f0ede4", "얼룩말"], ["gorilla", "c58bff", "고릴라 졸개"], ["tame", "5ed6b0", "길들인 동물"]],
@@ -41,7 +41,7 @@ const KINDS := {
 	13: [],   # (6-A: the party and the demons, its legend is the raid's)
 	16: [["dm_imp", "ff9a3a", "흑요석 임프 · 날아다님"], ["dm_guard", "ff5260", "악마 경비병"], ["dm_adept", "ff7ad9", "혈월 주술사"], ["dm_sniper", "ffd23a", "유황 저격병 · 회랑과 첨탑"], ["dm_warden", "c58bff", "사슬 감시자 · 정예"]],
 }
-const MAP_KIND := {"cctv": "cctv", "patrol": "patrol", "droneA": "droneA", "mine": "mine", "gdrone": "midboss", "bdrone": "boss"}
+const MAP_KIND := {"cctv": "cctv", "patrol": "patrol", "droneA": "droneA", "mine": "mine", "mbee": "mbee", "gdrone": "midboss", "bdrone": "boss"}
 const MELEE_KITS := ["saber", "saber2", "bat", "bomber", "dagger"]
 const ME := Color("5ed6b0"); const SODIUM := Color("f2a33a"); const CHIP := Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.78); const INKC := Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.95)
 
@@ -78,10 +78,10 @@ func _lz_tag(lab: bool) -> String: return "출입문" if lab else ((("에어록"
 ## the kinds of enemy this stage has: on the ship only those of the part played
 func _kinds() -> Array:
 	var ks: Array = KINDS[stage]
-	if part == "corr": return ks.filter(func(k): return k[0] != "midboss")
-	if part == "bridge": return ks.filter(func(k): return k[0] == "midboss")
+	if part == "corr": return ks.filter(func(k): return not (k[0] in ["midboss", "mbee"]))
+	if part == "bridge": return ks.filter(func(k): return k[0] in ["midboss", "droneA", "mbee"])   # (the queen and her escort)
 	if part == "hall": return ks.filter(func(k): return k[0] == "patrol" or k[0] == "mine")
-	return ks
+	return ks.filter(func(k): return k[0] != "mbee")
 
 func title() -> String: return THEME[stage].label
 

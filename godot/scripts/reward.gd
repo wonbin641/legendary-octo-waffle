@@ -36,7 +36,7 @@ func start(gun: String, screen: Vector2) -> void:
 ## 6-A won: the spoils, a row each, under the rank (and the difficulty past the Normal)
 func start_spoils(list: Array, rank: String, diff: String, screen: Vector2) -> void:
 	kind = "spoils"; id = "spoils"; rows = list.duplicate(); head = "토벌 보상 · 등급 " + rank
-	sub_head = ("난이도 " + str(RaidLoot.DIFF[diff].name) + " · " if diff != "normal" else "") + "연금술 공방(처음 화면)에 보관됩니다"
+	sub_head = ("난이도 " + str(RaidLoot.DIFF[diff].name) + " · " if diff != "normal" else "") + "연금술 공방(메인 메뉴)에 보관됩니다"
 	_party(screen)
 	if vp != null: vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	Snd.play("reward_fanfare")

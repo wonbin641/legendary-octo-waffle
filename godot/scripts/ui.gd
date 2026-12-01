@@ -10,7 +10,7 @@ const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵�
 	9: "아이 방 전체가 싸움터 · 장난감 100개 · 플라스틱 군인, 액션 피규어, 태엽·RC 유닛, 조립 블록 피규어",
 	3: "우리 10개가 차례로 열리는 연구소 · 얼룩말·기린·코끼리를 타고 싸움 · 보스 고릴라는 방탄유리 우리에",
 	4: "우주선 에어록과 ┌자로 꺾인 복도 · CCTV 포탑, 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자·회복 물약 없음 · 로봇을 모두 처치하면 클리어",
-	14: "복도 서쪽 끝 2층 운전실 · 황금꿀벌드론 · 돌진과 부하 드론 · 쓰러뜨리면 메인홀 열쇠와 함께 클리어",
+	14: "2층 운전실 · 여왕벌드론과 호위 드론 35대 · 창 돌진 · 수컷벌 소환 · 꿀 · 쓰러뜨리면 메인홀 열쇠와 함께 클리어",
 	15: "복도 동쪽 끝 메인홀 · 처음부터 뚫린 역피라미드 계단 · 3페이즈 보스 드론 B-3 · 레이저는 즉사 · 해치의 드론 떼 · 처치하면 보물상자",
 	10: "엘프의 숲 · 서쪽 경계에서 동쪽 대마법사의 탑까지 · 엘프 60명과 대마법사 · 회복 물약 상자 없음 · 달샘 연못이 체력을 채워 줍니다",
 	11: "정사각형 평원 · 네 모서리의 엘프·드워프·오크·악마 건물 · 고른 종족의 건물은 아군을, 나머지 셋은 적을 소환 · 적 건물과 남은 적을 모두 쓰러뜨리면 클리어", 12: "오크의 땅 · 준비 중",
@@ -788,7 +788,7 @@ func render_workshop() -> void:
 			b.set_meta("wear", id); bs.push_back(b)
 		ws_list.add_child(_ws_card(str(q.name) + (" · 보유" if have else ""), "" if have else "얻는 법 · " + str(RaidLoot.FEATS[id]), str(q.text), have, bs))
 	# the titles
-	ws_list.add_child(_head("칭호 · 처음 화면 윗줄에 보입니다", SODIUM))
+	ws_list.add_child(_head("칭호 · 메인 메뉴 윗줄에 보입니다", SODIUM))
 	var tr := HFlowContainer.new(); tr.add_theme_constant_override("h_separation", 8); tr.add_theme_constant_override("v_separation", 6); ws_list.add_child(tr)
 	for id: String in RaidLoot.TITLES:
 		var have := (d.titles as Array).has(id); var on := str(d.title) == id
@@ -892,7 +892,7 @@ func _build_dialog() -> void:
 	mr.add_child(btn("메일 앱으로 보내기", "ghost", func() -> void: _send_mail("mailto")))
 	mr.add_child(btn("Gmail로 보내기", "ghost", func() -> void: _send_mail("gmail")))
 	mr.add_child(btn("메일 내용 복사", "ghost", func() -> void: _copy_mail()))
-	mail_box.add_child(lbl("보내 둔 메일 속 코드를 다른 기기나 다시 설치한 앱의 처음 화면 '불러오기'에 넣으면 이어서 할 수 있습니다. 메일 앱이 열리지 않으면 '메일 내용 복사'로 복사해 직접 보내세요. 주소는 이 기기에만 기억됩니다.", f_body, 12, STEEL, true))
+	mail_box.add_child(lbl("보내 둔 메일 속 코드를 다른 기기나 다시 설치한 앱의 메인 메뉴 '불러오기'에 넣으면 이어서 할 수 있습니다. 메일 앱이 열리지 않으면 '메일 내용 복사'로 복사해 직접 보내세요. 주소는 이 기기에만 기억됩니다.", f_body, 12, STEEL, true))
 	dlg_ok = btn("확인", "primary", _dialog_ok); dlg_ok.set_meta("first", true); dlg_cancel = btn("닫기", "ghost", close_sub)
 	s[2].add_child(dlg_ok); s[2].add_child(dlg_cancel); s[2].move_child(dlg_ok, 0); s[2].move_child(dlg_cancel, 1)
 
@@ -909,7 +909,7 @@ func open_dialog(kind: String) -> void:
 	match kind:
 		"save":
 			dlg_head.text = "진행 상황 저장"; dlg_title.text = "저장 코드"; dlg_code.text = SaveCode.encode(Store.save, Store.money_lock, Store.ivory_lock, Store.own_lock); dlg_ok.text = "코드 복사"; dlg_cancel.text = "닫기"
-			dlg_text.text = "이 코드를 적어 두거나 복사해 두세요. 처음 화면의 불러오기에 넣으면 지금의 돈, 열린 스테이지, 깬 스테이지, 최단 기록, 무기 편성, 가진 총, 아이템과 상아, 총기 커스텀으로 돌아갑니다. 대여 중인 무기는 코드에 들어가지 않습니다."
+			dlg_text.text = "이 코드를 적어 두거나 복사해 두세요. 메인 메뉴의 불러오기에 넣으면 지금의 돈, 열린 스테이지, 깬 스테이지, 최단 기록, 무기 편성, 가진 총, 아이템과 상아, 총기 커스텀으로 돌아갑니다. 대여 중인 무기는 코드에 들어가지 않습니다."
 			mail_in.text = str(Store.settings.get("mailTo", ""))
 		"load":
 			dlg_head.text = "진행 상황 불러오기"; dlg_title.text = "불러오기"; dlg_ok.text = "불러오기"; dlg_cancel.text = "취소"; dlg_in.placeholder_text = "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXX"
@@ -1464,7 +1464,7 @@ func _build_over() -> void:
 	ov.loot = lbl("", f_body, 13, Color("f2c14e"), true); ov.loot.visible = false; body.add_child(ov.loot)   # (6-A: what the raid won gave)
 	ov.again = btn("다시 도전", "primary", func() -> void: do_again.call(game.stage)); ov.again.set_meta("first", true)
 	ov.next = btn("", "primary", func() -> void: do_again.call(int(ov.next.get_meta("st")))); ov.next2 = btn("", "primary", func() -> void: do_again.call(int(ov.next2.get_meta("st"))))
-	var b1 := btn("상점", "ghost", func() -> void: shop_ctx = sel; open_sub("shop")); var b2 := btn("처음 화면", "ghost", func() -> void: do_menu.call())
+	var b1 := btn("상점", "ghost", func() -> void: shop_ctx = sel; open_sub("shop")); var b2 := btn("메인 메뉴", "ghost", func() -> void: do_menu.call())
 	for i in 5: s[2].add_child([ov.again, ov.next, ov.next2, b1, b2][i]); s[2].move_child([ov.again, ov.next, ov.next2, b1, b2][i], i)
 
 func show_result(kind: String) -> void:

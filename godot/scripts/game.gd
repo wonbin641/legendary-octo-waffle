@@ -17,7 +17,7 @@ const STAGES := {
 	13: {"name": "타락한 마탑의 진격로", "enemy": "demon", "goal": 0, "unit": "명", "label": "악마", "intro": "숲속 캠프 → 무너진 외성문의 경비병 → 용암 칼데라 위 사슬 다리의 정예병 → 탑 안 나선 계단의 중간 수호자 → 꼭대기 심연의 제단 · 심연의 대군주 바알을 쓰러뜨리면 끝"},
 	16: {"name": "심연의 흑요석 제단", "enemy": "demon", "goal": 0, "unit": "명", "label": "악마", "intro": "끓는 용암 위 세 층의 칼데라 · 위는 고문관의 감시 회랑, 가운데는 쇠사슬에 매달린 혈월의 심연 제단, 아래는 유황 균열 협곡의 징검다리 · 혈약의 차원문이 층을 잇습니다 · 악마를 모두 쓰러뜨리면 끝"},
 	4: {"name": "우주선 복도", "enemy": "robot", "goal": 100, "unit": "대", "label": "로봇", "intro": "에어록에서 북쪽으로 곧게 가다 오른쪽으로 꺾이는 ┌자 복도 · CCTV 포탑, 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자도 회복 물약도 없습니다 · 로봇을 모두 처치하면 클리어 · 복도 끝 운전실 문 너머는 4-2"},
-	14: {"name": "운전실", "enemy": "robot", "goal": 1, "unit": "대", "label": "로봇", "intro": "복도 서쪽 끝 2층 운전실 · 황금꿀벌드론과의 결전 · 돌진과 부하 드론 소환 · 문을 열고 들어가면 잠김 · 쓰러뜨리면 메인홀 열쇠를 얻고 클리어"},
+	14: {"name": "운전실", "enemy": "robot", "goal": 36, "unit": "대", "label": "로봇", "intro": "복도 서쪽 끝 2층 운전실 · 여왕벌드론과의 결전 · 드론 A 30대와 수컷벌 드론 5마리가 호위 · 창 돌진, 벌집에서 수컷벌 소환, 꿀 마시기 · 문을 열고 들어가면 잠김 · 여왕벌을 쓰러뜨리면 호위도 함께 떨어지고 메인홀 열쇠를 얻으며 클리어"},
 	15: {"name": "메인홀", "enemy": "robot", "goal": 1, "unit": "대", "label": "로봇", "intro": "복도 동쪽 끝 넓은 메인홀 · 바닥 한가운데 처음부터 뚫린 깊이 12m 역피라미드 계단 · 3페이즈 보스 드론 B-3 · 빨간 조준선을 피해 기둥과 화물 뒤로(레이저는 즉사) · 해치의 드론 떼 · 보스를 잡으면 보물상자"},
 }
 const BOSS := {
@@ -166,7 +166,7 @@ func begin(stage_: int) -> void:
 		if c != null: set_drop(c)
 	var B: Dictionary = BOSS.get(stage, {})
 	boss_msg = ("보스 " + B.name + B.josa + (" 10번 우리에 있습니다" if world.lab != null else (" 탑 꼭대기 천문대에 있습니다" if world.wood != null else (" 메인홀에 있습니다" if world.ship != null else (" 북쪽 감시 회랑에서 내려다봅니다" if world.altar != null else " 어딘가에 있습니다")))) + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(boss_pay(B)))) if not B.is_empty() else ""
-	if Store.ship(stage) == "bridge":   # 4-2: the gold bee is what the stage is about (paying as a commander does: ten times a robot)
+	if Store.ship(stage) == "bridge":   # 4-2: the queen bee is what the stage is about (paying as a commander does: ten times a robot)
 		var bee: Dictionary = Robots.ROBOTS.gdrone; boss_msg = str(bee.name) + "이 운전실에 있습니다" + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(int(bee.get("money", 1000)) * 10 * Store.PAY))
 	if tm != null: boss_msg = tm.mode.brief_line() + (" · 다시 하기라 보상은 없습니다" if replay else "")
 	if rm != null: boss_msg = rm.mode.brief_line() + ((" · 다시 하기라 돈은 없고, 토벌 보상은 그대로" if rm.mode is ModeRaid else " · 다시 하기라 보상은 없습니다") if replay else "")   # (6-A's spoils come with every win)
@@ -458,12 +458,12 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 		if Store.ship(stage) == "hall" or world.wood != null: finish()   # 4-3 is won with its boss drone, the Silverwood with its Archmage: open the chest and you are out
 	elif e.T.get("mid", false):
 		_say(feed, [e.name + " 처치", pay, true])
-		_say(banner, ["황금꿀벌드론 처치" + (" · +" + Store.won(pay) if pay > 0 else ""), "운전실을 장악했습니다 · 메인홀 열쇠 획득", 2.4]); mid = null
-		# the drones it called fall with it (they count, but pay nothing), the bridge door opens
+		_say(banner, [e.name + " 처치" + (" · +" + Store.won(pay) if pay > 0 else ""), "운전실을 장악했습니다 · 메인홀 열쇠 획득", 2.4]); mid = null
+		# her escort and the drone bees she called fall with her (they count, but pay nothing), the bridge door opens
 		var fell := 0
 		for o in enemies.list.duplicate():
 			if o.alive and o.from_bee: o.no_pay = true; o.bee_fall = true; enemies.damage(o, 1e6, o.pos, Vector3(0, -1, 0), false, true); fell += 1
-		if fell > 0: say_feed("불러낸 드론 %d대도 함께 떨어졌습니다" % fell)
+		if fell > 0: say_feed("여왕벌을 따르던 드론 %d대도 함께 떨어졌습니다" % fell)
 		if world.ship != null: world.ship.on_down(e)
 	elif e.bee_fall: pass   # counted in one line above
 	elif e.self_det: _say(feed, ["스파이더 마인이 터졌습니다" if e.type == "mine" else "자폭맨이 터졌습니다", 0, true])

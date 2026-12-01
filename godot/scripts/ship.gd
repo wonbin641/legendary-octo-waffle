@@ -35,7 +35,7 @@ const ROOF_WALL := 20.0
 const ROOF_APEX := 46.0
 const REACTOR := {"x": 115.0, "z": -2.0, "r": 1.7, "base": -11.65, "dais": 3.5}   # standing on its low dais at the bottom of the pit
 const BRIDGE := {"gy": 7.0, "x0": -123.0, "x1": -92.0, "z0": -28.0, "z1": 13.0, "stairX0": -117.0, "stairX1": -107.4, "eastX": -97.0, "steps": 16}
-const DOORS := [{"x": -91.7, "z0": -12.5, "z1": -2.5, "h": 6.0, "name": "운전실", "inward": -1.0, "room": "bridge", "who": "gdrone", "title": "황금꿀벌드론", "tone": "bee", "part": "bridge"},
+const DOORS := [{"x": -91.7, "z0": -12.5, "z1": -2.5, "h": 6.0, "name": "운전실", "inward": -1.0, "room": "bridge", "who": "gdrone", "title": "여왕벌드론", "tone": "bee", "part": "bridge"},
 	{"x": 67.7, "z0": -12.5, "z1": -2.5, "h": 6.0, "name": "메인홀", "inward": 1.0, "room": "hall", "who": "bdrone", "title": "최첨단 감시 드론 보스 B-3", "tone": "boss", "part": "hall"}]
 const KEY := Vector3(-105, 1.6, -7.5)   # the main hall's key, stuck upright in the commander's console on the bridge
 ## the hatches that open at the boss's third phase: x, z and the floor they are in (four round the walkway, four round the reactor
@@ -50,7 +50,7 @@ const HATCHES := [[115.0, -44.25, 0.0], [115.0, 40.25, 0.0], [157.75, -2.0, 0.0]
 # the room behind the bridge's door at its end (the bee's, only seen as the door opens), and the same airlock you start in
 const ROOMS_41 := [[-46.5, -70.0, -37.0, 25.0, 6.0, "corr"], [-37.0, -70.0, 58.0, -60.0, 6.0, "corr"], [58.0, -76.0, 78.0, -54.0, 9.0, "bridge"],
 	[-44.0, 25.0, -39.5, 29.5, 4.5, "lock"]]
-const DOOR_41 := {"x": 57.7, "z0": -70.0, "z1": -60.0, "h": 6.0, "name": "운전실", "inward": 1.0, "room": "bridge", "who": "gdrone", "title": "황금꿀벌드론", "tone": "bee", "part": "bridge"}
+const DOOR_41 := {"x": 57.7, "z0": -70.0, "z1": -60.0, "h": 6.0, "name": "운전실", "inward": 1.0, "room": "bridge", "who": "gdrone", "title": "여왕벌드론", "tone": "bee", "part": "bridge"}
 ## the barricades (3 m long, 0.7 m thick, 1.15 m high, a yellow top), 1.7 m off alternate walls every 12 m: [x, z, runs along x]
 const BARS_41 := [[-44.8, 12.0, false], [-38.7, 0.0, false], [-44.8, -12.0, false], [-38.7, -24.0, false], [-44.8, -36.0, false], [-38.7, -48.0, false],
 	[-28.0, -61.7, true], [-16.0, -68.3, true], [-4.0, -61.7, true], [8.0, -68.3, true], [20.0, -61.7, true], [32.0, -68.3, true], [44.0, -61.7, true]]
@@ -808,9 +808,9 @@ func _wall(pass_: int, d: int, a: int, c: Dictionary, GX: float, GZ: float, CS: 
 	var xb := GX + (a if d < 0 else a + 1) * CS
 	return [xb - T if d < 0 else xb, c.y0, GZ + c.b0 * CS, xb if d < 0 else xb + T, c.y1 + 0.4, GZ + c.b1 * CS]
 
-## stage 4's hundred: the boss over the hall, the gold bee alone on the bridge, cameras up the passage and along the corridor,
+## stage 4's hundred: the boss over the hall, the queen bee and her escort on the bridge, cameras up the passage and along the corridor,
 ## patrols and little drones along the corridor, and mines in the floor of the corridor and the hall
-## who is on board for the part played: 4-1 the passage's and the corridor's robots, 4-2 the gold bee on the bridge, 4-3 the boss
+## who is on board for the part played: 4-1 the passage's and the corridor's robots, 4-2 the queen bee and her escort on the bridge, 4-3 the boss
 ## drone, its eight patrols and the hall's mines. Every part takes the same random draws in the same order as the whole ship always
 ## did (the browser game's), and puts on board only its own robots: each stands where it always stood
 func populate(put: Callable, SR: World.Rng, boss_opts: Dictionary) -> void:
@@ -842,6 +842,24 @@ func populate(put: Callable, SR: World.Rng, boss_opts: Dictionary) -> void:
 	var mines := []
 	_mines(p, SR, mines, "corr", 16, -88.0, 64.0, -11.6, -3.4)
 	_mines(p, SR, mines, "hall", 20, ROOMS[2][0] + 1.5, ROOMS[2][2] - 1.5, ROOMS[2][1] + 1.5, ROOMS[2][3] - 1.5)
+	if bee != null: _escort(put, bee)   # (4-2: after every draw the ship always took, from its own)
+
+## 4-2 (the owner's wish, 1.29.0): the queen bee's escort, sealed in with her: thirty little drones (드론 A) in three rings round her,
+## none in the line from the door to her, and five drone bees (수컷벌 드론, archers) in an arc between her and the door, higher up.
+## They fall with her (from_bee: no pay then, but counted), so her death clears 4-2
+const ESCORT_RINGS := [[4.6, 8, 8.4], [7.0, 10, 10.8], [9.4, 12, 12.2]]   # radius, how many, height
+func _escort(put: Callable, q) -> void:
+	var ER := World.Rng.new(4290); var c: Vector3 = q.pos
+	for ring: Array in ESCORT_RINGS:
+		var r: float = ring[0]; var n: int = ring[1]
+		for i in n:
+			var a := (float(i) + 0.5 + ER.rng(-0.12, 0.12)) / n * TAU   # (half a step off: none straight between the door and her)
+			var y: float = float(ring[2]) + ER.rng(-0.5, 0.5) - (2.4 if (r > 9.0 and i % 2 == 1) else 0.0)
+			var d = put.call("droneA", {"x": c.x + cos(a) * r, "z": c.z + sin(a) * r, "y": y}, {"yaw": PI / 2})
+			if d != null: d.sealed = true; d.from_bee = true; d.k.orbit = [r, a, y - c.y, 0.2 if int(r) % 2 == 0 else -0.16]   # (its ring round her: Robots._guard)
+	for i in 5:
+		var m = put.call("mbee", {"x": -100.8 - absf(i - 2.0) * 1.1, "z": c.z + (i - 2.0) * 3.4, "y": 8.8 + ER.rng(-0.3, 0.4)}, {"yaw": PI / 2})
+		if m != null: m.sealed = true; m.from_bee = true
 
 ## 4-1's seventy along the ┌ corridor, as many of each kind as the corridor always had: eighteen cameras high on its walls (six up
 ## the west leg on alternate walls, one at its top looking back down it, one in the turn looking along the east leg, ten along that
@@ -943,7 +961,7 @@ func lock_in(D: Dictionary) -> void:
 	var here := room_at(player.pos.x, player.pos.z)
 	for o in enemies.list:
 		if o.alive and o.sealed and room_at(o.pos.x, o.pos.z) == here: o.sealed = false   # the hall's patrols too
-	game.say_banner("문이 잠겼습니다", "황금꿀벌드론을 쓰러뜨려야 문이 열립니다" if D.room == "bridge" else "눈이 빨개지고 3초 뒤 빨간 조준선이 쫓아옵니다 · 레이저에 맞으면 즉사 · 벽 뒤로 숨으세요", 2.6)
+	game.say_banner("문이 잠겼습니다", "여왕벌드론을 쓰러뜨려야 문이 열립니다" if D.room == "bridge" else "눈이 빨개지고 3초 뒤 빨간 조준선이 쫓아옵니다 · 레이저에 맞으면 즉사 · 벽 뒤로 숨으세요", 2.6)
 
 ## the thing behind a door is dead: that door opens for good. The gold bee down, the main hall's key comes off the console with it
 ## (and 4-2 is cleared: Game.on_kill)

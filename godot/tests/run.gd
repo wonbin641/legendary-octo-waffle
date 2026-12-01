@@ -561,18 +561,19 @@ func _ready() -> void:
 			if (still9 and (absf(e9.pos.x - q9[0]) > 1e-4 or absf(e9.pos.z - q9[1]) > 1e-4)) or moved9 or e9.type != q9[7] or (absf(e9.pos.y - q9[2]) > 1e-3 and (Store.map_of(stn) != 4 or e9.type == "mine")) or e9.kit != q9[3] or (1 if e9.boss else 0) != int(q9[4]) or e9.max_hp != q9[5] or (1 if e9.helmet else 0) != int(q9[6]):
 				eb += 1
 				if efirst == "": efirst = "#%d %s %s vs %s" % [i, str(e9.pos), e9.kit, str(q9)]
-		check("stage %s: all %d stand where the browser game puts them, with the same weapons" % [Store.STAGE_TAG[stn], E9.size()], en.list.size() == E9.size() and eb == 0 and gm.goal == int(R9.goal) - (R9.enemies.size() - E9.size()), efirst)
+		var esc9: int = 35 if stn == 14 else 0   # (1.29.0, the owner's: 4-2's queen bee comes with her escort, thirty drones and five drone bees, put on board after her)
+		check("stage %s: all %d stand where the browser game puts them, with the same weapons" % [Store.STAGE_TAG[stn], E9.size()], en.list.size() == E9.size() + esc9 and eb == 0 and gm.goal == int(R9.goal) - (R9.enemies.size() - E9.size()) + esc9, efirst)
 		if stn == 14:   # 4-2 and 4-3: theirs, as the browser game's ship has them (the hall's in the places of its 5.16 hall, below)
 			var part_bad := []
 			for st9: int in [14, 15]:
 				gm.begin(st9); var ids9: Array = SHIP9[st9]
-				if en.list.size() != ids9.size(): part_bad.push_back("%d: %d robots" % [st9, en.list.size()]); continue
+				if en.list.size() != ids9.size() + (35 if st9 == 14 else 0): part_bad.push_back("%d: %d robots" % [st9, en.list.size()]); continue
 				for k9 in ids9.size():
 					var e9 = en.list[k9]; var q9: Array = R9.enemies[ids9[k9]]
 					var still9: bool = e9.type == "gdrone"
 					if (still9 and (absf(e9.pos.x - q9[0]) > 1e-4 or absf(e9.pos.z - q9[1]) > 1e-4)) or e9.type != q9[7] or e9.max_hp != q9[5] or (1 if e9.boss else 0) != int(q9[4]):
 						part_bad.push_back("%d #%d %s vs %s" % [st9, k9, str(e9.pos), str(q9)]); break
-			check("stage 4-2 and 4-3: the gold bee where the browser game's ship has it; the boss, the hall's eight patrols and twenty mines in the browser game's order, as strong", part_bad.is_empty(), part_bad)
+			check("stage 4-2 and 4-3: the queen bee where the browser game's ship has its gold bee (her escort after her); the boss, the hall's eight patrols and twenty mines in the browser game's order, as strong", part_bad.is_empty(), part_bad)
 			# the hall's own since 1.28.0, as the browser game's 5.16 hall had them
 			gm.begin(15); var hp_bad := []; var hp_floors := {}; var hp_at: Array[Vector2] = []
 			if en.list[0].type != "bdrone" or en.list[0].pos.distance_to(Vector3(96.0, 9.5, -7.5)) > 1e-4: hp_bad.push_back("boss %s" % str(en.list[0].pos))
@@ -985,20 +986,107 @@ func _ready() -> void:
 	var s4_hold: bool = not gm.ended and gm.goal - gm.kills == 1
 	en.damage(s4_last, 1e6, s4_last.pos, Vector3(0, 0, 1), false)
 	check("4-1 is cleared when the last of its seventy robots is down, mines and all (not before)", s4_hold and gm.ended and gm.result == "clear" and Store.save.cleared.has(4) and not Store.save.cleared.has(14), [s4_hold, gm.kills, gm.ended])
-	gm.begin(14); s4_sh = w.ship; var bee4 = gm.mid
-	check("4-2: the gold bee (5,000) alone, sealed on the bridge; you start in the corridor by the bridge's door, facing it; the hall's key in the commander's console",
-		s4_sh.part == "bridge" and en.list.size() == 1 and bee4 != null and bee4.max_hp == 5000.0 and bee4.sealed and bee4.scale == 1.25 and gm.boss == null and gm.goal == 1
-		and absf(pl.pos.x - float(Ship.STARTS.bridge.x)) < 0.01 and absf(pl.yaw - PI / 2) < 0.01 and s4_sh.key_obj.visible and not s4_sh.key, [en.list.size(), pl.pos])
+	gm.begin(14); s4_sh = w.ship; var bee4 = gm.mid; var s42_kinds := {}
+	for s4_e in en.list: s42_kinds[s4_e.type] = int(s42_kinds.get(s4_e.type, 0)) + 1
+	check("4-2: the queen bee (여왕벌드론, 5,000) sealed on the bridge with her escort, thirty drones and five drone bees (the owner's, 1.29.0); you start in the corridor by the bridge's door, facing it; the hall's key in the commander's console",
+		s4_sh.part == "bridge" and s42_kinds == {"gdrone": 1, "droneA": 30, "mbee": 5} and en.list[0] == bee4 and bee4 != null and bee4.name == "여왕벌드론" and bee4.max_hp == 5000.0 and bee4.scale == 1.25
+		and en.list.all(func(e): return e.sealed) and en.list.filter(func(e): return e.from_bee).size() == 35 and gm.boss == null and gm.goal == 36
+		and absf(pl.pos.x - float(Ship.STARTS.bridge.x)) < 0.01 and absf(pl.yaw - PI / 2) < 0.01 and s4_sh.key_obj.visible and not s4_sh.key, [s42_kinds, pl.pos])
 	en.damage(bee4, 100, bee4.pos, Vector3(0, 0, 1), false)
 	pl.pos = Vector3(67.0, 0, -7.5); s4_sh.update(0.02, 0.0)
 	check("4-2: the hall's door stays shut", s4_sh.doors[1].mode == "shut")
 	pl.pos = Vector3(-91.0, 0, -7.5); s4_sh.update(0.02, 0.0)
-	check("4-2: at the bridge door you are let in and locked in with the bee, which wakes", s4_sh.doors[0].mode == "locked" and pl.pos.x < -93.0 and not bee4.sealed and bee4.alert)
+	check("4-2: at the bridge door you are let in and locked in with the queen and her escort; she wakes", s4_sh.doors[0].mode == "locked" and pl.pos.x < -93.0 and en.list.all(func(e): return not e.sealed) and bee4.alert)
 	var s4_m4: int = Store.save.money; pl.invuln = 1e9
 	en.damage(bee4, 1e6, bee4.pos, Vector3(0, 0, 1), false)
-	check("4-2: the bee pays ten times its price, doubled; its door opens for good, the hall's key comes off the console with it, and 4-2 is cleared (no chest)",
+	check("4-2: the queen pays ten times her price, doubled; her escort falls with her (counted, paying nothing); the door opens for good, the hall's key comes off the console with it, and 4-2 is cleared (no chest)",
 		Store.save.money == s4_m4 + 15000 * Store.PAY and s4_sh.doors[0].mode == "open" and gm.mid == null and s4_sh.key and not s4_sh.key_obj.visible and gm.ended and gm.result == "clear"
-		and Store.save.cleared.has(14) and lt.pending() == null, Store.save.money - s4_m4)
+		and Store.save.cleared.has(14) and lt.pending() == null and en.list.all(func(e): return not e.alive) and gm.kills == 36, [Store.save.money - s4_m4, gm.kills])
+	# ---- 4-2's bees (the owner's, 1.29.0): her drone bees and their arrows, her three ways, the escort round her ----
+	gm.begin(14); s4_sh = w.ship; var bz_q = gm.mid; var bz_B: Bees = en.robots.bees; var bz_R: Dictionary = Robots.ROBOTS; var bz_vest = Store.save.items.vest; Store.save.items.vest = 0
+	var bz_mb = en.list.filter(func(e): return e.type == "mbee")[0]
+	check("4-2: the drone bees (수컷벌 드론) are sized between the little drone and the queen; archers in a great helm (their weak spot) with a bow, an arrow on its string and four wings; the queen with her spear, her hive and its hole",
+		float(bz_R.droneA.r) < float(bz_R.mbee.r) and float(bz_R.mbee.r) < float(bz_R.gdrone.r) * 1.25 and float(bz_R.droneA.h) < float(bz_R.mbee.h) and float(bz_R.mbee.h) < float(bz_R.gdrone.h) * 1.25
+		and bz_mb.name == "수컷벌 드론" and bz_mb.parts[0].weak and bz_mb.k.D.has("bow") and bz_mb.k.D.has("nock") and bz_mb.k.D.wings.size() == 4 and bz_q.k.Q.has("spear") and bz_q.k.Q.has("hive") and bz_q.k.Q.has("hole"),
+		[bz_R.mbee.r, bz_R.mbee.h])
+	# an arrow at you hits for 35; one into a wall sticks there for three seconds
+	pl.invuln = 0.0; pl.hp = 1000.0; bz_B.arrows.clear()
+	var bz_from := pl.pos + Vector3(12.0, 1.3, 0.0); var bz_t := 12.0 / float(Bees.ARROW.speed); var bz_aim := pl.pos + Vector3(0.0, 1.2 + 0.5 * float(Bees.ARROW.grav) * bz_t * bz_t, 0.0)
+	bz_B.shoot(bz_from, (bz_aim - bz_from).normalized() * float(Bees.ARROW.speed), float(Bees.ARROW.dmg))
+	for i in 40: bz_B.tick(1.0 / 60.0)
+	var bz_hit := 1000.0 - pl.hp; var bz_left := bz_B.arrows.size(); pl.invuln = 1e9
+	bz_B.shoot(pl.pos + Vector3(3.0, 2.0, 0.0), Vector3(0.0, 0.0, -float(Bees.ARROW.speed)), float(Bees.ARROW.dmg))
+	for i in 20: bz_B.tick(1.0 / 60.0)
+	var bz_stuck: bool = bz_B.arrows.size() == 1 and bz_B.arrows[0].stuck and absf(float(bz_B.arrows[0].p.z) - (-12.5)) < 0.4
+	for i in 190: bz_B.tick(1.0 / 60.0)
+	check("4-2: a drone bee's arrow flies as an arrow (a little drop) and hits you for 35; one that misses sticks in the wall it meets, and is gone three seconds later",
+		is_equal_approx(bz_hit, float(Bees.ARROW.dmg)) and bz_left == 0 and bz_stuck and bz_B.arrows.is_empty(), [bz_hit, bz_left, bz_stuck])
+	# its bow: it draws (the arrow on the string), looses at you, reaches over its shoulder for the next
+	bz_mb.sealed = false; bz_mb.alert = true; bz_mb.los = true; bz_mb.k.bow_m = "rest"; bz_mb.k.bow_t = 0.0
+	var bz_seen := ["rest"]; var bz_nock := false; var bz_shot := 0
+	for i in 150:
+		var bz_n0 := bz_B.arrows.size(); bz_B.drone(bz_mb, 1.0 / 60.0, 10.0, Vector2(10.0, 0.0), 0.0)
+		if bz_B.arrows.size() > bz_n0: bz_shot += 1
+		if bz_seen[bz_seen.size() - 1] != str(bz_mb.k.bow_m): bz_seen.push_back(str(bz_mb.k.bow_m))
+		if str(bz_mb.k.bow_m) == "draw" and float(bz_mb.k.draw) > 0.5 and (bz_mb.k.D.nock as Node3D).visible: bz_nock = true
+	check("4-2: a drone bee draws its bow slowly (the arrow seen on the string), looses one arrow at you, then reaches over its shoulder to the quiver for the next",
+		bz_seen.slice(0, 5) == ["rest", "draw", "loose", "reach", "rest"] and bz_nock and bz_shot == 1, bz_seen)
+	bz_B.arrows.clear()
+	# her hive: three drone bees out of its hole, one after another, small at first and growing to their size as they fly out; each counts
+	var bz_n := en.list.size(); var bz_g0: int = gm.goal; var bz_new: Array = []; var bz_s0 := 0.0; var bz_d0 := 99.0
+	bz_q.sealed = false; bz_q.alert = true; bz_q.los = true; bz_q.k.roused = true; bz_q.k.skillT = 1e9; bz_q.k.mode = "call"; bz_q.k.t = 0.0; bz_q.k.left = 3; bz_q.k.next = 0.0; bz_B._set_pose(bz_q, "call")
+	for i in 180:
+		bz_B.queen(bz_q, 1.0 / 60.0, 12.0, Vector2(12.0, 0.0), 0.0)
+		for bz_k in range(bz_n + bz_new.size(), en.list.size()):
+			bz_new.push_back(en.list[bz_k])
+			if bz_new.size() == 1: bz_s0 = en.list[bz_k].scale; bz_d0 = en.list[bz_k].pos.distance_to(bz_B.hole(bz_q)[0])
+		for bz_b in bz_new: bz_B.drone(bz_b, 1.0 / 60.0, 12.0, Vector2(12.0, 0.0), 0.0)
+	check("4-2: the queen holds up her hive and three drone bees come out of its hole one after another, a seventh of their size as they come out and their own size once clear; each one counts",
+		bz_new.size() == 3 and bz_new.all(func(e): return e.type == "mbee" and e.from_bee and is_equal_approx(e.scale, 1.0) and is_equal_approx(e.R, float(bz_R.mbee.r)))
+		and bz_s0 < 0.2 and bz_d0 < 0.05 and gm.goal == bz_g0 + 3 and str(bz_q.k.mode) == "move", [bz_new.size(), bz_s0, bz_d0, gm.goal - bz_g0, bz_q.k.mode])
+	# her honey: under 60% she drinks: a tenth of her health back each second for five seconds (half in all); fifteen seconds 30% quicker, a green aura round her
+	bz_q.k.mode = "move"; bz_q.k.skillT = 0.0; bz_q.k.honey_cd = 0.0; bz_q.k.last = "call"; bz_q.hp = bz_q.max_hp * 0.4; bz_q.pos = Vector3(-110.0, 6.0, -7.5)
+	bz_B.queen(bz_q, 1.0 / 60.0, 12.0, Vector2(12.0, 0.0), 0.0)
+	var bz_mode := str(bz_q.k.mode); var bz_hp := []; var bz_aura := false
+	for i in 360:
+		bz_q.k.skillT = 1e9; bz_B.queen(bz_q, 1.0 / 60.0, 12.0, Vector2(12.0, 0.0), 0.0)
+		if i == 59 or i == 299 or i == 359: bz_hp.push_back(snappedf(bz_q.hp / bz_q.max_hp, 0.001))
+		if i == 200: bz_aura = (bz_q.k.Q.aura as Node3D).visible and float((bz_q.k.Q.mats.flat as ShaderMaterial).get_shader_parameter("aura")) > 0.3
+	var bz_d := []
+	for bz_k in 2:
+		bz_q.pos = Vector3(-112.0, 6.0, -7.5); bz_q.k.mode = "move"; bz_q.k.skillT = 1e9; bz_q.k.buff_t = 10.0 if bz_k == 0 else 0.0; bz_q.strafe = 1.0; bz_q.strafe_t = 1e9
+		var bz_p0: Vector3 = bz_q.pos
+		for i in 30: bz_B.queen(bz_q, 1.0 / 60.0, 30.0, Vector2(30.0, 0.0), 0.0)
+		bz_d.push_back(Vector2(bz_q.pos.x - bz_p0.x, bz_q.pos.z - bz_p0.z).length())
+	bz_q.k.buff_t = 0.5
+	for i in 40: bz_q.k.skillT = 1e9; bz_B.queen(bz_q, 1.0 / 60.0, 30.0, Vector2(30.0, 0.0), 0.0)
+	var bz_gone: bool = not (bz_q.k.Q.aura as Node3D).visible and float(bz_q.k.buff_t) == 0.0
+	check("4-2: under 60% the queen drinks the honey from her hive: a tenth of her health back each second for five seconds (half in all), then fifteen seconds 30% quicker with a green aura round her",
+		bz_mode == "honey" and bz_hp == [0.5, 0.9, 0.9] and bz_aura and absf(bz_d[0] / bz_d[1] - float(Bees.QUEEN.buff)) < 0.01 and is_equal_approx(float(Bees.QUEEN.buff), 1.3) and bz_gone, [bz_mode, bz_hp, bz_aura, bz_d])
+	# her charge: the spear couched, a shake as she winds up, then straight at where you stood: 220 and a hard shove
+	pl.invuln = 0.0; pl.hp = 1000.0; pl.pos = Vector3(-96.0, 0.0, -16.0); pl.vel = Vector3.ZERO; bz_q.pos = Vector3(-108.0, 2.2, -16.0); bz_q.k.buff_t = 0.0
+	bz_q.k.mode = "wind"; bz_q.k.t = 0.0; bz_q.k.dash = {"mode": "wind", "at": Vector3(pl.pos.x, pl.pos.y + 1.2, pl.pos.z), "hit": false, "v": Vector3.ZERO}; bz_B._set_pose(bz_q, "charge")
+	var bz_spear := 0.0; var bz_hurt := 0.0; var bz_push := 0.0
+	for i in 150:
+		var bz_to := Vector2(pl.pos.x - bz_q.pos.x, pl.pos.z - bz_q.pos.z); bz_q.k.skillT = 1e9
+		bz_B.queen(bz_q, 1.0 / 60.0, bz_to.length(), bz_to, 0.0)
+		if str(bz_q.k.mode) == "wind": bz_spear = float(bz_q.k.pose.spear)
+		if bz_hurt == 0.0 and pl.hp < 1000.0: bz_hurt = 1000.0 - pl.hp; bz_push = pl.vel.x
+	pl.invuln = 1e9; Store.save.items.vest = bz_vest
+	check("4-2: the queen's charge: her spear couched as she winds up, then straight at where you stood: 220 and a hard shove",
+		bz_spear > 0.9 and is_equal_approx(bz_hurt, float(Bees.QUEEN.dash_dmg)) and bz_push > 10.0, [bz_spear, bz_hurt, bz_push])
+	# the escort keeps to its rings round her, the rings turning, after the door shuts behind you
+	gm.begin(14); s4_sh = w.ship; bz_q = gm.mid; pl.pos = Vector3(-91.0, 0, -7.5); s4_sh.on_cut = Callable(); s4_sh.update(0.02, 0.0)
+	for i in 75: en.update(1.0 / 30.0, 0.0)   # (two and a half seconds: before her first charge could take her off)
+	var bz_esc: Array = en.list.filter(func(e): return e.alive and e.type == "droneA")
+	var bz_far: Array = bz_esc.filter(func(e): return Vector2(e.pos.x - bz_q.pos.x, e.pos.z - bz_q.pos.z).length() > float(Ship.ESCORT_RINGS[2][0]) + 4.0)
+	check("4-2: the thirty drones stay round their queen as her escort once you are inside, each on its ring, and shoot at you from there",
+		s4_sh.doors[0].mode == "locked" and bz_esc.size() == 30 and bz_esc.all(func(e): return e.alert and e.k.has("orbit")) and bz_far.size() <= 2 and Robots.GUARD_FIRE < 1.0, [bz_far.size(), bz_esc.size()])
+	# the words: '메인 메뉴' where the game said '처음 화면' (the owner's, 1.29.0)
+	var bz_old := []
+	for bz_f in DirAccess.get_files_at("res://scripts"):
+		if bz_f.ends_with(".gd") and FileAccess.get_file_as_string("res://scripts/" + bz_f).contains("처음 화면"): bz_old.push_back(bz_f)
+	check("'처음 화면' is '메인 메뉴' everywhere in the game now", bz_old.is_empty() and FileAccess.get_file_as_string("res://scripts/ui.gd").contains("메인 메뉴"), bz_old)
 	gm.begin(15); s4_sh = w.ship; var boss4 = gm.boss
 	check("4-3: the boss drone (9,000) sealed in the hall with its eight patrols and twenty buried mines; you start in the corridor by the hall's door, facing it",
 		s4_sh.part == "hall" and boss4 != null and boss4.max_hp == 9000.0 and boss4.sealed and gm.mid == null and en.list.filter(func(e): return e.type == "patrol").size() == 8
@@ -1596,7 +1684,7 @@ func _ready() -> void:
 		S4.enter(D4); var c_mid: String = D4.mode; var c_kind := ct.kind(); var c_bar_hid: bool = not bee.bar.visible
 		if c_skip: c_run.call(0.4); ct.skip()
 		else: c_run.call(2.0)
-		check("the bridge door: a second and a half looking at the gold bee, then locked in with it (%s)" % ("skipped" if c_skip else "watched"),
+		check("the bridge door: a second and a half looking at the queen bee, then locked in with her (%s)" % ("skipped" if c_skip else "watched"),
 			c_kind == "boss" and c_mid == "cut" and D4.mode == "locked" and not bee.sealed and absf(pl.pos.x - (D4.x + D4.inward * 2.4)) < 1e-4 and not ct.active(), [c_kind, c_mid, D4.mode, pl.pos])
 		check("the bee's health bar is out of the picture while it is shown, and back as it was once that is over (%s)" % ("skipped" if c_skip else "watched"), c_bar_hid and bee.bar.visible)
 	S4.on_cut = Callable(); Snd.keep_log = false
@@ -1617,8 +1705,8 @@ func _ready() -> void:
 		ct.update(1.0 / 30.0)
 		if ct.card.visible and c_ov41.is_empty(): c_ov41 = [ct.card.text, ct.card.get_theme_color("font_color"), float(ct.C.t), ct.cap_title.visible]
 	ct.skip()
-	check("4-1's ending: once the bee is in the doorway its name stands big in gold in the bottom right (the clear's line gives way to it)",
-		c_ov41.size() == 4 and c_ov41[0] == "황금꿀벌드론" and (c_ov41[1] as Color).is_equal_approx(Color("ffd23a")) and float(c_ov41[2]) > 3.0 and float(c_ov41[2]) < 3.6 and not c_ov41[3], c_ov41)
+	check("4-1's ending: once the queen bee is in the doorway her name (여왕벌드론) stands big in gold in the bottom right (the clear's line gives way to it)",
+		c_ov41.size() == 4 and c_ov41[0] == "여왕벌드론" and (c_ov41[1] as Color).is_equal_approx(Color("ffd23a")) and float(c_ov41[2]) > 3.0 and float(c_ov41[2]) < 3.6 and not c_ov41[3], c_ov41)
 	var c_alt0: String = str(Store.settings.get("altarMode", "solo")); Store.settings.altarMode = "solo"
 	for c_s6 in [Store.ST_ROAD, Store.ST_ALTAR]:
 		gm.begin(c_s6); c_done[0] = 0
@@ -1659,7 +1747,7 @@ func _ready() -> void:
 	var mt := SaveCode.mail_text(ms, mcode, "2026-11-16 09:30"); var mlines: PackedStringArray = str(mt.body).split("\r\n")
 	check("the mail: the code, when it was saved, the stages cleared and the bag, as the browser game writes it",
 		mt.subject == "야르 07 저장 코드 · 2026-11-16 09:30" and mlines[0] == "야르 07 저장 코드" and mlines[2] == mcode and mlines[4] == "저장한 때: 2026-11-16 09:30" and mlines[5] == "깬 스테이지: 1, 1-1"
-		and mlines[6] == "가방: 119,000원" and mlines[8].begins_with("게임 처음 화면의 '불러오기'"), mlines)
+		and mlines[6] == "가방: 119,000원" and mlines[8].begins_with("게임 메인 메뉴의 '불러오기'"), mlines)
 	var ml := SaveCode.mail_links(" someone@example.com ", mt.subject, mt.body); var mn := SaveCode.mail_links("not an address", mt.subject, mt.body)
 	check("the mail app and Gmail links: to the address when it is one, the code in the body",
 		str(ml.mailto).begins_with("mailto:someone@example.com?subject=") and str(ml.mailto).contains(mcode) and str(ml.gmail).begins_with("https://mail.google.com/mail/?view=cm&fs=1&to=someone%40example.com&su=")
@@ -2072,13 +2160,13 @@ func _ready() -> void:
 	var q4_m2 = q4_t.mine; en.robots.update(q4_m2, 0.1, 80.0, Vector2(1, 0), 0.0)
 	check("4: the little drone's four propellers turn (and it flies level when it has not seen you); the spider mine's six legs lie folded while it is buried",
 		q4_d.k.rotors.size() == 4 and is_equal_approx(q4_ro.rotation.y - q4_ry, 4.2) and is_equal_approx(q4_d.g.rotation.x, 0.08) and q4_m2.k.cl.size() == 6 and is_equal_approx((q4_m2.k.cl[0] as Node3D).rotation.z, -0.75))
-	var q4_b = q4_t.gdrone; en.robots.update(q4_b, 0.05, 80.0, Vector2(1, 0), 0.0); var q4_w0: Node3D = q4_b.k.wings[0].g
-	var q4_gold: ShaderMaterial = null
-	for q4_n in (q4_b.g as Node3D).get_children():
-		if q4_n is MeshInstance3D and (q4_n as MeshInstance3D).material_override is ShaderMaterial and is_equal_approx(float((q4_n as MeshInstance3D).material_override.get_shader_parameter("metal")), 1.0): q4_gold = (q4_n as MeshInstance3D).material_override; break
-	var q4_ee: Vector3 = (q4_b.k.bee_eye as ShaderMaterial).get_shader_parameter("emis")
-	check("4: the golden bee: polished gold that reflects the browser game's studio sky, four wings beating, its eyes dark until it charges (spawning clears their glow)",
-		q4_gold != null and is_equal_approx(float(q4_gold.get_shader_parameter("rough")), 0.14) and q4_gold.shader.code.contains("vec3 studio(") and q4_b.k.wings.size() == 4 and absf(q4_w0.rotation.z) > 0.01 and q4_ee == Vector3.ZERO)
+	var q4_b = q4_t.gdrone; var q4_w0: Node3D = q4_b.k.wings[0].g; var q4_wr := q4_w0.rotation; en.robots.update(q4_b, 0.05, 80.0, Vector2(1, 0), 0.0)
+	var q4_Q: Dictionary = q4_b.k.Q; var q4_line: ShaderMaterial = q4_Q.mats.line; var q4_out := q4_line.next_pass as ShaderMaterial
+	var q4_body_n: int = (q4_b.g as Node3D).find_children("*", "MeshInstance3D", true, false).filter(func(n): return n.has_meta("body")).size()
+	check("4: the queen bee drone as the owner's pictures (1.29.0): a cartoon bee with a crown, her spear in her right hand and a hive in her left, four wings beating; drawn flat with a dark outline that keeps its width on the web renderer too, and the hit flash on her",
+		q4_b.name == "여왕벌드론" and q4_Q.arms.size() == 2 and q4_Q.has("spear") and q4_Q.has("hive") and q4_Q.has("hole") and q4_Q.wings.size() == 4 and not q4_w0.rotation.is_equal_approx(q4_wr)
+		and q4_out != null and q4_out.shader.code.contains("cull_front") and q4_out.shader.code.contains("abs(PROJECTION_MATRIX[1][1])") and q4_line.shader.code.contains("unshaded") and q4_body_n >= 12 and q4_b.no_far,
+		[q4_body_n, q4_wr, q4_w0.rotation])
 	var q4_bs = q4_t.bdrone; var q4_s0: Dictionary = q4_bs.k.shells[0]; var q4_ball: MeshInstance3D = (q4_s0.g as Node3D).get_child(0); var q4_zmax := -99.0
 	for q4_v: Vector3 in q4_ball.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: q4_zmax = maxf(q4_zmax, q4_v.z)
 	en.robots.eye_tint(q4_bs, true); var q4_red: Vector3 = (q4_bs.k.eye_mat as ShaderMaterial).get_shader_parameter("mul"); var q4_rg := (q4_bs.k.eye_glow as StandardMaterial3D).albedo_color; en.robots.eye_tint(q4_bs, false)
@@ -2119,8 +2207,8 @@ func _ready() -> void:
 		sd_metal and sd_lock.has("laser_siren1") and not sd_lock.has("siren") and Enemies.FAR_SHOT == {"deagle": "far_deagle", "smg": "far_smg", "rifle": "far_rifle", "lmg": "far_rifle", "shotgun": "far_shotgun", "sniper": "far_sniper"},
 		[sd_metal, sd_lock])
 	# ---------------- D10: far away one baked mesh (the browser game's bakeFar and setFar); the moon's shadow as there ----------------
-	check("D10: the ship's crew is drawn baked far away, all but the boss drone (as there), the bake drawn with the plating's material",
-		q4_bs.far == null and q4_bs.no_far and q4_t.patrol.far != null and q4_t.patrol.far.material_override == en.robots._kit() and q4_t.cctv.far != null and q4_t.gdrone.far != null and q4_t.mine.far != null)
+	check("D10: the ship's crew is drawn baked far away, all but the boss drone (as there) and the queen bee (her cartoon paint and outline whole), the bake drawn with the plating's material",
+		q4_bs.far == null and q4_bs.no_far and q4_t.patrol.far != null and q4_t.patrol.far.material_override == en.robots._kit() and q4_t.cctv.far != null and q4_t.gdrone.far == null and q4_t.gdrone.no_far and q4_t.mine.far != null)
 	gm.begin(1); en.phone = false; en.esh = 45.0
 	var d10_px := pl.pos.x; var d10_pz := pl.pos.z
 	var d10_a: Enemies.Foe = en.spawn("thug", d10_px + 27.0, d10_pz, {"kit": "pistol"})
@@ -2837,7 +2925,7 @@ func _fixes_154(gm: Game, en: Enemies, pl: Player, w: World) -> void:
 	gm.begin(14); var shp: Ship = w.ship; var k_bee = gm.mid
 	pl.invuln = 0.0; pl.hp = 1.0; pl.hurt(50, Vector3.ZERO); gm.update(0.02); var k_over: bool = gm.ended
 	en.damage(k_bee, 1e6, k_bee.pos, Vector3(0, 0, 1), false)
-	check("bug 11: in 4-2 the hall's key comes only with the gold bee, and not once the run is over (fallen, the bee shot after gets you nothing)",
+	check("bug 11: in 4-2 the hall's key comes only with the queen bee, and not once the run is over (fallen, the queen shot after gets you nothing)",
 		k_over and not shp.key and not Store.save.cleared.has(14), [k_over, shp.key])
 	var mn = load("res://scripts/main.gd")
 	check("bug 11: in the second after you fall the phone's back button does nothing (the result is on its way)", mn.back_action("down", "", false) == "none", mn.back_action("down", "", false))

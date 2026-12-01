@@ -146,7 +146,7 @@ static func mail_text(save: Dictionary, code: String, when: String) -> Dictionar
 	var done: Array = Store.STAGE_ORDER.filter(func(st): return (save.cleared as Array).has(st)).map(func(st): return Store.STAGE_TAG[st])
 	var subject := "야르 07 저장 코드 · " + when
 	var body := "\r\n".join(["야르 07 저장 코드", "", code, "", "저장한 때: " + when, "깬 스테이지: " + (", ".join(done) if not done.is_empty() else "없음"), "가방: " + Store.won(save.money), "",
-		"게임 처음 화면의 '불러오기'에 위 코드를 넣으면 이 진행 상황으로 돌아갑니다."])
+		"게임 메인 메뉴의 '불러오기'에 위 코드를 넣으면 이 진행 상황으로 돌아갑니다."])
 	return {"subject": subject, "body": body}
 
 static func now_text() -> String:

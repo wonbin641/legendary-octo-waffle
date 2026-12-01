@@ -1,7 +1,7 @@
 class_name Robots
 extends RefCounted
 ## The ship's crew (stage 4): CCTV turrets on the ceiling, patrol bots with glow batons, little quad drones, spider mines hidden in the
-## floor, the gold commander drone on the bridge, and the three-shell boss drone in the main hall; homing rockets, the boss's laser,
+## floor, the queen bee drone and her archer drone bees on the bridge (Bees, 1.29.0), and the three-shell boss drone in the main hall; homing rockets, the boss's laser,
 ## the mines' blasts. Ported from src/07e_robots.js and src/07h_shipbots.js.
 
 # shot: [min burst, max burst, seconds between bolts, damage, min pause, max pause]
@@ -10,11 +10,12 @@ const ROBOTS := {
 	"patrol": {"name": "순찰 로봇", "hp": 160, "speed": 1.6, "r": 0.4, "h": 1.95, "money": 1000, "mode": "patrol", "sight": 26.0, "dmg": 60.0},
 	"droneA": {"name": "드론", "hp": 1, "speed": 5.5, "r": 0.45, "h": 0.35, "money": 800, "mode": "droneA", "sight": 36.0, "range": 40.0, "shot": [2, 3, 0.16, 5.0, 1.1, 1.9]},
 	"mine": {"name": "스파이더 마인", "hp": 1, "speed": 8.5, "r": 0.35, "h": 0.32, "money": 500, "mode": "mine", "sight": 7.5, "dmg": 100.0},
-	"gdrone": {"name": "황금꿀벌드론", "hp": 5000, "speed": 4.2, "r": 1.3, "h": 1.6, "money": 1500, "mode": "gdrone", "sight": 34.0, "range": 42.0, "shot": [7, 9, 0.08, 13.0, 1.0, 1.6], "mid": true},
+	"gdrone": {"name": "여왕벌드론", "hp": 5000, "speed": 4.2, "r": 1.3, "h": 1.6, "money": 1500, "mode": "gdrone", "sight": 34.0, "range": 42.0, "mid": true},
+	"mbee": {"name": "수컷벌 드론", "hp": 300, "speed": 4.6, "r": 0.8, "h": 1.2, "money": 1200, "mode": "mbee", "sight": 36.0, "range": 40.0},
 	"bdrone": {"name": "보스 드론", "hp": 9000, "speed": 5.0, "r": 2.5, "h": 5.0, "money": 2000, "mode": "bdrone", "sight": 60.0, "range": 70.0},
 }
 # the outline of each from above at scale 1 (x0, x1, z0, z1), measured in the browser game
-const FEET := {"bdrone": [-2.975, 2.975, -2.731449, 2.394797], "gdrone": [-2.28, 2.28, -2.48, 0.992], "cctv": [-0.18, 0.18, -0.21, 0.52], "patrol": [-0.49, 0.49, -0.22, 0.52],
+const FEET := {"bdrone": [-2.975, 2.975, -2.731449, 2.394797], "gdrone": [-1.1, 1.1, -0.7, 0.45], "mbee": [-0.75, 0.75, -1.1, 0.75], "cctv": [-0.18, 0.18, -0.21, 0.52], "patrol": [-0.49, 0.49, -0.22, 0.52],
 	"droneA": [-0.56, 0.56, -0.56, 0.56], "mine": [-0.553432, 0.553432, -0.610434, 0.610434]}
 # the boss's three phases: speed, height over you, distance from you, seconds of aiming, how fast the aim follows, rockets in a salvo
 # (and over how long), mines dropped, pause between attacks
@@ -40,11 +41,17 @@ var _rockets_drawn := 0
 var aim_line: MeshInstance3D = null; var beam: MeshInstance3D = null; var beam_core: MeshInstance3D = null; var beam_t := 0.0
 var _aim_mat: Material; var _beam_mat: Material; var _core_mat: Material; var _fx_clock := 0.0
 var _mats := {}
+var bees: Bees = null   # the queen bee and her drone bees (4-2)
 
 func rnd(a: float, b: float) -> float: return randf_range(a, b)
 
+func _bees() -> Bees:
+	if bees == null: bees = Bees.new(); bees.R = self
+	return bees
+
 func clear() -> void:
 	rockets.clear(); blasts.clear(); beam_t = 0.0
+	if bees != null: bees.clear()
 	if aim_line != null and is_instance_valid(aim_line): aim_line.visible = false; beam.visible = false; beam_core.visible = false
 	if rocket_mm != null and is_instance_valid(rocket_mm): rocket_mm.multimesh = null
 	_rockets_drawn = 0
@@ -135,41 +142,8 @@ func build(e: Enemies.Foe, type: String) -> void:
 				var a := (i / 6.0) * TAU + 0.5; var lp := _grp(e.g, Vector3(cos(a) * 0.24, 0.1, sin(a) * 0.24)); lp.rotation_order = EULER_ORDER_YXZ; lp.rotation.y = -a
 				_kmesh(lp, "s_mine_leg", [[0.3, 0.04, 0.05, 0.15, 0, 0, "3a4150"], [0.04, 0.22, 0.04, 0.3, -0.1, 0, "2a2f3a"]]); e.k.cl.push_back(lp)
 			e.parts = [_part(Vector3(0, 0.12, 0), 0.3)]; e.eye_h = 0.3; e.bar_y = 0.7
-		"gdrone":   # the commander, a golden bee: a hull in polished gold, a red visor, two engines, twin cannons, eyes, feelers, a striped tail
-			# (its gold's and its eyes' emissive glow: the browser game sets them, then spawning clears every one of the robot's materials'
-			# emissive to black (Enemies.spawn); the eyes glow again only from its first charge)
-			var gold := _shine("gold", "d99a1e", 0.14, 1.0, 1.25)
-			var gm := func(mesh: Mesh, at: Vector3, sc := Vector3.ONE) -> MeshInstance3D: var mi := _add(e.g, mesh, gold, at); mi.scale = sc; return mi
-			gm.call(BotLook.sphere(1, 28, 16), Vector3.ZERO, Vector3(1.25, 0.62, 1.05))
-			gm.call(BotLook.sphere(0.55, 20, 10, 0, TAU, 0, PI / 2), Vector3(0, 0.32, -0.1))
-			gm.call(_bx(0.07, 0.42, 0.9), Vector3(0, 0.78, -0.15))
-			for sx: float in [-1.0, 1.0]:
-				var nac: MeshInstance3D = gm.call(BotLook.cyl(0.3, 0.24, 1.35, 16), Vector3(sx * 1.3, -0.05, -0.05)); nac.rotation.x = PI / 2
-				var th := _add(e.g, BotLook.disc(0.2, 16), _basic("6fc8ff"), Vector3(sx * 1.3, -0.05, -0.74)); th.rotation.y = PI
-			_kmesh(e.g, "s_bee_kit", [[0.13, 0.13, 0.95, -0.38, -0.46, 0.55, "1c2028"], [0.13, 0.13, 0.95, 0.38, -0.46, 0.55, "1c2028"], [0.9, 0.12, 0.3, 0, -0.4, 0.15, "2a2f3a"],
-				[0.03, 0.6, 0.03, -0.35, 0.75, -0.4, "2a2f3a"], [0.03, 0.45, 0.03, 0.35, 0.68, -0.4, "2a2f3a"]])
-			_add(e.g, _bx(0.95, 0.12, 0.05), _basic("ff3a2a"), Vector3(0, 0.06, 1.02))
-			var eye_m := BotLook.shine("1c0d06", 0.12, 0.4, 1.4); e.k.bee_eye = eye_m   # (its own: it glows as the bee winds up to charge)
-			if not _mats.has("feeler"): _mats.feeler = Gfx.std(World.lin("241a0c"), 0.6)
-			for sx: float in [-1.0, 1.0]:
-				var ey := _add(e.g, BotLook.sphere(0.36, 18, 12), eye_m, Vector3(sx * 0.55, 0.16, 0.78)); ey.scale = Vector3(0.75, 1.15, 0.85)
-				var an := _add(e.g, BotLook.cyl(0.025, 0.025, 0.85, 6), _mats.feeler, Vector3(sx * 0.22, 0.86, 0.86)); an.rotation_order = EULER_ORDER_XYZ; an.rotation = Vector3(0.7, 0, -sx * 0.35)
-				gm.call(BotLook.sphere(0.07, 8, 6), Vector3(sx * 0.36, 1.2, 1.12))
-			gm.call(BotLook.sphere(1, 24, 14), Vector3(0, -0.04, -1.3), Vector3(0.95, 0.8, 1.25))
-			if not _mats.has("bee_band"): _mats.bee_band = Gfx.std(World.lin("15100a"), 0.35, 0.5)
-			for q in [[-0.95, 0.88], [-1.35, 0.95], [-1.78, 0.78]]:
-				var bd := _add(e.g, BotLook.cyl(q[1], q[1], 0.2, 24, true), _mats.bee_band, Vector3(0, -0.04, q[0])); bd.rotation.x = PI / 2; bd.scale = Vector3(1.01, 1, 0.85)
-			var sting := _add(e.g, BotLook.cyl(0.0, 0.16, 0.6, 10), _mats.bee_band, Vector3(0, -0.08, -2.75)); sting.rotation.x = -PI / 2
-			# four see-through wings that beat: an ellipse 2.5 x 0.84 lying flat, reaching out from its root
-			if not _mats.has("wing"): _mats.wing = _see("dcecff", 0.38, false, true)
-			if not en._meshes.has("s_wing"):
-				var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.append_from(BotLook.disc(1, 20), 0, Transform3D(Basis(Vector3.RIGHT, -PI / 2) * Basis.from_scale(Vector3(1.25, 0.42, 1)), Vector3(1.15, 0, -0.15))); en._meshes.s_wing = st.commit()
-			e.k.wings = []
-			for sx: float in [-1.0, 1.0]:
-				for q in [[0.15, 1.0], [-0.45, 0.78]]:
-					var wg := _grp(e.g, Vector3(sx * 0.4, 0.62, q[0])); var wm := _add(wg, en._meshes.s_wing, _mats.wing, Vector3.ZERO); wm.scale = Vector3(sx * q[1], 1, q[1]); e.k.wings.push_back({"g": wg, "sx": sx})
-			e.muzzle = Vector3(0.38, -0.46, 1.08); e.eye_h = 0.0; e.fly = true; e.bar_y = 1.8
-			e.parts = [_part(Vector3.ZERO, 1.12), _part(Vector3(0, 0.06, 0.98), 0.24, true), _part(Vector3(0, 0, -1.3), 0.95)]
+		"gdrone": _bees().build_queen(e)   # the queen bee drone: crown, spear, hive (BeeArt's model, Bees' ways)
+		"mbee": _bees().build_drone(e)   # her drone bees: helmeted archers
 		_:   # the boss: three shells, one inside the other (5 m and 3 m armoured, the 1.5 m white core); the eye looks out of every one
 			var white := _shine("b_white", "eef1f6", 0.22, 0.3, 1.2, BotLook.shell_tex()); var armor := _shine("b_armor", "9aa4b6", 0.33, 0.65, 1.0)
 			if not _mats.has("b_dark"): _mats.b_dark = Gfx.std(World.lin("1a1f28"), 0.4, 0.5); var sk := Gfx.std(World.lin("10141c"), 0.6, 0.4); sk.cull_mode = BaseMaterial3D.CULL_DISABLED; _mats.b_sock = sk
@@ -253,7 +227,8 @@ func update(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float
 		"patrol": _patrol(e, dt, dist, to, face_yaw)
 		"droneA": _drone(e, dt, dist, to, face_yaw)
 		"mine": _mine(e, dt, dist, to)
-		"gdrone": _bee(e, dt, dist, to, face_yaw)
+		"gdrone": _bees().queen(e, dt, dist, to, face_yaw)
+		"mbee": _bees().drone(e, dt, dist, to, face_yaw)
 		_: _boss(e, dt, dist, face_yaw)
 
 # ---------------- CCTV: watches and sweeps; once it has you it follows you and shoots weak single bolts ----------------
@@ -302,6 +277,9 @@ func _patrol(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: floa
 func _drone(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
 	var T := e.T; var k := e.k; var ceil := Ship.ceil_at(e.pos.x, e.pos.z) - 0.9
 	for ro: Node3D in k.get("rotors", []): ro.rotation.y += dt * 42.0
+	if e.sealed:   # (4-2's escort, shut in with its queen: holding its place round her, bobbing)
+		if not k.has("baseY"): k.baseY = e.pos.y
+		e.pos.y = float(k.baseY) + sin(k.spin * 1.7 + k.seed) * 0.12; e.g.rotation.x = 0.04; return
 	if not e.alert:
 		if (e.los and dist < T.sight) or dist < 8.0: en.alarm(e); call_near(e, 18.0)
 		else:
@@ -317,6 +295,7 @@ func _drone(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float
 			return
 	# no lower than 1.8 m over the floor under it (down in the hall's pit too), no higher than 22 m
 	var lo := 2.4 if Phys.PIT == null else Phys.ground_at(e.pos.x, e.pos.y + 0.3, e.pos.z, e.R) + 1.8
+	if k.has("orbit") and game != null and game.mid != null and game.mid.alive: _guard(e, dt, dist, face_yaw, lo, ceil); return
 	var ty := minf(clampf(player.pos.y + 4.0 + sin(k.spin * 1.3 + k.seed) * 1.2, lo, 22.0), ceil)
 	e.pos.y += (ty - e.pos.y) * (1.0 - exp(-dt * 1.4))
 	e.strafe_t -= dt
@@ -330,6 +309,19 @@ func _drone(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float
 	if res2[1]: e.strafe *= -1.0
 	_turn(e, face_yaw, 4.0, dt); e.g.rotation.x = clampf(fwd * 0.18, -0.2, 0.2); e.react -= dt
 	if e.los and dist < T.range and e.react <= 0.0: fire(e, dt, dist)
+
+## 4-2's escort (1.29.0): it keeps to its ring round the queen bee, the ring turning, and shoots at you from there, pausing longer
+## between bursts than a drone of its own (thirty of them at once would be too many otherwise)
+const GUARD_FIRE := 0.45
+func _guard(e: Enemies.Foe, dt: float, dist: float, face_yaw: float, lo: float, ceil: float) -> void:
+	var k := e.k; var q: Enemies.Foe = game.mid; var o: Array = k.orbit; var a: float = float(o[1]) + float(k.spin) * float(o[3])
+	var want := q.pos + Vector3(cos(a) * float(o[0]), float(o[2]) + sin(float(k.spin) * 1.3 + float(k.seed)) * 0.5, sin(a) * float(o[0]))
+	want.y = clampf(want.y, lo, ceil)
+	var dv := want - e.pos; var dl := Vector2(dv.x, dv.z).length(); var sp := minf(e.T.speed * 1.3, dl * 2.0)
+	if dl > 0.02: e.pos = Phys.move_xz(e.pos, dv.x / dl * sp * dt, dv.z / dl * sp * dt, e.R, e.H, 0.0)[0]
+	e.pos.y += dv.y * (1.0 - exp(-dt * 2.0))
+	_turn(e, face_yaw, 4.0, dt); e.g.rotation.x = 0.1; e.react -= dt
+	if e.los and dist < e.T.range and e.react <= 0.0: fire(e, dt * GUARD_FIRE, dist)
 
 # ---------------- spider mine: buried in the floor; you come within reach and it springs up, scuttles at you and goes off (100).
 # one bullet sets it off too ----------------
@@ -385,83 +377,6 @@ func _blast(c: Vector3) -> void:
 	for cr in world.crates.duplicate():
 		if not cr.dead and Vector3(cr.x - c.x, cr.y + 0.6 - c.y, cr.z - c.z).length() < 2.6: world.damage_crate(cr, 100.0, Vector3(cr.x, cr.y + 0.6, cr.z))
 	en.splash(c, 3.0, 100.0)   # other mines go off in a chain
-
-# ---------------- the gold commander drone, a golden bee: wakes the whole corridor when it sees you, shoots its twin cannons,
-# and between bursts either calls little quad drones out of its belly or winds up and rams you (220 and a hard shove) ----------------
-func _bee_drones(e: Enemies.Foe) -> int:
-	var live := 0
-	for o in en.list:
-		if o.alive and o.from_bee: live += 1
-	var n := mini(8 if e.rage else 6, 18 - live)
-	if n <= 0: return 0
-	for i in n:
-		var a := (float(i) / n) * TAU + rnd(-0.3, 0.3); var mn := en.spawn("droneA", e.pos.x + cos(a) * 1.6, e.pos.z + sin(a) * 1.6, {"y": e.pos.y - 0.6, "yaw": e.yaw})
-		mn.from_bee = true; mn.alert = true; mn.awake = true; mn.lod = 0.0; mn.vel = Vector3(cos(a) * 4.0, 0, sin(a) * 4.0)
-	game.goal += n
-	if fx: fx.puff(Vector3(e.pos.x, e.pos.y - 0.5, e.pos.z), 6, 0.7, 0.6)
-	Snd.play("spawn", 1.0, e.pos); game.say_feed("황금꿀벌드론이 드론 %d대를 불러냈습니다" % n)
-	return n
-
-func _bee_eye(e: Enemies.Foe, c: Color) -> void:   # three.js's emissive on the bee's eyes (linear)
-	if e.k.has("bee_eye"): (e.k.bee_eye as ShaderMaterial).set_shader_parameter("emis", Vector3(c.r, c.g, c.b))
-func _bee(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
-	var T := e.T; var k := e.k
-	if not k.has("baseY"): k.baseY = e.pos.y
-	# wings beating all the time, faster when it is roused
-	var wf := sin(k.spin * (46.0 if e.alert else 30.0))
-	for W in k.get("wings", []): (W.g as Node3D).rotation.z = W.sx * (0.18 + wf * 0.42)
-	if e.sealed: e.pos.y = float(k.baseY) + sin(k.spin * 1.2) * 0.15; e.g.rotation.z = sin(k.spin * 0.8) * 0.03; return   # behind its shut door: deaf and blind to you
-	if not e.alert:
-		e.pos.y = float(k.baseY) + sin(k.spin * 1.2) * 0.15; e.g.rotation.z = sin(k.spin * 0.8) * 0.03
-		if (e.los and dist < T.sight) or dist < 10.0:
-			en.alarm(e); Snd.play("alarm"); var n := 0
-			for o in en.list:
-				if o.robot and not o.alert and o != e and not o.boss and o.type != "mine" and Vector2(o.pos.x - e.pos.x, o.pos.z - e.pos.z).length() < 75.0: en.alarm(o); n += 1
-			game.say_feed("황금꿀벌드론이 경보를 울렸습니다 · 로봇 %d대가 몰려옵니다" % n)
-		else: return
-	var Rm: Array = Ship.ROOMS[0]
-	if not e.rage and e.hp < e.max_hp * 0.5: e.rage = true; game.say_feed("황금꿀벌드론이 분노했습니다 · 더 빠르고 자주 돌진합니다")
-	# the charge: a wind-up (shaking), then straight at where you stood; a wall or a hit ends it, and it hangs there a second
-	if k.has("dash"):
-		var D: Dictionary = k.dash; D.t += dt
-		if D.mode == "wind":
-			e.pos.x += rnd(-1, 1) * 0.04; e.pos.y += rnd(-1, 1) * 0.03; _turn(e, atan2(D.at.x - e.pos.x, D.at.z - e.pos.z), 6.0, dt); _bee_eye(e, Color(1.2, 0.2, 0.0) * D.t)
-			if D.t >= 0.75: D.mode = "go"; D.t = 0.0; D.v = (D.at - e.pos).normalized(); Snd.play("swoosh", 1.0, e.pos)
-			return
-		if D.mode == "go":
-			var sp := 32.0 if e.rage else 26.0; var v: Vector3 = D.v; e.g.rotation.x = 0.25
-			var res := Phys.move_xz(e.pos, v.x * sp * dt, v.z * sp * dt, e.R * 0.8, 1.0, 0.0); e.pos = res[0]; e.pos.y = clampf(e.pos.y + v.y * sp * dt, 1.6, Ship.ceil_at(e.pos.x, e.pos.z) - 1.4)
-			var pdx := player.pos.x - e.pos.x; var pdz := player.pos.z - e.pos.z; var py := clampf(e.pos.y, player.pos.y + 0.3, player.pos.y + Player.HEIGHT - 0.2)
-			if not D.hit and Vector3(pdx, e.pos.y - py, pdz).length() < e.R + 0.7:
-				D.hit = true; player.hurt(220.0, e.pos, "body"); Snd.play("thud", 1.0, player.pos); Snd.play("metal", 1.0, player.pos); Snd.buzz(160)
-				var l := maxf(sqrt(pdx * pdx + pdz * pdz), 0.001); player.vel.x += pdx / l * 13.0; player.vel.z += pdz / l * 13.0; player.vel.y = 4.5; player.grounded = false; player.shake = maxf(player.shake, 0.7)
-			if res[1] or D.hit or D.t > 1.5:
-				D.mode = "rest"; D.t = 0.0
-				if res[1]:
-					Snd.play("thud", 1.0, e.pos); player.shake = maxf(player.shake, 0.25 if dist < 20.0 else 0.0)
-					if fx: fx.sparks(e.pos, 14, [1.0, 0.8, 0.4], 4.0)
-			return
-		e.g.rotation.x = lerpf(e.g.rotation.x, 0.0, 1.0 - exp(-dt * 4.0)); _bee_eye(e, Color(0.23, 0.04, 0.0))
-		if D.t > 1.0: k.erase("dash")   # resting after the charge: a sitting target
-		else: return
-	e.strafe_t -= dt
-	if e.strafe_t <= 0.0: e.strafe *= -1.0; e.strafe_t = rnd(1.6, 3.2)
-	var f := to / dist; var fwd := 0.6 if not e.los else (0.8 if dist > 16.0 else (-0.8 if dist < 9.0 else 0.0)); var sp2: float = T.speed * (1.4 if e.rage else 1.0)
-	e.pos = Phys.move_xz(e.pos, (f.x * fwd - f.y * e.strafe * 0.9) * sp2 * dt, (f.y * fwd + f.x * e.strafe * 0.9) * sp2 * dt, e.R, 1.0, 0.0)[0]
-	e.pos.x = clampf(e.pos.x, Rm[0] + 2.2, Rm[2] + 5.0); e.pos.z = clampf(e.pos.z, Rm[1] + 2.2, Rm[3] - 2.2)
-	if e.pos.x > Rm[2] - 1.0: e.pos.z = clampf(e.pos.z, -11.0, -4.0)   # only out into the corridor mouth, not through its walls
-	var ty := clampf(player.pos.y + 3.2 + sin(k.spin * 0.9) * 0.6, 2.8, (6.0 if e.pos.x > Rm[2] else Rm[4]) - 1.7)
-	e.pos.y += (ty - e.pos.y) * (1.0 - exp(-dt * 1.5)); _turn(e, face_yaw, 3.0, dt); e.g.rotation.z = lerpf(e.g.rotation.z, -e.strafe * 0.1, 1.0 - exp(-dt * 3.0))
-	e.react -= dt
-	if e.los and dist < T.range and e.react <= 0.0:
-		var b0 := e.burst; fire(e, dt * (1.6 if e.rage else 1.0), dist)
-		if e.burst != b0: e.muzzle.x = -e.muzzle.x
-	k.skillT = float(k.get("skillT", 4.0)) - dt
-	if k.skillT <= 0.0 and dist < 45.0:
-		k.skillT = rnd(2.6, 3.4) if e.rage else rnd(4, 5.5); var last: String = k.get("last", "")
-		var want := "dash" if (last == "call" or not e.los) else ("call" if last == "dash" else ("call" if randf() < 0.5 else "dash"))
-		if want == "call" and _bee_drones(e) > 0: k.last = "call"
-		elif e.los and dist > 4.0: k.last = "dash"; k.dash = {"mode": "wind", "t": 0.0, "at": Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), "hit": false, "v": Vector3.ZERO}; Snd.play("charge", 1.0, e.pos); Snd.play("rage", 0.6, e.pos)
 
 # ---------------- the boss drone ----------------
 func _eye(e: Enemies.Foe) -> Vector3:
@@ -631,6 +546,7 @@ func _rocket_blast(c: Vector3, dmg: float, loud: bool) -> void:
 	if d < 3.0 and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z)): player.hurt(dmg if d < 1.2 else dmg * (1.0 - (d - 1.2) / 1.8 * 0.7), c, "body")
 
 func tick(dt: float) -> void:
+	if bees != null: bees.tick(dt)
 	# drones coming up out of the hall's hatches: not among the hundred, gone with the boss
 	var sh: Ship = world.ship
 	if sh != null:
