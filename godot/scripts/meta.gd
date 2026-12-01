@@ -25,7 +25,7 @@ static func spec(stage: int) -> Dictionary:
 		7, 8: return {"all": _all_but(["pistol"]), "any": []}
 		4, 14, 15: return {"all": _all_but(["pistol", "jet", "shotgun"]), "any": []}   # (the ship's three parts alike)
 		9: return {"all": [], "any": []}
-		10: return {"all": ["sniper", "vest"], "any": [["rifle", "smg", "lmg"]]}   # (6-1: bows in the boughs to answer, no potions on the way)
+		# (stage 6, 6-1 too since its swap mode, 1.30.0: no gun won from a boss and no helmet, vest or jetpack is wanted there)
 	return {"all": [], "any": []}
 
 ## a gun counts when it is in the layout and yours to carry (owned, rented, the pistol); an item when you have it

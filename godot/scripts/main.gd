@@ -396,7 +396,7 @@ static func insets_of(safe: Rect2, win: Vector2, scale: float) -> Array:
 
 ## the round buttons on the right: [centre, radius, label] (a little smaller and closer on a very short screen)
 func _touch_buttons() -> Dictionary:
-	var b := touch_buttons_for(hud.size, safe_in, player.jet_on, game.rm != null, game.rm != null and game.rm.mode is ModeRaid)
+	var b := touch_buttons_for(hud.size, safe_in, player.jet_on, game.rm != null, game.rm != null and (game.rm.mode is ModeRaid or game.rm.mode is ModeSwap))
 	if game.rm != null and game.rm.me != null:   # (a realm battle: what is not ready shows its seconds)
 		var q: Array = hudd.realm.chips(game.rm, game.rm.me)
 		for it: Array in [["skill", 1, "이동기"], ["bomb", 2, "폭탄"], ["swap", 4, "튕기기"], ["ult", 5, "비기"]]:
@@ -756,11 +756,11 @@ func realm_key(k: int) -> bool:
 			rm.press["bomb"] = true
 		KEY_X: rm.press["ult"] = true
 		KEY_B: open_altar()
-		KEY_TAB:   # (6-A's party: the next one of you)
-			if not (rm.mode is ModeRaid): return false
+		KEY_TAB:   # (6-A's party: the next one of you; 6-1's swap mode: the next people)
+			if not (rm.mode is ModeRaid or rm.mode is ModeSwap): return false
 			rm.press["switch"] = true
-		KEY_1, KEY_2, KEY_3, KEY_4:   # (6-A: that one of the party, in the peoples' order)
-			if not (rm.mode is ModeRaid): return false
+		KEY_1, KEY_2, KEY_3, KEY_4:   # (6-A: that one of the party, in the peoples' order; 6-1's swap mode: that people)
+			if not (rm.mode is ModeRaid or rm.mode is ModeSwap): return false
 			rm.press["switch_%d" % (k - KEY_1)] = true
 		_: return false
 	return true
@@ -780,7 +780,7 @@ func music_ctx(dt: float) -> Dictionary:
 		var rc: Dictionary = game.rm.music(); rc.paused = state == "paused"
 		if game.ended: rc.what = ""
 		return rc
-	if state == "brief" and ui.sel == Store.ST_ELF and Realm.picked() != "solo": return {"warm": "rt" if Realm.picked() == "siege" else "rf"}   # (its stems made ready on the web)
+	if state == "brief" and ui.sel == Store.ST_ELF: return {"warm": "rt" if Realm.picked() == "siege" else "rf"}   # (its stems made ready on the web; the swap mode plays the wood's set too)
 	if state == "brief" and ui.sel == Store.ST_ALTAR and Realm.picked_altar() != "solo": return {"warm": "rt"}   # (6-B's team battles: the tower's set)
 	if state == "brief" and ui.sel == Store.ST_PLAIN and game.rm != null: return {"warm": game.rm.mode.music_set()}
 	if world.toy == null or (state != "playing" and state != "paused"): return music_for(state, world.toy != null, null, false, Vector3.ZERO, false, 0, 0, 0.0)

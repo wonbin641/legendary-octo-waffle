@@ -11,7 +11,7 @@ const STAGES := {
 	7: {"name": "사파리 감시탑", "enemy": "animal", "goal": 93, "unit": "마리", "label": "동물", "intro": "넓은 사파리의 동물 93마리 · 5분 뒤 모두 가운데 감시탑으로 습격 · 탑 체력 10,000 · 기린은 긴 목으로 탑 위까지 칩니다"},
 	8: {"name": "차례 연구소", "enemy": "animal", "goal": 84, "unit": "마리", "label": "동물", "intro": "우리 10개를 하나씩 · 앞 우리의 동물을 다 잡아야 원숭이 박사가 다음 우리를 엽니다 · 모든 우리가 방탄유리 · 마지막은 거대 고릴라"},
 	9: {"name": "장난감 방", "enemy": "toy", "goal": 100, "unit": "개", "label": "장난감", "intro": "아이 방 전체가 싸움터 · 침대, 책상, 블록 다리, 책장 꼭대기 · 플라스틱 군인 30, 액션 피규어 22, 태엽·RC 유닛 24, 조립 블록 피규어 24"},
-	10: {"name": "은빛 경계림", "enemy": "elf", "goal": 61, "unit": "명", "label": "엘프", "intro": "서쪽 숲 경계에서 동쪽 끝 대마법사의 나선형 탑까지 · 지하 수로, 뿌리 길, 수관 다리 세 층 · 회복은 달샘에서만 · 탑 꼭대기의 대마법사를 쓰러뜨리면 끝"},
+	10: {"name": "은빛 경계림", "enemy": "elf", "goal": 61, "unit": "명", "label": "엘프", "intro": "서쪽 숲 경계에서 동쪽 끝 대마법사의 나선형 탑까지 · 지하 수로, 뿌리 길, 수관 다리 세 층 · 회복은 달샘에서 · 탑 꼭대기의 대마법사를 쓰러뜨리면 끝"},
 	11: {"name": "네 깃발 평원", "enemy": "realm", "goal": 0, "unit": "명", "label": "종족", "intro": "정사각형 평원의 네 모서리에 엘프·드워프·오크·악마의 상징 건물 · 고른 종족의 건물은 아군을, 나머지 셋은 적을 소환합니다 · 적 건물 셋과 남은 적을 모두 쓰러뜨리면 끝"},
 	12: {"name": "오크", "enemy": "orc", "goal": 0, "unit": "명", "label": "오크", "intro": "준비 중"},
 	13: {"name": "타락한 마탑의 진격로", "enemy": "demon", "goal": 0, "unit": "명", "label": "악마", "intro": "숲속 캠프 → 무너진 외성문의 경비병 → 용암 칼데라 위 사슬 다리의 정예병 → 탑 안 나선 계단의 중간 수호자 → 꼭대기 심연의 제단 · 심연의 대군주 바알을 쓰러뜨리면 끝"},
@@ -87,6 +87,10 @@ var on_flash: Callable = Callable()   # (amount, from): the red flash and the di
 var on_pay: Callable = Callable()     # (money): it pops out under the box at the top
 var tm: ToyMatch = null               # stage 5's team modes (battery rush, train escort, bedtime): the two sides and the rules
 var rm: Realm = null                  # stage 6's team battles (the sanctum, the siege): five a side, each one of the four peoples
+## the realm battle as a match of sides (the team battles, 6-2, 6-A), not 6-1's swap mode, which is the stage on your own
+## as it always was, only fought as the four peoples (its screens are the stage's own)
+func team_rm() -> Realm: return rm if rm != null and not (rm.mode is ModeSwap) else null
+func swapping() -> bool: return rm != null and rm.mode is ModeSwap
 
 func _say(c: Callable, a: Array) -> void:
 	if c.is_valid(): c.callv(a)
@@ -119,12 +123,12 @@ func begin(stage_: int) -> void:
 	if tm != null: tm.clear()
 	tm = null
 	if rm != null: rm.clear()
-	rm = null; player.max_hp = Player.MAX_HP; player.eye = Player.EYE; player.air_max = 0; player.realm = false
+	rm = null; player.max_hp = Player.MAX_HP; player.eye = Player.EYE; player.air_max = 0; player.realm = false; player.realm_hurt = Callable()
 	enemies.clear(); proj.clear(); loot.clear(); fx.clear()
 	if stage == Store.ST_TOY and ToyMatch.picked() != "sweep":   # a team mode in the toy room: its things are built with the room
 		tm = ToyMatch.create(ToyMatch.picked()); tm.game = self; tm.world = world; tm.en = enemies; tm.toys = tf; tm.player = player; tm.guns = guns; tm.proj = proj; tm.fx = fx
 	world.toy_tm = tm; tf.tm = tm; proj.tm = tm; enemies.vis_r = 160.0 if tm != null else 0.0
-	if stage == Store.ST_ELF and Realm.picked() != "solo":   # a team battle on the Silverwood
+	if stage == Store.ST_ELF:   # a team battle on the Silverwood, or on your own as the four peoples in turn (the swap mode, 1.30.0)
 		rm = Realm.create(Realm.picked()); rm.game = self; rm.world = world; rm.en = enemies; rm.player = player; rm.guns = guns; rm.fx = fx
 	elif stage == Store.ST_PLAIN:   # 6-2: you, one of the four peoples, against the other three's landmarks
 		rm = Realm.create("plain"); rm.game = self; rm.world = world; rm.en = enemies; rm.player = player; rm.guns = guns; rm.fx = fx
@@ -169,8 +173,15 @@ func begin(stage_: int) -> void:
 	if Store.ship(stage) == "bridge":   # 4-2: the queen bee is what the stage is about (paying as a commander does: ten times a robot)
 		var bee: Dictionary = Robots.ROBOTS.gdrone; boss_msg = str(bee.name) + "이 운전실에 있습니다" + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(int(bee.get("money", 1000)) * 10 * Store.PAY))
 	if tm != null: boss_msg = tm.mode.brief_line() + (" · 다시 하기라 보상은 없습니다" if replay else "")
-	if rm != null: boss_msg = rm.mode.brief_line() + ((" · 다시 하기라 돈은 없고, 토벌 보상은 그대로" if rm.mode is ModeRaid else " · 다시 하기라 보상은 없습니다") if replay else "")   # (6-A's spoils come with every win)
+	if team_rm() != null: boss_msg = rm.mode.brief_line() + ((" · 다시 하기라 돈은 없고, 토벌 보상은 그대로" if rm.mode is ModeRaid else " · 다시 하기라 보상은 없습니다") if replay else "")   # (6-A's spoils come with every win)
 	Phys.update_flow(player.pos.x, player.pos.z); flow_t = 0.3
+
+## stage 6 needs nothing the earlier stages gave (the owner's wish, 1.30.0): its battles are the peoples' own; 6-B alone is
+## fought with the guns you have, but needs no boss's gun or item either
+const ST6_GEAR := "스테이지 6에는 보스전에서 얻은 총이나 헬멧·방탄복·제트팩 같은 아이템이 전혀 필요 없습니다"
+static func st6_gear(stage_: int) -> String:
+	if stage_ == Store.ST_ALTAR and Realm.picked_altar() == "solo": return ST6_GEAR + " · 6-B '총을 든 나 혼자'만 가진 총으로 싸우지만, 기본 총과 빌린 총으로 충분합니다"
+	return ST6_GEAR + " · 종족의 무기와 기술로 싸웁니다"
 
 ## what the stage's boss pays: twenty times one of its kind (a man, a zombie: 1,000), and then twice that, as all pay here
 static func boss_pay(B: Dictionary) -> int:
@@ -217,7 +228,9 @@ func populate() -> void:
 			var e := enemies.spawn(type, p.x, p.z, o); e.sid = n[0]; n[0] += 1; return e
 		return null
 	if world.lab != null or world.safari != null or world.ship != null or world.toy != null or world.wood != null or world.plain != null or world.road != null or world.altar != null:
-		if (world.wood != null or world.plain != null or world.road != null or world.altar != null) and rm != null: rm.setup()   # (a team battle: the two sides, not the wood's own elves; 6-2's landmarks and you)
+		var swap := rm != null and rm.mode is ModeSwap
+		if swap: world.wood.populate(put); rm.setup()   # (6-1's swap mode: the elves as they always were, and you as the four peoples)
+		elif (world.wood != null or world.plain != null or world.road != null or world.altar != null) and rm != null: rm.setup()   # (a team battle: the two sides, not the wood's own elves; 6-2's landmarks and you)
 		elif world.wood != null: world.wood.populate(put)   # (stage 6-1: the elves at their posts, the Archmage on top of the tower)
 		elif world.altar != null: world.altar.populate(put)   # (stage 6-B: the demons at their posts, the inquisitor on the north gallery)
 		elif world.lab != null: world.lab.populate(put, SR, BOSS[stage])
@@ -229,7 +242,7 @@ func populate() -> void:
 			for e in enemies.list:
 				e.wild = true
 				if e.type == "zebra": e.fury = true; enemies.animals.wake(e); e.bs = "graze"; e.bt = SR.rng(0.5, 4)   # zebras just live their quiet life, and never bolt here
-		goal = enemies.list.size() if (tm == null and rm == null) else 0; boss = null; spawned = n[0]
+		goal = enemies.list.size() if (tm == null and (rm == null or swap)) else 0; boss = null; spawned = n[0]
 		for e in enemies.list:
 			if e.boss: boss = e
 			if e.T.get("mid", false): mid = e
@@ -321,7 +334,8 @@ func update(dt: float) -> void:
 		flow_t -= dt
 		if flow_t <= 0.0 and not Phys.flow_busy: flow_t = 0.3; Phys.flow_start(player.pos.x, player.pos.z)
 		if Phys.flow_busy: Phys.flow_step(flow_budget)
-	stats.shots = guns.shots; stats.hits = guns.hits
+	if swapping() and rm.me != null: stats.shots = rm.me.atk; stats.hits = rm.me.atk_hits   # (6-1's swap mode: your peoples' attacks, and those that struck an elf)
+	else: stats.shots = guns.shots; stats.hits = guns.hits
 	party_t = maxf(0.0, party_t - dt)
 	if _chest_wait and loot.pending() == null and party_t <= 0.0: _chest_wait = false; finish()   # (once what the chest gave has been seen)
 	result_tick(dt)

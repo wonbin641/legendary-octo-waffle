@@ -12,10 +12,10 @@ const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵�
 	4: "우주선 에어록과 ┌자로 꺾인 복도 · CCTV 포탑, 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자·회복 물약 없음 · 로봇을 모두 처치하면 클리어",
 	14: "2층 운전실 · 여왕벌드론과 호위 드론 35대 · 창 돌진 · 수컷벌 소환 · 꿀 · 쓰러뜨리면 메인홀 열쇠와 함께 클리어",
 	15: "복도 동쪽 끝 메인홀 · 처음부터 뚫린 역피라미드 계단 · 3페이즈 보스 드론 B-3 · 레이저는 즉사 · 해치의 드론 떼 · 처치하면 보물상자",
-	10: "엘프의 숲 · 서쪽 경계에서 동쪽 대마법사의 탑까지 · 엘프 60명과 대마법사 · 회복 물약 상자 없음 · 달샘 연못이 체력을 채워 줍니다",
-	11: "정사각형 평원 · 네 모서리의 엘프·드워프·오크·악마 건물 · 고른 종족의 건물은 아군을, 나머지 셋은 적을 소환 · 적 건물과 남은 적을 모두 쓰러뜨리면 클리어", 12: "오크의 땅 · 준비 중",
-	13: "악마의 땅 · 숲속 캠프에서 무너진 외성문, 용암 위 사슬 다리, 탑의 나선 계단을 지나 꼭대기 제단의 심연의 대군주 바알까지 · 회복 물약 상자 없음",
-	16: "악마의 칼데라 · 끓는 용암 위 세 층(감시 회랑, 쇠사슬에 매달린 제단, 유황 협곡) · 총을 든 나 혼자 악마 37과 심연의 고문관을 모두 쓰러뜨리면 클리어 · 회복 물약 상자 없음, 셋마다 물약 · 팀전 셋은 다음 업데이트"}
+	10: "엘프의 숲 · 엘프로 시작해 엘프·드워프·오크·악마를 교대하며 혼자 싸움 (체력 하나, 쓰러지면 끝) · 엘프 60명과 대마법사 · 회복은 달샘 (악마는 불 흡수도) · 보스전 총·헬멧·제트팩 필요 없음",
+	11: "정사각형 평원 · 네 모서리의 엘프·드워프·오크·악마 건물 · 고른 종족의 건물은 아군을, 나머지 셋은 적을 소환 · 적 건물과 남은 적을 모두 쓰러뜨리면 클리어 · 보스전 총·헬멧·제트팩 필요 없음", 12: "오크의 땅 · 준비 중",
+	13: "악마의 땅 · 숲속 캠프에서 무너진 외성문, 용암 위 사슬 다리, 탑의 나선 계단을 지나 꼭대기 제단의 심연의 대군주 바알까지 · 회복 물약 상자 없음 · 보스전 총·헬멧·제트팩 필요 없음",
+	16: "악마의 칼데라 · 끓는 용암 위 세 층(감시 회랑, 쇠사슬에 매달린 제단, 유황 협곡) · 총을 든 나 혼자 악마 37과 심연의 고문관을 모두 쓰러뜨리면 클리어 · 회복 물약 상자 없음, 셋마다 물약 · 보스전 총·헬멧·제트팩 없이도 됨"}
 # (six columns: the main stages along the top, 1, 2, 3, 4-1, 5 and 6-1; each stage's later parts hang under it, 1-1 and 1-2 under 1,
 # 3-1 and 3-2 under 3, 4-2 and 4-3 under 4-1, 6-2 and 6-3 under 6-1; from 6-2 back to the left, 6-A, and 6-B under it)
 const NODE_AT := {1: [0.08, 0.17], 2: [0.248, 0.17], 3: [0.416, 0.17], 4: [0.584, 0.17], 9: [0.752, 0.17], 10: [0.92, 0.17],
@@ -1184,9 +1184,11 @@ func open_brief(stage: int) -> void:
 	if game.rm != null and game.rm.key == "plain": br_title.text = Game.STAGES[stage].name + " · " + str(Races.R[Realm.picked_race()].name) + "로 출전"
 	br_note.text = Game.STAGES[stage].intro + (("\n동물 %d마리 · 감시탑 체력 10,000" % game.goal if stage == 7 else ("\n" + game.boss_msg if Store.ship(stage) == "bridge" else ("\n적 %d%s" % [game.goal, Game.STAGES[stage].unit] if game.boss == null else "\n" + game.boss_msg + "\n적 %d · 보스 1" % (game.goal - 1)))) if game.goal > 0 else "")   # (4-2: the gold bee alone)
 	if game.tm != null: br_note.text = game.tm.mode.brief() + ("\n이미 이긴 모드라 다시 하기 보상은 없습니다" if game.replay else "\n첫 승리 보너스 " + Store.won(game.tm.mode.bonus()))
-	if game.rm != null: br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + ("\n이미 이긴 모드라 다시 하기 보상은 없습니다" if game.replay else "\n첫 승리 보너스 " + Store.won(game.rm.mode.bonus()))
+	if game.team_rm() != null: br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + ("\n이미 이긴 모드라 다시 하기 보상은 없습니다" if game.replay else "\n첫 승리 보너스 " + Store.won(game.rm.mode.bonus()))
+	elif game.swapping(): br_note.text += "\n" + "\n".join(PackedStringArray(game.rm.mode.brief()))   # (6-1's swap mode: the stage as it was, fought as the four peoples)
 	if game.rm != null and game.rm.mode is ModeRaid and game.replay: br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + "\n이 난이도는 이미 이겼습니다 · 돈은 없고, 토벌 보상(소재·주화·유물)은 이길 때마다"
 	if game.rm != null and game.rm.key == "plain": br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + game.rm.mode.race_note(game.replay)
+	if Store.realm(stage) != "": br_note.text += "\n" + Game.st6_gear(stage)   # (stage 6: nothing from the boss fights is needed, the owner's, 1.30.0)
 	_mode_buttons(stage); br_map.queue_redraw()
 
 ## a button that is a picture: `paint` draws it (it is handed the button), a press calls `cb`
@@ -1233,10 +1235,12 @@ func _pick_mode(k: String) -> void:
 	Store.settings.toyMode = k; Store.persist_settings(); Snd.play("toy_rip"); _torn = k; open_brief(9)
 
 func _brief_gear() -> void:
-	if (sel == Store.ST_ELF and Realm.picked() != "solo") or (sel == Store.ST_ALTAR and Realm.picked_altar() != "solo") or sel == Store.ST_PLAIN or sel == Store.ST_ROAD:   # (a realm battle: your people's own arms, not the layout)
+	if sel == Store.ST_ELF or (sel == Store.ST_ALTAR and Realm.picked_altar() != "solo") or sel == Store.ST_PLAIN or sel == Store.ST_ROAD:   # (a realm battle, 6-1's swap mode too: your people's own arms, not the layout)
 		var R: Dictionary = Races.R[Realm.picked_race()]
 		br_gear.text = "%s · %s · 룬 단검 · 연금술 폭탄\n좌클릭 공격 · 우클릭 특수 · Shift 이동기 · Q(또는 G) 폭탄 · V 단검 · F 튕겨내기 · X 비전 비기 · B 룬 제단(%s)" % [str(R.name), str(R.weapon), "준비 시간이나 우리 건물 곁" if sel == Store.ST_PLAIN else ("캠프와 탑 꼭대기의 제단 곁" if sel == Store.ST_ROAD else "준비 시간")]
 		if sel == Store.ST_ROAD: br_gear.text = "%s로 시작 · 나머지 세 종족은 인공지능 동료\n" % str(R.name) + br_gear.text.get_slice("\n", 1) + " · Tab(또는 1~4) 동료로 교대"
+		if sel == Store.ST_ELF and Realm.picked() == "solo":   # (6-1's swap mode: the elf first, the four in turn, nobody else on the field)
+			br_gear.text = "엘프로 시작 · 전장에는 나 혼자 · Tab(또는 1~4)으로 엘프·드워프·오크·악마 교대 · 체력 하나를 함께 씀\n좌클릭 공격 · 우클릭 특수 · Shift 이동기 · Q(또는 G) 폭탄 · V 단검 · F 튕겨내기 · X 비전 비기"
 		br_gear.add_theme_color_override("font_color", SODIUM); br_go.disabled = false; return
 	if sel == Store.ST_TOY:   # (first: the toy room's nine toy guns are not the layout, and its spray can is no gun of Weapons.LIST)
 		var k := ToyMatch.picked()
@@ -1291,7 +1295,12 @@ func _realm_buttons(modes := true) -> void:
 			b.set_meta("pick", it[0]); f.add_child(b)
 	if modes:
 		row.call("작전", Realm.MODES.map(func(k): return [k, Realm.NAMES[k]]), cur, func(k: String) -> void: _pick_setting("realmMode", k))
-		if cur == "solo": return
+		if cur == "solo":   # (the swap mode: no people to pick, you are all four; the bomb you carry)
+			box.add_child(lbl("교대 모드 · 엘프로 시작해 Tab(또는 1~4)으로 엘프·드워프·오크·악마를 그 자리에서 바꿉니다 · 네 종족이 체력 1000을 함께 쓰고, 어느 종족으로든 쓰러지면 끝", f_body, 12, INK, true))
+			var bomb := Realm.picked_bomb()
+			row.call("연금술 폭탄", Races.BOMBS.map(func(b): return [b, Races.BOMB[b].name]), bomb, func(b: String) -> void: _pick_setting("realmBomb", b))
+			box.add_child(lbl(str(Races.BOMB[bomb].text), f_body, 12, INK, true))
+			return
 	_realm_rows(box, row)
 
 ## your people (its weapon, passive, Shift and ultimate told) and your bomb; 6-A's difficulty
@@ -1447,7 +1456,7 @@ func _build_pause() -> void:
 func render_pause() -> void:
 	clear(pa_body); pa_body.add_child(lbl("일시정지", f_title, 48, INK))
 	if pa_note_text != "": pa_body.add_child(lbl(pa_note_text, f_body, 13, SODIUM, true))
-	pa_body.add_child(lbl((game.tm.summary() + " · 처치 %d" % game.kills if game.tm != null else (game.rm.mode.pause_line() + " · 처치 %d" % game.kills if game.rm != null else "처치 %d / %d" % [game.kills, game.goal])) + " · 가방 %s" % Store.won(Store.save.money), f_mono, 13, INK, true))
+	pa_body.add_child(lbl((game.tm.summary() + " · 처치 %d" % game.kills if game.tm != null else (game.rm.mode.pause_line() + " · 처치 %d" % game.kills if game.team_rm() != null else ((game.rm.mode.pause_line() + " · ") if game.swapping() else "") + "처치 %d / %d" % [game.kills, game.goal])) + " · 가방 %s" % Store.won(Store.save.money), f_mono, 13, INK, true))
 	if not guns.none: _gun_order(pa_body, render_pause)
 	_settings_rows(pa_body, false)
 var pa_note_text := ""
@@ -1470,11 +1479,11 @@ func _build_over() -> void:
 func show_result(kind: String) -> void:
 	var clear_ := kind == "clear"; var st: Dictionary = game.stats; var tag: String = Store.STAGE_TAG[game.stage]
 	(ov.stamp as Label).text = "임무 완료" if clear_ else ("감염" if kind == "zombie" else ("중독" if kind == "poison" else ("출혈" if kind == "bleed" else ("레이저" if kind == "laser" else "작전 실패")))); (ov.stamp as Label).add_theme_color_override("font_color", VITAL if clear_ else ALARM)
-	var md = game.tm.mode if game.tm != null else (game.rm.mode if game.rm != null else null)
+	var md = game.tm.mode if game.tm != null else (game.rm.mode if game.team_rm() != null else null)   # (6-1's swap mode: the stage's own sheet)
 	if md != null:   # a team match (stage 5's modes, stage 6's battles): its own stamp and title
 		(ov.stamp as Label).text = "임무 완료" if clear_ else md.lose_stamp
 	(ov.title as Label).text = (md.win_title() if clear_ else md.lose_title) if md != null else "스테이지 %s 클리어" % tag if clear_ else ("좀비가 되었습니다" if kind == "zombie" else ("독이 퍼져 쓰러졌습니다" if kind == "poison" else ("고릴라에게 짓눌렸습니다" if kind == "slam" else ("피를 너무 많이 흘렸습니다" if kind == "bleed" else ("보스 드론의 레이저에 맞았습니다" if kind == "laser" else "스테이지 %s · 쓰러짐" % tag)))))
-	(ov.kills as Label).text = ("%d · %d 대 %d" % [st.kills, game.tm.score.us, game.tm.score.them]) if game.tm != null else ("%d · %d 대 %d" % [st.kills, game.rm.score("us"), game.rm.score("them")]) if game.rm != null else "%d%s / %d" % [st.kills, " + 길들임 %d" % game.calm if game.calm > 0 else "", game.goal]; (ov.earn as Label).text = Store.won(st.earned); (ov.hs as Label).text = str(st.heads)
+	(ov.kills as Label).text = ("%d · %d 대 %d" % [st.kills, game.tm.score.us, game.tm.score.them]) if game.tm != null else ("%d · %d 대 %d" % [st.kills, game.rm.score("us"), game.rm.score("them")]) if game.team_rm() != null else "%d%s / %d" % [st.kills, " + 길들임 %d" % game.calm if game.calm > 0 else "", game.goal]; (ov.earn as Label).text = Store.won(st.earned); (ov.hs as Label).text = str(st.heads)
 	if game.rm != null and game.rm.mode is ModeRaid:   # (6-A: the party's demons felled, its falls, the rank)
 		var rd: ModeRaid = game.rm.mode
 		(ov.kills as Label).text = "파티 %d · 쓰러짐 %d%s" % [rd.score("us"), rd.deaths, (" · 등급 " + rd.rank) if rd.rank != "" else ""]

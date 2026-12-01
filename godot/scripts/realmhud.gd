@@ -136,6 +136,8 @@ func _top(ci, s: Vector2, c: Vector2, rm: Realm) -> void:
 			ci.draw_line(Vector2(bx + bw * float(H.mark) / 100.0, by - 1), Vector2(bx + bw * float(H.mark) / 100.0, by + 10), Color(1, 1, 1, 0.6), 1.0)
 			h._t(ci, fm, "%d%%" % int(float(H[team])), bx + bw + 6, by - 3, 11, Hud.INK, "left", false)
 			for k in 2: ci.draw_circle(Vector2(x0 + w - 22.0 + k * 11.0, by + 4.5), 3.5, col if int(H.wins[team]) > k else Color(1, 1, 1, 0.16))
+	elif H.has("swap"):   # 6-1's swap mode: the Archmage's bar once he is awake (or the stage's name), the elves left, your four peoples
+		_swap(ci, s, c, rm, H, x0, y0, w, hh); return
 	elif H.has("party"):   # 6-A: the lord's bar (his shield over it, his phases as pips) or the section's count; the party beside
 		_raid(ci, s, c, rm, H, x0, y0, w, hh); return
 	elif H.has("halls"):   # 6-2: the four landmarks, each its people's initial and what it has left (yours edged blue, one just struck edged white); a broken one crossed out
@@ -331,6 +333,38 @@ func _raid(ci, s: Vector2, c: Vector2, rm: Realm, H: Dictionary, x0: float, y0: 
 		var e := float(H.eclipse); var t: float = h.m.time; var a := 0.7 + 0.3 * sin(t * 10.0)
 		h._t(ci, ft, "종말의 일식 %.1f" % maxf(0.0, e), c.x, y0 + hh + 12, 26, Color(1.0, 0.3, 0.2, a), "center")
 		ci.draw_rect(Rect2(c.x - 140, y0 + hh + 48, 280, 6), Color(1, 1, 1, 0.12)); ci.draw_rect(Rect2(c.x - 140, y0 + hh + 48, 280.0 * clampf(e / float(H.get("eclipse_max", Fiends.BAAL.eclipse_t)), 0.0, 1.0), 6), RED)
+
+## 6-1's swap mode's top: the Archmage's bar once he is awake (or the stage's name), the elves left under it; your four
+## peoples to its left, numbered for their keys, the one you are now lit and edged white (the health they share under it,
+## the swap's wait over the others); the clock to its right
+func _swap(ci, s: Vector2, c: Vector2, _rm: Realm, H: Dictionary, x0: float, y0: float, w: float, hh: float) -> void:
+	var fm: Font = h.m.f_mono; var fb: Font = h.m.f_bold; var ft: Font = h.m.f_title
+	var B: Dictionary = H.get("boss", {})
+	if not B.is_empty():
+		h._t(ci, fb, "보스 · " + str(B.name), x0 + 12, y0 + 16, 13, Hud.INK, "left", false)
+		var bx := x0 + 12.0; var bw := w - 24.0
+		ci.draw_rect(Rect2(bx, y0 + 36, bw, 11), Color(1, 1, 1, 0.1)); ci.draw_rect(Rect2(bx, y0 + 36, bw * float(B.q), 11), RED)
+		ci.draw_rect(Rect2(bx, y0 + 36, bw, 11), Hud.LINE, false, 1.0)
+		h._t(ci, fm, "%d%%" % ceili(float(B.q) * 100.0), bx + bw - 4, y0 + 35, 10, Hud.INK, "right", false)
+	else:
+		h._t(ci, ft, "은빛 경계림 · 교대 모드", c.x, y0 + 20, 18, Hud.INK, "center")
+	h._t(ci, fm, str(H.get("sub", "")), c.x, y0 + hh - 17, 11, Hud.SODIUM, "center", false)
+	var ps: Array = H.party
+	for k in ps.size():
+		var q: Dictionary = ps[k]; var bx := x0 - 8.0 - (ps.size() - k) * 30.0
+		if bx < 4.0: continue
+		var col := Color(str(Races.R[q.race].col)); var r := Rect2(bx, y0, 26, 26); var on: bool = q.me
+		ci.draw_rect(r, Color(col, 0.85 if on else 0.3)); ci.draw_rect(r, Color.WHITE if on else Color(col, 0.7), false, 2.0 if on else 1.0)
+		h._t(ci, fb, str(INITIAL[q.race]), bx + 13, y0 + 4, 13, Hud.NIGHT if on else Hud.INK, "center", false)
+		h._t(ci, fm, str(k + 1), bx + 2, y0 - 1, 9, Hud.NIGHT if on else Hud.STEEL, "left", false)
+		if on: ci.draw_rect(Rect2(bx, y0 + 28, 26.0 * float(q.q), 4), Hud.VITAL)
+		elif float(q.wait) > 0.0: h._t(ci, fm, "%.1f" % float(q.wait), bx + 13, y0 + 28, 10, Hud.STEEL, "center", false)
+		if on and bool(q.ult): ci.draw_circle(Vector2(bx + 22, y0 + 4), 2.8, GOLD)
+	var rx := x0 + w + 8.0
+	if rx + 64.0 < s.x:
+		h._panel(ci, Rect2(rx, y0, 64, 40)); h._t(ci, fm, "교대", rx + 32, y0 + 3, 10, Hud.STEEL, "center", false)
+		h._t(ci, fb, "Tab", rx + 32, y0 + 16, 14, Hud.INK, "center", false)
+		h._t(ci, fm, Store.fmt_time(float(H.clock)), rx + 32, y0 + 44, 11, Hud.STEEL, "center", false)
 
 ## a line under the crosshair: what the match wants of you now
 func prompt(rm: Realm, f: Realm.Fighter, touch: bool) -> String:

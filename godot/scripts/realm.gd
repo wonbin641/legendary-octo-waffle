@@ -8,7 +8,7 @@ extends RefCounted
 ## wood; RealmLook is what is seen of it all; the mode (ModeSanctum, ModeSiege) is the rules of the match.
 
 const MODES := ["solo", "sanctum", "siege"]
-const NAMES := {"solo": "은빛 경계림 돌파", "sanctum": "성소 각인전", "siege": "비전 핵 공성전", "plain": "네 깃발 평원", "raid": "타락한 마탑 토벌전"}
+const NAMES := {"solo": "교대 모드", "sanctum": "성소 각인전", "siege": "비전 핵 공성전", "plain": "네 깃발 평원", "raid": "타락한 마탑 토벌전"}
 const SIDE := 5
 const SPAWN_SAFE := 2.0            # ours: nothing hurts someone this long after he is back
 const SPAWN_HASTE := 1.25          # ours: the base circle's speed for the first four seconds (the papers give the seconds)
@@ -34,6 +34,7 @@ class Fighter extends RefCounted:
 	var dash_t := 0.0; var dash_v := Vector3.ZERO; var dash_kind := ""; var dash_hit := {}; var dash_from := Vector3.ZERO; var leaping := false
 	var dag_t := 0.0; var parry_t := 0.0; var parry_cd := 0.0
 	var bombs := 1; var bomb_t := 0.0; var bomb_kinds: Array = ["oil"]; var bomb_i := 0
+	var atk := 0; var atk_hits := 0; var atk_last := 0   # attacks made (a bolt, a blast, a swing, an ember, a beam held...), how many struck someone, the last that did
 	# what is on him
 	var stacks := 0; var stack_t := 0.0
 	var burn := 0.0; var burn_t := 0.0; var burn_by: Fighter = null; var burn_src := ""; var burn_acc := 0.0
@@ -82,12 +83,12 @@ var log_on := false; var log: Array = []   # the checks read what happened: [wha
 static func create(k: String, caldera := false) -> Realm:
 	var rm := Realm.new(); rm.key = k
 	if caldera: rm.mode = ModeSiegeCaldera.new() if k == "siege" else (ModePlainCaldera.new() if k == "plain" else ModeSanctumCaldera.new())   # (6-B: the same rules on the caldera)
-	else: rm.mode = ModeSiege.new() if k == "siege" else (ModePlain.new() if k == "plain" else (ModeRaid.new() if k == "raid" else ModeSanctum.new()))
+	else: rm.mode = ModeSiege.new() if k == "siege" else (ModePlain.new() if k == "plain" else (ModeRaid.new() if k == "raid" else (ModeSwap.new() if k == "solo" else ModeSanctum.new())))   # (solo: 6-1's swap mode since 1.30.0)
 	rm.mode.rm = rm; rm.mode.key = k
 	rm.kit = RealmKit.new(); rm.kit.rm = rm; rm.ai = RealmAI.new(); rm.ai.rm = rm; rm.look = RealmLook.new(); rm.look.rm = rm
 	return rm
 
-## the mode stage 6-1 is set to play (solo: the elves' wood on your own, as it was)
+## the mode stage 6-1 is set to play (solo: the elves' wood on your own, as the four peoples in turn since 1.30.0: ModeSwap)
 static func picked() -> String:
 	var k := str(Store.settings.get("realmMode", "solo"))
 	return k if MODES.has(k) else "solo"
@@ -119,7 +120,7 @@ func setup() -> void:
 	if player != null: player.realm = true
 	mode.build()
 	ai.build_graph()
-	add("us", picked_race(), true)
+	add("us", mode.first_race(), true)
 	if mode.lineup():
 		for r: String in Races.ORDER: add("us", r)
 		for r: String in Races.ORDER: add("them", r)
@@ -198,6 +199,10 @@ func faces(f: Fighter, at: Vector3) -> bool:
 ## fog (it came through fog or frost), from (where it came from), src (what did it)
 func hurt(v: Fighter, dmg: float, elem: String, by: Fighter, o := {}) -> float:
 	if v == null or not v.alive or dmg <= 0.0 or (game != null and bool(game.ended)) or not mode.fighting(): return 0.0
+	if v.brain.has("proxy"):   # (6-1's swap mode: the blow is on the elf it shadows)
+		var pd := mode.proxy_hurt(v, dmg, elem, by, o)
+		if pd > 0.0 and by != null and int(o.get("atk", 0)) > 0 and int(o.atk) != by.atk_last: by.atk_last = int(o.atk); by.atk_hits += 1   # (an attack that struck: the result sheet's aim)
+		return pd
 	if by != null and by.team == v.team and by != v: return 0.0
 	if v.inv > 0.0: return 0.0
 	if v.me and Store.settings.dev and Store.settings.god: return 0.0
@@ -523,7 +528,7 @@ func _state(f: Fighter, dt: float) -> void:
 ## the wood's circles, for everyone: the moonwell mends, the portals carry, the wind path hastens
 func _circles(dt: float) -> void:
 	if altar != null: CalderaField.turn(altar, self, dt); return
-	if wood == null: return
+	if wood == null or not mode.circles(): return
 	var up := resonant != ""
 	for f: Fighter in all:
 		if not f.alive: continue

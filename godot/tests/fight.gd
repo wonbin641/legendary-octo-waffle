@@ -31,10 +31,10 @@ func check(name: String, ok: bool, info = "") -> void:
 	if not ok: fails += 1
 
 # the pieces, each played in a game of its own: a fight in each stage (9: stage 5, the toy room, in its first mode; 10:
-# stage 6-1, the elves' Silverwood), 6-1's two team battles, 6-B's three on the caldera (its summon battle twice), 6-2 twice,
-# 6-A's raid and its keys, 6-1's battle keys, the toy flamethrower, falling
+# stage 6-1, the elves' Silverwood, in its swap mode), 6-1's two team battles, 6-B's three on the caldera (its summon battle
+# twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, 6-1's swap keys, the toy flamethrower, falling
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16",
-	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "flame", "death"]
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "swapkeys", "flame", "death"]
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
 # each in a game of its own (1.11.0), most fights pass on all ten (1-2: 7, stage 2: 8, 3-1: 9, 6-2's dwarf: 8), the toy
@@ -65,6 +65,7 @@ func _ready() -> void:
 		"raid": _raid(w[1], float(w[2]))
 		"raidkeys": _raid_keys()
 		"keys": _realm_keys()
+		"swapkeys": _swap_keys()
 		"flame": _toy_flame()
 		"death": _death_stops()
 		_: check("a piece called " + one, false)
@@ -320,6 +321,27 @@ func _raid_keys() -> void:
 	main.player.pos = DemonRoad.CHECK[1]; main.tick(DT); _tap(KEY_B); var refused: bool = main.state == "playing"
 	check("6-A's keys through the game's own input: Tab puts you into the next of the party, 4 and 1 into those; B opens the rune altar beside the camp's (and shuts it), and not out on the road",
 		tab and four and one and opened and shut and refused, [tab, four, one, opened, shut, refused])
+	main.command("menu")
+
+## 6-1's swap mode (1.30.0) through the game's own keys: Tab the next of the four peoples where you stand, 1 to 4 that one
+## (not within a second of the last), the one health through it all; B opens no rune altar there
+func _swap_keys() -> void:
+	Store.settings.realmMode = "solo"
+	main.command("start 10"); var rm = main.game.rm; var me = rm.me
+	main.tick(DT)
+	var start: bool = rm.mode is ModeSwap and me.race == "elf" and main.player.hp == ModeSwap.HP
+	me.hp = 640.0; main.tick(DT)
+	_tap(KEY_TAB); main.tick(DT); var tab: bool = me.race == "dwarf" and main.player.hp == 640.0 and absf(main.player.eye - float(Races.R.dwarf.eye)) < 1e-6
+	_tap(KEY_3); main.tick(DT); var soon: bool = me.race == "dwarf"   # (within the second: not yet)
+	for i in 32: main.tick(DT)
+	_tap(KEY_3); main.tick(DT); var three: bool = me.race == "orc" and main.player.hp == 640.0
+	for i in 32: main.tick(DT)
+	_tap(KEY_4); main.tick(DT); var four: bool = me.race == "demon"
+	for i in 32: main.tick(DT)
+	_tap(KEY_1); main.tick(DT); var one: bool = me.race == "elf" and main.player.hp == 640.0
+	_tap(KEY_B); var no_altar: bool = main.state == "playing" and main.ui.cur != "altar"
+	check("6-1's swap mode through the game's own input: Tab makes you the next people (the dwarf), 3 the orc (not within a second of the last), 4 the demon, 1 the elf again, the one health (640 here) all through; B opens no rune altar",
+		start and tab and soon and three and four and one and no_altar, [start, tab, soon, three, four, one, no_altar, me.race])
 	main.command("menu")
 
 ## the battle's own keys through the game's input: B opens the rune altar in the preparation (and closes it); then the

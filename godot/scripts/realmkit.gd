@@ -212,17 +212,17 @@ func _xbow(f: Realm.Fighter, I: Dictionary, dt: float) -> void:
 		return
 	if f.charge > 0.0:   # let go: the heavy shot, if it was drawn full
 		if f.charged:
-			f.ammo -= 1; f.fire_t += 1.0 / float(W.rate); f.fired_t = 0.0
+			f.ammo -= 1; f.fire_t += 1.0 / float(W.rate); f.fired_t = 0.0; f.atk += 1
 			var prism := f.rune("elf_prism")
-			shoot({"kind": "big", "pos": muzzle(f), "vel": f.aim * float(W.big_speed), "life": 1.6, "team": f.team, "by": f, "r": 0.1, "dmg": float(W.big) * (float(Races.RUNE.rapid_big) if f.rune("elf_rapid") else 1.0),
+			shoot({"kind": "big", "atk": f.atk, "pos": muzzle(f), "vel": f.aim * float(W.big_speed), "life": 1.6, "team": f.team, "by": f, "r": 0.1, "dmg": float(W.big) * (float(Races.RUNE.rapid_big) if f.rune("elf_rapid") else 1.0),
 				"head": _xbow_head(f), "elem": "arcane", "pierce": true, "bounces": int(W.bounces) + (1 if prism else 0), "split": prism, "skin": RaidLoot.skin_of("elf") != "" and mine(f)})
 			_say(f, "rm_xbow_big"); rm.look.fired(f, "big")
 		f.charge = 0.0; f.charged = false
 		return
 	if I.get("fire", false) and f.fire_t <= 0.0:
-		f.ammo -= 1; f.fire_t += 1.0 / (float(W.rate) * (float(Races.RUNE.rapid_rate) if f.rune("elf_rapid") else 1.0)); f.fired_t = 0.0
+		f.ammo -= 1; f.fire_t += 1.0 / (float(W.rate) * (float(Races.RUNE.rapid_rate) if f.rune("elf_rapid") else 1.0)); f.fired_t = 0.0; f.atk += 1
 		var d := cone(f.aim, float(W.air_spread) if (not f.grounded and f.steady_t <= 0.0) else 0.0)
-		shoot({"kind": "arrow", "pos": muzzle(f), "vel": d * float(W.speed), "life": float(W.life), "team": f.team, "by": f, "r": 0.08, "dmg": float(W.dmg), "head": _xbow_head(f), "elem": "arcane"})
+		shoot({"kind": "arrow", "atk": f.atk, "pos": muzzle(f), "vel": d * float(W.speed), "life": float(W.life), "team": f.team, "by": f, "r": 0.08, "dmg": float(W.dmg), "head": _xbow_head(f), "elem": "arcane"})
 		_say(f, "rm_xbow", 0.8); rm.look.fired(f, "arrow")
 
 ## the crossbow's head multiplier: 2.0, and 2.5 loosed in the air by an elf with the abyss wings' relic
@@ -255,14 +255,14 @@ func _cannon(f: Realm.Fighter, I: Dictionary, dt: float) -> void:
 		f.reload_t = float(W.reload); f.vent_done = false; _say(f, "rm_cannon_reload", 0.8); rm.look.reload(f)
 	elif I.get("fire", false) and f.fire_t <= 0.0: blast(f)
 	if I.get("alt", false) and f.alt_cd <= 0.0:
-		f.alt_cd = float(W.gren_cd); f.fired_t = 0.0
-		shoot({"kind": "gren", "pos": muzzle(f) + f.aim * 0.3, "vel": (f.aim + Vector3(0, 0.1, 0)).normalized() * float(W.gren_speed), "g": 12.0, "life": 3.0, "team": f.team, "by": f, "r": 0.14, "dmg": float(W.gren), "elem": "alchemy"})
+		f.alt_cd = float(W.gren_cd); f.fired_t = 0.0; f.atk += 1
+		shoot({"kind": "gren", "atk": f.atk, "pos": muzzle(f) + f.aim * 0.3, "vel": (f.aim + Vector3(0, 0.1, 0)).normalized() * float(W.gren_speed), "g": 12.0, "life": 3.0, "team": f.team, "by": f, "r": 0.14, "dmg": float(W.gren), "elem": "alchemy"})
 		_say(f, "rm_gren"); rm.look.fired(f, "gren")
 
 ## the cannon's blast: ten shards, each its own way in a cone; what each meets is hurt less the farther off
 func blast(f: Realm.Fighter) -> Dictionary:
 	var W: Dictionary = Races.CANNON; var o := muzzle(f); var got := {}; var obj := {}; var ends: Array = []
-	f.ammo -= 1; f.fire_t += 1.0 / float(W.rate); f.fired_t = 0.0
+	f.ammo -= 1; f.fire_t += 1.0 / float(W.rate); f.fired_t = 0.0; f.atk += 1
 	for i in int(W.pellets):
 		var d := cone(f.aim, float(W.spread)); var far := float(W.far); var wb = null
 		if Phys.raycast_static(o, d, far): far = Phys.rh_t; wb = Phys.rh_box
@@ -286,7 +286,7 @@ func blast(f: Realm.Fighter) -> Dictionary:
 	var wave := f.rune("dw_wave"); var all_close := false
 	for v: Realm.Fighter in got:
 		var q: Array = got[v]
-		rm.hurt(v, float(q[0]), "physical", f, {"ranged": true, "src": "cannon", "from": o})
+		rm.hurt(v, float(q[0]), "physical", f, {"ranged": true, "src": "cannon", "from": o, "atk": f.atk})
 		if float(q[2]) < 7.0:
 			v.delay_t = maxf(v.delay_t, 0.3)   # (a blast close by: a bomb's setting or unsetting loses a moment)
 			if int(q[1]) >= int(W.pellets): all_close = true
@@ -325,12 +325,12 @@ func _sword(f: Realm.Fighter, I: Dictionary, dt: float) -> void:
 		var len := float(W.step)
 		if f.ult_t > 0.0: len /= float(Races.ULT.orc.haste)
 		if f.quick: len *= float(Races.SKILL.orc.quick); f.quick = false
-		f.swing_len = len; f.swing_t = len; f.swing_hit = false
+		f.swing_len = len; f.swing_t = len; f.swing_hit = false; f.atk += 1
 		_say(f, "rm_swing_big" if f.combo == 2 else "rm_swing", 0.9); rm.look.swing(f, "sword", f.combo)
 	elif I.get("alt", false) and f.alt_cd <= 0.0 and f.dash_t <= 0.0:
-		f.alt_cd = float(W.axe_cd); f.fired_t = 0.0
+		f.alt_cd = float(W.axe_cd); f.fired_t = 0.0; f.atk += 1
 		var chain := f.rune("rl_chain")   # (Karnok's axe: through three, and all of them hauled to the orc)
-		shoot({"kind": "axe", "pos": muzzle(f) + f.aim * 0.4, "vel": f.aim * float(W.axe_speed), "life": float(W.axe_range) / float(W.axe_speed), "team": f.team, "by": f, "r": 0.25, "dmg": float(W.axe), "elem": "physical",
+		shoot({"kind": "axe", "atk": f.atk, "pos": muzzle(f) + f.aim * 0.4, "vel": f.aim * float(W.axe_speed), "life": float(W.axe_range) / float(W.axe_speed), "team": f.team, "by": f, "r": 0.25, "dmg": float(W.axe), "elem": "physical",
 			"pierce": chain, "chain": chain, "chain_left": int(RaidLoot.RELIC.chain_n) if chain else 0, "chained": 0})
 		_say(f, "rm_axe"); rm.look.swing(f, "axe", 0)
 
@@ -338,7 +338,7 @@ func sword_lands(f: Realm.Fighter) -> int:
 	var W: Dictionary = Races.SWORD; var i := f.combo; var got := arc(f, float(W.reach), float(W.arc)); var n := 0
 	var stop := float(W.stop_ms[i]) / 1000.0
 	for v: Realm.Fighter in got:
-		if rm.hurt(v, float(W.dmg[i]), "physical", f, {"melee": true, "src": "sword%d" % (i + 1)}) > 0.0:
+		if rm.hurt(v, float(W.dmg[i]), "physical", f, {"melee": true, "src": "sword%d" % (i + 1), "atk": f.atk}) > 0.0:
 			n += 1; v.stun_t = maxf(v.stun_t, stop)
 			if i == 2: v.delay_t = maxf(v.delay_t, 0.3)
 	for th: Dictionary in arc_things(f, float(W.reach), float(W.arc)): hurt_thing(th, float(W.dmg[i]), "physical", f); n += 1
@@ -350,7 +350,7 @@ func sword_lands(f: Realm.Fighter) -> int:
 	if i == 2 or f.ult_t > 0.0:
 		var giant := f.rune("orc_giant"); var far := float(Races.RUNE.giant_range) if giant else float(W.wave_range)
 		var d := f.aim
-		shoot({"kind": "wave", "pos": f.eye_at() - Vector3(0, 0.35, 0) + d * 0.9, "vel": d * float(W.wave_speed), "life": far / float(W.wave_speed), "team": f.team, "by": f, "r": float(W.wave_r), "dmg": float(W.wave), "elem": "physical", "pierce": true, "giant": giant, "skin": magma})
+		shoot({"kind": "wave", "atk": f.atk, "pos": f.eye_at() - Vector3(0, 0.35, 0) + d * 0.9, "vel": d * float(W.wave_speed), "life": far / float(W.wave_speed), "team": f.team, "by": f, "r": float(W.wave_r), "dmg": float(W.wave), "elem": "physical", "pierce": true, "giant": giant, "skin": magma})
 		if f.me: rm.flash["wave"] = 0.18
 	rm.note(["swing", f.id, i, n])
 	return n
@@ -372,12 +372,14 @@ func _staff(f: Realm.Fighter, I: Dictionary, dt: float) -> void:
 		f.seal_t -= dt; f.beam_on = false
 		if f.seal_t <= 0.0: f.heat = float(W.seal_to)
 		return
+	var was_beam := f.beam_on
 	f.beam_on = bool(I.get("alt", false)) and f.hp > float(W.beam_floor)
+	if f.beam_on and not was_beam: f.atk += 1
 	if f.beam_on: _beam(f, dt)
 	elif I.get("fire", false) and f.fire_t <= 0.0:
 		var hot := rm.critical(f); var burst := f.rune("dm_burst"); var over := f.relic_t > 0.0
-		f.fire_t += 1.0 / float(W.rate); f.idle_t = 0.0; f.fired_t = 0.0
-		shoot({"kind": "ember", "pos": muzzle(f), "vel": cone(f.aim, 0.012) * float(W.speed), "life": float(W.life), "team": f.team, "by": f, "r": 0.1, "dmg": float(W.dmg) * (float(RaidLoot.RELIC.eclipse_mul) if over else 1.0), "head": float(W.head), "elem": "fire", "hot": hot, "burst": hot and burst,
+		f.fire_t += 1.0 / float(W.rate); f.idle_t = 0.0; f.fired_t = 0.0; f.atk += 1
+		shoot({"kind": "ember", "atk": f.atk, "pos": muzzle(f), "vel": cone(f.aim, 0.012) * float(W.speed), "life": float(W.life), "team": f.team, "by": f, "r": 0.1, "dmg": float(W.dmg) * (float(RaidLoot.RELIC.eclipse_mul) if over else 1.0), "head": float(W.head), "elem": "fire", "hot": hot, "burst": hot and burst,
 			"pierce": over, "over": over})
 		Snd.toy("rm_ember_hot" if hot else "rm_ember", 0.7, null if f.me else f.eye_at(), 0.85 + 0.45 * minf(1.0, f.heat / float(W.crit)))   # (its pitch climbs with the heat)
 		rm.look.fired(f, "ember")
@@ -405,7 +407,7 @@ func _beam(f: Realm.Fighter, dt: float) -> void:
 	if f.beam_acc >= 0.1:
 		var n := f.beam_acc; f.beam_acc = 0.0
 		if rm.altar != null and who == null and what == null: rm.altar.hit_at(f.beam_end, f)
-		if who != null: rm.hurt(who, float(W.beam) * n, "fire", f, {"ranged": true, "dot": true, "src": "beam", "from": o})
+		if who != null: rm.hurt(who, float(W.beam) * n, "fire", f, {"ranged": true, "dot": true, "src": "beam", "from": o, "atk": f.atk})
 		elif what != null: hurt_thing(what, float(W.beam) * n, "fire", f)
 		if fmod(rm.clock, 0.45) < 0.1: _say(f, "rm_drain", 0.6)
 
@@ -748,8 +750,8 @@ func _strike(s: Dictionary, who: Realm.Fighter, what, at: Vector3, d: Vector3) -
 	match s.kind:
 		"flask": flask_burst(s, at); return
 		"gren":
-			rm.hurt(who, float(s.dmg), "alchemy", by, {"ranged": true, "at": at, "from": s.from, "src": "gren"}); gren_burst(s, at, null); return
-	var o := {"ranged": true, "at": at, "from": s.from, "src": str(s.kind), "fog": s.get("fog", false)}
+			rm.hurt(who, float(s.dmg), "alchemy", by, {"ranged": true, "at": at, "from": s.from, "src": "gren", "atk": int(s.get("atk", 0))}); gren_burst(s, at, null); return
+	var o := {"ranged": true, "at": at, "from": s.from, "src": str(s.kind), "fog": s.get("fog", false), "atk": int(s.get("atk", 0))}
 	if s.has("head") and at.y > who.pos.y + who.H - who.head: o.head = float(s.head)
 	if s.get("giant", false): who.shield = 0.0   # (the giant's wave breaks a shield before it bites)
 	if s.get("turned", false):   # (6-A: a demon's missile turned back: so much whatever, and a lord's shield the less)
@@ -809,7 +811,7 @@ func _splash(s: Dictionary, at: Vector3) -> void:
 ## the dwarf's grenade goes off: everyone by it, and what it leaves on the ground (oil; frost by the rune)
 func gren_burst(s: Dictionary, at: Vector3, _who) -> void:
 	var W: Dictionary = Races.CANNON; var by: Realm.Fighter = s.by
-	boom(at, float(W.gren_r), float(W.gren_boom), "alchemy", by, {"blast": true, "src": "gren_boom"})
+	boom(at, float(W.gren_r), float(W.gren_boom), "alchemy", by, {"blast": true, "src": "gren_boom", "atk": int(s.get("atk", 0))})
 	Snd.play("rm_gren_boom", 1.0, at); rm.look.burst(at, float(W.gren_r), "alchemy")
 	if by.rune("dw_frost"):
 		lay("frost", at, by, float(Races.FROST.r), float(Races.RUNE.frost_t)); Snd.play("rm_frost", 0.9, at)
