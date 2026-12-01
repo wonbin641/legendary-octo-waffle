@@ -25,6 +25,7 @@ var ghost_wait := 0.0
 var wind_k := 0.0; var wind: Array = []
 var _tex := {}
 var toy := ToyHud.new()   # stage 5's own screen: the same things as a child's desk would show them (scripts/toyhud.gd)
+var heat_a := 0.0         # the machine gun's heat bar, shown (0 to 1): see heat_bar
 var realm := RealmHud.new()   # stage 6's team battles: their own screen (scripts/realmhud.gd)
 
 func _init() -> void:
@@ -67,6 +68,9 @@ func update(dt: float) -> void:
 		if feed[i][2] > 2.85: feed.remove_at(i)
 	if banner_t > 0.0: banner_t -= dt
 	banner_a = move_toward(banner_a, 1.0 if banner_t > 0.35 else 0.0, dt / 0.35)
+	var hg: Guns = m.guns if m != null else null   # the heat bar: up at once while the machine gun is warm in your hands, gone in half a second once cold
+	var hw := 1.0 if (hg != null and not hg.none and hg.cur == "lmg" and (float(hg.wstate.lmg.heat) > 0.0 or hg.wstate.lmg.hot)) else 0.0
+	heat_a = move_toward(heat_a, hw, dt / (0.1 if hw > heat_a else 0.5))
 	if hint_t > 0.0: hint_t -= dt
 	# the red behind health: it waits a quarter second, then slides down to the health in 0.6 s
 	var f: float = clampf(m.player.hp / m.player.max_hp, 0.0, 1.0)
@@ -185,6 +189,7 @@ func draw(ci) -> void:
 		_t(ci, f_title, "%.1f" % maxf(0.0, T), c.x, s.y * 0.30, bfs, Color("9be88f"), "center"); _t(ci, f_mono, msg, c.x, s.y * 0.30 + bfs * 1.1, 13, Color("d9f5d2"), "center")
 	if g.burn_t > 0.0:   # (6-B) what burns on you, and how long it has left
 		_t(ci, f_bold, "화상 %.1f초 · 냉각 수조를 지나면 꺼집니다" % g.burn_t, c.x, c.y + 78, 13, Color("ffb070"), "center")
+	if g.rm == null: heat_bar(ci, s, touch, guns, t)   # (the machine gun's heat: the toy room's rubber-band gatling's too)
 	if toy_on:   # the toy room: the clock and the boards, the tape, the paper map, the battery, the tray are ToyHud's own controls
 		if toy.nodes.is_empty(): toy.draw_all(ci, s, touch)   # (...or, with no HUD to hold them, drawn here in one go)
 		return
@@ -224,6 +229,61 @@ func draw(ci) -> void:
 			var txt := "%d %s" % [i + 1, (Toys.NAMES[id] if g.stage == Store.ST_TOY else Custom.weapon(id).short)]; var tw := _w(f_mono, txt, 11) + 14.0; x -= tw
 			var on: bool = id == (guns.pending if guns.pending != null else guns.cur)
 			_panel(ci, Rect2(x, sy, tw, 18), SODIUM if on else PANEL, SODIUM if on else LINE); _t(ci, f_mono, txt, x + 7, sy + 1, 11, NIGHT if on else STEEL, "left", false); x -= 4.0
+
+## the machine gun's heat (1.34.0, the owner's): at the bottom middle, a third of the screen wide, while it is warm in your hands.
+## Its bright part how hot it is (to Guns.HEAT_MAX, 120°C), the rest of it faint; its colour yellow when cool, orange as it heats,
+## at 120 a bright red; the degrees at its right end. Jammed, it is that bright red, pulsing, and runs down with the seconds the jam
+## has left, which show over it
+const HEAT_COLS := [[0.0, Color("ffd21f")], [0.45, Color("ffa01a")], [0.8, Color("ff5a12")], [1.0, Color("ff1006")]]
+static func heat_color(k: float) -> Color:
+	k = clampf(k, 0.0, 1.0)
+	for i in range(1, HEAT_COLS.size()):
+		var a: Array = HEAT_COLS[i - 1]; var b: Array = HEAT_COLS[i]
+		if k <= float(b[0]): return (a[1] as Color).lerp(b[1] as Color, (k - float(a[0])) / (float(b[0]) - float(a[0])))
+	return HEAT_COLS[HEAT_COLS.size() - 1][1]
+static func heat_rect(s: Vector2, touch: bool) -> Rect2:
+	var w := s.x / 3.0; var h := clampf(s.y * 0.016, 8.0, 13.0); var bottom := 12.0 if touch else 18.0
+	return Rect2((s.x - w) / 2.0, s.y - bottom - h - 4.0, w, h)
+## where it goes: heat_rect, lifted clear of whatever else lies there (avoid: rectangles), its words with it (the degrees at its
+## right end, the jam's seconds over it)
+static func heat_place(s: Vector2, touch: bool, avoid: Array) -> Rect2:
+	var r := heat_rect(s, touch)
+	for n in 8:
+		var foot := Rect2(r.position.x, r.position.y - 26.0, r.size.x + 52.0, r.size.y + 26.0); var top := INF
+		for q: Rect2 in avoid:
+			if q.size.x > 0.0 and q.grow(4.0).intersects(foot): top = minf(top, q.position.y)
+		if top == INF: break
+		r.position.y = top - 8.0 - r.size.y
+	return r
+## what else lies low in the middle now: the chips of what you carry under your health (a long row of them reaches it), the toy
+## room's battery and tray, a phone's pills (riding, the soda cans, the rune altar, the alchemist's bomb)
+func heat_avoid(s: Vector2, touch: bool) -> Array:
+	var out := []; var g: Game = m.game
+	if g.stage == Store.ST_TOY:
+		var lay := ToyHud.layout(s, touch, m.safe_in); out.push_back(lay.battery); out.push_back(lay.tray)
+	else:
+		var cx := 16.0; var bottom := 12.0 if touch else 18.0   # (as draw lays the chips out)
+		for it: Array in _items(touch, g): cx += _w(m.f_bold, it[0], 11) + 14.0 + 5.0
+		if cx > 16.0: out.push_back(Rect2(16.0, s.y - bottom - 18.0, cx - 21.0, 18.0))
+	if touch:
+		var p: Dictionary = m._touch_pills()
+		for k in p: out.push_back(p[k][0])
+	return out
+func heat_where(s: Vector2, touch: bool) -> Rect2: return heat_place(s, touch, heat_avoid(s, touch))
+func heat_bar(ci, s: Vector2, touch: bool, guns: Guns, t: float) -> void:
+	if heat_a <= 0.01: return
+	var r := heat_where(s, touch); var jam: bool = guns.wstate.lmg.hot; var k: float = clampf(guns.heat_deg() / Guns.HEAT_MAX, 0.0, 1.0)
+	var col := heat_color(1.0 if jam else k); var pulse := (0.7 + 0.3 * sin(t * 14.0)) if jam else 1.0
+	if jam: k = guns.jam_left() / Guns.JAM_T   # (jammed: the red runs down with the seconds left)
+	var glow := 1.0 if jam else clampf((k - 0.75) / 0.25, 0.0, 1.0)   # (near the top it glows round its edge)
+	if glow > 0.0:
+		ci.draw_rect(r.grow(5.0), Color(col, 0.16 * glow * pulse * heat_a)); ci.draw_rect(r.grow(2.5), Color(col, 0.3 * glow * pulse * heat_a))
+	ci.draw_rect(r, Color(0, 0, 0, 0.5 * heat_a)); ci.draw_rect(r, Color(col, 0.3 * heat_a))
+	var fw := r.size.x * k
+	if fw > 0.5: ci.draw_rect(Rect2(r.position, Vector2(fw, r.size.y)), Color(col.lightened(0.12) if jam else col, heat_a * pulse))
+	ci.draw_rect(r, Color(1, 1, 1, 0.4 * heat_a), false, 1.0)
+	if jam: _t(ci, m.f_bold, "과열 · %.1f초" % guns.jam_left(), r.get_center().x, r.position.y - 24.0, 15, Color(col.lightened(0.25), heat_a), "center")
+	else: _t(ci, m.f_mono, "%d°C" % roundi(guns.heat_deg()), r.end.x + 8.0, r.position.y + r.size.y / 2.0 - 8.0, 12, Color(col, heat_a))
 
 ## the stage, kills and bag; the kill bar; then the safari's or the lab's clock, the bleeding and the boss, stacked under it
 func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_title: Font) -> void:

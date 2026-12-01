@@ -155,6 +155,7 @@ func _ready() -> void:
 			var av = a[k]; var bv = b.get(k)
 			if k == "reserve" and str(av) == "inf": av = INF
 			if k == "price" and price_now.has(id): av = price_now[id][0]
+			if k == "note" and overrides.get("notes", {}).has(id): av = overrides.notes[id].note   # (words the owner changed with a rule: the machine gun's heat)
 			var same := false
 			if av is Array: same = bv is Array and av.size() == bv.size() and absf(av[0] - bv[0]) < 1e-9 and absf(av[1] - bv[1]) < 1e-9
 			elif av is float or av is int: same = (bv is float or bv is int) and (av == bv or absf(av - bv) < 1e-9)
@@ -174,14 +175,53 @@ func _ready() -> void:
 		g.trigger = true; g.trigger_edge = true; step.call(f.sec); g.trigger = false
 		var s2: Dictionary = g.wstate[f.id]
 		var res_ok: bool = (s2.reserve == INF) if str(f.reserve) == "inf" else (s2.reserve == int(f.reserve))
-		check("hold the trigger %d s: %s" % [f.sec, f.id], s2.mag == int(f.mag) and res_ok and (g.reload_t > 0.0) == f.reloading and s2.hot == f.hot,
+		var want_mag := int(f.mag); var want_hot: bool = f.hot; var why := ""
+		if f.id == "lmg":   # (the owner's heat rule since 1.34.0, where the browser game emptied the box in one go and overheated: at this step's 15 shots a
+			# second, 120 in 8 s and jammed; free again at 14 s, cold; 44 more by 17 s: 76 left, not jammed)
+			want_mag = 76; want_hot = false; why = " (the machine gun's heat as the owner's rule has it since 1.34.0: 120 shots, a six-second jam, then on)"
+		check("hold the trigger %d s: %s%s" % [f.sec, f.id, why], s2.mag == want_mag and res_ok and (g.reload_t > 0.0) == f.reloading and s2.hot == want_hot,
 			"mag %d reserve %s reloading %s hot %s (browser %s)" % [s2.mag, str(s2.reserve), str(g.reload_t > 0.0), str(s2.hot), JSON.stringify(f)])
-	# the overheated machine gun will not reload until another gun has been in the hands
-	g.reset(all); pl.reset(0, 6, 0); pl.pitch = 1.2; pl.update(0.0, cam, 0.0); g.cur = "lmg"; g.cooldown = 0.0; g.trigger = true; step.call(17.0); g.trigger = false
-	g.start_reload(); check("an overheated machine gun refuses to reload", g.reload_t == 0.0 and g.wstate.lmg.hot)
-	g.switch_to("pistol"); step.call(0.5); g.switch_to("lmg"); step.call(0.5); g.start_reload()
-	check("after swapping away and back it reloads", g.cur == "lmg" and g.reload_t > 0.0 and not g.wstate.lmg.hot)
+	# the machine gun's heat (1.34.0, the owner's rule): 1°C a shot; at 120 it jams for six seconds, neither firing nor reloading; off the
+	# trigger it cools 40°C a second; another gun in the hands and it is cold again, jam and all
+	g.reset(all); pl.reset(0, 6, 0); pl.pitch = 1.2; pl.update(0.0, cam, 0.0); g.cur = "lmg"; g.cooldown = 0.0; g.trigger = true; step.call(4.0); g.trigger = false
+	var lh_shots := 240 - int(g.wstate.lmg.mag); var lh_deg := g.heat_deg()
+	step.call(0.5); var lh_a := g.heat_deg(); step.call(0.5); var lh_b := g.heat_deg()
+	check("the machine gun heats 1°C a shot (to 120); off the trigger it cools 40°C a second",
+		lh_shots > 20 and absf(lh_deg - float(lh_shots)) < 1e-3 and absf((lh_a - lh_b) - Guns.HEAT_COOL * 0.5) < 0.05 and Guns.HEAT_COOL == 40.0 and Guns.HEAT_MAX == 120.0 and not g.wstate.lmg.hot, [lh_shots, lh_deg, lh_a, lh_b])
+	g.switch_to("pistol"); step.call(0.5); var lh_away := g.heat_deg(); g.switch_to("lmg"); step.call(0.5); var lh_back := g.heat_deg()
+	g.wstate.lmg.mag = 240; var lh_m0 := int(g.wstate.lmg.mag); var lh_n := 0; g.trigger = true
+	while not g.wstate.lmg.hot and lh_n < 900: step.call(1.0 / 30.0); lh_n += 1
+	var lh_jam := lh_m0 - int(g.wstate.lmg.mag); var lh_m1 := int(g.wstate.lmg.mag); step.call(1.0); var lh_held := lh_m1 - int(g.wstate.lmg.mag)
+	g.trigger = false; g.start_reload(); var lh_noreload: bool = g.reload_t == 0.0
+	step.call(4.8); var lh_still: bool = g.wstate.lmg.hot; var lh_cold := g.heat_deg(); step.call(0.4); var lh_free: bool = not g.wstate.lmg.hot
+	check("at 120°C, 120 shots from cold, the machine gun jams for six seconds: no shot while the trigger is held and no reloading; it is cold long before the jam is over, and free after it",
+		lh_away == 0.0 and lh_back == 0.0 and lh_jam == 120 and lh_held == 0 and lh_noreload and lh_still and lh_cold == 0.0 and lh_free and Guns.JAM_T == 6.0, [lh_away, lh_back, lh_jam, lh_held, lh_noreload, lh_still, lh_cold, lh_free])
+	g.wstate.lmg.mag = 240; g.trigger = true; lh_n = 0
+	while not g.wstate.lmg.hot and lh_n < 900: step.call(1.0 / 30.0); lh_n += 1
+	g.trigger = false; var lh_jam2: bool = g.wstate.lmg.hot; g.switch_to("pistol"); step.call(0.5); g.switch_to("lmg"); step.call(0.5)
+	var lh_m2 := int(g.wstate.lmg.mag); g.trigger = true; step.call(0.5); g.trigger = false; var lh_after := lh_m2 - int(g.wstate.lmg.mag)
+	check("jammed, another gun in the hands and back, and the machine gun is cold and fires again at once",
+		lh_jam2 and lh_after > 3 and absf(g.heat_deg() - float(lh_after)) < 1e-3, [lh_jam2, lh_after, g.heat_deg()])
+	g.wstate.lmg.mag = 0; g.start_reload()
 	step.call(5.3); check("the machine gun's reload takes 5.2 s and fills the box", g.reload_t == 0.0 and g.wstate.lmg.mag == 240 and g.wstate.lmg.reserve == 960)
+	var hb0 := Hud.heat_color(0.0); var hb5 := Hud.heat_color(0.5); var hb1 := Hud.heat_color(1.0); var hbr := Hud.heat_rect(Vector2(1280, 720), false); var hbt := Hud.heat_rect(Vector2(900, 405), true)
+	check("the machine gun's heat bar: a third of the screen wide, at the bottom middle (a phone's too); yellow when cool, orange halfway, a bright red at 120°C",
+		hb0.is_equal_approx(Color("ffd21f")) and hb1.is_equal_approx(Color("ff1006")) and hb5.r > 0.99 and hb5.g > 0.45 and hb5.g < 0.65 and hb5.b < 0.12
+		and absf(hbr.size.x - 1280.0 / 3.0) < 0.01 and absf(hbr.get_center().x - 640.0) < 0.01 and hbr.end.y <= 720.0 - 18.0 and hbr.position.y > 680.0
+		and absf(hbt.size.x - 300.0) < 0.01 and absf(hbt.get_center().x - 450.0) < 0.01 and hbt.end.y <= 405.0 - 12.0, [hb0, hb5, hb1, hbr, hbt])
+	# ...and lifted clear of whatever else lies low in the middle: a long row of the chips of what you carry; a phone's alchemist's
+	# bomb (or the soda cans, the rune altar) at the bottom; riding, the two pills one over the other; nothing near, and it stays put
+	var hbp_desk := Vector2(1280, 720); var hbp_ph := Vector2(914.3, 411.4)
+	var hbp_chips := Rect2(16, 720 - 18 - 18, 560, 18); var hbp_flask := Rect2(392, hbp_ph.y - 16 - 46, 130, 46)
+	var hbp_car := Rect2(370, hbp_ph.y - 16 - 50, 175, 50); var hbp_off := Rect2(420, hbp_ph.y - 76 - 40, 75, 40)
+	var hbp0 := Hud.heat_place(hbp_desk, false, [Rect2(0, 0, 40, 40), Rect2(1200, 600, 60, 100)]); var hbp1 := Hud.heat_place(hbp_desk, false, [hbp_chips])
+	var hbp2 := Hud.heat_place(hbp_ph, true, [hbp_flask]); var hbp3 := Hud.heat_place(hbp_ph, true, [hbp_car, hbp_off])
+	var hbp_clear := func(hbp_r: Rect2, hbp_av: Array) -> bool:
+		var hbp_foot := Rect2(hbp_r.position.x, hbp_r.position.y - 26.0, hbp_r.size.x + 52.0, hbp_r.size.y + 26.0)
+		return hbp_av.all(func(hbp_q: Rect2) -> bool: return not hbp_q.intersects(hbp_foot)) and absf(hbp_r.get_center().x - (hbp_desk.x if hbp_r.size.x > 400.0 else hbp_ph.x) / 2.0) < 0.01
+	check("the heat bar keeps clear of what else lies low in the middle: lifted over a long row of carried things' chips, a phone's alchemist's bomb, and the riding pills one over the other; otherwise where it was",
+		hbp0 == Hud.heat_rect(hbp_desk, false) and hbp_clear.call(hbp1, [hbp_chips]) and hbp1.end.y > 720.0 - 60.0 and hbp_clear.call(hbp2, [hbp_flask]) and hbp2.end.y > hbp_ph.y - 80.0
+		and hbp_clear.call(hbp3, [hbp_car, hbp_off]) and hbp3.end.y < hbp_off.position.y and hbp3.position.y > hbp_ph.y * 0.5, [hbp0, hbp1, hbp2, hbp3])
 	# reload and switch timing
 	g.reset(all); g.wstate.pistol.mag = 3; g.start_reload(); step.call(1.0); var before: int = g.wstate.pistol.mag; step.call(0.2)
 	check("the pistol reloads in 1.1 s", before == 3 and g.wstate.pistol.mag == 12)
@@ -5948,7 +5988,8 @@ func _caldera(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, ca
 	g.reset(["lmg"]); g.cur = "lmg"; var ls: Dictionary = g.wstate.lmg
 	pl.reset(0.5, 0.5, 0.0); pl.pos.y = Caldera.MID_Y; ls.heat = 0.8; ls.cool_t = 0.0; ls.hot = false; _altar_tick(gm, en, pl, g, pr, w, cam, 1.0); var cool_on: float = 0.8 - float(ls.heat)
 	pl.reset(0.0, 8.0, 0.0); pl.pos.y = Caldera.MID_Y; ls.heat = 0.8; ls.cool_t = 0.0; _altar_tick(gm, en, pl, g, pr, w, cam, 1.0); var cool_off: float = 0.8 - float(ls.heat)
-	check("the cooling circle in the sanctum's middle: on it the machine gun's heat goes half as fast again", absf(cool_off - 0.2) < 0.02 and absf(cool_on - 0.3) < 0.02, [cool_on, cool_off])
+	var cool_k := Guns.HEAT_COOL / Guns.HEAT_MAX   # (1.34.0, the owner's rule: 40°C a second, where the browser game's cooled a fifth of the box's heat)
+	check("the cooling circle in the sanctum's middle: on it the machine gun's heat goes half as fast again (60°C a second for 40)", absf(cool_off - cool_k) < 0.02 and absf(cool_on - cool_k * 1.5) < 0.02, [cool_on, cool_off])
 	# a shot through a hellfire ring: a fifth harder, and its target burns
 	var amp: Dictionary = A.amps[1]; var ac: Vector3 = amp.at; var an: Vector3 = amp.n
 	var eye := ac - an * 1.6 - Vector3(0, 0.25, 0); var dir := (ac - eye).normalized()

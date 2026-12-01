@@ -1,6 +1,7 @@
 class_name Guns
 extends RefCounted
-## Firing, reloading, switching, the jab and the machine gun's heat: ported from src/06b_fire.js.
+## Firing, reloading, switching, the jab and the machine gun's heat: ported from src/06b_fire.js (the heat's rule the owner's since
+## 1.34.0: see HEAT_MAX).
 
 var player: Player
 var cam: Camera3D
@@ -71,7 +72,7 @@ func reset(layout: Array) -> void:
 	trigger = false; trigger_edge = false; melee_on = false; melee_t = 0.0; melee_cd = 0.0; _melee_target = null; _pump_t = -1.0; _auto_reload_t = -1.0
 	_cs_phase = ""; _cs = null
 	loadout = layout.duplicate(); slots = loadout.filter(func(x): return x != null); none = slots.is_empty(); lock_to = ""
-	cur = slots[0] if not none else "pistol"
+	cur = slots[0] if not none else "pistol"; _heat_cur = cur
 
 ## where a shot's tracer and smoke start: the gun in your hands' own muzzle, where its view knows it (the machine gun's,
 ## turned in at the hip: main sets muzzle_at), else a point ahead of you, out to the right as the browser game's
@@ -204,22 +205,35 @@ func _melee_strike() -> void:
 	if e.alive and not e.boss: e.vel.x += best.d.x * 4.0; e.vel.z += best.d.z * 4.0   # and a shove
 	_say(hitmark, [killed, best.weak]); Snd.play("melee_metal" if e.robot else "melee", 1.0, hit); player.shake = maxf(player.shake, 0.12); Snd.buzz(30)
 
-# ---------- the machine gun's heat: every shot adds 1/240; empty a full box in one go and it overheats ----------
+# ---------- the machine gun's heat (1.34.0, the owner's rule) ----------
+## every shot heats it HEAT_SHOT degrees; at HEAT_MAX it jams for JAM_T seconds (the browser game's six: the time an overheated
+## gun gave in by itself there), neither firing nor reloading, smoking; off the trigger it cools HEAT_COOL degrees a second (so it is
+## cold again before the jam is over); a change of guns and it is cold at once, jam and all. (The browser game heated it 1/240 a shot,
+## cooled it a fifth a second, and overheated it only once a full box was emptied in one go.) s.heat stays the share of HEAT_MAX
+const HEAT_MAX := 120.0; const HEAT_SHOT := 1.0; const HEAT_COOL := 40.0; const JAM_T := 6.0
+var _heat_cur := ""   # (the gun in hand when the heat was last seen to: another since, and the machine gun is cold)
+func heat_deg() -> float: return float(wstate.lmg.heat) * HEAT_MAX
+func jam_left() -> float: return maxf(0.0, JAM_T - float(wstate.lmg.hot_t)) if wstate.lmg.hot else 0.0
 func _heat_shot(W: Dictionary, s: Dictionary) -> void:
-	s.heat = minf(1.0, s.heat + 1.0 / W.mag); s.cool_t = 0.3
-	if s.mag == 0 and s.heat >= 0.97:
+	s.heat = minf(1.0, s.heat + HEAT_SHOT / HEAT_MAX); s.cool_t = maxf(0.15, float(W.rate) * 3.0)   # (it cools only between bursts, never between two shots of one, at any frame rate)
+	if s.heat >= 1.0 - 1e-6 and not s.hot:
 		s.hot = true; s.hot_t = 0.0; Snd.play("hiss"); Snd.buzz(120)
-		_say(banner, ["기관총 과열", "연기가 납니다 · 다른 총으로 바꾼 뒤에 재장전할 수 있습니다", 2.6])
+		_say(banner, ["기관총 과열", "%d°C · %d초 동안 쏠 수 없습니다 · 다른 총으로 바꾸면 바로 식습니다" % [roundi(HEAT_MAX), roundi(JAM_T)], 2.6])
+
+## the machine gun jammed: what is said when you try it
+func _jammed_hint() -> void:
+	_say(hint, ["기관총 과열 · %.1f초 뒤에 다시 쏠 수 있습니다 · 다른 총으로 바꾸면 바로 식습니다" % jam_left(), 1.0])
 
 func _heat_update(dt: float) -> void:
 	var s: Dictionary = wstate.lmg
+	if cur != _heat_cur:   # another gun in the hands: the machine gun is cold again, jam and all
+		_heat_cur = cur; s.heat = 0.0; s.hot = false; s.hot_t = 0.0; s.cool_t = 0.0
+	var k: float = Caldera.COOL_K if world != null and world.altar != null and world.altar.cooling(player.pos) else 1.0   # (6-B: the cooling circle cools it half as fast again)
 	if s.hot:
-		s.hot_t += dt
-		# swapping away is what lets it be reloaded again; with nothing to swap to, it gives in by itself after a while
-		if (cur != "lmg" and pending == null) or (slots.size() < 2 and s.hot_t > 6.0): s.hot = false
-	else:
-		s.cool_t -= dt
-		if s.cool_t <= 0.0: s.heat = maxf(0.0, s.heat - dt * 0.2 * (Caldera.COOL_K if world.altar != null and world.altar.cooling(player.pos) else 1.0))   # (6-B: the cooling circle cools it half as fast again)
+		s.hot_t += dt * k
+		if s.hot_t >= JAM_T: s.hot = false; s.hot_t = 0.0
+	s.cool_t -= dt
+	if s.cool_t <= 0.0: s.heat = maxf(0.0, s.heat - dt * k * HEAT_COOL / HEAT_MAX)
 	s.smoke_t = 2.5 if s.hot else maxf(0.0, s.smoke_t - dt)
 
 # ---------- firing ----------
@@ -228,6 +242,8 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 	if none or busy > 0.0 or melee_on or switch_t > 0.0 or reload_t > 0.0 or cooldown > 0.0 or player.out: return
 	if world.altar != null and world.altar.climbing(): return   # (6-B: both hands on a soul chain)
 	if player.sprinting: player.sprint_lock = 0.25
+	if W.get("heat", false) and s.hot:   # (the machine gun jammed with heat: a dry click, and how long it has left)
+		Snd.play("empty"); cooldown = 0.4; _jammed_hint(); return
 	if s.mag <= 0:
 		Snd.play("empty"); cooldown = 0.3
 		if s.reserve > 0: start_reload()
@@ -315,7 +331,7 @@ func _toy_hit(muz: Vector3, at: Vector3, k: int, played: bool) -> bool:
 
 func start_reload() -> void:
 	var W := w(); var s := st()
-	if W.get("heat", false) and s.hot: _say(hint, ["기관총이 과열됐습니다 · 다른 총으로 바꾼 뒤에 재장전하세요", 2.0]); return
+	if W.get("heat", false) and s.hot: _jammed_hint(); return
 	if none or busy > 0.0 or melee_on or reload_t > 0.0 or switch_t > 0.0 or s.mag >= W.mag or s.reserve <= 0: return
 	reload_t = W.reload; reload_half = false; _reload_f = 0.0
 	if not toy: Snd.play("reload0")

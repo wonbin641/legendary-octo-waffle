@@ -213,6 +213,22 @@ func _ready() -> void:
 	await _tap(f_rect.get_center()); await _frames(4)
 	check("on stage 6-B on your own (with your guns) the alchemist's bomb is a button low in the middle of the phone's screen, under none of the other controls: a tap throws one, then it counts the seconds to the next and a tap does nothing",
 		f_has and f_word == "연금술 폭탄" and f_clear and f_rect.size.y >= 44.0 and f_thrown == 1 and f_cd > 11.0 and f_after == "연금술 폭탄 12초" and main.game.flasks == 1, [f_rect, f_word, f_clear, f_thrown, f_cd, f_after])
+	# the machine gun's heat bar on the phone (1.34.0): while it is warm in your hands, low in the middle (here lifted over the
+	# alchemist's bomb's pill), its words with it, under none of the touch controls
+	var hb_g = main.guns; var hb_cur: String = hb_g.cur; hb_g.cur = "lmg"; await _frames(2)
+	hb_g.wstate.lmg.heat = 0.5; hb_g.wstate.lmg.cool_t = 99.0; await get_tree().create_timer(0.3).timeout
+	var hb_s: Vector2 = main.hud.size; var hb_r: Rect2 = main.hudd.heat_where(hb_s, true); var hb_foot := Rect2(hb_r.position.x, hb_r.position.y - 26.0, hb_r.size.x + 52.0, hb_r.size.y + 26.0)
+	var hb_under := []; var hb_p: Dictionary = main._touch_pills(); var hb_tr: Dictionary = main._touch_rects(); var hb_tb: Dictionary = main._touch_buttons()
+	for k in hb_p:
+		if (hb_p[k][0] as Rect2).intersects(hb_foot): hb_under.push_back(k)
+	for k in ["pad", "pause", "map"]:
+		if (hb_tr[k] as Rect2).intersects(hb_foot): hb_under.push_back(k)
+	for k in hb_tb:
+		if Rect2(hb_tb[k][0] - Vector2.ONE * float(hb_tb[k][1]), Vector2.ONE * float(hb_tb[k][1]) * 2.0).intersects(hb_foot): hb_under.push_back(k)
+	check("the machine gun's heat bar on the phone: shown while it is warm in your hands, a third of the screen wide low in the middle (here over the alchemist's bomb's pill), under none of the touch controls",
+		main.hudd.heat_a > 0.9 and absf(hb_r.size.x - hb_s.x / 3.0) < 0.01 and absf(hb_r.get_center().x - hb_s.x / 2.0) < 0.01 and hb_r.position.y > hb_s.y * 0.6 and hb_under.is_empty() and hb_p.has("flask"),
+		[hb_r, hb_under, main.hudd.heat_a, hb_p.keys()])
+	hb_g.wstate.lmg.heat = 0.0; hb_g.wstate.lmg.cool_t = 0.0; hb_g.cur = hb_cur
 	# 6-1's swap mode on the phone: no alchemist's bomb pill (your people's bomb is a round button); the round '교대' button
 	# makes you the next of the four
 	Store.settings.realmMode = "solo"
