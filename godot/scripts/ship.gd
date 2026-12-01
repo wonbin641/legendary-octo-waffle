@@ -2,7 +2,8 @@ class_name Ship
 extends RefCounted
 ## Stage 4: inside a spaceship. From the airlock a narrow dog-leg passage climbs north into a long corridor (160 m). The bridge is at
 ## its west end (two storeys, a gallery at 7 m), the main hall at its east end with the reactor in the middle. Both have sliding doors.
-## Ported from src/04f_ship.js: the same walls, the same colliders in the same order, the same crates.
+## Ported from src/04f_ship.js: the same walls, the same colliders in the same order, the same crates. The main hall is the browser
+## game's 5.16 hall since 1.28.0 (the owner's wish): an upside-down stepped pyramid open in its floor from the start, a pyramid roof.
 ## The ship is played in three parts (Store.SHIP). 4-2 ("bridge") and 4-3 ("hall") are played on the whole ship: 4-2 from the
 ## corridor's west end into the bridge and its gold bee, 4-3 from its east end into the main hall and the boss drone. Only that
 ## part's robots are on board, and only its door opens. 4-1 ("corr") has a ship of its own since 1.27.0 (the owner's wish): just a
@@ -11,24 +12,40 @@ extends RefCounted
 ## most of them a spider mine buried where the barricade hides it. Cleared, that door slides open and the gold bee comes out (Cut).
 
 const ROOMS := [   # x0, z0, x1, z1, ceiling height, kind
-	[-123.0, -28.0, -92.0, 13.0, 16.0, "bridge"], [-92.0, -12.5, 68.0, -2.5, 6.0, "corr"], [68.0, -48.0, 162.0, 45.0, 16.0, "hall"],
+	[-123.0, -28.0, -92.0, 13.0, 16.0, "bridge"], [-92.0, -12.5, 68.0, -2.5, 6.0, "corr"], [68.0, -48.5, 162.0, 44.5, 20.0, "hall"],   # (the hall's: the top of its walls, where its roof starts)
 	[-26.5, -2.5, -22.0, 7.0, 4.5, "pass"], [-44.0, 7.0, -22.0, 13.0, 4.5, "pass"], [-44.0, 13.0, -39.5, 25.0, 4.5, "pass"], [-44.0, 25.0, -39.5, 29.5, 4.5, "lock"]]
 const START := {"x": -41.75, "z": 22.6, "yaw": 0.0}
 ## where each part starts: 4-1 in the airlock; 4-2 and 4-3 in the corridor a few steps from their door, facing it
 const STARTS := {"corr": START, "bridge": {"x": -84.0, "z": -7.5, "yaw": PI / 2}, "hall": {"x": 60.0, "z": -7.5, "yaw": -PI / 2}}
 const DOOR_Z := 25.0
-const REACTOR := {"x": 120.0, "z": -6.0, "r": 1.7}
-const DAIS := [[96.0, -28.0, 144.0, 16.0, 0.45], [105.0, -20.0, 135.0, 8.0, 0.9], [112.0, -14.0, 128.0, 2.0, 1.35]]
-const PILLARS := [[80.0, -34.0], [80.0, 30.0], [154.0, -36.0], [154.0, 32.0]]   # 1.2 m half-width, floor to ceiling
+## the main hall (the browser game's 5.16, again since 1.28.0: the owner's wish), 94 x 93 m: sunk in the middle of its floor and open
+## from the start, an upside-down stepped pyramid, four flights of eight 37.5 cm steps down all four sides with a landing after each of
+## the first three, to a floor 12 m below with the reactor standing in it; square pillars on the corners of the first and the third
+## landing; over the hall a pyramid roof from the top of its 20 m walls to a point 46 m up, so from the side it is a diamond: a pyramid
+## on top, a pyramid upside down below
+const HALL_C := Vector2(115.0, -2.0)   # its middle (x, z)
+const PYR_OX := 38.5                   # the rim's half-size
+const PYR_OZ := 38.0
+const PYR_PER := 8                     # steps a flight
+const PYR_LAND := [4.0, 3.0, 3.5]      # the three landings' depth
+const PYR_RISE := 0.375
+const PYR_RUN := 0.55
+const PYR_BOTTOM := -12.0
+const ROOF_WALL := 20.0
+const ROOF_APEX := 46.0
+const REACTOR := {"x": 115.0, "z": -2.0, "r": 1.7, "base": -11.65, "dais": 3.5}   # standing on its low dais at the bottom of the pit
 const BRIDGE := {"gy": 7.0, "x0": -123.0, "x1": -92.0, "z0": -28.0, "z1": 13.0, "stairX0": -117.0, "stairX1": -107.4, "eastX": -97.0, "steps": 16}
 const DOORS := [{"x": -91.7, "z0": -12.5, "z1": -2.5, "h": 6.0, "name": "운전실", "inward": -1.0, "room": "bridge", "who": "gdrone", "title": "황금꿀벌드론", "tone": "bee", "part": "bridge"},
 	{"x": 67.7, "z0": -12.5, "z1": -2.5, "h": 6.0, "name": "메인홀", "inward": 1.0, "room": "hall", "who": "bdrone", "title": "최첨단 감시 드론 보스 B-3", "tone": "boss", "part": "hall"}]
 const KEY := Vector3(-105, 1.6, -7.5)   # the main hall's key, stuck upright in the commander's console on the bridge
-const HATCHES := [[75.2, -16.0], [75.2, 22.0], [90.0, 40.0], [118.0, 40.8], [150.0, 20.0], [150.0, -28.0], [118.0, -42.8], [86.0, -38.0]]
-# under the hall's floor, round the reactor, an upside-down stepped pyramid: three flights of eight 37.5 cm steps, two landings, 9 m down
-const PYR_OX := 27.0
-const PYR_OZ := 25.0
-const PYR_BOTTOM := -9.0
+## the hatches that open at the boss's third phase: x, z and the floor they are in (four round the walkway, four round the reactor
+## at the bottom of the pit)
+const HALL_CRATES := 7   # of the whole ship's 24 supply crates, the hall's: on its walkway, clear of the door and of the patrols' beats
+## the hall's eight patrols' beats (x0, z0, x1, z1, the floor): three round the walkway, three on the first landing (3 m down), one on
+## the second (6 m) and one at the bottom of the pit, by the reactor
+const HALL_BEATS := [[84.0, -41.5, 146.0, -41.5, 0.0], [84.0, 37.5, 146.0, 37.5, 0.0], [155.0, -28.0, 155.0, 24.0, 0.0], [91.0, -33.875, 139.0, -33.875, -3.0],
+	[91.0, 29.875, 139.0, 29.875, -3.0], [147.375, -24.0, 147.375, 16.0, -3.0], [90.525, -18.0, 90.525, 10.0, -6.0], [106.0, 7.15, 124.0, 7.15, -12.0]]
+const HATCHES := [[115.0, -44.25, 0.0], [115.0, 40.25, 0.0], [157.75, -2.0, 0.0], [72.25, 22.0, 0.0], [108.5, -8.5, -12.0], [121.5, -8.5, -12.0], [108.5, 4.5, -12.0], [121.5, 4.5, -12.0]]
 # ---- 4-1's ship: the west leg (north from the airlock, 9.5 m wide, 95 m long), the east leg (10 m wide, 95 m long from the turn),
 # the room behind the bridge's door at its end (the bee's, only seen as the door opens), and the same airlock you start in
 const ROOMS_41 := [[-46.5, -70.0, -37.0, 25.0, 6.0, "corr"], [-37.0, -70.0, 58.0, -60.0, 6.0, "corr"], [58.0, -76.0, 78.0, -54.0, 9.0, "bridge"],
@@ -56,16 +73,15 @@ var hatch_wait := 0.0
 var key := false           # the main hall's key, taken off the console as the gold bee falls (4-2)
 var key_obj: Node3D
 var key_hint_t := 0.0
-var pit := {}
-var broken := false
-var break_t := 0.0
+var pit_open := false      # the whole ship's main hall: its pit open in its floor from the start (Phys.PIT)
 var player: Player
 var game = null
 var enemies = null
 var world: World
 var fx: Fx = null
 var core_mat: StandardMaterial3D
-var ring: Node3D            # the slow ring over the reactor
+var ring: Node3D            # the rings of light turning over the reactor: the big one slowly one way, the small one the other
+var ring2: Node3D
 var screens_mat: StandardMaterial3D   # the bridge's screens, flickering
 var key_glow: MeshInstance3D
 
@@ -73,10 +89,36 @@ static func room_at(x: float, z: float) -> Array:   # the room a point is in (th
 	for R: Array in rooms:
 		if R[5] != "lock" and x >= R[0] and x <= R[2] and z >= R[1] and z <= R[3]: return R
 	return []
-static func ceil_at(x: float, z: float) -> float:
+static func ceil_at(x: float, z: float) -> float:   # (under the hall's roof: a metre short of it)
 	for R: Array in rooms:
-		if R[5] != "lock" and x >= R[0] and x <= R[2] and z >= R[1] and z <= R[3]: return R[4]
+		if R[5] != "lock" and x >= R[0] and x <= R[2] and z >= R[1] and z <= R[3]: return hall_roof(x, z) - 1.0 if R[5] == "hall" else float(R[4])
 	return 30.0
+## the underside of the hall's roof over a point
+static func hall_roof(x: float, z: float) -> float:
+	var R: Array = ROOMS[2]; var u := minf(1.0, maxf(absf(x - HALL_C.x) / ((R[2] - R[0]) / 2.0), absf(z - HALL_C.y) / ((R[3] - R[1]) / 2.0)))
+	return ROOF_WALL + (ROOF_APEX - ROOF_WALL) * (1.0 - u)
+static var _pyr: Array = []
+## the pyramid's steps from the rim down, each a ring: its outer half-sizes, its top, its width, and which landing it is (0: none)
+static func pyr_steps() -> Array:
+	if _pyr.is_empty():
+		var ax := PYR_OX; var az := PYR_OZ
+		for k in range(1, 4 * PYR_PER):
+			var L: float = 0.0 if k % PYR_PER != 0 else PYR_LAND[k / PYR_PER - 1]; var sw := PYR_RUN + L
+			_pyr.push_back({"k": k, "ax": ax, "az": az, "y": -PYR_RISE * k, "w": sw, "land": k / PYR_PER if L > 0.0 else 0}); ax -= sw; az -= sw
+	return _pyr
+static var _pillars: Array = []
+## the hall's eight pillars: x, z, half-width, foot, top, and whether it holds up the roof (the outer four, on the corners of the first
+## landing) or ends in a lamp 32 m up (the inner four, on the corners of the third)
+static func pillars() -> Array:
+	if _pillars.is_empty():
+		var st := pyr_steps()
+		for q in [[st[PYR_PER - 1], 1.5, true], [st[3 * PYR_PER - 1], 1.25, false]]:
+			var L: Dictionary = q[0]; var mx: float = L.ax - L.w / 2.0; var mz: float = L.az - L.w / 2.0; var half: float = q[1]
+			for sx: float in [-1.0, 1.0]:
+				for sz: float in [-1.0, 1.0]:
+					var x := HALL_C.x + sx * mx; var z := HALL_C.y + sz * mz
+					_pillars.push_back([x, z, half, float(L.y), hall_roof(x - sx * half, z - sz * half) + 0.3 if q[2] else float(L.y) + 32.0, q[2]])
+	return _pillars
 ## where a drone that finds itself in no room heads for: the main hall on the whole ship, the long east leg on 4-1's
 static func home_room() -> Array: return ROOMS_41[1] if rooms == ROOMS_41 else ROOMS[2]
 ## the spot behind barricade b where it hides a mine from the corridor: in the strip between it and its wall, at along metres
@@ -157,6 +199,16 @@ static func step_tex() -> ImageTexture:
 		for y in range(6, w, 14): Gfx.frect(img, 0, y, w, 2, _c(150, 175, 210, 0.10))
 		_tx.step = Gfx.tex(img)
 	return _tx.step
+## the hall's pyramid roof (5.16): dark blue-grey panels, two of each four darker, framed, a faint blue light in each corner
+static func roof_tex() -> ImageTexture:
+	if not _tx.has("roof"):
+		var w := 256; var img := Image.create(w, w, false, Image.FORMAT_RGBA8); img.fill(Color("343c4c"))
+		Gfx.speckle(img, 900, [Color(1, 1, 1, 0.05), Color(0, 0, 0, 0.25)], 1.6)
+		Gfx.frect(img, 8, 8, w / 2.0 - 16, w / 2.0 - 16, Color("2b3240")); Gfx.frect(img, w / 2.0 + 8, w / 2.0 + 8, w / 2.0 - 16, w / 2.0 - 16, Color("2b3240"))
+		Gfx.srect(img, 0, 0, w, w, Color("11141a"), 5); Gfx.frect(img, w / 2.0 - 1, 0, 2, w, Color("11141a")); Gfx.frect(img, 0, w / 2.0 - 1, w, 2, Color("11141a"))
+		for q in [[12, 12], [w - 12, 12], [12, w - 12], [w - 12, w - 12]]: Gfx.fellipse(img, q[0], q[1], 3, 3, 0.0, _c(120, 180, 255, 0.16))
+		_tx.roof = Gfx.tex(img)
+	return _tx.roof
 ## space through the windows: stars, a planet rising from below at planet_x across, the frames between the panes
 static func space_tex(planet_x: float) -> ImageTexture:
 	var key_ := "space%.2f" % planet_x
@@ -325,11 +377,7 @@ static func tex_boxes(list: Array) -> ArrayMesh:
 
 func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 	world = w; rooms = ROOMS_41 if part == "corr" else ROOMS
-	var ax := PYR_OX; var az := PYR_OZ
-	for k in range(1, 24):
-		var L: float = 0.0 if k % 8 != 0 else [3.0, 2.5][k / 8 - 1]; var sw := 0.55 + L
-		steps.push_back({"k": k, "ax": ax, "az": az, "y": -0.375 * k, "w": sw, "land": L > 0.0}); ax -= sw; az -= sw
-	pyr_bx = ax; pyr_bz = az
+	steps = pyr_steps(); var lst: Dictionary = steps[-1]; pyr_bx = lst.ax - lst.w; pyr_bz = lst.az - lst.w   # (the floor at the bottom of the hall's pit)
 	var solid := []; var glow := []
 	var kit_mat := StandardMaterial3D.new(); kit_mat.vertex_color_use_as_albedo = true; kit_mat.vertex_color_is_srgb = true; kit_mat.roughness = 0.5; kit_mat.metallic = 0.45   # (vertex colours, as AnimalKit merges)
 	var glow_mat := StandardMaterial3D.new(); glow_mat.vertex_color_use_as_albedo = true; glow_mat.vertex_color_is_srgb = true; glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # (MeshBasicMaterial: no light, no shadow)
@@ -364,13 +412,14 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 					elif cur != null: walls.push_back(_wall(pass_, d, a, cur, GX, GZ, CS, T)); cur = null
 	for q in walls: Phys.add_collider(q[0], q[1], q[2], q[3], q[4], q[5], "metal")
 	var wm := MeshInstance3D.new(); wm.name = "Walls"; wm.mesh = uv_boxes(walls, 3.0); wm.material_override = Gfx.std(Color.WHITE, 0.8, 0.2, panel_tex()); G.add_child(wm)
-	# 3. ceilings and floors: plates in the corridor, a grating in the passage, carpet on the bridge (the hall's is laid round its pit)
+	# 3. ceilings and floors: plates in the corridor, a grating in the passage, carpet on the bridge (the hall has a pyramid roof, and its
+	# floor is laid round its pit: section 7)
 	var floor_mat := {"corr": Gfx.std(Color.WHITE, 0.55, 0.45, plate_tex()), "pass": Gfx.std(Color.WHITE, 0.5, 0.6, grate_tex()), "bridge": Gfx.std(Color.WHITE, 0.9, 0.05, carpet_tex())}
 	floor_mat.lock = floor_mat.pass
 	var ceils := []
 	for Rm in rooms:
+		if Rm[5] == "hall": continue
 		Phys.add_collider(Rm[0], Rm[4], Rm[1], Rm[2], Rm[4] + 0.4, Rm[3], "metal"); ceils.push_back([Rm[0], Rm[4], Rm[1], Rm[2], Rm[4] + 0.4, Rm[3]])
-		if Rm[5] == "hall": continue   # the hall's floor is laid round its hidden pit
 		var fs: float = 1.5 if Rm[5] == "pass" or Rm[5] == "lock" else (3.0 if Rm[5] == "bridge" else 6.0); var fx0: float = Rm[0]; var fz1: float = Rm[3]
 		var fl := MeshInstance3D.new(); fl.name = "Floor_" + str(Rm[5]); fl.mesh = floor_quad(Rm[0], Rm[1], Rm[2], Rm[3], 0.002, func(px: float, pz: float) -> Vector2: return Vector2((px - fx0) / fs, (fz1 - pz) / fs))
 		fl.material_override = floor_mat[Rm[5]]; G.add_child(fl)
@@ -483,106 +532,34 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 		var gx: float = q[0] + 2
 		while gx < q[2] - 1: glow.push_back([1.6, 0.04, 0.6, gx, GY - 0.42, (q[1] + q[3]) / 2, "cfe6ff"]); gx += 5.0
 	for q in [[-115.0, 13.0, -16.0], [-115.0, 13.0, 1.0], [-104.0, 13.0, -7.5], [-100.0, 5.6, -25.5], [-100.0, 5.6, 10.5], [-100.0, GY + 3.5, -25.5], [-100.0, GY + 3.5, 10.5], [-94.5, GY + 3.5, -7.5]]: w.lamps.push_back({"x": q[0], "y": q[1], "z": q[2]})
-	# 7. the main hall: the floor (solid round the walkway, panels over the pit that fall in at the boss's second phase), the stepped pit
-	# under it, a stepped dais round the reactor, four pillars, tall cargo to hide behind, windows to the east
-	var HR: Array = ROOMS[2]; var cx0: float = REACTOR.x; var cz0: float = REACTOR.z; var rx0 := cx0 - PYR_OX; var rx1 := cx0 + PYR_OX; var rz0 := cz0 - PYR_OZ; var rz1 := cz0 + PYR_OZ
-	var hall_mat := Gfx.std(Color.WHITE, 0.5, 0.5, hall_tex())
-	var hstrip := func(xa: float, za: float, xb: float, zb: float, y: float) -> MeshInstance3D:   # its picture laid by the metre, 6 m a picture
-		var f := MeshInstance3D.new(); f.mesh = floor_quad(xa, za, xb, zb, y, func(px: float, pz: float) -> Vector2: return Vector2(px / 6.0, pz / 6.0)); f.material_override = hall_mat; G.add_child(f); return f
-	for q in [[HR[0], HR[1], HR[2], rz0], [HR[0], rz1, HR[2], HR[3]], [HR[0], rz0, rx0, rz1], [rx1, rz0, HR[2], rz1]]: hstrip.call(q[0], q[1], q[2], q[3], 0.002)
-	var bottom: MeshInstance3D = hstrip.call(cx0 - pyr_bx, cz0 - pyr_bz, cx0 + pyr_bx, cz0 + pyr_bz, PYR_BOTTOM + 0.002); bottom.visible = false
-	var tiles := []; var tw := 2 * PYR_OX / 8; var td := 2 * PYR_OZ / 8; var tmesh := Gfx.box(Vector3(tw - 0.04, 0.14, td - 0.04))
-	for i in 8:
-		for k in 8:
-			var tn := MeshInstance3D.new(); tn.mesh = tmesh; tn.material_override = hall_mat; tn.position = Vector3(rx0 + (i + 0.5) * tw, -0.068, rz0 + (k + 0.5) * td); G.add_child(tn); tiles.push_back({"n": tn, "d": 0.0, "vy": 0.0, "sx": 0.0, "sz": 0.0})
-	var step_list := []; var land_list := []; var pglow := []
-	var band := func(xa: float, za: float, xb: float, zb: float, top: float, land: bool) -> void:
-		var c := Phys.add_collider(xa, PYR_BOTTOM, za, xb, top, zb, "metal"); c.step = true; (land_list if land else step_list).push_back([xa, PYR_BOTTOM, za, xb, top, zb])
-	var T2 := 0.3   # the pit's own wall, just outside the rim
-	band.call(rx0 - T2, rz0 - T2, rx1 + T2, rz0, 0.0, false); band.call(rx0 - T2, rz1, rx1 + T2, rz1 + T2, 0.0, false); band.call(rx0 - T2, rz0, rx0, rz1, 0.0, false); band.call(rx1, rz0, rx1 + T2, rz1, 0.0, false)
-	for st in steps:
-		var ix: float = st.ax - st.w; var iz: float = st.az - st.w
-		band.call(cx0 - st.ax, cz0 - st.az, cx0 + st.ax, cz0 - iz, st.y, st.land); band.call(cx0 - st.ax, cz0 + iz, cx0 + st.ax, cz0 + st.az, st.y, st.land)
-		band.call(cx0 - st.ax, cz0 - iz, cx0 - ix, cz0 + iz, st.y, st.land); band.call(cx0 + ix, cz0 - iz, cx0 + st.ax, cz0 + iz, st.y, st.land)
-		var pc := "6fd2ff" if st.land or int(st.k) == steps.size() else "3a8ee6"; var py: float = st.y - 0.035   # a light along each tread's edge
-		pglow.push_back([2 * ix + 0.18, 0.1, 0.09, cx0, py, cz0 - iz - 0.01, pc]); pglow.push_back([2 * ix + 0.18, 0.1, 0.09, cx0, py, cz0 + iz + 0.01, pc])
-		pglow.push_back([0.09, 0.1, 2 * iz + 0.18, cx0 - ix - 0.01, py, cz0, pc]); pglow.push_back([0.09, 0.1, 2 * iz + 0.18, cx0 + ix + 0.01, py, cz0, pc])
-	var rw := 0.16
-	pglow.push_back([2 * PYR_OX + 2 * rw, 0.02, rw, cx0, 0.012, rz0 - rw / 2, "e8b040"]); pglow.push_back([2 * PYR_OX + 2 * rw, 0.02, rw, cx0, 0.012, rz1 + rw / 2, "e8b040"])
-	pglow.push_back([rw, 0.02, 2 * PYR_OZ, rx0 - rw / 2, 0.012, cz0, "e8b040"]); pglow.push_back([rw, 0.02, 2 * PYR_OZ, rx1 + rw / 2, 0.012, cz0, "e8b040"])
-	pglow.push_back([4.2, 0.9, 4.2, cx0, PYR_BOTTOM + 0.45, cz0, "353b48"])
-	var step_mi := MeshInstance3D.new(); step_mi.name = "PitSteps"; step_mi.mesh = uv_boxes(step_list, 2.0); step_mi.material_override = Gfx.std(Color.WHITE, 0.55, 0.5, step_tex())
-	var land_mi := MeshInstance3D.new(); land_mi.name = "PitLandings"; land_mi.mesh = uv_boxes(land_list, 6.0); land_mi.material_override = hall_mat
-	var pit_glow := MeshInstance3D.new(); pit_glow.name = "PitGlow"; pit_glow.mesh = Gfx.merge_boxes(pglow); pit_glow.material_override = glow_mat
-	for n: MeshInstance3D in [step_mi, land_mi, pit_glow]: n.visible = false; G.add_child(n)
-	MoonShadow.caster(step_mi); MoonShadow.caster(land_mi); MoonShadow.no_receive(pit_glow)
-	# the dais round the reactor stands on the panels: its own mesh, edge lights and colliders, so it can go with them
-	var cols := []; var dparts := []; var dglow := []
-	for k in DAIS.size():
-		var q: Array = DAIS[k]; cols.push_back(Phys.add_collider(q[0], 0, q[1], q[2], q[4], q[3], "metal")); dparts.push_back([q[2] - q[0], q[4], q[3] - q[1], (q[0] + q[2]) / 2, q[4] / 2, (q[1] + q[3]) / 2, ["2f3542", "353b48", "3d4454"][k]])
-		for e in [[q[0], q[1], q[2], q[1]], [q[0], q[3], q[2], q[3]], [q[0], q[1], q[0], q[3]], [q[2], q[1], q[2], q[3]]]:
-			dglow.push_back([maxf(0.04, absf(e[2] - e[0])), 0.03, maxf(0.04, absf(e[3] - e[1])), (e[0] + e[2]) / 2, q[4] + 0.01, (e[1] + e[3]) / 2, "4fb8ff"])
-	var dais := MeshInstance3D.new(); dais.name = "Dais"; dais.mesh = Gfx.merge_boxes(dparts); dais.material_override = kit_mat; G.add_child(dais); MoonShadow.caster(dais)
-	var dais_glow := MeshInstance3D.new(); dais_glow.name = "DaisGlow"; dais_glow.mesh = Gfx.merge_boxes(dglow); dais_glow.material_override = glow_mat; G.add_child(dais_glow); MoonShadow.no_receive(dais_glow)
-	pit = {"tiles": tiles, "cols": cols, "dais": dais, "dais_glow": dais_glow, "show": [step_mi, land_mi, pit_glow, bottom]}
-	# the reactor: a glowing core from the pit's floor to the ceiling, eight rods round it, rings up its length, a slow ring over it
-	Phys.add_collider(REACTOR.x - REACTOR.r, PYR_BOTTOM, REACTOR.z - REACTOR.r, REACTOR.x + REACTOR.r, 16, REACTOR.z + REACTOR.r, "metal")
-	var core_h := 16.0 - PYR_BOTTOM
-	var core := MeshInstance3D.new(); core.name = "Core"; var cm := CylinderMesh.new(); cm.top_radius = 1.2; cm.bottom_radius = 1.2; cm.height = core_h; cm.radial_segments = 24; cm.rings = 0; core.mesh = cm
-	core_mat = Gfx.unlit(World.lin("8fd8ff")); core.material_override = core_mat; core.position = Vector3(REACTOR.x, PYR_BOTTOM + core_h / 2, REACTOR.z); G.add_child(core)
-	for i in 8: var ra := (i / 8.0) * TAU; solid.push_back([0.22, core_h, 0.22, REACTOR.x + cos(ra) * 1.55, PYR_BOTTOM + core_h / 2, REACTOR.z + sin(ra) * 1.55, "3a4150"])
-	for ry: float in [-7.0, -4.0, -1.0, 2.4, 5.5, 9.0, 12.5]:
-		var tor := TorusMesh.new(); tor.inner_radius = 1.48; tor.outer_radius = 1.72; tor.rings = 28; tor.ring_segments = 6; pipes.append_from(tor, 0, Transform3D(Basis.IDENTITY, Vector3(REACTOR.x, ry, REACTOR.z)))
-	ring = MeshInstance3D.new(); ring.name = "Ring"; var rtor := TorusMesh.new(); rtor.inner_radius = 11.78; rtor.outer_radius = 12.22; rtor.rings = 64; rtor.ring_segments = 6; (ring as MeshInstance3D).mesh = rtor
-	(ring as MeshInstance3D).material_override = Gfx.unlit(World.lin("4fb8ff")); ring.position = Vector3(REACTOR.x, 15.6, REACTOR.z); G.add_child(ring)
-	for q in PILLARS: box.call(q[0] - 1.2, 0.0, q[1] - 1.2, q[0] + 1.2, 16.0, q[1] + 1.2, "353b48"); glow.push_back([2.44, 0.1, 0.04, q[0], 3.0, q[1] - 1.22, "3a9cff"]); glow.push_back([2.44, 0.1, 0.04, q[0], 3.0, q[1] + 1.22, "3a9cff"])
-	for q in [[78.0, 9.0, 2.6, 5.2], [100.0, 37.0, 5.2, 2.6], [134.0, 37.0, 5.2, 2.6], [156.0, -6.0, 2.6, 5.2], [96.0, -41.0, 5.2, 2.6], [132.0, -41.0, 5.2, 2.6], [86.0, 22.0, 5.2, 2.6], [86.0, -26.0, 5.2, 2.6], [78.0, -22.0, 2.6, 5.2]]:
-		var h2 := R.rng(5.0, 5.8); var c2: String = ["4b5568", "5a4a3a", "3e5a52", "5a3e44", "41495c"][int(floor(R.next() * 5))]
-		box.call(q[0] - q[2] / 2, 0.0, q[1] - q[3] / 2, q[0] + q[2] / 2, h2, q[1] + q[3] / 2, c2); solid.push_back([q[2] + 0.06, 0.18, q[3] + 0.06, q[0], h2 * 0.36, q[1], "e8b040"]); solid.push_back([q[2] + 0.06, 0.18, q[3] + 0.06, q[0], h2 * 0.86, q[1], "e8b040"])
-		solid.push_back([q[2] + 0.04, 0.08, q[3] + 0.04, q[0], h2 * 0.5, q[1], "1c2028"])
-	var hwin := MeshInstance3D.new(); hwin.name = "HallWindow"; var hwq := QuadMesh.new(); hwq.size = Vector2(56, 7); hwin.mesh = hwq; var hwinm := Gfx.unlit(Color.WHITE); hwinm.albedo_texture = space_tex(0.4)
-	hwin.material_override = hwinm; hwin.position = Vector3(161.97, 9, -1.5); hwin.rotation.y = -PI / 2; G.add_child(hwin)
-	var lx := 80.0
-	while lx <= 152.0:
-		var lz := -38.0
-		while lz <= 34.0:
-			if Vector2(lx - REACTOR.x, lz - REACTOR.z).length() > 14.0: glow.push_back([3.0, 0.06, 1.2, lx, 15.97, lz, "dfeeff"])
-			lz += 9.0
-		lx += 9.0
-	for wy: float in [2.4, 9.0]: glow.push_back([0.04, 0.1, 93.0, 161.96, wy, -1.5, "3a9cff"]); glow.push_back([94.0, 0.1, 0.04, 115.0, wy, -47.96, "3a9cff"]); glow.push_back([94.0, 0.1, 0.04, 115.0, wy, 44.96, "3a9cff"])
-	for q in [[84.0, 12.0, -34.0], [84.0, 12.0, 26.0], [152.0, 12.0, -30.0], [152.0, 12.0, 26.0], [120.0, 13.0, -6.0], [100.0, 6.0, -6.0], [140.0, 6.0, -6.0], [120.0, 6.0, 26.0], [120.0, 6.0, -36.0], [76.0, 8.0, -2.0], [160.0, 8.0, -2.0]]: w.lamps.push_back({"x": q[0], "y": q[1], "z": q[2]})
-	# eight hatches in the floor, shut and dark until the boss's third phase; then two leaves slide apart over a red glow, and a column
-	# of red light stands up out of each, bright at the floor and gone by head height (both shown as they are, without tone mapping)
-	var ex := Gfx.exposure(float(S.get("exposure", 1.15)))
-	var lid_mat := Gfx.std(World.lin("2a2f38"), 0.45, 0.7); var lid_mesh := Gfx.box(Vector3(1.2, 0.06, 2.4)); var shaft_mat := Gfx.untoned(Color.WHITE, shaft_tex(), ex, 0.9, true, true)
-	for q in HATCHES:
-		glow.push_back([2.7, 0.01, 0.14, q[0], 0.011, q[1] - 1.28, "e8b040"]); glow.push_back([2.7, 0.01, 0.14, q[0], 0.011, q[1] + 1.28, "e8b040"])
-		glow.push_back([0.14, 0.01, 2.7, q[0] - 1.28, 0.011, q[1], "e8b040"]); glow.push_back([0.14, 0.01, 2.7, q[0] + 1.28, 0.011, q[1], "e8b040"])
-		var la := MeshInstance3D.new(); la.mesh = lid_mesh; la.material_override = lid_mat; la.position = Vector3(q[0] - 0.6, 0.035, q[1]); G.add_child(la)
-		var lb2 := MeshInstance3D.new(); lb2.mesh = lid_mesh; lb2.material_override = lid_mat; lb2.position = Vector3(q[0] + 0.6, 0.035, q[1]); G.add_child(lb2)
-		var gq := MeshInstance3D.new(); var gp := PlaneMesh.new(); gp.size = Vector2(2.3, 2.3); gq.mesh = gp; gq.material_override = Gfx.untoned(Color("ff4a1e"), null, ex, 0.9); gq.position = Vector3(q[0], 0.012, q[1]); gq.visible = false; G.add_child(gq)
-		var sh := MeshInstance3D.new(); var scyl := CylinderMesh.new(); scyl.top_radius = 1.15; scyl.bottom_radius = 1.25; scyl.height = 3.4; scyl.radial_segments = 16; scyl.rings = 0; scyl.cap_top = false; scyl.cap_bottom = false
-		sh.mesh = scyl; sh.material_override = shaft_mat; sh.position = Vector3(q[0], 1.7, q[1]); sh.visible = false; G.add_child(sh)
-		hatches.push_back({"x": q[0], "z": q[1], "a": la, "b": lb2, "glow": gq, "shaft": sh, "open": false, "k": 0.0})
-	MoonShadow.no_receive(hatches[0].a)
+	_hall(w, G, S, R, solid, glow, pipes, box)
 	_kit(G, solid, glow, pipes, kit_mat, glow_mat)
-	# supply crates along the corridor, in the bridge and round the hall
+	# supply crates: along the corridor and in the bridge where they always lay (the stage's own draws, as the ship drew them before
+	# 1.28.0; a draw that fell in the hall is passed over, so that the hall's new pit sends no crate out of it), then the hall's
+	# HALL_CRATES on its walkway, from numbers of its own
 	var fits := func(fx_: float, fz: float) -> bool:
 		var Rm := room_at(fx_, fz)
 		if Rm.is_empty() or Rm[5] == "pass": return false
 		if in_pit(fx_, fz, 1.4) or Phys.box_at(fx_, fz, 1.3, 0.05, 1.25): return false   # never on the floor over the pit
 		return fx_ > Rm[0] + 1.2 and fx_ < Rm[2] - 1.2 and fz > Rm[1] + 1.2 and fz < Rm[3] - 1.2
 	var on_gallery := func(gx: float, gz: float) -> bool: return gx >= BR.stairX0 - 1 and gx <= BR.x1 and (gz <= BR.z0 + 6.2 or gz >= BR.z1 - 6.2 or gx >= BR.eastX - 1.2)
+	var n_out := int(S.crates) - HALL_CRATES; var got := [0]; var HC := World.Rng.new(5161)
 	w._place_crates(G, int(S.crates), func() -> Array:
-			var k := R.next()
-			if k < 0.45: var a := R.rng(-90, 66); var b := R.rng(-11.8, -3.2); return [a, b]
-			if k < 0.65: var a2 := R.rng(-122, -98); var b2 := R.rng(-22, 7); return [a2, b2]
-			var a3 := R.rng(69, 161); var b3 := R.rng(-47.5, 43.5); return [a3, b3],
+			while got[0] < n_out:
+				var k := R.next()
+				if k < 0.45: var a := R.rng(-90, 66); var b := R.rng(-11.8, -3.2); return [a, b]
+				if k < 0.65: var a2 := R.rng(-122, -98); var b2 := R.rng(-22, 7); return [a2, b2]
+				R.rng(69, 161); R.rng(-47.5, 43.5)   # (one in the hall: passed over)
+			var a3 := HC.rng(69, 161); var b3 := HC.rng(-47.5, 43.5); return [a3, b3],
 		func(px: float, pz: float) -> bool:
 			if not fits.call(px, pz) or on_gallery.call(px, pz) or absf(px - DOORS[0].x) <= 3.0 or absf(px - DOORS[1].x) <= 3.0: return false
 			for hq in HATCHES:
 				if Vector2(hq[0] - px, hq[1] - pz).length() < 2.6: return false
-			return true)
+			if px > ROOMS[2][0]:   # (the hall's own: not in the way in at its door, nor on a patrol's beat)
+				if Vector2(px - DOORS[1].x, pz - (DOORS[1].z0 + DOORS[1].z1) / 2.0).length() < 8.0: return false
+				for b in HALL_BEATS:
+					if Geometry2D.get_closest_point_to_segment(Vector2(px, pz), Vector2(b[0], b[1]), Vector2(b[2], b[3])).distance_to(Vector2(px, pz)) < 1.8: return false
+			got[0] += 1; return true)
 	Phys.index_colliders(); Phys.build_nav()
 	w.start = (STARTS[part] as Dictionary).duplicate(); w.spawns.clear()
 
@@ -668,6 +645,162 @@ func _build_41(w: World, G: Node3D, solid: Array, glow: Array, box: Callable, pi
 		for lz: float in [bz - 6.0, bz + 6.0]: glow.push_back([2.4, 0.05, 1.0, lx, 8.97, lz, "dfeeff"])
 	for q in [[68.0, 7.0, bz], [74.0, 7.0, bz - 6.0], [74.0, 7.0, bz + 6.0]]: w.lamps.push_back({"x": q[0], "y": q[1], "z": q[2]})
 
+## 7. the main hall (the browser game's 5.16, the owner's wish again in 1.28.0), 94 x 93 m: the upside-down stepped pyramid sunk in the
+## middle of its floor and open from the start, a line of light on every step, eight tall pillars on its landings, the reactor's light
+## column from the bottom of the pit to the top of a pyramid roof, windows onto space on three sides, cargo round the walkway to hide
+## behind, and eight hatches (four round the walkway, four at the bottom) for the boss's third phase
+func _hall(w: World, G: Node3D, S: Dictionary, R: World.Rng, solid: Array, glow: Array, pipes: SurfaceTool, box: Callable) -> void:
+	var HR: Array = ROOMS[2]; var cx := HALL_C.x; var cz := HALL_C.y; var BOT := PYR_BOTTOM; var W := ROOF_WALL; var A := ROOF_APEX
+	var x0: float = HR[0]; var x1: float = HR[2]; var z0: float = HR[1]; var z1: float = HR[3]; var hx := (x1 - x0) / 2.0; var hz := (z1 - z0) / 2.0
+	var rx0 := cx - PYR_OX; var rx1 := cx + PYR_OX; var rz0 := cz - PYR_OZ; var rz1 := cz + PYR_OZ
+	Phys.PIT = {"x0": rx0, "x1": rx1, "z0": rz0, "z1": rz1, "y": BOT}; pit_open = true   # (the ground inside the pit's outline: its bottom)
+	var hall_mat := Gfx.std(Color.WHITE, 0.5, 0.5, hall_tex())
+	var hstrip := func(xa: float, za: float, xb: float, zb: float, y: float) -> MeshInstance3D:   # its picture laid by the metre, 6 m a picture
+		var f := MeshInstance3D.new(); f.mesh = floor_quad(xa, za, xb, zb, y, func(px: float, pz: float) -> Vector2: return Vector2(px / 6.0, pz / 6.0)); f.material_override = hall_mat; G.add_child(f); return f
+	# the walkway round the pit, in four strips, and the floor at the bottom
+	for q in [[x0, z0, x1, rz0], [x0, rz1, x1, z1], [x0, rz0, rx0, rz1], [rx1, rz0, x1, rz1]]: hstrip.call(q[0], q[1], q[2], q[3], 0.002)
+	var bottom: MeshInstance3D = hstrip.call(cx - pyr_bx, cz - pyr_bz, cx + pyr_bx, cz + pyr_bz, BOT + 0.002); bottom.name = "PitFloor"
+	# the steps: each a ring of four boxes from the bottom of the pit up to its tread (and the pit's own wall just outside the rim);
+	# people and robots both climb them (37.5 cm), flagged 'step' so the robots' way-finding walks over them
+	var step_list := []; var land_list := []
+	var band := func(xa: float, za: float, xb: float, zb: float, top: float, land: bool) -> void:
+		var c := Phys.add_collider(xa, BOT, za, xb, top, zb, "metal"); c.step = true; (land_list if land else step_list).push_back([xa, BOT, za, xb, top, zb])
+	var T2 := 0.3
+	band.call(rx0 - T2, rz0 - T2, rx1 + T2, rz0, 0.0, false); band.call(rx0 - T2, rz1, rx1 + T2, rz1 + T2, 0.0, false); band.call(rx0 - T2, rz0, rx0, rz1, 0.0, false); band.call(rx1, rz0, rx1 + T2, rz1, 0.0, false)
+	for st in steps:
+		var ix: float = st.ax - st.w; var iz: float = st.az - st.w; var ld: bool = int(st.land) > 0
+		band.call(cx - st.ax, cz - st.az, cx + st.ax, cz - iz, st.y, ld); band.call(cx - st.ax, cz + iz, cx + st.ax, cz + st.az, st.y, ld)
+		band.call(cx - st.ax, cz - iz, cx - ix, cz + iz, st.y, ld); band.call(cx + ix, cz - iz, cx + st.ax, cz + iz, st.y, ld)
+		# a line of light round the nose of every step, over its edge so it shows from above and below; brighter at the edge of a
+		# landing and round the floor at the bottom
+		var pc := "6fd2ff" if ld or int(st.k) == steps.size() else "3a8ee6"; var py: float = st.y - 0.035
+		glow.push_back([2 * ix + 0.18, 0.1, 0.09, cx, py, cz - iz - 0.01, pc]); glow.push_back([2 * ix + 0.18, 0.1, 0.09, cx, py, cz + iz + 0.01, pc])
+		glow.push_back([0.09, 0.1, 2 * iz + 0.18, cx - ix - 0.01, py, cz, pc]); glow.push_back([0.09, 0.1, 2 * iz + 0.18, cx + ix + 0.01, py, cz, pc])
+	var step_mi := MeshInstance3D.new(); step_mi.name = "PitSteps"; step_mi.mesh = uv_boxes(step_list, 2.0); step_mi.material_override = Gfx.std(Color.WHITE, 0.55, 0.5, step_tex())
+	var land_mi := MeshInstance3D.new(); land_mi.name = "PitLandings"; land_mi.mesh = uv_boxes(land_list, 6.0); land_mi.material_override = hall_mat
+	for n: MeshInstance3D in [step_mi, land_mi]: G.add_child(n); MoonShadow.caster(n)
+	var rw := 0.16   # round the rim: a hazard line on the walkway
+	glow.push_back([2 * PYR_OX + 2 * rw, 0.02, rw, cx, 0.012, rz0 - rw / 2, "e8b040"]); glow.push_back([2 * PYR_OX + 2 * rw, 0.02, rw, cx, 0.012, rz1 + rw / 2, "e8b040"])
+	glow.push_back([rw, 0.02, 2 * PYR_OZ, rx0 - rw / 2, 0.012, cz, "e8b040"]); glow.push_back([rw, 0.02, 2 * PYR_OZ, rx1 + rw / 2, 0.012, cz, "e8b040"])
+	# the reactor: a low square dais at the bottom, a column of light from it to the top of the roof, rods and rings round it, housings
+	# at its foot and its head, and two rings of light turning over it (lamps on each, so you see them turn)
+	var RD: float = REACTOR.dais; var base: float = REACTOR.base
+	box.call(cx - RD, BOT, cz - RD, cx + RD, base, cz + RD, "3d4454")
+	for e in [[-RD, -RD, RD, -RD], [-RD, RD, RD, RD], [-RD, -RD, -RD, RD], [RD, -RD, RD, RD]]: glow.push_back([maxf(0.05, absf(e[2] - e[0])), 0.03, maxf(0.05, absf(e[3] - e[1])), cx + (e[0] + e[2]) / 2, base + 0.01, cz + (e[1] + e[3]) / 2, "5ec8ff"])
+	var core_top := A - 1.6; var core_h := core_top - base
+	Phys.add_collider(REACTOR.x - REACTOR.r, base, REACTOR.z - REACTOR.r, REACTOR.x + REACTOR.r, A, REACTOR.z + REACTOR.r, "metal")
+	var core := MeshInstance3D.new(); core.name = "Core"; var cm := CylinderMesh.new(); cm.top_radius = 1.2; cm.bottom_radius = 1.2; cm.height = core_h; cm.radial_segments = 24; cm.rings = 0; core.mesh = cm
+	core_mat = Gfx.unlit(World.lin("8fd8ff")); core.material_override = core_mat; core.position = Vector3(cx, base + core_h / 2, cz); G.add_child(core)
+	for i in 8: var ra := (i / 8.0) * TAU; solid.push_back([0.22, core_h, 0.22, cx + cos(ra) * 1.55, base + core_h / 2, cz + sin(ra) * 1.55, "3a4150"])
+	var ry := base + 2.5
+	while ry < core_top - 1.0:
+		var tor := TorusMesh.new(); tor.inner_radius = 1.5; tor.outer_radius = 1.74; tor.rings = 28; tor.ring_segments = 6; pipes.append_from(tor, 0, Transform3D(Basis.IDENTITY, Vector3(cx, ry, cz))); ry += 4.5
+	box.call(cx - 2.1, base, cz - 2.1, cx + 2.1, base + 0.9, cz + 2.1, "353b48"); solid.push_back([3.6, 1.6, 3.6, cx, core_top + 0.8, cz, "353b48"])
+	for e in [[-2.1, -2.1, 2.1, -2.1], [-2.1, 2.1, 2.1, 2.1], [-2.1, -2.1, -2.1, 2.1], [2.1, -2.1, 2.1, 2.1]]: glow.push_back([maxf(0.08, absf(e[2] - e[0]) + 0.08), 0.08, maxf(0.08, absf(e[3] - e[1]) + 0.08), cx + (e[0] + e[2]) / 2, base + 0.9, cz + (e[1] + e[3]) / 2, "8fe0ff"])
+	ring = _light_ring(G, 9.0, W + (A - W) * 0.45, 12); ring.name = "Ring"; ring2 = _light_ring(G, 3.6, A - 5.0, 6); ring2.name = "Ring2"
+	# the pillars: square, dark, a light up each corner, amber bands every 6 m, a plinth and a capital; the outer four meet the roof,
+	# the inner four end in a lamp
+	for q in pillars():
+		var px: float = q[0]; var pz: float = q[1]; var h: float = q[2]; var y0: float = q[3]; var y1: float = q[4]; var holds: bool = q[5]
+		box.call(px - h, y0, pz - h, px + h, y1, pz + h, "2f3542"); box.call(px - h - 0.35, y0, pz - h - 0.35, px + h + 0.35, y0 + 0.9, pz + h + 0.35, "3d4454")
+		solid.push_back([2 * h + 0.6, 0.8, 2 * h + 0.6, px, y1 - 2.4 if holds else y1 - 0.6, pz, "3d4454"])
+		for c in [[-1.0, -1.0], [1.0, -1.0], [-1.0, 1.0], [1.0, 1.0]]: glow.push_back([0.1, y1 - y0 - 3.2, 0.1, px + c[0] * (h + 0.02), (y0 + 0.9 + y1 - 2.3) / 2, pz + c[1] * (h + 0.02), "4fb8ff"])
+		var by := y0 + 6.0
+		while by < y1 - 3.5: glow.push_back([2 * h + 0.08, 0.14, 2 * h + 0.08, px, by, pz, "e8b040"]); by += 6.0
+		if not holds: glow.push_back([2 * h - 0.2, 0.6, 2 * h - 0.2, px, y1 + 0.3, pz, "bfeaff"]); solid.push_back([2 * h + 0.2, 0.15, 2 * h + 0.2, px, y1 + 0.68, pz, "3d4454"])
+	# the roof: four faces from the top of the walls to the point, panels by the metre (5 m a picture), a light along each hip and up
+	# each face from every pilaster so the faces fan in to the top, rings of light up it; facing down into the hall
+	var C4 := [Vector2(x0, z0), Vector2(x1, z0), Vector2(x1, z1), Vector2(x0, z1)]; var apex := Vector3(cx, A, cz); var rst := SurfaceTool.new(); rst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 4:
+		var a2: Vector2 = C4[i]; var b2: Vector2 = C4[(i + 1) % 4]; var L := a2.distance_to(b2); var e2 := (b2 - a2) / L; var along := (HALL_C - a2).dot(e2)
+		var up := Vector2(HALL_C.distance_to(a2 + e2 * along), A - W).length(); var va := Vector3(a2.x, W, a2.y); var vb := Vector3(b2.x, W, b2.y)
+		var pts := [[va, Vector2(0, 0)], [vb, Vector2(L / 5.0, 0)], [apex, Vector2(along / 5.0, up / 5.0)]]; var cr := (vb - va).cross(apex - va)
+		if cr.y < 0.0: pts = [pts[1], pts[0], pts[2]]; cr = -cr   # (front faces wound clockwise as seen from below: the cross product points up, away)
+		for p in pts: rst.set_normal(-cr.normalized()); rst.set_uv(Vector2(p[1].x, -p[1].y)); rst.add_vertex(p[0])
+	var roof := MeshInstance3D.new(); roof.name = "Roof"; roof.mesh = rst.commit(); var rmat := Gfx.std(Color.WHITE, 0.75, 0.3, roof_tex()); rmat.cull_mode = BaseMaterial3D.CULL_DISABLED; roof.material_override = rmat; G.add_child(roof)
+	var rib := func(ax: float, az: float, wd: float, col: String) -> void:
+		var d := Vector3(cx - ax, A - W, cz - az); var L := d.length()
+		glow.push_back([wd, wd, L, (ax + cx) / 2, (W + A) / 2 - 0.35 - wd, (az + cz) / 2, col, [-asin(d.y / L), atan2(d.x, d.z), 0.0]])
+	for c: Vector2 in C4: rib.call(c.x, c.y, 0.32, "5ec8ff")
+	for i in range(1, 8):
+		var fx2 := x0 + i * (x1 - x0) / 8.0; var fz2 := z0 + i * (z1 - z0) / 8.0
+		rib.call(fx2, z0, 0.18, "2f86d8"); rib.call(fx2, z1, 0.18, "2f86d8"); rib.call(x0, fz2, 0.18, "2f86d8"); rib.call(x1, fz2, 0.18, "2f86d8")
+	for t: float in [0.2, 0.4, 0.6, 0.8]:
+		var y := W + (A - W) * t - 0.3; var ax := hx * (1.0 - t); var az := hz * (1.0 - t); var o := 0.25
+		glow.push_back([2 * ax, 0.1, 0.1, cx, y, cz - az + o, "2f86d8"]); glow.push_back([2 * ax, 0.1, 0.1, cx, y, cz + az - o, "2f86d8"])
+		glow.push_back([0.1, 0.1, 2 * az, cx - ax + o, y, cz, "2f86d8"]); glow.push_back([0.1, 0.1, 2 * az, cx + ax - o, y, cz, "2f86d8"])
+	var n := 26   # what stops bullets and jetpacks: rings of boxes stepping up under the faces (each at most a metre below the roof)
+	for i in n:
+		var t0 := float(i) / n; var t1 := float(i + 1) / n; var oxr := hx * (1 - t0); var ozr := hz * (1 - t0); var ixr := hx * (1 - t1); var izr := hz * (1 - t1)
+		var ya := W + (A - W) * t0; var yb := W + (A - W) * t1 + 0.3
+		for q in [[-oxr, -ozr, oxr, -izr], [-oxr, izr, oxr, ozr], [-oxr, -izr, -ixr, izr], [ixr, -izr, oxr, izr]]: Phys.add_collider(cx + q[0], ya, cz + q[1], cx + q[2], yb, cz + q[3], "metal")
+	# the walls: pilasters every 11.75 m with a light down each, light lines low and high, and three windows onto space
+	for i in range(1, 8):
+		var px := x0 + i * (x1 - x0) / 8.0
+		for q in [[z0, 1.0], [z1, -1.0]]:
+			var z: float = q[0]; var s2: float = q[1]
+			box.call(px - 0.55, 0.0, z + (0.0 if s2 > 0 else -0.55), px + 0.55, W, z + (0.55 if s2 > 0 else 0.0), "2a2f3a"); glow.push_back([0.08, W - 1.0, 0.04, px, W / 2, z + s2 * 0.57, "3a9cff"])
+	for i in range(1, 8):
+		var pz := z0 + i * (z1 - z0) / 8.0
+		for q in [[x0, 1.0], [x1, -1.0]]:
+			var x: float = q[0]; var s2: float = q[1]
+			if s2 > 0 and pz > -15.0 and pz < 0.0: continue   # clear of the door
+			box.call(x + (0.0 if s2 > 0 else -0.55), 0.0, pz - 0.55, x + (0.55 if s2 > 0 else 0.0), W, pz + 0.55, "2a2f3a"); glow.push_back([0.04, W - 1.0, 0.08, x + s2 * 0.57, W / 2, pz, "3a9cff"])
+	for y: float in [2.4, W - 1.2]:
+		glow.push_back([x1 - x0, 0.1, 0.04, cx, y, z0 + 0.04, "3a9cff"]); glow.push_back([x1 - x0, 0.1, 0.04, cx, y, z1 - 0.04, "3a9cff"]); glow.push_back([0.04, 0.1, z1 - z0, x1 - 0.04, y, cz, "3a9cff"])
+		if y > 7.0: glow.push_back([0.04, 0.1, z1 - z0, x0 + 0.04, y, cz, "3a9cff"])
+		else: glow.push_back([0.04, 0.1, -12.5 - z0, x0 + 0.04, y, (z0 - 12.5) / 2, "3a9cff"]); glow.push_back([0.04, 0.1, z1 + 2.5, x0 + 0.04, y, (z1 - 2.5) / 2, "3a9cff"])
+	for q in [[46.0, 10.0, x1 - 0.03, 11.0, cz, -PI / 2, 0.4, "HallWindow"], [40.0, 7.0, cx, 10.5, z0 + 0.03, 0.0, 0.75, "HallWindowN"], [40.0, 7.0, cx, 10.5, z1 - 0.03, PI, 0.2, "HallWindowS"]]:
+		var wm := MeshInstance3D.new(); wm.name = q[7]; var wq := QuadMesh.new(); wq.size = Vector2(q[0], q[1]); wm.mesh = wq; var wmat := Gfx.unlit(Color.WHITE); wmat.albedo_texture = space_tex(q[6])
+		wm.material_override = wmat; wm.position = Vector3(q[2], q[3], q[4]); wm.rotation.y = q[5]; G.add_child(wm)
+	solid.push_back([0.2, 0.4, 46.4, x1 - 0.1, 5.9, cz, "2a2f3a"]); solid.push_back([0.2, 0.4, 46.4, x1 - 0.1, 16.1, cz, "2a2f3a"])
+	for z: float in [z0, z1]: solid.push_back([40.4, 0.4, 0.2, cx, 6.9, z + (0.1 if z < 0 else -0.1), "2a2f3a"]); solid.push_back([40.4, 0.4, 0.2, cx, 14.1, z + (0.1 if z < 0 else -0.1), "2a2f3a"])
+	# cargo along the walkway, tall enough to hide behind from the boss's laser. Its heights and colours are its own numbers; the eighteen
+	# the browser game's 5.20 hall drew from the stage's for its nine pieces are drawn all the same, so the crates outside the hall stay
+	# where they were
+	for i in 18: R.next()
+	var CR := World.Rng.new(5160)
+	for q in [[86.0, -44.6, 5.2, 2.6], [101.0, -45.4, 5.2, 2.6], [129.0, -44.6, 5.2, 2.6], [144.0, -45.4, 5.2, 2.6], [86.0, 40.6, 5.2, 2.6], [101.0, 41.4, 5.2, 2.6],
+			[129.0, 40.6, 5.2, 2.6], [144.0, 41.4, 5.2, 2.6], [157.6, -24.0, 2.6, 5.2], [157.6, 20.0, 2.6, 5.2], [72.4, -32.0, 2.6, 5.2], [72.4, 34.0, 2.6, 5.2]]:
+		var h2 := CR.rng(5.0, 5.8); var c2: String = ["4b5568", "5a4a3a", "3e5a52", "5a3e44", "41495c"][int(floor(CR.next() * 5))]
+		box.call(q[0] - q[2] / 2, 0.0, q[1] - q[3] / 2, q[0] + q[2] / 2, h2, q[1] + q[3] / 2, c2); solid.push_back([q[2] + 0.06, 0.18, q[3] + 0.06, q[0], h2 * 0.36, q[1], "e8b040"]); solid.push_back([q[2] + 0.06, 0.18, q[3] + 0.06, q[0], h2 * 0.86, q[1], "e8b040"])
+		solid.push_back([q[2] + 0.04, 0.08, q[3] + 0.04, q[0], h2 * 0.5, q[1], "1c2028"])
+	# lamps: round the walkway, over each landing, at the bottom, and on top of the inner pillars
+	var L1: Dictionary = steps[PYR_PER - 1]; var L2: Dictionary = steps[2 * PYR_PER - 1]; var L3: Dictionary = steps[3 * PYR_PER - 1]
+	var m1 := Vector2(L1.ax - L1.w / 2.0, L1.az - L1.w / 2.0); var m2 := Vector2(L2.ax - L2.w / 2.0, L2.az - L2.w / 2.0); var m3 := Vector2(L3.ax - L3.w / 2.0, L3.az - L3.w / 2.0)
+	var y1l: float = L1.y + 4.0; var y2l: float = L2.y + 4.0; var y3l: float = L3.y + 4.0
+	for q in [[80.0, 12.0, -44.0], [115.0, 12.0, -44.0], [150.0, 12.0, -44.0], [80.0, 12.0, 40.0], [115.0, 12.0, 40.0], [150.0, 12.0, 40.0], [158.0, 12.0, -2.0], [72.0, 12.0, 22.0],
+			[cx, y1l, cz - m1.y], [cx, y1l, cz + m1.y], [cx - m1.x, y1l, cz], [cx + m1.x, y1l, cz],
+			[cx - m2.x * 0.7, y2l, cz - m2.y * 0.7], [cx + m2.x * 0.7, y2l, cz - m2.y * 0.7], [cx - m2.x * 0.7, y2l, cz + m2.y * 0.7], [cx + m2.x * 0.7, y2l, cz + m2.y * 0.7],
+			[cx, y3l, cz - m3.y], [cx, y3l, cz + m3.y], [cx - m3.x, y3l, cz], [cx + m3.x, y3l, cz], [cx - 7.0, BOT + 4.0, cz - 7.0], [cx + 7.0, BOT + 4.0, cz + 7.0]]:
+		w.lamps.push_back({"x": q[0], "y": q[1], "z": q[2]})
+	for q in pillars():
+		if not q[5]: w.lamps.push_back({"x": q[0], "y": float(q[4]) + 1.4, "z": q[1]})
+	# eight hatches, shut and dark until the boss's third phase; then two leaves slide apart over a red glow, and a column of red light
+	# stands up out of each, bright at the floor and gone by head height (both shown as they are, without tone mapping)
+	var ex := Gfx.exposure(float(S.get("exposure", 1.15)))
+	var lid_mat := Gfx.std(World.lin("2a2f38"), 0.45, 0.7); var lid_mesh := Gfx.box(Vector3(1.2, 0.06, 2.4)); var shaft_mat := Gfx.untoned(Color.WHITE, shaft_tex(), ex, 0.9, true, true)
+	for q in HATCHES:
+		var hy: float = q[2]
+		glow.push_back([2.7, 0.01, 0.14, q[0], hy + 0.011, q[1] - 1.28, "e8b040"]); glow.push_back([2.7, 0.01, 0.14, q[0], hy + 0.011, q[1] + 1.28, "e8b040"])
+		glow.push_back([0.14, 0.01, 2.7, q[0] - 1.28, hy + 0.011, q[1], "e8b040"]); glow.push_back([0.14, 0.01, 2.7, q[0] + 1.28, hy + 0.011, q[1], "e8b040"])
+		var la := MeshInstance3D.new(); la.mesh = lid_mesh; la.material_override = lid_mat; la.position = Vector3(q[0] - 0.6, hy + 0.035, q[1]); G.add_child(la)
+		var lb2 := MeshInstance3D.new(); lb2.mesh = lid_mesh; lb2.material_override = lid_mat; lb2.position = Vector3(q[0] + 0.6, hy + 0.035, q[1]); G.add_child(lb2)
+		var gq := MeshInstance3D.new(); var gp := PlaneMesh.new(); gp.size = Vector2(2.3, 2.3); gq.mesh = gp; gq.material_override = Gfx.untoned(Color("ff4a1e"), null, ex, 0.9); gq.position = Vector3(q[0], hy + 0.012, q[1]); gq.visible = false; G.add_child(gq)
+		var sh := MeshInstance3D.new(); var scyl := CylinderMesh.new(); scyl.top_radius = 1.15; scyl.bottom_radius = 1.25; scyl.height = 3.4; scyl.radial_segments = 16; scyl.rings = 0; scyl.cap_top = false; scyl.cap_bottom = false
+		sh.mesh = scyl; sh.material_override = shaft_mat; sh.position = Vector3(q[0], hy + 1.7, q[1]); sh.visible = false; G.add_child(sh)
+		hatches.push_back({"x": q[0], "z": q[1], "y": hy, "a": la, "b": lb2, "glow": gq, "shaft": sh, "open": false, "k": 0.0})
+	MoonShadow.no_receive(hatches[0].a)
+
+## a ring of light R0 round, lying flat over the reactor at height y, with n lamps on it so you see it turn
+func _light_ring(G: Node3D, R0: float, y: float, n: int) -> Node3D:
+	var m := MeshInstance3D.new(); var tor := TorusMesh.new(); tor.inner_radius = R0 - 0.2; tor.outer_radius = R0 + 0.2; tor.rings = 64; tor.ring_segments = 6; m.mesh = tor
+	m.material_override = Gfx.unlit(World.lin("4fb8ff")); m.position = Vector3(HALL_C.x, y, HALL_C.y); G.add_child(m)
+	var lamp_mesh := Gfx.box(Vector3(0.7, 0.7, 0.7)); var lamp_mat := Gfx.unlit(World.lin("e8f6ff"))
+	for i in n:
+		var a := (float(i) / n) * TAU; var l := MeshInstance3D.new(); l.mesh = lamp_mesh; l.material_override = lamp_mat; l.position = Vector3(cos(a) * R0, 0.0, sin(a) * R0); m.add_child(l)
+	return m
+
 func _wall(pass_: int, d: int, a: int, c: Dictionary, GX: float, GZ: float, CS: float, T: float) -> Array:
 	if pass_ == 0:
 		var zb := GZ + (a if d < 0 else a + 1) * CS
@@ -686,7 +819,7 @@ func populate(put: Callable, SR: World.Rng, boss_opts: Dictionary) -> void:
 		if area == part: return put.call(type, at, opts)
 		SR.rng(0, TAU); return null   # (another part's robot: put's own draw for its facing, taken all the same)
 	var bo := {"boss": true, "yaw": -PI / 2}; bo.merge(boss_opts, true)
-	var boss = p.call("hall", "bdrone", {"x": 106.0, "z": 22.0, "y": 9.5}, bo)
+	var boss = p.call("hall", "bdrone", {"x": 96.0, "z": -7.5, "y": 9.5}, bo)
 	if boss != null: boss.sealed = true
 	var bee = p.call("bridge", "gdrone", {"x": -108.0, "z": -7.5, "y": 9.5}, {"scale": 1.25, "yaw": PI / 2})
 	if bee != null: bee.sealed = true
@@ -697,9 +830,9 @@ func populate(put: Callable, SR: World.Rng, boss_opts: Dictionary) -> void:
 		var z: float = -5.2 if i % 2 else -9.8; var x0 := -86.0 + i * 12.5; var x1 := minf(64.0, x0 + SR.rng(7, 10)); var px := x0 + SR.rng(0.5, 2)
 		var e = p.call("corr", "patrol", {"x": px, "z": z}, {"yaw": PI / 2}); var wt := SR.rng(0, 2)
 		if e != null: e.k.wp = [Vector2(x0, z), Vector2(x1, z)]; e.k.wi = 1; e.k.waitT = wt
-	# and eight in the main hall, round the dais, sealed in with the boss
-	for q in [[88.0, -45.5, 140.0, -45.5], [88.0, 43.3, 140.0, 43.3], [87.0, -22.0, 87.0, 18.0], [152.0, -22.0, 152.0, 18.0], [100.0, -33.2, 140.0, -33.2], [100.0, 21.2, 140.0, 21.2], [91.0, -26.0, 91.0, 10.0], [148.4, -26.0, 148.4, 10.0]]:
-		var e2 = p.call("hall", "patrol", {"x": q[0], "z": q[1]}, {"yaw": atan2(q[2] - q[0], q[3] - q[1])}); var wt2 := SR.rng(0, 2)
+	# and eight in the main hall, sealed in with the boss (HALL_BEATS)
+	for q in HALL_BEATS:
+		var e2 = p.call("hall", "patrol", {"x": q[0], "z": q[1], "y": q[4]}, {"yaw": atan2(q[2] - q[0], q[3] - q[1])}); var wt2 := SR.rng(0, 2)
 		if e2 != null: e2.k.wp = [Vector2(q[0], q[1]), Vector2(q[2], q[3])]; e2.k.wi = 1; e2.k.waitT = wt2; e2.sealed = true
 	# little drones: two dozen along the corridor
 	for i in 24:
@@ -757,7 +890,7 @@ func _bury(e, cover: int) -> void:
 	if e != null: e.bs = "hidden"; e.k.baseY = 0.0; e.k.cover = cover
 
 ## spider mines, buried: n of them in that stretch, a few metres apart (from all laid before), only on flat floor, none by a door,
-## a hatch or the dais. Those of another part are laid all the same (where they would lie), just not put on board
+## a hatch or the reactor's dais. Those of another part are laid all the same (where they would lie), just not put on board
 func _mines(p: Callable, SR: World.Rng, mines: Array, area: String, n: int, x0: float, x1: float, z0: float, z1: float) -> void:
 	var i := 0; var tries := 0
 	while i < n and tries < 900:
@@ -769,7 +902,7 @@ func _mines(p: Callable, SR: World.Rng, mines: Array, area: String, n: int, x0: 
 		for mq: Vector2 in mines:
 			if Vector2(mq.x - x, mq.y - z).length() < 3.0: near = true; break
 		if near: continue
-		if x > DAIS[0][0] - 0.8 and x < DAIS[0][2] + 0.8 and z > DAIS[0][1] - 0.8 and z < DAIS[0][3] + 0.8: continue
+		if absf(x - REACTOR.x) < REACTOR.dais + 0.8 and absf(z - REACTOR.z) < REACTOR.dais + 0.8: continue
 		var bad := false
 		for hq in HATCHES:
 			if Vector2(hq[0] - x, hq[1] - z).length() < 2.2: bad = true
@@ -825,31 +958,11 @@ func _slide(D: Dictionary) -> void:
 	var w: float = (D.z1 - D.z0) / 2; var k: float = D.open * D.open * (3.0 - 2.0 * D.open); var zc: float = (D.z0 + D.z1) / 2
 	(D.a as Node3D).position.z = zc - k * w; (D.b as Node3D).position.z = zc + k * w   # (each leaf all the way into the wall)
 
-## the boss's second phase: the floor round the reactor breaks up and falls into the stepped pit under it. the dais goes with it;
-## whatever stood there drops onto the steps (buried mines too, which land and arm again)
-func break_floor() -> void:
-	if broken: return
-	broken = true
-	Phys.PIT = {"x0": REACTOR.x - PYR_OX, "x1": REACTOR.x + PYR_OX, "z0": REACTOR.z - PYR_OZ, "z1": REACTOR.z + PYR_OZ, "y": PYR_BOTTOM}
-	for c in pit.cols: Phys.remove_collider(c)
-	(pit.dais as Node3D).visible = false; (pit.dais_glow as Node3D).visible = false
-	for n in pit.show: (n as Node3D).visible = true
-	for t in pit.tiles:
-		var n: Node3D = t.n; t.d = randf_range(0, 0.9) * (0.4 + 0.6 * Vector2(n.position.x - REACTOR.x, n.position.z - REACTOR.z).length() / PYR_OX); t.vy = 0.0; t.sx = randf_range(-1.6, 1.6); t.sz = randf_range(-1.6, 1.6)
-	for o in enemies.list:
-		if o.alive and o.type == "mine" and in_pit(o.pos.x, o.pos.z) and (o.bs == "hidden" or o.bs == "arm"): o.bs = "fall"; o.vy = 0.0; o.vel = Vector3.ZERO
-	Phys.nav_patch_boxes(pit.cols); Phys.update_flow(player.pos.x, player.pos.z)
-	if fx:
-		for i in 7: fx.explode(Vector3(REACTOR.x + randf_range(-PYR_OX, PYR_OX) * 0.8, 0.3, REACTOR.z + randf_range(-PYR_OZ, PYR_OZ) * 0.8), i < 2)
-	Snd.play("boom", 1.0, Vector3(REACTOR.x, 0, REACTOR.z)); Snd.play("alarm"); player.shake = maxf(player.shake, 0.9); Snd.buzz(260)
-	if fx: fx.chunks(Vector3(REACTOR.x, 0.5, REACTOR.z), 40, 0.5, "metal")
-	game.say_banner("바닥 붕괴", "메인홀 바닥이 무너져 지하의 역피라미드 계단이 드러났습니다", 3.0)
-
 ## the boss's third phase: every hatch in the hall floor slides open and drones come up out of them, a few at a time
 func open_hatches() -> void:
 	if not hatch_q.is_empty() or hatches[0].open: return
 	for Hh in hatches: Hh.open = true
-	for i in 32: var Hq: Dictionary = hatches[i % hatches.size()]; hatch_q.push_back({"x": Hq.x, "z": Hq.z, "t": 1.2 + (i / hatches.size()) * 2.2 + randf_range(0, 0.8)})
+	for i in 32: var Hq: Dictionary = hatches[i % hatches.size()]; hatch_q.push_back({"x": Hq.x, "z": Hq.z, "y": Hq.y, "t": 1.2 + (i / hatches.size()) * 2.2 + randf_range(0, 0.8)})
 	Snd.play("alarm"); game.say_banner("해치 개방", "메인홀 바닥에서 드론 수십 대가 출격합니다", 2.6)
 
 ## the airlock's inner door: shutting slowly once it is told to (after the opening scene), then held where it is
@@ -859,17 +972,6 @@ func anim_door(dt: float) -> void:
 
 func update(dt: float, time: float) -> void:
 	anim_door(dt)
-	if break_t > 0.0:
-		break_t -= dt
-		if break_t <= 0.0: break_floor()
-	if broken:
-		for t in pit.tiles:
-			var n: Node3D = t.n
-			if not n.visible: continue
-			t.d -= dt
-			if t.d > 0.0: n.position.y = -0.068 + sin(t.d * 60.0) * 0.03; continue
-			t.vy -= 18.0 * dt; n.position.y += t.vy * dt; n.rotation.x += t.sx * dt; n.rotation.z += t.sz * dt
-			if n.position.y < PYR_BOTTOM - 2.0: n.visible = false
 	# the two doors: shut until you stand right against one from the corridor side, and only the door of the part played opens
 	# (the bridge's in 4-2, the hall's in 4-3; in 4-1 neither); shut, they stop bullets
 	key_hint_t -= dt
@@ -890,8 +992,9 @@ func update(dt: float, time: float) -> void:
 		var hon: bool = Hh.k > 0.05; (Hh.glow as Node3D).visible = hon; (Hh.shaft as Node3D).visible = hon
 		if hon:
 			((Hh.glow as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("opacity", 0.75 + 0.2 * sin(time * 8.0 + Hh.x))
-			var sy: float = Hh.k * (0.9 + 0.1 * sin(time * 5.0 + Hh.z)); (Hh.shaft as Node3D).scale.y = sy; (Hh.shaft as Node3D).position.y = 1.7 * sy
+			var sy: float = Hh.k * (0.9 + 0.1 * sin(time * 5.0 + Hh.z)); (Hh.shaft as Node3D).scale.y = sy; (Hh.shaft as Node3D).position.y = Hh.y + 1.7 * sy
 	if core_mat: var kk := 0.82 + 0.14 * sin(time * 2.6) + 0.04 * sin(time * 19.0); core_mat.albedo_color = World.lin(Color(0.45 * kk, 0.82 * kk, 1.0 * kk))   # (three.js's colour numbers are linear)
 	if ring: ring.rotation.y += dt * 0.35
+	if ring2: ring2.rotation.y -= dt * 0.6
 	if screens_mat: var sk := 0.85 + 0.15 * sin(time * 4.3); screens_mat.albedo_color = World.lin(Color(sk, sk, sk))
 	if key_obj != null and key_obj.visible: key_obj.rotation.y += dt * 1.2; Gfx.set_alpha(key_glow.material_override, 0.55 + 0.3 * sin(time * 4.0))

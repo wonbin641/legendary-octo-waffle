@@ -137,8 +137,8 @@ func draw(ci, size: Vector2) -> void:
 	while v <= CX + H: ci.draw_line(Vector2(X.call(v), Z.call(CZ - H)), Vector2(X.call(v), Z.call(CZ + H)), gc, gw); v += step
 	v = ceilf((CZ - H) / step) * step
 	while v <= CZ + H: ci.draw_line(Vector2(X.call(CX - H), Z.call(v)), Vector2(X.call(CX + H), Z.call(v)), gc, gw); v += step
-	# the ship: once the hall's floor has fallen in, its stepped pit, each step a shade darker, the landings picked out, the depths marked
-	if live and stage == 4 and w.ship != null and w.ship.broken:
+	# the ship: the main hall's stepped pit (open from the start), each step a shade darker, the landings picked out, the depths marked
+	if live and stage == 4 and w.ship != null and w.ship.pit_open:
 		var cx: float = Ship.REACTOR.x; var cz: float = Ship.REACTOR.z
 		var rect := func(ax: float, az: float) -> Rect2: return Rect2(X.call(cx - ax), Z.call(cz - az), 2.0 * ax * k, 2.0 * az * k)
 		ci.draw_rect(rect.call(Ship.PYR_OX, Ship.PYR_OZ), Color("1b2232"))

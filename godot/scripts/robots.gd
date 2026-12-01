@@ -499,7 +499,6 @@ func _shed(e: Enemies.Foe) -> void:
 	e.R = nw.R; e.H = nw.R * 2.0; e.bar_y = nw.R + 0.7; e.parts = shell_parts(nw.R); eye_tint(e, false)
 	game.say_banner("B-3 · %d페이즈" % (k.phase + 1), "껍데기가 모두 벗겨지고 핵이 드러났습니다 · 가장 작고 빠릅니다" if k.phase == 2 else "바깥 껍데기가 부서졌습니다 · 더 작고 빨라졌습니다", 2.6)
 	if k.phase == 2: world.ship.hatch_wait = 2.6   # and, once the banner has gone, the floor opens: drones by the dozen
-	if k.phase == 1: world.ship.break_t = 1.8      # and in the second the hall's floor breaks up and falls into the pit under it
 
 func _drop_mines(e: Enemies.Foe, n: int) -> void:
 	var live := 0
@@ -576,8 +575,9 @@ func _boss(e: Enemies.Foe, dt: float, dist: float, face_yaw: float) -> void:
 	e.pos.y = clampf(e.pos.y, Phys.ground_at(e.pos.x, e.pos.y, e.pos.z, R * 0.5) + R + 0.4, Ship.ceil_at(e.pos.x, e.pos.z) - R)
 	var rv := Vector2(e.pos.x - Ship.REACTOR.x, e.pos.z - Ship.REACTOR.z); var need: float = Ship.REACTOR.r + R + 0.8
 	if rv.length() < need: var rn := rv.normalized() if rv.length() > 0.001 else Vector2(1, 0); e.pos.x = Ship.REACTOR.x + rn.x * need; e.pos.z = Ship.REACTOR.z + rn.y * need
-	for q in Ship.PILLARS:
-		var qv := Vector2(e.pos.x - q[0], e.pos.z - q[1]); var nd := 1.2 * 1.42 + R + 0.3
+	for q in Ship.pillars():   # (over the top of an inner one it flies on)
+		if e.pos.y - R > float(q[4]) + 0.5: continue
+		var qv := Vector2(e.pos.x - q[0], e.pos.z - q[1]); var nd := float(q[2]) * 1.42 + R + 0.3
 		if qv.length() < nd: var qn := qv.normalized() if qv.length() > 0.001 else Vector2(1, 0); e.pos.x = q[0] + qn.x * nd; e.pos.z = q[1] + qn.y * nd
 	# face you, eye first
 	_turn(e, face_yaw, 6.0 if k.phase == 2 else 3.0, dt)
@@ -642,7 +642,7 @@ func tick(dt: float) -> void:
 			if q.t > 0.0: continue
 			sh.hatch_q.remove_at(i)
 			if game.boss == null or not game.boss.alive: continue
-			var mn := en.spawn("droneA", q.x + rnd(-0.4, 0.4), q.z + rnd(-0.4, 0.4), {"y": 0.3, "yaw": rnd(0, TAU)})
+			var mn := en.spawn("droneA", q.x + rnd(-0.4, 0.4), q.z + rnd(-0.4, 0.4), {"y": float(q.get("y", 0.0)) + 0.3, "yaw": rnd(0, TAU)})
 			mn.extra = true; mn.alert = true; mn.awake = true; mn.lod = 0.0; Snd.play("zap_drone", 1.0, mn.pos); _puff(Vector3(q.x, float(q.get("y", 0.0)) + 0.4, q.z), 2, 0.4, 0.5)
 	for i in range(blasts.size() - 1, -1, -1):
 		var b: Dictionary = blasts[i]; b.t -= dt
