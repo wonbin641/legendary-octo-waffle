@@ -18,8 +18,11 @@ const STAGE_STYLE := {
 	# 6-1, the elves' Silverwood: dusk under great pale trees, the air blue-green, lanterns and crystals for light
 	10: {"wood": true, "fog": [0.026, 0.07, 0.078], "density": 0.011, "zenith": [0.005, 0.016, 0.03], "glow": [0.03, 0.1, 0.1], "hemi": ["86a8b0", "20302a", 0.72], "moon": ["c4e6ff", 0.62], "lamp": ["8ff7ea", 0.62],
 		"seed": 91, "sunOff": [-36, 62, -28], "exposure": 1.12},
-	# stage 5, the toy room: a sunny bedroom, bright and warm
-	9: {"toy": true, "fog": [0.55, 0.62, 0.68], "density": 0.004, "zenith": [0.55, 0.62, 0.68], "glow": [0.0, 0.0, 0.0], "hemi": ["ffffff", "cdb99a", 0.5], "moon": ["fff1d6", 0.62], "lamp": ["ffffff", 0.0], "seed": 77, "crates": 24, "sunOff": [30, 60, 34], "exposure": 0.95},
+	# stage 5, the toy room: a sunny bedroom, bright and warm. (1.34.1, the owner's: "the white is too dazzling". Its sky light 0.35
+	# and its sun 0.217 where they were 0.5 and 0.62: on the web and the phone the shadowed sun is drawn in a pass of its own and added
+	# on the screen, and with those two together every pale thing in the sun came out pure white, walls, floor, the mattresses and the
+	# wardrobe, a sixth to two thirds of the screen. Now 1% at most, about a sixth darker, its colours in the sun again)
+	9: {"toy": true, "fog": [0.55, 0.62, 0.68], "density": 0.004, "zenith": [0.55, 0.62, 0.68], "glow": [0.0, 0.0, 0.0], "hemi": ["ffffff", "cdb99a", 0.35], "moon": ["fff1d6", 0.217], "lamp": ["ffffff", 0.0], "seed": 77, "crates": 24, "sunOff": [30, 60, 34], "exposure": 0.95},
 	# 1-2: the same docks later that night, a little colder, laid out differently
 	5: {"fog": [0.024, 0.031, 0.052], "density": 0.016, "zenith": [0.005, 0.008, 0.019], "glow": [0.05, 0.03, 0.03], "hemi": ["5a6c98", "2a2422", 0.6], "moon": ["a8bcff", 0.44], "lamp": ["ffb060", 1.8], "seed": 11, "crates": 40, "singles": 14, "empty": 0.12},
 	# 1-1: the docks again, another night, another layout, mist over the water
@@ -99,7 +102,7 @@ var wood: ElfWood = null   # stage 6-1: the elves' Silverwood and the Archmage's
 var plain: BannerPlain = null   # stage 6-2: the plain of the four banners
 var road: DemonRoad = null      # stage 6-A: the road to the fallen tower
 var altar: Caldera = null       # stage 6-B: the obsidian altar of the abyss
-const TOY_FPLUS_SUN := 2.5   # (the toy room's sun on Forward+: see build_stage)
+const TOY_FPLUS_SUN := 3.0   # (the toy room's sun on Forward+: see build_stage)
 var village: Village = null
 var lab: Lab = null
 var ship: Ship = null
@@ -440,7 +443,8 @@ func build_stage(stage: int) -> void:
 		Gfx.set_view_globals(e, 1.0, 0.0, fogc, fog_scene, env.fog_depth_end)
 		# the room was made on the compatibility renderer, which draws the shadowed sun in a pass of its own and adds it on the
 		# screen: what it lights comes out near white. Forward+ lights in one pass, so its sun is TOY_FPLUS_SUN times as strong
-		# for the same room (measured against the compatibility picture: within 2.4% a pixel, 1% in brightness)
+		# for the same room (measured against the compatibility picture from five places in it: within 2.8% a pixel, 0.1% in
+		# brightness; 2.5 for the brighter light before 1.34.1)
 		if Gfx.fplus: moon.light_energy = float(S.moon[1]) * TOY_FPLUS_SUN
 		hemi_up.light_energy = 0.0; hemi_dn.light_energy = 0.0
 		moon.shadow_enabled = true; moon.shadow_caster_mask = 0xFFFFFFFF; shadow_layer.visible = false; moon_shadow.render_target_update_mode = SubViewport.UPDATE_DISABLED; set_ao(false)

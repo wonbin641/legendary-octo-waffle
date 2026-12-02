@@ -51,6 +51,7 @@ func _ready() -> void:
 		covered.values().all(func(v): return v <= 0.01), covered)
 	main.guns.ads_held = false; await _bar_check()
 	await _heat_check()
+	await _toy_glare_check()
 	check("whatever names no font of its own (a drop-down's list, a tooltip) is drawn in the game's body font, which has the Korean (on the web, with no system fonts behind Godot's own, it came out as boxes)",
 		ThemeDB.fallback_font == main.f_body and main.f_body.has_char("총".unicode_at(0)) and main.f_body.has_char("탄".unicode_at(0)))
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
@@ -107,6 +108,24 @@ func _heat_check() -> void:
 		out[d[0]] = [c.to_html(false), e.to_html(false)]; ok = ok and good and r.position.y > vs.y * 0.8 and absf(r.get_center().x - vs.x / 2.0) < 1.0
 	s.heat = 0.0; s.hot = false; s.cool_t = 0.0
 	check("the machine gun's heat bar as drawn: low in the middle of the screen, its bright part yellow going orange at 30°C, orange-red at 102°C with the rest of it dark, a bright red when it jams at 120", ok, out)
+
+## stage 5 not dazzling (1.34.1, the owner's): from where you start, over the lower bunk and on the upper bunk, hardly anything on
+## the screen comes out near white (it was a sixth, a third and two thirds: the sun on every pale thing), and the room is still a
+## bright one
+func _toy_glare_check() -> void:
+	Store.settings.toyMode = "sweep"; main.command("start 9"); await _wait(2.0); main.player.invuln = 1e9; main.command("hudoff")
+	var out := {}; var ok := true
+	for v: Array in [["start", "0 1.7 56 0 0"], ["lower bunk", "-6 10 40 -0.75 -0.15"], ["upper bunk", "36 31 2 1.9 -0.25"]]:
+		main.command("cam " + str(v[1])); await _frames(20)
+		var img := get_viewport().get_texture().get_image(); var n := 0; var white := 0; var sum := 0.0
+		for y in range(0, img.get_height(), 4):
+			for x in range(0, img.get_width(), 4):
+				var c := img.get_pixel(x, y); var l := 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; n += 1; sum += l
+				if l > 0.92: white += 1
+		var wf := float(white) / n; var mean := sum / n
+		out[v[0]] = [snappedf(wf * 100.0, 0.1), snappedf(mean, 0.001)]; ok = ok and wf < 0.03 and mean > 0.45 and mean < 0.9
+	main.hud.visible = true; main.view.visible = true   # (what hudoff hid)
+	check("stage 5 is no longer dazzling: from the start, over the lower bunk and on the upper bunk under 3% of the screen near white, and still a bright room (% near white, mean brightness)", ok, out)
 
 ## the rifle aimed (the world zoomed to 42 degrees): two points of it fall on the screen just where a camera at the hip's angle
 ## of view, with no zoom, would put them

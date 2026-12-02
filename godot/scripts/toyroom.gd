@@ -130,11 +130,11 @@ func _crates() -> void:
 func _bed() -> void:
 	var x0 := 10.0; var x1 := 62.0; var z0 := -30.0; var z1 := 30.0
 	for p in [[x0, z0], [x1 - 2.4, z0], [x0, z1 - 2.4], [x1 - 2.4, z1 - 2.4]]: box(p[0], 0, p[1], p[0] + 2.4, BUNK_Y + 2.0, p[1] + 2.4, "a6d96a", "wood")   # the four posts, floor to top
-	box(x0, 4.4, z0, x1, 5.2, z1, "8cc456", "wood"); box(x0 + 0.6, 5.2, z0 + 0.6, x1 - 0.6, BED_Y, z1 - 0.6, "d2efb0", "bed")   # frame and mattress (walk under it: 4.4 m clear)
+	box(x0, 4.4, z0, x1, 5.2, z1, "8cc456", "wood"); box(x0 + 0.6, 5.2, z0 + 0.6, x1 - 0.6, BED_Y, z1 - 0.6, "c2e39c", "bed")   # frame and mattress (walk under it: 4.4 m clear; the mattress a little deeper green since 1.34.1, so the sun no longer turns it white)
 	beds.push_back([x0, z0, x1, z1, BED_Y])
 	box(x1, 0, z0, x1 + 1.6, BUNK_Y + 2.0, z1, "a6d96a", "wood")   # the headboard, against the east wall
 	# pillows and the teddy bear at the head of the bed: bunkers
-	box(49.0, BED_Y, -26.0, 59.0, BED_Y + 2.6, -8.0, "fdfdfd", "bed"); box(49.0, BED_Y, 8.0, 59.0, BED_Y + 2.6, 26.0, "ffe9a8", "bed")
+	box(49.0, BED_Y, -26.0, 59.0, BED_Y + 2.6, -8.0, "f0ede6", "bed"); box(49.0, BED_Y, 8.0, 59.0, BED_Y + 2.6, 26.0, "ffe9a8", "bed")
 	box(51.5, BED_Y, -4.5, 58.5, BED_Y + 5.0, 4.5, "a9743f", "bed"); ball(Vector3(55.0, BED_Y + 7.2, 0), 2.6, "b98146", false)
 	for e in [-1.0, 1.0]: ball(Vector3(55.0, BED_Y + 9.4, e * 2.2), 0.9, "8e5f31", false); ball(Vector3(52.0, BED_Y + 3.0, e * 4.6), 1.4, "b98146", false)
 	ball(Vector3(52.8, BED_Y + 6.9, 0), 1.0, "f0d9b0", false)
@@ -145,7 +145,7 @@ func _bed() -> void:
 	# the blanket hangs over the west edge down to the floor: the way up from the carpet
 	stairs(x0 - 14 * 0.75, 0, 20.0, "+x", 14, BED_Y / 14.0, 0.75, 9.0, "6aa3d6", "7fb4e0")   # lowest step out on the floor, the top one against the bed
 	# the upper bunk: its slab, a rail to hide behind, and the ladder up from the mattress
-	box(x0, BUNK_Y - 1.0, z0, x1, BUNK_Y - 0.4, z1, "8cc456", "wood"); box(x0 + 0.6, BUNK_Y - 0.4, z0 + 0.6, x1 - 0.6, BUNK_Y, z1 - 0.6, "ffd9e2", "bed"); beds.push_back([x0, z0, x1, z1, BUNK_Y])
+	box(x0, BUNK_Y - 1.0, z0, x1, BUNK_Y - 0.4, z1, "8cc456", "wood"); box(x0 + 0.6, BUNK_Y - 0.4, z0 + 0.6, x1 - 0.6, BUNK_Y, z1 - 0.6, "f5b8c6", "bed"); beds.push_back([x0, z0, x1, z1, BUNK_Y])   # (its mattress a deeper pink since 1.34.1: in the sun the pale one came out white)
 	for r in [[x0, z0, x1, z0 + 0.6], [x0, z1 - 0.6, 18.4, z1], [23.0, z1 - 0.6, x1, z1], [x0, z0, x0 + 0.6, -6.0], [x0, 6.0, x0 + 0.6, z1]]: box(r[0], BUNK_Y, r[1], r[2], BUNK_Y + 1.3, r[3], "a6d96a", "wood")
 	# the stairs up: outside the frame on the south side, from the bedside shelf along nearly the whole bed to a landing by its
 	# west end, where the rail is open. open planks on two side boards (not a wall: you still see in under them)
@@ -157,7 +157,7 @@ func _bed() -> void:
 		var p0 := Vector3(sx + 0.3, BED_Y - 0.35, sz + e * 1.55); var p1 := Vector3(lx, BUNK_Y - 0.95, sz + e * 1.55)
 		var sb := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.3, 0.8, p0.distance_to(p1)); sb.mesh = bm; sb.material_override = Gfx.std(Color("8cc456"), 0.7)
 		G.add_child(sb); sb.look_at_from_position((p0 + p1) / 2, p1, Vector3.UP)
-	box(48.0, BUNK_Y, -24.0, 58.0, BUNK_Y + 2.4, -10.0, "fdfdfd", "bed"); box(20.0, BUNK_Y, 4.0, 22.6, BUNK_Y + 1.8, 22.0, "f7a8bd", "bed"); box(34.0, BUNK_Y, -22.0, 36.6, BUNK_Y + 1.8, -2.0, "f7a8bd", "bed")
+	box(48.0, BUNK_Y, -24.0, 58.0, BUNK_Y + 2.4, -10.0, "f0ede6", "bed"); box(20.0, BUNK_Y, 4.0, 22.6, BUNK_Y + 1.8, 22.0, "f7a8bd", "bed"); box(34.0, BUNK_Y, -22.0, 36.6, BUNK_Y + 1.8, -2.0, "f7a8bd", "bed")
 	# springs: by the bed's west corners on the floor (up to the mattress and the desk), and on the mattress (up to the upper bunk)
 	_spring(6.0, -22.0, 0.0, 21.0); _spring(6.0, 10.0, 0.0, 21.0)
 	box(6.0, 0, -35.0, 14.0, BED_Y, -30.0, "f77f00", "wood"); _spring(9.0, -32.5, BED_Y, 32.0)   # a stool at the bed's corner, level with the mattress, with the spring for the upper bunk
@@ -245,7 +245,7 @@ func _north() -> void:
 	var cols := ["e63946", "f4d35e", "3d7dca", "5fbf8f", "f77f00", "9b7fd1", "f2f2f2"]
 	for i in 26: box(-60.0 + i * 2.05, 0.2 + (i % 4) * 4.0 + 0.4, -56.4, -58.2 + i * 2.05, 3.4 + (i % 4) * 4.0 + (i % 3) * 0.2, -56.0, cols[i % 7], "wood", false)   # book spines
 	for b in [[-58.0, 3.2, 6.0], [-48.0, 2.4, 9.0], [-22.0, 3.6, 5.0], [-14.0, 2.0, 4.0]]: box(b[0], SHELF_Y, -66.0, b[0] + b[2], SHELF_Y + b[1], -60.0, cols[int(absf(b[0])) % 7])   # books lying on top: cover
-	box(6.0, 0, -HALF, 50.0, WARD_Y, -54.0, "f1e3c8", "wood"); box(27.8, 0.5, -54.2, 28.2, WARD_Y - 0.5, -54.0, "cbb894", "wood", false)
+	box(6.0, 0, -HALF, 50.0, WARD_Y, -54.0, "e3cfa9", "wood")   # (a warmer beige since 1.34.1: the cream one shone white in the sun); box(27.8, 0.5, -54.2, 28.2, WARD_Y - 0.5, -54.0, "cbb894", "wood", false)
 	cyl(Vector3(26.0, 12.0, -53.8), 0.5, 0.5, "c9a227", false); cyl(Vector3(30.0, 12.0, -53.8), 0.5, 0.5, "c9a227", false)
 	box(12.0, WARD_Y, -66.0, 22.0, WARD_Y + 3.0, -58.0, "c98b5a"); box(34.0, WARD_Y, -64.0, 44.0, WARD_Y + 2.0, -58.0, "9b7fd1")   # a shoe box, a folded jumper
 	# a ruler laid from the bookshelf to the wardrobe, and a few steps of books up to the wardrobe's top
