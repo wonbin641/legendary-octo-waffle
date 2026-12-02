@@ -5167,6 +5167,29 @@ func _elf_wood(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, c
 	pl.pos = Vector3(-100.0, 0.0, 19.0); _wood_tick(gm, en, pl, g, pr, w, cam, 1.0); var cf_a := Gfx.get_tint(cf.mat as Material).a
 	W.ferns.erase(cf); (cf.n as Node).queue_free()
 	check("on the computer's renderer, where a see-through thing is drawn with a shader made from its material, a bed of ferns parts all the same (its alpha is set on what it is drawn with)", cf.mat is ShaderMaterial and cf_a < 0.3 and W.ferns.size() == 10, [cf_a])
+	# the tower's core (1.37.1, the owner's report: through the observatory's floor by its edge, down inside the core, and shut in
+	# at the bottom for good): every 10 cm of the round core, at its foot, at the gallery's height and just under its top, has no
+	# room for you; the top's floor, out to the core's wall, has no hole; nor where the old shafts were (r 7.4 m)
+	var core_room := []; var core_holes := []
+	for ci in range(-79, 80):
+		for cj in range(-79, 80):
+			var cv := Vector2(ci * 0.1, cj * 0.1)
+			if cv.length() >= ElfWood.T_CORE: continue
+			for cy: float in [0.0, ElfWood.T_F2 + 0.5, ElfWood.T_F3 - 2.0]:
+				if Phys.collide_at(T.x + cv.x, cy + 0.01, T.y + cv.y, Player.R, Player.HEIGHT) == null: core_room.push_back(Vector3(cv.x, cy, cv.y))
+			if Phys.collide_at(T.x + cv.x, ElfWood.T_F3 + 0.01, T.y + cv.y, Player.R, Player.HEIGHT) == null and Phys.ground_at(T.x + cv.x, ElfWood.T_F3 + 0.05, T.y + cv.y, Player.R) < ElfWood.T_F3 - 0.01: core_holes.push_back(cv)
+	var shaft_at := Vector2(T.x + 6.2, T.y + 4.5)
+	check("the tower's core is solid all the way round, as round as it is drawn: nowhere in it, at its foot, at the gallery's height or under its top, is there room for you, and the observatory's floor has no hole down into it, out to the wall (where until 1.37.1 there were eight shafts a body wide, from the top to the ground)",
+		core_room.is_empty() and core_holes.is_empty() and Phys.collide_at(shaft_at.x, 0.01, shaft_at.y, Player.R, Player.HEIGHT) != null and absf(Phys.ground_at(shaft_at.x, ElfWood.T_F3 + 0.05, shaft_at.y, Player.R) - ElfWood.T_F3) < 0.01
+		and ElfWood.core_boxes().size() == ElfWood.CORE_N, [core_room.slice(0, 6), core_room.size(), core_holes.slice(0, 6), core_holes.size()])
+	var core_feeds: Array = []; var core_feed0: Callable = gm.feed; gm.feed = func(t: String, _k) -> void: core_feeds.push_back(t)
+	pl.pos = Vector3(shaft_at.x, 0.0, shaft_at.y); pl.vel = Vector3.ZERO; _wood_tick(gm, en, pl, g, pr, w, cam, 0.1); var core_out := pl.pos
+	pl.pos = Vector3(T.x + 5.0, ElfWood.T_F3, T.y); _wood_tick(gm, en, pl, g, pr, w, cam, 0.1); var core_top := pl.pos
+	gm.feed = core_feed0
+	check("should anything put you inside the tower's core all the same, you are at once out in the court by the foot of its stair, on the ground and inside nothing, and told so; on its top (the observatory) you stay where you are",
+		core_out.distance_to(ElfWood.OUT_OF_CORE) < 0.3 and Phys.collide_at(core_out.x, core_out.y + 0.01, core_out.z, Player.R, Player.HEIGHT) == null and absf(Phys.ground_at(core_out.x, 1.0, core_out.z, Player.R)) < 0.01
+		and Vector2(core_out.x - ElfWood.AMP.x, core_out.z - ElfWood.AMP.z).length() > ElfWood.AMP_R and core_feeds.has("탑 속에 갇혀 탑 아래 뜰로 나왔습니다")
+		and core_top.distance_to(Vector3(T.x + 5.0, ElfWood.T_F3, T.y)) < 0.3, [core_out, core_top, core_feeds])
 	# the portals
 	var po0: Dictionary = W.portals[0]; var po1: Dictionary = W.portals[1]
 	pl.pos = po0.a; pl.vel = Vector3.ZERO; W.port_cd = 0.0; _wood_tick(gm, en, pl, g, pr, w, cam, 0.1); var port_a := pl.pos

@@ -385,6 +385,19 @@ func _crag() -> void:
 		for i in 9: var q := Vector3(lerpf(106.0, bx1, i / 8.0), T_F2 + 1.0, s); k.beam(q, q - Vector3(0, 1.0, 0), 0.05, C_WOOD2)
 	for px: float in [110.5, 117.0]: slab(px - 0.25, 0.0, 9.6, px + 0.25, T_F2 - 0.3, 10.1, C_WOOD2); slab(px - 0.25, 0.0, 11.4, px + 0.25, T_F2 - 0.3, 11.9, C_WOOD2)
 
+## the tower core's solid boxes, each (half its width along x, half along z) about the tower's middle: their corners on a ring
+## CORE_R round, from CORE_N of them, so that every inner corner where two meet lies outside the core's wall (T_CORE)
+const CORE_R := 8.3; const CORE_N := 16
+static func core_boxes() -> Array[Vector2]:
+	var out: Array[Vector2] = []; var a0 := acos(T_CORE / CORE_R)
+	for i in CORE_N:
+		var a := lerpf(a0, PI / 2.0 - a0, float(i) / (CORE_N - 1)); out.push_back(Vector2(cos(a), sin(a)) * CORE_R)
+	return out
+## inside the tower's core, below its top: nothing ever is, with core_boxes; should anything put you there all the same, update
+## puts you out at OUT_OF_CORE, the court by the stair's foot
+const OUT_OF_CORE := Vector3(119.5, 0.0, -4.0)
+static func in_core(q: Vector3) -> bool: return Vector2(q.x - TC.x, q.z - TC.y).length() < T_CORE and q.y < T_F3 - 0.05 and q.y > -1.0
+
 ## 6-7, the spiral tower: its court and colonnade, the stair that winds round its outside (twice), the library on the
 ## gallery half way up, the observatory on top under the glass dome, the great turning sphere in the middle of it
 func _tower() -> void:
@@ -392,7 +405,10 @@ func _tower() -> void:
 	k.disc(cx, 0.03, cz, 22.0, C_STONE.darkened(0.1), 40, T_STAIR)
 	# the core
 	k.cyl(cx, 0.0, cz, T_CORE, T_CORE, T_F3, C_STONE, 32, false); k.cyl(cx, T_F2 - 0.6, cz, T_CORE + 0.25, T_CORE + 0.25, 0.6, C_STONE2, 32, false); k.cyl(cx, T_F3 - 0.5, cz, T_CORE + 0.25, T_CORE + 0.25, 0.5, C_STONE2, 32, false)
-	for b: Array in [[8.0, 3.3], [5.7, 5.7], [3.3, 8.0]]: wall(cx - b[0], 0.0, cz - b[1], cx + b[0], T_F3, cz + b[1])
+	# what stops you: boxes with their corners on a ring just outside the core's wall (CORE_R), close enough together that
+	# none of the round core is left open between them (1.37.1, the owner's report: the three it had until then left eight
+	# shafts a body wide down its inside, the top's floor open over them; whoever fell in was shut in at the bottom)
+	for b: Vector2 in core_boxes(): wall(cx - b.x, 0.0, cz - b.y, cx + b.x, T_F3, cz + b.y)
 	for i in 12:
 		var a := i * TAU / 12.0 + 0.2
 		for yy: float in [3.0, 13.5]: glow.box(0.12, 2.6, 0.9, cx + cos(a) * (T_CORE + 0.05), yy + 1.3, cz + sin(a) * (T_CORE + 0.05), Color("6f9bff").darkened(0.15), -a)
@@ -741,6 +757,10 @@ func update(dt: float, p: Player) -> void:
 				if fx != null:
 					for i in 12: fx.glow(b + Vector3(randf_range(-0.6, 0.6), randf_range(0.0, 1.8), randf_range(-0.6, 0.6)), Vector3(0, randf_range(0.5, 2.0), 0), 0.6, 0.3, 0.04, Color(0.72, 0.57, 1.0, 0.8), 0.0, 1.0)
 				_tell("portal", "차원 도약 포탈 · 위층으로 옮겨졌습니다"); break
+	# never shut in the tower's core (1.37.1): out to the court by the stair's foot
+	if live and in_core(p.pos):
+		p.pos = OUT_OF_CORE; p.vel = Vector3.ZERO; p.shake = maxf(p.shake, 0.2)
+		if game != null: game.say_feed("탑 속에 갇혀 탑 아래 뜰로 나왔습니다")
 	# the puffballs: the spores' lift, and their growing back
 	for q: Dictionary in puffs:
 		if float(q.lift) > 0.0:
