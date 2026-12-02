@@ -772,8 +772,9 @@ func _cut_step(dt: float) -> void:
 	if world.ship != null: world.ship.anim_door(dt)
 	Snd.listener = cam.global_position; Snd.listener_yaw = cam.rotation.y
 
-## stage 5's music (scripts/music.gd): the briefing's and the results' music box, the match's march and what it should
-## follow (waiting to come back, under the bed, enemies about you, your shots and hurts, the last 30 seconds of the clock)
+## the music (scripts/music.gd): stage 5's (the briefing's and the results' music box, the match's march and what it should
+## follow: waiting to come back, under the bed, enemies about you, your shots and hurts, the last 30 seconds of the clock),
+## stage 6's battles', stage 1's theme (your shots, your health, the enemies left)
 var _near_t := 0.0; var _near := 0
 func music_ctx(dt: float) -> Dictionary:
 	if game.rm != null and (state == "playing" or state == "paused" or state == "down" or state == "cutscene"):   # stage 6's team battles: their own music (on through 6-A's look over the road and its lords' names)
@@ -783,6 +784,8 @@ func music_ctx(dt: float) -> Dictionary:
 	if state == "brief" and ui.sel == Store.ST_ELF: return {"warm": "rt" if Realm.picked() == "siege" else "rf"}   # (its stems made ready on the web; the swap mode plays the wood's set too)
 	if state == "brief" and ui.sel == Store.ST_ALTAR and Realm.picked_altar() != "solo": return {"warm": "rt"}   # (6-B's team battles: the tower's set)
 	if state == "brief" and ui.sel == Store.ST_PLAIN and game.rm != null: return {"warm": game.rm.mode.music_set()}
+	var yc = yard_for(state, ui.sel, game.stage, world.toy != null, game.ended, guns.shots, player.hp, player.max_hp, maxi(0, game.goal - game.kills), game.goal)
+	if yc != null: return yc
 	if world.toy == null or (state != "playing" and state != "paused"): return music_for(state, world.toy != null, null, false, Vector3.ZERO, false, 0, 0, 0.0)
 	_near_t -= dt
 	if _near_t <= 0.0:
@@ -790,6 +793,14 @@ func music_ctx(dt: float) -> Dictionary:
 		for e in enemies.list:   # (a team match's are all theirs and all fighting; the sweep's count once they are after you)
 			if e.alive and (game.tm != null or e.alert) and Vector2(e.pos.x - player.pos.x, e.pos.z - player.pos.z).length() < 20.0: _near += 1
 	return music_for(state, true, game.tm, game.ended, player.pos, player.out, _near, guns.shots, player.hp)
+
+## stage 1's theme (scripts/music.gd): its stems made ready in the briefing; from the helicopter's landing to the end (gone as the
+## stage is won); your shots, your health, the enemies left. null: not stage 1's to say
+static func yard_for(st: String, sel: int, stage: int, toy: bool, ended: bool, shots: int, hp: float, max_hp: float, left: int, total: int):
+	if st == "brief": return {"warm": "yard"} if sel == 1 else null
+	if stage != 1 or toy or not (st == "playing" or st == "paused" or st == "down" or st == "cutscene"): return null
+	if ended: return {}
+	return {"what": "yard", "paused": st == "paused", "shots": shots, "hp": hp, "max_hp": max_hp, "left": left, "total": total}
 
 static func music_for(st: String, toy: bool, tm, ended: bool, pos: Vector3, out: bool, near: int, shots: int, hp: float) -> Dictionary:
 	if not toy: return {}
@@ -989,8 +1000,9 @@ func command(line: String) -> Dictionary:
 		"wall":   # stage 5: the brick figure in the lineup puts up a wall
 			var bl: Array = enemies.list.filter(func(e): return e.type == "brick")
 			enemies.toys._build_wall(bl[0], Vector2(0, 1))
-		"music":   # stage 5's music: how it stands ('music blast': a blast right by you)
+		"music":   # the music: how it stands ('music blast': a blast right by you; 'music off', 'music on': none at all, to hear the sounds alone)
 			if a.size() > 1 and a[1] == "blast": Music.blast(Snd.listener)
+			if a.size() > 1 and (a[1] == "off" or a[1] == "on"): Music.off = a[1] == "off"
 			return Music.status()
 		"hurt": player.invuln = 0.0; player.hurt(float(a[1]), Vector3.ZERO)
 		"loop": Snd.loop(a[1], float(a[2]))   # a sound that keeps going (rotor, jet_lo, jet_hi) at this level, stopped at 0

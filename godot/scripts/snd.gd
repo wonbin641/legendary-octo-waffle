@@ -18,6 +18,7 @@ var _web: JavaScriptObject = null   # the web build's mix (WEB_MIX), when the so
 var music_bus := -1
 var _music_lp: AudioEffectLowPassFilter
 var _lp_hz := -1.0
+var _lp_res := -1.0
 var _next := 0
 var volume := 0.7
 var listener := Vector3.ZERO
@@ -127,11 +128,12 @@ const WEB_MIX := """window.__yarrSnd = (function (A) {
 		}
 		return true;
 	};
-	o.lowpass = (bus, hz) => {   // the music's bus: a low-pass, gliding to its new frequency
+	o.lowpass = (bus, hz, q) => {   // the music's bus: a low-pass, gliding to its new frequency; q its resonance (in dB, as Web Audio takes it)
 		const b = A.ctx && A.buses ? A.buses[bus] : null;
 		if (!b) return false;
 		let f = b.__yarr;
 		if (!f) { f = put(b, [A.ctx.createBiquadFilter()]); f.type = 'lowpass'; f.Q.value = 0.7; f.frequency.value = hz; }
+		if (typeof q === 'number' && f.Q.value !== q) f.Q.value = q;
 		f.frequency.setTargetAtTime(hz, A.ctx.currentTime, 0.05);
 		return true;
 	};
@@ -160,13 +162,16 @@ func music_together(streams: Array) -> float:
 	for st: AudioStream in streams: ids.push_back(str(st.get_instance_id()))
 	return MUSIC_LEAD if _web.togetherMusic(",".join(ids), MUSIC_LEAD) else 0.0
 
-## the music's low-pass (under the bed): Godot's filter on the bus, the browser's own on the web (where the bus carries none)
-func music_lowpass(hz: float) -> void:
-	if absf(hz - _lp_hz) < maxf(1.0, _lp_hz * 0.01): return
-	_lp_hz = hz
+## the music's low-pass (under the bed; stage 1's theme): Godot's filter on the bus, the browser's own on the web (where the bus
+## carries none). res: its resonance, Godot's (the filter's Q; the browser's filter takes the same Q in dB); -1 the bed's as it
+## has always been (0.5 here, 0.7 dB there)
+func music_lowpass(hz: float, res := -1.0) -> void:
+	if absf(hz - _lp_hz) < maxf(1.0, _lp_hz * 0.01) and res == _lp_res: return
+	_lp_hz = hz; _lp_res = res
 	if _web != null:
-		if not _web.lowpass(music_bus, hz): _lp_hz = -1.0   # (the browser's audio not up yet: again next time)
+		if not _web.lowpass(music_bus, hz, 0.7 if res < 0.0 else 20.0 * log(res) / log(10.0)): _lp_hz = -1.0   # (the browser's audio not up yet: again next time)
 		return
+	_music_lp.resonance = 0.5 if res < 0.0 else res
 	_music_lp.cutoff_hz = hz; AudioServer.set_bus_effect_enabled(music_bus, 0, hz < 18000.0)
 
 ## a sound's takes: name.wav and name__1..3.wav

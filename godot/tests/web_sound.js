@@ -3,8 +3,10 @@
 // game puts the browser game's own nodes into the mix (scripts/snd.gd, WEB_MIX). This plays sounds in the built game and
 // listens to both ears at Godot's master output: a sound on the right is heard on the right as the browser game's
 // StereoPanner pans it, a sound without a place is heard alike in both, and the master compressor is the browser game's.
-// Then stage 5's music (scripts/music.gd): its bus, its layers looped by the browser itself and started together, the
-// overtime's set taking over, the low-pass under the bed, the tape's sag after a blast.
+// Then the music (scripts/music.gd): stage 1's theme (its stems and opening begun together and looped by the browser, its
+// low-pass with the brief's resonance, a blast ducking it, your health sinking it); stage 5's (its bus, its layers looped by
+// the browser itself and started together, the overtime's set taking over, the low-pass under the bed, the tape's sag after a
+// blast). The sounds' own checks are made in stage 1 with its theme off ('music off').
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const DIR = path.resolve(__dirname, '..', '..', 'build', 'godot-web');
@@ -37,6 +39,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   await p.mouse.click(640, 360);   // (a click wakes the page's audio, as a player's would)
   await until('the page\'s audio to wake on the click', () => p.evaluate(() => { const S = window.__yarrSnd; return !!(S && S.A && S.A.ctx && S.A.ctx.state === 'running'); }));
   await y('start 1'); await until('stage 1 to be under way', async () => (await y('state')).state === 'playing');
+  await y('music off'); await until('stage 1\'s theme to be off (the sounds are listened to alone)', async () => (await playing()) === 0, 20000);
   const first = await y('sound coin'); await until('the coin to be heard to its end', async () => (await playing()) === 0);
   check('the web build plays sounds as samples, with the browser game\'s own nodes in its mix', first.web_mix === true && first.playback === 1, first);
   noErrors('starting a stage and playing a sound');
@@ -87,11 +90,30 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   check('the browser game\'s master compressor on the mix (threshold -14 dB, ratio 6, Web Audio\'s knee, attack and release)',
     mix !== null && mix.threshold === -14 && mix.ratio === 6 && mix.knee === 30 && Math.abs(mix.attack - 0.003) < 1e-6 && mix.release === 0.25, mix);
   noErrors('panning, looping and the compressor');
-  // stage 5's music
+  // the music: stage 1's theme, then stage 5's
   await y('hold 0');
   const music = () => p.evaluate(() => { const S = window.__yarrSnd, A = S.A, out = []; for (const n of A.sampleNodes.values()) { if (!S.musicIds.has(String(n.streamObjectId))) continue;
     out.push({ dur: +n.getSample()._audioBuffer.duration.toFixed(2), loop: n._source.loop, at: n._sourceStartTime, rate: n._source.playbackRate.value, bus: [...n._sampleNodeBuses.keys()].map((b) => A.buses.indexOf(b)) }); } return out; });
   const mbus = routes.mix + 13;
+  // stage 1's theme: its five stems and its opening begun at the one moment, the stems looped by the browser itself, its filter
+  await y('music on');
+  await until('stage 1\'s theme', async () => { const m = await music(); return m.filter((n) => n.dur === 24).length === 5 && m.some((n) => n.dur === 30); }, 20000);
+  const yd = await music(); const ys = yd.filter((n) => n.dur === 24), yo = yd.filter((n) => n.dur === 30);
+  const yspread = yd.length ? Math.max(...yd.map((n) => n.at)) - Math.min(...yd.map((n) => n.at)) : 99; const yLoud = await loudness();
+  check('stage 1\'s theme: the loop\'s five stems and the opening begun at the one moment, the stems looped by the browser (the opening once), on the music\'s bus',
+    ys.length === 5 && yo.length === 1 && ys.every((n) => n.loop) && !yo[0].loop && yspread < 0.003 && yd.every((n) => n.bus[0] === mbus) && yLoud > 0, { n: yd.length, yspread, yLoud });
+  const yf = () => p.evaluate((b) => { const f = window.__yarrSnd.A.buses[b].__yarr; return f instanceof BiquadFilterNode ? { type: f.type, q: f.Q.value, hz: f.frequency.value } : null; }, mbus);
+  await until('its filter to be up', async () => (await yf()) !== null, 10000); const yq = await yf();
+  check('its low-pass on the music\'s bus: the brief\'s resonance (0.75, in dB as the browser takes it), open while you are whole and all of them about',
+    yq !== null && yq.type === 'lowpass' && Math.abs(yq.q - 20 * Math.log10(0.75)) < 1e-3 && yq.hz > 19000, yq);
+  const yb = await y('music blast');
+  check('a blast right by you ducks it (the brief\'s ducking, its weight by how near)', yb.what === 'yard' && yb.y_ducks >= 1, { what: yb.what, ducks: yb.y_ducks });
+  await y('hurt 800'); let yLow = null; const yWant = 20000 + (750 - 20000) * ((0.35 - 0.2) / 0.35);
+  await until('your health under 35% to sink it', async () => { const f = await yf(); yLow = f.hz; return Math.abs(f.hz / yWant - 1) < 0.08; }, 8000);
+  check('your health at 20% (under 35%): the browser\'s filter goes down with it, to the brief\'s 11.75 kHz', yLow !== null && Math.abs(yLow / yWant - 1) < 0.08, { yLow, yWant });
+  noErrors('in stage 1\'s theme');
+  await y('menu'); await until('the theme to stop at the menu', async () => (await music()).length === 0, 20000);
+  // stage 5's music
   await y('brief 9'); await until('the briefing\'s music box to play', async () => (await music()).some((n) => n.dur === 24)); const lob = await music(); const lobLoud = await loudness();
   check('stage 5\'s briefing: its music box plays on the music\'s bus, looped by the browser itself', lob.length === 1 && lob[0].loop && lob[0].dur === 24 && lob[0].bus[0] === mbus && lobLoud > 0, { lob, lobLoud });
   await y('toymode escort'); await y('dev 1 1'); await y('start 9');

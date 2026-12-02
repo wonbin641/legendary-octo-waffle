@@ -74,7 +74,7 @@ func blast(c: Vector3, radius: float, dmg: float, hits_enemies: bool) -> void:
 	if fx:
 		fx.explode(c, true)
 		if radius > 6.0: fx.explode(c + Vector3(0.8, 0.3, -0.5), true); fx.chunks(c, 10, 0.2, "metal")
-	Snd.play("boom", 1.0, c); enemies.noise(c, 50)
+	Snd.play("boom", 1.0, c); enemies.noise(c, 50); Music.blast(c)
 	var body := Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z); var d := c.distance_to(body)
 	player.shake = maxf(player.shake, clampf(0.9 - d * 0.04, 0.0, 0.9))
 	if d < radius and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z)): player.hurt(dmg * (1.0 - d / radius), c, "body")
@@ -96,7 +96,7 @@ func _rocket_hit(p: Dictionary, e) -> void:
 		Snd.play("toy_boom", 1.0, c); Music.blast(c)
 	else:
 		if fx: fx.explode(c, true); fx.explode(c + Vector3(0.5, 0.4, -0.4), true)
-		Snd.play("boom", 1.0, c)
+		Snd.play("boom", 1.0, c); Music.blast(c)   # (stage 1's theme ducks by how near)
 	enemies.noise(c, 70)
 	player.shake = maxf(player.shake, clampf(0.7 - c.distance_to(player.pos) * 0.02, 0.0, 0.7))
 	if e != null and e.alive and hitmark.is_valid():
@@ -120,7 +120,7 @@ func _explode(p: Dictionary) -> void:
 		enemies.yours = true; enemies.splash(c, p.radius, p.dmg); enemies.yours = false; _crates_near(c, p.radius); return
 	if fx: fx.explode(c, true)
 	Snd.play("boom", 1.0, c); enemies.noise(c, 60)
-	if stage == Store.ST_TOY: Music.blast(c)   # (the toy room's music: the tape stretches)
+	Music.blast(c)   # (the toy room's music: the tape stretches; stage 1's theme ducks)
 	player.shake = maxf(player.shake, clampf(0.5 - c.distance_to(player.pos) * 0.02, 0.0, 0.5))
 	enemies.yours = true; enemies.splash(c, p.radius, p.dmg); enemies.yours = false
 	_crates_near(c, p.radius)

@@ -21,6 +21,19 @@ extends Node
 ## 3 with the fight for the objective (the sanctum resounded, the siege's second part); 4 at the climax (a gauge at 90%,
 ## overtime, the nucleus nearly broken). The sanctum's resonance: a bar's silence from the next bar line, then the drums at
 ## once. In overtime it climbs a semitone each time the hold shortens. An ultimate called near you: 6 dB under for 1.5 s.
+##
+## Stage 1 (the container docks) has its theme, "the steel maze" (tools/make_yard_music.py; 1.38.0, after the owner's design
+## brief): 160 BPM, five stems of one 16-bar loop (beat, bass, synth, air, tick) and a 30-second opening (the calm before them,
+## then the ring closing), started in the one frame with the loop 12 bars in, so the loop is at its first bar (a door slammed)
+## just as the opening ends. A fight in the opening (a shot of yours, a hurt) takes it into the loop at the next four-bar line.
+## The breakdown: three seconds without a shot or a hurt (in cover, reloading) and at the next bar line the beat, the bass and the
+## synths stop, the air and a stopwatch's ticks left; back at the next line once you fight again (a door slammed there if it is
+## not a phrase's first bar), else after four bars once there is a fight again, after eight at most; once in 32 bars even
+## without a lull. As the brief has it: under 35% of your health the music sinks (a low-pass from 20 kHz down to 750 Hz, 5 dB
+## down at none), otherwise it brightens with the enemies left (5.5 kHz and 3.5 dB down with none, open with all 100); a hurt
+## ducks it (0.45: to 350 Hz and 10 dB down at full weight; 20 ms in, back in 0.2 s, a cubic ease), a blast near you more
+## (by how near, in 12 m: held 0.08 s, back in 0.55 s); the filter's resonance 0.75. What is to change at a bar line changes
+## 0.05 s before it, so its downbeat is whole.
 
 const DIR := "res://music/"
 const BPM := 120.0; const OT_BPM := 150.0; const BARS := 16
@@ -74,6 +87,7 @@ var _pending: Array = []     # the web: streams to register as samples, one at a
 var _warm_t := 0.0
 var _clock := -1.0           # the audio's clock at the last frame
 var keep_log := false; var log: Array = []
+var off := false             # none at all (the tests, to listen to the sounds alone)
 
 # stage 6's team battles
 const R_SETS := ["rf", "rt", "rp"]   # the wood's, the tower's, 6-2's plain
@@ -93,6 +107,32 @@ var r_duck := 1.0
 var r_semis := 0; var r_pitch := 1.0
 var _warmed := {}
 
+# stage 1's theme
+const Y_LAYERS := ["beat", "bass", "synth", "air", "tick"]
+const Y_BAR := 1.5; const Y_LOOP := 24.0; const Y_OPEN := 30.0; const Y_PRE := 18.0   # (160 BPM; 16 bars a loop; the opening's 20; the loop started 12 bars in with it)
+const Y_MIX := {"open": {}, "main": {"beat": 1.0, "bass": 1.0, "synth": 1.0, "air": 1.0}, "break": {"air": 1.0, "tick": 1.0}}
+const Y_GAIN := 0.32         # the theme under the guns (음량 and 음악 on top)
+const Y_CUT := 20000.0; const Y_CUT_FEW := 5500.0; const Y_CUT_LOW := 750.0; const Y_LOW_HP := 0.35   # the brief's filter
+const Y_DB_FEW := -3.5; const Y_DB_LOW := -5.0
+const Y_DUCK_CUT := 350.0; const Y_DUCK_DB := 10.0; const Y_DUCK_IN := 0.02
+const Y_SMOOTH := 6.0; const Y_RES := 0.75
+const Y_BLAST_R := 12.0
+const Y_CALM := 3.0; const Y_GAP := 8; const Y_PACE := 32; const Y_BREAK := 4; const Y_BREAK_MAX := 8
+const Y_EDGE := 0.05
+var y_phase := ""            # "open", "main" (the loop), "" (none)
+var y_clock := 0.0           # music seconds since the opening began
+var y_rt := 0.0              # real seconds (the ducks go by it)
+var y_cut_at := -1.0         # the opening ended early (a fight in it): the clock of the four-bar line it ends at
+var y_break := false; var y_break_bars := 0; var y_since_break := 0
+var y_calm := 99.0           # seconds since your last shot or hurt
+var y_level := {}
+var y_open_level := 0.0
+var y_fade := 0.0
+var y_base_cut := 20000.0; var y_base_db := 0.0; var y_cut := 20000.0; var y_db := 0.0
+var y_ducks: Array = []      # [y_rt at its start, peak, hold, release]
+var _y := {}; var _y_open: AudioStreamPlayer
+var _y_shots := -1; var _y_hp := -1.0; var _y_line := -1; var _y_slam_at := -1.0; var _y_fought := false   # (a shot or a hurt since the last bar line)
+
 func _ready() -> void:
 	for k in LAYERS: _n[k] = _player("m_" + k, true)
 	for k in LAYERS + ["alarm"]: _o[k] = _player("o_" + k, true)
@@ -100,17 +140,20 @@ func _ready() -> void:
 	for s: String in R_SETS:
 		_r[s] = []
 		for i in 4: (_r[s] as Array).push_back(_player("%s_%d" % [s, i + 1], true))
+	for k in Y_LAYERS: _y[k] = _player("y_" + k, true)
+	_y_open = _player("y_open", false)
 	for i in 2:
 		var p := AudioStreamPlayer.new(); p.bus = "Music"; add_child(p); _shot.push_back(p)
 	for k in LAYERS: level[k] = 0.0
+	for k in Y_LAYERS: y_level[k] = 0.0
 	var loops := []
 	var realm: Array = []
 	for s: String in R_SETS: realm.append_array(_r[s])
-	for p: AudioStreamPlayer in _n.values() + _o.values() + [_lobby] + realm:
+	for p: AudioStreamPlayer in _n.values() + _o.values() + [_lobby] + realm + _y.values():
 		if p.stream != null: loops.push_back(p.stream)
 	Snd.music_loops(loops)
 	var together := []
-	for p: AudioStreamPlayer in _n.values() + _o.values() + [_leadin] + realm:
+	for p: AudioStreamPlayer in _n.values() + _o.values() + [_leadin] + realm + _y.values() + [_y_open]:
 		if p.stream != null: together.push_back(p.stream)
 	lead = Snd.music_together(together)
 
@@ -162,10 +205,11 @@ func _elapsed() -> float:
 func update(_frame_dt: float, ctx: Dictionary, dt := -1.0) -> void:
 	if dt < 0.0: dt = _elapsed()
 	var env_dt := minf(dt, 1.0)   # (levels, fades, the filter, the tape: at most a second at once; where the music is: all of dt)
-	var want: String = ctx.get("what", "")
+	var want: String = "" if off else ctx.get("what", "")
 	if want == "march" and what != "march" and what != "leadin": _start_match()
 	elif want == "lobby" and what != "lobby": _start_lobby()
 	elif want == "realm" and (what != "realm" or r_set != str(ctx.get("set", "rf"))): _start_realm(str(ctx.get("set", "rf")))
+	elif want == "yard" and what != "yard": _start_yard()
 	elif want == "" and what != "": _say("stop"); what = ""
 	var master := GAIN * volume * Snd.volume
 	# the lobby's music box
@@ -189,6 +233,9 @@ func update(_frame_dt: float, ctx: Dictionary, dt := -1.0) -> void:
 	if wm != "" and _r.has(wm):
 		if not _warmed.has(wm): _warmed[wm] = true; _warm(_r[wm])
 		_warm_step()
+	if wm == "yard":   # (stage 1's theme: its stems and its opening, made ready on the web while the briefing is open)
+		if not _warmed.has(wm): _warmed[wm] = true; _warm(_y.values() + [_y_open, "y_slam"])
+		_warm_step()
 	if what == "realm": _realm(dt, env_dt, ctx)
 	else:
 		r_fade = move_toward(r_fade, 0.0, env_dt / 1.5)
@@ -196,6 +243,14 @@ func update(_frame_dt: float, ctx: Dictionary, dt := -1.0) -> void:
 	var rm2 := R_GAIN * volume * Snd.volume * r_fade * r_duck * (0.4 if paused else 1.0)
 	for s: String in _r:
 		for i in 4: _vol(_r[s][i], r_level[i] * rm2 if s == r_set else 0.0)
+	# stage 1's theme
+	if what == "yard": _yard(dt, env_dt, ctx)
+	else:
+		y_fade = move_toward(y_fade, 0.0, env_dt / 2.0)
+		if y_fade <= 0.0 and y_phase != "": _stop_yard()
+	var ym := Y_GAIN * volume * Snd.volume * y_fade * (0.4 if paused else 1.0) * db_to_linear(y_db)
+	for k in Y_LAYERS: _vol(_y[k], y_level[k] * ym)
+	_vol(_y_open, y_open_level * ym)
 	var m2 := master * fade * (0.4 if paused else 1.0)
 	_tape(env_dt)
 	for k in LAYERS:
@@ -205,7 +260,8 @@ func update(_frame_dt: float, ctx: Dictionary, dt := -1.0) -> void:
 	if pitch != _pitch_set and (absf(pitch - _pitch_set) > 0.0005 or pitch == 1.0):   # (the last step home exactly)
 		_pitch_set = pitch
 		for p in _all(): p.pitch_scale = pitch
-	Snd.music_lowpass(lp)
+	if y_phase != "": Snd.music_lowpass(y_cut, Y_RES)   # (stage 1's theme: the brief's filter, its resonance)
+	else: Snd.music_lowpass(lp)
 
 func _all() -> Array:
 	var a: Array = [_leadin]
@@ -354,12 +410,92 @@ func _realm(adt: float, dt: float, ctx: Dictionary) -> void:
 		r_semis = semis; r_pitch = pow(2.0, semis / 12.0); _say("semis %d" % semis)
 		for p: AudioStreamPlayer in _r[r_set]: p.pitch_scale = r_pitch
 
-## a one-off on the music: the overtime's bell, a toy trumpet
-func shot(name: String, gain: float) -> void:
+# ---------------- stage 1's theme ----------------
+## the opening from its start and, silent, the loop's five stems 12 bars in, in the one frame: they go round together, and the
+## loop comes to its first bar as the opening ends
+func _start_yard() -> void:
+	_stop_yard(); _say("yard")
+	what = "yard"; y_phase = "open"; y_fade = 1.0; y_cut_at = -1.0; y_break = false; y_break_bars = 0; y_since_break = 0; y_calm = 0.0
+	y_ducks.clear(); y_base_cut = Y_CUT; y_base_db = 0.0; y_cut = Y_CUT; y_db = 0.0; y_open_level = 1.0
+	_y_shots = -1; _y_hp = -1.0; _y_line = -1; _y_slam_at = -1.0; _y_fought = false
+	for k in Y_LAYERS: y_level[k] = 0.0; _y[k].pitch_scale = 1.0; _vol(_y[k], 0.0)
+	_y_open.pitch_scale = 1.0; _vol(_y_open, 0.0); _y_open.play(0.0)
+	for k in Y_LAYERS: _y[k].play(Y_PRE)
+	y_clock = -lead   # (the web: they begin that much later)
+
+func _stop_yard() -> void:
+	for p: AudioStreamPlayer in _y.values() + [_y_open]:
+		if p.playing: p.stop()
+	y_phase = ""; y_cut = Y_CUT; y_db = 0.0
+
+## a frame of it. ctx: shots (yours), hp and max_hp (yours), left and total (the enemies)
+func _yard(adt: float, dt: float, ctx: Dictionary) -> void:
+	y_clock += adt; y_rt += dt
+	var shots: int = ctx.get("shots", 0); var hp: float = ctx.get("hp", 0.0)
+	var fought := _y_shots >= 0 and shots > _y_shots
+	if _y_hp >= 0.0 and hp < _y_hp - 0.5: fought = true; duck(0.45, 0.0, 0.2)   # (the brief's bullet)
+	_y_shots = shots; _y_hp = hp
+	y_calm = 0.0 if fought else y_calm + dt
+	if fought: _y_fought = true
+	if y_phase == "open":
+		if y_cut_at < 0.0 and fought and y_clock < Y_OPEN - 4.0 * Y_BAR - Y_EDGE:   # a fight before the build is through: into the loop at the next four-bar line
+			y_cut_at = ceilf((y_clock + Y_EDGE + 0.1) / (4.0 * Y_BAR)) * 4.0 * Y_BAR; _say("cut %.0f" % y_cut_at)
+		if y_clock >= (y_cut_at if y_cut_at > 0.0 else Y_OPEN) - Y_EDGE:
+			y_phase = "main"; y_since_break = 0; _y_line = int(floorf((y_clock + Y_PRE + Y_EDGE) / Y_BAR)); _say("main")
+	elif y_phase == "main":
+		var line := int(floorf((y_clock + Y_PRE + Y_EDGE) / Y_BAR))   # (the bar about to begin, Y_EDGE before it begins)
+		if line != _y_line: _y_line = line; _y_on_line(posmod(line, 16), line * Y_BAR - Y_PRE)
+	if _y_slam_at >= 0.0 and y_clock >= _y_slam_at: _y_slam_at = -1.0; shot("y_slam", 1.0, Y_GAIN * y_fade * db_to_linear(y_db))
+	var want: Dictionary = Y_MIX.open if y_phase == "open" else (Y_MIX["break"] if y_break else Y_MIX.main)
+	for k in Y_LAYERS: y_level[k] = move_toward(y_level[k], float(want.get(k, 0.0)), dt / 0.03)
+	y_open_level = move_toward(y_open_level, 1.0 if y_phase == "open" else 0.0, dt / 0.06)
+	if y_phase == "main" and y_open_level <= 0.0 and _y_open.playing: _y_open.stop()
+	# the brief's filter and level: your health under 35% sinks it; otherwise the enemies left brighten it
+	var hpr := clampf(hp / maxf(1.0, float(ctx.get("max_hp", 1000.0))), 0.0, 1.0)
+	var tc := Y_CUT; var tdb := 0.0
+	if hpr < Y_LOW_HP:
+		var dg := clampf((Y_LOW_HP - hpr) / Y_LOW_HP, 0.0, 1.0); tc = lerpf(Y_CUT, Y_CUT_LOW, dg); tdb = lerpf(0.0, Y_DB_LOW, dg)
+	else:
+		var crowd := clampf(float(ctx.get("left", 100)) / maxf(1.0, float(ctx.get("total", 100))), 0.0, 1.0); tc = lerpf(Y_CUT_FEW, Y_CUT, crowd); tdb = lerpf(Y_DB_FEW, 0.0, crowd)
+	var k := 1.0 - exp(-dt * Y_SMOOTH)
+	y_base_cut = lerpf(y_base_cut, tc, k); y_base_db = lerpf(y_base_db, tdb, k)
+	var w := duck_weight()
+	y_cut = lerpf(y_base_cut, Y_DUCK_CUT, w); y_db = y_base_db - Y_DUCK_DB * w
+
+## a bar line coming (Y_EDGE ahead): b the bar it begins (0..15), at the clock it begins at
+func _y_on_line(b: int, at: float) -> void:
+	var fought := _y_fought; _y_fought = false
+	if y_break:
+		y_break_bars += 1
+		if fought or y_break_bars >= Y_BREAK_MAX or (y_break_bars >= Y_BREAK and y_calm < Y_CALM):
+			y_break = false; y_since_break = 0; _say("break off")
+			if b % 4 != 0: _y_slam_at = at   # (the loop's own blows are on its phrases' first bars: elsewhere a door slams)
+	else:
+		y_since_break += 1
+		if y_since_break >= Y_GAP and (y_calm >= Y_CALM or (y_since_break >= Y_PACE and b % 4 == 0)):
+			y_break = true; y_break_bars = 0; _say("break")
+
+## the brief's ducking: to its peak in 20 ms, held, and back (fast, then gently: a cubic ease-out); a stronger one is not cut
+## short by a weaker (each goes its own way, the strongest heard)
+func duck(peak: float, hold: float, release: float) -> void:
+	if what != "yard": return
+	y_ducks.push_back([y_rt, clampf(peak, 0.0, 1.0), hold, release]); _say("duck %.2f" % peak)
+
+func duck_weight() -> float:
+	var w := 0.0
+	for i in range(y_ducks.size() - 1, -1, -1):
+		var d: Array = y_ducks[i]; var e := y_rt - float(d[0]); var pk: float = d[1]; var h: float = d[2]; var r: float = d[3]
+		if e >= Y_DUCK_IN + h + r: y_ducks.remove_at(i); continue
+		var v := pk * clampf(e / Y_DUCK_IN, 0.0, 1.0) if e < Y_DUCK_IN else (pk if e < Y_DUCK_IN + h else pk * pow(1.0 - (e - Y_DUCK_IN - h) / r, 3.0))
+		w = maxf(w, v)
+	return w
+
+## a one-off on the music: the overtime's bell, a toy trumpet; stage 1's door slam (base: the set's gain)
+func shot(name: String, gain: float, base := GAIN) -> void:
 	var s := _stream(name, false)
 	if s == null: return
 	var p := _shot[_next_shot]; _next_shot = (_next_shot + 1) % _shot.size()
-	p.stream = s; p.pitch_scale = pitch; _vol(p, GAIN * volume * Snd.volume * gain); p.play(); _say("shot " + name)
+	p.stream = s; p.pitch_scale = pitch; _vol(p, base * volume * Snd.volume * gain); p.play(); _say("shot " + name)
 
 ## how it stands (for the tests and the command line)
 func status() -> Dictionary:
@@ -369,6 +505,9 @@ func status() -> Dictionary:
 	for k in _o:
 		if _o[k].playing: on.push_back("o_" + k)
 	if _lobby.playing: on.push_back("lobby")
+	for k in _y:
+		if _y[k].playing: on.push_back("y_" + k)
+	if _y_open.playing: on.push_back("y_open")
 	if _leadin.playing: on.push_back("leadin")
 	for s: String in _r:
 		for i in 4:
@@ -377,11 +516,16 @@ func status() -> Dictionary:
 	for k in level: lv[k] = snappedf(level[k], 0.001)
 	return {"what": what, "state": state, "ot": ot, "w_ot": w_ot, "heat": heat, "battle": battle, "pitch": pitch, "lp": lp, "t": t, "fade": fade, "level": lv,
 		"playing": on, "bus": Snd.music_bus, "log": log.slice(-12),
+		"y_phase": y_phase, "y_clock": y_clock, "y_break": y_break, "y_break_bars": y_break_bars, "y_since_break": y_since_break, "y_cut_at": y_cut_at, "y_cut": y_cut, "y_db": y_db, "y_fade": y_fade, "y_open": y_open_level, "y_ducks": y_ducks.size(), "y_level": y_level.duplicate(),
 		"r_set": r_set, "r_level": r_level.map(func(v): return snappedf(v, 0.001)), "r_t": r_t, "r_break": r_break, "r_break_in": r_break_in, "r_duck": r_duck, "r_pitch": r_pitch, "r_fade": r_fade}
 
 # ---------------- the tape ----------------
-## a blast: close by (6 m) in a match, the music's tape stretches
+## a blast: close by (6 m) in a match, the music's tape stretches; stage 1's theme ducks
 func blast(at: Vector3) -> void:
+	if what == "yard":   # (stage 1's theme: ducked by how near, in 12 m)
+		var d := at.distance_to(Snd.listener)
+		if d < Y_BLAST_R: duck(1.0 - d / Y_BLAST_R, 0.08, 0.55)
+		return
 	if what != "march" and what != "leadin": return
 	if at.distance_to(Snd.listener) > 6.0: return
 	tape_t = 0.0; _say("tape")
