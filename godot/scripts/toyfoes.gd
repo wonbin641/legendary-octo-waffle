@@ -3,12 +3,13 @@ extends RefCounted
 ## Stage 5's enemies: four kinds of toy, each with its own way of moving and two things only it can do.
 ##   plastic soldiers: one piece of green or tan plastic. still for 2 s they go see-through, blinking out of sight and back every
 ##     second (aim help reaches half as far, the health bar shows from half as far, never while out of sight); explosions barely
-##     shove them. snipers and ambushers on the bed and the desk, and riders standing on the wind-up cars.
+##     shove them. snipers and ambushers on the bed and the desk, and riders sitting on the wind-up cars.
 ##   action figures: jointed heroes on the high ground. they jump twice, and coming down from a height they spread a cape and glide,
 ##     shooting on the way.
-##   wind-up and RC units: cars on the floor, each with a plastic soldier standing on it. the car and its rider are two toys, each
+##   wind-up and RC units: cars on the floor, each with a plastic soldier sitting on it. the car and its rider are two toys, each
 ##     with its own health: the car drives on its own (at you when you are close and in its sight, ramming; anywhere at random
-##     otherwise, and it never stops), the rider only shoots at you when he sees you and never steers. the longer a car runs the
+##     otherwise, and it never stops: it feels its way past walls and furniture and backs out of a corner), the rider only shoots
+##     at you when he sees you and never steers. the longer a car runs the
 ##     faster it goes, and it cannot turn sharply at speed. toys near one shoot faster (it shares its battery); broken, its battery
 ##     bursts in sparks and its rider steps down and fights on foot.
 ##   brick figures: block people round the block bridge. they climb straight up walls, shed bricks as they are hurt (a shed brick
@@ -28,8 +29,11 @@ const CAMO_ALPHA := 0.0       # ...out of sight for a second, back for a second,
 const CAMO_BLINK := 1.0
 const RC_TOP := 14.0         # a wound-up car's top speed
 const RC_WANDER := 6.0       # ...and how fast it goes driving about at random
-const SEAT := Vector3(0, 0.75, -0.1)   # where a rider stands on a car: on the roof of its cabin
+const SEAT := Vector3(0, -0.065, -0.10)   # where a rider's feet's mark is on a car: he sits on the roof of its cabin, his knees bent over its front and his feet on the bonnet (1.35.0, the owner's: he stood on it before, his feet on the roof at 0.75)
 const RC_ACCEL := 3.2
+const RC_LOOK := 0.6         # (1.35.0) how far ahead its feelers reach: this many seconds of its speed, and never under 3 m
+const RC_REV := 3.0          # backing out of a wall or a corner: how fast it goes back...
+const RC_REV_T := 1.0        # ...and for how long
 const SHARE_R := 8.0         # how far a car's battery reaches
 const SHARE_MUL := 1.4       # ...and how much faster toys near it shoot
 const SPARK_R := 3.5
@@ -66,6 +70,12 @@ static func soldier_up(helmet: bool, pack: bool) -> Array:
 	if helmet: a.push_back([0.3, 0.1, 0.32, 0, 0.95, 0, W])
 	if pack: a.push_back([0.3, 0.34, 0.14, 0, 0.42, -0.2, W])
 	return a
+## a plastic soldier's leg, hanging from the hip: straight, the foot at the bottom. ...and a rider's, sitting (1.35.0): the thigh out
+## along the cabin's roof, the knee bent over its front, the shin slanting down to the bonnet and the foot flat on it
+static func soldier_leg() -> Array: return [[0.15, 0.9, 0.17, 0, -0.45, 0, "ffffff"], [0.16, 0.09, 0.27, 0, -0.88, 0.05, "ffffff"]]
+static func sit_leg() -> Array:
+	return [[0.15, 0.17, 0.46, 0, 0, 0.21, "ffffff"], [0.15, 0.36, 0.17, 0, -0.1485, 0.5417, "ffffff", [-0.6, 0, 0]], [0.16, 0.09, 0.27, 0, -0.31, 0.68, "ffffff"]]
+const SOLDIER_BASE := [[0.7, 0.05, 0.5, 0, 0.025, 0.05, "ffffff"]]
 ## a brick figure's: the square body, the round yellow head and its mouth, a hat on its stud (or the bare stud) and a cape
 const BRICK_ACC := ["1d4ed8", "f4b400", "7b2cbf", "2a9d8f"]   # the colour of the hat and cape that go with each body colour
 static func brick_up(cb: String, acc: String, hat: bool, cape: bool) -> Array:
@@ -113,15 +123,15 @@ func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 		"soldier":   # one colour all over, on a flat base, a rifle moulded into the hands
 			var sc: String = side.soldier[ti % 2] if not side.is_empty() else ["3f7a3a", "b89b63", "203f8a"][clampi(ti, 0, 2)]   # green, tan (and a blue); a team match's by their side
 			var mat := Gfx.std(World.lin(sc), 0.45); e.k.mat = mat; e.k.alpha = 1.0
-			var W := "ffffff"; var leg := [[0.15, 0.9, 0.17, 0, -0.45, 0, W], [0.16, 0.09, 0.27, 0, -0.88, 0.05, W]]
-			_node(e.g, Vector3.ZERO, [[0.7, 0.05, 0.5, 0, 0.025, 0.05, W]], "ts_base", mat)
-			e.leg_l = _node(e.g, Vector3(-0.11, 0.92, 0), leg, "ts_leg", mat); e.leg_r = _node(e.g, Vector3(0.11, 0.92, 0), leg, "ts_leg", mat)
+			var W := "ffffff"; var car = opts.get("car", null); var sits: bool = car != null   # (a rider sits on his car: no base under him, his knees bent)
+			if not sits: _node(e.g, Vector3.ZERO, SOLDIER_BASE, "ts_base", mat)
+			var leg: Array = sit_leg() if sits else soldier_leg(); var lk := "ts_leg_sit" if sits else "ts_leg"
+			e.leg_l = _node(e.g, Vector3(-0.11, 0.92, 0), leg, lk, mat); e.leg_r = _node(e.g, Vector3(0.11, 0.92, 0), leg, lk, mat)
 			e.upper = _node(e.g, Vector3(0, 0.92, 0), soldier_up(true, true), "ts_uphp", mat); e.k.helmet = true; e.k.pack = true
 			e.arm_l = _node(e.upper, Vector3(-0.29, 0.6, 0), [[0.12, 0.62, 0.13, 0, -0.29, 0, W]], "ts_arm", mat)
 			e.arm_r = _node(e.upper, Vector3(0.29, 0.6, 0), [[0.12, 0.62, 0.13, 0, -0.29, 0, W], [0.05, 1.05 if role == "sniper" else 0.75, 0.08, 0, -0.95, 0.03, W]], "ts_gun_" + role, mat)
 			e.parts = human; e.muzzle = Vector3(0.2, 1.42, 1.3 if role == "sniper" else 1.0); e.k.base_y = [1.72, 1.3, 0.95, 0.48]
-			var car = opts.get("car", null)
-			if car != null: e.k.car = car; e.carried = true; car.k.rider = e; carry(car)   # standing on the cabin roof of its car
+			if sits: e.k.car = car; e.carried = true; car.k.rider = e; e.parts[3] = _hpart(Vector3(0, 0.92, 0.22), 0.24, 0.7); carry(car)   # sitting on the cabin roof of its car (his thighs out in front of him: his legs are hit there)
 		"figure":   # a hero in bright colours with a cape
 			var c1: String = (side.suit if not side.is_empty() else ["d62828", "1d4ed8", "f4b400", "7b2cbf"])[ti % 4]; var c2: String = (side.trim if not side.is_empty() else ["f4b400", "d62828", "1d4ed8", "f4b400"])[ti % 4]
 			var leg2 := [[0.15, 0.9, 0.17, 0, -0.45, 0, c1], [0.17, 0.2, 0.28, 0, -0.82, 0.05, c2]]
@@ -344,7 +354,7 @@ static func cast_all(n: Node, on: bool) -> void:
 		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for c in n.get_children(): cast_all(c, on)
 
-# ---------------- riders: plastic soldiers standing on the wind-up cars ----------------
+# ---------------- riders: plastic soldiers sitting on the wind-up cars ----------------
 ## the rider goes where its car goes (the car is not his to steer), turns to face you and shoots when he sees you, as a trooper
 func _rider(e: Enemies.Foe, dt: float, dist: float, face_yaw: float) -> void:
 	var k := e.k; var car = k.get("car", null)
@@ -358,18 +368,25 @@ func _rider(e: Enemies.Foe, dt: float, dist: float, face_yaw: float) -> void:
 		else: e.react = maxf(e.react, 0.5)
 	else: e.yaw = car.yaw
 	_fade(e, 1.0, dt); _walk(e, 0.0, dt, e.alert)
-## the rider stands on the car's roof: put him there (each time the car moves, so he never falls behind)
+## the rider sits on the car's roof: put him there (each time the car moves, so he never falls behind)
 func carry(car: Enemies.Foe) -> void:
 	var r = car.k.get("rider", null)
 	if r == null or not r.alive or not r.carried: return
 	var s := Vector3(SEAT.x * cos(car.yaw) + SEAT.z * sin(car.yaw), SEAT.y, -SEAT.x * sin(car.yaw) + SEAT.z * cos(car.yaw))
 	r.pos = car.pos + s; r.vel = Vector3.ZERO; r.vy = 0.0
 	if r.g != null: r.g.position = r.pos; r.g.rotation.y = r.yaw
-## his car broken under him: he steps down onto the floor and fights on as a soldier on foot
+## his car broken under him: he steps down onto the floor and fights on as a soldier on foot (standing again: his legs straight,
+## his base under his feet, his far-off picture made again so)
 func dismount(e: Enemies.Foe) -> void:
 	if not e.carried: return
 	e.carried = false; e.k.car = null; e.pos.y = Phys.ground_at(e.pos.x, e.pos.y + 0.2, e.pos.z, e.R); e.k.post = e.pos; e.k.move_t = 0.0; e.k.role = "trooper"
-	if e.g != null: e.g.position = e.pos
+	e.parts[3].o = Vector3(0, 0.48, 0)
+	if e.g != null:
+		e.g.position = e.pos
+		for lg: Node3D in [e.leg_l, e.leg_r]: (lg.get_child(0) as MeshInstance3D).mesh = en._box_mesh("ts_leg", soldier_leg())
+		var base := _node(e.g, Vector3.ZERO, SOLDIER_BASE, "ts_base", e.k.mat); e.g.move_child(base, 0)
+		if e.casts >= 0: cast_all(base, e.casts == 1)
+		en.bake_far(e, e.k.mat); en.set_far(e, false)
 
 # ---------------- action figures ----------------
 func _figure(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
@@ -418,29 +435,81 @@ func _figure(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: floa
 func _rc(e: Enemies.Foe, dt: float, dist: float, to: Vector2) -> void:
 	var k := e.k
 	e.head.rotation.z += dt * (4.0 + float(k.v) * 2.0)   # the key turns faster the faster it goes
-	# where to go: at you when you are close and it can see you (to ram you); otherwise anywhere, a new way every few seconds or
-	# when it runs into something, and it never stops. backing off for a moment after a hit
 	var near: bool = e.los and dist < float(e.T.sight)
-	var want := to / dist
+	# where it wants to go: at you when you are close and it can see you (to ram you); otherwise driving about, a new way every
+	# few seconds, the most open of the ways round it (1.35.0, the owner's: it used to pick any way at all, and in a corner it
+	# picked the walls again and again and kept running into them)
+	var want_yaw := atan2(to.x, to.y)
 	if not near:
 		k.wander_t = float(k.get("wander_t", 0.0)) - dt
-		if float(k.wander_t) <= 0.0: k.heading = rnd(0.0, TAU); k.wander_t = rnd(2.0, 5.0)
-		want = Vector2(sin(float(k.heading)), cos(float(k.heading)))
-	if float(k.back_t) > 0.0: k.back_t = float(k.back_t) - dt; want = -want
+		if float(k.wander_t) <= 0.0: k.heading = _rc_pick(e, false); k.wander_t = rnd(2.5, 5.0)
+		want_yaw = float(k.heading)
+	# its feelers, ten times a second: something in front of its nose within reach (further the faster it goes), it swings for
+	# the more open side, the harder the nearer it is; nose to a wall with no way past on either side, it backs out
+	k.probe_t = float(k.get("probe_t", 0.0)) - dt
+	if float(k.back_t) <= 0.0 and float(k.probe_t) <= 0.0:
+		k.probe_t = 0.1; k.avoid = 0.0
+		var reach := maxf(3.0, float(k.v) * RC_LOOK + 1.5); var f0 := _rc_free(e, e.yaw, reach)
+		if f0 < reach:
+			var fl := _rc_free(e, e.yaw + 0.7, reach); var fr := _rc_free(e, e.yaw - 0.7, reach)
+			if f0 < 1.0 and maxf(fl, fr) < 1.8: _rc_back(e, _rc_pick(e, true))
+			else:
+				k.avoid = (1.0 if fl >= fr else -1.0) * lerpf(0.5, 1.5, 1.0 - f0 / reach)
+				if not near: k.heading = wrapf(e.yaw + signf(float(k.avoid)) * 1.3, -PI, PI); k.wander_t = maxf(float(k.wander_t), 1.5)   # (and keeps going that way a while)
+	var before := e.pos
+	if float(k.back_t) > 0.0:
+		# backing out: slowly, the nose swinging round to the way it will go next; backed into something, it is off forward again
+		k.back_t = float(k.back_t) - dt; k.v = minf(RC_REV, float(k.v) + RC_ACCEL * 2.0 * dt); var rv: float = k.v
+		_turn(e, float(k.get("rev_yaw", e.yaw)), 2.6, dt)
+		var bh := Vector2(sin(e.yaw), cos(e.yaw)); var bc := Vector2(e.vel.x, e.vel.z).lerp(-bh * rv, 1.0 - exp(-dt * 10.0)); e.vel.x = bc.x; e.vel.z = bc.y
+		if en._ground_move(e, bc.x, bc.y, dt): k.back_t = 0.0; e.vel.x = 0.0; e.vel.z = 0.0
+		e.g.rotation.z = lerpf(e.g.rotation.z, 0.0, 1.0 - exp(-dt * 8.0)); carry(e); return
 	# the longer it runs the faster it goes (not so fast just driving about); it cannot turn sharply at speed, so it swings wide (and slides)
 	k.v = minf(RC_TOP if near else maxf(RC_WANDER, float(k.v) - RC_ACCEL * dt), float(k.v) + RC_ACCEL * dt); var v: float = k.v
-	var turn := lerpf(6.0, 1.3, clampf(v / RC_TOP, 0.0, 1.0)); _turn(e, atan2(want.x, want.y), turn, dt)
+	var turn := lerpf(6.0, 1.3, clampf(v / RC_TOP, 0.0, 1.0)); var av := float(k.get("avoid", 0.0))
+	_turn(e, want_yaw if av == 0.0 else e.yaw + av, turn * (1.6 if av != 0.0 else 1.0), dt)
 	var head := Vector2(sin(e.yaw), cos(e.yaw)); var slide := lerpf(12.0, 2.2, clampf(v / RC_TOP, 0.0, 1.0))
 	var cur := Vector2(e.vel.x, e.vel.z).lerp(head * v, 1.0 - exp(-dt * slide)); e.vel.x = cur.x; e.vel.z = cur.y
 	var blocked := en._ground_move(e, cur.x, cur.y, dt)
-	if blocked: k.v = v * 0.35; e.vel.x *= 0.3; e.vel.z *= 0.3; k.back_t = 0.5; k.wander_t = 0.0   # into a wall: nearly all its speed gone, and off another way
-	# the ram: harder the faster it is going
+	if blocked: k.v = v * 0.35; e.vel.x *= 0.3; e.vel.z *= 0.3   # into something: nearly all its speed gone
+	# stuck (pressing into a wall or a corner and getting nowhere for a third of a second): it backs out
+	var moved := Vector2(e.pos.x - before.x, e.pos.z - before.z).length()
+	k.stuck = float(k.get("stuck", 0.0)) + dt if moved < maxf(v, 1.0) * dt * 0.3 else maxf(0.0, float(k.get("stuck", 0.0)) - dt * 2.0)   # (sliding along a wall is not stuck)
+	if float(k.stuck) > 0.3: _rc_back(e, _rc_pick(e, true))
+	# the ram: harder the faster it is going; then it backs off, facing you, and comes again
 	if near and float(k.back_t) <= 0.0 and v > 5.0 and dist < en.stop_dist(e) + 0.5 and absf(player.pos.y - e.pos.y) < 1.5:
 		player.hurt((10.0 + 15.0 * clampf(v / RC_TOP, 0.0, 1.0)) * e.dmg_mul, e.pos, "body"); Snd.play("thud", 1.0, e.pos); Snd.play("metal", 1.0, e.pos)
 		player.vel.x += to.x / dist * (4.0 + v * 0.5); player.vel.z += to.y / dist * (4.0 + v * 0.5)
-		k.v = 0.0; e.vel = Vector3.ZERO; k.back_t = 1.5
+		k.v = 0.0; e.vel = Vector3.ZERO; _rc_back(e, atan2(to.x, to.y), 1.5); k.v = 0.0
 	e.g.rotation.z = clampf(-(head.x * cur.y - head.y * cur.x) * 0.06, -0.3, 0.3)   # leaning in the slide
 	carry(e)
+
+## how far the way is open along `yaw` from the car's nose, up to `reach`: the nearest wall, piece of furniture or block at its
+## body's height, down the middle and both sides of it (its width)
+func _rc_free(e: Enemies.Foe, yaw: float, reach: float) -> float:
+	var d := Vector3(sin(yaw), 0.0, cos(yaw)); var side := Vector3(d.z, 0.0, -d.x) * 0.42
+	var o := Vector3(e.pos.x, e.pos.y + 0.3, e.pos.z) + d * 0.8; var best := reach
+	for s: float in [0.0, 1.0, -1.0]:
+		if Phys.raycast_static(o + side * s, d, best): best = Phys.rh_t
+	return best
+
+## a way to drive: the most open of twelve round it (out to 24 m), rather on than back (backing out: the most open of all); out
+## near the room's walls, rather back in towards the middle of the room than along them
+func _rc_pick(e: Enemies.Foe, any: bool) -> float:
+	var best := e.yaw; var top := -1.0; var a0 := rnd(0.0, TAU / 12.0)
+	var inward := Vector2(-e.pos.x, -e.pos.z).normalized(); var edge := clampf((maxf(absf(e.pos.x), absf(e.pos.z)) - 40.0) / 20.0, 0.0, 1.0)
+	for i in 12:
+		var a := wrapf(a0 + i * TAU / 12.0, -PI, PI); var free := _rc_free(e, a, 24.0)
+		var sc := free * rnd(0.8, 1.0) * (1.0 if any else 1.0 - 0.4 * absf(wrapf(a - e.yaw, -PI, PI)) / PI)
+		sc *= 1.0 + 0.5 * edge * maxf(0.0, Vector2(sin(a), cos(a)).dot(inward))
+		if sc > top: top = sc; best = a
+	return best
+
+## nose to a wall or into a corner (or just after a ram): back out for a while, the nose swinging round to `yaw`, which is then
+## the way it drives on
+func _rc_back(e: Enemies.Foe, yaw: float, t := RC_REV_T) -> void:
+	var k := e.k; k.back_t = t; k.rev_yaw = yaw; k.heading = yaw; k.wander_t = maxf(float(k.get("wander_t", 0.0)), t + 1.5); k.stuck = 0.0; k.avoid = 0.0
+	k.v = minf(float(k.v), RC_REV)
 
 ## broken, its battery bursts: sparks for anyone close
 func rc_burst(e: Enemies.Foe) -> void:

@@ -1300,18 +1300,29 @@ func _ready() -> void:
 	var s5_kinds := {}
 	for e in en.list: s5_kinds[e.type] = int(s5_kinds.get(e.type, 0)) + 1
 	var s5_riders := en.list.filter(func(e): return e.carried)
-	check("stage 5: a hundred toys: 42 plastic soldiers (12 of them standing on the 12 wind-up cars), 22 action figures, 24 brick figures",
+	check("stage 5: a hundred toys: 42 plastic soldiers (12 of them sitting on the 12 wind-up cars), 22 action figures, 24 brick figures",
 		en.list.size() == 100 and gm.goal == 100 and s5_kinds.get("soldier", 0) == 42 and s5_kinds.get("figure", 0) == 22 and s5_kinds.get("rc", 0) == 12 and s5_kinds.get("brick", 0) == 24
 		and s5_riders.size() == 12 and s5_riders.all(func(r): return r.type == "soldier" and r.k.car.type == "rc" and r.k.car.k.rider == r), s5_kinds)
 	var s5_bad := ""
 	for e in en.list:
-		if e.carried:   # a rider stands on the roof of his car
+		if e.carried:   # a rider sits on the roof of his car
 			var c5: Vector3 = e.k.car.pos
 			if absf(e.pos.y - c5.y - ToyFoes.SEAT.y) > 0.01 or Vector2(e.pos.x - c5.x, e.pos.z - c5.z).length() > 0.2: s5_bad = "rider %s on %s" % [str(e.pos), str(c5)]; break
 			continue
 		var gy5 := Phys.ground_at(e.pos.x, e.pos.y + 0.1, e.pos.z, e.R)
 		if absf(gy5 - e.pos.y) > 0.05 or Phys.collide_at(e.pos.x, e.pos.y + 0.05, e.pos.z, e.R, 1.5) != null: s5_bad = "%s %s" % [e.type, str(e.pos)]; break
 	check("stage 5: every toy stands on something and inside nothing (a rider on his car's roof)", s5_bad == "", s5_bad)
+	# a rider sits (1.35.0, the owner's: they stood on the roof before): his hips on the cabin's roof, his knees bent over its
+	# front and his feet on the bonnet, no base under him; far off he is drawn sitting too
+	var s5_sr = s5_riders[0]; var s5_sc = s5_sr.k.car; var s5_lm := s5_sr.leg_l.get_child(0) as MeshInstance3D
+	var s5_hip: float = (s5_sr.leg_l as Node3D).global_position.y - s5_sc.pos.y; var s5_lb: AABB = s5_lm.global_transform * s5_lm.mesh.get_aabb()
+	var s5_fwd := Vector3(sin(s5_sc.yaw), 0, cos(s5_sc.yaw)); var s5_foot: Vector3 = (s5_sr.leg_l as Node3D).global_transform * Vector3(0, -0.31, 0.68)
+	var s5_toe: float = (s5_foot - s5_sc.pos).dot(s5_fwd); var s5_feet: float = s5_lb.position.y - s5_sc.pos.y
+	var s5_based: bool = s5_sr.g.find_children("*", "MeshInstance3D", true, false).any(func(m): return (m as MeshInstance3D).mesh == en._box_mesh("ts_base", ToyFoes.SOLDIER_BASE))
+	var s5_fb: AABB = (s5_sr.far.mesh as Mesh).get_aabb() if s5_sr.far != null else AABB(); var s5_far_ok: bool = s5_sr.far != null and s5_fb.position.y > 0.15 and s5_fb.end.z > 0.6   # (nothing of him down at his feet' mark: no base, no legs hanging; his shins out in front)
+	check("stage 5: a rider sits on his car: his hips on the cabin's roof (0.85 m up), his knees bent over its front and his feet on the bonnet (0.5 m up, half a metre ahead), no base under him; far off he is drawn sitting too",
+		absf(s5_hip - 0.855) < 0.02 and absf(s5_feet - 0.5) < 0.03 and s5_toe > 0.3 and s5_toe < 0.8 and s5_lm.mesh == en._box_mesh("ts_leg_sit", ToyFoes.sit_leg()) and not s5_based and s5_far_ok and s5_sr.parts[3].o.z > 0.1,
+		[s5_hip, s5_feet, s5_toe, s5_based, s5_fb])
 	var s5_first: Vector3 = en.list[0].pos; var s5_last: Vector3 = en.list[99].pos; gm.begin(9); s5_tf = en.toys
 	check("stage 5: the same toys in the same places every time", en.list[0].pos == s5_first and en.list[99].pos == s5_last)
 	var s5_hi := {"soldier": 0.0, "figure": 0.0}
@@ -1368,6 +1379,9 @@ func _ready() -> void:
 	var s5_rd = s5_r.k.get("rider", null)
 	check("stage 5: its car broken, the rider steps down onto the floor and fights on, a soldier on foot", s5_rd != null and s5_rd.alive and not s5_rd.carried and s5_rd.k.role == "trooper"
 		and absf(s5_rd.pos.y - Phys.ground_at(s5_rd.pos.x, s5_rd.pos.y + 0.2, s5_rd.pos.z, s5_rd.R)) < 0.05, s5_rd.pos if s5_rd != null else null)
+	var s5_stood: bool = s5_rd != null and (s5_rd.leg_l.get_child(0) as MeshInstance3D).mesh == en._box_mesh("ts_leg", ToyFoes.soldier_leg()) and (s5_rd.leg_r.get_child(0) as MeshInstance3D).mesh == en._box_mesh("ts_leg", ToyFoes.soldier_leg())
+	var s5_base2: bool = s5_rd != null and (s5_rd.g.get_child(0).get_child(0) as MeshInstance3D).mesh == en._box_mesh("ts_base", ToyFoes.SOLDIER_BASE)
+	check("stage 5: down off his car he stands again: his legs straight, his base under him (and his legs hit where they are again)", s5_stood and s5_base2 and s5_rd.parts[3].o == Vector3(0, 0.48, 0) and s5_rd.far != null, [s5_stood, s5_base2])
 	var s5_c2 = en.list.filter(func(e): return e.type == "rc" and e.alive and e.k.get("rider", null) != null)[0]; var s5_r2 = s5_c2.k.rider; var s5_h0: float = s5_c2.hp
 	en.damage(s5_r2, 30, s5_r2.pos, Vector3(0, 0, 1), false)
 	check("stage 5: the rider and his car each have their own health: a shot at the rider leaves the car whole", s5_r2.hp == s5_r2.max_hp - 30.0 and s5_c2.hp == s5_h0 and s5_r2.alive and s5_c2.alive)
@@ -1378,7 +1392,7 @@ func _ready() -> void:
 		var s5_tc := Vector2(pl.pos.x - s5_c2.pos.x, pl.pos.z - s5_c2.pos.z); s5_tf.update(s5_c2, 0.02, s5_tc.length(), s5_tc, atan2(s5_tc.x, s5_tc.y))
 		var s5_tr := Vector2(pl.pos.x - s5_r2.pos.x, pl.pos.z - s5_r2.pos.z); s5_tf.update(s5_r2, 0.02, s5_tr.length(), s5_tr, atan2(s5_tr.x, s5_tr.y))
 		s5_shot = maxi(s5_shot, pr.list.size()); s5_off2 = maxf(s5_off2, Vector2(s5_r2.pos.x - s5_c2.pos.x, s5_r2.pos.z - s5_c2.pos.z).length())
-	check("stage 5: the rider goes where his car goes, standing on its roof, and shoots when he sees you", s5_shot > 0 and s5_off2 < 0.2 and absf(s5_r2.pos.y - s5_c2.pos.y - ToyFoes.SEAT.y) < 0.01 and s5_c2.pos.distance_to(Vector3(-30, 0, 48.5)) > 1.0, [s5_shot, s5_off2])
+	check("stage 5: the rider goes where his car goes, sitting on its roof, and shoots when he sees you", s5_shot > 0 and s5_off2 < 0.2 and absf(s5_r2.pos.y - s5_c2.pos.y - ToyFoes.SEAT.y) < 0.01 and s5_c2.pos.distance_to(Vector3(-30, 0, 48.5)) > 1.0, [s5_shot, s5_off2])
 	# the car out of your sight: it drives about at random and never stops, and not faster than 6 m/s
 	seed(5150)   # (its turns are drawn at random: the same draws every run)
 	s5_c2.alert = false; s5_c2.los = false; pl.pos = Vector3(-30, 0, -60.0); var s5_prev: Vector3 = s5_c2.pos; var s5_path := 0.0; var s5_vmax := 0.0; var s5_vmin := INF; pr.clear()
@@ -1393,6 +1407,40 @@ func _ready() -> void:
 	for i in 50:
 		var s5_tz := Vector2(pl.pos.x - s5_c2.pos.x, pl.pos.z - s5_c2.pos.z); s5_tf.update(s5_c2, 0.02, s5_tz.length(), s5_tz, atan2(s5_tz.x, s5_tz.y))
 	check("stage 5: shot off his car, the rider is down and the car drives on by itself", not s5_r2.alive and s5_c2.alive and s5_c2.pos.distance_to(s5_cp) > 1.0)
+	# its driving (1.35.0, the owner's: "left alone they are always in a corner, running into the wall"): it feels its way, picks
+	# the open ways, and backs out of a wall or a corner. Out of your sight from here on
+	seed(5151); pl.pos = Vector3(0, 0, -200.0)
+	var s5_drive := func(s5dv_sec: float) -> Array:   # [stalled seconds, s5dv_path], driving about with you out of sight
+		var s5dv_st := 0.0; var s5dv_path := 0.0
+		for i in roundi(s5dv_sec / 0.02):
+			var s5dv_pv: Vector3 = s5_c2.pos; var s5dv_tw := Vector2(pl.pos.x - s5_c2.pos.x, pl.pos.z - s5_c2.pos.z); s5_tf.update(s5_c2, 0.02, s5dv_tw.length(), s5dv_tw, atan2(s5dv_tw.x, s5dv_tw.y))
+			var s5dv_mv: float = s5_c2.pos.distance_to(s5dv_pv); s5dv_path += s5dv_mv
+			if s5dv_mv < maxf(float(s5_c2.k.v), 1.0) * 0.02 * 0.3: s5dv_st += 0.02
+		return [s5dv_st, s5dv_path]
+	var s5_put := func(s5p_x: float, s5p_z: float, s5p_yaw: float, s5p_v: float, s5p_head: float) -> void:
+		s5_c2.pos = Vector3(s5p_x, 0, s5p_z); s5_c2.yaw = s5p_yaw; s5_c2.vel = Vector3.ZERO; s5_c2.k.v = s5p_v; s5_c2.k.back_t = 0.0; s5_c2.k.heading = s5p_head; s5_c2.k.wander_t = 5.0; s5_c2.k.probe_t = 0.0; s5_c2.k.stuck = 0.0; s5_c2.alert = false; s5_c2.los = false
+	# driving at the south wall from 11 m: it swings away before it gets there, never pressed into it
+	s5_put.call(4.0, 58.0, 0.0, ToyFoes.RC_WANDER, 0.0); s5_c2.vel = Vector3(0, 0, ToyFoes.RC_WANDER); var s5_zmax := 0.0; var s5_st1 := 0.0
+	for i in 150:
+		var s5_d1: Array = s5_drive.call(0.02); s5_st1 += float(s5_d1[0]); s5_zmax = maxf(s5_zmax, s5_c2.pos.z)
+	check("stage 5: a car driving at a wall feels it coming and swings away before it gets there: never pressed into it, never stalled", s5_zmax < 68.5 and s5_st1 == 0.0 and absf(wrapf(s5_c2.yaw, -PI, PI)) > 1.0, [s5_zmax, s5_st1, s5_c2.yaw])
+	# its nose right against the wall: it backs out (backwards, away from it), turning, then drives off the open way
+	s5_put.call(4.0, 69.3, 0.0, 2.0, 0.0); var s5_backed := false; var s5_zlo := 69.3
+	for i in 50:
+		s5_drive.call(0.02); s5_backed = s5_backed or float(s5_c2.k.back_t) > 0.0; s5_zlo = minf(s5_zlo, s5_c2.pos.z)
+	s5_drive.call(4.0)
+	check("stage 5: its nose against a wall, a car backs out (back from the wall within a second, turning) and drives off: 8 m and more from there 5 s on", s5_backed and s5_zlo < 68.8 and s5_c2.pos.distance_to(Vector3(4.0, 0.0, 69.3)) > 8.0, [s5_backed, s5_zlo, s5_c2.pos])
+	# left in a room's corner, its nose to it: out of it at once, and it does not go back to stay there
+	var s5_cr := []; var s5_cok := true
+	for s5_cc: Vector2 in [Vector2(66, 66), Vector2(-66, 66), Vector2(66, 36), Vector2(-66, 30)]:
+		s5_put.call(s5_cc.x - signf(s5_cc.x) * 1.6, s5_cc.y - signf(s5_cc.y) * 1.6, atan2(signf(s5_cc.x), signf(s5_cc.y)), 0.0, atan2(signf(s5_cc.x), signf(s5_cc.y))); s5_c2.k.wander_t = 0.0
+		var s5_out := -1.0; var s5_in := 0.0
+		for i in 1000:
+			s5_drive.call(0.02); var s5_dc := Vector2(s5_c2.pos.x - s5_cc.x, s5_c2.pos.z - s5_cc.y).length()
+			if s5_dc < 6.0: s5_in += 0.02
+			elif s5_out < 0.0: s5_out = i * 0.02
+		s5_cr.push_back([s5_cc, snappedf(s5_out, 0.1), snappedf(s5_in, 0.1)]); s5_cok = s5_cok and s5_out >= 0.0 and s5_out < 4.0 and s5_in < 6.0
+	check("stage 5: a car left in a corner of the room, its nose to it, is out of it within 4 s, and in 20 s spends under 6 s near it", s5_cok, s5_cr)
 	pl.invuln = 1e9
 	# brick figure: a brick off at every quarter of its health; a brick picked up goes back on; a quiet moment and it is whole
 	var s5_b = en.list.filter(func(e): return e.type == "brick")[0]
@@ -1543,6 +1591,17 @@ func _ready() -> void:
 	check("1-2: you always come down in the corner at the bottom right of the map (the east and south ends) on open ground, facing in, with nobody close",
 		c9.x > 54.0 and c9.y > 54.0 and Phys.collide_at(pl.pos.x, 0.05, pl.pos.z, 0.36, 1.7) == null and Vector2(w.start.x, w.start.z).distance_to(c9) < 0.01 and in9 > 0.9 and near9 > 12.0, [c9, in9, near9])
 	gm.begin(5); check("1-2: and there again on the next go", Vector2(pl.pos.x, pl.pos.z).distance_to(c9) < 0.01)
+	# stage 5's twelve cars left alone for 30 s each (1.35.0): driving about, hardly ever stalled against anything (it was nearly
+	# half the time, at 1.8 m/s), at about their 6 m/s
+	gm.begin(9); seed(5152); pl.pos = Vector3(0, 0, -200.0); var s5_all := 0.0; var s5_go := 0.0; var s5_cars := en.list.filter(func(e): return e.type == "rc")
+	for s5_car5: Enemies.Foe in s5_cars:
+		s5_car5.alert = false; s5_car5.los = false
+		for i in 1500:
+			var s5_pv5: Vector3 = s5_car5.pos; var s5_tw5 := Vector2(pl.pos.x - s5_car5.pos.x, pl.pos.z - s5_car5.pos.z); en.toys.update(s5_car5, 0.02, s5_tw5.length(), s5_tw5, atan2(s5_tw5.x, s5_tw5.y))
+			var s5_mv5: float = s5_car5.pos.distance_to(s5_pv5); s5_go += s5_mv5
+			if s5_mv5 < maxf(float(s5_car5.k.v), 1.0) * 0.02 * 0.3: s5_all += 0.02
+	var s5_frac := s5_all / (s5_cars.size() * 30.0); var s5_mean := s5_go / (s5_cars.size() * 30.0)
+	check("stage 5: its twelve cars left alone for 30 s each keep driving about: stalled against something under 5% of the time, about 5 m/s on average", s5_cars.size() == 12 and s5_frac < 0.05 and s5_mean > 4.5, [snappedf(s5_frac, 0.001), snappedf(s5_mean, 0.01)])
 	# ---------------- stage 5: the toy room ----------------
 	Store.save = Store.save0(); gm.begin(9); var toy: ToyRoom = w.toy
 	check("the toy room: a hundred toys in it, every toy gun in hand", toy != null and en.list.size() == 100 and g.loadout == Toys.ORDER and Store.stage_open(9))

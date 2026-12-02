@@ -347,6 +347,7 @@ func struck(e: Enemies.Foe, at: Vector3, dir: Vector3, weak: bool, dmg: float) -
 # ---- plastic soldiers: the skin whitens where it was struck; a shot to the head knocks the helmet off, a hard one the pack
 const S_UP := [[Vector3(0, 0.36, 0), Vector3(0.22, 0.31, 0.13)], [Vector3(0, 0.8, 0.01), Vector3(0.11, 0.125, 0.12)]]   # the torso's box and the head's, in the upper half's frame
 const S_LEG := [[Vector3(0, -0.45, 0), Vector3(0.075, 0.45, 0.085)]]
+const S_LEG_SIT := [[Vector3(0, 0, 0.21), Vector3(0.075, 0.085, 0.23)]]   # (a rider's, sitting on his car: the thigh out in front of him)
 func _hit_soldier(e: Enemies.Foe, at: Vector3, dir: Vector3, weak: bool, dmg: float) -> void:
 	var k := e.k
 	_mark(e, at)
@@ -372,7 +373,7 @@ func _mark(e: Enemies.Foe, at: Vector3) -> void:
 	var p: Vector3 = e.upper.global_transform.affine_inverse() * at
 	var anchor: Node3D = e.upper; var boxes: Array = S_UP; var name := "up"
 	if p.y < 0.02:   # below the belt: the leg on that side
-		name = "ll" if p.x < 0.0 else "lr"; anchor = e.leg_l if p.x < 0.0 else e.leg_r; p = anchor.global_transform.affine_inverse() * at; boxes = S_LEG
+		name = "ll" if p.x < 0.0 else "lr"; anchor = e.leg_l if p.x < 0.0 else e.leg_r; p = anchor.global_transform.affine_inverse() * at; boxes = S_LEG_SIT if e.carried else S_LEG
 	var bx: Array = boxes[1] if (boxes.size() > 1 and p.y > 0.68) else boxes[0]
 	var c: Vector3 = bx[0]; var h: Vector3 = bx[1]; var d := p - c; var ax := 0; var best := -1.0
 	for i in 3:
@@ -581,7 +582,7 @@ func _shared_skin(key: String, wet_on: bool, goo_on: String, ch: int) -> Materia
 ## the strings of syrup between a walking toy's feet and the floor
 func _strands(e: Enemies.Foe, show: bool) -> void:
 	var k := e.k
-	if not show or e.leg_l == null:
+	if not show or e.leg_l == null or e.carried:   # (a rider sits: no strands from his feet to the floor)
 		if k.has("strands"):
 			for n in k.strands: (n as Node3D).queue_free()
 			k.erase("strands")
