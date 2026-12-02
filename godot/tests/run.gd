@@ -5087,13 +5087,14 @@ func _elf_wood(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, c
 	var air_in := w.air_k(); var air_d: float = float(w.fog_mat.get_shader_parameter("density")); var air_c: Vector3 = w.fog_mat.get_shader_parameter("disp")
 	g.shots += 1; _wood_tick(gm, en, pl, g, pr, w, cam, 0.1); var hid_shot := W.hides(pl, 20.0)
 	_wood_tick(gm, en, pl, g, pr, w, cam, 2.2); var hid_again := W.hides(pl, 20.0)
-	_wood_hp(gm, pl, Player.MAX_HP - 5.0); _wood_tick(gm, en, pl, g, pr, w, cam, 1.0); var well_full := pl.hp
+	var full_hp: float = pl.max_hp   # (6-1 on your own is the swap mode, the elf to start: its own 500 since 1.36.0)
+	_wood_hp(gm, pl, full_hp - 5.0); _wood_tick(gm, en, pl, g, pr, w, cam, 1.0); var well_full := pl.hp
 	pl.pos = Vector3(ElfWood.WELL.x + 9.0, 0.0, ElfWood.WELL.z); _wood_hp(gm, pl, 400.0); _wood_tick(gm, en, pl, g, pr, w, cam, 1.0); var well_out := pl.hp; var hid_out := W.hides(pl, 20.0)
 	var air_out := w.air_k(); var mist_out := W.mist; var air_d0: float = float(w.fog_mat.get_shader_parameter("density"))
 	_wood_tick(gm, en, pl, g, pr, w, cam, 4.5); var mist_off := W.mist
-	check("the moonwell: its water mends you 30 a second (the owner's, 1.33.0: twice the 15 it was; never past full), nowhere else does anything; hold it five seconds and mist rises over the pavilion, in which nobody farther off than 9 m sees you until you fire (two seconds, then hidden again); out of the water the mist thins away",
-		absf(well_hp - 460.0) < 1.0 and is_equal_approx(ElfWood.WELL_HEAL, 30.0) and mist_2s == 0.0 and not hid_2s and mist_on == 1.0 and hid_far and not hid_near and not hid_shot and hid_again and well_full == Player.MAX_HP and well_out == 400.0 and not hid_out and mist_off == 0.0,
-		[well_hp, mist_2s, mist_on, hid_far, hid_near, hid_shot, hid_again, well_full, well_out, mist_off])
+	check("the moonwell: its water mends you 30 a second (the owner's, 1.33.0: twice the 15 it was; never past full: the elf's 500 here, 1.36.0), nowhere else does anything; hold it five seconds and mist rises over the pavilion, in which nobody farther off than 9 m sees you until you fire (two seconds, then hidden again); out of the water the mist thins away",
+		absf(well_hp - 460.0) < 1.0 and is_equal_approx(ElfWood.WELL_HEAL, 30.0) and mist_2s == 0.0 and not hid_2s and mist_on == 1.0 and hid_far and not hid_near and not hid_shot and hid_again and full_hp == 500.0 and well_full == full_hp and well_out == 400.0 and not hid_out and mist_off == 0.0,
+		[well_hp, mist_2s, mist_on, hid_far, hid_near, hid_shot, hid_again, full_hp, well_full, well_out, mist_off])
 	check("inside the moonwell's mist the air itself thickens (the owner's, 1.33.0: so you cannot see ahead): the fog drawn to the mist's pale colour, half gone at 2.8 m and all at 5; a step out of its dome and the stage's own air again, though the mist itself still hangs there",
 		air_in == 1.0 and is_equal_approx(air_d, ElfWood.MIST_DENSITY) and air_c.is_equal_approx(ElfWood.MIST_FOG) and 1.0 - exp(-pow(ElfWood.MIST_DENSITY * 5.0, 2.0)) > 0.89
 		and air_out == 0.0 and mist_out > 0.5 and is_equal_approx(air_d0, float(w.style.density)), [air_in, air_d, air_c, air_out, mist_out, air_d0])
@@ -5330,8 +5331,10 @@ func _elf_wood(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, c
 	fk.clear(); pr.clear(); Store.save = save0; randomize()
 
 ## 6-1's swap mode (교대 모드, scripts/mode_swap.gd, 1.30.0): you alone on the field as the four peoples in turn, the elf first;
-## one health for the four, and a fall as any of them loses the stage; each people's weapon kept as it was left; the elves
-## struck through their shadows; the wood's well, portals and puffballs as they always were for one player
+## each people its own health (1.36.0, the owner's: the elf 500, the dwarf 800, the orc 1000, the demon 700; one shared up to
+## 1.35.0), a fallen one out and the next standing in its place, the last of them down and the stage is lost; each people's
+## weapon kept as it was left; the elves struck through their shadows; the wood's well, portals and puffballs as they always
+## were for one player (the well mending the one you are)
 func _swap_mode(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, cam: Camera3D, _fxn: Fx, lt) -> void:
 	reset_test_state(); seed(612)
 	var save0: Dictionary = Store.save; var fk: Folk = en.folk
@@ -5343,28 +5346,32 @@ func _swap_mode(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, 
 	var md: ModeSwap = rm.mode; var me: Realm.Fighter = rm.me
 	var us0: int = rm.all.filter(func(f): return f.team == "us").size(); var px0: int = rm.all.filter(func(f): return f.brain.has("proxy")).size()
 	var H0: Dictionary = md.hud(); var e0 = en.list[0]; var p0: Realm.Fighter = md.proxies.get(e0.get_instance_id())
-	check("6-1 on your own is the swap mode (교대 모드): only you on the field, the elf to start (whatever people the team battles were set to), a thousand health for the four, the bomb picked on the briefing; no team mates, no coming back, no rune altar",
-		me.race == "elf" and me.hp == ModeSwap.HP and me.max_hp == ModeSwap.HP and pl.hp == ModeSwap.HP and pl.max_hp == ModeSwap.HP and us0 == 1 and not md.lineup() and md.back_time(me) == 0.0 and not md.altar_ok()
-		and me.bomb_kinds == ["gravity"] and md.mode_name() == "교대 모드" and str(Realm.NAMES.solo) == "교대 모드" and gm.goal == 61 and gm.boss != null and gm.boss.type == "archmage", [me.race, me.hp, us0, me.bomb_kinds, gm.goal])
+	check("6-1 on your own is the swap mode (교대 모드): only you on the field, the elf to start (whatever people the team battles were set to) with its own 500 health (each people its own, 1.36.0: the dwarf 800, the orc 1000, the demon 700, all full), the bomb picked on the briefing; no team mates, no coming back, no rune altar",
+		me.race == "elf" and me.hp == 500.0 and me.max_hp == 500.0 and pl.hp == 500.0 and pl.max_hp == 500.0 and ModeSwap.HP == {"elf": 500.0, "dwarf": 800.0, "orc": 1000.0, "demon": 700.0} and md.hp_of == ModeSwap.HP and md.fallen.is_empty()
+		and us0 == 1 and not md.lineup() and md.back_time(me) == 0.0 and not md.altar_ok()
+		and me.bomb_kinds == ["gravity"] and md.mode_name() == "교대 모드" and str(Realm.NAMES.solo) == "교대 모드" and gm.goal == 61 and gm.boss != null and gm.boss.type == "archmage", [me.race, me.hp, me.max_hp, md.hp_of, us0, me.bomb_kinds, gm.goal])
 	check("the wood's 61 elves and its Archmage as they always were, each shadowed in the battle by a fighter of theirs with no body of its own: where the elf is, its size and its health",
 		px0 == 61 and en.list.size() == 61 and p0 != null and p0.team == "them" and p0.pos == e0.pos and p0.hp == e0.hp and p0.max_hp == e0.max_hp and absf(p0.R - float(e0.R)) < 1e-6 and md.place(p0, 0.0), [px0, p0 != null])
-	check("the screen's own panel for it: the four peoples in their order (1 to 4), yours lit, the one health; the elves left counted",
+	check("the screen's own panel for it: the four peoples in their order (1 to 4), yours lit, each one's own health under it (all full: 500, 800, 1000, 700); the elves left counted",
 		H0.get("swap", false) and str(H0.title) == "스테이지 6-1 · 교대 모드" and (H0.party as Array).map(func(q): return q.race) == Races.ORDER and bool(H0.party[0].me) and not bool(H0.party[1].me)
-		and absf(float(H0.party[0].q) - 1.0) < 1e-6 and str(H0.sub).begins_with("엘프 61 남음"), [H0.get("title"), H0.get("sub")])
+		and (H0.party as Array).map(func(q): return float(q.hp)) == [500.0, 800.0, 1000.0, 700.0] and (H0.party as Array).all(func(q): return bool(q.alive) and absf(float(q.q) - 1.0) < 1e-6)
+		and str(H0.sub).begins_with("엘프 61 남음"), [H0.get("title"), H0.get("sub"), (H0.party as Array).map(func(q): return [q.hp, q.q, q.alive])])
 	# ---- swapping ----
-	_wood_alone(en); pl.reset(-60.0, 0.0, -PI / 2.0); pl.invuln = 0.0; _wood_hp(gm, pl, ModeSwap.HP); _wood_tick(gm, en, pl, g, pr, w, cam, 0.1)
+	_wood_alone(en); pl.reset(-60.0, 0.0, -PI / 2.0); pl.invuln = 0.0; _wood_hp(gm, pl, 500.0); _wood_tick(gm, en, pl, g, pr, w, cam, 0.1)
 	pl.hurt(100.0, pl.pos + Vector3(5.0, 1.0, 0.0), "body"); var hp_elf := [me.hp, pl.hp]
 	me.gauge = 400.0; hints.clear()
 	rm.press["switch"] = true; _wood_tick(gm, en, pl, g, pr, w, cam, 1.0 / 30.0)
-	var to_dw := [me.race, me.hp, me.max_hp, pl.hp, pl.max_hp, absf(me.gauge - 400.0) < 1.0, absf(pl.eye - float(Races.R.dwarf.eye)) < 1e-6, absf(me.H - float(Races.R.dwarf.h)) < 1e-6, hints.any(func(t): return str(t).begins_with("드워프(으)로 교대"))]
+	var to_dw := [me.race, me.hp, me.max_hp, pl.hp, pl.max_hp, absf(me.gauge - 400.0) < 1.0, absf(pl.eye - float(Races.R.dwarf.eye)) < 1e-6, absf(me.H - float(Races.R.dwarf.h)) < 1e-6, hints.any(func(t): return str(t).begins_with("드워프(으)로 교대 · 체력 800"))]
+	var H_dw: Dictionary = md.hud(); var elf_waits := [float(md.hp_of.elf), float(H_dw.party[0].hp), absf(float(H_dw.party[0].q) - 0.8) < 1e-6, bool(H_dw.party[1].me), float(H_dw.party[1].hp)]
 	rm.press["switch_2"] = true; _wood_tick(gm, en, pl, g, pr, w, cam, 1.0 / 30.0); var soon := [me.race, hints.any(func(t): return str(t).begins_with("교대 대기"))]
-	_wood_tick(gm, en, pl, g, pr, w, cam, 1.0); rm.press["switch_2"] = true; _wood_tick(gm, en, pl, g, pr, w, cam, 1.0 / 30.0); var to_orc := [me.race, me.hp]
-	_wood_tick(gm, en, pl, g, pr, w, cam, 1.0); rm.press["switch"] = true; _wood_tick(gm, en, pl, g, pr, w, cam, 1.0 / 30.0); var to_dm := me.race
-	_wood_tick(gm, en, pl, g, pr, w, cam, 1.0); rm.press["switch"] = true; _wood_tick(gm, en, pl, g, pr, w, cam, 1.0 / 30.0); var round_back := me.race
+	_wood_tick(gm, en, pl, g, pr, w, cam, 1.0); rm.press["switch_2"] = true; _wood_tick(gm, en, pl, g, pr, w, cam, 1.0 / 30.0); var to_orc := [me.race, me.hp, me.max_hp, pl.max_hp]
+	_wood_tick(gm, en, pl, g, pr, w, cam, 1.0); rm.press["switch"] = true; _wood_tick(gm, en, pl, g, pr, w, cam, 1.0 / 30.0); var to_dm := [me.race, me.hp, me.max_hp]
+	_wood_tick(gm, en, pl, g, pr, w, cam, 1.0); rm.press["switch"] = true; _wood_tick(gm, en, pl, g, pr, w, cam, 1.0 / 30.0); var round_back := [me.race, me.hp, me.max_hp, pl.hp, pl.max_hp]
 	_wood_tick(gm, en, pl, g, pr, w, cam, 1.0); var same := md.swap("elf"); var H1: Dictionary = md.hud()
-	check("Tab makes you the next of the four where you stand (elf, dwarf, orc, demon, and round again), 1 to 4 that one: the same health (what the elf lost, the dwarf has lost), the same gauge, that people's body; once a second at most (the screen says how long to wait)",
-		hp_elf == [900.0, 900.0] and to_dw == ["dwarf", 900.0, 1000.0, 900.0, 1000.0, true, true, true, true] and soon == ["dwarf", true] and to_orc == ["orc", 900.0] and to_dm == "demon" and round_back == "elf" and not same
-		and md.swaps == 4 and bool(H1.party[0].me) and not bool(H1.party[2].me), [hp_elf, to_dw, soon, to_orc, to_dm, round_back, md.swaps])
+	check("Tab makes you the next of the four where you stand (elf, dwarf, orc, demon, and round again), 1 to 4 that one: that people's body and its own health (1.36.0: the dwarf a full 800 though the elf had lost 100; the elf's 400 waits as it was and is there when you come back), the same gauge; once a second at most (the screen says how long to wait)",
+		hp_elf == [400.0, 400.0] and to_dw == ["dwarf", 800.0, 800.0, 800.0, 800.0, true, true, true, true] and elf_waits == [400.0, 400.0, true, true, 800.0] and soon == ["dwarf", true]
+		and to_orc == ["orc", 1000.0, 1000.0, 1000.0] and to_dm == ["demon", 700.0, 700.0] and round_back == ["elf", 400.0, 500.0, 400.0, 500.0] and not same
+		and md.swaps == 4 and bool(H1.party[0].me) and not bool(H1.party[2].me) and (H1.party as Array).map(func(q): return float(q.hp)) == [400.0, 800.0, 1000.0, 700.0], [hp_elf, to_dw, elf_waits, soon, to_orc, to_dm, round_back, md.swaps])
 	# ---- each people keeps its own weapon as it was left, cooling the while ----
 	md.swap_t = 0.0; me.ammo = 3; me.reload_t = 0.0; me.skill_n = 0; me.skill_t = 5.0   # (the elf: three bolts left, Shift spent)
 	md.swap("dwarf"); var dw_full := me.ammo == rm.kit.mag(me) and me.reload_t == 0.0; me.ammo = 1
@@ -5386,7 +5393,7 @@ func _swap_mode(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, 
 	for race: String in Races.ORDER:
 		_wood_alone(en); md.swap_t = 0.0
 		if me.race != race: md.swap(race)
-		pl.reset(-78.0, -4.0, -PI / 2.0); pl.invuln = 0.0; _wood_hp(gm, pl, ModeSwap.HP); pl.update(0.0, cam, 0.0)   # (fifty metres of flat, open ground beside the path)
+		pl.reset(-78.0, -4.0, -PI / 2.0); pl.invuln = 0.0; _wood_hp(gm, pl, float(ModeSwap.HP[me.race])); pl.update(0.0, cam, 0.0)   # (fifty metres of flat, open ground beside the path)
 		me.ammo = rm.kit.mag(me); me.reload_t = 0.0; me.heat = 0.0; me.seal_t = 0.0; me.fire_t = 0.0
 		var tg := _wood_elf(en, "elf_mage", -78.0 + float(reach[race]), 0.0, -4.0); tg.T = tg.T.duplicate(); tg.T.sight = 0.0
 		_wood_tick(gm, en, pl, g, pr, w, cam, 0.1)
@@ -5405,21 +5412,22 @@ func _swap_mode(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, 
 	check("a kill through the shadow is the wood's (it pays 1,200 doubled and counts toward the stage) and your fighter's (a kill, the gauge for the blow and for the kill); the shadow is gone with its elf",
 		kd == 130.0 and not kc.alive and gm.kills == kills0 + 1 and int(Store.save.money) == 1200 * Store.PAY and me.kills == mk0 + 1 and absf(me.gauge - 230.0) < 1.0 and not rm.all.has(kcp) and not md.proxies.has(kc.get_instance_id()),
 		[kd, kc.alive, gm.kills - kills0, Store.save.money, me.kills - mk0, me.gauge])
-	# ---- the elves' blows land on the one health ----
-	_wood_alone(en); fk.clear(); pl.reset(-68.0, 0.0, -PI / 2.0); pl.invuln = 0.0; _wood_hp(gm, pl, ModeSwap.HP); md.swap_t = 0.0
+	# ---- the elves' blows land on the health of the people you are, and no other ----
+	_wood_alone(en); fk.clear(); pl.reset(-68.0, 0.0, -PI / 2.0); pl.invuln = 0.0; md.swap_t = 0.0
 	if me.race != "dwarf": md.swap("dwarf")
+	_wood_hp(gm, pl, 800.0); var rgx_others := [md.hp_of.elf, md.hp_of.orc, md.hp_of.demon]
 	var rgx := _wood_elf(en, "elf_ranger", -60.0, 0.0, 0.0); rgx.k.cd = 0.5; _wood_tick(gm, en, pl, g, pr, w, cam, 1.6); var rgx_dealt := float(fk.dealt.get("bolt", 0.0))
-	check("the elves' blows land on the four peoples' one health (a crossbow's bolts on the dwarf here): what they took is what the four have lost, the screen's health the same",
-		rgx_dealt > 0.0 and absf(me.hp - (ModeSwap.HP - rgx_dealt)) < 1e-3 and pl.hp == me.hp, [rgx_dealt, me.hp, pl.hp])
-	# ---- the moonwell mends the one health whoever you are; your people's weapon gives you away in its mist ----
-	_wood_alone(en); md.swap_t = 0.0
+	check("the elves' blows land on the health of the people you are (a crossbow's bolts on the dwarf here, out of its own 800): what they took is what the dwarf has lost, the screen's health the same; the three waiting keep theirs",
+		rgx_dealt > 0.0 and absf(me.hp - (800.0 - rgx_dealt)) < 1e-3 and pl.hp == me.hp and pl.max_hp == 800.0 and [md.hp_of.elf, md.hp_of.orc, md.hp_of.demon] == rgx_others, [rgx_dealt, me.hp, pl.hp, rgx_others])
+	# ---- the moonwell mends the one you are, not the ones waiting; your people's weapon gives you away in its mist ----
+	_wood_alone(en); md.swap_t = 0.0; md.hp_of.elf = 200.0; md.hp_of.orc = 300.0
 	pl.reset(ElfWood.WELL.x, ElfWood.WELL.z + 0.5, -PI / 2.0); pl.pos.y = ElfWood.WELL.y; _wood_hp(gm, pl, 400.0)
-	_wood_tick(gm, en, pl, g, pr, w, cam, 2.0); var wl_hp := me.hp
+	_wood_tick(gm, en, pl, g, pr, w, cam, 2.0); var wl_hp := me.hp; var wl_wait := [md.hp_of.elf, md.hp_of.orc]
 	_wood_tick(gm, en, pl, g, pr, w, cam, 4.5); var wl_hid := W.hides(pl, 20.0)
 	me.ammo = rm.kit.mag(me); me.fire_t = 0.0; g.trigger = true; _wood_tick(gm, en, pl, g, pr, w, cam, 1.0 / 30.0); g.trigger = false; _wood_tick(gm, en, pl, g, pr, w, cam, 1.0 / 30.0); var wl_shot := W.hides(pl, 20.0)
 	_wood_tick(gm, en, pl, g, pr, w, cam, 2.2); var wl_again := W.hides(pl, 20.0)
-	check("the moonwell mends the four peoples' one health 30 a second (1.33.0), whoever you are (the dwarf here; the team battles' well is not at it as well); in its mist your people's weapon gives you away as a gun did: two seconds, then hidden again",
-		me.race == "dwarf" and absf(wl_hp - 460.0) < 1.0 and wl_hid and not wl_shot and wl_again and not md.circles(), [me.race, wl_hp, wl_hid, wl_shot, wl_again])
+	check("the moonwell mends the health of the people you are 30 a second (1.33.0; the dwarf here), not the ones waiting (the elf's 200 and the orc's 300 stay as they are; 1.36.0, the owner's); the team battles' well is not at it as well; in its mist your people's weapon gives you away as a gun did: two seconds, then hidden again",
+		me.race == "dwarf" and absf(wl_hp - 460.0) < 1.0 and wl_wait == [200.0, 300.0] and wl_hid and not wl_shot and wl_again and not md.circles(), [me.race, wl_hp, wl_wait, wl_hid, wl_shot, wl_again])
 	# ---- the portals carry you as they always did (the wood's: a second and a half between two); never the shadows ----
 	var po0: Dictionary = W.portals[0]; var po1: Dictionary = W.portals[1]
 	md.swap_t = 0.0; md.swap("orc"); pl.pos = po0.a; pl.vel = Vector3.ZERO; W.port_cd = 0.0; _wood_tick(gm, en, pl, g, pr, w, cam, 0.1)
@@ -5440,12 +5448,34 @@ func _swap_mode(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, 
 	_wood_tick(gm, en, pl, g, pr, w, cam, 13.5); var pf_back: bool = pf.c != null and md.puffs.has(pf.c)   # (its lift four seconds, then nine to grow)
 	check("a gravity-spore puffball is something your people's weapons strike too: one blow bursts it (its lift as ever), and grown back it can be struck again",
 		pf_got == [true, true, true, true] and pf_gone and pf_back, [pf_got, pf_gone, pf_back])
-	# ---- a fall, whoever you are, and the stage is lost ----
+	# ---- a people that falls is out for good, and the next one standing takes its place there and then (1.36.0) ----
 	_wood_alone(en); md.swap_t = 0.0
 	if me.race != "orc": md.swap("orc")
-	var fell_race := me.race; rm.hurt(me, 99999.0, "physical", null, {}); _wood_tick(gm, en, pl, g, pr, w, cam, 1.0)
-	check("fall as the orc (or any of the four) and the stage is lost there and then: no coming back, no other of the four to go on with",
-		fell_race == "orc" and not me.alive and gm.ended and gm.result == "dead" and me.back_t == 0.0 and md.phase == "end" and not md.swap("elf"), [fell_race, me.alive, gm.ended, gm.result, md.phase])
+	md.hp_of.elf = 300.0; md.hp_of.dwarf = 800.0; md.hp_of.demon = 650.0   # (the three waiting, as they were left)
+	var fl_at := pl.pos; var banners: Array = []; var banner0: Callable = gm.banner; gm.banner = func(t: String, s: String, _sec: float) -> void: banners.push_back([t, s])
+	var feeds: Array = []; var feed0: Callable = gm.feed; gm.feed = func(t: String, _k) -> void: feeds.push_back(t)   # (Game.say_feed: the words and a kind)
+	hints.clear(); var deaths0 := me.deaths
+	rm.hurt(me, 99999.0, "physical", null, {}); var fl1 := [me.alive, me.race, me.hp, me.max_hp, pl.hp, pl.max_hp, pl.out, gm.ended, md.phase, bool(md.fallen.get("orc", false)), md.standing()]
+	_wood_tick(gm, en, pl, g, pr, w, cam, 1.0); var fl1b := [me.alive, me.race, gm.ended, pl.out, pl.pos.distance_to(fl_at) < 0.5]
+	var fl_banner := banners.any(func(b): return str(b[0]) == "오크가 쓰러졌습니다" and str(b[1]).begins_with("악마로 교대 · 남은 종족 3")) and not banners.any(func(b): return str(b[0]) == "쓰러졌습니다")
+	var fl_feed := feeds.has("오크가 쓰러졌습니다 · 악마로 교대") and not feeds.any(func(t): return str(t).ends_with("에게 쓰러졌습니다"))
+	check("a people that falls is out for good, and the next of the four still standing takes its place there and then (1.36.0, the owner's): the orc down, the demon up where it fell with its own 650 as it was left, on your feet; the stage goes on; the screen (and the kill log) says who fell and who took over, not that you are down",
+		fl1 == [true, "demon", 650.0, 700.0, 650.0, 700.0, false, false, "fight", true, 3] and fl1b == [true, "demon", false, false, true] and fl_banner and fl_feed and me.deaths == deaths0 + 1, [fl1, fl1b, banners, feeds])
+	md.swap_t = 0.0; var no_orc := md.swap("orc"); var no_orc_hint := hints.has("오크는 쓰러져서 고를 수 없습니다")
+	md.swap_t = 0.0; md.swap("dwarf"); _wood_tick(gm, en, pl, g, pr, w, cam, 1.1)
+	rm.press["switch"] = true; _wood_tick(gm, en, pl, g, pr, w, cam, 1.0 / 30.0); var tab_skips := me.race   # (the dwarf's next is the orc, fallen: the demon)
+	var H2: Dictionary = md.hud()
+	check("a fallen people cannot be picked again (the screen says so) and Tab passes it by (from the dwarf to the demon, past the fallen orc); on the screen its place is crossed out, with no health",
+		not no_orc and no_orc_hint and tab_skips == "demon" and not bool(H2.party[2].alive) and float(H2.party[2].hp) == 0.0 and float(H2.party[2].q) == 0.0
+		and bool(H2.party[3].me) and bool(H2.party[0].alive) and bool(H2.party[1].alive) and bool(H2.party[3].alive), [no_orc, hints, tab_skips, H2.party])
+	# ---- the last of the four down and the stage is lost ----
+	rm.hurt(me, 99999.0, "physical", null, {}); var fl2 := [me.alive, me.race]   # (the demon down: the elf next)
+	rm.hurt(me, 99999.0, "physical", null, {}); var fl3 := [me.alive, me.race]   # (the elf down: the dwarf next)
+	var fl4_race := me.race; rm.hurt(me, 99999.0, "physical", null, {}); _wood_tick(gm, en, pl, g, pr, w, cam, 1.0)
+	check("the last of the four down and the stage is lost there and then (the demon, the elf, then the dwarf, one after another): no coming back, no other of the four to go on with",
+		fl2 == [true, "elf"] and fl3 == [true, "dwarf"] and fl4_race == "dwarf" and not me.alive and gm.ended and gm.result == "dead" and me.back_t == 0.0 and md.phase == "end" and md.standing() == 0 and md.falls == 4
+		and pl.out and not md.swap("elf"), [fl2, fl3, fl4_race, me.alive, gm.ended, gm.result, md.phase, md.standing(), md.falls])
+	gm.banner = banner0; gm.feed = feed0
 	# ---- its words ----
 	var fu := Ui.new(); fu.game = gm
 	fu.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); fu.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
@@ -5459,9 +5489,11 @@ func _swap_mode(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, 
 	Store.settings.altarMode = "solo"; fu.open_brief(16); var b6_note: String = fu.br_note.text
 	fu.queue_free()
 	var s6_notes := [10, 11, 13, 16].all(func(s6): return str(Ui.NOTE[s6]).contains("보스전 총·헬멧·제트팩"))
-	check("its words: the stage board and the briefing say you start as the elf and swap among the four with Tab (or 1 to 4), one health for them, a fall and it is over; the briefing's modes are the swap mode and the two team battles",
-		str(Ui.NOTE[10]).contains("엘프로 시작") and str(Ui.NOTE[10]).contains("쓰러지면 끝") and sw_title.contains("교대 모드") and sw_note.contains("엘프로 시작") and sw_note.contains("쓰러지면 바로 끝") and sw_gear.contains("엘프로 시작") and sw_gear.contains("Tab(또는 1~4)")
-		and md.brief_line().contains("쓰러지면 끝") and md.brief().size() == 4 and sw_picks.get("solo", false) and sw_picks.get("sanctum", false) and sw_picks.get("siege", false), [sw_title, sw_note, sw_gear, sw_picks])
+	check("its words: the stage board and the briefing say you start as the elf and swap among the four with Tab (or 1 to 4), each people its own health (the briefing gives the four numbers), a fallen one gives way to the next and all four down is the end; the briefing's modes are the swap mode and the two team battles",
+		str(Ui.NOTE[10]).contains("엘프로 시작") and str(Ui.NOTE[10]).contains("체력은 종족마다 따로") and str(Ui.NOTE[10]).contains("넷 다 쓰러지면 끝") and sw_title.contains("교대 모드") and sw_note.contains("엘프로 시작")
+		and sw_note.contains("엘프 500 · 드워프 800 · 오크 1000 · 악마 700") and sw_note.contains("다음 종족이 그 자리에서 이어받습니다") and sw_note.contains("넷 다 쓰러지면 끝") and sw_note.contains("지금 싸우는 종족만")
+		and sw_gear.contains("엘프로 시작") and sw_gear.contains("Tab(또는 1~4)") and sw_gear.contains("체력은 종족마다 따로")
+		and md.brief_line().contains("넷 다 쓰러지면 끝") and md.brief().size() == 4 and sw_picks.get("solo", false) and sw_picks.get("sanctum", false) and sw_picks.get("siege", false), [sw_title, sw_note, sw_gear, sw_picks])
 	check("stage 6's every part says no gun won from the bosses, no helmet, vest or jetpack is wanted there (the stage board's notes, the briefing); 6-B on your own with your guns: the basic and the rented ones do",
 		s6_notes and sw_note.contains(Game.ST6_GEAR) and sw_note.contains("종족의 무기와 기술로 싸웁니다") and b6_note.contains(Game.ST6_GEAR) and b6_note.contains("기본 총과 빌린 총으로 충분합니다")
 		and Game.ST6_GEAR.contains("헬멧") and Game.ST6_GEAR.contains("제트팩") and Game.ST6_GEAR.contains("필요 없습니다"), [sw_note, b6_note])
@@ -5475,9 +5507,9 @@ func _realm_fights(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: Worl
 	var save0: Dictionary = Store.save; var E := -PI / 2.0
 	gm.begin(10); var sw0: Realm = gm.rm
 	var sw0_us: int = sw0.all.filter(func(f): return f.team == "us").size() if sw0 != null else -1; var sw0_px: int = sw0.all.filter(func(f): return f.brain.has("proxy")).size() if sw0 != null else -1
-	check("stage 6-1 on your own is the swap mode now (no team battle unless one is picked on the briefing): you alone on your side, the elf to start, with a thousand health; the wood's 61 elves (each shadowed by a fighter of theirs with no body of its own); no gun of yours",
-		sw0 != null and sw0.mode is ModeSwap and Realm.picked() == "solo" and en.list.size() == 61 and sw0.me != null and sw0.me.race == "elf" and sw0.me.hp == ModeSwap.HP and ModeSwap.HP == Player.MAX_HP
-		and pl.max_hp == ModeSwap.HP and pl.realm and sw0_us == 1 and sw0_px == 61, [Realm.picked(), en.list.size(), sw0 != null, sw0_us, sw0_px])
+	check("stage 6-1 on your own is the swap mode now (no team battle unless one is picked on the briefing): you alone on your side, the elf to start, with the elf's own 500 health (1.36.0; a thousand shared before); the wood's 61 elves (each shadowed by a fighter of theirs with no body of its own); no gun of yours",
+		sw0 != null and sw0.mode is ModeSwap and Realm.picked() == "solo" and en.list.size() == 61 and sw0.me != null and sw0.me.race == "elf" and sw0.me.hp == float(ModeSwap.HP.elf) and float(ModeSwap.HP.elf) == 500.0
+		and pl.max_hp == float(ModeSwap.HP.elf) and pl.realm and sw0_us == 1 and sw0_px == 61, [Realm.picked(), en.list.size(), sw0 != null, sw0_us, sw0_px])
 	Store.settings.realmMode = "sanctum"; Store.settings.realmRace = "elf"; Store.settings.realmBomb = "oil"
 	gm.begin(10); var rm: Realm = gm.rm; var kit: RealmKit = rm.kit; var md: ModeSanctum = rm.mode; var me: Realm.Fighter = rm.me
 	rm.ai_off = true; rm.log_on = true; rm.look.base_shield(false)

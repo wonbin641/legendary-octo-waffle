@@ -715,7 +715,7 @@ func update(dt: float, p: Player) -> void:
 		well_t += dt; _well_snd -= dt
 		if p.hp < p.max_hp and _alone():
 			var a := 0.0
-			if rm != null and rm.me != null: a = rm.heal(rm.me, WELL_HEAL * dt, rm.me); p.hp = maxf(0.0, rm.me.hp)   # (6-1's swap mode: the four peoples' one health)
+			if rm != null and rm.me != null: a = rm.heal(rm.me, WELL_HEAL * dt, rm.me); p.hp = maxf(0.0, rm.me.hp)   # (6-1's swap mode: the health of the people you are now, and no other)
 			elif rm == null: a = minf(p.max_hp, p.hp + WELL_HEAL * dt) - p.hp; p.hp += a
 			if a > 0.0 and _well_snd <= 0.0: _well_snd = 1.4; Snd.play("elf_well", 0.6)   # (drops falling, while it mends you)
 		_tell("well", "생명의 달샘 · 초당 체력 %d 회복 · 5초 머물면 짙은 물안개" % int(WELL_HEAL))

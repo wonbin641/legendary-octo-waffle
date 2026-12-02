@@ -347,9 +347,10 @@ func down(v: Fighter, by: Fighter, o := {}) -> void:
 	if game != null:
 		var how := " 처형" if o.get("execute", false) else (" · 머리 명중" if float(o.get("head", 1.0)) > 1.0 else " 처치")
 		if by != null and by.me: game.say_feed(v.name + how); Snd.play("kill"); game.stats.kills += 1; game.kills += 1
-		elif v.me: game.say_feed((by.name if by != null else "전장") + "에게 쓰러졌습니다")
+		elif v.me:
+			if not v.alive: game.say_feed((by.name if by != null else "전장") + "에게 쓰러졌습니다")   # (6-1's swap mode, the next of the four up: the mode says who fell)
 		elif by != null: game.say_feed(by.name + " → " + v.name)
-	if v.me and player != null:
+	if v.me and player != null and not v.alive:   # (6-1's swap mode: the next of the four has taken a fallen one's place, on your feet)
 		player.out = true; player.hp = 0.0; player.vel = Vector3.ZERO; player.dash_t = 0.0; guns.trigger = false; guns.ads_held = false
 		if game != null: game.say_banner("쓰러졌습니다", mode.down_line(v), 2.0); Snd.play("thud")
 

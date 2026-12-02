@@ -335,8 +335,9 @@ func _raid(ci, s: Vector2, c: Vector2, rm: Realm, H: Dictionary, x0: float, y0: 
 		ci.draw_rect(Rect2(c.x - 140, y0 + hh + 48, 280, 6), Color(1, 1, 1, 0.12)); ci.draw_rect(Rect2(c.x - 140, y0 + hh + 48, 280.0 * clampf(e / float(H.get("eclipse_max", Fiends.BAAL.eclipse_t)), 0.0, 1.0), 6), RED)
 
 ## 6-1's swap mode's top: the Archmage's bar once he is awake (or the stage's name), the elves left under it; your four
-## peoples to its left, numbered for their keys, the one you are now lit and edged white (the health they share under it,
-## the swap's wait over the others); the clock to its right
+## peoples to its left, numbered for their keys, the one you are now lit and edged white; under each its own health (1.36.0:
+## a bar and the number, bright for the one you are), a fallen one crossed out, the swap's wait darkening the others; the
+## clock to its right
 func _swap(ci, s: Vector2, c: Vector2, _rm: Realm, H: Dictionary, x0: float, y0: float, w: float, hh: float) -> void:
 	var fm: Font = h.m.f_mono; var fb: Font = h.m.f_bold; var ft: Font = h.m.f_title
 	var B: Dictionary = H.get("boss", {})
@@ -353,12 +354,16 @@ func _swap(ci, s: Vector2, c: Vector2, _rm: Realm, H: Dictionary, x0: float, y0:
 	for k in ps.size():
 		var q: Dictionary = ps[k]; var bx := x0 - 8.0 - (ps.size() - k) * 30.0
 		if bx < 4.0: continue
-		var col := Color(str(Races.R[q.race].col)); var r := Rect2(bx, y0, 26, 26); var on: bool = q.me
-		ci.draw_rect(r, Color(col, 0.85 if on else 0.3)); ci.draw_rect(r, Color.WHITE if on else Color(col, 0.7), false, 2.0 if on else 1.0)
-		h._t(ci, fb, str(INITIAL[q.race]), bx + 13, y0 + 4, 13, Hud.NIGHT if on else Hud.INK, "center", false)
+		var col := Color(str(Races.R[q.race].col)); var r := Rect2(bx, y0, 26, 26); var on: bool = q.me; var up: bool = q.alive
+		ci.draw_rect(r, Color(col, (0.85 if on else 0.3) if up else 0.1)); ci.draw_rect(r, Color.WHITE if on else Color(col, 0.7 if up else 0.3), false, 2.0 if on else 1.0)
+		h._t(ci, fb, str(INITIAL[q.race]), bx + 13, y0 + 4, 13, Hud.NIGHT if on else (Hud.INK if up else Hud.STEEL), "center", false)
 		h._t(ci, fm, str(k + 1), bx + 2, y0 - 1, 9, Hud.NIGHT if on else Hud.STEEL, "left", false)
-		if on: ci.draw_rect(Rect2(bx, y0 + 28, 26.0 * float(q.q), 4), Hud.VITAL)
-		elif float(q.wait) > 0.0: h._t(ci, fm, "%.1f" % float(q.wait), bx + 13, y0 + 28, 10, Hud.STEEL, "center", false)
+		if up:   # its own health: the one you are bright, the others as they were left
+			ci.draw_rect(Rect2(bx, y0 + 28, 26, 4), Color(1, 1, 1, 0.12)); ci.draw_rect(Rect2(bx, y0 + 28, 26.0 * float(q.q), 4), Hud.VITAL if on else BLUE)
+			h._t(ci, fm, str(ceili(float(q.get("hp", 0.0)))), bx + 13, y0 + 33, 9, Hud.INK if on else Hud.STEEL, "center", false)
+			if not on and float(q.wait) > 0.0: ci.draw_rect(Rect2(bx, y0, 26, 26.0 * clampf(float(q.wait) / ModeSwap.SWAP_CD, 0.0, 1.0)), Color(0, 0, 0, 0.45))
+		else:   # fallen: out for good
+			ci.draw_line(Vector2(bx + 5, y0 + 5), Vector2(bx + 21, y0 + 21), Hud.ALARM, 2.0); ci.draw_line(Vector2(bx + 21, y0 + 5), Vector2(bx + 5, y0 + 21), Hud.ALARM, 2.0)
 		if on and bool(q.ult): ci.draw_circle(Vector2(bx + 22, y0 + 4), 2.8, GOLD)
 	var rx := x0 + w + 8.0
 	if rx + 64.0 < s.x:

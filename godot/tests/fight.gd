@@ -324,24 +324,24 @@ func _raid_keys() -> void:
 	main.command("menu")
 
 ## 6-1's swap mode (1.30.0) through the game's own keys: Tab the next of the four peoples where you stand, 1 to 4 that one
-## (not within a second of the last), the one health through it all; B opens no rune altar there
+## (not within a second of the last), each with its own health (1.36.0); B opens no rune altar there
 func _swap_keys() -> void:
 	Store.settings.realmMode = "solo"
 	main.command("start 10"); var rm = main.game.rm; var me = rm.me
 	main.tick(DT)
-	var start: bool = rm.mode is ModeSwap and me.race == "elf" and main.player.hp == ModeSwap.HP
-	me.hp = 640.0; main.tick(DT)
-	_tap(KEY_TAB); main.tick(DT); var tab: bool = me.race == "dwarf" and main.player.hp == 640.0 and absf(main.player.eye - float(Races.R.dwarf.eye)) < 1e-6
+	var start: bool = rm.mode is ModeSwap and me.race == "elf" and main.player.hp == 500.0 and main.player.max_hp == 500.0
+	me.hp = 320.0; main.tick(DT)
+	_tap(KEY_TAB); main.tick(DT); var tab: bool = me.race == "dwarf" and main.player.hp == 800.0 and absf(main.player.eye - float(Races.R.dwarf.eye)) < 1e-6
 	_tap(KEY_3); main.tick(DT); var soon: bool = me.race == "dwarf"   # (within the second: not yet)
 	for i in 32: main.tick(DT)
-	_tap(KEY_3); main.tick(DT); var three: bool = me.race == "orc" and main.player.hp == 640.0
+	_tap(KEY_3); main.tick(DT); var three: bool = me.race == "orc" and main.player.hp == 1000.0
 	for i in 32: main.tick(DT)
-	_tap(KEY_4); main.tick(DT); var four: bool = me.race == "demon"
+	_tap(KEY_4); main.tick(DT); var four: bool = me.race == "demon" and main.player.hp == 700.0
 	for i in 32: main.tick(DT)
-	_tap(KEY_1); main.tick(DT); var one: bool = me.race == "elf" and main.player.hp == 640.0
+	_tap(KEY_1); main.tick(DT); var one: bool = me.race == "elf" and main.player.hp == 320.0 and main.player.max_hp == 500.0
 	_tap(KEY_B); var no_altar: bool = main.state == "playing" and main.ui.cur != "altar"
-	check("6-1's swap mode through the game's own input: Tab makes you the next people (the dwarf), 3 the orc (not within a second of the last), 4 the demon, 1 the elf again, the one health (640 here) all through; B opens no rune altar",
-		start and tab and soon and three and four and one and no_altar, [start, tab, soon, three, four, one, no_altar, me.race])
+	check("6-1's swap mode through the game's own input: Tab makes you the next people (the dwarf, with its own 800), 3 the orc (1000; not within a second of the last), 4 the demon (700), 1 the elf again with the 320 it was left with (each its own health, 1.36.0); B opens no rune altar",
+		start and tab and soon and three and four and one and no_altar, [start, tab, soon, three, four, one, no_altar, me.race, main.player.hp])
 	main.command("menu")
 
 ## the battle's own keys through the game's input: B opens the rune altar in the preparation (and closes it); then the
