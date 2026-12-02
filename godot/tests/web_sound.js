@@ -79,7 +79,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   const n0 = await p.evaluate(() => window.__started); await y('loop rotor 0.6');
   for (let t = 0; t < 150 && (await p.evaluate(() => window.__started)) === n0; t++) await p.waitForTimeout(100);
   await p.waitForTimeout(500); const loud = await loudness(); await y('loop rotor 0.15'); await p.waitForTimeout(800); const soft = await loudness();
-  const looped = await p.evaluate(() => { const A = window.__yarrSnd.A; for (const s of A.samples.values()) if (s.loopMode !== 'disabled') return { mode: s.loopMode, begin: s.loopBegin, end: s.loopEnd, frames: s._audioBuffer.length, rate: s.sampleRate }; return null; });
+  const looped = await p.evaluate(() => { const A = window.__yarrSnd.A; for (const s of A.samples.values()) if (s.loopMode !== 'disabled' && Math.abs(s._audioBuffer.length / s.sampleRate - 6) < 0.05) return { mode: s.loopMode, begin: s.loopBegin, end: s.loopEnd, frames: s._audioBuffer.length, rate: s.sampleRate }; return null; });   // (the rotor's: stage 1's music, looping too, is in the list as well)
   await y('loop rotor 0'); await p.waitForTimeout(1200); const after = await loudness();
   check('a loop (the rotor) goes round all its 6 s, a lower level while it plays reaches it, and it stops',
     looped !== null && looped.mode === 'forward' && looped.begin === 0 && Math.abs(looped.end / looped.rate - 6) < 0.01 && loud > 0 && loud / soft > 6 && after < 1e-3, { looped, loud, soft, after });
@@ -97,8 +97,10 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   const mbus = routes.mix + 13;
   // stage 1's theme: its five stems and its opening begun at the one moment, the stems looped by the browser itself, its filter
   await y('music on');
-  await until('stage 1\'s theme', async () => { const m = await music(); return m.filter((n) => n.dur === 24).length === 5 && m.some((n) => n.dur === 30); }, 20000);
-  const yd = await music(); const ys = yd.filter((n) => n.dur === 24), yo = yd.filter((n) => n.dur === 30);
+  const together = () => p.evaluate(() => { const S = window.__yarrSnd, A = S.A, out = []; for (const n of A.sampleNodes.values()) { if (!S.syncIds.has(String(n.streamObjectId))) continue;   // (the music begun together, the opening, which plays once, too)
+    out.push({ dur: +n.getSample()._audioBuffer.duration.toFixed(2), loop: n._source.loop, at: n._sourceStartTime, bus: [...n._sampleNodeBuses.keys()].map((b) => A.buses.indexOf(b)) }); } return out; });
+  await until('stage 1\'s theme', async () => { const m = await together(); return m.filter((n) => n.dur === 24).length === 5 && m.some((n) => Math.abs(n.dur - 30) < 0.02); }, 20000);
+  const yd = await together(); const ys = yd.filter((n) => n.dur === 24), yo = yd.filter((n) => Math.abs(n.dur - 30) < 0.02);
   const yspread = yd.length ? Math.max(...yd.map((n) => n.at)) - Math.min(...yd.map((n) => n.at)) : 99; const yLoud = await loudness();
   check('stage 1\'s theme: the loop\'s five stems and the opening begun at the one moment, the stems looped by the browser (the opening once), on the music\'s bus',
     ys.length === 5 && yo.length === 1 && ys.every((n) => n.loop) && !yo[0].loop && yspread < 0.003 && yd.every((n) => n.bus[0] === mbus) && yLoud > 0, { n: yd.length, yspread, yLoud });
