@@ -1523,10 +1523,13 @@ func _ready() -> void:
 	var m4_picks: Array = m4_u.br_modes.find_children("*", "Button", true, false).filter(func(b2): return b2.has_meta("pick"))
 	var m4_zt: Array = m4_u.br_modes.find_children("*", "Label", true, false).map(func(l): return (l as Label).text)
 	m4_u.queue_free()
-	check("4-3's question on the screen: '응애가 살려 달라고 빕니다', its two answers (let it go [1], finish it [2]) and what each brings; the briefing says how you move once the hall has no gravity (your guns' kick: nothing to pick any more, 1.40.0)",
-		m4_ask_on and m4_ask_texts.has("응애가 살려 달라고 빕니다") and m4_ask_texts.has("살려 주면 응애는 도망칩니다 · 처치하면 보상을 받습니다") and m4_btns == ["살려준다  [1]", "처치한다  [2]"] and m4_said == [false, true] and not m4_u.ask_root.visible
+	var m4_tell: Array = (m4_ask_texts + m4_zt + [gm.boss_msg]).filter(func(t): return str(t).contains("도망") or str(t).contains("보상") or str(t).contains("보물상자") or str(t).contains("원"))
+	var m4_card: Dictionary = Codex.foes().filter(func(c): return c.get("name", "") == "응애")[0]
+	check("4-3's question on the screen: '응애가 살려 달라고 빕니다' and its two answers (let it go [1], finish it [2]), and nothing of what either brings: not there, not on the briefing or the stage's banner (no boss's pay named), not in the book (the owner's, 1.41.0); the briefing says how you move once the hall has no gravity (your guns' kick: nothing to pick any more, 1.40.0)",
+		m4_ask_on and m4_ask_texts.has("응애가 살려 달라고 빕니다") and m4_tell.is_empty() and gm.boss_msg == "보스 응애가 메인홀에 있습니다" and not m4_card.has("pay") and not m4_card.has("reward")
+		and not str(m4_card.trait).contains("도망") and not str(m4_card.trait).contains("보물상자") and m4_btns == ["살려준다  [1]", "처치한다  [2]"] and m4_said == [false, true] and not m4_u.ask_root.visible
 		and m4_picks.is_empty() and m4_zt.has("무중력 이동 · 2페이즈") and m4_zt.has(Player.zg_hint() + " · 제트팩은 쓸 수 없습니다") and str(Store.save0().get("mite", "?")) == "" and not Store.settings0(false).has("zerog"),
-		[m4_ask_texts, m4_btns, m4_said, m4_picks.size(), m4_zt])
+		[m4_ask_texts, m4_tell, gm.boss_msg, m4_btns, m4_said, m4_picks.size(), m4_zt])
 	# a reach measured along a whole length (응애's rolling ball over a frame, a star bullet against you standing)
 	check("stage 4: a reach is measured along its whole length", absf(Robots.seg_dist(Vector3(0, 1, 0), Vector3(10, 1, 0), Vector3(5, 0, 0.4), Vector3(5, 1.7, 0.4)) - 0.4) < 1e-5)
 	# a mine: buried, wakes when you come close, and goes off for 100 (one out on the open floor)
@@ -3035,7 +3038,10 @@ func _team_modes(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	var bad_f := _walk_edges(tm)
 	check("bedtime: every way can be walked", bad_f.is_empty(), bad_f)
 	pl.reset(-20.0, 40.0, 0.0); pl.update(0.0, cam, 0.0)
-	F.cmd(["visit"]); run.call(0.2)
+	# (who is slow to notice is drawn as the footsteps begin: those draws the same every run, one toy in fifteen slow with
+	# them. Where the fights before leave the random numbers is not the same on every machine, and one time in forty that
+	# was five slow ones, more than the check below allows for)
+	seed(5163); F.cmd(["visit"]); run.call(0.2)
 	check("footsteps, the knob turns, an alarm: the warning", F.phase == "warn" and F.visits == 1)
 	run.call(ModeFreeze.WARN + ModeFreeze.OPEN + 0.1)
 	check("three seconds later the door is open and the owner leans in to look", F.phase == "look" and F.door.rotation.y < -1.5 and F.giant.rotation.x < -0.5 and w.toy.train_hold)
@@ -3056,7 +3062,11 @@ func _team_modes(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	for i in 20:
 		if F.grab == null and F.caught.is_empty(): break
 		run.call(0.5)
-	F.phase = "calm"; F.caught.clear(); pl.reset(-20.0, 0.0, 0.0); pl.update(0.0, cam, 0.0); F.cmd(["look"]); run.call(0.1)
+	F.phase = "calm"; F.caught.clear(); pl.reset(-20.0, 0.0, 0.0); pl.update(0.0, cam, 0.0); F.cmd(["look"])
+	# (everyone else keeping still, as they are by the time it looks in for real: the shortcut to the look skips the four
+	# seconds of footsteps they stop in, and one of ours still walking about could bump into you there: shoved, you had moved)
+	for u in tm.units("us") + tm.units("them"): u.k.freeze_at = 0.0; u.k.erase("can_at"); u.k.slip = Vector2.ZERO; u.k.slip_t = 0.0
+	run.call(0.1)
 	var lk_on: bool = F.phase == "look"; pl.out = true; tm.down_t = 0.0; tm._player_back(); run.call(1.5)
 	check("bedtime: back at your base while it looks in (40 m from where it first saw you), standing still: not caught", lk_on and not F._is_caught(pl) and not pl.out and not pl.held, [lk_on, F._is_caught(pl), pl.pos])
 	# a toy of theirs moving while it looks is boxed: a point to us (everyone else keeping still: no soda on the floor or in the air, nobody still sliding)

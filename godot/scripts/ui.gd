@@ -1575,8 +1575,9 @@ func _rs(r: Rect2) -> String:
 	return "[%d,%d %dx%d]" % [r.position.x, r.position.y, r.size.x, r.size.y]
 
 # ================= 4-3: 응애 begs (1.39.0) =================
-## the question, low in the middle of the screen so that the mite begging before you stays in sight: let it go, or finish it. The
-## fight holds still meanwhile (main's "ask"); a button, a finger, or the keys (1 or Y, 2 or N) answer it
+## the question, low in the middle of the screen so that the mite begging before you stays in sight: let it go, or finish it. What
+## either brings is not said (the owner's, 1.41.0: you find out by choosing). The fight holds still meanwhile (main's "ask"); a
+## button, a finger, or the keys (1 or Y, 2 or N) answer it
 var ask_root: Control; var ask_panel: PanelContainer; var _ask_cb: Callable; var ask_spare: Button; var ask_kill: Button
 func _build_ask() -> void:
 	ask_root = Control.new(); ask_root.name = "Ask"; ask_root.set_anchors_preset(Control.PRESET_FULL_RECT); ask_root.visible = false; ask_root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(ask_root)
@@ -1584,7 +1585,6 @@ func _build_ask() -> void:
 	var v := vbox(10); ask_panel.add_child(v)
 	var t := lbl("응애가 살려 달라고 빕니다", f_title, 28, INK); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(t)
 	var sub := lbl("벌들을 조종해 온 작은 기생충이 눈물을 글썽이며 두 손을 모읍니다", f_body, 14, Color("ffc6da"), true); sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(sub)
-	var note := lbl("살려 주면 응애는 도망칩니다 · 처치하면 보상을 받습니다", f_body, 13, SODIUM, true); note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(note)
 	var row := hbox(14); row.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(row)
 	ask_spare = btn("살려준다", "primary", func() -> void: _ask_answer(true)); ask_spare.set_meta("first", true); ask_spare.custom_minimum_size = Vector2(170, 52); row.add_child(ask_spare)
 	ask_kill = btn("처치한다", "ghost", func() -> void: _ask_answer(false)); ask_kill.custom_minimum_size = Vector2(170, 52); ask_kill.add_theme_font_size_override("font_size", 20); row.add_child(ask_kill)
