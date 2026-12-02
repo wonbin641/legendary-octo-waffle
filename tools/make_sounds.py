@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Godot판에만 있는 스테이지의 효과음을 만듭니다: 스테이지 5 장난감 방(godot/sounds/toy_*.wav)과 스테이지 6-1 엘프의 숲(elf_*.wav), 그리고 종족 전투의 소리(rm_*.wav). 파이썬 표준 라이브러리만 씁니다.
+"""Godot판에만 있는 스테이지의 효과음을 만듭니다: 스테이지 5 장난감 방(godot/sounds/toy_*.wav)과 스테이지 6-1 엘프의 숲(elf_*.wav), 종족 전투의 소리(rm_*.wav), 4-3 보스 응애와 무중력(mite_*.wav, zg_*.wav). 파이썬 표준 라이브러리만 씁니다.
 브라우저판에 있는 소리는 브라우저판 자신의 코드로 tools/render_sounds.js가 만듭니다(예전에 손으로 옮겨 두었던 브라우저판 소리의 조합은 지웠습니다).
 - 잡음은 처음 만들 때와 같은 난수를 씁니다(시드 7, 예전에 앞에서 만들던 브라우저판 소리들이 쓰던 만큼 건너뛰고): 소리가 바뀌지 않습니다.
 - render_sounds.js와 같이 SCALE배(절반)로 줄여 적고, 게임이 그만큼 되돌립니다(godot/scripts/snd.gd의 SCALE).
@@ -499,6 +499,66 @@ SOUNDS = {
     # ---- stage 6's briefing: a pick (your people, your bomb, the battle, the difficulty) is one clear, bright note, a little
     # like a small bell (1.26.5: no more the oriole's call): G6 struck, ringing out in a third of a second, the same every time ----
     'rm_pick': lambda: [struck(NOTE(91), SMALL_BELL, 0.42, 0.6)],
+    # ---- 4-3's boss 응애 (1.39.0; after the rest, so theirs keep their noise) ----
+    # its giant robot: a roar of two rough saws gliding down over a grinding screech
+    'mite_roar': lambda: [H('sawtooth', 112, 70, 1.3, 0.34, 0.0, 0.08, 0.4), H('sawtooth', 106, 67, 1.3, 0.3, 0.02, 0.08, 0.4), H('square', 56, 40, 1.2, 0.22, 0.0, 0.1, 0.4),
+                          N(1.1, 'bandpass', 1900, 700, 3, 0.45), N(0.5, 'bandpass', 3200, 1500, 4, 0.25, 0.15)],
+    # a foot coming down: a deep thud, a clank of iron
+    'mite_step': lambda: [T('sine', 72, 34, 0.35, 0.9), N(0.25, 'lowpass', 900, 120, 0.8, 0.6)] + clank(150, 0.3, 0.02),
+    # the spikes charging (and its saucer's stars): a rising whine
+    'mite_charge': lambda: [H('sawtooth', 200, 900, 0.9, 0.22, 0.0, 0.1, 0.05), H('sine', 400, 1800, 0.9, 0.2, 0.0, 0.1, 0.05), N(0.9, 'bandpass', 800, 3000, 4, 0.2)],
+    # a spike leaving its back: a whoosh off a clank
+    'mite_spike': lambda: [N(0.5, 'bandpass', 600, 2400, 1.5, 0.7), T('sine', 300, 900, 0.25, 0.25)] + clank(430, 0.4),
+    # its young out of its belly: quick squeaks and clicks
+    'mite_chitter': lambda: [T('square', 1400 + 180 * (k % 4), 1900 + 140 * (k % 3), 0.04, 0.22, 0.055 * k) for k in range(9)] + [N(0.015, 'highpass', 5000, 3500, 1, 0.3, 0.06 * k + 0.02) for k in range(8)],
+    # one of them biting: two sharp iron clacks
+    'mite_bite': lambda: clank(900, 0.4) + [N(0.06, 'highpass', 3000, 2000, 1, 0.45)] + clank(700, 0.3, 0.07),
+    # curling up into its ball: clanks stepping down, a groan
+    'mite_curl': lambda: [l for k in range(6) for l in clank(320 - 32 * k, 0.38, 0.09 * k)] + [H('sawtooth', 92, 58, 0.75, 0.22, 0.0, 0.05, 0.3)],
+    # the red path laid: three warning beeps, high and low
+    'mite_warn': lambda: [H('square', 880, 880, 0.11, 0.3, 0.22 * k, 0.005, 0.02) for k in range(3)] + [H('square', 660, 660, 0.1, 0.25, 0.22 * k + 0.11, 0.005, 0.02) for k in range(3)],
+    # off it rolls: a rumble growing
+    'mite_roll': lambda: [BACK(N(0.5, 'lowpass', 500, 140, 0.7, 0.7)), N(1.4, 'lowpass', 320, 110, 0.7, 0.9, 0.45), T('sine', 56, 44, 1.4, 0.6, 0.45)] + clank(190, 0.3, 0.45),
+    # into a wall: a huge crash of iron
+    'mite_crash': lambda: [T('sine', 92, 28, 1.1, 1.0), N(1.3, 'lowpass', 4200, 180, 0.7, 1.1), N(1.0, 'bandpass', 2500, 800, 1, 0.5, 0.05)] + [l for k in range(5) for l in clank(260 + 110 * k, 0.32, 0.03 * k)],
+    # dazed: an electric buzz, sparks crackling
+    'mite_daze': lambda: [H('square', 60, 58, 0.9, 0.18, 0.0, 0.02, 0.3), N(0.9, 'bandpass', 3000, 2000, 5, 0.25)] + [N(0.02, 'highpass', 5200, 4000, 1, 0.4, 0.07 * k) for k in range(10)],
+    # the last roll's end: a whine climbing to breaking point
+    'mite_overload': lambda: [H('sawtooth', 150, 1600, 1.3, 0.32, 0.0, 0.1, 0.02), H('sine', 300, 3200, 1.3, 0.24, 0.0, 0.1, 0.02), N(1.3, 'bandpass', 500, 4000, 2, 0.3)],
+    # the gravity device wrecked: a power-down falling away
+    'mite_gravity': lambda: [H('sawtooth', 620, 55, 2.2, 0.36, 0.0, 0.02, 0.6), H('sine', 1240, 110, 2.2, 0.24, 0.0, 0.02, 0.6), N(1.6, 'lowpass', 2000, 150, 0.7, 0.4)],
+    # the emergency gravity coming on: a power-up and a bright note
+    'mite_gravity_on': lambda: [H('sine', 120, 620, 1.6, 0.28, 0.0, 0.3, 0.3), H('sawtooth', 60, 310, 1.6, 0.18, 0.0, 0.3, 0.3)] + ping(NOTE(84), 0.3, 1.4, 1.2),
+    # its saucer rising out of the wreck: a whoosh and a little twinkling run
+    'mite_saucer': lambda: [N(1.0, 'bandpass', 300, 2500, 1, 0.55), H('sine', 220, 440, 1.2, 0.2, 0.0, 0.2, 0.4)] + [l for k, m in enumerate((72, 76, 79, 84)) for l in ping(NOTE(m), 0.22, 0.4 + 0.08 * k, 1.0)],
+    # a burst of its jets
+    'mite_jet': lambda: [N(0.55, 'bandpass', 1300, 500, 0.8, 0.55), N(0.55, 'lowpass', 650, 280, 0.7, 0.4)],
+    # a star of stars: a chord of bright pews
+    'mite_stars': lambda: [T('square', NOTE(m) * 2.0, NOTE(m), 0.18, 0.17, 0.012 * k) for k, m in enumerate((79, 83, 86, 91))] + ping(NOTE(96), 0.2, 0.02),
+    # the spiral's stars, a few at a time
+    'mite_star': lambda: [T('square', 1600, 700, 0.1, 0.24), T('sine', 2400, 1200, 0.08, 0.15)],
+    # a star hitting you
+    'mite_star_hit': lambda: ping(NOTE(98), 0.34) + [N(0.05, 'highpass', 6000, 4000, 1, 0.3)],
+    # the saucer dashing: a rush in, and a whoosh past
+    'mite_dash': lambda: [BACK(N(0.6, 'bandpass', 400, 2000, 1, 0.6)), H('sawtooth', 120, 420, 0.6, 0.28, 0.0, 0.3, 0.05), N(0.45, 'bandpass', 2000, 600, 1, 0.5, 0.6)],
+    # the saucer bumping into you
+    'mite_bump': lambda: [T('sine', 300, 115, 0.38, 0.8), T('triangle', 500, 720, 0.2, 0.2, 0.05)] + clank(250, 0.45),
+    # the saucer sputtering, its health gone
+    'mite_sputter': lambda: [N(0.05, 'bandpass', 1500 + 300 * (k % 3), 800, 2, 0.5, 0.08 * k) for k in range(12)] + [T('sine', 125, 78, 0.08, 0.4, 0.17 * k) for k in range(5)],
+    # its glass dome flying off in pieces
+    'mite_glass': lambda: shatter(1.0, 0.8) + ping(NOTE(100), 0.3, 0.0),
+    # the mite begging: three little falling whimpers
+    'mite_beg': lambda: [H('triangle', 1000 - 70 * k, 690 - 50 * k, 0.32, 0.28, 0.42 * k, 0.02, 0.12) for k in range(3)] + [H('sine', 2000 - 140 * k, 1380 - 100 * k, 0.3, 0.06, 0.42 * k + 0.01, 0.02, 0.12) for k in range(3)],
+    # let go: happy chirps climbing
+    'mite_thanks': lambda: [H('triangle', 800 + 150 * k, 1300 + 150 * k, 0.12, 0.3, 0.14 * k, 0.01, 0.04) for k in range(4)],
+    # off to its hatch: a squeal of joy
+    'mite_yay': lambda: [H('triangle', 900, 1800, 0.36, 0.34, 0.0, 0.02, 0.1), H('sine', 1800, 2600, 0.26, 0.14, 0.05, 0.02, 0.1)],
+    # finished: it sobs
+    'mite_cry': lambda: [H('triangle', 700 - 40 * k, 440 - 30 * k, 0.28, 0.3, 0.35 * k, 0.02, 0.1) for k in range(3)] + [N(0.9, 'bandpass', 1500, 1000, 3, 0.1)],
+    # and is gone in a puff of sparkles
+    'mite_poof': lambda: [N(0.4, 'lowpass', 2500, 300, 0.7, 0.6)] + [l for k, m in enumerate((88, 91, 95, 100)) for l in ping(NOTE(m), 0.18, 0.05 + 0.05 * k, 0.8)],
+    # kicking off a wall without gravity
+    'zg_kick': lambda: [T('sine', 112, 58, 0.18, 0.6), N(0.1, 'lowpass', 800, 200, 0.7, 0.4)],
 }
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]

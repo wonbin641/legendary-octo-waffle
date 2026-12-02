@@ -332,7 +332,7 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 	var B: Enemies.Foe = g.boss
 	if g.mid != null and g.mid.alive and g.mid.alert and (B == null or not B.alive or not B.alert or g.mid.dist < B.dist): B = g.mid
 	if B != null and B.alive and (B.alert or B.angry or B.hp < B.max_hp) and B.dist < 110.0:
-		y += 4.0; var nm := "보스 · " + B.name + (" · %d페이즈" % (int(B.k.phase) + 1) if (B.type == "bdrone" and B.k.has("phase")) else "")
+		y += 4.0; var nm := "보스 · " + B.name + (" · " + str(MITE_FORM.get(str(B.k.get("form", "")), "")) if B.type == "mite" else "")
 		var nw := _t(ci, f_title, nm, x0, y, 13, Color("ffb3a8")); var bx := x0 + nw + 8.0; var bwid := maxf(120.0, x0 + total - bx)
 		ci.draw_rect(Rect2(bx, y + 4, bwid, 7), Color(NIGHT, 0.7)); ci.draw_rect(Rect2(bx, y + 4, bwid * clampf(B.hp / B.max_hp, 0.0, 1.0), 7), ALARM); ci.draw_rect(Rect2(bx, y + 4, bwid, 7), Color(ALARM, 0.5), false, 1.0); y += 18.0
 	for p: Array in pops:   # money from a kill drops out under the box and fades
@@ -378,6 +378,9 @@ func _items(touch: bool, g: Game = null) -> Array:
 	if int(it.ivory) > 0: chips.push_back(["상아 %d" % int(it.ivory), ""])
 	return chips
 
+## 응애's forms, as the boss's line names them (4-3, 1.39.0)
+const MITE_FORM := {"robot": "1페이즈 거대 로봇", "ball": "1페이즈 거대 로봇", "saucer": "2페이즈 비행접시", "mite": "맨몸"}
+
 func _status(pl: Player, g: Game, touch: bool) -> String:
 	if g.tm != null and pl.out and not g.ended: return g.tm.mode.status() if pl.held else ("장난감 상자 안 · %d초 뒤 다시 출동" % ceili(g.tm.down_t) if g.tm.down_why == "box" else "쓰러짐 · %d초 뒤 다시 출동" % ceili(g.tm.down_t))
 	if pl.stun_t > 0.0: return "기절 %.1f" % pl.stun_t
@@ -385,6 +388,10 @@ func _status(pl: Player, g: Game, touch: bool) -> String:
 	if pl.toss_on: return "공중으로 날아가는 중"
 	if g.inject_on: return "해독약 주사 중"
 	if pl.jet_on: return "제트백팩 %.1f초" % maxf(0.0, pl.jet_t) + ("" if touch else " · Space 위로 · Ctrl(C) 아래로")
+	if pl.zero_g:   # (4-3 without gravity: how you move, and how fast you drift)
+		var sp := "%.1f m/s" % pl.vel.length()
+		if pl.zg_mode == "suit": return "무중력 · 우주복 추진기 · " + sp + ("" if touch else " · WASD 이동 · Space 위 · Ctrl(C) 아래")
+		return "무중력 · 총 반동으로 이동 · " + sp + (" · 벽에 닿으면 점프로 박차기" if pl.touch_t < 0.3 else "")
 	if g.tm != null and not g.ended: return g.tm.mode.status()
 	return ""
 

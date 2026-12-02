@@ -42,7 +42,8 @@ var own_lock = null
 
 static func save0() -> Dictionary:
 	return {"v": 4, "money": 0, "cleared": [], "best": {}, "loadout": ["pistol", null, null, null, null, null, null], "rented": [], "owned": [], "items": {"helmet": 0, "vest": 0, "jet": 0, "ivory": 0}, "custom": {}, "toy_order": Toys.ORDER.duplicate(),
-		"raid": RaidLoot.blank()}   # (6-A's spoils: the materials, coins, relics, looks and titles; not in the save code)
+		"raid": RaidLoot.blank(), "mite": ""}   # (6-A's spoils: the materials, coins, relics, looks and titles; and how 4-3's 응애 was left, "spared"
+		# or "killed", for it to come back elsewhere one day: neither in the save code)
 
 func _ready() -> void:
 	var touch: bool = OS.has_feature("mobile") or OS.has_feature("web") and bool(JavaScriptBridge.eval("(window.matchMedia && matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window && navigator.maxTouchPoints > 0)"))
@@ -56,9 +57,10 @@ func _ready() -> void:
 
 ## the settings a new player starts with (touch: a phone or a touch screen). corpseShot: stage 2's zombie corpse shot (Guns,
 ## touch only), on until you turn it off. hpNum: the number of health left over whoever you hit (HpBar.shows_number, 상세 옵션):
-## "all" over everyone's bar as it always was, "boss" over the boss-class' only, "off" over nobody's
+## "all" over everyone's bar as it always was, "boss" over the boss-class' only, "off" over nobody's. zerog: how you move in 4-3's
+## hall once its gravity is gone (Player: "recoil", by your guns' kick; "suit", a spacesuit's thrusters), picked on its briefing
 static func settings0(touch: bool) -> Dictionary:
-	return {"sens": 1.0, "vol": 0.7, "music": 0.7, "autoFire": touch, "corpseShot": true, "gfx": "auto", "fps": false, "dev": false, "god": false, "cross": "cross", "crossColor": "ece6d8", "adsColor": "ff4b3a", "mailTo": "", "hpNum": "all"}
+	return {"sens": 1.0, "vol": 0.7, "music": 0.7, "autoFire": touch, "corpseShot": true, "gfx": "auto", "fps": false, "dev": false, "god": false, "cross": "cross", "crossColor": "ece6d8", "adsColor": "ff4b3a", "mailTo": "", "hpNum": "all", "zerog": "recoil"}
 
 ## where the computer's quality ladder last settled (the browser game keeps it as yard07.gfxlvl); -1 when never
 func level_saved() -> int:

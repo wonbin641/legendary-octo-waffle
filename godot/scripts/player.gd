@@ -69,6 +69,26 @@ var carry_mul := 1.0    # stage 5's battery in your arms: a little slower
 var held := false       # stage 5's bedtime: in the owner's hand (it moves you; you can only look about)
 var say: Callable = Callable()       # a line for the feed (helmet broken, vest worn out, jetpack)
 # the jetpack: double-tap jump to lift off; jump goes up, Ctrl or C down; 10 seconds, one use
+## (4-3, 1.39.0, the owner's) the hall without gravity: you float (_float). How you move then (zg_mode, the briefing's pick):
+## "recoil" (version 1) only by your guns' kick, each shot pushing you back the other way (RECOIL_PUSH), and by kicking off what
+## you touch (jump); "suit" (version 2) a spacesuit's thrusters, as a jetpack in every direction: WASD along your look, jump up,
+## Ctrl or C down, its stabilisers holding you still when you let go. Gravity coming back (grav_k up to 1): a soft fall
+var zero_g := false
+var zg_mode := "recoil"
+var grav_k := 1.0
+var touch_t := 9.0               # how long since you last touched something (floating), and its face's way out
+var touch_n := Vector3.UP
+const ZG := {"drag": 0.12, "top": 14.0, "kick": 5.0, "bounce": 0.3, "acc": 10.0, "suit_top": 9.0, "hold": 1.4, "suit_recoil": 0.3}
+## how hard each gun's shot pushes you back without gravity (m/s)
+const RECOIL_PUSH := {"pistol": 1.0, "shotgun": 4.2, "rifle": 0.55, "smg": 0.3, "sniper": 5.5, "gl": 3.2, "lmg": 0.42, "rocket": 7.5}
+## the line that says how you move, for the banners
+static func zg_hint(mode: String) -> String:
+	return "우주복 추진기: WASD로 보는 쪽 이동 · 점프 위로 · Ctrl(C) 아래로" if mode == "suit" else "총을 쏘면 반대쪽으로 밀려납니다 · 벽이나 바닥에 닿았을 때 점프로 박차기"
+## a shot without gravity kicks you back the other way
+func push(dir: Vector3, gun: String) -> void:
+	if not zero_g or dir.length() < 0.01: return
+	var k: float = float(RECOIL_PUSH.get(gun, 0.8)) * (float(ZG.suit_recoil) if zg_mode == "suit" else 1.0)
+	vel = (vel - dir.normalized() * k).limit_length(float(ZG.top))
 var jet_on := false
 var jet_t := 0.0
 var jet_last_tap := -9.0
@@ -108,7 +128,7 @@ func launch(v: Vector3) -> void:
 func jet_tap(now: float) -> void:
 	var dbl := now - jet_last_tap < 0.35; jet_last_tap = now
 	# not on an animal or thrown (as there), nor down or held in stage 5: it would burn its one go for nothing
-	if not dbl or jet_on or int(Store.save.items.jet) == 0 or stun_t > 0.0 or (rider != null and rider.m != null) or toss_on or out or held or realm: return
+	if not dbl or jet_on or int(Store.save.items.jet) == 0 or stun_t > 0.0 or (rider != null and rider.m != null) or toss_on or out or held or realm or zero_g: return
 	jet_on = true; jet_t = 10.0; Store.save.items.jet = 0; Store.persist(); Snd.jet(0.8)
 	vel.y = maxf(vel.y, 3.0); grounded = false; jet_last_tap = -9.0
 	if say.is_valid(): say.call("제트백팩 · 점프 위로 · 내려가기 아래로")
@@ -123,7 +143,7 @@ func reset(x: float, z: float, yaw_: float) -> void:
 	jump_buf = 0.0; sprint_lock = 0.0; shake = 0.0; land_dip = 0.0; recoil_pitch = 0.0; look_dx = 0.0; look_dy = 0.0
 	jump_mul = 1.0; slow_mul = 1.0; launched = false; chute = false; since_zip = 9.0
 	hp = max_hp; air_n = 0; dash_t = 0.0; _dash_done = false; invuln = 0.0; stun_t = 0.0; fear_t = 0.0; toss_on = false; ads = 0.0; jet_on = false; jet_t = 0.0; jet_last_tap = -9.0; Snd.jet(0.0)
-	out = false; carry_mul = 1.0; held = false
+	out = false; carry_mul = 1.0; held = false; zero_g = false; grav_k = 1.0; touch_t = 9.0
 	step_phase = 0.0; step_dist = 0.0; sprint_blend = 0.0   # (the stride starts afresh: the first step's sound comes as far in as on a first start)
 
 func update(dt: float, cam: Camera3D, time: float) -> void:
@@ -140,6 +160,7 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 		vel = Vector3.ZERO; grounded = false; speed_xz = 0.0; sprinting = false
 		if cam != null: cam.position = Vector3(pos.x, pos.y + EYE, pos.z); cam.rotation = Vector3(pitch, yaw, 0.0)
 		return
+	if zero_g: _float(dt, cam, time); return
 	recoil_pitch *= exp(-dt * 9)
 	var f := in_f; var sd := in_s
 	if stunned or out: f = 0.0; sd = 0.0; jump_buf = 0.0
@@ -181,7 +202,7 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	else:
 		if jump_buf > 0.0 and grounded: vel.y = 6.6 * jump_mul; grounded = false; jump_buf = 0.0
 		elif jump_buf > 0.0 and air_n < air_max and not launched and not toss_on and not stunned and not out: vel.y = 6.6 * jump_mul; air_n += 1; jump_buf = 0.0   # (an elf's second jump)
-		vel.y -= 19.0 * dt
+		vel.y -= 19.0 * dt * grav_k   # (4-3: the gravity coming back softly after the hall floated)
 		if dash_k >= 0.0: vel.y = dash_v.y * dash_k
 		if chute and vel.y < -7.0: vel.y = -7.0   # the parachute holds the fall
 	pos = Phys.move_xz(pos, vel.x * dt, vel.z * dt, R, HEIGHT, 0.5 if grounded else 0.2)[0]
@@ -216,3 +237,42 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	var sw := clampf(stun_t, 0.0, 1.0) if stunned else 0.0   # knocked out: the view sags and swims
 	cam.rotation = Vector3(pitch + recoil_pitch * 0.5 + randf_range(-1, 1) * sh * 0.05 + sin(time * 2.3) * 0.07 * sw - 0.12 * sw, yaw + randf_range(-1, 1) * sh * 0.05 + sin(time * 1.7) * 0.05 * sw,
 		sin(step_phase * 0.5) * 0.004 * clampf(speed_xz / 6.0, 0.0, 1.0) + sin(time * 3.1) * 0.09 * sw)
+
+## floating (4-3 without gravity): moved only as zg_mode allows, drifting on, a little slowed by the hall's air; each way on its
+## own, softly bouncing off what it meets (and what you touch, you can kick off)
+func _float(dt: float, cam: Camera3D, time: float) -> void:
+	recoil_pitch *= exp(-dt * 9)
+	var stunned := stun_t > 0.0
+	var b := Basis.from_euler(Vector3(pitch, yaw, 0.0), EULER_ORDER_YXZ); var fwd := -b.z; var right := b.x
+	if zg_mode == "suit" and not stunned and not out:
+		var want := fwd * in_f + right * in_s + Vector3.UP * ((1.0 if in_up else 0.0) - (1.0 if in_down else 0.0))
+		if want.length() > 1.0: want = want.normalized()
+		if want.length() > 0.01:
+			vel += (want * float(ZG.suit_top) - vel).limit_length(float(ZG.acc) * dt); Snd.jet(0.55 + 0.3 * want.length(), dt)
+		else: vel *= exp(-dt * float(ZG.hold)); Snd.jet(0.35, dt)
+		jump_buf = 0.0
+	else:
+		vel *= exp(-dt * float(ZG.drag))
+		if jump_buf > 0.0 and touch_t < 0.3 and not stunned and not out:   # kicking off what you touch, the way you look (or away from it)
+			var d := fwd if fwd.dot(touch_n) > 0.15 else (touch_n + fwd * 0.5).normalized()
+			vel = d * float(ZG.kick) + vel * 0.2; jump_buf = 0.0; touch_t = 9.0; Snd.play("zg_kick")
+	jump_buf -= dt; touch_t += dt
+	var r1: Array = Phys.move_xz(pos, vel.x * dt, 0.0, R, HEIGHT, 0.0); pos = r1[0]
+	if r1[1]: touch_n = Vector3(-signf(vel.x), 0, 0); vel.x *= -float(ZG.bounce); touch_t = 0.0
+	var r2: Array = Phys.move_xz(pos, 0.0, vel.z * dt, R, HEIGHT, 0.0); pos = r2[0]
+	if r2[1]: touch_n = Vector3(0, 0, -signf(vel.z)); vel.z *= -float(ZG.bounce); touch_t = 0.0
+	var gy := Phys.ground_at(pos.x, pos.y, pos.z, R); var y0 := pos.y; pos.y += vel.y * dt
+	if pos.y <= gy:
+		pos.y = gy; touch_n = Vector3.UP; touch_t = 0.0
+		if vel.y < 0.0: vel.y *= -float(ZG.bounce)
+	var c := Phys.ceil_at(pos.x, y0, pos.z, R, HEIGHT)
+	if pos.y + HEIGHT > c:
+		pos.y = c - HEIGHT; touch_n = Vector3.DOWN; touch_t = 0.0
+		if vel.y > 0.0: vel.y *= -float(ZG.bounce)
+	grounded = false; launched = false; chute = false; speed_xz = sqrt(vel.x * vel.x + vel.z * vel.z); sprinting = false
+	sprint_blend = lerpf(sprint_blend, 0.0, 1.0 - exp(-dt * 8)); land_dip *= exp(-dt * 8)
+	invuln = maxf(0.0, invuln - dt); since_hurt += dt
+	if cam == null: return
+	var sh := shake; shake *= exp(-dt * 7)
+	cam.position = Vector3(pos.x, pos.y + eye, pos.z)
+	cam.rotation = Vector3(pitch + recoil_pitch * 0.5 + randf_range(-1, 1) * sh * 0.05, yaw + randf_range(-1, 1) * sh * 0.05, sin(time * 0.7) * 0.012)

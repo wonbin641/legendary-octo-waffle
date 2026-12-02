@@ -41,7 +41,7 @@ const KINDS := {
 	13: [],   # (6-A: the party and the demons, its legend is the raid's)
 	16: [["dm_imp", "ff9a3a", "흑요석 임프 · 날아다님"], ["dm_guard", "ff5260", "악마 경비병"], ["dm_adept", "ff7ad9", "혈월 주술사"], ["dm_sniper", "ffd23a", "유황 저격병 · 회랑과 첨탑"], ["dm_warden", "c58bff", "사슬 감시자 · 정예"]],
 }
-const MAP_KIND := {"cctv": "cctv", "patrol": "patrol", "droneA": "droneA", "mine": "mine", "mbee": "mbee", "gdrone": "midboss", "bdrone": "boss"}
+const MAP_KIND := {"cctv": "cctv", "patrol": "patrol", "droneA": "droneA", "mine": "mine", "mbee": "mbee", "gdrone": "midboss", "mite": "boss", "babymite": "mine"}
 const MELEE_KITS := ["saber", "saber2", "bat", "bomber", "dagger"]
 const ME := Color("5ed6b0"); const SODIUM := Color("f2a33a"); const CHIP := Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.78); const INKC := Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.95)
 

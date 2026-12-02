@@ -11,7 +11,7 @@ const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵�
 	3: "우리 10개가 차례로 열리는 연구소 · 얼룩말·기린·코끼리를 타고 싸움 · 보스 고릴라는 방탄유리 우리에",
 	4: "우주선 에어록과 ┌자로 꺾인 복도 · CCTV 포탑, 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자·회복 물약 없음 · 로봇을 모두 처치하면 클리어 · 복도 끝 문 너머가 운전실(4-2)",
 	14: "복도 끝 2층 운전실 · 여왕벌드론과 호위 드론 15대 (드론 A 10대가 여왕벌 둘레에서 떼 지어 지킴) · 창 돌진 · 수컷벌 소환 · 꿀 · 쓰러뜨리면 메인홀 열쇠와 함께 클리어, 운전실 왼쪽 문이 열려 메인홀 가는 길이 열림",
-	15: "운전실 왼쪽 문 너머 통로 끝 메인홀 · 처음부터 뚫린 역피라미드 계단 · 3페이즈 보스 드론 B-3 · 레이저는 즉사 · 해치의 드론 떼 · 처치하면 보물상자",
+	15: "유리 천장 너머 우주가 보이는 메인홀 · 최종 보스 응애 · 구덩이 속 거대 로봇(구르기는 즉사) → 무중력 속 비행접시 → 살려 달라고 비는 맨몸의 응애",
 	10: "엘프의 숲 · 엘프로 시작해 엘프·드워프·오크·악마를 교대하며 혼자 싸움 (체력은 종족마다 따로, 넷 다 쓰러지면 끝) · 엘프 60명과 대마법사 · 회복은 달샘 (악마는 불 흡수도) · 보스전 총·헬멧·제트팩 필요 없음",
 	11: "정사각형 평원 · 네 모서리의 엘프·드워프·오크·악마 건물 · 고른 종족의 건물은 아군을, 나머지 셋은 적을 소환 · 적 건물과 남은 적을 모두 쓰러뜨리면 클리어 · 보스전 총·헬멧·제트팩 필요 없음", 12: "오크의 땅 · 준비 중",
 	13: "악마의 땅 · 숲속 캠프에서 무너진 외성문, 용암 위 사슬 다리, 탑의 나선 계단을 지나 꼭대기 제단의 심연의 대군주 바알까지 · 회복 물약 상자 없음 · 보스전 총·헬멧·제트팩 필요 없음",
@@ -141,7 +141,7 @@ func sheet(key: String, title: String, code: String, max_w := 760.0) -> Array:
 	return [root, body, foot, msg]
 
 func layout() -> void:
-	_layout_maps()
+	_layout_maps(); _layout_ask()
 	if ov.has("grid"): (ov.grid as GridContainer).columns = 5 if size.x >= 560 else 2   # the result's five numbers: on one line, or two to a line on a narrow screen
 	for key in screens:
 		var root: Control = screens[key]
@@ -215,7 +215,7 @@ func _ready() -> void:
 func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE   # (already in the tree: the offsets must be set too)
 	tac = TacMap.new(); tac.game = game; tac.f_mono = f_mono; tac.f_bold = f_bold
-	_build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop()
+	_build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask()
 	resized.connect(layout); layout()
 
 # ================= the main menu: the harbour control console =================
@@ -1223,7 +1223,8 @@ func _pack_size() -> Vector2:
 ## what is inside springs out) and builds the room for it
 var _torn := ""
 func _mode_buttons(stage: int) -> void:
-	clear(br_modes); br_modes.visible = stage == Store.ST_TOY or stage == Store.ST_ELF or stage == Store.ST_PLAIN or stage == Store.ST_ROAD or stage == Store.ST_ALTAR
+	clear(br_modes); br_modes.visible = stage == Store.ST_TOY or stage == Store.ST_ELF or stage == Store.ST_PLAIN or stage == Store.ST_ROAD or stage == Store.ST_ALTAR or Store.ship(stage) == "hall"
+	if Store.ship(stage) == "hall": _zerog_buttons(); return
 	if stage == Store.ST_ELF: _realm_buttons(); return
 	if stage == Store.ST_ALTAR: _altar_buttons(); return
 	if stage == Store.ST_PLAIN or stage == Store.ST_ROAD: _realm_buttons(false); return   # (6-2: no modes, only your people and your bomb; 6-A: the one of the party you start as)
@@ -1293,6 +1294,19 @@ func _build_map() -> void:
 	mp_hint.add_theme_color_override("font_color", STEEL)
 
 ## the map screen, over the paused fight
+## 4-3's choice on its briefing (1.39.0, the owner's two versions): how you move in the hall once its gravity is gone. Version 1 by
+## your guns' kick alone (and kicking off what you touch), version 2 in a spacesuit with thrusters, as with a jetpack every way
+const ZG_MODES := [["recoil", "버전 1 · 총 반동으로 이동"], ["suit", "버전 2 · 우주복 추진기로 이동"]]
+func _zerog_buttons() -> void:
+	var box := vbox(8); box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; br_modes.add_child(box)
+	var cur := str(Store.settings.get("zerog", "recoil"))
+	box.add_child(lbl("무중력 이동 · 2페이즈", f_mono, 11, STEEL))
+	var f := _flow(); f.alignment = FlowContainer.ALIGNMENT_BEGIN; f.add_theme_constant_override("h_separation", 8); box.add_child(f)
+	for it: Array in ZG_MODES:
+		var b := btn(str(it[1]), "primary" if it[0] == cur else "ghost", func() -> void: _pick_setting("zerog", str(it[0])))
+		b.set_meta("pick", it[0]); f.add_child(b)
+	box.add_child(lbl(Player.zg_hint(cur) + " · 제트팩은 쓸 수 없습니다", f_body, 12, INK, true))
+
 ## stage 6-1's choices on the briefing: the wood on your own, or one of the two team battles; for a battle, your people and
 ## the alchemical bomb you carry
 func _realm_buttons(modes := true) -> void:
@@ -1489,11 +1503,11 @@ func _build_over() -> void:
 
 func show_result(kind: String) -> void:
 	var clear_ := kind == "clear"; var st: Dictionary = game.stats; var tag: String = Store.STAGE_TAG[game.stage]
-	(ov.stamp as Label).text = "임무 완료" if clear_ else ("감염" if kind == "zombie" else ("중독" if kind == "poison" else ("출혈" if kind == "bleed" else ("레이저" if kind == "laser" else "작전 실패")))); (ov.stamp as Label).add_theme_color_override("font_color", VITAL if clear_ else ALARM)
+	(ov.stamp as Label).text = "임무 완료" if clear_ else ("감염" if kind == "zombie" else ("중독" if kind == "poison" else ("출혈" if kind == "bleed" else ("깔림" if kind == "crush" else "작전 실패")))); (ov.stamp as Label).add_theme_color_override("font_color", VITAL if clear_ else ALARM)
 	var md = game.tm.mode if game.tm != null else (game.rm.mode if game.team_rm() != null else null)   # (6-1's swap mode: the stage's own sheet)
 	if md != null:   # a team match (stage 5's modes, stage 6's battles): its own stamp and title
 		(ov.stamp as Label).text = "임무 완료" if clear_ else md.lose_stamp
-	(ov.title as Label).text = (md.win_title() if clear_ else md.lose_title) if md != null else "스테이지 %s 클리어" % tag if clear_ else ("좀비가 되었습니다" if kind == "zombie" else ("독이 퍼져 쓰러졌습니다" if kind == "poison" else ("고릴라에게 짓눌렸습니다" if kind == "slam" else ("피를 너무 많이 흘렸습니다" if kind == "bleed" else ("보스 드론의 레이저에 맞았습니다" if kind == "laser" else "스테이지 %s · 쓰러짐" % tag)))))
+	(ov.title as Label).text = (md.win_title() if clear_ else md.lose_title) if md != null else "스테이지 %s 클리어" % tag if clear_ else ("좀비가 되었습니다" if kind == "zombie" else ("독이 퍼져 쓰러졌습니다" if kind == "poison" else ("고릴라에게 짓눌렸습니다" if kind == "slam" else ("피를 너무 많이 흘렸습니다" if kind == "bleed" else ("구르는 응애의 로봇에 깔렸습니다" if kind == "crush" else "스테이지 %s · 쓰러짐" % tag)))))
 	(ov.kills as Label).text = ("%d · %d 대 %d" % [st.kills, game.tm.score.us, game.tm.score.them]) if game.tm != null else ("%d · %d 대 %d" % [st.kills, game.rm.score("us"), game.rm.score("them")]) if game.team_rm() != null else "%d%s / %d" % [st.kills, " + 길들임 %d" % game.calm if game.calm > 0 else "", game.goal]; (ov.earn as Label).text = Store.won(st.earned); (ov.hs as Label).text = str(st.heads)
 	if game.rm != null and game.rm.mode is ModeRaid:   # (6-A: the party's demons felled, its falls, the rank)
 		var rd: ModeRaid = game.rm.mode
@@ -1565,3 +1579,29 @@ func _who(c: Control) -> String:
 
 func _rs(r: Rect2) -> String:
 	return "[%d,%d %dx%d]" % [r.position.x, r.position.y, r.size.x, r.size.y]
+
+# ================= 4-3: 응애 begs (1.39.0) =================
+## the question, low in the middle of the screen so that the mite begging before you stays in sight: let it go, or finish it. The
+## fight holds still meanwhile (main's "ask"); a button, a finger, or the keys (1 or Y, 2 or N) answer it
+var ask_root: Control; var ask_panel: PanelContainer; var _ask_cb: Callable; var ask_spare: Button; var ask_kill: Button
+func _build_ask() -> void:
+	ask_root = Control.new(); ask_root.name = "Ask"; ask_root.set_anchors_preset(Control.PRESET_FULL_RECT); ask_root.visible = false; ask_root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(ask_root)
+	ask_panel = PanelContainer.new(); ask_panel.add_theme_stylebox_override("panel", _box(Color(NIGHT, 0.88), Color("ff9ac0"), 2, 18)); ask_root.add_child(ask_panel)
+	var v := vbox(10); ask_panel.add_child(v)
+	var t := lbl("응애가 살려 달라고 빕니다", f_title, 28, INK); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(t)
+	var sub := lbl("벌들을 조종해 온 작은 기생충이 눈물을 글썽이며 두 손을 모읍니다", f_body, 14, Color("ffc6da"), true); sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(sub)
+	var note := lbl("살려 주면 응애는 도망칩니다 · 처치하면 보상을 받습니다", f_body, 13, SODIUM, true); note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(note)
+	var row := hbox(14); row.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(row)
+	ask_spare = btn("살려준다", "primary", func() -> void: _ask_answer(true)); ask_spare.set_meta("first", true); ask_spare.custom_minimum_size = Vector2(170, 52); row.add_child(ask_spare)
+	ask_kill = btn("처치한다", "ghost", func() -> void: _ask_answer(false)); ask_kill.custom_minimum_size = Vector2(170, 52); ask_kill.add_theme_font_size_override("font_size", 20); row.add_child(ask_kill)
+func _layout_ask() -> void:
+	if ask_panel == null: return
+	var w := minf(560.0, size.x - 24.0); ask_panel.size = Vector2(w, 0); ask_panel.reset_size()
+	var h := ask_panel.get_combined_minimum_size().y; ask_panel.size = Vector2(w, h); ask_panel.position = Vector2((size.x - w) / 2.0, size.y - h - maxf(16.0, size.y * 0.05))
+func show_ask(cb: Callable) -> void:
+	_ask_cb = cb; ask_spare.text = "살려준다" + ("" if is_touch else "  [1]"); ask_kill.text = "처치한다" + ("" if is_touch else "  [2]")
+	ask_root.visible = true; _layout_ask(); _layout_ask.call_deferred(); ask_spare.grab_focus.call_deferred(); Snd.play("mite_beg")
+func hide_ask() -> void:
+	if ask_root != null: ask_root.visible = false
+func _ask_answer(spare: bool) -> void:
+	if _ask_cb.is_valid(): _ask_cb.call(spare)

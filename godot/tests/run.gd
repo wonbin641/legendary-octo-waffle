@@ -1220,9 +1220,9 @@ func _ready() -> void:
 	check("'처음 화면' is '메인 메뉴' everywhere in the game now", bz_old.is_empty() and FileAccess.get_file_as_string("res://scripts/ui.gd").contains("메인 메뉴"), bz_old)
 	gm.begin(15); s4_sh = w.ship; var boss4 = gm.boss
 	var one_fw3 := Vector2(-sin(pl.yaw), -cos(pl.yaw)); var one_toH: Vector2 = (Ship.door_mid(s4_sh.doors[1]) - Vector2(pl.pos.x, pl.pos.z)).normalized()
-	check("4-3: the boss drone (9,000) sealed in the hall with its eight patrols and twenty buried mines; you start in the passage from the control room, a few steps from the hall's door, facing it",
-		s4_sh.part == "hall" and boss4 != null and boss4.max_hp == 9000.0 and boss4.sealed and gm.mid == null and en.list.filter(func(e): return e.type == "patrol").size() == 8
-		and en.list.filter(func(e): return e.type == "mine").size() == 20 and en.list.size() == 29 and Vector2(pl.pos.x - float(Ship.STARTS.hall.x), pl.pos.z - float(Ship.STARTS.hall.z)).length() < 0.01
+	check("4-3: 응애 (9,000) waits sealed in the hall, its giant robot down in the pit, with the hall's eight patrols and twenty buried mines; you start in the passage from the control room, a few steps from the hall's door, facing it",
+		s4_sh.part == "hall" and boss4 != null and boss4.type == "mite" and boss4.name == "응애" and boss4.max_hp == 9000.0 and boss4.sealed and str(boss4.k.get("form", "")) == "robot" and gm.mid == null
+		and en.list.filter(func(e): return e.type == "patrol").size() == 8 and en.list.filter(func(e): return e.type == "mine").size() == 20 and en.list.size() == 29 and Vector2(pl.pos.x - float(Ship.STARTS.hall.x), pl.pos.z - float(Ship.STARTS.hall.z)).length() < 0.01
 		and Ship.room_at(pl.pos.x, pl.pos.z) == s4_P and one_fw3.dot(one_toH) > 0.99 and Ship.door_mid(s4_sh.doors[1]).distance_to(Vector2(pl.pos.x, pl.pos.z)) < 9.0 and not s4_sh.key_obj.visible, [en.list.size(), pl.pos])
 	# the control room behind you open as 4-2 left it (the owner's: 4-2 ends with its left door opening onto the way to the hall)
 	check("4-3: behind you the control room's left door stands open, and the control room's door onto the corridor too, as 4-2 left them (nothing in the way back)",
@@ -1232,17 +1232,22 @@ func _ready() -> void:
 	var s4_PIT: Dictionary = Phys.PIT if Phys.PIT != null else {}; var s4_lands: Array = s4_sh.steps.filter(func(st): return int(st.land) > 0).map(func(st): return st.y)
 	var s4_gy := func(x: float, z: float) -> float: return Phys.ground_at(x, 1.0, z, 0.05)
 	var s4_hc := Ship.HALL_C
-	check("4-3: the hall's pit is open from the start, as in the browser game's 5.16 hall: 76 x 77 m at its rim and 12 m deep, four flights of eight 37.5 cm steps down every side with a landing 3, 6 and 9 m down, the reactor on its dais at the bottom; a pyramid roof over it from the 20 m walls to 46 m",
+	check("4-3: the hall's pit is open from the start, as in the browser game's 5.16 hall: 76 x 77 m at its rim and 12 m deep, four flights of eight 37.5 cm steps down every side with a landing 3, 6 and 9 m down, the gravity device on its dais at the bottom; a pyramid roof over it from the 20 m walls to 46 m",
 		s4_sh.pit_open and s4_PIT.get("x0") == s4_hc.x - 38.0 and s4_PIT.get("x1") == s4_hc.x + 38.0 and s4_PIT.get("z0") == s4_hc.y - 38.5 and s4_PIT.get("z1") == s4_hc.y + 38.5 and s4_PIT.get("y") == -12.0 and s4_sh.steps.size() == 31 and s4_lands == [-3.0, -6.0, -9.0]
 		and s4_gy.call(48.5, -103.5) == 0.0 and s4_gy.call(s4_hc.x, -108.3) == -0.375 and s4_gy.call(s4_hc.x, -114.125) == -3.0 and s4_gy.call(s4_hc.x, -122.025) == -6.0 and s4_gy.call(s4_hc.x, -129.675) == -9.0 and s4_gy.call(s4_hc.x, -137.5) == -12.0
 		and absf(s4_gy.call(s4_hc.x, s4_hc.y - 2.5) + 11.65) < 1e-5 and Ship.ceil_at(s4_hc.x, s4_hc.y) == 45.0 and Ship.hall_roof(s4_hc.x, s4_H[3]) == 20.0 and Ship.pillars().size() == 8, [s4_PIT, s4_lands])
 	var s4_dn: Array = _wood_walk(Vector3(s4_hc.x, 0.0, -103.5), [[s4_hc.x, -137.5]]); var s4_up: Array = _wood_walk(s4_dn[1], [[s4_hc.x, -103.5]])
 	check("4-3: you walk off the walkway down the pit's steps and landings to its floor 12 m below, and back up them", s4_dn[0] and absf(s4_dn[1].y + 12.0) < 0.01 and s4_up[0] and absf(s4_up[1].y) < 0.01, [s4_dn, s4_up])
-	# who waits there: the boss 28 m in from the door, facing it; the patrols on their beats (round the walkway, on the landings, at the
-	# bottom), each on its floor; the twenty mines buried on flat floor at every depth, a few metres apart, clear of the hatches, the
-	# reactor's dais and the door
-	var hp_bad := []; var hp_floors := {}; var hp_at: Array[Vector2] = []; var one_hd := Ship.door_mid(s4_sh.doors[1])
-	if boss4.pos.distance_to(Ship.BOSS_AT) > 1e-4 or absf(angle_difference(boss4.yaw, 0.0)) > 1e-4 or absf(boss4.pos.x - one_hd.x) > 1e-4 or absf(one_hd.y - boss4.pos.z - 28.3) > 0.01: hp_bad.push_back("boss %s" % str(boss4.pos))
+	# who waits there (1.39.0): 응애's giant robot at the bottom of the pit on the door's side of the gravity device, facing the door,
+	# its eight feet set on the floor round it; the patrols on their beats (round the walkway, on the landings), each on its floor; the
+	# twenty mines buried on flat floor round the walkway and the upper landings, a few metres apart, clear of the hatches, the device's
+	# dais, the door and where the robot walks
+	var hp_bad := []; var hp_floors := {}; var hp_at: Array[Vector2] = []; var one_hd := Ship.door_mid(s4_sh.doors[1]); var hp_legs: Array = boss4.k.art.legs
+	if Vector2(boss4.pos.x - Ship.BOSS_AT.x, boss4.pos.z - Ship.BOSS_AT.z).length() > 1e-4 or absf(angle_difference(boss4.yaw, 0.0)) > 1e-4 or boss4.pos.y < Ship.BOSS_AT.y - 0.01 or boss4.pos.y > -9.0: hp_bad.push_back("boss %s" % str(boss4.pos))
+	if absf(Vector2(boss4.pos.x - Ship.REACTOR.x, boss4.pos.z - Ship.REACTOR.z).length() - Mite.TRACK) > 0.01 or boss4.pos.z <= Ship.REACTOR.z or hp_legs.size() != 8: hp_bad.push_back("its track %s, legs %d" % [str(boss4.pos), hp_legs.size()])
+	for hp_L in hp_legs:
+		var hp_f: Vector3 = hp_L.foot
+		if absf(hp_f.y - Phys.ground_at(hp_f.x, hp_f.y + 0.5, hp_f.z, 0.3)) > 0.05: hp_bad.push_back("foot %s" % str(hp_f))
 	for k9 in 8:
 		var e9 = en.list[1 + k9]; var bt9: Array = Ship.HALL_BEATS[k9]
 		if e9.type != "patrol" or Vector3(e9.pos.x - bt9[0], e9.pos.y - bt9[4], e9.pos.z - bt9[1]).length() > 1e-4 or absf(Phys.ground_at(e9.pos.x, e9.pos.y + 0.5, e9.pos.z, 0.3) - bt9[4]) > 1e-4 or e9.k.wp != [Vector2(bt9[0], bt9[1]), Vector2(bt9[2], bt9[3])] or absf(Phys.ground_at(bt9[2], float(bt9[4]) + 0.5, bt9[3], 0.3) - bt9[4]) > 1e-4:
@@ -1252,50 +1257,266 @@ func _ready() -> void:
 		var flat9 := true
 		for o9 in [[0.8, 0.0], [-0.8, 0.0], [0.0, 0.8], [0.0, -0.8], [0.0, 0.0]]: flat9 = flat9 and Phys.ground_at(e9.pos.x + o9[0], 1.0, e9.pos.z + o9[1], 0.05) == fy9
 		var near9: bool = hp_at.any(func(m: Vector2) -> bool: return m.distance_to(Vector2(e9.pos.x, e9.pos.z)) < 3.0) or Ship.HATCHES.any(func(hq: Array) -> bool: return Vector2(hq[0], hq[1]).distance_to(Vector2(e9.pos.x, e9.pos.z)) < 2.2) or one_hd.distance_to(Vector2(e9.pos.x, e9.pos.z)) < 6.0
-		if e9.type != "mine" or e9.bs != "hidden" or not flat9 or near9 or absf(e9.pos.y - (fy9 - 0.16)) > 1e-4 or Ship.room_at(e9.pos.x, e9.pos.z) != s4_H or (absf(e9.pos.x - Ship.REACTOR.x) < Ship.REACTOR.dais + 0.8 and absf(e9.pos.z - Ship.REACTOR.z) < Ship.REACTOR.dais + 0.8):
+		var yard9: bool = absf(e9.pos.x - Ship.HALL_C.x) < Ship.MITE_YARD and absf(e9.pos.z - Ship.HALL_C.y) < Ship.MITE_YARD
+		if e9.type != "mine" or e9.bs != "hidden" or not flat9 or near9 or yard9 or absf(e9.pos.y - (fy9 - 0.16)) > 1e-4 or Ship.room_at(e9.pos.x, e9.pos.z) != s4_H or (absf(e9.pos.x - Ship.REACTOR.x) < Ship.REACTOR.dais + 0.8 and absf(e9.pos.z - Ship.REACTOR.z) < Ship.REACTOR.dais + 0.8):
 			hp_bad.push_back("mine %d %s" % [k9, str(e9.pos)])
 		hp_at.push_back(Vector2(e9.pos.x, e9.pos.z))
-	check("4-3: the boss waits 28 m in from the hall's door, 9.5 m up, facing it (as over the west of the browser game's 5.16 hall); its eight patrols walk the 5.16 beats (three round the walkway, three on the first landing 3 m down, one on the second, one at the bottom of the pit), each end of each on its floor; its twenty mines lie buried on flat floor at every depth, a few metres apart, clear of the hatches, the reactor's dais and the door",
-		hp_bad.is_empty() and hp_floors.keys().all(func(f): return f in [0.0, -3.0, -6.0, -9.0, -12.0]) and hp_floors.size() >= 4, [hp_bad, hp_floors.keys()])
+	check("4-3: 응애's giant robot waits at the bottom of the pit 10.5 m south of the gravity device (on its track round it), facing the hall's door, its eight feet set on the floor round it; the eight patrols walk the 5.16 beats (three round the walkway, three on the first landing 3 m down, two on the second), each end of each on its floor; the twenty mines lie buried on flat floor round the walkway and the upper landings, a few metres apart, clear of the hatches, the device's dais, the door and where the robot walks (19.5 m each way from the hall's middle)",
+		hp_bad.is_empty() and hp_floors.keys().all(func(f): return f in [0.0, -3.0, -6.0]) and hp_floors.size() >= 2, [hp_bad, hp_floors.keys(), boss4.pos])
 	pl.pos = Vector3(one_hd.x, 0, one_hd.y + 0.8); s4_sh.update(0.02, 0.0)
-	check("4-3: the hall's door lets you in (no key to find: 4-2 took it) and locks; the boss and its patrols wake", s4_sh.doors[1].mode == "locked" and pl.pos.z < s4_H[3] - 1.0 and absf(angle_difference(pl.yaw, 0.0)) < 1e-4 and not boss4.sealed and en.list.filter(func(e): return e.sealed).is_empty(), pl.pos)
-	# the boss: three shells, a third of its health each
-	pl.invuln = 1e9; boss4.lod = 0.0; en.update(0.02, 0.0)
-	en.damage(boss4, 5000, boss4.pos, Vector3(0, 0, 1), false)
-	var s4_col4: int = Phys.colliders.size(); var s4_nav4 := Phys.nav_blocked.duplicate()
-	check("4-3: no blow takes the boss past a third of its health: the outer shell bursts and phase 2 begins", boss4.hp == 6000.0 and boss4.k.phase == 1 and boss4.R == 1.5, boss4.hp)
-	en.damage(boss4, 500, boss4.pos, Vector3(0, 0, 1), false)
-	check("4-3: while the shell comes apart nothing gets through", boss4.hp == 6000.0)
-	for i in 100: s4_sh.update(0.02, 0.0)
-	check("4-3: and the hall stays as it is (its pit open from the start, 12 m deep): no floor falls in at the second phase any more", Phys.colliders.size() == s4_col4 and Phys.nav_blocked == s4_nav4 and Phys.PIT.y == -12.0 and s4_sh.pit_open, Phys.colliders.size() - s4_col4)
-	boss4.k.cd = 50.0   # (a long wait left over from the shell before: the shell coming off starts the new one afresh)
-	for i in 80: en.update(0.02, 0.0)
-	check("4-3: once the shell is off (1.4 s) the next attack waits the browser game's 1.2 s, not what was left from the shell before",
-		boss4.k.mode != "shed" and boss4.k.cd <= 1.2 - 0.15 and boss4.k.cd > 0.0, [boss4.k.mode, boss4.k.cd])
-	en.damage(boss4, 5000, boss4.pos, Vector3(0, 0, 1), false)
-	check("4-3: at a third left the second shell goes: phase 3, and the hatches are about to open", boss4.hp == 3000.0 and boss4.k.phase == 2 and boss4.R == 0.75 and s4_sh.hatch_wait > 0.0)
-	for i in 140: en.update(0.02, 0.0)
-	check("4-3: the hatches open and drones start coming up", s4_sh.hatches[0].open and s4_sh.hatch_q.size() > 0)
-	# its mines: thrown out of its belly in a wide ring round the spot under it (the owner's rule), not dropped in a heap under it
-	var s4_was: Array = en.list.duplicate(); var s4_at: Vector3 = boss4.pos
-	s4_rb._drop_mines(boss4, 10)
-	var s4_mines: Array = en.list.filter(func(e): return not s4_was.has(e) and e.type == "mine")
-	for i in 55: en.update(0.02, 0.0)
-	var s4_d: Array = s4_mines.map(func(m): return Vector2(m.pos.x - s4_at.x, m.pos.z - s4_at.z).length()); var s4_q := {}
-	for m in s4_mines: s4_q[int(fposmod(atan2(m.pos.z - s4_at.z, m.pos.x - s4_at.x), TAU) / (TAU / 4.0))] = true
-	var s4_mean: float = (s4_d.reduce(func(a, b): return a + b, 0.0) / s4_d.size()) if not s4_d.is_empty() else 0.0
-	check("4-3: ten mines from the boss drone land in a wide ring all round it (2.5 to 8.5 m out), and lie arming",
-		s4_mines.size() == 10 and s4_mines.all(func(m): return m.bs == "arm") and s4_d.min() >= 1.0 and s4_d.max() <= Robots.MINE_R[1] + 10 * Robots.MINE_R[2] + 0.5 and s4_mean >= 3.5 and s4_q.size() == 4, [s4_d, s4_q.keys()])
-	# the boss drone down is the ship won, robots left or not: open its chest and you are out (the owner's rule)
-	var s4_left: int = en.list.filter(func(e): return e.alive and not e.extra and e != boss4).size()
+	check("4-3: the hall's door lets you in (no key to find: 4-2 took it) and locks; 응애 and the hall's patrols wake", s4_sh.doors[1].mode == "locked" and pl.pos.z < s4_H[3] - 1.0 and absf(angle_difference(pl.yaw, 0.0)) < 1e-4 and not boss4.sealed and en.list.filter(func(e): return e.sealed).is_empty(), pl.pos)
+	# ---- 응애's fight (1.39.0, the owner's design), run as the game runs it: you, the ship, the enemies and what flies, the chests, the stage ----
+	var m4_clock := [0.0]
+	var m4_run := func(sec: float) -> void:
+		for m4_i in roundi(sec * 30.0):
+			m4_clock[0] = float(m4_clock[0]) + 1.0 / 30.0; var m4_now: float = m4_clock[0]
+			pl.update(1.0 / 30.0, cam, m4_now); w.ship.update(1.0 / 30.0, m4_now); en.update(1.0 / 30.0, m4_now); lt.update(1.0 / 30.0); gm.update(1.0 / 30.0)
+	var m4_mt: Mite = en.robots._mite(); seed(4303)
+	for m4_o in en.list.duplicate():   # (its first phase on its own: the hall's other robots out of the way; they are back for the gravity going)
+		if m4_o != boss4: en.vanish(m4_o)
+	pl.invuln = 1e9; boss4.lod = 0.0; m4_run.call(0.1); boss4.k.cd = 99.0
+	var m4_woke: String = boss4.k.mode
+	# it walks round its track after you, stepping its legs a group at a time
+	pl.pos = Vector3(66.5, 0.0, -186.5); pl.vel = Vector3.ZERO   # (across the pit from it, on the walkway)
+	var m4_feet0: Array = hp_legs.map(func(L): return L.foot); var m4_most := 0; var m4_both := false
+	for m4_i in 90:
+		m4_run.call(1.0 / 30.0)
+		var m4_up := 0; var m4_g := [false, false]
+		for m4_j in hp_legs.size():
+			if float(hp_legs[m4_j].t) >= 0.0: m4_up += 1; m4_g[Mite._grp(m4_j)] = true
+		m4_most = maxi(m4_most, m4_up); m4_both = m4_both or (m4_g[0] and m4_g[1])
+	var m4_moved := 0
+	for m4_j in hp_legs.size():
+		if (hp_legs[m4_j].foot as Vector3).distance_to(m4_feet0[m4_j]) > 1.0: m4_moved += 1
+	var m4_r := Vector2(boss4.pos.x - Ship.REACTOR.x, boss4.pos.z - Ship.REACTOR.z).length()
+	check("4-3: 응애's robot wakes as you come in and walks round the gravity device after you, on its track at the bottom of its pit (10.5 m out): its legs step a group at a time (front and back on one side with the middle on the other), never more than four off the floor, each set down a stride on",
+		m4_woke == "walk" and boss4.k.mode == "walk" and absf(m4_r - Mite.TRACK) < 0.5 and boss4.pos.y < -9.0 and m4_moved >= 4 and m4_most >= 1 and m4_most <= 4 and not m4_both, [m4_woke, boss4.k.mode, m4_r, boss4.pos.y, m4_moved, m4_most, m4_both])
+	# its spikes: shot off its back one after another, up a moment, then after you; a burst where they meet something; they grow back
+	pl.invuln = 0.0; pl.hp = Player.MAX_HP; boss4.k.mode = "spikes"; boss4.k.t = 0.0; boss4.k.n = 8; boss4.k.fired = 0
+	var m4_most_sp := 0
+	for m4_i in 120:
+		m4_run.call(1.0 / 30.0); m4_most_sp = maxi(m4_most_sp, m4_mt.spikes.size())
+		if boss4.k.mode == "walk": break
+	boss4.k.cd = 99.0
+	var m4_shot: int = (boss4.k.art.spikes as Array).filter(func(s): return not s.out).size()
+	m4_run.call(6.0); boss4.k.cd = 99.0
+	var m4_back: int = (boss4.k.art.spikes as Array).filter(func(s): return s.out).size()
+	check("4-3: 응애's spikes: after a wind-up it shoots eight off its back one after another; they climb, turn after you and burst on what they meet, and a burst at you hurts (60 at its middle, 2.6 m round); they grow back where they were (5.5 s)",
+		m4_shot == 8 and m4_most_sp >= 6 and pl.hp < Player.MAX_HP and pl.hp >= Player.MAX_HP - 8 * Mite.SPIKE.dmg and m4_mt.spikes.is_empty() and m4_back == MiteArt.SPIKES.size() and boss4.k.mode == "walk", [m4_shot, m4_most_sp, Player.MAX_HP - pl.hp, m4_back])
+	# its young: out of the hatch in its belly, down to the floor, at you; next to you, a bite every 0.9 s
+	boss4.k.mode = "babies"; boss4.k.t = 0.0; boss4.k.n = 5; boss4.k.born = 0
+	m4_run.call(2.2); boss4.k.cd = 99.0
+	var m4_kids: Array = en.list.filter(func(e): return e.alive and e.type == "babymite")
+	var m4_kid_ok: bool = m4_kids.size() == 5 and m4_kids.all(func(e): return e.extra and e.alert and not e.boss and e.max_hp == 45.0)
+	m4_run.call(1.0)
+	var m4_landed: bool = m4_kids.all(func(e): return not e.alive or e.bs == "run")
+	for m4_kid in m4_kids.slice(1): en.vanish(m4_kid)
+	var m4_kid0 = m4_kids[0]; m4_kid0.pos = pl.pos + Vector3(0.9, 0.0, 0.0); m4_kid0.k.bite = 0.0; pl.hp = Player.MAX_HP
+	m4_run.call(0.1); var m4_bit1 := Player.MAX_HP - pl.hp
+	m4_run.call(1.0); var m4_bit2 := Player.MAX_HP - pl.hp
+	check("4-3: 응애's young: five drop out of the hatch in its belly, land and run at you (they are no part of the stage's count); next to you one bites, 18 every 0.9 s",
+		m4_kid_ok and m4_landed and m4_bit1 == Mite.BABIES.bite and m4_bit2 == 2.0 * Mite.BABIES.bite and Robots.ROBOTS.babymite.money == 0, [m4_kids.size(), m4_landed, m4_bit1, m4_bit2])
+	en.vanish(m4_kid0)
+	# the roll: it curls up, lays a red path on the floor at you, rolls along it up out of its pit and on until something stops it; the
+	# wall it hits is dented for good (a dent hit again goes deeper), and it lies dazed a moment, hits on it counting half as much again
+	var m4_E: float = Ship.ROOMS[2][2]
+	pl.invuln = 1e9; pl.hp = Player.MAX_HP; pl.pos = Vector3(108.0, 0.0, -146.5); pl.vel = Vector3.ZERO
+	Snd.keep_log = true; Snd.played.clear(); m4_mt._start_curl(boss4, "player")
+	m4_run.call(0.8)
+	var m4_aim: Array = [str(boss4.k.mode), str(boss4.k.form), m4_mt.path_mi != null and m4_mt.path_mi.visible, Snd.played.has("mite_curl") and Snd.played.has("mite_warn")]
+	var m4_end: Vector3 = boss4.k.path_end
+	pl.pos = Vector3(108.0, 0.0, -125.0)   # (out of its way)
+	for m4_i in 150:
+		m4_run.call(1.0 / 30.0)
+		if boss4.k.mode == "daze": break
+	var m4_crash := Snd.played.has("mite_crash"); Snd.keep_log = false
+	var m4_dents: Array = s4_sh.dents; var m4_d0: Dictionary = m4_dents[0] if not m4_dents.is_empty() else {}
+	var m4_dent_ok: bool = m4_dents.size() == 1 and absf((m4_d0.at as Vector3).x - m4_E) < 0.6 and (m4_d0.n as Vector3).is_equal_approx(Vector3(-1, 0, 0)) and int(m4_d0.hits) == 1 and is_instance_valid(m4_d0.node) and (m4_d0.node as Node3D).is_inside_tree()
+	var m4_hp_d: float = boss4.hp; en.damage(boss4, 100.0, boss4.pos, Vector3(0, 0, 1), false); var m4_dz: float = m4_hp_d - boss4.hp
+	check("4-3: 응애's roll: it curls into a ball and lays a red path on the floor at you (1.3 s to get out of its way), then rolls along it up out of its pit to the wall behind you; the wall is dented where it hit, and it lies dazed a moment (hits count half as much again)",
+		m4_aim == ["aim", "ball", true, true] and m4_dent_ok and absf(m4_end.x - ((m4_d0.at as Vector3).x - MiteArt.BALL_R)) < 0.3 and boss4.k.mode == "daze" and m4_crash and not m4_mt.path_mi.visible and m4_dent_ok and m4_dz == 100.0 * Mite.DAZED,
+		[m4_aim, m4_end, boss4.k.mode, m4_crash, m4_dents.size(), m4_d0.get("at"), m4_dz])
+	var m4_again: Dictionary = s4_sh.dent(m4_d0.at, m4_d0.n, 2.3); var m4_other: Dictionary = s4_sh.dent(Vector3(m4_E, 4.6, -120.0), Vector3(-1, 0, 0), 2.3)
+	check("4-3: a dent is there for good, and one hit again goes deeper and wider (its plates bent further out), where a hit elsewhere makes a new one",
+		m4_again == m4_d0 and int(m4_d0.hits) == 2 and float(m4_d0.r) > 2.3 and s4_sh.dents.size() == 2 and m4_other != m4_d0 and is_instance_valid(m4_d0.node) and (m4_d0.node as Node3D).get_child_count() > 8, [m4_d0.hits, m4_d0.r, s4_sh.dents.size()])
+	for m4_i in 450:
+		m4_run.call(1.0 / 30.0); boss4.k.cd = 99.0
+		if boss4.k.mode == "walk": break
+	check("4-3: after its daze 응애's robot uncurls and walks back down into its pit, to its track round the gravity device", boss4.k.mode == "walk" and str(boss4.k.form) == "robot" and boss4.pos.y < -9.0, [boss4.k.mode, boss4.pos])
+	check("4-3: it never rolls with the gravity device's column in the way to you (it would only run into the column); a door or that column keeps no dent",
+		Mite._core_between(Vector3(Ship.REACTOR.x - 10.5, -12.0, Ship.REACTOR.z), Vector3(108.0, 0.0, Ship.REACTOR.z)) and not Mite._core_between(Vector3(Ship.REACTOR.x + 10.5, -12.0, Ship.REACTOR.z), Vector3(108.0, 0.0, Ship.REACTOR.z))
+		and s4_sh.core_col != null and is_equal_approx(s4_sh.core_col.maxx - s4_sh.core_col.minx, 2.0 * Ship.REACTOR.r) and FileAccess.get_file_as_string("res://scripts/mite.gd").contains("not b.door and b != R.world.ship.core_col"))
+	# caught under the ball: the end, whatever your health
+	pl.invuln = 0.0; pl.hp = Player.MAX_HP; pl.pos = Vector3(108.0, 0.0, -146.5); pl.vel = Vector3.ZERO; boss4.k.cd = 99.0
+	m4_mt._start_curl(boss4, "player")
+	for m4_i in 240:
+		m4_run.call(1.0 / 30.0)
+		if gm.ended: break
+	check("4-3: caught under 응애's rolling ball you are crushed: the end there and then, whatever your health", gm.ended and gm.result == "crush" and pl.hp == 0.0 and FileAccess.get_file_as_string("res://scripts/ui.gd").contains("구르는 응애의 로봇에 깔렸습니다"), [gm.ended, gm.result, pl.hp])
+	# ---- at 30%: the last roll, into the gravity device; the hall floats; the saucer ----
+	Store.save.cleared.erase(15); gm.begin(15); s4_sh = w.ship; boss4 = gm.boss; m4_mt = en.robots._mite()
+	var m4_d1 := Ship.door_mid(s4_sh.doors[1]); pl.pos = Vector3(m4_d1.x, 0, m4_d1.y + 0.8); s4_sh.update(0.02, 0.0); pl.invuln = 1e9; boss4.lod = 0.0
+	m4_run.call(0.1); boss4.k.cd = 99.0
+	var m4_pay0: int = gm.stats.earned
+	en.damage(boss4, 5000.0, boss4.pos, Vector3(0, 0, 1), false); var m4_hp1: float = boss4.hp
+	en.damage(boss4, 5000.0, boss4.pos, Vector3(0, 0, 1), false); var m4_hp2: float = boss4.hp
+	en.damage(boss4, 500.0, boss4.pos, Vector3(0, 0, 1), false); var m4_hp3: float = boss4.hp
+	check("4-3: no blow takes 응애's robot below 30% of its health: there it takes no more (2,700 of 9,000)", m4_hp1 == 4000.0 and m4_hp2 == 2700.0 and m4_hp3 == 2700.0 and boss4.k.p2_due, [m4_hp1, m4_hp2, m4_hp3])
+	var m4_why := ""; var m4_hall_n := 0
+	for m4_i in 300:
+		m4_run.call(1.0 / 30.0)
+		if m4_why == "" and boss4.k.has("why"): m4_why = str(boss4.k.why)
+		if str(boss4.k.mode) == "blowup" and m4_hall_n == 0: m4_hall_n = en.list.filter(func(e): return e.alive and e != boss4).size()
+		if str(boss4.k.form) == "saucer": break
+	var m4_rise: Array = [str(boss4.k.form), str(boss4.k.mode), boss4.fly, boss4.hp]
+	en.damage(boss4, 300.0, boss4.pos, Vector3(0, 0, 1), false); var m4_hp_rise: float = boss4.hp
+	Store.save.items.jet = 1; pl.jet_tap(50.0); pl.jet_tap(50.1); var m4_jet := pl.jet_on; Store.save.items.jet = 0
+	var m4_core: Color = s4_sh.core_mat.albedo_color
+	check("4-3: at 30% 응애 curls up a last time and rolls into the gravity device, and blows up against it: the device goes out (its column a dull red), the hall loses its gravity and you float off the floor (the jetpack no use there); its saucer comes up out of the wreck, nothing getting through while it rises",
+		m4_why == "ram" and m4_rise == ["saucer", "rise", true, 2700.0] and m4_hp_rise == 2700.0 and s4_sh.gravity_broken and s4_sh.zero_g and pl.zero_g and pl.vel.y > 0.0 and not m4_jet and m4_core.r > m4_core.b * 2.0,
+		[m4_why, m4_rise, m4_hp_rise, s4_sh.zero_g, pl.zero_g, m4_jet, m4_core])
+	for m4_i in 150:
+		m4_run.call(1.0 / 30.0)
+		if str(boss4.k.mode) == "fly": break
+	boss4.k.cd = 99.0
+	m4_run.call(2.0); boss4.k.cd = 99.0
+	var m4_left: int = en.list.filter(func(e): return e.alive and e != boss4).size()
+	en.damage(boss4, 300.0, boss4.pos, Vector3(0, 0, 1), false)
+	check("4-3: the hall's other robots break down one after another as the gravity goes (nobody paid for them); once up, the saucer takes your hits (the rest of the boss's health)",
+		m4_hall_n == 28 and m4_left == 0 and gm.stats.earned == m4_pay0 and boss4.hp == 2400.0 and boss4.alive, [m4_hall_n, m4_left, gm.stats.earned - m4_pay0, boss4.hp])
+	# the saucer: steering by bursts of its jets round you, kept inside the hall, off its walls, floor and roof and the device's column
+	var m4_out := []; var m4_H2: Array = Ship.ROOMS[2]; var m4_at0: Vector3 = boss4.pos; var m4_far := 0.0; var m4_jets := false
+	for m4_i in 240:
+		m4_run.call(1.0 / 30.0); boss4.k.cd = 99.0
+		var m4_q: Vector3 = boss4.pos; m4_far = maxf(m4_far, m4_q.distance_to(m4_at0))
+		m4_jets = m4_jets or (boss4.k.art2.jets as Array).any(func(f): return (f as Node3D).visible)
+		if m4_q.x < m4_H2[0] + 3.5 or m4_q.x > m4_H2[2] - 3.5 or m4_q.z < m4_H2[1] + 3.5 or m4_q.z > m4_H2[3] - 3.5 or m4_q.y > Ship.hall_roof(m4_q.x, m4_q.z) - 2.9 or Vector2(m4_q.x - Ship.REACTOR.x, m4_q.z - Ship.REACTOR.z).length() < Ship.REACTOR.r + 3.5: m4_out.push_back(m4_q)
+	check("4-3: 응애's saucer flies about you by bursts of its jets (their flames show which way it pushes), kept inside the hall, under its roof and off the device's column", m4_out.is_empty() and m4_far > 4.0 and m4_jets, [m4_out.slice(0, 3), m4_far, m4_jets])
+	# its star barrage
+	var m4_mid := Vector3(45.0, 8.0, -125.0)
+	pl.pos = m4_mid; pl.vel = Vector3.ZERO; boss4.pos = m4_mid + Vector3(0, 0, -16.0); boss4.k.v = Vector3.ZERO
+	m4_mt.stars.clear(); boss4.k.mode = "stars"; boss4.k.t = 0.0; boss4.k.waves = 0
+	m4_run.call(1.0 / 30.0); var m4_w1 := m4_mt.stars.size()
+	var m4_aim2: Vector3 = (pl.pos + Vector3(0, 1.1, 0) - boss4.pos).normalized(); var m4_spd := true; var m4_cone := 0.0
+	for m4_s in m4_mt.stars:
+		m4_spd = m4_spd and absf((m4_s.v as Vector3).length() - Mite.STAR.speed) < 1e-3; m4_cone = maxf(m4_cone, (m4_s.v as Vector3).normalized().angle_to(m4_aim2))
+	m4_run.call(1.3); var m4_w3 := m4_mt.stars.size()
+	m4_mt.stars.clear(); boss4.k.mode = "spiral"; boss4.k.t = 0.0; boss4.k.emit = 0.0
+	m4_run.call(0.5); var m4_sp1 := m4_mt.stars.size()
+	m4_mt.stars.clear(); boss4.k.mode = "fly"; boss4.k.cd = 99.0
+	pl.invuln = 0.0; pl.hp = Player.MAX_HP; m4_mt.stars.push_back({"p": pl.pos + Vector3(0, 1.0, 0), "v": Vector3(0.1, 0, 0), "life": 1.0, "c": Color.WHITE})
+	m4_run.call(1.0 / 30.0); var m4_star_hit := Player.MAX_HP - pl.hp; pl.invuln = 1e9
+	check("4-3: 응애's star barrage: a star of stars at you (its five arms and its outline, 60 stars spreading as they come: between two arms is the way out), three waves 0.6 s apart; a turning spiral of five streams; a star that meets you hurts (12)",
+		m4_w1 == 60 and m4_spd and m4_cone < 0.32 and m4_cone > 0.2 and m4_w3 > 120 and m4_sp1 >= 25 and m4_sp1 <= 40 and m4_star_hit == Mite.STAR.dmg, [m4_w1, m4_spd, m4_cone, m4_w3, m4_sp1, m4_star_hit])
+	# its dash
+	pl.pos = m4_mid; pl.vel = Vector3.ZERO; boss4.pos = m4_mid + Vector3(0, 0, -14.0); boss4.k.v = Vector3.ZERO; boss4.k.mode = "windup"; boss4.k.t = 0.0
+	pl.invuln = 0.0; pl.hp = Player.MAX_HP; var m4_push := 0.0
+	for m4_i in 48:
+		m4_run.call(1.0 / 30.0); m4_push = maxf(m4_push, pl.vel.length())
+	var m4_bump := Player.MAX_HP - pl.hp; pl.invuln = 1e9
+	check("4-3: the saucer's dash: it winds up (0.8 s), then flies straight at you; a hit is 35 and throws you", m4_bump == Mite.FLY.bump and m4_push > 6.0, [m4_bump, m4_push])
+	# moving without gravity, version 1 (the default): only by your guns' kick, and by kicking off what you touch
+	boss4.pos = m4_mid + Vector3(30.0, 0, -30.0); boss4.k.v = Vector3.ZERO; boss4.k.mode = "fly"; boss4.k.cd = 99.0
+	pl.zg_mode = "recoil"; pl.pos = m4_mid; pl.vel = Vector3.ZERO; pl.yaw = 0.0; pl.pitch = 0.0
+	pl.push(Vector3(0, 0, -1), "shotgun"); var m4_v1 := pl.vel
+	pl.update(1.0, cam, 0.0); var m4_drift := pl.pos - m4_mid; var m4_v2 := pl.vel
+	pl.pos = m4_mid; pl.vel = Vector3.ZERO; pl.yaw = 0.0; pl.pitch = 0.0; g.reset(all); g.cur = "sniper"; g.cooldown = 0.0; g.reload_t = 0.0
+	g.trigger = true; g.trigger_edge = true; g.update(1.0 / 30.0); g.trigger = false; var m4_v3 := pl.vel
+	var m4_W: float = Ship.ROOMS[2][0]
+	pl.pos = Vector3(m4_W + Player.R + 0.05, 8.0, -125.0); pl.vel = Vector3(-3.0, 0, 0); pl.yaw = -PI / 2.0; pl.pitch = 0.0
+	pl.update(1.0 / 30.0, cam, 0.0); var m4_bounce := pl.vel.x
+	pl.jump_buf = 0.2; pl.update(1.0 / 30.0, cam, 0.0); var m4_kick := pl.vel
+	check("without gravity, version 1: a shot kicks you back the other way (the shotgun 4.2 m/s, the sniper rifle 5.5, the rocket 7.5) and you drift on, slowed only a little by the hall's air; you bounce softly off what you meet (30%), and jump kicks you off it the way you look (5 m/s)",
+		m4_v1.is_equal_approx(Vector3(0, 0, 4.2)) and m4_drift.z > 3.5 and m4_v2.z > 3.6 and m4_v2.z < 4.2 and m4_v3.length() > 5.0 and m4_v3.length() < 6.0 and m4_v3.z > 4.5
+		and m4_bounce > 0.8 and m4_bounce < 1.0 and m4_kick.x > 4.9 and m4_kick.x < 5.5 and Player.RECOIL_PUSH.rocket == 7.5, [m4_v1, m4_drift, m4_v2, m4_v3, m4_bounce, m4_kick])
+	# version 2: a spacesuit's thrusters
+	pl.zg_mode = "suit"; pl.pos = m4_mid; pl.vel = Vector3.ZERO; pl.yaw = 0.0; pl.pitch = 0.0; pl.in_f = 1.0
+	for m4_i in 30: pl.update(1.0 / 30.0, cam, 0.0)
+	var m4_s1 := pl.vel; pl.in_f = 0.0; pl.in_up = true
+	for m4_i in 30: pl.update(1.0 / 30.0, cam, 0.0)
+	var m4_s2 := pl.vel; pl.in_up = false
+	for m4_i in 30: pl.update(1.0 / 30.0, cam, 0.0)
+	var m4_s3 := pl.vel; pl.vel = Vector3.ZERO; pl.push(Vector3(0, 0, -1), "sniper"); var m4_s4 := pl.vel; pl.zg_mode = "recoil"; pl.vel = Vector3.ZERO
+	check("without gravity, version 2: in a spacesuit you fly with its thrusters as with a jetpack every way (WASD along your look, jump up, Ctrl down: 9 m/s at most), its stabilisers stopping you when you let go; a shot kicks you only 30% as much",
+		m4_s1.z < -8.5 and absf(m4_s1.x) < 0.1 and m4_s2.y > 5.0 and m4_s3.length() < m4_s2.length() * 0.3 and m4_s4.is_equal_approx(Vector3(0, 0, 5.5 * 0.3)), [m4_s1, m4_s2, m4_s3, m4_s4])
+	# its health gone: the saucer breaks, its dome flies off and the mite itself comes up to you and begs; then the question
+	var m4_asked := []; gm.on_ask = func(e) -> void: m4_asked.push_back(e)
+	pl.pos = m4_mid; pl.vel = Vector3.ZERO; pl.yaw = 0.0; pl.pitch = 0.0; boss4.pos = m4_mid + Vector3(0, 0, -15.0); boss4.k.v = Vector3.ZERO; boss4.k.mode = "fly"; boss4.k.cd = 99.0; m4_mt.stars.clear()
 	en.damage(boss4, 1e6, boss4.pos, Vector3(0, 0, 1), false)
-	check("4-3: the boss drone down, the stage waits only for its chest, though robots are left", not boss4.alive and s4_left > 0 and lt.pending() != null and not gm.ended and gm._chest_wait, s4_left)
-	var s4_ch: Dictionary = lt.pending(); pl.pos = Vector3(float(s4_ch.x), float(s4_ch.y), float(s4_ch.z) + 1.0); lt.update(0.02); gm.update(0.02)
+	var m4_brk: Array = [boss4.hp, str(boss4.k.mode), boss4.alive]; var m4_S2: Dictionary = boss4.k.art2
+	m4_run.call(1.0)
+	var m4_M: Dictionary = boss4.k.art3 if boss4.k.has("art3") else {}
+	var m4_beg: Array = [str(boss4.k.form), str(boss4.k.mode), m4_mt.floaters.any(func(f): return f.n == m4_S2.g), m4_mt.floaters.any(func(f): return f.n == m4_S2.glass)]
+	var m4_face: Array = [(m4_M.tears[0] as Node3D).visible, (m4_M.mouths.wobble as Node3D).visible, (m4_M.mouths.smile as Node3D).visible] if not m4_M.is_empty() else []
+	en.damage(boss4, 500.0, boss4.pos, Vector3(0, 0, 1), false); var m4_hp_beg: float = boss4.hp
+	m4_run.call(Mite.BEG_T + 0.3)
+	var m4_eye: Vector3 = pl.pos + Vector3(0, Player.EYE, 0); var m4_near := Vector2(boss4.pos.x - m4_eye.x, boss4.pos.z - m4_eye.z).length()
+	check("4-3: 응애's health gone, its saucer sputters and breaks (nothing more gets through): its dome and its disc float off, and the mite itself comes out, tears in its eyes and its mouth wavering, floats up in front of you and begs; then the question is put",
+		m4_brk == [1.0, "break", true] and m4_beg == ["mite", "beg", true, true] and m4_face == [true, true, false] and m4_hp_beg == 1.0 and str(boss4.k.mode) == "ask" and m4_asked == [boss4] and absf(m4_near - 2.7) < 0.4 and boss4.alive,
+		[m4_brk, m4_beg, m4_face, m4_hp_beg, boss4.k.mode, m4_asked.size(), m4_near])
+	# let go: it thanks you and gets away through the nearest hatch; the emergency gravity comes on and the stage is won, without its chest
+	var m4_money := int(Store.save.money); var m4_earned: int = gm.stats.earned
+	gm.mite_answer(true)
+	var m4_sp: Array = [str(Store.save.mite), str(boss4.k.mode), (m4_M.mouths.smile as Node3D).visible]
+	var m4_hatch := -1; var m4_open_seen := false; var m4_minvy := 0.0; var m4_back_on := false
+	for m4_i in 600:
+		m4_run.call(1.0 / 30.0)
+		if m4_hatch < 0 and boss4.k.has("hatch"): m4_hatch = int(boss4.k.hatch)
+		if m4_hatch >= 0 and s4_sh.hatches[m4_hatch].open: m4_open_seen = true
+		if not s4_sh.zero_g: m4_back_on = true; m4_minvy = minf(m4_minvy, pl.vel.y)
+		if gm.ended: break
+	check("4-3: let go, 응애 thanks you (smiling now), and gets away through the nearest hatch in the floor, which shuts behind it; the emergency gravity comes on (you come down softly) and the stage is won, without its chest or its pay (remembered: it may be met again elsewhere)",
+		m4_sp == ["spared", "thanks", true] and m4_hatch >= 0 and m4_open_seen and not s4_sh.hatches[m4_hatch].open and not boss4.alive and m4_back_on and not pl.zero_g and m4_minvy >= -7.01
+		and gm.ended and gm.result == "clear" and Store.save.cleared.has(15) and lt.pending() == null and int(Store.save.money) == m4_money and gm.stats.earned == m4_earned,
+		[m4_sp, m4_hatch, m4_open_seen, boss4.alive, m4_back_on, m4_minvy, gm.ended, gm.result, lt.pending() == null, int(Store.save.money) - m4_money])
+	# finished instead: it cries, and is gone in a puff of sparkles; the boss's chest and its pay
+	Store.save.cleared.erase(15); m4_asked.clear(); gm.begin(15); s4_sh = w.ship; boss4 = gm.boss; m4_mt = en.robots._mite()
+	var m4_d2 := Ship.door_mid(s4_sh.doors[1]); pl.pos = Vector3(m4_d2.x, 0, m4_d2.y + 0.8); s4_sh.update(0.02, 0.0); pl.invuln = 1e9; boss4.lod = 0.0
+	m4_run.call(0.1); boss4.k.cd = 99.0
+	boss4.hp = boss4.max_hp * Mite.SPLIT; boss4.k.p2_due = true; boss4.k.mode = "blowup"; boss4.k.t = 0.0; boss4.k.boom_n = 0; m4_mt._show_ball(boss4, true)
+	m4_run.call(4.0); boss4.k.cd = 99.0
+	en.damage(boss4, 1e6, boss4.pos, Vector3(0, 0, 1), false)
+	m4_run.call(0.9 + Mite.BEG_T + 0.5)
+	var m4_k_ask := str(boss4.k.mode); var m4_earned2: int = gm.stats.earned
+	gm.mite_answer(false)
+	var m4_kl: Array = [str(Store.save.mite), str(boss4.k.mode), (boss4.k.art3.tears[1] as Node3D).visible, (boss4.k.art3.mouths.wobble as Node3D).visible]
+	m4_run.call(2.0)
+	var m4_ch = lt.pending()
+	check("4-3: finished instead, 응애 cries a moment and is gone in a puff of sparkles: the boss's chest lies on the floor under where it was and its pay is yours (the owner's own reward for it is to come); the emergency gravity comes on",
+		m4_k_ask == "ask" and m4_asked == [boss4] and m4_kl == ["killed", "poof", true, true] and not boss4.alive and gm.boss == null and m4_ch != null and float(m4_ch.y) <= 0.01
+		and gm.stats.earned - m4_earned2 == int(Robots.ROBOTS.mite.money) * 20 * Store.PAY and not s4_sh.zero_g and not gm.ended and gm._chest_wait,
+		[m4_k_ask, m4_kl, boss4.alive, m4_ch, gm.stats.earned - m4_earned2, s4_sh.zero_g, gm.ended])
+	if m4_ch != null:
+		pl.pos = Vector3(float(m4_ch.x), float(m4_ch.y), float(m4_ch.z) + 1.0); lt.update(0.02); gm.update(0.02)
 	var s4_wait: bool = not gm.ended and gm.party_t > Game.PARTY - 0.1
 	for i in roundi(Game.PARTY / 0.1) + 1: gm.update(0.1)
 	check("4-3: its chest opened: what it gave is shown first (the new gun's card, as long as it is on), then the ship is cleared", s4_wait and gm.ended and gm.result == "clear" and Store.save.cleared.has(15), [s4_wait, gm.ended, gm.result])
-	# the laser: touching the beam is the end
-	check("stage 4: the beam's reach is measured along its whole length", absf(Robots.seg_dist(Vector3(0, 1, 0), Vector3(10, 1, 0), Vector3(5, 0, 0.4), Vector3(5, 1.7, 0.4)) - 0.4) < 1e-5)
+	gm.on_ask = Callable(); Store.save.mite = ""
+	# the question on the screen, and the briefing's pick of how you move without gravity
+	var m4_u := Ui.new(); m4_u.game = gm
+	m4_u.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); m4_u.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
+	m4_u.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); m4_u.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf")
+	add_child(m4_u); m4_u._build_brief(); m4_u._build_loadout(); m4_u._build_shop(); m4_u._build_over(); m4_u._build_dialog(); m4_u._build_ask()
+	m4_u.tac = TacMap.new(); m4_u.tac.game = gm; m4_u.tac.f_mono = m4_u.f_mono; m4_u.tac.f_bold = m4_u.f_bold
+	var m4_said := []; m4_u.show_ask(func(spare: bool) -> void: m4_said.push_back(spare))
+	var m4_ask_texts: Array = m4_u.ask_root.find_children("*", "Label", true, false).map(func(l): return (l as Label).text)
+	var m4_ask_on: bool = m4_u.ask_root.visible; var m4_btns := [m4_u.ask_spare.text, m4_u.ask_kill.text]
+	m4_u.ask_kill.pressed.emit(); m4_u.ask_spare.pressed.emit(); m4_u.hide_ask()
+	var m4_zg_was := str(Store.settings.get("zerog", "recoil")); Store.settings.zerog = "recoil"; m4_u.open_brief(15)
+	var m4_zb := {}
+	for m4_b in m4_u.find_children("*", "Button", true, false):
+		if m4_b.has_meta("pick") and m4_b.visible: m4_zb[str(m4_b.get_meta("pick"))] = m4_b
+	var m4_zt: Array = m4_u.br_modes.find_children("*", "Label", true, false).map(func(l): return (l as Label).text)
+	if m4_zb.has("suit"): (m4_zb.suit as Button).pressed.emit()
+	var m4_zg1 := str(Store.settings.zerog)
+	m4_u.queue_free()
+	gm.begin(15); var m4_mode1 := pl.zg_mode; Store.settings.zerog = "recoil"; gm.begin(15); var m4_mode0 := pl.zg_mode; Store.settings.zerog = m4_zg_was
+	check("4-3's question on the screen: '응애가 살려 달라고 빕니다', its two answers (let it go [1], finish it [2]) and what each brings; the briefing's choice of how you move once the hall has no gravity (version 1 by your guns' kick, the default; version 2 in a spacesuit), kept in the settings and taken into the fight",
+		m4_ask_on and m4_ask_texts.has("응애가 살려 달라고 빕니다") and m4_ask_texts.has("살려 주면 응애는 도망칩니다 · 처치하면 보상을 받습니다") and m4_btns == ["살려준다  [1]", "처치한다  [2]"] and m4_said == [false, true] and not m4_u.ask_root.visible
+		and m4_zb.size() == 2 and m4_zb.has("recoil") and m4_zb.has("suit") and m4_zt.has("무중력 이동 · 2페이즈") and m4_zg1 == "suit" and m4_mode1 == "suit" and m4_mode0 == "recoil" and str(Store.save0().get("mite", "?")) == "" and str(Store.settings0(false).get("zerog", "")) == "recoil",
+		[m4_ask_texts, m4_btns, m4_said, m4_zb.keys(), m4_zt, m4_zg1, m4_mode1, m4_mode0])
+	# a reach measured along a whole length (응애's rolling ball over a frame, a star bullet against you standing)
+	check("stage 4: a reach is measured along its whole length", absf(Robots.seg_dist(Vector3(0, 1, 0), Vector3(10, 1, 0), Vector3(5, 0, 0.4), Vector3(5, 1.7, 0.4)) - 0.4) < 1e-5)
 	# a mine: buried, wakes when you come close, and goes off for 100 (one out on the open floor)
 	gm.begin(4); pl.invuln = 0.0; pl.hp = Player.MAX_HP
 	var mn4 = null
@@ -2034,7 +2255,7 @@ func _ready() -> void:
 		and not cx_texts.any(func(t): return str(t).ends_with("원")), [cx_chips.size(), cx_texts.filter(func(t): return t == "처치 보상").size()])
 	check("its numbers come from the game's tables, as the browser game writes them",
 		str(cx_by["조직 두목"].dmg).begins_with("한 발 14 ·") and str(cx_by["코뿔소"].dmg).begins_with("떨어질 때 50 +") and str(cx_by["코끼리"].dmg).begins_with("엄니 36 · 돌진 43 +")
-		and str(cx_by["기린"].trait).begins_with("머리를 맞히면 데미지 10배") and int(cx_by["거대 로랜드고릴라"].pay) == 50000 and str(cx_by["최첨단 감시 드론 B-3"].hp) == "9,000 (3페이즈)"
+		and str(cx_by["기린"].trait).begins_with("머리를 맞히면 데미지 10배") and int(cx_by["거대 로랜드고릴라"].pay) == 50000 and str(cx_by["응애"].hp) == "9,000 (거대 로봇 70% · 비행접시 30%)"
 		and str(cx_by["CCTV 포탑"].dmg) == "한 발 4 · 1발씩, 1~1.6초마다", [cx_by["조직 두목"].dmg, cx_by["코끼리"].dmg, cx_by["CCTV 포탑"].dmg])
 	var cx_g := Codex.guns(); var cx_rk: Dictionary = cx_g[Weapons.ORDER.find("rocket")]; var cx_rkw := Custom.weapon("rocket")
 	var cx_dps := Codex.n(float(cx_rkw.dmg) / (float(cx_rkw.rate) + float(cx_rkw.reload)))
@@ -2387,11 +2608,11 @@ func _ready() -> void:
 		and e4_sh.ring.position.distance_to(Vector3(Ship.HALL_C.x, 31.7, Ship.HALL_C.y)) < 1e-4 and e4_sh.ring2.position.distance_to(Vector3(Ship.HALL_C.x, 41, Ship.HALL_C.y)) < 1e-4 and e4_sh.ring.get_child_count() == 12 and e4_sh.ring2.get_child_count() == 6
 		and e4_sh.key_obj.get_child(0).mesh is TorusMesh and (e4_sh.key_glow.material_override as StandardMaterial3D).blend_mode == BaseMaterial3D.BLEND_MODE_ADD)
 	var e4_pit: Array = ["PitSteps", "PitLandings", "PitFloor", "Roof", "Core"].map(func(nm: String): return e4_find.call(nm))
-	var e4_rf: MeshInstance3D = e4_pit[3]; var e4_rfa: Array = e4_rf.mesh.surface_get_arrays(0); var e4_rfm := e4_rf.material_override as StandardMaterial3D
-	e4_sh.open_hatches(); e4_sh.update(1.0, 2.0); var e4_h0: Dictionary = e4_sh.hatches[0]; var e4_h7: Dictionary = e4_sh.hatches[7]
-	check("4: the hall's pit shown from the start (its steps, landings and floor), the reactor's column of light from its dais at the bottom to the roof, the pyramid roof's four faces facing down into the hall in their own panels; open hatches stand up a column of red light, at the bottom of the pit too",
+	var e4_rf: MeshInstance3D = e4_pit[3]; var e4_rfa: Array = e4_rf.mesh.surface_get_arrays(0); var e4_rfm := e4_rf.material_override as ShaderMaterial
+	e4_sh.open_hatch(0); e4_sh.open_hatch(7); e4_sh.update(1.0, 2.0); var e4_h0: Dictionary = e4_sh.hatches[0]; var e4_h7: Dictionary = e4_sh.hatches[7]
+	check("4: the hall's pit shown from the start (its steps, landings and floor), the reactor's column of light from its dais at the bottom to the roof, the pyramid roof's four faces of glass in a lattice with space beyond them (1.39.0: stars and planets, drawn after the fog, in no shadow), facing down into the hall; an open hatch stands up a column of red light, at the bottom of the pit too",
 		e4_pit.all(func(n): return n != null and (n as Node3D).visible) and absf((e4_pit[4] as MeshInstance3D).get_aabb().size.y - 56.05) < 1e-3 and (e4_rfa[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() == 12
-		and Array(e4_rfa[Mesh.ARRAY_NORMAL]).all(func(nv: Vector3): return nv.y < -0.8) and e4_rfm.albedo_texture == Ship.roof_tex() and e4_rfm.cull_mode == BaseMaterial3D.CULL_DISABLED
+		and Array(e4_rfa[Mesh.ARRAY_NORMAL]).all(func(nv: Vector3): return nv.y < -0.8) and e4_rfm != null and e4_rfm.shader == Ship.roof_shader() and e4_rfm.shader.code.contains("cull_disabled") and e4_rfm.render_priority == Gfx.PRIO_BACKDROP and e4_rfm.get_shader_parameter("noise_tex") == RaceArt.noise_tex() and e4_rf.layers == 1 << (Gfx.MAIN_ONLY - 1)
 		and (e4_h0.shaft as Node3D).visible and (e4_h0.shaft as Node3D).scale.y > 0.5 and ((e4_h0.shaft as MeshInstance3D).mesh as CylinderMesh).cap_top == false and e4_sh.hatches.size() == 8
 		and float(e4_h7.y) == -12.0 and (e4_h7.shaft as Node3D).visible and absf((e4_h7.shaft as Node3D).position.y - (-12.0 + 1.7 * (e4_h7.shaft as Node3D).scale.y)) < 1e-4)
 	# 4-1 played on the same ship (1.37.0; a ship of its own from 1.27.0): the ┌ corridor from the airlock, the control room behind the door at its end, the hall beyond
@@ -2411,7 +2632,7 @@ func _ready() -> void:
 	for q4_e in en.list:
 		if not q4_t.has(q4_e.type): q4_t[q4_e.type] = q4_e
 	if not q4_t.has("gdrone"): q4_t.gdrone = en.spawn("gdrone", Ship.BEE_AT.x, Ship.BEE_AT.z, {"y": Ship.BEE_AT.y, "scale": 1.25, "yaw": -PI / 2})
-	if not q4_t.has("bdrone"): var q4_bo: Dictionary = Game.BOSS[15].duplicate(); q4_bo.merge({"boss": true, "yaw": 0.0, "y": Ship.BOSS_AT.y}, true); q4_t.bdrone = en.spawn("bdrone", Ship.BOSS_AT.x, Ship.BOSS_AT.z, q4_bo)
+	if not q4_t.has("mite"): var q4_bo: Dictionary = Game.BOSS[15].duplicate(); q4_bo.merge({"boss": true, "yaw": 0.0, "y": Ship.BOSS_AT.y}, true); q4_t.mite = en.spawn("mite", Ship.BOSS_AT.x, Ship.BOSS_AT.z, q4_bo)
 	var q4_body := 0; var q4_kit_ok := true
 	for q4_n in (q4_t.patrol.g as Node3D).find_children("*", "MeshInstance3D", true, false):
 		if q4_n == q4_t.patrol.far: continue   # (the whole baked for far away, which D10 checks below)
@@ -2428,13 +2649,14 @@ func _ready() -> void:
 		q4_b.name == "여왕벌드론" and q4_Q.arms.size() == 2 and q4_Q.has("spear") and q4_Q.has("hive") and q4_Q.has("hole") and q4_Q.wings.size() == 4 and not q4_w0.rotation.is_equal_approx(q4_wr)
 		and q4_out != null and q4_out.shader.code.contains("cull_front") and q4_out.shader.code.contains("abs(PROJECTION_MATRIX[1][1])") and q4_line.shader.code.contains("unshaded") and q4_body_n >= 12 and q4_b.no_far,
 		[q4_body_n, q4_wr, q4_w0.rotation])
-	var q4_bs = q4_t.bdrone; var q4_s0: Dictionary = q4_bs.k.shells[0]; var q4_ball: MeshInstance3D = (q4_s0.g as Node3D).get_child(0); var q4_zmax := -99.0
-	for q4_v: Vector3 in q4_ball.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: q4_zmax = maxf(q4_zmax, q4_v.z)
-	en.robots.eye_tint(q4_bs, true); var q4_red: Vector3 = (q4_bs.k.eye_mat as ShaderMaterial).get_shader_parameter("mul"); var q4_rg := (q4_bs.k.eye_glow as StandardMaterial3D).albedo_color; en.robots.eye_tint(q4_bs, false)
-	check("4: the boss: three shells (5, 3 and 1.5 m) open at the front for the eye, white plating with its seams; the eye blue, red before it fires, its glow with it",
-		q4_bs.k.shells.size() == 3 and (q4_bs.k.shells[1].g as Node3D).visible == false and absf(q4_zmax - 2.5 * cos(asin(0.46))) < 1e-3
-		and (q4_ball.material_override as ShaderMaterial).get_shader_parameter("map") == BotLook.shell_tex() and q4_red.is_equal_approx(Vector3(1.0, 26 / 255.0, 16 / 255.0)) and q4_rg.is_equal_approx(Color(World.lin("ff3a2a"), 0.34)),
-		[q4_zmax, q4_red])
+	var q4_bs = q4_t.mite; var q4_A: Dictionary = q4_bs.k.art; var q4_gc: PackedVector3Array = MiteArt.robot_mat().get_shader_parameter("glow_col"); var q4_el := MiteArt.EYE.srgb_to_linear()
+	var q4_sp := Node3D.new(); var q4_S := MiteArt.saucer(q4_sp); var q4_M: Dictionary = q4_S.mite
+	check("4: 응애's giant robot as the owner's picture (1.39.0): a spiked rusty-bronze dome on eight armoured legs (each an upper and a lower part and a knee), red eyes glowing in its face (its weak spot), spikes along its back, the spiked ball it curls into hidden till then; its saucer as the second picture (a glass dome over the mite at its wheel, three jets behind) and the mite as the first (big eyes, cheeks and brows, a mouth for each of its moods, its tears and arms)",
+		(q4_A.legs as Array).size() == 8 and (q4_A.legs as Array).all(func(L): return L.up is MeshInstance3D and L.low is MeshInstance3D and L.knee is MeshInstance3D) and (q4_A.spikes as Array).size() == MiteArt.SPIKES.size()
+		and not (q4_A.ball as Node3D).visible and (q4_A.body as Node3D).visible and Vector3(q4_gc[1].x, q4_gc[1].y, q4_gc[1].z).is_equal_approx(Vector3(q4_el.r, q4_el.g, q4_el.b)) and q4_bs.parts.size() == 2 and q4_bs.parts[1].weak and q4_bs.giant and q4_bs.no_far
+		and (q4_S.jets as Array).size() == 3 and q4_S.glass is MeshInstance3D and (q4_M.eyes as Array).size() == 2 and (q4_M.mouths as Dictionary).size() == 3 and (q4_M.tears as Array).size() == 2 and (q4_M.arms as Array).size() == 2 and (q4_M.mouths.smile as Node3D).visible,
+		[(q4_A.legs as Array).size(), (q4_A.spikes as Array).size(), q4_bs.parts.size()])
+	q4_sp.free()
 	check("the shiny robots take no moon shadow either (their own shader writes the mark)", BotLook.SHINE.contains("stencil_mode write, compare_always, 2;") and Gfx.unlit(Color.WHITE).stencil_reference == MoonShadow.UNSHADOWED)
 	# ---------------- sounds: the browser game's own, made by its own code, mixed as it mixes them ----------------
 	var sd_rifle := Snd.takes("shot_rifle"); var sd_coin := Snd.takes("coin"); var sd_toy := Snd.takes("toy_boom")
@@ -2460,15 +2682,14 @@ func _ready() -> void:
 		and Snd.takes("jet_lo").size() == 1 and Snd.takes("jet_hi").size() == 1 and sd_jl.loop_mode == AudioStreamWAV.LOOP_FORWARD and sd_jl.loop_end == 3 * 44100
 		and roundi(sd_rot.get_length() * sd_rot.mix_rate) == 6 * 44100 and not (Snd._loops["jet_hi"] as AudioStreamPlayer).playing, [sd_j1, sd_j2, sd_j3, sd_jl.loop_end])
 	Snd.keep_log = true; Snd.played.clear(); en.damage(q4_t.patrol, 1.0, q4_t.patrol.pos, Vector3(0, 0, 1), false); var sd_metal := Snd.played.has("metal")
-	var sd_was := [q4_bs.k.duplicate(), q4_bs.pos, q4_bs.yaw, (q4_bs.g as Node3D).rotation, q4_bs.alert]
-	if not q4_bs.k.has("phase"): en.robots._boss(q4_bs, 0.0, 999.0, 0.0)   # (its fight's state, as its first update makes it)
-	Snd.played.clear(); q4_bs.k.mode = "warn"; q4_bs.k.t = Robots.LASER_WARN; q4_bs.k.phase = 0; en.robots._boss(q4_bs, 0.001, 20.0, 0.0); var sd_lock := Snd.played.duplicate(); Snd.keep_log = false
-	q4_bs.k = sd_was[0]; q4_bs.pos = sd_was[1]; q4_bs.yaw = sd_was[2]; (q4_bs.g as Node3D).rotation = sd_was[3]; q4_bs.alert = sd_was[4]; en.robots.aim_off()
-	check("sounds where the browser game plays them: a robot rings of metal when hit; the boss's laser lock wails for its phase (siren2, 3.25 s); each enemy gun its own far voice",
-		sd_metal and sd_lock.has("laser_siren1") and not sd_lock.has("siren") and Enemies.FAR_SHOT == {"deagle": "far_deagle", "smg": "far_smg", "rifle": "far_rifle", "lmg": "far_rifle", "shotgun": "far_shotgun", "sniper": "far_sniper"},
-		[sd_metal, sd_lock])
+	Snd.keep_log = false
+	var sd_mite: Array = ["mite_roar", "mite_step", "mite_charge", "mite_spike", "mite_chitter", "mite_bite", "mite_curl", "mite_warn", "mite_roll", "mite_crash", "mite_daze", "mite_overload", "mite_gravity", "mite_gravity_on", "mite_saucer",
+		"mite_jet", "mite_stars", "mite_star", "mite_star_hit", "mite_dash", "mite_bump", "mite_sputter", "mite_glass", "mite_beg", "mite_thanks", "mite_yay", "mite_cry", "mite_poof", "zg_kick"].filter(func(nm: String): return Snd.takes(nm).is_empty())
+	check("sounds where the browser game plays them: a robot rings of metal when hit; 응애's own, made by the sound tool (its roar and steps, its spikes, young, roll and crash, the gravity going and coming back, the saucer's jets, stars and dash, its begging, thanks and tears) and a kick off a wall without gravity; each enemy gun its own far voice",
+		sd_metal and sd_mite.is_empty() and Enemies.FAR_SHOT == {"deagle": "far_deagle", "smg": "far_smg", "rifle": "far_rifle", "lmg": "far_rifle", "shotgun": "far_shotgun", "sniper": "far_sniper"},
+		[sd_metal, sd_mite])
 	# ---------------- D10: far away one baked mesh (the browser game's bakeFar and setFar); the moon's shadow as there ----------------
-	check("D10: the ship's crew is drawn baked far away, all but the boss drone (as there) and the queen bee (her cartoon paint and outline whole), the bake drawn with the plating's material",
+	check("D10: the ship's crew is drawn baked far away, all but 응애 (its parts move each frame) and the queen bee (her cartoon paint and outline whole), the bake drawn with the plating's material",
 		q4_bs.far == null and q4_bs.no_far and q4_t.patrol.far != null and q4_t.patrol.far.material_override == en.robots._kit() and q4_t.cctv.far != null and q4_t.gdrone.far == null and q4_t.gdrone.no_far and q4_t.mine.far != null)
 	gm.begin(1); en.phone = false; en.esh = 45.0
 	var d10_px := pl.pos.x; var d10_pz := pl.pos.z

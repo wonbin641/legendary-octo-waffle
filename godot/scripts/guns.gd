@@ -304,6 +304,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 	if hit_any: hits += 1; _say(hitmark, [killed, head])
 	var rk: float = W.recoil * (1.0 - ads * 0.35)
 	player.recoil_pitch += rk; player.pitch += rk * 0.55; player.yaw += randf_range(-1, 1) * rk * 0.35
+	player.push(f, cur)   # (4-3 without gravity: the kick pushes you back the other way)
 	kick_z += W.kick; kick_rot += W.kick * 1.6; bloom = minf(bloom + W.bloom, 0.05); flash_t = 0.045
 	Snd.play(("toy_shot_" + cur) if toy else ("shot_" + W.sound))
 	if not toy and fx and ads < 0.5: fx.glow(muz, f * 2.0 + Vector3(0, 0.4, 0), 0.5, 0.05, 0.18, Color(0.35, 0.33, 0.32, 0.35), -0.5, 3.0)   # gun smoke (none down the sights)

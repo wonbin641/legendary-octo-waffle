@@ -82,6 +82,7 @@ func _ready() -> void:
 	game.on_reward = func(id: String) -> void: reward.start(id, hud.size)
 	game.on_spoils = func(list: Array, rank: String, diff: String) -> void: reward.start_spoils(list, rank, diff, hud.size)
 	game.on_card = _card_cut
+	game.on_ask = _ask
 	enemies.on_bite = game.bitten; enemies.on_poison = game.poison; enemies.on_stun = game.stun; enemies.banner = banner; game.hint = hint
 	game.on_flash = func(a: float, from: Vector3) -> void: hudd.hurt(a, from)
 	game.on_pay = func(n: int) -> void: if look_mode != "touch": hudd.money_pop(n)
@@ -396,7 +397,7 @@ static func insets_of(safe: Rect2, win: Vector2, scale: float) -> Array:
 
 ## the round buttons on the right: [centre, radius, label] (a little smaller and closer on a very short screen)
 func _touch_buttons() -> Dictionary:
-	var b := touch_buttons_for(hud.size, safe_in, player.jet_on, game.rm != null, game.rm != null and (game.rm.mode is ModeRaid or game.rm.mode is ModeSwap))
+	var b := touch_buttons_for(hud.size, safe_in, player.jet_on or (player.zero_g and player.zg_mode == "suit"), game.rm != null, game.rm != null and (game.rm.mode is ModeRaid or game.rm.mode is ModeSwap))
 	if game.rm != null and game.rm.me != null:   # (a realm battle: what is not ready shows its seconds)
 		var q: Array = hudd.realm.chips(game.rm, game.rm.me)
 		for it: Array in [["skill", 1, "이동기"], ["bomb", 2, "폭탄"], ["swap", 4, "튕기기"], ["ult", 5, "비기"]]:
@@ -476,13 +477,13 @@ func _draw_touch() -> void:
 # ---------------- states ----------------
 func _set_state(s: String) -> void:
 	state = s
-	hud.visible = s == "playing" or s == "down"; touch_ui.visible = s == "playing" and look_mode == "touch"   # (fallen: the screen as it was, the touch controls gone, as there)
+	hud.visible = s == "playing" or s == "down" or s == "ask"; touch_ui.visible = s == "playing" and look_mode == "touch"   # (fallen: the screen as it was, the touch controls gone, as there)
 	if s != "playing" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	joy = Vector2.ZERO; joy_id = -1; look_id = -1; fire_id = -1; pad_sprint = false
 	set_meta("jump_id", -1); set_meta("down_id", -1); set_meta("alt_id", -1)   # (the jump and down buttons let go too: a finger lifted meanwhile never reaches them)
 	if player: player.in_up = false; player.in_down = false
 	if guns: guns.trigger = false; guns.ads_held = false
-	if view: view.visible = s == "playing" or s == "paused" or s == "down"
+	if view: view.visible = s == "playing" or s == "paused" or s == "down" or s == "ask"
 
 func to_menu() -> void:
 	if game.tm != null: game.tm.clear()
@@ -516,6 +517,20 @@ func _boss_cut(D: Dictionary, e: Enemies.Foe, done: Callable) -> void:
 
 func _back_to_play() -> void:
 	_set_state("playing"); player.invuln = maxf(player.invuln, 1.0); request_lock()
+
+## 4-3: 응애 begs for its life (Game.ask_mite): the fight holds still while the question is up; it goes on begging. The answer
+## (a button, a finger, 1 or Y to let it go, 2 or N to finish it) carries the fight on
+var _asked = null
+func _ask(e) -> void:
+	if state != "playing": return
+	_asked = e; _set_state("ask"); ui.show_ask(_answer)
+func _answer(spare: bool) -> void:
+	if state != "ask": return
+	ui.hide_ask(); _set_state("playing"); request_lock(); game.mite_answer(spare); _asked = null
+func _ask_step(dt: float) -> void:
+	time += dt; fx.update(dt); world.update_world(dt, time, player.pos.x, player.pos.z)
+	if world.ship != null: world.ship.update(dt, time)
+	enemies.robots._mite().idle(dt, _asked)
 
 ## stage 6: a lord waking (Game.boss_card): a short look at him from between you and him, his name big, the fight holding still
 ## meanwhile. The look comes from your side of him, nearer your eyes till nothing stands between (nor round the camera)
@@ -602,6 +617,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled(); return
 	if state == "cutscene":
 		if (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_SPACE, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_E]) or (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed): cut.skip()
+		return
+	if state == "ask":   # (4-3's question: 1 or Y let it go, 2 or N finish it; the buttons take the mouse and a finger)
+		if e is InputEventKey and e.pressed and not e.echo:
+			if e.physical_keycode in [KEY_1, KEY_KP_1, KEY_Y]: _answer(true)
+			elif e.physical_keycode in [KEY_2, KEY_KP_2, KEY_N]: _answer(false)
 		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.physical_keycode == KEY_F3 or e.physical_keycode == KEY_QUOTELEFT: Store.settings.fps = not Store.settings.fps; Store.persist_settings()  # some browsers keep F3 for themselves: the ` key does the same
@@ -835,6 +855,8 @@ func _process(delta: float) -> void:
 			if touch_ui.visible: touch_ui.queue_redraw()   # the pills come and go with what is happening
 	elif state == "cutscene":
 		_cut_step(dt)
+	elif state == "ask":
+		_ask_step(dt)
 	elif state == "down":
 		_fallen_step(dt); game.result_tick(dt)
 	elif state == "gameover" and game.result != "clear":
@@ -1057,14 +1079,27 @@ func command(line: String) -> Dictionary:
 		"unseal":   # the ship's drones out from behind their doors (to see them fight without walking the corridor first)
 			for e in enemies.list:
 				if e.robot: e.sealed = false
-		"bosslaser":   # the boss drone starts its laser now: the red eye, the aim, the beam
+		"mite":   # 응애 made to do something now: "roll" (at you), "spikes", "babies", "p2" (straight to its saucer: the gravity goes),
+			# "stars", "spiral", "dash" (the saucer's), "beg" (its health gone: it begs), "spare" / "kill" (the question answered)
 			for e in enemies.list:
-				if e.alive and e.type == "bdrone": e.alert = true; e.k.mode = "warn"; e.k.t = 0.0; enemies.robots.eye_tint(e, true)
-		"robo":   # what the gold drone and the boss drone are doing
+				if not (e.alive and e.type == "mite"): continue
+				var Mt := enemies.robots._mite(); e.alert = true; e.sealed = false
+				if not e.k.has("mode"): Mt.update(e, 0.0, 30.0, Vector2.ZERO, 0.0)
+				match str(a[1]):
+					"roll": e.k.mode = "walk"; e.k.last = ""; Mt._start_curl(e, "player")
+					"babies": e.k.mode = "babies"; e.k.t = 0.0; e.k.n = 5; e.k.born = 0
+					"spikes": e.k.mode = "spikes"; e.k.t = 0.0; e.k.n = 8; e.k.fired = 0
+					"p2": e.hp = e.max_hp * Mite.SPLIT; e.k.p2_due = true; e.k.mode = "blowup"; e.k.t = 0.0; e.k.boom_n = 0; Mt._show_ball(e, true)
+					"stars", "spiral": e.k.mode = str(a[1]); e.k.t = 0.0; e.k.waves = 0; e.k.emit = 0.0
+					"dash": e.k.mode = "windup"; e.k.t = 0.0
+					"beg": e.hp = 1.0; Mt._start_break(e)
+					"spare", "kill": _answer(a[1] == "spare")
+		"robo":   # what the gold drone and 응애 are doing
 			var out := {}
 			for e in enemies.list:
 				if e.alive and e.type == "gdrone": out["bee"] = (e.k.dash.mode if e.k.has("dash") else "none"); out["bee_at"] = [snappedf(e.pos.x, 0.1), snappedf(e.pos.y, 0.1), snappedf(e.pos.z, 0.1)]
-				if e.alive and e.type == "bdrone": out["boss"] = e.k.get("mode", ""); out["boss_at"] = [snappedf(e.pos.x, 0.1), snappedf(e.pos.y, 0.1), snappedf(e.pos.z, 0.1)]; out["boss_los"] = e.los
+				if e.alive and e.type == "mite": out["boss"] = e.k.get("mode", ""); out["form"] = e.k.get("form", ""); out["boss_at"] = [snappedf(e.pos.x, 0.1), snappedf(e.pos.y, 0.1), snappedf(e.pos.z, 0.1)]; out["boss_los"] = e.los
+			out["zero_g"] = player.zero_g; out["state"] = state
 			out["hp"] = player.hp; out["rockets"] = enemies.robots.rockets.size(); out["result"] = game.result
 			return out
 		"tower": world.safari.hurt(float(a[1]), Vector3(world.safari.outer.position.x, 2.0, world.safari.outer.position.z + 2.6))

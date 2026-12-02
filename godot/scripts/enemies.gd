@@ -60,6 +60,7 @@ class Foe:
 	var carried := false   # stage 5: a soldier riding a wind-up car (it goes where the car goes, and is not shoved off it)
 	var flash_t := 0.0; var glow := ""   # a hit: 0.08 s of orange glow (people and zombies); the raging boss glows red
 	var robot := false; var sealed := false; var from_bee := false; var bee_fall := false; var eye_h := 1.65; var bar_y := -99.0; var boss_guard := false
+	var giant := false   # 응애's robot and saucer (4-3): too big to be shoved; it keeps you out of itself (Mite._shove)
 	# animals (stages 3, 3-1)
 	var animal := false; var kong := false; var minion := false; var wild := false; var tamed := false; var ridden := false; var caged := false; var glassed := false; var cage := {}
 	var release_t := 0.0; var fury := false; var angry := false; var bs := ""; var bt := 0.0; var bt_max := 1.0; var buff := 1.0; var kneel_t := 0.0; var attack_t := 0.0; var pounce_cd := 0.0
@@ -292,7 +293,7 @@ func noise(at: Vector3, r: float) -> void:
 func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet := false) -> bool:
 	if not e.alive: return false
 	if e.glassed and e.caged: Snd.play("metal", 1.0, _at); return false   # behind bulletproof glass nothing hurts it
-	if e.boss_guard:   # the boss drone: nothing while a shell comes apart, and never past a third of its health at once
+	if e.boss_guard:   # 응애: its own rules for what gets through (Mite.guard)
 		dmg = robots.guard(e, dmg)
 		if dmg <= 0.0: Snd.play("metal", 1.0, _at); _fx_sparks(_at, 6, [0.6, 0.85, 1.0], 3.0); alarm(e); return false
 	if weak and e.helmet: _knock_helmet(e, dir); return false   # a helmet takes the first shot to the head and flies off
@@ -434,14 +435,16 @@ func kill(e: Foe, weak: bool, dir) -> void:
 	if e.toy: toys.brk.fell(e, weak, dir, seen)   # (stage 5: each kind of toy falls its own way)
 	if e.folk: folk.fell(e)   # (6-B: a demon goes up in embers and ash)
 	if e.type == "mine": robots.mine_blast(e.pos, 0.0 if e.self_det else 0.06)   # a spider mine goes off
+	var poof: bool = e.k.get("poof", false)   # (응애 finished: gone in a puff of sparkles, Mite)
 	if e.robot:
 		e.vanish = true
-		if fx: var cc := Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.5), e.pos.z); fx.explode(cc, e.boss, [0.6, 0.85, 1.0]); fx.chunks(cc, 18 if e.boss else 8, 0.16 * e.scale, "metal")
-		Snd.play("boom" if e.boss else "boom_small", 1.0, Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.5), e.pos.z))
+		if fx and not poof: var cc := Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.5), e.pos.z); fx.explode(cc, e.boss, [0.6, 0.85, 1.0]); fx.chunks(cc, 18 if e.boss else 8, 0.16 * e.scale, "metal")
+		if not poof: Snd.play("boom" if e.boss else "boom_small", 1.0, Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.5), e.pos.z))
 	if dir != null: e.fall_dir = 1.0 if sin(e.yaw) * dir.x + cos(e.yaw) * dir.z > 0.0 else -1.0
 	list.erase(e); dying.push_back(e)
-	Snd.play("thud", 1.0, e.pos)
-	if e.boss: Snd.play("boom_small", 1.0, e.pos)
+	if not poof:
+		Snd.play("thud", 1.0, e.pos)
+		if e.boss: Snd.play("boom_small", 1.0, e.pos)
 	if on_kill.is_valid(): on_kill.call(e, weak)
 
 ## gone without a kill: the boss's leftover mines and drones when it dies
@@ -488,7 +491,7 @@ func _separate() -> void:
 	var count := list.size(); var squares := {}; var sq_key := PackedInt32Array(); sq_key.resize(count)
 	for i in count:
 		var a := list[i]
-		if a.downed or a.fly or a.carried: sq_key[i] = -1; continue
+		if a.downed or a.fly or a.carried or a.giant: sq_key[i] = -1; continue
 		var k := (floori(a.pos.x * 0.1) + 512) * 1024 + floori(a.pos.z * 0.1) + 512; sq_key[i] = k
 		if squares.has(k): (squares[k] as Array).push_back(i)
 		else: squares[k] = [i]
@@ -991,7 +994,7 @@ func update(dt: float, _time: float) -> void:
 			e.bar.set_frac(e.hp / e.max_hp)
 	_separate()
 	for e in list:
-		if e.alive and e.awake and not e.downed and animals.m == null and e.ghost_t <= 0.0: _keep_out(e)   # riding, the animal under you does the shoving
+		if e.alive and e.awake and not e.downed and animals.m == null and e.ghost_t <= 0.0 and not e.giant: _keep_out(e)   # riding, the animal under you does the shoving
 	if animals.m != null and animals.m.alive: animals.seat()
 	if robots.world != null: robots.tick(dt)
 	if toys.world != null: toys.tick(dt)

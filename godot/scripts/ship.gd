@@ -54,23 +54,26 @@ const BRIDGE := {"gy": 7.0, "x0": 58.0, "x1": 89.0, "z0": -85.5, "z1": -44.5, "s
 ## "z": a wall at z); x, z: its middle; inward: which way along that axis is in. Each stands 0.3 m out from its room, under the
 ## lintel over the opening
 const DOORS := [{"ax": "x", "x": 57.7, "z": -65.0, "z0": -70.0, "z1": -60.0, "h": 6.0, "name": "운전실", "inward": 1.0, "room": "bridge", "who": "gdrone", "title": "여왕벌드론", "tone": "bee", "part": "bridge"},
-	{"ax": "z", "x": 61.0, "z": -99.2, "x0": 58.5, "x1": 63.5, "h": 6.0, "name": "메인홀", "inward": -1.0, "room": "hall", "who": "bdrone", "title": "최첨단 감시 드론 보스 B-3", "tone": "boss", "part": "hall"},
+	{"ax": "z", "x": 61.0, "z": -99.2, "x0": 58.5, "x1": 63.5, "h": 6.0, "name": "메인홀", "inward": -1.0, "room": "hall", "who": "mite", "title": "응애", "tone": "boss", "part": "hall"},
 	{"ax": "z", "x": 61.0, "z": -85.8, "x0": 58.5, "x1": 63.5, "h": 6.0, "name": "메인홀", "inward": -1.0, "room": "pass", "who": "", "title": "", "tone": "", "part": "", "left": true}]
 const KEY := Vector3(71, 1.6, -65)   # the main hall's key, stuck upright in the commander's console in the control room
 const BEE_AT := Vector3(74.0, 9.5, -65.0)    # 4-2's queen bee, high over the commander's platform, facing the door
-const BOSS_AT := Vector3(61.0, 9.5, -127.5)  # 4-3's boss drone, 28 m in from the hall's door, facing it
+const BOSS_AT := Vector3(66.5, -12.0, -136.0)  # 4-3's 응애 (1.39.0): its giant robot at the bottom of the pit, on the door's side of the gravity device, facing the door
 ## the supply crates (none in 4-1): the corridor's (4-2 and 4-3), the control room's on its floor (4-2: and four on its stairs, three
 ## up on its gallery), the hall's on its walkway (4-3)
 const CORR_CRATES := 13
 const BRIDGE_CRATES := 4
 const HALL_CRATES := 7
-## the hall's eight patrols' beats (x0, z0, x1, z1, the floor): three round the walkway, three on the first landing (3 m down), one on
-## the second (6 m) and one at the bottom of the pit, by the reactor
+## the hall's eight patrols' beats (x0, z0, x1, z1, the floor): three round the walkway, three on the first landing (3 m down) and
+## two on the second (6 m), one either side of the pit (1.39.0: the one at the bottom moved up, out of the giant robot's way)
 const HALL_BEATS := [[27.0, -115.5, 27.0, -177.5, 0.0], [106.0, -115.5, 106.0, -177.5, 0.0], [40.5, -186.5, 92.5, -186.5, 0.0], [34.625, -122.5, 34.625, -170.5, -3.0],
-	[98.375, -122.5, 98.375, -170.5, -3.0], [44.5, -178.875, 84.5, -178.875, -3.0], [50.5, -122.025, 78.5, -122.025, -6.0], [75.65, -137.5, 75.65, -155.5, -12.0]]
-## the hatches that open at the boss's third phase: x, z and the floor they are in (four round the walkway, four round the reactor
-## at the bottom of the pit)
+	[98.375, -122.5, 98.375, -170.5, -3.0], [44.5, -178.875, 84.5, -178.875, -3.0], [50.5, -122.025, 78.5, -122.025, -6.0], [54.5, -170.975, 78.5, -170.975, -6.0]]
+## the floor's hatches: x, z and the floor they are in (four round the walkway, four round the gravity device at the bottom of the
+## pit). Shut; one opens for 응애 to get away through, if you let it go (1.39.0)
 const HATCHES := [[24.25, -146.5, 0.0], [108.75, -146.5, 0.0], [66.5, -189.25, 0.0], [90.5, -103.75, 0.0], [60.0, -140.0, -12.0], [60.0, -153.0, -12.0], [73.0, -140.0, -12.0], [73.0, -153.0, -12.0]]
+## the giant robot's ground (1.39.0): the bottom of the pit and the steps round it, out to this far from the hall's middle (on either
+## axis); the buried mines are laid outside it
+const MITE_YARD := 19.5
 ## the corridor's barricades (3 m long, 0.7 m thick, 1.15 m high, a yellow top), 1.7 m off alternate walls every 12 m: [x, z, runs along x]
 const BARS_41 := [[-44.8, 12.0, false], [-38.7, 0.0, false], [-44.8, -12.0, false], [-38.7, -24.0, false], [-44.8, -36.0, false], [-38.7, -48.0, false],
 	[-28.0, -61.7, true], [-16.0, -68.3, true], [-4.0, -61.7, true], [8.0, -68.3, true], [20.0, -61.7, true], [32.0, -68.3, true], [44.0, -61.7, true]]
@@ -88,8 +91,18 @@ var on_cut: Callable = Callable()   # the look inside a sealed door (main's cuts
 var pyr_bx := 0.0; var pyr_bz := 0.0
 var doors: Array = []
 var hatches: Array = []
-var hatch_q: Array = []
-var hatch_wait := 0.0
+## the hall's gravity device (the reactor at the bottom of its pit, 1.39.0): whole, gravity as everywhere; wrecked by 응애's robot as
+## it blows up, the hall floats (zero_g) until the emergency gravity comes on as the fight ends (grav coming back up to 1)
+var gravity_broken := false
+var zero_g := false
+var grav := 1.0
+var grav_t := 0.0
+var strobe_mat: StandardMaterial3D   # the red lights round the walls once it is wrecked
+var strobes: Array = []
+var dents: Array = []   # where the rolling robot hit: {at, n, r, hits, node, t}: for good, and an old one hit again goes deeper
+var roof_mat: ShaderMaterial
+var core_col: Phys.Box = null   # the gravity device's column, as Phys has it
+var smoke_t := 0.0
 var key := false           # the main hall's key, taken off the console as the gold bee falls (4-2)
 var key_obj: Node3D
 var key_hint_t := 0.0
@@ -219,16 +232,99 @@ static func step_tex() -> ImageTexture:
 		for y in range(6, w, 14): Gfx.frect(img, 0, y, w, 2, _c(150, 175, 210, 0.10))
 		_tx.step = Gfx.tex(img)
 	return _tx.step
-## the hall's pyramid roof (5.16): dark blue-grey panels, two of each four darker, framed, a faint blue light in each corner
-static func roof_tex() -> ImageTexture:
-	if not _tx.has("roof"):
-		var w := 256; var img := Image.create(w, w, false, Image.FORMAT_RGBA8); img.fill(Color("343c4c"))
-		Gfx.speckle(img, 900, [Color(1, 1, 1, 0.05), Color(0, 0, 0, 0.25)], 1.6)
-		Gfx.frect(img, 8, 8, w / 2.0 - 16, w / 2.0 - 16, Color("2b3240")); Gfx.frect(img, w / 2.0 + 8, w / 2.0 + 8, w / 2.0 - 16, w / 2.0 - 16, Color("2b3240"))
-		Gfx.srect(img, 0, 0, w, w, Color("11141a"), 5); Gfx.frect(img, w / 2.0 - 1, 0, 2, w, Color("11141a")); Gfx.frect(img, 0, w / 2.0 - 1, w, 2, Color("11141a"))
-		for q in [[12, 12], [w - 12, 12], [12, w - 12], [w - 12, w - 12]]: Gfx.fellipse(img, q[0], q[1], 3, 3, 0.0, _c(120, 180, 255, 0.16))
-		_tx.roof = Gfx.tex(img)
-	return _tx.roof
+## the hall's pyramid roof (1.39.0, the owner's: until then dark panels): clear glass in a lattice of dark steel diamonds, space beyond
+## it: stars, a soft violet and blue haze, and three planets (a big banded violet one, a teal moon, a pink one with rings), as the
+## owner's picture of 응애's saucer has them. What lies beyond is worked out from where you look (it does not move as you walk: it is
+## far), drawn after the fog as the sky is (Gfx.backdrop's place), the glass's own sheen over it, brighter where you see it at a slant
+const ROOF_SHADER := """
+shader_type spatial;
+render_mode blend_mix, unshaded, fog_disabled, cull_disabled, depth_draw_always, shadows_disabled;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform float pitch = 1.4;           // the lattice: diamonds 5/pitch metres along each diagonal (the faces' UV in 5 m)
+uniform float bar = 0.045;           // its bars' width, in the lattice's own measure
+uniform vec3 frame = vec3(0.03, 0.035, 0.045);
+uniform float dark = 0.0;            // 1: the gravity device wrecked, the red lights' tint on the glass
+varying vec3 wpos;
+%s
+float h13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+vec2 cube_uv(vec3 d, out float face) {
+	vec3 a = abs(d);
+	if (a.x >= a.y && a.x >= a.z) { face = d.x > 0.0 ? 0.0 : 1.0; return d.yz / a.x; }
+	if (a.y >= a.z) { face = d.y > 0.0 ? 2.0 : 3.0; return d.xz / a.y; }
+	face = d.z > 0.0 ? 4.0 : 5.0; return d.xy / a.z;
+}
+vec3 stars(vec3 d, float n, float dens, float seed, float gain) {
+	float face; vec2 uv = cube_uv(d, face); vec2 p = (uv * 0.5 + 0.5) * n; vec2 id = floor(p); vec2 f = p - id;
+	float h = h13(vec3(id, face * 7.0 + seed));
+	if (h < 1.0 - dens) return vec3(0.0);
+	vec2 at = vec2(h13(vec3(id, face * 7.0 + seed + 1.7)), h13(vec3(id, face * 7.0 + seed + 4.3))) * 0.7 + 0.15;
+	float px = length(fwidth(p)) * 0.8; float size = mix(0.05, 0.12, h13(vec3(id, seed + 2.9))); float rr = max(size, px);
+	float k = (1.0 - smoothstep(rr * 0.2, rr, length(f - at))) * (size * size) / (rr * rr);
+	float hue = h13(vec3(id, seed + 6.1));
+	vec3 col = hue < 0.22 ? vec3(1.0, 0.8, 0.66) : (hue < 0.62 ? vec3(0.88, 0.92, 1.0) : vec3(0.72, 0.82, 1.0));
+	return col * k * gain * (0.7 + 4.0 * pow(h13(vec3(id, seed + 3.3)), 5.0));
+}
+vec4 tri(vec3 p, vec3 n) {
+	vec3 w = pow(abs(n), vec3(4.0)); w /= (w.x + w.y + w.z + 1e-5);
+	return texture(noise_tex, p.yz) * w.x + texture(noise_tex, p.zx + 0.37) * w.y + texture(noise_tex, p.xy + 0.71) * w.z;
+}
+// a planet seen in direction c, r radians across its half: lit from l, banded across its axis, a soft halo on its lit side;
+// rings (inner and outer radius, in its radii) round it in the plane across rn, if ring_o > 0. rgb its colour, a how much of it
+vec4 planet(vec3 d, vec3 c, float r, vec3 l, vec3 c1, vec3 c2, float bands, vec3 axis, float ring_i, float ring_o, vec3 rn, vec3 rc) {
+	vec3 tx = normalize(cross(vec3(0.0, 1.0, 0.0), c)); vec3 ty = cross(c, tx);
+	float sr = sin(r); vec2 q = vec2(dot(d, tx), dot(d, ty)) / sr; float dd = dot(d, c); float qq = dot(q, q);
+	vec4 o = vec4(0.0);
+	if (dd > 0.0 && qq < 1.0) {
+		vec3 n = normalize(tx * q.x + ty * q.y - c * sqrt(1.0 - qq));
+		float lat = dot(n, axis); float w = sin(lat * bands + sin(lat * 7.0 + q.x * 2.0) * 0.6) * 0.5 + 0.5;
+		vec3 base = mix(c1, c2, w); float lit = smoothstep(-0.15, 0.6, dot(n, l));
+		float limb = pow(1.0 - qq, 0.25);
+		o = vec4(base * (0.08 + 0.92 * lit) * (0.55 + 0.45 * limb), 1.0);
+	} else if (dd > 0.0) {
+		float halo = exp(-(sqrt(qq) - 1.0) * 9.0) * smoothstep(-0.3, 0.5, dot(normalize(d - c * dd), l));
+		o = vec4((c1 + c2) * 0.5 * halo * 0.5, 0.0);
+	}
+	if (ring_o > 0.0 && dd > 0.0) {
+		float dn = dot(d, rn);
+		if (abs(dn) > 1e-4) {
+			float t = dot(c, rn) / dn; vec3 hp = d * t - c; float rad = length(hp) / sr;
+			if (rad > ring_i && rad < ring_o && (qq > 1.0 || t < 1.0)) {
+				float band = sin(rad * 22.0) * 0.5 + 0.5; float a = 0.75 * smoothstep(ring_i, ring_i + 0.08, rad) * (1.0 - smoothstep(ring_o - 0.12, ring_o, rad));
+				vec3 rcol = rc * (0.6 + 0.4 * band) * (0.35 + 0.65 * smoothstep(-0.2, 0.6, dot(normalize(hp), l)));
+				o.rgb = mix(o.rgb, rcol, a); o.a = max(o.a, a);
+			}
+		}
+	}
+	return o;
+}
+void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec3 d = normalize(wpos - (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz);
+	vec3 c = vec3(0.004, 0.005, 0.012) + vec3(0.006, 0.004, 0.012) * max(d.y, 0.0);
+	vec4 nz = tri(d * 1.2, d); vec4 nz2 = tri(d * 3.1 + 0.5, d);
+	float neb = smoothstep(0.42, 0.95, nz.b) * (0.55 + 0.45 * nz2.r);
+	c += mix(vec3(0.16, 0.06, 0.26), vec3(0.05, 0.11, 0.3), nz.g) * neb * 0.32;
+	c += vec3(0.1, 0.07, 0.16) * exp(-pow(dot(d, normalize(vec3(0.3, 0.25, 0.92))) / 0.22, 2.0)) * (0.5 + 0.5 * nz2.b) * 0.55;
+	c += stars(d, 240.0, 0.12, 0.0, 1.0) + stars(d, 560.0, 0.13, 11.0, 0.55) + stars(d, 90.0, 0.05, 23.0, 1.6);
+	vec3 sun = normalize(vec3(-0.75, 0.35, 0.55));
+	vec4 p1 = planet(d, normalize(vec3(0.42, 0.62, -0.66)), 0.19, sun, vec3(0.42, 0.26, 0.62), vec3(0.78, 0.62, 0.86), 13.0, normalize(vec3(0.25, 1.0, 0.1)), 0.0, 0.0, vec3(0.0, 1.0, 0.0), vec3(0.0));
+	vec4 p2 = planet(d, normalize(vec3(-0.58, 0.7, 0.18)), 0.05, sun, vec3(0.22, 0.6, 0.62), vec3(0.5, 0.84, 0.8), 6.0, vec3(0.0, 1.0, 0.0), 0.0, 0.0, vec3(0.0, 1.0, 0.0), vec3(0.0));
+	vec4 p3 = planet(d, normalize(vec3(-0.22, 0.86, -0.46)), 0.07, sun, vec3(0.86, 0.5, 0.62), vec3(1.0, 0.78, 0.7), 9.0, normalize(vec3(-0.3, 1.0, 0.2)), 1.45, 2.4, normalize(vec3(-0.35, 1.0, 0.45)), vec3(0.95, 0.85, 0.75));
+	c = c * (1.0 - p1.a) + p1.rgb; c = c * (1.0 - p2.a) + p2.rgb; c = c * (1.0 - p3.a) + p3.rgb;
+	// the glass: a little of the hall's blue at a slant, faint streaks, the red of the warning lights once the gravity device is wrecked
+	float nv = abs(dot(NORMAL, VIEW)); float fr = pow(1.0 - nv, 5.0);
+	c += vec3(0.05, 0.09, 0.16) * (0.25 + fr * 2.5) + vec3(0.2, 0.01, 0.0) * dark * (0.3 + 0.7 * fr);
+	c += vec3(smoothstep(0.93, 1.0, sin((wpos.x - wpos.z) * 0.21 + wpos.y * 0.33) * 0.5 + 0.5) * 0.06);
+	vec2 g = vec2(UV.x + UV.y, UV.x - UV.y) * pitch; vec2 e = abs(g - round(g)); vec2 fw = fwidth(g) * 1.5;
+	float l = max(1.0 - smoothstep(bar, bar + fw.x, e.x), 1.0 - smoothstep(bar, bar + fw.y, e.y));
+	c = mix(c, frame, l);
+	ALBEDO = albedo_of(c); ALPHA = 1.0;
+}
+"""
+static var _roof_sh: Shader = null
+static func roof_shader() -> Shader:
+	if _roof_sh == null: _roof_sh = Shader.new(); _roof_sh.code = ROOF_SHADER % Gfx.ALBEDO_GLSL
+	return _roof_sh
 ## space through the windows: stars, a planet rising from below at planet_x across, the frames between the panes
 static func space_tex(planet_x: float) -> ImageTexture:
 	var key_ := "space%.2f" % planet_x
@@ -729,7 +825,7 @@ func _hall(w: World, G: Node3D, S: Dictionary, solid: Array, glow: Array, pipes:
 	box.call(cx - RD, BOT, cz - RD, cx + RD, base, cz + RD, "3d4454")
 	for e in [[-RD, -RD, RD, -RD], [-RD, RD, RD, RD], [-RD, -RD, -RD, RD], [RD, -RD, RD, RD]]: glow.push_back([maxf(0.05, absf(e[2] - e[0])), 0.03, maxf(0.05, absf(e[3] - e[1])), cx + (e[0] + e[2]) / 2, base + 0.01, cz + (e[1] + e[3]) / 2, "5ec8ff"])
 	var core_top := A - 1.6; var core_h := core_top - base
-	Phys.add_collider(REACTOR.x - REACTOR.r, base, REACTOR.z - REACTOR.r, REACTOR.x + REACTOR.r, A, REACTOR.z + REACTOR.r, "metal")
+	core_col = Phys.add_collider(REACTOR.x - REACTOR.r, base, REACTOR.z - REACTOR.r, REACTOR.x + REACTOR.r, A, REACTOR.z + REACTOR.r, "metal")
 	var core := MeshInstance3D.new(); core.name = "Core"; var cm := CylinderMesh.new(); cm.top_radius = 1.2; cm.bottom_radius = 1.2; cm.height = core_h; cm.radial_segments = 24; cm.rings = 0; core.mesh = cm
 	core_mat = Gfx.unlit(World.lin("8fd8ff")); core.material_override = core_mat; core.position = Vector3(cx, base + core_h / 2, cz); G.add_child(core)
 	for i in 8: var ra := (i / 8.0) * TAU; solid.push_back([0.22, core_h, 0.22, cx + cos(ra) * 1.55, base + core_h / 2, cz + sin(ra) * 1.55, "3a4150"])
@@ -739,6 +835,10 @@ func _hall(w: World, G: Node3D, S: Dictionary, solid: Array, glow: Array, pipes:
 	box.call(cx - 2.1, base, cz - 2.1, cx + 2.1, base + 0.9, cz + 2.1, "353b48"); solid.push_back([3.6, 1.6, 3.6, cx, core_top + 0.8, cz, "353b48"])
 	for e in [[-2.1, -2.1, 2.1, -2.1], [-2.1, 2.1, 2.1, 2.1], [-2.1, -2.1, -2.1, 2.1], [2.1, -2.1, 2.1, 2.1]]: glow.push_back([maxf(0.08, absf(e[2] - e[0]) + 0.08), 0.08, maxf(0.08, absf(e[3] - e[1]) + 0.08), cx + (e[0] + e[2]) / 2, base + 0.9, cz + (e[1] + e[3]) / 2, "8fe0ff"])
 	ring = _light_ring(G, 9.0, W + (A - W) * 0.45, 12); ring.name = "Ring"; ring2 = _light_ring(G, 3.6, A - 5.0, 6); ring2.name = "Ring2"
+	# red warning lights high on the walls, clear of the windows: dark until the gravity device is wrecked (1.39.0)
+	strobe_mat = Gfx.unlit(Color(0, 0, 0)); strobes.clear()
+	for q in [[x0 + 0.35, cz - 30.0], [x0 + 0.35, cz + 30.0], [x1 - 0.35, cz - 30.0], [x1 - 0.35, cz + 30.0], [cx - 30.0, z0 + 0.35], [cx + 30.0, z0 + 0.35], [cx - 24.0, z1 - 0.35], [cx + 24.0, z1 - 0.35]]:
+		var sb := MeshInstance3D.new(); sb.name = "Strobe"; sb.mesh = Gfx.box(Vector3(0.8, 0.5, 0.8)); sb.material_override = strobe_mat; sb.position = Vector3(q[0], 17.6, q[1]); G.add_child(sb); strobes.push_back(sb)
 	# the pillars: square, dark, a light up each corner, amber bands every 6 m, a plinth and a capital; the outer four meet the roof,
 	# the inner four end in a lamp
 	for q in pillars():
@@ -758,7 +858,9 @@ func _hall(w: World, G: Node3D, S: Dictionary, solid: Array, glow: Array, pipes:
 		var pts := [[va, Vector2(0, 0)], [vb, Vector2(L / 5.0, 0)], [apex, Vector2(along / 5.0, up / 5.0)]]; var cr := (vb - va).cross(apex - va)
 		if cr.y < 0.0: pts = [pts[1], pts[0], pts[2]]; cr = -cr   # (front faces wound clockwise as seen from below: the cross product points up, away)
 		for p in pts: rst.set_normal(-cr.normalized()); rst.set_uv(Vector2(p[1].x, -p[1].y)); rst.add_vertex(p[0])
-	var roof := MeshInstance3D.new(); roof.name = "Roof"; roof.mesh = rst.commit(); var rmat := Gfx.std(Color.WHITE, 0.75, 0.3, roof_tex()); rmat.cull_mode = BaseMaterial3D.CULL_DISABLED; roof.material_override = rmat; G.add_child(roof)
+	var roof := MeshInstance3D.new(); roof.name = "Roof"; roof.mesh = rst.commit(); roof_mat = ShaderMaterial.new(); roof_mat.shader = roof_shader(); roof_mat.render_priority = Gfx.PRIO_BACKDROP
+	roof_mat.set_shader_parameter("noise_tex", RaceArt.noise_tex()); roof.material_override = roof_mat; roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(roof)
+	roof.layers = 1 << (Gfx.MAIN_ONLY - 1)   # (glass: nothing of it in the moon's shadow or the occlusion)
 	var rib := func(ax: float, az: float, wd: float, col: String) -> void:
 		var d := Vector3(cx - ax, A - W, cz - az); var L := d.length()
 		glow.push_back([wd, wd, L, (ax + cx) / 2, (W + A) / 2 - 0.35 - wd, (az + cz) / 2, col, [-asin(d.y / L), atan2(d.x, d.z), 0.0]])
@@ -858,8 +960,8 @@ func populate(put: Callable, SR: World.Rng, boss_opts: Dictionary) -> void:
 			if bee != null: bee.sealed = true; _escort(put, bee)
 		"hall":
 			var bo := {"boss": true, "yaw": 0.0}; bo.merge(boss_opts, true)
-			var boss = put.call("bdrone", {"x": BOSS_AT.x, "z": BOSS_AT.z, "y": BOSS_AT.y}, bo)
-			if boss != null: boss.sealed = true
+			var boss = put.call("mite", {"x": BOSS_AT.x, "z": BOSS_AT.z, "y": BOSS_AT.y}, bo)
+			if boss != null: boss.sealed = true; enemies.robots._mite().pose(boss)   # (its legs on the floor before it is ever seen)
 			for q in HALL_BEATS:   # (sealed in with the boss)
 				var e2 = put.call("patrol", {"x": q[0], "z": q[1], "y": q[4]}, {"yaw": atan2(q[2] - q[0], q[3] - q[1])}); var wt2 := SR.rng(0, 2)
 				if e2 != null: e2.k.wp = [Vector2(q[0], q[1]), Vector2(q[2], q[3])]; e2.k.wi = 1; e2.k.waitT = wt2; e2.sealed = true
@@ -944,8 +1046,8 @@ func _populate_41(put: Callable, SR: World.Rng) -> void:
 func _bury(e, cover: int) -> void:
 	if e != null: e.bs = "hidden"; e.k.baseY = 0.0; e.k.cover = cover
 
-## spider mines, buried: n of them in that stretch of the hall, a few metres apart, only on flat floor (its walkway, its landings, the
-## bottom of its pit), none by a door, a hatch or the reactor's dais
+## spider mines, buried: n of them in that stretch of the hall, a few metres apart, only on flat floor (its walkway, its first two
+## landings), none by a door or a hatch, nor down where 응애's giant robot walks (MITE_YARD: the bottom of the pit and the steps round it)
 func _mines(put: Callable, SR: World.Rng, n: int, x0: float, x1: float, z0: float, z1: float) -> void:
 	var i := 0; var tries := 0; var mines: Array[Vector2] = []
 	while i < n and tries < 900:
@@ -957,7 +1059,7 @@ func _mines(put: Callable, SR: World.Rng, n: int, x0: float, x1: float, z0: floa
 		for mq: Vector2 in mines:
 			if Vector2(mq.x - x, mq.y - z).length() < 3.0: near = true; break
 		if near: continue
-		if absf(x - REACTOR.x) < REACTOR.dais + 0.8 and absf(z - REACTOR.z) < REACTOR.dais + 0.8: continue
+		if absf(x - HALL_C.x) < MITE_YARD and absf(z - HALL_C.y) < MITE_YARD: continue   # (none where 응애's giant robot walks: 1.39.0)
 		var bad := false
 		for hq in HATCHES:
 			if Vector2(hq[0] - x, hq[1] - z).length() < 2.2: bad = true
@@ -1000,7 +1102,7 @@ func lock_in(D: Dictionary) -> void:
 	var here := room_at(player.pos.x, player.pos.z)
 	for o in enemies.list:
 		if o.alive and o.sealed and room_at(o.pos.x, o.pos.z) == here: o.sealed = false   # the hall's patrols too
-	game.say_banner("문이 잠겼습니다", "여왕벌드론을 쓰러뜨려야 문이 열립니다" if D.room == "bridge" else "눈이 빨개지고 3초 뒤 빨간 조준선이 쫓아옵니다 · 레이저에 맞으면 즉사 · 벽 뒤로 숨으세요", 2.6)
+	game.say_banner("문이 잠겼습니다", "여왕벌드론을 쓰러뜨려야 문이 열립니다" if D.room == "bridge" else "응애의 거대 로봇이 깨어납니다 · 몸을 말기 전 바닥에 빨간 길이 깔리면 비키세요 · 구르는 로봇에 닿으면 즉사", 3.0)
 
 ## the thing behind a door is dead: that door opens for good. The gold bee down, the main hall's key comes off the console with it
 ## (and 4-2 is cleared: Game.on_kill)
@@ -1016,12 +1118,89 @@ func _slide(D: Dictionary) -> void:
 	if str(D.get("ax", "x")) == "x": (D.a as Node3D).position.z = m.y - k * w; (D.b as Node3D).position.z = m.y + k * w
 	else: (D.a as Node3D).position.x = m.x - k * w; (D.b as Node3D).position.x = m.x + k * w
 
-## the boss's third phase: every hatch in the hall floor slides open and drones come up out of them, a few at a time
-func open_hatches() -> void:
-	if not hatch_q.is_empty() or hatches[0].open: return
-	for Hh in hatches: Hh.open = true
-	for i in 32: var Hq: Dictionary = hatches[i % hatches.size()]; hatch_q.push_back({"x": Hq.x, "z": Hq.z, "y": Hq.y, "t": 1.2 + (i / hatches.size()) * 2.2 + randf_range(0, 0.8)})
-	Snd.play("alarm"); game.say_banner("해치 개방", "메인홀 바닥에서 드론 수십 대가 출격합니다", 2.6)
+## one of the floor's hatches slides open (응애 getting away through it, 1.39.0), or shut again
+func open_hatch(i: int) -> void:
+	var Hh: Dictionary = hatches[i]
+	if not Hh.open: Hh.open = true; Snd.play("clank", 1.0, Vector3(Hh.x, Hh.y + 0.5, Hh.z))
+func shut_hatch(i: int) -> void:
+	var Hh: Dictionary = hatches[i]
+	if Hh.open: Hh.open = false; Snd.play("clank", 1.0, Vector3(Hh.x, Hh.y + 0.5, Hh.z))
+## the hatch nearest a point (x, z)
+func near_hatch(at: Vector3) -> int:
+	var best := 0; var bd := INF
+	for i in hatches.size():
+		var Hh: Dictionary = hatches[i]; var d := Vector3(Hh.x - at.x, Hh.y - at.y, Hh.z - at.z).length()
+		if d < bd: bd = d; best = i
+	return best
+
+## 응애's giant robot blows up against the gravity device (1.39.0, the owner's story): the device goes out, its light column dies
+## down to a red glow, its two rings come loose, the red lights high on the walls start to turn, and the hall floats
+func break_gravity() -> void:
+	if gravity_broken: return
+	gravity_broken = true; zero_g = true; grav = 0.0; grav_t = 0.0
+	var c := Vector3(REACTOR.x, REACTOR.base + 1.5, REACTOR.z)
+	if fx:
+		fx.explode(c, true); fx.explode(c + Vector3(0, 6, 0), true); fx.explode(c + Vector3(0, 14, 0), false)
+		fx.sparks(c + Vector3(0, 3, 0), 40, [1.0, 0.55, 0.3], 9.0); fx.chunks(c + Vector3(0, 2, 0), 18, 0.4, "metal")
+	Snd.play("boom", 1.0, c); Snd.play("mite_gravity"); Snd.play("alarm")
+	if player != null: player.jet_end(); player.zero_g = true; player.vel.y = maxf(player.vel.y, 1.1)   # (a jetpack is no use here; you lift off the floor)
+	if game != null: game.say_banner("중력 유지 장치 파괴", "메인홀이 무중력 상태가 되었습니다", 3.0)
+
+## the fight over: the emergency gravity comes on, softly (grav back up to 1 over GRAV_BACK seconds)
+const GRAV_BACK := 3.0
+func restore_gravity() -> void:
+	if not zero_g: return
+	zero_g = false; grav_t = 0.0
+	if player != null: player.zero_g = false; player.grav_k = 0.0; player.chute = true; player.vel *= 0.4   # (down softly, as under a parachute)
+	Snd.play("mite_gravity_on")
+	if game != null: game.say_banner("비상 중력 장치 작동", "천천히 바닥으로 내려갑니다", 2.6)
+
+## where the rolling robot hit a wall (or a pillar, or cargo): a crater with cracks running out of it, scorched round its edge, bent
+## plates standing out of it, sparking a while. For good: a hit close to an old one drives that one deeper and wider (1.39.0)
+func dent(at: Vector3, n: Vector3, r: float) -> Dictionary:
+	for d: Dictionary in dents:
+		if (d.at as Vector3).distance_to(at) < float(d.r) * 0.9 and (d.n as Vector3).dot(n) > 0.85:
+			d.hits = int(d.hits) + 1; d.r = minf(float(d.r) * 1.22, r * 2.0); d.t = 0.0
+			_dent_look(d); return d
+	var d2 := {"at": at, "n": n, "r": r, "hits": 1, "node": null, "t": 0.0}
+	_dent_look(d2); dents.push_back(d2); return d2
+
+func _dent_look(d: Dictionary) -> void:
+	if world == null: return
+	if d.node != null and is_instance_valid(d.node): (d.node as Node3D).queue_free()
+	var n: Vector3 = d.n; var r: float = d.r; var deep := minf(1.0, 0.45 + 0.2 * int(d.hits))
+	var x := Vector3.UP.cross(n); x = x.normalized() if x.length() > 0.01 else Vector3.RIGHT; var y := n.cross(x)
+	var g := Node3D.new(); g.name = "Dent"; g.transform = Transform3D(Basis(x, y, n), (d.at as Vector3) + n * 0.04); (world.group if world.group != null else world).add_child(g)
+	var q := QuadMesh.new(); q.size = Vector2(r * 2.6, r * 2.6)
+	var cm := MeshInstance3D.new(); cm.mesh = q; var mat := Gfx.std(Color.WHITE, 0.85, 0.35, dent_tex()); mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; mat.alpha_scissor_threshold = 0.5
+	cm.material_override = mat; g.add_child(cm)
+	# the plates torn and bent out of the wall round the crater, the deeper the more
+	var R := World.Rng.new(int(absf((d.at as Vector3).x * 31.0 + (d.at as Vector3).z * 17.0 + (d.at as Vector3).y * 7.0)) + int(d.hits))
+	var pm := Gfx.std(World.lin("2c313b"), 0.55, 0.65)
+	for i in 6 + 2 * int(d.hits):
+		var a := TAU * (float(i) + R.rng(-0.3, 0.3)) / (6.0 + 2.0 * int(d.hits)); var rr := r * R.rng(0.55, 0.95)
+		var pl := MeshInstance3D.new(); pl.mesh = Gfx.box(Vector3(r * R.rng(0.35, 0.6), r * R.rng(0.18, 0.3), 0.08)); pl.material_override = pm
+		pl.position = Vector3(cos(a) * rr, sin(a) * rr, 0.12 * deep); pl.rotation = Vector3(R.rng(-0.9, 0.9) * deep, R.rng(-0.9, 0.9) * deep, a); g.add_child(pl)
+	d.node = g
+
+## the crater's picture: a dark hole in the middle, a scorched ring, cracks running out of it (cut out where there is none)
+static func dent_tex() -> ImageTexture:
+	if not _tx.has("dent"):
+		var w := 256; var img := Image.create(w, w, false, Image.FORMAT_RGBA8); img.fill(Color(0, 0, 0, 0)); var c := w / 2.0
+		var R := World.Rng.new(4391)
+		for k in 14:   # the cracks
+			var a := R.rng(0, TAU); var px := c; var py := c; var len := R.rng(60, 124); var st := 0.0
+			while st < len:
+				a += R.rng(-0.35, 0.35); px += cos(a) * 2.0; py += sin(a) * 2.0; st += 2.0
+				var th := 3.2 * (1.0 - st / len) + 1.0
+				Gfx.fellipse(img, px, py, th, th, 0.0, Color(0.05, 0.05, 0.06, 1.0))
+		Gfx.fellipse(img, c, c, 64, 64, 0.0, Color(0.13, 0.12, 0.12, 1.0)); Gfx.fellipse(img, c, c, 50, 50, 0.0, Color(0.08, 0.075, 0.075, 1.0))
+		Gfx.fellipse(img, c, c, 36, 36, 0.0, Color(0.035, 0.03, 0.03, 1.0)); Gfx.fellipse(img, c, c, 20, 20, 0.0, Color(0.01, 0.01, 0.012, 1.0))
+		for i in 900:   # scorch flecks and the torn steel's bright edges
+			var a2 := R.rng(0, TAU); var rr := R.rng(20, 70)
+			Gfx.frect(img, c + cos(a2) * rr, c + sin(a2) * rr, R.rng(1, 3), R.rng(1, 3), Color(0.5, 0.48, 0.45, 1.0) if R.next() < 0.18 else Color(0.06, 0.05, 0.05, 1.0))
+		_tx.dent = Gfx.tex(img)
+	return _tx.dent
 
 ## the airlock's inner door: shutting slowly once it is told to (after the opening scene), then held where it is
 func anim_door(dt: float) -> void:
@@ -1030,6 +1209,7 @@ func anim_door(dt: float) -> void:
 
 func update(dt: float, time: float) -> void:
 	anim_door(dt)
+	if player != null: player.zero_g = zero_g; player.grav_k = grav if gravity_broken else 1.0   # (4-3: the hall's gravity, gone or coming back)
 	# the doors: shut until you stand right against one from outside, and only the door of the part played lets you in (the control
 	# room's in 4-2, the hall's in 4-3; in 4-1 neither); the control room's left door opens only as 4-2 ends. Shut, they stop bullets
 	key_hint_t -= dt
@@ -1049,13 +1229,35 @@ func update(dt: float, time: float) -> void:
 		if D.open < 0.45 and D.col == null: D.col = _door_col(D)
 		if D.open != o0: _slide(D)
 	for Hh in hatches:
-		Hh.k = minf(1.0, Hh.k + (dt * 1.5 if Hh.open else 0.0)); (Hh.a as Node3D).position.x = Hh.x - 0.6 - Hh.k * 1.15; (Hh.b as Node3D).position.x = Hh.x + 0.6 + Hh.k * 1.15
+		Hh.k = move_toward(float(Hh.k), 1.0 if Hh.open else 0.0, dt * 1.5); (Hh.a as Node3D).position.x = Hh.x - 0.6 - Hh.k * 1.15; (Hh.b as Node3D).position.x = Hh.x + 0.6 + Hh.k * 1.15
 		var hon: bool = Hh.k > 0.05; (Hh.glow as Node3D).visible = hon; (Hh.shaft as Node3D).visible = hon
 		if hon:
 			((Hh.glow as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("opacity", 0.75 + 0.2 * sin(time * 8.0 + Hh.x))
 			var sy: float = Hh.k * (0.9 + 0.1 * sin(time * 5.0 + Hh.z)); (Hh.shaft as Node3D).scale.y = sy; (Hh.shaft as Node3D).position.y = Hh.y + 1.7 * sy
-	if core_mat: var kk := 0.82 + 0.14 * sin(time * 2.6) + 0.04 * sin(time * 19.0); core_mat.albedo_color = World.lin(Color(0.45 * kk, 0.82 * kk, 1.0 * kk))   # (three.js's colour numbers are linear)
-	if ring: ring.rotation.y += dt * 0.35
-	if ring2: ring2.rotation.y -= dt * 0.6
+	if gravity_broken: _wrecked(dt, time)
+	elif core_mat: var kk := 0.82 + 0.14 * sin(time * 2.6) + 0.04 * sin(time * 19.0); core_mat.albedo_color = World.lin(Color(0.45 * kk, 0.82 * kk, 1.0 * kk))   # (three.js's colour numbers are linear)
+	if ring and not gravity_broken: ring.rotation.y += dt * 0.35
+	if ring2 and not gravity_broken: ring2.rotation.y -= dt * 0.6
+	for d: Dictionary in dents:   # a fresh dent sparks a while
+		d.t = float(d.t) + dt
+		if float(d.t) < 5.0 and fx and randf() < dt * 6.0: fx.sparks((d.at as Vector3) + (d.n as Vector3) * 0.3 + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * float(d.r) * 0.4, 4, [1.0, 0.6, 0.3], 3.0)
 	if screens_mat: var sk := 0.85 + 0.15 * sin(time * 4.3); screens_mat.albedo_color = World.lin(Color(sk, sk, sk))
 	if key_obj != null and key_obj.visible: key_obj.rotation.y += dt * 1.2; Gfx.set_alpha(key_glow.material_override, 0.55 + 0.3 * sin(time * 4.0))
+
+## the gravity device wrecked: its column of light flickering down to a dull red, its rings come loose and tipping, smoke out of
+## its foot, the red lights round the walls turning; and the gravity, once the emergency one is on, coming back up softly
+func _wrecked(dt: float, time: float) -> void:
+	grav_t += dt
+	if not zero_g: grav = minf(1.0, grav + dt / GRAV_BACK)
+	var fl := 1.0 if grav_t > 2.0 else (0.5 + 0.5 * sin(grav_t * 47.0) * sin(grav_t * 13.0))
+	if core_mat: core_mat.albedo_color = World.lin(Color(0.18, 0.02, 0.01).lerp(Color(0.9, 0.3, 0.2), (1.0 - minf(1.0, grav_t / 2.0)) * fl) * (0.75 + 0.25 * sin(time * 3.0)))
+	var k := minf(1.0, grav_t / 3.0)
+	if ring: ring.rotation.x = lerpf(0.0, 0.32, k); ring.rotation.z = lerpf(0.0, -0.18, k); ring.rotation.y += dt * 0.35 * (1.0 - k)
+	if ring2: ring2.rotation.x = lerpf(0.0, -0.5, k); ring2.rotation.z = lerpf(0.0, 0.4, k); ring2.rotation.y -= dt * 0.6 * (1.0 - k)
+	var s := maxf(0.0, sin(time * 5.5))
+	if strobe_mat: strobe_mat.albedo_color = World.lin(Color(1.0, 0.12, 0.06) * (0.15 + 0.85 * s))
+	if roof_mat: roof_mat.set_shader_parameter("dark", 0.3 + 0.5 * s)
+	smoke_t -= dt
+	if smoke_t <= 0.0 and fx:
+		smoke_t = 0.25; fx.puff(Vector3(REACTOR.x + randf_range(-2, 2), REACTOR.base + 1.0 + randf() * 3.0, REACTOR.z + randf_range(-2, 2)), 1, 0.25, 1.2)
+		if randf() < 0.4: fx.sparks(Vector3(REACTOR.x, REACTOR.base + randf() * 12.0, REACTOR.z) + Vector3(randf_range(-1.6, 1.6), 0, randf_range(-1.6, 1.6)), 6, [1.0, 0.5, 0.25], 5.0)

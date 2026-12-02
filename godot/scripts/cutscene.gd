@@ -298,11 +298,15 @@ func _ship_outro(_dt: float, t: float) -> void:
 	if t >= C.dur: finish()
 
 ## a second and a half just inside a sealed door: the drone hangs in the middle doing what it does, turns to look at you at the end,
-## and its name stands big in the bottom right (yellow for the bee, green for the boss); the camera drifts a little way in
+## and its name stands big in the bottom right (yellow for the bee, green for the boss); the camera drifts a little way in. 4-3's
+## 응애 (1.39.0): longer, looking down into the pit at its giant robot as it turns to the door and rears up
 func start_boss_intro(D: Dictionary, e: Enemies.Foe, on_done: Callable) -> void:
 	var dm := Ship.door_mid(D) + Ship.door_in(D) * 2.0; var cam0 := Vector3(dm.x, 2.6, dm.y); var at := e.pos
-	C = {"kind": "boss", "t": 0.0, "dur": 1.5, "done": on_done, "D": D, "e": e, "cam0": cam0, "cam1": cam0.lerp(at, minf(0.4, 9.0 / maxf(1.0, cam0.distance_to(at)))), "base": at, "yaw0": e.yaw,
+	var mite := e.type == "mite"   # (4-3's 응애: its giant robot down in the pit rears up, its eyes flaring, for longer)
+	if mite: at = e.pos + Vector3(0, MiteArt.BODY_Y + 1.0, 0)
+	C = {"kind": "boss", "t": 0.0, "dur": 2.6 if mite else 1.5, "done": on_done, "D": D, "e": e, "cam0": cam0, "cam1": cam0.lerp(at, minf(0.4, 9.0 / maxf(1.0, cam0.distance_to(at)))), "base": at, "yaw0": e.yaw,
 		"bar": e.bar.visible}   # (its health bar is out of the picture while it is shown, and back as it was after, watched or skipped)
+	if mite: C.cam1 = cam0.lerp(at, 0.18) + Vector3(0, 1.5, 0); Snd.play("mite_roar")
 	heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
 	e.g.visible = true; e.bar.visible = false
 	if e.is_far: enemies.set_far(e, false)   # (it may still be drawn baked as far away)
@@ -313,6 +317,11 @@ func start_boss_intro(D: Dictionary, e: Enemies.Foe, on_done: Callable) -> void:
 
 func _boss_intro(dt: float, t: float) -> void:
 	var e: Enemies.Foe = C.e; var k := ease_(clampf(t / C.dur, 0, 1)); var b: Vector3 = C.base
+	if e.type == "mite":   # the robot turning to the door and rearing up, its six eyes flaring
+		enemies.robots._mite().intro(e, dt, t, cam.global_position); e.g.position = e.pos; e.g.rotation.y = e.yaw
+		var cpm: Vector3 = (C.cam0 as Vector3).lerp(C.cam1, k); _look_from(cpm, b + Vector3(0, sin(t * 1.4) * 0.3, 0))
+		if t >= C.dur: finish()
+		return
 	e.pos = Vector3(b.x + sin(t * 2.2) * 0.5, b.y + sin(t * 3.4) * 0.3, b.z + cos(t * 1.7) * 0.4)
 	var face := atan2(cam.global_position.x - e.pos.x, cam.global_position.z - e.pos.z); var dy: float = face - C.yaw0; dy = atan2(sin(dy), cos(dy))
 	e.yaw = C.yaw0 + dy * ease_(clampf((t - 0.5) / 0.8, 0, 1)); e.g.position = e.pos; e.g.rotation.y = e.yaw
