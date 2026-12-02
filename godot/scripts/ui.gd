@@ -9,9 +9,9 @@ const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵�
 	2: "불타는 오두막 마을 · 좀비 100마리 · 체력 없이 감염과 중독만 · 해독약 상자는 오두막 안에만", 7: "넓은 사파리 · 5분 뒤 동물 93마리가 가운데 감시탑으로 습격 · 탑 체력 10,000", 8: "우리를 하나씩 · 앞 우리 동물을 다 잡아야 원숭이 박사가 다음 우리를 엶 · 모든 우리 방탄유리",
 	9: "아이 방 전체가 싸움터 · 장난감 100개 · 플라스틱 군인, 액션 피규어, 태엽·RC 유닛, 조립 블록 피규어",
 	3: "우리 10개가 차례로 열리는 연구소 · 얼룩말·기린·코끼리를 타고 싸움 · 보스 고릴라는 방탄유리 우리에",
-	4: "우주선 에어록과 ┌자로 꺾인 복도 · CCTV 포탑, 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자·회복 물약 없음 · 로봇을 모두 처치하면 클리어",
-	14: "2층 운전실 · 여왕벌드론과 호위 드론 15대 (드론 A 10대가 여왕벌 둘레에서 떼 지어 지킴) · 창 돌진 · 수컷벌 소환 · 꿀 · 쓰러뜨리면 메인홀 열쇠와 함께 클리어",
-	15: "복도 동쪽 끝 메인홀 · 처음부터 뚫린 역피라미드 계단 · 3페이즈 보스 드론 B-3 · 레이저는 즉사 · 해치의 드론 떼 · 처치하면 보물상자",
+	4: "우주선 에어록과 ┌자로 꺾인 복도 · CCTV 포탑, 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자·회복 물약 없음 · 로봇을 모두 처치하면 클리어 · 복도 끝 문 너머가 운전실(4-2)",
+	14: "복도 끝 2층 운전실 · 여왕벌드론과 호위 드론 15대 (드론 A 10대가 여왕벌 둘레에서 떼 지어 지킴) · 창 돌진 · 수컷벌 소환 · 꿀 · 쓰러뜨리면 메인홀 열쇠와 함께 클리어, 운전실 왼쪽 문이 열려 메인홀 가는 길이 열림",
+	15: "운전실 왼쪽 문 너머 통로 끝 메인홀 · 처음부터 뚫린 역피라미드 계단 · 3페이즈 보스 드론 B-3 · 레이저는 즉사 · 해치의 드론 떼 · 처치하면 보물상자",
 	10: "엘프의 숲 · 엘프로 시작해 엘프·드워프·오크·악마를 교대하며 혼자 싸움 (체력은 종족마다 따로, 넷 다 쓰러지면 끝) · 엘프 60명과 대마법사 · 회복은 달샘 (악마는 불 흡수도) · 보스전 총·헬멧·제트팩 필요 없음",
 	11: "정사각형 평원 · 네 모서리의 엘프·드워프·오크·악마 건물 · 고른 종족의 건물은 아군을, 나머지 셋은 적을 소환 · 적 건물과 남은 적을 모두 쓰러뜨리면 클리어 · 보스전 총·헬멧·제트팩 필요 없음", 12: "오크의 땅 · 준비 중",
 	13: "악마의 땅 · 숲속 캠프에서 무너진 외성문, 용암 위 사슬 다리, 탑의 나선 계단을 지나 꼭대기 제단의 심연의 대군주 바알까지 · 회복 물약 상자 없음 · 보스전 총·헬멧·제트팩 필요 없음",
@@ -372,7 +372,7 @@ func refresh_menu() -> void:
 	var n_clear: int = Store.save.cleared.size()
 	strip_r.text = "가방 %s    클리어 %d / %d" % [Store.won(Store.save.money), n_clear, Store.playable().size()]
 	strip_l.text = "● 7번 야드 관제" + ("  ·  개발자 모드 켜짐" if Store.settings.dev else "") + ("  ·  " + account_badge() if Cloud.enabled() else "")
-	var cxb: Button = rail_btns[4]; var cx_ok := Codex.ready()   # the book opens with your first clear (always in developer mode)
+	var cxb: Button = rail_btns[4]; var cx_ok := Codex.ready()   # (the book is open from the start since 1.37.0: the owner's)
 	if cxb.disabled == cx_ok: cxb.disabled = not cx_ok; cxb.set_meta("label", "도감" if cx_ok else "도감 · 첫 클리어 후"); _layout_menu()
 	var set_label := "설정 · 계정" if Cloud.enabled() else "설정 · 저장"   # (the account is in with the settings and the save codes)
 	if str(rail_btns[5].get_meta("label")) != set_label: rail_btns[5].set_meta("label", set_label); _layout_menu()

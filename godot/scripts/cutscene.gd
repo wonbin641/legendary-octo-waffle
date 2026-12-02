@@ -3,9 +3,10 @@ extends Node3D
 ## The cutscenes (src/08d_cutscene.js). A helicopter brings you in: you sit in its open door over the drop point, slide down a rope and
 ## watch it pull away; after a clear it comes back, a rope ladder drops and you climb in. The lab has no helicopter: a look over the
 ## cages, the monkey slams his red button, every cage starts counting; leaving, the sealed door rolls up and you walk out. The ship:
-## in the airlock the inner door rolls up and you step out (it shuts behind you); 4-1 cleared, the bridge's door at the end of its
-## corridor slides open and the gold bee comes out to the doorway (1.27.0); 4-2 and 4-3 leave by the airlock, which shuts behind
-## you. At the ship's two sealed doors, a second and a half inside before the door locks behind you. Stage 6: 6-A and 6-B (alone) open with a look
+## in the airlock the inner door rolls up and you step out (it shuts behind you); 4-1 cleared, the control room's door at the end of
+## its corridor slides open and the queen bee comes out to the doorway (1.27.0); 4-2 cleared, the door in the control room's left
+## wall slides open on the passage to the main hall (1.37.0); 4-3 leaves by the airlock, which shuts behind you. At the ship's two
+## sealed doors, a second and a half inside before the door locks behind you. Stage 6: 6-A and 6-B (alone) open with a look
 ## over the place, and their lords show their names as they wake. Space, Esc, Enter, E, a click or a tap skips; skipped or not,
 ## it ends in the same state.
 
@@ -262,8 +263,8 @@ func _ship_intro(_dt: float, t: float) -> void:
 		_look_from(Vector3(lerpf(st.x + 0.5, st.x, k), lerpf(1.72, Player.EYE, k), lerpf(28.2, st.z, k)), Vector3(st.x, lerpf(2.1, Player.EYE, k), st.z - 20.0))
 		if t >= C.dur: finish()
 
-## 4-2 and 4-3: you start in the corridor a few steps from the door of your part: the view comes down the corridor behind you and
-## settles at your eyes, the door ahead with its sign
+## 4-2 and 4-3: you start a few steps from the door of your part (4-2 in the corridor, 4-3 in the passage from the control room):
+## the view comes down to you from behind and settles at your eyes, the door ahead with its sign
 func _start_door_intro(stage: int, on_done: Callable) -> void:
 	C = {"kind": "shipdoor", "t": 0.0, "dur": 3.8, "done": on_done, "beat": 0}
 	heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
@@ -278,7 +279,8 @@ func _door_intro(_dt: float, t: float) -> void:
 
 func _start_ship_outro(on_done: Callable) -> void:
 	if world.ship.part == "corr": _start_bee_door(on_done); return
-	var st: Dictionary = Ship.START   # (4-2 and 4-3: out through the airlock)
+	if world.ship.part == "bridge": _start_left_door(on_done); return
+	var st: Dictionary = Ship.START   # (4-3: out through the airlock)
 	C = {"kind": "shipout", "t": 0.0, "dur": 7.0, "done": on_done, "cam": Vector3(st.x + 1.5, 2.6, 15.2), "hiss": false, "faded": false}
 	heli.visible = false; fig.visible = true; fig.position = Vector3(st.x, 0, 18.5); fig.rotation = Vector3.ZERO
 	_show("탈출", "스테이지 %s 클리어 · 에어록으로 빠져나갑니다" % Store.STAGE_TAG[game.stage]); Snd.play("press")
@@ -298,7 +300,7 @@ func _ship_outro(_dt: float, t: float) -> void:
 ## a second and a half just inside a sealed door: the drone hangs in the middle doing what it does, turns to look at you at the end,
 ## and its name stands big in the bottom right (yellow for the bee, green for the boss); the camera drifts a little way in
 func start_boss_intro(D: Dictionary, e: Enemies.Foe, on_done: Callable) -> void:
-	var cz: float = (D.z0 + D.z1) / 2.0; var cam0 := Vector3(D.x + D.inward * 2.0, 2.6, cz); var at := e.pos
+	var dm := Ship.door_mid(D) + Ship.door_in(D) * 2.0; var cam0 := Vector3(dm.x, 2.6, dm.y); var at := e.pos
 	C = {"kind": "boss", "t": 0.0, "dur": 1.5, "done": on_done, "D": D, "e": e, "cam0": cam0, "cam1": cam0.lerp(at, minf(0.4, 9.0 / maxf(1.0, cam0.distance_to(at)))), "base": at, "yaw0": e.yaw,
 		"bar": e.bar.visible}   # (its health bar is out of the picture while it is shown, and back as it was after, watched or skipped)
 	heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
@@ -325,7 +327,7 @@ func _bee_beat(e: Enemies.Foe, dt: float, k: float) -> void:
 	e.k.spin = float(e.k.get("spin", 0.0)) + dt
 	if e.k.has("Q"): BeeArt.beat(e.k.Q.wings, float(e.k.spin), 46.0, 0.4); BeeArt.mood(e.k.Q, k > 0.6)
 
-## 4-1 cleared (the owner's wish, 1.27.0): from down the corridor, the bridge's door at its end slides open on the dark, and the gold
+## 4-1 cleared (the owner's wish, 1.27.0): from down the corridor, the control room's door at its end slides open, and the gold
 ## bee comes up out of it to the doorway, wings beating, turns its eyes on you as they light up; its name stands big in the bottom
 ## right (as at the sealed doors), the line under it says where you meet it; then black. It is only shown: put on board for the
 ## look, it neither moves of itself nor counts. Skipped, it ends the same: the door open, the bee in the doorway, black
@@ -360,6 +362,30 @@ func _bee_at(S: Dictionary, t: float, d: float, k: float, dt: float) -> void:
 	var look := atan2(cam.global_position.x - e.pos.x, cam.global_position.z - e.pos.z); var out := -PI / 2.0 * float(D.inward); var dy := look - out; dy = atan2(sin(dy), cos(dy))
 	e.yaw = out + dy * ease_(clampf((k - 0.55) / 0.45, 0, 1)); e.g.position = e.pos; e.g.rotation.y = e.yaw; e.g.rotation.z = sin(t * 2.6) * 0.06
 	_bee_beat(e, dt, ease_(clampf((t - 2.2) / 2.0, 0, 1)))
+
+## 4-2 cleared (the owner's wish, 1.37.0): from the control room, the door in its left wall by the one you came in at slides open on
+## the passage north, lit, the main hall's door at its end under its sign; the view draws up to the doorway; then black. Skipped, it
+## ends the same: the door open (and so it stays: 4-3 starts beyond it)
+const LEFT_DOOR_T := 7.0
+func _start_left_door(on_done: Callable) -> void:
+	var D: Dictionary = {}
+	for d: Dictionary in world.ship.doors:
+		if d.get("left", false): D = d
+	var m := Ship.door_mid(D); var out := -Ship.door_in(D)
+	C = {"kind": "leftdoor", "t": 0.0, "dur": LEFT_DOOR_T, "done": on_done, "D": D, "beat": 0, "faded": false, "far": Vector3(m.x, 2.4, m.y - 16.0),
+		"cam0": Vector3(m.x + 1.6, 2.5, m.y + out.y * 13.0), "cam1": Vector3(m.x + 0.3, 2.0, m.y + out.y * 5.5), "door": Vector3(m.x, 3.0, m.y)}
+	heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
+	_show("스테이지 %s 클리어" % Store.STAGE_TAG[game.stage], "운전실 왼쪽 문이 열립니다"); Snd.play("press")
+
+func _left_door(_dt: float, t: float) -> void:
+	var D: Dictionary = C.D
+	if C.beat == 0 and t > 0.6: C.beat = 1; Snd.play("clank", 1.0, C.door); Snd.play("swoosh", 1.0, C.door)
+	if C.beat == 1 and t > 3.0: C.beat = 2; _sub("메인홀로 가는 길이 열렸습니다 · 통로 끝 메인홀은 스테이지 4-3")
+	D.open = ease_(clampf((t - 0.7) / 1.9, 0, 1)); world.ship._slide(D)
+	var cp: Vector3 = (C.cam0 as Vector3).lerp(C.cam1, ease_(clampf((t - 1.4) / 4.4, 0, 1))); cp.y += sin(t * 9.0) * 0.008
+	_look_from(cp, (C.door as Vector3).lerp(C.far, ease_(clampf((t - 1.6) / 2.4, 0, 1))))
+	if t > C.dur - 1.2 and not C.faded: C.faded = true; fade_to = 1.0
+	if t >= C.dur: finish()
 
 # ---------------- stage 6's way in (6-A, and 6-B alone) and its lords waking ----------------
 ## a few shots over the place before the fight, each its own slow drift (from0 to from1, looking from at0 to at1), a cut between
@@ -443,6 +469,7 @@ func update(dt: float) -> void:
 		"shipdoor": _door_intro(dt, t)
 		"shipout": _ship_outro(dt, t)
 		"beedoor": _bee_door(dt, t)
+		"leftdoor": _left_door(dt, t)
 		"tour": _tour(dt, t)
 		"card": _card(dt, t)
 		"in": _heli_in(dt, t)
@@ -533,6 +560,10 @@ func finish() -> void:
 	if k == "in" or k == "lab" or k == "ship" or k == "shipdoor" or k == "tour": fade_to = 0.0
 	if k == "ship": world.ship.door_open = maxf(world.ship.door_open, 1.0); world.ship.closing = true   # the airlock shuts behind you
 	if k == "beedoor": _bee_at(keep, BEE_DOOR_T, 1.0, 1.0, 0.0); (keep.D as Dictionary).mode = "open"; fade_to = 1.0   # (skipped or not: the door open, the bee in it, black)
+	if k == "leftdoor":   # (skipped or not: the left door open for good, black)
+		var LD: Dictionary = keep.D; LD.open = 1.0; LD.mode = "open"; world.ship._slide(LD)
+		if LD.col != null: Phys.remove_collider(LD.col); LD.col = null
+		fade_to = 1.0
 	if k == "lab":
 		if not world.lab.pressed: world.lab.press(); Snd.play("siren")
 		world.lab.monkey_mode = "idle"

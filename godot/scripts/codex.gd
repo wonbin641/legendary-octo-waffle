@@ -3,8 +3,8 @@ extends RefCounted
 ## The two books (src/08g_codex.js): every gun's numbers (rate, damage, DPS and DPS with the reload, magazine, reload, range, speed,
 ## the parts fitted), and every enemy of the stages (health, speed, arms, damage, traits, skills, pay). Numbers are read from the
 ## tables the game runs on; the words are the browser game's, and for the stages it has not got (5, 6-1, 6-A, 6-B) this one's (6-A's
-## demons are the party's foes: they pay the whole party shards, not you money). An enemy's card opens once a stage it is in has been
-## cleared.
+## demons are the party's foes: they pay the whole party shards, not you money). The book and every card in it are open from the
+## start (1.37.0, the owner's: until then the book opened with your first clear, and an enemy's card once a stage it is in was cleared).
 
 const CHIPS := [["all", "전체"], ["1", "1"], ["1-1", "1-1"], ["1-2", "1-2"], ["2", "2"], ["3", "3"], ["3-1", "3-1"], ["3-2", "3-2"], ["4-1", "4-1"], ["4-2", "4-2"], ["4-3", "4-3"], ["5", "5"], ["6-1", "6-1"], ["6-A", "6-A"], ["6-B", "6-B"]]
 const INFO_GUN := "DPS는 탄창을 쏘는 동안의 초당 데미지, 재장전 포함은 탄창 하나를 쏘고 다시 넣기까지 평균입니다. 막대는 무기끼리 비교한 값입니다."
@@ -21,14 +21,9 @@ static func num(x) -> String:
 	if v == floorf(v) and absf(v) < 1e15: return str(int(v))
 	var s := "%.6f" % v; s = s.rstrip("0"); return s.rstrip(".")
 
-static func ready() -> bool: return Store.settings.dev or not (Store.save.cleared as Array).is_empty()
+static func ready() -> bool: return true   # (open from the start: the owner's, 1.37.0)
 
-static func seen(tags: Array) -> bool:
-	if Store.settings.dev: return true
-	for t in tags:
-		for k in Store.STAGE_TAG:
-			if Store.STAGE_TAG[k] == t and (Store.save.cleared as Array).has(k): return true
-	return false
+static func seen(_tags: Array) -> bool: return true   # (every card open from the start: the owner's, 1.37.0)
 
 ## 을/를 after a stage's tag
 static func eul(tag: String) -> String: return "을" if tag[tag.length() - 1] in ["1", "3", "6", "7", "8", "0"] else "를"

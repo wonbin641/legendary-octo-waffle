@@ -316,9 +316,8 @@ func _drone(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float
 ## place of its own in a shell round her (SWARM.r), going round her at its own pace and height, some one way and some the other;
 ## once they know of you the whole swarm leans to your side of her, between you and her. They keep clear of one another, never
 ## stray more than SWARM.far from her (racing after her when she charges), and shoot at you from beside her while you are within
-## SWARM.reach of her, pausing longer between bursts than a drone of their own
+## SWARM.reach of her, as often as a drone of their own (1.37.0, the owner's: until then their bursts came less than half as often)
 const SWARM := {"r": [2.8, 4.4], "lean": 1.6, "bias": 0.7, "far": 7.0, "gap": 1.5, "speed": 8.0, "rush": 18.0, "reach": 30.0}
-const GUARD_FIRE := 0.45
 func _swarm(e: Enemies.Foe, dt: float, dist: float, face_yaw: float, lo: float, ceil: float) -> void:
 	var k := e.k; var q: Enemies.Foe = game.mid; var S: Dictionary = k.swarm
 	S.a = float(S.a) + float(S.w) * dt
@@ -338,7 +337,7 @@ func _swarm(e: Enemies.Foe, dt: float, dist: float, face_yaw: float, lo: float, 
 	if dl > 0.02: e.pos = Phys.move_xz(e.pos, dv.x / dl * sp * dt, dv.z / dl * sp * dt, e.R, e.H, 0.0)[0]
 	e.pos.y += dv.y * (1.0 - exp(-dt * 3.0))
 	_turn(e, face_yaw if e.alert else q.yaw, 4.0, dt); e.g.rotation.x = 0.1; e.react -= dt
-	if e.alert and e.los and dist < e.T.range and you_far < float(SWARM.reach) and e.react <= 0.0: fire(e, dt * GUARD_FIRE, dist)
+	if e.alert and e.los and dist < e.T.range and you_far < float(SWARM.reach) and e.react <= 0.0: fire(e, dt, dist)
 
 # ---------------- spider mine: buried in the floor; you come within reach and it springs up, scuttles at you and goes off (100).
 # one bullet sets it off too ----------------

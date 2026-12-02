@@ -10,8 +10,8 @@ extends RefCounted
 ##      pours its honey into her mouth: half her health back over five seconds (a tenth a second), and fifteen seconds a third
 ##      quicker, a green aura round her while it lasts
 ## The drone bees (수컷벌 드론) are archers: they keep their distance above you, draw (you see the arrow on the string), loose,
-## reach over their shoulder for the next arrow from the quiver. Their arrows fly as arrows do (a little drop), and stick where
-## they hit.
+## reach over their shoulder for the next arrow from the quiver. Their arrows fly as arrows do (a little drop), aimed true (1.37.0),
+## and stick where they hit.
 
 ## the queen (1.32.0, the owner's: she was too strong): each of her ways takes longer from its start to its end, so there is
 ## time to see it coming and get out of its way, and she goes on to the next less often. wind: the charge's wind-up (was 0.75 s),
@@ -269,13 +269,12 @@ func drone(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 			if float(k.bow_t) <= 0.0: k.bow_m = "rest"; k.bow_t = randf_range(DRONE.rest[0], DRONE.rest[1])
 	_pose_drone(e)
 
-## an arrow off the string at you: led for how you move and lifted for its drop, a little off
-func _loose(e: Enemies.Foe, dist: float) -> void:
+## an arrow off the string at you: led for how you move and lifted for its drop, aimed true (1.37.0, the owner's: until then a
+## little off on purpose, so that from 15 m an arrow at you standing still hit about half the time)
+func _loose(e: Enemies.Foe, _dist: float) -> void:
 	var player := R.player; var from := _bow_at(e); var sp: float = ARROW.speed
 	var chest := Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z); var t := from.distance_to(chest) / sp
 	var aim := chest + Vector3(player.vel.x, 0.0, player.vel.z) * t * 0.8 + Vector3(0.0, 0.5 * float(ARROW.grav) * t * t, 0.0)
-	var off := 0.3 + dist * 0.03   # (a bow is no rifle: an arrow at you standing still from 15 m hits about half the time)
-	aim += Vector3(randf_range(-off, off), randf_range(-off * 0.6, off * 0.6), randf_range(-off, off))
 	shoot(from, (aim - from).normalized() * sp, float(ARROW.dmg) * e.dmg_mul)
 	Snd.play("elf_arrow", 1.0, from)
 

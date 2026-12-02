@@ -50,7 +50,7 @@ static var COLOR := {}
 var game: Game
 var cam: Camera3D
 var f_mono: Font; var f_bold: Font
-var stage := 1                 # the place's stage (Store.map_of: 4-2 and 4-3 are drawn as 4-1's ship)
+var stage := 1                 # the place's stage (Store.map_of: 4-1, 4-2 and 4-3 are drawn as the one ship)
 var part := ""                 # on the ship, the part played (Store.SHIP): what is on board, where you start
 var H := 68.0; var CX := 0.0; var CZ := 0.0
 
@@ -65,14 +65,14 @@ static func half_of(st: int) -> float:
 	if st == Store.ST_PLAIN: return BannerPlain.HALF
 	if st == Store.ST_ROAD: return DemonRoad.X1   # (folded in two as 6-1's: see _draw_road)
 	if st == Store.ST_ALTAR: return (Caldera.BAY_BACK + 1.5) if Realm.picked_altar() == "plain" else Caldera.RIM_R + 2.0   # (the summon battle: out to the niches' back walls)
-	return Lab.HALF + 2.0 if (st == 3 or st == 8) else (146.0 if st == 4 else (180.0 if st == 7 else (ToyRoom.HALF + 2.0 if st == Store.ST_TOY else 68.0)))
+	return Lab.HALF + 2.0 if (st == 3 or st == 8) else (float(Ship.MAP.h) if st == 4 else (180.0 if st == 7 else (ToyRoom.HALF + 2.0 if st == Store.ST_TOY else 68.0)))
 
 func setup(st: int) -> void:
 	part = Store.ship(st); st = Store.map_of(st)
-	stage = st; H = half_of(st); CX = 19.0 if st == 4 else 0.0; CZ = 0.0   # the ship runs east of 0
-	if part == "corr": H = Ship.MAP_41.h; CX = Ship.MAP_41.cx; CZ = Ship.MAP_41.cz   # (4-1: its ┌ corridor, a ship of its own)
+	stage = st; H = half_of(st); CX = 0.0; CZ = 0.0
+	if st == 4: CX = Ship.MAP.cx; CZ = Ship.MAP.cz   # (the ship, the same frame for its three parts: the airlock in the south, the main hall in the north)
 
-## where you start on the ship: 4-1 in the airlock, 4-2 and 4-3 in the corridor by their door
+## where you start on the ship: 4-1 in the airlock, 4-2 in the corridor by the control room's door, 4-3 in the passage by the hall's
 func _lz_letter(lab: bool) -> String: return "문" if lab else (("A" if part == "corr" else "S") if stage == 4 else "H")
 func _lz_tag(lab: bool) -> String: return "출입문" if lab else ((("에어록" if part == "corr" else "시작하는 곳")) if stage == 4 else "내리는 곳")
 ## the kinds of enemy this stage has: on the ship only those of the part played
@@ -84,6 +84,11 @@ func _kinds() -> Array:
 	return ks.filter(func(k): return k[0] != "mbee")
 
 func title() -> String: return THEME[stage].label
+
+## the ship's: where each part starts, its rooms' names on the map (each at [x, z], the part's own picked out), its doors' marks
+const SHIP_LZ := {"corr": "에어록 · 시작하는 곳", "bridge": "시작하는 곳 · 운전실 문 앞 복도", "hall": "시작하는 곳 · 메인홀 문 앞 통로"}
+const SHIP_ROOMS := [["복도", 10.0, -65.0, "corr"], ["운전실", 73.5, -51.0, "bridge"], ["통로", 52.0, -92.5, "hall"], ["메인홀", 66.5, -103.6, "hall"]]
+const DOOR_SHUT := Color("ff8a3a"); const DOOR_OPEN := Color(94 / 255.0, 214 / 255.0, 176 / 255.0, 0.55)
 
 static func enemy_color(e: Enemies.Foe) -> Color:
 	var C := _colors()
@@ -165,6 +170,14 @@ func draw(ci, size: Vector2) -> void:
 		if toy: col = T.wall if b.maxy > 12.0 else col
 		elif b.maxy >= 10.0 and (bw > 40.0 or bd > 40.0): col = T.wall   # the perimeter
 		ci.draw_rect(Rect2(X.call(b.minx), Z.call(b.minz), maxf(1.5 * kb, bw * k), maxf(1.5 * kb, bd * k)), Color(col))
+	if live and stage == 4 and w.ship != null:   # the ship's doors (a bar across a shut one, a faint one across an open one) and its rooms' names
+		for D: Dictionary in w.ship.doors:
+			var dm := Ship.door_mid(D); var dh := Ship.door_half(D); var across := Vector2(0, 1) if str(D.get("ax", "x")) == "x" else Vector2(1, 0)
+			var shut: bool = float(D.open) < 0.5
+			ci.draw_line(Vector2(X.call(dm.x - across.x * dh), Z.call(dm.y - across.y * dh)), Vector2(X.call(dm.x + across.x * dh), Z.call(dm.y + across.y * dh)), DOOR_SHUT if shut else DOOR_OPEN, (3.2 if shut else 1.6) * u)
+		for nm: Array in SHIP_ROOMS:
+			var mine: bool = str(nm[3]) == part and (part != "hall" or str(nm[0]) == "메인홀")
+			_text(ci, f_bold, str(nm[0]), X.call(float(nm[1])), Z.call(float(nm[2])), roundi((13.0 if mine else 11.0) * u), SODIUM if mine else Color(143 / 255.0, 163 / 255.0, 192 / 255.0, 0.9), "right" if str(nm[0]) == "통로" else "center", 3.5 * u, Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.9))
 	if toy:   # the furniture's names (ToyRoom.NAMES), under everything that moves
 		for nm: Array in ToyRoom.NAMES: _text(ci, f_bold, str(nm[0]), X.call(float(nm[1])), Z.call(float(nm[2])), roundi(19.0 * u), INKC, "center", 4.5 * u, Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.9))
 	if live and stage == 2 and w.village != null:
@@ -635,7 +648,7 @@ func _draw_caldera(ci, r: Rect2) -> void:
 func legend(live: bool) -> Array:
 	var lab := stage == 3 or stage == 8; var out := []
 	out.push_back(["me", "나 · 바라보는 방향", ME, ""])
-	var lz := "출입문 · 시작하는 곳" if lab else (("에어록 · 시작하는 곳" if part == "corr" else "시작하는 곳 · 문 앞 복도") if stage == 4 else ("헬기에서 내리는 곳 · 오른쪽 아래 구석" if stage == Store.ST_ARMED else ("내리는 곳" if stage == Store.ST_TOY else "헬기에서 내리는 곳")))
+	var lz := "출입문 · 시작하는 곳" if lab else (str(SHIP_LZ.get(part, "")) if stage == 4 else ("헬기에서 내리는 곳 · 오른쪽 아래 구석" if stage == Store.ST_ARMED else ("내리는 곳" if stage == Store.ST_TOY else "헬기에서 내리는 곳")))
 	if stage == Store.ST_ELF: lz = "시작하는 곳 · 서쪽 끝 (위 줄 왼쪽에서 아래 줄 오른쪽으로)"
 	if stage == Store.ST_ALTAR and game != null and game.rm != null:   # 6-B's team battles: the two sides, the match's marks, what the place does
 		out.push_back(["en", "우리 편", Color("5f9cff"), ""]); out.push_back(["en", "적", Color("ff5260"), ""])
@@ -683,6 +696,7 @@ func legend(live: bool) -> Array:
 		out.push_back(["cr", "나무 위 발판과 다리", Color(0.62, 0.42, 0.25), ""])
 	elif part == "corr": out.push_back(["cr", "바리케이드 · 뒤에 스파이더 마인이 숨어 있음", Color(str(THEME[4].block)), ""])   # (4-1: no crates)
 	else: out.push_back(["cr", "나무 상자", Color("a7804e"), ""])
+	if stage == 4: out.push_back(["dr", "닫힌 문", DOOR_SHUT, ""]); out.push_back(["dr", "열린 문", DOOR_OPEN, ""])
 	if lab: out.push_back(["cg", "우리 · 번호와 열리는 시간", Color("c9d2da"), ""])
 	if live: out.push_back(["al", "흰 테두리 · 나를 쫓는 중", Color.WHITE, ""])
 	return out
@@ -700,4 +714,5 @@ func legend_icon(ci, item: Array) -> void:
 		"bo": ci.draw_circle(c, 6.5, col); ci.draw_arc(c, 5.5, 0, TAU, 24, Color.WHITE, 2.0)
 		"cr": ci.draw_rect(Rect2(4, 4, 10, 10), col)
 		"cg": ci.draw_rect(Rect2(4, 4, 11, 11), col, false, 2.0)
+		"dr": ci.draw_line(Vector2(2, 9), Vector2(16, 9), col, 3.5)
 		"tw": ci.draw_rect(Rect2(2.5, 2.5, 13, 13), col); ci.draw_rect(Rect2(3.5, 3.5, 11, 11), Color("f2e6c8"), false, 2.0)

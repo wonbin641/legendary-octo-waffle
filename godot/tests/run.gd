@@ -8,10 +8,11 @@ var fails := 0
 class MapRec:
 	var circles: Array = []
 	var texts: Array = []
+	var lines: Array = []
 	func draw_rect(_r: Rect2, _c: Color, _f := true, _w := -1.0, _aa := false) -> void: pass
 	func draw_circle(p: Vector2, r: float, c: Color, _f := true, _w := -1.0, _aa := false) -> void: circles.push_back([p, r, c])
 	func draw_arc(_c: Vector2, _r: float, _a0: float, _a1: float, _n: int, _col: Color, _w := -1.0, _aa := false) -> void: pass
-	func draw_line(_a: Vector2, _b: Vector2, _c: Color, _w := -1.0, _aa := false) -> void: pass
+	func draw_line(a: Vector2, b: Vector2, c: Color, w := -1.0, _aa := false) -> void: lines.push_back([a, b, c, w])
 	func draw_dashed_line(_a: Vector2, _b: Vector2, _c: Color, _w := -1.0, _d := 2.0, _al := true, _aa := false) -> void: pass
 	func draw_polyline(_p: PackedVector2Array, _c: Color, _w := -1.0, _aa := false) -> void: pass
 	func draw_polygon(_p: PackedVector2Array, _c: PackedColorArray, _uv := PackedVector2Array(), _t = null) -> void: pass
@@ -544,8 +545,8 @@ func _ready() -> void:
 	check("an elephant killed leaves its ivory, one to sell at the shop (100,000원); none on a replay", iv_el.size() > 0 and iv1 == 1 and int(Store.save.items.ivory) == 1, [iv_el.size(), iv1, Store.save.items.ivory])
 	Store.save.cleared = iv_cl; Store.save.items.ivory = 0; Store.ivory_lock = null
 	# ---------------- stages 1-1 and 1-2 ----------------
-	# (stage 4's ship as the browser game lays it out is 4-2's and 4-3's: 4-1 has a ship of its own since 1.27.0, checked further on)
-	for stn in [6, 5, 2, 3, 7, 14, 8]:
+	# (stage 4's ship is the owner's own since 1.37.0, the browser game's bridge and 5.16 hall turned to their doors: checked further on)
+	for stn in [6, 5, 2, 3, 7, 8]:
 		var R9: Dictionary = ref.stages[str(Store.map_of(stn))]; Store.save = Store.save0(); gm.begin(stn)
 		var cb := 0
 		for i in mini(60, Phys.colliders.size()):
@@ -560,34 +561,9 @@ func _ready() -> void:
 			if Phys.nav_blocked[i] != 0: nb += 1; nh = (nh * 31 + i) % 1000000007
 		for b9 in ghb9: Phys.remove_collider(b9)
 		if not ghb9.is_empty(): Phys.build_nav()
-		if stn == 14:   # (the ship's main hall is the browser game's 5.16 hall since 1.28.0: the ship west of it as its 5.20 ship lays it out)
-			var hx9: float = Ship.ROOMS[2][0] - 1.0
-			var h_ref: Array = (R9.first as Array).filter(func(q): return float(q[0]) < hx9); var h_now: Array = Phys.colliders.filter(func(b): return b.minx < hx9)
-			var h_cb := 0; var h_br := 0; var h_hash := 0; var h_nb := 0; var h_nh := 0; var BR9: Dictionary = Ship.BRIDGE
-			for i in h_ref.size():
-				var b9 = h_now[i]; var q9: Array = h_ref[i]
-				if absf(b9.minx - q9[0]) > 2e-6 or absf(b9.minz - q9[1]) > 2e-6 or absf(b9.maxy - q9[2]) > 2e-6:
-					# (the bridge's gallery, railings and steps: turned round since 1.31.0, in the bridge as before)
-					if b9.minx >= BR9.x0 and b9.maxx <= BR9.x1 and b9.minz >= BR9.z0 and b9.maxz <= BR9.z1 and float(q9[0]) >= BR9.x0 and float(q9[0]) <= BR9.x1: h_br += 1
-					else: h_cb += 1
-			for b9 in h_now:
-				for v9: float in [b9.minx, b9.miny, b9.minz, b9.maxx, b9.maxy, b9.maxz]: h_hash = (h_hash * 31 + roundi(v9 * 1000.0) + 1000003) % 1000000007
-			for i in Phys.nav_blocked.size():
-				if Phys.nav_blocked[i] != 0 and (i % Phys.nav_n + 0.5) * Phys.nav_cs - Phys.nav_off < hx9: h_nb += 1; h_nh = (h_nh * 31 + i) % 1000000007
-			# (the 114 colliders and the grid west of the hall counted from this port's ship before 1.28.0, when all of it was the browser game's to the collider and the cell.
-			# Since 1.31.0 the bridge's stairs rise the way you come in, the owner's: of the browser game's first 52 its 15 there (the gallery's three decks,
-			# its three railings, the first nine steps) lie turned round, and the four crates on the stairs, each with the block under it, make 122; counted again then.
-			# Since 1.32.0 three crates more up on the gallery (the owner's): 125, the walking grid on the floor as it was)
-			check("stage 4-2: the ship west of the main hall is laid out as in the browser game: its colliders in their order, the walking grid (the hall is the browser game's 5.16 one since 1.28.0, the bridge's stairs turned round since 1.31.0)",
-				h_cb == 0 and h_br == 15 and h_ref.size() == 52 and h_now.size() == 125 and h_hash == 389732133 and h_nb == 75879 and h_nh == 114930933 and w.crates.size() == R9.crates.size() + 7, [h_cb, h_br, h_ref.size(), h_now.size(), h_hash, h_nb, h_nh])
-		else: check("stage %s: the docks are laid out as in the browser game" % Store.STAGE_TAG[stn], ncol9 == int(R9.colliders) and cb == 0 and nb == int(R9.navBlocked) and nh == int(R9.navHash) and w.crates.size() + gh9.size() == R9.crates.size(), "%d colliders" % ncol9)
+		check("stage %s: the docks are laid out as in the browser game" % Store.STAGE_TAG[stn], ncol9 == int(R9.colliders) and cb == 0 and nb == int(R9.navBlocked) and nh == int(R9.navHash) and w.crates.size() + gh9.size() == R9.crates.size(), "%d colliders" % ncol9)
 		# (stages 3, 3-1 and 3-2: the lions are fewer and bigger, the owner's rule: the lab keeps six of its twelve in a checkerboard, the savanna every other of its fourteen)
 		var E9: Array = R9.enemies
-		# (stage 4: on the browser game's ship 4-2 has its gold bee, 4-3 its boss with the hall's patrols and mines (checked below). The
-		# browser game puts them on board in this order: the boss, the bee, six and twelve cameras, twelve corridor patrols, eight in
-		# the hall, twenty-four drones, sixteen corridor mines, twenty in the hall; the corridor's are 4-1's own now, on its own ship)
-		var SHIP9 := {14: [1], 15: [0] + range(32, 40) + range(80, 100)}
-		if stn == 14: E9 = (SHIP9[14] as Array).map(func(k): return R9.enemies[k])
 		if stn == 3 or stn == 7 or stn == 8:
 			var lion0: int = 73 if stn == 7 else 75; var keep9: Array = [0, 2, 4, 6, 8, 10, 12] if stn == 7 else [0, 2, 5, 7, 8, 10]; E9 = []
 			for i in R9.enemies.size():
@@ -603,76 +579,20 @@ func _ready() -> void:
 		for i in mini(en.list.size(), E9.size()):
 			var e9 = en.list[i]; var q9: Array = E9[i]
 			var moved9: bool = (stn == 3 or stn == 8) and (absf(e9.pos.x - q9[0]) > 11.0 or absf(e9.pos.z - q9[1]) > 11.0)   # the lab's animals had paced about their cages by the time they were written down
-			var still9: bool = stn != 3 and stn != 8 and (Store.map_of(stn) != 4 or e9.type in ["cctv", "mine", "gdrone", "bdrone"])   # the ship's patrols and drones had moved off by the time they were written down
-			if (still9 and (absf(e9.pos.x - q9[0]) > 1e-4 or absf(e9.pos.z - q9[1]) > 1e-4)) or moved9 or e9.type != q9[7] or (absf(e9.pos.y - q9[2]) > 1e-3 and (Store.map_of(stn) != 4 or e9.type == "mine")) or e9.kit != q9[3] or (1 if e9.boss else 0) != int(q9[4]) or e9.max_hp != q9[5] or (1 if e9.helmet else 0) != int(q9[6]):
+			var still9: bool = stn != 3 and stn != 8
+			if (still9 and (absf(e9.pos.x - q9[0]) > 1e-4 or absf(e9.pos.z - q9[1]) > 1e-4)) or moved9 or e9.type != q9[7] or absf(e9.pos.y - q9[2]) > 1e-3 or e9.kit != q9[3] or (1 if e9.boss else 0) != int(q9[4]) or e9.max_hp != q9[5] or (1 if e9.helmet else 0) != int(q9[6]):
 				eb += 1
 				if efirst == "": efirst = "#%d %s %s vs %s" % [i, str(e9.pos), e9.kit, str(q9)]
-		var esc9: int = 15 if stn == 14 else 0   # (the owner's, 1.29.0 and 1.31.0: 4-2's queen bee comes with her escort, ten drones and five drone bees, put on board after her)
-		check("stage %s: all %d stand where the browser game puts them, with the same weapons" % [Store.STAGE_TAG[stn], E9.size()], en.list.size() == E9.size() + esc9 and eb == 0 and gm.goal == int(R9.goal) - (R9.enemies.size() - E9.size()) + esc9, efirst)
-		if stn == 14:   # 4-2 and 4-3: theirs, as the browser game's ship has them (the hall's in the places of its 5.16 hall, below)
-			var part_bad := []
-			for st9: int in [14, 15]:
-				gm.begin(st9); var ids9: Array = SHIP9[st9]
-				if en.list.size() != ids9.size() + (15 if st9 == 14 else 0): part_bad.push_back("%d: %d robots" % [st9, en.list.size()]); continue
-				for k9 in ids9.size():
-					var e9 = en.list[k9]; var q9: Array = R9.enemies[ids9[k9]]
-					var still9: bool = e9.type == "gdrone"
-					if (still9 and (absf(e9.pos.x - q9[0]) > 1e-4 or absf(e9.pos.z - q9[1]) > 1e-4)) or e9.type != q9[7] or e9.max_hp != q9[5] or (1 if e9.boss else 0) != int(q9[4]):
-						part_bad.push_back("%d #%d %s vs %s" % [st9, k9, str(e9.pos), str(q9)]); break
-			check("stage 4-2 and 4-3: the queen bee where the browser game's ship has its gold bee (her escort after her); the boss, the hall's eight patrols and twenty mines in the browser game's order, as strong", part_bad.is_empty(), part_bad)
-			# the hall's own since 1.28.0, as the browser game's 5.16 hall had them
-			gm.begin(15); var hp_bad := []; var hp_floors := {}; var hp_at: Array[Vector2] = []
-			if en.list[0].type != "bdrone" or en.list[0].pos.distance_to(Vector3(96.0, 9.5, -7.5)) > 1e-4: hp_bad.push_back("boss %s" % str(en.list[0].pos))
-			for k9 in 8:
-				var e9 = en.list[1 + k9]; var bt9: Array = Ship.HALL_BEATS[k9]
-				if e9.type != "patrol" or Vector3(e9.pos.x - bt9[0], e9.pos.y - bt9[4], e9.pos.z - bt9[1]).length() > 1e-4 or absf(Phys.ground_at(e9.pos.x, e9.pos.y + 0.5, e9.pos.z, 0.3) - bt9[4]) > 1e-4 or e9.k.wp != [Vector2(bt9[0], bt9[1]), Vector2(bt9[2], bt9[3])]:
-					hp_bad.push_back("patrol %d %s" % [k9, str(e9.pos)])
-			for k9 in range(9, 29):
-				var e9 = en.list[k9]; var fy9: float = e9.k.baseY; hp_floors[fy9] = true
-				var flat9 := true
-				for o9 in [[0.8, 0.0], [-0.8, 0.0], [0.0, 0.8], [0.0, -0.8], [0.0, 0.0]]: flat9 = flat9 and Phys.ground_at(e9.pos.x + o9[0], 1.0, e9.pos.z + o9[1], 0.05) == fy9
-				var near9: bool = hp_at.any(func(m: Vector2) -> bool: return m.distance_to(Vector2(e9.pos.x, e9.pos.z)) < 3.0) or Ship.HATCHES.any(func(hq: Array) -> bool: return Vector2(hq[0], hq[1]).distance_to(Vector2(e9.pos.x, e9.pos.z)) < 2.2)
-				if e9.type != "mine" or e9.bs != "hidden" or not flat9 or near9 or absf(e9.pos.y - (fy9 - 0.16)) > 1e-4 or Ship.room_at(e9.pos.x, e9.pos.z) != Ship.ROOMS[2] or (absf(e9.pos.x - Ship.REACTOR.x) < Ship.REACTOR.dais + 0.8 and absf(e9.pos.z - Ship.REACTOR.z) < Ship.REACTOR.dais + 0.8):
-					hp_bad.push_back("mine %d %s" % [k9, str(e9.pos)])
-				hp_at.push_back(Vector2(e9.pos.x, e9.pos.z))
-			check("stage 4-3: the boss waits over the west of the hall (96, 9.5 m up, -7.5) as in the browser game's 5.16 hall, its eight patrols walk the 5.16 beats (three round the walkway, three on the first landing 3 m down, one on the second, one at the bottom of the pit), and its twenty mines lie buried on flat floor at every depth (walkway, landings, bottom), a few metres apart, clear of the hatches and the reactor's dais",
-				hp_bad.is_empty() and hp_floors.keys().all(func(f): return f in [0.0, -3.0, -6.0, -9.0, -12.0]) and hp_floors.size() >= 4, [hp_bad, hp_floors.keys()])
-			gm.begin(14)
+		check("stage %s: all %d stand where the browser game puts them, with the same weapons" % [Store.STAGE_TAG[stn], E9.size()], en.list.size() == E9.size() and eb == 0 and gm.goal == int(R9.goal) - (R9.enemies.size() - E9.size()), efirst)
 		var cb9 := 0
 		for i in mini(w.crates.size(), R9.crates.size()):
 			if absf(w.crates[i].x - R9.crates[i][0]) > 1e-4 or absf(w.crates[i].z - R9.crates[i][1]) > 1e-4: cb9 += 1
 		for j in gh9.size():   # (stage 2: where the ones out in the village would be)
 			var gq9: Array = R9.crates[w.crates.size() + j]
 			if absf(gh9[j].x - gq9[0]) > 1e-4 or absf(gh9[j].y - gq9[1]) > 1e-4: cb9 += 1
-		if stn == 14:   # (the main hall's are its own since 1.28.0: on the walkway round its pit)
-			var hc_ref: Array = (R9.crates as Array).filter(func(q): return float(q[0]) < Ship.ROOMS[2][0]); var hc_now: Array = w.crates.filter(func(c): return float(c.x) < Ship.ROOMS[2][0])
-			# (since 1.31.0 the bridge's stairs are turned round: the one crate the browser game put where its west gallery now runs over is drawn again, on the
-			# bridge's floor, and four more lie on the stairs; the rest are where they were)
-			var hc_same := func(hc_c, hc_q) -> bool: return absf(float(hc_c.x) - float(hc_q[0])) < 1e-4 and absf(float(hc_c.z) - float(hc_q[1])) < 1e-4
-			var hc_gone: Array = hc_ref.filter(func(hc_q1): return not hc_now.any(func(hc_c1): return hc_same.call(hc_c1, hc_q1)))
-			var hc_new: Array = hc_now.filter(func(hc_c2): return not hc_ref.any(func(hc_q2): return hc_same.call(hc_c2, hc_q2)))
-			var BRc: Dictionary = Ship.BRIDGE
-			var hc_floor: Array = hc_new.filter(func(hc_c3): return float(hc_c3.y) < 0.01); var hc_stairs: Array = hc_new.filter(func(hc_c4): return float(hc_c4.y) > 0.1 and float(hc_c4.y) < BRc.gy - 0.1)
-			var hc_up: Array = hc_new.filter(func(hc_c5): return absf(float(hc_c5.y) - BRc.gy) < 0.01)   # (the gallery's three, since 1.32.0)
-			var hc_bad := 0 if hc_gone.size() == 1 and float(hc_gone[0][0]) >= BRc.x0 and float(hc_gone[0][0]) <= BRc.westX + 1.2 else 100
-			if hc_floor.size() != 1 or hc_stairs.size() != 4 or hc_up.size() != 3: hc_bad += 10
-			for hc_f in hc_floor:
-				var hc_under: bool = hc_f.x <= BRc.stairLo + 1.0 and (hc_f.z <= BRc.z0 + 6.2 or hc_f.z >= BRc.z1 - 6.2 or hc_f.x <= BRc.westX + 1.2)
-				if Ship.room_at(hc_f.x, hc_f.z).is_empty() or str(Ship.room_at(hc_f.x, hc_f.z)[5]) != "bridge" or hc_under: hc_bad += 1
-			var hc_hall: Array = w.crates.filter(func(c): return float(c.x) >= Ship.ROOMS[2][0]); var hc_dz: float = (Ship.DOORS[1].z0 + Ship.DOORS[1].z1) / 2.0
-			var hc_ok: bool = hc_hall.size() == Ship.HALL_CRATES
-			for hc9 in hc_hall:
-				var hcp := Vector2(hc9.x, hc9.z)
-				hc_ok = hc_ok and not Ship.in_pit(hc9.x, hc9.z, 1.4) and Ship.room_at(hc9.x, hc9.z) == Ship.ROOMS[2] and hcp.distance_to(Vector2(Ship.DOORS[1].x, hc_dz)) >= 8.0
-				for hb9 in Ship.HALL_BEATS: hc_ok = hc_ok and Geometry2D.get_closest_point_to_segment(hcp, Vector2(hb9[0], hb9[1]), Vector2(hb9[2], hb9[3])).distance_to(hcp) >= 1.8
-			check("stage 4-2: every crate along the corridor and in the bridge is where the browser game has it (seventeen) but the one its west gallery now runs over, drawn again on the bridge's floor; four more on the stairs and three up on the gallery (1.32.0); and the main hall's seven lie on its walkway, clear of the pit's rim, its door and the patrols' beats",
-				hc_bad == 0 and hc_ref.size() == 17 and hc_now.size() == 24 and hc_ok, [hc_bad, hc_gone, hc_new.map(func(c): return Vector3(c.x, c.y, c.z)), hc_hall.map(func(c): return Vector2(c.x, c.z))])
-		else: check("stage %s: every crate is where the browser game has it" % Store.STAGE_TAG[stn], cb9 == 0, cb9)
+		check("stage %s: every crate is where the browser game has it" % Store.STAGE_TAG[stn], cb9 == 0, cb9)
 		if stn == 5:   # 1-2 puts you down in the bottom right corner of the map (the owner's choice); the enemies are as there
 			check("stage 1-2: you start in the corner at the bottom right of the map, not at the browser game's south edge", w.start.x > 54.0 and w.start.z > 54.0 and Vector2(R9.start[0], R9.start[1]).distance_to(Vector2(w.start.x, w.start.z)) > 40.0, w.start)
-		elif stn == 14:   # 4-2 starts by the bridge's door; the airlock the browser game starts you in is 4-1's start, the same airlock
-			check("stage 4-2: you start in the corridor by the bridge's door; the browser game's start, in the airlock, is 4-1's",
-				absf(w.start.x - float(Ship.STARTS.bridge.x)) < 1e-4 and absf(w.start.z - float(Ship.STARTS.bridge.z)) < 1e-4 and absf(Ship.START.x - R9.start[0]) < 1e-4 and absf(Ship.START.z - R9.start[1]) < 1e-4 and absf(Ship.START.yaw - R9.start[2]) < 1e-4, w.start)
 		else: check("stage %s: you start where the browser game starts you" % Store.STAGE_TAG[stn], absf(w.start.x - R9.start[0]) < 1e-4 and absf(w.start.z - R9.start[1]) < 1e-4 and absf(w.start.yaw - R9.start[2]) < 1e-4, w.start)
 	# ---------------- stage 2: the burning village ----------------
 	gm.begin(2); var s2_V2: Dictionary = ref.stages["2"]
@@ -982,20 +902,64 @@ func _ready() -> void:
 	check("stage 3-1: with you on the tower a buffalo rams the tower: 20 a blow", sf.hp == 9980.0, sf.hp)
 	var col7: int = Phys.colliders.size(); sf.hurt(9990.0, Vector3.ZERO)
 	check("stage 3-1: at zero the tower comes down and you fall with it", not sf.standing and Phys.colliders.size() == col7 - 16 and pl.stun_t >= 1.0 and not sf.holds())
-	# ---------------- stage 4: the spaceship, in three parts (4-1 its ┌ corridor, a ship of its own since 1.27.0; 4-2 the bridge, 4-3 the hall) ----------------
+	# ---------------- stage 4: the spaceship, one ship in three parts (1.37.0, the owner's): 4-1 its ┌ corridor, 4-2 the control room at its end, 4-3 the main hall beyond the control room's left door ----------------
 	gm.begin(4); var s4_sh: Ship = w.ship; var s4_rb: Robots = en.robots; pl.invuln = 0.0
 	var s4_kinds := {}
 	for e in en.list: s4_kinds[e.type] = int(s4_kinds.get(e.type, 0)) + 1
 	check("4-1: from the airlock, the corridor's robots alone (18 cameras, 12 patrols, 24 drones, 16 buried mines), no bee and no boss",
 		s4_sh.part == "corr" and s4_kinds == {"cctv": 18, "patrol": 12, "droneA": 24, "mine": 16} and gm.goal == 70 and gm.boss == null and gm.mid == null
-		and Vector2(pl.pos.x - Ship.START.x, pl.pos.z - Ship.START.z).length() < 0.01 and s4_sh.key_obj == null, s4_kinds)
-	# the owner's 4-1 (1.27.0): just a corridor bent like a ㄱ turned over to the right (┌), no crates and so no health potions
-	var s4_V: Array = Ship.ROOMS_41[0]; var s4_E: Array = Ship.ROOMS_41[1]
-	var s4_legs: bool = Ship.rooms == Ship.ROOMS_41 and s4_V[3] - s4_V[1] >= 90.0 and s4_E[2] - s4_E[0] >= 90.0 and is_equal_approx(s4_E[0], s4_V[2]) and is_equal_approx(s4_E[1], s4_V[1])
-	var s4_walk := [Ship.room_at(Ship.START.x, 10.0), Ship.room_at(Ship.START.x, -65.0), Ship.room_at(20.0, -65.0)]
-	var s4_off := [Ship.room_at(-41.75, -80.0), Ship.room_at(0.0, -7.5), Ship.room_at(20.0, -40.0), Ship.room_at(-30.0, 10.0), Ship.room_at(-55.0, -65.0)]
-	check("4-1: the corridor is a ┌: from the airlock straight north up its west leg (95 m), at its top right along its east leg (95 m); nothing else on board (no passage, bridge or hall)",
-		s4_legs and s4_walk.all(func(r): return not r.is_empty()) and s4_off.all(func(r): return r.is_empty()) and s4_walk[1] == s4_V and s4_walk[2] == s4_E, [s4_legs, s4_walk.map(func(r): return r.size()), s4_off.map(func(r): return r.size())])
+		and Vector2(pl.pos.x - Ship.START.x, pl.pos.z - Ship.START.z).length() < 0.01 and not s4_sh.key_obj.visible, s4_kinds)
+	# the owner's 4-1 (1.27.0): a corridor bent like a ㄱ turned over to the right (┌), no crates and so no health potions; at its end
+	# the control room's door, behind it the control room, in its left wall the door onto a passage north to the main hall (1.37.0)
+	var s4_V: Array = Ship.ROOMS[Ship.LEG_W]; var s4_E: Array = Ship.ROOMS[Ship.LEG_E]; var s4_BRm: Array = Ship.ROOMS[0]; var s4_P: Array = Ship.ROOMS[Ship.PASS]; var s4_H: Array = Ship.ROOMS[2]
+	var s4_legs: bool = s4_V[3] - s4_V[1] >= 90.0 and s4_E[2] - s4_E[0] >= 90.0 and is_equal_approx(s4_E[0], s4_V[2]) and is_equal_approx(s4_E[1], s4_V[1])
+	var s4_walk := [Ship.room_at(Ship.START.x, 10.0), Ship.room_at(Ship.START.x, -65.0), Ship.room_at(20.0, -65.0), Ship.room_at(75.0, -65.0), Ship.room_at(61.0, -92.0), Ship.room_at(66.5, -146.5)]
+	var s4_off := [Ship.room_at(-41.75, -80.0), Ship.room_at(0.0, -7.5), Ship.room_at(20.0, -40.0), Ship.room_at(-30.0, 10.0), Ship.room_at(-55.0, -65.0), Ship.room_at(70.0, -92.0), Ship.room_at(100.0, -40.0)]
+	var s4_join: bool = is_equal_approx(s4_BRm[0], s4_E[2]) and s4_BRm[1] < s4_E[1] and s4_BRm[3] > s4_E[3] and is_equal_approx(s4_P[3], s4_BRm[1]) and is_equal_approx(s4_P[1], s4_H[3]) and s4_P[0] > s4_BRm[0] and s4_P[2] < s4_BRm[0] + 6.0
+	check("stage 4 is one ship: from the airlock straight north up the corridor's west leg (95 m), right along its east leg (95 m) to the control room behind the door at its end; by that door, in the control room's left (north) wall, a door onto a passage north to the main hall",
+		s4_legs and s4_join and s4_walk.all(func(r): return not r.is_empty()) and s4_off.all(func(r): return r.is_empty()) and s4_walk[1] == s4_V and s4_walk[2] == s4_E
+		and s4_walk[3] == s4_BRm and s4_walk[4] == s4_P and s4_walk[5] == s4_H and s4_sh.doors.size() == 3 and s4_sh.doors.map(func(d): return d.mode) == ["shut", "shut", "shut"],
+		[s4_legs, s4_join, s4_walk.map(func(r): return r.size()), s4_off.map(func(r): return r.size())])
+	# the same ship whichever part is played: the same walls, floors and fittings (only the crates within reach, 4-2's blocks under the crates on its stairs, and the doors' states differ)
+	var s4_sig := func() -> Array:
+		var n := 0; var hsh := 0
+		for b: Phys.Box in Phys.colliders:
+			if b.kind == "wood" or b.door: continue
+			n += 1
+			for v: float in [b.minx, b.miny, b.minz, b.maxx, b.maxy, b.maxz]: hsh = (hsh * 31 + roundi(v * 100.0) + 1000003) % 1000000007
+		return [n, hsh, Phys.PIT != null, w.lamps.size(), w.blink.size()]
+	var s4_sig41: Array = s4_sig.call()
+	gm.begin(15); var s4_sig43: Array = s4_sig.call(); var one_c43: Array = w.crates.map(func(c): return Vector3(c.x, c.y, c.z))
+	gm.begin(14); var s4_sig42: Array = s4_sig.call(); var one_c42: Array = w.crates.map(func(c): return Vector3(c.x, c.y, c.z))
+	gm.begin(4); s4_sh = w.ship
+	check("stage 4's three parts are played on the same ship: the same walls and fittings, the same lamps, the hall's pit in its floor in each (4-2 has the four blocks under the crates on its stairs besides)",
+		s4_sig41 == s4_sig43 and s4_sig42[0] == s4_sig41[0] + 4 and s4_sig42.slice(2) == s4_sig41.slice(2) and bool(s4_sig41[2]), [s4_sig41, s4_sig42, s4_sig43])
+	# the crates (none in 4-1): each part has those within its reach, as before 1.37.0 (thirteen along the corridor in 4-2 and in 4-3,
+	# the same in both; 4-2's four on the control room's floor, four on its stairs and three up on its gallery; 4-3's seven on the hall's walkway)
+	var one_by := func(one_list: Array) -> Dictionary:
+		var one_bm := {}
+		for one_v: Vector3 in one_list:
+			var one_r := Ship.room_at(one_v.x, one_v.z); var one_k := ("" if one_r.is_empty() else str(one_r[5])) + (" up" if one_v.y > 0.1 else ""); one_bm[one_k] = int(one_bm.get(one_k, 0)) + 1
+		return one_bm
+	var one_corr := func(one_list: Array) -> Array: return one_list.filter(func(one_v: Vector3) -> bool: return not Ship.room_at(one_v.x, one_v.z).is_empty() and str(Ship.room_at(one_v.x, one_v.z)[5]) == "corr")
+	var one_cbad := []; var one_BRc: Dictionary = Ship.BRIDGE; var one_hdm := Ship.door_mid(Ship.DOORS[1])
+	for one_v: Vector3 in one_c42 + one_c43:
+		if one_v.y > 0.1: continue   # (4-2's on its stairs and gallery: checked with them, below)
+		var one_r := Ship.room_at(one_v.x, one_v.z); var one_k: String = "" if one_r.is_empty() else str(one_r[5]); var one_ok := one_k != "" and one_k != "pass"
+		one_ok = one_ok and one_v.x > one_r[0] + 1.2 and one_v.x < one_r[2] - 1.2 and one_v.z > one_r[1] + 1.2 and one_v.z < one_r[3] - 1.2 and Ship.DOORS.all(func(D): return Ship.door_mid(D).distance_to(Vector2(one_v.x, one_v.z)) >= 4.0)
+		if one_k == "corr":
+			one_ok = one_ok and Vector2(one_v.x - Ship.START.x, one_v.z - Ship.START.z).length() > 12.0
+			for one_q: Array in Ship.BARS_41:
+				var one_hx: float = Ship.BAR_HALF[0] if one_q[2] else Ship.BAR_HALF[1]; var one_hz: float = Ship.BAR_HALF[1] if one_q[2] else Ship.BAR_HALF[0]
+				if absf(one_v.x - one_q[0]) < one_hx + 0.6 and absf(one_v.z - one_q[1]) < one_hz + 0.6: one_ok = false
+		if one_k == "bridge": one_ok = one_ok and one_v.x < one_BRc.winX - 1.2 and one_v.z > one_BRc.z0 + 6.2 and one_v.z < one_BRc.z1 - 6.2   # (not under its gallery, not on its stairs)
+		if one_k == "hall":
+			one_ok = one_ok and not Ship.in_pit(one_v.x, one_v.z, 1.4) and one_hdm.distance_to(Vector2(one_v.x, one_v.z)) >= 8.0
+			for one_hb in Ship.HALL_BEATS: one_ok = one_ok and Geometry2D.get_closest_point_to_segment(Vector2(one_v.x, one_v.z), Vector2(one_hb[0], one_hb[1]), Vector2(one_hb[2], one_hb[3])).distance_to(Vector2(one_v.x, one_v.z)) >= 1.8
+		if not one_ok: one_cbad.push_back(one_v)
+	check("the ship's crates: none in 4-1; in 4-2 the corridor's thirteen, four on the control room's floor (not under its gallery), four on its stairs and three up on its gallery; in 4-3 the same thirteen along the corridor and seven on the hall's walkway, clear of the pit's rim, its door and the patrols' beats; along the corridor clear of the barricades and the airlock",
+		one_by.call(one_c42) == {"corr": 13, "bridge": 4, "bridge up": 7} and one_by.call(one_c43) == {"corr": 13, "hall": 7} and one_corr.call(one_c42) == one_corr.call(one_c43) and one_cbad.is_empty(),
+		[one_by.call(one_c42), one_by.call(one_c43), one_cbad])
 	check("4-1: no crates anywhere (so no health potions to be had); 4-2 and 4-3 keep theirs", w.crates.is_empty() and w.crate_mm == null, w.crates.size())
 	var s4_bars: Array = Phys.colliders.filter(func(b: Phys.Box) -> bool: return absf(b.maxy - 1.15) < 1e-4 and b.miny < 0.01 and absf((b.maxx - b.minx) * (b.maxz - b.minz) - 3.0 * 0.7) < 1e-3)
 	check("4-1: thirteen barricades (3 m long, 0.7 m thick, 1.15 m high) along the walls, alternating sides: six up the west leg, seven along the east", s4_bars.size() == 13 and Ship.BARS_41.size() == 13
@@ -1027,9 +991,9 @@ func _ready() -> void:
 	check("4-1: a mine behind a barricade lies still while you walk past down the corridor on the far side, and springs once you come round the barricade's end",
 		s4_still == "hidden" and s4_bm.bs != "hidden", [s4_still, s4_bm.bs])
 	gm.begin(4); s4_sh = w.ship
-	# the bridge's door at the end of the east leg: shut, stops bullets, and says it is 4-2's
+	# the control room's door at the end of the east leg: shut, stops bullets, and says it is 4-2's
 	var s4_D: Dictionary = s4_sh.doors[0]
-	check("4-1: the bridge's door closes the end of the corridor, shut, and stops bullets", s4_sh.doors.size() == 1 and s4_D.room == "bridge" and s4_D.part == "bridge" and s4_D.mode == "shut"
+	check("4-1: the control room's door closes the end of the corridor, shut, and stops bullets", s4_sh.doors.size() == 3 and s4_D.room == "bridge" and s4_D.part == "bridge" and s4_D.mode == "shut"
 		and absf(float(s4_D.x) - (s4_E[2] - 0.3)) < 1e-4 and Phys.raycast_static(Vector3(50, 1.5, -65), Vector3(1, 0, 0), 20.0) and absf(Phys.rh_t - 7.5) < 0.01, Phys.rh_t)
 	var s4_hints := []; var s4_keep_hint: Callable = gm.hint; gm.hint = func(t: String, _s: float) -> void: s4_hints.push_back(t)
 	pl.pos = Vector3(float(s4_D.x) - 0.8, 0, -65.0); s4_sh.key_hint_t = 0.0; s4_sh.update(0.02, 0.0); gm.hint = s4_keep_hint
@@ -1044,20 +1008,34 @@ func _ready() -> void:
 	check("4-1 is cleared when the last of its seventy robots is down, mines and all (not before)", s4_hold and gm.ended and gm.result == "clear" and Store.save.cleared.has(4) and not Store.save.cleared.has(14), [s4_hold, gm.kills, gm.ended])
 	gm.begin(14); s4_sh = w.ship; var bee4 = gm.mid; var s42_kinds := {}
 	for s4_e in en.list: s42_kinds[s4_e.type] = int(s42_kinds.get(s4_e.type, 0)) + 1
-	check("4-2: the queen bee (여왕벌드론, 5,000) sealed on the bridge with her escort, ten drones and five drone bees (the owner's: thirty drones in 1.29.0, ten since 1.31.0); you start in the corridor by the bridge's door, facing it; the hall's key in the commander's console",
+	var one_fw := Vector2(-sin(pl.yaw), -cos(pl.yaw)); var one_toD: Vector2 = (Ship.door_mid(s4_sh.doors[0]) - Vector2(pl.pos.x, pl.pos.z)).normalized()
+	check("4-2: the queen bee (여왕벌드론, 5,000) sealed in the control room with her escort, ten drones and five drone bees (the owner's: thirty drones in 1.29.0, ten since 1.31.0); you start in the corridor a few steps from its door, facing it; the hall's key in the commander's console",
 		s4_sh.part == "bridge" and s42_kinds == {"gdrone": 1, "droneA": 10, "mbee": 5} and en.list[0] == bee4 and bee4 != null and bee4.name == "여왕벌드론" and bee4.max_hp == 5000.0 and bee4.scale == 1.25
-		and en.list.all(func(e): return e.sealed) and en.list.filter(func(e): return e.from_bee).size() == 15 and gm.boss == null and gm.goal == 16
-		and absf(pl.pos.x - float(Ship.STARTS.bridge.x)) < 0.01 and absf(pl.yaw - PI / 2) < 0.01 and s4_sh.key_obj.visible and not s4_sh.key, [s42_kinds, pl.pos])
+		and en.list.all(func(e): return e.sealed) and en.list.filter(func(e): return e.from_bee).size() == 15 and gm.boss == null and gm.goal == 16 and Ship.room_at(pl.pos.x, pl.pos.z) == s4_E
+		and Vector2(pl.pos.x - float(Ship.STARTS.bridge.x), pl.pos.z - float(Ship.STARTS.bridge.z)).length() < 0.01 and one_fw.dot(one_toD) > 0.99 and Ship.door_mid(s4_sh.doors[0]).distance_to(Vector2(pl.pos.x, pl.pos.z)) < 9.0
+		and s4_sh.key_obj.visible and not s4_sh.key, [s42_kinds, pl.pos, one_fw])
+	# where they are: the queen high over the commander's platform, facing the door; her ten drones about her; her drone bees in an arc
+	# between her and the door (the browser game's bridge and its gold bee turned round to face the door you come in at)
+	var one_esc: Array = en.list.filter(func(e): return e.type == "droneA"); var one_mb: Array = en.list.filter(func(e): return e.type == "mbee"); var one_BR: Dictionary = Ship.BRIDGE
+	var one_q_ok: bool = bee4.pos.distance_to(Ship.BEE_AT) < 1e-4 and Phys.ground_at(bee4.pos.x, 3.0, bee4.pos.z, 0.2) > 0.4 and absf(angle_difference(bee4.yaw, -PI / 2)) < 1e-4
+	check("4-2: the queen hangs 9.5 m over the commander's platform in the middle of the control room, facing the door you come in at; her ten drones within 5 m of her, none between her and that door; her five drone bees in an arc between her and it, higher than a man",
+		one_q_ok and one_esc.all(func(e): return e.pos.distance_to(bee4.pos) < 5.0 and Ship.room_at(e.pos.x, e.pos.z) == s4_BRm) and one_esc.filter(func(e): return e.pos.x < bee4.pos.x - 1.5 and absf(e.pos.z - bee4.pos.z) < 1.0).is_empty()
+		and one_mb.all(func(e): return e.pos.x < bee4.pos.x - 4.0 and e.pos.x > one_BR.x0 + 6.0 and e.pos.y > 8.0 and absf(e.pos.z - bee4.pos.z) < 7.5), [bee4.pos, bee4.yaw])
 	en.damage(bee4, 100, bee4.pos, Vector3(0, 0, 1), false)
-	pl.pos = Vector3(67.0, 0, -7.5); s4_sh.update(0.02, 0.0)
-	check("4-2: the hall's door stays shut", s4_sh.doors[1].mode == "shut")
-	pl.pos = Vector3(-91.0, 0, -7.5); s4_sh.update(0.02, 0.0)
-	check("4-2: at the bridge door you are let in and locked in with the queen and her escort; she wakes", s4_sh.doors[0].mode == "locked" and pl.pos.x < -93.0 and en.list.all(func(e): return not e.sealed) and bee4.alert)
+	pl.pos = Vector3(56.9, 0, -65.0); s4_sh.update(0.02, 0.0)
+	check("4-2: at the control room's door you are let in and locked in with the queen and her escort; she wakes", s4_sh.doors[0].mode == "locked" and pl.pos.x > 59.5 and absf(angle_difference(pl.yaw, -PI / 2)) < 1e-4 and en.list.all(func(e): return not e.sealed) and bee4.alert, pl.pos)
+	# the door in its left (north) wall, by the one you came in at: shut, it stops bullets and says why; the hall's door beyond it shut
+	var one_LD: Dictionary = s4_sh.doors[2]; var one_lm := Ship.door_mid(one_LD); var one_hints := []; var one_keep_hint: Callable = gm.hint; gm.hint = func(t: String, _s: float) -> void: one_hints.push_back(t)
+	pl.pos = Vector3(one_lm.x, 0, one_lm.y + 0.8); s4_sh.key_hint_t = 0.0; s4_sh.update(0.02, 0.0); gm.hint = one_keep_hint
+	var one_shut: bool = Phys.raycast_static(Vector3(one_lm.x, 1.5, one_lm.y + 6.0), Vector3(0, 0, -1), 12.0) and absf(Phys.rh_t - (6.0 - 0.2)) < 0.01
+	check("4-2: in the control room's left (north) wall, right by the door you came in at, a door with the main hall's sign over it: shut while she lives (walk up to it: it stays shut and says so), and it stops bullets; the hall's door past it shut too",
+		one_LD.get("left", false) and one_LD.mode == "shut" and one_hints.size() == 1 and str(one_hints[0]).contains("메인홀") and one_shut and s4_sh.doors[1].mode == "shut"
+		and one_lm.y < s4_BRm[1] and one_lm.x < s4_BRm[0] + 5.0 and pl.pos.distance_to(Vector3(one_lm.x, 0, one_lm.y + 0.8)) < 0.01, [one_hints, one_shut, Phys.rh_t])
 	var s4_m4: int = Store.save.money; pl.invuln = 1e9
 	en.damage(bee4, 1e6, bee4.pos, Vector3(0, 0, 1), false)
-	check("4-2: the queen pays ten times her price, doubled; her escort falls with her (counted, paying nothing); the door opens for good, the hall's key comes off the console with it, and 4-2 is cleared (no chest)",
+	check("4-2: the queen pays ten times her price, doubled; her escort falls with her (counted, paying nothing); the door opens for good, the hall's key comes off the console with it, and 4-2 is cleared (no chest); the left door is left for the ending",
 		Store.save.money == s4_m4 + 15000 * Store.PAY and s4_sh.doors[0].mode == "open" and gm.mid == null and s4_sh.key and not s4_sh.key_obj.visible and gm.ended and gm.result == "clear"
-		and Store.save.cleared.has(14) and lt.pending() == null and en.list.all(func(e): return not e.alive) and gm.kills == 16, [Store.save.money - s4_m4, gm.kills])
+		and Store.save.cleared.has(14) and lt.pending() == null and en.list.all(func(e): return not e.alive) and gm.kills == 16 and one_LD.mode == "shut", [Store.save.money - s4_m4, gm.kills])
 	# ---- 4-2's bees (the owner's, 1.29.0): her drone bees and their arrows, her three ways, the escort round her ----
 	gm.begin(14); s4_sh = w.ship; var bz_q = gm.mid; var bz_B: Bees = en.robots.bees; var bz_R: Dictionary = Robots.ROBOTS; var bz_vest = Store.save.items.vest; Store.save.items.vest = 0
 	var bz_mb = en.list.filter(func(e): return e.type == "mbee")[0]
@@ -1067,16 +1045,27 @@ func _ready() -> void:
 		[bz_R.mbee.r, bz_R.mbee.h])
 	# an arrow at you hits for 35; one into a wall sticks there for three seconds
 	pl.invuln = 0.0; pl.hp = 1000.0; bz_B.arrows.clear()
-	var bz_from := pl.pos + Vector3(12.0, 1.3, 0.0); var bz_t := 12.0 / float(Bees.ARROW.speed); var bz_aim := pl.pos + Vector3(0.0, 1.2 + 0.5 * float(Bees.ARROW.grav) * bz_t * bz_t, 0.0)
+	var bz_from := pl.pos + Vector3(sin(float(w.start.yaw)), 0.0, cos(float(w.start.yaw))) * 12.0 + Vector3(0.0, 1.3, 0.0); var bz_t := 12.0 / float(Bees.ARROW.speed); var bz_aim := pl.pos + Vector3(0.0, 1.2 + 0.5 * float(Bees.ARROW.grav) * bz_t * bz_t, 0.0)   # (from 12 m behind you down the corridor)
 	bz_B.shoot(bz_from, (bz_aim - bz_from).normalized() * float(Bees.ARROW.speed), float(Bees.ARROW.dmg))
 	for i in 40: bz_B.tick(1.0 / 60.0)
 	var bz_hit := 1000.0 - pl.hp; var bz_left := bz_B.arrows.size(); pl.invuln = 1e9
 	bz_B.shoot(pl.pos + Vector3(3.0, 2.0, 0.0), Vector3(0.0, 0.0, -float(Bees.ARROW.speed)), float(Bees.ARROW.dmg))
 	for i in 20: bz_B.tick(1.0 / 60.0)
-	var bz_stuck: bool = bz_B.arrows.size() == 1 and bz_B.arrows[0].stuck and absf(float(bz_B.arrows[0].p.z) - (-12.5)) < 0.4
+	var bz_stuck: bool = bz_B.arrows.size() == 1 and bz_B.arrows[0].stuck and absf(float(bz_B.arrows[0].p.z) - float(s4_E[1])) < 0.4   # (in the corridor's north wall)
 	for i in 190: bz_B.tick(1.0 / 60.0)
 	check("4-2: a drone bee's arrow flies as an arrow (a little drop) and hits you for 35; one that misses sticks in the wall it meets, and is gone three seconds later",
 		is_equal_approx(bz_hit, float(Bees.ARROW.dmg)) and bz_left == 0 and bz_stuck and bz_B.arrows.is_empty(), [bz_hit, bz_left, bz_stuck])
+	# aimed true (the owner's, 1.37.0): twenty loosed at you standing still 15 m down the corridor behind you, a little above, all hit
+	# (until then a little off on purpose: about half hit)
+	pl.invuln = 0.0; pl.hp = 1000.0; pl.vel = Vector3.ZERO; bz_B.arrows.clear()
+	var at_back := Vector3(sin(float(w.start.yaw)), 0.0, cos(float(w.start.yaw))); var at_mp0: Vector3 = bz_mb.pos; var at_hits := 0
+	bz_mb.pos = pl.pos + at_back * 15.0 + Vector3(0.0, 3.5, 0.0); bz_mb.g.position = bz_mb.pos   # (its bow is on its model: moved with it)
+	for at_i in 20:
+		var at_hp0 := pl.hp; bz_B._loose(bz_mb, 15.0)
+		for at_j in 60: bz_B.tick(1.0 / 60.0)
+		if pl.hp < at_hp0: at_hits += 1
+	bz_mb.pos = at_mp0; bz_mb.g.position = at_mp0; pl.hp = 1000.0; pl.invuln = 1e9; bz_B.arrows.clear()
+	check("4-2: a drone bee's arrows are aimed true (the owner's, 1.37.0): twenty loosed at you standing still 15 m off all hit (they were a little off on purpose before, and about half hit)", at_hits == 20, at_hits)
 	# its bow: it draws (the arrow on the string), looses at you, reaches over its shoulder for the next
 	bz_mb.sealed = false; bz_mb.alert = true; bz_mb.los = true; bz_mb.k.bow_m = "rest"; bz_mb.k.bow_t = 0.0
 	var bz_seen := ["rest"]; var bz_nock := false; var bz_shot := 0
@@ -1094,50 +1083,50 @@ func _ready() -> void:
 	var bz_out_t := []
 	for i in 240:
 		var bz_n1 := en.list.size()
-		bz_B.queen(bz_q, 1.0 / 60.0, 12.0, Vector2(12.0, 0.0), 0.0)
+		bz_B.queen(bz_q, 1.0 / 60.0, 12.0, Vector2(-12.0, 0.0), 0.0)
 		if en.list.size() > bz_n1: bz_out_t.push_back(snappedf(float(bz_q.k.t), 0.01))
 		for bz_k in range(bz_n + bz_new.size(), en.list.size()):
 			bz_new.push_back(en.list[bz_k])
 			if bz_new.size() == 1: bz_s0 = en.list[bz_k].scale; bz_d0 = en.list[bz_k].pos.distance_to(bz_B.hole(bz_q)[0])
-		for bz_b in bz_new: bz_B.drone(bz_b, 1.0 / 60.0, 12.0, Vector2(12.0, 0.0), 0.0)
+		for bz_b in bz_new: bz_B.drone(bz_b, 1.0 / 60.0, 12.0, Vector2(-12.0, 0.0), 0.0)
 	var bz_call_ok: bool = bz_out_t.size() == 3 and absf(float(bz_out_t[0]) - float(Bees.QUEEN.call_at)) < 0.03 and absf(float(bz_out_t[1]) - float(bz_out_t[0]) - float(Bees.QUEEN.call_gap)) < 0.03
 	check("4-2: the queen holds up her hive and three drone bees come out of its hole one after another (from a second on, 0.55 s apart, since 1.32.0), a seventh of their size as they come out and their own size once clear; each one counts",
 		bz_call_ok and bz_new.size() == 3 and bz_new.all(func(e): return e.type == "mbee" and e.from_bee and is_equal_approx(e.scale, 1.0) and is_equal_approx(e.R, float(bz_R.mbee.r)))
 		and bz_s0 < 0.2 and bz_d0 < 0.05 and gm.goal == bz_g0 + 3 and str(bz_q.k.mode) == "move", [bz_out_t, bz_new.size(), bz_s0, bz_d0, gm.goal - bz_g0, bz_q.k.mode])
 	# her honey: under 60% she drinks: a tenth of her health back each second for five seconds (half in all); fifteen seconds 30% quicker, a green aura round her
-	bz_q.k.mode = "move"; bz_q.k.skillT = 0.0; bz_q.k.honey_cd = 0.0; bz_q.k.last = "call"; bz_q.hp = bz_q.max_hp * 0.4; bz_q.pos = Vector3(-110.0, 6.0, -7.5)
-	bz_B.queen(bz_q, 1.0 / 60.0, 12.0, Vector2(12.0, 0.0), 0.0)
+	bz_q.k.mode = "move"; bz_q.k.skillT = 0.0; bz_q.k.honey_cd = 0.0; bz_q.k.last = "call"; bz_q.hp = bz_q.max_hp * 0.4; bz_q.pos = Vector3(76.0, 6.0, -65.0)
+	bz_B.queen(bz_q, 1.0 / 60.0, 12.0, Vector2(-12.0, 0.0), 0.0)
 	var bz_mode := str(bz_q.k.mode); var bz_hp := []; var bz_aura := false
 	for i in 360:
-		bz_q.k.skillT = 1e9; bz_B.queen(bz_q, 1.0 / 60.0, 12.0, Vector2(12.0, 0.0), 0.0)
+		bz_q.k.skillT = 1e9; bz_B.queen(bz_q, 1.0 / 60.0, 12.0, Vector2(-12.0, 0.0), 0.0)
 		if i == 59 or i == 299 or i == 359: bz_hp.push_back(snappedf(bz_q.hp / bz_q.max_hp, 0.001))
 		if i == 200: bz_aura = (bz_q.k.Q.aura as Node3D).visible and float((bz_q.k.Q.mats.flat as ShaderMaterial).get_shader_parameter("aura")) > 0.3
 	var bz_d := []
 	for bz_k in 2:
-		bz_q.pos = Vector3(-112.0, 6.0, -7.5); bz_q.k.mode = "move"; bz_q.k.skillT = 1e9; bz_q.k.buff_t = 10.0 if bz_k == 0 else 0.0; bz_q.strafe = 1.0; bz_q.strafe_t = 1e9
+		bz_q.pos = Vector3(78.0, 6.0, -65.0); bz_q.k.mode = "move"; bz_q.k.skillT = 1e9; bz_q.k.buff_t = 10.0 if bz_k == 0 else 0.0; bz_q.strafe = 1.0; bz_q.strafe_t = 1e9
 		var bz_p0: Vector3 = bz_q.pos
-		for i in 30: bz_B.queen(bz_q, 1.0 / 60.0, 30.0, Vector2(30.0, 0.0), 0.0)
+		for i in 30: bz_B.queen(bz_q, 1.0 / 60.0, 30.0, Vector2(-30.0, 0.0), 0.0)
 		bz_d.push_back(Vector2(bz_q.pos.x - bz_p0.x, bz_q.pos.z - bz_p0.z).length())
 	bz_q.k.buff_t = 0.5
-	for i in 40: bz_q.k.skillT = 1e9; bz_B.queen(bz_q, 1.0 / 60.0, 30.0, Vector2(30.0, 0.0), 0.0)
+	for i in 40: bz_q.k.skillT = 1e9; bz_B.queen(bz_q, 1.0 / 60.0, 30.0, Vector2(-30.0, 0.0), 0.0)
 	var bz_gone: bool = not (bz_q.k.Q.aura as Node3D).visible and float(bz_q.k.buff_t) == 0.0
 	check("4-2: under 60% the queen drinks the honey from her hive: a tenth of her health back each second for five seconds (half in all), then fifteen seconds 30% quicker with a green aura round her",
 		bz_mode == "honey" and bz_hp == [0.5, 0.9, 0.9] and bz_aura and absf(bz_d[0] / bz_d[1] - float(Bees.QUEEN.buff)) < 0.01 and is_equal_approx(float(Bees.QUEEN.buff), 1.3) and bz_gone, [bz_mode, bz_hp, bz_aura, bz_d])
 	# her charge: the spear couched, a shake as she winds up, then straight at where you stood: 220 and a hard shove
-	pl.invuln = 0.0; pl.hp = 1000.0; pl.pos = Vector3(-96.0, 0.0, -16.0); pl.vel = Vector3.ZERO; bz_q.pos = Vector3(-108.0, 2.2, -16.0); bz_q.k.buff_t = 0.0
+	pl.invuln = 0.0; pl.hp = 1000.0; pl.pos = Vector3(62.0, 0.0, -56.5); pl.vel = Vector3.ZERO; bz_q.pos = Vector3(74.0, 2.2, -56.5); bz_q.k.buff_t = 0.0
 	bz_q.k.mode = "wind"; bz_q.k.t = 0.0; bz_q.k.dash = {"mode": "wind", "at": Vector3(pl.pos.x, pl.pos.y + 1.2, pl.pos.z), "hit": false, "v": Vector3.ZERO}; bz_B._set_pose(bz_q, "charge")
 	var bz_spear := 0.0; var bz_hurt := 0.0; var bz_push := 0.0
 	for i in 200:
 		var bz_to := Vector2(pl.pos.x - bz_q.pos.x, pl.pos.z - bz_q.pos.z); bz_q.k.skillT = 1e9
 		bz_B.queen(bz_q, 1.0 / 60.0, bz_to.length(), bz_to, 0.0)
 		if str(bz_q.k.mode) == "wind": bz_spear = float(bz_q.k.pose.spear)
-		if bz_hurt == 0.0 and pl.hp < 1000.0: bz_hurt = 1000.0 - pl.hp; bz_push = pl.vel.x
+		if bz_hurt == 0.0 and pl.hp < 1000.0: bz_hurt = 1000.0 - pl.hp; bz_push = -pl.vel.x   # (she comes from the east)
 	pl.invuln = 1e9; Store.save.items.vest = bz_vest
 	check("4-2: the queen's charge: her spear couched as she winds up, then straight at where you stood: 220 and a hard shove",
 		bz_spear > 0.9 and is_equal_approx(bz_hurt, float(Bees.QUEEN.dash_dmg)) and bz_push > 10.0, [bz_spear, bz_hurt, bz_push])
 	# her pace (the owner's, 1.32.0: she was too strong): her charge wound up 1.3 s, long enough to step three metres out of its way
 	# at a walk, so it flies past; a stop of 1.5 s after it; and six to eight seconds about you between one way and the next
-	pl.invuln = 0.0; pl.hp = 1000.0; pl.pos = Vector3(-96.0, 0.0, -16.0); pl.vel = Vector3.ZERO; bz_q.pos = Vector3(-108.0, 2.2, -16.0); bz_q.k.buff_t = 0.0
+	pl.invuln = 0.0; pl.hp = 1000.0; pl.pos = Vector3(62.0, 0.0, -56.5); pl.vel = Vector3.ZERO; bz_q.pos = Vector3(74.0, 2.2, -56.5); bz_q.k.buff_t = 0.0
 	bz_q.k.mode = "wind"; bz_q.k.t = 0.0; bz_q.k.dash = {"mode": "wind", "at": Vector3(pl.pos.x, pl.pos.y + 1.2, pl.pos.z), "hit": false, "v": Vector3.ZERO}; bz_B._set_pose(bz_q, "charge")
 	var bz_wind_t := -1.0; var bz_rest_t := -1.0; var bz_stop_t := -1.0; var bz_clock := 0.0; var bz_hp0 := pl.hp
 	for i in 300:
@@ -1148,7 +1137,7 @@ func _ready() -> void:
 		if bz_m0 == "go" and str(bz_q.k.mode) == "rest": bz_rest_t = bz_clock
 		if bz_m0 == "rest" and str(bz_q.k.mode) == "move" and bz_stop_t < 0.0: bz_stop_t = bz_clock
 	var bz_missed: bool = pl.hp == bz_hp0
-	bz_q.k.mode = "move"; bz_q.k.skillT = 0.0; bz_q.k.last = "call"; bz_q.hp = bz_q.max_hp; bz_q.los = true; pl.pos = Vector3(-96.0, 0.0, -16.0); bz_q.pos = Vector3(-108.0, 2.2, -16.0)
+	bz_q.k.mode = "move"; bz_q.k.skillT = 0.0; bz_q.k.last = "call"; bz_q.hp = bz_q.max_hp; bz_q.los = true; pl.pos = Vector3(62.0, 0.0, -56.5); bz_q.pos = Vector3(74.0, 2.2, -56.5)
 	var bz_to3 := Vector2(pl.pos.x - bz_q.pos.x, pl.pos.z - bz_q.pos.z); bz_B.queen(bz_q, 1.0 / 60.0, bz_to3.length(), bz_to3, 0.0)
 	var bz_next := float(bz_q.k.skillT)
 	pl.invuln = 1e9
@@ -1158,17 +1147,29 @@ func _ready() -> void:
 		and str(bz_q.k.mode) == "wind" and bz_next >= 6.0 and bz_next <= 8.0 and Bees.QUEEN.gap == [6.0, 8.0] and is_equal_approx(float(Bees.QUEEN.first), 4.0)
 		and is_equal_approx(float(Bees.QUEEN.drink), 2.5) and is_equal_approx(float(Bees.QUEEN.honey_cd), 40.0), [bz_wind_t, bz_missed, bz_rest_t, bz_stop_t, bz_q.k.mode, bz_next])
 	# the escort (the owner's, 1.31.0): ten drones in a swarm about her, guarding her, never coming after you
-	gm.begin(14); s4_sh = w.ship; bz_q = gm.mid; pl.pos = Vector3(-91.0, 0, -7.5); s4_sh.on_cut = Callable(); s4_sh.update(0.02, 0.0)
+	gm.begin(14); s4_sh = w.ship; bz_q = gm.mid; pl.pos = Vector3(56.9, 0, -65.0); s4_sh.on_cut = Callable(); s4_sh.update(0.02, 0.0)
 	var bz_esc: Array = en.list.filter(func(e): return e.alive and e.type == "droneA"); var bz_far := 0.0
 	for i in 75:   # (two and a half seconds: before her first charge could take her off)
 		en.update(1.0 / 30.0, 0.0)
 		for e in bz_esc: bz_far = maxf(bz_far, Vector2(e.pos.x - bz_q.pos.x, e.pos.z - bz_q.pos.z).length())
 	check("4-2: ten little drones (드론 A, thirty before) are her escort once you are inside: all awake, each with a place of its own in the swarm about her, none ever farther from her than 7 m",
 		s4_sh.doors[0].mode == "locked" and bz_esc.size() == Ship.ESCORT_N and Ship.ESCORT_N == 10 and bz_esc.all(func(e): return e.alert and e.k.has("swarm") and e.from_bee)
-		and bz_far <= float(Robots.SWARM.far) + 0.5 and float(Robots.SWARM.far) == 7.0 and Robots.GUARD_FIRE < 1.0, [bz_esc.size(), bz_far])
-	# held where she is, you off to the east and then up on the gallery to the west: the swarm stays about her, leaning to your side
-	# of her (between you and her), and never comes after you
-	var bz_hold := Vector3(-110.0, 9.5, -7.5)
+		and bz_far <= float(Robots.SWARM.far) + 0.5 and float(Robots.SWARM.far) == 7.0, [bz_esc.size(), bz_far])
+	# they shoot as often as a drone of their own (the owner's, 1.37.0): the same draws, as many shots in ten seconds from the swarm's
+	# way as from a drone A's own (until then the swarm's bursts came less than half as often)
+	var gf_count := func(gf_swarm: bool) -> int:
+		var gf_e = bz_esc[0]; seed(7171); gf_e.fire_t = 0.0; gf_e.burst = 0; gf_e.burst_t = 0.0; pr.clear()
+		for gf_i in 300:
+			gf_e.alert = true; gf_e.los = true; gf_e.react = 0.0
+			if gf_swarm: s4_rb._swarm(gf_e, 1.0 / 30.0, 10.0, 0.0, 2.4, 15.0)
+			else: s4_rb.fire(gf_e, 1.0 / 30.0, 10.0)
+		var gf_n: int = pr.list.size(); pr.clear(); return gf_n
+	var gf_sw: int = gf_count.call(true); var gf_own: int = gf_count.call(false)
+	check("4-2: her escort shoots at you as often as a drone of its own (the owner's, 1.37.0; their bursts came less than half as often before): in ten seconds as many shots from the swarm as from a drone A by itself",
+		gf_sw > 10 and gf_sw == gf_own, [gf_sw, gf_own])
+	# held where she is, you off to the west (by the door) and then up on the gallery to the east (before the windows): the swarm stays
+	# about her, leaning to your side of her (between you and her), and never comes after you
+	var bz_hold := Vector3(76.0, 9.5, -65.0)
 	var bz_sw := func(you: Vector3) -> Array:
 		pl.pos = you; var bz_ny := INF; var bz_fq := 0.0
 		for bzi in 90:
@@ -1180,36 +1181,37 @@ func _ready() -> void:
 		for bza in bz_esc.size():
 			for bzb in range(bza + 1, bz_esc.size()): bz_gp = minf(bz_gp, (bz_esc[bza].pos as Vector3).distance_to(bz_esc[bzb].pos))
 		return [bz_ny, bz_fq, bz_md.x - bz_hold.x, bz_gp]
-	var bz_e: Array = bz_sw.call(Vector3(-95.0, 0.0, -7.5)); var bz_w: Array = bz_sw.call(Vector3(-121.0, Ship.BRIDGE.gy, -7.5))
-	check("4-2: the swarm guards her and never comes after you: held where she is, with you to the east of her it hangs on her east side, with you up on the west gallery on her west side; never more than 7 m from her, never near you, the drones apart from one another",
-		float(bz_e[0]) > 9.0 and float(bz_e[1]) <= float(Robots.SWARM.far) and float(bz_e[2]) > 0.8 and float(bz_w[0]) > 4.0 and float(bz_w[1]) <= float(Robots.SWARM.far) and float(bz_w[2]) < -0.8
+	var bz_e: Array = bz_sw.call(Vector3(61.0, 0.0, -65.0)); var bz_w: Array = bz_sw.call(Vector3(87.0, Ship.BRIDGE.gy, -65.0))
+	check("4-2: the swarm guards her and never comes after you: held where she is, with you to the west of her (by the door) it hangs on her west side, with you up on the gallery before the windows on her east side; never more than 7 m from her, never near you, the drones apart from one another",
+		float(bz_e[0]) > 9.0 and float(bz_e[1]) <= float(Robots.SWARM.far) and float(bz_e[2]) < -0.8 and float(bz_w[0]) > 4.0 and float(bz_w[1]) <= float(Robots.SWARM.far) and float(bz_w[2]) > 0.8
 		and float(bz_e[3]) > 0.7 and float(bz_w[3]) > 0.7, [bz_e, bz_w])
-	# the bridge's stairs rise the way you come in (the owner's, 1.31.0): from by the door up to the gallery round the west end, and on
-	# them four crates you climb past (two on each, across a pair of steps, the lower one built up under it)
+	# the control room's stairs rise the way you come in (the owner's, 1.31.0): from by the door up to the gallery round the window end
+	# (the east since 1.37.0, the room turned round to face the end of the corridor), and on them four crates you climb past (two on
+	# each, across a pair of steps, the lower one built up under it)
 	var BRg: Dictionary = Ship.BRIDGE; var gyb: float = BRg.gy
-	var st_n: Array = _wood_walk(Vector3(-94.0, 0.0, -25.7), [[-109.0, -25.7]]); var st_s: Array = _wood_walk(Vector3(-94.0, 0.0, 10.7), [[-109.0, 10.7]])
-	var st_way := [Phys.ground_at(-98.3, gyb + 1.0, -25.5, 0.1), Phys.ground_at(-107.3, gyb + 1.0, -25.5, 0.1), Phys.ground_at(-120.5, gyb + 1.0, -7.5, 0.1), Phys.ground_at(-94.5, gyb + 1.0, -7.5, 0.1)]
+	var st_n: Array = _wood_walk(Vector3(60.0, 0.0, -83.2), [[75.0, -83.2]]); var st_s: Array = _wood_walk(Vector3(60.0, 0.0, -46.8), [[75.0, -46.8]])
+	var st_way := [Phys.ground_at(64.3, gyb + 1.0, -47.0, 0.1), Phys.ground_at(73.3, gyb + 1.0, -47.0, 0.1), Phys.ground_at(86.5, gyb + 1.0, -65.0, 0.1), Phys.ground_at(60.5, gyb + 1.0, -65.0, 0.1)]
 	var st_cr: Array = w.crates.filter(func(stk): return float(stk.y) > 0.1 and float(stk.y) < gyb - 0.1); var st_bad := []
 	for stc in st_cr:
 		var st_u1 := Phys.ground_at(float(stc.x) + 0.5, float(stc.y) - 0.01, float(stc.z), 0.05); var st_u2 := Phys.ground_at(float(stc.x) - 0.5, float(stc.y) - 0.01, float(stc.z), 0.05)
-		var st_on: bool = float(stc.x) < BRg.stairLo and float(stc.x) > BRg.stairHi and (float(stc.z) < BRg.z0 + 5.0 or float(stc.z) > BRg.z1 - 5.0)
+		var st_on: bool = float(stc.x) > BRg.stairLo and float(stc.x) < BRg.stairHi and (float(stc.z) < BRg.z0 + 5.0 or float(stc.z) > BRg.z1 - 5.0)
 		if not st_on or absf(st_u1 - float(stc.y)) > 0.01 or absf(st_u2 - float(stc.y)) > 0.01: st_bad.push_back([stc.x, stc.y, stc.z, st_u1, st_u2])
-	check("4-2: the bridge's stairs rise the way you come in: from by the door (their foot) up to the west, where the gallery runs round the window end; both can be climbed past their crates to the top (7 m); nothing up over the door now. Four crates on the stairs, two on each, each sitting level on its steps",
+	check("4-2: the control room's stairs rise the way you come in: from by the door (their foot) up to the east, where the gallery runs round the window end; both can be climbed past their crates to the top (7 m); nothing up over the door. Four crates on the stairs, two on each, each sitting level on its steps",
 		st_n[0] and st_s[0] and absf((st_n[1] as Vector3).y - gyb) < 0.1 and absf((st_s[1] as Vector3).y - gyb) < 0.1 and absf(float(st_way[0]) - gyb / BRg.steps) < 0.01 and absf(float(st_way[1]) - gyb) < 0.01
-		and absf(float(st_way[2]) - gyb) < 0.01 and float(st_way[3]) < 0.1 and s4_sh.doors[0].inward < 0.0 and st_cr.size() == 4 and st_bad.is_empty() and Ship.stair_crates().size() == 4, [st_n, st_s, st_way, st_cr.size(), st_bad])
+		and absf(float(st_way[2]) - gyb) < 0.01 and float(st_way[3]) < 0.1 and s4_sh.doors[0].inward > 0.0 and BRg.stairLo > BRg.x0 and BRg.stairHi > BRg.stairLo and st_cr.size() == 4 and st_bad.is_empty() and Ship.stair_crates().size() == 4, [st_n, st_s, st_way, st_cr.size(), st_bad])
 	# and up on the gallery three more (the owner's, 1.32.0): one on each of its runs, by the railing, sitting on its floor, and the way
 	# along the wall past the consoles still clear all round, from the top of the north stairs to the top of the south ones
 	var gc_cr: Array = w.crates.filter(func(gck): return absf(float(gck.y) - gyb) < 0.01); var gc_bad := []; var gc_runs := {}
 	for gcc in gc_cr:
 		var gc_x: float = gcc.x; var gc_z: float = gcc.z
-		var gc_run := "north" if gc_z <= BRg.z0 + 5.0 and gc_x <= BRg.stairHi else ("south" if gc_z >= BRg.z1 - 5.0 and gc_x <= BRg.stairHi else ("west" if gc_x <= BRg.westX else ""))
+		var gc_run := "north" if gc_z <= BRg.z0 + 5.0 and gc_x >= BRg.stairHi else ("south" if gc_z >= BRg.z1 - 5.0 and gc_x >= BRg.stairHi else ("windows" if gc_x >= BRg.winX else ""))
 		gc_runs[gc_run] = true
 		var gc_under := []
 		for gco: Vector2 in [Vector2(0.55, 0.55), Vector2(-0.55, 0.55), Vector2(0.55, -0.55), Vector2(-0.55, -0.55)]: gc_under.push_back(Phys.ground_at(gc_x + gco.x, gyb - 0.01, gc_z + gco.y, 0.05))
-		var gc_rail: float = minf(absf(gc_z - (BRg.z0 + 5.0)), minf(absf(gc_z - (BRg.z1 - 5.0)), absf(gc_x - BRg.westX)))
+		var gc_rail: float = minf(absf(gc_z - (BRg.z0 + 5.0)), minf(absf(gc_z - (BRg.z1 - 5.0)), absf(gc_x - BRg.winX)))
 		if gc_run == "" or gc_under.any(func(gu): return absf(float(gu) - gyb) > 0.01) or gc_rail > 2.0: gc_bad.push_back([gc_x, gc_z, gc_run, gc_under, gc_rail])
-	var gc_walk: Array = _wood_walk(Vector3(-108.5, gyb, -26.2), [[-121.3, -26.2], [-121.3, 11.0], [-108.5, 11.0]])
-	check("4-2: up on the bridge's gallery three crates more (1.32.0): one on its north run, one on its south and one before the windows, each by the railing and sitting on the floor; the way along the wall past them and the consoles is clear all round",
+	var gc_walk: Array = _wood_walk(Vector3(74.5, gyb, -46.3), [[87.3, -46.3], [87.3, -83.5], [74.5, -83.5]])
+	check("4-2: up on the control room's gallery three crates more (1.32.0): one on its north run, one on its south and one before the windows, each by the railing and sitting on the floor; the way along the wall past them and the consoles is clear all round",
 		gc_cr.size() == 3 and gc_bad.is_empty() and gc_runs.size() == 3 and Ship.gallery_crates().size() == 3 and gc_walk[0] and absf((gc_walk[1] as Vector3).y - gyb) < 0.05, [gc_cr.size(), gc_bad, gc_runs.keys(), gc_walk])
 	# the words: '메인 메뉴' where the game said '처음 화면' (the owner's, 1.29.0)
 	var bz_old := []
@@ -1217,22 +1219,46 @@ func _ready() -> void:
 		if bz_f.ends_with(".gd") and FileAccess.get_file_as_string("res://scripts/" + bz_f).contains("처음 화면"): bz_old.push_back(bz_f)
 	check("'처음 화면' is '메인 메뉴' everywhere in the game now", bz_old.is_empty() and FileAccess.get_file_as_string("res://scripts/ui.gd").contains("메인 메뉴"), bz_old)
 	gm.begin(15); s4_sh = w.ship; var boss4 = gm.boss
-	check("4-3: the boss drone (9,000) sealed in the hall with its eight patrols and twenty buried mines; you start in the corridor by the hall's door, facing it",
+	var one_fw3 := Vector2(-sin(pl.yaw), -cos(pl.yaw)); var one_toH: Vector2 = (Ship.door_mid(s4_sh.doors[1]) - Vector2(pl.pos.x, pl.pos.z)).normalized()
+	check("4-3: the boss drone (9,000) sealed in the hall with its eight patrols and twenty buried mines; you start in the passage from the control room, a few steps from the hall's door, facing it",
 		s4_sh.part == "hall" and boss4 != null and boss4.max_hp == 9000.0 and boss4.sealed and gm.mid == null and en.list.filter(func(e): return e.type == "patrol").size() == 8
-		and en.list.filter(func(e): return e.type == "mine").size() == 20 and en.list.size() == 29 and absf(pl.pos.x - float(Ship.STARTS.hall.x)) < 0.01 and absf(pl.yaw + PI / 2) < 0.01 and not s4_sh.key_obj.visible, en.list.size())
-	# the main hall as the browser game's 5.16 had it (the owner's wish again, 1.28.0): its pit open from the start
-	var s4_P: Dictionary = Phys.PIT if Phys.PIT != null else {}; var s4_lands: Array = s4_sh.steps.filter(func(st): return int(st.land) > 0).map(func(st): return st.y)
+		and en.list.filter(func(e): return e.type == "mine").size() == 20 and en.list.size() == 29 and Vector2(pl.pos.x - float(Ship.STARTS.hall.x), pl.pos.z - float(Ship.STARTS.hall.z)).length() < 0.01
+		and Ship.room_at(pl.pos.x, pl.pos.z) == s4_P and one_fw3.dot(one_toH) > 0.99 and Ship.door_mid(s4_sh.doors[1]).distance_to(Vector2(pl.pos.x, pl.pos.z)) < 9.0 and not s4_sh.key_obj.visible, [en.list.size(), pl.pos])
+	# the control room behind you open as 4-2 left it (the owner's: 4-2 ends with its left door opening onto the way to the hall)
+	check("4-3: behind you the control room's left door stands open, and the control room's door onto the corridor too, as 4-2 left them (nothing in the way back)",
+		s4_sh.doors[2].mode == "open" and s4_sh.doors[0].mode == "open" and s4_sh.doors[2].col == null and s4_sh.doors[0].col == null and float(s4_sh.doors[2].open) == 1.0
+		and Phys.line_of_sight(Vector3(61.0, 1.6, -91.5), Vector3(61.0, 1.6, -75.0)) and Phys.line_of_sight(Vector3(62.0, 1.6, -65.0), Vector3(50.0, 1.6, -65.0)))
+	# the main hall as the browser game's 5.16 had it (the owner's wish again, 1.28.0), turned to face its door in the south wall: its pit open from the start
+	var s4_PIT: Dictionary = Phys.PIT if Phys.PIT != null else {}; var s4_lands: Array = s4_sh.steps.filter(func(st): return int(st.land) > 0).map(func(st): return st.y)
 	var s4_gy := func(x: float, z: float) -> float: return Phys.ground_at(x, 1.0, z, 0.05)
-	check("4-3: the hall's pit is open from the start, as in the browser game's 5.16 hall: 77 x 76 m at its rim and 12 m deep, four flights of eight 37.5 cm steps down every side with a landing 3, 6 and 9 m down, the reactor on its dais at the bottom; a pyramid roof over it from the 20 m walls to 46 m",
-		s4_sh.pit_open and s4_P.get("x0") == 76.5 and s4_P.get("x1") == 153.5 and s4_P.get("z0") == -40.0 and s4_P.get("z1") == 36.0 and s4_P.get("y") == -12.0 and s4_sh.steps.size() == 31 and s4_lands == [-3.0, -6.0, -9.0]
-		and s4_gy.call(72.0, -20.0) == 0.0 and s4_gy.call(76.8, -2.0) == -0.375 and s4_gy.call(82.625, -2.0) == -3.0 and s4_gy.call(90.525, -2.0) == -6.0 and s4_gy.call(98.175, -2.0) == -9.0 and s4_gy.call(106.0, -2.0) == -12.0
-		and absf(s4_gy.call(117.5, -2.0) + 11.65) < 1e-5 and Ship.ceil_at(115.0, -2.0) == 45.0 and Ship.hall_roof(68.0, -2.0) == 20.0 and Ship.pillars().size() == 8, [s4_P, s4_lands])
-	var s4_dn: Array = _wood_walk(Vector3(72.0, 0.0, -2.0), [[106.0, -2.0]]); var s4_up: Array = _wood_walk(s4_dn[1], [[72.0, -2.0]])
+	var s4_hc := Ship.HALL_C
+	check("4-3: the hall's pit is open from the start, as in the browser game's 5.16 hall: 76 x 77 m at its rim and 12 m deep, four flights of eight 37.5 cm steps down every side with a landing 3, 6 and 9 m down, the reactor on its dais at the bottom; a pyramid roof over it from the 20 m walls to 46 m",
+		s4_sh.pit_open and s4_PIT.get("x0") == s4_hc.x - 38.0 and s4_PIT.get("x1") == s4_hc.x + 38.0 and s4_PIT.get("z0") == s4_hc.y - 38.5 and s4_PIT.get("z1") == s4_hc.y + 38.5 and s4_PIT.get("y") == -12.0 and s4_sh.steps.size() == 31 and s4_lands == [-3.0, -6.0, -9.0]
+		and s4_gy.call(48.5, -103.5) == 0.0 and s4_gy.call(s4_hc.x, -108.3) == -0.375 and s4_gy.call(s4_hc.x, -114.125) == -3.0 and s4_gy.call(s4_hc.x, -122.025) == -6.0 and s4_gy.call(s4_hc.x, -129.675) == -9.0 and s4_gy.call(s4_hc.x, -137.5) == -12.0
+		and absf(s4_gy.call(s4_hc.x, s4_hc.y - 2.5) + 11.65) < 1e-5 and Ship.ceil_at(s4_hc.x, s4_hc.y) == 45.0 and Ship.hall_roof(s4_hc.x, s4_H[3]) == 20.0 and Ship.pillars().size() == 8, [s4_PIT, s4_lands])
+	var s4_dn: Array = _wood_walk(Vector3(s4_hc.x, 0.0, -103.5), [[s4_hc.x, -137.5]]); var s4_up: Array = _wood_walk(s4_dn[1], [[s4_hc.x, -103.5]])
 	check("4-3: you walk off the walkway down the pit's steps and landings to its floor 12 m below, and back up them", s4_dn[0] and absf(s4_dn[1].y + 12.0) < 0.01 and s4_up[0] and absf(s4_up[1].y) < 0.01, [s4_dn, s4_up])
-	pl.pos = Vector3(-91.0, 0, -7.5); s4_sh.update(0.02, 0.0)
-	check("4-3: the bridge's door stays shut", s4_sh.doors[0].mode == "shut")
-	pl.pos = Vector3(67.0, 0, -7.5); s4_sh.update(0.02, 0.0)
-	check("4-3: the hall's door lets you in (no key to find: 4-2 took it) and locks; the boss and its patrols wake", s4_sh.doors[1].mode == "locked" and pl.pos.x > 69.0 and not boss4.sealed and en.list.filter(func(e): return e.sealed).is_empty())
+	# who waits there: the boss 28 m in from the door, facing it; the patrols on their beats (round the walkway, on the landings, at the
+	# bottom), each on its floor; the twenty mines buried on flat floor at every depth, a few metres apart, clear of the hatches, the
+	# reactor's dais and the door
+	var hp_bad := []; var hp_floors := {}; var hp_at: Array[Vector2] = []; var one_hd := Ship.door_mid(s4_sh.doors[1])
+	if boss4.pos.distance_to(Ship.BOSS_AT) > 1e-4 or absf(angle_difference(boss4.yaw, 0.0)) > 1e-4 or absf(boss4.pos.x - one_hd.x) > 1e-4 or absf(one_hd.y - boss4.pos.z - 28.3) > 0.01: hp_bad.push_back("boss %s" % str(boss4.pos))
+	for k9 in 8:
+		var e9 = en.list[1 + k9]; var bt9: Array = Ship.HALL_BEATS[k9]
+		if e9.type != "patrol" or Vector3(e9.pos.x - bt9[0], e9.pos.y - bt9[4], e9.pos.z - bt9[1]).length() > 1e-4 or absf(Phys.ground_at(e9.pos.x, e9.pos.y + 0.5, e9.pos.z, 0.3) - bt9[4]) > 1e-4 or e9.k.wp != [Vector2(bt9[0], bt9[1]), Vector2(bt9[2], bt9[3])] or absf(Phys.ground_at(bt9[2], float(bt9[4]) + 0.5, bt9[3], 0.3) - bt9[4]) > 1e-4:
+			hp_bad.push_back("patrol %d %s" % [k9, str(e9.pos)])
+	for k9 in range(9, 29):
+		var e9 = en.list[k9]; var fy9: float = e9.k.baseY; hp_floors[fy9] = true
+		var flat9 := true
+		for o9 in [[0.8, 0.0], [-0.8, 0.0], [0.0, 0.8], [0.0, -0.8], [0.0, 0.0]]: flat9 = flat9 and Phys.ground_at(e9.pos.x + o9[0], 1.0, e9.pos.z + o9[1], 0.05) == fy9
+		var near9: bool = hp_at.any(func(m: Vector2) -> bool: return m.distance_to(Vector2(e9.pos.x, e9.pos.z)) < 3.0) or Ship.HATCHES.any(func(hq: Array) -> bool: return Vector2(hq[0], hq[1]).distance_to(Vector2(e9.pos.x, e9.pos.z)) < 2.2) or one_hd.distance_to(Vector2(e9.pos.x, e9.pos.z)) < 6.0
+		if e9.type != "mine" or e9.bs != "hidden" or not flat9 or near9 or absf(e9.pos.y - (fy9 - 0.16)) > 1e-4 or Ship.room_at(e9.pos.x, e9.pos.z) != s4_H or (absf(e9.pos.x - Ship.REACTOR.x) < Ship.REACTOR.dais + 0.8 and absf(e9.pos.z - Ship.REACTOR.z) < Ship.REACTOR.dais + 0.8):
+			hp_bad.push_back("mine %d %s" % [k9, str(e9.pos)])
+		hp_at.push_back(Vector2(e9.pos.x, e9.pos.z))
+	check("4-3: the boss waits 28 m in from the hall's door, 9.5 m up, facing it (as over the west of the browser game's 5.16 hall); its eight patrols walk the 5.16 beats (three round the walkway, three on the first landing 3 m down, one on the second, one at the bottom of the pit), each end of each on its floor; its twenty mines lie buried on flat floor at every depth, a few metres apart, clear of the hatches, the reactor's dais and the door",
+		hp_bad.is_empty() and hp_floors.keys().all(func(f): return f in [0.0, -3.0, -6.0, -9.0, -12.0]) and hp_floors.size() >= 4, [hp_bad, hp_floors.keys()])
+	pl.pos = Vector3(one_hd.x, 0, one_hd.y + 0.8); s4_sh.update(0.02, 0.0)
+	check("4-3: the hall's door lets you in (no key to find: 4-2 took it) and locks; the boss and its patrols wake", s4_sh.doors[1].mode == "locked" and pl.pos.z < s4_H[3] - 1.0 and absf(angle_difference(pl.yaw, 0.0)) < 1e-4 and not boss4.sealed and en.list.filter(func(e): return e.sealed).is_empty(), pl.pos)
 	# the boss: three shells, a third of its health each
 	pl.invuln = 1e9; boss4.lod = 0.0; en.update(0.02, 0.0)
 	en.damage(boss4, 5000, boss4.pos, Vector3(0, 0, 1), false)
@@ -1782,13 +1808,21 @@ func _ready() -> void:
 	check("an enemy shot dead is gone from the map", (map_of.call(1) as MapRec).dots() == m_before - 1, [m_before, (map_of.call(1) as MapRec).dots()])
 	gm.begin(14); tm.setup(14); var m_px := Vector2(300, 300); var m_w := tm.to_world(Vector2(600, 600), m_px)
 	var m_k := 600.0 / (2.0 * (tm.H + TacMap.PAD)); var m_back := Vector2((m_w.x - tm.CX + tm.H + TacMap.PAD) * m_k, (m_w.y - tm.CZ + tm.H + TacMap.PAD) * m_k)
-	check("a point on the map leads back to the ground it shows (the ship's map is centred 19 m east)", m_back.distance_to(m_px) < 1e-3 and absf(m_w.x - 19.0) < 1e-3 and absf(m_w.y) < 1e-3, m_w)
-	gm.begin(4); tm.setup(4); var m_w41 := tm.to_world(Vector2(600, 600), m_px); var m_41: MapRec = map_of.call(4)
-	var m_ends := [tm.to_world(Vector2(600, 600), Vector2(0, 0)), tm.to_world(Vector2(600, 600), Vector2(600, 600))]
-	var m_box := Rect2(m_ends[0], m_ends[1] - m_ends[0])
-	check("4-1's map is drawn round its own ┌ corridor (airlock to the room behind the bridge's door, all of it in the frame), and its legend has the barricades, not crates",
-		absf(m_w41.x - Ship.MAP_41.cx) < 1e-3 and absf(m_w41.y - Ship.MAP_41.cz) < 1e-3 and m_box.has_point(Vector2(-47.0, 29.5)) and m_box.has_point(Vector2(78.5, -76.5))
-		and tm.legend(true).any(func(it): return str(it[1]).begins_with("바리케이드")) and not tm.legend(true).any(func(it): return str(it[1]) == "나무 상자") and m_41.texts.has("에어록"), [m_w41, m_box])
+	check("a point on the map leads back to the ground it shows (the ship's map is centred on the whole ship)", m_back.distance_to(m_px) < 1e-3 and absf(m_w.x - float(Ship.MAP.cx)) < 1e-3 and absf(m_w.y - float(Ship.MAP.cz)) < 1e-3, m_w)
+	# the one ship on every stage-4 map (1.37.0, the owner's): the same frame for its three parts, from the airlock to the main hall's
+	# far wall; its rooms named, the part's own picked out; its doors marked across their openings, shut ones bold, open ones faint
+	var m_frames := []; var m_doors := {}; var m_names := {}; var m_41: MapRec = null
+	for st9: int in [4, 14, 15]:
+		gm.begin(st9); var rc9: MapRec = map_of.call(st9); m_frames.push_back([tm.to_world(Vector2(600, 600), Vector2(0, 0)), tm.to_world(Vector2(600, 600), Vector2(600, 600))])
+		if st9 == 4: m_41 = rc9
+		var shut9 := rc9.lines.filter(func(l): return (l[2] as Color).is_equal_approx(TacMap.DOOR_SHUT)).size(); var open9 := rc9.lines.filter(func(l): return (l[2] as Color).is_equal_approx(TacMap.DOOR_OPEN)).size()
+		m_doors[st9] = [shut9, open9]; m_names[st9] = ["복도", "운전실", "통로", "메인홀"].all(func(t): return rc9.texts.has(t))
+	var m_box := Rect2(m_frames[0][0], m_frames[0][1] - m_frames[0][0]); tm.setup(4); var m_leg41: Array = tm.legend(true)
+	check("stage 4's map is the one ship in all three parts: the same frame (from the airlock to the main hall's far wall, all of it in), its rooms named (복도, 운전실, 통로, 메인홀), its doors marked: all three shut in 4-1 and 4-2, the hall's shut and the control room's two open in 4-3; 4-1's legend has the barricades, not crates",
+		m_frames[1] == m_frames[0] and m_frames[2] == m_frames[0] and m_box.has_point(Vector2(-47.1, 30.1)) and m_box.has_point(Vector2(113.6, -194.1)) and m_names.values().all(func(v): return v)
+		and m_doors[4] == [3, 0] and m_doors[14] == [3, 0] and m_doors[15] == [1, 2] and m_41.texts.has("에어록")
+		and m_leg41.any(func(it): return str(it[1]).begins_with("바리케이드")) and not m_leg41.any(func(it): return str(it[1]) == "나무 상자") and m_leg41.any(func(it): return str(it[1]) == "닫힌 문"),
+		[m_frames, m_doors, m_names])
 	gm.begin(3); var m_lab: MapRec = map_of.call(3); var m_cage_tags := m_lab.texts.filter(func(t: String): return t.contains(" ") and t.split(" ")[0].is_valid_int())
 	check("the lab's map: every cage numbered with its animal, and the seconds until it opens", m_cage_tags.size() == 10 and m_lab.texts.has("10초") and m_lab.texts.has("%d초" % ceili(Lab.FIRST + Lab.STEP * 9)), m_cage_tags)
 	gm.begin(8); var m_seq: MapRec = map_of.call(8)
@@ -1798,9 +1832,9 @@ func _ready() -> void:
 	gm.begin(7); w.safari.collapse()
 	check("3-1: the fallen watchtower leaves the grid round it only, and it is the grid a whole new one would be", not w.safari.standing and w.safari.cols.is_empty() and nav_as_whole.call(pl.pos.x, pl.pos.z))
 	gm.begin(15); var m_s0: MapRec = map_of.call(15)
-	Phys.update_flow(Ship.HALL_C.x - 9.0, Ship.HALL_C.y); var m_way: Vector2 = Phys.flow_dir(72.0, -20.0); var m_wd: int = Phys.nav_dist[(Phys.nav_i(-20.0) + 1) * (Phys.nav_n + 2) + Phys.nav_i(72.0) + 1]
+	Phys.update_flow(Ship.HALL_C.x, Ship.HALL_C.y + 9.0); var m_way: Vector2 = Phys.flow_dir(48.5, -103.5); var m_wd: int = Phys.nav_dist[(Phys.nav_i(-103.5) + 1) * (Phys.nav_n + 2) + Phys.nav_i(48.5) + 1]
 	check("stage 4-3: the robots' way leads from the hall's walkway down the pit's steps to you at its bottom (the steps block no cell of the walking grid; the reactor does)",
-		m_way != Vector2.ZERO and m_wd >= 34 and Phys.nav_blocked[Phys.nav_i(-2.0) * Phys.nav_n + Phys.nav_i(115.0)] == 1 and Phys.nav_blocked[Phys.nav_i(-2.0) * Phys.nav_n + Phys.nav_i(90.525)] == 0, [m_way, m_wd])
+		m_way != Vector2.ZERO and m_wd >= 34 and Phys.nav_blocked[Phys.nav_i(Ship.HALL_C.y) * Phys.nav_n + Phys.nav_i(Ship.HALL_C.x)] == 1 and Phys.nav_blocked[Phys.nav_i(-122.025) * Phys.nav_n + Phys.nav_i(Ship.HALL_C.x)] == 0, [m_way, m_wd])
 	check("the ship's map: the hall's pit drawn from the start, its landings and its floor marked with their depths (3, 6, 9 and 12 m)", m_s0.texts.has("-3m") and m_s0.texts.has("-6m") and m_s0.texts.has("-9m") and m_s0.texts.has("-12m"), m_s0.texts.filter(func(t: String): return t.ends_with("m")))
 	tm.setup(4); var m_l4: Array = tm.legend(true).map(func(it): return it[1]); tm.setup(5); var m_l5: Array = tm.legend(false).map(func(it): return it[1]); tm.setup(9); var m_l9: Array = tm.legend(true).map(func(it): return it[1])
 	check("the legend: each stage's kinds, 1-2's drop point in its fixed corner (the bottom right: no longer one to pick), who is after you while you play; the toy room has no boss",
@@ -1857,7 +1891,7 @@ func _ready() -> void:
 	gm.begin(4); S4 = w.ship; c_done[0] = 0; ct.start_intro(4, c_end); c_run.call(0.5); ct.skip()
 	for i in 45: S4.anim_door(1.0 / 30.0)
 	check("skipped, the airlock ends shut just the same", c_done[0] == 1 and not S4.closing and S4.door_open == 0.0)
-	# 4-1 cleared (the owner's wish, 1.27.0): its end door, the bridge's, slides open and the gold bee comes out to the doorway; then black
+	# 4-1 cleared (the owner's wish, 1.27.0): its end door, the control room's, slides open and the gold bee comes out to the doorway; then black
 	for c_skip41 in [false, true]:
 		if c_skip41: gm.begin(4); S4 = w.ship
 		var c_D: Dictionary = S4.doors[0]; var c_n0: int = en.list.size(); Snd.played.clear(); c_done[0] = 0; ct.start_outro(c_end); var c_k41 := ct.kind()
@@ -1866,14 +1900,24 @@ func _ready() -> void:
 		else: c_run.call(2.0); c_open_mid = c_D.open; c_bee_mid = c_bee.pos if c_bee != null else Vector3.ZERO; c_run.call(6.5)
 		var c_face := 9.0
 		if c_bee != null: c_face = absf(angle_difference(float(c_bee.yaw), atan2(cam.global_position.x - c_bee.pos.x, cam.global_position.z - c_bee.pos.z)))
-		check("4-1's ending: down the corridor the bridge's door at its end slides open, the gold bee comes out of the dark to the doorway and turns its eyes on you; then black, the airlock left shut (%s)" % ("skipped" if c_skip41 else "watched"),
+		check("4-1's ending: down the corridor the control room's door at its end slides open, the gold bee comes out to the doorway and turns its eyes on you; then black, the airlock left shut (%s)" % ("skipped" if c_skip41 else "watched"),
 			c_k41 == "beedoor" and c_bee != null and c_bee.type == "gdrone" and c_bee.scale == 1.25 and c_bee.no_pay and not c_bee.bar.visible and c_done[0] == 1 and not ct.active()
 			and is_equal_approx(float(c_D.open), 1.0) and c_D.mode == "open" and absf(c_bee.pos.x - (float(c_D.x) + 2.8)) < 0.05 and absf(c_bee.pos.z - (c_D.z0 + c_D.z1) / 2.0) < 0.5 and c_face < 0.05
 			and ct.fade_to == 1.0 and S4.door_open == 0.0 and (c_skip41 or (c_open_mid > 0.3 and c_open_mid < 1.0 and c_bee_mid.x > float(c_D.x) + 4.0 and Snd.played.has("clank") and Snd.played.has("alarm"))),
 			[c_k41, c_open_mid, c_bee_mid, c_bee.pos if c_bee != null else null, c_face, c_D.mode])
-	# 4-2 and 4-3 leave by the airlock
-	gm.begin(14); S4 = w.ship; c_done[0] = 0; ct.start_outro(c_end); var c_k42 := ct.kind(); c_run.call(7.5)
-	check("out of 4-2: back through the airlock, and it shuts", c_k42 == "shipout" and c_done[0] == 1 and S4.door_open == 0.0 and ct.fade_to == 1.0)
+	# 4-2 cleared (the owner's, 1.37.0): in the control room the door in its left wall slides open onto the way to the main hall; then black
+	for c_skip42 in [false, true]:
+		gm.begin(14); S4 = w.ship; var c_LD: Dictionary = S4.doors[2]; Snd.played.clear(); c_done[0] = 0; ct.start_outro(c_end); var c_k42 := ct.kind(); var c_lmid := -1.0; var c_cam42 := Vector3.ZERO; var c_look42 := Vector3.ZERO
+		if c_skip42: c_run.call(0.5); ct.skip()
+		else:
+			c_run.call(1.6); c_lmid = float(c_LD.open); c_run.call(3.0); c_cam42 = cam.global_position; c_look42 = -cam.global_transform.basis.z; c_run.call(3.5)
+		var c_lm := Ship.door_mid(c_LD)
+		check("4-2's ending: in the control room the door in its left wall, by the one you came in at, slides open on the passage to the main hall's door, the view drawn up to it; then black, the door open for good, the airlock left shut (%s)" % ("skipped" if c_skip42 else "watched"),
+			c_k42 == "leftdoor" and c_LD.get("left", false) and c_done[0] == 1 and not ct.active() and is_equal_approx(float(c_LD.open), 1.0) and c_LD.mode == "open" and c_LD.col == null
+			and (c_LD.a as Node3D).position.x < c_lm.x - 2.4 and (c_LD.b as Node3D).position.x > c_lm.x + 2.4 and ct.fade_to == 1.0 and S4.door_open == 0.0 and S4.doors[1].mode == "shut"
+			and Phys.line_of_sight(Vector3(c_lm.x, 1.6, c_lm.y + 5.0), Vector3(c_lm.x, 1.6, c_lm.y - 12.0))
+			and (c_skip42 or (c_lmid > 0.3 and c_lmid < 1.0 and Snd.played.has("clank") and Ship.room_at(c_cam42.x, c_cam42.z) == Ship.ROOMS[0] and c_look42.z < -0.8)),
+			[c_k42, c_lmid, c_LD.open, c_LD.mode, c_cam42, c_look42])
 	# a sealed door: a look at the bee, its name, then you are inside and it locks
 	for c_skip in [false, true]:
 		gm.begin(14); S4 = w.ship; var D4: Dictionary = S4.doors[0]; var bee = S4.drone(D4)
@@ -1886,13 +1930,14 @@ func _ready() -> void:
 			c_kind == "boss" and c_mid == "cut" and D4.mode == "locked" and not bee.sealed and absf(pl.pos.x - (D4.x + D4.inward * 2.4)) < 1e-4 and not ct.active(), [c_kind, c_mid, D4.mode, pl.pos])
 		check("the bee's health bar is out of the picture while it is shown, and back as it was once that is over (%s)" % ("skipped" if c_skip else "watched"), c_bar_hid and bee.bar.visible)
 	S4.on_cut = Callable(); Snd.keep_log = false
-	# 4-2 and 4-3 start in the corridor: their opening comes down it behind you to your eyes, the airlock left shut; out through the airlock all the same
+	# 4-2 starts in the corridor, 4-3 in the passage beyond the control room's left door: their opening comes down to your eyes from behind
+	# you (4-3's through that door, open), the airlock left shut; out of 4-3 through the airlock
 	for c_part in [14, 15]:
 		gm.begin(c_part); S4 = w.ship; c_done[0] = 0; ct.start_intro(c_part, c_end); var c_k := ct.kind(); var c_back := 0.0
 		for i in 200:
 			ct.update(1.0 / 30.0); S4.anim_door(1.0 / 30.0); c_back = maxf(c_back, cam.global_position.distance_to(Vector3(w.start.x, Player.EYE, w.start.z)))
 			if not ct.active(): break
-		check("%s's opening: down the corridor behind you to your eyes, its door ahead; the airlock stays shut" % Store.STAGE_TAG[c_part],
+		check("%s's opening: down to your eyes from behind you, its door ahead; the airlock stays shut" % Store.STAGE_TAG[c_part],
 			c_k == "shipdoor" and c_done[0] == 1 and c_back > 10.0 and S4.door_open == 0.0 and cam.global_position.distance_to(Vector3(w.start.x, Player.EYE, w.start.z)) < 0.3, [c_k, c_back, cam.global_position])
 	c_done[0] = 0; ct.start_outro(c_end); c_run.call(7.5)
 	check("out of 4-3 too through the airlock, and it shuts", c_done[0] == 1 and S4.door_open == 0.0 and ct.fade_to == 1.0)
@@ -1995,11 +2040,20 @@ func _ready() -> void:
 	check("the gun book: a one-round magazine counts its reload in the DPS, and every gun shows DPS with the reload too", cx_g.size() == 9 and str(cx_rk.rows[2][1]) == cx_dps + " · 재장전 포함 " + cx_dps
 		and str(cx_g[0].rows[2][1]).contains(" · 재장전 포함 ") and cx_g[8].name == "근접 공격", [cx_rk.rows[2][1], cx_dps])
 	var cx_keep: Dictionary = Store.save; var cx_dev: bool = Store.settings.dev; Store.settings.dev = false; Store.save = Store.save0()
-	var cx_none := not Codex.ready() and cx_all.filter(func(e): return Codex.seen(e.st)).is_empty(); Store.save.cleared = [1]
-	var cx_one := Codex.ready() and cx_all.filter(func(e): return Codex.seen(e.st)).size() == 2 and Codex.seen(["3", "3-1", "3-2"]) == false
-	Store.save.cleared = [7]; var cx_safari := Codex.seen(["3", "3-1", "3-2"]) and not Codex.seen(["3", "3-2"])
+	var cx_fresh := Codex.ready() and cx_all.all(func(e): return Codex.seen(e.st)) and Codex.seen(["3", "3-2"]) and Codex.seen(["6-B"])
+	var cxm := Ui.new(); cxm.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); cxm.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
+	cxm.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); cxm.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf"); cxm.on_settings = func() -> void: pass
+	add_child(cxm); cxm._build_menu(); cxm.refresh_menu(); var cx_btn: Button = cxm.rail_btns[4]; var cx_btn_ok := not cx_btn.disabled and str(cx_btn.get_meta("label")) == "도감"
+	cxm.queue_free()
+	var cxu2 := Ui.new(); add_child(cxu2); cxu2._build_codex(); cxu2.cx_tab = "enemy"; cxu2.cx_st = "all"; cxu2.render_codex()
+	var cx_locked := 0
+	for lb2 in cxu2.cx_list.find_children("*", "Label", true, false):
+		if str(lb2.text) == "???" or str(lb2.text).ends_with("깨면 열립니다"): cx_locked += 1
+	var cx_tabs: Array = cxu2.cx_list.find_children("*", "Button", true, false).map(func(b2): return str(b2.text)).filter(func(t2): return t2.begins_with("적 도감"))
+	cxu2.queue_free()
 	Store.save = cx_keep; Store.settings.dev = cx_dev
-	check("the book opens with the first clear, and each card with a stage it is in", cx_none and cx_one and cx_safari)
+	check("the book and every card in it are open from the start (1.37.0, the owner's): with nothing cleared and not in developer mode, the menu's button reads '도감' and opens it, and no enemy's card is hidden ('???')",
+		cx_fresh and cx_btn_ok and cx_locked == 0 and cx_tabs.size() == 1 and str(cx_tabs[0]) == "적 도감 %d/%d" % [cx_all.size(), cx_all.size()], [cx_fresh, cx_btn_ok, cx_locked, cx_tabs])
 	# ---------------- the fight's screen and its effects ----------------
 	var hud_m := {"game": gm, "player": pl, "enemies": en, "loot": lt, "guns": g, "state": "playing", "time": 0.0}
 	var hud9 := Hud.new(); hud9.m = hud_m; gm.begin(1); pl.reset(0, 6, 0.0)
@@ -2271,7 +2325,7 @@ func _ready() -> void:
 		ProjectSettings.get_setting("rendering/textures/default_filters/anisotropic_filtering_level") == 4 and ProjectSettings.get_setting("rendering/textures/default_filters/anisotropic_filtering_level.mobile", 0) == 3)
 	gm.begin(1); var sv_night := not w.sun_spr.visible; gm.begin(7); gm.begin(9); var sv_toyroom := not w.sun_spr.visible; gm.begin(1)
 	check("the sun is for the day: gone again by night, and not in stage 5's room", sv_night and sv_toyroom)
-	# ---- E 4: the ship and its crew, as the browser game draws them (its whole ship is 4-2's and 4-3's; 4-1's corridor after) ----
+	# ---- E 4: the ship and its crew, as the browser game draws them (the one ship of all three parts since 1.37.0; 4-1 played on it after) ----
 	gm.begin(14); var e4_find := func(nm: String) -> Node: return w.group.find_child(nm, true, false)
 	var e4_w := []
 	for t: ImageTexture in [Ship.plate_tex(), Ship.hall_tex(), Ship.panel_tex(), Ship.grate_tex(), Ship.carpet_tex(), Ship.ceil_tex(), Ship.step_tex(), Ship.space_tex(0.62), Ship.shaft_tex()]: e4_w.push_back(t.get_width())
@@ -2307,26 +2361,29 @@ func _ready() -> void:
 		var e4_want := Vector2(e4_v.z, e4_v.y) if absf(e4_n.x) > 0.5 else (Vector2(e4_v.x, e4_v.z) if absf(e4_n.y) > 0.5 else Vector2(e4_v.x, e4_v.y))
 		e4_uv_ok = e4_uv_ok and e4_u.distance_to(Vector2(e4_want.x / 3.0, 1.0 - e4_want.y / 3.0)) < 1e-4
 	var e4_fc: MeshInstance3D = e4_find.call("Floor_corr")
-	check("4: walls in panels laid by the metre (3 m a picture on every face, as uvBox), the corridor's floor in plates, the passage's a grating, the bridge carpeted",
+	check("4: walls in panels laid by the metre (3 m a picture on every face, as uvBox), the corridor's floor in plates, the passage's a grating, the control room carpeted",
 		e4_uv_ok and (e4_wm.material_override as StandardMaterial3D).albedo_texture == Ship.panel_tex() and (e4_fc.material_override as StandardMaterial3D).albedo_texture == Ship.plate_tex()
 		and ((e4_find.call("Floor_pass") as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.grate_tex() and ((e4_find.call("Floor_bridge") as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.carpet_tex())
 	var e4_pm: MeshInstance3D = e4_find.call("Pipes"); var e4_pmat := e4_pm.material_override as StandardMaterial3D; var e4_gl: MeshInstance3D = e4_find.call("Glow")
-	check("4: pipes along the passage and the corridor, the bridge's railings with posts (from x -118.0, its west gallery's since 1.31.0), rings up the reactor's column from the bottom of the pit to 40 m (steel, no shadow on them); the glowing strips unlit and unshadowed",
-		absf(e4_pm.mesh.get_aabb().position.x + 118.04) < 0.01 and absf(e4_pm.mesh.get_aabb().end.x - 116.74) < 0.01 and absf(e4_pm.mesh.get_aabb().position.y + 9.254) < 0.01 and absf(e4_pm.mesh.get_aabb().end.y - 40.454) < 0.01 and e4_pmat.albedo_color.is_equal_approx(World.lin("59627a")) and is_equal_approx(e4_pmat.roughness, 0.45) and is_equal_approx(e4_pmat.metallic, 0.6)
+	check("4: pipes along the corridor and the passage (from the west leg's wall, x -46.4), the control room's railings with posts (to x 84.0, its gallery before the windows), rings up the reactor's column from the bottom of the pit to 40 m (steel, no shadow on them); the glowing strips unlit and unshadowed",
+		absf(e4_pm.mesh.get_aabb().position.x + 46.36) < 0.01 and absf(e4_pm.mesh.get_aabb().end.x - 84.04) < 0.01 and absf(e4_pm.mesh.get_aabb().position.y + 9.254) < 0.01 and absf(e4_pm.mesh.get_aabb().end.y - 40.454) < 0.01 and e4_pmat.albedo_color.is_equal_approx(World.lin("59627a")) and is_equal_approx(e4_pmat.roughness, 0.45) and is_equal_approx(e4_pmat.metallic, 0.6)
 		and e4_pmat.stencil_reference == MoonShadow.UNSHADOWED and (e4_gl.material_override as StandardMaterial3D).shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and (e4_gl.material_override as StandardMaterial3D).stencil_reference == MoonShadow.UNSHADOWED,
 		e4_pm.mesh.get_aabb())
 	var e4_bw: MeshInstance3D = e4_find.call("BridgeWindow"); var e4_hw: MeshInstance3D = e4_find.call("HallWindow"); var e4_signs := 0
 	for e4_n2 in w.group.find_children("*", "MeshInstance3D", true, false):
 		var e4_q = (e4_n2 as MeshInstance3D).mesh
 		if e4_q is QuadMesh and ((e4_q as QuadMesh).size.is_equal_approx(Vector2(4.3, 4.3 * 0.3125)) or (e4_q as QuadMesh).size.is_equal_approx(Vector2(4.4, 4.4 * 0.3125))): e4_signs += 1
-	check("4: windows onto space on the bridge (27 x 11) and on three sides of the hall (east 46 x 10, north and south 40 x 7), four signs (two at the junction, one hung before each door), five red lamps blinking in the passage",
-		(e4_bw.mesh as QuadMesh).size == Vector2(27, 11) and (e4_hw.mesh as QuadMesh).size == Vector2(46, 10) and ((e4_find.call("HallWindowN") as MeshInstance3D).mesh as QuadMesh).size == Vector2(40, 7) and ((e4_find.call("HallWindowS") as MeshInstance3D).mesh as QuadMesh).size == Vector2(40, 7) and (e4_bw.material_override as StandardMaterial3D).albedo_texture == Ship.space_tex(0.62) and e4_signs == 4 and w.blink.size() == 5, [e4_signs, w.blink.size()])
+	var e4_hwW: MeshInstance3D = e4_find.call("HallWindowW"); var e4_hwE: MeshInstance3D = e4_find.call("HallWindowE"); var e4_HR: Array = Ship.ROOMS[2]
+	check("4: windows onto space across the control room's far end (27 x 11) and on three sides of the hall (46 x 10 across from its door, 40 x 7 west and east), four signs (one at the top of the corridor's west leg, one hung before each of the two doors you go in at, one over the control room's left door), six red lamps blinking (four along the corridor, two before the hall's door)",
+		(e4_bw.mesh as QuadMesh).size == Vector2(27, 11) and (e4_hw.mesh as QuadMesh).size == Vector2(46, 10) and (e4_hwW.mesh as QuadMesh).size == Vector2(40, 7) and (e4_hwE.mesh as QuadMesh).size == Vector2(40, 7) and (e4_bw.material_override as StandardMaterial3D).albedo_texture == Ship.space_tex(0.62)
+		and absf(e4_bw.position.x - (Ship.BRIDGE.x1 - 0.03)) < 1e-4 and absf(e4_hw.position.z - (e4_HR[1] + 0.03)) < 1e-4 and absf(e4_hwW.position.x - (e4_HR[0] + 0.03)) < 1e-4 and absf(e4_hwE.position.x - (e4_HR[2] - 0.03)) < 1e-4
+		and e4_signs == 4 and w.blink.size() == 6, [e4_signs, w.blink.size()])
 	var e4_sh: Ship = w.ship; e4_sh.update(0.01, 0.3); var e4_k := 0.85 + 0.15 * sin(4.3 * 0.3); var e4_ry0: float = e4_sh.ring.rotation.y; var e4_ry2: float = e4_sh.ring2.rotation.y; e4_sh.update(0.5, 0.8)
 	var e4_rt: TorusMesh = (e4_sh.ring as MeshInstance3D).mesh; var e4_rt2: TorusMesh = (e4_sh.ring2 as MeshInstance3D).mesh
-	check("4: the bridge's screens flicker, two rings of light over the reactor (9 and 3.6 m round, 31.7 and 41 m up, lamps on them) turn slowly opposite ways, the key is a gold bow and shaft with an added glow",
+	check("4: the control room's screens flicker, two rings of light over the reactor (9 and 3.6 m round, 31.7 and 41 m up, lamps on them) turn slowly opposite ways, the key is a gold bow and shaft with an added glow",
 		e4_sh.screens_mat.albedo_color.is_equal_approx(World.lin(Color(0.85 + 0.15 * sin(4.3 * 0.8), 0.85 + 0.15 * sin(4.3 * 0.8), 0.85 + 0.15 * sin(4.3 * 0.8)))) and e4_k > 0.0
 		and is_equal_approx(e4_sh.ring.rotation.y - e4_ry0, 0.5 * 0.35) and is_equal_approx(e4_sh.ring2.rotation.y - e4_ry2, -0.5 * 0.6) and is_equal_approx(e4_rt.outer_radius, 9.2) and is_equal_approx(e4_rt2.outer_radius, 3.8)
-		and e4_sh.ring.position.distance_to(Vector3(115, 31.7, -2)) < 1e-4 and e4_sh.ring2.position.distance_to(Vector3(115, 41, -2)) < 1e-4 and e4_sh.ring.get_child_count() == 12 and e4_sh.ring2.get_child_count() == 6
+		and e4_sh.ring.position.distance_to(Vector3(Ship.HALL_C.x, 31.7, Ship.HALL_C.y)) < 1e-4 and e4_sh.ring2.position.distance_to(Vector3(Ship.HALL_C.x, 41, Ship.HALL_C.y)) < 1e-4 and e4_sh.ring.get_child_count() == 12 and e4_sh.ring2.get_child_count() == 6
 		and e4_sh.key_obj.get_child(0).mesh is TorusMesh and (e4_sh.key_glow.material_override as StandardMaterial3D).blend_mode == BaseMaterial3D.BLEND_MODE_ADD)
 	var e4_pit: Array = ["PitSteps", "PitLandings", "PitFloor", "Roof", "Core"].map(func(nm: String): return e4_find.call(nm))
 	var e4_rf: MeshInstance3D = e4_pit[3]; var e4_rfa: Array = e4_rf.mesh.surface_get_arrays(0); var e4_rfm := e4_rf.material_override as StandardMaterial3D
@@ -2336,7 +2393,7 @@ func _ready() -> void:
 		and Array(e4_rfa[Mesh.ARRAY_NORMAL]).all(func(nv: Vector3): return nv.y < -0.8) and e4_rfm.albedo_texture == Ship.roof_tex() and e4_rfm.cull_mode == BaseMaterial3D.CULL_DISABLED
 		and (e4_h0.shaft as Node3D).visible and (e4_h0.shaft as Node3D).scale.y > 0.5 and ((e4_h0.shaft as MeshInstance3D).mesh as CylinderMesh).cap_top == false and e4_sh.hatches.size() == 8
 		and float(e4_h7.y) == -12.0 and (e4_h7.shaft as Node3D).visible and absf((e4_h7.shaft as Node3D).position.y - (-12.0 + 1.7 * (e4_h7.shaft as Node3D).scale.y)) < 1e-4)
-	# 4-1's own ship (1.27.0): the ┌ corridor, the airlock, and behind the bridge's door at its end the bee's room
+	# 4-1 played on the same ship (1.37.0; a ship of its own from 1.27.0): the ┌ corridor from the airlock, the control room behind the door at its end, the hall beyond
 	gm.begin(4); var e41_signs := []
 	var e41_find := func(nm: String) -> Node: return w.group.find_child(nm, true, false)
 	for e4_n4 in w.group.find_children("*", "MeshInstance3D", true, false):
@@ -2344,16 +2401,16 @@ func _ready() -> void:
 		if e4_q4 is QuadMesh and ((e4_q4 as QuadMesh).size.is_equal_approx(Vector2(4.3, 4.3 * 0.3125)) or (e4_q4 as QuadMesh).size.is_equal_approx(Vector2(4.4, 4.4 * 0.3125))): e41_signs.push_back(e4_n4)
 	var e41_fl := [e41_find.call("Floor_corr"), e41_find.call("Floor_lock"), e41_find.call("Floor_bridge")]
 	var e41_right: bool = e41_signs.any(func(n): return ((n as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.sign_tex("운전실", "right", Color("f2a33a")))
-	check("4-1's ship: plates down its corridor, the airlock's grating, carpet behind the bridge's door with a window onto space; two signs (at the top of the west leg the bridge to the right, and one hung before its door), four red lamps blinking; no bridge, hall, pit or crates",
+	check("4-1's ship is the whole ship: plates down its corridor, the airlock's grating, carpet in the control room behind the door at its end with its window onto space, the hall and its pit beyond; the same four signs (at the top of the west leg the control room to the right) and six red lamps; the key unseen, no crates",
 		e41_fl.all(func(n): return n != null) and ((e41_fl[0] as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.plate_tex() and ((e41_fl[1] as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.grate_tex()
-		and ((e41_fl[2] as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.carpet_tex() and e41_find.call("BeeWindow") != null and e41_signs.size() == 2 and e41_right and w.blink.size() == 4
-		and e41_find.call("BridgeWindow") == null and e41_find.call("HallWindow") == null and e41_find.call("PitSteps") == null and w.ship.hatches.is_empty() and w.ship.key_obj == null and w.crate_mmi == null, [e41_signs.size(), e41_right, w.blink.size()])
+		and ((e41_fl[2] as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.carpet_tex() and e41_find.call("BeeWindow") == null and e41_signs.size() == 4 and e41_right and w.blink.size() == 6
+		and e41_find.call("BridgeWindow") != null and e41_find.call("HallWindow") != null and e41_find.call("PitSteps") != null and w.ship.hatches.size() == 8 and not w.ship.key_obj.visible and w.crate_mmi == null, [e41_signs.size(), e41_right, w.blink.size()])
 	# the crew (4-1's corridor has neither the bee nor the boss: those two are put on board here to be looked at, as 4-2 and 4-3 put them)
 	var q4_t := {}
 	for q4_e in en.list:
 		if not q4_t.has(q4_e.type): q4_t[q4_e.type] = q4_e
-	if not q4_t.has("gdrone"): q4_t.gdrone = en.spawn("gdrone", -108.0, -7.5, {"y": 9.5, "scale": 1.25, "yaw": PI / 2})
-	if not q4_t.has("bdrone"): var q4_bo: Dictionary = Game.BOSS[15].duplicate(); q4_bo.merge({"boss": true, "yaw": -PI / 2, "y": 9.5}, true); q4_t.bdrone = en.spawn("bdrone", 106.0, 22.0, q4_bo)
+	if not q4_t.has("gdrone"): q4_t.gdrone = en.spawn("gdrone", Ship.BEE_AT.x, Ship.BEE_AT.z, {"y": Ship.BEE_AT.y, "scale": 1.25, "yaw": -PI / 2})
+	if not q4_t.has("bdrone"): var q4_bo: Dictionary = Game.BOSS[15].duplicate(); q4_bo.merge({"boss": true, "yaw": 0.0, "y": Ship.BOSS_AT.y}, true); q4_t.bdrone = en.spawn("bdrone", Ship.BOSS_AT.x, Ship.BOSS_AT.z, q4_bo)
 	var q4_body := 0; var q4_kit_ok := true
 	for q4_n in (q4_t.patrol.g as Node3D).find_children("*", "MeshInstance3D", true, false):
 		if q4_n == q4_t.patrol.far: continue   # (the whole baked for far away, which D10 checks below)

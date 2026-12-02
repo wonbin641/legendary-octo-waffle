@@ -461,7 +461,7 @@ func build_stage(stage: int) -> void:
 	if S.get("road", false): road = DemonRoad.new(); road.build(self, G); return   # (6-A: a party of four from the camp in the wood)
 	if S.get("altar", false):   # (6-B: alone with your guns, from the west foundry; the summon battle: the landmarks in their niches, you at yours)
 		altar = Caldera.new(); altar.build(self, G, Realm.picked_race() if Realm.picked_altar() == "plain" else ""); plain = altar.plain; return
-	if S.get("ship", false): Phys.set_world_size(166.0); Phys.set_nav(334, 1.0); ship = Ship.new(); ship.part = Store.ship(stage); ship.build(self, G, S, R); return
+	if S.get("ship", false): Phys.set_world_size(200.0); Phys.set_nav(404, 1.0); ship = Ship.new(); ship.part = Store.ship(stage); ship.build(self, G, S, R); return   # (the one ship, airlock to main hall: z 30 to -194)
 	if S.get("lab", false): Phys.set_world_size(Lab.HALF + 1); Phys.set_nav(int(2 * Lab.HALF + 8), 1.0); lab = Lab.new(); lab.build(self, G, S, R); return
 	if S.get("savanna", false): Phys.set_world_size(178.0); Phys.set_nav(180, 2.0); safari = Safari.new(); safari.build(self, G, S, R); return
 	Phys.set_world_size(66.0); Phys.set_nav(140, 1.0)

@@ -1,66 +1,83 @@
 class_name Ship
 extends RefCounted
-## Stage 4: inside a spaceship. From the airlock a narrow dog-leg passage climbs north into a long corridor (160 m). The bridge is at
-## its west end (two storeys, a gallery at 7 m), the main hall at its east end with the reactor in the middle. Both have sliding doors.
-## Ported from src/04f_ship.js: the same walls, the same colliders in the same order, the same crates. The main hall is the browser
-## game's 5.16 hall since 1.28.0 (the owner's wish): an upside-down stepped pyramid open in its floor from the start, a pyramid roof.
-## The ship is played in three parts (Store.SHIP). 4-2 ("bridge") and 4-3 ("hall") are played on the whole ship: 4-2 from the
-## corridor's west end into the bridge and its gold bee, 4-3 from its east end into the main hall and the boss drone. Only that
-## part's robots are on board, and only its door opens. 4-1 ("corr") has a ship of its own since 1.27.0 (the owner's wish): just a
-## corridor bent like a ㄱ turned over to the right (┌), from the same airlock straight north up its west leg, then right along its
-## east leg to the bridge's door at its end, shut. No crates there (so no health potions), barricades along its walls, and behind
-## most of them a spider mine buried where the barricade hides it. Cleared, that door slides open and the gold bee comes out (Cut).
+## Stage 4: inside a spaceship, one ship played in three parts (Store.SHIP), the same ship whichever part is played (1.37.0, the
+## owner's). From the airlock a corridor bent like a ㄱ turned over to the right (┌) runs straight north up its west leg, then right
+## along its east leg to the control room's door at its end: 4-1, the corridor's robots, no crates, barricades along its walls and
+## behind most of them a spider mine buried where the barricade hides it; cleared, that door slides open and the queen bee comes out
+## to it (Cut). Behind the door the control room (운전실), two storeys high: a window onto space across its far end, consoles facing
+## it, a gallery at 7 m round that end and along its sides, a stair up each side from by the door. 4-2 starts at that door: the queen
+## bee and her escort, the door locking behind you; she down, the door in the control room's left wall, by the one you came in at,
+## slides open onto a short passage north to the main hall's door (Cut). 4-3 starts in that passage, the control room open behind
+## you: the main hall (메인홀), an upside-down stepped pyramid sunk in its floor and open from the start, a pyramid roof over it, the
+## boss drone. Only the part's robots are on board, and only its own door lets you in.
+## The control room is the browser game's bridge (src/04f_ship.js), its stairs and gallery as the owner turned them in 1.31.0, the
+## whole of it turned round to face its door; the main hall the browser game's 5.16 hall (the owner's, 1.28.0), turned to its door;
+## the airlock and the ┌ corridor 4-1's of 1.27.0 (until 1.37.0 a ship of its own: 4-2 and 4-3 were played on the browser game's ship,
+## its long straight corridor between the bridge and the hall)
 
 const ROOMS := [   # x0, z0, x1, z1, ceiling height, kind
-	[-123.0, -28.0, -92.0, 13.0, 16.0, "bridge"], [-92.0, -12.5, 68.0, -2.5, 6.0, "corr"], [68.0, -48.5, 162.0, 44.5, 20.0, "hall"],   # (the hall's: the top of its walls, where its roof starts)
-	[-26.5, -2.5, -22.0, 7.0, 4.5, "pass"], [-44.0, 7.0, -22.0, 13.0, 4.5, "pass"], [-44.0, 13.0, -39.5, 25.0, 4.5, "pass"], [-44.0, 25.0, -39.5, 29.5, 4.5, "lock"]]
+	[58.0, -85.5, 89.0, -44.5, 16.0, "bridge"], [-37.0, -70.0, 58.0, -60.0, 6.0, "corr"], [20.0, -193.5, 113.0, -99.5, 20.0, "hall"],   # (the hall's: the top of its walls, where its roof starts)
+	[-46.5, -70.0, -37.0, 25.0, 6.0, "corr"], [58.5, -99.5, 63.5, -85.5, 6.0, "pass"], [-44.0, 25.0, -39.5, 29.5, 4.5, "lock"]]
+## the corridor's two legs among ROOMS: the west (north from the airlock, 9.5 m wide, 95 m long) and the east (10 m wide, 95 m long
+## from the turn to the control room's door); the passage from the control room's left door north to the hall's (5 m wide, 14 m long)
+const LEG_W := 3
+const LEG_E := 1
+const PASS := 4
 const START := {"x": -41.75, "z": 22.6, "yaw": 0.0}
-## where each part starts: 4-1 in the airlock; 4-2 and 4-3 in the corridor a few steps from their door, facing it
-const STARTS := {"corr": START, "bridge": {"x": -84.0, "z": -7.5, "yaw": PI / 2}, "hall": {"x": 60.0, "z": -7.5, "yaw": -PI / 2}}
+## where each part starts: 4-1 in the airlock; 4-2 in the corridor a few steps from the control room's door, 4-3 in the passage a few
+## steps from the hall's, facing it
+const STARTS := {"corr": START, "bridge": {"x": 50.0, "z": -65.0, "yaw": -PI / 2}, "hall": {"x": 61.0, "z": -91.5, "yaw": 0.0}}
 const DOOR_Z := 25.0
-## the main hall (the browser game's 5.16, again since 1.28.0: the owner's wish), 94 x 93 m: sunk in the middle of its floor and open
-## from the start, an upside-down stepped pyramid, four flights of eight 37.5 cm steps down all four sides with a landing after each of
-## the first three, to a floor 12 m below with the reactor standing in it; square pillars on the corners of the first and the third
-## landing; over the hall a pyramid roof from the top of its 20 m walls to a point 46 m up, so from the side it is a diamond: a pyramid
-## on top, a pyramid upside down below
-const HALL_C := Vector2(115.0, -2.0)   # its middle (x, z)
-const PYR_OX := 38.5                   # the rim's half-size
-const PYR_OZ := 38.0
-const PYR_PER := 8                     # steps a flight
-const PYR_LAND := [4.0, 3.0, 3.5]      # the three landings' depth
+## the main hall (the browser game's 5.16, again since 1.28.0: the owner's wish), 93 x 94 m, its door in the middle of its south wall
+## (a little west of it): sunk in the middle of its floor and open from the start, an upside-down stepped pyramid, four flights of
+## eight 37.5 cm steps down all four sides with a landing after each of the first three, to a floor 12 m below with the reactor
+## standing in it; square pillars on the corners of the first and the third landing; over the hall a pyramid roof from the top of
+## its 20 m walls to a point 46 m up, so from the side it is a diamond: a pyramid on top, a pyramid upside down below
+const HALL_C := Vector2(66.5, -146.5)   # its middle (x, z)
+const PYR_OX := 38.0                    # the rim's half-size
+const PYR_OZ := 38.5
+const PYR_PER := 8                      # steps a flight
+const PYR_LAND := [4.0, 3.0, 3.5]       # the three landings' depth
 const PYR_RISE := 0.375
 const PYR_RUN := 0.55
 const PYR_BOTTOM := -12.0
 const ROOF_WALL := 20.0
 const ROOF_APEX := 46.0
-const REACTOR := {"x": 115.0, "z": -2.0, "r": 1.7, "base": -11.65, "dais": 3.5}   # standing on its low dais at the bottom of the pit
-## the bridge: its floor, its gallery at gy round the west end and along the north and south walls (in from westX, out to stairHi),
-## the two stairs up those walls from stairLo by the door's end to stairHi: you climb the way you came in (the owner's, 1.31.0;
-## the browser game's gallery ran round the east end, over the door, its stairs rising back towards it)
-const BRIDGE := {"gy": 7.0, "x0": -123.0, "x1": -92.0, "z0": -28.0, "z1": 13.0, "stairLo": -98.0, "stairHi": -107.6, "westX": -118.0, "steps": 16}
-const DOORS := [{"x": -91.7, "z0": -12.5, "z1": -2.5, "h": 6.0, "name": "운전실", "inward": -1.0, "room": "bridge", "who": "gdrone", "title": "여왕벌드론", "tone": "bee", "part": "bridge"},
-	{"x": 67.7, "z0": -12.5, "z1": -2.5, "h": 6.0, "name": "메인홀", "inward": 1.0, "room": "hall", "who": "bdrone", "title": "최첨단 감시 드론 보스 B-3", "tone": "boss", "part": "hall"}]
-const KEY := Vector3(-105, 1.6, -7.5)   # the main hall's key, stuck upright in the commander's console on the bridge
-## the hatches that open at the boss's third phase: x, z and the floor they are in (four round the walkway, four round the reactor
-## at the bottom of the pit)
-const HALL_CRATES := 7   # of the whole ship's 24 supply crates, the hall's: on its walkway, clear of the door and of the patrols' beats
+const REACTOR := {"x": 66.5, "z": -146.5, "r": 1.7, "base": -11.65, "dais": 3.5}   # standing on its low dais at the bottom of the pit
+## the control room: its floor, the door's wall (x0, the west) and the windows' (x1, the east); its gallery at gy round the window end
+## (out to winX) and along the north and south walls (in from stairHi); the two stairs up those walls from stairLo by the door to
+## stairHi: you climb the way you came in (the owner's, 1.31.0; the browser game's gallery ran round the door's end, over it, its
+## stairs rising back towards it)
+const BRIDGE := {"gy": 7.0, "x0": 58.0, "x1": 89.0, "z0": -85.5, "z1": -44.5, "stairLo": 64.0, "stairHi": 73.6, "winX": 84.0, "steps": 16}
+## the doors that open, sliding: the control room's at the corridor's end, the hall's at the passage's end, and the control room's
+## left door onto that passage (it opens as 4-2 ends). ax: the axis its wall stands across ("x": a wall at x, the door's width along z;
+## "z": a wall at z); x, z: its middle; inward: which way along that axis is in. Each stands 0.3 m out from its room, under the
+## lintel over the opening
+const DOORS := [{"ax": "x", "x": 57.7, "z": -65.0, "z0": -70.0, "z1": -60.0, "h": 6.0, "name": "운전실", "inward": 1.0, "room": "bridge", "who": "gdrone", "title": "여왕벌드론", "tone": "bee", "part": "bridge"},
+	{"ax": "z", "x": 61.0, "z": -99.2, "x0": 58.5, "x1": 63.5, "h": 6.0, "name": "메인홀", "inward": -1.0, "room": "hall", "who": "bdrone", "title": "최첨단 감시 드론 보스 B-3", "tone": "boss", "part": "hall"},
+	{"ax": "z", "x": 61.0, "z": -85.8, "x0": 58.5, "x1": 63.5, "h": 6.0, "name": "메인홀", "inward": -1.0, "room": "pass", "who": "", "title": "", "tone": "", "part": "", "left": true}]
+const KEY := Vector3(71, 1.6, -65)   # the main hall's key, stuck upright in the commander's console in the control room
+const BEE_AT := Vector3(74.0, 9.5, -65.0)    # 4-2's queen bee, high over the commander's platform, facing the door
+const BOSS_AT := Vector3(61.0, 9.5, -127.5)  # 4-3's boss drone, 28 m in from the hall's door, facing it
+## the supply crates (none in 4-1): the corridor's (4-2 and 4-3), the control room's on its floor (4-2: and four on its stairs, three
+## up on its gallery), the hall's on its walkway (4-3)
+const CORR_CRATES := 13
+const BRIDGE_CRATES := 4
+const HALL_CRATES := 7
 ## the hall's eight patrols' beats (x0, z0, x1, z1, the floor): three round the walkway, three on the first landing (3 m down), one on
 ## the second (6 m) and one at the bottom of the pit, by the reactor
-const HALL_BEATS := [[84.0, -41.5, 146.0, -41.5, 0.0], [84.0, 37.5, 146.0, 37.5, 0.0], [155.0, -28.0, 155.0, 24.0, 0.0], [91.0, -33.875, 139.0, -33.875, -3.0],
-	[91.0, 29.875, 139.0, 29.875, -3.0], [147.375, -24.0, 147.375, 16.0, -3.0], [90.525, -18.0, 90.525, 10.0, -6.0], [106.0, 7.15, 124.0, 7.15, -12.0]]
-const HATCHES := [[115.0, -44.25, 0.0], [115.0, 40.25, 0.0], [157.75, -2.0, 0.0], [72.25, 22.0, 0.0], [108.5, -8.5, -12.0], [121.5, -8.5, -12.0], [108.5, 4.5, -12.0], [121.5, 4.5, -12.0]]
-# ---- 4-1's ship: the west leg (north from the airlock, 9.5 m wide, 95 m long), the east leg (10 m wide, 95 m long from the turn),
-# the room behind the bridge's door at its end (the bee's, only seen as the door opens), and the same airlock you start in
-const ROOMS_41 := [[-46.5, -70.0, -37.0, 25.0, 6.0, "corr"], [-37.0, -70.0, 58.0, -60.0, 6.0, "corr"], [58.0, -76.0, 78.0, -54.0, 9.0, "bridge"],
-	[-44.0, 25.0, -39.5, 29.5, 4.5, "lock"]]
-const DOOR_41 := {"x": 57.7, "z0": -70.0, "z1": -60.0, "h": 6.0, "name": "운전실", "inward": 1.0, "room": "bridge", "who": "gdrone", "title": "여왕벌드론", "tone": "bee", "part": "bridge"}
-## the barricades (3 m long, 0.7 m thick, 1.15 m high, a yellow top), 1.7 m off alternate walls every 12 m: [x, z, runs along x]
+const HALL_BEATS := [[27.0, -115.5, 27.0, -177.5, 0.0], [106.0, -115.5, 106.0, -177.5, 0.0], [40.5, -186.5, 92.5, -186.5, 0.0], [34.625, -122.5, 34.625, -170.5, -3.0],
+	[98.375, -122.5, 98.375, -170.5, -3.0], [44.5, -178.875, 84.5, -178.875, -3.0], [50.5, -122.025, 78.5, -122.025, -6.0], [75.65, -137.5, 75.65, -155.5, -12.0]]
+## the hatches that open at the boss's third phase: x, z and the floor they are in (four round the walkway, four round the reactor
+## at the bottom of the pit)
+const HATCHES := [[24.25, -146.5, 0.0], [108.75, -146.5, 0.0], [66.5, -189.25, 0.0], [90.5, -103.75, 0.0], [60.0, -140.0, -12.0], [60.0, -153.0, -12.0], [73.0, -140.0, -12.0], [73.0, -153.0, -12.0]]
+## the corridor's barricades (3 m long, 0.7 m thick, 1.15 m high, a yellow top), 1.7 m off alternate walls every 12 m: [x, z, runs along x]
 const BARS_41 := [[-44.8, 12.0, false], [-38.7, 0.0, false], [-44.8, -12.0, false], [-38.7, -24.0, false], [-44.8, -36.0, false], [-38.7, -48.0, false],
 	[-28.0, -61.7, true], [-16.0, -68.3, true], [-4.0, -61.7, true], [8.0, -68.3, true], [20.0, -61.7, true], [32.0, -68.3, true], [44.0, -61.7, true]]
 const BAR_HALF := [1.5, 0.35]   # half its length, half its thickness
-const BEE_41 := Vector3(70.0, 3.6, -65.0)   # where the gold bee hangs in the dark behind the door, until it opens
-const MAP_41 := {"cx": 16.0, "cz": -23.0, "h": 64.0}   # the tactical map's frame round 4-1's corridor (TacMap)
-static var rooms: Array = ROOMS   # the ship being played: its rooms (4-1's own, or the whole ship's), set as it is built
+const BEE_41 := Vector3(70.0, 3.6, -65.0)   # where the queen bee hangs in the control room behind its door as 4-1 ends, until it opens
+const MAP := {"cx": 33.0, "cz": -82.0, "h": 114.0}   # the tactical map's frame round the whole ship, the same for all three parts (TacMap)
+static var played := "corr"   # the part being played (set as the ship is built)
 
 var part := "corr"         # which of the three parts is played (Store.SHIP): set before build
 var steps: Array = []     # {k, ax, az, y, w, land}
@@ -76,7 +93,7 @@ var hatch_wait := 0.0
 var key := false           # the main hall's key, taken off the console as the gold bee falls (4-2)
 var key_obj: Node3D
 var key_hint_t := 0.0
-var pit_open := false      # the whole ship's main hall: its pit open in its floor from the start (Phys.PIT)
+var pit_open := false      # the main hall's pit open in its floor from the start (Phys.PIT), whichever part is played
 var player: Player
 var game = null
 var enemies = null
@@ -89,11 +106,11 @@ var screens_mat: StandardMaterial3D   # the bridge's screens, flickering
 var key_glow: MeshInstance3D
 
 static func room_at(x: float, z: float) -> Array:   # the room a point is in (the airlock does not count: you never get in there)
-	for R: Array in rooms:
+	for R: Array in ROOMS:
 		if R[5] != "lock" and x >= R[0] and x <= R[2] and z >= R[1] and z <= R[3]: return R
 	return []
 static func ceil_at(x: float, z: float) -> float:   # (under the hall's roof: a metre short of it)
-	for R: Array in rooms:
+	for R: Array in ROOMS:
 		if R[5] != "lock" and x >= R[0] and x <= R[2] and z >= R[1] and z <= R[3]: return hall_roof(x, z) - 1.0 if R[5] == "hall" else float(R[4])
 	return 30.0
 ## the underside of the hall's roof over a point
@@ -122,12 +139,12 @@ static func pillars() -> Array:
 					var x := HALL_C.x + sx * mx; var z := HALL_C.y + sz * mz
 					_pillars.push_back([x, z, half, float(L.y), hall_roof(x - sx * half, z - sz * half) + 0.3 if q[2] else float(L.y) + 32.0, q[2]])
 	return _pillars
-## where a drone that finds itself in no room heads for: the main hall on the whole ship, the long east leg on 4-1's
-static func home_room() -> Array: return ROOMS_41[1] if rooms == ROOMS_41 else ROOMS[2]
+## where a drone that finds itself in no room heads for: the room of the part played (4-1's: the corridor's long east leg)
+static func home_room() -> Array: return ROOMS[LEG_E] if played == "corr" else (ROOMS[0] if played == "bridge" else ROOMS[2])
 ## the spot behind barricade b where it hides a mine from the corridor: in the strip between it and its wall, at along metres
 ## from its middle
 static func behind_bar(b: int, along: float) -> Vector2:
-	var q: Array = BARS_41[b]; var R: Array = ROOMS_41[0] if not q[2] else ROOMS_41[1]
+	var q: Array = BARS_41[b]; var R: Array = ROOMS[LEG_W] if not q[2] else ROOMS[LEG_E]
 	if q[2]:   # the east leg: the strip on the wall's side, across z
 		var wz: float = R[1] if q[1] < (R[1] + R[3]) / 2.0 else R[3]; var fz: float = q[1] - BAR_HALF[1] if wz < q[1] else q[1] + BAR_HALF[1]
 		return Vector2(q[0] + along, (wz + fz) / 2.0)
@@ -378,19 +395,18 @@ static func tex_boxes(list: Array) -> ArrayMesh:
 	for q in list: st.append_from(Gfx.box(Vector3(q[0], q[1], q[2])), 0, Transform3D(Basis.IDENTITY, Vector3(q[3], q[4], q[5])))
 	return st.commit()
 
-func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
-	world = w; rooms = ROOMS_41 if part == "corr" else ROOMS
+func build(w: World, G: Node3D, S: Dictionary, _R: World.Rng) -> void:
+	world = w; played = part
 	steps = pyr_steps(); var lst: Dictionary = steps[-1]; pyr_bx = lst.ax - lst.w; pyr_bz = lst.az - lst.w   # (the floor at the bottom of the hall's pit)
 	var solid := []; var glow := []
 	var kit_mat := StandardMaterial3D.new(); kit_mat.vertex_color_use_as_albedo = true; kit_mat.vertex_color_is_srgb = true; kit_mat.roughness = 0.5; kit_mat.metallic = 0.45   # (vertex colours, as AnimalKit merges)
 	var glow_mat := StandardMaterial3D.new(); glow_mat.vertex_color_use_as_albedo = true; glow_mat.vertex_color_is_srgb = true; glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # (MeshBasicMaterial: no light, no shadow)
 	var box := func(x0: float, y0: float, z0: float, x1: float, y1: float, z1: float, col: String) -> void:
 		Phys.add_collider(x0, y0, z0, x1, y1, z1, "metal"); solid.push_back([x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, col])
-	# 1. the floor plan into a half-metre grid: every cell knows the ceiling over it (0 = outside the ship)
-	var CS := 0.5; var GX := -126.0; var GZ := -50.0; var NX := 580; var NZ := 192
-	if part == "corr": GX = -50.0; GZ = -80.0; NX = 264; NZ = 224   # (4-1's corridor: x -50..82, z -80..32)
+	# 1. the floor plan into a half-metre grid: every cell knows the ceiling over it (0 = outside the ship): x -50..116, z -196..32
+	var CS := 0.5; var GX := -50.0; var GZ := -196.0; var NX := 332; var NZ := 456
 	var h_at := PackedFloat32Array(); h_at.resize(NX * NZ)
-	for Rm in rooms:
+	for Rm in ROOMS:
 		var i0 := roundi((Rm[0] - GX) / CS); var i1 := roundi((Rm[2] - GX) / CS); var j0 := roundi((Rm[1] - GZ) / CS); var j1 := roundi((Rm[3] - GZ) / CS)
 		for i in range(i0, i1):
 			for j in range(j0, j1): h_at[j * NX + i] = maxf(h_at[j * NX + i], Rm[4])
@@ -415,12 +431,12 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 					elif cur != null: walls.push_back(_wall(pass_, d, a, cur, GX, GZ, CS, T)); cur = null
 	for q in walls: Phys.add_collider(q[0], q[1], q[2], q[3], q[4], q[5], "metal")
 	var wm := MeshInstance3D.new(); wm.name = "Walls"; wm.mesh = uv_boxes(walls, 3.0); wm.material_override = Gfx.std(Color.WHITE, 0.8, 0.2, panel_tex()); G.add_child(wm)
-	# 3. ceilings and floors: plates in the corridor, a grating in the passage, carpet on the bridge (the hall has a pyramid roof, and its
-	# floor is laid round its pit: section 7)
+	# 3. ceilings and floors: plates in the corridor, a grating in the passage and the airlock, carpet in the control room (the hall
+	# has a pyramid roof, and its floor is laid round its pit: _hall)
 	var floor_mat := {"corr": Gfx.std(Color.WHITE, 0.55, 0.45, plate_tex()), "pass": Gfx.std(Color.WHITE, 0.5, 0.6, grate_tex()), "bridge": Gfx.std(Color.WHITE, 0.9, 0.05, carpet_tex())}
 	floor_mat.lock = floor_mat.pass
 	var ceils := []
-	for Rm in rooms:
+	for Rm in ROOMS:
 		if Rm[5] == "hall": continue
 		Phys.add_collider(Rm[0], Rm[4], Rm[1], Rm[2], Rm[4] + 0.4, Rm[3], "metal"); ceils.push_back([Rm[0], Rm[4], Rm[1], Rm[2], Rm[4] + 0.4, Rm[3]])
 		var fs: float = 1.5 if Rm[5] == "pass" or Rm[5] == "lock" else (3.0 if Rm[5] == "bridge" else 6.0); var fx0: float = Rm[0]; var fz1: float = Rm[3]
@@ -435,84 +451,51 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 	var sign_at := func(tex: Texture2D, sx: float, sy: float, sz: float, ry: float, sw: float) -> void:   # unlit, as the browser game's MeshBasicMaterial
 		var sm_ := MeshInstance3D.new(); var sq := QuadMesh.new(); sq.size = Vector2(sw, sw * 0.3125); sm_.mesh = sq; var smat_ := Gfx.unlit(Color.WHITE); smat_.albedo_texture = tex; sm_.material_override = smat_
 		sm_.position = Vector3(sx, sy, sz); sm_.rotation.y = ry; G.add_child(sm_)
-	if part == "corr":   # 4-1: its own ship, the ┌ corridor
-		_build_41(w, G, solid, glow, box, pipe, sign_at); _kit(G, solid, glow, pipes, kit_mat, glow_mat)
-		Phys.index_colliders(); Phys.build_nav()
-		w.start = (STARTS[part] as Dictionary).duplicate(); w.spawns.clear(); return
-	# 4. the passage from the airlock: red warning lamps, the airlock door behind you
-	pipe.call(Vector3(-43.7, 3.9, 13), Vector3(-43.7, 3.9, 25), 0.12); pipe.call(Vector3(-39.8, 3.7, 13), Vector3(-39.8, 3.7, 25), 0.09)
-	pipe.call(Vector3(-44, 3.9, 7.3), Vector3(-22, 3.9, 7.3), 0.12); pipe.call(Vector3(-44, 3.7, 12.7), Vector3(-22, 3.7, 12.7), 0.09)
-	pipe.call(Vector3(-26.2, 3.9, -2.5), Vector3(-26.2, 3.9, 7), 0.12); pipe.call(Vector3(-22.3, 3.7, -2.5), Vector3(-22.3, 3.7, 7), 0.09)
-	for q in [[-41.75, 16.0], [-41.75, 20.0], [-38.0, 10.0], [-30.0, 10.0], [-24.25, 4.0], [-24.25, 0.0]]: glow.push_back([1.2, 0.05, 0.4, q[0], 4.46, q[1], "cfe6ff"])
-	var red := Gfx.unlit(World.lin("ff2a2a"))   # red warning lamps, blinking
-	for q in [[-43.95, 18.0], [-39.55, 14.0], [-33.0, 7.05], [-27.0, 12.95], [-26.45, 2.0]]:
-		var bl := MeshInstance3D.new(); bl.mesh = Gfx.box(Vector3(0.25, 0.25, 0.25)); bl.material_override = red; bl.position = Vector3(q[0], 3.4, q[1]); G.add_child(bl); w.blink.push_back(bl)
-	for q in [[-44.0, 7.0, -39.5, 13.0], [-26.5, 7.0, -22.0, 13.0], [-26.5, -2.5, -22.0, -1.6]]:   # hazard stripes at the turns
-		for i in range(0, roundi((q[2] - q[0]) / 0.5), 2): glow.push_back([0.5, 0.01, 0.12, q[0] + 0.25 + i * 0.5, 0.012, q[1] + 0.1, "e8b040"]); glow.push_back([0.5, 0.01, 0.12, q[0] + 0.25 + i * 0.5, 0.012, q[3] - 0.1, "e8b040"])
-	_airlock(w, G, solid)
-	# 5. the corridor (160 m): pipes, a light strip on each wall, panels in the ceiling, low barricades to hide behind
-	pipe.call(Vector3(-92, 5.2, -12.2), Vector3(68, 5.2, -12.2), 0.16); pipe.call(Vector3(-92, 4.7, -12.25), Vector3(68, 4.7, -12.25), 0.1)
-	pipe.call(Vector3(-92, 5.2, -2.8), Vector3(-26.5, 5.2, -2.8), 0.16); pipe.call(Vector3(-22, 5.2, -2.8), Vector3(68, 5.2, -2.8), 0.16)
-	for z: float in [-12.46, -2.54]: glow.push_back([160.0, 0.06, 0.04, -12.0, 2.4, z, "3a9cff"])
-	var x := -88.0
-	while x <= 64.0: glow.push_back([3.2, 0.06, 1.2, x, 5.97, -7.5, "dfeeff"]); x += 6.0
-	var bi := 0; x = -84.0
-	while x <= 60.0:
-		var z: float = -4.2 if bi % 2 else -10.8
-		if absf(x + 24.25) >= 4.0:   # keep the mouth of the passage clear
-			box.call(x - 1.5, 0.0, z - 0.35, x + 1.5, 1.15, z + 0.35, "454d60"); solid.push_back([3.04, 0.08, 0.74, x, 1.16, z, "e8b040"])
-		x += 12.0; bi += 1
-	var side_x := []
-	for sx: float in [-80.0, -55.0, -40.0, -15.0, 8.0, 33.0, 52.0]:   # sealed side doors along the corridor walls (the doors' face)
-		side_x.push_back(Transform3D(Basis.IDENTITY, Vector3(sx, 1.6, -12.44))); side_x.push_back(Transform3D(Basis.IDENTITY, Vector3(sx + 6, 1.6, -2.56)))
-		glow.push_back([0.3, 0.12, 0.05, sx + 1.5, 1.7, -12.36, "ff3a2a"]); glow.push_back([0.3, 0.12, 0.05, sx + 4.5, 1.7, -2.64, "ff3a2a"])
-	var sdm := Gfx.multimesh(Gfx.box(Vector3(2.4, 3.2, 0.12)), side_x); sdm.material_override = door_mat(2.4, 3.2); G.add_child(sdm); MoonShadow.no_receive(sdm)
-	sign_at.call(sign_tex("운전실", "left", Color("f2a33a")), -24.9, 3.3, -12.43, 0.0, 4.3); sign_at.call(sign_tex("메인홀", "right", Color("5ed6b0")), -18.1, 3.3, -12.43, 0.0, 4.3)
-	x = -86.0
-	while x <= 64.0: w.lamps.push_back({"x": x, "y": 5.2, "z": -7.5}); x += 12.0
-	for q in [[-41.75, 3.9, 18.0], [-33.0, 3.9, 10.0], [-24.25, 3.9, 2.5]]: w.lamps.push_back({"x": q[0], "y": q[1], "z": q[2]})
-	# 5b. the sliding doors onto the bridge and the hall: two leaves that part into the wall
+	# 4. the airlock you start in (4-1), the ┌ corridor, and the passage from the control room to the hall
+	_airlock(w, G, solid); _corridor(w, G, solid, glow, box, pipe, sign_at); _passage(w, G, glow, pipe)
+	# 5. the sliding doors: two leaves that part into the wall
 	for D: Dictionary in DOORS: _door(G, D, solid, glow, sign_at)
-	# 6. the bridge: 31 x 41 m and 16 m high. A two-storey wall of windows onto space, rows of consoles facing it, the commander's
-	# platform behind them, and an open gallery at 7 m round the west end (before the windows) and along the north and south walls,
-	# a wide stair up each of those walls from the door's end: you climb the way you came in (1.31.0)
-	var BR := BRIDGE; var GY: float = BR.gy
+	# 6. the control room: 31 x 41 m and 16 m high. A two-storey wall of windows onto space at its far (east) end, rows of consoles
+	# facing it, the commander's platform behind them, and an open gallery at 7 m round the window end and along the north and south
+	# walls, a wide stair up each of those walls from by the door: you climb the way you came in (1.31.0). In the north wall, by the
+	# door you come in at, its left door onto the passage to the main hall
+	var BR := BRIDGE; var GY: float = BR.gy; var BZ: float = (BR.z0 + BR.z1) / 2.0
 	var win := MeshInstance3D.new(); win.name = "BridgeWindow"; var wq := QuadMesh.new(); wq.size = Vector2(27, 11); win.mesh = wq
-	var winm := Gfx.unlit(Color.WHITE); winm.albedo_texture = space_tex(0.62); win.material_override = winm; win.position = Vector3(BR.x0 + 0.03, 8, -7.5); win.rotation.y = PI / 2; G.add_child(win)
-	solid.push_back([0.2, 0.3, 27.4, BR.x0 + 0.1, 2.4, -7.5, "2a2f3a"]); solid.push_back([0.2, 0.3, 27.4, BR.x0 + 0.1, 13.6, -7.5, "2a2f3a"]); solid.push_back([0.2, 11.4, 0.3, BR.x0 + 0.1, 8.0, -7.5, "2a2f3a"])
+	var winm := Gfx.unlit(Color.WHITE); winm.albedo_texture = space_tex(0.62); win.material_override = winm; win.position = Vector3(BR.x1 - 0.03, 8, BZ); win.rotation.y = -PI / 2; G.add_child(win)
+	solid.push_back([0.2, 0.3, 27.4, BR.x1 - 0.1, 2.4, BZ, "2a2f3a"]); solid.push_back([0.2, 0.3, 27.4, BR.x1 - 0.1, 13.6, BZ, "2a2f3a"]); solid.push_back([0.2, 11.4, 0.3, BR.x1 - 0.1, 8.0, BZ, "2a2f3a"])
 	# the gallery floor, in three runs, with a blue light along its edge
-	var gal := [[BR.x0, BR.z0, BR.stairHi, BR.z0 + 5], [BR.x0, BR.z1 - 5, BR.stairHi, BR.z1], [BR.x0, BR.z0 + 5, BR.westX, BR.z1 - 5]]
+	var gal := [[BR.stairHi, BR.z0, BR.x1, BR.z0 + 5], [BR.stairHi, BR.z1 - 5, BR.x1, BR.z1], [BR.winX, BR.z0 + 5, BR.x1, BR.z1 - 5]]
 	for q in gal: box.call(q[0], GY - 0.4, q[1], q[2], GY, q[3], "2f3542")
-	glow.push_back([BR.stairHi - BR.westX, 0.05, 0.05, (BR.stairHi + BR.westX) / 2, GY - 0.2, BR.z0 + 5.02, "4fb8ff"]); glow.push_back([BR.stairHi - BR.westX, 0.05, 0.05, (BR.stairHi + BR.westX) / 2, GY - 0.2, BR.z1 - 5.02, "4fb8ff"])
-	glow.push_back([0.05, 0.05, BR.z1 - BR.z0 - 10, BR.westX + 0.02, GY - 0.2, (BR.z0 + BR.z1) / 2, "4fb8ff"])
+	glow.push_back([BR.winX - BR.stairHi, 0.05, 0.05, (BR.stairHi + BR.winX) / 2, GY - 0.2, BR.z0 + 5.02, "4fb8ff"]); glow.push_back([BR.winX - BR.stairHi, 0.05, 0.05, (BR.stairHi + BR.winX) / 2, GY - 0.2, BR.z1 - 5.02, "4fb8ff"])
+	glow.push_back([0.05, 0.05, BR.z1 - BR.z0 - 10, BR.winX - 0.02, GY - 0.2, BZ, "4fb8ff"])
 	# railings on its open edges (bullets and eyes go through them): two rails and a post every 2.5 m, in the pipes' steel
-	for q in [[BR.westX, BR.z0 + 4.95, BR.stairHi, BR.z0 + 5.05], [BR.westX, BR.z1 - 5.05, BR.stairHi, BR.z1 - 4.95], [BR.westX - 0.05, BR.z0 + 5, BR.westX + 0.05, BR.z1 - 5]]:
+	for q in [[BR.stairHi, BR.z0 + 4.95, BR.winX, BR.z0 + 5.05], [BR.stairHi, BR.z1 - 5.05, BR.winX, BR.z1 - 4.95], [BR.winX - 0.05, BR.z0 + 5, BR.winX + 0.05, BR.z1 - 5]]:
 		var rb := Phys.add_collider(q[0], GY, q[1], q[2], GY + 1.1, q[3], "metal"); rb.grate = true
 		var L: float = maxf(q[2] - q[0], q[3] - q[1]); var along: bool = q[2] - q[0] > q[3] - q[1]; var rcx: float = (q[0] + q[2]) / 2; var rcz: float = (q[1] + q[3]) / 2
 		pipes.append_from(_bx([L, 0.07, 0.07] if along else [0.07, 0.07, L]), 0, Transform3D(Basis.IDENTITY, Vector3(rcx, GY + 1.05, rcz)))
 		pipes.append_from(_bx([L, 0.05, 0.05] if along else [0.05, 0.05, L]), 0, Transform3D(Basis.IDENTITY, Vector3(rcx, GY + 0.55, rcz)))
 		var rt := 0.0
 		while rt <= L: pipes.append_from(_bx([0.08, 1.1, 0.08]), 0, Transform3D(Basis.IDENTITY, Vector3(q[0] + rt if along else rcx, GY + 0.55, rcz if along else q[1] + rt))); rt += 2.5
-	# the stairs: sixteen steps of 0.44 m (people and robots both climb them) from the door's end up to the west, solid down to the
+	# the stairs: sixteen steps of 0.44 m (people and robots both climb them) from by the door up to the east, solid down to the
 	# floor, a grating with a yellow edge
-	var step_run: float = (BR.stairLo - BR.stairHi) / BR.steps; var stairs := []
+	var step_run: float = (BR.stairHi - BR.stairLo) / BR.steps; var stairs := []
 	for q in [[BR.z0, BR.z0 + 5], [BR.z1 - 5, BR.z1]]:
 		for k in range(1, int(BR.steps) + 1):
-			var x0: float = BR.stairLo - k * step_run; var h: float = (float(k) / BR.steps) * GY
+			var x0: float = BR.stairLo + (k - 1) * step_run; var h: float = (float(k) / BR.steps) * GY
 			Phys.add_collider(x0, 0, q[0], x0 + step_run, h, q[1], "metal"); stairs.push_back([step_run, h, q[1] - q[0], x0 + step_run / 2, h / 2, (q[0] + q[1]) / 2])
 			glow.push_back([step_run * 0.9, 0.02, 0.06, x0 + step_run / 2, h + 0.011, q[1] - 0.1 if q[0] == BR.z0 else q[0] + 0.1, "e8b040"])
 	if part == "bridge":   # (4-2: under each crate on the stairs, the lower of its two steps built up level with the upper)
 		var rise: float = GY / BR.steps
 		for sc: Array in stair_crates():
-			var xa: float = BR.stairLo - int(sc[3]) * step_run; var hk: float = int(sc[3]) * rise
+			var xa: float = BR.stairLo + (int(sc[3]) - 1) * step_run; var hk: float = int(sc[3]) * rise
 			Phys.add_collider(xa, hk, float(sc[1]) - 0.6, xa + step_run, hk + rise, float(sc[1]) + 0.6, "metal"); stairs.push_back([step_run, rise, 1.2, xa + step_run / 2, hk + rise / 2, float(sc[1])])
 	var stair_mi := MeshInstance3D.new(); stair_mi.name = "Stairs"; stair_mi.mesh = tex_boxes(stairs); stair_mi.material_override = Gfx.std(Color.WHITE, 0.5, 0.6, grate_tex()); G.add_child(stair_mi); MoonShadow.caster(stair_mi)
 	# ground floor: two rows of consoles facing the windows, the commander's platform behind them, and screens on the walls under the gallery
-	for cx: float in [-118.5, -113.5]:
-		for cz: float in [-19.0, -13.5, -1.5, 4.0]:
-			box.call(cx - 0.5, 0.0, cz - 1.3, cx + 0.5, 1.05, cz + 1.3, "2c3240"); screens.push_back([0.06, 0.55, 2.2, cx - 0.3, 1.45, cz, "3fd0ff", [0.0, 0.0, 0.35]]); glow.push_back([0.05, 0.03, 2.4, cx + 0.48, 1.06, cz, "3a9cff"])
-	box.call(-108.0, 0.0, -11.0, -102.0, 0.45, -4.0, "2a2f3a"); glow.push_back([6.04, 0.04, 0.04, -105.0, 0.46, -11.0, "e8b040"]); glow.push_back([6.04, 0.04, 0.04, -105.0, 0.46, -4.0, "e8b040"])
-	box.call(-105.5, 0.45, -8.1, -104.5, 1.6, -6.9, "3b4252"); solid.push_back([1.1, 0.12, 1.1, -105.0, 0.95, -7.5, "5a6378"])
+	for cx: float in [84.5, 79.5]:
+		for cz: float in [-53.5, -59.0, -71.0, -76.5]:
+			box.call(cx - 0.5, 0.0, cz - 1.3, cx + 0.5, 1.05, cz + 1.3, "2c3240"); screens.push_back([0.06, 0.55, 2.2, cx + 0.3, 1.45, cz, "3fd0ff", [0.0, 0.0, -0.35]]); glow.push_back([0.05, 0.03, 2.4, cx - 0.48, 1.06, cz, "3a9cff"])
+	box.call(68.0, 0.0, -68.5, 74.0, 0.45, -61.5, "2a2f3a"); glow.push_back([6.04, 0.04, 0.04, 71.0, 0.46, -61.5, "e8b040"]); glow.push_back([6.04, 0.04, 0.04, 71.0, 0.46, -68.5, "e8b040"])
+	box.call(70.5, 0.45, -65.6, 71.5, 1.6, -64.4, "3b4252"); solid.push_back([1.1, 0.12, 1.1, 71.0, 0.95, -65.0, "5a6378"])
 	# the main hall's key, stuck upright in the commander's console: a gold bow and collar over a short shaft, glowing so you can find it
 	key_obj = Node3D.new(); key_obj.position = KEY; key_obj.visible = part == "bridge"; G.add_child(key_obj)
 	var kmat := Gfx.std(World.lin("ffc83a"), 0.25, 0.85); kmat.emission_enabled = true; kmat.emission = World.lin("7a4c00"); kmat.emission_energy_multiplier = 0.9
@@ -525,57 +508,79 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 	key_glow = MeshInstance3D.new(); var kq := QuadMesh.new(); kq.size = Vector2(1.4, 1.4); key_glow.mesh = kq; var kgm := StandardMaterial3D.new(); kgm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	kgm.albedo_texture = Gfx.glow_tex(Color(1, 220 / 255.0, 120 / 255.0, 0.95), Color(1, 170 / 255.0, 40 / 255.0, 0.2)); kgm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; kgm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	kgm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; kgm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; kgm.albedo_color = Color(1, 1, 1, 0.7); key_glow.material_override = Gfx.see_through(kgm); key_glow.position.y = 0.38; key_obj.add_child(key_glow)
-	for cz: float in [BR.z0 + 0.4, BR.z1 - 0.4]:   # (under the gallery: the north and south walls west of the stairs)
-		for cx: float in [-111.0, -116.0]: box.call(cx - 1.4, 0.0, cz - 0.3, cx + 1.4, 1.1, cz + 0.3, "2c3240"); screens.push_back([2.4, 0.9, 0.05, cx, 2.1, cz + (0.3 if cz < 0 else -0.3), "3fd0ff"])
-	# up on the gallery: consoles against the walls and before the windows, and a big status board high on the east wall
-	for cx: float in [-111.0, -117.0]:
-		for cz: float in [BR.z0 + 0.4, BR.z1 - 0.4]: box.call(cx - 1.4, GY, cz - 0.3, cx + 1.4, GY + 1.1, cz + 0.3, "2c3240"); screens.push_back([2.4, 0.9, 0.05, cx, GY + 2.1, cz + (0.3 if cz < 0 else -0.3), "3fd0ff"])
-	for cz: float in [-19.0, -11.0, -4.0, 4.0]: box.call(BR.x0 + 0.1, GY, cz - 1.4, BR.x0 + 0.7, GY + 1.1, cz + 1.4, "2c3240"); screens.push_back([0.05, 0.9, 2.4, BR.x0 + 0.4, GY + 2.1, cz, "3fd0ff"])
-	screens.push_back([0.06, 2.6, 9.0, BR.x1 - 0.05, 12.0, -7.5, "3fd0ff"])
+	for cz: float in [BR.z0 + 0.4, BR.z1 - 0.4]:   # (under the gallery: the north and south walls past the stairs)
+		for cx: float in [77.0, 82.0]: box.call(cx - 1.4, 0.0, cz - 0.3, cx + 1.4, 1.1, cz + 0.3, "2c3240"); screens.push_back([2.4, 0.9, 0.05, cx, 2.1, cz + (0.3 if cz < BZ else -0.3), "3fd0ff"])
+	# up on the gallery: consoles against the walls and before the windows, and a big status board high on the west wall, over the door
+	for cx: float in [77.0, 83.0]:
+		for cz: float in [BR.z0 + 0.4, BR.z1 - 0.4]: box.call(cx - 1.4, GY, cz - 0.3, cx + 1.4, GY + 1.1, cz + 0.3, "2c3240"); screens.push_back([2.4, 0.9, 0.05, cx, GY + 2.1, cz + (0.3 if cz < BZ else -0.3), "3fd0ff"])
+	for cz: float in [-53.5, -61.5, -68.5, -76.5]: box.call(BR.x1 - 0.7, GY, cz - 1.4, BR.x1 - 0.1, GY + 1.1, cz + 1.4, "2c3240"); screens.push_back([0.05, 0.9, 2.4, BR.x1 - 0.4, GY + 2.1, cz, "3fd0ff"])
+	screens.push_back([0.06, 2.6, 9.0, BR.x0 + 0.05, 12.0, BZ, "3fd0ff"])
 	var scr := MeshInstance3D.new(); scr.name = "Screens"; scr.mesh = Gfx.merge_boxes(screens); screens_mat = StandardMaterial3D.new(); screens_mat.vertex_color_use_as_albedo = true; screens_mat.vertex_color_is_srgb = true
 	screens_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; scr.material_override = screens_mat; G.add_child(scr); MoonShadow.no_receive(scr)
-	var bx_ := -120.0
-	while bx_ <= -95.0:
-		for bz_: float in [-22.0, -14.0, -7.5, -1.0, 7.0]: glow.push_back([2.4, 0.05, 1.0, bx_, 15.97, bz_, "dfeeff"])
-		bx_ += 6.0
+	for bx_: float in [62.0, 68.0, 74.0, 80.0, 86.0]:
+		for bz_: float in [-79.5, -71.5, -65.0, -58.5, -50.5]: glow.push_back([2.4, 0.05, 1.0, bx_, 15.97, bz_, "dfeeff"])
 	for q in gal:
 		var gx: float = q[0] + 2
 		while gx < q[2] - 1: glow.push_back([1.6, 0.04, 0.6, gx, GY - 0.42, (q[1] + q[3]) / 2, "cfe6ff"]); gx += 5.0
-	for q in [[-115.0, 13.0, -16.0], [-115.0, 13.0, 1.0], [-104.0, 13.0, -7.5], [-115.0, 5.6, -25.5], [-115.0, 5.6, 10.5], [-115.0, GY + 3.5, -25.5], [-115.0, GY + 3.5, 10.5], [-120.5, GY + 3.5, -7.5]]: w.lamps.push_back({"x": q[0], "y": q[1], "z": q[2]})
-	_hall(w, G, S, R, solid, glow, pipes, box)
+	for q in [[81.0, 13.0, -56.5], [81.0, 13.0, -73.5], [70.0, 13.0, -65.0], [81.0, 5.6, -47.0], [81.0, 5.6, -83.0], [81.0, GY + 3.5, -47.0], [81.0, GY + 3.5, -83.0], [86.5, GY + 3.5, -65.0]]: w.lamps.push_back({"x": q[0], "y": q[1], "z": q[2]})
+	_hall(w, G, S, solid, glow, pipes, box)
 	_kit(G, solid, glow, pipes, kit_mat, glow_mat)
-	# supply crates: along the corridor and in the bridge where they always lay (the stage's own draws, as the ship drew them before
-	# 1.28.0; a draw that fell in the hall is passed over, so that the hall's new pit sends no crate out of it), then the hall's
-	# HALL_CRATES on its walkway, from numbers of its own
-	var fits := func(fx_: float, fz: float) -> bool:
-		var Rm := room_at(fx_, fz)
-		if Rm.is_empty() or Rm[5] == "pass": return false
-		if in_pit(fx_, fz, 1.4) or Phys.box_at(fx_, fz, 1.3, 0.05, 1.25): return false   # never on the floor over the pit
-		return fx_ > Rm[0] + 1.2 and fx_ < Rm[2] - 1.2 and fz > Rm[1] + 1.2 and fz < Rm[3] - 1.2
-	var on_gallery := func(gx: float, gz: float) -> bool: return gx >= BR.x0 and gx <= BR.stairLo + 1 and (gz <= BR.z0 + 6.2 or gz >= BR.z1 - 6.2 or gx <= BR.westX + 1.2)
-	var n_out := int(S.crates) - HALL_CRATES; var got := [0]; var HC := World.Rng.new(5161)
-	var on_stairs: Array = (stair_crates() + gallery_crates()) if part == "bridge" else []; var st_i := [0]
-	w._place_crates(G, int(S.crates) + on_stairs.size(), func() -> Array:
-			if got[0] >= int(S.crates):   # (4-2: the stairs' own and the gallery's, after all the ship's)
-				var sq: Array = on_stairs[mini(st_i[0], on_stairs.size() - 1)]; st_i[0] += 1; return [sq[0], sq[1], sq[2]]
-			while got[0] < n_out:
-				var k := R.next()
-				if k < 0.45: var a := R.rng(-90, 66); var b := R.rng(-11.8, -3.2); return [a, b, 0.0]
-				if k < 0.65: var a2 := R.rng(-122, -98); var b2 := R.rng(-22, 7); return [a2, b2, 0.0]
-				R.rng(69, 161); R.rng(-47.5, 43.5)   # (one in the hall: passed over)
-			var a3 := HC.rng(69, 161); var b3 := HC.rng(-47.5, 43.5); return [a3, b3, 0.0],
-		func(px: float, pz: float, py: float) -> bool:
-			if py > 0.0: return true   # (on the stairs or the gallery: its place is set)
-			if not fits.call(px, pz) or on_gallery.call(px, pz) or absf(px - DOORS[0].x) <= 3.0 or absf(px - DOORS[1].x) <= 3.0: return false
-			for hq in HATCHES:
-				if Vector2(hq[0] - px, hq[1] - pz).length() < 2.6: return false
-			if px > ROOMS[2][0]:   # (the hall's own: not in the way in at its door, nor on a patrol's beat)
-				if Vector2(px - DOORS[1].x, pz - (DOORS[1].z0 + DOORS[1].z1) / 2.0).length() < 8.0: return false
-				for b in HALL_BEATS:
-					if Geometry2D.get_closest_point_to_segment(Vector2(px, pz), Vector2(b[0], b[1]), Vector2(b[2], b[3])).distance_to(Vector2(px, pz)) < 1.8: return false
-			got[0] += 1; return true, true)   # (with a height: the stairs' crates)
+	if part != "corr": _crates(w, G)
+	# 4-3: the control room open behind you, its doors as 4-2 left them (the door you came in at, and its left door onto the passage)
+	if part == "hall":
+		for D: Dictionary in doors:
+			if D.room == "bridge" or D.get("left", false): D.mode = "open"; D.open = 1.0; Phys.remove_collider(D.col); D.col = null; _slide(D)
 	Phys.index_colliders(); Phys.build_nav()
 	w.start = (STARTS[part] as Dictionary).duplicate(); w.spawns.clear()
+
+## the supply crates (4-1 has none), each part those within its reach: the corridor's along both its legs (4-2 and 4-3), clear of
+## the barricades, the airlock and the doors; the control room's on its floor out from under the gallery and the stairs, four on
+## the stairs and three up on the gallery (4-2); the main hall's on its walkway, clear of the pit's rim, its door, the hatches and
+## the patrols' beats (4-3). Each lot from numbers of its own, the same every time
+func _crates(w: World, G: Node3D) -> void:
+	var BR := BRIDGE; var at: Array = []   # [x, z, y], in the order they are put down
+	var clear := func(x: float, z: float) -> bool:   # level floor, more than a metre from the walls and anything standing, apart from the others
+		var Rm := room_at(x, z)
+		if Rm.is_empty() or Rm[5] == "pass" or in_pit(x, z, 1.4) or Phys.box_at(x, z, 1.3, 0.05, 1.25): return false
+		if not (x > Rm[0] + 1.2 and x < Rm[2] - 1.2 and z > Rm[1] + 1.2 and z < Rm[3] - 1.2): return false
+		for D: Dictionary in DOORS:
+			if door_mid(D).distance_to(Vector2(x, z)) < 4.0: return false
+		for hq in HATCHES:
+			if Vector2(hq[0] - x, hq[1] - z).length() < 2.6: return false
+		for q: Array in at:
+			if Vector2(q[0], q[1]).distance_to(Vector2(x, z)) < 2.2: return false
+		return true
+	var take := func(n: int, rng: World.Rng, draw: Callable, ok: Callable) -> void:
+		var got := 0; var tries := 0
+		while got < n and tries < n * 80:
+			tries += 1; var p: Vector2 = draw.call(rng)
+			if clear.call(p.x, p.y) and ok.call(p.x, p.y): at.push_back([p.x, p.y, 0.0]); got += 1
+	var V: Array = ROOMS[LEG_W]; var E: Array = ROOMS[LEG_E]; var lv: float = V[3] - V[1]; var le: float = E[2] - E[0]
+	var along := func(r: World.Rng) -> Vector2:   # anywhere along the corridor, the west leg from the airlock up, then the east
+		var s := r.rng(0.0, lv + le); var across := r.next()
+		return Vector2(lerpf(V[0], V[2], across), V[3] - s) if s < lv else Vector2(E[0] + (s - lv), lerpf(E[1], E[3], across))
+	take.call(CORR_CRATES, World.Rng.new(5163), along, func(x: float, z: float) -> bool: return Vector2(x - START.x, z - START.z).length() > 12.0)
+	if part == "bridge":
+		var floor_ := func(r: World.Rng) -> Vector2:
+			var fx_ := r.rng(BR.stairLo, BR.x1 - 1.5); return Vector2(fx_, r.rng(BR.z0 + 6.5, BR.z1 - 6.5))
+		take.call(BRIDGE_CRATES, World.Rng.new(5164), floor_, func(x: float, _z: float) -> bool: return x < BR.winX - 1.2)   # (not under the gallery's run before the windows)
+		for sc: Array in stair_crates(): at.push_back([sc[0], sc[1], sc[2]])
+		for gc: Array in gallery_crates(): at.push_back(gc)
+	if part == "hall":
+		var HR: Array = ROOMS[2]; var dm := door_mid(DOORS[1])
+		var walkway := func(r: World.Rng) -> Vector2:
+			var hx_ := r.rng(HR[0] + 1.0, HR[2] - 1.0); return Vector2(hx_, r.rng(HR[1] + 1.0, HR[3] - 1.0))
+		var off_way := func(x: float, z: float) -> bool:   # not in the way in at its door, nor on a patrol's beat
+			if dm.distance_to(Vector2(x, z)) < 8.0: return false
+			for b in HALL_BEATS:
+				if Geometry2D.get_closest_point_to_segment(Vector2(x, z), Vector2(b[0], b[1]), Vector2(b[2], b[3])).distance_to(Vector2(x, z)) < 1.8: return false
+			return true
+		take.call(HALL_CRATES, World.Rng.new(5161), walkway, off_way)
+	if at.is_empty(): return
+	var nx := [0]
+	var next_at := func() -> Array:
+		var q: Array = at[mini(nx[0], at.size() - 1)]; nx[0] += 1; return q
+	w._place_crates(G, at.size(), next_at, func(_x: float, _z: float, _y: float) -> bool: return true, true)
 
 ## the airlock you start in (4-1) and leave by (4-2, 4-3): its inner door's frame and collider, the outer hatch's round window
 ## full of stars, its lamp
@@ -586,36 +591,44 @@ func _airlock(w: World, G: Node3D, solid: Array) -> void:
 	hw_.position = Vector3(-41.75, 2.2, 29.45); hw_.rotation.y = PI; G.add_child(hw_); solid.push_back([3.2, 3.2, 0.2, -41.75, 2.2, 29.5, "2a2f3a"])
 	w.lamps.push_back({"x": -41.75, "y": 3.6, "z": 27.5})
 
-## a sliding door onto a room at a corridor's end: two leaves that part into the wall, and a sign hung from the ceiling a few metres
-## before it, facing you as you come down the corridor: the name and 'straight on'
+## a door's middle on the floor (x, z), the way in through it (x, z), and half its width
+static func door_mid(D: Dictionary) -> Vector2:
+	return Vector2(float(D.x), float(D.get("z", (float(D.get("z0", 0.0)) + float(D.get("z1", 0.0))) / 2.0)))
+static func door_in(D: Dictionary) -> Vector2:
+	return Vector2(float(D.inward), 0.0) if str(D.get("ax", "x")) == "x" else Vector2(0.0, float(D.inward))
+static func door_half(D: Dictionary) -> float:
+	return (float(D.z1) - float(D.z0)) / 2.0 if str(D.get("ax", "x")) == "x" else (float(D.x1) - float(D.x0)) / 2.0
+
+## what stops you at a shut door: a slab across its opening, flagged a door (the walking grid looks past it)
+func _door_col(D: Dictionary) -> Phys.Box:
+	var c: Phys.Box
+	if str(D.get("ax", "x")) == "x": c = Phys.add_collider(D.x - 0.2, 0, D.z0, D.x + 0.2, D.h, D.z1, "metal")
+	else: c = Phys.add_collider(D.x0, 0, D.z - 0.2, D.x1, D.h, D.z + 0.2, "metal")
+	c.door = true; return c
+
+## a sliding door: two leaves that part into the wall, a yellow light along its top; and its sign, facing you as you come: hung from
+## the ceiling a few metres before it (the name and 'straight on'), or for the control room's left door, high in the room, on the
+## wall over it
 func _door(G: Node3D, D: Dictionary, solid: Array, glow: Array, sign_at: Callable) -> void:
-	var d := D.duplicate(); var dw: float = D.z1 - D.z0; var dmat := door_mat(dw, D.h); var zc: float = (D.z0 + D.z1) / 2
+	var d := D.duplicate(); var hw := door_half(D); var dmat := door_mat(2.0 * hw, D.h); var m := door_mid(D); var inw := door_in(D); var across := str(D.get("ax", "x")) == "z"
 	for nm in ["a", "b"]:
-		var leaf := MeshInstance3D.new(); leaf.mesh = leaf_mesh(dw, D.h, 0.3, nm == "a"); leaf.material_override = dmat; MoonShadow.caster(leaf); MoonShadow.no_receive(leaf); leaf.position = Vector3(D.x, 0.0, zc); G.add_child(leaf); d[nm] = leaf
-	d.open = 0.0; d.mode = "shut"; d.col = Phys.add_collider(D.x - 0.2, 0, D.z0, D.x + 0.2, D.h, D.z1, "metal"); d.col.door = true; doors.push_back(d)
-	var out: float = -D.inward; var hx: float = D.x + out * 4.5
-	sign_at.call(sign_tex(D.name, "up", Color("f2a33a") if D.room == "bridge" else Color("5ed6b0")), hx, 4.5, zc, PI / 2 if out > 0 else -PI / 2, 4.4)
-	solid.push_back([0.04, 0.95, 0.04, hx, 5.52, zc - 1.7, "2a2f3a"]); solid.push_back([0.04, 0.95, 0.04, hx, 5.52, zc + 1.7, "2a2f3a"])
-	glow.push_back([0.06, 0.1, D.z1 - D.z0 + 0.4, D.x + out * 0.32, D.h + 0.15, zc, "e8b040"])
+		var leaf := MeshInstance3D.new(); leaf.mesh = leaf_mesh(2.0 * hw, D.h, 0.3, nm == "a"); leaf.material_override = dmat; MoonShadow.caster(leaf); MoonShadow.no_receive(leaf)
+		leaf.position = Vector3(m.x, 0.0, m.y); leaf.rotation.y = PI / 2 if across else 0.0; G.add_child(leaf); d[nm] = leaf   # (its face across the opening)
+	d.open = 0.0; d.mode = "shut"; d.col = _door_col(d); doors.push_back(d)
+	var face := atan2(-inw.x, -inw.y); var col := Color("f2a33a") if D.room == "bridge" else Color("5ed6b0"); var side := Vector2(inw.y, inw.x)
+	if D.get("left", false): var wp := m - inw * 0.33; sign_at.call(sign_tex(D.name, "up", col), wp.x, D.h + 1.6, wp.y, face, 4.4)
+	else:
+		var hp := m - inw * 4.5; sign_at.call(sign_tex(D.name, "up", col), hp.x, 4.5, hp.y, face, 4.4)
+		for s: float in [-1.7, 1.7]: solid.push_back([0.04, 0.95, 0.04, hp.x + side.x * s, 5.52, hp.y + side.y * s, "2a2f3a"])
+	var lp := m - inw * 0.32
+	glow.push_back([2.0 * hw + 0.4 if across else 0.06, 0.1, 0.06 if across else 2.0 * hw + 0.4, lp.x, D.h + 0.15, lp.y, "e8b040"])
 
-## light and draw: the solid kit (vertex colours), the airlock door, the pipes, everything that glows; and the walking grid, only
-## inside the ship
-func _kit(G: Node3D, solid: Array, glow: Array, pipes: SurfaceTool, kit_mat: Material, glow_mat: Material) -> void:
-	var sm := MeshInstance3D.new(); sm.name = "Solid"; sm.mesh = Gfx.merge_boxes(solid); sm.material_override = kit_mat; G.add_child(sm); MoonShadow.caster(sm)
-	air_door = MeshInstance3D.new(); (air_door as MeshInstance3D).mesh = Gfx.box(Vector3(4.5, 4.5, 0.3)); (air_door as MeshInstance3D).material_override = Gfx.std(Color.WHITE, 0.5, 0.5, airlock_tex())
-	air_door.position = Vector3(-41.75, 2.25, DOOR_Z); G.add_child(air_door); MoonShadow.no_receive(air_door)
-	var pm := MeshInstance3D.new(); pm.name = "Pipes"; pm.mesh = pipes.commit(); pm.material_override = Gfx.std(World.lin("59627a"), 0.45, 0.6); G.add_child(pm); MoonShadow.no_receive(pm)
-	var gmesh := MeshInstance3D.new(); gmesh.name = "Glow"; gmesh.mesh = Gfx.merge_boxes(glow); gmesh.material_override = glow_mat; G.add_child(gmesh); MoonShadow.no_receive(gmesh)
-	Phys.nav_mask = func(nx: float, nz: float) -> bool: return not room_at(nx, nz).is_empty()
-
-## 4-1's ship, the ┌ corridor (no crates): pipes under its ceiling, a blue light strip along each wall, panels of light overhead,
-## the barricades, sealed side doors, red lamps blinking by the airlock and at the turn, yellow dashes on the floor at the turn,
-## a sign at the top of the west leg pointing right, the bridge's door at the end of the east leg; behind it the bee's room, seen
-## only as that door opens: dark, a window onto space across its far wall, consoles along its sides
-func _build_41(w: World, G: Node3D, solid: Array, glow: Array, box: Callable, pipe: Callable, sign_at: Callable) -> void:
-	var V: Array = ROOMS_41[0]; var E: Array = ROOMS_41[1]; var B: Array = ROOMS_41[2]
-	var vx: float = (V[0] + V[2]) / 2.0; var ez: float = (E[1] + E[3]) / 2.0; var bz: float = (B[1] + B[3]) / 2.0
-	_airlock(w, G, solid)
+## the ┌ corridor (4-1's since 1.27.0): pipes under its ceiling, a blue light strip along each wall, panels of light overhead, the
+## barricades, sealed side doors, red lamps blinking by the airlock and at the turn, yellow dashes on the floor at the turn and before
+## the control room's door, a sign at the top of the west leg pointing right, to the control room
+func _corridor(w: World, G: Node3D, solid: Array, glow: Array, box: Callable, pipe: Callable, sign_at: Callable) -> void:
+	var V: Array = ROOMS[LEG_W]; var E: Array = ROOMS[LEG_E]
+	var vx: float = (V[0] + V[2]) / 2.0; var ez: float = (E[1] + E[3]) / 2.0
 	var red := Gfx.unlit(World.lin("ff2a2a"))
 	for q in [[V[0] + 0.05, 2.8, 21.0], [V[2] - 0.05, 2.8, 21.0], [V[0] + 0.05, 3.4, E[1] + 2.0], [E[0] + 2.0, 3.4, E[1] + 0.05]]:
 		var bl := MeshInstance3D.new(); bl.mesh = Gfx.box(Vector3(0.25, 0.25, 0.25)); bl.material_override = red; bl.position = Vector3(q[0], q[1], q[2]); G.add_child(bl); w.blink.push_back(bl)
@@ -623,7 +636,7 @@ func _build_41(w: World, G: Node3D, solid: Array, glow: Array, box: Callable, pi
 		var n := roundi(a.distance_to(b) / 0.5); var along_x := absf(b.x - a.x) > absf(b.y - a.y)
 		for i in range(0, n, 2):
 			var p := a.lerp(b, (i + 0.5) / n); glow.push_back([0.5 if along_x else 0.12, 0.01, 0.12 if along_x else 0.5, p.x, 0.012, p.y, "e8b040"])
-	dash.call(Vector2(V[0], E[3]), Vector2(V[2], E[3])); dash.call(Vector2(E[0], E[1]), Vector2(E[0], E[3])); dash.call(Vector2(DOOR_41.x - 2.0, E[1]), Vector2(DOOR_41.x - 2.0, E[3]))
+	dash.call(Vector2(V[0], E[3]), Vector2(V[2], E[3])); dash.call(Vector2(E[0], E[1]), Vector2(E[0], E[3])); dash.call(Vector2(DOORS[0].x - 2.0, E[1]), Vector2(DOORS[0].x - 2.0, E[3]))
 	pipe.call(Vector3(V[0] + 0.3, 5.2, V[3]), Vector3(V[0] + 0.3, 5.2, V[1] + 0.3), 0.16); pipe.call(Vector3(V[0] + 0.35, 4.7, V[3]), Vector3(V[0] + 0.35, 4.7, V[1] + 0.35), 0.1)
 	pipe.call(Vector3(V[2] - 0.3, 5.2, V[3]), Vector3(V[2] - 0.3, 5.2, E[3]), 0.16)
 	pipe.call(Vector3(V[0] + 0.3, 5.2, E[1] + 0.3), Vector3(E[2], 5.2, E[1] + 0.3), 0.16); pipe.call(Vector3(V[0] + 0.35, 4.7, E[1] + 0.35), Vector3(E[2], 4.7, E[1] + 0.35), 0.1)
@@ -644,26 +657,40 @@ func _build_41(w: World, G: Node3D, solid: Array, glow: Array, box: Callable, pi
 		side.push_back(Transform3D(Basis.IDENTITY, Vector3(q[0], 1.6, q[1]))); glow.push_back([0.3, 0.12, 0.05, q[0] + 1.5, 1.7, q[1] + (0.08 if q[1] < ez else -0.08), "ff3a2a"])
 	var sdm := Gfx.multimesh(Gfx.box(Vector3(2.4, 3.2, 0.12)), side); sdm.material_override = door_mat(2.4, 3.2); G.add_child(sdm); MoonShadow.no_receive(sdm)
 	sign_at.call(sign_tex("운전실", "right", Color("f2a33a")), vx, 3.3, E[1] + 0.07, 0.0, 4.3)
-	_door(G, DOOR_41, solid, glow, sign_at)
 	z = V[3] - 4.0
 	while z >= V[1] + 4.0: w.lamps.push_back({"x": vx, "y": 5.2, "z": z}); z -= 12.0
 	x = E[0] + 5.0
 	while x <= E[2] - 2.0: w.lamps.push_back({"x": x, "y": 5.2, "z": ez}); x += 12.0
-	var bwin := MeshInstance3D.new(); bwin.name = "BeeWindow"; var bwq := QuadMesh.new(); bwq.size = Vector2(16, 5); bwin.mesh = bwq; var bwm := Gfx.unlit(Color.WHITE); bwm.albedo_texture = space_tex(0.62)
-	bwin.material_override = bwm; bwin.position = Vector3(B[2] - 0.03, 4.6, bz); bwin.rotation.y = -PI / 2; G.add_child(bwin)
-	solid.push_back([0.2, 0.3, 16.4, B[2] - 0.1, 2.1, bz, "2a2f3a"]); solid.push_back([0.2, 0.3, 16.4, B[2] - 0.1, 7.1, bz, "2a2f3a"])
-	for cz: float in [B[1] + 0.5, B[3] - 0.5]:
-		for cx: float in [64.0, 70.0]: box.call(cx - 1.4, 0.0, cz - 0.3, cx + 1.4, 1.1, cz + 0.3, "2c3240"); glow.push_back([2.4, 0.9, 0.05, cx, 2.1, cz + (0.31 if cz < bz else -0.31), "3fd0ff"])
-	glow.push_back([B[2] - B[0], 0.06, 0.04, (B[0] + B[2]) / 2, 2.4, B[1] + 0.04, "3a9cff"]); glow.push_back([B[2] - B[0], 0.06, 0.04, (B[0] + B[2]) / 2, 2.4, B[3] - 0.04, "3a9cff"])
-	for lx: float in [63.0, 69.0, 75.0]:
-		for lz: float in [bz - 6.0, bz + 6.0]: glow.push_back([2.4, 0.05, 1.0, lx, 8.97, lz, "dfeeff"])
-	for q in [[68.0, 7.0, bz], [74.0, 7.0, bz - 6.0], [74.0, 7.0, bz + 6.0]]: w.lamps.push_back({"x": q[0], "y": q[1], "z": q[2]})
 
-## 7. the main hall (the browser game's 5.16, the owner's wish again in 1.28.0), 94 x 93 m: the upside-down stepped pyramid sunk in the
-## middle of its floor and open from the start, a line of light on every step, eight tall pillars on its landings, the reactor's light
-## column from the bottom of the pit to the top of a pyramid roof, windows onto space on three sides, cargo round the walkway to hide
-## behind, and eight hatches (four round the walkway, four at the bottom) for the boss's third phase
-func _hall(w: World, G: Node3D, S: Dictionary, R: World.Rng, solid: Array, glow: Array, pipes: SurfaceTool, box: Callable) -> void:
+## the passage from the control room's left door north to the hall's door (14 m, a grating underfoot): pipes along its walls, a light
+## strip on each, panels of light overhead, and before the hall's door two red lamps blinking and yellow dashes across the floor
+func _passage(w: World, G: Node3D, glow: Array, pipe: Callable) -> void:
+	var P: Array = ROOMS[PASS]; var px: float = (P[0] + P[2]) / 2.0; var pz: float = (P[1] + P[3]) / 2.0
+	pipe.call(Vector3(P[0] + 0.3, 5.2, P[1]), Vector3(P[0] + 0.3, 5.2, P[3]), 0.16); pipe.call(Vector3(P[2] - 0.3, 5.2, P[1]), Vector3(P[2] - 0.3, 5.2, P[3]), 0.12)
+	glow.push_back([0.04, 0.06, P[3] - P[1], P[0] + 0.04, 2.4, pz, "3a9cff"]); glow.push_back([0.04, 0.06, P[3] - P[1], P[2] - 0.04, 2.4, pz, "3a9cff"])
+	for z: float in [P[1] + 3.5, pz, P[3] - 3.5]: glow.push_back([1.2, 0.06, 3.2, px, 5.97, z, "dfeeff"])
+	var red := Gfx.unlit(World.lin("ff2a2a"))
+	for sx: float in [P[0] + 0.05, P[2] - 0.05]:
+		var bl := MeshInstance3D.new(); bl.mesh = Gfx.box(Vector3(0.25, 0.25, 0.25)); bl.material_override = red; bl.position = Vector3(sx, 3.4, P[1] + 2.0); G.add_child(bl); w.blink.push_back(bl)
+	for i in range(0, roundi((P[2] - P[0]) / 0.5), 2): glow.push_back([0.5, 0.01, 0.12, P[0] + 0.25 + i * 0.5, 0.012, P[1] + 2.0, "e8b040"])
+	for z: float in [P[1] + 4.0, P[3] - 3.0]: w.lamps.push_back({"x": px, "y": 5.2, "z": z})
+
+## light and draw: the solid kit (vertex colours), the airlock door, the pipes, everything that glows; and the walking grid, only
+## inside the ship
+func _kit(G: Node3D, solid: Array, glow: Array, pipes: SurfaceTool, kit_mat: Material, glow_mat: Material) -> void:
+	var sm := MeshInstance3D.new(); sm.name = "Solid"; sm.mesh = Gfx.merge_boxes(solid); sm.material_override = kit_mat; G.add_child(sm); MoonShadow.caster(sm)
+	air_door = MeshInstance3D.new(); (air_door as MeshInstance3D).mesh = Gfx.box(Vector3(4.5, 4.5, 0.3)); (air_door as MeshInstance3D).material_override = Gfx.std(Color.WHITE, 0.5, 0.5, airlock_tex())
+	air_door.position = Vector3(-41.75, 2.25, DOOR_Z); G.add_child(air_door); MoonShadow.no_receive(air_door)
+	var pm := MeshInstance3D.new(); pm.name = "Pipes"; pm.mesh = pipes.commit(); pm.material_override = Gfx.std(World.lin("59627a"), 0.45, 0.6); G.add_child(pm); MoonShadow.no_receive(pm)
+	var gmesh := MeshInstance3D.new(); gmesh.name = "Glow"; gmesh.mesh = Gfx.merge_boxes(glow); gmesh.material_override = glow_mat; G.add_child(gmesh); MoonShadow.no_receive(gmesh)
+	Phys.nav_mask = func(nx: float, nz: float) -> bool: return not room_at(nx, nz).is_empty()
+
+## the main hall (the browser game's 5.16, the owner's wish again in 1.28.0), 93 x 94 m, turned to its door in the south wall
+## (1.37.0): the upside-down stepped pyramid sunk in the middle of its floor and open from the start, a line of light on every step,
+## eight tall pillars on its landings, the reactor's light column from the bottom of the pit to the top of a pyramid roof, windows onto
+## space on three sides (the big one across from the door), cargo round the walkway to hide behind, and eight hatches (four round the
+## walkway, four at the bottom) for the boss's third phase
+func _hall(w: World, G: Node3D, S: Dictionary, solid: Array, glow: Array, pipes: SurfaceTool, box: Callable) -> void:
 	var HR: Array = ROOMS[2]; var cx := HALL_C.x; var cz := HALL_C.y; var BOT := PYR_BOTTOM; var W := ROOF_WALL; var A := ROOF_APEX
 	var x0: float = HR[0]; var x1: float = HR[2]; var z0: float = HR[1]; var z1: float = HR[3]; var hx := (x1 - x0) / 2.0; var hz := (z1 - z0) / 2.0
 	var rx0 := cx - PYR_OX; var rx1 := cx + PYR_OX; var rz0 := cz - PYR_OZ; var rz1 := cz + PYR_OZ
@@ -748,34 +775,33 @@ func _hall(w: World, G: Node3D, S: Dictionary, R: World.Rng, solid: Array, glow:
 		var t0 := float(i) / n; var t1 := float(i + 1) / n; var oxr := hx * (1 - t0); var ozr := hz * (1 - t0); var ixr := hx * (1 - t1); var izr := hz * (1 - t1)
 		var ya := W + (A - W) * t0; var yb := W + (A - W) * t1 + 0.3
 		for q in [[-oxr, -ozr, oxr, -izr], [-oxr, izr, oxr, ozr], [-oxr, -izr, -ixr, izr], [ixr, -izr, oxr, izr]]: Phys.add_collider(cx + q[0], ya, cz + q[1], cx + q[2], yb, cz + q[3], "metal")
-	# the walls: pilasters every 11.75 m with a light down each, light lines low and high, and three windows onto space
+	# the walls: pilasters every 11.6 m with a light down each (clear of the door), light lines low and high, and three windows onto space
+	var HD: Dictionary = DOORS[1]
 	for i in range(1, 8):
 		var px := x0 + i * (x1 - x0) / 8.0
 		for q in [[z0, 1.0], [z1, -1.0]]:
 			var z: float = q[0]; var s2: float = q[1]
+			if s2 < 0 and px > float(HD.x0) - 2.5 and px < float(HD.x1) + 2.5: continue   # clear of the door
 			box.call(px - 0.55, 0.0, z + (0.0 if s2 > 0 else -0.55), px + 0.55, W, z + (0.55 if s2 > 0 else 0.0), "2a2f3a"); glow.push_back([0.08, W - 1.0, 0.04, px, W / 2, z + s2 * 0.57, "3a9cff"])
 	for i in range(1, 8):
 		var pz := z0 + i * (z1 - z0) / 8.0
 		for q in [[x0, 1.0], [x1, -1.0]]:
 			var x: float = q[0]; var s2: float = q[1]
-			if s2 > 0 and pz > -15.0 and pz < 0.0: continue   # clear of the door
 			box.call(x + (0.0 if s2 > 0 else -0.55), 0.0, pz - 0.55, x + (0.55 if s2 > 0 else 0.0), W, pz + 0.55, "2a2f3a"); glow.push_back([0.04, W - 1.0, 0.08, x + s2 * 0.57, W / 2, pz, "3a9cff"])
 	for y: float in [2.4, W - 1.2]:
-		glow.push_back([x1 - x0, 0.1, 0.04, cx, y, z0 + 0.04, "3a9cff"]); glow.push_back([x1 - x0, 0.1, 0.04, cx, y, z1 - 0.04, "3a9cff"]); glow.push_back([0.04, 0.1, z1 - z0, x1 - 0.04, y, cz, "3a9cff"])
-		if y > 7.0: glow.push_back([0.04, 0.1, z1 - z0, x0 + 0.04, y, cz, "3a9cff"])
-		else: glow.push_back([0.04, 0.1, -12.5 - z0, x0 + 0.04, y, (z0 - 12.5) / 2, "3a9cff"]); glow.push_back([0.04, 0.1, z1 + 2.5, x0 + 0.04, y, (z1 - 2.5) / 2, "3a9cff"])
-	for q in [[46.0, 10.0, x1 - 0.03, 11.0, cz, -PI / 2, 0.4, "HallWindow"], [40.0, 7.0, cx, 10.5, z0 + 0.03, 0.0, 0.75, "HallWindowN"], [40.0, 7.0, cx, 10.5, z1 - 0.03, PI, 0.2, "HallWindowS"]]:
+		glow.push_back([x1 - x0, 0.1, 0.04, cx, y, z0 + 0.04, "3a9cff"]); glow.push_back([0.04, 0.1, z1 - z0, x0 + 0.04, y, cz, "3a9cff"]); glow.push_back([0.04, 0.1, z1 - z0, x1 - 0.04, y, cz, "3a9cff"])
+		if y > 7.0: glow.push_back([x1 - x0, 0.1, 0.04, cx, y, z1 - 0.04, "3a9cff"])
+		else: glow.push_back([float(HD.x0) - x0, 0.1, 0.04, (x0 + float(HD.x0)) / 2, y, z1 - 0.04, "3a9cff"]); glow.push_back([x1 - float(HD.x1), 0.1, 0.04, (float(HD.x1) + x1) / 2, y, z1 - 0.04, "3a9cff"])
+	for q in [[46.0, 10.0, cx, 11.0, z0 + 0.03, 0.0, 0.4, "HallWindow"], [40.0, 7.0, x0 + 0.03, 10.5, cz, PI / 2, 0.75, "HallWindowW"], [40.0, 7.0, x1 - 0.03, 10.5, cz, -PI / 2, 0.2, "HallWindowE"]]:
 		var wm := MeshInstance3D.new(); wm.name = q[7]; var wq := QuadMesh.new(); wq.size = Vector2(q[0], q[1]); wm.mesh = wq; var wmat := Gfx.unlit(Color.WHITE); wmat.albedo_texture = space_tex(q[6])
 		wm.material_override = wmat; wm.position = Vector3(q[2], q[3], q[4]); wm.rotation.y = q[5]; G.add_child(wm)
-	solid.push_back([0.2, 0.4, 46.4, x1 - 0.1, 5.9, cz, "2a2f3a"]); solid.push_back([0.2, 0.4, 46.4, x1 - 0.1, 16.1, cz, "2a2f3a"])
-	for z: float in [z0, z1]: solid.push_back([40.4, 0.4, 0.2, cx, 6.9, z + (0.1 if z < 0 else -0.1), "2a2f3a"]); solid.push_back([40.4, 0.4, 0.2, cx, 14.1, z + (0.1 if z < 0 else -0.1), "2a2f3a"])
-	# cargo along the walkway, tall enough to hide behind from the boss's laser. Its heights and colours are its own numbers; the eighteen
-	# the browser game's 5.20 hall drew from the stage's for its nine pieces are drawn all the same, so the crates outside the hall stay
-	# where they were
-	for i in 18: R.next()
+	solid.push_back([46.4, 0.4, 0.2, cx, 5.9, z0 + 0.1, "2a2f3a"]); solid.push_back([46.4, 0.4, 0.2, cx, 16.1, z0 + 0.1, "2a2f3a"])
+	for x: float in [x0 + 0.1, x1 - 0.1]: solid.push_back([0.2, 0.4, 40.4, x, 6.9, cz, "2a2f3a"]); solid.push_back([0.2, 0.4, 40.4, x, 14.1, cz, "2a2f3a"])
+	# cargo along the walkway, tall enough to hide behind from the boss's laser: [x, z, its width across x, across z], its heights and
+	# colours its own numbers
 	var CR := World.Rng.new(5160)
-	for q in [[86.0, -44.6, 5.2, 2.6], [101.0, -45.4, 5.2, 2.6], [129.0, -44.6, 5.2, 2.6], [144.0, -45.4, 5.2, 2.6], [86.0, 40.6, 5.2, 2.6], [101.0, 41.4, 5.2, 2.6],
-			[129.0, 40.6, 5.2, 2.6], [144.0, 41.4, 5.2, 2.6], [157.6, -24.0, 2.6, 5.2], [157.6, 20.0, 2.6, 5.2], [72.4, -32.0, 2.6, 5.2], [72.4, 34.0, 2.6, 5.2]]:
+	for q in [[23.9, -117.5, 2.6, 5.2], [23.1, -132.5, 2.6, 5.2], [23.9, -160.5, 2.6, 5.2], [23.1, -175.5, 2.6, 5.2], [109.1, -117.5, 2.6, 5.2], [109.9, -132.5, 2.6, 5.2],
+			[109.1, -160.5, 2.6, 5.2], [109.9, -175.5, 2.6, 5.2], [44.5, -189.1, 5.2, 2.6], [88.5, -189.1, 5.2, 2.6], [36.5, -103.9, 5.2, 2.6], [102.5, -103.9, 5.2, 2.6]]:
 		var h2 := CR.rng(5.0, 5.8); var c2: String = ["4b5568", "5a4a3a", "3e5a52", "5a3e44", "41495c"][int(floor(CR.next() * 5))]
 		box.call(q[0] - q[2] / 2, 0.0, q[1] - q[3] / 2, q[0] + q[2] / 2, h2, q[1] + q[3] / 2, c2); solid.push_back([q[2] + 0.06, 0.18, q[3] + 0.06, q[0], h2 * 0.36, q[1], "e8b040"]); solid.push_back([q[2] + 0.06, 0.18, q[3] + 0.06, q[0], h2 * 0.86, q[1], "e8b040"])
 		solid.push_back([q[2] + 0.04, 0.08, q[3] + 0.04, q[0], h2 * 0.5, q[1], "1c2028"])
@@ -783,7 +809,7 @@ func _hall(w: World, G: Node3D, S: Dictionary, R: World.Rng, solid: Array, glow:
 	var L1: Dictionary = steps[PYR_PER - 1]; var L2: Dictionary = steps[2 * PYR_PER - 1]; var L3: Dictionary = steps[3 * PYR_PER - 1]
 	var m1 := Vector2(L1.ax - L1.w / 2.0, L1.az - L1.w / 2.0); var m2 := Vector2(L2.ax - L2.w / 2.0, L2.az - L2.w / 2.0); var m3 := Vector2(L3.ax - L3.w / 2.0, L3.az - L3.w / 2.0)
 	var y1l: float = L1.y + 4.0; var y2l: float = L2.y + 4.0; var y3l: float = L3.y + 4.0
-	for q in [[80.0, 12.0, -44.0], [115.0, 12.0, -44.0], [150.0, 12.0, -44.0], [80.0, 12.0, 40.0], [115.0, 12.0, 40.0], [150.0, 12.0, 40.0], [158.0, 12.0, -2.0], [72.0, 12.0, 22.0],
+	for q in [[24.5, 12.0, -111.5], [24.5, 12.0, -146.5], [24.5, 12.0, -181.5], [108.5, 12.0, -111.5], [108.5, 12.0, -146.5], [108.5, 12.0, -181.5], [66.5, 12.0, -189.5], [90.5, 12.0, -103.5],
 			[cx, y1l, cz - m1.y], [cx, y1l, cz + m1.y], [cx - m1.x, y1l, cz], [cx + m1.x, y1l, cz],
 			[cx - m2.x * 0.7, y2l, cz - m2.y * 0.7], [cx + m2.x * 0.7, y2l, cz - m2.y * 0.7], [cx - m2.x * 0.7, y2l, cz + m2.y * 0.7], [cx + m2.x * 0.7, y2l, cz + m2.y * 0.7],
 			[cx, y3l, cz - m3.y], [cx, y3l, cz + m3.y], [cx - m3.x, y3l, cz], [cx + m3.x, y3l, cz], [cx - 7.0, BOT + 4.0, cz - 7.0], [cx + 7.0, BOT + 4.0, cz + 7.0]]:
@@ -822,41 +848,23 @@ func _wall(pass_: int, d: int, a: int, c: Dictionary, GX: float, GZ: float, CS: 
 	var xb := GX + (a if d < 0 else a + 1) * CS
 	return [xb - T if d < 0 else xb, c.y0, GZ + c.b0 * CS, xb if d < 0 else xb + T, c.y1 + 0.4, GZ + c.b1 * CS]
 
-## stage 4's hundred: the boss over the hall, the queen bee and her escort on the bridge, cameras up the passage and along the corridor,
-## patrols and little drones along the corridor, and mines in the floor of the corridor and the hall
-## who is on board for the part played: 4-1 the passage's and the corridor's robots, 4-2 the queen bee and her escort on the bridge, 4-3 the boss
-## drone, its eight patrols and the hall's mines. Every part takes the same random draws in the same order as the whole ship always
-## did (the browser game's), and puts on board only its own robots: each stands where it always stood
+## who is on board for the part played: 4-1 the corridor's seventy, 4-2 the queen bee and her escort in the control room, 4-3 the
+## boss drone over the hall, its eight patrols and the hall's twenty buried mines
 func populate(put: Callable, SR: World.Rng, boss_opts: Dictionary) -> void:
-	if part == "corr": _populate_41(put, SR); return   # (4-1: its own ship)
-	var p := func(area: String, type: String, at: Dictionary, opts: Dictionary):
-		if area == part: return put.call(type, at, opts)
-		SR.rng(0, TAU); return null   # (another part's robot: put's own draw for its facing, taken all the same)
-	var bo := {"boss": true, "yaw": -PI / 2}; bo.merge(boss_opts, true)
-	var boss = p.call("hall", "bdrone", {"x": 96.0, "z": -7.5, "y": 9.5}, bo)
-	if boss != null: boss.sealed = true
-	var bee = p.call("bridge", "gdrone", {"x": -108.0, "z": -7.5, "y": 9.5}, {"scale": 1.25, "yaw": PI / 2})
-	if bee != null: bee.sealed = true
-	for q in [[-43.4, 18.0, PI / 2], [-39.9, 14.2, -PI / 2], [-35.0, 7.45, 0.0], [-28.0, 12.55, PI], [-26.1, 4.0, PI / 2], [-22.4, 0.0, -PI / 2]]: p.call("corr", "cctv", {"x": q[0], "z": q[1], "y": 4.05}, {"yaw": q[2]})
-	for i in 12: var north := i % 2 == 0; p.call("corr", "cctv", {"x": -86.0 + i * 13.3, "z": -12.05 if north else -2.95, "y": 5.55}, {"yaw": 0.0 if north else PI})
-	# patrols: twelve walking beats along the corridor in two lanes
-	for i in 12:
-		var z: float = -5.2 if i % 2 else -9.8; var x0 := -86.0 + i * 12.5; var x1 := minf(64.0, x0 + SR.rng(7, 10)); var px := x0 + SR.rng(0.5, 2)
-		var e = p.call("corr", "patrol", {"x": px, "z": z}, {"yaw": PI / 2}); var wt := SR.rng(0, 2)
-		if e != null: e.k.wp = [Vector2(x0, z), Vector2(x1, z)]; e.k.wi = 1; e.k.waitT = wt
-	# and eight in the main hall, sealed in with the boss (HALL_BEATS)
-	for q in HALL_BEATS:
-		var e2 = p.call("hall", "patrol", {"x": q[0], "z": q[1], "y": q[4]}, {"yaw": atan2(q[2] - q[0], q[3] - q[1])}); var wt2 := SR.rng(0, 2)
-		if e2 != null: e2.k.wp = [Vector2(q[0], q[1]), Vector2(q[2], q[3])]; e2.k.wi = 1; e2.k.waitT = wt2; e2.sealed = true
-	# little drones: two dozen along the corridor
-	for i in 24:
-		var dx := -86.0 + i * 6.3 + SR.rng(-1.5, 1.5); var dz := SR.rng(-11, -4); var dy := SR.rng(3, 4.6); var dyaw := SR.rng(0, TAU)
-		p.call("corr", "droneA", {"x": dx, "z": dz, "y": dy}, {"yaw": dyaw})
-	# spider mines, buried: sixteen in the corridor, twenty in the hall, a few metres apart, only on flat floor
-	var mines := []
-	_mines(p, SR, mines, "corr", 16, -88.0, 64.0, -11.6, -3.4)
-	_mines(p, SR, mines, "hall", 20, ROOMS[2][0] + 1.5, ROOMS[2][2] - 1.5, ROOMS[2][1] + 1.5, ROOMS[2][3] - 1.5)
-	if bee != null: _escort(put, bee)   # (4-2: after every draw the ship always took, from its own)
+	match part:
+		"corr": _populate_41(put, SR)
+		"bridge":
+			var bee = put.call("gdrone", {"x": BEE_AT.x, "z": BEE_AT.z, "y": BEE_AT.y}, {"scale": 1.25, "yaw": -PI / 2})
+			if bee != null: bee.sealed = true; _escort(put, bee)
+		"hall":
+			var bo := {"boss": true, "yaw": 0.0}; bo.merge(boss_opts, true)
+			var boss = put.call("bdrone", {"x": BOSS_AT.x, "z": BOSS_AT.z, "y": BOSS_AT.y}, bo)
+			if boss != null: boss.sealed = true
+			for q in HALL_BEATS:   # (sealed in with the boss)
+				var e2 = put.call("patrol", {"x": q[0], "z": q[1], "y": q[4]}, {"yaw": atan2(q[2] - q[0], q[3] - q[1])}); var wt2 := SR.rng(0, 2)
+				if e2 != null: e2.k.wp = [Vector2(q[0], q[1]), Vector2(q[2], q[3])]; e2.k.wi = 1; e2.k.waitT = wt2; e2.sealed = true
+			var HR: Array = ROOMS[2]
+			_mines(put, SR, 20, HR[0] + 1.5, HR[2] - 1.5, HR[1] + 1.5, HR[3] - 1.5)
 
 ## 4-2 (the owner's wishes, 1.29.0 and 1.31.0): the queen bee's escort, sealed in with her: ten little drones (드론 A) in a swarm about
 ## her (Robots._swarm: each with a place of its own in a shell round her, none on the side toward the door, so that from the door you
@@ -864,30 +872,30 @@ func populate(put: Callable, SR: World.Rng, boss_opts: Dictionary) -> void:
 ## no pay then, but counted), so her death clears 4-2
 const ESCORT_N := 10
 
-## 4-2's four crates on the stairs (the owner's, 1.31.0): two on each, each across a pair of steps (the lower one built up under it),
-## one by the wall low down and one toward the open side higher up, so that you climb past them: [x, z, its floor's height, the
-## lower of its two steps]
 ## 4-2's three crates up on the gallery (1.32.0, the owner's): one on each of its runs, the north, the south and the one before
 ## the windows, each by the railing, so the way along the wall past its consoles stays clear: [x, z, y]
 static func gallery_crates() -> Array:
 	var BR := BRIDGE
-	return [[-113.0, BR.z0 + 3.6, BR.gy], [-115.0, BR.z1 - 3.6, BR.gy], [BR.westX - 1.4, -14.5, BR.gy]]
+	return [[79.0, BR.z1 - 3.6, BR.gy], [81.0, BR.z0 + 3.6, BR.gy], [BR.winX + 1.4, -58.0, BR.gy]]
 
+## 4-2's four crates on the stairs (the owner's, 1.31.0): two on each, each across a pair of steps (the lower one built up under it),
+## one by the wall low down and one toward the open side higher up, so that you climb past them: [x, z, its floor's height, the
+## lower of its two steps]
 static func stair_crates() -> Array:
-	var BR := BRIDGE; var run: float = (BR.stairLo - BR.stairHi) / BR.steps; var out := []
-	for q in [[4, BR.z0 + 1.0], [11, BR.z0 + 3.6], [6, BR.z1 - 1.0], [12, BR.z1 - 3.6]]:
-		var k: int = q[0]; out.push_back([BR.stairLo - k * run, float(q[1]), (k + 1) * BR.gy / BR.steps, k])
+	var BR := BRIDGE; var run: float = (BR.stairHi - BR.stairLo) / BR.steps; var out := []
+	for q in [[4, BR.z1 - 1.0], [11, BR.z1 - 3.6], [6, BR.z0 + 1.0], [12, BR.z0 + 3.6]]:
+		var k: int = q[0]; out.push_back([BR.stairLo + k * run, float(q[1]), (k + 1) * BR.gy / BR.steps, k])
 	return out
 func _escort(put: Callable, q) -> void:
 	var ER := World.Rng.new(4290); var c: Vector3 = q.pos; var SW: Dictionary = Robots.SWARM
 	for i in ESCORT_N:
-		var a := deg_to_rad(40.0 + (float(i) + 0.5) / ESCORT_N * 280.0 + ER.rng(-6.0, 6.0))   # (east, toward the door, is a = 0)
+		var a := deg_to_rad(220.0 + (float(i) + 0.5) / ESCORT_N * 280.0 + ER.rng(-6.0, 6.0))   # (west, toward the door, is a = 180°)
 		var b := ER.rng(-0.4, 0.45); var r: float = lerpf(float(SW.r[0]), float(SW.r[1]), float(i % 4) / 3.0)
 		var at := c + Vector3(cos(a) * cos(b), sin(b), sin(a) * cos(b)) * r
-		var d = put.call("droneA", {"x": at.x, "z": at.z, "y": at.y}, {"yaw": PI / 2})
+		var d = put.call("droneA", {"x": at.x, "z": at.z, "y": at.y}, {"yaw": -PI / 2})
 		if d != null: d.sealed = true; d.from_bee = true; d.k.swarm = {"r": r, "a": a, "b": b, "w": (0.55 + ER.rng(0.0, 0.35)) * (-1.0 if i % 3 == 0 else 1.0)}
 	for i in 5:
-		var m = put.call("mbee", {"x": -100.8 - absf(i - 2.0) * 1.1, "z": c.z + (i - 2.0) * 3.4, "y": 8.8 + ER.rng(-0.3, 0.4)}, {"yaw": PI / 2})
+		var m = put.call("mbee", {"x": c.x - 7.2 + absf(i - 2.0) * 1.1, "z": c.z - (i - 2.0) * 3.4, "y": 8.8 + ER.rng(-0.3, 0.4)}, {"yaw": -PI / 2})
 		if m != null: m.sealed = true; m.from_bee = true
 
 ## 4-1's seventy along the ┌ corridor, as many of each kind as the corridor always had: eighteen cameras high on its walls (six up
@@ -897,7 +905,7 @@ func _escort(put: Callable, q) -> void:
 ## and its wall where the barricade hides them from the corridor (one barricade, picked at random, has none), four out on the open
 ## floor. Nothing within a dozen metres of the airlock
 func _populate_41(put: Callable, SR: World.Rng) -> void:
-	var V: Array = ROOMS_41[0]; var E: Array = ROOMS_41[1]; var vx: float = (V[0] + V[2]) / 2.0; var ez: float = (E[1] + E[3]) / 2.0
+	var V: Array = ROOMS[LEG_W]; var E: Array = ROOMS[LEG_E]; var vx: float = (V[0] + V[2]) / 2.0; var ez: float = (E[1] + E[3]) / 2.0
 	for i in 6:
 		var west := i % 2 == 0; put.call("cctv", {"x": V[0] + 0.45 if west else V[2] - 0.45, "z": 6.0 - i * 12.0, "y": 5.55}, {"yaw": PI / 2 if west else -PI / 2})
 	put.call("cctv", {"x": vx, "z": E[1] + 0.45, "y": 5.55}, {"yaw": 0.0})
@@ -927,7 +935,7 @@ func _populate_41(put: Callable, SR: World.Rng) -> void:
 	while n < 4 and tries < 600:
 		tries += 1; var leg: Array = V if n < 2 else E
 		var x := SR.rng(leg[0] + 1.5, leg[2] - 1.5); var z := SR.rng(leg[1] + 1.5, leg[3] - 1.5)
-		if Vector2(x - START.x, z - START.z).length() < 18.0 or x > DOOR_41.x - 6.0 or Phys.collide_at(x, 0.05, z, 1.6, 0.6) != null: continue
+		if Vector2(x - START.x, z - START.z).length() < 18.0 or x > DOORS[0].x - 6.0 or Phys.collide_at(x, 0.05, z, 1.6, 0.6) != null: continue
 		if laid.any(func(m: Vector2) -> bool: return m.distance_to(Vector2(x, z)) < 5.0): continue
 		var myaw2 := SR.rng(0, TAU)
 		_bury(put.call("mine", {"x": x, "z": z, "y": -0.16}, {"yaw": myaw2}), -1); laid.push_back(Vector2(x, z)); n += 1
@@ -936,15 +944,15 @@ func _populate_41(put: Callable, SR: World.Rng) -> void:
 func _bury(e, cover: int) -> void:
 	if e != null: e.bs = "hidden"; e.k.baseY = 0.0; e.k.cover = cover
 
-## spider mines, buried: n of them in that stretch, a few metres apart (from all laid before), only on flat floor, none by a door,
-## a hatch or the reactor's dais. Those of another part are laid all the same (where they would lie), just not put on board
-func _mines(p: Callable, SR: World.Rng, mines: Array, area: String, n: int, x0: float, x1: float, z0: float, z1: float) -> void:
-	var i := 0; var tries := 0
+## spider mines, buried: n of them in that stretch of the hall, a few metres apart, only on flat floor (its walkway, its landings, the
+## bottom of its pit), none by a door, a hatch or the reactor's dais
+func _mines(put: Callable, SR: World.Rng, n: int, x0: float, x1: float, z0: float, z1: float) -> void:
+	var i := 0; var tries := 0; var mines: Array[Vector2] = []
 	while i < n and tries < 900:
 		tries += 1; var x := SR.rng(x0, x1); var z := SR.rng(z0, z1); var y := Phys.ground_at(x, 1, z, 0.05); var flat := true
 		for o in [[0.8, 0.0], [-0.8, 0.0], [0.0, 0.8], [0.0, -0.8]]:
 			if absf(Phys.ground_at(x + o[0], 1, z + o[1], 0.05) - y) > 0.01: flat = false; break
-		if not flat or Phys.collide_at(x, y + 0.05, z, 0.5, 0.6) != null or Vector2(x + 24.25, z + 2.5).length() < 6.0: continue
+		if not flat or Phys.collide_at(x, y + 0.05, z, 0.5, 0.6) != null: continue
 		var near := false
 		for mq: Vector2 in mines:
 			if Vector2(mq.x - x, mq.y - z).length() < 3.0: near = true; break
@@ -953,11 +961,11 @@ func _mines(p: Callable, SR: World.Rng, mines: Array, area: String, n: int, x0: 
 		var bad := false
 		for hq in HATCHES:
 			if Vector2(hq[0] - x, hq[1] - z).length() < 2.2: bad = true
-		for D in DOORS:
-			if absf(D.x - x) < 4.0: bad = true
+		for D: Dictionary in DOORS:
+			if door_mid(D).distance_to(Vector2(x, z)) < 6.0: bad = true
 		if bad: continue
 		var myaw := SR.rng(0, TAU)
-		var e3 = p.call(area, "mine", {"x": x, "z": z, "y": y - 0.16}, {"yaw": myaw})
+		var e3 = put.call("mine", {"x": x, "z": z, "y": y - 0.16}, {"yaw": myaw})
 		if e3 != null: e3.bs = "hidden"; e3.k.baseY = y
 		mines.push_back(Vector2(x, z)); i += 1
 
@@ -966,25 +974,27 @@ func drone(D: Dictionary):
 		if o.alive and o.type == D.who: return o
 	return null
 
-## you stand against a door from the corridor: a short look at what waits inside (the cutscene), then you are put just inside and the door
+## you stand against a door from outside: a short look at what waits inside (the cutscene), then you are put just inside and the door
 ## shuts and locks behind you until the thing in there is dead
 func enter(D: Dictionary) -> void:
 	var e = drone(D)
 	if e == null: D.mode = "open"; return   # nothing left in there: just a door
-	Snd.play("clank", 1.0, Vector3(D.x, 2, (D.z0 + D.z1) / 2))
+	Snd.play("clank", 1.0, Vector3(D.x, 2, D.z))
 	if on_cut.is_valid(): D.mode = "cut"; on_cut.call(D, e, func() -> void: lock_in(D)); return
 	lock_in(D)
 
 func lock_in(D: Dictionary) -> void:
-	var e = drone(D)
-	var cz: float = (D.z0 + D.z1) / 2
-	# nobody follows you in: anything standing in the doorway goes back out into the corridor
+	var e = drone(D); var m := door_mid(D); var inw := door_in(D); var side := Vector2(inw.y, inw.x)
+	# nobody follows you in: anything standing in the doorway goes back out the way you came
 	for o in enemies.list:
-		if o.alive and o != e and not o.fly and absf(o.pos.z - cz) < 6.0:
-			var inside: float = (o.pos.x - D.x) * D.inward
-			if inside > -0.6 and inside < 0.6: o.pos.x = D.x - D.inward * 2.5
-			elif inside >= 0.6 and inside < 4.0: o.pos.x = D.x + D.inward * 5.0
-	player.pos = Vector3(D.x + D.inward * 2.4, 0, cz); player.vel = Vector3.ZERO; player.yaw = PI / 2 if D.inward < 0 else -PI / 2; player.pitch = 0.0
+		if not o.alive or o == e or o.fly: continue
+		var rel := Vector2(o.pos.x, o.pos.z) - m
+		if absf(rel.dot(side)) >= 6.0: continue
+		var inside := rel.dot(inw); var keep := side * rel.dot(side)
+		if inside > -0.6 and inside < 0.6: var p := m - inw * 2.5 + keep; o.pos.x = p.x; o.pos.z = p.y
+		elif inside >= 0.6 and inside < 4.0: var p2 := m + inw * 5.0 + keep; o.pos.x = p2.x; o.pos.z = p2.y
+	var you := m + inw * 2.4
+	player.pos = Vector3(you.x, 0, you.y); player.vel = Vector3.ZERO; player.yaw = atan2(-inw.x, -inw.y); player.pitch = 0.0
 	D.mode = "locked"
 	if e != null: e.sealed = false; enemies.alarm(e)
 	var here := room_at(player.pos.x, player.pos.z)
@@ -997,13 +1007,14 @@ func lock_in(D: Dictionary) -> void:
 func on_down(e) -> void:
 	for D in doors:
 		if D.who == e.type:
-			D.mode = "open"; Snd.play("clank", 1.0, Vector3(D.x, 2, (D.z0 + D.z1) / 2))
+			D.mode = "open"; Snd.play("clank", 1.0, Vector3(D.x, 2, D.z))
 			if D.room == "bridge" and not key:
 				key = true; key_obj.visible = false; Snd.play("pickup_ammo"); game.say_feed("메인홀 열쇠 획득 · 스테이지 4-3의 문이 열립니다")
 
 func _slide(D: Dictionary) -> void:
-	var w: float = (D.z1 - D.z0) / 2; var k: float = D.open * D.open * (3.0 - 2.0 * D.open); var zc: float = (D.z0 + D.z1) / 2
-	(D.a as Node3D).position.z = zc - k * w; (D.b as Node3D).position.z = zc + k * w   # (each leaf all the way into the wall)
+	var w := door_half(D); var k: float = D.open * D.open * (3.0 - 2.0 * D.open); var m := door_mid(D)   # (each leaf all the way into the wall)
+	if str(D.get("ax", "x")) == "x": (D.a as Node3D).position.z = m.y - k * w; (D.b as Node3D).position.z = m.y + k * w
+	else: (D.a as Node3D).position.x = m.x - k * w; (D.b as Node3D).position.x = m.x + k * w
 
 ## the boss's third phase: every hatch in the hall floor slides open and drones come up out of them, a few at a time
 func open_hatches() -> void:
@@ -1019,20 +1030,23 @@ func anim_door(dt: float) -> void:
 
 func update(dt: float, time: float) -> void:
 	anim_door(dt)
-	# the two doors: shut until you stand right against one from the corridor side, and only the door of the part played opens
-	# (the bridge's in 4-2, the hall's in 4-3; in 4-1 neither); shut, they stop bullets
+	# the doors: shut until you stand right against one from outside, and only the door of the part played lets you in (the control
+	# room's in 4-2, the hall's in 4-3; in 4-1 neither); the control room's left door opens only as 4-2 ends. Shut, they stop bullets
 	key_hint_t -= dt
 	for D in doors:
 		if D.mode == "shut" and not game.ended:
-			var out: float = (player.pos.x - D.x) * -D.inward   # how far out in the corridor
-			if out > 0.0 and out < 1.3 and player.pos.z > D.z0 + 0.3 and player.pos.z < D.z1 - 0.3 and player.pos.y < 2.5:
-				if D.part != part:
-					if key_hint_t <= 0.0: key_hint_t = 3.5; game.say_hint("%s 문은 잠겨 있습니다 · 스테이지 %s에서 들어갑니다" % [D.name, "4-2" if D.part == "bridge" else "4-3"], 3.0); Snd.play("clank", 1.0, Vector3(D.x, 2, (D.z0 + D.z1) / 2))
+			var rel := Vector2(player.pos.x, player.pos.z) - door_mid(D); var inw := door_in(D)
+			var out := -rel.dot(inw); var along := absf(rel.dot(Vector2(inw.y, inw.x)))   # (how far out from it; how far along it from its middle)
+			if out > 0.0 and out < 1.3 and along < door_half(D) - 0.3 and player.pos.y < 2.5:
+				if D.get("left", false):
+					if key_hint_t <= 0.0: key_hint_t = 3.5; game.say_hint("메인홀로 가는 문은 닫혀 있습니다 · 여왕벌드론을 쓰러뜨리면 열립니다", 3.0); Snd.play("clank", 1.0, Vector3(D.x, 2, D.z))
+				elif D.part != part:
+					if key_hint_t <= 0.0: key_hint_t = 3.5; game.say_hint("%s 문은 잠겨 있습니다 · 스테이지 %s에서 들어갑니다" % [D.name, "4-2" if D.part == "bridge" else "4-3"], 3.0); Snd.play("clank", 1.0, Vector3(D.x, 2, D.z))
 				else: enter(D)
 		var want: bool = D.mode == "open"; var o0: float = D.open
 		D.open = clampf(D.open + (dt * 2.6 if want else -dt * 2.4), 0.0, 1.0)
 		if D.open > 0.55 and D.col != null: Phys.remove_collider(D.col); D.col = null
-		if D.open < 0.45 and D.col == null: D.col = Phys.add_collider(D.x - 0.2, 0, D.z0, D.x + 0.2, D.h, D.z1, "metal"); D.col.door = true
+		if D.open < 0.45 and D.col == null: D.col = _door_col(D)
 		if D.open != o0: _slide(D)
 	for Hh in hatches:
 		Hh.k = minf(1.0, Hh.k + (dt * 1.5 if Hh.open else 0.0)); (Hh.a as Node3D).position.x = Hh.x - 0.6 - Hh.k * 1.15; (Hh.b as Node3D).position.x = Hh.x + 0.6 + Hh.k * 1.15
