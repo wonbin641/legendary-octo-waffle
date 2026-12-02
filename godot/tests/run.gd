@@ -1441,6 +1441,14 @@ func _ready() -> void:
 			elif s5_out < 0.0: s5_out = i * 0.02
 		s5_cr.push_back([s5_cc, snappedf(s5_out, 0.1), snappedf(s5_in, 0.1)]); s5_cok = s5_cok and s5_out >= 0.0 and s5_out < 4.0 and s5_in < 6.0
 	check("stage 5: a car left in a corner of the room, its nose to it, is out of it within 4 s, and in 20 s spends under 6 s near it", s5_cok, s5_cr)
+	# held at the room's edge (HALF - R, as en._ground_move keeps it), a toy's 32-bit position is a hair inside the wall. Up to
+	# 1.34.1 that blocked its next step along the wall, and the push back out of the wall's long side threw it to the wall's far
+	# end: a car crawling along the south wall went to the north-west corner of the room in one step
+	var s5_edge := Vector3(-42.7, 0, Phys.HALF - s5_c2.R)
+	var s5_sl1: Array = Phys.move_xz(s5_edge, 0.0005, 0.0005, s5_c2.R, s5_c2.H, 0.45); var s5_sl2: Array = Phys.move_xz(s5_edge, -0.01, 0.0, s5_c2.R, s5_c2.H, 0.45)
+	var s5_sp1: Vector3 = s5_sl1[0]; var s5_sp2: Vector3 = s5_sl2[0]
+	check("stage 5: a toy held at the room's edge (its position a hair inside the wall as it rounds) slides along the wall as asked, stopped only going into it, never thrown to the wall's far end",
+		s5_edge.z + s5_c2.R > Phys.HALF and absf(s5_sp1.x + 42.6995) < 1e-4 and absf(s5_sp1.z - (Phys.HALF - s5_c2.R - 0.001)) < 1e-4 and s5_sl1[1] and absf(s5_sp2.x + 42.71) < 1e-4 and absf(s5_sp2.z - s5_edge.z) < 1e-6 and not s5_sl2[1], [s5_sp1, s5_sl1[1], s5_sp2, s5_sl2[1]])
 	pl.invuln = 1e9
 	# brick figure: a brick off at every quarter of its health; a brick picked up goes back on; a quiet moment and it is whole
 	var s5_b = en.list.filter(func(e): return e.type == "brick")[0]

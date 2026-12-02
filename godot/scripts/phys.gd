@@ -77,10 +77,18 @@ func occupied(minx: float, minz: float, maxx: float, maxz: float, m: float) -> b
 		if maxx + m > b.minx and minx - m < b.maxx and maxz + m > b.minz and minz - m < b.maxz: return true
 	return false
 
+## a footprint inside a box's side by less than this is only touching it (1.35.0). Positions are kept in Vector3, in 32-bit
+## floats, and a body stopped against a side (or held at the world's edge, HALF - r) can come out of the rounding a few
+## millionths of a metre inside the box: the browser game keeps its numbers in 64 bits and never sees that. Counted as a
+## collision, the next step along the side was blocked by that box, and move_xz's push back out of it went to the box's far
+## end: a toy car crawling along the toy room's south wall was thrown to the room's north-west corner in one step.
+## (the float rounding is at most 8 millionths of a metre this side of 256 m, the largest world being 178)
+const TOUCH := 1e-5
+
 ## (this and ground_at and ceil_at walk the index's cells themselves, in query_near's order, rather than gather a list first)
 func collide_at(x: float, y: float, z: float, r: float, h: float) -> Box:
 	qstamp += 1; var st := qstamp
-	var x0 := x - r; var x1 := x + r; var z0 := z - r; var z1 := z + r; var top := y + h
+	var x0 := x - r + TOUCH; var x1 := x + r - TOUCH; var z0 := z - r + TOUCH; var z1 := z + r - TOUCH; var top := y + h
 	for i in range(_ci(x0), _ci(x1) + 1):
 		for j in range(_ci(z0), _ci(z1) + 1):
 			for b: Box in cells[j * SPN + i]:
