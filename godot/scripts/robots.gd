@@ -12,7 +12,7 @@ const ROBOTS := {
 	"mine": {"name": "스파이더 마인", "hp": 1, "speed": 8.5, "r": 0.35, "h": 0.32, "money": 500, "mode": "mine", "sight": 7.5, "dmg": 100.0},
 	"gdrone": {"name": "여왕벌드론", "hp": 5000, "speed": 4.2, "r": 1.3, "h": 1.6, "money": 1500, "mode": "gdrone", "sight": 34.0, "range": 42.0, "mid": true},
 	"mbee": {"name": "수컷벌 드론", "hp": 300, "speed": 4.6, "r": 0.8, "h": 1.2, "money": 1200, "mode": "mbee", "sight": 36.0, "range": 40.0},
-	"mite": {"name": "응애", "hp": 9000, "speed": 3.6, "r": 5.0, "h": 8.6, "money": 2000, "mode": "mite", "sight": 90.0, "range": 90.0},
+	"mite": {"name": "응애", "hp": 27000, "speed": 3.6, "r": 5.0, "h": 8.6, "money": 2000, "mode": "mite", "sight": 90.0, "range": 90.0},
 	"babymite": {"name": "새끼 응애", "hp": 45, "speed": 6.6, "r": 0.5, "h": 0.6, "money": 0, "mode": "babymite", "sight": 60.0, "dmg": 18.0},
 }
 # the outline of each from above at scale 1 (x0, x1, z0, z1), measured in the browser game

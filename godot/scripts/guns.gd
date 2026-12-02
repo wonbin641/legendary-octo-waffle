@@ -272,6 +272,11 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 			var s_hit := Phys.raycast_static(o, d, W.range)
 			var s_t := Phys.rh_t; var s_box := Phys.rh_box; var s_n := Phys.rh_n
 			var eh = enemies.raycast(o, d, s_t)
+			var sp_at = enemies.robots.mite.shoot_spike(o, d, eh.t if eh != null else s_t) if enemies.robots.mite != null and not enemies.robots.mite.spikes.is_empty() else null
+			if sp_at != null:   # (4-3: one of 응애's spike missiles in the shot's way, nearer than whatever else: it is shot down, 1.40.0)
+				hit_any = true
+				if k < 3 and fx: fx.tracer(muz, sp_at)
+				continue
 			if eh != null:
 				var at: Vector3 = o + d * eh.t
 				var dmg: float = W.dmg * ((eh.enemy.head_x if eh.enemy.head_x > 0.0 else float(W.head)) if eh.weak else float(eh.mult))
@@ -383,10 +388,11 @@ func update(dt: float) -> void:
 		var f := -cam.global_basis.z; var o := cam.global_position
 		var reach: float = W.falloff[1] if W.has("falloff") else minf(W.range, 70.0)
 		# a wooden crate under the crosshair too, but only within 12 m (farther off, the shots woke the area and used rented ammo)
-		var wall := Phys.raycast_static(o, f, reach)
+		var wall := Phys.raycast_static(o, f, reach); var wall_t := Phys.rh_t
 		var crate: bool = wall and Phys.rh_box != null and Phys.rh_box.kind == "wood" and Phys.rh_box.ref != null and not Phys.rh_box.ref.dead and not Phys.rh_box.ref.get("wall", false) and Phys.rh_t <= Weapons.CRATE_AUTO_RANGE
 		enemies.skip_calm = true
-		var sees: bool = enemies.raycast(o, f, Phys.rh_t) != null or enemies.assist(o, f, 0.035, reach) != null
+		var sees: bool = enemies.raycast(o, f, wall_t) != null or enemies.assist(o, f, 0.035, reach) != null \
+			or (enemies.robots.mite != null and not enemies.robots.mite.spikes.is_empty() and enemies.robots.mite.shoot_spike(o, f, wall_t, false) != null)   # (a spike missile under the crosshair too)
 		enemies.skip_calm = false
 		if sees or crate: fire()
 	if trigger and (W.auto or trigger_edge): fire(); trigger_edge = false

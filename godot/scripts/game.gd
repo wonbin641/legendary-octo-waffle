@@ -18,7 +18,7 @@ const STAGES := {
 	16: {"name": "심연의 흑요석 제단", "enemy": "demon", "goal": 0, "unit": "명", "label": "악마", "intro": "끓는 용암 위 세 층의 칼데라 · 위는 고문관의 감시 회랑, 가운데는 쇠사슬에 매달린 혈월의 심연 제단, 아래는 유황 균열 협곡의 징검다리 · 혈약의 차원문이 층을 잇습니다 · 악마를 모두 쓰러뜨리면 끝"},
 	4: {"name": "우주선 복도", "enemy": "robot", "goal": 100, "unit": "대", "label": "로봇", "intro": "에어록에서 북쪽으로 곧게 가다 오른쪽으로 꺾이는 ┌자 복도 · CCTV 포탑, 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자도 회복 물약도 없습니다 · 로봇을 모두 처치하면 클리어 · 복도 끝 운전실 문 너머는 4-2"},
 	14: {"name": "운전실", "enemy": "robot", "goal": 16, "unit": "대", "label": "로봇", "intro": "┌자 복도 끝 2층 운전실 · 여왕벌드론과의 결전 · 드론 A 10대가 여왕벌 둘레를 떼 지어 맴돌며 지키고 수컷벌 드론 5마리가 호위 · 창 돌진, 벌집에서 수컷벌 소환, 꿀 마시기 · 문을 열고 들어가면 잠김 · 계단은 문 쪽에서 안쪽으로 올라가고 계단 위에 상자 4개, 2층 회랑에 상자 3개 · 여왕벌을 쓰러뜨리면 호위도 함께 떨어지고 메인홀 열쇠를 얻으며 클리어 · 그때 들어온 문 바로 왼쪽 벽의 문이 열려 메인홀로 가는 통로가 열림"},
-	15: {"name": "메인홀", "enemy": "robot", "goal": 1, "unit": "대", "label": "로봇", "intro": "운전실 왼쪽 문 너머 통로 끝, 유리 천장 너머로 우주가 보이는 메인홀 · 벌 유충에 기생해 벌들을 조종해 온 최종 보스 응애 · 1페이즈: 역피라미드 구덩이 속 거대 로봇(새끼 응애·등 가시 미사일·구르기는 즉사) · 체력 30%에 로봇이 중력 유지 장치에 부딪혀 터지며 무중력 · 2페이즈: 비행접시를 탄 응애의 별 탄막 · 체력이 다하면 맨몸의 응애가 살려 달라고 빕니다"},
+	15: {"name": "메인홀", "enemy": "robot", "goal": 1, "unit": "대", "label": "로봇", "intro": "운전실 왼쪽 문 너머 통로 끝, 유리 천장 너머로 우주가 보이는 메인홀 · 벌 유충에 기생해 벌들을 조종해 온 최종 보스 응애 · 1페이즈: 역피라미드 구덩이 속 거대 로봇(새끼 응애·등 가시 미사일은 총으로 부술 수 있음·구르기는 즉사) · 체력 30%에 로봇이 중력 유지 장치에 부딪혀 터지며 무중력 · 2페이즈: 비행접시를 탄 응애의 별 탄막 · 체력이 다하면 맨몸의 응애가 살려 달라고 빕니다"},
 }
 const BOSS := {
 	1: {"type": "thug", "name": "조직 두목", "josa": "이", "scale": 1.35, "hp": 1600, "dmgMul": 1.6},
@@ -26,7 +26,7 @@ const BOSS := {
 	2: {"type": "zombie", "name": "거대 좀비", "josa": "가", "scale": 1.7, "hp": 2200, "dmgMul": 1.0},
 	3: {"type": "gorilla", "name": "거대 로랜드고릴라", "josa": "가", "scale": 3.0, "hp": 5200, "dmgMul": 1.0, "kong": true},
 	8: {"type": "gorilla", "name": "거대 로랜드고릴라", "josa": "가", "scale": 3.0, "hp": 5200, "dmgMul": 1.0, "kong": true},
-	15: {"type": "mite", "name": "응애", "josa": "가", "scale": 1.0, "hp": 9000, "dmgMul": 1.0},   # (4-3: in the ship's main hall, 1.39.0)
+	15: {"type": "mite", "name": "응애", "josa": "가", "scale": 1.0, "hp": 27000, "dmgMul": 1.0},   # (4-3: in the ship's main hall, 1.39.0; three times its health since 1.40.0, the owner's)
 	5: {"type": "thug", "name": "무장 두목", "josa": "이", "scale": 1.4, "hp": 2600, "dmgMul": 1.0, "kit": "lmg"},
 	10: {"type": "archmage", "name": "대마법사", "josa": "가", "scale": 1.0, "hp": 6500, "dmgMul": 1.0},   # (stood by ElfWood on top of its tower)
 	16: {"type": "inquisitor", "name": "심연의 고문관", "josa": "이", "scale": 1.0, "hp": 8000, "dmgMul": 1.0},   # (stood by Caldera on the north gallery)
@@ -154,7 +154,6 @@ func begin(stage_: int) -> void:
 	stats = {"shots": 0, "hits": 0, "kills": 0, "heads": 0, "earned": 0, "time": 0.0}
 	Store.money_lock = Store.save.money; Store.ivory_lock = Store.save.items.ivory; Store.own_lock = (Store.save.owned as Array).duplicate()
 	player.reset(world.start.x, world.start.z, world.start.yaw); player.invuln = 1.5
-	player.zg_mode = str(Store.settings.get("zerog", "recoil"))   # (4-3's way of moving without gravity: the briefing's pick)
 	if stage == Store.ST_TOY: player.pos.y = 42.0; player.grounded = false; player.chute = true   # you come down into the room under a parachute
 	if world.start.has("y"): player.pos.y = float(world.start.y)   # (a start that is not on the ground: 6-1's terrace)
 	infected = false; infect_t = 0.0; poison_t = 0.0; burn_t = 0.0; _heal_due = false; antidotes = 1 if stage == 2 else 0; inject_on = false; inject_t = 0.0; player.stun_t = 0.0; player.no_hp = stage == 2

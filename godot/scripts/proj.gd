@@ -78,6 +78,7 @@ func blast(c: Vector3, radius: float, dmg: float, hits_enemies: bool) -> void:
 	var body := Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z); var d := c.distance_to(body)
 	player.shake = maxf(player.shake, clampf(0.9 - d * 0.04, 0.0, 0.9))
 	if d < radius and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z)): player.hurt(dmg * (1.0 - d / radius), c, "body")
+	if hits_enemies and enemies.robots.mite != null: enemies.robots.mite.blast_spikes(c, radius)   # (4-3: 응애's spike missiles caught in it go down too)
 	_crates_near(c, radius)
 	if hits_enemies: enemies.splash(c, radius, dmg)
 

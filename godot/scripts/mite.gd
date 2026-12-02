@@ -53,7 +53,7 @@ var _hall_wreck: Array = []     # the hall's other robots, breaking one after an
 
 func rnd(a: float, b: float) -> float: return randf_range(a, b)
 func clear() -> void:
-	spikes.clear(); stars.clear(); ending = ""; end_t = 0.0; _hall_wreck.clear()
+	spikes.clear(); stars.clear(); ending = ""; end_t = 0.0; _hall_wreck.clear(); shot_down = 0
 	for f in floaters:
 		if is_instance_valid(f.n): (f.n as Node3D).queue_free()
 	floaters.clear()
@@ -472,7 +472,7 @@ func _blowup(e: Enemies.Foe, dt: float) -> void:
 			_wreck_robot(e, c); _wreck_hall(e)
 			var S := MiteArt.saucer(e.g); k.art2 = S; MiteArt.face(S.mite, "angry")
 			(A.ball as Node3D).visible = false; _set_form(e, "saucer"); e.pos = c + Vector3(0, 1.0, 0); k.v = Vector3(0, 2.5, 0); k.mode = "rise"; k.t = 0.0; k.p2_due = false
-			R.game.say_banner("응애 · 2페이즈", "비행접시를 탄 응애가 날아오릅니다 · 무중력에서 싸웁니다 · " + Player.zg_hint(R.player.zg_mode), 3.4)
+			R.game.say_banner("응애 · 2페이즈", "비행접시를 탄 응애가 날아오릅니다 · 무중력에서 싸웁니다 · " + Player.zg_hint(), 3.4)
 			Snd.play("mite_saucer", 1.0, e.pos)
 
 ## the robot in pieces, floating out from where it burst: its shell's plates, its legs, its spikes
@@ -763,6 +763,36 @@ func tick(dt: float) -> void:
 		if ending == "spared" and end_t >= 0.7 and end_hatch >= 0 and R.world.ship != null: R.world.ship.shut_hatch(end_hatch); end_hatch = -1
 		if end_t >= 0.8 and R.world.ship != null and R.world.ship.zero_g: R.world.ship.restore_gravity()
 		if ending == "spared" and end_t >= 0.8 + Ship.GRAV_BACK + 0.6 and not R.game.ended: R.game.spared_done(); ending = "done"
+
+# ---- the spikes shot down (1.40.0, the owner's) ----
+const SPIKE_HIT_R := 0.55   # a spike's body, to a shot: spheres this wide along it, from its point back to its collar
+## a shot along o + d·t (t up to max_t) meets a spike in flight: it is shot down there (its pieces and a pop: no harm done; with
+## down false it is only looked for). The place on the shot of the nearest one met, or null
+func shoot_spike(o: Vector3, d: Vector3, max_t: float, down := true):
+	var best := -1; var bt := max_t
+	for i in spikes.size():
+		var s: Dictionary = spikes[i]; var p: Vector3 = s.p; var v: Vector3 = s.v; var sd := v / maxf(v.length(), 0.001)
+		for j in 4:   # (its point 0.6 m before p, its collar 1.6 m behind: MiteArt's spike, drawn from p - 1.6 along its way)
+			var c := p + sd * (0.4 - j * 0.6); var tc := (c - o).dot(d)
+			if tc < 0.0 or tc > bt + SPIKE_HIT_R: continue
+			var miss := (o + d * tc).distance_to(c)
+			if miss > SPIKE_HIT_R: continue
+			var t := maxf(0.0, tc - sqrt(SPIKE_HIT_R * SPIKE_HIT_R - miss * miss))
+			if t < bt: bt = t; best = i
+	if best < 0: return null
+	if down: _spike_down((spikes[best] as Dictionary).p); spikes.remove_at(best); _draw_spikes()
+	return o + d * bt
+## a blast of yours (a grenade, a rocket) takes the spikes near it down with it
+func blast_spikes(c: Vector3, r: float) -> void:
+	for i in range(spikes.size() - 1, -1, -1):
+		var p: Vector3 = spikes[i].p
+		if p.distance_to(c) < r + 0.6: _spike_down(p); spikes.remove_at(i)
+	_draw_spikes()
+func _spike_down(p: Vector3) -> void:
+	if R.fx: R.fx.explode(p, false, [1.0, 0.7, 0.4]); R.fx.sparks(p, 16, [1.0, 0.6, 0.3], 6.0); R.fx.chunks(p, 6, 0.14, "metal")
+	Snd.play("metal", 1.0, p); Snd.play("boom_small", 0.55, p)
+	shot_down += 1
+var shot_down := 0   # (how many spikes you have shot down)
 
 func _spike_burst(c: Vector3) -> void:
 	if R.fx: R.fx.explode(c, false)

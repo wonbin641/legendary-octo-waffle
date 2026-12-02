@@ -1224,7 +1224,7 @@ func _pack_size() -> Vector2:
 var _torn := ""
 func _mode_buttons(stage: int) -> void:
 	clear(br_modes); br_modes.visible = stage == Store.ST_TOY or stage == Store.ST_ELF or stage == Store.ST_PLAIN or stage == Store.ST_ROAD or stage == Store.ST_ALTAR or Store.ship(stage) == "hall"
-	if Store.ship(stage) == "hall": _zerog_buttons(); return
+	if Store.ship(stage) == "hall": _zerog_note(); return
 	if stage == Store.ST_ELF: _realm_buttons(); return
 	if stage == Store.ST_ALTAR: _altar_buttons(); return
 	if stage == Store.ST_PLAIN or stage == Store.ST_ROAD: _realm_buttons(false); return   # (6-2: no modes, only your people and your bomb; 6-A: the one of the party you start as)
@@ -1294,18 +1294,12 @@ func _build_map() -> void:
 	mp_hint.add_theme_color_override("font_color", STEEL)
 
 ## the map screen, over the paused fight
-## 4-3's choice on its briefing (1.39.0, the owner's two versions): how you move in the hall once its gravity is gone. Version 1 by
-## your guns' kick alone (and kicking off what you touch), version 2 in a spacesuit with thrusters, as with a jetpack every way
-const ZG_MODES := [["recoil", "버전 1 · 총 반동으로 이동"], ["suit", "버전 2 · 우주복 추진기로 이동"]]
-func _zerog_buttons() -> void:
+## 4-3's briefing: how you move in the hall once its gravity is gone (by your guns' kick alone, and kicking off what you touch;
+## 1.39.0 let you pick a spacesuit's thrusters instead, which the owner took out, 1.40.0)
+func _zerog_note() -> void:
 	var box := vbox(8); box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; br_modes.add_child(box)
-	var cur := str(Store.settings.get("zerog", "recoil"))
 	box.add_child(lbl("무중력 이동 · 2페이즈", f_mono, 11, STEEL))
-	var f := _flow(); f.alignment = FlowContainer.ALIGNMENT_BEGIN; f.add_theme_constant_override("h_separation", 8); box.add_child(f)
-	for it: Array in ZG_MODES:
-		var b := btn(str(it[1]), "primary" if it[0] == cur else "ghost", func() -> void: _pick_setting("zerog", str(it[0])))
-		b.set_meta("pick", it[0]); f.add_child(b)
-	box.add_child(lbl(Player.zg_hint(cur) + " · 제트팩은 쓸 수 없습니다", f_body, 12, INK, true))
+	box.add_child(lbl(Player.zg_hint() + " · 제트팩은 쓸 수 없습니다", f_body, 12, INK, true))
 
 ## stage 6-1's choices on the briefing: the wood on your own, or one of the two team battles; for a battle, your people and
 ## the alchemical bomb you carry

@@ -397,7 +397,7 @@ static func insets_of(safe: Rect2, win: Vector2, scale: float) -> Array:
 
 ## the round buttons on the right: [centre, radius, label] (a little smaller and closer on a very short screen)
 func _touch_buttons() -> Dictionary:
-	var b := touch_buttons_for(hud.size, safe_in, player.jet_on or (player.zero_g and player.zg_mode == "suit"), game.rm != null, game.rm != null and (game.rm.mode is ModeRaid or game.rm.mode is ModeSwap))
+	var b := touch_buttons_for(hud.size, safe_in, player.jet_on, game.rm != null, game.rm != null and (game.rm.mode is ModeRaid or game.rm.mode is ModeSwap))
 	if game.rm != null and game.rm.me != null:   # (a realm battle: what is not ready shows its seconds)
 		var q: Array = hudd.realm.chips(game.rm, game.rm.me)
 		for it: Array in [["skill", 1, "이동기"], ["bomb", 2, "폭탄"], ["swap", 4, "튕기기"], ["ult", 5, "비기"]]:

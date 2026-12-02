@@ -1220,8 +1220,8 @@ func _ready() -> void:
 	check("'처음 화면' is '메인 메뉴' everywhere in the game now", bz_old.is_empty() and FileAccess.get_file_as_string("res://scripts/ui.gd").contains("메인 메뉴"), bz_old)
 	gm.begin(15); s4_sh = w.ship; var boss4 = gm.boss
 	var one_fw3 := Vector2(-sin(pl.yaw), -cos(pl.yaw)); var one_toH: Vector2 = (Ship.door_mid(s4_sh.doors[1]) - Vector2(pl.pos.x, pl.pos.z)).normalized()
-	check("4-3: 응애 (9,000) waits sealed in the hall, its giant robot down in the pit, with the hall's eight patrols and twenty buried mines; you start in the passage from the control room, a few steps from the hall's door, facing it",
-		s4_sh.part == "hall" and boss4 != null and boss4.type == "mite" and boss4.name == "응애" and boss4.max_hp == 9000.0 and boss4.sealed and str(boss4.k.get("form", "")) == "robot" and gm.mid == null
+	check("4-3: 응애 (27,000: three times its first 9,000 since 1.40.0, the owner's) waits sealed in the hall, its giant robot down in the pit, with the hall's eight patrols and twenty buried mines; you start in the passage from the control room, a few steps from the hall's door, facing it",
+		s4_sh.part == "hall" and boss4 != null and boss4.type == "mite" and boss4.name == "응애" and boss4.max_hp == 27000.0 and Robots.ROBOTS.mite.hp == 27000 and boss4.sealed and str(boss4.k.get("form", "")) == "robot" and gm.mid == null
 		and en.list.filter(func(e): return e.type == "patrol").size() == 8 and en.list.filter(func(e): return e.type == "mine").size() == 20 and en.list.size() == 29 and Vector2(pl.pos.x - float(Ship.STARTS.hall.x), pl.pos.z - float(Ship.STARTS.hall.z)).length() < 0.01
 		and Ship.room_at(pl.pos.x, pl.pos.z) == s4_P and one_fw3.dot(one_toH) > 0.99 and Ship.door_mid(s4_sh.doors[1]).distance_to(Vector2(pl.pos.x, pl.pos.z)) < 9.0 and not s4_sh.key_obj.visible, [en.list.size(), pl.pos])
 	# the control room behind you open as 4-2 left it (the owner's: 4-2 ends with its left door opening onto the way to the hall)
@@ -1303,6 +1303,26 @@ func _ready() -> void:
 	var m4_back: int = (boss4.k.art.spikes as Array).filter(func(s): return s.out).size()
 	check("4-3: 응애's spikes: after a wind-up it shoots eight off its back one after another; they climb, turn after you and burst on what they meet, and a burst at you hurts (60 at its middle, 2.6 m round); they grow back where they were (5.5 s)",
 		m4_shot == 8 and m4_most_sp >= 6 and pl.hp < Player.MAX_HP and pl.hp >= Player.MAX_HP - 8 * Mite.SPIKE.dmg and m4_mt.spikes.is_empty() and m4_back == MiteArt.SPIKES.size() and boss4.k.mode == "walk", [m4_shot, m4_most_sp, Player.MAX_HP - pl.hp, m4_back])
+	# the spikes shot down (1.40.0, the owner's): a shot that meets one in flight brings it down there and then (its pieces, a pop:
+	# no harm to you), nearer than whatever else it would hit; a shot beside it does not; a blast of yours takes those near it down;
+	# on a phone the gun fires by itself at one under the crosshair
+	pl.invuln = 0.0; pl.hp = Player.MAX_HP; pl.vel = Vector3.ZERO; pl.yaw = PI; pl.pitch = 0.0; pl.update(0.0, cam, 0.0); boss4.k.cd = 99.0; m4_mt.spikes.clear(); m4_mt.shot_down = 0   # (looking out over the pit from its north side)
+	var m4_eye0 := cam.global_position; var m4_fw := -cam.global_basis.z; var m4_rt := cam.global_basis.x
+	var m4_spike := func(at: Vector3) -> void: m4_mt.spikes.push_back({"p": at, "v": -m4_fw * Mite.SPIKE.speed, "life": 7.0, "hold": 0.0, "sees": true, "see_t": 0.15})
+	g.reset(all); g.cur = "rifle"; g.cooldown = 0.0; g.reload_t = 0.0; var m4_hits0: int = g.hits
+	m4_spike.call(m4_eye0 + m4_fw * 12.0 + m4_rt * 1.4)   # (beside the line of the shot: missed; the shots sent along it exactly, as the corpse shot sends its)
+	g.fire(m4_fw); var m4_beside: int = m4_mt.spikes.size()
+	m4_mt.spikes.clear(); m4_spike.call(m4_eye0 + m4_fw * 12.0); g.cooldown = 0.0
+	g.fire(m4_fw)
+	var m4_down: Array = [m4_mt.spikes.size(), m4_mt.shot_down, g.hits - m4_hits0, pl.hp]
+	m4_spike.call(m4_eye0 + m4_fw * 30.0 + Vector3(0, 2.0, 0)); m4_spike.call(m4_eye0 + m4_fw * 30.0 + Vector3(0, 2.6, 1.0)); m4_spike.call(m4_eye0 + m4_fw * 30.0 + Vector3(9.0, 2.0, 0))
+	pr.blast(m4_eye0 + m4_fw * 30.0 + Vector3(0, 2.0, 0), 3.0, 0.0, true); var m4_blasted: Array = [m4_mt.spikes.size(), m4_mt.shot_down]
+	m4_mt.spikes.clear(); m4_spike.call(m4_eye0 + m4_fw * 4.0)
+	var m4_lm: String = g.look_mode; var m4_af: bool = g.auto_fire; g.look_mode = "touch"; g.auto_fire = true; g.cooldown = 0.0; g.bloom = 0.0
+	g.update(1.0 / 30.0); var m4_auto: Array = [m4_mt.spikes.size(), m4_mt.shot_down]; g.look_mode = m4_lm; g.auto_fire = m4_af
+	check("4-3: 응애's spike missiles can be shot down (1.40.0): a shot that meets one in flight brings it down there with a pop (no harm to you), one beside it misses; a grenade's or rocket's blast takes those near it down; on a phone the gun fires by itself at one under the crosshair",
+		m4_beside == 1 and m4_down == [0, 1, 1, Player.MAX_HP] and m4_blasted == [1, 3] and m4_auto == [0, 4], [m4_beside, m4_down, m4_blasted, m4_auto])
+	m4_mt.spikes.clear(); pl.invuln = 0.0; pl.hp = Player.MAX_HP
 	# its young: out of the hatch in its belly, down to the floor, at you; next to you, a bite every 0.9 s
 	boss4.k.mode = "babies"; boss4.k.t = 0.0; boss4.k.n = 5; boss4.k.born = 0
 	m4_run.call(2.2); boss4.k.cd = 99.0
@@ -1358,10 +1378,10 @@ func _ready() -> void:
 	var m4_d1 := Ship.door_mid(s4_sh.doors[1]); pl.pos = Vector3(m4_d1.x, 0, m4_d1.y + 0.8); s4_sh.update(0.02, 0.0); pl.invuln = 1e9; boss4.lod = 0.0
 	m4_run.call(0.1); boss4.k.cd = 99.0
 	var m4_pay0: int = gm.stats.earned
-	en.damage(boss4, 5000.0, boss4.pos, Vector3(0, 0, 1), false); var m4_hp1: float = boss4.hp
+	en.damage(boss4, 15000.0, boss4.pos, Vector3(0, 0, 1), false); var m4_hp1: float = boss4.hp
 	en.damage(boss4, 5000.0, boss4.pos, Vector3(0, 0, 1), false); var m4_hp2: float = boss4.hp
 	en.damage(boss4, 500.0, boss4.pos, Vector3(0, 0, 1), false); var m4_hp3: float = boss4.hp
-	check("4-3: no blow takes 응애's robot below 30% of its health: there it takes no more (2,700 of 9,000)", m4_hp1 == 4000.0 and m4_hp2 == 2700.0 and m4_hp3 == 2700.0 and boss4.k.p2_due, [m4_hp1, m4_hp2, m4_hp3])
+	check("4-3: no blow takes 응애's robot below 30% of its health: there it takes no more (8,100 of 27,000)", m4_hp1 == 12000.0 and m4_hp2 == 8100.0 and m4_hp3 == 8100.0 and boss4.k.p2_due, [m4_hp1, m4_hp2, m4_hp3])
 	var m4_why := ""; var m4_hall_n := 0
 	for m4_i in 300:
 		m4_run.call(1.0 / 30.0)
@@ -1373,7 +1393,7 @@ func _ready() -> void:
 	Store.save.items.jet = 1; pl.jet_tap(50.0); pl.jet_tap(50.1); var m4_jet := pl.jet_on; Store.save.items.jet = 0
 	var m4_core: Color = s4_sh.core_mat.albedo_color
 	check("4-3: at 30% 응애 curls up a last time and rolls into the gravity device, and blows up against it: the device goes out (its column a dull red), the hall loses its gravity and you float off the floor (the jetpack no use there); its saucer comes up out of the wreck, nothing getting through while it rises",
-		m4_why == "ram" and m4_rise == ["saucer", "rise", true, 2700.0] and m4_hp_rise == 2700.0 and s4_sh.gravity_broken and s4_sh.zero_g and pl.zero_g and pl.vel.y > 0.0 and not m4_jet and m4_core.r > m4_core.b * 2.0,
+		m4_why == "ram" and m4_rise == ["saucer", "rise", true, 8100.0] and m4_hp_rise == 8100.0 and s4_sh.gravity_broken and s4_sh.zero_g and pl.zero_g and pl.vel.y > 0.0 and not m4_jet and m4_core.r > m4_core.b * 2.0,
 		[m4_why, m4_rise, m4_hp_rise, s4_sh.zero_g, pl.zero_g, m4_jet, m4_core])
 	for m4_i in 150:
 		m4_run.call(1.0 / 30.0)
@@ -1383,7 +1403,7 @@ func _ready() -> void:
 	var m4_left: int = en.list.filter(func(e): return e.alive and e != boss4).size()
 	en.damage(boss4, 300.0, boss4.pos, Vector3(0, 0, 1), false)
 	check("4-3: the hall's other robots break down one after another as the gravity goes (nobody paid for them); once up, the saucer takes your hits (the rest of the boss's health)",
-		m4_hall_n == 28 and m4_left == 0 and gm.stats.earned == m4_pay0 and boss4.hp == 2400.0 and boss4.alive, [m4_hall_n, m4_left, gm.stats.earned - m4_pay0, boss4.hp])
+		m4_hall_n == 28 and m4_left == 0 and gm.stats.earned == m4_pay0 and boss4.hp == 7800.0 and boss4.alive, [m4_hall_n, m4_left, gm.stats.earned - m4_pay0, boss4.hp])
 	# the saucer: steering by bursts of its jets round you, kept inside the hall, off its walls, floor and roof and the device's column
 	var m4_out := []; var m4_H2: Array = Ship.ROOMS[2]; var m4_at0: Vector3 = boss4.pos; var m4_far := 0.0; var m4_jets := false
 	for m4_i in 240:
@@ -1415,9 +1435,9 @@ func _ready() -> void:
 		m4_run.call(1.0 / 30.0); m4_push = maxf(m4_push, pl.vel.length())
 	var m4_bump := Player.MAX_HP - pl.hp; pl.invuln = 1e9
 	check("4-3: the saucer's dash: it winds up (0.8 s), then flies straight at you; a hit is 35 and throws you", m4_bump == Mite.FLY.bump and m4_push > 6.0, [m4_bump, m4_push])
-	# moving without gravity, version 1 (the default): only by your guns' kick, and by kicking off what you touch
+	# moving without gravity: only by your guns' kick, and by kicking off what you touch
 	boss4.pos = m4_mid + Vector3(30.0, 0, -30.0); boss4.k.v = Vector3.ZERO; boss4.k.mode = "fly"; boss4.k.cd = 99.0
-	pl.zg_mode = "recoil"; pl.pos = m4_mid; pl.vel = Vector3.ZERO; pl.yaw = 0.0; pl.pitch = 0.0
+	pl.pos = m4_mid; pl.vel = Vector3.ZERO; pl.yaw = 0.0; pl.pitch = 0.0
 	pl.push(Vector3(0, 0, -1), "shotgun"); var m4_v1 := pl.vel
 	pl.update(1.0, cam, 0.0); var m4_drift := pl.pos - m4_mid; var m4_v2 := pl.vel
 	pl.pos = m4_mid; pl.vel = Vector3.ZERO; pl.yaw = 0.0; pl.pitch = 0.0; g.reset(all); g.cur = "sniper"; g.cooldown = 0.0; g.reload_t = 0.0
@@ -1426,19 +1446,16 @@ func _ready() -> void:
 	pl.pos = Vector3(m4_W + Player.R + 0.05, 8.0, -125.0); pl.vel = Vector3(-3.0, 0, 0); pl.yaw = -PI / 2.0; pl.pitch = 0.0
 	pl.update(1.0 / 30.0, cam, 0.0); var m4_bounce := pl.vel.x
 	pl.jump_buf = 0.2; pl.update(1.0 / 30.0, cam, 0.0); var m4_kick := pl.vel
-	check("without gravity, version 1: a shot kicks you back the other way (the shotgun 4.2 m/s, the sniper rifle 5.5, the rocket 7.5) and you drift on, slowed only a little by the hall's air; you bounce softly off what you meet (30%), and jump kicks you off it the way you look (5 m/s)",
+	check("without gravity: a shot kicks you back the other way (the shotgun 4.2 m/s, the sniper rifle 5.5, the rocket 7.5) and you drift on, slowed only a little by the hall's air; you bounce softly off what you meet (30%), and jump kicks you off it the way you look (5 m/s)",
 		m4_v1.is_equal_approx(Vector3(0, 0, 4.2)) and m4_drift.z > 3.5 and m4_v2.z > 3.6 and m4_v2.z < 4.2 and m4_v3.length() > 5.0 and m4_v3.length() < 6.0 and m4_v3.z > 4.5
 		and m4_bounce > 0.8 and m4_bounce < 1.0 and m4_kick.x > 4.9 and m4_kick.x < 5.5 and Player.RECOIL_PUSH.rocket == 7.5, [m4_v1, m4_drift, m4_v2, m4_v3, m4_bounce, m4_kick])
-	# version 2: a spacesuit's thrusters
-	pl.zg_mode = "suit"; pl.pos = m4_mid; pl.vel = Vector3.ZERO; pl.yaw = 0.0; pl.pitch = 0.0; pl.in_f = 1.0
+	# nothing else moves you there (the owner's, 1.40.0: 1.39.0's spacesuit with its thrusters, to pick on the briefing, is gone): not
+	# walking, not jumping with nothing to kick off, not the jetpack's keys
+	pl.pos = m4_mid; pl.vel = Vector3.ZERO; pl.yaw = 0.0; pl.pitch = 0.0; pl.in_f = 1.0; pl.in_s = 1.0; pl.in_up = true; pl.jump_buf = 0.2
 	for m4_i in 30: pl.update(1.0 / 30.0, cam, 0.0)
-	var m4_s1 := pl.vel; pl.in_f = 0.0; pl.in_up = true
-	for m4_i in 30: pl.update(1.0 / 30.0, cam, 0.0)
-	var m4_s2 := pl.vel; pl.in_up = false
-	for m4_i in 30: pl.update(1.0 / 30.0, cam, 0.0)
-	var m4_s3 := pl.vel; pl.vel = Vector3.ZERO; pl.push(Vector3(0, 0, -1), "sniper"); var m4_s4 := pl.vel; pl.zg_mode = "recoil"; pl.vel = Vector3.ZERO
-	check("without gravity, version 2: in a spacesuit you fly with its thrusters as with a jetpack every way (WASD along your look, jump up, Ctrl down: 9 m/s at most), its stabilisers stopping you when you let go; a shot kicks you only 30% as much",
-		m4_s1.z < -8.5 and absf(m4_s1.x) < 0.1 and m4_s2.y > 5.0 and m4_s3.length() < m4_s2.length() * 0.3 and m4_s4.is_equal_approx(Vector3(0, 0, 5.5 * 0.3)), [m4_s1, m4_s2, m4_s3, m4_s4])
+	var m4_still: Vector3 = pl.pos - m4_mid; pl.in_f = 0.0; pl.in_s = 0.0; pl.in_up = false; pl.jump_buf = 0.0
+	check("without gravity your guns' kick is the only way to move (no spacesuit any more): walking, jumping with nothing to kick off and the jetpack's keys move you not at all; the briefing and the banner say so",
+		m4_still.length() < 0.01 and not "zg_mode" in pl and not Player.ZG.has("suit_top") and Player.zg_hint() == "총을 쏘면 반대쪽으로 밀려납니다 · 벽이나 바닥에 닿았을 때 점프로 박차기", m4_still)
 	# its health gone: the saucer breaks, its dome flies off and the mite itself comes up to you and begs; then the question
 	var m4_asked := []; gm.on_ask = func(e) -> void: m4_asked.push_back(e)
 	pl.pos = m4_mid; pl.vel = Vector3.ZERO; pl.yaw = 0.0; pl.pitch = 0.0; boss4.pos = m4_mid + Vector3(0, 0, -15.0); boss4.k.v = Vector3.ZERO; boss4.k.mode = "fly"; boss4.k.cd = 99.0; m4_mt.stars.clear()
@@ -1502,19 +1519,14 @@ func _ready() -> void:
 	var m4_ask_texts: Array = m4_u.ask_root.find_children("*", "Label", true, false).map(func(l): return (l as Label).text)
 	var m4_ask_on: bool = m4_u.ask_root.visible; var m4_btns := [m4_u.ask_spare.text, m4_u.ask_kill.text]
 	m4_u.ask_kill.pressed.emit(); m4_u.ask_spare.pressed.emit(); m4_u.hide_ask()
-	var m4_zg_was := str(Store.settings.get("zerog", "recoil")); Store.settings.zerog = "recoil"; m4_u.open_brief(15)
-	var m4_zb := {}
-	for m4_b in m4_u.find_children("*", "Button", true, false):
-		if m4_b.has_meta("pick") and m4_b.visible: m4_zb[str(m4_b.get_meta("pick"))] = m4_b
+	m4_u.open_brief(15)
+	var m4_picks: Array = m4_u.br_modes.find_children("*", "Button", true, false).filter(func(b2): return b2.has_meta("pick"))
 	var m4_zt: Array = m4_u.br_modes.find_children("*", "Label", true, false).map(func(l): return (l as Label).text)
-	if m4_zb.has("suit"): (m4_zb.suit as Button).pressed.emit()
-	var m4_zg1 := str(Store.settings.zerog)
 	m4_u.queue_free()
-	gm.begin(15); var m4_mode1 := pl.zg_mode; Store.settings.zerog = "recoil"; gm.begin(15); var m4_mode0 := pl.zg_mode; Store.settings.zerog = m4_zg_was
-	check("4-3's question on the screen: '응애가 살려 달라고 빕니다', its two answers (let it go [1], finish it [2]) and what each brings; the briefing's choice of how you move once the hall has no gravity (version 1 by your guns' kick, the default; version 2 in a spacesuit), kept in the settings and taken into the fight",
+	check("4-3's question on the screen: '응애가 살려 달라고 빕니다', its two answers (let it go [1], finish it [2]) and what each brings; the briefing says how you move once the hall has no gravity (your guns' kick: nothing to pick any more, 1.40.0)",
 		m4_ask_on and m4_ask_texts.has("응애가 살려 달라고 빕니다") and m4_ask_texts.has("살려 주면 응애는 도망칩니다 · 처치하면 보상을 받습니다") and m4_btns == ["살려준다  [1]", "처치한다  [2]"] and m4_said == [false, true] and not m4_u.ask_root.visible
-		and m4_zb.size() == 2 and m4_zb.has("recoil") and m4_zb.has("suit") and m4_zt.has("무중력 이동 · 2페이즈") and m4_zg1 == "suit" and m4_mode1 == "suit" and m4_mode0 == "recoil" and str(Store.save0().get("mite", "?")) == "" and str(Store.settings0(false).get("zerog", "")) == "recoil",
-		[m4_ask_texts, m4_btns, m4_said, m4_zb.keys(), m4_zt, m4_zg1, m4_mode1, m4_mode0])
+		and m4_picks.is_empty() and m4_zt.has("무중력 이동 · 2페이즈") and m4_zt.has(Player.zg_hint() + " · 제트팩은 쓸 수 없습니다") and str(Store.save0().get("mite", "?")) == "" and not Store.settings0(false).has("zerog"),
+		[m4_ask_texts, m4_btns, m4_said, m4_picks.size(), m4_zt])
 	# a reach measured along a whole length (응애's rolling ball over a frame, a star bullet against you standing)
 	check("stage 4: a reach is measured along its whole length", absf(Robots.seg_dist(Vector3(0, 1, 0), Vector3(10, 1, 0), Vector3(5, 0, 0.4), Vector3(5, 1.7, 0.4)) - 0.4) < 1e-5)
 	# a mine: buried, wakes when you come close, and goes off for 100 (one out on the open floor)
@@ -2255,7 +2267,7 @@ func _ready() -> void:
 		and not cx_texts.any(func(t): return str(t).ends_with("원")), [cx_chips.size(), cx_texts.filter(func(t): return t == "처치 보상").size()])
 	check("its numbers come from the game's tables, as the browser game writes them",
 		str(cx_by["조직 두목"].dmg).begins_with("한 발 14 ·") and str(cx_by["코뿔소"].dmg).begins_with("떨어질 때 50 +") and str(cx_by["코끼리"].dmg).begins_with("엄니 36 · 돌진 43 +")
-		and str(cx_by["기린"].trait).begins_with("머리를 맞히면 데미지 10배") and int(cx_by["거대 로랜드고릴라"].pay) == 50000 and str(cx_by["응애"].hp) == "9,000 (거대 로봇 70% · 비행접시 30%)"
+		and str(cx_by["기린"].trait).begins_with("머리를 맞히면 데미지 10배") and int(cx_by["거대 로랜드고릴라"].pay) == 50000 and str(cx_by["응애"].hp) == "27,000 (거대 로봇 70% · 비행접시 30%)"
 		and str(cx_by["CCTV 포탑"].dmg) == "한 발 4 · 1발씩, 1~1.6초마다", [cx_by["조직 두목"].dmg, cx_by["코끼리"].dmg, cx_by["CCTV 포탑"].dmg])
 	var cx_g := Codex.guns(); var cx_rk: Dictionary = cx_g[Weapons.ORDER.find("rocket")]; var cx_rkw := Custom.weapon("rocket")
 	var cx_dps := Codex.n(float(cx_rkw.dmg) / (float(cx_rkw.rate) + float(cx_rkw.reload)))

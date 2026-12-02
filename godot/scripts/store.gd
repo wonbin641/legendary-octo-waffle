@@ -57,10 +57,9 @@ func _ready() -> void:
 
 ## the settings a new player starts with (touch: a phone or a touch screen). corpseShot: stage 2's zombie corpse shot (Guns,
 ## touch only), on until you turn it off. hpNum: the number of health left over whoever you hit (HpBar.shows_number, 상세 옵션):
-## "all" over everyone's bar as it always was, "boss" over the boss-class' only, "off" over nobody's. zerog: how you move in 4-3's
-## hall once its gravity is gone (Player: "recoil", by your guns' kick; "suit", a spacesuit's thrusters), picked on its briefing
+## "all" over everyone's bar as it always was, "boss" over the boss-class' only, "off" over nobody's
 static func settings0(touch: bool) -> Dictionary:
-	return {"sens": 1.0, "vol": 0.7, "music": 0.7, "autoFire": touch, "corpseShot": true, "gfx": "auto", "fps": false, "dev": false, "god": false, "cross": "cross", "crossColor": "ece6d8", "adsColor": "ff4b3a", "mailTo": "", "hpNum": "all", "zerog": "recoil"}
+	return {"sens": 1.0, "vol": 0.7, "music": 0.7, "autoFire": touch, "corpseShot": true, "gfx": "auto", "fps": false, "dev": false, "god": false, "cross": "cross", "crossColor": "ece6d8", "adsColor": "ff4b3a", "mailTo": "", "hpNum": "all"}
 
 ## where the computer's quality ladder last settled (the browser game keeps it as yard07.gfxlvl); -1 when never
 func level_saved() -> int:

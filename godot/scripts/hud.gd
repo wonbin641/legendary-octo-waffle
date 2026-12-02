@@ -390,7 +390,6 @@ func _status(pl: Player, g: Game, touch: bool) -> String:
 	if pl.jet_on: return "제트백팩 %.1f초" % maxf(0.0, pl.jet_t) + ("" if touch else " · Space 위로 · Ctrl(C) 아래로")
 	if pl.zero_g:   # (4-3 without gravity: how you move, and how fast you drift)
 		var sp := "%.1f m/s" % pl.vel.length()
-		if pl.zg_mode == "suit": return "무중력 · 우주복 추진기 · " + sp + ("" if touch else " · WASD 이동 · Space 위 · Ctrl(C) 아래")
 		return "무중력 · 총 반동으로 이동 · " + sp + (" · 벽에 닿으면 점프로 박차기" if pl.touch_t < 0.3 else "")
 	if g.tm != null and not g.ended: return g.tm.mode.status()
 	return ""
