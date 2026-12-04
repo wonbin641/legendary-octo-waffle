@@ -86,8 +86,11 @@ static func kill_parts(text: String) -> Array:
 ## the crosshair each toy has: the water gun a ring of drops, the laser a red dot, the bottle rocket a target...
 const CROSS := {"pistol": "sucker", "shotgun": "drops", "rifle": "bars", "smg": "tee", "sniper": "laser", "gl": "sling", "lmg": "ring", "rocket": "target", "flame": "spray"}
 
-## the seconds the clock has left to show (a team mode's), or -1 for the sweep, which has none; and whether it is overtime
-func time_left() -> float: return float(m.game.tm.mode.time_left) if m.game.tm != null else -1.0
+## the seconds the clock has left to show (a team mode's), or -1 for the sweep and a mode with no time limit, which have
+## none (their clock shows the time gone); and whether it is overtime
+func time_left() -> float: return float(m.game.tm.mode.time_left) if (m.game.tm != null and not m.game.tm.mode.clock_up()) else -1.0
+## the clock shows the time gone: the sweep's, and a team mode's with no time limit
+func _counts_up() -> bool: return m.game.tm == null or m.game.tm.mode.clock_up()
 func overtime() -> bool: return m.game.tm != null and m.game.tm.mode.get("overtime") == true
 
 ## the cells at the top as the game has them now
@@ -208,9 +211,11 @@ func _sync() -> void:
 	for k in boards:
 		if float(boards[k].f) < 1.0: turning.push_back(int(float(boards[k].f) * 30.0))
 	var lines: Array = g.tm.mode.hud_lines() if (g.tm != null and not g.ended) else []
-	_mark("top", [str(M), str(lines), turning, int(t / 0.35) if lines.any(func(q): return q[3]) else 0, ringing, int(g.stats.time) if g.tm == null else 0])
+	var gs: Array = g.tm.mode.hud_gauges() if (g.tm != null and not g.ended) else []; var up := _counts_up()
+	var gsig := gs.map(func(q: Array) -> Array: return [q[0], q[1], int(float(q[2]) * 100.0), bool(q[3])])
+	_mark("top", [str(M), str(lines), turning, int(t / 0.35) if lines.any(func(q): return q[3]) else 0, ringing, int(g.stats.time) if up else 0, str(gsig), int(t / 0.08) if gs.any(func(q): return q[3]) else 0])
 	var cn: Control = nodes.clock; cn.position = Vector2(sin(t * 61.0) * 1.6 if ringing else 0.0, 46.0); cn.rotation = sin(t * 47.0) * 0.1 if ringing else 0.0
-	_mark("clock", [int(_frac() * 360.0), ringing, int(t * 30.0) if ringing else 0, int(g.stats.time) if g.tm == null else 0, M.time != null and bool(M.time.red)])
+	_mark("clock", [int(_frac() * 360.0), ringing, int(t * 30.0) if ringing else 0, int(g.stats.time) if up else 0, M.time != null and bool(M.time.red)])
 	# the paper map (its pins move: ten times a second is plenty), the kill lines, and what flies over everything
 	var mn: Control = nodes.map; var MR: Rect2 = L.map; mn.position = MR.get_center(); mn.rotation = 0.0 if _touch else -0.035 + _sway(4.0)
 	_mark("map", [int(t * 10.0), _touch, MR.size.x])
@@ -384,7 +389,7 @@ func _frac() -> float: return clampf(time_left() / maxf(1.0, dial_full), 0.0, 1.
 ## the twin-bell clock about its middle: the time left as a slice of its dial and by its hand, or (the sweep, which has
 ## none to count down) the minutes and seconds gone as two hands; its hammer and bells ringing through the last 30 seconds
 func draw_clock(ci) -> void:
-	var g: Game = m.game; var R := 26.0; var frac := _frac(); var gone := float(g.stats.time) if g.tm == null else -1.0
+	var g: Game = m.game; var R := 26.0; var frac := _frac(); var gone := float(g.stats.time) if _counts_up() else -1.0
 	var M := top_model(cells()); var urgent: bool = ringing or (M.time != null and bool(M.time.red))
 	for sx: float in [-1.0, 1.0]:
 		K.line(ci, Vector2(sx * R * 0.5, R * 0.8), Vector2(sx * R * 0.82, R * 1.16), K.INK, 4.0)   # its feet
@@ -431,7 +436,15 @@ func draw_top(ci) -> void:
 		K.sticker(ci, Rect2(x + 4.0, ty, qw, 20), K.YELLOW, 6.0); K.text(ci, tt, x + 12.0, ty + 3.0, 11, K.INK); ty += 25.0
 	_pop_at = Vector2(x + mw, ty - 4.0)   # (where the money a kill pays drops out: under the tag and its small ones)
 	var lines: Array = g.tm.mode.hud_lines() if (g.tm != null and not g.ended) else []
-	var y := 118.0
+	var gs: Array = g.tm.mode.hud_gauges() if (g.tm != null and not g.ended) else []
+	var rows := {"us": 0, "them": 0}
+	for q: Array in gs:   # health gauges under the boards (the rush's robots and fortresses): a white card, the label, the bar
+		var side := str(q[0]); var gx := -150.0 if side == "us" else 44.0; var gy := 90.0 + 16.0 * int(rows[side]); rows[side] = int(rows[side]) + 1
+		var f := clampf(float(q[2]), 0.0, 1.0); var hot: bool = q[3]; var col: Color = K.US if side == "us" else K.THEM
+		K.rbox(ci, Rect2(gx, gy, 106, 13), Color.WHITE, 4.0, K.INK, 1.5, true); K.text(ci, str(q[1]), gx + 5.0, gy - 1.0, 11, K.INK)
+		K.solid(ci, Rect2(gx + 34.0, gy + 3.0, 67.0, 7.0), Color(0.15, 0.16, 0.2, 0.85))
+		if f > 0.0: K.solid(ci, Rect2(gx + 34.0, gy + 3.0, 67.0 * f, 7.0), Color.WHITE if (hot and fmod(t, 0.16) < 0.08) else col)
+	var y := 126.0 if not gs.is_empty() else 118.0
 	for Ln: Array in lines:
 		var a := str(Ln[0]); var b := str(Ln[1]); var v := str(Ln[2]); var hot: bool = Ln[3]
 		var aw := K.width(a, 11) + 14.0; var bw := K.width(b, 11); var vw := (K.width(v, 15) + 10.0) if v != "" else 0.0; var W := aw + bw + vw + 26.0

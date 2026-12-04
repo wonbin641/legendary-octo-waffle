@@ -61,3 +61,10 @@ func record_key() -> String: return "t9" + key.substr(0, 1)
 func state() -> Dictionary: return {}   # for the tests: what the mode holds
 func cleanup() -> void: pass           # things of its own to free when the stage goes
 func cmd(_a: Array) -> Dictionary: return {}   # the tests' and pictures' commands (main's "tmc ...")
+## the clock counts up (the time gone) rather than down: a mode with no time limit (the battery rush, since 1.43.0)
+func clock_up() -> bool: return false
+## health gauges under the two boards: [[side "us"/"them", label, fraction, just hit], ...]
+func hud_gauges() -> Array: return []
+## a blast of yours (a bottle rocket, the slingshot's ball) went off here: the mode's own things it reaches take it
+## (direct on the spot, splash further off; side "you"). True if any did
+func blast(_c: Vector3, _radius: float, _direct: float, _splash: float, _side: String) -> bool: return false

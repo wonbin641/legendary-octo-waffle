@@ -194,12 +194,16 @@ func _melee_strike() -> void:
 		Phys.raycast_static(o, d, Weapons.MELEE_REACH)
 		var s_t := Phys.rh_t; var s_box := Phys.rh_box; var eh = enemies.raycast(o, d, s_t)
 		if eh != null:
-			if best == null or best.has("crate") or eh.t < best.t - 0.15 or (eh.weak and not best.weak and eh.t < best.t + 0.15):
+			if best == null or not best.has("e") or eh.t < best.t - 0.15 or (eh.weak and not best.weak and eh.t < best.t + 0.15):
 				best = {"e": eh.enemy, "t": eh.t, "weak": eh.weak, "mult": eh.mult, "bomb": eh.get("bomb", false), "d": d}
 		elif best == null and s_box != null and s_box.kind == "wood" and s_box.ref != null and s_t < Weapons.MELEE_REACH: best = {"crate": s_box.ref, "t": s_t, "d": d}
+		elif best == null and s_box != null and s_box.ref is Dictionary and (s_box.ref as Dictionary).has("struck") and s_t < Weapons.MELEE_REACH: best = {"struck": s_box.ref.struck, "t": s_t, "d": d}   # (a mode's own: the rush's robots, fortresses)
 	if best == null: return
 	var hit: Vector3 = o + best.d * best.t
 	if best.has("crate"): world.damage_crate(best.crate, 60, hit); Snd.play("toy_ruler" if toy else "melee", 1.0, hit); Snd.buzz(20); return
+	if best.has("struck"):
+		if (best.struck as Callable).call(Weapons.MELEE_DMG, hit, "you", false): _say(hitmark, [false, false]); player.shake = maxf(player.shake, 0.12)
+		Snd.play("toy_ruler" if toy else "melee_metal", 1.0, hit); Snd.buzz(20); return
 	var e = best.e; var killed := false
 	if best.bomb and e.alive: enemies.blow_vest(e, best.d); killed = true
 	else: enemies.cause = "ruler" if toy else ""; enemies.yours = true; killed = enemies.damage(e, Weapons.MELEE_DMG * (2.0 if best.weak else float(best.mult)), hit, best.d, best.weak); enemies.cause = ""; enemies.yours = false
@@ -299,6 +303,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 				if k == 0 and world.wood != null: world.wood.shot_by(o, d, s_t)   # (stage 6-1: a shot that misses sets the lanterns by its way swinging)
 				if k == 0 and world.altar != null: world.altar.shot_by(o, d, s_t)   # (6-B: a brazier knocked over, a cap burst, a cactus shattered)
 				if s_hit and s_box != null and s_box.kind == "wood" and s_box.ref != null: world.damage_crate(s_box.ref, W.dmg, at)
+				if s_hit and s_box != null and s_box.ref is Dictionary and (s_box.ref as Dictionary).has("struck") and (s_box.ref.struck as Callable).call(W.dmg, at, "you", false): hit_any = true   # (the rush's robots, fortresses)
 				if s_hit and k < 4 and s_box != null and s_box.kind == "metal" and randf() < 0.5: Snd.play("metal", 1.0, at)
 				if s_hit and k < 4 and fx and not toy:   # where it struck: sparks (more off metal), a little dust (more off concrete)
 					fx.sparks(at, 6 if (s_box != null and s_box.kind == "metal") else 3, [0.9, 0.7, 0.45] if (s_box != null and s_box.kind == "wood") else [1.0, 0.78, 0.45], 3.2)

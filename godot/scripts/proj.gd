@@ -112,6 +112,7 @@ func _rocket_hit(p: Dictionary, e) -> void:
 		enemies.yours = false; hitmark.call(fell, false)
 	enemies.yours = e == null; enemies.splash(c, p.radius, p.splash_dmg, e); enemies.yours = false   # (the number over the one it struck, else the one nearest)
 	_crates_near(c, p.radius)
+	if tm != null and tm.mode.blast(c, p.radius, p.dmg, p.splash_dmg, "you") and hitmark.is_valid() and e == null: hitmark.call(false, false)   # (the rush's robots and fortresses)
 	# the blast does not spare you either: 35-100% of 500 inside 6 m, nothing through a wall
 	var body := Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z); var pd := c.distance_to(body); var pr: float = p.radius + Player.R
 	if pd < pr and Phys.line_of_sight(c, body): player.hurt(roundf(p.splash_dmg * (0.35 + 0.65 * (1.0 - pd / pr))), c, "body")
@@ -132,6 +133,7 @@ func _explode(p: Dictionary) -> void:
 	player.shake = maxf(player.shake, clampf(0.5 - c.distance_to(player.pos) * 0.02, 0.0, 0.5))
 	enemies.yours = true; enemies.splash(c, p.radius, p.dmg); enemies.yours = false
 	_crates_near(c, p.radius)
+	if tm != null and tm.mode.blast(c, p.radius, p.dmg, p.dmg, "you") and hitmark.is_valid(): hitmark.call(false, false)   # (the rush's robots and fortresses)
 	var d := c.distance_to(Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z))
 	if d < p.radius and stage == 1: player.hurt(p.dmg * 0.35 * (1.0 - d / p.radius), c, "body")
 
@@ -207,6 +209,7 @@ func update(dt: float) -> void:
 				var wall: Phys.Box = Phys.collide_at(p.pos.x, p.pos.y - 0.05, p.pos.z, 0.05, 0.1)
 				if p.pos.y <= Phys.floor_y(p.pos.x, p.pos.z) + 0.02 or wall != null:
 					if mine and wall != null and wall.ref != null and wall.ref is Dictionary and str(wall.ref.get("trap", "")) != "": world.damage_crate(wall.ref, p.dmg, p.pos)   # our soldiers shoot the traps on the track
+					if wall != null and wall.ref is Dictionary and (wall.ref as Dictionary).has("struck"): (wall.ref.struck as Callable).call(p.dmg, p.pos, str(p.team), false)   # (the rush's robots and fortresses: the other side's)
 					if fx: fx.sparks(p.pos, 3, [0.5, 0.75, 1.0] if mine else [1.0, 0.8, 0.5], 2.0)
 					dead = true; break
 			if not dead: (p.m as MeshInstance3D).position = p.pos

@@ -3175,21 +3175,102 @@ func _team_modes(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	var rb_u = tm.units("them")[0]; R._take(rb_b, rb_u); rb_u.pos = ModeRush.ZONE.them; var rb_s0 := int(R.slots.them); run.call(0.2)
 	check("battery rush: their carrier at their gate plugs his battery in even while you carry one", R.carry != null and int(R.slots.them) == rb_s0 + 1 and rb_u.k.carrying == null, [R.slots, R.carry != null])
 	pl.pos = Vector3(0, 0, 50); run.call(0.2)   # (and yours goes in too, so the rest starts with your hands free)
-	# three in: the robot wakes and burns their fortress down; you win
-	var fort_box: Phys.Box = R.forts.them.boxes[0]; var m2: int = Store.save.money; Store.save.best.erase("t9r")
+	# three in: the robot wakes, knocks its own fortress's gate out and walks out to the block bridge; the fight goes on meanwhile
+	var fort_box: Phys.Box = R.forts.them.boxes[0]; var gr_gate: Phys.Box = R.forts.us.gate_boxes[0]; var m2: int = Store.save.money; Store.save.best.erase("t9r")
 	R.cmd(["give", "us", "3"]); run.call(1.0)
-	check("three in: our robot wakes (eyes lit, arms going up), and nobody fights while it does", R.phase == "wake" and (R.robots.us.eye_mat as StandardMaterial3D).emission_energy_multiplier > 2.0 and R.hold(tm.allies[0]))
-	run.call(6.0)
-	check("lasers and foam missiles: their fortress falls (its walls gone), and it is a win", bool(R.forts.them.down) and not Phys.colliders.has(fort_box) and gm.ended and gm.result == "clear")
+	check("three in: our robot wakes (eyes lit, arms going up), and the fight goes on (nobody is held, nothing ends)", R.robots.us.state == "wake" and (R.robots.us.eye_mat as StandardMaterial3D).emission_energy_multiplier > 2.0
+		and not R.hold(tm.allies[0]) and R.phase == "play" and not gm.ended, [R.robots.us.state, R.phase])
+	run.call(2.5)
+	check("...a rocket fist knocks its fortress's gate out (posts, lintel, the battlement over it: gone), and it starts out", bool(R.forts.us.open) and R.forts.us.gate_boxes.is_empty() and not Phys.colliders.has(gr_gate)
+		and not (R.forts.us.gate as Node3D).visible and R.robots.us.state == "march" and not bool(R.forts.us.down) and float(R.forts.us.hp) == ModeRush.FORT_HP, [R.robots.us.state, R.forts.us.open])
+	run.call(20.0)
+	var gr_end: Vector3 = ModeRush.LANE.us[ModeRush.LANE.us.size() - 1]
+	check("...and walks out round the catapult to the block bridge's side (11 m tall: not under it), %.1f m a second, where it stands and fights" % ModeRush.WALK,
+		R.robots.us.state == "fight" and (R.robots.us.pos as Vector3).distance_to(gr_end) < 0.1 and R.robots.us.box != null and absf(R.robots.us.box.minx - (gr_end.x - 4.0)) < 0.5, [R.robots.us.state, R.robots.us.pos])
+	var gr_fh0 := float(R.forts.them.hp); run.call(12.0)
+	check("at the bridge, their robot asleep: its lasers and foam missiles knock their fortress about (a couple of missiles at their robot)",
+		float(R.forts.them.hp) < gr_fh0 - 2000.0 and int(R.stats.lasers) >= 1 and int(R.stats.missiles) >= 8 and float(R.robots.them.hp) < ModeRush.ROBOT_HP and R.phase == "play", [gr_fh0, R.forts.them.hp, R.robots.them.hp, R.stats])
+	R.cmd(["hurt", "them", "fort", 99999]); var gr_now: bool = gm.ended
+	check("their fortress knocked down: its walls gone, the win a moment later", bool(R.forts.them.down) and not Phys.colliders.has(fort_box) and R.phase == "end" and R.winner == "us" and not gr_now)
+	run.call(ModeRush.END_T + 0.3)
+	check("...a win", gm.ended and gm.result == "clear", [gm.ended, gm.result])
 	check("the win: its best time kept, the first win's bonus paid", Store.save.best.has("t9r") and Store.save.money == m2 + ModeRush.new().bonus(), Store.save.money - m2)
-	# their three: a loss
+	# their three: their robot walks out; ours down (asleep or not): a loss
 	gm.begin(9); tm = gm.tm; R = tm.mode; pl.invuln = 1e9
 	check("once won it pays no more (a replay)", gm.replay)
 	var m3: int = Store.save.money; Store.save.money += 777; gm.stats.earned += 777
-	R.cmd(["give", "them", "3"]); run.call(7.5)
-	check("their robot wakes first: our fortress falls, it is a loss, and what you earned in there is gone", gm.ended and gm.result == "lost" and bool(R.forts.us.down) and Store.save.money == m3, [gm.result, Store.save.money - m3])
-	gm.begin(9); tm = gm.tm; R = tm.mode; pl.invuln = 1e9; R.time_left = 0.5; run.call(1.0)
-	check("the power runs out: a loss", gm.ended and gm.result == "lost" and R.lose_stamp == "전원 꺼짐")
+	R.cmd(["give", "them", "3"]); run.call(4.0)
+	check("their three: their robot wakes, knocks their gate out and walks out", R.robots.them.state == "march" and bool(R.forts.them.open) and R.phase == "play" and not gm.ended, R.robots.them.state)
+	R.cmd(["hurt", "us", "robot", 99999]); var gr_down: Array = [R.robots.us.state, R.robots.us.box == null, R.phase, R.winner]; run.call(ModeRush.END_T + 0.3)
+	check("our robot knocked down (even asleep): it topples, and it is a loss; what you earned in there is gone", gr_down == ["down", true, "end", "them"] and gm.ended and gm.result == "lost"
+		and R.lose_title == "아군 로봇이 쓰러졌습니다" and Store.save.money == m3, [gr_down, gm.result, Store.save.money - m3])
+	gm.begin(9); tm = gm.tm; R = tm.mode; pl.invuln = 1e9
+	R.cmd(["hurt", "us", "fort", 99999]); run.call(ModeRush.END_T + 0.3)
+	check("our fortress knocked down: a loss too", gm.ended and gm.result == "lost" and bool(R.forts.us.down) and R.lose_title == "아군 요새가 무너졌습니다", [gm.result, R.lose_title])
+	gm.begin(9); tm = gm.tm; R = tm.mode; pl.invuln = 1e9; run.call(3.0)
+	check("no time limit: nothing counts down (the clock shows the time gone) and nothing ends by the clock", R.clock_up() and R.time_left == 0.0 and not gm.ended and R.phase == "play" and not ToyMode.new().clock_up())
+	# anyone hits a robot or a fortress at any time (asleep too): a shot or the ruler a share of what it does, a blast all of it
+	# (a fortress half); nobody hurts his own side's
+	var gr_away: Array = tm.units("us") + tm.units("them")   # (the toys out of the way, standing, seeing nothing: the checks are yours and the robots')
+	for gr_k in gr_away.size():
+		var gr_u: Enemies.Foe = gr_away[gr_k]; gr_u.speed = 0.0; gr_u.k.sight = 0.0; gr_u.pos = Vector3(-44.0 + (gr_k % 6) * 1.6, 0.0, 24.0 + floorf(gr_k / 6.0) * 1.6); gr_u.g.position = gr_u.pos
+	g.reset(["rifle"]); g.cur = "rifle"; g.cooldown = 0.0; g.reload_t = 0.0; var gr_w: Dictionary = g.w()
+	pl.reset(0.0, -50.0, 0.0); pl.update(0.0, cam, 0.0); var gr_h0 := float(R.robots.them.hp); var gr_hits0: int = g.hits
+	g.fire(Vector3(0, 0, -1)); var gr_shot := gr_h0 - float(R.robots.them.hp); var gr_marked: bool = g.hits == gr_hits0 + 1
+	pl.reset(0.0, 50.0, PI); pl.update(0.0, cam, 0.0); g.cooldown = 0.0; g.fire(Vector3(0, 0, 1)); var gr_own := float(R.robots.us.hp)
+	pl.reset(0.0, -54.6, 0.0); pl.update(0.0, cam, 0.0); g.melee_cd = 0.0; var gr_h1 := float(R.robots.them.hp); g.melee_start(); g._melee_strike(); g.melee_on = false; var gr_jab := gr_h1 - float(R.robots.them.hp)
+	pl.reset(20.0, 0.0, 0.0); pl.update(0.0, cam, 0.0); var gr_h2 := float(R.robots.them.hp)
+	pr.bullet(Vector3(0, 5, -50), Vector3(0, 5, -58), 80.0, 20.0, 0.0, "us"); pr.bullet(Vector3(1, 6, -50), Vector3(1, 6, -58), 80.0, 20.0, 0.0, "them")
+	for i in 20: pr.update(1.0 / 30.0)
+	var gr_toy := gr_h2 - float(R.robots.them.hp); var gr_h3 := float(R.robots.them.hp)
+	pr._explode({"kind": "grenade", "pos": Vector3(0, 5, -56.0), "vel": Vector3(0, 0, -1), "dmg": 100.0, "radius": 4.0}); var gr_on := gr_h3 - float(R.robots.them.hp); var gr_h4 := float(R.robots.them.hp)
+	pr._explode({"kind": "grenade", "pos": Vector3(0, 5, -54.2), "vel": Vector3(0, 0, -1), "dmg": 100.0, "radius": 4.0}); var gr_by := gr_h4 - float(R.robots.them.hp)
+	pl.reset(-7.0, -36.0, 0.0); pl.update(0.0, cam, 0.0); g.cooldown = 0.0; var gr_f0 := float(R.forts.them.hp); g.fire(Vector3(0, 0, -1)); var gr_wall := gr_f0 - float(R.forts.them.hp); var gr_f1 := float(R.forts.them.hp)
+	pr._explode({"kind": "grenade", "pos": Vector3(-7, 2, -43.3), "vel": Vector3(0, 0, -1), "dmg": 100.0, "radius": 4.0}); var gr_fb := gr_f1 - float(R.forts.them.hp)
+	check("anyone hits the robots and the fortresses at any time, their robot asleep too: your shot does half its damage to a robot (a quarter to a fortress, and your hit mark shows), the ruler half, our soldiers' rounds half, a blast all of it on the spot and less further off (half that to a fortress); nobody hurts his own side's (your shot at ours, their round at theirs)",
+		absf(gr_shot - float(gr_w.dmg) * ModeRush.SMALL.robot) < 0.01 and gr_shot > 0.0 and gr_marked and gr_own == ModeRush.ROBOT_HP and absf(gr_jab - Weapons.MELEE_DMG * 0.5) < 0.01 and absf(gr_toy - 10.0) < 0.01
+		and absf(gr_on - 100.0) < 0.01 and absf(gr_by - 50.0) < 0.01 and absf(gr_wall - float(gr_w.dmg) * ModeRush.SMALL.fort) < 0.01 and absf(gr_fb - 50.0) < 0.01 and float(R.forts.us.hp) == ModeRush.FORT_HP,
+		[gr_shot, gr_marked, gr_own, gr_jab, gr_toy, gr_on, gr_by, gr_wall, gr_fb])
+	# the toys, nobody of the other side about: they shoot the other side's robot, else its fortress, whichever they can see
+	var gr_e: Enemies.Foe = tm.units("them")[0]; gr_e.pos = Vector3(0, 0, 38); gr_e.k.sight = ToyMatch.SIGHT; gr_e.k.erase("st_t"); var gr_st = R.spare_target(gr_e)
+	var gr_a: Enemies.Foe = tm.units("us")[0]; gr_a.pos = Vector3(-7, 0, -30); gr_a.k.sight = ToyMatch.SIGHT; gr_a.k.erase("st_t"); var gr_st2 = R.spare_target(gr_a)
+	gr_e.k.sight = 0.0; gr_a.k.sight = 0.0; gr_e.pos = Vector3(-44, 0, 30); gr_a.pos = Vector3(-40, 0, 30)
+	check("a toy with nobody of the other side in sight shoots at the other side's robot (theirs through our gate at ours), else at its fortress",
+		gr_st != null and ModeRush._box_dist(R.robots.us.box, gr_st) < 0.6 and gr_st2 != null and ModeRush._fort_dist(R.forts.them, gr_st2) < 0.6, [gr_st, gr_st2])
+	# the robots' blows: a laser after a thin line shows where it will strike, foam missiles, a rocket fist; a stamp of the foot
+	R.cmd(["front", "us"]); R.cmd(["front", "them"]); var gr_l0 := int(R.stats.lasers); var gr_fi0 := int(R.stats.fists)
+	pl.reset(30.0, 0.0, 0.0); pl.invuln = 1e9; run.call(1.3); var gr_warn: bool = float(R.robots.us.charge) >= 0.0 and float(R.robots.us.charge) < ModeRush.LASER.charge and (R.robots.us.beams[0] as Node3D).visible
+	run.call(8.0)
+	check("at the bridge the two robots fight: lasers (a thin line first, where it will strike), foam missiles and rocket fists, each knocking the other about",
+		gr_warn and int(R.stats.lasers) >= gr_l0 + 2 and int(R.stats.fists) >= gr_fi0 + 2 and float(R.robots.us.hp) < ModeRush.ROBOT_HP - 3000.0 and float(R.robots.them.hp) < ModeRush.ROBOT_HP - 3000.0 and R.phase == "play",
+		[gr_warn, R.stats, R.robots.us.hp, R.robots.them.hp])
+	var gr_rt: Dictionary = R.robots.them; var gr_rp: Vector3 = gr_rt.pos; var gr_ally: Enemies.Foe = tm.allies[2]; gr_ally.pos = gr_rp + Vector3(4.0, 0, 3.0); gr_ally.vel = Vector3.ZERO; var gr_ahp := gr_ally.hp
+	var gr_vest: int = int(Store.save.items.vest); Store.save.items.vest = 0; pl.invuln = 0.0; pl.hp = Player.MAX_HP; pl.reset(gr_rp.x - 3.0, gr_rp.z + 4.5, 0.0); pl.vel = Vector3.ZERO
+	R._stomp("them", gr_rt); var gr_hurt := Player.MAX_HP - pl.hp; var gr_thrown: bool = pl.vel.y > 3.0 and pl.vel.z > 0.0; var gr_pushed: bool = gr_ally.vel.length() > 3.0
+	pl.hp = Player.MAX_HP; pl.pos.y = gr_rp.y + 1.2; pl.vel = Vector3.ZERO; R._stomp("them", gr_rt); var gr_jumped: bool = pl.hp == Player.MAX_HP
+	Store.save.items.vest = gr_vest; pl.reset(30.0, 0.0, 0.0); pl.invuln = 1e9
+	check("a stamp of its foot: whoever of the other side is near is hurt and thrown back (you three times what a toy takes); in the air you are not touched",
+		absf(gr_hurt - ModeRush.STAMP.dmg * ModeRush.PLAYER_MUL) < 0.5 and gr_thrown and gr_ally.hp < gr_ahp and gr_pushed and gr_jumped, [gr_hurt, gr_thrown, gr_ahp, gr_ally.hp, gr_pushed, gr_jumped])
+	R.cmd(["hurt", "them", "robot", 99999])
+	check("their robot down: it topples over (its box gone), the win a moment later", R.robots.them.state == "down" and R.robots.them.box == null and R.phase == "end" and R.winner == "us" and not gm.ended)
+	run.call(ModeRush.END_T + 0.3)
+	check("...a win", gm.ended and gm.result == "clear")
+	# a side whose robot is up has no use for batteries; with both up none come down
+	gm.begin(9); tm = gm.tm; R = tm.mode; pl.invuln = 1e9
+	for u in tm.units("us") + tm.units("them"): u.speed = 0.0
+	R.cmd(["give", "us", "3"]); R._drop(); var gr_b: Dictionary = R.batteries[R.batteries.size() - 1]; R._land(gr_b, (gr_b.land as Vector3).y)
+	pl.reset(gr_b.pos.x + 1.0, gr_b.pos.z, 0.0); pl.pos.y = gr_b.pos.y; run.call(1.5)
+	check("our robot up: none of ours pulls a battery free (you neither)", R.carry == null and gr_b.state == "ground" and float(gr_b.pull) == 0.0, [gr_b.state, gr_b.pull])
+	R.cmd(["give", "them", "3"]); var gr_n := R.batteries.size(); R.drop_t = 0.1; run.call(1.0)
+	check("both robots up: no more batteries come down", R.batteries.size() == gr_n and R.robots.them.state == "wake")
+	var gr_close: Array = []
+	for gr_cr in w.crates:
+		if gr_cr.dead or gr_cr.get("wall", false): continue
+		for gr_t: String in ["us", "them"]:
+			var gr_l: Array = ModeRush.LANE[gr_t]
+			for gr_i in gr_l.size() - 1:
+				if ToyMatch._seg_d(Vector2(gr_cr.x, gr_cr.z), Vector2(gr_l[gr_i].x, gr_l[gr_i].z), Vector2(gr_l[gr_i + 1].x, gr_l[gr_i + 1].z)) < 5.5: gr_close.push_back([gr_cr.x, gr_cr.z])
+	check("no toy box stands on the robots' ways out (it would be crushed)", gr_close.is_empty(), gr_close)
 	# ---- the train escort ----
 	Store.settings.toyMode = "escort"; gm.begin(9); tm = gm.tm; var E: ModeEscort = tm.mode; pl.invuln = 1e9
 	check("train escort: six of ours by the train on the carpet, twelve of theirs (three snipers up on the bookshelf and the wardrobe)", tm.allies.size() == 6 and en.list.size() == 12 and en.list.filter(func(e): return e.k.job == "nest" and e.pos.y >= 19.9).size() == 3)
@@ -5059,17 +5140,28 @@ func _toy_screen(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	Store.settings.toyMode = "escort"; gm.begin(9); gm.tm.mode.overtime = true; var ot: Dictionary = ToyHud.top_model(gm.tm.mode.hud_cells())
 	var sw: Dictionary = ToyHud.top_model([["스테이지", "5", Color.WHITE], ["처치", "12 / 100", ToyKit.INK], ["가방", "0원", ToyKit.INK]])
 	check("the box at the top is sorted into the toy screen's pieces: the clock, our flip board and theirs, small tags, the bag (the sweep's kills take our board; the escort's overtime is on the clock's tag)",
-		tops.rush.time.label == "전원" and tops.rush.us.label == "아군 로봇" and str(tops.rush.us.tail).begins_with("/") and tops.rush.them.label == "상대 로봇" and tops.rush.tags.is_empty() and str(tops.rush.money).ends_with("원")
+		tops.rush.time == null and tops.rush.us.label == "아군 로봇" and str(tops.rush.us.tail).begins_with("/") and tops.rush.them.label == "상대 로봇" and tops.rush.tags.is_empty() and str(tops.rush.money).ends_with("원")
 		and tops.escort.us.tail == "%" and tops.escort.them == null and tops.escort.tags[0][0] == "체크포인트" and tops.freeze.us.label == "아군" and tops.freeze.them.label == "상대" and tops.freeze.tags[0][0] == "목표"
 		and ot.time.text == "연장전" and sw.time == null and int(sw.us.n) == 12 and sw.us.tail == "/100" and sw.us.col == ToyKit.YELLOW and sw.them == null, [tops.rush, tops.escort, sw])
-	Store.settings.toyMode = "rush"; gm.begin(9); H.reset(); Snd.keep_log = true; Snd.played.clear()
+	Store.settings.toyMode = "freeze"; gm.begin(9); H.reset(); Snd.keep_log = true; Snd.played.clear()
 	gm.tm.mode.time_left = 200.0; T.update(0.016); var full := T.dial_full; gm.tm.mode.time_left = 31.0; T.update(0.016); var r31 := T.ringing
 	gm.tm.mode.time_left = 30.0; T.update(0.016); var r30 := T.ringing; gm.tm.mode.time_left = 12.0; T.update(0.016); T.update(0.016)
 	var rings := Snd.played.filter(func(n): return n == "toy_alarm").size(); gm.ended = true; T.update(0.016); var r_end := T.ringing; gm.ended = false
-	Store.settings.toyMode = "sweep"; gm.begin(9); H.reset(); T.update(0.016); var r_sweep := T.ringing; var no_clock := T.time_left(); Snd.keep_log = false
-	check("the alarm clock: its dial's full turn is the longest time it has shown; it rings through the last 30 seconds (the bell once), not after the end, never in the sweep (which has no time to run down)",
-		is_equal_approx(full, 200.0) and not r31 and r30 and rings == 1 and not r_end and not r_sweep and no_clock == -1.0 and ResourceLoader.exists("res://sounds/toy_alarm.wav") and ResourceLoader.exists("res://sounds/toy_rip.wav"),
-		[full, r31, r30, rings, r_end, r_sweep, no_clock])
+	Store.settings.toyMode = "sweep"; gm.begin(9); H.reset(); T.update(0.016); var r_sweep := T.ringing; var no_clock := T.time_left()
+	Store.settings.toyMode = "rush"; gm.begin(9); H.reset(); Snd.played.clear(); gm.tm.mode.time_left = 12.0; T.update(0.016); T.update(0.016)
+	var rz_ring := T.ringing; var rz_clock := T.time_left(); var rz_bell := Snd.played.filter(func(n): return n == "toy_alarm").size(); Snd.keep_log = false
+	check("the alarm clock: its dial's full turn is the longest time it has shown; it rings through the last 30 seconds (the bell once), not after the end, never in the sweep or the battery rush (which have no time to run down)",
+		is_equal_approx(full, 200.0) and not r31 and r30 and rings == 1 and not r_end and not r_sweep and no_clock == -1.0 and not rz_ring and rz_clock == -1.0 and rz_bell == 0
+		and ResourceLoader.exists("res://sounds/toy_alarm.wav") and ResourceLoader.exists("res://sounds/toy_rip.wav"),
+		[full, r31, r30, rings, r_end, r_sweep, no_clock, rz_ring, rz_clock, rz_bell])
+	var rz_g0: Array = gm.tm.mode.hud_gauges(); var rz_t0 := DrawRec.new(); T.top(rz_t0, rz_t0.size, false)
+	gm.tm.mode.hurt("them", "fort", 5000.0, Vector3(0, 3, -44)); var rz_g1: Array = gm.tm.mode.hud_gauges()
+	gm.tm.clock += 1.0; var rz_g2: Array = gm.tm.mode.hud_gauges(); var rz_free: Array = []
+	for rz_k: String in ["escort", "freeze", "sweep"]: Store.settings.toyMode = rz_k; gm.begin(9); rz_free.push_back(gm.tm.mode.hud_gauges().size() if gm.tm != null else 0)
+	check("the battery rush's health gauges: under each board its robot and its fortress, full at the start; a blow on their fortress takes it down to what is left (and the bar blinks for a moment); no other mode has them",
+		rz_g0.size() == 4 and rz_g0.map(func(q): return str(q[0]) + str(q[1])) == ["us로봇", "us요새", "them로봇", "them요새"] and rz_g0.all(func(q): return float(q[2]) == 1.0 and not q[3])
+		and rz_t0.has("로봇") and rz_t0.has("요새") and is_equal_approx(float(rz_g1[3][2]), 0.75) and rz_g1[3][3] and float(rz_g1[1][2]) == 1.0 and not rz_g1[1][3] and not rz_g2[3][3]
+		and rz_free == [0, 0, 0], [rz_g0, rz_g1, rz_g2, rz_free])
 	Store.settings.toyMode = "freeze"; gm.begin(9); pl.chute = false; H.reset(); T.update(0.016); var rf := DrawRec.new(); T.top(rf, rf.size, false)
 	var b0: Dictionary = (T.boards.us as Dictionary).duplicate(); gm.tm.score.us = 3; var rf2 := DrawRec.new(); T.top(rf2, rf2.size, false); var b1: Dictionary = (T.boards.us as Dictionary).duplicate()
 	T.update(0.16); var mid := float(T.boards.us.f); var rf3 := DrawRec.new(); T.top(rf3, rf3.size, false); T.update(0.2); var b2: Dictionary = T.boards.us
@@ -5166,11 +5258,13 @@ func _toy_screen(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	pl.hp = Player.MAX_HP * 0.15; H.update(0.016); var bat_new: bool = T.sigs.battery != sig0.battery and T.sigs.tray == sig0.tray and T.sigs.top == sig0.top; var low_on: bool = (T.nodes.low as Control).visible
 	g.st().mag = int(g.st().mag) - 1; H.update(0.016); var tray_new: bool = T.sigs.tray != sig0.tray; var kicked: bool = (T.nodes.tray as Control).position.y > ToyHud.layout(Vector2(1280, 720), false).tray.position.y
 	pl.hp = Player.MAX_HP; H.update(0.016); var low_off: bool = not (T.nodes.low as Control).visible
+	var top0: Array = (T.sigs.top as Array).duplicate(); gm.tm.mode.hurt("them", "fort", 5000.0, Vector3(0, 3, -44)); H.update(0.016)   # (the rush's gauges under the boards: their fortress hit)
+	var gauge_new: bool = str(T.sigs.top[6]) != str(top0[6]) and str(T.sigs.top[6]).contains("75, true")
 	var shown_9: bool = (T.nodes.battery as Control).visible and (T.nodes.map as Control).get_parent() == holder and (T.nodes.clock as Control).get_parent() == T.nodes.top
 	gm.begin(1); H.update(0.016); var hidden_1: bool = not (T.nodes.battery as Control).visible and not (T.nodes.map as Control).visible and not (T.nodes.over as Control).visible
 	var r1b := DrawRec.new(); gm.begin(9); H.update(0.016); H.draw(r1b)   # (the HUD's own drawing there: the crosshair and such, none of the pieces)
-	check("under the HUD each piece of the toy screen is a control of its own (the glass itself, for water running down it; on it the paper map, the top group with the clock in it, the kill lines, the battery with its sticker, the tray; one over them all): drawn again only when what it shows changes (the battery when you are hit, the tray when you shoot), shaken and kicked by its own place and turn, and put away out of the toy room",
-		made.size() == 9 and made[0] == "glass" and same and bat_new and low_on and tray_new and kicked and low_off and shown_9 and hidden_1 and not r1b.has("체력") and not r1b.has("AA"), [made, same, bat_new, low_on, tray_new, kicked, low_off, shown_9, hidden_1])
+	check("under the HUD each piece of the toy screen is a control of its own (the glass itself, for water running down it; on it the paper map, the top group with the clock in it, the kill lines, the battery with its sticker, the tray; one over them all): drawn again only when what it shows changes (the battery when you are hit, the tray when you shoot, the top when a robot or a fortress of the battery rush is hit), shaken and kicked by its own place and turn, and put away out of the toy room",
+		made.size() == 9 and made[0] == "glass" and same and bat_new and low_on and tray_new and kicked and low_off and gauge_new and shown_9 and hidden_1 and not r1b.has("체력") and not r1b.has("AA"), [made, same, bat_new, low_on, tray_new, kicked, low_off, gauge_new, shown_9, hidden_1])
 	M.hud = null; T.nodes.clear(); holder.free()
 	# ---- the march's word from every team mode (found while the clock was made: 1.6.2 stumbled here every frame) ----
 	var ots := []
