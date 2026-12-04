@@ -356,7 +356,8 @@ func _build_monkey(G: Node3D, at: Vector3) -> void:
 	for n in monkey.find_children("*", "MeshInstance3D", true, false): MoonShadow.no_receive(n)
 
 ## the animals go in their cages: twelve places of each kind in a loose grid (three giraffes, two elephants), the boss alone in
-## the last one. The lions fill six of their twelve (SIX); stage 3 fills six of every twelve so (the owner's rule), 3-2 all twelve
+## the last one. The lions fill six of their twelve (SIX); stage 3 fills six of every twelve so (the owner's rule), 3-2 all twelve.
+## Each comes with two thirds of the health given here (Animals.hp_of, 1.43.3: the owner's rule), the giant gorilla with all of it
 
 func populate(put: Callable, SR: World.Rng, boss_opts: Dictionary) -> void:
 	for c in cages:

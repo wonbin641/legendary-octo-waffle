@@ -236,7 +236,11 @@ func _heat_update(dt: float) -> void:
 	var k: float = Caldera.COOL_K if world != null and world.altar != null and world.altar.cooling(player.pos) else 1.0   # (6-B: the cooling circle cools it half as fast again)
 	if s.hot:
 		s.hot_t += dt * k
-		if s.hot_t >= JAM_T: s.hot = false; s.hot_t = 0.0
+		if s.hot_t >= JAM_T:
+			s.hot = false; s.hot_t = 0.0
+			# (since 1.43.3 the box of 120 and the jam's 120 shots run out on the same shot: the reload an emptied gun takes by itself, that the jam
+			# held back, comes now)
+			if auto_reload and cur == "lmg" and int(s.mag) == 0: start_reload()
 	s.cool_t -= dt
 	if s.cool_t <= 0.0: s.heat = maxf(0.0, s.heat - dt * k * HEAT_COOL / HEAT_MAX)
 	s.smoke_t = 2.5 if s.hot else maxf(0.0, s.smoke_t - dt)

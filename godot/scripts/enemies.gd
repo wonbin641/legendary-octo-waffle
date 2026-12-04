@@ -220,7 +220,7 @@ func spawn(type: String, x: float, z: float, opts := {}) -> Foe:
 		e.mass = 40.0 if (e.kong and e.boss) else Animals.MASS[type] * (2.0 if e.boss else 1.0) * (sc if sc > 1.05 else 1.0)
 		e.sg_cd = randf_range(0.2, 1.0)
 	e.name = opts.get("name", e.T.name); e.scale = sc; e.R = e.T.r * sc; e.H = e.T.h * sc
-	e.hp = roundf(opts.get("hp", e.T.hp)); e.max_hp = e.hp; e.diff = opts.get("diff", 0.0); e.dmg_mul = opts.get("dmgMul", 1.0)
+	e.hp = Animals.hp_of(type, opts.get("hp", e.T.hp)) if beast else roundf(opts.get("hp", e.T.hp)); e.max_hp = e.hp; e.diff = opts.get("diff", 0.0); e.dmg_mul = opts.get("dmgMul", 1.0)   # (an animal: two thirds, 1.43.3)
 	e.speed = e.T.speed * randf_range(0.9, 1.1) * (0.9 if e.boss else 1.0)
 	if type == "zombie": e.speed = 1.7 if e.boss else randf_range(1.25, 2.0)
 	e.pos = Vector3(x, opts.get("y", 0.0), z); e.yaw = opts.get("yaw", randf() * TAU)

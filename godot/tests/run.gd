@@ -146,24 +146,24 @@ func _ready() -> void:
 	check("a start puts the stride back to its beginning: no step phase, step distance or sprint lean carried over", sp_p.step_phase == 0.0 and sp_p.step_dist == 0.0 and sp_p.sprint_blend == 0.0, [sp_p.step_phase, sp_p.step_dist, sp_p.sprint_blend])
 	# ---------------- weapons ----------------
 	var nbad := 0; var which := ""
-	# [price, rental] the owner of this port set apart from the browser game's: tests/balance_overrides.json (with the browser game's own beside them)
-	var overrides: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/balance_overrides.json")); var price_now := {}
-	for id: String in overrides.weapons: price_now[id] = [overrides.weapons[id].price, overrides.weapons[id].rent]
+	# numbers the owner of this port set apart from the browser game's: tests/balance_overrides.json (with the browser game's own beside them):
+	# the rocket's price and rental, the machine gun's box of 120 (1.43.3)
+	var overrides: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/balance_overrides.json"))
 	for id in ref.weapons:
-		var a: Dictionary = ref.weapons[id]; var b: Dictionary = Weapons.LIST.get(id, {})
+		var a: Dictionary = ref.weapons[id]; var b: Dictionary = Weapons.LIST.get(id, {}); var ow: Dictionary = overrides.weapons.get(id, {})
 		for k in a:
 			if k == "rent" or k == "noise" or k == "parts": continue   # set while playing by the attachments (stage 6 of the port)
 			var av = a[k]; var bv = b.get(k)
 			if k == "reserve" and str(av) == "inf": av = INF
-			if k == "price" and price_now.has(id): av = price_now[id][0]
+			if ow.has(k): av = ow[k]   # (the owner's number in the place of the browser game's)
 			if k == "note" and overrides.get("notes", {}).has(id): av = overrides.notes[id].note   # (words the owner changed with a rule: the machine gun's heat)
 			var same := false
 			if av is Array: same = bv is Array and av.size() == bv.size() and absf(av[0] - bv[0]) < 1e-9 and absf(av[1] - bv[1]) < 1e-9
 			elif av is float or av is int: same = (bv is float or bv is int) and (av == bv or absf(av - bv) < 1e-9)
 			else: same = av == bv
 			if not same: nbad += 1; which += " %s.%s" % [id, k]
-		if Weapons.rent(id) != (int(price_now[id][1]) if price_now.has(id) else int(a.rent)): nbad += 1; which += " %s.rent" % id
-	check("all 8 weapons have the browser game's numbers and wording", nbad == 0 and ref.weapons.size() == Weapons.LIST.size(), which)
+		if Weapons.rent(id) != (int(ow.rent) if ow.has("rent") else int(a.rent)): nbad += 1; which += " %s.rent" % id
+	check("all 8 weapons have the browser game's numbers and wording (the owner's where tests/balance_overrides.json sets them)", nbad == 0 and ref.weapons.size() == Weapons.LIST.size(), which)
 	var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; add_child(cam)
 	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
 	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false
@@ -176,35 +176,53 @@ func _ready() -> void:
 		g.trigger = true; g.trigger_edge = true; step.call(f.sec); g.trigger = false
 		var s2: Dictionary = g.wstate[f.id]
 		var res_ok: bool = (s2.reserve == INF) if str(f.reserve) == "inf" else (s2.reserve == int(f.reserve))
-		var want_mag := int(f.mag); var want_hot: bool = f.hot; var why := ""
-		if f.id == "lmg":   # (the owner's heat rule since 1.34.0, where the browser game emptied the box in one go and overheated: at this step's 15 shots a
-			# second, 120 in 8 s and jammed; free again at 14 s, cold; 44 more by 17 s: 76 left, not jammed)
-			want_mag = 76; want_hot = false; why = " (the machine gun's heat as the owner's rule has it since 1.34.0: 120 shots, a six-second jam, then on)"
-		check("hold the trigger %d s: %s%s" % [f.sec, f.id, why], s2.mag == want_mag and res_ok and (g.reload_t > 0.0) == f.reloading and s2.hot == want_hot,
+		var want_mag := int(f.mag); var want_hot: bool = f.hot; var want_rl: bool = f.reloading; var why := ""
+		if f.id == "lmg":   # (the owner's heat rule since 1.34.0, where the browser game emptied its box of 240 in one go and overheated; and its box of 120
+			# since 1.43.3: at this step's 15 shots a second the box is empty in 8 s, its last shot the one that jams it; free again at 14 s, cold, and
+			# the trigger still held starts the reload (5.2 s): at 17 s still reloading, the box empty, the 1200 untouched, not jammed)
+			want_mag = 0; want_hot = false; want_rl = true; why = " (the machine gun as the owner's rules have it: 120 shots and a six-second jam since 1.34.0, a box of 120 since 1.43.3, then the reload)"
+		check("hold the trigger %d s: %s%s" % [f.sec, f.id, why], s2.mag == want_mag and res_ok and (g.reload_t > 0.0) == want_rl and s2.hot == want_hot,
 			"mag %d reserve %s reloading %s hot %s (browser %s)" % [s2.mag, str(s2.reserve), str(g.reload_t > 0.0), str(s2.hot), JSON.stringify(f)])
 	# the machine gun's heat (1.34.0, the owner's rule): 1°C a shot; at 120 it jams for six seconds, neither firing nor reloading; off the
 	# trigger it cools 40°C a second; another gun in the hands and it is cold again, jam and all
-	g.reset(all); pl.reset(0, 6, 0); pl.pitch = 1.2; pl.update(0.0, cam, 0.0); g.cur = "lmg"; g.cooldown = 0.0; g.trigger = true; step.call(4.0); g.trigger = false
-	var lh_shots := 240 - int(g.wstate.lmg.mag); var lh_deg := g.heat_deg()
+	var lmg_box := int(Weapons.LIST.lmg.mag)   # (120 since 1.43.3, the owner's rule; the browser game's box held 240)
+	g.reset(all); pl.reset(0, 6, 0); pl.pitch = 1.2; pl.update(0.0, cam, 0.0); g.cur = "lmg"; g.cooldown = 0.0
+	var lh_fresh := [int(g.wstate.lmg.mag), g.wstate.lmg.reserve]; g.trigger = true; step.call(4.0); g.trigger = false
+	var lh_shots := lmg_box - int(g.wstate.lmg.mag); var lh_deg := g.heat_deg()
 	step.call(0.5); var lh_a := g.heat_deg(); step.call(0.5); var lh_b := g.heat_deg()
 	check("the machine gun heats 1°C a shot (to 120); off the trigger it cools 40°C a second",
 		lh_shots > 20 and absf(lh_deg - float(lh_shots)) < 1e-3 and absf((lh_a - lh_b) - Guns.HEAT_COOL * 0.5) < 0.05 and Guns.HEAT_COOL == 40.0 and Guns.HEAT_MAX == 120.0 and not g.wstate.lmg.hot, [lh_shots, lh_deg, lh_a, lh_b])
 	g.switch_to("pistol"); step.call(0.5); var lh_away := g.heat_deg(); g.switch_to("lmg"); step.call(0.5); var lh_back := g.heat_deg()
-	g.wstate.lmg.mag = 240; var lh_m0 := int(g.wstate.lmg.mag); var lh_n := 0; g.trigger = true
+	g.wstate.lmg.mag = lmg_box; var lh_m0 := int(g.wstate.lmg.mag); var lh_n := 0; g.trigger = true
 	while not g.wstate.lmg.hot and lh_n < 900: step.call(1.0 / 30.0); lh_n += 1
-	var lh_jam := lh_m0 - int(g.wstate.lmg.mag); var lh_m1 := int(g.wstate.lmg.mag); step.call(1.0); var lh_held := lh_m1 - int(g.wstate.lmg.mag)
+	var lh_jam := lh_m0 - int(g.wstate.lmg.mag); var lh_empty: bool = g.wstate.lmg.mag == 0   # (a full box in one go: its last shot is the one that jams it)
+	g.wstate.lmg.mag = 40   # (rounds put in by hand: it is the heat that holds it, not the empty box; and a box not full, that a reload would fill)
+	var lh_m1 := int(g.wstate.lmg.mag); step.call(1.0); var lh_held := lh_m1 - int(g.wstate.lmg.mag)
 	g.trigger = false; g.start_reload(); var lh_noreload: bool = g.reload_t == 0.0
 	step.call(4.8); var lh_still: bool = g.wstate.lmg.hot; var lh_cold := g.heat_deg(); step.call(0.4); var lh_free: bool = not g.wstate.lmg.hot
-	check("at 120°C, 120 shots from cold, the machine gun jams for six seconds: no shot while the trigger is held and no reloading; it is cold long before the jam is over, and free after it",
-		lh_away == 0.0 and lh_back == 0.0 and lh_jam == 120 and lh_held == 0 and lh_noreload and lh_still and lh_cold == 0.0 and lh_free and Guns.JAM_T == 6.0, [lh_away, lh_back, lh_jam, lh_held, lh_noreload, lh_still, lh_cold, lh_free])
-	g.wstate.lmg.mag = 240; g.trigger = true; lh_n = 0
+	check("at 120°C, 120 shots from cold (a full box of 120 in one go: its last shot), the machine gun jams for six seconds: no shot while the trigger is held and no reloading; it is cold long before the jam is over, and free after it",
+		lh_away == 0.0 and lh_back == 0.0 and lh_jam == 120 and lh_empty and lh_held == 0 and lh_noreload and lh_still and lh_cold == 0.0 and lh_free and Guns.JAM_T == 6.0, [lh_away, lh_back, lh_jam, lh_empty, lh_held, lh_noreload, lh_still, lh_cold, lh_free])
+	g.wstate.lmg.mag = lmg_box; g.trigger = true; lh_n = 0
 	while not g.wstate.lmg.hot and lh_n < 900: step.call(1.0 / 30.0); lh_n += 1
-	g.trigger = false; var lh_jam2: bool = g.wstate.lmg.hot; g.switch_to("pistol"); step.call(0.5); g.switch_to("lmg"); step.call(0.5)
+	g.trigger = false; var lh_jam2: bool = g.wstate.lmg.hot; g.wstate.lmg.mag = 40   # (rounds by hand again: the jam left the box empty)
+	g.switch_to("pistol"); step.call(0.5); g.switch_to("lmg"); step.call(0.5)
 	var lh_m2 := int(g.wstate.lmg.mag); g.trigger = true; step.call(0.5); g.trigger = false; var lh_after := lh_m2 - int(g.wstate.lmg.mag)
 	check("jammed, another gun in the hands and back, and the machine gun is cold and fires again at once",
 		lh_jam2 and lh_after > 3 and absf(g.heat_deg() - float(lh_after)) < 1e-3, [lh_jam2, lh_after, g.heat_deg()])
 	g.wstate.lmg.mag = 0; g.start_reload()
-	step.call(5.3); check("the machine gun's reload takes 5.2 s and fills the box", g.reload_t == 0.0 and g.wstate.lmg.mag == 240 and g.wstate.lmg.reserve == 960)
+	step.call(5.3); check("the machine gun's reload takes 5.2 s and fills the box: 120 from the 1200", g.reload_t == 0.0 and g.wstate.lmg.mag == 120 and g.wstate.lmg.reserve == 1080, [g.wstate.lmg.mag, g.wstate.lmg.reserve])
+	check("the machine gun's box holds 120 (1.43.3, the owner's rule; the browser game's 240): a fresh one 120 and 1200 more, and its words say so",
+		lmg_box == 120 and int(lh_fresh[0]) == 120 and float(lh_fresh[1]) == 1200.0 and str(Weapons.LIST.lmg.note).begins_with("탄창 120발 · "), [lmg_box, lh_fresh, Weapons.LIST.lmg.note])
+	# (1.43.3: the box's last shot is the one that jams it; the reload an emptied gun takes by itself a quarter second on waits the jam out, and comes then)
+	g.reset(all); pl.reset(0, 6, 0); pl.pitch = 1.2; pl.update(0.0, cam, 0.0); g.cur = "lmg"; g.cooldown = 0.0; g.trigger = true; lh_n = 0
+	g.auto_reload = true   # (as in the game: these checks run with it off, so that a box empties and stays empty, and get it back off after this one)
+	while not g.wstate.lmg.hot and lh_n < 900: step.call(1.0 / 30.0); lh_n += 1
+	g.trigger = false; var ar_shots := 120 - int(g.wstate.lmg.mag); step.call(1.0); var ar_wait: bool = g.wstate.lmg.hot and g.reload_t == 0.0 and g.wstate.lmg.mag == 0
+	step.call(4.8); var ar_still: bool = g.wstate.lmg.hot and g.reload_t == 0.0; step.call(0.4); var ar_on: bool = not g.wstate.lmg.hot and g.reload_t > 0.0
+	step.call(5.3)
+	check("a full box of 120 in one go: its last shot jams the machine gun, the reload waits out the six seconds and then comes by itself (5.2 s), the box full again",
+		ar_shots == 120 and ar_wait and ar_still and ar_on and g.reload_t == 0.0 and g.wstate.lmg.mag == 120 and g.wstate.lmg.reserve == 1080 and not g.wstate.lmg.hot, [ar_shots, ar_wait, ar_still, ar_on, g.wstate.lmg.mag, g.wstate.lmg.reserve])
+	g.auto_reload = false
 	var hb0 := Hud.heat_color(0.0); var hb5 := Hud.heat_color(0.5); var hb1 := Hud.heat_color(1.0); var hbr := Hud.heat_rect(Vector2(1280, 720), false); var hbt := Hud.heat_rect(Vector2(900, 405), true)
 	check("the machine gun's heat bar: a third of the screen wide, at the bottom middle (a phone's too); yellow when cool, orange halfway, a bright red at 120°C",
 		hb0.is_equal_approx(Color("ffd21f")) and hb1.is_equal_approx(Color("ff1006")) and hb5.r > 0.99 and hb5.g > 0.45 and hb5.g < 0.65 and hb5.b < 0.12
@@ -563,7 +581,8 @@ func _ready() -> void:
 		if not ghb9.is_empty(): Phys.build_nav()
 		check("stage %s: the docks are laid out as in the browser game" % Store.STAGE_TAG[stn], ncol9 == int(R9.colliders) and cb == 0 and nb == int(R9.navBlocked) and nh == int(R9.navHash) and w.crates.size() + gh9.size() == R9.crates.size(), "%d colliders" % ncol9)
 		# (stages 3, 3-1 and 3-2: the lions are fewer and bigger, the owner's rule: the lab keeps six of its twelve in a checkerboard, the savanna every other of its fourteen;
-		# and since 1.43.1 stage 3 keeps six of every twelve so, the zebras, buffalo, hippos, rhinos, cheetahs and tigers too: the owner's rule again)
+		# and since 1.43.1 stage 3 keeps six of every twelve so, the zebras, buffalo, hippos, rhinos, cheetahs and tigers too: the owner's rule again; and since 1.43.3
+		# every animal but the lowland gorillas has two thirds of the health it had, the owner's rule once more)
 		var E9: Array = R9.enemies
 		if stn == 3 or stn == 7 or stn == 8:
 			var lion0: int = 73 if stn == 7 else 75; var keep9: Array = [0, 2, 4, 6, 8, 10, 12] if stn == 7 else [0, 2, 5, 7, 8, 10]; E9 = []
@@ -575,10 +594,23 @@ func _ready() -> void:
 					if not keep9.has(i - lion0): continue
 					q9[5] = 340.0 * Lab.LION_SCALE
 				elif stn == 3 and ["zebra", "buffalo", "hippo", "rhino", "cheetah", "tiger"].has(q9[7]) and not keep9.has(lk3): continue
+				if q9[7] != "gorilla": q9[5] = roundf(float(q9[5]) * 2.0 / 3.0)
 				E9.push_back(q9)
 			var lz9: Array = en.list.filter(func(e): return e.type == "lionM")
-			check("stage %s: the lions are fewer and bigger: %d of the browser game's %d, half as big again and as tough" % [Store.STAGE_TAG[stn], keep9.size(), 14 if stn == 7 else 12],
-				lz9.size() == keep9.size() and lz9.all(func(e): return absf(e.scale - Lab.LION_SCALE) < 1e-6 and e.max_hp == 340.0 * Lab.LION_SCALE and e.hp == e.max_hp), lz9.size())
+			check("stage %s: the lions are fewer and bigger: %d of the browser game's %d, half as big again and as tough, then two thirds of that (1.43.3): 340" % [Store.STAGE_TAG[stn], keep9.size(), 14 if stn == 7 else 12],
+				lz9.size() == keep9.size() and lz9.all(func(e): return absf(e.scale - Lab.LION_SCALE) < 1e-6 and e.max_hp == 340.0 and e.hp == e.max_hp), lz9.size())
+			# (1.43.3, the owner's rule: two thirds of the health, the browser game's 150, 440, 620, 720, 160, 320, 340 (the port's lions 510), 5,200 and 12,000;
+			# the lowland gorillas as they were: the giant one in the lab, 3-1's troops; its minions, a quarter of it, are checked with it below)
+			var hpk3 := {}
+			for e3h in en.list:
+				var k3h: String = "boss" if e3h.boss else str(e3h.type)
+				if not hpk3.has(k3h): hpk3[k3h] = []
+				if not (hpk3[k3h] as Array).has(e3h.max_hp): hpk3[k3h].push_back(e3h.max_hp)
+			var hpk3w := {"zebra": [100.0], "buffalo": [293.0], "hippo": [413.0], "rhino": [480.0], "cheetah": [107.0], "tiger": [213.0], "lionM": [340.0], "giraffe": [3467.0], "elephant": [8000.0]}
+			if stn == 7: hpk3w["gorilla"] = [1000.0]
+			else: hpk3w["boss"] = [5200.0]
+			check("stage %s: every animal has two thirds of its health (1.43.3, the owner's rule): zebra 100, buffalo 293, hippo 413, rhino 480, cheetah 107, tiger 213, lion 340, giraffe 3,467, elephant 8,000; the lowland gorillas as they were (%s)" % [Store.STAGE_TAG[stn], "1,000 each" if stn == 7 else "the giant one 5,200"],
+				hpk3.size() == hpk3w.size() and hpk3w.keys().all(func(k): return hpk3.has(k) and str(hpk3[k]) == str(hpk3w[k])) and en.list.all(func(e): return e.hp == e.max_hp), hpk3)
 			if stn != 7:
 				var six3: Array = w.lab.cages.filter(func(c): return not c.boss).map(func(c): return [c.type, c.animals.size()])
 				var cage3w: Array = [["zebra", 6], ["buffalo", 6], ["hippo", 6], ["rhino", 6], ["cheetah", 6], ["giraffe", 3], ["tiger", 6], ["lionM", 6], ["elephant", 2]] if stn == 3 else [["zebra", 12], ["buffalo", 12], ["hippo", 12], ["rhino", 12], ["cheetah", 12], ["giraffe", 3], ["tiger", 12], ["lionM", 6], ["elephant", 2]]
@@ -588,8 +620,8 @@ func _ready() -> void:
 				var cells3: Array = w.lab.cages.filter(func(c): return not c.boss and not c.has("count")).map(func(c): return [c.type, c.animals.map(func(e): return cell3.call(c, e))])
 				var cells3w: Array = []
 				for ty3: String in ["zebra", "buffalo", "hippo", "rhino", "cheetah", "tiger", "lionM"]: cells3w.push_back([ty3, Lab.SIX if stn == 3 or ty3 == "lionM" else range(12)])
-				check("stage %s: %s" % [Store.STAGE_TAG[stn], "every cage of twelve holds six (1.43.1, the owner's rule) in a checkerboard of its twelve places, as the lions always were; each as tough as the browser game's and shut in" if stn == 3 else "its cages of twelve still hold twelve, one in each place (only stage 3's were halved), the lions six"],
-					str(six3) == str(cage3w) and str(cells3) == str(cells3w) and (stn != 3 or w.lab.cages.filter(func(c): return not c.boss and c.type != "lionM").all(func(c): return c.animals.all(func(e): return e.max_hp == float(Animals.ANIMALS[c.type].hp) and e.hp == e.max_hp and e.caged))), [six3, cells3])
+				check("stage %s: %s" % [Store.STAGE_TAG[stn], "every cage of twelve holds six (1.43.1, the owner's rule) in a checkerboard of its twelve places, as the lions always were; each with two thirds of the browser game's health (1.43.3) and shut in" if stn == 3 else "its cages of twelve still hold twelve, one in each place (only stage 3's were halved), the lions six"],
+					str(six3) == str(cage3w) and str(cells3) == str(cells3w) and (stn != 3 or w.lab.cages.filter(func(c): return not c.boss and c.type != "lionM").all(func(c): return c.animals.all(func(e): return e.max_hp == roundf(float(Animals.ANIMALS[c.type].hp) * 2.0 / 3.0) and e.hp == e.max_hp and e.caged))), [six3, cells3])
 		var eb := 0; var efirst := ""
 		for i in mini(en.list.size(), E9.size()):
 			var e9 = en.list[i]; var q9: Array = E9[i]
@@ -864,7 +896,7 @@ func _ready() -> void:
 	# the male lion's roar
 	var ln3 = lab.cages[7].animals[0]; ln3.caged = false; var el3 = lab.cages[8].animals[0]; el3.caged = false; el3.hp = 1000.0; el3.pos = ln3.pos + Vector3(5, 0, 0)
 	an.king_roar(ln3)
-	check("stage 3: the lion's roar gives the others a third of their health back and makes them faster", el3.hp == 1000.0 + 12000.0 * 0.35 and absf(el3.buff - 1.1) < 1e-6 and el3.kneel_t == 1.2)
+	check("stage 3: the lion's roar gives the others a third of their health back and makes them faster (an elephant: of its 8,000 since 1.43.3)", el3.max_hp == 8000.0 and el3.hp == 1000.0 + 8000.0 * 0.35 and absf(el3.buff - 1.1) < 1e-6 and el3.kneel_t == 1.2, [el3.max_hp, el3.hp])
 	# money: an animal's own price, a giraffe's head takes ten times
 	gm.begin(3); var m3: int = Store.save.money; var z3b = w.lab.cages[0].animals[1]; z3b.caged = false
 	en.damage(z3b, 999, z3b.pos, Vector3(0, 0, 1), false)
@@ -888,7 +920,7 @@ func _ready() -> void:
 	gm.begin(8); var lb8: Lab = w.lab; pl.invuln = 1e9
 	check("stage 3-2: every cage is glass, and only the first is on a clock (5 s)", lb8.seq and lb8.cages[0].open_at == 5.0 and lb8.cages[1].held and lb8.cages[0].animals[0].glassed and lb8.cages[0].panels[0].col.glass)
 	var z8 = lb8.cages[0].animals[0]; en.damage(z8, 999, z8.pos, Vector3(0, 0, 1), false)
-	check("stage 3-2: nothing behind the glass can be hurt", z8.alive and z8.hp == 150.0)
+	check("stage 3-2: nothing behind the glass can be hurt", z8.alive and z8.hp == z8.max_hp and z8.max_hp == 100.0, [z8.hp, z8.max_hp])
 	for i in 260: lb8.update(0.02)
 	check("stage 3-2: the first cage opens at 5 s; the second waits for it to be emptied", lb8.cages[0].open and not lb8.cages[1].open and lb8.wait_left(lb8.cages[1]) == 12 and lb8.next_cage().n == 2)
 	for e in lb8.cages[0].animals.slice(1): en.damage(e, 999, e.pos, Vector3(0, 0, 1), false)

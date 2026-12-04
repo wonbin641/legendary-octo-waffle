@@ -8,7 +8,7 @@ extends RefCounted
 
 const CHIPS := [["all", "전체"], ["1", "1"], ["1-1", "1-1"], ["1-2", "1-2"], ["2", "2"], ["3", "3"], ["3-1", "3-1"], ["3-2", "3-2"], ["4-1", "4-1"], ["4-2", "4-2"], ["4-3", "4-3"], ["5", "5"], ["6-1", "6-1"], ["6-A", "6-A"], ["6-B", "6-B"]]
 const INFO_GUN := "DPS는 탄창을 쏘는 동안의 초당 데미지, 재장전 포함은 탄창 하나를 쏘고 다시 넣기까지 평균입니다. 막대는 무기끼리 비교한 값입니다."
-const INFO_FOE := "동물 데미지는 절반으로 줄어든 실제 값입니다 (보스 고릴라와 졸개는 그대로). 탈것 위에서는 동물의 공격을 탈것이 대신 맞습니다. 처치 보상은 기본값이고, 머리로 잡으면 1.5배, 이미 깬 스테이지는 0원입니다. 6-A는 일반 난이도에서 네 종족 파티가 받는 수치이고, 처치하면 돈 대신 파티 모두에게 마력 파편을 줍니다. 6-B의 화상은 꺼질 때까지 0.5초마다 탑니다 (초당 8, 최대 6초, 냉각 수조에 들어가면 꺼짐)."
+const INFO_FOE := "동물 데미지는 절반, 체력은 3분의 2로 줄어든 실제 값입니다 (보스 고릴라와 졸개는 둘 다 그대로, 3-1의 로랜드고릴라는 체력만 그대로). 탈것 위에서는 동물의 공격을 탈것이 대신 맞습니다. 처치 보상은 기본값이고, 머리로 잡으면 1.5배, 이미 깬 스테이지는 0원입니다. 6-A는 일반 난이도에서 네 종족 파티가 받는 수치이고, 처치하면 돈 대신 파티 모두에게 마력 파편을 줍니다. 6-B의 화상은 꺼질 때까지 0.5초마다 탑니다 (초당 8, 최대 6초, 냉각 수조에 들어가면 꺼짐)."
 
 ## a whole number with thousands commas (toLocaleString)
 static func n(x: float) -> String: return Store.won(roundi(x)).trim_suffix("원")
@@ -81,7 +81,7 @@ static func foes() -> Array:
 	var beast := func(t: String, mul := 1.0) -> String: return n(float(A[t].dmg) * Animals.BEAST_DMG * mul)
 	var siege := func(t: String) -> String: return (" · 3-1에서 감시탑 공격 " + num(Safari.SIEGE[t].dmg)) if Safari.SIEGE.has(t) else ""
 	var animal := func(t: String, st: Array, o: Dictionary) -> Dictionary:
-		var a: Dictionary = A[t]; var e := {"st": st, "name": a.name, "hp": n(a.hp), "speed": "걷기 " + ms(a.speed) + " · 달리기 " + ms(a.run), "arms": "없음", "pay": a.money}; e.merge(o, true); return e
+		var a: Dictionary = A[t]; var e := {"st": st, "name": a.name, "hp": n(Animals.hp_of(t, a.hp)), "speed": "걷기 " + ms(a.speed) + " · 달리기 " + ms(a.run), "arms": "없음", "pay": a.money}; e.merge(o, true); return e
 	var bot := func(t: String, o: Dictionary) -> Dictionary:
 		var e := {"st": ["4-1"], "name": R[t].name, "hp": n(R[t].hp), "pay": R[t].money}; e.merge(o, true); return e
 	var shot := func(S: Array) -> String: return "한 발 " + num(S[3]) + " · " + (num(S[0]) if S[0] == S[1] else num(S[0]) + "~" + num(S[1])) + "발씩, " + num(S[4]) + "~" + num(S[5]) + "초마다"
@@ -127,7 +127,7 @@ static func foes() -> Array:
 		animal.call("rhino", ALL3, {"dmg": "떨어질 때 " + n(100.0 * Animals.BEAST_DMG) + " + " + BLEED + " · 탈것 위면 탈것이 뿔 " + beast.call("rhino"), "trait": "가까이 가면 덤빔" + siege.call("rhino"), "skill": "돌진 끝에 뿔로 하늘 높이 띄움 · 떨어질 때 또 받히면 더 높이 · 떨어지며 동물을 덮치면 그 동물 최대 체력의 30%"}),
 		animal.call("cheetah", ALL3, {"dmg": "스치며 물기 " + beast.call("cheetah") + " + " + BLEED, "trait": "가장 빠른 동물" + siege.call("cheetah"), "skill": "바로 옆을 스치는 직선 질주 중에 물고 지나감"}),
 		animal.call("tiger", ALL3, {"dmg": "스치며 물기 " + beast.call("tiger") + " + " + BLEED, "trait": "치타처럼 사냥" + siege.call("tiger"), "skill": "포효: 1초 동안 저절로 도망침 (기린·코끼리 위에서는 버팀)"}),
-		animal.call("lionM", ALL3, {"hp": n(float(A["lionM"].hp) * Lab.LION_SCALE), "dmg": "물기 " + beast.call("lionM") + " + " + BLEED, "trait": "갈기가 있는 숫사자 · 1.5배 크기 (연구소 6마리 · 사파리 7마리)" + siege.call("lionM"), "skill": "왕의 포효: 호랑이 빼고 모든 동물이 무릎 꿇고 체력 1/3 회복, 포효마다 10%씩 빨라짐 (최대 1.5배)"}),
+		animal.call("lionM", ALL3, {"hp": n(Animals.hp_of("lionM", float(A["lionM"].hp) * Lab.LION_SCALE)), "dmg": "물기 " + beast.call("lionM") + " + " + BLEED, "trait": "갈기가 있는 숫사자 · 1.5배 크기 (연구소 6마리 · 사파리 7마리)" + siege.call("lionM"), "skill": "왕의 포효: 호랑이 빼고 모든 동물이 무릎 꿇고 체력 1/3 회복, 포효마다 10%씩 빨라짐 (최대 1.5배)"}),
 		animal.call("giraffe", ALL3, {"dmg": "목 휘두르기 " + beast.call("giraffe") + " + " + BLEED, "trait": "머리를 맞히면 데미지 " + num(A.giraffe.headX) + "배 · 3-1에서는 감시탑 위의 나를 노림", "skill": "긴 목을 곤봉처럼 내려침 (감시탑 난간 위까지 닿음) · 길들이면 얼룩말 위에서 올라탈 수 있음 (2단계)"}),
 		animal.call("elephant", ALL3, {"dmg": "엄니 " + beast.call("elephant") + " · 돌진 " + beast.call("elephant", 1.2) + " + " + BLEED, "trait": "처치하면 상아 (상점에서 " + Store.won(Meta.ivory_price()) + ")" + siege.call("elephant"), "skill": "돌진 · 나무 상자를 부수며 지나감 · 기린 위에서 올라탈 수 있음 (3단계)"}),
 		{"st": ["3-1"], "name": SG.name, "hp": n(SG.hp), "speed": "달리기 " + ms(KM.run) + " · 돌진 " + ms(KM.charge), "arms": "없음", "dmg": "주먹 " + n(float(KM.punch) * float(SG.dmgMul)) + " · 돌진 " + n(float(KM.chargeDmg) * float(SG.dmgMul)) + " + " + num(KM.stun) + "초 기절 + " + BLEED, "trait": "6마리 · 평소엔 어슬렁거리다가 가까이 가거나 총소리를 듣거나 맞으면 덤빔 · 감시탑 공격 " + num(Safari.SIEGE.gorilla.dmg), "skill": "번갈아 휘두르는 주먹 · 느린 돌진", "pay": A.gorilla.money},
