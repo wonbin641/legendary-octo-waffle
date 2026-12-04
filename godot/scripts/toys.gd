@@ -6,6 +6,9 @@ const NAMES := {"pistol": "다트 권총", "shotgun": "펌프 물총", "rifle": 
 	"lmg": "고무줄 개틀링건", "rocket": "병로켓 발사기", "flame": "스프레이 화염방사기", "ruler": "30cm 자"}
 const LENGTH := {"pistol": 0.3, "shotgun": 0.56, "rifle": 0.62, "smg": 0.38, "sniper": 0.72, "gl": 0.32, "lmg": 0.74, "rocket": 0.78, "flame": 0.46, "ruler": 0.5}
 const ORDER := ["pistol", "shotgun", "rifle", "smg", "sniper", "gl", "lmg", "rocket", "flame"]
+## where a toy is held at the hip, if not where the others are: the slingshot a little up and in, so its drawn pouch and
+## your hand on it are not under the toy's name at the bottom right
+const HIP := {"gl": Vector3(-0.04, 0.03, 0.0)}
 ## the nine toy guns in key order (1-9): the guns in your weapon layout (lo: 무기 편성) first, in its order (an empty slot takes
 ## no number), then the others in the order you put them in (rest: Store.save.toy_order), any it lacks last
 static func order_for(lo: Array, rest: Array) -> Array:
@@ -46,9 +49,21 @@ static func parts(id: String) -> Array:
 			["c", 0.022, 0.62, 0, 0.036, -0.36, "1b1c1f", "z", -1, 0.35, 0.6], ["c", 0.025, 0.03, 0, 0.036, -0.1, "c9ced6", "z", -1, 0.3, 0.85], ["c", 0.019, 0.012, 0, 0.036, -0.675, "ff2a1a", "z"],
 			["b", 0.05, 0.062, 0.012, 0, 0.022, -0.22, "f4d35e"], ["b", 0.05, 0.062, 0.012, 0, 0.022, -0.5, "f4d35e"], ["c", 0.02, 0.16, 0, 0.09, -0.14, "2b2d42", "z"], ["b", 0.014, 0.05, 0.08, 0, -0.045, -0.1, "f2e8cf"],
 			["b", 0.2, 0.012, 0.02, 0, 0.008, -0.62, "8d5a34"], ["b", 0.19, 0.006, 0.006, 0, 0.012, -0.6, "f4d35e", "@band"], ["c", 0.013, 0.006, 0, 0.012, -0.21, "e63946", "z", "@tack"], ["c", 0.003, 0.03, 0, 0.012, -0.23, "c9ced6", "z", "@tack"]]
-		"gl": return [   # a slingshot with a bouncy ball in its pouch
-			["b", 0.036, 0.16, 0.036, 0, -0.08, 0, "8d5a34"], ["b", 0.03, 0.15, 0.03, -0.055, 0.06, -0.01, "8d5a34"], ["b", 0.03, 0.15, 0.03, 0.055, 0.06, -0.01, "8d5a34"],
-			["b", 0.008, 0.008, 0.22, -0.055, 0.12, -0.12, "f4d35e"], ["b", 0.008, 0.008, 0.22, 0.055, 0.12, -0.12, "f4d35e"], ["b", 0.12, 0.05, 0.012, 0, 0.12, -0.235, "5a4632"], ["s", 0.045, 0, 0.12, -0.285, "e63946"]]
+		"gl":   # a pistol-grip slingshot (its model in your hands is SlingArt's; these are its shelf picture, as in the picture it came from):
+			# the far fork arm behind the near one, both yellow tubes drawn back and down to the black pouch with its swirled ball, the grip,
+			# a short clear tube of balls under it (wider than it is tall, as every toy's picture)
+			var dark := "3b3e43"; var far := "2a2c30"; var zp := 0.2; var yp := 0.045
+			var p: Array = [["b", 0.03, 0.05, 0.022, 0, 0.03, -0.099, far], ["b", 0.03, 0.05, 0.022, 0, 0.074, -0.112, far], ["b", 0.03, 0.006, 0.036, 0, 0.1015, -0.112, "5e6268"]]
+			p.append_array(_stair(-0.112, 0.097, zp - 0.006, yp + 0.004, 9, "d9a514"))
+			p.append_array([["b", 0.029, 0.039, 0.2, 0, 0.0105, -0.049, dark], ["c", 0.0066, 0.034, 0, 0.019, -0.131, "e8641c", "x"], ["b", 0.032, 0.008, 0.03, 0, 0.006, -0.062, "e8641c"],
+				["b", 0.031, 0.1, 0.05, 0, -0.05, 0.016, dark], ["b", 0.032, 0.07, 0.036, 0, -0.05, 0.016, "1b1c1e"], ["b", 0.01, 0.006, 0.06, 0, -0.04, -0.05, dark],
+				["b", 0.01, 0.034, 0.006, 0, -0.022, -0.08, dark], ["b", 0.007, 0.022, 0.012, 0, -0.017, -0.051, "121315"],
+				["b", 0.03, 0.05, 0.022, 0, 0.03, -0.155, dark], ["b", 0.03, 0.05, 0.022, 0, 0.074, -0.168, dark], ["b", 0.03, 0.006, 0.036, 0, 0.1015, -0.168, "7a7e84"]])
+			p.append_array(_stair(-0.168, 0.094, zp - 0.006, yp - 0.002, 12, "f3c21f"))
+			p.append_array([["b", 0.03, 0.03, 0.012, 0, yp, zp, "1d1b1a"], ["s", 0.016, 0, yp, zp - 0.018, "f0479f"], ["s", 0.0075, 0, yp - 0.005, zp - 0.023, "18c2b4"], ["s", 0.006, 0, yp + 0.006, zp - 0.012, "8a3fe0"],
+				["c", 0.0148, 0.085, 0, -0.1365, 0.031, "d7f0ff", "y", -1, 0.1, 0.0, 0.45], ["s", 0.0125, 0, -0.112, 0.022, "f0479f"], ["s", 0.0125, 0, -0.137, 0.0255, "8a3fe0"],
+				["s", 0.0125, 0, -0.162, 0.029, "18c2b4"], ["c", 0.0163, 0.014, 0, -0.185, 0.0415, "121315", "y"]])
+			return p
 		"lmg": return [   # a rubber-band gatling: a wooden frame, six rods in a ring, a hand crank, bands stretched along it
 			["b", 0.06, 0.06, 0.46, 0, -0.03, -0.2, "c98b5a"], ["b", 0.045, 0.13, 0.055, 0, -0.12, -0.02, "8d5a34"], ["c", 0.055, 0.02, 0, 0.04, -0.28, "8d5a34", "z"], ["c", 0.055, 0.02, 0, 0.04, -0.72, "8d5a34", "z"],
 			["c", 0.008, 0.46, 0.036, 0.04, -0.5, "e9c46a", "z"], ["c", 0.008, 0.46, -0.036, 0.04, -0.5, "e9c46a", "z"], ["c", 0.008, 0.46, 0.018, 0.071, -0.5, "e9c46a", "z"], ["c", 0.008, 0.46, -0.018, 0.071, -0.5, "e9c46a", "z"],
@@ -68,7 +83,16 @@ static func parts(id: String) -> Array:
 			["b", 0.012, 0.005, 0.002, -0.01, 0.001, -0.4, "2b2d42"], ["b", 0.018, 0.005, 0.002, -0.008, 0.001, -0.45, "2b2d42"]]
 	return []
 
+## a straight band from (z0, y0) to (z1, y1) seen from the side, as short boxes stepping along it (a shelf picture has no slanted parts)
+static func _stair(z0: float, y0: float, z1: float, y1: float, n: int, col: String) -> Array:
+	var out := []
+	for i in n:
+		var za := lerpf(z0, z1, float(i) / n); var zb := lerpf(z0, z1, float(i + 1) / n)
+		out.push_back(["b", 0.006, 0.006, absf(zb - za) + 0.002, 0, lerpf(y0, y1, (i + 0.5) / n), (za + zb) / 2.0, col])
+	return out
+
 static func build(id: String) -> Node3D:
+	if id == "gl": return SlingArt.build()   # (the bouncy-ball slingshot is modelled in full, 1.42.0)
 	var g := Node3D.new()
 	for p0: Array in parts(id):
 		var p := p0.duplicate(); var tag := ""
@@ -95,15 +119,18 @@ static func build(id: String) -> Node3D:
 			grp.add_child(m)
 	return g
 
-## the sounds of a reload, by how far along it is (0..1)
+## the sounds of a reload, by how far along it is (0..1) (a third field "empty": only when it had none left as the reload began)
 const RELOAD_SND := {
 	"rifle": [[0.02, "toy_mag_out"], [0.52, "toy_mag_in"], [0.78, "toy_slide"]],
 	"shotgun": [[0.02, "toy_cork"], [0.16, "toy_glug"], [0.6, "toy_click"], [0.7, "toy_pump"], [0.8, "toy_pump"], [0.9, "toy_pump"]],
 	"sniper": [[0.04, "toy_stretch"], [0.72, "toy_tack"]],
 	"smg": [[0.04, "toy_cyl_open"], [0.28, "toy_ring_off"], [0.6, "toy_ring_on"], [0.86, "toy_cyl_shut"]],
 	"rocket": [[0.08, "toy_tube"], [0.62, "toy_fuse"]],
-	"pistol": [[0.1, "toy_click"], [0.7, "toy_mag_in"]], "gl": [[0.2, "toy_click"], [0.75, "toy_tack"]], "lmg": [[0.05, "toy_click"], [0.4, "toy_stretch"], [0.9, "toy_click"]], "flame": [[0.1, "toy_click"], [0.7, "toy_cork"]],
+	"pistol": [[0.1, "toy_click"], [0.7, "toy_mag_in"]], "gl": [[0.17, "toy_mag_out"], [0.57, "toy_mag_in"], [0.65, "toy_ball_pop", "empty"], [0.71, "toy_draw"]], "lmg": [[0.05, "toy_click"], [0.4, "toy_stretch"], [0.9, "toy_click"]], "flame": [[0.1, "toy_click"], [0.7, "toy_cork"]],
 }
+## the sounds of a toy made ready again after its shot (while it has more), by the seconds since the shot: the slingshot's
+## next ball popping up into its pouch, and the pouch drawn back (SlingArt.CYCLE)
+const SHOT_SND := {"gl": [[0.31, "toy_ball_pop"], [0.37, "toy_draw"]]}
 
 static func _part(g: Node3D, name: String) -> Node3D:
 	return g.get_node_or_null(name)
@@ -112,6 +139,7 @@ static func _part(g: Node3D, name: String) -> Node3D:
 static func pose(g: Node3D, id: String, f: float, mag: float, max_mag: float, since: float) -> void:
 	var sm := func(a: float, b: float) -> float: return clampf((f - a) / (b - a), 0.0, 1.0)   # 0 before a, 1 after b
 	match id:
+		"gl": SlingArt.pose(g, f, mag, max_mag, since)   # the slingshot: its pouch, your left hand, the bands, the tube of balls
 		"rifle":   # the empty magazine is knocked out sideways, a full one pushed up from below, then the slide is racked
 			var mag_n := _part(g, "mag"); var slide := _part(g, "slide")
 			if f < 0.0: mag_n.position = Vector3.ZERO; mag_n.rotation = Vector3.ZERO; mag_n.visible = true; slide.position.z = 0.05 * maxf(0.0, 1.0 - since / 0.08)

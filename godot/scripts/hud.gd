@@ -379,7 +379,7 @@ func _items(touch: bool, g: Game = null) -> Array:
 	return chips
 
 ## 응애's forms, as the boss's line names them (4-3, 1.39.0)
-const MITE_FORM := {"robot": "1페이즈 거대 로봇", "ball": "1페이즈 거대 로봇", "saucer": "2페이즈 비행접시", "mite": "맨몸"}
+const MITE_FORM := {"robot": "1페이즈 거대 로봇", "saucer": "2페이즈 비행접시", "mite": "맨몸"}
 
 func _status(pl: Player, g: Game, touch: bool) -> String:
 	if g.tm != null and pl.out and not g.ended: return g.tm.mode.status() if pl.held else ("장난감 상자 안 · %d초 뒤 다시 출동" % ceili(g.tm.down_t) if g.tm.down_why == "box" else "쓰러짐 · %d초 뒤 다시 출동" % ceili(g.tm.down_t))

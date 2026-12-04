@@ -44,6 +44,7 @@ const PYR_BOTTOM := -12.0
 const ROOF_WALL := 20.0
 const ROOF_APEX := 46.0
 const REACTOR := {"x": 66.5, "z": -146.5, "r": 1.7, "base": -11.65, "dais": 3.5}   # standing on its low dais at the bottom of the pit
+const CORE_FOOT := [2.1, 0.9]   # the housing at the device's foot, on its dais: its half-width and height
 ## the control room: its floor, the door's wall (x0, the west) and the windows' (x1, the east); its gallery at gy round the window end
 ## (out to winX) and along the north and south walls (in from stairHi); the two stairs up those walls from stairLo by the door to
 ## stairHi: you climb the way you came in (the owner's, 1.31.0; the browser game's gallery ran round the door's end, over it, its
@@ -99,7 +100,6 @@ var grav := 1.0
 var grav_t := 0.0
 var strobe_mat: StandardMaterial3D   # the red lights round the walls once it is wrecked
 var strobes: Array = []
-var dents: Array = []   # where the rolling robot hit: {at, n, r, hits, node, t}: for good, and an old one hit again goes deeper
 var roof_mat: ShaderMaterial
 var core_col: Phys.Box = null   # the gravity device's column, as Phys has it
 var smoke_t := 0.0
@@ -139,6 +139,27 @@ static func pyr_steps() -> Array:
 			var L: float = 0.0 if k % PYR_PER != 0 else PYR_LAND[k / PYR_PER - 1]; var sw := PYR_RUN + L
 			_pyr.push_back({"k": k, "ax": ax, "az": az, "y": -PYR_RISE * k, "w": sw, "land": k / PYR_PER if L > 0.0 else 0}); ax -= sw; az -= sw
 	return _pyr
+static var _floor_tab := PackedFloat32Array()
+const FLOOR_RES := 0.05
+## the hall's floor under a point, as its pit is built (the walkway, the steps and landings down, the floor at the bottom, the
+## gravity device's dais on it and the housing at its foot): what a shock through the floor runs along (응애's stomps, 1.42.0).
+## The steps' outlines keep PYR_OZ - PYR_OX further out along z than along x all the way down, so a step is told by
+## max(|dx|, |dz| - that) alone
+static func hall_floor(x: float, z: float) -> float:
+	var dx := absf(x - HALL_C.x); var dz := absf(z - HALL_C.y)
+	if dx < float(CORE_FOOT[0]) and dz < float(CORE_FOOT[0]): return float(REACTOR.base) + float(CORE_FOOT[1])   # (the housing round its column)
+	if dx < float(REACTOR.dais) and dz < float(REACTOR.dais): return float(REACTOR.base)
+	var m := maxf(dx, dz - (PYR_OZ - PYR_OX))
+	if m >= PYR_OX: return 0.0
+	if _floor_tab.is_empty():
+		var st := pyr_steps(); var last: Dictionary = st[-1]; var inner: float = float(last.ax) - float(last.w)
+		_floor_tab.resize(ceili(PYR_OX / FLOOR_RES) + 1)
+		for j in _floor_tab.size():
+			var mm := (j + 0.5) * FLOOR_RES; var n := 0
+			for s: Dictionary in st:
+				if float(s.ax) > mm: n += 1
+			_floor_tab[j] = PYR_BOTTOM if mm < inner else -PYR_RISE * n
+	return _floor_tab[mini(int(m / FLOOR_RES), _floor_tab.size() - 1)]
 static var _pillars: Array = []
 ## the hall's eight pillars: x, z, half-width, foot, top, and whether it holds up the roof (the outer four, on the corners of the first
 ## landing) or ends in a lamp 32 m up (the inner four, on the corners of the third)
@@ -832,8 +853,8 @@ func _hall(w: World, G: Node3D, S: Dictionary, solid: Array, glow: Array, pipes:
 	var ry := base + 2.5
 	while ry < core_top - 1.0:
 		var tor := TorusMesh.new(); tor.inner_radius = 1.5; tor.outer_radius = 1.74; tor.rings = 28; tor.ring_segments = 6; pipes.append_from(tor, 0, Transform3D(Basis.IDENTITY, Vector3(cx, ry, cz))); ry += 4.5
-	box.call(cx - 2.1, base, cz - 2.1, cx + 2.1, base + 0.9, cz + 2.1, "353b48"); solid.push_back([3.6, 1.6, 3.6, cx, core_top + 0.8, cz, "353b48"])
-	for e in [[-2.1, -2.1, 2.1, -2.1], [-2.1, 2.1, 2.1, 2.1], [-2.1, -2.1, -2.1, 2.1], [2.1, -2.1, 2.1, 2.1]]: glow.push_back([maxf(0.08, absf(e[2] - e[0]) + 0.08), 0.08, maxf(0.08, absf(e[3] - e[1]) + 0.08), cx + (e[0] + e[2]) / 2, base + 0.9, cz + (e[1] + e[3]) / 2, "8fe0ff"])
+	var cf: float = CORE_FOOT[0]; box.call(cx - cf, base, cz - cf, cx + cf, base + float(CORE_FOOT[1]), cz + cf, "353b48"); solid.push_back([3.6, 1.6, 3.6, cx, core_top + 0.8, cz, "353b48"])
+	for e in [[-cf, -cf, cf, -cf], [-cf, cf, cf, cf], [-cf, -cf, -cf, cf], [cf, -cf, cf, cf]]: glow.push_back([maxf(0.08, absf(e[2] - e[0]) + 0.08), 0.08, maxf(0.08, absf(e[3] - e[1]) + 0.08), cx + (e[0] + e[2]) / 2, base + float(CORE_FOOT[1]), cz + (e[1] + e[3]) / 2, "8fe0ff"])
 	ring = _light_ring(G, 9.0, W + (A - W) * 0.45, 12); ring.name = "Ring"; ring2 = _light_ring(G, 3.6, A - 5.0, 6); ring2.name = "Ring2"
 	# red warning lights high on the walls, clear of the windows: dark until the gravity device is wrecked (1.39.0)
 	strobe_mat = Gfx.unlit(Color(0, 0, 0)); strobes.clear()
@@ -1102,7 +1123,7 @@ func lock_in(D: Dictionary) -> void:
 	var here := room_at(player.pos.x, player.pos.z)
 	for o in enemies.list:
 		if o.alive and o.sealed and room_at(o.pos.x, o.pos.z) == here: o.sealed = false   # the hall's patrols too
-	game.say_banner("문이 잠겼습니다", "여왕벌드론을 쓰러뜨려야 문이 열립니다" if D.room == "bridge" else "응애의 거대 로봇이 깨어납니다 · 몸을 말기 전 바닥에 빨간 길이 깔리면 비키세요 · 구르는 로봇에 닿으면 즉사", 3.0)
+	game.say_banner("문이 잠겼습니다", "여왕벌드론을 쓰러뜨려야 문이 열립니다" if D.room == "bridge" else "응애의 거대 로봇이 깨어납니다 · 다리로 바닥을 내려찍으면 충격파가 바닥을 따라 퍼집니다 · 고리가 다가오면 점프로 넘으세요", 3.0)
 
 ## the thing behind a door is dead: that door opens for good. The gold bee down, the main hall's key comes off the console with it
 ## (and 4-2 is cleared: Game.on_kill)
@@ -1155,53 +1176,6 @@ func restore_gravity() -> void:
 	Snd.play("mite_gravity_on")
 	if game != null: game.say_banner("비상 중력 장치 작동", "천천히 바닥으로 내려갑니다", 2.6)
 
-## where the rolling robot hit a wall (or a pillar, or cargo): a crater with cracks running out of it, scorched round its edge, bent
-## plates standing out of it, sparking a while. For good: a hit close to an old one drives that one deeper and wider (1.39.0)
-func dent(at: Vector3, n: Vector3, r: float) -> Dictionary:
-	for d: Dictionary in dents:
-		if (d.at as Vector3).distance_to(at) < float(d.r) * 0.9 and (d.n as Vector3).dot(n) > 0.85:
-			d.hits = int(d.hits) + 1; d.r = minf(float(d.r) * 1.22, r * 2.0); d.t = 0.0
-			_dent_look(d); return d
-	var d2 := {"at": at, "n": n, "r": r, "hits": 1, "node": null, "t": 0.0}
-	_dent_look(d2); dents.push_back(d2); return d2
-
-func _dent_look(d: Dictionary) -> void:
-	if world == null: return
-	if d.node != null and is_instance_valid(d.node): (d.node as Node3D).queue_free()
-	var n: Vector3 = d.n; var r: float = d.r; var deep := minf(1.0, 0.45 + 0.2 * int(d.hits))
-	var x := Vector3.UP.cross(n); x = x.normalized() if x.length() > 0.01 else Vector3.RIGHT; var y := n.cross(x)
-	var g := Node3D.new(); g.name = "Dent"; g.transform = Transform3D(Basis(x, y, n), (d.at as Vector3) + n * 0.04); (world.group if world.group != null else world).add_child(g)
-	var q := QuadMesh.new(); q.size = Vector2(r * 2.6, r * 2.6)
-	var cm := MeshInstance3D.new(); cm.mesh = q; var mat := Gfx.std(Color.WHITE, 0.85, 0.35, dent_tex()); mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; mat.alpha_scissor_threshold = 0.5
-	cm.material_override = mat; g.add_child(cm)
-	# the plates torn and bent out of the wall round the crater, the deeper the more
-	var R := World.Rng.new(int(absf((d.at as Vector3).x * 31.0 + (d.at as Vector3).z * 17.0 + (d.at as Vector3).y * 7.0)) + int(d.hits))
-	var pm := Gfx.std(World.lin("2c313b"), 0.55, 0.65)
-	for i in 6 + 2 * int(d.hits):
-		var a := TAU * (float(i) + R.rng(-0.3, 0.3)) / (6.0 + 2.0 * int(d.hits)); var rr := r * R.rng(0.55, 0.95)
-		var pl := MeshInstance3D.new(); pl.mesh = Gfx.box(Vector3(r * R.rng(0.35, 0.6), r * R.rng(0.18, 0.3), 0.08)); pl.material_override = pm
-		pl.position = Vector3(cos(a) * rr, sin(a) * rr, 0.12 * deep); pl.rotation = Vector3(R.rng(-0.9, 0.9) * deep, R.rng(-0.9, 0.9) * deep, a); g.add_child(pl)
-	d.node = g
-
-## the crater's picture: a dark hole in the middle, a scorched ring, cracks running out of it (cut out where there is none)
-static func dent_tex() -> ImageTexture:
-	if not _tx.has("dent"):
-		var w := 256; var img := Image.create(w, w, false, Image.FORMAT_RGBA8); img.fill(Color(0, 0, 0, 0)); var c := w / 2.0
-		var R := World.Rng.new(4391)
-		for k in 14:   # the cracks
-			var a := R.rng(0, TAU); var px := c; var py := c; var len := R.rng(60, 124); var st := 0.0
-			while st < len:
-				a += R.rng(-0.35, 0.35); px += cos(a) * 2.0; py += sin(a) * 2.0; st += 2.0
-				var th := 3.2 * (1.0 - st / len) + 1.0
-				Gfx.fellipse(img, px, py, th, th, 0.0, Color(0.05, 0.05, 0.06, 1.0))
-		Gfx.fellipse(img, c, c, 64, 64, 0.0, Color(0.13, 0.12, 0.12, 1.0)); Gfx.fellipse(img, c, c, 50, 50, 0.0, Color(0.08, 0.075, 0.075, 1.0))
-		Gfx.fellipse(img, c, c, 36, 36, 0.0, Color(0.035, 0.03, 0.03, 1.0)); Gfx.fellipse(img, c, c, 20, 20, 0.0, Color(0.01, 0.01, 0.012, 1.0))
-		for i in 900:   # scorch flecks and the torn steel's bright edges
-			var a2 := R.rng(0, TAU); var rr := R.rng(20, 70)
-			Gfx.frect(img, c + cos(a2) * rr, c + sin(a2) * rr, R.rng(1, 3), R.rng(1, 3), Color(0.5, 0.48, 0.45, 1.0) if R.next() < 0.18 else Color(0.06, 0.05, 0.05, 1.0))
-		_tx.dent = Gfx.tex(img)
-	return _tx.dent
-
 ## the airlock's inner door: shutting slowly once it is told to (after the opening scene), then held where it is
 func anim_door(dt: float) -> void:
 	if closing: door_open = maxf(0.0, door_open - dt * 0.9); closing = door_open > 0.0
@@ -1238,9 +1212,6 @@ func update(dt: float, time: float) -> void:
 	elif core_mat: var kk := 0.82 + 0.14 * sin(time * 2.6) + 0.04 * sin(time * 19.0); core_mat.albedo_color = World.lin(Color(0.45 * kk, 0.82 * kk, 1.0 * kk))   # (three.js's colour numbers are linear)
 	if ring and not gravity_broken: ring.rotation.y += dt * 0.35
 	if ring2 and not gravity_broken: ring2.rotation.y -= dt * 0.6
-	for d: Dictionary in dents:   # a fresh dent sparks a while
-		d.t = float(d.t) + dt
-		if float(d.t) < 5.0 and fx and randf() < dt * 6.0: fx.sparks((d.at as Vector3) + (d.n as Vector3) * 0.3 + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * float(d.r) * 0.4, 4, [1.0, 0.6, 0.3], 3.0)
 	if screens_mat: var sk := 0.85 + 0.15 * sin(time * 4.3); screens_mat.albedo_color = World.lin(Color(sk, sk, sk))
 	if key_obj != null and key_obj.visible: key_obj.rotation.y += dt * 1.2; Gfx.set_alpha(key_glow.material_override, 0.55 + 0.3 * sin(time * 4.0))
 

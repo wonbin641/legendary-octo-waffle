@@ -1337,64 +1337,125 @@ func _ready() -> void:
 	check("4-3: 응애's young: five drop out of the hatch in its belly, land and run at you (they are no part of the stage's count); next to you one bites, 18 every 0.9 s",
 		m4_kid_ok and m4_landed and m4_bit1 == Mite.BABIES.bite and m4_bit2 == 2.0 * Mite.BABIES.bite and Robots.ROBOTS.babymite.money == 0, [m4_kids.size(), m4_landed, m4_bit1, m4_bit2])
 	en.vanish(m4_kid0)
-	# the roll: it curls up, lays a red path on the floor at you, rolls along it up out of its pit and on until something stops it; the
-	# wall it hits is dented for good (a dent hit again goes deeper), and it lies dazed a moment, hits on it counting half as much again
-	var m4_E: float = Ship.ROOMS[2][2]
-	pl.invuln = 1e9; pl.hp = Player.MAX_HP; pl.pos = Vector3(108.0, 0.0, -146.5); pl.vel = Vector3.ZERO
-	Snd.keep_log = true; Snd.played.clear(); m4_mt._start_curl(boss4, "player")
-	m4_run.call(0.8)
-	var m4_aim: Array = [str(boss4.k.mode), str(boss4.k.form), m4_mt.path_mi != null and m4_mt.path_mi.visible, Snd.played.has("mite_curl") and Snd.played.has("mite_warn")]
-	var m4_end: Vector3 = boss4.k.path_end
-	pl.pos = Vector3(108.0, 0.0, -125.0)   # (out of its way)
-	for m4_i in 150:
-		m4_run.call(1.0 / 30.0)
-		if boss4.k.mode == "daze": break
-	var m4_crash := Snd.played.has("mite_crash"); Snd.keep_log = false
-	var m4_dents: Array = s4_sh.dents; var m4_d0: Dictionary = m4_dents[0] if not m4_dents.is_empty() else {}
-	var m4_dent_ok: bool = m4_dents.size() == 1 and absf((m4_d0.at as Vector3).x - m4_E) < 0.6 and (m4_d0.n as Vector3).is_equal_approx(Vector3(-1, 0, 0)) and int(m4_d0.hits) == 1 and is_instance_valid(m4_d0.node) and (m4_d0.node as Node3D).is_inside_tree()
-	var m4_hp_d: float = boss4.hp; en.damage(boss4, 100.0, boss4.pos, Vector3(0, 0, 1), false); var m4_dz: float = m4_hp_d - boss4.hp
-	check("4-3: 응애's roll: it curls into a ball and lays a red path on the floor at you (1.3 s to get out of its way), then rolls along it up out of its pit to the wall behind you; the wall is dented where it hit, and it lies dazed a moment (hits count half as much again)",
-		m4_aim == ["aim", "ball", true, true] and m4_dent_ok and absf(m4_end.x - ((m4_d0.at as Vector3).x - MiteArt.BALL_R)) < 0.3 and boss4.k.mode == "daze" and m4_crash and not m4_mt.path_mi.visible and m4_dent_ok and m4_dz == 100.0 * Mite.DAZED,
-		[m4_aim, m4_end, boss4.k.mode, m4_crash, m4_dents.size(), m4_d0.get("at"), m4_dz])
-	var m4_again: Dictionary = s4_sh.dent(m4_d0.at, m4_d0.n, 2.3); var m4_other: Dictionary = s4_sh.dent(Vector3(m4_E, 4.6, -120.0), Vector3(-1, 0, 0), 2.3)
-	check("4-3: a dent is there for good, and one hit again goes deeper and wider (its plates bent further out), where a hit elsewhere makes a new one",
-		m4_again == m4_d0 and int(m4_d0.hits) == 2 and float(m4_d0.r) > 2.3 and s4_sh.dents.size() == 2 and m4_other != m4_d0 and is_instance_valid(m4_d0.node) and (m4_d0.node as Node3D).get_child_count() > 8, [m4_d0.hits, m4_d0.r, s4_sh.dents.size()])
-	for m4_i in 450:
+	# the stomp (1.42.0, the owner's, in place of the roll): it rears up and brings its front feet down on the floor, one, the other,
+	# then both together, each a little ahead of its place; from where they come down a shock runs out along the floor, up the pit's
+	# steps and across the walkway to the walls. On your feet as it passes you it throws you up and hurts (90, 90, both feet 150); in
+	# the air (a jump) it passes under you
+	var m4_vest: int = int(Store.save.items.vest); Store.save.items.vest = 0
+	pl.invuln = 0.0; pl.hp = Player.MAX_HP; pl.pos = Vector3(66.5, 0.0, -186.5); pl.vel = Vector3.ZERO
+	m4_run.call(0.5); boss4.k.cd = 99.0   # (on its track across the pit from you, facing you)
+	for m4_i in 60:   # (its feet all set down first)
+		if hp_legs.all(func(L): return float(L.t) < 0.0): break
 		m4_run.call(1.0 / 30.0); boss4.k.cd = 99.0
-		if boss4.k.mode == "walk": break
-	check("4-3: after its daze 응애's robot uncurls and walks back down into its pit, to its track round the gravity device", boss4.k.mode == "walk" and str(boss4.k.form) == "robot" and boss4.pos.y < -9.0, [boss4.k.mode, boss4.pos])
-	check("4-3: it never rolls with the gravity device's column in the way to you (it would only run into the column); a door or that column keeps no dent",
-		Mite._core_between(Vector3(Ship.REACTOR.x - 10.5, -12.0, Ship.REACTOR.z), Vector3(108.0, 0.0, Ship.REACTOR.z)) and not Mite._core_between(Vector3(Ship.REACTOR.x + 10.5, -12.0, Ship.REACTOR.z), Vector3(108.0, 0.0, Ship.REACTOR.z))
-		and s4_sh.core_col != null and is_equal_approx(s4_sh.core_col.maxx - s4_sh.core_col.minx, 2.0 * Ship.REACTOR.r) and FileAccess.get_file_as_string("res://scripts/mite.gd").contains("not b.door and b != R.world.ship.core_col"))
-	# caught under the ball: the end, whatever your health
-	pl.invuln = 0.0; pl.hp = Player.MAX_HP; pl.pos = Vector3(108.0, 0.0, -146.5); pl.vel = Vector3.ZERO; boss4.k.cd = 99.0
-	m4_mt._start_curl(boss4, "player")
-	for m4_i in 240:
+	Snd.keep_log = true; Snd.played.clear(); m4_mt._start_stomp(boss4)
+	var m4_slam: Dictionary = boss4.k.slam.duplicate(); var m4_lift0: Dictionary = boss4.k.lift0.duplicate()
+	var m4_warned := Snd.played.has("mite_rear") and Snd.played.has("mite_warn")
+	var m4_fwd := Vector3(sin(boss4.yaw), 0, cos(boss4.yaw)); var m4_gt := Transform3D(Basis(Vector3.UP, boss4.yaw), boss4.pos); var m4_slam_ok := m4_slam.size() == 2
+	for m4_li: int in [4, 0]:   # (its two front legs: each a stride's 1.4 m ahead of its own place, on the floor there)
+		var m4_L: Dictionary = hp_legs[m4_li]; var m4_a: float = m4_L.a; var m4_spt: Vector3 = m4_slam.get(m4_li, Vector3.ZERO)
+		var m4_place: Vector3 = m4_gt * Vector3(sin(m4_a) * float(m4_L.reach), 0.0, cos(m4_a) * float(m4_L.reach) * 0.92) + m4_fwd * float(Mite.STOMP.ahead)
+		m4_slam_ok = m4_slam_ok and Vector2(m4_spt.x - m4_place.x, m4_spt.z - m4_place.z).length() < 1e-3 and absf(m4_spt.y - Phys.ground_at(m4_spt.x, m4_spt.y + 0.5, m4_spt.z, 0.3)) < 1e-3
+	var m4_lifted := [0.0, 0.0]; var m4_kept := 0.0; var m4_beats := []; var m4_n0 := 0; var m4_rear := 0.0; var m4_hits := []; var m4_toss := 99.0
+	var m4_drawn := false; var m4_on_floor := 0; var m4_off_floor := 0; var m4_walked := -1.0; var m4_gone := -1.0
+	for m4_i in 330:
+		var m4_hp_was := pl.hp
 		m4_run.call(1.0 / 30.0)
-		if gm.ended: break
-	check("4-3: caught under 응애's rolling ball you are crushed: the end there and then, whatever your health", gm.ended and gm.result == "crush" and pl.hp == 0.0 and FileAccess.get_file_as_string("res://scripts/ui.gd").contains("구르는 응애의 로봇에 깔렸습니다"), [gm.ended, gm.result, pl.hp])
-	# ---- at 30%: the last roll, into the gravity device; the hall floats; the saucer ----
+		var m4_t: float = boss4.k.t; var m4_f4: Vector3 = hp_legs[4].foot; var m4_f0: Vector3 = hp_legs[0].foot
+		if str(boss4.k.mode) != "stomp" and m4_walked < 0.0: m4_walked = m4_t
+		if str(boss4.k.mode) == "walk": boss4.k.cd = 99.0
+		if m4_t < float(Mite.STOMP.hits[0]): m4_lifted[0] = maxf(m4_lifted[0], m4_f4.y - (m4_slam[4] as Vector3).y); m4_kept = maxf(m4_kept, m4_f0.distance_to(m4_lift0[0]))
+		elif m4_t < float(Mite.STOMP.hits[1]): m4_lifted[1] = maxf(m4_lifted[1], m4_f0.y - (m4_slam[0] as Vector3).y); m4_kept = maxf(m4_kept, m4_f4.distance_to(m4_slam[4]))
+		m4_rear = maxf(m4_rear, float(boss4.k.up))
+		if m4_mt.rings.size() > m4_n0:
+			var m4_g: Dictionary = m4_mt.rings[-1]
+			m4_beats.push_back([m4_t, m4_mt.rings.size(), m4_f4.distance_to(m4_slam[4]), m4_f0.distance_to(m4_slam[0]), m4_g.c, m4_g.dmg, m4_g.big])
+		m4_n0 = m4_mt.rings.size()
+		if pl.hp < m4_hp_was: m4_hits.push_back(m4_hp_was - pl.hp); m4_toss = minf(m4_toss, pl.vel.y)
+		if not m4_drawn and m4_mt.rings.size() == 3 and m4_mt._ring_mi != null and m4_mt._ring_mi.visible and m4_mt._ring_mi.mesh.get_surface_count() == 1:
+			m4_drawn = true; var m4_vs: PackedVector3Array = m4_mt._ring_mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			for m4_v in range(1, m4_vs.size(), 4):   # (each point's front, on the floor where the shock has got to: up the steps too)
+				var m4_p := m4_vs[m4_v]
+				if m4_p.x < float(s4_H[0]) + 0.2 or m4_p.x > float(s4_H[2]) - 0.2 or m4_p.z < float(s4_H[1]) + 0.2 or m4_p.z > float(s4_H[3]) - 0.2: continue   # (inside the walls)
+				if absf(m4_p.y - (Ship.hall_floor(m4_p.x, m4_p.z) + 0.05)) < 1e-3: m4_on_floor += 1
+				else: m4_off_floor += 1
+		if m4_t > 3.5 and m4_mt.rings.is_empty(): m4_gone = m4_t; break
+	var m4_bt: Array = Mite.STOMP.hits; var m4_beat_ok := m4_beats.size() == 3
+	if m4_beat_ok:
+		var m4_both_c: Vector3 = ((m4_slam[4] as Vector3) + (m4_slam[0] as Vector3)) / 2.0
+		for m4_bi in 3:
+			var m4_b: Array = m4_beats[m4_bi]; var m4_c: Vector3 = m4_b[4]; var m4_wants: Array = [m4_slam[4], m4_slam[0], m4_both_c]; var m4_want: Vector3 = m4_wants[m4_bi]
+			m4_beat_ok = m4_beat_ok and float(m4_b[0]) >= float(m4_bt[m4_bi]) and float(m4_b[0]) < float(m4_bt[m4_bi]) + 1.0 / 30.0 + 1e-4 and int(m4_b[1]) == m4_bi + 1
+			m4_beat_ok = m4_beat_ok and (float(m4_b[2]) < 1e-3 if m4_bi != 1 else true) and (float(m4_b[3]) < 1e-3 if m4_bi != 0 else true) and float(m4_b[5]) == float(Mite.STOMP.dmg[m4_bi]) and bool(m4_b[6]) == (m4_bi == 2)
+			m4_beat_ok = m4_beat_ok and Vector2(m4_c.x - m4_want.x, m4_c.z - m4_want.z).length() < 1e-3 and absf(m4_c.y - Ship.hall_floor(m4_c.x, m4_c.z)) < 1e-4
+	var m4_last_c: Vector3 = m4_beats[-1][4] if not m4_beats.is_empty() else Vector3.ZERO
+	var m4_gone_at: float = (float(m4_beats[-1][0]) if not m4_beats.is_empty() else 0.0) + (Mite._ring_far(m4_last_c) + 1.0) / float(Mite.STOMP.speed)
+	check("4-3: 응애's stomp: it beeps and rears up, a front foot lifted high and brought down a stride ahead of its place (0.95 s), then the other (1.9 s), then both together (2.95 s); each time a shock starts out along the floor from where they came down (the last, of both, the biggest), and the hall booms and shakes; a second later it walks on",
+		m4_warned and m4_slam_ok and m4_lifted[0] > 3.0 and m4_lifted[1] > 3.0 and m4_kept < 1e-3 and m4_rear > 1.3 and m4_beat_ok and absf(m4_walked - (float(m4_bt[-1]) + float(Mite.STOMP.rest))) < 1.0 / 30.0 + 1e-4
+		and Snd.played.has("mite_stomp") and Snd.played.has("mite_quake"),
+		[m4_warned, m4_slam_ok, m4_lifted, m4_kept, m4_rear, m4_beats, m4_walked])
+	check("4-3: its shocks run out along the floor at 12 m/s, drawn as walls of light on the floor where they have got to (down into the pit and up its steps, cut off at the walls); across the walkway each meets you on your feet: 90, 90, then 150, each throwing you up; past the hall's farthest corner they are gone",
+		m4_hits == [90.0, 90.0, 150.0] and m4_toss >= float(Mite.STOMP.toss) - 1e-4 and m4_drawn and m4_on_floor > 100 and m4_off_floor == 0 and absf(m4_gone - m4_gone_at) < 0.1 and not m4_mt._ring_mi.visible,
+		[m4_hits, m4_toss, m4_drawn, m4_on_floor, m4_off_floor, m4_gone, m4_gone_at])
+	# a shock reaching you: on your feet you are thrown up and hurt; jump as it comes and it passes under you
+	var m4_jumps := []
+	for m4_jump: bool in [false, true]:
+		m4_mt.rings.clear(); pl.invuln = 0.0; pl.hp = Player.MAX_HP; pl.pos = Vector3(66.5, 0.0, -186.5); pl.vel = Vector3.ZERO; m4_run.call(0.3); boss4.k.cd = 99.0
+		var m4_c: Vector3 = m4_slam[4]; var m4_d := Vector2(pl.pos.x - m4_c.x, pl.pos.z - m4_c.z).length()
+		m4_mt.rings.push_back({"c": m4_c, "r": m4_d - 9.0, "prev": m4_d - 9.0, "dmg": 90.0, "h": 0.9, "big": false, "hit": false, "rumble": false, "t": 0.0})
+		var m4_g: Dictionary = m4_mt.rings[0]; var m4_up := -1.0; var m4_went := false
+		for m4_i in 45:
+			if m4_jump and not m4_went and float(m4_g.r) >= m4_d - 3.0: pl.jump_buf = 0.15; m4_went = true   # (a quarter of a second before it gets to you)
+			m4_run.call(1.0 / 30.0); boss4.k.cd = 99.0
+			if m4_up < 0.0 and float(m4_g.r) >= m4_d: m4_up = pl.pos.y   # (how high you were as it passed)
+		m4_jumps.push_back([Player.MAX_HP - pl.hp, m4_g.hit, snappedf(m4_up, 0.01)])
+	check("4-3: a shock reaching you on your feet throws you up and hurts; jump as it comes and it passes under you, doing nothing",
+		m4_jumps[0][0] == 90.0 and m4_jumps[0][1] and m4_jumps[1][0] == 0.0 and not m4_jumps[1][1] and float(m4_jumps[1][2]) > float(Mite.STOMP.hop), m4_jumps)
+	Snd.keep_log = false; Store.save.items.vest = m4_vest; m4_mt.rings.clear(); pl.hp = Player.MAX_HP
+	# the floor a shock runs along (Ship.hall_floor) is the hall's own: along its middle each way, and off it
+	var m4_fl_bad := []; var m4_fl_n := 0; var m4_hc: Vector2 = Ship.HALL_C
+	for m4_j in roundi(46.0 / Ship.FLOOR_RES):
+		var m4_m := (m4_j + 0.5) * Ship.FLOOR_RES
+		for m4_p: Vector2 in [m4_hc + Vector2(m4_m, 0.0), m4_hc - Vector2(m4_m, 0.0), m4_hc + Vector2(0.0, 0.5 + m4_m), m4_hc - Vector2(0.0, 0.5 + m4_m), m4_hc + Vector2(10.025, 0.5 + m4_m), m4_hc + Vector2(m4_m, 12.025)]:
+			if m4_p.distance_to(m4_hc) < float(Ship.REACTOR.r) + 0.3 or Ship.room_at(m4_p.x, m4_p.y) != s4_H: continue   # (not the device's column)
+			m4_fl_n += 1; var m4_want := Phys.ground_at(m4_p.x, 1.0, m4_p.y, 0.01)
+			if absf(Ship.hall_floor(m4_p.x, m4_p.y) - m4_want) > 1e-4: m4_fl_bad.push_back([m4_p, Ship.hall_floor(m4_p.x, m4_p.y), m4_want])
+	check("4-3: the floor 응애's shocks run along is the hall's own, everywhere: the walkway, every step and landing down, the pit's floor, the device's dais and the housing at its foot",
+		m4_fl_bad.is_empty() and m4_fl_n > 5000, [m4_fl_n, m4_fl_bad.slice(0, 6)])
+	# ---- at 30%: its front feet down on the gravity device, and both blow up; the hall floats; the saucer ----
 	Store.save.cleared.erase(15); gm.begin(15); s4_sh = w.ship; boss4 = gm.boss; m4_mt = en.robots._mite()
 	var m4_d1 := Ship.door_mid(s4_sh.doors[1]); pl.pos = Vector3(m4_d1.x, 0, m4_d1.y + 0.8); s4_sh.update(0.02, 0.0); pl.invuln = 1e9; boss4.lod = 0.0
 	m4_run.call(0.1); boss4.k.cd = 99.0
 	var m4_pay0: int = gm.stats.earned
+	m4_mt._start_stomp(boss4)   # (brought down while it stomps: it finishes the stomp first)
 	en.damage(boss4, 15000.0, boss4.pos, Vector3(0, 0, 1), false); var m4_hp1: float = boss4.hp
 	en.damage(boss4, 5000.0, boss4.pos, Vector3(0, 0, 1), false); var m4_hp2: float = boss4.hp
 	en.damage(boss4, 500.0, boss4.pos, Vector3(0, 0, 1), false); var m4_hp3: float = boss4.hp
 	check("4-3: no blow takes 응애's robot below 30% of its health: there it takes no more (8,100 of 27,000)", m4_hp1 == 12000.0 and m4_hp2 == 8100.0 and m4_hp3 == 8100.0 and boss4.k.p2_due, [m4_hp1, m4_hp2, m4_hp3])
-	var m4_why := ""; var m4_hall_n := 0
+	var m4_modes: Array = []; var m4_hall_n := 0; var m4_feet_dev := []; var m4_rings_pre := 0; var m4_rings_p2 := -1
+	Snd.keep_log = true; Snd.played.clear()
 	for m4_i in 300:
 		m4_run.call(1.0 / 30.0)
-		if m4_why == "" and boss4.k.has("why"): m4_why = str(boss4.k.why)
-		if str(boss4.k.mode) == "blowup" and m4_hall_n == 0: m4_hall_n = en.list.filter(func(e): return e.alive and e != boss4).size()
+		var m4_md := str(boss4.k.mode)
+		if m4_modes.is_empty() or m4_modes[-1] != m4_md:
+			m4_modes.push_back(m4_md)
+			if m4_md == "blowup":   # (where its front feet came down: on the device's dais, either side of its column)
+				for m4_li: int in [4, 0]: var m4_ft: Vector3 = boss4.k.art.legs[m4_li].foot; m4_feet_dev.push_back(m4_ft)
+		if m4_md == "blowup" and m4_hall_n == 0: m4_hall_n = en.list.filter(func(e): return e.alive and e != boss4).size()
+		if not s4_sh.gravity_broken: m4_rings_pre = m4_mt.rings.size()
+		elif m4_rings_p2 < 0: m4_rings_p2 = m4_mt.rings.size()
 		if str(boss4.k.form) == "saucer": break
+	var m4_smashed := m4_feet_dev.size() == 2 and Snd.played.has("mite_falter") and Snd.played.has("mite_crash") and Snd.played.has("mite_overload"); Snd.keep_log = false
+	for m4_ft: Vector3 in m4_feet_dev:
+		var m4_rel := Vector2(m4_ft.x - Ship.REACTOR.x, m4_ft.z - Ship.REACTOR.z)
+		m4_smashed = m4_smashed and absf(m4_rel.x) < float(Ship.REACTOR.dais) and absf(m4_rel.y) < float(Ship.REACTOR.dais) and m4_rel.length() > float(Ship.REACTOR.r) + 0.3 and absf(m4_ft.y - float(Ship.REACTOR.base)) < 1e-3
+	if m4_smashed: m4_smashed = Vector2((m4_feet_dev[0] as Vector3).x - Ship.REACTOR.x, (m4_feet_dev[0] as Vector3).z - Ship.REACTOR.z).dot(Vector2((m4_feet_dev[1] as Vector3).x - Ship.REACTOR.x, (m4_feet_dev[1] as Vector3).z - Ship.REACTOR.z)) < 0.0
 	var m4_rise: Array = [str(boss4.k.form), str(boss4.k.mode), boss4.fly, boss4.hp]
 	en.damage(boss4, 300.0, boss4.pos, Vector3(0, 0, 1), false); var m4_hp_rise: float = boss4.hp
 	Store.save.items.jet = 1; pl.jet_tap(50.0); pl.jet_tap(50.1); var m4_jet := pl.jet_on; Store.save.items.jet = 0
 	var m4_core: Color = s4_sh.core_mat.albedo_color
-	check("4-3: at 30% 응애 curls up a last time and rolls into the gravity device, and blows up against it: the device goes out (its column a dull red), the hall loses its gravity and you float off the floor (the jetpack no use there); its saucer comes up out of the wreck, nothing getting through while it rises",
-		m4_why == "ram" and m4_rise == ["saucer", "rise", true, 8100.0] and m4_hp_rise == 8100.0 and s4_sh.gravity_broken and s4_sh.zero_g and pl.zero_g and pl.vel.y > 0.0 and not m4_jet and m4_core.r > m4_core.b * 2.0,
-		[m4_why, m4_rise, m4_hp_rise, s4_sh.zero_g, pl.zero_g, m4_jet, m4_core])
+	check("4-3: at 30% 응애 (a stomp under way finished first) falters, turns on the gravity device, rears up and brings both front feet down on its dais either side of its column, and blows up with it: the device goes out (its column a dull red), its shocks die with the floor's gravity, the hall loses its gravity and you float off the floor (the jetpack no use there); its saucer comes up out of the wreck, nothing getting through while it rises",
+		m4_modes == ["stomp", "walk", "smash", "blowup", "rise"] and m4_smashed and m4_rings_pre > 0 and m4_rings_p2 == 0 and m4_rise == ["saucer", "rise", true, 8100.0] and m4_hp_rise == 8100.0 and s4_sh.gravity_broken and s4_sh.zero_g and pl.zero_g and pl.vel.y > 0.0 and not m4_jet and m4_core.r > m4_core.b * 2.0,
+		[m4_modes, m4_feet_dev, m4_rings_pre, m4_rings_p2, m4_rise, m4_hp_rise, s4_sh.zero_g, pl.zero_g, m4_jet, m4_core])
 	for m4_i in 150:
 		m4_run.call(1.0 / 30.0)
 		if str(boss4.k.mode) == "fly": break
@@ -1490,7 +1551,7 @@ func _ready() -> void:
 	Store.save.cleared.erase(15); m4_asked.clear(); gm.begin(15); s4_sh = w.ship; boss4 = gm.boss; m4_mt = en.robots._mite()
 	var m4_d2 := Ship.door_mid(s4_sh.doors[1]); pl.pos = Vector3(m4_d2.x, 0, m4_d2.y + 0.8); s4_sh.update(0.02, 0.0); pl.invuln = 1e9; boss4.lod = 0.0
 	m4_run.call(0.1); boss4.k.cd = 99.0
-	boss4.hp = boss4.max_hp * Mite.SPLIT; boss4.k.p2_due = true; boss4.k.mode = "blowup"; boss4.k.t = 0.0; boss4.k.boom_n = 0; m4_mt._show_ball(boss4, true)
+	boss4.hp = boss4.max_hp * Mite.SPLIT; boss4.k.p2_due = true; boss4.k.mode = "blowup"; boss4.k.t = 0.0; boss4.k.boom_n = 0
 	m4_run.call(4.0); boss4.k.cd = 99.0
 	en.damage(boss4, 1e6, boss4.pos, Vector3(0, 0, 1), false)
 	m4_run.call(0.9 + Mite.BEG_T + 0.5)
@@ -1950,7 +2011,10 @@ func _ready() -> void:
 		if not ResourceLoader.exists("res://sounds/toy_shot_%s.wav" % id): missing_snd.push_back("shot " + id)
 		for st9 in Toys.RELOAD_SND.get(id, []):
 			if not ResourceLoader.exists("res://sounds/%s.wav" % st9[1]): missing_snd.push_back(st9[1])
-	for nm in ["toy_hit_rifle", "toy_hit_shotgun", "toy_hit_sniper", "toy_boom", "toy_ruler", "toy_pump", "toy_stretch"]:
+	for id in Toys.SHOT_SND:
+		for st9 in Toys.SHOT_SND[id]:
+			if not ResourceLoader.exists("res://sounds/%s.wav" % st9[1]): missing_snd.push_back(st9[1])
+	for nm in ["toy_hit_rifle", "toy_hit_shotgun", "toy_hit_sniper", "toy_boom", "toy_ruler", "toy_pump", "toy_stretch", "toy_boing"]:
 		if not ResourceLoader.exists("res://sounds/%s.wav" % nm): missing_snd.push_back(nm)
 	check("every toy sound exists", missing_snd.is_empty(), missing_snd)
 	# the spray-can flamethrower: a wide cone every way round, 15 m, six jets of 2.5 a shot, and what it hits burns on
@@ -2015,6 +2079,78 @@ func _ready() -> void:
 			"shot %s land %s heard %s anim %s %s" % [str(shot_ok), str(land_ok), str(heard), str(anim_ok), str(seen)])
 	g.reset(Toys.ORDER.duplicate()); g.cur = "shotgun"; var wm := Toys.build("shotgun"); Toys.pose(wm, "shotgun", -1.0, 3.0, 6.0, 9.0)
 	check("the water gun's tank shows what is left (half full with 3 of 6)", absf(wm.get_node("water").scale.z - 0.5) < 0.01); wm.free()
+	# ---- the bouncy-ball slingshot (1.42.0): its parts, its cycle after a shot, the reload's steps and sounds, the ball it shoots ----
+	var sl_m := Toys.build("gl"); var sl_miss := []
+	for nm in ["frame", "fork", "rhand", "rarm", "pouch/leather", "pouch/ball", "band_l", "band_r", "lhand/pinch", "lhand/open", "tube/glass", "tube/ends", "tube/follower", "tube/ball5", "feed"]:
+		if sl_m.get_node_or_null(nm) == null: sl_miss.push_back(nm)
+	var sl_ball: MeshInstance3D = sl_m.get_node("pouch/ball"); var sl_frame: Node3D = sl_m.get_node("frame"); var sl_tube: Node3D = sl_m.get_node("tube"); var sl_hand: Node3D = sl_m.get_node("lhand")
+	check("the bouncy-ball slingshot is the picture's: a frame with its fork, your right hand on the grip (its forearm apart), the pouch with a swirled ball in it on two yellow bands, your left hand pinching it, a clear tube of six balls (a magazine's worth) up the grip",
+		sl_miss.is_empty() and sl_ball.material_override == SlingArt.ball_mat(true) and SlingArt.TUBE_N == 6 and int(Custom.weapon("gl").mag) == SlingArt.TUBE_N, sl_miss)
+	var sl_pic: Dictionary = ToyKit.gun_shape("gl"); var sl_cols := {}
+	for sl_q: Array in sl_pic.parts: var sl_h: String = (sl_q[sl_q.size() - 1] as Color).to_html(false); sl_cols[sl_h] = int(sl_cols.get(sl_h, 0)) + 1
+	check("its shelf picture is the slingshot too, seen from the side: both fork arms with their caps, two yellow bands drawn back (each a run of short steps) to the black pouch with its pink swirled ball, a short clear tube of balls under the grip; wider than it is tall, as every toy's",
+		sl_cols.get("f3c21f", 0) >= 10 and sl_cols.get("d9a514", 0) >= 8 and sl_cols.get("1d1b1a", 0) == 1 and sl_cols.get("f0479f", 0) >= 2 and sl_cols.get("d7f0ff", 0) == 1 and sl_cols.get("7a7e84", 0) == 1
+		and sl_cols.get("5e6268", 0) == 1 and (sl_pic.box as Rect2).size.x > (sl_pic.box as Rect2).size.y, [sl_cols, sl_pic.box])
+	var sl_at := func(s9: float, mag9: float) -> Dictionary: return SlingArt.pose(sl_m, -1.0, mag9, 6.0, s9)
+	var sl_d: Dictionary = sl_at.call(9.0, 6.0); var sl_tie := SlingArt.POUCH_DRAWN + Vector3(-SlingArt.TIE.x, SlingArt.TIE.y, SlingArt.TIE.z)
+	var sl_band_ok: bool = absf((sl_m.get_node("band_l") as Node3D).transform.basis.z.length() - SlingArt.anchor(-1.0).distance_to(sl_tie)) < 1e-3 and (sl_m.get_node("band_l") as Node3D).transform.origin.is_equal_approx(SlingArt.anchor(-1.0))
+	var sl_drawn_ok: bool = sl_d.has and sl_d.shut and (sl_d.pouch as Vector3).is_equal_approx(SlingArt.POUCH_DRAWN) and sl_d.tube == 5 and sl_ball.visible and (sl_m.get_node("lhand/pinch") as Node3D).visible and sl_band_ok
+	var sl_rel: Dictionary = sl_at.call(0.03, 5.0); var sl_swing: Dictionary = sl_at.call(0.2, 5.0); var sl_pop: Dictionary = sl_at.call(0.33, 5.0); var sl_feed_on: bool = (sl_m.get_node("feed") as Node3D).visible
+	var sl_draw: Dictionary = sl_at.call(0.5, 5.0); var sl_back: Dictionary = sl_at.call(0.9, 5.0); var sl_none: Dictionary = sl_at.call(0.9, 0.0)
+	check("after a shot the pouch snaps forward past the fork, empty, your hand open; it swings back and your hand takes it; the next ball pops up out of the frame into it (the tube one fewer) and you draw it back; with none left it hangs at the fork, empty",
+		sl_drawn_ok and not sl_rel.has and not sl_rel.shut and (sl_rel.pouch as Vector3).z < SlingArt.POUCH_DRAWN.z - 0.05 and sl_rel.tube == 5 and not sl_swing.has and not sl_swing.shut
+		and sl_pop.pop > 0.0 and sl_pop.pop < 1.0 and sl_feed_on and sl_pop.shut and sl_pop.tube == 4 and sl_draw.has and (sl_draw.pouch as Vector3).z > SlingArt.POUCH_REST.z + 0.01 and (sl_draw.pouch as Vector3).z < SlingArt.POUCH_DRAWN.z - 0.01
+		and (sl_back.pouch as Vector3).is_equal_approx(SlingArt.POUCH_DRAWN) and sl_back.has and sl_back.tube == 4 and not sl_none.has and (sl_none.pouch as Vector3).is_equal_approx(SlingArt.POUCH_REST) and sl_none.tube == 0,
+		[sl_drawn_ok, sl_rel, sl_swing, sl_pop, sl_feed_on, sl_draw, sl_back, sl_none])
+	var W_gl: Dictionary = Custom.weapon("gl"); var sl_cap := Vector3(0.0, -(SlingArt.TUBE_LEN + 0.004), 0.0)
+	for sl_left: int in [0, 3]:   # emptied, and reloaded with three still in it
+		g.reset(Toys.ORDER.duplicate()); g.cur = "gl"; g.cooldown = 0.0; g.wstate.gl.mag = sl_left; Snd.played.clear(); g.start_reload()
+		var sl_seen := {"out": 0.0, "away": 0.0, "tip": 0.0, "over": 0.0, "old": [], "full": [], "pops": 0, "held": 0.0, "arm": true, "had": true, "end": {}}
+		for i in roundi(W_gl.reload * 30) + 3:
+			var sl_f: float = (1.0 - g.reload_t / W_gl.reload) if g.reload_t > 0.0 else -1.0
+			var sl_r: Dictionary = SlingArt.pose(sl_m, sl_f, g.wstate.gl.mag, W_gl.mag, g.since_shot)
+			if sl_f >= 0.0:
+				sl_seen.out = maxf(sl_seen.out, sl_r.out); sl_seen.away = maxf(sl_seen.away, sl_r.away); sl_seen.tip = maxf(sl_seen.tip, sl_r.tip); sl_seen.over = maxf(sl_seen.over, sl_frame.transform.basis.y.x)
+				if sl_f < SlingArt.RL[3]: (sl_seen.old as Array).push_back(sl_r.tube)
+				elif sl_f > SlingArt.RL[4] and sl_f < SlingArt.RL[6]: (sl_seen.full as Array).push_back(sl_r.tube)
+				if sl_r.pop > 0.0: sl_seen.pops += 1
+				if sl_f > SlingArt.RL[1] and sl_f < SlingArt.RL[5]: sl_seen.held = maxf(sl_seen.held, sl_hand.position.distance_to(sl_tube.transform * sl_cap))
+				sl_seen.had = sl_seen.had and (sl_r.has or sl_left == 0)
+			sl_seen.arm = sl_seen.arm and (sl_m.get_node("rarm") as Node3D).transform == Transform3D.IDENTITY
+			sl_seen.end = sl_r
+			simt.call(1.0 / 30.0)
+		var sl_steps: Array = (Toys.RELOAD_SND.gl as Array).filter(func(st7): return (st7 as Array).size() < 3 or sl_left == 0).map(func(st7): return st7[1])
+		var sl_heard := Snd.played.filter(func(nm7): return ["toy_mag_out", "toy_mag_in", "toy_ball_pop", "toy_draw"].has(nm7))
+		var sl_end: Dictionary = sl_seen.end
+		check("slingshot reload %s: it is turned over on your wrist (your forearm stays), the old tube (%s left in it) slides out of the grip and is taken away, a full one of six brought and pushed in, your left hand on its cap all the while; %sthen drawn back; %s; full again" % [
+				"when emptied" if sl_left == 0 else "with %d still in it" % sl_left, "none" if sl_left == 0 else str(sl_left - 1), "a ball pops up into the empty pouch, " if sl_left == 0 else "the ball in the pouch kept, ", ", ".join(sl_steps)],
+			sl_seen.out >= SlingArt.TUBE_OUT * 0.99 and sl_seen.away >= 0.99 and sl_seen.tip >= 0.99 and sl_seen.over > 0.8 and sl_seen.arm and sl_seen.held < 1e-4
+			and (sl_seen.old as Array).all(func(n7): return n7 == maxi(0, sl_left - 1)) and (sl_seen.full as Array).all(func(n7): return n7 == (6 if sl_left == 0 else 5)) and not (sl_seen.full as Array).is_empty()
+			and (sl_seen.pops > 0) == (sl_left == 0) and sl_seen.had and sl_heard == sl_steps and g.wstate.gl.mag == 6
+			and sl_end.has and sl_end.tube == 5 and (sl_end.pouch as Vector3).is_equal_approx(SlingArt.POUCH_DRAWN) and sl_end.tip == 0.0 and sl_frame.transform == Transform3D.IDENTITY,
+			[sl_seen, sl_heard])
+	sl_m.free()
+	# its shot: the swirled ball flies spinning and boings off the floor before it is armed; the pouch made ready again by sound, after its own shot only
+	pr.clear(); g.reset(Toys.ORDER.duplicate()); g.cur = "gl"; g.cooldown = 0.0; pl.reset(0.0, 56.0, 0.0); pl.pitch = -0.6; pl.update(0.0, cam, 0.0); Snd.played.clear(); var sl_n0: int = pr.list.size()
+	g.trigger = true; g.trigger_edge = true; g.update(1.0 / 30.0); g.trigger = false
+	var sl_gr: Dictionary = pr.list[pr.list.size() - 1] if pr.list.size() > sl_n0 else {}
+	var sl_gm: MeshInstance3D = sl_gr.get("m") as MeshInstance3D; var sl_b0: Basis = sl_gm.basis if sl_gm != null else Basis(); var sl_spun := 0.0
+	for i in 18:
+		g.update(1.0 / 30.0); pr.update(1.0 / 30.0)
+		if is_instance_valid(sl_gm) and sl_gm.is_inside_tree(): sl_spun = maxf(sl_spun, (sl_gm.basis.orthonormalized().x - sl_b0.orthonormalized().x).length())
+	var sl_after := Snd.played.filter(func(nm7): return ["toy_shot_gl", "toy_ball_pop", "toy_draw"].has(nm7))
+	check("the slingshot's shot: a swirled bouncy ball (its own material) that spins as it flies and boings off the floor short of arming (no metal clank); and after it, its next ball pops up into the pouch and is drawn back, by sound",
+		sl_gr.get("kind", "") == "grenade" and sl_gm != null and sl_gm.material_override == SlingArt.ball_mat(false) and sl_spun > 0.3 and Snd.played.has("toy_boing") and not Snd.played.has("metal")
+		and sl_after == ["toy_shot_gl", "toy_ball_pop", "toy_draw"] and g.shot_by == "gl", [sl_gr.get("kind", ""), sl_spun, sl_after, Snd.played])
+	pr.clear(); g.wstate.gl.mag = 1; g.cooldown = 0.0; pl.pitch = -0.25; pl.update(0.0, cam, 0.0); Snd.played.clear(); g.trigger = true; g.trigger_edge = true; g.update(1.0 / 30.0); g.trigger = false
+	for i in 15: g.update(1.0 / 30.0)
+	var sl_last := Snd.played.filter(func(nm7): return ["toy_ball_pop", "toy_draw"].has(nm7))
+	g.reset(Toys.ORDER.duplicate()); var sl_reset := g.shot_by; g.cur = "pistol"; g.cooldown = 0.0; Snd.played.clear(); g.trigger = true; g.trigger_edge = true; g.update(1.0 / 30.0); g.trigger = false; g.cur = "gl"
+	for i in 30: g.update(1.0 / 30.0)
+	var sl_other := Snd.played.filter(func(nm7): return ["toy_ball_pop", "toy_draw"].has(nm7))
+	check("no ball pops up after the last one is shot; a shot of another gun is not the slingshot's (it stays drawn, silent), and a fresh start has no shot behind it",
+		sl_last.is_empty() and sl_other.is_empty() and g.shot_by == "pistol" and sl_reset == "", [sl_last, sl_other, g.shot_by, sl_reset])
+	pr.clear()
 	gm.begin(1); Snd.played.clear(); g.reset(["pistol", "rifle"]); g.cur = "rifle"; g.cooldown = 0.0; pl.reset(0, 6, 0); pl.pitch = 1.2; pl.update(0.0, cam, 0.0); g.trigger = true; simt.call(0.2); g.trigger = false
 	check("outside the toy room the guns sound as before", not g.toy and Snd.played.has("shot_rifle") and not Snd.played.has("toy_shot_rifle"))
 	Snd.keep_log = false
@@ -2666,9 +2802,9 @@ func _ready() -> void:
 		[q4_body_n, q4_wr, q4_w0.rotation])
 	var q4_bs = q4_t.mite; var q4_A: Dictionary = q4_bs.k.art; var q4_gc: PackedVector3Array = MiteArt.robot_mat().get_shader_parameter("glow_col"); var q4_el := MiteArt.EYE.srgb_to_linear()
 	var q4_sp := Node3D.new(); var q4_S := MiteArt.saucer(q4_sp); var q4_M: Dictionary = q4_S.mite
-	check("4: 응애's giant robot as the owner's picture (1.39.0): a spiked rusty-bronze dome on eight armoured legs (each an upper and a lower part and a knee), red eyes glowing in its face (its weak spot), spikes along its back, the spiked ball it curls into hidden till then; its saucer as the second picture (a glass dome over the mite at its wheel, three jets behind) and the mite as the first (big eyes, cheeks and brows, a mouth for each of its moods, its tears and arms)",
+	check("4: 응애's giant robot as the owner's picture (1.39.0): a spiked rusty-bronze dome on eight armoured legs (each an upper and a lower part and a knee), red eyes glowing in its face (its weak spot), spikes along its back; its saucer as the second picture (a glass dome over the mite at its wheel, three jets behind) and the mite as the first (big eyes, cheeks and brows, a mouth for each of its moods, its tears and arms)",
 		(q4_A.legs as Array).size() == 8 and (q4_A.legs as Array).all(func(L): return L.up is MeshInstance3D and L.low is MeshInstance3D and L.knee is MeshInstance3D) and (q4_A.spikes as Array).size() == MiteArt.SPIKES.size()
-		and not (q4_A.ball as Node3D).visible and (q4_A.body as Node3D).visible and Vector3(q4_gc[1].x, q4_gc[1].y, q4_gc[1].z).is_equal_approx(Vector3(q4_el.r, q4_el.g, q4_el.b)) and q4_bs.parts.size() == 2 and q4_bs.parts[1].weak and q4_bs.giant and q4_bs.no_far
+		and not q4_A.has("ball") and (q4_A.body as Node3D).visible and Vector3(q4_gc[1].x, q4_gc[1].y, q4_gc[1].z).is_equal_approx(Vector3(q4_el.r, q4_el.g, q4_el.b)) and q4_bs.parts.size() == 2 and q4_bs.parts[1].weak and q4_bs.giant and q4_bs.no_far
 		and (q4_S.jets as Array).size() == 3 and q4_S.glass is MeshInstance3D and (q4_M.eyes as Array).size() == 2 and (q4_M.mouths as Dictionary).size() == 3 and (q4_M.tears as Array).size() == 2 and (q4_M.arms as Array).size() == 2 and (q4_M.mouths.smile as Node3D).visible,
 		[(q4_A.legs as Array).size(), (q4_A.spikes as Array).size(), q4_bs.parts.size()])
 	q4_sp.free()
@@ -2698,9 +2834,9 @@ func _ready() -> void:
 		and roundi(sd_rot.get_length() * sd_rot.mix_rate) == 6 * 44100 and not (Snd._loops["jet_hi"] as AudioStreamPlayer).playing, [sd_j1, sd_j2, sd_j3, sd_jl.loop_end])
 	Snd.keep_log = true; Snd.played.clear(); en.damage(q4_t.patrol, 1.0, q4_t.patrol.pos, Vector3(0, 0, 1), false); var sd_metal := Snd.played.has("metal")
 	Snd.keep_log = false
-	var sd_mite: Array = ["mite_roar", "mite_step", "mite_charge", "mite_spike", "mite_chitter", "mite_bite", "mite_curl", "mite_warn", "mite_roll", "mite_crash", "mite_daze", "mite_overload", "mite_gravity", "mite_gravity_on", "mite_saucer",
+	var sd_mite: Array = ["mite_roar", "mite_step", "mite_charge", "mite_spike", "mite_chitter", "mite_bite", "mite_rear", "mite_warn", "mite_stomp", "mite_quake", "mite_crash", "mite_falter", "mite_overload", "mite_gravity", "mite_gravity_on", "mite_saucer",
 		"mite_jet", "mite_stars", "mite_star", "mite_star_hit", "mite_dash", "mite_bump", "mite_sputter", "mite_glass", "mite_beg", "mite_thanks", "mite_yay", "mite_cry", "mite_poof", "zg_kick"].filter(func(nm: String): return Snd.takes(nm).is_empty())
-	check("sounds where the browser game plays them: a robot rings of metal when hit; 응애's own, made by the sound tool (its roar and steps, its spikes, young, roll and crash, the gravity going and coming back, the saucer's jets, stars and dash, its begging, thanks and tears) and a kick off a wall without gravity; each enemy gun its own far voice",
+	check("sounds where the browser game plays them: a robot rings of metal when hit; 응애's own, made by the sound tool (its roar and steps, its spikes, young, stomps and their shocks, its faltering and crash, the gravity going and coming back, the saucer's jets, stars and dash, its begging, thanks and tears) and a kick off a wall without gravity; each enemy gun its own far voice",
 		sd_metal and sd_mite.is_empty() and Enemies.FAR_SHOT == {"deagle": "far_deagle", "smg": "far_smg", "rifle": "far_rifle", "lmg": "far_rifle", "shotgun": "far_shotgun", "sniper": "far_sniper"},
 		[sd_metal, sd_mite])
 	# ---------------- D10: far away one baked mesh (the browser game's bakeFar and setFar); the moon's shadow as there ----------------

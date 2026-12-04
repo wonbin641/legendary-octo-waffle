@@ -17,9 +17,12 @@ func _mesh(scale_: Vector3, color: String) -> MeshInstance3D:
 	m.material_override = Gfx.std(World.lin(color), 0.6, 0.3); m.scale = scale_; add_child(m)
 	return m
 
-## the 40 mm grenade: arcs, arms after 8 m, explodes on impact
+## the 40 mm grenade: arcs, arms after 8 m, explodes on impact. In the toy room it is the slingshot's bouncy ball: swirled
+## pink, purple, teal and blue, spinning as it flies (no smoke behind it), and it boings off what it meets before it is armed
 func grenade(from: Vector3, dir: Vector3, W: Dictionary) -> void:
-	list.push_back({"kind": "grenade", "pos": from, "src": from, "vel": dir * 40.0, "dmg": float(W.dmg), "radius": float(W.splash), "life": 6.0, "bounced": false, "m": _mesh(Vector3.ONE * 0.05, "3d4430")})
+	var m := _mesh(Vector3.ONE * 0.05, "3d4430")
+	if stage == Store.ST_TOY: m.material_override = SlingArt.ball_mat(false); (m.mesh as SphereMesh).radial_segments = 16; (m.mesh as SphereMesh).rings = 10
+	list.push_back({"kind": "grenade", "pos": from, "src": from, "vel": dir * 40.0, "dmg": float(W.dmg), "radius": float(W.splash), "life": 6.0, "bounced": false, "m": m})
 
 ## stage 6's shared throwable, the alchemist's bomb: a flask thrown by hand in an arc; it bursts on whatever it meets
 ## (once a step away from the hand that threw it)
@@ -219,15 +222,16 @@ func update(dt: float) -> void:
 				if impact:
 					if armed: _explode(p); dead = true
 					elif not p.bounced:
-						p.bounced = true; p.vel *= -0.25; p.vel.y = absf(p.vel.y) + 1.0; p.pos.y = maxf(p.pos.y, 0.06); Snd.play("metal", 1.0, p.pos)
-						if fx: fx.puff(p.pos, 2, 0.4, 0.3)
+						p.bounced = true; p.vel *= -0.25; p.vel.y = absf(p.vel.y) + 1.0; p.pos.y = maxf(p.pos.y, 0.06); Snd.play("toy_boing" if stage == Store.ST_TOY else "metal", 1.0, p.pos)
+						if fx and stage != Store.ST_TOY: fx.puff(p.pos, 2, 0.4, 0.3)
 					else:
 						if fx: fx.puff(p.pos, 3, 0.4, 0.35)
 						dead = true
 			if fx and p.kind == "flask":
 				if randf() < 0.5: fx.glow(p.pos, Vector3.ZERO, 0.3, 0.12, 0.02, Color(0.5, 1.0, 0.8, 0.6))   # (what is in it shines as it flies)
-			elif fx and randf() < 0.6: fx.puff(p.pos, 1, 0.55, 0.18)
+			elif fx and stage != Store.ST_TOY and randf() < 0.6: fx.puff(p.pos, 1, 0.55, 0.18)
 			if not dead: (p.m as MeshInstance3D).position = p.pos
+			if not dead and stage == Store.ST_TOY and p.kind == "grenade": (p.m as MeshInstance3D).rotate(Vector3(0.6, 0.2, 1.0).normalized(), 18.0 * dt)   # (the bouncy ball spinning)
 		if dead or p.life <= 0.0: (p.m as MeshInstance3D).queue_free(); list.remove_at(i)
 
 func clear() -> void:

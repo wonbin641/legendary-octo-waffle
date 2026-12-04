@@ -513,17 +513,18 @@ SOUNDS = {
     'mite_chitter': lambda: [T('square', 1400 + 180 * (k % 4), 1900 + 140 * (k % 3), 0.04, 0.22, 0.055 * k) for k in range(9)] + [N(0.015, 'highpass', 5000, 3500, 1, 0.3, 0.06 * k + 0.02) for k in range(8)],
     # one of them biting: two sharp iron clacks
     'mite_bite': lambda: clank(900, 0.4) + [N(0.06, 'highpass', 3000, 2000, 1, 0.45)] + clank(700, 0.3, 0.07),
-    # curling up into its ball: clanks stepping down, a groan
-    'mite_curl': lambda: [l for k in range(6) for l in clank(320 - 32 * k, 0.38, 0.09 * k)] + [H('sawtooth', 92, 58, 0.75, 0.22, 0.0, 0.05, 0.3)],
-    # the red path laid: three warning beeps, high and low
+    # rearing up to stomp (1.42.0, where its curling up was: the same noise): clanks stepping up, a groan rising, its servos whining
+    'mite_rear': lambda: [l for k in range(6) for l in clank(190 + 34 * k, 0.38, 0.09 * k)] + [H('sawtooth', 56, 94, 0.75, 0.22, 0.0, 0.05, 0.3), H('sine', 240, 520, 0.6, 0.08, 0.05, 0.1, 0.2)],
+    # a stomp coming: three warning beeps, high and low
     'mite_warn': lambda: [H('square', 880, 880, 0.11, 0.3, 0.22 * k, 0.005, 0.02) for k in range(3)] + [H('square', 660, 660, 0.1, 0.25, 0.22 * k + 0.11, 0.005, 0.02) for k in range(3)],
-    # off it rolls: a rumble growing
-    'mite_roll': lambda: [BACK(N(0.5, 'lowpass', 500, 140, 0.7, 0.7)), N(1.4, 'lowpass', 320, 110, 0.7, 0.9, 0.45), T('sine', 56, 44, 1.4, 0.6, 0.45)] + clank(190, 0.3, 0.45),
-    # into a wall: a huge crash of iron
+    # a stomp's shock running past you along the floor (1.42.0, where its roll was: the same noise): a deep rumble swelling and dying
+    'mite_quake': lambda: [BACK(N(0.5, 'lowpass', 380, 90, 0.7, 0.8)), N(1.4, 'lowpass', 240, 70, 0.7, 1.0, 0.45), T('sine', 48, 30, 1.4, 0.7, 0.45), T('sine', 36, 29, 1.0, 0.35, 0.3)] + clank(120, 0.3, 0.45),
+    # its front feet coming down on the gravity device: a huge crash of iron
     'mite_crash': lambda: [T('sine', 92, 28, 1.1, 1.0), N(1.3, 'lowpass', 4200, 180, 0.7, 1.1), N(1.0, 'bandpass', 2500, 800, 1, 0.5, 0.05)] + [l for k in range(5) for l in clank(260 + 110 * k, 0.32, 0.03 * k)],
-    # dazed: an electric buzz, sparks crackling
-    'mite_daze': lambda: [H('square', 60, 58, 0.9, 0.18, 0.0, 0.02, 0.3), N(0.9, 'bandpass', 3000, 2000, 5, 0.25)] + [N(0.02, 'highpass', 5200, 4000, 1, 0.4, 0.07 * k) for k in range(10)],
-    # the last roll's end: a whine climbing to breaking point
+    # faltering at 30% (1.42.0, where its daze was: the same noise): its buzz sinking, sparks crackling, a groan running down
+    'mite_falter': lambda: [H('square', 72, 44, 0.9, 0.2, 0.0, 0.02, 0.3), N(0.9, 'bandpass', 2600, 900, 4, 0.25)] + [N(0.02, 'highpass', 5200, 4000, 1, 0.4, 0.07 * k) for k in range(10)]
+                            + [H('sawtooth', 140, 52, 1.0, 0.26, 0.05, 0.05, 0.4), H('sine', 280, 96, 1.0, 0.12, 0.05, 0.05, 0.4)],
+    # the gravity device smashed: a whine climbing to breaking point
     'mite_overload': lambda: [H('sawtooth', 150, 1600, 1.3, 0.32, 0.0, 0.1, 0.02), H('sine', 300, 3200, 1.3, 0.24, 0.0, 0.1, 0.02), N(1.3, 'bandpass', 500, 4000, 2, 0.3)],
     # the gravity device wrecked: a power-down falling away
     'mite_gravity': lambda: [H('sawtooth', 620, 55, 2.2, 0.36, 0.0, 0.02, 0.6), H('sine', 1240, 110, 2.2, 0.24, 0.0, 0.02, 0.6), N(1.6, 'lowpass', 2000, 150, 0.7, 0.4)],
@@ -559,6 +560,15 @@ SOUNDS = {
     'mite_poof': lambda: [N(0.4, 'lowpass', 2500, 300, 0.7, 0.6)] + [l for k, m in enumerate((88, 91, 95, 100)) for l in ping(NOTE(m), 0.18, 0.05 + 0.05 * k, 0.8)],
     # kicking off a wall without gravity
     'zg_kick': lambda: [T('sine', 112, 58, 0.18, 0.6), N(0.1, 'lowpass', 800, 200, 0.7, 0.4)],
+    # 응애's robot bringing a front foot down on the floor (1.42.0, after the rest): a deep boom, iron on steel, bits rattling down
+    'mite_stomp': lambda: [T('sine', 66, 24, 1.0, 1.0), T('sine', 120, 50, 0.4, 0.5), N(0.8, 'lowpass', 3000, 110, 0.7, 1.05), N(0.25, 'bandpass', 1700, 500, 1.2, 0.5, 0.01)]
+                           + clank(160, 0.5) + clank(230, 0.32, 0.015) + [N(0.03, 'highpass', 2800 + 300 * (k % 3), 1800, 1, 0.22 - 0.03 * k, 0.14 + 0.08 * k) for k in range(5)],
+    # stage 5's bouncy-ball slingshot (1.42.0): the next ball popping up out of its frame into the pouch, a rubbery bwip
+    'toy_ball_pop': lambda: [T('sine', 300, 820, 0.05, 0.6), N(0.02, 'bandpass', 1800, 1100, 2, 0.35), T('sine', 640, 420, 0.04, 0.2, 0.03)],
+    # ...its yellow rubber tubes drawn back, a short creak
+    'toy_draw': lambda: [T('sawtooth', 150, 330, 0.3, 0.14), T('sine', 300, 660, 0.3, 0.08), N(0.28, 'bandpass', 600, 1400, 4, 0.16)],
+    # ...and its ball bouncing off what it meets before it is armed
+    'toy_boing': lambda: [T('sine', 620, 240, 0.16, 0.7), T('triangle', 1240, 480, 0.08, 0.2), N(0.03, 'lowpass', 900, 300, 0.7, 0.4)],
 }
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]

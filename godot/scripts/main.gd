@@ -211,7 +211,7 @@ func _pose_gun(dt: float) -> void:
 	ruler.visible = toy and guns.melee_on   # the jab swings a ruler
 	if toy:
 		d = [Toys.LENGTH[guns.cur], 0.07, 0.05]
-		Toys.pose(toy_models[guns.cur], guns.cur, (1.0 - guns.reload_t / W.reload) if guns.reload_t > 0.0 else -1.0, guns.st().mag, W.mag, guns.since_shot)
+		Toys.pose(toy_models[guns.cur], guns.cur, (1.0 - guns.reload_t / W.reload) if guns.reload_t > 0.0 else -1.0, guns.st().mag, W.mag, guns.since_shot if guns.shot_by == guns.cur else 9.0)   # (another gun's shot: this one is as it was left)
 	var beam: bool = toy and guns.cur == "sniper" and guns.ads > 0.25 and guns.reload_t <= 0.0 and state == "playing"
 	laser.visible = beam and not guns.scoped(); laser_dot.visible = beam
 	if beam:   # the pointer's red line runs out to whatever it touches
@@ -220,7 +220,7 @@ func _pose_gun(dt: float) -> void:
 		if from.distance_to(end) > 0.5: laser.look_at_from_position((from + end) / 2, end, Vector3.UP if absf(f.y) < 0.99 else Vector3.RIGHT); laser.scale = Vector3(1, 1, from.distance_to(end))
 	var hip_scale := clampf((hud.size.x / maxf(1.0, hud.size.y)) / 1.5, 0.55, 1.0)
 	var t_off: Vector2 = toy_off.get(guns.cur, Vector2.ZERO)
-	var pos := Vector3(0.17 * lerpf(hip_scale, 1.0, a), -0.16, -0.3).lerp(TOY_ADS + Vector3(t_off.x, t_off.y, 0), a)
+	var pos := (Vector3(0.17 * lerpf(hip_scale, 1.0, a), -0.16, -0.3) + (Toys.HIP.get(guns.cur, Vector3.ZERO) as Vector3)).lerp(TOY_ADS + Vector3(t_off.x, t_off.y, 0), a)
 	if not toy: pos = GunModels.hip(guns.cur).lerp(gm_models.ads(guns.cur), a); pos.x *= lerpf(hip_scale, 1.0, a)
 	var bob := clampf(player.speed_xz / 6.0, 0.0, 1.4) * (1.0 if player.grounded else 0.2) * (1.0 - a * 0.85); var ph := player.step_phase; var sprint := player.sprint_blend
 	var kk: Vector2 = Vector2.ONE if toy else GunModels.KICK.get(guns.cur, Vector2.ONE)   # (how much of the shot's kick the gun's view takes: the machine gun's less, its own jolts on top)
@@ -229,7 +229,8 @@ func _pose_gun(dt: float) -> void:
 	if not toy: rot.y += float(GunModels.HIP_YAW.get(guns.cur, 0.0)) * (1.0 - a)   # (the launcher turned in a little at the hip)
 	if guns.reload_t > 0.0:
 		var c := sin((1.0 - guns.reload_t / W.reload) * PI)
-		if toy: rot.x += c * 0.22; rot.z += c * 0.3; pos.y += c * 0.02; pos.x -= c * 0.05   # tipped up and turned a little, so you see the hands' work
+		if toy and guns.cur == "gl": pos += SlingArt.tip(1.0 - guns.reload_t / W.reload) * SlingArt.TIP_POS   # (the slingshot pushed out and up; it turns on your wrist itself, SlingArt.pose, to bring its grip's foot where you see it)
+		elif toy: rot.x += c * 0.22; rot.z += c * 0.3; pos.y += c * 0.02; pos.x -= c * 0.05   # tipped up and turned a little, so you see the hands' work
 		else: var tp := GunModels.reload_tip(guns.cur, 1.0 - guns.reload_t / W.reload); rot.x -= tp.x; rot.z += tp.y; pos.y -= tp.z; rot.y += tp.w
 	if guns.switch_t > 0.0: var c2 := sin(guns.switch_t / 0.36 * PI); pos.y -= c2 * 0.3; rot.x -= c2 * 0.6
 	if guns.melee_on:  # the jab: the gun thrusts forward and turns on its side, then comes back
@@ -1079,17 +1080,17 @@ func command(line: String) -> Dictionary:
 		"unseal":   # the ship's drones out from behind their doors (to see them fight without walking the corridor first)
 			for e in enemies.list:
 				if e.robot: e.sealed = false
-		"mite":   # 응애 made to do something now: "roll" (at you), "spikes", "babies", "p2" (straight to its saucer: the gravity goes),
+		"mite":   # 응애 made to do something now: "stomp", "spikes", "babies", "p2" (at 30%: it smashes the gravity device, its saucer),
 			# "stars", "spiral", "dash" (the saucer's), "beg" (its health gone: it begs), "spare" / "kill" (the question answered)
 			for e in enemies.list:
 				if not (e.alive and e.type == "mite"): continue
 				var Mt := enemies.robots._mite(); e.alert = true; e.sealed = false
 				if not e.k.has("mode"): Mt.update(e, 0.0, 30.0, Vector2.ZERO, 0.0)
 				match str(a[1]):
-					"roll": e.k.mode = "walk"; e.k.last = ""; Mt._start_curl(e, "player")
+					"stomp": e.k.last = "stomp"; Mt._start_stomp(e)
 					"babies": e.k.mode = "babies"; e.k.t = 0.0; e.k.n = 5; e.k.born = 0
 					"spikes": e.k.mode = "spikes"; e.k.t = 0.0; e.k.n = 8; e.k.fired = 0
-					"p2": e.hp = e.max_hp * Mite.SPLIT; e.k.p2_due = true; e.k.mode = "blowup"; e.k.t = 0.0; e.k.boom_n = 0; Mt._show_ball(e, true)
+					"p2": e.hp = e.max_hp * Mite.SPLIT; e.k.p2_due = true; Mt._start_smash(e)
 					"stars", "spiral": e.k.mode = str(a[1]); e.k.t = 0.0; e.k.waves = 0; e.k.emit = 0.0
 					"dash": e.k.mode = "windup"; e.k.t = 0.0
 					"beg": e.hp = 1.0; Mt._start_break(e)

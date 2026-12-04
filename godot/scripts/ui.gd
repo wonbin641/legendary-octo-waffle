@@ -11,7 +11,7 @@ const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵�
 	3: "우리 10개가 차례로 열리는 연구소 · 얼룩말·기린·코끼리를 타고 싸움 · 보스 고릴라는 방탄유리 우리에",
 	4: "우주선 에어록과 ┌자로 꺾인 복도 · CCTV 포탑, 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자·회복 물약 없음 · 로봇을 모두 처치하면 클리어 · 복도 끝 문 너머가 운전실(4-2)",
 	14: "복도 끝 2층 운전실 · 여왕벌드론과 호위 드론 15대 (드론 A 10대가 여왕벌 둘레에서 떼 지어 지킴) · 창 돌진 · 수컷벌 소환 · 꿀 · 쓰러뜨리면 메인홀 열쇠와 함께 클리어, 운전실 왼쪽 문이 열려 메인홀 가는 길이 열림",
-	15: "유리 천장 너머 우주가 보이는 메인홀 · 최종 보스 응애 · 구덩이 속 거대 로봇(구르기는 즉사) → 무중력 속 비행접시 → 살려 달라고 비는 맨몸의 응애",
+	15: "유리 천장 너머 우주가 보이는 메인홀 · 최종 보스 응애 · 구덩이 속 거대 로봇(내려찍기 충격파는 점프로 넘기) → 무중력 속 비행접시 → 살려 달라고 비는 맨몸의 응애",
 	10: "엘프의 숲 · 엘프로 시작해 엘프·드워프·오크·악마를 교대하며 혼자 싸움 (체력은 종족마다 따로, 넷 다 쓰러지면 끝) · 엘프 60명과 대마법사 · 회복은 달샘 (악마는 불 흡수도) · 보스전 총·헬멧·제트팩 필요 없음",
 	11: "정사각형 평원 · 네 모서리의 엘프·드워프·오크·악마 건물 · 고른 종족의 건물은 아군을, 나머지 셋은 적을 소환 · 적 건물과 남은 적을 모두 쓰러뜨리면 클리어 · 보스전 총·헬멧·제트팩 필요 없음", 12: "오크의 땅 · 준비 중",
 	13: "악마의 땅 · 숲속 캠프에서 무너진 외성문, 용암 위 사슬 다리, 탑의 나선 계단을 지나 꼭대기 제단의 심연의 대군주 바알까지 · 회복 물약 상자 없음 · 보스전 총·헬멧·제트팩 필요 없음",
@@ -1497,11 +1497,11 @@ func _build_over() -> void:
 
 func show_result(kind: String) -> void:
 	var clear_ := kind == "clear"; var st: Dictionary = game.stats; var tag: String = Store.STAGE_TAG[game.stage]
-	(ov.stamp as Label).text = "임무 완료" if clear_ else ("감염" if kind == "zombie" else ("중독" if kind == "poison" else ("출혈" if kind == "bleed" else ("깔림" if kind == "crush" else "작전 실패")))); (ov.stamp as Label).add_theme_color_override("font_color", VITAL if clear_ else ALARM)
+	(ov.stamp as Label).text = "임무 완료" if clear_ else ("감염" if kind == "zombie" else ("중독" if kind == "poison" else ("출혈" if kind == "bleed" else "작전 실패"))); (ov.stamp as Label).add_theme_color_override("font_color", VITAL if clear_ else ALARM)
 	var md = game.tm.mode if game.tm != null else (game.rm.mode if game.team_rm() != null else null)   # (6-1's swap mode: the stage's own sheet)
 	if md != null:   # a team match (stage 5's modes, stage 6's battles): its own stamp and title
 		(ov.stamp as Label).text = "임무 완료" if clear_ else md.lose_stamp
-	(ov.title as Label).text = (md.win_title() if clear_ else md.lose_title) if md != null else "스테이지 %s 클리어" % tag if clear_ else ("좀비가 되었습니다" if kind == "zombie" else ("독이 퍼져 쓰러졌습니다" if kind == "poison" else ("고릴라에게 짓눌렸습니다" if kind == "slam" else ("피를 너무 많이 흘렸습니다" if kind == "bleed" else ("구르는 응애의 로봇에 깔렸습니다" if kind == "crush" else "스테이지 %s · 쓰러짐" % tag)))))
+	(ov.title as Label).text = (md.win_title() if clear_ else md.lose_title) if md != null else "스테이지 %s 클리어" % tag if clear_ else ("좀비가 되었습니다" if kind == "zombie" else ("독이 퍼져 쓰러졌습니다" if kind == "poison" else ("고릴라에게 짓눌렸습니다" if kind == "slam" else ("피를 너무 많이 흘렸습니다" if kind == "bleed" else "스테이지 %s · 쓰러짐" % tag))))
 	(ov.kills as Label).text = ("%d · %d 대 %d" % [st.kills, game.tm.score.us, game.tm.score.them]) if game.tm != null else ("%d · %d 대 %d" % [st.kills, game.rm.score("us"), game.rm.score("them")]) if game.team_rm() != null else "%d%s / %d" % [st.kills, " + 길들임 %d" % game.calm if game.calm > 0 else "", game.goal]; (ov.earn as Label).text = Store.won(st.earned); (ov.hs as Label).text = str(st.heads)
 	if game.rm != null and game.rm.mode is ModeRaid:   # (6-A: the party's demons felled, its falls, the rank)
 		var rd: ModeRaid = game.rm.mode

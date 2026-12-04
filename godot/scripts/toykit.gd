@@ -249,8 +249,12 @@ static func ammo(ci, icon: String, c: Vector2, k: float, a := 1.0, n := 0) -> vo
 			disc(ci, c, k * 0.36, Color(RED, a)); disc(ci, c, k * 0.15, Color(Color("5a1a1f"), a))
 		"tack":  # a red pushpin
 			disc(ci, c, k * 0.36, Color(RED.darkened(0.3), a)); disc(ci, c, k * 0.26, Color(RED, a)); disc(ci, c + Vector2(-k * 0.09, -k * 0.1), k * 0.08, Color(1, 1, 1, 0.8 * a))
-		"ball":  # a bouncy ball
-			disc(ci, c, k * 0.4, Color(Color(str(BRICKS[posmod(n, BRICKS.size())])), a)); disc(ci, c + Vector2(-k * 0.13, -k * 0.15), k * 0.1, Color(1, 1, 1, 0.8 * a))
+		"ball":  # a bouncy ball, swirled pink, purple, teal and blue as the slingshot's (1.42.0; n turns its swirl about)
+			var r := k * 0.4; var sw := 1.0 if posmod(n, 2) == 0 else -1.0
+			disc(ci, c, r, Color(Color("f0479f"), a))
+			disc(ci, c + Vector2(sw * r * 0.3, r * 0.22), r * 0.56, Color(Color("18c2b4"), a)); disc(ci, c + Vector2(sw * r * 0.36, r * 0.26), r * 0.3, Color(Color("2f5df0"), a))
+			disc(ci, c + Vector2(-sw * r * 0.34, -r * 0.18), r * 0.42, Color(Color("8a3fe0"), a)); disc(ci, c + Vector2(-sw * r * 0.36, -r * 0.2), r * 0.18, Color(Color("f0479f"), a))
+			ring(ci, c, r * 0.62, Color(1, 1, 1, 0.35 * a)); disc(ci, c + Vector2(-k * 0.13, -k * 0.15), k * 0.1, Color(1, 1, 1, 0.8 * a))
 		"band":  # a rubber band
 			ci.draw_texture_rect_region(sheet(), Rect2(c.x - k * 0.32, c.y - k * 0.44, k * 0.64, k * 0.88), SPR.ring2, Color(Color("c98b3a"), a))
 		"puff":  # a puff of the spray, alight

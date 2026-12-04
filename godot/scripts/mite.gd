@@ -4,11 +4,11 @@ extends RefCounted
 ## queen and her drones) from behind them, the ship's last boss. Three forms, one health bar:
 ## - its giant robot (picture 3), down in the main hall's pit, going round the gravity device at its bottom on eight legs. It drops
 ##   its robot young out of its belly (they run up the steps at you and bite), fires the spikes off its back (they climb, then home
-##   on you) and curls up into a spiked ball to roll at you like Rammus: a red path on the floor first, then it rolls along it up
-##   out of the pit and on until something stops it, crushing whatever is on the path (you: the end). Where it hits, the wall
-##   is dented for good, and dented deeper the next time; the crash leaves it dazed a moment (hits count half as much again), then it
-##   uncurls and walks back down into its pit. At 30% of its health nothing more gets through: it curls up a last time and rams the
-##   gravity device, and blows up against it;
+##   on you) and stomps (1.42.0, the owner's, in place of its roll): it rears up and brings its front feet down on the floor, one,
+##   the other, then both together, and each time a shock runs out along the floor from where they came down, up the pit's steps
+##   and across the walkway to the walls. On your feet when it reaches you, it throws you up and hurts (the last the most); in the
+##   air, a jump, it passes under you. At 30% of its health nothing more gets through: it falters, turns on the gravity device,
+##   rears up high and brings both front feet down on it, and blows up with it;
 ## - the device wrecked, the hall has no gravity (Ship.break_gravity): the mite flies out of the wreck in its saucer (picture 2),
 ##   steering by bursts of its jets, its flames showing which way it pushes, and fires star bullets: stars of stars spreading at you
 ##   (a gap between their arms is the way out), a turning spiral of them, or it dashes into you;
@@ -17,7 +17,7 @@ extends RefCounted
 ##   (to come back in another stage: Store.save.mite); finished, it vanishes and leaves the boss's chest (the owner's reward is to
 ##   come). Either way the emergency gravity comes on and the stage is won.
 ## The robot's legs are placed each frame (each foot planted till its place has moved a stride on, then stepping there; a two-bone
-## bend at the knee to reach it); the robot itself never collides with anything but what its ball runs into.
+## bend at the knee to reach it); the robot itself never collides with anything (you are pushed out of its body).
 
 var R   # the Robots that owns this (its en, player, game, world, fx)
 func _init(robots) -> void: R = robots
@@ -31,8 +31,19 @@ const STEP_T := 0.34
 const CD := [3.0, 4.6]          # between its attacks (x0.7 near the split)
 const BABIES := {"n": [4, 6], "max": 12, "gap": 0.3, "bite": 18.0, "every": 0.9, "speed": 6.6, "reach": 1.35}
 const SPIKE := {"n": [6, 9], "gap": 0.12, "windup": 0.9, "speed": 17.0, "turn": 1.6, "hold": 0.5, "dmg": 60.0, "blast": 2.6, "life": 7.0, "regrow": 5.5}
-const ROLL := {"curl": 0.7, "warn": 1.3, "top": 24.0, "accel": 28.0, "daze": 2.4, "uncurl": 0.8, "climb": 1.1}
-const DAZED := 1.5              # hits on it while it is dazed after a crash
+## its stomp (1.42.0): when its front feet come down, s after it starts (one, the other, then both), how long a foot takes to come
+## down, the rest after; its shocks' speed along the floor, what each does to you on your feet, how far behind its front one still
+## meets you, how far off the floor you must be for it to pass under you (a jump: about 0.6 s over that), how hard it throws you up,
+## how high it stands; where a foot comes down (this far ahead of its place) and how high it is lifted first
+const STOMP := {"hits": [0.95, 1.9, 2.95], "fall": 0.14, "rest": 1.0, "speed": 12.0, "dmg": [90.0, 90.0, 150.0], "band": 0.8, "hop": 0.3, "toss": 4.2,
+	"h": [0.9, 0.9, 1.5], "ahead": 1.4, "up": 4.6}
+const STOMP_LEGS := {4: [0, 2], 0: [1, 2]}   # which of the stomp's beats each front leg comes down on (MiteArt.LEGS: 4 and 0)
+## its end at 30%: turning on the gravity device, its front feet up, down on the device's dais (either side of its column, this far)
+const SMASH := {"turn": 0.8, "lift": 1.75, "hit": 1.95, "side": 2.3, "up": 5.5}
+const RING_BAND := 1.1          # a shock's glow on the floor behind its front
+## a shock's mesh between two points along it (each four vertices: the glow's back on the floor, the front, the wall's middle and
+## top): the glow, the wall's lower and upper parts, two triangles each (+4: the next point's)
+const RING_QUADS := [0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6]
 # ---- phase 2: the saucer, without gravity ----
 const FLY := {"thrust": 12.0, "top": 13.0, "drag": 0.35, "near": 11.0, "far": 22.0, "cd": [2.2, 3.4], "bump": 35.0, "rise": 2.4, "dash": 20.0}
 const STAR := {"speed": 14.0, "dmg": 12.0, "r": 0.55, "life": 6.5, "spread": 0.3, "waves": 3, "gap": 0.6, "max": 420, "size": 0.9}
@@ -42,24 +53,24 @@ const BREAK_SIZE := 0.7
 
 var spikes: Array = []          # spikes in flight: {p, v, life, hold, sees, see_t}
 var stars: Array = []           # star bullets: {p, v, life, c}
+var rings: Array = []           # the stomps' shocks running out along the floor: {c, r, prev, dmg, h, big, hit, rumble, t}
 var floaters: Array = []        # pieces floating in the hall: {n, v, w, r}
 var _spike_mm: MultiMeshInstance3D = null
 var _star_mm: MultiMeshInstance3D = null
-var path_mi: MeshInstance3D = null   # the red path laid before a roll
-var _path_mat: StandardMaterial3D = null
+var _ring_mi: MeshInstance3D = null
 var ending := ""                # after the question: "spared" / "killed", and how long since
 var end_t := 0.0
 var _hall_wreck: Array = []     # the hall's other robots, breaking one after another as the gravity goes: [foe, when]
 
 func rnd(a: float, b: float) -> float: return randf_range(a, b)
 func clear() -> void:
-	spikes.clear(); stars.clear(); ending = ""; end_t = 0.0; _hall_wreck.clear(); shot_down = 0
+	spikes.clear(); stars.clear(); rings.clear(); ending = ""; end_t = 0.0; _hall_wreck.clear(); shot_down = 0
 	for f in floaters:
 		if is_instance_valid(f.n): (f.n as Node3D).queue_free()
 	floaters.clear()
-	for n in [_spike_mm, _star_mm, path_mi]:
+	for n in [_spike_mm, _star_mm, _ring_mi]:
 		if n != null and is_instance_valid(n): n.queue_free()
-	_spike_mm = null; _star_mm = null; path_mi = null
+	_spike_mm = null; _star_mm = null; _ring_mi = null
 
 # ================= building =================
 func build(e: Enemies.Foe) -> void:
@@ -71,15 +82,14 @@ func build(e: Enemies.Foe) -> void:
 func intro(e: Enemies.Foe, dt: float, t: float, from: Vector3) -> void:
 	if not e.k.has("mode"): update(e, 0.0, 99.0, Vector2.ZERO, e.yaw)
 	var want := atan2(from.x - e.pos.x, from.z - e.pos.z); R._turn(e, want, 1.2, dt)
-	_stand(e, dt, 0.0); var body: Node3D = e.k.art.body
-	var up := _ease(clampf((t - 0.6) / 0.9, 0.0, 1.0)); body.position.y = float(e.k.body_y) + up * 1.4; body.rotation.x = -up * 0.28
+	var up := _ease(clampf((t - 0.6) / 0.9, 0.0, 1.0)); _stand(e, dt, {}, up * 1.4, up * 0.28)
 	_eyes(1.6 + 4.0 * up * (0.75 + 0.25 * sin(t * 20.0)))
 
 ## its legs stood on the floor where it was put (it is not updated till it wakes: the look through the door before)
 func pose(e: Enemies.Foe) -> void:
 	if not e.k.has("mode"): update(e, 0.0, 99.0, Vector2.ZERO, e.yaw)
 	_eyes(1.6)
-	for i in 3: _stand(e, 0.05, 0.0)
+	for i in 3: _stand(e, 0.05)
 
 func build_baby(e: Enemies.Foe) -> void:
 	e.k.art = MiteArt.baby(e.g); e.eye_h = 0.4; e.bar_y = 1.0
@@ -88,7 +98,6 @@ func build_baby(e: Enemies.Foe) -> void:
 ## what bullets strike, standing: the dome and belly in one, the face (its eyes: the weak spot)
 static func robot_parts(by := MiteArt.BODY_Y) -> Array:
 	return [{"o": Vector3(0, by + 0.9, -0.3), "r": 4.7, "mult": 1.0, "weak": false, "bomb": false}, {"o": Vector3(0, by - 0.55, 4.2), "r": 1.7, "mult": 1.0, "weak": true, "bomb": false}]
-static func ball_parts() -> Array: return [{"o": Vector3(0, MiteArt.BALL_R, 0), "r": MiteArt.BALL_R, "mult": 1.0, "weak": false, "bomb": false}]
 ## the saucer: its disc as a middle and a ring of six, the dome (the mite at its wheel: the weak spot)
 static func saucer_parts() -> Array:
 	var p := [{"o": Vector3.ZERO, "r": 1.9, "mult": 1.0, "weak": false, "bomb": false}, {"o": Vector3(0, 1.1, 0), "r": 1.45, "mult": 1.0, "weak": true, "bomb": false}]
@@ -98,21 +107,19 @@ static func saucer_parts() -> Array:
 func _set_form(e: Enemies.Foe, form: String) -> void:
 	e.k.form = form
 	match form:
-		"ball": e.parts = ball_parts(); e.R = MiteArt.BALL_R; e.H = MiteArt.BALL_R * 2.0; e.bar_y = MiteArt.BALL_R * 2.0 + 0.9; e.eye_h = MiteArt.BALL_R; _foot(e, MiteArt.BALL_R)
 		"robot": e.parts = robot_parts(); e.R = 5.0; e.H = 8.6; e.bar_y = MiteArt.BODY_Y + 4.2; e.eye_h = MiteArt.BODY_Y + 0.3; _foot(e, 5.2)
 		"saucer": e.parts = saucer_parts(); e.R = 3.4; e.H = 2.0; e.bar_y = 2.7; e.eye_h = 0.8; e.fly = true; _foot(e, 3.4)
 		"mite": e.parts = [{"o": Vector3(0, 0.55, 0), "r": 0.7, "mult": 1.0, "weak": false, "bomb": false}]; e.R = 0.7; e.H = 1.1; e.bar_y = 1.7; e.eye_h = 0.7; _foot(e, 0.7)
 func _foot(e: Enemies.Foe, r: float) -> void: e.foot = {"x0": -r, "x1": r, "z0": -r, "z1": r}; e.foot_r = r * 1.42
 
 # ================= what gets through =================
-## the robot is held at 30% of its health (then it rams the gravity device); nothing gets through while it changes or rises in its
-## saucer; the saucer is held above nothing (then the mite begs). Dazed, a hit counts half as much again
+## the robot is held at 30% of its health (then it smashes the gravity device); nothing gets through while it changes or rises in
+## its saucer; the saucer is held above nothing (then the mite begs)
 func guard(e: Enemies.Foe, dmg: float) -> float:
 	var k := e.k
 	if not k.has("form"): return dmg
 	var mode: String = k.get("mode", "")
-	if mode in ["blowup", "rise", "break", "beg", "ask", "thanks", "flee", "poof"] or k.get("p2_due", false) or k.form == "mite": return 0.0
-	if mode == "daze": dmg *= DAZED
+	if mode in ["smash", "blowup", "rise", "break", "beg", "ask", "thanks", "flee", "poof"] or k.get("p2_due", false) or k.form == "mite": return 0.0
 	if k.form != "saucer":
 		var floor_hp := e.max_hp * SPLIT
 		if e.hp - dmg <= floor_hp: e.hp = floor_hp; k.p2_due = true; return 0.0
@@ -123,18 +130,18 @@ func guard(e: Enemies.Foe, dmg: float) -> float:
 # ================= each frame =================
 func update(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
 	var k := e.k
-	if not k.has("mode"): k.merge({"mode": "idle", "t": 0.0, "cd": 2.5, "last": "", "body_y": MiteArt.BODY_Y, "tilt": Vector2.ZERO, "gy": e.pos.y, "wander": 0.0, "wander_t": 0.0, "v": Vector3.ZERO, "spin": 0.0})
+	if not k.has("mode"): k.merge({"mode": "idle", "t": 0.0, "cd": 2.5, "last": "", "body_y": MiteArt.BODY_Y, "tilt": Vector2.ZERO, "gy": e.pos.y, "wander": 0.0, "wander_t": 0.0, "v": Vector3.ZERO, "spin": 0.0, "up": 0.0})
 	k.t = float(k.t) + dt; k.spin = float(k.spin) + dt
 	match str(k.form):
-		"robot", "ball": _robot(e, dt, dist, face_yaw)
+		"robot": _robot(e, dt, dist, face_yaw)
 		"saucer": _saucer(e, dt, dist, face_yaw)
 		"mite": _bare(e, dt)
 	var P = R.player
-	if P != null and str(k.form) in ["robot", "ball"]: _shove(e, P)
+	if P != null and str(k.form) == "robot": _shove(e, P)
 
-## the robot's own bulk: you are pushed out of its body (or its ball), never through it
+## the robot's own bulk: you are pushed out of its body, never through it
 func _shove(e: Enemies.Foe, P) -> void:
-	var c: Vector3 = e.pos + Vector3(0, MiteArt.BALL_R if str(e.k.form) == "ball" else float(e.k.body_y) + 0.6, 0); var r: float = MiteArt.BALL_R if str(e.k.form) == "ball" else 4.9
+	var c: Vector3 = e.pos + Vector3(0, float(e.k.body_y) + float(e.k.get("up", 0.0)) + 0.6, 0); var r := 4.9
 	var you: Vector3 = P.pos + Vector3(0, 0.9, 0); var d := you - c
 	if d.length() < r + Player.R and d.length() > 0.01:
 		var out := d.normalized() * (r + Player.R - d.length())
@@ -142,14 +149,14 @@ func _shove(e: Enemies.Foe, P) -> void:
 
 # ---------------- phase 1 ----------------
 func _robot(e: Enemies.Foe, dt: float, dist: float, face_yaw: float) -> void:
-	var k := e.k; var A: Dictionary = k.art; var mode: String = k.mode
+	var k := e.k; var mode: String = k.mode
 	_regrow(e, dt)
 	if mode == "idle":
-		_stand(e, dt, 0.0); _breathe(e, k.spin)
+		_stand(e, dt, {}, _breath(k))
 		if e.sealed: return
 		k.mode = "walk"; k.cd = 2.2; Snd.play("mite_roar", 1.0, e.pos + Vector3(0, 5, 0)); return
-	if k.get("p2_due", false) and mode in ["walk", "babies", "spikes"]:   # at 30%: a last roll, into the gravity device (from its pit)
-		_eyes(1.6); _start_curl(e, "ram"); return
+	if k.get("p2_due", false) and mode in ["walk", "babies", "spikes"]:   # at 30%: it turns on the gravity device and smashes it
+		_start_smash(e); return
 	match mode:
 		"walk":
 			var frac := clampf((e.hp / e.max_hp - SPLIT) / (1.0 - SPLIT), 0.0, 1.0); var sp := lerpf(WALK[1], WALK[0], frac)
@@ -161,89 +168,63 @@ func _robot(e: Enemies.Foe, dt: float, dist: float, face_yaw: float) -> void:
 			var goal := C + Vector3(cos(na), 0, sin(na)) * TRACK
 			var step := sp * dt; var dv := Vector3(goal.x - e.pos.x, 0, goal.z - e.pos.z)
 			if dv.length() > 0.05: dv = dv.limit_length(step); e.pos.x += dv.x; e.pos.z += dv.z
-			R._turn(e, face_yaw, 1.3, dt); _stand(e, dt, 0.0); _breathe(e, k.spin)
+			R._turn(e, face_yaw, 1.3, dt); _stand(e, dt, {}, _breath(k))
 			k.cd = float(k.cd) - dt * lerpf(1.4, 1.0, frac)
 			if float(k.cd) <= 0.0: _choose(e)
 		"babies":
-			_stand(e, dt, 0.0); R._turn(e, face_yaw, 0.8, dt)
+			R._turn(e, face_yaw, 0.8, dt); _stand(e, dt)
 			while int(k.born) < int(k.n) and float(k.t) >= 0.5 + int(k.born) * float(BABIES.gap): _baby_out(e); k.born = int(k.born) + 1
 			if float(k.t) >= 0.9 + int(k.n) * float(BABIES.gap): k.mode = "walk"; k.cd = rnd(CD[0], CD[1])
 		"spikes":
-			_stand(e, dt, 0.0); R._turn(e, face_yaw, 1.0, dt); var wu: float = SPIKE.windup
-			_eyes(1.6 + 4.0 * minf(1.0, float(k.t) / wu)); (A.body as Node3D).position.y = float(k.body_y) - 0.35 * minf(1.0, float(k.t) / wu)
+			var wu: float = SPIKE.windup; var f := minf(1.0, float(k.t) / wu)
+			R._turn(e, face_yaw, 1.0, dt); _stand(e, dt, {}, -0.35 * f); _eyes(1.6 + 4.0 * f)
 			if float(k.t) >= wu:
 				while int(k.fired) < int(k.n) and float(k.t) >= wu + int(k.fired) * float(SPIKE.gap):
 					if not _fire_spike(e): k.fired = int(k.n); break
 					k.fired = int(k.fired) + 1
 				if int(k.fired) >= int(k.n) and float(k.t) >= wu + int(k.n) * float(SPIKE.gap) + 0.3: _eyes(1.6); k.mode = "walk"; k.cd = rnd(CD[0], CD[1])
-		"curl":
-			var f := minf(1.0, float(k.t) / float(ROLL.curl))
-			_stand(e, dt, f); (A.body as Node3D).position.y = lerpf(float(k.body_y), MiteArt.BALL_R, f)
-			if f >= 0.6 and not (A.ball as Node3D).visible: _show_ball(e, true)
-			if f >= 1.0: _aim(e)
-		"aim":   # the ball revving on the spot while the red path glows on the floor
-			(A.ball as Node3D).rotation.x += dt * 4.0; _pulse_path(k.t)
-			if float(k.t) >= float(ROLL.warn): k.mode = "roll"; k.t = 0.0; k.speed = 0.0; k.went = 0.0; Snd.play("mite_roll", 1.0, e.pos + Vector3(0, 4, 0))
-		"roll": _roll(e, dt)
-		"daze":
-			_eyes(0.6 + 2.0 * absf(sin(float(k.t) * 9.0)))
-			if R.fx and randf() < dt * 8.0: R.fx.sparks(e.pos + Vector3(rnd(-3, 3), MiteArt.BALL_R + rnd(-2, 3), rnd(-3, 3)), 5, [1.0, 0.7, 0.3], 4.0)
-			if float(k.t) >= float(ROLL.daze): _eyes(1.6); k.mode = "uncurl"; k.t = 0.0; _show_ball(e, false)
-		"uncurl":
-			var f2 := 1.0 - minf(1.0, float(k.t) / float(ROLL.uncurl))
-			_stand(e, dt, f2); (A.body as Node3D).position.y = lerpf(float(k.body_y), MiteArt.BALL_R, f2)
-			if f2 <= 0.0: k.mode = "return"; k.t = 0.0
-		"return":   # back down into its pit, to its track round the device
-			var C2 := Vector3(Ship.REACTOR.x, e.pos.y, Ship.REACTOR.z); var off := Vector3(e.pos.x - C2.x, 0, e.pos.z - C2.z)
-			var goal2 := C2 + (off.normalized() if off.length() > 0.1 else Vector3(0, 0, 1)) * TRACK; var dv2 := Vector3(goal2.x - e.pos.x, 0, goal2.z - e.pos.z)
-			var dl := dv2.length()
-			if dl > 0.05: dv2 = dv2.limit_length(4.6 * dt); e.pos.x += dv2.x; e.pos.z += dv2.z
-			R._turn(e, atan2(dv2.x, dv2.z) if dl > 2.0 else face_yaw, 1.6, dt); _stand(e, dt, 0.0); _breathe(e, k.spin)
-			if dl < 0.6: k.mode = "walk"; k.cd = rnd(1.0, 2.0)
-		"ram":   # (curled and aimed at the device: the roll does the rest)
-			pass
+		"stomp": _stomp(e, dt)
+		"smash": _smash(e, dt)
 		"blowup": _blowup(e, dt)
 
 func _choose(e: Enemies.Foe) -> void:
 	var k := e.k
-	var opts: Array = ["babies", "spikes", "roll"].filter(func(s): return s != k.last)
+	var opts: Array = ["babies", "spikes", "stomp"].filter(func(s): return s != k.last)
 	if _babies() >= int(BABIES.max): opts.erase("babies")
-	if not e.los or _core_between(e.pos, R.player.pos): opts.erase("roll")
 	if not _spikes_ready(e): opts.erase("spikes")
-	var s: String = opts[randi() % opts.size()] if not opts.is_empty() else "babies"
+	var s: String = opts[randi() % opts.size()] if not opts.is_empty() else "stomp"
 	k.last = s; k.t = 0.0
 	match s:
 		"babies": k.mode = "babies"; k.n = mini(randi_range(BABIES.n[0], BABIES.n[1]), int(BABIES.max) - _babies()); k.born = 0; Snd.play("mite_roar", 0.8, e.pos + Vector3(0, 5, 0))
 		"spikes": k.mode = "spikes"; k.n = randi_range(SPIKE.n[0], SPIKE.n[1]); k.fired = 0; Snd.play("mite_charge", 1.0, e.pos + Vector3(0, 6, 0))
-		_: _start_curl(e, "player")
+		_: _start_stomp(e)
 
-## the gravity device's column in the way to you (no roll then: it would only run into the column)
-static func _core_between(a: Vector3, b: Vector3) -> bool:
-	var c := Vector2(Ship.REACTOR.x, Ship.REACTOR.z); var p := Vector2(a.x, a.z); var d := Vector2(b.x, b.z) - p
-	var t := clampf((c - p).dot(d) / maxf(d.length_squared(), 1e-6), 0.0, 1.0)
-	return (p + d * t).distance_to(c) < float(Ship.REACTOR.r) + MiteArt.BALL_R + 0.3
-
-## the robot standing (or folding its legs up to curl: fold 0..1): its body's height and lean from where its feet stand, its legs
-func _stand(e: Enemies.Foe, dt: float, fold: float) -> void:
+## the robot standing: its body's height and lean from where its feet stand (lifted `up` more, its nose tipped up by `nose`), and its
+## legs, each foot planted till its place has moved a stride on and then stepping there. The feet in `held` (a leg's index: where)
+## are put where they are told instead: a stomp's
+func _stand(e: Enemies.Foe, dt: float, held := {}, up := 0.0, nose := 0.0) -> void:
 	var k := e.k; var A: Dictionary = k.art; var legs: Array = A.legs
 	var bas := Basis(Vector3.UP, e.yaw); var gt := Transform3D(bas, e.pos)
 	# the ground under its middle and under each foot's place: its feet's average height is its own
 	var ys := 0.0; var front := 0.0; var back := 0.0; var left := 0.0; var right := 0.0
 	var stepping := 0; var grp_busy := [false, false]
-	for L: Dictionary in legs:
-		if float(L.t) >= 0.0: stepping += 1; grp_busy[_grp(legs.find(L))] = true
+	for i in legs.size():
+		var L: Dictionary = legs[i]
+		if held.has(i) and float(L.t) >= 0.0: L.t = -1.0   # (a foot taken up for a stomp stops stepping)
+		if float(L.t) >= 0.0: stepping += 1; grp_busy[_grp(i)] = true
 	for i in legs.size():
 		var L: Dictionary = legs[i]; var a: float = L.a
 		var rest: Vector3 = gt * Vector3(sin(a) * float(L.reach), 0.0, cos(a) * float(L.reach) * 0.92)
 		rest.y = Phys.ground_at(rest.x, e.pos.y + 7.0, rest.z, 0.3)
 		if not L.set: L.foot = rest; L.set = true
-		if float(L.t) >= 0.0:
+		if held.has(i): L.foot = held[i]
+		elif float(L.t) >= 0.0:
 			L.t = float(L.t) + dt / STEP_T; var s := minf(1.0, float(L.t))
 			L.foot = (L.from as Vector3).lerp(L.to, s) + Vector3(0, sin(PI * s) * 1.3, 0)
 			if s >= 1.0:
 				L.t = -1.0; L.foot = L.to; stepping -= 1
 				if randf() < 0.35: Snd.play("mite_step", 0.6, L.foot)
-		elif (L.foot as Vector3).distance_to(rest) > STRIDE and stepping < 4 and not grp_busy[1 - _grp(i)] and fold <= 0.0:
+		elif (L.foot as Vector3).distance_to(rest) > STRIDE and stepping < 4 and not grp_busy[1 - _grp(i)]:
 			var ahead := Vector3(rest.x - (L.foot as Vector3).x, 0, rest.z - (L.foot as Vector3).z).normalized() * 0.7
 			var to: Vector3 = rest + ahead; to.y = Phys.ground_at(to.x, e.pos.y + 7.0, to.z, 0.3)
 			L.from = L.foot; L.to = to; L.t = 0.0; stepping += 1; grp_busy[_grp(i)] = true
@@ -256,14 +237,13 @@ func _stand(e: Enemies.Foe, dt: float, fold: float) -> void:
 	k.gy = lerpf(float(k.gy), gy, 1.0 - exp(-dt * 6.0)); e.pos.y = float(k.gy)
 	var tilt := Vector2(clampf(atan2(back - front, 4.0 * MiteArt.REACH * 0.9), -0.22, 0.22), clampf(atan2(left - right, 4.0 * MiteArt.REACH), -0.18, 0.18))
 	k.tilt = (k.tilt as Vector2).lerp(tilt, 1.0 - exp(-dt * 4.0))
-	var body: Node3D = A.body; body.rotation = Vector3((k.tilt as Vector2).x * 0.5, 0, (k.tilt as Vector2).y * 0.5)
-	if k.mode != "spikes" and k.mode != "curl" and k.mode != "uncurl": body.position.y = float(k.body_y)
+	var body: Node3D = A.body; body.rotation = Vector3((k.tilt as Vector2).x * 0.5 - nose, 0, (k.tilt as Vector2).y * 0.5)
+	body.position = Vector3(0, float(k.body_y) + up, 0); k.up = up
 	# the legs: each from its hip to its foot, bent at the knee
 	var inv := gt.affine_inverse(); var bt := gt * body.transform
 	for i in legs.size():
-		var L: Dictionary = legs[i]; var h: Vector3 = bt * MiteArt.hip(float(L.a)); var f: Vector3 = L.foot
-		if fold > 0.0: f = f.lerp(h + (h - bt.origin).normalized() * 1.8 + Vector3(0, 1.6, 0), fold)
-		_ik(L, inv, h, f, (h - bt.origin).normalized())
+		var L: Dictionary = legs[i]; var h: Vector3 = bt * MiteArt.hip(float(L.a))
+		_ik(L, inv, h, L.foot, (h - bt.origin).normalized())
 
 ## the two groups of legs that step in turn (as an insect's: front and back on one side with the middle on the other)
 static func _grp(i: int) -> int: return (i % 2) ^ (1 if i >= 4 else 0)
@@ -285,8 +265,8 @@ func _ik(L: Dictionary, inv: Transform3D, h: Vector3, f: Vector3, out: Vector3) 
 static func _along(d: Vector3, side: Vector3) -> Basis:
 	var z := -d.normalized(); var y := z.cross(side); return Basis(side, y, z)
 
-func _breathe(e: Enemies.Foe, t: float) -> void:
-	var body: Node3D = e.k.art.body; body.position.y = float(e.k.body_y) + sin(t * 1.6) * 0.12
+## its body rising and sinking a little as it stands or walks
+static func _breath(k: Dictionary) -> float: return sin(float(k.spin) * 1.6) * 0.12
 
 ## its eyes' (and the spikes' points') glow
 func _eyes(k: float) -> void: RaceArt.set_glow(MiteArt.robot_mat(), 1, MiteArt.EYE, k)
@@ -331,149 +311,185 @@ func _regrow(e: Enemies.Foe, dt: float) -> void:
 		if float(s.grow) >= 1.0: s.out = true; n.visible = true; n.scale = Vector3.ONE
 		elif float(s.grow) > 0.15: n.visible = true; n.scale = Vector3.ONE * float(s.grow)
 
-# ---- the roll ----
-func _start_curl(e: Enemies.Foe, why: String, curled := false) -> void:
-	var k := e.k; k.why = why; k.t = 0.0
-	if curled: _aim(e); return
-	k.mode = "curl"; Snd.play("mite_curl", 1.0, e.pos + Vector3(0, 4, 0))
+# ---- the stomp (1.42.0, the owner's) ----
+## it stops, beeps its warning and rears up: a front foot lifted high and brought down on the floor, then the other, then both
+## together, each where it stood a little further on; a shock out along the floor from each (Mite._strike)
+func _start_stomp(e: Enemies.Foe) -> void:
+	var k := e.k; k.mode = "stomp"; k.t = 0.0; k.struck = 0; k.slam = {}; k.lift0 = {}
+	var gt := Transform3D(Basis(Vector3.UP, e.yaw), e.pos); var fwd := Vector3(sin(e.yaw), 0, cos(e.yaw)); var legs: Array = k.art.legs
+	for i: int in STOMP_LEGS:
+		var L: Dictionary = legs[i]; var a: float = L.a
+		var p: Vector3 = gt * Vector3(sin(a) * float(L.reach), 0.0, cos(a) * float(L.reach) * 0.92) + fwd * float(STOMP.ahead)
+		p.y = Phys.ground_at(p.x, e.pos.y + 7.0, p.z, 0.3); k.slam[i] = p; k.lift0[i] = L.foot
+	Snd.play("mite_rear", 1.0, e.pos + Vector3(0, 5, 0)); Snd.play("mite_warn", 1.0, e.pos + Vector3(0, 4, 0))
 
-func _show_ball(e: Enemies.Foe, on: bool) -> void:
-	var A: Dictionary = e.k.art
-	(A.ball as Node3D).visible = on; (A.body as Node3D).visible = not on
-	for L in A.legs: (L.up as Node3D).visible = not on; (L.low as Node3D).visible = not on; (L.knee as Node3D).visible = not on
-	_set_form(e, "ball" if on else "robot")
-	if on: (A.ball as Node3D).scale = Vector3.ONE
-	else:
-		for L in A.legs: L.set = false; L.t = -1.0   # (its feet find their places afresh where it stands now)
+func _stomp(e: Enemies.Foe, dt: float) -> void:
+	var k := e.k; var t: float = k.t; var beats: Array = STOMP.hits; var legs: Array = k.art.legs
+	var bt := Transform3D(Basis(Vector3.UP, e.yaw), e.pos) * (k.art.body as Node3D).transform; var held := {}
+	for i: int in STOMP_LEGS:
+		var mine: Array = STOMP_LEGS[i]; var slam: Vector3 = k.slam[i]
+		var top := slam.lerp(bt * MiteArt.hip(float(legs[i].a)), 0.3) + Vector3(0, float(STOMP.up), 0)
+		var from: Vector3 = k.lift0[i] if t < float(beats[mine[0]]) - float(STOMP.fall) else slam   # (lifted from where it stood, brought down where it strikes)
+		held[i] = from.lerp(top, stomp_lift(t, mine))
+	var rear := stomp_rear(t)
+	_stand(e, dt, held, rear * 1.1, rear * 0.22); _eyes(1.6 + 2.6 * clampf(rear, 0.0, 1.3))
+	while int(k.struck) < beats.size() and t >= float(beats[int(k.struck)]): _strike(e, int(k.struck)); k.struck = int(k.struck) + 1
+	if t >= float(beats[-1]) + float(STOMP.rest): _eyes(1.6); k.mode = "walk"; k.cd = rnd(CD[0], CD[1])
 
-## the way it will roll: at you (or, the last time, at the gravity device), on until something stops it; laid on the floor in red
-func _aim(e: Enemies.Foe) -> void:
-	var k := e.k; k.mode = "aim"; k.t = 0.0
-	var tgt: Vector3 = R.player.pos if k.why != "ram" else Vector3(Ship.REACTOR.x, e.pos.y, Ship.REACTOR.z)
-	var d := Vector3(tgt.x - e.pos.x, 0, tgt.z - e.pos.z); d = d.normalized() if d.length() > 0.5 else Vector3(sin(e.yaw), 0, cos(e.yaw))
-	k.dir = d; e.yaw = atan2(d.x, d.z)
-	# where it will stop: walked along the way it will roll
-	var pts := PackedVector3Array(); var c := e.pos; var y := e.pos.y; var stop := c
-	for i in 160:
-		var nx := c + d * 0.75; var ny := Phys.ground_at(nx.x, y + float(ROLL.climb), nx.z, MiteArt.BALL_R * 0.55)
-		if _blocked(Vector3(nx.x, ny + MiteArt.BALL_R, nx.z)) != null: break
-		c = Vector3(nx.x, ny, nx.z); y = ny
-		pts.push_back(c); stop = c
-	pts.push_back(stop); k.path_end = stop
-	_lay_path(e.pos, pts, d)
-	Snd.play("mite_warn", 1.0, e.pos + Vector3(0, 4, 0))
+## how high a front foot is, t s into a stomp (0 down, 1 at the top of its swing), that comes down on the beats `mine`: lifted after
+## the beat before (the first time, from the start), held up a moment, then brought down hard
+static func stomp_lift(t: float, mine: Array) -> float:
+	var beats: Array = STOMP.hits; var fall: float = STOMP.fall
+	for i: int in mine:
+		var s: float = beats[i]; var r0 := 0.0 if i == 0 else float(beats[i - 1]) + 0.2; var r1 := minf(r0 + 0.7, s - fall - 0.05)
+		if t < r0: return 0.0
+		if t < s - fall: return _ease(clampf((t - r0) / maxf(r1 - r0, 0.01), 0.0, 1.0))
+		if t < s: var q := (t - (s - fall)) / fall; return 1.0 - q * q
+	return 0.0
 
-## a box the ball would run into, its middle at c (null: none). It rolls up onto the pit's steps and anything else under ROLL.climb,
-## and through crates (they break)
-func _blocked(c: Vector3):
-	var r := MiteArt.BALL_R
-	for b: Phys.Box in Phys.query_near(c.x - r, c.z - r, c.x + r, c.z + r):
-		if b.step or b.maxy <= c.y - r + float(ROLL.climb) or b.miny >= c.y + r: continue
-		var qx := clampf(c.x, b.minx, b.maxx); var qz := clampf(c.z, b.minz, b.maxz)
-		if Vector2(c.x - qx, c.z - qz).length() >= r * 0.92: continue
-		if b.kind == "wood" and b.ref is Dictionary: continue   # (a crate: it breaks as it is rolled over)
-		return b
-	return null
+## how far it rears up, t s into a stomp (0: as it stands): a little for one foot, high for both; it dips as they come down
+static func stomp_rear(t: float) -> float:
+	var beats: Array = STOMP.hits
+	var r := maxf(stomp_lift(t, STOMP_LEGS[4]), stomp_lift(t, STOMP_LEGS[0])) * (1.3 if t > float(beats[1]) else 0.45)
+	for i in beats.size():
+		var d := t - float(beats[i])
+		if d >= 0.0 and d < 0.4: r -= (0.6 if i == beats.size() - 1 else 0.3) * sin(PI * d / 0.4)
+	return r
 
-func _roll(e: Enemies.Foe, dt: float) -> void:
-	var k := e.k; var A: Dictionary = k.art; var d: Vector3 = k.dir
-	k.speed = minf(float(ROLL.top), float(k.speed) + float(ROLL.accel) * dt)
-	var c0 := e.pos + Vector3(0, MiteArt.BALL_R, 0); var steps := maxi(1, ceili(float(k.speed) * dt / 0.5)); var hit = null
-	for s in steps:
-		var nx: Vector3 = e.pos + d * (float(k.speed) * dt / steps); var ny := Phys.ground_at(nx.x, e.pos.y + float(ROLL.climb), nx.z, MiteArt.BALL_R * 0.55)
-		var c := Vector3(nx.x, ny + MiteArt.BALL_R, nx.z)
-		hit = _blocked(c)
-		if hit != null: break
-		e.pos = Vector3(nx.x, lerpf(e.pos.y, ny, 0.6), nx.z); k.went = float(k.went) + float(k.speed) * dt / steps
-		_crush(e, c)
-	(A.ball as Node3D).rotate(Vector3.UP.cross(d).normalized().rotated(Vector3.UP, -e.yaw), float(k.speed) * dt / MiteArt.BALL_R)
-	var c1 := e.pos + Vector3(0, MiteArt.BALL_R, 0)
-	var P = R.player; var pa: Vector3 = P.pos + Vector3(0, 0.25, 0); var pb: Vector3 = P.pos + Vector3(0, Player.HEIGHT, 0)
-	if Robots.seg_dist(c0, c1, pa, pb) < MiteArt.BALL_R + Player.R - 0.15: R.game.crush(e)
-	if R.fx and randf() < dt * 14.0: R.fx.puff(Vector3(e.pos.x, e.pos.y + 0.3, e.pos.z) - d * 3.0, 1, 0.45, 0.9)
-	P.shake = maxf(P.shake, clampf(0.25 - c1.distance_to(P.pos) * 0.006, 0.0, 0.25))
-	if hit != null or float(k.went) > 160.0: _crash(e, hit)
+## a foot down (or both): a boom, dust, sparks and bits where it came down, the hall shaken, and its shock sent out along the floor
+func _strike(e: Enemies.Foe, i: int) -> void:
+	var k := e.k; var feet: Array = [k.slam[4]] if i == 0 else ([k.slam[0]] if i == 1 else [k.slam[4], k.slam[0]])
+	var c: Vector3 = ((feet[0] as Vector3) + (feet[-1] as Vector3)) / 2.0; c.y = Ship.hall_floor(c.x, c.z); var big := feet.size() > 1
+	rings.push_back({"c": c, "r": 0.0, "prev": 0.0, "dmg": float(STOMP.dmg[i]), "h": float(STOMP.h[i]), "big": big, "hit": false, "rumble": false, "t": 0.0})
+	for f: Vector3 in feet:
+		Snd.play("mite_stomp", 1.0, f)
+		if R.fx: R.fx.puff(f + Vector3(0, 0.3, 0), 5 if big else 3, 0.5, 1.3); R.fx.sparks(f + Vector3(0, 0.2, 0), 14, [1.0, 0.7, 0.35], 6.0); R.fx.chunks(f + Vector3(0, 0.2, 0), 8, 0.2, "metal")
+	if big: Snd.play("mite_quake", 1.0, c)
+	var P = R.player
+	if P != null: P.shake = maxf(P.shake, clampf((1.0 if big else 0.75) - c.distance_to(P.pos) * 0.012, 0.25, 1.0))
+	_draw_rings()
 
-## what is on the ball's path when it comes: the hall's other robots and its own young are crushed too (nobody is paid for them)
-func _crush(e: Enemies.Foe, c: Vector3) -> void:
-	for o in R.en.list.duplicate():
-		if o == e or not o.alive: continue
-		if Vector3(o.pos.x - c.x, (o.pos.y + o.H * 0.5) - c.y, o.pos.z - c.z).length() < MiteArt.BALL_R + o.R:
-			o.no_pay = true; R.en.damage(o, 1e6, o.pos, e.k.dir, false, true)
-	for cr in R.world.crates.duplicate():
-		if not cr.dead and Vector3(cr.x - c.x, cr.y + 0.6 - c.y, cr.z - c.z).length() < MiteArt.BALL_R + 0.8: R.world.damage_crate(cr, 999.0, Vector3(cr.x, cr.y + 0.6, cr.z))
+## the shocks, each frame: running out along the floor till they are past the hall's farthest corner, shaking the hall as they come.
+## One meets you where its front passes if you stand there (or are less than STOMP.hop off the floor): it throws you up and hurts, once
+func _rings(dt: float) -> void:
+	if rings.is_empty(): return
+	var P = R.player; var H: Array = Ship.ROOMS[2]
+	for i in range(rings.size() - 1, -1, -1):
+		var g: Dictionary = rings[i]; var c: Vector3 = g.c
+		g.prev = g.r; g.r = float(g.r) + float(STOMP.speed) * dt; g.t = float(g.t) + dt; var r: float = g.r
+		if r > _ring_far(c) + 1.0: rings.remove_at(i); continue
+		if P != null and not P.zero_g:
+			var to := Vector2(P.pos.x - c.x, P.pos.z - c.z); var d := to.length()
+			P.shake = maxf(P.shake, clampf((0.55 if g.big else 0.35) - absf(d - r) * 0.03, 0.0, 0.55))
+			if not g.rumble and r < d and d - r < 6.0:
+				g.rumble = true; var dn := to / maxf(d, 0.01); Snd.play("mite_quake", 1.0 if g.big else 0.75, Vector3(c.x + dn.x * r, P.pos.y, c.z + dn.y * r))
+			if not g.hit and float(g.prev) - float(STOMP.band) < d + Player.R and r > d - Player.R:
+				var gy := Phys.ground_at(P.pos.x, P.pos.y + 0.5, P.pos.z, Player.R * 0.5)
+				if P.grounded or P.pos.y - gy < float(STOMP.hop):
+					g.hit = true; P.hurt(float(g.dmg), Vector3(c.x, P.pos.y + 0.3, c.z), "body")
+					P.vel.y = maxf(P.vel.y, float(STOMP.toss)); P.grounded = false; P.shake = maxf(P.shake, 0.7)
+		if R.fx and randf() < dt * (18.0 if g.big else 12.0):   # dust thrown up where it runs
+			var a := randf() * TAU; var q := Vector3(c.x + cos(a) * r, 0.0, c.z + sin(a) * r)
+			if q.x > H[0] + 0.5 and q.x < H[2] - 0.5 and q.z > H[1] + 0.5 and q.z < H[3] - 0.5: q.y = Ship.hall_floor(q.x, q.z) + 0.25; R.fx.puff(q, 1, 0.4, 0.9)
+	_draw_rings()
+## how far from c the hall's farthest corner is
+static func _ring_far(c: Vector3) -> float:
+	var H: Array = Ship.ROOMS[2]; return Vector2(maxf(c.x - H[0], H[2] - c.x), maxf(c.z - H[1], H[3] - c.z)).length()
 
-## it runs into something: a crash that shakes the hall, a dent in the wall it hit (for good), and it lies dazed a moment. The last
-## roll's crash is into the gravity device: it blows up
-func _crash(e: Enemies.Foe, b) -> void:
-	var k := e.k; var d: Vector3 = k.dir; var c := e.pos + Vector3(0, MiteArt.BALL_R, 0); var at := c + d * MiteArt.BALL_R; var n := -d
-	if b != null:
-		if c.x < b.minx: n = Vector3(-1, 0, 0); at.x = b.minx
-		elif c.x > b.maxx: n = Vector3(1, 0, 0); at.x = b.maxx
-		elif c.z < b.minz: n = Vector3(0, 0, -1); at.z = b.minz
-		elif c.z > b.maxz: n = Vector3(0, 0, 1); at.z = b.maxz
-		at.y = clampf(c.y, b.miny + 0.5, b.maxy - 0.5)
-	_hide_path(); Snd.play("mite_crash", 1.0, at)
-	var P = R.player; P.shake = maxf(P.shake, clampf(1.1 - at.distance_to(P.pos) * 0.015, 0.25, 1.1))
-	if R.fx: R.fx.explode(at, false, [0.9, 0.75, 0.55]); R.fx.chunks(at, 22, 0.32, "metal"); R.fx.sparks(at, 30, [1.0, 0.7, 0.35], 8.0); R.fx.puff(at, 6, 0.4, 1.4)
-	e.pos -= d * 1.2
-	if k.why == "ram": k.mode = "blowup"; k.t = 0.0; k.boom_n = 0; Snd.play("mite_overload", 1.0, c); return
-	if R.world.ship != null and b != null and not b.door and b != R.world.ship.core_col: R.world.ship.dent(at, n, 2.3)   # (a door slides away and the device's column is light: neither keeps a dent)
-	k.mode = "daze"; k.t = 0.0; Snd.play("mite_daze", 1.0, c)
+## the shocks drawn, all in one mesh made again each frame: each a wall of light standing on the floor along its front (leaning out,
+## fading upwards, flickering), and a glow on the floor behind it; cut off at the hall's walls
+func _draw_rings() -> void:
+	if rings.is_empty():
+		if _ring_mi != null and is_instance_valid(_ring_mi): _ring_mi.visible = false
+		return
+	if _ring_mi == null or not is_instance_valid(_ring_mi):
+		_ring_mi = MeshInstance3D.new(); _ring_mi.name = "MiteShocks"; _ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; R.en.add_child(_ring_mi)
+		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; m.disable_fog = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_ring_mi.material_override = Gfx.see_through(m)
+	var H: Array = Ship.ROOMS[2]; var ns: Array[int] = []; var tot := 0
+	for g: Dictionary in rings: var n := clampi(int(float(g.r) * 1.4) + 24, 24, 112); ns.push_back(n); tot += n + 1
+	var vs := PackedVector3Array(); vs.resize(tot * 4); var cs := PackedColorArray(); cs.resize(tot * 4); var ix := PackedInt32Array(); ix.resize(tot * 18)
+	var vi := 0; var ii := 0
+	for gi in rings.size():
+		var g: Dictionary = rings[gi]; var c: Vector3 = g.c; var r: float = g.r; var h: float = g.h; var n: int = ns[gi]; var big: bool = g.big
+		var a0 := (1.0 if big else 0.8) * clampf((_ring_far(c) - r) / 8.0, 0.0, 1.0) * minf(1.0, 0.4 + float(g.t) * 6.0)
+		var col := Color(1.0, 0.45, 0.22) if big else Color(1.0, 0.62, 0.3); var rb := maxf(0.0, r - RING_BAND); var tt := float(g.t) * 23.0
+		var was_in := false
+		for j in n + 1:
+			var th := TAU * float(j) / n; var dx := cos(th); var dz := sin(th); var px := c.x + dx * r; var pz := c.z + dz * r
+			var inside: bool = px > H[0] + 0.2 and px < H[2] - 0.2 and pz > H[1] + 0.2 and pz < H[3] - 0.2
+			var y := (Ship.hall_floor(px, pz) if inside else c.y) + 0.05; var a := a0 * (0.78 + 0.22 * sin(th * 11.0 + tt))
+			vs[vi] = Vector3(c.x + dx * rb, y, c.z + dz * rb); cs[vi] = Color(col, 0.0)
+			vs[vi + 1] = Vector3(px, y, pz); cs[vi + 1] = Color(col, a)
+			vs[vi + 2] = Vector3(px + dx * 0.08, y + h * 0.32, pz + dz * 0.08); cs[vi + 2] = Color(col, a * 0.7)
+			vs[vi + 3] = Vector3(px + dx * 0.25, y + h, pz + dz * 0.25); cs[vi + 3] = Color(col, 0.0)
+			if j > 0 and inside and was_in:
+				for o: int in RING_QUADS: ix[ii] = vi - 4 + o; ii += 1
+			was_in = inside; vi += 4
+	ix.resize(ii)
+	var am := ArrayMesh.new()
+	if ii > 0:
+		var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_COLOR] = cs; arr[Mesh.ARRAY_INDEX] = ix
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_ring_mi.mesh = am; _ring_mi.visible = ii > 0
 
-# ---- the red path on the floor ----
-func _lay_path(from: Vector3, pts: PackedVector3Array, d: Vector3) -> void:
-	if path_mi == null or not is_instance_valid(path_mi):
-		path_mi = MeshInstance3D.new(); path_mi.name = "MitePath"; path_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; R.en.add_child(path_mi)
-		_path_mat = StandardMaterial3D.new(); _path_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _path_mat.albedo_texture = path_tex(); _path_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_path_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; _path_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; _path_mat.disable_fog = true; _path_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		path_mi.material_override = Gfx.see_through(_path_mat)
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var side := Vector3(-d.z, 0, d.x) * MiteArt.BALL_R * 0.95; var v := 0.0; var prev := from
-	var all := PackedVector3Array([from]); all.append_array(pts)
-	for i in all.size() - 1:
-		var a := all[i]; var b2 := all[i + 1]; var va := v; v += a.distance_to(b2) / 3.0
-		var ya := maxf(Phys.ground_at(a.x, a.y + 0.5, a.z, 0.3), Phys.ground_at(b2.x, b2.y + 0.5, b2.z, 0.3)) + 0.05; var yb := ya   # (level, over the higher of its two ends: a step's riser never hides it)
-		var q := [Vector3(a.x, ya, a.z) - side, Vector3(a.x, ya, a.z) + side, Vector3(b2.x, yb, b2.z) + side, Vector3(b2.x, yb, b2.z) - side]; var uv := [Vector2(0, va), Vector2(1, va), Vector2(1, v), Vector2(0, v)]
-		for t in [[0, 1, 2], [0, 2, 3]]:
-			for j: int in t: st.set_uv(uv[j]); st.add_vertex(q[j])
-		prev = b2
-	path_mi.mesh = st.commit(); path_mi.visible = true; _pulse_path(0.0)
-func _pulse_path(t: float) -> void:
-	if _path_mat != null: Gfx.set_alpha(path_mi.material_override, 0.55 + 0.4 * absf(sin(t * 9.0)))
-func _hide_path() -> void:
-	if path_mi != null and is_instance_valid(path_mi): path_mi.visible = false
-## the path's picture: red, brighter at its edges, chevrons pointing along it
-static var _path_tex: ImageTexture = null
-static func path_tex() -> ImageTexture:
-	if _path_tex == null:
-		var w := 64; var h := 64; var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-		for y in h:
-			for x in w:
-				var u := (x + 0.5) / w; var v := (y + 0.5) / h; var edge := maxf(0.0, 1.0 - minf(u, 1.0 - u) / 0.08)
-				var chev := absf(fposmod(v * 2.0 + absf(u - 0.5) * 1.4, 1.0) - 0.5) < 0.12
-				var a := 0.28 + 0.6 * edge + (0.45 if chev else 0.0)
-				img.set_pixel(x, y, Color(1.0, 0.16, 0.08, clampf(a, 0.0, 1.0)))
-		img.generate_mipmaps(); _path_tex = ImageTexture.create_from_image(img)
-	return _path_tex
+# ---- 30%: it smashes the gravity device, and blows up with it ----
+## nothing more gets through: it falters (its eyes flickering, sparks off it), turns on the gravity device, rears up high with both
+## front feet up and brings them down on the device's dais either side of its column
+func _start_smash(e: Enemies.Foe) -> void:
+	var k := e.k; k.mode = "smash"; k.t = 0.0; k.lift0 = {}; k.slam = {}; k.held = {}
+	Snd.play("mite_falter", 1.0, e.pos + Vector3(0, 5, 0)); _eyes(1.6)
 
-# ---- 30%: it blows up against the gravity device ----
+func _smash(e: Enemies.Foe, dt: float) -> void:
+	var k := e.k; var t: float = k.t; var legs: Array = k.art.legs; var C := Vector3(Ship.REACTOR.x, Ship.REACTOR.base, Ship.REACTOR.z)
+	_eyes(1.6 + 3.0 * absf(sin(t * 17.0)) * (1.0 - minf(1.0, t / float(SMASH.hit))) + 2.5 * minf(1.0, t / float(SMASH.hit)))
+	if R.fx and randf() < dt * 10.0: R.fx.sparks(e.pos + Vector3(rnd(-3, 3), float(k.body_y) + rnd(-1, 2), rnd(-3, 3)), 5, [1.0, 0.7, 0.3], 4.0)
+	if t < float(SMASH.turn):   # it sags a moment, and turns on the device
+		R._turn(e, atan2(C.x - e.pos.x, C.z - e.pos.z), 2.4, dt); _stand(e, dt, {}, -0.3 * sin(PI * t / float(SMASH.turn))); return
+	if k.slam.is_empty():   # where its feet will come down: on the dais, either side of the column
+		var bas := Basis(Vector3.UP, e.yaw); var fwd := bas.z
+		for i: int in STOMP_LEGS:
+			var sx := signf(sin(float(legs[i].a))); k.slam[i] = C + bas.x * sx * float(SMASH.side) - fwd * 0.6; k.lift0[i] = legs[i].foot
+		Snd.play("mite_rear", 1.0, e.pos + Vector3(0, 5, 0))
+	var bt := Transform3D(Basis(Vector3.UP, e.yaw), e.pos) * (k.art.body as Node3D).transform; var held := {}
+	var fall: float = STOMP.fall; var hit: float = SMASH.hit
+	var lift := _ease(clampf((t - float(SMASH.turn)) / (float(SMASH.lift) - float(SMASH.turn)), 0.0, 1.0)) if t < hit - fall else 1.0 - pow((t - (hit - fall)) / fall, 2.0)
+	for i: int in STOMP_LEGS:
+		var slam: Vector3 = k.slam[i]; var top := slam.lerp(bt * MiteArt.hip(float(legs[i].a)), 0.3) + Vector3(0, float(SMASH.up), 0)
+		held[i] = (k.lift0[i] if t < hit - fall else slam).lerp(top, clampf(lift, 0.0, 1.0))
+	_stand(e, dt, held, 1.6 * clampf(lift, 0.0, 1.0), 0.32 * clampf(lift, 0.0, 1.0))
+	if t >= hit:   # down on it: the device takes the blow, and it is the end of both
+		k.held = k.slam.duplicate(); var at := C + Vector3(0, 0.6, 0)
+		Snd.play("mite_crash", 1.0, at); Snd.play("mite_stomp", 1.0, at); Snd.play("mite_overload", 1.0, at)
+		var P = R.player; P.shake = maxf(P.shake, clampf(1.2 - at.distance_to(P.pos) * 0.012, 0.35, 1.2))
+		if R.fx:
+			R.fx.explode(at, false, [0.9, 0.75, 0.55]); R.fx.sparks(at + Vector3(0, 2.0, 0), 40, [0.6, 0.9, 1.0], 9.0); R.fx.chunks(at, 22, 0.32, "metal")
+			for f: Vector3 in k.slam.values(): R.fx.puff(f + Vector3(0, 0.3, 0), 5, 0.5, 1.4); R.fx.sparks(f, 16, [1.0, 0.7, 0.35], 7.0)
+		k.mode = "blowup"; k.t = 0.0; k.boom_n = 0
+
+## the device and the robot going up together: blasts over both, the gravity gone (0.5 s), then the robot bursts (1.25 s) and its
+## saucer comes up out of the wreck
 func _blowup(e: Enemies.Foe, dt: float) -> void:
-	var k := e.k; var A: Dictionary = k.art; var t: float = k.t; var c := e.pos + Vector3(0, MiteArt.BALL_R, 0)
-	if str(k.form) == "ball":
-		(A.ball as Node3D).position = Vector3(rnd(-0.15, 0.15), MiteArt.BALL_R + rnd(-0.1, 0.1), rnd(-0.15, 0.15))
-		while int(k.boom_n) < 10 and t >= int(k.boom_n) * 0.12:
-			k.boom_n = int(k.boom_n) + 1; var p := c + Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalized() * MiteArt.BALL_R
-			if R.fx: R.fx.explode(p, false); R.fx.sparks(p, 8, [1.0, 0.6, 0.3], 6.0)
-			Snd.play("boom_small", 0.8, p)
-		if t >= 0.5 and R.world.ship != null and not R.world.ship.gravity_broken: R.world.ship.break_gravity(); R.player.vel.y = maxf(R.player.vel.y, 1.1)
-		if t >= 1.25:   # the robot bursts: its pieces float off; its young and the hall's robots break down as the gravity goes
-			if R.fx: R.fx.explode(c, true); R.fx.explode(c + Vector3(2, 1, 0), true); R.fx.explode(c + Vector3(-2, -1, 1), true); R.fx.chunks(c, 30, 0.45, "metal")
-			Snd.play("boom", 1.0, c); R.player.shake = maxf(R.player.shake, 0.9)
-			_wreck_robot(e, c); _wreck_hall(e)
-			var S := MiteArt.saucer(e.g); k.art2 = S; MiteArt.face(S.mite, "angry")
-			(A.ball as Node3D).visible = false; _set_form(e, "saucer"); e.pos = c + Vector3(0, 1.0, 0); k.v = Vector3(0, 2.5, 0); k.mode = "rise"; k.t = 0.0; k.p2_due = false
-			R.game.say_banner("응애 · 2페이즈", "비행접시를 탄 응애가 날아오릅니다 · 무중력에서 싸웁니다 · " + Player.zg_hint(), 3.4)
-			Snd.play("mite_saucer", 1.0, e.pos)
+	var k := e.k; var A: Dictionary = k.art; var t: float = k.t; var body: Node3D = A.body
+	var c := e.pos + Vector3(0, float(k.body_y) + 0.4, 0); var dev := Vector3(Ship.REACTOR.x, Ship.REACTOR.base + 1.5, Ship.REACTOR.z)
+	_stand(e, dt, k.get("held", {}), -0.45 + rnd(-0.1, 0.1), -0.12); body.position.x = rnd(-0.15, 0.15); body.position.z = rnd(-0.15, 0.15)
+	_eyes(1.6 + 4.0 * absf(sin(t * 31.0)))
+	while int(k.boom_n) < 10 and t >= int(k.boom_n) * 0.12:
+		k.boom_n = int(k.boom_n) + 1; var on_it := int(k.boom_n) % 2 == 0
+		var p := (dev if on_it else c) + Vector3(rnd(-1, 1), rnd(-0.6, 1), rnd(-1, 1)).normalized() * (2.0 if on_it else 4.0)
+		if R.fx: R.fx.explode(p, false); R.fx.sparks(p, 8, [1.0, 0.6, 0.3], 6.0)
+		Snd.play("boom_small", 0.8, p)
+	if t >= 0.5 and R.world.ship != null and not R.world.ship.gravity_broken:
+		R.world.ship.break_gravity(); R.player.vel.y = maxf(R.player.vel.y, 1.1); rings.clear(); _draw_rings()   # (no floor to shake any more)
+	if t >= 1.25:   # the robot bursts: its pieces float off; its young and the hall's robots break down as the gravity goes
+		if R.fx: R.fx.explode(c, true); R.fx.explode(c + Vector3(2, 1, 0), true); R.fx.explode(c + Vector3(-2, -1, 1), true); R.fx.chunks(c, 30, 0.45, "metal")
+		Snd.play("boom", 1.0, c); R.player.shake = maxf(R.player.shake, 0.9)
+		_wreck_robot(e, c); _wreck_hall(e)
+		var S := MiteArt.saucer(e.g); k.art2 = S; MiteArt.face(S.mite, "angry")
+		_set_form(e, "saucer"); e.pos = c + Vector3(0, 1.0, 0); k.v = Vector3(0, 2.5, 0); k.mode = "rise"; k.t = 0.0; k.p2_due = false
+		R.game.say_banner("응애 · 2페이즈", "비행접시를 탄 응애가 날아오릅니다 · 무중력에서 싸웁니다 · " + Player.zg_hint(), 3.4)
+		Snd.play("mite_saucer", 1.0, e.pos)
 
 ## the robot in pieces, floating out from where it burst: its shell's plates, its legs, its spikes
 func _wreck_robot(e: Enemies.Foe, c: Vector3) -> void:
@@ -487,7 +503,7 @@ func _wreck_robot(e: Enemies.Foe, c: Vector3) -> void:
 		add.call((L.low as MeshInstance3D).mesh, c + Vector3(rnd(-3, 3), rnd(-2, 2), rnd(-3, 3)))
 	for s in A.spikes: add.call((s.n as MeshInstance3D).mesh, c + Vector3(rnd(-4, 4), rnd(-3, 3), rnd(-4, 4)))
 	for i in 6: add.call(_plate_mesh(), c + Vector3(rnd(-3, 3), rnd(-2, 3), rnd(-3, 3)))
-	for n in [A.body, A.ball]: (n as Node3D).visible = false
+	(A.body as Node3D).visible = false
 	for L in A.legs: (L.up as Node3D).visible = false; (L.low as Node3D).visible = false; (L.knee as Node3D).visible = false
 
 static var _plate: ArrayMesh = null
@@ -755,6 +771,7 @@ func tick(dt: float) -> void:
 		if float(t.life) <= 0.0 or Phys.collide_at(p2.x, p2.y - 0.15, p2.z, 0.15, 0.3) != null or p2.y < Phys.floor_y(p2.x, p2.z):
 			if R.fx and float(t.life) > 0.0: R.fx.sparks(p2, 3, [t.c.r, t.c.g, t.c.b], 2.0)
 			stars.remove_at(i)
+	_rings(dt)
 	_floaters(dt)
 	_draw_spikes(); _draw_stars()
 	# after the answer: the hatch shut behind it, the gravity back, and the stage won

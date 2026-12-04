@@ -1,8 +1,7 @@
 class_name MiteArt
 extends RefCounted
 ## 응애, 4-3's boss (1.39.0), drawn after the owner's three pictures: its giant robot (a dome of rusted bronze bristling with
-## spikes, two clusters of three red eyes, fangs, eight thick armoured legs, cables hanging under it), curled up into a spiked ball
-## to roll; the saucer it flies once the robot is gone (white over a yellow band over violet, a glass dome with the mite at its
+## spikes, two clusters of three red eyes, fangs, eight thick armoured legs, cables hanging under it); the saucer it flies once the robot is gone (white over a yellow band over violet, a glass dome with the mite at its
 ## wheel, short wings with cones, round lit portholes, jets behind); the mite itself (a fluffy brown body, big glossy eyes, pink
 ## cheeks, a wide smile, small dark arms and legs) with its faces; its robot young; the spikes it shoots, and its star bullets.
 ## Shapes are ArtKit's in RaceArt's art material (worn bronze, hammered iron, cloth for its fur), each made once and kept.
@@ -13,7 +12,6 @@ const SHELL_R := 5.25                       # the shell's half-width (its half-l
 const SHELL_Z := 0.82
 const L1 := 5.4                             # a leg's upper part (hip to knee) ...
 const L2 := 6.4                             # ... and its lower part (knee to the claw's point)
-const BALL_R := 4.6                         # curled up to roll
 const REACH := 9.4                          # how far out from its middle its feet stand
 ## its eight legs: the hip's angle from straight ahead (+ to its right), and how far out (x REACH) the foot stands
 const LEGS := [[0.5, 0.92], [1.08, 1.0], [1.68, 1.0], [2.3, 0.94], [-0.5, 0.92], [-1.08, 1.0], [-1.68, 1.0], [-2.3, 0.94]]
@@ -155,24 +153,7 @@ static func _knee(k: ArtKit) -> void:
 	k.paint(IRON, 0.7, 0.45, ArtKit.IRON); k.ball(Vector3.ZERO, Vector3.ONE * 0.7, 14, 8)
 	k.paint(BRONZE, 0.7, 0.5, ArtKit.WORN); k.dome(Vector3.ZERO, Vector3.UP, 0.78, 0.5, 10)
 
-## curled up to roll: a ball of bronze plates bristling with spikes, the six red eyes peering out of a slit (glow group 1)
-static func _ball(k: ArtKit) -> void:
-	k.paint(BRONZE, 0.7, 0.52, ArtKit.WORN); k.ball(Vector3.ZERO, Vector3.ONE * BALL_R, 30, 18)
-	k.paint(DARK, 0.75, 0.45, ArtKit.WORN)
-	for r in [Vector3.ZERO, Vector3(PI / 2, 0, 0), Vector3(0, 0, PI / 2)]: k.at(Vector3.ZERO, r); k.torus(BALL_R + 0.02, 0.2, 40, 7); k.pop()
-	var n := 30
-	for i in n:   # spikes all over (a Fibonacci spread)
-		var y := 1.0 - 2.0 * (float(i) + 0.5) / n; var rr := sqrt(1.0 - y * y); var a := float(i) * 2.39996
-		var d := Vector3(cos(a) * rr, y, sin(a) * rr)
-		if d.z > 0.75 and absf(d.y) < 0.4: continue   # (the eyes' side)
-		k.toward(d * (BALL_R - 0.1), d, Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT); k.at(Vector3.ZERO, Vector3(-PI / 2, 0, 0))
-		k.paint(IRON, 0.75, 0.42, ArtKit.IRON); k.lathe(PackedVector2Array([Vector2(0.5, 0.0), Vector2(0.36, 0.6), Vector2(0.16, 1.3), Vector2(0.0, 1.75)]), 10)
-		k.pop(); k.pop()
-	k.paint(Color("0d0b0a"), 0.3, 0.6); k.rbox(Vector3(3.2, 0.9, 0.5), Vector3(0, 0, BALL_R - 0.1), 0.3)
-	for sx: float in [-1.0, 1.0]:
-		for e in [[0.55, 0.12], [1.0, -0.12], [0.78, -0.18]]: k.paint(EYE, 0.1, 0.25, ArtKit.PLAIN, 1, 1.0); k.ball(Vector3(sx * e[0], e[1], BALL_R + 0.05), Vector3.ONE * 0.24, 10, 6)
-
-## the robot: {g: the body's node (BODY_Y up, tilted), legs: [{up, low, knee}], spikes: [{n, a, u}], ball}
+## the robot: {g: the body's node (BODY_Y up, tilted), legs: [{up, low, knee}], spikes: [{n, a, u}]}
 static func robot(parent: Node3D) -> Dictionary:
 	var m := robot_mat(); var R := {}
 	var body := Node3D.new(); body.name = "MiteBody"; body.position.y = BODY_Y; parent.add_child(body); R.body = body
@@ -186,7 +167,6 @@ static func robot(parent: Node3D) -> Dictionary:
 	for L in LEGS:
 		var up := _piece(parent, "upper", _upper, m); var low := _piece(parent, "lower", _lower, m); var kn := _piece(parent, "knee", _knee, m)
 		R.legs.push_back({"up": up, "low": low, "knee": kn, "a": float(L[0]), "reach": float(L[1]) * REACH, "foot": Vector3.ZERO, "from": Vector3.ZERO, "to": Vector3.ZERO, "t": -1.0, "set": false})
-	var ball := _piece(parent, "ball", _ball, m); ball.visible = false; ball.position.y = BALL_R; R.ball = ball
 	return R
 
 ## a basis whose +y is along n

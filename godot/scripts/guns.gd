@@ -44,6 +44,7 @@ var _auto_reload_t := -1.0
 var _auto_reload_for = null
 var toy := false           # stage 5: the guns are toys (their own sounds and effects)
 var since_shot := 9.0
+var shot_by := ""   # the gun whose shot since_shot counts from (a toy shows its own cycle after its own shot only)
 var _reload_f := 0.0
 var auto_reload := true   # an emptied gun reloads by itself a quarter of a second later
 var lock_to := ""         # stage 5's battery in your arms: only this gun (the dart pistol) and the jab
@@ -69,7 +70,7 @@ func reset(layout: Array) -> void:
 		wstate[id].heat = 0.0; wstate[id].hot = false; wstate[id].smoke_t = 0.0; wstate[id].cool_t = 0.0
 	since_shot = 9.0; _reload_f = 0.0; shots = 0; hits = 0   # the result sheet's accuracy is this stage's alone, as the browser game's
 	cooldown = 0.0; reload_t = 0.0; switch_t = 0.0; pending = null; ads = 0.0; ads_held = false; bloom = 0.0; kick_z = 0.0; kick_rot = 0.0; flash_t = 0.0
-	trigger = false; trigger_edge = false; melee_on = false; melee_t = 0.0; melee_cd = 0.0; _melee_target = null; _pump_t = -1.0; _auto_reload_t = -1.0
+	trigger = false; trigger_edge = false; melee_on = false; melee_t = 0.0; melee_cd = 0.0; _melee_target = null; _pump_t = -1.0; _auto_reload_t = -1.0; shot_by = ""
 	_cs_phase = ""; _cs = null
 	loadout = layout.duplicate(); slots = loadout.filter(func(x): return x != null); none = slots.is_empty(); lock_to = ""
 	cur = slots[0] if not none else "pistol"; _heat_cur = cur
@@ -249,7 +250,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 		if s.reserve > 0: start_reload()
 		else: _say(hint, ["탄약 없음 · 상점에서 채우거나 다른 총으로", 2.0])
 		return
-	s.mag -= 1; cooldown = W.rate; shots += 1; since_shot = 0.0; var hit_snd := false
+	s.mag -= 1; cooldown = W.rate; shots += 1; since_shot = 0.0; shot_by = cur; var hit_snd := false
 	if W.get("heat", false): _heat_shot(W, s)
 	enemies.noise(cam.global_position, 42.0 * float(W.get("noise", 1.0)))   # a suppressor carries less far
 	var spr := current_spread() if exact == null else 0.0; var muz := muzzle()
@@ -380,6 +381,9 @@ func update(dt: float) -> void:
 	if _pump_t > 0.0:
 		_pump_t -= dt
 		if _pump_t <= 0.0: Snd.play(("toy_stretch" if cur == "sniper" else "toy_pump") if toy else "pump")
+	if toy and shot_by == cur and reload_t <= 0.0 and st().mag > 0:   # (a toy made ready again after its shot, step by step: the slingshot's next ball up into its pouch, drawn back)
+		for cs in Toys.SHOT_SND.get(cur, []):
+			if since_shot - dt <= cs[0] and since_shot > cs[0]: Snd.play(cs[1])
 	if _auto_reload_t > 0.0:
 		_auto_reload_t -= dt
 		if _auto_reload_t <= 0.0 and _auto_reload_for == cur and st().mag == 0: start_reload()
@@ -399,9 +403,9 @@ func update(dt: float) -> void:
 	if reload_t > 0.0:
 		reload_t -= dt
 		if toy:   # each step of a toy's reload has its own sound
-			var f: float = 1.0 - reload_t / float(W.reload)
+			var f: float = 1.0 - reload_t / float(W.reload); var was_empty: bool = st().mag <= 0   # (until it is done, the count is what it had)
 			for st in Toys.RELOAD_SND.get(cur, []):
-				if _reload_f <= st[0] and f > st[0]: Snd.play(st[1])
+				if _reload_f <= st[0] and f > st[0] and (st.size() < 3 or was_empty): Snd.play(st[1])   # (the slingshot's ball pops up into its pouch only if it had none)
 			_reload_f = f
 		elif not reload_half and reload_t < W.reload * 0.45: reload_half = true; Snd.play("reload1")
 		if reload_t <= 0.0: reload_t = 0.0; _finish_reload()
