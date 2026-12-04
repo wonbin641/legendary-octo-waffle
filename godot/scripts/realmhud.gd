@@ -22,11 +22,13 @@ func draw(hud: Hud, ci, s: Vector2, c: Vector2, touch: bool) -> void:
 	_hits(ci, c, rm)
 	_top(ci, s, c, rm)
 	h._feed(ci, s, touch, h.m.f_body, h.m.f_mono)
-	_vitals(ci, s, touch, rm, f)
+	var card := recap_on(rm, f)   # (the siege, down: the card of how you fell takes the place of what only the living use)
+	if not card: _vitals(ci, s, touch, rm, f)
 	_weapon(ci, s, touch, rm, f)
-	if RaidLoot.wearing("frame_obsidian"): _frame(ci, s, touch)   # (the tower conqueror's frame round both)
-	if not touch: _chips(ci, s, c, rm, f)
-	_prompt(ci, s, c, touch, rm, f)
+	if RaidLoot.wearing("frame_obsidian") and not card: _frame(ci, s, touch)   # (the tower conqueror's frame round both)
+	if not touch and not card: _chips(ci, s, c, rm, f)
+	if card: _recap(ci, s, c, rm, f)   # (how you fell, while you wait)
+	else: _prompt(ci, s, c, touch, rm, f)
 
 # ---------------- over the view ----------------
 func _veils(ci, s: Vector2, c: Vector2, rm: Realm, f: Realm.Fighter) -> void:
@@ -370,6 +372,63 @@ func _swap(ci, s: Vector2, c: Vector2, _rm: Realm, H: Dictionary, x0: float, y0:
 		h._panel(ci, Rect2(rx, y0, 64, 40)); h._t(ci, fm, "교대", rx + 32, y0 + 3, 10, Hud.STEEL, "center", false)
 		h._t(ci, fb, "Tab", rx + 32, y0 + 16, 14, Hud.INK, "center", false)
 		h._t(ci, fm, Store.fmt_time(float(H.clock)), rx + 32, y0 + 44, 11, Hud.STEEL, "center", false)
+
+# ---------------- how you fell (the siege, 1.43.2) ----------------
+## whether the card of how you fell is up: you are down in a match that shows it (the siege) and it has something to say
+func recap_on(rm: Realm, f: Realm.Fighter) -> bool: return f != null and not f.alive and rm.mode.recap() and not f.recap.is_empty()
+
+## the card of how you fell, under the middle of the view while you wait (the owner's: which of them, with what, for how
+## much): who struck you down, in his people's colour (a foe red), and with what, the blow's worth big beside it (a burn's
+## or a field's: its whole run; a slaying's: what you had left); then what struck you in the last ten seconds, a row for each
+## striker and each weapon of his, the most first (two on a small screen), and all of it together; the seconds till you are
+## back at its foot
+func _recap(ci, s: Vector2, c: Vector2, rm: Realm, f: Realm.Fighter) -> void:
+	var R: Dictionary = f.recap; var fm: Font = h.m.f_mono; var fb: Font = h.m.f_bold; var ft: Font = h.m.f_title; var fy: Font = h.m.f_body
+	var small := s.y < 560.0; var rows: Array = R.get("rows", []); var nr := mini(rows.size(), 2 if small else 4)
+	var w := minf(440.0, s.x - 32.0); var pad := 10.0 if small else 14.0; var rh := 17.0 if small else 21.0; var big := 20 if small else 24
+	var who := str(R.get("by", "")); var tags: Array = []
+	if bool(R.get("head", false)): tags.push_back("머리 명중")
+	if bool(R.get("slay", false)): tags.push_back("즉사 · 남은 체력")
+	if bool(R.get("dot", false)): tags.push_back("지속 피해 · 누적")
+	var hgt := pad + 16.0 + (22.0 if who != "" else 0.0) + big + 10.0 + (15.0 if not tags.is_empty() else 0.0) + 10.0 + 16.0 + rh * nr + 8.0 + 16.0 + pad
+	var bf := int(clampf(s.x * 0.09, 40, 92))   # (under the banner's two lines, as Hud draws them)
+	var top := maxf(c.y + 4.0, s.y * 0.24 + bf * 1.15 + 30.0); top = maxf(8.0, minf(top, s.y - 8.0 - hgt))
+	var x0 := c.x - w / 2.0; var xl := x0 + pad + 4.0; var xr := x0 + w - pad
+	h._panel(ci, Rect2(x0, top, w, hgt), Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.94)); ci.draw_rect(Rect2(x0, top, 3, hgt), RED)   # (near opaque: a hint or a mark passing behind stays behind)
+	var y := top + pad
+	h._t(ci, fm, "사망 요약", xl, y, 11, Hud.STEEL, "left", false); h._t(ci, fm, "마지막 %d초" % int(Realm.RECAP_T), xr, y, 11, Hud.STEEL, "right", false)
+	y += 16.0
+	if who != "":
+		var x := xl
+		if INITIAL.has(str(R.get("race", ""))): _chip(ci, fb, str(R.race), x, y + 1.0, 18.0); x += 24.0
+		h._t(ci, fb, who, x, y, 16, _who_col(R), "left", false)
+		y += 22.0
+	var worth := "%d" % roundi(float(R.get("dmg", 0.0))); var uw: float = h._w(fm, " 피해", 12); var dw: float = h._w(ft, worth, big + 4)
+	h._t(ci, ft, _fit(ft, str(R.get("what", "")), big, xr - uw - dw - 14.0 - xl), xl, y, big, Hud.INK, "left", false)
+	h._t(ci, ft, worth, xr - uw, y - 2.0, big + 4, Hud.ALARM, "right", false); h._t(ci, fm, " 피해", xr, y + big - 12.0, 12, Hud.STEEL, "right", false)
+	y += big + 10.0
+	if not tags.is_empty(): h._t(ci, fm, " · ".join(tags), xl, y, 11, Hud.SODIUM, "left", false); y += 15.0
+	ci.draw_rect(Rect2(xl, y + 3.0, xr - xl, 1.0), Hud.LINE); y += 10.0
+	h._t(ci, fm, "받은 피해", xl, y, 11, Hud.STEEL, "left", false); h._t(ci, fm, "합계 %d" % roundi(float(R.get("total", 0.0))), xr, y, 11, Hud.INK, "right", false)
+	y += 16.0
+	for i in nr:
+		var q: Dictionary = rows[i]; var x := xl
+		if INITIAL.has(str(q.race)): _chip(ci, fb, str(q.race), x, y + 1.0, rh - 5.0); x += rh
+		if str(q.by) != "": x += h._t(ci, fb, str(q.by), x, y, 12, _who_col(q), "left", false) + 8.0
+		var what := str(q.what) + ("" if bool(q.dot) or int(q.n) <= 1 else " ×%d" % int(q.n)) + (" · 머리 %d" % int(q.head) if int(q.head) > 0 else "")
+		h._t(ci, fy, _fit(fy, what, 12, xr - 52.0 - x), x, y, 12, Hud.INK, "left", false)
+		h._t(ci, fm, "%d" % roundi(float(q.d)), xr, y, 13, Hud.INK, "right", false)
+		y += rh
+	h._t(ci, fm, rm.mode.down_line(f), c.x, y + 8.0, 12, Hud.SODIUM, "center", false)
+
+## a people's mark: a square in its colour with its initial
+func _chip(ci, fb: Font, race: String, x: float, y: float, sz: float) -> void:
+	ci.draw_rect(Rect2(x, y, sz, sz), Color(str(Races.R[race].col))); h._t(ci, fb, str(INITIAL[race]), x + sz / 2.0, y + sz * 0.5 - 8.0, 11, Hud.NIGHT, "center", false)
+
+## a striker's colour on the card: a foe red, one of yours blue, you or nobody grey
+func _who_col(q: Dictionary) -> Color:
+	if str(q.get("by", "")) == "자신" or str(q.get("race", "")) == "": return Hud.STEEL
+	return RED if bool(q.get("foe", true)) else BLUE
 
 ## a line under the crosshair: what the match wants of you now
 func prompt(rm: Realm, f: Realm.Fighter, touch: bool) -> String:

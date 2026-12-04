@@ -74,6 +74,31 @@ const ULT := {
 const ASSIST_T := 8.0      # ours: whoever hurt him within this long of his fall has a part in it
 const DUCK := {"db": -6.0, "t": 1.5}
 
+# ---------------- what struck someone (the siege's death recap, 1.43.2) ----------------
+## each blow's name as the death recap gives it, by the src the blow carries (RealmKit's weapons, Shift and the ultimates, the
+## bombs, the places, the siege's bomb); a burn's ticks by what set him alight (Realm.Fighter.burn_src)
+const BLOW := {
+	"arrow": "비전 연발 석궁", "big": "차징 사격", "star": "별빛 유성우",
+	"cannon": "룬 증기 산탄포", "vent": "산탄포 증기 배출", "gren": "연금술 유탄", "gren_boom": "연금술 유탄 폭발", "steam": "증기 추진 돌진", "slam": "증기 파동 벽 충돌", "bolt": "룬 파수탑 포격",
+	"sword1": "피의 룬 대검 1타", "sword2": "피의 룬 대검 2타", "sword3": "피의 룬 대검 3타", "wave": "대검 검기", "axe": "사슬 도끼",
+	"ember": "지옥불 불씨", "beam": "흡수 광선", "burst": "과부하 폭렬 불씨", "furnace": "연옥의 화로", "hot": "지옥불 화상",
+	"dagger": "룬 단검", "gravity": "중력 붕괴 구체", "oil": "기름 불바다", "amp": "비전 증폭 진 파편",
+	"bomb": "파괴의 연금술 폭탄", "lava": "용암", "briar": "흡혈 가시 덩굴", "cactus": "유리화 수정 선인장",
+}
+## the rows the recap adds blows up in: the great sword's three blows are one weapon's (each named on its own as the last)
+const BLOW_ROW := {"sword1": "피의 룬 대검", "sword2": "피의 룬 대검", "sword3": "피의 룬 대검"}
+
+## a blow's name for the death recap and the row it is counted in: [name, row]. o: the hit's own (dot: the dwarf's wall of
+## steam ticking, not his dash; execute: the dagger's finishing blow); burn: what set a burn's ticks going; amp: what the
+## place calls its amplifying circle (6-B's hellfire rings); weapon: the striker's weapon, for a blow with no name of its own
+static func blow(src: String, o := {}, burn := "", amp := "", weapon := "") -> Array:
+	var k := burn if src == "burn" else src
+	var name := str(BLOW.get(k, "화상" if src == "burn" else (weapon if weapon != "" else "공격")))
+	if k == "steam" and bool(o.get("dot", false)): name = "증기 방벽"
+	elif k == "dagger" and bool(o.get("execute", false)): name = "룬 단검 처형"
+	elif k == "amp" and amp != "": name = amp + " 파편"
+	return [name, str(BLOW_ROW.get(k, name))]
+
 # ---------------- the rune altar (B, between rounds) ----------------
 # slot a: the weapon; b: the passive and Shift; c: for everyone
 const RUNES := {

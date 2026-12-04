@@ -55,6 +55,7 @@ func base_of(team: String) -> Vector3:
 	return def1
 func aim_point(team: String) -> Vector3: return aim_c if team == attackers else Vector3(100.0, 0, 0)
 func back_time(f: Realm.Fighter) -> float: return BACK_ATT if f.team == attackers else BACK_DEF
+func recap() -> bool: return true   # (1.43.2, the owner's: fallen, you see who struck you down, with what and for how much)
 func altar_ok() -> bool: return phase == "prep" or (phase == "fight" and turn_t > 0.0)   # (the ten seconds before the nucleus too: the new shards)
 func amp_owner() -> String: return attackers if (not wards.a and not wards.b) else defenders()
 func brief_line() -> String: return "전반은 공격, 후반은 수비 · 결계를 폭파하고 탑 꼭대기의 비전 핵을 부수세요"

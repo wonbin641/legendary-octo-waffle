@@ -17,6 +17,7 @@ const WELL_HEAL := 30.0; const WELL_HEAL_UP := 50.0   # (the moonwell's mending 
 const PORT_CD := 15.0; const PORT_CD_UP := 8.0
 const AMP := {"speed": 1.3, "splash": 1.6, "splash_dmg": 0.3}   # the amplifying circle: a shot through it is 30% faster and bursts a little (ours: the burst's size)
 const WIND := 1.3
+const RECAP_T := 10.0              # ours: the siege's death recap looks back this long (what struck you before you fell)
 
 class Fighter extends RefCounted:
 	var id := 0; var team := "us"; var race := "elf"; var me := false; var name := ""
@@ -50,6 +51,8 @@ class Fighter extends RefCounted:
 	var kills := 0; var deaths := 0; var assists := 0; var dealt := 0.0
 	var hits := {}                  # who hurt him and when (for the assists)
 	var carrying := false           # the siege's bomb on his back
+	var took: Array = []            # what struck you in the last RECAP_T seconds, for the death recap (yours, in the siege): see Realm.took
+	var recap := {}                 # how you last fell (the siege's death recap, shown while you wait): see Realm.recap_of
 	var brain := {}                 # his own mind (not yours)
 	var body := {}                  # what is seen of him (RealmLook)
 	func rune(id: String) -> bool: return Races.has(runes, race, id)
@@ -219,6 +222,7 @@ func hurt(v: Fighter, dmg: float, elem: String, by: Fighter, o := {}) -> float:
 		if bool(o.get("ranged", false)) and kit.domed(v, from): m *= float(Races.ULT.dwarf.cut)
 		d = dmg * m * mode.dmg_mul(by, v)
 	# the shield first, then the warlord's extra health, then his own
+	var before := v.hp + v.shield + v.over   # (what he had: the most a slaying is worth to the death recap)
 	var left := d
 	if v.shield > 0.0:
 		var s := minf(v.shield, left); v.shield -= s; left -= s
@@ -235,13 +239,49 @@ func hurt(v: Fighter, dmg: float, elem: String, by: Fighter, o := {}) -> float:
 		player.since_hurt = 0.0
 		if not o.get("dot", false): player.shake = maxf(player.shake, 0.1 + d * 0.004)
 		if player.on_hurt.is_valid(): player.on_hurt.call(d, from)
+	if v.me and mode.recap(): took(v, by, d, o, before)
 	note(["hurt", v.id, by.id if by != null else 0, d, elem, str(o.get("src", ""))])
 	if v.hp <= 0.0: down(v, by, o)
 	return d
 
+## a blow on you, kept for the death recap (1.43.2, the siege): by whom, with what, for how much. A burn's or a field's
+## ticks from one striker run together into one blow (the last of them is when it was); a slaying (the dagger's finishing
+## blow, the lava) is worth what you had left; what is older than RECAP_T is let go
+func took(v: Fighter, by: Fighter, d: float, o: Dictionary, before: float) -> void:
+	var src := str(o.get("src", "")); var dot: bool = o.get("dot", false); var who := by.id if by != null else 0
+	var amp := str(mode.call("amp_name")) if mode.has_method("amp_name") else ""
+	var nm := Races.blow(src, o, v.burn_src, amp, str(Races.R[by.race].weapon) if by != null and Races.R.has(by.race) else "")
+	var worth := minf(d, before) if bool(o.get("slay", false)) else d
+	while not v.took.is_empty() and (clock - float(v.took[0].t) > RECAP_T or v.took.size() > 60): v.took.pop_front()
+	if dot:
+		for i in range(v.took.size() - 1, maxi(-1, v.took.size() - 6), -1):
+			var e: Dictionary = v.took[i]
+			if bool(e.dot) and int(e.id) == who and str(e.name) == str(nm[0]) and clock - float(e.t) <= 0.6:
+				e.d = float(e.d) + worth; e.t = clock; v.took.remove_at(i); v.took.push_back(e)   # (the latest last: it may be what ends you)
+				return
+	v.took.push_back({"t": clock, "id": who, "by": ("자신" if by == v else by.name) if by != null else "", "race": by.race if by != null else "", "foe": by != null and by.team != v.team,
+		"name": nm[0], "row": nm[1], "d": worth, "dot": dot, "head": float(o.get("head", 1.0)) > 1.0, "slay": bool(o.get("slay", false))})
+
+## how you fell (the siege's death recap, on the screen while you wait): who struck last, with what and for how much (by,
+## race, foe, what, dmg; dot: a burn or a field, its run; head; slay); and what struck you in the last RECAP_T seconds, by
+## whom and with what, the most first (rows: by, race, foe, what, d, n, dot, head), and all of it together (total)
+func recap_of(v: Fighter, by: Fighter) -> Dictionary:
+	var last: Dictionary = v.took.back() if not v.took.is_empty() else {}
+	var rows: Array = []; var at := {}; var total := 0.0
+	for e: Dictionary in v.took:
+		if clock - float(e.t) > RECAP_T: continue
+		var k := "%d|%s" % [int(e.id), str(e.row)]
+		if not at.has(k): at[k] = rows.size(); rows.push_back({"by": e.by, "race": e.race, "foe": e.foe, "what": e.row, "d": 0.0, "n": 0, "dot": e.dot, "head": 0})
+		var r: Dictionary = rows[at[k]]; r.d = float(r.d) + float(e.d); r.n = int(r.n) + 1
+		if bool(e.head): r.head = int(r.head) + 1
+		total += float(e.d)
+	rows.sort_custom(func(a, b): return float(a.d) > float(b.d))
+	return {"by": str(last.get("by", ("자신" if by == v else by.name) if by != null else "")), "race": str(last.get("race", by.race if by != null else "")), "foe": bool(last.get("foe", by != null and by.team != v.team)),
+		"what": str(last.get("name", "")), "dmg": float(last.get("d", 0.0)), "dot": bool(last.get("dot", false)), "head": bool(last.get("head", false)), "slay": bool(last.get("slay", false)), "rows": rows, "total": total}
+
 ## the dagger's finishing blow, or anything else nothing turns aside
 func slay(v: Fighter, by: Fighter, o := {}) -> void:
-	var q := o.duplicate(); q.fixed = true
+	var q := o.duplicate(); q.fixed = true; q.slay = true
 	hurt(v, v.hp + v.shield + v.over + 1.0, "physical", by, q)
 
 func heal(f: Fighter, amount: float, by: Fighter = null) -> float:
@@ -341,6 +381,8 @@ func down(v: Fighter, by: Fighter, o := {}) -> void:
 		if by.rune("rl_chain") and v.chain_by == by.id and clock - v.chain_at <= float(RaidLoot.RELIC.chain_t) and str(o.get("src", "")).begins_with("sword"):   # (Karnok's axe: one it held felled by the sword, the axe again at once)
 			by.alt_cd = 0.0; Snd.play("rd_relic_chain", 0.9, by.eye_at()); note(["chain_reset", by.id])
 	for h: Fighter in helpers: h.assists += 1; gain(h, float(Races.GAUGE.assist)); add_stack(h)
+	if v.me and mode.recap(): v.recap = recap_of(v, by)
+	v.took.clear()
 	look.fell(v, by, o)
 	mode.on_down(v, by)
 	note(["down", v.id, by.id if by != null else 0, helpers.size(), str(o.get("src", ""))])
@@ -348,11 +390,19 @@ func down(v: Fighter, by: Fighter, o := {}) -> void:
 		var how := " 처형" if o.get("execute", false) else (" · 머리 명중" if float(o.get("head", 1.0)) > 1.0 else " 처치")
 		if by != null and by.me: game.say_feed(v.name + how); Snd.play("kill"); game.stats.kills += 1; game.kills += 1
 		elif v.me:
-			if not v.alive: game.say_feed((by.name if by != null else "전장") + "에게 쓰러졌습니다")   # (6-1's swap mode, the next of the four up: the mode says who fell)
+			if not v.alive and not v.recap.is_empty() and mode.recap(): game.say_feed(recap_line(v.recap))   # (the siege: with what, and the blow's worth)
+			elif not v.alive: game.say_feed((by.name if by != null else "전장") + "에게 쓰러졌습니다")   # (6-1's swap mode, the next of the four up: the mode says who fell)
 		elif by != null: game.say_feed(by.name + " → " + v.name)
 	if v.me and player != null and not v.alive:   # (6-1's swap mode: the next of the four has taken a fallen one's place, on your feet)
 		player.out = true; player.hp = 0.0; player.vel = Vector3.ZERO; player.dash_t = 0.0; guns.trigger = false; guns.ads_held = false
-		if game != null: game.say_banner("쓰러졌습니다", mode.down_line(v), 2.0); Snd.play("thud")
+		if game != null: game.say_banner("쓰러졌습니다", "" if not v.recap.is_empty() else mode.down_line(v), 2.0); Snd.play("thud")   # (the siege's card says when you are back)
+
+## the kill line of how you fell (the siege): "적 오크에게 쓰러졌습니다 · 피의 룬 대검 3타 80", or with no one behind it
+## "파괴의 연금술 폭탄에 쓰러졌습니다 · 300"
+static func recap_line(R: Dictionary) -> String:
+	var worth := "%d" % roundi(float(R.get("dmg", 0.0)))
+	if str(R.get("by", "")) == "": return str(R.get("what", "")) + "에 쓰러졌습니다 · " + worth
+	return str(R.by) + "에게 쓰러졌습니다 · " + str(R.get("what", "")) + " " + worth
 
 ## moved by something other than his own feet (a portal, a hook, a trap): the way he was walking is no good now
 func astray(f: Fighter) -> void:
@@ -389,14 +439,14 @@ func by_id(id: int) -> Fighter:
 func mend(f: Fighter) -> void:
 	f.alive = true; f.back_t = 0.0; f.hp = f.max_hp; f.burn_t = 0.0; f.burn = 0.0; f.burn_by = null; f.slows.clear(); f.stacks = 0; f.stack_t = 0.0; f.shield = 0.0; f.over = 0.0; f.ult_t = 0.0; f.ult_more = 0; f.cast_t = 0.0
 	f.stun_t = 0.0; f.mark_t = 0.0; f.carrying = false; f.push = Vector3.ZERO; f.inv = 0.0; f.haste_t = 0.0; f.ley_t = 0.0; f.phased_t = 0.0; f.delay_t = 0.0; f.port_t = 0.0; f.parry_t = 0.0; f.parry_cd = 0.0; f.dag_t = 0.0; f.alt_cd = 0.0
-	f.hold_t = 0.0; f.quick = false; f.since_swing = 9.0; f.idle_t = 9.0; f.fired_t = 9.0; f.hits.clear()
+	f.hold_t = 0.0; f.quick = false; f.since_swing = 9.0; f.idle_t = 9.0; f.fired_t = 9.0; f.hits.clear(); f.took.clear(); f.recap = {}
 	refit(f)
 
 ## back at the base circle: whole, the weapon full, and quick on his feet for a few seconds
 func back(f: Fighter) -> void:
 	var p := mode.spawn_at(f)
 	f.alive = true; f.hp = f.max_hp; f.pos = p; f.vel = Vector3.ZERO; f.vy = 0.0; f.grounded = true; f.inv = SPAWN_SAFE; f.back_t = 0.0
-	f.haste = SPAWN_HASTE; f.haste_t = SPAWN_HASTE_T; f.brain.clear()
+	f.haste = SPAWN_HASTE; f.haste_t = SPAWN_HASTE_T; f.brain.clear(); f.took.clear(); f.recap = {}
 	refit(f)
 	var face := mode.face_at(f, p); f.yaw = face; f.aim = Vector3(-sin(face), 0, -cos(face))
 	if f.me and player != null:

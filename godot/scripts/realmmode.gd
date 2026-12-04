@@ -43,6 +43,9 @@ func clears() -> bool: return false
 func dmg_mul(_by: Realm.Fighter, _v: Realm.Fighter) -> float: return 1.0
 ## what you are told when you fall, and where you come back
 func down_line(f: Realm.Fighter) -> String: return "%d초 뒤 본진 마법진에서 다시 일어납니다" % ceili(f.back_t)
+## whether you are shown how you fell while you wait (1.43.2, the siege: who struck you down, with what and for how much,
+## and what struck you in the ten seconds before: Realm.recap_of, RealmHud's card)
+func recap() -> bool: return false
 func back_line() -> String: return "본진 마법진"
 func base_of(_team: String) -> Vector3: return Vector3.ZERO
 func spawn_at(f: Realm.Fighter) -> Vector3:

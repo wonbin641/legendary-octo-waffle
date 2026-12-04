@@ -6687,6 +6687,64 @@ func _realm_fights(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: Worl
 	check("the siege won, its result sheet comes up too: its title, and the falls each side dealt as its score",
 		sh_si == ["over", "임무 완료", "비전 핵 공성전 승리", "%d · %d 대 %d" % [gm.stats.kills, us_k, them_k]] and rm.score("us") == us_k, sh_si)
 
+	# ---- how you fell (1.43.2, the owner's): in the siege, who struck you down, with what and for how much ----
+	Store.settings.realmMode = "siege"; Store.settings.realmRace = "elf"; gm.begin(10); rm = gm.rm; me = rm.me; rm.ai_off = true; rm.log_on = true
+	var dk_feeds: Array = []; var dk_feed0: Callable = gm.feed; gm.feed = func(t: String, _k) -> void: dk_feeds.push_back(t)
+	var dk_bans: Array = []; var dk_ban0: Callable = gm.banner; gm.banner = func(t: String, s2: String, _sec: float) -> void: dk_bans.push_back([t, s2])
+	var dk_step := func(secs: float) -> void:
+		var t := 0.0
+		while t < secs - 1e-9: gm.rm.update(1.0 / 30.0); t += 1.0 / 30.0
+	dk_step.call(25.1)   # (out of the bases: the fight is on)
+	var dk_of := func(race: String) -> Realm.Fighter:
+		for f: Realm.Fighter in gm.rm.all:
+			if f.team == "them" and f.race == race: return f
+		return null
+	var dk_or: Realm.Fighter = dk_of.call("orc"); var dk_el: Realm.Fighter = dk_of.call("elf"); var dk_dm: Realm.Fighter = dk_of.call("demon")
+	var dk_al: Realm.Fighter = rm.all.filter(func(f): return f.team == "us" and not f.me)[0]; rm.hurt(dk_al, 10.0, "physical", dk_or, {"melee": true, "src": "sword1"})
+	me.hp = 900.0
+	var dk1 := rm.hurt(me, 34.0, "arcane", dk_el, {"ranged": true, "src": "arrow", "head": 2.0}); var dk2 := rm.hurt(me, 34.0, "arcane", dk_el, {"ranged": true, "src": "arrow"})
+	me.burn_src = "hot"; var dk3 := 0.0
+	for i in 6: dk3 += rm.hurt(me, 3.0, "fire", dk_dm, {"dot": true, "src": "burn"})
+	var dk_runs: int = me.took.size()
+	var dk4 := rm.hurt(me, 65.0, "physical", dk_or, {"melee": true, "src": "sword1"}); var dk5 := rm.hurt(me, 65.0, "physical", dk_or, {"melee": true, "src": "sword2"})
+	me.hp = 30.0; var dk6 := rm.hurt(me, 80.0, "physical", dk_or, {"melee": true, "src": "sword3"})
+	var dkR: Dictionary = me.recap; var dk_rows: Array = dkR.get("rows", [])
+	var dk_line := "%s에게 쓰러졌습니다 · 피의 룬 대검 3타 %d" % [dk_or.name, roundi(dk6)]
+	var dk_ok: bool = (not me.alive and str(dkR.get("by", "")) == dk_or.name and dk_or.name == "적 오크" and str(dkR.get("race", "")) == "orc" and bool(dkR.get("foe", false)) and str(dkR.get("what", "")) == "피의 룬 대검 3타"
+		and near.call(float(dkR.get("dmg", 0.0)), dk6) and dk6 == 80.0 and not bool(dkR.get("slay", true)) and not bool(dkR.get("dot", true)))
+	var dk_rows_ok: bool = (dk_rows.size() == 3 and str(dk_rows[0].by) == "적 오크" and str(dk_rows[0].what) == "피의 룬 대검" and int(dk_rows[0].n) == 3 and near.call(float(dk_rows[0].d), dk4 + dk5 + dk6)
+		and str(dk_rows[1].by) == "적 엘프" and str(dk_rows[1].what) == "비전 연발 석궁" and int(dk_rows[1].n) == 2 and int(dk_rows[1].head) == 1 and near.call(float(dk_rows[1].d), dk1 + dk2) and dk1 == 2.0 * dk2
+		and str(dk_rows[2].by) == "적 악마" and str(dk_rows[2].what) == "지옥불 화상" and bool(dk_rows[2].dot) and near.call(float(dk_rows[2].d), dk3) and dk3 > 0.0 and dk_runs == 3
+		and near.call(float(dkR.total), dk1 + dk2 + dk3 + dk4 + dk5 + dk6) and me.took.is_empty() and dk_al.took.is_empty() and dk_al.recap.is_empty())
+	check("비전 핵 공성전: struck down (1.43.2, the owner's), you are told who did it, with what and for how much: the last blow by name (the great sword's third), its worth; and what struck you in the last ten seconds before it, a row for each striker and each weapon of his, the most first (the sword's three blows in one, the crossbow's two with the one to the head, a burn's ticks run together as one), all of it together; the kill line says it too; only yours are kept",
+		dk_ok and dk_rows_ok and dk_feeds.has(dk_line), [dkR, dk_feeds])
+	var dk_M := HudMain.new(); dk_M.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); dk_M.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf")
+	dk_M.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf"); dk_M.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf"); dk_M.game = gm; dk_M.player = pl; dk_M.cam = cam
+	var dk_hud := Hud.new(); dk_hud.m = dk_M; var dk_rec := DrawRec.new(); dk_hud.realm.draw(dk_hud, dk_rec, Vector2(1280, 720), Vector2(640, 360), false)
+	var dk_vit := "/ %d · %s" % [int(me.max_hp), str(Races.R[me.race].name)]; var dk_chip := str(dk_hud.realm.chips(rm, me)[0][1])   # (your health's line and your first skill's chip: only the living's)
+	var dk_card := func(rec: DrawRec, sz: Vector2) -> bool:   # (the card's panel, whole on the screen)
+		var cards: Array = rec.rects.filter(func(q): return absf((q[1] as Color).a - 0.94) < 0.001)
+		return cards.size() == 1 and Rect2(Vector2.ZERO, sz).encloses(cards[0][0] as Rect2)
+	var dk_drawn: bool = (dk_rec.has("사망 요약") and dk_rec.has("적 오크") and dk_rec.has("피의 룬 대검 3타") and dk_rec.has("80") and dk_rec.has("합계 %d" % roundi(float(dkR.total)))
+		and dk_rec.has("피의 룬 대검 ×3") and dk_rec.has("비전 연발 석궁 ×2 · 머리 1") and dk_rec.has("지옥불 화상") and dk_rec.has(rm.mode.down_line(me)) and dk_rec.has("6초 뒤 본진 마법진에서 다시 일어납니다")
+		and not dk_rec.texts.any(func(q): return str(q[0]).begins_with("쓰러짐 ·")) and dk_card.call(dk_rec, Vector2(1280, 720)) and not dk_rec.has(dk_vit) and not dk_rec.has(dk_chip) and dk_bans.has(["쓰러졌습니다", ""]))
+	var dk_rec2 := DrawRec.new(); dk_rec2.size = Vector2(844, 390); dk_hud.realm.draw(dk_hud, dk_rec2, Vector2(844, 390), Vector2(422, 195), true)
+	var dk_small: bool = dk_rec2.has("피의 룬 대검 3타") and dk_rec2.has("피의 룬 대검 ×3") and dk_rec2.has("비전 연발 석궁 ×2 · 머리 1") and not dk_rec2.has("지옥불 화상") and dk_card.call(dk_rec2, Vector2(844, 390)) and not dk_rec2.has(dk_vit)
+	check("while you wait, a card under the middle of the view says it: who struck you down (a foe in red, his people's mark), the blow and its worth big, then the rows and their sum, and the seconds till you are back at its foot (the line under the crosshair gives way to it, the banner over it only says you fell); it takes the place of what only the living use (your health, your skills' chips); on a phone's small screen the two biggest rows, the card whole on the screen",
+		dk_drawn and dk_small, [dk_drawn, dk_small, dk_bans, dk_rec.texts.map(func(q): return q[0]).slice(0, 40)])
+	dk_step.call(6.1); var dk_rec3 := DrawRec.new(); dk_hud.realm.draw(dk_hud, dk_rec3, Vector2(1280, 720), Vector2(640, 360), false)
+	var dk_back: bool = me.alive and me.recap.is_empty() and me.took.is_empty() and not dk_hud.realm.recap_on(rm, me) and dk_rec3.has(dk_vit) and dk_rec3.has(dk_chip) and not dk_rec3.has("사망 요약")
+	me.inv = 0.0; me.hp = 30.0; rm.slay(me, dk_el, {"melee": true, "execute": true, "src": "dagger"}); var dkX: Dictionary = me.recap
+	var dk_exec: bool = str(dkX.get("what", "")) == "룬 단검 처형" and near.call(float(dkX.get("dmg", 0.0)), 30.0) and bool(dkX.get("slay", false)) and (dkX.rows as Array).size() == 1 and near.call(float(dkX.total), 30.0) and str(dkX.by) == "적 엘프"
+	dk_step.call(6.1); me.inv = 0.0; rm.hurt(me, 300.0, "alchemy", null, {"fixed": true, "aoe": true, "src": "bomb", "from": me.pos}); var dkB: Dictionary = me.recap
+	var dk_bomb: bool = str(dkB.get("by", "?")) == "" and str(dkB.get("what", "")) == "파괴의 연금술 폭탄" and near.call(float(dkB.get("dmg", 0.0)), 300.0) and dk_feeds.has("파괴의 연금술 폭탄에 쓰러졌습니다 · 300")
+	var dk_names: bool = (Races.blow("steam", {"dot": true})[0] == "증기 방벽" and Races.blow("steam", {})[0] == "증기 추진 돌진" and Races.blow("burn", {}, "hot")[0] == "지옥불 화상" and Races.blow("dagger", {"execute": true})[0] == "룬 단검 처형"
+		and Races.blow("amp", {}, "", "지옥불 화로")[0] == "지옥불 화로 파편" and Races.blow("", {}, "", "", "룬 증기 산탄포")[0] == "룬 증기 산탄포" and Races.blow("sword2", {}) == ["피의 룬 대검 2타", "피의 룬 대검"] and Races.blow("gren_boom", {})[0] == "연금술 유탄 폭발")
+	var dk_modes: bool = ModeSiege.new().recap() and ModeSiegeCaldera.new().recap() and not ModeSanctum.new().recap() and not RealmMode.new().recap()
+	check("back on your feet the card is gone (your health and skills back in its place) and what struck you before is let go; the dagger's finishing blow is worth what you had left; the siege's bomb, with no one behind it, is named as itself; the blows' names (the dwarf's wall of steam from his dash, a burn by what lit it, the amplifying circle by the place's name, a blow with no name of its own by the striker's weapon); the siege on both maps shows it, the other battles not",
+		dk_back and dk_exec and dk_bomb and dk_names and dk_modes, [dk_back, dk_exec, dkX, dk_bomb, dkB, dk_names, dk_modes])
+	gm.feed = dk_feed0; gm.banner = dk_ban0
+
 	# ---- the battles' sounds ----
 	var rs_bad := []; var rs_used := {}; var rs_re := RegEx.new(); rs_re.compile("\"(rm_[a-z0-9_]*[a-z0-9])\"")
 	for path: String in ["res://scripts/realm.gd", "res://scripts/realmkit.gd", "res://scripts/realmlook.gd", "res://scripts/mode_sanctum.gd", "res://scripts/mode_siege.gd", "res://scripts/ui.gd", "res://scripts/realmhud.gd"]:
@@ -7347,6 +7405,12 @@ func _caldera_team(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: Worl
 	sg._ward_down("b")
 	check("the four hellfire rings are the siege's amplifying circle: the holders' while a ward stands, the stormers' once both are down; the holders' traps send whoever steps in one back to the west arc's inner edge",
 		rings_def and sg.amp_owner() == sg.attackers and sg.works(sg.attackers).any(func(p): return (p as Vector3).distance_to(A.amps[0].at) < 0.01) and absf(sg.gate.x + ModeSiegeCaldera.STRIP) < 0.01 and sg.trap_line().find("서쪽") >= 0, [rings_def, sg.amp_owner()])
+	# how you fell on the caldera (1.43.2): shoved into the lava by a foe, it is his doing, and worth what you had left
+	var dk_cor: Realm.Fighter = rm.all.filter(func(f): return f.team == "them" and f.race == "orc")[0]
+	me.inv = 0.0; var dk_hp0 := me.hp; var dk_amp := rm.hurt(me, 20.0, "fire", dk_cor, {"aoe": true, "src": "amp"}); CalderaField._lava(A, rm, me); var dkL: Dictionary = me.recap
+	check("on the caldera too, struck down you are told how: shoved into the lava by a foe (his hit just before), the lava is his doing and worth all you had left; the hellfire rings' splash named as the place calls them",
+		not me.alive and str(dkL.get("by", "")) == dk_cor.name and str(dkL.get("what", "")) == "용암" and bool(dkL.get("slay", false)) and absf(float(dkL.get("dmg", 0.0)) - (dk_hp0 - dk_amp)) < 0.01 and dk_amp > 0.0
+		and (dkL.rows as Array).any(func(q): return str(q.what) == "지옥불 화로 파편" and str(q.by) == dk_cor.name), [dkL, dk_amp])
 	# ---- the screens ----
 	var u := Ui.new(); u.game = gm
 	u.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); u.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")

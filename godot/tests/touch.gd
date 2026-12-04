@@ -311,6 +311,27 @@ func _ready() -> void:
 	var q_road: bool = main._touch_pills().has("altar")
 	check("stage 6-A on the phone: the same round buttons and a tenth, 교대, all on the screen and clear of one another and of the arrows; a tap on it puts you into the next of the party; the rune altar's button by the camp's altar, not out on the road",
 		qb.size() == 10 and qb.has("switch") and str(qb.switch[2]) == "교대" and q_clash.is_empty() and q_switched and q_altar and not q_road, [q_names, q_clash, q_switched, q_altar, q_road])
+	# 6-1's siege on the phone, struck down (1.43.2): while the card of how you fell is up, the controls only the living use
+	# step aside, as they go when you fall elsewhere: the round buttons and the arrows take no finger, the map button still
+	# opens the map; back on your feet they answer again
+	Store.settings.realmMode = "siege"; Store.settings.realmRace = "elf"
+	main.command("start 10"); await get_tree().create_timer(0.8).timeout; await _tap(Vector2(450, 200)); await get_tree().create_timer(0.2).timeout
+	var sg = main.game.rm; var sge = sg.me; sg.ai_off = true; sg.mode.set_phase("fight"); await _frames(2)
+	var sgb: Dictionary = main._touch_buttons(); var sg_pad: Vector2 = (main._touch_rects().pad as Rect2).get_center() + Vector2(0, -52)
+	var sg_foe = sg.all.filter(func(f): return f.team == "them" and f.alive)[0]; var sg_up0: bool = main.down_card()
+	sge.inv = 0.0; sg.hurt(sge, 99999.0, "physical", sg_foe, {"melee": true, "src": "sword3"}); await _frames(2)
+	var sg_up: bool = main.down_card() and not sge.alive
+	await _press(sgb.fire[0]); var sg_fire: bool = main.guns.trigger; await _lift(sgb.fire[0])
+	await _press(sgb.ads[0]); var sg_alt: bool = main.guns.ads_held; await _lift(sgb.ads[0])
+	await _press(sg_pad); var sg_joy: Vector2 = main.joy; await _lift(sg_pad)
+	await _tap((main._touch_rects().map as Rect2).get_center()); await _frames(4); var sg_map: bool = ui.cur == "map"
+	if sg_map: main.close_map(); await _frames()
+	sge.back_t = 0.05; await get_tree().create_timer(0.3).timeout; var sg_back: bool = sge.alive and not main.down_card()
+	await _press(sgb.fire[0]); var sg_fire2: bool = main.guns.trigger; await _lift(sgb.fire[0])
+	await _press(sg_pad); var sg_joy2: Vector2 = main.joy; await _lift(sg_pad)
+	check("6-1's siege on the phone, struck down: while the card of how you fell is up the round buttons and the arrows take no finger (as the controls go when you fall elsewhere), the map button still opens the map; back on your feet they answer again",
+		not sg_up0 and sg_up and not sg_fire and not sg_alt and sg_joy == Vector2.ZERO and sg_map and sg_back and sg_fire2 and sg_joy2 != Vector2.ZERO,
+		[sg_up0, sg_up, sg_fire, sg_alt, sg_joy, sg_map, sg_back, sg_fire2, sg_joy2])
 	Store.settings.realmMode = "solo"
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)

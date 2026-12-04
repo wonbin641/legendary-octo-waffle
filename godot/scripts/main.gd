@@ -397,6 +397,9 @@ static func insets_of(safe: Rect2, win: Vector2, scale: float) -> Array:
 	var k := 1.0 / maxf(0.01, scale)
 	return [maxf(0.0, safe.position.x * k), maxf(0.0, safe.position.y * k), maxf(0.0, (win.x - safe.end.x) * k), maxf(0.0, (win.y - safe.end.y) * k)]
 
+## down in the siege, waiting with the card of how you fell (RealmHud.recap_on) in place of the controls
+func down_card() -> bool: return game.rm != null and game.rm.me != null and hudd.realm.recap_on(game.rm, game.rm.me)
+
 ## the round buttons on the right: [centre, radius, label] (a little smaller and closer on a very short screen)
 func _touch_buttons() -> Dictionary:
 	var b := touch_buttons_for(hud.size, safe_in, player.jet_on, game.rm != null, game.rm != null and (game.rm.mode is ModeRaid or game.rm.mode is ModeSwap))
@@ -448,28 +451,29 @@ func _sbox(bg: Color, line: Color, r: int, bw := 1.5) -> StyleBoxFlat:
 
 func _draw_touch() -> void:
 	var r := _touch_rects(); var p: Rect2 = r.pad; var o := p.position; var key_line := Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.32); var arrow := Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.88)
-	# the D-pad: four keys round a hub; a pressed arrow lights up, and ▲ turns solid while running
-	touch_ui.draw_style_box(_sbox(Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.28), Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.14), 8, 1.0), Rect2(o + Vector2(52, 52), Vector2(52, 52)))
-	for k in [["up", Vector2(52, 0), Vector2(0, -1)], ["down", Vector2(52, 104), Vector2(0, 1)], ["left", Vector2(0, 52), Vector2(-1, 0)], ["right", Vector2(104, 52), Vector2(1, 0)]]:
-		var d: Vector2 = k[2]; var on := (d.x != 0 and signf(joy.x) == d.x) or (d.y != 0 and signf(joy.y) == d.y)
-		var bg := SODIUM if (k[0] == "up" and pad_sprint) else (Color(SODIUM, 0.5) if on else Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.42))
-		var kr := Rect2(o + k[1], Vector2(52, 52)); touch_ui.draw_style_box(_sbox(bg, SODIUM if on else key_line, 10), kr)
-		var c := kr.get_center(); var n := Vector2(-d.y, d.x) * 11.0
-		touch_ui.draw_colored_polygon(PackedVector2Array([c + d * 9.0, c - d * 6.0 + n, c - d * 6.0 - n]), arrow)
-	if pad_sprint: touch_ui.draw_string(f_bold, o + Vector2(52, -9), "달리기", HORIZONTAL_ALIGNMENT_CENTER, 52, 11, SODIUM)
-	var tb := _touch_buttons()
-	for k in tb:
-		var b: Array = tb[k]; var on: bool = (k == "fire" and guns.trigger) or (k == "ads" and guns.ads_held)
-		touch_ui.draw_circle(b[0], b[1], Color(242 / 255.0, 163 / 255.0, 58 / 255.0, 0.45) if on else Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.45))
-		touch_ui.draw_arc(b[0], b[1], 0, TAU, 40, SODIUM if on else Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.35), 1.5)
-		touch_ui.draw_string(f_mono, b[0] + Vector2(-b[1], 4), b[2], HORIZONTAL_ALIGNMENT_CENTER, b[1] * 2, 12 if k == "fire" else 11, INK)
-	var pills := _touch_pills()
-	for k in pills:
-		var q: Array = pills[k]; var pr: Rect2 = q[0]
-		var bg := Color(242 / 255.0, 163 / 255.0, 58 / 255.0, 0.9) if k == "car" else (Color(94 / 255.0, 214 / 255.0, 176 / 255.0, 0.4) if k == "anti" else Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.55))
-		var ln := SODIUM if k == "car" else (VITAL if k == "anti" else Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.35))
-		touch_ui.draw_style_box(_sbox(bg, ln, int(pr.size.y / 2.0)), pr)
-		touch_ui.draw_string(f_bold, Vector2(pr.position.x, pr.get_center().y + 5), q[1], HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 13 if k == "off" else 15, NIGHT if k == "car" else INK)
+	if not down_card():   # (down in the siege with the card of how you fell: the controls only the living use step aside till you are back, as they go when you fall elsewhere)
+		# the D-pad: four keys round a hub; a pressed arrow lights up, and ▲ turns solid while running
+		touch_ui.draw_style_box(_sbox(Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.28), Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.14), 8, 1.0), Rect2(o + Vector2(52, 52), Vector2(52, 52)))
+		for k in [["up", Vector2(52, 0), Vector2(0, -1)], ["down", Vector2(52, 104), Vector2(0, 1)], ["left", Vector2(0, 52), Vector2(-1, 0)], ["right", Vector2(104, 52), Vector2(1, 0)]]:
+			var d: Vector2 = k[2]; var on := (d.x != 0 and signf(joy.x) == d.x) or (d.y != 0 and signf(joy.y) == d.y)
+			var bg := SODIUM if (k[0] == "up" and pad_sprint) else (Color(SODIUM, 0.5) if on else Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.42))
+			var kr := Rect2(o + k[1], Vector2(52, 52)); touch_ui.draw_style_box(_sbox(bg, SODIUM if on else key_line, 10), kr)
+			var c := kr.get_center(); var n := Vector2(-d.y, d.x) * 11.0
+			touch_ui.draw_colored_polygon(PackedVector2Array([c + d * 9.0, c - d * 6.0 + n, c - d * 6.0 - n]), arrow)
+		if pad_sprint: touch_ui.draw_string(f_bold, o + Vector2(52, -9), "달리기", HORIZONTAL_ALIGNMENT_CENTER, 52, 11, SODIUM)
+		var tb := _touch_buttons()
+		for k in tb:
+			var b: Array = tb[k]; var on: bool = (k == "fire" and guns.trigger) or (k == "ads" and guns.ads_held)
+			touch_ui.draw_circle(b[0], b[1], Color(242 / 255.0, 163 / 255.0, 58 / 255.0, 0.45) if on else Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.45))
+			touch_ui.draw_arc(b[0], b[1], 0, TAU, 40, SODIUM if on else Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.35), 1.5)
+			touch_ui.draw_string(f_mono, b[0] + Vector2(-b[1], 4), b[2], HORIZONTAL_ALIGNMENT_CENTER, b[1] * 2, 12 if k == "fire" else 11, INK)
+		var pills := _touch_pills()
+		for k in pills:
+			var q: Array = pills[k]; var pr: Rect2 = q[0]
+			var bg := Color(242 / 255.0, 163 / 255.0, 58 / 255.0, 0.9) if k == "car" else (Color(94 / 255.0, 214 / 255.0, 176 / 255.0, 0.4) if k == "anti" else Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.55))
+			var ln := SODIUM if k == "car" else (VITAL if k == "anti" else Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.35))
+			touch_ui.draw_style_box(_sbox(bg, ln, int(pr.size.y / 2.0)), pr)
+			touch_ui.draw_string(f_bold, Vector2(pr.position.x, pr.get_center().y + 5), q[1], HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 13 if k == "off" else 15, NIGHT if k == "car" else INK)
 	var q2: Rect2 = r.pause; touch_ui.draw_style_box(_sbox(Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.45), Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.35), 4), q2)
 	touch_ui.draw_string(f_mono, Vector2(q2.position.x, q2.get_center().y + 5), "II", HORIZONTAL_ALIGNMENT_CENTER, q2.size.x, 13, INK)
 	if game.stage == Store.ST_TOY: return   # (the toy room's paper map is the map button: ToyHud draws it)
@@ -669,10 +673,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.pressed:
 			if (r.pause as Rect2).grow(4).has_point(p): pause_game(); return   # drawn 42 px as the browser game's, touched over 50
 			if (r.map as Rect2).has_point(p): open_map("play"); return
-			var tb := _touch_buttons(); var hit := ""
+			var quiet := down_card()   # (down with the card of how you fell: only the pause and the map answer)
+			var tb := {} if quiet else _touch_buttons(); var hit := ""
 			for k in tb:
 				if p.distance_to(tb[k][0]) <= tb[k][1] + 6.0: hit = k; break
-			var pills := _touch_pills()
+			var pills := {} if quiet else _touch_pills()
 			for k in pills:
 				if hit == "" and (pills[k][0] as Rect2).grow(4).has_point(p): hit = k
 			match hit:
@@ -702,7 +707,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				"can": if game.tm != null and game.tm.key == "freeze": game.tm.mode.throw_can()
 				"flask": game.throw_flask()
 			if hit != "": touch_ui.queue_redraw(); return
-			if joy_id < 0 and (r.pad as Rect2).grow(12).has_point(p):
+			if joy_id < 0 and not quiet and (r.pad as Rect2).grow(12).has_point(p):
 				joy_id = e.index; _pad_steer(p)
 				pad_sprint = joy.y < 0 and joy.x == 0 and time - pad_last_up < 0.32  # a second tap on the up arrow, held: run
 			elif look_id < 0: look_id = e.index
