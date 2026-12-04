@@ -562,19 +562,34 @@ func _ready() -> void:
 		for b9 in ghb9: Phys.remove_collider(b9)
 		if not ghb9.is_empty(): Phys.build_nav()
 		check("stage %s: the docks are laid out as in the browser game" % Store.STAGE_TAG[stn], ncol9 == int(R9.colliders) and cb == 0 and nb == int(R9.navBlocked) and nh == int(R9.navHash) and w.crates.size() + gh9.size() == R9.crates.size(), "%d colliders" % ncol9)
-		# (stages 3, 3-1 and 3-2: the lions are fewer and bigger, the owner's rule: the lab keeps six of its twelve in a checkerboard, the savanna every other of its fourteen)
+		# (stages 3, 3-1 and 3-2: the lions are fewer and bigger, the owner's rule: the lab keeps six of its twelve in a checkerboard, the savanna every other of its fourteen;
+		# and since 1.43.1 stage 3 keeps six of every twelve so, the zebras, buffalo, hippos, rhinos, cheetahs and tigers too: the owner's rule again)
 		var E9: Array = R9.enemies
 		if stn == 3 or stn == 7 or stn == 8:
 			var lion0: int = 73 if stn == 7 else 75; var keep9: Array = [0, 2, 4, 6, 8, 10, 12] if stn == 7 else [0, 2, 5, 7, 8, 10]; E9 = []
+			var nth3 := {}   # (each kind's place in its cage of twelve, in the browser game's order)
 			for i in R9.enemies.size():
 				var q9: Array = (R9.enemies[i] as Array).duplicate()
+				var lk3: int = nth3.get(q9[7], 0); nth3[q9[7]] = lk3 + 1
 				if q9[7] == "lionM":
 					if not keep9.has(i - lion0): continue
 					q9[5] = 340.0 * Lab.LION_SCALE
+				elif stn == 3 and ["zebra", "buffalo", "hippo", "rhino", "cheetah", "tiger"].has(q9[7]) and not keep9.has(lk3): continue
 				E9.push_back(q9)
 			var lz9: Array = en.list.filter(func(e): return e.type == "lionM")
 			check("stage %s: the lions are fewer and bigger: %d of the browser game's %d, half as big again and as tough" % [Store.STAGE_TAG[stn], keep9.size(), 14 if stn == 7 else 12],
 				lz9.size() == keep9.size() and lz9.all(func(e): return absf(e.scale - Lab.LION_SCALE) < 1e-6 and e.max_hp == 340.0 * Lab.LION_SCALE and e.hp == e.max_hp), lz9.size())
+			if stn != 7:
+				var six3: Array = w.lab.cages.filter(func(c): return not c.boss).map(func(c): return [c.type, c.animals.size()])
+				var cage3w: Array = [["zebra", 6], ["buffalo", 6], ["hippo", 6], ["rhino", 6], ["cheetah", 6], ["giraffe", 3], ["tiger", 6], ["lionM", 6], ["elephant", 2]] if stn == 3 else [["zebra", 12], ["buffalo", 12], ["hippo", 12], ["rhino", 12], ["cheetah", 12], ["giraffe", 3], ["tiger", 12], ["lionM", 6], ["elephant", 2]]
+				var cell3 := func(c: Dictionary, e) -> int:   # (which of its cage's twelve places an animal was put in: four across, three deep)
+					var cw3: float = (float(c.w) - 1.2) / 4.0; var ch3: float = (float(c.d) - 1.2) / 3.0
+					return int(floorf((e.pos.z - (float(c.z) - (float(c.d) - 1.2) / 2.0)) / ch3)) * 4 + int(floorf((e.pos.x - (float(c.x) - (float(c.w) - 1.2) / 2.0)) / cw3))
+				var cells3: Array = w.lab.cages.filter(func(c): return not c.boss and not c.has("count")).map(func(c): return [c.type, c.animals.map(func(e): return cell3.call(c, e))])
+				var cells3w: Array = []
+				for ty3: String in ["zebra", "buffalo", "hippo", "rhino", "cheetah", "tiger", "lionM"]: cells3w.push_back([ty3, Lab.SIX if stn == 3 or ty3 == "lionM" else range(12)])
+				check("stage %s: %s" % [Store.STAGE_TAG[stn], "every cage of twelve holds six (1.43.1, the owner's rule) in a checkerboard of its twelve places, as the lions always were; each as tough as the browser game's and shut in" if stn == 3 else "its cages of twelve still hold twelve, one in each place (only stage 3's were halved), the lions six"],
+					str(six3) == str(cage3w) and str(cells3) == str(cells3w) and (stn != 3 or w.lab.cages.filter(func(c): return not c.boss and c.type != "lionM").all(func(c): return c.animals.all(func(e): return e.max_hp == float(Animals.ANIMALS[c.type].hp) and e.hp == e.max_hp and e.caged))), [six3, cells3])
 		var eb := 0; var efirst := ""
 		for i in mini(en.list.size(), E9.size()):
 			var e9 = en.list[i]; var q9: Array = E9[i]
@@ -738,7 +753,8 @@ func _ready() -> void:
 	check("stage 1: the harbour is back behind the yard, the mast blinks, the moon is the docks' size", w._port.all(func(n9): return n9.visible) and not w.blink.is_empty() and (w.moon_spr.mesh as QuadMesh).size == Vector2(62, 62) and w.fire_mats.is_empty())
 	# ---------------- stage 3: the lab ----------------
 	gm.begin(3); var lab: Lab = w.lab; var an: Animals = en.animals; pl.invuln = 0.0
-	check("stage 3: 84 animals in ten cages (six big lions where the browser game has twelve), the giant gorilla in the last", en.list.size() == 84 and gm.goal == 84 and lab.cages[7].animals.size() == 6 and gm.boss != null and gm.boss.max_hp == 5200.0 and gm.boss.scale == 3.0 and lab.cages[5].animals.size() == 3 and lab.cages[8].animals.size() == 2)
+	check("stage 3: 48 animals in ten cages (six of each kind where the browser game has twelve: the owner's rule, the lions big), the giant gorilla in the last", en.list.size() == 48 and gm.goal == 48 and lab.cages[7].animals.size() == 6 and gm.boss != null and gm.boss.max_hp == 5200.0 and gm.boss.scale == 3.0 and lab.cages[5].animals.size() == 3 and lab.cages[8].animals.size() == 2
+		and [0, 1, 2, 3, 4, 6].all(func(i): return lab.cages[i].animals.size() == 6), en.list.size())
 	var zb3 = lab.cages[0].animals[0]; var gb3 = lab.cages[9].animals[0]
 	# the lab as the browser game draws it
 	var l3_tex := {}   # what each lab picture is put on
