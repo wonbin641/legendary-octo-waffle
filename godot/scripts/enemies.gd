@@ -57,7 +57,6 @@ class Foe:
 	# robots (stage 4)
 	var toy := false   # stage 5
 	var folk := false  # stage 6: one of its peoples (an elf, a dwarf, an orc, a demon)
-	var carried := false   # stage 5: a soldier riding a wind-up car (it goes where the car goes, and is not shoved off it)
 	var flash_t := 0.0; var glow := ""   # a hit: 0.08 s of orange glow (people and zombies); the raging boss glows red
 	var robot := false; var sealed := false; var from_bee := false; var bee_fall := false; var eye_h := 1.65; var bar_y := -99.0; var boss_guard := false
 	var giant := false   # 응애's robot and saucer (4-3): too big to be shoved; it keeps you out of itself (Mite._shove)
@@ -491,7 +490,7 @@ func _separate() -> void:
 	var count := list.size(); var squares := {}; var sq_key := PackedInt32Array(); sq_key.resize(count)
 	for i in count:
 		var a := list[i]
-		if a.downed or a.fly or a.carried or a.giant: sq_key[i] = -1; continue
+		if a.downed or a.fly or a.giant: sq_key[i] = -1; continue
 		var k := (floori(a.pos.x * 0.1) + 512) * 1024 + floori(a.pos.z * 0.1) + 512; sq_key[i] = k
 		if squares.has(k): (squares[k] as Array).push_back(i)
 		else: squares[k] = [i]

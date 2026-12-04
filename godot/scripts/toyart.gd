@@ -285,8 +285,9 @@ static func _torso(k: ArtKit, canteen: bool) -> void:
 		k.tube(seam, 0.0035, 5, false)
 
 ## the canteen, hanging from the belt behind his right hip (on the torso, or on its own when it is shot off: at)
+const CANTEEN_AT := Vector3(-0.115, -0.065, -0.145); const CANTEEN_YAW := -0.25
 static func _canteen(k: ArtKit, on_body: bool) -> void:
-	if on_body: k.at(Vector3(-0.115, -0.065, -0.145), Vector3(0, -0.25, 0))
+	if on_body: k.at(CANTEEN_AT, Vector3(0, CANTEEN_YAW, 0))
 	else: k.at(Vector3.ZERO)
 	k.at(Vector3(0, 0, -0.022), Vector3.ZERO, Vector3(1.0, 1.0, 0.62)); k.lathe(PackedVector2Array([Vector2(0.0, -0.075), Vector2(0.045, -0.072), Vector2(0.056, -0.05), Vector2(0.058, 0.02),
 		Vector2(0.05, 0.058), Vector2(0.026, 0.07), Vector2(0.0, 0.072)]), 18, 0.0, TAU, true, false); k.pop()   # (the flask in its cover, flattened against the hip)
@@ -560,13 +561,13 @@ const SHOULDER_POCKET := Vector3(-0.115, 0.4, 0.05)   # where the butt goes, aim
 ## his body as nodes under root, every piece wearing mat: the base; the pelvis with the hips and the upper body (the
 ## torso, the head and its helmet, both arms, the hands, the rifle); the legs. Returned by name, with the list of pieces
 static func soldier_rig(root: Node3D, mat: Material, sniper: bool) -> Dictionary:
-	var R := {"root": root, "sniper": sniper, "helmet": true, "canteen": true, "flat": false, "parts": []}
+	var R := {"root": root, "sniper": sniper, "helmet": true, "canteen": true, "flat": false, "parts": [], "lod": 0, "on_base": true}
 	var add := func(parent: Node3D, mesh_name: String, name: String) -> MeshInstance3D:
 		var m := MeshInstance3D.new(); m.mesh = part(mesh_name); m.material_override = mat; m.name = name; parent.add_child(m)
 		(R.parts as Array).push_back([m, mesh_name]); return m
 	R.base = add.call(root, "base", "Base")
 	var pel := Node3D.new(); pel.name = "Pelvis"; root.add_child(pel); pel.position = Vector3(0, S_HIP.y, 0); R.pelvis = pel
-	add.call(pel, "hips", "Hips")
+	R.hips = add.call(pel, "hips", "Hips")
 	var up := Node3D.new(); up.name = "Upper"; pel.add_child(up); up.position = Vector3(0, S_WAIST, 0); R.upper = up
 	R.torso = add.call(up, "torso", "Torso")
 	var hd := Node3D.new(); hd.name = "Head"; up.add_child(hd); hd.position = S_NECK; R.head = hd
@@ -585,9 +586,9 @@ static func soldier_rig(root: Node3D, mat: Material, sniper: bool) -> Dictionary
 
 ## the helmet or the canteen gone from him (shot off): his head or torso without it
 static func shed(R: Dictionary, what: String) -> void:
-	R[what] = false
-	if what == "helmet": (R.face as MeshInstance3D).mesh = part("head_bare"); _rename(R, R.face, "head_bare")
-	else: (R.torso as MeshInstance3D).mesh = part("torso_bare"); _rename(R, R.torso, "torso_bare")
+	R[what] = false; var lod := int(R.get("lod", 0))
+	if what == "helmet": (R.face as MeshInstance3D).mesh = part("head_bare", lod); _rename(R, R.face, "head_bare")
+	else: (R.torso as MeshInstance3D).mesh = part("torso_bare", lod); _rename(R, R.torso, "torso_bare")
 static func _rename(R: Dictionary, m: MeshInstance3D, name: String) -> void:
 	for it: Array in R.parts:
 		if it[0] == m: it[1] = name
@@ -602,13 +603,13 @@ static func hold(rf: Transform3D, q: Vector3, wrist: Vector3) -> Transform3D:
 	return Transform3D(Basis(x, y, z), g + y * S_FIST)
 static func _foot_xf(at: Vector3, yaw: float, pitch := 0.0) -> Transform3D: return Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)), at)
 
-## standing at port arms on his base, as the photographs have him
-static func stand() -> Dictionary:
-	var rf := rifle_xf(PORT_GRIP, PORT_AXIS, PORT_UP)
-	return {"pelvis": Vector3(0, S_HIP.y, 0), "prot": Vector3.ZERO, "urot": Vector3.ZERO, "hrot": Vector3.ZERO, "rifle": rf,
+## standing at port arms on his base, as the photographs have him (on false: the same off it, on the floor)
+static func stand(on := true) -> Dictionary:
+	var rf := rifle_xf(PORT_GRIP, PORT_AXIS, PORT_UP); var dy := 0.0 if on else S_BASE_T
+	return {"pelvis": Vector3(0, S_HIP.y - dy, 0), "prot": Vector3.ZERO, "urot": Vector3.ZERO, "hrot": Vector3.ZERO, "rifle": rf,
 		"hand_r": hold(rf, Vector3.ZERO, PORT_WRIST_R), "hand_l": hold(rf, R_FORE, PORT_WRIST_L), "pole_r": PORT_POLE_R, "pole_l": PORT_POLE_L,
-		"foot_r": _foot_xf(Vector3(-S_FOOT_OUT, S_BASE_T + S_ANKLE, 0.0), -S_FOOT_YAW), "foot_l": _foot_xf(Vector3(S_FOOT_OUT, S_BASE_T + S_ANKLE, 0.0), S_FOOT_YAW),
-		"knee_r": Vector3(-0.15, 0.0, 1.0), "knee_l": Vector3(0.15, 0.0, 1.0), "flat": 0.0, "base": 1.0}
+		"foot_r": _foot_xf(Vector3(-S_FOOT_OUT, S_BASE_T + S_ANKLE - dy, 0.0), -S_FOOT_YAW), "foot_l": _foot_xf(Vector3(S_FOOT_OUT, S_BASE_T + S_ANKLE - dy, 0.0), S_FOOT_YAW),
+		"knee_r": Vector3(-0.15, 0.0, 1.0), "knee_l": Vector3(0.15, 0.0, 1.0), "flat": 0.0, "base": 1.0 if on else 0.0}
 
 ## kneeling to fire (the film's): his right knee down, the left foot forward, the rifle at his shoulder aimed straight
 ## ahead and pitch up (radians), his body turned a little to it. kneel 0: the same standing (his feet apart, off his base)
@@ -632,7 +633,7 @@ static func aim(pitch: float, kneel := 1.0) -> Dictionary:
 static func run(ph: float, amp := 1.0) -> Dictionary:
 	var P := stand(); P.base = 0.0
 	var bob := absf(sin(ph)) * 0.035 * amp
-	P.pelvis = Vector3(0, S_HIP.y - 0.06 * amp + bob, 0.03 * amp); P.prot = Vector3(0.08 * amp, 0.12 * sin(ph) * amp, 0.0)
+	P.pelvis = Vector3(0, S_HIP.y - S_BASE_T - 0.035 * amp + bob, 0.03 * amp); P.prot = Vector3(0.08 * amp, 0.12 * sin(ph) * amp, 0.0)
 	P.urot = Vector3(0.1 * amp, -0.18 * sin(ph) * amp, 0.0); P.hrot = Vector3(-0.08 * amp, 0.06 * sin(ph) * amp, 0.0)
 	var rf: Transform3D = P.rifle; rf.origin += Vector3(0.0, 0.015 * cos(ph * 2.0) * amp, 0.02 * amp); P.rifle = rf
 	P.hand_r = hold(rf, Vector3.ZERO, PORT_WRIST_R); P.hand_l = hold(rf, R_FORE, PORT_WRIST_L)
@@ -645,8 +646,8 @@ static func run(ph: float, amp := 1.0) -> Dictionary:
 
 ## saluting (the film's, at its start and its end): his right hand flat at his helmet's brim, the rifle in his left hand
 ## at his side, its muzzle up
-static func salute() -> Dictionary:
-	var P := stand()
+static func salute(on := true) -> Dictionary:
+	var P := stand(on)
 	_trail(P)
 	var w := Vector3(-0.15, 0.6, 0.09)   # (the wrist, out to his right in front of his face)
 	var fing := (Vector3(-0.045, 0.665, 0.135) - w).normalized(); var y := -fing; var z := Vector3(0.15, -0.55, 0.82); z = (z - y * z.dot(y)).normalized(); var x := y.cross(z)
@@ -711,7 +712,7 @@ static func pose(R: Dictionary, P: Dictionary) -> void:
 	(R.rifle as Node3D).transform = P.rifle
 	var flat := float(P.flat) > 0.5
 	if flat != bool(R.flat):
-		R.flat = flat; (R.hand_r as MeshInstance3D).mesh = part("flat_r" if flat else "fist_r"); _rename(R, R.hand_r, "flat_r" if flat else "fist_r")
+		R.flat = flat; (R.hand_r as MeshInstance3D).mesh = part("flat_r" if flat else "fist_r", int(R.get("lod", 0))); _rename(R, R.hand_r, "flat_r" if flat else "fist_r")
 	for sd: String in ["l", "r"]:
 		var s := 1.0 if sd == "l" else -1.0; var sh := Vector3(s * S_SHO.x, S_SHO.y, S_SHO.z)
 		var hx: Transform3D = P["hand_" + sd]; var pole: Vector3 = P["pole_" + sd]
@@ -722,8 +723,8 @@ static func pose(R: Dictionary, P: Dictionary) -> void:
 		var lk := _ik(hip, fx.origin, S_THIGH, S_SHIN, kp); var kn: Vector3 = lk[0]; var an: Vector3 = lk[1]
 		_bone(R["thigh_" + sd], hip, kn, kp); _bone(R["shin_" + sd], kn, an, kp)
 		(R["foot_" + sd] as Node3D).transform = Transform3D(fx.basis, an)
-	(R.base as Node3D).visible = float(P.base) > 0.5
 	R.on_base = float(P.base) > 0.5
+	if not bool(R.get("managed", false)): (R.base as Node3D).visible = bool(R.on_base)   # (in the game what of him shows is ToyFoes's to say)
 
 ## the muzzle, in his root's frame (as posed now)
 static func muzzle(R: Dictionary) -> Vector3:
@@ -731,6 +732,31 @@ static func muzzle(R: Dictionary) -> Vector3:
 	return (R.pelvis as Node3D).transform * (R.upper as Node3D).transform * (R.rifle as Node3D).transform * Vector3(0.0, 0.035, mz)
 
 static var _far := {}
+static func has_far(key: String) -> bool: return _far.has(key)
+## the far mesh for a pose and what he still has on him, by its key: "<pose>|<sniper><helmet><canteen>" (1 or 0 each; a
+## pose as pose_of names them). Made once, on a rig of its own (nobody's: whoever it is for is not moved), and kept
+static func far_of(key: String) -> ArrayMesh:
+	if _far.has(key): return _far[key]
+	var flags := key.get_slice("|", 1); var root := Node3D.new(); var R := soldier_rig(root, null, flags.substr(0, 1) == "1")
+	if flags.substr(1, 1) == "0": shed(R, "helmet")
+	if flags.substr(2, 1) == "0": shed(R, "canteen")
+	pose(R, pose_of(key.get_slice("|", 0)))
+	var m := far_mesh(R, key); root.free()
+	return m
+## a pose by its name (what the far meshes are made in): standing on his base or off it ("g"), saluting likewise, kneeling
+## to fire, throwing, carrying, and a run at port arms or aiming in four steps ("run0".."run3", "arun0".."arun3")
+static func pose_of(name: String) -> Dictionary:
+	var ph := TAU * float(name.right(1)) / 4.0 if name.begins_with("run") or name.begins_with("arun") else 0.0
+	match name.rstrip("0123"):
+		"carry": return carry(0.0, 0.0)
+		"standg": return stand(false)
+		"salute": return salute()
+		"saluteg": return salute(false)
+		"kneel": return aim(0.0, 1.0)
+		"throw": return throw(0.45)
+		"run": return run(ph, 1.0)
+		"arun": return aim_run(ph, 1.0, 0.0)
+	return stand()
 ## all of him as one coarse mesh, as he stands now (for far off: made once for each pose and state, and kept)
 static func far_mesh(R: Dictionary, key: String) -> ArrayMesh:
 	if _far.has(key): return _far[key]
@@ -738,7 +764,7 @@ static func far_mesh(R: Dictionary, key: String) -> ArrayMesh:
 	var vs := PackedVector3Array(); var ns := PackedVector3Array(); var cs := PackedColorArray(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array(); var idx := PackedInt32Array()
 	for it: Array in R.parts:
 		var mi: MeshInstance3D = it[0]
-		if not mi.visible or not mi.is_inside_tree() and mi.get_parent() == null: continue
+		if mi == R.base and not bool(R.on_base): continue
 		var t := Transform3D.IDENTITY; var a: Node = mi
 		while a != root and a != null: t = (a as Node3D).transform * t; a = a.get_parent()
 		var arr: Array = part(str(it[1]), 2).surface_get_arrays(0); var nb := t.basis.inverse().transposed(); var o := vs.size()
@@ -750,3 +776,54 @@ static func far_mesh(R: Dictionary, key: String) -> ArrayMesh:
 	out[Mesh.ARRAY_VERTEX] = vs; out[Mesh.ARRAY_NORMAL] = ns; out[Mesh.ARRAY_COLOR] = cs; out[Mesh.ARRAY_TEX_UV] = uv; out[Mesh.ARRAY_TEX_UV2] = uv2; out[Mesh.ARRAY_INDEX] = idx
 	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out); _far[key] = am
 	return am
+
+# ---------------- for the game (ToyFoes, ToyBreak) ----------------
+const STAND_HEAD := 1.53       # the head's pivot over his base's underside, standing (S_HIP.y + S_WAIST + S_NECK.y)
+
+## the head's pivot height in his root's frame as he is posed now (how far down he has gone: kneeling, running)
+static func head_y(R: Dictionary) -> float:
+	return ((R.pelvis as Node3D).transform * (R.upper as Node3D).transform * (R.head as Node3D).position).y
+
+## his pieces as fine as lod says (0 near, 1 a little way off; 2 is what the far mesh is made of)
+static func set_lod(R: Dictionary, lod: int) -> void:
+	if int(R.get("lod", 0)) == lod: return
+	R.lod = lod
+	for it: Array in R.parts: (it[0] as MeshInstance3D).mesh = part(str(it[1]), lod)
+	if R.has("nade"): (R.nade as MeshInstance3D).mesh = part("grenade", lod)
+
+## carrying something over his head in both hands (a team match's battery), walking or running as run has him (amp 0:
+## standing), his rifle slung across his back
+static func carry(ph: float, amp: float) -> Dictionary:
+	var P := run(ph, amp)
+	P.urot = Vector3(-0.05, 0.0, 0.0); P.hrot = Vector3(0.1, 0.0, 0.0)
+	P.rifle = rifle_xf(Vector3(0.02, 0.22, -0.21), Vector3(0.55, 0.83, 0.0), Vector3(0.0, 0.0, -1.0))
+	for sd: String in ["l", "r"]:
+		var s := 1.0 if sd == "l" else -1.0
+		P["hand_" + sd] = Transform3D(Basis(Vector3(0, 0, 1), Vector3(0, -1, 0), Vector3(1, 0, 0)), Vector3(s * 0.17, 0.74, 0.16))   # (each fist over its wrist, under the load)
+		P["pole_" + sd] = Vector3(s, -0.2, -0.4)
+	return P
+
+## firing on the move (a soldier sidestepping in a fight): his legs running, the rest of him aiming as he stands
+static func aim_run(ph: float, amp: float, pitch: float) -> Dictionary:
+	var P := run(ph, amp); var A := aim(pitch, 0.0)
+	for key: String in ["urot", "hrot", "rifle", "hand_r", "hand_l", "pole_r", "pole_l"]: P[key] = A[key]
+	return P
+
+## a point on a lofted piece's skin: round at a (0 out to +x, PI/2 its front, +z), at height y (as _ring has it)
+static func skin(rows: Array, sq: float, a: float, y: float) -> Vector3:
+	var r := _row_at(rows, y); var e := 2.0 / sq; var c := cos(a); var s := sin(a)
+	return Vector3(float(r[3]) + float(r[0]) * signf(c) * pow(absf(c), e), y, float(r[4]) + (float(r[1]) if s >= 0.0 else float(r[2])) * signf(s) * pow(absf(s), e))
+## ...its outward way there
+static func skin_normal(rows: Array, sq: float, a: float, y: float) -> Vector3:
+	var e := 0.01; var ta := skin(rows, sq, a + e, y) - skin(rows, sq, a - e, y); var ty := skin(rows, sq, a, y + 0.004) - skin(rows, sq, a, y - 0.004)
+	var n := ty.cross(ta).normalized(); var r := _row_at(rows, y)
+	if n.dot(skin(rows, sq, a, y) - Vector3(float(r[3]), y, float(r[4]))) < 0.0: n = -n
+	return n
+## the place on a piece's skin nearest p (its height kept within the piece): [a, y, the point, how far p is from it]
+static func skin_near(rows: Array, sq: float, p: Vector3) -> Array:
+	var y0: float = rows[0][0]; var y1: float = rows[rows.size() - 1][0]
+	var y := clampf(p.y, minf(y0, y1) + 0.01, maxf(y0, y1) - 0.01); var r := _row_at(rows, y)
+	var dx := (p.x - float(r[3])) / maxf(float(r[0]), 0.001); var dz := (p.z - float(r[4])) / maxf(float(r[1]) if p.z >= float(r[4]) else float(r[2]), 0.001)
+	var h := sq * 0.5; var a := atan2(signf(dz) * pow(absf(dz), h), signf(dx) * pow(absf(dx), h))
+	var q := skin(rows, sq, a, y)
+	return [a, y, q, q.distance_to(p)]

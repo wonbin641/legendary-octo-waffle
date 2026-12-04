@@ -162,6 +162,11 @@ func make(key: String, parts: Array, at: Transform3D, v: Vector3, w: Vector3, ki
 	var n := Node3D.new(); _root().add_child(n); n.global_transform = at
 	var mi := MeshInstance3D.new(); mi.mesh = tf.en._box_mesh(key, parts); mi.material_override = mat if mat != null else tf.en._mat; n.add_child(mi)
 	return take(n, v, w, kind)
+## ...or of one mesh made already (a soldier's helmet, his canteen: as he wore them)
+func make_mesh(mesh: Mesh, at: Transform3D, v: Vector3, w: Vector3, kind := "plastic", mat: Material = null) -> Piece:
+	var n := Node3D.new(); _root().add_child(n); n.global_transform = at
+	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = mat if mat != null else tf.en._mat; n.add_child(mi)
+	return take(n, v, w, kind)
 
 func _room() -> void:
 	var live := 0; var oldest: Piece = null
@@ -344,62 +349,80 @@ func struck(e: Enemies.Foe, at: Vector3, dir: Vector3, weak: bool, dmg: float) -
 		_: _hit_figure(e, at, dir)
 	if tf.en.cause == "shotgun": wet(e)   # the pump water gun
 
-# ---- plastic soldiers: the skin whitens where it was struck; a shot to the head knocks the helmet off, a hard one the pack
-const S_UP := [[Vector3(0, 0.36, 0), Vector3(0.22, 0.31, 0.13)], [Vector3(0, 0.8, 0.01), Vector3(0.11, 0.125, 0.12)]]   # the torso's box and the head's, in the upper half's frame
-const S_LEG := [[Vector3(0, -0.45, 0), Vector3(0.075, 0.45, 0.085)]]
-const S_LEG_SIT := [[Vector3(0, 0, 0.21), Vector3(0.075, 0.085, 0.23)]]   # (a rider's, sitting on his car: the thigh out in front of him)
+# ---- plastic soldiers: the skin whitens where it was struck; a shot to the head knocks the helmet off, a hard one the canteen
 func _hit_soldier(e: Enemies.Foe, at: Vector3, dir: Vector3, weak: bool, dmg: float) -> void:
 	var k := e.k
 	_mark(e, at)
 	if weak and bool(k.get("helmet", false)): _shed_soldier(e, "helmet", dir)
-	elif bool(k.get("pack", false)) and (dmg >= e.max_hp * 0.3 or e.hp <= e.max_hp * 0.5): _shed_soldier(e, "pack", dir)
+	elif bool(k.get("canteen", false)) and (dmg >= e.max_hp * 0.3 or e.hp <= e.max_hp * 0.5): _shed_soldier(e, "canteen", dir)
 
+## his helmet or his canteen off him (ToyArt.shed): it flies off as the piece it was on him, in his colour
 func _shed_soldier(e: Enemies.Foe, what: String, dir: Vector3) -> void:
-	var k := e.k; k[what] = false
-	var hel := bool(k.get("helmet", false)); var pk := bool(k.get("pack", false))
-	(e.upper.get_child(0) as MeshInstance3D).mesh = tf.en._box_mesh("ts_up" + ("h" if hel else "") + ("p" if pk else ""), ToyFoes.soldier_up(hel, pk))
-	tf.rebake(e)
-	var W := "ffffff"; var m: StandardMaterial3D = k.mat; var col: Color = k.get("col0", Color(m.albedo_color, 1.0))
+	var k := e.k; k[what] = false; var R: Dictionary = k.rig
+	ToyArt.shed(R, what); tf.rebake(e)
+	var m: StandardMaterial3D = k.mat; var col: Color = k.get("col0", Color(m.albedo_color, 1.0)); var lod := int(R.get("lod", 0))
 	var d := Vector3(dir.x, 0.0, dir.z); d = d.normalized() if d.length() > 0.01 else Vector3(0, 0, 1)
 	if what == "helmet":
-		var p := make("ts_helmet", [[0.3, 0.1, 0.32, 0, 0, 0, W]], e.upper.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.95, 0)), d * rnd(1.8, 3.2) + _rv(1.0, 4.2, 5.6), _rv(9.0, -9.0, 9.0), "plastic", plastic(col))
+		var p := make_mesh(ToyArt.part("helmet", lod), (R.head as Node3D).global_transform, d * rnd(1.8, 3.2) + _rv(1.0, 4.2, 5.6), _rv(9.0, -9.0, 9.0), "plastic", plastic(col))
 		p.bounce = 0.4
 	else:
-		make("ts_pack", [[0.3, 0.34, 0.14, 0, 0, 0, W]], e.upper.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.42, -0.2)), d * rnd(1.5, 2.6) + _rv(1.0, 3.0, 4.2), _rv(7.0, -7.0, 7.0), "plastic", plastic(col))
+		var at: Transform3D = (R.upper as Node3D).global_transform * Transform3D(Basis.from_euler(Vector3(0, ToyArt.CANTEEN_YAW, 0)), ToyArt.CANTEEN_AT)
+		make_mesh(ToyArt.part("canteen", lod), at, d * rnd(1.5, 2.6) + _rv(1.0, 3.0, 4.2), _rv(7.0, -7.0, 7.0), "plastic", plastic(col))
 	snd("toy_stud", e.pos + Vector3(0, 1.5, 0), 0.8, 0.05, rnd(0.6, 0.75))
 
-## the pale mark of bent plastic, on the face of the part nearest where the shot struck
-func _mark(e: Enemies.Foe, at: Vector3) -> void:
-	var p: Vector3 = e.upper.global_transform.affine_inverse() * at
-	var anchor: Node3D = e.upper; var boxes: Array = S_UP; var name := "up"
-	if p.y < 0.02:   # below the belt: the leg on that side
-		name = "ll" if p.x < 0.0 else "lr"; anchor = e.leg_l if p.x < 0.0 else e.leg_r; p = anchor.global_transform.affine_inverse() * at; boxes = S_LEG_SIT if e.carried else S_LEG
-	var bx: Array = boxes[1] if (boxes.size() > 1 and p.y > 0.68) else boxes[0]
-	var c: Vector3 = bx[0]; var h: Vector3 = bx[1]; var d := p - c; var ax := 0; var best := -1.0
-	for i in 3:
-		var f := absf(d[i]) / h[i]
-		if f > best: best = f; ax = i
-	var nrm := Vector3.ZERO; nrm[ax] = 1.0 if d[ax] >= 0.0 else -1.0
-	var q := Vector3(clampf(d.x, -h.x * 0.8, h.x * 0.8), clampf(d.y, -h.y * 0.85, h.y * 0.85), clampf(d.z, -h.z * 0.8, h.z * 0.8)); q[ax] = (h[ax] + 0.006) * nrm[ax]
-	if not e.k.has("marks"): e.k.marks = {}
-	var marks: Dictionary = e.k.marks
-	if not marks.has(name):
-		var mi := MeshInstance3D.new(); mi.mesh = ArrayMesh.new(); mi.material_override = _mark_mat(); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.set_meta("no_cast", true); anchor.add_child(mi)
-		mi.transparency = clampf(1.0 - float(e.k.get("alpha", 1.0)), 0.0, 1.0)   # (as see-through as the plastic it is on is now: fade tells it of changes)
-		marks[name] = {"mi": mi, "list": []}
-	var L: Array = marks[name].list
-	L.push_back([c + q, nrm, rnd(0.075, 0.11), rnd(0.0, TAU)])
-	if L.size() > MARKS: L.pop_front()
-	_mark_mesh(marks[name].mi, L); stats.marks = int(stats.marks) + 1
+## the pieces of him a stress mark can lie on: [name, the piece, its rows, how square its rings, made mirrored (his right)]
+static func mark_pieces(R: Dictionary) -> Array:
+	return [["up", R.torso, ToyArt.TORSO, ToyArt.SQ_TORSO, false], ["hp", R.hips, ToyArt.HIPS, ToyArt.SQ_TORSO, false], ["hd", R.face, ToyArt.HEAD, ToyArt.SQ_HEAD, false],
+		["ll", R.thigh_l, ToyArt.THIGH, 2.1, false], ["lr", R.thigh_r, ToyArt.THIGH, 2.1, true], ["sl", R.shin_l, ToyArt.SHIN, 2.1, false], ["sr", R.shin_r, ToyArt.SHIN, 2.1, true],
+		["al", R.uarm_l, ToyArt.UARM, 2.1, false], ["ar", R.uarm_r, ToyArt.UARM, 2.1, true], ["fl", R.farm_l, ToyArt.FARM, 2.1, false], ["fr", R.farm_r, ToyArt.FARM, 2.1, true]]
 
-func _mark_mesh(mi: MeshInstance3D, L: Array) -> void:
-	var vs := PackedVector3Array(); var ns := PackedVector3Array(); var uv := PackedVector2Array(); var idx := PackedInt32Array()
+## the pale mark of bent plastic where the shot struck: on the piece of him nearest it, a little patch lying on its curved
+## skin (five by five points), turned any way
+const MARK_GRID := 5
+func _mark(e: Enemies.Foe, at: Vector3) -> void:
+	var R: Dictionary = e.k.rig; var best: Array = []; var bd := INF
+	for pc: Array in mark_pieces(R):
+		var mi: MeshInstance3D = pc[1]
+		if not mi.is_inside_tree(): continue
+		var p: Vector3 = mi.global_transform.affine_inverse() * at
+		if bool(pc[4]): p.x = -p.x
+		var near := ToyArt.skin_near(pc[2], pc[3], p)
+		if float(near[3]) < bd: bd = float(near[3]); best = [pc, near]
+	if best.is_empty() or bd > 0.3: return
+	var pc: Array = best[0]; var rows: Array = pc[2]; var sq: float = pc[3]; var a0: float = best[1][0]; var y0: float = best[1][1]
+	var y_lo := minf(float(rows[0][0]), float(rows[rows.size() - 1][0])) + 0.004; var y_hi := maxf(float(rows[0][0]), float(rows[rows.size() - 1][0])) - 0.004
+	# how big: smaller on a thin limb; how far round its skin that is from here
+	var row := ToyArt._row_at(rows, y0); var thick := (float(row[0]) + (float(row[1]) + float(row[2])) * 0.5) * 0.5
+	var s := rnd(0.055, 0.08) * clampf(thick / 0.11, 0.55, 1.0)
+	var round_by := maxf((ToyArt.skin(rows, sq, a0 + 0.01, y0) - ToyArt.skin(rows, sq, a0 - 0.01, y0)).length() / 0.02, 0.01)
+	var spin := rnd(0.0, TAU); var cs := cos(spin); var sn := sin(spin)
+	var vs := PackedVector3Array(); var ns := PackedVector3Array(); var uv := PackedVector2Array(); var mir := -1.0 if bool(pc[4]) else 1.0
+	for j in MARK_GRID:
+		for i in MARK_GRID:
+			var u := (float(i) / (MARK_GRID - 1) - 0.5) * 2.0; var v := (float(j) / (MARK_GRID - 1) - 0.5) * 2.0
+			var ru := u * cs - v * sn; var rv := u * sn + v * cs
+			var a := a0 + clampf(ru * s / round_by, -1.3, 1.3); var y := clampf(y0 + rv * s, y_lo, y_hi)
+			var n := ToyArt.skin_normal(rows, sq, a, y); var q := ToyArt.skin(rows, sq, a, y) + n * 0.0045
+			vs.push_back(Vector3(q.x * mir, q.y, q.z)); ns.push_back(Vector3(n.x * mir, n.y, n.z)); uv.push_back(Vector2(float(i) / (MARK_GRID - 1), 1.0 - float(j) / (MARK_GRID - 1)))
+	if not e.k.has("marks"): e.k.marks = {}
+	var marks: Dictionary = e.k.marks; var name: String = pc[0]
+	if not marks.has(name):
+		var mm := MeshInstance3D.new(); mm.name = "Marks"; mm.mesh = ArrayMesh.new(); mm.material_override = _mark_mat(); mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mm.set_meta("no_cast", true); (pc[1] as Node3D).add_child(mm)
+		mm.transparency = clampf(1.0 - float(e.k.get("alpha", 1.0)), 0.0, 1.0)   # (as see-through as the plastic it is on is now: fade tells it of changes)
+		marks[name] = {"mi": mm, "list": []}
+	var L: Array = marks[name].list
+	L.push_back([vs, ns, uv])
+	if L.size() > MARKS: L.pop_front()
+	_patch_mesh(marks[name].mi, L); stats.marks = int(stats.marks) + 1
+
+## the marks on one piece as one mesh: each its patch of points, four by four little squares
+func _patch_mesh(mi: MeshInstance3D, L: Array) -> void:
+	var vs := PackedVector3Array(); var ns := PackedVector3Array(); var uv := PackedVector2Array(); var idx := PackedInt32Array(); var G := MARK_GRID
 	for it: Array in L:
-		var o: Vector3 = it[0]; var n: Vector3 = it[1]; var s: float = it[2]
-		var u := n.cross(Vector3.UP) if absf(n.y) < 0.9 else Vector3.RIGHT; u = u.normalized().rotated(n, float(it[3])); var v := n.cross(u)
-		var j := vs.size()
-		vs.append_array([o - u * s - v * s, o + u * s - v * s, o + u * s + v * s, o - u * s + v * s]); ns.append_array([n, n, n, n])
-		uv.append_array([Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]); idx.append_array([j, j + 1, j + 2, j, j + 2, j + 3])
+		var o := vs.size(); vs.append_array(it[0]); ns.append_array(it[1]); uv.append_array(it[2])
+		for j in G - 1:
+			for i in G - 1:
+				var q := o + j * G + i; idx.append_array([q, q + 1, q + G + 1, q, q + G + 1, q + G])
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = idx
 	var am := mi.mesh as ArrayMesh; am.clear_surfaces(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 
@@ -422,7 +445,7 @@ static func mark_image() -> Image:
 func _mark_mat() -> Material:
 	if not _mats.has("mark"):
 		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.97, 0.98, 0.95, 0.95); m.albedo_texture = ImageTexture.create_from_image(mark_image())
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.95; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.95; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.texture_repeat = false
 		if Gfx.fplus: m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.disable_fog = true   # (the computer's renderer mixes see-through things in its own way: Gfx.see_through; there the mark is its own pale colour)
 		_mats["mark"] = Gfx.see_through(m)
 	return _mats["mark"]
@@ -582,7 +605,7 @@ func _shared_skin(key: String, wet_on: bool, goo_on: String, ch: int) -> Materia
 ## the strings of syrup between a walking toy's feet and the floor
 func _strands(e: Enemies.Foe, show: bool) -> void:
 	var k := e.k
-	if not show or e.leg_l == null or e.carried:   # (a rider sits: no strands from his feet to the floor)
+	if not show or e.leg_l == null:
 		if k.has("strands"):
 			for n in k.strands: (n as Node3D).queue_free()
 			k.erase("strands")
@@ -593,6 +616,11 @@ func _strands(e: Enemies.Foe, show: bool) -> void:
 			var mi := MeshInstance3D.new(); mi.mesh = _strand_mesh(); mi.material_override = _goo_mat(str(k.goo)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.set_meta("no_cast", true); e.g.add_child(mi); made.push_back(mi)
 		k.strands = made
 	var legs := [e.leg_l, e.leg_r]; var lift := (floor_at(e.pos.x, e.pos.y, e.pos.z, e.R) - e.pos.y) / maxf(e.g.scale.y, 0.01)   # (the floor the blob lies on, in his own measure)
+	if k.has("rig"):   # a plastic soldier: from under each boot's sole
+		for i in 2:
+			var ft: Node3D = k.rig["foot_l" if i == 0 else "foot_r"]; var mi: MeshInstance3D = k.strands[i]; var sole := ft.position.y - ToyArt.S_ANKLE
+			mi.visible = ft.is_visible_in_tree(); mi.position = Vector3(ft.position.x, lift, ft.position.z); mi.scale = Vector3(1.0, maxf(sole - lift, 0.02), 1.0)
+		return
 	for i in 2:
 		var leg: Node3D = legs[i]; var mi: MeshInstance3D = k.strands[i]; var hip := leg.position.y; var s := leg.rotation.x
 		var sole := hip - (hip - 0.02) * cos(s)
@@ -700,8 +728,11 @@ func dying(e: Enemies.Foe, dt: float) -> bool:
 func _fall_soldier(e: Enemies.Foe, d: Vector3, blast: bool) -> void:
 	var k := e.k; var m: StandardMaterial3D = k.mat
 	m.albedo_color.a = 1.0; m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED; fade(e, 1.0)   # (fallen while it was see-through: whole again)
-	for c in e.g.get_children(): (c as Node3D).visible = true
-	var air := e.carried or e.pos.y > Phys.ground_at(e.pos.x, e.pos.y, e.pos.z, e.R) + 0.25
+	var R: Dictionary = k.rig
+	for c in e.g.get_children(): (c as Node3D).visible = c != R.base or bool(R.on_base)   # (his base only if he stood on it)
+	(R.nade as Node3D).visible = false
+	ToyArt.set_lod(R, 1)   # (a little coarser from here on: he becomes one mesh where he comes to lie)
+	var air := e.pos.y > Phys.ground_at(e.pos.x, e.pos.y, e.pos.z, e.R) + 0.25
 	if blast or air:
 		var v := d * (rnd(3.0, 5.5) if blast else rnd(1.8, 2.8)) + Vector3(0, rnd(9.5, 12.5) if blast else rnd(2.5, 4.0), 0)
 		var p := take(e.g, v, Vector3.UP.cross(d).normalized() * (rnd(9.0, 13.0) if blast else rnd(4.0, 6.5)) + Vector3(0, rnd(-3.0, 3.0), 0), "plastic")
@@ -713,6 +744,16 @@ const TOPPLE := 0.5          # seconds from upright to the floor
 ## comes down first (its head, falling on its back; a shoulder, falling sideways; its gun, falling on its face)
 func lie_angle(e: Enemies.Foe, d: Vector3) -> float:
 	var pivot := _pivot(e, d); var best := PI / 2.0 + 0.35
+	var R: Dictionary = e.k.get("rig", {})
+	if not R.is_empty():   # (his rounded parts: their own corners, at their coarsest; a box round a slanting limb stands out far past it)
+		for it: Array in R.parts:
+			var mi: MeshInstance3D = it[0]
+			if not mi.is_visible_in_tree(): continue
+			var gt := mi.global_transform
+			for v: Vector3 in (ToyArt.part(str(it[1]), 2).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+				var p: Vector3 = gt * v; var h := p.y - pivot.y
+				if h > 0.08: best = minf(best, PI / 2.0 + atan2((pivot - p).dot(d), h))
+		return clampf(best, 0.9, PI / 2.0 + 0.35)
 	for c in e.g.find_children("*", "MeshInstance3D", true, false):
 		var mi := c as MeshInstance3D
 		if mi.mesh == null or not mi.is_visible_in_tree(): continue
@@ -722,10 +763,16 @@ func lie_angle(e: Enemies.Foe, d: Vector3) -> float:
 			if h > 0.08: best = minf(best, PI / 2.0 + atan2((pivot - p).dot(d), h))
 	return clampf(best, 0.9, PI / 2.0 + 0.35)
 
-## the edge of its base on the side it falls to (the base is 0.7 wide and 0.5 deep, its middle a little ahead of him)
+## the edge of what he stands on, on the side he falls to: his base's (its peanut outline, ToyArt.base_outline), or off
+## it (kneeling, running) his knees' and feet's, a little way out from him
+var _outline := PackedVector2Array()
 func _pivot(e: Enemies.Foe, d: Vector3) -> Vector3:
-	var fwd := Vector3(sin(e.yaw), 0.0, cos(e.yaw)); var right := Vector3(fwd.z, 0.0, -fwd.x); var along := d.dot(fwd)
-	return e.pos + d * ((0.3 if along > 0.0 else 0.2) * absf(along) + 0.35 * absf(d.dot(right)))
+	var R: Dictionary = e.k.get("rig", {}); var sc := e.g.scale.x if e.g != null else 1.0
+	if not R.is_empty() and not bool(R.get("on_base", true)): return e.pos + d * 0.2 * sc
+	if _outline.is_empty(): _outline = ToyArt.base_outline(48)
+	var fwd := Vector3(sin(e.yaw), 0.0, cos(e.yaw)); var side := Vector3(fwd.z, 0.0, -fwd.x); var dl := Vector2(d.dot(side), d.dot(fwd)); var reach := 0.0
+	for q: Vector2 in _outline: reach = maxf(reach, q.x * dl.x + (0.02 - q.y) * dl.y)
+	return e.pos + d * reach * sc
 
 func _topple(e: Enemies.Foe, dt: float) -> bool:
 	var k := e.k; k.dt = float(k.dt) + dt; var t := float(k.dt); var lie := float(k.lie); var ang := lie

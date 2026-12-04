@@ -1670,30 +1670,23 @@ func _ready() -> void:
 	gm.begin(9); var s5_tf: ToyFoes = en.toys; pl.invuln = 1e9
 	var s5_kinds := {}
 	for e in en.list: s5_kinds[e.type] = int(s5_kinds.get(e.type, 0)) + 1
-	var s5_riders := en.list.filter(func(e): return e.carried)
-	check("stage 5: a hundred toys: 42 plastic soldiers (12 of them sitting on the 12 wind-up cars), 22 action figures, 24 brick figures",
+	var s5_guards := en.list.filter(func(e): return e.type == "soldier" and e.k.role == "guard"); var s5_units := en.list.filter(func(e): return e.type == "rc")
+	check("stage 5: a hundred toys: 42 plastic soldiers (12 of them on guard, one by each of the 12 wind-up units), 22 action figures, 24 brick figures",
 		en.list.size() == 100 and gm.goal == 100 and s5_kinds.get("soldier", 0) == 42 and s5_kinds.get("figure", 0) == 22 and s5_kinds.get("rc", 0) == 12 and s5_kinds.get("brick", 0) == 24
-		and s5_riders.size() == 12 and s5_riders.all(func(r): return r.type == "soldier" and r.k.car.type == "rc" and r.k.car.k.rider == r), s5_kinds)
+		and s5_guards.size() == 12 and s5_guards.all(func(gd): return s5_units.any(func(u): return Vector2(u.pos.x - gd.pos.x, u.pos.z - gd.pos.z).length() < 5.0)), s5_kinds)
 	var s5_bad := ""
 	for e in en.list:
-		if e.carried:   # a rider sits on the roof of his car
-			var c5: Vector3 = e.k.car.pos
-			if absf(e.pos.y - c5.y - ToyFoes.SEAT.y) > 0.01 or Vector2(e.pos.x - c5.x, e.pos.z - c5.z).length() > 0.2: s5_bad = "rider %s on %s" % [str(e.pos), str(c5)]; break
-			continue
 		var gy5 := Phys.ground_at(e.pos.x, e.pos.y + 0.1, e.pos.z, e.R)
 		if absf(gy5 - e.pos.y) > 0.05 or Phys.collide_at(e.pos.x, e.pos.y + 0.05, e.pos.z, e.R, 1.5) != null: s5_bad = "%s %s" % [e.type, str(e.pos)]; break
-	check("stage 5: every toy stands on something and inside nothing (a rider on his car's roof)", s5_bad == "", s5_bad)
-	# a rider sits (1.35.0, the owner's: they stood on the roof before): his hips on the cabin's roof, his knees bent over its
-	# front and his feet on the bonnet, no base under him; far off he is drawn sitting too
-	var s5_sr = s5_riders[0]; var s5_sc = s5_sr.k.car; var s5_lm := s5_sr.leg_l.get_child(0) as MeshInstance3D
-	var s5_hip: float = (s5_sr.leg_l as Node3D).global_position.y - s5_sc.pos.y; var s5_lb: AABB = s5_lm.global_transform * s5_lm.mesh.get_aabb()
-	var s5_fwd := Vector3(sin(s5_sc.yaw), 0, cos(s5_sc.yaw)); var s5_foot: Vector3 = (s5_sr.leg_l as Node3D).global_transform * Vector3(0, -0.31, 0.68)
-	var s5_toe: float = (s5_foot - s5_sc.pos).dot(s5_fwd); var s5_feet: float = s5_lb.position.y - s5_sc.pos.y
-	var s5_based: bool = s5_sr.g.find_children("*", "MeshInstance3D", true, false).any(func(m): return (m as MeshInstance3D).mesh == en._box_mesh("ts_base", ToyFoes.SOLDIER_BASE))
-	var s5_fb: AABB = (s5_sr.far.mesh as Mesh).get_aabb() if s5_sr.far != null else AABB(); var s5_far_ok: bool = s5_sr.far != null and s5_fb.position.y > 0.15 and s5_fb.end.z > 0.6   # (nothing of him down at his feet' mark: no base, no legs hanging; his shins out in front)
-	check("stage 5: a rider sits on his car: his hips on the cabin's roof (0.85 m up), his knees bent over its front and his feet on the bonnet (0.5 m up, half a metre ahead), no base under him; far off he is drawn sitting too",
-		absf(s5_hip - 0.855) < 0.02 and absf(s5_feet - 0.5) < 0.03 and s5_toe > 0.3 and s5_toe < 0.8 and s5_lm.mesh == en._box_mesh("ts_leg_sit", ToyFoes.sit_leg()) and not s5_based and s5_far_ok and s5_sr.parts[3].o.z > 0.1,
-		[s5_hip, s5_feet, s5_toe, s5_based, s5_fb])
+	check("stage 5: every toy stands on something and inside nothing", s5_bad == "", s5_bad)
+	# the plastic soldier (1.44.0, the owner's photographs): a body of rounded parts on his peanut-shaped base, at port arms; far
+	# off one mesh of him as he stands; all of him in his one plastic
+	var s5_sd = en.list.filter(func(e): return e.type == "soldier" and e.k.role == "trooper")[0]; var s5_R: Dictionary = s5_sd.k.rig
+	var s5_fb: AABB = (s5_sd.far.mesh as Mesh).get_aabb() if s5_sd.far != null else AABB()
+	var s5_one: bool = (s5_R.parts as Array).all(func(it): return (it[0] as MeshInstance3D).material_override == s5_sd.k.mat)
+	check("stage 5: a plastic soldier is the photographs' toy: his base and his body under him, standing on his base at port arms; far off one mesh of him so (base to helmet top, 0 to 1.8 m); all of him his one plastic",
+		s5_sd.g.get_child(0) == s5_R.base and s5_sd.g.get_child(1) == s5_R.pelvis and bool(s5_R.on_base) and str(s5_sd.k.act) == "stand" and str(s5_sd.k.far_key) == "stand|011"
+		and absf(s5_fb.position.y) < 0.03 and absf(s5_fb.end.y - 1.8) < 0.12 and s5_one, [s5_sd.k.far_key, s5_fb, s5_one])
 	var s5_first: Vector3 = en.list[0].pos; var s5_last: Vector3 = en.list[99].pos; gm.begin(9); s5_tf = en.toys
 	check("stage 5: the same toys in the same places every time", en.list[0].pos == s5_first and en.list[99].pos == s5_last)
 	var s5_hi := {"soldier": 0.0, "figure": 0.0}
@@ -1702,18 +1695,24 @@ func _ready() -> void:
 	check("stage 5: soldiers up on the bookshelf, figures up on the wardrobe", s5_hi.soldier >= 19.9 and s5_hi.figure >= 23.9, s5_hi)
 	# plastic soldier: still for 2 s it fades, and aim help reaches only half as far; a hit shows it again; blasts barely move it
 	var s5_s = en.list.filter(func(e): return e.type == "soldier")[0]
-	s5_s.pos = Vector3(2, 0, 50); s5_s.k.post = s5_s.pos; s5_s.alert = false; s5_s.los = false; s5_s.k.reveal = 0.0
+	s5_s.pos = Vector3(2, 0, 50); s5_s.k.post = s5_s.pos; s5_s.alert = false; s5_s.los = false; s5_s.k.reveal = 0.0; s5_s.k.salute_cd = 99.0   # (no idle salute just now)
 	for i in 25: s5_tf.update(s5_s, 0.1, 50.0, Vector2(50, 0), 0.0)
 	var s5_eye: Vector3 = s5_s.pos + Vector3(20, 1.2, 0)
 	var s5_off := func() -> Vector3:   # just off the body: where the aim help would pull your shot onto it
 		var d0: Vector3 = (en.part_centre(s5_s, s5_s.parts[1]) - s5_eye).normalized(); return d0.rotated(d0.cross(Vector3.UP).normalized(), 0.035)
 	var s5_a1 = en.assist(s5_eye, s5_off.call(), 0.05, 30.0)
-	check("stage 5: a soldier still for 2 s crouches and fades; aim help no longer reaches it from 20 m", s5_tf.camo(s5_s) and float(s5_s.k.alpha) < 0.5 and s5_s.g.scale.y < 0.8 and s5_a1 == null, [s5_s.k.alpha, s5_s.g.scale.y])
-	check("stage 5: crouched, its head is lower too (the hit spheres follow it down)", absf(en.part_centre(s5_s, s5_s.parts[0]).y - s5_s.pos.y - 1.72 * s5_s.g.scale.y) < 0.01)
+	check("stage 5: a soldier still for 2 s fades, standing at port arms on his base (1.44.0: no longer crouching); aim help no longer reaches it from 20 m",
+		s5_tf.camo(s5_s) and float(s5_s.k.alpha) < 0.5 and str(s5_s.k.act) == "stand" and bool(s5_s.k.rig.on_base) and s5_a1 == null, [s5_s.k.alpha, s5_s.k.act])
 	s5_s.vel = Vector3.ZERO; en.damage(s5_s, 1, s5_s.pos, Vector3(1, 0, 0), false)
 	check("stage 5: a hit gives it away (aim help finds it again) and barely shoves it", not s5_tf.camo(s5_s) and en.assist(s5_eye, s5_off.call(), 0.05, 30.0) != null and absf(s5_s.vel.x - 0.18) < 1e-4, s5_s.vel)
+	# having seen you, he kneels to fire (the film's): his head lower, the hit spheres down with it
+	s5_s.alert = true; s5_s.los = true; s5_s.k.nade_cd = 99.0; s5_s.fire_t = 9.0
+	for i in 5: s5_tf.update(s5_s, 0.1, 50.0, Vector2(50, 0), 0.0)
+	var s5_sy: float = s5_s.k.sy
+	check("stage 5: having seen you a soldier kneels to fire: off his base, his head lower (about three quarters up), the hit spheres down with it",
+		str(s5_s.k.act) == "kneel" and s5_sy < 0.8 and s5_sy > 0.6 and not (s5_s.k.rig.base as Node3D).visible and absf(en.part_centre(s5_s, s5_s.parts[0]).y - s5_s.pos.y - 1.72 * s5_sy) < 0.01, [s5_s.k.act, s5_sy])
 	# ...and still, it blinks: out of sight for a second, back for a second, over and over (not drawn at all while out of sight)
-	var s5_bl = en.list.filter(func(e): return e.type == "soldier" and not e.carried)[3]
+	var s5_bl = en.list.filter(func(e): return e.type == "soldier")[3]
 	s5_bl.pos = Vector3(-2, 0, 50); s5_bl.k.post = s5_bl.pos; s5_bl.alert = false; s5_bl.los = false; s5_bl.k.reveal = 0.0; s5_bl.k.still = 0.0; s5_bl.k.blink = 0.0; s5_bl.k.move_t = 0.0
 	var s5_seen := []; var s5_drawn := []
 	for i in 112:
@@ -1746,24 +1745,46 @@ func _ready() -> void:
 	check("stage 5: a toy within 8 m of a car shares its battery: it shoots 1.4 times as fast", s5_tf._share(s5_near) == ToyFoes.SHARE_MUL and s5_tf._share(s5_s) == 1.0)
 	pl.hp = Player.MAX_HP; pl.pos = Vector3(s5_r.pos.x + 1.5, 0, s5_r.pos.z); en.damage(s5_r, 999, s5_r.pos, Vector3(0, 0, 1), false)
 	check("stage 5: broken, its battery bursts: sparks for you close by", not s5_r.alive and Player.MAX_HP - pl.hp >= 15.0 and Player.MAX_HP - pl.hp <= 25.0, Player.MAX_HP - pl.hp)
-	# riders: a plastic soldier standing on each car, two toys with their own health; the car drives itself, the rider only shoots
-	var s5_rd = s5_r.k.get("rider", null)
-	check("stage 5: its car broken, the rider steps down onto the floor and fights on, a soldier on foot", s5_rd != null and s5_rd.alive and not s5_rd.carried and s5_rd.k.role == "trooper"
-		and absf(s5_rd.pos.y - Phys.ground_at(s5_rd.pos.x, s5_rd.pos.y + 0.2, s5_rd.pos.z, s5_rd.R)) < 0.05, s5_rd.pos if s5_rd != null else null)
-	var s5_stood: bool = s5_rd != null and (s5_rd.leg_l.get_child(0) as MeshInstance3D).mesh == en._box_mesh("ts_leg", ToyFoes.soldier_leg()) and (s5_rd.leg_r.get_child(0) as MeshInstance3D).mesh == en._box_mesh("ts_leg", ToyFoes.soldier_leg())
-	var s5_base2: bool = s5_rd != null and (s5_rd.g.get_child(0).get_child(0) as MeshInstance3D).mesh == en._box_mesh("ts_base", ToyFoes.SOLDIER_BASE)
-	check("stage 5: down off his car he stands again: his legs straight, his base under him (and his legs hit where they are again)", s5_stood and s5_base2 and s5_rd.parts[3].o == Vector3(0, 0.48, 0) and s5_rd.far != null, [s5_stood, s5_base2])
-	var s5_c2 = en.list.filter(func(e): return e.type == "rc" and e.alive and e.k.get("rider", null) != null)[0]; var s5_r2 = s5_c2.k.rider; var s5_h0: float = s5_c2.hp
+	# guards (1.44.0, the owner's film: the soldier and the unit are toys of their own): a plastic soldier posted by each wind-up
+	# unit, each with his own health; seeing you he kneels and fires, a green flash at his muzzle; the unit drives itself
+	var s5_c2 = en.list.filter(func(e): return e.type == "rc" and e.alive)[0]; var s5_h0: float = s5_c2.hp
+	var s5_r2 = en.list.filter(func(e): return e.type == "soldier" and e.k.role == "guard" and e.alive).reduce(func(a, b): return b if a == null or b.pos.distance_to(s5_c2.pos) < a.pos.distance_to(s5_c2.pos) else a, null)
+	var s5_on_post: bool = s5_r2 != null and s5_r2.pos.distance_to(s5_c2.pos) < 5.0 and str(s5_r2.k.act) == "stand" and bool(s5_r2.k.rig.on_base)
 	en.damage(s5_r2, 30, s5_r2.pos, Vector3(0, 0, 1), false)
-	check("stage 5: the rider and his car each have their own health: a shot at the rider leaves the car whole", s5_r2.hp == s5_r2.max_hp - 30.0 and s5_c2.hp == s5_h0 and s5_r2.alive and s5_c2.alive)
+	check("stage 5: a guard stands at port arms on his base by his unit, a toy of his own: a shot at him leaves the unit whole", s5_on_post and s5_r2.hp == s5_r2.max_hp - 30.0 and s5_c2.hp == s5_h0 and s5_r2.alive and s5_c2.alive)
 	seed(5149)   # (out of sight the car drives about at random from here on: the same draws every run, so the car below starts where it always does)
 	s5_c2.pos = Vector3(-30, 0, 48.5); s5_c2.yaw = PI / 2; s5_c2.k.v = 0.0; s5_c2.k.back_t = 0.0; s5_c2.k.wander_t = 0.0; s5_c2.vel = Vector3.ZERO; s5_c2.alert = true; s5_c2.los = false
-	s5_r2.alert = true; s5_r2.los = true; s5_r2.react = 0.0; s5_r2.fire_t = 0.0; s5_r2.burst = 0; pl.pos = Vector3(-30, 0, 70.0); pr.clear(); var s5_shot := 0; var s5_off2 := 0.0
+	s5_r2.pos = Vector3(-26, 0, 52.0); s5_r2.g.position = s5_r2.pos; s5_r2.k.post = s5_r2.pos; s5_r2.k.move_t = 0.0; s5_r2.k.back_t = 0.0; s5_r2.k.nade_cd = 99.0
+	s5_r2.alert = true; s5_r2.los = true; s5_r2.react = 0.0; s5_r2.fire_t = 0.0; s5_r2.burst = 0; pl.pos = Vector3(-30, 0, 70.0); pr.clear(); var s5_shot := 0
+	var s5_flashes := func() -> int:   # (the flash: a quick green glow at his muzzle, ToyFoes.flash)
+		return fxn._glow.p.filter(func(s): return is_equal_approx(float(s[1]), 0.07) and is_equal_approx(float(s[4]), 0.38) and (s[2] as Vector3).distance_to(s5_r2.pos) < 2.0 and (s[6] as Color).g > (s[6] as Color).r and (s[6] as Color).g > (s[6] as Color).b).size()
+	var s5_fl0: int = s5_flashes.call()
 	for i in 90:
 		var s5_tc := Vector2(pl.pos.x - s5_c2.pos.x, pl.pos.z - s5_c2.pos.z); s5_tf.update(s5_c2, 0.02, s5_tc.length(), s5_tc, atan2(s5_tc.x, s5_tc.y))
 		var s5_tr := Vector2(pl.pos.x - s5_r2.pos.x, pl.pos.z - s5_r2.pos.z); s5_tf.update(s5_r2, 0.02, s5_tr.length(), s5_tr, atan2(s5_tr.x, s5_tr.y))
-		s5_shot = maxi(s5_shot, pr.list.size()); s5_off2 = maxf(s5_off2, Vector2(s5_r2.pos.x - s5_c2.pos.x, s5_r2.pos.z - s5_c2.pos.z).length())
-	check("stage 5: the rider goes where his car goes, sitting on its roof, and shoots when he sees you", s5_shot > 0 and s5_off2 < 0.2 and absf(s5_r2.pos.y - s5_c2.pos.y - ToyFoes.SEAT.y) < 0.01 and s5_c2.pos.distance_to(Vector3(-30, 0, 48.5)) > 1.0, [s5_shot, s5_off2])
+		s5_shot = maxi(s5_shot, pr.list.size())
+	var s5_fl: int = s5_flashes.call() - s5_fl0
+	check("stage 5: a guard who sees you kneels and fires, off his base, a green flash at his muzzle with each shot (the film's); his unit drives itself",
+		s5_shot > 0 and s5_fl >= 1 and str(s5_r2.k.act) == "kneel" and not (s5_r2.k.rig.base as Node3D).visible and s5_c2.pos.distance_to(Vector3(-30, 0, 48.5)) > 1.0, [s5_shot, s5_fl, s5_r2.k.act])
+	# a trooper's grenade (1.44.0, the film's): now and then, you neither too near nor too far, he throws one at you over the top of
+	# his arc; it lands, ticks three times and goes off in a green puff, hurting you by how near you are
+	var s5_gn = en.list.filter(func(e): return e.type == "soldier" and e.k.role == "trooper" and e.alive)[6]; var s5_gc: Color = (s5_gn.k.mat as StandardMaterial3D).albedo_color
+	s5_gn.pos = Vector3(-28, 0, 48.5); s5_gn.g.position = s5_gn.pos; s5_gn.yaw = PI / 2; s5_gn.k.post = s5_gn.pos; s5_gn.k.move_t = 0.0; s5_gn.k.back_t = 0.0; s5_gn.alert = true; s5_gn.los = true
+	var s5_inv: float = pl.invuln; var s5_php: float = pl.hp; s5_gn.react = 0.0; s5_gn.burst = 0; s5_gn.fire_t = 9.0; s5_gn.k.nade_cd = 0.0; pl.pos = Vector3(-14, 0, 48.5); pl.vel = Vector3.ZERO; pl.invuln = 0.0; pl.hp = Player.MAX_HP; pr.clear()
+	var s5_kl: bool = Snd.keep_log; Snd.keep_log = true; Snd.played.clear(); var s5_nade = null; var s5_rel := -1.0; var s5_acts := {}
+	for i in 60:
+		var s5_tg := Vector2(pl.pos.x - s5_gn.pos.x, pl.pos.z - s5_gn.pos.z); s5_tf.update(s5_gn, 0.02, s5_tg.length(), s5_tg, atan2(s5_tg.x, s5_tg.y)); s5_acts[str(s5_gn.k.act)] = true
+		if s5_nade == null:
+			for q in pr.list:
+				if q.kind == "egren" and str(q.get("mode", "")) == "toy": s5_nade = q; s5_rel = (i + 1) * 0.02
+	var s5_ncol: Color = ((s5_nade.m as MeshInstance3D).material_override as StandardMaterial3D).albedo_color if s5_nade != null else Color.BLACK; var s5_hp0: float = pl.hp
+	for i in 100: pr.update(1.0 / 30.0)
+	var s5_lost: float = s5_hp0 - pl.hp
+	check("stage 5: a trooper throws a grenade at you now and then (you 7 to 24 m off): he winds up and lets it go at about 0.6 s, in his colour; it lands by you, ticks three times and goes off in a green puff, hurting you by how near (up to 30)",
+		s5_nade != null and absf(s5_rel - ToyArt.RELEASE * ToyFoes.NADE_T) < 0.05 and s5_acts.has("throw") and Color(s5_ncol, 1.0).is_equal_approx(Color(s5_gc, 1.0))
+		and pr.list.filter(func(q): return q.kind == "egren").is_empty() and Snd.played.count("toy_click") == 4 and Snd.played.count("toy_boom") == 1 and s5_lost > 5.0 and s5_lost <= 30.0,
+		[s5_nade != null, s5_rel, s5_acts.keys(), s5_lost, Snd.played.count("toy_click"), Snd.played.count("toy_boom")])
+	Snd.keep_log = s5_kl; pl.hp = s5_php; pl.invuln = s5_inv
 	# the car out of your sight: it drives about at random and never stops, and not faster than 6 m/s
 	seed(5150)   # (its turns are drawn at random: the same draws every run)
 	s5_c2.alert = false; s5_c2.los = false; pl.pos = Vector3(-30, 0, -60.0); var s5_prev: Vector3 = s5_c2.pos; var s5_path := 0.0; var s5_vmax := 0.0; var s5_vmin := INF; pr.clear()
@@ -1777,7 +1798,7 @@ func _ready() -> void:
 	var s5_cp: Vector3 = s5_c2.pos
 	for i in 50:
 		var s5_tz := Vector2(pl.pos.x - s5_c2.pos.x, pl.pos.z - s5_c2.pos.z); s5_tf.update(s5_c2, 0.02, s5_tz.length(), s5_tz, atan2(s5_tz.x, s5_tz.y))
-	check("stage 5: shot off his car, the rider is down and the car drives on by itself", not s5_r2.alive and s5_c2.alive and s5_c2.pos.distance_to(s5_cp) > 1.0)
+	check("stage 5: its guard down, the unit drives on by itself", not s5_r2.alive and s5_c2.alive and s5_c2.pos.distance_to(s5_cp) > 1.0)
 	# its driving (1.35.0, the owner's: "left alone they are always in a corner, running into the wall"): it feels its way, picks
 	# the open ways, and backs out of a wall or a corner. Out of your sight from here on
 	seed(5151); pl.pos = Vector3(0, 0, -200.0)
@@ -5344,9 +5365,12 @@ func _toy_far(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, ca
 	for e in en.list:
 		if kinds.has(e.type): continue
 		kinds[e.type] = e; var sum := 0
-		for n in parts_of.call(e): sum += int(verts.call(n))
+		if e.k.has("rig"):   # (a plastic soldier: his far mesh is his parts at their coarsest, ToyArt.far_of)
+			for it: Array in e.k.rig.parts: sum += (ToyArt.part(str(it[1]), 2) as Mesh).surface_get_array_len(0)
+		else:
+			for n in parts_of.call(e): sum += int(verts.call(n))
 		made_ok = made_ok and e.far != null and int(verts.call(e.far)) == sum and not e.is_far
-	check("every toy is made with its far mesh: all its parts merged into one (as many corners as they have together), not yet drawn", made_ok and kinds.size() == 4, kinds.keys())
+	check("every toy is made with its far mesh: all its parts merged into one (as many corners as they have together; a plastic soldier's at their coarsest), not yet drawn", made_ok and kinds.size() == 4, kinds.keys())
 	var so: Enemies.Foe = kinds.soldier; var bk: Enemies.Foe = kinds.brick; var car: Enemies.Foe = kinds.rc; en.phone = false; en.esh = 28.0
 	for e: Enemies.Foe in [so, bk, car]: e.g.visible = true
 	so.pos = Vector3(0, 0, 20); so.g.position = so.pos; look.call(so); var far40: Array = shown.call(so); var is40 := so.is_far
@@ -5411,12 +5435,11 @@ func _toy_breaks(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 				var q := Vector3(x + cos(a * TAU / 8.0) * r, 0.0, z + sin(a * TAU / 8.0) * r)
 				if Phys.collide_at(q.x, 0.05, q.z, 0.9, 1.9) == null and Phys.ground_at(q.x, 1.0, q.z, 0.9) == 0.0: return q
 		return Vector3(x, 0.0, z)
-	# a toy of a kind not used yet, stood there facing +z (a car's rider steps down first)
+	# a toy of a kind not used yet, stood there facing +z
 	var pick := func(type: String, x: float, z: float) -> Enemies.Foe:
 		for e in en.list:
-			if e.type != type or not e.alive or e.carried or e.k.has("used"): continue
+			if e.type != type or not e.alive or e.k.has("used"): continue
 			var at: Vector3 = spot.call(x, z)
-			if e.type == "rc" and e.k.get("rider") != null: tf.dismount(e.k.rider); e.k.rider = null
 			e.k.used = true; e.pos = at; e.yaw = 0.0; e.g.position = at; e.g.rotation = Vector3.ZERO; e.g.visible = true; e.vel = Vector3.ZERO; return e
 		return null
 	var run := func(sec: float) -> void:
@@ -5436,30 +5459,41 @@ func _toy_breaks(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 		for mi: MeshInstance3D in meshes.call(p):
 			var bb: AABB = mi.global_transform * mi.mesh.get_aabb(); out = out.merge(bb) if any else bb; any = true
 		return out
+	# (by its vertices, those with x from x0 to x1: a box round a box turned part way over stands out past what it holds)
+	var vbox_of := func(p: ToyBreak.Piece, x0 := -INF, x1 := INF) -> AABB:
+		var vb_lo := Vector3(INF, INF, INF); var vb_hi := -vb_lo
+		for vb_mi: MeshInstance3D in meshes.call(p):
+			for vb_s in vb_mi.mesh.get_surface_count():
+				for vb_v: Vector3 in (vb_mi.mesh.surface_get_arrays(vb_s)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+					var vb_q: Vector3 = vb_mi.global_transform * vb_v
+					if vb_q.x >= x0 and vb_q.x <= x1: vb_lo = vb_lo.min(vb_q); vb_hi = vb_hi.max(vb_q)
+		return AABB(vb_lo, vb_hi - vb_lo)
 	var new_sounds := ["toy_clatter", "toy_pop", "toy_unwind", "toy_puff", "toy_crumble", "toy_rattle", "toy_squeak", "toy_fizz", "toy_zap", "toy_stud", "toy_crane", "toy_sweep"]
 	check("the breakages have their sounds (twelve new ones, one take each, made by tools/make_sounds.py)", new_sounds.all(func(n): return Snd.takes(n).size() == 1), new_sounds.filter(func(n): return Snd.takes(n).size() != 1))
 
-	# ---- a plastic soldier: stress marks where it is struck, the helmet off to a shot at the head, the pack to a hard one ----
-	var so: Enemies.Foe = pick.call("soldier", -12.0, 50.0); var chest: Vector3 = so.pos + Vector3(0.05, 1.3, 0.3); var up_mi := so.upper.get_child(0) as MeshInstance3D
-	var whole: bool = up_mi.mesh == en._box_mesh("ts_uphp", []) and bool(so.k.helmet) and bool(so.k.pack)
+	# ---- a plastic soldier: stress marks where it is struck, the helmet off to a shot at the head, the canteen to a hard one ----
+	var so: Enemies.Foe = pick.call("soldier", -12.0, 50.0); var R: Dictionary = so.k.rig; var lod: int = int(R.lod); var chest: Vector3 = so.pos + Vector3(0.05, 1.3, 0.3)
+	var whole: bool = bool(so.k.helmet) and bool(so.k.canteen) and (R.face as MeshInstance3D).mesh == ToyArt.part("head", lod) and (R.torso as MeshInstance3D).mesh == ToyArt.part("torso", lod)
 	en.damage(so, 4.0, chest, front, false)
-	var mk: Dictionary = so.k.get("marks", {}); var ul: Array = mk.up.list if mk.has("up") else []; var m0: Array = ul[0] if ul.size() > 0 else [Vector3.ZERO, Vector3.ZERO]
-	var on_front: bool = ul.size() == 1 and (m0[1] as Vector3) == Vector3(0, 0, 1) and (m0[0] as Vector3).distance_to(Vector3(0.05, 0.38, 0.136)) < 0.002
-	var mark_mi: MeshInstance3D = mk.up.mi if mk.has("up") else null
-	var drawn_1: bool = mark_mi != null and mark_mi.get_parent() == so.upper and mark_mi.mesh.get_surface_count() == 1 and (mark_mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() == 4
+	var mk: Dictionary = so.k.get("marks", {}); var ul: Array = mk.up.list if mk.has("up") else []; var mark_mi: MeshInstance3D = mk.up.mi if mk.has("up") else null
+	var corners := func(mi: MeshInstance3D) -> int: return (mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() if mi != null and mi.mesh.get_surface_count() > 0 else 0
+	var on_front := ul.size() == 1
+	if on_front:   # (every point of it on the chest's curved skin, a few millimetres out, on its front)
+		for q: Vector3 in (ul[0][0] as PackedVector3Array): on_front = on_front and float(ToyArt.skin_near(ToyArt.TORSO, ToyArt.SQ_TORSO, q)[3]) < 0.01 and q.z > 0.0
+	var drawn_1: bool = mark_mi != null and mark_mi.get_parent() == R.torso and mark_mi.mesh.get_surface_count() == 1 and corners.call(mark_mi) == ToyBreak.MARK_GRID * ToyBreak.MARK_GRID
 	for i in 6: en.damage(so, 4.0, chest + Vector3(0.02 * i - 0.05, -0.04 * i, 0), front, false)
 	en.damage(so, 4.0, so.pos + Vector3(-0.11, 0.45, 0.2), front, false)
-	var kept: bool = ul.size() == ToyBreak.MARKS and (mark_mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() == 4 * ToyBreak.MARKS and mk.has("ll") and (mk.ll.mi as MeshInstance3D).get_parent() == so.leg_l
+	var kept: bool = ul.size() == ToyBreak.MARKS and corners.call(mark_mi) == ToyBreak.MARK_GRID * ToyBreak.MARK_GRID * ToyBreak.MARKS and mk.has("sr") and (mk.sr.mi as MeshInstance3D).get_parent() == R.shin_r
 	B.fade(so, 0.25); var fades: bool = is_equal_approx(mark_mi.transparency, 0.75); B.fade(so, 1.0)
-	check("a plastic soldier's skin whitens where it is struck: a pale mark on the face of the part nearest the shot (the chest's front; a leg's, on the leg), five kept to a part, fading with him when he goes see-through",
+	check("a plastic soldier's skin whitens where it is struck: a pale mark lying on the curved skin of the part nearest the shot (the chest's front; low on his right, his right shin), five kept to a part, fading with him when he goes see-through",
 		whole and on_front and drawn_1 and kept and fades, [whole, on_front, drawn_1, ul.size(), mk.keys(), fades])
 	var n0: int = B.pieces.size(); en.damage(so, 4.0, so.pos + Vector3(0, 1.72, 0.1), front, true)
-	var hel: ToyBreak.Piece = B.pieces[B.pieces.size() - 1] if B.pieces.size() > n0 else null
-	var helmet_off: bool = not bool(so.k.helmet) and bool(so.k.pack) and up_mi.mesh == en._box_mesh("ts_upp", []) and B.pieces.size() == n0 + 1 and hel.v.y > 4.0 and hel.state == ToyBreak.FLY
+	var hel: ToyBreak.Piece = B.pieces[B.pieces.size() - 1] if B.pieces.size() > n0 else null; var hel_m: Array = meshes.call(hel) if hel != null else []
+	var helmet_off: bool = not bool(so.k.helmet) and bool(so.k.canteen) and (R.face as MeshInstance3D).mesh == ToyArt.part("head_bare", lod) and B.pieces.size() == n0 + 1 and hel.v.y > 4.0 and hel.state == ToyBreak.FLY and hel_m.size() == 1 and (hel_m[0] as MeshInstance3D).mesh == ToyArt.part("helmet", lod)
 	en.damage(so, 4.0, so.pos + Vector3(0, 1.72, 0.1), front, true); var once: bool = B.pieces.size() == n0 + 1
-	en.damage(so, 34.0, chest, front, false); var pack_off: bool = not bool(so.k.pack) and up_mi.mesh == en._box_mesh("ts_up", []) and B.pieces.size() == n0 + 2 and so.alive
-	check("a shot at its head knocks the helmet off (once), a hard one (a third of its health at a blow, or the one that takes it under half) the pack: each flies off as a piece, and the soldier is drawn without it",
-		helmet_off and once and pack_off, [helmet_off, once, pack_off, so.hp])
+	en.damage(so, 34.0, chest, front, false); var canteen_off: bool = not bool(so.k.canteen) and (R.torso as MeshInstance3D).mesh == ToyArt.part("torso_bare", lod) and B.pieces.size() == n0 + 2 and so.alive
+	check("a shot at its head knocks the helmet off (once), a hard one (a third of its health at a blow, or the one that takes it under half) the canteen: each flies off as the piece it was on him, and the soldier is drawn without it",
+		helmet_off and once and canteen_off, [helmet_off, once, canteen_off, so.hp])
 
 	# ---- a brick figure: studs at every hit, the hat at two thirds, the cape at one third, back on when mended ----
 	var bk: Enemies.Foe = pick.call("brick", -6.0, 50.0); var bup := bk.upper.get_child(0) as MeshInstance3D; var cb: String = bk.k.tint; var bchest: Vector3 = bk.pos + Vector3(0, 1.15, 0.3)
@@ -5532,21 +5566,23 @@ func _toy_breaks(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	# ---- a plastic soldier falls stiff on its base; a blast throws it up, turning ----
 	var st: Enemies.Foe = pick.call("soldier", -12.0, 56.0); st.leg_l.rotation.x = 0.3; st.arm_r.rotation.x = -1.2; Snd.played.clear(); Snd.listener = st.pos; n0 = B.pieces.size()
 	en.damage(st, 1e6, st.pos + Vector3(0, 1.3, 0), Vector3(1, 0, 0), false)
-	var toppling: bool = str(st.k.dead) == "topple" and en.dying.has(st) and not en.list.has(st) and B.pieces.size() == n0 + 1 and not bool(st.k.pack)   # (the blow that fells him knocks his pack off)
+	var toppling: bool = str(st.k.dead) == "topple" and en.dying.has(st) and not en.list.has(st) and B.pieces.size() == n0 + 1 and not bool(st.k.canteen)   # (the blow that fells him knocks his canteen off)
 	n0 = B.pieces.size(); run.call(0.25); var up_mid: Vector3 = st.g.global_transform.basis.y.normalized()
 	var mid_way: bool = up_mid.x > 0.2 and up_mid.y > 0.5 and is_equal_approx(st.leg_l.rotation.x, 0.3) and is_equal_approx(st.arm_r.rotation.x, -1.2) and absf(st.g.global_transform.origin.y - st.pos.y) < 0.3
 	run.call(0.7); var body: ToyBreak.Piece = B.pieces[B.pieces.size() - 1] if B.pieces.size() > n0 else null
 	var lying: bool = body != null and not en.dying.has(st) and body.heavy and body.state == ToyBreak.REST and body.filed
-	var bb7: AABB = box_of.call(body) if body != null else AABB()
+	var bb7: AABB = vbox_of.call(body) if body != null else AABB()
+	var near7: float = (vbox_of.call(body, st.pos.x, st.pos.x + 0.6) as AABB).position.y - st.pos.y if body != null else INF   # (the edge of his base)
+	var far7: float = (vbox_of.call(body, st.pos.x + 0.9) as AABB).position.y - st.pos.y if body != null else INF   # (what met the floor first)
 	var rug7 := ToyRoom.rug(st.pos.x, st.pos.z)
-	var along_x: bool = bb7.size.x > 1.5 and bb7.size.y < 1.1 and bb7.position.x > st.pos.x - 0.1 and absf(bb7.position.y - st.pos.y - rug7) < 0.03 and float(st.k.lie) > 1.2 and rug7 == 0.1   # (nothing of him under the rug's top)
+	var along_x: bool = bb7.size.x > 1.5 and bb7.size.y < 1.1 and bb7.position.x > st.pos.x - 0.1 and absf(bb7.position.y - st.pos.y - rug7) < 0.03 and absf(near7 - rug7) < 0.03 and absf(far7 - rug7) < 0.03 and float(st.k.lie) > 1.2 and rug7 == 0.1   # (nothing of him under the rug's top, and he rests at both ends)
 	var s_back: Enemies.Foe = pick.call("soldier", -12.0, 62.0); var lie_back: float = B.lie_angle(s_back, Vector3(0, 0, -1)); var lie_face: float = B.lie_angle(s_back, Vector3(0, 0, 1))
-	s_back.arm_r.rotation = Vector3(-PI / 2 + 0.05, 0, 0); var lie_aim: float = B.lie_angle(s_back, Vector3(0, 0, 1)); s_back.arm_r.rotation = Vector3.ZERO
-	# (on its back its pack meets the floor first; on its face its head does, or its gun if it was aiming)
-	var lies_right: bool = lie_back < PI / 2.0 and lie_back > PI / 2.0 - 0.2 and lie_face > PI / 2.0 and lie_face < PI / 2.0 + 0.3 and lie_aim < PI / 2.0 - 0.2 and lie_aim >= 0.9
-	var fused: bool = body != null and meshes.call(body).size() == 2   # (his body's six meshes one, and his marks)
+	ToyArt.pose(s_back.k.rig, ToyArt.aim(0.0, 0.0)); var lie_aim: float = B.lie_angle(s_back, Vector3(0, 0, 1)); ToyArt.pose(s_back.k.rig, ToyArt.stand())   # (aiming as he stood)
+	# (on its back its helmet meets the floor just past flat; on its face its head does; aiming, its rifle long before)
+	var lies_right: bool = lie_back > PI / 2.0 and lie_back < PI / 2.0 + 0.2 and lie_face > PI / 2.0 and lie_face < PI / 2.0 + 0.3 and lie_aim < PI / 2.0 - 0.2 and lie_aim >= 0.9
+	var fused: bool = body != null and meshes.call(body).size() == 2   # (his body's parts one mesh, and his marks)
 	check("a plastic soldier that falls topples as it stood, legs and arms unbent, over the edge of its base away from the shot, with a hollow clatter; then it lies there on the edge of its base and whatever of it met the floor first, as one piece, drawn as one mesh (and its marks)",
-		toppling and mid_way and lying and along_x and lies_right and fused and heard.call("toy_clatter") >= 1, [toppling, mid_way, up_mid, lying, bb7, st.k.lie, lie_back, lie_face, lie_aim, fused, heard.call("toy_clatter")])
+		toppling and mid_way and lying and along_x and lies_right and fused and heard.call("toy_clatter") >= 1, [toppling, mid_way, up_mid, lying, bb7, near7, far7, st.k.lie, lie_back, lie_face, lie_aim, fused, heard.call("toy_clatter")])
 	var sb: Enemies.Foe = pick.call("soldier", -18.0, 56.0); n0 = B.pieces.size(); en.splash(sb.pos + Vector3(-1.2, 0.6, 0), 3.0, 1e6)
 	var thrown: Array = B.pieces.slice(n0).filter(func(p): return p.heavy); var tb: ToyBreak.Piece = thrown[0] if thrown.size() > 0 else null
 	var up_it_goes: bool = tb != null and str(sb.k.dead) == "thrown" and tb.state == ToyBreak.FLY and tb.v.y > 9.0 and tb.w.length() > 8.0 and tb.v.x > 2.5 and not en.blast

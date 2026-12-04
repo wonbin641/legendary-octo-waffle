@@ -71,6 +71,30 @@ func egrenade(from: Vector3, target: Vector3, mode: String) -> void:
 		"m": _mesh(Vector3.ONE * (0.07 if mode == "gl" else 0.09), "4a5236")})
 	Snd.play("thump", 1.0, from)
 
+## a plastic soldier's grenade (stage 5, the film's): the pineapple he held, of his own plastic, thrown in an arc at where
+## you will be; it bounces and rolls, ticks three times, and goes off in a puff of green (by how near you are, not
+## through a wall)
+const TOY_FUSE := 2.4
+var _nade_mats := {}
+func toy_nade(from: Vector3, target: Vector3, col: Color, dmg: float, radius: float) -> void:
+	var dx := target.x - from.x; var dz := target.z - from.z; var d := sqrt(dx * dx + dz * dz); var T := 0.8 + d / 20.0
+	var key := col.to_html(false)
+	if not _nade_mats.has(key): _nade_mats[key] = Gfx.std(Color(col, 1.0), 0.45)
+	var m := MeshInstance3D.new(); m.mesh = ToyArt.part("grenade", 1); m.material_override = _nade_mats[key]; m.position = from; add_child(m)
+	list.push_back({"kind": "egren", "mode": "toy", "pos": from, "src": from, "vel": Vector3(dx / T, (target.y - from.y + 0.5 * 9.8 * T * T) / T, dz / T), "life": TOY_FUSE + 0.5, "fuse": TOY_FUSE, "beeps": 0,
+		"dmg": dmg, "radius": radius, "m": m})
+	Snd.play("swoosh", 0.6, from)
+
+## ...going off: a green puff and a pop; it hurts you by how near (nothing through a wall), wrecks crates, never a toy
+func toy_blast(c: Vector3, radius: float, dmg: float) -> void:
+	if fx: fx.explode(c, false, [0.5, 1.0, 0.4]); fx.sparks(c, 10, [0.6, 1.0, 0.5], 4.0)
+	Snd.play("toy_boom", 1.0, c); enemies.noise(c, 40); Music.blast(c)
+	var body := Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z); var d := c.distance_to(body)
+	player.shake = maxf(player.shake, clampf(0.6 - d * 0.04, 0.0, 0.6))
+	if d < radius + Player.R and not player.out and Phys.line_of_sight(c + Vector3(0, 0.15, 0), Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z)):
+		player.hurt(roundf(dmg * clampf(1.0 - d / (radius + Player.R), 0.25, 1.0)), c, "body")
+	_crates_near(c, radius)
+
 ## a vest going off where a man fell, after a moment
 func bomb(at: Vector3, delay: float) -> void:
 	var m := _mesh(Vector3.ONE * 0.01, "4a5236"); m.visible = false
@@ -176,9 +200,15 @@ func update(dt: float) -> void:
 				if hit and p.mode == "gl": blast(p.pos, 5.5, 120.0, false); dead = true
 				elif hit:   # a thrown grenade bounces and rolls
 					var g := Phys.ground_at(p.pos.x, p.pos.y + 0.3, p.pos.z, 0.05); p.pos.y = maxf(p.pos.y, g + 0.06)
-					if absf(p.vel.y) > 1.2: Snd.play("metal", 1.0, p.pos)
+					if absf(p.vel.y) > 1.2: Snd.play("toy_rattle" if p.mode == "toy" else "metal", 1.0, p.pos)
 					p.vel = Vector3(p.vel.x * 0.45, absf(p.vel.y) * 0.3, p.vel.z * 0.45)
-			if not dead and p.mode == "nade":   # three beeps, each with a red flash, then it goes off
+			if not dead and p.mode == "toy":   # a toy's: tumbling as it goes, three ticks, each with a little green wink, then it goes off
+				p.fuse -= dt; (p.m as MeshInstance3D).rotate(Vector3(1.0, 0.3, 0.0).normalized(), dt * clampf((p.vel as Vector3).length() * 2.5, 0.0, 14.0))
+				if p.beeps < 3 and p.fuse <= 0.9 - p.beeps * 0.3:
+					p.beeps += 1; Snd.play("toy_click", 1.0, p.pos)
+					if fx: fx.glow(p.pos + Vector3(0, 0.08, 0), Vector3.ZERO, 0.14, 0.4, 0.12, Color(0.6, 1.0, 0.45, 1))
+				if p.fuse <= 0.0: toy_blast(p.pos, float(p.radius), float(p.dmg)); dead = true
+			elif not dead and p.mode == "nade":   # three beeps, each with a red flash, then it goes off
 				p.fuse -= dt
 				if fx and randf() < dt * 6.0: fx.sparks(p.pos, 1, [1.0, 0.4, 0.2], 0.6)
 				if p.beeps < 3 and p.fuse <= 1.5 - p.beeps * 0.5:
@@ -186,7 +216,10 @@ func update(dt: float) -> void:
 					if fx: fx.glow(p.pos + Vector3(0, 0.05, 0), Vector3.ZERO, 0.18, 0.5, 0.2, Color(1, 0.12, 0.08, 1))
 				if p.fuse <= 0.0: blast(p.pos, 5.5, 100.0, false); dead = true
 			elif not dead and fx and randf() < 0.6: fx.puff(p.pos, 1, 0.5, 0.15)
-			if p.life <= 0.0 and not dead: blast(p.pos, 5.5, 120.0 if p.mode == "gl" else 100.0, false); dead = true
+			if p.life <= 0.0 and not dead:
+				if p.mode == "toy": toy_blast(p.pos, float(p.radius), float(p.dmg))
+				else: blast(p.pos, 5.5, 120.0 if p.mode == "gl" else 100.0, false)
+				dead = true
 			if not dead: (p.m as MeshInstance3D).position = p.pos
 		elif p.kind == "bullet":
 			# small steps so fast rounds cannot skip past you between checks

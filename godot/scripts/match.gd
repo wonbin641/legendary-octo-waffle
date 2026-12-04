@@ -303,8 +303,8 @@ func unit(u: Enemies.Foe, dt: float) -> void:
 			en._turn_toward(u, atan2((st as Vector3).x - u.pos.x, (st as Vector3).z - u.pos.z), 7.0, dt)
 			u.fire_t -= dt
 			if u.fire_t <= 0.0: u.fire_t = randf_range(0.5, 0.8); _shot_at(u, st, GUNS[k.gun])
-	if not held or float(k.get("slip_t", 0.0)) > 0.0: toys._walk(u, minf(sp, (mv.length())), dt, shoot)
-	if k.carrying != null: u.arm_l.rotation = Vector3(-2.7, 0, 0.25); u.arm_r.rotation = Vector3(-2.7, 0, -0.25)   # held up over its head
+	if not held or float(k.get("slip_t", 0.0)) > 0.0: toys._walk(u, minf(sp, (mv.length())), dt, shoot, aim_at(tg) if shoot else null)
+	if k.carrying != null and not k.has("rig"): u.arm_l.rotation = Vector3(-2.7, 0, 0.25); u.arm_r.rotation = Vector3(-2.7, 0, -0.25)   # held up over its head (a soldier's own pose has it: ToyArt.carry)
 
 func _burst(u: Enemies.Foe, t, dt: float) -> void:
 	var G: Array = GUNS[u.k.gun]
@@ -314,16 +314,22 @@ func _burst(u: Enemies.Foe, t, dt: float) -> void:
 		if u.burst_t <= 0.0: u.burst -= 1; u.burst_t = G[2]; _shot(u, t, G)
 	elif u.fire_t <= 0.0: u.burst = randi_range(G[0], G[1]); u.burst_t = 0.0; u.fire_t = randf_range(G[3], G[4])
 
+## where a toy aims at whom it fights (the middle of a toy, your chest)
+func aim_at(t) -> Vector3:
+	var tp := feet(t); return Vector3(tp.x, tp.y + (1.25 if t is Player else 1.0 * t.scale), tp.z)
+
 func _shot(u: Enemies.Foe, t, G: Array) -> void:
 	var mz := en.muzzle_of(u); var tp := feet(t); var d := mz.distance_to(tp); var lead: Vector3 = vel_of(t) * d / (float(G[5]) * 1.3)
-	var aim := Vector3(tp.x + lead.x, tp.y + (1.25 if t is Player else 1.0 * t.scale), tp.z + lead.z)
+	var aim := aim_at(t) + Vector3(lead.x, 0.0, lead.z)
 	for i in int(G[9]): proj.bullet(mz, aim, G[5], float(G[6]) * u.dmg_mul, float(G[7]) + d * float(G[8]), u.k.team, str(u.k.gun))
 	Snd.play(G[11], 1.0, mz); u.k.reveal = 1.5; mode.on_shot(u)
+	if u.type == "soldier": toys.flash(mz)   # (a plastic soldier's green flash)
 
 func _shot_at(u: Enemies.Foe, at: Vector3, G: Array) -> void:
 	var mz := en.muzzle_of(u)
 	proj.bullet(mz, at, G[5], float(G[6]) * u.dmg_mul, 0.08, u.k.team)
 	Snd.play(G[11], 1.0, mz); mode.on_shot(u)
+	if u.type == "soldier": toys.flash(mz)
 
 ## where a toy and its health bar are drawn (the enemies' own loop does this for theirs)
 func place(u: Enemies.Foe) -> void:

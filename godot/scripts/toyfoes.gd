@@ -1,17 +1,18 @@
 class_name ToyFoes
 extends RefCounted
 ## Stage 5's enemies: four kinds of toy, each with its own way of moving and two things only it can do.
-##   plastic soldiers: one piece of green or tan plastic. still for 2 s they go see-through, blinking out of sight and back every
-##     second (aim help reaches half as far, the health bar shows from half as far, never while out of sight); explosions barely
-##     shove them. snipers and ambushers on the bed and the desk, and riders sitting on the wind-up cars.
+##   plastic soldiers: one piece of green or tan plastic, drawn after the owner's photographs and moving as his film has them
+##     (ToyArt: 1.44.0). at port arms on their bases until they see you; then they kneel to fire (a green flash at the muzzle),
+##     run to another post now and then, throw a grenade; idle, one salutes now and then. still for 2 s they go see-through,
+##     blinking out of sight and back every second (aim help reaches half as far, the health bar shows from half as far, never
+##     while out of sight); explosions barely shove them. snipers and ambushers on the bed and the desk, and a guard of them
+##     about each wind-up unit.
 ##   action figures: jointed heroes on the high ground. they jump twice, and coming down from a height they spread a cape and glide,
 ##     shooting on the way.
-##   wind-up and RC units: cars on the floor, each with a plastic soldier sitting on it. the car and its rider are two toys, each
-##     with its own health: the car drives on its own (at you when you are close and in its sight, ramming; anywhere at random
-##     otherwise, and it never stops: it feels its way past walls and furniture and backs out of a corner), the rider only shoots
-##     at you when he sees you and never steers. the longer a car runs the
-##     faster it goes, and it cannot turn sharply at speed. toys near one shoot faster (it shares its battery); broken, its battery
-##     bursts in sparks and its rider steps down and fights on foot.
+##   wind-up and RC units: on the floor. each drives on its own (at you when you are close and in its sight, ramming; anywhere
+##     at random otherwise, and it never stops: it feels its way past walls and furniture and backs out of a corner). the
+##     longer one runs the faster it goes, and it cannot turn sharply at speed. toys near one shoot faster (it shares its
+##     battery); broken, its battery bursts in sparks.
 ##   brick figures: block people round the block bridge. they climb straight up walls, shed bricks as they are hurt (a shed brick
 ##     picked up again heals them, and so does a quiet moment), and put up little brick walls to shoot from behind.
 ## What a hit and a fall do to each of them to look at (a soldier's helmet and pack knocked off, a brick figure's hat and
@@ -29,7 +30,6 @@ const CAMO_ALPHA := 0.0       # ...out of sight for a second, back for a second,
 const CAMO_BLINK := 1.0
 const RC_TOP := 14.0         # a wound-up car's top speed
 const RC_WANDER := 6.0       # ...and how fast it goes driving about at random
-const SEAT := Vector3(0, -0.065, -0.10)   # where a rider's feet's mark is on a car: he sits on the roof of its cabin, his knees bent over its front and his feet on the bonnet (1.35.0, the owner's: he stood on it before, his feet on the roof at 0.75)
 const RC_ACCEL := 3.2
 const RC_LOOK := 0.6         # (1.35.0) how far ahead its feelers reach: this many seconds of its speed, and never under 3 m
 const RC_REV := 3.0          # backing out of a wall or a corner: how fast it goes back...
@@ -39,6 +39,16 @@ const SHARE_MUL := 1.4       # ...and how much faster toys near it shoot
 const SPARK_R := 3.5
 const SPARK_DMG := 25.0
 const WALL_MAX := 12
+# a plastic soldier's ways (1.44.0, the owner's film)
+const ACT_BLEND := 0.2       # seconds from one pose to the next
+const NEAR := 8.0            # nearer than this he is drawn at his finest (on a computer); out to FAR a little coarser, past it as one mesh
+const SALUTE_T := 1.6        # an idle salute's length...
+const SALUTE_GAP := Vector2(9.0, 18.0)   # ...and the time between two
+const NADE_T := 1.0          # a grenade's throw, from the wind-up to the follow-through
+const NADE_GAP := Vector2(8.0, 14.0)     # ...between two (a trooper only)
+const NADE_NEAR := 7.0; const NADE_FAR := 24.0   # ...how far off you are for one
+const NADE_DMG := 30.0; const NADE_R := 3.2
+const FLASH := Color(0.45, 1.0, 0.35, 0.95)   # the muzzle's flash: green, as the film's
 
 var en: Enemies
 var player: Player
@@ -50,6 +60,7 @@ var tm = null            # the team modes' ToyMatch (null in the sweep: the toys
 var bricks: Array = []   # shed brick parts lying about: {n, pos, t}
 var walls: Array = []    # the little brick walls: crate-like records in world.crates
 var brk: ToyBreak        # what a hit and a fall do to a toy, and the pieces left lying about (scripts/toybreak.gd)
+var arng := RandomNumberGenerator.new()   # (the soldiers' salutes and grenades: their own draws, not the game's)
 
 func _init() -> void:
 	brk = ToyBreak.new(); brk.tf = self
@@ -61,21 +72,10 @@ func clear() -> void:
 		if is_instance_valid(b.n): (b.n as Node3D).queue_free()
 	for c in walls:
 		if is_instance_valid(c.node): (c.node as Node3D).queue_free()
-	bricks.clear(); walls.clear(); brk.clear()
+	bricks.clear(); walls.clear(); brk.clear(); arng.seed = 1044
 
 # ---- the parts a hit can knock off: each body is made with or without them (a mesh for each, made once) ----
-## a plastic soldier's upper half: the torso, the head, a helmet and a pack on its back
-static func soldier_up(helmet: bool, pack: bool) -> Array:
-	var W := "ffffff"; var a := [[0.44, 0.62, 0.26, 0, 0.36, 0, W], [0.22, 0.25, 0.24, 0, 0.8, 0.01, W]]
-	if helmet: a.push_back([0.3, 0.1, 0.32, 0, 0.95, 0, W])
-	if pack: a.push_back([0.3, 0.34, 0.14, 0, 0.42, -0.2, W])
-	return a
-## a plastic soldier's leg, hanging from the hip: straight, the foot at the bottom. ...and a rider's, sitting (1.35.0): the thigh out
-## along the cabin's roof, the knee bent over its front, the shin slanting down to the bonnet and the foot flat on it
-static func soldier_leg() -> Array: return [[0.15, 0.9, 0.17, 0, -0.45, 0, "ffffff"], [0.16, 0.09, 0.27, 0, -0.88, 0.05, "ffffff"]]
-static func sit_leg() -> Array:
-	return [[0.15, 0.17, 0.46, 0, 0, 0.21, "ffffff"], [0.15, 0.36, 0.17, 0, -0.1485, 0.5417, "ffffff", [-0.6, 0, 0]], [0.16, 0.09, 0.27, 0, -0.31, 0.68, "ffffff"]]
-const SOLDIER_BASE := [[0.7, 0.05, 0.5, 0, 0.025, 0.05, "ffffff"]]
+# (a plastic soldier is ToyArt's: scripts/toyart.gd)
 ## a brick figure's: the square body, the round yellow head and its mouth, a hat on its stud (or the bare stud) and a cape
 const BRICK_ACC := ["1d4ed8", "f4b400", "7b2cbf", "2a9d8f"]   # the colour of the hat and cape that go with each body colour
 static func brick_up(cb: String, acc: String, hat: bool, cape: bool) -> Array:
@@ -120,18 +120,11 @@ func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 	var human := [_hpart(Vector3(0, 1.72, 0.01), 0.15, 1.0, true), _hpart(Vector3(0, 1.3, 0), 0.3), _hpart(Vector3(0, 0.95, 0), 0.22, 0.9), _hpart(Vector3(0, 0.48, 0), 0.24, 0.7)]
 	var side := side_of(opts); var ti := int(opts.get("tint", 0))
 	match type:
-		"soldier":   # one colour all over, on a flat base, a rifle moulded into the hands
+		"soldier":   # one colour all over, at port arms on his base (ToyArt: the owner's photographs)
 			var sc: String = side.soldier[ti % 2] if not side.is_empty() else ["3f7a3a", "b89b63", "203f8a"][clampi(ti, 0, 2)]   # green, tan (and a blue); a team match's by their side
 			var mat := Gfx.std(World.lin(sc), 0.45); e.k.mat = mat; e.k.alpha = 1.0
-			var W := "ffffff"; var car = opts.get("car", null); var sits: bool = car != null   # (a rider sits on his car: no base under him, his knees bent)
-			if not sits: _node(e.g, Vector3.ZERO, SOLDIER_BASE, "ts_base", mat)
-			var leg: Array = sit_leg() if sits else soldier_leg(); var lk := "ts_leg_sit" if sits else "ts_leg"
-			e.leg_l = _node(e.g, Vector3(-0.11, 0.92, 0), leg, lk, mat); e.leg_r = _node(e.g, Vector3(0.11, 0.92, 0), leg, lk, mat)
-			e.upper = _node(e.g, Vector3(0, 0.92, 0), soldier_up(true, true), "ts_uphp", mat); e.k.helmet = true; e.k.pack = true
-			e.arm_l = _node(e.upper, Vector3(-0.29, 0.6, 0), [[0.12, 0.62, 0.13, 0, -0.29, 0, W]], "ts_arm", mat)
-			e.arm_r = _node(e.upper, Vector3(0.29, 0.6, 0), [[0.12, 0.62, 0.13, 0, -0.29, 0, W], [0.05, 1.05 if role == "sniper" else 0.75, 0.08, 0, -0.95, 0.03, W]], "ts_gun_" + role, mat)
-			e.parts = human; e.muzzle = Vector3(0.2, 1.42, 1.3 if role == "sniper" else 1.0); e.k.base_y = [1.72, 1.3, 0.95, 0.48]
-			if sits: e.k.car = car; e.carried = true; car.k.rider = e; e.parts[3] = _hpart(Vector3(0, 0.92, 0.22), 0.24, 0.7); carry(car)   # sitting on the cabin roof of its car (his thighs out in front of him: his legs are hit there)
+			e.parts = human; e.k.base_y = [1.72, 1.3, 0.95, 0.48]
+			_rig(e, mat, role == "sniper")
 		"figure":   # a hero in bright colours with a cape
 			var c1: String = (side.suit if not side.is_empty() else ["d62828", "1d4ed8", "f4b400", "7b2cbf"])[ti % 4]; var c2: String = (side.trim if not side.is_empty() else ["f4b400", "d62828", "1d4ed8", "f4b400"])[ti % 4]
 			var leg2 := [[0.15, 0.9, 0.17, 0, -0.45, 0, c1], [0.17, 0.2, 0.28, 0, -0.82, 0.05, c2]]
@@ -154,7 +147,7 @@ func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 			e.arm_l = _node(e.upper, Vector3(-0.32, 0.56, 0), [[0.13, 0.5, 0.14, 0, -0.24, 0, cb], [0.14, 0.14, 0.16, 0, -0.52, 0.02, "f4d35e"]], "tb_arm" + cb)
 			e.arm_r = _node(e.upper, Vector3(0.32, 0.56, 0), [[0.13, 0.5, 0.14, 0, -0.24, 0, cb], [0.14, 0.14, 0.16, 0, -0.52, 0.02, "f4d35e"], [0.07, 0.34, 0.1, 0, -0.72, 0.03, "8d99ae"]], "tb_gun" + cb)
 			e.parts = [_hpart(Vector3(0, 1.6, 0), 0.17, 1.0, true), _hpart(Vector3(0, 1.15, 0), 0.32), _hpart(Vector3(0, 0.75, 0), 0.24, 0.9), _hpart(Vector3(0, 0.38, 0), 0.24, 0.7)]; e.muzzle = Vector3(0.22, 1.3, 0.8); e.k.tint = cb
-	en.bake_far(e, e.k.mat if type == "soldier" else en._mat)   # (far off it is drawn as the one mesh: see lod)
+	if type != "soldier": en.bake_far(e, en._mat)   # (far off it is drawn as the one mesh: see lod; a soldier's are his poses', _far_pose)
 	en.add_bar(e, Enemies.BAR_RED)
 
 ## a hundred toys about the room, each kind where it fights best. the same every time
@@ -185,12 +178,14 @@ func populate(put: Callable, SR: World.Rng) -> void:
 	for i in 6: put.call("figure", at.call(12.0, 60.0, -28.0, 28.0, U, 5.0), {"role": "smg" if i % 2 else "shotgun", "tint": i + 2})
 	for i in 4: put.call("figure", at.call(-21.0, -7.0, -3.2, 3.2, D, 3.0), {"role": "shotgun" if i % 2 else "smg", "tint": i + 3})
 	for i in 2: put.call("figure", at.call(-46.0, -24.0, -20.0, 16.0, D, 4.0), {"role": "smg", "tint": i})
-	# wind-up and RC units under the bed and on the carpet, a plastic soldier standing on each: two toys apiece
+	# wind-up and RC units under the bed and on the carpet, a plastic soldier on guard by each
 	for i in 12:
 		var p = at.call(13.0, 60.0, -28.0, 28.0, 0.0, 4.0, 0.8) if i < 6 else at.call(-44.0, 44.0, 34.0, 66.0, 0.0, 5.0, 0.8)
-		var car = put.call("rc", p, {"tint": i if i < 6 else i - 5})
-		if car == null: continue
-		if put.call("soldier", p, {"role": "rider", "tint": i % 2, "car": car, "yaw": car.yaw}) != null: carry(car)
+		if p == null: continue
+		var unit = put.call("rc", p, {"tint": i if i < 6 else i - 5})
+		if unit == null: continue
+		var gx: float = p.x; var gz: float = p.z; var guard = at.call(gx - 3.5, gx + 3.5, gz - 3.5, gz + 3.5, 0.0, 1.6, 0.6)
+		if guard != null: put.call("soldier", guard, {"role": "guard", "tint": i % 2})
 	# brick figures: on and under the block bridge, among the blocks on the carpet, by the toy bins
 	for i in 6: put.call("brick", at.call(-21.0, 8.0, -3.4, 3.4, D, 2.2), {"tint": i})
 	for i in 4: put.call("brick", at.call(-4.0, 9.0, -3.4, 3.4, D - 2.0, 2.2), {"tint": i + 1})
@@ -224,6 +219,10 @@ func _shoot(e: Enemies.Foe, speed: float, dmg: float, spread: float, snd: String
 	var mz := en.muzzle_of(e); var d := mz.distance_to(player.pos)
 	var aim := Vector3(player.pos.x + player.vel.x * d / (speed * 1.3), player.pos.y + 1.25, player.pos.z + player.vel.z * d / (speed * 1.3))
 	proj.bullet(mz, aim, speed, dmg * e.dmg_mul, spread); Snd.play(snd, 1.0, mz); e.k.reveal = 1.5
+	if e.type == "soldier": flash(mz)
+## a plastic soldier's shot: a green flash at his muzzle (the film's)
+func flash(at: Vector3) -> void:
+	if fx: fx.glow(at, Vector3.ZERO, 0.07, 0.38, 0.12, FLASH); fx.glow(at, Vector3.ZERO, 0.05, 0.2, 0.05, Color(0.85, 1.0, 0.8, 1.0))
 
 ## bursts: shots from a to b, gap seconds apart, then a pause of p0 to p1. returns true while a burst is going
 func _burst(e: Enemies.Foe, dt: float, a: int, b: int, gap: float, p0: float, p1: float, speed: float, dmg: float, spread: float, snd: String) -> bool:
@@ -235,7 +234,8 @@ func _burst(e: Enemies.Foe, dt: float, a: int, b: int, gap: float, p0: float, p1
 	if e.fire_t <= 0.0: e.burst = randi_range(a, b); e.burst_t = 0.0; e.fire_t = rnd(p0, p1)
 	return false
 
-func _walk(e: Enemies.Foe, sp: float, dt: float, aim: bool) -> void:
+func _walk(e: Enemies.Foe, sp: float, dt: float, aim: bool, at = null) -> void:
+	if e.k.has("rig"): _pose(e, sp, dt, aim, at); return
 	if e.is_far: e.walk += dt * sp * 2.6; e.flinch = maxf(0.0, e.flinch - dt * 5.0); return   # (far off its one mesh stands as it was made: nothing to pose)
 	e.walk += dt * sp * 2.6; var s := sin(e.walk) * clampf(sp / 3.0, 0.0, 1.0) * 0.7
 	e.leg_l.rotation.x = s; e.leg_r.rotation.x = -s
@@ -252,7 +252,7 @@ func update(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float
 		var sight: float = 60.0 if k.role == "sniper" else T.sight
 		if (e.los and dist < sight) or dist < 6.0: en.alarm(e); _call(e, 14.0)
 	match e.type:
-		"soldier": _rider(e, dt, dist, face_yaw) if e.carried else _soldier(e, dt, dist, to, face_yaw)
+		"soldier": _soldier(e, dt, dist, to, face_yaw)
 		"figure": _figure(e, dt, dist, to, face_yaw)
 		"rc": _rc(e, dt, dist, to)
 		_: _brick(e, dt, dist, to, face_yaw)
@@ -263,8 +263,12 @@ func camo(e: Enemies.Foe) -> bool: return e.type == "soldier" and float(e.k.stil
 func _soldier(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
 	var k := e.k; var sniper: bool = k.role == "sniper"; var sp := 0.0
 	if k.post == Vector3.ZERO: k.post = e.pos
+	k.nade_cd = float(k.nade_cd) - dt; k.salute_t = maxf(0.0, float(k.salute_t) - dt)
+	if float(k.throw_t) >= 0.0:   # a grenade on its way out of his hand: he stands and throws
+		k.still = 0.0; _turn(e, face_yaw, 6.0, dt); _throwing(e, dt)
+		en._ground_move(e, e.vel.x, e.vel.z, dt); e.vel *= exp(-dt * 6.0)
 	# on the move to a new post: no cover, no camouflage
-	if float(k.move_t) > 0.0:
+	elif float(k.move_t) > 0.0:
 		k.move_t = float(k.move_t) - dt; var pv := Vector2(k.post.x - e.pos.x, k.post.z - e.pos.z)
 		if pv.length() < 0.5 or float(k.move_t) <= 0.0: k.move_t = 0.0
 		else: var pn := pv.normalized(); sp = e.speed; _turn(e, atan2(pn.x, pn.y), 7.0, dt); en._ground_move(e, pn.x * sp, pn.y * sp, dt)
@@ -277,7 +281,9 @@ func _soldier(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: flo
 			if e.los and dist < rng:
 				e.react -= dt
 				if e.react <= 0.0:
-					if sniper: _burst(e, dt, 1, 1, 0.1, 3.5, 5.0, 140.0, 30.0, 0.25 + dist * 0.006, "toy_shot_sniper")
+					# now and then a grenade instead (a trooper, you neither too near nor too far, not in the middle of a burst)
+					if not sniper and float(k.nade_cd) <= 0.0 and e.burst <= 0 and dist > NADE_NEAR and dist < NADE_FAR and absf(player.pos.y - e.pos.y) < 3.0: _throw(e)
+					elif sniper: _burst(e, dt, 1, 1, 0.1, 3.5, 5.0, 140.0, 30.0, 0.25 + dist * 0.006, "toy_shot_sniper")
 					else: _burst(e, dt, 3, 4, 0.12, 1.4, 2.2, 80.0, 10.0, 0.35 + dist * 0.028, "toy_shot_smg")
 			else: e.react = maxf(e.react, 0.5)
 			# you are right on top of it, or it has not seen you for a while: off to another post a few metres away
@@ -287,15 +293,101 @@ func _soldier(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: flo
 				for t in 8:
 					var a := rnd(0, TAU); var r := rnd(3.0, 7.0); var x := e.pos.x + cos(a) * r; var z := e.pos.z + sin(a) * r; var gy := Phys.ground_at(x, e.pos.y + 1.0, z, e.R)
 					if absf(gy - e.pos.y) < 0.6 and Phys.collide_at(x, gy + 0.05, z, e.R, 1.8) == null: k.post = Vector3(x, gy, z); k.move_t = 3.0; break
+		elif float(k.salute_t) <= 0.0:   # at ease on his base: a salute now and then
+			k.salute_cd = float(k.salute_cd) - dt
+			if float(k.salute_cd) <= 0.0: k.salute_t = SALUTE_T; k.salute_cd = arng.randf_range(SALUTE_GAP.x, SALUTE_GAP.y)
 		en._ground_move(e, e.vel.x, e.vel.z, dt); e.vel *= exp(-dt * 6.0)
-	# crouched and blinking while it keeps still: out of sight for a second, back for a second, and so on; standing and plain while
-	# it moves or has just fired
+	# still, it blinks: out of sight for a second, back for a second, and so on; plain while it moves or has just fired
 	var hid := camo(e); k.blink = float(k.get("blink", 0.0)) + dt if hid else 0.0
 	_fade(e, CAMO_ALPHA if (hid and fmod(float(k.blink), 2.0 * CAMO_BLINK) < CAMO_BLINK) else 1.0, dt)
-	var crouch := float(k.move_t) <= 0.0; e.g.scale.y = lerpf(e.g.scale.y, (0.72 if crouch else 1.0) * e.scale, 1.0 - exp(-dt * 10.0))
-	var sy := e.g.scale.y / e.scale; e.H = 1.8 * e.g.scale.y; e.eye_h = 1.65 * sy; e.muzzle.y = 1.42 * sy
-	for i in 4: e.parts[i].o.y = float(k.base_y[i]) * sy   # the hit spheres crouch with it
-	_walk(e, sp, dt, e.alert and float(k.move_t) <= 0.0)
+	# kneeling to fire once he has seen you and keeps still; at port arms on his base before (the hit spheres go down with him: _pose)
+	_walk(e, sp, dt, e.alert and float(k.move_t) <= 0.0 and float(k.throw_t) < 0.0, Vector3(player.pos.x, player.pos.y + 1.25, player.pos.z))
+
+## a grenade: he winds up, throws it at you over the top of his arc (ToyArt.RELEASE), and follows through
+func _throw(e: Enemies.Foe) -> void:
+	var k := e.k; k.throw_t = 0.0; k.thrown = false; k.nade_cd = arng.randf_range(NADE_GAP.x, NADE_GAP.y); k.salute_t = 0.0
+	(k.rig.nade as Node3D).visible = true; e.react = 0.6
+func _throwing(e: Enemies.Foe, dt: float) -> void:
+	var k := e.k; k.throw_t = float(k.throw_t) + dt / NADE_T
+	if not bool(k.thrown) and float(k.throw_t) >= ToyArt.RELEASE:
+		k.thrown = true; var R: Dictionary = k.rig; (R.nade as Node3D).visible = false
+		var hand: Vector3 = (R.nade as Node3D).global_position if (R.nade as Node3D).is_inside_tree() else e.pos + Vector3(0, 1.9 * e.scale, 0)
+		var col: Color = k.get("col0", Color((k.mat as StandardMaterial3D).albedo_color, 1.0))
+		proj.toy_nade(hand, player.pos + Vector3(player.vel.x, 0.0, player.vel.z) * 0.6, col, NADE_DMG * e.dmg_mul, NADE_R)
+		Snd.play("toy_click", 1.0, hand); k.reveal = 1.5
+	if float(k.throw_t) >= 1.0: k.throw_t = -1.0; (k.rig.nade as Node3D).visible = false
+
+# ---------------- a plastic soldier's body and its poses (ToyArt) ----------------
+## his body (ToyArt's rig) under his node, at port arms on his base, and the mesh he is drawn with far off
+func _rig(e: Enemies.Foe, mat: Material, sniper: bool) -> void:
+	var R := ToyArt.soldier_rig(e.g, mat, sniper); R.managed = true   # (what of him shows is ours to say: show)
+	var k := e.k; k.rig = R; k.helmet = true; k.canteen = true; k.sy = 1.0; k.act = "stand"; k.act_w = 1.0; k.throw_t = -1.0; k.salute_t = 0.0
+	k.salute_cd = arng.randf_range(2.0, SALUTE_GAP.y); k.nade_cd = arng.randf_range(2.0, NADE_GAP.x)
+	e.upper = R.upper; e.leg_l = R.thigh_l; e.leg_r = R.thigh_r; e.arm_l = R.uarm_l; e.arm_r = R.uarm_r
+	e.muzzle = ToyArt.muzzle(R)
+	var f := MeshInstance3D.new(); f.name = "Far"; f.material_override = mat; f.visible = false; f.set_meta("body", true); e.g.add_child(f); e.far = f; e.is_far = false
+	if e.casts >= 0: MoonShadow.caster(f, e.casts == 1)
+	k.far_key = ""; _far_pose(e, "stand")
+
+## far off: the one mesh of him as he is now (on his base, kneeling, a step of his run, saluting, throwing), one for each such
+## pose and what he still has on him, made once and shared by them all (ToyArt.far_of: he is not moved for it)
+func _far_pose(e: Enemies.Foe, key: String) -> void:
+	var R: Dictionary = e.k.rig
+	if e.far == null: return
+	var full := "%s|%d%d%d" % [key, int(bool(R.sniper)), int(bool(R.helmet)), int(bool(R.canteen))]
+	if full == str(e.k.far_key): return
+	e.k.far_key = full; (e.far as MeshInstance3D).mesh = ToyArt.far_of(full)
+
+## a soldier's pose for what he is doing now: running (at port arms, or aiming as he goes), kneeling to fire, at port arms on
+## his base, saluting, throwing a grenade; one to the next in a fifth of a second. Far off only which far mesh shows; a little
+## way off posed a little less often
+func _pose(e: Enemies.Foe, sp: float, dt: float, aim: bool, at = null) -> void:
+	var k := e.k; var R: Dictionary = k.rig
+	e.walk += dt * sp * 2.6; e.flinch = maxf(0.0, e.flinch - dt * 5.0)
+	var act := "stand"
+	if k.get("carrying") != null: act = "carry"   # (a team match: a battery over his head)
+	elif float(k.throw_t) >= 0.0: act = "throw"
+	elif sp > 0.3: act = "arun" if aim else "run"
+	elif aim: act = "kneel"
+	elif float(k.salute_t) > 0.0: act = "salute"
+	if act != "stand" and act != "salute": k.off_base = true   # (once off his base he is off it: standing or saluting after on the floor)
+	elif bool(k.get("off_base", false)): act += "g"
+	if act != str(k.act): k.act = act; k.from = k.get("last", null); k.act_w = 0.0
+	k.act_w = minf(1.0, float(k.act_w) + dt / ACT_BLEND)
+	if e.is_far: _far_pose(e, _far_key(e)); return
+	k.pose_t = float(k.get("pose_t", 0.0)) + dt
+	if e.dist > NEAR and float(k.pose_t) < 0.05 and float(k.act_w) >= 1.0 and k.has("last"): return   # (a little way off: twenty times a second is enough)
+	k.pose_t = 0.0
+	var pitch := 0.0
+	if at != null:
+		var d: Vector3 = (at as Vector3) - (e.pos + Vector3(0, 1.4 * e.scale * float(k.sy), 0)); pitch = clampf(atan2(d.y, maxf(Vector2(d.x, d.z).length(), 0.1)), -0.6, 0.9)
+	var amp := clampf(sp / 3.0, 0.45, 1.0); var P: Dictionary
+	match act:
+		"carry": P = ToyArt.carry(e.walk, amp if sp > 0.3 else 0.0)
+		"throw": P = ToyArt.throw(float(k.throw_t))
+		"run": P = ToyArt.run(e.walk, amp)
+		"arun": P = ToyArt.aim_run(e.walk, amp, pitch)
+		"kneel": P = ToyArt.aim(pitch, 1.0)
+		"salute": P = ToyArt.salute()
+		"saluteg": P = ToyArt.salute(false)
+		"standg": P = ToyArt.stand(false)
+		_: P = ToyArt.stand()
+	if float(k.act_w) < 1.0 and k.get("from") != null: P = ToyArt.blend(k.from, P, smoothstep(0.0, 1.0, float(k.act_w)))
+	k.last = P
+	ToyArt.pose(R, P)
+	if e.flinch > 0.0: (R.upper as Node3D).rotation.x -= e.flinch * 0.25
+	_base(e)
+	e.muzzle = ToyArt.muzzle(R)
+	var sy := ToyArt.head_y(R) / ToyArt.STAND_HEAD; k.sy = sy; e.H = 1.8 * e.scale * sy; e.eye_h = 1.65 * sy
+	for i in 4: e.parts[i].o.y = float(k.base_y[i]) * sy   # the hit spheres go down with him
+## which of his far meshes is his now: what he is doing (a run in four steps)
+func _far_key(e: Enemies.Foe) -> String:
+	var act := str(e.k.get("act", "stand"))
+	return act + (str(posmod(int(floor(e.walk / (TAU / 4.0))), 4)) if act.ends_with("run") else "")
+## his base shows while he stands on it (and he is drawn near, and not blinked out)
+func _base(e: Enemies.Foe) -> void:
+	var R: Dictionary = e.k.rig; var on: bool = bool(R.get("on_base", true)) and not e.is_far and not bool(e.k.get("gone", false))
+	if (R.base as Node3D).visible != on: (R.base as Node3D).visible = on
 
 ## the soldier's see-through plastic: quick to go and quick to come back (a blink); gone, it is not drawn at all, shadow and all
 func _fade(e: Enemies.Foe, want: float, dt: float) -> void:
@@ -319,7 +411,11 @@ const FAR := 28.0; const FAR_PHONE := 18.0
 ## looked at a few times a second (Enemies.update's own look at each enemy; the match's at ours)
 func lod(e: Enemies.Foe, phone: bool, esh: float) -> void:
 	var far := e.far != null and e.alive and not e.k.has("dead") and e.dist > (FAR_PHONE if phone else FAR)
-	if far != e.is_far: e.is_far = far; show(e)
+	if far != e.is_far:
+		e.is_far = far
+		if far and e.k.has("rig"): _far_pose(e, _far_key(e))   # (his far mesh as he is now, before it shows)
+		show(e)
+	if e.k.has("rig") and not far and e.alive: ToyArt.set_lod(e.k.rig, 1 if (phone or e.dist > NEAR) else 0)   # (a phone: a little coarser throughout)
 	var sh := not phone and e.dist < esh
 	if e.casts != (1 if sh else 0): cast(e, sh)
 
@@ -327,6 +423,7 @@ func lod(e: Enemies.Foe, phone: bool, esh: float) -> void:
 func show(e: Enemies.Foe) -> void:
 	var gone := bool(e.k.get("gone", false)); var far: bool = e.is_far and e.far != null
 	for c in e.g.get_children(): (c as Node3D).visible = not gone and ((c == e.far) == far)
+	if e.k.has("rig"): _base(e)   # (a soldier's base only while he stands on it)
 
 ## its parts again and no far mesh (it is falling: the parts are what breaks)
 func near(e: Enemies.Foe) -> void:
@@ -338,6 +435,7 @@ func near(e: Enemies.Foe) -> void:
 ## what is on a toy has changed (a helmet shot off, a hat back on, a car's cabin open): the far mesh made again
 func rebake(e: Enemies.Foe) -> void:
 	if e.far == null or not e.alive: return
+	if e.k.has("rig"): e.k.far_key = ""; _far_pose(e, _far_key(e)); return   # (a soldier: his far mesh for what he has on him now)
 	var old := e.far; var mat: Material = brk._skin_of(e)
 	en.bake_far(e, mat)
 	if e.k.has("body"):
@@ -353,40 +451,6 @@ static func cast_all(n: Node, on: bool) -> void:
 	if n is GeometryInstance3D and not n.has_meta("no_cast"):
 		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for c in n.get_children(): cast_all(c, on)
-
-# ---------------- riders: plastic soldiers sitting on the wind-up cars ----------------
-## the rider goes where its car goes (the car is not his to steer), turns to face you and shoots when he sees you, as a trooper
-func _rider(e: Enemies.Foe, dt: float, dist: float, face_yaw: float) -> void:
-	var k := e.k; var car = k.get("car", null)
-	if car == null or not car.alive: dismount(e); _soldier(e, dt, dist, Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z), face_yaw); return
-	k.still = 0.0; carry(car)
-	if e.alert:
-		_turn(e, face_yaw, 6.0, dt)
-		if e.los and dist < 45.0:
-			e.react -= dt
-			if e.react <= 0.0: _burst(e, dt, 3, 4, 0.12, 1.4, 2.2, 80.0, 10.0, 0.35 + dist * 0.028, "toy_shot_smg")
-		else: e.react = maxf(e.react, 0.5)
-	else: e.yaw = car.yaw
-	_fade(e, 1.0, dt); _walk(e, 0.0, dt, e.alert)
-## the rider sits on the car's roof: put him there (each time the car moves, so he never falls behind)
-func carry(car: Enemies.Foe) -> void:
-	var r = car.k.get("rider", null)
-	if r == null or not r.alive or not r.carried: return
-	var s := Vector3(SEAT.x * cos(car.yaw) + SEAT.z * sin(car.yaw), SEAT.y, -SEAT.x * sin(car.yaw) + SEAT.z * cos(car.yaw))
-	r.pos = car.pos + s; r.vel = Vector3.ZERO; r.vy = 0.0
-	if r.g != null: r.g.position = r.pos; r.g.rotation.y = r.yaw
-## his car broken under him: he steps down onto the floor and fights on as a soldier on foot (standing again: his legs straight,
-## his base under his feet, his far-off picture made again so)
-func dismount(e: Enemies.Foe) -> void:
-	if not e.carried: return
-	e.carried = false; e.k.car = null; e.pos.y = Phys.ground_at(e.pos.x, e.pos.y + 0.2, e.pos.z, e.R); e.k.post = e.pos; e.k.move_t = 0.0; e.k.role = "trooper"
-	e.parts[3].o = Vector3(0, 0.48, 0)
-	if e.g != null:
-		e.g.position = e.pos
-		for lg: Node3D in [e.leg_l, e.leg_r]: (lg.get_child(0) as MeshInstance3D).mesh = en._box_mesh("ts_leg", soldier_leg())
-		var base := _node(e.g, Vector3.ZERO, SOLDIER_BASE, "ts_base", e.k.mat); e.g.move_child(base, 0)
-		if e.casts >= 0: cast_all(base, e.casts == 1)
-		en.bake_far(e, e.k.mat); en.set_far(e, false)
 
 # ---------------- action figures ----------------
 func _figure(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
@@ -463,7 +527,7 @@ func _rc(e: Enemies.Foe, dt: float, dist: float, to: Vector2) -> void:
 		_turn(e, float(k.get("rev_yaw", e.yaw)), 2.6, dt)
 		var bh := Vector2(sin(e.yaw), cos(e.yaw)); var bc := Vector2(e.vel.x, e.vel.z).lerp(-bh * rv, 1.0 - exp(-dt * 10.0)); e.vel.x = bc.x; e.vel.z = bc.y
 		if en._ground_move(e, bc.x, bc.y, dt): k.back_t = 0.0; e.vel.x = 0.0; e.vel.z = 0.0
-		e.g.rotation.z = lerpf(e.g.rotation.z, 0.0, 1.0 - exp(-dt * 8.0)); carry(e); return
+		e.g.rotation.z = lerpf(e.g.rotation.z, 0.0, 1.0 - exp(-dt * 8.0)); return
 	# the longer it runs the faster it goes (not so fast just driving about); it cannot turn sharply at speed, so it swings wide (and slides)
 	k.v = minf(RC_TOP if near else maxf(RC_WANDER, float(k.v) - RC_ACCEL * dt), float(k.v) + RC_ACCEL * dt); var v: float = k.v
 	var turn := lerpf(6.0, 1.3, clampf(v / RC_TOP, 0.0, 1.0)); var av := float(k.get("avoid", 0.0))
@@ -482,7 +546,6 @@ func _rc(e: Enemies.Foe, dt: float, dist: float, to: Vector2) -> void:
 		player.vel.x += to.x / dist * (4.0 + v * 0.5); player.vel.z += to.y / dist * (4.0 + v * 0.5)
 		k.v = 0.0; e.vel = Vector3.ZERO; _rc_back(e, atan2(to.x, to.y), 1.5); k.v = 0.0
 	e.g.rotation.z = clampf(-(head.x * cur.y - head.y * cur.x) * 0.06, -0.3, 0.3)   # leaning in the slide
-	carry(e)
 
 ## how far the way is open along `yaw` from the car's nose, up to `reach`: the nearest wall, piece of furniture or block at its
 ## body's height, down the middle and both sides of it (its width)
@@ -516,8 +579,6 @@ func rc_burst(e: Enemies.Foe) -> void:
 	var c := Vector3(e.pos.x, e.pos.y + 0.4, e.pos.z)
 	if fx: fx.spark(c); fx.spark(c + Vector3(0.3, 0.2, 0)); fx.spark(c + Vector3(-0.2, 0.3, 0.2))
 	Snd.play("toy_boom", 0.7, c); Music.blast(c)
-	var r = e.k.get("rider", null)
-	if r != null and r.alive: dismount(r)
 	var d := c.distance_to(Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z))
 	if d < SPARK_R and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.0, player.pos.z)): player.hurt(SPARK_DMG * (1.0 - 0.5 * d / SPARK_R), c, "body")
 
