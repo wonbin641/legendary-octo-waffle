@@ -267,6 +267,7 @@ func _pose_gun(dt: float) -> void:
 	var own_muz: bool = not toy and GM.has("flash_art") and game.rm == null   # (the machine gun: its flash lights what is ahead of its muzzle, not the gun from your eye; its tracers start at its muzzle)
 	flash_light.position = view_lens.transform * (view.transform * Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z - 0.12)) if own_muz else Vector3.ZERO
 	guns.muzzle_at = cam.global_transform * (view_lens.transform * (view.transform * Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z))) if own_muz else Vector3.INF
+	if toy and guns.cur == "gl" and shown and not guns.melee_on: guns.muzzle_at = SlingArt.shot_from(cam.global_position, (toy_models.gl as Node3D).global_transform)   # (the slingshot's ball is seen to go off between its fork's heads)
 	var heat: Dictionary = guns.wstate.lmg  # the machine gun goes red as it heats
 	var hk: float = (0.9 + 0.1 * sin(time * 18.0)) if heat.hot else pow(heat.heat, 1.6)
 	if absf(hk - heat_k) > 0.004: heat_k = hk; gm_models.heat("lmg", hk)

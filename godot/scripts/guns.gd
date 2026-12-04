@@ -381,9 +381,9 @@ func update(dt: float) -> void:
 	if _pump_t > 0.0:
 		_pump_t -= dt
 		if _pump_t <= 0.0: Snd.play(("toy_stretch" if cur == "sniper" else "toy_pump") if toy else "pump")
-	if toy and shot_by == cur and reload_t <= 0.0 and st().mag > 0:   # (a toy made ready again after its shot, step by step: the slingshot's next ball up into its pouch, drawn back)
+	if toy and shot_by == cur and st().mag > 0:   # (a toy made ready again after its shot, step by step: the slingshot's next ball up into its pouch, drawn back; a reload begun meanwhile leaves out what your hand would do)
 		for cs in Toys.SHOT_SND.get(cur, []):
-			if since_shot - dt <= cs[0] and since_shot > cs[0]: Snd.play(cs[1])
+			if since_shot - dt <= cs[0] and since_shot > cs[0] and (reload_t <= 0.0 or cs.size() > 2): Snd.play(cs[1])
 	if _auto_reload_t > 0.0:
 		_auto_reload_t -= dt
 		if _auto_reload_t <= 0.0 and _auto_reload_for == cur and st().mag == 0: start_reload()

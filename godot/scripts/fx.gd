@@ -222,6 +222,17 @@ func firework(at: Vector3) -> void:
 		_bit(at, Color(cols[i % 5], 1.0), randf_range(0.6, 1.0), Vector3(cos(a) * cos(e), sin(e), sin(a) * cos(e)) * sp, 0.16, 0.03, 7.0)
 	var l := OmniLight3D.new(); l.light_color = Color(1, 0.8, 0.6); l.light_energy = 6.0; l.omni_range = 14.0; l.position = at; add_child(l); _lights.push_back([l, 0.3])
 
+## a twinkle the slingshot's bouncy ball leaves where it went (Proj), as the moving picture's: a little light, a white middle
+## in a glow of gold, orange, pink, teal or violet, that drifts, hangs and goes out (counted, for the checks). Bigger than a
+## fleck the ball's size would leave, so it shows in the room's daylight
+const TWINKLE_COLS := [Color(1, 0.82, 0.2), Color(1, 0.55, 0.15), Color(1, 0.25, 0.7), Color(0.1, 0.85, 0.95), Color(0.6, 0.3, 1)]
+var twinkles := 0
+func twinkle(at: Vector3) -> void:
+	twinkles += 1; var c: Color = TWINKLE_COLS[randi() % TWINKLE_COLS.size()]; var life := randf_range(0.45, 0.8)
+	var v := Vector3(randf_range(-0.4, 0.4), randf_range(-0.2, 0.5), randf_range(-0.4, 0.4))
+	_bit(at, Color(c, 0.8), life, v, randf_range(0.04, 0.055), 0.008, 0.0, false, 1.5)   # its glow
+	_bit(at, Color(1, 1, 1, 1.0), life, v, randf_range(0.014, 0.02), 0.004, 0.0, false, 1.5)   # its white middle
+
 ## sparks (FX.sparks): bright specks thrown out, falling and slowing; colour as [r, g, b]
 func sparks(p: Vector3, n: int, col: Array, speed: float) -> void:
 	var c := Color(col[0], col[1], col[2], 1.0)

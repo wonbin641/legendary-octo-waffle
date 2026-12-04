@@ -32,9 +32,10 @@ func check(name: String, ok: bool, info = "") -> void:
 
 # the pieces, each played in a game of its own: a fight in each stage (9: stage 5, the toy room, in its first mode; 10:
 # stage 6-1, the elves' Silverwood, in its swap mode), 6-1's two team battles, 6-B's three on the caldera (its summon battle
-# twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, 6-1's swap keys, the toy flamethrower, falling
+# twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, 6-1's swap keys, the toy flamethrower, the toy slingshot's
+# shot, falling
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16",
-	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "swapkeys", "flame", "death"]
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "swapkeys", "flame", "sling", "death"]
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
 # each in a game of its own (1.11.0), most fights pass on all ten (1-2: 7, stage 2: 8, 3-1: 9, 6-2's dwarf: 8), the toy
@@ -67,6 +68,7 @@ func _ready() -> void:
 		"keys": _realm_keys()
 		"swapkeys": _swap_keys()
 		"flame": _toy_flame()
+		"sling": _toy_sling()
 		"death": _death_stops()
 		_: check("a piece called " + one, false)
 	get_tree().quit(1 if fails > 0 else 0)
@@ -391,6 +393,26 @@ func _toy_flame() -> void:
 	for i in 30: main.tick(DT); main._pose_gun(DT)
 	var others: Array = main.toy_models.keys().filter(func(k): return k != "flame" and (main.toy_models[k] as Node3D).visible)
 	check("stage 5: the spray-can flamethrower in hand is the toy drawn, and no other", g.cur == "flame" and (main.toy_models.flame as Node3D).visible and others.is_empty(), [g.cur, others])
+	main.command("menu")
+
+## stage 5's bouncy-ball slingshot in hand (1.42.1): its shot starts on the line from your eye to the gap between its fork's
+## heads, as far out as any shot's, so its ball is seen to go off from there; and its rainbow starts there with it. At the hip
+## and aimed, and wherever the hip puts it on a narrow screen
+func _toy_sling() -> void:
+	main.command("start 9")
+	var g = main.guns; g.switch_slot(g.slots.find("gl")); var seen := []; var ok := true
+	for aim: float in [0.0, 1.0]:
+		g.ads_held = aim > 0.5
+		for i in 30: main.tick(DT); main._pose_gun(DT)
+		ok = ok and g.cur == "gl"
+		var eye: Vector3 = main.cam.global_position; var gap: Vector3 = (main.toy_models.gl as Node3D).global_transform * SlingArt.EXIT; var muz: Vector3 = g.muzzle()
+		var on_line: bool = (muz - eye).normalized().dot((gap - eye).normalized()) > 0.99999 and absf(eye.distance_to(muz) - SlingArt.SHOT_OUT) < 0.001
+		var n0: int = main.proj.list.size(); g.cooldown = 0.0; g.fire()
+		var ball: Dictionary = main.proj.list[main.proj.list.size() - 1] if main.proj.list.size() > n0 else {}
+		var from_gap: bool = not ball.is_empty() and (ball.src as Vector3).is_equal_approx(muz) and ball.has("trail") and (ball.trail.hist[0][0] as Vector3).is_equal_approx(muz)
+		seen.push_back([aim, g.ads, on_line, from_gap, eye.distance_to(muz)]); ok = ok and on_line and from_gap
+	g.ads_held = false
+	check("stage 5: the bouncy-ball slingshot's ball goes off between its fork's heads (on the line from your eye to the gap, %.1f m out, as any shot starts), at the hip and aimed, its rainbow from there with it" % SlingArt.SHOT_OUT, ok, seen)
 	main.command("menu")
 
 ## falling stops the fight there and then, as the browser game's: in the second before the result you neither walk nor fire

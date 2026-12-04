@@ -129,8 +129,9 @@ const RELOAD_SND := {
 	"pistol": [[0.1, "toy_click"], [0.7, "toy_mag_in"]], "gl": [[0.17, "toy_mag_out"], [0.57, "toy_mag_in"], [0.65, "toy_ball_pop", "empty"], [0.71, "toy_draw"]], "lmg": [[0.05, "toy_click"], [0.4, "toy_stretch"], [0.9, "toy_click"]], "flame": [[0.1, "toy_click"], [0.7, "toy_cork"]],
 }
 ## the sounds of a toy made ready again after its shot (while it has more), by the seconds since the shot: the slingshot's
-## next ball popping up into its pouch, and the pouch drawn back (SlingArt.CYCLE)
-const SHOT_SND := {"gl": [[0.31, "toy_ball_pop"], [0.37, "toy_draw"]]}
+## next ball popping up into its pouch (heard too if a reload has begun meanwhile: that goes on), and the pouch drawn back
+## (not then: your hand is at the tube) (SlingArt.CYCLE)
+const SHOT_SND := {"gl": [[0.30, "toy_ball_pop", "reloading too"], [0.52, "toy_draw"]]}
 
 static func _part(g: Node3D, name: String) -> Node3D:
 	return g.get_node_or_null(name)

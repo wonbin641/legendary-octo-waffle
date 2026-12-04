@@ -18,11 +18,15 @@ func _mesh(scale_: Vector3, color: String) -> MeshInstance3D:
 	return m
 
 ## the 40 mm grenade: arcs, arms after 8 m, explodes on impact. In the toy room it is the slingshot's bouncy ball: swirled
-## pink, purple, teal and blue, spinning as it flies (no smoke behind it), and it boings off what it meets before it is armed
+## pink, purple, teal and blue, spinning as it flies (no smoke behind it: a rainbow, _rainbow), and it boings off what it
+## meets before it is armed
 func grenade(from: Vector3, dir: Vector3, W: Dictionary) -> void:
 	var m := _mesh(Vector3.ONE * 0.05, "3d4430")
-	if stage == Store.ST_TOY: m.material_override = SlingArt.ball_mat(false); (m.mesh as SphereMesh).radial_segments = 16; (m.mesh as SphereMesh).rings = 10
-	list.push_back({"kind": "grenade", "pos": from, "src": from, "vel": dir * 40.0, "dmg": float(W.dmg), "radius": float(W.splash), "life": 6.0, "bounced": false, "m": m})
+	var g := {"kind": "grenade", "pos": from, "src": from, "vel": dir * 40.0, "dmg": float(W.dmg), "radius": float(W.splash), "life": 6.0, "bounced": false, "m": m}
+	if stage == Store.ST_TOY:
+		m.material_override = SlingArt.ball_mat(false); (m.mesh as SphereMesh).radial_segments = 16; (m.mesh as SphereMesh).rings = 10; m.scale = Vector3.ONE * (0.05 * BALL_FROM)
+		g.trail = _rainbow(from)
+	list.push_back(g)
 
 ## stage 6's shared throwable, the alchemist's bomb: a flask thrown by hand in an arc; it bursts on whatever it meets
 ## (once a step away from the hand that threw it)
@@ -132,6 +136,7 @@ func _explode(p: Dictionary) -> void:
 	if d < p.radius and stage == 1: player.hurt(p.dmg * 0.35 * (1.0 - d / p.radius), c, "body")
 
 func update(dt: float) -> void:
+	clock += dt
 	for i in range(list.size() - 1, -1, -1):
 		var p: Dictionary = list[i]; p.life -= dt; var dead := false
 		if p.kind == "rocket":
@@ -231,9 +236,95 @@ func update(dt: float) -> void:
 				if randf() < 0.5: fx.glow(p.pos, Vector3.ZERO, 0.3, 0.12, 0.02, Color(0.5, 1.0, 0.8, 0.6))   # (what is in it shines as it flies)
 			elif fx and stage != Store.ST_TOY and randf() < 0.6: fx.puff(p.pos, 1, 0.55, 0.18)
 			if not dead: (p.m as MeshInstance3D).position = p.pos
-			if not dead and stage == Store.ST_TOY and p.kind == "grenade": (p.m as MeshInstance3D).rotate(Vector3(0.6, 0.2, 1.0).normalized(), 18.0 * dt)   # (the bouncy ball spinning)
-		if dead or p.life <= 0.0: (p.m as MeshInstance3D).queue_free(); list.remove_at(i)
+			if p.has("trail"): _fly(p, dt, dead)   # (the bouncy ball spinning as it goes, its rainbow behind it)
+		if dead or p.life <= 0.0: _drop(p); list.remove_at(i)
+	if not rainbows.is_empty(): _rainbows()
+
+func _drop(p: Dictionary) -> void:
+	(p.m as MeshInstance3D).queue_free()
+	if p.has("trail"): p.trail.live = false   # (its rainbow left to fade where it went: _rainbows)
 
 func clear() -> void:
-	for p in list: (p.m as MeshInstance3D).queue_free()
+	for p in list: _drop(p)
 	list.clear()
+	for t in rainbows: (t.node as MeshInstance3D).queue_free()
+	rainbows.clear()
+
+## the bouncy ball's rainbow, as the moving picture shows it: a band along where the ball has been, from where it left the
+## slingshot, turned to face you: pink down one edge, then violet and blue, teal down the other (each edge a little fainter
+## than its middle); each stretch of it fading out as it gets older (TRAIL_T s), so it trails out behind the ball as it flies
+## and, the ball gone, hangs where it went and fades there. Twinkles are left along it as the ball flies (Fx.twinkle, TWINKLES
+## a second), some in its breadth. The ball (and its band) leaves the pouch the size it is there (BALL_FROM of its own, seen
+## from where a shot starts: Guns.muzzle) and is whole once it has flown GROW m. A rainbow: {"hist": [[where, when, how far
+## flown], ...] oldest first, "node", "flown", "live"} in rainbows, drawn after everything has moved (_rainbows)
+const TRAIL_T := 0.25
+const TRAIL_W := 0.055               # its half width where the ball is whole (the ball's own 0.05 and a little, as it blurs by)
+const BALL_FROM := 0.4
+const GROW := 1.5
+const TRAIL_MAX := 48                # (the points it keeps at most, however fast the frames)
+const TRAIL_COLS := [Color(1.0, 0.16, 0.62), Color(0.62, 0.22, 1.0), Color(0.16, 0.42, 1.0), Color(0.0, 0.82, 0.78)]
+const TRAIL_EDGE := [0.8, 1.0, 1.0, 0.8]
+const TWINKLES := 80.0
+var clock := 0.0                     # (the seconds the projectiles have run: the rainbows' points are timed by it)
+var rainbows: Array = []
+var _trail_mat: Material = null
+func _rainbow(from: Vector3) -> Dictionary:
+	if _trail_mat == null:
+		var mm := StandardMaterial3D.new(); mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mm.vertex_color_use_as_albedo = true; mm.vertex_color_is_srgb = true; mm.disable_fog = true; mm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; _trail_mat = Gfx.see_through(mm)
+	var tn := MeshInstance3D.new(); tn.mesh = ImmediateMesh.new(); tn.material_override = _trail_mat; tn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(tn)
+	var t := {"hist": [[from, clock, 0.0]], "node": tn, "flown": 0.0, "live": true}; rainbows.push_back(t)
+	return t
+
+## the bouncy ball a step on: spinning, grown as far as it has flown, its place added to its rainbow, twinkles left along it
+func _fly(p: Dictionary, dt: float, dead: bool) -> void:
+	var t: Dictionary = p.trail; var h: Array = t.hist; var last: Vector3 = h[h.size() - 1][0]
+	t.flown = float(t.flown) + last.distance_to(p.pos); h.push_back([p.pos, clock, t.flown])
+	if h.size() > TRAIL_MAX: h.pop_front()
+	if dead: return
+	var m := p.m as MeshInstance3D; m.rotate(Vector3(0.6, 0.2, 1.0).normalized(), 18.0 * dt); m.scale = Vector3.ONE * (0.05 * _grown(float(t.flown)))
+	if fx:
+		var k := TWINKLES * dt
+		while k > 0.0:
+			if k >= 1.0 or randf() < k:
+				var i := randi_range(0, h.size() - 2); var at: Vector3 = (h[i][0] as Vector3).lerp(h[i + 1][0], randf())
+				fx.twinkle(at + Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * TRAIL_W * 0.7)
+			k -= 1.0
+
+## how big the ball (and its band) is, of its whole size, once it has flown so far from the slingshot
+static func _grown(flown: float) -> float: return lerpf(BALL_FROM, 1.0, smoothstep(0.0, GROW, flown))
+
+## every rainbow drawn as it is now (its points too old let go, the one just older kept for its tail to fade to); one whose
+## ball is gone is let go once all of it has faded
+func _rainbows() -> void:
+	var vp := get_viewport(); var cam := vp.get_camera_3d() if vp else null
+	for r in range(rainbows.size() - 1, -1, -1):
+		var t: Dictionary = rainbows[r]; var h: Array = t.hist
+		while h.size() > 2 and clock - float(h[1][1]) > TRAIL_T: h.pop_front()
+		if not t.live and clock - float(h[h.size() - 1][1]) > TRAIL_T:
+			(t.node as MeshInstance3D).queue_free(); rainbows.remove_at(r); continue
+		var head: Vector3 = h[h.size() - 1][0]
+		_draw_rainbow(t, cam.global_position if cam else (player.pos + Vector3(0, 1.6, 0) if player else head + Vector3.UP))
+
+func _draw_rainbow(t: Dictionary, eye: Vector3) -> void:
+	var im: ImmediateMesh = (t.node as MeshInstance3D).mesh; im.clear_surfaces()
+	var h: Array = t.hist; var n := h.size()
+	if n < 2: return
+	var P: Array[Vector3] = []; var S: Array[Vector3] = []; var F: Array[float] = []   # each point's place, its half width across (facing you), its fade
+	for k in n:
+		var at: Vector3 = h[k][0]; var along: Vector3 = (h[mini(k + 1, n - 1)][0] as Vector3) - (h[maxi(k - 1, 0)][0] as Vector3)
+		var side := along.cross(eye - at)
+		if side.length_squared() < 1e-10: side = along.cross(Vector3.UP if absf(along.normalized().y) < 0.99 else Vector3.RIGHT)
+		if side.length_squared() < 1e-10: side = Vector3.RIGHT
+		var a := clampf(1.0 - (clock - float(h[k][1])) / TRAIL_T, 0.0, 1.0)
+		P.push_back(at); S.push_back(side.normalized() * (TRAIL_W * _grown(float(h[k][2])))); F.push_back(0.95 * pow(a, 1.5))
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in n - 1:   # along it, from the oldest stretch to the ball
+		for j in 3:   # across it, edge to edge
+			var x0 := -1.0 + j * 2.0 / 3.0; var x1 := x0 + 2.0 / 3.0
+			var A := P[k] + S[k] * x0; var B := P[k] + S[k] * x1; var C := P[k + 1] + S[k + 1] * x0; var D := P[k + 1] + S[k + 1] * x1
+			_tv(im, A, j, F[k]); _tv(im, B, j + 1, F[k]); _tv(im, C, j, F[k + 1]); _tv(im, B, j + 1, F[k]); _tv(im, D, j + 1, F[k + 1]); _tv(im, C, j, F[k + 1])
+	im.surface_end()
+static func _tv(im: ImmediateMesh, at: Vector3, j: int, fade: float) -> void:
+	var c: Color = TRAIL_COLS[j]; c.a = fade * float(TRAIL_EDGE[j]); im.surface_set_color(c); im.surface_add_vertex(at)

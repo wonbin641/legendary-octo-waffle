@@ -2079,12 +2079,13 @@ func _ready() -> void:
 			"shot %s land %s heard %s anim %s %s" % [str(shot_ok), str(land_ok), str(heard), str(anim_ok), str(seen)])
 	g.reset(Toys.ORDER.duplicate()); g.cur = "shotgun"; var wm := Toys.build("shotgun"); Toys.pose(wm, "shotgun", -1.0, 3.0, 6.0, 9.0)
 	check("the water gun's tank shows what is left (half full with 3 of 6)", absf(wm.get_node("water").scale.z - 0.5) < 0.01); wm.free()
-	# ---- the bouncy-ball slingshot (1.42.0): its parts, its cycle after a shot, the reload's steps and sounds, the ball it shoots ----
+	# ---- the bouncy-ball slingshot (1.42.0; after a shot as the moving picture shows it, 1.42.1): its parts, its cycle after a shot, the reload's steps and sounds, the ball it shoots ----
 	var sl_m := Toys.build("gl"); var sl_miss := []
-	for nm in ["frame", "fork", "rhand", "rarm", "pouch/leather", "pouch/ball", "band_l", "band_r", "lhand/pinch", "lhand/open", "tube/glass", "tube/ends", "tube/follower", "tube/ball5", "feed"]:
+	for nm in ["frame", "fork", "rhand", "rarm", "pouch/leather", "pouch/ball", "band_l", "band_r", "wave_l", "wave_r", "lhand/pinch", "lhand/open", "tube/glass", "tube/ends", "tube/follower", "tube/ball5", "feed",
+			"spring", "shutter"]:
 		if sl_m.get_node_or_null(nm) == null: sl_miss.push_back(nm)
 	var sl_ball: MeshInstance3D = sl_m.get_node("pouch/ball"); var sl_frame: Node3D = sl_m.get_node("frame"); var sl_tube: Node3D = sl_m.get_node("tube"); var sl_hand: Node3D = sl_m.get_node("lhand")
-	check("the bouncy-ball slingshot is the picture's: a frame with its fork, your right hand on the grip (its forearm apart), the pouch with a swirled ball in it on two yellow bands, your left hand pinching it, a clear tube of six balls (a magazine's worth) up the grip",
+	check("the bouncy-ball slingshot is the picture's: a frame with its fork, your right hand on the grip (its forearm apart), the pouch with a swirled ball in it on two yellow bands, your left hand pinching it, a clear tube of six balls (a magazine's worth) up the grip, a spring in a window down the frame with a shutter over it",
 		sl_miss.is_empty() and sl_ball.material_override == SlingArt.ball_mat(true) and SlingArt.TUBE_N == 6 and int(Custom.weapon("gl").mag) == SlingArt.TUBE_N, sl_miss)
 	var sl_pic: Dictionary = ToyKit.gun_shape("gl"); var sl_cols := {}
 	for sl_q: Array in sl_pic.parts: var sl_h: String = (sl_q[sl_q.size() - 1] as Color).to_html(false); sl_cols[sl_h] = int(sl_cols.get(sl_h, 0)) + 1
@@ -2095,13 +2096,32 @@ func _ready() -> void:
 	var sl_d: Dictionary = sl_at.call(9.0, 6.0); var sl_tie := SlingArt.POUCH_DRAWN + Vector3(-SlingArt.TIE.x, SlingArt.TIE.y, SlingArt.TIE.z)
 	var sl_band_ok: bool = absf((sl_m.get_node("band_l") as Node3D).transform.basis.z.length() - SlingArt.anchor(-1.0).distance_to(sl_tie)) < 1e-3 and (sl_m.get_node("band_l") as Node3D).transform.origin.is_equal_approx(SlingArt.anchor(-1.0))
 	var sl_drawn_ok: bool = sl_d.has and sl_d.shut and (sl_d.pouch as Vector3).is_equal_approx(SlingArt.POUCH_DRAWN) and sl_d.tube == 5 and sl_ball.visible and (sl_m.get_node("lhand/pinch") as Node3D).visible and sl_band_ok
-	var sl_rel: Dictionary = sl_at.call(0.03, 5.0); var sl_swing: Dictionary = sl_at.call(0.2, 5.0); var sl_pop: Dictionary = sl_at.call(0.33, 5.0); var sl_feed_on: bool = (sl_m.get_node("feed") as Node3D).visible
-	var sl_draw: Dictionary = sl_at.call(0.5, 5.0); var sl_back: Dictionary = sl_at.call(0.9, 5.0); var sl_none: Dictionary = sl_at.call(0.9, 0.0)
-	check("after a shot the pouch snaps forward past the fork, empty, your hand open; it swings back and your hand takes it; the next ball pops up out of the frame into it (the tube one fewer) and you draw it back; with none left it hangs at the fork, empty",
-		sl_drawn_ok and not sl_rel.has and not sl_rel.shut and (sl_rel.pouch as Vector3).z < SlingArt.POUCH_DRAWN.z - 0.05 and sl_rel.tube == 5 and not sl_swing.has and not sl_swing.shut
-		and sl_pop.pop > 0.0 and sl_pop.pop < 1.0 and sl_feed_on and sl_pop.shut and sl_pop.tube == 4 and sl_draw.has and (sl_draw.pouch as Vector3).z > SlingArt.POUCH_REST.z + 0.01 and (sl_draw.pouch as Vector3).z < SlingArt.POUCH_DRAWN.z - 0.01
-		and (sl_back.pouch as Vector3).is_equal_approx(SlingArt.POUCH_DRAWN) and sl_back.has and sl_back.tube == 4 and not sl_none.has and (sl_none.pouch as Vector3).is_equal_approx(SlingArt.POUCH_REST) and sl_none.tube == 0,
-		[sl_drawn_ok, sl_rel, sl_swing, sl_pop, sl_feed_on, sl_draw, sl_back, sl_none])
+	var sl_rel: Dictionary = sl_at.call(0.03, 5.0); var sl_rot: float = (sl_m.get_node("pouch") as Node3D).rotation.x; var sl_spr: float = sl_at.call(0.04, 5.0).spring
+	var sl_fly: Dictionary = sl_at.call(0.05, 5.0)
+	var sl_wave_on: bool = (sl_m.get_node("wave_l") as Node3D).visible and (sl_m.get_node("wave_r") as Node3D).visible and not (sl_m.get_node("band_l") as Node3D).visible and not (sl_m.get_node("band_r") as Node3D).visible
+	var sl_swing: Dictionary = sl_at.call(0.2, 5.0); var sl_shut0: float = (sl_m.get_node("shutter") as Node3D).transform.origin.y
+	var sl_pop: Dictionary = sl_at.call(0.33, 5.0); var sl_feed_on: bool = (sl_m.get_node("feed") as Node3D).visible; var sl_feed_at: Vector3 = (sl_m.get_node("feed") as Node3D).position
+	var sl_ret: Dictionary = sl_at.call(0.46, 5.0); var sl_draw: Dictionary = sl_at.call(0.65, 5.0); var sl_back: Dictionary = sl_at.call(0.9, 5.0)
+	var sl_full: Dictionary = sl_at.call(3.0, 5.0); var sl_shut1: float = (sl_m.get_node("shutter") as Node3D).transform.origin.y
+	var sl_still: bool = (sl_m.get_node("band_l") as Node3D).visible and (sl_m.get_node("band_r") as Node3D).visible and not (sl_m.get_node("wave_l") as Node3D).visible and not (sl_m.get_node("wave_r") as Node3D).visible
+	var sl_none: Dictionary = sl_at.call(0.9, 0.0)
+	check("after a shot, as the moving picture shows it: let go, the pouch is flung forward over the frame turning over, empty, your hand opening, the bands waving; pulled back, it comes to stand in its cradle behind the frame's end as your hand goes down out of the way; the next ball pops up into it out of the hole at the frame's back (the tube one fewer); your hand comes back for it and draws it, the last of it slowly; with none left it stands in its cradle, empty, your hand away",
+		sl_drawn_ok and not sl_rel.has and not sl_rel.shut and (sl_rel.pouch as Vector3).z < 0.0 and (sl_rel.pouch as Vector3).y > 0.030 and sl_rot < -0.5 and sl_rel.tube == 5
+		and (sl_fly.pouch as Vector3).is_equal_approx(SlingArt.POUCH_FLY) and sl_fly.wave and sl_wave_on
+		and not sl_swing.has and not sl_swing.shut and (sl_swing.pouch as Vector3).distance_to(SlingArt.POUCH_REST) < 0.006 and (sl_swing.hand as Vector3).distance_to(sl_swing.pouch) > 0.1
+		and SlingArt.POUCH_REST.z > 0.052 and SlingArt.POUCH_REST.y > 0.030 and SlingArt.PORT.z > 0.0 and SlingArt.PORT.y < 0.030
+		and sl_pop.pop > 0.0 and sl_pop.pop < 1.0 and sl_feed_on and sl_feed_at.z > 0.0 and not sl_pop.shut and sl_pop.tube == 4 and (sl_pop.pouch as Vector3).is_equal_approx(SlingArt.POUCH_REST)
+		and sl_ret.has and (sl_ret.pouch as Vector3).is_equal_approx(SlingArt.POUCH_REST) and (sl_ret.hand as Vector3).distance_to(sl_ret.pouch) < (sl_swing.hand as Vector3).distance_to(sl_swing.pouch) - 0.05
+		and sl_draw.has and sl_draw.shut and (sl_draw.pouch as Vector3).z > SlingArt.POUCH_REST.z + 0.01 and (sl_draw.pouch as Vector3).z < SlingArt.POUCH_DRAWN.z - 0.01
+		and sl_back.has and sl_back.tube == 4 and (sl_back.pouch as Vector3).z >= SlingArt.POUCH_DRAWN.z - SlingArt.CREEP and (sl_back.pouch as Vector3).z < SlingArt.POUCH_DRAWN.z - 0.01
+		and (sl_full.pouch as Vector3).is_equal_approx(SlingArt.POUCH_DRAWN) and sl_full.has and sl_full.shut and sl_full.tube == 4 and not sl_full.wave and sl_still
+		and not sl_none.has and (sl_none.pouch as Vector3).is_equal_approx(SlingArt.POUCH_REST) and sl_none.tube == 0 and not sl_none.shut and (sl_none.hand as Vector3).distance_to(sl_none.pouch) > 0.1,
+		[sl_drawn_ok, sl_rel, sl_rot, sl_fly, sl_wave_on, sl_swing, sl_pop, sl_feed_on, sl_feed_at, sl_ret, sl_draw, sl_back, sl_full, sl_still, sl_none])
+	check("down each side of the frame a window: drawn, a shutter over it and the spring in it pressed short; let go, the shutters drop and the spring jumps out to its length and past it, and settles; drawn again, they come up as it is pressed; the next ball's pop and the draw are heard at their moments",
+		sl_d.cover == 1.0 and is_equal_approx(sl_d.spring, SlingArt.SPRING_SET) and sl_spr > 1.05 and sl_swing.cover == 0.0 and is_equal_approx(sl_shut0, -SlingArt.SHUT_DROP) and absf(sl_pop.spring - 1.0) < 0.01
+		and sl_draw.cover > 0.1 and sl_draw.cover < 0.9 and sl_full.cover == 1.0 and is_equal_approx(sl_full.spring, SlingArt.SPRING_SET) and is_zero_approx(sl_shut1) and sl_none.cover == 0.0 and is_equal_approx(sl_none.spring, 1.0)
+		and is_equal_approx(float(Toys.SHOT_SND.gl[0][0]), float(SlingArt.CYCLE[2])) and Toys.SHOT_SND.gl[0][1] == "toy_ball_pop" and is_equal_approx(float(Toys.SHOT_SND.gl[1][0]), float(SlingArt.CYCLE[4])) and Toys.SHOT_SND.gl[1][1] == "toy_draw",
+		[sl_d.cover, sl_d.spring, sl_spr, sl_swing.cover, sl_shut0, sl_pop.spring, sl_draw.cover, sl_full.cover, sl_full.spring, sl_shut1, sl_none.cover, sl_none.spring])
 	var W_gl: Dictionary = Custom.weapon("gl"); var sl_cap := Vector3(0.0, -(SlingArt.TUBE_LEN + 0.004), 0.0)
 	for sl_left: int in [0, 3]:   # emptied, and reloaded with three still in it
 		g.reset(Toys.ORDER.duplicate()); g.cur = "gl"; g.cooldown = 0.0; g.wstate.gl.mag = sl_left; Snd.played.clear(); g.start_reload()
@@ -2129,6 +2149,26 @@ func _ready() -> void:
 			and (sl_seen.pops > 0) == (sl_left == 0) and sl_seen.had and sl_heard == sl_steps and g.wstate.gl.mag == 6
 			and sl_end.has and sl_end.tube == 5 and (sl_end.pouch as Vector3).is_equal_approx(SlingArt.POUCH_DRAWN) and sl_end.tip == 0.0 and sl_frame.transform == Transform3D.IDENTITY,
 			[sl_seen, sl_heard])
+	# a reload begun at any moment after a shot takes up from where that had got to (nothing jumps), and what was going on goes on
+	var sl_jump := []
+	for sl_s0: float in [0.02, 0.1, 0.2, 0.35, 0.45, 0.6, 1.0, 9.0]:
+		for sl_mg: float in [3.0, 0.0]:
+			var sl_a: Dictionary = SlingArt.pose(sl_m, -1.0, sl_mg, 6.0, sl_s0); var sl_b: Dictionary = SlingArt.pose(sl_m, 0.0, sl_mg, 6.0, sl_s0)
+			if not ((sl_a.pouch as Vector3).is_equal_approx(sl_b.pouch) and (sl_a.hand as Vector3).is_equal_approx(sl_b.hand) and sl_a.has == sl_b.has and sl_a.tube == sl_b.tube
+					and is_equal_approx(sl_a.cover, sl_b.cover) and is_equal_approx(sl_a.pop, sl_b.pop) and sl_a.shut == sl_b.shut):
+				sl_jump.push_back([sl_s0, sl_mg, sl_a, sl_b])
+	var sl_go1: Dictionary = SlingArt.pose(sl_m, (0.35 - 0.1) / W_gl.reload, 3.0, 6.0, 0.35); var sl_go2: Dictionary = SlingArt.pose(sl_m, (0.55 - 0.1) / W_gl.reload, 3.0, 6.0, 0.55)
+	pr.clear(); g.reset(Toys.ORDER.duplicate()); g.cur = "gl"; g.cooldown = 0.0; g.wstate.gl.mag = 4; pl.reset(0.0, 56.0, 0.0); pl.pitch = -0.25; pl.update(0.0, cam, 0.0); Snd.played.clear()
+	g.trigger = true; g.trigger_edge = true; g.update(1.0 / 30.0); g.trigger = false; g.update(1.0 / 30.0); g.start_reload()
+	var sl_early := {"mag": g.wstate.gl.mag, "s0": g.since_shot, "on": g.reload_t > 0.0}
+	for i in roundi(W_gl.reload * 30) + 3: g.update(1.0 / 30.0)
+	var sl_heard_early := Snd.played.filter(func(nm7): return ["toy_shot_gl", "toy_mag_out", "toy_mag_in", "toy_ball_pop", "toy_draw"].has(nm7))
+	pr.clear()
+	check("a reload begun as soon as it has shot (or at any moment after) takes up from where the slingshot had got to, nothing jumping, and what was going on goes on: the pouch swings on into its cradle, the next ball still pops up into it out of the old tube (heard), and your hand, let go, goes straight down to the tube (no draw till the tube is changed)",
+		sl_jump.is_empty() and sl_go1.pop > 0.0 and sl_go1.pop < 1.0 and not sl_go1.has and sl_go1.tube == 2 and (sl_go1.pouch as Vector3).is_equal_approx(SlingArt.POUCH_REST)
+		and sl_go2.has and sl_go2.pop < 0.0 and (sl_go2.pouch as Vector3).is_equal_approx(SlingArt.POUCH_REST) and not sl_go2.shut and (sl_go2.hand as Vector3).distance_to(SlingArt.POUCH_REST) > 0.05
+		and sl_early.mag == 3 and sl_early.s0 < 0.1 and sl_early.on and sl_heard_early == ["toy_shot_gl", "toy_ball_pop", "toy_mag_out", "toy_mag_in", "toy_draw"] and g.wstate.gl.mag == 6,
+		[sl_jump, sl_go1, sl_go2, sl_early, sl_heard_early])
 	sl_m.free()
 	# its shot: the swirled ball flies spinning and boings off the floor before it is armed; the pouch made ready again by sound, after its own shot only
 	pr.clear(); g.reset(Toys.ORDER.duplicate()); g.cur = "gl"; g.cooldown = 0.0; pl.reset(0.0, 56.0, 0.0); pl.pitch = -0.6; pl.update(0.0, cam, 0.0); Snd.played.clear(); var sl_n0: int = pr.list.size()
@@ -2142,6 +2182,30 @@ func _ready() -> void:
 	check("the slingshot's shot: a swirled bouncy ball (its own material) that spins as it flies and boings off the floor short of arming (no metal clank); and after it, its next ball pops up into the pouch and is drawn back, by sound",
 		sl_gr.get("kind", "") == "grenade" and sl_gm != null and sl_gm.material_override == SlingArt.ball_mat(false) and sl_spun > 0.3 and Snd.played.has("toy_boing") and not Snd.played.has("metal")
 		and sl_after == ["toy_shot_gl", "toy_ball_pop", "toy_draw"] and g.shot_by == "gl", [sl_gr.get("kind", ""), sl_spun, sl_after, Snd.played])
+	# its rainbow (1.42.1): a band along where the flying ball has been, fading behind it, left to fade where it went once the
+	# ball is gone; twinkles along it; the ball leaving the pouch the size it was in it; in the toy room only
+	pr.clear(); var sl_tw0: int = fxn.twinkles; var sl_from := Vector3(0.0, 35.0, 56.0); pr.grenade(sl_from, Vector3.FORWARD, Custom.weapon("gl")); var sl_rb: Dictionary = pr.list[0]   # (high over the room, clear of all)
+	var sl_small: float = (sl_rb.m as MeshInstance3D).scale.x; var sl_tr: Dictionary = sl_rb.get("trail", {}); var sl_started: bool = not sl_tr.is_empty() and ((sl_tr.hist[0][0]) as Vector3).is_equal_approx(sl_from)
+	for i in 12: pr.update(1.0 / 30.0)
+	var sl_whole: float = (sl_rb.m as MeshInstance3D).scale.x; var sl_pts: int = (sl_tr.get("hist", []) as Array).size()
+	var sl_rbm: MeshInstance3D = sl_tr.get("node") as MeshInstance3D; var sl_rbv := PackedVector3Array(); var sl_rbc := PackedColorArray()
+	if sl_rbm != null and (sl_rbm.mesh as ImmediateMesh).get_surface_count() == 1:
+		var sl_arr: Array = (sl_rbm.mesh as ImmediateMesh).surface_get_arrays(0); sl_rbv = sl_arr[Mesh.ARRAY_VERTEX]; sl_rbc = sl_arr[Mesh.ARRAY_COLOR]
+	var sl_far := 0.0; var sl_behind := not sl_rbv.is_empty(); var sl_dir: Vector3 = (sl_rb.get("vel", Vector3.FORWARD) as Vector3).normalized(); var sl_hi := 0.0; var sl_lo := 1.0
+	for sl_v in sl_rbv: sl_far = maxf(sl_far, sl_v.distance_to(sl_rb.pos)); sl_behind = sl_behind and (sl_v - (sl_rb.pos as Vector3)).dot(sl_dir) <= 0.01
+	var sl_pink := false; var sl_teal := false; var sl_near := func(a: Color, b: Color) -> bool: return absf(a.r - b.r) < 0.01 and absf(a.g - b.g) < 0.01 and absf(a.b - b.b) < 0.01   # (a vertex's colour is kept in 8 bits)
+	for sl_c in sl_rbc: sl_pink = sl_pink or sl_near.call(sl_c, Proj.TRAIL_COLS[0]); sl_teal = sl_teal or sl_near.call(sl_c, Proj.TRAIL_COLS[3]); sl_hi = maxf(sl_hi, sl_c.a); sl_lo = minf(sl_lo, sl_c.a)
+	var sl_span: float = 40.0 * (sl_pts - 1) / 30.0   # (as far as the ball flies in the steps the band keeps: the ones within TRAIL_T and the one before)
+	var sl_tw: int = fxn.twinkles - sl_tw0; sl_rb.life = 0.0; pr.update(1.0 / 30.0)
+	var sl_lingers: bool = pr.list.is_empty() and pr.rainbows.size() == 1 and is_instance_valid(sl_rbm) and not sl_rbm.is_queued_for_deletion() and (sl_rbm.mesh as ImmediateMesh).get_surface_count() == 1
+	for i in 9: pr.update(1.0 / 30.0)
+	var sl_faded: bool = pr.rainbows.is_empty() and sl_rbm.is_queued_for_deletion()
+	pr.grenade(sl_from, Vector3.FORWARD, Custom.weapon("gl")); pr.update(1.0 / 30.0); var sl_node: MeshInstance3D = pr.rainbows[0].node; pr.clear(); var sl_cleared: bool = pr.rainbows.is_empty() and sl_node.is_queued_for_deletion()
+	pr.stage = 1; pr.grenade(sl_from, Vector3.FORWARD, Custom.weapon("gl")); pr.update(1.0 / 30.0); var sl_no: bool = pr.list.size() == 1 and not (pr.list[0] as Dictionary).has("trail") and pr.rainbows.is_empty(); pr.clear(); pr.stage = Store.ST_TOY
+	check("the bouncy ball flies with a rainbow behind it, as the moving picture shows: a band along where it has been from where it left the slingshot, its last %.2f s, pink down one edge and teal down the other, fading out behind; left to fade where it went once the ball is gone (all at once as the room is cleared); twinkles along it (%d a second); the ball leaving the pouch the size it was there and whole once it has flown %.1f m; the 40 mm grenade elsewhere has none" % [Proj.TRAIL_T, roundi(Proj.TWINKLES), Proj.GROW],
+		sl_rb.get("kind", "") == "grenade" and sl_started and sl_pts == int(Proj.TRAIL_T * 30.0) + 2 and sl_rbv.size() == 18 * (sl_pts - 1) and absf(sl_far - sl_span) < 0.5 and sl_behind
+		and sl_pink and sl_teal and sl_hi > 0.9 and sl_lo == 0.0 and absf(sl_small - 0.05 * Proj.BALL_FROM) < 1e-4 and absf(sl_whole - 0.05) < 1e-4
+		and sl_tw >= 12 * int(Proj.TWINKLES / 30.0) and sl_lingers and sl_faded and sl_cleared and sl_no, [sl_started, sl_pts, sl_rbv.size(), sl_far, sl_span, sl_behind, sl_pink, sl_teal, sl_hi, sl_lo, sl_small, sl_whole, sl_tw, sl_lingers, sl_faded, sl_cleared, sl_no])
 	pr.clear(); g.wstate.gl.mag = 1; g.cooldown = 0.0; pl.pitch = -0.25; pl.update(0.0, cam, 0.0); Snd.played.clear(); g.trigger = true; g.trigger_edge = true; g.update(1.0 / 30.0); g.trigger = false
 	for i in 15: g.update(1.0 / 30.0)
 	var sl_last := Snd.played.filter(func(nm7): return ["toy_ball_pop", "toy_draw"].has(nm7))
