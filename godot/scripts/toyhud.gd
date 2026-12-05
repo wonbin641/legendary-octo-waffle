@@ -506,11 +506,11 @@ func draw_map(ci, S: float, touch: bool) -> void:
 		for i in lp.size(): var a: Vector3 = lp[i]; var b: Vector3 = lp[(i + 1) % lp.size()]; K.line(ci, Vector2(X.call(a.x), Z.call(a.z)), Vector2(X.call(b.x), Z.call(b.z)), Color(0.35, 0.37, 0.45, 0.75), maxf(1.0, 1.4 * u))
 	if g.tm != null: g.tm.mode.tac(ci, X, Z, k, u)   # the mode's own marks: bases, the track, batteries
 	var pr := maxf(2.2, 3.0 * u)
-	for e: Enemies.Foe in m.enemies.list:   # theirs: red pins (a soldier keeping still under his camouflage, fainter)
-		if e.alive: K.pin(ci, Vector2(X.call(e.pos.x), Z.call(e.pos.z)), pr, K.RED, 0.45 if (e.toy and m.enemies.toys != null and m.enemies.toys.camo(e)) else 1.0)
+	for e: Enemies.Foe in m.enemies.list:   # theirs: red pins (a soldier keeping still under his camouflage, fainter; a team mode's robot, a bigger pin)
+		if e.alive: K.pin(ci, Vector2(X.call(e.pos.x), Z.call(e.pos.z)), pr * (1.35 if e.type == "rc" and e.k.has("team") else 1.0), K.RED, 0.45 if (e.toy and m.enemies.toys != null and m.enemies.toys.camo(e)) else 1.0)
 	if g.tm != null:
-		for a in g.tm.allies:   # ours: blue pins
-			if a.alive and not bool(a.k.get("gone", false)): K.pin(ci, Vector2(X.call(a.pos.x), Z.call(a.pos.z)), pr, K.US)
+		for a in g.tm.allies:   # ours: blue pins (a robot's bigger)
+			if a.alive and not bool(a.k.get("gone", false)): K.pin(ci, Vector2(X.call(a.pos.x), Z.call(a.pos.z)), pr * (1.35 if a.type == "rc" else 1.0), K.US)
 	# you: a green arrow sticker pointing the way you face (north on the paper is -z)
 	var pl: Player = m.player; var pp := Vector2(X.call(pl.pos.x), Z.call(pl.pos.z)); var ang := atan2(-cos(pl.yaw), -sin(pl.yaw))
 	var au := maxf(0.7, u)

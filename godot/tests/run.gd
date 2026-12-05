@@ -1883,6 +1883,7 @@ func _ready() -> void:
 	check("stage 5: all hundred down is a clear", gm.ended and gm.result == "clear" and gm.kills == 100, [gm.kills, gm.result])
 	pr.clear()
 	_team_modes(gm, en, pl, g, pr, w, cam)
+	_team_bots(gm, en, pl, g, pr, w, cam)
 	_music(gm, en, pl, w)
 	_yard_music(gm, en, pl, w, pr)
 	_mobile()
@@ -3270,7 +3271,7 @@ func _team_modes(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	check("stage 5's modes: the sweep by default; a team mode is picked in the briefing and kept in the settings", ToyMatch.picked() == "sweep" and ToyMatch.MODES == ["sweep", "rush", "escort", "freeze"])
 	# ---- the shared part, in the battery rush ----
 	Store.settings.toyMode = "rush"; gm.begin(9); var tm: ToyMatch = gm.tm
-	check("battery rush: our six blue soldiers (kept off the enemies' list) against twelve of the room's toys, each on its side", tm != null and tm.mode is ModeRush and tm.allies.size() == 6 and en.list.size() == 12 and gm.goal == 0
+	check("battery rush: our six blue soldiers and two robots (kept off the enemies' list) against twelve of the room's toys and two robots, each on its side", tm != null and tm.mode is ModeRush and tm.allies.size() == 8 and en.list.size() == 14 and gm.goal == 0
 		and tm.allies.all(func(a): return a.k.team == "us" and not en.list.has(a)) and en.list.all(func(e): return e.k.team == "them"), [tm.allies.size(), en.list.size()])
 	var a0: Enemies.Foe = tm.allies[0]; var ray_o := a0.pos + Vector3(0, 1.2, 5.0)
 	check("our soldiers are blue, and nothing of yours hits them (your shots pass through)", (a0.k.mat as StandardMaterial3D).albedo_color.is_equal_approx(World.lin("203f8a")) and en.raycast(ray_o, Vector3(0, 0, -1), 20.0) == null)
@@ -3310,8 +3311,10 @@ func _team_modes(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	pr.bullet(a0.pos + Vector3(0, 1.4, -0.6), e0.pos + Vector3(0, 1.0, 0), 80.0, 2000.0, 0.0, "us")
 	for i in 20: pr.update(1.0 / 30.0)
 	check("ours hits theirs; downed by one of ours it pays you nothing (and comes back at its base later)", not e0.alive and Store.save.money == m_before and tm.queue.size() == 1 and int(tm.score.us) == 1, [hp_e, Store.save.money - m_before, tm.queue.size()])
+	for u in tm.units("us") + tm.units("them"):   # (the robots stand: on their treads they are in the middle of the room in seconds, and in a fight)
+		if u.type == "rc": u.speed = 0.0
 	run.call(float(ToyMatch.BACK.them) + 0.2)
-	check("...back at its base", en.list.filter(func(e): return e.alive).size() == 12 and en.list.any(func(e): return e.pos.z < -40.0))
+	check("...back at its base", en.list.filter(func(e): return e.alive).size() == 14 and en.list.any(func(e): return e.type != "rc" and e.pos.z < -40.0))
 	# you fall: down a few seconds, then back at the base, fresh
 	var them0 := int(tm.score.them); pl.invuln = 0.0; pl.hp = 0.0; gm.update(0.02)
 	check("you fall: down (no moving, no shooting), a point to them, not the end", pl.out and not gm.ended and int(tm.score.them) == them0 + 1, [them0, tm.score.them])
@@ -3444,7 +3447,7 @@ func _team_modes(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	check("no toy box stands on the robots' ways out (it would be crushed)", gr_close.is_empty(), gr_close)
 	# ---- the train escort ----
 	Store.settings.toyMode = "escort"; gm.begin(9); tm = gm.tm; var E: ModeEscort = tm.mode; pl.invuln = 1e9
-	check("train escort: six of ours by the train on the carpet, twelve of theirs (three snipers up on the bookshelf and the wardrobe)", tm.allies.size() == 6 and en.list.size() == 12 and en.list.filter(func(e): return e.k.job == "nest" and e.pos.y >= 19.9).size() == 3)
+	check("train escort: six of ours by the train on the carpet and two robots, twelve of theirs (three snipers up on the bookshelf and the wardrobe) and two robots", tm.allies.size() == 8 and en.list.size() == 14 and en.list.filter(func(e): return e.k.job == "nest" and e.pos.y >= 19.9).size() == 3)
 	var bad_e := _walk_edges(tm)
 	check("train escort: every way can be walked, up the spiral to the desk and down", bad_e.is_empty(), bad_e)
 	check("the track: from the carpet's station through the tunnel under the bed, round the spiral, on along the desk (about 316 m); the spiral takes it 9 m up",
@@ -3486,7 +3489,7 @@ func _team_modes(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	check("out of time with nobody of ours by the train: a loss", gm.ended and gm.result == "lost")
 	# ---- bedtime ----
 	Store.settings.toyMode = "freeze"; gm.begin(9); tm = gm.tm; var F: ModeFreeze = tm.mode; pl.invuln = 1e9
-	check("bedtime: five of ours, eleven of theirs; the south wall has the room's door, and the hall behind it", tm.allies.size() == 5 and en.list.size() == 11 and F.door != null and F.giant != null)
+	check("bedtime: five of ours and two robots, eleven of theirs and two robots; the south wall has the room's door, and the hall behind it", tm.allies.size() == 7 and en.list.size() == 13 and F.door != null and F.giant != null)
 	var bad_f := _walk_edges(tm)
 	check("bedtime: every way can be walked", bad_f.is_empty(), bad_f)
 	pl.reset(-20.0, 40.0, 0.0); pl.update(0.0, cam, 0.0)
@@ -3550,6 +3553,198 @@ func _team_modes(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	# back to the sweep for whatever follows
 	Store.settings.toyMode = "sweep"; Store.save.money = money0; Store.save.best = best0; pl.in_f = 0.0
 	gm.begin(9); check("the sweep again: the hundred toys, no team mode", gm.tm == null and en.list.size() == 100)
+
+## a mode's floor ways, driven by one of its robots (its own width): every one can be driven, end to end, on the floor
+func _walk_floor(tm: ToyMatch) -> Array:
+	var u: Enemies.Foe = tm.units("us").filter(func(a): return a.type == "rc")[0]; var bad: Array = []; var p0 := u.pos
+	for a in tm.adj_floor:
+		var pa: Vector3 = tm.nodes[a]
+		if pa.y >= 0.5 or Phys.collide_at(pa.x, 0.05, pa.z, u.R, u.H) != null: bad.push_back("node " + a); continue
+		for ed: Array in tm.adj_floor[a]:
+			var pb: Vector3 = tm.nodes[ed[0]]; u.pos = pa; u.vy = 0.0; u.vel = Vector3.ZERO; var ok := false
+			for i in roundi((float(ed[1]) / 3.4 + 6.0) * 30.0):
+				var d := Vector2(pb.x - u.pos.x, pb.z - u.pos.z)
+				if d.length() < 1.0: ok = true; break
+				var dn := d.normalized(); tm._move(u, dn.x * 3.4, dn.y * 3.4, 1.0 / 30.0)
+			if not ok or u.pos.y > 0.5: bad.push_back("%s>%s at %s" % [a, ed[0], str(u.pos.snapped(Vector3.ONE * 0.1))])
+	u.pos = p0; u.g.position = p0
+	return bad
+
+## the wind-up robots of the team modes (1.46.0): two a side in each of the three; on the floor only (they cannot climb);
+## each side's in its colours; they fight for their side (a blaster, missiles and a bomb, ramming, a battery that bursts as
+## they fall) and share their battery with their side's toys; the bedtime's rules are theirs too
+func _team_bots(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, cam: Camera3D) -> void:
+	var run := func(sec: float) -> void: _tick(gm, en, pl, g, pr, w, cam, sec)
+	var money0: int = Store.save.money; var best0: Dictionary = (Store.save.best as Dictionary).duplicate()
+	var bots_of := func(tm0: ToyMatch, team: String) -> Array: return tm0.units(team).filter(func(u): return u.type == "rc")
+	var free_at := func(p: Vector3) -> bool: return absf(p.y) < 0.05 and absf(Phys.ground_at(p.x, 1.0, p.z, 0.6)) < 0.05 and Phys.collide_at(p.x, 0.05, p.z, 0.7, 2.1) == null
+	# ---- two a side in each mode: at their side's base on the floor, in their side's colours ----
+	var per := {}; var bad := []; var tints := {}; var walk_bad := {}; var conn := {}
+	for kk: String in ["rush", "escort", "freeze"]:
+		Store.settings.toyMode = kk; gm.begin(9); var tm0: ToyMatch = gm.tm
+		var us_b: Array = bots_of.call(tm0, "us"); var th_b: Array = bots_of.call(tm0, "them")
+		per[kk] = [us_b.size(), th_b.size()]
+		for u: Enemies.Foe in us_b + th_b:
+			var ours: bool = str(u.k.team) == "us"; tints[str(u.k.tint)] = true
+			if not free_at.call(u.pos): bad.push_back([kk, u.k.team, "spawn", u.pos])
+			if u.hp != (ToyMatch.ALLY_HP if ours else 90.0) or u.max_hp != u.hp: bad.push_back([kk, u.k.team, "hp", u.hp, u.max_hp])
+			if not (str(u.k.tint) in (["3d7dca", "1d4ed8"] if ours else ["e63946", "c1121f"])): bad.push_back([kk, u.k.team, "tint", u.k.tint])
+			if str(u.k.job) != "bot" or str(u.k.gun) != "blaster" or not u.k.has("bot"): bad.push_back([kk, u.k.team, "job", u.k.job, u.k.gun])
+			if ours == en.list.has(u) or ours != tm0.allies.has(u): bad.push_back([kk, u.k.team, "list"])
+			if u.bar.color != (HpBar.OURS if ours else Enemies.BAR_RED): bad.push_back([kk, u.k.team, "bar"])
+		# the floor's ways, as a robot has them: each can be driven by one, and they all hang together
+		walk_bad[kk] = _walk_floor(tm0)
+		var reach := {}; var todo: Array = [tm0.nearest_node(us_b[0].pos, true)]
+		while not todo.is_empty():
+			var n: String = todo.pop_back()
+			if reach.has(n): continue
+			reach[n] = true
+			for ed: Array in tm0.adj_floor.get(n, []): todo.push_back(ed[0])
+		conn[kk] = [reach.size(), tm0.adj_floor.size(), tm0.adj_floor.keys().all(func(n): return (tm0.nodes[n] as Vector3).y < 0.5), tm0.nearest_node(th_b[0].pos, true) in reach]
+	var warm_ok: bool = ["3d7dca", "1d4ed8", "e63946", "c1121f"].all(func(t): return RaceArt._meshes.has("bot_lower_%s_1" % t) and RaceArt._meshes.has("bot_chest_%s_1" % t))
+	check("the team modes' wind-up robots (1.46.0): two a side in each of the three, at their side's base on the floor; theirs a robot's 90 strong in reds, ours an ally's 130 in blues, both with a robot's blaster; ours on our side's list with our blue bar; both sides' colours made ready as the room starts",
+		bad.is_empty() and per == {"rush": [2, 2], "escort": [2, 2], "freeze": [2, 2]} and tints.size() == 4 and warm_ok, [per, bad, tints.keys(), warm_ok])
+	check("a robot's ways in each mode are the floor's only, every one wide enough for its body to drive, and they hang together (from our base to theirs)",
+		walk_bad.values().all(func(b): return (b as Array).is_empty()) and conn.values().all(func(c): return c[0] == c[1] and c[1] >= 15 and c[2] and c[3]), [walk_bad, conn])
+	# ---- the battery rush ----
+	Store.settings.toyMode = "rush"; gm.begin(9); var tm: ToyMatch = gm.tm; var R: ModeRush = tm.mode; pl.invuln = 1e9; pl.reset(-40.0, 58.0, 0.0)
+	for u in tm.units("us") + tm.units("them"): u.speed = 0.0; u.k.sight = 0.0
+	var z_n: Vector3 = tm.nodes.z_n; var x_n: Vector3 = tm.nodes.x_n
+	# (and one it gets by: under the block bridge, between its towers of blocks)
+	var gate := [(tm.adj.z_n as Array).any(func(ed): return ed[0] == "x_n"), not (tm.adj_floor.get("z_n", []) as Array).any(func(ed): return ed[0] == "x_n"), not tm.clear_for(z_n, x_n, ToyMatch.BOT_BODY),
+		tm.clear_for(Vector3(-11, 0, 10), Vector3(-11, 0, -10), ToyMatch.BOT_BODY), not tm.clear_for(Vector3(-6, 0, 10), Vector3(-6, 0, -10), ToyMatch.BOT_BODY)]
+	check("a way past a post that a soldier slips by but a robot's body would not (the north fort's gate post) is not one of a robot's ways; under the bridge it gets by between the towers of blocks, not through one",
+		gate.all(func(b): return b), gate)
+	var rg_bad := []
+	for u: Enemies.Foe in bots_of.call(tm, "us") + bots_of.call(tm, "them"):
+		var gl: Dictionary = R.goal(u)
+		if (gl.at as Vector3).distance_to(ModeRush.BOT_POST[str(u.k.team)][int(u.k.spawn_opts.idx) % 2]) > 0.01: rg_bad.push_back([u.k.team, gl.at])
+	var ub0: Enemies.Foe = bots_of.call(tm, "us")[0]; var idx0 := int(ub0.k.spawn_opts.idx) % 2
+	var cr: Enemies.Foe = tm.units("them").filter(func(u): return u.type == "soldier")[0]
+	cr.pos = ub0.pos + Vector3(4.0, 0.0, -12.0); cr.k.carrying = {"test": true}
+	var chase_ok: bool = ((R.goal(ub0).at as Vector3)).distance_to(tm.feet(cr)) < 0.01
+	cr.pos = Vector3(-14.0, 9.0, 0.0); var high_ok: bool = ((R.goal(ub0).at as Vector3)).distance_to(ModeRush.BOT_POST.us[idx0]) < 0.01
+	cr.k.carrying = null
+	R.cmd(["wake", "us"])
+	var siege_ok: bool = bots_of.call(tm, "us").all(func(u): return ((R.goal(u).at as Vector3)).distance_to(ModeRush.BOT_SIEGE.them[int(u.k.spawn_opts.idx) % 2]) < 0.01)
+	var th_post: bool = bots_of.call(tm, "them").all(func(u): return ((R.goal(u).at as Vector3)).distance_to(ModeRush.BOT_POST.them[int(u.k.spawn_opts.idx) % 2]) < 0.01)
+	var spots_ok: bool = (ModeRush.BOT_POST.us + ModeRush.BOT_POST.them + ModeRush.BOT_SIEGE.us + ModeRush.BOT_SIEGE.them + ModeRush.BOT_SPAWN.us + ModeRush.BOT_SPAWN.them).all(func(p): return free_at.call(p))
+	check("battery rush: the robots hold the middle of the room on the floor, off the giant robots' way; one of ours goes after a carrier of theirs on the floor (not one up on the bridge: it cannot climb); our giant robot awake, ours make for their gate, theirs stay; every one of those places has room for a robot",
+		rg_bad.is_empty() and chase_ok and high_ok and siege_ok and th_post and spots_ok, [rg_bad, chase_ok, high_ok, siege_ok, th_post, spots_ok])
+	gm.begin(9); tm = gm.tm; R = tm.mode; pl.invuln = 1e9; pl.reset(-40.0, 58.0, 0.0)
+	for u in tm.units("us") + tm.units("them"): u.speed = 0.0; u.k.sight = 0.0
+	R._drop(); var rb: Dictionary = R.batteries[R.batteries.size() - 1]; R._land(rb, (rb.land as Vector3).y)
+	var ubb: Enemies.Foe = bots_of.call(tm, "us")[0]; ubb.pos = Vector3(rb.pos.x + 1.0, rb.pos.y, rb.pos.z); ubb.g.position = ubb.pos
+	run.call(2.5)
+	var jobs_ok: bool = (bots_of.call(tm, "us") + bots_of.call(tm, "them")).all(func(u): return str(u.k.job) == "bot" and u.k.carrying == null)
+	check("battery rush: a robot never carries a battery: one of ours by one on the ground does not pull it free, and none is sent for one", rb.state == "ground" and float(rb.pull) == 0.0 and R.carry == null and jobs_ok, [rb.state, rb.pull, jobs_ok])
+	var lg_ok := true
+	for md: ToyMode in [ModeRush.new(), ModeEscort.new(), ModeFreeze.new()]:
+		var lg: Array = md.legend()
+		if not lg.any(func(it): return str(it[1]) == "c77dff" and str(it[2]).contains("태엽 로봇")) or not md.brief().contains("태엽 로봇 2"): lg_ok = false
+	var vt: Enemies.Foe = bots_of.call(tm, "them")[0]
+	check("on the map theirs are violet (blue would read as ours), and each mode's legend and briefing tell of the robots", TacMap.enemy_color(vt) == Color("c77dff") and lg_ok)
+	# ---- the train escort ----
+	Store.settings.toyMode = "escort"; gm.begin(9); tm = gm.tm; var E: ModeEscort = tm.mode; pl.invuln = 1e9; pl.reset(-60.0, 30.0, 0.0)
+	for u in tm.units("us") + tm.units("them"): u.speed = 0.0; u.k.sight = 0.0
+	var eg_bad := []; var foot := float(E.cum[3])
+	for dd: float in [0.0, foot * 0.1, foot * 0.2, foot * 0.3, foot * 0.4, foot * 0.5, foot * 0.6, foot * 0.7, foot * 0.8, foot * 0.9, foot - 2.5, foot - 1.0, foot + 20.0, E.total - 10.0]:
+		E.cmd(["at", str(dd)]); var wp := E.wagon_pos(); var hd := E.heading(E.d); var fwd := Vector2(sin(hd), cos(hd))
+		for u: Enemies.Foe in bots_of.call(tm, "us") + bots_of.call(tm, "them"):
+			var t: String = u.k.team; var at: Vector3 = E.goal(u).at; var rel := Vector2(at.x - wp.x, at.z - wp.z)
+			if E.d >= foot - 2.0:
+				if at.distance_to(ModeEscort.BOT_HOLD[t][int(u.k.spawn_opts.idx) % 2]) > 0.01: eg_bad.push_back([snappedf(dd, 0.1), t, "hold", at])
+			elif not free_at.call(at): eg_bad.push_back([snappedf(dd, 0.1), t, "no room", at])
+			elif t == "us" and rel.length() > ModeEscort.PUSH_R + 0.01: eg_bad.push_back([snappedf(dd, 0.1), t, "far", rel.length()])
+			elif t == "them" and rel.dot(fwd) < 3.9: eg_bad.push_back([snappedf(dd, 0.1), t, "not ahead", rel.dot(fwd)])
+	var holds_ok: bool = (ModeEscort.BOT_HOLD.us + ModeEscort.BOT_HOLD.them + ModeEscort.BOT_SPAWN.us + ModeEscort.BOT_SPAWN.them).all(func(p): return free_at.call(p))
+	check("train escort: ours drive beside the train (near enough to push it), theirs before it, on the floor wherever it goes, under the bed too; once it climbs the spiral both wait at its foot (they cannot climb); every place has room for a robot",
+		eg_bad.is_empty() and holds_ok, [eg_bad.slice(0, 6), holds_ok])
+	# ---- the bedtime: where they go, how they fight ----
+	Store.settings.toyMode = "freeze"; gm.begin(9); tm = gm.tm; var F: ModeFreeze = tm.mode; pl.invuln = 1e9; F.next_t = 999.0; pl.reset(-40.0, 58.0, 0.0)
+	var sp := {}
+	for u in tm.units("us") + tm.units("them"): sp[u] = u.speed; u.speed = 0.0; u.k.sight = 0.0
+	var fz_bad := []; var high_soldier := false
+	for i in 40:
+		for u: Enemies.Foe in tm.units("us") + tm.units("them"):
+			u.k.hot_t = 0.0; var fat: Vector3 = F.goal(u).at
+			if u.type == "rc" and not ModeFreeze.FLOOR_HOT.has(fat): fz_bad.push_back(fat)
+			if u.type != "rc" and fat.y > 0.5: high_soldier = true
+	check("bedtime: a robot is sent only to the room's spots on the floor (a soldier to any, up on the furniture too); each of those has room for a robot",
+		fz_bad.is_empty() and high_soldier and ModeFreeze.FLOOR_HOT.all(func(p): return free_at.call(p) and ModeFreeze.HOT.has(p)) and ModeFreeze.HOT.filter(func(p): return p.y < 0.5).size() == ModeFreeze.FLOOR_HOT.size()
+		and (ModeFreeze.BOT_SPAWN.us + ModeFreeze.BOT_SPAWN.them).all(func(p): return free_at.call(p)), fz_bad.slice(0, 4))
+	var dv: Enemies.Foe = bots_of.call(tm, "us")[0]; var tv: Enemies.Foe = bots_of.call(tm, "them")[0]
+	var ally: Enemies.Foe = tm.units("us").filter(func(u): return u.type == "soldier")[0]; var foe: Enemies.Foe = tm.units("them").filter(func(u): return u.type == "soldier")[0]
+	var put := func(u: Enemies.Foe, p: Vector3) -> void: u.pos = p; u.vel = Vector3.ZERO; u.g.position = p
+	var c := Vector3(-6.0, 0.0, 10.0)
+	# its blaster: ours blue bolts, theirs green, each its side's
+	var nb := pr.list.size(); tm._shot_at(dv, dv.pos + Vector3(0, 1, -10), ToyMatch.GUNS.blaster); tm._shot_at(tv, tv.pos + Vector3(0, 1, 10), ToyMatch.GUNS.blaster)
+	var b1: Dictionary = pr.list[pr.list.size() - 2]; var b2: Dictionary = pr.list[pr.list.size() - 1]
+	check("a robot's blaster bolt is its side's: ours blue (it hits theirs), theirs the film's green",
+		pr.list.size() == nb + 2 and b1.team == "us" and b1.gun == "blaster" and b2.team == "them" and b2.gun == "blaster" and (b1.m as MeshInstance3D).material_override == pr._bolt_mat(true)
+		and (b2.m as MeshInstance3D).material_override == pr._bolt_mat(false) and pr._bolt_mat(true) != pr._bolt_mat(false))
+	pr.clear()
+	# a blast of ours (a robot's bomb or missile) hurts theirs and never you nor ours; one of theirs, you and ours
+	pl.invuln = 0.0; pl.reset(c.x, c.z + 2.0, 0.0); pl.hp = Player.MAX_HP; put.call(ally, c + Vector3(1.5, 0, -1.2)); put.call(foe, c + Vector3(-1.5, 0, -1.2))
+	var hp := [pl.hp, ally.hp, foe.hp]; pr.toy_blast(c + Vector3(0, 0.5, 0), 4.0, 30.0, [0.5, 1.0, 0.4], "us"); var by_us := [pl.hp - hp[0], ally.hp - hp[1], foe.hp - hp[2]]
+	hp = [pl.hp, ally.hp, foe.hp]; pr.toy_blast(c + Vector3(0, 0.5, 0), 4.0, 30.0, [0.5, 1.0, 0.4], "them"); var by_them := [pl.hp - hp[0], ally.hp - hp[1], foe.hp - hp[2]]
+	check("a blast of our robot's hurts only theirs (never you, never ours); one of theirs hurts you and ours, never their own", by_us[0] == 0.0 and by_us[1] == 0.0 and by_us[2] < 0.0 and by_them[0] < 0.0 and by_them[1] < 0.0 and by_them[2] == 0.0, [by_us, by_them])
+	# its battery bursting as it falls: the same, by its side
+	put.call(dv, c); pl.hp = Player.MAX_HP; hp = [pl.hp, ally.hp, foe.hp]; en.toys.rc_burst(dv); var bu_us := [pl.hp - hp[0], ally.hp - hp[1], foe.hp - hp[2]]
+	put.call(tv, c); hp = [pl.hp, ally.hp, foe.hp]; en.toys.rc_burst(tv); var bu_them := [pl.hp - hp[0], ally.hp - hp[1], foe.hp - hp[2]]
+	check("a robot's battery bursting as it falls: one of ours sparks theirs only; one of theirs sparks you and ours", bu_us[0] == 0.0 and bu_us[1] == 0.0 and bu_us[2] < 0.0 and bu_them[0] < 0.0 and bu_them[1] < 0.0 and bu_them[2] == 0.0, [bu_us, bu_them])
+	pl.invuln = 1e9; pl.hp = Player.MAX_HP
+	# where a missile of ours goes off: by any of theirs it meets, not by ours
+	check("a missile of ours goes off by one of theirs it meets, not by one of ours", tm.body_near(foe.pos + Vector3(0, 1.0, 0), "them", 0.5) and not tm.body_near(foe.pos + Vector3(0, 1.0, 0), "us", 0.5) and tm.body_near(ally.pos + Vector3(0, 1.0, 0), "us", 0.5))
+	# ramming: flat out into one of theirs, a blow by how fast it goes (10 to 25) and a shove, then it backs off
+	put.call(dv, c); dv.yaw = 0.0; put.call(foe, c + Vector3(0, 0, 1.2)); foe.hp = foe.max_hp; dv.k.v = ToyFoes.RC_TOP; dv.k.back_t = 0.0
+	var rammed: bool = tm._ram(dv, foe); var ram_hit := foe.max_hp - foe.hp
+	put.call(tv, c + Vector3(6, 0, 0)); tv.yaw = 0.0; put.call(ally, c + Vector3(6, 0, 1.2)); ally.hp = ally.max_hp; tv.k.v = ToyFoes.RC_TOP * 0.5; tv.k.back_t = 0.0
+	var rammed2: bool = tm._ram(tv, ally); var ram_hit2 := ally.max_hp - ally.hp
+	put.call(tv, c + Vector3(12, 0, 0)); tv.k.v = 4.0; tv.k.back_t = 0.0; put.call(ally, c + Vector3(12, 0, 1.2)); var slow: bool = tm._ram(tv, ally)
+	check("ramming: one of ours flat out into one of theirs, 25 and a shove, and it backs off; one of theirs at half speed into one of ours, 17.5; too slow, no ram",
+		rammed and absf(ram_hit - 25.0 * dv.dmg_mul) < 0.01 and foe.vel.z > 0.0 and float(dv.k.back_t) > 0.0 and rammed2 and absf(ram_hit2 - 17.5 * tv.dmg_mul) < 0.01 and not slow, [ram_hit, ram_hit2, slow])
+	# its battery shared: our toys by one of our robots shoot 1.4 times as fast (theirs by it do not; the robot itself does not)
+	put.call(dv, c); put.call(tv, c + Vector3(40, 0, 0)); put.call(ally, c + Vector3(0, 0, ToyFoes.SHARE_R * 0.5)); put.call(foe, c + Vector3(0, 0, -ToyFoes.SHARE_R * 0.5))
+	ally.k.share_at = -1.0; foe.k.share_at = -1.0; var sh_a := tm.share(ally); var sh_f := tm.share(foe); var sh_b := tm.share(dv)
+	put.call(dv, c + Vector3(0, 0, -ToyFoes.SHARE_R * 2.0)); ally.k.share_at = -1.0; var sh_far := tm.share(ally)
+	check("a robot shares its battery: our soldier by one of our robots shoots %.1f times as fast; theirs by it, and one of ours out of its reach, as ever; the robot itself as it does" % ToyFoes.SHARE_MUL,
+		sh_a == ToyFoes.SHARE_MUL and sh_f == 1.0 and sh_b == 1.0 and sh_far == 1.0, [sh_a, sh_f, sh_b, sh_far])
+	# on its treads to where it is sent: from our base to the middle of the room
+	for u in tm.units("us") + tm.units("them"): u.k.slip = Vector2.ZERO; u.k.slip_t = 0.0
+	put.call(dv, ModeFreeze.BOT_SPAWN.us[0]); dv.speed = sp[dv]; dv.k.hot = ModeFreeze.FLOOR_HOT[0]; dv.k.hot_t = 999.0; dv.k.path = []; dv.k.gat = null
+	var dv0 := dv.pos; run.call(16.0)
+	check("a robot of ours on its treads from our base to where it is sent, across the room on the floor", Vector2(dv.pos.x - dv.k.hot.x, dv.pos.z - dv.k.hot.z).length() < 3.5 and dv.pos.y < 0.1 and dv0.distance_to(dv.pos) > 30.0, [dv0, dv.pos, dv.k.get("unstick", 0)])
+	# the owner looks in: a robot keeps still as the toys do (and is not caught); one that moves is boxed, a point to the other side
+	F.phase = "calm"; F.caught.clear(); F.cmd(["look"])
+	for u in tm.units("us") + tm.units("them"): u.k.freeze_at = 0.0; u.k.erase("can_at"); u.k.slip = Vector2.ZERO; u.k.slip_t = 0.0
+	dv.speed = sp[dv]; dv.k.hot = ModeFreeze.FLOOR_HOT[3]; dv.k.hot_t = 999.0
+	tv.speed = sp[tv]; put.call(tv, ModeFreeze.BOT_SPAWN.them[0]); tv.k.freeze_at = 99.0; tv.k.hot = tv.pos + Vector3(8, 0, 0); tv.k.hot_t = 999.0; tv.k.path = []; tv.k.gat = null
+	F.ref[tv] = tv.pos; var dvp := dv.pos; var sc_us := int(tm.score.us); var bx_them := int(F.boxed.them); tm.queue.clear()
+	run.call(2.5)
+	var dv_still: bool = dv.pos.distance_to(dvp) < 0.05 and not F._is_caught(dv) and F.hold(dv) and F.phase == "look"
+	var mv_t := 0.0
+	while mv_t < 30.0 and (en.list.has(tv) or (F.grab != null and F.grab.get("unit") == tv)): run.call(0.5); mv_t += 0.5
+	var rq: Array = tm.queue.filter(func(q): return q.team == "them" and q.type == "rc")
+	check("bedtime: the owner looking in, one of our robots keeps still (not caught); one of theirs that drives on is picked up and boxed: a point to us, and it is back on their side as a robot after a long wait",
+		dv_still and not en.list.has(tv) and int(F.boxed.them) >= bx_them + 1 and int(tm.score.us) > sc_us and rq.size() == 1 and float(rq[0].t) > ModeFreeze.BOX_BACK - 3.0 and str(rq[0].opts.job) == "bot", [dv_still, F.boxed, tm.score, rq.size(), mv_t])
+	# back: the boxed one, and one of ours that fell, each a robot again at its side's base
+	for i in 20:
+		if F.grab == null: break
+		run.call(0.5)
+	F.phase = "calm"; F.next_t = 999.0
+	tm.hurt_ally(dv, 1e6, dv.pos + Vector3(0, 0, -3))
+	var uq: Array = tm.queue.filter(func(q): return q.team == "us" and q.type == "rc")
+	for q in tm.queue: q.t = 0.1
+	run.call(0.5)
+	var back_us: Array = bots_of.call(tm, "us").filter(func(u): return u != dv); var back_th: Array = bots_of.call(tm, "them").filter(func(u): return u != tv)
+	var at_base := func(u: Enemies.Foe, L: Array) -> bool: return L.any(func(p): return Vector2(u.pos.x - p.x, u.pos.z - p.z).length() < 1.6) and u.pos.y < 0.1
+	check("a robot that fell (or was boxed) is back as a robot at its side's base, on the floor, at full strength",
+		uq.size() == 1 and back_us.size() == 2 and back_th.size() == 2 and back_us.any(func(u): return at_base.call(u, ModeFreeze.BOT_SPAWN.us) and u.hp == ToyMatch.ALLY_HP)
+		and back_th.any(func(u): return at_base.call(u, ModeFreeze.BOT_SPAWN.them) and u.hp == 90.0), [uq.size(), back_us.map(func(u): return u.pos), back_th.map(func(u): return u.pos)])
+	# back to the sweep for whatever follows
+	Store.settings.toyMode = "sweep"; Store.save.money = money0; Store.save.best = best0; pl.invuln = 0.0
+	gm.begin(9); check("the sweep again after the robots: the hundred toys, no team mode", gm.tm == null and en.list.size() == 100)
 
 ## stage 5's music (tools/make_music.py, scripts/music.gd): the files, and the player's states fed by hand with the audio's
 ## time (Music.update's dt), as Main feeds them a frame at a time

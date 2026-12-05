@@ -14,7 +14,8 @@ extends RefCounted
 ##     walls and furniture and backs out of a corner). the longer one runs the faster it goes, and it cannot turn sharply at
 ##     speed. once it has seen you its upper body turns to you on its waist: it fires its blaster at you (a green bolt), now and
 ##     then sends two missiles up out of its back or throws a silver bomb; before, it salutes now and then as it drives. toys
-##     near one shoot faster (it shares its battery); broken, its battery bursts in sparks.
+##     near one shoot faster (it shares its battery); broken, its battery bursts in sparks. In the team modes (1.46.0) two a
+##     side drive where the match sends them (team_drive) and fight whom it picks for them (team_act), ours in blues.
 ##   brick figures: block people round the block bridge. they climb straight up walls, shed bricks as they are hurt (a shed brick
 ##     picked up again heals them, and so does a quiet moment), and put up little brick walls to shoot from behind.
 ## What a hit and a fall do to each of them to look at (a soldier's helmet and pack knocked off, a brick figure's hat and
@@ -65,6 +66,7 @@ const BOMB_DMG := 25.0; const BOMB_R := 3.0
 const WAIST := 3.0           # how fast its upper body turns on its waist (radians a second)...
 const WAIST_MAX := 2.4       # ...and how far round, either way
 const KEY_HIT := Vector3(0.0, 1.18, -0.52)   # its key's hit sphere (its upper body not turned)
+const TEAM_BRAKE := 8.0      # (the team modes) how fast it sheds speed it is not to have (m/s a second): it slows quicker than it gathers
 const STEAM := Color(0.93, 0.95, 0.97, 0.62)
 
 var en: Enemies
@@ -585,11 +587,15 @@ func _rc_back(e: Enemies.Foe, yaw: float, t := RC_REV_T) -> void:
 	var k := e.k; k.back_t = t; k.rev_yaw = yaw; k.heading = yaw; k.wander_t = maxf(float(k.get("wander_t", 0.0)), t + 1.5); k.stuck = 0.0; k.avoid = 0.0
 	k.v = minf(float(k.v), RC_REV)
 
-## broken, its battery bursts: sparks out of its chest for anyone close
+## broken, its battery bursts: sparks out of its chest for anyone close (in the team modes, anyone of the other side: one of
+## ours never hurts you)
 func rc_burst(e: Enemies.Foe) -> void:
 	var c := Vector3(e.pos.x, e.pos.y + 1.0 * e.scale, e.pos.z)
 	if fx: fx.spark(c); fx.spark(c + Vector3(0.3, 0.2, 0)); fx.spark(c + Vector3(-0.2, 0.3, 0.2))
 	Snd.play("toy_boom", 0.7, c); Music.blast(c)
+	var team := str(e.k.get("team", "them"))
+	if tm != null and e.k.has("team"): tm.blast_units(c, SPARK_R, SPARK_DMG, team)
+	if team != "them": return
 	var d := c.distance_to(Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z))
 	if d < SPARK_R and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.0, player.pos.z)): player.hurt(SPARK_DMG * (1.0 - 0.5 * d / SPARK_R), c, "body")
 
@@ -615,7 +621,7 @@ func _bot_rig(e: Enemies.Foe, tint: String) -> void:
 ## as the room starts: the robots' meshes made for the colours they are in, all of them now (ToyBot.warm)
 func warm() -> void:
 	var tints := {}
-	for e in en.list:
+	for e in en.list + (tm.allies as Array if tm != null else []):   # (the team modes: ours in their blues too)
 		if e.k.has("bot"): tints[str(e.k.tint)] = true
 	if not tints.is_empty(): ToyBot.warm(tints.keys())
 
@@ -692,10 +698,22 @@ func _bot_pose(e: Enemies.Foe, act: String, dt: float) -> void:
 	e.muzzle = ToyBot.muzzle(R)
 	(e.parts[5] as Dictionary).o = Basis(Vector3.UP, float(k.waist)) * KEY_HIT   # (its key goes round with its upper body)
 
-## how far up its blaster points at you (radians)
+## how far up its blaster points at you (radians; in the team modes at whom or what it aims)
 func _bot_pitch(e: Enemies.Foe) -> float:
-	var mz := en.muzzle_of(e); var d := Vector3(player.pos.x, player.pos.y + 1.25, player.pos.z) - mz
+	var mz := en.muzzle_of(e); var at := Vector3(player.pos.x, player.pos.y + 1.25, player.pos.z)
+	if tm != null and e.k.has("team") and e.k.get("aim_pt") != null: at = e.k.aim_pt
+	var d := at - mz
 	return clampf(atan2(d.y, maxf(Vector2(d.x, d.z).length(), 0.1)), -0.6, 0.9)
+
+## where a robot's bomb or missiles are sent: where you will be in `ahead` seconds; in the team modes where whom it fights will
+## be (gone, where it last aimed)
+func _bot_lead(e: Enemies.Foe, ahead: float) -> Vector3:
+	if tm == null or not e.k.has("team"): return player.pos + Vector3(player.vel.x, 0.0, player.vel.z) * ahead
+	var f = e.k.get("foe")
+	if f != null and tm.alive(f): var v: Vector3 = tm.vel_of(f); return tm.feet(f) + Vector3(v.x, 0.0, v.z) * ahead
+	var at = e.k.get("aim_pt")
+	if at != null: return Vector3((at as Vector3).x, maxf((at as Vector3).y - 1.0, e.pos.y), (at as Vector3).z)
+	return e.pos + Vector3(sin(e.yaw), 0.0, cos(e.yaw)) * 10.0
 
 ## a point of its upper body (in that body's frame) where it is in the room
 func _bot_at(e: Enemies.Foe, p: Vector3) -> Vector3:
@@ -710,8 +728,9 @@ func _bot_throwing(e: Enemies.Foe, dt: float) -> void:
 	if not bool(k.thrown) and float(k.throw_t) >= ToyBot.RELEASE:
 		k.thrown = true; var b: Node3D = R.bomb; b.visible = false
 		var hand: Vector3 = b.global_position if b.is_inside_tree() else e.pos + Vector3(0, 2.0 * e.scale, 0)
-		proj.toy_nade(hand, player.pos + Vector3(player.vel.x, 0.0, player.vel.z) * 0.6, Color("c9ced6"), BOMB_DMG * e.dmg_mul, BOMB_R, ToyBot.part("bomb", 1), ToyBot.mat())
+		proj.toy_nade(hand, _bot_lead(e, 0.6), Color("c9ced6"), BOMB_DMG * e.dmg_mul, BOMB_R, ToyBot.part("bomb", 1), ToyBot.mat(), str(k.get("team", "them")))
 		Snd.play("toy_click", 1.0, hand); k.reveal = 1.5
+		if tm != null and k.has("team"): tm.mode.on_shot(e)
 	if float(k.throw_t) >= 1.0: k.throw_t = -1.0; (R.bomb as Node3D).visible = false
 
 ## its two missiles: it braces and sends them up out of the pods on its back, one and then the other, to come down by you
@@ -724,8 +743,10 @@ func _bot_launching(e: Enemies.Foe, dt: float) -> void:
 		var i := int(k.fired); k.fired = i + 1
 		var mouth := _bot_at(e, ToyBot.PODS[i]); var up := (_bot_at(e, ToyBot.PODS[i] + Vector3(0, 1.0, -0.3)) - mouth).normalized()
 		var side := Vector3(cos(e.yaw), 0.0, -sin(e.yaw)) * (1.2 if i == 0 else -1.2)   # (the two land either side of where you will be)
-		proj.toy_missile(mouth, up, player.pos + Vector3(player.vel.x, 0.0, player.vel.z) * 0.8 + side, POD_DMG * e.dmg_mul, POD_R, side)
+		var team := str(k.get("team", "them")); var chase = player if tm == null or not k.has("team") else k.get("foe")   # (whom where it comes down follows)
+		proj.toy_missile(mouth, up, _bot_lead(e, 0.8) + side, POD_DMG * e.dmg_mul, POD_R, side, team, chase)
 		Snd.play("toy_pods", 1.0, mouth); k.reveal = 1.5
+		if tm != null and k.has("team"): tm.mode.on_shot(e)
 	if float(k.launch_t) >= 1.0: k.launch_t = -1.0
 
 ## steam from its exhaust as it drives, more the faster it goes, and a flame at full speed; only where it is drawn near (its own
@@ -740,6 +761,82 @@ func _bot_steam(e: Enemies.Foe, dt: float) -> void:
 		k.steam_t = lerpf(0.5, 0.15, clampf(v / RC_TOP, 0.0, 1.0))
 		brk.bit(mouth, STEAM, arng.randf_range(0.8, 1.2), out * 0.7 + Vector3(arng.randf_range(-0.15, 0.15), arng.randf_range(0.5, 0.9), arng.randf_range(-0.15, 0.15)), 0.05, 0.2, -0.4, false, 1.2)
 	if full: fx.glow(mouth, out * 1.4, 0.1, 0.075, 0.02, Color(1.0, 0.55, 0.15, 0.95))
+
+# ---------------- a wind-up robot of the team modes (1.46.0) ----------------
+## on its treads: the match says which way it wants to face and how fast it may go (on its way to where its mode sends it,
+## or flat out at someone to ram). It gathers speed as the room's own do, slows quicker, cannot turn sharply at speed (it
+## swings wide and slides), and backs out when it has stuck (its way then worked out again). slip: the floor's (a soda puddle)
+func team_drive(e: Enemies.Foe, dt: float, want_yaw: float, top: float, slip := Vector2.ZERO) -> void:
+	var k := e.k
+	e.head.rotation.z += dt * (4.0 + float(k.v) * 2.0)   # (its key: faster the faster it goes)
+	var before := e.pos
+	if float(k.back_t) > 0.0:   # backing out (as _rc_drive's), the nose swinging round to the way it will go
+		k.back_t = float(k.back_t) - dt; k.v = minf(RC_REV, float(k.v) + RC_ACCEL * 2.0 * dt); var rv: float = k.v
+		_turn(e, float(k.get("rev_yaw", e.yaw)), 2.6, dt)
+		var bh := Vector2(sin(e.yaw), cos(e.yaw)); var bc := Vector2(e.vel.x, e.vel.z).lerp(-bh * rv, 1.0 - exp(-dt * 10.0)); e.vel.x = bc.x; e.vel.z = bc.y
+		if en._ground_move(e, bc.x + slip.x, bc.y + slip.y, dt): k.back_t = 0.0; e.vel.x = 0.0; e.vel.z = 0.0
+		if float(k.back_t) <= 0.0: k.v = 0.0
+		e.g.rotation.z = lerpf(e.g.rotation.z, 0.0, 1.0 - exp(-dt * 8.0)); return
+	var v: float = k.v
+	v = minf(top, v + RC_ACCEL * dt) if v < top else maxf(top, v - TEAM_BRAKE * dt)
+	k.v = v
+	_turn(e, want_yaw, lerpf(6.0, 1.3, clampf(v / RC_TOP, 0.0, 1.0)), dt)
+	var head := Vector2(sin(e.yaw), cos(e.yaw)); var slide := lerpf(12.0, 2.2, clampf(v / RC_TOP, 0.0, 1.0))
+	var cur := Vector2(e.vel.x, e.vel.z).lerp(head * v, 1.0 - exp(-dt * slide)); e.vel.x = cur.x; e.vel.z = cur.y
+	var blocked := en._ground_move(e, cur.x + slip.x, cur.y + slip.y, dt)
+	if blocked: k.v = v * 0.35; e.vel.x *= 0.3; e.vel.z *= 0.3   # into something: nearly all its speed gone
+	# stuck (pressing into something and getting nowhere for 0.6 s): it backs out, and its way is worked out again from there
+	var moved := Vector2(e.pos.x - before.x, e.pos.z - before.z).length(); var st := float(k.get("stuck", 0.0))
+	if top > 0.5: st = st + dt if moved < maxf(v, 1.0) * dt * 0.3 else maxf(0.0, st - dt * 2.0)
+	else: st = 0.0
+	k.stuck = st
+	if st > 0.6:
+		k.unstick = int(k.get("unstick", 0)) + 1   # (each time the other way round: the same corner is not met again the same way)
+		_rc_back(e, wrapf(want_yaw + (0.6 if int(k.unstick) % 2 == 0 else -0.6), -PI, PI)); k.repath = true; k.think_t = 0.0
+	e.g.rotation.z = clampf(-(head.x * cur.y - head.y * cur.x) * 0.02, -0.08, 0.08)   # leaning in the slide
+
+## over its treads: its upper body turns on its waist to whom it fights (tg: the match's pick, the nearest of the other side in
+## sight) and it fires its blaster at him in threes and fours, or sends its two missiles up out of its back, or throws its
+## silver bomb, as the room's own do at you; nobody to fight, it turns to what the mode gives it to shoot at (spare: a
+## fortress, a robot, a trap on the track), else now and then salutes. still: it must keep still (bedtime)
+func team_act(e: Enemies.Foe, dt: float, tg, spare, still := false) -> void:
+	var k := e.k
+	k.pod_cd = float(k.pod_cd) - dt; k.bomb_cd = float(k.bomb_cd) - dt; k.salute_t = maxf(0.0, float(k.salute_t) - dt)
+	if still and (float(k.throw_t) >= 0.0 or float(k.launch_t) >= 0.0):   # (frozen mid-throw: it keeps its bomb)
+		k.throw_t = -1.0; k.launch_t = -1.0; (k.bot.bomb as Node3D).visible = false
+	var at = tm.aim_at(tg) if tg != null else spare
+	k.foe = tg
+	if at != null: k.aim_pt = at
+	var face := 0.0
+	if at != null: face = wrapf(atan2((at as Vector3).x - e.pos.x, (at as Vector3).z - e.pos.z) - e.yaw, -PI, PI)
+	k.waist = move_toward(float(k.waist), clampf(face, -WAIST_MAX, WAIST_MAX), WAIST * dt)
+	var aimed := at != null and absf(wrapf(face - float(k.waist), -PI, PI)) < 0.3
+	if float(k.throw_t) >= 0.0: _bot_throwing(e, dt)
+	elif float(k.launch_t) >= 0.0: _bot_launching(e, dt)
+	elif tg != null and aimed:
+		e.react -= dt
+		if e.react <= 0.0:
+			var tp: Vector3 = tm.feet(tg); var fd := Vector2(tp.x - e.pos.x, tp.z - e.pos.z).length()
+			if float(k.bomb_cd) <= 0.0 and e.burst <= 0 and fd > BOMB_NEAR and fd < BOMB_FAR and absf(tp.y - e.pos.y) < 3.0: _bot_throw(e)
+			elif float(k.pod_cd) <= 0.0 and e.burst <= 0 and fd > POD_NEAR and fd < POD_FAR: _bot_launch(e)
+			elif fd < GUN_R: tm._burst(e, tg, dt)
+	elif tg == null and spare != null and aimed:
+		e.fire_t -= dt
+		if e.fire_t <= 0.0: e.fire_t = rnd(0.5, 0.8); tm._shot_at(e, spare, ToyMatch.GUNS.blaster)
+	else:
+		e.react = maxf(e.react, 0.4); e.burst = 0
+		if at == null and not still and float(k.salute_t) <= 0.0:   # nobody to fight: a salute now and then as it goes
+			k.salute_cd = float(k.salute_cd) - dt
+			if float(k.salute_cd) <= 0.0: k.salute_t = SALUTE_T; k.salute_cd = arng.randf_range(SALUTE_GAP.x, SALUTE_GAP.y)
+	if at != null or still: k.salute_t = 0.0
+	var act := "armed"
+	if float(k.throw_t) >= 0.0: act = "throw"
+	elif float(k.launch_t) >= 0.0: act = "launch"
+	elif at != null: act = "aim"
+	elif float(k.salute_t) > 0.0: act = "salute"
+	elif float(k.v) < 0.5 and not still: act = "drive"
+	_bot_pose(e, act, dt)
+	_bot_steam(e, dt)
 
 # ---------------- brick figures ----------------
 func _brick(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:

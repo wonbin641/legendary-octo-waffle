@@ -94,6 +94,7 @@ static func enemy_color(e: Enemies.Foe) -> Color:
 	var C := _colors()
 	if e.animal: return C["tame" if e.tamed else ("gorilla" if (e.kong and not e.boss) else (str(e.T.get("mode", "")) if str(e.T.get("mode", "")) in ["cat", "prey"] else "big"))]
 	if e.robot: return C.get(MAP_KIND.get(e.type, ""), Color("8ec8ff"))
+	if e.toy and e.type == "rc" and e.k.has("team"): return Color("c77dff")   # (a team mode's robot of theirs: not in the blue of ours)
 	if e.toy or e.folk: return C.get(e.type, Color("ff5260"))
 	if e.kit in MELEE_KITS: return C[e.kit]
 	return C.get(e.type, Color("ff5260"))
@@ -252,7 +253,7 @@ func draw(ci, size: Vector2) -> void:
 			ci.draw_circle(ep, 7.0 * u, Color("ff2d3d")); ci.draw_arc(ep, 7.0 * u, 0, TAU, 28, Color.WHITE, 1.6 * u)
 			_tag(ci, "보스", ep.x, ep.y - 13.0 * u, u, Color.WHITE)
 		else:
-			var rr := (5.5 if e.T.get("mid", false) else (4.2 if (e.animal and e.R > 0.9) else 3.2)) * u
+			var rr := (5.5 if e.T.get("mid", false) else (4.2 if (e.animal and e.R > 0.9) or (e.type == "rc" and e.k.has("team")) else 3.2)) * u
 			var col := enemy_color(e)
 			if e.toy and game.enemies.toys != null and game.enemies.toys.camo(e): col.a = 0.45   # a soldier gone still: fainter
 			ci.draw_circle(ep, rr, col)
@@ -261,7 +262,8 @@ func draw(ci, size: Vector2) -> void:
 		game.tm.mode.tac(ci, X, Z, k, u)
 		for a in game.tm.allies:
 			if a.alive and not bool(a.k.get("gone", false)):
-				var apos := Vector2(X.call(a.pos.x), Z.call(a.pos.z)); ci.draw_circle(apos, 3.4 * u, Color("5f9cff")); ci.draw_arc(apos, 3.4 * u, 0, TAU, 16, Color(0.05, 0.08, 0.15, 0.9), 1.0 * u)
+				var apos := Vector2(X.call(a.pos.x), Z.call(a.pos.z)); var ar := (4.2 if a.type == "rc" else 3.4) * u   # (our robots: a bigger dot)
+				ci.draw_circle(apos, ar, Color("5f9cff")); ci.draw_arc(apos, ar, 0, TAU, 16, Color(0.05, 0.08, 0.15, 0.9), 1.0 * u)
 	# you: where you stand, the way you face and a cone of what you see (north on the map is -z)
 	var pl: Player = game.player; var pp := Vector2(X.call(pl.pos.x), Z.call(pl.pos.z)); var ang := atan2(-cos(pl.yaw), -sin(pl.yaw))
 	var fov := deg_to_rad(cam.fov if cam != null else 75.0) * 0.6; var cone := PackedVector2Array([pp]); var cc := PackedColorArray([Color(ME, 0.45)])

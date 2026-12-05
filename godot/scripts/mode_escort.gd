@@ -32,6 +32,11 @@ const NESTS := [Vector3(-44, 20, -58), Vector3(-26, 20, -58), Vector3(28, 24, -5
 const GUARDS := [Vector3(-42, 9, -18), Vector3(-54, 9, -12)]
 const SQUAD := [["soldier", "sniper", "nest"], ["soldier", "sniper", "nest"], ["soldier", "sniper", "nest"], ["soldier", "trooper", "trap"], ["brick", "brick", "trap"],
 	["figure", "smg", "guard"], ["brick", "brick", "guard"], ["soldier", "trooper", "push"], ["soldier", "trooper", "push"], ["figure", "shotgun", "push"], ["figure", "smg", "push"], ["soldier", "trooper", "push"]]
+# the wind-up robots (1.46.0): two a side, on the floor only (no way up the spiral for them): by the train while it runs on the
+# floor (ours beside it, theirs at it from ahead), and the train gone up the spiral, at their posts round its foot
+const BOT_SPAWN := {"us": [Vector3(-22, 0, 58), Vector3(-22, 0, 61)], "them": [Vector3(8, 0, -50), Vector3(-2, 0, -52)]}
+const BOT_HOLD := {"us": [Vector3(-10, 0, -30), Vector3(-8, 0, -44)], "them": [Vector3(4, 0, -46), Vector3(10, 0, -38)]}
+const BOT_SIDE := 5.5           # how far to the side of the track ours keep (out of the way of the soldiers by it, inside PUSH_R)
 
 var room: ToyRoom
 var cum: Array = []             # the track's length up to each of its points
@@ -226,6 +231,8 @@ func populate() -> void:
 	for i in SQUAD.size():
 		var q: Array = SQUAD[i]; var at_: Vector3 = NESTS[i] if q[2] == "nest" else SPAWN_THEM[i % SPAWN_THEM.size()]
 		m.add_unit("them", q[0], at_, {"gun": q[1], "job": q[2], "idx": i, "tint": i % 4})
+	for t in ["us", "them"]:
+		for i in ToyMatch.BOTS: m.add_unit(t, "rc", BOT_SPAWN[t][i], {"job": "bot", "idx": i, "tint": i})
 
 func on_respawn(u, _team: String) -> void:
 	if u is Player: return
@@ -233,6 +240,12 @@ func on_respawn(u, _team: String) -> void:
 	if u.k.job == "nest": u.k.look = Vector3(-20, 0, -20)
 
 func spawn_at(team: String, who := "") -> Vector3:
+	if who == "bot":   # (a robot: on the floor; ours where ours come back, short of the desk)
+		var B: Array = BOT_SPAWN[team] if team == "them" or cp == 0 else SPAWN_US[mini(cp, 2)]
+		for k in 8:
+			var p: Vector3 = B[randi() % B.size()] + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8))
+			if Phys.collide_at(p.x, 0.05, p.z, 0.7, 2.1) == null: return p
+		return B[0]
 	if team == "them":
 		if who == "nest": return NESTS[randi() % NESTS.size()]
 		return SPAWN_THEM[randi() % SPAWN_THEM.size()]
@@ -244,6 +257,7 @@ func spawn_at(team: String, who := "") -> Vector3:
 
 func goal(u: Enemies.Foe) -> Dictionary:
 	var team: String = u.k.team; var idx := int(u.k.spawn_opts.get("idx", 0)); var wp := wagon_pos(); var h := heading(d); var fwd := Vector3(sin(h), 0, cos(h)); var side := Vector3(fwd.z, 0, -fwd.x)
+	if u.k.job == "bot": u.k.look = wp; return _bot_goal(team, idx, wp, fwd, side)
 	if team == "us":
 		if u.k.job == "ride":   # up onto the wagon from the back, then stay on it, behind the blocks
 			var back := wp - fwd * 3.6
@@ -258,6 +272,20 @@ func goal(u: Enemies.Foe) -> Dictionary:
 			if u.k.trap_at != null: return {"at": u.k.trap_at, "near": 1.0, "hurry": true}
 	# to the train, to stand beside it (it does not move while they are there)
 	return {"at": wp + fwd * (3.0 + (idx % 3) * 2.0) + side * (3.5 if idx % 2 else -3.5), "near": 2.5}
+
+## a robot: the train on the floor, ours to its side (one each side, the other side if that one is taken by the room's things;
+## behind it if neither), theirs at it from ahead; the train up the spiral, where they cannot follow, at their posts
+func _bot_goal(team: String, idx: int, wp: Vector3, fwd: Vector3, side: Vector3) -> Dictionary:
+	if d >= float(cum[3]) - 2.0: return {"at": BOT_HOLD[team][idx % 2], "near": 2.5}
+	var sg := 1.0 if idx % 2 else -1.0
+	if team == "us": return {"at": _room_at([wp + side * (BOT_SIDE * sg) + fwd, wp - side * (BOT_SIDE * sg) + fwd, wp - fwd * (5.0 + 2.0 * idx)]), "near": 2.0}
+	return {"at": _room_at([wp + fwd * 4.0 + side * (4.5 * sg), wp + fwd * 4.0 - side * (4.5 * sg), wp + fwd * (11.0 + 2.0 * idx)]), "near": 2.0}
+
+## the first of these with room for a robot on the floor (the last if none has)
+static func _room_at(pts: Array) -> Vector3:
+	for p: Vector3 in pts:
+		if Phys.collide_at(p.x, 0.05, p.z, 0.75, 2.1) == null: return Vector3(p.x, 0.0, p.z)
+	return pts[pts.size() - 1]
 
 ## nothing to fight: our soldiers shoot the traps on the track near them
 func spare_target(u: Enemies.Foe):
@@ -454,10 +482,10 @@ func tac(ci, X: Callable, Z: Callable, k: float, u: float) -> void:
 	for n: Vector3 in NESTS: ci.draw_arc(Vector2(X.call(n.x), Z.call(n.z)), 5.0 * u, 0, TAU, 16, Color("ff5260"), 1.4 * u)
 
 func legend() -> Array:
-	return [["ally", "5f9cff", "아군 병정 · 기차가 간 길"], ["train", "ffd23a", "화물 열차"], ["soldier", "7fc96b", "플라스틱 군인 (책장·옷장 위 저격수)"], ["figure", "ff7a3a", "액션 피규어"], ["trap", "ff9a3a", "압정 · 쥐덫"], ["enemybase", "ff5260", "종착역"]]
+	return [["ally", "5f9cff", "아군 병정 · 아군 태엽 로봇(큰 점) · 기차가 간 길"], ["train", "ffd23a", "화물 열차"], ["soldier", "7fc96b", "플라스틱 군인 (책장·옷장 위 저격수)"], ["figure", "ff7a3a", "액션 피규어"], ["rc", "c77dff", "상대 태엽 로봇"], ["trap", "ff9a3a", "압정 · 쥐덫"], ["enemybase", "ff5260", "종착역"]]
 
 func brief() -> String:
-	return "선로 위의 화물 열차를 적진 종착역까지 밀어붙여라! · 페이로드 호위\n카펫 서쪽 출발역에서 카펫을 지나, 침대 밑 터널, 북쪽 바닥, 블록 나선 경사로를 돌아 올라 책상 위 종착역까지\n아군이 기차 곁(7 m)에 있고 상대가 없을 때만 갑니다 · 아군이 많을수록 빨라지고, 양쪽이 다 붙어 있으면 멈추고, 아무도 없으면 되밀립니다(체크포인트 뒤로는 안 감)\n화물칸 위 블록 바리케이드는 엄폐물, 가운데 탄약 상자 곁에 서면 탄약이 가득 찹니다\n상대는 선로 앞에 압정(느려짐)과 쥐덫(멈춤)을 깔고, 책장·옷장 꼭대기에서 저격합니다 · 덫은 쏴서 부술 수 있습니다\n체크포인트 3곳 · 하나마다 시간 +%d초 · 처음 %d초 · 아군 파란 병정 6 · 상대 장난감 12" % [int(CP_TIME), int(START)]
+	return "선로 위의 화물 열차를 적진 종착역까지 밀어붙여라! · 페이로드 호위\n카펫 서쪽 출발역에서 카펫을 지나, 침대 밑 터널, 북쪽 바닥, 블록 나선 경사로를 돌아 올라 책상 위 종착역까지\n아군이 기차 곁(7 m)에 있고 상대가 없을 때만 갑니다 · 아군이 많을수록 빨라지고, 양쪽이 다 붙어 있으면 멈추고, 아무도 없으면 되밀립니다(체크포인트 뒤로는 안 감)\n화물칸 위 블록 바리케이드는 엄폐물, 가운데 탄약 상자 곁에 서면 탄약이 가득 찹니다\n상대는 선로 앞에 압정(느려짐)과 쥐덫(멈춤)을 깔고, 책장·옷장 꼭대기에서 저격합니다 · 덫은 쏴서 부술 수 있습니다\n작은 태엽 로봇이 편마다 2대: 아군 것은 기차 곁을, 상대 것은 기차 앞을 지키며 기차를 밀고 막는 데 함께 칩니다 · 바닥으로만 다녀서 기차가 블록 나선 경사로를 오르면 그 밑에서 지킵니다 · 블래스터, 등 미사일, 은색 폭탄, 가까운 적은 들이받기\n체크포인트 3곳 · 하나마다 시간 +%d초 · 처음 %d초 · 아군 파란 병정 6·태엽 로봇 2 · 상대 장난감 12·태엽 로봇 2" % [int(CP_TIME), int(START)]
 
 func brief_line() -> String: return "선로 위의 화물 열차를 적진 종착역까지 밀어붙여라!"
 func win_title() -> String: return "기차 호위 성공"

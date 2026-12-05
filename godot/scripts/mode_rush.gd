@@ -51,6 +51,11 @@ const STAMP := {"cd": 2.5, "dmg": 80.0, "r": 7.5, "t": 0.6}
 # each robot's way out: its place in the fortress, through the gate, round the catapult to the block bridge's side
 const LANE := {"us": [Vector3(0, 0, 58), Vector3(0, 0, 44), Vector3(0, 0, 37), Vector3(-7, 0, 28), Vector3(-12, 0, 15)],
 	"them": [Vector3(0, 0, -58), Vector3(0, 0, -44), Vector3(0, 0, -37), Vector3(-7, 0, -28), Vector3(-12, 0, -15)]}
+# the wind-up robots (1.46.0): two a side, out of their fortress, on the floor only (they cannot climb); no battery for them
+const BOT_SPAWN := {"us": [Vector3(-7, 0, 52.5), Vector3(7, 0, 52.5)], "them": [Vector3(-7, 0, -52.5), Vector3(7, 0, -52.5)]}
+const BOT_POST := {"us": [Vector3(-2, 0, 12), Vector3(13, 0, 14)], "them": [Vector3(-2, 0, -12), Vector3(13, 0, -14)]}   # on the floor in the middle, off their robot's way
+const BOT_SIEGE := {"us": [Vector3(-6, 0, 37), Vector3(6, 0, 38)], "them": [Vector3(-6, 0, -37), Vector3(6, 0, -38)]}   # before each side's gate, for the other side's
+const BOT_CHASE := 30.0       # how far a robot goes after a carrier of the other side's (on the floor)
 
 var room: ToyRoom
 var batteries: Array = []    # {pos, state: fall/ground/carried/fly/slot/gone, by, node, chute, beacon, idle, pull, pull_team, fly_t, from, team}
@@ -258,6 +263,8 @@ func populate() -> void:
 	for i in ENEMY_SQUAD.size():
 		var q: Array = ENEMY_SQUAD[i]; var at: Vector3 = SPAWNS.them[i % 6] + Vector3(randf_range(-1.5, 1.5), 0, randf_range(-1.0, 1.0))
 		m.add_unit("them", q[0], at, {"gun": q[1], "job": q[2], "idx": i, "tint": i % 4})
+	for t in ["us", "them"]:
+		for i in ToyMatch.BOTS: m.add_unit(t, "rc", BOT_SPAWN[t][i], {"job": "bot", "idx": i, "tint": i})
 
 func on_respawn(u, _team: String) -> void:
 	if u is Player: return
@@ -265,10 +272,10 @@ func on_respawn(u, _team: String) -> void:
 
 func spawn_at(team: String, who := "") -> Vector3:
 	if who == "player": return Vector3(0, 0, 50) if team == "us" else Vector3(0, 0, -50)
-	var L: Array = SPAWNS[team]
+	var bot := who == "bot"; var L: Array = BOT_SPAWN[team] if bot else SPAWNS[team]
 	for k in 8:
 		var p: Vector3 = L[randi() % L.size()] + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
-		if Phys.collide_at(p.x, 0.05, p.z, 0.5, 1.8) == null: return p
+		if Phys.collide_at(p.x, 0.05, p.z, 0.7 if bot else 0.5, 2.1 if bot else 1.8) == null: return p
 	return L[0]
 
 static func _other(team: String) -> String: return "them" if team == "us" else "us"
@@ -372,7 +379,7 @@ func _pulls(b: Dictionary, dt: float) -> void:
 	for t in ["us", "them"]:
 		if _awake(t): continue
 		for u in m.units(t):
-			if u.k.carrying == null and _beside(u.pos, b.pos): near[t].push_back(u)
+			if u.k.carrying == null and u.type != "rc" and _beside(u.pos, b.pos): near[t].push_back(u)
 	var side := ""
 	if not near.us.is_empty() and near.them.is_empty(): side = "us"
 	elif not near.them.is_empty() and near.us.is_empty(): side = "them"
@@ -471,7 +478,7 @@ func on_ally_down(a: Enemies.Foe, _by: String) -> void:
 func _plan() -> void:
 	var free := batteries.filter(func(b): return b.state == "ground" or b.state == "fall")
 	for team in ["us", "them"]:
-		var up := _awake(team); var mine: Array = m.units(team)
+		var up := _awake(team); var mine: Array = m.units(team).filter(func(u): return u.type != "rc")   # (the robots go their own way: _bot_goal)
 		for u in mine:
 			if u.k.carrying != null: u.k.job = "carry"; continue
 			if u.k.job == "run" and (up or not free.has(u.k.bat)): u.k.job = u.k.base_job; u.k.bat = null
@@ -520,8 +527,23 @@ func goal(u: Enemies.Foe) -> Dictionary:
 		"smash": return {"at": SIEGE[_other(team)][idx % 3], "near": 3.0}
 		"guard":
 			u.k.look = Vector3(0, 0, 0); return {"at": GUARD[team][idx % 3], "near": 1.2}
+		"bot": return _bot_goal(u, team, idx)
 	u.k.look = Vector3(0, 0, 0)
 	return {"at": PUSH[team][idx % 6], "near": 2.5}
+
+## a robot: after the other side's nearest carrier on the floor (you too, carrying, if it is theirs); its side's robot awake,
+## before the other side's gate; else at its post in the middle of the room
+func _bot_goal(u: Enemies.Foe, team: String, idx: int) -> Dictionary:
+	var best = null; var bd := BOT_CHASE
+	for c in m.units(_other(team)):
+		if c.k.carrying == null or c.pos.y > 0.5: continue
+		var d: float = u.pos.distance_to(c.pos)
+		if d < bd: bd = d; best = c
+	if team == "them" and carry != null and m.player_in() and m.player.pos.y < 0.5 and u.pos.distance_to(m.player.pos) < bd: best = m.player
+	if best != null: return {"at": m.feet(best), "near": 2.0}
+	u.k.look = Vector3(0, 0, 0)
+	if _awake(team): return {"at": BOT_SIEGE[_other(team)][idx % 2], "near": 2.5}
+	return {"at": BOT_POST[team][idx % 2], "near": 2.5}
 
 func hold(_u: Enemies.Foe) -> bool: return phase != "play"
 
@@ -1177,10 +1199,10 @@ func tac(ci, X: Callable, Z: Callable, k: float, u: float) -> void:
 			var bp := Vector2(X.call(b.pos.x), Z.call(b.pos.z)); ci.draw_circle(bp, 4.2 * u, Color("ffd23a")); ci.draw_arc(bp, 6.0 * u, 0, TAU, 20, Color(0.05, 0.05, 0.05, 0.8), 1.4 * u)
 
 func legend() -> Array:
-	return [["ally", "5f9cff", "아군 병정 · 아군 로봇(남쪽)"], ["soldier", "7fc96b", "플라스틱 군인"], ["figure", "ff7a3a", "액션 피규어"], ["brick", "ffd23a", "조립 블록 피규어 · 건전지"], ["enemybase", "ff5260", "상대 로봇(북쪽)"]]
+	return [["ally", "5f9cff", "아군 병정 · 아군 태엽 로봇(큰 점) · 아군 거대 로봇(남쪽)"], ["soldier", "7fc96b", "플라스틱 군인"], ["figure", "ff7a3a", "액션 피규어"], ["rc", "c77dff", "상대 태엽 로봇"], ["brick", "ffd23a", "조립 블록 피규어 · 건전지"], ["enemybase", "ff5260", "상대 거대 로봇(북쪽)"]]
 
 func brief() -> String:
-	return "건전지 3개로 거대 로봇을 깨워라! · 점령 & 운반 · 로봇 대결\n방 한가운데(블록 다리 위, 다리 밑 둥근 러그)에 커다란 AA 건전지가 24초마다 떨어집니다 · 곁에서 1초 버티면 뽑아 들고, 남쪽 카펫의 아군 로봇 가슴 슬롯에 꽂으세요\n3개를 채우면 로봇이 깨어나 요새 문을 주먹으로 부수고 블록 다리 앞까지 걸어 나가 쓰러질 때까지 싸웁니다 · 레이저, 폼 미사일, 로켓 주먹, 발 구르기\n상대 로봇을 쓰러뜨리거나 상대 요새를 무너뜨리면 승리, 반대로 당하면 패배 · 시간 제한은 없습니다 · 로봇과 요새는 잠들어 있어도 누구나 언제든 칠 수 있습니다 (로봇이 훨씬 셉니다)\n건전지를 든 동안은 다트 권총과 30cm 자만 쓸 수 있고 조금 느려집니다 · 쓰러지면 그 자리에 떨어뜨립니다\n아군 파란 병정 6 · 상대 장난감 12 (쓰러져도 기지에서 다시 나옵니다)"
+	return "건전지 3개로 거대 로봇을 깨워라! · 점령 & 운반 · 로봇 대결\n방 한가운데(블록 다리 위, 다리 밑 둥근 러그)에 커다란 AA 건전지가 24초마다 떨어집니다 · 곁에서 1초 버티면 뽑아 들고, 남쪽 카펫의 아군 로봇 가슴 슬롯에 꽂으세요\n3개를 채우면 로봇이 깨어나 요새 문을 주먹으로 부수고 블록 다리 앞까지 걸어 나가 쓰러질 때까지 싸웁니다 · 레이저, 폼 미사일, 로켓 주먹, 발 구르기\n상대 로봇을 쓰러뜨리거나 상대 요새를 무너뜨리면 승리, 반대로 당하면 패배 · 시간 제한은 없습니다 · 로봇과 요새는 잠들어 있어도 누구나 언제든 칠 수 있습니다 (로봇이 훨씬 셉니다)\n건전지를 든 동안은 다트 권총과 30cm 자만 쓸 수 있고 조금 느려집니다 · 쓰러지면 그 자리에 떨어뜨립니다\n작은 태엽 로봇이 편마다 2대: 바닥으로만 다니고(오르지 못함) 건전지는 들지 않습니다 · 상대 건전지를 든 쪽을 쫓고, 평소엔 방 가운데를, 거대 로봇이 깨어나면 상대 요새 문 앞을 지킵니다 · 블래스터, 등 미사일, 은색 폭탄, 가까운 적은 들이받기\n아군 파란 병정 6·태엽 로봇 2 · 상대 장난감 12·태엽 로봇 2 (쓰러져도 기지에서 다시 나옵니다)"
 
 func brief_line() -> String: return "건전지 3개로 거대 로봇을 깨워라! · 상대 로봇이나 요새를 무너뜨리면 승리"
 func win_title() -> String: return "배터리 쟁탈전 승리"

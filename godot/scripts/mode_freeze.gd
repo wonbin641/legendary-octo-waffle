@@ -31,6 +31,9 @@ const SPAWN_US := [Vector3(-30, 0, 44), Vector3(-24, 0, 48), Vector3(-34, 0, 52)
 const SPAWN_THEM := [Vector3(28, 0, -40), Vector3(34, 0, -44), Vector3(22, 0, -46), Vector3(38, 0, -38), Vector3(30, 0, -48), Vector3(24, 0, -36)]
 const HOT := [Vector3(-6, 0, 10), Vector3(-6, 0, -10), Vector3(-14, 9, 1.0), Vector3(13, 6, 6), Vector3(13, 6, -10), Vector3(-33, 9, 6), Vector3(-10, 0, 30),
 	Vector3(20, 0, 40), Vector3(-30, 0, -40), Vector3(20, 0, -40), Vector3(-34, 0, 40), Vector3(0, 0, 46), Vector3(14, 0, 0), Vector3(-33, 9, -8)]
+const FLOOR_HOT := [Vector3(-6, 0, 10), Vector3(-6, 0, -10), Vector3(-10, 0, 30), Vector3(20, 0, 40), Vector3(-30, 0, -40), Vector3(20, 0, -40), Vector3(-34, 0, 40), Vector3(0, 0, 46), Vector3(14, 0, 0)]   # (HOT's on the floor)
+# the wind-up robots (1.46.0): two a side, by their side's base; on the floor only (they cannot climb), so to the floor's hot spots
+const BOT_SPAWN := {"us": [Vector3(-22, 0, 52), Vector3(-32, 0, 48)], "them": [Vector3(26, 0, -44), Vector3(32, 0, -40)]}
 const SQUAD := [["soldier", "trooper"], ["soldier", "trooper"], ["soldier", "trooper"], ["soldier", "trooper"], ["soldier", "trooper"], ["soldier", "trooper"], ["soldier", "trooper"], ["figure", "smg"], ["figure", "shotgun"], ["brick", "brick"], ["brick", "brick"]]
 
 var room: ToyRoom
@@ -127,24 +130,31 @@ func _build_hand() -> void:
 func populate() -> void:
 	for i in 5: m.add_unit("us", "soldier", SPAWN_US[i + 1], {"job": "push", "idx": i})
 	for i in SQUAD.size(): m.add_unit("them", SQUAD[i][0], SPAWN_THEM[i % 6] + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)), {"gun": SQUAD[i][1], "job": "push", "idx": i, "tint": i % 4})
+	for t in ["us", "them"]:
+		for i in ToyMatch.BOTS: m.add_unit(t, "rc", BOT_SPAWN[t][i], {"job": "bot", "idx": i, "tint": i})
 
 func on_respawn(u, _team: String) -> void:
 	if u is Player:
 		# back at your base, perhaps in the middle of a look: seen standing there now (not where you fell), and your shots counted
 		# from now (the guns start over), so only a move or a shot after you are back gets you caught
 		cans = CANS; ref[m.player] = m.player.pos; ref_shots = m.guns.shots; return
-	u.k.hot = HOT[randi() % HOT.size()]; u.k.hot_t = randf_range(14.0, 24.0); u.k.freeze_at = 0.0; u.k.slip = Vector2.ZERO; u.k.slip_t = 0.0
+	u.k.hot = _spot(u); u.k.hot_t = randf_range(14.0, 24.0); u.k.freeze_at = 0.0; u.k.slip = Vector2.ZERO; u.k.slip_t = 0.0
 
-func spawn_at(team: String, _who := "") -> Vector3:
-	var L: Array = SPAWN_US if team == "us" else SPAWN_THEM
+func spawn_at(team: String, who := "") -> Vector3:
+	var bot := who == "bot"; var L: Array = BOT_SPAWN[team] if bot else (SPAWN_US if team == "us" else SPAWN_THEM)
 	for k in 8:
 		var p: Vector3 = L[randi() % L.size()] + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
-		if Phys.collide_at(p.x, 0.05, p.z, 0.5, 1.8) == null: return p
+		if Phys.collide_at(p.x, 0.05, p.z, 0.7 if bot else 0.5, 2.1 if bot else 1.8) == null: return p
 	return L[0]
+
+## somewhere to be: any of the room's hot spots for a soldier (up on the furniture too), one on the floor for a robot
+func _spot(u) -> Vector3:
+	var L: Array = FLOOR_HOT if u.type == "rc" else HOT
+	return L[randi() % L.size()]
 
 func goal(u: Enemies.Foe) -> Dictionary:
 	var k := u.k; k.hot_t = float(k.get("hot_t", 0.0)) - 0.35
-	if float(k.hot_t) <= 0.0 or k.get("hot") == null: k.hot = HOT[randi() % HOT.size()]; k.hot_t = randf_range(14.0, 24.0)
+	if float(k.hot_t) <= 0.0 or k.get("hot") == null: k.hot = _spot(u); k.hot_t = randf_range(14.0, 24.0)
 	return {"at": k.hot, "near": 3.0}
 
 ## who must keep still: everyone who has heard the footsteps, until the door is shut again
@@ -212,10 +222,10 @@ func _warn() -> void:
 	Snd.play("alarm"); m.game.say_banner("발소리!", "방 주인이 옵니다 · 문이 열리면 절대 움직이지 마세요", 2.6)
 	for u in m.units("us") + m.units("them"):   # most stop in time; now and then one is slow to notice
 		u.k.freeze_at = randf_range(0.4, 2.8) if randf() < 0.88 else randf_range(WARN + OPEN + GRACE + 0.2, WARN + OPEN + 2.5)
-	# a soda can or two, thrown just before the door opens, at someone who will still be sliding when it does
+	# a soda can or two, thrown just before the door opens, at someone who will still be sliding when it does (by a toy with hands)
 	for team in ["us", "them"]:
 		if randf() < 0.55:
-			var mine: Array = m.units(team)
+			var mine: Array = m.units(team).filter(func(u): return u.type != "rc")
 			if not mine.is_empty(): var u = mine[randi() % mine.size()]; u.k.can_at = randf_range(0.6, 2.0)
 
 func _start_look() -> void:
@@ -246,7 +256,7 @@ func _catch(who) -> void:
 	if who is Player: m.game.say_banner("들켰습니다!", "방 주인이 당신을 집어 듭니다", 1.8)
 	else:
 		var nm := str(who.T.name)
-		m.game.say_feed(("아군 병정이" if who.k.team == "us" else "상대 " + nm + ("이" if Animals.batchim(nm) else "가")) + " 움직이다 들켰습니다")
+		m.game.say_feed((("아군 로봇이" if who.type == "rc" else "아군 병정이") if who.k.team == "us" else "상대 " + nm + ("이" if Animals.batchim(nm) else "가")) + " 움직이다 들켰습니다")
 
 ## the hand: down over the one that moved, the fingers close, up, across to a toy box, and in it goes
 func _grabs(dt: float) -> void:
@@ -413,10 +423,10 @@ func tac(ci, X: Callable, Z: Callable, k: float, u: float) -> void:
 	for p in puddles: ci.draw_circle(Vector2(X.call(p.pos.x), Z.call(p.pos.z)), PUDDLE_R * k, Color(0.6, 0.35, 0.15, 0.45) if str(p.get("fl", "cola")) == "cola" else Color(0.5, 0.25, 0.65, 0.45))
 
 func legend() -> Array:
-	return [["ally", "5f9cff", "아군 병정"], ["soldier", "7fc96b", "플라스틱 군인"], ["figure", "ff7a3a", "액션 피규어"], ["brick", "ffd23a", "조립 블록 피규어"], ["door", "c98b5a", "방문 · 장난감 상자"]]
+	return [["ally", "5f9cff", "아군 병정 · 아군 태엽 로봇(큰 점)"], ["soldier", "7fc96b", "플라스틱 군인"], ["figure", "ff7a3a", "액션 피규어"], ["rc", "c77dff", "상대 태엽 로봇"], ["brick", "ffd23a", "조립 블록 피규어"], ["door", "c98b5a", "방문 · 장난감 상자"]]
 
 func brief() -> String:
-	return "방문 손잡이가 돌아가면 절대 움직이지 마! · 팀 데스매치 + 방 주인 기믹\n먼저 %d점(처치 1점, 상대를 장난감 상자에 보내면 1점)을 내는 쪽이 이깁니다\n1분쯤마다 복도에서 발소리와 문고리 소리, 경고음이 납니다 · 3초 뒤 남쪽 방문이 열리고 거대한 그림자가 5~7초 동안 방을 살핍니다\n그동안 움직이거나 쏘면 거대한 손이 내려와 장난감 상자에 넣습니다(오래 기다려야 다시 나옴, 상대 +1)\n발소리가 날 때 상대를 30cm 자로 밀치거나 탄산 캔(G, 목숨마다 3개)을 터뜨려 미끄러지게 하면, 문이 열려도 멈추지 못합니다\n아군 파란 병정 5 · 상대 장난감 11 · 7분" % TARGET
+	return "방문 손잡이가 돌아가면 절대 움직이지 마! · 팀 데스매치 + 방 주인 기믹\n먼저 %d점(처치 1점, 상대를 장난감 상자에 보내면 1점)을 내는 쪽이 이깁니다\n1분쯤마다 복도에서 발소리와 문고리 소리, 경고음이 납니다 · 3초 뒤 남쪽 방문이 열리고 거대한 그림자가 5~7초 동안 방을 살핍니다\n그동안 움직이거나 쏘면 거대한 손이 내려와 장난감 상자에 넣습니다(오래 기다려야 다시 나옴, 상대 +1)\n발소리가 날 때 상대를 30cm 자로 밀치거나 탄산 캔(G, 목숨마다 3개)을 터뜨려 미끄러지게 하면, 문이 열려도 멈추지 못합니다\n작은 태엽 로봇이 편마다 2대: 문이 열리면 로봇도 멈춰야 하고, 들키면 똑같이 상자로 갑니다 · 바닥으로만 다니고(오르지 못함) 탄산 캔은 던지지 않습니다 · 블래스터, 등 미사일, 은색 폭탄, 가까운 적은 들이받기\n아군 파란 병정 5·태엽 로봇 2 · 상대 장난감 11·태엽 로봇 2 · 7분" % TARGET
 
 func brief_line() -> String: return "방문 손잡이가 돌아가면 절대 움직이지 마!"
 func win_title() -> String: return "술래잡기 승리"

@@ -5,6 +5,9 @@ extends RefCounted
 ## side's base a little later, the player too. The toys find their way round the room by a graph of waypoints (the floor,
 ## the dark crawl space under the bed, the desk, the block bridge, the mattress and the stairs between them), pick the
 ## nearest enemy they can see, and shoot at him; the mode (ModeRush, ModeEscort, ModeFreeze) says where each should be going.
+## Since 1.46.0 each side has two wind-up robots too (ours blue, theirs red): they drive on their treads on the floor only (the
+## floor's own ways of the graph), ram an enemy close in front of them, and fight over their treads as the room's own do
+## (their blaster, their two missiles, their silver bomb: ToyFoes.team_act); toys of their side near one shoot faster.
 
 const MODES := ["sweep", "rush", "escort", "freeze"]
 const NAMES := {"sweep": "소탕 작전", "rush": "AA 배터리 쟁탈전", "escort": "장난감 기차 호위전", "freeze": "취침 시간 술래잡기"}
@@ -22,7 +25,15 @@ const GUNS := {
 	"smg": [6, 9, 0.08, 1.2, 1.9, 80.0, 6.0, 0.55, 0.03, 1, 34.0, "toy_shot_smg"],
 	"shotgun": [1, 1, 0.1, 1.6, 2.2, 70.0, 6.0, 0.9, 0.05, 6, 14.0, "toy_shot_shotgun"],
 	"brick": [2, 3, 0.16, 1.2, 2.0, 75.0, 9.0, 0.4, 0.03, 1, 40.0, "toy_shot_pistol"],
+	"blaster": [3, 4, 0.13, 1.5, 2.3, ToyFoes.BOLT_V, ToyFoes.BOLT_DMG, 0.3, 0.025, 1, ToyFoes.GUN_R, "toy_blaster"],   # (a wind-up robot's: as the sweep's)
 }
+# the wind-up robots of the team modes (1.46.0)
+const BOTS := 2              # a side's robots
+const BOT_SIGHT := 34.0      # how far one picks out an enemy
+const RAM_R := 12.0          # an enemy on its own level this near and in sight: it drives at him to ram him
+const BOT_CRUISE := 6.0      # how fast it goes on its way (metres a second; flat out at someone, ToyFoes.RC_TOP)
+const BOT_REACH := 2.2       # how near a waypoint on its way it must come before it makes for the next (it turns wide)
+const BOT_BODY := 0.8        # the room it wants either side of its way to cut straight on (its half-width, and a little)
 
 # the room's waypoints, shared by every mode: [x, y, z]. f = floor, u = under the bed, d = the desk, b = the bridge, m = the mattress
 const NODES := {
@@ -72,6 +83,8 @@ var clock := 0.0
 var score := {"us": 0, "them": 0}
 var nodes := {}
 var adj := {}
+var adj_floor := {}            # the floor's own ways (both ends on the floor, room for its body): the robots' (they cannot climb)
+var _bursts: Array = []        # our robots fallen this turn: their batteries burst at the end of it (update)
 var lost_t := -1.0             # the match is over: the result in this long
 var _ally_gun: StandardMaterial3D
 var _plan_t := 0.0
@@ -102,6 +115,11 @@ func build_graph() -> void:
 		var d: float = (nodes[a] as Vector3).distance_to(nodes[b]); var kind: String = e[3] if e.size() > 3 else ""
 		(adj[a] as Array).push_back([b, d, kind])
 		if not (e.size() > 2 and e[2]): (adj[b] as Array).push_back([a, d, kind])
+	adj_floor = {}   # (only the ways wide enough for a robot; a waypoint left with none is not one of its)
+	for n in nodes:
+		if (nodes[n] as Vector3).y >= 0.5: continue
+		var ways: Array = (adj[n] as Array).filter(func(ed): return (nodes[ed[0]] as Vector3).y < 0.5 and clear_for(nodes[n], nodes[ed[0]], BOT_BODY))
+		if not ways.is_empty(): adj_floor[n] = ways
 
 ## no crate on a way the toys walk, nor where anyone comes back
 func keep_off(x: float, z: float, y: float) -> bool:
@@ -119,10 +137,11 @@ static func _seg_d(p: Vector2, a: Vector2, b: Vector2) -> float:
 	var t := 0.0 if l2 < 0.0001 else clampf((p - a).dot(ab) / l2, 0.0, 1.0)
 	return p.distance_to(a + ab * t)
 
-## the waypoint nearest a place that can be walked to straight from it (on the same level, nothing in the way)
-func nearest_node(p: Vector3) -> String:
+## the waypoint nearest a place that can be walked to straight from it (on the same level, nothing in the way); floor_only:
+## one of the floor's (a robot's)
+func nearest_node(p: Vector3, floor_only := false) -> String:
 	var any := ""; var ad := INF; var near: Array = []
-	for n in nodes:
+	for n in (adj_floor if floor_only else nodes):
 		var q: Vector3 = nodes[n]; var d := p.distance_to(q) + absf(p.y - q.y) * 4.0
 		if d < ad: ad = d; any = n
 		if absf(p.y - q.y) <= 1.7 and d <= 40.0: near.push_back([d, n])
@@ -137,12 +156,24 @@ func walkable(a: Vector3, b: Vector3) -> bool:
 	if absf(a.y - b.y) > 1.0: return false
 	return Phys.line_of_sight(a + Vector3(0, 0.9, 0), b + Vector3(0, 0.9, 0)) and Phys.line_of_sight(a + Vector3(0, 0.35, 0), b + Vector3(0, 0.35, 0))
 
+## a straight drive with room for a body this wide on either side of the way (a robot's: it does not slip past a post as a
+## soldier does)
+func clear_for(a: Vector3, b: Vector3, r: float) -> bool:
+	if not walkable(a, b): return false
+	var d := Vector2(b.x - a.x, b.z - a.z)
+	if d.length() < 0.01: return true
+	var sd := Vector2(-d.y, d.x).normalized() * r; var o := Vector3(sd.x, 0.0, sd.y)
+	return walkable(a + o, b + o) and walkable(a - o, b - o)
+
 ## the way from one place to another: the waypoints, then the place. bias makes some kinds of way dearer or cheaper
-## ({"bed": 0.5} likes the crawl space under the bed); {"@node": metres} puts a price on passing a waypoint (someone waits there)
-func route(from: Vector3, to: Vector3, bias := {}) -> Array:
-	if from.distance_to(to) < 26.0 and walkable(from, to): return [to]
-	var s := nearest_node(from); var g := nearest_node(to)
+## ({"bed": 0.5} likes the crawl space under the bed); {"@node": metres} puts a price on passing a waypoint (someone waits there).
+## floor_only: by the floor's own ways (a robot's, and no corner cut where its body would not get by)
+func route(from: Vector3, to: Vector3, bias := {}, floor_only := false) -> Array:
+	var straight := func(a: Vector3, b: Vector3) -> bool: return clear_for(a, b, BOT_BODY) if floor_only else walkable(a, b)
+	if from.distance_to(to) < 26.0 and straight.call(from, to): return [to]
+	var s := nearest_node(from, floor_only); var g := nearest_node(to, floor_only)
 	if s == "" or g == "" or s == g: return [to]
+	var A: Dictionary = adj_floor if floor_only else adj
 	var dist := {s: 0.0}; var prev := {}; var open: Array = [s]; var done := {}
 	while not open.is_empty():
 		var bi := 0
@@ -152,7 +183,7 @@ func route(from: Vector3, to: Vector3, bias := {}) -> Array:
 		if done.has(c): continue
 		done[c] = true
 		if c == g: break
-		for ed: Array in adj[c]:
+		for ed: Array in A.get(c, []):
 			var nb: String = ed[0]; var w: float = float(ed[1]) * float(bias.get(ed[2], 1.0)) + float(bias.get("@" + nb, 0.0))
 			var nd: float = float(dist[c]) + w
 			if not dist.has(nb) or nd < float(dist[nb]): dist[nb] = nd; prev[nb] = c; open.push_back(nb)
@@ -162,24 +193,27 @@ func route(from: Vector3, to: Vector3, bias := {}) -> Array:
 	path.push_front(nodes[s])
 	# no walking back to a waypoint behind you: straight on to the next one when nothing is in the way
 	for i in 2:
-		if path.size() >= 2 and walkable(from, path[1]): path.pop_front()
+		if path.size() >= 2 and straight.call(from, path[1]): path.pop_front()
 	return path
 
 # ---------------- the toys ----------------
 ## a toy for either side, at a place: put on the list it belongs on (ours are kept apart from the enemies' list)
+## (a wind-up robot, "rc": its own colour of its side's, tint 0 or 1; it drives, rams and fires its blaster)
 func add_unit(team: String, type: String, at: Vector3, opts := {}) -> Enemies.Foe:
+	var bot := type == "rc"
 	var o := {"role": "sniper" if str(opts.get("gun", "")) == "sniper" else "trooper", "tint": 2 if team == "us" else int(opts.get("tint", 0)), "yaw": float(opts.get("yaw", 0.0 if team == "them" else PI)), "y": at.y}
 	o.merge(opts, true)
 	o.side = team   # (it wears its side's colour: theirs reds, ours blues)
-	if team == "us": o.tint = 2
+	if team == "us" and not bot: o.tint = 2
 	var e := en.spawn(type, at.x, at.z, o)
-	e.k.team = team; e.k.job = str(opts.get("job", "push")); e.k.base_job = e.k.job; e.k.gun = str(opts.get("gun", "ally" if team == "us" else "trooper"))
+	e.k.team = team; e.k.job = str(opts.get("job", "bot" if bot else "push")); e.k.base_job = e.k.job; e.k.gun = str(opts.get("gun", "blaster" if bot else ("ally" if team == "us" else "trooper")))
 	e.k.path = []; e.k.pi = 0; e.k.gat = null; e.k.near = 1.0; e.k.think_t = randf() * 0.3; e.k.tgt = null; e.k.hurry = false; e.k.bias = {}
 	e.k.stuck_t = 0.0; e.k.sx = e.pos.x; e.k.sz = e.pos.z; e.k.dodge = 0.0; e.k.dodge_dir = Vector2.ZERO; e.k.repath_t = 0.0; e.k.carrying = null
-	e.k.sight = 95.0 if e.k.gun == "sniper" else SIGHT; e.k.spawn_opts = opts.duplicate(); e.k.type0 = type; e.k.post = at
+	e.k.sight = 95.0 if e.k.gun == "sniper" else (BOT_SIGHT if bot else SIGHT); e.k.spawn_opts = opts.duplicate(); e.k.type0 = type; e.k.post = at
 	e.alert = true; e.awake = true; e.react = 0.4; e.pos.y = at.y; e.g.position = e.pos
 	if team == "us":
-		en.list.erase(e); allies.push_back(e); e.hp = ALLY_HP; e.max_hp = ALLY_HP; e.speed = 3.6 * randf_range(0.95, 1.05)
+		en.list.erase(e); allies.push_back(e); e.hp = ALLY_HP; e.max_hp = ALLY_HP
+		if not bot: e.speed = 3.6 * randf_range(0.95, 1.05)   # (a robot goes as its kind does)
 		e.bar.set_color(HpBar.OURS)
 	mode.on_respawn(e, team)
 	return e
@@ -229,7 +263,7 @@ func _set_goal(u: Enemies.Foe, g: Dictionary) -> void:
 	var b: Dictionary = g.get("bias", {}); k.repath_t = float(k.repath_t) - 0.35
 	var old = k.gat
 	if old == null or (old as Vector3).distance_to(at) > 6.0 or bool(k.get("repath", false)) or float(k.repath_t) <= 0.0 or (k.path as Array).is_empty() or b != k.bias:
-		k.gat = at; k.bias = b; k.path = route(u.pos, at, b); k.pi = 0; k.repath = false; k.repath_t = 6.0
+		k.gat = at; k.bias = b; k.path = route(u.pos, at, b, k.has("bot")); k.pi = 0; k.repath = false; k.repath_t = 6.0
 	elif (old as Vector3).distance_to(at) > 0.3:   # it has moved a little (the train, someone you follow): the last leg goes to where it is now
 		k.gat = at; (k.path as Array)[(k.path as Array).size() - 1] = at
 
@@ -240,7 +274,7 @@ func _steer(u: Enemies.Foe) -> Vector2:
 		if path.is_empty() or int(k.pi) >= path.size(): return Vector2.ZERO
 		var p: Vector3 = path[k.pi]; var last := int(k.pi) >= path.size() - 1
 		var d := Vector2(p.x - u.pos.x, p.z - u.pos.z)
-		var reach: float = float(k.near) if last else 0.9
+		var reach: float = float(k.near) if last else (BOT_REACH if k.has("bot") else 0.9)
 		if d.length() < reach and (last or absf(p.y - u.pos.y) < 1.6):
 			if last: return Vector2.ZERO
 			k.pi = int(k.pi) + 1; continue
@@ -259,6 +293,7 @@ func _move(u: Enemies.Foe, vx: float, vz: float, dt: float) -> bool:
 func unit(u: Enemies.Foe, dt: float) -> void:
 	var k := u.k
 	if bool(k.get("gone", false)): return
+	if k.has("bot"): _bot_unit(u, dt); return
 	var held := mode.hold(u)
 	k.think_t = float(k.think_t) - dt
 	if float(k.think_t) <= 0.0:
@@ -308,11 +343,21 @@ func unit(u: Enemies.Foe, dt: float) -> void:
 
 func _burst(u: Enemies.Foe, t, dt: float) -> void:
 	var G: Array = GUNS[u.k.gun]
-	u.fire_t -= dt
+	u.fire_t -= dt * share(u)
 	if u.burst > 0:
 		u.burst_t -= dt
 		if u.burst_t <= 0.0: u.burst -= 1; u.burst_t = G[2]; _shot(u, t, G)
 	elif u.fire_t <= 0.0: u.burst = randi_range(G[0], G[1]); u.burst_t = 0.0; u.fire_t = randf_range(G[3], G[4])
+
+## how much faster a toy shoots: a wind-up robot of its own side close by shares its battery (ToyFoes.SHARE_R, SHARE_MUL;
+## looked up twice a second). A robot itself shoots as it does
+func share(u: Enemies.Foe) -> float:
+	if u.type == "rc": return 1.0
+	if float(u.k.get("share_at", -1.0)) > clock: return float(u.k.get("share", 1.0))
+	u.k.share_at = clock + 0.5; u.k.share = 1.0
+	for o in (allies if str(u.k.team) == "us" else en.list):
+		if o.type == "rc" and o.alive and o.k.has("team") and not bool(o.k.get("gone", false)) and o.pos.distance_to(u.pos) < ToyFoes.SHARE_R: u.k.share = ToyFoes.SHARE_MUL; break
+	return float(u.k.share)
 
 ## where a toy aims at whom it fights (the middle of a toy, your chest)
 func aim_at(t) -> Vector3:
@@ -323,13 +368,99 @@ func _shot(u: Enemies.Foe, t, G: Array) -> void:
 	var aim := aim_at(t) + Vector3(lead.x, 0.0, lead.z)
 	for i in int(G[9]): proj.bullet(mz, aim, G[5], float(G[6]) * u.dmg_mul, float(G[7]) + d * float(G[8]), u.k.team, str(u.k.gun))
 	Snd.play(G[11], 1.0, mz); u.k.reveal = 1.5; mode.on_shot(u)
-	if u.type == "soldier": toys.flash(mz)   # (a plastic soldier's green flash)
+	if u.type == "soldier" or u.type == "rc": toys.flash(mz)   # (a plastic soldier's green flash, and a robot's)
 
 func _shot_at(u: Enemies.Foe, at: Vector3, G: Array) -> void:
 	var mz := en.muzzle_of(u)
-	proj.bullet(mz, at, G[5], float(G[6]) * u.dmg_mul, 0.08, u.k.team)
+	proj.bullet(mz, at, G[5], float(G[6]) * u.dmg_mul, 0.08, u.k.team, "blaster" if u.type == "rc" else "")
 	Snd.play(G[11], 1.0, mz); mode.on_shot(u)
-	if u.type == "soldier": toys.flash(mz)
+	if u.type == "soldier" or u.type == "rc": toys.flash(mz)
+
+# ---------------- the wind-up robots (1.46.0) ----------------
+## a wind-up robot of either side: on its treads to where the mode sends it (on the floor only: it cannot climb), and an
+## enemy close in front of it on its own level, it drives at him flat out to ram him; over its treads it fights as the room's
+## own do (ToyFoes.team_act: its blaster, its missiles, its bomb). Held still (bedtime) it stands: only a slippery floor
+## moves it. How fast it goes is its kind's (pace: a toy told to stand, speed 0, stands)
+func _bot_unit(u: Enemies.Foe, dt: float) -> void:
+	var k := u.k
+	var held := mode.hold(u)
+	k.think_t = float(k.think_t) - dt
+	if float(k.think_t) <= 0.0:
+		k.think_t = randf_range(0.3, 0.42)
+		k.tgt = null if held else _target(u)
+		_set_goal(u, mode.goal(u))
+	var tg = k.tgt
+	if tg != null and not alive(tg): tg = null; k.tgt = null
+	var slip: Vector2 = k.get("slip", Vector2.ZERO)
+	var before := u.pos
+	if held:
+		k.v = 0.0; k.back_t = 0.0; u.vel = Vector3.ZERO
+		en._ground_move(u, slip.x, slip.y, dt); k.moved = before.distance_to(u.pos) / maxf(dt, 0.0001)
+		toys.team_act(u, dt, null, null, true); return
+	var pace := clampf(u.speed / float(u.T.speed), 0.0, 1.2)
+	var want_yaw := u.yaw; var top := 0.0; var tp := feet(tg) if tg != null else u.pos
+	if tg != null and absf(tp.y - u.pos.y) < 1.2 and Vector2(tp.x - u.pos.x, tp.z - u.pos.z).length() < RAM_R and Phys.line_of_sight(u.pos + Vector3(0, 0.6, 0), tp + Vector3(0, 0.6, 0)):
+		# at him: straight on, flat out once it points his way
+		want_yaw = atan2(tp.x - u.pos.x, tp.z - u.pos.z); var err := absf(wrapf(want_yaw - u.yaw, -PI, PI))
+		top = ToyFoes.RC_TOP if err < 0.5 else (4.0 if err < 1.2 else 1.0)
+	else:
+		var st := _steer(u)
+		if st != Vector2.ZERO:   # on its way: slower while it turns, and as it comes in to where it is going
+			want_yaw = atan2(st.x, st.y); var err := absf(wrapf(want_yaw - u.yaw, -PI, PI))
+			top = BOT_CRUISE if err < 0.5 else (2.0 if err < 1.2 else 0.6)
+			var path: Array = k.path; var end: Vector3 = path[path.size() - 1]
+			top = minf(top, maxf(1.5, Vector2(end.x - u.pos.x, end.z - u.pos.z).length() * 0.8))
+		elif tg != null:   # there, and someone to fight round the back: it turns on its treads where its waist does not reach
+			var face := wrapf(atan2(tp.x - u.pos.x, tp.z - u.pos.z) - u.yaw, -PI, PI)
+			if absf(face) > ToyFoes.WAIST_MAX - 0.3: want_yaw = u.yaw + face
+		elif k.has("look"):
+			var lk: Vector3 = k.look; want_yaw = atan2(lk.x - u.pos.x, lk.z - u.pos.z)
+	toys.team_drive(u, dt, want_yaw, top * pace, slip)
+	k.moved = before.distance_to(u.pos) / maxf(dt, 0.0001)
+	_ram(u, tg)
+	var spare = mode.spare_target(u) if tg == null else null   # nothing to fight: the mode's things to shoot (a fortress, a trap)
+	toys.team_act(u, dt, tg, spare)
+
+## a robot at speed meets whom it drives at: a blow, the harder the faster it goes (as the sweep's at you), and a shove; then it
+## backs off, facing him, and comes again
+func _ram(u: Enemies.Foe, tg) -> bool:
+	var k := u.k; var v := float(k.v)
+	if tg == null or float(k.back_t) > 0.0 or v <= 5.0: return false
+	var tp := feet(tg); var to := Vector2(tp.x - u.pos.x, tp.z - u.pos.z); var dist := to.length()
+	var r: float = Player.R if tg is Player else float(tg.R)
+	if dist > float(u.foot.z1) + r + 0.5 or absf(tp.y - u.pos.y) > 1.5: return false
+	var hit := (10.0 + 15.0 * clampf(v / ToyFoes.RC_TOP, 0.0, 1.0)) * u.dmg_mul; var dir := to / maxf(dist, 0.001); var push := 4.0 + v * 0.5
+	var at := tp + Vector3(0, 1.0, 0)
+	if tg is Player:
+		player.hurt(hit, u.pos, "body"); player.vel.x += dir.x * push; player.vel.z += dir.y * push
+	elif str(tg.k.team) == "them":
+		tg.k.by_ally = true; en.damage(tg, hit, at, Vector3(dir.x, 0.0, dir.y), false); tg.k.by_ally = false
+		tg.vel.x += dir.x * push; tg.vel.z += dir.y * push
+	else:
+		tg.vel.x += dir.x * push; tg.vel.z += dir.y * push
+		hurt_ally(tg, hit, u.pos, at)
+	Snd.play("thud", 1.0, u.pos); Snd.play("metal", 1.0, u.pos)
+	u.vel = Vector3.ZERO; toys._rc_back(u, atan2(to.x, to.y), 1.5); k.v = 0.0
+	return true
+
+## a blast of one side's (a robot's bomb or missile, a robot's battery bursting) hurts the other side's toys near it, by how
+## near (from all of it on the spot to a quarter at its edge; nothing through a wall)
+func blast_units(c: Vector3, radius: float, dmg: float, team: String) -> void:
+	for u in units("them" if team == "us" else "us"):
+		var body: Vector3 = u.pos + Vector3(0, 0.9 * u.scale, 0); var d := c.distance_to(body); var reach: float = radius + u.R
+		if d >= reach or not Phys.line_of_sight(c + Vector3(0, 0.15, 0), u.pos + Vector3(0, 1.2 * u.scale, 0)): continue
+		var hit := roundf(dmg * clampf(1.0 - d / reach, 0.25, 1.0)); var dir := Vector3(body.x - c.x, 0.0, body.z - c.z)
+		dir = dir.normalized() if dir.length() > 0.01 else Vector3(0, 0, 1)
+		if team == "us": u.k.by_ally = true; en.blast = true; en.damage(u, hit, body, dir, false); en.blast = false; u.k.by_ally = false
+		else: hurt_ally(u, hit, c, body)
+
+## someone of this side has his body (feet to head) within r of p (where a robot's missile goes off on whom it meets)
+func body_near(p: Vector3, team: String, r: float) -> bool:
+	for u in (allies if team == "us" else en.list):
+		if not u.alive or bool(u.k.get("gone", false)) or not u.k.has("team"): continue
+		if p.y < u.pos.y - r or p.y > u.pos.y + u.H + r or absf(p.x - u.pos.x) > r + u.R or absf(p.z - u.pos.z) > r + u.R: continue
+		if Vector2(p.x - u.pos.x, p.z - u.pos.z).length() < r + u.R: return true
+	return false
 
 ## where a toy and its health bar are drawn (the enemies' own loop does this for theirs)
 func place(u: Enemies.Foe) -> void:
@@ -381,11 +512,12 @@ func ally_down(a: Enemies.Foe, by: String, from := Vector3.ZERO) -> void:
 	var dir := (a.pos - from).normalized() if from != Vector3.ZERO else Vector3(0, 0, 1)
 	a.fall_dir = 1.0 if sin(a.yaw) * dir.x + cos(a.yaw) * dir.z > 0.0 else -1.0
 	allies.erase(a); en.dying.push_back(a); Snd.play("thud", 1.0, a.pos)
-	toys.brk.fell(a, false, dir, seen)   # (a plastic soldier: he topples stiff on his base)
+	if a.type == "rc": _bursts.push_back(a)   # (a robot's battery bursts: at the end of the turn, update)
+	toys.brk.fell(a, false, dir, seen)   # (a plastic soldier: he topples stiff on his base; a robot runs wild as its key unwinds)
 	mode.on_ally_down(a, by)
-	if by != "box": queue.push_back({"team": "us", "type": "soldier", "opts": a.k.spawn_opts, "t": BACK.us})
+	if by != "box": queue.push_back({"team": "us", "type": str(a.k.type0), "opts": a.k.spawn_opts, "t": BACK.us})
 	if by == "them": score.them = int(score.them) + 1
-	game.say_feed("아군 병정이 쓰러졌습니다")
+	game.say_feed("아군 로봇이 쓰러졌습니다" if a.type == "rc" else "아군 병정이 쓰러졌습니다")
 
 ## one of theirs fell (to your shot or one of ours): the pay, the line in the feed, the point, and he comes back
 func on_kill(e: Enemies.Foe, weak: bool) -> void:
@@ -440,6 +572,7 @@ func update(dt: float) -> void:
 			a.lod = 0.4; a.dist = Vector2(player.pos.x - a.pos.x, player.pos.z - a.pos.z).length(); toys.lod(a, en.phone, en.esh)
 		unit(a, dt); place(a)
 		if a.alive and not bool(a.k.get("gone", false)) and en.animals.m == null: en._keep_out(a)
+	while not _bursts.is_empty(): toys.rc_burst(_bursts.pop_front())   # (ours that fell this turn: out here, not in the middle of the enemies' own turn)
 	_part_allies()
 	mode.update(dt)
 
@@ -461,7 +594,7 @@ func clear() -> void:
 	for a in allies:
 		if is_instance_valid(a.g): a.g.queue_free()
 		if is_instance_valid(a.bar): a.bar.queue_free()
-	allies.clear(); queue.clear()
+	allies.clear(); queue.clear(); _bursts.clear()
 
 ## the way to face from a place to look at the middle of the room (your turn: 0 looks north, along -z)
 static func face_in(p: Vector3) -> float:
