@@ -1884,6 +1884,7 @@ func _ready() -> void:
 	pr.clear()
 	_team_modes(gm, en, pl, g, pr, w, cam)
 	_team_bots(gm, en, pl, g, pr, w, cam)
+	_fall_reads(gm, en, pl, g, pr, w, cam)
 	_music(gm, en, pl, w)
 	_yard_music(gm, en, pl, w, pr)
 	_mobile()
@@ -3745,6 +3746,165 @@ func _team_bots(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, 
 	# back to the sweep for whatever follows
 	Store.settings.toyMode = "sweep"; Store.save.money = money0; Store.save.best = best0; pl.invuln = 0.0
 	gm.begin(9); check("the sweep again after the robots: the hundred toys, no team mode", gm.tm == null and en.list.size() == 100)
+
+## what a falling toy reads of its pieces (the corners it is laid down by; what its one mesh is made of once it lies still):
+## read once as a level starts (ToyFoes.warm, ToyBot.warm: ToyArt/ToyBot.corners, RaceArt.arrays), not at each fall, and
+## every answer the same to the last bit as when each fall read every piece back from the graphics card afresh
+func _fall_reads(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, cam: Camera3D) -> void:
+	var money0: int = Store.save.money; var best0: Dictionary = (Store.save.best as Dictionary).duplicate()
+	# what is kept of a made mesh is what the card holds of it; a mesh made anywhere else (one that changes) read afresh
+	var bm := ToyArt.part("thigh_l", 1); var a1 := RaceArt.arrays(bm)
+	var am := ArrayMesh.new(); var tri := []; tri.resize(Mesh.ARRAY_MAX); tri[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP])
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tri); var t1 := RaceArt.arrays(am)
+	check("a made mesh read back once and kept with it, the same as reading it again; any other mesh read afresh each time",
+		bm.has_meta("built") and a1 == bm.surface_get_arrays(0) and is_same(RaceArt.arrays(bm), a1)
+		and not am.has_meta("built") and not am.has_meta("arrays") and t1 == am.surface_get_arrays(0) and not is_same(RaceArt.arrays(am), t1), [bm.get_meta_list(), am.get_meta_list()])
+	# a piece's corners: each corner of its coarsest mesh, once
+	var uniq := func(m: ArrayMesh) -> Dictionary:
+		var dd := {}
+		for v: Vector3 in (m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array): dd[v] = true
+		return dd
+	var same_set := func(c: PackedVector3Array, want: Dictionary) -> bool:
+		var have := {}
+		for v: Vector3 in c:
+			if have.has(v) or not want.has(v): return false
+			have[v] = true
+		return have.size() == want.size()
+	var cbad := []
+	for nm: String in ToyFoes.SOLDIER_PARTS:
+		if not same_set.call(ToyArt.corners(nm), uniq.call(ToyArt.part(nm, 2))): cbad.push_back(nm)
+	for t: String in [ToyBot.COPPER, "e63946", "3d7dca"]:
+		for nm: String in ["lower", "chest", "wheel_l", "wheel_r", "helmet", "farm", "cover", "key", "gear_big", "uarm", "blaster"]:
+			if not same_set.call(ToyBot.corners(nm, t), uniq.call(ToyBot.part(nm, 2, t))): cbad.push_back([nm, t])
+	check("a soldier's and a robot's pieces' corners (what a fall lays them down by): every corner of the coarsest mesh, each once", cbad.is_empty(), cbad)
+	# as a level starts all of it is made and read, so that the first soldier a little way off, the first helmet shot off and
+	# the first fall make none of it (some of it let go first, to be made again)
+	for key: String in ["toy_s_head_bare_mid", "toy_s_flat_r_far", "toy_s_rifle_sniper_mid", "toy_s_canteen_mid", "bot_chest_e63946_1", "bot_chest_c1121f_1"]: RaceArt._meshes.erase(key)
+	for nm: String in ["head_bare", "flat_r"]: ToyArt._corners.erase(nm)
+	for t: String in ["e63946", "c1121f"]: ToyBot._corners.erase("lower_" + t)
+	Store.settings.toyMode = "rush"; gm.begin(9); var tm: ToyMatch = gm.tm
+	var all: Array = tm.units("us") + tm.units("them"); var tints := {}
+	for u: Enemies.Foe in all:
+		if u.k.has("bot"): tints[str(u.k.tint)] = true
+	var has_read := func(key: String) -> bool: return RaceArt._meshes.has(key) and (RaceArt._meshes[key] as ArrayMesh).has_meta("arrays")
+	var wbad := []
+	for nm: String in ToyFoes.SOLDIER_PARTS:
+		for sfx: String in ["", "_mid", "_far"]:
+			if not RaceArt._meshes.has("toy_s_" + nm + sfx): wbad.push_back("toy_s_" + nm + sfx)
+		if not ToyArt._corners.has(nm): wbad.push_back(["corners", nm])
+		if not has_read.call("toy_s_" + nm + "_mid"): wbad.push_back(["arrays", nm])
+	for key: String in ["toy_s_helmet", "toy_s_helmet_mid", "toy_s_canteen", "toy_s_canteen_mid"]:
+		if not RaceArt._meshes.has(key): wbad.push_back(key)
+	for t: String in tints:
+		for nm: String in ["lower", "chest", "wheel_l", "wheel_r", "helmet", "farm"]:
+			if not ToyBot._corners.has(nm + "_" + t): wbad.push_back(["corners", nm, t])
+			if not has_read.call("bot_%s_%s_1" % [nm, t]): wbad.push_back(["arrays", nm, t])
+	for nm: String in ["cover", "key", "gear_big", "uarm", "blaster"]:
+		if not ToyBot._corners.has(nm): wbad.push_back(["corners", nm])
+		if not has_read.call("bot_%s_1" % nm): wbad.push_back(["arrays", nm])
+	check("battery rush starts with all a soldier is drawn with at its three levels of detail, and the robots' pieces in their four colours, made; with their corners and what they are made of read",
+		wbad.is_empty() and tints.size() == 4 and tints.has("e63946") and tints.has("c1121f") and tints.has("3d7dca") and tints.has("1d4ed8"), [wbad, tints.keys()])
+	# laid down the same: every robot and soldier in the room near (its parts shown), each way it can go over
+	var B: ToyBreak = en.toys.brk; var lbad := []; var nb := 0; var ns := 0
+	for u: Enemies.Foe in all:
+		if not u.alive: continue
+		u.is_far = false; en.toys.show(u)
+		if u.k.has("bot"):
+			nb += 1
+			for ry: float in [0.0, 0.8]:
+				(u.k.bot.upper as Node3D).rotation.y = ry
+				for side: float in [-1.0, 1.0]:
+					var a := B._bot_lie(u, side); var b := _ref_bot_lie(u, side)
+					if a != b: lbad.push_back([u.k.team, "bot", ry, side, a, b])
+		elif u.k.has("rig"):
+			ns += 1
+			for i in 8:
+				var d := Vector3(cos(i * TAU / 8.0), 0.0, sin(i * TAU / 8.0)); var a := B.lie_angle(u, d); var b := _ref_lie(B, u, d)
+				if a != b: lbad.push_back([u.k.team, "soldier", i, a, b])
+	check("a robot (over either way, its upper body turned or not) and a soldier (eight ways over) lie down at the very angle they did when every fall read its pieces afresh",
+		lbad.is_empty() and nb == 4 and ns >= 6, [lbad.slice(0, 6), nb, ns])
+	# drawn as one mesh once it lies still: the very mesh it was when its pieces were read afresh (a soldier with stress
+	# marks on him: theirs, which change, read afresh still)
+	var rb: Enemies.Foe = null; var sd: Enemies.Foe = null
+	for u: Enemies.Foe in tm.units("them"):
+		if not u.alive: continue
+		if rb == null and u.k.has("bot"): rb = u
+		if sd == null and u.k.has("rig"): sd = u
+	for i in 3: B.struck(sd, sd.pos + Vector3(0, 1.0 + 0.2 * i, 0.1), Vector3(0, 0, -1), false, 1.0)
+	var marked: bool = sd.k.has("marks") and not (sd.k.marks as Dictionary).is_empty()
+	ToyBot.set_lod(rb.k.bot, 1); ToyArt.set_lod(sd.k.rig, 1)
+	var fbad := []; var nmat := []
+	for u: Enemies.Foe in [rb, sd]:
+		var p := B.take(u.g, Vector3.ZERO, Vector3.ZERO, "plastic"); var want := _ref_fuse(p.n)
+		B.fuse(p)
+		var got := {}
+		for c in p.n.get_children():
+			if c is MeshInstance3D and not c.is_queued_for_deletion(): got[(c as MeshInstance3D).material_override] = ((c as MeshInstance3D).mesh as ArrayMesh).surface_get_arrays(0)
+		nmat.push_back(want.size())
+		if got.size() != want.size(): fbad.push_back([u.k.team, "meshes", got.size(), want.size()])
+		for m in want:
+			if not got.has(m) or got[m] != want[m]: fbad.push_back([u.k.team, str(m)])
+	check("a robot, and a soldier with stress marks, lying still: drawn as the very meshes they were when each of their pieces was read afresh",
+		fbad.is_empty() and marked and nmat[0] >= 2 and nmat[1] >= 2, [fbad, marked, nmat])
+	# back to the sweep for whatever follows
+	Store.settings.toyMode = "sweep"; Store.save.money = money0; Store.save.best = best0; pl.invuln = 0.0
+	gm.begin(9); check("the sweep again after the falls' reads: the hundred toys, no team mode", gm.tm == null and en.list.size() == 100)
+
+## ToyBreak._bot_lie as it was: every piece's coarsest mesh read back afresh, each corner as often as faces meet there
+func _ref_bot_lie(e: Enemies.Foe, side: float) -> float:
+	var R: Dictionary = e.k.bot; var best := PI / 2.0
+	for it: Array in R.parts:
+		var mi: MeshInstance3D = it[0]
+		if not mi.visible or not (mi.get_parent() as Node3D).visible: continue
+		var t := Transform3D.IDENTITY; var a: Node = mi
+		while a != e.g and a != null: t = (a as Node3D).transform * t; a = a.get_parent()
+		for v: Vector3 in (ToyBot.part(str(it[1]), 2, str(R.tint)).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+			var q: Vector3 = t * v
+			if q.y > 0.08: best = minf(best, atan2(q.y, q.x * side - ToyBreak.TIP_X))
+	return clampf(best, 1.0, PI / 2.0)
+
+## ToyBreak.lie_angle as it was for a soldier (the same)
+func _ref_lie(B: ToyBreak, e: Enemies.Foe, d: Vector3) -> float:
+	var pivot: Vector3 = B._pivot(e, d); var best := PI / 2.0 + 0.35
+	for it: Array in e.k.rig.parts:
+		var mi: MeshInstance3D = it[0]
+		if not mi.is_visible_in_tree(): continue
+		var gt := mi.global_transform
+		for v: Vector3 in (ToyArt.part(str(it[1]), 2).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+			var p: Vector3 = gt * v; var h := p.y - pivot.y
+			if h > 0.08: best = minf(best, PI / 2.0 + atan2((pivot - p).dot(d), h))
+	return clampf(best, 0.9, PI / 2.0 + 0.35)
+
+## ToyBreak.fuse as it was, left undone: each piece read back afresh, each corner moved one at a time; what each material's
+## one mesh would hold (as the card holds it)
+func _ref_fuse(n: Node3D) -> Dictionary:
+	var groups := {}; var cnt := 0; var made := {}
+	for c in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := c as MeshInstance3D
+		if mi.mesh == null or not (mi.mesh is ArrayMesh) or mi.mesh.get_surface_count() == 0 or not mi.is_visible_in_tree() or mi.material_override == null: continue
+		var t := Transform3D.IDENTITY; var a: Node = mi
+		while a != n: t = (a as Node3D).transform * t; a = a.get_parent()
+		if not groups.has(mi.material_override): groups[mi.material_override] = []
+		(groups[mi.material_override] as Array).push_back([mi, t]); cnt += 1
+	if cnt < 2: return made
+	for mat: Material in groups:
+		var vs := PackedVector3Array(); var ns := PackedVector3Array(); var cs := PackedColorArray(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array(); var idx := PackedInt32Array(); var has2 := false
+		for it: Array in groups[mat]:
+			var arr: Array = ((it[0] as MeshInstance3D).mesh as ArrayMesh).surface_get_arrays(0); var t: Transform3D = it[1]; var nb := t.basis.inverse().transposed(); var o := vs.size()
+			var v0: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			for v in v0: vs.push_back(t * v)
+			for nv: Vector3 in arr[Mesh.ARRAY_NORMAL]: ns.push_back((nb * nv).normalized())
+			if arr[Mesh.ARRAY_COLOR] != null: cs.append_array(arr[Mesh.ARRAY_COLOR])
+			else:
+				for k in v0.size(): cs.push_back(Color.WHITE)
+			if arr[Mesh.ARRAY_TEX_UV] != null: uv.append_array(arr[Mesh.ARRAY_TEX_UV])
+			else: uv.resize(vs.size())
+			if arr[Mesh.ARRAY_TEX_UV2] != null: uv2.resize(o); uv2.append_array(arr[Mesh.ARRAY_TEX_UV2]); has2 = true
+			for k: int in arr[Mesh.ARRAY_INDEX]: idx.push_back(k + o)
+		var out := []; out.resize(Mesh.ARRAY_MAX); out[Mesh.ARRAY_VERTEX] = vs; out[Mesh.ARRAY_NORMAL] = ns; out[Mesh.ARRAY_COLOR] = cs; out[Mesh.ARRAY_TEX_UV] = uv; out[Mesh.ARRAY_INDEX] = idx
+		if has2: uv2.resize(vs.size()); out[Mesh.ARRAY_TEX_UV2] = uv2
+		var one := ArrayMesh.new(); one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out); made[mat] = one.surface_get_arrays(0)
+	return made
 
 ## stage 5's music (tools/make_music.py, scripts/music.gd): the files, and the player's states fed by hand with the audio's
 ## time (Music.update's dt), as Main feeds them a frame at a time

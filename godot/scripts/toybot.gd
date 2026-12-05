@@ -824,6 +824,24 @@ static func warm(tints: Array) -> void:
 	for t: String in tints:
 		far_lower(t)
 		for p: String in POSES: far_upper(p, t)
+	# what a fall reads of its pieces, read now: their corners at their coarsest (what it is laid down by) and, a little
+	# coarser than near as it falls, what they are made of (the one mesh it is drawn as once it lies still: ToyBreak.fuse)
+	RaceArt.arrays(part("missile", 1))
+	for nm: String in plain: corners(nm); RaceArt.arrays(part(nm, 1))
+	for t: String in tints:
+		for nm: String in ["lower", "chest", "wheel_l", "wheel_r", "helmet", "farm"]: corners(nm, t); RaceArt.arrays(part(nm, 1, t))
+
+## the corners of one of its pieces at its coarsest, each once (the mesh has each as often as faces meet there): what a robot
+## that falls is laid down by (ToyBreak._bot_lie). Read out of the mesh once (warm, as a level starts), not at every fall
+static var _corners := {}
+static func corners(name: String, tint := COPPER) -> PackedVector3Array:
+	var base := name.trim_suffix("_r").trim_suffix("_l"); var key := name + (("_" + tint) if base in TINTED else "")
+	if not _corners.has(key):
+		var seen := {}; var out := PackedVector3Array()
+		for v: Vector3 in (RaceArt.arrays(part(name, 2, tint))[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+			if not seen.has(v): seen[v] = true; out.push_back(v)
+		_corners[key] = out
+	return _corners[key]
 
 # ---------------- far off ----------------
 ## all of its lower body as one coarse mesh (its belts as they stand, its wheels): one for each colour
@@ -859,7 +877,7 @@ static func far_glass() -> ArrayMesh:
 static func _merge(items: Array, tint: String) -> ArrayMesh:
 	var vs := PackedVector3Array(); var ns := PackedVector3Array(); var cs := PackedColorArray(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array(); var idx := PackedInt32Array()
 	for it: Array in items:
-		var t: Transform3D = it[1]; var arr: Array = part(str(it[0]), 2, tint).surface_get_arrays(0); var nb := t.basis.inverse().transposed(); var o := vs.size()
+		var t: Transform3D = it[1]; var arr: Array = RaceArt.arrays(part(str(it[0]), 2, tint)); var nb := t.basis.inverse().transposed(); var o := vs.size()
 		for v: Vector3 in arr[Mesh.ARRAY_VERTEX]: vs.push_back(t * v)
 		for n: Vector3 in arr[Mesh.ARRAY_NORMAL]: ns.push_back((nb * n).normalized())
 		cs.append_array(arr[Mesh.ARRAY_COLOR]); uv.append_array(arr[Mesh.ARRAY_TEX_UV]); uv2.append_array(arr[Mesh.ARRAY_TEX_UV2])

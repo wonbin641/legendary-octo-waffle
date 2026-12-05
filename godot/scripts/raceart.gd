@@ -214,8 +214,19 @@ static func sprite(c: Color, size: float, parent: Node3D = null) -> MeshInstance
 ## a mesh built once by `make` (given a fresh kit) and kept under `key`
 static func built(key: String, make: Callable, detail := 1.0) -> ArrayMesh:
 	if not _meshes.has(key):
-		var k := ArtKit.new(); k.detail = detail; make.call(k); _meshes[key] = k.mesh()
+		var k := ArtKit.new(); k.detail = detail; make.call(k); var m := k.mesh()
+		if m != null: m.set_meta("built", true)   # (never changed from here on: what arrays() keeps of it stays true)
+		_meshes[key] = m
 	return _meshes[key]
+
+## a mesh's first surface as the graphics card holds it (surface_get_arrays): for one of built()'s, read back once and kept
+## with it. Reading a mesh back stalls the card (the web's the most), and a stage-5 toy that falls does it for every piece of
+## it twice: what it is laid down by (its corners, ToyArt/ToyBot.corners) and the one mesh it is drawn as once it lies still
+## (ToyBreak.fuse). Anything else (a mesh that changes: a stress mark's) is read afresh each time, as it always was
+static func arrays(m: ArrayMesh) -> Array:
+	if not m.has_meta("built"): return m.surface_get_arrays(0)
+	if not m.has_meta("arrays"): m.set_meta("arrays", m.surface_get_arrays(0))
+	return m.get_meta("arrays")
 
 static func piece(parent: Node3D, key: String, make: Callable, m: Material, at := Vector3.ZERO, name := "") -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.mesh = built(key, make); mi.material_override = m; mi.position = at

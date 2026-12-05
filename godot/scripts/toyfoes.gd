@@ -618,12 +618,23 @@ func _bot_rig(e: Enemies.Foe, tint: String) -> void:
 	e.far = f; e.is_far = false; k.far_up = up; k.far_mi = fm; k.far_key = ""
 	_bot_far(e)
 
-## as the room starts: the robots' meshes made for the colours they are in, all of them now (ToyBot.warm)
+## as the room starts: the robots' meshes made for the colours they are in, all of them now (ToyBot.warm); and every piece a
+## soldier is drawn with at each of its three levels of detail, with what a fall reads of them (their corners, what they are
+## made of: ToyArt.corners, RaceArt.arrays), so that none of it is made in the fight: the first soldier a little way off,
+## the first helmet shot off, the first fall (each was a fiftieth of a second or more, the web's longer)
+const SOLDIER_PARTS := ["base", "hips", "torso", "torso_bare", "head", "head_bare", "uarm_l", "uarm_r", "farm_l", "farm_r", "fist_l", "fist_r", "flat_r",
+	"rifle", "rifle_sniper", "thigh_l", "thigh_r", "shin_l", "shin_r", "foot_l", "foot_r", "grenade"]
 func warm() -> void:
-	var tints := {}
+	var tints := {}; var soldiers := false
 	for e in en.list + (tm.allies as Array if tm != null else []):   # (the team modes: ours in their blues too)
 		if e.k.has("bot"): tints[str(e.k.tint)] = true
+		if e.k.has("rig"): soldiers = true
 	if not tints.is_empty(): ToyBot.warm(tints.keys())
+	if soldiers:
+		for nm: String in SOLDIER_PARTS:
+			for lod in 3: ToyArt.part(nm, lod)
+			ToyArt.corners(nm); RaceArt.arrays(ToyArt.part(nm, 1))
+		for nm: String in ["helmet", "canteen"]: ToyArt.part(nm, 0); ToyArt.part(nm, 1)   # (as they fly off him)
 
 ## far off: its upper body's one mesh for what it is doing now (ToyBot.pose_of's names), turned on its waist as the rig's is
 func _bot_far(e: Enemies.Foe) -> void:

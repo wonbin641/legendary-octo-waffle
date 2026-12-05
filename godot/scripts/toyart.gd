@@ -545,6 +545,18 @@ static func part(name: String, lod := 0) -> ArrayMesh:
 		if right: k.pop()
 	return _mesh(key, paint, d)
 
+## the corners of one of his pieces at its coarsest, each once (the mesh has each as often as faces meet there): what a
+## soldier who topples is laid down by (ToyBreak.lie_angle). Read out of the mesh once (ToyFoes.warm, as a level starts), not
+## at every fall
+static var _corners := {}
+static func corners(name: String) -> PackedVector3Array:
+	if not _corners.has(name):
+		var seen := {}; var out := PackedVector3Array()
+		for v: Vector3 in (RaceArt.arrays(part(name, 2))[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+			if not seen.has(v): seen[v] = true; out.push_back(v)
+		_corners[name] = out
+	return _corners[name]
+
 # ---------------- his rig ----------------
 # port arms (the photographs' pose): the rifle across his chest, its butt by his right hip, its muzzle up past his left
 # shoulder; in the upper body's frame
@@ -767,7 +779,7 @@ static func far_mesh(R: Dictionary, key: String) -> ArrayMesh:
 		if mi == R.base and not bool(R.on_base): continue
 		var t := Transform3D.IDENTITY; var a: Node = mi
 		while a != root and a != null: t = (a as Node3D).transform * t; a = a.get_parent()
-		var arr: Array = part(str(it[1]), 2).surface_get_arrays(0); var nb := t.basis.inverse().transposed(); var o := vs.size()
+		var arr: Array = RaceArt.arrays(part(str(it[1]), 2)); var nb := t.basis.inverse().transposed(); var o := vs.size()
 		for v: Vector3 in arr[Mesh.ARRAY_VERTEX]: vs.push_back(t * v)
 		for n: Vector3 in arr[Mesh.ARRAY_NORMAL]: ns.push_back((nb * n).normalized())
 		cs.append_array(arr[Mesh.ARRAY_COLOR]); uv.append_array(arr[Mesh.ARRAY_TEX_UV]); uv2.append_array(arr[Mesh.ARRAY_TEX_UV2])

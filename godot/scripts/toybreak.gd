@@ -305,9 +305,9 @@ func fuse(p: Piece) -> void:
 	for mat: Material in groups:
 		var vs := PackedVector3Array(); var ns := PackedVector3Array(); var cs := PackedColorArray(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array(); var idx := PackedInt32Array(); var has2 := false
 		for it: Array in groups[mat]:
-			var arr: Array = ((it[0] as MeshInstance3D).mesh as ArrayMesh).surface_get_arrays(0); var t: Transform3D = it[1]; var nb := t.basis.inverse().transposed(); var o := vs.size()
+			var arr: Array = RaceArt.arrays((it[0] as MeshInstance3D).mesh as ArrayMesh); var t: Transform3D = it[1]; var nb := t.basis.inverse().transposed(); var o := vs.size()   # (its pieces' read once: RaceArt.arrays)
 			var v0: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-			for v in v0: vs.push_back(t * v)
+			vs.append_array(t * v0)   # (each corner moved as t * v would: at once)
 			for nv: Vector3 in arr[Mesh.ARRAY_NORMAL]: ns.push_back((nb * nv).normalized())
 			if arr[Mesh.ARRAY_COLOR] != null: cs.append_array(arr[Mesh.ARRAY_COLOR])
 			else:
@@ -758,8 +758,8 @@ func lie_angle(e: Enemies.Foe, d: Vector3) -> float:
 			var mi: MeshInstance3D = it[0]
 			if not mi.is_visible_in_tree(): continue
 			var gt := mi.global_transform
-			for v: Vector3 in (ToyArt.part(str(it[1]), 2).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
-				var p: Vector3 = gt * v; var h := p.y - pivot.y
+			for p: Vector3 in gt * ToyArt.corners(str(it[1])):   # (his corners read once: ToyFoes.warm; each moved as gt * v would, at once)
+				var h := p.y - pivot.y
 				if h > 0.08: best = minf(best, PI / 2.0 + atan2((pivot - p).dot(d), h))
 		return clampf(best, 0.9, PI / 2.0 + 0.35)
 	for c in e.g.find_children("*", "MeshInstance3D", true, false):
@@ -857,8 +857,7 @@ func _bot_lie(e: Enemies.Foe, side: float) -> float:
 		if not mi.visible or not (mi.get_parent() as Node3D).visible: continue
 		var t := Transform3D.IDENTITY; var a: Node = mi
 		while a != e.g and a != null: t = (a as Node3D).transform * t; a = a.get_parent()
-		for v: Vector3 in (ToyBot.part(str(it[1]), 2, str(R.tint)).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
-			var q: Vector3 = t * v
+		for q: Vector3 in t * ToyBot.corners(str(it[1]), str(R.tint)):   # (its corners read once: ToyBot.warm; each moved as t * v would, at once)
 			if q.y > 0.08: best = minf(best, atan2(q.y, q.x * side - TIP_X))
 	return clampf(best, 1.0, PI / 2.0)
 
