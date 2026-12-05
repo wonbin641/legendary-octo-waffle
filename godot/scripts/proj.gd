@@ -33,10 +33,20 @@ func grenade(from: Vector3, dir: Vector3, W: Dictionary) -> void:
 func flask(from: Vector3, vel: Vector3, W: Dictionary) -> void:
 	list.push_back({"kind": "flask", "pos": from, "src": from, "vel": vel, "dmg": float(W.dmg), "radius": float(W.splash), "life": 6.0, "bounced": false, "arm": 1.2, "m": _mesh(Vector3(0.12, 0.17, 0.12), "7fe3c8")})
 
-## the guided rocket: a short straight boost, then it steers after the enemy it locked when fired (at most 3 rad a second)
+## the guided rocket: a short straight boost, then it steers after the enemy it locked when fired (at most 3 rad a second).
+## In the toy room it is the bottle launcher's rocket (BottleArt, the moving picture's): red paper painted with flames, a red
+## nose, three fins, turning slowly as it flies, fire and smoke behind it (Fx.rocket_trail); it bursts into a peony
 func rocket(from: Vector3, dir: Vector3, W: Dictionary, target) -> void:
-	list.push_back({"kind": "rocket", "pos": from, "src": from, "speed": 24.0, "vel": dir * 24.0, "dmg": float(W.dmg), "radius": float(W.splash), "splash_dmg": float(W.get("splashDmg", W.dmg * 0.5)),
-		"life": 7.0, "age": 0.0, "target": target, "m": _mesh(Vector3(0.055, 0.055, 0.32), "59603f")})
+	var m := _mesh(Vector3(0.055, 0.055, 0.32), "59603f")
+	var r := {"kind": "rocket", "pos": from, "src": from, "speed": 24.0, "vel": dir * 24.0, "dmg": float(W.dmg), "radius": float(W.splash), "splash_dmg": float(W.get("splashDmg", W.dmg * 0.5)),
+		"life": 7.0, "age": 0.0, "target": target, "m": m}
+	if stage == Store.ST_TOY:
+		m.mesh = BottleArt.flying_mesh(); m.material_override = BottleArt.mat(false); m.scale = Vector3.ONE * BottleArt.FLY_SCALE; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		r.tail = from - dir * TAIL
+	m.look_at_from_position(from, from + dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
+	list.push_back(r)
+const TAIL := BottleArt.FLY_Z * BottleArt.FLY_SCALE   # (the bottle rocket's tail, behind its middle: where its fire comes out)
+const ROLL := 7.0                                     # (...and how fast it turns about its length, in radians a second)
 
 ## an enemy's pistol round: fast, a visible tracer; it hurts you where it strikes (above the shoulders is the head)
 ## an enemy's round. team: "them" (the enemies': it hits you, and in stage 5's team modes our blue soldiers too) or "us"
@@ -158,9 +168,9 @@ func _crates_near(c: Vector3, radius: float) -> void:
 
 func _rocket_hit(p: Dictionary, e) -> void:
 	var c: Vector3 = p.pos
-	if stage == Store.ST_TOY:   # a bottle rocket: a pop of coloured stars
-		if fx: fx.firework(c)
-		Snd.play("toy_boom", 1.0, c); Music.blast(c)
+	if stage == Store.ST_TOY:   # a bottle rocket: a peony of coloured stars (a little back out of what it struck, so they are seen)
+		if fx: fx.peony(c - (p.vel as Vector3).normalized() * 0.3)
+		Snd.play("toy_peony", 1.0, c); Music.blast(c)
 	else:
 		if fx: fx.explode(c, true); fx.explode(c + Vector3(0.5, 0.4, -0.4), true)
 		Snd.play("boom", 1.0, c); Music.blast(c)   # (stage 1's theme ducks by how near)
@@ -221,8 +231,13 @@ func update(dt: float) -> void:
 				if hit_e != null or p.pos.y <= Phys.floor_y(p.pos.x, p.pos.z) + 0.05 or Phys.collide_at(p.pos.x, p.pos.y - 0.06, p.pos.z, 0.06, 0.12) != null: _rocket_hit(p, hit_e); dead = true
 			if not dead and stage != Store.ST_TOY and fx: fx.puff(p.pos, 1, 0.75, 0.32); fx.glow(p.pos - rd * 0.3, Vector3.ZERO, 0.07, 0.35, 0.1, Color(1, 0.6, 0.25, 0.9))   # smoke and the tail of fire
 			if not dead and p.life <= 0.0: _rocket_hit(p, null); dead = true
-			if not dead and stage == Store.ST_TOY and fx: fx.spark(p.pos - rd * 0.3)   # the tail of fire
-			if not dead: (p.m as MeshInstance3D).look_at_from_position(p.pos, p.pos + rd, Vector3.UP if absf(rd.y) < 0.99 else Vector3.RIGHT)
+			if not dead and stage == Store.ST_TOY:   # its fire and smoke, from where its tail was to where it is
+				var tail: Vector3 = p.pos - rd * TAIL
+				if fx: fx.rocket_trail(p.tail, tail, rd)
+				p.tail = tail
+			if not dead:
+				(p.m as MeshInstance3D).look_at_from_position(p.pos, p.pos + rd, Vector3.UP if absf(rd.y) < 0.99 else Vector3.RIGHT)
+				if stage == Store.ST_TOY: (p.m as MeshInstance3D).rotate_object_local(Vector3.BACK, p.age * ROLL)
 		elif p.kind == "bomb":
 			if p.life <= 0.0: blast(p.pos, 7.0, 300.0, true); dead = true
 		elif p.kind == "pod":   # a wind-up robot's missile: along its arc; where it comes down follows you a little

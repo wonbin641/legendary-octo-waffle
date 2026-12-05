@@ -268,7 +268,7 @@ static func ammo(ci, icon: String, c: Vector2, k: float, a := 1.0, n := 0) -> vo
 
 # ---------------- the nine toy guns, from the side ----------------
 static var _shapes := {}
-const HIDE := ["bottle", "lighter"]   # parts a reload brings out: not in the picture
+const HIDE := ["bottle"]   # parts a reload brings out: not in the picture
 ## a toy's side view: {"parts": [["r", Rect2, Color] or ["c", centre, radius, Color]], "box": Rect2}, in metres, the barrel to the right
 static func gun_shape(id: String) -> Dictionary:
 	if _shapes.has(id): return _shapes[id]

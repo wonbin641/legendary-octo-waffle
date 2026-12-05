@@ -1,7 +1,8 @@
 class_name Fx
 extends Node3D
 ## Effects, as src/05_fx.js has them: tracers, the two particle pools (glow and smoke) that sparks, dust, smoke and fire
-## are made of, explosions, debris, bullet holes; and the toy room's own bits (Godot only: water, foam taps, caps, bottle rockets).
+## are made of, explosions, debris, bullet holes; and the toy room's own bits (Godot only: water, foam taps, caps, bottle
+## rockets' fire, smoke and peonies).
 
 var _tracers: Array = []
 var _flames: Array = []
@@ -233,6 +234,240 @@ func twinkle(at: Vector3) -> void:
 	_bit(at, Color(c, 0.8), life, v, randf_range(0.04, 0.055), 0.008, 0.0, false, 1.5)   # its glow
 	_bit(at, Color(1, 1, 1, 1.0), life, v, randf_range(0.014, 0.02), 0.004, 0.0, false, 1.5)   # its white middle
 
+# ---- stage 5's bottle rocket (BottleArt, 1.45.0), as the moving picture's. In flight: a tongue of yellow fire out of its
+# tail with a white-hot core and a glow at its mouth, sparks of orange fire spat back off it that fall, and thick white
+# smoke left hanging behind it, billowing and spreading, lit from above (rocket_trail). Where it meets something it bursts
+# into a peony (peony) about as wide as its blast: a white flash and a light, stars flung out every way, each a streak of
+# gold with a coloured head that slows, droops, flickers and burns out, shedding gold glitter that falls and twinkles; and
+# a cloud of grey smoke where it burst. All of it is drawn as two meshes made again each frame (as the pools): the colours
+# laid over what is behind them (so they show in the room's daylight), the white-hot middles added onto it. Far off, the
+# thin parts are drawn no thinner than a few pixels, so a burst across the room still reads. The trail's smoke is thinner
+# seen along its length than across it, and right in front of you: from behind your own rocket you see through it ----
+const TRAIL_STEP := 0.28       # a puff of smoke every this far along the flight
+const PUFF_W := Vector2(1.0, 2.8)      # a puff's width as it is left, and as it has spread when it is gone
+const PUFF_LIFE := Vector2(2.2, 3.2)
+const PUFF_A := 0.75
+const PUFFS_MAX := 360
+const PEONY_STARS := 90
+const PEONY_SPEED := 18.0      # the stars' speed at the burst; they slow (DRAG) to reach out about SPEED / DRAG: the blast's reach
+const PEONY_DRAG := 2.5
+const PEONY_GRAV := 2.6
+const STAR_LIFE := Vector2(1.05, 1.4)
+const STAR_TAIL := 0.42        # a star's streak: from where it was this long ago
+const STAR_W := 0.14           # ...this wide; its head this wide
+const STAR_HEAD := 0.44
+const GLITTER_DT := 0.1        # every other star sheds a speck of glitter this often...
+const GLITTER_LIFE := Vector2(0.5, 0.9)
+const GLITTER_W := 0.11        # ...this wide
+const TONGUE := Vector2(1.0, 1.5)     # the rocket's tongue of fire: how long (it flickers between), how wide
+const TONGUE_W := 0.36
+const PX := 0.0021             # (about a pixel's width a metre off: the thin parts are kept to a few of these)
+const PEONY_COLS := [Color(1.0, 0.16, 0.14), Color(0.18, 0.95, 0.3), Color(0.25, 0.45, 1.0), Color(1.0, 0.78, 0.15), Color(1.0, 0.97, 0.9), Color(0.85, 0.3, 1.0)]
+const STAR_GOLD := Color(1.0, 0.7, 0.25)
+const FIRE_COL := Color(1.0, 0.72, 0.22)
+var _stars: Array = []   # in flight: [age, life, where it burst, its velocity then, its colour, its glitter's clock (-1: none)]
+var _glits: Array = []   # glitter falling: [age, life, where, velocity]
+var _sparks: Array = []  # sparks off the rockets' tails: [age, life, where, velocity]
+var _puffs: Array = []   # smoke: [age, life, where, velocity, width at first, width at last, along the trail (none: zero), turn, its
+                         # turning, how thick, how grey (1: white), which picture (PUFF_KINDS), mirrored (-1) or not]
+var _tongues: Array = [] # the rockets' fire this frame: [the tail, along the flight]
+var _burst_mix: MeshInstance3D = null; var _burst_add: MeshInstance3D = null
+var peonies := 0         # (counted, for the checks)
+
+## the rocket's tail has gone from from to to this frame, flying along rd
+func rocket_trail(from: Vector3, to: Vector3, rd: Vector3) -> void:
+	var n := clampi(ceili(from.distance_to(to) / TRAIL_STEP), 1, 8)
+	for i in n:   # the smoke, hanging where it went, swelling and thinning
+		_puff(from.lerp(to, (i + randf()) / n), Vector3(randf_range(-0.35, 0.35), randf_range(0.05, 0.4), randf_range(-0.35, 0.35)), PUFF_W.x * randf_range(0.75, 1.2),
+			PUFF_W.y * randf_range(0.8, 1.15), randf_range(PUFF_LIFE.x, PUFF_LIFE.y), rd, PUFF_A, 1.0)
+	_tongues.push_back([to, rd])   # its tongue of fire (drawn this frame)
+	for j in n * 2:   # sparks spat back off it, falling
+		_sparks.push_back([0.0, randf_range(0.35, 0.75), from.lerp(to, randf()), -rd * randf_range(2.0, 5.0) + Vector3(randf_range(-1.6, 1.6), randf_range(-0.8, 1.4), randf_range(-1.6, 1.6))])
+
+func _puff(at: Vector3, vel: Vector3, w0: float, w1: float, life: float, axis: Vector3, thick: float, grey: float) -> void:
+	if _puffs.size() >= PUFFS_MAX: _puffs.pop_front()   # (the oldest gives way)
+	_puffs.push_back([0.0, life, at, vel, w0, w1, axis, randf_range(-0.3, 0.3), randf_range(-0.15, 0.15), thick, grey, randi() % PUFF_KINDS, 1.0 if randf() < 0.5 else -1.0])
+
+## the burst at at
+func peony(at: Vector3) -> void:
+	peonies += 1
+	_bit(at, Color(1.0, 0.97, 0.88, 1.0), 0.16, Vector3.ZERO, 0.5, 3.0)   # the flash
+	_bit(at, Color(1.0, 0.75, 0.4, 0.6), 0.4, Vector3.ZERO, 1.2, 2.4)
+	var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.86, 0.66); l.light_energy = 7.0; l.omni_range = 20.0; l.position = at; add_child(l); _lights.push_back([l, 0.7, 7.0, 0.7])
+	var c0 := randi() % PEONY_COLS.size()
+	for i in PEONY_STARS:   # out every way, evenly (a spiral over the sphere), each a little off its line
+		var y := 1.0 - 2.0 * (i + 0.5) / PEONY_STARS; var r := sqrt(1.0 - y * y); var ph := i * 2.39996
+		var dir := (Vector3(cos(ph) * r, y, sin(ph) * r) + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.08).normalized()
+		_stars.push_back([0.0, randf_range(STAR_LIFE.x, STAR_LIFE.y), at, dir * PEONY_SPEED * randf_range(0.88, 1.08), PEONY_COLS[(c0 + i) % PEONY_COLS.size()], randf_range(0.1, 0.2) if i % 2 == 0 else -1.0])
+	for i in 8:   # its smoke, grey
+		_puff(at + Vector3(randf_range(-0.5, 0.5), randf_range(-0.5, 0.5), randf_range(-0.5, 0.5)), Vector3(randf_range(-0.6, 0.6), randf_range(0.1, 0.5), randf_range(-0.6, 0.6)),
+			randf_range(1.0, 1.6), randf_range(3.0, 4.2), randf_range(1.8, 2.8), Vector3.ZERO, 0.34, 0.78)
+
+## the peony's stars in flight; its glitter falling; the smoke hanging
+func stars() -> int:
+	return _stars.size()
+func glitter() -> int:
+	return _glits.size()
+func puffs() -> int:
+	return _puffs.size()
+
+## where a star is a seconds after the burst (slowing by its drag, drooping)
+static func _star_at(s: Array, a: float) -> Vector3:
+	var e := (1.0 - exp(-PEONY_DRAG * a)) / PEONY_DRAG
+	return (s[2] as Vector3) + (s[3] as Vector3) * e - Vector3(0.0, PEONY_GRAV * (a - e) / PEONY_DRAG, 0.0)
+
+## the picture they are drawn with, in parts across: a soft line brightest at its head (the top), a round speck, and
+## PUFF_KINDS puffs of smoke, each a few soft lumps run together, grainy, lit from above (darker under the smoke over it)
+static var _burst_tex: ImageTexture = null
+const PUFF_KINDS := 4
+static func _bursts_tex() -> ImageTexture:
+	if _burst_tex == null:
+		var img := Image.create(64 * (1 + PUFF_KINDS), 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			var v := 1.0 - (y + 0.5) / 64.0
+			for x in 32: var u := (x + 0.5) / 32.0; img.set_pixel(x, y, Color(1, 1, 1, pow(1.0 - absf(2.0 * u - 1.0), 1.2) * (0.2 + 0.8 * pow(v, 1.3))))
+			for x in 32: var d := Vector2((x + 0.5) / 32.0 - 0.5, (y + 0.5) / 64.0 - 0.5).length(); img.set_pixel(32 + x, y, Color(1, 1, 1, smoothstep(0.5, 0.15, d)))
+		var fn := FastNoiseLite.new(); fn.seed = 1451; fn.frequency = 0.08; fn.fractal_octaves = 3
+		var grain := fn.get_image(64 * PUFF_KINDS, 64)
+		var r := RandomNumberGenerator.new(); r.seed = 1451
+		for p in PUFF_KINDS:
+			var dens := PackedFloat32Array(); dens.resize(64 * 64)
+			for i in 7:   # its lumps: one in the middle, the rest about it (a little wider than high), each adding its soft round
+				var a := r.randf() * TAU; var o := r.randf_range(0.06, 0.17) if i > 0 else 0.0; var rr := r.randf_range(0.15, 0.22) if i > 0 else 0.24
+				var cx := (0.5 + cos(a) * o) * 64.0; var cy := (0.53 + sin(a) * o * 0.75) * 64.0; var R := rr * 64.0
+				for y in range(maxi(0, int(cy - R)), mini(64, int(cy + R) + 1)):
+					for x in range(maxi(0, int(cx - R)), mini(64, int(cx + R) + 1)):
+						var k := 1.0 - (Vector2(x + 0.5 - cx, y + 0.5 - cy).length_squared()) / (R * R)
+						if k > 0.0: dens[y * 64 + x] += k * k
+			for y in 64:
+				for x in 64:
+					var g := grain.get_pixel(p * 64 + x, y).r; var d := dens[y * 64 + x] * (0.5 + g)
+					var over := dens[maxi(0, y - 7) * 64 + mini(63, x + 2)]   # (the smoke above it, towards the light)
+					var sh := 1.0 - 0.28 * clampf(over * 0.8, 0.0, 1.0) + 0.08 * (g - 0.5)
+					var edge := smoothstep(0.5, 0.4, Vector2((x + 0.5) / 64.0 - 0.5, (y + 0.5) / 64.0 - 0.5).length())
+					img.set_pixel(64 * (p + 1) + x, y, Color(sh, sh, minf(1.0, sh + 0.03 * (1.0 - sh)), (1.0 - exp(-1.8 * d)) * edge))
+		_burst_tex = ImageTexture.create_from_image(img)
+	return _burst_tex
+
+static func _burst_mat(add: bool) -> Material:
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_texture = _bursts_tex(); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.disable_fog = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	if add: m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	return Gfx.see_through(m)
+
+# the two meshes' corners, colours and picture places as they are made each frame (kept from frame to frame, and grown
+# as needed: written in place), and how many quads each has this frame
+var _mv := PackedVector3Array(); var _mc := PackedColorArray(); var _mu := PackedVector2Array()
+var _av := PackedVector3Array(); var _ac := PackedColorArray(); var _au := PackedVector2Array()
+var _bn := [0, 0]
+var _eye := Vector3.ZERO; var _bx := Vector3.RIGHT; var _by := Vector3.UP
+const _PART_W := 1.0 / (1 + PUFF_KINDS)   # (the picture's parts, across: line, speck (half as wide each), the puffs)
+func _quad(m: int, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, c0: Color, c1: Color, part: int) -> void:
+	var o: int = _bn[m] * 4; var u0 := _PART_W * (part * 0.5 if part < 2 else part - 1.0); var u1 := u0 + _PART_W * (0.5 if part < 2 else 1.0)
+	if m == 0:
+		if o + 4 > _mv.size(): var nn: int = maxi(256, _mv.size() * 2); _mv.resize(nn); _mc.resize(nn); _mu.resize(nn)
+		_mv[o] = p0; _mv[o + 1] = p1; _mv[o + 2] = p2; _mv[o + 3] = p3; _mc[o] = c0; _mc[o + 1] = c0; _mc[o + 2] = c1; _mc[o + 3] = c1
+		_mu[o] = Vector2(u0, 1.0); _mu[o + 1] = Vector2(u1, 1.0); _mu[o + 2] = Vector2(u1, 0.0); _mu[o + 3] = Vector2(u0, 0.0)
+	else:
+		if o + 4 > _av.size(): var nn: int = maxi(256, _av.size() * 2); _av.resize(nn); _ac.resize(nn); _au.resize(nn)
+		_av[o] = p0; _av[o + 1] = p1; _av[o + 2] = p2; _av[o + 3] = p3; _ac[o] = c0; _ac[o + 1] = c0; _ac[o + 2] = c1; _ac[o + 3] = c1
+		_au[o] = Vector2(u0, 1.0); _au[o + 1] = Vector2(u1, 1.0); _au[o + 2] = Vector2(u1, 0.0); _au[o + 3] = Vector2(u0, 0.0)
+	_bn[m] += 1
+## a strip from a to b (its head), w wide, turned to face you
+func _strip(m: int, a: Vector3, b: Vector3, w: float, ca: Color, cb: Color) -> void:
+	var along := b - a; var side := along.cross(_eye - b)
+	side = (side.normalized() if side.length_squared() > 1e-12 else _bx) * (w * 0.5)
+	var tip := b + (along.normalized() * (w * 0.5) if along.length_squared() > 1e-12 else Vector3.ZERO)
+	_quad(m, a - side, a + side, tip + side, tip - side, ca, cb, 0)
+## a round speck at p, w wide, facing you
+func _dot(m: int, p: Vector3, w: float, c: Color) -> void:
+	var hx := _bx * (w * 0.5); var hy := _by * (w * 0.5)
+	_quad(m, p - hx - hy, p + hx - hy, p + hx + hy, p - hx + hy, c, c, 1)
+## how wide n pixels are at p, about
+func _px(p: Vector3, n: float) -> float:
+	return _eye.distance_to(p) * PX * n
+
+static var _bidx := PackedInt32Array()
+func _show_bursts(mi: MeshInstance3D, m: int) -> void:
+	var am := mi.mesh as ArrayMesh; am.clear_surfaces(); var n: int = _bn[m]
+	mi.visible = n > 0
+	if n == 0: return
+	if _bidx.size() < n * 6:
+		var k := _bidx.size() / 6; _bidx.resize(n * 6)
+		for q in range(k, n): var v := q * 4; var b := q * 6; _bidx[b] = v; _bidx[b + 1] = v + 1; _bidx[b + 2] = v + 2; _bidx[b + 3] = v; _bidx[b + 4] = v + 2; _bidx[b + 5] = v + 3
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = (_mv if m == 0 else _av).slice(0, n * 4); arr[Mesh.ARRAY_COLOR] = (_mc if m == 0 else _ac).slice(0, n * 4)
+	arr[Mesh.ARRAY_TEX_UV] = (_mu if m == 0 else _au).slice(0, n * 4); arr[Mesh.ARRAY_INDEX] = _bidx.slice(0, n * 6)
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+
+## everything a step on, and drawn as it is now (the smoke first: the fire and the stars over it)
+func _step_bursts(dt: float, cam: Camera3D) -> void:
+	if _burst_mix == null:
+		for k in 2:
+			var mi := MeshInstance3D.new(); mi.mesh = ArrayMesh.new(); mi.material_override = _burst_mat(k == 1); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.custom_aabb = AABB(Vector3(-2000, -2000, -2000), Vector3(4000, 4000, 4000)); add_child(mi)
+			if k == 0: _burst_mix = mi
+			else: _burst_add = mi
+	_eye = cam.global_position if cam != null else Vector3.ZERO; _bx = cam.global_basis.x if cam != null else Vector3.RIGHT; _by = cam.global_basis.y if cam != null else Vector3.UP
+	_bn = [0, 0]
+	var i := 0
+	while i < _puffs.size():   # the smoke: drifting, rising a little, spreading and thinning
+		var f: Array = _puffs[i]; f[0] += dt
+		if float(f[0]) >= float(f[1]): _puffs.remove_at(i); continue
+		var v: Vector3 = f[3]; v *= exp(-1.4 * dt); v.y += 0.12 * dt; f[3] = v; f[2] = (f[2] as Vector3) + v * dt
+		var k: float = float(f[0]) / float(f[1]); var at: Vector3 = f[2]; var w: float = lerpf(f[4], f[5], 1.0 - (1.0 - k) * (1.0 - k))
+		var thick: float = float(f[9]) * pow(1.0 - k, 1.3) * minf(1.0, float(f[0]) * 12.0); var axis: Vector3 = f[6]
+		if axis != Vector3.ZERO:   # (thin along the trail, and right in front of you)
+			var to := at - _eye; var dl := to.length()
+			thick *= clampf(1.0 - pow(absf(to.dot(axis)) / maxf(dl, 0.001), 6.0), 0.025, 1.0) * smoothstep(0.5, 2.0, dl)
+		if thick > 0.008:
+			var t: float = f[7] + float(f[0]) * float(f[8]); var cs := cos(t) * w * 0.5; var sn := sin(t) * w * 0.5
+			var hx := (_bx * cs + _by * sn) * float(f[12]); var hy := _by * cs - _bx * sn; var g: float = f[10]
+			_quad(0, at - hx - hy, at + hx - hy, at + hx + hy, at - hx + hy, Color(0.9 * g, 0.9 * g, 0.92 * g, thick), Color(g, g, g, thick), 2 + int(f[11]))
+		i += 1
+	i = 0
+	while i < _stars.size():
+		var s: Array = _stars[i]; s[0] += dt; var a: float = s[0]; var life: float = s[1]
+		if a >= life:   # burnt out: its last crackle of glitter, drifting down
+			var end := _star_at(s, life)
+			for j in 4: _glits.push_back([0.0, randf_range(0.5, 1.1), end, Vector3(randf_range(-1, 1), randf_range(-0.6, 1), randf_range(-1, 1)) * 1.1])
+			_stars[i] = _stars[_stars.size() - 1]; _stars.pop_back(); continue
+		var head := _star_at(s, a)
+		if float(s[5]) >= 0.0:
+			s[5] -= dt
+			if s[5] <= 0.0: s[5] += GLITTER_DT; _glits.push_back([0.0, randf_range(GLITTER_LIFE.x, GLITTER_LIFE.y), head, Vector3(randf_range(-0.3, 0.3), randf_range(-0.2, 0.3), randf_range(-0.3, 0.3))])
+		var k := a / life; var fade := 1.0 - k * k
+		if k > 0.6 and (int(a * 24.0) + i) % 3 == 0: fade *= 0.35   # it flickers as it burns out
+		var col: Color = s[4]
+		_strip(0, _star_at(s, maxf(0.0, a - STAR_TAIL)), head, maxf(STAR_W, _px(head, 3.0)), Color(STAR_GOLD, 0.7 * fade), Color(col.lerp(Color.WHITE, 0.15), fade))
+		var hw := maxf(STAR_HEAD * (1.0 - 0.45 * k), _px(head, 7.0))
+		_dot(0, head, hw, Color(col, fade)); _dot(1, head, hw * 0.38, Color(col.lerp(Color.WHITE, 0.6), 0.85 * fade))
+		i += 1
+	i = 0
+	while i < _glits.size():   # the glitter: falling, slowing, twinkling
+		var g: Array = _glits[i]; g[0] += dt
+		if float(g[0]) >= float(g[1]): _glits[i] = _glits[_glits.size() - 1]; _glits.pop_back(); continue
+		var v: Vector3 = g[3]; v.y -= 3.0 * dt; v *= exp(-1.5 * dt); g[3] = v; g[2] = (g[2] as Vector3) + v * dt
+		var u: float = float(g[0]) / float(g[1]); var tw := 0.45 + 0.55 * absf(sin(float(g[0]) * 31.0 + i * 1.7))
+		_dot(0, g[2], maxf(GLITTER_W * (1.0 - 0.5 * u), _px(g[2], 2.2)), Color(1.0, 0.8, 0.35, (1.0 - u * u) * tw))
+		i += 1
+	for t: Array in _tongues:   # the rockets' fire: yellow, its white-hot core, flickering; the glow at its mouth
+		var tail: Vector3 = t[0]; var rd: Vector3 = t[1]; var ln := randf_range(TONGUE.x, TONGUE.y)
+		_strip(0, tail - rd * ln, tail, maxf(TONGUE_W, _px(tail, 4.0)), Color(1.0, 0.4, 0.08, 0.0), Color(FIRE_COL, 0.95))
+		_strip(1, tail - rd * ln * 0.55, tail, maxf(TONGUE_W * 0.45, _px(tail, 2.0)), Color(1.0, 0.9, 0.6, 0.0), Color(1.0, 0.98, 0.9, 1.0))
+		_dot(0, tail, maxf(0.5, _px(tail, 10.0)), Color(1.0, 0.62, 0.2, 0.85)); _dot(1, tail, maxf(0.24, _px(tail, 5.0)), Color(1.0, 0.95, 0.8, 1.0))
+	_tongues.clear()
+	i = 0
+	while i < _sparks.size():   # the sparks: short streaks of orange fire with a hot speck at the head, falling
+		var p: Array = _sparks[i]; p[0] += dt
+		if float(p[0]) >= float(p[1]): _sparks[i] = _sparks[_sparks.size() - 1]; _sparks.pop_back(); continue
+		var v: Vector3 = p[3]; v.y -= 6.0 * dt; v *= exp(-1.2 * dt); p[3] = v; p[2] = (p[2] as Vector3) + v * dt
+		var u: float = float(p[0]) / float(p[1]); var at: Vector3 = p[2]; var near := smoothstep(0.8, 2.5, _eye.distance_to(at))
+		if near > 0.0:
+			_strip(0, at - v * 0.05, at, maxf(0.04, _px(at, 1.8)), Color(1.0, 0.45, 0.1, 0.0), Color(1.0, lerpf(0.85, 0.5, u), lerpf(0.45, 0.15, u), (1.0 - u * u) * near))
+			_dot(1, at, maxf(0.04, _px(at, 2.5)), Color(1.0, 0.85, 0.55, 0.8 * (1.0 - u) * near))
+		i += 1
+	_show_bursts(_burst_mix, 0); _show_bursts(_burst_add, 1)
+
 ## sparks (FX.sparks): bright specks thrown out, falling and slowing; colour as [r, g, b]
 func sparks(p: Vector3, n: int, col: Array, speed: float) -> void:
 	var c := Color(col[0], col[1], col[2], 1.0)
@@ -306,9 +541,11 @@ func update(dt: float) -> void:
 		var t: Array = _tracers[i]; t[1] -= dt
 		if t[1] <= 0.0: t[0].queue_free(); _tracers.remove_at(i); continue
 		if t[2] > 0.0: (t[0] as GeometryInstance3D).transparency = 1.0 - t[1] / t[2] * 0.9   # a gun's tracer fades out over its 0.06 s
-	for i in range(_lights.size() - 1, -1, -1):
-		_lights[i][1] -= dt; (_lights[i][0] as OmniLight3D).light_energy = 6.0 * maxf(0.0, _lights[i][1] / 0.3)
-		if _lights[i][1] <= 0.0: _lights[i][0].queue_free(); _lights.remove_at(i)
+	for i in range(_lights.size() - 1, -1, -1):   # [light, time left] (6 at first, out in 0.3 s), or [light, time left, energy at first, time at first]
+		var lt: Array = _lights[i]; lt[1] -= dt; var e0: float = lt[2] if lt.size() > 2 else 6.0; var t0: float = lt[3] if lt.size() > 2 else 0.3
+		(lt[0] as OmniLight3D).light_energy = e0 * maxf(0.0, lt[1] / t0)
+		if lt[1] <= 0.0: lt[0].queue_free(); _lights.remove_at(i)
+	if not (_stars.is_empty() and _glits.is_empty() and _tongues.is_empty() and _puffs.is_empty() and _sparks.is_empty()) or (_burst_mix != null and (_burst_mix.visible or _burst_add.visible)): _step_bursts(dt, cam)
 	for i in range(_flames.size() - 1, -1, -1):
 		var f: Array = _flames[i]; f[1] += dt; var u: float = f[1] / FLAME_LIFE
 		if u >= 1.0: f[0].queue_free(); _flames.remove_at(i); continue
@@ -322,6 +559,9 @@ func clear() -> void:
 	for f in _flames: f[0].queue_free()
 	for l in _lights: l[0].queue_free()
 	_lights.clear(); _tracers.clear(); _flames.clear()
+	_stars.clear(); _glits.clear(); _tongues.clear(); _puffs.clear(); _sparks.clear()
+	if _burst_mix != null:
+		for mi: MeshInstance3D in [_burst_mix, _burst_add]: (mi.mesh as ArrayMesh).clear_surfaces(); mi.visible = false
 	_glow.reset(); _smoke.reset()
 	_boom_t = 0.0; _boom.light_energy = 0.0; _boom.visible = false
 	_hole_n = 0; hole_xf.clear()

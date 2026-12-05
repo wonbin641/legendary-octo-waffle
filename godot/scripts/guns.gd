@@ -41,6 +41,7 @@ var shots := 0
 var hits := 0
 var _pump_t := -1.0
 var _auto_reload_t := -1.0
+var fuse_t := 0.0   # stage 5's bottle launcher: its fuse burning after the trigger, its rocket off when it is out (BottleArt.LAUNCH)
 var _auto_reload_for = null
 var toy := false           # stage 5: the guns are toys (their own sounds and effects)
 var since_shot := 9.0
@@ -70,7 +71,7 @@ func reset(layout: Array) -> void:
 		wstate[id].heat = 0.0; wstate[id].hot = false; wstate[id].smoke_t = 0.0; wstate[id].cool_t = 0.0
 	since_shot = 9.0; _reload_f = 0.0; shots = 0; hits = 0   # the result sheet's accuracy is this stage's alone, as the browser game's
 	cooldown = 0.0; reload_t = 0.0; switch_t = 0.0; pending = null; ads = 0.0; ads_held = false; bloom = 0.0; kick_z = 0.0; kick_rot = 0.0; flash_t = 0.0
-	trigger = false; trigger_edge = false; melee_on = false; melee_t = 0.0; melee_cd = 0.0; _melee_target = null; _pump_t = -1.0; _auto_reload_t = -1.0; shot_by = ""
+	trigger = false; trigger_edge = false; melee_on = false; melee_t = 0.0; melee_cd = 0.0; _melee_target = null; _pump_t = -1.0; _auto_reload_t = -1.0; shot_by = ""; fuse_t = 0.0
 	_cs_phase = ""; _cs = null
 	loadout = layout.duplicate(); slots = loadout.filter(func(x): return x != null); none = slots.is_empty(); lock_to = ""
 	cur = slots[0] if not none else "pistol"; _heat_cur = cur
@@ -104,7 +105,7 @@ func rocket_lock():
 
 # ---------- the jab: V or the mouse's back button; 120 to the body, twice that to the head; it breaks crates ----------
 func melee_start(target = null) -> void:
-	if melee_cd > 0.0 or none or busy > 0.0 or switch_t > 0.0 or player.out: return
+	if melee_cd > 0.0 or none or busy > 0.0 or switch_t > 0.0 or player.out or fuse_t > 0.0: return   # (not with a fuse alight in your hands)
 	melee_on = true; melee_t = 0.0; melee_cd = 0.62; _melee_hit = false; _melee_target = target
 	reload_t = 0.0; trigger = false; ads_held = false
 	Snd.play("swing")
@@ -261,6 +262,10 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 	s.mag -= 1; cooldown = W.rate; shots += 1; since_shot = 0.0; shot_by = cur; var hit_snd := false
 	if W.get("heat", false): _heat_shot(W, s)
 	enemies.noise(cam.global_position, 42.0 * float(W.get("noise", 1.0)))   # a suppressor carries less far
+	if toy and W.get("rocket", false):   # stage 5's bottle launcher: the hammer falls, the flint wheel lights the fuse, and the rocket goes off when it has burnt down (_launch)
+		fuse_t = BottleArt.LAUNCH; Snd.play("toy_shot_rocket"); Snd.play("toy_flint")
+		if auto_reload and s.mag == 0 and s.reserve > 0: _auto_reload_t = BottleArt.LAUNCH + 0.26; _auto_reload_for = cur
+		return
 	var spr := current_spread() if exact == null else 0.0; var muz := muzzle()
 	var b := cam.global_basis; var f: Vector3 = -b.z if exact == null else exact; var right := b.x; var up := b.y; var o := cam.global_position
 	if exact == null and look_mode == "touch" and not W.get("grenade", false) and not W.get("rocket", false):
@@ -325,10 +330,21 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 	if not toy and fx and ads < 0.5: fx.glow(muz, f * 2.0 + Vector3(0, 0.4, 0), 0.5, 0.05, 0.18, Color(0.35, 0.33, 0.32, 0.35), -0.5, 3.0)   # gun smoke (none down the sights)
 	if toy and fx:
 		if cur == "smg": fx.smoke(muz)
-		if cur == "rocket": for i in 6: fx.spark(muz)
 	if W.pellets > 1 or W.get("scope", false): _pump_t = 0.52 if W.get("scope", false) else 0.28
 	if auto_reload and s.mag == 0 and s.reserve > 0: _auto_reload_t = 0.26; _auto_reload_for = cur
 	player.shake = maxf(player.shake, 0.18 if (W.pellets > 1 or W.get("scope", false)) else 0.05)
+
+## the bottle launcher's rocket off out of its muzzle, its fuse burnt down: where you aim now (the enemy nearest the crosshair
+## taken with it, as the rocket launcher's), and its kick
+func _launch() -> void:
+	fuse_t = 0.0
+	var W := Custom.weapon("rocket"); var b := cam.global_basis; var f := -b.z; var muz := muzzle()
+	proj.rocket(muz, (f + b.y * 0.01).normalized(), W, rocket_lock())
+	var rk: float = W.recoil * (1.0 - ads * 0.35)
+	player.recoil_pitch += rk; player.pitch += rk * 0.55; player.yaw += randf_range(-1, 1) * rk * 0.35
+	player.push(f, "rocket")
+	kick_z += W.kick; kick_rot += W.kick * 1.6; bloom = minf(bloom + W.bloom, 0.05); flash_t = 0.045
+	player.shake = maxf(player.shake, 0.12)
 
 ## what a toy's shot looks and sounds like where it lands; returns whether the landing sound has been played for this shot
 func _toy_hit(muz: Vector3, at: Vector3, k: int, played: bool) -> bool:
@@ -348,7 +364,7 @@ func _toy_hit(muz: Vector3, at: Vector3, k: int, played: bool) -> bool:
 func start_reload() -> void:
 	var W := w(); var s := st()
 	if W.get("heat", false) and s.hot: _jammed_hint(); return
-	if none or busy > 0.0 or melee_on or reload_t > 0.0 or switch_t > 0.0 or s.mag >= W.mag or s.reserve <= 0: return
+	if none or busy > 0.0 or melee_on or reload_t > 0.0 or switch_t > 0.0 or s.mag >= W.mag or s.reserve <= 0 or fuse_t > 0.0: return   # (the rocket still in the bottle, its fuse alight: not yet)
 	reload_t = W.reload; reload_half = false; _reload_f = 0.0
 	if not toy: Snd.play("reload0")
 
@@ -362,11 +378,13 @@ func switch_to(id) -> void:
 	if lock_to != "" and id != lock_to and id != null:
 		_say(hint, ["건전지를 든 동안은 다트 권총과 30cm 자만 쓸 수 있습니다", 1.6]); return
 	if id == null or not slots.has(id) or id == cur or switch_t > 0.0 or busy > 0.0 or melee_on: return   # (not in the middle of a jab)
+	if fuse_t > 0.0: _launch()   # (a lit fuse does not wait: the rocket goes as you put the launcher away)
 	reload_t = 0.0; _pump_t = -1.0; pending = id; switch_t = 0.36; Snd.play("reload0")   # (the gun put away does not pump after it)
 
 ## straight to this gun, whatever you were doing with the one in hand (the battery comes into your arms)
 func force_to(id: String) -> void:
 	if not slots.has(id): return
+	if fuse_t > 0.0: _launch()
 	melee_on = false; reload_t = 0.0; trigger = false; ads_held = false
 	if cur == id and pending == null: return
 	pending = id; switch_t = 0.36; Snd.play("reload0")
@@ -393,6 +411,10 @@ func update(dt: float) -> void:
 	if toy and shot_by == cur and st().mag > 0:   # (a toy made ready again after its shot, step by step: the slingshot's next ball up into its pouch, drawn back; a reload begun meanwhile leaves out what your hand would do)
 		for cs in Toys.SHOT_SND.get(cur, []):
 			if since_shot - dt <= cs[0] and since_shot > cs[0] and (reload_t <= 0.0 or cs.size() > 2): Snd.play(cs[1])
+	if fuse_t > 0.0:   # the fuse burning down
+		fuse_t -= dt
+		if player.out: fuse_t = 0.0
+		elif fuse_t <= 0.0: _launch()
 	if _auto_reload_t > 0.0:
 		_auto_reload_t -= dt
 		if _auto_reload_t <= 0.0 and _auto_reload_for == cur and st().mag == 0: start_reload()

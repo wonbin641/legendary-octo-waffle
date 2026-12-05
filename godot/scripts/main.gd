@@ -209,9 +209,10 @@ func _pose_gun(dt: float) -> void:
 	for id in gun_models: (gun_models[id] as Node3D).visible = not toy and id == guns.cur and shown
 	for id in toy_models: (toy_models[id] as Node3D).visible = toy and id == guns.cur and shown and not guns.melee_on
 	ruler.visible = toy and guns.melee_on   # the jab swings a ruler
+	var toy_pose := {}   # (what a toy modelled in full shows: the bottle launcher's fire lights the room)
 	if toy:
 		d = [Toys.LENGTH[guns.cur], 0.07, 0.05]
-		Toys.pose(toy_models[guns.cur], guns.cur, (1.0 - guns.reload_t / W.reload) if guns.reload_t > 0.0 else -1.0, guns.st().mag, W.mag, guns.since_shot if guns.shot_by == guns.cur else 9.0)   # (another gun's shot: this one is as it was left)
+		toy_pose = Toys.pose(toy_models[guns.cur], guns.cur, (1.0 - guns.reload_t / W.reload) if guns.reload_t > 0.0 else -1.0, guns.st().mag, W.mag, guns.since_shot if guns.shot_by == guns.cur else 9.0)   # (another gun's shot: this one is as it was left)
 	var beam: bool = toy and guns.cur == "sniper" and guns.ads > 0.25 and guns.reload_t <= 0.0 and state == "playing"
 	laser.visible = beam and not guns.scoped(); laser_dot.visible = beam
 	if beam:   # the pointer's red line runs out to whatever it touches
@@ -261,6 +262,8 @@ func _pose_gun(dt: float) -> void:
 	view.position = pos; view.rotation = rot
 	if not toy and GM.has("flash_art"): (GM.flash_art as MuzzleFlash).show_k(guns.flash_t / 0.045, guns.flash_t > 0.0 and guns.ads < 0.5 and shown)   # its own flash, shaped by its muzzle
 	if not toy and GM.has("hand_drum") and shown: gm_models.lmg_smoke(guns.cur, gun_smoke, view.transform, float(guns.wstate.lmg.smoke_t) > 0.0, float(guns.wstate.lmg.heat), dt, a)   # its smoke
+	var bottle: bool = toy and guns.cur == "rocket" and shown and not guns.melee_on   # stage 5's bottle launcher: the smoke off its fuse, its bottle and its muzzle
+	if bottle: BottleArt.smoke(toy_models.rocket, guns.since_shot if guns.shot_by == "rocket" else 9.0, dt, gun_smoke, view.transform)
 	gun_smoke.step(dt)
 	flash.visible = guns.flash_t > 0.0 and guns.ads < 0.5 and (not toy or guns.cur == "smg") and (toy or not GM.has("flash_art")); flash.position = Vector3(0, 0, -d[0] - 0.05) if toy else Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z)
 	flash_light.light_energy = ((3.0 * (GM.flash_art as MuzzleFlash).light() if GM.has("flash_art") else 3.0) if not toy else (1.2 if guns.cur == "smg" else 0.0)) if guns.flash_t > 0.0 else flash_light.light_energy * exp(-dt * 30)
@@ -268,6 +271,10 @@ func _pose_gun(dt: float) -> void:
 	flash_light.position = view_lens.transform * (view.transform * Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z - 0.12)) if own_muz else Vector3.ZERO
 	guns.muzzle_at = cam.global_transform * (view_lens.transform * (view.transform * Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z))) if own_muz else Vector3.INF
 	if toy and guns.cur == "gl" and shown and not guns.melee_on: guns.muzzle_at = SlingArt.shot_from(cam.global_position, (toy_models.gl as Node3D).global_transform)   # (the slingshot's ball is seen to go off between its fork's heads)
+	if bottle: guns.muzzle_at = BottleArt.shot_from(cam.global_position, (toy_models.rocket as Node3D).global_transform)   # (the bottle launcher's rocket out of its muzzle)
+	var lit: float = float(toy_pose.get("light", 0.0)) if bottle else 0.0   # the flint's sparks, the fuse, the motor's fire: an orange light where it is
+	flash_light.light_color = BottleArt.LIGHT_COL if lit > 0.0 else Color(1, 0.8, 0.5)
+	if lit > 0.0: flash_light.light_energy = lit; flash_light.position = view_lens.transform * (view.transform * (toy_pose.light_at as Vector3))
 	var heat: Dictionary = guns.wstate.lmg  # the machine gun goes red as it heats
 	var hk: float = (0.9 + 0.1 * sin(time * 18.0)) if heat.hot else pow(heat.heat, 1.6)
 	if absf(hk - heat_k) > 0.004: heat_k = hk; gm_models.heat("lmg", hk)

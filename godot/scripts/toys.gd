@@ -4,7 +4,7 @@ class_name Toys
 
 const NAMES := {"pistol": "다트 권총", "shotgun": "펌프 물총", "rifle": "너프 블래스터", "smg": "연발 딱총", "sniper": "레이저 포인터 라이플", "gl": "탱탱볼 새총",
 	"lmg": "고무줄 개틀링건", "rocket": "병로켓 발사기", "flame": "스프레이 화염방사기", "ruler": "30cm 자"}
-const LENGTH := {"pistol": 0.3, "shotgun": 0.56, "rifle": 0.62, "smg": 0.38, "sniper": 0.72, "gl": 0.32, "lmg": 0.74, "rocket": 0.78, "flame": 0.46, "ruler": 0.5}
+const LENGTH := {"pistol": 0.3, "shotgun": 0.56, "rifle": 0.62, "smg": 0.38, "sniper": 0.72, "gl": 0.32, "lmg": 0.74, "rocket": 0.43, "flame": 0.46, "ruler": 0.5}
 const ORDER := ["pistol", "shotgun", "rifle", "smg", "sniper", "gl", "lmg", "rocket", "flame"]
 ## where a toy is held at the hip, if not where the others are: the slingshot a little up and in, so its drawn pouch and
 ## your hand on it are not under the toy's name at the bottom right
@@ -69,10 +69,7 @@ static func parts(id: String) -> Array:
 			["c", 0.008, 0.46, 0.036, 0.04, -0.5, "e9c46a", "z"], ["c", 0.008, 0.46, -0.036, 0.04, -0.5, "e9c46a", "z"], ["c", 0.008, 0.46, 0.018, 0.071, -0.5, "e9c46a", "z"], ["c", 0.008, 0.46, -0.018, 0.071, -0.5, "e9c46a", "z"],
 			["c", 0.008, 0.46, 0.018, 0.009, -0.5, "e9c46a", "z"], ["c", 0.008, 0.46, -0.018, 0.009, -0.5, "e9c46a", "z"], ["b", 0.004, 0.004, 0.44, 0.03, 0.082, -0.5, "f4d35e"], ["b", 0.004, 0.004, 0.44, -0.03, 0.082, -0.5, "f4d35e"],
 			["c", 0.008, 0.09, 0.075, 0.04, -0.26, "8d99ae", "x", -1, 0.3, 0.8], ["c", 0.014, 0.05, 0.12, 0.02, -0.26, "e63946", "y"], ["b", 0.05, 0.06, 0.16, 0, -0.02, 0.1, "c98b5a"]]
-		"rocket": return [   # a cardboard tube with a bottle rocket in it: the stick out of the back, the red nose at the front
-			["c", 0.06, 0.66, 0, 0.02, -0.33, "c9a66b", "z"], ["c", 0.062, 0.04, 0, 0.02, -0.1, "8d99ae", "z"], ["c", 0.062, 0.04, 0, 0.02, -0.56, "8d99ae", "z"],
-			["c", 0.006, 0.5, 0.02, 0.02, 0.2, "e9c46a", "z", "@rocket"], ["c", 0.034, 0.12, 0, 0.02, -0.71, "e63946", "z", "@rocket"], ["c", 0.034, 0.07, 0, 0.02, -0.8, "f4d35e", "z", 0.002, "@rocket"],
-			["c", 0.004, 0.1, 0.035, 0.07, -0.66, "3d7dca", "y", "@rocket"], ["b", 0.022, 0.055, 0.014, 0.075, 0.08, -0.66, "e63946", "@lighter"], ["s", 0.014, 0.075, 0.125, -0.66, "ffd166", "@lighter"], ["b", 0.04, 0.13, 0.05, 0, -0.1, -0.12, "8d5a34"], ["b", 0.04, 0.1, 0.05, 0, -0.09, -0.38, "8d5a34"]]
+		"rocket": return _bottle()   # the bottle-rocket launcher (its model in your hands is BottleArt's; this is its shelf picture)
 		"flame": return [   # a spray can with a lighter taped under its nozzle
 			["c", 0.05, 0.3, 0, 0.03, -0.2, "2a9d8f", "z", -1, 0.3, 0.6], ["c", 0.052, 0.1, 0, 0.03, -0.2, "f4d35e", "z"], ["c", 0.036, 0.05, 0, 0.03, -0.375, "f2f2f2", "z"], ["c", 0.012, 0.03, 0, 0.05, -0.41, "e63946", "z"],
 			["b", 0.03, 0.022, 0.08, 0, -0.035, -0.4, "e63946"], ["b", 0.03, 0.022, 0.025, 0, -0.035, -0.452, "c9ced6", 0.3, 0.85], ["b", 0.105, 0.012, 0.03, 0, -0.01, -0.33, "8d99ae"],
@@ -82,6 +79,65 @@ static func parts(id: String) -> Array:
 			["b", 0.012, 0.005, 0.002, -0.01, 0.001, -0.2, "2b2d42"], ["b", 0.012, 0.005, 0.002, -0.01, 0.001, -0.25, "2b2d42"], ["b", 0.018, 0.005, 0.002, -0.008, 0.001, -0.3, "2b2d42"], ["b", 0.012, 0.005, 0.002, -0.01, 0.001, -0.35, "2b2d42"],
 			["b", 0.012, 0.005, 0.002, -0.01, 0.001, -0.4, "2b2d42"], ["b", 0.018, 0.005, 0.002, -0.008, 0.001, -0.45, "2b2d42"]]
 	return []
+
+## the bottle-rocket launcher's shelf picture, from the side as the picture it came from (BottleArt's measures): the copper
+## stock and the black rod under it first, the muzzle and its coupling, the copper pipe under the bottle, the rocket in it
+## (seen through it), the clear bottle, its straps, the copper pipe along its side bending down at its front, the gauge on
+## its stem, the foregrip, the receiver with the hammer, the flint wheel and the toothed ring, the striker, the trigger
+## guard and the trigger, the grip
+static func _bottle() -> Array:
+	var by := BottleArt.BORE_Y; var cu := "b8653c"; var iron := "2b2d30"; var brass := "c9a046"
+	var p: Array = []
+	for i in BottleArt.STOCK_ROD.size() - 1:
+		var a: Array = BottleArt.STOCK_ROD[i]; var b: Array = BottleArt.STOCK_ROD[i + 1]; p.append_array(_stair(float(a[0]), float(a[1]), float(b[0]), float(b[1]), 2, "16171a"))
+	for i in BottleArt.STOCK.size() - 1:
+		var a: Array = BottleArt.STOCK[i]; var b: Array = BottleArt.STOCK[i + 1]; p.append_array(_stair(float(a[0]), float(a[1]), float(b[0]), float(b[1]), 2, cu))
+	p.append_array([["c", 0.004, 0.106, 0, -0.040, 0.2485, cu, "y"], ["s", 0.0058, 0, 0.0125, 0.2485, cu], ["s", 0.0058, 0, -0.093, 0.2485, cu]])
+	p.append_array([["c", 0.0175, 0.040, 0, by, -0.400, "8a8d90", "z"], ["c", 0.0145, 0.004, 0, by, -0.4185, "0c0c0d", "z"], ["c", 0.019, 0.019, 0, by, -0.371, cu, "z"],
+		["c", 0.005, 0.188, 0, 0.004, -0.258, cu, "z"], ["s", 0.0075, 0, 0.004, -0.350, cu]])
+	var tail: float = BottleArt.ROCKET_AT.z
+	p.append_array([["c", 0.0135, 0.115, 0, by, tail - 0.0575, "c4161c", "z"], ["c", 0.0137, 0.022, 0, by, tail - 0.100, "f4c430", "z"], ["c", 0.0112, 0.024, 0, by, tail - 0.127, "b01218", "z"],
+		["s", 0.0068, 0, by, tail - 0.143, "b01218"]])
+	p.append_array(_stair(tail, by, tail + 0.058, by + 0.035, 4, "d9cfb8"))
+	var glass := "d7f0ff"; var m: float = BottleArt.MOUTH.z
+	p.append_array([["c", 0.033, 0.165, 0, by, m - 0.0825, glass, "z", -1, 0.1, 0.0, 0.42], ["c", 0.0262, 0.026, 0, by, m - 0.178, glass, "z", -1, 0.1, 0.0, 0.42],
+		["c", 0.0165, 0.022, 0, by, m - 0.2085, glass, "z", -1, 0.1, 0.0, 0.42], ["c", 0.0305, 0.003, 0, by, m - 0.0015, "eef8ff", "z", -1, 0.1, 0.0, 0.6]])
+	for q: Vector2 in [Vector2(-0.302, 0.016), Vector2(-0.2025, 0.015)]: p.push_back(["b", 0.074, 0.074, q.y, 0, by, q.x, iron])
+	p.append_array([["b", 0.012, 0.012, 0.016, 0, 0.0045, -0.302, iron], ["b", 0.012, 0.010, 0.015, 0, 0.0055, -0.2025, iron], ["b", 0.006, 0.013, 0.016, 0, 0.0815, -0.302, iron],
+		["c", 0.0036, 0.004, 0, by, -0.2025, "44474b", "x"]])
+	p.append_array([["c", 0.0045, 0.122, 0, by, -0.275, cu, "z"], ["s", 0.0052, 0, 0.037, -0.347, cu], ["c", 0.0045, 0.03, 0, 0.020, -0.3585, cu, "y"], ["s", 0.0052, 0, 0.007, -0.353, cu]])
+	var ga: Vector3 = BottleArt.GAUGE_AT
+	p.append_array([["c", 0.0072, 0.003, 0, 0.0735, ga.z, brass, "y"], ["c", 0.004, 0.017, 0, 0.0765, ga.z, brass, "y"], ["b", 0.012, 0.0075, 0.0118, 0, 0.080, ga.z, brass],
+		["c", 0.0226, 0.01, 0, ga.y, ga.z, "1e1f21", "x"], ["c", 0.0205, 0.01, 0, ga.y, ga.z, brass, "x"], ["c", 0.0185, 0.01, 0, ga.y, ga.z, "e8e4d8", "x"],
+		["b", 0.002, 0.016, 0.0016, 0, ga.y + 0.006, ga.z + 0.003, "0c0c0d"], ["s", 0.0018, 0, ga.y, ga.z, brass]])
+	p.append_array(_rows(BottleArt._px(BottleArt.FOREGRIP), 10, "6b3a22")); p.append_array(_rows(BottleArt._px(BottleArt.FOREGRIP_PANEL), 7, "5e3320"))
+	p.push_back(["b", 0.030, 0.006, 0.048, 0, -0.0025, -0.2858, iron])
+	p.append_array(_rows(BottleArt.RECEIVER, 5, iron)); p.push_back(["b", 0.030, 0.0325, 0.0175, 0, 0.005, -0.15775, iron])
+	p.append_array([["b", 0.040, 0.043, 0.0055, 0, by, BottleArt.RING_AT.z, brass], ["c", 0.0122, 0.004, 0, BottleArt.GEAR_AT.y, BottleArt.GEAR_AT.z, brass, "x"], ["c", 0.0032, 0.004, 0, BottleArt.GEAR_AT.y, BottleArt.GEAR_AT.z, "44474b", "x"],
+		["b", 0.008, 0.022, 0.017, 0, 0.037, -0.0965, "44474b"], ["b", 0.006, 0.008, 0.012, 0, 0.0515, -0.096, "44474b"]])
+	var hm: Vector3 = BottleArt.HAMMER_AT
+	p.append_array([["b", 0.006, 0.030, 0.010, 0, hm.y + 0.012, hm.z, "3a3d42"], ["b", 0.006, 0.006, 0.010, 0, hm.y + 0.028, hm.z + 0.004, "3a3d42"], ["c", 0.0022, 0.004, 0, hm.y, hm.z + 0.0045, "44474b", "x"]])
+	var gd: Array = BottleArt._px(BottleArt.GUARD)
+	for i in gd.size() - 1:
+		var a: Array = gd[i]; var b: Array = gd[i + 1]; p.append_array(_stair(float(a[0]), float(a[1]), float(b[0]), float(b[1]), 2, iron))
+	p.append_array([["b", 0.004, 0.026, 0.004, 0, -0.0245, -0.0405, brass], ["b", 0.004, 0.006, 0.006, 0, -0.037, -0.046, brass]])
+	p.append_array(_rows(BottleArt.GRIP, 12, "6b3a22")); p.append_array(_rows(BottleArt._px(BottleArt.GRIP_PANEL), 8, "5e3320"))
+	return p
+
+## an outline seen from the side (its points [z, y]) as n boxes across it one above another, each as wide as the outline at
+## its middle (a shelf picture has no slanted parts)
+static func _rows(zy: Array, n: int, col: String) -> Array:
+	var lo := INF; var hi := -INF; var out: Array = []
+	for q: Array in zy: lo = minf(lo, float(q[1])); hi = maxf(hi, float(q[1]))
+	var h := (hi - lo) / n
+	for i in n:
+		var y := lo + (i + 0.5) * h; var z0 := INF; var z1 := -INF
+		for j in zy.size():
+			var a: Array = zy[j]; var b: Array = zy[(j + 1) % zy.size()]; var ya := float(a[1]); var yb := float(b[1])
+			if (ya <= y and yb > y) or (yb <= y and ya > y):
+				var z := lerpf(float(a[0]), float(b[0]), (y - ya) / (yb - ya)); z0 = minf(z0, z); z1 = maxf(z1, z)
+		if z1 > z0: out.push_back(["b", 0.03, h + 0.0004, z1 - z0, 0, y, (z0 + z1) / 2.0, col])
+	return out
 
 ## a straight band from (z0, y0) to (z1, y1) seen from the side, as short boxes stepping along it (a shelf picture has no slanted parts)
 static func _stair(z0: float, y0: float, z1: float, y1: float, n: int, col: String) -> Array:
@@ -93,6 +149,7 @@ static func _stair(z0: float, y0: float, z1: float, y1: float, n: int, col: Stri
 
 static func build(id: String) -> Node3D:
 	if id == "gl": return SlingArt.build()   # (the bouncy-ball slingshot is modelled in full, 1.42.0)
+	if id == "rocket": return BottleArt.build()   # (and the bottle-rocket launcher, 1.45.0)
 	var g := Node3D.new()
 	for p0: Array in parts(id):
 		var p := p0.duplicate(); var tag := ""
@@ -125,7 +182,7 @@ const RELOAD_SND := {
 	"shotgun": [[0.02, "toy_cork"], [0.16, "toy_glug"], [0.6, "toy_click"], [0.7, "toy_pump"], [0.8, "toy_pump"], [0.9, "toy_pump"]],
 	"sniper": [[0.04, "toy_stretch"], [0.72, "toy_tack"]],
 	"smg": [[0.04, "toy_cyl_open"], [0.28, "toy_ring_off"], [0.6, "toy_ring_on"], [0.86, "toy_cyl_shut"]],
-	"rocket": [[0.08, "toy_tube"], [0.62, "toy_fuse"]],
+	"rocket": [[0.30, "toy_rocket_in"], [0.74, "toy_hammer"]],   # (BottleArt.RL: the next rocket pushed into the bottle; the hammer cocked, BottleArt.COCK)
 	"pistol": [[0.1, "toy_click"], [0.7, "toy_mag_in"]], "gl": [[0.17, "toy_mag_out"], [0.57, "toy_mag_in"], [0.65, "toy_ball_pop", "empty"], [0.71, "toy_draw"]], "lmg": [[0.05, "toy_click"], [0.4, "toy_stretch"], [0.9, "toy_click"]], "flame": [[0.1, "toy_click"], [0.7, "toy_cork"]],
 }
 ## the sounds of a toy made ready again after its shot (while it has more), by the seconds since the shot: the slingshot's
@@ -136,11 +193,13 @@ const SHOT_SND := {"gl": [[0.30, "toy_ball_pop", "reloading too"], [0.52, "toy_d
 static func _part(g: Node3D, name: String) -> Node3D:
 	return g.get_node_or_null(name)
 
-## how the toy looks right now: f is how far a reload has got (-1: not reloading), mag the rounds in it of max, since the seconds since the last shot
-static func pose(g: Node3D, id: String, f: float, mag: float, max_mag: float, since: float) -> void:
+## how the toy looks right now: f is how far a reload has got (-1: not reloading), mag the rounds in it of max, since the seconds since the last shot.
+## The toys modelled in full say what they show (SlingArt.pose, BottleArt.pose); the others nothing
+static func pose(g: Node3D, id: String, f: float, mag: float, max_mag: float, since: float) -> Dictionary:
 	var sm := func(a: float, b: float) -> float: return clampf((f - a) / (b - a), 0.0, 1.0)   # 0 before a, 1 after b
 	match id:
-		"gl": SlingArt.pose(g, f, mag, max_mag, since)   # the slingshot: its pouch, your left hand, the bands, the tube of balls
+		"gl": return SlingArt.pose(g, f, mag, max_mag, since)   # the slingshot: its pouch, your left hand, the bands, the tube of balls
+		"rocket": return BottleArt.pose(g, f, mag, max_mag, since)   # the bottle launcher: the hammer, the flint wheel, the fuse, the rocket, your left hand
 		"rifle":   # the empty magazine is knocked out sideways, a full one pushed up from below, then the slide is racked
 			var mag_n := _part(g, "mag"); var slide := _part(g, "slide")
 			if f < 0.0: mag_n.position = Vector3.ZERO; mag_n.rotation = Vector3.ZERO; mag_n.visible = true; slide.position.z = 0.05 * maxf(0.0, 1.0 - since / 0.08)
@@ -173,8 +232,4 @@ static func pose(g: Node3D, id: String, f: float, mag: float, max_mag: float, si
 				var fl: float = sm.call(0.26, 0.4); var on: float = sm.call(0.55, 0.7); ring.visible = fl < 1.0 or f >= 0.55
 				if f < 0.55: ring.position = cyl.position + Vector3(0.2 * fl, 0.18 * fl - 0.3 * fl * fl, 0.1 * fl)
 				else: ring.position = cyl.position + Vector3(0.12 * (1.0 - on), 0, 0.1 * (1.0 - on))
-		"rocket":   # a new rocket is slid into the tube, and a lighter is held to its fuse
-			var rk := _part(g, "rocket"); var lighter := _part(g, "lighter")
-			if f < 0.0: rk.visible = mag > 0.0; rk.position = Vector3.ZERO; lighter.visible = false
-			else: rk.visible = f > 0.06; rk.position.z = -0.5 * (1.0 - sm.call(0.06, 0.5)); lighter.visible = f > 0.58; lighter.position = Vector3(0.06, 0.04, 0) * (1.0 - sm.call(0.58, 0.7))
-
+	return {}

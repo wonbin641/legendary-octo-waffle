@@ -2084,7 +2084,7 @@ func _ready() -> void:
 	for id in Toys.SHOT_SND:
 		for st9 in Toys.SHOT_SND[id]:
 			if not ResourceLoader.exists("res://sounds/%s.wav" % st9[1]): missing_snd.push_back(st9[1])
-	for nm in ["toy_hit_rifle", "toy_hit_shotgun", "toy_hit_sniper", "toy_boom", "toy_ruler", "toy_pump", "toy_stretch", "toy_boing"]:
+	for nm in ["toy_hit_rifle", "toy_hit_shotgun", "toy_hit_sniper", "toy_boom", "toy_ruler", "toy_pump", "toy_stretch", "toy_boing", "toy_peony", "toy_flint"]:
 		if not ResourceLoader.exists("res://sounds/%s.wav" % nm): missing_snd.push_back(nm)
 	check("every toy sound exists", missing_snd.is_empty(), missing_snd)
 	# the spray-can flamethrower: a wide cone every way round, 15 m, six jets of 2.5 a shot, and what it hits burns on
@@ -2117,7 +2117,7 @@ func _ready() -> void:
 		g.reset(Toys.ORDER.duplicate()); g.cur = id; g.cooldown = 0.0; Snd.played.clear(); pl.pitch = -0.25; pl.update(0.0, cam, 0.0)
 		g.trigger = true; g.trigger_edge = true; simt.call(0.1); g.trigger = false; simt.call(2.5); pr.update(3.0)
 		var shot_ok: bool = Snd.played.has("toy_shot_" + id) and not Snd.played.has("shot_" + str(Weapons.LIST[id].sound))
-		var land_ok: bool = Snd.played.has("toy_boom") if id == "rocket" else (Snd.played.has("toy_hit_" + id))
+		var land_ok: bool = Snd.played.has("toy_peony") if id == "rocket" else (Snd.played.has("toy_hit_" + id))
 		g.reload_t = 0.0; g.wstate[id].mag = 0; Snd.played.clear(); g.start_reload(); var W9: Dictionary = Custom.weapon(id)
 		var model := Toys.build(id); var seen := {}
 		for i in roundi(W9.reload * 30) + 2:
@@ -2139,12 +2139,13 @@ func _ready() -> void:
 					if f9 > 0.42 and f9 < 0.5 and not model.get_node("ring").visible: seen.gone = true
 				"rocket":
 					if f9 > 0.3 and model.get_node("rocket").visible: seen.inn = true
-					if f9 > 0.7 and model.get_node("lighter").visible: seen.lit = true
+					if f9 > 0.15 and f9 < 0.5 and (model.get_node("lhand/pinch") as Node3D).visible and not (model.get_node("lhand/grip") as Node3D).visible: seen.pinch = true
+					if f9 > 0.9 and is_zero_approx((model.get_node("hammer") as Node3D).rotation.x) and (model.get_node("rocket") as Node3D).position.is_equal_approx(BottleArt.ROCKET_AT) and (model.get_node("lhand/grip") as Node3D).visible: seen.cocked = true
 			simt.call(1.0 / 30.0)
 		model.free()
 		var steps: Array = Toys.RELOAD_SND[id].map(func(st8): return st8[1]); var heard := Snd.played.filter(func(nm8): return steps.has(nm8))
 		var anim_ok: bool = {"rifle": seen.has("out") and seen.has("rack"), "shotgun": seen.has("bottle") and seen.has("pump") and float(seen.get("low", 1.0)) < 0.2 and float(seen.get("high", 0.0)) > 0.95,
-			"sniper": seen.has("drawn") and seen.has("tack"), "smg": seen.has("open") and seen.has("gone"), "rocket": seen.has("inn") and seen.has("lit")}[id]
+			"sniper": seen.has("drawn") and seen.has("tack"), "smg": seen.has("open") and seen.has("gone"), "rocket": seen.has("inn") and seen.has("pinch") and seen.has("cocked")}[id]
 		check("toy %s: its own shot and landing sounds, a reload in steps (%s), the parts move" % [id, ", ".join(steps)], shot_ok and land_ok and heard == steps and g.wstate[id].mag == int(W9.mag) and anim_ok,
 			"shot %s land %s heard %s anim %s %s" % [str(shot_ok), str(land_ok), str(heard), str(anim_ok), str(seen)])
 	g.reset(Toys.ORDER.duplicate()); g.cur = "shotgun"; var wm := Toys.build("shotgun"); Toys.pose(wm, "shotgun", -1.0, 3.0, 6.0, 9.0)
@@ -2285,6 +2286,76 @@ func _ready() -> void:
 	check("no ball pops up after the last one is shot; a shot of another gun is not the slingshot's (it stays drawn, silent), and a fresh start has no shot behind it",
 		sl_last.is_empty() and sl_other.is_empty() and g.shot_by == "pistol" and sl_reset == "", [sl_last, sl_other, g.shot_by, sl_reset])
 	pr.clear()
+	# ---- the bottle-rocket launcher (1.45.0): the moving picture's launcher, its shot (a fuse that burns down before the rocket goes), its rocket in flight with its fire and smoke, its peony ----
+	var bt_m := Toys.build("rocket"); var bt_miss := []
+	for nm in ["front", "rear", "glass", "gauge/case", "gauge/needle", "gauge/gauge_glass", "rhand", "rarm", "hammer", "trigger", "gear", "ring", "lever", "spring", "rocket/body", "rocket/fuse",
+			"lhand/grip", "lhand/pinch", "sparks", "flint_core", "flint_s0", "flint_s1", "flint_s2", "ember", "motor", "muzzle", "mouth", "cone"]:
+		if bt_m.get_node_or_null(nm) == null: bt_miss.push_back(nm)
+	var bt_rk: Node3D = bt_m.get_node("rocket"); var bt_hand: Node3D = bt_m.get_node("lhand")
+	check("the bottle-rocket launcher is the picture's: a clear bottle on an iron receiver (its neck into a galvanised muzzle), a gauge on top with its needle and glass, your right hand on the grip (its forearm apart), the hammer, trigger, flint wheel, toothed ring, lever and spring, a paper rocket loaded with its fuse, your left hand on the foregrip (and the one that pinches a rocket), the sparks and flashes of its shot; loaded and cocked as it comes",
+		bt_miss.is_empty() and bt_rk.visible and bt_rk.position.is_equal_approx(BottleArt.ROCKET_AT) and is_zero_approx((bt_m.get_node("hammer") as Node3D).rotation.x)
+		and (bt_hand.get_node("grip") as Node3D).visible and not (bt_hand.get_node("pinch") as Node3D).visible and not (bt_m.get_node("sparks") as Node3D).visible, bt_miss)
+	var bt_pic: Dictionary = ToyKit.gun_shape("rocket"); var bt_cols := {}
+	for bt_q: Array in bt_pic.parts: var bt_h: String = (bt_q[bt_q.size() - 1] as Color).to_html(false); bt_cols[bt_h] = int(bt_cols.get(bt_h, 0)) + 1
+	check("its shelf picture is the launcher too, from the side: the red paper rocket with its yellow flames, red nose and white fuse in the clear bottle, the galvanised muzzle, copper pipes and the copper stock, the brass gauge; wider than it is tall",
+		bt_cols.has("c4161c") and bt_cols.has("f4c430") and bt_cols.has("b01218") and bt_cols.has("d9cfb8") and bt_cols.has("d7f0ff") and bt_cols.has("8a8d90") and int(bt_cols.get("b8653c", 0)) >= 6 and bt_cols.has("c9a046")
+		and (bt_pic.box as Rect2).size.x > (bt_pic.box as Rect2).size.y, bt_cols)
+	var bt_at := func(s9: float) -> Dictionary: return BottleArt.pose(bt_m, -1.0, 0.0, 1.0, s9)
+	var bt_p0: Dictionary = bt_at.call(0.05); var bt_p1: Dictionary = bt_at.call(0.15); var bt_p2: Dictionary = bt_at.call(BottleArt.FUSE + BottleArt.SLIDE * 0.6)
+	var bt_p3: Dictionary = bt_at.call(BottleArt.LAUNCH + 0.02); var bt_p4: Dictionary = bt_at.call(3.0)
+	check("its shot as the picture fires it: the hammer falls and the trigger is pulled, the flint wheel spins throwing sparks; the fuse burns down (%.2f s) with the needle creeping up; the motor catches, the bottle lights up and the rocket slides forward in it, the needle jumping; out of the muzzle at %.3f s in a burst of flame that lights the room; then the bottle empty, the needle fallen back, the hammer still down" % [BottleArt.FUSE, BottleArt.LAUNCH],
+		is_equal_approx(bt_p0.hammer, BottleArt.HAMMER_DOWN) and bt_p0.trigger < -0.1 and bt_p0.spin > 0.1 and bt_p0.sparks > 0 and bt_p0.rocket and bt_p0.burn > 0.0 and bt_p0.burn < 0.3
+		and bt_p1.burn > 0.5 and bt_p1.burn < 1.0 and bt_p1.needle > 0.18 and bt_p1.needle < 0.42 and bt_p1.rocket and (bt_p1.rocket_at as Vector3).is_equal_approx(BottleArt.ROCKET_AT)
+		and bt_p2.rocket and (bt_p2.rocket_at as Vector3).z < BottleArt.ROCKET_AT.z - 0.02 and bt_p2.fire > 0.5 and bt_p2.needle > 0.42 and bt_p2.burn == 1.0
+		and not bt_p3.rocket and bt_p3.launch and bt_p3.light > 1.0 and bt_p3.sparks > 0
+		and not bt_p4.rocket and is_equal_approx(bt_p4.hammer, BottleArt.HAMMER_DOWN) and bt_p4.fire == 0.0 and bt_p4.sparks == 0 and bt_p4.light == 0.0 and absf(bt_p4.needle - 0.08) < 0.01,
+		[bt_p0, bt_p1, bt_p2, bt_p3, bt_p4])
+	bt_m.free()
+	pr.clear(); fxn.clear(); g.reset(Toys.ORDER.duplicate()); g.cur = "rocket"; g.cooldown = 0.0; g.wstate.rocket.mag = 1; pl.reset(0.0, 56.0, 0.0); pl.pitch = 0.1; pl.update(0.0, cam, 0.0); Snd.played.clear()
+	var bt_rockets := func() -> int: return pr.list.filter(func(q): return q.kind == "rocket").size()
+	g.trigger = true; g.trigger_edge = true; g.update(1.0 / 60.0); g.trigger = false
+	var bt_lit: float = g.fuse_t; var bt_heard: Array = Snd.played.filter(func(nm7): return ["toy_shot_rocket", "toy_flint"].has(nm7)); var bt_early: int = bt_rockets.call()
+	g.start_reload(); var bt_no_reload: bool = g.reload_t == 0.0; g.melee_start(); var bt_no_jab: bool = not g.melee_on
+	var bt_frames := 0
+	while bt_rockets.call() == 0 and bt_frames < 60: g.update(1.0 / 60.0); bt_frames += 1
+	var bt_r: Dictionary = pr.list[0] if not pr.list.is_empty() else {}; var bt_mi: MeshInstance3D = bt_r.get("m") as MeshInstance3D
+	var bt_fly_ok: bool = bt_mi != null and bt_mi.mesh == BottleArt.flying_mesh() and bt_mi.material_override == BottleArt.mat(false) and absf(bt_mi.scale.x - BottleArt.FLY_SCALE) < 1e-4 and bt_r.has("tail")
+	var bt_b0: Basis = bt_mi.basis.orthonormalized() if bt_mi != null else Basis(); var bt_pf0: int = fxn.puffs()
+	for i in 6: pr.update(1.0 / 60.0)
+	var bt_turned: float = (bt_mi.basis.orthonormalized().x - bt_b0.x).length() if is_instance_valid(bt_mi) and bt_mi.is_inside_tree() else 0.0
+	var bt_trail := [fxn.puffs() - bt_pf0, fxn._sparks.size(), fxn._tongues.size()]
+	check("its shot in your hands: the hammer falls and the flint wheel strikes at once (heard), and the rocket goes only when the fuse has burnt down, %.3f s after (not reloaded or put to a jab meanwhile); in flight it is the picture's rocket, drawn bigger, turning about its length, smoke left behind it, sparks off it and its tongue of fire" % BottleArt.LAUNCH,
+		bt_heard == ["toy_shot_rocket", "toy_flint"] and is_equal_approx(bt_lit, BottleArt.LAUNCH) and bt_early == 0 and bt_no_reload and bt_no_jab and absf(bt_frames / 60.0 - BottleArt.LAUNCH) <= 1.0 / 60.0 + 1e-4
+		and g.fuse_t == 0.0 and bt_fly_ok and bt_turned > 0.3 and int(bt_trail[0]) >= 6 and int(bt_trail[1]) >= 12 and int(bt_trail[2]) >= 1, [bt_heard, bt_lit, bt_early, bt_no_reload, bt_no_jab, bt_frames, bt_fly_ok, bt_turned, bt_trail])
+	pr.clear(); g.reset(Toys.ORDER.duplicate()); g.cur = "rocket"; g.cooldown = 0.0; g.wstate.rocket.mag = 1
+	g.trigger = true; g.trigger_edge = true; g.update(1.0 / 60.0); g.trigger = false; g.update(1.0 / 60.0)
+	var bt_held: int = bt_rockets.call(); g.switch_to("pistol"); var bt_away: int = bt_rockets.call()
+	check("its fuse alight, put away for another gun: the rocket goes at once (a lit fuse does not wait)", bt_held == 0 and bt_away == 1 and g.fuse_t == 0.0, [bt_held, bt_away, g.fuse_t])
+	pr.clear(); pr.stage = 1; pr.rocket(Vector3(0.0, 30.0, 56.0), Vector3.FORWARD, Custom.weapon("rocket"), null); var bt_out: Dictionary = pr.list[0]; fxn.clear(); pr.update(1.0 / 60.0)
+	var bt_plain: bool = not bt_out.has("tail") and (bt_out.m as MeshInstance3D).mesh != BottleArt.flying_mesh() and fxn.puffs() == 0 and fxn._sparks.is_empty()
+	pr.clear(); pr.stage = Store.ST_TOY
+	check("outside the toy room the guided rocket is as before (no bottle rocket, no peony smoke)", bt_plain)
+	# its burst: a peony as wide as its blast, glitter, smoke and a light, all gone in about three seconds; its trail drawn and cleared
+	fxn.clear(); var bt_pk0: int = fxn.peonies; var bt_l0: int = fxn._lights.size(); var bt_c := Vector3(0.0, 30.0, 56.0); fxn.peony(bt_c)
+	var bt_n: int = fxn.stars(); var bt_pf: int = fxn.puffs(); var bt_l: Array = fxn._lights[fxn._lights.size() - 1] if fxn._lights.size() > bt_l0 else []
+	for i in 21: fxn.update(1.0 / 60.0)
+	var bt_e: float = (bt_l[0] as OmniLight3D).light_energy if not bt_l.is_empty() and is_instance_valid(bt_l[0]) else -1.0
+	for i in 39: fxn.update(1.0 / 60.0)   # (1 s in all)
+	var bt_near := INF; var bt_far := 0.0
+	for bt_s: Array in fxn._stars: var bt_d: float = Fx._star_at(bt_s, float(bt_s[0])).distance_to(bt_c); bt_near = minf(bt_near, bt_d); bt_far = maxf(bt_far, bt_d)
+	var bt_mid := [fxn.stars(), fxn.glitter(), fxn._lights.size() - bt_l0, fxn._burst_mix.visible and fxn._burst_add.visible]
+	for i in 150: fxn.update(1.0 / 60.0)   # (3.5 s)
+	var bt_end := [fxn.stars(), fxn.glitter(), fxn.puffs(), fxn._burst_mix.visible or fxn._burst_add.visible]
+	var bt_splash: float = Custom.weapon("rocket").splash
+	check("where its rocket bursts in the toy room, a peony: a flash and a light (%.0f, out in %.1f s), %d stars flung out every way that slow to about the blast's reach (%.0f m) at a second, shedding glitter, smoke where it burst; all gone in 3.5 s" % [7.0, 0.7, Fx.PEONY_STARS, bt_splash],
+		fxn.peonies == bt_pk0 + 1 and bt_n == Fx.PEONY_STARS and bt_pf == 8 and bt_l.size() == 4 and absf(bt_e - 3.5) < 0.4 and int(bt_mid[0]) == Fx.PEONY_STARS and int(bt_mid[1]) > 40 and int(bt_mid[2]) == 0 and bt_mid[3]
+		and bt_near > bt_splash * 0.7 and bt_far < bt_splash * 1.4 and bt_end == [0, 0, 0, false], [bt_n, bt_pf, bt_l.size(), bt_e, bt_mid, bt_near, bt_far, bt_end])
+	fxn.rocket_trail(bt_c, bt_c + Vector3(0.0, 0.0, -1.0), Vector3.FORWARD); var bt_tr := [fxn.puffs(), fxn._tongues.size(), fxn._sparks.size()]
+	fxn.update(1.0 / 60.0); var bt_drawn: bool = fxn._burst_mix.visible and fxn._burst_add.visible and fxn._tongues.is_empty()
+	fxn.peony(bt_c); fxn.clear()
+	check("a rocket's trail over a metre: a puff of smoke every %.2f m, its tongue of fire (drawn the frame it is made), two sparks to a puff; and all of it, and a peony, gone when the effects are cleared" % Fx.TRAIL_STEP,
+		bt_tr == [ceili(1.0 / Fx.TRAIL_STEP), 1, 2 * ceili(1.0 / Fx.TRAIL_STEP)] and bt_drawn and fxn.stars() == 0 and fxn.glitter() == 0 and fxn.puffs() == 0 and fxn._sparks.is_empty() and fxn._tongues.is_empty()
+		and not fxn._burst_mix.visible and not fxn._burst_add.visible, [bt_tr, bt_drawn])
 	gm.begin(1); Snd.played.clear(); g.reset(["pistol", "rifle"]); g.cur = "rifle"; g.cooldown = 0.0; pl.reset(0, 6, 0); pl.pitch = 1.2; pl.update(0.0, cam, 0.0); g.trigger = true; simt.call(0.2); g.trigger = false
 	check("outside the toy room the guns sound as before", not g.toy and Snd.played.has("shot_rifle") and not Snd.played.has("toy_shot_rifle"))
 	Snd.keep_log = false

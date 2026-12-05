@@ -573,6 +573,24 @@ SOUNDS = {
     'toy_blaster': lambda: [T('square', 1900, 380, 0.13, 0.4), T('sine', 2600, 700, 0.1, 0.3), N(0.02, 'highpass', 5000, 3000, 0.8, 0.25)],
     # ...and a missile out of the pod on its back: the hatch's clack, then the rising whoosh of it going up
     'toy_pods': lambda: [N(0.03, 'bandpass', 1600, 900, 2, 0.6), T('square', 600, 380, 0.03, 0.15), N(0.55, 'bandpass', 700, 3400, 1.0, 0.55, 0.04), T('sine', 600, 1600, 0.5, 0.15, 0.06)],
+    # ---- stage 5's bottle-rocket launcher (1.45.0, BottleArt) ----
+    # the hammer falling on the striker and the flint wheel turned under it: the knock, the rasp of the flint, its sparks
+    # spitting (the fuse's fizz and the motor's rush are toy_shot_rocket's, played with it)
+    'toy_flint': lambda: [N(0.03, 'bandpass', 2600, 1500, 1.6, 0.9), T('sine', 320, 150, 0.05, 0.45), T('square', 1250, 1150, 0.02, 0.12, 0.002),
+                          N(0.13, 'bandpass', 2900, 1700, 1.1, 0.55, 0.012), N(0.09, 'bandpass', 4200, 2600, 0.9, 0.3, 0.03)]
+                         + [N(0.008 + 0.006 * (i % 3), 'highpass', 5200 + 700 * (i % 4), 3600, 1, 0.5 - 0.035 * i, 0.03 + 0.021 * i + 0.006 * (i % 2)) for i in range(11)],
+    # the next rocket pushed into the bottle: its paper sliding up the glass, its tail knocking home in the neck
+    'toy_rocket_in': lambda: [N(0.24, 'bandpass', 1300, 2600, 1.4, 0.35), N(0.2, 'highpass', 3800, 5200, 0.8, 0.12, 0.03)] + ping(2350, 0.22, 0.23, 0.6)
+                             + [N(0.02, 'bandpass', 900, 600, 1.5, 0.5, 0.23), T('sine', 260, 190, 0.05, 0.25, 0.23)],
+    # the hammer drawn back until it catches: a spring's short whine and two clicks, the sear's and the hammer's
+    'toy_hammer': lambda: [T('sine', 700, 1050, 0.07, 0.08), N(0.05, 'bandpass', 2200, 3000, 1.2, 0.2)] + clank(1700, 0.45, 0.06)
+                          + [N(0.012, 'highpass', 5600, 3800, 1, 0.45, 0.075), N(0.015, 'bandpass', 3100, 2400, 2, 0.35, 0.11)],
+    # the rocket bursting into a peony of stars: a deep thump and the crack of the burst, the stars hissing as they burn, and
+    # their crackle spreading and thinning out
+    'toy_peony': lambda: [N(0.05, 'highpass', 3000, 1800, 0.7, 1.1), N(0.4, 'lowpass', 2600, 110, 0.7, 1.7), T('sine', 115, 42, 0.55, 1.1), T('sine', 62, 38, 0.7, 0.5),
+                          N(0.8, 'lowpass', 900, 160, 0.6, 0.4, 0.09), N(1.7, 'highpass', 7200, 4200, 0.5, 0.22, 0.12), N(1.2, 'bandpass', 3400, 2100, 0.6, 0.16, 0.2)]
+                         + [N(0.006 + 0.007 * random.random(), 'highpass', 3600 + 3800 * random.random(), 2600, 1, (0.55 + 0.4 * random.random()) * (1.0 - i / 80.0) ** 1.6,
+                              0.22 + 1.75 * (i / 80.0) ** 1.4 + 0.02 * random.random()) for i in range(80)],
 }
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]
