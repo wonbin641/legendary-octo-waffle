@@ -2323,7 +2323,7 @@ func _ready() -> void:
 	var bt_b0: Basis = bt_mi.basis.orthonormalized() if bt_mi != null else Basis(); var bt_pf0: int = fxn.puffs()
 	for i in 6: pr.update(1.0 / 60.0)
 	var bt_turned: float = (bt_mi.basis.orthonormalized().x - bt_b0.x).length() if is_instance_valid(bt_mi) and bt_mi.is_inside_tree() else 0.0
-	var bt_trail := [fxn.puffs() - bt_pf0, fxn._sparks.size(), fxn._tongues.size()]
+	var bt_trail := [fxn.puffs() - bt_pf0, fxn.trail_sparks(), fxn._tongues.size()]
 	check("its shot in your hands: the hammer falls and the flint wheel strikes at once (heard), and the rocket goes only when the fuse has burnt down, %.3f s after (not reloaded or put to a jab meanwhile); in flight it is the picture's rocket, drawn bigger, turning about its length, smoke left behind it, sparks off it and its tongue of fire" % BottleArt.LAUNCH,
 		bt_heard == ["toy_shot_rocket", "toy_flint"] and is_equal_approx(bt_lit, BottleArt.LAUNCH) and bt_early == 0 and bt_no_reload and bt_no_jab and absf(bt_frames / 60.0 - BottleArt.LAUNCH) <= 1.0 / 60.0 + 1e-4
 		and g.fuse_t == 0.0 and bt_fly_ok and bt_turned > 0.3 and int(bt_trail[0]) >= 6 and int(bt_trail[1]) >= 12 and int(bt_trail[2]) >= 1, [bt_heard, bt_lit, bt_early, bt_no_reload, bt_no_jab, bt_frames, bt_fly_ok, bt_turned, bt_trail])
@@ -2332,7 +2332,7 @@ func _ready() -> void:
 	var bt_held: int = bt_rockets.call(); g.switch_to("pistol"); var bt_away: int = bt_rockets.call()
 	check("its fuse alight, put away for another gun: the rocket goes at once (a lit fuse does not wait)", bt_held == 0 and bt_away == 1 and g.fuse_t == 0.0, [bt_held, bt_away, g.fuse_t])
 	pr.clear(); pr.stage = 1; pr.rocket(Vector3(0.0, 30.0, 56.0), Vector3.FORWARD, Custom.weapon("rocket"), null); var bt_out: Dictionary = pr.list[0]; fxn.clear(); pr.update(1.0 / 60.0)
-	var bt_plain: bool = not bt_out.has("tail") and (bt_out.m as MeshInstance3D).mesh != BottleArt.flying_mesh() and fxn.puffs() == 0 and fxn._sparks.is_empty()
+	var bt_plain: bool = not bt_out.has("tail") and (bt_out.m as MeshInstance3D).mesh != BottleArt.flying_mesh() and fxn.puffs() == 0 and fxn.trail_sparks() == 0
 	pr.clear(); pr.stage = Store.ST_TOY
 	check("outside the toy room the guided rocket is as before (no bottle rocket, no peony smoke)", bt_plain)
 	# its burst: a peony as wide as its blast, glitter, smoke and a light, all gone in about three seconds; its trail drawn and cleared
@@ -2342,20 +2342,35 @@ func _ready() -> void:
 	var bt_e: float = (bt_l[0] as OmniLight3D).light_energy if not bt_l.is_empty() and is_instance_valid(bt_l[0]) else -1.0
 	for i in 39: fxn.update(1.0 / 60.0)   # (1 s in all)
 	var bt_near := INF; var bt_far := 0.0
-	for bt_s: Array in fxn._stars: var bt_d: float = Fx._star_at(bt_s, float(bt_s[0])).distance_to(bt_c); bt_near = minf(bt_near, bt_d); bt_far = maxf(bt_far, bt_d)
-	var bt_mid := [fxn.stars(), fxn.glitter(), fxn._lights.size() - bt_l0, fxn._burst_mix.visible and fxn._burst_add.visible]
+	for bt_s: Array in fxn.live_stars(): var bt_d: float = Fx._star_at(bt_s, float(bt_s[0])).distance_to(bt_c); bt_near = minf(bt_near, bt_d); bt_far = maxf(bt_far, bt_d)
+	var bt_mid := [fxn.stars(), fxn.glitter(), fxn._lights.size() - bt_l0, fxn.burst_shown() == [true, true]]
 	for i in 150: fxn.update(1.0 / 60.0)   # (3.5 s)
-	var bt_end := [fxn.stars(), fxn.glitter(), fxn.puffs(), fxn._burst_mix.visible or fxn._burst_add.visible]
+	var bt_end := [fxn.stars(), fxn.glitter(), fxn.puffs(), fxn.burst_shown() != [false, false]]
 	var bt_splash: float = Custom.weapon("rocket").splash
 	check("where its rocket bursts in the toy room, a peony: a flash and a light (%.0f, out in %.1f s), %d stars flung out every way that slow to about the blast's reach (%.0f m) at a second, shedding glitter, smoke where it burst; all gone in 3.5 s" % [7.0, 0.7, Fx.PEONY_STARS, bt_splash],
 		fxn.peonies == bt_pk0 + 1 and bt_n == Fx.PEONY_STARS and bt_pf == 8 and bt_l.size() == 4 and absf(bt_e - 3.5) < 0.4 and int(bt_mid[0]) == Fx.PEONY_STARS and int(bt_mid[1]) > 40 and int(bt_mid[2]) == 0 and bt_mid[3]
 		and bt_near > bt_splash * 0.7 and bt_far < bt_splash * 1.4 and bt_end == [0, 0, 0, false], [bt_n, bt_pf, bt_l.size(), bt_e, bt_mid, bt_near, bt_far, bt_end])
-	fxn.rocket_trail(bt_c, bt_c + Vector3(0.0, 0.0, -1.0), Vector3.FORWARD); var bt_tr := [fxn.puffs(), fxn._tongues.size(), fxn._sparks.size()]
+	fxn.rocket_trail(bt_c, bt_c + Vector3(0.0, 0.0, -1.0), Vector3.FORWARD); var bt_tr := [fxn.puffs(), fxn._tongues.size(), fxn.trail_sparks()]
 	fxn.update(1.0 / 60.0); var bt_drawn: bool = fxn._burst_mix.visible and fxn._burst_add.visible and fxn._tongues.is_empty()
 	fxn.peony(bt_c); fxn.clear()
 	check("a rocket's trail over a metre: a puff of smoke every %.2f m, its tongue of fire (drawn the frame it is made), two sparks to a puff; and all of it, and a peony, gone when the effects are cleared" % Fx.TRAIL_STEP,
-		bt_tr == [ceili(1.0 / Fx.TRAIL_STEP), 1, 2 * ceili(1.0 / Fx.TRAIL_STEP)] and bt_drawn and fxn.stars() == 0 and fxn.glitter() == 0 and fxn.puffs() == 0 and fxn._sparks.is_empty() and fxn._tongues.is_empty()
-		and not fxn._burst_mix.visible and not fxn._burst_add.visible, [bt_tr, bt_drawn])
+		bt_tr == [ceili(1.0 / Fx.TRAIL_STEP), 1, 2 * ceili(1.0 / Fx.TRAIL_STEP)] and bt_drawn and fxn.stars() == 0 and fxn.glitter() == 0 and fxn.puffs() == 0 and fxn.trail_sparks() == 0 and fxn._tongues.is_empty()
+		and not fxn._burst_mix.visible and not fxn._burst_add.visible and fxn.burst_shown() == [false, false], [bt_tr, bt_drawn])
+	# drawn by the screen (FxLayer): written down once as they are let go, moved by the screen, nothing made for them each frame
+	fxn.peony(bt_c); var bt_s0: Array = fxn._stars[0]; var bt_rw := []
+	for x in 4: bt_rw.push_back(fxn._star_l.img.get_pixel(x, 0))
+	var bt_rows: bool = (Vector3(bt_rw[0].r, bt_rw[0].g, bt_rw[0].b).is_equal_approx(bt_c) and is_equal_approx(bt_rw[0].a, float(bt_s0[0])) and Vector3(bt_rw[1].r, bt_rw[1].g, bt_rw[1].b).is_equal_approx(bt_s0[3])
+		and is_equal_approx(bt_rw[1].a, float(bt_s0[1])) and Color(bt_rw[2].r, bt_rw[2].g, bt_rw[2].b).is_equal_approx(bt_s0[4]) and is_equal_approx(bt_rw[2].a, float(bt_s0[5])) and is_zero_approx(bt_rw[3].g))
+	for i in 30: fxn.update(1.0 / 60.0)
+	var bt_quads := [(fxn._star_l.nodes[0][0].mesh as ArrayMesh).surface_get_array_len(0), (fxn._star_l.nodes[0][1].mesh as ArrayMesh).surface_get_array_len(0), (fxn._puff_l.nodes[0][0].mesh as ArrayMesh).surface_get_array_len(0)]
+	var bt_codes := true
+	for bt_k in ["puff", "spark", "star"]:
+		for bt_add in [false, true]: bt_codes = bt_codes and not FxLayer._shader(bt_k, bt_add).code.contains("$")
+	check("drawn by the screen: a peony's stars (where it burst and when, how fast, how long, its colour and glitter), its smoke and the rockets' sparks are written down once, as they are let go, and the screen moves them; a frame on the game makes nothing for them. A block a peony: each star its streak, its head, %d specks of glitter and 4 last ones (and its white-hot middle); the smoke %d puffs at most (the oldest gives way)" % [Fx.GLITTER_N, Fx.PUFFS_MAX],
+		bt_rows and fxn._bn == [0, 0] and not fxn._star_l.dirty and fxn._star_l.shown() == [true, true] and fxn._puff_l.shown() == [true, false]
+		and bt_quads == [Fx.PEONY_STARS * (2 + Fx.GLITTER_N + 4) * 4, Fx.PEONY_STARS * 4, Fx.PUFF_BLOCK * 4] and fxn._puff_l.cap == Fx.PUFFS_MAX and bt_codes
+		and ceili((Fx.STAR_LIFE.y - 0.1) / Fx.GLITTER_DT) <= Fx.GLITTER_N, [bt_rows, fxn._bn, fxn._star_l.shown(), fxn._puff_l.shown(), bt_quads, bt_codes])
+	fxn.clear()
 	gm.begin(1); Snd.played.clear(); g.reset(["pistol", "rifle"]); g.cur = "rifle"; g.cooldown = 0.0; pl.reset(0, 6, 0); pl.pitch = 1.2; pl.update(0.0, cam, 0.0); g.trigger = true; simt.call(0.2); g.trigger = false
 	check("outside the toy room the guns sound as before", not g.toy and Snd.played.has("shot_rifle") and not Snd.played.has("toy_shot_rifle"))
 	Snd.keep_log = false
