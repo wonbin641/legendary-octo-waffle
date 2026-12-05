@@ -27,6 +27,10 @@ uniform float far = 18.0;         // past this the patterns fade out
 uniform float glow[8];            // each glow group's brightness...
 uniform vec3 glow_col[8];         // ...and colour (linear)
 uniform float fill = 0.0;         // group 7: how far along its length the fill has come (0..1)
+uniform vec3 skin_mul = vec3(1.0);    // what is on it (a toy's skin: ToyBot.skin_mat): wet darker...
+uniform vec4 skin_goo = vec4(0.0);    // ...sticky with syrup (its colour, how much)...
+uniform float skin_char = 0.0;        // ...scorched black...
+uniform float skin_rough = -1.0;      // ...and how glossy or dull that leaves it (below 0: as it is)
 varying vec3 opos; varying vec3 onrm;
 %s
 const vec3 S_TOP = vec3(0.86, 0.84, 0.8); const vec3 S_MID = vec3(0.34, 0.31, 0.28); const vec3 S_BOT = vec3(0.06, 0.055, 0.05);
@@ -85,6 +89,8 @@ void fragment() {
 			base *= 1.0 + (nz.b - 0.5) * 0.4 * near_k;
 		}
 	}
+	base = mix(base * skin_mul, skin_goo.rgb, skin_goo.a); base = mix(base, vec3(0.0025, 0.0022, 0.0022), skin_char);
+	if (skin_rough >= 0.0) { rough = skin_rough; metal *= 1.0 - skin_char; }
 	vec3 n; vec3 v;
 	if (view_env > 0.5) { n = NORMAL; v = VIEW; }
 	else { n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); v = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz); }
