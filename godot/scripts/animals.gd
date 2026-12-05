@@ -41,7 +41,8 @@ const SEAT := {"zebra": {"tier": 1, "y": 1.62, "z": -0.35, "walk": 6.0, "run": 1
 	"giraffe": {"tier": 2, "y": 4.35, "z": 0.8, "walk": 5.0, "run": 10.0, "turn": 4.5, "name": "기린"},
 	"elephant": {"tier": 3, "y": 3.45, "z": 1.05, "walk": 4.5, "run": 8.2, "turn": 3.0, "name": "코끼리"}}
 const BEAST_DMG := 0.5   # the animals hit half as hard as they used to; the giant gorilla and its minions are left as they were
-const BEAST_HP := 2.0 / 3.0   # and since 1.43.3 they have two thirds of the health they had (the owner's rule); the lowland gorillas are left as they were
+const BEAST_HP := 2.0 / 3.0   # and since 1.43.3 they have two thirds of the health they had (the owner's rule); the lowland gorillas are left as they were,
+                              # and since 1.45.0 the zebras too (150: the first mount, the owner's rule; the giraffes and elephants stay at two thirds)
 const BLEED_DPS := 5.0
 const KONG := {"boss": {"run": 7.6, "charge": 24.0, "chargeT": 1.15, "windup": 0.32, "recover": 0.12, "punch": 500.0, "chargeDmg": 300.0, "stun": 3.0, "swing": 0.62, "chargeCd": [2.2, 3.6], "reach": 1.9},
 	"minion": {"run": 6.0, "charge": 12.0, "chargeT": 1.4, "windup": 0.8, "recover": 1.7, "punch": 125.0, "chargeDmg": 75.0, "stun": 1.0, "swing": 0.72, "chargeCd": [5.0, 8.0], "reach": 0.75}}
@@ -72,8 +73,9 @@ func _feed(text: String) -> void:
 	if game: game.say_feed(text)
 
 ## an animal's health as it comes into the world: what it was given (its kind's own, or the big lions' half as much again), two
-## thirds of it (BEAST_HP); a gorilla's as given, the giant one's, its minions' (a quarter of the giant's) and 3-1's troops'
-static func hp_of(type: String, hp: float) -> float: return roundf(hp * (1.0 if type == "gorilla" else BEAST_HP))
+## thirds of it (BEAST_HP); a gorilla's as given, the giant one's, its minions' (a quarter of the giant's) and 3-1's troops'; and a
+## zebra's as given since 1.45.0 (its 150, wild or ridden: the owner's rule for the mounts, where the giraffe and the elephant keep two thirds)
+static func hp_of(type: String, hp: float) -> float: return roundf(hp * (1.0 if type == "gorilla" or type == "zebra" else BEAST_HP))
 
 func reset() -> void:
 	bleed_n = 0; bleed_t = 0.0; bleed_acc = 0.0; bleed_beasts.clear(); roar_cd = 0.0

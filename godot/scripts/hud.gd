@@ -231,10 +231,10 @@ func draw(ci) -> void:
 			_panel(ci, Rect2(x, sy, tw, 18), SODIUM if on else PANEL, SODIUM if on else LINE); _t(ci, f_mono, txt, x + 7, sy + 1, 11, NIGHT if on else STEEL, "left", false); x -= 4.0
 
 ## the machine gun's heat (1.34.0, the owner's): at the bottom middle, a third of the screen wide, while it is warm in your hands.
-## Its bright part how hot it is (to Guns.HEAT_MAX, 120°C), the rest of it faint; its colour yellow when cool, orange as it heats,
-## at 120 a bright red; the degrees at its right end. Jammed, it is that bright red, pulsing, and runs down with the seconds the jam
+## Its bright part how hot it is (to Guns.HEAT_MAX, 100°C since 1.45.0), the rest of it faint; its colour yellow when cool, orange as
+## it heats, at 100 a bright red; the degrees at its right end. Jammed, it is that bright red, pulsing, and runs down with the seconds the jam
 ## has left, which show over it
-const HEAT_COLS := [[0.0, Color("ffd21f")], [0.3, Color("ffc41d")], [0.58, Color("ff8c16")], [0.85, Color("ff4a10")], [1.0, Color("ff1006")]]   # (yellow to 36°C, orange by 70, red-orange at 102, red at 120)
+const HEAT_COLS := [[0.0, Color("ffd21f")], [0.3, Color("ffc41d")], [0.58, Color("ff8c16")], [0.85, Color("ff4a10")], [1.0, Color("ff1006")]]   # (shares of HEAT_MAX: yellow to 30°C, orange by 58, red-orange at 85, red at 100)
 static func heat_color(k: float) -> Color:
 	k = clampf(k, 0.0, 1.0)
 	for i in range(1, HEAT_COLS.size()):

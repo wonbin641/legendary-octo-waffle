@@ -5,7 +5,7 @@
 		"lmg": {"mag": 120, "since": "1.43.3: the machine gun's box, the owner's rule", "browser": {"mag": 240}}
 	},
 	"notes": {
-		"lmg": {"note": "탄창 120발 · 한 발에 1°C씩 달아올라 120°C가 되면 6초 동안 멈춤(연기) · 쏘지 않으면 초당 40°C씩 식음 · 다른 총으로 바꾸면 바로 식음 · 이동속도 10% 감소", "since": "1.34.0: the machine gun's heat, the owner's rule (Guns.HEAT_MAX); 1.43.3: its box of 120",
+		"lmg": {"note": "탄창 120발 · 한 발에 1°C씩 달아올라 100°C가 되면 6초 동안 멈춤(연기) · 쏘지 않으면 초당 40°C씩 식음 · 다른 총으로 바꾸면 바로 식음 · 이동속도 10% 감소", "since": "1.34.0: the machine gun's heat, the owner's rule (Guns.HEAT_MAX); 1.43.3: its box of 120; 1.45.0: it jams at 100°C, not 120",
 			"browser": "탄창 240발 · 쏠수록 총이 빨갛게 달아오름 · 한 탄창을 쉬지 않고 다 쏘면 과열(연기) · 과열되면 다른 총으로 바꿔야 재장전 · 이동속도 10% 감소"}
 	}
 }

@@ -89,12 +89,12 @@ func _bar_check() -> void:
 	check("the health bars as drawn: an enemy at 60 %, looked at from the north, east, south and west, its bar coloured from the left end to 60 % with no marks at the quarters, and dark beyond, every way", ok, out)
 
 ## the machine gun's heat bar, as drawn (1.34.0): warm in your hands, low in the middle of the screen; its bright part yellow going
-## orange at 30°C, an orange-red at 102°C (the rest of it dark), a bright red when it jams at 120
+## orange at 25°C, an orange-red at 85°C (the rest of it dark), a bright red when it jams at 100 (since 1.45.0; the shares 0.25, 0.85, 1 of it)
 func _heat_check() -> void:
 	main.command("start 1"); await _wait(0.6); main.player.invuln = 1e9
 	main.guns.switch_to("lmg"); await _wait(0.8)
 	var s: Dictionary = main.guns.wstate.lmg; var out := {}; var ok: bool = main.guns.cur == "lmg"
-	for d: Array in [["30", 0.25, false], ["102", 0.85, false], ["jam", 1.0, true]]:
+	for d: Array in [["25", 0.25, false], ["85", 0.85, false], ["jam", 1.0, true]]:
 		s.heat = d[1]; s.cool_t = 99.0; s.hot = d[2]; s.hot_t = 0.0
 		await _wait(0.3)
 		var img := get_viewport().get_texture().get_image(); var vs: Vector2 = main.hud.size; var sc := Vector2(img.get_size()) / vs
@@ -102,12 +102,12 @@ func _heat_check() -> void:
 		var c := img.get_pixelv(Vector2i(((r.position + Vector2(r.size.x * 0.12, r.size.y * 0.5)) * sc).round()))
 		var e := img.get_pixelv(Vector2i(((r.position + Vector2(r.size.x * 0.97, r.size.y * 0.5)) * sc).round()))
 		var good := false
-		if d[0] == "30": good = c.r > 0.9 and c.g > 0.6 and c.b < 0.3 and e.r + e.g + e.b < c.r + c.g + c.b - 0.3
-		elif d[0] == "102": good = c.r > 0.9 and c.g > 0.2 and c.g < 0.45 and c.b < 0.2 and e.r + e.g + e.b < c.r + c.g + c.b - 0.3
+		if d[0] == "25": good = c.r > 0.9 and c.g > 0.6 and c.b < 0.3 and e.r + e.g + e.b < c.r + c.g + c.b - 0.3
+		elif d[0] == "85": good = c.r > 0.9 and c.g > 0.2 and c.g < 0.45 and c.b < 0.2 and e.r + e.g + e.b < c.r + c.g + c.b - 0.3
 		else: good = c.r > 0.5 and c.r > c.g + 0.3 and c.r > c.b + 0.3
 		out[d[0]] = [c.to_html(false), e.to_html(false)]; ok = ok and good and r.position.y > vs.y * 0.8 and absf(r.get_center().x - vs.x / 2.0) < 1.0
 	s.heat = 0.0; s.hot = false; s.cool_t = 0.0
-	check("the machine gun's heat bar as drawn: low in the middle of the screen, its bright part yellow going orange at 30°C, orange-red at 102°C with the rest of it dark, a bright red when it jams at 120", ok, out)
+	check("the machine gun's heat bar as drawn: low in the middle of the screen, its bright part yellow going orange at 25°C, orange-red at 85°C with the rest of it dark, a bright red when it jams at 100", ok, out)
 
 ## stage 5 not dazzling (1.34.1, the owner's): from where you start, over the lower bunk and on the upper bunk, hardly anything on
 ## the screen comes out near white (it was a sixth, a third and two thirds: the sun on every pale thing), and the room is still a

@@ -211,12 +211,12 @@ func _melee_strike() -> void:
 	if e.alive and not e.boss: e.vel.x += best.d.x * 4.0; e.vel.z += best.d.z * 4.0   # and a shove
 	_say(hitmark, [killed, best.weak]); Snd.play("melee_metal" if e.robot else "melee", 1.0, hit); player.shake = maxf(player.shake, 0.12); Snd.buzz(30)
 
-# ---------- the machine gun's heat (1.34.0, the owner's rule) ----------
+# ---------- the machine gun's heat (1.34.0, the owner's rule; 100°C since 1.45.0, 120 before) ----------
 ## every shot heats it HEAT_SHOT degrees; at HEAT_MAX it jams for JAM_T seconds (the browser game's six: the time an overheated
 ## gun gave in by itself there), neither firing nor reloading, smoking; off the trigger it cools HEAT_COOL degrees a second (so it is
 ## cold again before the jam is over); a change of guns and it is cold at once, jam and all. (The browser game heated it 1/240 a shot,
 ## cooled it a fifth a second, and overheated it only once a full box was emptied in one go.) s.heat stays the share of HEAT_MAX
-const HEAT_MAX := 120.0; const HEAT_SHOT := 1.0; const HEAT_COOL := 40.0; const JAM_T := 6.0
+const HEAT_MAX := 100.0; const HEAT_SHOT := 1.0; const HEAT_COOL := 40.0; const JAM_T := 6.0
 var _heat_cur := ""   # (the gun in hand when the heat was last seen to: another since, and the machine gun is cold)
 func heat_deg() -> float: return float(wstate.lmg.heat) * HEAT_MAX
 func jam_left() -> float: return maxf(0.0, JAM_T - float(wstate.lmg.hot_t)) if wstate.lmg.hot else 0.0
@@ -239,8 +239,8 @@ func _heat_update(dt: float) -> void:
 		s.hot_t += dt * k
 		if s.hot_t >= JAM_T:
 			s.hot = false; s.hot_t = 0.0
-			# (since 1.43.3 the box of 120 and the jam's 120 shots run out on the same shot: the reload an emptied gun takes by itself, that the jam
-			# held back, comes now)
+			# (when the box's last shot is the one that jams it (1.43.3, the box of 120 and the jam at 120; since 1.45.0 the jam comes at 100,
+			# so a box with 100 or fewer left): the reload an emptied gun takes by itself, that the jam held back, comes now)
 			if auto_reload and cur == "lmg" and int(s.mag) == 0: start_reload()
 	s.cool_t -= dt
 	if s.cool_t <= 0.0: s.heat = maxf(0.0, s.heat - dt * k * HEAT_COOL / HEAT_MAX)

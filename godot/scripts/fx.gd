@@ -294,10 +294,18 @@ func _layers() -> void:
 	_stars.resize(_star_l.cap)
 
 ## the layers made and drawn a moment with nothing in them as the toy room starts: their shaders are made ready then, not
-## at the first rocket
+## at the first rocket. The flying bottle rocket too (1.45.0): its mesh built now (it took 6 ms at the first launch) and
+## drawn a few frames as a speck, unseen, so that its look is ready as well
+var warm_rocket: MeshInstance3D = null; var _warm_n := 0
+const WARM_FRAMES := 3
 func warm() -> void:
 	_layers()
 	for l: FxLayer in [_puff_l, _spark_l, _star_l]: l.warm(_clock)
+	if warm_rocket == null:
+		warm_rocket = MeshInstance3D.new(); warm_rocket.scale = Vector3.ONE * 0.001; warm_rocket.extra_cull_margin = 16384.0
+		warm_rocket.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(warm_rocket)
+	warm_rocket.mesh = BottleArt.flying_mesh(); warm_rocket.material_override = BottleArt.mat(false)   # (made now if it is not yet: kept after)
+	warm_rocket.visible = true; _warm_n = WARM_FRAMES
 
 static func _c4(v: Vector3, w: float) -> Color:
 	return Color(v.x, v.y, v.z, w)
@@ -543,6 +551,9 @@ func chips(at: Vector3) -> void:
 
 func update(dt: float) -> void:
 	_clock += dt
+	if _warm_n > 0:
+		_warm_n -= 1
+		if _warm_n == 0: warm_rocket.visible = false
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var cb := cam.global_transform.basis if cam != null else Basis.IDENTITY
 	_glow.step(dt, cb); _smoke.step(dt, cb)
@@ -579,6 +590,7 @@ func clear() -> void:
 	for l in _lights: l[0].queue_free()
 	_lights.clear(); _tracers.clear(); _flames.clear()
 	_tongues.clear(); _stars.fill(null)
+	if warm_rocket != null: warm_rocket.visible = false; _warm_n = 0
 	for l in [_puff_l, _spark_l, _star_l]:
 		if l != null: (l as FxLayer).reset()
 	if _burst_mix != null:

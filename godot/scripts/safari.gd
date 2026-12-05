@@ -8,7 +8,7 @@ const T_STAMPEDE := 300.0   # five minutes
 const ROSTER := [["zebra", 12], ["buffalo", 13], ["hippo", 12], ["rhino", 12], ["cheetah", 12], ["tiger", 12], ["lionM", 14], ["giraffe", 3], ["elephant", 4], ["gorilla", 6]]
 const LION := {"scale": Lab.LION_SCALE, "hp": 340.0 * Lab.LION_SCALE}   # the lions: one at every other of the fourteen places, half as big again (and as tough)
 # the safari's lowland gorillas: the lab's gorilla build and fists, half as hard like every other animal here; but as tough as
-# ever, where the others came down to two thirds (Animals.hp_of, 1.43.3)
+# ever, where the others came down to two thirds (Animals.hp_of, 1.43.3) but for the zebras (back to theirs since 1.45.0)
 const GORILLA := {"kong": true, "hp": 1000, "scale": 1.15, "dmgMul": 0.5, "name": "로랜드고릴라"}
 const TOWER := {"hp": 10000.0, "ph": 3.84, "half": 2.6, "base": 3.2, "step": 0.48, "steps": 8}
 const WATER := {"x": 62.0, "z": -48.0, "r": 22.0}
