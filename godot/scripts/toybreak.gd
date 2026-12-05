@@ -2,10 +2,12 @@ class_name ToyBreak
 extends RefCounted
 ## Stage 5 (Godot only): toys do not bleed, they break. What a hit does to each kind (a plastic soldier's skin whitens
 ## where it was struck and its helmet or pack is knocked off; a brick figure sheds studs, then its hat and its cape; a
-## wind-up car's cabin jumps on its gears and wires, and sparks), what a water gun, a soda can and the spray can leave on
+## wind-up robot's clear cover jumps open over its gears and board, its face winces, and it sparks), what a water gun, a
+## soda can and the spray can leave on
 ## a toy (wet and squeaking, sticky and fizzing, scorched and smoking), how each kind falls (a soldier topples stiff on
 ## its base, or spins off through the air from a blast; an action figure pops apart at its joints and its head rolls
-## away; a wind-up car unwinds, whirls three times, puffs black and tips over, losing a wheel; a brick figure comes apart
+## away; a wind-up robot unwinds, whirls three times on its treads, puffs black out of its exhaust and tips over onto its
+## side, losing a wheel; a brick figure comes apart
 ## into its bricks), the pieces left lying about (they rattle when someone treads on them) until the claw or the broom's
 ## shadow clears them away, and the package a toy comes back out of.
 ## It only shows and sounds: who is hurt, where anyone stands and what they do next are as they were. Nothing here is
@@ -57,7 +59,7 @@ var rng := RandomNumberGenerator.new()
 var root: Node3D = null
 var pieces: Array[Piece] = []
 var cells := {}
-var active: Array = []       # toys with something showing that runs out or moves: wet, sticky, smoking, a cabin on its spring
+var active: Array = []       # toys with something showing that runs out or moves: wet, sticky, smoking, a cover on its spring
 var packs: Array = []        # packages being torn open
 var claw: Dictionary = {}    # the claw on its way (empty: none)
 var broom: Dictionary = {}   # ...or the broom's shadow
@@ -93,7 +95,7 @@ func clear() -> void:
 ## has it ready before the first hit of the fight needs it
 func prepare() -> void:
 	if not on(): return
-	var mats: Array = [_mark_mat(), _clear_mat(), _shadow_mat(), _wheel_mat(), plastic(Color.WHITE)]
+	var mats: Array = [_mark_mat(), _clear_mat(), _shadow_mat(), plastic(Color.WHITE)]
 	for fl: String in GOO_COL: mats.push_back(_goo_mat(fl))
 	for key: Array in [["s10", true, "", 0], ["s0cola0", false, "cola", 0], ["s02", false, "", 2]]: mats.push_back(_shared_skin(key[0], key[1], key[2], key[3]))
 	var rim := Gfx.std(Color.WHITE, 0.07); rim.rim_enabled = true; mats.push_back(rim)   # (a soldier's own plastic, wet)
@@ -287,7 +289,8 @@ func _pieces(dt: float) -> void:
 				if p.t <= 0.0: p.n.queue_free(); pieces.remove_at(i)
 
 ## a piece that lies still is drawn as one mesh for each material on it from here on (a toppled soldier is six meshes
-## and his marks; a car its body, key, cabin and works)
+## and his marks; a robot its paint and its clear cover). What its meshes carry goes with them (a robot's art reads its
+## second UVs)
 func fuse(p: Piece) -> void:
 	var groups := {}; var n := 0
 	for c in p.n.find_children("*", "MeshInstance3D", true, false):
@@ -300,7 +303,7 @@ func fuse(p: Piece) -> void:
 	if n < 2: return
 	var made: Array = []
 	for mat: Material in groups:
-		var vs := PackedVector3Array(); var ns := PackedVector3Array(); var cs := PackedColorArray(); var uv := PackedVector2Array(); var idx := PackedInt32Array()
+		var vs := PackedVector3Array(); var ns := PackedVector3Array(); var cs := PackedColorArray(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array(); var idx := PackedInt32Array(); var has2 := false
 		for it: Array in groups[mat]:
 			var arr: Array = ((it[0] as MeshInstance3D).mesh as ArrayMesh).surface_get_arrays(0); var t: Transform3D = it[1]; var nb := t.basis.inverse().transposed(); var o := vs.size()
 			var v0: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
@@ -311,8 +314,10 @@ func fuse(p: Piece) -> void:
 				for k in v0.size(): cs.push_back(Color.WHITE)
 			if arr[Mesh.ARRAY_TEX_UV] != null: uv.append_array(arr[Mesh.ARRAY_TEX_UV])
 			else: uv.resize(vs.size())
+			if arr[Mesh.ARRAY_TEX_UV2] != null: uv2.resize(o); uv2.append_array(arr[Mesh.ARRAY_TEX_UV2]); has2 = true
 			for k: int in arr[Mesh.ARRAY_INDEX]: idx.push_back(k + o)
 		var out := []; out.resize(Mesh.ARRAY_MAX); out[Mesh.ARRAY_VERTEX] = vs; out[Mesh.ARRAY_NORMAL] = ns; out[Mesh.ARRAY_COLOR] = cs; out[Mesh.ARRAY_TEX_UV] = uv; out[Mesh.ARRAY_INDEX] = idx
+		if has2: uv2.resize(vs.size()); out[Mesh.ARRAY_TEX_UV2] = uv2
 		var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
 		var one := MeshInstance3D.new(); one.mesh = am; one.material_override = mat; made.push_back(one)
 	for c in p.n.get_children(): c.queue_free()
@@ -487,25 +492,20 @@ func _brick_bit(e: Enemies.Foe, what: String, d: Vector3) -> Piece:
 		return make("tbp_hat" + acc, [[0.36, 0.1, 0.36, 0, 0, 0, acc], [0.16, 0.07, 0.16, 0, 0.085, 0, acc]], ut * Transform3D(Basis.IDENTITY, Vector3(0, 1.02, 0)), d * rnd(1.0, 2.4) + _rv(1.4, 3.6, 5.2), _rv(8.0, -8.0, 8.0), "brick", mat)
 	return make("tbp_cape" + acc, [[0.48, 0.52, 0.03, 0, 0, 0, acc]], ut * Transform3D(Basis.IDENTITY, Vector3(0, 0.36, -0.17)), d * rnd(0.8, 1.8) + _rv(1.2, 2.2, 3.6), _rv(6.0, -6.0, 6.0), "brick", mat)
 
-# ---- wind-up cars: the cabin jumps on its hinge over the gears and wires, and it sparks; the worse off, the wider it gapes
+# ---- wind-up robots: its clear cover jumps open on its hinge (along its foot, in front) over the gears and the board, its
+# face winces, and it sparks; the worse off, the wider the cover gapes
 func _hit_rc(e: Enemies.Foe, at: Vector3) -> void:
 	var k := e.k
-	if not k.has("panel"): _open_rc(e)
+	if not k.has("bot"): return
+	var R: Dictionary = k.bot
+	if not k.has("panel"): k.panel = R.hinge; k.pan = 0.0
 	k.pan_v = float(k.get("pan_v", 0.0)) + rnd(5.0, 8.0)
+	R.face_hold = 0.45; ToyBot.set_face(R, "hurt")
 	for i in 3: bit(at, Color(0.65, 0.88, 1.0, 1.0), rnd(0.1, 0.2), _rv(3.0, -0.5, 3.0), 0.035, 0.008, 3.0, true)
 	bit(at, Color(1.0, 0.85, 0.35, 1.0), 0.3, _rv(1.5, 0.5, 2.0), 0.05, 0.01, 5.0, true)
 	snd("toy_zap", at, 0.5, 0.12); _wake(e)
 
-func _open_rc(e: Enemies.Foe) -> void:
-	var k := e.k; var cc := str(k.get("tint", "e63946")); var mat := _skin_of(e)
-	(e.body.get_child(0) as MeshInstance3D).mesh = tf.en._box_mesh("tr_body_o" + cc, ToyFoes.rc_body(cc, false))
-	k.guts = tf._node(e.g, Vector3.ZERO, ToyFoes.rc_guts(), "tr_guts", mat)
-	k.panel = tf._node(e.g, Vector3(0, 0.49, -0.5), [[0.7, 0.26, 0.8, 0, 0.13, 0.4, "dfe8ee"]], "tr_cabin", mat)   # hinged at its back edge
-	k.pan = 0.0
-	if k.has("body"): (k.body as Array).append_array([(k.guts as Node3D).get_child(0), (k.panel as Node3D).get_child(0)])
-	tf.rebake(e); tf.show(e)
-
-## how far the cabin stands open when nothing shakes it
+## how far the cover stands open when nothing shakes it
 static func rc_gape(f: float) -> float: return 0.0 if f > 0.66 else (0.16 if f > 0.33 else 0.38)
 
 # ---- action figures: chips of their own colour
@@ -563,12 +563,13 @@ static func skin_rough(base: float, wet_on: bool, goo_on: String, ch: int) -> fl
 	if goo_on != "": return 0.16
 	return 0.07 if wet_on else base
 
-## the meshes of a toy that wear the shared skin (found once; what is added to it later is added here)
+## the meshes of a toy that wear the shared skin (found once; what is added to it later is added here). A robot's: those
+## in its paint (not its clear cover), its far meshes too
 func _body(e: Enemies.Foe) -> Array:
 	if not e.k.has("body"):
-		var out := []
+		var out := []; var base: Material = ToyBot.mat() if e.k.has("bot") else tf.en._mat
 		for n in e.g.find_children("*", "MeshInstance3D", true, false):
-			if (n as MeshInstance3D).material_override == tf.en._mat: out.push_back(n)
+			if (n as MeshInstance3D).material_override == base: out.push_back(n)
 		e.k.body = out
 	return e.k.body
 
@@ -576,6 +577,7 @@ func _body(e: Enemies.Foe) -> Array:
 func _skin_of(e: Enemies.Foe) -> Material:
 	if e.type == "soldier": return e.k.mat
 	var key := str(e.k.get("skin", "s00"))
+	if e.k.has("bot"): return ToyBot._skins.get(key, ToyBot.mat()) if key != "s00" else ToyBot.mat()
 	return _mats[key] if (key != "s00" and _mats.has(key)) else tf.en._mat
 
 ## a toy's skin for what is on it now: dry or wet, clean or sticky, how badly scorched (a soldier has plastic of his own
@@ -592,8 +594,11 @@ func _skin(e: Enemies.Foe) -> void:
 		var c := skin_col(k.col0, wet_on, goo_on, ch); m.albedo_color = Color(c.r, c.g, c.b, m.albedo_color.a); m.roughness = skin_rough(float(k.rough0), wet_on, goo_on, ch)
 		m.rim_enabled = (wet_on or goo_on != "") and ch < 2; m.rim = 0.9; m.rim_tint = 0.25
 		return
-	var mat: Material = tf.en._mat if key == "s00" else _shared_skin(key, wet_on, goo_on, ch)
-	for mi: MeshInstance3D in _body(e): mi.material_override = mat
+	var mat: Material
+	if e.k.has("bot"): mat = ToyBot.skin_mat(key, wet_on, goo_on != "", GOO_COL.get(goo_on, Color.WHITE), ch)   # (a robot: its art's own skins)
+	else: mat = tf.en._mat if key == "s00" else _shared_skin(key, wet_on, goo_on, ch)
+	for mi: MeshInstance3D in _body(e):
+		if is_instance_valid(mi): mi.material_override = mat
 
 func _shared_skin(key: String, wet_on: bool, goo_on: String, ch: int) -> Material:
 	if not _mats.has(key):
@@ -647,7 +652,7 @@ func _strand_mesh() -> ArrayMesh:
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_INDEX] = idx
 	_strand = ArrayMesh.new(); _strand.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return _strand
 
-## each toy with something on it: the water dries, the syrup wears off, the smoke thins, a car's cabin settles on its spring
+## each toy with something on it: the water dries, the syrup wears off, the smoke thins, a robot's cover settles on its spring
 func _toys(dt: float) -> void:
 	for i in range(active.size() - 1, -1, -1):
 		var e: Enemies.Foe = active[i]
@@ -685,12 +690,12 @@ func _toys(dt: float) -> void:
 			var f := e.hp / maxf(e.max_hp, 1.0); var rest := rc_gape(f); var pan := float(k.pan); var pv := float(k.get("pan_v", 0.0))
 			pv += ((rest - pan) * 90.0 - pv * 9.0) * dt; pan += pv * dt
 			if pan < 0.0: pan = 0.0; pv = absf(pv) * 0.3
-			k.pan = pan; k.pan_v = pv; (k.panel as Node3D).rotation.x = -pan
+			k.pan = pan; k.pan_v = pv; (k.panel as Node3D).rotation.x = pan   # (it falls open forward)
 			if absf(pan - rest) > 0.003 or absf(pv) > 0.03: busy = true
 			if f < 0.5:   # half broken: it goes on sparking
 				busy = true; k.zap = float(k.get("zap", 0.6)) - dt
 				if seen and float(k.zap) <= 0.0:
-					k.zap = rnd(0.5, 1.4); var at := e.pos + Vector3(rnd(-0.2, 0.2), 0.62, rnd(-0.3, 0.1))
+					k.zap = rnd(0.5, 1.4); var at := e.g.global_transform * ToyBot.up_point(k.bot, Vector3(rnd(-0.15, 0.15), rnd(0.15, 0.45), 0.2))   # (out of its chest)
 					for j in 2: bit(at, Color(0.65, 0.88, 1.0, 1.0), rnd(0.1, 0.2), _rv(2.4, 0.5, 3.0), 0.035, 0.008, 3.0, true)
 					snd("toy_zap", at, 0.3, 0.4)
 		if not busy: active.remove_at(i)
@@ -714,7 +719,10 @@ func fell(e: Enemies.Foe, weak: bool, dir, seen := true) -> void:
 	match e.type:
 		"soldier": _fall_soldier(e, d, blast)
 		"figure": _fall_figure(e, d, mid)
-		"rc": k.dead = "haywire"; k.dt = 0.0; k.yaw0 = e.yaw; k.side = 1.0 if rng.randf() < 0.5 else -1.0; k.step = 0; k.lift = floor_at(e.pos.x, e.pos.y, e.pos.z, e.R) - e.pos.y; snd("toy_unwind", mid, 1.0, 0.1)
+		"rc":
+			k.dead = "haywire"; k.dt = 0.0; k.yaw0 = e.yaw; k.wy = e.yaw; k.side = 1.0 if rng.randf() < 0.5 else -1.0; k.step = 0; k.sc = e.g.scale
+			k.lift = floor_at(e.pos.x, e.pos.y, e.pos.z, e.R) - e.pos.y; snd("toy_unwind", mid, 1.0, 0.1)
+			if k.has("bot"): ToyBot.set_lod(k.bot, 1); (k.bot.bomb as Node3D).visible = false; ToyBot.set_face(k.bot, "wow"); k.bot.face_hold = 99.0; k.lie = _bot_lie(e, float(k.side))
 		_: _fall_brick(e, d, mid)
 
 ## its turn while it falls (from Enemies.update_dying): true once nothing more of it is to be moved from there
@@ -806,44 +814,59 @@ func _fall_figure(e: Enemies.Foe, d: Vector3, mid: Vector3) -> void:
 	head.roll = 0.13; head.bounce = 0.42
 	k.dead = "apart"
 
-# ---- a wind-up car: its key runs wild, it whirls three times round, puffs black, tips onto its side and loses a wheel
+# ---- a wind-up robot: its key runs wild, it whirls three times round on its treads (they run against each other), puffs
+# black out of its exhaust as its face goes out, and tips over onto its side (as far as what stands out of it there lets
+# it: a shoulder, an elbow, a claw), losing the front wheel of the side that comes up
 const WHIRL := 1.15
 const TIP := 0.42
+const TIP_X := ToyBot.TREAD_X + ToyBot.TREAD_W * 0.5   # it goes over on its tread's outer edge
 func _haywire(e: Enemies.Foe, dt: float) -> bool:
-	var k := e.k; k.dt = float(k.dt) + dt; var t := float(k.dt); var side := float(k.side); var top := e.pos + Vector3(0, 0.7, 0)
+	var k := e.k; k.dt = float(k.dt) + dt; var t := float(k.dt); var side := float(k.side); var R: Dictionary = k.bot
+	var top: Vector3 = e.g.global_transform * ToyBot.up_point(R, ToyBot.EXHAUST) if e.g.is_inside_tree() else e.pos + Vector3(0, 0.9, 0)
 	if e.head != null: e.head.rotation.z -= dt * 70.0 * clampf(1.4 - t / WHIRL, 0.0, 1.0)   # the key, unwinding
 	if t < WHIRL:
-		var u := t / WHIRL
-		e.g.rotation = Vector3(0.0, float(k.yaw0) + TAU * 3.0 * (2.0 * u - u * u), sin(t * 31.0) * 0.07 * (1.0 - u))
+		var u := t / WHIRL; var yaw := float(k.yaw0) + TAU * 3.0 * (2.0 * u - u * u); var turn := yaw - float(k.wy); k.wy = yaw
+		ToyBot.roll(R, -turn * ToyBot.TREAD_X, turn * ToyBot.TREAD_X); ToyBot.spin(R, dt, 14.0 * (1.0 - u))
+		e.g.rotation = Vector3(0.0, yaw, sin(t * 31.0) * 0.07 * (1.0 - u))
 		if rng.randf() < dt * 9.0: bit(top, Color(1.0, 0.85, 0.35, 1.0), 0.3, _rv(2.0, 0.5, 2.5), 0.05, 0.01, 5.0, true)
 		return false
-	if int(k.step) == 0:   # the puff of black smoke
-		k.step = 1; snd("toy_puff", top, 1.0, 0.1)
-		for i in 9: bit(top + Vector3(rnd(-0.2, 0.2), 0.0, rnd(-0.3, 0.3)), Color(0.05, 0.05, 0.06, 0.62), rnd(0.9, 1.5), Vector3(rnd(-0.5, 0.5), rnd(0.9, 2.2), rnd(-0.5, 0.5)), 0.14, rnd(0.45, 0.7), -0.3, false, 1.2)
-	var u2 := clampf((t - WHIRL) / TIP, 0.0, 1.0); var ang := PI / 2.0 * (1.0 - (1.0 - u2) * (1.0 - u2))
+	if int(k.step) == 0:   # the puff of black smoke, and its face goes out
+		k.step = 1; snd("toy_puff", top, 1.0, 0.1); ToyBot.set_face(R, "dead")
+		for i in 9: bit(top + Vector3(rnd(-0.12, 0.12), 0.0, rnd(-0.12, 0.12)), Color(0.05, 0.05, 0.06, 0.62), rnd(0.9, 1.5), Vector3(rnd(-0.5, 0.5), rnd(0.9, 2.2), rnd(-0.5, 0.5)), 0.14, rnd(0.45, 0.7), -0.3, false, 1.2)
+	var lie := float(k.lie); var u2 := clampf((t - WHIRL) / TIP, 0.0, 1.0); var ang := lie * (1.0 - (1.0 - u2) * (1.0 - u2))
 	if u2 >= 1.0: ang -= 0.1 * sin(clampf((t - WHIRL - TIP) / 0.2, 0.0, 1.0) * PI)   # it rocks once
 	tip_pose(e, ang)
-	if int(k.step) == 1 and u2 >= 0.5:   # a wheel off the side that comes up, rolling away
-		k.step = 2; var lost := 0 if side > 0.0 else 1; var cc := str(k.get("tint", "e63946"))
-		(e.body.get_child(0) as MeshInstance3D).mesh = tf.en._box_mesh("tr_body_%s%d%s" % ["o" if k.has("panel") else "", lost, cc], ToyFoes.rc_body(cc, not k.has("panel"), lost))
-		var yb := Basis(Vector3.UP, float(k.yaw0)); var go: Vector3 = yb * Vector3(-side * 0.55, 0.0, 0.83).normalized()
-		var n := MeshInstance3D.new(); var cyl := CylinderMesh.new(); cyl.top_radius = 0.21; cyl.bottom_radius = 0.21; cyl.height = 0.14; cyl.radial_segments = 10; cyl.rings = 1; n.mesh = cyl
-		n.material_override = _wheel_mat(); _root().add_child(n)
-		n.global_transform = Transform3D(Basis(go, Vector3.UP.cross(go), Vector3.UP), e.g.global_transform * Vector3(ToyFoes.RC_WHEELS[lost].x, 0.21, ToyFoes.RC_WHEELS[lost].y))
-		var wp := take(n, go * rnd(4.5, 6.5) + Vector3(0, rnd(1.5, 2.5), 0), Vector3.ZERO, "metal"); wp.roll = 0.21; wp.bounce = 0.4
+	if int(k.step) == 1 and u2 >= 0.5:   # the front wheel off the side that comes up, rolling away
+		k.step = 2; var w: MeshInstance3D = R["wheel_" + ("r" if side > 0.0 else "l") + "f"]
+		var yb := Basis(Vector3.UP, float(k.yaw0)); var go: Vector3 = yb * Vector3(-side * 0.55, 0.0, 0.83).normalized(); var ax := Vector3.UP.cross(go).normalized()
+		var n := MeshInstance3D.new(); n.mesh = w.mesh; n.material_override = w.material_override; _root().add_child(n)
+		n.global_transform = Transform3D(Basis(ax, Vector3.UP, go) * Basis.from_scale(k.sc), w.global_position if w.is_inside_tree() else e.pos)   # (upright, its axle across the way it goes)
+		w.visible = false
+		var wp := take(n, go * rnd(4.5, 6.5) + Vector3(0, rnd(1.5, 2.5), 0), Vector3.ZERO, "metal"); wp.roll = (ToyBot.WHEEL_R + 0.02) * float((k.sc as Vector3).x); wp.bounce = 0.4
 		snd("toy_clatter", e.pos, 0.9, 0.1)
 	if t < WHIRL + TIP + 0.22: return false
 	var p := take(e.g, Vector3.ZERO, Vector3.ZERO, "metal"); p.heavy = true; p.state = REST; _file(p); fuse(p); k.g_taken = true
 	return true
 
-## the car lying over by an angle on the outer edge of its wheels, on the side it tips to
-func tip_pose(e: Enemies.Foe, ang: float) -> void:
-	var k := e.k; var side := float(k.side); var yb := Basis(Vector3.UP, float(k.yaw0)); var roll := Basis(Vector3.BACK, -side * ang); var pivot := Vector3(side * 0.61, 0.0, 0.0)
-	e.g.transform = Transform3D(yb * roll, e.pos + yb * (pivot - roll * pivot) + Vector3(0, float(k.get("lift", 0.0)) * clampf(ang / 0.5, 0.0, 1.0), 0))
+## how far over it goes (radians) before something of it meets the floor, going over on its tread's outer edge on that side:
+## its parts' own corners at their coarsest, as it stands now (in its own frame)
+func _bot_lie(e: Enemies.Foe, side: float) -> float:
+	var R: Dictionary = e.k.bot; var best := PI / 2.0
+	for it: Array in R.parts:
+		var mi: MeshInstance3D = it[0]
+		if not mi.visible or not (mi.get_parent() as Node3D).visible: continue
+		var t := Transform3D.IDENTITY; var a: Node = mi
+		while a != e.g and a != null: t = (a as Node3D).transform * t; a = a.get_parent()
+		for v: Vector3 in (ToyBot.part(str(it[1]), 2, str(R.tint)).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+			var q: Vector3 = t * v
+			if q.y > 0.08: best = minf(best, atan2(q.y, q.x * side - TIP_X))
+	return clampf(best, 1.0, PI / 2.0)
 
-func _wheel_mat() -> Material:
-	if not _mats.has("wheel"): _mats["wheel"] = Gfx.std(World.lin("1c1c1c"), 0.8)
-	return _mats["wheel"]
+## the robot lying over by an angle on its tread's outer edge, on the side it tips to
+func tip_pose(e: Enemies.Foe, ang: float) -> void:
+	var k := e.k; var side := float(k.side); var sc: Vector3 = k.get("sc", Vector3.ONE); var yb := Basis(Vector3.UP, float(k.yaw0)); var roll := Basis(Vector3.BACK, -side * ang)
+	var pivot := Vector3(side * TIP_X * sc.x, 0.0, 0.0)
+	e.g.transform = Transform3D(yb * roll * Basis.from_scale(sc), e.pos + yb * (pivot - roll * pivot) + Vector3(0, float(k.get("lift", 0.0)) * clampf(ang / 0.5, 0.0, 1.0), 0))
 
 # ---- a brick figure: all its bricks at once (head, two of the body, arms, hands, the legs in two each, the gun, and
 # the hat and cape if it still had them)

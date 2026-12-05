@@ -430,7 +430,7 @@ func kill(e: Foe, weak: bool, dir) -> void:
 		var now := e.self_det or e.vest_shot; proj.bomb(e.pos, 0.02 if now else 0.3)
 		if now: e.vanish = true
 	e.fall_dir = 1.0 if e.type == "zombie" else -1.0; e.downed = false
-	if e.type == "rc": toys.rc_burst(e)   # its battery bursts (and its rider, if any, comes down onto the floor)
+	if e.type == "rc": toys.rc_burst(e)   # its battery bursts in sparks
 	if e.toy: toys.brk.fell(e, weak, dir, seen)   # (stage 5: each kind of toy falls its own way)
 	if e.folk: folk.fell(e)   # (6-B: a demon goes up in embers and ash)
 	if e.type == "mine": robots.mine_blast(e.pos, 0.0 if e.self_det else 0.06)   # a spider mine goes off

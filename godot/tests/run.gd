@@ -1901,6 +1901,7 @@ func _ready() -> void:
 	_toy_screen(gm, en, pl, g, pr, w, cam, lt)
 	_toy_breaks(gm, en, pl, g, pr, w, cam, fxn)
 	_toy_far(gm, en, pl, g, pr, w, cam)
+	_toy_bot(gm, en, pl, pr, fxn)
 	_elf_wood(gm, en, pl, g, pr, w, cam, fxn, lt)
 	_swap_mode(gm, en, pl, g, pr, w, cam, fxn, lt)
 	_realm_fights(gm, en, pl, g, pr, w, cam, fxn, lt)
@@ -5367,10 +5368,18 @@ func _toy_far(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, ca
 		kinds[e.type] = e; var sum := 0
 		if e.k.has("rig"):   # (a plastic soldier: his far mesh is his parts at their coarsest, ToyArt.far_of)
 			for it: Array in e.k.rig.parts: sum += (ToyArt.part(str(it[1]), 2) as Mesh).surface_get_array_len(0)
+		elif e.k.has("bot"):   # (a wind-up robot: three, its parts at their coarsest: its lower body; its upper body as it stands, but for its clear cover and the screws on it; the cover)
+			var fb_R: Dictionary = e.k.bot; var fb_up := 0
+			for it: Array in fb_R.parts:
+				var fb_mi: MeshInstance3D = it[0]; var fb_n: int = (ToyBot.part(str(it[1]), 2, str(fb_R.tint)) as Mesh).surface_get_array_len(0)
+				if (fb_R.lower as Node3D).is_ancestor_of(fb_mi): sum += fb_n
+				elif fb_mi != fb_R.glass and fb_mi != fb_R.trim and fb_mi.visible: fb_up += fb_n
+			var fb_glass := (e.k.far_up as Node3D).get_node("FarGlass") as MeshInstance3D
+			made_ok = made_ok and int(verts.call(e.k.far_mi)) == fb_up and int(verts.call(fb_glass)) == (ToyBot.part("cover", 2) as Mesh).surface_get_array_len(0) and (e.k.far_up as Node3D).get_parent() == e.far
 		else:
 			for n in parts_of.call(e): sum += int(verts.call(n))
 		made_ok = made_ok and e.far != null and int(verts.call(e.far)) == sum and not e.is_far
-	check("every toy is made with its far mesh: all its parts merged into one (as many corners as they have together; a plastic soldier's at their coarsest), not yet drawn", made_ok and kinds.size() == 4, kinds.keys())
+	check("every toy is made with its far mesh: all its parts merged into one (as many corners as they have together; a plastic soldier's at their coarsest; a wind-up robot's at their coarsest in three: its lower body, its upper body as it stands, its clear cover), not yet drawn", made_ok and kinds.size() == 4, kinds.keys())
 	var so: Enemies.Foe = kinds.soldier; var bk: Enemies.Foe = kinds.brick; var car: Enemies.Foe = kinds.rc; en.phone = false; en.esh = 28.0
 	for e: Enemies.Foe in [so, bk, car]: e.g.visible = true
 	so.pos = Vector3(0, 0, 20); so.g.position = so.pos; look.call(so); var far40: Array = shown.call(so); var is40 := so.is_far
@@ -5412,6 +5421,19 @@ func _toy_far(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, ca
 	en.esh = 0.0; B.tick(0.02); var p_low: bool = pm.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and B.root.get_meta("shadow") == false
 	en.esh = 28.0; B.tick(0.02); var p_back := pm.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	check("the pieces lying about cast it where the toys do: not at the lowest level, and again above it", p_on and p_low and p_back, [p_on, p_low, p_back])
+	# a wind-up robot far off: its upper body's one mesh is the pose it is in (made as the room starts), turned on its waist as
+	# its rig's upper body is; soaked or scorched, its far meshes wear it too (not its clear cover)
+	car.pos = Vector3(-3, 0, 20); car.g.position = car.pos; look.call(car); var fr_R: Dictionary = car.k.bot; var fr_tint := str(car.k.tint); var fr_mi: MeshInstance3D = car.k.far_mi
+	var fr_drive: bool = car.is_far and car.far.is_visible_in_tree() and not (fr_R.upper as Node3D).is_visible_in_tree() and fr_mi.mesh == ToyBot.far_upper("drive", fr_tint)
+	var fr_made: bool = ToyBot.POSES.all(func(fr_p): return ToyBot._far.has("up|%s|%s" % [fr_p, fr_tint])) and ToyBot._far.has("low|" + fr_tint) and ToyBot._far.has("glass")
+	car.k.act = "aim"; (fr_R.upper as Node3D).rotation.y = 0.7; tf._bot_far(car)
+	var fr_aim: bool = fr_mi.mesh == ToyBot.far_upper("aim", fr_tint) and absf((car.k.far_up as Node3D).rotation.y - 0.7) < 1e-5 and str(car.k.far_key) == "aim"
+	car.k.act = "drive"; (fr_R.upper as Node3D).rotation.y = 0.0; tf._bot_far(car)
+	B.wet(car); var fr_skin: Material = (car.far as MeshInstance3D).material_override
+	var fr_wet: bool = fr_skin != ToyBot.mat() and fr_skin == ToyBot._skins.get(str(car.k.skin)) and fr_mi.material_override == fr_skin and ((car.k.far_up as Node3D).get_node("FarGlass") as MeshInstance3D).material_override == ToyBot.glass_mat() and (fr_R.chest as MeshInstance3D).material_override == fr_skin
+	car.k.wet = 0.0; B._skin(car); var fr_dry: bool = (car.far as MeshInstance3D).material_override == ToyBot.mat() and fr_mi.material_override == ToyBot.mat()
+	check("a wind-up robot far off is its three meshes: its upper body's is the pose it is in (all six made as the room starts, not at the first sight of one), turned on its waist as its rig's is; soaked, its far meshes are soaked too (its clear cover is not), and dry again with it",
+		fr_drive and fr_made and fr_aim and fr_wet and fr_dry, [fr_drive, fr_made, fr_aim, fr_wet, fr_dry])
 	# it falls: its parts are what breaks, and the far mesh is gone
 	car.pos = Vector3(-3, 0, 20); car.g.position = car.pos; look.call(car); var car_far := car.is_far
 	en.damage(car, 1e6, car.pos + Vector3(0, 0.5, 0.3), Vector3(0, 0, -1), false)
@@ -5421,6 +5443,154 @@ func _toy_far(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, ca
 	gm.begin(1); var lamps_back: bool = w.lights.all(func(l): return l.visible); var f1 := gm.flow_t; gm.update(0.4); var f1b := gm.flow_t
 	check("...the search is left alone in stage 5; in the yard it runs as ever, and the lamps are back", ft1 == ft0 and not busy9 and lamps_back and f1b > 0.0 and f1b <= 0.3 + 1e-6, [ft0, ft1, busy9, lamps_back, f1, f1b])
 	en.esh = esh0; en.phone = phone0; Store.settings = set0; pl.invuln = 0.0
+
+
+## stage 5's wind-up robot (1.44.0, the owner's film) as it fights: its blaster's green bolts, its two missiles, its silver
+## bomb, its salute, its treads and its waist, its steam; a team match's in its side's colour; its card in the book
+func _toy_bot(gm: Game, en: Enemies, pl: Player, pr: Proj, fxn: Fx) -> void:
+	var set0: Dictionary = (Store.settings as Dictionary).duplicate(true); var log0: bool = Snd.keep_log; var fx0 = en.fx; var pfx0 = pr.fx; en.fx = fxn; pr.fx = fxn
+	Store.settings.toyMode = "sweep"; gm.begin(9); pl.chute = false; pl.reset(-12.0, 48.5, 0.0); pl.invuln = 1e9; var tf: ToyFoes = en.toys; Snd.keep_log = true; seed(4401)
+	var bot: Enemies.Foe = en.list.filter(func(e): return e.type == "rc")[0]; var R: Dictionary = bot.k.bot
+	var put := func(at: Vector3, yaw: float) -> void:   # (on the open carpet, facing +x)
+		bot.pos = at; bot.g.position = at; bot.yaw = yaw; bot.g.rotation = Vector3(0, yaw, 0); bot.vel = Vector3.ZERO; bot.k.v = 0.0; bot.k.back_t = 0.0
+		bot.k.last_pos = at; bot.k.last_yaw = yaw; bot.k.waist = 0.0; bot.k.throw_t = -1.0; bot.k.launch_t = -1.0; bot.k.salute_t = 0.0; pr.clear()
+	# its turns as the fight runs them, you where pl.pos is, with what it fires flying; held: where it stands and which way it faces kept
+	var step := func(sec: float, held: bool) -> void:
+		for i in roundi(sec / 0.02):
+			var at: Vector3 = bot.pos; var yw: float = bot.yaw; var to := Vector2(pl.pos.x - bot.pos.x, pl.pos.z - bot.pos.z); bot.dist = to.length()
+			tf.update(bot, 0.02, to.length(), to, atan2(to.x, to.y))
+			if held: bot.pos = at; bot.vel = Vector3.ZERO; bot.k.v = 0.0; bot.yaw = yw; bot.k.last_pos = at; bot.k.last_yaw = yw
+			bot.g.position = bot.pos; bot.g.rotation.y = bot.yaw; pr.update(0.02)
+	var mixed := func(m: Material) -> bool:   # (drawn over what is behind it, not added to it)
+		if m is BaseMaterial3D: return (m as BaseMaterial3D).blend_mode == BaseMaterial3D.BLEND_MODE_MIX
+		return not (m as ShaderMaterial).shader.code.contains("#define SHOWN_ADD")
+
+	# ---- its blaster: having seen you it turns to you and fires in threes and fours, a green bolt each out of its muzzle ----
+	put.call(Vector3(-30, 0, 48.5), PI / 2); pl.pos = Vector3(-12, 0, 48.5); pl.vel = Vector3.ZERO
+	bot.alert = true; bot.los = true; bot.react = 0.0; bot.fire_t = 0.0; bot.burst = 0; bot.k.pod_cd = 99.0; bot.k.bomb_cd = 99.0; Snd.played.clear(); fxn.clear()
+	var bolts := []; var aimed := false
+	for i in 100:
+		step.call(0.02, true); aimed = aimed or str(bot.k.act) == "aim"
+		for q in pr.list:
+			if q.kind == "bullet" and not bolts.has(q): bolts.push_back(q)
+	var flashes: int = fxn._glow.p.filter(func(sp): return is_equal_approx(float(sp[1]), 0.07) and (sp[6] as Color).is_equal_approx(Fx.shown(ToyFoes.FLASH))).size()
+	var bolt_m: Material = pr._bolt_mat(); var bolt_c: Color = Gfx.get_tint(bolt_m)
+	var green: bool = bolts.size() >= 3 and bolts.all(func(q): return (str(q.gun) == "blaster" and (q.m as MeshInstance3D).material_override == bolt_m and (q.m as MeshInstance3D).mesh == pr._bolt_mesh()
+		and absf(float(q.dmg) - ToyFoes.BOLT_DMG * bot.dmg_mul) < 1e-4 and absf((q.vel as Vector3).length() - ToyFoes.BOLT_V) < 0.01 and (q.src as Vector3).y > bot.pos.y + 1.0 and (q.src as Vector3).y < bot.pos.y + 2.0))
+	var bolt_look: bool = bolt_c.g > 0.9 and bolt_c.r < 0.5 and bolt_c.b < 0.5 and mixed.call(bolt_m) and (pr._bolt_mesh() as BoxMesh).size.z > 0.55 and (pr._bolt_mesh() as BoxMesh).size.x > 0.05
+	check("stage 5: a wind-up robot that sees you aims its blaster and fires it in threes and fours: a green bolt each (longer and thicker than a round, drawn over the bright floor, not added to it), 6 a hit at 42 m/s out of its muzzle at its shoulder's height, a green flash there and the blaster's zap",
+		aimed and green and bolt_look and flashes == bolts.size() and Snd.played.count("toy_blaster") == bolts.size(), [bolts.size(), aimed, green, bolt_look, flashes, Snd.played.count("toy_blaster")])
+
+	# ---- its two missiles: up out of its back, over in an arc and down either side of you ----
+	put.call(Vector3(-30, 0, 48.5), PI / 2); pl.pos = Vector3(-14, 0, 48.5); bot.react = 0.0; bot.burst = 0; bot.fire_t = 9.0; bot.k.pod_cd = 0.0; bot.k.bomb_cd = 99.0
+	pl.invuln = 0.0; pl.hp = Player.MAX_HP; Snd.played.clear(); var pods := []; var pod_top := -INF; var pod_end := [Vector3.ZERO, Vector3.ZERO]; var launched := false
+	for i in 200:
+		step.call(0.02, true); launched = launched or str(bot.k.act) == "launch"
+		for q in pr.list:
+			if q.kind != "pod": continue
+			if not pods.has(q): pods.push_back(q)
+			pod_top = maxf(pod_top, (q.pos as Vector3).y); pod_end[pods.find(q)] = q.pos
+		if pods.size() == 2 and pr.list.filter(func(q): return q.kind == "pod").is_empty(): break
+	var pod_lost: float = Player.MAX_HP - pl.hp; pl.invuln = 1e9
+	var pod_ok: bool = pods.size() == 2 and launched and Snd.played.count("toy_pods") == 2 and Snd.played.count("toy_boom") == 2 and pods.all(func(q): return absf(float(q.dmg) - ToyFoes.POD_DMG * bot.dmg_mul) < 1e-4 and float(q.radius) == ToyFoes.POD_R)
+	var dz0: float = pod_end[0].z - pl.pos.z; var dz1: float = pod_end[1].z - pl.pos.z
+	var either: bool = dz0 * dz1 < 0.0 and absf(dz0) > 0.5 and absf(dz1) > 0.5 and absf(dz0) < 2.0 and absf(dz1) < 2.0 and absf(pod_end[0].x - pl.pos.x) < 1.5 and absf(pod_end[1].x - pl.pos.x) < 1.5
+	check("stage 5: now and then (you 8 to 28 m off) a wind-up robot sends its two missiles up out of the pods on its back, one and then the other: they go up (no higher than a few metres over it), over and down either side of you and go off there (15 each at most, 2.4 m round)",
+		pod_ok and pod_top > bot.pos.y + 3.0 and pod_top < bot.pos.y + 9.0 and either and pod_lost > 4.0 and pod_lost <= 2.0 * ToyFoes.POD_DMG, [pods.size(), launched, pod_top, dz0, dz1, pod_lost])
+	# ...you step aside as they come: where they come down follows you, no faster than 2.5 m/s, still either side of you
+	put.call(Vector3(-30, 0, 48.5), PI / 2); pl.pos = Vector3(-14, 0, 48.5); bot.react = 0.0; bot.burst = 0; bot.fire_t = 9.0; bot.k.pod_cd = 0.0
+	var stepped := false; var fol := [Vector3.ZERO, Vector3.ZERO]; var fol_q := []; var fol_v := 0.0
+	for i in 200:
+		var was_t: Array = fol_q.map(func(q): return q.target)
+		step.call(0.02, true)
+		for q in pr.list:
+			if q.kind == "pod" and not fol_q.has(q): fol_q.push_back(q)
+		for j in fol_q.size():
+			var q = fol_q[j]
+			if pr.list.has(q): fol[j] = q.pos
+			if j < was_t.size() and pr.list.has(q): fol_v = maxf(fol_v, ((q.target as Vector3) - (was_t[j] as Vector3)).length() / 0.02)
+		if not stepped and fol_q.size() == 2: stepped = true; pl.pos = Vector3(-14, 0, 52.5)   # (4 m aside the moment both are up)
+		if stepped and pr.list.filter(func(q): return q.kind == "pod").is_empty(): break
+	var fz0: float = fol[0].z - 52.5; var fz1: float = fol[1].z - 52.5
+	check("stage 5: ...and if you move as they come, where they come down follows you (no faster than 2.5 m/s, so you can run out from under them), still one either side of you",
+		stepped and fol_v <= Proj.POD_FOLLOW + 1e-3 and fol_v > 1.0 and fz0 * fz1 < 0.0 and fol[0].z > 49.5 and fol[1].z > 49.5 and absf(fol[0].z - fol[1].z) > 1.2, [fol_v, fol[0], fol[1]])
+
+	# ---- its silver bomb: you 6 to 18 m off, it winds up with its right claw and lets it go over the top of the arc ----
+	put.call(Vector3(-30, 0, 48.5), PI / 2); pl.pos = Vector3(-18, 0, 48.5); bot.react = 0.0; bot.burst = 0; bot.fire_t = 9.0; bot.k.pod_cd = 99.0; bot.k.bomb_cd = 0.0
+	pl.invuln = 0.0; pl.hp = Player.MAX_HP; Snd.played.clear(); var bomb = null; var rel := -1.0; var held := false; var hand_hi := -INF
+	for i in 80:
+		step.call(0.02, true)
+		if bomb == null:
+			held = held or (R.bomb as Node3D).visible; hand_hi = maxf(hand_hi, (R.hand_r as Node3D).global_position.y - bot.pos.y)
+			for q in pr.list:
+				if q.kind == "egren" and str(q.get("mode", "")) == "toy": bomb = q; rel = (i + 1) * 0.02
+	var bomb_mi: MeshInstance3D = bomb.m if bomb != null else null; var hp_b: float = pl.hp
+	for i in 120: pr.update(1.0 / 30.0)
+	var bomb_lost: float = hp_b - pl.hp; pl.invuln = 1e9
+	check("stage 5: now and then (you 6 to 18 m off, about its own height) a wind-up robot throws its silver bomb: it winds up with it in its right claw, up behind its shoulder, and lets it go over the top (at 0.6 of its throw); it lands by you, ticks and goes off (25 at most, 3 m round)",
+		bomb != null and absf(rel - ToyBot.RELEASE * ToyFoes.BOMB_T) < 0.05 and held and hand_hi > 1.45 and not (R.bomb as Node3D).visible and bomb_mi.mesh == ToyBot.part("bomb", 1) and bomb_mi.material_override == ToyBot.mat()
+		and absf(float(bomb.dmg) - ToyFoes.BOMB_DMG * bot.dmg_mul) < 1e-4 and float(bomb.radius) == ToyFoes.BOMB_R and pr.list.filter(func(q): return q.kind == "egren").is_empty() and Snd.played.count("toy_boom") == 1
+		and bomb_lost > 5.0 and bomb_lost <= ToyFoes.BOMB_DMG, [bomb != null, rel, held, hand_hi, bomb_lost])
+
+	# ---- before it has seen you: it salutes now and then as it drives about, its right claw flat at its brow ----
+	put.call(Vector3(-30, 0, 48.5), PI / 2); pl.pos = Vector3(-30, 0, -60.0); bot.alert = false; bot.los = false; bot.k.salute_cd = 0.05; bot.k.heading = PI / 2; bot.k.wander_t = 3.0
+	var sal := 0.0; var sal_hand := -INF; var sal_grip := ""
+	for i in 120:
+		step.call(0.02, false)
+		if str(bot.k.act) == "salute":
+			sal += 0.02
+			if float(bot.k.act_w) >= 1.0: sal_hand = maxf(sal_hand, (R.hand_r as Node3D).global_position.y - bot.pos.y); sal_grip = str(R.hands.r)
+	check("stage 5: a wind-up robot that has not seen you salutes now and then as it drives about (1.6 s, its right claw flat at its brow; the next some 9 to 18 s on)",
+		absf(sal - ToyFoes.SALUTE_T) < 0.05 and sal_grip == "flat" and sal_hand > 1.55 and float(bot.k.salute_cd) > ToyFoes.SALUTE_GAP.x - 1.0, [sal, sal_grip, sal_hand, bot.k.salute_cd])
+
+	# ---- its treads: as it goes the lugs go round (six steps of its belts) and the wheels turn; turning on the spot they run against each other ----
+	put.call(Vector3(-30, 0, 48.5), PI / 2); bot.alert = false; bot.k.heading = PI / 2; bot.k.wander_t = 3.0; bot.k.salute_cd = 99.0
+	var phs := {}; var wheel0: float = (R.wheel_lf as Node3D).rotation.x
+	for i in 25:
+		step.call(0.02, false); phs[int(R.phase[0])] = true
+	var belts_ok: bool = (R.belt_l as MeshInstance3D).mesh == ToyBot.part("belt%d" % int(R.phase[0]), int(R.lod)) and (R.belt_r as MeshInstance3D).mesh == ToyBot.part("belt%d" % int(R.phase[1]), int(R.lod))
+	var bl0: float = R.belt_s[0]; var br0: float = R.belt_s[1]; ToyBot.roll(R, -0.01, 0.01); var sp := ToyBot.lug_sp()
+	var against: bool = absf(wrapf(float(R.belt_s[0]) - bl0, -sp / 2.0, sp / 2.0) - 0.01) < 1e-5 and absf(wrapf(float(R.belt_s[1]) - br0, -sp / 2.0, sp / 2.0) + 0.01) < 1e-5
+	check("stage 5: a wind-up robot's treads run as it goes (the lugs round its belts, six steps of them, and the wheels turn); turned on the spot they run against each other",
+		phs.size() == ToyBot.PHASES and absf((R.wheel_lf as Node3D).rotation.x - wheel0) > 1.0 and belts_ok and against, [phs.keys(), (R.wheel_lf as Node3D).rotation.x - wheel0, belts_ok, against])
+
+	# ---- its waist: having seen you its upper body turns to you on its own, as far round as 2.4 radians either way, 3 a second ----
+	put.call(Vector3(-30, 0, 48.5), PI / 2); bot.alert = true; bot.los = true; bot.fire_t = 9.0; bot.k.pod_cd = 99.0; bot.k.bomb_cd = 99.0; bot.react = 1.0
+	pl.pos = Vector3(-30, 0, 63.5); var tw := Vector2(pl.pos.x - bot.pos.x, pl.pos.z - bot.pos.z)   # (15 m to its left: a quarter turn)
+	tf._bot_act(bot, 0.1, tw.length(), tw); var w_first: float = bot.k.waist
+	for i in 20: tf._bot_act(bot, 0.05, tw.length(), tw)
+	var w_side: float = bot.k.waist; var w_up: float = (R.upper as Node3D).rotation.y; var w_key: Vector3 = (bot.parts[5] as Dictionary).o
+	pl.pos = Vector3(-45, 0, 48.5); tw = Vector2(pl.pos.x - bot.pos.x, pl.pos.z - bot.pos.z)   # (right behind it)
+	for i in 40: tf._bot_act(bot, 0.05, tw.length(), tw)
+	var w_back: float = bot.k.waist
+	check("stage 5: a wind-up robot that has seen you turns its upper body to you on its waist (3 radians a second; its key's hit sphere goes round with it), as far round as 2.4 radians either way",
+		absf(w_first + ToyFoes.WAIST * 0.1) < 1e-4 and absf(w_side + PI / 2.0) < 1e-3 and absf(w_up - w_side) < 1e-5 and w_key.is_equal_approx(Basis(Vector3.UP, w_side) * ToyFoes.KEY_HIT)
+		and absf(absf(w_back) - ToyFoes.WAIST_MAX) < 1e-5 and bot.yaw == PI / 2, [w_first, w_side, w_up, w_back])
+
+	# ---- steam from its exhaust as it drives, more the faster it goes; a flame there at full speed ----
+	put.call(Vector3(-30, 0, 48.5), PI / 2); pl.pos = Vector3(-24, 0, 40.0); bot.alert = false; bot.los = false; bot.k.heading = PI / 2; bot.k.wander_t = 3.0; bot.k.salute_cd = 99.0; fxn.clear()
+	for i in 50: step.call(0.02, false)
+	var puffs: int = fxn._smoke.p.filter(func(sp2): return (sp2[6] as Color).is_equal_approx(ToyFoes.STEAM) and (sp2[2] as Vector3).distance_to(bot.pos) < 8.0).size()
+	fxn.clear(); bot.k.v = ToyFoes.RC_TOP; bot.k.steam_t = 0.3; tf._bot_steam(bot, 0.02)
+	var flame: bool = fxn._glow.p.any(func(sp3): return (sp3[6] as Color).r > 0.9 and (sp3[6] as Color).b < 0.3) and fxn._smoke.p.is_empty()
+	bot.k.v = 0.0; bot.dist = 40.0; fxn.clear(); bot.k.steam_t = 0.0; tf._bot_steam(bot, 0.6); var far_none: bool = fxn._smoke.p.is_empty() and fxn._glow.p.is_empty()
+	check("stage 5: a wind-up robot puffs steam out of its exhaust as it drives about (a puff every 0.15 to 0.5 s, the faster the more), a flame there at full speed; none more than 30 m off",
+		puffs >= 2 and flame and far_none, [puffs, flame, far_none])
+
+	# ---- a team match's robots are in their side's colours ----
+	var red: Enemies.Foe = en.spawn("rc", -20.0, 40.0, {"side": "them", "tint": 1}); var blue: Enemies.Foe = en.spawn("rc", -16.0, 40.0, {"side": "us", "tint": 2})
+	var tinted := func(e: Enemies.Foe, col: String) -> bool:
+		var tr_R: Dictionary = e.k.bot
+		return str(e.k.tint) == col and (tr_R.chest as MeshInstance3D).mesh == ToyBot.part("chest", int(tr_R.lod), col) and (tr_R.helmet as MeshInstance3D).mesh == ToyBot.part("helmet", int(tr_R.lod), col) and (e.far as MeshInstance3D).mesh == ToyBot.far_lower(col)
+	check("stage 5: a team match's wind-up robots wear their side's colour (red for theirs, blue for ours) on their copper parts, far meshes too",
+		tinted.call(red, str(ToyFoes.THEIRS.car[1])) and tinted.call(blue, str(ToyFoes.OURS.car[2])) and tinted.call(bot, ToyBot.COPPER), [red.k.tint, blue.k.tint])
+
+	# ---- its card in the enemy book ----
+	var card: Dictionary = Codex.foes().filter(func(c): return c.get("name", "") == "태엽·RC 유닛")[0]
+	check("the enemy book's wind-up robot (1.44.0): its blaster, back missiles, silver bomb and treads, with their numbers",
+		str(card.arms) == "블래스터 · 등 미사일 · 은색 폭탄 · 궤도 몸통" and str(card.dmg).begins_with("블래스터 한 발 6 · ") and str(card.dmg).contains("미사일 15 × 2 (반경 2.4 m)") and str(card.dmg).contains("폭탄 25 (반경 3 m)")
+		and str(card.skill).contains("30 m 안에서 블래스터") and str(card.trait).contains("투명한 가슴"), [card.arms, card.dmg])
+	pr.clear(); pl.invuln = 0.0; en.fx = fx0; pr.fx = pfx0; Snd.keep_log = log0; Store.settings = set0
 
 func _toy_breaks(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, cam: Camera3D, fxn: Fx) -> void:
 	var save0: Dictionary = (Store.save as Dictionary).duplicate(true); var set0: Dictionary = (Store.settings as Dictionary).duplicate(true); var log0: bool = Snd.keep_log
@@ -5506,17 +5676,19 @@ func _toy_breaks(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	check("a brick figure sheds studs of its own colour at every hit (a tick each), its hat at two thirds of its health (or to a shot at the head), its cape at one third; mended, it wears them again",
 		studs and hat_off and cape_off and mended and hat_shot, [studs, hat_off, cape_off, mended, hat_shot])
 
-	# ---- a wind-up car: the cabin jumps on its hinge over the gears and wires, and gapes the wider the worse off it is ----
-	var car: Enemies.Foe = pick.call("rc", 0.0, 50.0); var cc: String = car.k.tint; var body_mi := car.body.get_child(0) as MeshInstance3D; Snd.played.clear()
-	var shut: bool = not car.k.has("panel") and body_mi.mesh == en._box_mesh("tr_body" + cc, [])
-	en.damage(car, 10.0, car.pos + Vector3(0, 0.5, 0.6), front, false)
-	var opened: bool = car.k.has("panel") and car.k.has("guts") and body_mi.mesh == en._box_mesh("tr_body_o" + cc, []) and B.active.has(car) and heard.call("toy_zap") == 1
-	run.call(0.1); var jumped: bool = opened and (car.k.panel as Node3D).rotation.x < -0.15
-	run.call(2.5); var settled: bool = opened and absf((car.k.panel as Node3D).rotation.x) < 0.01 and not B.active.has(car)
-	en.damage(car, 40.0, car.pos + Vector3(0, 0.5, 0.6), front, false); Snd.played.clear(); run.call(4.0)
-	var gapes: bool = opened and absf((car.k.panel as Node3D).rotation.x + 0.16) < 0.02 and B.active.has(car) and heard.call("toy_zap") >= 1
-	check("a wind-up car's cabin jumps on its hinge when it is hit, over two gears, a battery and two wires, with sparks; it settles shut while the car is sound, a little open under two thirds of its health (and under half it goes on sparking)",
-		shut and opened and jumped and settled and gapes and ToyBreak.rc_gape(0.2) > ToyBreak.rc_gape(0.5), [shut, opened, jumped, settled, gapes])
+	# ---- a wind-up robot (1.44.0): its clear cover jumps open on its hinge over the gears and the board, its face winces, and
+	# the cover gapes the wider the worse off it is ----
+	var car: Enemies.Foe = pick.call("rc", 0.0, 50.0); var car_R: Dictionary = car.k.bot; var car_hinge: Node3D = car_R.hinge; Snd.played.clear()
+	var shut: bool = not car.k.has("panel") and absf(car_hinge.rotation.x) < 1e-4 and str(car_R.face) == "happy" and (car_R.glass as Node).get_parent() == car_hinge
+	en.damage(car, 10.0, car.pos + Vector3(0, 1.1, 0.6), front, false)
+	var opened: bool = car.k.has("panel") and car.k.panel == car_hinge and B.active.has(car) and heard.call("toy_zap") == 1
+	var winced: bool = str(car_R.face) == "hurt" and float(car_R.face_hold) > 0.0; tf._bot_pose(car, "drive", 0.5); var smiles: bool = str(car_R.face) == "happy"
+	run.call(0.1); var jumped: bool = opened and car_hinge.rotation.x > 0.15
+	run.call(2.5); var settled: bool = opened and absf(car_hinge.rotation.x) < 0.01 and not B.active.has(car)
+	en.damage(car, 40.0, car.pos + Vector3(0, 1.1, 0.6), front, false); Snd.played.clear(); run.call(4.0); var car_rest: float = ToyBreak.rc_gape(car.hp / car.max_hp)
+	var gapes: bool = opened and absf(car_rest - 0.16) < 1e-6 and absf(car_hinge.rotation.x - car_rest) < 0.02 and B.active.has(car) and heard.call("toy_zap") >= 1
+	check("a wind-up robot's clear cover jumps open on its hinge (along its foot, in front) over the gears and the board when it is hit, with sparks, and its face winces for a moment; the cover settles shut while it is sound, a little open under two thirds of its health, wider under a third (and under half it goes on sparking)",
+		shut and opened and winced and smiles and jumped and settled and gapes and ToyBreak.rc_gape(0.9) == 0.0 and ToyBreak.rc_gape(0.2) > ToyBreak.rc_gape(0.5), [shut, opened, winced, smiles, jumped, settled, gapes, car.hp / car.max_hp, car_hinge.rotation.x])
 
 	# ---- the pump water gun: wet and shining, squeaking as it walks, dry again in seven seconds ----
 	var bw: Enemies.Foe = pick.call("brick", 6.0, 50.0); var leg_mi := bw.leg_l.get_child(0) as MeshInstance3D
@@ -5606,20 +5778,27 @@ func _toy_breaks(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	run.call(4.0); var stops: bool = ball.state == ToyBreak.REST and ball.n.position.x > wall_x - 1.2
 	check("a rolling head that reaches a wall stops against it", struck_wall and stops, [ball.n.position, ball.v, ball.state])
 
-	# ---- a wind-up car: the key runs wild, three whirls, a black puff, over on its side, a wheel rolling away ----
+	# ---- a wind-up robot: the key runs wild, three whirls, a black puff as its face goes out, over on its side, a wheel rolling away ----
 	var cw: Enemies.Foe = pick.call("rc", 0.0, 58.0); cw.yaw = 0.5; cw.g.rotation.y = 0.5; n0 = B.pieces.size(); Snd.played.clear(); Snd.listener = cw.pos; var key_z := cw.head.rotation.z; var hp_pl := pl.hp
-	en.damage(cw, 1e6, cw.pos + Vector3(0, 0.5, 0), Vector3(0, 0, 1), false)
-	var wild: bool = str(cw.k.dead) == "haywire" and heard.call("toy_unwind") == 1 and heard.call("toy_boom") == 1 and en.dying.has(cw)
+	en.damage(cw, 1e6, cw.pos + Vector3(0, 1.1, 0), Vector3(0, 0, 1), false)
+	var wild: bool = str(cw.k.dead) == "haywire" and heard.call("toy_unwind") == 1 and heard.call("toy_boom") == 1 and en.dying.has(cw) and str(cw.k.bot.face) == "wow" and not (cw.k.bot.bomb as Node3D).visible
 	var turned := 0.0; var last_yaw := 0.5
 	for i in 34:
 		run.call(1.0 / 30.0); var yy: float = cw.g.global_transform.basis.get_euler().y; turned += wrapf(yy - last_yaw, -PI, PI); last_yaw = yy
 	var whirled: bool = absf(turned - TAU * 3.0) < 0.4 and cw.head.rotation.z < key_z - 20.0 and heard.call("toy_puff") == 0 and en.dying.has(cw)
 	run.call(1.0); var after9: Array = B.pieces.slice(n0); var wheels: Array = after9.filter(func(p): return p.roll > 0.0); var wrecks: Array = after9.filter(func(p): return p.heavy)
 	var wreck: ToyBreak.Piece = wrecks[0] if wrecks.size() > 0 else null; var wheel: ToyBreak.Piece = wheels[0] if wheels.size() > 0 else null
-	var over: bool = not en.dying.has(cw) and heard.call("toy_puff") == 1 and wreck != null and wreck.state == ToyBreak.REST and meshes.call(wreck).size() == 1 and (box_of.call(wreck) as AABB).size.y > 1.0 and int(cw.k.step) == 2
-	run.call(7.0); var wheel_off: bool = wheel != null and wheel.kind == "metal" and wheel.state == ToyBreak.REST and Vector2(wheel.n.position.x - cw.pos.x, wheel.n.position.z - cw.pos.z).length() > 1.5 and wheel.n.position.y < ToyBreak.floor_at(wheel.n.position.x, wheel.n.position.y, wheel.n.position.z) + 0.09
-	check("a broken wind-up car's battery bursts as before; then its key runs wild, it whirls three times round where it stands, puffs black smoke, tips over onto its side and lies there as one mesh, and a wheel rolls away and falls flat",
-		wild and whirled and over and wheel_off and pl.hp == hp_pl, [wild, turned / TAU, whirled, over, wheel_off])
+	var cw_tilt: float = cw.g.global_transform.basis.y.normalized().angle_to(Vector3.UP); var cw_lie := float(cw.k.lie); var cw_uv2 := 0; var cw_low := INF
+	for cw_mi: MeshInstance3D in (meshes.call(wreck) if wreck != null else []):
+		var cw_a: Array = (cw_mi.mesh as ArrayMesh).surface_get_arrays(0)
+		if cw_a[Mesh.ARRAY_TEX_UV2] != null and (cw_a[Mesh.ARRAY_TEX_UV2] as PackedVector2Array).size() == (cw_a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(): cw_uv2 += 1
+	if wreck != null: cw_low = (box_of.call(wreck) as AABB).position.y - ToyBreak.floor_at(cw.pos.x, cw.pos.y + 0.5, cw.pos.z)
+	var over: bool = not en.dying.has(cw) and heard.call("toy_puff") == 1 and str(cw.k.bot.face) == "dead" and wreck != null and cw.g.get_parent() == wreck.n and wreck.state == ToyBreak.REST and int(cw.k.step) == 2
+	var lies: bool = over and meshes.call(wreck).size() == 2 and cw_uv2 == 2 and cw_lie >= 1.0 and cw_lie <= PI / 2.0 and absf(cw_tilt - cw_lie) < 0.03 and cw_low > -0.1
+	run.call(7.0); var cw_w_at: Vector3 = wheel.n.position if wheel != null else Vector3.ZERO
+	var wheel_off: bool = wheel != null and wheel.kind == "metal" and wheel.state == ToyBreak.REST and Vector2(cw_w_at.x - cw.pos.x, cw_w_at.z - cw.pos.z).length() > 1.5 and cw_w_at.y < ToyBreak.floor_at(cw_w_at.x, cw_w_at.y, cw_w_at.z) + 0.15
+	check("a broken wind-up robot's battery bursts as before; then its key runs wild, it whirls three times round on its treads where it stands (its face startled), puffs black smoke as its face goes out, tips over onto its side as far as what stands out of it lets it and lies there as two meshes (its paint and its clear cover, its art kept), and the front wheel of the side that came up rolls away and falls flat",
+		wild and whirled and over and lies and wheel_off and pl.hp == hp_pl, [wild, turned / TAU, whirled, over, lies, cw_lie, cw_tilt, cw_uv2, cw_low, wheel_off, cw_w_at.y - ToyBreak.floor_at(cw_w_at.x, cw_w_at.y, cw_w_at.z)])
 
 	# ---- a brick figure comes apart into its bricks; they lie about and rattle underfoot ----
 	var bx: Enemies.Foe = pick.call("brick", -24.0, 58.0); n0 = B.pieces.size(); Snd.played.clear(); Snd.listener = bx.pos
@@ -5681,7 +5860,7 @@ func _toy_breaks(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	var fall := func(e: Enemies.Foe, d: Vector3) -> void: e.alive = false; en.list.erase(e); en.dying.push_back(e); B.fell(e, false, d, true)   # (as Enemies.kill, without its own sounds)
 	var r_so: Enemies.Foe = pick.call("soldier", -12.0, 50.0); var r_s2: Enemies.Foe = pick.call("soldier", -15.0, 50.0); var r_fg: Enemies.Foe = pick.call("figure", -6.0, 50.0); var r_rc: Enemies.Foe = pick.call("rc", 0.0, 50.0); var r_bk: Enemies.Foe = pick.call("brick", 6.0, 50.0)
 	for e: Enemies.Foe in [r_so, r_s2, r_fg, r_rc, r_bk]:
-		B.struck(e, e.pos + Vector3(0, 0.5 if e.type == "rc" else 1.2, 0.3), front, false, 50.0); B.struck(e, e.pos + Vector3(0, 0.5 if e.type == "rc" else 1.7, 0.1), front, true, 5.0)
+		B.struck(e, e.pos + Vector3(0, 1.2, 0.3), front, false, 50.0); B.struck(e, e.pos + Vector3(0, 1.7, 0.1), front, true, 5.0)
 		B.wet(e); B.goo(e, "cola"); B.burning(e, 1.5)
 	run.call(1.0); B.soda(r_bk.pos, 4.0, [r_bk, r_fg]); B.goo_feet(pl.pos, "grape", 0.5); B.pack(Vector3(10, 0, 50), Vector3(0, 0, 1), "us", true)
 	fall.call(r_so, Vector3(1, 0, 0)); en.blast = true; fall.call(r_s2, Vector3(1, 0, 0)); en.blast = false; fall.call(r_fg, Vector3(1, 0, 0)); fall.call(r_rc, Vector3(1, 0, 0)); fall.call(r_bk, Vector3(1, 0, 0))

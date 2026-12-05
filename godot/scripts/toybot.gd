@@ -808,6 +808,23 @@ static func muzzle(R: Dictionary) -> Vector3:
 ## a point of its upper body (in that frame) in its root's
 static func up_point(R: Dictionary, p: Vector3) -> Vector3: return (R.upper as Node3D).transform * p
 
+## all of it made now for these tints (as a level starts, not at the first sight of a pose or a face: a far pose is a rig of
+## its own, posed and merged, a few milliseconds)
+const POSES := ["drive", "armed", "aim", "salute", "throw", "launch"]
+static func warm(tints: Array) -> void:
+	var plain := ["cover", "trim", "gear_big", "gear_small", "key", "uarm", "blaster", "bomb"]
+	for i in PHASES: plain.push_back("belt%d" % i)
+	for ex: String in EXPRESSIONS: plain.push_back("face_" + ex)
+	for how: String in ["claw", "grip", "flat"]: plain.append_array(["hand_%s_l" % how, "hand_%s_r" % how])
+	for lod in 2:
+		for nm: String in plain: part(nm, lod)
+		for t: String in tints:
+			for nm: String in ["lower", "chest", "wheel_l", "wheel_r", "helmet", "farm"]: part(nm, lod, t)
+	part("missile", 1); far_glass()
+	for t: String in tints:
+		far_lower(t)
+		for p: String in POSES: far_upper(p, t)
+
 # ---------------- far off ----------------
 ## all of its lower body as one coarse mesh (its belts as they stand, its wheels): one for each colour
 static func far_lower(tint := COPPER) -> ArrayMesh:

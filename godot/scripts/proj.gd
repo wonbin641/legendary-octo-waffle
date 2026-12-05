@@ -47,9 +47,22 @@ func bullet(from: Vector3, target: Vector3, speed: float, dmg: float, spread_r: 
 	var v := Vector3(target.x + randf_range(-1, 1) * spread_r - from.x, target.y + randf_range(-0.7, 0.7) * spread_r - from.y, target.z + randf_range(-1, 1) * spread_r - from.z).normalized() * speed
 	if _bullet_box == null: _bullet_box = BoxMesh.new(); _bullet_box.size = Vector3(0.03, 0.03, 0.55)   # (one mesh for every bullet)
 	var m := MeshInstance3D.new(); m.mesh = _bullet_box; m.material_override = _ally_mat() if team == "us" else _bullet_mat(); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
+	if gun == "blaster": m.mesh = _bolt_mesh(); m.material_override = _bolt_mat()   # (a wind-up robot's: a green bolt of light, the film's)
 	m.look_at_from_position(from, from + v, Vector3.UP if absf(v.normalized().y) < 0.99 else Vector3.RIGHT)
 	list.push_back({"kind": "bullet", "pos": from, "src": from, "vel": v, "dmg": dmg, "life": 2.0, "whiz": false, "m": m, "team": team, "gun": gun})
 	if fx and stage != Store.ST_TOY: fx.glow(from, Vector3.ZERO, 0.08, 0.45, 0.1, Color(1, 0.8, 0.5, 0.9))   # the flash at his muzzle
+
+## a wind-up robot's blaster bolt (stage 5, the film's): longer and thicker than a round, bright green, through what is in front
+var _bolt_box: BoxMesh = null
+var _bolt_m: Material = null
+func _bolt_mesh() -> Mesh:
+	if _bolt_box == null: _bolt_box = BoxMesh.new(); _bolt_box.size = Vector3(0.06, 0.06, 0.62)
+	return _bolt_box
+func _bolt_mat() -> Material:
+	if _bolt_m == null:
+		var m := Gfx.unlit(Color(0.42, 1.0, 0.32, 0.95), false); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # (mixed, not added: green on the toy room's bright floor too)
+		_bolt_m = Gfx.see_through(m)
+	return _bolt_m
 
 var _amat: Material
 func _ally_mat() -> Material:   # our soldiers' rounds: blue
@@ -76,24 +89,46 @@ func egrenade(from: Vector3, target: Vector3, mode: String) -> void:
 ## through a wall)
 const TOY_FUSE := 2.4
 var _nade_mats := {}
-func toy_nade(from: Vector3, target: Vector3, col: Color, dmg: float, radius: float) -> void:
+## (mesh, mat: what is thrown, when it is not a soldier's pineapple: a wind-up robot's silver bomb)
+func toy_nade(from: Vector3, target: Vector3, col: Color, dmg: float, radius: float, mesh: Mesh = null, mat: Material = null) -> void:
 	var dx := target.x - from.x; var dz := target.z - from.z; var d := sqrt(dx * dx + dz * dz); var T := 0.8 + d / 20.0
 	var key := col.to_html(false)
-	if not _nade_mats.has(key): _nade_mats[key] = Gfx.std(Color(col, 1.0), 0.45)
-	var m := MeshInstance3D.new(); m.mesh = ToyArt.part("grenade", 1); m.material_override = _nade_mats[key]; m.position = from; add_child(m)
+	if mat == null and not _nade_mats.has(key): _nade_mats[key] = Gfx.std(Color(col, 1.0), 0.45)
+	var m := MeshInstance3D.new(); m.mesh = mesh if mesh != null else ToyArt.part("grenade", 1); m.material_override = mat if mat != null else _nade_mats[key]; m.position = from; add_child(m)
 	list.push_back({"kind": "egren", "mode": "toy", "pos": from, "src": from, "vel": Vector3(dx / T, (target.y - from.y + 0.5 * 9.8 * T * T) / T, dz / T), "life": TOY_FUSE + 0.5, "fuse": TOY_FUSE, "beeps": 0,
 		"dmg": dmg, "radius": radius, "m": m})
 	Snd.play("swoosh", 0.6, from)
 
 ## ...going off: a green puff and a pop; it hurts you by how near (nothing through a wall), wrecks crates, never a toy
-func toy_blast(c: Vector3, radius: float, dmg: float) -> void:
-	if fx: fx.explode(c, false, [0.5, 1.0, 0.4]); fx.sparks(c, 10, [0.6, 1.0, 0.5], 4.0)
+## (col: the puff's colour; a robot's missile goes off orange)
+func toy_blast(c: Vector3, radius: float, dmg: float, col: Array = [0.5, 1.0, 0.4]) -> void:
+	if fx: fx.explode(c, false, col); fx.sparks(c, 10, [minf(1.0, col[0] + 0.1), 1.0 if col[1] > 0.9 else col[1] + 0.1, minf(1.0, col[2] + 0.1)], 4.0)
 	Snd.play("toy_boom", 1.0, c); enemies.noise(c, 40); Music.blast(c)
 	var body := Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z); var d := c.distance_to(body)
 	player.shake = maxf(player.shake, clampf(0.6 - d * 0.04, 0.0, 0.6))
 	if d < radius + Player.R and not player.out and Phys.line_of_sight(c + Vector3(0, 0.15, 0), Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z)):
 		player.hurt(roundf(dmg * clampf(1.0 - d / (radius + Player.R), 0.25, 1.0)), c, "body")
 	_crates_near(c, radius)
+
+## a wind-up robot's missile (stage 5, the film's): out of a pod on its back it goes up, over in an arc and down onto where
+## you were going to be (where it comes down following you a little as it comes: no faster than you can run out from
+## under it), faster as it comes down; it goes off orange on the floor, on what it meets, or by you. Its tail is a little
+## flame and smoke (Fx's own draws, not the game's)
+const POD_FOLLOW := 2.5     # how fast (m/s) where it comes down follows you
+## (off: where it comes down, off to one side of you: the two of a pair either side, kept so while they follow you)
+func toy_missile(from: Vector3, up: Vector3, target: Vector3, dmg: float, radius: float, off := Vector3.ZERO) -> void:
+	var m := MeshInstance3D.new(); m.mesh = ToyBot.part("missile", 1); m.material_override = ToyBot.mat(); m.scale = Vector3.ONE * 1.6; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
+	m.look_at_from_position(from, from - up, Vector3.UP if absf(up.y) < 0.99 else Vector3.RIGHT)
+	var d := Vector2(target.x - from.x, target.z - from.z).length(); var h := 2.5 + d * 0.2   # (how high its arc goes over where it left: 16 m off, 5.7 m)
+	list.push_back({"kind": "pod", "pos": from, "src": from, "vel": up * 9.0, "up": up.normalized() * h, "h": h, "target": target, "off": off, "T": 0.75 + d / 15.0,
+		"dmg": dmg, "radius": radius, "life": 6.0, "age": 0.0, "m": m})
+
+## where a missile is along its arc (u 0..1: out of its pod, up, over, down onto where it is going)
+static func pod_at(p: Dictionary, u: float) -> Vector3:
+	var p0: Vector3 = p.src; var p3: Vector3 = p.target; var p1: Vector3 = p0 + (p.up as Vector3)
+	var back := Vector3(p0.x - p3.x, 0.0, p0.z - p3.z) * 0.25; var p2 := p3 + Vector3(0.0, float(p.h), 0.0) + back   # (it comes down at a slant)
+	var v := 1.0 - u
+	return p0 * (v * v * v) + p1 * (3.0 * v * v * u) + p2 * (3.0 * v * u * u) + p3 * (u * u * u)
 
 ## a vest going off where a man fell, after a moment
 func bomb(at: Vector3, delay: float) -> void:
@@ -190,6 +225,20 @@ func update(dt: float) -> void:
 			if not dead: (p.m as MeshInstance3D).look_at_from_position(p.pos, p.pos + rd, Vector3.UP if absf(rd.y) < 0.99 else Vector3.RIGHT)
 		elif p.kind == "bomb":
 			if p.life <= 0.0: blast(p.pos, 7.0, 300.0, true); dead = true
+		elif p.kind == "pod":   # a wind-up robot's missile: along its arc; where it comes down follows you a little
+			p.age += dt; p.target = (p.target as Vector3).move_toward(player.pos + (p.off as Vector3), POD_FOLLOW * dt)
+			var u := pow(clampf(p.age / float(p.T), 0.0, 1.0), 1.25); var was: Vector3 = p.pos; var now := pod_at(p, u)
+			var steps := maxi(2, ceili(was.distance_to(now) / 0.3))
+			for s in steps:
+				var q := was.lerp(now, float(s + 1) / steps)
+				var by_you: bool = q.distance_to(Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z)) < 0.8 and not player.out
+				if by_you or (u > 0.5 and q.y <= Phys.floor_y(q.x, q.z) + 0.05) or (p.age > 0.15 and Phys.collide_at(q.x, q.y - 0.04, q.z, 0.04, 0.08) != null):
+					p.pos = q; toy_blast(q + (was - now).normalized() * 0.1, float(p.radius), float(p.dmg), [1.0, 0.55, 0.2]); dead = true; break
+			if not dead and u >= 1.0: p.pos = now; toy_blast(now + Vector3(0, 0.1, 0), float(p.radius), float(p.dmg), [1.0, 0.55, 0.2]); dead = true
+			if not dead:
+				p.vel = (now - was) / maxf(dt, 1e-4); p.pos = now; var rd: Vector3 = (p.vel as Vector3).normalized() if (p.vel as Vector3).length() > 0.01 else Vector3.UP
+				(p.m as MeshInstance3D).look_at_from_position(now, now - rd, Vector3.UP if absf(rd.y) < 0.99 else Vector3.RIGHT)
+				if fx: fx.glow(now - rd * 0.22, -rd * 1.5, 0.09, 0.09, 0.02, Color(1.0, 0.6, 0.2, 0.95)); fx._bit(now - rd * 0.3, Color(0.85, 0.85, 0.85, 0.45), 0.5, -rd * 0.4 + Vector3(0, 0.3, 0), 0.04, 0.12, 0.0, false, 1.5)
 		elif p.kind == "egren":
 			p.vel.y -= 9.8 * dt; var hy := player.pos.y + 0.9
 			for s in 3:

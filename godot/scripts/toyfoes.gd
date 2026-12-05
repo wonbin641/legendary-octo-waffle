@@ -9,22 +9,24 @@ extends RefCounted
 ##     about each wind-up unit.
 ##   action figures: jointed heroes on the high ground. they jump twice, and coming down from a height they spread a cape and glide,
 ##     shooting on the way.
-##   wind-up and RC units: on the floor. each drives on its own (at you when you are close and in its sight, ramming; anywhere
-##     at random otherwise, and it never stops: it feels its way past walls and furniture and backs out of a corner). the
-##     longer one runs the faster it goes, and it cannot turn sharply at speed. toys near one shoot faster (it shares its
-##     battery); broken, its battery bursts in sparks.
+##   wind-up robots (ToyBot: 1.44.0, the owner's film): copper, on two tank treads, on the floor. each drives on its own (at you
+##     when you are close and in its sight, ramming; anywhere at random otherwise, and it never stops: it feels its way past
+##     walls and furniture and backs out of a corner). the longer one runs the faster it goes, and it cannot turn sharply at
+##     speed. once it has seen you its upper body turns to you on its waist: it fires its blaster at you (a green bolt), now and
+##     then sends two missiles up out of its back or throws a silver bomb; before, it salutes now and then as it drives. toys
+##     near one shoot faster (it shares its battery); broken, its battery bursts in sparks.
 ##   brick figures: block people round the block bridge. they climb straight up walls, shed bricks as they are hurt (a shed brick
 ##     picked up again heals them, and so does a quiet moment), and put up little brick walls to shoot from behind.
 ## What a hit and a fall do to each of them to look at (a soldier's helmet and pack knocked off, a brick figure's hat and
-## cape, a car's cabin lifting on its works; each kind's own way of falling) is ToyBreak's (scripts/toybreak.gd).
+## cape, a robot's chest cover jumping on its hinge; each kind's own way of falling) is ToyBreak's (scripts/toybreak.gd).
 
 const TOYS := {
 	"soldier": {"name": "플라스틱 군인", "hp": 110, "speed": 3.4, "r": 0.35, "h": 1.8, "money": 1000, "sight": 32.0},   # a sniper watches out to 60 m
 	"figure": {"name": "액션 피규어", "hp": 140, "speed": 5.2, "r": 0.35, "h": 1.8, "money": 1500, "sight": 36.0},
-	"rc": {"name": "태엽·RC 유닛", "hp": 90, "speed": 3.0, "r": 0.6, "h": 0.8, "money": 800, "sight": 26.0},
+	"rc": {"name": "태엽·RC 유닛", "hp": 90, "speed": 3.0, "r": 0.6, "h": 2.05, "money": 800, "sight": 26.0},
 	"brick": {"name": "조립 블록 피규어", "hp": 160, "speed": 3.0, "r": 0.35, "h": 1.8, "money": 1200, "sight": 30.0},
 }
-const FEET := {"soldier": [-0.4, 0.4, -0.2, 0.52], "figure": [-0.42, 0.42, -0.3, 0.52], "rc": [-0.5, 0.5, -0.85, 0.85], "brick": [-0.42, 0.42, -0.22, 0.5]}
+const FEET := {"soldier": [-0.4, 0.4, -0.2, 0.52], "figure": [-0.42, 0.42, -0.3, 0.52], "rc": [-0.56, 0.56, -0.66, 0.66], "brick": [-0.42, 0.42, -0.22, 0.5]}
 const CAMO_AFTER := 2.0      # seconds a soldier must keep still before it fades
 const CAMO_ALPHA := 0.0       # ...out of sight for a second, back for a second, while it keeps still
 const CAMO_BLINK := 1.0
@@ -49,6 +51,21 @@ const NADE_GAP := Vector2(8.0, 14.0)     # ...between two (a trooper only)
 const NADE_NEAR := 7.0; const NADE_FAR := 24.0   # ...how far off you are for one
 const NADE_DMG := 30.0; const NADE_R := 3.2
 const FLASH := Color(0.45, 1.0, 0.35, 0.95)   # the muzzle's flash: green, as the film's
+# a wind-up robot's ways (1.44.0, the owner's film)
+const GUN_R := 30.0          # it fires its blaster at you this far off...
+const BOLT_V := 42.0; const BOLT_DMG := 6.0   # ...a green bolt, three or four at a time
+const POD_T := 1.3           # sending its two missiles up out of its back, from bracing to looking up after them...
+const POD_GAP := Vector2(9.0, 13.0)       # ...between two such
+const POD_NEAR := 8.0; const POD_FAR := 28.0   # ...how far off you are for them
+const POD_DMG := 15.0; const POD_R := 2.4      # (each one's)
+const BOMB_T := 1.1          # its silver bomb's throw, from the wind-up to the follow-through
+const BOMB_GAP := Vector2(10.0, 15.0)
+const BOMB_NEAR := 6.0; const BOMB_FAR := 18.0
+const BOMB_DMG := 25.0; const BOMB_R := 3.0
+const WAIST := 3.0           # how fast its upper body turns on its waist (radians a second)...
+const WAIST_MAX := 2.4       # ...and how far round, either way
+const KEY_HIT := Vector3(0.0, 1.18, -0.52)   # its key's hit sphere (its upper body not turned)
+const STEAM := Color(0.93, 0.95, 0.97, 0.62)
 
 var en: Enemies
 var player: Player
@@ -84,19 +101,7 @@ static func brick_up(cb: String, acc: String, hat: bool, cape: bool) -> Array:
 	else: a.push_back([0.16, 0.08, 0.16, 0, 1.01, 0, "f4d35e"])
 	if cape: a.push_back([0.48, 0.52, 0.03, 0, 0.36, -0.17, acc])
 	return a
-## a wind-up car's: the chassis, the cabin (or none: lifted off its works), the wheels (but for one lost), the lamp bar
-const RC_WHEELS := [Vector2(-0.5, 0.5), Vector2(0.5, 0.5), Vector2(-0.5, -0.5), Vector2(0.5, -0.5)]
-static func rc_body(cc: String, cabin: bool, lost := -1) -> Array:
-	var a := [[0.9, 0.3, 1.6, 0, 0.35, 0, cc]]
-	if cabin: a.push_back([0.7, 0.26, 0.8, 0, 0.62, -0.1, "dfe8ee"])
-	for i in 4:
-		if i != lost: a.push_back([0.22, 0.42, 0.14, RC_WHEELS[i].x, 0.21, RC_WHEELS[i].y, "1c1c1c"])
-	a.push_back([0.5, 0.08, 0.06, 0, 0.36, 0.82, "ffe066"])
-	return a
-## ...and what is under the cabin: two gears on a spindle, the battery, two wires
-static func rc_guts() -> Array:
-	return [[0.34, 0.05, 0.34, -0.1, 0.525, -0.05, "c9a227", [0, 0.5, 0]], [0.22, 0.05, 0.22, 0.17, 0.535, -0.3, "8d99ae", [0, 0.3, 0]], [0.08, 0.12, 0.08, -0.1, 0.56, -0.05, "8d5a34"],
-		[0.18, 0.14, 0.3, 0.16, 0.57, 0.1, "3d7dca"], [0.03, 0.03, 0.5, -0.24, 0.55, -0.08, "e63946", [0, 0.25, 0]], [0.03, 0.03, 0.42, 0.02, 0.6, -0.26, "f4d35e", [0, -0.9, 0]]]
+## (a wind-up robot is ToyBot's: scripts/toybot.gd)
 
 func _node(parent: Node3D, at: Vector3, parts: Array, key: String, mat: Material = null) -> Node3D:
 	var n := Node3D.new(); n.position = at; parent.add_child(n)
@@ -134,11 +139,8 @@ func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 			e.arm_r = _node(e.upper, Vector3(0.3, 0.6, 0), [[0.12, 0.62, 0.13, 0, -0.29, 0, c1], [0.12, 0.14, 0.14, 0, -0.6, 0, c2], [0.07, 0.5 if role == "smg" else 0.7, 0.1, 0, -0.9, 0.03, "24272c"]], "tf_gun" + c1 + role)
 			e.head = _node(e.upper, Vector3(0, 0.62, -0.14), [[0.5, 0.85, 0.03, 0, -0.42, 0, c2]], "tf_cape" + c2)   # the cape, hanging down the back
 			e.parts = human; e.muzzle = Vector3(0.2, 1.42, 0.9); e.k.tint = c1; e.k.acc = c2
-		"rc":   # a little car with a wind-up key
-			var cc: String = (side.car if not side.is_empty() else ["e63946", "3d7dca", "f77f00", "5fbf8f"])[ti % 4]
-			e.body = _node(e.g, Vector3.ZERO, rc_body(cc, true), "tr_body" + cc); e.k.tint = cc
-			e.head = _node(e.g, Vector3(0, 0.6, -0.86), [[0.06, 0.06, 0.2, 0, 0, -0.08, "c9ced6"], [0.34, 0.2, 0.05, 0, 0, -0.2, "c9a227"]], "tr_key")   # the key, turning on its back
-			e.parts = [_hpart(Vector3(0, 0.42, 0), 0.55), _hpart(Vector3(0, 0.6, -0.95), 0.2, 1.0, true)]; e.eye_h = 0.6; e.muzzle = Vector3(0, 0.5, 0.9)
+		"rc":   # the wind-up robot on its two treads (ToyBot: the owner's film), copper; a team match's in its side's colour
+			_bot_rig(e, ToyBot.COPPER if side.is_empty() else str(side.car[ti % 4]))
 		_:   # a block person: square legs, a square body, a round yellow head with a stud on top
 			var cb: String = (side.suit if not side.is_empty() else ["d62828", "1d4ed8", "2a9d8f", "f77f00"])[ti % 4]; var acc: String = (side.trim if not side.is_empty() else BRICK_ACC)[ti % 4]
 			var leg3 := [[0.2, 0.75, 0.24, 0, -0.38, 0, "24272c"]]
@@ -147,7 +149,7 @@ func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 			e.arm_l = _node(e.upper, Vector3(-0.32, 0.56, 0), [[0.13, 0.5, 0.14, 0, -0.24, 0, cb], [0.14, 0.14, 0.16, 0, -0.52, 0.02, "f4d35e"]], "tb_arm" + cb)
 			e.arm_r = _node(e.upper, Vector3(0.32, 0.56, 0), [[0.13, 0.5, 0.14, 0, -0.24, 0, cb], [0.14, 0.14, 0.16, 0, -0.52, 0.02, "f4d35e"], [0.07, 0.34, 0.1, 0, -0.72, 0.03, "8d99ae"]], "tb_gun" + cb)
 			e.parts = [_hpart(Vector3(0, 1.6, 0), 0.17, 1.0, true), _hpart(Vector3(0, 1.15, 0), 0.32), _hpart(Vector3(0, 0.75, 0), 0.24, 0.9), _hpart(Vector3(0, 0.38, 0), 0.24, 0.7)]; e.muzzle = Vector3(0.22, 1.3, 0.8); e.k.tint = cb
-	if type != "soldier": en.bake_far(e, en._mat)   # (far off it is drawn as the one mesh: see lod; a soldier's are his poses', _far_pose)
+	if type != "soldier" and type != "rc": en.bake_far(e, en._mat)   # (far off it is drawn as the one mesh: see lod; a soldier's are his poses', _far_pose; a robot's, _bot_far)
 	en.add_bar(e, Enemies.BAR_RED)
 
 ## a hundred toys about the room, each kind where it fights best. the same every time
@@ -218,9 +220,9 @@ func _share(e: Enemies.Foe) -> float:
 func _shoot(e: Enemies.Foe, speed: float, dmg: float, spread: float, snd: String) -> void:
 	var mz := en.muzzle_of(e); var d := mz.distance_to(player.pos)
 	var aim := Vector3(player.pos.x + player.vel.x * d / (speed * 1.3), player.pos.y + 1.25, player.pos.z + player.vel.z * d / (speed * 1.3))
-	proj.bullet(mz, aim, speed, dmg * e.dmg_mul, spread); Snd.play(snd, 1.0, mz); e.k.reveal = 1.5
-	if e.type == "soldier": flash(mz)
-## a plastic soldier's shot: a green flash at his muzzle (the film's)
+	proj.bullet(mz, aim, speed, dmg * e.dmg_mul, spread, "them", "blaster" if e.type == "rc" else ""); Snd.play(snd, 1.0, mz); e.k.reveal = 1.5
+	if e.type == "soldier" or e.type == "rc": flash(mz)
+## a plastic soldier's shot, and a wind-up robot's: a green flash at the muzzle (the film's)
 func flash(at: Vector3) -> void:
 	if fx: fx.glow(at, Vector3.ZERO, 0.07, 0.38, 0.12, FLASH); fx.glow(at, Vector3.ZERO, 0.05, 0.2, 0.05, Color(0.85, 1.0, 0.8, 1.0))
 
@@ -414,8 +416,10 @@ func lod(e: Enemies.Foe, phone: bool, esh: float) -> void:
 	if far != e.is_far:
 		e.is_far = far
 		if far and e.k.has("rig"): _far_pose(e, _far_key(e))   # (his far mesh as he is now, before it shows)
+		if far and e.k.has("bot"): _bot_far(e)
 		show(e)
 	if e.k.has("rig") and not far and e.alive: ToyArt.set_lod(e.k.rig, 1 if (phone or e.dist > NEAR) else 0)   # (a phone: a little coarser throughout)
+	if e.k.has("bot") and not far and e.alive: ToyBot.set_lod(e.k.bot, 1 if (phone or e.dist > NEAR) else 0)
 	var sh := not phone and e.dist < esh
 	if e.casts != (1 if sh else 0): cast(e, sh)
 
@@ -428,14 +432,17 @@ func show(e: Enemies.Foe) -> void:
 ## its parts again and no far mesh (it is falling: the parts are what breaks)
 func near(e: Enemies.Foe) -> void:
 	if e.far != null:
-		if e.k.has("body"): (e.k.body as Array).erase(e.far)
+		if e.k.has("body"):   # (and what is under it: a robot's far upper body)
+			for mi in (e.k.body as Array).duplicate():
+				if mi == e.far or (is_instance_valid(mi) and e.far.is_ancestor_of(mi)): (e.k.body as Array).erase(mi)
 		e.g.remove_child(e.far); e.far.queue_free(); e.far = null
 	e.is_far = false; show(e)
 
-## what is on a toy has changed (a helmet shot off, a hat back on, a car's cabin open): the far mesh made again
+## what is on a toy has changed (a helmet shot off, a hat back on): the far mesh made again
 func rebake(e: Enemies.Foe) -> void:
 	if e.far == null or not e.alive: return
 	if e.k.has("rig"): e.k.far_key = ""; _far_pose(e, _far_key(e)); return   # (a soldier: his far mesh for what he has on him now)
+	if e.k.has("bot"): return   # (a robot's far meshes are its poses', and nothing comes off it)
 	var old := e.far; var mat: Material = brk._skin_of(e)
 	en.bake_far(e, mat)
 	if e.k.has("body"):
@@ -495,8 +502,12 @@ func _figure(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: floa
 				for i in 6: proj.bullet(mz, Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), 70.0, 6.0 * e.dmg_mul, 0.9 + dist * 0.05, "them", "shotgun")   # (its pump water gun)
 				Snd.play("toy_shot_shotgun", 1.0, mz); k.reveal = 1.5
 
-# ---------------- wind-up and RC units ----------------
+# ---------------- wind-up robots: their driving ----------------
 func _rc(e: Enemies.Foe, dt: float, dist: float, to: Vector2) -> void:
+	_rc_drive(e, dt, dist, to)
+	if e.k.has("bot"): _bot_act(e, dt, dist, to)   # (what it does over its treads)
+
+func _rc_drive(e: Enemies.Foe, dt: float, dist: float, to: Vector2) -> void:
 	var k := e.k
 	e.head.rotation.z += dt * (4.0 + float(k.v) * 2.0)   # the key turns faster the faster it goes
 	var near: bool = e.los and dist < float(e.T.sight)
@@ -545,7 +556,7 @@ func _rc(e: Enemies.Foe, dt: float, dist: float, to: Vector2) -> void:
 		player.hurt((10.0 + 15.0 * clampf(v / RC_TOP, 0.0, 1.0)) * e.dmg_mul, e.pos, "body"); Snd.play("thud", 1.0, e.pos); Snd.play("metal", 1.0, e.pos)
 		player.vel.x += to.x / dist * (4.0 + v * 0.5); player.vel.z += to.y / dist * (4.0 + v * 0.5)
 		k.v = 0.0; e.vel = Vector3.ZERO; _rc_back(e, atan2(to.x, to.y), 1.5); k.v = 0.0
-	e.g.rotation.z = clampf(-(head.x * cur.y - head.y * cur.x) * 0.06, -0.3, 0.3)   # leaning in the slide
+	e.g.rotation.z = clampf(-(head.x * cur.y - head.y * cur.x) * 0.02, -0.08, 0.08)   # leaning in the slide (a little: it is tall)
 
 ## how far the way is open along `yaw` from the car's nose, up to `reach`: the nearest wall, piece of furniture or block at its
 ## body's height, down the middle and both sides of it (its width)
@@ -574,13 +585,161 @@ func _rc_back(e: Enemies.Foe, yaw: float, t := RC_REV_T) -> void:
 	var k := e.k; k.back_t = t; k.rev_yaw = yaw; k.heading = yaw; k.wander_t = maxf(float(k.get("wander_t", 0.0)), t + 1.5); k.stuck = 0.0; k.avoid = 0.0
 	k.v = minf(float(k.v), RC_REV)
 
-## broken, its battery bursts: sparks for anyone close
+## broken, its battery bursts: sparks out of its chest for anyone close
 func rc_burst(e: Enemies.Foe) -> void:
-	var c := Vector3(e.pos.x, e.pos.y + 0.4, e.pos.z)
+	var c := Vector3(e.pos.x, e.pos.y + 1.0 * e.scale, e.pos.z)
 	if fx: fx.spark(c); fx.spark(c + Vector3(0.3, 0.2, 0)); fx.spark(c + Vector3(-0.2, 0.3, 0.2))
 	Snd.play("toy_boom", 0.7, c); Music.blast(c)
 	var d := c.distance_to(Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z))
 	if d < SPARK_R and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.0, player.pos.z)): player.hurt(SPARK_DMG * (1.0 - 0.5 * d / SPARK_R), c, "body")
+
+# ---------------- a wind-up robot over its treads (ToyBot: the owner's film) ----------------
+## its body (ToyBot's rig) under its node, its hit spheres (its key's goes round with its upper body), and what it is drawn
+## with far off: its lower body as one mesh, its upper body as one mesh in its pose turned on that as the rig's own is, and
+## its clear cover
+func _bot_rig(e: Enemies.Foe, tint: String) -> void:
+	var R := ToyBot.bot_rig(e.g, ToyBot.mat(), ToyBot.glass_mat(), tint); var k := e.k
+	k.bot = R; k.tint = tint; k.act = "drive"; k.act_w = 1.0; k.waist = 0.0; k.ph = 0.0; k.throw_t = -1.0; k.launch_t = -1.0; k.fired = 0; k.steam_t = 0.0
+	k.salute_t = 0.0; k.salute_cd = arng.randf_range(2.0, SALUTE_GAP.y); k.bomb_cd = arng.randf_range(3.0, BOMB_GAP.x); k.pod_cd = arng.randf_range(3.0, POD_GAP.x)
+	e.upper = R.upper; e.head = R.key; e.body = R.lower   # (its key turns as it goes, and runs wild as it falls: ToyBreak)
+	e.parts = [_hpart(Vector3(0, 1.72, 0.02), 0.31, 1.0, true), _hpart(Vector3(0, 1.08, 0.0), 0.37), _hpart(Vector3(0, 0.62, 0.0), 0.3, 0.9),
+		_hpart(Vector3(ToyBot.TREAD_X, 0.27, 0.0), 0.42, 0.7), _hpart(Vector3(-ToyBot.TREAD_X, 0.27, 0.0), 0.42, 0.7), _hpart(KEY_HIT, 0.25, 1.0, true)]
+	e.eye_h = 1.77; e.muzzle = ToyBot.muzzle(R)
+	var f := MeshInstance3D.new(); f.name = "Far"; f.mesh = ToyBot.far_lower(tint); f.material_override = ToyBot.mat(); f.visible = false; e.g.add_child(f)
+	var up := Node3D.new(); up.name = "FarUp"; up.rotation_order = EULER_ORDER_YXZ; up.position = Vector3(0, ToyBot.TURRET_Y, 0); f.add_child(up)
+	var fm := MeshInstance3D.new(); fm.name = "FarUpper"; fm.material_override = ToyBot.mat(); up.add_child(fm)
+	var fg := MeshInstance3D.new(); fg.name = "FarGlass"; fg.mesh = ToyBot.far_glass(); fg.material_override = ToyBot.glass_mat(); fg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fg.set_meta("no_cast", true); up.add_child(fg)
+	e.far = f; e.is_far = false; k.far_up = up; k.far_mi = fm; k.far_key = ""
+	_bot_far(e)
+
+## as the room starts: the robots' meshes made for the colours they are in, all of them now (ToyBot.warm)
+func warm() -> void:
+	var tints := {}
+	for e in en.list:
+		if e.k.has("bot"): tints[str(e.k.tint)] = true
+	if not tints.is_empty(): ToyBot.warm(tints.keys())
+
+## far off: its upper body's one mesh for what it is doing now (ToyBot.pose_of's names), turned on its waist as the rig's is
+func _bot_far(e: Enemies.Foe) -> void:
+	if e.far == null: return
+	var k := e.k; var key := str(k.act)
+	if key != str(k.far_key): k.far_key = key; (k.far_mi as MeshInstance3D).mesh = ToyBot.far_upper(key, str(k.tint))
+	var ru: Node3D = k.bot.upper; (k.far_up as Node3D).rotation = Vector3(ru.rotation.x, ru.rotation.y, 0.0)
+
+## what a robot does over its treads (where they take it is _rc_drive's): once it has seen you its upper body turns to you on
+## its waist and it fires its blaster at you in threes and fours (a green bolt, a green flash at its muzzle), and now and then
+## sends its two missiles up out of its back to come down on you, or throws its silver bomb; driving about before it has seen
+## you it salutes now and then (the film's). Steam from its exhaust as it goes, a flame at full speed
+func _bot_act(e: Enemies.Foe, dt: float, dist: float, to: Vector2) -> void:
+	var k := e.k
+	k.pod_cd = float(k.pod_cd) - dt; k.bomb_cd = float(k.bomb_cd) - dt; k.salute_t = maxf(0.0, float(k.salute_t) - dt)
+	var face := wrapf(atan2(to.x, to.y) - e.yaw, -PI, PI)
+	k.waist = move_toward(float(k.waist), clampf(face, -WAIST_MAX, WAIST_MAX) if e.alert else 0.0, WAIST * dt)
+	var aimed := absf(wrapf(face - float(k.waist), -PI, PI)) < 0.3; var seen: bool = e.alert and e.los and dist < GUN_R
+	if float(k.throw_t) >= 0.0: _bot_throwing(e, dt)
+	elif float(k.launch_t) >= 0.0: _bot_launching(e, dt)
+	elif seen and aimed:
+		e.react -= dt
+		if e.react <= 0.0:
+			# now and then its bomb (you neither too near nor too far, about its own height) or its missiles, not in the middle of a burst
+			if float(k.bomb_cd) <= 0.0 and e.burst <= 0 and dist > BOMB_NEAR and dist < BOMB_FAR and absf(player.pos.y - e.pos.y) < 3.0: _bot_throw(e)
+			elif float(k.pod_cd) <= 0.0 and e.burst <= 0 and dist > POD_NEAR and dist < POD_FAR: _bot_launch(e)
+			else: _burst(e, dt, 3, 4, 0.13, 1.5, 2.3, BOLT_V, BOLT_DMG, 0.3 + dist * 0.025, "toy_blaster")
+	else:
+		e.react = maxf(e.react, 0.4)
+		if not e.alert and float(k.salute_t) <= 0.0:   # before it has seen you: a salute now and then as it goes
+			k.salute_cd = float(k.salute_cd) - dt
+			if float(k.salute_cd) <= 0.0: k.salute_t = SALUTE_T; k.salute_cd = arng.randf_range(SALUTE_GAP.x, SALUTE_GAP.y)
+	var act := "drive"
+	if float(k.throw_t) >= 0.0: act = "throw"
+	elif float(k.launch_t) >= 0.0: act = "launch"
+	elif seen: act = "aim"
+	elif e.alert: act = "armed"
+	elif float(k.salute_t) > 0.0: act = "salute"
+	_bot_pose(e, act, dt)
+	_bot_steam(e, dt)
+
+## its pose for what it is doing (ToyBot's), one to the next in a fifth of a second; its upper body turned on its waist; its
+## treads run on as far as each side has gone (its middle's way along its nose, and the turn), its gears turn. Far off only
+## which far mesh shows; a little way off posed twenty times a second
+func _bot_pose(e: Enemies.Foe, act: String, dt: float) -> void:
+	var k := e.k; var R: Dictionary = k.bot
+	var lp: Vector3 = k.get("last_pos", e.pos); var mv := e.pos - lp; k.last_pos = e.pos
+	var turn := wrapf(e.yaw - float(k.get("last_yaw", e.yaw)), -PI, PI); k.last_yaw = e.yaw
+	var fwd := mv.x * sin(e.yaw) + mv.z * cos(e.yaw); k.ph = float(k.ph) + absf(fwd) * 2.4; e.walk += absf(fwd) * 1.6   # (its walk: a wet tread squeaks as it goes, ToyBreak)
+	e.flinch = maxf(0.0, e.flinch - dt * 5.0); R.face_hold = maxf(0.0, float(R.face_hold) - dt)
+	if act != str(k.act): k.act = act; k.from = k.get("last", null); k.act_w = 0.0
+	k.act_w = minf(1.0, float(k.act_w) + dt / ACT_BLEND)
+	var ru: Node3D = R.upper; ru.rotation.y = float(k.waist)
+	if not e.is_far:
+		ToyBot.roll(R, fwd - turn * ToyBot.TREAD_X, fwd + turn * ToyBot.TREAD_X)
+		ToyBot.spin(R, dt, 1.2 + absf(float(k.v)) * 0.5)
+		k.pose_t = float(k.get("pose_t", 0.0)) + dt
+		if not (e.dist > NEAR and float(k.pose_t) < 0.05 and float(k.act_w) >= 1.0 and k.has("last")):
+			k.pose_t = 0.0
+			var amp := clampf(absf(float(k.v)) / RC_WANDER, 0.3, 1.0); var P: Dictionary
+			match act:
+				"aim": P = ToyBot.aim(_bot_pitch(e))
+				"armed": P = ToyBot.drive(float(k.ph), amp, true)
+				"salute": P = ToyBot.salute()
+				"throw": P = ToyBot.throw(float(k.throw_t))
+				"launch": P = ToyBot.launch(float(k.launch_t))
+				_: P = ToyBot.drive(float(k.ph), amp)
+			if float(k.act_w) < 1.0 and k.get("from") != null: P = ToyArt.blend(k.from, P, smoothstep(0.0, 1.0, float(k.act_w)))
+			k.last = P; ToyBot.pose(R, P)
+			if e.flinch > 0.0: ru.rotation.x -= e.flinch * 0.15
+	else: _bot_far(e)
+	e.muzzle = ToyBot.muzzle(R)
+	(e.parts[5] as Dictionary).o = Basis(Vector3.UP, float(k.waist)) * KEY_HIT   # (its key goes round with its upper body)
+
+## how far up its blaster points at you (radians)
+func _bot_pitch(e: Enemies.Foe) -> float:
+	var mz := en.muzzle_of(e); var d := Vector3(player.pos.x, player.pos.y + 1.25, player.pos.z) - mz
+	return clampf(atan2(d.y, maxf(Vector2(d.x, d.z).length(), 0.1)), -0.6, 0.9)
+
+## a point of its upper body (in that body's frame) where it is in the room
+func _bot_at(e: Enemies.Foe, p: Vector3) -> Vector3:
+	return (e.g.global_transform if e.g.is_inside_tree() else e.g.transform) * ToyBot.up_point(e.k.bot, p)
+
+## its silver bomb: it winds up with its right claw, throws it at you over the top of the arc (ToyBot.RELEASE) and follows through
+func _bot_throw(e: Enemies.Foe) -> void:
+	var k := e.k; k.throw_t = 0.0; k.thrown = false; k.bomb_cd = arng.randf_range(BOMB_GAP.x, BOMB_GAP.y); k.salute_t = 0.0
+	(k.bot.bomb as Node3D).visible = true; e.react = 0.6
+func _bot_throwing(e: Enemies.Foe, dt: float) -> void:
+	var k := e.k; var R: Dictionary = k.bot; k.throw_t = float(k.throw_t) + dt / BOMB_T
+	if not bool(k.thrown) and float(k.throw_t) >= ToyBot.RELEASE:
+		k.thrown = true; var b: Node3D = R.bomb; b.visible = false
+		var hand: Vector3 = b.global_position if b.is_inside_tree() else e.pos + Vector3(0, 2.0 * e.scale, 0)
+		proj.toy_nade(hand, player.pos + Vector3(player.vel.x, 0.0, player.vel.z) * 0.6, Color("c9ced6"), BOMB_DMG * e.dmg_mul, BOMB_R, ToyBot.part("bomb", 1), ToyBot.mat())
+		Snd.play("toy_click", 1.0, hand); k.reveal = 1.5
+	if float(k.throw_t) >= 1.0: k.throw_t = -1.0; (R.bomb as Node3D).visible = false
+
+## its two missiles: it braces and sends them up out of the pods on its back, one and then the other, to come down by you
+func _bot_launch(e: Enemies.Foe) -> void:
+	var k := e.k; k.launch_t = 0.0; k.fired = 0; k.pod_cd = arng.randf_range(POD_GAP.x, POD_GAP.y); k.salute_t = 0.0; e.react = 0.6
+func _bot_launching(e: Enemies.Foe, dt: float) -> void:
+	var k := e.k; k.launch_t = float(k.launch_t) + dt / POD_T
+	var due := 0 if float(k.launch_t) < 0.3 else (1 if float(k.launch_t) < 0.5 else 2)
+	while int(k.fired) < due:
+		var i := int(k.fired); k.fired = i + 1
+		var mouth := _bot_at(e, ToyBot.PODS[i]); var up := (_bot_at(e, ToyBot.PODS[i] + Vector3(0, 1.0, -0.3)) - mouth).normalized()
+		var side := Vector3(cos(e.yaw), 0.0, -sin(e.yaw)) * (1.2 if i == 0 else -1.2)   # (the two land either side of where you will be)
+		proj.toy_missile(mouth, up, player.pos + Vector3(player.vel.x, 0.0, player.vel.z) * 0.8 + side, POD_DMG * e.dmg_mul, POD_R, side)
+		Snd.play("toy_pods", 1.0, mouth); k.reveal = 1.5
+	if float(k.launch_t) >= 1.0: k.launch_t = -1.0
+
+## steam from its exhaust as it drives, more the faster it goes, and a flame at full speed; only where it is drawn near (its own
+## draws, not the game's)
+func _bot_steam(e: Enemies.Foe, dt: float) -> void:
+	if fx == null or brk == null or e.is_far or not e.g.visible or e.dist > 30.0: return
+	var k := e.k; var v := absf(float(k.v)); var full := v > RC_TOP * 0.8
+	k.steam_t = float(k.steam_t) - dt
+	if float(k.steam_t) > 0.0 and not full: return
+	var mouth := _bot_at(e, ToyBot.EXHAUST); var out := (_bot_at(e, ToyBot.EXHAUST + Vector3(0.0, 0.4, -1.0)) - mouth).normalized()
+	if float(k.steam_t) <= 0.0:
+		k.steam_t = lerpf(0.5, 0.15, clampf(v / RC_TOP, 0.0, 1.0))
+		brk.bit(mouth, STEAM, arng.randf_range(0.8, 1.2), out * 0.7 + Vector3(arng.randf_range(-0.15, 0.15), arng.randf_range(0.5, 0.9), arng.randf_range(-0.15, 0.15)), 0.05, 0.2, -0.4, false, 1.2)
+	if full: fx.glow(mouth, out * 1.4, 0.1, 0.075, 0.02, Color(1.0, 0.55, 0.15, 0.95))
 
 # ---------------- brick figures ----------------
 func _brick(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:

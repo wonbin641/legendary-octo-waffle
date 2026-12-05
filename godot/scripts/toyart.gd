@@ -1,11 +1,11 @@
 class_name ToyArt
 extends RefCounted
-## Stage 5's plastic soldier and wind-up robot (1.44.0), drawn after the owner's four photographs of a green plastic army
-## man (back, top, side and front) and two short films: the soldier at port arms on his base, saluting, running, firing
-## from a crouch with a green flash and throwing a grenade; the robot rolling on its treads, saluting, puffing steam,
-## firing its blaster and its shoulder missiles and throwing a silver bomb. Shapes are ArtKit's, each made once and kept
-## (RaceArt.built). The soldier's parts wear his own plastic (a StandardMaterial3D each, as before: it fades, wets and
-## scorches with him); the robot wears RaceArt's art material.
+## Stage 5's plastic soldier (1.44.0), drawn after the owner's four photographs of a green plastic army man (back, top,
+## side and front) and moving as his short film has him: at port arms on his base, saluting, running, firing from a crouch
+## with a green flash and throwing a grenade. Shapes are ArtKit's, each made once and kept (RaceArt.built). His parts wear
+## his own plastic (a StandardMaterial3D each, as before: it fades, wets and scorches with him). The wind-up robot of the
+## owner's second film (rolling on its treads, saluting, puffing steam, firing its blaster and its back missiles, throwing
+## a silver bomb) is ToyBot's (scripts/toybot.gd).
 
 # ======================================================================================================================
 # the plastic soldier

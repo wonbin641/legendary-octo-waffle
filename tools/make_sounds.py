@@ -569,6 +569,10 @@ SOUNDS = {
     'toy_draw': lambda: [T('sawtooth', 150, 330, 0.3, 0.14), T('sine', 300, 660, 0.3, 0.08), N(0.28, 'bandpass', 600, 1400, 4, 0.16)],
     # ...and its ball bouncing off what it meets before it is armed
     'toy_boing': lambda: [T('sine', 620, 240, 0.16, 0.7), T('triangle', 1240, 480, 0.08, 0.2), N(0.03, 'lowpass', 900, 300, 0.7, 0.4)],
+    # stage 5's wind-up robot (1.44.0, the owner's film): its toy blaster, a bright falling pew
+    'toy_blaster': lambda: [T('square', 1900, 380, 0.13, 0.4), T('sine', 2600, 700, 0.1, 0.3), N(0.02, 'highpass', 5000, 3000, 0.8, 0.25)],
+    # ...and a missile out of the pod on its back: the hatch's clack, then the rising whoosh of it going up
+    'toy_pods': lambda: [N(0.03, 'bandpass', 1600, 900, 2, 0.6), T('square', 600, 380, 0.03, 0.15), N(0.55, 'bandpass', 700, 3400, 1.0, 0.55, 0.04), T('sine', 600, 1600, 0.5, 0.15, 0.06)],
 }
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]
