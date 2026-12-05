@@ -2,13 +2,11 @@ class_name Fx
 extends Node3D
 ## Effects, as src/05_fx.js has them: tracers, the two particle pools (glow and smoke) that sparks, dust, smoke and fire
 ## are made of, explosions, debris, bullet holes; and the toy room's own bits (Godot only: water, foam taps, caps, bottle
-## rockets' fire, smoke and peonies).
+## rockets' fire, smoke and peonies, the toy flamethrower's fire).
 
 var _tracers: Array = []
-var _flames: Array = []
 var _lights: Array = []
 var _tmat: StandardMaterial3D; var _tmat_s: Material   # (the tracers' material, and as Forward+ draws it: Gfx.see_through)
-var _bmat: StandardMaterial3D
 var _glow: Pool
 var _smoke: Pool
 var _boom: OmniLight3D   # one light for every blast, moved to the newest (the browser game's boomLight)
@@ -17,7 +15,6 @@ const BOOM_COL := [1.0, 0.55, 0.2]
 
 func _ready() -> void:
 	_tmat = Gfx.unlit(World.lin(Color(1.0, 0.85, 0.6)), false); _tmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _tmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_bmat = Gfx.unlit(World.lin(Color(1.0, 0.62, 0.25)), false); _bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _bmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_tmat_s = Gfx.see_through(_tmat)
 	var dot := _dot_tex()
 	_glow = Pool.new(900, true, dot); add_child(_glow.node)
@@ -172,18 +169,6 @@ func explode(at: Vector3, big := true, col: Array = BOOM_COL) -> void:
 	puff(at, 16 if big else 9, 0.12, 1.4 if big else 0.9)
 	_boom.position = at + Vector3(0, 0.5, 0); _boom.light_energy = 8.0 if big else 5.2; _boom.visible = true; _boom_t = 0.35
 
-## a lick of flame from a spray can: a small bright ball that runs out along the jet and fades
-## the spray can's fire: a ball of flame thrown out along a shot, slowing and swelling as it goes, gone after FLAME_LIFE s,
-## by when it has gone about as far as the fire burns (reach): it travels 0.7 of its first speed times its life
-const FLAME_LIFE := 0.55
-static var _flame_mesh: SphereMesh = null
-func flame(from: Vector3, dir: Vector3, reach := 9.5) -> void:
-	if _flame_mesh == null: _flame_mesh = SphereMesh.new(); _flame_mesh.radius = 1.0; _flame_mesh.height = 2.0; _flame_mesh.radial_segments = 8; _flame_mesh.rings = 5
-	var m := MeshInstance3D.new(); m.mesh = _flame_mesh
-	var mat: StandardMaterial3D = _bmat.duplicate(); mat.albedo_color = World.lin(Color(1.0, randf_range(0.45, 0.8), 0.15)); m.material_override = Gfx.see_through(mat); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.position = from; add_child(m)
-	var v := reach / (0.7 * FLAME_LIFE)
-	_flames.push_back([m, 0.0, dir * v * randf_range(0.85, 1.05) + Vector3(randf_range(-1, 1), randf_range(-0.5, 1.5), randf_range(-1, 1)), 0.35 + reach * 0.05])
-
 # the toy room's bits go into the same pools; their sizes are radii (a speck as wide as twice that)
 func _bit(at: Vector3, color: Color, life: float, vel: Vector3, s0: float, s1: float, grav := 0.0, add := true, drag := 0.0) -> void:
 	(_glow if add else _smoke).emit(at, vel, life, s0 * 2.0, s1 * 2.0, color, grav, drag, true)
@@ -280,10 +265,24 @@ var _tongues: Array = [] # the rockets' fire this frame: [the tail, along the fl
 var _burst_mix: MeshInstance3D = null; var _burst_add: MeshInstance3D = null   # (the fire, made each frame)
 var peonies := 0         # (counted, for the checks)
 var _clock := 0.0        # the effects' own clock, the layers' now: it runs with update(), so it stops when the game does
-var _puff_l: FxLayer = null; var _spark_l: FxLayer = null; var _star_l: FxLayer = null
+var _puff_l: FxLayer = null; var _spark_l: FxLayer = null; var _star_l: FxLayer = null; var _fire_l: FxLayer = null
 var _stars: Array = []   # each star's place: [when it burst (the clock), its life, where it burst, its velocity then, its colour,
                          # its glitter's clock at first (-1: none), its seed, its number] (or null)
 const PUFF_BLOCK := 90; const SPARK_BLOCK := 128
+## the toy flamethrower's fire (1.47.0): balls of burning gas out of its burner, FIRE_PER a shot one after another, each
+## burning TORCH_LIFE, slowing by TORCH_DRAG and rising faster each second by TORCH_RISE, swelling from TORCH_W.x wide to
+## TORCH_W.y (for the whole reach: less where a wall stops it), most of it as it goes out (slowly at first: a narrow jet
+## out of the burner that billows out at its end) and the rest as it burns (torch_w). Two blocks of FIRE_BLOCK (it is 20
+## shots a second: some 70 alive)
+const TORCH_LIFE := Vector2(0.75, 0.95)
+const TORCH_DRAG := 2.2
+const TORCH_RISE := 3.5
+const TORCH_W := Vector2(0.05, 4.0)
+const TORCH_GO := 0.8
+const FIRE_PER := 4
+const FIRE_BLOCK := 64
+var torches := 0         # (counted, for the checks)
+var torch_last := []     # the newest ball: [where from, its velocity, its life, how far it burns out, how wide at last, the way it was sent, how far it was sent] (for the checks)
 
 ## the layers, made at the first need (or warm)
 func _layers() -> void:
@@ -291,6 +290,7 @@ func _layers() -> void:
 	_puff_l = FxLayer.new("puff", PUFF_BLOCK, 4, self, 0.0)       # (PUFFS_MAX in all)
 	_spark_l = FxLayer.new("spark", SPARK_BLOCK, 6, self, 0.01)
 	_star_l = FxLayer.new("star", PEONY_STARS, 4, self, 0.01)     # (a peony a block)
+	_fire_l = FxLayer.new("fire", FIRE_BLOCK, 2, self, 0.02)      # (over the smoke; its own pictures, _fire_tex)
 	_stars.resize(_star_l.cap)
 
 ## the layers made and drawn a moment with nothing in them as the toy room starts: their shaders are made ready then, not
@@ -300,7 +300,7 @@ var warm_rocket: MeshInstance3D = null; var _warm_n := 0
 const WARM_FRAMES := 3
 func warm() -> void:
 	_layers()
-	for l: FxLayer in [_puff_l, _spark_l, _star_l]: l.warm(_clock)
+	for l: FxLayer in [_puff_l, _spark_l, _star_l, _fire_l]: l.warm(_clock)
 	if warm_rocket == null:
 		warm_rocket = MeshInstance3D.new(); warm_rocket.scale = Vector3.ONE * 0.001; warm_rocket.extra_cull_margin = 16384.0
 		warm_rocket.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(warm_rocket)
@@ -324,10 +324,36 @@ func rocket_trail(from: Vector3, to: Vector3, rd: Vector3) -> void:
 
 ## a puff of smoke: [where, when] [velocity, life] [along the trail (none: zero), width at first] [width at last, turn,
 ## turning, how thick] [how grey (1: white), which picture (PUFF_KINDS), mirrored (-1) or not]
-func _puff(at: Vector3, vel: Vector3, w0: float, w1: float, life: float, axis: Vector3, thick: float, grey: float) -> void:
+func _puff(at: Vector3, vel: Vector3, w0: float, w1: float, life: float, axis: Vector3, thick: float, grey: float, delay := 0.0) -> void:
 	_layers()
-	_puff_l.put(_puff_l.take(), [_c4(at, _clock), _c4(vel, life), _c4(axis, w0), Color(w1, randf_range(-0.3, 0.3), randf_range(-0.15, 0.15), thick),
-		Color(grey, randi() % PUFF_KINDS, 1.0 if randf() < 0.5 else -1.0, 0.0)], _clock + life)
+	_puff_l.put(_puff_l.take(), [_c4(at, _clock + delay), _c4(vel, life), _c4(axis, w0), Color(w1, randf_range(-0.3, 0.3), randf_range(-0.15, 0.15), thick),
+		Color(grey, randi() % PUFF_KINDS, 1.0 if randf() < 0.5 else -1.0, 0.0)], _clock + delay + life)
+
+## a ball of the toy flamethrower's fire, thrown from from along dir to burn out about reach off (delay: let go that much
+## later, so that a shot's balls come one after another): [where, when] [velocity, life] [width at first, at last, turn,
+## turning] [which picture (FIRE_KINDS), mirrored (-1) or not]. With smoke: a little dark smoke left where it burns out,
+## and an ember flying up out of it
+func torch_flame(from: Vector3, dir: Vector3, reach: float, delay := 0.0, smoke := false) -> void:
+	_layers(); torches += 1
+	var life := randf_range(TORCH_LIFE.x, TORCH_LIFE.y); var e := (1.0 - exp(-TORCH_DRAG * life)) / TORCH_DRAG
+	var v := dir * (reach / e) * randf_range(0.92, 1.04) + Vector3(randf_range(-0.4, 0.4), randf_range(-0.2, 0.5), randf_range(-0.4, 0.4))
+	var born := _clock + delay; var w1 := TORCH_W.y * clampf(reach / 12.0, 0.4, 1.0) * randf_range(0.85, 1.1)
+	_fire_l.put(_fire_l.take(), [_c4(from, born), _c4(v, life), Color(TORCH_W.x, w1, randf() * TAU, randf_range(-3.0, 3.0)), Color(randi() % FIRE_KINDS, 1.0 if randf() < 0.5 else -1.0, 0.0, 0.0)], born + life)
+	torch_last = [from, v, life, v.length() * e, w1, dir, reach]
+	if smoke:   # (where it is three quarters burnt, as the shader has it: slowed, risen)
+		var t := life * 0.75; var et := (1.0 - exp(-TORCH_DRAG * t)) / TORCH_DRAG; var at := from + v * et + Vector3(0.0, TORCH_RISE * (t - et) / TORCH_DRAG, 0.0)
+		var vt := v * exp(-TORCH_DRAG * t) + Vector3(0.0, TORCH_RISE * (1.0 - exp(-TORCH_DRAG * t)) / TORCH_DRAG, 0.0); var wt := torch_w(TORCH_W.x, w1, life, t)
+		_puff(at + Vector3(0.0, wt * 0.3, 0.0), vt * 0.3 + Vector3(randf_range(-0.2, 0.2), randf_range(0.5, 0.9), randf_range(-0.2, 0.2)), wt * 0.6, wt * 1.6, randf_range(1.4, 2.0), Vector3.ZERO, 0.22, 0.4, delay + t)
+		var el := randf_range(SPARK_LIFE.x, SPARK_LIFE.y)
+		_spark_l.put(_spark_l.take(), [_c4(at + Vector3(randf_range(-0.3, 0.3), randf_range(0.0, 0.4), randf_range(-0.3, 0.3)), born + t), _c4(vt * 0.2 + Vector3(randf_range(-1.2, 1.2), randf_range(2.0, 4.0), randf_range(-1.2, 1.2)), el)], born + t + el)
+## how wide a ball of fire is t seconds into its life (as the shader has it): from w0 to w1, TORCH_GO of it by how far
+## it has gone of its way (about as it goes, a little more at its end: seen from behind, a cone that opens out), the rest
+## by how long it has burnt (most of it at the last, where it rolls up)
+static func torch_w(w0: float, w1: float, life: float, t: float) -> float:
+	var s := clampf((1.0 - exp(-TORCH_DRAG * t)) / maxf(1.0 - exp(-TORCH_DRAG * life), 1e-6), 0.0, 1.0); var k := clampf(t / life, 0.0, 1.0)
+	return lerpf(w0, w1, clampf(TORCH_GO * (0.8 * s + 0.2 * s * s) + (1.0 - TORCH_GO) * pow(k, 1.5), 0.0, 1.0))
+func fires() -> int:
+	return _fire_l.alive(_clock) if _fire_l != null else 0
 
 ## the burst at at
 func peony(at: Vector3) -> void:
@@ -382,7 +408,7 @@ func live_stars() -> Array:
 ## [something laid over drawn, something added drawn]: the rockets' fire and the layers
 func burst_shown() -> Array:
 	var r := [_burst_mix != null and _burst_mix.visible, _burst_add != null and _burst_add.visible]
-	for l in [_puff_l, _spark_l, _star_l]:
+	for l in [_puff_l, _spark_l, _star_l, _fire_l]:
 		if l != null: var sh: Array = (l as FxLayer).shown(); r = [r[0] or sh[0], r[1] or sh[1]]
 	return r
 
@@ -423,6 +449,39 @@ static func _bursts_tex() -> ImageTexture:
 					img.set_pixel(64 * (p + 1) + x, y, Color(sh, sh, minf(1.0, sh + 0.03 * (1.0 - sh)), (1.0 - exp(-1.8 * d)) * edge))
 		_burst_tex = ImageTexture.create_from_image(img)
 	return _burst_tex
+
+## the fire's pictures (1.47.0), FIRE_PX square each, across: a soft round glow, then FIRE_KINDS balls of burning gas,
+## each lumps run together and torn at its edge (as the film's fire rolls); its heat in red (the white heart 1, its edge
+## 0: FxLayer colours it so), how thick in alpha
+static var _fire_t: ImageTexture = null
+const FIRE_KINDS := 4
+const FIRE_PX := 96
+static func _fire_tex() -> ImageTexture:
+	if _fire_t == null:
+		var n := FIRE_PX; var img := Image.create(n * (1 + FIRE_KINDS), n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n: var d := Vector2((x + 0.5) / n - 0.5, (y + 0.5) / n - 0.5).length(); img.set_pixel(x, y, Color(1, 1, 1, pow(smoothstep(0.5, 0.0, d), 1.6)))
+		var fn := FastNoiseLite.new(); fn.seed = 1471; fn.frequency = 0.045; fn.fractal_octaves = 4
+		var grain := fn.get_image(n * FIRE_KINDS, n); var warp := FastNoiseLite.new(); warp.seed = 1473; warp.frequency = 0.03; warp.fractal_octaves = 2
+		var r := RandomNumberGenerator.new(); r.seed = 1471
+		for p in FIRE_KINDS:
+			var lumps: Array = []   # [middle x, y, radius]: one in the middle, the rest about it, a little more above (it rises)
+			for i in 9:
+				var a := r.randf() * TAU; var o := r.randf_range(0.07, 0.2) if i > 0 else 0.0
+				lumps.push_back(Vector3(0.5 + cos(a) * o, 0.5 + sin(a) * o * 0.85 - (0.03 if sin(a) < 0.0 else 0.0), r.randf_range(0.12, 0.2) if i > 0 else 0.24))
+			for y in n:
+				for x in n:
+					var wx := warp.get_noise_2d(p * 211.0 + x, y) * 0.07; var wy := warp.get_noise_2d(p * 211.0 + x + 97.0, y + 51.0) * 0.07
+					var q := Vector2((x + 0.5) / n + wx, (y + 0.5) / n + wy); var dens := 0.0
+					for l: Vector3 in lumps:
+						var k := 1.0 - (q - Vector2(l.x, l.y)).length_squared() / (l.z * l.z)
+						if k > 0.0: dens += k * k
+					var g := grain.get_pixel(p * n + x, y).r
+					var edge := smoothstep(0.5, 0.38, Vector2((x + 0.5) / n - 0.5, (y + 0.5) / n - 0.5).length())
+					var heat := smoothstep(0.25, 1.3, dens * (0.6 + 0.8 * g))
+					img.set_pixel(n * (p + 1) + x, y, Color(heat, heat, heat, (1.0 - exp(-2.6 * dens * (0.55 + 0.9 * g))) * edge))
+		_fire_t = ImageTexture.create_from_image(img)
+	return _fire_t
 
 static func _burst_mat(add: bool) -> Material:
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_texture = _bursts_tex(); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true
@@ -491,7 +550,7 @@ func _step_bursts(_dt: float, cam: Camera3D) -> void:
 		_dot(0, tail, maxf(0.5, _px(tail, 10.0)), Color(1.0, 0.62, 0.2, 0.85)); _dot(1, tail, maxf(0.24, _px(tail, 5.0)), Color(1.0, 0.95, 0.8, 1.0))
 	_tongues.clear()
 	_show_bursts(_burst_mix, 0); _show_bursts(_burst_add, 1)
-	for l in [_puff_l, _spark_l, _star_l]:
+	for l in [_puff_l, _spark_l, _star_l, _fire_l]:
 		if l != null: (l as FxLayer).show(_clock)
 
 ## sparks (FX.sparks): bright specks thrown out, falling and slowing; colour as [r, g, b]
@@ -575,23 +634,17 @@ func update(dt: float) -> void:
 		var lt: Array = _lights[i]; lt[1] -= dt; var e0: float = lt[2] if lt.size() > 2 else 6.0; var t0: float = lt[3] if lt.size() > 2 else 0.3
 		(lt[0] as OmniLight3D).light_energy = e0 * maxf(0.0, lt[1] / t0)
 		if lt[1] <= 0.0: lt[0].queue_free(); _lights.remove_at(i)
-	if not _tongues.is_empty() or (_burst_mix != null and (_burst_mix.visible or _burst_add.visible)) or (_star_l != null and (_puff_l.busy(_clock) or _spark_l.busy(_clock) or _star_l.busy(_clock))): _step_bursts(dt, cam)
-	for i in range(_flames.size() - 1, -1, -1):
-		var f: Array = _flames[i]; f[1] += dt; var u: float = f[1] / FLAME_LIFE
-		if u >= 1.0: f[0].queue_free(); _flames.remove_at(i); continue
-		(f[0] as MeshInstance3D).position += (f[2] as Vector3) * dt * (1.0 - u * 0.6); (f[0] as MeshInstance3D).scale = Vector3.ONE * lerpf(0.06, float(f[3]), u)
-		Gfx.set_alpha((f[0] as MeshInstance3D).material_override, 1.0 - u)
+	if not _tongues.is_empty() or (_burst_mix != null and (_burst_mix.visible or _burst_add.visible)) or (_star_l != null and (_puff_l.busy(_clock) or _spark_l.busy(_clock) or _star_l.busy(_clock) or _fire_l.busy(_clock))): _step_bursts(dt, cam)
 
 func clear() -> void:
 	for d in _debris: (d[0] as Node3D).queue_free()
 	_debris.clear()
 	for t in _tracers: t[0].queue_free()
-	for f in _flames: f[0].queue_free()
 	for l in _lights: l[0].queue_free()
-	_lights.clear(); _tracers.clear(); _flames.clear()
+	_lights.clear(); _tracers.clear()
 	_tongues.clear(); _stars.fill(null)
 	if warm_rocket != null: warm_rocket.visible = false; _warm_n = 0
-	for l in [_puff_l, _spark_l, _star_l]:
+	for l in [_puff_l, _spark_l, _star_l, _fire_l]:
 		if l != null: (l as FxLayer).reset()
 	if _burst_mix != null:
 		for mi: MeshInstance3D in [_burst_mix, _burst_add]: (mi.mesh as ArrayMesh).clear_surfaces(); mi.visible = false

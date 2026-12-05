@@ -257,7 +257,7 @@ static func ammo(ci, icon: String, c: Vector2, k: float, a := 1.0, n := 0) -> vo
 			ring(ci, c, r * 0.62, Color(1, 1, 1, 0.35 * a)); disc(ci, c + Vector2(-k * 0.13, -k * 0.15), k * 0.1, Color(1, 1, 1, 0.8 * a))
 		"band":  # a rubber band
 			ci.draw_texture_rect_region(sheet(), Rect2(c.x - k * 0.32, c.y - k * 0.44, k * 0.64, k * 0.88), SPR.ring2, Color(Color("c98b3a"), a))
-		"puff":  # a puff of the spray, alight
+		"puff":  # a tongue of the flamethrower's fire
 			drop(ci, c, k * 0.95, Color(ORANGE, a)); disc(ci, c + Vector2(0, k * 0.2), k * 0.14, Color(YELLOW, a))
 		"rocket":   # a bottle rocket lying along the tray: its stick, the body, a yellow band, the nose, the fuse
 			var L := k * 2.6

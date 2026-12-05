@@ -621,12 +621,12 @@ static func _spark_at(q: Array, a: float) -> Vector3:
 	var k: float = q[5]; var e := (1.0 - exp(-k * a)) / k
 	return (q[2] as Vector3) + (q[3] as Vector3) * e - Vector3(0.0, float(q[4]) * (a - e) / k, 0.0)
 ## the sparks in flight s seconds after the trigger, drawn as streaks (two crossed cards each, from where it was a moment
-## ago to where it is); how many
-static func _draw_sparks(mi: MeshInstance3D, s: float, on: bool) -> int:
+## ago to where it is); how many. (list: another toy's sparks, as sparks() makes them: TorchArt's strike)
+static func _draw_sparks(mi: MeshInstance3D, s: float, on: bool, list: Array = []) -> int:
 	var m := mi.mesh as ArrayMesh; m.clear_surfaces(); mi.visible = false
 	if not on: return 0
 	var vs := PackedVector3Array(); var cs := PackedColorArray(); var uv := PackedVector2Array(); var idx := PackedInt32Array(); var n := 0
-	for q: Array in sparks():
+	for q: Array in (sparks() if list.is_empty() else list):
 		var a := s - float(q[0]); var life: float = q[1]
 		if a <= 0.0 or a >= life: continue
 		var head := _spark_at(q, a); var tail := _spark_at(q, maxf(0.0, a - 0.018)); var d := head - tail

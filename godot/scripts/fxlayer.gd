@@ -1,7 +1,7 @@
 class_name FxLayer
 extends RefCounted
-## The toy room's bottle-rocket effects that the screen moves by itself (Fx: the rockets' smoke and sparks, the peonies'
-## stars and their glitter). Each kind is a ring of places in a few blocks: a mesh made once, with a few quads for each place
+## The toy room's effects that the screen moves by itself (Fx: the bottle rockets' smoke and sparks, the peonies' stars
+## and their glitter, the toy flamethrower's fire). Each kind is a ring of places in a few blocks: a mesh made once, with a few quads for each place
 ## of a block (drawn once for each block), and a picture of numbers, a row a place, saying when the thing there was let go,
 ## where, how fast, for how long, and how it looks. The shader works out from those and the effects' clock (now) where it is
 ## and how it looks, as Fx worked it out a step at a time before (the same drag, rise and fall, growth, fading and flicker,
@@ -24,9 +24,10 @@ var dirty := false
 var latest := -1.0                    # the latest of b_until
 var on := false                       # some block drawn now
 
-const TEXELS := {"puff": 5, "spark": 2, "star": 4}
+const TEXELS := {"puff": 5, "spark": 2, "star": 4, "fire": 4}
 ## the quads of a place: a puff one; a spark its streak (mixed) and its hot speck (added); a star its streak and head,
-## GLITTER_N specks of glitter shed as it burns and four more where it burns out (mixed), its white-hot middle (added)
+## GLITTER_N specks of glitter shed as it burns and four more where it burns out (mixed), its white-hot middle (added); a
+## ball of fire its flame (mixed) and its glow (added)
 static func roles(k: String) -> int:
 	return 2 + Fx.GLITTER_N + 4 if k == "star" else 1
 static func adds(k: String) -> bool:
@@ -45,7 +46,7 @@ func _init(k: String, per_block: int, n_blocks: int, parent: Node3D, sort: float
 			mi.custom_aabb = AABB(Vector3(-2000, -2000, -2000), Vector3(4000, 4000, 4000))   # (never culled: where it is, the shader says)
 			mi.sorting_offset = sort + (0.01 if add else 0.0)   # (laid over the smoke, the added light over the rest, as Fx drew them)
 			var m := ShaderMaterial.new(); m.shader = _shader(k, add)
-			m.set_shader_parameter("data", tex); m.set_shader_parameter("tex", Fx._bursts_tex()); m.set_shader_parameter("base", b * per); m.set_shader_parameter("now", 0.0)
+			m.set_shader_parameter("data", tex); m.set_shader_parameter("tex", Fx._fire_tex() if k == "fire" else Fx._bursts_tex()); m.set_shader_parameter("base", b * per); m.set_shader_parameter("now", 0.0)
 			mi.material_override = m; mi.visible = false; parent.add_child(mi)
 			pair.push_back(mi); mpair.push_back(m)
 		nodes.push_back(pair); mats.push_back(mpair)
@@ -134,7 +135,8 @@ static func _shader(k: String, add: bool) -> Shader:
 			"SPARK_GRAV": Fx.SPARK_GRAV, "PEONY_DRAG": Fx.PEONY_DRAG, "PEONY_GRAV": Fx.PEONY_GRAV, "STAR_TAIL": Fx.STAR_TAIL, "STAR_W": Fx.STAR_W,
 			"STAR_HEAD": Fx.STAR_HEAD, "GLITTER_DT": Fx.GLITTER_DT, "GLITTER_W": Fx.GLITTER_W, "GLITTER_LX": Fx.GLITTER_LIFE.x,
 			"GLITTER_LS": Fx.GLITTER_LIFE.y - Fx.GLITTER_LIFE.x, "GLIT_DRAG": Fx.GLIT_DRAG, "GLIT_GRAV": Fx.GLIT_GRAV, "END_LX": Fx.END_LIFE.x,
-			"END_LS": Fx.END_LIFE.y - Fx.END_LIFE.x}
+			"END_LS": Fx.END_LIFE.y - Fx.END_LIFE.x, "FIRE_DRAG": Fx.TORCH_DRAG, "FIRE_RISE": Fx.TORCH_RISE, "FIRE_GO": Fx.TORCH_GO,
+			"FW": 1.0 / (1 + Fx.FIRE_KINDS)}
 		for nm: String in n: code = code.replace("$" + nm, "%.6f" % float(n[nm]))
 		code = code.replace("$STAR_GOLD", "%.6f, %.6f, %.6f" % [Fx.STAR_GOLD.r, Fx.STAR_GOLD.g, Fx.STAR_GOLD.b]).replace("$GLITTER_N", str(Fx.GLITTER_N))
 		var sh := Shader.new(); sh.code = code; _shaders[key] = sh
@@ -149,6 +151,17 @@ uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable, hint_
 uniform float now;
 uniform int base;
 $SHOWN
+#if defined(FIRE) && !defined(ADD)
+varying float fire_k;
+// the fire's colour (as shown) by how far it has burnt: white-hot, pale yellow, orange, red, then smoke
+vec3 fire_col(float k) {
+	vec3 c = mix(vec3(1.0, 0.97, 0.86), vec3(1.0, 0.88, 0.56), smoothstep(0.0, 0.3, k));
+	c = mix(c, vec3(1.0, 0.62, 0.22), smoothstep(0.28, 0.5, k));
+	c = mix(c, vec3(0.92, 0.35, 0.08), smoothstep(0.5, 0.68, k));
+	c = mix(c, vec3(0.42, 0.12, 0.05), smoothstep(0.68, 0.84, k));
+	return mix(c, vec3(0.13, 0.12, 0.11), smoothstep(0.84, 0.97, k));
+}
+#endif
 vec4 dat(int slot, int k) { return texelFetch(data, ivec2(k, slot), 0); }
 // where a thing let go at p with velocity v is t seconds on, slowed by its drag d and pulled down by g
 vec3 fall(vec3 p, vec3 v, float d, float g, float t) {
@@ -161,7 +174,7 @@ void vertex() {
 	float sx = (corner == 1 || corner == 2) ? 1.0 : -1.0; float sy = corner >= 2 ? 1.0 : -1.0;
 	vec3 eye = INV_VIEW_MATRIX[3].xyz; vec3 bx = INV_VIEW_MATRIX[0].xyz; vec3 by = INV_VIEW_MATRIX[1].xyz;
 	bool live = true; bool strip = false; vec3 p = vec3(0.0); vec3 a = vec3(0.0); vec3 hx = bx; vec3 hy = by; float w = 0.0;
-	vec4 c0 = vec4(0.0); vec4 c1 = vec4(0.0); float part = 1.0;
+	vec4 c0 = vec4(0.0); vec4 c1 = vec4(0.0); float part = 1.0; float cell = 0.0;
 #ifdef PUFF
 	// the smoke: drifting, rising a little, spreading, turning and thinning; thin seen along the trail, and right in front of you
 	vec4 d0 = dat(slot, 0); vec4 d1 = dat(slot, 1); vec4 d2 = dat(slot, 2); vec4 d3 = dat(slot, 3); vec4 d4 = dat(slot, 4);
@@ -240,6 +253,29 @@ void vertex() {
 		w = max($GLITTER_W * (1.0 - 0.5 * u), distance(eye, p) * $PX * 2.2); c0 = vec4(1.0, 0.8, 0.35, (1.0 - u * u) * tw); c1 = c0; part = 1.0;
 	}
 #endif
+#ifdef FIRE
+	// a ball of the toy flamethrower's fire: thrown out of the burner, slowing as it goes and rising, swelling (most of it
+	// as it goes out) and turning as it burns; white-hot at first, its heart hotter than its edge, then yellow, orange,
+	// red, and dark as it goes out (the fragment colours it, by fire_k); its glow (added) while it is young. Thin right in
+	// front of you (it is let go there)
+	vec4 d0 = dat(slot, 0); vec4 d1 = dat(slot, 1); vec4 d2 = dat(slot, 2); vec4 d3 = dat(slot, 3);
+	float age = now - d0.w; float k = age / max(d1.w, 1e-6); float tt = max(age, 0.0);
+	live = age >= 0.0 && k < 1.0; k = clamp(k, 0.0, 1.0);
+	p = fall(d0.xyz, d1.xyz, $FIRE_DRAG, -$FIRE_RISE, tt);
+	float gone = clamp((1.0 - exp(-$FIRE_DRAG * tt)) / max(1.0 - exp(-$FIRE_DRAG * d1.w), 1e-6), 0.0, 1.0);
+	w = mix(d2.x, d2.y, clamp($FIRE_GO * (0.8 * gone + 0.2 * gone * gone) + (1.0 - $FIRE_GO) * pow(k, 1.5), 0.0, 1.0));
+	float near = smoothstep(0.25, 0.9, distance(eye, p));
+	float tn = d2.z + tt * d2.w; float cs = cos(tn); float sn = sin(tn);
+	hx = (bx * cs + by * sn) * d3.y; hy = by * cs - bx * sn;
+#ifdef ADD
+	float g = (1.0 - smoothstep(0.08, 0.6, k)) * near; live = live && g > 0.003;
+	w *= 1.1; c0 = vec4(1.0, 0.6, 0.25, 0.3 * g); c1 = c0; cell = 0.0;
+#else
+	float al = (1.0 - smoothstep(0.72, 1.0, k)) * min(1.0, tt * 40.0) * near;
+	live = live && al > 0.004;
+	fire_k = k; c0 = vec4(1.0, 1.0, 1.0, al); c1 = c0; cell = 1.0 + d3.x;
+#endif
+#endif
 	vec3 wp;
 	if (strip) {   // from a to p (its head), w wide, turned to face you
 		vec3 along = p - a; vec3 side = cross(along, eye - p);
@@ -252,6 +288,9 @@ void vertex() {
 	// the picture's parts, across: the soft line, the round speck (half as wide each), the puffs
 	float u0 = part < 1.5 ? part * 0.5 * $PW : (part - 1.0) * $PW;
 	float u1 = u0 + (part < 1.5 ? 0.5 * $PW : $PW);
+#ifdef FIRE
+	u0 = cell * $FW; u1 = u0 + $FW;   // (the fire's own pictures: its glow, its balls)
+#endif
 	UV = vec2(sx < 0.0 ? u0 : u1, sy < 0.0 ? 1.0 : 0.0);
 	COLOR = sy < 0.0 ? c0 : c1;
 #ifndef FPLUS
@@ -262,12 +301,23 @@ void vertex() {
 	VERTEX = live ? (VIEW_MATRIX * vec4(wp, 1.0)).xyz : vec3(0.0, 0.0, 2.0);   // (gone, or not yet: behind you, of no size)
 }
 void fragment() {
+	vec4 tx = texture(tex, UV); vec4 col = COLOR;
+#if defined(FIRE) && !defined(ADD)
+	// a ball of fire: its colour by how far it has burnt, its heart (the picture's heat) younger than its edge; the
+	// picture gives only how thick it is, not its light
+	col.rgb = fire_col(clamp(fire_k + (1.0 - tx.r) * 0.34 - 0.06, 0.0, 1.0)); tx.rgb = vec3(1.0);
+#ifndef FPLUS
+	if (!OUTPUT_IS_SRGB) {
+		col.rgb = mix(pow((col.rgb + vec3(0.055)) * (1.0 / (1.0 + 0.055)), vec3(2.4)), col.rgb * (1.0 / 12.92), lessThan(col.rgb, vec3(0.04045)));
+	}
+#endif
+#endif
 #ifdef FPLUS
-	vec4 c = texture(tex, UV) * vec4(mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), COLOR.rgb)), COLOR.a);
+	vec4 c = tx * vec4(mix(col.rgb / 12.92, pow((col.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), col.rgb)), col.a);
 	if (c.a <= 0.0) discard;
 	ALBEDO = shown(sh_show(c.rgb), min(c.a, 1.0), SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX); ALPHA = 1.0;
 #else
-	vec4 t = texture(tex, UV) * COLOR;
+	vec4 t = tx * col;
 	ALBEDO = t.rgb; ALPHA = t.a;
 #endif
 }

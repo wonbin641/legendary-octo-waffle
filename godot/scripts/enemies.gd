@@ -67,7 +67,7 @@ class Foe:
 	var detour_t := 0.0; var dx2 := 0.0; var dz2 := 0.0; var stuck_t := 0.0; var bx0 := 0.0; var bz0 := 0.0; var last_x := 0.0; var last_z := 0.0; var has_last := false; var pin_t := 0.0; var ghost_t := 0.0
 	var zig_t := 0.0; var fx_ := 0.0; var fz_ := 0.0; var bit := false; var roared := false; var tossed := false; var v0 := 0.0; var pass_v := 0.0; var slot = null; var claim_t := 0.0; var sg_cd := 0.0
 	var bleed_n := 0; var bleed_t := 0.0; var bleed_acc := 0.0; var k := {}; var legs: Array = []; var body: Node3D = null; var head: Node3D = null; var jaw: Node3D = null; var rig: Dictionary = {}; var neck_base: Array = []; var yaw_off := 0.0
-	var burn_t := 0.0; var burn_tick := 0.0   # set alight by the spray-can flamethrower: how long it burns on, the next tick
+	var burn_t := 0.0; var burn_tick := 0.0   # set alight by the toy flamethrower: how long it burns on, the next tick
 	var fuse := 0.0; var beep2 := false; var flame_on := 0.0; var flame_acc := 0.0; var flame_snd := 0.0; var aim_t := 0.0; var laser: MeshInstance3D = null   # a flying thing; a head that takes more than the gun's usual headshot (0: the usual)
 	var body_meshes: Array = []; var body_known := false   # the meshes of its body (a hit's glow goes on them), found once
 	var far: MeshInstance3D = null; var is_far := false; var no_far := false; var casts := -1   # far away: one baked mesh (see bake_far); the moon's shadow (-1 not yet set)
@@ -834,7 +834,7 @@ func sight_all() -> void:
 		e.dist = Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z).length(); e.g.visible = e.dist < vis * (1.6 if e.boss else 1.0)
 		if not e.g.visible: e.bar.visible = false
 
-## the spray-can flamethrower's fire sets what it hits alight: it burns for BURN_T after the last hit (each hit starts it
+## the toy flamethrower's fire sets what it hits alight: it burns for BURN_T after the last hit (each hit starts it
 ## over, it does not stack), BURN_DMG every BURN_EVERY s, small flames rising off it; a toy it burns down is your kill
 const BURN_T := 3.0
 const BURN_EVERY := 0.5

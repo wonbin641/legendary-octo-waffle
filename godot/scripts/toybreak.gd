@@ -3,7 +3,7 @@ extends RefCounted
 ## Stage 5 (Godot only): toys do not bleed, they break. What a hit does to each kind (a plastic soldier's skin whitens
 ## where it was struck and its helmet or pack is knocked off; a brick figure sheds studs, then its hat and its cape; a
 ## wind-up robot's clear cover jumps open over its gears and board, its face winces, and it sparks), what a water gun, a
-## soda can and the spray can leave on
+## soda can and the toy flamethrower leave on
 ## a toy (wet and squeaking, sticky and fizzing, scorched and smoking), how each kind falls (a soldier topples stiff on
 ## its base, or spins off through the air from a blast; an action figure pops apart at its joints and its head rolls
 ## away; a wind-up robot unwinds, whirls three times on its treads, puffs black out of its exhaust and tips over onto its
@@ -547,7 +547,7 @@ func goo_feet(at: Vector3, fl: String, dt: float) -> void:
 	if rng.randf() < dt * 5.0: bit(at + Vector3(rnd(-0.4, 0.4), 0.3, rnd(-0.4, 0.4)), Color(GOO_COL[fl], 0.8), 0.4, Vector3(0, -0.6, 0), 0.03, 0.02, 10.0)
 	snd("toy_fizz", at, 0.7, 1.1)
 
-## the spray can's fire is on it (called each frame it burns): its plastic scorches black, and smoke stands over it
+## the toy flamethrower's fire is on it (called each frame it burns): its plastic scorches black, and smoke stands over it
 func burning(e: Enemies.Foe, dt: float) -> void:
 	if not on() or e.g == null: return
 	e.k.char = minf(1.0, float(e.k.get("char", 0.0)) + dt / CHAR_T); e.k.smoke = SMOKE_AFTER; _skin(e); _wake(e)

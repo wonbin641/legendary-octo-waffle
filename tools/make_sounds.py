@@ -140,7 +140,9 @@ SOUNDS = {
     'toy_shot_gl': lambda: [T('triangle', 260, 110, 0.16, 0.8), T('sine', 520, 260, 0.1, 0.3), N(0.04, 'bandpass', 1500, 600, 1.5, 0.4)],
     'toy_shot_lmg': lambda: [T('triangle', 620, 250, 0.05, 0.55), N(0.025, 'highpass', 3800, 2200, 0.8, 0.5), T('sine', 1300, 700, 0.03, 0.15)],
     'toy_hit_lmg': lambda: [N(0.025, 'bandpass', 1700, 900, 2, 0.4), T('sine', 500, 260, 0.03, 0.2)],
-    'toy_shot_flame': lambda: [N(0.16, 'bandpass', 1800, 2600, 0.6, 0.45), N(0.16, 'lowpass', 600, 400, 0.6, 0.3)],
+    # the toy flamethrower's gas going through its burner (1.47.0: a deep roar and its rush, twenty a second; as much noise
+    # as the spray can's hiss took before it, so that the sounds after keep theirs)
+    'toy_shot_flame': lambda: [N(0.2, 'lowpass', 650, 320, 0.7, 0.6), N(0.12, 'bandpass', 1400, 800, 0.7, 0.32)],
     'toy_ruler': lambda: [N(0.03, 'bandpass', 2200, 1300, 1.5, 0.9), T('square', 900, 420, 0.04, 0.25), T('sine', 260, 150, 0.06, 0.3)],
     'toy_click': lambda: [N(0.03, 'bandpass', 1900, 1200, 2, 0.5), T('square', 720, 480, 0.025, 0.12)],
     # ---- the toy room's screens (new sounds go here, at the end: the ones above keep their noise) ----
@@ -591,6 +593,23 @@ SOUNDS = {
                           N(0.8, 'lowpass', 900, 160, 0.6, 0.4, 0.09), N(1.7, 'highpass', 7200, 4200, 0.5, 0.22, 0.12), N(1.2, 'bandpass', 3400, 2100, 0.6, 0.16, 0.2)]
                          + [N(0.006 + 0.007 * random.random(), 'highpass', 3600 + 3800 * random.random(), 2600, 1, (0.55 + 0.4 * random.random()) * (1.0 - i / 80.0) ** 1.6,
                               0.22 + 1.75 * (i / 80.0) ** 1.4 + 0.02 * random.random()) for i in range(80)],
+    # ---- stage 5's toy flamethrower (1.47.0, TorchArt): its lighter, its straps and its can ----
+    # the lighter's lid flicked open: the hinge's click and the case's bright ring
+    'toy_zippo_open': lambda: [N(0.012, 'highpass', 5200, 3800, 1, 0.5), T('square', 1700, 1600, 0.012, 0.1)] + ping(2950, 0.32, 0.008, 0.7) + ping(4100, 0.12, 0.008, 0.5),
+    # ...pushed shut: a duller clack, its ring stopped short
+    'toy_zippo_close': lambda: [N(0.03, 'bandpass', 2400, 1500, 1.8, 0.6), T('square', 980, 900, 0.025, 0.14), T('sine', 2200, 2190, 0.06, 0.12, 0.004)],
+    # ...its wheel struck on the flint: the rasp, and the sparks spitting
+    'toy_zippo_strike': lambda: [N(0.07, 'bandpass', 3000, 1900, 1.2, 0.6), N(0.05, 'highpass', 5000, 3500, 1, 0.3, 0.01)]
+                                + [N(0.006 + 0.004 * (i % 3), 'highpass', 5400 + 600 * (i % 4), 3800, 1, 0.42 - 0.04 * i, 0.03 + 0.017 * i) for i in range(8)],
+    # ...and its wick taking the flame: a soft whump, a breath of fire
+    'toy_torch_light': lambda: [N(0.3, 'lowpass', 900, 200, 0.7, 0.55), T('sine', 140, 80, 0.16, 0.3), N(0.25, 'bandpass', 1200, 600, 0.8, 0.2, 0.03)],
+    # a strap's latch flipped open, or a strap pressed shut on it: a small iron click
+    'toy_latch': lambda: [N(0.015, 'bandpass', 3200, 2200, 2, 0.6), T('square', 1350, 1200, 0.015, 0.12)] + clank(1900, 0.18, 0.012),
+    # the can pushed back off the valve and lifted out: the gas's short hiss, the tin scraping the cradle, a hollow knock
+    'toy_can_out': lambda: [N(0.22, 'highpass', 4800, 6200, 0.7, 0.35), N(0.16, 'bandpass', 1500, 900, 1.2, 0.3, 0.12), T('sine', 520, 430, 0.12, 0.3, 0.24), T('sine', 1180, 1100, 0.08, 0.12, 0.24)],
+    # the next can set in: the tin's hollow knock in the cup, the spring, the valve's click as it goes home and its breath of gas
+    'toy_can_in': lambda: [T('sine', 480, 400, 0.14, 0.38), T('sine', 1100, 1050, 0.09, 0.14), N(0.04, 'bandpass', 1200, 700, 1.5, 0.35), T('sine', 900, 1500, 0.06, 0.06, 0.05)]
+                          + [N(0.012, 'bandpass', 3400, 2500, 2, 0.5, 0.14), T('square', 1500, 1350, 0.014, 0.1, 0.14), N(0.08, 'highpass', 5000, 6000, 0.7, 0.18, 0.15)],
 }
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]

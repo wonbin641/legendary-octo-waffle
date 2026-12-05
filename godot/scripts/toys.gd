@@ -1,10 +1,10 @@
 class_name Toys
 ## Stage 5's guns are toys. The same eight guns underneath, each drawn as something from the toy box, and one more that only
-## this stage has (the spray-can flamethrower). The jab swings a 30 cm ruler.
+## this stage has (the toy flamethrower: a gas can and a lighter on a pistol grip, TorchArt). The jab swings a 30 cm ruler.
 
 const NAMES := {"pistol": "다트 권총", "shotgun": "펌프 물총", "rifle": "너프 블래스터", "smg": "연발 딱총", "sniper": "레이저 포인터 라이플", "gl": "탱탱볼 새총",
-	"lmg": "고무줄 개틀링건", "rocket": "병로켓 발사기", "flame": "스프레이 화염방사기", "ruler": "30cm 자"}
-const LENGTH := {"pistol": 0.3, "shotgun": 0.56, "rifle": 0.62, "smg": 0.38, "sniper": 0.72, "gl": 0.32, "lmg": 0.74, "rocket": 0.43, "flame": 0.46, "ruler": 0.5}
+	"lmg": "고무줄 개틀링건", "rocket": "병로켓 발사기", "flame": "장난감 화염방사기", "ruler": "30cm 자"}
+const LENGTH := {"pistol": 0.3, "shotgun": 0.56, "rifle": 0.62, "smg": 0.38, "sniper": 0.72, "gl": 0.32, "lmg": 0.74, "rocket": 0.43, "flame": 0.43, "ruler": 0.5}
 const ORDER := ["pistol", "shotgun", "rifle", "smg", "sniper", "gl", "lmg", "rocket", "flame"]
 ## where a toy is held at the hip, if not where the others are: the slingshot a little up and in, so its drawn pouch and
 ## your hand on it are not under the toy's name at the bottom right
@@ -70,10 +70,7 @@ static func parts(id: String) -> Array:
 			["c", 0.008, 0.46, 0.018, 0.009, -0.5, "e9c46a", "z"], ["c", 0.008, 0.46, -0.018, 0.009, -0.5, "e9c46a", "z"], ["b", 0.004, 0.004, 0.44, 0.03, 0.082, -0.5, "f4d35e"], ["b", 0.004, 0.004, 0.44, -0.03, 0.082, -0.5, "f4d35e"],
 			["c", 0.008, 0.09, 0.075, 0.04, -0.26, "8d99ae", "x", -1, 0.3, 0.8], ["c", 0.014, 0.05, 0.12, 0.02, -0.26, "e63946", "y"], ["b", 0.05, 0.06, 0.16, 0, -0.02, 0.1, "c98b5a"]]
 		"rocket": return _bottle()   # the bottle-rocket launcher (its model in your hands is BottleArt's; this is its shelf picture)
-		"flame": return [   # a spray can with a lighter taped under its nozzle
-			["c", 0.05, 0.3, 0, 0.03, -0.2, "2a9d8f", "z", -1, 0.3, 0.6], ["c", 0.052, 0.1, 0, 0.03, -0.2, "f4d35e", "z"], ["c", 0.036, 0.05, 0, 0.03, -0.375, "f2f2f2", "z"], ["c", 0.012, 0.03, 0, 0.05, -0.41, "e63946", "z"],
-			["b", 0.03, 0.022, 0.08, 0, -0.035, -0.4, "e63946"], ["b", 0.03, 0.022, 0.025, 0, -0.035, -0.452, "c9ced6", 0.3, 0.85], ["b", 0.105, 0.012, 0.03, 0, -0.01, -0.33, "8d99ae"],
-			["b", 0.04, 0.13, 0.05, 0, -0.085, -0.1, "8d5a34"], ["b", 0.04, 0.03, 0.12, 0, -0.03, -0.1, "8d5a34"]]
+		"flame": return _torch()   # the toy flamethrower (its model in your hands is TorchArt's; this is its shelf picture)
 		"ruler": return [   # a clear yellow 30 cm ruler with its centimetre marks
 			["b", 0.036, 0.004, 0.5, 0, 0, -0.25, "ffe066", 0.3, 0.0, 0.8], ["b", 0.012, 0.005, 0.002, -0.01, 0.001, -0.05, "2b2d42"], ["b", 0.012, 0.005, 0.002, -0.01, 0.001, -0.1, "2b2d42"], ["b", 0.018, 0.005, 0.002, -0.008, 0.001, -0.15, "2b2d42"],
 			["b", 0.012, 0.005, 0.002, -0.01, 0.001, -0.2, "2b2d42"], ["b", 0.012, 0.005, 0.002, -0.01, 0.001, -0.25, "2b2d42"], ["b", 0.018, 0.005, 0.002, -0.008, 0.001, -0.3, "2b2d42"], ["b", 0.012, 0.005, 0.002, -0.01, 0.001, -0.35, "2b2d42"],
@@ -124,6 +121,56 @@ static func _bottle() -> Array:
 	p.append_array(_rows(BottleArt.GRIP, 12, "6b3a22")); p.append_array(_rows(BottleArt._px(BottleArt.GRIP_PANEL), 8, "5e3320"))
 	return p
 
+## the toy flamethrower's shelf picture, from the side as the photograph it came from (TorchArt's measures): the stock's
+## copper tubes and their brass nuts, the block with its knob and the cup round the can's back, the rail, the can (red
+## ahead, blue behind, the badge, its tin shoulder and neck) and its two straps, the steel connector, the brass fittings,
+## the bracket and the copper pipe under them, the burner (brass, blued toward its mouth, three rings of holes), the
+## lighter on its saddle (its case, its chimney, the wheel, the wick and the pilot burning, its lid open over the burner),
+## the frame, the guard, the trigger and the grip
+static func _torch() -> Array:
+	var by := TorchArt.BURN_Y; var cy := TorchArt.CAN_Y; var cu := "c27f60"; var iron := "4a4236"; var brass := "bf9c68"; var tin := "b7babd"; var poly := "35382f"
+	var p: Array = []
+	for path: Array in [TorchArt.STOCK_HI, TorchArt.STOCK_LO]:   # the stock: each tube in short lengths, a band near its end
+		for i in path.size() - 1:
+			var a: Vector3 = path[i]; var b: Vector3 = path[i + 1]; p.push_back(["c", 0.0064, absf(b.z - a.z) + 0.002, 0, (a.y + b.y) / 2.0, (a.z + b.z) / 2.0, cu, "z"])
+		var e: Vector3 = path[path.size() - 1]; p.push_back(["c", 0.0068, 0.0075, 0, e.y, e.z - 0.026, tin, "z"])
+	for y: float in [0.0702, 0.0376]: p.append_array([["c", 0.0100, 0.0225, 0, y, 0.0743, brass, "z"], ["c", 0.0118, 0.0175, 0, y, 0.07175, brass, "z"]])
+	p.append_array([["b", 0.03, 0.0854, 0.0345, 0, 0.0527, 0.02325, iron], ["c", 0.0392, 0.0159, 0, cy, 0.01055, iron, "z"],
+		["c", 0.0036, 0.0135, 0, 0.0855, 0.0473, brass, "y"], ["c", 0.0116, 0.0102, 0, 0.0923, 0.0473, brass, "y"], ["c", 0.0062, 0.0014, 0, 0.0989, 0.0473, brass, "y"]])
+	p.push_back(["b", 0.03, 0.0203, 0.2228, 0, 0.01465, -0.0641, iron])   # the rail
+	var red := "d0262b"; var blue := "2a3c9c"
+	p.append_array([["c", 0.0369, 0.0846, 0, cy, -0.1400, red, "z"], ["c", 0.0369, 0.0999, 0, cy, -0.04775, blue, "z"],
+		["c", 0.0374, 0.0067, 0, cy, -0.18565, tin, "z"], ["c", 0.030, 0.0162, 0, cy, -0.1971, tin, "z"], ["c", 0.0248, 0.0081, 0, cy, -0.20515, tin, "z"],
+		["c", 0.0040, 0.0072, 0, cy, -0.2136, "8a8e93", "z"]])
+	p.append_array([["c", 0.0420, 0.003, -0.04, cy - 0.0029, -0.0933, "f4f1ea", "x"], ["c", 0.0373, 0.003, -0.04, cy - 0.0029, -0.0933, "1d2a6b", "x"],
+		["c", 0.0298, 0.003, -0.04, cy - 0.0029, -0.0933, "f4f1ea", "x"], ["b", 0.003, 0.034, 0.020, -0.04, cy - 0.0029, -0.0985, red], ["b", 0.003, 0.016, 0.006, -0.04, cy - 0.0029, -0.0855, red]])
+	for z: float in TorchArt.STRAP_Z:   # the straps over the can, the ear on each one's top
+		p.append_array([["b", 0.03, 0.084, TorchArt.STRAP_W, 0, cy, z, iron], ["b", 0.03, 0.0085, 0.016, 0, cy + TorchArt.BAND_R + 0.0052, z, iron]])
+	p.append_array([["c", 0.0088, 0.0133, 0, 0.059, -0.20735, "8a8e93", "z"], ["c", 0.0086, 0.0222, 0, by, -0.2162, brass, "z"], ["c", 0.0127, 0.014, 0, by, -0.2563, brass, "z"],
+		["b", 0.03, 0.0608, 0.0225, 0, 0.0394, -0.27455, brass], ["c", 0.0124, 0.0157, 0, by, -0.27795, brass, "z"], ["c", 0.0135, 0.0113, 0, by, -0.30715, brass, "z"]])
+	p.append_array([["c", 0.0068, 0.1745, 0, 0.023, -0.26275, cu, "z"], ["c", 0.0068, 0.012, 0, 0.0295, -0.3668, cu, "y"], ["c", 0.0090, 0.0135, 0, 0.023, -0.29705, brass, "z"],
+		["c", 0.0086, 0.012, 0, 0.023, -0.1895, brass, "z"]])
+	p.append_array([["c", 0.018, 0.020, 0, by, -0.3228, "c8a66a", "z"], ["c", 0.0293, 0.055, 0, by, -0.3605, "c8a66a", "z"], ["c", 0.0293, 0.012, 0, by, -0.394, "8a5a78", "z"],
+		["c", 0.0293, 0.016, 0, by, -0.408, "3d5aa0", "z"], ["c", 0.0293, 0.010, 0, by, -0.421, "7c8088", "z"]])
+	for j in 3:   # the burner's holes seen from its side
+		var z: float = -0.3578 - 0.0146 * j
+		for dy: float in ([0.0172, 0.0, -0.0172] if j != 1 else [0.0237, 0.0091, -0.0091, -0.0237]): p.push_back(["c", 0.0034, 0.003, -0.03, by + dy, z, "1a1410", "x"])
+	p.append_array([["b", 0.03, 0.0045, 0.056, 0, 0.0662, -0.254, brass], ["b", 0.03, 0.0235, TorchArt.CASE_L, 0, 0.07875, TorchArt.LID_AT.z + TorchArt.CASE_L * 0.5, "c5c8cb"],
+		["b", 0.03, 0.0285, 0.0315, 0, 0.10475, -0.25655, "aeb1b4"], ["c", 0.0068, 0.0055, -0.002, TorchArt.WHEEL_AT.y, TorchArt.WHEEL_AT.z, "8a8e93", "x"]])
+	for r in 2:   # the chimney's holes
+		for c in 4: p.push_back(["c", 0.0016, 0.003, -0.03, 0.0985 + r * 0.0085, -0.2662 + c * 0.0062, "18191b", "x"])
+	p.append_array([["b", 0.03, 0.0045, 0.004, 0, 0.1125, TorchArt.WICK_AT.z, "e2dac8"], ["s", 0.0062, 0, 0.1235, TorchArt.WICK_AT.z, "ffb347"], ["s", 0.0038, 0, 0.1215, TorchArt.WICK_AT.z, "fff1b0"]])
+	var la := TorchArt.LID_OPEN; var hz := TorchArt.LID_AT.z; var hy := TorchArt.LID_AT.y; var lid: Array = []
+	for q: Vector2 in [Vector2(0.0, 0.0), Vector2(0.0, TorchArt.CASE_L), Vector2(TorchArt.LID_H, TorchArt.CASE_L), Vector2(TorchArt.LID_H, 0.0)]:   # [up, back] in the lid's frame, turned open
+		lid.push_back([hz + q.x * sin(la) + q.y * cos(la), hy + q.x * cos(la) - q.y * sin(la)])
+	p.append_array(_rows(lid, 6, "c5c8cb"))
+	p.append_array([["b", 0.03, 0.008, 0.153, 0, 0.002, -0.0383, poly], ["b", 0.006, 0.019, 0.006, 0, -0.0064, -0.0562, "2a2c26"]])
+	var gd: Array = TorchArt._px(TorchArt.GUARD)
+	for i in gd.size() - 1:
+		var a: Array = gd[i]; var b: Array = gd[i + 1]; p.append_array(_stair(float(a[0]), float(a[1]), float(b[0]), float(b[1]), 2, poly))
+	p.append_array(_rows(TorchArt._px(TorchArt.GRIP), 12, poly)); p.append_array(_rows(TorchArt._px(TorchArt.GRIP_PANEL), 8, "2c2f27"))
+	return p
+
 ## an outline seen from the side (its points [z, y]) as n boxes across it one above another, each as wide as the outline at
 ## its middle (a shelf picture has no slanted parts)
 static func _rows(zy: Array, n: int, col: String) -> Array:
@@ -150,6 +197,7 @@ static func _stair(z0: float, y0: float, z1: float, y1: float, n: int, col: Stri
 static func build(id: String) -> Node3D:
 	if id == "gl": return SlingArt.build()   # (the bouncy-ball slingshot is modelled in full, 1.42.0)
 	if id == "rocket": return BottleArt.build()   # (and the bottle-rocket launcher, 1.45.0)
+	if id == "flame": return TorchArt.build()   # (and the toy flamethrower, 1.47.0)
 	var g := Node3D.new()
 	for p0: Array in parts(id):
 		var p := p0.duplicate(); var tag := ""
@@ -183,7 +231,11 @@ const RELOAD_SND := {
 	"sniper": [[0.04, "toy_stretch"], [0.72, "toy_tack"]],
 	"smg": [[0.04, "toy_cyl_open"], [0.28, "toy_ring_off"], [0.6, "toy_ring_on"], [0.86, "toy_cyl_shut"]],
 	"rocket": [[0.30, "toy_rocket_in"], [0.74, "toy_hammer"]],   # (BottleArt.RL: the next rocket pushed into the bottle; the hammer cocked, BottleArt.COCK)
-	"pistol": [[0.1, "toy_click"], [0.7, "toy_mag_in"]], "gl": [[0.17, "toy_mag_out"], [0.57, "toy_mag_in"], [0.65, "toy_ball_pop", "empty"], [0.71, "toy_draw"]], "lmg": [[0.05, "toy_click"], [0.4, "toy_stretch"], [0.9, "toy_click"]], "flame": [[0.1, "toy_click"], [0.7, "toy_cork"]],
+	"pistol": [[0.1, "toy_click"], [0.7, "toy_mag_in"]], "gl": [[0.17, "toy_mag_out"], [0.57, "toy_mag_in"], [0.65, "toy_ball_pop", "empty"], [0.71, "toy_draw"]], "lmg": [[0.05, "toy_click"], [0.4, "toy_stretch"], [0.9, "toy_click"]],
+	# the toy flamethrower (TorchArt's moments): the lid pushed shut, each latch flipped, the can lifted out, the next one home
+	# on the valve, each strap pressed shut, the lid flicked open, the wheel struck, the pilot lit
+	"flame": [[0.095, "toy_zippo_close"], [0.14, "toy_latch"], [0.19, "toy_latch"], [0.33, "toy_can_out"], [0.67, "toy_can_in"], [0.75, "toy_latch"], [0.80, "toy_latch"],
+		[0.845, "toy_zippo_open"], [0.89, "toy_zippo_strike"], [0.92, "toy_torch_light"]],
 }
 ## the sounds of a toy made ready again after its shot (while it has more), by the seconds since the shot: the slingshot's
 ## next ball popping up into its pouch (heard too if a reload has begun meanwhile: that goes on), and the pouch drawn back
@@ -194,12 +246,13 @@ static func _part(g: Node3D, name: String) -> Node3D:
 	return g.get_node_or_null(name)
 
 ## how the toy looks right now: f is how far a reload has got (-1: not reloading), mag the rounds in it of max, since the seconds since the last shot.
-## The toys modelled in full say what they show (SlingArt.pose, BottleArt.pose); the others nothing
+## The toys modelled in full say what they show (SlingArt.pose, BottleArt.pose, TorchArt.pose); the others nothing
 static func pose(g: Node3D, id: String, f: float, mag: float, max_mag: float, since: float) -> Dictionary:
 	var sm := func(a: float, b: float) -> float: return clampf((f - a) / (b - a), 0.0, 1.0)   # 0 before a, 1 after b
 	match id:
 		"gl": return SlingArt.pose(g, f, mag, max_mag, since)   # the slingshot: its pouch, your left hand, the bands, the tube of balls
 		"rocket": return BottleArt.pose(g, f, mag, max_mag, since)   # the bottle launcher: the hammer, the flint wheel, the fuse, the rocket, your left hand
+		"flame": return TorchArt.pose(g, f, mag, max_mag, since)   # the toy flamethrower: the lighter, the straps, the can, the trigger, the fire, your left hand
 		"rifle":   # the empty magazine is knocked out sideways, a full one pushed up from below, then the slide is racked
 			var mag_n := _part(g, "mag"); var slide := _part(g, "slide")
 			if f < 0.0: mag_n.position = Vector3.ZERO; mag_n.rotation = Vector3.ZERO; mag_n.visible = true; slide.position.z = 0.05 * maxf(0.0, 1.0 - since / 0.08)

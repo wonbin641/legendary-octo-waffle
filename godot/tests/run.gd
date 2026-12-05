@@ -2081,7 +2081,7 @@ func _ready() -> void:
 		var n := Toys.build(id); okm = okm and n.get_child_count() >= 5 and Toys.NAMES.has(id) and Toys.LENGTH.has(id); n.free()
 	check("nine toy guns and the ruler are modelled", okm and Toys.ORDER.size() == 9)
 	g.reset(Toys.ORDER.duplicate()); g.cur = "flame"; g.cooldown = 0.0; pl.reset(0.0, 56.0, 0.0); pl.update(0.0, cam, 0.0); g.trigger = true; simt.call(1.0); g.trigger = false
-	check("the spray-can flamethrower sprays (20 a second)", g.wstate.flame.mag < 120 and g.wstate.flame.mag >= 104, g.wstate.flame.mag)
+	check("the toy flamethrower fires (20 a second)", g.wstate.flame.mag < 120 and g.wstate.flame.mag >= 104, g.wstate.flame.mag)
 	# ---- the toys' sounds, reloads and effects ----
 	gm.begin(9); pl.reset(0.0, 56.0, 0.0); pl.pitch = -0.25; pl.update(0.0, cam, 0.0); Snd.keep_log = true; g.fx = fxn; pr.fx = fxn
 	check("in the toy room the guns are toys", g.toy)
@@ -2096,20 +2096,26 @@ func _ready() -> void:
 	for nm in ["toy_hit_rifle", "toy_hit_shotgun", "toy_hit_sniper", "toy_boom", "toy_ruler", "toy_pump", "toy_stretch", "toy_boing", "toy_peony", "toy_flint"]:
 		if not ResourceLoader.exists("res://sounds/%s.wav" % nm): missing_snd.push_back(nm)
 	check("every toy sound exists", missing_snd.is_empty(), missing_snd)
-	# the spray-can flamethrower: a wide cone every way round, 15 m, six jets of 2.5 a shot, and what it hits burns on
+	# the toy flamethrower: a wide cone every way round, 15 m, eight jets of 2.5 a shot, and what it hits burns on
 	var FW: Dictionary = Custom.weapon("flame")
-	check("the spray-can flamethrower: 15 m, a cone 0.24 wide every way round (0.18 down the sights), eight jets of 2.5 a shot, 20 shots a second (400 a second when all of it lands; it was 75)",
+	check("the toy flamethrower: 15 m, a cone 0.24 wide every way round (0.18 down the sights), eight jets of 2.5 a shot, 20 shots a second (400 a second when all of it lands; it was 75)",
 		FW.range == 15.0 and FW.spread == 0.24 and FW.adsSpread == 0.18 and int(FW.pellets) == 8 and FW.dmg == 2.5 and FW.rate == 0.05 and FW.flame)
 	var fl_t = en.list.filter(func(e): return e.alive and e.type == "soldier")[0]; fl_t.hp = 2000.0; fl_t.max_hp = 2000.0; fl_t.burn_t = 0.0
 	pl.reset(0.0, 56.0, 0.0); pl.update(0.0, cam, 0.0); var fl_eye := cam.global_position; fl_t.pos = Vector3(fl_eye.x, 0.0, fl_eye.z - 7.0)
 	var fl_aim: Vector3 = Vector3(fl_t.pos.x, fl_t.pos.y + 1.0, fl_t.pos.z) - fl_eye; pl.pitch = atan2(fl_aim.y, Vector2(fl_aim.x, fl_aim.z).length()); pl.update(0.0, cam, 0.0)
-	g.reset(Toys.ORDER.duplicate()); g.cur = "flame"; g.cooldown = 0.0; var fl_n0: int = fxn._flames.size(); var fl_h0: float = fl_t.hp
+	g.reset(Toys.ORDER.duplicate()); g.cur = "flame"; g.cooldown = 0.0; var fl_n0: int = fxn.torches; var fl_f0: int = fxn.fires(); var fl_h0: float = fl_t.hp; var fl_m0: int = int(g.wstate.flame.mag)
 	seed(5300); g.trigger = true; g.trigger_edge = true
-	for i in 18: g.update(1.0 / 60.0)   # (0.3 s: six sprays, the fire thickest in the middle of its cone)
+	for i in 18: g.update(1.0 / 60.0)   # (0.3 s: six shots, the fire along the middle of its cone)
 	g.trigger = false
-	var fl_v: Vector3 = fxn._flames[fxn._flames.size() - 1][2] if fxn._flames.size() > fl_n0 else Vector3.ZERO; var fl_reach: float = fl_v.length() * Fx.FLAME_LIFE * 0.7
-	check("0.3 s of spray at a toy 7 m off hurts it, sets it alight, and its fire is drawn on every spray (two balls of flame, on a hit too) out about as far as it burns",
-		fl_t.hp < fl_h0 and fl_t.burn_t > 2.6 and fxn._flames.size() >= fl_n0 + 10 and fl_reach > 11.0 and fl_reach < 17.5, [fl_h0 - fl_t.hp, fl_t.burn_t, fxn._flames.size() - fl_n0, fl_reach])
+	var fl_shots: int = fl_m0 - int(g.wstate.flame.mag); var fl_l: Array = fxn.torch_last; var fl_ok: bool = fl_l.size() == 7
+	var fl_dir: Vector3 = (fl_l[5] as Vector3) if fl_ok else Vector3.FORWARD; var fl_o := cam.global_position
+	var fl_want: float = ((Phys.rh_t if Phys.raycast_static(fl_o, fl_dir, 15.0) else 15.0) - ((fl_l[0] as Vector3) - fl_o).dot(fl_dir)) if fl_ok else 0.0
+	var fl_sent: float = float(fl_l[6]) if fl_ok else 0.0; var fl_reach: float = float(fl_l[3]) if fl_ok else 0.0
+	var fl_past: float = ((Vector3(fl_t.pos.x, fl_t.pos.y + 1.0, fl_t.pos.z) - (fl_l[0] as Vector3)).dot(fl_dir) + 0.5) if fl_ok else 99.0
+	check("0.3 s of fire at a toy 7 m off hurts it and sets it alight; every shot throws %d balls of burning gas out of the burner, one after another, along the middle of its cone, each sent as far as the first wall or floor in its way or else 15 m from your eye (on through the toy: it does not stop it), and burning out about there (1.47.0)" % Fx.FIRE_PER,
+		fl_t.hp < fl_h0 and fl_t.burn_t > 2.6 and fl_shots >= 5 and fxn.torches - fl_n0 == Fx.FIRE_PER * fl_shots and fxn.fires() - fl_f0 == Fx.FIRE_PER * fl_shots
+		and fl_ok and absf(fl_sent - maxf(0.5, fl_want)) < 1e-3 and fl_want > fl_past and fl_reach > fl_want * 0.88 and fl_reach < fl_want * 1.08,
+		[fl_h0 - fl_t.hp, fl_t.burn_t, fl_shots, fxn.torches - fl_n0, fxn.fires() - fl_f0, fl_sent, fl_want, fl_past, fl_reach])
 	var fl_h1: float = fl_t.hp
 	for i in 160: en._burns(0.02)
 	check("a toy alight burns on for 3 s after the fire leaves it: 12 every half second, six times", is_equal_approx(fl_h1 - fl_t.hp, 6.0 * Enemies.BURN_DMG) and fl_t.burn_t == 0.0 and Enemies.BURN_DMG == 12.0, fl_h1 - fl_t.hp)
@@ -2120,7 +2126,7 @@ func _ready() -> void:
 	check("a toy the burning finishes is your kill", not fl_t.alive and gm.kills == fl_k0 + 1, [fl_t.alive, gm.kills - fl_k0])
 	var bu := Ui.new(); bu.game = gm; add_child(bu); bu._build_brief(); var bu_keep: Array = (Store.save.toy_order as Array).duplicate()
 	Store.save.toy_order = ["pistol", "shotgun", "rifle", "smg", "sniper", "gl", "flame", "lmg", "rocket"]; bu.sel = 9; bu.br_gear.text = ""; bu.br_go.disabled = true; bu._brief_gear()
-	check("stage 5's briefing with the spray can moved onto keys 1-7: its toy guns as ever, and 출동 open", bu.br_gear.text.begins_with("장난감 무기 9종") and not bu.br_go.disabled, bu.br_gear.text)
+	check("stage 5's briefing with the flamethrower moved onto keys 1-7: its toy guns as ever, and 출동 open", bu.br_gear.text.begins_with("장난감 무기 9종") and not bu.br_go.disabled, bu.br_gear.text)
 	Store.save.toy_order = bu_keep; bu.free()
 	for id in ["rifle", "shotgun", "sniper", "smg", "rocket"]:
 		g.reset(Toys.ORDER.duplicate()); g.cur = id; g.cooldown = 0.0; Snd.played.clear(); pl.pitch = -0.25; pl.update(0.0, cam, 0.0)
@@ -2373,7 +2379,7 @@ func _ready() -> void:
 	for i in 30: fxn.update(1.0 / 60.0)
 	var bt_quads := [(fxn._star_l.nodes[0][0].mesh as ArrayMesh).surface_get_array_len(0), (fxn._star_l.nodes[0][1].mesh as ArrayMesh).surface_get_array_len(0), (fxn._puff_l.nodes[0][0].mesh as ArrayMesh).surface_get_array_len(0)]
 	var bt_codes := true
-	for bt_k in ["puff", "spark", "star"]:
+	for bt_k in ["puff", "spark", "star", "fire"]:
 		for bt_add in [false, true]: bt_codes = bt_codes and not FxLayer._shader(bt_k, bt_add).code.contains("$")
 	check("drawn by the screen: a peony's stars (where it burst and when, how fast, how long, its colour and glitter), its smoke and the rockets' sparks are written down once, as they are let go, and the screen moves them; a frame on the game makes nothing for them. A block a peony: each star its streak, its head, %d specks of glitter and 4 last ones (and its white-hot middle); the smoke %d puffs at most (the oldest gives way)" % [Fx.GLITTER_N, Fx.PUFFS_MAX],
 		bt_rows and fxn._bn == [0, 0] and not fxn._star_l.dirty and fxn._star_l.shown() == [true, true] and fxn._puff_l.shown() == [true, false]
@@ -2388,6 +2394,114 @@ func _ready() -> void:
 	check("the toy room's start builds the flying bottle rocket (1.45.0: at the first launch it took 6 ms) and draws it as a speck for %d frames, so its look is made ready too; then it is hidden" % Fx.WARM_FRAMES,
 		wr_made and wr_vis == [true, true, false, false], [wr_made, wr_vis])
 	fxn.clear()
+	# ---- the toy flamethrower (1.47.0): the photographs' toy (a gas can laid in a cradle, a lighter over its burner), its fire (balls of burning gas), its reload (the can changed where it lies) ----
+	var tc_m := Toys.build("flame"); var tc_miss := []
+	for tc_nm in ["front", "rear", "can/body", "strap0/band", "strap1/band", "lid", "wheel", "spring", "trigger", "rhand", "rarm", "lhand/point", "lhand/hold", "sparks", "pilot", "pilot_glow",
+			"strike", "core", "tongue", "tongue2", "mouth"]:
+		if tc_m.get_node_or_null(tc_nm) == null: tc_miss.push_back(tc_nm)
+	check("the toy flamethrower is the photographs' toy: a red and blue gas can laid in a cradle on an iron rail under two hinged straps, its back in a cup against a spring, its valve into the brass fittings ahead of it, the burner, a chrome lighter on top (its lid, its wheel, its pilot flame on the wick), the grip and trigger, your right hand on it, your left out of sight; as it comes the can is in its place, the lid open, the pilot burning, no fire",
+		tc_miss.is_empty() and (tc_m.get_node("can") as Node3D).position.is_equal_approx(TorchArt.CAN_AT) and is_equal_approx((tc_m.get_node("lid") as Node3D).rotation.x, TorchArt.LID_OPEN)
+		and (tc_m.get_node("pilot") as Node3D).visible and not (tc_m.get_node("lhand") as Node3D).visible and not (tc_m.get_node("sparks") as Node3D).visible
+		and not (tc_m.get_node("tongue") as Node3D).visible and not (tc_m.get_node("mouth") as Node3D).visible and Toys.NAMES.flame == "장난감 화염방사기" and Weapons.EXTRA.flame.name == "장난감 화염방사기", tc_miss)
+	var tc_pic: Dictionary = ToyKit.gun_shape("flame"); var tc_cols := {}
+	for tc_q: Array in tc_pic.parts: var tc_h: String = (tc_q[tc_q.size() - 1] as Color).to_html(false); tc_cols[tc_h] = int(tc_cols.get(tc_h, 0)) + 1
+	check("its shelf picture is the toy too, from the side: the can red ahead and blue behind with its badge, the copper stock and pipe, the brass fittings and burner, the chrome lighter with its pilot flame, the olive grip; wider than it is tall",
+		tc_cols.has("d0262b") and tc_cols.has("2a3c9c") and tc_cols.has("1d2a6b") and int(tc_cols.get("c27f60", 0)) >= 10 and tc_cols.has("bf9c68") and tc_cols.has("c5c8cb") and tc_cols.has("ffb347")
+		and tc_cols.has("35382f") and (tc_pic.box as Rect2).size.x > (tc_pic.box as Rect2).size.y, tc_cols)
+	var tc_at := func(tc_fa: float, tc_ma: float, tc_sa: float) -> Dictionary:
+		var tc_ra: Dictionary = TorchArt.pose(tc_m, tc_fa, tc_ma, 120.0, tc_sa)
+		for tc_na in ["core", "tongue", "tongue2", "mouth", "pilot", "sparks", "strike", "lhand"]: tc_ra["v_" + tc_na] = (tc_m.get_node(tc_na) as Node3D).visible
+		tc_ra["spring"] = (tc_m.get_node("spring") as Node3D).scale.z
+		return tc_ra
+	tc_at.call(-1.0, 100.0, 9.0)
+	var tc_f0: Dictionary = tc_at.call(-1.0, 100.0, 0.01); var tc_f1: Dictionary = tc_at.call(-1.0, 100.0, 0.2); var tc_heat := 0.0
+	for i in 20:
+		tc_at.call(-1.0, 99.0 - i, 0.0); tc_heat = tc_at.call(-1.0, 99.0 - i, 0.05).heat
+	var tc_cool: float = tc_at.call(-1.0, 79.0, 2.05).heat; var tc_cold: float = tc_at.call(-1.0, 79.0, 9.0).heat; var tc_dry: Dictionary = tc_at.call(-1.0, 0.0, 0.01)
+	check("its shot as the moving picture shows it: the trigger pulled and the gas out of the burner in a roar of fire (its blue root, two orange tongues, the mouth's flash) that lights the room; at 0.2 s the trigger back and that fire gone (it fires 20 times a second: held, it burns on); the pilot burning while the can has gas; the burner's mouth red-hot after a second of fire, cooling over about 4 s; the can empty: no fire, the pilot out",
+		tc_f0.firing and is_equal_approx(tc_f0.trigger, -0.24) and tc_f0.v_core and tc_f0.v_tongue and tc_f0.v_tongue2 and tc_f0.v_mouth and tc_f0.light > 1.0 and tc_f0.pilot and tc_f0.v_pilot
+		and not tc_f1.firing and tc_f1.trigger == 0.0 and not tc_f1.v_tongue and not tc_f1.v_mouth and tc_f1.light == 0.0 and tc_f1.pilot
+		and tc_heat > 0.9 and tc_cool > 0.3 and tc_cool < 0.6 and tc_cold == 0.0 and not tc_dry.firing and not tc_dry.pilot and not tc_dry.v_pilot and not tc_dry.v_tongue,
+		[tc_f0, tc_f1, tc_heat, tc_cool, tc_cold, tc_dry])
+	# its reload: the can changed where it lies (it was a can screwed on at the front in one of the moving pictures: wrong, the user said)
+	var tc_rl := {"lid_open_at_0": false, "lid_shut": 0.0, "pilot_lit_wrong": [], "straps_open": 9.0, "straps_shut_at_end": true, "away": 0.0, "fwd": 0.0, "home_off": 0.0,
+		"spring": 1.0, "spring_end": 0.0, "hold": [], "sparks_early": 0, "sparks": 0, "flash": false, "spin_end": 0.0, "lid_end": 0.0, "pilot_end": false, "hand_seen": true}
+	for i in 201:
+		var tcf := i / 200.0; var tcr: Dictionary = tc_at.call(tcf, 30.0, 9.0 + tcf * TorchArt.RELOAD)
+		if i == 0: tc_rl.lid_open_at_0 = is_equal_approx(tcr.lid, TorchArt.LID_OPEN) and tcr.pilot
+		if tcf > TorchArt.R_LID.y + 0.005 and tcf < TorchArt.R_FLICK.x: tc_rl.lid_shut = maxf(tc_rl.lid_shut, absf(tcr.lid))
+		if bool(tcr.pilot) != (tcf < TorchArt.R_LID.x + 0.035 or tcf >= TorchArt.R_STRIKE.y): (tc_rl.pilot_lit_wrong as Array).push_back(tcf)
+		if tcf > TorchArt.R_LATCH[1] + TorchArt.R_SWING and tcf < TorchArt.R_SHUT[0] - 0.04: tc_rl.straps_open = minf(tc_rl.straps_open, minf(absf(tcr.straps[0]), absf(tcr.straps[1])) / absf(TorchArt.STRAP_OPEN))
+		if (tcf < TorchArt.R_LATCH[0] or tcf >= TorchArt.R_SHUT[1]) and (absf(tcr.straps[0]) > 1e-4 or absf(tcr.straps[1]) > 1e-4): tc_rl.straps_shut_at_end = false
+		tc_rl.away = maxf(tc_rl.away, (tcr.can_at as Vector3).distance_to(TorchArt.CAN_AT)); tc_rl.fwd = minf(tc_rl.fwd, (tcr.can_at as Vector3).z - TorchArt.CAN_Z)
+		if tcf < TorchArt.R_BACK.x or tcf >= TorchArt.R_HOME.y: tc_rl.home_off = maxf(tc_rl.home_off, (tcr.can_at as Vector3).distance_to(TorchArt.CAN_AT))
+		if tcf >= TorchArt.R_BACK.x and tcf < TorchArt.R_HOME.y: tc_rl.spring = minf(tc_rl.spring, tcr.spring)
+		if tcf >= TorchArt.R_HOME.y: tc_rl.spring_end = maxf(tc_rl.spring_end, absf(tcr.spring - 1.0))
+		if bool(tcr.hand) != (tcf >= TorchArt.R_GRAB and tcf < TorchArt.R_HOME.y): (tc_rl.hold as Array).push_back(tcf)
+		if not tcr.v_lhand: tc_rl.hand_seen = false
+		if tcf < TorchArt.R_STRIKE.x: tc_rl.sparks_early += int(tcr.sparks)
+		else: tc_rl.sparks = maxi(tc_rl.sparks, int(tcr.sparks))
+		if tcf >= TorchArt.R_STRIKE.x and tcf < TorchArt.R_STRIKE.x + 0.02 and tcr.v_strike: tc_rl.flash = true
+		if i == 200: tc_rl.spin_end = tcr.spin; tc_rl.lid_end = tcr.lid; tc_rl.pilot_end = tcr.pilot
+	var tc_same: bool = TorchArt.can_xf(0.44).is_equal_approx(TorchArt.can_xf(0.55))
+	check("its reload as the moving pictures show it, the can changed where it lies (never screwed on at the front): your left hand shuts the lighter's lid (the pilot goes out under it), flips each strap's latch and the straps swing open; takes the can, pushes it back against the spring off the valve, lifts its front out of the cradle and takes it away; the next comes back the same way into the same place, its back in the cup, the spring pushing it home onto the valve; each strap pressed shut, the lid flicked open, the wheel struck (sparks, a flash) and the pilot lit again",
+		tc_rl.lid_open_at_0 and tc_rl.lid_shut < 0.01 and (tc_rl.pilot_lit_wrong as Array).is_empty() and tc_rl.straps_open > 0.99 and tc_rl.straps_shut_at_end and tc_rl.away > 0.25 and tc_rl.fwd > -1e-4
+		and tc_rl.home_off < 1e-5 and tc_same and tc_rl.spring < 0.5 and tc_rl.spring_end < 1e-5 and (tc_rl.hold as Array).is_empty() and tc_rl.hand_seen and tc_rl.sparks_early == 0 and tc_rl.sparks > 20 and tc_rl.flash
+		and is_equal_approx(tc_rl.spin_end, 1.0) and is_equal_approx(tc_rl.lid_end, TorchArt.LID_OPEN) and tc_rl.pilot_end, tc_rl)
+	var tc_up := []
+	for tcf: float in [TorchArt.R_LID.x, TorchArt.R_LID.y, TorchArt.R_LATCH[0], TorchArt.R_LATCH[1], TorchArt.R_GRAB - 0.01, TorchArt.R_SHUT[0], TorchArt.R_SHUT[1], TorchArt.R_FLICK.x, TorchArt.R_FLICK.y,
+			TorchArt.R_STRIKE.x, TorchArt.R_STRIKE.y]:
+		var tc_hd: Array = TorchArt.left_hand(tcf); var tc_xf: Transform3D = tc_hd[1]
+		if tc_hd[0] or (tc_xf * TorchArt.ARM_END).y > tc_xf.origin.y - 0.25: tc_up.push_back([tcf, (tc_xf * TorchArt.ARM_END).y - tc_xf.origin.y])
+	check("your left hand reaches each thing it does from your elbow low on the left: its forearm comes up into sight from the bottom (not down from above, nor a big sleeve before your eyes)", tc_up.is_empty(), tc_up)
+	var tc_snd: Array = Toys.RELOAD_SND.flame; var tc_names: Array = tc_snd.map(func(tc_q8): return tc_q8[1]); var tc_files := true
+	for tc_n8 in tc_names: tc_files = tc_files and ResourceLoader.exists("res://sounds/%s.wav" % tc_n8)
+	check("its reload heard as it is seen: the lid clicked shut as it shuts, each latch as it is flipped and pressed, the can out as it is lifted and in as it goes home, the lid flicked open, the wheel struck, the pilot lit as the strike ends; each sound made from its recipe",
+		tc_names == ["toy_zippo_close", "toy_latch", "toy_latch", "toy_can_out", "toy_can_in", "toy_latch", "toy_latch", "toy_zippo_open", "toy_zippo_strike", "toy_torch_light"] and tc_files
+		and float(tc_snd[0][0]) >= TorchArt.R_LID.x and float(tc_snd[0][0]) <= TorchArt.R_LID.y and is_equal_approx(float(tc_snd[1][0]), TorchArt.R_LATCH[0]) and is_equal_approx(float(tc_snd[2][0]), TorchArt.R_LATCH[1])
+		and float(tc_snd[3][0]) >= TorchArt.R_LIFT.x and float(tc_snd[3][0]) <= TorchArt.R_LIFT.y and float(tc_snd[4][0]) >= TorchArt.R_HOME.x and float(tc_snd[4][0]) <= TorchArt.R_HOME.y
+		and is_equal_approx(float(tc_snd[5][0]), TorchArt.R_SHUT[0]) and is_equal_approx(float(tc_snd[6][0]), TorchArt.R_SHUT[1]) and float(tc_snd[7][0]) >= TorchArt.R_FLICK.x and float(tc_snd[7][0]) <= TorchArt.R_FLICK.y
+		and is_equal_approx(float(tc_snd[8][0]), TorchArt.R_STRIKE.x) and is_equal_approx(float(tc_snd[9][0]), TorchArt.R_STRIKE.y) and is_equal_approx(TorchArt.RELOAD, float(Weapons.EXTRA.flame.reload)), tc_names)
+	tc_m.free()
+	# in your hands: a reload heard in its steps, the can full after; its fire up against a wall; its smoke
+	gm.begin(Store.ST_TOY); pl.reset(0.0, 56.0, 0.0); pl.update(0.0, cam, 0.0); g.reset(Toys.ORDER.duplicate()); g.cur = "flame"; g.cooldown = 0.0; g.wstate.flame.mag = 0; Snd.played.clear(); g.start_reload()
+	for i in roundi(float(Weapons.EXTRA.flame.reload) * 30.0) + 4: g.update(1.0 / 30.0)
+	var tc_heard := Snd.played.filter(func(tc_n8): return tc_names.has(tc_n8))
+	check("in your hands its reload is heard in those steps, in their order, and the can is full after it", tc_heard == tc_names and int(g.wstate.flame.mag) == int(Custom.weapon("flame").mag), [tc_heard, g.wstate.flame.mag])
+	fxn.clear(); pl.reset(0.0, 64.0, PI); pl.update(0.0, cam, 0.0); var tw_o := cam.global_position; var tw_wall: float = Phys.rh_t if Phys.raycast_static(tw_o, -cam.global_basis.z, 15.0) else 99.0
+	g.reset(Toys.ORDER.duplicate()); g.cur = "flame"; g.cooldown = 0.0; seed(5301); var tw_s0: int = g.shots; var tw_m0: int = int(g.wstate.flame.mag)
+	g.trigger = true; g.trigger_edge = true; g.update(1.0 / 60.0)
+	var tw_l: Array = fxn.torch_last; var tw_ok: bool = tw_l.size() == 7; var tw_dir: Vector3 = (tw_l[5] as Vector3) if tw_ok else Vector3.FORWARD
+	var tw_want: float = ((Phys.rh_t if Phys.raycast_static(tw_o, tw_dir, 15.0) else 15.0) - ((tw_l[0] as Vector3) - tw_o).dot(tw_dir)) if tw_ok else 0.0
+	var tw_reach: float = float(tw_l[3]) if tw_ok else 0.0; var tw_w: float = float(tw_l[4]) if tw_ok else 99.0; var tw_sent: float = float(tw_l[6]) if tw_ok else 0.0
+	var tw_p0: int = fxn.puffs(); var tw_e0: int = fxn.trail_sparks()
+	for i in 11: g.update(1.0 / 60.0)
+	g.trigger = false
+	var tw_n: int = tw_m0 - int(g.wstate.flame.mag); var tw_even := 0
+	for tw_i in range(tw_s0 + 2, tw_s0 + tw_n + 1):
+		if tw_i % 2 == 0: tw_even += 1
+	check("fired at the wall 6 m off its fire burns out at the wall (not through it), less wide than the %.1f m it opens to in the open (under 60%% of it); every other shot leaves a little dark smoke where it burns out, an ember flying up out of it" % Fx.TORCH_W.y,
+		tw_wall > 5.0 and tw_wall < 7.0 and tw_ok and tw_want < 6.5 and absf(tw_sent - maxf(0.5, tw_want)) < 1e-3 and tw_reach > tw_want * 0.88 and tw_reach < tw_want * 1.08 and tw_w < Fx.TORCH_W.y * 0.6 and tw_n >= 3 and tw_even >= 1
+		and fxn.puffs() - tw_p0 == tw_even and fxn.trail_sparks() - tw_e0 == tw_even, [tw_wall, tw_sent, tw_want, tw_reach, tw_w, tw_n, tw_even, fxn.puffs() - tw_p0, fxn.trail_sparks() - tw_e0])
+	# and down the open room, level, with nothing standing in its 15 m: each ball goes the whole way
+	fxn.clear(); pl.reset(0.0, 56.0, 0.0); pl.pitch = 0.0; pl.update(0.0, cam, 0.0); var tq_o := cam.global_position
+	g.reset(Toys.ORDER.duplicate()); g.cur = "flame"; g.cooldown = 0.0; seed(5302); g.trigger = true; g.trigger_edge = true; g.update(1.0 / 60.0); g.trigger = false
+	var tq_l: Array = fxn.torch_last; var tq_ok: bool = tq_l.size() == 7; var tq_dir: Vector3 = (tq_l[5] as Vector3) if tq_ok else Vector3.FORWARD
+	var tq_open: bool = tq_ok and not Phys.raycast_static(tq_o, tq_dir, 15.0); var tq_want: float = (15.0 - ((tq_l[0] as Vector3) - tq_o).dot(tq_dir)) if tq_ok else 0.0
+	var tq_sent: float = float(tq_l[6]) if tq_ok else 0.0; var tq_reach: float = float(tq_l[3]) if tq_ok else 0.0
+	check("fired level down the open toy room (nothing standing in 15 m of its way) each ball is sent its whole 15 m from your eye, %.2f m from the burner, and burns out about there" % tq_want,
+		tq_open and absf(tq_sent - tq_want) < 1e-3 and tq_want > 14.0 and tq_reach > tq_want * 0.88 and tq_reach < tq_want * 1.08, [tq_open, tq_sent, tq_want, tq_reach])
+	var tw_life: float = (Fx.TORCH_LIFE.x + Fx.TORCH_LIFE.y) / 2.0; var tw_ws := []
+	for tw_j in 11: tw_ws.push_back(Fx.torch_w(Fx.TORCH_W.x, 4.0, tw_life, tw_life * tw_j / 10.0))
+	var tw_grows := true
+	for tw_j in 10: tw_grows = tw_grows and float(tw_ws[tw_j + 1]) > float(tw_ws[tw_j])
+	var tw_code: String = FxLayer._shader("fire", false).code; var tw_img: Image = Fx._fire_tex().get_image(); var tw_px := Fx.FIRE_PX; var tw_c: int = Fx.FIRE_PX >> 1
+	var tw_tex: bool = tw_img.get_width() == tw_px * (1 + Fx.FIRE_KINDS) and tw_img.get_height() == tw_px and tw_img.get_pixel(tw_c, tw_c).a > 0.5 and tw_img.get_pixel(0, 0).a < 0.05
+	for tw_k in Fx.FIRE_KINDS: tw_tex = tw_tex and tw_img.get_pixel(tw_px * (tw_k + 1) + tw_c, tw_c).a > 0.5 and tw_img.get_pixel(tw_px * (tw_k + 1) + 1, 1).a < 0.05
+	check("each ball of fire swells from a narrow jet out of the burner (%.2f m at first) to a billow where it burns out, slowly at first (under a fifth of the way a tenth of its life in), as the screen draws it too; drawn from pictures of its own: a soft glow and %d balls of burning gas" % [Fx.TORCH_W.x, Fx.FIRE_KINDS],
+		tw_grows and is_equal_approx(float(tw_ws[0]), Fx.TORCH_W.x) and is_equal_approx(float(tw_ws[10]), 4.0) and float(tw_ws[1]) < 0.2 * 4.0 and float(tw_ws[5]) > 0.4 * 4.0 and float(tw_ws[5]) < 0.9 * 4.0
+		and tw_code.contains("(0.8 * gone + 0.2 * gone * gone)") and tw_code.contains("pow(k, 1.5)") and tw_tex, [tw_ws, tw_tex])
+	fxn.clear(); g.reset(Toys.ORDER.duplicate()); pl.reset(0.0, 56.0, 0.0); pl.update(0.0, cam, 0.0)
 	gm.begin(1); Snd.played.clear(); g.reset(["pistol", "rifle"]); g.cur = "rifle"; g.cooldown = 0.0; pl.reset(0, 6, 0); pl.pitch = 1.2; pl.update(0.0, cam, 0.0); g.trigger = true; simt.call(0.2); g.trigger = false
 	check("outside the toy room the guns sound as before", not g.toy and Snd.played.has("shot_rifle") and not Snd.played.has("toy_shot_rifle"))
 	Snd.keep_log = false
@@ -6178,7 +6292,7 @@ func _toy_breaks(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	check("a soda can's syrup (cola brown or grape purple, by where it bursts) is on everyone in its puddle: a sticky skin of its colour, a blob on the floor under each foot and a string up to the foot that is lifted, bubbles and a fizz; gone after seven seconds",
 		sticky and stained and strung and bubbles and clean and ToyBreak.GOO_COL.has(fl), [fl, sticky, stained, strung, bubbles, clean])
 
-	# ---- the spray can: scorched darker the longer it burns, smoke over it ----
+	# ---- the toy flamethrower's fire: scorched darker the longer it burns, smoke over it ----
 	var bf: Enemies.Foe = pick.call("brick", 18.0, 50.0); var bf_mi := bf.leg_l.get_child(0) as MeshInstance3D; en.ignite(bf); s0 = fxn._smoke.p.size(); var hp_f := bf.hp
 	for i in 20: en._burns(0.1); B.tick(0.1)
 	var scorch_1: bool = str(bf.k.skin) == "s01" and (bf_mi.material_override as StandardMaterial3D).albedo_color.r < 0.7
@@ -6188,7 +6302,7 @@ func _toy_breaks(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	for i in 40: B.tick(0.1)
 	var stays: bool = str(bf.k.skin) == "s02" and not B.active.has(bf) and bf.hp == hp_f - 72.0
 	B.burning(ss, ToyBreak.CHAR_T); var sol_black: bool = str(ss.k.skin) == "s03" and ssm.albedo_color.r < scol0.r * 0.2 + 0.04 and ssm.albedo_color.g < scol0.g * 0.2 + 0.04
-	check("the spray can's fire scorches a toy's plastic: darker the longer it burns (one burn of three seconds: two steps of three; held in the fire, black), smoke standing over it while it burns and a while after; the scorch stays, the burn hurts as it did",
+	check("the toy flamethrower's fire scorches a toy's plastic: darker the longer it burns (one burn of three seconds: two steps of three; held in the fire, black), smoke standing over it while it burns and a while after; the scorch stays, the burn hurts as it did",
 		scorch_1 and scorch_2 and smoked and stays and sol_black, [bf.k.skin, scorch_1, scorch_2, smoked, stays, sol_black])
 
 	# ---- a plastic soldier falls stiff on its base; a blast throws it up, turning ----

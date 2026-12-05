@@ -559,7 +559,7 @@ func cross(ci, c: Vector2, gap: float, ink: Color, id: String) -> void:
 			K.ring(ci, c, 7.0, ink, true); K.ring(ci, c, 14.0, ink); K.ring(ci, c, 21.0, Color(ink, ink.a * 0.7))
 			for d: Vector2 in dirs: K.line(ci, c + d * 21.0, c + d * 28.0, ink, 2.0, true)
 			K.disc(ci, c, 1.8, Color(1, 0.25, 0.2, ink.a))
-		"spray":    # the spray can: its cone of mist, three arcs widening
+		"spray":    # the toy flamethrower: its cone of fire, three arcs widening
 			for i in 3: _arc(ci, c + Vector2(0, 4.0), 7.0 + i * 6.0, -PI * 0.5 - 0.5 - i * 0.07, -PI * 0.5 + 0.5 + i * 0.07, 5, Color(ink, ink.a * (1.0 - i * 0.22)), 2.0)
 			K.disc(ci, c, 1.6, ink)
 		_:          # the blaster: four thick bars, a foam dart's width

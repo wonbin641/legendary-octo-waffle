@@ -279,12 +279,14 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 		# the rocket takes the enemy nearest the crosshair with it; with nothing marked it flies straight
 		proj.rocket(muz, (f + up * 0.01).normalized(), W, rocket_lock())
 	else:
-		for k in int(W.pellets):   # (shot spreads evenly over its circle; the spray can's fire is thickest in the middle of its cone)
+		for k in int(W.pellets):   # (shot spreads evenly over its circle; the toy flamethrower's fire is thickest in the middle of its cone)
 			var a := randf() * TAU; var rr := (randf() if W.get("flame", false) else sqrt(randf())) * spr
 			var d := (f + right * cos(a) * rr + up * sin(a) * rr).normalized()
-			if W.get("flame", false) and k < 2 and fx: fx.flame(muz, d, W.range)   # the spray can's fire, out as far as it burns (on an enemy too)
 			var s_hit := Phys.raycast_static(o, d, W.range)
 			var s_t := Phys.rh_t; var s_box := Phys.rh_box; var s_n := Phys.rh_n
+			if W.get("flame", false) and k < Fx.FIRE_PER and fx:   # the toy flamethrower's fire: four balls a shot, one after another, near the middle of the cone (a jet), out as far as it burns or to a wall (on an enemy too); smoke every other shot
+				var fd := (f + (d - f) * 0.35).normalized(); var f_t: float = Phys.rh_t if Phys.raycast_static(o, fd, W.range) else float(W.range)
+				fx.torch_flame(muz, fd, maxf(0.5, f_t - (muz - o).dot(fd)), k * float(W.rate) / Fx.FIRE_PER, k == 0 and shots % 2 == 0)
 			var eh = enemies.raycast(o, d, s_t)
 			var sp_at = enemies.robots.mite.shoot_spike(o, d, eh.t if eh != null else s_t) if enemies.robots.mite != null and not enemies.robots.mite.spikes.is_empty() else null
 			if sp_at != null:   # (4-3: one of 응애's spike missiles in the shot's way, nearer than whatever else: it is shot down, 1.40.0)

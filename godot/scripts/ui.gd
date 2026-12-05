@@ -1254,7 +1254,7 @@ func _brief_gear() -> void:
 		if sel == Store.ST_ELF and Realm.picked() == "solo":   # (6-1's swap mode: the elf first, the four in turn, nobody else on the field)
 			br_gear.text = "엘프로 시작 · 전장에는 나 혼자 · Tab(또는 1~4)으로 엘프·드워프·오크·악마 교대 · 체력은 종족마다 따로\n좌클릭 공격 · 우클릭 특수 · Shift 이동기 · Q(또는 G) 폭탄 · V 단검 · F 튕겨내기 · X 비전 비기"
 		br_gear.add_theme_color_override("font_color", SODIUM); br_go.disabled = false; return
-	if sel == Store.ST_TOY:   # (first: the toy room's nine toy guns are not the layout, and its spray can is no gun of Weapons.LIST)
+	if sel == Store.ST_TOY:   # (first: the toy room's nine toy guns are not the layout, and its flamethrower is no gun of Weapons.LIST)
 		var k := ToyMatch.picked()
 		br_gear.text = "장난감 무기 9종 · 1-9번 키(무기 편성 순서가 앞 번호)" + {"rush": " · 건전지를 들면 다트 권총과 30cm 자만", "escort": " · 화물칸 탄약 상자에서 보급", "freeze": " · 탄산 캔 G"}.get(k, ""); br_go.disabled = false; return
 	var ready := []; var lo := game.layout()
