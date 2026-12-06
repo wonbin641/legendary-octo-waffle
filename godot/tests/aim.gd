@@ -51,6 +51,7 @@ func _ready() -> void:
 		covered.values().all(func(v): return v <= 0.01), covered)
 	main.guns.ads_held = false; await _bar_check()
 	await _heat_check()
+	await _laser_light_check()
 	await _toy_glare_check()
 	check("whatever names no font of its own (a drop-down's list, a tooltip) is drawn in the game's body font, which has the Korean (on the web, with no system fonts behind Godot's own, it came out as boxes)",
 		ThemeDB.fallback_font == main.f_body and main.f_body.has_char("총".unicode_at(0)) and main.f_body.has_char("탄".unicode_at(0)))
@@ -108,6 +109,25 @@ func _heat_check() -> void:
 		out[d[0]] = [c.to_html(false), e.to_html(false)]; ok = ok and good and r.position.y > vs.y * 0.8 and absf(r.get_center().x - vs.x / 2.0) < 1.0
 	s.heat = 0.0; s.hot = false; s.cool_t = 0.0
 	check("the machine gun's heat bar as drawn: low in the middle of the screen, its bright part yellow going orange at 25°C, orange-red at 85°C with the rest of it dark, a bright red when it jams at 100", ok, out)
+
+## 응애's laser pointer rifle's light (1.54.0): held down, its burst lights your hands and round you green, and each shot's light
+## dies away green too (it went the warm orange of a gun's flash as it faded, between the shots and after the burst)
+func _laser_light_check() -> void:
+	Store.save.owned = ["laser"]; Store.save.loadout = ["laser", "pistol", null, null, null, null, null]
+	main.command("start 1"); await _wait(0.6); main.player.invuln = 1e9
+	main.guns.switch_to("laser"); await _wait(0.8)
+	var fl: OmniLight3D = main.flash_light; var lit := 0; var warm := 0; var seen := []; var m0: int = int(main.guns.st().mag)
+	main.guns.trigger = true
+	for i in 90:   # (held for 30 frames, then its light dying away)
+		if i == 30: main.guns.trigger = false
+		await _frames(1)
+		if fl.light_energy > 0.05:
+			lit += 1
+			if not (fl.light_color.g > fl.light_color.r + 0.3): warm += 1; seen.push_back(fl.light_color.to_html(false))
+	main.guns.trigger = false
+	var shots: int = m0 - int(main.guns.st().mag)
+	check("응애's laser rifle: held down, its burst (%d shots) lights what is round you green, and each shot's light dies away green too, never a gun flash's warm orange" % shots,
+		main.guns.cur == "laser" and shots >= 3 and lit >= 3 and warm == 0, [main.guns.cur, shots, lit, warm, seen.slice(0, 4)])
 
 ## stage 5 not dazzling (1.34.1, the owner's): from where you start, over the lower bunk and on the upper bunk, hardly anything on
 ## the screen comes out near white (it was a sixth, a third and two thirds: the sun on every pale thing), and the room is still a

@@ -322,6 +322,7 @@ func _pose_gun(dt: float) -> void:
 	gun_smoke.step(dt)
 	flash.visible = guns.flash_t > 0.0 and guns.ads < 0.5 and not art and not GM.has("flash_art"); flash.position = Vector3(0, 0, -d[0] - 0.05) if art else Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z)
 	flash_light.light_energy = ((3.0 * (GM.flash_art as MuzzleFlash).light() if GM.has("flash_art") else 3.0) if not art else 0.0) if guns.flash_t > 0.0 else flash_light.light_energy * exp(-dt * 30)
+	if guns.flash_t > 0.0 and not art: flash_light.light_color = Color(1, 0.8, 0.5)   # (a gun's own flash: warm)
 	var own_muz: bool = not art and GM.has("flash_art") and game.rm == null   # (the machine gun: its flash lights what is ahead of its muzzle, not the gun from your eye; its tracers start at its muzzle)
 	flash_light.position = view_lens.transform * (view.transform * Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z - 0.12)) if own_muz else Vector3.ZERO
 	guns.muzzle_at = cam.global_transform * (view_lens.transform * (view.transform * Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z))) if own_muz else Vector3.INF
@@ -346,7 +347,8 @@ func _pose_gun(dt: float) -> void:
 		var end := o + f * bt; beam_dot.position = end - f * 0.04; beam_dot.scale = Vector3.ONE * clampf(0.07 + bt * 0.006, 0.07, 1.2)
 		if shown: _pointer(LaserArt.beam_from(o, am.global_transform), end)
 	var lit: float = float(toy_pose.get("light", 0.0)) if bottle or torch or cap or lz else 0.0   # the flint's sparks, the fuse, the motor's fire, the flamethrower's, the cap's: an orange light where it is (the laser rifle's burst: green)
-	flash_light.light_color = (TorchArt.LIGHT_COL if torch else CapArt.LIGHT_COL if cap else LaserArt.LIGHT_COL if lz else BottleArt.LIGHT_COL) if lit > 0.0 else Color(1, 0.8, 0.5)
+	# (its own colour as it dies away too, until a gun's flash: the laser rifle's light went orange as it faded, between its shots)
+	if lit > 0.0: flash_light.light_color = TorchArt.LIGHT_COL if torch else CapArt.LIGHT_COL if cap else LaserArt.LIGHT_COL if lz else BottleArt.LIGHT_COL
 	if lit > 0.0: flash_light.light_energy = lit; flash_light.position = view_lens.transform * (view.transform * (toy_pose.light_at as Vector3))
 	var heat: Dictionary = guns.wstate.lmg  # the machine gun goes red as it heats
 	var hk: float = (0.9 + 0.1 * sin(time * 18.0)) if heat.hot else pow(heat.heat, 1.6)
