@@ -28,6 +28,7 @@ const MOUNTS := {
 	"pistol": {"sight": true, "muzzle": true, "under": "laser"}, "shotgun": {"sight": true, "muzzle": true, "under": true}, "rifle": {"sight": true, "muzzle": true, "under": true},
 	"smg": {"sight": true, "muzzle": true, "under": true}, "sniper": {"sight": false, "muzzle": true, "under": true}, "gl": {"sight": true, "muzzle": false, "under": "laser"},
 	"lmg": {"sight": true, "muzzle": true, "under": true}, "rocket": {"sight": false, "muzzle": false, "under": false},
+	"laser": {"sight": false, "muzzle": false, "under": false},   # (응애's laser rifle, 1.54.0: as it came, its own scope and pointer)
 }
 const MOD_KEYS := ["dmg", "spread", "adsSpread", "moveSpread", "recoil", "kick", "bloom", "adsFov", "adsSpeed", "flash"]
 

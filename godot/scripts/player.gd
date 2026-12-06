@@ -77,8 +77,9 @@ var grav_k := 1.0
 var touch_t := 9.0               # how long since you last touched something (floating), and its face's way out
 var touch_n := Vector3.UP
 const ZG := {"drag": 0.12, "top": 14.0, "kick": 5.0, "bounce": 0.3}
-## how hard each gun's shot pushes you back without gravity (m/s)
-const RECOIL_PUSH := {"pistol": 1.0, "shotgun": 4.2, "rifle": 0.55, "smg": 0.3, "sniper": 5.5, "gl": 3.2, "lmg": 0.42, "rocket": 7.5}
+## how hard each gun's shot pushes you back without gravity (m/s; 응애's laser rifle, 1.54.0, a light kick as the submachine
+## gun's: a burst of it is eleven shots a second)
+const RECOIL_PUSH := {"pistol": 1.0, "shotgun": 4.2, "rifle": 0.55, "smg": 0.3, "sniper": 5.5, "gl": 3.2, "lmg": 0.42, "rocket": 7.5, "laser": 0.3}
 ## the line that says how you move, for the banners
 static func zg_hint() -> String: return "총을 쏘면 반대쪽으로 밀려납니다 · 벽이나 바닥에 닿았을 때 점프로 박차기"
 ## a shot without gravity kicks you back the other way

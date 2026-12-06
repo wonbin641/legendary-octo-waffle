@@ -75,7 +75,10 @@ class Foe:
 var list: Array[Foe] = []
 var dying: Array[Foe] = []
 var downs: Array[Foe] = []   # zombies just knocked down, in the order they fell: stage 2's corpse shot takes them (Guns._corpse_shot)
-var skip_calm := false
+var skip_calm := false   # (the touch screen's aim help, while it is set, leaves alone what calm() says: Guns)
+## what a touch screen's auto-fire and aim help leave alone (1.54.0, the owner's: a zebra kept dying before you could get
+## on it): a zebra, and any animal you have tamed or are riding. A shot you aim at one yourself still strikes it
+func calm(e: Foe) -> bool: return e.animal and (e.type == "zebra" or e.tamed or e.ridden)
 ## the browser game's isTouch, for drawing: on a phone no person, animal or robot casts the moon's shadow, and in the lab a beast
 ## is drawn baked from nearer (main sets it with the phone's settings)
 var phone := false
@@ -258,7 +261,7 @@ func raycast(o: Vector3, d: Vector3, max_t: float):
 func assist(o: Vector3, d: Vector3, max_ang: float, max_dist: float):
 	var best_score := INF; var best = null
 	for e in list:
-		if not e.alive or not e.g.visible: continue
+		if not e.alive or not e.g.visible or (skip_calm and calm(e)): continue
 		var md := max_dist * (0.5 if (e.toy and toys.camo(e)) else 1.0)   # a plastic soldier gone still: aim help reaches half as far
 		for p in (e.down_parts if e.downed else e.parts):
 			var v := part_centre(e, p) - o; var dist := v.length()

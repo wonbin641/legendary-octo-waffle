@@ -2,12 +2,12 @@ class_name Toys
 ## Stage 5's guns are toys. The same eight guns underneath, each drawn as something from the toy box, and one more that only
 ## this stage has (the toy flamethrower: a gas can and a lighter on a pistol grip, TorchArt). The jab swings a 30 cm ruler.
 ## Six are modelled in full, each from the owner's pictures (the slingshot SlingArt, the bottle-rocket launcher BottleArt,
-## the flamethrower TorchArt, the cap gun CapArt, the foam-dart blaster NerfArt, the laser pointer rifle LaserArt); the
-## others are built of plain parts (parts)
+## the flamethrower TorchArt, the cap gun CapArt, the foam-dart blaster NerfArt, the tack crossbow XbowArt); the others
+## are built of plain parts (parts)
 
-const NAMES := {"pistol": "다트 권총", "shotgun": "펌프 물총", "rifle": "너프 블래스터", "smg": "연발 딱총", "sniper": "레이저 포인터 라이플", "gl": "탱탱볼 새총",
+const NAMES := {"pistol": "다트 권총", "shotgun": "펌프 물총", "rifle": "너프 블래스터", "smg": "연발 딱총", "sniper": "압정 쇠뇌", "gl": "탱탱볼 새총",
 	"lmg": "고무줄 개틀링건", "rocket": "병로켓 발사기", "flame": "장난감 화염방사기", "ruler": "30cm 자"}
-const LENGTH := {"pistol": 0.3, "shotgun": 0.56, "rifle": 0.39, "smg": 0.37, "sniper": 0.72, "gl": 0.32, "lmg": 0.74, "rocket": 0.43, "flame": 0.43, "ruler": 0.5}
+const LENGTH := {"pistol": 0.3, "shotgun": 0.56, "rifle": 0.39, "smg": 0.37, "sniper": 0.39, "gl": 0.32, "lmg": 0.74, "rocket": 0.43, "flame": 0.43, "ruler": 0.5}
 const ORDER := ["pistol", "shotgun", "rifle", "smg", "sniper", "gl", "lmg", "rocket", "flame"]
 ## where a toy is held at the hip, if not where the others are: the slingshot a little up and in, so its drawn pouch and
 ## your hand on it are not under the toy's name at the bottom right
@@ -42,7 +42,7 @@ static func parts(id: String) -> Array:
 			["b", 0.05, 0.13, 0.06, 0, -0.1, -0.03, "2a9d8f"], ["b", 0.05, 0.06, 0.16, 0, -0.01, 0.08, "2a9d8f"], ["b", 0.012, 0.035, 0.012, 0, -0.04, -0.08, "e63946"]]
 		"rifle": return _nerf()   # the foam-dart blaster (its model in your hands is NerfArt's; this is its shelf picture)
 		"smg": return _cap()   # the cap gun (its model in your hands is CapArt's; this is its shelf picture)
-		"sniper": return _laser()   # the laser pointer rifle (its model in your hands is LaserArt's; this is its shelf picture)
+		"sniper": return _xbow()   # the tack crossbow (its model in your hands is XbowArt's; this is its shelf picture)
 		"gl":   # a pistol-grip slingshot (its model in your hands is SlingArt's; these are its shelf picture, as in the picture it came from):
 			# the far fork arm behind the near one, both yellow tubes drawn back and down to the black pouch with its swirled ball, the grip,
 			# a short clear tube of balls under it (wider than it is tall, as every toy's picture)
@@ -249,108 +249,56 @@ static func _nerf() -> Array:
 	for q: Array in N.SCREWS: p.push_back(["c", 0.0026, 0.003, -0.03, N.yp(float(q[1])), N.zp(float(q[0])), "2c2d33", "x"])
 	return p
 
-## the laser pointer rifle's shelf picture, from the side as the owner's photograph (LaserArt's measures): the barrel and the
-## magazine behind (its green strip); the black stock with its window open, its lever and its rubber pad, the buffer tube
-## and its nut, the end plate; the grip; the black upper with its rail and charging handle, the black lower and its
-## panel, the raw aluminium lower behind it, its trigger guard and trigger, the bolt catch, the selector, the silver
-## bracket (its hole and slot open); the handguard with the slots seen in its faces, its rail and the copper rail under it;
-## the copper heatsink, the laser module (its brass rings, the knurled one, the brass band with the green light in it); the
-## switch box on the rail and the silver tape, the red and black wires; the brass muzzle, the glass sleeve with its rods,
-## the light in it; the scope on its two rings (their risers, the windows in them), its turrets and its knob
-static func _laser() -> Array:
-	var L := LaserArt; var blk := "1c1d20"; var poly := "19191b"; var alu := "cfd2d6"; var brass := "d0aa6a"; var copper := "c68a72"; var green := "39ff73"; var sc := "141518"
-	var cz := func(r: float, x0: float, x1: float, y: float, col: String) -> Array:   # (round along the barrel, r its radius, between two pixels x)
-		return ["c", r, absf(x1 - x0) * L.S, 0, y, L.zp((x0 + x1) / 2.0), col, "z"]
-	var box := func(x0: float, y0: float, x1: float, y1: float, col: String) -> Array:   # (a box between two pixels of the photograph)
-		return ["b", 0.03, absf(L.yp(y1) - L.yp(y0)), absf(L.zp(x1) - L.zp(x0)), 0, (L.yp(y0) + L.yp(y1)) / 2.0, (L.zp(x0) + L.zp(x1)) / 2.0, col]
-	var teeth := func(z0: float, z1: float, y0: float, h: float, pitch: float, long: float, col: String) -> Array:   # (a rail's teeth from y0, h high)
-		var out: Array = []; var z := z0 + long * 0.5
-		while z + long * 0.5 <= z1 + 1e-6: out.push_back(["b", 0.02, h, long, 0, y0 + h * 0.5, z, col]); z += pitch
+## the tack crossbow's shelf picture (1.54.0), from the side as the owner's photograph (XbowArt's measures; its bow stood
+## up and down as the photograph shows it, where in your hands it lies flat): the far arm and its string over the stock, the
+## oak stock and grip, the near arm, its string across the stock's side to the latch; the bracket round the nose, its
+## screws, the ring sight seen edge-on on its stem; the tack laid on the top in front of the latch fin, the trigger; the
+## cork strip on the side and the spare tacks stuck in it, their knobs toward you
+static func _xbow() -> Array:
+	var X := XbowArt; var oak := "94633f"; var steel := "3d3a39"; var red := "e0262a"; var cord := "1d1b1a"; var cy := X.yp(615.0)
+	var line := func(a: Vector2, b: Vector2, w: float, n: int, col: String) -> Array:   # (a band from a to b [z, y], w thick, as short steps: at least
+		var out: Array = []                                                            # enough of them that each meets the next, none left apart)
+		n = maxi(n, ceili(absf(b.y - a.y) * 1.25 / w))   # (each step's rise at most 0.8 of its thickness: it overlaps the next)
+		for i in n:
+			var za := lerpf(a.x, b.x, float(i) / n); var zb := lerpf(a.x, b.x, float(i + 1) / n)
+			out.push_back(["b", 0.03, w, absf(zb - za) + w * 0.5, 0, lerpf(a.y, b.y, (i + 0.5) / n), (za + zb) / 2.0, col])
 		return out
-	var wire := func(pts: Array, col: String) -> Array:   # (a wire through pixels [x, y], as short steps)
+	var arm := func(sy: float, col: String) -> Array:   # (one arm of the bow, sy: up or down, along its sweep to the eyelet)
 		var out: Array = []
-		for i in pts.size() - 1:
-			var a: Array = pts[i]; var b: Array = pts[i + 1]
-			out.append_array(_stair(L.zp(float(a[0])), L.yp(float(a[1])), L.zp(float(b[0])), L.yp(float(b[1])), 3, col).map(func(q: Array) -> Array: q[2] = 0.0024; return q))
-		return out
-	var clip := func(pts: Array, r: Rect2) -> Array:   # (an outline's pixels cut to a rectangle of the photograph, as the toy's [z, y])
-		var out: Array = []
-		for pc: PackedVector2Array in Geometry2D.intersect_polygons(L._pv(pts), PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])):
-			var zy: Array = []
-			for v: Vector2 in pc: zy.push_back([L.zp(v.x), L.yp(v.y)])
-			out.push_back(zy)
+		for i in X.ARM.size() - 1:
+			var q0: Array = X.ARM[i]; var q1: Array = X.ARM[i + 1]
+			out.append_array(line.call(Vector2(X.BOW_Z + float(q0[1]), cy + sy * float(q0[0])), Vector2(X.BOW_Z + float(q1[1]), cy + sy * float(q1[0])), 0.0084 - 0.0024 * i / X.ARM.size(), 1, col))
+		out.push_back(["c", 0.0042, 0.03, 0, cy + sy * X.EYE.x, X.BOW_Z + X.EYE.y, "2a2827", "x"])
 		return out
 	var p: Array = []
-	# behind: the barrel; the magazine, its floor plate, the green strip down its side
-	p.push_back(cz.call(0.0110, 405.0, 1090.0, L.BORE_Y, "2b2c2f"))
-	p.push_back(["b", 0.022, L.MAG_Y.y - L.MAG_Y.x, L.MAG_Z.y - L.MAG_Z.x, 0, (L.MAG_Y.x + L.MAG_Y.y) / 2.0, L.MAG_C.z, poly])
-	p.push_back(["b", 0.025, 0.0048, L.MAG_Z.y - L.MAG_Z.x + 0.0034, 0, L.MAG_Y.x + 0.0024, L.MAG_C.z, "2a2b2f"])
-	p.push_back(["b", 0.023, 0.044, 0.0030, 0, L.MAG_Y.x + 0.031, L.MAG_C.z + 0.010, green])
-	# the stock (its window open), the lever in it, its rubber pad; the buffer tube, its nut, the end plate
-	p.append_array(_rows_open([L._px(L.STOCK_PX), L._px(L.WINDOW_PX)], 24, poly)); p.append_array(_rows(L._px(L.LEVER_PX), 3, "26272b"))
-	for zy: Array in clip.call(L.STOCK_PX, Rect2(2340, 700, 80, 500)): p.append_array(_rows_open([zy], 14, "0e0e10"))
-	p.append_array([cz.call(0.01485, 1808.0, 1880.0, L.yp(800.0), alu), cz.call(0.0200, 1757.0, 1808.0, L.yp(800.0), "3b342b"), box.call(1766, 736, 1792, 904, blk)])
-	# the grip (down its front, up its back)
-	var gs: Array = []
-	for q: Array in L.GRIP_SEC: gs.push_back([L.zp(float(q[1])), L.yp(float(q[0]))])
-	for i in range(L.GRIP_SEC.size() - 1, -1, -1): var q: Array = L.GRIP_SEC[i]; gs.push_back([L.zp(float(q[2])), L.yp(float(q[0]))])
-	p.append_array(_rows(gs, 16, poly))
-	# the receivers: the upper, its rail, the charging handle; the lower, its panel; the raw aluminium lower, its guard and trigger; the bolt catch, the selector; the bracket
-	p.append_array(_rows(L._px(L.UPPER_PX), 10, blk)); p.append_array(_rows(L._px(L.CH_PX), 2, blk))
-	var top := L.yp(705.0)
-	p.append_array(teeth.call(L.zp(1086.0), L.zp(1600.0), top, 0.0035, 0.010, 0.0060, blk)); p.push_back(["b", 0.02, 0.0044, L.zp(1700.0) - L.zp(1602.0), 0, top + 0.0022, (L.zp(1602.0) + L.zp(1700.0)) * 0.5, blk])
-	p.append_array(_rows(L._px(L.LOWER_PX), 12, blk)); p.append_array(_rows(L._px(L.PANEL_PX), 8, "26272b"))
-	p.append_array(_rows(L._px(L.SILVER_PX), 14, alu)); p.append_array(_rows_open([L._px(L.GUARD_F_PX)], 8, alu)); p.append_array(_rows_open([L._px(L.GUARD_R_PX)], 8, alu))
-	p.append_array(_rows(L._px(L.TRIGGER_PX), 6, "e3e5e8")); p.append_array(_rows(L._px(L.BOLT_PX), 6, blk)); p.append_array(_rows(L._px(L.SELECTOR_PX), 2, blk))
-	var hole: Array = []
-	for v: Vector2 in L._round(Vector2(1211, 951), 10.0): hole.push_back([L.zp(v.x), L.yp(v.y)])
-	p.append_array(_rows_open([L._px(L.BRACKET_PX), hole, L._px([[1259, 912], [1271, 912], [1271, 980], [1259, 980]])], 14, "b9bcc1"))
-	# the handguard: its body, the slots seen through its faces on this side, its rail; the copper rail under its front
-	p.push_back(["b", 0.046, 0.0532, L.HG_Z.z - L.HG_Z.x, 0, L.HG_Y, (L.HG_Z.x + L.HG_Z.z) * 0.5, blk])
-	for q: Array in L.HG_ROWS:
-		var a: Vector2 = L.HG_OCT[q[0]] * 0.001; var b: Vector2 = L.HG_OCT[q[1]] * 0.001; var tr: Vector2 = q[2]
-		if a.x > 0.0: continue   # (the faces on the far side: behind these)
-		var y0 := L.HG_Y + lerpf(a.y, b.y, tr.x); var y1 := L.HG_Y + lerpf(a.y, b.y, tr.y)
-		for r: Array in q[3]: p.push_back(["b", 0.01, absf(y1 - y0), absf(L.zp(float(r[1])) - L.zp(float(r[0]))), 0, (y0 + y1) * 0.5, (L.zp(float(r[0])) + L.zp(float(r[1]))) * 0.5, "0a0a0b"])
-	p.append_array(teeth.call(L.zp(486.0), L.zp(1078.0), L.HG_Y + 0.0266, 0.0029, 0.010, 0.0074, blk))
-	p.push_back(box.call(476, 869, 726, 891, copper)); p.append_array(teeth.call(L.zp(480.0), L.zp(724.0), L.yp(890.5) - 0.0036, 0.0036, 0.008, 0.0054, copper))
-	# the heatsink: its core, its block, its fins, its back plate
-	p.push_back(cz.call(0.0095, 577.0, 805.0, L.LY, "a3705c"))
-	var fins: Array = [[577.0, 600.0]]
-	for i in 9: fins.push_back([607.0 + 21.4 * i, 618.0 + 21.4 * i])
-	fins.push_back([794.0, 805.0])
-	for q: Array in fins: p.push_back(["b", 0.0244, 0.0244, (float(q[1]) - float(q[0])) * L.S, 0, L.LY, L.zp((float(q[0]) + float(q[1])) * 0.5), copper])
-	# the laser module: the boot, the brass ring, the knurled one, its black tail, the brass band (the green light in it), its ribbed black head
-	p.append_array([cz.call(0.0090, 1166.0, 1176.0, L.LY, "121214"), cz.call(0.0134, 1152.0, 1166.0, L.LY, brass), cz.call(0.0141, 1112.0, 1152.0, L.LY, "b18c52"),
-		cz.call(0.0129, 995.0, 1112.0, L.LY, blk), cz.call(0.0145, 930.0, 995.0, L.LY, brass), cz.call(0.0125, 805.0, 930.0, L.LY, blk), cz.call(0.0136, 808.0, 855.0, L.LY, blk)])
-	for i in 8: var g0 := 1.5 + i * 9.3; p.push_back(cz.call(0.0136, 930.0 - g0 - 5.2, 930.0 - g0 - 0.6, L.LY, blk))
-	p.append_array([["c", 0.0035, 0.0009, L.LX - 0.0145, L.LY, L.zp(964.0), "0b0b0c", "x"], ["c", 0.0024, 0.0009, L.LX - 0.0150, L.LY, L.zp(964.0), green, "x"]])
-	# the switch box on the rail, its button and clamp, the silver tape; the wires
-	p.append_array([box.call(1000, 688, 1049, 700, poly), box.call(986, 665, 1063, 692, poly), box.call(1007, 657, 1038, 667, "121214"), box.call(1053, 684, 1084, 759, "c3c6ca")])
-	p.append_array(wire.call([[1062, 686], [1100, 703], [1150, 722], [1190, 730], [1218, 748], [1222, 778], [1205, 798], [1172, 801]], "c91d1b"))
-	p.append_array(wire.call([[988, 688], [976, 710], [980, 735], [992, 754], [1012, 753], [1045, 752], [1075, 747], [1110, 738], [1150, 731]], "c91d1b"))
-	p.append_array(wire.call([[1170, 812], [1205, 814], [1240, 830], [1255, 855], [1258, 900], [1258, 940]], "0d0e10"))
-	p.append_array(wire.call([[1170, 806], [1210, 808], [1250, 820], [1265, 845], [1267, 880], [1266, 930], [1265, 990]], "c91d1b"))
-	# the muzzle: brass, its body, the glass sleeve between its rods (the light in its front, the dark behind), its front ring
-	p.append_array([cz.call(0.0141, 376.0, 413.0, L.BORE_Y, brass), cz.call(0.0158, 367.0, 376.0, L.BORE_Y, brass), cz.call(0.0176, 272.0, 367.0, L.BORE_Y, brass),
-		cz.call(0.0160, 243.0, 272.0, L.BORE_Y, brass), cz.call(0.0104, 205.0, 234.0, L.BORE_Y, "e9eef2"), cz.call(0.0104, 233.5, 244.0, L.BORE_Y, "060607")])
-	p.push_back(["c", 0.0112, 40.0 * L.S, 0, L.BORE_Y, L.zp(224.0), "cfe3ea", "z", -1, 0.1, 0.0, 0.45])
-	for sy: float in [-1.0, 1.0]: p.push_back(["b", 0.002, 0.0020, 42.0 * L.S, 0, L.BORE_Y + sy * 0.0128, L.zp(224.0), brass])
-	p.push_back(cz.call(0.0161, 155.0, 205.0, L.BORE_Y, brass))
-	# the scope: the rings' risers and clamps (the windows in them); the scope itself (its outline round its axis); the rings round it, their ears; the saddle, the turrets, the knob
-	for cx: float in [1283.0, 1483.0]:
-		var mount: Array = []
-		for q: Array in L.MOUNT_PX: mount.push_back([float(q[0]) + cx - 1278.0, q[1]])
-		p.append_array(_rows(L._px(mount), 5, sc)); p.push_back(box.call(cx - 42.0, 686, cx + 42.0, 707, sc)); p.push_back(box.call(cx - 38.0, 626, cx - 14.0, 684, "0a0a0b"))
-	var sp: Array = []
-	for q: Array in L.SCOPE_PROF: sp.push_back([L.zp(float(q[0])), L.SC_Y + float(q[1]) * L.S])
-	for i in range(L.SCOPE_PROF.size() - 1, -1, -1): var q: Array = L.SCOPE_PROF[i]; sp.push_back([L.zp(float(q[0])), L.SC_Y - float(q[1]) * L.S])
-	p.append_array(_rows(sp, 16, sc))
-	for cx: float in [1283.0, 1483.0]: p.append_array([box.call(cx - 36.0, 574.0 - 56.0, cx + 36.0, 574.0 + 56.0, "1d1e22"), box.call(cx - 34.0, 530, cx + 34.0, 600, "1d1e22")])
-	p.push_back(box.call(1336, 574.0 - 52.5, 1424, 574.0 + 52.5, sc))
-	p.append_array([["c", 0.0115, (521.0 - 499.0) * L.S, 0, L.yp(510.0), L.zp(1379.0), sc, "y"], ["c", 0.0134, (499.0 - 467.0) * L.S, 0, L.yp(483.0), L.zp(1379.0), "26282c", "y"],
-		["c", 0.0148, (512.0 - 488.0) * L.S, 0, L.yp(500.0), L.zp(1595.0), sc, "y"], ["c", 0.0149, (488.0 - 455.0) * L.S, 0, L.yp(471.5), L.zp(1595.0), "26282c", "y"],
-		["c", 0.0147, 0.0098, -0.024, L.yp(572.0), L.zp(1402.0), "26282c", "x"], ["c", 0.0124, 0.0008, -0.0336, L.yp(572.0), L.zp(1402.0), sc, "x"]])
+	p.append_array(arm.call(1.0, "2c2a29")); p.append_array(line.call(Vector2(X.BOW_Z + X.EYE.y, cy + X.EYE.x), Vector2(X.SC.z, X.SC.y), 0.0018, 8, cord))
+	p.append_array(_rows(X._px(X.STOCK_PX), 24, oak))
+	p.push_back(["b", 0.03, 0.0016, X.zp(1383.0) - X.zp(614.0), 0, X.TOP_Y - 0.003, (X.zp(1383.0) + X.zp(614.0)) / 2.0, "7c5233"])   # (the top's edge, a little darker)
+	p.append_array(arm.call(-1.0, steel)); p.append_array(line.call(Vector2(X.BOW_Z + X.EYE.y, cy - X.EYE.x), Vector2(X.SC.z, X.SC.y), 0.0018, 10, cord))
+	# the bracket round the nose: its front, its side plate, its top strap; the screws; the ring sight edge-on on its stem, its nuts
+	p.append_array([["b", 0.032, 0.0500, 0.0030, 0, 0.0546, X.NOSE_Z - 0.0008, steel], ["b", 0.032, X.yp(625.0) - X.yp(720.0), X.zp(700.0) - X.NOSE_Z, 0, (X.yp(625.0) + X.yp(720.0)) / 2.0, (X.zp(700.0) + X.NOSE_Z) / 2.0, steel],
+		["b", 0.032, 0.0030, X.zp(700.0) - X.NOSE_Z, 0, X.TOP_Y - 0.0012, (X.zp(700.0) + X.NOSE_Z) / 2.0, steel]])
+	p.append_array([["c", 0.0044, 0.003, -0.03, X.yp(665.0), X.zp(675.0), "5c5856", "x"], ["b", 0.0302, 0.0008, 0.0050, 0, X.yp(665.0), X.zp(675.0), "1a1918"], ["b", 0.0302, 0.0050, 0.0008, 0, X.yp(665.0), X.zp(675.0), "1a1918"]])
+	p.append_array([["b", 0.03, X.RING_OUT * 2.0, X.RING_T, 0, X.TACK_Y, X.RING_Z, steel], ["b", 0.03, 0.0690 - 0.0280, X.RING_T, 0, (0.0280 + 0.0690) / 2.0, X.RING_Z, steel],
+		["b", 0.03, 0.0062, 0.0036, 0, 0.0505, X.RING_Z - 0.0030, "2a2827"], ["b", 0.03, 0.0062, 0.0036, 0, 0.0365, X.RING_Z - 0.0030, "2a2827"]])
+	# the tack laid on the top: its knob, its body flaring to the disc, the disc, its front; the needle
+	var tz := func(o0: float, o1: float, r: float, col: String) -> Array:   # (round along it, between two of its lengths from its knob's back)
+		return ["c", r, o1 - o0, 0, X.TACK_Y, X.TACK_BACK - (o0 + o1) / 2.0, col, "z"]
+	p.append_array([tz.call(0.0, 0.0080, 0.0128, red), tz.call(0.0080, 0.0380, 0.0074, red), tz.call(0.0380, 0.0420, 0.0115, red), tz.call(0.0420, 0.0480, 0.0155, red),
+		tz.call(0.0480, 0.0498, 0.0130, "c81f23"), tz.call(0.0490, 0.0856, 0.0009, "c9c6c2")])
+	# the latch fin behind it, the trigger under the stock
+	var fin: Array = []
+	for q: Array in X.FIN: fin.push_back([float(q[0]), float(q[1])])
+	p.append_array(_rows(fin, 6, steel))
+	var tr: Array = [Vector2(X.TRIGGER_AT.z, X.TRIGGER_AT.y)]
+	for q: Array in X.TRIGGER_PX: tr.push_back(Vector2(X.zp(float(q[0])), X.yp(float(q[1]))))
+	for i in tr.size() - 1: p.append_array(line.call(tr[i], tr[i + 1], 0.0034, 1, steel))
+	# the cork strip on this side, its clips, and the four spare tacks stuck in it (their discs, their knobs toward you)
+	p.push_back(["b", 0.034, 0.024, 0.170, -0.002, X.STRIP_Y, X.STRIP_C, "b0855a"])
+	for dz: float in [-0.0815, 0.0815]: p.push_back(["b", 0.036, 0.026, 0.004, -0.002, X.STRIP_Y, X.STRIP_C + dz, steel])
+	for i in X.STRIP_N - 1:
+		var z: float = X.STRIP_Z[i + 1]
+		p.append_array([["c", 0.0155, 0.004, -0.024, X.STRIP_Y, z, "c81f23", "x"], ["c", 0.0128, 0.004, -0.030, X.STRIP_Y, z, red, "x"], ["c", 0.0050, 0.002, -0.034, X.STRIP_Y + 0.0045, z - 0.0035, "f06a6a", "x"]])
 	return p
 
 ## outlines seen from the side (their points [z, y]: the first the edge, the others holes through it) as n boxes across
@@ -400,7 +348,7 @@ static func build(id: String) -> Node3D:
 	if id == "flame": return TorchArt.build()   # (and the toy flamethrower, 1.47.0)
 	if id == "smg": return CapArt.build()   # (and the cap gun, 1.48.0)
 	if id == "rifle": return NerfArt.build()   # (and the foam-dart blaster, 1.52.0)
-	if id == "sniper": return LaserArt.build()   # (and the laser pointer rifle, 1.53.0)
+	if id == "sniper": return XbowArt.build()   # (and the tack crossbow, 1.54.0: the laser pointer rifle it took the place of is 응애's prize now, LaserArt)
 	var g := Node3D.new()
 	for p0: Array in parts(id):
 		var p := p0.duplicate(); var tag := ""
@@ -433,9 +381,11 @@ const RELOAD_SND := {
 	# out, the next one pushed home, the charging handle drawn back, let go to snap forward
 	"rifle": [[NerfArt.R_DROP, "toy_dmag_out"], [NerfArt.R_IN.x, "toy_dmag_in"], [NerfArt.R_BACK, "toy_prime_back"], [NerfArt.R_SNAP, "toy_prime_home"]],   # (the next magazine's sound from the moment it is at the well: its knock, and its catch as it goes home)
 	"shotgun": [[0.02, "toy_cork"], [0.16, "toy_glug"], [0.6, "toy_click"], [0.7, "toy_pump"], [0.8, "toy_pump"], [0.9, "toy_pump"]],
-	# the laser pointer rifle (LaserArt's moments: R_DROP, R_HOME, R_BOLT): the release pressed and the empty magazine out,
-	# the next one pushed home, the bolt catch snapping and the lights filling again
-	"sniper": [[LaserArt.R_DROP, "toy_lmag_out"], [LaserArt.R_HOME - 0.01, "toy_lmag_in"], [LaserArt.R_BOLT, "toy_lbolt"]],
+	# the tack crossbow (XbowArt's moments): the empty cork strip unclipped off its rail, the next one clipped on; the string
+	# drawn back to the latch and caught there, the tack plucked out of the strip and laid on the top (the last four only if
+	# its string was not drawn, its tack not laid, as the reload began: reload_step)
+	"sniper": [[XbowArt.R_OFF.x, "toy_xclip_out"], [XbowArt.R_ON.x + 0.02, "toy_xclip_in"], [XbowArt.R_DRAW.x, "toy_xdraw", "draw"], [XbowArt.R_DRAW.y, "toy_xlatch", "draw"],
+		[XbowArt.R_PLUCK, "toy_xpluck", "tack"], [XbowArt.R_PLACED, "toy_xtack", "tack"]],
 	# the cap gun (CapArt's moments: R_OPEN, R_OFF, R_ON, R_SHUT): the latch pushed and the cylinder swung out, the burnt ring
 	# flicked off, the next one pressed onto the star, the snap that shuts the cylinder
 	"smg": [[0.04, "toy_cyl_open"], [0.28, "toy_ring_off"], [0.66, "toy_ring_on"], [0.86, "toy_cyl_shut"]],
@@ -449,14 +399,24 @@ const RELOAD_SND := {
 ## the sounds of a toy made ready again after its shot (while it has more), by the seconds since the shot: the slingshot's
 ## next ball popping up into its pouch (heard too if a reload has begun meanwhile: that goes on), and the pouch drawn back
 ## (not then: your hand is at the tube) (SlingArt.CYCLE)
-const SHOT_SND := {"gl": [[0.30, "toy_ball_pop", "reloading too"], [0.52, "toy_draw"]]}
+const SHOT_SND := {"gl": [[0.30, "toy_ball_pop", "reloading too"], [0.52, "toy_draw"]],
+	# the tack crossbow (XbowArt.C_*): your left hand draws its string back to the latch, which catches it; plucks the next
+	# tack out of the strip and lays it on the top (not if a reload has begun: that does them)
+	"sniper": [[XbowArt.C_DRAW.x, "toy_xdraw"], [XbowArt.C_LATCH, "toy_xlatch"], [XbowArt.C_PLUCK, "toy_xpluck"], [XbowArt.C_PLACED, "toy_xtack"]]}
+
+## whether a reload's step with a third field (RELOAD_SND) is done this time (mag: the rounds it had as it began, s0 the
+## seconds since its shot then): the crossbow's as XbowArt says (its string drawn again only if it was not); the others'
+## ("empty") only if it had none left
+static func reload_step(id: String, tag: String, mag: float, s0: float) -> bool:
+	if id == "sniper": return XbowArt.reload_step(tag, mag, s0)
+	return mag <= 0.0
 
 static func _part(g: Node3D, name: String) -> Node3D:
 	return g.get_node_or_null(name)
 
 ## how the toy looks right now: f is how far a reload has got (-1: not reloading), mag the rounds in it of max, since the seconds since the last shot.
 ## The toys modelled in full say what they show (SlingArt.pose, BottleArt.pose, TorchArt.pose, CapArt.pose, NerfArt.pose,
-## LaserArt.pose); the others nothing
+## XbowArt.pose); the others nothing
 static func pose(g: Node3D, id: String, f: float, mag: float, max_mag: float, since: float) -> Dictionary:
 	var sm := func(a: float, b: float) -> float: return clampf((f - a) / (b - a), 0.0, 1.0)   # 0 before a, 1 after b
 	match id:
@@ -465,7 +425,7 @@ static func pose(g: Node3D, id: String, f: float, mag: float, max_mag: float, si
 		"flame": return TorchArt.pose(g, f, mag, max_mag, since)   # the toy flamethrower: the lighter, the straps, the can, the trigger, the fire, your left hand
 		"smg": return CapArt.pose(g, f, mag, max_mag, since)   # the cap gun: the hammer, the cylinder and its crane, the rings of caps, the fire, your hands
 		"rifle": return NerfArt.pose(g, f, mag, max_mag, since)   # the foam-dart blaster: the trigger, the darts in the magazine, the magazines, the charging handle, your hands
-		"sniper": return LaserArt.pose(g, f, mag, max_mag, since)   # the laser pointer rifle: the trigger, the magazines, the bolt catch, the lights, the burst, the case, your hands
+		"sniper": return XbowArt.pose(g, f, mag, max_mag, since)   # the tack crossbow: the trigger, the latch, the string and the bow, the tacks, the cork strips, your hands
 		"shotgun":   # the stopper comes off, a bottle tips water in (the level in the tank really rises), three strokes of the pump
 			var cap := _part(g, "cap"); var water := _part(g, "water"); var bottle := _part(g, "bottle"); var pump := _part(g, "pump"); var level := mag / max_mag
 			if f < 0.0: cap.position = Vector3.ZERO; cap.rotation = Vector3.ZERO; bottle.visible = false; pump.position.z = 0.05 * maxf(0.0, sin(clampf((since - 0.25) / 0.3, 0.0, 1.0) * PI))

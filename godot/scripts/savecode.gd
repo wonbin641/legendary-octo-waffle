@@ -12,8 +12,11 @@ const F5 := [["ver", 4], ["money", 27], ["cleared", 6], ["t1", 13], ["t6", 13], 
 const F6 := [["ver", 4], ["money", 27], ["cleared", 6], ["t1", 13], ["t6", 13], ["t5", 13], ["t2", 13], ["t3", 13], ["t4", 13], ["lo", 21], ["ih", 1], ["iv", 4], ["ij", 1], ["ivory", 6], ["own", 6]]
 const F7 := [["ver", 4], ["money", 27], ["cleared", 7], ["t1", 13], ["t6", 13], ["t5", 13], ["t2", 13], ["t3", 13], ["t4", 13], ["t7", 13], ["lo", 21], ["ih", 1], ["iv", 4], ["ij", 1], ["ivory", 6], ["own", 6]]
 const F8 := [["ver", 4], ["money", 27], ["cleared", 8], ["t1", 13], ["t6", 13], ["t5", 13], ["t2", 13], ["t3", 13], ["t4", 13], ["t7", 13], ["t8", 13], ["lo", 28], ["ih", 1], ["iv", 4], ["ij", 1], ["ivory", 6], ["own", 7]]
-# version 9 (57 letters, the Godot version) adds each gun's customisation: sight, muzzle, underbarrel (2 bits each) and paint (4 bits), in Weapons.ORDER
-const F9 := [["ver", 4], ["money", 27], ["cleared", 8], ["t1", 13], ["t6", 13], ["t5", 13], ["t2", 13], ["t3", 13], ["t4", 13], ["t7", 13], ["t8", 13], ["lo", 28], ["ih", 1], ["iv", 4], ["ij", 1], ["ivory", 6], ["own", 7],
+# version 9 (57 letters, the Godot version) adds each gun's customisation: sight, muzzle, underbarrel (2 bits each) and paint (4 bits), in Weapons.ORDER.
+# Since 1.54.0 its three spare bits at the front hold the prize guns you own (Weapons.PRIZE, a bit each: 응애's laser rifle the
+# first), and a prize in the layout is written after the eight (9 the laser rifle): a code from before reads as it did (its
+# spare bits nought, no slot past 8); one with a prize is refused by a version before 1.54.0, which knew no such gun
+const F9 := [["prize", 3], ["ver", 4], ["money", 27], ["cleared", 8], ["t1", 13], ["t6", 13], ["t5", 13], ["t2", 13], ["t3", 13], ["t4", 13], ["t7", 13], ["t8", 13], ["lo", 28], ["ih", 1], ["iv", 4], ["ij", 1], ["ivory", 6], ["own", 7],
 	["c0", 10], ["c1", 10], ["c2", 10], ["c3", 10], ["c4", 10], ["c5", 10], ["c6", 10], ["c7", 10]]
 const BY_LEN := {57: [F9, 9], 22: [F1, 1], 28: [F2, 2], 30: [F3, 3], 31: [F4, 4], 32: [F5, 5], 34: [F6, 6], 36: [F7, 7], 41: [F8, 8]}
 # which bit is which stage, as each version wrote them
@@ -51,14 +54,19 @@ static func _encode(save: Dictionary, money_lock, ivory_lock, own_lock, ver: int
 	var lo := 0
 	for i in 7:
 		var id = save.loadout[i]
-		lo += ((Weapons.ORDER.find(id) + 1) if id != null else 0) << (4 * i)
+		var c: int = (Weapons.ORDER.find(id) + 1) if id != null else 0
+		if c == 0 and ver == 9 and Weapons.PRIZE.has(id): c = Weapons.ORDER.size() + 1 + Weapons.PRIZE.find(id)   # (the browser game's code: an empty slot)
+		lo += c << (4 * i)
 	var cleared := 0; var done: Array = (save.cleared as Array).map(func(n): return int(n))   # (a save read from text holds 1.0, not 1)
 	for i in ORDER8.size():
 		if done.has(ORDER8[i]): cleared |= 1 << i
 	var own := 0; var owned: Array = save.owned if own_lock == null else own_lock
 	for i in OWN7.size():
 		if owned.has(OWN7[i]): own |= 1 << i
-	var v := {"ver": ver, "money": clampi(int(save.money) if money_lock == null else mini(int(save.money), money_lock), 0, (1 << 27) - 1), "cleared": cleared,
+	var prize := 0
+	for i in Weapons.PRIZE.size():
+		if owned.has(Weapons.PRIZE[i]): prize |= 1 << i
+	var v := {"prize": prize, "ver": ver, "money": clampi(int(save.money) if money_lock == null else mini(int(save.money), money_lock), 0, (1 << 27) - 1), "cleared": cleared,
 		"t1": t.call("t1"), "t6": t.call("t6"), "t5": t.call("t5"), "t2": t.call("t2"), "t3": t.call("t3"), "t4": t.call("t4"), "t7": t.call("t7"), "t8": t.call("t8"), "lo": lo,
 		"ih": 1 if save.items.helmet else 0, "iv": clampi(int(save.items.vest), 0, 10), "ij": 1 if save.items.jet else 0,
 		"ivory": clampi(int(save.items.ivory) if ivory_lock == null else mini(int(save.items.ivory), ivory_lock), 0, 63), "own": own}
@@ -115,10 +123,13 @@ static func decode(text: String):
 	var lo := []; var x: int = o.lo; var base := 16 if ver >= 8 else 8
 	for i in 7:
 		var c := x % base; x /= base
-		lo.push_back(Weapons.ORDER[c - 1] if (c > 0 and c <= Weapons.ORDER.size()) else null)
+		var pz: int = c - Weapons.ORDER.size() - 1   # (a prize gun, written after the eight in a code of version 9)
+		lo.push_back(Weapons.ORDER[c - 1] if (c > 0 and c <= Weapons.ORDER.size()) else (Weapons.PRIZE[pz] if (ver == 9 and pz >= 0 and pz < Weapons.PRIZE.size()) else null))
 	var owned := []
 	for i in OWN7.size():
 		if int(o.get("own", 0)) & (1 << i): owned.push_back(OWN7[i])
+	for i in Weapons.PRIZE.size():
+		if int(o.get("prize", 0)) & (1 << i): owned.push_back(Weapons.PRIZE[i])
 	var custom := {}
 	if ver == 9:
 		for i in Weapons.ORDER.size():

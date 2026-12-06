@@ -61,10 +61,12 @@ const MAG_Z := Vector2(-0.15104, -0.09120)           # the magazine: its front a
 const MAG_Y := Vector2(-0.0592, 0.0416)
 const MAG_HW := 0.0110
 const MAG_C := Vector3(0.0, -0.0088, -0.12112)       # ...its middle
-const RELOAD := 2.6                     # a reload's seconds (Weapons sniper: the empty magazine's fall is timed by it)
+const RELOAD := 2.6                     # a reload's seconds (Weapons laser: the empty magazine's fall is timed by it)
+const LENGTH := 0.72                    # how long it is held (the plain shapes' measure: Main's flash and look)
 const FLASH_T := 0.07                   # how long a shot's burst lasts at the muzzle
 const EJECT := Vector3(0.0138, 0.0730, -0.0420)      # where the case comes out (the port on the right)
 const CASE_T := 0.9                     # how long a thrown case is seen
+const CASES := 12                       # how many may be seen in the air at once (a burst, 1.54.0: one every 0.09 s)
 const LIGHT_COL := Color(0.35, 1.0, 0.5)             # the shot's light on the room
 
 # what each surface is (UV2.x in the mesh): the shader's patterns (UV2.y: which part, for knurling)
@@ -875,6 +877,10 @@ static func build() -> Node3D:
 	BottleArt._mi(g, "lr_mag", func(k: ArtKit) -> void: magazine(k, 1.0), mm, "mag")
 	var sp := BottleArt._mi(g, "lr_mag", func(k: ArtKit) -> void: magazine(k, 1.0), sm, "spent"); sp.visible = false; sp.set_meta("no_clear", true)
 	var cs := BottleArt._mi(g, "lr_case", case_mesh, art, "case"); cs.visible = false; cs.set_meta("no_clear", true)
+	# (the cases of the shots before it, still in the air through a burst: all drawn at once)
+	var cm := MultiMesh.new(); cm.transform_format = MultiMesh.TRANSFORM_3D; cm.mesh = cs.mesh; cm.instance_count = CASES - 1; cm.visible_instance_count = 0
+	var cmi := MultiMeshInstance3D.new(); cmi.name = "cases"; cmi.multimesh = cm; cmi.material_override = art; cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cmi.set_meta("no_clear", true); cmi.custom_aabb = AABB(Vector3(-0.5, -2.0, -0.5), Vector3(2.5, 3.0, 2.0)); g.add_child(cmi)
 	BottleArt._mi(g, "lr_rhand", right_hand, art, "rhand"); BottleArt._mi(g, "lr_rindex", right_index, art, "rindex").position = INDEX_AT
 	var H := Node3D.new(); H.name = "lhand"; g.add_child(H)
 	BottleArt._mi(H, "lr_lguard", left_guard, art, "guard"); BottleArt._mi(H, "lr_lhold", left_hold, art, "hold").set_meta("no_clear", true)
@@ -907,6 +913,7 @@ const R_TAP := Vector2(0.58, 0.64)     # tapped up again
 const R_BOLT := 0.70                   # the bolt catch snaps: the lights fill again
 const R_OFF := Vector2(0.74, 0.80)     # your hand off it, down and out to the left
 const R_RETURN := Vector2(0.84, 0.96)  # back under the handguard
+const RELOAD_SND := [[R_DROP, "laser_mag_out"], [R_HOME - 0.01, "laser_mag_in"], [R_BOLT, "laser_bolt"]]   # (its reload's sounds as it goes: Guns)
 const FALL_G := 6.0                    # the empty magazine's fall (metres a second each second: slower than a stone's, to be seen go)
 const MAG_LOW := Vector3(-0.08, -0.24, 0.06); const MAG_TILT := Vector3(0.35, 0.25, 0.5)   # where the next magazine comes from (out of sight), how it is turned
 const MAG_PRE := Vector3(0.0, -0.050, 0.0)   # at the well's mouth, its top just in
@@ -985,11 +992,13 @@ static func shot_sparks() -> Array:
 	return _sparks
 
 ## how it looks now: f how far a reload has got (-1: not reloading), mag the rounds left of max_mag, s the seconds since the
-## last shot (it goes on counting through a reload). Returns what it shows, for the checks and for main (its light):
-## {trigger (its turn), bolt (the catch pressed), mag (the next one, or the one in it, seen), spent (the empty one falling),
-## hand (your left: "guard" or "hold"), case (the thrown case seen), flash (the burst at the muzzle), sparks (in flight),
-## charge and power (the lights), light and light_at (the light the shot throws: how bright, where)}
-static func pose(g: Node3D, f: float, mag: float, max_mag: float, s: float) -> Dictionary:
+## last shot (it goes on counting through a reload), ages the seconds since each of the last shots, newest first (Guns'
+## shot_ages: the cases of a burst; none, only the last shot's). Returns what it shows, for the checks and for main (its
+## light): {trigger (its turn), bolt (the catch pressed), mag (the next one, or the one in it, seen), spent (the empty one
+## falling), hand (your left: "guard" or "hold"), case (the last shot's thrown case seen), cases (how many in the air),
+## flash (the burst at the muzzle), sparks (in flight), charge and power (the lights), light and light_at (the light the
+## shot throws: how bright, where)}
+static func pose(g: Node3D, f: float, mag: float, max_mag: float, s: float, ages := PackedFloat32Array()) -> Dictionary:
 	var art: ShaderMaterial = g.get_meta("mat")
 	var trig := TRIGGER_PULL * (1.0 - BottleArt._ease((s - 0.10) / 0.10)) if f < 0.0 and s < 0.3 else 0.0
 	(g.get_node("trigger") as Node3D).rotation.x = trig
@@ -1012,8 +1021,16 @@ static func pose(g: Node3D, f: float, mag: float, max_mag: float, s: float) -> D
 	var ch := charge_at(f, s)
 	for m: ShaderMaterial in [art, g.get_meta("mag_mat"), g.get_meta("spent_mat")]: m.set_shader_parameter("charge", ch.x); m.set_shader_parameter("power", ch.y)
 	# the case thrown out
-	var C: Node3D = g.get_node("case"); C.visible = f < 0.0 and s >= 0.04 and s < CASE_T
+	var C: Node3D = g.get_node("case"); C.visible = s >= 0.04 and s < CASE_T   # (on through a reload begun meanwhile: the last of a magazine, then the change)
 	if C.visible: C.transform = case_xf(s)
+	# ...and those of the shots before it, in the air still (a burst: one out every shot, each on its own way down)
+	var mm: MultiMesh = (g.get_node("cases") as MultiMeshInstance3D).multimesh; var nc := 0; var case_at := PackedVector3Array()   # (where each is, for the checks: a headless run keeps no multimesh's transforms)
+	for i in range(1, mini(ages.size(), CASES)):
+		var ag: float = ages[i]
+		if ag < 0.04 or ag >= CASE_T: continue
+		var wob := Basis(Vector3.UP, 0.21 * i) * Basis(Vector3.RIGHT, 0.13 * (i % 3))   # (not all thrown alike)
+		var cx := case_xf(ag); var cxf := Transform3D(wob * cx.basis, EJECT + wob * (cx.origin - EJECT)); mm.set_instance_transform(nc, cxf); case_at.push_back(cxf.origin); nc += 1
+	mm.visible_instance_count = nc
 	# the shot: a burst of green and white out of the muzzle (one of two stars, a shot each), its white middle, a halo, the
 	# tongue along it, a ring flat across it; the sparks; its light on the rifle
 	var firing := f < 0.0 and s < FLASH_T
@@ -1031,7 +1048,7 @@ static func pose(g: Node3D, f: float, mag: float, max_mag: float, s: float) -> D
 	var nsp := BottleArt._draw_sparks(g.get_node("sparks"), s, f < 0.0 and s < 0.7, shot_sparks())
 	art.set_shader_parameter("fire", k if firing else 0.0)
 	var light := 2.4 * k * fl if firing else 0.0
-	return {"trigger": trig, "bolt": bolt, "mag": M.visible, "spent": SP.visible, "hand": hd[0], "case": C.visible, "flash": firing, "sparks": nsp, "charge": ch.x,
+	return {"trigger": trig, "bolt": bolt, "mag": M.visible, "spent": SP.visible, "hand": hd[0], "case": C.visible, "cases": nc + (1 if C.visible else 0), "case_at": case_at, "flash": firing, "sparks": nsp, "charge": ch.x,
 		"power": ch.y, "level": lv, "light": light, "light_at": EXIT + Vector3(0.0, 0.01, -0.06)}
 
 ## how the rifle turns in your right hand as it reloads (main adds it to the gun's place): [its turn up, its roll, up,

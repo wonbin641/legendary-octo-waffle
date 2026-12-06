@@ -168,7 +168,9 @@ func _ready() -> void:
 			else: same = av == bv
 			if not same: nbad += 1; which += " %s.%s" % [id, k]
 		if Weapons.rent(id) != (int(ow.rent) if ow.has("rent") else int(a.rent)): nbad += 1; which += " %s.rent" % id
-	check("all 8 weapons have the browser game's numbers and wording (the owner's where tests/balance_overrides.json sets them)", nbad == 0 and ref.weapons.size() == Weapons.LIST.size(), which)
+	var pz_only: Array = Weapons.LIST.keys().filter(func(id8): return not ref.weapons.has(id8))
+	check("all 8 weapons have the browser game's numbers and wording (the owner's where tests/balance_overrides.json sets them); the only other gun the list has is 응애's prize, the port's own (1.54.0)",
+		nbad == 0 and ref.weapons.size() + Weapons.PRIZE.size() == Weapons.LIST.size() and pz_only == Weapons.PRIZE and not Weapons.ORDER.has("laser") and Weapons.all_ids().has("laser"), [which, pz_only])
 	var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; add_child(cam)
 	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
 	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false
@@ -442,6 +444,12 @@ func _ready() -> void:
 	Custom.set_part("rifle", "sight", "holo"); Custom.set_part("rifle", "muzzle", "sup"); Custom.set_part("rifle", "under", "vgrip"); Custom.set_part("rifle", "paint", "gold"); Custom.set_part("pistol", "under", "vgrip"); Custom.set_part("smg", "paint", "pink")
 	var code9 := SaveCode.encode(Store.save); var back9 = SaveCode.decode(code9)
 	check("the save code carries gun customisation (57 letters)", code9.replace("-", "").length() == 57 and back9 != null and back9.custom.rifle == {"sight": "holo", "muzzle": "sup", "under": "vgrip", "paint": "gold"} and back9.custom.smg.paint == "pink" and int(back9.money) == 54321 and back9.owned == ["rifle"], code9)
+	Store.save.owned = ["rifle", "laser"]; Store.save.loadout = ["pistol", "laser", "rifle", null, null, null, null]
+	var pzc := SaveCode.encode(Store.save); var pzb = SaveCode.decode(pzc)
+	check("the save code carries 응애's prize (1.54.0): the laser pointer rifle owned (a bit of the three spare at the front of the code) and in the layout (9, after the eight); still 57 letters, and one without it (those bits nought) reads as it did",
+		pzc.replace("-", "").length() == 57 and pzb != null and (pzb.owned as Array).has("laser") and (pzb.owned as Array).has("rifle") and pzb.loadout[1] == "laser" and pzb.loadout[2] == "rifle"
+		and SaveCode.F9[0] == ["prize", 3] and not (back9.owned as Array).has("laser"), [pzc, pzb])
+	Store.save.owned = ["rifle"]; Store.save.loadout = ["pistol", "rifle", null, null, null, null, null]
 	check("a part that does not fit a gun is not kept (a pistol takes only a laser underneath)", Custom.setup("pistol").under == "none" and not back9.custom.has("pistol") and Custom.setup("rocket").sight == "iron")
 	# a made-up code (no game writes it): the pistol given a vertical grip, the sniper rifle a 2x sight, the rocket launcher a
 	# silencer. Read back, each gun keeps only what it takes
@@ -1570,6 +1578,8 @@ func _ready() -> void:
 	check("without gravity: a shot kicks you back the other way (the shotgun 4.2 m/s, the sniper rifle 5.5, the rocket 7.5) and you drift on, slowed only a little by the hall's air; you bounce softly off what you meet (30%), and jump kicks you off it the way you look (5 m/s)",
 		m4_v1.is_equal_approx(Vector3(0, 0, 4.2)) and m4_drift.z > 3.5 and m4_v2.z > 3.6 and m4_v2.z < 4.2 and m4_v3.length() > 5.0 and m4_v3.length() < 6.0 and m4_v3.z > 4.5
 		and m4_bounce > 0.8 and m4_bounce < 1.0 and m4_kick.x > 4.9 and m4_kick.x < 5.5 and Player.RECOIL_PUSH.rocket == 7.5, [m4_v1, m4_drift, m4_v2, m4_v3, m4_bounce, m4_kick])
+	pl.vel = Vector3.ZERO; pl.push(Vector3(0, 0, -1), "laser"); var m4_lz := pl.vel; pl.vel = Vector3.ZERO
+	check("...응애's laser rifle (1.54.0, its prize) a light kick as the submachine gun's: 0.3 m/s a shot", m4_lz.is_equal_approx(Vector3(0, 0, 0.3)), m4_lz)
 	# nothing else moves you there (the owner's, 1.40.0: 1.39.0's spacesuit with its thrusters, to pick on the briefing, is gone): not
 	# walking, not jumping with nothing to kick off, not the jetpack's keys
 	pl.pos = m4_mid; pl.vel = Vector3.ZERO; pl.yaw = 0.0; pl.pitch = 0.0; pl.in_f = 1.0; pl.in_s = 1.0; pl.in_up = true; pl.jump_buf = 0.2
@@ -1608,7 +1618,7 @@ func _ready() -> void:
 		and gm.ended and gm.result == "clear" and Store.save.cleared.has(15) and lt.pending() == null and int(Store.save.money) == m4_money and gm.stats.earned == m4_earned,
 		[m4_sp, m4_hatch, m4_open_seen, boss4.alive, m4_back_on, m4_minvy, gm.ended, gm.result, lt.pending() == null, int(Store.save.money) - m4_money])
 	# finished instead: it cries, and is gone in a puff of sparkles; the boss's chest and its pay
-	Store.save.cleared.erase(15); m4_asked.clear(); gm.begin(15); s4_sh = w.ship; boss4 = gm.boss; m4_mt = en.robots._mite()
+	Store.save.cleared.erase(15); Store.save.owned.erase("laser"); m4_asked.clear(); gm.begin(15); s4_sh = w.ship; boss4 = gm.boss; m4_mt = en.robots._mite()
 	var m4_d2 := Ship.door_mid(s4_sh.doors[1]); pl.pos = Vector3(m4_d2.x, 0, m4_d2.y + 0.8); s4_sh.update(0.02, 0.0); pl.invuln = 1e9; boss4.lod = 0.0
 	m4_run.call(0.1); boss4.k.cd = 99.0
 	boss4.hp = boss4.max_hp * Mite.SPLIT; boss4.k.p2_due = true; boss4.k.mode = "blowup"; boss4.k.t = 0.0; boss4.k.boom_n = 0
@@ -1620,15 +1630,19 @@ func _ready() -> void:
 	var m4_kl: Array = [str(Store.save.mite), str(boss4.k.mode), (boss4.k.art3.tears[1] as Node3D).visible, (boss4.k.art3.mouths.wobble as Node3D).visible]
 	m4_run.call(2.0)
 	var m4_ch = lt.pending()
-	check("4-3: finished instead, 응애 cries a moment and is gone in a puff of sparkles: the boss's chest lies on the floor under where it was and its pay is yours (the owner's own reward for it is to come); the emergency gravity comes on",
-		m4_k_ask == "ask" and m4_asked == [boss4] and m4_kl == ["killed", "poof", true, true] and not boss4.alive and gm.boss == null and m4_ch != null and float(m4_ch.y) <= 0.01
+	check("4-3: finished instead, 응애 cries a moment and is gone in a puff of sparkles: the boss's chest lies on the floor under where it was, its laser pointer rifle in it (the owner's reward for finishing it off, 1.54.0), and its pay is yours; the emergency gravity comes on",
+		m4_k_ask == "ask" and m4_asked == [boss4] and m4_kl == ["killed", "poof", true, true] and not boss4.alive and gm.boss == null and m4_ch != null and float(m4_ch.y) <= 0.01 and str(m4_ch.prize) == "laser"
 		and gm.stats.earned - m4_earned2 == int(Robots.ROBOTS.mite.money) * 20 * Store.PAY and not s4_sh.zero_g and not gm.ended and gm._chest_wait,
 		[m4_k_ask, m4_kl, boss4.alive, m4_ch, gm.stats.earned - m4_earned2, s4_sh.zero_g, gm.ended])
 	if m4_ch != null:
 		pl.pos = Vector3(float(m4_ch.x), float(m4_ch.y), float(m4_ch.z) + 1.0); lt.update(0.02); gm.update(0.02)
 	var s4_wait: bool = not gm.ended and gm.party_t > Game.PARTY - 0.1
 	for i in roundi(Game.PARTY / 0.1) + 1: gm.update(0.1)
-	check("4-3: its chest opened: what it gave is shown first (the new gun's card, as long as it is on), then the ship is cleared", s4_wait and gm.ended and gm.result == "clear" and Store.save.cleared.has(15), [s4_wait, gm.ended, gm.result])
+	var s4_prize: bool = (Store.save.owned as Array).has("laser") and str(gm.stats.get("prize", "")) == "laser" and (Store.save.loadout as Array).has("laser")
+	check("4-3: its chest opened: 응애's laser pointer rifle is yours for good, in your layout; what it gave is shown first (the new gun's card, as long as it is on), then the ship is cleared",
+		s4_wait and s4_prize and gm.ended and gm.result == "clear" and Store.save.cleared.has(15), [s4_wait, s4_prize, gm.ended, gm.result, Store.save.owned])
+	Store.save.owned.erase("laser")
+	if (Store.save.loadout as Array).has("laser"): Store.save.loadout[(Store.save.loadout as Array).find("laser")] = null
 	gm.on_ask = Callable(); Store.save.mite = ""
 	# the question on the screen, and the briefing's pick of how you move without gravity
 	var m4_u := Ui.new(); m4_u.game = gm
@@ -1912,6 +1926,7 @@ func _ready() -> void:
 	_hp_numbers(gm, en, pl, cam)
 	_ads_and_lists(gm, pl, g, cam)
 	_corpse_shot(gm, en, pl, g, cam)
+	_zebra_auto(gm, en, pl, g, cam)
 	_lmg_sound()
 	_toy_screen(gm, en, pl, g, pr, w, cam, lt)
 	_toy_breaks(gm, en, pl, g, pr, w, cam, fxn)
@@ -2148,11 +2163,11 @@ func _ready() -> void:
 		g.reset(Toys.ORDER.duplicate()); g.cur = id; g.cooldown = 0.0; Snd.played.clear(); pl.pitch = -0.25; pl.update(0.0, cam, 0.0)
 		g.trigger = true; g.trigger_edge = true; simt.call(0.1); g.trigger = false; simt.call(2.5); pr.update(3.0)
 		var shot_ok: bool = Snd.played.has("toy_shot_" + id) and not Snd.played.has("shot_" + str(Weapons.LIST[id].sound))
-		var land_ok: bool = Snd.played.has("toy_peony") if id == "rocket" else (Snd.played.has("toy_hit_" + id))
+		var land_ok: bool = Snd.played.has("toy_peony") if id == "rocket" else (Snd.played.has("toy_xtick") if id == "sniper" else Snd.played.has("toy_hit_" + id))   # (the crossbow's tack into the floor: its needle's tick)
 		g.reload_t = 0.0; g.wstate[id].mag = 0; Snd.played.clear(); g.start_reload(); var W9: Dictionary = Custom.weapon(id)
 		var model := Toys.build(id); var seen := {}
 		for i in roundi(W9.reload * 30) + 2:
-			var f9: float = (1.0 - g.reload_t / W9.reload) if g.reload_t > 0.0 else -1.0; Toys.pose(model, id, f9, g.wstate[id].mag, W9.mag, g.since_shot)
+			var f9: float = (1.0 - g.reload_t / W9.reload) if g.reload_t > 0.0 else -1.0; var tp9: Dictionary = Toys.pose(model, id, f9, g.wstate[id].mag, W9.mag, g.since_shot)
 			match id:
 				"rifle":
 					if f9 > 0.25 and f9 < 0.4 and not model.get_node("mag").visible: seen.out = true
@@ -2162,10 +2177,12 @@ func _ready() -> void:
 					if f9 > 0.05 and f9 < 0.1: seen.low = model.get_node("water").scale.z
 					if f9 > 0.58: seen.high = model.get_node("water").scale.z
 					if f9 > 0.7 and model.get_node("pump").position.z > 0.04: seen.pump = true
-				"sniper":   # (the laser pointer rifle, 1.53.0: the empty magazine out, the next one home, the bolt catch pressed)
-					if f9 > LaserArt.R_DROP and f9 < 0.3 and (model.get_node("spent") as Node3D).visible and not (model.get_node("mag") as Node3D).visible: seen.out = true
-					if f9 > LaserArt.R_HOME and f9 < LaserArt.R_TAP.x and (model.get_node("mag") as Node3D).visible and (model.get_node("mag") as Node3D).transform.origin.length() < 1e-4: seen.home = true
-					if f9 > LaserArt.R_BOLT - 0.03 and f9 < LaserArt.R_BOLT + 0.05 and (model.get_node("bolt") as Node3D).rotation.x < -0.05: seen.bolt = true
+				"sniper":   # (the tack crossbow, 1.54.0: the empty strip off and falling, a full one on, the string drawn to the latch, a tack plucked out of the strip and laid)
+					if f9 > XbowArt.R_DROP and f9 < XbowArt.R_DROP + 0.18 and bool(tp9.spent) and not (model.get_node("strip") as Node3D).visible: seen.out = true
+					if f9 > XbowArt.R_ON.y and f9 < XbowArt.R_DRAW.x and int(tp9.strip) == XbowArt.STRIP_N and (model.get_node("strip") as Node3D).transform.origin.length() < 1e-4 and float(tp9.string) < 0.01: seen.home = true
+					if f9 > XbowArt.R_DRAW.y and f9 < XbowArt.R_PLUCK and float(tp9.string) > 0.99 and is_zero_approx(float(tp9.latch)): seen.drawn = true
+					if f9 > XbowArt.R_PLUCK and f9 < XbowArt.R_PLACED and bool(tp9.held) and int(tp9.strip) == XbowArt.STRIP_N - 1: seen.held = true
+					if f9 > XbowArt.R_PLACED and bool(tp9.loaded) and not bool(tp9.held): seen.laid = true
 				"smg":
 					if f9 > 0.2 and f9 < 0.5 and (model.get_node("crane") as Node3D).rotation.z > 1.0: seen.open = true   # (the cylinder swung out on its crane, 1.48.0)
 					if f9 > 0.42 and f9 < 0.5 and not (model.get_node("crane/cyl/ring") as Node3D).visible: seen.gone = true
@@ -2177,7 +2194,7 @@ func _ready() -> void:
 		model.free()
 		var steps: Array = Toys.RELOAD_SND[id].map(func(st8): return st8[1]); var heard := Snd.played.filter(func(nm8): return steps.has(nm8))
 		var anim_ok: bool = {"rifle": seen.has("out") and seen.has("rack"), "shotgun": seen.has("bottle") and seen.has("pump") and float(seen.get("low", 1.0)) < 0.2 and float(seen.get("high", 0.0)) > 0.95,
-			"sniper": seen.has("out") and seen.has("home") and seen.has("bolt"), "smg": seen.has("open") and seen.has("gone"), "rocket": seen.has("inn") and seen.has("pinch") and seen.has("cocked")}[id]
+			"sniper": seen.has("out") and seen.has("home") and seen.has("drawn") and seen.has("held") and seen.has("laid"), "smg": seen.has("open") and seen.has("gone"), "rocket": seen.has("inn") and seen.has("pinch") and seen.has("cocked")}[id]
 		check("toy %s: its own shot and landing sounds, a reload in steps (%s), the parts move" % [id, ", ".join(steps)], shot_ok and land_ok and heard == steps and g.wstate[id].mag == int(W9.mag) and anim_ok,
 			"shot %s land %s heard %s anim %s %s" % [str(shot_ok), str(land_ok), str(heard), str(anim_ok), str(seen)])
 	g.reset(Toys.ORDER.duplicate()); g.cur = "shotgun"; var wm := Toys.build("shotgun"); Toys.pose(wm, "shotgun", -1.0, 3.0, 6.0, 9.0)
@@ -2709,36 +2726,226 @@ func _ready() -> void:
 		nf_fly == 1 and nf_h1 == nf_h0 and nf_t.hp < nf_h0 and nf_tt > 0.3 and nf_tt < 0.5 and Snd.played.has("toy_shot_rifle") and Snd.played.has("toy_hit_rifle") and g.darts.flying.size() == 1 and g.darts.flying[0].fall,
 		[nf_fly, nf_h0 - nf_t.hp, nf_tt])
 	g.darts.clear()
-	# ---- the laser pointer rifle (1.53.0): the owner's photograph's rifle (an AR-style rifle with a green laser pointer built onto it), its shot as the owner's film (a green bolt out of a green and white burst, sparks, a case thrown out; where it strikes it burns), its reload (the empty magazine dropped, the next pushed home, the bolt catch), its pointer always on, its scope ----
-	var lr_m := Toys.build("sniper"); var lr_miss := []
-	for lr_nm in ["body", "glass", "trigger", "bolt", "mag", "spent", "case", "rhand", "rindex", "lhand/guard", "lhand/hold", "sparks", "star0", "star1", "core", "halo", "haze", "tongue", "disc", "aperture"]:
+	# ---- the tack crossbow (1.54.0, the owner's): stage 5's sniper in the place of 1.53.0's laser pointer rifle (응애's prize since: its checks below, its shooting in stage 1), as the owner's photograph and film show it: an oak stock, a steel bow across its nose, a black string, a steel bracket round the nose with the ring sight on its stem; red push-pin tacks for its bolts, five to a cork strip; its ring sight bigger than the film's, its hole wide enough for the tack to go through (in the film a tack struck the ring and came back) ----
+	var xb_m := Toys.build("sniper"); var xb_miss := []
+	for xb_nm in ["stock", "metal", "arm_l", "arm_r", "str_l", "str_r", "knot", "latch", "trigger", "tack", "held", "fly", "strip", "strip/cork", "strip/load", "spent", "rhand", "rindex", "lhand", "lhand/pinch"]:
+		if xb_m.get_node_or_null(xb_nm) == null: xb_miss.push_back(xb_nm)
+	var xb_v := func(xb_n: String) -> bool: return (xb_m.get_node(xb_n) as Node3D).visible
+	var xb_r0: Dictionary = XbowArt.pose(xb_m, -1.0, 5.0, 5.0, 9.0)
+	check("the tack crossbow is the owner's photograph's: its oak stock, the steel bow across its nose (an eyelet at each arm's end), the black string, the steel bracket round the nose with the ring sight on its stem, the latch fin, the trigger, a red tack laid on the top (its knob, its disc, its needle), a cork strip of four more on its left side, your right hand on the grip with its first finger apart; as it comes the string drawn into the latch's notch just behind the tack, the latch up, no hand of yours on it; named 압정 쇠뇌, with the sniper rifle's numbers (125 a shot, 5 to a strip, 2.6 s to change it)",
+		xb_miss.is_empty() and is_equal_approx(float(xb_r0.string), 1.0) and xb_r0.loaded and not xb_r0.held and not xb_r0.fly and int(xb_r0.strip) == XbowArt.STRIP_N - 1 and xb_r0.hand == "none"
+		and is_zero_approx(float(xb_r0.latch)) and xb_v.call("tack") and not xb_v.call("held") and not xb_v.call("fly") and not xb_v.call("spent") and not xb_v.call("lhand")
+		and (xb_m.get_node("knot") as Node3D).position.is_equal_approx(XbowArt.SC) and XbowArt.SC.z > XbowArt.TACK_BACK and Toys.NAMES.sniper == "압정 쇠뇌"
+		and is_equal_approx(XbowArt.RELOAD, float(Weapons.LIST.sniper.reload)) and int(Weapons.LIST.sniper.mag) == XbowArt.STRIP_N and float(Weapons.LIST.sniper.dmg) == 125.0
+		and is_equal_approx(float(Toys.LENGTH.sniper), XbowArt.LENGTH), [xb_miss, xb_r0])
+	# the ring sight on the tack's line, its hole wide enough for the tack's disc with room all round; nothing of the crossbow in the
+	# way the tack goes, from where it lies till it is out of the ring (the latch fin down in its slot once it lets go): each
+	# triangle of its meshes cut to that stretch and seen along the tack's line, how near it comes to it
+	XbowArt.pose(xb_m, -1.0, 4.0, 5.0, 0.0)   # (the moment it is shot: the latch let go)
+	var xb_cut := func(xq_poly: Array, xq_zc: float, xq_front: bool) -> Array:   # (the part of a flat shape in front of a cut across the stock, or behind it)
+		var xq_out := []
+		for xq_i in xq_poly.size():
+			var xq_a: Vector3 = xq_poly[xq_i]; var xq_b: Vector3 = xq_poly[(xq_i + 1) % xq_poly.size()]; var xq_ia: bool = (xq_a.z <= xq_zc) == xq_front; var xq_ib: bool = (xq_b.z <= xq_zc) == xq_front
+			if xq_ia: xq_out.push_back(xq_a)
+			if xq_ia != xq_ib: xq_out.push_back(xq_a.lerp(xq_b, (xq_zc - xq_a.z) / (xq_b.z - xq_a.z)))
+		return xq_out
+	var xb_near := func(xq_poly: Array) -> float:   # (how near a flat shape comes to the tack's line, seen along it: 0 if it lies across it)
+		var xq_p := Vector2(0.0, XbowArt.TACK_Y); var xq_in := false; var xq_n := INF
+		for xq_i in xq_poly.size():
+			var xq_a := Vector2((xq_poly[xq_i] as Vector3).x, (xq_poly[xq_i] as Vector3).y); var xq_b := Vector2((xq_poly[(xq_i + 1) % xq_poly.size()] as Vector3).x, (xq_poly[(xq_i + 1) % xq_poly.size()] as Vector3).y)
+			xq_n = minf(xq_n, Geometry2D.get_closest_point_to_segment(xq_p, xq_a, xq_b).distance_to(xq_p))
+			if (xq_a.y > xq_p.y) != (xq_b.y > xq_p.y) and xq_p.x < xq_a.x + (xq_p.y - xq_a.y) / (xq_b.y - xq_a.y) * (xq_b.x - xq_a.x): xq_in = not xq_in
+		return 0.0 if xq_in else xq_n
+	var xb_z0: float = XbowArt.EXIT.z - XbowArt.TACK_L; var xb_z1: float = XbowArt.TACK_BACK; var xb_way := INF; var xb_ring := INF; var xb_by := ""; var xb_tris := 0
+	for xb_nm in ["stock", "metal", "latch", "trigger", "arm_l", "arm_r", "strip/cork", "strip/load", "rhand", "rindex"]:
+		var xb_mi: MeshInstance3D = xb_m.get_node(xb_nm); var xb_xf := Transform3D.IDENTITY; var xb_up: Node = xb_mi
+		while xb_up != xb_m: xb_xf = (xb_up as Node3D).transform * xb_xf; xb_up = xb_up.get_parent()
+		for xb_si in xb_mi.mesh.get_surface_count():
+			var xb_a: Array = xb_mi.mesh.surface_get_arrays(xb_si); var xb_vs: PackedVector3Array = xb_xf * (xb_a[Mesh.ARRAY_VERTEX] as PackedVector3Array); var xb_ix = xb_a[Mesh.ARRAY_INDEX]
+			if xb_ix == null or (xb_ix as PackedInt32Array).is_empty(): xb_ix = PackedInt32Array(range(xb_vs.size()))
+			for xb_t in range(0, (xb_ix as PackedInt32Array).size(), 3):
+				var xb_p0: Vector3 = xb_vs[xb_ix[xb_t]]; var xb_p1: Vector3 = xb_vs[xb_ix[xb_t + 1]]; var xb_p2: Vector3 = xb_vs[xb_ix[xb_t + 2]]; xb_tris += 1
+				if maxf(xb_p0.z, maxf(xb_p1.z, xb_p2.z)) < xb_z0 or minf(xb_p0.z, minf(xb_p1.z, xb_p2.z)) > xb_z1: continue
+				if minf(xb_p0.x, minf(xb_p1.x, xb_p2.x)) > 0.03 or maxf(xb_p0.x, maxf(xb_p1.x, xb_p2.x)) < -0.03: continue
+				if minf(xb_p0.y, minf(xb_p1.y, xb_p2.y)) > XbowArt.TACK_Y + 0.03 or maxf(xb_p0.y, maxf(xb_p1.y, xb_p2.y)) < XbowArt.TACK_Y - 0.03: continue
+				var xb_poly: Array = xb_cut.call(xb_cut.call([xb_p0, xb_p1, xb_p2], xb_z1, true), xb_z0, false)
+				if xb_poly.size() < 2: continue
+				var xb_d: float = xb_near.call(xb_poly)
+				if xb_d < xb_way: xb_way = xb_d; xb_by = xb_nm
+				# (the ring alone: its plate, from its front to just in front of its back, where it stands against the bracket's front)
+				var xb_rp: Array = xb_cut.call(xb_cut.call(xb_poly, XbowArt.RING_Z + XbowArt.RING_T * 0.5 - 0.0001, true), XbowArt.RING_Z - XbowArt.RING_T, false)
+				if xb_rp.size() >= 2: xb_ring = minf(xb_ring, xb_near.call(xb_rp))
+	check("its ring sight is on the tack's line, %.0f mm across inside, the tack's disc %.0f mm (%.0f mm of room all round it); nothing of the crossbow comes within the tack's reach of its line on its way out (the nearest, the %s, %.1f mm off it: the tack %.1f mm), the latch fin down in its slot as it lets go" % [XbowArt.RING_IN * 2000.0, XbowArt.TACK_R * 2000.0, (XbowArt.RING_IN - XbowArt.TACK_R) * 1000.0, xb_by, xb_way * 1000.0, XbowArt.TACK_R * 1000.0],
+		xb_tris > 1000 and xb_way > XbowArt.TACK_R and xb_ring > XbowArt.TACK_R + 0.005 and xb_ring < XbowArt.RING_IN + 1e-4 and XbowArt.RING_C.is_equal_approx(Vector3(0.0, XbowArt.TACK_Y, XbowArt.RING_Z))
+		and XbowArt.EXIT.z < XbowArt.RING_Z - XbowArt.RING_T and absf(XbowArt.EXIT.y - XbowArt.TACK_Y) < 1e-6 and XbowArt.RING_OUT > XbowArt.RING_IN, [xb_way, xb_by, xb_ring, xb_tris])
+	# its shot and the string drawn again after it, as the film's
+	var xb_c := func(xb_s: float) -> Dictionary: return XbowArt.pose(xb_m, -1.0, 4.0, 5.0, xb_s)
+	var xb_s0: Dictionary = xb_c.call(0.0); var xb_fly0: bool = xb_v.call("fly"); var xb_s1: Dictionary = xb_c.call(0.05)
+	var xb_s2: Dictionary = xb_c.call(0.3); var xb_hand2: bool = xb_v.call("lhand"); var xb_s3: Dictionary = xb_c.call(0.5)
+	var xb_s4: Dictionary = xb_c.call(0.7); var xb_held4: bool = xb_v.call("held"); var xb_s5: Dictionary = xb_c.call(0.95); var xb_s6: Dictionary = xb_c.call(1.2)
+	check("its shot, as the film's: the trigger back, the latch fin tipped down, the string let go (the bow's arms spring forward), the tack seen going out through the ring; your left hand comes up to the string and draws it back till the latch catches it (drawn by %.2f s), plucks the next tack out of the cork strip (one fewer in it), lays it in front of the string (by %.2f s) and goes down again" % [XbowArt.C_LATCH, XbowArt.C_PLACED],
+		is_equal_approx(float(xb_s0.trigger), XbowArt.TRIGGER_PULL) and xb_s0.fly and xb_fly0 and is_zero_approx(float(xb_s0.string)) and is_equal_approx(float(xb_s0.latch), XbowArt.LATCH_DROP) and not xb_s0.loaded
+		and int(xb_s0.strip) == XbowArt.STRIP_N - 1 and xb_s0.hand == "none" and float(xb_s0.bend) > XbowArt.BEND * 0.9 and not xb_s1.fly
+		and xb_s2.hand == "pinch" and xb_hand2 and float(xb_s2.string) > 0.2 and float(xb_s2.string) < 0.8
+		and is_equal_approx(float(xb_s3.string), 1.0) and is_zero_approx(float(xb_s3.latch)) and not xb_s3.loaded and not xb_s3.held
+		and xb_s4.held and xb_held4 and int(xb_s4.strip) == XbowArt.STRIP_N - 2 and xb_s5.loaded and not xb_s5.held and int(xb_s5.strip) == XbowArt.STRIP_N - 2 and xb_s6.hand == "none"
+		and XbowArt.cock_tip(XbowArt.C_END).is_zero_approx() and XbowArt.cock_tip(0.3).y < -0.05, [xb_s0, xb_s2, xb_s3, xb_s4, xb_s5, xb_s6])
+	# its reload, as the film's: from empty (all of it), and with the string drawn and a tack laid already (only the strip)
+	var xb_rl := {"strip": [], "shown": [], "spent": [], "string": [], "held": [], "loaded": [], "hand": [], "end": {}}
+	for i in 201:
+		var xbf := i / 200.0; var xbr: Dictionary = XbowArt.pose(xb_m, xbf, 0.0, 5.0, 9.0 + xbf * XbowArt.RELOAD)
+		if int(xbr.strip) != (0 if xbf < XbowArt.R_BRING.x else (XbowArt.STRIP_N if xbf < XbowArt.R_PLUCK else XbowArt.STRIP_N - 1)): (xb_rl.strip as Array).push_back(xbf)
+		if xb_v.call("strip") != (xbf < XbowArt.R_OFF.y or xbf >= XbowArt.R_BRING.x): (xb_rl.shown as Array).push_back(xbf)
+		if bool(xbr.spent) != (xbf >= XbowArt.R_DROP and xbf < XbowArt.R_DROP + 0.18): (xb_rl.spent as Array).push_back(xbf)
+		if (xbf < XbowArt.R_DRAW.x and float(xbr.string) > 0.0) or (xbf >= XbowArt.R_DRAW.y and float(xbr.string) < 1.0): (xb_rl.string as Array).push_back(xbf)
+		if bool(xbr.held) != (xbf >= XbowArt.R_PLUCK and xbf < XbowArt.R_PLACED): (xb_rl.held as Array).push_back(xbf)
+		if bool(xbr.loaded) != (xbf >= XbowArt.R_PLACED): (xb_rl.loaded as Array).push_back(xbf)
+		if (xbr.hand == "none") != ((xbf >= XbowArt.R_DOWN.y and xbf < XbowArt.R_BRING.x) or xbf >= XbowArt.R_AWAY.y): (xb_rl.hand as Array).push_back(xbf)
+		if i == 200: xb_rl.end = xbr
+	var xb_e: Dictionary = xb_rl.end; var xb_fall: float = (XbowArt.spent_xf(XbowArt.R_DROP + 0.17) * XbowArt.SM).y - (XbowArt.spent_xf(XbowArt.R_DROP) * XbowArt.SM).y
+	check("its reload from empty as the film shows it: your left hand unclips the empty cork strip, it drops and falls as you see it; the hand brings a full one (five tacks) up from below and clips it on; draws the string back to the latch; plucks a tack out of the strip and lays it in front of the string; goes down. The crossbow rolled over meanwhile (its strip toward you), as it was at the end: the string drawn, a tack laid, four in the strip",
+		(xb_rl.strip as Array).is_empty() and (xb_rl.shown as Array).is_empty() and (xb_rl.spent as Array).is_empty() and (xb_rl.string as Array).is_empty() and (xb_rl.held as Array).is_empty()
+		and (xb_rl.loaded as Array).is_empty() and (xb_rl.hand as Array).is_empty() and xb_fall < -0.2 and xb_e.loaded and int(xb_e.strip) == XbowArt.STRIP_N - 1 and is_equal_approx(float(xb_e.string), 1.0)
+		and xb_e.hand == "none" and (xb_m.get_node("strip") as Node3D).transform.is_equal_approx(Transform3D.IDENTITY) and XbowArt.tip(1.0).is_zero_approx() and XbowArt.tip(0.3).y < -0.25
+		and XbowArt.tip(-1.0).is_zero_approx(), [xb_rl, xb_fall])
+	var xb_pr := {"string": 1.0, "loaded": true, "held": false, "end": {}}
+	for i in 201:
+		var xbq := i / 200.0; var xbp: Dictionary = XbowArt.pose(xb_m, xbq, 3.0, 5.0, 9.0 + xbq * XbowArt.RELOAD)
+		xb_pr.string = minf(float(xb_pr.string), float(xbp.string)); xb_pr.loaded = bool(xb_pr.loaded) and bool(xbp.loaded); xb_pr.held = bool(xb_pr.held) or bool(xbp.held)
+		if i == 200: xb_pr.end = xbp
+	check("...and with the string drawn and a tack laid already, only the strip is changed (the string stays drawn, the tack stays where it lies, none plucked): four in the new one",
+		is_equal_approx(float(xb_pr.string), 1.0) and xb_pr.loaded and not xb_pr.held and int(xb_pr.end.strip) == XbowArt.STRIP_N - 1 and xb_pr.end.hand == "none", xb_pr)
+	var xb_snd: Array = Toys.RELOAD_SND.sniper; var xb_names: Array = xb_snd.map(func(xb_q8): return xb_q8[1]); var xb_cyc: Array = (Toys.SHOT_SND.sniper as Array).map(func(xb_q8): return xb_q8[1]); var xb_files := true
+	for xb_n8 in xb_names + xb_cyc + ["toy_shot_sniper", "toy_hit_sniper", "toy_xtick", "toy_xdrop"]: xb_files = xb_files and ResourceLoader.exists("res://sounds/%s.wav" % xb_n8)
+	check("its sounds as the film's: the shot (the string's snap, the bow's twang), a tack going into a toy (its knock) or a wall (its needle's tick) and coming down on the floor; after each shot the string drawn (a creak) to the latch's click, a tack plucked out of the cork (a squeak) and laid (a tap), each as it is seen; a reload's: the empty strip unclipped, the full one clipped on, then the string drawn and a tack laid only if they were not before it; each made from its recipe",
+		xb_names == ["toy_xclip_out", "toy_xclip_in", "toy_xdraw", "toy_xlatch", "toy_xpluck", "toy_xtack"] and xb_cyc == ["toy_xdraw", "toy_xlatch", "toy_xpluck", "toy_xtack"] and xb_files
+		and is_equal_approx(float(xb_snd[0][0]), XbowArt.R_OFF.x) and float(xb_snd[1][0]) > XbowArt.R_ON.x and float(xb_snd[1][0]) < XbowArt.R_HOME and is_equal_approx(float(xb_snd[2][0]), XbowArt.R_DRAW.x)
+		and is_equal_approx(float(xb_snd[3][0]), XbowArt.R_DRAW.y) and is_equal_approx(float(xb_snd[4][0]), XbowArt.R_PLUCK) and is_equal_approx(float(xb_snd[5][0]), XbowArt.R_PLACED)
+		and is_equal_approx(float(Toys.SHOT_SND.sniper[1][0]), XbowArt.C_LATCH) and is_equal_approx(float(Toys.SHOT_SND.sniper[3][0]), XbowArt.C_PLACED)
+		and Toys.reload_step("sniper", "draw", 0.0, 9.0) and Toys.reload_step("sniper", "tack", 0.0, 9.0) and not Toys.reload_step("sniper", "draw", 3.0, 9.0) and not Toys.reload_step("sniper", "tack", 3.0, 9.0)
+		and Toys.reload_step("sniper", "draw", 3.0, 0.2) and Toys.reload_step("sniper", "tack", 3.0, 0.7) and not Toys.reload_step("sniper", "draw", 3.0, 0.7) and Toys.reload_step("gl", "x", 0.0, 9.0) and not Toys.reload_step("gl", "x", 2.0, 9.0),
+		[xb_names, xb_cyc, xb_files])
+	var xb_eye := Vector3(0.1, 1.6, 0.3); var xb_gx := Transform3D(Basis.from_euler(Vector3(0.05, 0.2, 0.0)), Vector3(0.2, 1.4, -0.1))
+	check("its tack goes off on the line from your eye through the ring sight's hole, %.1f m out" % XbowArt.SHOT_OUT,
+		absf(XbowArt.shot_from(xb_eye, xb_gx).distance_to(xb_eye) - XbowArt.SHOT_OUT) < 1e-4 and (XbowArt.shot_from(xb_eye, xb_gx) - xb_eye).normalized().dot((xb_gx * XbowArt.EXIT - xb_eye).normalized()) > 0.99999)
+	var xb_pic: Dictionary = ToyKit.gun_shape("sniper"); var xb_cols := {}
+	for xb_q: Array in xb_pic.parts: var xb_h: String = (xb_q[xb_q.size() - 1] as Color).to_html(false); xb_cols[xb_h] = int(xb_cols.get(xb_h, 0)) + 1
+	var xb_rg: bool = (xb_pic.parts as Array).any(func(q): return (q[0] == "r" and (q[2] as Color).to_html(false) == "3d3a39" and absf((q[1] as Rect2).get_center().x + XbowArt.RING_Z) < 1e-4
+		and absf((q[1] as Rect2).get_center().y + XbowArt.TACK_Y) < 1e-4 and (q[1] as Rect2).size.y > XbowArt.RING_OUT * 2.0 - 1e-6))
+	var xb_cords: Array = (xb_pic.parts as Array).filter(func(xc_q): return xc_q[0] == "r" and (xc_q[2] as Color).to_html(false) == "1d1b1a").map(func(xc_q): return xc_q[1])
+	var xb_joined: bool = xb_cords.size() >= 60 and xb_cords.all(func(xc_r): return xb_cords.any(func(xc_o): return xc_o != xc_r and (xc_r as Rect2).grow(1e-5).intersects(xc_o as Rect2)))
+	check("its shelf picture is the crossbow too, from the side as the photograph: the oak stock (its top's edge a little darker), the bow's two arms out of it (each a run of short steps, an eyelet at its end) and the black string from each to the latch (unbroken: each of its steps meets the next), the bracket, the ring sight edge-on on the tack's line, the red tack laid on the top with its needle, the cork strip with four more tacks in it; wider than it is tall",
+		int(xb_cols.get("94633f", 0)) >= 20 and int(xb_cols.get("7c5233", 0)) == 1 and int(xb_cols.get("2c2a29", 0)) >= 6 and xb_joined and int(xb_cols.get("e0262a", 0)) == 8
+		and int(xb_cols.get("c81f23", 0)) == 5 and int(xb_cols.get("c9c6c2", 0)) == 1 and int(xb_cols.get("b0855a", 0)) == 1 and int(xb_cols.get("f06a6a", 0)) == 4 and int(xb_cols.get("2a2827", 0)) == 4
+		and xb_rg and (xb_pic.box as Rect2).size.x > (xb_pic.box as Rect2).size.y, [xb_cols, xb_rg, xb_joined, xb_pic.box])
+	xb_m.free()
+	# the tacks on their own: one sent off flies point first in a flat arc and gets there in its time (not before); what it struck is told as it gets there; into a wall it stays stuck by its needle; in an enemy it sticks a moment, drops off and lies on the floor on its side; off what it does not go into it glances and falls; the room keeps no more than 48
+	var tk := Tacks.new(); var tk_root := Node3D.new(); add_child(tk_root); tk.root = tk_root; tk.eye = Vector3(0.0, 1.6, 50.5)
+	var tk_from := Vector3(0.0, 1.5, 50.0); var tk_to := Vector3(0.0, 1.0, 44.0); var tk_d: Vector3 = (tk_to - tk_from).normalized(); var tk_calls := []
+	var tk_T: float = clampf(tk_from.distance_to(tk_to) / Tacks.SPEED, 0.02, Tacks.MAX_T)
+	tk.launch(tk_from, tk_to, tk_d, Callable(), Vector3(0.0, 0.0, 1.0), func(p: Vector3) -> int: tk_calls.push_back(p); return Tacks.HARD)
+	var tk_mid := Vector3.ZERO; var tk_mt := 0.0; var tk_tt := 0.0; var tk_early := false; var tk_streak := false; var tk_big := 0.0; var tk_point := 0.0
+	while tk_tt < tk_T - 0.01:
+		tk.update(1.0 / 240.0); tk_tt += 1.0 / 240.0
+		if not tk_calls.is_empty(): tk_early = true
+		if absf(tk_tt - tk_T * 0.5) < 0.5 / 240.0:
+			tk_mid = tk.flying[0].p; tk_mt = tk_tt; tk_streak = (tk._trail.mesh as ArrayMesh).get_surface_count() == 1; tk_big = tk.flying[0].s; tk_point = (-(tk.flying[0].b as Basis).z).dot(tk_d)
+	for i in 12: tk.update(1.0 / 240.0)
+	var tk_lift: float = tk_mid.y - tk_from.lerp(tk_to, tk_mt / tk_T).y; var tk_st: Transform3D = tk.resting[0] if tk.resting.size() == 1 else Transform3D.IDENTITY
+	check("a tack sent 6 m flies there in %.2f s (%.0f m a second), point first in a flat arc (%.1f cm over the straight line half way), drawn bigger the further it is from your eye with a pale streak behind it; what it strikes is told only as it gets there, where it was sent; into a wall square on it stays there, its needle in (its point %.0f mm past where it struck), its disc just off the wall" % [tk_T, Tacks.SPEED, tk_lift * 100.0, Tacks.BURY * Tacks.SIZE * 1000.0],
+		not tk_early and tk_calls.size() == 1 and (tk_calls[0] as Vector3).is_equal_approx(tk_to) and absf(tk_lift - 0.5 * Tacks.G * tk_mt * (tk_T - tk_mt)) < 1e-4 and tk_lift > 0.01 and tk_streak and tk_big > Tacks.SIZE * 1.1
+		and tk_point > 0.999 and absf(tk_T - 6.02 / Tacks.SPEED) < 0.01 and tk.flying.is_empty() and tk.resting.size() == 1 and tk_st.origin.is_equal_approx(tk_to + tk_d * Tacks.BURY * Tacks.SIZE)
+		and (-tk_st.basis.z).dot(tk_d) > 0.9999 and (tk._rest.mesh as ArrayMesh).get_surface_count() == 1, [tk_early, tk_calls, tk_mid, tk_T, tk_lift, tk_streak, tk_big, tk_point, tk.resting])
+	tk.clear(); Snd.played.clear(); var tk_mark := {"p": Vector3(0.0, 1.0, 45.0)}; var tk_got := []; var tk_d2: Vector3 = (tk_mark.p - tk_from).normalized()
+	tk.launch(tk_from, tk_mark.p, tk_d2, func(): return tk_mark.p, -tk_d2, func(p: Vector3) -> int: tk_got.push_back(p); return Tacks.ON)
+	tk_mark.p = Vector3(0.3, 1.0, 45.0)   # (what it was sent at moves on meanwhile: it follows to where its mark has gone)
+	for i in 12: tk.update(1.0 / 60.0)
+	var tk_in: bool = tk.flying.size() == 1 and tk.flying[0].state == "stuck"; tk_mark.p = Vector3(0.6, 1.0, 45.0); tk.update(1.0 / 60.0)
+	var tk_with: float = absf((tk.flying[0].p as Vector3).distance_to(tk_mark.p) - Tacks.BURY * float(tk.flying[0].s)) if tk_in else INF
+	var tk_t := 0.0; var tk_off := -1.0
+	while tk_t < 2.0 and tk_off < 0.0:
+		tk.update(1.0 / 60.0); tk_t += 1.0 / 60.0
+		if not tk.flying.is_empty() and tk.flying[0].state != "stuck": tk_off = tk_t
+	for i in 300: tk.update(1.0 / 60.0)
+	var tk_ly: Transform3D = tk.resting[0] if tk.resting.size() == 1 else Transform3D.IDENTITY; var tk_c: Vector3 = tk_ly * Vector3(0.0, 0.0, XbowArt.TACK_L * 0.5 * Tacks.SIZE)
+	var tk_fl: float = Phys.floor_y(tk_c.x, tk_c.z) if tk.resting.size() == 1 else -9.0
+	check("in an enemy it sticks where its mark has gone meanwhile, its needle in, and goes with it as it moves; it drops off %.1f s after it struck, falls (heard as it comes down) and lies on the floor on its side near its foot: on its disc's edge and its knob, its point a little up, along the floor" % Tacks.STUCK,
+		tk_got.size() == 1 and (tk_got[0] as Vector3).is_equal_approx(Vector3(0.3, 1.0, 45.0)) and tk_in and tk_with < 1e-4 and tk_off > 0.5 and tk_off < 0.8 and tk.flying.is_empty() and tk.resting.size() == 1
+		and absf(tk_c.y - tk_fl - Tacks.LIE * Tacks.SIZE) < 0.002 and Vector2(tk_c.x - 0.6, tk_c.z - 45.0).length() < 1.0 and absf(tk_ly.basis.z.y) < 0.1 and tk_ly.origin.y > (tk_ly * Vector3(0.0, 0.0, XbowArt.TACK_L * Tacks.SIZE)).y
+		and Snd.played.has("toy_xdrop"), [tk_got, tk_in, tk_with, tk_off, tk.resting, tk_fl])
+	tk.clear()
+	tk.launch(tk_from, tk_to, tk_d, Callable(), Vector3.UP, func(_p: Vector3) -> int: return Tacks.HARD)   # (along a floor: too slanting to go in)
+	tk.launch(tk_from, tk_to, tk_d, Callable(), Vector3(0.0, 0.0, 1.0), func(_p: Vector3) -> int: return Tacks.GLANCED)   # (a crate)
+	tk.launch(tk_from, tk_to, tk_d, Callable(), Vector3(0.0, 0.0, 1.0), func(_p: Vector3) -> int: return 0)   # (nothing there by then)
+	for i in 8: tk.update(1.0 / 60.0)
+	var tk_how: Array = tk.flying.map(func(a): return [str(a.state), a.v, (a.spin as Vector3).length()])
+	check("struck too slanting it glances off (up off the floor, turning over), so off a crate or the rush's robots (back off it); sent at something gone by then it flies on past; none of them stays",
+		tk.resting.is_empty() and tk_how.size() == 3 and tk_how.all(func(q): return q[0] == "fall") and (tk_how[0][1] as Vector3).y > 0.3 and float(tk_how[0][2]) > 5.0
+		and (tk_how[1][1] as Vector3).z > 0.3 and float(tk_how[1][2]) > 5.0 and (tk_how[2][1] as Vector3).dot(tk_d) > 20.0, tk_how)
+	tk.clear()
+	for i in 60: tk.launch(Vector3(0.0, 1.0, 50.0), Vector3(0.0, 1.0, 48.0), Vector3.FORWARD, Callable(), Vector3.BACK, func(_p: Vector3) -> int: return Tacks.HARD)
+	for i in 30: tk.update(1.0 / 60.0)
+	var tk_kept := tk.resting.size(); tk.clear()
+	check("the room keeps the last %d tacks stuck and lying about (the oldest taken away first); none once a stage begins again" % Tacks.MAX_REST,
+		tk_kept == Tacks.MAX_REST and tk.resting.is_empty() and tk.flying.is_empty() and (tk._rest.mesh as ArrayMesh).get_surface_count() == 0 and (tk._fly.mesh as ArrayMesh).get_surface_count() == 0, tk_kept)
+	tk_root.queue_free()
+	# in the game: a shot's tack takes its damage to a toy soldier only as it gets there, and sticks in it; one at the floor goes in and stays
+	fxn.clear(); g.reset(Toys.ORDER.duplicate()); pl.reset(0.0, 56.0, 0.0); pl.pitch = 0.0; pl.update(0.0, cam, 0.0); g.cur = "sniper"; g.cooldown = 0.0; g.tacks.clear()
+	var xt = en.list.filter(func(e): return e.alive and e.type == "soldier")[0]; xt.hp = 2000.0; xt.max_hp = 2000.0
+	var xt_o := cam.global_position; xt.pos = Vector3(xt_o.x, 0.0, xt_o.z - 12.0); var xt_aim: Vector3 = (Vector3(xt.pos.x, xt.pos.y + 1.0, xt.pos.z) - xt_o).normalized()
+	var xt_h0: float = xt.hp; Snd.played.clear(); g.fire(xt_aim); var xt_fly: int = g.tacks.flying.size(); var xt_h1: float = xt.hp
+	var xt_tt := 0.0
+	while xt_tt < 0.6 and xt.hp == xt_h0: g.update(1.0 / 60.0); xt_tt += 1.0 / 60.0
+	var xt_in: bool = g.tacks.flying.size() == 1 and g.tacks.flying[0].state == "stuck"
+	check("in the toy room a shot of the crossbow sends a tack: a toy soldier 12 m off is hurt only as it gets there (%.2f s on), heard striking; it sticks in it" % xt_tt,
+		xt_fly == 1 and xt_h1 == xt_h0 and xt.hp < xt_h0 and xt_tt > 0.15 and xt_tt < 0.4 and Snd.played.has("toy_shot_sniper") and Snd.played.has("toy_hit_sniper") and xt_in, [xt_fly, xt_h0 - xt.hp, xt_tt, xt_in])
+	g.tacks.clear(); g.cooldown = 0.0; Snd.played.clear(); pl.pitch = -0.6; pl.update(0.0, cam, 0.0)
+	var xw_o := cam.global_position; var xw_f := -cam.global_basis.z; var xw_hit := Phys.raycast_static(xw_o, xw_f, 300.0); var xw_at := xw_o + xw_f * Phys.rh_t
+	g.fire(xw_f)
+	for i in 30: g.update(1.0 / 60.0)
+	var xw_r: Transform3D = g.tacks.resting[0] if g.tacks.resting.size() == 1 else Transform3D.IDENTITY
+	check("one at the floor goes into it point first and stays, its needle in (%.0f mm past where the shot met it); its needle's tick heard" % (Tacks.BURY * Tacks.SIZE * 1000.0),
+		xw_hit and g.tacks.flying.is_empty() and g.tacks.resting.size() == 1 and xw_r.origin.distance_to(xw_at + xw_f * Tacks.BURY * Tacks.SIZE) < 0.005 and (-xw_r.basis.z).dot(xw_f) > 0.99
+		and Snd.played.has("toy_xtick") and Snd.played.has("toy_shot_sniper") and not Snd.played.has("toy_hit_sniper"), [xw_hit, g.tacks.flying.size(), g.tacks.resting, xw_at])
+	g.tacks.clear()
+	# aimed, through its ring sight: an open sight (the room round it only darkened), the ring's steel round the view lit along its top, its stem and nuts going down, the red knob of the tack laid ready near your eye under the middle; the aim's fine cross and point
+	var xs_M := HudMain.new(); xs_M.game = gm; xs_M.player = pl; xs_M.guns = g; xs_M.cam = cam; var xs_H := Hud.new(); xs_H.m = xs_M
+	g.cur = "sniper"; g.ads = 1.0; var xs_rc := DrawRec.new(); xs_H._scope_and_cross(xs_rc, xs_rc.size, xs_rc.size / 2.0, g.w(), g, pl)
+	var xs_knob: bool = xs_rc.circles.any(func(q): return (q[2] as Color).is_equal_approx(Color("d22327"))) and xs_rc.circles.any(func(q): return (q[2] as Color).is_equal_approx(Color("8e1416")))
+	check("aimed, you look through its ring sight: the room round it only darkened (an open sight, no scope's black), the ring's steel round the view lit along its top, its stem and nuts going down, the red knob of the tack laid ready near your eye under the middle; the aim's fine cross and point in the middle",
+		g.scoped() and xs_rc.arcs == 4 and xs_rc.rects.size() == 3 and xs_rc.circles.size() == 4 and xs_rc.lines == 2 and xs_knob, [xs_rc.arcs, xs_rc.rects.size(), xs_rc.circles.size(), xs_rc.lines, xs_knob])
+	g.ads = 0.0
+	# ---- 응애's laser pointer rifle (1.53.0's stage 5 toy, a gun of its own since 1.54.0: out of 응애's chest at 4-3; its shooting in stage 1 below): the owner's photograph's rifle (an AR-style rifle with a green laser pointer built onto it), its shot as the owner's film (a green bolt out of a green and white burst, sparks, a case thrown out; where it strikes it burns), a burst's cases, its reload (the empty magazine dropped, the next pushed home, the bolt catch), its smoke ----
+	var lr_m := LaserArt.build(); var lr_miss := []
+	for lr_nm in ["body", "glass", "trigger", "bolt", "mag", "spent", "case", "cases", "rhand", "rindex", "lhand/guard", "lhand/hold", "sparks", "star0", "star1", "core", "halo", "haze", "tongue", "disc", "aperture"]:
 		if lr_m.get_node_or_null(lr_nm) == null: lr_miss.push_back(lr_nm)
 	var lr_v := func(lr_n: String) -> bool: return (lr_m.get_node(lr_n) as Node3D).visible
-	var lr_r0: Dictionary = LaserArt.pose(lr_m, -1.0, 5.0, 5.0, 9.0)
-	check("the laser pointer rifle is the owner's photograph's: its body (the brass muzzle and its glass, the barrel, the slotted handguard, the copper heatsink and the laser module strapped on, the switch box and its wires, the receivers, the grip, the stock, the scope on its rings), the trigger, the bolt catch, the magazine with its brass round and green strip (an empty one for the reload), a thrown case, your right hand on the grip with its first finger apart, your left under the handguard; as it comes the magazine in, no case about, no burst, its lights full and its pointer on; named 레이저 포인터 라이플, its reload the sniper's 2.6 s",
+	var lr_r0: Dictionary = LaserArt.pose(lr_m, -1.0, 30.0, 30.0, 9.0)
+	check("the laser pointer rifle is the owner's photograph's: its body (the brass muzzle and its glass, the barrel, the slotted handguard, the copper heatsink and the laser module strapped on, the switch box and its wires, the receivers, the grip, the stock, the scope on its rings), the trigger, the bolt catch, the magazine with its brass round and green strip (an empty one for the reload), a thrown case (and a burst's), your right hand on the grip with its first finger apart, your left under the handguard; as it comes the magazine in, no case about, no burst, its lights full and its pointer on; named 레이저 포인터 라이플, a magazine of 30 fired in bursts, its reload 2.6 s as the film's",
 		lr_miss.is_empty() and lr_v.call("mag") and not lr_v.call("spent") and not lr_v.call("case") and not lr_r0.flash and lr_r0.hand == "guard" and lr_v.call("lhand/guard") and not lr_v.call("lhand/hold")
-		and is_equal_approx(float(lr_r0.charge), 1.0) and is_equal_approx(float(lr_r0.power), 1.0) and lr_v.call("aperture") and is_zero_approx(float(lr_r0.trigger))
-		and Toys.NAMES.sniper == "레이저 포인터 라이플" and is_equal_approx(LaserArt.RELOAD, float(Weapons.LIST.sniper.reload)), [lr_miss, lr_r0])
-	var lr_pic: Dictionary = ToyKit.gun_shape("sniper"); var lr_cols := {}
-	for lr_q: Array in lr_pic.parts: var lr_h: String = (lr_q[lr_q.size() - 1] as Color).to_html(false); lr_cols[lr_h] = int(lr_cols.get(lr_h, 0)) + 1
-	var lr_win := Vector2(-LaserArt.zp(2230.0), -LaserArt.yp(1000.0))   # (a point in the stock's window, as the picture has it)
-	var lr_open: bool = not (lr_pic.parts as Array).any(func(q): return q[0] == "r" and (q[1] as Rect2).has_point(lr_win))
-	check("its shelf picture is the rifle too, from the side: the brass muzzle, the copper heatsink and the module's brass rings, the green light, the raw aluminium lower and its silver bracket, the black body, the red wires; the stock's window open; wider than it is tall",
-		lr_cols.has("d0aa6a") and lr_cols.has("c68a72") and lr_cols.has("39ff73") and lr_cols.has("cfd2d6") and lr_cols.has("b9bcc1") and lr_cols.has("1c1d20") and int(lr_cols.get("c91d1b", 0)) >= 6
-		and lr_open and (lr_pic.box as Rect2).size.x > (lr_pic.box as Rect2).size.y, [lr_cols, lr_open])
+		and is_equal_approx(float(lr_r0.charge), 1.0) and is_equal_approx(float(lr_r0.power), 1.0) and lr_v.call("aperture") and is_zero_approx(float(lr_r0.trigger)) and int(lr_r0.cases) == 0
+		and Weapons.LIST.laser.name == "레이저 포인터 라이플" and is_equal_approx(LaserArt.RELOAD, float(Weapons.LIST.laser.reload)) and int(Weapons.LIST.laser.mag) == 30 and Weapons.LIST.laser.auto, [lr_miss, lr_r0])
 	# its shot: the burst, the sparks, the trigger back; the lights dim and fill again; the case thrown out; the magazine's strip shows what is left
-	var lr_s0: Dictionary = LaserArt.pose(lr_m, -1.0, 4.0, 5.0, 0.02); var lr_ix0: Transform3D = (lr_m.get_node("rindex") as Node3D).transform; var lr_haze0: bool = lr_v.call("haze")
-	var lr_s1: Dictionary = LaserArt.pose(lr_m, -1.0, 4.0, 5.0, 0.5); var lr_ix1: Transform3D = (lr_m.get_node("rindex") as Node3D).transform; var lr_case1: bool = lr_v.call("case")
-	var lr_s2: Dictionary = LaserArt.pose(lr_m, -1.0, 4.0, 5.0, 9.0); var lr_haze2: bool = lr_v.call("haze")
-	check("its shot, as the film's: a green and white burst at the muzzle with its light (a green haze laid under it, so it shows green on a bright wall too), sparks flying, the trigger back under your first finger; the lights on the module dim and fill again for the next shot (full by 0.72 s); a brass case thrown out to the right, gone in 0.9 s; the magazine's strip shows what is left (4 of 5)",
+	var lr_s0: Dictionary = LaserArt.pose(lr_m, -1.0, 24.0, 30.0, 0.02); var lr_ix0: Transform3D = (lr_m.get_node("rindex") as Node3D).transform; var lr_haze0: bool = lr_v.call("haze")
+	var lr_s1: Dictionary = LaserArt.pose(lr_m, -1.0, 24.0, 30.0, 0.5); var lr_ix1: Transform3D = (lr_m.get_node("rindex") as Node3D).transform; var lr_case1: bool = lr_v.call("case")
+	var lr_s2: Dictionary = LaserArt.pose(lr_m, -1.0, 24.0, 30.0, 9.0); var lr_haze2: bool = lr_v.call("haze")
+	check("its shot, as the film's: a green and white burst at the muzzle with its light (a green haze laid under it, so it shows green on a bright wall too), sparks flying, the trigger back under your first finger; the lights on the module dim and fill again (full by 0.72 s); a brass case thrown out to the right, gone in 0.9 s; the magazine's strip shows what is left (24 of 30)",
 		lr_s0.flash and lr_haze0 and not lr_haze2 and float(lr_s0.light) > 1.0 and int(lr_s0.sparks) > 10 and is_equal_approx(float(lr_s0.trigger), LaserArt.TRIGGER_PULL) and float(lr_s0.charge) < 0.01 and not lr_ix0.is_equal_approx(lr_ix1)
 		and not lr_s1.flash and lr_case1 and float(lr_s1.charge) > 0.3 and float(lr_s1.charge) < 0.95 and is_zero_approx(float(lr_s1.trigger)) and (LaserArt.case_xf(0.5).origin - LaserArt.EJECT).x > 0.3
 		and is_equal_approx(float(lr_s2.charge), 1.0) and not lr_s2.case and int(lr_s2.sparks) == 0 and is_equal_approx(float(lr_s2.level), 0.8), [lr_s0, lr_s1, lr_s2])
+	var lr_ages := PackedFloat32Array()
+	for i in 12: lr_ages.push_back(0.05 + 0.09 * i)
+	var lr_b: Dictionary = LaserArt.pose(lr_m, -1.0, 18.0, 30.0, 0.05, lr_ages); var lr_mm: MultiMesh = (lr_m.get_node("cases") as MultiMeshInstance3D).multimesh; var lr_bn: int = lr_mm.visible_instance_count
+	var lr_at: PackedVector3Array = lr_b.case_at   # (where pose put each: a headless run keeps no multimesh's transforms to read back)
+	var lr_fell: bool = lr_bn == 9 and lr_at.size() == 9 and lr_at[8].y < lr_at[0].y - 0.2 and lr_at[3].distance_to(lr_at[4]) > 0.01
+	var lr_b2: Dictionary = LaserArt.pose(lr_m, -1.0, 18.0, 30.0, 9.0)
+	check("held, it fires a burst (a shot every 0.09 s): each shot's case thrown out, those of the shots before it still in the air, each on its own way down (ten seen 0.05 s after the twelfth shot: the oldest two have fallen); none about once they all have",
+		int(lr_b.cases) == 10 and lr_fell and int(lr_b2.cases) == 0 and lr_mm.visible_instance_count == 0 and LaserArt.CASES >= ceili(LaserArt.CASE_T / float(Weapons.LIST.laser.rate)), [lr_b.cases, lr_bn, lr_fell, lr_b2.cases])
 	# its reload, as the film's
 	var lr_rl := {"mag_wrong": [], "spent_wrong": [], "hand_wrong": [], "with_mag": 0.0, "power_wrong": [], "fall": 0.0, "bolt": 0.0, "low": INF, "end": {}}
 	var lr_c0 := Vector3.INF
 	for i in 201:
-		var lrf := i / 200.0; var lrr: Dictionary = LaserArt.pose(lr_m, lrf, 0.0, 5.0, 9.0 + lrf * LaserArt.RELOAD)
+		var lrf := i / 200.0; var lrr: Dictionary = LaserArt.pose(lr_m, lrf, 0.0, 30.0, 9.0 + lrf * LaserArt.RELOAD)
 		if bool(lrr.mag) != (lrf < LaserArt.R_DROP or lrf >= LaserArt.R_RISE.x): (lr_rl.mag_wrong as Array).push_back(lrf)
 		if bool(lrr.spent) != (lrf >= LaserArt.R_DROP and lrf < 0.36): (lr_rl.spent_wrong as Array).push_back(lrf)
 		var lr_want := "hold" if lrf >= LaserArt.R_LET.y and lrf < LaserArt.R_OFF.y else "guard"
@@ -2747,7 +2954,7 @@ func _ready() -> void:
 		if lrf >= LaserArt.R_RISE.x and is_inf(float(lr_rl.low)): lr_rl.low = (lr_m.get_node("mag") as Node3D).transform.origin.y
 		if (float(lrr.power) > 0.0) == (lrf >= LaserArt.R_DROP and lrf < LaserArt.R_HOME): (lr_rl.power_wrong as Array).push_back(lrf)
 		lr_rl.bolt = maxf(lr_rl.bolt, float(lrr.bolt))
-		if lrr.spent:   # (where its middle is as you see it: the rifle's turn in your hand put back on)
+		if lrr.spent:
 			var lr_tn := LaserArt.tip(lrf); var lr_c: Vector3 = Basis.from_euler(Vector3(lr_tn.x, 0.0, lr_tn.y)) * ((lr_m.get_node("spent") as Node3D).transform * LaserArt.MAG_C) + Vector3(lr_tn.w, lr_tn.z, 0.0)
 			if lr_c0 == Vector3.INF: lr_c0 = lr_c
 			lr_rl.fall = minf(lr_rl.fall, lr_c.y - lr_c0.y)
@@ -2758,11 +2965,13 @@ func _ready() -> void:
 		and (lr_rl.power_wrong as Array).is_empty() and lr_rl.bolt > 0.99 and lr_rl.fall < -0.3 and lr_e.mag and not lr_e.spent and lr_e.hand == "guard" and float(lr_e.charge) > 0.99
 		and (lr_m.get_node("mag") as Node3D).transform.is_equal_approx(Transform3D.IDENTITY) and (lr_m.get_node("lhand") as Node3D).transform.is_equal_approx(Transform3D.IDENTITY)
 		and LaserArt.tip(1.0).is_zero_approx() and LaserArt.tip(0.3).y < -0.25 and LaserArt.tip(-1.0).is_zero_approx(), lr_rl)
-	var lr_snd: Array = Toys.RELOAD_SND.sniper; var lr_names: Array = lr_snd.map(func(lr_q8): return lr_q8[1]); var lr_files := true
-	for lr_n8 in lr_names + ["toy_shot_sniper", "toy_hit_sniper", "toy_lcharge"]: lr_files = lr_files and ResourceLoader.exists("res://sounds/%s.wav" % lr_n8)
-	check("its reload heard as it is seen (as the film's): the magazine out as the release is pressed, the next one's click as it goes home, the bolt catch's snap and the lights' whine; each sound (its shot, the burn where it strikes, the whine after each shot) made from its recipe",
-		lr_names == ["toy_lmag_out", "toy_lmag_in", "toy_lbolt"] and lr_files and is_equal_approx(float(lr_snd[0][0]), LaserArt.R_DROP) and float(lr_snd[1][0]) < LaserArt.R_HOME and float(lr_snd[1][0]) > LaserArt.R_IN.x
-		and is_equal_approx(float(lr_snd[2][0]), LaserArt.R_BOLT), lr_names)
+	var lr_snd: Array = LaserArt.RELOAD_SND; var lr_names: Array = lr_snd.map(func(lr_q8): return lr_q8[1]); var lr_files := true
+	for lr_n8 in lr_names + ["shot_laser", "shot_laser__1", "shot_laser__2", "shot_laser__3", "laser_hit", "laser_charge"]: lr_files = lr_files and ResourceLoader.exists("res://sounds/%s.wav" % lr_n8)
+	var lr_old := false
+	for lr_n9 in ["toy_lmag_out", "toy_lmag_in", "toy_lbolt", "toy_lcharge"]: lr_old = lr_old or ResourceLoader.exists("res://sounds/%s.wav" % lr_n9)
+	check("its reload heard as it is seen (as the film's): the magazine out as the release is pressed, the next one's click as it goes home, the bolt catch's snap and the lights' whine; each sound (its shot in four takes, the burn where it strikes, the whine once a burst is over) made from its recipe, a real gun's now (the toy's are gone)",
+		lr_names == ["laser_mag_out", "laser_mag_in", "laser_bolt"] and lr_files and not lr_old and is_equal_approx(float(lr_snd[0][0]), LaserArt.R_DROP) and float(lr_snd[1][0]) < LaserArt.R_HOME
+		and float(lr_snd[1][0]) > LaserArt.R_IN.x and is_equal_approx(float(lr_snd[2][0]), LaserArt.R_BOLT), lr_names)
 	var lr_eye := Vector3(0.1, 1.6, 0.3); var lr_gx := Transform3D(Basis.from_euler(Vector3(0.05, 0.2, 0.0)), Vector3(0.2, 1.4, -0.1))
 	check("its bolt goes off on the line from your eye through its muzzle, %.1f m out; its pointer's beam on the line through the heatsink's window" % LaserArt.SHOT_OUT,
 		absf(LaserArt.shot_from(lr_eye, lr_gx).distance_to(lr_eye) - LaserArt.SHOT_OUT) < 1e-4 and (LaserArt.shot_from(lr_eye, lr_gx) - lr_eye).normalized().dot((lr_gx * LaserArt.EXIT - lr_eye).normalized()) > 0.99999
@@ -2787,28 +2996,54 @@ func _ready() -> void:
 	fxn.burn(Vector3(0, 1.5, -10), Vector3(0, 0, 1), false); var lr_nomark: bool = fxn.hole_xf.size() == lr_h0 + 1
 	check("its bolt: a beam of green light from the muzzle to where it struck (its green body laid over what is behind it, the glow added), a white core in it and a pulse running out along it, there %.1f s; where it strikes it burns: a flash and a green light, green sparks flung off and gold ones that fall, orange embers, a puff of smoke, a scorch on a wall or the floor (none on a soldier)" % Fx.BOLT_LIFE,
 		fxn.bolts == lr_b0 + 1 and fxn.burns == lr_u0 + 2 and lr_on and lr_green >= 16 and lr_gold >= 20 and lr_drawn and lr_gone and lr_nomark, [lr_on, lr_green, lr_gold, lr_drawn, lr_gone, lr_nomark])
-	# in the game: a shot at the floor, the whine after it; a shot at a toy soldier
-	fxn.clear(); g.reset(Toys.ORDER.duplicate()); pl.reset(0.0, 56.0, 0.0); pl.pitch = -0.6; pl.update(0.0, cam, 0.0); g.cur = "sniper"; g.cooldown = 0.0
-	Snd.played.clear(); var lr_fb: int = fxn.bolts; var lr_fu: int = fxn.burns; var lr_fh: int = fxn.hole_xf.size()
-	g.fire(-cam.global_basis.z); var lr_floor: bool = fxn.bolts == lr_fb + 1 and fxn.burns == lr_fu + 1 and fxn.hole_xf.size() == lr_fh + 1 and Snd.played.has("toy_shot_sniper") and Snd.played.has("toy_hit_sniper")
-	var lr_tt := 0.0; Snd.played.clear()
-	while lr_tt < 0.2: g.update(1.0 / 60.0); lr_tt += 1.0 / 60.0
-	var lr_whine: bool = Snd.played.has("toy_lcharge")
-	var lr_t = en.list.filter(func(e): return e.alive and e.type == "soldier")[0]; lr_t.hp = 2000.0; lr_t.max_hp = 2000.0
-	pl.pitch = 0.0; pl.update(0.0, cam, 0.0); var lr_o := cam.global_position; lr_t.pos = Vector3(lr_o.x, 0.0, lr_o.z - 12.0); var lr_aim: Vector3 = (Vector3(lr_t.pos.x, lr_t.pos.y + 1.0, lr_t.pos.z) - lr_o).normalized()
-	g.cooldown = 0.0; var lr_th: float = lr_t.hp; var lr_fh2: int = fxn.hole_xf.size(); var lr_fu2: int = fxn.burns; g.fire(lr_aim)
-	check("in the toy room a shot of the laser rifle at the floor: its green bolt, the burn and its scorch where it struck, its shot and the burn heard; the lights' whine as they fill again (from 0.1 s); one at a toy soldier 12 m off hurts it at once, burns where it struck and leaves no scorch",
-		lr_floor and lr_whine and lr_t.hp < lr_th and fxn.burns == lr_fu2 + 1 and fxn.hole_xf.size() == lr_fh2, [lr_floor, lr_whine, lr_th - lr_t.hp, fxn.burns - lr_fu2, fxn.hole_xf.size() - lr_fh2])
-	# through its scope, as the film's: its own reticle lit green (no other gun's fine cross)
-	var lr_M := HudMain.new(); lr_M.game = gm; lr_M.player = pl; lr_M.guns = g; lr_M.cam = cam; var lr_H := Hud.new(); lr_H.m = lr_M
-	g.cur = "sniper"; g.ads = 1.0; var lr_rc := DrawRec.new(); lr_H._scope_and_cross(lr_rc, lr_rc.size, lr_rc.size / 2.0, g.w(), g, pl)
-	var lr_lit: int = lr_rc.line_cols.filter(func(c): return (c as Color).is_equal_approx(Hud.LS_GREEN)).size()
-	check("through its scope, as the film's: round the eyepiece the scope's bell, its turrets showing over and beside it; in it the reticle lit green, four bars out from a gap in the middle with ticks across them, thin black lines on to the edge",
-		g.scoped() and lr_lit == 20 and lr_rc.arcs >= 10 and lr_rc.rects.size() >= 6, [lr_lit, lr_rc.arcs, lr_rc.rects.size()])
-	g.ads = 0.0
+	var lr_g0: int = fxn._glow.p.size(); fxn.burn(Vector3(1, 1.5, -10), Vector3(0, 0, 1), true); var lr_full: int = fxn._glow.p.size() - lr_g0
+	var lr_k0: int = fxn._lights.size(); lr_g0 = fxn._glow.p.size(); fxn.burn(Vector3(2, 1.5, -10), Vector3(0, 0, 1), true, true); var lr_lite: int = fxn._glow.p.size() - lr_g0
+	fxn.burn(Vector3(3, 1.5, -10), Vector3(0, 0, 1), true, true); var lr_k2: int = fxn._lights.size(); var lr_lit_at: Vector3 = ((fxn._lights.back() as Array)[0] as OmniLight3D).position
+	check("a burst's burns (eleven a second, 1.54.0): the same fire where each strikes with two fifths of the sparks, embers and smoke, and one green light for them all, moving on to the newest",
+		lr_lite * 2 < lr_full and lr_lite > 10 and lr_k2 == lr_k0 + 1 and lr_lit_at.x > 2.9, [lr_full, lr_lite, lr_k2 - lr_k0, lr_lit_at])
+	fxn.clear()
 	fxn.clear(); g.reset(Toys.ORDER.duplicate()); pl.reset(0.0, 56.0, 0.0); pl.update(0.0, cam, 0.0)
 	gm.begin(1); Snd.played.clear(); g.reset(["pistol", "rifle"]); g.cur = "rifle"; g.cooldown = 0.0; pl.reset(0, 6, 0); pl.pitch = 1.2; pl.update(0.0, cam, 0.0); g.trigger = true; simt.call(0.2); g.trigger = false
 	check("outside the toy room the guns sound as before", not g.toy and Snd.played.has("shot_rifle") and not Snd.played.has("toy_shot_rifle"))
+	# 응애's laser pointer rifle in stage 1 (1.54.0): a shot at the ground (its bolt, the burn and its scorch, its own sounds); the
+	# whine of its lights filling again once a shot or a burst is over; held, a burst; its magazine changed with its own steps'
+	# sounds; a thug hurt at once, burnt where it struck, no scorch on it; through its scope its reticle lit green
+	g.reset(["pistol", "laser", null, null, null, null, null]); g.cur = "laser"; g.cooldown = 0.0; pl.reset(0, 6, 0); pl.pitch = -0.6; pl.update(0.0, cam, 0.0); fxn.clear()
+	Snd.played.clear(); var lzg_b0: int = fxn.bolts; var lzg_u0: int = fxn.burns; var lzg_h0: int = fxn.hole_xf.size()
+	g.fire(-cam.global_basis.z)
+	var lzg_floor: bool = not g.toy and fxn.bolts == lzg_b0 + 1 and fxn.burns == lzg_u0 + 1 and fxn.hole_xf.size() == lzg_h0 + 1 and Snd.played.has("shot_laser") and Snd.played.has("laser_hit")
+	Snd.played.clear()
+	for i in 18: g.update(1.0 / 60.0)
+	var lzg_whine: int = Snd.played.count("laser_charge")
+	Snd.played.clear(); var lzg_m0: int = int(g.st().mag); var lzg_bb: int = fxn.bolts; var lzg_mid := false; g.trigger = true
+	for i in 36: g.update(1.0 / 60.0); lzg_mid = lzg_mid or Snd.played.has("laser_charge")
+	g.trigger = false; var lzg_n: int = lzg_m0 - int(g.st().mag); var lzg_bolts: int = fxn.bolts - lzg_bb
+	for i in 18: g.update(1.0 / 60.0)
+	var lzg_after: int = Snd.played.count("laser_charge")
+	g.reload_t = 0.0; g.wstate.laser.mag = 0; Snd.played.clear(); g.start_reload()
+	for i in roundi(2.7 * 60.0): g.update(1.0 / 60.0)
+	var lzg_steps: Array = Snd.played.filter(func(n8): return ["laser_mag_out", "laser_mag_in", "laser_bolt", "reload0", "reload1", "toy_lmag_out", "toy_lmag_in", "toy_lbolt"].has(n8))
+	check("응애's laser rifle in stage 1: a shot at the ground, its green bolt, the burn and its scorch where it struck, its own shot and the burn heard; the whine of its lights filling again once the shot is over; held, a burst (a shot every 0.09 s or so) with no whine till it is over, then one; its magazine changed with its own steps' sounds, no other gun's",
+		lzg_floor and lzg_whine == 1 and lzg_n >= 6 and lzg_bolts == lzg_n and not lzg_mid and lzg_after == 1 and lzg_steps == ["laser_mag_out", "laser_mag_in", "laser_bolt"] and int(g.wstate.laser.mag) == 30,
+		[lzg_floor, lzg_whine, lzg_n, lzg_bolts, lzg_mid, lzg_after, lzg_steps, g.wstate.laser.mag])
+	for e in en.list.duplicate(): en.vanish(e)
+	pl.reset(0, 6, 0); pl.pitch = 0.0; pl.update(0.0, cam, 0.0); var lzg_eye := cam.global_position; var lzg_spot := Vector3.INF
+	for i in 32:   # (an open way from where you stand)
+		var lzg_a := pl.yaw + i * TAU / 32.0; var lzg_p := Vector3(pl.pos.x - sin(lzg_a) * 7.0, 0.0, pl.pos.z - cos(lzg_a) * 7.0); lzg_p.y = Phys.ground_at(lzg_p.x, 1.0, lzg_p.z, 0.4)
+		if Phys.collide_at(lzg_p.x, lzg_p.y, lzg_p.z, 1.2, 1.6) == null and Phys.line_of_sight(lzg_eye, lzg_p + Vector3(0, 0.3, 0)) and Phys.line_of_sight(lzg_eye, lzg_p + Vector3(0, 1.6, 0)): lzg_spot = lzg_p; break
+	var lzg_t: Enemies.Foe = en.spawn("thug", lzg_spot.x, lzg_spot.z, {"kit": "pistol"}); lzg_t.pos = lzg_spot; lzg_t.g.position = lzg_spot; lzg_t.alert = false; lzg_t.react = 99.0
+	lzg_t.hp = 2000.0; lzg_t.max_hp = 2000.0
+	var lzg_c: Vector3 = en.part_centre(lzg_t, lzg_t.parts[0]); g.cooldown = 0.0; var lzg_th: float = lzg_t.hp; var lzg_u2: int = fxn.burns; var lzg_h2: int = fxn.hole_xf.size(); var lzg_b2: int = fxn.bolts
+	g.fire((lzg_c - cam.global_position).normalized())
+	check("...one at a thug 7 m off hurts it at once (no tack's or dart's flight), its bolt to it, a burn where it struck and no scorch on it",
+		lzg_spot.is_finite() and lzg_t.hp < lzg_th and fxn.bolts == lzg_b2 + 1 and fxn.burns == lzg_u2 + 1 and fxn.hole_xf.size() == lzg_h2, [lzg_spot, lzg_th - lzg_t.hp, fxn.burns - lzg_u2, fxn.hole_xf.size() - lzg_h2])
+	en.vanish(lzg_t)
+	var lzg_M := HudMain.new(); lzg_M.game = gm; lzg_M.player = pl; lzg_M.guns = g; lzg_M.cam = cam; var lzg_H := Hud.new(); lzg_H.m = lzg_M
+	g.ads = 1.0; var lzg_rc := DrawRec.new(); lzg_H._scope_and_cross(lzg_rc, lzg_rc.size, lzg_rc.size / 2.0, g.w(), g, pl)
+	var lzg_lit: int = lzg_rc.line_cols.filter(func(c): return (c as Color).is_equal_approx(Hud.LS_GREEN)).size()
+	check("through its scope, as the film's: round the eyepiece the scope's bell, its turrets showing over and beside it; in it the reticle lit green, four bars out from a gap in the middle with ticks across them, thin black lines on to the edge",
+		g.scoped() and lzg_lit == 20 and lzg_rc.arcs >= 10 and lzg_rc.rects.size() >= 6, [lzg_lit, lzg_rc.arcs, lzg_rc.rects.size()])
+	g.ads = 0.0; fxn.clear()
 	Snd.keep_log = false
 	# ---------------- the tactical map ----------------
 	var tm := TacMap.new(); tm.game = gm; tm.cam = cam; tm.f_mono = SystemFont.new(); tm.f_bold = SystemFont.new()
@@ -3092,6 +3327,11 @@ func _ready() -> void:
 	var cx_dps := Codex.n(float(cx_rkw.dmg) / (float(cx_rkw.rate) + float(cx_rkw.reload)))
 	check("the gun book: a one-round magazine counts its reload in the DPS, and every gun shows DPS with the reload too", cx_g.size() == 9 and str(cx_rk.rows[2][1]) == cx_dps + " · 재장전 포함 " + cx_dps
 		and str(cx_g[0].rows[2][1]).contains(" · 재장전 포함 ") and cx_g[8].name == "근접 공격", [cx_rk.rows[2][1], cx_dps])
+	var cx_own: Array = (Store.save.owned as Array).duplicate(); Store.save.owned = cx_own + ["laser"]; var cx_g2 := Codex.guns(); Store.save.owned = cx_own
+	var cx_lz: Array = cx_g2.filter(func(q): return q.name == "레이저 포인터 라이플")
+	check("응애's laser pointer rifle is in the gun book only once it is yours (1.54.0: what finishing 응애 brings is kept a secret till then), after the eight, marked as the chest's",
+		not cx_g.any(func(q): return q.name == "레이저 포인터 라이플") and cx_g2.size() == 10 and cx_lz.size() == 1 and str(cx_lz[0].tag).begins_with("영구 소유 (보물상자)") and cx_g2[8].name == "레이저 포인터 라이플",
+		[cx_g2.size(), cx_lz])
 	var cx_keep: Dictionary = Store.save; var cx_dev: bool = Store.settings.dev; Store.settings.dev = false; Store.save = Store.save0()
 	var cx_fresh := Codex.ready() and cx_all.all(func(e): return Codex.seen(e.st)) and Codex.seen(["3", "3-2"]) and Codex.seen(["6-B"])
 	var cxm := Ui.new(); cxm.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); cxm.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
@@ -4610,6 +4850,15 @@ func _god_where_won(gm: Game, pl: Player) -> void:
 	Store.settings.god = false; gm.begin(1); var keep_reward := gm.on_reward; gm.on_reward = func(_id) -> void: pass
 	gm.open_chest(); var a_gun: bool = (Store.save.owned as Array).size() == owned0 + 1; gm.on_reward = keep_reward; Store.settings.god = true
 	check("…the boss's chest fills the ammo but gives no new gun in a run with 무적 on; without it, a new gun as ever", no_gun and a_gun, [no_gun, a_gun, said])
+	# 응애's chest (1.54.0): its laser pointer rifle, whatever other guns you have yet to own; once it is yours, a boss's chest as any other
+	var pz_keep: Array = (Store.save.owned as Array).duplicate(); var pz_lo: Array = (Store.save.loadout as Array).duplicate(); Store.settings.god = false
+	Store.save.owned = ["rifle"]; gm.begin(1); var pz_rw := gm.on_reward; var pz_got := []; gm.on_reward = func(id) -> void: pz_got.push_back(id)
+	gm.open_chest("laser"); var pz_first: bool = pz_got == ["laser"] and (Store.save.owned as Array).has("laser") and gm.stats.prize == "laser" and (Store.save.loadout as Array).has("laser") and Weapons.carried().has("laser")
+	gm.begin(1); gm.open_chest("laser"); var pz_again: bool = pz_got.size() == 2 and Weapons.ORDER.has(pz_got[1]) and pz_got[1] != "pistol"
+	gm.begin(1); gm.open_chest(); var pz_plain: bool = pz_got.size() == 3 and pz_got[2] != "laser"
+	gm.on_reward = pz_rw; Store.save.owned = pz_keep; Store.save.loadout = pz_lo; Store.settings.god = true
+	check("응애's chest at 4-3 holds its laser pointer rifle (the owner's reward for finishing it off), whatever other guns you have yet to own: yours for good, put in your layout; once it is yours, its chest is a boss's chest as any other (another gun you have not got), and no other boss's chest gives it",
+		pz_first and pz_again and pz_plain, [pz_got])
 	# 6-A: a difficulty won before; with 무적 its win keeps no rank and gives no spoils
 	var keep_diff = Store.settings.get("raidDiff", null)
 	Store.save = Store.save0(); Store.save.cleared = [13]; Store.save.best = {RaidLoot.time_key("normal"): 900}; Store.settings.raidDiff = "normal"
@@ -5585,6 +5834,47 @@ func _corpse_shot(gm: Game, en: Enemies, pl: Player, g: Guns, cam: Camera3D) -> 
 		bool(Store.settings0(true).corpseShot) and bool(Store.settings0(false).corpseShot) and on_touch == [bool(Store.settings.get("corpseShot", true))] and on_pc.is_empty(), [on_touch, on_pc])
 	Store.save = keep_save
 
+# ---------------- a touch screen's auto-fire leaves zebras alone (1.54.0, the owner's) ----------------
+## one thing 7 m ahead of you on open ground, the game's frames for a while with auto-fire on: the shots fired, its health
+## left; (aim: how many degrees off it you look)
+func _za_try(gm: Game, en: Enemies, pl: Player, g: Guns, cam: Camera3D, type: String, opts := {}, aim := 0.0, frames := 30) -> Array:
+	gm.begin(1); pl.invuln = 1e9; g.look_mode = "touch"; g.auto_fire = true; g.auto_jab = false; g.corpse_shot = false
+	for e in en.list.duplicate(): en.vanish(e)
+	pl.update(0.0, cam, 0.0)
+	var eye := cam.global_position; var spot := Vector3.INF; var face := 0.0
+	for i in 32:   # an open way from where you stand
+		var a := pl.yaw + i * TAU / 32.0; var p := Vector3(pl.pos.x - sin(a) * 7.0, 0.0, pl.pos.z - cos(a) * 7.0)
+		p.y = Phys.ground_at(p.x, 1.0, p.z, 0.4)
+		if Phys.collide_at(p.x, p.y, p.z, 1.2, 1.6) == null and Phys.line_of_sight(eye, p + Vector3(0, 0.3, 0)) and Phys.line_of_sight(eye, p + Vector3(0, 1.6, 0)): spot = p; face = a; break
+	var e: Enemies.Foe = en.spawn(type, spot.x, spot.z, opts); e.pos = spot; e.g.position = spot; e.alert = false; e.react = 99.0
+	for k in opts.get("flags", []): e.set(k, true)
+	var c: Vector3 = en.part_centre(e, e.parts[0]); var v := c - eye
+	pl.yaw = atan2(-v.x, -v.z) + deg_to_rad(aim); pl.pitch = atan2(v.y, Vector2(v.x, v.z).length()); pl.update(0.0, cam, 0.0); g.reset(["pistol", null, null, null, null, null, null])
+	var shots0 := g.shots; var hp0 := e.hp
+	for i in frames: pl.update(1.0 / 30.0, cam, 0.0); g.update(1.0 / 30.0)
+	var out := [g.shots - shots0, e.hp < hp0 or not e.alive]
+	g.look_mode = "drag"; g.auto_fire = false; en.vanish(e)
+	return out
+func _zebra_auto(gm: Game, en: Enemies, pl: Player, g: Guns, cam: Camera3D) -> void:
+	var keep_save: Dictionary = Store.save.duplicate(true); Store.save = Store.save0()
+	var zb := _za_try(gm, en, pl, g, cam, "zebra"); var th := _za_try(gm, en, pl, g, cam, "thug", {"kit": "pistol"})
+	var bf := _za_try(gm, en, pl, g, cam, "buffalo"); var tm := _za_try(gm, en, pl, g, cam, "buffalo", {"flags": ["tamed"]})
+	check("a touch screen's auto-fire does not shoot a zebra under the crosshair (it died before you could get on it), nor an animal you have tamed; a thug or a wild buffalo it does",
+		zb == [0, false] and tm == [0, false] and th[0] > 0 and th[1] and bf[0] > 0 and bf[1], [zb, tm, th, bf])
+	# a zebra just off the crosshair: the aim help bends neither auto-fire nor a shot of your own onto it (it does onto a thug)
+	gm.begin(1); for e0 in en.list.duplicate(): en.vanish(e0)
+	pl.update(0.0, cam, 0.0)
+	var o := cam.global_position; var f := -cam.global_basis.z; var at := o + f * 8.0; at.y = Phys.ground_at(at.x, at.y + 1.0, at.z, 0.4)
+	var z: Enemies.Foe = en.spawn("zebra", at.x, at.z, {}); z.pos = at; z.g.position = at
+	var zc: Vector3 = en.part_centre(z, z.parts[1]); var zr: float = float(z.parts[1].r) * z.scale; var zd := (zc - o).normalized()
+	var side := zd.cross(Vector3.UP).normalized(); var off := (zc + side * (zr + (zc - o).length() * 0.03) - o).normalized()   # (just past its edge, within the help's reach)
+	var help_on = en.assist(o, off, 0.045, 90.0); en.skip_calm = true; var help_off = en.assist(o, off, 0.045, 90.0); en.skip_calm = false
+	en.vanish(z)
+	check("the touch aim help leaves a zebra alone (Enemies.calm): it would have bent the shot onto one just off the crosshair",
+		help_on != null and help_off == null and en.calm(z) and not en.calm(en.spawn("buffalo", at.x, at.z, {})), [help_on, help_off])
+	for e1 in en.list.duplicate(): en.vanish(e1)
+	Store.save = keep_save
+
 func _ref_flow(px: float, pz: float) -> PackedInt32Array:
 	var n: int = Phys.nav_n; var dist := PackedInt32Array(); dist.resize(n * n); dist.fill(-1); var q := PackedInt32Array(); q.resize(n * n)
 	var blk := Phys.nav_blocked; var s := Phys.nav_i(pz) * n + Phys.nav_i(px); var head := 0; var tail := 0
@@ -6201,12 +6491,13 @@ func _toy_screen(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	var gc_d := DrawRec.new(); T.tray(gc_d, gc_d.size, false); var gc_t := DrawRec.new(); T.tray(gc_t, Vector2(914, 411), true); var gc_o := DrawRec.new(); T.over(gc_o, gc_o.size, false)
 	var gc_name_d: Array = gc_d.texts.filter(func(q): return q[0] == "너프 블래스터"); var gc_name_t: Array = gc_t.texts.filter(func(q): return q[0] == "너프 블래스터")
 	g.st().mag = 5; T.update(0.016); var gc_t5 := DrawRec.new(); T.tray(gc_t5, Vector2(914, 411), true)   # (fewer rounds in it: nothing less is drawn, only another number)
-	g.cur = "sniper"; T.update(0.016); var gc_s := DrawRec.new(); T.tray(gc_s, Vector2(914, 411), true); var gc_two: Array = gc_s.texts.map(func(q): return q[0])
+	g.cur = "lmg"; T.update(0.016); var gc_s := DrawRec.new(); T.tray(gc_s, Vector2(914, 411), true); var gc_two: Array = gc_s.texts.map(func(q): return q[0])
+	g.cur = "sniper"; T.update(0.016); var gc_x1 := DrawRec.new(); T.tray(gc_x1, Vector2(914, 411), true); var gc_one: Array = gc_x1.texts.map(func(q): return q[0])
 	g.cur = "rifle"; g.st().mag = 30; T.update(0.016)
 	check("the gun's card: the toy's name 1.6 times as large as it was (24 for 15, a phone's 18 for 11; a long name on gc_two lines there), what is in the gun and what you carry as numbers, and no pictures of the rounds (nothing drawn for each, nothing flying off at a shot); a shot jolts the card; each toy keeps its round for its capsule and its own crosshair",
 		gc_caps and ToyKit.ROUND.size() == 9 and gc_k0 == 0.0 and gc_k1 > 0.8 and gc_name_d.size() == 1 and int(gc_name_d[0][2]) == ToyHud.NAME_FS and ToyHud.NAME_FS == 24 and ToyHud.NAME_FS_TOUCH == 18
 		and gc_name_t.size() == 1 and int(gc_name_t[0][2]) == 18 and gc_d.has("29") and gc_d.has("/ 480") and gc_t.has("29") and gc_t.has("/ 480") and gc_t5.has("5") and gc_t5.blits.size() == gc_t.blits.size()
-		and gc_o.blits.is_empty() and gc_o.texts.is_empty() and gc_two.has("레이저") and gc_two.has("포인터 라이플"), [gc_caps, gc_k0, gc_k1, gc_name_d, gc_name_t, gc_t.blits.size(), gc_t5.blits.size(), gc_o.blits.size(), gc_two])
+		and gc_o.blits.is_empty() and gc_o.texts.is_empty() and gc_two.has("고무줄") and gc_two.has("개틀링건") and gc_one.has("압정 쇠뇌"), [gc_caps, gc_k0, gc_k1, gc_name_d, gc_name_t, gc_t.blits.size(), gc_t5.blits.size(), gc_o.blits.size(), gc_two, gc_one])
 	# ---- the clock and the boards ----
 	var tops := {}
 	for k: String in ["rush", "escort", "freeze"]: Store.settings.toyMode = k; gm.begin(9); tops[k] = ToyHud.top_model(gm.tm.mode.hud_cells())
@@ -6291,14 +6582,16 @@ func _toy_screen(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 		and (desk_l.battery as Rect2).end.y == 702.0 and (desk_l.tray as Rect2).end == Vector2(1262, 702) and (desk_l.map as Rect2).position == Vector2(18, 16), [clash, desk_l])
 	# ---- the middle ----
 	var ink := Color("ece6d8"); var c0 := Vector2(640, 360)
-	var rc := DrawRec.new(); T.cross(rc, c0, 12.0, ink, "sniper"); var laser := rc.blits.any(func(q): return q[1] == ToyKit.SPR.disc and (q[2] as Color).g > 0.95 and (q[2] as Color).r < 0.3 and (q[2] as Color).a > 0.9)
+	var ra := DrawRec.new(); T.cross(ra, c0, 12.0, ink, "sniper")   # (the tack crossbow's ring sight, 1.54.0)
+	var rc := DrawRec.new(); T.cross(rc, c0, 12.0, ink, "laser"); var laser := rc.blits.any(func(q): return q[1] == ToyKit.SPR.disc and (q[2] as Color).g > 0.95 and (q[2] as Color).r < 0.3 and (q[2] as Color).a > 0.9)
 	var rw := DrawRec.new(); T.cross(rw, c0, 12.0, ink, "shotgun"); var rk := DrawRec.new(); T.cross(rk, c0, 12.0, ink, "rocket")
 	T.stickers.clear(); T.hit(false, false); var s1 := T.stickers.size(); T.stickers.clear(); T.hit(false, true); var s2 := T.stickers.size()
 	T.stickers.clear(); T.hit(true, true); var s3 := T.stickers.size(); var dd := T.stickers.filter(func(q): return q.kind == "ddakji").size(); var rs := DrawRec.new(); T.stickers_draw(rs, c0)
 	for i in 30: T.update(0.02)
 	var s_end := T.stickers.size(); gm.begin(1); H.hitmark(true, false); var none1 := T.stickers.size(); gm.begin(9); H.hitmark(false, false); var one9 := T.stickers.size()
-	check("each toy its own crosshair (the water gun a ring of eight drops, the laser pointer rifle its pointer's green dot whatever colour is chosen (red until 1.53.0), the bottle rocket a target's three rings); a hit pops a star sticker by it, the head two, a kill a ddakji and three stars, gone in half a second; only in the toy room",
-		ToyHud.CROSS.shotgun == "drops" and ToyHud.CROSS.sniper == "laser" and ToyHud.CROSS.rocket == "target" and laser and rw.spr_of("drop", ink) == 8 and rk.spr_of("ring") + rk.spr_of("ring2") == 3
+	check("each toy its own crosshair (the water gun a ring of eight drops, the tack crossbow its ring sight round the point (1.54.0), the bottle rocket a target's three rings; 응애's laser pointer rifle, stage 5's toy until 1.54.0, its pointer's green dot whatever colour is chosen (red until 1.53.0)); a hit pops a star sticker by it, the head two, a kill a ddakji and three stars, gone in half a second; only in the toy room",
+		ToyHud.CROSS.shotgun == "drops" and ToyHud.CROSS.sniper == "aperture" and ToyHud.CROSS.laser == "laser" and ToyHud.CROSS.rocket == "target" and laser and ra.spr_of("ring") + ra.spr_of("ring2") == 2
+		and rw.spr_of("drop", ink) == 8 and rk.spr_of("ring") + rk.spr_of("ring2") == 3
 		and s1 == 1 and s2 == 2 and s3 == 4 and dd == 1 and rs.spr_of("star") == 3 and s_end == 0 and none1 == 0 and one9 == 1, [laser, rw.spr_of("drop", ink), rk.spr_of("ring"), s1, s2, s3, dd, rs.spr_of("star"), s_end, none1, one9])
 	# ---- the hand ----
 	var ff := FontFile.new(); ff.data = FileAccess.get_file_as_bytes("res://fonts/jua_Jua-Regular.ttf"); var missing := {}   # (the file by itself: no other font behind it)

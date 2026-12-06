@@ -84,7 +84,7 @@ static func kill_parts(text: String) -> Array:
 	return []
 
 ## the crosshair each toy has: the water gun a ring of drops, the laser a green dot, the bottle rocket a target...
-const CROSS := {"pistol": "sucker", "shotgun": "drops", "rifle": "bars", "smg": "tee", "sniper": "laser", "gl": "sling", "lmg": "ring", "rocket": "target", "flame": "spray"}
+const CROSS := {"pistol": "sucker", "shotgun": "drops", "rifle": "bars", "smg": "tee", "sniper": "aperture", "gl": "sling", "lmg": "ring", "rocket": "target", "flame": "spray", "laser": "laser"}
 
 ## the seconds the clock has left to show (a team mode's), or -1 for the sweep and a mode with no time limit, which have
 ## none (their clock shows the time gone); and whether it is overtime
@@ -557,7 +557,10 @@ func cross(ci, c: Vector2, gap: float, ink: Color, id: String) -> void:
 		"tee":      # the cap gun: left, right and down
 			for d: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1)]: K.line(ci, c + d * gap, c + d * (gap + 8.0), ink, 2.0, true)
 			K.disc(ci, c, 1.6, ink)
-		"laser":    # the laser pointer rifle: its pointer's green dot, glowing (1.53.0; it was red)
+		"aperture": # the tack crossbow: its big ring sight round the middle (the tack flies through its hole), its stem, the point in it (1.54.0)
+			var r3 := maxf(gap + 5.0, 11.0); K.ring(ci, c, r3 + 1.0, dark, true); K.ring(ci, c, r3, ink, true)
+			K.line(ci, c + Vector2(0, r3 + 1.0), c + Vector2(0, r3 + 7.0), ink, 2.0, true); K.disc(ci, c, 1.6, ink)
+		"laser":    # the laser pointer rifle: its pointer's green dot, glowing (1.53.0, stage 5's toy; 응애's gun since 1.54.0)
 			K.disc(ci, c, 7.0, Color(0.2, 1, 0.36, 0.22 * ink.a)); K.disc(ci, c, 3.6, Color(0.2, 1, 0.36, ink.a)); K.disc(ci, c, 1.4, Color(0.82, 1, 0.85, ink.a))
 		"sling":    # the slingshot: its fork under the middle
 			_arc(ci, c + Vector2(0, gap * 0.5), maxf(gap + 5.0, 11.0), PI * 0.15, PI * 0.85, 8, dark, 4.0); _arc(ci, c + Vector2(0, gap * 0.5), maxf(gap + 5.0, 11.0), PI * 0.15, PI * 0.85, 8, ink, 2.0); K.disc(ci, c, 2.0, ink)

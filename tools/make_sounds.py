@@ -124,16 +124,15 @@ SOUNDS = {
     'toy_glug': lambda: [T('sine', 170, 250, 0.09, 0.55), T('sine', 190, 280, 0.09, 0.55, 0.16), T('sine', 210, 310, 0.09, 0.55, 0.32), T('sine', 235, 340, 0.09, 0.5, 0.48), T('sine', 260, 380, 0.09, 0.45, 0.64),
                  N(0.8, 'lowpass', 500, 900, 0.8, 0.22)],
     'toy_pump': lambda: [N(0.09, 'highpass', 2200, 4200, 0.8, 0.45), T('sine', 900, 1500, 0.07, 0.16, 0.03)],
-    # the laser pointer rifle (1.53.0, LaserArt), as the owner's film sounds: each shot a deep thump (the film's loudest,
-    # about 75 Hz, falling), the zap sliding down through 1.2 kHz, a broad crack (800 Hz to 6 kHz about as loud) and the
-    # sizzle after it, high. (The tack crossbow's noise it had drawn, drawn and dropped: the sounds after it keep theirs)
-    'toy_shot_sniper': lambda: [SPENT(0.03), T('sine', 80, 40, 0.24, 0.8), T('sine', 160, 80, 0.09, 0.22), T('sawtooth', 2400, 320, 0.12, 0.16), T('square', 1290, 760, 0.07, 0.09),
-                                NO(4861, 0.045, 'bandpass', 3000, 1700, 0.9, 0.6), NO(4862, 0.03, 'highpass', 6200, 4200, 0.7, 0.3), NO(4863, 0.3, 'bandpass', 5200, 3600, 1.4, 0.16, 0.03),
-                                NO(4864, 0.32, 'highpass', 7000, 9000, 0.8, 0.09, 0.05), T('square', 120, 96, 0.16, 0.05, 0.01)],
-    # ...where its bolt strikes: a dull thud, the burn's sizzle, and its crackle (short pops one after another)
-    'toy_hit_sniper': lambda: [SPENT(0.03), T('sine', 150, 60, 0.09, 0.4), NO(4865, 0.5, 'bandpass', 4200, 2400, 1.0, 0.3, 0.01), NO(4866, 0.04, 'bandpass', 1800, 900, 1.0, 0.4)]
-                              + [NO(4867 + i, 0.006, 'bandpass', f, f * 0.8, 1.5, g, d) for i, (f, g, d) in enumerate([(3800, 0.35, 0.05), (2900, 0.3, 0.11), (4600, 0.25, 0.16),
-                                                                                                                       (3300, 0.25, 0.24), (5200, 0.18, 0.31), (3600, 0.15, 0.4)])],
+    # the tack crossbow (1.54.0, XbowArt), as the owner's film sounds as it is let go: a short bright snap (the film's, about
+    # 20 ms: loudest from 5 kHz up, with a low knock about 70 Hz under it), the steel bow's short thrum and the tack's whoosh
+    # off. (The noise it drew when it was the laser pointer rifle's, and before, drawn and dropped: the sounds after it keep theirs)
+    'toy_shot_sniper': lambda: [SPENT(0.03), NO(4903, 0.012, 'highpass', 6500, 4500, 0.7, 0.75), NO(4904, 0.018, 'bandpass', 2600, 1700, 1.0, 0.45), T('sine', 85, 52, 0.07, 0.7),
+                                T('triangle', 196, 188, 0.16, 0.14, 0.004), T('sine', 392, 380, 0.1, 0.06, 0.004), NO(4905, 0.09, 'bandpass', 2400, 900, 1.4, 0.12, 0.01),
+                                T('sine', 300, 210, 0.03, 0.25, 0.012), NO(4906, 0.02, 'bandpass', 700, 500, 1.2, 0.3, 0.012)],
+    # ...its tack striking a toy soldier: a plastic 'tok' and the needle's prick
+    'toy_hit_sniper': lambda: [SPENT(0.03), T('sine', 240, 150, 0.05, 0.5), NO(4907, 0.012, 'bandpass', 2200, 1500, 1.4, 0.45), T('sine', 1650, 1500, 0.025, 0.1),
+                              NO(4908, 0.006, 'highpass', 6000, 4500, 0.8, 0.3)],
     'toy_stretch': lambda: [T('sawtooth', 210, 540, 0.62, 0.2), T('sine', 420, 1080, 0.62, 0.1), N(0.6, 'bandpass', 700, 1700, 4, 0.2), N(0.03, 'bandpass', 2200, 1400, 2, 0.5, 0.64)],
     'toy_tack': lambda: [T('square', 2600, 1900, 0.02, 0.1), N(0.02, 'highpass', 4000, 3000, 1, 0.3)],
     # the cap gun (1.48.0, CapArt): '딱!' every shot, the cap's sharp crack (the paper and the powder bursting: a bright snap and
@@ -660,22 +659,53 @@ SOUNDS = {
     # a dart coming down on the floor: a light foam 'tk', and a smaller one as it bounces
     'toy_dart_drop': lambda: [T('sine', 900, 700, 0.02, 0.18), NO(4855, 0.012, 'bandpass', 1600, 1100, 1.5, 0.25), T('sine', 950, 760, 0.015, 0.08, 0.09),
                               NO(4856, 0.008, 'bandpass', 1700, 1200, 1.5, 0.1, 0.09)],
-    # the laser pointer rifle's reload (1.53.0, LaserArt), as the owner's film sounds: the release pressed (a click about
-    # 2.9 kHz) and the empty magazine sliding out, its far fall
-    'toy_lmag_out': lambda: [NO(4873, 0.012, 'bandpass', 2900, 2200, 2, 0.55), T('square', 1500, 1200, 0.012, 0.1), NO(4874, 0.08, 'bandpass', 1200, 700, 1.0, 0.2, 0.01),
+    # the laser pointer rifle's reload (1.53.0, LaserArt; 응애's gun since 1.54.0, its sounds named for it), as the owner's
+    # film sounds: the release pressed (a click about 2.9 kHz) and the empty magazine sliding out, its far fall
+    'laser_mag_out': lambda: [NO(4873, 0.012, 'bandpass', 2900, 2200, 2, 0.55), T('square', 1500, 1200, 0.012, 0.1), NO(4874, 0.08, 'bandpass', 1200, 700, 1.0, 0.2, 0.01),
                              struck(380, [(1.0, 0.6, 0.05), (2.1, 0.8, 0.04), (3.2, 0.4, 0.03)], 0.14, 0.14, 0.04),
                              struck(470, [(1.0, 1.0, 0.03), (2.2, 0.5, 0.02)], 0.07, 0.08, 0.62), NO(4875, 0.015, 'bandpass', 1400, 900, 1.5, 0.1, 0.62)],
     # ...the next one pushed up into the well and home: its slide, its knock and the catch's click (the film's, about 1.6 kHz)
-    'toy_lmag_in': lambda: [NO(4876, 0.03, 'bandpass', 900, 1300, 1.0, 0.1), T('sine', 300, 250, 0.016, 0.35, 0.02), NO(4877, 0.01, 'lowpass', 900, 500, 0.8, 0.4, 0.02),
+    'laser_mag_in': lambda: [NO(4876, 0.03, 'bandpass', 900, 1300, 1.0, 0.1), T('sine', 300, 250, 0.016, 0.35, 0.02), NO(4877, 0.01, 'lowpass', 900, 500, 0.8, 0.4, 0.02),
                             NO(4878, 0.012, 'bandpass', 2400, 1600, 2, 0.6, 0.03), T('square', 1600, 1300, 0.014, 0.14, 0.03), struck(900, [(1.0, 1.0, 0.015), (2.3, 0.5, 0.01)], 0.05, 0.2, 0.03)],
     # ...the bolt catch snapping home (the film's brightest click, about 5.5 kHz, and the bolt's knock), and the lights
     # filling again: a whine rising
-    'toy_lbolt': lambda: [NO(4879, 0.02, 'highpass', 4500, 3000, 0.8, 0.55), NO(4880, 0.025, 'bandpass', 1400, 900, 1.2, 0.35), T('square', 1800, 1400, 0.02, 0.14),
+    'laser_bolt': lambda: [NO(4879, 0.02, 'highpass', 4500, 3000, 0.8, 0.55), NO(4880, 0.025, 'bandpass', 1400, 900, 1.2, 0.35), T('square', 1800, 1400, 0.02, 0.14),
                           struck(5500, [(1.0, 1.0, 0.02), (1.5, 0.4, 0.015)], 0.05, 0.1), T('sine', 420, 380, 0.04, 0.28),
                           H('sine', 600, 2400, 0.55, 0.06, 0.06, 0.1, 0.06), H('sine', 1200, 4800, 0.55, 0.018, 0.06, 0.15, 0.06)],
-    # its lights filling again after each shot: a soft whine rising, and a small note as they are full
-    'toy_lcharge': lambda: [H('sine', 600, 2400, 0.6, 0.07, 0.0, 0.1, 0.06), H('sine', 1200, 4800, 0.6, 0.02, 0.0, 0.15, 0.06), NO(4881, 0.6, 'bandpass', 3000, 6000, 2, 0.02),
+    # its lights filling again once a burst is over: a soft whine rising, and a small note as they are full
+    'laser_charge': lambda: [H('sine', 600, 2400, 0.6, 0.07, 0.0, 0.1, 0.06), H('sine', 1200, 4800, 0.6, 0.02, 0.0, 0.15, 0.06), NO(4881, 0.6, 'bandpass', 3000, 6000, 2, 0.02),
                             T('sine', 2600, 2600, 0.06, 0.06, 0.6), T('sine', 3900, 3900, 0.045, 0.02, 0.6)],
+    # 응애's laser pointer rifle firing its bursts (1.54.0: eleven a second, as the owner's film): each shot the film's as
+    # 1.53.0 had it (the deep thump about 75 Hz, the zap sliding down through 1.2 kHz, the broad crack from 800 Hz to 6 kHz,
+    # the sizzle after it) made short, so one does not drown the next; four takes, each a little higher or lower
+    **{'shot_laser' + ('' if i == 0 else '__%d' % i): (lambda k=k, i=i: [
+        T('sine', 80 * k, 40 * k, 0.16, 0.75), T('sine', 160 * k, 80 * k, 0.06, 0.2), T('sawtooth', 2400 * k, 320 * k, 0.07, 0.15), T('square', 1290 * k, 760 * k, 0.05, 0.09),
+        NO(4882 + 4 * i, 0.03, 'bandpass', 3000 * k, 1700 * k, 0.9, 0.6), NO(4883 + 4 * i, 0.02, 'highpass', 6200 * k, 4200 * k, 0.7, 0.3),
+        NO(4884 + 4 * i, 0.16, 'bandpass', 5200 * k, 3600 * k, 1.4, 0.12, 0.02), NO(4885 + 4 * i, 0.18, 'highpass', 7000, 9000, 0.8, 0.06, 0.03), T('square', 120 * k, 96 * k, 0.1, 0.04, 0.01)])
+       for i, k in enumerate([1.0, 0.97, 1.03, 1.015])},
+    # ...where its bolt strikes: the dull thud, the burn's sizzle and its crackle as 1.53.0's, short (a burst's every shot)
+    'laser_hit': lambda: [T('sine', 150, 60, 0.07, 0.35), NO(4898, 0.2, 'bandpass', 4200, 2400, 1.0, 0.22, 0.01), NO(4899, 0.03, 'bandpass', 1800, 900, 1.0, 0.35)]
+                         + [NO(4900 + i, 0.006, 'bandpass', f, f * 0.8, 1.5, g, d) for i, (f, g, d) in enumerate([(3800, 0.3, 0.04), (2900, 0.25, 0.09), (4600, 0.2, 0.15)])],
+    # the tack crossbow's tack going into a wall, the floor or the furniture: the needle's sharp 'tk' and the pin's small ring
+    'toy_xtick': lambda: [NO(4909, 0.007, 'highpass', 5200, 3800, 0.8, 0.55), NO(4910, 0.014, 'bandpass', 1900, 1300, 1.4, 0.4), T('sine', 520, 380, 0.03, 0.25),
+                          struck(3100, [(1.0, 1.0, 0.035), (2.27, 0.45, 0.02)], 0.1, 0.05, 0.003)],
+    # ...one fallen off coming down on the floor: a light plastic 'tk', a smaller one as it bounces
+    'toy_xdrop': lambda: [T('sine', 1350, 1150, 0.014, 0.2), NO(4911, 0.008, 'bandpass', 3000, 2200, 1.5, 0.25), T('sine', 1450, 1250, 0.011, 0.08, 0.07),
+                          NO(4912, 0.006, 'bandpass', 3200, 2400, 1.5, 0.1, 0.07)],
+    # ...its string drawn back by your hand (the steel bow bending, a creak rising, the cord's rub) and caught by the latch (a
+    # crisp click, the fin's small ring)
+    'toy_xdraw': lambda: [NO(4913, 0.24, 'bandpass', 700, 1500, 3, 0.16), T('sawtooth', 150, 230, 0.24, 0.05), T('sine', 300, 460, 0.24, 0.05), NO(4914, 0.2, 'highpass', 3000, 4200, 0.8, 0.05, 0.02)],
+    'toy_xlatch': lambda: [NO(4915, 0.01, 'highpass', 4200, 3200, 0.8, 0.5), T('square', 1500, 1250, 0.012, 0.12), T('sine', 520, 430, 0.02, 0.22),
+                           struck(4100, [(1.0, 1.0, 0.02), (1.6, 0.4, 0.012)], 0.05, 0.08)],
+    # ...the next tack plucked out of the cork (a soft squeaky 'puk') and laid on the top (plastic knocking on the wood)
+    'toy_xpluck': lambda: [NO(4916, 0.03, 'bandpass', 1300, 2300, 2.5, 0.3), T('sine', 650, 1050, 0.03, 0.22), T('sine', 1300, 1900, 0.02, 0.05, 0.005)],
+    'toy_xtack': lambda: [T('sine', 900, 760, 0.018, 0.25), NO(4917, 0.01, 'bandpass', 1800, 1300, 1.5, 0.3), T('sine', 1300, 1150, 0.012, 0.06, 0.004)],
+    # ...its reload: the empty cork strip unclipped off its rail (the clip's snap, the cork's scrape, its fall far off) and
+    # the next one pushed on (its scrape, the clips' snap)
+    'toy_xclip_out': lambda: [NO(4918, 0.012, 'bandpass', 3200, 2400, 2, 0.5), T('square', 1150, 950, 0.014, 0.12), NO(4919, 0.07, 'bandpass', 1100, 700, 1.0, 0.16, 0.014),
+                              T('sine', 380, 300, 0.04, 0.12, 0.45), NO(4920, 0.03, 'bandpass', 900, 600, 1.2, 0.1, 0.45)],
+    'toy_xclip_in': lambda: [NO(4921, 0.04, 'bandpass', 900, 1500, 1.2, 0.14), NO(4922, 0.012, 'bandpass', 3000, 2200, 2, 0.55, 0.04), T('square', 1500, 1250, 0.014, 0.14, 0.04),
+                             struck(2600, [(1.0, 1.0, 0.02), (2.1, 0.4, 0.012)], 0.05, 0.06, 0.04)],
 }
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]

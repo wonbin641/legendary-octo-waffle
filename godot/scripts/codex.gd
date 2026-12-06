@@ -31,7 +31,7 @@ static func eul(tag: String) -> String: return "을" if tag[tag.length() - 1] in
 # ---------------- guns ----------------
 static func guns() -> Array:
 	var list := []; var top := {"rpm": 0.0, "shot": 0.0, "dps": 0.0, "range": 0.0}
-	for id in Weapons.ORDER:
+	for id in Weapons.ORDER + Weapons.PRIZE.filter(func(p): return (Store.save.owned as Array).has(p)):   # (a prize gun only once it is yours: 응애's laser rifle, 1.54.0)
 		var w := Custom.weapon(id); var shot: float = float(w.dmg) * float(w.pellets); var rpm: float = 60.0 / float(w.rate)
 		# a one-round magazine reloads between every shot, so its "rate" is really shot + reload
 		var dps: float = shot / float(w.rate) if int(w.mag) > 1 else shot / (float(w.rate) + float(w.reload))
@@ -42,7 +42,7 @@ static func guns() -> Array:
 	for g: Dictionary in list:
 		var id: String = g.id; var w: Dictionary = g.w; var free := id == "pistol"; var owned: bool = (Store.save.owned as Array).has(id)
 		var rocket: bool = w.get("rocket", false); var grenade: bool = w.get("grenade", false)
-		var price := ("무료 · 총알 무한" if free else (("영구 소유" if owned else "대여 " + Store.won(Weapons.rent(id))) + " · " + ("로켓 1발 " if rocket else "총알 100발 ") + Store.won(Weapons.AMMO100[id])))
+		var price := ("무료 · 총알 무한" if free else (("영구 소유" + (" (보물상자)" if Weapons.PRIZE.has(id) else "") if owned else "대여 " + Store.won(Weapons.rent(id))) + " · " + ("로켓 1발 " if rocket else "총알 100발 ") + Store.won(Weapons.AMMO100[id])))
 		var dmg := (num(w.dmg) + " × " + str(int(w.pellets)) + "발 = " + n(g.shot)) if int(w.pellets) > 1 else (("직격 " + n(w.dmg) + " · 폭발 최대 " + n(w.splashDmg) + " (반경 " + num(w.splash) + " m)") if rocket
 			else (("폭발 " + n(w.dmg) + " (반경 " + num(w.splash) + " m, 멀수록 약함)") if grenade else n(w.dmg)))
 		var mm: float = float(w.moveMul); var move := "100%" if mm == 1.0 else "%d%% (%s%d%%)" % [roundi(mm * 100.0), "+" if mm > 1.0 else "", roundi((mm - 1.0) * 100.0)]

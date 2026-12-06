@@ -11,7 +11,11 @@ const CRATE_AUTO_RANGE := 12.0
 ## two prices for rounds, kept apart as in the browser game: AMMO100 is what the shop asks in the middle of a stage for 100 more
 ## rounds (one rocket; Meta.buy_ammo), and each gun's "ammoCost" is the browser game's own figure, kept as it has it (the checks
 ## compare every number with it) but used by nothing in either game
-const AMMO100 := {"shotgun": 1000, "rifle": 800, "smg": 500, "sniper": 2000, "gl": 100000, "lmg": 800, "rocket": 10000}
+const AMMO100 := {"shotgun": 1000, "rifle": 800, "smg": 500, "sniper": 2000, "gl": 100000, "lmg": 800, "rocket": 10000, "laser": 1200}
+## guns no shop has, each won only once (1.54.0, the owner's): 응애's laser pointer rifle, out of the chest at 4-3 when you
+## finish 응애 off instead of letting it go (Game.open_chest). Not in the browser game: its numbers are this port's own. Kept
+## out of the shop, the customisation and the codex until it is yours (the owner keeps what finishing 응애 brings a secret)
+const PRIZE := ["laser"]
 
 const LIST := {
 	"pistol": {"name": "권총", "model": "P9", "short": "권총", "tab": "권총", "cls": "9mm 반자동 권총", "price": 0, "real": 770000, "dmg": 34, "rate": 0.15, "auto": false, "mag": 12, "reserve": INF, "reload": 1.1,
@@ -34,6 +38,11 @@ const LIST := {
 	"rocket": {"name": "유도로켓발사기", "model": "R-12", "short": "유도로켓", "tab": "로켓", "cls": "유도 로켓발사기 · 한 발씩 장전", "price": 150000, "real": 30000000, "dmg": 1000, "splash": 6, "splashDmg": 500, "rocket": true,
 		"rate": 0.6, "auto": false, "mag": 1, "reserve": 11, "reload": 2.2, "spread": 0.004, "adsSpread": 0.002, "moveSpread": 0.012, "pellets": 1, "recoil": 0.06, "kick": 0.16, "range": 200, "adsFov": 50, "sound": "rocket",
 		"flash": 3.4, "head": 1, "bloom": 0, "ammoCost": 0, "moveMul": 0.88, "adsSpeed": 5, "note": "쏠 때 조준선에 가장 가까운 적을 쫓아감 · 직격 1,000 · 폭발 반경 6 m (나도 맞음) · 한 발마다 재장전 · 최대 12발"},
+	# (PRIZE: stage 5's laser pointer rifle of 1.53.0, made a gun of its own in 1.54.0 and firing as the owner's film does: a burst
+	# every 0.09 s. 2.6 s to change its magazine, as the film's (LaserArt.RELOAD); its scope sees 2.5 times closer)
+	"laser": {"name": "레이저 포인터 라이플", "model": "LZ-532", "short": "레이저", "tab": "레이저", "cls": "532nm 초록 레이저 자동소총", "price": 0, "real": 0, "dmg": 40, "rate": 0.09, "auto": true, "mag": 30, "reserve": 600, "reload": 2.6,
+		"spread": 0.01, "adsSpread": 0.0005, "moveSpread": 0.03, "pellets": 1, "recoil": 0.01, "kick": 0.035, "range": 300, "adsFov": 30, "scope": true, "sound": "laser", "flash": 2.6, "head": 2.5, "bloom": 0.003, "adsSpeed": 6, "ammoCost": 0, "moveMul": 0.95,
+		"note": "응애를 처치하고 얻은 총 · 초록 빛줄기 연사, 맞은 곳이 탐 · 늘 켜진 포인터의 초록 점이 조준점 · 조준경 2.5배"},
 }
 
 # guns only the toy room has
@@ -42,7 +51,10 @@ const EXTRA := {
 		"spread": 0.24, "adsSpread": 0.18, "moveSpread": 0.0, "pellets": 8, "recoil": 0.0, "kick": 0.004, "range": 15.0, "adsFov": 66, "sound": "flame", "flash": 0, "head": 1, "bloom": 0, "adsSpeed": 7, "ammoCost": 0, "moveMul": 0.95, "flame": true},
 }
 static func all_ids() -> Array:
-	return ORDER + EXTRA.keys()
+	return ORDER + PRIZE + EXTRA.keys()
+## the guns you can carry: the eight, and a prize once it is yours (or in developer mode, where every gun is)
+static func carried() -> Array:
+	return ORDER + PRIZE.filter(func(id): return Store.settings.dev or (Store.save.owned as Array).has(id))
 
 ## a stage's rent: 30% of the price, rounded to 100 won; the pistol is free
 static func rent(id: String) -> int:

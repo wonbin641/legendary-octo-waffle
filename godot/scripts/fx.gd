@@ -597,26 +597,32 @@ func _draw_bolts(dt: float) -> void:
 			_strip(1, tail, head, maxf(BOLT_W.x * 2.0, _px(head, 12.0)), Color(0.3, 1.0, 0.45, 0.0), Color(0.75, 1.0, 0.8, 0.9))
 		_dot(1, a, maxf(0.16, _px(a, 22.0)) * (0.4 + 0.6 * k), Color(0.35, 1.0, 0.5, 0.75 * kk * k))
 		_dot(1, z, maxf(0.2, _px(z, 14.0)) * (0.5 + 0.5 * k), Color(0.6, 1.0, 0.7, 0.8 * kk))
-## where a bolt strikes (nrm: the way out of what it struck): it burns; a scorch on a wall or the floor (mark)
-func burn(at: Vector3, nrm: Vector3, mark := true) -> void:
+## where a bolt strikes (nrm: the way out of what it struck): it burns; a scorch on a wall or the floor (mark). lite: one of
+## a burst's (응애's laser rifle, 1.54.0: eleven a second): the same fire with two fifths of the sparks, embers and smoke,
+## and one light that moves on to the newest
+var _burn_l: Array = []   # (that light's entry in _lights, while it is lit)
+func burn(at: Vector3, nrm: Vector3, mark := true, lite := false) -> void:
 	burns += 1
-	var n := nrm.normalized() if nrm.length_squared() > 1e-6 else Vector3.UP; var o := at + n * 0.03
+	var n := nrm.normalized() if nrm.length_squared() > 1e-6 else Vector3.UP; var o := at + n * 0.03; var q := 0.4 if lite else 1.0
 	_bit(o, Color(0.95, 1.0, 0.95, 1.0), 0.08, Vector3.ZERO, 0.1, 0.35)    # the white flash
 	_bit(o, Color(0.3, 1.0, 0.45, 0.9), 0.2, Vector3.ZERO, 0.18, 0.6)      # the green round it
 	_bit(o, Color(0.2, 0.9, 0.35, 0.75), 0.14, Vector3.ZERO, 0.08, 0.3, 0.0, false)   # ...and the fire laid over the wall (seen on a bright one too): green, then orange
 	_bit(o, Color(1.0, 0.5, 0.1, 0.85), 0.4, Vector3(0.0, 0.3, 0.0), 0.06, 0.2, -0.4, false)
-	for i in 16:   # green sparks, flung off fast
+	for i in roundi(16 * q):   # green sparks, flung off fast
 		var d := (n + Vector3(randf_range(-1, 1), randf_range(-0.6, 1), randf_range(-1, 1)) * 0.9).normalized()
 		_glow.emit(o, d * randf_range(3.0, 8.0), randf_range(0.12, 0.32), randf_range(0.035, 0.06), 0.008, Color(0.35, 1.0, 0.45, 1.0), 6.0, 3.0, true)
-	for i in 22:   # gold sparks and orange embers: they glow, fall and go out
+	for i in roundi(22 * q):   # gold sparks and orange embers: they glow, fall and go out
 		var d := (n * 0.8 + Vector3(randf_range(-1, 1), randf_range(-0.2, 1.2), randf_range(-1, 1))).normalized()
 		_glow.emit(o, d * randf_range(0.8, 4.2), randf_range(0.5, 1.4), randf_range(0.035, 0.065), 0.012, Color(1.0, randf_range(0.42, 0.78), 0.12, 1.0), 9.0, 1.2, true)
-	for i in 6:    # the glow where it burns: orange, a moment
+	for i in roundi(6 * q):    # the glow where it burns: orange, a moment
 		var jit := Vector3(randf_range(-0.05, 0.05), randf_range(-0.05, 0.05), randf_range(-0.05, 0.05))
 		_glow.emit(o + jit, Vector3(0.0, 0.12, 0.0), randf_range(0.5, 1.1), randf_range(0.14, 0.22), 0.04, Color(1.0, 0.48, 0.1, 0.75), 0.0, 1.0, true)
-	for i in 4:    # its smoke
+	for i in roundi(4 * q):    # its smoke
 		_smoke.emit(o, n * 0.3 + Vector3(randf_range(-0.2, 0.2), randf_range(0.4, 0.8), randf_range(-0.2, 0.2)), randf_range(1.0, 1.8), 0.14, randf_range(0.5, 0.85), Color(0.2, 0.2, 0.21, 0.5), -0.3, 1.2, true)
-	var l := OmniLight3D.new(); l.light_color = Color(0.45, 1.0, 0.55); l.light_energy = 3.0; l.omni_range = 5.0; l.position = o + n * 0.25; add_child(l); _lights.push_back([l, 0.25, 3.0, 0.25])
+	if lite and not _burn_l.is_empty() and _lights.has(_burn_l): (_burn_l[0] as OmniLight3D).position = o + n * 0.25; _burn_l[1] = 0.25
+	else:
+		var l := OmniLight3D.new(); l.light_color = Color(0.45, 1.0, 0.55); l.light_energy = 3.0; l.omni_range = 5.0; l.position = o + n * 0.25; add_child(l); _lights.push_back([l, 0.25, 3.0, 0.25])
+		if lite: _burn_l = _lights.back()
 	if mark: decal(at, n)
 
 ## sparks (FX.sparks): bright specks thrown out, falling and slowing; colour as [r, g, b]

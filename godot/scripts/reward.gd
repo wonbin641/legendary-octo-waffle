@@ -21,6 +21,7 @@ var stars: Array = []       # glints round the card: [x, y (0..1 of the card), p
 var vp: SubViewport         # the gun turning, drawn into a picture of its own (a little world of its own, with its own lights)
 var turn: Node3D
 var models: GunModels
+var laser: Node3D = null    # 응애's laser pointer rifle (1.54.0), drawn by its own art (LaserArt), made the first time it is won
 var _R := RandomNumberGenerator.new()
 var _size := Vector2(1280, 720)
 
@@ -221,9 +222,17 @@ func _show_gun() -> void:
 		var under := DirectionalLight3D.new(); under.rotation = Vector3(0.9, 0.0, 0.0); under.light_color = Color("9fb6ff"); under.light_energy = 0.5; vp.add_child(under)
 		turn = Node3D.new(); vp.add_child(turn); models = GunModels.new(); models.build(turn)
 	for gid in models.models: (models.models[gid].g as Node3D).visible = gid == id
-	if not models.models.has(id): return
-	models.apply_look(id, Custom.setup(id)); models.show_hands(id, false)
-	var g: Node3D = models.models[id].g; g.position = Vector3.ZERO; g.scale = Vector3.ONE
+	if laser != null: laser.visible = id == "laser"
+	var g: Node3D = null
+	if id == "laser":   # (as it is at rest: loaded, its pointer on; no hands)
+		if laser == null:
+			laser = LaserArt.build(); turn.add_child(laser)
+			for nm: String in ["rhand", "rindex", "lhand"]: (laser.get_node(nm) as Node3D).visible = false
+		laser.visible = true; g = laser
+	elif models.models.has(id):
+		models.apply_look(id, Custom.setup(id)); models.show_hands(id, false); g = models.models[id].g
+	else: return
+	g.position = Vector3.ZERO; g.scale = Vector3.ONE
 	var bb := _bounds(g, Transform3D.IDENTITY)
 	var long := maxf(bb.size.z, 0.05); var k := 2.35 / long   # the gun's length across most of the picture
 	g.scale = Vector3.ONE * k; g.position = -bb.get_center() * k

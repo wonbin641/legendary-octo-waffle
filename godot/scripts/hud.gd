@@ -470,14 +470,15 @@ func _scope_and_cross(ci, s: Vector2, c: Vector2, W: Dictionary, guns: Guns, pl:
 	var aim := ads_ink()   # (the aim's own mark once aimed: one colour for every gun, 총기 커스텀)
 	if guns.scoped():   # through the scope: black all round a circle, a fine cross in the aim's colour
 		var r := minf(s.x, s.y) * 0.42
+		if guns.cur == "sniper" and m.game.stage == Store.ST_TOY: _xbow_sight(ci, s, c, r, aim); return   # (stage 5's tack crossbow: through its big ring sight)
 		ci.draw_arc(c, r + s.length(), 0, TAU, 96, Color.BLACK, s.length() * 2.0); ci.draw_arc(c, r, 0, TAU, 96, Color.BLACK, 4.0)
-		if m.game.stage == Store.ST_TOY and guns.cur == "sniper": _laser_scope(ci, s, c, r); return   # (stage 5's laser pointer rifle: its own scope, as the film's)
+		if guns.cur == "laser": _laser_scope(ci, s, c, r); return   # (응애's laser pointer rifle: its own scope, as the film's)
 		ci.draw_line(c - Vector2(r, 0), c + Vector2(r, 0), Color(aim, 0.9), 1.0); ci.draw_line(c - Vector2(0, r), c + Vector2(0, r), Color(aim, 0.9), 1.0); return
 	if guns.none: return
 	# the gap: the spread itself, as it falls on the screen
 	var fov_r := deg_to_rad(m.cam.fov) / 2.0; var gap := roundf(tan(guns.current_spread()) / tan(fov_r) * s.y / 2.0 + 4.0)
 	var co := (1.0 - guns.ads) * (1.0 - pl.sprint_blend); ink.a *= co
-	if co > 0.01 and m.game.stage == Store.ST_TOY: toy.cross(ci, c, gap, ink, guns.cur)   # (the toy room: each toy its own)
+	if co > 0.01 and (m.game.stage == Store.ST_TOY or guns.cur == "laser"): toy.cross(ci, c, gap, ink, guns.cur)   # (the toy room: each toy its own; 응애's laser rifle its pointer's green dot)
 	elif co > 0.01:
 		match str(Store.settings.cross):
 			"circle": ci.draw_arc(c, maxf(gap + 2.0, 9.0), 0, TAU, 40, ink, 1.5); ci.draw_circle(c, 1.5, ink)
@@ -488,7 +489,25 @@ func _scope_and_cross(ci, s: Vector2, c: Vector2, W: Dictionary, guns: Guns, pl:
 				ci.draw_circle(c, 1.5, ink)
 	if guns.ads > 0.6 and not W.get("scope", false): ci.draw_circle(c, 6.0, Color(aim, 0.35)); ci.draw_circle(c, 3.0, aim)   # aiming down the sights: a dot (red, unless another colour is chosen)
 
-## stage 5's laser pointer rifle seen through its scope (1.53.0), as the owner's film shows it: round the eyepiece its black
+## stage 5's tack crossbow aimed (1.54.0): looked at through its big ring sight, the hole the tack flies through. The room
+## round it only darkened (an open sight: no tube round it); the ring's steel round the view, lit along its top, its stem
+## going down from it; under the middle, near your eye and out of focus, the red knob of the tack laid ready; the aim's
+## fine cross and its point in the middle, in the aim's colour
+const XS_STEEL := Color("3d3a39")
+func _xbow_sight(ci, s: Vector2, c: Vector2, r: float, aim: Color) -> void:
+	ci.draw_arc(c, r * 1.2 + s.length(), 0, TAU, 96, Color(0.03, 0.025, 0.02, 0.6), s.length() * 2.0)   # (the room round it, darkened)
+	ci.draw_rect(Rect2(c.x - r * 0.17, c.y + r * 1.1, r * 0.34, s.y), Color("2c2a29"))   # the stem, its two nuts
+	for k in 2: ci.draw_rect(Rect2(c.x - r * 0.26, c.y + r * (1.36 + k * 0.42), r * 0.52, r * 0.2), Color("1f1d1c"))
+	ci.draw_arc(c, r * 1.1, 0, TAU, 128, XS_STEEL, r * 0.2)   # the ring
+	ci.draw_arc(c, r * 1.17, PI * 1.08, PI * 1.92, 48, Color("8c8784"), r * 0.05)   # ...its top catching the light
+	ci.draw_arc(c, r * 1.0, 0, TAU, 128, Color("161514"), r * 0.025)   # ...the hole's edge
+	ci.draw_circle(c + Vector2(0, r * 1.42), r * 0.62, Color("8e1416"))   # the tack's knob (its shadowed edge, its body, a soft light on it)
+	ci.draw_circle(c + Vector2(0, r * 1.4), r * 0.56, Color("d22327"))
+	ci.draw_circle(c + Vector2(-r * 0.16, r * 1.12), r * 0.16, Color(1.0, 0.62, 0.6, 0.55))
+	ci.draw_line(c - Vector2(r * 0.92, 0), c + Vector2(r * 0.92, 0), Color(aim, 0.9), 1.0); ci.draw_line(c - Vector2(0, r * 0.92), c + Vector2(0, r * 0.7), Color(aim, 0.9), 1.0)
+	ci.draw_circle(c, 2.0, aim)
+
+## the laser pointer rifle seen through its scope (1.53.0; 응애's since 1.54.0), as the owner's film shows it: round the eyepiece its black
 ## bell (the rubber rings on it, its rim catching the light), the turrets showing over and beside it, the saddle behind,
 ## the ring and the receiver below; in the eyepiece the lens darkening to its edge, and the reticle lit green: four thick
 ## bars out from a small gap in the middle, ticks across them, thin black lines on out to the edge

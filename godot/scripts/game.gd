@@ -477,7 +477,7 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 	if e.boss:
 		_say(feed, ["보스 " + e.name + " 처치", pay, true])
 		_say(banner, ["보스 처치" + (" · +" + Store.won(pay) if pay > 0 else ""), "보물상자가 떨어졌습니다", 3.0])
-		loot.chest(e.pos.x, e.pos.z, 0.0 if e.kong else e.pos.y); boss = null
+		loot.chest(e.pos.x, e.pos.z, 0.0 if e.kong else e.pos.y, "laser" if e.type == "mite" else ""); boss = null   # (응애's: its laser rifle, 1.54.0)
 		if e.kong: enemies.animals.unwarn()
 		if world.lab != null: world.lab.monkey_mode = "panic"
 		if e.type == "mite":   # (finished: anything of its left goes with it; the hall door opens)
@@ -536,11 +536,14 @@ func throw_flask() -> bool:
 	proj.flask(cam.global_position + f * 0.6 - cam.global_basis.y * 0.15, f * float(FLASK.speed) + Vector3(0, 4.5, 0) + Vector3(player.vel.x, 0, player.vel.z) * 0.5, FLASK)
 	Snd.play("elf_swish"); enemies.noise(player.pos, 12.0); return true
 
-## the boss's chest: a gun you do not own yet, yours for good (once you are out alive), and every gun's ammo filled
-func open_chest() -> void:
+## the boss's chest: a gun you do not own yet, yours for good (once you are out alive), and every gun's ammo filled. prize:
+## the gun this chest holds (응애's, finished off at 4-3: its laser pointer rifle, the owner's reward for it since 1.54.0);
+## once you have it, the chest is a boss's chest as any other
+func open_chest(prize := "") -> void:
 	if ended: return   # (a run already over gets nothing from a chest: as there, you can no longer reach one)
 	for id in guns.slots: guns.wstate[id].mag = Weapons.LIST[id].mag; guns.wstate[id].reserve = Weapons.LIST[id].reserve
 	var pool: Array = Weapons.ORDER.filter(func(id): return id != "pistol" and not Store.save.owned.has(id))
+	if Weapons.PRIZE.has(prize) and not Store.save.owned.has(prize): pool = [prize]
 	if pool.is_empty() or Store.no_record():   # (invincible on a replay without developer mode: no new gun, the ammo all the same; 1.51.0)
 		Snd.play("pickup_ammo"); _say(banner, ["보물상자", ("무적을 켠 판이라 새 총은 없습니다" if not pool.is_empty() else "모든 총을 이미 가지고 있습니다") + " · 모든 총 탄약 가득", 3.2]); party_t = PARTY_ALL; return
 	var id: String = pool[randi() % pool.size()]; var W: Dictionary = Weapons.LIST[id]

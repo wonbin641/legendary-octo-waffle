@@ -488,7 +488,7 @@ func render_shop() -> void:
 	shop_list.add_child(_row("상아", "팔기", "스테이지 3의 코끼리를 잡으면 얻습니다(다시 하기에서는 안 나옴). 1개에 " + Store.won(Meta.ivory_price()) + "에 삽니다.", "%d개 가지고 있음" % have if have > 0 else "없음", "1개 " + Store.won(Meta.ivory_price()), ib, have > 0))
 	shop_list.add_child(_head("무기 대여 · 장난감 방에서는 장난감 총만 씁니다" if toy else ("무기 대여 · 이번 스테이지 동안" if mid else "무기 대여 · 다음 스테이지 한 번")))
 	if toy: shop_list.add_child(lbl("대여한 무기는 여기서 반납되지 않고 다음에 다른 스테이지에서 씁니다", f_body, 13, INK, true))
-	for id in Weapons.ORDER: shop_list.add_child(_gun_row(id, miss.has(id)))
+	for id in Weapons.carried(): shop_list.add_child(_gun_row(id, miss.has(id)))   # (a prize gun, once it is yours: no rent, its rounds mid-stage)
 
 # ================= the weapon layout =================
 func _build_loadout() -> void:
@@ -567,11 +567,11 @@ func render_loadout() -> void:
 		var k := lbl(str(i + 1), f_mono, 16, SODIUM); k.custom_minimum_size = Vector2(22, 0); row.add_child(k)
 		var ob := OptionButton.new(); ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ob.custom_minimum_size = Vector2(0, 44); ob.add_theme_font_override("font", f_body); ob.add_theme_font_size_override("font_size", 14); _list_font(ob); row.add_child(ob)
 		ob.add_item("비어 있음"); ob.set_item_metadata(0, null); var pick := 0
-		for id in Weapons.ORDER:
+		for id in Weapons.carried() + ([cur_id] if (Weapons.PRIZE.has(cur_id) and not Weapons.carried().has(cur_id)) else []):   # (a prize gun once it is yours: 응애's laser rifle, 1.54.0)
 			var ok := Store.gun_available(id)
 			if not ok and id != cur_id: continue
 			var W: Dictionary = Weapons.LIST[id]; var at: int = Store.save.loadout.find(id); var mv := " (%d번에서 옮기기)" % (at + 1) if (at >= 0 and at != i) else ""
-			ob.add_item(W.name + " " + W.model + (" (대여 필요)" if not ok else (" · 보유" + mv if Store.save.owned.has(id) else mv))); ob.set_item_metadata(ob.item_count - 1, id)
+			ob.add_item(W.name + " " + W.model + ((" (없음)" if Weapons.PRIZE.has(id) else " (대여 필요)") if not ok else (" · 보유" + mv if Store.save.owned.has(id) else mv))); ob.set_item_metadata(ob.item_count - 1, id)
 			if id == cur_id: pick = ob.item_count - 1
 		ob.select(pick)
 		ob.item_selected.connect(func(ix: int) -> void:

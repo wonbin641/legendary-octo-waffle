@@ -45,8 +45,11 @@ var fuse_t := 0.0   # stage 5's bottle launcher: its fuse burning after the trig
 var _auto_reload_for = null
 var toy := false           # stage 5: the guns are toys (their own sounds and effects)
 var darts := Darts.new()   # stage 5's blaster: its darts in the air and lying about (Darts)
+var tacks := Tacks.new()   # stage 5's crossbow: its tacks in the air, stuck in the walls and lying about (Tacks, 1.54.0)
 var since_shot := 9.0
 var shot_by := ""   # the gun whose shot since_shot counts from (a toy shows its own cycle after its own shot only)
+var shot_ages := PackedFloat32Array()   # the seconds since each of the last shots, newest first, up to a second (a burst's cases in the air: LaserArt)
+var _charge_t := -1.0   # 응애's laser rifle: when its lights' whine plays, once a burst is over (1.54.0)
 var _reload_f := 0.0
 var auto_reload := true   # an emptied gun reloads by itself a quarter of a second later
 var lock_to := ""         # stage 5's battery in your arms: only this gun (the dart pistol) and the jab
@@ -72,8 +75,8 @@ func reset(layout: Array) -> void:
 		wstate[id].heat = 0.0; wstate[id].hot = false; wstate[id].smoke_t = 0.0; wstate[id].cool_t = 0.0
 	since_shot = 9.0; _reload_f = 0.0; shots = 0; hits = 0   # the result sheet's accuracy is this stage's alone, as the browser game's
 	cooldown = 0.0; reload_t = 0.0; switch_t = 0.0; pending = null; ads = 0.0; ads_held = false; bloom = 0.0; kick_z = 0.0; kick_rot = 0.0; flash_t = 0.0
-	trigger = false; trigger_edge = false; melee_on = false; melee_t = 0.0; melee_cd = 0.0; _melee_target = null; _pump_t = -1.0; _auto_reload_t = -1.0; shot_by = ""; fuse_t = 0.0
-	_cs_phase = ""; _cs = null; darts.clear()
+	trigger = false; trigger_edge = false; melee_on = false; melee_t = 0.0; melee_cd = 0.0; _melee_target = null; _pump_t = -1.0; _auto_reload_t = -1.0; shot_by = ""; fuse_t = 0.0; shot_ages.clear(); _charge_t = -1.0
+	_cs_phase = ""; _cs = null; darts.clear(); tacks.clear()
 	loadout = layout.duplicate(); slots = loadout.filter(func(x): return x != null); none = slots.is_empty(); lock_to = ""
 	cur = slots[0] if not none else "pistol"; _heat_cur = cur
 
@@ -261,6 +264,10 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 		else: _say(hint, ["탄약 없음 · 상점에서 채우거나 다른 총으로", 2.0])
 		return
 	s.mag -= 1; cooldown = W.rate; shots += 1; since_shot = 0.0; shot_by = cur; var hit_snd := false
+	shot_ages.insert(0, 0.0)
+	if shot_ages.size() > LaserArt.CASES: shot_ages.resize(LaserArt.CASES)
+	var lz := cur == "laser"   # 응애's laser pointer rifle (1.54.0): a bolt of green light, and where it strikes it burns (_laser_hit)
+	if lz: _charge_t = W.rate + 0.06
 	if W.get("heat", false): _heat_shot(W, s)
 	enemies.noise(cam.global_position, 42.0 * float(W.get("noise", 1.0)))   # a suppressor carries less far
 	if toy and W.get("rocket", false):   # stage 5's bottle launcher: the hammer falls, the flint wheel lights the fuse, and the rocket goes off when it has burnt down (_launch)
@@ -270,10 +277,13 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 	var spr := current_spread() if exact == null else 0.0; var muz := muzzle()
 	var b := cam.global_basis; var f: Vector3 = -b.z if exact == null else exact; var right := b.x; var up := b.y; var o := cam.global_position
 	if exact == null and look_mode == "touch" and not W.get("grenade", false) and not W.get("rocket", false):
+		enemies.skip_calm = true   # (the aim help does not pull your shot onto a zebra, or an animal you have tamed: Enemies.calm)
 		var ad = enemies.assist(o, f, 0.03 if ads > 0.5 else 0.045, W.range)
+		enemies.skip_calm = false
 		if ad != null: f = ad
 	var hit_any := false; var killed := false; var head := false
 	var dart: bool = toy and cur == "rifle" and fx != null   # (stage 5's blaster: a dart takes its shot there, Darts)
+	var tack: bool = toy and cur == "sniper" and fx != null   # (stage 5's crossbow: a tack takes its shot there, through the ring sight's hole, Tacks)
 	if W.get("grenade", false):
 		var a := randf() * TAU; var rr := sqrt(randf()) * spr
 		proj.grenade(muz, (f + right * cos(a) * rr + up * (sin(a) * rr + 0.05)).normalized(), W)
@@ -293,7 +303,8 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 			var sp_at = enemies.robots.mite.shoot_spike(o, d, eh.t if eh != null else s_t) if enemies.robots.mite != null and not enemies.robots.mite.spikes.is_empty() else null
 			if sp_at != null:   # (4-3: one of 응애's spike missiles in the shot's way, nearer than whatever else: it is shot down, 1.40.0)
 				hit_any = true
-				if k < 3 and fx: fx.tracer(muz, sp_at)
+				if k < 3 and fx and lz: fx.laser_bolt(muz, sp_at, true)
+				elif k < 3 and fx: fx.tracer(muz, sp_at)
 				continue
 			if eh != null:
 				var at: Vector3 = o + d * eh.t
@@ -301,9 +312,10 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 				if W.has("falloff"): dmg *= lerpf(1.0, 0.35, clampf((eh.t - W.falloff[0]) / (W.falloff[1] - W.falloff[0]), 0.0, 1.0))
 				var amp := world.altar.amp_ray(o, d, eh.t) if world.altar != null else 1.0   # (6-B: through a hellfire ring: a fifth harder, and it burns)
 				dmg *= amp
-				if dart and not eh.get("bomb", false):   # (the dart follows it to where its mark has gone; what the shot does there waits for it: _dart_on)
+				if (dart or tack) and not eh.get("bomb", false):   # (the dart or the tack follows it to where its mark has gone; what the shot does there waits for it: _dart_on, _tack_on)
 					var de: Enemies.Foe = eh.enemy; var off: Vector3 = at - de.pos; var dd := d; var dm := dmg; var wk: bool = eh.weak
-					darts.launch(muz, at, d, func(): return de.pos + off if de.alive else null, -d, func(p: Vector3) -> int: return _dart_on(de, dm, p, dd, wk))
+					if dart: darts.launch(muz, at, d, func(): return de.pos + off if de.alive else null, -d, func(p: Vector3) -> int: return _dart_on(de, dm, p, dd, wk))
+					else: tacks.launch(muz, at, d, func(): return de.pos + off if de.alive else null, -d, func(p: Vector3) -> int: return _tack_on(de, dm, p, dd, wk))
 					continue
 				if eh.get("bomb", false) and eh.enemy.alive: enemies.blow_vest(eh.enemy, d); killed = true
 				else:
@@ -314,24 +326,27 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 				hit_any = true
 				if eh.weak: head = true
 				if toy: hit_snd = _toy_hit(muz, at, k, hit_snd, -d)
+				elif lz: hit_snd = _laser_hit(muz, at, hit_snd, -d)
 				elif k < 3 and fx: fx.tracer(muz, at)
 			else:
 				var at := o + d * s_t
 				if k == 0 and world.wood != null: world.wood.shot_by(o, d, s_t)   # (stage 6-1: a shot that misses sets the lanterns by its way swinging)
 				if k == 0 and world.altar != null: world.altar.shot_by(o, d, s_t)   # (6-B: a brazier knocked over, a cap burst, a cactus shattered)
-				if dart:   # (the dart to what the shot meets: a crate, the rush's robots and forts struck as it gets there, _dart_at)
+				if dart or tack:   # (the dart or the tack to what the shot meets: a crate, the rush's robots and forts struck as it gets there, _dart_at, _tack_at)
 					var sb: Phys.Box = s_box if s_hit else null; var sh := s_hit
-					darts.launch(muz, at, d, Callable(), s_n if s_hit else -d, func(p: Vector3) -> int: return _dart_at(sb, sh, p))
+					if dart: darts.launch(muz, at, d, Callable(), s_n if s_hit else -d, func(p: Vector3) -> int: return _dart_at(sb, sh, p))
+					else: tacks.launch(muz, at, d, Callable(), s_n if s_hit else Vector3.ZERO, func(p: Vector3) -> int: return _tack_at(sb, sh, p))
 					continue
 				if s_hit and s_box != null and s_box.kind == "wood" and s_box.ref != null: world.damage_crate(s_box.ref, W.dmg, at)
 				if s_hit and s_box != null and s_box.ref is Dictionary and (s_box.ref as Dictionary).has("struck") and (s_box.ref.struck as Callable).call(W.dmg, at, "you", false): hit_any = true   # (the rush's robots, fortresses)
 				if s_hit and k < 4 and s_box != null and s_box.kind == "metal" and randf() < 0.5: Snd.play("metal", 1.0, at)
-				if s_hit and k < 4 and fx and not toy:   # where it struck: sparks (more off metal), a little dust (more off concrete)
+				if s_hit and k < 4 and fx and not toy and not lz:   # where it struck: sparks (more off metal), a little dust (more off concrete)
 					fx.sparks(at, 6 if (s_box != null and s_box.kind == "metal") else 3, [0.9, 0.7, 0.45] if (s_box != null and s_box.kind == "wood") else [1.0, 0.78, 0.45], 3.2)
 					fx.puff(at, 1, 0.5 if (s_box != null and s_box.kind == "concrete") else 0.3, 0.25)
-				if s_hit and fx and not toy: fx.decal(at, s_n)
+				if s_hit and fx and not toy and not lz: fx.decal(at, s_n)
 				if toy:
 					if not W.get("flame", false): hit_snd = _toy_hit(muz, at, k, hit_snd if s_hit else true, s_n if s_hit else Vector3.ZERO, s_hit)
+				elif lz: hit_snd = _laser_hit(muz, at, hit_snd if s_hit else true, s_n if s_hit else Vector3.ZERO, s_hit)
 				elif k < 3 and fx: fx.tracer(muz, at)
 	if hit_any: hits += 1; _say(hitmark, [killed, head])
 	var rk: float = W.recoil * (1.0 - ads * 0.35)
@@ -339,10 +354,11 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 	player.push(f, cur)   # (4-3 without gravity: the kick pushes you back the other way)
 	kick_z += W.kick; kick_rot += W.kick * 1.6; bloom = minf(bloom + W.bloom, 0.05); flash_t = 0.045
 	Snd.play(("toy_shot_" + cur) if toy else ("shot_" + W.sound))
-	if not toy and fx and ads < 0.5: fx.glow(muz, f * 2.0 + Vector3(0, 0.4, 0), 0.5, 0.05, 0.18, Color(0.35, 0.33, 0.32, 0.35), -0.5, 3.0)   # gun smoke (none down the sights)
-	if W.pellets > 1 or W.get("scope", false): _pump_t = ((0.1 if toy and cur == "sniper" else 0.52) if W.get("scope", false) else 0.28)   # (the laser rifle's lights fill again from 0.1 s: LaserArt.charge_at)
+	if not toy and not lz and fx and ads < 0.5: fx.glow(muz, f * 2.0 + Vector3(0, 0.4, 0), 0.5, 0.05, 0.18, Color(0.35, 0.33, 0.32, 0.35), -0.5, 3.0)   # gun smoke (none down the sights; the laser rifle's own: LaserArt.smoke)
+	var bolt: bool = W.get("scope", false) and not W.auto   # (a bolt to work after each shot: the sniper rifle's; not the laser rifle, whose scope sits on a gun firing bursts)
+	if (W.pellets > 1 or bolt) and not (toy and cur == "sniper"): _pump_t = (0.52 if bolt else 0.28)   # (stage 5's crossbow is drawn again by your hand, its sounds as it goes: Toys.SHOT_SND)
 	if auto_reload and s.mag == 0 and s.reserve > 0: _auto_reload_t = 0.26; _auto_reload_for = cur
-	player.shake = maxf(player.shake, 0.18 if (W.pellets > 1 or W.get("scope", false)) else 0.05)
+	player.shake = maxf(player.shake, 0.18 if (W.pellets > 1 or bolt) else 0.05)
 
 ## the bottle launcher's rocket off out of its muzzle, its fuse burnt down: where you aim now (the enemy nearest the crosshair
 ## taken with it, as the rocket launcher's), and its kick
@@ -364,13 +380,20 @@ func _toy_hit(muz: Vector3, at: Vector3, k: int, played: bool, nrm := Vector3.ZE
 			"shotgun":
 				fx.streak(muz, at, Color(0.5, 0.75, 1.0, 0.55), 0.035, 0.12)
 				if k < 4: fx.splash(at)
-			"sniper":   # (stage 5's laser pointer rifle, 1.53.0: its green bolt, and where it strikes it burns)
-				fx.laser_bolt(muz, at, true)
-				if nrm != Vector3.ZERO: fx.burn(at, nrm, mark)
 			"smg": fx.streak(muz, at, Color(1.0, 0.9, 0.6, 0.6), 0.012, 0.05)
 			"lmg": fx.streak(muz, at, Color(1.0, 0.85, 0.3, 0.9), 0.016, 0.07)
 			"pistol": fx.streak(muz, at, Color(1.0, 0.4, 0.3, 0.9), 0.025, 0.1); fx.tap(at, Color(1, 0.4, 0.3, 0.7))
 	if not played and ResourceLoader.exists("res://sounds/toy_hit_%s.wav" % cur): Snd.play("toy_hit_" + cur, 1.0, at)
+	return true
+
+## 응애's laser pointer rifle (1.53.0's toy, a gun of its own since 1.54.0): its green bolt out to where the shot went, and
+## where it strikes it burns (nrm: the way out of what it struck; mark: a wall or the floor, scorched); returns whether the
+## burning's sound has been played for this shot
+func _laser_hit(muz: Vector3, at: Vector3, played: bool, nrm := Vector3.ZERO, mark := false) -> bool:
+	if fx:
+		fx.laser_bolt(muz, at, true)
+		if nrm != Vector3.ZERO: fx.burn(at, nrm, mark, true)
+	if not played: Snd.play("laser_hit", 1.0, at)
 	return true
 
 ## stage 5's blaster: its dart gets to the enemy it was sent at (p: where its mark is now): the shot's damage, its mark and
@@ -393,12 +416,34 @@ func _dart_at(box: Phys.Box, struck: bool, p: Vector3) -> int:
 	Snd.play("toy_hit_rifle", 1.0, p)
 	return Darts.HARD
 
+## stage 5's crossbow (1.54.0): its tack gets to the enemy it was sent at (p: where its mark is now): the shot's damage,
+## its mark and its sound, if the enemy is still there to take it (else the tack flies on past); what it struck (Tacks)
+func _tack_on(e: Enemies.Foe, dmg: float, p: Vector3, d: Vector3, weak: bool) -> int:
+	if not e.alive or not enemies.list.has(e): return 0
+	enemies.cause = "sniper"; enemies.yours = true
+	var killed := enemies.damage(e, dmg, p, d, weak)
+	enemies.cause = ""; enemies.yours = false
+	hits += 1; _say(hitmark, [killed, weak])
+	Snd.play("toy_hit_sniper", 1.0, p)
+	return Tacks.ON
+## ...its tack gets to what else the shot met (struck: something, not the open air): a crate takes the damage and the tack
+## glances off it, so do the rush's robots and forts; a wall, the floor or the furniture it goes into, its needle's 'tk'
+func _tack_at(box: Phys.Box, struck: bool, p: Vector3) -> int:
+	if not struck: return 0
+	var dmg: float = Custom.weapon("sniper").dmg; var off := false
+	if box != null and box.kind == "wood" and box.ref != null: world.damage_crate(box.ref, dmg, p); off = true
+	if box != null and box.ref is Dictionary and (box.ref as Dictionary).has("struck"):
+		off = true
+		if (box.ref.struck as Callable).call(dmg, p, "you", false): hits += 1; _say(hitmark, [false, false])
+	Snd.play("toy_hit_sniper" if off else "toy_xtick", 1.0, p)
+	return Tacks.GLANCED if off else Tacks.HARD
+
 func start_reload() -> void:
 	var W := w(); var s := st()
 	if W.get("heat", false) and s.hot: _jammed_hint(); return
 	if none or busy > 0.0 or melee_on or reload_t > 0.0 or switch_t > 0.0 or s.mag >= W.mag or s.reserve <= 0 or fuse_t > 0.0: return   # (the rocket still in the bottle, its fuse alight: not yet)
 	reload_t = W.reload; reload_half = false; _reload_f = 0.0
-	if not toy: Snd.play("reload0")
+	if not toy and cur != "laser": Snd.play("reload0")   # (the laser rifle's steps have their own: LaserArt.RELOAD_SND)
 
 func _finish_reload() -> void:
 	var W := w(); var s := st()
@@ -411,7 +456,7 @@ func switch_to(id) -> void:
 		_say(hint, ["건전지를 든 동안은 다트 권총과 30cm 자만 쓸 수 있습니다", 1.6]); return
 	if id == null or not slots.has(id) or id == cur or switch_t > 0.0 or busy > 0.0 or melee_on: return   # (not in the middle of a jab)
 	if fuse_t > 0.0: _launch()   # (a lit fuse does not wait: the rocket goes as you put the launcher away)
-	reload_t = 0.0; _pump_t = -1.0; pending = id; switch_t = 0.36; Snd.play("reload0")   # (the gun put away does not pump after it)
+	reload_t = 0.0; _pump_t = -1.0; _charge_t = -1.0; pending = id; switch_t = 0.36; Snd.play("reload0")   # (the gun put away does not pump after it)
 
 ## straight to this gun, whatever you were doing with the one in hand (the battery comes into your arms)
 func force_to(id: String) -> void:
@@ -432,9 +477,11 @@ func cycle(step: int) -> void:
 
 func update(dt: float) -> void:
 	time += dt; since_shot += dt
-	if darts.root == null and fx != null: darts.root = fx
-	if cam != null: darts.eye = cam.global_position
-	darts.update(dt)
+	for i in shot_ages.size(): shot_ages[i] += dt
+	while not shot_ages.is_empty() and shot_ages[shot_ages.size() - 1] > 1.0: shot_ages.resize(shot_ages.size() - 1)
+	if darts.root == null and fx != null: darts.root = fx; tacks.root = fx
+	if cam != null: darts.eye = cam.global_position; tacks.eye = cam.global_position
+	darts.update(dt); tacks.update(dt)
 	var W := w()
 	_auto_crate(); _melee_update(dt); _heat_update(dt)
 	cooldown = maxf(0.0, cooldown - dt)
@@ -442,7 +489,10 @@ func update(dt: float) -> void:
 	bloom = maxf(0.0, bloom - dt * (0.02 if (trigger and W.auto) else 0.09))
 	if _pump_t > 0.0:
 		_pump_t -= dt
-		if _pump_t <= 0.0: Snd.play(("toy_lcharge" if cur == "sniper" else "toy_pump") if toy else "pump")   # (the laser rifle charges again, 1.53.0)
+		if _pump_t <= 0.0: Snd.play("toy_pump" if toy else "pump")
+	if _charge_t > 0.0:   # (the laser rifle's lights fill again once its burst is over, with their whine: LaserArt.charge_at)
+		_charge_t -= dt
+		if _charge_t <= 0.0 and cur == "laser": Snd.play("laser_charge")
 	if toy and shot_by == cur and st().mag > 0:   # (a toy made ready again after its shot, step by step: the slingshot's next ball up into its pouch, drawn back; a reload begun meanwhile leaves out what your hand would do)
 		for cs in Toys.SHOT_SND.get(cur, []):
 			if since_shot - dt <= cs[0] and since_shot > cs[0] and (reload_t <= 0.0 or cs.size() > 2): Snd.play(cs[1])
@@ -460,18 +510,24 @@ func update(dt: float) -> void:
 		# a wooden crate under the crosshair too, but only within 12 m (farther off, the shots woke the area and used rented ammo)
 		var wall := Phys.raycast_static(o, f, reach); var wall_t := Phys.rh_t
 		var crate: bool = wall and Phys.rh_box != null and Phys.rh_box.kind == "wood" and Phys.rh_box.ref != null and not Phys.rh_box.ref.dead and not Phys.rh_box.ref.get("wall", false) and Phys.rh_t <= Weapons.CRATE_AUTO_RANGE
+		# (not at a zebra, nor an animal you have tamed or ride: Enemies.calm, 1.54.0. One under the crosshair, or in the way
+		# of the shot the aim help would bend, holds it)
 		enemies.skip_calm = true
-		var sees: bool = enemies.raycast(o, f, wall_t) != null or enemies.assist(o, f, 0.035, reach) != null \
-			or (enemies.robots.mite != null and not enemies.robots.mite.spikes.is_empty() and enemies.robots.mite.shoot_spike(o, f, wall_t, false) != null)   # (a spike missile under the crosshair too)
+		var first = enemies.raycast(o, f, wall_t); var held: bool = first != null and enemies.calm(first.enemy)
+		var bent = enemies.assist(o, f, 0.035, reach) if first == null else null
+		if bent != null: var on = enemies.raycast(o, bent, reach); held = on != null and enemies.calm(on.enemy)
+		var sees: bool = not held and (first != null or bent != null \
+			or (enemies.robots.mite != null and not enemies.robots.mite.spikes.is_empty() and enemies.robots.mite.shoot_spike(o, f, wall_t, false) != null))   # (a spike missile under the crosshair too)
 		enemies.skip_calm = false
-		if sees or crate: fire()
+		if sees or (crate and not held): fire()
 	if trigger and (W.auto or trigger_edge): fire(); trigger_edge = false
 	if reload_t > 0.0:
 		reload_t -= dt
-		if toy:   # each step of a toy's reload has its own sound
-			var f: float = 1.0 - reload_t / float(W.reload); var was_empty: bool = st().mag <= 0   # (until it is done, the count is what it had)
-			for st in Toys.RELOAD_SND.get(cur, []):
-				if _reload_f <= st[0] and f > st[0] and (st.size() < 3 or was_empty): Snd.play(st[1])   # (the slingshot's ball pops up into its pouch only if it had none)
+		if toy or cur == "laser":   # each step of a toy's reload has its own sound (and of the laser rifle's, LaserArt.RELOAD_SND)
+			var f: float = 1.0 - reload_t / float(W.reload); var mag0: float = st().mag   # (until it is done, the count is what it had)
+			var s0: float = (since_shot if shot_by == cur else 9.0) - f * float(W.reload)   # (the seconds since its shot as the reload began)
+			for st in (Toys.RELOAD_SND.get(cur, []) if toy else LaserArt.RELOAD_SND):
+				if _reload_f <= st[0] and f > st[0] and (st.size() < 3 or Toys.reload_step(cur, str(st[2]), mag0, s0)): Snd.play(st[1])   # (the slingshot's ball pops up into its pouch only if it had none; the crossbow's string drawn only if it was not, Toys.reload_step)
 			_reload_f = f
 		elif not reload_half and reload_t < W.reload * 0.45: reload_half = true; Snd.play("reload1")
 		if reload_t <= 0.0: reload_t = 0.0; _finish_reload()
