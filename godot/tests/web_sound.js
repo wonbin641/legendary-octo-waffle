@@ -3,8 +3,8 @@
 // game puts the browser game's own nodes into the mix (scripts/snd.gd, WEB_MIX). This plays sounds in the built game and
 // listens to both ears at Godot's master output: a sound on the right is heard on the right as the browser game's
 // StereoPanner pans it, a sound without a place is heard alike in both, and the master compressor is the browser game's.
-// Then the music (scripts/music.gd): stage 1's theme (its stems and opening begun together and looped by the browser, its
-// low-pass with the brief's resonance, a blast ducking it, your health sinking it); stage 5's (its bus, its layers looped by
+// Then the music (scripts/music.gd): stage 1's theme (an ordinary song since 1.51.0: one sample looped by the browser from its
+// opening's end, the music's filter open, neither a blast nor your health moving it); stage 5's (its bus, its layers looped by
 // the browser itself and started together, the overtime's set taking over, the low-pass under the bed, the tape's sag after a
 // blast). The sounds' own checks are made in stage 1 with its theme off ('music off').
 const { chromium } = require('playwright');
@@ -95,24 +95,25 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   const music = () => p.evaluate(() => { const S = window.__yarrSnd, A = S.A, out = []; for (const n of A.sampleNodes.values()) { if (!S.musicIds.has(String(n.streamObjectId))) continue;
     out.push({ dur: +n.getSample()._audioBuffer.duration.toFixed(2), loop: n._source.loop, at: n._sourceStartTime, rate: n._source.playbackRate.value, bus: [...n._sampleNodeBuses.keys()].map((b) => A.buses.indexOf(b)) }); } return out; });
   const mbus = routes.mix + 13;
-  // stage 1's theme: its five stems and its opening begun at the one moment, the stems looped by the browser itself, its filter
+  // stage 1's theme (an ordinary song since 1.51.0, the owner's): one sample, looped by the browser itself from its opening's end
+  // (30 s) to its end, on the music's bus; nothing of the fight moves it (no filter coming down with your health, no ducking)
   await y('music on');
-  const together = () => p.evaluate(() => { const S = window.__yarrSnd, A = S.A, out = []; for (const n of A.sampleNodes.values()) { if (!S.syncIds.has(String(n.streamObjectId))) continue;   // (the music begun together, the opening, which plays once, too)
-    out.push({ dur: +n.getSample()._audioBuffer.duration.toFixed(2), loop: n._source.loop, at: n._sourceStartTime, bus: [...n._sampleNodeBuses.keys()].map((b) => A.buses.indexOf(b)) }); } return out; });
-  await until('stage 1\'s theme', async () => { const m = await together(); return m.filter((n) => n.dur === 24).length === 5 && m.some((n) => Math.abs(n.dur - 30) < 0.02); }, 20000);
-  const yd = await together(); const ys = yd.filter((n) => n.dur === 24), yo = yd.filter((n) => Math.abs(n.dur - 30) < 0.02);
-  const yspread = yd.length ? Math.max(...yd.map((n) => n.at)) - Math.min(...yd.map((n) => n.at)) : 99; const yLoud = await loudness();
-  check('stage 1\'s theme: the loop\'s five stems and the opening begun at the one moment, the stems looped by the browser (the opening once), on the music\'s bus',
-    ys.length === 5 && yo.length === 1 && ys.every((n) => n.loop) && !yo[0].loop && yspread < 0.003 && yd.every((n) => n.bus[0] === mbus) && yLoud > 0, { n: yd.length, yspread, yLoud });
+  const song = () => p.evaluate(() => { const S = window.__yarrSnd, A = S.A, out = []; for (const n of A.sampleNodes.values()) { if (!S.musicIds.has(String(n.streamObjectId))) continue;
+    const s = n._source; out.push({ dur: +s.buffer.duration.toFixed(2), loop: s.loop, from: s.loopStart, to: +s.loopEnd.toFixed(2), bus: [...n._sampleNodeBuses.keys()].map((b) => A.buses.indexOf(b)) }); } return out; });
+  await until('stage 1\'s theme', async () => (await song()).some((n) => Math.abs(n.dur - 102) < 0.02), 20000);
+  const yd = await song(); const yLoud = await loudness(); const y0 = await y('music');
+  check('stage 1\'s theme: one song (102 s) on the music\'s bus, looped by the browser itself from its opening\'s end (30 s) to its end, and nothing else of the music on',
+    yd.length === 1 && yd[0].loop && Math.abs(yd[0].from - 30) < 1e-6 && Math.abs(yd[0].to - yd[0].dur) < 0.01 && yd[0].bus[0] === mbus && yLoud > 0 && y0.what === 'yard' && y0.playing.join() === 'y_song', { yd, yLoud, playing: y0.playing });
   const yf = () => p.evaluate((b) => { const f = window.__yarrSnd.A.buses[b].__yarr; return f instanceof BiquadFilterNode ? { type: f.type, q: f.Q.value, hz: f.frequency.value } : null; }, mbus);
-  await until('its filter to be up', async () => (await yf()) !== null, 10000); const yq = await yf();
-  check('its low-pass on the music\'s bus: the brief\'s resonance (0.75, in dB as the browser takes it), open while you are whole and all of them about',
-    yq !== null && yq.type === 'lowpass' && Math.abs(yq.q - 20 * Math.log10(0.75)) < 1e-3 && yq.hz > 19000, yq);
-  const yb = await y('music blast');
-  check('a blast right by you ducks it (the brief\'s ducking, its weight by how near)', yb.what === 'yard' && yb.y_ducks >= 1, { what: yb.what, ducks: yb.y_ducks });
-  await y('hurt 800'); let yLow = null; const yWant = 20000 + (750 - 20000) * ((0.35 - 0.2) / 0.35);
-  await until('your health under 35% to sink it', async () => { const f = await yf(); yLow = f.hz; return Math.abs(f.hz / yWant - 1) < 0.08; }, 8000);
-  check('your health at 20% (under 35%): the browser\'s filter goes down with it, to the brief\'s 11.75 kHz', yLow !== null && Math.abs(yLow / yWant - 1) < 0.08, { yLow, yWant });
+  await until('the music\'s filter to be up', async () => (await yf()) !== null, 10000); const yq = await yf();
+  check('the music\'s low-pass under it: open (20 kHz), with the filter\'s usual resonance (0.7 dB): the theme has none of its own now',
+    yq !== null && yq.type === 'lowpass' && Math.abs(yq.q - 0.7) < 1e-3 && yq.hz > 19000, yq);
+  const now = () => p.evaluate(() => window.__yarrSnd.now());
+  const yb = await y('music blast'); let t1 = await now(); await until('half a second of the song after a blast', async () => (await now()) - t1 > 0.5, 10000); const yb2 = await y('music');
+  check('a blast right by you: the song goes on as it was (nothing ducks it)', yb.what === 'yard' && Math.abs(yb.y_db - y0.y_db) < 0.01 && Math.abs(yb2.y_db - y0.y_db) < 0.01, { before: y0.y_db, blast: yb.y_db, after: yb2.y_db });
+  await y('hurt 800'); t1 = await now(); await until('a second and a half of the song at 20% of your health', async () => (await now()) - t1 > 1.5, 10000);
+  const yh = await y('music'); const yq2 = await yf();
+  check('your health at 20%: the music\'s filter stays open and the song as loud as before', yq2 !== null && yq2.hz > 19000 && Math.abs(yh.y_db - y0.y_db) < 0.01 && yh.playing.includes('y_song'), { yq2, y_db: yh.y_db });
   noErrors('in stage 1\'s theme');
   await y('menu'); await until('the theme to stop at the menu', async () => (await music()).length === 0, 20000);
   // stage 5's music

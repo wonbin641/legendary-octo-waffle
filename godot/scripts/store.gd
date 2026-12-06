@@ -131,6 +131,18 @@ func persist() -> void:
 func persist_settings() -> void:
 	_write("settings", settings)
 
+## invincibility (the 무적 setting): anywhere in developer mode; without it, only in a stage or a mode you have won before (1.51.0,
+## the owner's). Game says which as a stage begins (replay_here: the stage, its team mode, 6-A's difficulty or 6-2's people won
+## before: what pays nothing again). Without developer mode a run it was on in, at any time (god_run, marked by Game.update),
+## keeps no record (best times, 6-A's ranks) and gives nothing that is won: no new gun from the boss's chest, no 6-A spoils
+var replay_here := false
+var god_run := false
+func god() -> bool: return bool(settings.get("god", false)) and (bool(settings.get("dev", false)) or replay_here)
+func god_no_record() -> bool: return god() and not bool(settings.get("dev", false))
+func no_record() -> bool: return god_run or god_no_record()
+## a stage cleared or a mode won, any (the 무적 switch is offered outside developer mode then)
+func won_any() -> bool: return not (save.get("cleared", []) as Array).is_empty() or not (save.get("best", {}) as Dictionary).is_empty()
+
 ## the five main stages (1, 2, 3, 4 and 5) are open from the start; a side stage opens once the one before it on its branch is
 ## cleared: 1-1 after 1, 1-2 after 1-1, 3-1 after 3, 3-2 after 3-1. New side stages follow the same rule. Developer mode opens
 ## them all, and a stage once cleared stays open (every stage used to be open from the start). NEXT only says which stages follow

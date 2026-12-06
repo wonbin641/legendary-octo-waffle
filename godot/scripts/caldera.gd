@@ -1023,7 +1023,7 @@ func _you(dt: float, p: Player) -> void:
 	for side: String in GATES:
 		var g: Vector3 = GATES[side]
 		if _gate_cd > 0.0 or Vector2(feet.x - g.x, feet.z - g.z).length() > 1.1 or absf(feet.y - g.y) > 1.2: continue
-		var god: bool = Store.settings.dev and Store.settings.god
+		var god: bool = Store.god()
 		if p.hp > GATE_COST + 0.5 or god:
 			if not god: p.hp -= GATE_COST
 			if fx != null:

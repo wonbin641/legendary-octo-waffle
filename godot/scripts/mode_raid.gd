@@ -163,7 +163,7 @@ func _where() -> void:
 			if rm.game != null and s > _cp_said: _cp_said = s; rm.game.say_feed("거점 갱신 · " + str(SECTIONS[s]) + " (쓰러지면 여기서 다시 일어납니다)")
 
 func _lava(f: Realm.Fighter) -> void:
-	if f.me and Store.settings.dev and Store.settings.god:   # (developer mode's invincibility: back at the checkpoint instead)
+	if f.me and Store.god():   # (invincible: back at the checkpoint instead)
 		var p := spawn_at(f); f.pos = p
 		if rm.player != null: rm.player.pos = p; rm.player.vel = Vector3.ZERO
 		return
@@ -277,12 +277,14 @@ func _end(how: String) -> void:
 	outcome = how; won = "us" if how == "won" else "them"
 	if how == "won":
 		rank = rank_now()
-		var rk := RaidLoot.rank_key(diff); var best := int(Store.save.best.get(rk, 0))
-		if int(RANK_N[rank]) > best: Store.save.best[rk] = int(RANK_N[rank])
-		_rng.randomize()
-		spoils = RaidLoot.grant(rank, diff, _rng, eclipse_kill if eclipse_kill >= 0.0 else -1.0)   # (eclipse_kill: how long his eclipse lasted)
-		Store.persist()
-		if rm.game != null and rm.game.has_method("show_spoils"): rm.game.show_spoils(spoils, rank, diff)
+		if Store.no_record(): spoils = []   # (invincible on a difficulty won before, without developer mode: no rank kept, no spoils; 1.51.0)
+		else:
+			var rk := RaidLoot.rank_key(diff); var best := int(Store.save.best.get(rk, 0))
+			if int(RANK_N[rank]) > best: Store.save.best[rk] = int(RANK_N[rank])
+			_rng.randomize()
+			spoils = RaidLoot.grant(rank, diff, _rng, eclipse_kill if eclipse_kill >= 0.0 else -1.0)   # (eclipse_kill: how long his eclipse lasted)
+			Store.persist()
+			if rm.game != null and rm.game.has_method("show_spoils"): rm.game.show_spoils(spoils, rank, diff)
 	set_phase("over", OVER)
 	Snd.play("rm_round_win" if how == "won" else "rm_round_lose")
 	if rm.game != null:

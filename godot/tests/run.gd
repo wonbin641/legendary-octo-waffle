@@ -1892,6 +1892,7 @@ func _ready() -> void:
 	_fall_reads(gm, en, pl, g, pr, w, cam)
 	_music(gm, en, pl, w)
 	_yard_music(gm, en, pl, w, pr)
+	_god_where_won(gm, pl)
 	_mobile()
 	_fixes_153(gm, en, pl, g, pr, cam, fxn)
 	_fixes_154(gm, en, pl, w)
@@ -4367,100 +4368,134 @@ func _music(gm: Game, en: Enemies, pl: Player, w: World) -> void:
 	run.call({}, 2.5)
 	M.volume = keep_vol; Snd.volume = keep_svol; Snd.listener = keep_lis; M.keep_log = false; pl.invuln = 0.0
 
-## stage 1's theme (tools/make_yard_music.py, scripts/music.gd; 1.38.0, after the owner's design brief): the files, and the
-## player fed by hand with the audio's time, as Main feeds it a frame at a time
+## stage 1's theme (tools/make_yard_music.py, scripts/music.gd; 1.38.0, after the owner's design brief; an ordinary song since
+## 1.51.0, the owner's): the file, and the player fed by hand with the audio's time, as Main feeds it a frame at a time
+## 무적 without developer mode (1.51.0, the owner's): only in a stage or a mode won before (Game.begin says which: Store.replay_here),
+## and a run it was on in, at any time, keeps no record and wins nothing (no new gun from the chest, no 6-A spoils). Developer
+## mode's invincibility as it was: anywhere, records kept
+func _god_where_won(gm: Game, pl: Player) -> void:
+	var keep_save: Dictionary = Store.save; var keep_set: Dictionary = Store.settings.duplicate(true); var keep_banner := gm.banner
+	var said := []; gm.banner = func(t: String, sub: String, _sec: float) -> void: said.push_back(t + " / " + sub)
+	Store.save = Store.save0(); Store.settings.dev = false; Store.settings.god = true
+	# where it works
+	gm.begin(1); var new_here: bool = Store.replay_here; var new_on: bool = Store.god()
+	pl.invuln = 0.0; var hp0 := pl.hp; pl.hurt(30.0, pl.pos + Vector3(1, 0, 0)); var new_hurt: bool = pl.hp < hp0
+	Store.save.cleared = [1]; gm.begin(1); var won_here: bool = Store.replay_here; var won_on: bool = Store.god(); var won_norec: bool = Store.no_record()
+	pl.invuln = 0.0; hp0 = pl.hp; pl.hurt(30.0, pl.pos + Vector3(1, 0, 0)); var won_hurt: bool = pl.hp < hp0
+	gm.over("dead"); var won_alive: bool = not gm.ended
+	Store.settings.god = false; gm.begin(1); var off_on: bool = Store.god(); Store.settings.god = true
+	Store.save.cleared = []; Store.settings.dev = true; gm.begin(1); var dev_on: bool = Store.god() and not Store.no_record(); Store.settings.dev = false
+	check("무적 without developer mode (1.51.0, the owner's): in a stage cleared before it is on (no hurt, no fall), in one not yet cleared it is not; switched off it is off; developer mode's works anywhere and keeps the records",
+		not new_here and not new_on and new_hurt and won_here and won_on and won_norec and not won_hurt and won_alive and not off_on and dev_on,
+		[new_here, new_on, new_hurt, won_here, won_on, won_norec, won_hurt, won_alive, off_on, dev_on])
+	# a team mode won before (the toy room's battery rush): the same
+	var keep_tm: String = str(Store.settings.get("toyMode", "sweep")); Store.settings.toyMode = "rush"
+	gm.begin(Store.ST_TOY); var tm_new: bool = Store.god()
+	Store.save.best["t9r"] = 300; gm.begin(Store.ST_TOY); var tm_won: bool = Store.replay_here and Store.god()
+	Store.settings.toyMode = keep_tm; Store.save.best.erase("t9r")
+	check("…and in a mode: the toy room's battery rush once won, 무적 works there; before, it does not", not tm_new and tm_won, [tm_new, tm_won])
+	# the record: none from a run 무적 was on in, even if it is off by the end; developer mode's runs keep theirs
+	Store.save.cleared = [1]; Store.save.best = {"t1": 500}; gm.begin(1); gm.stats.time = 100.0; said.clear(); gm.finish()
+	var rec_on: int = int(Store.save.best.t1); var rec_said: bool = said.any(func(x): return str(x).contains("무적을 켠 판이라 기록 없음"))
+	gm.begin(1); gm.update(0.02); var marked: bool = Store.god_run; Store.settings.god = false; gm.stats.time = 100.0; gm.finish(); var rec_was: int = int(Store.save.best.t1)
+	Store.settings.god = true; Store.settings.dev = true; gm.begin(1); gm.update(0.02); gm.stats.time = 100.0; gm.finish(); var rec_dev: int = int(Store.save.best.t1); Store.settings.dev = false
+	check("…a run with 무적 on keeps no best time (the banner says so), nor one it was on in a while and then off; developer mode's keeps it as ever",
+		rec_on == 500 and rec_said and marked and rec_was == 500 and rec_dev == 100, [rec_on, rec_said, marked, rec_was, rec_dev, said])
+	# the boss's chest: the ammo, but no new gun
+	Store.save.best = {}; gm.begin(1); var owned0: int = (Store.save.owned as Array).size(); said.clear(); gm.open_chest()
+	var no_gun: bool = (Store.save.owned as Array).size() == owned0 and said.any(func(x): return str(x).contains("새 총은 없습니다"))
+	Store.settings.god = false; gm.begin(1); var keep_reward := gm.on_reward; gm.on_reward = func(_id) -> void: pass
+	gm.open_chest(); var a_gun: bool = (Store.save.owned as Array).size() == owned0 + 1; gm.on_reward = keep_reward; Store.settings.god = true
+	check("…the boss's chest fills the ammo but gives no new gun in a run with 무적 on; without it, a new gun as ever", no_gun and a_gun, [no_gun, a_gun, said])
+	# 6-A: a difficulty won before; with 무적 its win keeps no rank and gives no spoils
+	var keep_diff = Store.settings.get("raidDiff", null)
+	Store.save = Store.save0(); Store.save.cleared = [13]; Store.save.best = {RaidLoot.time_key("normal"): 900}; Store.settings.raidDiff = "normal"
+	gm.begin(Store.ST_ROAD); var md: ModeRaid = gm.rm.mode; var raid_data0: Dictionary = RaidLoot.data().duplicate(true)
+	md._end("won"); var raid_none: bool = md.spoils.is_empty() and not Store.save.best.has(RaidLoot.rank_key("normal")) and RaidLoot.data() == raid_data0
+	Store.settings.dev = true; gm.begin(Store.ST_ROAD); md = gm.rm.mode; md._end("won")
+	var raid_dev: bool = not md.spoils.is_empty() and Store.save.best.has(RaidLoot.rank_key("normal")); Store.settings.dev = false
+	if keep_diff == null: Store.settings.erase("raidDiff")
+	else: Store.settings.raidDiff = keep_diff
+	check("…6-A on a difficulty won before: with 무적 on, the win keeps no rank and gives no spoils; developer mode's still does", raid_none and raid_dev, [raid_none, raid_dev, md.spoils.size()])
+	# what you see: the chip on the screen; the switch in the settings (menu and pause) and on the briefing
+	Store.save = Store.save0(); gm.begin(1); var chip_new: Array = Hud.new()._items(false)
+	Store.save.cleared = [1]; gm.begin(1); var chip_won: Array = Hud.new()._items(false)
+	Store.settings.dev = true; var chip_dev: Array = Hud.new()._items(false); Store.settings.dev = false
+	check("…on the screen: 무적 · 기록·보상 없음 where it is on without developer mode; nothing where it does not work; 무적 · 개발자 모드 in developer mode",
+		not chip_new.any(func(c): return str(c[0]).begins_with("무적")) and chip_won.size() > 0 and chip_won[0][0] == "무적 · 기록·보상 없음" and chip_dev[0][0] == "무적 · 개발자 모드", [chip_new, chip_won, chip_dev])
+	var rows := func(in_stage: bool) -> Array:
+		var u := Ui.new(); u.in_stage = in_stage; add_child(u); var box := VBoxContainer.new(); u.add_child(box); u._settings_rows(box, not in_stage)
+		var got := [box.find_children("*", "CheckBox", true, false).filter(func(c): return c.has_meta("god")).size(), ""]
+		for n9 in box.find_children("*", "Label", true, false):
+			if n9.has_meta("god_note"): got[1] = (n9 as Label).text
+		u.free(); return got
+	Store.save = Store.save0(); var r_none: Array = rows.call(false)
+	Store.save.cleared = [1]; var r_menu: Array = rows.call(false)
+	Store.save.cleared = []; gm.begin(1); var r_fight_new: Array = rows.call(true)
+	Store.save.cleared = [1]; gm.begin(1); var r_fight_won: Array = rows.call(true)
+	Store.settings.dev = true; Store.save = Store.save0(); var r_dev: Array = rows.call(false); Store.settings.dev = false
+	check("…the settings' 무적 switch: in developer mode always; without it, from the menu once anything is won (with the rule under it), in a fight only where it works (with a word on it)",
+		r_none[0] == 0 and r_menu[0] == 1 and r_menu[1] == Ui.GOD_RULE and r_fight_new[0] == 0 and r_fight_won[0] == 1 and r_fight_won[1] == Ui.GOD_HERE and r_dev[0] == 1 and r_dev[1] == "",
+		[r_none, r_menu, r_fight_new, r_fight_won, r_dev])
+	var bu := Ui.new(); bu.game = gm; add_child(bu); bu._build_brief(); bu.on_settings = func() -> void: pass
+	Store.save = Store.save0(); gm.begin(1); bu._brief_god(); var b_new: bool = bu.br_god.visible
+	Store.save.cleared = [1]; gm.begin(1); bu._brief_god(); var b_won: Array = [bu.br_god.visible, bu.br_god.button_pressed, bu.br_god.text, bu.br_god_note.visible, bu.br_god_note.text]
+	bu.br_god.button_pressed = false; var b_off: bool = not Store.settings.god and not Store.god(); bu.br_god.button_pressed = true; var b_back: bool = Store.god()
+	Store.save.best = {RaidLoot.time_key("normal"): 900}; Store.settings.raidDiff = "normal"; gm.begin(Store.ST_ROAD); bu._brief_god(); var b_raid: String = bu.br_god_note.text
+	if keep_diff == null: Store.settings.erase("raidDiff")
+	else: Store.settings.raidDiff = keep_diff
+	Store.settings.dev = true; Store.save = Store.save0(); gm.begin(1); bu._brief_god(); var b_dev: Array = [bu.br_god.visible, bu.br_god.text, bu.br_god_note.visible]; Store.settings.dev = false
+	bu.free()
+	check("…on the briefing: the switch where it works (a stage cleared: what such a run leaves out under it; 6-A: no rank, no spoils), none where it does not; it sets the one setting",
+		not b_new and b_won[0] and b_won[1] and b_won[2] == "무적" and b_won[3] and str(b_won[4]).begins_with("깬 스테이지라") and str(b_won[4]).contains("새 총") and b_off and b_back
+		and b_raid.begins_with("이긴 난이도라") and b_raid.contains("토벌 보상") and b_dev[0] and b_dev[1] == "무적 · 개발자 모드" and not b_dev[2], [b_new, b_won, b_off, b_back, b_raid, b_dev])
+	Store.save = keep_save; Store.settings = keep_set; gm.banner = keep_banner; gm.begin(1)
+
 func _yard_music(gm: Game, en: Enemies, pl: Player, w: World, pr: Proj) -> void:
 	var M := Music; M.keep_log = true; M.log.clear()
 	var keep_vol := M.volume; var keep_svol := Snd.volume; var keep_lis := Snd.listener; M.volume = 0.6; Snd.volume = 0.7; Snd.listener = Vector3.ZERO
-	# the files: five stems of the 16-bar loop at 160 (24 s), looping; the opening (30 s) and the door slam once
-	var ybad := []
-	for k in Music.Y_LAYERS:
-		var st: AudioStream = M._y[k].stream
-		if st == null or not (st is AudioStreamOggVorbis) or absf(st.get_length() - Music.Y_LOOP) > 0.001 or not (st as AudioStreamOggVorbis).loop or M._y[k].bus != &"Music": ybad.push_back(k)
-	var yop: AudioStream = M._y_open.stream
-	check("stage 1's theme \"the steel maze\": five stems of its 16-bar loop at 160 BPM (24 s: beat, bass, synth, air, tick), looping, on the music's bus; the opening (20 bars, 30 s) once; a door slam",
-		ybad.is_empty() and yop != null and absf(yop.get_length() - Music.Y_OPEN) < 0.001 and not (yop as AudioStreamOggVorbis).loop and ResourceLoader.exists("res://music/y_slam.ogg")
-		and Music.Y_LOOP == 16.0 * Music.Y_BAR and is_equal_approx(Music.Y_BAR, 240.0 / 160.0) and is_equal_approx(fposmod(Music.Y_PRE + Music.Y_OPEN, Music.Y_LOOP), 0.0), ybad)
+	# the file: one song, round and round from its opening's end; the stems the fight used to mix, and their door slam, gone
+	var ys: AudioStream = M._y_song.stream
+	var gone := ["y_beat", "y_bass", "y_synth", "y_air", "y_tick", "y_open", "y_slam"].filter(func(n): return ResourceLoader.exists("res://music/%s.ogg" % n))
+	check("stage 1's theme \"the steel maze\" is one ordinary song (1.51.0, the owner's): 102 s on the music's bus, going round from its opening's end (30 s) through the 48 bars after it (72 s at 160 BPM); the stems the fight mixed are gone",
+		ys is AudioStreamOggVorbis and absf(ys.get_length() - Music.Y_LEN) < 0.001 and (ys as AudioStreamOggVorbis).loop and is_equal_approx((ys as AudioStreamOggVorbis).loop_offset, Music.Y_OPEN)
+		and M._y_song.bus == &"Music" and is_equal_approx(Music.Y_LEN - Music.Y_OPEN, 48.0 * 240.0 / 160.0) and is_equal_approx(Music.Y_OPEN, 20.0 * 240.0 / 160.0) and gone.is_empty(),
+		[ys.get_length() if ys != null else -1.0, gone])
 	var dt := 1.0 / 30.0
-	var yc := {"what": "yard", "shots": 0, "hp": 1000.0, "max_hp": 1000.0, "left": 100, "total": 100}
+	var yc := {"what": "yard"}
 	var yrun := func(sec: float) -> void:
 		for i in roundi(sec / dt): M.update(dt, yc, dt)
 	for i in 91: M.update(dt, {}, dt)
-	yrun.call(dt); var y0: Dictionary = M.status()
-	check("going in (from the helicopter's landing): the opening from its start and, silent, the loop's five stems 12 bars in (so the loop is at its first bar as the opening ends), all in the one frame",
-		y0.what == "yard" and y0.y_phase == "open" and y0.playing.has("y_open") and Music.Y_LAYERS.all(func(k): return y0.playing.has("y_" + k)) and Music.Y_LAYERS.all(func(k): return M.y_level[k] == 0.0)
-		and absf(M.y_clock - dt) < 1e-6 and M.y_open_level == 1.0, y0)
-	yrun.call(Music.Y_OPEN - 2.0 * dt - Music.Y_EDGE - 0.02); var y1 := [M.y_phase, M.y_open_level]
-	yrun.call(0.2); var y2: Dictionary = M.status()
-	check("the opening done (30 s): the loop from its first bar, the beat, the bass, the synths and the air (no ticks), the opening stopped; the change made 0.05 s before the bar line, so its downbeat (a door slammed) is whole",
-		y1[0] == "open" and y1[1] == 1.0 and y2.y_phase == "main" and M.y_level.beat == 1.0 and M.y_level.bass == 1.0 and M.y_level.synth == 1.0 and M.y_level.air == 1.0 and M.y_level.tick == 0.0
-		and not y2.playing.has("y_open") and fposmod(M.y_clock + Music.Y_PRE, Music.Y_LOOP) < 0.25, [y1, y2.y_phase, M.y_level, y2.playing])
-	# the breakdown: three seconds without a shot or a hurt (all along here): after 8 bars of the loop, at a bar line, the beat, bass
-	# and synths stop, the air and the ticks left; still calm, it lasts 8 bars
-	var b_at := -1.0; var b_end := -1.0; var b_lv := {}
-	for i in roundi(30.0 / dt):
-		M.update(dt, yc, dt)
-		if M.y_break and b_at < 0.0: b_at = M.y_clock
-		if b_at > 0.0 and M.y_clock > b_at + 1.0 and b_lv.is_empty(): b_lv = M.y_level.duplicate()
-		if b_at > 0.0 and not M.y_break and b_end < 0.0: b_end = M.y_clock
-	var b_pos := fposmod(b_at + Music.Y_EDGE + Music.Y_PRE, Music.Y_LOOP)
-	check("calm (no shot, no hurt): after 8 bars of the loop the breakdown, at a bar line: the beat, the bass and the synths out, the air and a stopwatch's ticks left; still calm, back after 8 bars",
-		b_at > 0.0 and absf(b_pos - roundf(b_pos / Music.Y_BAR) * Music.Y_BAR) < 0.04 and absf(b_at - (Music.Y_OPEN + 8.0 * Music.Y_BAR - Music.Y_EDGE)) < 0.04
-		and b_lv.get("beat", 1.0) == 0.0 and b_lv.get("bass", 1.0) == 0.0 and b_lv.get("synth", 1.0) == 0.0 and b_lv.get("air", 0.0) == 1.0 and b_lv.get("tick", 0.0) == 1.0
-		and absf(b_end - b_at - 8.0 * Music.Y_BAR) < 0.05, [b_at, b_pos, b_end, b_lv])
-	# a fight in a breakdown: back at the next bar line, a door slammed there if it is not a phrase's first bar
-	var f_at := -1.0
-	for i in roundi(20.0 / dt):
-		M.update(dt, yc, dt)
-		if M.y_break and fposmod(M.y_clock + Music.Y_PRE, Music.Y_LOOP) > 0.0 and f_at < 0.0 and int(floorf(fposmod(M.y_clock + Music.Y_PRE, Music.Y_LOOP) / Music.Y_BAR)) % 4 == 1: f_at = M.y_clock; break
-	M.log.clear(); yc.shots = 3; M.update(dt, yc, dt); var f_still: bool = M.y_break
-	yrun.call(Music.Y_BAR + 0.2); var f_lv := M.y_level.duplicate(); var f_log := M.log.duplicate()
-	check("a shot in the breakdown: the beat, the bass and the synths back at the next bar line, a door slammed on it (not a phrase's first bar)",
-		f_at > 0.0 and f_still and not M.y_break and f_lv.beat == 1.0 and f_lv.tick == 0.0 and f_log.has("break off") and f_log.has("shot y_slam"), [f_at, f_lv, f_log])
-	# the brief's filter and level: your health under 35% sinks it; with it whole, the enemies left brighten it
-	yc.shots = 3; yc.hp = 100.0; yrun.call(3.0); var lo := [M.y_cut, M.y_db]
-	yc.hp = 1000.0; yc.left = 0; yrun.call(3.0); var few := [M.y_cut, M.y_db]
-	yc.left = 50; yrun.call(3.0); var half := [M.y_cut, M.y_db]
-	yc.left = 100; yrun.call(3.0); var all_ := [M.y_cut, M.y_db]
+	yrun.call(dt); var y0: Dictionary = M.status(); var want_db := linear_to_db(Music.Y_GAIN * 0.6 * 0.7)
+	check("going in (from the helicopter's landing): the song from its start, heard at once at its one level (0.32 under 음량 and 음악), alone",
+		y0.what == "yard" and y0.y_on and y0.playing == ["y_song"] and absf(float(y0.y_db) - want_db) < 0.06 and float(y0.y_at) < 0.5, y0)
+	# whatever happens in the fight. Main tells it nothing of it now; told the old words all the same, it takes no heed of them
+	var dbs := []
+	for c: Dictionary in [{"what": "yard", "shots": 9, "hp": 900.0, "max_hp": 1000.0}, {"what": "yard", "shots": 9, "hp": 80.0, "max_hp": 1000.0}, {"what": "yard", "left": 0, "total": 100}]:
+		for i in 45: M.update(dt, c, dt)
+		dbs.push_back(snappedf(M._y_song.volume_db, 0.01))
+	M.log.clear(); M.blast(Vector3(2, 0, 0)); yrun.call(0.3); dbs.push_back(snappedf(M._y_song.volume_db, 0.01))
 	var mb := AudioServer.get_bus_index("Music"); var mlp := AudioServer.get_bus_effect(mb, 0) as AudioEffectLowPassFilter
-	var hot := [mlp.cutoff_hz, mlp.resonance, AudioServer.is_bus_effect_enabled(mb, 0)]
-	yc.hp = 100.0; yrun.call(3.0); var hot_lo := [mlp.cutoff_hz, mlp.resonance, AudioServer.is_bus_effect_enabled(mb, 0)]
-	yc.hp = 1000.0; yrun.call(3.0)
-	var lo_want := lerpf(20000.0, 750.0, (0.35 - 0.1) / 0.35)
-	check("the brief's filter and level: at 10% of your health (under 35%) the low-pass down to 6250 Hz and 3.6 dB under (750 Hz, 5 dB at none); whole, with none left 5.5 kHz and 3.5 dB under, with half 12.75 kHz and 1.75 under, all 100 open",
-		absf(lo[0] - lo_want) < 5.0 and absf(lo[1] - lerpf(0.0, -5.0, 0.25 / 0.35)) < 0.01 and absf(few[0] - 5500.0) < 5.0 and absf(few[1] + 3.5) < 0.01
-		and absf(half[0] - 12750.0) < 5.0 and absf(half[1] + 1.75) < 0.01 and absf(all_[0] - 20000.0) < 5.0 and absf(all_[1]) < 0.01, [lo, few, half, all_])
-	check("the music's bus filter follows it (to within the 1% it waits for) with the brief's resonance (0.75), off while open", hot[0] > 19700.0 and absf(hot[1] - 0.75) < 1e-6 and not hot[2] and absf(hot_lo[0] - lo_want) < lo_want * 0.012 and absf(hot_lo[1] - 0.75) < 1e-6 and hot_lo[2], [hot, hot_lo])
-	# the ducks: a hurt (0.45: 20 ms in, none held, back in 0.2 s), a blast by how near in 12 m (held 0.08 s, back in 0.55 s); the stronger
-	# not cut short by a weaker
-	yc.hp = 900.0; M.update(dt, yc, dt); M.update(dt, yc, dt); var d1 := [M.y_cut, M.y_db]
-	yrun.call(0.3); var d1b := M.y_db
-	Snd.listener = Vector3.ZERO; M.blast(Vector3(3, 0, 0)); M.update(dt, yc, dt); var d2 := M.y_db
-	yc.hp = 800.0; M.update(dt, yc, dt); var d3 := M.y_db; M.update(dt, yc, dt); var d4 := M.y_db
-	yrun.call(1.0); var d5 := M.y_db; M.blast(Vector3(20, 0, 0)); M.update(dt, yc, dt); var d6 := M.y_db
-	check("the brief's ducking: a hurt takes it 4.5 dB under and toward 350 Hz in 20 ms and back within 0.2 s; a blast 3 m off 7.5 dB under (0.75), held, back in 0.55 s, a hurt in it not cutting it short; one 20 m off (past 12 m), nothing",
-		d1[1] < -3.0 and d1[0] < 14000.0 and absf(d1b) < 0.05 and absf(d2 + 7.5) < 0.05 and absf(d3 + 7.5) < 0.05 and absf(d4 + 7.5) < 0.6 and absf(d5) < 0.05 and absf(d6) < 0.05, [d1, d1b, d2, d3, d4, d5, d6])
-	# a fight in the opening: into the loop at the next four-bar line (the loop at a phrase's first bar there)
-	yc.merge({"shots": 0, "hp": 1000.0, "left": 100}, true)   # (the same dictionary: yrun holds it)
-	for i in 90: M.update(dt, {}, dt)
-	yrun.call(4.0); yc.shots = 1; M.update(dt, yc, dt); var e_cut: float = M.y_cut_at; var e_ph: String = M.y_phase
-	yrun.call(2.2); var e_pos := fposmod(M.y_clock + Music.Y_PRE, Music.Y_LOOP)
-	check("a shot of yours 4 s into the opening: into the loop at the next four-bar line (6 s), at a phrase's first bar", e_ph == "open" and absf(e_cut - 6.0) < 1e-6 and M.y_phase == "main" and e_pos < 0.5, [e_cut, e_ph, M.y_phase, e_pos])
-	# Main's word to it, and blasts reaching it from the game
+	check("it goes its own way (1.51.0): your shots and hurts, 8% of your health, no enemies left, a blast 2 m off change neither its level nor the music's filter (open, off); nothing ducks it or cuts it",
+		dbs.all(func(v): return absf(float(v) - want_db) < 0.06) and M.log.is_empty() and mlp.cutoff_hz >= 18000.0 and not AudioServer.is_bus_effect_enabled(mb, 0)
+		and M._y_song.playing and M.status().playing == ["y_song"], [dbs, M.log, mlp.cutoff_hz, AudioServer.is_bus_effect_enabled(mb, 0)])
+	yc.paused = true; yrun.call(0.2); var p_db := M._y_song.volume_db; yc.erase("paused"); yrun.call(0.2)
+	check("paused: quieter, as all the music is (0.4), and as before again after", absf(p_db - (want_db + linear_to_db(0.4))) < 0.06 and absf(M._y_song.volume_db - want_db) < 0.06, [p_db, M._y_song.volume_db])
+	# Main's word to it, and a blast from the game
 	var mn = load("res://scripts/main.gd")
-	var yw = mn.yard_for("brief", 1, 1, false, false, 0, 0.0, 1000.0, 100, 100); var yw5 = mn.yard_for("brief", 9, 1, false, false, 0, 0.0, 1000.0, 100, 100)
-	var yp = mn.yard_for("playing", 0, 1, false, false, 7, 640.0, 1000.0, 60, 100); var yq = mn.yard_for("paused", 0, 1, false, false, 7, 640.0, 1000.0, 60, 100)
-	var yct = mn.yard_for("cutscene", 0, 1, false, false, 0, 1000.0, 1000.0, 100, 100); var yend = mn.yard_for("playing", 0, 1, false, true, 7, 640.0, 1000.0, 0, 100)
-	var y6 = mn.yard_for("playing", 0, 6, false, false, 0, 1000.0, 1000.0, 100, 100); var ymenu = mn.yard_for("menu", 0, 1, false, false, 0, 1000.0, 1000.0, 100, 100)
-	check("Main's word to it: stage 1's briefing makes it ready; in stage 1 (from the landing, paused or fallen too) the theme with your shots, health and the enemies left; gone once won; not 1-1 or elsewhere",
-		yw == {"warm": "yard"} and yw5 == null and yp.what == "yard" and yp.shots == 7 and yp.hp == 640.0 and yp.left == 60 and yp.total == 100 and not yp.paused and yq.paused and yct.what == "yard"
-		and yend == {} and y6 == null and ymenu == null, [yw, yp, yend, y6])
-	gm.begin(1); yrun.call(0.5); M.log.clear()
-	Snd.listener = pl.pos; pl.invuln = 1e9; pr.blast(pl.pos + Vector3(4, 0, 0), 6.0, 10.0, false); var bl_log := M.log.duplicate()
-	check("a blast in stage 1 (an enemy's grenade) reaches the theme: ducked by how near", bl_log.any(func(l): return str(l).begins_with("duck")), bl_log)
+	var yw = mn.yard_for("brief", 1, 1, false, false); var yw5 = mn.yard_for("brief", 9, 1, false, false)
+	var yp = mn.yard_for("playing", 0, 1, false, false); var yq = mn.yard_for("paused", 0, 1, false, false); var ydn = mn.yard_for("down", 0, 1, false, false)
+	var yct = mn.yard_for("cutscene", 0, 1, false, false); var yend = mn.yard_for("playing", 0, 1, false, true)
+	var y6 = mn.yard_for("playing", 0, 6, false, false); var ymenu = mn.yard_for("menu", 0, 1, false, false)
+	check("Main's word to it: stage 1's briefing makes it ready; in stage 1 (from the landing, paused or fallen too) the song and only whether it is paused, nothing of the fight; gone once won; not 1-1 or elsewhere",
+		yw == {"warm": "yard"} and yw5 == null and yp == {"what": "yard", "paused": false} and yq == {"what": "yard", "paused": true} and ydn == {"what": "yard", "paused": false}
+		and yct == {"what": "yard", "paused": false} and yend == {} and y6 == null and ymenu == null, [yw, yp, yq, yend, y6])
+	gm.begin(1); yrun.call(0.5); M.log.clear(); var b_db := M._y_song.volume_db
+	Snd.listener = pl.pos; pl.invuln = 1e9; pr.blast(pl.pos + Vector3(4, 0, 0), 6.0, 10.0, false); yrun.call(0.3); var bl_log := M.log.duplicate()
+	check("a blast in stage 1 (an enemy's grenade) by you: the song goes on as it was", bl_log.is_empty() and absf(M._y_song.volume_db - b_db) < 0.01 and M._y_song.playing, [bl_log, b_db, M._y_song.volume_db])
 	for i in 90: M.update(dt, {}, dt)
 	var y_end: Dictionary = M.status(); var lp_end := [mlp.resonance, mlp.cutoff_hz]
-	check("out of stage 1: it fades over two seconds and stops; the music's filter back as the rest have it (open, 0.5)", y_end.what == "" and y_end.y_phase == "" and not y_end.playing.any(func(n): return str(n).begins_with("y_")) and lp_end[0] == 0.5 and lp_end[1] > 19900.0, [y_end.playing, lp_end])
+	check("out of stage 1: it fades over two seconds and stops; the music's filter as the rest have it (open, 0.5)", y_end.what == "" and not y_end.y_on and not y_end.playing.has("y_song") and lp_end[0] == 0.5 and lp_end[1] >= 18000.0 and not AudioServer.is_bus_effect_enabled(mb, 0), [y_end.playing, lp_end, AudioServer.is_bus_effect_enabled(mb, 0)])
 	M.volume = keep_vol; Snd.volume = keep_svol; Snd.listener = keep_lis; M.keep_log = false; pl.invuln = 0.0
 
 ## the phone app (tools/build_android.sh): what the game does differently there, and how its export is set up

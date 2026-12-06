@@ -208,7 +208,7 @@ func hurt(v: Fighter, dmg: float, elem: String, by: Fighter, o := {}) -> float:
 		return pd
 	if by != null and by.team == v.team and by != v: return 0.0
 	if v.inv > 0.0: return 0.0
-	if v.me and Store.settings.dev and Store.settings.god: return 0.0
+	if v.me and Store.god(): return 0.0
 	var from: Vector3 = o.get("from", by.eye_at() if by != null else v.pos)
 	var d := dmg
 	if not o.get("fixed", false):

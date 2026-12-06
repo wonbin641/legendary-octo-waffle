@@ -75,16 +75,23 @@ const WEB_MIX := """window.__yarrSnd = (function (A) {
 		return true;
 	};
 	o.now = () => (A.ctx ? A.ctx.currentTime : 0);   // the browser's audio clock
-	o.musicIds = new Set();
+	o.musicIds = new Map();   // a music sample's id -> where it goes round from (seconds; 0 its start)
 	o.loopMusic = (ids) => {   // the music's samples loop in the browser's own audio, to the sample (Godot's web runtime starts a loop
-		for (const id of String(ids).split(',')) if (id) o.musicIds.add(id);   // over when it hears it has ended: the layers would drift apart)
+		for (const e of String(ids).split(',')) {   // over from its start when it hears it has ended: the layers would drift apart, and a
+			if (!e) continue;                         // song with an opening would play the opening again). "id@30": round from 30 s
+			const [id, at] = e.split('@'); o.musicIds.set(id, +at || 0);
+		}
 		const P = A.SampleNode && A.SampleNode.prototype;
 		if (!P) return false;
 		if (!P.__yarrLoop) {
 			const add = P._addEndedListener;
-			P._addEndedListener = function () {
+			P._addEndedListener = function () {   // (as a source is made for it: its buffer is on it by then)
 				add.call(this);
-				if (this._source && o.musicIds.has(String(this.streamObjectId))) { this._source.loop = true; this._source.loopStart = 0; this._source.loopEnd = 0; }
+				const id = String(this.streamObjectId);
+				if (this._source && o.musicIds.has(id)) {
+					const from = o.musicIds.get(id), buf = this._source.buffer;
+					this._source.loop = true; this._source.loopStart = from; this._source.loopEnd = from > 0 && buf ? buf.duration : 0;
+				}
 			};
 			P.__yarrLoop = true;
 		}
@@ -146,11 +153,14 @@ func audio_clock() -> float:
 	if _web != null: return float(_web.now())
 	return Time.get_ticks_usec() / 1000000.0
 
-## the music's loops, on the web: looped by the browser itself (see WEB_MIX), so the layers stay together
+## the music's loops, on the web: looped by the browser itself (see WEB_MIX), so the layers stay together; one that goes round
+## from further in (an Ogg's loop_offset: stage 1's song, from its opening's end) does so there too
 func music_loops(streams: Array) -> void:
 	if _web == null: return
 	var ids := PackedStringArray()
-	for st: AudioStream in streams: ids.push_back(str(st.get_instance_id()))
+	for st: AudioStream in streams:
+		var from := (st as AudioStreamOggVorbis).loop_offset if st is AudioStreamOggVorbis else 0.0
+		ids.push_back(str(st.get_instance_id()) + ("@%s" % from if from > 0.0 else ""))
 	_web.loopMusic(",".join(ids))
 
 ## the music's layers that go round together, on the web: all that are started in one frame begin at the one moment of the
@@ -162,9 +172,9 @@ func music_together(streams: Array) -> float:
 	for st: AudioStream in streams: ids.push_back(str(st.get_instance_id()))
 	return MUSIC_LEAD if _web.togetherMusic(",".join(ids), MUSIC_LEAD) else 0.0
 
-## the music's low-pass (under the bed; stage 1's theme): Godot's filter on the bus, the browser's own on the web (where the bus
+## the music's low-pass (under the toy room's bed): Godot's filter on the bus, the browser's own on the web (where the bus
 ## carries none). res: its resonance, Godot's (the filter's Q; the browser's filter takes the same Q in dB); -1 the bed's as it
-## has always been (0.5 here, 0.7 dB there)
+## has always been (0.5 here, 0.7 dB there). (Stage 1's theme had one of its own, with its resonance, until 1.51.0)
 func music_lowpass(hz: float, res := -1.0) -> void:
 	if absf(hz - _lp_hz) < maxf(1.0, _lp_hz * 0.01) and res == _lp_res: return
 	_lp_hz = hz; _lp_res = res

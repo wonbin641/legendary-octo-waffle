@@ -825,7 +825,7 @@ func music_ctx(dt: float) -> Dictionary:
 	if state == "brief" and ui.sel == Store.ST_ELF: return {"warm": "rt" if Realm.picked() == "siege" else "rf"}   # (its stems made ready on the web; the swap mode plays the wood's set too)
 	if state == "brief" and ui.sel == Store.ST_ALTAR and Realm.picked_altar() != "solo": return {"warm": "rt"}   # (6-B's team battles: the tower's set)
 	if state == "brief" and ui.sel == Store.ST_PLAIN and game.rm != null: return {"warm": game.rm.mode.music_set()}
-	var yc = yard_for(state, ui.sel, game.stage, world.toy != null, game.ended, guns.shots, player.hp, player.max_hp, maxi(0, game.goal - game.kills), game.goal)
+	var yc = yard_for(state, ui.sel, game.stage, world.toy != null, game.ended)
 	if yc != null: return yc
 	if world.toy == null or (state != "playing" and state != "paused"): return music_for(state, world.toy != null, null, false, Vector3.ZERO, false, 0, 0, 0.0)
 	_near_t -= dt
@@ -835,13 +835,13 @@ func music_ctx(dt: float) -> Dictionary:
 			if e.alive and (game.tm != null or e.alert) and Vector2(e.pos.x - player.pos.x, e.pos.z - player.pos.z).length() < 20.0: _near += 1
 	return music_for(state, true, game.tm, game.ended, player.pos, player.out, _near, guns.shots, player.hp)
 
-## stage 1's theme (scripts/music.gd): its stems made ready in the briefing; from the helicopter's landing to the end (gone as the
-## stage is won); your shots, your health, the enemies left. null: not stage 1's to say
-static func yard_for(st: String, sel: int, stage: int, toy: bool, ended: bool, shots: int, hp: float, max_hp: float, left: int, total: int):
+## stage 1's theme (scripts/music.gd): made ready in the briefing; from the helicopter's landing to the end (gone as the stage is
+## won), an ordinary song (1.51.0, the owner's): nothing of the fight is told it. null: not stage 1's to say
+static func yard_for(st: String, sel: int, stage: int, toy: bool, ended: bool):
 	if st == "brief": return {"warm": "yard"} if sel == 1 else null
 	if stage != 1 or toy or not (st == "playing" or st == "paused" or st == "down" or st == "cutscene"): return null
 	if ended: return {}
-	return {"what": "yard", "paused": st == "paused", "shots": shots, "hp": hp, "max_hp": max_hp, "left": left, "total": total}
+	return {"what": "yard", "paused": st == "paused"}
 
 static func music_for(st: String, toy: bool, tm, ended: bool, pos: Vector3, out: bool, near: int, shots: int, hp: float) -> Dictionary:
 	if not toy: return {}
@@ -1017,6 +1017,9 @@ func command(line: String) -> Dictionary:
 			return {"on": Cloud.enabled(), "id": Cloud.id, "in": Cloud.signed_in(), "rev": Cloud.rev, "dirty": Cloud.dirty, "ask": Cloud.asking(), "busy": Cloud.busy, "offline": Cloud.offline, "lost": Cloud.lost,
 				"money": Store.save.money, "cleared": Store.save.cleared, "badge": ui.account_badge()}
 		"dev": Store.settings.dev = a[1] == "1"; Store.settings.god = a.size() > 2 and a[2] == "1"; ui.refresh_menu()
+		"god":   # 무적, the setting ('god 1', 'god 0'), and whether it works here (1.51.0: where you have won, without developer mode too)
+			if a.size() > 1: Store.settings.god = a[1] == "1"
+			return {"set": Store.settings.god, "dev": Store.settings.dev, "replay": Store.replay_here, "on": Store.god(), "no_record": Store.no_record()}
 		"reset": Store.save = Store.save0(); Store.fix_save(); Store.persist(); ui.refresh_menu()
 		"at": player.pos = Vector3(float(a[1]), 0, float(a[2])); player.vel = Vector3.ZERO; player.yaw = float(a[3]); player.pitch = float(a[4]) if a.size() > 4 else 0.0
 		"sim":

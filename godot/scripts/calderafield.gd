@@ -321,9 +321,9 @@ static func turn(a: Caldera, rm, dt: float) -> void:
 				if float(c.t) <= 0.0 and _xz(p, c.at) < 0.9 and absf(p.y - (c.at as Vector3).y) < 1.5: a.shatter(c, _shover(rm, f))
 	if rm.me != null and rm.me.alive and rm.player != null: _you(a, rm, dt)
 
-## the lava: whoever is in it is gone (in developer mode's invincibility, you are set back at your base instead)
+## the lava: whoever is in it is gone (invincible, you are set back at your base instead)
 static func _lava(a: Caldera, rm, f) -> void:
-	if f.me and Store.settings.dev and Store.settings.god:
+	if f.me and Store.god():
 		var q: Vector3 = rm.mode.spawn_at(f); f.pos = q
 		if rm.player != null: rm.player.pos = q; rm.player.vel = Vector3.ZERO
 		return
@@ -345,7 +345,7 @@ static func _shover(rm, f):
 
 ## a blood-pact gate: 35 of his health given (refused with less), and he stands on the gallery over it
 static func _gate(a: Caldera, rm, f, side: String) -> void:
-	var god: bool = f.me and Store.settings.dev and Store.settings.god
+	var god: bool = f.me and Store.god()
 	if f.hp <= Caldera.GATE_COST + 0.5 and not god:
 		f.port_t = 1.0
 		if f.me: a._tell("gate_low", "혈약의 차원문은 체력 35를 받아야 열립니다")

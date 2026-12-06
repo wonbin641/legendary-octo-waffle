@@ -93,7 +93,7 @@ var in_down := false
 
 ## dmg from a point; zone: 'head' (shots to the head, overhead blows), 'body' (everything else that hits you), 'fire' (flames)
 func hurt(dmg: float, from: Vector3, zone := "body") -> void:
-	if Store.settings.dev and Store.settings.god: return   # developer mode's invincibility
+	if Store.god(): return   # invincibility: developer mode's, or (1.51.0) in a stage or mode won before
 	if realm:   # (Realm.hurt does its own sums; 6-1's swap mode: what the wood's elves do to you goes to your fighter)
 		if realm_hurt.is_valid() and invuln <= 0.0 and hp > 0.0: realm_hurt.call(dmg, from, zone)
 		return

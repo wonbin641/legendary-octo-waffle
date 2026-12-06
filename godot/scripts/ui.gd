@@ -47,6 +47,7 @@ var ws_list: VBoxContainer; var ws_msg: Label   # the tower's alchemy workshop (
 var set_body: VBoxContainer; var set_msg: Label
 var dlg_title: Label; var dlg_text: Label; var dlg_in: LineEdit; var dlg_msg: Label; var dlg_ok: Button; var dlg_kind := ""
 var br_title: Label; var br_code: Label; var br_map: Control; var br_note: Label; var br_gear: Label; var br_go: Button
+var br_god: CheckBox; var br_god_note: Label   # 무적, where it can be on (developer mode, or a stage or mode won before: 1.51.0)
 var br_modes: HFlowContainer   # stage 5: the sweep, or one of the three team modes
 # the tactical map: drawn on the briefing and on its own screen (M, the pause's map button, the touch map button)
 var tac: TacMap
@@ -823,7 +824,7 @@ const GFX := [["auto", "자동"], ["high", "최고 화질"], ["fast", "프레임
 ## boss-class' only, or nobody's
 const HP_NUM := [["all", "켜기"], ["boss", "보스급만"], ["off", "끄기"]]
 ## the settings, in the browser game's order (main menu and pause alike): sensitivity, volume, auto fire (touch), graphics
-## (computers), the crosshair and its colour, the FPS readout (and, in developer mode, invincibility); then the 상세 옵션
+## (computers), the crosshair and its colour, the FPS readout and invincibility (see god_row); then the 상세 옵션
 func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 	into.add_child(_slider("터치 감도" if is_touch else "마우스 감도", "sens", 0.2, 3.0, 0.1, func(v: float) -> String: return "%.1f" % v))
 	into.add_child(_slider("음량", "vol", 0.0, 1.0, 0.05, func(v: float) -> String: return str(roundi(v * 100))))
@@ -848,7 +849,10 @@ func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 	cr.add_child(lbl("색", f_body, 14, INK)); cr.add_child(_option(CROSS_COL.map(func(c): return c[1]), cj, func(j: int) -> void: Store.settings.crossColor = CROSS_COL[j][0]; Store.persist_settings()))
 	var row := hbox(16); into.add_child(row)
 	row.add_child(_check("FPS 표시", "fps"))
-	if Store.settings.dev: row.add_child(_check("무적", "god"))
+	var gn = god_row()   # (the word under the switch; null: no switch)
+	if gn != null:
+		var gc := _check("무적", "god"); gc.set_meta("god", true); row.add_child(gc)
+		if gn != "": var gl := lbl(gn, f_body, 12, STEEL, true); gl.set_meta("god_note", true); into.add_child(gl)
 	into.add_child(_head("상세 옵션"))
 	var hr := hbox(10); into.add_child(hr); var hl := lbl("체력 숫자", f_body, 14, INK); hl.custom_minimum_size = Vector2(96, 0); hr.add_child(hl)
 	var hi := 0
@@ -857,6 +861,16 @@ func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 	var ho := _option(HP_NUM.map(func(h): return h[1]), hi, func(j: int) -> void: Store.settings.hpNum = HP_NUM[j][0]; Store.persist_settings())
 	ho.set_meta("hp_num", true); hr.add_child(ho)
 	into.add_child(lbl("맞힌 적의 체력바 위에 남은 체력이 숫자로 잠깐 뜹니다. 보스급만 고르면 보스와 여왕벌드론, 용암 거수에게만 뜹니다 (체력바는 그대로 보입니다).", f_body, 12, STEEL, true))
+
+## the 무적 switch among the settings: always in developer mode (no word under it); without it (1.51.0, the owner's) from the
+## menu once anything is won, and in a fight only where you have won before (Store.replay_here), with a word on what it does
+## then. null: no switch here
+const GOD_RULE := "개발자 모드가 아니면 무적은 깬 스테이지와 이긴 모드(6-A는 이긴 난이도, 6-2는 그 종족으로 깬 판)에서만 켜집니다. 무적을 켠 판은 최고 기록을 남기지 않고, 보물상자의 새 총과 6-A의 토벌 보상도 주지 않습니다."
+const GOD_HERE := "이미 이긴 곳이라 개발자 모드가 아니어도 무적을 켤 수 있습니다 · 무적을 켠 판은 기록과 보상을 남기지 않습니다"
+func god_row():
+	if Store.settings.dev: return ""
+	if in_stage: return GOD_HERE if Store.replay_here else null
+	return GOD_RULE if Store.won_any() else null
 
 func render_settings() -> void:
 	clear(set_body)
@@ -1185,6 +1199,9 @@ func _build_brief() -> void:
 		for y in rows: ToyKit.plank(br_modes, Rect2(-4.0, float(y) - 6.0, br_modes.size.x + 8.0, 9.0)))
 	br_leg_h = _flow(); br_side.add_child(br_leg_h); br_leg_v = vbox(6); br_side.add_child(br_leg_v)
 	br_gear = lbl("", f_body, 13, SODIUM, true); br_side.add_child(br_gear); br_note = lbl("", f_body, 13, INK, true); br_side.add_child(br_note)
+	br_god = CheckBox.new(); br_god.add_theme_font_override("font", f_body); br_god.add_theme_font_size_override("font_size", 14); br_god.custom_minimum_size = Vector2(0, 44); br_side.add_child(br_god)
+	br_god.toggled.connect(func(on: bool) -> void: Store.settings.god = on; Store.persist_settings(); on_settings.call())
+	br_god_note = lbl("", f_body, 12, STEEL, true); br_side.add_child(br_god_note)
 	br_go = btn("출동", "primary", func() -> void: _deploy()); br_go.set_meta("first", true)
 	var b1 := btn("상점", "ghost", func() -> void: shop_ctx = sel; open_sub("shop")); var b2 := btn("무기 편성", "ghost", func() -> void: open_sub("loadout")); var b3 := btn("돌아가기", "ghost", func() -> void: do_menu.call())
 	for i in 4: s[2].add_child([br_go, b1, b2, b3][i]); s[2].move_child([br_go, b1, b2, b3][i], i)
@@ -1200,7 +1217,19 @@ func open_brief(stage: int) -> void:
 	if game.rm != null and game.rm.mode is ModeRaid and game.replay: br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + "\n이 난이도는 이미 이겼습니다 · 돈은 없고, 토벌 보상(소재·주화·유물)은 이길 때마다"
 	if game.rm != null and game.rm.key == "plain": br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + game.rm.mode.race_note(game.replay)
 	if Store.realm(stage) != "": br_note.text += "\n" + Game.st6_gear(stage)   # (stage 6: nothing from the boss fights is needed, the owner's, 1.30.0)
-	_mode_buttons(stage); br_map.queue_redraw()
+	_brief_god(); _mode_buttons(stage); br_map.queue_redraw()
+
+## 무적 on the briefing: in developer mode, or (1.51.0, the owner's) where you have won before: the stage, its team mode, 6-A's
+## difficulty, or 6-2 as the people you picked (Game.replay: what pays nothing again). What such a run leaves out is said under it
+func _brief_god() -> void:
+	var dev: bool = Store.settings.dev; var can: bool = dev or game.replay
+	br_god.visible = can; br_god_note.visible = can and not dev
+	if not can: return
+	br_god.set_pressed_no_signal(bool(Store.settings.god)); br_god.text = "무적 · 개발자 모드" if dev else "무적"
+	var raid: bool = game.rm != null and game.rm.mode is ModeRaid; var plain: bool = game.rm != null and game.rm.key == "plain"
+	var where := "이긴 난이도라" if raid else ("이 종족으로 깬 판이라" if plain else ("이긴 모드라" if (game.tm != null or game.team_rm() != null) else "깬 스테이지라"))
+	br_god_note.text = where + " 개발자 모드가 아니어도 무적을 켤 수 있습니다 · 무적을 켠 판은 " + ("등급 기록과 토벌 보상을 남기지 않습니다" if raid else
+		("최고 기록을 남기지 않습니다" if (game.tm != null or game.team_rm() != null) else "최고 기록을 남기지 않고, 보물상자도 새 총을 주지 않습니다"))
 
 ## a button that is a picture: `paint` draws it (it is handed the button), a press calls `cb`
 func _pack(min_size: Vector2, paint: Callable, cb: Callable = Callable()) -> Button:

@@ -103,7 +103,7 @@ func boss_card(title: String, col: Color, at: Vector3, h: float) -> void: _say(o
 
 ## (6-B) set alight for t seconds (a burn already on you goes on as long as the longer of the two, six seconds at most)
 func set_burn(t_: float) -> void:
-	if ended or (Store.settings.dev and Store.settings.god): return
+	if ended or Store.god(): return
 	if burn_t <= 0.0: _burn_tick = float(BURN.every)
 	burn_t = minf(float(BURN.max), maxf(burn_t, t_))
 ## (6-B) through a quench trough: the burning is out
@@ -150,6 +150,7 @@ func begin(stage_: int) -> void:
 	if world.lab != null: world.lab.player = player; world.lab.game = self
 	if world.safari != null: world.safari.player = player; world.safari.game = self; world.safari.enemies = enemies; world.safari.fx = fx
 	bonus_guns = []; replay = Store.save.best.has(tm.mode.record_key()) if tm != null else (Store.save.best.has(rm.mode.record_key()) if rm != null else Store.save.cleared.has(stage))   # (a team mode: once won, it pays no more)
+	Store.replay_here = replay; Store.god_run = false   # (where 무적 works without developer mode, and whether it was on: 1.51.0)
 	guns.reset(layout()); guns.stage = stage; enemies.stage = stage; enemies.down_hint = false; proj.stage = stage; guns.toy = stage == Store.ST_TOY
 	stats = {"shots": 0, "hits": 0, "kills": 0, "heads": 0, "earned": 0, "time": 0.0}
 	Store.money_lock = Store.save.money; Store.ivory_lock = Store.save.items.ivory; Store.own_lock = (Store.save.owned as Array).duplicate()
@@ -331,6 +332,7 @@ func _populate_armed(SR: World.Rng, ok: Callable, find: Callable, put: Callable,
 
 func update(dt: float) -> void:
 	if not ended: stats.time += dt
+	if not ended and Store.god_no_record(): Store.god_run = true   # (무적 on in this run without developer mode, at any time: no record, no prize)
 	flask_cd = maxf(0.0, flask_cd - dt)
 	# the enemies' way to you, every 0.3 s as the browser game's: at most 3 ms of the search a frame (a fast computer does it
 	# all at once, as there; a slow one over a few frames, the enemies keeping the last way meanwhile), the next once it is done
@@ -378,7 +380,7 @@ func result_tick(dt: float) -> void:
 	if _result_t <= 0.0: _say(on_result, [_result_kind])
 
 func _god() -> bool:
-	return Store.settings.dev and Store.settings.god
+	return Store.god()
 
 func bitten(e: Enemies.Foe) -> void:
 	if ended or _god(): return
@@ -539,8 +541,8 @@ func open_chest() -> void:
 	if ended: return   # (a run already over gets nothing from a chest: as there, you can no longer reach one)
 	for id in guns.slots: guns.wstate[id].mag = Weapons.LIST[id].mag; guns.wstate[id].reserve = Weapons.LIST[id].reserve
 	var pool: Array = Weapons.ORDER.filter(func(id): return id != "pistol" and not Store.save.owned.has(id))
-	if pool.is_empty():
-		Snd.play("pickup_ammo"); _say(banner, ["보물상자", "모든 총을 이미 가지고 있습니다 · 모든 총 탄약 가득", 3.2]); party_t = PARTY_ALL; return
+	if pool.is_empty() or Store.no_record():   # (invincible on a replay without developer mode: no new gun, the ammo all the same; 1.51.0)
+		Snd.play("pickup_ammo"); _say(banner, ["보물상자", ("무적을 켠 판이라 새 총은 없습니다" if not pool.is_empty() else "모든 총을 이미 가지고 있습니다") + " · 모든 총 탄약 가득", 3.2]); party_t = PARTY_ALL; return
 	var id: String = pool[randi() % pool.size()]; var W: Dictionary = Weapons.LIST[id]
 	Store.save.owned.push_back(id)
 	if not Store.save.loadout.has(id):
@@ -571,9 +573,9 @@ func finish() -> void:
 	if not Store.save.cleared.has(stage): Store.save.cleared.push_back(stage); Store.save.cleared.sort()
 	return_rentals()
 	var key := "t%d" % stage; var t := int(stats.time)
-	if not Store.save.best.has(key) or t < int(Store.save.best[key]): Store.save.best[key] = t
+	if not Store.no_record() and (not Store.save.best.has(key) or t < int(Store.save.best[key])): Store.save.best[key] = t   # (invincible on a replay: no record, 1.51.0)
 	Store.persist(); Snd.play("clear")
-	_say(banner, ["스테이지 " + Store.STAGE_TAG[stage] + " 클리어", ("탑의 마력이 잦아듭니다 · " if world.wood != null else ("심연의 불길이 잦아듭니다 · " if world.altar != null else "헬기가 데리러 옵니다 · ")) + ("다시 하기라 보상 없음" if replay else "가방 " + Store.won(Store.save.money)), 2.5])
+	_say(banner, ["스테이지 " + Store.STAGE_TAG[stage] + " 클리어", ("탑의 마력이 잦아듭니다 · " if world.wood != null else ("심연의 불길이 잦아듭니다 · " if world.altar != null else "헬기가 데리러 옵니다 · ")) + (("다시 하기라 보상 없음" + (" · 무적을 켠 판이라 기록 없음" if Store.no_record() else "")) if replay else "가방 " + Store.won(Store.save.money)), 2.5])
 	result = "clear"; _result_kind = "clear"; _result_t = 1.7
 
 ## 6-A won: its spoils (already kept), shown big over the fight and said again on the result sheet
@@ -590,9 +592,9 @@ func win_match() -> void:
 	var extra: int = md.bonus() if first else 0
 	if md is RealmMode and (md as RealmMode).clears() and not Store.save.cleared.has(stage): Store.save.cleared.push_back(stage); Store.save.cleared.sort()   # (6-2: the stage cleared, and the next opens)
 	Store.save.money += extra; stats.earned += extra
-	if first or t < int(Store.save.best[key]): Store.save.best[key] = t
+	if not Store.no_record() and (first or t < int(Store.save.best[key])): Store.save.best[key] = t   # (invincible on a replay: no record, 1.51.0)
 	return_rentals(); Store.persist(); Snd.play("clear"); player.jet_end()
-	_say(banner, [md.win_title(), ("첫 승리 보너스 +" + Store.won(extra) if extra > 0 else ("토벌 보상은 연금술 공방에" if md is ModeRaid else "다시 하기라 보상 없음")) + " · 가방 " + Store.won(Store.save.money), 2.6])
+	_say(banner, [md.win_title(), ("첫 승리 보너스 +" + Store.won(extra) if extra > 0 else (("무적을 켠 판이라 등급 기록과 토벌 보상 없음" if Store.no_record() else "토벌 보상은 연금술 공방에") if md is ModeRaid else ("다시 하기라 보상 없음" + (" · 무적을 켠 판이라 기록 없음" if Store.no_record() else "")))) + " · 가방 " + Store.won(Store.save.money), 2.6])
 	result = "clear"; _result_kind = "clear"; _result_t = 2.2
 
 ## a team mode lost: what you earned in it is gone, as when you fall anywhere else
@@ -628,7 +630,7 @@ func forfeit() -> void:
 
 func over(reason: String) -> void:
 	if ended: return
-	if Store.settings.dev and Store.settings.god: infected = false; infect_t = 0.0; poison_t = 0.0; player.hp = maxf(player.hp, 1.0); return   # developer mode's invincibility
+	if Store.god(): infected = false; infect_t = 0.0; poison_t = 0.0; player.hp = maxf(player.hp, 1.0); return   # invincibility (developer mode's; a stage won before, 1.51.0)
 	ended = true; forfeit(); _leave_animals(); player.jet_end()
 	return_rentals()
 	result = reason; _result_kind = reason; _result_t = 1.0

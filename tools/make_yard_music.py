@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""스테이지 1(컨테이너 부두)의 테마곡 "강철 미로"(godot/music/y_*.ogg)를 만듭니다. 필요한 것: python3, numpy, ffmpeg(libvorbis).
+"""스테이지 1(컨테이너 부두)의 테마곡 "강철 미로"(godot/music/y_song.ogg)를 만듭니다. 필요한 것: python3, numpy, ffmpeg(libvorbis).
 
 이 판의 주인이 준 기획서(컨테이너 아케이드 FPS BGM 사운드 디자인)를 따릅니다: 사방이 막힌 컨테이너 야적장 미로에서 100명에게
 포위당해 뚫고 나가는 판. 차갑고 쇠붙이 같은 공간감 위에, 몰려오는 물량을 뚫는 속도감과 타격감.
@@ -13,17 +13,21 @@
   틱        브레이크다운의 다급한 초침 소리
   사이드체인: 킥마다 베이스와 신스가 깊게 눌렸다 올라옴(음악이 숨 쉬듯). 2~6 kHz는 모든 층에서 약 5 dB 비워 둠(총소리 자리).
   4마디 끝(4, 12마디)마다 글리치(32분음표로 더듬고 비트를 깎음), 8마디 끝(8, 16마디)마다 테이프 스톱. 공기와 틱 층은 그대로 흐름.
-층(스템)은 모두 16마디(24초)로 길이가 같아 함께 돌고, 게임이 층의 크기만 바꿉니다(브레이크다운: 공기와 틱만).
-  y_beat y_bass y_synth y_air y_tick   16마디 고리
-  y_open   앞부분 30초(20마디) 한 번: 도입 10마디(드론, 먼 쇳소리, 심장 박동) + 빌드업 10마디(필터가 열리며 아르페지오가 또렷해지고
-           스네어 롤이 빨라짐, 사이렌이 감아 오름, 마지막 한 박은 숨을 멈춤). 끝나는 순간이 고리의 1마디(철문 굉음)
-  y_slam   철문 굉음 한 번(브레이크다운에서 일찍 돌아올 때)
 화음: 1~8마디 Em, 9~10 C, 11~12 D, 13~14 B♭(트라이톤의 어두움), 15~16 B(이끔음 D#, 아르페지오의 C와 부딪힘).
 악기 소리는 make_music.py의 도구(음높이, band, add 따위)를 빌려 numpy로 만듭니다. 스테레오입니다(다른 음악 파일은 모노).
 난수는 이 스크립트 자신의 것(씨앗 고정)이라 몇 번을 돌려도 같은 소리가 나옵니다. 다른 음악 파일은 건드리지 않습니다.
+
+1.51.0부터(이 판의 주인이 정함) 게임 상황을 따라 바뀌지 않는 보통 노래 한 곡입니다. 예전에는 층(스템) 다섯과 앞부분을 따로
+두고 게임이 내 사격·피격·체력·남은 적 수에 맞춰 섞었지만(브레이크다운, 필터, 덕킹), 이제는 같은 재료를 정해진 순서로 이어
+붙인 한 파일입니다:
+  앞부분 30초(20마디) 한 번: 도입 10마디(드론, 먼 쇳소리, 심장 박동) + 빌드업 10마디(필터가 열리며 아르페지오가 또렷해지고
+    스네어 롤이 빨라짐, 사이렌이 감아 오름, 마지막 한 박은 숨을 멈춤). 끝나는 순간이 고리의 1마디(철문 굉음)
+  몸통 48마디(72초): 16마디 고리를 두 번(북, 베이스, 신스, 공기) → 브레이크다운 4마디(공기와 초침, 고리의 1~4마디 위)
+    → 고리의 남은 12마디. 바뀌는 곳은 예전 게임처럼 마디 경계 0.05초 앞에서 0.03초에 걸쳐 바꿔 다운비트가 온전합니다
+  게임은 끝까지 가면 앞부분의 끝(30초)으로 돌아가 몸통만 되풀이합니다. 몸통은 고리 세 바퀴 길이라 끝이 처음과 이어집니다.
 층은 같은 배율로 줄입니다: 넷(북, 베이스, 신스, 공기)을 다 합친 가장 큰 순간이 0.89에 닿게. 앞부분도 같은 배율.
-  python3 tools/make_yard_music.py                 (godot/music/y_*.ogg)
-  python3 tools/make_yard_music.py --preview a.mp3 (들어 보기: 앞부분, 고리, 브레이크다운, 체력 위기의 로우패스와 덕킹을 이은 1분 48초)
+  python3 tools/make_yard_music.py                 (godot/music/y_song.ogg)
+  python3 tools/make_yard_music.py --preview a.mp3 (들어 보기: 곡 전체와, 되풀이되는 곳을 들으라고 몸통을 한 번 더)
 """
 import os, subprocess, sys, wave
 import numpy as np
@@ -37,6 +41,12 @@ NBAR = 16 * NSTEP                    # a bar: 48000 (1.5 s)
 MAIN_BARS = 16; OPEN_BARS = 20; INTRO_BARS = 10
 MAIN_N = MAIN_BARS * NBAR            # 24 s
 OPEN_N = OPEN_BARS * NBAR            # 30 s
+# the song (1.51.0, the owner's: an ordinary song, not one that follows the fight): the opening once, then the body round and round
+BODY = [('full', 32), ('break', 4), ('full', 12)]   # the loop twice; four bars of its breakdown (the air and the ticks); its last twelve
+BODY_BARS = sum(b for _, b in BODY); BODY_N = BODY_BARS * NBAR   # 48 bars, 72 s: the loop's 16 three times over, so it meets itself
+SONG_N = OPEN_N + BODY_N                                          # 102 s; the game goes round from OPEN_N (the opening's end)
+PART_MIX = {'full': ('beat', 'bass', 'synth', 'air'), 'break': ('air', 'tick')}
+EDGE = int(round(0.05 * SR)); RAMP = int(round(0.03 * SR))       # a change at a bar line: from 50 ms before it, over 30 ms (its downbeat whole)
 RNG = np.random.default_rng(1601)
 mm.RNG = RNG                         # (the borrowed tools draw from this generator: the toy room's music, made in its own run, keeps its own)
 midi, hz, band = mm.midi, mm.hz, mm.band
@@ -525,42 +535,38 @@ def build():
     if np.max(np.abs(op)) * g > 0.95: print('(the opening, %.2f at that level, is brought to 0.95)' % (np.max(np.abs(op)) * g))
     go = min(g, 0.95 / np.max(np.abs(op)))
     S = {k: v * g for k, v in S.items()}
-    one = pan(slam(1.0), 0.0); sl = finish(one + conv(one, metal_ir(), False) * 0.5, False) * g * 0.85
-    return S, op * go, sl
+    return S, op * go
+
+def levels(k):
+    """a stem's level along the song: none in the opening, then by the body's parts (PART_MIX), each change made from EDGE before
+    its bar line over RAMP, as the game made them"""
+    lv = np.zeros(SONG_N); last = 0.0; held = 0; pos = OPEN_N
+    for kind, bars in BODY:
+        v = 1.0 if k in PART_MIX[kind] else 0.0; a = pos - EDGE; b = a + RAMP
+        lv[held:a] = last; lv[a:b] = last + (v - last) * (np.arange(1, b - a + 1) / (b - a)); last = v; held = b; pos += bars * NBAR
+    lv[held:] = last
+    return lv
+
+def song(S, op):
+    """the theme as one song: the opening, then the body (BODY), the loop's stems where they are in their 24 s (round and round)
+    at each part's levels. Where the game goes round (from the end back to OPEN_N) the stems meet themselves: seamless"""
+    y = np.zeros((SONG_N, 2)); y[:OPEN_N] += op
+    i0 = OPEN_N - EDGE; j = (np.arange(i0, SONG_N) - OPEN_N) % MAIN_N   # (the stems from 50 ms before the body: the first change)
+    for k in S: y[i0:] += S[k][j] * levels(k)[i0:, None]
+    return y
 
 def main():
-    S, op, sl = build()
-    for k in ['beat', 'bass', 'synth', 'air', 'tick']: write2('y_' + k, S[k], MAIN_N)
-    write2('y_open', op, OPEN_N)
-    write2('y_slam', sl)
-    full = S['beat'] + S['bass'] + S['synth'] + S['air']
-    print('the fight\'s mix: peak %.2f rms %.1f dBFS; the breakdown (air and tick) rms %.1f dBFS' % (np.max(np.abs(full)), 20 * np.log10(np.sqrt(np.mean(full ** 2))), 20 * np.log10(np.sqrt(np.mean((S['air'] + S['tick']) ** 2)))))
-    return S, op, sl
+    S, op = build()
+    y = song(S, op)
+    write2('y_song', y, SONG_N)
+    seam = np.max(np.abs(y[OPEN_N] - y[-1])); step = np.percentile(np.max(np.abs(np.diff(y[OPEN_N:], axis=0)), axis=1), 99.9)
+    print('the song: %.0f s (the opening %.0f s once, then %d bars round and round), peak %.2f; where it goes round the step is %.4f (99.9%% of its steps are under %.4f)'
+          % (SONG_N / SR, OPEN_N / SR, BODY_BARS, np.max(np.abs(y)), seam, step))
+    return y
 
-# ---------------- a listen: the game's own moves, in a row ----------------
+# ---------------- a listen: the song, and its body once more (to hear where it goes round) ----------------
 def preview(path):
-    S, op, sl = main()
-    full = S['beat'] + S['bass'] + S['synth'] + S['air']
-    parts = [op, full]
-    bd = (S['air'] + S['tick']).copy(); parts.append(bd[:at(4)]); parts.append(full[at(4):])
-    p3 = full.copy(); n3 = len(p3)
-    # the third time round: your health falling under 35% (the doc's low-pass to 750 Hz and 5 dB down), a few hits and a blast
-    ducks = [(at(2, 6), 0.45, 0.0, 0.2), (at(3, 1), 0.45, 0.0, 0.2), (at(5, 0), 0.9, 0.08, 0.55), (at(9, 8), 0.45, 0.0, 0.2)]
-    tt = t_of(n3)
-    def wgt(t):
-        w = np.zeros_like(t)
-        for p, i, h, r in ducks:
-            d = t - p / SR; a = np.clip(d / 0.02, 0, 1) * i; rel = np.clip((d - 0.02 - h) / r, 0, 1)
-            w = np.maximum(w, np.where(d < 0, 0.0, np.where(d < 0.02 + h, a, i * (1 - rel) ** 3)))
-        return w
-    danger = np.clip((tt - 1.0) / 6.0, 0.0, 1.0) * 0.8   # (health sinking toward 7%)
-    base_fc = 20000.0 + (750.0 - 20000.0) * danger; base_db = -5.0 * danger
-    w = wgt(tt); fc = base_fc + (350.0 - base_fc) * w; db = base_db - 10.0 * w
-    def resp(u, f):
-        i = min(n3 - 1, int(u * n3)); return lp_r(f, fc[i], 2)
-    p3 = np.stack([tv(p3[:, c], resp, 1024) for c in range(2)], axis=1) * (10 ** (db / 20.0))[:, None]
-    parts.append(p3)
-    y = np.concatenate(parts)
+    y = main(); y = np.concatenate([y, y[OPEN_N:]])
     k = int(4.0 * SR); y[-k:] *= np.linspace(1, 0, k)[:, None]
     tmp = os.path.join(mm.TMP, 'yard_preview.wav'); os.makedirs(mm.TMP, exist_ok=True)
     pcm = np.clip(np.round(y * 32767.0), -32768, 32767).astype('<i2')

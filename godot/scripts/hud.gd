@@ -370,7 +370,7 @@ func _vbars(ci, s: Vector2, g: Game, pl: Player, f_title: Font, f_bold: Font) ->
 ## g: the game, for what only a stage gives you (stage 6's alchemist's bomb: ready, or the seconds until it is)
 func _items(touch: bool, g: Game = null) -> Array:
 	var it: Dictionary = Store.save.items; var chips := []
-	if Store.settings.dev and Store.settings.god: chips.push_back(["무적 · 개발자 모드", "jet"])
+	if Store.god(): chips.push_back(["무적 · 개발자 모드" if Store.settings.dev else "무적 · 기록·보상 없음", "jet"])   # (1.51.0: on a replay without developer mode too)
 	if g != null and g.has_flask(): chips.push_back([("연금술 폭탄 준비" if touch else "연금술 폭탄 · G") if g.flask_cd <= 0.0 else "연금술 폭탄 %d초" % ceili(g.flask_cd), "jet" if g.flask_cd <= 0.0 else ""])
 	if int(it.helmet) > 0: chips.push_back(["헬멧", ""])
 	if int(it.vest) > 0: chips.push_back(["조끼 %d/10" % int(it.vest), "low" if int(it.vest) <= 3 else ""])
