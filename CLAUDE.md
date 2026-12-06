@@ -1,0 +1,63 @@
+# 야르 07 (Yarr! 07) · Claude 작업 규칙
+
+이 파일은 새 세션이 시작될 때 자동으로 읽힙니다. 긴 세션 하나에 쌓여 있던 규칙을 여기로 옮겼습니다.
+
+## 프로젝트
+
+- 지금 만드는 것은 `godot/`의 **Godot 4.7(GDScript) 판**입니다. 브라우저판(`src/`, three.js)을 옮긴 것이고, 스테이지 5·6 등은 Godot판에만 있습니다.
+- 웹판(`godot-web/`), Windows 설치 파일(`download/Yarr07-Setup.exe`), Android 앱(`download/Yarr07.apk`)은 같은 코드에서 내보내기 설정(`godot/export_presets.cfg`)만 바꿔 만듭니다.
+- 구조 안내는 `godot/REVIEW.md`(짧음)를 먼저 보세요. `godot/README.md`는 270 KB가 넘으니 **통째로 읽지 말고** `grep`이나 줄 범위로 필요한 부분만 읽습니다. 버그 목록은 `godot/BUGS.md`.
+- 계정 서버는 `server/`(Cloudflare Workers + D1). 비밀값과 서명 키는 저장소에 없고 환경 변수로만 건넵니다.
+
+## 건드리지 않는 것
+
+- `src/`, 저장소 맨 위의 `index.html`·`game.js`(브라우저판과 그 결과물), `android/`는 고치지 않습니다.
+
+## 브랜치와 내놓기
+
+- 작업 브랜치는 `demon-maps`입니다.
+- 내놓기는 `main`을 fast-forward 합니다: `git push origin demon-maps:main`.
+- 끝난 작업은 묻지 말고 바로 내놓습니다:
+  1. 버전 올리기(`godot/export_presets.cfg`의 `version/name`; 기능은 마이너, 고침은 패치)
+  2. 웹판: `GODOT=... ./tools/build_godot.sh` → `godot-web/`(GitHub Pages)와 `build/godot-artifact/`
+  3. Windows: `./tools/build_windows.sh` → `download/Yarr07-Setup.exe`
+  4. Android: `VERSION=x.y.z ./tools/build_android.sh` → `download/Yarr07.apk`
+  5. Linux 스모크 시험: `build/linux/Yarr07.x86_64 --headless -- --smoke`
+  6. claude.ai 아티팩트 "Yarr 07 Godot"을 `build/godot-artifact/`로 새 버전 올리기
+  7. 커밋은 지금까지처럼: 기능 커밋 하나("Stage 5: ... (1.48.0)", 영어, 본문에 무엇을 왜), 그다음 "Release x.y.z: web and Windows installer", "Release x.y.z: Android app"
+- 기능을 바꾸면 `godot/README.md`의 해당 부분도 함께 고칩니다(버전 번호와 "이 판의 주인이 정함" 같은 출처를 적는 기존 방식 그대로).
+
+## 시험
+
+- **모든 시험이 통과해야 합니다.** 시험을 지우거나 느슨하게 만들지 않습니다.
+- 사용자가 요청한 동작으로 바뀐 경우에만 기대값을 고칠 수 있습니다. 그때는 보고서에 적습니다.
+- 새 기능에는 시험을 더합니다(보통 `godot/tests/run.gd`).
+- 주요 명령(자세한 목록은 `godot/README.md`의 "만들기와 시험"):
+  - `godot --headless --path godot res://tests/run.tscn` (기준 자료 비교, 1,100개 넘음)
+  - `godot --headless --path godot res://tests/fight.tscn` (자동 플레이; 한 판만은 `-- --one="fight 5"`)
+  - `xvfb-run ... res://tests/touch.tscn`, `res://tests/aim.tscn` (진짜 창 필요)
+  - `node godot/tests/web_sound.js`, `(cd server && npm test)`
+
+## 말투와 진행 방식
+
+- 답과 상태 줄 모두 **한국어 해요체**로 씁니다.
+- 대화가 압축(compaction)된 뒤에도 묻지 말고 이어서 합니다. 애매한 것은 스스로 정해서 진행하고, 다른 방법은 보고서에서 제안합니다.
+
+## 보고서 형식
+
+내놓은 뒤 한국어 보고서를 그림과 함께 남깁니다.
+
+1. 첫머리: 무엇을 했는지 두세 문장
+2. 링크: 웹판, Windows 설치 파일, Android APK, 아티팩트(버전 번호 포함)
+3. 내용에 맞는 절. 예:
+   - **모양** / **쏠 때** / **재장전** / **진열대 그림** (총·장난감 작업일 때)
+   - **그대로 둔 것** (일부러 안 바꾼 것과 이유)
+   - **하다가 고친 것** (작업 중 찾아서 고친 버그)
+   - **확인한 것** (돌린 시험과 결과, 시험 수)
+   - **성능** (프레임 시간, 그리기 호출 등 잰 값)
+
+## 세션을 가볍게 쓰는 법
+
+- **작업 하나에 세션 하나.** 기능 하나를 끝내고 내놓으면 새 세션을 엽니다. 규칙은 이 파일이 이어 줍니다.
+- **그림은 꼭 필요한 것만** 보냅니다. 참고 사진·영상은 핵심 몇 장만, 보고서 그림도 절마다 한두 장이면 충분합니다. 그림이 쌓이면 세션이 느려집니다.
+- 지난 작업이 궁금하면 대화를 길게 끌지 말고 `git log`, `godot/README.md`(grep), `godot/BUGS.md`를 봅니다.
