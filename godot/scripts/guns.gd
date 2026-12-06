@@ -313,7 +313,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 				if (W.get("flame", false) or amp > 1.0) and eh.enemy.alive: enemies.ignite(eh.enemy)   # and sets it alight: it burns on for a while
 				hit_any = true
 				if eh.weak: head = true
-				if toy: hit_snd = _toy_hit(muz, at, k, hit_snd)
+				if toy: hit_snd = _toy_hit(muz, at, k, hit_snd, -d)
 				elif k < 3 and fx: fx.tracer(muz, at)
 			else:
 				var at := o + d * s_t
@@ -331,7 +331,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 					fx.puff(at, 1, 0.5 if (s_box != null and s_box.kind == "concrete") else 0.3, 0.25)
 				if s_hit and fx and not toy: fx.decal(at, s_n)
 				if toy:
-					if not W.get("flame", false): hit_snd = _toy_hit(muz, at, k, hit_snd if s_hit else true)
+					if not W.get("flame", false): hit_snd = _toy_hit(muz, at, k, hit_snd if s_hit else true, s_n if s_hit else Vector3.ZERO, s_hit)
 				elif k < 3 and fx: fx.tracer(muz, at)
 	if hit_any: hits += 1; _say(hitmark, [killed, head])
 	var rk: float = W.recoil * (1.0 - ads * 0.35)
@@ -340,7 +340,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 	kick_z += W.kick; kick_rot += W.kick * 1.6; bloom = minf(bloom + W.bloom, 0.05); flash_t = 0.045
 	Snd.play(("toy_shot_" + cur) if toy else ("shot_" + W.sound))
 	if not toy and fx and ads < 0.5: fx.glow(muz, f * 2.0 + Vector3(0, 0.4, 0), 0.5, 0.05, 0.18, Color(0.35, 0.33, 0.32, 0.35), -0.5, 3.0)   # gun smoke (none down the sights)
-	if W.pellets > 1 or W.get("scope", false): _pump_t = 0.52 if W.get("scope", false) else 0.28
+	if W.pellets > 1 or W.get("scope", false): _pump_t = ((0.1 if toy and cur == "sniper" else 0.52) if W.get("scope", false) else 0.28)   # (the laser rifle's lights fill again from 0.1 s: LaserArt.charge_at)
 	if auto_reload and s.mag == 0 and s.reserve > 0: _auto_reload_t = 0.26; _auto_reload_for = cur
 	player.shake = maxf(player.shake, 0.18 if (W.pellets > 1 or W.get("scope", false)) else 0.05)
 
@@ -356,14 +356,17 @@ func _launch() -> void:
 	kick_z += W.kick; kick_rot += W.kick * 1.6; bloom = minf(bloom + W.bloom, 0.05); flash_t = 0.045
 	player.shake = maxf(player.shake, 0.12)
 
-## what a toy's shot looks and sounds like where it lands; returns whether the landing sound has been played for this shot
-func _toy_hit(muz: Vector3, at: Vector3, k: int, played: bool) -> bool:
+## what a toy's shot looks and sounds like where it lands (nrm: the way out of what it struck, none in the open air; mark:
+## a wall or the floor, not an enemy); returns whether the landing sound has been played for this shot
+func _toy_hit(muz: Vector3, at: Vector3, k: int, played: bool, nrm := Vector3.ZERO, mark := false) -> bool:
 	if fx:
 		match cur:
 			"shotgun":
 				fx.streak(muz, at, Color(0.5, 0.75, 1.0, 0.55), 0.035, 0.12)
 				if k < 4: fx.splash(at)
-			"sniper": fx.streak(muz, at, Color(1, 1, 1, 0.8), 0.012, 0.1); fx.tap(at, Color(1, 0.3, 0.3, 0.8))
+			"sniper":   # (stage 5's laser pointer rifle, 1.53.0: its green bolt, and where it strikes it burns)
+				fx.laser_bolt(muz, at, true)
+				if nrm != Vector3.ZERO: fx.burn(at, nrm, mark)
 			"smg": fx.streak(muz, at, Color(1.0, 0.9, 0.6, 0.6), 0.012, 0.05)
 			"lmg": fx.streak(muz, at, Color(1.0, 0.85, 0.3, 0.9), 0.016, 0.07)
 			"pistol": fx.streak(muz, at, Color(1.0, 0.4, 0.3, 0.9), 0.025, 0.1); fx.tap(at, Color(1, 0.4, 0.3, 0.7))
@@ -439,7 +442,7 @@ func update(dt: float) -> void:
 	bloom = maxf(0.0, bloom - dt * (0.02 if (trigger and W.auto) else 0.09))
 	if _pump_t > 0.0:
 		_pump_t -= dt
-		if _pump_t <= 0.0: Snd.play(("toy_stretch" if cur == "sniper" else "toy_pump") if toy else "pump")
+		if _pump_t <= 0.0: Snd.play(("toy_lcharge" if cur == "sniper" else "toy_pump") if toy else "pump")   # (the laser rifle charges again, 1.53.0)
 	if toy and shot_by == cur and st().mag > 0:   # (a toy made ready again after its shot, step by step: the slingshot's next ball up into its pouch, drawn back; a reload begun meanwhile leaves out what your hand would do)
 		for cs in Toys.SHOT_SND.get(cur, []):
 			if since_shot - dt <= cs[0] and since_shot > cs[0] and (reload_t <= 0.0 or cs.size() > 2): Snd.play(cs[1])

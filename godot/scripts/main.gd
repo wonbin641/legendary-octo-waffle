@@ -19,7 +19,7 @@ var ever_locked := false
 var lock_wait := -1.0
 var dpr := 1.0
 var base_fov := BASE_FOV
-var toy_models := {}; var ruler: Node3D; var inspect := false; var laser: MeshInstance3D; var laser_dot: MeshInstance3D
+var toy_models := {}; var ruler: Node3D; var inspect := false; var laser: MeshInstance3D; var laser_body: MeshInstance3D; var laser_dot: MeshInstance3D; var beam_dot: MeshInstance3D
 var carry_view: Node3D = null   # stage 5's battery rush: the battery in your arms
 var needle: Node3D; var needle_arm: Node3D; var needle_syr: Node3D; var needle_juice: MeshInstance3D
 var gm_models: GunModels
@@ -174,16 +174,60 @@ func _build_guns() -> void:
 	ruler = Toys.build("ruler"); view.add_child(ruler); ruler.visible = false
 	# stage 5's battery rush: the AA cell you carry, held low on the left of the view
 	carry_view = ModeRush.battery_node(); carry_view.scale = Vector3.ONE * 0.22; carry_view.position = Vector3(-0.3, -0.42, -0.62); carry_view.rotation = Vector3(0.35, 0.25, 1.25); carry_view.visible = false; cam.add_child(carry_view)
-	# the laser pointer's beam and its dot (stage 5's rifle, while you aim)
-	laser = MeshInstance3D.new(); var lb := BoxMesh.new(); lb.size = Vector3(0.006, 0.006, 1.0); laser.mesh = lb
-	var lm := StandardMaterial3D.new(); lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lm.albedo_color = Color(1, 0.1, 0.08, 0.55); lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; lm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; lm.disable_fog = true
-	laser.material_override = Gfx.see_through(lm); laser.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; laser.visible = false; add_child(laser)
-	laser_dot = MeshInstance3D.new(); var ls := SphereMesh.new(); ls.radius = 0.05; ls.height = 0.1; laser_dot.mesh = ls; var dm: StandardMaterial3D = lm.duplicate(); dm.albedo_color = Color(1, 0.15, 0.1, 1); laser_dot.material_override = Gfx.see_through(dm); laser_dot.visible = false; add_child(laser_dot)
+	# stage 5's laser pointer rifle (1.53.0): its pointer's green beam, turned to face you: its green body laid over what is
+	# behind it (so it is green on the toy room's bright walls too), a glow and a bright core added onto it; and its dot where
+	# it falls, as the film's; on whenever the rifle is in your hands (_pointer)
+	for add in [false, true]:
+		var lm := StandardMaterial3D.new(); lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lm.albedo_color = Color(1, 1, 1, 1); lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; lm.disable_fog = true
+		if add: lm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		lm.vertex_color_use_as_albedo = true; lm.vertex_color_is_srgb = true; lm.cull_mode = BaseMaterial3D.CULL_DISABLED; lm.albedo_texture = _beam_tex()
+		var li := MeshInstance3D.new(); li.mesh = ImmediateMesh.new(); li.material_override = Gfx.see_through(lm); li.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; li.visible = false
+		li.custom_aabb = AABB(Vector3(-2000, -2000, -2000), Vector3(4000, 4000, 4000)); li.sorting_offset = 0.01 if add else 0.0; add_child(li)   # (the light added after the body is laid)
+		if add: laser = li
+		else: laser_body = li
+	beam_dot = MeshInstance3D.new(); var bq := QuadMesh.new(); bq.size = Vector2.ONE; beam_dot.mesh = bq
+	var bm := StandardMaterial3D.new(); bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; bm.albedo_texture = Gfx.glow_tex(Color(0.85, 1.0, 0.88, 1.0), Color(0.15, 1.0, 0.35, 0.55))
+	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; bm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; bm.disable_fog = true
+	beam_dot.material_override = Gfx.see_through(bm); beam_dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; beam_dot.visible = false; add_child(beam_dot)
+	# the customisation's laser: its red dot where the crosshair falls
+	var rm := StandardMaterial3D.new(); rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; rm.albedo_color = Color(1, 0.15, 0.1, 1); rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; rm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; rm.disable_fog = true
+	laser_dot = MeshInstance3D.new(); var ls := SphereMesh.new(); ls.radius = 0.05; ls.height = 0.1; laser_dot.mesh = ls; laser_dot.material_override = Gfx.see_through(rm); laser_dot.visible = false; add_child(laser_dot)
 	flash = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.16, 0.16); flash.mesh = q
 	var fm := StandardMaterial3D.new(); fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fm.albedo_texture = Gfx.glow_tex(Color(1, 0.95, 0.8, 1), Color(1, 0.7, 0.3, 0.6))
 	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; fm.disable_fog = true
 	flash.material_override = Gfx.see_through(fm); flash.visible = false; view.add_child(flash)
 	flash_light = OmniLight3D.new(); flash_light.light_color = Color(1, 0.8, 0.5); flash_light.omni_range = 9.0; flash_light.light_energy = 0.0; cam.add_child(flash_light)
+
+## the beam's picture across it: bright along its middle, fading to its edges
+static var _beam_t: ImageTexture = null
+static func _beam_tex() -> ImageTexture:
+	if _beam_t == null:
+		var img := Image.create(32, 4, false, Image.FORMAT_RGBA8)
+		for x in 32:
+			var u := absf((x + 0.5) / 16.0 - 1.0)
+			for y in 4: img.set_pixel(x, y, Color(1, 1, 1, pow(1.0 - u, 1.6)))
+		_beam_t = ImageTexture.create_from_image(img)
+	return _beam_t
+## the beam's layers: its body (laid over), its glow and its core (added): how wide at the rifle, at the far end at least
+## how many pixels (Fx.PX) wide; their colours
+const BEAM_W := [Vector3(0.0085, 0.0060, 2.6), Vector3(0.026, 0.020, 5.0), Vector3(0.0038, 0.0030, 1.1)]
+const BEAM_COL := [Color(0.12, 0.88, 0.30, 0.88), Color(0.18, 1.0, 0.34, 0.30), Color(0.55, 1.0, 0.62, 0.6)]
+## the laser pointer rifle's beam this frame, from where it leaves the rifle (from) to where it falls (to)
+func _pointer(from: Vector3, to: Vector3) -> void:
+	var eye := cam.global_position; var along := to - from
+	for li: MeshInstance3D in [laser_body, laser]: (li.mesh as ImmediateMesh).clear_surfaces()
+	if along.length() < 0.05: return
+	var sa := along.cross(eye - from); var sb := along.cross(eye - to)
+	sa = sa.normalized() if sa.length_squared() > 1e-12 else Vector3.ZERO; sb = sb.normalized() if sb.length_squared() > 1e-12 else Vector3.ZERO
+	var far := eye.distance_to(to) * Fx.PX
+	for li: MeshInstance3D in [laser_body, laser]:
+		var im := li.mesh as ImmediateMesh; im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i: int in ([0] if li == laser_body else [1, 2]):
+			var bw: Vector3 = BEAM_W[i]; var a := sa * (bw.x * 0.5); var b := sb * (maxf(bw.y, far * bw.z) * 0.5)
+			var c0: Color = BEAM_COL[i]; var c1 := Color(c0, c0.a * 0.75)
+			for v: Array in [[from - a, 0.0, c0], [from + a, 1.0, c0], [to + b, 1.0, c1], [from - a, 0.0, c0], [to + b, 1.0, c1], [to - b, 0.0, c1]]:
+				im.surface_set_color(v[2]); im.surface_set_uv(Vector2(v[1], 0.5)); im.surface_add_vertex(v[0])
+		im.surface_end()
 
 ## the pump gun's stroke after a shot (0 home, 1 all the way back): back from 0.04 to 0.15 s, home again by 0.28 s, as the
 ## pump's sound plays (Guns' _pump_t)
@@ -213,12 +257,6 @@ func _pose_gun(dt: float) -> void:
 	if toy:
 		d = [Toys.LENGTH[guns.cur], 0.07, 0.05]
 		toy_pose = Toys.pose(toy_models[guns.cur], guns.cur, (1.0 - guns.reload_t / W.reload) if guns.reload_t > 0.0 else -1.0, guns.st().mag, W.mag, guns.since_shot if guns.shot_by == guns.cur else 9.0)   # (another gun's shot: this one is as it was left)
-	var beam: bool = toy and guns.cur == "sniper" and guns.ads > 0.25 and guns.reload_t <= 0.0 and state == "playing"
-	laser.visible = beam and not guns.scoped(); laser_dot.visible = beam
-	if beam:   # the pointer's red line runs out to whatever it touches
-		var o := cam.global_position; var f := -cam.global_basis.z; Phys.raycast_static(o, f, 320.0); var end := o + f * Phys.rh_t; var from := guns.muzzle()
-		laser_dot.position = end - f * 0.03; laser_dot.scale = Vector3.ONE * clampf(Phys.rh_t * 0.05, 0.6, 6.0)
-		if from.distance_to(end) > 0.5: laser.look_at_from_position((from + end) / 2, end, Vector3.UP if absf(f.y) < 0.99 else Vector3.RIGHT); laser.scale = Vector3(1, 1, from.distance_to(end))
 	var hip_scale := clampf((hud.size.x / maxf(1.0, hud.size.y)) / 1.5, 0.55, 1.0)
 	var t_off: Vector2 = toy_off.get(guns.cur, Vector2.ZERO)
 	var pos := (Vector3(0.17 * lerpf(hip_scale, 1.0, a), -0.16, -0.3) + (Toys.HIP.get(guns.cur, Vector3.ZERO) as Vector3)).lerp(TOY_ADS + Vector3(t_off.x, t_off.y, 0), a)
@@ -233,6 +271,7 @@ func _pose_gun(dt: float) -> void:
 		if toy and guns.cur == "gl": pos += SlingArt.tip(1.0 - guns.reload_t / W.reload) * SlingArt.TIP_POS   # (the slingshot pushed out and up; it turns on your wrist itself, SlingArt.pose, to bring its grip's foot where you see it)
 		elif toy and guns.cur == "smg": var tq := CapArt.tip(1.0 - guns.reload_t / W.reload); rot.x += tq.x; rot.z += tq.y; pos.y += tq.z; pos.x += tq.w   # (the cap gun turned on your wrist as its cylinder swings out; the snap that shuts it)
 		elif toy and guns.cur == "rifle": var tn := NerfArt.tip(1.0 - guns.reload_t / W.reload); rot.x += tn.x; rot.z += tn.y; pos.y += tn.z; pos.x += tn.w   # (the blaster rolled over to show its well as the magazine is changed, its top toward you as the handle is drawn)
+		elif toy and guns.cur == "sniper": var tl := LaserArt.tip(1.0 - guns.reload_t / W.reload); rot.x += tl.x; rot.z += tl.y; pos.y += tl.z; pos.x += tl.w   # (the laser rifle rolled over, its muzzle up, as its magazine is changed; a jolt as it goes home and as the bolt catch snaps)
 		elif toy: rot.x += c * 0.22; rot.z += c * 0.3; pos.y += c * 0.02; pos.x -= c * 0.05   # tipped up and turned a little, so you see the hands' work
 		else: var tp := GunModels.reload_tip(guns.cur, 1.0 - guns.reload_t / W.reload); rot.x -= tp.x; rot.z += tp.y; pos.y -= tp.z; rot.y += tp.w
 	if guns.switch_t > 0.0: var c2 := sin(guns.switch_t / 0.36 * PI); pos.y -= c2 * 0.3; rot.x -= c2 * 0.6
@@ -281,8 +320,22 @@ func _pose_gun(dt: float) -> void:
 	if torch: guns.muzzle_at = TorchArt.shot_from(cam.global_position, (toy_models.flame as Node3D).global_transform)   # (the flamethrower's fire out of its burner)
 	if cap: guns.muzzle_at = CapArt.shot_from(cam.global_position, (toy_models.smg as Node3D).global_transform)   # (the cap gun's shot out of its muzzle)
 	if toy and guns.cur == "rifle" and shown and not guns.melee_on: guns.muzzle_at = NerfArt.shot_from(cam.global_position, (toy_models.rifle as Node3D).global_transform)   # (the blaster's dart out of its muzzle)
-	var lit: float = float(toy_pose.get("light", 0.0)) if bottle or torch or cap else 0.0   # the flint's sparks, the fuse, the motor's fire, the flamethrower's, the cap's: an orange light where it is
-	flash_light.light_color = (TorchArt.LIGHT_COL if torch else CapArt.LIGHT_COL if cap else BottleArt.LIGHT_COL) if lit > 0.0 else Color(1, 0.8, 0.5)
+	var lz: bool = toy and guns.cur == "sniper" and shown and not guns.melee_on   # stage 5's laser pointer rifle: its bolt out of its muzzle, its smoke
+	if lz: guns.muzzle_at = LaserArt.shot_from(cam.global_position, (toy_models.sniper as Node3D).global_transform); LaserArt.smoke(toy_models.sniper, guns.since_shot if guns.shot_by == "sniper" else 9.0, dt, gun_smoke, view.transform)
+	fx.bolt_eye = cam.global_transform.affine_inverse() * guns.muzzle_at if lz else Vector3.INF   # (its bolt's start kept at the muzzle as the kick lifts your view)
+	# ...and its pointer's beam, always on (on as it reloads too, as the film's): out to whatever is where the crosshair is (a
+	# toy soldier in the way, else a wall or the floor), its dot there; only the dot while you look through the scope
+	var beam: bool = toy and guns.cur == "sniper" and not guns.none and not player.out and not guns.melee_on and guns.switch_t <= 0.0 and state == "playing"
+	laser.visible = beam and shown; laser_body.visible = laser.visible; beam_dot.visible = beam
+	if beam:
+		var o := cam.global_position; var f := -cam.global_basis.z; var bt := 320.0
+		if Phys.raycast_static(o, f, 320.0): bt = Phys.rh_t
+		var eh = enemies.raycast(o, f, bt) if enemies != null else null
+		if eh != null: bt = eh.t
+		var end := o + f * bt; beam_dot.position = end - f * 0.04; beam_dot.scale = Vector3.ONE * clampf(0.07 + bt * 0.006, 0.07, 1.2)
+		if shown: _pointer(LaserArt.beam_from(o, (toy_models.sniper as Node3D).global_transform), end)
+	var lit: float = float(toy_pose.get("light", 0.0)) if bottle or torch or cap or lz else 0.0   # the flint's sparks, the fuse, the motor's fire, the flamethrower's, the cap's: an orange light where it is (the laser rifle's burst: green)
+	flash_light.light_color = (TorchArt.LIGHT_COL if torch else CapArt.LIGHT_COL if cap else LaserArt.LIGHT_COL if lz else BottleArt.LIGHT_COL) if lit > 0.0 else Color(1, 0.8, 0.5)
 	if lit > 0.0: flash_light.light_energy = lit; flash_light.position = view_lens.transform * (view.transform * (toy_pose.light_at as Vector3))
 	var heat: Dictionary = guns.wstate.lmg  # the machine gun goes red as it heats
 	var hk: float = (0.9 + 0.1 * sin(time * 18.0)) if heat.hot else pow(heat.heat, 1.6)
@@ -293,7 +346,7 @@ func _pose_gun(dt: float) -> void:
 		var o2 := cam.global_position; var f2 := -cam.global_basis.z
 		if Phys.raycast_static(o2, f2, 90.0): var t2 := Phys.rh_t - 0.04; laser_dot.visible = true; laser_dot.position = o2 + f2 * t2; laser_dot.scale = Vector3.ONE * (0.35 + t2 * 0.035)
 		else: laser_dot.visible = false
-	elif not toy: laser_dot.visible = false
+	else: laser_dot.visible = false
 
 # ---------------- the HUD ----------------
 func _label(text: String, font: Font, size: int, color: Color) -> Label:
@@ -506,6 +559,7 @@ func _set_state(s: String) -> void:
 	if player: player.in_up = false; player.in_down = false
 	if guns: guns.trigger = false; guns.ads_held = false
 	if view: view.visible = s == "playing" or s == "paused" or s == "down" or s == "ask"
+	if laser != null and s != "playing" and s != "paused": laser.visible = false; laser_body.visible = false; beam_dot.visible = false   # (the laser rifle's beam is drawn only as you fight: not left hanging where it was)
 
 func to_menu() -> void:
 	if game.tm != null: game.tm.clear()

@@ -496,16 +496,16 @@ var _av := PackedVector3Array(); var _ac := PackedColorArray(); var _au := Packe
 var _bn := [0, 0]
 var _eye := Vector3.ZERO; var _bx := Vector3.RIGHT; var _by := Vector3.UP
 const _PART_W := 1.0 / (1 + PUFF_KINDS)   # (the picture's parts, across: line, speck (half as wide each), the puffs)
-func _quad(m: int, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, c0: Color, c1: Color, part: int) -> void:
+func _quad(m: int, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, c0: Color, c1: Color, part: int, v0 := 1.0, v1 := 0.0) -> void:
 	var o: int = _bn[m] * 4; var u0 := _PART_W * (part * 0.5 if part < 2 else part - 1.0); var u1 := u0 + _PART_W * (0.5 if part < 2 else 1.0)
 	if m == 0:
 		if o + 4 > _mv.size(): var nn: int = maxi(256, _mv.size() * 2); _mv.resize(nn); _mc.resize(nn); _mu.resize(nn)
 		_mv[o] = p0; _mv[o + 1] = p1; _mv[o + 2] = p2; _mv[o + 3] = p3; _mc[o] = c0; _mc[o + 1] = c0; _mc[o + 2] = c1; _mc[o + 3] = c1
-		_mu[o] = Vector2(u0, 1.0); _mu[o + 1] = Vector2(u1, 1.0); _mu[o + 2] = Vector2(u1, 0.0); _mu[o + 3] = Vector2(u0, 0.0)
+		_mu[o] = Vector2(u0, v0); _mu[o + 1] = Vector2(u1, v0); _mu[o + 2] = Vector2(u1, v1); _mu[o + 3] = Vector2(u0, v1)
 	else:
 		if o + 4 > _av.size(): var nn: int = maxi(256, _av.size() * 2); _av.resize(nn); _ac.resize(nn); _au.resize(nn)
 		_av[o] = p0; _av[o + 1] = p1; _av[o + 2] = p2; _av[o + 3] = p3; _ac[o] = c0; _ac[o + 1] = c0; _ac[o + 2] = c1; _ac[o + 3] = c1
-		_au[o] = Vector2(u0, 1.0); _au[o + 1] = Vector2(u1, 1.0); _au[o + 2] = Vector2(u1, 0.0); _au[o + 3] = Vector2(u0, 0.0)
+		_au[o] = Vector2(u0, v0); _au[o + 1] = Vector2(u1, v0); _au[o + 2] = Vector2(u1, v1); _au[o + 3] = Vector2(u0, v1)
 	_bn[m] += 1
 ## a strip from a to b (its head), w wide, turned to face you
 func _strip(m: int, a: Vector3, b: Vector3, w: float, ca: Color, cb: Color) -> void:
@@ -513,6 +513,11 @@ func _strip(m: int, a: Vector3, b: Vector3, w: float, ca: Color, cb: Color) -> v
 	side = (side.normalized() if side.length_squared() > 1e-12 else _bx) * (w * 0.5)
 	var tip := b + (along.normalized() * (w * 0.5) if along.length_squared() > 1e-12 else Vector3.ZERO)
 	_quad(m, a - side, a + side, tip + side, tip - side, ca, cb, 0)
+## a beam from a to b, as bright all along (the line's bright end), wa wide at a and wb at b, turned to face you
+func _beam(m: int, a: Vector3, b: Vector3, wa: float, wb: float, ca: Color, cb: Color) -> void:
+	var along := b - a; var sa := along.cross(_eye - a); var sb := along.cross(_eye - b)
+	sa = (sa.normalized() if sa.length_squared() > 1e-12 else _bx) * (wa * 0.5); sb = (sb.normalized() if sb.length_squared() > 1e-12 else _bx) * (wb * 0.5)
+	_quad(m, a - sa, a + sa, b + sb, b - sb, ca, cb, 0, 0.03, 0.03)   # (just in from the picture's edge, not blurred into its far end)
 ## a round speck at p, w wide, facing you
 func _dot(m: int, p: Vector3, w: float, c: Color) -> void:
 	var hx := _bx * (w * 0.5); var hy := _by * (w * 0.5)
@@ -549,9 +554,70 @@ func _step_bursts(_dt: float, cam: Camera3D) -> void:
 		_strip(1, tail - rd * ln * 0.55, tail, maxf(TONGUE_W * 0.45, _px(tail, 2.0)), Color(1.0, 0.9, 0.6, 0.0), Color(1.0, 0.98, 0.9, 1.0))
 		_dot(0, tail, maxf(0.5, _px(tail, 10.0)), Color(1.0, 0.62, 0.2, 0.85)); _dot(1, tail, maxf(0.24, _px(tail, 5.0)), Color(1.0, 0.95, 0.8, 1.0))
 	_tongues.clear()
+	_cam_xf = cam.global_transform if cam != null else Transform3D.IDENTITY
+	_draw_bolts(_dt)
 	_show_bursts(_burst_mix, 0); _show_bursts(_burst_add, 1)
 	for l in [_puff_l, _spark_l, _star_l, _fire_l]:
 		if l != null: (l as FxLayer).show(_clock)
+
+# ---- stage 5's laser pointer rifle (LaserArt, 1.53.0), as the owner's film. Each shot a bolt of green light from its muzzle
+# to where it struck, there a moment (BOLT_LIFE): its green body laid over what is behind it (green on the toy room's
+# bright walls too), a thick green glow and a white-hot core added onto it, a brighter pulse running out along it
+# (BOLT_RUN), a glow at the muzzle; kept a few pixels wide far off (laser_bolt). Where it strikes, it burns (burn): a white
+# flash in a green one and a green light, the fire laid over the wall, green sparks flung off fast, gold ones and orange
+# embers that glow, fall and go out, an orange glow where it burns, a puff of dark smoke, and on a wall or the floor a
+# scorch ----
+const BOLT_LIFE := 0.2
+const BOLT_W := Vector2(0.06, 0.016)   # the glow's width and its core's (metres; never less than a few pixels)
+const BOLT_RUN := 0.06                 # the pulse's run from the muzzle to where it struck
+var _bolts: Array = []   # the bolts shown: [from, to, how old, whether it keeps to the muzzle]
+var bolts := 0           # (counted, for the checks)
+var burns := 0
+var bolt_eye := Vector3.INF   # where the laser rifle's muzzle is in your eye's own frame, while it is in your hands (main)
+var _cam_xf := Transform3D.IDENTITY
+## a bolt from the muzzle (from) to where it struck (to); follow: yours, its start kept at the rifle's muzzle as the kick
+## lifts your view (else it would be left hanging under it, a hand's breadth from your eye)
+func laser_bolt(from: Vector3, to: Vector3, follow := false) -> void:
+	if from.distance_to(to) < 0.3: return
+	_bolts.push_back([from, to, 0.0, follow]); bolts += 1
+## the bolts this frame (with the rockets' fire, _step_bursts)
+func _draw_bolts(dt: float) -> void:
+	for i in range(_bolts.size() - 1, -1, -1):
+		var q: Array = _bolts[i]; q[2] = float(q[2]) + dt
+		if float(q[2]) >= BOLT_LIFE: _bolts.remove_at(i)
+	for q: Array in _bolts:
+		var a: Vector3 = _cam_xf * bolt_eye if bool(q[3]) and bolt_eye.is_finite() else q[0]
+		var z: Vector3 = q[1]; var age: float = q[2]; var k := 1.0 - age / BOLT_LIFE; var kk := k * k
+		_beam(0, a, z, maxf(BOLT_W.x * 0.55, _px(a, 6.0)) * (0.6 + 0.4 * k), maxf(BOLT_W.x * 0.55, _px(z, 4.0)) * (0.6 + 0.4 * k), Color(0.1, 0.86, 0.3, 0.92 * k), Color(0.1, 0.86, 0.3, 0.75 * k))
+		_beam(1, a, z, maxf(BOLT_W.x, _px(a, 9.0)) * (0.55 + 0.45 * k), maxf(BOLT_W.x, _px(z, 5.0)) * (0.55 + 0.45 * k), Color(0.18, 1.0, 0.32, 0.6 * k), Color(0.18, 1.0, 0.32, 0.45 * k))
+		_beam(1, a, z, maxf(BOLT_W.y * 0.7, _px(a, 1.8)), maxf(BOLT_W.y * 0.7, _px(z, 1.2)), Color(0.8, 1.0, 0.84, kk), Color(0.8, 1.0, 0.84, 0.8 * kk))
+		var u := clampf(age / BOLT_RUN, 0.0, 1.0)
+		if u < 1.0:   # (the pulse: its head out along the bolt, its tail fading behind it)
+			var head := a.lerp(z, u); var tail := a.lerp(z, maxf(0.0, u - 0.3))
+			_strip(1, tail, head, maxf(BOLT_W.x * 2.0, _px(head, 12.0)), Color(0.3, 1.0, 0.45, 0.0), Color(0.75, 1.0, 0.8, 0.9))
+		_dot(1, a, maxf(0.16, _px(a, 22.0)) * (0.4 + 0.6 * k), Color(0.35, 1.0, 0.5, 0.75 * kk * k))
+		_dot(1, z, maxf(0.2, _px(z, 14.0)) * (0.5 + 0.5 * k), Color(0.6, 1.0, 0.7, 0.8 * kk))
+## where a bolt strikes (nrm: the way out of what it struck): it burns; a scorch on a wall or the floor (mark)
+func burn(at: Vector3, nrm: Vector3, mark := true) -> void:
+	burns += 1
+	var n := nrm.normalized() if nrm.length_squared() > 1e-6 else Vector3.UP; var o := at + n * 0.03
+	_bit(o, Color(0.95, 1.0, 0.95, 1.0), 0.08, Vector3.ZERO, 0.1, 0.35)    # the white flash
+	_bit(o, Color(0.3, 1.0, 0.45, 0.9), 0.2, Vector3.ZERO, 0.18, 0.6)      # the green round it
+	_bit(o, Color(0.2, 0.9, 0.35, 0.75), 0.14, Vector3.ZERO, 0.08, 0.3, 0.0, false)   # ...and the fire laid over the wall (seen on a bright one too): green, then orange
+	_bit(o, Color(1.0, 0.5, 0.1, 0.85), 0.4, Vector3(0.0, 0.3, 0.0), 0.06, 0.2, -0.4, false)
+	for i in 16:   # green sparks, flung off fast
+		var d := (n + Vector3(randf_range(-1, 1), randf_range(-0.6, 1), randf_range(-1, 1)) * 0.9).normalized()
+		_glow.emit(o, d * randf_range(3.0, 8.0), randf_range(0.12, 0.32), randf_range(0.035, 0.06), 0.008, Color(0.35, 1.0, 0.45, 1.0), 6.0, 3.0, true)
+	for i in 22:   # gold sparks and orange embers: they glow, fall and go out
+		var d := (n * 0.8 + Vector3(randf_range(-1, 1), randf_range(-0.2, 1.2), randf_range(-1, 1))).normalized()
+		_glow.emit(o, d * randf_range(0.8, 4.2), randf_range(0.5, 1.4), randf_range(0.035, 0.065), 0.012, Color(1.0, randf_range(0.42, 0.78), 0.12, 1.0), 9.0, 1.2, true)
+	for i in 6:    # the glow where it burns: orange, a moment
+		var jit := Vector3(randf_range(-0.05, 0.05), randf_range(-0.05, 0.05), randf_range(-0.05, 0.05))
+		_glow.emit(o + jit, Vector3(0.0, 0.12, 0.0), randf_range(0.5, 1.1), randf_range(0.14, 0.22), 0.04, Color(1.0, 0.48, 0.1, 0.75), 0.0, 1.0, true)
+	for i in 4:    # its smoke
+		_smoke.emit(o, n * 0.3 + Vector3(randf_range(-0.2, 0.2), randf_range(0.4, 0.8), randf_range(-0.2, 0.2)), randf_range(1.0, 1.8), 0.14, randf_range(0.5, 0.85), Color(0.2, 0.2, 0.21, 0.5), -0.3, 1.2, true)
+	var l := OmniLight3D.new(); l.light_color = Color(0.45, 1.0, 0.55); l.light_energy = 3.0; l.omni_range = 5.0; l.position = o + n * 0.25; add_child(l); _lights.push_back([l, 0.25, 3.0, 0.25])
+	if mark: decal(at, n)
 
 ## sparks (FX.sparks): bright specks thrown out, falling and slowing; colour as [r, g, b]
 func sparks(p: Vector3, n: int, col: Array, speed: float) -> void:
@@ -634,7 +700,7 @@ func update(dt: float) -> void:
 		var lt: Array = _lights[i]; lt[1] -= dt; var e0: float = lt[2] if lt.size() > 2 else 6.0; var t0: float = lt[3] if lt.size() > 2 else 0.3
 		(lt[0] as OmniLight3D).light_energy = e0 * maxf(0.0, lt[1] / t0)
 		if lt[1] <= 0.0: lt[0].queue_free(); _lights.remove_at(i)
-	if not _tongues.is_empty() or (_burst_mix != null and (_burst_mix.visible or _burst_add.visible)) or (_star_l != null and (_puff_l.busy(_clock) or _spark_l.busy(_clock) or _star_l.busy(_clock) or _fire_l.busy(_clock))): _step_bursts(dt, cam)
+	if not _tongues.is_empty() or not _bolts.is_empty() or (_burst_mix != null and (_burst_mix.visible or _burst_add.visible)) or (_star_l != null and (_puff_l.busy(_clock) or _spark_l.busy(_clock) or _star_l.busy(_clock) or _fire_l.busy(_clock))): _step_bursts(dt, cam)
 
 func clear() -> void:
 	for d in _debris: (d[0] as Node3D).queue_free()
@@ -642,7 +708,7 @@ func clear() -> void:
 	for t in _tracers: t[0].queue_free()
 	for l in _lights: l[0].queue_free()
 	_lights.clear(); _tracers.clear()
-	_tongues.clear(); _stars.fill(null)
+	_tongues.clear(); _stars.fill(null); _bolts.clear()
 	if warm_rocket != null: warm_rocket.visible = false; _warm_n = 0
 	for l in [_puff_l, _spark_l, _star_l, _fire_l]:
 		if l != null: (l as FxLayer).reset()

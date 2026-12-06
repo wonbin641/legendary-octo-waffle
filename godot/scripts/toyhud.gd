@@ -83,7 +83,7 @@ static func kill_parts(text: String) -> Array:
 	if rest.ends_with(" 처치"): return [by, rest.trim_suffix(" 처치"), false]
 	return []
 
-## the crosshair each toy has: the water gun a ring of drops, the laser a red dot, the bottle rocket a target...
+## the crosshair each toy has: the water gun a ring of drops, the laser a green dot, the bottle rocket a target...
 const CROSS := {"pistol": "sucker", "shotgun": "drops", "rifle": "bars", "smg": "tee", "sniper": "laser", "gl": "sling", "lmg": "ring", "rocket": "target", "flame": "spray"}
 
 ## the seconds the clock has left to show (a team mode's), or -1 for the sweep and a mode with no time limit, which have
@@ -557,8 +557,8 @@ func cross(ci, c: Vector2, gap: float, ink: Color, id: String) -> void:
 		"tee":      # the cap gun: left, right and down
 			for d: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1)]: K.line(ci, c + d * gap, c + d * (gap + 8.0), ink, 2.0, true)
 			K.disc(ci, c, 1.6, ink)
-		"laser":    # the laser pointer: a red dot, glowing
-			K.disc(ci, c, 7.0, Color(1, 0.16, 0.1, 0.22 * ink.a)); K.disc(ci, c, 3.6, Color(1, 0.16, 0.1, ink.a)); K.disc(ci, c, 1.4, Color(1, 0.8, 0.75, ink.a))
+		"laser":    # the laser pointer rifle: its pointer's green dot, glowing (1.53.0; it was red)
+			K.disc(ci, c, 7.0, Color(0.2, 1, 0.36, 0.22 * ink.a)); K.disc(ci, c, 3.6, Color(0.2, 1, 0.36, ink.a)); K.disc(ci, c, 1.4, Color(0.82, 1, 0.85, ink.a))
 		"sling":    # the slingshot: its fork under the middle
 			_arc(ci, c + Vector2(0, gap * 0.5), maxf(gap + 5.0, 11.0), PI * 0.15, PI * 0.85, 8, dark, 4.0); _arc(ci, c + Vector2(0, gap * 0.5), maxf(gap + 5.0, 11.0), PI * 0.15, PI * 0.85, 8, ink, 2.0); K.disc(ci, c, 2.0, ink)
 		"ring":     # the gatling: a ring with its six rods marked

@@ -471,6 +471,7 @@ func _scope_and_cross(ci, s: Vector2, c: Vector2, W: Dictionary, guns: Guns, pl:
 	if guns.scoped():   # through the scope: black all round a circle, a fine cross in the aim's colour
 		var r := minf(s.x, s.y) * 0.42
 		ci.draw_arc(c, r + s.length(), 0, TAU, 96, Color.BLACK, s.length() * 2.0); ci.draw_arc(c, r, 0, TAU, 96, Color.BLACK, 4.0)
+		if m.game.stage == Store.ST_TOY and guns.cur == "sniper": _laser_scope(ci, s, c, r); return   # (stage 5's laser pointer rifle: its own scope, as the film's)
 		ci.draw_line(c - Vector2(r, 0), c + Vector2(r, 0), Color(aim, 0.9), 1.0); ci.draw_line(c - Vector2(0, r), c + Vector2(0, r), Color(aim, 0.9), 1.0); return
 	if guns.none: return
 	# the gap: the spread itself, as it falls on the screen
@@ -486,6 +487,47 @@ func _scope_and_cross(ci, s: Vector2, c: Vector2, W: Dictionary, guns: Guns, pl:
 				for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]: ci.draw_line(c + d * gap, c + d * (gap + 9.0), ink, 2.0)
 				ci.draw_circle(c, 1.5, ink)
 	if guns.ads > 0.6 and not W.get("scope", false): ci.draw_circle(c, 6.0, Color(aim, 0.35)); ci.draw_circle(c, 3.0, aim)   # aiming down the sights: a dot (red, unless another colour is chosen)
+
+## stage 5's laser pointer rifle seen through its scope (1.53.0), as the owner's film shows it: round the eyepiece its black
+## bell (the rubber rings on it, its rim catching the light), the turrets showing over and beside it, the saddle behind,
+## the ring and the receiver below; in the eyepiece the lens darkening to its edge, and the reticle lit green: four thick
+## bars out from a small gap in the middle, ticks across them, thin black lines on out to the edge
+const LS_GREEN := Color(0.36, 1.0, 0.46)
+func _laser_scope(ci, s: Vector2, c: Vector2, r: float) -> void:
+	var body := Color("131417"); var lift := Color("1d1f23"); var rim := Color("3a3d44")
+	# behind the bell: the saddle and its turrets (the elevation over it, the windage on the left, the light's knob on the right), the ring and the receiver below
+	ci.draw_rect(Rect2(c.x - r * 0.42, c.y + r * 1.2, r * 0.84, s.y), Color("0f1012"))
+	ci.draw_rect(Rect2(c.x - r * 1.6, c.y + r * 1.75, r * 3.2, s.y), Color("15161a")); ci.draw_line(Vector2(c.x - r * 1.6, c.y + r * 1.75), Vector2(c.x + r * 1.6, c.y + r * 1.75), Color("2a2c31"), 2.0)
+	for sx: float in [-1.0, 1.0]: ci.draw_rect(Rect2(c.x + (r * 1.18 if sx > 0.0 else -r * 1.36), c.y - r * 0.44, r * 0.18, r * 0.8), Color("101114"))   # (the saddle each side, outside the eyepiece)
+	for q: Array in [[Vector2(0.0, -1.47), Vector2(0.64, 0.42), true], [Vector2(-1.5, -0.04), Vector2(0.34, 0.66), false], [Vector2(1.5, -0.04), Vector2(0.34, 0.66), false]]:
+		var at: Vector2 = c + (q[0] as Vector2) * r; var sz: Vector2 = (q[1] as Vector2) * r; var box := Rect2(at - sz * 0.5, sz)
+		ci.draw_rect(box, body)
+		var n := 9
+		for i in n:   # (its ridges)
+			var t := (i + 0.5) / n
+			if q[2]: ci.draw_line(Vector2(box.position.x + box.size.x * t, box.position.y + 2.0), Vector2(box.position.x + box.size.x * t, box.end.y - 2.0), lift, 2.0)
+			else: ci.draw_line(Vector2(box.position.x + 2.0, box.position.y + box.size.y * t), Vector2(box.end.x - 2.0, box.position.y + box.size.y * t), lift, 2.0)
+		ci.draw_line(box.position, Vector2(box.end.x, box.position.y), rim, 1.5)
+	# the bell round the eyepiece, its rubber rings, its rim
+	ci.draw_arc(c, r * 1.15, 0, TAU, 96, body, r * 0.3)
+	for i in 3: ci.draw_arc(c, r * (1.05 + 0.06 * i), 0, TAU, 96, lift, 1.5)
+	ci.draw_arc(c, r * 1.295, PI * 1.02, PI * 1.62, 32, rim, 2.0); ci.draw_arc(c, r * 1.295, PI * 0.1, PI * 0.38, 16, Color(rim, 0.5), 1.5)
+	ci.draw_arc(c, r * 1.01, 0, TAU, 96, Color("050506"), r * 0.03)
+	# in the eyepiece: the lens's faint glaze, darker toward its edge
+	ci.draw_circle(c, r, Color(0.88, 1.0, 0.9, 0.035))
+	for i in 7: ci.draw_arc(c, r - (i + 0.5) * r * 0.014, 0, TAU, 96, Color(0, 0, 0, 0.42 - i * 0.06), r * 0.014)
+	# the reticle: thin black lines out to the edge, under them the lit bars, their ticks, the gap in the middle
+	var gap := r * 0.035; var lit := r * 0.5; var ink := Color(0.02, 0.02, 0.02, 0.92)
+	for d: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+		var n2 := Vector2(-d.y, d.x)
+		ci.draw_line(c + d * lit, c + d * r, ink, 2.0)
+		ci.draw_line(c + d * gap, c + d * lit, Color(0, 0, 0, 0.55), 6.0)   # (dark under the bars: seen on a bright wall)
+		ci.draw_line(c + d * gap, c + d * lit, Color(LS_GREEN, 0.28), 9.0)
+		ci.draw_line(c + d * gap, c + d * lit, LS_GREEN, 3.0)
+		for i in range(1, 5):
+			var at: Vector2 = c + d * (gap + (lit - gap) * i / 5.0); var h := r * (0.03 if i % 2 == 0 else 0.018)
+			ci.draw_line(at - n2 * h, at + n2 * h, LS_GREEN, 2.0)
+	ci.draw_circle(c, 1.4, Color(0.75, 1.0, 0.8, 0.9))
 
 ## the colour of the aim's own mark once you aim down the sights (Store.settings.adsColor, chosen in 총기 커스텀 for every gun)
 static func ads_ink() -> Color:
