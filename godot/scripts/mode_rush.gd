@@ -1186,7 +1186,7 @@ func aims() -> Array:
 	if _up("them"): out.push_back([Vector2(robots.them.pos.x, robots.them.pos.z), 0.9, Color("ff5260")])
 	return out
 
-func tac(ci, X: Callable, Z: Callable, k: float, u: float) -> void:
+func tac(ci, X: Callable, Z: Callable, k: float, u: float, _paper := false) -> void:
 	for t in ["us", "them"]:
 		var col := Color("5f9cff") if t == "us" else Color("ff5260"); var zc: Vector3 = ZONE[t]; var r: Dictionary = robots[t]; var rp: Vector3 = r.pos; var st := str(r.state)
 		if st == "sleep": ci.draw_arc(Vector2(X.call(zc.x), Z.call(zc.z)), ZONE_R * k, 0, TAU, 32, Color(col, 0.8), 1.6 * u)

@@ -416,7 +416,7 @@ func status() -> String:
 	if phase == "look" or phase == "open": return "움직이지 마세요!"
 	return ""
 
-func tac(ci, X: Callable, Z: Callable, k: float, u: float) -> void:
+func tac(ci, X: Callable, Z: Callable, k: float, u: float, _paper := false) -> void:
 	var H := ToyRoom.HALF
 	ci.draw_rect(Rect2(X.call(-12.0), Z.call(H) - 3.0 * u, 24.0 * k, 6.0 * u), Color("c98b5a") if phase == "calm" else Color("ffd23a"))
 	for b: Vector3 in BINS: ci.draw_rect(Rect2(X.call(b.x - 5.0), Z.call(b.z - 6.0), 10.0 * k, 12.0 * k), Color(0.95, 0.85, 0.3, 0.35), false, 1.6 * u)

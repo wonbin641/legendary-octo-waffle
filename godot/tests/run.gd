@@ -9,12 +9,16 @@ class MapRec:
 	var circles: Array = []
 	var texts: Array = []
 	var lines: Array = []
-	func draw_rect(_r: Rect2, _c: Color, _f := true, _w := -1.0, _aa := false) -> void: pass
+	var rects: Array = []       # [rectangle, colour, filled]
+	var polylines: Array = []   # [points, colour, width]
+	var multis: Array = []      # [points (one line's two ends after another's), colour, width]
+	func draw_rect(r: Rect2, c: Color, f := true, _w := -1.0, _aa := false) -> void: rects.push_back([r, c, f])
 	func draw_circle(p: Vector2, r: float, c: Color, _f := true, _w := -1.0, _aa := false) -> void: circles.push_back([p, r, c])
 	func draw_arc(_c: Vector2, _r: float, _a0: float, _a1: float, _n: int, _col: Color, _w := -1.0, _aa := false) -> void: pass
 	func draw_line(a: Vector2, b: Vector2, c: Color, w := -1.0, _aa := false) -> void: lines.push_back([a, b, c, w])
 	func draw_dashed_line(_a: Vector2, _b: Vector2, _c: Color, _w := -1.0, _d := 2.0, _al := true, _aa := false) -> void: pass
-	func draw_polyline(_p: PackedVector2Array, _c: Color, _w := -1.0, _aa := false) -> void: pass
+	func draw_polyline(p: PackedVector2Array, c: Color, w := -1.0, _aa := false) -> void: polylines.push_back([p, c, w])
+	func draw_multiline(p: PackedVector2Array, c: Color, w := -1.0, _aa := false) -> void: multis.push_back([p, c, w])
 	func draw_polygon(_p: PackedVector2Array, _c: PackedColorArray, _uv := PackedVector2Array(), _t = null) -> void: pass
 	func draw_colored_polygon(_p: PackedVector2Array, _c: Color, _uv := PackedVector2Array(), _t = null) -> void: pass
 	func draw_string(_f: Font, _p: Vector2, t: String, _a := 0, _w := -1.0, _s := 16, _m := Color.WHITE) -> void: texts.push_back(t)
@@ -46,6 +50,7 @@ class DrawRec:
 	func draw_dashed_line(_a: Vector2, _b: Vector2, _c: Color, _w := -1.0, _d := 2.0, _al := true, _aa := false) -> void: lines += 1
 	func draw_polyline(_p: PackedVector2Array, _c: Color, _w := -1.0, _aa := false) -> void: lines += 1
 	func draw_polyline_colors(_p: PackedVector2Array, _c: PackedColorArray, _w := -1.0, _aa := false) -> void: lines += 1
+	func draw_multiline(_p: PackedVector2Array, _c: Color, _w := -1.0, _aa := false) -> void: lines += 1
 	func draw_polygon(_p: PackedVector2Array, _c: PackedColorArray, _uv := PackedVector2Array(), _t = null) -> void: polys += 1
 	func draw_colored_polygon(_p: PackedVector2Array, _c: Color, _uv := PackedVector2Array(), _t = null) -> void: polys += 1
 	func draw_string(f: Font, _p: Vector2, t: String, _a := 0, _w := -1.0, sz := 16, m := Color.WHITE) -> void: texts.push_back([t, f, sz, m]); order += "t"
@@ -2623,6 +2628,30 @@ func _ready() -> void:
 	check("5: the map names the furniture as the owner drew it: 책장 and 옷장 along the top (north), 책상 on the left, 2층침대 on the right, each over its piece; no other stage has them",
 		nm_bad.is_empty() and nm_p.size() == 4 and nm_p["책장"].x < nm_p["옷장"].x and nm_p["책상"].x < nm_p["2층침대"].x and maxf(nm_p["책장"].y, nm_p["옷장"].y) < minf(nm_p["책상"].y, nm_p["2층침대"].y)
 		and not (map_of.call(1) as MapRec).texts.has("책장"), nm_bad)
+	# the toy train's track as maps draw a railway, a ladder (1.50.0, the owner's), the train on it in its colours, in the legend
+	gm.begin(9); w.toy.update(0.016, pl); var lt_rc: MapRec = map_of.call(9); var lt_k := 600.0 / (2.0 * (tm.H + TacMap.PAD)); var lt_o := tm.H + TacMap.PAD
+	var lt_pts := PackedVector2Array()
+	for q: Vector3 in w.toy.train.loop: lt_pts.push_back(Vector2((q.x - tm.CX + lt_o) * lt_k, (q.z - tm.CZ + lt_o) * lt_k))
+	var lt_rails: Array = lt_rc.polylines.filter(func(q): return (q[1] as Color).is_equal_approx(TacMap.RAIL)).map(func(q): return q[0])
+	var lt_ties: Array = lt_rc.multis.filter(func(q): return (q[1] as Color).is_equal_approx(TacMap.SLEEPER))
+	var lt_tp: PackedVector2Array = lt_ties[0][0] if lt_ties.size() == 1 else PackedVector2Array()
+	var lt_bad: Array = _ladder_bad(lt_rails, lt_tp, lt_pts, true, 1.8 * lt_k, 2.4 * lt_k, 3.0 * lt_k)
+	var lt_cars := []
+	for i in 3:
+		var cb: Phys.Box = w.toy.train.cars[i].b; var col := Color(str(TacMap.TRAIN_CARS[i])); var drawn: Array = lt_rc.rects.filter(func(q): return bool(q[2]) and (q[1] as Color).is_equal_approx(col))
+		if cb == null or drawn.size() != 1: lt_cars.push_back([i, "drawn", drawn.size()]); continue
+		var cr: Rect2 = drawn[0][0]; var cm := cr.get_center() / lt_k - Vector2(lt_o, lt_o)   # (back to the room's metres)
+		var same: int = lt_rc.rects.filter(func(q): return (q[0] as Rect2).is_equal_approx(cr)).size()   # (its colour and its edge: not furniture besides)
+		if w.toy.track_d(cm.x, cm.y) > 0.05 or not cr.is_equal_approx(Rect2((cb.minx + lt_o) * lt_k, (cb.minz + lt_o) * lt_k, (cb.maxx - cb.minx) * lt_k, (cb.maxz - cb.minz) * lt_k)) or same != 2: lt_cars.push_back([i, cm, same])
+	var lt_leg: Array = tm.legend(true); tm.setup(1); var lt_leg1: Array = tm.legend(true); tm.setup(9)
+	check("5: the map draws the toy train's track as a railway is drawn on maps, a ladder (1.50.0, the owner's): two rails 1.8 m apart all the way round, a sleeper across them every 2.4 m or so, none in the corners; the train's three cars on it in their own colours (the engine red, the wagons blue and green), not as furniture; the legend has it, no other stage's",
+		lt_rails.size() == 2 and lt_ties.size() == 1 and lt_bad.is_empty() and lt_tp.size() / 2 >= 170 and lt_cars.is_empty()
+		and lt_leg.any(func(it): return str(it[0]) == "rail" and str(it[1]) == "장난감 기차 · 선로") and not lt_leg1.any(func(it): return str(it[0]) == "rail"), [lt_rails.size(), lt_ties.size(), lt_tp.size() / 2, lt_bad.slice(0, 4), lt_cars])
+	var lt_sm := MapRec.new(); tm.draw(lt_sm, Vector2(180, 180)); var lt_ks := 180.0 / (2.0 * (tm.H + TacMap.PAD)); var lt_sp := PackedVector2Array()   # (a short phone's map)
+	for q: Vector3 in w.toy.train.loop: lt_sp.push_back(Vector2((q.x - tm.CX + lt_o) * lt_ks, (q.z - tm.CZ + lt_o) * lt_ks))
+	var lt_st: Array = lt_sm.multis.filter(func(q): return (q[1] as Color).is_equal_approx(TacMap.SLEEPER))
+	var lt_sbad := _ladder_bad(lt_sm.polylines.filter(func(q): return (q[1] as Color).is_equal_approx(TacMap.RAIL)).map(func(q): return q[0]), lt_st[0][0] if lt_st.size() == 1 else PackedVector2Array(), lt_sp, true, 3.2, 4.2, 5.2)
+	check("5: on a phone's small map (180 pixels across) the ladder keeps to a size that still reads as one: the rails 3.2 pixels apart, a sleeper every 4.2 pixels or more, 5.2 long", lt_ks * 1.8 < 3.2 and lt_st.size() == 1 and lt_sbad.is_empty(), lt_sbad.slice(0, 4))
 	gm.begin(1); var m_before: int = (map_of.call(1) as MapRec).dots(); var m_one = en.list.filter(func(e): return e.alive and not e.boss)[0]
 	en.damage(m_one, 5000, m_one.pos, Vector3(0, 0, -1), false)
 	check("an enemy shot dead is gone from the map", (map_of.call(1) as MapRec).dots() == m_before - 1, [m_before, (map_of.call(1) as MapRec).dots()])
@@ -3472,6 +3501,33 @@ func _train_hits(toy: ToyRoom) -> Array:
 			if b != null: hits.push_back([p.snapped(Vector3.ONE * 0.1), [b.minx, b.minz, b.maxx, b.maxz]]); break
 	return hits
 
+## what is wrong with a track drawn on a map as a ladder (two rails, sleepers across them in pairs of ends), against the line
+## along its middle (pts, in pixels): each rail's leg half the gauge off the middle line and parallel to it, one rail either
+## side; every sleeper on the middle line, square to its leg, `tie` long, kept off the corners, and the next one along its leg
+## at least `step` and less than twice that further on (TacMap.ladder)
+func _ladder_bad(rails: Array, ties: PackedVector2Array, pts: PackedVector2Array, closed: bool, gauge: float, step: float, tie: float) -> Array:
+	var bad: Array = []; var n := pts.size(); var h := gauge / 2.0; var legs := n if closed else n - 1
+	if rails.size() != 2 or (rails[0] as PackedVector2Array).size() != n + (1 if closed else 0) or (rails[1] as PackedVector2Array).size() != n + (1 if closed else 0): return ["rails", rails.map(func(r): return r.size())]
+	for i in legs:
+		var a := pts[i]; var b := pts[(i + 1) % n]; var dir := (b - a).normalized(); var nrm := Vector2(-dir.y, dir.x)
+		for r: PackedVector2Array in rails:
+			for q: Vector2 in [r[i], r[i + 1]]:
+				if absf(absf((q - a).dot(nrm)) - h) > 0.01: bad.push_back(["rail off", i, q])
+		if signf((rails[0][i] - a).dot(nrm)) == signf((rails[1][i] - a).dot(nrm)): bad.push_back(["one side", i])
+	if ties.size() % 2 != 0 or ties.is_empty(): return bad + [["ties", ties.size()]]
+	var last_leg := -1; var last_at := 0.0
+	for j in range(0, ties.size(), 2):
+		var t0 := ties[j]; var t1 := ties[j + 1]; var mid := (t0 + t1) / 2.0; var leg := -1
+		for i in legs:
+			if mid.distance_to(Geometry2D.get_closest_point_to_segment(mid, pts[i], pts[(i + 1) % n])) < 0.01: leg = i; break
+		if leg < 0: bad.push_back(["sleeper off the track", mid]); continue
+		var a := pts[leg]; var b := pts[(leg + 1) % n]; var dir := (b - a).normalized(); var at := (mid - a).dot(dir)
+		if absf((t1 - t0).normalized().dot(dir)) > 1e-3 or absf(t0.distance_to(t1) - tie) > 0.01: bad.push_back(["sleeper", leg, t0, t1])
+		if ((closed or leg > 0) and at < h) or ((closed or leg < n - 2) and a.distance_to(b) - at < h): bad.push_back(["sleeper in a corner", leg, at])
+		if leg == last_leg and (at - last_at < step - 0.01 or at - last_at >= 2.0 * step): bad.push_back(["gap", leg, at - last_at])
+		last_leg = leg; last_at = at
+	return bad
+
 func _walk_edges(tm: ToyMatch) -> Array:
 	var u: Enemies.Foe = tm.allies[0]; var bad: Array = []; var seen := {}
 	for a in tm.adj:
@@ -3529,6 +3585,12 @@ func _team_modes(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	var rl: Array = w.toy.train.loop; var rl_hits := _train_hits(w.toy)
 	check("battery rush: the room's train runs the owner's track, but on the north floor it bends south round their fortress and passes before its gate (as along the carpet before ours), meeting nothing all the way round (walls, towers, the stool, the books)",
 		rl.size() == 8 and rl.slice(0, 3) == ToyRoom.TRAIN.slice(0, 3) and rl.slice(3, 7) == ModeRush.TRAIN_BEND and rl[7] == ToyRoom.TRAIN[3] and float(rl[4].z) > ModeRush.GATE_Z.them + 4.0 and rl_hits.is_empty(), [rl, rl_hits.slice(0, 4)])
+	var rl_map := TacMap.new(); rl_map.game = gm; rl_map.cam = cam; rl_map.f_mono = SystemFont.new(); rl_map.f_bold = SystemFont.new(); rl_map.setup(9)
+	var rl_rc := MapRec.new(); rl_map.draw(rl_rc, Vector2(600, 600)); var rl_k := 600.0 / (2.0 * (rl_map.H + TacMap.PAD)); var rl_o := rl_map.H + TacMap.PAD; var rl_pts := PackedVector2Array()
+	for q: Vector3 in rl: rl_pts.push_back(Vector2((q.x + rl_o) * rl_k, (q.z + rl_o) * rl_k))
+	var rl_ties: Array = rl_rc.multis.filter(func(q): return (q[1] as Color).is_equal_approx(TacMap.SLEEPER))
+	var rl_bad := _ladder_bad(rl_rc.polylines.filter(func(q): return (q[1] as Color).is_equal_approx(TacMap.RAIL)).map(func(q): return q[0]), rl_ties[0][0] if rl_ties.size() == 1 else PackedVector2Array(), rl_pts, true, 1.8 * rl_k, 2.4 * rl_k, 3.0 * rl_k)
+	check("battery rush: the map's ladder of rails and sleepers bends with the track round their fortress (1.50.0)", rl_ties.size() == 1 and rl_bad.is_empty(), rl_bad.slice(0, 4))
 	# their round hits ours; ours hits theirs and pays you nothing
 	pl.invuln = 1e9; var e0: Enemies.Foe = en.list[0]; a0 = tm.allies[1]
 	e0.pos = Vector3(-6, 0, 20); a0.pos = Vector3(-6, 0, 28); e0.g.position = e0.pos; a0.g.position = a0.pos; var hp_a := a0.hp
@@ -3680,6 +3742,22 @@ func _team_modes(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	check("train escort: every way can be walked, up the spiral to the desk and down", bad_e.is_empty(), bad_e)
 	check("the track: from the carpet's station through the tunnel under the bed, round the spiral, on along the desk (about 316 m); the spiral takes it 9 m up",
 		absf(E.total - 316.6) < 1.0 and E.at(0.0).distance_to(Vector3(-38, 0, 52)) < 0.01 and absf(E.at(E.total).y - 9.0) < 0.01 and E.at(120.0).x == 28.0 and absf(E.at(120.0).z) < 30.0, [E.total, E.at(120.0)])
+	var em_map := TacMap.new(); em_map.game = gm; em_map.cam = cam; em_map.f_mono = SystemFont.new(); em_map.f_bold = SystemFont.new(); em_map.setup(9)
+	E.cmd(["at", "150"]); var em_rc := MapRec.new(); em_map.draw(em_rc, Vector2(600, 600)); var em_k := 600.0 / (2.0 * (em_map.H + TacMap.PAD)); var em_o := em_map.H + TacMap.PAD
+	var em_pts := PackedVector2Array(); var em_g := ModeEscort.MAP_GAUGE * em_k
+	for q: Vector3 in ModeEscort.TRACK: em_pts.push_back(Vector2((q.x + em_o) * em_k, (q.z + em_o) * em_k))
+	var em_ties: Array = em_rc.multis.filter(func(q): return (q[1] as Color).is_equal_approx(TacMap.SLEEPER))
+	var em_bad := _ladder_bad(em_rc.polylines.filter(func(q): return (q[1] as Color).is_equal_approx(TacMap.RAIL)).map(func(q): return q[0]), em_ties[0][0] if em_ties.size() == 1 else PackedVector2Array(), em_pts, false, em_g, 2.0 * em_k, 3.0 * em_k)
+	var em_wp := E.wagon_pos(); var em_wpx := Vector2((em_wp.x + em_o) * em_k, (em_wp.z + em_o) * em_k)
+	var em_blue: Array = em_rc.polylines.filter(func(q): return (q[1] as Color).is_equal_approx(Color("5f9cff"))).map(func(q): return q[0])
+	var em_blue_ok: bool = em_blue.size() == 2 and em_blue.all(func(r: PackedVector2Array) -> bool: return absf(r[0].distance_to(em_pts[0]) - em_g / 2.0) < 0.01 and absf(r[r.size() - 1].distance_to(em_wpx) - em_g / 2.0) < 0.01)
+	var em_leg: Array = em_map.legend(true); E.cmd(["at", "0"])
+	check("train escort: on the map its own track is a ladder of rails and sleepers too (1.50.0), the rails of the way the train has come blue up to the wagon; the legend says so; there is no room's train",
+		em_ties.size() == 1 and em_bad.is_empty() and em_blue_ok and em_map.toy_track().is_empty() and em_leg.any(func(it): return str(it[0]) == "rail" and str(it[1]).begins_with("선로"))
+		and not em_leg.any(func(it): return str(it[1]) == "장난감 기차 · 선로"), [em_ties.size(), em_bad.slice(0, 4), em_blue.size()])
+	var em_pp := MapRec.new(); E.tac(em_pp, func(x: float) -> float: return x + 72.0, func(z: float) -> float: return z + 72.0, 1.04, 0.63, true)   # (the paper map: a computer's)
+	check("train escort: the little paper map keeps its track a line, grey with the way come blue, as before (too small there for a ladder)",
+		em_pp.multis.is_empty() and em_pp.polylines.size() == 2 and (em_pp.polylines[0][1] as Color).is_equal_approx(Color(0.75, 0.78, 0.84, 0.7)) and (em_pp.polylines[1][1] as Color).is_equal_approx(Color("5f9cff")), em_pp.polylines.size())
 	for u in tm.units("us") + tm.units("them"): u.speed = 0.0; u.pos.x += 200.0 if false else 0.0
 	for u in tm.units("us"): u.pos = Vector3(-60, 0, 60) + Vector3(randf(), 0, randf()); u.g.position = u.pos
 	for u in tm.units("them"):
@@ -5948,6 +6026,16 @@ func _toy_screen(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	check("the little map is the room in crayon on squared paper (the bed blue, the desk brown), made once; the toys are pushpins on it, theirs red and ours blue, with the mode's own marks",
 		img.get_width() == ToyHud.PLAN_PX and bed.b > bed.r + 0.15 and desk.r > desk.b + 0.15 and bare.r > 0.9 and bare.b > 0.85 and bare.r - bare.b < 0.1 and ToyHud.plan_tex() == ToyHud.plan_tex()
 		and reds == en.list.filter(func(e): return e.alive).size() and reds > 0 and blues == gm.tm.allies.size() and blues > 0 and rm.tex_of(ToyHud.plan_tex()) == 1 and rm.arcs >= 2, [bed, desk, bare, reds, blues, rm.arcs])
+	# the train's track on it in pencil: a ladder on a computer's map (1.50.0), a line on a phone's, too small for one
+	Store.settings.toyMode = "sweep"; gm.begin(9); pl.chute = false; H.reset(); T.update(0.016)
+	var pm_S := 150.0; var pm_H := ToyRoom.HALF + 2.0; var pm_tp := PackedVector2Array()
+	for q: Vector3 in w.toy.train.loop: pm_tp.push_back(Vector2(-pm_S / 2.0 + (q.x + pm_H) * pm_S / (2.0 * pm_H), -pm_S / 2.0 + (q.z + pm_H) * pm_S / (2.0 * pm_H)))
+	var pm_g := pm_S * ToyHud.PENCIL_GAUGE; var pm_L := TacMap.ladder(pm_tp, true, pm_g, pm_g * 1.3, pm_g * 1.6)
+	var pm_pc := DrawRec.new(); T.draw_map(pm_pc, pm_S, false); var pm_ph := DrawRec.new(); T.draw_map(pm_ph, 60.0, true)
+	var pm_ties := pm_pc.spr_of("bar", Color(ToyHud.PENCIL, 0.55)); var pm_rails := pm_pc.spr_of("bar", ToyHud.PENCIL); var pm_n: int = w.toy.train.loop.size()
+	check("the little map's train track is pencilled as a child draws a railway, a ladder (1.50.0): on a computer's map its two rails and the sleepers the tactical map's ladder has at that size; a phone's map, too small for one, keeps the line; all of it rectangles off the sheet",
+		pm_ties == (pm_L.ties as PackedVector2Array).size() / 2 and pm_ties > 60 and pm_rails == 2 * pm_n and pm_ph.spr_of("bar", ToyHud.PENCIL) == pm_n and pm_ph.spr_of("bar", Color(ToyHud.PENCIL, 0.55)) == 0
+		and pm_pc.lines == 0 and pm_pc.polys == 0 and pm_pc.circles.is_empty(), [pm_ties, (pm_L.ties as PackedVector2Array).size() / 2, pm_rails, pm_ph.spr_of("bar", ToyHud.PENCIL)])
 	# ---- a phone: nothing of it under a finger's controls, and the paper map is the map button ----
 	var clash: Array = []; var none := [0.0, 0.0, 0.0, 0.0]
 	for sz: Vector2 in [Vector2(914, 411), Vector2(800, 360), Vector2(740, 340), Vector2(1024, 600)]:

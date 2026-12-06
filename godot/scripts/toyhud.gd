@@ -469,6 +469,9 @@ const PLAN := [
 	["block", -22.0, -4.0, -14.0, 4.0, "e63946"], ["block", -14.0, -4.0, -6.0, 4.0, "f4d35e"], ["block", -6.0, -4.0, 2.0, 4.0, "3d7dca"], ["block", 2.0, -4.0, 10.0, 4.0, "5fbf8f"],
 ]
 const PLAN_PX := 200
+## the train's track in pencil on it: the pencil's grey, and the ladder's width a share of the map's (3.9 pixels on a computer's
+## map of 150; a phone's, 46 to 74 across, has no room for one and gets a line)
+const PENCIL := Color(0.35, 0.37, 0.45, 0.75); const PENCIL_GAUGE := 0.026
 static var _plan: ImageTexture
 
 ## the plan's picture, made once: squared paper, each piece of furniture hatched in crayon with its edge pressed harder
@@ -501,10 +504,17 @@ func draw_map(ci, S: float, touch: bool) -> void:
 	var X := func(x: float) -> float: return o.x + (x + H) * k
 	var Z := func(z: float) -> float: return o.y + (z + H) * k
 	var w: World = m.world
-	if w != null and w.toy != null and not (w.toy.train.cars as Array).is_empty():   # the toy train's loop, in pencil
-		var lp: Array = w.toy.train.loop
-		for i in lp.size(): var a: Vector3 = lp[i]; var b: Vector3 = lp[(i + 1) % lp.size()]; K.line(ci, Vector2(X.call(a.x), Z.call(a.z)), Vector2(X.call(b.x), Z.call(b.z)), Color(0.35, 0.37, 0.45, 0.75), maxf(1.0, 1.4 * u))
-	if g.tm != null: g.tm.mode.tac(ci, X, Z, k, u)   # the mode's own marks: bases, the track, batteries
+	if w != null and w.toy != null and not (w.toy.train.cars as Array).is_empty():   # the toy train's loop in pencil: a ladder, as a child draws a railway (1.50.0), on a map big enough for one; a line on a phone's
+		var lp: Array = w.toy.train.loop; var tp := PackedVector2Array(); var gauge := S * PENCIL_GAUGE
+		for q: Vector3 in lp: tp.push_back(Vector2(X.call(q.x), Z.call(q.z)))
+		if gauge >= 2.8:
+			var L := TacMap.ladder(tp, true, gauge, gauge * 1.3, gauge * 1.6); var ties: PackedVector2Array = L.ties
+			for i in range(0, ties.size(), 2): K.line(ci, ties[i], ties[i + 1], Color(PENCIL, 0.55), 0.35)
+			for r: PackedVector2Array in L.rails:
+				for i in r.size() - 1: K.line(ci, r[i], r[i + 1], PENCIL, 0.45)
+		else:
+			for i in tp.size(): K.line(ci, tp[i], tp[(i + 1) % tp.size()], PENCIL, maxf(1.0, 1.4 * u))
+	if g.tm != null: g.tm.mode.tac(ci, X, Z, k, u, true)   # the mode's own marks: bases, the track, batteries
 	var pr := maxf(2.2, 3.0 * u)
 	for e: Enemies.Foe in m.enemies.list:   # theirs: red pins (a soldier keeping still under his camouflage, fainter; a team mode's robot, a bigger pin)
 		if e.alive: K.pin(ci, Vector2(X.call(e.pos.x), Z.call(e.pos.z)), pr * (1.35 if e.type == "rc" and e.k.has("team") else 1.0), K.RED, 0.45 if (e.toy and m.enemies.toys != null and m.enemies.toys.camo(e)) else 1.0)

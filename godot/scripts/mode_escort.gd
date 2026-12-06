@@ -462,15 +462,25 @@ func aims() -> Array:
 		if not t.dead and (t.pos as Vector3).distance_to(m.player.pos) < 45.0: out.push_back([Vector2(t.pos.x, t.pos.z), 0.75, Color("ff9a3a")])
 	return out
 
-func tac(ci, X: Callable, Z: Callable, k: float, u: float) -> void:
+## the track drawn on the tactical map: a ladder of rails and sleepers as built (1.50.0, the owner's; the rails 1.5 m apart,
+## a sleeper every 2 m; on a phone's small map no narrower than reads), the rails of the part the train has come blue. The
+## paper map keeps its line
+const MAP_GAUGE := 1.5
+func tac(ci, X: Callable, Z: Callable, k: float, u: float, paper := false) -> void:
 	var pts := PackedVector2Array()
 	for p: Vector3 in TRACK: pts.push_back(Vector2(X.call(p.x), Z.call(p.z)))
-	ci.draw_polyline(pts, Color(0.75, 0.78, 0.84, 0.7), 3.0 * u)
 	var done_pts := PackedVector2Array()
 	for i in TRACK.size():
 		if float(cum[i]) <= d: done_pts.push_back(pts[i])
 	var wp := wagon_pos(); done_pts.push_back(Vector2(X.call(wp.x), Z.call(wp.z)))
-	if done_pts.size() >= 2: ci.draw_polyline(done_pts, Color("5f9cff"), 3.4 * u)
+	if not paper:
+		var sz := TacMap.ladder_size(k, MAP_GAUGE, 2.0, 3.0)
+		TacMap.draw_ladder(ci, TacMap.ladder(pts, false, sz.x, sz.y, sz.z), TacMap.RAIL, TacMap.SLEEPER, maxf(1.2, 1.7 * u))
+		if done_pts.size() >= 2:
+			for r: PackedVector2Array in TacMap.ladder(done_pts, false, sz.x, sz.y, sz.z).rails: ci.draw_polyline(r, Color("5f9cff"), maxf(1.5, 2.2 * u), true)
+	else:
+		ci.draw_polyline(pts, Color(0.75, 0.78, 0.84, 0.7), 3.0 * u)
+		if done_pts.size() >= 2: ci.draw_polyline(done_pts, Color("5f9cff"), 3.4 * u)
 	for i in CP_AT.size():
 		var p: Vector3 = TRACK[CP_AT[i]]; var q := Vector2(X.call(p.x), Z.call(p.z))
 		ci.draw_circle(q, 6.0 * u, Color("3dff6e") if i < cp else Color(0.1, 0.12, 0.16, 0.9)); ci.draw_arc(q, 6.0 * u, 0, TAU, 20, Color.WHITE, 1.2 * u)
@@ -482,7 +492,7 @@ func tac(ci, X: Callable, Z: Callable, k: float, u: float) -> void:
 	for n: Vector3 in NESTS: ci.draw_arc(Vector2(X.call(n.x), Z.call(n.z)), 5.0 * u, 0, TAU, 16, Color("ff5260"), 1.4 * u)
 
 func legend() -> Array:
-	return [["ally", "5f9cff", "아군 병정 · 아군 태엽 로봇(큰 점) · 기차가 간 길"], ["train", "ffd23a", "화물 열차"], ["soldier", "7fc96b", "플라스틱 군인 (책장·옷장 위 저격수)"], ["figure", "ff7a3a", "액션 피규어"], ["rc", "c77dff", "상대 태엽 로봇"], ["trap", "ff9a3a", "압정 · 쥐덫"], ["enemybase", "ff5260", "종착역"]]
+	return [["ally", "5f9cff", "아군 병정 · 아군 태엽 로봇(큰 점)"], ["rail", "d9dee6", "선로 · 파란 레일은 기차가 지나온 길"], ["train", "ffd23a", "화물 열차"], ["soldier", "7fc96b", "플라스틱 군인 (책장·옷장 위 저격수)"], ["figure", "ff7a3a", "액션 피규어"], ["rc", "c77dff", "상대 태엽 로봇"], ["trap", "ff9a3a", "압정 · 쥐덫"], ["enemybase", "ff5260", "종착역"]]
 
 func brief() -> String:
 	return "선로 위의 화물 열차를 적진 종착역까지 밀어붙여라! · 페이로드 호위\n카펫 서쪽 출발역에서 카펫을 지나, 침대 밑 터널, 북쪽 바닥, 블록 나선 경사로를 돌아 올라 책상 위 종착역까지\n아군이 기차 곁(7 m)에 있고 상대가 없을 때만 갑니다 · 아군이 많을수록 빨라지고, 양쪽이 다 붙어 있으면 멈추고, 아무도 없으면 되밀립니다(체크포인트 뒤로는 안 감)\n화물칸 위 블록 바리케이드는 엄폐물, 가운데 탄약 상자 곁에 서면 탄약이 가득 찹니다\n상대는 선로 앞에 압정(느려짐)과 쥐덫(멈춤)을 깔고, 책장·옷장 꼭대기에서 저격합니다 · 덫은 쏴서 부술 수 있습니다\n작은 태엽 로봇이 편마다 2대: 아군 것은 기차 곁을, 상대 것은 기차 앞을 지키며 기차를 밀고 막는 데 함께 칩니다 · 바닥으로만 다녀서 기차가 블록 나선 경사로를 오르면 그 밑에서 지킵니다 · 블래스터, 등 미사일, 은색 폭탄, 가까운 적은 들이받기\n체크포인트 3곳 · 하나마다 시간 +%d초 · 처음 %d초 · 아군 파란 병정 6·태엽 로봇 2 · 상대 장난감 12·태엽 로봇 2" % [int(CP_TIME), int(START)]

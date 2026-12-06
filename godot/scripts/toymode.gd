@@ -50,8 +50,9 @@ func hud_lines() -> Array: return []
 func status() -> String: return ""
 ## arrows round the crosshair: [Vector2 (x, z), alpha, Color]
 func aims() -> Array: return []
-## the tactical map: its marks (X and Z turn room metres into the map's pixels; k is pixels a metre, u the marker unit)
-func tac(_ci, _X: Callable, _Z: Callable, _k: float, _u: float) -> void: pass
+## the tactical map: its marks (X and Z turn room metres into the map's pixels; k is pixels a metre, u the marker unit);
+## paper: on the HUD's little paper map instead (smaller: a track there is a line, not a ladder)
+func tac(_ci, _X: Callable, _Z: Callable, _k: float, _u: float, _paper := false) -> void: pass
 func legend() -> Array: return []
 func brief() -> String: return ""
 func brief_line() -> String: return ""   # the banner as the fight starts

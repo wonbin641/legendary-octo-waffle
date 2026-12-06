@@ -89,6 +89,9 @@ func title() -> String: return THEME[stage].label
 const SHIP_LZ := {"corr": "에어록 · 시작하는 곳", "bridge": "시작하는 곳 · 운전실 문 앞 복도", "hall": "시작하는 곳 · 메인홀 문 앞 통로"}
 const SHIP_ROOMS := [["복도", 10.0, -65.0, "corr"], ["운전실", 73.5, -51.0, "bridge"], ["통로", 52.0, -92.5, "hall"], ["메인홀", 66.5, -103.6, "hall"]]
 const DOOR_SHUT := Color("ff8a3a"); const DOOR_OPEN := Color(94 / 255.0, 214 / 255.0, 176 / 255.0, 0.55)
+## stage 5's train tracks as maps draw a railway, a ladder (1.50.0, the owner's): steel rails, wooden sleepers across them.
+## The room's toy train on its track in its own colours: the engine red, the wagons blue and green (ToyRoom._train)
+const RAIL := Color("d9dee6"); const SLEEPER := Color("b48a5c"); const TRAIN_CARS := ["e63946", "3d7dca", "5fbf8f"]
 
 static func enemy_color(e: Enemies.Foe) -> Color:
 	var C := _colors()
@@ -159,8 +162,9 @@ func draw(ci, size: Vector2) -> void:
 		_text(ci, f_mono, "%dm" % roundi(Ship.PYR_BOTTOM), X.call(cx), Z.call(cz - w.ship.pyr_bz + 2.0), fs, pc)
 	# what stands in the way. crates, cage walls, the watchtower and doors are drawn live; ceilings and lintels are overhead
 	var toy := stage == Store.ST_TOY; var list: Array = Phys.colliders if live else []
+	var track := toy_track(); var cars: Array = (w.toy.train.cars as Array).map(func(c: Dictionary) -> Variant: return c.b) if not track.is_empty() else []
 	if toy:   # the toy room: the floor and the room's walls left out, the furniture in the order of its height so the tops show
-		list = list.filter(func(b: Phys.Box) -> bool: return b.maxy > 0.05 and b.maxy - b.miny <= 30.0)
+		list = list.filter(func(b: Phys.Box) -> bool: return b.maxy > 0.05 and b.maxy - b.miny <= 30.0 and not cars.has(b))   # (the train's cars: on their track, below)
 		list.sort_custom(func(a: Phys.Box, b: Phys.Box) -> bool: return a.maxy < b.maxy)
 	for b: Phys.Box in list:
 		if b.kind == "wood" and b.ref != null: continue
@@ -179,6 +183,16 @@ func draw(ci, size: Vector2) -> void:
 		for nm: Array in SHIP_ROOMS:
 			var mine: bool = str(nm[3]) == part and (part != "hall" or str(nm[0]) == "메인홀")
 			_text(ci, f_bold, str(nm[0]), X.call(float(nm[1])), Z.call(float(nm[2])), roundi((13.0 if mine else 11.0) * u), SODIUM if mine else Color(143 / 255.0, 163 / 255.0, 192 / 255.0, 0.9), "right" if str(nm[0]) == "통로" else "center", 3.5 * u, Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.9))
+	if not track.is_empty():   # the toy train's track as a ladder (1.50.0), over the furniture it runs under, and the train on it
+		var tp := PackedVector2Array()
+		for q: Vector3 in track: tp.push_back(Vector2(X.call(q.x), Z.call(q.z)))
+		var sz := ladder_size(k, 1.8, 2.4, 3.0)   # (the rails 1.8 m apart, as built)
+		draw_ladder(ci, ladder(tp, true, sz.x, sz.y, sz.z), RAIL, SLEEPER, maxf(1.2, 1.7 * u))
+		for i in cars.size():
+			var cb: Phys.Box = cars[i]
+			if cb == null: continue
+			var cr := Rect2(X.call(cb.minx), Z.call(cb.minz), (cb.maxx - cb.minx) * k, (cb.maxz - cb.minz) * k)
+			ci.draw_rect(cr, Color(str(TRAIN_CARS[i % TRAIN_CARS.size()]))); ci.draw_rect(cr, Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.9), false, maxf(1.0, 1.2 * u))
 	if toy:   # the furniture's names (ToyRoom.NAMES), under everything that moves
 		for nm: Array in ToyRoom.NAMES: _text(ci, f_bold, str(nm[0]), X.call(float(nm[1])), Z.call(float(nm[2])), roundi(19.0 * u), INKC, "center", 4.5 * u, Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.9))
 	if live and stage == 2 and w.village != null:
@@ -285,6 +299,56 @@ static func _text(ci, font: Font, text: String, x: float, y: float, fs: int, col
 	var py := y + (font.get_ascent(fs) - font.get_descent(fs)) / 2.0
 	if outline > 0.0: ci.draw_string_outline(font, Vector2(px, py), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(1, roundi(outline)), ocolor)
 	ci.draw_string(font, Vector2(px, py), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
+
+## a railway the way maps draw one, a ladder: two rails `gauge` pixels apart, and sleepers `tie` long across them about every
+## `step` pixels, spread evenly along each leg and kept off the corners (where the rails turn, mitred). pts: the line along
+## the track's middle, in pixels; closed: a loop. Returns {"rails": [one side, the other] as polylines (a loop's back at
+## their start), "ties": a sleeper's two ends after another's}
+static func ladder(pts: PackedVector2Array, closed: bool, gauge: float, step: float, tie: float) -> Dictionary:
+	var p := PackedVector2Array()   # (a point given twice in a row counts once)
+	for q in pts:
+		if p.is_empty() or p[p.size() - 1].distance_to(q) > 0.01: p.push_back(q)
+	if closed and p.size() > 2 and p[0].distance_to(p[p.size() - 1]) <= 0.01: p.remove_at(p.size() - 1)
+	var n := p.size(); var h := gauge / 2.0; var r0 := PackedVector2Array(); var r1 := PackedVector2Array(); var ties := PackedVector2Array()
+	if n < 2: return {"rails": [r0, r1], "ties": ties}
+	for i in n:
+		var din := (p[i] - p[(i - 1 + n) % n]).normalized() if (closed or i > 0) else Vector2.ZERO
+		var dout := (p[(i + 1) % n] - p[i]).normalized() if (closed or i < n - 1) else Vector2.ZERO
+		if din == Vector2.ZERO: din = dout
+		if dout == Vector2.ZERO: dout = din
+		var m := Vector2(-din.y, din.x) + Vector2(-dout.y, dout.x); var nout := Vector2(-dout.y, dout.x)
+		m = nout if m.length() < 1e-3 else m.normalized() / maxf(m.normalized().dot(nout), 0.3)   # (the mitre: both legs' rails meet on it)
+		r0.push_back(p[i] + m * h); r1.push_back(p[i] - m * h)
+	if closed: r0.push_back(r0[0]); r1.push_back(r1[0])
+	for i in (n if closed else n - 1):
+		var a := p[i]; var b := p[(i + 1) % n]; var L := a.distance_to(b); var dir := (b - a) / L; var across := Vector2(-dir.y, dir.x)
+		var m0 := h + step * 0.5 if (closed or i > 0) else step * 0.5; var m1 := h + step * 0.5 if (closed or i < n - 2) else step * 0.5
+		var span := L - m0 - m1
+		if span < 0.0: continue
+		var cnt := floori(span / step) + 1
+		for j in cnt:
+			var c := a + dir * (m0 + (span * j / (cnt - 1) if cnt > 1 else span / 2.0))
+			ties.push_back(c + across * tie / 2.0); ties.push_back(c - across * tie / 2.0)
+	return {"rails": [r0, r1], "ties": ties}
+
+## a track's ladder in pixels on a map of k pixels a metre: the gauge, the step from sleeper to sleeper and a sleeper's length,
+## from the metres they are built at; never so small it no longer reads as one (a phone's map is 180 pixels or so across)
+static func ladder_size(k: float, gauge: float, step: float, tie: float) -> Vector3:
+	return Vector3(maxf(gauge * k, 3.2), maxf(step * k, 4.2), maxf(tie * k, 5.2))
+
+## a ladder drawn: the sleepers, then the rails over them (three calls to the renderer for the lot; smoothed, so thin lines
+## between the pixels come out alike)
+static func draw_ladder(ci, L: Dictionary, rail: Color, sleeper: Color, width: float) -> void:
+	if (L.ties as PackedVector2Array).size() >= 2: ci.draw_multiline(L.ties, sleeper, width, true)
+	for r: PackedVector2Array in L.rails:
+		if r.size() >= 2: ci.draw_polyline(r, rail, width, true)
+
+## the toy room's own train while it runs (not the escort's: that mode lays a track of its own): the corners of its track,
+## in the order it runs them (the rush's bend in it), or nothing
+func toy_track() -> Array:
+	var w: World = game.world if game != null else null
+	if stage != Store.ST_TOY or w == null or w.toy == null or Store.map_of(game.stage) != stage or (w.toy.train.cars as Array).is_empty(): return []
+	return w.toy.train.loop
 
 static func _dashed_rect(ci, r: Rect2, color: Color, width: float, dash: float) -> void:
 	var a := r.position; var b := a + Vector2(r.size.x, 0); var c := r.end; var d := a + Vector2(0, r.size.y)
@@ -686,11 +750,13 @@ func legend(live: bool) -> Array:
 			if nm in ["우리", "적"] or seen.has(nm): continue
 			seen[nm] = true; out.push_back(["en", str(q.label) if nm != "결계" else "결계 제단", Color(str(q.c)), ""])
 		return out
-	if stage == Store.ST_TOY and game != null and game.tm != null:   # stage 5's team modes: their own marks
-		for it: Array in game.tm.mode.legend(): out.push_back(["en", it[2], Color(str(it[1])), ""])
+	if stage == Store.ST_TOY and game != null and game.tm != null:   # stage 5's team modes: their own marks (a track among them drawn as one)
+		for it: Array in game.tm.mode.legend(): out.push_back(["rail" if str(it[0]) == "rail" else "en", it[2], Color(str(it[1])), ""])
+		if not toy_track().is_empty(): out.push_back(["rail", "장난감 기차 · 선로", RAIL, ""])
 		out.push_back(["cr", "나무 상자", Color("a7804e"), ""])
 		return out
 	for kd: Array in _kinds(): out.push_back(["en", kd[2], Color(str(kd[1])), ""])
+	if not toy_track().is_empty(): out.push_back(["rail", "장난감 기차 · 선로", RAIL, ""])
 	if stage == 7: out.push_back(["tw", "감시탑 · 체력", Color("8a6440"), ""])
 	elif stage != Store.ST_TOY and part != "corr" and part != "bridge": out.push_back(["bo", "보스 · 대마법사" if stage == Store.ST_ELF else "보스", Color("ff2d3d"), ""])
 	if stage == Store.ST_ELF:   # (no crates here: what the place does instead)
@@ -717,4 +783,7 @@ func legend_icon(ci, item: Array) -> void:
 		"cr": ci.draw_rect(Rect2(4, 4, 10, 10), col)
 		"cg": ci.draw_rect(Rect2(4, 4, 11, 11), col, false, 2.0)
 		"dr": ci.draw_line(Vector2(2, 9), Vector2(16, 9), col, 3.5)
+		"rail":   # a piece of track: three sleepers, two rails over them
+			for x in [4.0, 9.0, 14.0]: ci.draw_line(Vector2(x, 3.0), Vector2(x, 15.0), SLEEPER, 2.0)
+			for y in [6.0, 12.0]: ci.draw_line(Vector2(1.0, y), Vector2(17.0, y), col, 2.0)
 		"tw": ci.draw_rect(Rect2(2.5, 2.5, 13, 13), col); ci.draw_rect(Rect2(3.5, 3.5, 11, 11), Color("f2e6c8"), false, 2.0)
