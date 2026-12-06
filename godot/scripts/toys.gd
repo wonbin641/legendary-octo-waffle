@@ -1,12 +1,12 @@
 class_name Toys
 ## Stage 5's guns are toys. The same eight guns underneath, each drawn as something from the toy box, and one more that only
 ## this stage has (the toy flamethrower: a gas can and a lighter on a pistol grip, TorchArt). The jab swings a 30 cm ruler.
-## Four are modelled in full, each from the owner's pictures (the slingshot SlingArt, the bottle-rocket launcher BottleArt,
-## the flamethrower TorchArt, the cap gun CapArt); the others are built of plain parts (parts)
+## Five are modelled in full, each from the owner's pictures (the slingshot SlingArt, the bottle-rocket launcher BottleArt,
+## the flamethrower TorchArt, the cap gun CapArt, the foam-dart blaster NerfArt); the others are built of plain parts (parts)
 
 const NAMES := {"pistol": "다트 권총", "shotgun": "펌프 물총", "rifle": "너프 블래스터", "smg": "연발 딱총", "sniper": "레이저 포인터 라이플", "gl": "탱탱볼 새총",
 	"lmg": "고무줄 개틀링건", "rocket": "병로켓 발사기", "flame": "장난감 화염방사기", "ruler": "30cm 자"}
-const LENGTH := {"pistol": 0.3, "shotgun": 0.56, "rifle": 0.62, "smg": 0.37, "sniper": 0.72, "gl": 0.32, "lmg": 0.74, "rocket": 0.43, "flame": 0.43, "ruler": 0.5}
+const LENGTH := {"pistol": 0.3, "shotgun": 0.56, "rifle": 0.39, "smg": 0.37, "sniper": 0.72, "gl": 0.32, "lmg": 0.74, "rocket": 0.43, "flame": 0.43, "ruler": 0.5}
 const ORDER := ["pistol", "shotgun", "rifle", "smg", "sniper", "gl", "lmg", "rocket", "flame"]
 ## where a toy is held at the hip, if not where the others are: the slingshot a little up and in, so its drawn pouch and
 ## your hand on it are not under the toy's name at the bottom right
@@ -39,10 +39,7 @@ static func parts(id: String) -> Array:
 			["c", 0.03, 0.13, 0.03, 0.25, -0.17, "d7f0ff", "y", -1, 0.1, 0.0, 0.6, "@bottle"], ["c", 0.014, 0.03, 0.03, 0.17, -0.17, "3d7dca", "y", "@bottle"],
 			["c", 0.03, 0.15, 0, -0.055, -0.33, "f77f00", "z", "@pump"], ["c", 0.014, 0.1, 0, 0.0, -0.47, "f77f00", "z"], ["c", 0.009, 0.02, 0, 0.0, -0.53, "f4d35e", "z"],
 			["b", 0.05, 0.13, 0.06, 0, -0.1, -0.03, "2a9d8f"], ["b", 0.05, 0.06, 0.16, 0, -0.01, 0.08, "2a9d8f"], ["b", 0.012, 0.035, 0.012, 0, -0.04, -0.08, "e63946"]]
-		"rifle": return [   # a foam-dart blaster: orange and blue, a yellow slide, a dart in the muzzle
-			["b", 0.07, 0.09, 0.42, 0, 0, -0.21, "f4d35e"], ["b", 0.075, 0.035, 0.3, 0, 0.062, -0.2, "f77f00", "@slide"], ["b", 0.05, 0.13, 0.06, 0, -0.105, -0.03, "3d7dca"],
-			["b", 0.05, 0.12, 0.07, 0, -0.1, -0.22, "bfe6ff", 0.3, 0.0, 0.6, "@mag"], ["b", 0.03, 0.09, 0.012, 0, -0.1, -0.2, "f77f00", "@mag"], ["b", 0.03, 0.09, 0.012, 0, -0.1, -0.24, "f77f00", "@mag"], ["c", 0.024, 0.14, 0, 0.0, -0.49, "f77f00", "z"], ["c", 0.013, 0.07, 0, 0.0, -0.58, "3d8bd4", "z"], ["c", 0.014, 0.016, 0, 0.0, -0.62, "f77f00", "z"],
-			["b", 0.05, 0.07, 0.2, 0, -0.01, 0.1, "3d7dca"], ["b", 0.012, 0.03, 0.012, 0, 0.095, -0.34, "f2f2f2"], ["b", 0.076, 0.02, 0.05, 0, 0.0, -0.3, "f2f2f2"]]
+		"rifle": return _nerf()   # the foam-dart blaster (its model in your hands is NerfArt's; this is its shelf picture)
 		"smg": return _cap()   # the cap gun (its model in your hands is CapArt's; this is its shelf picture)
 		"sniper": return [   # a laser pointer strapped to a wooden ruler with rubber bands, a clothes-peg trigger
 			["b", 0.04, 0.012, 0.66, 0, 0.0, -0.3, "e9c46a"], ["b", 0.04, 0.05, 0.22, 0, -0.03, 0.02, "c98b5a"], ["b", 0.036, 0.12, 0.05, 0, -0.09, -0.02, "c98b5a"],
@@ -216,6 +213,45 @@ static func _cap() -> Array:
 		p.push_back(["c", q.z, 0.003, -0.03, CapArt.yp(q.y), CapArt.zp(q.x), "5c5f64", "x"])
 	return p
 
+## the foam-dart blaster's shelf picture, from the side as the owner's photograph (NerfArt's measures): the white grip and
+## frame (the trigger window open in it) and the orange trigger, the grip's panel, the loop, the release and the lock; the
+## blue body, its darker rail, end cap and foot, the white stripe across it, the orange vent; the dark of the window and the
+## orange tube in it, its teeth, the muzzle cap and its slot; the rod and the charging handle on top; the sling mount; the
+## magazine well, and under it the clear orange magazine with five darts seen in it; the screws
+static func _nerf() -> Array:
+	var blue := "1c62b0"; var dark := "15508f"; var white := "e3e5e9"; var orange := "f76b1c"; var N := NerfArt
+	var box := func(x0: float, y0: float, x1: float, y1: float, col: String) -> Array:   # (a box between two pixels of the photograph)
+		return ["b", 0.03, absf(N.yp(y1) - N.yp(y0)), absf(N.zp(x1) - N.zp(x0)), 0, (N.yp(y0) + N.yp(y1)) / 2.0, (N.zp(x0) + N.zp(x1)) / 2.0, col]
+	var p: Array = []
+	var gs: Array = []   # (the grip below the frame: down its front, up its back)
+	for q: Array in N.GRIP_SEC: gs.push_back([N.zp(float(q[1])), N.yp(float(q[0]))])
+	for i in range(N.GRIP_SEC.size() - 1, -1, -1): var q: Array = N.GRIP_SEC[i]; gs.push_back([N.zp(float(q[2])), N.yp(float(q[0]))])
+	p.append_array(_rows(gs, 12, white)); p.append_array(_rows(N._px(N.GRIP_TOP_PX), 10, white)); p.append_array(_rows(N._px(N.PANEL_PX), 12, orange))
+	p.append_array([box.call(1222, 600, 1500, 636, white), box.call(1222, 617, 1300, 775, white), box.call(1300, 727, 1500, 761, white)])   # (the frame round its window)
+	p.append_array(_rows(N._px(N.TRIGGER_PX), 6, orange)); p.append_array(_rows(N._px(N.RELEASE_PX), 3, orange)); p.push_back(box.call(1407, 761, 1445, 808, orange))
+	var lp := [Vector2(1686, 896), Vector2(1684, 925), Vector2(1668, 955), Vector2(1650, 975), Vector2(1628, 982), Vector2(1600, 983), Vector2(1585, 992)]
+	for i in lp.size() - 1: p.append_array(_stair(N.zp(lp[i].x), N.yp(lp[i].y), N.zp(lp[i + 1].x), N.yp(lp[i + 1].y), 1, orange))
+	p.append_array(_rows(N._px(N.REAR_PX), 12, blue)); p.append_array(_rows(N._px(N.MID_PX), 6, blue)); p.append_array(_rows(N._px(N.LUG_PX), 4, blue))
+	p.append_array(_rows(N._px(N.CLAMP_PX), 2, blue)); p.push_back(box.call(508, 428, 618, 454, blue)); p.append_array(_rows(N._px(N.LOWER_PX), 14, blue))
+	p.append_array(_rows(N._px(N.RAIL_PX), 3, dark)); p.push_back(box.call(1598, 400, 1706, 535, dark)); p.append_array(_rows(N._px(N.STRIP_PX), 2, dark))
+	p.append_array(_rows(N._px(N.WHITE_PX), 12, white)); p.append_array(_rows(N._px(N.VENT_PX), 5, "f47a22"))
+	p.push_back(box.call(412, 492, 692, 572, "1e2652"))   # the window: its dark, the tube in it, its teeth
+	for q: Array in [[0.0055, 440, 692], [0.0080, 557, 603], [0.0066, 666, 682], [0.0094, 405, 434]]:
+		p.push_back(["c", float(q[0]), (float(q[2]) - float(q[1])) * N.S, 0, N.BORE_Y, N.zp((float(q[1]) + float(q[2])) / 2.0), "cf4a0c", "z"])
+	for t: Array in N.TEETH_PX: p.append_array(_rows(N._px(t), 2, blue))
+	p.append_array([["c", 0.0171, (392.0 - 295.0) * N.S, 0, N.BORE_Y, N.zp(343.5), orange, "z"], ["c", 0.0160, (416.0 - 392.0) * N.S, 0, N.BORE_Y, N.zp(404.0), orange, "z"],
+		box.call(297, 532, 367, 545, "b04a12")])   # the muzzle cap, its slot
+	p.append_array(_stair(N.zp(505), N.yp(431), N.zp(668), N.yp(357), 6, orange)); p.append_array([box.call(655, 350, 868, 367, orange), box.call(828, 341, 868, 366, orange)])   # the rod, the handle
+	p.append_array(_rows(N._px(N.MOUNT_PX), 4, orange)); p.push_back(box.call(446, 638, 462, 662, "0f0e13"))
+	p.append_array(_rows(N._px(N.WELL_PX), 5, blue)); p.push_back(box.call(914, 789, 1192, 799, dark))
+	for i in range(3, N.ROWS):   # the magazine: the darts seen in it below the well, its clear orange shell over them
+		var y := N.ROW0 - i * N.PITCH; var zf := N.MAG_Z.x + 0.0025
+		p.append_array([["b", 0.012, N.DART_R * 2.0, N.DART_L - N.TIP_L, 0, y, zf + N.TIP_L + (N.DART_L - N.TIP_L) / 2.0, "2f7fd3"], ["b", 0.012, N.DART_R * 1.8, N.TIP_L, 0, y, zf + N.TIP_L / 2.0, "f86a26"]])
+	p.push_back(["b", 0.02, N.yp(823) - N.MAG_Y.x, N.MAG_Z.y - N.MAG_Z.x, 0, (N.yp(823) + N.MAG_Y.x) / 2.0, (N.MAG_Z.x + N.MAG_Z.y) / 2.0, "f08a4b", 0.3, 0.0, 0.45])
+	p.push_back(["b", 0.021, 0.0055, N.MAG_Z.y - N.MAG_Z.x + 0.0016, 0, N.MAG_Y.x + 0.00275, (N.MAG_Z.x + N.MAG_Z.y) / 2.0, "e07a3a"])
+	for q: Array in N.SCREWS: p.push_back(["c", 0.0026, 0.003, -0.03, N.yp(float(q[1])), N.zp(float(q[0])), "2c2d33", "x"])
+	return p
+
 ## an outline seen from the side (its points [z, y]) as n boxes across it one above another, each as wide as the outline at
 ## its middle (a shelf picture has no slanted parts)
 static func _rows(zy: Array, n: int, col: String) -> Array:
@@ -244,6 +280,7 @@ static func build(id: String) -> Node3D:
 	if id == "rocket": return BottleArt.build()   # (and the bottle-rocket launcher, 1.45.0)
 	if id == "flame": return TorchArt.build()   # (and the toy flamethrower, 1.47.0)
 	if id == "smg": return CapArt.build()   # (and the cap gun, 1.48.0)
+	if id == "rifle": return NerfArt.build()   # (and the foam-dart blaster, 1.52.0)
 	var g := Node3D.new()
 	for p0: Array in parts(id):
 		var p := p0.duplicate(); var tag := ""
@@ -272,7 +309,9 @@ static func build(id: String) -> Node3D:
 
 ## the sounds of a reload, by how far along it is (0..1) (a third field "empty": only when it had none left as the reload began)
 const RELOAD_SND := {
-	"rifle": [[0.02, "toy_mag_out"], [0.52, "toy_mag_in"], [0.78, "toy_slide"]],
+	# the foam-dart blaster (NerfArt's moments: R_DROP, R_HOME, R_BACK, R_SNAP): the release pressed and the empty magazine
+	# out, the next one pushed home, the charging handle drawn back, let go to snap forward
+	"rifle": [[NerfArt.R_DROP, "toy_dmag_out"], [NerfArt.R_IN.x, "toy_dmag_in"], [NerfArt.R_BACK, "toy_prime_back"], [NerfArt.R_SNAP, "toy_prime_home"]],   # (the next magazine's sound from the moment it is at the well: its knock, and its catch as it goes home)
 	"shotgun": [[0.02, "toy_cork"], [0.16, "toy_glug"], [0.6, "toy_click"], [0.7, "toy_pump"], [0.8, "toy_pump"], [0.9, "toy_pump"]],
 	"sniper": [[0.04, "toy_stretch"], [0.72, "toy_tack"]],
 	# the cap gun (CapArt's moments: R_OPEN, R_OFF, R_ON, R_SHUT): the latch pushed and the cylinder swung out, the burnt ring
@@ -294,7 +333,7 @@ static func _part(g: Node3D, name: String) -> Node3D:
 	return g.get_node_or_null(name)
 
 ## how the toy looks right now: f is how far a reload has got (-1: not reloading), mag the rounds in it of max, since the seconds since the last shot.
-## The toys modelled in full say what they show (SlingArt.pose, BottleArt.pose, TorchArt.pose, CapArt.pose); the others nothing
+## The toys modelled in full say what they show (SlingArt.pose, BottleArt.pose, TorchArt.pose, CapArt.pose, NerfArt.pose); the others nothing
 static func pose(g: Node3D, id: String, f: float, mag: float, max_mag: float, since: float) -> Dictionary:
 	var sm := func(a: float, b: float) -> float: return clampf((f - a) / (b - a), 0.0, 1.0)   # 0 before a, 1 after b
 	match id:
@@ -302,14 +341,7 @@ static func pose(g: Node3D, id: String, f: float, mag: float, max_mag: float, si
 		"rocket": return BottleArt.pose(g, f, mag, max_mag, since)   # the bottle launcher: the hammer, the flint wheel, the fuse, the rocket, your left hand
 		"flame": return TorchArt.pose(g, f, mag, max_mag, since)   # the toy flamethrower: the lighter, the straps, the can, the trigger, the fire, your left hand
 		"smg": return CapArt.pose(g, f, mag, max_mag, since)   # the cap gun: the hammer, the cylinder and its crane, the rings of caps, the fire, your hands
-		"rifle":   # the empty magazine is knocked out sideways, a full one pushed up from below, then the slide is racked
-			var mag_n := _part(g, "mag"); var slide := _part(g, "slide")
-			if f < 0.0: mag_n.position = Vector3.ZERO; mag_n.rotation = Vector3.ZERO; mag_n.visible = true; slide.position.z = 0.05 * maxf(0.0, 1.0 - since / 0.08)
-			else:
-				var out: float = sm.call(0.02, 0.2); var up: float = sm.call(0.45, 0.6); mag_n.visible = out < 1.0 or f >= 0.45
-				if f < 0.45: mag_n.position = Vector3(0.14 * out, -0.3 * out * out, 0); mag_n.rotation.z = -1.1 * out
-				else: mag_n.position = Vector3(0, -0.22 * (1.0 - up), 0); mag_n.rotation = Vector3.ZERO
-				var k: float = sm.call(0.76, 0.86) - sm.call(0.86, 0.94); slide.position.z = 0.075 * k
+		"rifle": return NerfArt.pose(g, f, mag, max_mag, since)   # the foam-dart blaster: the trigger, the darts in the magazine, the magazines, the charging handle, your hands
 		"shotgun":   # the stopper comes off, a bottle tips water in (the level in the tank really rises), three strokes of the pump
 			var cap := _part(g, "cap"); var water := _part(g, "water"); var bottle := _part(g, "bottle"); var pump := _part(g, "pump"); var level := mag / max_mag
 			if f < 0.0: cap.position = Vector3.ZERO; cap.rotation = Vector3.ZERO; bottle.visible = false; pump.position.z = 0.05 * maxf(0.0, sin(clampf((since - 0.25) / 0.3, 0.0, 1.0) * PI))

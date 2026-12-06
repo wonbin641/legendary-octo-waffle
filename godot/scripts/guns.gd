@@ -44,6 +44,7 @@ var _auto_reload_t := -1.0
 var fuse_t := 0.0   # stage 5's bottle launcher: its fuse burning after the trigger, its rocket off when it is out (BottleArt.LAUNCH)
 var _auto_reload_for = null
 var toy := false           # stage 5: the guns are toys (their own sounds and effects)
+var darts := Darts.new()   # stage 5's blaster: its darts in the air and lying about (Darts)
 var since_shot := 9.0
 var shot_by := ""   # the gun whose shot since_shot counts from (a toy shows its own cycle after its own shot only)
 var _reload_f := 0.0
@@ -72,7 +73,7 @@ func reset(layout: Array) -> void:
 	since_shot = 9.0; _reload_f = 0.0; shots = 0; hits = 0   # the result sheet's accuracy is this stage's alone, as the browser game's
 	cooldown = 0.0; reload_t = 0.0; switch_t = 0.0; pending = null; ads = 0.0; ads_held = false; bloom = 0.0; kick_z = 0.0; kick_rot = 0.0; flash_t = 0.0
 	trigger = false; trigger_edge = false; melee_on = false; melee_t = 0.0; melee_cd = 0.0; _melee_target = null; _pump_t = -1.0; _auto_reload_t = -1.0; shot_by = ""; fuse_t = 0.0
-	_cs_phase = ""; _cs = null
+	_cs_phase = ""; _cs = null; darts.clear()
 	loadout = layout.duplicate(); slots = loadout.filter(func(x): return x != null); none = slots.is_empty(); lock_to = ""
 	cur = slots[0] if not none else "pistol"; _heat_cur = cur
 
@@ -272,6 +273,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 		var ad = enemies.assist(o, f, 0.03 if ads > 0.5 else 0.045, W.range)
 		if ad != null: f = ad
 	var hit_any := false; var killed := false; var head := false
+	var dart: bool = toy and cur == "rifle" and fx != null   # (stage 5's blaster: a dart takes its shot there, Darts)
 	if W.get("grenade", false):
 		var a := randf() * TAU; var rr := sqrt(randf()) * spr
 		proj.grenade(muz, (f + right * cos(a) * rr + up * (sin(a) * rr + 0.05)).normalized(), W)
@@ -299,6 +301,10 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 				if W.has("falloff"): dmg *= lerpf(1.0, 0.35, clampf((eh.t - W.falloff[0]) / (W.falloff[1] - W.falloff[0]), 0.0, 1.0))
 				var amp := world.altar.amp_ray(o, d, eh.t) if world.altar != null else 1.0   # (6-B: through a hellfire ring: a fifth harder, and it burns)
 				dmg *= amp
+				if dart and not eh.get("bomb", false):   # (the dart follows it to where its mark has gone; what the shot does there waits for it: _dart_on)
+					var de: Enemies.Foe = eh.enemy; var off: Vector3 = at - de.pos; var dd := d; var dm := dmg; var wk: bool = eh.weak
+					darts.launch(muz, at, d, func(): return de.pos + off if de.alive else null, -d, func(p: Vector3) -> int: return _dart_on(de, dm, p, dd, wk))
+					continue
 				if eh.get("bomb", false) and eh.enemy.alive: enemies.blow_vest(eh.enemy, d); killed = true
 				else:
 					enemies.cause = cur if toy else ""; enemies.yours = true   # (stage 5: what the toy in hand leaves on what it hits)
@@ -313,6 +319,10 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 				var at := o + d * s_t
 				if k == 0 and world.wood != null: world.wood.shot_by(o, d, s_t)   # (stage 6-1: a shot that misses sets the lanterns by its way swinging)
 				if k == 0 and world.altar != null: world.altar.shot_by(o, d, s_t)   # (6-B: a brazier knocked over, a cap burst, a cactus shattered)
+				if dart:   # (the dart to what the shot meets: a crate, the rush's robots and forts struck as it gets there, _dart_at)
+					var sb: Phys.Box = s_box if s_hit else null; var sh := s_hit
+					darts.launch(muz, at, d, Callable(), s_n if s_hit else -d, func(p: Vector3) -> int: return _dart_at(sb, sh, p))
+					continue
 				if s_hit and s_box != null and s_box.kind == "wood" and s_box.ref != null: world.damage_crate(s_box.ref, W.dmg, at)
 				if s_hit and s_box != null and s_box.ref is Dictionary and (s_box.ref as Dictionary).has("struck") and (s_box.ref.struck as Callable).call(W.dmg, at, "you", false): hit_any = true   # (the rush's robots, fortresses)
 				if s_hit and k < 4 and s_box != null and s_box.kind == "metal" and randf() < 0.5: Snd.play("metal", 1.0, at)
@@ -350,7 +360,6 @@ func _launch() -> void:
 func _toy_hit(muz: Vector3, at: Vector3, k: int, played: bool) -> bool:
 	if fx:
 		match cur:
-			"rifle": fx.streak(muz, at, Color(1.0, 0.55, 0.1, 0.9), 0.03, 0.09); fx.tap(at, Color(1.0, 0.6, 0.2, 0.7))
 			"shotgun":
 				fx.streak(muz, at, Color(0.5, 0.75, 1.0, 0.55), 0.035, 0.12)
 				if k < 4: fx.splash(at)
@@ -360,6 +369,26 @@ func _toy_hit(muz: Vector3, at: Vector3, k: int, played: bool) -> bool:
 			"pistol": fx.streak(muz, at, Color(1.0, 0.4, 0.3, 0.9), 0.025, 0.1); fx.tap(at, Color(1, 0.4, 0.3, 0.7))
 	if not played and ResourceLoader.exists("res://sounds/toy_hit_%s.wav" % cur): Snd.play("toy_hit_" + cur, 1.0, at)
 	return true
+
+## stage 5's blaster: its dart gets to the enemy it was sent at (p: where its mark is now): the shot's damage, its mark and
+## its sound, if the enemy is still there to take it (else the dart flies on past); what it struck (Darts)
+func _dart_on(e: Enemies.Foe, dmg: float, p: Vector3, d: Vector3, weak: bool) -> int:
+	if not e.alive or not enemies.list.has(e): return 0
+	enemies.cause = "rifle"; enemies.yours = true
+	var killed := enemies.damage(e, dmg, p, d, weak)
+	enemies.cause = ""; enemies.yours = false
+	hits += 1; _say(hitmark, [killed, weak])
+	Snd.play("toy_hit_rifle", 1.0, p)
+	return Darts.ON
+## ...its dart gets to what else the shot met (struck: something, not the open air): a crate takes the damage, the rush's
+## robots and forts theirs; the soft knock of foam on it
+func _dart_at(box: Phys.Box, struck: bool, p: Vector3) -> int:
+	if not struck: return 0
+	var dmg: float = Custom.weapon("rifle").dmg
+	if box != null and box.kind == "wood" and box.ref != null: world.damage_crate(box.ref, dmg, p)
+	if box != null and box.ref is Dictionary and (box.ref as Dictionary).has("struck") and (box.ref.struck as Callable).call(dmg, p, "you", false): hits += 1; _say(hitmark, [false, false])
+	Snd.play("toy_hit_rifle", 1.0, p)
+	return Darts.HARD
 
 func start_reload() -> void:
 	var W := w(); var s := st()
@@ -400,6 +429,9 @@ func cycle(step: int) -> void:
 
 func update(dt: float) -> void:
 	time += dt; since_shot += dt
+	if darts.root == null and fx != null: darts.root = fx
+	if cam != null: darts.eye = cam.global_position
+	darts.update(dt)
 	var W := w()
 	_auto_crate(); _melee_update(dt); _heat_update(dt)
 	cooldown = maxf(0.0, cooldown - dt)

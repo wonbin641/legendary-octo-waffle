@@ -2603,6 +2603,111 @@ func _ready() -> void:
 	var cp_eye := Vector3(0.1, 1.6, 0.3); var cp_gx := Transform3D(Basis.from_euler(Vector3(0.05, 0.2, 0.0)), Vector3(0.2, 1.4, -0.1))
 	check("its shot goes off on the line from your eye through its muzzle, %.1f m out" % CapArt.SHOT_OUT, absf(CapArt.shot_from(cp_eye, cp_gx).distance_to(cp_eye) - CapArt.SHOT_OUT) < 1e-4
 		and (CapArt.shot_from(cp_eye, cp_gx) - cp_eye).normalized().dot((cp_gx * CapArt.EXIT - cp_eye).normalized()) > 0.99999)
+	# ---- the foam-dart blaster (1.52.0): the owner's photographs' blaster (blue with a white stripe and orange parts, a clear magazine of blue foam darts), its shot as the owner's film (a dart out of the muzzle, in a shallow arc, that strikes, bounces off and lies where it falls), its reload (the release, the empty magazine dropped, the next pushed home from below, the charging handle drawn and let go) ----
+	var nf_m := Toys.build("rifle"); var nf_miss := []
+	for nf_nm in ["body", "slide", "trigger", "release", "mag", "mag/shell", "mag/load", "spent", "spent/shell", "spent/load", "rhand", "rindex", "lhand/guard", "lhand/hold", "lhand/pinch"]:
+		if nf_m.get_node_or_null(nf_nm) == null: nf_miss.push_back(nf_nm)
+	var nf_v := func(nf_n: String) -> bool: return (nf_m.get_node(nf_n) as Node3D).visible
+	var nf_r0: Dictionary = NerfArt.pose(nf_m, -1.0, 30.0, 30.0, 9.0)
+	check("the foam-dart blaster is the owner's photographs' toy: its body (the white stripe, the muzzle cap, the barrel's tube in its window, the vent, the rail, the magazine well, the white frame and the grip), the orange charging handle, the trigger, the release lever, a clear magazine of darts in its well (an empty one for the reload), your right hand on the grip with its first finger apart, your left under the body; as it comes the magazine in with all eight rows of darts showing, no empty one about, the handle forward, the trigger forward; named 너프 블래스터, its reload the rifle's 2 s",
+		nf_miss.is_empty() and nf_v.call("mag") and not nf_v.call("spent") and int(nf_r0.shown) == NerfArt.ROWS and is_zero_approx(float(nf_r0.slide)) and is_zero_approx(float(nf_r0.trigger)) and nf_r0.hand == "guard"
+		and nf_v.call("lhand/guard") and not nf_v.call("lhand/hold") and not nf_v.call("lhand/pinch") and Toys.NAMES.rifle == "너프 블래스터" and is_equal_approx(NerfArt.RELOAD, float(Weapons.LIST.rifle.reload)), [nf_miss, nf_r0])
+	var nf_pic: Dictionary = ToyKit.gun_shape("rifle"); var nf_cols := {}
+	for nf_q: Array in nf_pic.parts: var nf_h: String = (nf_q[nf_q.size() - 1] as Color).to_html(false); nf_cols[nf_h] = int(nf_cols.get(nf_h, 0)) + 1
+	check("its shelf picture is the toy too, from the side: the blue body and the darker rail, the white stripe and frame, the orange vent and muzzle cap, the barrel's tube in its dark window, the clear magazine with blue darts and their orange tips in it, the screws; wider than it is tall",
+		nf_cols.has("1c62b0") and nf_cols.has("15508f") and nf_cols.has("e3e5e9") and nf_cols.has("f47a22") and nf_cols.has("1e2652") and nf_cols.has("cf4a0c") and int(nf_cols.get("2f7fd3", 0)) >= 5 and int(nf_cols.get("f86a26", 0)) >= 5
+		and nf_cols.has("2c2d33") and (nf_pic.box as Rect2).size.x > (nf_pic.box as Rect2).size.y, nf_cols)
+	# its shot: the trigger back with your finger while it fires, the darts going down in the magazine as it empties
+	var nf_s0: Dictionary = NerfArt.pose(nf_m, -1.0, 29.0, 30.0, 0.02); var nf_ix0: Transform3D = (nf_m.get_node("rindex") as Node3D).transform
+	var nf_s1: Dictionary = NerfArt.pose(nf_m, -1.0, 29.0, 30.0, 0.5); var nf_ix1: Transform3D = (nf_m.get_node("rindex") as Node3D).transform
+	var nf_rows := []
+	for nf_q in [30.0, 26.0, 15.0, 4.0, 1.0, 0.0]: nf_rows.push_back([int(NerfArt.pose(nf_m, -1.0, nf_q, 30.0, 9.0).shown), int((nf_m.get_node("mag/load") as Node).get_meta("n"))])
+	check("its shot: the trigger pulled back with your first finger on it while it fires (a dart each 0.11 s, as the film's bursts), forward again once it stops; the magazine's darts go down as it empties (8 rows of 30: 30, 26, 15, 4, 1 and none left show 8, 7, 4, 2, 1, 0)",
+		is_equal_approx(float(nf_s0.trigger), NerfArt.TRIGGER_PULL) and is_zero_approx(float(nf_s1.trigger)) and not nf_ix0.is_equal_approx(nf_ix1) and is_equal_approx(float(Weapons.LIST.rifle.rate), 0.11)
+		and nf_rows == [[8, 8], [7, 7], [4, 4], [2, 2], [1, 1], [0, 0]], [nf_s0, nf_s1, nf_rows])
+	# its reload, as the film's: your first finger presses the release, the empty magazine drops out (falling as you see it, flung to the left by the blaster rolling over in your hand as it lets go); your left hand lets go, brings the next up from below and pushes it home; goes up to the knob, draws the handle back, lets it snap home; back under the body
+	var nf_rl := {"press": 0.0, "mag_wrong": [], "spent_wrong": [], "hand_wrong": [], "with_mag": 0.0, "on_knob": 0.0, "fall": 0.0, "drift": 0.0, "left": 0.0, "away": 0.0, "low": INF, "slide_wrong": [], "end": {}}
+	var nf_c0 := Vector3.INF; var nf_fl := NerfArt.fling()
+	for i in 201:
+		var nff := i / 200.0; var nfr: Dictionary = NerfArt.pose(nf_m, nff, 0.0, 30.0, 9.0 + nff * NerfArt.RELOAD)
+		nf_rl.press = maxf(nf_rl.press, float(nfr.release))
+		if bool(nfr.mag) != (nff < NerfArt.R_DROP or nff >= NerfArt.R_RISE.x): (nf_rl.mag_wrong as Array).push_back(nff)
+		if bool(nfr.spent) != (nff >= NerfArt.R_DROP and nff < 0.36): (nf_rl.spent_wrong as Array).push_back(nff)
+		var nf_want := "hold" if nff >= NerfArt.R_LET.y and nff < NerfArt.R_OFF.y else ("pinch" if nff >= NerfArt.R_OFF.y and nff < NerfArt.R_AWAY.y else "guard")
+		if nfr.hand != nf_want or not nf_v.call("lhand/" + nf_want): (nf_rl.hand_wrong as Array).push_back(nff)
+		var nf_H: Transform3D = (nf_m.get_node("lhand") as Node3D).transform
+		if nff >= NerfArt.R_RISE.x and nff < NerfArt.R_HOME: nf_rl.with_mag = maxf(nf_rl.with_mag, nf_H.origin.distance_to((nf_m.get_node("mag") as Node3D).transform.origin))
+		if nff >= NerfArt.R_UP.y and nff < NerfArt.R_LETGO.x: nf_rl.on_knob = maxf(nf_rl.on_knob, absf(nf_H.origin.z - NerfArt.KNOB.z - float(nfr.slide)))
+		if nff >= NerfArt.R_RISE.x and is_inf(float(nf_rl.low)): nf_rl.low = (nf_m.get_node("mag") as Node3D).transform.origin.y   # (its first frame up: R_RISE is a Vector2's, held in single precision)
+		if nfr.spent:   # (where its middle is as you see it: the blaster's turn in your hand put back on)
+			var nf_tn := NerfArt.tip(nff); var nf_c: Vector3 = Basis.from_euler(Vector3(nf_tn.x, 0.0, nf_tn.y)) * ((nf_m.get_node("spent") as Node3D).transform * NerfArt.MAG_C) + Vector3(nf_tn.w, nf_tn.z, 0.0)
+			if nf_c0 == Vector3.INF: nf_c0 = nf_c
+			var nf_tf := (nff - NerfArt.R_DROP) * NerfArt.RELOAD   # (its sideways way as you see it: the blaster's own as it let go, kept)
+			nf_rl.fall = minf(nf_rl.fall, nf_c.y - nf_c0.y); nf_rl.drift = maxf(nf_rl.drift, absf(nf_c.x - nf_c0.x - nf_fl.x * nf_tf)); nf_rl.left = minf(nf_rl.left, nf_c.x - nf_c0.x); nf_rl.away = minf(nf_rl.away, nf_c.z - nf_c0.z)
+		var nf_sz := float(nfr.slide); var nf_sw := 0.0 if nff < NerfArt.R_PULL.x or nff >= NerfArt.R_LETGO.y else (NerfArt.TRAVEL if nff >= NerfArt.R_PULL.y and nff < NerfArt.R_LETGO.x else -1.0)
+		if nf_sw >= 0.0 and absf(nf_sz - nf_sw) > 1e-6: (nf_rl.slide_wrong as Array).push_back(nff)
+		if i == 200: nf_rl.end = nfr
+	var nf_e: Dictionary = nf_rl.end
+	check("its reload as the film shows it: your first finger presses the release; the empty magazine drops out at once and falls as you see it, keeping the way the blaster flung it as it let go (rolling over and to the left in your hand: to the left, 10 cm and more, out from behind your fist, at the blaster's own speed then; a little away from you), gone after 0.6 s; your left hand lets go, comes up from below with the next magazine (out of sight below at first) and pushes it home with it; goes up to the knob on top and draws the handle back 52 mm with it, lets it snap home; back under the body; at the end the magazine in, the handle forward, the release up, the blaster as it was",
+		nf_rl.press > 0.99 and (nf_rl.mag_wrong as Array).is_empty() and (nf_rl.spent_wrong as Array).is_empty() and (nf_rl.hand_wrong as Array).is_empty() and nf_rl.with_mag < 1e-6 and nf_rl.on_knob < 1e-6
+		and nf_rl.fall < -0.5 and nf_rl.drift < 1e-4 and nf_fl.x < -0.1 and nf_rl.left < -0.1 and nf_rl.away < -0.005 and nf_rl.low < -0.15 and (nf_rl.slide_wrong as Array).is_empty()
+		and nf_e.mag and not nf_e.spent and nf_e.hand == "guard" and is_zero_approx(float(nf_e.slide)) and is_zero_approx(float(nf_e.release)) and (nf_m.get_node("mag") as Node3D).transform.is_equal_approx(Transform3D.IDENTITY)
+		and (nf_m.get_node("lhand") as Node3D).transform.is_equal_approx(Transform3D.IDENTITY) and NerfArt.tip(1.0).is_zero_approx() and NerfArt.tip(0.3).y < -0.25 and NerfArt.tip(-1.0).is_zero_approx(), nf_rl)
+	var nf_snd: Array = Toys.RELOAD_SND.rifle; var nf_names: Array = nf_snd.map(func(nf_q8): return nf_q8[1]); var nf_files := true
+	for nf_n8 in nf_names + ["toy_shot_rifle", "toy_hit_rifle", "toy_dart_drop"]: nf_files = nf_files and ResourceLoader.exists("res://sounds/%s.wav" % nf_n8)
+	check("its reload heard as it is seen (as the film's): the magazine out as the release is pressed, the next one's knock at the well and its catch as it goes home, the handle drawn back, its snap home as it is let go; each sound (and its shot, a dart's strike and its fall) made from its recipe",
+		nf_names == ["toy_dmag_out", "toy_dmag_in", "toy_prime_back", "toy_prime_home"] and nf_files and is_equal_approx(float(nf_snd[0][0]), NerfArt.R_DROP) and is_equal_approx(float(nf_snd[1][0]), NerfArt.R_IN.x)
+		and is_equal_approx(float(nf_snd[2][0]), NerfArt.R_PULL.x) and is_equal_approx(float(nf_snd[3][0]), NerfArt.R_SNAP) and NerfArt.R_SNAP >= NerfArt.R_LETGO.x and NerfArt.R_SNAP <= NerfArt.R_LETGO.y
+		and is_equal_approx(NerfArt.R_DROP, NerfArt.R_PRESS.y), nf_names)
+	nf_m.free()
+	var nf_eye := Vector3(0.1, 1.6, 0.3); var nf_gx := Transform3D(Basis.from_euler(Vector3(0.05, 0.2, 0.0)), Vector3(0.2, 1.4, -0.1))
+	check("its dart sets off on the line from your eye through its muzzle, %.1f m out" % NerfArt.SHOT_OUT, absf(NerfArt.shot_from(nf_eye, nf_gx).distance_to(nf_eye) - NerfArt.SHOT_OUT) < 1e-4
+		and (NerfArt.shot_from(nf_eye, nf_gx) - nf_eye).normalized().dot((nf_gx * NerfArt.EXIT - nf_eye).normalized()) > 0.99999)
+	# the darts on their own: one sent off flies in an arc and gets there in its time (not before); what it struck is told as it gets there; off a wall it falls and lies on the floor; the room keeps no more than 48
+	var dq := Darts.new(); var dq_root := Node3D.new(); add_child(dq_root); dq.root = dq_root; dq.eye = Vector3(0.0, 1.6, 50.5)
+	var dq_from := Vector3(0.0, 1.5, 50.0); var dq_to := Vector3(0.0, 1.0, 44.0); var dq_calls := []; var dq_T: float = clampf(dq_from.distance_to(dq_to) / Darts.SPEED, 0.02, Darts.MAX_T)
+	dq.launch(dq_from, dq_to, (dq_to - dq_from).normalized(), Callable(), Vector3(0.0, 0.0, 1.0), func(p: Vector3) -> int: dq_calls.push_back(p); return Darts.HARD)
+	var dq_mid := Vector3.ZERO; var dq_mt := 0.0; var dq_tt := 0.0; var dq_early := false; var dq_streak := false; var dq_big := 0.0
+	while dq_tt < dq_T - 0.02:
+		dq.update(1.0 / 120.0); dq_tt += 1.0 / 120.0
+		if not dq_calls.is_empty(): dq_early = true
+		if absf(dq_tt - dq_T * 0.5) < 0.5 / 120.0: dq_mid = dq.flying[0].p; dq_mt = dq_tt; dq_streak = (dq._trail.mesh as ArrayMesh).get_surface_count() == 1; dq_big = dq.flying[0].s
+	for i in 12: dq.update(1.0 / 120.0)
+	var dq_lift: float = dq_mid.y - dq_from.lerp(dq_to, dq_mt / dq_T).y
+	check("a dart sent 6 m flies there in %.2f s (%.0f m a second), in an arc (%.1f cm over the straight line half way), drawn bigger the further it is from your eye with a pale streak behind it; what it strikes is told only as it gets there, where it was sent" % [dq_T, Darts.SPEED, dq_lift * 100.0],
+		not dq_early and dq_calls.size() == 1 and (dq_calls[0] as Vector3).is_equal_approx(dq_to) and absf(dq_lift - 0.5 * Darts.G * dq_mt * (dq_T - dq_mt)) < 1e-4 and dq_lift > 0.05 and dq_streak and dq_big > Darts.SIZE * 1.1
+		and absf(dq_T - 6.02 / Darts.SPEED) < 0.01, [dq_early, dq_calls, dq_mid, dq_T, dq_lift, dq_streak, dq_big])
+	for i in 400: dq.update(1.0 / 60.0)
+	var dq_rest: Transform3D = dq.resting[0] if dq.resting.size() == 1 else Transform3D.IDENTITY; var dq_floor: float = Phys.floor_y(dq_rest.origin.x, dq_rest.origin.z) if dq.resting.size() == 1 else -9.0
+	check("off the wall it falls (bouncing) and lies on the floor near its foot, along the floor, its size lying about; heard as it comes down",
+		dq.flying.is_empty() and dq.resting.size() == 1 and absf(dq_rest.origin.y - dq_floor - NerfArt.DART_R * Darts.SIZE) < 0.02 and dq_rest.origin.z > 43.0 and dq_rest.origin.z < 47.0
+		and absf(dq_rest.basis.z.normalized().y) < 0.05 and is_equal_approx(dq_rest.basis.get_scale().x, 1.0) and (dq._rest.mesh as ArrayMesh).get_surface_count() == 1 and Snd.played.has("toy_dart_drop"), [dq.resting, dq_floor])
+	var dq_mark := {"p": Vector3(2.0, 1.0, 44.0)}; var dq_got := []
+	dq.launch(dq_from, dq_mark.p, (dq_mark.p - dq_from).normalized(), func(): return dq_mark.p, -Vector3.FORWARD, func(p: Vector3) -> int: dq_got.push_back(p); return Darts.ON)
+	dq_mark.p = Vector3(3.0, 1.0, 43.0)   # (what it was sent at moves on meanwhile: it follows to where its mark has gone)
+	for i in 60: dq.update(1.0 / 60.0)
+	dq.launch(dq_from, dq_to, (dq_to - dq_from).normalized(), Callable(), Vector3.UP, func(_p: Vector3) -> int: return 0)
+	for i in 30: dq.update(1.0 / 60.0)
+	var dq_past: bool = dq.flying.size() >= 1 and (dq.flying[dq.flying.size() - 1].p as Vector3).z < dq_to.z - 1.0
+	check("sent at something that moves on meanwhile it follows it there; sent at something gone by then it flies on past where it was",
+		dq_got.size() == 1 and (dq_got[0] as Vector3).is_equal_approx(Vector3(3.0, 1.0, 43.0)) and dq_past, [dq_got, dq_past])
+	for i in 60: dq.launch(Vector3(0.0, 1.0, 50.0), Vector3(0.0, 1.0, 48.0), Vector3.FORWARD, Callable(), Vector3.BACK, func(_p: Vector3) -> int: return Darts.HARD)
+	for i in 600: dq.update(1.0 / 60.0)
+	var dq_kept := dq.resting.size(); dq.clear()
+	check("the room keeps the last %d darts lying about (the oldest taken away first); none once a stage begins again" % Darts.MAX_REST,
+		dq_kept == Darts.MAX_REST and dq.resting.is_empty() and dq.flying.is_empty() and (dq._rest.mesh as ArrayMesh).get_surface_count() == 0 and (dq._fly.mesh as ArrayMesh).get_surface_count() == 0, dq_kept)
+	dq_root.queue_free()
+	# in the game: a shot's dart takes its damage to a toy soldier only as it gets there
+	fxn.clear(); g.reset(Toys.ORDER.duplicate()); pl.reset(0.0, 56.0, 0.0); pl.pitch = 0.0; pl.update(0.0, cam, 0.0); g.cur = "rifle"; g.cooldown = 0.0; g.darts.clear()
+	var nf_t = en.list.filter(func(e): return e.alive and e.type == "soldier")[0]; nf_t.hp = 2000.0; nf_t.max_hp = 2000.0
+	var nf_o := cam.global_position; nf_t.pos = Vector3(nf_o.x, 0.0, nf_o.z - 12.0); var nf_aim: Vector3 = (Vector3(nf_t.pos.x, nf_t.pos.y + 1.0, nf_t.pos.z) - nf_o).normalized()
+	var nf_h0: float = nf_t.hp; Snd.played.clear(); g.fire(nf_aim); var nf_fly: int = g.darts.flying.size(); var nf_h1: float = nf_t.hp
+	var nf_tt := 0.0
+	while nf_tt < 0.6 and nf_t.hp == nf_h0: g.update(1.0 / 60.0); nf_tt += 1.0 / 60.0
+	check("in the toy room a shot of the blaster sends a dart: a toy soldier 12 m off is hurt only as it gets there (%.2f s on), heard striking; it bounces off" % nf_tt,
+		nf_fly == 1 and nf_h1 == nf_h0 and nf_t.hp < nf_h0 and nf_tt > 0.3 and nf_tt < 0.5 and Snd.played.has("toy_shot_rifle") and Snd.played.has("toy_hit_rifle") and g.darts.flying.size() == 1 and g.darts.flying[0].fall,
+		[nf_fly, nf_h0 - nf_t.hp, nf_tt])
+	g.darts.clear()
 	fxn.clear(); g.reset(Toys.ORDER.duplicate()); pl.reset(0.0, 56.0, 0.0); pl.update(0.0, cam, 0.0)
 	gm.begin(1); Snd.played.clear(); g.reset(["pistol", "rifle"]); g.cur = "rifle"; g.cooldown = 0.0; pl.reset(0, 6, 0); pl.pitch = 1.2; pl.update(0.0, cam, 0.0); g.trigger = true; simt.call(0.2); g.trigger = false
 	check("outside the toy room the guns sound as before", not g.toy and Snd.played.has("shot_rifle") and not Snd.played.has("toy_shot_rifle"))

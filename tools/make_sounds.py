@@ -106,9 +106,14 @@ GREAT_BELL = [(0.5, 0.3, 1.8), (1.0, 0.5, 1.2), (1.5, 0.2, 0.8), (2.0, 0.42, 0.9
 SMALL_BELL = [(1.0, 1.0, 0.13), (0.5, 0.08, 0.16), (2.0, 0.12, 0.07), (2.76, 0.07, 0.035), (5.4, 0.03, 0.014)]
 SOUNDS = {
     # ---- stage 5, the toy room: plastic, springs, rubber bands, water. no real gunfire ----
-    # foam-dart blaster: a puff of compressed air and the trigger spring; the dart bounces off with a soft 'tong'
-    'toy_shot_rifle': lambda: [N(0.09, 'lowpass', 2600, 500, 0.8, 0.9), N(0.05, 'bandpass', 900, 400, 2, 0.5), T('square', 950, 320, 0.035, 0.14, 0.012), T('sine', 240, 120, 0.06, 0.35)],
-    'toy_hit_rifle': lambda: [T('sine', 430, 170, 0.09, 0.5), N(0.03, 'bandpass', 900, 500, 1.5, 0.25)],
+    # the foam-dart blaster (1.52.0, NerfArt), as the owner's film sounds: each shot a short 'puk' of air, broad (each octave
+    # from 300 Hz to 10 kHz about as loud as the next, gone in 30-40 ms) over a low thump about 90 Hz, and the shell's hollow
+    # ring at 430 and 750 Hz. (Its first two noise layers as long as they were, so the sounds after it keep their noise)
+    'toy_shot_rifle': lambda: [N(0.09, 'bandpass', 450, 400, 1.4, 0.48), N(0.05, 'bandpass', 7200, 6000, 1.4, 0.3), NO(4840, 0.1, 'bandpass', 900, 800, 1.4, 0.46, 0.004),
+                               NO(4857, 0.1, 'bandpass', 1800, 1500, 1.4, 0.18, 0.006), NO(4858, 0.09, 'bandpass', 3600, 3000, 1.4, 0.14, 0.008), NO(4859, 0.05, 'highpass', 9000, 8000, 0.7, 0.12, 0.008),
+                               NO(4860, 0.06, 'bandpass', 230, 200, 1.4, 0.4, 0.004), T('sine', 95, 70, 0.08, 0.14, 0.004), T('sine', 430, 410, 0.06, 0.15, 0.004), T('sine', 760, 730, 0.04, 0.08, 0.004)],
+    # ...the dart striking: a short dull 'tup', its rubber tip on plastic (the film's, on the target: 10 ms, 300 to 900 Hz)
+    'toy_hit_rifle': lambda: [T('sine', 520, 400, 0.03, 0.5), T('sine', 880, 820, 0.02, 0.22), N(0.03, 'bandpass', 900, 600, 1.2, 0.4)],
     'toy_mag_out': lambda: [N(0.03, 'bandpass', 1900, 1200, 2, 0.5), T('square', 720, 480, 0.025, 0.12), T('sine', 300, 180, 0.05, 0.25, 0.16), N(0.03, 'lowpass', 900, 300, 1, 0.3, 0.16)],
     'toy_mag_in': lambda: [N(0.025, 'bandpass', 1500, 900, 2, 0.5), T('square', 520, 380, 0.03, 0.14), N(0.03, 'bandpass', 2400, 1500, 2, 0.55, 0.07), T('square', 900, 600, 0.025, 0.14, 0.07)],
     'toy_slide': lambda: [N(0.07, 'highpass', 1800, 3200, 1, 0.4), T('square', 600, 420, 0.03, 0.1), N(0.05, 'highpass', 3200, 1700, 1, 0.5, 0.13), T('square', 820, 520, 0.03, 0.14, 0.13)],
@@ -627,6 +632,27 @@ SOUNDS = {
     # the next can set in: the tin's hollow knock in the cup, the spring, the valve's click as it goes home and its breath of gas
     'toy_can_in': lambda: [T('sine', 480, 400, 0.14, 0.38), T('sine', 1100, 1050, 0.09, 0.14), N(0.04, 'bandpass', 1200, 700, 1.5, 0.35), T('sine', 900, 1500, 0.06, 0.06, 0.05)]
                           + [N(0.012, 'bandpass', 3400, 2500, 2, 0.5, 0.14), T('square', 1500, 1350, 0.014, 0.1, 0.14), N(0.08, 'highpass', 5000, 6000, 0.7, 0.18, 0.15)],
+    # ---- stage 5's foam-dart blaster (1.52.0, NerfArt): its magazine, its charging handle, its darts falling. Every noise its own ----
+    # the release pressed and the magazine dropped out: the lever's click, the box sliding out of the well, its hollow clack
+    # (the film's: 130 ms, ringing at 420 Hz and its overtones), and far below a moment after, the box landing and bouncing once
+    'toy_dmag_out': lambda: [NO(4843, 0.012, 'bandpass', 2800, 1900, 2, 0.55), T('square', 1250, 1050, 0.012, 0.1), NO(4844, 0.07, 'bandpass', 1300, 800, 1.0, 0.22, 0.01),
+                             struck(420, [(1.0, 0.6, 0.06), (2.02, 1.0, 0.05), (2.92, 0.6, 0.04), (3.92, 0.45, 0.03)], 0.18, 0.32, 0.03),
+                             struck(520, [(1.0, 1.0, 0.03), (2.1, 0.6, 0.02), (3.1, 0.3, 0.015)], 0.08, 0.12, 0.42), NO(4845, 0.015, 'bandpass', 1500, 1000, 1.5, 0.12, 0.42),
+                             struck(560, [(1.0, 1.0, 0.02), (2.1, 0.5, 0.015)], 0.05, 0.05, 0.53), NO(4846, 0.01, 'bandpass', 1600, 1100, 1.5, 0.05, 0.53)],
+    # the next magazine pushed up into the well: its top's knock at the mouth, the box sliding up, and 0.18 s on (as it goes
+    # home) the catch's click (the film's: a low knock, and a fifth of a second later the click)
+    'toy_dmag_in': lambda: [T('sine', 330, 280, 0.015, 0.35), NO(4847, 0.008, 'lowpass', 900, 500, 0.8, 0.4), NO(4848, 0.15, 'bandpass', 1100, 1500, 1.0, 0.1, 0.02),
+                            NO(4849, 0.012, 'bandpass', 2400, 1600, 2, 0.6, 0.18), T('square', 880, 760, 0.014, 0.14, 0.18), struck(640, [(1.0, 1.0, 0.012), (2.3, 0.5, 0.008)], 0.035, 0.18, 0.18)],
+    # the charging handle drawn back: it starts with a catch, the spring creaks tighter, and at its stop (0.2 s on) a 'chk'
+    'toy_prime_back': lambda: [NO(4850, 0.01, 'bandpass', 2200, 1600, 2, 0.35), T('square', 760, 700, 0.01, 0.08), NO(4851, 0.18, 'bandpass', 900, 2200, 1.4, 0.08, 0.01),
+                               T('triangle', 150, 230, 0.18, 0.05, 0.01), NO(4852, 0.02, 'bandpass', 2600, 1500, 1.0, 0.6, 0.2), T('square', 620, 520, 0.018, 0.16, 0.2),
+                               struck(1250, [(1.0, 1.0, 0.012), (2.4, 0.5, 0.008)], 0.04, 0.12, 0.2)],
+    # ...let go: it snaps home on its spring, a bright 'clack' (the film's: 30 ms, loudest about 4.5 kHz) and the spring's ring
+    'toy_prime_home': lambda: [NO(4853, 0.03, 'highpass', 3600, 2400, 0.8, 0.55), NO(4854, 0.03, 'bandpass', 1500, 900, 1.2, 0.4), T('square', 1450, 1150, 0.02, 0.15),
+                               T('sine', 520, 430, 0.04, 0.3), struck(4500, [(1.0, 1.0, 0.03), (1.52, 0.4, 0.02)], 0.06, 0.09), T('triangle', 2350, 2300, 0.09, 0.05, 0.005)],
+    # a dart coming down on the floor: a light foam 'tk', and a smaller one as it bounces
+    'toy_dart_drop': lambda: [T('sine', 900, 700, 0.02, 0.18), NO(4855, 0.012, 'bandpass', 1600, 1100, 1.5, 0.25), T('sine', 950, 760, 0.015, 0.08, 0.09),
+                              NO(4856, 0.008, 'bandpass', 1700, 1200, 1.5, 0.1, 0.09)],
 }
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]
