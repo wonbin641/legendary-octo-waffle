@@ -87,6 +87,17 @@ func clock_up() -> bool: return true
 func skips(what: String) -> bool:
 	return what in ["tacks_mid", "block_-8_58", "block_8_40"]
 
+## the room's train runs along the north floor where their fortress stands (1.49.0): there the track bends south round it
+## and passes before its gate (as along the carpet it passes before ours), clear of its towers, the stool and the books
+const TRAIN_BEND := [Vector3(18, 0, -50), Vector3(18, 0, -38), Vector3(-18, 0, -38), Vector3(-18, 0, -50)]
+func train_loop(loop: Array) -> Array:
+	var out: Array = []
+	for i in loop.size():
+		out.push_back(loop[i])
+		var a: Vector3 = loop[i]; var b: Vector3 = loop[(i + 1) % loop.size()]
+		if absf(a.z - TRAIN_BEND[0].z) < 0.01 and absf(b.z - a.z) < 0.01 and a.x > TRAIN_BEND[0].x and b.x < TRAIN_BEND[3].x: out.append_array(TRAIN_BEND)   # (the leg west along the north floor)
+	return out
+
 # ---------------- the room ----------------
 func extra_nodes() -> Dictionary:
 	return {"bs_n": Vector3(-19, 0, -32), "st_n": Vector3(-39.6, 8.93, -30.5), "dk_n2": Vector3(-39.6, 9, -26.5), "g_s": Vector3(0, 0, 40), "g_n": Vector3(0, 0, -40)}

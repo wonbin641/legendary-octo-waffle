@@ -1,8 +1,8 @@
 class_name ToyRoom
 extends RefCounted
 ## Stage 5: a child's bedroom seen at toy size. You are about 5 cm tall, so the bed is a plateau, the desk a cliff and the
-## bookshelf a mountain. West: the desk. East: the bunk bed. Between them a bridge of building blocks. South: the carpet,
-## the toy bins and the train. North: the bookshelf and the wardrobe, the highest ground.
+## bookshelf a mountain. West: the desk. East: the bunk bed. Between them a bridge of building blocks. South: the carpet and
+## the toy bins. North: the bookshelf and the wardrobe, the highest ground. Round the desk and the bed, the toy train.
 ## Heights: floor 0, mattress 6, desk 9, bookshelf 20, wardrobe 24, upper bunk 28 (the top of the room: the tape measure runs
 ## from it down to the wardrobe).
 
@@ -28,6 +28,11 @@ const STAIRS := 46
 const STAIR_RUN := 0.8
 ## the tape measure's two ends: its case on the upper bunk (you touch it there), its hook on the wardrobe's top
 const TAPE := [Vector3(40.2, BUNK_Y + 2.4, -29.7), Vector3(28.0, WARD_Y + 2.2, -63.0)]
+## the toy train's track, its corners in the order the train runs (as the owner drew it on the map, 1.49.0; it went round
+## the carpet before): east along the carpet's north edge, north up the east wall past the bunk bed's headboard, west along
+## the floor between the wardrobe and the bookshelf on one side and the bed and the desk on the other, south down the west
+## wall past the desk. A team mode may bend it round its own things (ToyMode.train_loop)
+const TRAIN := [Vector3(-66.0, 0, 36.5), Vector3(66.0, 0, 36.5), Vector3(66.0, 0, -50.0), Vector3(-66.0, 0, -50.0)]
 
 var world: World
 var G: Node3D
@@ -88,7 +93,7 @@ func build(w: World, group: Node3D) -> void:
 	for wl in [[-HALF - 1.0, -HALF, -HALF, HALF], [HALF, -HALF, HALF + 1.0, HALF], [-HALF, -HALF - 1.0, HALF, -HALF], [-HALF, HALF, HALF, HALF + 1.0]]:
 		if wl[1] == HALF and _skip("south_wall"): continue   # (bedtime: the wall with the room's door in it)
 		box(wl[0], 0, wl[1], wl[2], 46.0, wl[3], "cfe3ea"); box(wl[0] - (0.0 if wl[2] - wl[0] > 5 else 0.3), 0, wl[1] - (0.3 if wl[2] - wl[0] > 5 else 0.0), wl[2] + (0.0 if wl[2] - wl[0] > 5 else 0.3), 2.2, wl[3] + (0.3 if wl[2] - wl[0] > 5 else 0.0), "f4f1e8", "concrete", false)
-	_bed(); _desk(); _bridge(); _south(); _north()
+	_bed(); _desk(); _bridge(); _south(); _train(); _north()
 	if tm != null: tm.mode.build_room(self); tm.build_graph()   # the team mode's own things, then the ways the toys walk
 	# everything boxy in one mesh
 	var mi := MeshInstance3D.new(); mi.mesh = Gfx.merge_boxes(parts, true); var mat := StandardMaterial3D.new(); mat.vertex_color_use_as_albedo = true; mat.roughness = 0.75; mi.material_override = mat; G.add_child(mi)
@@ -107,7 +112,7 @@ func _crates() -> void:
 		if y == 0.0:
 			if (x > -2.0 and x < 11.5 and z > 14.0 and z < 26.0) or (x > -41.5 and x < -20.5 and z > 18.5 and z < 29.5): return true   # the blanket and the books, up
 			if near.call(6.0, -22.0, 3.5) or near.call(6.0, 10.0, 3.5) or near.call(-14.0, 30.0, 4.5) or near.call(52.0, 41.0, 4.5) or near.call(-4.0, 46.0, 6.5) or near.call(30.0, 43.0, 5.0): return true
-			if absf(x) > 62.0 or z > 63.5 or absf(z - 36.5) < 2.6 or near.call(0.0, 56.0, 10.0): return true   # the train, and where you come down
+			if track_d(x, z) < 2.6 or near.call(0.0, 56.0, 10.0): return true   # the train's track, and where you come down
 		elif y == BED_Y: return (x < 19.0 and absf(z) < 6.0) or near.call(30.0, 0.0, 3.0)
 		elif y == DESK_Y: return (x > -30.0 and absf(z) < 6.0) or (x > -38.0 and x < -30.0 and z > -28.0 and z < -20.0) or (x > -42.0 and z > 16.0) or near.call(-30.0, -6.0, 4.0)
 		else: return near.call(TAPE[0].x, TAPE[0].z + 1.0, 4.0) or near.call(46.0, 18.0, 4.0) or (x > 16.0 and x < 26.0 and z > 23.0)   # where the tape starts, where the catapult puts you down, the stairs' top
@@ -204,7 +209,7 @@ func _bridge() -> void:
 	for c in [[-18.0, -4.0], [-12.0, 3.0], [-4.0, -4.0], [2.0, 3.0]]: box(c[0], DESK_Y - (0.0 if c[0] < -6.0 else (c[0] + 6.0) / 2.0 * 0.375 + 0.375), c[1], c[0] + 2.0, DESK_Y + 1.5 - (0.0 if c[0] < -6.0 else (c[0] + 6.0) / 2.0 * 0.375), c[1] + 1.0, cols[int(absf(c[0])) % 5])   # blocks to duck behind
 	for i in 16: cyl(Vector3(-21.0 + i * 2.0, DESK_Y + 0.12 - (0.0 if i < 8 else (i - 7) * 0.375), -3.0), 0.5, 0.24, cols[i % 5], false)                 # studs
 
-## south: the carpet, the toy bins, the train. open ground and the long way round
+## south: the carpet and the toy bins. open ground and the long way round
 func _south() -> void:
 	box(RUG[0], 0.0, RUG[1], RUG[2], 0.08, RUG[3], "d8a7b1", "bed", false); box(RUG[0] + 3.0, 0.08, RUG[1] + 2.0, RUG[2] - 3.0, 0.1, RUG[3] - 2.0, "e9c7ce", "bed", false)   # the rug
 	for b in [[-52.0, "3d7dca"], [42.0, "e63946"]]:   # two toy bins, one by each side's start
@@ -224,11 +229,13 @@ func _south() -> void:
 		for i in 14:
 			var a := i * 2.4; var rr: float = t.r * sqrt((i + 0.5) / 14.0); var p := Vector3(t.x + cos(a) * rr, 0.0, t.z + sin(a) * rr)
 			cyl(p + Vector3(0, 0.06, 0), 0.5, 0.12, ["e63946", "f4d35e", "3d7dca"][i % 3], false); cyl(p + Vector3(0, 0.5, 0), 0.05, 0.8, "c9ced6", false, 0.0)
-	# the train: a loop of track round the carpet and under the desk's edge, an engine and two flat wagons you can ride
-	var loop := [Vector3(-66.0, 0, 36.5), Vector3(66.0, 0, 36.5), Vector3(66.0, 0, 67.0), Vector3(-66.0, 0, 67.0)]
+
+## the toy train: a loop of track round the desk and the bunk bed (TRAIN), an engine and two flat wagons you can ride
+func _train() -> void:
+	var loop: Array = TRAIN if tm == null else tm.mode.train_loop(TRAIN)
 	if _skip("train"): train = {"loop": loop, "t": 0.0, "speed": 0.0, "cars": []}; return   # (the escort: its own train on its own track)
-	for i in 4:
-		var a: Vector3 = loop[i]; var b: Vector3 = loop[(i + 1) % 4]; var along_x := absf(b.x - a.x) > 1.0
+	for i in loop.size():   # (each leg along x or along z)
+		var a: Vector3 = loop[i]; var b: Vector3 = loop[(i + 1) % loop.size()]; var along_x := absf(b.x - a.x) > 1.0
 		for s in [-0.9, 0.9]: box(minf(a.x, b.x) - (0.0 if along_x else -s + 0.1), 0, minf(a.z, b.z) - (-s + 0.1 if along_x else 0.0), maxf(a.x, b.x) + (0.0 if along_x else s + 0.1), 0.14, maxf(a.z, b.z) + (s + 0.1 if along_x else 0.0), "8d99ae", "metal", false)
 	train = {"loop": loop, "t": 0.0, "speed": 9.0, "cars": []}
 	for i in 3:
@@ -277,13 +284,22 @@ func _zip(a: Vector3, b: Vector3) -> void:
 	ziplines.push_back({"a": a, "b": b, "speed": 20.0})
 
 func _loop_at(d: float) -> Array:   # a point d metres along the train's loop, and the heading there
-	var loop: Array = train.loop; var total := 0.0; var seg := []
-	for i in 4: var l: float = (loop[(i + 1) % 4] - loop[i]).length(); seg.push_back(l); total += l
+	var loop: Array = train.loop; var n := loop.size(); var total := 0.0; var seg := []
+	for i in n: var l: float = (loop[(i + 1) % n] - loop[i]).length(); seg.push_back(l); total += l
 	d = fposmod(d, total)
-	for i in 4:
-		if d <= seg[i]: var a: Vector3 = loop[i]; var b: Vector3 = loop[(i + 1) % 4]; return [a.lerp(b, d / seg[i]), atan2(b.x - a.x, b.z - a.z)]
+	for i in n:
+		if d <= seg[i]: var a: Vector3 = loop[i]; var b: Vector3 = loop[(i + 1) % n]; return [a.lerp(b, d / seg[i]), atan2(b.x - a.x, b.z - a.z)]
 		d -= seg[i]
 	return [loop[0], 0.0]
+
+## how far a place on the floor is from the middle of the train's track (INF where no train runs: the escort's is its own)
+func track_d(x: float, z: float) -> float:
+	if train.is_empty() or (train.cars as Array).is_empty(): return INF
+	var loop: Array = train.loop; var n := loop.size(); var p := Vector2(x, z); var d := INF
+	for i in n:
+		var a: Vector3 = loop[i]; var b: Vector3 = loop[(i + 1) % n]
+		d = minf(d, p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2(a.x, a.z), Vector2(b.x, b.z))))
+	return d
 
 ## what the room does each frame: the train runs, springs and catapults throw you, the tape measure carries you, tacks hurt
 func update(dt: float, p: Player) -> void:

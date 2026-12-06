@@ -2075,6 +2075,16 @@ func _ready() -> void:
 	check("thumbtacks slow you and prick", pl.slow_mul < 0.6 and pl.hp < 1000.0 and pl.hp > 800.0, pl.hp)
 	var car: Dictionary = toy.train.cars[1]; pl.reset(car.pos.x, car.pos.z, 0.0); pl.pos.y = 0.45; var p0 := pl.pos; simt.call(3.0)
 	check("a wagon of the toy train carries you along", pl.pos.distance_to(p0) > 20.0 and absf(pl.pos.y - 0.45) < 0.05 and Vector2(pl.pos.x - car.pos.x, pl.pos.z - car.pos.z).length() < 1.0, pl.pos)
+	# its track (1.49.0, as the owner drew it on the map; it went round the carpet): round the desk and the bunk bed
+	var tl: Array = toy.train.loop; var tl2 := PackedVector2Array(tl.map(func(v: Vector3): return Vector2(v.x, v.z)))
+	var tl_in := func(q: Array) -> bool: return Geometry2D.is_point_in_polygon(Vector2(q[0], q[1]), tl2)
+	var tl_round: bool = [[-62.0, -28.0], [-22.0, 20.0], [-62.0, 20.0], [10.0, -30.0], [63.6, -30.0], [63.6, 30.0]].all(tl_in)   # the desk's corners, the bed's (its headboard's)
+	var tl_out: bool = not [[-62.0, -56.0], [-6.0, -56.0], [6.0, -54.0], [50.0, -54.0], [0.0, 56.0], [-52.0, 46.0], [52.0, 46.0]].any(tl_in)   # the bookshelf's, the wardrobe's, where you come down, the toy bins
+	check("the toy train's track goes round the desk and the bunk bed, as the owner drew it on the map: east along the carpet's north edge, north up the east wall past the bed's headboard, west along the floor between the wardrobe and the bookshelf and the bed and the desk, south down the west wall past the desk; the bookshelf, the wardrobe, the carpet where you come down and the toy bins outside it",
+		tl == ToyRoom.TRAIN and tl == [Vector3(-66, 0, 36.5), Vector3(66, 0, 36.5), Vector3(66, 0, -50), Vector3(-66, 0, -50)] and tl_round and tl_out, tl)
+	var tl_hits := _train_hits(toy); var tl_crates: Array = w.crates.filter(func(c): return float(c.y) < 0.5 and toy.track_d(c.x, c.z) < 2.6)
+	check("all the way round, the train meets nothing in the room (the furniture, the catapult, the springs, a toy box), and no toy box stands within 2.6 m of its track",
+		tl_hits.is_empty() and tl_crates.is_empty() and w.crates.filter(func(c): return not c.get("wall", false)).size() == ToyRoom.CRATES, [tl_hits.slice(0, 4), tl_crates.size(), w.crates.size()])
 	# the toy guns
 	var okm := true
 	for id in Toys.ORDER + ["ruler"]:
@@ -3448,6 +3458,20 @@ func _tick(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, cam: 
 		pl.update(1.0 / 30.0, cam, 0.0); w.toy.update(1.0 / 30.0, pl); g.update(1.0 / 30.0); en.update(1.0 / 30.0, 0.0); pr.update(1.0 / 30.0); gm.update(1.0 / 30.0)
 
 ## every way of a mode's waypoints can be walked: a toy put at one end and steered at the other gets there (one-way drops too)
+## where the room's toy train, run all the way round its track, would meet anything standing in the way: its cars' boxes as it
+## has them (2.8 across, 5 long, up to the engine's top), every half metre; its own boxes left out (put back at its next step)
+func _train_hits(toy: ToyRoom) -> Array:
+	for c in toy.train.cars:
+		if c.b != null: Phys.remove_collider(c.b); c.b = null
+	var loop: Array = toy.train.loop; var total := 0.0; var hits: Array = []
+	for i in loop.size(): total += (loop[(i + 1) % loop.size()] - loop[i]).length()
+	for k in int(total / 0.5):
+		var at: Array = toy._loop_at(k * 0.5); var p: Vector3 = at[0]; var dir := Vector2(sin(at[1]), cos(at[1]))
+		for s: float in [-1.1, 0.0, 1.1]:   # (three squares 2.8 across, one behind the other, cover the car)
+			var b = Phys.collide_at(p.x + dir.x * s, 0.0, p.z + dir.y * s, 1.4, 3.4)
+			if b != null: hits.push_back([p.snapped(Vector3.ONE * 0.1), [b.minx, b.minz, b.maxx, b.maxz]]); break
+	return hits
+
 func _walk_edges(tm: ToyMatch) -> Array:
 	var u: Enemies.Foe = tm.allies[0]; var bad: Array = []; var seen := {}
 	for a in tm.adj:
@@ -3502,6 +3526,9 @@ func _team_modes(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	Store.settings.toyMode = "rush"; gm.begin(9); tm = gm.tm; a0 = tm.allies[0]; ray_o = a0.pos + Vector3(0, 1.2, 5.0)   # (the rush again, as it was begun above)
 	var bad_r := _walk_edges(tm)
 	check("battery rush: every way the toys take round the room can be walked (floor, under the bed, desk, bridge, mattress, the stairs, the drops)", bad_r.is_empty(), bad_r)
+	var rl: Array = w.toy.train.loop; var rl_hits := _train_hits(w.toy)
+	check("battery rush: the room's train runs the owner's track, but on the north floor it bends south round their fortress and passes before its gate (as along the carpet before ours), meeting nothing all the way round (walls, towers, the stool, the books)",
+		rl.size() == 8 and rl.slice(0, 3) == ToyRoom.TRAIN.slice(0, 3) and rl.slice(3, 7) == ModeRush.TRAIN_BEND and rl[7] == ToyRoom.TRAIN[3] and float(rl[4].z) > ModeRush.GATE_Z.them + 4.0 and rl_hits.is_empty(), [rl, rl_hits.slice(0, 4)])
 	# their round hits ours; ours hits theirs and pays you nothing
 	pl.invuln = 1e9; var e0: Enemies.Foe = en.list[0]; a0 = tm.allies[1]
 	e0.pos = Vector3(-6, 0, 20); a0.pos = Vector3(-6, 0, 28); e0.g.position = e0.pos; a0.g.position = a0.pos; var hp_a := a0.hp
@@ -3693,6 +3720,10 @@ func _team_modes(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	check("bedtime: five of ours and two robots, eleven of theirs and two robots; the south wall has the room's door, and the hall behind it", tm.allies.size() == 7 and en.list.size() == 13 and F.door != null and F.giant != null)
 	var bad_f := _walk_edges(tm)
 	check("bedtime: every way can be walked", bad_f.is_empty(), bad_f)
+	var fz_near: Array = (ModeFreeze.SPAWN_US + ModeFreeze.SPAWN_THEM + ModeFreeze.BOT_SPAWN.us + ModeFreeze.BOT_SPAWN.them).filter(func(p: Vector3): return w.toy.track_d(p.x, p.z) < 3.2)
+	var fz_hits := _train_hits(w.toy)
+	check("bedtime: the room's train runs the owner's track and meets nothing, and nobody comes back on it (every place a toy comes back is further from it than the train's half width, the metre either way it may land and a robot's body)",
+		w.toy.train.loop == ToyRoom.TRAIN and fz_hits.is_empty() and fz_near.is_empty(), [fz_near, fz_hits.slice(0, 4)])
 	pl.reset(-20.0, 40.0, 0.0); pl.update(0.0, cam, 0.0)
 	# (who is slow to notice is drawn as the footsteps begin: those draws the same every run, one toy in fifteen slow with
 	# them. Where the fights before leave the random numbers is not the same on every machine, and one time in forty that

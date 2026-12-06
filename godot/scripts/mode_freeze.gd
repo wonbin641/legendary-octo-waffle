@@ -28,7 +28,7 @@ const GIANT_FAR := 40.0
 const GIANT_IN := 12.0
 const GIANT_LEAN := 0.7
 const SPAWN_US := [Vector3(-30, 0, 44), Vector3(-24, 0, 48), Vector3(-34, 0, 52), Vector3(-20, 0, 56), Vector3(-28, 0, 58), Vector3(-36, 0, 40)]
-const SPAWN_THEM := [Vector3(28, 0, -40), Vector3(34, 0, -44), Vector3(22, 0, -46), Vector3(38, 0, -38), Vector3(30, 0, -48), Vector3(24, 0, -36)]
+const SPAWN_THEM := [Vector3(28, 0, -40), Vector3(34, 0, -44), Vector3(22, 0, -46), Vector3(38, 0, -38), Vector3(30, 0, -45), Vector3(24, 0, -36)]   # (off the train's track along the north floor, 1.49.0: one was at z -48)
 const HOT := [Vector3(-6, 0, 10), Vector3(-6, 0, -10), Vector3(-14, 9, 1.0), Vector3(13, 6, 6), Vector3(13, 6, -10), Vector3(-33, 9, 6), Vector3(-10, 0, 30),
 	Vector3(20, 0, 40), Vector3(-30, 0, -40), Vector3(20, 0, -40), Vector3(-34, 0, 40), Vector3(0, 0, 46), Vector3(14, 0, 0), Vector3(-33, 9, -8)]
 const FLOOR_HOT := [Vector3(-6, 0, 10), Vector3(-6, 0, -10), Vector3(-10, 0, 30), Vector3(20, 0, 40), Vector3(-30, 0, -40), Vector3(20, 0, -40), Vector3(-34, 0, 40), Vector3(0, 0, 46), Vector3(14, 0, 0)]   # (HOT's on the floor)

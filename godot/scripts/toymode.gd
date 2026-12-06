@@ -14,6 +14,9 @@ var lose_title := ""
 func build_room(_room: ToyRoom) -> void: pass
 ## a part of the room it builds its own way or leaves out ("south_wall", "train", "tacks_mid", "block_x_z", "sock_x_z")
 func skips(_what: String) -> bool: return false
+## the room's toy train track (ToyRoom.TRAIN: its corners in the order the train runs, each leg along x or z) as this mode
+## has it: bent round its own things where they stand on the room's
+func train_loop(loop: Array) -> Array: return loop
 ## somewhere no crate may stand (on a way the toys walk, at a base)
 func keep_off(_x: float, _z: float, _y: float) -> bool: return false
 ## the waypoints this mode adds to the room's own: {name: Vector3} and [[a, b, one way?, kind]]
