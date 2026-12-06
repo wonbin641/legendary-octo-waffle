@@ -231,6 +231,7 @@ func _pose_gun(dt: float) -> void:
 	if guns.reload_t > 0.0:
 		var c := sin((1.0 - guns.reload_t / W.reload) * PI)
 		if toy and guns.cur == "gl": pos += SlingArt.tip(1.0 - guns.reload_t / W.reload) * SlingArt.TIP_POS   # (the slingshot pushed out and up; it turns on your wrist itself, SlingArt.pose, to bring its grip's foot where you see it)
+		elif toy and guns.cur == "smg": var tq := CapArt.tip(1.0 - guns.reload_t / W.reload); rot.x += tq.x; rot.z += tq.y; pos.y += tq.z; pos.x += tq.w   # (the cap gun turned on your wrist as its cylinder swings out; the snap that shuts it)
 		elif toy: rot.x += c * 0.22; rot.z += c * 0.3; pos.y += c * 0.02; pos.x -= c * 0.05   # tipped up and turned a little, so you see the hands' work
 		else: var tp := GunModels.reload_tip(guns.cur, 1.0 - guns.reload_t / W.reload); rot.x -= tp.x; rot.z += tp.y; pos.y -= tp.z; rot.y += tp.w
 	if guns.switch_t > 0.0: var c2 := sin(guns.switch_t / 0.36 * PI); pos.y -= c2 * 0.3; rot.x -= c2 * 0.6
@@ -266,17 +267,20 @@ func _pose_gun(dt: float) -> void:
 	if bottle: BottleArt.smoke(toy_models.rocket, guns.since_shot if guns.shot_by == "rocket" else 9.0, dt, gun_smoke, view.transform)
 	var torch: bool = toy and guns.cur == "flame" and shown and not guns.melee_on   # stage 5's toy flamethrower: the smoke off its burner, its fire out of the burner's mouth
 	if torch: TorchArt.smoke(toy_models.flame, guns.since_shot if guns.shot_by == "flame" else 9.0, dt, gun_smoke, view.transform)
+	var cap: bool = toy and guns.cur == "smg" and shown and not guns.melee_on   # stage 5's cap gun: the smoke out of its muzzle and its gap, the burnt ring's trail
+	if cap: CapArt.smoke(toy_models.smg, guns.since_shot if guns.shot_by == "smg" else 9.0, dt, gun_smoke, view.transform)
 	gun_smoke.step(dt)
-	flash.visible = guns.flash_t > 0.0 and guns.ads < 0.5 and (not toy or guns.cur == "smg") and (toy or not GM.has("flash_art")); flash.position = Vector3(0, 0, -d[0] - 0.05) if toy else Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z)
-	flash_light.light_energy = ((3.0 * (GM.flash_art as MuzzleFlash).light() if GM.has("flash_art") else 3.0) if not toy else (1.2 if guns.cur == "smg" else 0.0)) if guns.flash_t > 0.0 else flash_light.light_energy * exp(-dt * 30)
+	flash.visible = guns.flash_t > 0.0 and guns.ads < 0.5 and not toy and not GM.has("flash_art"); flash.position = Vector3(0, 0, -d[0] - 0.05) if toy else Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z)
+	flash_light.light_energy = ((3.0 * (GM.flash_art as MuzzleFlash).light() if GM.has("flash_art") else 3.0) if not toy else 0.0) if guns.flash_t > 0.0 else flash_light.light_energy * exp(-dt * 30)
 	var own_muz: bool = not toy and GM.has("flash_art") and game.rm == null   # (the machine gun: its flash lights what is ahead of its muzzle, not the gun from your eye; its tracers start at its muzzle)
 	flash_light.position = view_lens.transform * (view.transform * Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z - 0.12)) if own_muz else Vector3.ZERO
 	guns.muzzle_at = cam.global_transform * (view_lens.transform * (view.transform * Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z))) if own_muz else Vector3.INF
 	if toy and guns.cur == "gl" and shown and not guns.melee_on: guns.muzzle_at = SlingArt.shot_from(cam.global_position, (toy_models.gl as Node3D).global_transform)   # (the slingshot's ball is seen to go off between its fork's heads)
 	if bottle: guns.muzzle_at = BottleArt.shot_from(cam.global_position, (toy_models.rocket as Node3D).global_transform)   # (the bottle launcher's rocket out of its muzzle)
 	if torch: guns.muzzle_at = TorchArt.shot_from(cam.global_position, (toy_models.flame as Node3D).global_transform)   # (the flamethrower's fire out of its burner)
-	var lit: float = float(toy_pose.get("light", 0.0)) if bottle or torch else 0.0   # the flint's sparks, the fuse, the motor's fire, the flamethrower's: an orange light where it is
-	flash_light.light_color = (TorchArt.LIGHT_COL if torch else BottleArt.LIGHT_COL) if lit > 0.0 else Color(1, 0.8, 0.5)
+	if cap: guns.muzzle_at = CapArt.shot_from(cam.global_position, (toy_models.smg as Node3D).global_transform)   # (the cap gun's shot out of its muzzle)
+	var lit: float = float(toy_pose.get("light", 0.0)) if bottle or torch or cap else 0.0   # the flint's sparks, the fuse, the motor's fire, the flamethrower's, the cap's: an orange light where it is
+	flash_light.light_color = (TorchArt.LIGHT_COL if torch else CapArt.LIGHT_COL if cap else BottleArt.LIGHT_COL) if lit > 0.0 else Color(1, 0.8, 0.5)
 	if lit > 0.0: flash_light.light_energy = lit; flash_light.position = view_lens.transform * (view.transform * (toy_pose.light_at as Vector3))
 	var heat: Dictionary = guns.wstate.lmg  # the machine gun goes red as it heats
 	var hk: float = (0.9 + 0.1 * sin(time * 18.0)) if heat.hot else pow(heat.heat, 1.6)

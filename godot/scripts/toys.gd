@@ -1,10 +1,12 @@
 class_name Toys
 ## Stage 5's guns are toys. The same eight guns underneath, each drawn as something from the toy box, and one more that only
 ## this stage has (the toy flamethrower: a gas can and a lighter on a pistol grip, TorchArt). The jab swings a 30 cm ruler.
+## Four are modelled in full, each from the owner's pictures (the slingshot SlingArt, the bottle-rocket launcher BottleArt,
+## the flamethrower TorchArt, the cap gun CapArt); the others are built of plain parts (parts)
 
 const NAMES := {"pistol": "다트 권총", "shotgun": "펌프 물총", "rifle": "너프 블래스터", "smg": "연발 딱총", "sniper": "레이저 포인터 라이플", "gl": "탱탱볼 새총",
 	"lmg": "고무줄 개틀링건", "rocket": "병로켓 발사기", "flame": "장난감 화염방사기", "ruler": "30cm 자"}
-const LENGTH := {"pistol": 0.3, "shotgun": 0.56, "rifle": 0.62, "smg": 0.38, "sniper": 0.72, "gl": 0.32, "lmg": 0.74, "rocket": 0.43, "flame": 0.43, "ruler": 0.5}
+const LENGTH := {"pistol": 0.3, "shotgun": 0.56, "rifle": 0.62, "smg": 0.37, "sniper": 0.72, "gl": 0.32, "lmg": 0.74, "rocket": 0.43, "flame": 0.43, "ruler": 0.5}
 const ORDER := ["pistol", "shotgun", "rifle", "smg", "sniper", "gl", "lmg", "rocket", "flame"]
 ## where a toy is held at the hip, if not where the others are: the slingshot a little up and in, so its drawn pouch and
 ## your hand on it are not under the toy's name at the bottom right
@@ -41,9 +43,7 @@ static func parts(id: String) -> Array:
 			["b", 0.07, 0.09, 0.42, 0, 0, -0.21, "f4d35e"], ["b", 0.075, 0.035, 0.3, 0, 0.062, -0.2, "f77f00", "@slide"], ["b", 0.05, 0.13, 0.06, 0, -0.105, -0.03, "3d7dca"],
 			["b", 0.05, 0.12, 0.07, 0, -0.1, -0.22, "bfe6ff", 0.3, 0.0, 0.6, "@mag"], ["b", 0.03, 0.09, 0.012, 0, -0.1, -0.2, "f77f00", "@mag"], ["b", 0.03, 0.09, 0.012, 0, -0.1, -0.24, "f77f00", "@mag"], ["c", 0.024, 0.14, 0, 0.0, -0.49, "f77f00", "z"], ["c", 0.013, 0.07, 0, 0.0, -0.58, "3d8bd4", "z"], ["c", 0.014, 0.016, 0, 0.0, -0.62, "f77f00", "z"],
 			["b", 0.05, 0.07, 0.2, 0, -0.01, 0.1, "3d7dca"], ["b", 0.012, 0.03, 0.012, 0, 0.095, -0.34, "f2f2f2"], ["b", 0.076, 0.02, 0.05, 0, 0.0, -0.3, "f2f2f2"]]
-		"smg": return [   # a toy cap gun: die-cast silver, a ring of red caps, a brown grip
-			["b", 0.045, 0.07, 0.24, 0, 0, -0.12, "c9ced6", 0.3, 0.85], ["c", 0.015, 0.15, 0, 0.012, -0.31, "c9ced6", "z", -1, 0.3, 0.85], ["c", 0.036, 0.07, 0, -0.002, -0.13, "8d99ae", "z", -1, 0.3, 0.8, 1.0, "@cyl"],
-			["c", 0.038, 0.012, 0, -0.002, -0.09, "e63946", "z", "@ring"], ["b", 0.045, 0.13, 0.055, 0, -0.095, 0.0, "8d5a34"], ["b", 0.014, 0.03, 0.03, 0, 0.05, 0.0, "8d99ae", 0.3, 0.8], ["b", 0.01, 0.014, 0.01, 0, 0.042, -0.37, "8d99ae", 0.3, 0.8]]
+		"smg": return _cap()   # the cap gun (its model in your hands is CapArt's; this is its shelf picture)
 		"sniper": return [   # a laser pointer strapped to a wooden ruler with rubber bands, a clothes-peg trigger
 			["b", 0.04, 0.012, 0.66, 0, 0.0, -0.3, "e9c46a"], ["b", 0.04, 0.05, 0.22, 0, -0.03, 0.02, "c98b5a"], ["b", 0.036, 0.12, 0.05, 0, -0.09, -0.02, "c98b5a"],
 			["c", 0.022, 0.62, 0, 0.036, -0.36, "1b1c1f", "z", -1, 0.35, 0.6], ["c", 0.025, 0.03, 0, 0.036, -0.1, "c9ced6", "z", -1, 0.3, 0.85], ["c", 0.019, 0.012, 0, 0.036, -0.675, "ff2a1a", "z"],
@@ -171,6 +171,51 @@ static func _torch() -> Array:
 	p.append_array(_rows(TorchArt._px(TorchArt.GRIP), 12, poly)); p.append_array(_rows(TorchArt._px(TorchArt.GRIP_PANEL), 8, "2c2f27"))
 	return p
 
+## the cap gun's shelf picture, from the side as the film it came from (CapArt's measures): the grip and its checkered
+## panels, the smoked frame, the trigger guard and the trigger, the thumb latch, the hammer; the cylinder (its flutes and
+## stops) and the red edge of its ring of caps at its back; the top strap, its rail and the rear sight; the shank, the ejector
+## rod in its slot, the bright barrel and its collar seen through the smoked shroud (its tube, the slab under it, the strip
+## along its top with its two windows), the ported muzzle device; the front sight and its orange insert; the lug, the short
+## rail and the ribbed foregrip under the barrel; the screws
+static func _cap() -> Array:
+	var gun := "3b3d40"; var by := CapArt.BORE_Y; var cy := CapArt.CYL_Y; var smoke := "2a2622"
+	var p: Array = []
+	p.append_array(_rows(CapArt._px(CapArt.GRIP_PX), 14, "1d1d1e")); p.append_array(_rows(CapArt._px(CapArt.PANEL_PX), 12, "2b2b2d"))
+	p.append_array(_rows(CapArt._px(CapArt.FRAME_PX), 16, "37312c"))
+	var gd: Array = CapArt._px(CapArt.GUARD_PX)
+	for i in gd.size() - 1:
+		var a: Array = gd[i]; var b: Array = gd[i + 1]; p.append_array(_stair(float(a[0]), float(a[1]), float(b[0]), float(b[1]), 2, gun))
+	var tg: Array = [[0.0, 0.0], [-0.004, -0.010], [-0.007, -0.020], [-0.008, -0.028], [-0.006, -0.035], [-0.002, -0.038]]; var ta := CapArt.TRIGGER_AT
+	for i in tg.size() - 1:
+		var a: Array = tg[i]; var b: Array = tg[i + 1]
+		p.push_back(["b", 0.006, absf(float(b[1]) - float(a[1])) + 0.004, absf(float(b[0]) - float(a[0])) + 0.004, 0, ta.y + (float(a[1]) + float(b[1])) / 2.0, ta.z + (float(a[0]) + float(b[0])) / 2.0, "45484c"])
+	p.append_array(_rows(CapArt._px(CapArt.LATCH_PX), 4, gun)); p.append_array(_rows(CapArt._px(CapArt.PAD_PX), 3, "54575c"))
+	p.append_array(_rows(CapArt._px(CapArt.HAMMER_PX), 6, "45484c"))
+	var cf := CapArt.CYL_F; var cb := CapArt.CYL_B; var fz := CapArt.FLUTE_Z
+	p.push_back(["c", CapArt.CYL_R, cb - cf, 0, cy, (cf + cb) / 2.0, "4a4d51", "z"])
+	for dy: float in [0.0123, -0.0123]: p.push_back(["b", 0.03, 0.011, fz.y - fz.x, 0, cy + dy, (fz.x + fz.y) / 2.0, "2e3033"])
+	for q: Vector2 in [Vector2(0.0228, 0.0027), Vector2(0.0, 0.0038), Vector2(-0.0228, 0.0027)]: p.push_back(["b", 0.03, q.y, 0.0106, 0, cy + q.x, -0.0904, "141516"])
+	p.push_back(["b", 0.03, CapArt.RING_OUT * 2.0, 0.003, 0, cy, cb - 0.0015, "c0141c"])   # (the ring's red edge at the cylinder's back)
+	p.append_array([["b", 0.024, 0.0074, 0.1348, 0, 0.0851, -0.1042, gun], ["b", 0.0156, 0.0078, 0.1288, 0, 0.0927, -0.1021, gun]])
+	for i in 10: p.push_back(["b", 0.02, 0.0042, 0.0069, 0, 0.0987, -0.1579 + 0.0124 * i, gun])
+	p.append_array([["b", 0.018, 0.0180, 0.017, 0, 0.0978, -0.0440, gun], ["b", 0.0062, 0.0092, 0.0037, 0, 0.1067, -0.0363, gun]])
+	p.append_array([["c", 0.018, 0.0245, 0, by, -0.16175, gun, "z"], ["c", 0.0034, 0.062, 0, cy, -0.1831, "7d8186", "z"], ["c", 0.0042, 0.0092, 0, cy, -0.2187, "4f5256", "z"]])
+	p.append_array([["c", 0.0106, 0.1272, 0, by, -0.2347, "a3a7ad", "z"], ["c", 0.0125, 0.017, 0, by, -0.2652, "b5b9bf", "z"]])
+	p.append_array([["c", 0.0147, 0.127, 0, by, -0.2346, smoke, "z", -1, 0.3, 0.0, 0.62], ["b", 0.026, 0.0127, 0.127, 0, 0.03165, -0.2346, smoke, 0.3, 0.0, 0.7],
+		["b", 0.026, 0.0113, 0.073, 0, 0.04365, -0.2616, smoke, 0.3, 0.0, 0.7]])
+	for q: Vector4 in [Vector4(-0.2981, 0.0780, -0.1716, 0.0800), Vector4(-0.2981, 0.0868, -0.1716, 0.0897), Vector4(-0.2981, 0.0800, -0.2751, 0.0868),
+		Vector4(-0.2401, 0.0800, -0.2231, 0.0868), Vector4(-0.1849, 0.0800, -0.1716, 0.0868)]:   # (the strip along the top round its two windows)
+		p.push_back(["b", 0.020, q.w - q.y, q.z - q.x, 0, (q.y + q.w) / 2.0, (q.x + q.z) / 2.0, smoke, 0.3, 0.0, 0.8])
+	p.append_array([["c", 0.013, 0.0409, 0, by, -0.31855, gun, "z"], ["b", 0.03, 0.0045, 0.013, 0, by + 0.0065, -0.32292, "0c0c0d"], ["b", 0.03, 0.0045, 0.013, 0, by - 0.0065, -0.32292, "0c0c0d"]])
+	p.push_back(["b", 0.012, 0.0078, 0.0552, 0, 0.0927, -0.2645, gun])
+	p.append_array(_rows(CapArt._px(CapArt.SIGHT_PX), 4, gun)); p.append_array(_rows(CapArt._px(CapArt.INSERT_PX), 2, "ff7518"))
+	p.append_array(_rows(CapArt._px(CapArt.LUG_PX), 5, gun)); p.push_back(["b", 0.016, 0.0152, 0.0566, 0, 0.0177, -0.2362, gun])
+	p.append_array(_rows(CapArt.FOREGRIP, 10, "1d1d1e"))
+	for q: Vector3 in [Vector3(860, 288, 0.0027), Vector3(905, 337, 0.0027), Vector3(1005, 372, 0.0027), Vector3(797, 447, 0.0027), Vector3(703, 475, 0.0027),
+		Vector3(972, 590, 0.0030), Vector3(635, 277, 0.0026), Vector3(758, 268, 0.0026), Vector3(378, 415, 0.0026), Vector3(950, 373, 0.0050)]:
+		p.push_back(["c", q.z, 0.003, -0.03, CapArt.yp(q.y), CapArt.zp(q.x), "5c5f64", "x"])
+	return p
+
 ## an outline seen from the side (its points [z, y]) as n boxes across it one above another, each as wide as the outline at
 ## its middle (a shelf picture has no slanted parts)
 static func _rows(zy: Array, n: int, col: String) -> Array:
@@ -198,6 +243,7 @@ static func build(id: String) -> Node3D:
 	if id == "gl": return SlingArt.build()   # (the bouncy-ball slingshot is modelled in full, 1.42.0)
 	if id == "rocket": return BottleArt.build()   # (and the bottle-rocket launcher, 1.45.0)
 	if id == "flame": return TorchArt.build()   # (and the toy flamethrower, 1.47.0)
+	if id == "smg": return CapArt.build()   # (and the cap gun, 1.48.0)
 	var g := Node3D.new()
 	for p0: Array in parts(id):
 		var p := p0.duplicate(); var tag := ""
@@ -229,7 +275,9 @@ const RELOAD_SND := {
 	"rifle": [[0.02, "toy_mag_out"], [0.52, "toy_mag_in"], [0.78, "toy_slide"]],
 	"shotgun": [[0.02, "toy_cork"], [0.16, "toy_glug"], [0.6, "toy_click"], [0.7, "toy_pump"], [0.8, "toy_pump"], [0.9, "toy_pump"]],
 	"sniper": [[0.04, "toy_stretch"], [0.72, "toy_tack"]],
-	"smg": [[0.04, "toy_cyl_open"], [0.28, "toy_ring_off"], [0.6, "toy_ring_on"], [0.86, "toy_cyl_shut"]],
+	# the cap gun (CapArt's moments: R_OPEN, R_OFF, R_ON, R_SHUT): the latch pushed and the cylinder swung out, the burnt ring
+	# flicked off, the next one pressed onto the star, the snap that shuts the cylinder
+	"smg": [[0.04, "toy_cyl_open"], [0.28, "toy_ring_off"], [0.66, "toy_ring_on"], [0.86, "toy_cyl_shut"]],
 	"rocket": [[0.30, "toy_rocket_in"], [0.74, "toy_hammer"]],   # (BottleArt.RL: the next rocket pushed into the bottle; the hammer cocked, BottleArt.COCK)
 	"pistol": [[0.1, "toy_click"], [0.7, "toy_mag_in"]], "gl": [[0.17, "toy_mag_out"], [0.57, "toy_mag_in"], [0.65, "toy_ball_pop", "empty"], [0.71, "toy_draw"]], "lmg": [[0.05, "toy_click"], [0.4, "toy_stretch"], [0.9, "toy_click"]],
 	# the toy flamethrower (TorchArt's moments): the lid pushed shut, each latch flipped, the can lifted out, the next one home
@@ -246,13 +294,14 @@ static func _part(g: Node3D, name: String) -> Node3D:
 	return g.get_node_or_null(name)
 
 ## how the toy looks right now: f is how far a reload has got (-1: not reloading), mag the rounds in it of max, since the seconds since the last shot.
-## The toys modelled in full say what they show (SlingArt.pose, BottleArt.pose, TorchArt.pose); the others nothing
+## The toys modelled in full say what they show (SlingArt.pose, BottleArt.pose, TorchArt.pose, CapArt.pose); the others nothing
 static func pose(g: Node3D, id: String, f: float, mag: float, max_mag: float, since: float) -> Dictionary:
 	var sm := func(a: float, b: float) -> float: return clampf((f - a) / (b - a), 0.0, 1.0)   # 0 before a, 1 after b
 	match id:
 		"gl": return SlingArt.pose(g, f, mag, max_mag, since)   # the slingshot: its pouch, your left hand, the bands, the tube of balls
 		"rocket": return BottleArt.pose(g, f, mag, max_mag, since)   # the bottle launcher: the hammer, the flint wheel, the fuse, the rocket, your left hand
 		"flame": return TorchArt.pose(g, f, mag, max_mag, since)   # the toy flamethrower: the lighter, the straps, the can, the trigger, the fire, your left hand
+		"smg": return CapArt.pose(g, f, mag, max_mag, since)   # the cap gun: the hammer, the cylinder and its crane, the rings of caps, the fire, your hands
 		"rifle":   # the empty magazine is knocked out sideways, a full one pushed up from below, then the slide is racked
 			var mag_n := _part(g, "mag"); var slide := _part(g, "slide")
 			if f < 0.0: mag_n.position = Vector3.ZERO; mag_n.rotation = Vector3.ZERO; mag_n.visible = true; slide.position.z = 0.05 * maxf(0.0, 1.0 - since / 0.08)
@@ -277,12 +326,4 @@ static func pose(g: Node3D, id: String, f: float, mag: float, max_mag: float, si
 				band.position.z = drawn * back; tack.visible = mag > 0.0 and back >= 1.0; tack.position = Vector3.ZERO
 			else:
 				band.position.z = drawn * sm.call(0.04, 0.6); var lay: float = sm.call(0.66, 0.9); tack.visible = f > 0.66; tack.position = Vector3(0.08 * (1.0 - lay), 0.07 * (1.0 - lay), 0)
-		"smg":   # the cylinder swings out, the burnt ring is flicked away, a new one goes on, a flick of the wrist shuts it
-			var cyl := _part(g, "cyl"); var ring := _part(g, "ring")
-			if f < 0.0: cyl.position = Vector3.ZERO; ring.position = Vector3.ZERO; ring.visible = true; cyl.rotation.z = since * 30.0 if since < 0.045 else 0.0
-			else:
-				var open: float = sm.call(0.04, 0.16) - sm.call(0.84, 0.92); cyl.position = Vector3(0.06 * open, -0.01 * open, 0); cyl.rotation.z = 0.0
-				var fl: float = sm.call(0.26, 0.4); var on: float = sm.call(0.55, 0.7); ring.visible = fl < 1.0 or f >= 0.55
-				if f < 0.55: ring.position = cyl.position + Vector3(0.2 * fl, 0.18 * fl - 0.3 * fl * fl, 0.1 * fl)
-				else: ring.position = cyl.position + Vector3(0.12 * (1.0 - on), 0, 0.1 * (1.0 - on))
 	return {}

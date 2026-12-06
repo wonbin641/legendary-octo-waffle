@@ -11,8 +11,10 @@ SCALE = 0.5   # as tools/render_sounds.js stores the browser game's: half level,
 SEED = 7
 SKIP = 475057   # the draws the browser game's hand-copied sounds took before these, when they were still made here (and dropped)
 
-def noise(dur, kind, f0, f1, q, gain, delay=0.0):
-    """white noise through a filter whose frequency slides from f0 to f1, fading out"""
+def noise(dur, kind, f0, f1, q, gain, delay=0.0, rng=None):
+    """white noise through a filter whose frequency slides from f0 to f1, fading out (its noise from rng if given: the
+    shared draws untouched, so the sounds after it keep theirs)"""
+    draw = (rng or random).uniform
     n = int(dur * SR); out = [0.0] * n; f1 = max(30.0, f1)
     x1 = x2 = y1 = y2 = 0.0; b0 = b1 = b2 = a1 = a2 = 0.0
     for i in range(n):
@@ -23,7 +25,7 @@ def noise(dur, kind, f0, f1, q, gain, delay=0.0):
             elif kind == 'highpass': b0, b1, b2 = (1 + c) / 2, -(1 + c), (1 + c) / 2
             else: b0, b1, b2 = al, 0.0, -al
             b0, b1, b2, a1, a2 = b0 / a0, b1 / a0, b2 / a0, -2 * c / a0, (1 - al) / a0
-        x = random.uniform(-1, 1); y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+        x = draw(-1, 1); y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
         x2, x1, y2, y1 = x1, x, y1, y
         out[i] = y * gain * (0.0008 / gain) ** u
     return delay, out
@@ -42,6 +44,7 @@ def tone(kind, f0, f1, dur, gain, delay=0.0):
     return delay, out
 
 N, T = noise, tone
+NO = lambda seed, *a: noise(*a, rng=random.Random(seed))   # noise of its own (a layer added to a sound made before: the others keep their noise)
 BELL = (2090.0, 2480.0)                                  # the alarm clock's two bells
 RING = lambda i: 1.0 if i < 24 else (32 - i) / 8.0       # ...its last strokes fading
 # a brick figure falling apart: each brick's pitch, loudness and moment (thick at first, the last few rolling on)
@@ -121,13 +124,27 @@ SOUNDS = {
     'toy_hit_sniper': lambda: [N(0.03, 'bandpass', 2600, 1500, 2, 0.9), T('square', 520, 190, 0.04, 0.3), T('sine', 180, 90, 0.07, 0.4)],
     'toy_stretch': lambda: [T('sawtooth', 210, 540, 0.62, 0.2), T('sine', 420, 1080, 0.62, 0.1), N(0.6, 'bandpass', 700, 1700, 4, 0.2), N(0.03, 'bandpass', 2200, 1400, 2, 0.5, 0.64)],
     'toy_tack': lambda: [T('square', 2600, 1900, 0.02, 0.1), N(0.02, 'highpass', 4000, 3000, 1, 0.3)],
-    # cap gun: a sharp crack every shot; the cylinder swings out, the spent ring is flicked off, a new one clicks on
-    'toy_shot_smg': lambda: [N(0.03, 'highpass', 5200, 2600, 0.7, 1.2), N(0.05, 'bandpass', 2200, 1200, 1.2, 0.8), T('square', 1300, 420, 0.02, 0.2)],
+    # the cap gun (1.48.0, CapArt): '딱!' every shot, the cap's sharp crack (the paper and the powder bursting: a bright snap and
+    # its body), the hammer's knock in the plastic and a small low pop, a crackle of the burning powder after it and the gun's
+    # faint ring. (Its first three layers' noise as it was: the sounds after it keep theirs; the rest have noise of their own)
+    'toy_shot_smg': lambda: [N(0.03, 'highpass', 4200, 2200, 0.7, 1.35), N(0.05, 'bandpass', 1900, 900, 0.9, 0.9), T('square', 1500, 520, 0.018, 0.22),
+                             T('sine', 240, 95, 0.05, 0.5), T('sine', 3300, 3240, 0.07, 0.07, 0.004), NO(4801, 0.09, 'bandpass', 3600, 1500, 0.8, 0.22, 0.012)]
+                            + [NO(4810 + i, 0.004, 'highpass', 5200, 4200, 1, 0.35 - 0.08 * i, 0.02 + 0.017 * i) for i in range(4)],
     'toy_hit_smg': lambda: [N(0.02, 'bandpass', 2000, 1200, 2, 0.4), T('sine', 600, 300, 0.03, 0.2)],
-    'toy_cyl_open': lambda: [N(0.03, 'bandpass', 2400, 1500, 2, 0.5), T('square', 1100, 700, 0.02, 0.1)],
-    'toy_ring_off': lambda: [T('square', 1500, 900, 0.02, 0.14), N(0.02, 'highpass', 3600, 2400, 1, 0.3), T('sine', 2200, 1500, 0.04, 0.1, 0.12)],
-    'toy_ring_on': lambda: [N(0.025, 'bandpass', 1800, 1200, 2, 0.5), T('square', 800, 600, 0.02, 0.12), N(0.02, 'bandpass', 2600, 1900, 2, 0.4, 0.06)],
-    'toy_cyl_shut': lambda: [N(0.035, 'bandpass', 1600, 800, 1.5, 0.75), T('square', 520, 300, 0.03, 0.2)],
+    # the latch pushed and the cylinder swung out on its crane: the latch's click, the crane's short slide, its stop
+    'toy_cyl_open': lambda: [N(0.03, 'bandpass', 2600, 1700, 2, 0.8), T('square', 1250, 1000, 0.015, 0.2), NO(4820, 0.09, 'bandpass', 1800, 2600, 1.4, 0.24, 0.02),
+                             NO(4821, 0.018, 'bandpass', 2200, 1500, 2, 0.8, 0.11), T('square', 900, 760, 0.02, 0.22, 0.11), T('sine', 2650, 2630, 0.12, 0.1, 0.11)],
+    # the burnt ring flicked off with a finger: the nail's 'tok' on the plastic, and the ring landing far off, bouncing
+    'toy_ring_off': lambda: [T('square', 1700, 1150, 0.016, 0.16), N(0.02, 'highpass', 3800, 2600, 1, 0.35), T('sine', 900, 700, 0.04, 0.22)]
+                            + [x for i, (d, g) in enumerate([(0.5, 0.2), (0.57, 0.13), (0.61, 0.08), (0.635, 0.05)])
+                               for x in (NO(4830 + i, 0.008, 'bandpass', 3000, 2400, 2, g, d), T('square', 2100 - 150 * i, 1900 - 150 * i, 0.008, g * 0.4, d))],
+    # the next ring pressed onto the cylinder's star: two quick plastic clicks as it seats, and the body's knock
+    'toy_ring_on': lambda: [N(0.025, 'bandpass', 2000, 1400, 2, 0.8), T('square', 1350, 1100, 0.014, 0.22), T('sine', 640, 460, 0.04, 0.3),
+                            N(0.02, 'bandpass', 2800, 2000, 2, 0.7, 0.035), T('square', 1550, 1300, 0.012, 0.2, 0.035)],
+    # the wrist's snap that shuts the cylinder: its clack home, the latch catching, a short ring of the steel
+    'toy_cyl_shut': lambda: [N(0.035, 'bandpass', 1700, 850, 1.5, 0.8), T('square', 560, 320, 0.03, 0.22), T('sine', 190, 110, 0.06, 0.35),
+                             NO(4840, 0.012, 'highpass', 4200, 3000, 1, 0.45, 0.022), T('square', 1500, 1400, 0.012, 0.12, 0.022),
+                             T('sine', 1950, 1940, 0.16, 0.08, 0.004), T('sine', 2870, 2860, 0.1, 0.05, 0.004)],
     # bottle rocket: the fuse fizzes, then a long whistle away, and a pop with crackles
     'toy_shot_rocket': lambda: [N(0.22, 'highpass', 6500, 4200, 0.6, 0.5), N(0.9, 'bandpass', 1100, 3800, 1.2, 0.7, 0.2), T('sine', 1500, 2700, 0.85, 0.2, 0.22), N(0.5, 'lowpass', 900, 250, 0.6, 0.3, 0.2)],
     'toy_boom': lambda: [N(0.22, 'lowpass', 3200, 200, 0.7, 1.5), T('sine', 210, 70, 0.22, 0.8), N(0.03, 'highpass', 6000, 3500, 0.8, 0.5, 0.18), N(0.03, 'highpass', 5500, 3200, 0.8, 0.45, 0.27),

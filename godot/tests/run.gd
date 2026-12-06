@@ -2150,8 +2150,8 @@ func _ready() -> void:
 					if f9 > 0.6 and model.get_node("band").position.z > 0.3: seen.drawn = true
 					if f9 > 0.9 and model.get_node("tack").visible: seen.tack = true
 				"smg":
-					if f9 > 0.2 and f9 < 0.5 and model.get_node("cyl").position.x > 0.05: seen.open = true
-					if f9 > 0.42 and f9 < 0.5 and not model.get_node("ring").visible: seen.gone = true
+					if f9 > 0.2 and f9 < 0.5 and (model.get_node("crane") as Node3D).rotation.z > 1.0: seen.open = true   # (the cylinder swung out on its crane, 1.48.0)
+					if f9 > 0.42 and f9 < 0.5 and not (model.get_node("crane/cyl/ring") as Node3D).visible: seen.gone = true
 				"rocket":
 					if f9 > 0.3 and model.get_node("rocket").visible: seen.inn = true
 					if f9 > 0.15 and f9 < 0.5 and (model.get_node("lhand/pinch") as Node3D).visible and not (model.get_node("lhand/grip") as Node3D).visible: seen.pinch = true
@@ -2501,6 +2501,92 @@ func _ready() -> void:
 	check("each ball of fire swells from a narrow jet out of the burner (%.2f m at first) to a billow where it burns out, slowly at first (under a fifth of the way a tenth of its life in), as the screen draws it too; drawn from pictures of its own: a soft glow and %d balls of burning gas" % [Fx.TORCH_W.x, Fx.FIRE_KINDS],
 		tw_grows and is_equal_approx(float(tw_ws[0]), Fx.TORCH_W.x) and is_equal_approx(float(tw_ws[10]), 4.0) and float(tw_ws[1]) < 0.2 * 4.0 and float(tw_ws[5]) > 0.4 * 4.0 and float(tw_ws[5]) < 0.9 * 4.0
 		and tw_code.contains("(0.8 * gone + 0.2 * gone * gone)") and tw_code.contains("pow(k, 1.5)") and tw_tex, [tw_ws, tw_tex])
+	# ---- the cap gun (1.48.0): the moving picture's revolver of a toy (a ring of red caps in its cylinder), its shot (a crack, a flash, white smoke), its reload (the cylinder swung out, the burnt ring flicked off, the next pressed on, the snap that shuts it) ----
+	var cp_m := Toys.build("smg"); var cp_miss := []
+	for cp_nm in ["front", "frame", "shroud", "crane", "crane/arm", "crane/cyl", "crane/cyl/body", "crane/cyl/ring", "hammer", "trigger", "latch", "rhand", "rarm", "rindex", "rthumb", "lhand/grip", "lhand/pinch",
+			"spent", "fresh", "sparks", "star0", "star1", "core", "tongue", "gap", "gap2", "haze/haze_add", "haze/haze_sub"]:
+		if cp_m.get_node_or_null(cp_nm) == null: cp_miss.push_back(cp_nm)
+	var cp_v := func(cp_n: String) -> bool: return (cp_m.get_node(cp_n) as Node3D).visible
+	check("the cap gun is the moving picture's toy: a revolver's frame and grip, a smoked see-through shroud over its bright barrel, the cylinder on its crane with a ring of caps in its back, the hammer, the trigger, the thumb latch; your right hand on the grip (its first finger on the trigger, its thumb), your left on the foregrip; as it comes the cylinder shut, its ring in it, no other ring about, no fire, no shimmer; named 연발 딱총",
+		cp_miss.is_empty() and is_zero_approx((cp_m.get_node("crane") as Node3D).rotation.z) and cp_v.call("crane/cyl/ring") and not cp_v.call("spent") and not cp_v.call("fresh")
+		and cp_v.call("lhand/grip") and not cp_v.call("lhand/pinch") and not cp_v.call("star0") and not cp_v.call("star1") and not cp_v.call("core") and not cp_v.call("tongue") and not cp_v.call("gap")
+		and not cp_v.call("haze") and not cp_v.call("sparks") and Toys.NAMES.smg == "연발 딱총" and is_equal_approx(CapArt.RELOAD, float(Weapons.LIST.smg.reload)), cp_miss)
+	var cp_pic: Dictionary = ToyKit.gun_shape("smg"); var cp_cols := {}
+	for cp_q: Array in cp_pic.parts: var cp_h: String = (cp_q[cp_q.size() - 1] as Color).to_html(false); cp_cols[cp_h] = int(cp_cols.get(cp_h, 0)) + 1
+	check("its shelf picture is the toy too, from the side: the black grip, the smoked frame, the grey cylinder with the red edge of its ring of caps, the bright barrel through the smoked shroud, the front sight's orange insert; wider than it is tall",
+		cp_cols.has("1d1d1e") and cp_cols.has("37312c") and cp_cols.has("4a4d51") and cp_cols.has("c0141c") and cp_cols.has("a3a7ad") and int(cp_cols.get("2a2622", 0)) >= 5 and cp_cols.has("ff7518")
+		and (cp_pic.box as Rect2).size.x > (cp_pic.box as Rect2).size.y, cp_cols)
+	# its shot: the hammer falls on a cap, the trigger held; a flash out of the muzzle and the gap, sparks, a light; the cylinder a step on (a cap a shot: eight caps, each struck five times in a ring of 40)
+	var cp_at := func(cp_fa: float, cp_ma: float, cp_sa: float) -> Dictionary:
+		var cp_ra: Dictionary = CapArt.pose(cp_m, cp_fa, cp_ma, 40.0, cp_sa)
+		for cp_na in ["star0", "star1", "core", "tongue", "gap", "gap2", "sparks", "haze", "spent", "fresh", "lhand/grip", "lhand/pinch", "crane/cyl/ring"]: cp_ra["v_" + cp_na] = (cp_m.get_node(cp_na) as Node3D).visible
+		cp_ra["thumb"] = (cp_m.get_node("rthumb") as Node3D).rotation.x
+		return cp_ra
+	cp_at.call(-1.0, 40.0, 9.0)
+	var cp_s0: Dictionary = cp_at.call(-1.0, 39.0, 0.01); var cp_s1: Dictionary = cp_at.call(-1.0, 39.0, 0.03); var cp_s2: Dictionary = cp_at.call(-1.0, 39.0, 0.3)
+	var cp_steps := []
+	for cp_u in [1.0, 2.0, 8.0, 9.0]: cp_steps.push_back(snappedf(float(cp_at.call(-1.0, 40.0 - cp_u, 0.5).cyl) / (TAU / 8.0), 0.001))
+	check("its shot as the moving picture shows it: the trigger pulled, a star of fire out of the muzzle with its white middle and tongue, a flash out of the gap between the cylinder and the barrel, sparks, an orange light; the hammer cocked back after it (the next to fall); at 0.3 s all gone and the trigger back; each shot turns the cylinder a cap on (an eighth), round and round: 40 shots strike each of its 8 caps 5 times",
+		cp_s0.flash and (cp_s0.v_star0 or cp_s0.v_star1) and cp_s0.v_core and cp_s0.v_tongue and cp_s0.v_gap and cp_s0.v_sparks and cp_s0.light > 0.5 and is_equal_approx(cp_s0.trigger, CapArt.TRIGGER_PULL)
+		and is_equal_approx(cp_s1.hammer, CapArt.HAMMER_COCK) and not cp_s2.flash and not cp_s2.v_core and not cp_s2.v_tongue and not cp_s2.v_gap and cp_s2.light == 0.0 and cp_s2.trigger == 0.0 and cp_s2.hammer == 0.0
+		and cp_steps == [-1.0, -2.0, -8.0, -9.0] and int(Weapons.LIST.smg.mag) == 40, [cp_s0, cp_s1, cp_s2, cp_steps])
+	# its reload, as the moving picture's: the thumb pushes the latch, the crane swings out; the left hand lets go of the foregrip, takes the burnt ring by its edge and flicks it off (it flies away, falling); brings the next up, turns it to the star and presses it on; the snap shuts the cylinder; the hand back on the foregrip
+	var cp_rl := {"latch": 0.0, "thumb": 0.0, "open": 9.0, "shut_out": 0.0, "ring_wrong": [], "spent_wrong": [], "fresh_wrong": [], "hand_wrong": [], "far": 0.0, "fall": 0.0, "seat": 9.0, "turned": 0.0, "end": {}}
+	var cp_seat0: Vector3 = Vector3.INF
+	for i in 201:
+		var cpf := i / 200.0; var cpr: Dictionary = cp_at.call(cpf, 0.0, 9.0 + cpf * CapArt.RELOAD)
+		cp_rl.latch = maxf(cp_rl.latch, float(cpr.latch)); cp_rl.thumb = maxf(cp_rl.thumb, float(cpr.thumb))
+		if cpf >= CapArt.R_SWING.y and cpf <= CapArt.R_SNAP.x: cp_rl.open = minf(cp_rl.open, float(cpr.crane) / CapArt.CRANE_OPEN)
+		if cpf < CapArt.R_SWING.x or cpf >= CapArt.R_SNAP.y: cp_rl.shut_out = maxf(cp_rl.shut_out, absf(float(cpr.crane)))
+		if bool(cpr["v_crane/cyl/ring"]) != (cpf < CapArt.R_OFF or cpf >= CapArt.R_ON): (cp_rl.ring_wrong as Array).push_back(cpf)
+		var cp_fly := (cpf - CapArt.R_OFF) * CapArt.RELOAD
+		if bool(cpr.v_spent) != (cpf >= CapArt.R_OFF and cp_fly < CapArt.FLY_T): (cp_rl.spent_wrong as Array).push_back(cpf)
+		if cpr.v_spent:
+			var cp_sp: Vector3 = (cp_m.get_node("spent") as Node3D).position
+			if cp_seat0 == Vector3.INF: cp_seat0 = cp_sp
+			cp_rl.far = maxf(cp_rl.far, cp_sp.distance_to(cp_seat0)); cp_rl.fall = minf(cp_rl.fall, cp_sp.y - cp_seat0.y)
+		if bool(cpr.v_fresh) != (cpf >= CapArt.R_BRING.x and cpf < CapArt.R_ON): (cp_rl.fresh_wrong as Array).push_back(cpf)
+		if cpf >= CapArt.R_PRESS.y - 0.006 and cpf < CapArt.R_ON: cp_rl.seat = minf(cp_rl.seat, (cp_m.get_node("fresh") as Node3D).transform.origin.distance_to(CapArt._seat(CapArt.CRANE_OPEN, 0.0).origin))
+		var cp_pinch: bool = cpf >= CapArt.R_LET.y and cpf < CapArt.R_BACK.x
+		if (cpr.hand == "pinch") != cp_pinch or bool(cpr["v_lhand/pinch"]) != cp_pinch or bool(cpr["v_lhand/grip"]) == cp_pinch: (cp_rl.hand_wrong as Array).push_back(cpf)
+		if cpf >= CapArt.R_TURN.y and cpf < CapArt.R_ON: cp_rl.turned = maxf(cp_rl.turned, absf(float(cpr.cyl)))
+		if i == 200: cp_rl.end = cpr
+	var cp_e: Dictionary = cp_rl.end
+	check("its reload as the moving picture shows it: your right thumb up on the latch pushes it, the crane swings the cylinder out (and stays out); your left hand lets go of the foregrip, pinches the burnt ring off by its edge and it flies away, falling, out of sight; the cylinder turned back to its first chamber; the next ring brought up in your fingers and pressed onto the star (there, where the burnt one was); the snap shuts the cylinder; your hand back on the foregrip",
+		cp_rl.latch > 0.99 and cp_rl.thumb > 0.5 and cp_rl.open > 0.999 and cp_rl.shut_out < 1e-5 and (cp_rl.ring_wrong as Array).is_empty() and (cp_rl.spent_wrong as Array).is_empty() and (cp_rl.fresh_wrong as Array).is_empty()
+		and (cp_rl.hand_wrong as Array).is_empty() and cp_rl.far > 0.3 and cp_rl.fall < -0.2 and cp_rl.seat < 0.003 and cp_rl.turned < 1e-5
+		and is_zero_approx(float(cp_e.crane)) and cp_e["v_crane/cyl/ring"] and not cp_e.v_spent and not cp_e.v_fresh and cp_e.hand == "grip" and is_zero_approx(float(cp_e.latch)), cp_rl)
+	var cp_snd: Array = Toys.RELOAD_SND.smg; var cp_names: Array = cp_snd.map(func(cp_q8): return cp_q8[1]); var cp_files := true
+	for cp_n8 in cp_names + ["toy_shot_smg"]: cp_files = cp_files and ResourceLoader.exists("res://sounds/%s.wav" % cp_n8)
+	check("its reload heard as it is seen: the cylinder out as the latch goes, the burnt ring off as it is flicked, the next on as it is pressed home, the snap as it shuts; each sound (and its '딱' shot) made from its recipe",
+		cp_names == ["toy_cyl_open", "toy_ring_off", "toy_ring_on", "toy_cyl_shut"] and cp_files and is_equal_approx(float(cp_snd[0][0]), CapArt.R_OPEN) and is_equal_approx(float(cp_snd[1][0]), CapArt.R_OFF)
+		and is_equal_approx(float(cp_snd[2][0]), CapArt.R_ON) and is_equal_approx(float(cp_snd[3][0]), CapArt.R_SHUT) and CapArt.R_OPEN >= CapArt.R_LATCH.x and CapArt.R_OPEN <= CapArt.R_SWING.y
+		and CapArt.R_OFF >= CapArt.R_FLICK.x and CapArt.R_OFF <= CapArt.R_FLICK.y and CapArt.R_ON >= CapArt.R_PRESS.x and CapArt.R_SHUT >= CapArt.R_SNAP.x and CapArt.R_SHUT <= CapArt.R_SNAP.y, cp_names)
+	# its smoke, white as the moving picture's: a puff out of the muzzle and one out of the gap each shot, a thread now and then; after a burst threads curling up off the muzzle and the gap for 2.5 s, then nothing more; the shimmer over the barrel as it fires
+	var cp_sm := GunSmoke.new(); add_child(cp_sm); var cp_xf := Transform3D.IDENTITY; cp_at.call(-1.0, 40.0, 9.0); CapArt.smoke(cp_m, 9.0, 0.0, cp_sm, cp_xf)
+	for i in 18:
+		cp_at.call(-1.0, 39.0 - i, 0.0); CapArt.smoke(cp_m, 0.0, 0.0, cp_sm, cp_xf); cp_at.call(-1.0, 39.0 - i, 0.045); CapArt.smoke(cp_m, 0.045, 0.045, cp_sm, cp_xf); cp_sm.step(0.045)
+	var cp_puffs := cp_sm.count(""); var cp_w0 := cp_sm.count("wisp"); var cp_hz: Dictionary = cp_at.call(-1.0, 22.0, 0.045)
+	var cp_white: bool = cp_sm.p.all(func(q): return not (str(q[9]) in GunSmoke.BROAD))
+	var cp_s := 0.045; var cp_mid := 0; var cp_late := 0; var cp_tops := []; var cp_spin0 := true; var cp_top := CapArt.EXIT + Vector3(0.0, 0.010, 0.006)
+	while cp_s < 3.2:
+		var cp_n0 := cp_sm.p.size(); cp_s += 0.05; cp_at.call(-1.0, 22.0, cp_s); CapArt.smoke(cp_m, cp_s, 0.05, cp_sm, cp_xf)
+		var cp_new: Array = cp_sm.p.slice(cp_n0)
+		if cp_s > 2.6: cp_late += cp_new.size()
+		for cp_q: Array in cp_new:   # (the thread off the muzzle: its puffs one after another)
+			if str(cp_q[9]) == "wisp" and (cp_q[2] as Vector3).distance_to(cp_top) < 0.01: cp_tops.push_back(float(cp_q[7])); cp_spin0 = cp_spin0 and float(cp_q[8]) == 0.0
+		cp_sm.step(0.05)
+		if absf(cp_s - 1.045) < 0.026: cp_mid = cp_sm.count("wisp")
+	var cp_thread := cp_tops.size() >= 50 and cp_spin0
+	for cp_j in cp_tops.size() - 1: cp_thread = cp_thread and absf(angle_difference(float(cp_tops[cp_j]), float(cp_tops[cp_j + 1]))) < 0.1
+	var cp_hz_after: Dictionary = cp_at.call(-1.0, 22.0, cp_s)
+	check("its smoke, white as the moving picture's (none of it the machine gun's grey cloud): each shot a puff out of the muzzle and one out of the gap (%d in the air after 18 shots), every third a thread rising; once it stops threads of smoke curling up off the muzzle and the gap, each a run of puffs that curl the same way (%d in the air a second after); none let out after 2.6 s; the shimmer over the barrel built up as it fires (%.2f) and gone after" % [cp_puffs, cp_mid, float(cp_hz.haze)],
+		cp_puffs >= 30 and cp_w0 >= 5 and cp_white and cp_mid >= 25 and cp_thread and cp_late == 0 and float(cp_hz.haze) > 0.5 and cp_hz.v_haze and not cp_hz_after.v_haze and cp_sm.p.size() <= GunSmoke.CAP,
+		[cp_puffs, cp_w0, cp_white, cp_mid, cp_thread, cp_tops.size(), cp_late, cp_hz.haze, cp_hz_after.haze])
+	cp_sm.queue_free(); cp_m.free()
+	var cp_eye := Vector3(0.1, 1.6, 0.3); var cp_gx := Transform3D(Basis.from_euler(Vector3(0.05, 0.2, 0.0)), Vector3(0.2, 1.4, -0.1))
+	check("its shot goes off on the line from your eye through its muzzle, %.1f m out" % CapArt.SHOT_OUT, absf(CapArt.shot_from(cp_eye, cp_gx).distance_to(cp_eye) - CapArt.SHOT_OUT) < 1e-4
+		and (CapArt.shot_from(cp_eye, cp_gx) - cp_eye).normalized().dot((cp_gx * CapArt.EXIT - cp_eye).normalized()) > 0.99999)
 	fxn.clear(); g.reset(Toys.ORDER.duplicate()); pl.reset(0.0, 56.0, 0.0); pl.update(0.0, cam, 0.0)
 	gm.begin(1); Snd.played.clear(); g.reset(["pistol", "rifle"]); g.cur = "rifle"; g.cooldown = 0.0; pl.reset(0, 6, 0); pl.pitch = 1.2; pl.update(0.0, cam, 0.0); g.trigger = true; simt.call(0.2); g.trigger = false
 	check("outside the toy room the guns sound as before", not g.toy and Snd.played.has("shot_rifle") and not Snd.played.has("toy_shot_rifle"))

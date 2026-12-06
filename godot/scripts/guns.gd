@@ -330,8 +330,6 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 	kick_z += W.kick; kick_rot += W.kick * 1.6; bloom = minf(bloom + W.bloom, 0.05); flash_t = 0.045
 	Snd.play(("toy_shot_" + cur) if toy else ("shot_" + W.sound))
 	if not toy and fx and ads < 0.5: fx.glow(muz, f * 2.0 + Vector3(0, 0.4, 0), 0.5, 0.05, 0.18, Color(0.35, 0.33, 0.32, 0.35), -0.5, 3.0)   # gun smoke (none down the sights)
-	if toy and fx:
-		if cur == "smg": fx.smoke(muz)
 	if W.pellets > 1 or W.get("scope", false): _pump_t = 0.52 if W.get("scope", false) else 0.28
 	if auto_reload and s.mag == 0 and s.reserve > 0: _auto_reload_t = 0.26; _auto_reload_for = cur
 	player.shake = maxf(player.shake, 0.18 if (W.pellets > 1 or W.get("scope", false)) else 0.05)

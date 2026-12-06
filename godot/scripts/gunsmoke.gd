@@ -22,11 +22,14 @@ func _init() -> void:
 	custom_aabb = AABB(Vector3(-50, -50, -50), Vector3(100, 100, 100))   # (never culled: it is always about the camera)
 
 ## a puff: where and how fast (in the lens's space, as the gun is), how long, its size at start and at end (metres across),
-## its opacity, its kind (to count by), and how much it curls as it rises
-func emit(at: Vector3, vel: Vector3, life: float, s0: float, s1: float, alpha: float, kind := "", curl := 0.0) -> void:
+## its opacity, its kind (to count by), and how much it curls as it rises; and, given one (0 or more), its turn, not spun:
+## puffs let out one after another with turns close together curl the same way, a thread of smoke (as a cigarette's) that
+## sways as the turns move on
+func emit(at: Vector3, vel: Vector3, life: float, s0: float, s1: float, alpha: float, kind := "", curl := 0.0, turn := -1.0) -> void:
 	_seed += 1
 	var r := RandomNumberGenerator.new(); r.seed = hash(_seed * 31 + 7); var L := _lens()
 	var q := [0.0, life, L * at, L.basis * vel, s0, s1, alpha, r.randf() * TAU, r.randf_range(-1.2, 1.2), kind, curl]
+	if turn >= 0.0: q[7] = turn; q[8] = 0.0
 	if p.size() < CAP: p.push_back(q)
 	else:   # (a full pool: the oldest goes)
 		var old := 0
