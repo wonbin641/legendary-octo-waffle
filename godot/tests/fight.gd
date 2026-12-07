@@ -33,9 +33,9 @@ func check(name: String, ok: bool, info = "") -> void:
 # the pieces, each played in a game of its own: a fight in each stage (9: stage 5, the toy room, in its first mode; 10:
 # stage 6-1, the elves' Silverwood, in its swap mode), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, 6-1's swap keys, the toy flamethrower, the toy slingshot's
-# shot, falling
+# shot, the ruler's swing, falling
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16",
-	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "swapkeys", "flame", "sling", "death"]
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "swapkeys", "flame", "sling", "ruler", "death"]
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
 # each in a game of its own (1.11.0), most fights pass on all ten (1-2: 7, stage 2: 8, 3-1: 9, 6-2's dwarf: 8), the toy
@@ -69,6 +69,7 @@ func _ready() -> void:
 		"swapkeys": _swap_keys()
 		"flame": _toy_flame()
 		"sling": _toy_sling()
+		"ruler": _toy_ruler()
 		"death": _death_stops()
 		_: check("a piece called " + one, false)
 	get_tree().quit(1 if fails > 0 else 0)
@@ -413,6 +414,35 @@ func _toy_sling() -> void:
 		seen.push_back([aim, g.ads, on_line, from_gap, eye.distance_to(muz)]); ok = ok and on_line and from_gap
 	g.ads_held = false
 	check("stage 5: the bouncy-ball slingshot's ball goes off between its fork's heads (on the line from your eye to the gap, %.1f m out, as any shot starts), at the hip and aimed, its rainbow from there with it" % SlingArt.SHOT_OUT, ok, seen)
+	main.command("menu")
+
+## stage 5's jab (1.58.0): the toy in your hands goes and the 30 cm ruler is swung across the view in your fist, posed as
+## RulerArt's swing says (its fist's x as the toys' for the screen's shape) in the game's own frames: up from under the
+## view at your right, across the middle of the view as the blow lands, on down out of sight at your left; then the
+## toy, not the ruler, and it comes back up from under the view as the swing's last 0.2 s run out
+func _toy_ruler() -> void:
+	main.command("start 9")
+	var g = main.guns; g.switch_slot(g.slots.find("pistol"))
+	for i in 30: main.tick(DT); main._pose_gun(DT)
+	var rest: Vector3 = main.view.position; var toy: Node3D = main.toy_models.pistol; var R: Node3D = main.ruler; var cam: Camera3D = main.cam
+	var hs := clampf((main.hud.size.x / maxf(1.0, main.hud.size.y)) / 1.5, 0.55, 1.0); var vr: Rect2 = main.get_viewport().get_visible_rect()
+	var held: bool = toy.visible and not R.visible
+	g.melee_cd = 0.0; g.melee_start(); var posed := true; var shown := true; var frames := 0; var crossed := false
+	while g.melee_on and frames < 40:
+		main.tick(DT); main._pose_gun(DT); frames += 1
+		if not g.melee_on: break
+		var u: float = g.melee_t / Weapons.MELEE_T; var sw: Array = RulerArt.swing(u); var want: Vector3 = sw[0]; want.x *= hs
+		posed = posed and main.view.position.is_equal_approx(want) and main.view.rotation.is_equal_approx(sw[1])
+		shown = shown and R.visible and not toy.visible
+		if u > 0.2 and u < 0.32:   # (the blow: the ruler across the middle of the view)
+			var tip := cam.unproject_position(R.global_transform * RulerArt.at(RulerArt.L0, 0.0)); var fist := cam.unproject_position(R.global_transform * RulerArt.at(RulerArt.GRIP_U, 0.0))
+			crossed = crossed or (tip.x < vr.size.x * 0.5 and fist.x > vr.size.x * 0.5 and Geometry2D.get_closest_point_to_segment(vr.size * 0.5, tip, fist).distance_to(vr.size * 0.5) < vr.size.y * 0.12)
+	main.tick(DT); main._pose_gun(DT)
+	var back_low: bool = toy.visible and not R.visible and main.view.position.y < rest.y - 0.05 and g.melee_cd > 0.0
+	for i in 10: main.tick(DT); main._pose_gun(DT)
+	var back_up: bool = main.view.position.is_equal_approx(rest) and toy.visible and not R.visible
+	check("stage 5's jab: the toy goes, the 30 cm ruler is swung across the view in your fist as its swing says (%d frames), across the middle of the view as the blow lands; then the toy again, brought back up from under the view" % frames,
+		held and posed and shown and crossed and back_low and back_up and frames >= 11, [held, posed, shown, crossed, back_low, back_up, frames])
 	main.command("menu")
 
 ## falling stops the fight there and then, as the browser game's: in the second before the result you neither walk nor fire

@@ -349,8 +349,9 @@ func _capsules(ci, guns: Guns) -> void:
 		x -= r + 5.0
 	var cd := clampf(guns.melee_cd / 0.62, 0.0, 1.0); var rc := Vector2(-22.0, 84.0)
 	capsule(ci, rc, 17.0, K.BLUE, cd, func() -> void:
-		K.solid(ci, Rect2(rc.x - 13.0, rc.y - 9.0, 26, 6), Color("ffe066"))   # the ruler, its centimetres marked
-		for i in 6: K.solid(ci, Rect2(rc.x - 11.0 + i * 4.4, rc.y - 9.0, 1, 3 if i % 2 == 0 else 2), K.INK))
+		K.solid(ci, Rect2(rc.x - 13.0, rc.y - 10.0, 26, 8), Color("a9cfdf"))   # the clear light blue ruler (RulerArt's), its centimetres marked, its hole
+		K.solid(ci, Rect2(rc.x - 13.0, rc.y - 4.0, 26, 1), Color("dff1f8")); K.disc(ci, Vector2(rc.x - 11.0, rc.y - 5.5), 1.3, Color("5f7984"))
+		for i in 6: K.solid(ci, Rect2(rc.x - 9.0 + i * 4.2, rc.y - 10.0, 1, 3 if i % 2 == 0 else 2), Color("0d293a")))
 	K.text(ci, "V", rc.x, rc.y + 16.0, 11, K.INK, "center", 3)
 	if m.game.tm != null and m.game.tm.key == "freeze":
 		var cc := Vector2(-62.0, 84.0); var cans := int(m.game.tm.mode.cans)

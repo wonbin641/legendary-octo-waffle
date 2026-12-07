@@ -1,13 +1,14 @@
 class_name Toys
 ## Stage 5's guns are toys. The same eight guns underneath, each drawn as something from the toy box, and one more that only
-## this stage has (the toy flamethrower: a gas can and a lighter on a pistol grip, TorchArt). The jab swings a 30 cm ruler.
+## this stage has (the toy flamethrower: a gas can and a lighter on a pistol grip, TorchArt). The jab swings a 30 cm ruler
+## (a clear light blue plastic one, modelled in full from the owner's picture: RulerArt, 1.58.0).
 ## Seven are modelled in full, each from the owner's pictures (the slingshot SlingArt, the bottle-rocket launcher BottleArt,
 ## the flamethrower TorchArt, the cap gun CapArt, the foam-dart blaster NerfArt, the tack crossbow XbowArt, the rubber-band
 ## gatling GatlingArt); the others are built of plain parts (parts)
 
 const NAMES := {"pistol": "다트 권총", "shotgun": "펌프 물총", "rifle": "너프 블래스터", "smg": "연발 딱총", "sniper": "압정 쇠뇌", "gl": "탱탱볼 새총",
 	"lmg": "고무줄 개틀링건", "rocket": "병로켓 발사기", "flame": "장난감 화염방사기", "ruler": "30cm 자"}
-const LENGTH := {"pistol": 0.3, "shotgun": 0.60, "rifle": 0.39, "smg": 0.37, "sniper": 0.39, "gl": 0.32, "lmg": 0.74, "rocket": 0.43, "flame": 0.43, "ruler": 0.5}
+const LENGTH := {"pistol": 0.3, "shotgun": 0.60, "rifle": 0.39, "smg": 0.37, "sniper": 0.39, "gl": 0.32, "lmg": 0.74, "rocket": 0.43, "flame": 0.43, "ruler": 0.314}
 const ORDER := ["pistol", "shotgun", "rifle", "smg", "sniper", "gl", "lmg", "rocket", "flame"]
 ## where a toy is held at the hip, if not where the others are: the slingshot a little up and in, so its drawn pouch and
 ## your hand on it are not under the toy's name at the bottom right; the gatling lower and further out (your left hand is
@@ -67,10 +68,16 @@ static func parts(id: String) -> Array:
 		"lmg": return _gatling()   # the rubber-band gatling (its model in your hands is GatlingArt's; this is its shelf picture)
 		"rocket": return _bottle()   # the bottle-rocket launcher (its model in your hands is BottleArt's; this is its shelf picture)
 		"flame": return _torch()   # the toy flamethrower (its model in your hands is TorchArt's; this is its shelf picture)
-		"ruler": return [   # a clear yellow 30 cm ruler with its centimetre marks
-			["b", 0.036, 0.004, 0.5, 0, 0, -0.25, "ffe066", 0.3, 0.0, 0.8], ["b", 0.012, 0.005, 0.002, -0.01, 0.001, -0.05, "2b2d42"], ["b", 0.012, 0.005, 0.002, -0.01, 0.001, -0.1, "2b2d42"], ["b", 0.018, 0.005, 0.002, -0.008, 0.001, -0.15, "2b2d42"],
-			["b", 0.012, 0.005, 0.002, -0.01, 0.001, -0.2, "2b2d42"], ["b", 0.012, 0.005, 0.002, -0.01, 0.001, -0.25, "2b2d42"], ["b", 0.018, 0.005, 0.002, -0.008, 0.001, -0.3, "2b2d42"], ["b", 0.012, 0.005, 0.002, -0.01, 0.001, -0.35, "2b2d42"],
-			["b", 0.012, 0.005, 0.002, -0.01, 0.001, -0.4, "2b2d42"], ["b", 0.018, 0.005, 0.002, -0.008, 0.001, -0.45, "2b2d42"]]
+		"ruler":   # the 30 cm ruler (its model in your fist is RulerArt's; this is its picture, seen from its printed face): the clear
+			# light blue plastic, the bevel along its foot, the hole near its 0 end, its marks: the centimetres' and the half
+			# centimetres' down from its top edge (the millimetres' too fine for this picture), the bevel's
+			var p: Array = [["b", 0.003, 0.038, 0.314, 0, 0, -0.157, "a9cfdf", 0.3, 0.0, 0.85], ["b", 0.0032, 0.0012, 0.314, 0, -0.0141, -0.157, "cfeaf5"],
+				["s", 0.00375, 0, -0.0005, -0.0112, "e4f2f8"], ["s", 0.003, 0, -0.0005, -0.0112, "6f8790"]]
+			for i in 61:
+				var cm := i % 2 == 0; var z := -0.007 - 0.005 * i
+				p.push_back(["b", 0.0034, 0.0061 if cm else 0.0055, 0.0007, 0, 0.019 - (0.00305 if cm else 0.00275), z, "0d293a"])
+				p.push_back(["b", 0.0034, 0.0034 if cm else 0.0017, 0.0007, 0, -0.018 + (0.0017 if cm else 0.00085), z, "0d293a"])
+			return p
 	return []
 
 ## the bottle-rocket launcher's shelf picture, from the side as the picture it came from (BottleArt's measures): the copper
@@ -489,6 +496,7 @@ static func build(id: String) -> Node3D:
 	if id == "sniper": return XbowArt.build()   # (and the tack crossbow, 1.54.0: the laser pointer rifle it took the place of is 응애's prize now, LaserArt)
 	if id == "lmg": return GatlingArt.build()   # (and the rubber-band gatling, 1.55.0)
 	if id == "shotgun": return WaterArt.build()   # (and the pump water gun, 1.56.0)
+	if id == "ruler": return RulerArt.build()   # (and the 30 cm ruler the jab swings, 1.58.0)
 	var g := Node3D.new()
 	for p0: Array in parts(id):
 		var p := p0.duplicate(); var tag := ""

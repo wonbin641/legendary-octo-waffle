@@ -289,7 +289,12 @@ func _pose_gun(dt: float) -> void:
 	elif toy and guns.cur == "sniper" and guns.shot_by == "sniper" and guns.st().mag > 0:   # (the crossbow turned a little to your left hand as it draws the string again after a shot and lays the next tack)
 		var tc := XbowArt.cock_tip(guns.since_shot); rot.x += tc.x; rot.z += tc.y; pos.y += tc.z; pos.x += tc.w
 	if guns.switch_t > 0.0: var c2 := sin(guns.switch_t / 0.36 * PI); pos.y -= c2 * 0.3; rot.x -= c2 * 0.6
-	if guns.melee_on:  # the jab: the gun thrusts forward and turns on its side, then comes back
+	if toy and guns.melee_on:   # stage 5's jab: the toy down out of sight, the 30 cm ruler cut across the view in your fist (RulerArt, 1.58.0)
+		var ru := guns.melee_t / Weapons.MELEE_T; var sw := RulerArt.swing(ru)
+		pos = sw[0]; pos.x *= hip_scale; rot = sw[1]; RulerArt.pose(ruler, ru, hip_scale)
+	elif toy and guns.melee_cd > 0.0:   # ...and the toy brought back up as the swing's last 0.2 s run out
+		var c3 := _smooth(0.0, 1.0, guns.melee_cd / 0.2); pos.y -= c3 * 0.3; rot.x -= c3 * 0.6
+	elif guns.melee_on:  # the jab: the gun thrusts forward and turns on its side, then comes back
 		var u := guns.melee_t / Weapons.MELEE_T; var k := u / 0.28 if u < 0.28 else maxf(0.0, 1.0 - (u - 0.28) / 0.72); var j := k * k * (3.0 - 2.0 * k)
 		pos += Vector3(-j * 0.12, j * 0.03, -j * 0.3); rot += Vector3(j * 0.15, j * 0.9, j * 0.35)
 	# the antidote: the gun goes down, the left forearm comes up across the view and the needle goes in

@@ -3486,6 +3486,102 @@ func _ready() -> void:
 		[wq_hit, wq_n, wq_jets.size(), wq_jt, wq_at, wq_wet, wq_root, Snd.played])
 	g.reset(Toys.ORDER.duplicate())
 	check("...and a stage begun again leaves none of its water", g.squirts.flying.is_empty() and g.squirts.wet.is_empty(), [g.squirts.flying.size(), g.squirts.wet.size()])
+	# ---- stage 5's jab (1.58.0, the owner's picture): the 30 cm ruler, clear light blue plastic, in your fist (RulerArt)
+	var rl := Toys.build("ruler"); var rl_miss := []
+	for rl_nm in ["back", "edge", "face", "ink", "hand", "arm"]:
+		if rl.get_node_or_null(rl_nm) == null: rl_miss.push_back(rl_nm)
+	var rl_corners := func(m: Mesh) -> PackedVector3Array:   # (its triangles' corners as built: get_faces() rounds them to 0.1 mm)
+		var A := m.surface_get_arrays(0); var V: PackedVector3Array = A[Mesh.ARRAY_VERTEX]; var I: PackedInt32Array = A[Mesh.ARRAY_INDEX]; var out := PackedVector3Array()
+		for i in I: out.push_back(V[i])
+		return out
+	var rl_box := RulerArt.plastic("face").get_aabb().merge(RulerArt.plastic("back").get_aabb()).merge(RulerArt.plastic("edge").get_aabb())
+	var rl_face: PackedVector3Array = rl_corners.call(RulerArt.plastic("face")); var rl_back: PackedVector3Array = rl_corners.call(RulerArt.plastic("back")); var rl_hole := RulerArt.HOLE * RulerArt.S; var rl_holed := false
+	for rl_fs: PackedVector3Array in [rl_face, rl_back]:
+		for i in range(0, rl_fs.size(), 3):
+			var a3 := rl_fs[i]; var b3 := rl_fs[i + 1]; var c3 := rl_fs[i + 2]
+			if Geometry2D.point_is_inside_triangle(rl_hole, Vector2(a3.x, a3.y), Vector2(b3.x, b3.y), Vector2(c3.x, c3.y)): rl_holed = true
+	var rl_wall: PackedVector3Array = rl_corners.call(RulerArt.plastic("edge")); var rl_wall_n := 0
+	for q in rl_wall:
+		if absf(Vector2(q.x, q.y).distance_to(rl_hole) - RulerArt.HOLE_R * RulerArt.S) < 1e-6: rl_wall_n += 1
+	var rl_foot := 1.0; var rl_top_lo := 1.0; var rl_top_hi := -1.0
+	for q in rl_face:
+		if q.y < (-RulerArt.HW + 0.01) * RulerArt.S: rl_foot = minf(rl_foot, q.z)
+		if q.y >= RulerArt.CREASE * RulerArt.S - 1e-7: rl_top_lo = minf(rl_top_lo, q.z); rl_top_hi = maxf(rl_top_hi, q.z)
+	var rl_fm: ShaderMaterial = (rl.get_node("face") as MeshInstance3D).material_override; var rl_cm: ShaderMaterial = rl_fm.next_pass if rl_fm != null else null
+	var rl_tris := 0
+	for rl_n: Node in rl.get_children():
+		if rl_n is MeshInstance3D: rl_tris += (rl_corners.call((rl_n as MeshInstance3D).mesh) as PackedVector3Array).size() / 3
+	check("stage 5's jab swings the owner's ruler: 30 cm of clear light blue plastic (its back, its edges, its printed face; the marks drawn by its own shader over a filter of what is seen through it), its print, your gloved fist round it and your forearm; %.1f x %.1f x %.1f cm, its foot bevelled down to 1 mm, a hole near its 0 end (%d triangles)" % [rl_box.size.x * 100.0, rl_box.size.y * 100.0, rl_box.size.z * 100.0, rl_tris],
+		rl_miss.is_empty() and rl.get_child_count() == 6 and absf(rl_box.size.x - 0.314) < 1e-5 and absf(rl_box.size.y - 0.038) < 1e-5 and absf(rl_box.size.z - 0.003) < 1e-5 and absf(rl_box.position.x + 0.007) < 1e-5
+		and absf(float(Toys.LENGTH.ruler) - rl_box.size.x) < 1e-6 and not rl_holed and rl_wall_n >= 48 and absf(rl_foot - RulerArt.FOOT_W * RulerArt.S) < 1e-7 and is_equal_approx(rl_top_lo, RulerArt.HT * RulerArt.S) and is_equal_approx(rl_top_hi, RulerArt.HT * RulerArt.S)
+		and rl_cm != null and rl_fm.shader.code.contains("blend_mul") and rl_cm.shader.code.contains("blend_mix") and rl_cm.render_priority == Gfx.PRIO_HAND and rl_tris > 8000,
+		[rl_miss, rl_box, rl_holed, rl_wall_n, rl_foot, rl_top_lo, rl_tris])
+	# its marks: along a line across them, how many, and how wide (the shader's sum, as the tests can reach it)
+	var rl_count := func(v: float, kind: int) -> Array:
+		var n := 0; var on := false; var run := 0.0; var wmax := 0.0; var wmin := 99.0; var u := -4.0
+		while u < 304.0:
+			var m := RulerArt.mark_at(u, v, kind) > 0.5
+			if m: run += 0.02
+			if m and not on: n += 1
+			if not m and on: wmax = maxf(wmax, run); wmin = minf(wmin, run); run = 0.0
+			on = m; u += 0.02
+		return [n, snappedf(wmax, 0.01), snappedf(wmin, 0.01)]
+	var rl_HW := RulerArt.HW; var rl_f := -RulerArt.HW + RulerArt.FOOT_GAP
+	var rl_mm: Array = rl_count.call(rl_HW - 1.0, 0); var rl_half: Array = rl_count.call(rl_HW - 4.5, 0); var rl_cmk: Array = rl_count.call(rl_HW - 5.8, 0); var rl_none: Array = rl_count.call(rl_HW - 6.5, 0)
+	var rl_bh: Array = rl_count.call(rl_f + 0.85, 1); var rl_bc: Array = rl_count.call(rl_f + 2.5, 1); var rl_bn: Array = rl_count.call(rl_f - 0.5, 1); var rl_bt: Array = rl_count.call(rl_HW - 1.0, 1)
+	var rl_avg := true
+	for i in 40: rl_avg = rl_avg and absf(RulerArt.mark_at(20.0 + i * 3.7, rl_HW - 1.0, 0, Vector2(2.5, 0.01)) - RulerArt.TICK) < 0.01
+	check("its marks, from its top edge: the millimetres' (%.1f mm long, 301 from 0 to 30), the half centimetres' (%.1f, 61), the centimetres' (%.1f, 31), each %.2f mm wide; on its bevel the half and whole centimetres' (61, 31) up from 1 mm over its foot's edge; drawn as the share of each pixel they cover, so seen from afar they are a steady grey (%.2f), not a shimmer" % [RulerArt.MM, RulerArt.HALF, RulerArt.CM, RulerArt.TICK, RulerArt.TICK],
+		rl_mm[0] == 301 and rl_half[0] == 61 and rl_cmk[0] == 31 and rl_none[0] == 0 and rl_bh[0] == 61 and rl_bc[0] == 31 and rl_bn[0] == 0 and rl_bt[0] == 0
+		and absf(float(rl_mm[1]) - RulerArt.TICK) <= 0.03 and absf(float(rl_mm[2]) - RulerArt.TICK) <= 0.03 and rl_avg, [rl_mm, rl_half, rl_cmk, rl_none, rl_bh, rl_bc, rl_bn, rl_bt, rl_avg])
+	# its print: the numbers 0 to 30 (its 13 too) each over its mark, the "cm" between the 0 and the 1, on its face (and seen through its back)
+	var rl_ink: PackedVector3Array = rl_corners.call((rl.get_node("ink") as MeshInstance3D).mesh); var rl_near := []; var rl_stray := 0; var rl_band := true; var rl_sides := [0, 0]
+	rl_near.resize(31); rl_near.fill(0)
+	var rl_d0 := RulerArt.HW - RulerArt.DIGIT_TOP - RulerArt.DIGIT_H; var rl_d1 := RulerArt.HW - RulerArt.DIGIT_TOP
+	for q in rl_ink:
+		var qu := q.x / RulerArt.S; var qv := q.y / RulerArt.S; var qw := q.z / RulerArt.S; var k := roundi(qu / 10.0)
+		rl_band = rl_band and qv > rl_d0 - 0.15 and qv < rl_d1 + 0.15
+		if absf(qw - (RulerArt.HT + RulerArt.INK_UP)) < 1e-4: rl_sides[0] += 1
+		elif absf(qw - (RulerArt.HT - RulerArt.INK_UP)) < 1e-4: rl_sides[1] += 1
+		if k >= 0 and k <= 30 and absf(qu - 10.0 * k) < 3.6: rl_near[k] += 1
+		elif not (qu > RulerArt.CM_AT - 0.05 and qu < RulerArt.CM_AT + RulerArt.CM_W + 0.05): rl_stray += 1
+	var rl_lb: Array = RulerArt.labels().map(func(q): return q[0]); var rl_glyphs := true
+	for ch in "0123456789cm": rl_glyphs = rl_glyphs and RulerArt._glyph_tris(ch).size() >= 9   # (every letter has its shape: none lost to its outline)
+	check("its print, dark navy: the numbers 0 to 30 over their centimetres (its 13 too: the picture skips it), %.2f mm high, %.1f mm under its top edge, and the \"cm\" between the 0 and the 1; on its face, and once more just under it to be seen from behind" % [RulerArt.DIGIT_H, RulerArt.DIGIT_TOP],
+		rl_lb.size() == 32 and rl_lb.has("13") and rl_lb.has("cm") and rl_near.all(func(n): return int(n) > 0) and rl_stray == 0 and rl_band and rl_sides[0] == rl_sides[1] and rl_sides[0] + rl_sides[1] == rl_ink.size()
+		and RulerArt.CM_AT > 1.5 and RulerArt.CM_AT + RulerArt.CM_W < 8.5 and rl_glyphs, [rl_near, rl_stray, rl_band, rl_sides, rl_ink.size(), rl_glyphs])
+	# the swing (RulerArt's, by itself: main's x scaling aside): what your eye sees of it, the view 74 degrees high and 16:9
+	var rl_ty := tan(deg_to_rad(float(load("res://scripts/main.gd").BASE_FOV) * 0.5)); var rl_tx := rl_ty * 16.0 / 9.0
+	var rl_scr := func(p: Vector3) -> Vector2: return Vector2(p.x / -p.z / rl_tx, p.y / -p.z / rl_ty)   # (-1..1 across the view, 1 up)
+	var rl_at := func(u: float, ru: float, rv: float) -> Vector3: return Transform3D(RulerArt.swing_basis(u), RulerArt.swing(u)[0]) * RulerArt.at(ru, rv)
+	var rl_seen := func(u: float) -> bool:   # (any of it in the view)
+		for ru: float in [RulerArt.L0, 60.0, 120.0, 180.0, 240.0, RulerArt.L1]:
+			for rv: float in [-RulerArt.HW, RulerArt.HW]:
+				var sp: Vector2 = rl_scr.call(rl_at.call(u, ru, rv))
+				if absf(sp.x) < 1.0 and absf(sp.y) < 1.0: return true
+		return false
+	var rl_out: bool = not rl_seen.call(0.0) and not rl_seen.call(0.7) and not rl_seen.call(0.85) and not rl_seen.call(1.0); var rl_in: bool = rl_seen.call(0.1) and rl_seen.call(0.26) and rl_seen.call(0.4)
+	var rl_tip0: Vector2 = rl_scr.call(rl_at.call(0.26, RulerArt.L0, 0.0)); var rl_fist0: Vector2 = rl_scr.call(rl_at.call(0.26, RulerArt.GRIP_U, 0.0))
+	var rl_cross := Geometry2D.get_closest_point_to_segment(Vector2.ZERO, rl_tip0, rl_fist0).length()
+	var rl_left := true; var rl_lx := 9.0; var rl_face_k := true; var rl_lead := true
+	for i in 8:
+		var u := 0.1 + i * 0.05; var tx: float = (rl_scr.call(rl_at.call(u, RulerArt.L0, 0.0)) as Vector2).x
+		rl_left = rl_left and tx < rl_lx; rl_lx = tx
+		var b := RulerArt.swing_basis(u); var rl_mid: Vector3 = rl_at.call(u, 150.0, 0.0)
+		rl_face_k = rl_face_k and (-b.x).dot(-rl_mid.normalized()) > 0.3   # (its printed face toward your eye)
+		var vel: Vector3 = (rl_at.call(u + 0.01, 150.0, 0.0) as Vector3) - rl_mid
+		rl_lead = rl_lead and (-b.z).dot(vel.normalized()) > 0.3   # (its bevelled foot first)
+	var rl_arm_ok := true; var rl_g2 := RulerArt.build()
+	for u: float in [0.1, 0.26, 0.4]:
+		RulerArt.pose(rl_g2, u); var b := RulerArt.swing_basis(u); var p: Vector3 = RulerArt.swing(u)[0]
+		var arm: Node3D = rl_g2.get_node("arm"); var wv := p + b * RulerArt.W0; var dir := b * -arm.transform.basis.z
+		rl_arm_ok = rl_arm_ok and arm.transform.origin.is_equal_approx(RulerArt.W0) and dir.dot((RulerArt.ELBOW - wv).normalized()) > 0.9999 and dir.x > 0.0 and dir.y < 0.0
+	rl_g2.free()
+	check("swung (the blow lands at a quarter of the swing, 0.11 s): out of sight at first, up from under the view at your right; the ruler crosses the middle of the view as the blow lands (%.2f of half the view's height from it), its 0 end on the left; it sweeps right to left, its printed face toward you, its bevelled foot first; then down out of sight; your forearm from your wrist to your elbow down at your right" % rl_cross,
+		rl_out and rl_in and rl_cross < 0.12 and rl_tip0.x < 0.0 and rl_fist0.x > 0.0 and rl_left and rl_face_k and rl_lead and rl_arm_ok, [rl_out, rl_in, rl_tip0, rl_fist0, rl_cross, rl_left, rl_face_k, rl_lead, rl_arm_ok])
+	var rl_sh: Dictionary = ToyKit.gun_shape("ruler"); var rl_sb: Rect2 = rl_sh.box
+	check("its picture (the toy shop's, from its face): 31.4 by 3.8 cm, the clear light blue with its marks and its hole", absf(rl_sb.size.x - 0.314) < 1e-4 and absf(rl_sb.size.y - 0.038) < 1e-4 and (rl_sh.parts as Array).size() > 120, [rl_sb, (rl_sh.parts as Array).size()])
+	rl.free()
 	# ---- 응애's laser pointer rifle (1.53.0's stage 5 toy, a gun of its own since 1.54.0: out of 응애's chest at 4-3; its shooting in stage 1 below): the owner's photograph's rifle (an AR-style rifle with a green laser pointer built onto it), its shot as the owner's film (a green bolt out of a green and white burst, sparks, a case thrown out; where it strikes it burns), a burst's cases, its reload (the empty magazine dropped, the next pushed home, the bolt catch), its smoke ----
 	var lr_m := LaserArt.build(); var lr_miss := []
 	for lr_nm in ["body", "glass", "trigger", "bolt", "mag", "spent", "case", "cases", "rhand", "rindex", "lhand/guard", "lhand/hold", "sparks", "star0", "star1", "core", "halo", "haze", "tongue", "disc", "aperture"]:
