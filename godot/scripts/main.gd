@@ -273,12 +273,14 @@ func _pose_gun(dt: float) -> void:
 	pos.x += sin(ph) * 0.012 * bob + sprint * 0.04; pos.y += -absf(cos(ph)) * 0.012 * bob - sprint * 0.05 + player.land_dip * 0.4; pos.z += guns.kick_z * kk.x * (1.0 - a * 0.5)
 	var rot := Vector3(guns.kick_rot * kk.y * (1.0 - a * 0.5) - sprint * 0.35, sprint * 0.55, sin(ph) * 0.01 * bob)
 	if not art: rot.y += float(GunModels.HIP_YAW.get(guns.cur, 0.0)) * (1.0 - a)   # (the launcher turned in a little at the hip)
+	elif toy: rot.y += float(Toys.HIP_YAW.get(guns.cur, 0.0)) * (1.0 - a)   # (the gatling too)
 	if guns.reload_t > 0.0:
 		var c := sin((1.0 - guns.reload_t / W.reload) * PI)
 		if toy and guns.cur == "gl": pos += SlingArt.tip(1.0 - guns.reload_t / W.reload) * SlingArt.TIP_POS   # (the slingshot pushed out and up; it turns on your wrist itself, SlingArt.pose, to bring its grip's foot where you see it)
 		elif toy and guns.cur == "smg": var tq := CapArt.tip(1.0 - guns.reload_t / W.reload); rot.x += tq.x; rot.z += tq.y; pos.y += tq.z; pos.x += tq.w   # (the cap gun turned on your wrist as its cylinder swings out; the snap that shuts it)
 		elif toy and guns.cur == "rifle": var tn := NerfArt.tip(1.0 - guns.reload_t / W.reload); rot.x += tn.x; rot.z += tn.y; pos.y += tn.z; pos.x += tn.w   # (the blaster rolled over to show its well as the magazine is changed, its top toward you as the handle is drawn)
 		elif toy and guns.cur == "sniper": var tx := XbowArt.tip(1.0 - guns.reload_t / W.reload); rot.x += tx.x; rot.z += tx.y; pos.y += tx.z; pos.x += tx.w   # (the crossbow rolled over to show its cork strip as it is changed, turned to your hand as its string is drawn and its tack laid)
+		elif toy and guns.cur == "lmg": var hd := GatlingArt.hold(1.0 - guns.reload_t / W.reload); pos += hd[0] as Vector3; rot += hd[1] as Vector3   # (the gatling brought up before you, its muzzle up, as the bands go on)
 		elif lzg: var tl := LaserArt.tip(1.0 - guns.reload_t / W.reload); rot.x += tl.x; rot.z += tl.y; pos.y += tl.z; pos.x += tl.w   # (the laser rifle rolled over, its muzzle up, as its magazine is changed; a jolt as it goes home and as the bolt catch snaps)
 		elif toy: rot.x += c * 0.22; rot.z += c * 0.3; pos.y += c * 0.02; pos.x -= c * 0.05   # tipped up and turned a little, so you see the hands' work
 		else: var tp := GunModels.reload_tip(guns.cur, 1.0 - guns.reload_t / W.reload); rot.x -= tp.x; rot.z += tp.y; pos.y -= tp.z; rot.y += tp.w
@@ -332,6 +334,7 @@ func _pose_gun(dt: float) -> void:
 	if cap: guns.muzzle_at = CapArt.shot_from(cam.global_position, (toy_models.smg as Node3D).global_transform)   # (the cap gun's shot out of its muzzle)
 	if toy and guns.cur == "rifle" and shown and not guns.melee_on: guns.muzzle_at = NerfArt.shot_from(cam.global_position, (toy_models.rifle as Node3D).global_transform)   # (the blaster's dart out of its muzzle)
 	if toy and guns.cur == "sniper" and shown and not guns.melee_on: guns.muzzle_at = XbowArt.shot_from(cam.global_position, (toy_models.sniper as Node3D).global_transform)   # (the crossbow's tack out through its ring sight)
+	if toy and guns.cur == "lmg" and shown and not guns.melee_on: guns.muzzle_at = GatlingArt.shot_from(cam.global_position, (toy_models.lmg as Node3D).global_transform)   # (the gatling's band off its top barrel's tip)
 	var lz: bool = lzg and shown and not guns.melee_on   # 응애's laser pointer rifle: its bolt out of its muzzle, its smoke
 	if lz: guns.muzzle_at = LaserArt.shot_from(cam.global_position, am.global_transform); LaserArt.smoke(am, guns.since_shot if guns.shot_by == "laser" else 9.0, dt, gun_smoke, view.transform)
 	fx.bolt_eye = cam.global_transform.affine_inverse() * guns.muzzle_at if lz else Vector3.INF   # (its bolt's start kept at the muzzle as the kick lifts your view)

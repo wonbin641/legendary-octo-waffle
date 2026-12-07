@@ -2915,6 +2915,248 @@ func _ready() -> void:
 	check("aimed, you look through its ring sight: the room round it only darkened (an open sight, no scope's black), the ring's steel round the view lit along its top, its stem and nuts going down, the red knob of the tack laid ready near your eye under the middle; the aim's fine cross and point in the middle",
 		g.scoped() and xs_rc.arcs == 4 and xs_rc.rects.size() == 3 and xs_rc.circles.size() == 4 and xs_rc.lines == 2 and xs_knob, [xs_rc.arcs, xs_rc.rects.size(), xs_rc.circles.size(), xs_rc.lines, xs_knob])
 	g.ads = 0.0
+	# ---- the rubber-band gatling (1.55.0, the owner's): stage 5's machine gun as the owner's photograph shows it: a laser-cut plywood kit, eight beech dowels for barrels in three rings, a band from each tip's groove aslant over the rings to a brass peg a place round, the eight-sided body with its brass gears showing, the carry handle and the stand, the big wooden gear, the back plate and the crank; a shot lets the top barrel's band go and the barrels turn on a place (the crank at half their pace); its bands fly, flick off what they strike and lie about the room (Bands); a reload brings it up before you and your right hand hooks, draws and snaps a band onto each barrel ----
+	var gt_m := Toys.build("lmg"); var gt_miss := []
+	for gt_nm in ["frame", "rotor", "rotor/barrels", "rotor/bands0", "rotor/bands7", "planet0", "planet7", "wheel", "crank", "lay", "drive", "spare", "fly", "lhand", "rhand", "pinch", "pinch/hand", "pinch/bunch", "pull"]:
+		if gt_m.get_node_or_null(gt_nm) == null: gt_miss.push_back(gt_nm)
+	var gt_v := func(gt_n: String) -> bool: return (gt_m.get_node(gt_n) as Node3D).visible
+	var gt_r0: Dictionary = GatlingArt.pose(gt_m, -1.0, 120.0, 120.0, 9.0)
+	var gt_tris := 0; var gt_st: Array = [gt_m]
+	while not gt_st.is_empty():
+		var gt_nd: Node = gt_st.pop_back()
+		for gt_ch in gt_nd.get_children(): gt_st.push_back(gt_ch)
+		if gt_nd is MeshInstance3D and (gt_nd as MeshInstance3D).mesh != null: gt_tris += (gt_nd as MeshInstance3D).mesh.get_faces().size() / 3
+	var gt_tip: float = (gt_m.get_node("rotor/barrels") as MeshInstance3D).get_aabb().position.z; var gt_len: float = (gt_m.get_node("crank") as MeshInstance3D).get_aabb().end.z - gt_tip
+	check("the rubber-band gatling is the owner's photograph's: its frame (the eight-sided body, the carry handle, the stand, the back plate), what turns (eight dowels in three rings, the flange and its brass pegs, the wheels behind the body), two loops of band on each barrel, the brass gears (the small ones in the body's sides, the thin wheel, the crank's and the shaft's under it), the crank with its knob, the spare bands on the hook, your left hand under the stand and your right on the knob; modelled in full (%d triangles), %.1f cm from the barrels' tips to the knob's end; as it comes: full, the barrels as they were built, nothing in the air; the machine gun's own count, pace and reload" % [gt_tris, gt_len * 100.0],
+		gt_miss.is_empty() and gt_tris > 60000 and absf(gt_len - GatlingArt.LENGTH) < 0.002 and absf(float(Toys.LENGTH.lmg) - GatlingArt.LENGTH) < 0.01 and absf(gt_tip - GatlingArt.TIP_Z) < 0.0005
+		and is_zero_approx(float(gt_r0.turned)) and is_zero_approx(float(gt_r0.crank)) and (gt_r0.loops as Array).size() == 8 and (gt_r0.loops as Array).all(func(q): return int(q) == GatlingArt.LOOPS) and not gt_r0.fly
+		and gt_r0.hand == "crank" and float(gt_r0.pull) < 0.0 and int(gt_r0.loading) == -1 and gt_v.call("rhand") and gt_v.call("lhand") and not gt_v.call("pinch") and not gt_v.call("pull") and not gt_v.call("fly")
+		and gt_v.call("rotor/bands0") and gt_v.call("rotor/bands7") and (gt_m.get_node("rhand") as Node3D).position.is_equal_approx(GatlingArt.KNOB) and Toys.NAMES.lmg == "고무줄 개틀링건"
+		and GatlingArt.MAG == int(Weapons.LIST.lmg.mag) and is_equal_approx(GatlingArt.RATE, float(Weapons.LIST.lmg.rate)) and is_equal_approx(GatlingArt.RELOAD, float(Weapons.LIST.lmg.reload)) and GatlingArt.N == 8, [gt_miss, gt_tris, gt_len, gt_r0])
+	check("its works: the crank's gear (30 teeth) turns a pinion (10) whose shaft's other gear (16) turns the drive gear (24) on the main shaft, so the barrels go round twice for one turn of the crank; each pair of gears stands at its pitch circles (the shaft under the main one, the small gears in the body's sides, the thin wheel); the small gears turn a whole number of times for one of the barrels' and the thin wheel a ninth more (it has nine holes), so all of it looks the same whenever the barrels are back where they were",
+		is_equal_approx(GatlingArt.GEAR, float(GatlingArt.T_CRANK) / GatlingArt.T_PIN * GatlingArt.T_LAY / GatlingArt.T_DRIVE) and is_equal_approx(GatlingArt.GEAR, 2.0)
+		and is_equal_approx(-GatlingArt.LAY.y, GatlingArt.MOD * (GatlingArt.T_CRANK + GatlingArt.T_PIN) * 0.5) and is_equal_approx(-GatlingArt.LAY.y, GatlingArt.MOD * (GatlingArt.T_LAY + GatlingArt.T_DRIVE) * 0.5)
+		and is_equal_approx(GatlingArt.PLANET_R, GatlingArt.MOD * (GatlingArt.T_SUN + GatlingArt.T_PLANET) * 0.5) and is_equal_approx(GatlingArt.WHEEL2_R, GatlingArt.MOD * (GatlingArt.T_SUN2 + GatlingArt.T_WHEEL) * 0.5)
+		and GatlingArt.T_SUN % GatlingArt.T_PLANET == 0 and (GatlingArt.T_SUN2 - GatlingArt.T_WHEEL) * GatlingArt.WHEEL_HOLES == GatlingArt.T_WHEEL,
+		[GatlingArt.GEAR, GatlingArt.LAY, GatlingArt.PLANET_R, GatlingArt.WHEEL2_R])
+	# a band's lay: from the groove at its barrel's tip, over the three rings, to the brass peg a place round (to your right); the bands go in turn, a barrel a shot
+	var gt_bp: PackedVector3Array = GatlingArt.band_path(0)[0]; var gt_groove := INF; var gt_peg := INF; var gt_over := INF
+	var gt_pa: float = PI * 0.5 + GatlingArt.LAY_A; var gt_pegp := Vector3(cos(gt_pa), sin(gt_pa), 0.0) * GatlingArt.FLANGE_R + Vector3(0.0, 0.0, GatlingArt.PEG_Z)
+	for gt_q in gt_bp:
+		gt_groove = minf(gt_groove, gt_q.distance_to(Vector3(0.0, GatlingArt.PITCH, GatlingArt.NOTCH_Z))); gt_peg = minf(gt_peg, gt_q.distance_to(gt_pegp))
+		for gt_z: float in GatlingArt.RING_Z:
+			if absf(gt_q.z - gt_z) < GatlingArt.PLY: gt_over = minf(gt_over, Vector2(gt_q.x, gt_q.y).length() - GatlingArt.RING_R)
+	var gt_sum := true
+	for gt_n in 121:
+		var gt_s := 0
+		for gt_i in 8: gt_s += GatlingArt.fired(gt_i, gt_n)
+		if gt_s != gt_n: gt_sum = false
+	var gt_half: Dictionary = GatlingArt.pose(gt_m, -1.0, 60.0, 120.0, 9.0); var gt_low: Dictionary = GatlingArt.pose(gt_m, -1.0, 4.0, 120.0, 9.0)
+	var gt_low_v: Array = range(8).map(func(i): return gt_v.call("rotor/bands%d" % i)); var gt_none: Dictionary = GatlingArt.pose(gt_m, -1.0, 0.0, 120.0, 9.0)
+	check("each band lies from the groove burnt round its barrel's tip, up over the three rings' edges, aslant to the brass peg a place round to your right (its back end %.1f mm from the peg, %.1f mm clear of the rings); the bands go in turn, a barrel a shot, fifteen to a barrel: two loops drawn on a barrel with more than half of its own, one with fewer, none on an empty one (half gone: the first four barrels down to one loop; four left: one loop on each of the last four)" % [gt_peg * 1000.0, gt_over * 1000.0],
+		gt_bp.size() > 20 and gt_groove < GatlingArt.NOTCH_R + 0.002 and gt_peg < 0.005 and gt_over > 0.0 and gt_over < 0.004 and gt_pegp.x > 0.03 and GatlingArt.PEG_AT.distance_to(gt_pegp) < 0.005
+		and gt_sum and GatlingArt.fired(0, 1) == 1 and GatlingArt.fired(1, 1) == 0 and GatlingArt.fired(7, 120) == 15 and gt_half.loops == [1, 1, 1, 1, 2, 2, 2, 2] and gt_low.loops == [0, 0, 0, 0, 1, 1, 1, 1]
+		and gt_low_v == [false, false, false, false, true, true, true, true] and (gt_none.loops as Array).all(func(q): return int(q) == 0), [gt_groove, gt_peg, gt_over, gt_sum, gt_half.loops, gt_low.loops, gt_low_v])
+	# a shot: the top barrel's band seen leaving its tip, the barrels on to the next by the next shot's time; the crank, the gears and your hand with them
+	var gt_cont := true
+	for gt_n in range(1, 17):
+		if absf(GatlingArt.turned(gt_n, GatlingArt.RATE - 1e-6) - GatlingArt.turned(gt_n + 1, 0.0)) > 1e-3 or absf(GatlingArt.turned(gt_n, GatlingArt.RATE) - gt_n) > 1e-6 or absf(GatlingArt.turned(gt_n, 9.0) - gt_n) > 1e-9: gt_cont = false
+	var gt_s0: Dictionary = GatlingArt.pose(gt_m, -1.0, 119.0, 120.0, 0.0); var gt_fly0: bool = gt_v.call("fly"); var gt_flyp: Vector3 = (gt_m.get_node("fly") as Node3D).position
+	var gt_s1: Dictionary = GatlingArt.pose(gt_m, -1.0, 119.0, 120.0, 0.02); var gt_flyp1: Vector3 = (gt_m.get_node("fly") as Node3D).position
+	var gt_s2: Dictionary = GatlingArt.pose(gt_m, -1.0, 119.0, 120.0, 0.04); var gt_fly2: bool = gt_v.call("fly")
+	var gt_s3: Dictionary = GatlingArt.pose(gt_m, -1.0, 104.0, 120.0, 9.0)   # (sixteen shots: the barrels twice round, the crank once)
+	var gt_rot3: float = (gt_m.get_node("rotor") as Node3D).rotation.z; var gt_drive3: float = (gt_m.get_node("drive") as Node3D).rotation.z
+	var gt_s4: Dictionary = GatlingArt.pose(gt_m, -1.0, 116.0, 120.0, 9.0); var gt_hand4: Vector3 = (gt_m.get_node("rhand") as Node3D).position
+	var gt_rot4: float = (gt_m.get_node("rotor") as Node3D).rotation.z; var gt_crank4: float = (gt_m.get_node("crank") as Node3D).rotation.z; var gt_lay4: float = (gt_m.get_node("lay") as Node3D).rotation.z
+	check("a shot: the band the top barrel lets go is seen leaving its tip (for %.2f s, straight on), and the barrels turn on to bring up the next by the next shot's time (a shot every %.2f s: never a jump from one shot to the next, and still once they stop); the drive gear goes round with them, the crank at half their pace (once round for sixteen shots) and the shaft under it three times the crank's; your right hand goes round with the knob" % [GatlingArt.FLY_T, GatlingArt.RATE],
+		gt_cont and gt_s0.fly and gt_fly0 and is_zero_approx(float(gt_s0.turned)) and int(gt_s0.top) == 1 and gt_flyp.is_equal_approx(GatlingArt.TOP + Vector3(0.0, 0.004, -0.05)) and gt_s1.fly and gt_flyp1.z < gt_flyp.z - 0.2
+		and not gt_s2.fly and not gt_fly2 and absf(float(gt_s2.turned) - 0.8) < 1e-4 and is_equal_approx(float(gt_s3.turned), 16.0) and is_equal_approx(float(gt_s3.crank), TAU) and absf(angle_difference(gt_rot3, 0.0)) < 1e-3
+		and absf(angle_difference(gt_rot3, gt_drive3)) < 1e-3 and is_equal_approx(gt_rot4, -4.0 * GatlingArt.STEP) and is_equal_approx(gt_crank4, -PI * 0.5) and is_equal_approx(gt_lay4, PI * 0.5 * GatlingArt.T_CRANK / GatlingArt.T_PIN)
+		and is_equal_approx(float(gt_s4.crank), PI * 0.5) and gt_hand4.is_equal_approx(GatlingArt.knob_at(PI * 0.5)) and GatlingArt.knob_at(0.0).is_equal_approx(GatlingArt.KNOB) and GatlingArt.knob_at(PI * 0.5).x < -0.05,
+		[gt_cont, gt_s0, gt_flyp, gt_flyp1, gt_s2, gt_s3, gt_rot3, gt_drive3, gt_rot4, gt_crank4, gt_lay4, gt_hand4])
+	# its reload, three bands left of 120 (117 fired: the barrels three places short of the first)
+	var gt_rl := {"hand": [], "loading": [], "pull": [], "loops": [], "back": [], "wind": [], "bunch": [], "ends": [], "end": {}}; var gt_tn := -INF; var gt_ck := INF; var gt_l0: Array = [0, 0, 0, 0, 0, 1, 1, 1]
+	var gt_hookd := 0.0; var gt_fard := 0.0; var gt_hooks := 0; var gt_fars := 0
+	for i in 401:
+		var gtf := i / 400.0; var gtr: Dictionary = GatlingArt.pose(gt_m, gtf, 3.0, 120.0, 9.0 + gtf * GatlingArt.RELOAD); var gtc := GatlingArt.cycle_at(gtf)
+		var gt_want := "crank" if (gtf < GatlingArt.R_OFF.y or gtf >= GatlingArt.R_KNOB.x) else ("none" if (gtf < GatlingArt.R_FETCH.x or gtf >= GatlingArt.R_BACK.y) else "load")
+		if gtr.hand != gt_want or gt_v.call("rhand") != (gt_want == "crank") or gt_v.call("pinch") != (gt_want == "load"): (gt_rl.hand as Array).push_back(gtf)
+		var gt_ld: int = int(gtc.x) if (gtc.x >= 0.0 and gtc.x < 8.0) else -1
+		if int(gtr.loading) != gt_ld: (gt_rl.loading as Array).push_back(gtf)
+		var gt_pulling: bool = gt_ld >= 0 and gtc.y >= GatlingArt.C_HOOK and gtc.y < GatlingArt.C_SNAP
+		if (float(gtr.pull) >= 0.0) != gt_pulling or gt_v.call("pull") != gt_pulling: (gt_rl.pull as Array).push_back(gtf)
+		var gt_done: int = int(gtc.x) if gtc.x >= 0.0 else 0; var gt_lw: Array = []
+		for j in 8: gt_lw.push_back(GatlingArt.LOOPS if (j < gt_done or (j == gt_done and gtc.x >= 0.0 and gtc.y >= GatlingArt.C_SNAP)) else int(gt_l0[j]))
+		if gtr.loops != gt_lw: (gt_rl.loops as Array).push_back(gtf)
+		if float(gtr.turned) < gt_tn - 1e-6: (gt_rl.back as Array).push_back(gtf)
+		gt_tn = float(gtr.turned)
+		if float(gtr.crank) > gt_ck + 1e-6: (gt_rl.wind as Array).push_back(gtf)
+		gt_ck = float(gtr.crank)
+		var gt_at: Vector3 = (gt_m.get_node("pinch") as Node3D).position
+		if gt_ld >= 0 and absf(gtc.y - GatlingArt.C_HOOK * 0.5) < 0.02: gt_hookd = maxf(gt_hookd, gt_at.distance_to(GatlingArt.PEG_AT)); gt_hooks += 1
+		if gt_ld >= 0 and gtc.y >= GatlingArt.C_SNAP - 0.03 and gtc.y < GatlingArt.C_SNAP:
+			gt_fard = maxf(gt_fard, gt_at.distance_to(GatlingArt.PULL_TO)); gt_fars += 1; var gt_pl: Node3D = gt_m.get_node("pull")
+			if not gt_pl.position.is_equal_approx(GatlingArt.PEG_AT) or (gt_pl.transform * Vector3(0.0, 0.0, -1.0)).distance_to(gt_at) > 1e-4: (gt_rl.ends as Array).push_back(gtf)
+		var gt_bw: bool = gt_want == "load" and gtf < GatlingArt.R_BACK.x and not (gt_ld == 7 and gtc.y >= GatlingArt.C_HOOK)
+		if (gt_m.get_node("pinch/bunch") as Node3D).visible != gt_bw: (gt_rl.bunch as Array).push_back(gtf)
+		if i == 400: gt_rl.end = gtr
+	var gt_e: Dictionary = gt_rl.end; var gt_rot_e: float = (gt_m.get_node("rotor") as Node3D).rotation.z; var gt_wh_e: float = (gt_m.get_node("wheel") as Node3D).rotation.z
+	var gt_pn_e: float = (gt_m.get_node("planet0") as Node3D).rotation.z; var gt_re: Dictionary = GatlingArt.pose(gt_m, -1.0, 120.0, 120.0, 9.0 + GatlingArt.RELOAD)
+	var gt_same: bool = absf(angle_difference(gt_rot_e, (gt_m.get_node("rotor") as Node3D).rotation.z)) < 1e-3 and absf(angle_difference(gt_pn_e, (gt_m.get_node("planet0") as Node3D).rotation.z)) < 2e-3 \
+		and fposmod(gt_wh_e - (gt_m.get_node("wheel") as Node3D).rotation.z + 1e-3, TAU / GatlingArt.WHEEL_HOLES) < 2e-3
+	var gt_hm: Array = GatlingArt.hold(GatlingArt.R_LOAD + GatlingArt.R_EACH * 3.3); var gt_hn: Array = GatlingArt.hold(GatlingArt.R_LOAD + GatlingArt.R_EACH * (3.0 + GatlingArt.C_SNAP + 0.08))
+	var gt_h3: Array = [GatlingArt.hold(-1.0), GatlingArt.hold(0.0), GatlingArt.hold(1.0)]
+	check("its reload: your right hand lets the knob go and drops out of sight while the barrels run on to the first (three places: 117 were fired); it comes up with a bunch of bands, and for each of the eight barrels in turn hooks a band's end on the peg (%.0f mm from it at the nearest), draws it forward along the dowel (the strands from the peg to your fingers) to just past its tip (%.0f mm from there as it lets go) and lets it snap into the groove (the barrel's two loops on it from then), the barrels knocked on a place as the hand comes back; the bunch in your fingers until the last is drawn; then the hand away, on the knob again, the crank wound back to its start; the barrels never turn back, the crank never forward; at the end all is as a full gatling's (the barrels a whole number of turns on, the thin wheel a whole number of its holes)" % [gt_hookd * 1000.0, gt_fard * 1000.0],
+		(gt_rl.hand as Array).is_empty() and (gt_rl.loading as Array).is_empty() and (gt_rl.pull as Array).is_empty() and (gt_rl.loops as Array).is_empty() and (gt_rl.back as Array).is_empty() and (gt_rl.wind as Array).is_empty()
+		and (gt_rl.bunch as Array).is_empty() and (gt_rl.ends as Array).is_empty() and gt_hooks >= 8 and gt_fars >= 8 and gt_hookd < 0.011 and gt_fard < 0.02 and GatlingArt.spin_for(117) == 3
+		and is_equal_approx(float(gt_e.turned), 128.0) and is_zero_approx(float(gt_e.crank)) and (gt_e.loops as Array).all(func(q): return int(q) == GatlingArt.LOOPS) and gt_e.hand == "crank" and gt_same
+		and is_zero_approx(float(gt_re.turned)) and GatlingArt.PULL_TO.z < GatlingArt.TIP_Z + 0.01 and GatlingArt.R_LOAD + GatlingArt.R_EACH * 8.0 <= GatlingArt.R_BACK.x + 1e-6, [gt_rl, gt_hookd, gt_fard, gt_hooks, gt_fars, gt_rot_e, gt_wh_e, gt_same])
+	check("as it reloads it is brought up before you, its muzzle up and its top toward you (from its place at your hip, and back there by the end), with a nod as each band snaps home; held as ever when it is not reloading",
+		(gt_h3 as Array).all(func(q): return (q[0] as Vector3).is_zero_approx() and (q[1] as Vector3).is_zero_approx()) and (gt_hm[0] as Vector3).is_equal_approx(GatlingArt.HOLD_POS) and (gt_hm[1] as Vector3).is_equal_approx(GatlingArt.HOLD_ROT)
+		and GatlingArt.HOLD_ROT.x > 0.5 and (gt_hn[1] as Vector3).x < GatlingArt.HOLD_ROT.x - 0.01 and (gt_hn[0] as Vector3).y < GatlingArt.HOLD_POS.y - 0.003 and GatlingArt.HOLD_IN.y < GatlingArt.R_LOAD and GatlingArt.HOLD_OUT.x >= GatlingArt.R_BACK.x - 0.011, [gt_hm, gt_hn])
+	# its reload's sounds, in step with what is seen
+	var gt_snd: Array = Toys.RELOAD_SND.lmg; var gt_names: Array = gt_snd.map(func(q): return q[1]); var gt_rise := true; var gt_each := true; var gt_files := []
+	for i in range(1, gt_snd.size()): gt_rise = gt_rise and float(gt_snd[i][0]) > float(gt_snd[i - 1][0])
+	for j in 8:
+		var gt_b: float = GatlingArt.R_LOAD + GatlingArt.R_EACH * j; var gt_q4: Array = gt_snd.slice(2 + j * 4, 6 + j * 4)
+		gt_each = gt_each and gt_q4.size() == 4 and gt_q4.map(func(q): return q[1]) == ["toy_ghook", "toy_gdraw", "toy_gsnap", "toy_gknock"] and float(gt_q4[0][0]) > gt_b and float(gt_q4[0][0]) < gt_b + GatlingArt.R_EACH * GatlingArt.C_HOOK \
+			and is_equal_approx(float(gt_q4[1][0]), gt_b + GatlingArt.R_EACH * GatlingArt.C_PULL.x) and is_equal_approx(float(gt_q4[2][0]), gt_b + GatlingArt.R_EACH * GatlingArt.C_SNAP) \
+			and float(gt_q4[3][0]) > gt_b + GatlingArt.R_EACH * GatlingArt.C_TURN.x and float(gt_q4[3][0]) < gt_b + GatlingArt.R_EACH * GatlingArt.C_TURN.y
+	for gt_nm2 in gt_names + ["toy_shot_lmg", "toy_hit_lmg"]:
+		if not ResourceLoader.exists("res://sounds/%s.wav" % gt_nm2) and not gt_files.has(gt_nm2): gt_files.push_back(gt_nm2)
+	check("its reload's sounds in step with it: swung up; the barrels clicking round to the first (only if they were not there); for each of the eight barrels the band's end hooked on, the band drawn out (as the drawing begins), let snap home (as the loops appear), the barrels knocked on; your hand on the knob again and the crank wound back (%d sounds, each after the one before)" % gt_snd.size(),
+		gt_snd.size() == 36 and gt_rise and gt_each and gt_files.is_empty() and gt_snd[0][1] == "toy_gswing" and float(gt_snd[0][0]) < GatlingArt.HOLD_IN.y and gt_snd[1][1] == "toy_gspin" and gt_snd[1][2] == "spin"
+		and is_equal_approx(float(gt_snd[1][0]), GatlingArt.R_SPIN.x) and gt_snd[34][1] == "toy_gtake" and float(gt_snd[34][0]) > GatlingArt.R_KNOB.x and float(gt_snd[34][0]) < GatlingArt.R_KNOB.y and gt_snd[35][1] == "toy_gwind"
+		and is_equal_approx(float(gt_snd[35][0]), GatlingArt.R_WIND.x) and float(gt_snd[35][0]) < 1.0 and Toys.reload_step("lmg", "spin", 3.0, 9.0) and not Toys.reload_step("lmg", "spin", 0.0, 9.0) and not Toys.reload_step("lmg", "spin", 112.0, 9.0)
+		and Toys.reload_step("lmg", "x", 0.0, 9.0), [gt_names, gt_rise, gt_each, gt_files])
+	var gt_eye := Vector3(0.1, 1.6, 0.3); var gt_gx := Transform3D(Basis.from_euler(Vector3(0.05, 0.26, 0.0)), Vector3(0.27, 1.38, -0.14))
+	var gt_k := ArtKit.new(); CapArt.left_pinch(gt_k); var gt_pb := AABB(gt_k.vs[0], Vector3.ZERO)
+	for gt_q in gt_k.vs: gt_pb = gt_pb.expand(gt_q)
+	var gt_ph: AABB = (gt_m.get_node("pinch/hand") as MeshInstance3D).get_aabb(); var gt_lh: AABB = (gt_m.get_node("lhand") as MeshInstance3D).get_aabb()
+	check("its band sets off on the line from your eye through the top barrel's tip, %.1f m out; it is held lower and further out than the other toys, turned in toward your aim; your left hand is under the stand, round its left rail; the hand that loads is a right hand (the pinching hand's shape as it stands, not mirrored; its sleeve longer: its end is never in sight)" % GatlingArt.SHOT_OUT,
+		absf(GatlingArt.shot_from(gt_eye, gt_gx).distance_to(gt_eye) - GatlingArt.SHOT_OUT) < 1e-4 and (GatlingArt.shot_from(gt_eye, gt_gx) - gt_eye).normalized().dot((gt_gx * GatlingArt.TOP - gt_eye).normalized()) > 0.99999
+		and GatlingArt.TOP.is_equal_approx(Vector3(0.0, GatlingArt.PITCH, GatlingArt.TIP_Z)) and (Toys.HIP.lmg as Vector3).y < 0.0 and (Toys.HIP.lmg as Vector3).z < 0.0 and float(Toys.HIP_YAW.lmg) > 0.1 and Toys.HIP_YAW.size() == 1
+		and is_equal_approx(GatlingArt.GRIP.x, -GatlingArt.RAIL_X) and GatlingArt.GRIP.y > GatlingArt.STAND_Y and GatlingArt.GRIP.y < -0.09 and GatlingArt.GRIP.z > GatlingArt.BODY_Z.x and GatlingArt.GRIP.z < GatlingArt.BODY_Z.y and gt_lh.has_point(GatlingArt.GRIP)
+		and gt_ph.grow(1e-4).encloses(gt_pb) and absf(gt_ph.end.x - gt_pb.end.x) < 1e-4 and absf(gt_pb.end.x + gt_pb.position.x) > 0.01 and gt_ph.end.z > 0.6, [gt_pb, gt_ph, gt_lh, GatlingArt.GRIP])
+	var gt_pic: Dictionary = ToyKit.gun_shape("lmg"); var gt_cols := {}
+	for gt_q: Array in gt_pic.parts: var gt_h: String = (gt_q[gt_q.size() - 1] as Color).to_html(false); gt_cols[gt_h] = int(gt_cols.get(gt_h, 0)) + 1
+	var gt_strands: Array = (gt_pic.parts as Array).filter(func(q): return q[0] == "r" and (q[2] as Color).to_html(false) in ["c08a4c", "cf3d36"] and (q[1] as Rect2).size.y < 0.003).map(func(q): return [q[1], (q[2] as Color).to_html(false)])
+	var gt_joined: bool = gt_strands.size() >= 40 and gt_strands.all(func(a): return gt_strands.any(func(b): return b[0] != a[0] and b[1] == a[1] and (a[0] as Rect2).grow(1e-5).intersects(b[0] as Rect2)))
+	var gt_bx: Rect2 = gt_pic.box
+	check("its shelf picture is the gatling too, from its left side as the photograph: five barrels in sight (the nearest the lightest) with the groove round each tip, the three rings and the flange edge-on, the brass pegs, the bands aslant from the tips to the pegs (tan, red on every other barrel; each a run of short steps meeting the next), the body's panels between its dark rails with the brass gears in its open stretch, its screws, the carry handle (an arch: hollow under its bar), the stand's rail and foot plates, the wheels and brass gears behind the body, the back plate, the crank's arm and its beech knob; %.1f cm long, the muzzle to the right, wider than it is tall" % (gt_bx.size.x * 100.0),
+		int(gt_cols.get("d9aa82", 0)) == 2 and int(gt_cols.get("bd916b", 0)) == 1 and int(gt_cols.get("cb9e77", 0)) == 1 and int(gt_cols.get("6b4429", 0)) >= 18 and int(gt_cols.get("c9a14d", 0)) >= 10 and int(gt_cols.get("e0bd68", 0)) == 8
+		and int(gt_cols.get("b4b7bb", 0)) == 13 and int(gt_cols.get("dbb48a", 0)) >= 40 and int(gt_cols.get("e3c197", 0)) == 2 and int(gt_cols.get("cc9f79", 0)) == 3 and int(gt_cols.get("a97a4f", 0)) == 15 and gt_joined
+		and absf(gt_bx.size.x - GatlingArt.LENGTH) < 0.002 and absf(gt_bx.end.x + GatlingArt.TIP_Z) < 1e-4 and gt_bx.size.x > gt_bx.size.y * 2.5 and absf(-gt_bx.position.y - GatlingArt.yp(505.0)) < 0.002
+		and absf(-gt_bx.end.y - (GatlingArt.STAND_Y - GatlingArt.FOOT_T)) < 1e-4, [gt_cols, gt_strands.size(), gt_joined, gt_bx])
+	gt_m.free()
+	# its bands on their own: one sent off flies straight to where the shot struck and gets there in its time, long and thin as it leaves and slack again at once, drawn bigger the further it is with a pale streak behind it; off what it struck it hops and comes to lie flat on the floor; in the open air over a floor it flies on and comes down further on; with no floor under it, it falls and is taken away; the room keeps the last 90
+	var gbd := Bands.new(); var gb_root := Node3D.new(); add_child(gb_root); gbd.root = gb_root; gbd.eye = Vector3(0.0, 1.6, 50.5)
+	var gb_from := Vector3(0.0, 1.5, 50.0); var gb_to := Vector3(0.0, 1.0, 44.0); var gb_d: Vector3 = (gb_to - gb_from).normalized()
+	var gb_T: float = clampf(gb_from.distance_to(gb_to) / Bands.SPEED, 0.02, Bands.MAX_T)
+	seed(5501); gbd.launch(gb_from, gb_to, gb_d, Vector3(0.0, 0.0, 1.0))
+	var gb_tt := 0.0; var gb_mid := Vector3.ZERO; var gb_mt := 0.0; var gb_streak := false; var gb_big := 0.0; var gb_state := ""; var gb_fmt := 0; var gb_long := 0.0
+	while gb_tt < gb_T - 0.01:
+		gbd.update(1.0 / 240.0); gb_tt += 1.0 / 240.0
+		if absf(gb_tt - gb_T * 0.5) < 0.5 / 240.0:
+			gb_mid = gbd.flying[0].p; gb_mt = gb_tt; gb_streak = (gbd._trail.mesh as ArrayMesh).get_surface_count() == 1; gb_big = gbd.flying[0].s; gb_state = str(gbd.flying[0].state)
+			gb_fmt = (gbd._fly.mesh as ArrayMesh).surface_get_format(0) if (gbd._fly.mesh as ArrayMesh).get_surface_count() == 1 else 0; gb_long = (gbd._fly.mesh as ArrayMesh).get_aabb().get_longest_axis_size()
+	for i in 8: gbd.update(1.0 / 240.0)
+	var gb_hop: bool = gbd.flying.size() == 1 and gbd.flying[0].state == "hop"; var gb_p0: Vector3 = (gbd.flying[0].p0 as Vector3) if gb_hop else Vector3.ZERO
+	for i in 240: gbd.update(1.0 / 60.0)
+	var gb_ly: Transform3D = (gbd.resting[0][0] as Transform3D) if gbd.resting.size() == 1 else Transform3D.IDENTITY; var gb_fl: float = Phys.floor_y(gb_ly.origin.x, gb_ly.origin.z) + ToyRoom.rug(gb_ly.origin.x, gb_ly.origin.z)
+	var gb_ol := Bands.outline(0); var gb_ext := Vector2.ZERO
+	for gb_q in gb_ol: gb_ext = Vector2(maxf(gb_ext.x, absf(gb_q.x)), maxf(gb_ext.y, absf(gb_q.z)))
+	check("a band sent 6 m flies straight there in %.2f s (%.0f m a second; never more than %.2f s on its way), a slack loop %.0f cm long: stretched long and thin as it leaves the tip (%.1f times as long) and slack again a moment on, drawn bigger the further it is from your eye with a pale streak behind it; off the wall it struck it hops (from %.0f cm out of it) and comes to lie flat near by, on the rug (the rug's top, %.0f cm over the floor)" % [gb_T, Bands.SPEED, Bands.MAX_T, Bands.LEN * 100.0, 1.0 + Bands.LONG, Bands.OFF * 100.0, ToyRoom.rug(gb_ly.origin.x, gb_ly.origin.z) * 100.0],
+		gb_state == "fly" and gb_mid.is_equal_approx(gb_from.lerp(gb_to, gb_mt / gb_T)) and gb_streak and gb_big > Bands.SIZE * 1.1 and gb_long > Bands.LEN * gb_big and absf(gb_T - 6.02 / Bands.SPEED) < 0.01
+		and is_equal_approx(Bands.long_at(0.0), 1.0 + Bands.LONG) and Bands.long_at(0.15) < 1.01 and gb_hop and gb_p0.is_equal_approx(gb_to + Vector3(0.0, 0.0, Bands.OFF)) and gbd.flying.is_empty() and gbd.resting.size() == 1
+		and absf(gb_ly.origin.y - gb_fl - (Bands.STRIP.y * 0.5 * Bands.SIZE + 0.001)) < 1e-4 and is_equal_approx(ToyRoom.rug(gb_ly.origin.x, gb_ly.origin.z), 0.1) and gb_ly.basis.y.is_equal_approx(Vector3.UP) and Vector2(gb_ly.origin.x, gb_ly.origin.z - 44.0).length() < 1.5 and gb_ly.origin.z > 44.0
+		and (gbd._rest.mesh as ArrayMesh).get_surface_count() == 1 and gb_ol.size() == 16 and gb_ext.x < Bands.WIDE * 0.7 and gb_ext.y < Bands.LEN * 0.7 and gb_ext.y > Bands.LEN * 0.4
+		and is_equal_approx(Bands.fall_time(1.0, 0.0), sqrt(2.0 / Bands.G)) and Bands.hop_at(Vector3.ZERO, Vector3(1.0, 2.0, 0.0), 0.5).is_equal_approx(Vector3(0.5, 1.0 - 0.125 * Bands.G, 0.0)),
+		[gb_state, gb_mid, gb_T, gb_streak, gb_big, gb_long, gb_hop, gb_p0, gbd.flying.size(), gbd.resting, gb_fl])
+	gbd.clear(); seed(5502); var gb_to2 := Vector3(0.0, 3.0, 40.0); var gb_d2: Vector3 = (gb_to2 - gb_from).normalized()
+	gbd.launch(gb_from, gb_to2, gb_d2)   # (nothing struck: the open air, a floor under it)
+	gbd.launch(Vector3(0.0, -60.0, 50.0), Vector3(0.0, -62.0, 44.0), Vector3(0.0, -2.0, -6.0).normalized())   # (...and none: under the room)
+	for i in 40: gbd.update(1.0 / 240.0)
+	var gb_air: Array = gbd.flying.map(func(a): return [str(a.state), (a.v as Vector3).dot(a.d as Vector3)]); var gb_on: Vector3 = (gbd.flying[0].land as Vector3) if (gbd.flying.size() == 2 and gbd.flying[0].state == "hop") else Vector3.INF
+	for i in 120: gbd.update(1.0 / 60.0)
+	var gb_left: Array = gbd.flying.map(func(a): return str(a.state)); var gb_rest2: int = gbd.resting.size()
+	for i in 60: gbd.update(1.0 / 60.0)
+	check("one that struck nothing flies on from where the shot ended, a quarter as fast, and comes down on the floor further on (%.1f m on) to lie there; with no floor under it, it falls (%.1f s) and is taken away, none left lying" % [Vector2(gb_on.x - gb_to2.x, gb_on.z - gb_to2.z).length(), Bands.LIFE],
+		gb_air.size() == 2 and gb_air[0][0] == "hop" and gb_air[1][0] == "fall" and float(gb_air[1][1]) > Bands.SPEED * 0.2 and gb_on.is_finite() and gb_on.z < gb_to2.z - 0.5 and gb_left == ["fall"] and gb_rest2 == 1
+		and gbd.flying.is_empty() and gbd.resting.size() == 1, [gb_air, gb_on, gb_left, gb_rest2, gbd.flying.size(), gbd.resting.size()])
+	# the rug is drawn (8 to 10 cm thick) but not stood on: a shot at it goes down through its pile to the floor, and a band left lying lies on the rug's top, not under it; on the bare boards it lies on the floor
+	var gb_bare := Vector3.INF; var gb_edge := Vector3.INF   # (a place on the bare boards, and one on the rug's thinner edge, with nothing standing there)
+	var gb_free := func(x: float, z: float) -> bool:   # (nothing over the floor there, nor a pace round it)
+		for gb_o: Vector2 in [Vector2.ZERO, Vector2(0.8, 0.0), Vector2(-0.8, 0.0), Vector2(0.0, 0.8), Vector2(0.0, -0.8)]:
+			if not (Phys.raycast_static(Vector3(x + gb_o.x, 1.0, z + gb_o.y), Vector3.DOWN, 5.0) and absf(Phys.rh_t - 1.0) < 1e-3 and Phys.rh_n.y > 0.99): return false
+		return true
+	for gb_c: Vector2 in [Vector2(0.0, 31.0), Vector2(-10.0, 31.0), Vector2(-20.0, 31.0), Vector2(5.0, 32.0), Vector2(-30.0, 30.0)]:
+		if not gb_bare.is_finite() and is_zero_approx(ToyRoom.rug(gb_c.x, gb_c.y)) and gb_free.call(gb_c.x, gb_c.y): gb_bare = Vector3(gb_c.x, 0.0, gb_c.y)
+	for gb_c: Vector2 in [Vector2(0.0, 35.0), Vector2(-10.0, 35.0), Vector2(10.0, 35.0), Vector2(0.0, 65.0), Vector2(-20.0, 65.0), Vector2(-44.5, 60.0)]:
+		if not gb_edge.is_finite() and is_equal_approx(ToyRoom.rug(gb_c.x, gb_c.y), 0.08) and is_equal_approx(ToyRoom.rug(gb_c.x + 0.8, gb_c.y), 0.08) and is_equal_approx(ToyRoom.rug(gb_c.x - 0.8, gb_c.y), 0.08) and gb_free.call(gb_c.x, gb_c.y): gb_edge = Vector3(gb_c.x, 0.0, gb_c.y)
+	gbd.clear(); seed(5506); var gb_spots: Array = [Vector3(0.0, 0.0, 48.0), gb_edge, gb_bare]; var gb_up := []; var gb_lie := []
+	for gb_sp: Vector3 in gb_spots: gbd.launch(gb_sp + Vector3(0.0, 1.0, 2.0), gb_sp, Vector3(0.0, -1.0, -2.0).normalized(), Vector3.UP)
+	for i in 12: gbd.update(1.0 / 240.0)
+	for gb_a: Dictionary in gbd.flying: gb_up.push_back([str(gb_a.state), snappedf(float((gb_a.p0 as Vector3).y) if gb_a.has("p0") else -1.0, 0.0001)])
+	for i in 120: gbd.update(1.0 / 60.0)
+	for gb_sp: Vector3 in gb_spots:   # (each band's height where it lies, by the spot it was shot at)
+		var gb_near: Array = gbd.resting.filter(func(q): return Vector2((q[0] as Transform3D).origin.x - gb_sp.x, (q[0] as Transform3D).origin.z - gb_sp.z).length() < 3.0)
+		gb_lie.push_back(snappedf((gb_near[0][0] as Transform3D).origin.y - ToyRoom.rug((gb_near[0][0] as Transform3D).origin.x, (gb_near[0][0] as Transform3D).origin.z), 0.0001) if gb_near.size() == 1 else -1.0)
+	var gb_lift: float = Bands.STRIP.y * 0.5 * Bands.SIZE + 0.001
+	check("the toy room's rug is drawn over the floor, not stood on (10 cm thick, 8 at its edge): a shot at it goes down through the pile to the floor, and its band flicks up off the rug's top and comes to lie on it, where it is seen (under the top it would not be); on the bare boards it flicks off the floor and lies on the floor",
+		gb_bare.is_finite() and gb_edge.is_finite() and is_equal_approx(ToyRoom.rug(0.0, 48.0), 0.1) and gb_up.size() == 3 and gb_up.all(func(q): return q[0] == "hop") and absf(float(gb_up[0][1]) - 0.1 - Bands.OFF) < 1e-4 and absf(float(gb_up[1][1]) - 0.08 - Bands.OFF) < 1e-4 and absf(float(gb_up[2][1]) - Bands.OFF) < 1e-4
+		and gb_lie.size() == 3 and gb_lie.all(func(q): return absf(float(q) - gb_lift) < 1.5e-4) and gbd.resting.size() == 3 and gb_lift < 0.005, [gb_bare, gb_edge, gb_up, gb_lie, gbd.resting.map(func(q): return (q[0] as Transform3D).origin)])
+	gbd.clear(); seed(5503); var gb_fy: float = Phys.floor_y(0.0, 48.0)
+	for i in 100: gbd.launch(Vector3(0.0, 1.0, 50.0), Vector3(-0.5 + 0.01 * i, gb_fy, 48.0), Vector3(0.0, -1.0, -2.0).normalized(), Vector3.UP)
+	var gb_cols: Array = gbd.flying.slice(0, 5).map(func(a): return int(a.col))
+	for i in 150: gbd.update(1.0 / 60.0)
+	var gb_kept := gbd.resting.size(); var gb_want_v := 0
+	for gb_q: Array in gbd.resting: gb_want_v += (gbd._tv[int(gb_q[2])] as PackedVector3Array).size()
+	var gb_have_v: int = (gbd._rest.mesh as ArrayMesh).surface_get_array_len(0) if (gbd._rest.mesh as ArrayMesh).get_surface_count() == 1 else 0; var gb_sent := gbd.shots
+	gbd.clear()
+	check("the room keeps the last %d bands lying about (the oldest taken away first), all of them one mesh; a band's colour goes by its turn (tan, red, tan, light tan); none once a stage begins again" % Bands.MAX_REST,
+		gb_kept == Bands.MAX_REST and gb_have_v == gb_want_v and gb_want_v > 0 and gb_sent == 100 and gb_cols == [0, 1, 2, 3, 0] and Bands.COLS.size() == 4 and (Bands.COLS[1] as Color).r > (Bands.COLS[1] as Color).g * 2.0
+		and gbd.resting.is_empty() and gbd.flying.is_empty() and gbd.shots == 0 and (gbd._rest.mesh as ArrayMesh).get_surface_count() == 0 and (gbd._fly.mesh as ArrayMesh).get_surface_count() == 0
+		and (gbd._trail.mesh as ArrayMesh).get_surface_count() == 0, [gb_kept, gb_have_v, gb_want_v, gb_sent, gb_cols])
+	var gb_half: float = Vector2(Bands.STRIP.x, Bands.STRIP.y).length() * 0.5 * Bands.SIZE; var gb_p11: float = 1.0 / tan(deg_to_rad(74.0 * 0.5))
+	var gb_px := func(far: float) -> float: return 2.0 * gb_half * Bands.fat_at(gb_half, far, gb_p11) / far * (720.0 * gb_p11 * 0.5)   # (how broad its strip is drawn on a screen 720 lines high, in pixels)
+	var gb_offs: PackedVector3Array = gbd._to[0]; var gb_o0 := INF; var gb_o1 := 0.0
+	for gb_q in gb_offs: gb_o0 = minf(gb_o0, gb_q.length()); gb_o1 = maxf(gb_o1, gb_q.length())
+	check("a band's strip is a few millimetres of rubber (%.1f mm from its middle line to a corner): near by it is drawn as it is (%.1f pixels across at half a metre), and further off no thinner than %.1f pixels of a 720-line picture (at 3 m and at 12 m alike), so the bands lying about are seen, in their own flat colours (not lit: lit, so thin a strip came out a dark line); each corner of the mesh carries its way out from the strip's middle line for the shader to push it along" % [gb_half * 1000.0, gb_px.call(0.5), Bands.MIN_PX],
+		is_equal_approx(Bands.fat_at(gb_half, 0.5, gb_p11), 1.0) and gb_px.call(0.5) > Bands.MIN_PX * 2.0 and absf(gb_px.call(3.0) - Bands.MIN_PX) < 1e-3 and absf(gb_px.call(12.0) - Bands.MIN_PX) < 1e-3
+		and (gb_fmt & Mesh.ARRAY_FORMAT_CUSTOM0) != 0 and gb_offs.size() == (gbd._tv[0] as PackedVector3Array).size() and gb_o0 > 0.0016 and gb_o1 < 0.0021
+		and Bands.SHADER.contains("min_px * far / (720.0 * PROJECTION_MATRIX[1][1] * h)") and Bands.SHADER.contains("CUSTOM0.xyz") and Bands.SHADER.contains("render_mode unshaded"), [gb_half, gb_px.call(0.5), gb_px.call(3.0), gb_px.call(12.0), gb_fmt, gb_o0, gb_o1])
+	gb_root.queue_free()
+	# in the game: a shot hurts at once (the band is what you see of it) and sends its band, which drops by what it struck; held down at the floor, a band a shot comes to lie there; its reload's steps heard
+	fxn.clear(); g.reset(Toys.ORDER.duplicate()); pl.reset(0.0, 56.0, 0.0); pl.pitch = 0.0; pl.update(0.0, cam, 0.0); g.cur = "lmg"; g.cooldown = 0.0; g.bands.clear()
+	var gq = en.list.filter(func(e): return e.alive and e.type == "soldier")[0]; gq.hp = 2000.0; gq.max_hp = 2000.0
+	var gq_o := cam.global_position; gq.pos = Vector3(gq_o.x, 0.0, gq_o.z - 12.0); var gq_aim: Vector3 = (Vector3(gq.pos.x, gq.pos.y + 1.0, gq.pos.z) - gq_o).normalized()
+	var gq_h0: float = gq.hp; Snd.played.clear(); seed(5504); g.fire(gq_aim); var gq_fly: int = g.bands.flying.size(); var gq_h1: float = gq.hp; var gq_to: Vector3 = (g.bands.flying[0].to as Vector3) if gq_fly == 1 else Vector3.INF
+	for i in 90: g.bands.update(1.0 / 60.0)
+	var gq_ly: Vector3 = ((g.bands.resting[0][0] as Transform3D).origin) if g.bands.resting.size() == 1 else Vector3.INF
+	check("in the toy room a shot of the gatling hurts a toy soldier 12 m off at once (the machine gun's own shot: %d) and sends its band there; the band flicks off it and drops to lie on the rug by it; its own shot and landing sounds" % int(gq_h0 - gq_h1),
+		gq_fly == 1 and gq_h1 < gq_h0 and gq_to.distance_to(Vector3(gq.pos.x, gq.pos.y + 1.0, gq.pos.z)) < 0.6 and Snd.played.has("toy_shot_lmg") and Snd.played.has("toy_hit_lmg") and not Snd.played.has("shot_" + str(Weapons.LIST.lmg.sound))
+		and g.bands.flying.is_empty() and gq_ly.is_finite() and Vector2(gq_ly.x - gq.pos.x, gq_ly.z - gq.pos.z).length() < 2.5 and absf(gq_ly.y - Phys.floor_y(gq_ly.x, gq_ly.z) - ToyRoom.rug(gq_ly.x, gq_ly.z)) < 0.01 and ToyRoom.rug(gq_ly.x, gq_ly.z) > 0.05, [gq_fly, gq_h0 - gq_h1, gq_to, gq_ly])
+	g.bands.clear(); g.cooldown = 0.0; Snd.played.clear(); pl.pitch = -0.6; pl.update(0.0, cam, 0.0); var gq_m0: int = int(g.wstate.lmg.mag)
+	var gq_f := -cam.global_basis.z; var gq_hit := Phys.raycast_static(cam.global_position, gq_f, 300.0); var gq_at := cam.global_position + gq_f * Phys.rh_t
+	seed(5505); g.trigger = true; g.trigger_edge = true
+	for i in 60: g.update(1.0 / 60.0)
+	g.trigger = false; var gq_shots: int = gq_m0 - int(g.wstate.lmg.mag); var gq_sent: int = g.bands.shots
+	for i in 120: g.update(1.0 / 60.0)
+	var gq_far := 0.0; var gq_high := 0.0
+	for gq_q: Array in g.bands.resting: var gq_p: Vector3 = (gq_q[0] as Transform3D).origin; gq_far = maxf(gq_far, Vector2(gq_p.x - gq_at.x, gq_p.z - gq_at.z).length()); gq_high = maxf(gq_high, absf(gq_p.y - Phys.floor_y(gq_p.x, gq_p.z) - ToyRoom.rug(gq_p.x, gq_p.z)))
+	var gq_n: int = g.bands.resting.size(); var gq_root: bool = g.bands.root == fxn and g.bands._rest != null and g.bands._rest.get_parent() == fxn
+	g.reset(Toys.ORDER.duplicate())
+	check("held down at the floor for a second it sends a band a shot (%d), and every one of them comes to lie flat on the rug about where the shots struck (within %.1f m); none left once a stage begins again" % [gq_shots, gq_far],
+		gq_hit and gq_shots >= 15 and gq_shots <= 21 and gq_sent == gq_shots and gq_n == gq_shots and gq_far < 3.5 and gq_high < 0.01 and gq_root and g.bands.resting.is_empty() and g.bands.flying.is_empty(), [gq_shots, gq_sent, gq_n, gq_far, gq_high, gq_root])
+	var gq_ok := true; var gq_info := []
+	for gq_case: Array in [[3, true], [0, false]]:   # (three left: the barrels must run on to the first; none left: they are there)
+		g.reset(Toys.ORDER.duplicate()); g.cur = "lmg"; g.reload_t = 0.0; g.wstate.lmg.mag = int(gq_case[0]); Snd.played.clear(); g.start_reload()
+		for i in roundi(GatlingArt.RELOAD * 30) + 2: simt.call(1.0 / 30.0)
+		var gq_steps: Array = (Toys.RELOAD_SND.lmg as Array).filter(func(q): return q.size() < 3 or bool(gq_case[1])).map(func(q): return q[1])
+		var gq_heard: Array = Snd.played.filter(func(nm): return str(nm).begins_with("toy_g"))
+		gq_ok = gq_ok and gq_heard == gq_steps and int(g.wstate.lmg.mag) == 120 and g.reload_t == 0.0; gq_info.push_back([gq_heard.size(), gq_steps.size(), g.wstate.lmg.mag])
+	check("toy lmg: its reload heard in its steps (the barrels' run to the first only when they were not there: 36 sounds with three bands left, 35 with none), and the gatling full again (120)", gq_ok and gq_info[0][0] == 36 and gq_info[1][0] == 35, gq_info)
 	# ---- 응애's laser pointer rifle (1.53.0's stage 5 toy, a gun of its own since 1.54.0: out of 응애's chest at 4-3; its shooting in stage 1 below): the owner's photograph's rifle (an AR-style rifle with a green laser pointer built onto it), its shot as the owner's film (a green bolt out of a green and white burst, sparks, a case thrown out; where it strikes it burns), a burst's cases, its reload (the empty magazine dropped, the next pushed home, the bolt catch), its smoke ----
 	var lr_m := LaserArt.build(); var lr_miss := []
 	for lr_nm in ["body", "glass", "trigger", "bolt", "mag", "spent", "case", "cases", "rhand", "rindex", "lhand/guard", "lhand/hold", "sparks", "star0", "star1", "core", "halo", "haze", "tongue", "disc", "aperture"]:

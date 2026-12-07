@@ -166,8 +166,13 @@ SOUNDS = {
     'toy_shot_pistol': lambda: [T('sine', 520, 210, 0.07, 0.6), N(0.04, 'lowpass', 1800, 500, 0.8, 0.5)],
     'toy_hit_pistol': lambda: [T('sine', 380, 200, 0.06, 0.4), N(0.03, 'bandpass', 1200, 700, 1.5, 0.3)],
     'toy_shot_gl': lambda: [T('triangle', 260, 110, 0.16, 0.8), T('sine', 520, 260, 0.1, 0.3), N(0.04, 'bandpass', 1500, 600, 1.5, 0.4)],
-    'toy_shot_lmg': lambda: [T('triangle', 620, 250, 0.05, 0.55), N(0.025, 'highpass', 3800, 2200, 0.8, 0.5), T('sine', 1300, 700, 0.03, 0.15)],
-    'toy_hit_lmg': lambda: [N(0.025, 'bandpass', 1700, 900, 2, 0.4), T('sine', 500, 260, 0.03, 0.2)],
+    # the rubber-band gatling (1.55.0, GatlingArt): each shot a band let go off its barrel's tip: the snap as it leaves the
+    # peg, the rubber's short slap and its low twang dying at once, the wooden tick of the finger that let it go (the noise
+    # these two drew before is drawn and dropped: every later sound keeps its own)
+    'toy_shot_lmg': lambda: [SPENT(0.025), NO(4930, 0.009, 'highpass', 5600, 3400, 0.8, 0.55), NO(4931, 0.028, 'bandpass', 1700, 800, 1.1, 0.4), T('triangle', 340, 150, 0.055, 0.5),
+                             T('sine', 680, 320, 0.03, 0.12), T('sine', 1250, 980, 0.012, 0.1, 0.006), NO(4932, 0.006, 'bandpass', 2500, 1800, 2, 0.18, 0.006)],
+    # ...where it strikes: the band's flat slap
+    'toy_hit_lmg': lambda: [SPENT(0.025), NO(4933, 0.016, 'bandpass', 2300, 1200, 1.4, 0.45), T('sine', 430, 230, 0.03, 0.2), NO(4934, 0.006, 'highpass', 5200, 3600, 0.8, 0.2)],
     # the toy flamethrower's gas going through its burner (1.47.0: a deep roar and its rush, twenty a second; as much noise
     # as the spray can's hiss took before it, so that the sounds after keep theirs)
     'toy_shot_flame': lambda: [N(0.2, 'lowpass', 650, 320, 0.7, 0.6), N(0.12, 'bandpass', 1400, 800, 0.7, 0.32)],
@@ -706,6 +711,21 @@ SOUNDS = {
                               T('sine', 380, 300, 0.04, 0.12, 0.45), NO(4920, 0.03, 'bandpass', 900, 600, 1.2, 0.1, 0.45)],
     'toy_xclip_in': lambda: [NO(4921, 0.04, 'bandpass', 900, 1500, 1.2, 0.14), NO(4922, 0.012, 'bandpass', 3000, 2200, 2, 0.55, 0.04), T('square', 1500, 1250, 0.014, 0.14, 0.04),
                              struck(2600, [(1.0, 1.0, 0.02), (2.1, 0.4, 0.012)], 0.05, 0.06, 0.04)],
+    # the rubber-band gatling's reload (1.55.0, GatlingArt's moments): swung up before you (a soft rush, the spare bands on
+    # their hook), its barrels running on round to the first (the pawl's wooden clicks, slowing); for each barrel a band's end
+    # hooked on the brass peg (a tick, the peg's faint ring), drawn out along the dowel (the rubber's creak, rising), let snap
+    # into the groove at its tip (the slap, a short twang), the barrels knocked on a place (the pawl's click, the dowels'
+    # hollow knock); your hand on the knob again (wood), the crank wound back (the ratchet's quick clicks over the gears' whirr)
+    'toy_gswing': lambda: [NO(4940, 0.22, 'bandpass', 500, 1100, 0.8, 0.14), NO(4941, 0.1, 'bandpass', 1900, 1300, 1.5, 0.05, 0.1)],
+    'toy_gspin': lambda: [l for i in range(7) for l in (NO(4942 + i, 0.008, 'bandpass', 2100 - i * 40, 1500 - i * 30, 2.5, 0.5 - i * 0.035, 0.012 + 0.03 * i + 0.0045 * i * i),
+                                                          T('sine', 900 - i * 20, 720 - i * 16, 0.012, 0.09, 0.012 + 0.03 * i + 0.0045 * i * i))],
+    'toy_ghook': lambda: [T('sine', 1900, 1500, 0.01, 0.1), NO(4950, 0.008, 'bandpass', 3200, 2400, 2, 0.25), struck(3600, [(1.0, 1.0, 0.02), (2.3, 0.35, 0.012)], 0.05, 0.035, 0.002)],
+    'toy_gdraw': lambda: [NO(4952, 0.19, 'bandpass', 800, 1900, 3, 0.15), T('sawtooth', 190, 390, 0.19, 0.05), T('sine', 380, 780, 0.19, 0.045)],
+    'toy_gsnap': lambda: [NO(4954, 0.011, 'highpass', 4800, 3200, 0.8, 0.5), NO(4955, 0.026, 'bandpass', 1700, 900, 1.2, 0.42), T('triangle', 300, 170, 0.07, 0.32), T('sine', 600, 340, 0.035, 0.08)],
+    'toy_gknock': lambda: [NO(4957, 0.01, 'bandpass', 1900, 1300, 2.5, 0.5), T('sine', 760, 600, 0.02, 0.18), T('sine', 240, 190, 0.045, 0.16), NO(4958, 0.006, 'bandpass', 2600, 1900, 2, 0.2, 0.035)],
+    'toy_gtake': lambda: [T('sine', 520, 420, 0.022, 0.2), NO(4959, 0.01, 'lowpass', 1200, 600, 0.8, 0.3)],
+    'toy_gwind': lambda: [l for i in range(6) for l in (NO(4960 + i, 0.006, 'bandpass', 2700, 2000, 3, 0.4, 0.004 + 0.036 * i), T('square', 1500, 1300, 0.008, 0.06, 0.004 + 0.036 * i))]
+                         + [NO(4970, 0.22, 'bandpass', 2400, 3300, 4, 0.05)],
 }
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]

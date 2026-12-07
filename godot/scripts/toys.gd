@@ -1,17 +1,20 @@
 class_name Toys
 ## Stage 5's guns are toys. The same eight guns underneath, each drawn as something from the toy box, and one more that only
 ## this stage has (the toy flamethrower: a gas can and a lighter on a pistol grip, TorchArt). The jab swings a 30 cm ruler.
-## Six are modelled in full, each from the owner's pictures (the slingshot SlingArt, the bottle-rocket launcher BottleArt,
-## the flamethrower TorchArt, the cap gun CapArt, the foam-dart blaster NerfArt, the tack crossbow XbowArt); the others
-## are built of plain parts (parts)
+## Seven are modelled in full, each from the owner's pictures (the slingshot SlingArt, the bottle-rocket launcher BottleArt,
+## the flamethrower TorchArt, the cap gun CapArt, the foam-dart blaster NerfArt, the tack crossbow XbowArt, the rubber-band
+## gatling GatlingArt); the others are built of plain parts (parts)
 
 const NAMES := {"pistol": "다트 권총", "shotgun": "펌프 물총", "rifle": "너프 블래스터", "smg": "연발 딱총", "sniper": "압정 쇠뇌", "gl": "탱탱볼 새총",
 	"lmg": "고무줄 개틀링건", "rocket": "병로켓 발사기", "flame": "장난감 화염방사기", "ruler": "30cm 자"}
 const LENGTH := {"pistol": 0.3, "shotgun": 0.56, "rifle": 0.39, "smg": 0.37, "sniper": 0.39, "gl": 0.32, "lmg": 0.74, "rocket": 0.43, "flame": 0.43, "ruler": 0.5}
 const ORDER := ["pistol", "shotgun", "rifle", "smg", "sniper", "gl", "lmg", "rocket", "flame"]
 ## where a toy is held at the hip, if not where the others are: the slingshot a little up and in, so its drawn pouch and
-## your hand on it are not under the toy's name at the bottom right
-const HIP := {"gl": Vector3(-0.04, 0.03, 0.0)}
+## your hand on it are not under the toy's name at the bottom right; the gatling lower and further out (your left hand is
+## under its stand's rail, and its crank at its back is turned where you see it)
+const HIP := {"gl": Vector3(-0.04, 0.03, 0.0), "lmg": Vector3(0.0, -0.06, -0.14)}
+## ...and how it is turned there (radians, its muzzle in toward the middle): the gatling's, so you see along its side
+const HIP_YAW := {"lmg": 0.26}
 ## the nine toy guns in key order (1-9): the guns in your weapon layout (lo: 무기 편성) first, in its order (an empty slot takes
 ## no number), then the others in the order you put them in (rest: Store.save.toy_order), any it lacks last
 static func order_for(lo: Array, rest: Array) -> Array:
@@ -58,11 +61,7 @@ static func parts(id: String) -> Array:
 				["c", 0.0148, 0.085, 0, -0.1365, 0.031, "d7f0ff", "y", -1, 0.1, 0.0, 0.45], ["s", 0.0125, 0, -0.112, 0.022, "f0479f"], ["s", 0.0125, 0, -0.137, 0.0255, "8a3fe0"],
 				["s", 0.0125, 0, -0.162, 0.029, "18c2b4"], ["c", 0.0163, 0.014, 0, -0.185, 0.0415, "121315", "y"]])
 			return p
-		"lmg": return [   # a rubber-band gatling: a wooden frame, six rods in a ring, a hand crank, bands stretched along it
-			["b", 0.06, 0.06, 0.46, 0, -0.03, -0.2, "c98b5a"], ["b", 0.045, 0.13, 0.055, 0, -0.12, -0.02, "8d5a34"], ["c", 0.055, 0.02, 0, 0.04, -0.28, "8d5a34", "z"], ["c", 0.055, 0.02, 0, 0.04, -0.72, "8d5a34", "z"],
-			["c", 0.008, 0.46, 0.036, 0.04, -0.5, "e9c46a", "z"], ["c", 0.008, 0.46, -0.036, 0.04, -0.5, "e9c46a", "z"], ["c", 0.008, 0.46, 0.018, 0.071, -0.5, "e9c46a", "z"], ["c", 0.008, 0.46, -0.018, 0.071, -0.5, "e9c46a", "z"],
-			["c", 0.008, 0.46, 0.018, 0.009, -0.5, "e9c46a", "z"], ["c", 0.008, 0.46, -0.018, 0.009, -0.5, "e9c46a", "z"], ["b", 0.004, 0.004, 0.44, 0.03, 0.082, -0.5, "f4d35e"], ["b", 0.004, 0.004, 0.44, -0.03, 0.082, -0.5, "f4d35e"],
-			["c", 0.008, 0.09, 0.075, 0.04, -0.26, "8d99ae", "x", -1, 0.3, 0.8], ["c", 0.014, 0.05, 0.12, 0.02, -0.26, "e63946", "y"], ["b", 0.05, 0.06, 0.16, 0, -0.02, 0.1, "c98b5a"]]
+		"lmg": return _gatling()   # the rubber-band gatling (its model in your hands is GatlingArt's; this is its shelf picture)
 		"rocket": return _bottle()   # the bottle-rocket launcher (its model in your hands is BottleArt's; this is its shelf picture)
 		"flame": return _torch()   # the toy flamethrower (its model in your hands is TorchArt's; this is its shelf picture)
 		"ruler": return [   # a clear yellow 30 cm ruler with its centimetre marks
@@ -249,6 +248,89 @@ static func _nerf() -> Array:
 	for q: Array in N.SCREWS: p.push_back(["c", 0.0026, 0.003, -0.03, N.yp(float(q[1])), N.zp(float(q[0])), "2c2d33", "x"])
 	return p
 
+## the rubber-band gatling's shelf picture (1.55.0), from its left side as the owner's photograph (GatlingArt's measures):
+## the stand's rail and foot plates; the barrels (the nearer the lighter), the groove burnt round each tip, the three rings
+## and the flange edge-on, the bands aslant from the tips over the rings to the brass pegs a place round; the body's cover
+## panels between its dark corner rails, the open stretch and the brass gears in it, the end discs and their legs edge-on,
+## the screws, the thin brass wheel out of its lower corner; the top plate and the carry handle over it; behind the body
+## the shaft's wheel of holes, the big wooden gear and the lobed plate (their red bands), the brass gears, a brass rod, the
+## back plate and the cheek astride it, the hook and its spare bands; the crank's arm hanging down, its bolt, its beech knob
+static func _gatling() -> Array:
+	var G := GatlingArt; var ply := "dbb48a"; var cut := "6b4429"; var beech := "d9aa82"; var brass := "c9a14d"; var brass2 := "e0bd68"; var steel := "b4b7bb"; var tan := "c08a4c"; var red := "cf3d36"; var dark := "2a1c12"
+	var line := func(a: Vector2, b: Vector2, w: float, col: String) -> Array:   # (a band from a to b [z, y], w thick, as short steps each meeting the next)
+		var out: Array = []; var n := maxi(1, ceili(absf(b.y - a.y) * 1.25 / w))
+		for i in n:
+			var za := lerpf(a.x, b.x, float(i) / n); var zb := lerpf(a.x, b.x, float(i + 1) / n)
+			out.push_back(["b", 0.03, w, absf(zb - za) + w * 0.5, 0, lerpf(a.y, b.y, (i + 0.5) / n), (za + zb) / 2.0, col])
+		return out
+	var p: Array = []; var zf := G.BODY_Z.x - G.PLY * 0.5; var zb := G.BODY_Z.y + G.PLY * 0.5   # (the end discs' middles)
+	# the stand: the near rail, a foot plate under each leg
+	p.append_array(_rows(G.rail_zy(), 10, ply))
+	for z: float in [G.BODY_Z.x - G.PLY, G.BODY_Z.y]: p.push_back(["b", 0.03, G.FOOT_T, 0.042, 0, G.STAND_Y - G.FOOT_T * 0.5, z, cut])
+	# the barrels: the far ones first, the one at the side last; the groove round each tip
+	var bl := G.BACK_Z - G.TIP_Z; var bm := (G.BACK_Z + G.TIP_Z) * 0.5
+	for q: Array in [[1.0, "bd916b"], [-1.0, "b88c66"], [0.7071068, "cb9e77"], [-0.7071068, "c69972"], [0.0, beech]]:
+		var y := G.PITCH * float(q[0])
+		p.push_back(["c", G.DOWEL_R, bl, 0, y, bm, q[1], "z"]); p.push_back(["b", 0.03, G.DOWEL_R * 2.0 - 0.0012, 0.0016, 0, y, G.NOTCH_Z, cut])
+	# the three rings and the flange edge-on, a brass peg out of the flange behind each barrel
+	for z: float in G.RING_Z: p.push_back(["b", 0.03, G.RING_R * 2.0, G.PLY, 0, 0, z, cut])
+	p.push_back(["b", 0.03, G.FLANGE_R * 2.0, G.FLANGE_Z.y - G.FLANGE_Z.x, 0, 0, (G.FLANGE_Z.x + G.FLANGE_Z.y) * 0.5, "e2b890"])
+	for i in 5: p.push_back(["s", 0.0024, 0, G.PEG_R * sin(PI * 0.5 + G.STEP * i), G.PEG_Z, brass])
+	# the bands on the barrels this side: from the groove up over the front ring's edge, aslant over the other two to the peg a place round
+	var z0 := float(G.RING_Z[0]); var zs := G.PEG_Z - z0
+	for i in 5:
+		var a := PI * 0.5 + G.STEP * i; var col := red if i % 2 == 1 else tan; var at := Vector2(G.NOTCH_Z, G.PITCH * sin(a))
+		for j in 4:
+			var z := float(G.RING_Z[j]) if j < 3 else G.PEG_Z; var aj := a + G.LAY_A * (z - z0) / zs
+			var to := Vector2(z, (G.RING_R + 0.0008 if j < 3 else G.PEG_R - 0.0012) * sin(aj)); p.append_array(line.call(at, to, 0.0024, col)); at = to
+	# the legs edge-on (each end disc and the second ply below the body), the body between them: dark (its corner rails, the
+	# open stretch), the cover panels on its three faces this side, the brass gears in the open stretch, the screws
+	for z: float in [zf, zb]:
+		p.push_back(["b", 0.03, G.FLAT_Y - G.STAND_Y, G.PLY, 0, (G.FLAT_Y + G.STAND_Y) * 0.5, z, cut]); p.push_back(["b", 0.03, -0.0715 - G.STAND_Y, G.PLY, 0, (-0.0715 + G.STAND_Y) * 0.5, z - G.PLY, cut])
+	p.push_back(["b", 0.03, G.OCT_C * 2.0 - 0.004, G.BODY_Z.y - G.BODY_Z.x, 0, 0, (G.BODY_Z.x + G.BODY_Z.y) * 0.5, "4a3020"])
+	p.push_back(["b", 0.03, G.OCT_A * 2.0 - 0.006, G.GAP_Z.y - G.GAP_Z.x, 0, 0, (G.GAP_Z.x + G.GAP_Z.y) * 0.5, dark])
+	p.push_back(["b", 0.03, G.MOD * (G.T_SUN + 2.0), 0.005, 0, 0, G.SUN_Z, "a8853c"])
+	for sy: float in [0.7071068, 0.0, -0.7071068]: p.push_back(["b", 0.03, G.MOD * (G.T_PLANET + 2.0), 0.006, 0, G.PLANET_R * sy, G.SUN_Z, brass2])
+	var hw := G.PANEL_W * 0.5
+	for q: Array in [[G.BODY_Z.x + 0.0002, G.BULK_Z - G.PLY * 0.5 - 0.0002], [G.GAP_Z.y, G.BODY_Z.y - 0.0002]]:
+		var len := float(q[1]) - float(q[0]); var zc := (float(q[0]) + float(q[1])) * 0.5
+		for f: Array in [[0.7071068, "ecd0aa"], [0.0, "e3c197"], [-0.7071068, "cfab82"]]:   # (the upper face in the light, the lower in its own shade)
+			p.push_back(["b", 0.03, hw * 2.0 * (0.7071068 if f[0] != 0.0 else 1.0), len, 0, G.OCT_A * float(f[0]), zc, f[1]])
+	for z: float in [G.zp(1316.0), G.zp(1463.0), G.zp(1744.0)]:
+		for sy: float in [0.7071068, 0.0, -0.7071068]: p.push_back(["c", 0.0032, 0.002, -0.03, G.OCT_A * sy, z, steel, "x"])
+	p.push_back(["c", 0.0058, 0.002, -0.03, -0.0061, G.zp(1680.0), dark, "x"])   # (the round hole in the side's panel)
+	var wy := G.WHEEL2_R * sin(G.WHEEL2_A); var wr := G.MOD * (G.T_WHEEL + 2.0) * 0.5   # the thin wheel: out of the lower corner, down to its edge
+	p.push_back(["b", 0.03, -0.0400 - (wy - wr), 0.003, 0, (-0.0400 + wy - wr) * 0.5, G.WHEEL2_Z, brass])
+	# the top plate (its tongue back to the back plate) edge-on, the carry handle on it and the screws through its lugs
+	var t0 := zf - G.PLY * 0.5
+	p.push_back(["b", 0.03, G.PLANK_T, -0.0160 - t0, 0, G.FLAT_Y + G.PLANK_T * 0.5, (t0 - 0.0160) * 0.5, cut])
+	p.append_array(_spans(G._px(G.HANDLE_PX), 20, ply))
+	for q: Array in G.FOOT_PX: p.push_back(["c", 0.0034, 0.002, -0.03, G.yp(float(q[1])), G.zp(float(q[0])), steel, "x"])
+	# behind the body: the shaft, a brass rod under it; the wheel of holes, the lobed plate and the big gear (its teeth), the
+	# red bands from the plate forward to the wheel; the drive gear and the one under it, their shaft back to the pinion
+	p.push_back(["c", G.AXLE_R, G.BACK_PLATE - G.BODY_Z.y, 0, 0, (G.BACK_PLATE + G.BODY_Z.y) * 0.5, beech, "z"])
+	var ry := G.ROD_R * sin(float(G.ROD_A[0])); var r0 := G.BODY_Z.y - 0.0050; var r1 := G.BACK_PLATE + G.BACK_T * 0.5 + 0.0053
+	p.push_back(["c", 0.0019, r1 - r0, 0, ry, (r0 + r1) * 0.5, brass, "z"])
+	for z: float in [G.BODY_Z.y + G.PLY + 0.0015, G.BACK_PLATE - G.BACK_T * 0.5 - 0.0015, G.BACK_PLATE + G.BACK_T * 0.5 + 0.0015]: p.push_back(["b", 0.03, 0.0074, 0.0030, 0, ry, z, brass2])
+	p.push_back(["b", 0.03, 0.072, G.PLY, 0, 0, G.WHEEL_Z, cut]); p.push_back(["b", 0.03, (G.LOBE + 0.0158) * 2.0, G.PLY, 0, 0, G.CAM_Z, "8a5d3a"])
+	p.push_back(["b", 0.03, G.BIG_R * 2.0, G.PLY, 0, 0, G.BIG_Z, cut])
+	for i in 15: p.push_back(["b", 0.03, 0.0016, G.PLY + 0.0004, 0, G.BIG_R * 0.985 * cos(PI * (i + 1.0) / 16.0), G.BIG_Z, "a97a4f"])   # (its teeth, as they come round its edge)
+	for sy: float in [1.0, -1.0]: p.append_array(line.call(Vector2(G.CAM_Z - G.PLY * 0.5, G.LOBE * sy), Vector2(G.WHEEL_Z + G.PLY * 0.5, 0.0240 * sy), 0.0024, red))
+	p.push_back(["b", 0.03, G.MOD * (G.T_DRIVE + 2.0), 0.005, 0, 0, G.DRIVE_Z, brass]); p.push_back(["b", 0.03, G.MOD * (G.T_LAY + 2.0), 0.005, 0, G.LAY.y, G.DRIVE_Z, brass2])
+	p.push_back(["c", 0.0024, G.CRANK_GEAR_Z + 0.006 - (G.DRIVE_Z - 0.005), 0, G.LAY.y, (G.CRANK_GEAR_Z + 0.006 + G.DRIVE_Z - 0.005) * 0.5, brass, "z"])
+	# the back plate edge-on, the cheek astride it and its screw, the hook under the top plate and the spare bands hung in it
+	p.push_back(["b", 0.03, G.BACK_R * 2.0, G.BACK_T, 0, 0, G.BACK_PLATE, cut])
+	p.append_array(_rows(G.CHEEK_ZY, 10, ply)); p.push_back(["c", 0.0030, 0.002, -0.03, 0.0392, -0.0240, steel, "x"])
+	p.append_array(_spans(G.HOOK_ZY, 10, ply))
+	for q: Array in [[-0.0030, 0.030, tan], [0.0, 0.034, red], [0.0030, 0.028, "cd9a5e"]]: p.push_back(["b", 0.03, float(q[1]), 0.0026, 0, G.HOOK.y + 0.0012 - float(q[1]) * 0.5, G.HOOK.z + float(q[0]), q[2]])
+	# the crank: its gear and the pinion under it, the brass sleeve, the arm hanging down, the bolt's dome, the knob on its pin
+	p.push_back(["b", 0.03, G.MOD * (G.T_CRANK + 2.0), 0.005, 0, 0, G.CRANK_GEAR_Z, brass]); p.push_back(["b", 0.03, G.MOD * (G.T_PIN + 2.0), 0.005, 0, G.LAY.y, G.CRANK_GEAR_Z, brass2])
+	p.push_back(["c", 0.0085, -G.ARM_T * 0.5 - (G.CRANK_GEAR_Z + 0.0025), 0, 0, (-G.ARM_T * 0.5 + G.CRANK_GEAR_Z + 0.0025) * 0.5, brass, "z"])
+	p.push_back(["b", 0.03, 0.0120 + G.CRANK_R + 0.0100, G.ARM_T, 0, (0.0120 - G.CRANK_R - 0.0100) * 0.5, 0, cut]); p.push_back(["s", 0.0056, 0, 0, G.ARM_T * 0.5 + 0.0012, steel])
+	var kz := G.ARM_T * 0.5
+	p.append_array([["c", 0.0069, 0.0262, 0, -G.CRANK_R, kz + 0.0143, "cc9f79", "z"], ["c", 0.0098, 0.0170, 0, -G.CRANK_R, kz + 0.0346, "cc9f79", "z"], ["s", 0.0092, 0, -G.CRANK_R, kz + G.KNOB_L - 0.0092, "cc9f79"]])
+	return p
+
 ## the tack crossbow's shelf picture (1.54.0), from the side as the owner's photograph (XbowArt's measures; its bow stood
 ## up and down as the photograph shows it, where in your hands it lies flat): the far arm and its string over the stock, the
 ## oak stock and grip, the near arm, its string across the stock's side to the latch; the bracket round the nose, its
@@ -334,6 +416,21 @@ static func _rows(zy: Array, n: int, col: String) -> Array:
 		if z1 > z0: out.push_back(["b", 0.03, h + 0.0004, z1 - z0, 0, y, (z0 + z1) / 2.0, col])
 	return out
 
+## ...an outline with a hollow in it (an arch, a hook): each row as the stretches inside it (its crossings in pairs)
+static func _spans(zy: Array, n: int, col: String) -> Array:
+	var lo := INF; var hi := -INF; var out: Array = []
+	for q: Array in zy: lo = minf(lo, float(q[1])); hi = maxf(hi, float(q[1]))
+	var h := (hi - lo) / n
+	for i in n:
+		var y := lo + (i + 0.5) * h; var zs: Array = []
+		for j in zy.size():
+			var a: Array = zy[j]; var b: Array = zy[(j + 1) % zy.size()]; var ya := float(a[1]); var yb := float(b[1])
+			if (ya <= y and yb > y) or (yb <= y and ya > y): zs.push_back(lerpf(float(a[0]), float(b[0]), (y - ya) / (yb - ya)))
+		zs.sort()
+		for j in range(0, zs.size() - 1, 2):
+			if float(zs[j + 1]) > float(zs[j]): out.push_back(["b", 0.03, h + 0.0004, float(zs[j + 1]) - float(zs[j]), 0, y, (float(zs[j]) + float(zs[j + 1])) / 2.0, col])
+	return out
+
 ## a straight band from (z0, y0) to (z1, y1) seen from the side, as short boxes stepping along it (a shelf picture has no slanted parts)
 static func _stair(z0: float, y0: float, z1: float, y1: float, n: int, col: String) -> Array:
 	var out := []
@@ -349,6 +446,7 @@ static func build(id: String) -> Node3D:
 	if id == "smg": return CapArt.build()   # (and the cap gun, 1.48.0)
 	if id == "rifle": return NerfArt.build()   # (and the foam-dart blaster, 1.52.0)
 	if id == "sniper": return XbowArt.build()   # (and the tack crossbow, 1.54.0: the laser pointer rifle it took the place of is 응애's prize now, LaserArt)
+	if id == "lmg": return GatlingArt.build()   # (and the rubber-band gatling, 1.55.0)
 	var g := Node3D.new()
 	for p0: Array in parts(id):
 		var p := p0.duplicate(); var tag := ""
@@ -390,7 +488,7 @@ const RELOAD_SND := {
 	# flicked off, the next one pressed onto the star, the snap that shuts the cylinder
 	"smg": [[0.04, "toy_cyl_open"], [0.28, "toy_ring_off"], [0.66, "toy_ring_on"], [0.86, "toy_cyl_shut"]],
 	"rocket": [[0.30, "toy_rocket_in"], [0.74, "toy_hammer"]],   # (BottleArt.RL: the next rocket pushed into the bottle; the hammer cocked, BottleArt.COCK)
-	"pistol": [[0.1, "toy_click"], [0.7, "toy_mag_in"]], "gl": [[0.17, "toy_mag_out"], [0.57, "toy_mag_in"], [0.65, "toy_ball_pop", "empty"], [0.71, "toy_draw"]], "lmg": [[0.05, "toy_click"], [0.4, "toy_stretch"], [0.9, "toy_click"]],
+	"pistol": [[0.1, "toy_click"], [0.7, "toy_mag_in"]], "gl": [[0.17, "toy_mag_out"], [0.57, "toy_mag_in"], [0.65, "toy_ball_pop", "empty"], [0.71, "toy_draw"]], "lmg": GatlingArt.RELOAD_SND,   # (the rubber-band gatling's: each barrel's band hooked on, drawn out and let snap home, GatlingArt)
 	# the toy flamethrower (TorchArt's moments): the lid pushed shut, each latch flipped, the can lifted out, the next one home
 	# on the valve, each strap pressed shut, the lid flicked open, the wheel struck, the pilot lit
 	"flame": [[0.095, "toy_zippo_close"], [0.14, "toy_latch"], [0.19, "toy_latch"], [0.33, "toy_can_out"], [0.67, "toy_can_in"], [0.75, "toy_latch"], [0.80, "toy_latch"],
@@ -409,6 +507,7 @@ const SHOT_SND := {"gl": [[0.30, "toy_ball_pop", "reloading too"], [0.52, "toy_d
 ## ("empty") only if it had none left
 static func reload_step(id: String, tag: String, mag: float, s0: float) -> bool:
 	if id == "sniper": return XbowArt.reload_step(tag, mag, s0)
+	if id == "lmg": return GatlingArt.reload_step(tag, mag)
 	return mag <= 0.0
 
 static func _part(g: Node3D, name: String) -> Node3D:
@@ -416,7 +515,7 @@ static func _part(g: Node3D, name: String) -> Node3D:
 
 ## how the toy looks right now: f is how far a reload has got (-1: not reloading), mag the rounds in it of max, since the seconds since the last shot.
 ## The toys modelled in full say what they show (SlingArt.pose, BottleArt.pose, TorchArt.pose, CapArt.pose, NerfArt.pose,
-## XbowArt.pose); the others nothing
+## XbowArt.pose, GatlingArt.pose); the others nothing
 static func pose(g: Node3D, id: String, f: float, mag: float, max_mag: float, since: float) -> Dictionary:
 	var sm := func(a: float, b: float) -> float: return clampf((f - a) / (b - a), 0.0, 1.0)   # 0 before a, 1 after b
 	match id:
@@ -426,6 +525,7 @@ static func pose(g: Node3D, id: String, f: float, mag: float, max_mag: float, si
 		"smg": return CapArt.pose(g, f, mag, max_mag, since)   # the cap gun: the hammer, the cylinder and its crane, the rings of caps, the fire, your hands
 		"rifle": return NerfArt.pose(g, f, mag, max_mag, since)   # the foam-dart blaster: the trigger, the darts in the magazine, the magazines, the charging handle, your hands
 		"sniper": return XbowArt.pose(g, f, mag, max_mag, since)   # the tack crossbow: the trigger, the latch, the string and the bow, the tacks, the cork strips, your hands
+		"lmg": return GatlingArt.pose(g, f, mag, max_mag, since)   # the rubber-band gatling: the barrels and their bands, the gears, the crank, your hands
 		"shotgun":   # the stopper comes off, a bottle tips water in (the level in the tank really rises), three strokes of the pump
 			var cap := _part(g, "cap"); var water := _part(g, "water"); var bottle := _part(g, "bottle"); var pump := _part(g, "pump"); var level := mag / max_mag
 			if f < 0.0: cap.position = Vector3.ZERO; cap.rotation = Vector3.ZERO; bottle.visible = false; pump.position.z = 0.05 * maxf(0.0, sin(clampf((since - 0.25) / 0.3, 0.0, 1.0) * PI))

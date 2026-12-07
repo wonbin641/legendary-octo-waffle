@@ -53,6 +53,7 @@ func _ready() -> void:
 	await _heat_check()
 	await _laser_light_check()
 	await _toy_glare_check()
+	await _gatling_check()
 	check("whatever names no font of its own (a drop-down's list, a tooltip) is drawn in the game's body font, which has the Korean (on the web, with no system fonts behind Godot's own, it came out as boxes)",
 		ThemeDB.fallback_font == main.f_body and main.f_body.has_char("총".unicode_at(0)) and main.f_body.has_char("탄".unicode_at(0)))
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
@@ -146,6 +147,73 @@ func _toy_glare_check() -> void:
 		out[v[0]] = [snappedf(wf * 100.0, 0.1), snappedf(mean, 0.001)]; ok = ok and wf < 0.03 and mean > 0.45 and mean < 0.9
 	main.hud.visible = true; main.view.visible = true   # (what hudoff hid)
 	check("stage 5 is no longer dazzling: from the start, over the lower bunk and on the upper bunk under 3% of the screen near white, and still a bright room (% near white, mean brightness)", ok, out)
+
+## stage 5's rubber-band gatling (1.55.0) in the whole game: its band sets off from where the top barrel's tip is drawn; held
+## down at the floor its bands come to lie there, and they are seen (a band's strip is a few millimetres: Bands draws it no
+## thinner than a pixel or so); its reload brings it up before you, its muzzle up, your right hand at the barrels, and leaves
+## it full and at your hip again
+func _gatling_check() -> void:
+	Store.settings.toyMode = "sweep"; main.command("start 9"); await _frames(3)
+	if main.state == "cutscene": main.command("skip"); await _frames(3)
+	# (the game held still between its steps here, and stepped by hand: the room's toys take ten seconds to reach where you
+	# start, and nothing of them is in these pictures; set down on the rug at once rather than under the parachute)
+	Engine.time_scale = 0.0; main.player.invuln = 1e9; main.command("at 0 56 0 0"); main.command("sim 0.3"); main.guns.switch_to("lmg"); main.command("sim 0.8"); await _frames(3)
+	var g = main.guns; var cam: Camera3D = main.cam; var m: Node3D = main.toy_models.lmg; var W: Dictionary = g.w()
+	var size := Vector2(get_viewport().get_texture().get_size()); var sc := size / cam.get_viewport().get_visible_rect().size
+	var eye := cam.global_position; var mz: Vector3 = g.muzzle_at
+	var tip_px := cam.unproject_position(m.global_transform * GatlingArt.TOP) * sc; var mz_px := cam.unproject_position(mz) * sc
+	check("stage 5's rubber-band gatling in your hands: its band sets off %.1f m out on the line from your eye through the top barrel's tip as it is drawn (a little under your aim, about the middle of the screen)" % GatlingArt.SHOT_OUT,
+		main.state == "playing" and main.player.grounded and g.cur == "lmg" and m.is_visible_in_tree() and absf(mz.distance_to(eye) - GatlingArt.SHOT_OUT) < 1e-3 and tip_px.distance_to(mz_px) < 1.5
+		and tip_px.y > size.y * 0.5 and tip_px.y < size.y * 0.8 and absf(tip_px.x - size.x * 0.5) < size.x * 0.2, [main.state, main.player.grounded, g.cur, snappedf(mz.distance_to(eye), 0.001), tip_px.round(), mz_px.round()])
+	# the trigger held for a second, the muzzle down at the floor a few steps off; then the room with its bands, and without
+	main.player.pitch = -0.42; main.command("sim 0.3"); g.cooldown = 0.0; g.trigger = true; main.command("sim 1.0"); g.trigger = false; main.command("sim 2.0")
+	main.command("hudoff"); await _frames(4)
+	var a := get_viewport().get_texture().get_image(); (g.bands._rest as Node3D).visible = false; await _frames(4)
+	var b := get_viewport().get_texture().get_image(); (g.bands._rest as Node3D).visible = true; await _frames(4)
+	var a2 := get_viewport().get_texture().get_image()
+	var in_view := 0; var seen := 0; var px := 0; var noise := 0; var sum := Vector3.ZERO; var far := Vector2(INF, 0.0)
+	for q: Array in g.bands.resting:
+		var o: Vector3 = (q[0] as Transform3D).origin
+		if cam.is_position_behind(o): continue
+		var p := cam.unproject_position(o) * sc
+		if p.x < 10.0 or p.y < 10.0 or p.x > size.x - 11.0 or p.y > size.y - 11.0: continue
+		in_view += 1; var n := 0; far = Vector2(minf(far.x, eye.distance_to(o)), maxf(far.y, eye.distance_to(o)))
+		for y in range(int(p.y) - 8, int(p.y) + 9):
+			for x in range(int(p.x) - 8, int(p.x) + 9):
+				var ca := a.get_pixel(x, y); var cb := b.get_pixel(x, y); var c2 := a2.get_pixel(x, y)
+				if absf(ca.r - c2.r) + absf(ca.g - c2.g) + absf(ca.b - c2.b) > 0.06: noise += 1
+				elif absf(ca.r - cb.r) + absf(ca.g - cb.g) + absf(ca.b - cb.b) > 0.06: n += 1; sum += Vector3(ca.r, ca.g, ca.b)
+		px += n
+		if n >= 4: seen += 1
+	var mean := sum / maxf(1.0, px); var shots: int = int(W.mag) - int(g.st().mag)
+	check("held down at the floor for a second, its bands (%d) come to lie there, %.1f to %.1f m from your eye, and every one in the picture is seen: the room drawn with them differs from the room without them at each band's place (about %d pixels a band; a band's strip is drawn no thinner than %.1f pixels of 720 lines), in the bands' own colours (tan and red: warm, not dark)" % [shots, far.x, far.y, px / maxi(1, in_view), Bands.MIN_PX],
+		shots >= 12 and g.bands.resting.size() == shots and g.bands.flying.is_empty() and in_view >= shots - 2 and seen == in_view and noise == 0 and px >= in_view * 8 and mean.x > 0.45 and mean.x > mean.z + 0.15 and mean.x > mean.y,
+		[shots, g.bands.resting.size(), in_view, seen, px, noise, mean.snapped(Vector3.ONE * 0.01), far.snapped(Vector2.ONE * 0.1)])
+	# its reload, stopped half way: three bands left, the fourth barrel's band being drawn
+	main.hud.visible = true; main.view.visible = true; main.player.pitch = 0.0; main.command("sim 0.8")   # (what hudoff hid)
+	var still := func() -> void: main.player.vel = Vector3.ZERO; main.player.speed_xz = 0.0   # (standing still: a toy that has walked up to you by now shoves you, and the gun bobs with your steps)
+	still.call(); await _frames(3)
+	var rot0: Vector3 = main.view.rotation; var pos0: Vector3 = main.view.position
+	g.st().mag = 3; g.start_reload(); var f := GatlingArt.R_LOAD + GatlingArt.R_EACH * 3.5; g.reload_t = float(W.reload) * (1.0 - f)
+	still.call(); await _frames(3)
+	var d_rot: Vector3 = main.view.rotation - rot0; var d_pos: Vector3 = main.view.position - pos0
+	var tip2 := cam.unproject_position(m.global_transform * GatlingArt.TOP) * sc; var hand2 := cam.unproject_position((m.get_node("pinch") as Node3D).global_position) * sc
+	var parts := [(m.get_node("pinch") as Node3D).visible, (m.get_node("pull") as Node3D).visible, (m.get_node("rhand") as Node3D).visible, (m.get_node("rotor/bands2") as Node3D).get_meta("n"), (m.get_node("rotor/bands3") as Node3D).get_meta("n"), (m.get_node("rotor/bands5") as Node3D).get_meta("n")]
+	var w1 := get_viewport().get_texture().get_image(); main.view.visible = false; await _frames(3)
+	var w0 := get_viewport().get_texture().get_image(); main.view.visible = true
+	var cover := 0; var tot := 0
+	for y in range(0, w1.get_height(), 4):
+		for x in range(0, w1.get_width(), 4):
+			tot += 1; var c1 := w1.get_pixel(x, y); var c0 := w0.get_pixel(x, y)
+			if absf(c1.r - c0.r) + absf(c1.g - c0.g) + absf(c1.b - c0.b) > 0.06: cover += 1
+	var share := float(cover) / maxf(1.0, tot)
+	main.command("sim %f" % (float(g.reload_t) + 0.4)); still.call(); await _frames(3)
+	var back: Vector3 = main.view.rotation - rot0; var back_p: Vector3 = main.view.position - pos0; Engine.time_scale = 1.0
+	check("its reload, stopped half way: the gatling is up before you (%.0f%% of the picture), its muzzle up (the top barrel's tip in the upper half), turned and moved from its place at your hip as GatlingArt.hold says; your right hand off the knob and at the barrels in the picture, drawing a band out (the strands from the peg to your fingers); the barrels before it loaded (two loops each), the one in hand not yet (none), those to come as they were (one); let run to its end it is full (%d) and back at your hip, your hand on the knob" % [share * 100.0, int(W.mag)],
+		d_rot.distance_to(GatlingArt.HOLD_ROT) < 0.03 and d_pos.distance_to(GatlingArt.HOLD_POS) < 0.01 and tip2.y < size.y * 0.5 and tip2.y > 0.0 and Rect2(Vector2.ZERO, size).has_point(hand2) and hand2.y > tip2.y
+		and parts == [true, true, false, GatlingArt.LOOPS, 0, 1] and share > 0.08 and int(g.st().mag) == int(W.mag) and g.reload_t == 0.0 and back.length() < 0.03 and back_p.length() < 0.01
+		and (m.get_node("rhand") as Node3D).visible and not (m.get_node("pinch") as Node3D).visible,
+		[d_rot.snapped(Vector3.ONE * 0.001), d_pos.snapped(Vector3.ONE * 0.001), tip2.round(), hand2.round(), parts, snappedf(share, 0.001), g.st().mag, g.reload_t, back.snapped(Vector3.ONE * 0.001), back_p.snapped(Vector3.ONE * 0.001), (m.get_node("rhand") as Node3D).visible, (m.get_node("pinch") as Node3D).visible])
 
 ## the rifle aimed (the world zoomed to 42 degrees): two points of it fall on the screen just where a camera at the hip's angle
 ## of view, with no zoom, would put them

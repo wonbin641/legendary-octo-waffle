@@ -46,6 +46,7 @@ var _auto_reload_for = null
 var toy := false           # stage 5: the guns are toys (their own sounds and effects)
 var darts := Darts.new()   # stage 5's blaster: its darts in the air and lying about (Darts)
 var tacks := Tacks.new()   # stage 5's crossbow: its tacks in the air, stuck in the walls and lying about (Tacks, 1.54.0)
+var bands := Bands.new()   # stage 5's gatling: its bands in the air and lying about (Bands, 1.55.0)
 var since_shot := 9.0
 var shot_by := ""   # the gun whose shot since_shot counts from (a toy shows its own cycle after its own shot only)
 var shot_ages := PackedFloat32Array()   # the seconds since each of the last shots, newest first, up to a second (a burst's cases in the air: LaserArt)
@@ -76,7 +77,7 @@ func reset(layout: Array) -> void:
 	since_shot = 9.0; _reload_f = 0.0; shots = 0; hits = 0   # the result sheet's accuracy is this stage's alone, as the browser game's
 	cooldown = 0.0; reload_t = 0.0; switch_t = 0.0; pending = null; ads = 0.0; ads_held = false; bloom = 0.0; kick_z = 0.0; kick_rot = 0.0; flash_t = 0.0
 	trigger = false; trigger_edge = false; melee_on = false; melee_t = 0.0; melee_cd = 0.0; _melee_target = null; _pump_t = -1.0; _auto_reload_t = -1.0; shot_by = ""; fuse_t = 0.0; shot_ages.clear(); _charge_t = -1.0
-	_cs_phase = ""; _cs = null; darts.clear(); tacks.clear()
+	_cs_phase = ""; _cs = null; darts.clear(); tacks.clear(); bands.clear()
 	loadout = layout.duplicate(); slots = loadout.filter(func(x): return x != null); none = slots.is_empty(); lock_to = ""
 	cur = slots[0] if not none else "pistol"; _heat_cur = cur
 
@@ -381,7 +382,7 @@ func _toy_hit(muz: Vector3, at: Vector3, k: int, played: bool, nrm := Vector3.ZE
 				fx.streak(muz, at, Color(0.5, 0.75, 1.0, 0.55), 0.035, 0.12)
 				if k < 4: fx.splash(at)
 			"smg": fx.streak(muz, at, Color(1.0, 0.9, 0.6, 0.6), 0.012, 0.05)
-			"lmg": fx.streak(muz, at, Color(1.0, 0.85, 0.3, 0.9), 0.016, 0.07)
+			"lmg": bands.launch(muz, at, (at - muz).normalized() if at.distance_squared_to(muz) > 1e-8 else -cam.global_basis.z, nrm)   # (the band the top barrel let go: Bands)
 			"pistol": fx.streak(muz, at, Color(1.0, 0.4, 0.3, 0.9), 0.025, 0.1); fx.tap(at, Color(1, 0.4, 0.3, 0.7))
 	if not played and ResourceLoader.exists("res://sounds/toy_hit_%s.wav" % cur): Snd.play("toy_hit_" + cur, 1.0, at)
 	return true
@@ -479,9 +480,9 @@ func update(dt: float) -> void:
 	time += dt; since_shot += dt
 	for i in shot_ages.size(): shot_ages[i] += dt
 	while not shot_ages.is_empty() and shot_ages[shot_ages.size() - 1] > 1.0: shot_ages.resize(shot_ages.size() - 1)
-	if darts.root == null and fx != null: darts.root = fx; tacks.root = fx
-	if cam != null: darts.eye = cam.global_position; tacks.eye = cam.global_position
-	darts.update(dt); tacks.update(dt)
+	if darts.root == null and fx != null: darts.root = fx; tacks.root = fx; bands.root = fx
+	if cam != null: darts.eye = cam.global_position; tacks.eye = cam.global_position; bands.eye = cam.global_position
+	darts.update(dt); tacks.update(dt); bands.update(dt)
 	var W := w()
 	_auto_crate(); _melee_update(dt); _heat_update(dt)
 	cooldown = maxf(0.0, cooldown - dt)
