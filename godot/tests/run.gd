@@ -1894,7 +1894,7 @@ func _ready() -> void:
 		s5_tf.update(s5_bl, 0.05, 50.0, Vector2(50, 0), 0.0)
 		if i in [51, 71, 91, 111]: s5_seen.push_back(not s5_tf.gone(s5_bl)); s5_drawn.push_back((s5_bl.g.get_child(1) as Node3D).visible)
 	check("stage 5: a soldier gone still blinks: out of sight for a second, back for a second, and so on", s5_seen == [false, true, false, true] and s5_drawn == s5_seen and s5_tf.camo(s5_bl), [s5_seen, s5_drawn])
-	# action figure: a second jump at the top of the first; coming down a long way it glides on its cape
+	# action figure: a second jump at the top of the first; coming down a long way it glides under the parachute out of its pack
 	var s5_f = en.list.filter(func(e): return e.type == "figure")[0]
 	s5_f.pos = Vector3(-2, 0, 12); s5_f.vy = 0.0; s5_f.alert = true; s5_f.los = true; s5_f.k.jumps = 0; s5_f.k.glide = false; s5_f.k.jump_cd = 0.0; pl.pos = Vector3(40, 6, 12)
 	var s5_peak := 0.0; var s5_two := false
@@ -1902,10 +1902,21 @@ func _ready() -> void:
 		var t5 := Vector2(pl.pos.x - s5_f.pos.x, pl.pos.z - s5_f.pos.z); s5_tf.update(s5_f, 0.02, t5.length(), t5, atan2(t5.x, t5.y)); s5_peak = maxf(s5_peak, s5_f.pos.y)
 		if int(s5_f.k.jumps) == 2: s5_two = true
 	check("stage 5: an action figure jumps twice: higher than one jump can take it", s5_two and s5_peak > 4.5, s5_peak)
-	s5_f.pos = Vector3(-2, 20, 12); s5_f.vy = 0.0; s5_f.k.glide = false; s5_f.k.jumps = 2
+	var s5_kl0: bool = Snd.keep_log; Snd.keep_log = true
+	s5_f.pos = Vector3(-2, 20, 12); s5_f.vy = 0.0; s5_f.k.glide = false; s5_f.k.jumps = 2; s5_f.is_far = false; s5_f.dist = 8.0; Snd.played.clear()
+	var s5_FR: Dictionary = s5_f.k.fig; var s5_ch: Array = []
 	for i in 50:
 		var t6 := Vector2(pl.pos.x - s5_f.pos.x, pl.pos.z - s5_f.pos.z); s5_tf.update(s5_f, 0.02, t6.length(), t6, atan2(t6.x, t6.y))
-	check("stage 5: falling from high up it spreads its cape: a second's drop is under 3 m (not 9.5)", bool(s5_f.k.glide) and s5_f.pos.y > 17.0, s5_f.pos.y)
+		if i in [14, 49]: s5_ch.push_back(snappedf(float(s5_f.k.chute), 0.01))
+	var s5_open: bool = s5_ch.size() == 2 and s5_ch[0] > 0.2 and s5_ch[0] < 0.6 and s5_ch[1] == 1.0 and (s5_FR.chute as Node3D).visible and absf((s5_FR.chute as Node3D).basis.get_scale().x - 1.0) < 0.15 \
+		and str(s5_f.k.act) == "glide" and Snd.played.count("toy_chute") == 1
+	check("stage 5: falling from high up it opens the parachute out of its pack (a rush of nylon and a whump as it fills; open in 0.45 s) and glides: a second's drop is under 3 m (not 9.5)", bool(s5_f.k.glide) and s5_f.pos.y > 17.0 and s5_open, [s5_f.pos.y, s5_ch, s5_f.k.act, Snd.played.count("toy_chute")])
+	s5_f.pos = Vector3(-2, 0, 12); s5_f.vy = 0.0; s5_f.k.glide = false; s5_f.k.jumps = 0; s5_f.alert = false; var s5_fold: Array = []
+	for i in 20:
+		var t8 := Vector2(pl.pos.x - s5_f.pos.x, pl.pos.z - s5_f.pos.z); s5_tf.update(s5_f, 0.02, t8.length(), t8, atan2(t8.x, t8.y))
+		if i in [4, 19]: s5_fold.push_back(snappedf(float(s5_f.k.chute), 0.01))
+	check("stage 5: down again it folds its parachute away into its pack (in 0.3 s) and stands", s5_fold.size() == 2 and s5_fold[0] > 0.3 and s5_fold[0] < 0.9 and s5_fold[1] == 0.0 and not (s5_FR.chute as Node3D).visible and str(s5_f.k.act) == "stand", [s5_fold, s5_f.k.act])
+	Snd.keep_log = s5_kl0
 	# wind-up car: faster the longer it runs; it rams; broken, its battery bursts; toys near it shoot faster
 	var s5_r = en.list.filter(func(e): return e.type == "rc")[0]
 	s5_r.pos = Vector3(-30, 0, 48.5); s5_r.yaw = PI / 2; s5_r.vel = Vector3.ZERO; s5_r.k.v = 0.0; s5_r.k.back_t = 0.0; s5_r.alert = true; s5_r.los = true; pl.pos = Vector3(-5, 0, 48.5)   # (25 m: close and in its sight, so it comes at you)
@@ -2081,6 +2092,7 @@ func _ready() -> void:
 	_toy_breaks(gm, en, pl, g, pr, w, cam, fxn)
 	_toy_far(gm, en, pl, g, pr, w, cam)
 	_toy_bot(gm, en, pl, pr, fxn)
+	_toy_fig(gm, en, pl, pr, fxn)
 	_elf_wood(gm, en, pl, g, pr, w, cam, fxn, lt)
 	_swap_mode(gm, en, pl, g, pr, w, cam, fxn, lt)
 	_realm_fights(gm, en, pl, g, pr, w, cam, fxn, lt)
@@ -5345,6 +5357,156 @@ func _team_bots(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, 
 	Store.settings.toyMode = "sweep"; Store.save.money = money0; Store.save.best = best0; pl.invuln = 0.0
 	gm.begin(9); check("the sweep again after the robots: the hundred toys, no team mode", gm.tm == null and en.list.size() == 100)
 
+## stage 5's action figure (1.62.0, the owner's photographs and film): the armoured trooper as the photographs show it, its
+## pieces jointed as a figure's are; its poses with its gun in both hands; its parachute; its water gun's pump; far off one
+## mesh in its pose; what a hit knocks off it; a team match's in its side's colours; its sounds
+func _toy_fig(gm: Game, en: Enemies, pl: Player, pr: Proj, fxn: Fx) -> void:
+	var set0: Dictionary = (Store.settings as Dictionary).duplicate(true); var log0: bool = Snd.keep_log; var fx0 = en.fx; en.fx = fxn
+	# ---- the model, on rigs of its own ----
+	var fa_root := Node3D.new(); var fa_R := FigureArt.fig_rig(fa_root, null, FigureArt.TINT, "smg", 0)
+	var fw_root := Node3D.new(); var fw_R := FigureArt.fig_rig(fw_root, null, FigureArt.TINT, "shotgun", 0)
+	var fa_tris := func(R: Dictionary) -> int:
+		var n := 0
+		for it: Array in R.parts:
+			if it[0] != R.canopy: n += (it[0] as MeshInstance3D).mesh.get_faces().size() / 3
+		return n
+	var fa_box := func(R: Dictionary, root: Node3D) -> AABB:   # (all of it but its parachute, in its root's frame)
+		var lo := Vector3(INF, INF, INF); var hi := -lo
+		for it: Array in R.parts:
+			var mi: MeshInstance3D = it[0]
+			if mi == R.canopy: continue
+			var t := Transform3D.IDENTITY; var a: Node = mi
+			while a != root: t = (a as Node3D).transform * t; a = a.get_parent()
+			for v: Vector3 in mi.mesh.get_faces(): var q := t * v; lo = lo.min(q); hi = hi.max(q)
+		return AABB(lo, hi - lo)
+	var fa_t: Array = []
+	for l in 3: FigureArt.set_lod(fa_R, l); fa_t.push_back(fa_tris.call(fa_R))
+	FigureArt.set_lod(fa_R, 0); var fa_bb: AABB = fa_box.call(fa_R, fa_root)
+	var fa_names: Array = fa_R.parts.map(func(it): return str(it[1])); var fw_names: Array = fw_R.parts.map(func(it): return str(it[1]))
+	var fa_mirror := true   # (each right piece its left one turned over)
+	for nm: String in ["uarm", "pad", "farm", "grip", "open", "thigh", "tplate", "shin", "foot"]:
+		var ml: PackedVector3Array = RaceArt.arrays(FigureArt.part(nm + "_l", 1))[Mesh.ARRAY_VERTEX]; var mr: PackedVector3Array = RaceArt.arrays(FigureArt.part(nm + "_r", 1))[Mesh.ARRAY_VERTEX]
+		fa_mirror = fa_mirror and ml.size() == mr.size() and ml.size() > 0
+		for i in range(0, ml.size(), 7): fa_mirror = fa_mirror and mr[i] == Vector3(-ml[i].x, ml[i].y, ml[i].z)
+	check("stage 5's action figure as the owner's photographs show it (1.62.0): 1.80 m to the top of its helmet, its soles on the floor, its shoulder pads 0.64 m across; jointed as a figure is (hips, torso, chest plate, pack, helmet, sleeves and shoulder pads, forearms, hands, thighs and their plates, shins, boots; its gun and the water gun's pump; its parachute folded in its pack); each right piece its left one turned over; about 74,000 triangles near, 26,000 a little way off, 8,400 far",
+		absf(fa_bb.end.y - 1.80) < 0.015 and absf(fa_bb.position.y) < 0.005 and absf(fa_bb.size.x - 0.64) < 0.02 and fa_names.size() == 23 and fw_names.size() == 24 and fw_names.has("wpump") and fa_names.has("chute") and fa_mirror
+		and int(fa_t[0]) > 70000 and int(fa_t[0]) < 78000 and int(fa_t[1]) > 24000 and int(fa_t[1]) < 29000 and int(fa_t[2]) > 7800 and int(fa_t[2]) < 9000, [fa_bb, fa_names.size(), fw_names.size(), fa_mirror, fa_t])
+	# another side's colours: its olive suit and slate plates painted over, every other colour and its shape as they were
+	var fa_rc := {}
+	for nm: String in ["torso", "chest"]:
+		var a0: Array = RaceArt.arrays(FigureArt.part(nm, 1)); var a1: Array = RaceArt.arrays(FigureArt.part(nm, 1, "5c2624_a8343a"))
+		var c0: PackedColorArray = a0[Mesh.ARRAY_COLOR]; var c1: PackedColorArray = a1[Mesh.ARRAY_COLOR]
+		fa_rc[nm + "_shape"] = a0[Mesh.ARRAY_VERTEX] == a1[Mesh.ARRAY_VERTEX]
+		for i in c0.size():
+			var key := "%s>%s" % [c0[i].to_html(false), c1[i].to_html(false)]; fa_rc[key] = true
+	var fa_keys: Array = fa_rc.keys().filter(func(k): return not str(k).ends_with("_shape"))
+	var fa_painted: bool = fa_rc.torso_shape and fa_rc.chest_shape and fa_rc.has("64654c>5c2624") and fa_rc.has("58606f>a8343a") and fa_keys.all(func(k): return str(k) in ["64654c>5c2624", "58606f>a8343a"] or str(k).get_slice(">", 0) == str(k).get_slice(">", 1))
+	check("in a side's colours its pieces are painted again: its olive suit and its slate plates swapped for the side's, every other colour (the grey vest, buckles, slots) and its shape as they were", fa_painted, fa_keys)
+	# its poses: each hand and foot where the pose puts it; aiming, its gun straight at its mark
+	var fa_off := 0.0; var fa_feet := 0.0; var fa_dir := 0.0; var fa_look := 0.0; var fa_cnt := 0
+	for R: Dictionary in [fa_R, fw_R]:
+		var role := str(R.role)
+		var poses := [FigureArt.stand(role), FigureArt.run(1.3, 1.0, role), FigureArt.air(role), FigureArt.carry(0.7, 1.0, role)]
+		var aims := []
+		for pp: float in [-0.4, 0.0, 0.6]:
+			for ph: float in [-1.0, 0.0, 2.2]: aims.push_back([pp, FigureArt.aim(pp, role) if ph < 0.0 else FigureArt.aim_run(ph, 1.0, pp, role)])
+		for it: Array in aims: poses.push_back(it[1])
+		for i in poses.size():
+			var P: Dictionary = poses[i]; FigureArt.pose(R, P); fa_cnt += 1
+			fa_off = maxf(fa_off, maxf(((R.hand_l as Node3D).position - (P.hand_l as Transform3D).origin).length(), ((R.hand_r as Node3D).position - (P.hand_r as Transform3D).origin).length()))
+			fa_feet = maxf(fa_feet, maxf((R.foot_l as Node3D).position.distance_to((P.foot_l as Transform3D).origin), (R.foot_r as Node3D).position.distance_to((P.foot_r as Transform3D).origin)))
+			if i >= 4:
+				var pp: float = aims[i - 4][0]; var want := Vector3(0.0, sin(pp), cos(pp)); var ub: Basis = (R.pelvis as Node3D).basis * (R.upper as Node3D).basis
+				fa_dir = maxf(fa_dir, (ub * (R.gun as Node3D).basis).z.normalized().angle_to(want)); fa_look = maxf(fa_look, (ub * (R.head as Node3D).basis).z.normalized().angle_to(want))
+	FigureArt.pose(fa_R, FigureArt.stand("smg")); var fa_h0 := FigureArt.head_y(fa_R); FigureArt.pose(fa_R, FigureArt.aim(0.0, "smg")); var fa_h1 := FigureArt.head_y(fa_R)
+	FigureArt.pose(fa_R, FigureArt.glide(0.0, "smg")); var fa_riser: float = ((fa_R.hand_l as Node3D).position - (FigureArt.glide(0.0, "smg").hand_l as Transform3D).origin).length()
+	check("its poses hold its gun in both hands as its short arms reach (aiming, its upper body turned away to its right, its left shoulder forward; the carbine held by its handguard, the water gun by its pump): standing at the low ready, running, in the air, carrying something over its head, aiming standing or running at any pitch: each hand within 1 cm of where the pose puts it (under the parachute its left hand up on a riser), each foot on its mark; aiming, its gun straight at its mark (running too) and its head along it; its head down to the sights (1.49 m, 1.53 standing)",
+		fa_cnt == 26 and fa_off < 0.01 and fa_feet < 0.001 and fa_dir < 0.002 and fa_look < 0.3 and fa_riser < 0.01 and absf(fa_h0 - 1.532) < 0.005 and absf(fa_h1 - 1.49) < 0.005, [fa_cnt, fa_off, fa_feet, fa_dir, fa_look, fa_riser, fa_h0, fa_h1])
+	# the water gun's pump after a shot: back over 0.12-0.28 s, home over 0.32-0.52 s; its left hand on it
+	var fw_P := FigureArt.aim(0.0, "shotgun"); fw_P.pump = 0.0; FigureArt.pose(fw_R, fw_P); var fw_h0 := (fw_R.hand_l as Node3D).position; var fw_p0 := (fw_R.pump as Node3D).position
+	fw_P.pump = 1.0; FigureArt.pose(fw_R, fw_P); var fw_h1 := (fw_R.hand_l as Node3D).position; var fw_p1 := (fw_R.pump as Node3D).position
+	var fw_at := [0.1, 0.2, 0.29, 0.42, 0.55].map(func(t): return snappedf(FigureArt.pump_at(t), 0.001))
+	check("its water gun's pump after a shot: back over 0.12-0.28 s, home over 0.32-0.52 s, 7 cm back along the gun and its left hand with it",
+		fw_at == [0.0, 0.5, 1.0, 0.5, 0.0] and fw_p0.is_equal_approx(FigureArt.W_PUMP) and fw_p1.is_equal_approx(FigureArt.W_PUMP - Vector3(0, 0, FigureArt.PUMP_TRAVEL)) and absf(fw_h0.distance_to(fw_h1) - FigureArt.PUMP_TRAVEL) < 0.002, [fw_at, fw_p0, fw_p1, fw_h0.distance_to(fw_h1)])
+	# far off: one mesh a pose, made once
+	var fa_far: ArrayMesh = FigureArt.far("stand", "smg"); var fa_glide: ArrayMesh = FigureArt.far("glide", "smg"); var fa_can := (FigureArt.part("chute", 2) as ArrayMesh).get_faces().size() / 3
+	var fa_shared: bool = is_same(FigureArt.far("aim", "shotgun"), FigureArt.far("aim", "shotgun")) and not is_same(FigureArt.far("aim", "smg"), FigureArt.far("aim", "shotgun")) and not is_same(FigureArt.far("aim", "smg"), FigureArt.far("aim", "smg", "5c2624_a8343a"))
+	check("far off it is one mesh a pose (standing, the four steps of a run, aiming, in the air, gliding, carrying) for its gun and colours, made once and shared: its pieces at their coarsest, under the parachute with the parachute open",
+		fa_far.get_surface_count() == 1 and fa_far.get_faces().size() / 3 == int(fa_t[2]) and fa_glide.get_faces().size() / 3 == int(fa_t[2]) + fa_can and fa_shared and FigureArt.POSES.size() == 9, [fa_far.get_faces().size() / 3, fa_glide.get_faces().size() / 3, fa_can, fa_shared])
+	fa_root.free(); fw_root.free()
+
+	# ---- in the room ----
+	Store.settings.toyMode = "sweep"; gm.begin(9); pl.chute = false; pl.reset(-12.0, 48.5, 0.0); pl.invuln = 1e9; var tf: ToyFoes = en.toys; Snd.keep_log = true
+	var figs: Array = en.list.filter(func(e): return e.type == "figure")
+	var by_gun := {}
+	for e in figs: by_gun[str(e.k.fig.role)] = int(by_gun.get(str(e.k.fig.role), 0)) + 1
+	var fg: Enemies.Foe = figs.filter(func(e): return str(e.k.fig.role) == "shotgun")[0]; var fs: Enemies.Foe = figs.filter(func(e): return str(e.k.fig.role) == "smg")[0]; var fR: Dictionary = fg.k.fig
+	var all_made: bool = figs.all(func(e): return e.k.has("fig") and str(e.k.fig.tint) == FigureArt.TINT and e.far != null and str(e.k.tint) == FigureArt.ARMOR and str(e.k.acc) == FigureArt.SUIT)
+	# near, a little way off, on a phone: its pieces as fine as that
+	var lods := []
+	for c: Array in [[6.0, false], [ToyFoes.NEAR + 4.0, false], [6.0, true]]:
+		fg.dist = float(c[0]); fg.is_far = false; tf.lod(fg, bool(c[1]), 28.0); lods.push_back(int(fR.lod))
+	check("in the room: 22 action figures, 12 with the carbine and 10 with the pump water gun, each in the photographs' colours (its chips the slate of its plates); near drawn in its finest pieces, a little way off and on a phone in its next",
+		figs.size() == 22 and by_gun.get("smg", 0) == 12 and by_gun.get("shotgun", 0) == 10 and all_made and lods == [0, 1, 1], [figs.size(), by_gun, all_made, lods])
+	# it aims at you: its body turned to it, its hit spheres down with its head; it shoots its water gun and pumps it
+	var put := func(e: Enemies.Foe, at: Vector3) -> void:
+		e.pos = at; e.g.position = at; e.yaw = 0.0; e.g.rotation = Vector3.ZERO; e.vel = Vector3.ZERO; e.vy = 0.0; e.k.post = at; e.is_far = false; e.dist = 4.0; e.k.jumps = 0; e.k.glide = false
+	put.call(fg, Vector3(-12.0, 0.0, 44.0)); fg.alert = true; fg.los = true; fg.react = 99.0; fg.strafe = 0.0; fg.strafe_t = 99.0; fg.g.visible = true   # (4.5 m off: it holds where it is)
+	var step := func(e: Enemies.Foe, sec: float) -> void:
+		for i in roundi(sec / 0.02):
+			var to := Vector2(pl.pos.x - e.pos.x, pl.pos.z - e.pos.z); e.dist = to.length(); tf.update(e, 0.02, to.length(), to, atan2(to.x, to.y)); e.g.position = e.pos; e.g.rotation.y = e.yaw
+	step.call(fg, 0.6)
+	var aimed: bool = str(fg.k.act) in ["aim", "arun"] and absf(float(fg.parts[0].o.y) - 1.65 * 1.49 / FigureArt.STAND_HEAD) < 0.03 and absf(fg.eye_h - ToyFoes.FIG_EYE * 1.49 / FigureArt.STAND_HEAD) < 0.03
+	Snd.played.clear(); tf.fig_shot(fg); var pb: Array = []
+	for i in 30:
+		step.call(fg, 0.02)
+		if i == 12: pb.push_back(snappedf(((fR.pump as Node3D).position - FigureArt.W_PUMP).z, 0.001))
+		if i == 29: pb.push_back(snappedf(((fR.pump as Node3D).position - FigureArt.W_PUMP).z, 0.001))
+	var pumped: bool = Snd.played.count("toy_wpump_back") == 1 and Snd.played.count("toy_wpump_home") == 1 and Snd.played.find("toy_wpump_back") < Snd.played.find("toy_wpump_home") and pb[0] < -0.05 and pb[1] == 0.0
+	var s_t0 := float(fs.k.pump_t); tf.fig_shot(fs)
+	check("aiming at you it turns its upper body to it and its hit spheres go down with its head (1.6 m); shooting its water gun it pumps it, back (heard) and home (heard), its left hand with the pump; a carbine is not pumped",
+		aimed and pumped and float(fs.k.pump_t) == s_t0, [fg.k.act, fg.parts[0].o.y, fg.eye_h, Snd.played, pb, fs.k.pump_t])
+	# a hit: sparks off its plates, a chip of their colour, two black bits, a wisp of smoke
+	fxn.clear(); en.cause = ""; var g0 := fxn._glow.p.size(); var s0 := fxn._smoke.p.size()
+	tf.brk.struck(fg, fg.pos + Vector3(0.0, 1.3, 0.25), Vector3(0, 0, -1), false, 10.0)
+	var sparks: Array = fxn._glow.p.slice(g0).filter(func(q): return (q[6] as Color).r > 0.99 and (q[6] as Color).b < 0.4)
+	var plate_c: Color = Color(FigureArt.ARMOR); var smoke: Array = fxn._smoke.p.slice(s0)
+	var chips: Array = smoke.filter(func(q): return (q[6] as Color).is_equal_approx(Color(plate_c, 1.0))); var blacks: Array = smoke.filter(func(q): return (q[6] as Color).r < 0.1)
+	var wisps: Array = smoke.filter(func(q): return (q[6] as Color).a < 0.5 and float(q[7]) < 0.0)
+	check("a shot that hits it knocks sparks off its plates (five), a chip of their slate, two black bits and a wisp of smoke",
+		sparks.size() == 5 and chips.size() == 1 and blacks.size() == 2 and wisps.size() == 1 and smoke.size() == 4, [sparks.size(), chips.size(), blacks.size(), wisps.size(), smoke.size()])
+	# a team match's: in its side's colours, with the gun its squad gives it
+	Store.settings.toyMode = "freeze"; gm.begin(9)
+	var t_them: Enemies.Foe = gm.tm.add_unit("them", "figure", Vector3(0, 0, 40), {"gun": "shotgun"}); var t_us: Enemies.Foe = gm.tm.add_unit("us", "figure", Vector3(2, 0, 40), {"gun": "smg"})
+	check("a team match's action figure wears its side's colours (theirs red plates on a dark red suit, ours blue on navy) with the gun its squad gives it; its chips its plates' colour",
+		str(t_them.k.fig.tint) == "5c2624_a8343a" and str(t_them.k.fig.role) == "shotgun" and str(t_them.k.tint) == "a8343a" and str(t_us.k.fig.tint) == "25304c_3a62c4" and str(t_us.k.fig.role) == "smg" and (t_them.far as MeshInstance3D).mesh == FigureArt.far("stand", "shotgun", "5c2624_a8343a"),
+		[t_them.k.fig.tint, t_them.k.fig.role, t_us.k.fig.tint, t_us.k.fig.role])
+	# on a phone: made in its next-finest pieces from the start, as a phone draws it (ToyFoes.lod), and the room makes none of
+	# its finest there (FigureArt.warm without them: most of the time it takes)
+	var ph0: bool = en.phone; en.phone = true
+	var t_ph: Enemies.Foe = gm.tm.add_unit("them", "figure", Vector3(4, 0, 40), {"gun": "smg"}); var ph_R: Dictionary = t_ph.k.fig
+	en.phone = ph0
+	var ph_ok := int(ph_R.lod) == 1
+	for it: Array in ph_R.parts: ph_ok = ph_ok and (it[0] as MeshInstance3D).mesh == FigureArt.part(str(it[1]), 1, str(ph_R.tint))
+	FigureArt.warm(["123456_654321"], ["smg"], [1, 2]); var ph_made: Dictionary = FigureArt._made
+	var ph_warm: Array = [ph_made.has("torso_123456_654321_0"), ph_made.has("torso_123456_654321_1"), ph_made.has("torso_123456_654321_2"), FigureArt.far("stand", "smg", "123456_654321") != null]
+	check("on a phone an action figure is made in its next-finest pieces from the start, as a phone draws it, and the room makes none of its finest there (the most of the 1.1 s they take)",
+		ph_ok and ph_warm == [false, true, true, true], [ph_R.lod, ph_warm])
+	# its sounds: the parachute out of its pack, and its burst
+	var fs_snd := {}
+	for nm: String in ["toy_chute", "toy_burst"]:
+		var w := _wav("res://sounds/%s.wav" % nm); var x: PackedFloat32Array = w[0]; var sr := float(w[1])
+		fs_snd[nm] = {"takes": Snd.takes(nm).size(), "len": snappedf(x.size() / sr, 0.01), "l50": _loudest(x, sr, 0.05, 0.005), "x": x, "sr": sr}
+	var cx: PackedFloat32Array = fs_snd.toy_chute.x; var csr: float = fs_snd.toy_chute.sr; var bx: PackedFloat32Array = fs_snd.toy_burst.x; var bsr: float = fs_snd.toy_burst.sr
+	var c_v := [snappedf(_rms_at(cx, csr, 0.3, 0.4) / _rms_at(cx, csr, 0.0, 0.1), 0.01), snappedf((fs_snd.toy_chute.l50 as Vector2).y, 0.005), roundi(_zc_hz(cx, csr, 0.0, 0.35)), roundi(_zc_hz(cx, csr, 0.45, 0.52)), snappedf(_rms_at(cx, csr, 0.6, 1.0) / (fs_snd.toy_chute.l50 as Vector2).x, 0.001)]
+	var b_v := [snappedf(_loudest(bx, bsr, 0.002, 0.001).y, 0.001), snappedf(_rms_at(bx, bsr, 0.0, 0.05) / _rms_at(bx, bsr, 0.1, 0.15), 0.1), roundi(_zc_hz(bx, bsr, 0.3, 0.8)), snappedf(_rms_at(bx, bsr, 1.0, 1.4) / _rms_at(bx, bsr, 0.0, 0.05), 0.001)]
+	check("its sounds, made for it (1.62.0): the parachute a rush of nylon swelling out of its pack (%d Hz) to a whump as it fills (at %.2f s), a low thud after, its flutter quiet; the burst a crack at once, a hiss of smoke after it (%d Hz) dying away over a second and a half" % [c_v[2], c_v[1], b_v[2]],
+		fs_snd.toy_chute.takes == 1 and fs_snd.toy_burst.takes == 1 and float(c_v[0]) > 2.0 and float(c_v[1]) > 0.36 and float(c_v[1]) < 0.44 and int(c_v[2]) > 2000 and int(c_v[3]) < 300 and float(c_v[4]) < 0.05
+		and float(b_v[0]) < 0.02 and float(b_v[1]) > 3.0 and int(b_v[2]) > 4000 and float(b_v[3]) < 0.1 and float(fs_snd.toy_burst.len) > 1.2 and float(fs_snd.toy_burst.len) < 1.7, [c_v, b_v, fs_snd.toy_chute.len, fs_snd.toy_burst.len])
+	Store.settings = set0; Snd.keep_log = log0; en.fx = fx0; pl.invuln = 0.0
+	Store.settings.toyMode = "sweep"; gm.begin(9); check("the sweep again after the figures: the hundred toys, no team mode", gm.tm == null and en.list.size() == 100)
+	Store.settings = set0
+
 ## what a falling toy reads of its pieces (the corners it is laid down by; what its one mesh is made of once it lies still):
 ## read once as a level starts (ToyFoes.warm, ToyBot.warm: ToyArt/ToyBot.corners, RaceArt.arrays), not at each fall, and
 ## every answer the same to the last bit as when each fall read every piece back from the graphics card afresh
@@ -7830,10 +7992,15 @@ func _toy_far(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, ca
 				elif fb_mi != fb_R.glass and fb_mi != fb_R.trim and fb_mi.visible: fb_up += fb_n
 			var fb_glass := (e.k.far_up as Node3D).get_node("FarGlass") as MeshInstance3D
 			made_ok = made_ok and int(verts.call(e.k.far_mi)) == fb_up and int(verts.call(fb_glass)) == (ToyBot.part("cover", 2) as Mesh).surface_get_array_len(0) and (e.k.far_up as Node3D).get_parent() == e.far
+		elif e.k.has("fig"):   # (an action figure: its parts at their coarsest as it stands, but for its parachute folded away in its pack: FigureArt.far)
+			var ff_R: Dictionary = e.k.fig
+			for it: Array in ff_R.parts:
+				if it[0] != ff_R.canopy: sum += (FigureArt.part(str(it[1]), 2, str(ff_R.tint)) as Mesh).surface_get_array_len(0)
+			made_ok = made_ok and e.far != null and (e.far as MeshInstance3D).mesh == FigureArt.far("stand", str(ff_R.role), str(ff_R.tint))
 		else:
 			for n in parts_of.call(e): sum += int(verts.call(n))
 		made_ok = made_ok and e.far != null and int(verts.call(e.far)) == sum and not e.is_far
-	check("every toy is made with its far mesh: all its parts merged into one (as many corners as they have together; a plastic soldier's at their coarsest; a wind-up robot's at their coarsest in three: its lower body, its upper body as it stands, its clear cover), not yet drawn", made_ok and kinds.size() == 4, kinds.keys())
+	check("every toy is made with its far mesh: all its parts merged into one (as many corners as they have together; a plastic soldier's at their coarsest; a wind-up robot's at their coarsest in three: its lower body, its upper body as it stands, its clear cover; an action figure's at their coarsest as it stands, its parachute left in its pack, the one mesh every figure with its gun and colours shares), not yet drawn", made_ok and kinds.size() == 4, kinds.keys())
 	var so: Enemies.Foe = kinds.soldier; var bk: Enemies.Foe = kinds.brick; var car: Enemies.Foe = kinds.rc; en.phone = false; en.esh = 28.0
 	for e: Enemies.Foe in [so, bk, car]: e.g.visible = true
 	so.pos = Vector3(0, 0, 20); so.g.position = so.pos; look.call(so); var far40: Array = shown.call(so); var is40 := so.is_far
@@ -8217,16 +8384,42 @@ func _toy_breaks(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	check("a blast (anything that hurts by its splash) throws a plastic soldier up and away, turning over and over; it comes down, bounces and lies flat",
 		up_it_goes and high and down_again, [sb.k.get("dead"), up_it_goes, high, down_again, meshes.call(tb).size() if tb != null else -1, box_of.call(tb) if tb != null else null])
 
-	# ---- an action figure pops apart at its joints; its head rolls off ----
-	var fg: Enemies.Foe = pick.call("figure", -24.0, 50.0); n0 = B.pieces.size(); Snd.played.clear(); Snd.listener = fg.pos; var fg_at := fg.pos
+	# ---- an action figure bursts apart as the owner's film has it (1.62.0): its helmet pops up highest of all; its plates, arms and legs fly ----
+	var fg: Enemies.Foe = pick.call("figure", -24.0, 50.0); n0 = B.pieces.size(); Snd.played.clear(); Snd.listener = fg.pos; var fg_at := fg.pos; var fg_R: Dictionary = fg.k.fig
+	var fg_fwd := Vector3(sin(fg.yaw), 0.0, cos(fg.yaw)); var fg_side := Vector3(fg_fwd.z, 0.0, -fg_fwd.x)   # (its left)
 	en.damage(fg, 1e6, fg.pos + Vector3(0, 1.3, 0), Vector3(1, 0, 0), false)
-	var parts8: Array = B.pieces.slice(n0); var heads: Array = parts8.filter(func(p): return p.roll > 0.0); var head: ToyBreak.Piece = heads[0] if heads.size() > 0 else null
-	var apart: bool = parts8.size() == 7 and heads.size() == 1 and str(fg.k.dead) == "apart" and heard.call("toy_pop") == 1 and parts8.all(func(p): return p.state == ToyBreak.FLY and p.v.y > 1.9) and fg.g.get_child_count() == 0
+	var parts8: Array = B.pieces.slice(n0); var chips8: Array = parts8.filter(func(p): return p.small)
+	var piece_of := func(n) -> ToyBreak.Piece:   # (the piece a part of it went off in)
+		for p: ToyBreak.Piece in parts8:
+			if n is Node and is_instance_valid(n) and p.n.is_ancestor_of(n): return p
+		return null
+	var fp := {}
+	for nm: String in ["helmet", "chest", "pack", "pad_l", "pad_r", "uarm_l", "uarm_r", "tplate_l", "tplate_r", "thigh_l", "thigh_r", "gun", "hips"]: fp[nm] = piece_of.call(fg_R[nm])
+	var fp_set := {}
+	for p in fp.values(): fp_set[p] = true
+	var limbs8 := true   # (an arm its sleeve, forearm and hand; a leg its thigh, shin and boot; the torso with the hips)
+	for sd: String in ["l", "r"]:
+		limbs8 = limbs8 and piece_of.call(fg_R["farm_" + sd]) == fp["uarm_" + sd] and piece_of.call(fg_R["hand_" + sd]) == fp["uarm_" + sd] and piece_of.call(fg_R["shin_" + sd]) == fp["thigh_" + sd] and piece_of.call(fg_R["foot_" + sd]) == fp["thigh_" + sd]
+	limbs8 = limbs8 and piece_of.call(fg_R.torso) == fp.hips
+	var head: ToyBreak.Piece = fp.helmet; var body8: ToyBreak.Piece = fp.hips
+	var heads: Array = parts8.filter(func(p): return p.roll > 0.0); var bodies8: Array = parts8.filter(func(p): return p.heavy)
+	var apart: bool = parts8.size() == 13 + ToyBreak.FIG_CHIPS and chips8.size() == ToyBreak.FIG_CHIPS and not fp_set.has(null) and fp_set.size() == 13 and limbs8 and heads == [head] and bodies8 == [body8] and body8.fuse \
+		and str(fg.k.dead) == "apart" and heard.call("toy_pop") == 1 and heard.call("toy_burst") == 1 and parts8.all(func(p): return p.state == ToyBreak.FLY and p.v.y > 0.7) and fg.g.get_child_count() == 0 and not is_instance_valid(fg_R.chute)
 	run.call(0.1); var foe_gone: bool = not en.dying.has(fg)
+	run.call(0.25); var top8 := -INF
+	for p: ToyBreak.Piece in parts8:
+		if p != head: top8 = maxf(top8, p.n.position.y)
+	var highest: bool = head != null and head.n.position.y > top8 + 0.2 and head.n.position.y > fg_at.y + 2.6   # (at 0.35 s: the helmet over everything, the chest plate next)
+	var sides8: Array = []   # (each pad, arm and thigh plate on its own side of where it stood: the left ones to its left)
 	run.call(8.0); var all_down: bool = parts8.all(func(p): return p.state == ToyBreak.REST)
-	var rolled: bool = head != null and head.n.position.x - fg_at.x > 1.5 and absf(head.n.position.y - head.half.y - ToyBreak.floor_at(head.n.position.x, head.n.position.y, head.n.position.z)) < 0.06
-	check("an action figure's joints pop and it is seven pieces flying apart (head, body, two arms, two legs, cape); they fall and lie flat, and the head rolls on the way the shot went",
-		apart and foe_gone and all_down and rolled, [parts8.size(), heads.size(), apart, foe_gone, all_down, head.n.position - fg_at if head != null else null])
+	for nm: String in ["pad_l", "pad_r", "uarm_l", "uarm_r", "tplate_l", "tplate_r"]:
+		var p8: ToyBreak.Piece = fp[nm]; sides8.push_back(snappedf((p8.n.position - fg_at).dot(fg_side) * (1.0 if nm.ends_with("_l") else -1.0), 0.01) if p8 != null else -1.0)
+	var out8: bool = sides8.all(func(x): return x > 0.5)
+	var h_off: Vector3 = head.n.position - fg_at if head != null else Vector3.INF; var b_off: Vector3 = body8.n.position - fg_at if body8 != null else Vector3.INF
+	var by_heap: bool = head != null and h_off.x > 0.2 and Vector2(h_off.x, h_off.z).length() < 3.2 and absf(head.n.position.y - head.half.y - ToyBreak.floor_at(head.n.position.x, head.n.position.y, head.n.position.z)) < 0.06 \
+		and Vector2(b_off.x, b_off.z).length() < 1.8 and meshes.call(body8).size() == 1   # (the body, fused as it lies, where it stood; the helmet by it, rolled on a little the way the shot went)
+	check("an action figure bursts apart as the owner's film has it, with a pop and a burst: thirteen pieces (its helmet with the head in it, chest plate, pack, two shoulder pads, two arms, two thigh plates, two legs, its gun, what is left of its body) and five black bits that lie with them; the helmet pops up highest of all and comes down by the heap, rolling on a little the way the shot went; the pads, arms and thigh plates land out to their own sides; what is left of its body falls where it stood, one mesh as it lies; its parachute is gone with it",
+		apart and foe_gone and highest and all_down and out8 and by_heap, [parts8.size(), fp_set.size(), limbs8, apart, foe_gone, highest, all_down, sides8, h_off, b_off, meshes.call(body8).size() if body8 != null else -1])
 	var wall_x := Phys.HALF - 0.15; var ball := B.make("tf_headd62828", [[0.22, 0.25, 0.24, 0, 0, 0, "e0b895"]], Transform3D(Basis.IDENTITY, Vector3(wall_x - 2.0, 0.14, 62.0)), Vector3(6.0, 0.0, 0.0), Vector3.ZERO)
 	ball.roll = 0.13; run.call(0.5); var struck_wall: bool = ball.n.position.x > wall_x - 0.6 and ball.v.x <= 0.0 and absf(ball.v.x) < 1.0
 	run.call(4.0); var stops: bool = ball.state == ToyBreak.REST and ball.n.position.x > wall_x - 1.2

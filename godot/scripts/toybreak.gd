@@ -5,8 +5,8 @@ extends RefCounted
 ## wind-up robot's clear cover jumps open over its gears and board, its face winces, and it sparks), what a water gun, a
 ## soda can and the toy flamethrower leave on
 ## a toy (wet and squeaking, sticky and fizzing, scorched and smoking), how each kind falls (a soldier topples stiff on
-## its base, or spins off through the air from a blast; an action figure pops apart at its joints and its head rolls
-## away; a wind-up robot unwinds, whirls three times on its treads, puffs black out of its exhaust and tips over onto its
+## its base, or spins off through the air from a blast; an action figure bursts apart, its helmet popping up out of it and
+## its plates, arms and legs flying, black bits and smoke (the owner's film); a wind-up robot unwinds, whirls three times on its treads, puffs black out of its exhaust and tips over onto its
 ## side, losing a wheel; a brick figure comes apart
 ## into its bricks), the pieces left lying about (they rattle when someone treads on them) until the claw or the broom's
 ## shadow clears them away, and the package a toy comes back out of.
@@ -508,10 +508,14 @@ func _hit_rc(e: Enemies.Foe, at: Vector3) -> void:
 ## how far the cover stands open when nothing shakes it
 static func rc_gape(f: float) -> float: return 0.0 if f > 0.66 else (0.16 if f > 0.33 else 0.38)
 
-# ---- action figures: chips of their own colour
+# ---- action figures (the owner's film): where a shot strikes its plates, sparks, a chip of its plates and black bits, and a
+# wisp of smoke
 func _hit_figure(e: Enemies.Foe, at: Vector3, dir: Vector3) -> void:
 	var col := Color(str(e.k.get("tint", "d62828")))
-	for i in 2: bit(at, Color(col, 1.0), rnd(0.25, 0.45), -dir * rnd(0.5, 1.5) + _rv(1.8, 0.6, 2.6), 0.03, 0.02, 14.0)
+	for i in 5: bit(at, Color(1.0, rnd(0.62, 0.86), 0.32, 1.0), rnd(0.12, 0.26), -dir * rnd(1.2, 3.0) + _rv(2.4, 0.2, 2.6), 0.022, 0.005, 7.0, true)
+	bit(at, Color(col, 1.0), rnd(0.3, 0.5), -dir * rnd(0.5, 1.4) + _rv(1.6, 0.6, 2.4), 0.03, 0.022, 14.0)
+	for i in 2: bit(at, Color(0.07, 0.07, 0.075, 1.0), rnd(0.35, 0.6), -dir * rnd(0.6, 1.8) + _rv(1.8, 0.8, 2.8), 0.02, 0.016, 15.0, false)
+	bit(at, Color(0.62, 0.63, 0.65, 0.34), rnd(0.9, 1.3), Vector3(rnd(-0.12, 0.12), rnd(0.35, 0.6), rnd(-0.12, 0.12)), 0.04, rnd(0.16, 0.22), -0.15, false, 0.7)
 
 # ---------------- what a weapon leaves on a toy ----------------
 const GOO_COL := {"cola": Color(0.5, 0.25, 0.08), "grape": Color(0.5, 0.2, 0.7)}
@@ -567,7 +571,7 @@ static func skin_rough(base: float, wet_on: bool, goo_on: String, ch: int) -> fl
 ## in its paint (not its clear cover), its far meshes too
 func _body(e: Enemies.Foe) -> Array:
 	if not e.k.has("body"):
-		var out := []; var base: Material = ToyBot.mat() if e.k.has("bot") else tf.en._mat
+		var out := []; var base: Material = ToyBot.mat() if (e.k.has("bot") or e.k.has("fig")) else tf.en._mat
 		for n in e.g.find_children("*", "MeshInstance3D", true, false):
 			if (n as MeshInstance3D).material_override == base: out.push_back(n)
 		e.k.body = out
@@ -577,7 +581,7 @@ func _body(e: Enemies.Foe) -> Array:
 func _skin_of(e: Enemies.Foe) -> Material:
 	if e.type == "soldier": return e.k.mat
 	var key := str(e.k.get("skin", "s00"))
-	if e.k.has("bot"): return ToyBot._skins.get(key, ToyBot.mat()) if key != "s00" else ToyBot.mat()
+	if e.k.has("bot") or e.k.has("fig"): return ToyBot._skins.get(key, ToyBot.mat()) if key != "s00" else ToyBot.mat()
 	return _mats[key] if (key != "s00" and _mats.has(key)) else tf.en._mat
 
 ## a toy's skin for what is on it now: dry or wet, clean or sticky, how badly scorched (a soldier has plastic of his own
@@ -595,7 +599,7 @@ func _skin(e: Enemies.Foe) -> void:
 		m.rim_enabled = (wet_on or goo_on != "") and ch < 2; m.rim = 0.9; m.rim_tint = 0.25
 		return
 	var mat: Material
-	if e.k.has("bot"): mat = ToyBot.skin_mat(key, wet_on, goo_on != "", GOO_COL.get(goo_on, Color.WHITE), ch)   # (a robot: its art's own skins)
+	if e.k.has("bot") or e.k.has("fig"): mat = ToyBot.skin_mat(key, wet_on, goo_on != "", GOO_COL.get(goo_on, Color.WHITE), ch)   # (a robot, an action figure: their art's own skins)
 	else: mat = tf.en._mat if key == "s00" else _shared_skin(key, wet_on, goo_on, ch)
 	for mi: MeshInstance3D in _body(e):
 		if is_instance_valid(mi): mi.material_override = mat
@@ -621,9 +625,10 @@ func _strands(e: Enemies.Foe, show: bool) -> void:
 			var mi := MeshInstance3D.new(); mi.mesh = _strand_mesh(); mi.material_override = _goo_mat(str(k.goo)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.set_meta("no_cast", true); e.g.add_child(mi); made.push_back(mi)
 		k.strands = made
 	var legs := [e.leg_l, e.leg_r]; var lift := (floor_at(e.pos.x, e.pos.y, e.pos.z, e.R) - e.pos.y) / maxf(e.g.scale.y, 0.01)   # (the floor the blob lies on, in his own measure)
-	if k.has("rig"):   # a plastic soldier: from under each boot's sole
+	if k.has("rig") or k.has("fig"):   # a plastic soldier, an action figure: from under each boot's sole
+		var R: Dictionary = k.rig if k.has("rig") else k.fig; var ankle: float = ToyArt.S_ANKLE if k.has("rig") else FigureArt.ANKLE
 		for i in 2:
-			var ft: Node3D = k.rig["foot_l" if i == 0 else "foot_r"]; var mi: MeshInstance3D = k.strands[i]; var sole := ft.position.y - ToyArt.S_ANKLE
+			var ft: Node3D = R["foot_l" if i == 0 else "foot_r"]; var mi: MeshInstance3D = k.strands[i]; var sole := ft.position.y - ankle
 			mi.visible = ft.is_visible_in_tree(); mi.position = Vector3(ft.position.x, lift, ft.position.z); mi.scale = Vector3(1.0, maxf(sole - lift, 0.02), 1.0)
 		return
 	for i in 2:
@@ -798,21 +803,56 @@ func topple_pose(e: Enemies.Foe, ang: float) -> void:
 	var up := Vector3(0, float(k.get("lift", 0.0)) * clampf(ang / 0.5, 0.0, 1.0), 0)   # (up out of the rug's pile as he goes over)
 	e.g.transform = Transform3D(R * Basis(Vector3.UP, e.yaw) * Basis.from_scale(k.sc), pivot + R * (e.pos - pivot) + up)
 
-# ---- an action figure: its joints pop, and it is seven pieces: head, body, arms, legs, cape. the head rolls off
+# ---- an action figure (the owner's film): it bursts apart at its joints with a pop, black bits and smoke. Its helmet (and
+# the head in it) pops up out of it highest of all, comes down again by what is left of it and rolls a little on the way
+# the shot went; its chest plate flies up and forward, its pack back, its shoulder pads and thigh plates out to its sides;
+# its arms and legs come off, its gun drops, and what is left of its body falls where it stood: thirteen pieces, and a few
+# of its black bits that lie about with them
+const FIG_CHIPS := 5         # black bits left lying (more as specks that are gone as they land)
 func _fall_figure(e: Enemies.Foe, d: Vector3, mid: Vector3) -> void:
-	var k := e.k; var c1 := str(k.get("tint", "d62828")); var c2 := str(k.get("acc", "f4b400")); var mat := _skin_of(e)
-	snd("toy_pop", mid, 1.0, 0.08)
-	var head_at: Transform3D = e.upper.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.82, 0))
-	for limb: Node3D in [e.arm_l, e.arm_r, e.head, e.leg_l, e.leg_r]:
-		var out: Vector3 = limb.global_position - mid; out.y = 0.0; out = out.normalized() if out.length() > 0.02 else Vector3.ZERO
-		take(limb, out * rnd(1.6, 3.2) + d * rnd(1.0, 2.6) + Vector3(0, rnd(2.4, 4.6), 0), _rv(9.0, -9.0, 9.0), "plastic")
-		for j in 2: bit(limb.global_position, Color(1, 1, 1, 0.8), 0.22, _rv(1.5, 0.0, 2.0), 0.03, 0.01, 6.0)
-	(e.upper.get_child(0) as MeshInstance3D).mesh = tf.en._box_mesh("tf_torso" + c1, [[0.46, 0.62, 0.26, 0, 0.36, 0, c1], [0.2, 0.2, 0.02, 0, 0.42, 0.14, c2]])
-	take(e.upper, d * rnd(1.2, 2.4) + Vector3(0, rnd(2.0, 3.4), 0), _rv(5.0, -5.0, 5.0), "plastic")
-	var side := Vector3(d.z, 0.0, -d.x) * rnd(-1.6, 1.6)
-	var head := make("tf_head" + c1, [[0.22, 0.25, 0.24, 0, -0.02, 0.01, "e0b895"], [0.24, 0.1, 0.25, 0, 0.08, -0.01, c1]], head_at, d * rnd(4.4, 6.4) + side + Vector3(0, rnd(3.0, 4.2), 0), Vector3.ZERO, "plastic", mat)
-	head.roll = 0.13; head.bounce = 0.42
+	var k := e.k; var R: Dictionary = k.fig
+	snd("toy_pop", mid, 1.0, 0.08); snd("toy_burst", mid, 1.0, 0.08)
+	FigureArt.set_lod(R, 1)   # (a little coarser from here on, as a soldier is)
+	var ch: Node3D = R.chute; ch.get_parent().remove_child(ch); ch.free()   # (its parachute gone with it: nothing of it in what lies about)
+	var fwd := Vector3(sin(e.yaw), 0.0, cos(e.yaw)); var side := Vector3(fwd.z, 0.0, -fwd.x)   # (its left)
+	var up := func(lo: float, hi: float) -> Vector3: return Vector3(0.0, rnd(lo, hi), 0.0)
+	var spin := func(r: float) -> Vector3: return _rv(r, -r, r)
+	# its arms and legs, each one piece of what it was jointed of
+	var limbs := {}
+	for sd: String in ["l", "r"]:
+		limbs["arm_" + sd] = _group(R.upper, [R["uarm_" + sd], R["farm_" + sd], R["hand_" + sd]], "Arm_" + sd)
+		var plate := take(R["tplate_" + sd], Vector3.ZERO, Vector3.ZERO)   # (its thigh plate off it first: a piece of its own)
+		var s := 1.0 if sd == "l" else -1.0
+		plate.v = side * s * rnd(1.6, 2.8) + fwd * rnd(0.4, 1.4) + d * rnd(0.3, 0.9) + up.call(3.2, 4.6); plate.w = spin.call(11.0)
+		limbs["leg_" + sd] = _group(e.g, [R["thigh_" + sd], R["shin_" + sd], R["foot_" + sd]], "Leg_" + sd)
+	var helm := take(R.head, d * rnd(0.4, 0.9) + _rv(0.3, 0.0, 0.0) + up.call(6.6, 7.8), spin.call(6.0))   # up out of it, highest of all, and down again by the heap
+	helm.roll = 0.12; helm.bounce = 0.42
+	take(R.chest, fwd * rnd(1.4, 2.4) + d * rnd(0.6, 1.4) + up.call(4.6, 5.8), spin.call(9.0))
+	take(R.pack, -fwd * rnd(1.4, 2.4) + d * rnd(0.4, 1.0) + up.call(4.0, 5.2), spin.call(9.0))
+	for sd: String in ["l", "r"]:
+		var s := 1.0 if sd == "l" else -1.0
+		take(R["pad_" + sd], side * s * rnd(2.2, 3.4) + d * rnd(0.3, 0.9) + up.call(4.2, 5.4), spin.call(12.0))
+		take(limbs["arm_" + sd], side * s * rnd(1.8, 2.8) + d * rnd(0.5, 1.2) + up.call(2.8, 4.0), spin.call(8.0))
+		take(limbs["leg_" + sd], side * s * rnd(1.0, 1.8) + d * rnd(0.4, 1.0) + up.call(1.6, 2.6), spin.call(6.0))
+	take(R.gun, d * rnd(1.0, 2.0) + fwd * rnd(0.3, 0.9) + up.call(2.4, 3.4), spin.call(8.0))
+	var body := take(R.pelvis, d * rnd(0.4, 1.0) + up.call(0.8, 1.5), spin.call(3.0))   # what is left of it, where it stood
+	body.heavy = true; body.fuse = true; body.bounce = 0.22
+	# black bits: a few lie about with the pieces, the rest specks; sparks, and smoke going up off it for a while
+	for i in FIG_CHIPS:
+		var at := Transform3D(Basis.from_euler(_rv(PI, -PI, PI)), mid + _rv(0.2, -0.3, 0.3))
+		var c := make("tf_chip", [[0.034, 0.022, 0.028, 0, 0, 0, "1c1d1f"], [0.018, 0.018, 0.04, 0.008, 0.012, 0.0, "1c1d1f"]], at, _rv(3.2, 2.0, 5.0) + d * rnd(0.5, 1.5), spin.call(14.0))
+		c.small = true; c.bounce = 0.4
+	for i in 14: bit(mid + _rv(0.25, -0.4, 0.5), Color(0.06, 0.06, 0.065, 1.0), rnd(0.5, 0.9), _rv(3.6, 1.5, 5.5) + d * rnd(0.3, 1.2), 0.022, 0.018, 16.0, false)
+	for i in 8: bit(mid + _rv(0.2, -0.2, 0.4), Color(1.0, rnd(0.6, 0.85), 0.3, 1.0), rnd(0.15, 0.3), _rv(4.0, 0.5, 4.5), 0.03, 0.006, 6.0, true)
+	for i in 7:
+		var life := rnd(1.2, 2.6)
+		bit(mid + _rv(0.25, -0.3, 0.3), Color(0.55, 0.56, 0.58, rnd(0.28, 0.42)), life, Vector3(rnd(-0.25, 0.25), rnd(0.5, 1.1), rnd(-0.25, 0.25)), rnd(0.12, 0.2), rnd(0.45, 0.7), -0.12, false, 0.5)
 	k.dead = "apart"
+## nodes of it (meshes, joints) as one node, as they are (a limb that comes off whole)
+func _group(parent: Node3D, nodes: Array, nm: String) -> Node3D:
+	var n := Node3D.new(); n.name = nm; parent.add_child(n); n.global_transform = (nodes[0] as Node3D).global_transform
+	for c: Node3D in nodes: c.reparent(n, true)
+	return n
 
 # ---- a wind-up robot: its key runs wild, it whirls three times round on its treads (they run against each other), puffs
 # black out of its exhaust as its face goes out, and tips over onto its side (as far as what stands out of it there lets

@@ -1141,7 +1141,7 @@ func command(line: String) -> Dictionary:
 				if lst.is_empty(): continue
 				var e = lst[0]; e.pos = Vector3(-4.5 + i * 3.0, 0, 46.0); e.yaw = 0.0; e.vel = Vector3.ZERO; e.k.post = e.pos; e.g.position = e.pos; e.g.rotation.y = 0.0
 			player.pos = Vector3(0, 0, 54); player.yaw = 0.0; player.pitch = -0.08; player.vel = Vector3.ZERO
-		"glide":   # stage 5: an action figure dropped from 12 m in front of you, cape out
+		"glide":   # stage 5: an action figure dropped from 12 m in front of you, its parachute out
 			var fl: Array = enemies.list.filter(func(e): return e.type == "figure")
 			var f = fl[1]; f.pos = Vector3(2, 12, 46); f.vy = 0.0; f.k.glide = true; f.k.jumps = 2; f.alert = true
 		"wall":   # stage 5: the brick figure in the lineup puts up a wall

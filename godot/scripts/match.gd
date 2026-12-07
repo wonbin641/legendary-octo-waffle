@@ -340,7 +340,7 @@ func unit(u: Enemies.Foe, dt: float) -> void:
 			u.fire_t -= dt
 			if u.fire_t <= 0.0: u.fire_t = randf_range(0.5, 0.8); _shot_at(u, st, GUNS[k.gun])
 	if not held or float(k.get("slip_t", 0.0)) > 0.0: toys._walk(u, minf(sp, (mv.length())), dt, shoot, aim_at(tg) if shoot else null)
-	if k.carrying != null and not k.has("rig"): u.arm_l.rotation = Vector3(-2.7, 0, 0.25); u.arm_r.rotation = Vector3(-2.7, 0, -0.25)   # held up over its head (a soldier's own pose has it: ToyArt.carry)
+	if k.carrying != null and not k.has("rig") and not k.has("fig"): u.arm_l.rotation = Vector3(-2.7, 0, 0.25); u.arm_r.rotation = Vector3(-2.7, 0, -0.25)   # held up over its head (a soldier's and an action figure's own poses have it: ToyArt.carry, FigureArt.carry)
 
 func _burst(u: Enemies.Foe, t, dt: float) -> void:
 	var G: Array = GUNS[u.k.gun]
@@ -370,6 +370,7 @@ func _shot(u: Enemies.Foe, t, G: Array) -> void:
 	for i in int(G[9]): proj.bullet(mz, aim, G[5], float(G[6]) * u.dmg_mul, float(G[7]) + d * float(G[8]), u.k.team, str(u.k.gun))
 	Snd.play(G[11], 1.0, mz); u.k.reveal = 1.5; mode.on_shot(u)
 	if u.type == "soldier" or u.type == "rc": toys.flash(mz)   # (a plastic soldier's green flash, and a robot's)
+	if u.k.has("fig"): toys.fig_shot(u)   # (an action figure's water gun pumped again)
 
 func _shot_at(u: Enemies.Foe, at: Vector3, G: Array) -> void:
 	var mz := en.muzzle_of(u)

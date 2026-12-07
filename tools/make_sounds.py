@@ -50,6 +50,10 @@ RING = lambda i: 1.0 if i < 24 else (32 - i) / 8.0       # ...its last strokes f
 # a brick figure falling apart: each brick's pitch, loudness and moment (thick at first, the last few rolling on)
 CRUMBLE = [(2300, 0.8, 0.0), (1700, 0.7, 0.018), (2700, 0.6, 0.04), (1500, 0.75, 0.062), (2100, 0.65, 0.09), (3000, 0.5, 0.11), (1800, 0.7, 0.14), (2400, 0.55, 0.17),
            (1600, 0.6, 0.21), (2600, 0.45, 0.25), (1900, 0.5, 0.3), (2200, 0.4, 0.37), (1650, 0.4, 0.45), (2500, 0.3, 0.55)]
+# an action figure's pieces coming down after it bursts (1.62.0): each one's pitch, loudness and moment (plates and limbs
+# first, the bits after)
+FIG_FALL = [(1900, 0.55, 0.42), (1400, 0.6, 0.5), (2500, 0.4, 0.55), (1200, 0.65, 0.62), (2100, 0.45, 0.68), (1700, 0.5, 0.75), (2800, 0.3, 0.8),
+            (1500, 0.45, 0.88), (2300, 0.3, 0.95), (3100, 0.22, 1.02), (1800, 0.25, 1.1), (2600, 0.18, 1.2)]
 # ---- the race battle's tools (rm_*) ----
 def held(kind, f0, f1, dur, gain, delay=0.0, rise=0.05, fall=0.05):
     """tone() without its fading: it swells in over rise, holds, and is let go over fall"""
@@ -900,6 +904,20 @@ SOUNDS = {
                                swept(5331, 1.4, 'bandpass', 0.8, lambda t: 700 + 1400 * math.exp(-t / 0.25), lambda t: 0.4 * min(1.0, t / 0.05) * math.exp(-t / 0.4)),
                                swept(5332, 2.2, 'highpass', 0.7, lambda t: 3200, lambda t: 0.1 * min(1.0, t / 0.15) * math.exp(-t / 0.8)),
                                T('sine', 70, 38, 0.6, 0.5), T('sine', 110, 60, 0.3, 0.3)],
+    # stage 5's action figure (1.62.0, FigureArt): its parachute out of its pack (ToyFoes.CHUTE_OPEN, 0.45 s): the pack's flap
+    # torn open, the nylon rushing out and up, rising, and the canopy filling with a whump as it opens, fluttering after
+    'toy_chute': lambda: [NO(5400, 0.006, 'highpass', 4800, 3000, 0.8, 0.45), NO(5401, 0.05, 'bandpass', 2400, 1500, 1.2, 0.4),
+                          swept(5402, 0.42, 'bandpass', 0.8, lambda t: 420 + 2600 * t, lambda t: 0.36 * min(1.0, t / 0.2) * min(1.0, (0.42 - t) / 0.06), 0.03),
+                          swept(5403, 0.42, 'highpass', 0.7, lambda t: 2600 + 3000 * t, lambda t: 0.1 * min(1.0, t / 0.25) * min(1.0, (0.42 - t) / 0.05), 0.03),
+                          NO(5404, 0.16, 'lowpass', 900, 140, 0.7, 0.75, 0.42), T('sine', 120, 52, 0.2, 0.55, 0.42), NO(5405, 0.05, 'bandpass', 1100, 700, 1.0, 0.3, 0.43)]
+                         + [NO(5410 + i, 0.022, 'bandpass', 900 + 140 * (i % 3), 650, 1.4, 0.16 * (1 - i / 7), 0.6 + 0.075 * i) for i in range(7)],
+    # ...bursting apart as it falls (the owner's film): its joints cracking all at once, the thump of it coming apart, its
+    # black bits crackling out, its pieces clattering down a moment after, and a breath of smoke
+    'toy_burst': lambda: [NO(5420, 0.008, 'highpass', 6500, 3800, 0.7, 1.2), NO(5421, 0.03, 'bandpass', 2600, 1400, 1.0, 0.9), NO(5422, 0.14, 'lowpass', 1500, 180, 0.7, 0.85),
+                          T('sine', 190, 70, 0.14, 0.55), T('square', 900, 520, 0.02, 0.12, 0.004)]
+                         + crackle(5423, 0.5, 70.0, 0.38, 0.006, 3600.0)
+                         + [NO(5430 + i, 0.02, 'bandpass', f, f * 0.7, 2.4, g, dl) for i, (f, g, dl) in enumerate(FIG_FALL)]
+                         + [swept(5440, 1.4, 'highpass', 0.7, lambda t: 2400 + 600 * math.exp(-t / 0.3), lambda t: 0.09 * min(1.0, t / 0.05) * math.exp(-t / 0.5), 0.02)],
 }
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]

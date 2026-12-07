@@ -7,8 +7,9 @@ extends RefCounted
 ##     blinking out of sight and back every second (aim help reaches half as far, the health bar shows from half as far, never
 ##     while out of sight); explosions barely shove them. snipers and ambushers on the bed and the desk, and a guard of them
 ##     about each wind-up unit.
-##   action figures: jointed heroes on the high ground. they jump twice, and coming down from a height they spread a cape and glide,
-##     shooting on the way.
+##   action figures: armoured troopers in olive and slate on the high ground (FigureArt: 1.62.0, the owner's photographs), a
+##     carbine or a pump water gun each. they jump twice, and coming down from a height they open a parachute out of their
+##     pack and glide under it, shooting on the way.
 ##   wind-up robots (ToyBot: 1.44.0, the owner's film): copper, on two tank treads, on the floor. each drives on its own (at you
 ##     when you are close and in its sight, ramming; anywhere at random otherwise, and it never stops: it feels its way past
 ##     walls and furniture and backs out of a corner). the longer one runs the faster it goes, and it cannot turn sharply at
@@ -68,6 +69,11 @@ const WAIST_MAX := 2.4       # ...and how far round, either way
 const KEY_HIT := Vector3(0.0, 1.18, -0.52)   # its key's hit sphere (its upper body not turned)
 const TEAM_BRAKE := 8.0      # (the team modes) how fast it sheds speed it is not to have (m/s a second): it slows quicker than it gathers
 const STEAM := Color(0.93, 0.95, 0.97, 0.62)
+# an action figure's ways (1.62.0, the owner's photographs and films: FigureArt)
+const FIG_GUNS := ["smg", "shotgun"]   # its carbine, or its pump water gun
+const CHUTE_OPEN := 0.45     # seconds its parachute takes to open out of its pack...
+const CHUTE_FOLD := 0.3      # ...and to go back into it on the ground
+const FIG_EYE := 1.62        # its visor over its feet, standing
 
 var en: Enemies
 var player: Player
@@ -114,8 +120,10 @@ func _hpart(o: Vector3, r: float, mult := 1.0, weak := false) -> Dictionary: ret
 ## the two sides of a team match wear their side's colour, whatever kind of toy they are: theirs reds, ours blues (the
 ## sweep's toys keep the colours they came in). What stays its own: skin, a block person's yellow head and hands and dark
 ## legs, wheels, windows, guns
-const THEIRS := {"soldier": ["c62828", "941c1c"], "suit": ["d62828", "9e1b32", "e04a3a", "b3202a"], "trim": ["6d0f16", "ef5350", "7a1016", "ff6b5e"], "car": ["e63946", "c1121f", "ef5350", "a4161a"]}
-const OURS := {"soldier": ["203f8a", "2f5cc0"], "suit": ["1d4ed8", "1e3a8a", "3b82f6", "2563eb"], "trim": ["0f2a6b", "60a5fa", "132f7a", "93c5fd"], "car": ["3d7dca", "1d4ed8", "5b9bf0", "1e40af"]}
+const THEIRS := {"soldier": ["c62828", "941c1c"], "suit": ["d62828", "9e1b32", "e04a3a", "b3202a"], "trim": ["6d0f16", "ef5350", "7a1016", "ff6b5e"], "car": ["e63946", "c1121f", "ef5350", "a4161a"],
+	"fig": "5c2624_a8343a"}   # (an action figure's suit and plates: FigureArt.TINT's form)
+const OURS := {"soldier": ["203f8a", "2f5cc0"], "suit": ["1d4ed8", "1e3a8a", "3b82f6", "2563eb"], "trim": ["0f2a6b", "60a5fa", "132f7a", "93c5fd"], "car": ["3d7dca", "1d4ed8", "5b9bf0", "1e40af"],
+	"fig": "25304c_3a62c4"}
 static func side_of(opts: Dictionary) -> Dictionary:
 	var s := str(opts.get("side", ""))
 	return THEIRS if s == "them" else (OURS if s == "us" else {})
@@ -132,15 +140,9 @@ func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 			var mat := Gfx.std(World.lin(sc), 0.45); e.k.mat = mat; e.k.alpha = 1.0
 			e.parts = human; e.k.base_y = [1.72, 1.3, 0.95, 0.48]
 			_rig(e, mat, role == "sniper")
-		"figure":   # a hero in bright colours with a cape
-			var c1: String = (side.suit if not side.is_empty() else ["d62828", "1d4ed8", "f4b400", "7b2cbf"])[ti % 4]; var c2: String = (side.trim if not side.is_empty() else ["f4b400", "d62828", "1d4ed8", "f4b400"])[ti % 4]
-			var leg2 := [[0.15, 0.9, 0.17, 0, -0.45, 0, c1], [0.17, 0.2, 0.28, 0, -0.82, 0.05, c2]]
-			e.leg_l = _node(e.g, Vector3(-0.11, 0.92, 0), leg2, "tf_leg" + c1); e.leg_r = _node(e.g, Vector3(0.11, 0.92, 0), leg2, "tf_leg" + c1)
-			e.upper = _node(e.g, Vector3(0, 0.92, 0), [[0.46, 0.62, 0.26, 0, 0.36, 0, c1], [0.2, 0.2, 0.02, 0, 0.42, 0.14, c2], [0.22, 0.25, 0.24, 0, 0.8, 0.01, "e0b895"], [0.24, 0.1, 0.25, 0, 0.9, -0.01, c1]], "tf_up" + c1)
-			e.arm_l = _node(e.upper, Vector3(-0.3, 0.6, 0), [[0.12, 0.62, 0.13, 0, -0.29, 0, c1], [0.12, 0.14, 0.14, 0, -0.6, 0, c2]], "tf_arm" + c1)
-			e.arm_r = _node(e.upper, Vector3(0.3, 0.6, 0), [[0.12, 0.62, 0.13, 0, -0.29, 0, c1], [0.12, 0.14, 0.14, 0, -0.6, 0, c2], [0.07, 0.5 if role == "smg" else 0.7, 0.1, 0, -0.9, 0.03, "24272c"]], "tf_gun" + c1 + role)
-			e.head = _node(e.upper, Vector3(0, 0.62, -0.14), [[0.5, 0.85, 0.03, 0, -0.42, 0, c2]], "tf_cape" + c2)   # the cape, hanging down the back
-			e.parts = human; e.muzzle = Vector3(0.2, 1.42, 0.9); e.k.tint = c1; e.k.acc = c2
+		"figure":   # the armoured trooper of the owner's photographs (FigureArt: 1.62.0), with its carbine or its pump water gun; a team match's in its side's colours
+			var gun: String = role if role in FIG_GUNS else str(opts.get("gun", "smg"))   # (a team match's: the gun its squad gives it)
+			_fig_rig(e, FigureArt.TINT if side.is_empty() else str(side.fig), gun if gun in FIG_GUNS else "smg")
 		"rc":   # the wind-up robot on its two treads (ToyBot: the owner's film), copper; a team match's in its side's colour
 			_bot_rig(e, ToyBot.COPPER if side.is_empty() else str(side.car[ti % 4]))
 		_:   # a block person: square legs, a square body, a round yellow head with a stud on top
@@ -151,7 +153,7 @@ func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 			e.arm_l = _node(e.upper, Vector3(-0.32, 0.56, 0), [[0.13, 0.5, 0.14, 0, -0.24, 0, cb], [0.14, 0.14, 0.16, 0, -0.52, 0.02, "f4d35e"]], "tb_arm" + cb)
 			e.arm_r = _node(e.upper, Vector3(0.32, 0.56, 0), [[0.13, 0.5, 0.14, 0, -0.24, 0, cb], [0.14, 0.14, 0.16, 0, -0.52, 0.02, "f4d35e"], [0.07, 0.34, 0.1, 0, -0.72, 0.03, "8d99ae"]], "tb_gun" + cb)
 			e.parts = [_hpart(Vector3(0, 1.6, 0), 0.17, 1.0, true), _hpart(Vector3(0, 1.15, 0), 0.32), _hpart(Vector3(0, 0.75, 0), 0.24, 0.9), _hpart(Vector3(0, 0.38, 0), 0.24, 0.7)]; e.muzzle = Vector3(0.22, 1.3, 0.8); e.k.tint = cb
-	if type != "soldier" and type != "rc": en.bake_far(e, en._mat)   # (far off it is drawn as the one mesh: see lod; a soldier's are his poses', _far_pose; a robot's, _bot_far)
+	if type == "brick": en.bake_far(e, en._mat)   # (far off it is drawn as the one mesh: see lod; a soldier's are his poses', _far_pose; a robot's, _bot_far; a figure's, _fig_far)
 	en.add_bar(e, Enemies.BAR_RED)
 
 ## a hundred toys about the room, each kind where it fights best. the same every time
@@ -240,6 +242,7 @@ func _burst(e: Enemies.Foe, dt: float, a: int, b: int, gap: float, p0: float, p1
 
 func _walk(e: Enemies.Foe, sp: float, dt: float, aim: bool, at = null) -> void:
 	if e.k.has("rig"): _pose(e, sp, dt, aim, at); return
+	if e.k.has("fig"): _fig_pose(e, sp, dt, aim, at); return
 	if e.is_far: e.walk += dt * sp * 2.6; e.flinch = maxf(0.0, e.flinch - dt * 5.0); return   # (far off its one mesh stands as it was made: nothing to pose)
 	e.walk += dt * sp * 2.6; var s := sin(e.walk) * clampf(sp / 3.0, 0.0, 1.0) * 0.7
 	e.leg_l.rotation.x = s; e.leg_r.rotation.x = -s
@@ -418,9 +421,11 @@ func lod(e: Enemies.Foe, phone: bool, esh: float) -> void:
 	if far != e.is_far:
 		e.is_far = far
 		if far and e.k.has("rig"): _far_pose(e, _far_key(e))   # (his far mesh as he is now, before it shows)
+		if far and e.k.has("fig"): _fig_far(e, _fig_far_key(e))
 		if far and e.k.has("bot"): _bot_far(e)
 		show(e)
 	if e.k.has("rig") and not far and e.alive: ToyArt.set_lod(e.k.rig, 1 if (phone or e.dist > NEAR) else 0)   # (a phone: a little coarser throughout)
+	if e.k.has("fig") and not far and e.alive: FigureArt.set_lod(e.k.fig, 1 if (phone or e.dist > NEAR) else 0)
 	if e.k.has("bot") and not far and e.alive: ToyBot.set_lod(e.k.bot, 1 if (phone or e.dist > NEAR) else 0)
 	var sh := not phone and e.dist < esh
 	if e.casts != (1 if sh else 0): cast(e, sh)
@@ -444,7 +449,7 @@ func near(e: Enemies.Foe) -> void:
 func rebake(e: Enemies.Foe) -> void:
 	if e.far == null or not e.alive: return
 	if e.k.has("rig"): e.k.far_key = ""; _far_pose(e, _far_key(e)); return   # (a soldier: his far mesh for what he has on him now)
-	if e.k.has("bot"): return   # (a robot's far meshes are its poses', and nothing comes off it)
+	if e.k.has("bot") or e.k.has("fig"): return   # (a robot's far meshes are its poses', and nothing comes off it; nor off a figure until it bursts)
 	var old := e.far; var mat: Material = brk._skin_of(e)
 	en.bake_far(e, mat)
 	if e.k.has("body"):
@@ -464,8 +469,9 @@ static func cast_all(n: Node, on: bool) -> void:
 # ---------------- action figures ----------------
 func _figure(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
 	var k := e.k; var T := e.T; var grounded := e.pos.y <= Phys.ground_at(e.pos.x, e.pos.y, e.pos.z, e.R) + 0.02
-	if not e.alert: _walk(e, 0.0, dt, false); en._ground_move(e, 0.0, 0.0, dt); return
-	var f := to / dist; var smg: bool = k.role == "smg"; var above := player.pos.y - e.pos.y
+	var at := Vector3(player.pos.x, player.pos.y + 1.25, player.pos.z)
+	if not e.alert: k.air = not grounded; _walk(e, 0.0, dt, false); en._ground_move(e, 0.0, 0.0, dt); return
+	var f := to / dist; var smg: bool = str(k.fig.role) == "smg"; var above := player.pos.y - e.pos.y
 	var near := 5.0 if not smg else 9.0; var fwd := 1.0 if dist > near + 3.0 else (-0.6 if dist < near - 2.0 else 0.0)
 	e.strafe_t -= dt
 	if e.strafe_t <= 0.0: e.strafe *= -1.0; e.strafe_t = rnd(0.8, 2.0)
@@ -476,9 +482,11 @@ func _figure(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: floa
 		# a wall in the way, or you are higher up: jump
 		if (blocked or above > 1.2) and fwd > 0.0 and float(k.get("jump_cd", 0.0)) <= 0.0: e.vy = 11.0; e.pos.y += 0.05; k.jumps = 1; k.jump_cd = 0.9; Snd.play("swoosh", 0.6, e.pos)
 		k.jump_cd = float(k.get("jump_cd", 0.0)) - dt
-		_walk(e, before.distance_to(e.pos) / maxf(dt, 0.001), dt, e.los)
+		k.air = e.vy > 0.0
+		_walk(e, before.distance_to(e.pos) / maxf(dt, 0.001), dt, e.los, at)
 	else:
-		# in the air: it steers, jumps once more at the top if you are still above it, and coming down a long way it spreads the cape
+		# in the air: it steers, jumps once more at the top if you are still above it, and coming down a long way it opens
+		# its parachute (out of its pack: _fig_pose) and glides down under it
 		var air0 := 6.5 if bool(k.glide) else sp
 		e.pos = Phys.move_xz(e.pos, f.x * air0 * dt, f.y * air0 * dt, e.R, e.H, 0.3)[0]
 		var gy := Phys.ground_at(e.pos.x, e.pos.y, e.pos.z, e.R); var drop := e.pos.y - gy
@@ -489,8 +497,8 @@ func _figure(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: floa
 		var cl := Phys.ceil_at(e.pos.x, e.pos.y - e.vy * dt, e.pos.z, e.R, e.H)
 		if e.pos.y + e.H > cl: e.pos.y = cl - e.H; e.vy = minf(e.vy, 0.0)
 		if e.pos.y <= gy: e.vy = 0.0
-		e.arm_l.rotation = Vector3(-2.6, 0, 0.5); e.arm_r.rotation = Vector3(-PI / 2, 0, 0); e.leg_l.rotation.x = 0.4; e.leg_r.rotation.x = -0.2
-	e.head.rotation.x = lerpf(e.head.rotation.x, 1.35 if bool(k.glide) else (0.5 if not grounded else 0.08), 1.0 - exp(-dt * 8.0)); e.head.scale.x = lerpf(e.head.scale.x, 2.4 if bool(k.glide) else 1.0, 1.0 - exp(-dt * 8.0))
+		k.air = e.pos.y > gy
+		_walk(e, 0.0, dt, e.los and bool(k.glide), at)   # (gliding it aims at you as it shoots)
 	e.vel *= exp(-dt * 6.0); _turn(e, face_yaw, 8.0, dt)
 	# shooting: on its feet or gliding
 	e.react -= dt
@@ -502,7 +510,92 @@ func _figure(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: floa
 			if e.fire_t <= 0.0:
 				e.fire_t = rnd(1.6, 2.2); var mz := en.muzzle_of(e)
 				for i in 6: proj.bullet(mz, Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), 70.0, 6.0 * e.dmg_mul, 0.9 + dist * 0.05, "them", "shotgun")   # (its pump water gun)
-				Snd.play("toy_shot_shotgun", 1.0, mz); k.reveal = 1.5
+				Snd.play("toy_shot_shotgun", 1.0, mz); k.reveal = 1.5; fig_shot(e)
+
+# ---------------- an action figure's body and its poses (FigureArt: 1.62.0) ----------------
+## its body (FigureArt's rig, the owner's photographs) under its node, in its colours (tint: FigureArt.TINT's form) with its
+## gun (on a phone in its next-finest pieces from the start, as lod has it there: its finest never made); its hit spheres
+## (they go down with it as it crouches to aim: _fig_pose); the mesh it is drawn with far off
+func _fig_rig(e: Enemies.Foe, tint: String, gun: String) -> void:
+	var R := FigureArt.fig_rig(e.g, ToyBot.mat(), tint, gun, 1 if en.phone else 0); var k := e.k
+	k.fig = R; k.tint = tint.get_slice("_", 1); k.acc = tint.get_slice("_", 0)   # (its plates' colour, what chips off it; its suit's)
+	k.sy = 1.0; k.act = "stand"; k.act_w = 1.0; k.air = false; k.chute = 0.0; k.sway_t = 0.0; k.pump_t = 9.0; k.pumped = 2
+	e.upper = R.upper; e.head = R.head; e.leg_l = R.thigh_l; e.leg_r = R.thigh_r; e.arm_l = R.uarm_l; e.arm_r = R.uarm_r
+	e.parts = [_hpart(Vector3(0, 1.65, 0.0), 0.155, 1.0, true), _hpart(Vector3(0, 1.3, 0), 0.3), _hpart(Vector3(0, 0.97, 0), 0.22, 0.9), _hpart(Vector3(0, 0.5, 0), 0.25, 0.7)]
+	k.base_y = [1.65, 1.3, 0.97, 0.5]; e.eye_h = FIG_EYE; e.muzzle = FigureArt.muzzle(R)
+	var f := MeshInstance3D.new(); f.name = "Far"; f.material_override = ToyBot.mat(); f.visible = false; f.set_meta("body", true); e.g.add_child(f); e.far = f; e.is_far = false
+	if e.casts >= 0: MoonShadow.caster(f, e.casts == 1)
+	k.far_key = ""; _fig_far(e, "stand")
+
+## it has fired its water gun (here, or in a team match): its pump goes back and home again (FigureArt.pump_at)
+func fig_shot(e: Enemies.Foe) -> void:
+	if not e.k.has("fig") or not (e.k.fig as Dictionary).has("pump"): return
+	e.k.pump_t = 0.0; e.k.pumped = 0
+
+## far off: the one mesh of it as it is now (standing, a step of its run, aiming, in the air, under its parachute, carrying),
+## in its colours with its gun, made once and shared by them all (FigureArt.far)
+func _fig_far(e: Enemies.Foe, key: String) -> void:
+	if e.far == null or key == str(e.k.far_key): return
+	var R: Dictionary = e.k.fig
+	e.k.far_key = key; (e.far as MeshInstance3D).mesh = FigureArt.far(key, str(R.role), str(R.tint))
+## which of its far meshes is its now (FigureArt.POSES): what it is doing (a run in four steps; aiming as it runs, a run)
+func _fig_far_key(e: Enemies.Foe) -> String:
+	var act := str(e.k.get("act", "stand"))
+	if act.ends_with("run"): return "run" + str(posmod(int(floor(e.walk / (TAU / 4.0))), 4))
+	return act if act in ["aim", "air", "glide", "carry"] else "stand"
+
+## its pose for what it is doing now: under its parachute, in the air (a jump), carrying something over its head (a team
+## match's battery), running (its gun at the low ready, or aiming as it goes), aiming, standing; one to the next in a fifth of
+## a second. Its parachute comes out of its pack as it starts to glide and goes back in on the ground; its water gun's pump
+## goes back and home after a shot, with their sounds. Far off only which far mesh shows; a little way off posed a little
+## less often
+func _fig_pose(e: Enemies.Foe, sp: float, dt: float, aim: bool, at = null) -> void:
+	var k := e.k; var R: Dictionary = k.fig
+	e.walk += dt * sp * 2.6; e.flinch = maxf(0.0, e.flinch - dt * 5.0)
+	var air := bool(k.get("air", false)); var glide := air and bool(k.get("glide", false))
+	var act := "stand"
+	if glide: act = "glide"
+	elif air: act = "air"
+	elif k.get("carrying") != null: act = "carry"
+	elif sp > 0.3: act = "arun" if aim else "run"
+	elif aim: act = "aim"
+	if act != str(k.act): k.act = act; k.from = k.get("last", null); k.act_w = 0.0
+	k.act_w = minf(1.0, float(k.act_w) + dt / ACT_BLEND)
+	var ch := float(k.chute); var want := 1.0 if glide else 0.0; var moving := ch != want
+	if moving:
+		if want > ch and ch <= 0.0: Snd.play("toy_chute", 0.8, e.pos + Vector3(0, 1.6, 0))   # (it bursts out of its pack)
+		ch = move_toward(ch, want, dt / (CHUTE_OPEN if want > ch else CHUTE_FOLD)); k.chute = ch
+	if ch > 0.0: k.sway_t = float(k.sway_t) + dt
+	var pump := 0.0
+	if float(k.pump_t) < 0.6:   # the water gun's pump after a shot: back, and home again
+		k.pump_t = float(k.pump_t) + dt; pump = FigureArt.pump_at(float(k.pump_t)); var pt := float(k.pump_t)
+		if int(k.pumped) == 0 and pt >= 0.12: k.pumped = 1; Snd.play("toy_wpump_back", 0.7, en.muzzle_of(e))
+		elif int(k.pumped) == 1 and pt >= 0.32: k.pumped = 2; Snd.play("toy_wpump_home", 0.7, en.muzzle_of(e))
+		moving = true
+	if e.is_far: _fig_far(e, _fig_far_key(e)); return
+	k.pose_t = float(k.get("pose_t", 0.0)) + dt
+	if e.dist > NEAR and float(k.pose_t) < 0.05 and float(k.act_w) >= 1.0 and k.has("last") and not moving: return   # (a little way off: twenty times a second is enough)
+	k.pose_t = 0.0
+	var pitch := 0.0
+	if at != null:
+		var d: Vector3 = (at as Vector3) - (e.pos + Vector3(0, 1.4 * e.scale * float(k.sy), 0)); pitch = clampf(atan2(d.y, maxf(Vector2(d.x, d.z).length(), 0.1)), -0.6, 0.9)
+	var amp := clampf(sp / 3.0, 0.45, 1.0); var gun: String = R.role; var P: Dictionary
+	match act:
+		"glide": P = FigureArt.glide(pitch if aim else -0.3, gun)
+		"air": P = FigureArt.air(gun)
+		"carry": P = FigureArt.carry(e.walk, amp if sp > 0.3 else 0.0, gun)
+		"run": P = FigureArt.run(e.walk, amp, gun)
+		"arun": P = FigureArt.aim_run(e.walk, amp, pitch, gun)
+		"aim": P = FigureArt.aim(pitch, gun)
+		_: P = FigureArt.stand(gun)
+	if float(k.act_w) < 1.0 and k.get("from") != null: P = ToyArt.blend(k.from, P, smoothstep(0.0, 1.0, float(k.act_w)))
+	P.pump = pump; k.last = P
+	FigureArt.pose(R, P)
+	FigureArt.set_chute(R, ch, sin(float(k.sway_t) * 2.3) * 0.09 * ch)
+	if e.flinch > 0.0: (R.upper as Node3D).rotation.x -= e.flinch * 0.25
+	e.muzzle = FigureArt.muzzle(R)
+	var sy := FigureArt.head_y(R) / FigureArt.STAND_HEAD; k.sy = sy; e.H = 1.8 * e.scale * sy; e.eye_h = FIG_EYE * sy
+	for i in 4: e.parts[i].o.y = float(k.base_y[i]) * sy   # the hit spheres go down with it
 
 # ---------------- wind-up robots: their driving ----------------
 func _rc(e: Enemies.Foe, dt: float, dist: float, to: Vector2) -> void:
@@ -618,18 +711,21 @@ func _bot_rig(e: Enemies.Foe, tint: String) -> void:
 	e.far = f; e.is_far = false; k.far_up = up; k.far_mi = fm; k.far_key = ""
 	_bot_far(e)
 
-## as the room starts: the robots' meshes made for the colours they are in, all of them now (ToyBot.warm); and every piece a
+## as the room starts: the robots' meshes made for the colours they are in, all of them now (ToyBot.warm); every piece a
 ## soldier is drawn with at each of its three levels of detail, with what a fall reads of them (their corners, what they are
 ## made of: ToyArt.corners, RaceArt.arrays), so that none of it is made in the fight: the first soldier a little way off,
-## the first helmet shot off, the first fall (each was a fiftieth of a second or more, the web's longer)
+## the first helmet shot off, the first fall (each was a fiftieth of a second or more, the web's longer); and the action
+## figures' in their colours with their guns, and the meshes they are drawn with far off (FigureArt.warm)
 const SOLDIER_PARTS := ["base", "hips", "torso", "torso_bare", "head", "head_bare", "uarm_l", "uarm_r", "farm_l", "farm_r", "fist_l", "fist_r", "flat_r",
 	"rifle", "rifle_sniper", "thigh_l", "thigh_r", "shin_l", "shin_r", "foot_l", "foot_r", "grenade"]
 func warm() -> void:
-	var tints := {}; var soldiers := false
+	var tints := {}; var soldiers := false; var figs := {}; var guns := {}
 	for e in en.list + (tm.allies as Array if tm != null else []):   # (the team modes: ours in their blues too)
 		if e.k.has("bot"): tints[str(e.k.tint)] = true
 		if e.k.has("rig"): soldiers = true
+		if e.k.has("fig"): figs[str(e.k.fig.tint)] = true; guns[str(e.k.fig.role)] = true
 	if not tints.is_empty(): ToyBot.warm(tints.keys())
+	if not figs.is_empty(): FigureArt.warm(figs.keys(), guns.keys(), [1, 2] if en.phone else [0, 1, 2])   # (an action figure's pieces, its far meshes: FigureArt.warm; a phone's never its finest)
 	if soldiers:
 		for nm: String in SOLDIER_PARTS:
 			for lod in 3: ToyArt.part(nm, lod)
