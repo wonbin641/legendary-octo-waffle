@@ -248,7 +248,7 @@ static func _nerf() -> Array:
 	for q: Array in N.SCREWS: p.push_back(["c", 0.0026, 0.003, -0.03, N.yp(float(q[1])), N.zp(float(q[0])), "2c2d33", "x"])
 	return p
 
-## the rubber-band gatling's shelf picture (1.55.0), from its left side as the owner's photograph (GatlingArt's measures):
+## the rubber-band gatling's shelf picture (1.55.0), its side as the owner's photograph shows it (GatlingArt's measures; as every toy's picture, the barrel to the right: the photograph's mirror image):
 ## the stand's rail and foot plates; the barrels (the nearer the lighter), the groove burnt round each tip, the three rings
 ## and the flange edge-on, the bands aslant from the tips over the rings to the brass pegs a place round; the body's cover
 ## panels between its dark corner rails, the open stretch and the brass gears in it, the end discs and their legs edge-on,
