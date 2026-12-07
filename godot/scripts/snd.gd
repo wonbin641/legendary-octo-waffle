@@ -25,6 +25,8 @@ var listener := Vector3.ZERO
 var listener_yaw := 0.0   # the camera's turn, for the pan
 var keep_log := false   # the tests listen in
 var played: Array = []
+var last_take := 0      # the take play last drew, and its pitch (stage 5's ruler wobbles in time with its swing's: RulerArt)
+var last_pitch := 1.0
 
 func _ready() -> void:
 	# the mix and a bus for each voice, all made at once (the web build's own list of them, in the browser, keeps Godot's order so;
@@ -217,13 +219,15 @@ static func pan_as_web(pan: float) -> Vector2:
 
 func play(name: String, gain := 1.0, at = null) -> void:
 	if keep_log: played.push_back(name)
+	last_take = 0; last_pitch = 1.0
 	var t := takes(name)
 	if t.is_empty() or volume <= 0.0: return
 	var i := _free_voice(); var p := _players[i]
-	p.stream = t[randi() % t.size()]
+	last_take = randi() % t.size(); p.stream = t[last_take]
 	if name.begins_with("toy_"):   # stage 5's own sounds: as they always were (stored at half level as the rest: tools/make_sounds.py)
 		if at != null: gain *= clampf(1.6 / (1.0 + (at as Vector3).distance_to(listener) * 0.09), 0.04, 1.0)
-		p.bus = "Master"; p.volume_db = linear_to_db(maxf(0.0001, gain * volume / SCALE)); p.pitch_scale = randf_range(0.96, 1.04); p.play(); return
+		last_pitch = randf_range(0.96, 1.04)
+		p.bus = "Master"; p.volume_db = linear_to_db(maxf(0.0001, gain * volume / SCALE)); p.pitch_scale = last_pitch; p.play(); return
 	var level := gain * volume / SCALE; var pn := 0.0; var kp := place(at) if at != null else Vector2(1.0, 0.0)
 	# a sound with a place goes through the panner (a sound without one reaches both ears whole, as there)
 	if _web != null and _web.pan(_voice_bus[i], kp.y, at != null): level *= kp.x   # (the browser's own panner, on the web)

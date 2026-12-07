@@ -292,6 +292,7 @@ func _pose_gun(dt: float) -> void:
 	if toy and guns.melee_on:   # stage 5's jab: the toy down out of sight, the 30 cm ruler cut across the view in your fist (RulerArt, 1.58.0)
 		var ru := guns.melee_t / Weapons.MELEE_T; var sw := RulerArt.swing(ru)
 		pos = sw[0]; pos.x *= hip_scale; rot = sw[1]; RulerArt.pose(ruler, ru, hip_scale)
+		RulerArt.set_flap(ruler, RulerArt.flap_at(guns.melee_t, guns.melee_landed, guns.melee_take, guns.melee_pitch))   # (wobbling once its blow lands, in time with its sound: 1.60.0)
 	elif toy and guns.melee_cd > 0.0:   # ...and the toy brought back up as the swing's last 0.2 s run out
 		var c3 := _smooth(0.0, 1.0, guns.melee_cd / 0.2); pos.y -= c3 * 0.3; rot.x -= c3 * 0.6
 	elif guns.melee_on:  # the jab: the gun thrusts forward and turns on its side, then comes back

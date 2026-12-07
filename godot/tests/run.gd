@@ -3629,6 +3629,127 @@ func _ready() -> void:
 	check("...in the toy room, the jab swung is heard as the ruler's whoosh (toy_rswing); landing on a plastic soldier, toy_rslap; on a wind-up robot, toy_rslap_tin; on a toy box, toy_ruler (each struck: the soldier and the robot hurt, the box knocked 60)",
 		sj_only.call(sj_heard.get("soldier", []), "toy_rslap") and sj_only.call(sj_heard.get("rc", []), "toy_rslap_tin") and sj_only.call(sj_heard.get("box", []), "toy_ruler")
 		and float(sj_took.get("soldier", 0.0)) > 0.0 and float(sj_took.get("rc", 0.0)) > 0.0 and absf(float(sj_took.get("box", 0.0)) - 60.0) < 0.01, [sj_heard, sj_took])
+	# ---- its wobble (1.60.0, the owner's ask: on the screen too the ruler wobbles at 14 Hz a while once its blow lands, as its
+	# sound flutters): the blade beyond your fist bent in its shaders as a beam held at one end, in its first mode
+	var wob_b := RulerArt.FLAP_B; var wob_sg := RulerArt.FLAP_SG; var wob_L := RulerArt.FLAP_LEN; var wob_A := RulerArt.FLAP_A
+	var wob_beam := absf(1.0 + cosh(wob_b) * cos(wob_b)) < 1e-6 and absf(wob_sg - (cosh(wob_b) + cos(wob_b)) / (sinh(wob_b) + sin(wob_b))) < 1e-6   # (a held beam's first root, and its mode's mix)
+	var wob_hz := wob_b * wob_b / TAU / (wob_L * wob_L) * sqrt(3.0e9 * pow(2.0 * RulerArt.HT * RulerArt.S, 2.0) / (12.0 * 1050.0))   # (polystyrene, as the sound has it: 3 GPa, 1050 kg/m3)
+	var wob_e := 1e-3; var wob_e2 := 1e-2; var wob_s0 := RulerArt.flap_shape(0.0); var wob_s1 := RulerArt.flap_shape(1.0)   # (steps for its sums in single precision, as the shader's)
+	var wob_m0 := (RulerArt.flap_shape(wob_e).y - wob_s0.y) / wob_e   # (how it bends where it leaves your fist: the most)
+	var wob_m1 := (wob_s1.y - RulerArt.flap_shape(1.0 - wob_e).y) / wob_e   # (...at its 0 end: not at all)
+	var wob_v1 := (wob_s1.y - 2.0 * RulerArt.flap_shape(1.0 - wob_e2).y + RulerArt.flap_shape(1.0 - 2.0 * wob_e2).y) / (wob_e2 * wob_e2)   # (and no shear there: 0 but for the step, 0.12 of the 4.8 at your fist)
+	var wob_slope := true   # (its slope is how fast it goes out of true)
+	for wob_i in 10: var wob_x := 0.1 * wob_i + 0.05; wob_slope = wob_slope and absf((RulerArt.flap_shape(wob_x + wob_e).x - RulerArt.flap_shape(wob_x - wob_e).x) / (2.0 * wob_e) - RulerArt.flap_shape(wob_x).y) < 2e-4
+	var wob_strain := RulerArt.HT * RulerArt.S * wob_A * wob_m0 / (wob_L * wob_L)
+	check("its wobble (1.60.0, the owner's ask: on the screen as in its sound): the blade beyond your fist bends as a beam held at one end in its first mode, from under your first finger (u %.0f) to its 0 end, %.1f cm: in polystyrene (the sound's: 3 GPa, 1050 kg/m3, 3 mm thick) that rings at %.2f Hz, the 14 its swing's sound flutters with; not out of true nor sloped at your fist, all of it at its 0 end, bending most at your fist and not at all at its end, with no shear there; its 0 end up to %.0f cm either way (%.2f%% stretched where it bends most: polystyrene breaks past about 1.5%%)" % [RulerArt.FLAP_ROOT, (RulerArt.FLAP_ROOT - RulerArt.L0) / 10.0, wob_hz, wob_A * 100.0, wob_strain * 100.0],
+		wob_beam and absf(wob_hz - float(RulerArt.SWING_TAKES[0][0])) < 0.2 and absf(wob_L - (RulerArt.FLAP_ROOT - RulerArt.L0) * RulerArt.S) < 1e-9 and RulerArt.FLAP_ROOT < RulerArt.GRIP_U
+		and wob_s0 == Vector2.ZERO and absf(wob_s1.x - 1.0) < 1e-5 and absf(RulerArt.flap_shape(0.5).x - 0.3395) < 1e-3 and absf(wob_m0 - wob_b * wob_b) < 5e-3 and absf(wob_m1) < 1e-3 and absf(wob_v1) < 0.2 and wob_slope
+		and wob_A >= 0.03 and wob_A <= 0.05 and wob_strain < 0.005, [wob_beam, snappedf(wob_hz, 0.01), wob_s1, snappedf(wob_m0, 0.001), snappedf(wob_m1, 1e-5), snappedf(wob_v1, 1e-4), wob_slope, snappedf(wob_strain, 1e-5)])
+	# its shaders bend it (its plastic's two passes, its print, your hand), each a point as RulerArt.bend does (the same sums)
+	var wob_g := RulerArt.build(); var wob_mats: Array = wob_g.get_meta("flap_mats"); var wob_bx := RulerArt.blade_xf()
+	var wob_face: ShaderMaterial = (wob_g.get_node("face") as MeshInstance3D).material_override; var wob_ink: ShaderMaterial = (wob_g.get_node("ink") as MeshInstance3D).material_override
+	var wob_hand: ShaderMaterial = (wob_g.get_node("hand") as MeshInstance3D).material_override; var wob_arm: ShaderMaterial = (wob_g.get_node("arm") as MeshInstance3D).material_override
+	var wob_wired: bool = wob_mats.size() == 4 and wob_mats[0] == wob_face and wob_mats[1] == wob_face.next_pass and wob_mats[2] == wob_ink and wob_mats[3] == wob_hand and wob_g.get_child_count() == 6
+	for wob_part: String in ["back", "edge"]: wob_wired = wob_wired and (wob_g.get_node(wob_part) as MeshInstance3D).material_override == wob_face
+	var wob_vx := "vec3 v = VERTEX; vec3 n = NORMAL; bend(v, n); VERTEX = v; NORMAL = n;"; var wob_code := true
+	for wob_m: ShaderMaterial in wob_mats: wob_code = wob_code and wob_m.shader.code.contains(RulerArt._bend_glsl()) and wob_m.shader.code.contains(wob_vx)
+	var wob_water: String = WaterArt.SHADER % ["stencil_mode write, compare_always, %d;" % MoonShadow.HAND, Gfx.ALBEDO_GLSL]
+	var wob_art: String = wob_ink.shader.code
+	var wob_same: bool = wob_ink.shader == wob_hand.shader and wob_art.replace(RulerArt._bend_glsl(), "").replace("\n\t" + wob_vx, "") == wob_water and wob_art.contains("opos = VERTEX; onrm = NORMAL;\n\t" + wob_vx)
+	var wob_plain: bool = wob_arm.shader.code == wob_water and not wob_arm.shader.code.contains("bend(")
+	var wob_f0 := RulerArt.flap_frame(); var wob_f1 := RulerArt.flap_frame(wob_bx)
+	var wob_params := (wob_g.get_node("ink") as Node3D).transform.is_equal_approx(wob_bx) and (wob_g.get_node("hand") as Node3D).transform == Transform3D.IDENTITY
+	for wob_pn: String in ["noise_tex", "env_k"]: wob_params = wob_params and wob_ink.get_shader_parameter(wob_pn) == wob_arm.get_shader_parameter(wob_pn) and wob_hand.get_shader_parameter(wob_pn) == wob_arm.get_shader_parameter(wob_pn)
+	for wob_j in 3:
+		var wob_nm: String = ["fl_ax", "fl_dir", "fl_root"][wob_j]
+		wob_params = wob_params and wob_ink.get_shader_parameter(wob_nm) == wob_f0[wob_j] and wob_hand.get_shader_parameter(wob_nm) == wob_f1[wob_j]
+	RulerArt.set_flap(wob_g, 0.03); var wob_set := true
+	for wob_m: ShaderMaterial in wob_mats: wob_set = wob_set and is_equal_approx(float(wob_m.get_shader_parameter("flap")), 0.03)
+	wob_set = wob_set and wob_arm.get_shader_parameter("flap") == null
+	check("...its shaders bend it: its plastic's two passes (the filter and the frost over it), its print and your hand each move a point through the blade's thickness by the mode and turn its normal with the slope (set_flap sets all four); the print's and your hand's material is WaterArt's but for that (its noise still on the plastic where it was), your forearm's WaterArt's own, unbent",
+		wob_wired and wob_code and wob_same and wob_plain and wob_params and wob_set, [wob_wired, wob_code, wob_same, wob_plain, wob_params, wob_set])
+	var wob_still := true; var wob_through := true; var wob_tip := 0; var wob_tip_ok := true; var wob_norm := true; var wob_nn := 0
+	for wob_part: String in ["face", "back", "edge"]:
+		var wob_arr := RulerArt.plastic(wob_part).surface_get_arrays(0); var wob_vs: PackedVector3Array = wob_arr[Mesh.ARRAY_VERTEX]; var wob_ns: PackedVector3Array = wob_arr[Mesh.ARRAY_NORMAL]
+		for wob_i in wob_vs.size():
+			var wob_p := wob_vs[wob_i]; var wob_q: Array = RulerArt.bend(wob_p, wob_ns[wob_i], wob_A); var wob_d: Vector3 = (wob_q[0] as Vector3) - wob_p
+			wob_through = wob_through and wob_d.x == 0.0 and wob_d.y == 0.0 and wob_d.z >= 0.0
+			if wob_p.x >= RulerArt.FLAP_ROOT * RulerArt.S: wob_still = wob_still and wob_d == Vector3.ZERO and (wob_q[1] as Vector3).is_equal_approx(wob_ns[wob_i])
+			if absf(wob_p.x - RulerArt.L0 * RulerArt.S) < 1e-7: wob_tip += 1; wob_tip_ok = wob_tip_ok and absf(wob_d.z - wob_A) < 1e-6
+			if absf(wob_ns[wob_i].x) < 1e-6:   # (along the blade, its bent surface: the turned normal square to it; read on the ruler only, not past its 0 end)
+				var wob_lo := Vector3(maxf(wob_p.x - 5e-4, RulerArt.L0 * RulerArt.S), wob_p.y, wob_p.z)
+				var wob_ta: Vector3 = (RulerArt.bend(wob_p + Vector3(5e-4, 0, 0), wob_ns[wob_i], wob_A)[0] as Vector3) - (RulerArt.bend(wob_lo, wob_ns[wob_i], wob_A)[0] as Vector3)
+				wob_norm = wob_norm and absf((wob_q[1] as Vector3).dot(wob_ta.normalized())) < 1e-4; wob_nn += 1   # (a turned normal wrong by its slope: 0.2 out)
+	# your hand: bent in its own frame as the blade is in its: under your first finger not at all, your thumb's tip as the face beside it
+	var wob_frames := true; var wob_rng := RandomNumberGenerator.new(); wob_rng.seed = 1600
+	for wob_i in 20:
+		var wob_p := Vector3(wob_rng.randf_range(-0.01, 0.31), wob_rng.randf_range(-0.02, 0.02), wob_rng.randf_range(-0.02, 0.02)); var wob_n := Vector3(wob_rng.randf_range(-1, 1), wob_rng.randf_range(-1, 1), wob_rng.randf_range(-1, 1)).normalized()
+		var wob_a: Array = RulerArt.bend(wob_p, wob_n, wob_A); var wob_c: Array = RulerArt.bend(wob_bx * wob_p, wob_bx.basis * wob_n, wob_A, wob_bx)
+		wob_frames = wob_frames and (wob_bx * (wob_a[0] as Vector3)).is_equal_approx(wob_c[0]) and (wob_bx.basis * (wob_a[1] as Vector3)).is_equal_approx(wob_c[1])
+	var wob_hm: Mesh = (wob_g.get_node("hand") as MeshInstance3D).mesh; var wob_hv := PackedVector3Array()
+	for wob_si in wob_hm.get_surface_count(): wob_hv.append_array(wob_hm.surface_get_arrays(wob_si)[Mesh.ARRAY_VERTEX])
+	var wob_root_y := (RulerArt.GRIP_U - RulerArt.FLAP_ROOT) * RulerArt.S; var wob_hstill := true; var wob_top := Vector3(0.0, -INF, 0.0); var wob_hn := 0
+	for wob_p in wob_hv:
+		var wob_d: Vector3 = (RulerArt.bend(wob_p, Vector3.UP, wob_A, wob_bx)[0] as Vector3) - wob_p
+		if wob_p.y <= wob_root_y: wob_hstill = wob_hstill and wob_d == Vector3.ZERO
+		elif wob_d != Vector3.ZERO: wob_hn += 1
+		if wob_p.y > wob_top.y: wob_top = wob_p
+	var wob_thumb: Vector3 = (RulerArt.bend(wob_top, Vector3.UP, wob_A, wob_bx)[0] as Vector3) - wob_top
+	var wob_beside := Vector3(RulerArt.GRIP_U * RulerArt.S - wob_top.y, 0.0, RulerArt.HT * RulerArt.S); var wob_fd: Vector3 = wob_bx.basis * ((RulerArt.bend(wob_beside, Vector3.BACK, wob_A)[0] as Vector3) - wob_beside)
+	check("...and as RulerArt.bend has it: its 0 end out of true by all of it (%d corners), each corner moved only through its thickness, nothing in your fist (from u %.0f) moved or turned; each normal along the blade square to its bent face (%d); your hand bent in its frame as the blade in its, still under your first finger, your thumb's tip (%.1f mm out of true) riding the face beside it" % [wob_tip, RulerArt.FLAP_ROOT, wob_nn, wob_thumb.length() * 1000.0],
+		wob_still and wob_through and wob_tip >= 4 and wob_tip_ok and wob_norm and wob_nn > 100 and wob_frames and wob_hstill and wob_hn > 0 and wob_thumb.is_equal_approx(wob_fd) and wob_thumb.length() > 0.002 and wob_thumb.x < 0.0,
+		[wob_still, wob_through, wob_tip, wob_tip_ok, wob_norm, wob_nn, wob_frames, wob_hstill, wob_hn, wob_thumb, wob_fd])
+	wob_g.free()
+	# when: from the blow on, in time with the take of the swing's sound you hear (at its pitch), dying away; never before it lands, nor when it lands on nothing
+	var wob_none := true; var wob_peak := 0.0; var wob_late := 0.0
+	for wob_i in 1400:
+		var wob_t := wob_i * 0.0003
+		wob_none = wob_none and RulerArt.flap_at(wob_t, -1.0, 0, 1.0) == 0.0 and (wob_t > 0.11 or RulerArt.flap_at(wob_t, 0.11, 0, 1.0) == 0.0)
+		if wob_t > 0.11 and wob_t < 0.16: wob_peak = maxf(wob_peak, absf(RulerArt.flap_at(wob_t, 0.11, 0, 1.0)))
+		elif wob_t > 0.36: wob_late = maxf(wob_late, absf(RulerArt.flap_at(wob_t, 0.11, 0, 1.0)))
+	var wob_rate := {}; var wob_rate_ok := Snd.takes("toy_rswing").size() == RulerArt.SWING_TAKES.size()
+	for wob_k in RulerArt.SWING_TAKES.size():
+		for wob_pt: float in [0.96, 1.0, 1.04]:
+			var wob_z: Array = []; var wob_prev := 0.0
+			for wob_i in 3000:
+				var wob_t := 0.115 + wob_i * 0.0001; var wob_v := RulerArt.flap_at(wob_t, 0.11, wob_k, wob_pt)
+				if wob_i > 0 and (wob_v < 0.0) != (wob_prev < 0.0): wob_z.push_back(wob_t)
+				wob_prev = wob_v
+			var wob_per := (float(wob_z.back()) - float(wob_z[0])) / (wob_z.size() - 1) * 2.0; var wob_want := 1.0 / (float(RulerArt.SWING_TAKES[wob_k][0]) * wob_pt)
+			wob_rate["%d@%.2f" % [wob_k, wob_pt]] = snappedf(1.0 / wob_per, 0.01); wob_rate_ok = wob_rate_ok and absf(wob_per - wob_want) < wob_want * 0.01
+	var wob_fit := {}; var wob_fit_ok := true
+	for wob_k in RulerArt.SWING_TAKES.size():
+		var wob_nm := "toy_rswing" if wob_k == 0 else "toy_rswing__%d" % wob_k; var wob_w := _wav("res://sounds/%s.wav" % wob_nm); var wob_x: PackedFloat32Array = wob_w[0]; var wob_sr := float(wob_w[1])
+		var wob_best := 0; var wob_rb := -2.0
+		for wob_s in range(-8, 8):
+			var wob_r := _flap_fit(wob_x, wob_sr, wob_k, wob_s)
+			if wob_r > wob_rb: wob_rb = wob_r; wob_best = wob_s
+		var wob_r0 := _flap_fit(wob_x, wob_sr, wob_k, 0); var wob_rq := _flap_fit(wob_x, wob_sr, wob_k, 8)
+		wob_fit[wob_nm] = [snappedf(wob_r0, 0.001), snappedf(wob_rq, 0.001), wob_best]
+		wob_fit_ok = wob_fit_ok and wob_r0 > 0.25 and wob_rq < -0.2 and absi(wob_best) <= 2
+	check("...from the blow on (none before it, none for a jab that lands on nothing), up to %.1f cm in its first 50 ms and down to %.0f%% of that a quarter second on (as its sound ends); each take of the swing's sound wobbling at its own rate, faster or slower at the pitch it is played at (%s); and in time with it: the take's loudness wavers with how far out of true the ruler is (r %s, a quarter of a wobble later r %s), the best fit within a 16th of a wobble of the game's (%s)" % [wob_peak * 100.0, 100.0 * wob_late / maxf(wob_peak, 1e-9), wob_rate, wob_fit.values().map(func(wob_fv): return wob_fv[0]), wob_fit.values().map(func(wob_fv): return wob_fv[1]), wob_fit.values().map(func(wob_fv): return wob_fv[2])],
+		wob_none and wob_peak > wob_A * 0.7 and wob_peak <= wob_A and wob_late < wob_peak * 0.3 and wob_rate_ok and wob_fit_ok, [wob_none, wob_peak, wob_late, wob_rate, wob_fit])
+	# in the game: a jab on a soldier lands as its blow does (0.11 s on) and wobbles from then on in time with the swing's take
+	# you hear; a jab at nothing does not wobble, and starts unbent after one that did
+	g.reset(Toys.ORDER.duplicate()); var wj_reset: bool = g.melee_landed == -1.0 and g.melee_take == 0 and g.melee_pitch == 1.0
+	pl.reset(0.0, 56.0, 0.0); pl.update(0.0, cam, 0.0); var wj_eye := cam.global_position; var wj_at: Vector3 = sj_s.pos; var wj_hp: Array = [sj_s.hp, sj_s.max_hp]
+	sj_s.hp = 2000.0; sj_s.max_hp = 2000.0; sj_s.pos = Vector3(wj_eye.x, 0.0, wj_eye.z - 1.2); sj_s.g.position = sj_s.pos
+	pl.pitch = atan2(sj_s.pos.y + 1.0 - wj_eye.y, 1.2); pl.update(0.0, cam, 0.0)
+	var wj_jab := func() -> Array:   # (a whole jab in the game's frames: [when its blow landed, its swing's take, its pitch, its take and pitch heard, the wobble before it landed])
+		g.melee_cd = 0.0; g.melee_start(); var wj_take: int = g.melee_take; var wj_pitch: float = g.melee_pitch; var wj_heard := false
+		for wj_v: AudioStreamPlayer in Snd._players: wj_heard = wj_heard or (wj_v.stream == Snd.takes("toy_rswing")[wj_take] and is_equal_approx(wj_v.pitch_scale, wj_pitch))
+		var wj_first: float = g.melee_landed; var wj_before := 0.0; var wj_landed := -1.0
+		while g.melee_on:
+			g._melee_update(1.0 / 60.0)
+			if g.melee_landed < 0.0: wj_before = maxf(wj_before, absf(RulerArt.flap_at(g.melee_t, g.melee_landed, g.melee_take, g.melee_pitch)))
+			elif wj_landed < 0.0: wj_landed = g.melee_landed
+		return [wj_landed, wj_take, wj_pitch, wj_heard, wj_before, wj_first]
+	var wj_hit: Array = wj_jab.call()
+	pl.pitch = 1.3; pl.update(0.0, cam, 0.0); var wj_miss: Array = wj_jab.call()   # (up at the air over you)
+	sj_s.hp = wj_hp[0]; sj_s.max_hp = wj_hp[1]; sj_s.pos = wj_at; sj_s.g.position = wj_at; sj_s.vel = Vector3.ZERO; pl.reset(0.0, 56.0, 0.0); pl.update(0.0, cam, 0.0); g.melee_cd = 0.0
+	check("...in the game: a jab on a plastic soldier lands as its blow does (%.3f s on) and wobbles from then on in time with the take of the swing's sound drawn for it (take %d at %.3f, the voice it is heard in), not before; a jab at nothing does not wobble at all, starting unbent after the one that did; a new stage's guns start unbent" % [float(wj_hit[0]), int(wj_hit[1]), float(wj_hit[2])],
+		wj_reset and float(wj_hit[0]) >= 0.11 and float(wj_hit[0]) < 0.11 + 1.0 / 60.0 + 1e-6 and int(wj_hit[1]) >= 0 and int(wj_hit[1]) < 4 and float(wj_hit[2]) >= 0.96 and float(wj_hit[2]) <= 1.04 and wj_hit[3] and float(wj_hit[4]) == 0.0
+		and float(wj_miss[0]) < 0.0 and float(wj_miss[5]) < 0.0 and wj_miss[3] and float(wj_miss[4]) == 0.0, [wj_reset, wj_hit, wj_miss])
 	# ---- 응애's laser pointer rifle (1.53.0's stage 5 toy, a gun of its own since 1.54.0: out of 응애's chest at 4-3; its shooting in stage 1 below): the owner's photograph's rifle (an AR-style rifle with a green laser pointer built onto it), its shot as the owner's film (a green bolt out of a green and white burst, sparks, a case thrown out; where it strikes it burns), a burst's cases, its reload (the empty magazine dropped, the next pushed home, the bolt catch), its smoke ----
 	var lr_m := LaserArt.build(); var lr_miss := []
 	for lr_nm in ["body", "glass", "trigger", "bolt", "mag", "spent", "case", "cases", "rhand", "rindex", "lhand/guard", "lhand/hold", "sparks", "star0", "star1", "core", "halo", "haze", "tongue", "disc", "aperture"]:
@@ -6968,6 +7089,26 @@ func _flutter(x: PackedFloat32Array, sr: float) -> Vector2:
 		if f >= 25 and f <= 31: hi = maxf(hi, g)
 		if f >= 13 and f <= 15: lo = maxf(lo, g)
 	return Vector2(hi / maxf(ref, 1e-9), lo / maxf(ref, 1e-9))
+## how the ruler's wobble keeps time with a take of its swing's sound (1.60.0): the take's loudness in 2 ms steps from the blow
+## (0.11 s) to as it fades (0.3 s) against its smooth course (as _flutter), correlated with how far out of true the ruler is
+## (RulerArt.flap_at at the take's own rate: the air stirred hardest as it bends furthest either way), the wobble s 32nds of
+## itself later: r (1 together, -1 at odds)
+func _flap_fit(x: PackedFloat32Array, sr: float, take: int, s: int) -> float:
+	var m := int(0.002 * sr); var e := PackedFloat32Array(); var ts := PackedFloat32Array(); var i := int(0.11 * sr)
+	while i < int(0.3 * sr):
+		var acc := 0.0
+		for j in range(i, mini(i + m, x.size())): acc += x[j] * x[j]
+		e.push_back(sqrt(acc / m)); ts.push_back((i + m * 0.5) / sr); i += m
+	var rel := PackedFloat32Array(); rel.resize(e.size()); var fl := PackedFloat32Array(); fl.resize(e.size()); var fm := 0.0
+	var sh := s / (32.0 * float(RulerArt.SWING_TAKES[take][0]))
+	for k in e.size():
+		var k0 := maxi(0, k - 7); var k1 := mini(e.size(), k + 8); var mean := 0.0
+		for q in range(k0, k1): mean += e[q]
+		rel[k] = e[k] / maxf(mean / (k1 - k0), 1e-9) - 1.0
+		fl[k] = absf(RulerArt.flap_at(ts[k] + sh, 0.11 + sh, take, 1.0)); fm += fl[k] / e.size()
+	var a := 0.0; var b := 0.0; var c := 0.0
+	for k in e.size(): a += rel[k] * (fl[k] - fm); b += rel[k] * rel[k]; c += (fl[k] - fm) * (fl[k] - fm)
+	return a / sqrt(maxf(b * c, 1e-30))
 func _realm_pick_sound() -> void:
 	var path := "res://sounds/rm_pick.wav"; var p := _pitch_of(path)
 	var w := _wav(path); var x: PackedFloat32Array = w[0]; var sr := float(w[1])

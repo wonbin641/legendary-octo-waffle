@@ -55,6 +55,7 @@ func _ready() -> void:
 	await _toy_glare_check()
 	await _gatling_check()
 	await _water_check()
+	await _ruler_check()
 	check("whatever names no font of its own (a drop-down's list, a tooltip) is drawn in the game's body font, which has the Korean (on the web, with no system fonts behind Godot's own, it came out as boxes)",
 		ThemeDB.fallback_font == main.f_body and main.f_body.has_char("총".unicode_at(0)) and main.f_body.has_char("탄".unicode_at(0)))
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
@@ -283,6 +284,39 @@ func _water_check() -> void:
 		d_rot.distance_to(WaterArt.HOLD_ROT) < 0.03 and d_pos.distance_to(WaterArt.HOLD_POS) < 0.01 and view.has_point(neck) and view.has_point(mouth) and view.has_point(foot) and mouth.distance_to(neck) < 40.0 and foot.x < mouth.x and foot.y < mouth.y
 		and parts == [true, true, true, false, true] and bare and int(g.st().mag) == int(W.mag) and g.reload_t == 0.0 and back.length() < 0.03 and back_p.length() < 0.01 and not (m.get_node("bottle") as Node3D).visible,
 		[d_rot.snapped(Vector3.ONE * 0.001), d_pos.snapped(Vector3.ONE * 0.001), neck.round(), mouth.round(), foot.round(), parts, bare, g.st().mag, g.reload_t, back.snapped(Vector3.ONE * 0.001), back_p.snapped(Vector3.ONE * 0.001)])
+
+## stage 5's jab (1.60.0): once its blow lands the ruler wobbles as its sound flutters, bent by its shaders. At one point of the
+## swing (u 0.3) it is drawn straight (its blow not landed yet) and bent (as main poses it 15 ms after the blow: RulerArt.flap_at):
+## the outer part of its blade is drawn elsewhere, your fist below your first finger and your forearm as they were
+func _ruler_check() -> void:
+	Engine.time_scale = 0.0; var g = main.guns; var cam: Camera3D = main.cam; var R: Node3D = main.ruler
+	main.command("at 0 56 0 0"); main.player.pitch = 0.0; g.switch_to("pistol"); main.command("sim 0.8")
+	main.player.vel = Vector3.ZERO; main.player.speed_xz = 0.0; main.player.shake = 0.0; main.command("hudoff gun"); await _frames(3)   # (the HUD off, the ruler in your hand still drawn)
+	var size := Vector2(get_viewport().get_texture().get_size()); var sc := size / cam.get_viewport().get_visible_rect().size; var t := 0.125
+	var flap := func() -> float: return float((R.get_meta("flap_mats")[0] as ShaderMaterial).get_shader_parameter("flap"))
+	var jab := func(landed: float) -> void:   # (held at t into the jab, its blow landed at `landed` or not)
+		g.melee_on = true; g.melee_t = t; g.melee_cd = 0.62 - t; g._melee_hit = true; g.melee_landed = landed; g.melee_take = 0; g.melee_pitch = 1.0; main._pose_gun(0.0)
+	jab.call(-1.0); await _frames(3); var a := get_viewport().get_texture().get_image(); var wa: float = flap.call()
+	jab.call(0.11); await _frames(3); var b := get_viewport().get_texture().get_image(); var wb: float = flap.call()
+	var px := func(v: Vector3) -> Vector2: return cam.unproject_position(R.global_transform * v) * sc
+	var tip0: Vector2 = px.call(RulerArt.at(RulerArt.L0, 0.0)); var tip1: Vector2 = px.call(RulerArt.bend(RulerArt.at(RulerArt.L0, 0.0), Vector3.UP, wb, RulerArt.blade_xf())[0])
+	var fist: Vector2 = px.call(RulerArt.at(275.0, 0.0)); var arm: Node3D = R.get_node("arm"); var fore := cam.unproject_position(arm.global_transform * Vector3(0.0, 0.0, -0.12)) * sc
+	jab.call(-1.0); await _frames(3); var a2 := get_viewport().get_texture().get_image()   # (and straight again: nothing else in the picture changes meanwhile)
+	var near := func(c: Vector2, r: float) -> Vector2i:   # (pixels round c that differ: straight against bent, straight against straight)
+		var n := Vector2i.ZERO
+		for y in range(maxi(0, int(c.y - r)), mini(a.get_height(), int(c.y + r) + 1)):
+			for x in range(maxi(0, int(c.x - r)), mini(a.get_width(), int(c.x + r) + 1)):
+				if Vector2(x, y).distance_to(c) > r: continue
+				var p := a.get_pixel(x, y); var q := b.get_pixel(x, y); var p2 := a2.get_pixel(x, y)
+				if absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b) > 0.06: n.x += 1
+				if absf(p.r - p2.r) + absf(p.g - p2.g) + absf(p.b - p2.b) > 0.06: n.y += 1
+		return n
+	var H := size.y; var at_tip: Vector2i = near.call((tip0 + tip1) * 0.5, H * 0.06); var at_fist: Vector2i = near.call(fist, H * 0.03); var at_arm: Vector2i = near.call(fore, H * 0.03)
+	g.melee_on = false; g.melee_t = 0.0; g.melee_cd = 0.0; g.melee_landed = -1.0; main._pose_gun(0.0); main.hud.visible = true; main.view.visible = true; Engine.time_scale = 1.0
+	var view := Rect2(Vector2.ZERO, size)
+	check("stage 5's jab: once its blow lands the ruler wobbles, bent by its shaders (main sets it as RulerArt.flap_at says: %.1f cm at its 0 end 15 ms after the blow, none before it): its blade's outer part drawn elsewhere (%d pixels round its 0 end, which moved %.0f pixels), your fist below your first finger and your forearm as they were (%d and %d)" % [wb * 100.0, at_tip.x, tip0.distance_to(tip1), at_fist.x, at_arm.x],
+		wa == 0.0 and is_equal_approx(wb, RulerArt.flap_at(t, 0.11, 0, 1.0)) and absf(wb) > 0.02 and view.has_point(tip0) and view.has_point(fist) and view.has_point(fore) and tip0.distance_to(tip1) > 8.0
+		and at_tip.x > 150 and at_tip.x > 10 * (at_tip.y + 1) and at_fist.x <= at_fist.y + 2 and at_arm.x <= at_arm.y + 2, [snappedf(wa, 1e-4), snappedf(wb, 1e-4), tip0.round(), tip1.round(), fist.round(), fore.round(), at_tip, at_fist, at_arm])
 
 ## the rifle aimed (the world zoomed to 42 degrees): two points of it fall on the screen just where a camera at the hip's angle
 ## of view, with no zoom, would put them

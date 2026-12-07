@@ -61,6 +61,9 @@ var melee_t := 0.0
 var melee_cd := 0.0
 var _melee_hit := false
 var _melee_target = null
+var melee_landed := -1.0   # when this jab's blow landed (melee_t; < 0: it has not), and the swing's sound (its take, its pitch):
+var melee_take := 0        # stage 5's ruler wobbles from then on in time with it (RulerArt.flap_at, 1.60.0)
+var melee_pitch := 1.0
 
 func _init() -> void:
 	for id in Weapons.all_ids(): wstate[id] = {"mag": Custom.weapon(id).mag, "reserve": Custom.weapon(id).reserve, "heat": 0.0, "hot": false, "hot_t": 0.0, "cool_t": 0.0, "smoke_t": 0.0}
@@ -77,7 +80,7 @@ func reset(layout: Array) -> void:
 		wstate[id].heat = 0.0; wstate[id].hot = false; wstate[id].smoke_t = 0.0; wstate[id].cool_t = 0.0
 	since_shot = 9.0; _reload_f = 0.0; shots = 0; hits = 0   # the result sheet's accuracy is this stage's alone, as the browser game's
 	cooldown = 0.0; reload_t = 0.0; switch_t = 0.0; pending = null; ads = 0.0; ads_held = false; bloom = 0.0; kick_z = 0.0; kick_rot = 0.0; flash_t = 0.0
-	trigger = false; trigger_edge = false; melee_on = false; melee_t = 0.0; melee_cd = 0.0; _melee_target = null; _pump_t = -1.0; _auto_reload_t = -1.0; shot_by = ""; fuse_t = 0.0; shot_ages.clear(); _charge_t = -1.0
+	trigger = false; trigger_edge = false; melee_on = false; melee_t = 0.0; melee_cd = 0.0; _melee_target = null; melee_landed = -1.0; melee_take = 0; melee_pitch = 1.0; _pump_t = -1.0; _auto_reload_t = -1.0; shot_by = ""; fuse_t = 0.0; shot_ages.clear(); _charge_t = -1.0
 	_cs_phase = ""; _cs = null; darts.clear(); tacks.clear(); bands.clear(); squirts.clear()
 	loadout = layout.duplicate(); slots = loadout.filter(func(x): return x != null); none = slots.is_empty(); lock_to = ""
 	cur = slots[0] if not none else "pistol"; _heat_cur = cur
@@ -117,7 +120,7 @@ func melee_start(target = null) -> void:
 	if melee_cd > 0.0 or none or busy > 0.0 or switch_t > 0.0 or player.out or fuse_t > 0.0: return   # (not with a fuse alight in your hands)
 	melee_on = true; melee_t = 0.0; melee_cd = 0.62; _melee_hit = false; _melee_target = target
 	reload_t = 0.0; trigger = false; ads_held = false
-	Snd.play("toy_rswing" if toy else "swing")
+	Snd.play("toy_rswing" if toy else "swing"); melee_landed = -1.0; melee_take = Snd.last_take; melee_pitch = Snd.last_pitch
 
 ## stage 2 on a touch screen (an option in the settings, on at first): a zombie you knock down to the ground gets the aim turned
 ## onto its body and one shot straight at it, so it does not get up again (as a second shot within 3 s would), then the aim
@@ -197,7 +200,7 @@ func _melee_strike() -> void:
 	if _melee_target != null:
 		var c = _melee_target; _melee_target = null
 		if c.dead: return
-		var at := Vector3(c.x, c.y + 0.6, c.z); world.damage_crate(c, 60, at); Snd.play("toy_ruler" if toy else "melee", 1.0, at); Snd.buzz(20); return
+		var at := Vector3(c.x, c.y + 0.6, c.z); world.damage_crate(c, 60, at); Snd.play("toy_ruler" if toy else "melee", 1.0, at); Snd.buzz(20); melee_landed = melee_t; return
 	var b := cam.global_basis; var f := -b.z; var o := cam.global_position; var best = null
 	for ab in [[0, 0], [0.16, 0], [-0.16, 0], [0, -0.15], [0, 0.12], [0.3, -0.12], [-0.3, -0.12], [0, -0.32]]:
 		var d: Vector3 = (f + b.x * ab[0] + b.y * ab[1]).normalized()
@@ -209,7 +212,7 @@ func _melee_strike() -> void:
 		elif best == null and s_box != null and s_box.kind == "wood" and s_box.ref != null and s_t < Weapons.MELEE_REACH: best = {"crate": s_box.ref, "t": s_t, "d": d}
 		elif best == null and s_box != null and s_box.ref is Dictionary and (s_box.ref as Dictionary).has("struck") and s_t < Weapons.MELEE_REACH: best = {"struck": s_box.ref.struck, "t": s_t, "d": d, "tin": s_box.kind == "metal"}   # (a mode's own: the rush's robots (tin), fortresses (blocks))
 	if best == null: return
-	var hit: Vector3 = o + best.d * best.t
+	var hit: Vector3 = o + best.d * best.t; melee_landed = melee_t   # (it lands: on a toy, a crate, a mode's own)
 	if best.has("crate"): world.damage_crate(best.crate, 60, hit); Snd.play("toy_ruler" if toy else "melee", 1.0, hit); Snd.buzz(20); return
 	if best.has("struck"):
 		if (best.struck as Callable).call(Weapons.MELEE_DMG, hit, "you", false): _say(hitmark, [false, false]); player.shake = maxf(player.shake, 0.12)

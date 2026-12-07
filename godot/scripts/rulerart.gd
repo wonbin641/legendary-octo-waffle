@@ -99,6 +99,66 @@ vec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), st
 static func _marks_glsl() -> String:
 	return MARKS_GLSL % [L0, L1, HW, CREASE, HOLE.x, HOLE.y, HOLE_CH, MM, HALF, CM, TICK, FOOT_GAP, FOOT_HALF, FOOT_CM]
 
+# ---------------- its wobble (1.60.0) ----------------
+## as the blow lands the blade beyond your fist springs on a while in its first way of bending, through its thickness, 14
+## times a second: the wobble its swing's sound flutters with (tools/make_sounds.py's ruler_swing, 28 times a second, the air
+## stirred hardest as it bends furthest either way). Held at one end it bends as a beam does in its first mode: not at all
+## in your fist, most at its 0 end. Its shaders bend it: each point moved through its thickness by how far along it is, its
+## normal turned with the slope there; its print rides its face, and your thumb along its face rides it too
+const FLAP_ROOT := 235.0               # where it bends from (u: under your first finger; the sound's 24 cm free, its 14 Hz)
+const FLAP_LEN := 0.242                # ...to its 0 end (metres)
+const FLAP_A := 0.04                   # how far its 0 end goes either way at most (metres; 0.4% stretch where it bends most)
+const FLAP_RISE := 0.008               # how soon the blow has it going, and how soon it dies away as your fist and the
+const FLAP_T := 0.15                   # plastic take it (seconds)
+const FLAP_B := 1.8751041              # a beam held at one end, its first mode: its βL and its σ
+const FLAP_SG := 0.7340955
+## the swing's takes (toy_rswing, its __1, __2, __3: Snd.play draws one, at a pitch of its own): how fast each flutters
+## (Hz) and its phase there, as tools/make_sounds.py made them. The wobble keeps time with the take you hear
+const SWING_TAKES := [[14.0, 0.0], [13.2, 0.7], [14.8, 1.9], [14.0, 2.6]]
+const BEND_GLSL := """
+uniform float flap = 0.0;
+uniform vec3 fl_ax = vec3(%.7f, %.7f, %.7f);
+uniform vec3 fl_dir = vec3(%.7f, %.7f, %.7f);
+uniform float fl_root = %.7f;
+const float FL_LEN = %.7f; const float FL_B = %.7f; const float FL_SG = %.7f;
+void bend(inout vec3 v, inout vec3 n) {
+	float x = clamp((dot(v, fl_ax) - fl_root) / FL_LEN, 0.0, 1.0) * FL_B;
+	float c = cosh(x) - cos(x); float s = sinh(x) - sin(x);
+	float g = flap * 0.5 * FL_B * (sinh(x) + sin(x) - FL_SG * c) / FL_LEN;
+	v += fl_dir * (flap * 0.5 * (c - FL_SG * s));
+	n = normalize(n - fl_ax * (g * dot(n, fl_dir)));
+}
+"""
+## the bend's frame for a mesh in the frame xf takes the blade's into (the blade's own: none; your hand's: blade_xf): its
+## way along the blade to its 0 end, its way through it to its printed face, where it starts along the first
+static func flap_frame(xf := Transform3D.IDENTITY) -> Array:
+	var ax := xf.basis * Vector3(-1.0, 0.0, 0.0); var dir := xf.basis * Vector3(0.0, 0.0, 1.0)
+	return [ax, dir, ax.dot(xf * Vector3(FLAP_ROOT * S, 0.0, 0.0))]
+static func _bend_glsl() -> String:
+	var f := flap_frame(); var ax: Vector3 = f[0]; var dir: Vector3 = f[1]
+	return BEND_GLSL % [ax.x, ax.y, ax.z, dir.x, dir.y, dir.z, float(f[2]), FLAP_LEN, FLAP_B, FLAP_SG]
+## the first mode at x (0 where it leaves your fist, 1 at its 0 end): how far out of true (its 0 end's share), and its slope
+## (per its free length)
+static func flap_shape(x: float) -> Vector2:
+	var b := clampf(x, 0.0, 1.0) * FLAP_B; var c := cosh(b) - cos(b); var s := sinh(b) - sin(b)
+	return Vector2(0.5 * (c - FLAP_SG * s), 0.5 * FLAP_B * (sinh(b) + sin(b) - FLAP_SG * c))
+## a point of a mesh and its normal as the shaders bend them, its 0 end w out of true (xf: as flap_frame's): the same sums,
+## for the tests
+static func bend(p: Vector3, n: Vector3, w: float, xf := Transform3D.IDENTITY) -> Array:
+	var f := flap_frame(xf); var ax: Vector3 = f[0]; var dir: Vector3 = f[1]
+	var sh := flap_shape((p.dot(ax) - float(f[2])) / FLAP_LEN)
+	return [p + dir * (w * sh.x), (n - ax * (w * sh.y / FLAP_LEN * n.dot(dir))).normalized()]
+## how far its 0 end is out of true t into the jab (seconds), the blow having landed at `landed` (< 0: it has not), the
+## swing's sound its take `take` at `pitch`: in time with that take's flutter (at its pitch it goes faster, as the sound
+## does), bending furthest as the sound swells; from nothing as the blow lands, dying away
+static func flap_at(t: float, landed: float, take: int, pitch: float) -> float:
+	if landed < 0.0 or t < landed: return 0.0
+	var a := t - landed; var tk: Array = SWING_TAKES[clampi(take, 0, SWING_TAKES.size() - 1)]
+	return FLAP_A * (1.0 - exp(-a / FLAP_RISE)) * exp(-a / FLAP_T) * sin(TAU * float(tk[0]) * pitch * t + float(tk[1]))
+## the wobble set on a ruler in your fist (build's): its plastic, its print, your hand
+static func set_flap(g: Node3D, w: float) -> void:
+	for m: ShaderMaterial in g.get_meta("flap_mats"): m.set_shader_parameter("flap", w)
+
 # ---------------- its plastic ----------------
 ## first what is behind it, seen through it, takes its colour (a pass that multiplies it): the more of it the eye looks
 ## through (at a slant, along an edge) the deeper; its marks dark
@@ -107,6 +167,8 @@ shader_type spatial;
 render_mode blend_mul, depth_draw_never, cull_disabled, unshaded, fog_disabled, shadows_disabled;
 %s
 %s
+%s
+void vertex() { vec3 v = VERTEX; vec3 n = NORMAL; bend(v, n); VERTEX = v; NORMAL = n; }
 void fragment() {
 	vec3 tint = lin(COLOR.rgb); float k = COLOR.a; int kind = int(UV2.x + 0.5);
 	vec3 n = FRONT_FACING ? NORMAL : -NORMAL; float nv = max(abs(dot(n, VIEW)), 0.2);
@@ -131,6 +193,8 @@ uniform vec3 edge_c;
 uniform float frost;
 %s
 %s
+%s
+void vertex() { vec3 v = VERTEX; vec3 n = NORMAL; bend(v, n); VERTEX = v; NORMAL = n; }
 const vec3 S_TOP = vec3(0.74, 0.71, 0.66); const vec3 S_MID = vec3(0.27, 0.25, 0.23); const vec3 S_BOT = vec3(0.05, 0.045, 0.04);
 vec3 sky(vec3 d) { return d.y >= 0.0 ? mix(S_MID, S_TOP, pow(d.y, 0.7)) : mix(S_MID, S_BOT, pow(-d.y, 0.5)); }
 vec3 room(vec3 r) {
@@ -214,14 +278,26 @@ static func specks() -> Array:
 ## its material: the filter, then (its next pass) its own light over it
 static func clear_mat() -> ShaderMaterial:
 	if _clear_sh == null:
-		_clear_sh = Shader.new(); _clear_sh.code = CLEAR % [SCRATCHES, SPECKS, Gfx.ALBEDO_GLSL, _marks_glsl(), SCRATCHES, SPECKS]
-		_filter_sh = Shader.new(); _filter_sh.code = FILTER % [Gfx.ALBEDO_GLSL, _marks_glsl()]
+		_clear_sh = Shader.new(); _clear_sh.code = CLEAR % [SCRATCHES, SPECKS, Gfx.ALBEDO_GLSL, _marks_glsl(), _bend_glsl(), SCRATCHES, SPECKS]
+		_filter_sh = Shader.new(); _filter_sh.code = FILTER % [Gfx.ALBEDO_GLSL, _marks_glsl(), _bend_glsl()]
 	var m := ShaderMaterial.new(); m.shader = _clear_sh; m.set_shader_parameter("noise_tex", RaceArt.noise_tex())
 	m.set_shader_parameter("scratch", PackedVector4Array(scratches())); m.set_shader_parameter("speck", PackedVector4Array(specks()))
 	m.set_shader_parameter("ink_c", _lin(C_INK)); m.set_shader_parameter("haze_c", _lin(C_HAZE)); m.set_shader_parameter("edge_c", _lin(C_EDGE)); m.set_shader_parameter("frost", FROST)
 	m.render_priority = Gfx.PRIO_HAND   # (World._after_ao gives the hand's first passes this; a next pass is not reached)
 	var f := ShaderMaterial.new(); f.shader = _filter_sh; f.next_pass = m
 	return f
+## the print's and your hand's material: WaterArt's (the glove, the skin, the print's gloss), the wobble in it, in the frame
+## xf takes the blade's into (as flap_frame's)
+const ART_VERTEX := "void vertex() {\n\topos = VERTEX; onrm = NORMAL;\n}"
+static var _art_sh: Shader = null
+static func art_mat(xf := Transform3D.IDENTITY) -> ShaderMaterial:
+	if _art_sh == null:
+		var code: String = WaterArt.SHADER % ["stencil_mode write, compare_always, %d;" % MoonShadow.HAND, Gfx.ALBEDO_GLSL]
+		_art_sh = Shader.new(); _art_sh.code = code.replace(ART_VERTEX, _bend_glsl() + "void vertex() {\n\topos = VERTEX; onrm = NORMAL;\n\tvec3 v = VERTEX; vec3 n = NORMAL; bend(v, n); VERTEX = v; NORMAL = n;\n}")
+	var w := WaterArt.mat(); var m := ShaderMaterial.new(); m.shader = _art_sh
+	for p: String in ["noise_tex", "env_k"]: m.set_shader_parameter(p, w.get_shader_parameter(p))
+	var f := flap_frame(xf); m.set_shader_parameter("fl_ax", f[0]); m.set_shader_parameter("fl_dir", f[1]); m.set_shader_parameter("fl_root", f[2])
+	return m
 static func _lin(c: Color) -> Vector3: var l := c.srgb_to_linear(); return Vector3(l.r, l.g, l.b)
 
 # ---------------- its shape ----------------
@@ -430,15 +506,18 @@ static func forearm(k: ArtKit) -> void:
 		[r * 1.3, r * 1.38, r * 1.45], 18, true)
 
 ## the ruler in your fist: its plastic in three (its back, its edges, its printed face: each sorted on its own, so the
-## face nearer you is drawn over the other), its print, your hand, your forearm
+## face nearer you is drawn over the other), its print, your hand, your forearm. Its plastic, its print and your hand
+## bend as it wobbles (set_flap); your forearm does not
 static func build() -> Node3D:
 	var g := Node3D.new(); var art := WaterArt.mat(); var clear := clear_mat(); g.set_meta("mat", art); var bx := blade_xf()
+	var ink_m := art_mat(); var hand_m := art_mat(bx)
 	for part: String in ["back", "edge", "face"]:
 		var mi := MeshInstance3D.new(); mi.name = part; mi.mesh = plastic(part); mi.material_override = clear; mi.transform = bx
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.add_child(mi)
-	BottleArt._mi(g, "rl_ink", ink, art, "ink").transform = bx
-	BottleArt._mi(g, "rl_hand", hand, art, "hand")
+	BottleArt._mi(g, "rl_ink", ink, ink_m, "ink").transform = bx
+	BottleArt._mi(g, "rl_hand", hand, hand_m, "hand")
 	BottleArt._mi(g, "rl_arm", forearm, art, "arm")
+	g.set_meta("flap_mats", [clear, clear.next_pass, ink_m, hand_m])
 	pose(g, 0.26)
 	return g
 
