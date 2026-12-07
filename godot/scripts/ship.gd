@@ -6,8 +6,8 @@ extends RefCounted
 ## behind most of them a spider mine buried where the barricade hides it; cleared, that door slides open and the queen bee comes out
 ## to it (Cut). Behind the door the control room (운전실), two storeys high: a window onto space across its far end, consoles facing
 ## it, a gallery at 7 m round that end and along its sides, a stair up each side from by the door. 4-2 starts at that door: the queen
-## bee and her escort, the door locking behind you; she down, the door in the control room's left wall, by the one you came in at,
-## slides open onto a short passage north to the main hall's door (Cut). 4-3 starts in that passage, the control room open behind
+## bee and her escort, the door locking behind you; she down, the door in the control room's left wall, under its left stair (1.57.0,
+## the owner's: until then by the door you came in at), slides open onto a short passage north to the main hall's door (Cut). 4-3 starts in that passage, the control room open behind
 ## you: the main hall (메인홀), an upside-down stepped pyramid sunk in its floor and open from the start, a pyramid roof over it, the
 ## boss drone. Only the part's robots are on board, and only its own door lets you in.
 ## The control room is the browser game's bridge (src/04f_ship.js), its stairs and gallery as the owner turned them in 1.31.0, the
@@ -17,16 +17,17 @@ extends RefCounted
 
 const ROOMS := [   # x0, z0, x1, z1, ceiling height, kind
 	[58.0, -85.5, 89.0, -44.5, 16.0, "bridge"], [-37.0, -70.0, 58.0, -60.0, 6.0, "corr"], [20.0, -193.5, 113.0, -99.5, 20.0, "hall"],   # (the hall's: the top of its walls, where its roof starts)
-	[-46.5, -70.0, -37.0, 25.0, 6.0, "corr"], [58.5, -99.5, 63.5, -85.5, 6.0, "pass"], [-44.0, 25.0, -39.5, 29.5, 4.5, "lock"]]
+	[-46.5, -70.0, -37.0, 25.0, 6.0, "corr"], [69.5, -99.5, 73.5, -85.5, 6.0, "pass"], [-44.0, 25.0, -39.5, 29.5, 4.5, "lock"]]
 ## the corridor's two legs among ROOMS: the west (north from the airlock, 9.5 m wide, 95 m long) and the east (10 m wide, 95 m long
-## from the turn to the control room's door); the passage from the control room's left door north to the hall's (5 m wide, 14 m long)
+## from the turn to the control room's door); the passage from the control room's left door north to the hall's (4 m wide, 14 m
+## long; 1.57.0: from under the left stair, until then 5 m wide by the door you came in at, x 58.5 to 63.5)
 const LEG_W := 3
 const LEG_E := 1
 const PASS := 4
 const START := {"x": -41.75, "z": 22.6, "yaw": 0.0}
 ## where each part starts: 4-1 in the airlock; 4-2 in the corridor a few steps from the control room's door, 4-3 in the passage a few
 ## steps from the hall's, facing it
-const STARTS := {"corr": START, "bridge": {"x": 50.0, "z": -65.0, "yaw": -PI / 2}, "hall": {"x": 61.0, "z": -91.5, "yaw": 0.0}}
+const STARTS := {"corr": START, "bridge": {"x": 50.0, "z": -65.0, "yaw": -PI / 2}, "hall": {"x": 71.5, "z": -91.5, "yaw": 0.0}}
 const DOOR_Z := 25.0
 ## the main hall (the browser game's 5.16, again since 1.28.0: the owner's wish), 93 x 94 m, its door in the middle of its south wall
 ## (a little west of it): sunk in the middle of its floor and open from the start, an upside-down stepped pyramid, four flights of
@@ -50,13 +51,18 @@ const CORE_FOOT := [2.1, 0.9]   # the housing at the device's foot, on its dais:
 ## stairHi: you climb the way you came in (the owner's, 1.31.0; the browser game's gallery ran round the door's end, over it, its
 ## stairs rising back towards it)
 const BRIDGE := {"gy": 7.0, "x0": 58.0, "x1": 89.0, "z0": -85.5, "z1": -44.5, "stairLo": 64.0, "stairHi": 73.6, "winX": 84.0, "steps": 16}
+## the way under the left (north) stair to its left door (the owner's, 1.57.0): its top seven steps (the 10th to the 16th) stand on a
+## flat roof 3.8 m over the floor instead of on the floor, from x0 to the stair's top, its whole depth; the door at its back (4 m
+## wide, on the floor plan's half-metre grid as the passage behind it) is 3.5 m high, the wall over it up to the passage's ceiling
+const UNDER := {"x0": 69.4, "x1": 73.6, "top": 3.8, "k": 10}
+const LEFT_SIGN_Y := 8.6   # (its middle: over the stair's top, clear of your head on it)
 ## the doors that open, sliding: the control room's at the corridor's end, the hall's at the passage's end, and the control room's
 ## left door onto that passage (it opens as 4-2 ends). ax: the axis its wall stands across ("x": a wall at x, the door's width along z;
 ## "z": a wall at z); x, z: its middle; inward: which way along that axis is in. Each stands 0.3 m out from its room, under the
 ## lintel over the opening
 const DOORS := [{"ax": "x", "x": 57.7, "z": -65.0, "z0": -70.0, "z1": -60.0, "h": 6.0, "name": "운전실", "inward": 1.0, "room": "bridge", "who": "gdrone", "title": "여왕벌드론", "tone": "bee", "part": "bridge"},
-	{"ax": "z", "x": 61.0, "z": -99.2, "x0": 58.5, "x1": 63.5, "h": 6.0, "name": "메인홀", "inward": -1.0, "room": "hall", "who": "mite", "title": "응애", "tone": "boss", "part": "hall"},
-	{"ax": "z", "x": 61.0, "z": -85.8, "x0": 58.5, "x1": 63.5, "h": 6.0, "name": "메인홀", "inward": -1.0, "room": "pass", "who": "", "title": "", "tone": "", "part": "", "left": true}]
+	{"ax": "z", "x": 71.5, "z": -99.2, "x0": 69.5, "x1": 73.5, "h": 6.0, "name": "메인홀", "inward": -1.0, "room": "hall", "who": "mite", "title": "응애", "tone": "boss", "part": "hall"},
+	{"ax": "z", "x": 71.5, "z": -85.8, "x0": 69.5, "x1": 73.5, "h": 3.5, "name": "메인홀", "inward": -1.0, "room": "pass", "who": "", "title": "", "tone": "", "part": "", "left": true}]
 const KEY := Vector3(71, 1.6, -65)   # the main hall's key, stuck upright in the commander's console in the control room
 const BEE_AT := Vector3(74.0, 9.5, -65.0)    # 4-2's queen bee, high over the commander's platform, facing the door
 const BOSS_AT := Vector3(66.5, -12.0, -136.0)  # 4-3's 응애 (1.39.0): its giant robot at the bottom of the pit, on the door's side of the gravity device, facing the door
@@ -366,7 +372,7 @@ static func space_tex(planet_x: float) -> ImageTexture:
 		_tx[key_] = Gfx.tex(img)
 	return _tx[key_]
 ## a sign after the drawing: a worn dark plate in a thick frame, the name in heavy old-style letters, a block arrow at the end it
-## points to (left, right, or up for straight on). Bridge orange, hall green
+## points to (left, right, up for straight on, or down: under it, 1.57.0). Bridge orange, hall green
 static func sign_tex(text: String, dir: String, col: Color) -> ImageTexture:
 	var key_ := "sign" + text + dir
 	if not _tx.has(key_):
@@ -377,6 +383,9 @@ static func sign_tex(text: String, dir: String, col: Color) -> ImageTexture:
 		if dir == "up":   # a tall arrow: head on top, shaft below
 			var cx := ax + aw / 2; var top := 46.0; var bot := h - 46.0; var hw := 118.0; var sw := 46.0; var neck := top + 120
 			Gfx.ftri(img, Vector2(cx, top), Vector2(cx + hw, neck), Vector2(cx - hw, neck), col); Gfx.frect(img, cx - sw, neck, 2 * sw, bot - neck, col)
+		elif dir == "down":   # the same turned over: shaft on top, head below
+			var cx := ax + aw / 2; var top := 46.0; var bot := h - 46.0; var hw := 118.0; var sw := 46.0; var neck := bot - 120
+			Gfx.ftri(img, Vector2(cx, bot), Vector2(cx - hw, neck), Vector2(cx + hw, neck), col); Gfx.frect(img, cx - sw, top, 2 * sw, neck - top, col)
 		else:   # a long arrow: shaft, then a broad head; mirrored for the left
 			var sg := -1.0 if left else 1.0; var x0 := ax + aw if left else ax; var tip := x0 + sg * aw; var neck := x0 + sg * aw * 0.5; var hh := 112.0; var sh := 44.0
 			Gfx.frect(img, minf(x0, neck), cy - sh, absf(neck - x0), 2 * sh, col); Gfx.ftri(img, Vector2(neck, cy - hh), Vector2(tip, cy), Vector2(neck, cy + hh), col)
@@ -546,6 +555,8 @@ func build(w: World, G: Node3D, S: Dictionary, _R: World.Rng) -> void:
 						if cur != null: walls.push_back(_wall(pass_, d, a, cur, GX, GZ, CS, T))
 						cur = {"b0": b, "b1": b + 1, "y0": y0, "y1": h}
 					elif cur != null: walls.push_back(_wall(pass_, d, a, cur, GX, GZ, CS, T)); cur = null
+	var LD: Dictionary = DOORS[2]; var LP: Array = ROOMS[PASS]   # (over the left door, lower than the passage: the wall down to it)
+	walls.push_back([float(LD.x0), float(LD.h), BRIDGE.z0 - T, float(LD.x1), float(LP[4]), BRIDGE.z0])
 	for q in walls: Phys.add_collider(q[0], q[1], q[2], q[3], q[4], q[5], "metal")
 	var wm := MeshInstance3D.new(); wm.name = "Walls"; wm.mesh = uv_boxes(walls, 3.0); wm.material_override = Gfx.std(Color.WHITE, 0.8, 0.2, panel_tex()); G.add_child(wm)
 	# 3. ceilings and floors: plates in the corridor, a grating in the passage and the airlock, carpet in the control room (the hall
@@ -555,7 +566,14 @@ func build(w: World, G: Node3D, S: Dictionary, _R: World.Rng) -> void:
 	var ceils := []
 	for Rm in ROOMS:
 		if Rm[5] == "hall": continue
-		Phys.add_collider(Rm[0], Rm[4], Rm[1], Rm[2], Rm[4] + 0.4, Rm[3], "metal"); ceils.push_back([Rm[0], Rm[4], Rm[1], Rm[2], Rm[4] + 0.4, Rm[3]])
+		Phys.add_collider(Rm[0], Rm[4], Rm[1], Rm[2], Rm[4] + 0.4, Rm[3], "metal")
+		# drawn short of an end where a taller room is beyond (1.57.0): the wall over that opening stands in this room, and the
+		# ceiling's end and its face were one plane, flickering (a dark band over the doors of the control room and the hall)
+		var cmx: float = (Rm[0] + Rm[2]) / 2.0; var cmz: float = (Rm[1] + Rm[3]) / 2.0; var cl_ := [Rm[0], Rm[1], Rm[2], Rm[3]]
+		for sd: Array in [[0, Vector2(Rm[0] - 0.25, cmz), T], [1, Vector2(cmx, Rm[1] - 0.25), T], [2, Vector2(Rm[2] + 0.25, cmz), -T], [3, Vector2(cmx, Rm[3] + 0.25), -T]]:
+			var bp: Vector2 = sd[1]
+			if H.call(roundi((bp.x - GX) / CS - 0.5), roundi((bp.y - GZ) / CS - 0.5)) > Rm[4]: cl_[int(sd[0])] = float(cl_[int(sd[0])]) + float(sd[2])
+		ceils.push_back([cl_[0], Rm[4], cl_[1], cl_[2], Rm[4] + 0.4, cl_[3]])
 		var fs: float = 1.5 if Rm[5] == "pass" or Rm[5] == "lock" else (3.0 if Rm[5] == "bridge" else 6.0); var fx0: float = Rm[0]; var fz1: float = Rm[3]
 		var fl := MeshInstance3D.new(); fl.name = "Floor_" + str(Rm[5]); fl.mesh = floor_quad(Rm[0], Rm[1], Rm[2], Rm[3], 0.002, func(px: float, pz: float) -> Vector2: return Vector2((px - fx0) / fs, (fz1 - pz) / fs))
 		fl.material_override = floor_mat[Rm[5]]; G.add_child(fl)
@@ -574,8 +592,8 @@ func build(w: World, G: Node3D, S: Dictionary, _R: World.Rng) -> void:
 	for D: Dictionary in DOORS: _door(G, D, solid, glow, sign_at)
 	# 6. the control room: 31 x 41 m and 16 m high. A two-storey wall of windows onto space at its far (east) end, rows of consoles
 	# facing it, the commander's platform behind them, and an open gallery at 7 m round the window end and along the north and south
-	# walls, a wide stair up each of those walls from by the door: you climb the way you came in (1.31.0). In the north wall, by the
-	# door you come in at, its left door onto the passage to the main hall
+	# walls, a wide stair up each of those walls from by the door: you climb the way you came in (1.31.0). In the north wall, under
+	# the north stair's top, its left door onto the passage to the main hall (1.57.0; until then by the door you come in at)
 	var BR := BRIDGE; var GY: float = BR.gy; var BZ: float = (BR.z0 + BR.z1) / 2.0
 	var win := MeshInstance3D.new(); win.name = "BridgeWindow"; var wq := QuadMesh.new(); wq.size = Vector2(27, 11); win.mesh = wq
 	var winm := Gfx.unlit(Color.WHITE); winm.albedo_texture = space_tex(0.62); win.material_override = winm; win.position = Vector3(BR.x1 - 0.03, 8, BZ); win.rotation.y = -PI / 2; G.add_child(win)
@@ -594,13 +612,18 @@ func build(w: World, G: Node3D, S: Dictionary, _R: World.Rng) -> void:
 		var rt := 0.0
 		while rt <= L: pipes.append_from(_bx([0.08, 1.1, 0.08]), 0, Transform3D(Basis.IDENTITY, Vector3(q[0] + rt if along else rcx, GY + 0.55, rcz if along else q[1] + rt))); rt += 2.5
 	# the stairs: sixteen steps of 0.44 m (people and robots both climb them) from by the door up to the east, solid down to the
-	# floor, a grating with a yellow edge
+	# floor, a grating with a yellow edge; but for the north one's top seven, over the way under it to the left door (1.57.0)
 	var step_run: float = (BR.stairHi - BR.stairLo) / BR.steps; var stairs := []
 	for q in [[BR.z0, BR.z0 + 5], [BR.z1 - 5, BR.z1]]:
 		for k in range(1, int(BR.steps) + 1):
 			var x0: float = BR.stairLo + (k - 1) * step_run; var h: float = (float(k) / BR.steps) * GY
-			Phys.add_collider(x0, 0, q[0], x0 + step_run, h, q[1], "metal"); stairs.push_back([step_run, h, q[1] - q[0], x0 + step_run / 2, h / 2, (q[0] + q[1]) / 2])
+			var y0: float = float(UNDER.top) if q[0] == BR.z0 and k >= int(UNDER.k) else 0.0
+			Phys.add_collider(x0, y0, q[0], x0 + step_run, h, q[1], "metal"); stairs.push_back([step_run, h - y0, q[1] - q[0], x0 + step_run / 2, (y0 + h) / 2, (q[0] + q[1]) / 2])
 			glow.push_back([step_run * 0.9, 0.02, 0.06, x0 + step_run / 2, h + 0.011, q[1] - 0.1 if q[0] == BR.z0 else q[0] + 0.1, "e8b040"])
+	# the way under the north stair to the left door (1.57.0): a yellow edge along the top of its mouth, a panel of light in its roof, a lamp
+	var ux: float = (float(UNDER.x0) + float(UNDER.x1)) / 2.0; var uy: float = UNDER.top
+	glow.push_back([float(UNDER.x1) - float(UNDER.x0), 0.08, 0.06, ux, uy - 0.05, BR.z0 + 5.0 + 0.02, "e8b040"]); glow.push_back([2.4, 0.04, 1.0, ux, uy - 0.03, BR.z0 + 2.5, "dfeeff"])
+	w.lamps.push_back({"x": ux, "y": uy - 0.5, "z": BR.z0 + 2.5})
 	if part == "bridge":   # (4-2: under each crate on the stairs, the lower of its two steps built up level with the upper)
 		var rise: float = GY / BR.steps
 		for sc: Array in stair_crates():
@@ -725,7 +748,7 @@ func _door_col(D: Dictionary) -> Phys.Box:
 
 ## a sliding door: two leaves that part into the wall, a yellow light along its top; and its sign, facing you as you come: hung from
 ## the ceiling a few metres before it (the name and 'straight on'), or for the control room's left door, high in the room, on the
-## wall over it
+## wall over the stair it is under, pointing down (1.57.0; until then just over the door, 'straight on')
 func _door(G: Node3D, D: Dictionary, solid: Array, glow: Array, sign_at: Callable) -> void:
 	var d := D.duplicate(); var hw := door_half(D); var dmat := door_mat(2.0 * hw, D.h); var m := door_mid(D); var inw := door_in(D); var across := str(D.get("ax", "x")) == "z"
 	for nm in ["a", "b"]:
@@ -733,7 +756,7 @@ func _door(G: Node3D, D: Dictionary, solid: Array, glow: Array, sign_at: Callabl
 		leaf.position = Vector3(m.x, 0.0, m.y); leaf.rotation.y = PI / 2 if across else 0.0; G.add_child(leaf); d[nm] = leaf   # (its face across the opening)
 	d.open = 0.0; d.mode = "shut"; d.col = _door_col(d); doors.push_back(d)
 	var face := atan2(-inw.x, -inw.y); var col := Color("f2a33a") if D.room == "bridge" else Color("5ed6b0"); var side := Vector2(inw.y, inw.x)
-	if D.get("left", false): var wp := m - inw * 0.33; sign_at.call(sign_tex(D.name, "up", col), wp.x, D.h + 1.6, wp.y, face, 4.4)
+	if D.get("left", false): var wp := m - inw * 0.33; sign_at.call(sign_tex(D.name, "down", col), wp.x, LEFT_SIGN_Y, wp.y, face, 4.4)
 	else:
 		var hp := m - inw * 4.5; sign_at.call(sign_tex(D.name, "up", col), hp.x, 4.5, hp.y, face, 4.4)
 		for s: float in [-1.7, 1.7]: solid.push_back([0.04, 0.95, 0.04, hp.x + side.x * s, 5.52, hp.y + side.y * s, "2a2f3a"])
@@ -1068,7 +1091,7 @@ func _bury(e, cover: int) -> void:
 	if e != null: e.bs = "hidden"; e.k.baseY = 0.0; e.k.cover = cover
 
 ## spider mines, buried: n of them in that stretch of the hall, a few metres apart, only on flat floor (its walkway, its first two
-## landings), none by a door or a hatch, nor down where 응애's giant robot walks (MITE_YARD: the bottom of the pit and the steps round it)
+## landings), none by a hatch nor where one wakes as a door lets you in, nor down where 응애's giant robot walks (MITE_YARD: the bottom of the pit and the steps round it)
 func _mines(put: Callable, SR: World.Rng, n: int, x0: float, x1: float, z0: float, z1: float) -> void:
 	var i := 0; var tries := 0; var mines: Array[Vector2] = []
 	while i < n and tries < 900:
@@ -1084,8 +1107,9 @@ func _mines(put: Callable, SR: World.Rng, n: int, x0: float, x1: float, z0: floa
 		var bad := false
 		for hq in HATCHES:
 			if Vector2(hq[0] - x, hq[1] - z).length() < 2.2: bad = true
-		for D: Dictionary in DOORS:
-			if door_mid(D).distance_to(Vector2(x, z)) < 6.0: bad = true
+		for D: Dictionary in DOORS:   # (1.57.0: out of a mine's sight from where a door lets you in, 2.4 m inside it; until then 6 m,
+			# and with the hall's door moved under the stair one lay where it woke as you came in)
+			if door_mid(D).distance_to(Vector2(x, z)) < float(Robots.ROBOTS.mine.sight) + 3.0: bad = true
 		if bad: continue
 		var myaw := SR.rng(0, TAU)
 		var e3 = put.call("mine", {"x": x, "z": z, "y": y - 0.16}, {"yaw": myaw})
@@ -1164,7 +1188,8 @@ func break_gravity() -> void:
 		fx.explode(c, true); fx.explode(c + Vector3(0, 6, 0), true); fx.explode(c + Vector3(0, 14, 0), false)
 		fx.sparks(c + Vector3(0, 3, 0), 40, [1.0, 0.55, 0.3], 9.0); fx.chunks(c + Vector3(0, 2, 0), 18, 0.4, "metal")
 	Snd.play("boom", 1.0, c); Snd.play("mite_gravity"); Snd.play("alarm")
-	if player != null: player.jet_end(); player.zero_g = true; player.vel.y = maxf(player.vel.y, 1.1)   # (a jetpack is no use here; you lift off the floor)
+	# (you lift off the floor; a jetpack still lit flies on, now every way at will, Player.JET_ZG: until 1.57.0 it went out here)
+	if player != null: player.zero_g = true; player.vel.y = maxf(player.vel.y, 1.1)
 	if game != null: game.say_banner("중력 유지 장치 파괴", "메인홀이 무중력 상태가 되었습니다", 3.0)
 
 ## the fight over: the emergency gravity comes on, softly (grav back up to 1 over GRAV_BACK seconds)
@@ -1172,7 +1197,8 @@ const GRAV_BACK := 3.0
 func restore_gravity() -> void:
 	if not zero_g: return
 	zero_g = false; grav_t = 0.0
-	if player != null: player.zero_g = false; player.grav_k = 0.0; player.chute = true; player.vel *= 0.4   # (down softly, as under a parachute)
+	# (down softly, as under a parachute; the jetpack, lit for the hall without gravity, goes out with it: 1.57.0)
+	if player != null: player.jet_end("중력이 돌아와 제트백팩이 꺼졌습니다"); player.zero_g = false; player.grav_k = 0.0; player.chute = true; player.vel *= 0.4
 	Snd.play("mite_gravity_on")
 	if game != null: game.say_banner("비상 중력 장치 작동", "천천히 바닥으로 내려갑니다", 2.6)
 

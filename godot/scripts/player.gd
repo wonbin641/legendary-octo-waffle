@@ -82,6 +82,15 @@ const ZG := {"drag": 0.12, "top": 14.0, "kick": 5.0, "bounce": 0.3}
 const RECOIL_PUSH := {"pistol": 1.0, "shotgun": 4.2, "rifle": 0.55, "smg": 0.3, "sniper": 5.5, "gl": 3.2, "lmg": 0.42, "rocket": 7.5, "laser": 0.3}
 ## the line that says how you move, for the banners
 static func zg_hint() -> String: return "총을 쏘면 반대쪽으로 밀려납니다 · 벽이나 바닥에 닿았을 때 점프로 박차기"
+## (1.57.0, the owner's) the jetpack without gravity: it flies you every way at will, the way you look and back (W S, the stick),
+## to either side (A D), straight up (jump) and down (Ctrl or C, the down button), Shift (a phone: ▲ twice, held) faster, and
+## holds you where you are when you let go. The hall's air wants only puffs of it, so it burns no fuel there: it stays lit until
+## the gravity comes back, then goes out (you come down softly, as without it); it sounds as hard as it pushes (loud as it speeds
+## you up or stops you, soft once you go as you steer, softest held still: a phase of it is a minute and more). top: m/s; acc: how
+## fast it gets you to the speed wanted
+const JET_ZG := {"top": 7.5, "boost": 1.5, "acc": 2.6}
+static func jet_zg_hint(touch: bool) -> String:
+	return "보는 쪽으로 이동 · 점프 위로 · 내려가기 아래로" if touch else "WASD 보는 쪽으로 · Space 위로 · Ctrl(C) 아래로"
 ## a shot without gravity kicks you back the other way
 func push(dir: Vector3, gun: String) -> void:
 	if not zero_g or dir.length() < 0.01: return
@@ -124,10 +133,14 @@ func launch(v: Vector3) -> void:
 ## a press of jump at time now (seconds): the second within 0.35 s lights the jetpack, if you have one
 func jet_tap(now: float) -> void:
 	var dbl := now - jet_last_tap < 0.35; jet_last_tap = now
-	# not on an animal or thrown (as there), nor down or held in stage 5: it would burn its one go for nothing
-	if not dbl or jet_on or int(Store.save.items.jet) == 0 or stun_t > 0.0 or (rider != null and rider.m != null) or toss_on or out or held or realm or zero_g: return
-	jet_on = true; jet_t = 10.0; Store.save.items.jet = 0; Store.persist(); Snd.jet(0.8)
-	vel.y = maxf(vel.y, 3.0); grounded = false; jet_last_tap = -9.0
+	# not on an animal or thrown (as there), nor down or held in stage 5: it would burn its one go for nothing. (4-3's hall without
+	# gravity refused it too until 1.57.0; now it flies you there every way at will, JET_ZG)
+	if not dbl or jet_on or int(Store.save.items.jet) == 0 or stun_t > 0.0 or (rider != null and rider.m != null) or toss_on or out or held or realm: return
+	jet_on = true; jet_t = 10.0; Store.save.items.jet = 0; Store.persist(); Snd.jet(0.8); jet_last_tap = -9.0
+	if zero_g:
+		if say.is_valid(): say.call("제트백팩 · 무중력 비행 · " + jet_zg_hint(Snd.touch))
+		return
+	vel.y = maxf(vel.y, 3.0); grounded = false
 	if say.is_valid(): say.call("제트백팩 · 점프 위로 · 내려가기 아래로")
 
 func jet_end(msg := "") -> void:
@@ -236,12 +249,22 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 		sin(step_phase * 0.5) * 0.004 * clampf(speed_xz / 6.0, 0.0, 1.0) + sin(time * 3.1) * 0.09 * sw)
 
 ## floating (4-3 without gravity): moved only by your guns' kick (push) and by kicking off what you touch, drifting on, a little
-## slowed by the hall's air; each way on its own, softly bouncing off what it meets
+## slowed by the hall's air; each way on its own, softly bouncing off what it meets. With the jetpack lit (1.57.0) it flies you
+## instead, every way at will (JET_ZG); the guns still kick you, and it brings you back to the way you steer
 func _float(dt: float, cam: Camera3D, time: float) -> void:
 	recoil_pitch *= exp(-dt * 9)
 	var stunned := stun_t > 0.0
 	var fwd := -Basis.from_euler(Vector3(pitch, yaw, 0.0), EULER_ORDER_YXZ).z
-	vel *= exp(-dt * float(ZG.drag))
+	if jet_on:   # where the stick (W A S D) and jump or down point, the way you look; nothing held: it holds you still
+		var free := not stunned and not out
+		var f := clampf(in_f, -1.0, 1.0) if free else 0.0; var sd := clampf(in_s, -1.0, 1.0) if free else 0.0
+		var ud := (1.0 if (in_up and not in_down) else (-1.0 if (in_down and not in_up) else 0.0)) if free else 0.0
+		var want := fwd * f + Vector3(cos(yaw), 0.0, -sin(yaw)) * sd + Vector3.UP * ud
+		if want.length() > 1.0: want = want.normalized()
+		var tgt := want * float(JET_ZG.top) * (float(JET_ZG.boost) if in_run and free else 1.0); var push := clampf((tgt - vel).length() / float(JET_ZG.top), 0.0, 1.0)
+		vel += (tgt - vel) * (1.0 - exp(-dt * float(JET_ZG.acc)))
+		Snd.jet(0.15 + 0.15 * want.length() + 0.55 * push, dt); jump_buf = 0.0   # (as hard as it pushes; jump is up here, not a kick)
+	else: vel *= exp(-dt * float(ZG.drag))
 	if jump_buf > 0.0 and touch_t < 0.3 and not stunned and not out:   # kicking off what you touch, the way you look (or away from it)
 		var d := fwd if fwd.dot(touch_n) > 0.15 else (touch_n + fwd * 0.5).normalized()
 		vel = d * float(ZG.kick) + vel * 0.2; jump_buf = 0.0; touch_t = 9.0; Snd.play("zg_kick")

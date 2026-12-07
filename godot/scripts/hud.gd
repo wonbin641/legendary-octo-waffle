@@ -387,6 +387,7 @@ func _status(pl: Player, g: Game, touch: bool) -> String:
 	if pl.fear_t > 0.0: return "공포 %.1f" % pl.fear_t
 	if pl.toss_on: return "공중으로 날아가는 중"
 	if g.inject_on: return "해독약 주사 중"
+	if pl.jet_on and pl.zero_g: return "제트백팩 · 무중력 비행 · " + Player.jet_zg_hint(touch) + " · %.1f m/s" % pl.vel.length()   # (1.57.0: no fuel burnt there)
 	if pl.jet_on: return "제트백팩 %.1f초" % maxf(0.0, pl.jet_t) + ("" if touch else " · Space 위로 · Ctrl(C) 아래로")
 	if pl.zero_g:   # (4-3 without gravity: how you move, and how fast you drift)
 		var sp := "%.1f m/s" % pl.vel.length()

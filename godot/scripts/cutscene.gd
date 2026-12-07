@@ -372,9 +372,9 @@ func _bee_at(S: Dictionary, t: float, d: float, k: float, dt: float) -> void:
 	e.yaw = out + dy * ease_(clampf((k - 0.55) / 0.45, 0, 1)); e.g.position = e.pos; e.g.rotation.y = e.yaw; e.g.rotation.z = sin(t * 2.6) * 0.06
 	_bee_beat(e, dt, ease_(clampf((t - 2.2) / 2.0, 0, 1)))
 
-## 4-2 cleared (the owner's wish, 1.37.0): from the control room, the door in its left wall by the one you came in at slides open on
-## the passage north, lit, the main hall's door at its end under its sign; the view draws up to the doorway; then black. Skipped, it
-## ends the same: the door open (and so it stays: 4-3 starts beyond it)
+## 4-2 cleared (the owner's wish, 1.37.0): from the control room, the door in its left wall under its left stair (1.57.0; until then
+## by the one you came in at) slides open on the passage north, lit, the main hall's door at its end under its sign; the view draws up
+## to the doorway; then black. Skipped, it ends the same: the door open (and so it stays: 4-3 starts beyond it)
 const LEFT_DOOR_T := 7.0
 func _start_left_door(on_done: Callable) -> void:
 	var D: Dictionary = {}
@@ -382,9 +382,9 @@ func _start_left_door(on_done: Callable) -> void:
 		if d.get("left", false): D = d
 	var m := Ship.door_mid(D); var out := -Ship.door_in(D)
 	C = {"kind": "leftdoor", "t": 0.0, "dur": LEFT_DOOR_T, "done": on_done, "D": D, "beat": 0, "faded": false, "far": Vector3(m.x, 2.4, m.y - 16.0),
-		"cam0": Vector3(m.x + 1.6, 2.5, m.y + out.y * 13.0), "cam1": Vector3(m.x + 0.3, 2.0, m.y + out.y * 5.5), "door": Vector3(m.x, 3.0, m.y)}
+		"cam0": Vector3(m.x + 1.6, 2.5, m.y + out.y * 13.0), "cam1": Vector3(m.x + 0.3, 2.0, m.y + out.y * 5.5), "door": Vector3(m.x, minf(3.0, float(D.h) * 0.6), m.y)}
 	heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
-	_show("스테이지 %s 클리어" % Store.STAGE_TAG[game.stage], "운전실 왼쪽 문이 열립니다"); Snd.play("press")
+	_show("스테이지 %s 클리어" % Store.STAGE_TAG[game.stage], "운전실 왼쪽 계단 아래 문이 열립니다"); Snd.play("press")
 
 func _left_door(_dt: float, t: float) -> void:
 	var D: Dictionary = C.D

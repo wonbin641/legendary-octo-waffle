@@ -113,12 +113,14 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 	k.t = float(k.t) + dt
 	match str(k.mode):
 		"wind":   # the charge's wind-up: shaking, turning to you, the spear couched
-			e.pos.x += randf_range(-1, 1) * 0.04; e.pos.y += randf_range(-1, 1) * 0.03; R._turn(e, atan2(k.dash.at.x - e.pos.x, k.dash.at.z - e.pos.z), 6.0, dt)
+			e.pos.x += randf_range(-1, 1) * 0.04; e.pos.y = _fly_y(e, e.pos.y + randf_range(-1, 1) * 0.03); R._turn(e, atan2(k.dash.at.x - e.pos.x, k.dash.at.z - e.pos.z), 6.0, dt)
 			if float(k.t) >= float(QUEEN.wind): k.mode = "go"; k.dash.mode = "go"; k.t = 0.0; k.dash.v = (k.dash.at - e.pos).normalized(); Snd.play("swoosh", 1.0, e.pos)
 			return
 		"go":
 			var sp: float = float(QUEEN.dash_speed) * (float(QUEEN.buff) if buff else 1.0); var v: Vector3 = k.dash.v
-			var res := Phys.move_xz(e.pos, v.x * sp * dt, v.z * sp * dt, e.R * 0.8, 1.0, 0.0); e.pos = res[0]; e.pos.y = clampf(e.pos.y + v.y * sp * dt, 1.6, Ship.ceil_at(e.pos.x, e.pos.z) - 1.4)
+			var res := Phys.move_xz(e.pos, v.x * sp * dt, v.z * sp * dt, e.R * 0.8, 1.0, 0.0); e.pos = res[0]
+			var gy := clampf(e.pos.y + v.y * sp * dt, 1.6, Ship.ceil_at(e.pos.x, e.pos.z) - 1.4); e.pos.y = _fly_y(e, gy)
+			if absf(e.pos.y - gy) > 1e-4: res[1] = true   # (down onto the gallery's floor, or up under it: as into a wall)
 			var pdx := player.pos.x - e.pos.x; var pdz := player.pos.z - e.pos.z; var py := clampf(e.pos.y, player.pos.y + 0.3, player.pos.y + Player.HEIGHT - 0.2)
 			if not k.dash.hit and Vector3(pdx, e.pos.y - py, pdz).length() < e.R + 0.7:
 				k.dash.hit = true; player.hurt(float(QUEEN.dash_dmg), e.pos, "body"); Snd.play("thud", 1.0, player.pos); Snd.play("metal", 1.0, player.pos); Snd.buzz(160)
@@ -146,11 +148,17 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 	e.strafe_t -= dt
 	if e.strafe_t <= 0.0: e.strafe *= -1.0; e.strafe_t = randf_range(1.6, 3.2)
 	var f := to / dist; var fwd := 0.6 if not e.los else (0.8 if dist > 16.0 else (-0.8 if dist < 9.0 else 0.0)); var sp2: float = e.T.speed * (float(QUEEN.buff) if buff else 1.0)
+	var was_out: bool = e.pos.x < Rm[0] + 2.2   # (in the doorway to the corridor, or out in its mouth)
 	e.pos = Phys.move_xz(e.pos, (f.x * fwd - f.y * e.strafe * 0.9) * sp2 * dt, (f.y * fwd + f.x * e.strafe * 0.9) * sp2 * dt, e.R, 1.0, 0.0)[0]
-	e.pos.x = clampf(e.pos.x, Rm[0] + 2.2, Rm[2] + 5.0); e.pos.z = clampf(e.pos.z, Rm[1] + 2.2, Rm[3] - 2.2)
-	if e.pos.x > Rm[2] - 1.0: e.pos.z = clampf(e.pos.z, -11.0, -4.0)   # only out into the corridor mouth, not through its walls
-	var ty := clampf(player.pos.y + 3.2 + sin(float(k.spin) * 0.9) * 0.6, 2.8, (6.0 if e.pos.x > Rm[2] else float(Rm[4])) - 2.0)
-	e.pos.y += (ty - e.pos.y) * (1.0 - exp(-dt * 1.5)); R._turn(e, face_yaw, 3.0, dt); e.g.rotation.z = lerpf(e.g.rotation.z, -e.strafe * 0.1, 1.0 - exp(-dt * 3.0))
+	# kept in the control room, but for out through its door (in its west wall, by the stairs' feet) into the corridor's mouth, not
+	# through its walls. (Until 1.57.0 these were the bounds of the room before it was turned round to face its door in 1.37.0, the
+	# door then at its east end: by the window wall she was put out at z -11..-4, far outside the ship, and was lost to the fight)
+	var D: Dictionary = Ship.DOORS[0]; var mz0: float = float(D.z0) + 1.5; var mz1: float = float(D.z1) - 1.5
+	if was_out: e.pos.z = clampf(e.pos.z, mz0, mz1)
+	else: e.pos.z = clampf(e.pos.z, Rm[1] + 2.2, Rm[3] - 2.2)
+	e.pos.x = clampf(e.pos.x, (Rm[0] - 5.0) if (e.pos.z >= mz0 and e.pos.z <= mz1) else (Rm[0] + 2.2), Rm[2] - 2.2)
+	var ty := clampf(player.pos.y + 3.2 + sin(float(k.spin) * 0.9) * 0.6, 2.8, (float(D.h) if e.pos.x < Rm[0] + 1.0 else float(Rm[4])) - 2.0)
+	e.pos.y = _fly_y(e, e.pos.y + (ty - e.pos.y) * (1.0 - exp(-dt * 1.5))); R._turn(e, face_yaw, 3.0, dt); e.g.rotation.z = lerpf(e.g.rotation.z, -e.strafe * 0.1, 1.0 - exp(-dt * 3.0))
 	# her next way
 	k.skillT = float(k.get("skillT", float(QUEEN.first))) - dt
 	if float(k.skillT) > 0.0 or dist > 45.0: return
@@ -164,6 +172,13 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 	elif e.los and dist > 4.0:
 		k.last = "dash"; k.mode = "wind"; k.t = 0.0; k.dash = {"mode": "wind", "at": Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), "hit": false, "v": Vector3.ZERO}
 		_set_pose(e, "charge"); BeeArt.mood(Q, true); Snd.play("charge", 1.0, e.pos); Snd.play("rage", 0.6, e.pos)
+
+## a height for her kept out of what is over and under her (the gallery's floor, a console): she rises or sinks only as far as the
+## nearest, and goes round its edge (bug, 1.57.0: sunk into the gallery's floor, Phys.move_xz put her out at its edge the next frame,
+## as much as 15 m away)
+func _fly_y(e: Enemies.Foe, y: float) -> float:
+	var lo := Phys.ground_at(e.pos.x, e.pos.y, e.pos.z, e.R) + 0.02; var hi := Phys.ceil_at(e.pos.x, e.pos.y, e.pos.z, e.R, 1.0) - 1.02
+	return clampf(y, minf(lo, e.pos.y), maxf(hi, e.pos.y))
 
 ## a drone bee out of her hive's hole: small at first, growing to its size as it flies out along the hole's way
 func _bee_out(e: Enemies.Foe) -> void:

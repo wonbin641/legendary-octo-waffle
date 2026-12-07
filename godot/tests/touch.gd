@@ -333,6 +333,21 @@ func _ready() -> void:
 		not sg_up0 and sg_up and not sg_fire and not sg_alt and sg_joy == Vector2.ZERO and sg_map and sg_back and sg_fire2 and sg_joy2 != Vector2.ZERO,
 		[sg_up0, sg_up, sg_fire, sg_alt, sg_joy, sg_map, sg_back, sg_fire2, sg_joy2])
 	Store.settings.realmMode = "solo"
+	# the board on the phone (the owner's, 1.57.0): a tap on a stage's little dot starts it at once, past its briefing; a tap on the
+	# label box under the dot only picks it (the menu stays, its details beside the board); a locked stage's dot only picks it
+	Store.save = Store.save0(); main.to_menu(); await _frames(3)
+	var bd_b: Button = ui.stage_btns[1]; var bd_dot: Vector2 = ui.board.global_position + ui._node_pos(1)
+	var bd_box: Vector2 = bd_b.global_position + Vector2(bd_b.size.x / 2.0, 22.0 + ui._dot_r(1) + 4.0 + 18.0)
+	ui.sel = 2; ui.refresh_menu(); await _frames()
+	await _tap(bd_box); await _frames(3)
+	var bd_picked: bool = ui.sel == 1 and main.state == "menu" and ui.cur == "menu"
+	await _tap(ui.board.global_position + ui._node_pos(15)); await _frames(3)
+	var bd_locked: bool = ui.sel == 15 and not Store.stage_open(15) and main.state == "menu" and ui.cur == "menu"
+	ui.sel = 2; ui.refresh_menu(); await _frames()
+	await _tap(bd_dot); await _frames(4)
+	var bd_started: bool = main.state != "menu" and main.game.stage == 1 and main.game.deployed and ui.cur != "brief"
+	check("the board on the phone (1.57.0): a tap on a stage's dot starts it at once, past its briefing; a tap on its label box under the dot only picks it, and so does a locked stage's dot",
+		bd_picked and bd_locked and bd_started, [bd_picked, bd_locked, main.state, main.game.stage, ui.cur, ui.sel])
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails > 0 else 0)

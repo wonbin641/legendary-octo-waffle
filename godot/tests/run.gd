@@ -483,6 +483,10 @@ func _ready() -> void:
 	check("1-2: everything but the jetpack, rocket launcher, shotgun and pistol", Meta.spec(5).all == ["rifle", "smg", "sniper", "gl", "lmg", "helmet", "vest"])
 	check("3: everything but the jetpack, shotgun and pistol", Meta.spec(3).all == ["rifle", "smg", "sniper", "gl", "lmg", "rocket", "helmet", "vest"] and Meta.spec(4).all == Meta.spec(3).all)
 	check("3-1 and 3-2: everything but the pistol", Meta.spec(7).all == ["shotgun", "rifle", "smg", "sniper", "gl", "lmg", "rocket", "helmet", "vest", "jet"] and Meta.spec(8).all == Meta.spec(7).all)
+	check("4-2 as 4-1; 4-3 (the owner's, 1.57.0) everything but the shotgun and pistol: the jetpack too, its must (필수) wherever the kit is named; no other stage has one",
+		Meta.spec(14).all == Meta.spec(4).all and Meta.spec(15).all == ["rifle", "smg", "sniper", "gl", "lmg", "rocket", "helmet", "vest", "jet"] and Meta.must(15) == ["jet"] and Meta.must_for("jet") == ["4-3"]
+		and Meta.spec_text(15).ends_with("방탄조끼 · 제트백팩 (필수)") and not Meta.spec_text(7).contains("필수") and Store.STAGE_TAG.keys().all(func(st): return st == 15 or Meta.must(st).is_empty()),
+		[Meta.spec(15).all, Meta.spec_text(15)])
 	check("renting needs the money", Meta.rent("gl", false).ends_with("더 필요합니다") and Store.save.rented.is_empty())
 	Store.save.money = 100000
 	var line := Meta.rent("gl", false)
@@ -978,13 +982,14 @@ func _ready() -> void:
 		s4_sh.part == "corr" and s4_kinds == {"cctv": 18, "patrol": 12, "droneA": 24, "mine": 16} and gm.goal == 70 and gm.boss == null and gm.mid == null
 		and Vector2(pl.pos.x - Ship.START.x, pl.pos.z - Ship.START.z).length() < 0.01 and not s4_sh.key_obj.visible, s4_kinds)
 	# the owner's 4-1 (1.27.0): a corridor bent like a ㄱ turned over to the right (┌), no crates and so no health potions; at its end
-	# the control room's door, behind it the control room, in its left wall the door onto a passage north to the main hall (1.37.0)
+	# the control room's door, behind it the control room, in its left wall the door onto a passage north to the main hall (1.37.0;
+	# under its left stair since 1.57.0, the owner's: until then by the door you come in at)
 	var s4_V: Array = Ship.ROOMS[Ship.LEG_W]; var s4_E: Array = Ship.ROOMS[Ship.LEG_E]; var s4_BRm: Array = Ship.ROOMS[0]; var s4_P: Array = Ship.ROOMS[Ship.PASS]; var s4_H: Array = Ship.ROOMS[2]
 	var s4_legs: bool = s4_V[3] - s4_V[1] >= 90.0 and s4_E[2] - s4_E[0] >= 90.0 and is_equal_approx(s4_E[0], s4_V[2]) and is_equal_approx(s4_E[1], s4_V[1])
-	var s4_walk := [Ship.room_at(Ship.START.x, 10.0), Ship.room_at(Ship.START.x, -65.0), Ship.room_at(20.0, -65.0), Ship.room_at(75.0, -65.0), Ship.room_at(61.0, -92.0), Ship.room_at(66.5, -146.5)]
-	var s4_off := [Ship.room_at(-41.75, -80.0), Ship.room_at(0.0, -7.5), Ship.room_at(20.0, -40.0), Ship.room_at(-30.0, 10.0), Ship.room_at(-55.0, -65.0), Ship.room_at(70.0, -92.0), Ship.room_at(100.0, -40.0)]
-	var s4_join: bool = is_equal_approx(s4_BRm[0], s4_E[2]) and s4_BRm[1] < s4_E[1] and s4_BRm[3] > s4_E[3] and is_equal_approx(s4_P[3], s4_BRm[1]) and is_equal_approx(s4_P[1], s4_H[3]) and s4_P[0] > s4_BRm[0] and s4_P[2] < s4_BRm[0] + 6.0
-	check("stage 4 is one ship: from the airlock straight north up the corridor's west leg (95 m), right along its east leg (95 m) to the control room behind the door at its end; by that door, in the control room's left (north) wall, a door onto a passage north to the main hall",
+	var s4_walk := [Ship.room_at(Ship.START.x, 10.0), Ship.room_at(Ship.START.x, -65.0), Ship.room_at(20.0, -65.0), Ship.room_at(75.0, -65.0), Ship.room_at(71.5, -92.0), Ship.room_at(66.5, -146.5)]
+	var s4_off := [Ship.room_at(-41.75, -80.0), Ship.room_at(0.0, -7.5), Ship.room_at(20.0, -40.0), Ship.room_at(-30.0, 10.0), Ship.room_at(-55.0, -65.0), Ship.room_at(61.0, -92.0), Ship.room_at(100.0, -40.0)]
+	var s4_join: bool = is_equal_approx(s4_BRm[0], s4_E[2]) and s4_BRm[1] < s4_E[1] and s4_BRm[3] > s4_E[3] and is_equal_approx(s4_P[3], s4_BRm[1]) and is_equal_approx(s4_P[1], s4_H[3]) and s4_P[0] >= Ship.UNDER.x0 and s4_P[2] <= Ship.UNDER.x1 and s4_P[2] - s4_P[0] >= 4.0
+	check("stage 4 is one ship: from the airlock straight north up the corridor's west leg (95 m), right along its east leg (95 m) to the control room behind the door at its end; in the control room's left (north) wall, under its left stair's top (1.57.0: by that door until then), a door onto a passage north to the main hall",
 		s4_legs and s4_join and s4_walk.all(func(r): return not r.is_empty()) and s4_off.all(func(r): return r.is_empty()) and s4_walk[1] == s4_V and s4_walk[2] == s4_E
 		and s4_walk[3] == s4_BRm and s4_walk[4] == s4_P and s4_walk[5] == s4_H and s4_sh.doors.size() == 3 and s4_sh.doors.map(func(d): return d.mode) == ["shut", "shut", "shut"],
 		[s4_legs, s4_join, s4_walk.map(func(r): return r.size()), s4_off.map(func(r): return r.size())])
@@ -1092,13 +1097,37 @@ func _ready() -> void:
 	en.damage(bee4, 100, bee4.pos, Vector3(0, 0, 1), false)
 	pl.pos = Vector3(56.9, 0, -65.0); s4_sh.update(0.02, 0.0)
 	check("4-2: at the control room's door you are let in and locked in with the queen and her escort; she wakes", s4_sh.doors[0].mode == "locked" and pl.pos.x > 59.5 and absf(angle_difference(pl.yaw, -PI / 2)) < 1e-4 and en.list.all(func(e): return not e.sealed) and bee4.alert, pl.pos)
-	# the door in its left (north) wall, by the one you came in at: shut, it stops bullets and says why; the hall's door beyond it shut
+	# the door in its left (north) wall, under its left stair (1.57.0, the owner's; by the one you came in at until then): shut, it stops
+	# bullets and says why; the hall's door beyond it shut
 	var one_LD: Dictionary = s4_sh.doors[2]; var one_lm := Ship.door_mid(one_LD); var one_hints := []; var one_keep_hint: Callable = gm.hint; gm.hint = func(t: String, _s: float) -> void: one_hints.push_back(t)
 	pl.pos = Vector3(one_lm.x, 0, one_lm.y + 0.8); s4_sh.key_hint_t = 0.0; s4_sh.update(0.02, 0.0); gm.hint = one_keep_hint
 	var one_shut: bool = Phys.raycast_static(Vector3(one_lm.x, 1.5, one_lm.y + 6.0), Vector3(0, 0, -1), 12.0) and absf(Phys.rh_t - (6.0 - 0.2)) < 0.01
-	check("4-2: in the control room's left (north) wall, right by the door you came in at, a door with the main hall's sign over it: shut while she lives (walk up to it: it stays shut and says so), and it stops bullets; the hall's door past it shut too",
+	check("4-2: in the control room's left (north) wall, under its left stair (the owner's, 1.57.0: right by the door you came in at until then), a door with the main hall's sign over it: shut while she lives (walk up to it: it stays shut and says so), and it stops bullets; the hall's door past it shut too",
 		one_LD.get("left", false) and one_LD.mode == "shut" and one_hints.size() == 1 and str(one_hints[0]).contains("메인홀") and one_shut and s4_sh.doors[1].mode == "shut"
-		and one_lm.y < s4_BRm[1] and one_lm.x < s4_BRm[0] + 5.0 and pl.pos.distance_to(Vector3(one_lm.x, 0, one_lm.y + 0.8)) < 0.01, [one_hints, one_shut, Phys.rh_t])
+		and one_lm.y < s4_BRm[1] and one_lm.x > Ship.BRIDGE.stairLo and one_lm.x < Ship.BRIDGE.stairHi and pl.pos.distance_to(Vector3(one_lm.x, 0, one_lm.y + 0.8)) < 0.01, [one_hints, one_shut, Phys.rh_t])
+	# the way under that stair (the owner's, 1.57.0): its top seven steps on a roof 3.8 m up, the lower nine solid to the floor as
+	# before; walked from the room's floor in front of it, nothing in the way to the door; the door 3.5 m high, and from the passage
+	# the wall over it up to the passage's ceiling; lit; its sign high on the wall over the stair's top, pointing down to it
+	var ud_U: Dictionary = Ship.UNDER; var ud_BR: Dictionary = Ship.BRIDGE; var ud_run: float = (ud_BR.stairHi - ud_BR.stairLo) / ud_BR.steps
+	var ud_roof: bool = Phys.raycast_static(Vector3(one_lm.x, 1.0, ud_BR.z0 + 2.5), Vector3.UP, 12.0) and absf(Phys.rh_t - (float(ud_U.top) - 1.0)) < 0.01
+	var ud_low: bool = Phys.raycast_static(Vector3(float(ud_U.x0) - ud_run * 0.5, 3.0, ud_BR.z0 + 7.0), Vector3(0, 0, -1), 10.0) and absf(Phys.rh_t - 2.0) < 0.01   # (the 9th step, solid: its side 2 m on)
+	var ud_walk := Vector3(one_lm.x, 0.0, ud_BR.z0 + 10.0); var ud_blocked := false
+	while ud_walk.z > float(one_LD.z) + 0.2 + Player.R + 0.15:
+		var ud_r: Array = Phys.move_xz(ud_walk, 0.0, -0.05, Player.R, Player.HEIGHT, 0.0); ud_walk = ud_r[0]
+		if ud_r[1]: ud_blocked = true; break
+	var ud_wall := []
+	for ud_y: float in [float(one_LD.h) + 0.1, 4.5, float(Ship.ROOMS[Ship.PASS][4]) - 0.1]:
+		ud_wall.push_back(snappedf(Phys.rh_t, 0.01) if Phys.raycast_static(Vector3(one_lm.x, ud_y, ud_BR.z0 - 4.0), Vector3(0, 0, 1), 8.0) else -1.0)
+	var ud_lamp: bool = w.lamps.any(func(L): return absf(float(L.x) - one_lm.x) < 0.1 and float(L.y) < float(ud_U.top) and float(L.z) < ud_BR.z0 + 5.0 and float(L.z) > ud_BR.z0)
+	var ud_sign: MeshInstance3D = null
+	for ud_n in w.group.find_children("*", "MeshInstance3D", true, false):
+		var ud_m := ud_n as MeshInstance3D
+		if ud_m.mesh is QuadMesh and (ud_m.mesh as QuadMesh).size.is_equal_approx(Vector2(4.4, 4.4 * 0.3125)) and absf(ud_m.position.x - one_lm.x) < 0.01 and absf(ud_m.position.z - ud_BR.z0) < 0.1: ud_sign = ud_m
+	var ud_sign_ok: bool = ud_sign != null and (ud_sign.material_override as StandardMaterial3D).albedo_texture == Ship.sign_tex("메인홀", "down", Color("5ed6b0")) and ud_sign.position.y - 4.4 * 0.3125 / 2.0 > ud_BR.gy + 0.8
+	check("4-2: the way under the left stair (the owner's, 1.57.0): its top seven steps on a roof 3.8 m up (the lower nine solid to the floor), nothing in the way from the room's floor to the door under it, the door 3.5 m high with the wall over it up to the passage's ceiling, a lamp in it, its sign high on the wall over the stair pointing down",
+		ud_roof and ud_low and not ud_blocked and ud_walk.z < ud_BR.z0 + 0.8 and is_equal_approx(float(one_LD.h), 3.5) and is_equal_approx(float(ud_U.top), 3.8) and is_equal_approx(float(ud_U.x0), ud_BR.stairLo + (int(ud_U.k) - 1) * ud_run)
+		and is_equal_approx(float(ud_U.x1), ud_BR.stairHi) and float(one_LD.x0) >= float(ud_U.x0) and float(one_LD.x1) <= float(ud_U.x1) and float(one_LD.x1) - float(one_LD.x0) >= 4.0 and ud_wall == [3.4, 3.4, 3.4] and ud_lamp and ud_sign_ok,
+		[ud_roof, ud_low, ud_blocked, ud_walk, ud_wall, ud_lamp, ud_sign != null])
 	var s4_m4: int = Store.save.money; pl.invuln = 1e9
 	en.damage(bee4, 1e6, bee4.pos, Vector3(0, 0, 1), false)
 	check("4-2: the queen pays ten times her price, doubled; her escort falls with her (counted, paying nothing); the door opens for good, the hall's key comes off the console with it, and 4-2 is cleared (no chest); the left door is left for the ending",
@@ -1214,6 +1243,31 @@ func _ready() -> void:
 		and bz_rest_t > 0.0 and absf(bz_stop_t - bz_rest_t - float(Bees.QUEEN.rest_t)) < 0.03 and is_equal_approx(float(Bees.QUEEN.rest_t), 1.5)
 		and str(bz_q.k.mode) == "wind" and bz_next >= 6.0 and bz_next <= 8.0 and Bees.QUEEN.gap == [6.0, 8.0] and is_equal_approx(float(Bees.QUEEN.first), 4.0)
 		and is_equal_approx(float(Bees.QUEEN.drink), 2.5) and is_equal_approx(float(Bees.QUEEN.honey_cd), 40.0), [bz_wind_t, bz_missed, bz_rest_t, bz_stop_t, bz_q.k.mode, bz_next])
+	# her bounds (bug, 1.57.0: "4-2's queen keeps vanishing from the room"): about you she keeps inside the control room, out only
+	# through its door (its west wall) into the corridor's mouth, never more than her own way a frame, never in the gallery's floor.
+	# Until 1.57.0 her bounds were the room's before 1.37.0 turned it round: by the window wall she was put out at z -11..-4, far
+	# outside the ship; and sinking or rising into the gallery's floor she was put out at its edge, up to 15 m away
+	var qb_spots := [[Vector3(80.0, 0.0, -65.0), Vector3(86.0, 4.5, -65.0)], [Vector3(83.0, 0.0, -50.0), Vector3(86.5, 9.0, -47.5)], [Vector3(84.0, 0.0, -80.0), Vector3(86.5, 12.0, -83.0)],
+		[Vector3(64.0, 0.0, -80.0), Vector3(61.0, 4.0, -83.0)], [Vector3(50.0, 0.0, -65.0), Vector3(60.0, 3.0, -65.0)], [Vector3(54.0, 0.0, -62.0), Vector3(57.0, 3.0, -62.0)]]
+	var qb_bad := []; var qb_jump := 0.0; var qb_out := false; var qb_wall := 0.0; var qb_Rm: Array = Ship.ROOMS[0]; var qb_D: Dictionary = Ship.DOORS[0]
+	var qb_D0: Dictionary = s4_sh.doors[0]; var qb_m0: String = qb_D0.mode; var qb_c0: bool = qb_D0.col != null
+	if qb_c0: Phys.remove_collider(qb_D0.col); qb_D0.col = null   # (its door open, as once she is down: the corridor's mouth hers too)
+	seed(5757)
+	for qb_s: Array in qb_spots:
+		pl.pos = qb_s[0]; bz_q.pos = qb_s[1]; bz_q.k.mode = "move"; bz_q.k.buff_t = 0.0; bz_q.los = true; bz_q.strafe_t = 0.0
+		for i in 900:
+			var qb_was: Vector3 = bz_q.pos; var qb_to := Vector2(pl.pos.x - bz_q.pos.x, pl.pos.z - bz_q.pos.z); bz_q.k.skillT = 1e9
+			bz_B.queen(bz_q, 1.0 / 60.0, qb_to.length(), qb_to, 0.0)
+			qb_jump = maxf(qb_jump, Vector2(bz_q.pos.x - qb_was.x, bz_q.pos.z - qb_was.z).length()); qb_wall = maxf(qb_wall, bz_q.pos.x)
+			var qb_in := Ship.room_at(bz_q.pos.x, bz_q.pos.z)
+			var qb_ok: bool = (not qb_in.is_empty() and qb_in[5] == "bridge" and bz_q.pos.y < float(qb_Rm[4]) - 1.0) or (bz_q.pos.x >= float(qb_Rm[0]) - 5.01 and bz_q.pos.z > float(qb_D.z0) and bz_q.pos.z < float(qb_D.z1) and bz_q.pos.y < float(qb_D.h))
+			if Phys.collide_at(bz_q.pos.x, bz_q.pos.y, bz_q.pos.z, bz_q.R, 1.0) != null: qb_ok = false   # (never inside the gallery's floor or anything else)
+			if bz_q.pos.x < float(qb_Rm[0]): qb_out = true
+			if not qb_ok: qb_bad.push_back([qb_s[1], i, bz_q.pos]); break
+	bz_q.k.mode = "move"; bz_q.pos = Ship.BEE_AT; qb_D0.mode = qb_m0
+	if qb_c0: qb_D0.col = s4_sh._door_col(qb_D0)
+	check("4-2: the queen keeps in the control room (bug, 1.57.0: by its window wall she was put out far outside the ship and lost): fifteen seconds about you from six places, by the window, in its corners, at its door, she is always in the room or in the corridor's mouth at its door, never moving more than her own way a frame, never sunk into the gallery's floor",
+		qb_bad.is_empty() and qb_jump < 0.3 and qb_out and qb_wall <= float(qb_Rm[2]) - 2.2 + 1e-3 and qb_wall > float(qb_Rm[2]) - 3.0, [qb_bad.slice(0, 3), qb_jump, qb_out, qb_wall])
 	# the escort (the owner's, 1.31.0): ten drones in a swarm about her, guarding her, never coming after you
 	gm.begin(14); s4_sh = w.ship; bz_q = gm.mid; pl.pos = Vector3(56.9, 0, -65.0); s4_sh.on_cut = Callable(); s4_sh.update(0.02, 0.0)
 	var bz_esc: Array = en.list.filter(func(e): return e.alive and e.type == "droneA"); var bz_far := 0.0
@@ -1295,7 +1349,7 @@ func _ready() -> void:
 	# the control room behind you open as 4-2 left it (the owner's: 4-2 ends with its left door opening onto the way to the hall)
 	check("4-3: behind you the control room's left door stands open, and the control room's door onto the corridor too, as 4-2 left them (nothing in the way back)",
 		s4_sh.doors[2].mode == "open" and s4_sh.doors[0].mode == "open" and s4_sh.doors[2].col == null and s4_sh.doors[0].col == null and float(s4_sh.doors[2].open) == 1.0
-		and Phys.line_of_sight(Vector3(61.0, 1.6, -91.5), Vector3(61.0, 1.6, -75.0)) and Phys.line_of_sight(Vector3(62.0, 1.6, -65.0), Vector3(50.0, 1.6, -65.0)))
+		and Phys.line_of_sight(Vector3(float(Ship.STARTS.hall.x), 1.6, -91.5), Vector3(float(Ship.STARTS.hall.x), 1.6, -75.0)) and Phys.line_of_sight(Vector3(62.0, 1.6, -65.0), Vector3(50.0, 1.6, -65.0)))
 	# the main hall as the browser game's 5.16 had it (the owner's wish again, 1.28.0), turned to face its door in the south wall: its pit open from the start
 	var s4_PIT: Dictionary = Phys.PIT if Phys.PIT != null else {}; var s4_lands: Array = s4_sh.steps.filter(func(st): return int(st.land) > 0).map(func(st): return st.y)
 	var s4_gy := func(x: float, z: float) -> float: return Phys.ground_at(x, 1.0, z, 0.05)
@@ -1519,10 +1573,10 @@ func _ready() -> void:
 	if m4_smashed: m4_smashed = Vector2((m4_feet_dev[0] as Vector3).x - Ship.REACTOR.x, (m4_feet_dev[0] as Vector3).z - Ship.REACTOR.z).dot(Vector2((m4_feet_dev[1] as Vector3).x - Ship.REACTOR.x, (m4_feet_dev[1] as Vector3).z - Ship.REACTOR.z)) < 0.0
 	var m4_rise: Array = [str(boss4.k.form), str(boss4.k.mode), boss4.fly, boss4.hp]
 	en.damage(boss4, 300.0, boss4.pos, Vector3(0, 0, 1), false); var m4_hp_rise: float = boss4.hp
-	Store.save.items.jet = 1; pl.jet_tap(50.0); pl.jet_tap(50.1); var m4_jet := pl.jet_on; Store.save.items.jet = 0
+	Store.save.items.jet = 1; pl.jet_tap(50.0); pl.jet_tap(50.1); var m4_jet := pl.jet_on; pl.jet_end(); Store.save.items.jet = 0   # (lit there since 1.57.0: below)
 	var m4_core: Color = s4_sh.core_mat.albedo_color
-	check("4-3: at 30% 응애 (a stomp under way finished first) falters, turns on the gravity device, rears up and brings both front feet down on its dais either side of its column, and blows up with it: the device goes out (its column a dull red), its shocks die with the floor's gravity, the hall loses its gravity and you float off the floor (the jetpack no use there); its saucer comes up out of the wreck, nothing getting through while it rises",
-		m4_modes == ["stomp", "walk", "smash", "blowup", "rise"] and m4_smashed and m4_rings_pre > 0 and m4_rings_p2 == 0 and m4_rise == ["saucer", "rise", true, 8100.0] and m4_hp_rise == 8100.0 and s4_sh.gravity_broken and s4_sh.zero_g and pl.zero_g and pl.vel.y > 0.0 and not m4_jet and m4_core.r > m4_core.b * 2.0,
+	check("4-3: at 30% 응애 (a stomp under way finished first) falters, turns on the gravity device, rears up and brings both front feet down on its dais either side of its column, and blows up with it: the device goes out (its column a dull red), its shocks die with the floor's gravity, the hall loses its gravity and you float off the floor (the jetpack lights there: since 1.57.0 it flies you every way, the owner's); its saucer comes up out of the wreck, nothing getting through while it rises",
+		m4_modes == ["stomp", "walk", "smash", "blowup", "rise"] and m4_smashed and m4_rings_pre > 0 and m4_rings_p2 == 0 and m4_rise == ["saucer", "rise", true, 8100.0] and m4_hp_rise == 8100.0 and s4_sh.gravity_broken and s4_sh.zero_g and pl.zero_g and pl.vel.y > 0.0 and m4_jet and m4_core.r > m4_core.b * 2.0,
 		[m4_modes, m4_feet_dev, m4_rings_pre, m4_rings_p2, m4_rise, m4_hp_rise, s4_sh.zero_g, pl.zero_g, m4_jet, m4_core])
 	for m4_i in 150:
 		m4_run.call(1.0 / 30.0)
@@ -1546,17 +1600,37 @@ func _ready() -> void:
 	pl.pos = m4_mid; pl.vel = Vector3.ZERO; boss4.pos = m4_mid + Vector3(0, 0, -16.0); boss4.k.v = Vector3.ZERO
 	m4_mt.stars.clear(); boss4.k.mode = "stars"; boss4.k.t = 0.0; boss4.k.waves = 0
 	m4_run.call(1.0 / 30.0); var m4_w1 := m4_mt.stars.size()
-	var m4_aim2: Vector3 = (pl.pos + Vector3(0, 1.1, 0) - boss4.pos).normalized(); var m4_spd := true; var m4_cone := 0.0
-	for m4_s in m4_mt.stars:
-		m4_spd = m4_spd and absf((m4_s.v as Vector3).length() - Mite.STAR.speed) < 1e-3; m4_cone = maxf(m4_cone, (m4_s.v as Vector3).normalized().angle_to(m4_aim2))
-	m4_run.call(1.3); var m4_w3 := m4_mt.stars.size()
+	# (1.57.0, the owner's: a big spiral) each star of the wave: how far along the way to you it is, how far out from its middle, at
+	# what angle about it, and that angle unwound by its arm's winding (the same along an arm: three arms, a third of a turn apart)
+	var m4_aim2: Vector3 = (pl.pos + Vector3(0, 1.1, 0) - boss4.pos).normalized(); var m4_spd := true; var m4_cone := 0.0; var spi_flat := Vector2(INF, -INF)
+	var spi_SP: Dictionary = Mite.SPIRAL; var spi_ax: Vector3 = m4_mt.stars[0].ax if m4_w1 > 0 else Vector3.ZERO
+	var spi_rt := spi_ax.cross(Vector3.UP).normalized(); var spi_up := spi_rt.cross(spi_ax).normalized()
+	var spi_ang := func(st: Dictionary) -> float:
+		var rel: Vector3 = (st.p as Vector3) - (st.o as Vector3); var pp := rel - spi_ax * rel.dot(spi_ax); return atan2(pp.dot(spi_up), pp.dot(spi_rt))
+	var spi_unw := []
+	for spi_s in m4_mt.stars:
+		var spi_v: Vector3 = spi_s.v; var spi_along := spi_v.dot(spi_ax); var spi_out := (spi_v - spi_ax * spi_along).length() / (float(Mite.STAR.speed) * float(spi_SP.spread))
+		m4_spd = m4_spd and absf(spi_along - float(Mite.STAR.speed)) < 1e-3 and (spi_s.ax as Vector3).is_equal_approx(spi_ax) and absf(float(spi_s.w) - float(spi_SP.swirl)) < 1e-6
+		m4_cone = maxf(m4_cone, spi_v.normalized().angle_to(spi_ax)); var spi_d: float = ((spi_s.p as Vector3) - (spi_s.o as Vector3)).dot(spi_ax); spi_flat = Vector2(minf(spi_flat.x, spi_d), maxf(spi_flat.y, spi_d))
+		spi_unw.push_back(fposmod(spi_ang.call(spi_s) - spi_out * float(spi_SP.turns) * TAU, TAU))
+	spi_unw.sort(); var spi_arms := 1
+	for spi_j in range(1, spi_unw.size()):
+		if float(spi_unw[spi_j]) - float(spi_unw[spi_j - 1]) > 0.3: spi_arms += 1
+	if not spi_unw.is_empty() and float(spi_unw[0]) + TAU - float(spi_unw[-1]) <= 0.3: spi_arms -= 1   # (an arm straddling 0)
+	# half a second on: a star halfway out its arm turned by the spiral's swirl about the middle for as long as it flew (its life
+	# says how long, should it have met something on the way)
+	var spi_one: Dictionary = m4_mt.stars[spi_SP.per / 2 - 1] if m4_w1 > 0 else {}; var spi_a0: float = spi_ang.call(spi_one) if m4_w1 > 0 else 0.0; var spi_l0: float = spi_one.get("life", 0.0)
+	m4_run.call(0.5); var spi_turned := fposmod(spi_ang.call(spi_one) - spi_a0 + PI, TAU) - PI if m4_w1 > 0 else 0.0; var spi_dt: float = spi_l0 - float(spi_one.get("life", 0.0))
+	m4_run.call(0.8); var m4_w3 := m4_mt.stars.size()
 	m4_mt.stars.clear(); boss4.k.mode = "spiral"; boss4.k.t = 0.0; boss4.k.emit = 0.0
 	m4_run.call(0.5); var m4_sp1 := m4_mt.stars.size()
 	m4_mt.stars.clear(); boss4.k.mode = "fly"; boss4.k.cd = 99.0
 	pl.invuln = 0.0; pl.hp = Player.MAX_HP; m4_mt.stars.push_back({"p": pl.pos + Vector3(0, 1.0, 0), "v": Vector3(0.1, 0, 0), "life": 1.0, "c": Color.WHITE})
 	m4_run.call(1.0 / 30.0); var m4_star_hit := Player.MAX_HP - pl.hp; pl.invuln = 1e9
-	check("4-3: 응애's star barrage: a star of stars at you (its five arms and its outline, 60 stars spreading as they come: between two arms is the way out), three waves 0.6 s apart; a turning spiral of five streams; a star that meets you hurts (12)",
-		m4_w1 == 60 and m4_spd and m4_cone < 0.32 and m4_cone > 0.2 and m4_w3 > 120 and m4_sp1 >= 25 and m4_sp1 <= 40 and m4_star_hit == Mite.STAR.dmg, [m4_w1, m4_spd, m4_cone, m4_w3, m4_sp1, m4_star_hit])
+	check("4-3: 응애's star barrage (the owner's, 1.57.0: a big spiral, the star of 60 before): a flat disc of 66 stars at you, three arms of 22 wound a turn and a quarter out to a rim twice the star's (0.62), coming on together and turning slowly about the middle as they spread (between two arms is the way out), three waves 0.6 s apart; a turning spray of five streams; a star that meets you hurts (12)",
+		m4_w1 == int(spi_SP.arms) * int(spi_SP.per) and m4_w1 == 66 and m4_spd and spi_ax.angle_to(m4_aim2) < 0.02 and absf(m4_cone - atan(float(spi_SP.spread))) < 1e-3 and spi_flat.y - spi_flat.x < 1e-3 and spi_arms == 3
+		and spi_dt > 0.2 and absf(spi_turned + float(spi_SP.swirl) * spi_dt) < 0.01 and m4_w3 > 2 * m4_w1 and m4_sp1 >= 25 and m4_sp1 <= 40 and m4_star_hit == Mite.STAR.dmg,
+		[m4_w1, m4_spd, spi_ax.angle_to(m4_aim2), m4_cone, spi_flat, spi_arms, spi_turned, spi_dt, m4_w3, m4_sp1, m4_star_hit])
 	# its dash
 	pl.pos = m4_mid; pl.vel = Vector3.ZERO; boss4.pos = m4_mid + Vector3(0, 0, -14.0); boss4.k.v = Vector3.ZERO; boss4.k.mode = "windup"; boss4.k.t = 0.0
 	pl.invuln = 0.0; pl.hp = Player.MAX_HP; var m4_push := 0.0
@@ -1657,13 +1731,25 @@ func _ready() -> void:
 	m4_u.open_brief(15)
 	var m4_picks: Array = m4_u.br_modes.find_children("*", "Button", true, false).filter(func(b2): return b2.has_meta("pick"))
 	var m4_zt: Array = m4_u.br_modes.find_children("*", "Label", true, false).map(func(l): return (l as Label).text)
+	# the jetpack, 4-3's must (1.57.0): its note on the briefing red, with where to get one, when you have none, and the kit's line
+	# says so; plain when you have it. The shop's row names it
+	var m4_jl := func() -> Label: return m4_u.br_modes.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("jet_note"))[0]
+	var m4_jet0: int = int(Store.save.items.jet); Store.save.items.jet = 0; m4_u.open_brief(15); m4_u._brief_gear(); var m4_l0: Label = m4_jl.call()
+	var m4_must0 := [m4_l0.get_theme_color("font_color") == Ui.ALARM, m4_l0.text.ends_with("\n제트백팩이 없습니다 · 상점에서 살 수 있습니다"), m4_u.br_gear.text.ends_with("부적합 · 필수 장비 없음: 제트백팩 · 상점에서 살 수 있습니다")]
+	Store.save.items.jet = 1; m4_u.open_brief(15); m4_u._brief_gear(); var m4_l1: Label = m4_jl.call()
+	var m4_must1 := [m4_l1.get_theme_color("font_color") == Ui.INK, m4_l1.text.contains("없습니다"), m4_u.br_gear.text.contains("필수")]
+	var m4_row: Control = m4_u._item_row("jet"); var m4_row_t: Array = m4_row.find_children("*", "Label", true, false).map(func(l): return (l as Label).text); m4_row.free()
+	Store.save.items.jet = m4_jet0
+	check("4-3's jetpack, its must (the owner's, 1.57.0): the briefing's note of it red with where to get one when you have none, and the kit's line saying so; plain with one; the shop's row tagged '비행 · 4-3 필수', saying how it flies there",
+		m4_must0 == [true, true, true] and m4_must1 == [true, false, false] and m4_row_t.has("비행 · 4-3 필수") and m4_row_t.any(func(t): return str(t).contains("4-3 무중력에서는")), [m4_must0, m4_must1, m4_row_t])
 	m4_u.queue_free()
 	var m4_tell: Array = (m4_ask_texts + m4_zt + [gm.boss_msg]).filter(func(t): return str(t).contains("도망") or str(t).contains("보상") or str(t).contains("보물상자") or str(t).contains("원"))
 	var m4_card: Dictionary = Codex.foes().filter(func(c): return c.get("name", "") == "응애")[0]
 	check("4-3's question on the screen: '응애가 살려 달라고 빕니다' and its two answers (let it go [1], finish it [2]), and nothing of what either brings: not there, not on the briefing or the stage's banner (no boss's pay named), not in the book (the owner's, 1.41.0); the briefing says how you move once the hall has no gravity (your guns' kick: nothing to pick any more, 1.40.0)",
 		m4_ask_on and m4_ask_texts.has("응애가 살려 달라고 빕니다") and m4_tell.is_empty() and gm.boss_msg == "보스 응애가 메인홀에 있습니다" and not m4_card.has("pay") and not m4_card.has("reward")
 		and not str(m4_card.trait).contains("도망") and not str(m4_card.trait).contains("보물상자") and m4_btns == ["살려준다  [1]", "처치한다  [2]"] and m4_said == [false, true] and not m4_u.ask_root.visible
-		and m4_picks.is_empty() and m4_zt.has("무중력 이동 · 2페이즈") and m4_zt.has(Player.zg_hint() + " · 제트팩은 쓸 수 없습니다") and str(Store.save0().get("mite", "?")) == "" and not Store.settings0(false).has("zerog"),
+		and m4_picks.is_empty() and m4_zt.has("무중력 이동 · 2페이즈") and m4_zt.has(Player.zg_hint()) and m4_zt.any(func(t): return str(t).begins_with("제트백팩 (필수) · 점프를 두 번 눌러 켜면 "))
+		and str(Store.save0().get("mite", "?")) == "" and not Store.settings0(false).has("zerog"),
 		[m4_ask_texts, m4_tell, gm.boss_msg, m4_btns, m4_said, m4_picks.size(), m4_zt])
 	# a reach measured along a whole length (응애's rolling ball over a frame, a star bullet against you standing)
 	check("stage 4: a reach is measured along its whole length", absf(Robots.seg_dist(Vector3(0, 1, 0), Vector3(10, 1, 0), Vector3(5, 0, 0.4), Vector3(5, 1.7, 0.4)) - 0.4) < 1e-5)
@@ -1692,6 +1778,65 @@ func _ready() -> void:
 	gm.begin(15)
 	check("4-3 lost and tried again: back at the hall's door with everything as it was (no save point: the bridge and the corridor are stages of their own)",
 		s4_fell and not gm.ended and absf(pl.pos.x - float(Ship.STARTS.hall.x)) < 0.01 and gm.boss != null and gm.boss.hp == gm.boss.max_hp and not gm.has_method("take_save"), [s4_fell, pl.pos])
+	# 4-3's second phase (1.57.0, the owner's): the jetpack in the hall without gravity flies you every way at will: the way you look
+	# (looking up, up that way) and back, to either side, straight up and down; it holds you still when you let go (the guns still
+	# kick you; it brings you back), tops out at its speed (half again with Shift), burns no fuel there, and goes out with the
+	# gravity coming back. One lit on the floor before the gravity goes flies on through it (until 1.57.0 it went out)
+	gm.begin(15); s4_sh = w.ship; pl.invuln = 1e9; var zj_keep: int = int(Store.save.items.jet); var zj_clock := [500.0]
+	var zj_run := func(sec: float, pin := Vector3.INF) -> void:
+		for zj_i in roundi(sec * 30.0):
+			if pin != Vector3.INF: pl.pos = pin
+			zj_clock[0] = float(zj_clock[0]) + 1.0 / 30.0; pl.update(1.0 / 30.0, cam, float(zj_clock[0])); s4_sh.update(1.0 / 30.0, float(zj_clock[0]))
+	Store.save.items.jet = 1; pl.jet_end(); pl.jet_tap(200.0); pl.jet_tap(200.1); var zj_lit0 := [pl.jet_on, pl.vel.y >= 3.0, int(Store.save.items.jet)]
+	s4_sh.break_gravity(); var zj_through := pl.jet_on and pl.zero_g and s4_sh.zero_g
+	# (in the open over the pit, north of the device on its middle line: clear of the landings' corner pillars, nothing within 6.5 m)
+	var zj_at := Vector3(66.5, 8.0, -122.0); var zj_free := true
+	for zj_x in [-1, 0, 1]:
+		for zj_y in [-1, 0, 1]:
+			for zj_z in [-1, 0, 1]:
+				for zj_r: float in [0.0, 3.25, 6.5]:
+					var zj_p := zj_at + Vector3(zj_x, zj_y, zj_z).normalized() * zj_r
+					zj_free = zj_free and Phys.collide_at(zj_p.x, zj_p.y, zj_p.z, Player.R, Player.HEIGHT) == null and Phys.ground_at(zj_p.x, zj_p.y, zj_p.z, Player.R) < zj_p.y - 0.5
+	var zj_yaw := 0.5; var zj_moves := {}
+	var zj_fwd := func(p_: float) -> Vector3: return -Basis.from_euler(Vector3(p_, zj_yaw, 0.0), EULER_ORDER_YXZ).z
+	var zj_right := Vector3(cos(zj_yaw), 0.0, -sin(zj_yaw))
+	var zj_ways := [["forward", 1.0, 0.0, false, false, 0.0, zj_fwd.call(0.0)], ["forward, looking up", 1.0, 0.0, false, false, 0.7, zj_fwd.call(0.7)],
+		["back", -1.0, 0.0, false, false, 0.0, -zj_fwd.call(0.0)], ["right", 0.0, 1.0, false, false, 0.0, zj_right], ["left", 0.0, -1.0, false, false, 0.0, -zj_right],
+		["up", 0.0, 0.0, true, false, 0.0, Vector3.UP], ["down", 0.0, 0.0, false, true, 0.0, Vector3.DOWN]]
+	for zj_w: Array in zj_ways:
+		pl.pos = zj_at; pl.vel = Vector3.ZERO; pl.yaw = zj_yaw; pl.pitch = float(zj_w[5])
+		pl.in_f = float(zj_w[1]); pl.in_s = float(zj_w[2]); pl.in_up = bool(zj_w[3]); pl.in_down = bool(zj_w[4])
+		zj_run.call(1.0); var zj_mv: Vector3 = pl.pos - zj_at
+		zj_moves[zj_w[0]] = [snappedf(zj_mv.length(), 0.01), snappedf(zj_mv.normalized().dot(zj_w[6]), 0.001), snappedf(pl.vel.length(), 0.01)]
+		pl.in_f = 0.0; pl.in_s = 0.0; pl.in_up = false; pl.in_down = false
+	var zj_ways_ok: bool = zj_moves.values().all(func(m): return float(m[0]) > 4.0 and float(m[1]) > 0.995 and float(m[2]) > 6.5 and float(m[2]) <= float(Player.JET_ZG.top) + 1e-3)
+	# let go: held still, from a drift and from a shot's kick
+	pl.pos = zj_at; pl.pitch = 0.0; pl.vel = Vector3(3.0, -2.0, 1.0); zj_run.call(2.0); var zj_hold0 := pl.vel.length()
+	pl.pos = zj_at; pl.vel = Vector3.ZERO; pl.push(Vector3(0, 0, -1), "sniper"); var zj_kick := pl.vel.length(); zj_run.call(2.0, zj_at); var zj_hold1 := pl.vel.length()
+	# its top speed, every way at once (pinned in the open: only the speed is measured), and with Shift
+	pl.in_f = 1.0; pl.in_s = 1.0; pl.in_up = true; zj_run.call(3.0, zj_at); var zj_top := pl.vel.length()
+	pl.in_run = true; zj_run.call(3.0, zj_at); var zj_boost := pl.vel.length()
+	pl.in_f = 0.0; pl.in_s = 0.0; pl.in_up = false; pl.in_run = false; zj_run.call(3.0, zj_at); var zj_snd_still: Vector2 = Snd._jet
+	pl.in_f = 1.0; zj_run.call(0.15, zj_at); var zj_snd_go: Vector2 = Snd._jet; Snd.jet(0.55); var zj_snd_mid: Vector2 = Snd._jet; pl.in_f = 0.0; zj_run.call(3.0, zj_at)
+	var zj_fuel := [pl.jet_on, pl.jet_t]
+	var zj_hud := Hud.new()._status(pl, gm, false); var zj_hud_t := Hud.new()._status(pl, gm, true)
+	# the gravity back: it goes out, and you come down softly as without it
+	s4_sh.restore_gravity(); var zj_after := [pl.jet_on, pl.zero_g, pl.chute]
+	# lit while floating: no kick up (it holds you where you are), its one go used
+	gm.begin(15); s4_sh = w.ship; s4_sh.break_gravity(); pl.vel = Vector3(0, 1.1, 0); Store.save.items.jet = 1; pl.jet_tap(300.0); pl.jet_tap(300.1)
+	var zj_lit1 := [pl.jet_on, snappedf(pl.vel.y, 0.001), int(Store.save.items.jet)]
+	pl.jet_end(); s4_sh.restore_gravity(); Store.save.items.jet = zj_keep
+	check("4-3's second phase (the owner's, 1.57.0): the jetpack in the hall without gravity flies you every way at will: the way you look and back (looking up, up that way), to either side, straight up and down",
+		zj_free and zj_ways_ok and zj_moves.size() == 7, [zj_free, zj_moves])
+	check("4-3's jetpack without gravity: let go, it holds you still (from a drift, and from a shot's kick: the guns still push you); at most %.1f m/s every way at once, half again with Shift; it sounds as hard as it pushes (held still a soft hiss, a third of its hover's on the ground; setting off, its loud roar; between the two the one take fading into the other)" % float(Player.JET_ZG.top),
+		zj_hold0 < 0.1 and zj_kick > 5.0 and zj_hold1 < 0.1 and zj_top > float(Player.JET_ZG.top) - 0.1 and zj_top <= float(Player.JET_ZG.top) + 1e-3
+		and zj_boost > float(Player.JET_ZG.top) * float(Player.JET_ZG.boost) - 0.1 and zj_boost <= float(Player.JET_ZG.top) * float(Player.JET_ZG.boost) + 1e-3
+		and zj_snd_still.x > 0.25 and zj_snd_still.x < 0.4 and zj_snd_still.y < 0.01 and zj_snd_go.y > 0.5 and zj_snd_mid.is_equal_approx(Vector2(0.5, 0.5 * 0.65 / 0.85)),
+		[zj_hold0, zj_kick, zj_hold1, zj_top, zj_boost, zj_snd_still, zj_snd_go, zj_snd_mid])
+	check("4-3's jetpack without gravity burns no fuel there (lit on the floor before the gravity went, it flew on through it), says so on the screen, and goes out with the gravity coming back (down softly, as without it); lit while floating it does not kick you up",
+		zj_lit0 == [true, true, 0] and zj_through and zj_fuel == [true, 10.0] and zj_hud.begins_with("제트백팩 · 무중력 비행 · WASD 보는 쪽으로 · Space 위로 · Ctrl(C) 아래로 · ")
+		and zj_hud_t.begins_with("제트백팩 · 무중력 비행 · 보는 쪽으로 이동 · 점프 위로 · 내려가기 아래로 · ") and zj_after == [false, false, true] and zj_lit1 == [true, 1.1, 0],
+		[zj_lit0, zj_through, zj_fuel, zj_hud, zj_hud_t, zj_after, zj_lit1])
 	# ---------------- stage 5: the toy room ----------------
 	gm.begin(9); var s5_tf: ToyFoes = en.toys; pl.invuln = 1e9
 	var s5_kinds := {}
@@ -3619,16 +3764,17 @@ func _ready() -> void:
 			and is_equal_approx(float(c_D.open), 1.0) and c_D.mode == "open" and absf(c_bee.pos.x - (float(c_D.x) + 2.8)) < 0.05 and absf(c_bee.pos.z - (c_D.z0 + c_D.z1) / 2.0) < 0.5 and c_face < 0.05
 			and ct.fade_to == 1.0 and S4.door_open == 0.0 and (c_skip41 or (c_open_mid > 0.3 and c_open_mid < 1.0 and c_bee_mid.x > float(c_D.x) + 4.0 and Snd.played.has("clank") and Snd.played.has("alarm"))),
 			[c_k41, c_open_mid, c_bee_mid, c_bee.pos if c_bee != null else null, c_face, c_D.mode])
-	# 4-2 cleared (the owner's, 1.37.0): in the control room the door in its left wall slides open onto the way to the main hall; then black
+	# 4-2 cleared (the owner's, 1.37.0): in the control room the door in its left wall (under its left stair since 1.57.0) slides open
+	# onto the way to the main hall; then black
 	for c_skip42 in [false, true]:
 		gm.begin(14); S4 = w.ship; var c_LD: Dictionary = S4.doors[2]; Snd.played.clear(); c_done[0] = 0; ct.start_outro(c_end); var c_k42 := ct.kind(); var c_lmid := -1.0; var c_cam42 := Vector3.ZERO; var c_look42 := Vector3.ZERO
 		if c_skip42: c_run.call(0.5); ct.skip()
 		else:
 			c_run.call(1.6); c_lmid = float(c_LD.open); c_run.call(3.0); c_cam42 = cam.global_position; c_look42 = -cam.global_transform.basis.z; c_run.call(3.5)
 		var c_lm := Ship.door_mid(c_LD)
-		check("4-2's ending: in the control room the door in its left wall, by the one you came in at, slides open on the passage to the main hall's door, the view drawn up to it; then black, the door open for good, the airlock left shut (%s)" % ("skipped" if c_skip42 else "watched"),
+		check("4-2's ending: in the control room the door in its left wall, under its left stair (1.57.0; by the one you came in at until then), slides open on the passage to the main hall's door, the view drawn up to it; then black, the door open for good, the airlock left shut (%s)" % ("skipped" if c_skip42 else "watched"),
 			c_k42 == "leftdoor" and c_LD.get("left", false) and c_done[0] == 1 and not ct.active() and is_equal_approx(float(c_LD.open), 1.0) and c_LD.mode == "open" and c_LD.col == null
-			and (c_LD.a as Node3D).position.x < c_lm.x - 2.4 and (c_LD.b as Node3D).position.x > c_lm.x + 2.4 and ct.fade_to == 1.0 and S4.door_open == 0.0 and S4.doors[1].mode == "shut"
+			and (c_LD.a as Node3D).position.x < c_lm.x - Ship.door_half(c_LD) + 0.1 and (c_LD.b as Node3D).position.x > c_lm.x + Ship.door_half(c_LD) - 0.1 and ct.fade_to == 1.0 and S4.door_open == 0.0 and S4.doors[1].mode == "shut"
 			and Phys.line_of_sight(Vector3(c_lm.x, 1.6, c_lm.y + 5.0), Vector3(c_lm.x, 1.6, c_lm.y - 12.0))
 			and (c_skip42 or (c_lmid > 0.3 and c_lmid < 1.0 and Snd.played.has("clank") and Ship.room_at(c_cam42.x, c_cam42.z) == Ship.ROOMS[0] and c_look42.z < -0.8)),
 			[c_k42, c_lmid, c_LD.open, c_LD.mode, c_cam42, c_look42])
@@ -6292,7 +6438,9 @@ func _zebra_auto(gm: Game, en: Enemies, pl: Player, g: Guns, cam: Camera3D) -> v
 	gm.begin(1); for e0 in en.list.duplicate(): en.vanish(e0)
 	pl.update(0.0, cam, 0.0)
 	var o := cam.global_position; var f := -cam.global_basis.z; var at := o + f * 8.0; at.y = Phys.ground_at(at.x, at.y + 1.0, at.z, 0.4)
-	var z: Enemies.Foe = en.spawn("zebra", at.x, at.z, {}); z.pos = at; z.g.position = at
+	# (facing you, 1.57.0: at a random yaw, turned side on, the line just past its front body ran through its head or its back and
+	# the help was not wanted; whether it was came down to what the random numbers had done before)
+	var z: Enemies.Foe = en.spawn("zebra", at.x, at.z, {"yaw": atan2(o.x - at.x, o.z - at.z)}); z.pos = at; z.g.position = at
 	var zc: Vector3 = en.part_centre(z, z.parts[1]); var zr: float = float(z.parts[1].r) * z.scale; var zd := (zc - o).normalized()
 	var side := zd.cross(Vector3.UP).normalized(); var off := (zc + side * (zr + (zc - o).length() * 0.03) - o).normalized()   # (just past its edge, within the help's reach)
 	var help_on = en.assist(o, off, 0.045, 90.0); en.skip_calm = true; var help_off = en.assist(o, off, 0.045, 90.0); en.skip_calm = false

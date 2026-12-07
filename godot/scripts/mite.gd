@@ -10,8 +10,9 @@ extends RefCounted
 ##   air, a jump, it passes under you. At 30% of its health nothing more gets through: it falters, turns on the gravity device,
 ##   rears up high and brings both front feet down on it, and blows up with it;
 ## - the device wrecked, the hall has no gravity (Ship.break_gravity): the mite flies out of the wreck in its saucer (picture 2),
-##   steering by bursts of its jets, its flames showing which way it pushes, and fires star bullets: stars of stars spreading at you
-##   (a gap between their arms is the way out), a turning spiral of them, or it dashes into you;
+##   steering by bursts of its jets, its flames showing which way it pushes, and fires star bullets: big spirals of stars turning
+##   as they spread at you (1.57.0, the owner's; a gap between their arms is the way out), a turning spray of them, or it dashes
+##   into you;
 ## - its health gone, the saucer breaks, its glass dome flies off, and the mite itself (picture 1) floats up to you, its eyes wet,
 ##   its hands together, and begs: the question (Game.ask_mite). Let go, it thanks you and gets away through a hatch in the floor
 ##   (to come back in another stage: Store.save.mite); finished, it vanishes and leaves the boss's chest (the owner's reward is to
@@ -46,7 +47,7 @@ const RING_BAND := 1.1          # a shock's glow on the floor behind its front
 const RING_QUADS := [0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6]
 # ---- phase 2: the saucer, without gravity ----
 const FLY := {"thrust": 12.0, "top": 13.0, "drag": 0.35, "near": 11.0, "far": 22.0, "cd": [2.2, 3.4], "bump": 35.0, "rise": 2.4, "dash": 20.0}
-const STAR := {"speed": 14.0, "dmg": 12.0, "r": 0.55, "life": 6.5, "spread": 0.3, "waves": 3, "gap": 0.6, "max": 420, "size": 0.9}
+const STAR := {"speed": 14.0, "dmg": 12.0, "r": 0.55, "life": 6.5, "waves": 3, "gap": 0.6, "max": 420, "size": 0.9}   # (a wave's shape: SPIRAL)
 # ---- the end ----
 const BEG_T := 2.2              # the bare mite comes up to you; then the question
 const BREAK_SIZE := 0.7
@@ -488,7 +489,8 @@ func _blowup(e: Enemies.Foe, dt: float) -> void:
 		_wreck_robot(e, c); _wreck_hall(e)
 		var S := MiteArt.saucer(e.g); k.art2 = S; MiteArt.face(S.mite, "angry")
 		_set_form(e, "saucer"); e.pos = c + Vector3(0, 1.0, 0); k.v = Vector3(0, 2.5, 0); k.mode = "rise"; k.t = 0.0; k.p2_due = false
-		R.game.say_banner("응애 · 2페이즈", "비행접시를 탄 응애가 날아오릅니다 · 무중력에서 싸웁니다 · " + Player.zg_hint(), 3.4)
+		var how := ("제트백팩으로 어느 쪽으로든 날 수 있습니다" if (R.player != null and R.player.jet_on) else ("제트백팩 · 점프를 두 번 누르면 어느 쪽으로든 날 수 있습니다" if Meta.has("jet") else Player.zg_hint()))   # (1.57.0)
+		R.game.say_banner("응애 · 2페이즈", "비행접시를 탄 응애가 날아오릅니다 · 무중력에서 싸웁니다 · " + how, 3.4)
 		Snd.play("mite_saucer", 1.0, e.pos)
 
 ## the robot in pieces, floating out from where it burst: its shell's plates, its legs, its spikes
@@ -594,7 +596,7 @@ func _keep_in(e: Enemies.Foe) -> void:
 		if qv.length() < nd: var qn := qv.normalized() if qv.length() > 0.01 else Vector2(1, 0); e.pos.x = q[0] + qn.x * nd; e.pos.z = q[1] + qn.y * nd
 	e.k.v = v
 
-## its attacks: stars of stars, a turning spiral of them, or a dash into you
+## its attacks: big spirals of stars (1.57.0; stars of stars before), a turning spray of them, or a dash into you
 func _attack(e: Enemies.Foe, dt: float, dist: float) -> void:
 	var k := e.k; var M: Dictionary = k.art2.mite
 	match str(k.mode):
@@ -623,20 +625,22 @@ func _attack(e: Enemies.Foe, dt: float, dist: float) -> void:
 				k.last = s; k.mode = "windup" if s == "dash" else s; k.t = 0.0; k.waves = 0; k.emit = 0.0
 				if s != "dash": Snd.play("mite_charge", 0.8, e.pos)
 
-## a star of stars aimed at you: its five arms out from the middle and its outline, spreading as they come (the way out: between
-## two arms); each wave turned a fifth of a point further
+## the star barrage (1.57.0, the owner's: a big spiral; until then a star of 60 stars, its five arms and outline, 0.3 wide): a flat
+## spiral of stars aimed at you, its arms wound a turn and a quarter from its middle out to a rim twice as wide as the star's was,
+## all coming on at the stars' speed and spreading as they come, and the whole of it turning slowly about its middle as it flies,
+## its arms seeming to flow outward (the way out: between two arms, moving with them); each wave turned a sixth further
+const SPIRAL := {"arms": 3, "per": 22, "turns": 1.25, "spread": 0.62, "swirl": 0.6}
 func _star_wave(e: Enemies.Foe, i: int) -> void:
 	var P = R.player; var at: Vector3 = P.pos + Vector3(0, 1.1, 0) + P.vel * 0.25; var f: Vector3 = (at - e.pos).normalized()
 	var right: Vector3 = f.cross(Vector3.UP).normalized() if absf(f.y) < 0.98 else Vector3.RIGHT; var up: Vector3 = right.cross(f).normalized()
-	var turn := i * PI / 5.0; var sp: float = STAR.spread; var col: Color = [Color(1.0, 0.92, 0.35), Color(1.0, 0.55, 0.85), Color(0.5, 0.95, 1.0)][i % 3]
-	var shoot := func(u: float, v: float) -> void: _star(e.pos + f * 3.4, (f + (right * u + up * v) * sp).normalized() * float(STAR.speed), col)
-	for a in 5:
-		var ang := turn + a * TAU / 5.0
-		for s in range(0, 6): var rr := float(s) / 5.0; shoot.call(cos(ang) * rr, sin(ang) * rr)   # (an arm, the middle once)
-		var b0 := ang; var b1 := ang + PI / 5.0; var tip := Vector2(cos(b0), sin(b0)); var inner := Vector2(cos(b1), sin(b1)) * 0.42
-		for s in range(1, 4): var q := tip.lerp(inner, s / 4.0); shoot.call(q.x, q.y)
-		var nxt := Vector2(cos(ang + TAU / 5.0), sin(ang + TAU / 5.0))
-		for s in range(1, 4): var q2 := inner.lerp(nxt, s / 4.0); shoot.call(q2.x, q2.y)
+	var turn := i * TAU / 6.0; var col: Color = [Color(1.0, 0.92, 0.35), Color(1.0, 0.55, 0.85), Color(0.5, 0.95, 1.0)][i % 3]
+	var n := int(SPIRAL.arms); var per := int(SPIRAL.per); var o := e.pos + f * 3.4
+	for a in n:
+		for s in per:
+			var rr := (float(s) + 1.0) / float(per); var ang := turn + a * TAU / n + rr * float(SPIRAL.turns) * TAU   # (out along its arm)
+			# (all at the same speed along the way to you, the rim's faster across it: a flat disc that grows as it comes; turned
+			# about the way to you, a positive turn takes `up` towards `right`, against the arms' winding: they seem to flow out)
+			_star(o, (f + (right * cos(ang) + up * sin(ang)) * rr * float(SPIRAL.spread)) * float(STAR.speed), col, f, float(SPIRAL.swirl))
 	Snd.play("mite_stars", 1.0, e.pos)
 ## the spiral: five streams turning about the way to you
 func _spiral(e: Enemies.Foe, t: float) -> void:
@@ -646,9 +650,12 @@ func _spiral(e: Enemies.Foe, t: float) -> void:
 		var ang := t * 2.3 + a * TAU / 5.0; var cone := 0.42
 		_star(e.pos + f * 3.4, (f + (right * cos(ang) + up * sin(ang)) * cone).normalized() * float(STAR.speed) * 0.85, Color(1.0, 0.85, 0.4) if a % 2 else Color(1.0, 0.6, 0.9))
 	if int(t / 0.09) % 4 == 0: Snd.play("mite_star", 0.7, e.pos)
-func _star(p: Vector3, v: Vector3, c: Color) -> void:
+## a star bullet from p at v; one of a big spiral (1.57.0) turns at w rad/s about the line from p along ax, with the rest of its wave
+func _star(p: Vector3, v: Vector3, c: Color, ax := Vector3.ZERO, w := 0.0) -> void:
 	if stars.size() >= int(STAR.max): return
-	stars.push_back({"p": p, "v": v, "life": float(STAR.life), "c": c})
+	var t := {"p": p, "v": v, "life": float(STAR.life), "c": c}
+	if w != 0.0: t.merge({"o": p, "ax": ax, "w": w})
+	stars.push_back(t)
 
 # ---------------- the end ----------------
 ## its health gone: the saucer sputters, its dome flies off, and the mite comes out
@@ -765,7 +772,10 @@ func tick(dt: float) -> void:
 		if R.fx and randf() < dt * 25.0: R.fx.glow(p - vd * 1.2, Vector3.ZERO, 0.3, 0.35, 0.08, Color(1, 0.45, 0.2, 0.85))
 	# the stars
 	for i in range(stars.size() - 1, -1, -1):
-		var t: Dictionary = stars[i]; t.life = float(t.life) - dt; var p2: Vector3 = t.p + (t.v as Vector3) * dt; t.p = p2
+		var t: Dictionary = stars[i]; t.life = float(t.life) - dt
+		if t.has("w"):   # (a big spiral's: its whole wave turning about its middle line as it comes, 1.57.0)
+			var q := Quaternion(t.ax as Vector3, float(t.w) * dt); t.p = (t.o as Vector3) + q * ((t.p as Vector3) - (t.o as Vector3)); t.v = q * (t.v as Vector3)
+		var p2: Vector3 = t.p + (t.v as Vector3) * dt; t.p = p2
 		if P != null and Robots.seg_dist(p2, p2, P.pos + Vector3(0, 0.2, 0), P.pos + Vector3(0, Player.HEIGHT, 0)) < float(STAR.r) + Player.R:
 			P.hurt(float(STAR.dmg), p2, "body"); stars.remove_at(i); Snd.play("mite_star_hit", 0.8, p2); continue
 		if float(t.life) <= 0.0 or Phys.collide_at(p2.x, p2.y - 0.15, p2.z, 0.15, 0.3) != null or p2.y < Phys.floor_y(p2.x, p2.z):

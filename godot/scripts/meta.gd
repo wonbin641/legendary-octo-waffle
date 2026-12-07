@@ -5,8 +5,8 @@ class_name Meta
 const ITEMS := {
 	"helmet": {"name": "오토바이 헬멧", "tag": "머리", "price": 1000, "desc": "머리로 오는 공격을 한 번 막아 줍니다. 막으면 부서집니다."},
 	"vest": {"name": "방탄조끼", "tag": "몸", "price": 5000, "desc": "몸으로 오는 공격을 50% 줄여 줍니다. 10번 막으면 닳아 없어집니다. 불은 못 막습니다."},
-	"jet": {"name": "제트백팩", "tag": "비행", "price": 100000, "desc": "점프(Space)를 두 번 누르면 날아오릅니다. Space는 위로, Ctrl 또는 C는 아래로. 최대 10초, 한 번 쓰면 끝입니다.",
-		"desc_touch": "점프 버튼을 두 번 누르면 날아오릅니다. 점프는 위로, 내려가기 버튼은 아래로. 최대 10초, 한 번 쓰면 끝입니다."},
+	"jet": {"name": "제트백팩", "tag": "비행", "price": 100000, "desc": "점프(Space)를 두 번 누르면 날아오릅니다. Space는 위로, Ctrl 또는 C는 아래로. 최대 10초, 한 번 쓰면 끝입니다. 4-3 무중력에서는 WASD로 보는 쪽·옆으로도 날고, 중력이 돌아올 때까지 연료가 닳지 않습니다.",
+		"desc_touch": "점프 버튼을 두 번 누르면 날아오릅니다. 점프는 위로, 내려가기 버튼은 아래로. 최대 10초, 한 번 쓰면 끝입니다. 4-3 무중력에서는 방향 패드로 보는 쪽·옆으로도 날고, 중력이 돌아올 때까지 연료가 닳지 않습니다."},
 }
 const IVORY_PRICE := 50000
 static func ivory_price() -> int: return IVORY_PRICE * Store.PAY   # what one sells for (twice the browser game's, as all income here)
@@ -23,10 +23,26 @@ static func spec(stage: int) -> Dictionary:
 		5: return {"all": _all_but(["jet", "rocket", "shotgun", "pistol"]), "any": []}
 		3: return {"all": _all_but(["jet", "shotgun", "pistol"]), "any": []}
 		7, 8: return {"all": _all_but(["pistol"]), "any": []}
-		4, 14, 15: return {"all": _all_but(["pistol", "jet", "shotgun"]), "any": []}   # (the ship's three parts alike)
+		4, 14: return {"all": _all_but(["pistol", "jet", "shotgun"]), "any": []}   # (the ship's first two parts alike)
+		15: return {"all": _all_but(["pistol", "shotgun"]), "any": []}   # (4-3 as they were, and the jetpack: MUST, 1.57.0)
 		9: return {"all": [], "any": []}
 		# (stage 6, 6-1 too since its swap mode, 1.30.0: no gun won from a boss and no helmet, vest or jetpack is wanted there)
 	return {"all": [], "any": []}
+
+## what a stage cannot go without (1.57.0, the owner's: 4-3's jetpack, for its second phase without gravity, where it flies you
+## every way at will, Player.JET_ZG). Marked 필수 wherever the kit is shown (the stage's details, the briefing, the shop's row),
+## and the briefing says plainly when you lack it. Still no lock on 출동: a replay pays nothing, so a player short of its price
+## with every stage before it won could never earn it, and never pass the stage
+const MUST := {15: ["jet"]}
+static func must(stage: int) -> Array: return MUST.get(stage, [])
+## the stages an item or gun is a must for, by their names ("4-3")
+static func must_for(id: String) -> Array:
+	var out := []
+	for st: int in MUST:
+		if (MUST[st] as Array).has(id): out.push_back(Store.STAGE_TAG[st])
+	return out
+## what of a stage's musts you lack
+static func must_missing(stage: int) -> Array: return must(stage).filter(func(id): return not has(id))
 
 ## a gun counts when it is in the layout and yours to carry (owned, rented, the pistol); an item when you have it
 static func has(id: String) -> bool:
@@ -46,12 +62,15 @@ static func fits(stage: int) -> bool:
 	return missing(stage).is_empty()
 
 static func spec_text(stage: int) -> String:
-	var s := spec(stage); var names: Array = s.all.map(func(id): return name_of(id))
+	var s := spec(stage); var names: Array = s.all.map(func(id): return name_must(stage, id))
 	for grp: Array in s.any: names.push_back(" 또는 ".join(grp.map(func(id): return name_of(id))))
 	return " · ".join(names)
 
 static func name_of(id: String) -> String:
 	return ITEMS[id].name if ITEMS.has(id) else Weapons.LIST[id].name
+## its name, with (필수) where the stage cannot go without it
+static func name_must(stage: int, id: String) -> String:
+	return name_of(id) + (" (필수)" if must(stage).has(id) else "")
 
 # ---------- money ----------
 static func spend(c: int) -> void:

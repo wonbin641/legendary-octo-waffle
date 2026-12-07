@@ -10,7 +10,7 @@ const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵�
 	9: "아이 방 전체가 싸움터 · 장난감 100개 · 플라스틱 군인, 액션 피규어, 태엽·RC 유닛, 조립 블록 피규어",
 	3: "우리 10개가 차례로 열리는 연구소 · 얼룩말·기린·코끼리를 타고 싸움 · 보스 고릴라는 방탄유리 우리에",
 	4: "우주선 에어록과 ┌자로 꺾인 복도 · CCTV 포탑, 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자·회복 물약 없음 · 로봇을 모두 처치하면 클리어 · 복도 끝 문 너머가 운전실(4-2)",
-	14: "복도 끝 2층 운전실 · 여왕벌드론과 호위 드론 15대 (드론 A 10대가 여왕벌 둘레에서 떼 지어 지킴) · 창 돌진 · 수컷벌 소환 · 꿀 · 쓰러뜨리면 메인홀 열쇠와 함께 클리어, 운전실 왼쪽 문이 열려 메인홀 가는 길이 열림",
+	14: "복도 끝 2층 운전실 · 여왕벌드론과 호위 드론 15대 (드론 A 10대가 여왕벌 둘레에서 떼 지어 지킴) · 창 돌진 · 수컷벌 소환 · 꿀 · 쓰러뜨리면 메인홀 열쇠와 함께 클리어, 운전실 왼쪽 계단 아래 문이 열려 메인홀 가는 길이 열림",
 	15: "유리 천장 너머 우주가 보이는 메인홀 · 최종 보스 응애 · 구덩이 속 거대 로봇(내려찍기 충격파는 점프로 넘기) → 무중력 속 비행접시 → 살려 달라고 비는 맨몸의 응애",
 	10: "엘프의 숲 · 엘프로 시작해 엘프·드워프·오크·악마를 교대하며 혼자 싸움 (체력은 종족마다 따로, 넷 다 쓰러지면 끝) · 엘프 60명과 대마법사 · 회복은 달샘 (악마는 불 흡수도) · 보스전 총·헬멧·제트팩 필요 없음",
 	11: "정사각형 평원 · 네 모서리의 엘프·드워프·오크·악마 건물 · 고른 종족의 건물은 아군을, 나머지 셋은 적을 소환 · 적 건물과 남은 적을 모두 쓰러뜨리면 클리어 · 보스전 총·헬멧·제트팩 필요 없음", 12: "오크의 땅 · 준비 중",
@@ -22,6 +22,7 @@ const NODE_AT := {1: [0.08, 0.17], 2: [0.248, 0.17], 3: [0.416, 0.17], 4: [0.584
 	6: [0.08, 0.50], 5: [0.08, 0.82], 7: [0.416, 0.50], 8: [0.416, 0.82], 14: [0.584, 0.50], 15: [0.584, 0.82], 11: [0.92, 0.50], 12: [0.92, 0.82], 13: [0.752, 0.50], 16: [0.752, 0.82]}
 const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [3, 7], [7, 8], [4, 14], [14, 15], [10, 11], [11, 12], [11, 13], [13, 16]]
 const BUILT := [1, 6, 5, 2, 3, 7, 8, 4, 14, 15, 9, 10, 11, 13, 16]   # stages the Godot version can play so far
+const DOT_HINT := "동그라미를 누르면 바로 출동"   # (over the board: a stage's dot starts it, 1.57.0)
 const RACE_SHORT := {"elf": "엘", "dwarf": "드", "orc": "오", "demon": "악"}
 
 var f_title: Font; var f_body: Font; var f_bold: Font; var f_mono: Font
@@ -244,7 +245,8 @@ func _build_menu() -> void:
 		var b := Button.new(); b.flat = true; b.focus_mode = Control.FOCUS_ALL
 		var fs := StyleBoxFlat.new(); fs.draw_center = false; fs.border_color = SODIUM; fs.set_border_width_all(2); b.add_theme_stylebox_override("focus", fs)
 		for st in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
-		b.pressed.connect(func() -> void: sel = s; refresh_menu()); board.add_child(b); stage_btns[s] = b
+		b.gui_input.connect(func(ev: InputEvent) -> void: _stage_down(s, ev))
+		b.pressed.connect(func() -> void: _stage_press(s)); board.add_child(b); stage_btns[s] = b
 	detail = PanelContainer.new(); detail.add_theme_stylebox_override("panel", _box(Color(NIGHT, 0.74), LINE, 1, 14)); root.add_child(detail)
 	var dv := vbox(8); detail.add_child(dv)
 	d_code = lbl("", f_mono, 12, SODIUM); dv.add_child(d_code)
@@ -311,6 +313,33 @@ func _node_pos(s: int) -> Vector2:
 	var a: Array = NODE_AT[s]; var inner := Vector2(board.size.x - 24.0, board.size.y - top - (30.0 if m == "pc" else 8.0) - (10.0 if m == "pc" else 34.0))   # room for the last row's label
 	return Vector2(12.0 + a[0] * inner.x, top + a[1] * inner.y)
 
+## a stage's dot on the board, its radius as drawn: bigger for the one picked, smaller off a computer's screen
+func _dot_r(s: int) -> float:
+	return (20.0 if s == sel else 15.0) * (1.0 if _mode() == "pc" else 0.7)
+## whether a point on a stage's button (in its own coordinates) is on its dot: above the label box, within a finger's width of it
+func _on_dot(s: int, at: Vector2) -> bool:
+	var b: Button = stage_btns[s]; var c := _node_pos(s) - b.position; var r := _dot_r(s)
+	return at.y <= c.y + r + 4.0 and absf(at.x - c.x) <= maxf(r + 8.0, 22.0)
+## where a press came down on a stage's button (a mouse or a finger), and when
+func _stage_down(s: int, ev: InputEvent) -> void:
+	var at = null
+	if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and ev.pressed: at = (ev as InputEventMouseButton).position
+	elif ev is InputEventScreenTouch and ev.pressed: at = (ev as InputEventScreenTouch).position
+	if at != null: (stage_btns[s] as Button).set_meta("down", [_on_dot(s, at), Time.get_ticks_msec()])
+## a stage on the board pressed: its label box (or a key) picks it, its details beside the board and the briefing from there; its dot
+## (the owner's, 1.57.0) starts it at once, if it is open
+func _stage_press(s: int) -> void:
+	var b: Button = stage_btns[s]; var d = b.get_meta("down", null)
+	if b.has_meta("down"): b.remove_meta("down")
+	var dot: bool = d is Array and bool(d[0]) and Time.get_ticks_msec() - int(d[1]) < 2000
+	sel = s; refresh_menu()
+	if dot: start_now(s)
+## straight into a stage, as its briefing's 출동 does, with the choices the briefing last had (its mode, your people, 무적); where
+## there is nothing to fight with, the briefing stays up to say so
+func start_now(s: int) -> void:
+	if not Store.stage_open(s) or not BUILT.has(s): return
+	open_brief(s); _deploy()
+
 func _place_nodes() -> void:
 	var gap: float = board.size.x * (float(NODE_AT[2][0]) - float(NODE_AT[1][0]))   # (one column to the next: no label box wider, less a little)
 	var m := _mode(); var w := minf(124.0 if m == "pc" else 80.0, gap - 6.0); var h := 46.0 + (58.0 if m == "pc" else 46.0)   # the dot, then the label box
@@ -329,14 +358,16 @@ func _draw_board() -> void:
 	var m := _mode(); var pc := m == "pc"
 	if m != "phone":
 		board.draw_string(f_mono, Vector2(16, 22), "작전 경로", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL); board.draw_string(f_title, Vector2(92, 24), "스테이지를 고르세요", HORIZONTAL_ALIGNMENT_LEFT, -1, 18 if pc else 15, INK)
-	else: board.draw_string(f_mono, Vector2(10, 14), "작전 경로 · 스테이지를 고르세요", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, STEEL)
+		var tw := f_title.get_string_size("스테이지를 고르세요", HORIZONTAL_ALIGNMENT_LEFT, -1, 18 if pc else 15).x   # (and what a dot does: 1.57.0)
+		board.draw_string(f_mono, Vector2(92 + tw + 12, 22), DOT_HINT, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL)
+	else: board.draw_string(f_mono, Vector2(10, 14), "작전 경로 · 스테이지를 고르세요 · " + DOT_HINT, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, STEEL)
 	for t in TRACKS:
 		var a := _node_pos(t[0]); var b := _node_pos(t[1]); var open := Store.stage_open(t[1])
 		if open: board.draw_line(a, b, SODIUM, 4.0 if pc else 3.0)
 		else: board.draw_dashed_line(a, b, Color(INK, 0.3), 3.0 if pc else 2.0, 6.0)
 	for s in Store.STAGE_ORDER:
 		var p := _node_pos(s); var st: Array = _status(s); var picked: bool = s == sel
-		var r := (20.0 if picked else 15.0) * (1.0 if pc else 0.7)
+		var r := _dot_r(s)
 		if picked:   # the picked stage: a lit lamp with a play mark
 			board.draw_circle(p, r + 6, Color(SODIUM, 0.22)); board.draw_circle(p, r, SODIUM)
 			board.draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.3, -r * 0.42), p + Vector2(r * 0.48, 0), p + Vector2(-r * 0.3, r * 0.42)]), NIGHT)
@@ -396,7 +427,7 @@ func refresh_menu() -> void:
 	var fit := Meta.fits(sel); var miss := Meta.missing(sel)
 	var no_spec: bool = Meta.spec(sel).all.is_empty() and Meta.spec(sel).any.is_empty()
 	d_spec.text = "—" if no_spec else ("적합" if fit else "부적합"); d_spec.add_theme_color_override("font_color", INK if no_spec else (VITAL if fit else ALARM))
-	d_spec_list.text = "" if no_spec else "권장 스펙 · " + Meta.spec_text(sel) + ("" if fit else "\n없는 것 · " + ", ".join(miss.map(func(id): return Meta.name_of(id))))
+	d_spec_list.text = "" if no_spec else "권장 스펙 · " + Meta.spec_text(sel) + ("" if fit else "\n없는 것 · " + ", ".join(miss.map(func(id): return Meta.name_must(sel, id))))
 	var built := BUILT.has(sel)
 	d_go.disabled = not open or not built
 	d_msg.text = ("스테이지 %s을 깨면 열립니다" % Store.STAGE_TAG[Store.NEEDS[sel]] if Store.NEEDS.has(sel) else "") if not open else ("" if built else "이 스테이지는 아직 Godot판에 옮기지 않았습니다")
@@ -463,7 +494,8 @@ func _gun_row(id: String, rec := false) -> Control:
 
 func _item_row(id: String, rec := false) -> Control:
 	var I: Dictionary = Meta.ITEMS[id]; var have: bool = int(Store.save.items[id]) > 0; var price: int = 0 if Store.settings.dev else I.price
-	return _row(I.name, I.tag, I.desc_touch if (is_touch and I.has("desc_touch")) else I.desc, Meta.item_state(id), Store.won(price) if price > 0 else "무료 · 개발자 모드",
+	var tag: String = I.tag + "".join(Meta.must_for(id).map(func(t): return " · %s 필수" % t))   # (the jetpack: 4-3's must, 1.57.0)
+	return _row(I.name, tag, I.desc_touch if (is_touch and I.has("desc_touch")) else I.desc, Meta.item_state(id), Store.won(price) if price > 0 else "무료 · 개발자 모드",
 		[["보유 중" if have else "구매", func() -> void: shop_msg.text = Meta.buy_item(id); _after_buy(), have or Store.save.money < price]], have, [], rec)
 
 func _after_buy() -> void:
@@ -1289,8 +1321,9 @@ func _brief_gear() -> void:
 	var ready := []; var lo := game.layout()
 	for i in 7:
 		if lo[i] != null: ready.push_back("%d %s" % [i + 1, Weapons.LIST[lo[i]].short])
-	var fit := Meta.fits(sel)
+	var fit := Meta.fits(sel); var lack := Meta.must_missing(sel)
 	br_gear.text = ("지도 오른쪽 아래 구석(동남쪽 끝)에 내립니다\n" if sel == Store.ST_ARMED else "") + ("출동하면 쓸 무기 · " + " · ".join(ready) if not ready.is_empty() else "넣은 무기가 없습니다 · 무기를 하나 이상 넣어야 출동할 수 있습니다") + "\n권장 스펙 · " + ("적합" if fit else "부적합")
+	if not lack.is_empty(): br_gear.text += " · 필수 장비 없음: " + ", ".join(lack.map(func(id): return Meta.name_of(id))) + " · 상점에서 살 수 있습니다"   # (1.57.0: 4-3's jetpack)
 	br_gear.add_theme_color_override("font_color", SODIUM if fit else ALARM); br_go.disabled = ready.is_empty()
 
 func _deploy() -> void:
@@ -1323,12 +1356,17 @@ func _build_map() -> void:
 	mp_hint.add_theme_color_override("font_color", STEEL)
 
 ## the map screen, over the paused fight
-## 4-3's briefing: how you move in the hall once its gravity is gone (by your guns' kick alone, and kicking off what you touch;
-## 1.39.0 let you pick a spacesuit's thrusters instead, which the owner took out, 1.40.0)
+## 4-3's briefing: how you move in the hall once its gravity is gone (by your guns' kick, and kicking off what you touch; 1.39.0
+## let you pick a spacesuit's thrusters instead, which the owner took out, 1.40.0), and (1.57.0, the owner's) the jetpack, its
+## must, which flies you there every way at will: red when you have none
 func _zerog_note() -> void:
 	var box := vbox(8); box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; br_modes.add_child(box)
 	box.add_child(lbl("무중력 이동 · 2페이즈", f_mono, 11, STEEL))
-	box.add_child(lbl(Player.zg_hint() + " · 제트팩은 쓸 수 없습니다", f_body, 12, INK, true))
+	box.add_child(lbl(Player.zg_hint(), f_body, 12, INK, true))
+	var has_jet := Meta.has("jet")
+	var jl := lbl("제트백팩 (필수) · 점프를 두 번 눌러 켜면 " + Player.jet_zg_hint(is_touch) + " · 무중력에서는 연료가 닳지 않고 중력이 돌아오면 꺼집니다 · 1페이즈에서 켜면 10초 뒤 꺼지니 아껴 두세요"
+		+ ("" if has_jet else "\n제트백팩이 없습니다 · 상점에서 살 수 있습니다"), f_body, 12, INK if has_jet else ALARM, true)
+	jl.set_meta("jet_note", true); box.add_child(jl)
 
 ## stage 6-1's choices on the briefing: the wood on your own, or one of the two team battles; for a battle, your people and
 ## the alchemical bomb you carry

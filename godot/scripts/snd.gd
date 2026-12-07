@@ -261,11 +261,14 @@ func loop(name: String, gain: float) -> void:
 		if keep_log: played.push_back(name)
 
 ## the jetpack (the browser game's jet: band-passed noise, louder and brighter with thrust: 0.8 as it lights, 0.45 hovering,
-## 0.85 climbing, 0 off), made of its two takes at those levels and eased as there (a tenth of a second)
+## 0.85 climbing, 0 off), made of its two takes at those levels and eased as there (a tenth of a second). Between 0.45 and 0.65
+## (only 4-3's flight without gravity asks for those, 1.57.0) the one take fades into the other, never louder than either
 var _jet := Vector2.ZERO
 func jet(level: float, dt := 0.0) -> void:
 	var want := Vector2.ZERO
-	if level > 0.0: want = Vector2(0.0, level / 0.85) if level >= 0.65 else Vector2(level / 0.45, 0.0)
+	if level >= 0.65: want = Vector2(0.0, level / 0.85)
+	elif level > 0.45: var u := (level - 0.45) / 0.2; want = Vector2(1.0 - u, u * 0.65 / 0.85)
+	elif level > 0.0: want = Vector2(level / 0.45, 0.0)
 	_jet = want if (level <= 0.0 or dt <= 0.0) else _jet + (want - _jet) * (1.0 - exp(-dt / 0.08))
 	loop("jet_lo", _jet.x); loop("jet_hi", _jet.y)
 
