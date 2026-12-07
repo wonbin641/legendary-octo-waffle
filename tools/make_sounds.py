@@ -153,6 +153,48 @@ def ruler_strike(seed, gain=1.0, ring=1.0, d=0.0):
     in its modes (RULER_MODES), buzzing"""
     return [NO(seed, 0.005, 'highpass', 5200, 2600, 0.7, 0.9 * gain, d), NO(seed + 1, 0.035, 'bandpass', 2400, 1200, 0.9, 0.7 * gain, d),
             struck(1.0, RULER_MODES, 0.22, 0.6 * gain * ring, d, 0.0008)]
+# ---- stage 5's things to throw (1.61.0, ThrowArt, Throws: the snap, the soda can bomb, the chalk eraser) ----
+def crackle(seed, dur, rate, gain, d=0.0, f=4200.0, fade=True):
+    """sparks, or a wick burning: little clicks at random (rate a second), each a few milliseconds of bright noise, dying
+    away over dur (fade)"""
+    rng = random.Random(seed); out = []; t = 0.0; k = 0
+    while True:
+        t += rng.expovariate(rate)
+        if t >= dur: return out
+        g = gain * rng.uniform(0.35, 1.0) * ((1.0 - t / dur) if fade else 1.0)
+        out.append(NO(seed * 100 + k, rng.uniform(0.002, 0.006), 'highpass', f * rng.uniform(0.8, 1.3), f * 0.7, 0.8, g, d + t)); k += 1
+def fizz(seed, dur, gain, d=0.0, fall=0.9, rise=0.03):
+    """soda spraying out of a hole under pressure: its hiss (3-9 kHz) sputtering, its wet middle under it; quieter as the
+    pressure goes (fall: the time it takes to come down most of the way)"""
+    rng = random.Random(seed); sp = [rng.uniform(0.45, 1.0) for _ in range(int(dur * 40) + 3)]
+    def sputter(t):
+        x = t * 40; i = int(x); u = x - i
+        return sp[i] * (1 - u) + sp[i + 1] * u
+    amp = lambda t: gain * sputter(t) * min(1.0, t / rise, (dur - t) / 0.08) * (0.35 + 0.65 * math.exp(-t / fall))
+    return [swept(seed, dur, 'highpass', 0.7, lambda t: 3800 + 700 * math.sin(t * 7.0), amp, d),
+            swept(seed + 1, dur, 'bandpass', 1.1, lambda t: 1300 + 500 * sputter(t), lambda t: amp(t) * 0.4, d)]
+def slosh(seed, g, d, hi=1.0):
+    """the soda slapping an end of its can as it is shaken: a wet 'chk' (1-2 kHz, its spray over it), the thin can's ring,
+    a little fizz"""
+    return [NO(seed, 0.035, 'bandpass', 1700 * hi, 900 * hi, 1.1, 1.3 * g, d), NO(seed + 1, 0.025, 'highpass', 4200 * hi, 3000, 0.8, 0.6 * g, d + 0.003),
+            struck(1.0, [(1650 * hi, 1.0, 0.012), (2900 * hi, 0.5, 0.008)], 0.05, 0.2 * g, d, 0.001), NO(seed + 2, 0.05, 'highpass', 5500, 4500, 0.8, 0.15 * g, d + 0.012)]
+def tonk(seed, g, hi=1.0):
+    """the can (soda still in it) knocking on the floor: a hollow tonk, its thin wall's ring short (the soda in it damps it),
+    a slosh inside"""
+    return [NO(seed, 0.006, 'bandpass', 3400 * hi, 2400 * hi, 1.2, 0.45 * g), struck(1.0, [(420 * hi, 1.0, 0.035), (1130 * hi, 0.6, 0.02), (2270 * hi, 0.35, 0.012), (3480 * hi, 0.2, 0.008)], 0.12, 0.4 * g, 0.0, 0.001),
+            NO(seed + 1, 0.05, 'bandpass', 1300 * hi, 700, 1.0, 0.25 * g, 0.012)]
+def thock(seed, g, hi=1.0):
+    """the eraser striking, its wooden back or its felt: a dull knock (the felt takes its edge off), chalk dust knocked out
+    of it"""
+    return [NO(seed, 0.012, 'bandpass', 1500 * hi, 900 * hi, 1.0, 0.5 * g), struck(1.0, [(330 * hi, 1.0, 0.025), (860 * hi, 0.55, 0.014), (1750 * hi, 0.25, 0.007)], 0.09, 0.5 * g, 0.0, 0.0015),
+            T('sine', 150 * hi, 90, 0.05, 0.25 * g), NO(seed + 1, 0.14, 'highpass', 2400, 1600, 0.7, 0.12 * g, 0.006)]
+def whoosh(seed, peak=0.06, hz=1.0, gain=0.42):
+    """an arm thrown forward past your ear (Throws: as the swing comes forward): the air torn, louder and higher as fast as
+    the hand goes, gone as it lets go (peak: its fastest)"""
+    def v(t): return math.exp(-((t - peak) / (0.035 if t < peak else 0.07)) ** 2)
+    return [swept(seed, 0.24, 'bandpass', 0.9, lambda t: (380 + 1300 * v(t)) * hz, lambda t: gain * v(t) ** 1.5),
+            swept(seed + 1, 0.24, 'highpass', 0.7, lambda t: (2600 + 1800 * v(t)) * hz, lambda t: gain * 0.25 * v(t) ** 3)]
+SODA_SHAKE = (0.13, 0.32, 9.0)   # ThrowArt.SHAKE: the can shaken from 0.13 s into the throw for 0.32 s, up and down 9 times a second
 SOUNDS = {
     # ---- stage 5, the toy room: plastic, springs, rubber bands, water. no real gunfire ----
     # the foam-dart blaster (1.52.0, NerfArt), as the owner's film sounds: each shot a short 'puk' of air, broad (each octave
@@ -816,6 +858,48 @@ SOUNDS = {
     # close, uneven partials) and its knock, the ruler's own ring under them
     'toy_rslap_tin': lambda: ruler_strike(5124, 0.8, 0.7) + [struck(1.0, [(1180, 1.0, 0.07), (1665, 0.75, 0.055), (2330, 0.6, 0.045), (3105, 0.45, 0.035), (3980, 0.3, 0.025), (5200, 0.2, 0.016)], 0.3, 0.15),
                                                         T('sine', 420, 380, 0.04, 0.2)],
+    # stage 5's things to throw (1.61.0, the owner's: ThrowArt, Throws), as the owner's films sound. Thrown, each: the arm
+    # past your ear (two takes)
+    'toy_throw': lambda: whoosh(5340),
+    'toy_throw__1': lambda: whoosh(5342, 0.055, 1.06),
+    # the snap (콩알탄) going off as it meets anything: a crack broad from 120 Hz to 12 kHz, loudest at 2-5 kHz, down 7 dB in
+    # 40 ms and 20 in 120 (as the film's), its pop of air under it, its sparks crackling, its paper's hiss, the room after it
+    'toy_snap': lambda: [NO(5200, 0.008, 'highpass', 6000, 3000, 0.7, 1.4), NO(5201, 0.11, 'bandpass', 3200, 1800, 0.7, 1.5), NO(5208, 0.09, 'highpass', 5500, 4200, 0.7, 0.9),
+                         NO(5202, 0.06, 'bandpass', 1100, 600, 0.8, 0.7), NO(5203, 0.09, 'lowpass', 900, 200, 0.7, 0.3), T('sine', 160, 60, 0.08, 0.22), NO(5204, 0.3, 'highpass', 3500, 2500, 0.8, 0.16, 0.01),
+                         NO(5205, 0.05, 'bandpass', 2200, 1000, 1.0, 0.22, 0.045), NO(5206, 0.08, 'bandpass', 1800, 900, 1.0, 0.1, 0.1)] + crackle(5207, 0.22, 45.0, 0.3, 0.012),
+    # the can bomb: shaken (its six slaps as ThrowArt shakes it, SODA_SHAKE, louder as the shaking swells and goes; the
+    # pressure's fizz after)
+    'toy_can_shake': lambda: [l for k in range(6) for l in slosh(5220 + 3 * k, min(1.0, 2.5 * math.sin(math.pi * (0.25 + 0.5 * k) / SODA_SHAKE[2] / SODA_SHAKE[1])),
+                                                                 SODA_SHAKE[0] + (0.25 + 0.5 * k) / SODA_SHAKE[2], 1.0 if k % 2 == 0 else 0.86)] + fizz(5240, 0.3, 0.06, 0.45),
+    # ...let go: its plastic clip snapping off, its key ring jingling, the wick catching (fsst)
+    'toy_can_lever': lambda: [NO(5250, 0.004, 'highpass', 5000, 3000, 0.8, 0.6), NO(5251, 0.02, 'bandpass', 1900, 1200, 1.6, 0.45), T('triangle', 820, 520, 0.03, 0.2),
+                              struck(1.0, [(3150, 1.0, 0.06), (4720, 0.7, 0.045), (6130, 0.5, 0.03), (2380, 0.3, 0.05)], 0.2, 0.12, 0.012),
+                              struck(1.0, [(3410, 1.0, 0.05), (5020, 0.6, 0.035)], 0.15, 0.07, 0.07),
+                              swept(5252, 0.22, 'highpass', 0.7, lambda t: 2500 + 6000 * t, lambda t: 0.3 * min(1.0, t / 0.05) * math.exp(-t / 0.12), 0.03)],
+    # ...its fuse (Throws.FUSE, 2.5 s): the soda spraying out as it flies and lies, the wick sizzling; quieter as it goes
+    'toy_can_hiss': lambda: fizz(5260, 2.45, 0.3) + crackle(5262, 2.45, 22.0, 0.2, 0.05),
+    # ...knocking on the floor (two takes)
+    'toy_can_bounce': lambda: tonk(5270, 1.0),
+    'toy_can_bounce__1': lambda: tonk(5273, 0.9, 1.08),
+    # ...going off (as the film's: a deep boom, 20-120 Hz the loudest at first, and its 300-800 Hz, gone in 0.2 s; then the
+    # soda's great fizz, 2-12 kHz, coming up half a second after and hissing on): the lid's pop, the boom, the soda bursting
+    # out, its drops coming down, the lid ringing as it flies, sparks
+    'toy_can_pop': lambda: [NO(5280, 0.006, 'highpass', 7000, 4000, 0.7, 1.0), NO(5281, 0.04, 'bandpass', 2000, 900, 0.8, 0.9), T('sine', 340, 900, 0.035, 0.4),
+                            T('sine', 95, 38, 0.32, 0.85), T('sine', 60, 30, 0.4, 0.5), NO(5282, 0.3, 'lowpass', 500, 90, 0.7, 0.9), NO(5283, 0.22, 'bandpass', 520, 300, 0.9, 0.7),
+                            swept(5284, 0.5, 'highpass', 0.7, lambda t: 5200 - 2400 * t, lambda t: 0.45 * min(1.0, t / 0.01) * math.exp(-t / 0.12)),
+                            swept(5285, 0.6, 'bandpass', 0.9, lambda t: 1300 - 600 * t, lambda t: 0.55 * min(1.0, t / 0.008) * math.exp(-t / 0.15))]
+                           + fizz(5286, 1.9, 0.32, 0.35, 1.2, 0.35)
+                           + [NO(5290 + i, 0.03, 'bandpass', 900 + 260 * (i % 4), 500, 1.4, 0.28 * (1 - i / 14), 0.15 + 0.06 * i) for i in range(12)]
+                           + [struck(1.0, [(1830, 1.0, 0.09), (3120, 0.6, 0.06), (4870, 0.35, 0.04)], 0.35, 0.1, 0.012)] + crackle(5310, 0.4, 40.0, 0.22),
+    # the chalk eraser striking (two takes)
+    'toy_eraser_hit': lambda: thock(5320, 1.0),
+    'toy_eraser_hit__1': lambda: thock(5323, 0.95, 1.07),
+    # ...its cloud blooming (as the film's: a deep, long whoomph, 20-120 Hz the loudest, rumbling on for two seconds and more;
+    # the dust's rush at first, a breath of a hiss as it hangs)
+    'toy_chalk_puff': lambda: [swept(5330, 2.6, 'lowpass', 0.7, lambda t: 140 + 900 * math.exp(-t / 0.2), lambda t: 0.9 * min(1.0, t / 0.04) * (0.25 + 0.75 * math.exp(-t / 0.35)) * min(1.0, (2.6 - t) / 0.8)),
+                               swept(5331, 1.4, 'bandpass', 0.8, lambda t: 700 + 1400 * math.exp(-t / 0.25), lambda t: 0.4 * min(1.0, t / 0.05) * math.exp(-t / 0.4)),
+                               swept(5332, 2.2, 'highpass', 0.7, lambda t: 3200, lambda t: 0.1 * min(1.0, t / 0.15) * math.exp(-t / 0.8)),
+                               T('sine', 70, 38, 0.6, 0.5), T('sine', 110, 60, 0.3, 0.3)],
 }
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]

@@ -293,7 +293,7 @@ func spare_target(u: Enemies.Foe):
 	for t in traps:
 		if t.dead: continue
 		var tp: Vector3 = t.pos
-		if u.pos.distance_to(tp) < 26.0 and Phys.line_of_sight(u.pos + Vector3(0, u.eye_h, 0), tp + Vector3(0, 0.3, 0)): return tp + Vector3(0, 0.2, 0)
+		if u.pos.distance_to(tp) < 26.0 and Phys.line_of_sight(u.pos + Vector3(0, u.eye_h, 0), tp + Vector3(0, 0.3, 0)) and not Throws.smoked(u.pos + Vector3(0, u.eye_h, 0), tp + Vector3(0, 0.3, 0)): return tp + Vector3(0, 0.2, 0)
 	return null
 
 # ---------------- the turn ----------------

@@ -200,6 +200,16 @@ func _ready() -> void:
 	check("in the toy room's fight the paper map at the top right is the map button (a tap on it opens the tactical map), and the battery, the tray and the map lie under none of the touch controls",
 		paper == lay.map and paper.size.x > 46.0 and map_open and under.is_empty(), [paper, ui.cur, under])
 	if map_open: main.close_map(); await _frames()
+	# stage 5's things to throw on the phone (1.61.0): three round buttons of their own, each saying how many are left; a tap throws one
+	var thr_b: Dictionary = main._touch_buttons(); var thr_words := []
+	for thr_k: String in Throws.KINDS: thr_words.push_back(str(thr_b[thr_k][2]) if thr_b.has(thr_k) else "")
+	var thr_left0: int = int(main.guns.throws.left[Throws.SNAP]); Snd.keep_log = true; Snd.played.clear()
+	await _tap(thr_b[Throws.SNAP][0]); await _frames(2)
+	var thr_kind: String = main.guns.throws.kind; var thr_left1: int = int(main.guns.throws.left[Throws.SNAP]); var thr_word1 := str(main._touch_buttons()[Throws.SNAP][2])
+	await get_tree().create_timer(0.9).timeout; var thr_heard: bool = Snd.played.has("toy_throw"); Snd.keep_log = false
+	check("stage 5's things to throw on the phone (1.61.0): three round buttons of their own, each saying how many are left (%s); a tap on 콩알탄 throws a snap (its whoosh heard) and its button counts one fewer (%s)" % [", ".join(thr_words), thr_word1],
+		thr_words == ["콩알탄 4", "캔폭탄 2", "지우개 2"] and thr_kind == Throws.SNAP and thr_left1 == thr_left0 - 1 and thr_word1 == "콩알탄 %d" % (thr_left0 - 1) and thr_heard,
+		[thr_words, thr_kind, thr_left0, thr_left1, thr_word1, thr_heard])
 	# stage 6 with your guns (6-B on your own; 6-1 has been the swap mode since 1.30.0): the alchemist's bomb is a pill low in the
 	# middle of the screen; a tap throws one, and the pill counts the seconds to the next
 	Store.settings.altarMode = "solo"

@@ -19,7 +19,7 @@ var ever_locked := false
 var lock_wait := -1.0
 var dpr := 1.0
 var base_fov := BASE_FOV
-var toy_models := {}; var ruler: Node3D; var inspect := false; var laser: MeshInstance3D; var laser_body: MeshInstance3D; var laser_dot: MeshInstance3D; var beam_dot: MeshInstance3D
+var toy_models := {}; var ruler: Node3D; var throw_models := {}; var inspect := false; var laser: MeshInstance3D; var laser_body: MeshInstance3D; var laser_dot: MeshInstance3D; var beam_dot: MeshInstance3D
 var carry_view: Node3D = null   # stage 5's battery rush: the battery in your arms
 var needle: Node3D; var needle_arm: Node3D; var needle_syr: Node3D; var needle_juice: MeshInstance3D
 var gm_models: GunModels
@@ -173,6 +173,8 @@ func _build_guns() -> void:
 		var t := Toys.build(id); view.add_child(t); t.visible = false; toy_models[id] = t
 		toy_off[id] = GunModels.clear_offset(t, toy_ads(id), GunModels.CLEAR, TOY_TURNS)   # (aimed, moved just as far as it must be to leave what you aim at in sight: see GunModels.ads)
 	ruler = Toys.build("ruler"); view.add_child(ruler); ruler.visible = false
+	for k: String in ThrowArt.KINDS:   # stage 5's things to throw, each in your right hand (ThrowArt, 1.61.0)
+		var tg := ThrowArt.build(k); view.add_child(tg); tg.visible = false; throw_models[k] = tg
 	# 응애's laser pointer rifle (1.54.0: stage 5's toy of 1.53.0 made a gun of its own): drawn and posed by its own art, as a
 	# toy is, aimed as the toys are (moved just as far as it must be to leave the aim in sight)
 	var lzg := LaserArt.build(); view.add_child(lzg); lzg.visible = false; gun_models["laser"] = lzg
@@ -258,14 +260,16 @@ func _pose_gun(dt: float) -> void:
 	var art := toy or lzg; var am: Node3D = (toy_models.get(guns.cur) if toy else gun_models.get("laser")) if art else null
 	if carry_view != null: carry_view.visible = game.tm != null and game.tm.key == "rush" and game.tm.mode.carry != null and not player.out   # the battery under your arm
 	for id in gun_models: (gun_models[id] as Node3D).visible = not toy and id == guns.cur and shown
-	for id in toy_models: (toy_models[id] as Node3D).visible = toy and id == guns.cur and shown and not guns.melee_on
+	var throwing := toy and guns.throws.kind != "" and not player.out   # (stage 5: one of your things thrown, Throws: the toy down out of sight meanwhile)
+	for id in toy_models: (toy_models[id] as Node3D).visible = toy and id == guns.cur and shown and not guns.melee_on and not throwing
 	ruler.visible = toy and guns.melee_on   # the jab swings a ruler
+	for k in throw_models: (throw_models[k] as Node3D).visible = throwing and k == guns.throws.kind
 	var toy_pose := {}   # (what a toy modelled in full shows: the bottle launcher's fire lights the room)
 	if art:
 		d = [Toys.LENGTH[guns.cur] if toy else LaserArt.LENGTH, 0.07, 0.05]
 		var rf: float = (1.0 - guns.reload_t / W.reload) if guns.reload_t > 0.0 else -1.0; var ss: float = guns.since_shot if guns.shot_by == guns.cur else 9.0   # (another gun's shot: this one is as it was left)
 		toy_pose = Toys.pose(am, guns.cur, rf, guns.st().mag, W.mag, ss) if toy else LaserArt.pose(am, rf, guns.st().mag, W.mag, ss, guns.shot_ages if guns.shot_by == guns.cur else PackedFloat32Array())
-	var hip_scale := clampf((hud.size.x / maxf(1.0, hud.size.y)) / 1.5, 0.55, 1.0)
+	var hip_scale := clampf((hud.size.x / maxf(1.0, hud.size.y)) / 1.5, 0.55, 1.0); guns.throws.x_scale = hip_scale
 	var t_off: Vector2 = toy_off.get(guns.cur, Vector2.ZERO)
 	var pos := (Vector3(0.17 * lerpf(hip_scale, 1.0, a), -0.16, -0.3) + (Toys.HIP.get(guns.cur, Vector3.ZERO) as Vector3)).lerp((toy_ads(guns.cur) if toy else TOY_ADS) + Vector3(t_off.x, t_off.y, 0), a)
 	if not art: pos = GunModels.hip(guns.cur).lerp(gm_models.ads(guns.cur), a); pos.x *= lerpf(hip_scale, 1.0, a)
@@ -289,12 +293,17 @@ func _pose_gun(dt: float) -> void:
 	elif toy and guns.cur == "sniper" and guns.shot_by == "sniper" and guns.st().mag > 0:   # (the crossbow turned a little to your left hand as it draws the string again after a shot and lays the next tack)
 		var tc := XbowArt.cock_tip(guns.since_shot); rot.x += tc.x; rot.z += tc.y; pos.y += tc.z; pos.x += tc.w
 	if guns.switch_t > 0.0: var c2 := sin(guns.switch_t / 0.36 * PI); pos.y -= c2 * 0.3; rot.x -= c2 * 0.6
-	if toy and guns.melee_on:   # stage 5's jab: the toy down out of sight, the 30 cm ruler cut across the view in your fist (RulerArt, 1.58.0)
+	if throwing:   # stage 5's throws: the thing in your right hand drawn back past your ear and thrown, your hand opening as it goes (ThrowArt, 1.61.0)
+		var tu := guns.throws.u(); var tw := ThrowArt.swing(guns.throws.kind, tu)
+		pos = tw[0]; pos.x *= hip_scale; rot = tw[1]; ThrowArt.pose(throw_models[guns.throws.kind], guns.throws.kind, tu, hip_scale)
+	elif toy and guns.melee_on:   # stage 5's jab: the toy down out of sight, the 30 cm ruler cut across the view in your fist (RulerArt, 1.58.0)
 		var ru := guns.melee_t / Weapons.MELEE_T; var sw := RulerArt.swing(ru)
 		pos = sw[0]; pos.x *= hip_scale; rot = sw[1]; RulerArt.pose(ruler, ru, hip_scale)
 		RulerArt.set_flap(ruler, RulerArt.flap_at(guns.melee_t, guns.melee_landed, guns.melee_take, guns.melee_pitch))   # (wobbling once its blow lands, in time with its sound: 1.60.0)
 	elif toy and guns.melee_cd > 0.0:   # ...and the toy brought back up as the swing's last 0.2 s run out
 		var c3 := _smooth(0.0, 1.0, guns.melee_cd / 0.2); pos.y -= c3 * 0.3; rot.x -= c3 * 0.6
+	elif toy and guns.throws.back > 0.0:   # ...as after a throw
+		var c4 := _smooth(0.0, 1.0, guns.throws.back / Throws.AFTER); pos.y -= c4 * 0.3; rot.x -= c4 * 0.6
 	elif guns.melee_on:  # the jab: the gun thrusts forward and turns on its side, then comes back
 		var u := guns.melee_t / Weapons.MELEE_T; var k := u / 0.28 if u < 0.28 else maxf(0.0, 1.0 - (u - 0.28) / 0.72); var j := k * k * (3.0 - 2.0 * k)
 		pos += Vector3(-j * 0.12, j * 0.03, -j * 0.3); rot += Vector3(j * 0.15, j * 0.9, j * 0.35)
@@ -497,13 +506,15 @@ func down_card() -> bool: return game.rm != null and game.rm.me != null and hudd
 
 ## the round buttons on the right: [centre, radius, label] (a little smaller and closer on a very short screen)
 func _touch_buttons() -> Dictionary:
-	var b := touch_buttons_for(hud.size, safe_in, player.jet_on, game.rm != null, game.rm != null and (game.rm.mode is ModeRaid or game.rm.mode is ModeSwap))
+	var b := touch_buttons_for(hud.size, safe_in, player.jet_on, game.rm != null, game.rm != null and (game.rm.mode is ModeRaid or game.rm.mode is ModeSwap), guns.throws.on)
+	if guns.throws.on:   # (stage 5's things to throw: how many of each you have)
+		for k: String in Throws.KINDS: b[k][2] = "%s %d" % [Throws.NAME[k], int(guns.throws.left[k])]
 	if game.rm != null and game.rm.me != null:   # (a realm battle: what is not ready shows its seconds)
 		var q: Array = hudd.realm.chips(game.rm, game.rm.me)
 		for it: Array in [["skill", 1, "이동기"], ["bomb", 2, "폭탄"], ["swap", 4, "튕기기"], ["ult", 5, "비기"]]:
 			if float(q[it[1]][2]) < 1.0 or it[0] == "ult": b[it[0]][2] = str(it[2]) + " " + str(q[it[1]][3])
 	return b
-static func touch_buttons_for(s: Vector2, ins: Array, jet: bool, realm := false, party := false) -> Dictionary:
+static func touch_buttons_for(s: Vector2, ins: Array, jet: bool, realm := false, party := false, throws := false) -> Dictionary:
 	var short := s.y <= 340.0
 	var at := func(right: float, bottom: float, d: float) -> Vector2: return Vector2(s.x - right - ins[2] - d / 2.0, s.y - bottom - ins[3] - d / 2.0)
 	var b := {}
@@ -513,12 +524,15 @@ static func touch_buttons_for(s: Vector2, ins: Array, jet: bool, realm := false,
 	else:
 		b = {"fire": [at.call(28, 120, 84), 42.0, "사격"], "ads": [at.call(128, 170, 54), 27.0, "조준"], "jump": [at.call(128, 100, 54), 27.0, "점프"], "melee": [at.call(128, 30, 54), 27.0, "근접"],
 			"reload": [at.call(52, 220, 54), 27.0, "장전"], "swap": [at.call(116, 240, 54), 27.0, "교체"]}
-	if jet: b["down"] = [at.call(200, 96, 60), 30.0, "내려가기"]
+	if jet: b["down"] = [at.call(262 if throws else 200, 96, 60), 30.0, "내려가기"]   # (stage 5: left of the column of things to throw, 1.61.0)
 	if realm:   # a realm battle: the same six, named for what they do there, and three more beside them
 		b.fire[2] = "공격"; b.ads[2] = "특수"; b.melee[2] = "단검"; b.swap[2] = "튕기기"
 		if short: b.merge({"skill": [at.call(180, 28, 50), 25.0, "이동기"], "bomb": [at.call(180, 90, 50), 25.0, "폭탄"], "ult": [at.call(180, 152, 50), 25.0, "비기"]})
 		else: b.merge({"skill": [at.call(198, 30, 54), 27.0, "이동기"], "bomb": [at.call(198, 100, 54), 27.0, "폭탄"], "ult": [at.call(198, 170, 54), 27.0, "비기"]})
 		if party: b["switch"] = [at.call(180, 214, 50), 25.0, "교대"] if short else [at.call(198, 240, 54), 27.0, "교대"]   # (6-A: into the next one of the party)
+	if throws:   # stage 5's things to throw (1.61.0): a column of their own beside the six, where a realm battle has its three
+		if short: b.merge({"snap": [at.call(180, 152, 50), 25.0, "콩알탄"], "soda": [at.call(180, 90, 50), 25.0, "캔폭탄"], "chalk": [at.call(180, 28, 50), 25.0, "지우개"]})
+		else: b.merge({"snap": [at.call(198, 170, 54), 27.0, "콩알탄"], "soda": [at.call(198, 100, 54), 27.0, "캔폭탄"], "chalk": [at.call(198, 30, 54), 27.0, "지우개"]})
 	return b
 
 ## the pill buttons low in the middle: the antidote (while infected or poisoned), getting on or the hall's key, getting off.
@@ -735,9 +749,12 @@ func _unhandled_input(e: InputEvent) -> void:
 			if e.physical_keycode == KEY_F: game.use_antidote()
 			if e.physical_keycode == KEY_G and game.tm != null and game.tm.key == "freeze": game.tm.mode.throw_can()   # (bedtime: a soda can)
 			elif e.physical_keycode == KEY_G and game.has_flask(): game.throw_flask()   # (stage 6: the alchemist's bomb)
+			elif e.physical_keycode == KEY_G and guns.throws.on: guns.throw_start(Throws.SNAP)   # (stage 5: a snap, 1.61.0)
 			elif (e.physical_keycode == KEY_E and look_mode != "drag") or e.physical_keycode == KEY_G:
 				enemies.animals.ride_toggle()
 			if e.physical_keycode == KEY_X and enemies.animals.m != null: enemies.animals.ride_off(false)
+			if e.physical_keycode == KEY_T and guns.throws.on: guns.throw_start(Throws.SODA)   # (stage 5: the soda can)
+			if e.physical_keycode == KEY_Z and guns.throws.on: guns.throw_start(Throws.CHALK)   # (...and the chalk eraser)
 			if e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_9: guns.switch_slot(e.physical_keycode - KEY_1)
 			if e.physical_keycode == KEY_ESCAPE or e.physical_keycode == KEY_P: pause_game()
 			if e.physical_keycode == KEY_M: open_map("play")
@@ -802,6 +819,7 @@ func _unhandled_input(e: InputEvent) -> void:
 					else: guns.cycle(1)
 				"can": if game.tm != null and game.tm.key == "freeze": game.tm.mode.throw_can()
 				"flask": game.throw_flask()
+				"snap", "soda", "chalk": guns.throw_start(hit)
 			if hit != "": touch_ui.queue_redraw(); return
 			if joy_id < 0 and not quiet and (r.pad as Rect2).grow(12).has_point(p):
 				joy_id = e.index; _pad_steer(p)
@@ -977,6 +995,7 @@ func _process(delta: float) -> void:
 		for id in gun_models: (gun_models[id] as Node3D).visible = cu and id == ui.cu_gun
 		for id in toy_models: (toy_models[id] as Node3D).visible = false
 		ruler.visible = false; flash.visible = false; needle.visible = false
+		for k in throw_models: (throw_models[k] as Node3D).visible = false
 		if gun_smoke != null and not gun_smoke.p.is_empty(): gun_smoke.clear()
 		if cu_light == null: cu_light = OmniLight3D.new(); cu_light.omni_range = 4.0; cu_light.light_energy = 0.9; cu_light.light_color = Color(1.0, 0.96, 0.9); cam.add_child(cu_light)
 		cu_light.visible = cu
@@ -1166,6 +1185,8 @@ func command(line: String) -> Dictionary:
 				if d < nd: nd = d; near = e
 			if near != null: HpBar.mark(near.bar, near.max_hp)
 			return {"wounded": n}
+		"throw":   # stage 5: throw one of your things (snap, soda or chalk), as its key does
+			return {"thrown": guns.throw_start(a[1] if a.size() > 1 else Throws.SNAP), "left": guns.throws.left}
 		"hudoff":   # pictures without the HUD (and without the gun in hand, unless "hudoff gun")
 			hud.visible = false; view.visible = a.size() > 1 and a[1] == "gun"; touch_ui.visible = false
 		"where":   # where the living ones of a kind are

@@ -48,6 +48,7 @@ var darts := Darts.new()   # stage 5's blaster: its darts in the air and lying a
 var tacks := Tacks.new()   # stage 5's crossbow: its tacks in the air, stuck in the walls and lying about (Tacks, 1.54.0)
 var bands := Bands.new()   # stage 5's gatling: its bands in the air and lying about (Bands, 1.55.0)
 var squirts := Squirts.new()   # stage 5's water gun: its water in the air, the places it left wet (Squirts, 1.56.0)
+var throws := Throws.new()   # stage 5's things to throw: the snap, the soda can, the chalk eraser, in your hand and in the room (Throws, 1.61.0)
 var since_shot := 9.0
 var shot_by := ""   # the gun whose shot since_shot counts from (a toy shows its own cycle after its own shot only)
 var shot_ages := PackedFloat32Array()   # the seconds since each of the last shots, newest first, up to a second (a burst's cases in the air: LaserArt)
@@ -81,7 +82,7 @@ func reset(layout: Array) -> void:
 	since_shot = 9.0; _reload_f = 0.0; shots = 0; hits = 0   # the result sheet's accuracy is this stage's alone, as the browser game's
 	cooldown = 0.0; reload_t = 0.0; switch_t = 0.0; pending = null; ads = 0.0; ads_held = false; bloom = 0.0; kick_z = 0.0; kick_rot = 0.0; flash_t = 0.0
 	trigger = false; trigger_edge = false; melee_on = false; melee_t = 0.0; melee_cd = 0.0; _melee_target = null; melee_landed = -1.0; melee_take = 0; melee_pitch = 1.0; _pump_t = -1.0; _auto_reload_t = -1.0; shot_by = ""; fuse_t = 0.0; shot_ages.clear(); _charge_t = -1.0
-	_cs_phase = ""; _cs = null; darts.clear(); tacks.clear(); bands.clear(); squirts.clear()
+	_cs_phase = ""; _cs = null; darts.clear(); tacks.clear(); bands.clear(); squirts.clear(); throws.clear()
 	loadout = layout.duplicate(); slots = loadout.filter(func(x): return x != null); none = slots.is_empty(); lock_to = ""
 	cur = slots[0] if not none else "pistol"; _heat_cur = cur
 
@@ -117,10 +118,18 @@ func rocket_lock():
 ## landing on a toy of plastic (the rush's fortresses of blocks too), toy_rslap; on a wind-up robot's tin (the rush's giant ones
 ## too), toy_rslap_tin; on a wooden toy box, toy_ruler)
 func melee_start(target = null) -> void:
-	if melee_cd > 0.0 or none or busy > 0.0 or switch_t > 0.0 or player.out or fuse_t > 0.0: return   # (not with a fuse alight in your hands)
+	if melee_cd > 0.0 or none or busy > 0.0 or switch_t > 0.0 or player.out or fuse_t > 0.0 or throws.busy(): return   # (not with a fuse alight in your hands, nor throwing)
 	melee_on = true; melee_t = 0.0; melee_cd = 0.62; _melee_hit = false; _melee_target = target
 	reload_t = 0.0; trigger = false; ads_held = false
 	Snd.play("toy_rswing" if toy else "swing"); melee_landed = -1.0; melee_take = Snd.last_take; melee_pitch = Snd.last_pitch
+
+## stage 5: throw one of your things (Throws: G the snap, T the soda can, Z the chalk eraser): not while you jab, change toys,
+## light the bottle rocket's fuse or are out; a reload is let go of, your aim let down
+func throw_start(k: String) -> bool:
+	if not throws.ready_to(k) or melee_on or switch_t > 0.0 or busy > 0.0 or fuse_t > 0.0 or player.out: return false
+	reload_t = 0.0; reload_half = false; _pump_t = -1.0; trigger = false; ads_held = false
+	throws.start(k)
+	return true
 
 ## stage 2 on a touch screen (an option in the settings, on at first): a zombie you knock down to the ground gets the aim turned
 ## onto its body and one shot straight at it, so it does not get up again (as a second shot within 3 s would), then the aim
@@ -177,7 +186,7 @@ func _cs_aim(e) -> Vector2:
 
 ## touch: a crate within the jab's reach and not behind you, while you are not busy with anything else, is jabbed by itself
 func _auto_crate() -> void:
-	if not auto_jab or melee_on or melee_cd > 0.0 or none or busy > 0.0 or reload_t > 0.0 or switch_t > 0.0 or trigger or ads_held or ads > 0.05: return
+	if not auto_jab or melee_on or melee_cd > 0.0 or none or busy > 0.0 or reload_t > 0.0 or switch_t > 0.0 or trigger or ads_held or ads > 0.05 or throws.busy(): return
 	if not player.grounded or player.jet_on: return
 	var o := cam.global_position; var fx_ := -sin(player.yaw); var fz := -cos(player.yaw); var best = null; var bd := Weapons.MELEE_REACH
 	for c in world.crates:
@@ -262,7 +271,7 @@ func _heat_update(dt: float) -> void:
 # ---------- firing ----------
 func fire(exact = null) -> void:   # exact: a direction to send the shot along as it is (no spread, no aim help): the corpse shot
 	var W := w(); var s := st()
-	if none or busy > 0.0 or melee_on or switch_t > 0.0 or reload_t > 0.0 or cooldown > 0.0 or player.out: return
+	if none or busy > 0.0 or melee_on or switch_t > 0.0 or reload_t > 0.0 or cooldown > 0.0 or player.out or throws.busy(): return
 	if world.altar != null and world.altar.climbing(): return   # (6-B: both hands on a soul chain)
 	if player.sprinting: player.sprint_lock = 0.25
 	if W.get("heat", false) and s.hot:   # (the machine gun jammed with heat: a dry click, and how long it has left)
@@ -461,7 +470,7 @@ func _tack_at(box: Phys.Box, struck: bool, p: Vector3) -> int:
 func start_reload() -> void:
 	var W := w(); var s := st()
 	if W.get("heat", false) and s.hot: _jammed_hint(); return
-	if none or busy > 0.0 or melee_on or reload_t > 0.0 or switch_t > 0.0 or s.mag >= W.mag or s.reserve <= 0 or fuse_t > 0.0: return   # (the rocket still in the bottle, its fuse alight: not yet)
+	if none or busy > 0.0 or melee_on or reload_t > 0.0 or switch_t > 0.0 or s.mag >= W.mag or s.reserve <= 0 or fuse_t > 0.0 or throws.busy(): return   # (the rocket still in the bottle, its fuse alight: not yet)
 	reload_t = W.reload; reload_half = false; _reload_f = 0.0
 	if not toy and cur != "laser": Snd.play("reload0")   # (the laser rifle's steps have their own: LaserArt.RELOAD_SND)
 
@@ -474,7 +483,7 @@ func _finish_reload() -> void:
 func switch_to(id) -> void:
 	if lock_to != "" and id != lock_to and id != null:
 		_say(hint, ["건전지를 든 동안은 다트 권총과 30cm 자만 쓸 수 있습니다", 1.6]); return
-	if id == null or not slots.has(id) or id == cur or switch_t > 0.0 or busy > 0.0 or melee_on: return   # (not in the middle of a jab)
+	if id == null or not slots.has(id) or id == cur or switch_t > 0.0 or busy > 0.0 or melee_on or throws.busy(): return   # (not in the middle of a jab or a throw)
 	if fuse_t > 0.0: _launch()   # (a lit fuse does not wait: the rocket goes as you put the launcher away)
 	reload_t = 0.0; _pump_t = -1.0; _charge_t = -1.0; pending = id; switch_t = 0.36; Snd.play("reload0")   # (the gun put away does not pump after it)
 
@@ -502,6 +511,9 @@ func update(dt: float) -> void:
 	if darts.root == null and fx != null: darts.root = fx; tacks.root = fx; bands.root = fx; squirts.root = fx
 	if cam != null: darts.eye = cam.global_position; tacks.eye = cam.global_position; bands.eye = cam.global_position; squirts.eye = cam.global_position
 	darts.update(dt); tacks.update(dt); bands.update(dt); squirts.update(dt)
+	throws.root = fx; throws.cam = cam; throws.player = player; throws.enemies = enemies; throws.proj = proj; throws.fx = fx; throws.hitmark = hitmark
+	if cam != null: throws.eye = cam.global_position
+	throws.update(dt)
 	var W := w()
 	_auto_crate(); _melee_update(dt); _heat_update(dt)
 	cooldown = maxf(0.0, cooldown - dt)
@@ -556,7 +568,7 @@ func update(dt: float) -> void:
 		if before > 0.18 and switch_t <= 0.18 and pending != null: cur = pending; pending = null; cooldown = 0.1
 		if switch_t < 0.0: switch_t = 0.0
 	W = w()
-	var want_ads := ads_held and reload_t <= 0.0 and switch_t <= 0.0 and not player.sprinting and busy <= 0.0 and not melee_on
+	var want_ads := ads_held and reload_t <= 0.0 and switch_t <= 0.0 and not player.sprinting and busy <= 0.0 and not melee_on and not throws.busy()
 	var sp: float = W.get("adsSpeed", 7.0)  # a light SMG comes up to the eye fast, the heavy machine gun slowly
 	ads = clampf(ads + (dt * sp if want_ads else -dt * sp), 0.0, 1.0)
 	var a := ads * ads * (3.0 - 2.0 * ads)

@@ -271,7 +271,7 @@ func assist(o: Vector3, d: Vector3, max_ang: float, max_dist: float):
 			var score := acos(minf(1.0, c)) - atan(p.r * e.scale / dist)
 			if score > max_ang or score >= best_score: continue
 			if score <= 0.0: return null
-			if Phys.line_of_sight(o, o + v): best_score = score; best = v / dist
+			if Phys.line_of_sight(o, o + v) and not Throws.smoked(o, o + v): best_score = score; best = v / dist   # (nor through a chalk cloud)
 	return best
 
 ## wake an enemy up: it starts hunting you
@@ -658,6 +658,7 @@ func muzzle_of(e: Foe) -> Vector3:
 	return Vector3(e.pos.x + (m.x * cy + m.z * sy) * e.scale, e.pos.y + m.y * e.scale, e.pos.z + (-m.x * sy + m.z * cy) * e.scale)
 
 func _ground_move(e: Foe, vx: float, vz: float, dt: float) -> bool:
+	var sl := Throws.slow_at(e.pos); vx *= sl; vz *= sl   # (stage 5: wading through a soda can's syrup, 1.61.0)
 	var res := Phys.move_xz(e.pos, vx * dt, vz * dt, e.R, e.H, 0.45); e.pos = res[0]
 	var gy := Phys.ground_at(e.pos.x, e.pos.y, e.pos.z, e.R)
 	if e.pos.y > gy: e.vy -= 18.0 * dt; e.pos.y = maxf(gy, e.pos.y + e.vy * dt)
@@ -900,7 +901,7 @@ func update(dt: float, _time: float) -> void:
 		var eye := Vector3(e.pos.x, e.pos.y + e.eye_h * e.scale, e.pos.z)
 		var to := Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z); var dist := maxf(to.length(), 0.001)
 		e.los_t -= dt
-		if e.los_t <= 0.0: e.los_t = 0.2 + randf() * 0.1; e.los = dist < 70.0 and Phys.line_of_sight(eye, eye_cam)
+		if e.los_t <= 0.0: e.los_t = 0.2 + randf() * 0.1; e.los = dist < 70.0 and Phys.line_of_sight(eye, eye_cam) and not Throws.smoked(eye, eye_cam)   # (stage 5: nobody sees through a chalk cloud, 1.61.0)
 		e.no_los = 0.0 if e.los else e.no_los + dt
 		var face_yaw := atan2(to.x, to.y); var mvx := 0.0; var mvz := 0.0
 		if e.toy:

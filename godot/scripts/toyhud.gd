@@ -204,7 +204,7 @@ func _sync() -> void:
 	var tn: Control = nodes.tray; var TR: Rect2 = L.tray; tn.position = TR.position + Vector2(0, tray_kick * 2.5); tn.scale = Vector2.ONE * float(L.tray_k); tn.rotation = _sway(2.0)
 	var st: Dictionary = guns.st()
 	_mark("tray", [guns.cur, int(st.mag), str(st.reserve), str(guns.pending), str(guns.loadout), int(clampf(guns.melee_cd / 0.62, 0.0, 1.0) * 6.0),
-		int(g.tm.mode.cans) if (g.tm != null and g.tm.key == "freeze") else -1, _touch])
+		int(g.tm.mode.cans) if (g.tm != null and g.tm.key == "freeze") else -1, _touch, _throw_sig(guns)])
 	# the top group, and the clock in it (shaking as it rings)
 	var pn: Control = nodes.top; pn.position = L.top; pn.scale = Vector2.ONE * float(L.top_k)
 	var M := top_model(cells()); _boards_tick(M); var turning := []
@@ -224,7 +224,8 @@ func _sync() -> void:
 		var age := float(q[2]); fsig.push_back([q[0], q[1], q[3], int(age * 60.0) if age < 0.16 else (int(age * 30.0) if age > 2.4 else 0)])
 	_mark("feed", [fsig, _touch, _size])
 	_mark("over", int(t * 120.0) if not hud.pops.is_empty() else 0)
-	_mark("glass", int(t * 120.0) if not drops.is_empty() else 0)
+	var vl: float = guns.throws.veil_now
+	_mark("glass", [int(t * 120.0) if not drops.is_empty() else 0, int(vl * 60.0)])
 
 # ---------------- drawing ----------------
 ## the sway of a piece stuck on the glass: a fraction of a degree, each piece in its own time
@@ -358,6 +359,35 @@ func _capsules(ci, guns: Guns) -> void:
 		capsule(ci, cc, 17.0, K.RED, 0.0, func() -> void:
 			if cans > 0: K.solid(ci, Rect2(cc.x - 5.0, cc.y - 9.0, 10, 17), Color("d7263d")); K.solid(ci, Rect2(cc.x - 5.0, cc.y - 9.0, 10, 3), K.STEEL); K.solid(ci, Rect2(cc.x - 5.0, cc.y - 2.0, 10, 3), Color.WHITE))
 		K.text(ci, "G ×%d" % cans, cc.x, cc.y + 16.0, 11, K.INK, "center", 3)
+	if guns.throws.on: _throw_capsules(ci, guns.throws)
+
+## what the things to throw show: how many of each, how near the next one is, the one being thrown
+func _throw_sig(guns: Guns) -> Array:
+	var th := guns.throws
+	if not th.on: return []
+	var q := [th.kind]
+	for k: String in Throws.KINDS: q.push_back(int(th.left[k])); q.push_back(int(float(th.refill[k]) / float(Throws.EVERY[k]) * 12.0))
+	return q
+
+## stage 5's things to throw (1.61.0), each in its capsule left of the ruler's, its key and how many under it (and a line
+## filling as the next one comes): the snap's white paper, the red can, the oak and felt eraser; the one in your hand opened
+func _throw_capsules(ci, th: Throws) -> void:
+	var cols := {Throws.SNAP: K.YELLOW, Throws.SODA: K.RED, Throws.CHALK: K.GREEN}
+	for i in Throws.KINDS.size():
+		var k: String = Throws.KINDS[i]; var c := Vector2(-62.0 - 40.0 * i, 84.0); var n := int(th.left[k])
+		capsule(ci, c, 17.0, cols[k], 0.5 if th.kind == k else 0.0, func() -> void:
+			if n <= 0: return
+			if k == Throws.SNAP:   # a twist of white paper, grit showing through it
+				for j in 4: K.disc(ci, c + Vector2(0.2 + 0.9 * j, -6.0 - 2.1 * j), 2.0 - 0.35 * j, Color("e9e3d4"))   # (its tail twisted up to a point: discs off the sheet, as all of this screen)
+				K.disc(ci, c + Vector2(0, 0.5), 6.0, Color("f3efe5")); K.disc(ci, c + Vector2(-1.8, 1.5), 1.0, Color("9a978f")); K.disc(ci, c + Vector2(1.6, -0.6), 0.8, Color("9a978f"))
+			elif k == Throws.SODA:   # the red can, its lid, its wick and its lever
+				K.solid(ci, Rect2(c.x - 5.0, c.y - 9.0, 10, 17), Color("c3101b")); K.solid(ci, Rect2(c.x - 5.0, c.y - 9.0, 10, 2.5), K.STEEL)
+				K.solid(ci, Rect2(c.x + 4.0, c.y - 8.0, 2.2, 12), Color("18181a")); K.solid(ci, Rect2(c.x - 1.5, c.y - 12.5, 1.6, 4), Color("ece4d0"))
+			else:   # the oak block over its felt, chalk on it
+				K.solid(ci, Rect2(c.x - 11.0, c.y - 7.0, 22, 6), Color("cfa676")); K.solid(ci, Rect2(c.x - 10.5, c.y - 1.0, 21, 4.5), Color("8f8a80"))
+				K.disc(ci, c + Vector2(-5.0, -4.0), 1.6, Color(1, 1, 1, 0.7)); K.disc(ci, c + Vector2(4.0, 2.0), 1.3, Color(1, 1, 1, 0.6)))
+		if n < int(Throws.MAX[k]): K.solid(ci, Rect2(c.x - 12.0, c.y + 31.0, 24.0 * clampf(float(th.refill[k]) / float(Throws.EVERY[k]), 0.0, 1.0), 2.0), Color(K.INK, 0.6))
+		K.text(ci, "%s ×%d" % [Throws.KEY[k], n], c.x, c.y + 16.0, 11, K.INK if n > 0 else K.RED.darkened(0.2), "center", 3)
 
 # ---- the clock and the boards, top middle ----
 ## a board's number has changed: its cards start to turn
@@ -624,7 +654,11 @@ func feed(ci, s: Vector2, touch: bool) -> void:
 	_size = s; _touch = touch; K.hold = true; draw_feed(ci); K.flush(ci)
 
 # ---- on the glass itself: drops of water at its edges, each with the light caught in it ----
+## (and inside a chalk cloud, the glass gone white with it: Throws.veil, 1.61.0)
 func draw_glass(ci) -> void:
+	var gs = m.get("guns") if m != null else null
+	var vl: float = (gs as Guns).throws.veil_now if gs is Guns else 0.0
+	if vl > 0.003: K.solid(ci, Rect2(Vector2.ZERO, _size), Color(0.93, 0.93, 0.91, vl))
 	for d: Dictionary in drops:
 		var u: float = float(d.age) / float(d.life); var a := clampf(float(d.age) / 0.12, 0.0, 1.0) * clampf((1.0 - u) / 0.35, 0.0, 1.0)
 		var c := Vector2(float(d.p.x) * _size.x, float(d.p.y) * _size.y); var r: float = d.r

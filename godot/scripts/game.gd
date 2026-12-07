@@ -152,6 +152,7 @@ func begin(stage_: int) -> void:
 	bonus_guns = []; replay = Store.save.best.has(tm.mode.record_key()) if tm != null else (Store.save.best.has(rm.mode.record_key()) if rm != null else Store.save.cleared.has(stage))   # (a team mode: once won, it pays no more)
 	Store.replay_here = replay; Store.god_run = false   # (where 무적 works without developer mode, and whether it was on: 1.51.0)
 	guns.reset(layout()); guns.stage = stage; enemies.stage = stage; enemies.down_hint = false; proj.stage = stage; guns.toy = stage == Store.ST_TOY
+	guns.throws.on = stage == Store.ST_TOY and (tm == null or tm.key != "freeze"); guns.throws.tm = tm; guns.throws.phone = enemies.phone   # (stage 5's things to throw: not at bedtime, which has its own soda cans)
 	stats = {"shots": 0, "hits": 0, "kills": 0, "heads": 0, "earned": 0, "time": 0.0}
 	Store.money_lock = Store.save.money; Store.ivory_lock = Store.save.items.ivory; Store.own_lock = (Store.save.owned as Array).duplicate()
 	player.reset(world.start.x, world.start.z, world.start.yaw); player.invuln = 1.5

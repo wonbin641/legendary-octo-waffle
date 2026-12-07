@@ -248,7 +248,7 @@ func _target(u: Enemies.Foe):
 	cands = cands.filter(func(c): return float(c[0]) < sight)
 	cands.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
 	for i in mini(3, cands.size()):
-		if Phys.line_of_sight(eye, eye_of(cands[i][1])): return cands[i][1]
+		if Phys.line_of_sight(eye, eye_of(cands[i][1])) and not Throws.smoked(eye, eye_of(cands[i][1])): return cands[i][1]   # (not through a chalk cloud: Throws, 1.61.0)
 	return null
 
 ## the player counts as carrying when the mode gives him something to carry
@@ -282,6 +282,7 @@ func _steer(u: Enemies.Foe) -> Vector2:
 	return Vector2.ZERO
 
 func _move(u: Enemies.Foe, vx: float, vz: float, dt: float) -> bool:
+	if str(u.k.get("team", "")) == "them": var sl := Throws.slow_at(u.pos); vx *= sl; vz *= sl   # (theirs wade through a soda can's syrup: Throws, 1.61.0)
 	var res := Phys.move_xz(u.pos, vx * dt, vz * dt, u.R, u.H, 0.5); u.pos = res[0]
 	var gy := Phys.ground_at(u.pos.x, u.pos.y, u.pos.z, u.R)
 	if u.pos.y > gy + 0.001: u.vy -= 19.0 * dt; u.pos.y = maxf(gy, u.pos.y + u.vy * dt)
@@ -399,7 +400,7 @@ func _bot_unit(u: Enemies.Foe, dt: float) -> void:
 		toys.team_act(u, dt, null, null, true); return
 	var pace := clampf(u.speed / float(u.T.speed), 0.0, 1.2)
 	var want_yaw := u.yaw; var top := 0.0; var tp := feet(tg) if tg != null else u.pos
-	if tg != null and absf(tp.y - u.pos.y) < 1.2 and Vector2(tp.x - u.pos.x, tp.z - u.pos.z).length() < RAM_R and Phys.line_of_sight(u.pos + Vector3(0, 0.6, 0), tp + Vector3(0, 0.6, 0)):
+	if tg != null and absf(tp.y - u.pos.y) < 1.2 and Vector2(tp.x - u.pos.x, tp.z - u.pos.z).length() < RAM_R and Phys.line_of_sight(u.pos + Vector3(0, 0.6, 0), tp + Vector3(0, 0.6, 0)) and not Throws.smoked(u.pos + Vector3(0, 0.6, 0), tp + Vector3(0, 0.6, 0)):
 		# at him: straight on, flat out once it points his way
 		want_yaw = atan2(tp.x - u.pos.x, tp.z - u.pos.z); var err := absf(wrapf(want_yaw - u.yaw, -PI, PI))
 		top = ToyFoes.RC_TOP if err < 0.5 else (4.0 if err < 1.2 else 1.0)

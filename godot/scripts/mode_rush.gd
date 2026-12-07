@@ -883,7 +883,7 @@ func _nearest_foe(team: String, from: Vector3, sight: float):
 	cands.sort_custom(func(qa: Array, qb: Array) -> bool: return float(qa[0]) < float(qb[0]))
 	for i in mini(4, cands.size()):
 		var eye: Vector3 = m.eye_of(cands[i][1])
-		if Phys.line_of_sight(_out(team, from, (eye - from).normalized()), eye): return cands[i][1]
+		if Phys.line_of_sight(_out(team, from, (eye - from).normalized()), eye) and not Throws.smoked(from, eye): return cands[i][1]   # (not through a chalk cloud: Throws, 1.61.0)
 	return null
 
 ## the middle of a fortress's front wall on the robot's side of its gate (where a laser strikes it)

@@ -3750,6 +3750,8 @@ func _ready() -> void:
 	check("...in the game: a jab on a plastic soldier lands as its blow does (%.3f s on) and wobbles from then on in time with the take of the swing's sound drawn for it (take %d at %.3f, the voice it is heard in), not before; a jab at nothing does not wobble at all, starting unbent after the one that did; a new stage's guns start unbent" % [float(wj_hit[0]), int(wj_hit[1]), float(wj_hit[2])],
 		wj_reset and float(wj_hit[0]) >= 0.11 and float(wj_hit[0]) < 0.11 + 1.0 / 60.0 + 1e-6 and int(wj_hit[1]) >= 0 and int(wj_hit[1]) < 4 and float(wj_hit[2]) >= 0.96 and float(wj_hit[2]) <= 1.04 and wj_hit[3] and float(wj_hit[4]) == 0.0
 		and float(wj_miss[0]) < 0.0 and float(wj_miss[5]) < 0.0 and wj_miss[3] and float(wj_miss[4]) == 0.0, [wj_reset, wj_hit, wj_miss])
+	# ---- stage 5's things to throw (1.61.0): the snap, the soda can and the chalk eraser, thrown, going off and heard (below)
+	_throwables(gm, en, pl, g, pr, w, cam, fxn, lt)
 	# ---- 응애's laser pointer rifle (1.53.0's stage 5 toy, a gun of its own since 1.54.0: out of 응애's chest at 4-3; its shooting in stage 1 below): the owner's photograph's rifle (an AR-style rifle with a green laser pointer built onto it), its shot as the owner's film (a green bolt out of a green and white burst, sparks, a case thrown out; where it strikes it burns), a burst's cases, its reload (the empty magazine dropped, the next pushed home, the bolt catch), its smoke ----
 	var lr_m := LaserArt.build(); var lr_miss := []
 	for lr_nm in ["body", "glass", "trigger", "bolt", "mag", "spent", "case", "cases", "rhand", "rindex", "lhand/guard", "lhand/hold", "sparks", "star0", "star1", "core", "halo", "haze", "tongue", "disc", "aperture"]:
@@ -7032,6 +7034,255 @@ func _accounts() -> void:
 	for f in ["account_check", "account_check_before"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://%s.json" % f))
 	C.store_key = "account"; C.rounds = K.ROUNDS; C.idle = Callable(); C.mute()   # (and nothing goes to a server for the rest of the checks either)
 	Store.save = keep_save; Store.fix_save(); Store.money_lock = keep_locks[0]; Store.ivory_lock = keep_locks[1]; Store.own_lock = keep_locks[2]; Store.persist()
+
+## stage 5's things to throw (1.61.0, the owner's ask: the 콩알탄, the 탄산음료 캔 폭탄 and the 분필 가루 지우개 as models of the
+## best quality, with their effects and their sounds): ThrowArt's models, thrown by Throws (G, T, Z), what each does and sounds like
+func _throwables(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, cam: Camera3D, fxn: Fx, lt) -> void:
+	var th_set0: Dictionary = (Store.settings as Dictionary).duplicate(true); var th_log0: bool = Snd.keep_log; var th_inv0 := pl.invuln
+	var th_S := Throws.SNAP; var th_C := Throws.SODA; var th_Z := Throws.CHALK
+	Store.settings.toyMode = "sweep"; gm.begin(Store.ST_TOY); g.fx = fxn; fxn.clear(); Snd.keep_log = true; pl.invuln = 1e9
+	var th: Throws = g.throws
+	var th_tick := func(n: int) -> void:
+		for th_i in n: g.update(1.0 / 60.0); pl.update(1.0 / 60.0, cam, 0.0)
+	var th_tri := func(m: Mesh) -> int:
+		var n := 0
+		for s in m.get_surface_count():
+			var a := m.surface_get_arrays(s)
+			n += ((a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if a[Mesh.ARRAY_INDEX] != null else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+		return n
+	# ---- what they are: each at its own size, in fine detail; in your right hand until it leaves it, then your hand opened ----
+	var th_size := {}; var th_tris := {}; var th_names := {}; var th_held := true; var th_way := true
+	for th_k: String in ThrowArt.KINDS:
+		var th_g := ThrowArt.build(th_k); var th_n := 0; var th_parts := []
+		for th_c in (th_g.get_node("item") as Node3D).get_children():
+			var th_m: Mesh = (th_c as MeshInstance3D).mesh; th_n += th_tri.call(th_m); th_parts.push_back(str(th_c.name))
+			if str(th_c.name) in ["snap", "body", "eraser"]: th_size[th_k] = th_m.get_aabb().size * 1000.0
+		th_names[th_k] = th_parts; th_tris[th_k] = [th_n, th_tri.call((th_g.get_node("hold") as MeshInstance3D).mesh), th_tri.call((th_g.get_node("open") as MeshInstance3D).mesh), th_tri.call((th_g.get_node("arm") as MeshInstance3D).mesh)]
+		for th_u: float in [0.0, float(ThrowArt.REL[th_k]) - 0.01, float(ThrowArt.REL[th_k]) + 0.01, 1.0]:
+			ThrowArt.pose(th_g, th_k, th_u); var th_gone := th_u > float(ThrowArt.REL[th_k])
+			th_held = th_held and (th_g.get_node("item") as Node3D).visible != th_gone and (th_g.get_node("hold") as Node3D).visible != th_gone and (th_g.get_node("open") as Node3D).visible == th_gone
+		var th_p0: Vector3 = ThrowArt.swing(th_k, 0.0)[0]; var th_ps: Vector3 = ThrowArt.swing(th_k, float(ThrowArt.SWING[th_k]))[0]; var th_pr := ThrowArt.release_xf(th_k).origin; var th_p1: Vector3 = ThrowArt.swing(th_k, 1.0)[0]
+		th_way = th_way and th_p0.y < -0.45 and th_ps.x > 0.2 and th_ps.y > 0.0 and th_ps.z > -0.25 and th_pr.z < -0.45 and absf(th_pr.x) < 0.15 and th_p1.y < -0.55 and th_p1.x < 0.0
+		th_g.free()
+	var th_sn: Vector3 = th_size.get(th_S, Vector3.ZERO); var th_cn: Vector3 = th_size.get(th_C, Vector3.ZERO); var th_er: Vector3 = th_size.get(th_Z, Vector3.ZERO)
+	var th_fine: bool = int(th_tris[th_S][0]) >= 1500 and int(th_tris[th_C][0]) >= 12000 and int(th_tris[th_Z][0]) >= 1500
+	for th_k: String in ThrowArt.KINDS: th_fine = th_fine and int(th_tris[th_k][1]) >= 9000 and int(th_tris[th_k][2]) >= 9000
+	check("the things to throw (1.61.0, the owner's ask: models of the best quality, as the owner's photographs show them) are each at its own size: the snap a twist of white paper, %.0f mm long and %.0f across its bulb; the can a 355 ml can, %.1f by %.1f mm, in three parts that part as it bursts (its body, its lid with the wick, its lever with the key ring); the oak and felt eraser %.0f by %.0f by %.0f mm; in fine detail (%d, %d and %d triangles; your hand round each near 10,000)" % [th_sn.y, th_sn.x, th_cn.x, th_cn.y, th_er.x, th_er.z, th_er.y, th_tris[th_S][0], th_tris[th_C][0], th_tris[th_Z][0]],
+		th_sn.y > 28.0 and th_sn.y < 33.0 and th_sn.x > 14.0 and th_sn.x < 18.5 and absf(th_cn.x - 66.2) < 0.2 and absf(th_cn.y - 122.2) < 0.2 and absf(th_er.x - 127.0) < 0.5 and absf(th_er.z - 52.0) < 0.5 and absf(th_er.y - 30.0) < 1.0
+		and th_names[th_S] == ["snap"] and th_names[th_C] == ["body", "lid", "lever"] and th_names[th_Z] == ["eraser"] and th_fine, [th_size, th_tris, th_names])
+	th.eye = Vector3(0.0, 1.6, 0.0)
+	var th_sz := [th.size_at(th_S, Vector3(0.0, 1.6, -0.5)), th.size_at(th_S, Vector3(0.0, 1.6, -40.0)), th.size_at(th_C, Vector3(0.0, 0.05, -1.0), true), th.size_at(th_C, Vector3(0.0, 0.05, -40.0), true), th.size_at("lid", Vector3(0.0, 0.05, -1.0), true), th.size_at(th_Z, Vector3(0.0, 0.05, -1.0), true)]
+	check("...each thrown from your right hand: it comes up from under the view, is drawn back past your ear (out of sight) and leaves your hand before you, your open hand going on down to your left; in your hand at its own size, on its way bigger the further it is from your eye (the snap up to 4.5 times), lying in the room never smaller than 2 to 2.6 times (to be seen there; the can's lid as the can)",
+		th_held and th_way and is_equal_approx(float(th_sz[0]), 1.0) and is_equal_approx(float(th_sz[1]), 4.5) and is_equal_approx(float(th_sz[2]), 2.6) and is_equal_approx(float(th_sz[3]), 3.4) and is_equal_approx(float(th_sz[4]), 2.6) and is_equal_approx(float(th_sz[5]), 2.2), [th_held, th_way, th_sz])
+	# ---- in your hand: so many of each, one at a time; meanwhile your toy is not fired, jabbed, reloaded or changed ----
+	g.reset(Toys.ORDER.duplicate()); pl.reset(0.0, 56.0, 0.0); pl.pitch = -0.3; pl.update(0.0, cam, 0.0)
+	var th_full: bool = th.on and int(th.left[th_S]) == 4 and int(th.left[th_C]) == 2 and int(th.left[th_Z]) == 2
+	Snd.played.clear(); var th_go: bool = g.throw_start(th_C); var th_two: bool = g.throw_start(th_S)
+	var th_m0 := int(g.st().mag); g.cooldown = 0.0; g.fire(); var th_fire := int(g.st().mag) != th_m0
+	g.melee_cd = 0.0; g.melee_start(); var th_jab := g.melee_on
+	g.st().mag = th_m0 - 1; g.start_reload(); var th_rl := g.reload_t > 0.0; g.st().mag = th_m0
+	g.switch_to(g.slots[1]); var th_sw := g.switch_t > 0.0
+	var th_t := 0.0; var th_sw_t := -1.0; var th_rel_t := -1.0; var th_free_t := -1.0; var th_lever := false; var th_toy_hid := true
+	while th_t < 1.4:
+		th_tick.call(1); th_t += 1.0 / 60.0
+		if th_sw_t < 0.0 and Snd.played.has("toy_throw"): th_sw_t = th_t
+		if th_rel_t < 0.0 and th.items.any(func(a): return a.kind == th_C): th_rel_t = th_t; th_lever = th.items.any(func(a): return a.kind == "lever")
+		if th_free_t < 0.0 and not th.busy(): th_free_t = th_t
+	check("in your hand: four snaps, two cans and two erasers at first; G, T or Z throws one (the can here), one at a time; while it is thrown your toy is not fired, jabbed, reloaded or changed; your arm comes forward past your ear %.2f s on (a whoosh), the can leaves your hand at %.2f s, its lever springing off; your hands are free again at %.2f s (0.22 s after), a can fewer" % [th_sw_t, th_rel_t, th_free_t],
+		th_full and th_go and not th_two and not th_fire and not th_jab and not th_rl and not th_sw and absf(th_sw_t - 0.6) < 0.02 and absf(th_rel_t - 0.72) < 0.02 and th_lever and absf(th_free_t - 1.22) < 0.03
+		and int(th.left[th_C]) == 1 and int(th.left[th_S]) == 4 and th.ready_to(th_S), [th_full, th_go, th_two, th_fire, th_jab, th_rl, th_sw, th_sw_t, th_rel_t, th_free_t, th_lever, th.left])
+	# ---- the can: it fizzes as it flies and lies, and FUSE after it left your hand its lid flies off ----
+	var th_can: Dictionary = th.items.filter(func(a): return a.kind == th_C)[0]
+	var th_sold: Array = en.list.filter(func(e): return e.alive and e.type == "soldier")
+	var th_A = th_sold[0]; var th_B = th_sold[1]
+	var th_put := func(e, p: Vector3) -> void:
+		var gy := Phys.ground_at(p.x, p.y + 1.0, p.z, 0.3); var q := Vector3(p.x, gy, p.z)
+		e.pos = q; e.g.position = q; e.vel = Vector3.ZERO; e.k["post"] = q; e.alert = false; e.hp = 2000.0; e.max_hp = 2000.0
+	var th_pop_t := -1.0; var th_placed := false; var th_state := ""; var th_dribble := 0; var th_soot := 0.0; var th_l0 := 0; var th_g0 := 0; var th_s0 := 0
+	while th_t < 4.6 and th_pop_t < 0.0:
+		if not th_placed and th_t >= th_rel_t + 2.0:
+			th_put.call(th_A, (th_can.p as Vector3) + Vector3(1.5, 0.0, 0.0)); th_put.call(th_B, (th_can.p as Vector3) + Vector3(9.0, 0.0, 0.0)); th_placed = true
+		th_state = str(th_can.state); th_dribble = maxi(th_dribble, th.drops.size()); th_soot = float((th_can.n.get_meta("mat") as ShaderMaterial).get_shader_parameter("soot"))
+		th_l0 = fxn._lights.size(); th_g0 = fxn._glow.p.size(); th_s0 = fxn._smoke.p.size()
+		th_tick.call(1); th_t += 1.0 / 60.0
+		if Snd.played.has("toy_can_pop"): th_pop_t = th_t
+	var th_kinds: Array = th.items.map(func(a): return str(a.kind)); var th_nd: int = th.drops.size(); var th_mm: MultiMeshInstance3D = th._drop_mm
+	var th_mm_ok: bool = th_mm != null and th_mm.is_inside_tree() and th_mm.multimesh.instance_count == Throws.DROP_MAX and th_mm.multimesh.use_colors and th_mm.multimesh.visible_instance_count == th_nd
+	var th_hurt := [2000.0 - float(th_A.hp), 2000.0 - float(th_B.hp)]
+	var th_pd: Dictionary = th.puddles[0] if th.puddles.size() == 1 else {"c": Vector3.INF, "t": 0.0, "mi": null}
+	var th_pc: Vector3 = th_pd.c; var th_floor := Phys.ground_at(th_pc.x, th_pc.y + 0.2, th_pc.z, 0.1) if th_pc.is_finite() else INF
+	var th_slow0 := Throws.slow_at(th_pc + Vector3(2.5, 0.0, 0.0))   # (2.5 m from its middle: not there yet)
+	var th_snds: Array = Snd.played.filter(func(n): return str(n).begins_with("toy_"))
+	check("the can (T): heard shaken as it is shaken, then the whoosh, its lever and the hiss of its wick as it leaves your hand; it burns (its wick going black) and dribbles soda where it lies (%s), and %.2f s after it left your hand its lid flies off with a pop: a flash and its light, sparks, foam and steam, a crown of %d drops of soda (glossy spheres, one MultiMesh of %d), what is near it hurt (%.0f at 1.5 m, nothing at 9 m), the lid flying and the can kicking back" % [th_state, th_pop_t - th_rel_t, th_nd, Throws.DROP_MAX, th_hurt[0]],
+		th_snds.slice(0, 4) == ["toy_can_shake", "toy_throw", "toy_can_lever", "toy_can_hiss"] and th_snds.count("toy_can_pop") == 1 and absf(th_pop_t - th_rel_t - Throws.FUSE) < 0.02 and th_state in ["roll", "lie"]
+		and th_dribble > 0 and th_soot > 0.6 and fxn._lights.size() > th_l0 and fxn._glow.p.size() >= th_g0 + 32 and fxn._smoke.p.size() >= th_s0 + 26 and th_nd >= 100 and th_mm_ok
+		and float(th_hurt[0]) > 60.0 and float(th_hurt[1]) == 0.0 and th_kinds.has("body") and th_kinds.has("lid") and not th_kinds.has(th_C), [th_snds, th_pop_t - th_rel_t, th_state, th_dribble, th_soot, th_nd, th_mm_ok, th_hurt, th_kinds])
+	th_tick.call(36)
+	var th_slow1 := Throws.slow_at(th_pc + Vector3(2.5, 0.0, 0.0)); var th_slow_far := Throws.slow_at(th_pc + Vector3(6.0, 0.0, 0.0)); var th_goo: String = str(th_A.k.get("goo", ""))
+	var th_a0: Vector3 = th_A.pos; en._ground_move(th_A, 2.0, 0.0, 0.1); var th_wa: float = (th_A.pos as Vector3).x - th_a0.x
+	var th_b0: Vector3 = th_B.pos; en._ground_move(th_B, 2.0, 0.0, 0.1); var th_wb: float = (th_B.pos as Vector3).x - th_b0.x
+	th_tick.call(90); var th_dry: int = th.drops.size(); var th_vis: int = th_mm.multimesh.visible_instance_count if th_mm != null else -1
+	th_tick.call(roundi((Throws.PUDDLE_T - float(th_pd.t)) * 60.0) + 2)
+	var th_gone: bool = th.puddles.is_empty() and Throws.slow_at(th_pc) == 1.0 and th_pd.mi != null and (th_pd.mi as Node).is_queued_for_deletion()
+	check("...its syrup on the floor under it (%.3f m over the floor), spreading: spreading (2.5 m out of its middle a breath after the burst, as soon after); an enemy in it walks at %.2f of its pace (%.3f m against %.3f) and it sticks to it (%s); 6 m off, as ever; its drops gone where they come down (none left 2 s on); after %.0f s the syrup has dried away" % [th_pc.y - th_floor, th_wa / maxf(th_wb, 1e-6), th_wa, th_wb, th_goo, Throws.PUDDLE_T],
+		absf(th_pc.y - th_floor) < 0.06 and th_slow0 == 1.0 and th_slow1 == Throws.SLOW and th_slow_far == 1.0 and absf(th_wa / maxf(th_wb, 1e-6) - Throws.SLOW) < 0.02 and th_goo == "cola" and th_dry == 0 and th_vis == 0 and th_gone,
+		[th_pc, th_floor, th_slow0, th_slow1, th_slow_far, th_wa, th_wb, th_goo, th_dry, th_vis, th_gone])
+	# ---- the snap (G): it goes off where it first meets anything, no fuse; never on you ----
+	g.reset(Toys.ORDER.duplicate()); fxn.clear(); pl.reset(0.0, 56.0, 0.0); pl.update(0.0, cam, 0.0); var th_eye := cam.global_position
+	th_put.call(th_A, Vector3(0.0, 0.0, 50.0)); pl.pitch = atan2((th_A.pos as Vector3).y + 0.5 - th_eye.y, th_eye.z - (th_A.pos as Vector3).z); pl.update(0.0, cam, 0.0)
+	Snd.played.clear(); th_t = 0.0; var th_out_t := -1.0; var th_pop2 := -1.0; th_l0 = fxn._lights.size(); th_g0 = fxn._glow.p.size(); th_s0 = fxn._smoke.p.size()
+	g.throw_start(th_S)
+	while th_t < 2.0 and th_pop2 < 0.0:
+		th_tick.call(1); th_t += 1.0 / 60.0
+		if th_out_t < 0.0 and th.items.any(func(a): return a.kind == th_S): th_out_t = th_t
+		if Snd.played.has("toy_snap"): th_pop2 = th_t
+	var th_sh: float = 2000.0 - float(th_A.hp); var th_snap_left: bool = th.items.any(func(a): return a.kind == th_S)
+	th_tick.call(30); pl.invuln = 0.0; pl.hp = Player.MAX_HP; pl.pitch = -1.45; pl.update(0.0, cam, 0.0); g.throw_start(th_S); th_tick.call(60); var th_mine: float = Player.MAX_HP - pl.hp; pl.invuln = 1e9
+	check("the snap (G) leaves your hand at %.2f s and goes off the moment it meets anything (here a plastic soldier, %.2f s later), no fuse and no bounce: a crack, a white flash going gold and its light, %d gold sparks and specks, white smoke and bits of its paper; what is near it is hurt (%.0f); thrown at your own feet it never hurts you" % [th_out_t, th_pop2 - th_out_t, fxn._glow.p.size() - th_g0, th_sh],
+		absf(th_out_t - 0.25) < 0.02 and th_pop2 > th_out_t and th_pop2 - th_out_t < 0.5 and not th_snap_left and Snd.played.count("toy_snap") == 2 and fxn._lights.size() > th_l0 and fxn._glow.p.size() >= th_g0 + 46 and fxn._smoke.p.size() >= th_s0 + 28
+		and th_sh > 30.0 and th_mine == 0.0, [th_out_t, th_pop2, th_snap_left, Snd.played, th_sh, th_mine])
+	# ---- the eraser (Z): where it first meets anything (a soldier it strikes is hurt a little) a cloud of chalk blooms ----
+	g.reset(Toys.ORDER.duplicate()); fxn.clear(); pl.reset(0.0, 56.0, 0.0); pl.update(0.0, cam, 0.0); th_eye = cam.global_position
+	th_put.call(th_B, Vector3(0.0, 0.0, 51.0)); pl.pitch = atan2((th_B.pos as Vector3).y + 0.3 - th_eye.y, th_eye.z - (th_B.pos as Vector3).z); pl.update(0.0, cam, 0.0)
+	Snd.played.clear(); th_t = 0.0; var th_er_at := Vector3.INF; var th_heard: Array = []; var th_bloom0 := true
+	g.throw_start(th_Z)
+	while th_t < 2.0 and th.clouds.is_empty():
+		th_tick.call(1); th_t += 1.0 / 60.0
+		if not th.clouds.is_empty():
+			var th_e: Array = th.items.filter(func(a): return a.kind == th_Z); th_er_at = (th_e[0].p as Vector3) if not th_e.is_empty() else Vector3.INF; th_heard = Snd.played.duplicate()
+	var th_q: Dictionary = th.clouds[0] if not th.clouds.is_empty() else {"c": Vector3.INF, "gy": 0.0, "t": 0.0, "mi": null}; var th_cc: Vector3 = th_q.c
+	th_bloom0 = Throws.smoked(th_cc + Vector3(0.0, 0.0, 6.0), th_cc - Vector3(0.0, 0.0, 6.0))
+	var th_er_hurt: float = 2000.0 - float(th_B.hp)
+	var th_n := 0
+	while th_n < 240 and (float(th_q.t) < 1.0 or th.items.any(func(a): return a.kind == th_Z and a.state != "lie")): th_tick.call(1); th_n += 1
+	var th_ers: Array = th.items.filter(func(a): return a.kind == th_Z)
+	var th_through := Throws.smoked(th_cc + Vector3(0.0, 0.0, 6.0), th_cc - Vector3(0.0, 0.0, 6.0)); var th_beside := Throws.smoked(th_cc + Vector3(7.0, 0.0, 6.0), th_cc + Vector3(7.0, 0.0, -6.0))
+	check("the eraser (Z) trails chalk as it tumbles; where it first meets anything (a plastic soldier, hurt %.0f) a cloud of chalk dust blooms, its middle %.2f m over the floor where it struck, heard as a thud and a soft whump of chalk; it bounces and lies (one cloud only); seen through not at all once bloomed (%.1f s), as ever beside it" % [th_er_hurt, th_cc.y - float(th_q.gy), th_q.t],
+		th_heard.has("toy_eraser_hit") and th_heard.has("toy_chalk_puff") and th_heard.find("toy_throw") < th_heard.find("toy_eraser_hit") and absf(th_er_hurt - Throws.ER_DMG) < 0.01
+		and absf(th_cc.y - float(th_q.gy) - Throws.CLOUD_UP) < 0.01 and Vector2(th_cc.x - th_er_at.x, th_cc.z - th_er_at.z).length() < 0.6 and th.clouds.size() == 1 and th_ers.size() == 1 and th_ers[0].state == "lie" and bool(th_ers[0].hit)
+		and not th_bloom0 and th_through and not th_beside, [th_heard, th_er_hurt, th_cc, th_er_at, th.clouds.size(), th_ers.size(), th_bloom0, th_through, th_beside])
+	# nobody sees through it: an enemy beyond it does not see you (as without it), nor does your aim help find it, and inside it
+	# your glass goes white
+	pl.reset(th_cc.x, th_cc.z + 9.0, 0.0); pl.pitch = 0.0; pl.update(0.0, cam, 0.0)
+	th_put.call(th_A, th_cc + Vector3(0.0, 0.0, -8.0)); th_A.alert = true; th_A.lod = 0.0; th_A.los_t = 0.0; th_A.g.visible = true
+	en.update(1.0 / 60.0, 0.0); var th_los_in: bool = th_A.los
+	var th_o := cam.global_position; var th_mid: Vector3 = en.part_centre(th_A, th_A.parts[0]); var th_d := (th_mid - th_o).normalized().rotated(Vector3.UP, 0.08)
+	var th_as_in = en.assist(th_o, th_d, 0.2, 40.0)
+	var th_keep: Array = th.clouds; th.clouds = []
+	th_A.lod = 0.0; th_A.los_t = 0.0; en.update(1.0 / 60.0, 0.0); var th_los_out: bool = th_A.los; var th_as_out = en.assist(th_o, th_d, 0.2, 40.0)
+	th.clouds = th_keep
+	pl.reset(th_cc.x, th_cc.z, 0.0); pl.update(0.0, cam, 0.0); th_tick.call(1); var th_veil_in := th.veil_now
+	pl.reset(th_cc.x, th_cc.z + 12.0, 0.0); pl.update(0.0, cam, 0.0); th_tick.call(1); var th_veil_out := th.veil_now
+	th_q.t = Throws.GROW + Throws.HOLD + Throws.FADE * 0.55; var th_thin := Throws.smoked(th_cc + Vector3(0.0, 0.0, 6.0), th_cc - Vector3(0.0, 0.0, 6.0))
+	th_q.t = Throws.GROW + Throws.HOLD + Throws.FADE - 0.001; th_tick.call(1); var th_cgone: bool = th.clouds.is_empty() and th_q.mi != null and (th_q.mi as Node).is_queued_for_deletion()
+	check("...nobody sees through it: a plastic soldier beyond it does not see you (as it does without it), nor does the aim help find it through it; with your eye inside it your glass goes white (%.2f; 12 m off, %.2f); it hangs %.0f s and thins away in %.0f, seen through again half way through its thinning, then gone" % [th_veil_in, th_veil_out, Throws.HOLD, Throws.FADE],
+		not th_los_in and th_los_out and th_as_in == null and th_as_out != null and th_veil_in > 0.8 and th_veil_out == 0.0 and not th_thin and th_cgone, [th_los_in, th_los_out, th_as_in, th_as_out, th_veil_in, th_veil_out, th_thin, th_cgone])
+	# ---- the screen: how many of each in the tray's capsules (a computer's: on a touch screen the round buttons say it), and
+	# inside a cloud the glass gone white ----
+	var th_M := HudMain.new(); th_M.game = gm; th_M.player = pl; th_M.guns = g; th_M.enemies = en; th_M.world = w; th_M.loot = lt; th_M.proj = pr; th_M.cam = cam
+	th_M.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); th_M.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
+	th_M.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); th_M.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf")
+	var th_H := Hud.new(); th_H.m = th_M; var th_T: ToyHud = th_H.toy; th_T.m = th_M; pl.chute = false; th_H.reset(); th_H.update(0.016)
+	th.left[th_S] = 4; th.left[th_C] = 1; th.left[th_Z] = 2; th.refill[th_C] = Throws.EVERY[th_C] * 0.5
+	var th_r1 := DrawRec.new(); th_T.tray(th_r1, th_r1.size, false); var th_r2 := DrawRec.new(); th_T.tray(th_r2, Vector2(914, 411), true)
+	var th_wc := Color(0.93, 0.93, 0.91, 0.6); th.veil_now = 0.6; var th_r3 := DrawRec.new(); th_T.glass(th_r3, th_r3.size, false)
+	th.veil_now = 0.0; var th_r4 := DrawRec.new(); th_T.glass(th_r4, th_r4.size, false)
+	var th_white: Array = th_r3.blits.filter(func(q): return q[1] == ToyKit.SPR.px and (q[2] as Color).is_equal_approx(th_wc))
+	check("on the screen: on a computer the tray's capsules show how many of each you have under its key (G ×4, T ×1, Z ×2), the line under the can's half filled as the next comes; on a touch screen none (its round buttons say it); inside a cloud the whole glass goes white with it",
+		th_r1.has("G ×4") and th_r1.has("T ×1") and th_r1.has("Z ×2") and not th_r2.has("G ×4") and not th_r2.has("T ×1") and th_white.size() == 1 and (th_white[0][0] as Rect2) == Rect2(Vector2.ZERO, th_r3.size)
+		and th_r4.blits.filter(func(q): return (q[2] as Color).is_equal_approx(th_wc)).is_empty(), [th_r1.has("G ×4"), th_r1.has("T ×1"), th_r1.has("Z ×2"), th_r2.has("G ×4"), th_white.size()])
+	# ---- a touch screen: a column of three round buttons of their own, clear of everything else (the down button too, flying) ----
+	var mn = load("res://scripts/main.gd"); var th_clash := []; var th_none := [0.0, 0.0, 0.0, 0.0]
+	for th_ss: Vector2 in [Vector2(914, 411), Vector2(800, 360), Vector2(740, 340), Vector2(1024, 600), Vector2(1280, 720)]:
+		var th_L := ToyHud.layout(th_ss, true, th_none); var th_tr: Dictionary = mn.touch_rects_for(th_ss, th_none, true)
+		for th_jet: bool in [false, true]:
+			var th_b: Dictionary = mn.touch_buttons_for(th_ss, th_none, th_jet, false, false, true); var th_ks: Array = th_b.keys()
+			if not (th_b.has(th_S) and th_b.has(th_C) and th_b.has(th_Z)) or th_b.has("down") != th_jet: th_clash.push_back([th_ss, th_jet, "missing"])
+			for th_i in th_ks.size():
+				var th_bi: Array = th_b[th_ks[th_i]]; var th_ri := Rect2((th_bi[0] as Vector2) - Vector2.ONE * float(th_bi[1]), Vector2.ONE * float(th_bi[1]) * 2.0)
+				if not Rect2(Vector2.ZERO, th_ss).encloses(th_ri): th_clash.push_back([th_ss, th_jet, th_ks[th_i], "off the screen"])
+				for th_piece: String in ["battery", "tray", "map"]:
+					if (th_L[th_piece] as Rect2).intersects(th_ri): th_clash.push_back([th_ss, th_jet, th_ks[th_i], th_piece])
+				for th_piece: String in ["pad", "pause"]:
+					if (th_tr[th_piece] as Rect2).intersects(th_ri): th_clash.push_back([th_ss, th_jet, th_ks[th_i], th_piece])
+				for th_j in range(th_i + 1, th_ks.size()):
+					var th_bj: Array = th_b[th_ks[th_j]]
+					if (th_bi[0] as Vector2).distance_to(th_bj[0]) < float(th_bi[1]) + float(th_bj[1]) - 0.5: th_clash.push_back([th_ss, th_jet, th_ks[th_i], th_ks[th_j]])
+	var th_plain: Dictionary = mn.touch_buttons_for(Vector2(914, 411), th_none, true)
+	var th_lbl: Array = [mn.touch_buttons_for(Vector2(914, 411), th_none, false, false, false, true)[th_S][2], mn.touch_buttons_for(Vector2(914, 411), th_none, false, false, false, true)[th_C][2], mn.touch_buttons_for(Vector2(914, 411), th_none, false, false, false, true)[th_Z][2]]
+	check("on a touch screen the three are round buttons of their own (콩알탄, 캔폭탄, 지우개: the game adds how many are left), a column beside the six at five screen sizes, on the screen and clear of one another, of the others, of the arrows, the pause and the toy room's battery, tray and paper map; with the jetpack lit its down button goes left of them (it sat on the can's); none in other stages",
+		th_clash.is_empty() and th_lbl == ["콩알탄", "캔폭탄", "지우개"] and not th_plain.has(th_S) and not th_plain.has(th_C), th_clash)
+	# ---- the sounds: each its own (made for 1.61.0), each where it is heard ----
+	var th_re := RegEx.new(); th_re.compile("Snd\\.play\\(\"([a-z_0-9]+)\""); var th_used := {}
+	for th_m: RegExMatch in th_re.search_all(FileAccess.get_file_as_string("res://scripts/throws.gd")): th_used[th_m.get_string(1)] = Snd.takes(th_m.get_string(1)).size()
+	var th_want := {"toy_snap": 1, "toy_throw": 2, "toy_can_shake": 1, "toy_can_lever": 1, "toy_can_hiss": 1, "toy_can_bounce": 2, "toy_can_pop": 1, "toy_eraser_hit": 2, "toy_chalk_puff": 1}
+	var th_m50 := {}; var th_snd := {}
+	for th_nm: String in ["toy_snap", "toy_throw", "toy_throw__1", "toy_can_shake", "toy_can_lever", "toy_can_hiss", "toy_can_bounce", "toy_can_bounce__1", "toy_can_pop", "toy_eraser_hit", "toy_eraser_hit__1", "toy_chalk_puff"]:
+		var th_w := _wav("res://sounds/%s.wav" % th_nm); var th_x: PackedFloat32Array = th_w[0]; var th_sr := float(th_w[1]); var th_len := th_x.size() / th_sr
+		var th_l2 := _loudest(th_x, th_sr, 0.002, 0.001); var th_l50 := _loudest(th_x, th_sr, 0.05, 0.005)
+		var th_v := {"len": snappedf(th_len, 0.001), "at": snappedf(th_l2.y, 0.001), "loud": snappedf(th_l50.x, 0.0001), "zc": roundi(_zc_hz(th_x, th_sr, 0.0005, 0.01))}
+		match th_nm:
+			"toy_snap": th_v["tail"] = snappedf(_rms_at(th_x, th_sr, 0.1, 0.2) / _rms_at(th_x, th_sr, 0.0, 0.05), 0.001)
+			"toy_throw", "toy_throw__1": th_v["swell"] = [snappedf(_rms_at(th_x, th_sr, 0.04, 0.1) / _rms_at(th_x, th_sr, 0.0, 0.02), 0.01), snappedf(_rms_at(th_x, th_sr, 0.04, 0.1) / _rms_at(th_x, th_sr, 0.15, 0.24), 0.01)]
+			"toy_can_shake": th_v["shake"] = [snappedf(_rms_at(th_x, th_sr, 0.0, 0.12) / _rms_at(th_x, th_sr, 0.13, 0.45), 0.001), snappedf(_rms_at(th_x, th_sr, 0.5, 0.75) / _rms_at(th_x, th_sr, 0.13, 0.45), 0.01), snappedf(th_l50.y, 0.001)]
+			"toy_can_hiss":
+				var th_lo := INF
+				for th_i in 9: th_lo = minf(th_lo, _rms_at(th_x, th_sr, 0.05 + th_i * 0.25, 0.3 + th_i * 0.25))
+				th_v["steady"] = snappedf(th_lo / th_l50.x, 0.01)
+			"toy_can_pop": th_v["fizz"] = snappedf(_rms_at(th_x, th_sr, 0.6, 1.0) / _rms_at(th_x, th_sr, 0.35, 0.45), 0.01)
+			"toy_eraser_hit", "toy_eraser_hit__1": th_v["tail"] = snappedf(_rms_at(th_x, th_sr, 0.05, 0.1) / _rms_at(th_x, th_sr, 0.0, 0.05), 0.001)
+			"toy_chalk_puff": th_v["tail"] = [snappedf(_rms_at(th_x, th_sr, 1.0, 1.5) / _rms_at(th_x, th_sr, 0.0, 0.25), 0.001), roundi(_zc_hz(th_x, th_sr, 0.0, 0.05))]
+		th_snd[th_nm] = th_v
+	var th_all := th_used.size() == th_want.size()
+	for th_nm: String in th_want: th_all = th_all and th_used.has(th_nm) and int(th_used[th_nm]) == int(th_want[th_nm]) and ResourceLoader.exists("res://sounds/%s.wav" % th_nm)
+	var th_v1: Callable = func(n: String, k: String) -> float: return float(th_snd[n][k])
+	var th_ch: bool = th_v1.call("toy_snap", "at") < 0.003 and th_v1.call("toy_snap", "zc") > 3000.0 and th_v1.call("toy_snap", "tail") < 0.1 and th_v1.call("toy_can_lever", "at") < 0.003
+	for th_nm: String in ["toy_throw", "toy_throw__1"]: th_ch = th_ch and float(th_snd[th_nm]["swell"][0]) > 4.0 and float(th_snd[th_nm]["swell"][1]) > 4.0 and th_v1.call(th_nm, "loud") < th_v1.call("toy_can_bounce__1", "loud") * 0.8
+	var th_shk: Array = th_snd["toy_can_shake"]["shake"]; var th_sT := float(ThrowArt.T[th_C])
+	th_ch = th_ch and float(th_shk[0]) < 0.02 and float(th_shk[1]) > 0.05 and float(th_shk[1]) < 0.5 and float(th_shk[2]) >= ThrowArt.SHAKE.x * th_sT and float(th_shk[2]) + 0.05 <= ThrowArt.SHAKE.y * th_sT
+	th_ch = th_ch and absf(th_v1.call("toy_can_hiss", "len") - Throws.FUSE) < 0.05 and th_v1.call("toy_can_hiss", "steady") > 0.3 and th_v1.call("toy_can_hiss", "zc") > 4000.0
+	for th_nm: String in ["toy_can_bounce", "toy_can_bounce__1"]: th_ch = th_ch and th_v1.call(th_nm, "len") < 0.15 and th_v1.call(th_nm, "at") < 0.003 and th_v1.call(th_nm, "zc") > 400.0 and th_v1.call(th_nm, "zc") < 1500.0
+	th_ch = th_ch and th_v1.call("toy_can_pop", "at") < 0.01 and th_v1.call("toy_can_pop", "fizz") > 2.0 and th_v1.call("toy_can_pop", "len") > 2.0
+	for th_nm: String in th_snd:
+		if th_nm != "toy_can_pop": th_ch = th_ch and th_v1.call("toy_can_pop", "loud") > th_v1.call(th_nm, "loud") * 1.2
+	for th_nm: String in ["toy_eraser_hit", "toy_eraser_hit__1"]: th_ch = th_ch and th_v1.call(th_nm, "at") < 0.006 and th_v1.call(th_nm, "tail") < 0.2 and th_v1.call(th_nm, "zc") < 1000.0
+	var th_pf: Array = th_snd["toy_chalk_puff"]["tail"]
+	th_ch = th_ch and th_v1.call("toy_chalk_puff", "at") > 0.01 and th_v1.call("toy_chalk_puff", "len") > 2.0 and float(th_pf[0]) < 0.2 and float(th_pf[0]) > 0.03 and int(th_pf[1]) < 600
+	check("their sounds, each made for them (1.61.0, the owner's ask: the films' sounds as the models): every one Throws plays is there, with its takes (the whoosh, a can's knock and an eraser's thud two each, as a gun's shot has); the snap a crack at once, high (%d Hz) and gone in a tenth of a second; the throw a whoosh swelling and dying (quieter than anything landing); the can shaken: still, then sloshing from %.2f s (when your hand shakes it: ThrowArt.SHAKE), then fizzing; its lever a click; its wick's hiss as long as its fuse (%.2f s), steady; its bounce a short hollow knock of thin aluminium; its pop the loudest of them, at once, its fizz rising again after it; the eraser a dull thud (%d Hz) gone in a twentieth; its chalk a soft low whump (%d Hz) dying away over %.1f s as its cloud blooms" % [th_v1.call("toy_snap", "zc"), th_shk[2], th_v1.call("toy_can_hiss", "len"), th_v1.call("toy_eraser_hit", "zc"), th_pf[1], th_v1.call("toy_chalk_puff", "len")],
+		th_all and th_ch, [th_used, th_snd])
+	# ---- a stage begun again: nothing left in your hand or about the room, all of each again ----
+	th._puddle(Vector3(0.0, 0.0, 50.0)); th._cloud(Vector3(0.0, Throws.CLOUD_UP, 50.0), 0.0); th._soda_drop(Vector3(0.0, 1.0, 50.0), Vector3.UP, 1.0, 0.03, false, 0.0); th_tick.call(1)
+	g.throw_start(th_S); th_tick.call(20)
+	var th_nodes: Array = th.items.map(func(a): return a.n) + th.puddles.map(func(q): return q.mi) + th.clouds.map(func(q): return q.mi) + [th._drop_mm]
+	var th_had := [th.items.size(), th.puddles.size(), th.clouds.size(), th.drops.size(), th.kind]
+	# ---- the team modes: their robots do not see you through a cloud either, and theirs wade through the syrup ----
+	Store.settings.toyMode = "rush"; gm.begin(Store.ST_TOY); pl.invuln = 1e9
+	var th_fresh: bool = th.items.is_empty() and th.puddles.is_empty() and th.clouds.is_empty() and th.drops.is_empty() and th._drop_mm == null and th.kind == "" and not th.busy() and Throws.live == null
+	for th_k: String in Throws.KINDS: th_fresh = th_fresh and int(th.left[th_k]) == int(Throws.MAX[th_k])
+	for th_node: Node in th_nodes: th_fresh = th_fresh and th_node != null and th_node.is_queued_for_deletion()
+	check("a stage begun again (here the rush after the sweep): nothing in your hand or about the room any more (%d things, %d syrup, %d cloud, %d drops, one in your hand: each gone), all of each again" % [th_had[0], th_had[1], th_had[2], th_had[3]],
+		th_fresh and int(th_had[0]) >= 1 and int(th_had[1]) == 1 and int(th_had[2]) == 1 and int(th_had[3]) >= 1 and th_had[4] == th_S and th.on, [th_had, th_fresh])
+	var th_tm: ToyMatch = gm.tm; var th_them: Array = en.list.filter(func(e): return e.alive and str(e.k.get("team", "")) == "them" and e.k.has("sight"))
+	var th_u = th_them[0]; var th_ally = th_tm.allies[0]
+	for th_a in th_tm.allies: th_a.k["gone"] = true
+	pl.reset(0.0, 56.0, 0.0); pl.invuln = 1e9; pl.update(0.0, cam, 0.0); var th_fw := Vector3(-sin(pl.yaw), 0.0, -cos(pl.yaw)); var th_up: Vector3 = pl.pos + th_fw * 8.0; th_up.y = Phys.ground_at(th_up.x, pl.pos.y + 1.0, th_up.z, 0.3)
+	th_u.pos = th_up; th_u.g.position = th_up; th_u.vel = Vector3.ZERO
+	var th_tg_out = th_tm._target(th_u)
+	var th_mid2: Vector3 = (pl.pos + th_up) * 0.5; var th_gy2 := Phys.ground_at(th_mid2.x, th_mid2.y + 1.0, th_mid2.z, 0.1)
+	th._cloud(Vector3(th_mid2.x, th_gy2 + Throws.CLOUD_UP, th_mid2.z), th_gy2); th.clouds.back().t = 1.0
+	var th_tg_in = th_tm._target(th_u)
+	th._puddle(th_up); th.puddles.back().t = 1.0
+	var th_u0: Vector3 = th_u.pos; th_tm._move(th_u, 2.0, 0.0, 0.1); var th_mu: float = (th_u.pos as Vector3).x - th_u0.x
+	th_ally.pos = th_u0 + Vector3(0.0, 0.0, 0.8); th_ally.g.position = th_ally.pos; var th_al0: Vector3 = th_ally.pos; th_tm._move(th_ally, 2.0, 0.0, 0.1); var th_ma: float = (th_ally.pos as Vector3).x - th_al0.x
+	th_u.pos = th_u0; th.puddles.clear(); th_tm._move(th_u, 2.0, 0.0, 0.1); var th_mu2: float = (th_u.pos as Vector3).x - th_u0.x
+	for th_a in th_tm.allies: th_a.k["gone"] = false
+	check("in the team modes (here the rush) their robots and toys do not see you through a cloud (as they do without it), and theirs wade through the syrup (%.3f m against %.3f), yours not (%.3f)" % [th_mu, th_mu2, th_ma],
+		th_tg_out is Player and th_tg_in == null and absf(th_mu / maxf(th_mu2, 1e-6) - Throws.SLOW) < 0.02 and absf(th_ma - th_mu2) < 0.01, [th_tg_out, th_tg_in, th_mu, th_mu2, th_ma])
+	# ---- not at bedtime (G throws its own soda cans there), nor outside the toy room ----
+	Store.settings.toyMode = "freeze"; gm.begin(Store.ST_TOY); var th_bed := [th.on, g.throw_start(th_S)]
+	gm.begin(1); var th_s1 := [th.on, g.throw_start(th_S)]
+	check("they are stage 5's: not at bedtime (G throws the mode's own soda cans there), nor in another stage", th_bed == [false, false] and th_s1 == [false, false], [th_bed, th_s1])
+	Store.settings = th_set0; gm.begin(Store.ST_TOY); g.reset(Toys.ORDER.duplicate()); pl.reset(0.0, 56.0, 0.0); pl.pitch = 0.0; pl.invuln = th_inv0; pl.update(0.0, cam, 0.0); fxn.clear(); Snd.keep_log = th_log0; Snd.played.clear()
 
 # ---------------- the machine gun's shot: the Godot version's own since 1.6.1 (tools/render_sounds.js, godotLmg) ----------------
 ## a WAV file as tools/render_sounds.js writes it (16-bit mono): [samples, rate]
