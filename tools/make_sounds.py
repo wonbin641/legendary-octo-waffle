@@ -118,8 +118,15 @@ SOUNDS = {
     'toy_mag_in': lambda: [N(0.025, 'bandpass', 1500, 900, 2, 0.5), T('square', 520, 380, 0.03, 0.14), N(0.03, 'bandpass', 2400, 1500, 2, 0.55, 0.07), T('square', 900, 600, 0.025, 0.14, 0.07)],
     'toy_slide': lambda: [N(0.07, 'highpass', 1800, 3200, 1, 0.4), T('square', 600, 420, 0.03, 0.1), N(0.05, 'highpass', 3200, 1700, 1, 0.5, 0.13), T('square', 820, 520, 0.03, 0.14, 0.13)],
     # pump water gun: a jet of water, a splash; the stopper pops, the tank gurgles full, three squeaky pumps
-    'toy_shot_shotgun': lambda: [N(0.34, 'bandpass', 2600, 900, 0.7, 0.9), N(0.3, 'highpass', 4200, 2600, 0.6, 0.45), N(0.2, 'lowpass', 700, 200, 0.6, 0.4, 0.04)],
-    'toy_hit_shotgun': lambda: [N(0.2, 'lowpass', 1100, 180, 0.7, 0.75), T('sine', 320, 110, 0.12, 0.35), N(0.12, 'highpass', 3600, 2200, 0.8, 0.22, 0.03)],
+    # the pump water gun (1.56.0, WaterArt, Squirts): the trigger's valve clicks open and the jet goes, a hard hiss of water
+    # under pressure over its wet middle (1-2 kHz) and its low rush, sputtering out as the pressure goes. (The noise its
+    # first sound drew is drawn and dropped: the sounds after it keep theirs)
+    'toy_shot_shotgun': lambda: [SPENT(0.84), NO(4980, 0.012, 'bandpass', 2400, 1800, 2.0, 0.45), T('square', 900, 700, 0.012, 0.08), NO(4981, 0.30, 'highpass', 3800, 2400, 0.7, 0.55, 0.008),
+                                 NO(4982, 0.26, 'bandpass', 1700, 1100, 0.9, 0.62, 0.006), NO(4983, 0.18, 'lowpass', 600, 250, 0.7, 0.35, 0.01)]
+                                + [NO(4984 + i, 0.03, 'bandpass', 1300 - 150 * i, 900 - 100 * i, 1.5, 0.22 - 0.05 * i, 0.2 + 0.04 * i) for i in range(3)],
+    # ...where it lands: a splash (its wet middle, the spray's hiss), a dull plop, a drip or two after
+    'toy_hit_shotgun': lambda: [SPENT(0.32), NO(4990, 0.22, 'bandpass', 1300, 500, 0.8, 0.6), NO(4991, 0.16, 'highpass', 4200, 2500, 0.8, 0.35, 0.01), T('sine', 380, 160, 0.06, 0.2),
+                                T('sine', 1800, 2600, 0.025, 0.08, 0.07), T('sine', 1500, 2200, 0.02, 0.06, 0.12)],
     'toy_cork': lambda: [T('sine', 280, 980, 0.05, 0.6), N(0.03, 'bandpass', 1400, 800, 2, 0.35)],
     'toy_glug': lambda: [T('sine', 170, 250, 0.09, 0.55), T('sine', 190, 280, 0.09, 0.55, 0.16), T('sine', 210, 310, 0.09, 0.55, 0.32), T('sine', 235, 340, 0.09, 0.5, 0.48), T('sine', 260, 380, 0.09, 0.45, 0.64),
                  N(0.8, 'lowpass', 500, 900, 0.8, 0.22)],
@@ -726,6 +733,23 @@ SOUNDS = {
     'toy_gtake': lambda: [T('sine', 520, 420, 0.022, 0.2), NO(4959, 0.01, 'lowpass', 1200, 600, 0.8, 0.3)],
     'toy_gwind': lambda: [l for i in range(6) for l in (NO(4960 + i, 0.006, 'bandpass', 2700, 2000, 3, 0.4, 0.004 + 0.036 * i), T('square', 1500, 1300, 0.008, 0.06, 0.004 + 0.036 * i))]
                          + [NO(4970, 0.22, 'bandpass', 2400, 3300, 4, 0.05)],
+    # the pump water gun's pump worked (1.56.0, WaterArt.S_BACK, S_HOME): drawn back, its plastic sliding on the tube, the
+    # seal's squeak, air drawn in, a tick at the end of its way; pushed home, the air pushed through with the water's slosh,
+    # a clack as it stops
+    'toy_wpump_back': lambda: [NO(5000, 0.12, 'bandpass', 1800, 3200, 1.0, 0.35), T('sine', 700, 1300, 0.10, 0.10), NO(5001, 0.10, 'highpass', 2500, 4500, 0.8, 0.2, 0.02),
+                               NO(5002, 0.008, 'bandpass', 2200, 1800, 2.0, 0.35, 0.11), T('square', 1100, 900, 0.008, 0.05, 0.11)],
+    'toy_wpump_home': lambda: [NO(5003, 0.10, 'bandpass', 2600, 1400, 1.0, 0.35), T('sine', 1100, 650, 0.08, 0.08), NO(5004, 0.09, 'lowpass', 1400, 500, 0.9, 0.3, 0.01),
+                               NO(5005, 0.01, 'bandpass', 1900, 1300, 2.5, 0.5, 0.09), T('square', 700, 500, 0.012, 0.1, 0.09)],
+    # ...its tank's cap unscrewed (WaterArt.R_UNSCREW): the thread's ticks, then the cap lifting off with a little pop of air
+    'toy_wcap_off': lambda: [l for i in range(7) for l in (NO(5010 + i, 0.006, 'bandpass', 3000 - 60 * i, 2400, 3, 0.26, 0.02 + 0.043 * i), T('square', 2200 - 40 * i, 2000, 0.005, 0.04, 0.02 + 0.043 * i))]
+                            + [T('sine', 300, 900, 0.04, 0.3, 0.32), NO(5017, 0.04, 'bandpass', 1500, 900, 2.0, 0.3, 0.32)],
+    # ...the bottle poured into it (WaterArt.R_POUR): the stream into the water, rising in pitch as the tank fills, the bottle's
+    # glugs as air goes up into it, a faint hiss
+    'toy_wpour': lambda: [NO(5020 + i, 0.14, 'bandpass', 700 + 80 * i, 560 + 64 * i, 1.0, 0.3, 0.06 * i) for i in range(8)]
+                         + [T('sine', 180 + 20 * i, 260 + 25 * i, 0.07, 0.3, 0.06 * i + 0.03) for i in range(0, 8, 2)] + [NO(5030, 0.45, 'highpass', 3000, 4500, 0.7, 0.1)],
+    # ...the cap screwed on again (WaterArt.R_SCREW): the thread's ticks, quicker, and a firm click as it is tight
+    'toy_wcap_on': lambda: [l for i in range(6) for l in (NO(5040 + i, 0.006, 'bandpass', 2600 + 80 * i, 2200, 3, 0.24, 0.015 + 0.04 * i), T('square', 1900 + 50 * i, 1800, 0.005, 0.04, 0.015 + 0.04 * i))]
+                           + [NO(5048, 0.012, 'bandpass', 1600, 1100, 2.2, 0.5, 0.26), T('square', 600, 420, 0.015, 0.12, 0.26)],
 }
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]

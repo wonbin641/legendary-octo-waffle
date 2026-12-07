@@ -47,6 +47,7 @@ var toy := false           # stage 5: the guns are toys (their own sounds and ef
 var darts := Darts.new()   # stage 5's blaster: its darts in the air and lying about (Darts)
 var tacks := Tacks.new()   # stage 5's crossbow: its tacks in the air, stuck in the walls and lying about (Tacks, 1.54.0)
 var bands := Bands.new()   # stage 5's gatling: its bands in the air and lying about (Bands, 1.55.0)
+var squirts := Squirts.new()   # stage 5's water gun: its water in the air, the places it left wet (Squirts, 1.56.0)
 var since_shot := 9.0
 var shot_by := ""   # the gun whose shot since_shot counts from (a toy shows its own cycle after its own shot only)
 var shot_ages := PackedFloat32Array()   # the seconds since each of the last shots, newest first, up to a second (a burst's cases in the air: LaserArt)
@@ -77,7 +78,7 @@ func reset(layout: Array) -> void:
 	since_shot = 9.0; _reload_f = 0.0; shots = 0; hits = 0   # the result sheet's accuracy is this stage's alone, as the browser game's
 	cooldown = 0.0; reload_t = 0.0; switch_t = 0.0; pending = null; ads = 0.0; ads_held = false; bloom = 0.0; kick_z = 0.0; kick_rot = 0.0; flash_t = 0.0
 	trigger = false; trigger_edge = false; melee_on = false; melee_t = 0.0; melee_cd = 0.0; _melee_target = null; _pump_t = -1.0; _auto_reload_t = -1.0; shot_by = ""; fuse_t = 0.0; shot_ages.clear(); _charge_t = -1.0
-	_cs_phase = ""; _cs = null; darts.clear(); tacks.clear(); bands.clear()
+	_cs_phase = ""; _cs = null; darts.clear(); tacks.clear(); bands.clear(); squirts.clear()
 	loadout = layout.duplicate(); slots = loadout.filter(func(x): return x != null); none = slots.is_empty(); lock_to = ""
 	cur = slots[0] if not none else "pistol"; _heat_cur = cur
 
@@ -349,6 +350,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 					if not W.get("flame", false): hit_snd = _toy_hit(muz, at, k, hit_snd if s_hit else true, s_n if s_hit else Vector3.ZERO, s_hit)
 				elif lz: hit_snd = _laser_hit(muz, at, hit_snd if s_hit else true, s_n if s_hit else Vector3.ZERO, s_hit)
 				elif k < 3 and fx: fx.tracer(muz, at)
+		if toy and cur == "shotgun": _water_jet(muz, o, f, W)
 	if hit_any: hits += 1; _say(hitmark, [killed, head])
 	var rk: float = W.recoil * (1.0 - ads * 0.35)
 	player.recoil_pitch += rk; player.pitch += rk * 0.55; player.yaw += randf_range(-1, 1) * rk * 0.35
@@ -357,7 +359,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 	Snd.play(("toy_shot_" + cur) if toy else ("shot_" + W.sound))
 	if not toy and not lz and fx and ads < 0.5: fx.glow(muz, f * 2.0 + Vector3(0, 0.4, 0), 0.5, 0.05, 0.18, Color(0.35, 0.33, 0.32, 0.35), -0.5, 3.0)   # gun smoke (none down the sights; the laser rifle's own: LaserArt.smoke)
 	var bolt: bool = W.get("scope", false) and not W.auto   # (a bolt to work after each shot: the sniper rifle's; not the laser rifle, whose scope sits on a gun firing bursts)
-	if (W.pellets > 1 or bolt) and not (toy and cur == "sniper"): _pump_t = (0.52 if bolt else 0.28)   # (stage 5's crossbow is drawn again by your hand, its sounds as it goes: Toys.SHOT_SND)
+	if (W.pellets > 1 or bolt) and not (toy and cur in ["sniper", "shotgun"]): _pump_t = (0.52 if bolt else 0.28)   # (stage 5's crossbow is drawn again by your hand, the water gun's pump worked by it, their sounds as it goes: Toys.SHOT_SND)
 	if auto_reload and s.mag == 0 and s.reserve > 0: _auto_reload_t = 0.26; _auto_reload_for = cur
 	player.shake = maxf(player.shake, 0.18 if (W.pellets > 1 or bolt) else 0.05)
 
@@ -376,16 +378,26 @@ func _launch() -> void:
 ## what a toy's shot looks and sounds like where it lands (nrm: the way out of what it struck, none in the open air; mark:
 ## a wall or the floor, not an enemy); returns whether the landing sound has been played for this shot
 func _toy_hit(muz: Vector3, at: Vector3, k: int, played: bool, nrm := Vector3.ZERO, mark := false) -> bool:
+	if cur == "shotgun":   # (the water gun's stream out to it: its splash, the place left wet and the sound as it lands, Squirts)
+		var snd := not played and nrm.length_squared() > 0.5
+		squirts.launch(muz, at, nrm, mark, k < 4, snd)
+		return played or snd
 	if fx:
 		match cur:
-			"shotgun":
-				fx.streak(muz, at, Color(0.5, 0.75, 1.0, 0.55), 0.035, 0.12)
-				if k < 4: fx.splash(at)
 			"smg": fx.streak(muz, at, Color(1.0, 0.9, 0.6, 0.6), 0.012, 0.05)
 			"lmg": bands.launch(muz, at, (at - muz).normalized() if at.distance_squared_to(muz) > 1e-8 else -cam.global_basis.z, nrm)   # (the band the top barrel let go: Bands)
 			"pistol": fx.streak(muz, at, Color(1.0, 0.4, 0.3, 0.9), 0.025, 0.1); fx.tap(at, Color(1, 0.4, 0.3, 0.7))
 	if not played and ResourceLoader.exists("res://sounds/toy_hit_%s.wav" % cur): Snd.play("toy_hit_" + cur, 1.0, at)
 	return true
+
+## the water gun's jet (Squirts, its spray the shot's pellets): out from its nozzle along your aim to whatever is there (an
+## enemy, a wall, the floor), to splash there and leave it wet
+func _water_jet(muz: Vector3, o: Vector3, f: Vector3, W: Dictionary) -> void:
+	var t := float(W.range); var n := Vector3.ZERO; var mark := false
+	if Phys.raycast_static(o, f, t): t = Phys.rh_t; n = Phys.rh_n; mark = true
+	var eh = enemies.raycast(o, f, t)
+	if eh != null: t = eh.t; n = -f; mark = false
+	squirts.launch(muz, o + f * t, n, mark, true, false, true)
 
 ## 응애's laser pointer rifle (1.53.0's toy, a gun of its own since 1.54.0): its green bolt out to where the shot went, and
 ## where it strikes it burns (nrm: the way out of what it struck; mark: a wall or the floor, scorched); returns whether the
@@ -480,9 +492,9 @@ func update(dt: float) -> void:
 	time += dt; since_shot += dt
 	for i in shot_ages.size(): shot_ages[i] += dt
 	while not shot_ages.is_empty() and shot_ages[shot_ages.size() - 1] > 1.0: shot_ages.resize(shot_ages.size() - 1)
-	if darts.root == null and fx != null: darts.root = fx; tacks.root = fx; bands.root = fx
-	if cam != null: darts.eye = cam.global_position; tacks.eye = cam.global_position; bands.eye = cam.global_position
-	darts.update(dt); tacks.update(dt); bands.update(dt)
+	if darts.root == null and fx != null: darts.root = fx; tacks.root = fx; bands.root = fx; squirts.root = fx
+	if cam != null: darts.eye = cam.global_position; tacks.eye = cam.global_position; bands.eye = cam.global_position; squirts.eye = cam.global_position
+	darts.update(dt); tacks.update(dt); bands.update(dt); squirts.update(dt)
 	var W := w()
 	_auto_crate(); _melee_update(dt); _heat_update(dt)
 	cooldown = maxf(0.0, cooldown - dt)

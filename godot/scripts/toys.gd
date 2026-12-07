@@ -7,14 +7,21 @@ class_name Toys
 
 const NAMES := {"pistol": "다트 권총", "shotgun": "펌프 물총", "rifle": "너프 블래스터", "smg": "연발 딱총", "sniper": "압정 쇠뇌", "gl": "탱탱볼 새총",
 	"lmg": "고무줄 개틀링건", "rocket": "병로켓 발사기", "flame": "장난감 화염방사기", "ruler": "30cm 자"}
-const LENGTH := {"pistol": 0.3, "shotgun": 0.56, "rifle": 0.39, "smg": 0.37, "sniper": 0.39, "gl": 0.32, "lmg": 0.74, "rocket": 0.43, "flame": 0.43, "ruler": 0.5}
+const LENGTH := {"pistol": 0.3, "shotgun": 0.60, "rifle": 0.39, "smg": 0.37, "sniper": 0.39, "gl": 0.32, "lmg": 0.74, "rocket": 0.43, "flame": 0.43, "ruler": 0.5}
 const ORDER := ["pistol", "shotgun", "rifle", "smg", "sniper", "gl", "lmg", "rocket", "flame"]
 ## where a toy is held at the hip, if not where the others are: the slingshot a little up and in, so its drawn pouch and
 ## your hand on it are not under the toy's name at the bottom right; the gatling lower and further out (your left hand is
-## under its stand's rail, and its crank at its back is turned where you see it)
-const HIP := {"gl": Vector3(-0.04, 0.03, 0.0), "lmg": Vector3(0.0, -0.06, -0.14)}
-## ...and how it is turned there (radians, its muzzle in toward the middle): the gatling's, so you see along its side
-const HIP_YAW := {"lmg": 0.26}
+## under its stand's rail, and its crank at its back is turned where you see it); the water gun lower and further out too
+## (its tank, over your hand, would stand up before your eye)
+const HIP := {"gl": Vector3(-0.04, 0.03, 0.0), "lmg": Vector3(0.0, -0.06, -0.14), "shotgun": Vector3(0.0, -0.06, -0.12)}
+## ...and how it is turned there (radians, its muzzle in toward the middle): the gatling's, so you see along its side; the
+## water gun's a little, its sticker toward you
+const HIP_YAW := {"lmg": 0.26, "shotgun": 0.10}
+## ...and aimed, if not where the others are (from main's TOY_ADS, before it is moved to leave the aim in sight): the water
+## gun further out, so its tank, behind your hand, is not before your face
+const ADS := {"shotgun": Vector3(0.0, 0.0, -0.08)}
+## how much of a shot's kick a toy in your hands takes, if not all of it (back, up): the water gun's jet hardly pushes it
+const KICK := {"shotgun": Vector2(0.35, 0.3)}
 ## the nine toy guns in key order (1-9): the guns in your weapon layout (lo: 무기 편성) first, in its order (an empty slot takes
 ## no number), then the others in the order you put them in (rest: Store.save.toy_order), any it lacks last
 static func order_for(lo: Array, rest: Array) -> Array:
@@ -38,11 +45,7 @@ static func parts(id: String) -> Array:
 			["b", 0.042, 0.062, 0.2, 0, 0, -0.1, "f4d35e"], ["b", 0.044, 0.02, 0.16, 0, 0.04, -0.1, "f77f00"], ["b", 0.04, 0.12, 0.05, 0, -0.085, -0.02, "3d7dca"],
 			["c", 0.018, 0.08, 0, 0.004, -0.24, "f77f00", "z"], ["c", 0.006, 0.07, 0, 0.004, -0.3, "f2f2f2", "z"], ["c", 0.02, 0.014, 0, 0.004, -0.34, "e63946", "z", 0.012],
 			["b", 0.012, 0.03, 0.012, 0, -0.035, -0.07, "e63946"]]
-		"shotgun": return [   # a pump water gun: green body, a see-through blue tank, an orange pump
-			["b", 0.06, 0.075, 0.42, 0, 0, -0.21, "5fbf8f"], ["c", 0.05, 0.22, 0, 0.085, -0.17, "3d8bd4", "z", -1, 0.1, 0.0, 0.55], ["c", 0.02, 0.03, 0, 0.145, -0.17, "e63946", "y", "@cap"], ["c", 0.043, 0.2, 0, 0.085, -0.17, "1f6fd0", "z", -1, 0.1, 0.0, 0.85, "@water"],
-			["c", 0.03, 0.13, 0.03, 0.25, -0.17, "d7f0ff", "y", -1, 0.1, 0.0, 0.6, "@bottle"], ["c", 0.014, 0.03, 0.03, 0.17, -0.17, "3d7dca", "y", "@bottle"],
-			["c", 0.03, 0.15, 0, -0.055, -0.33, "f77f00", "z", "@pump"], ["c", 0.014, 0.1, 0, 0.0, -0.47, "f77f00", "z"], ["c", 0.009, 0.02, 0, 0.0, -0.53, "f4d35e", "z"],
-			["b", 0.05, 0.13, 0.06, 0, -0.1, -0.03, "2a9d8f"], ["b", 0.05, 0.06, 0.16, 0, -0.01, 0.08, "2a9d8f"], ["b", 0.012, 0.035, 0.012, 0, -0.04, -0.08, "e63946"]]
+		"shotgun": return _water()   # the pump water gun (its model in your hands is WaterArt's; this is its shelf picture)
 		"rifle": return _nerf()   # the foam-dart blaster (its model in your hands is NerfArt's; this is its shelf picture)
 		"smg": return _cap()   # the cap gun (its model in your hands is CapArt's; this is its shelf picture)
 		"sniper": return _xbow()   # the tack crossbow (its model in your hands is XbowArt's; this is its shelf picture)
@@ -383,6 +386,44 @@ static func _xbow() -> Array:
 		p.append_array([["c", 0.0155, 0.004, -0.024, X.STRIP_Y, z, "c81f23", "x"], ["c", 0.0128, 0.004, -0.030, X.STRIP_Y, z, red, "x"], ["c", 0.0050, 0.002, -0.034, X.STRIP_Y + 0.0045, z - 0.0035, "f06a6a", "x"]])
 	return p
 
+## the pump water gun's shelf picture (1.56.0), its side as the owner's photograph shows it (WaterArt's measures; as every
+## toy's picture, the nozzle to the right: the photograph's mirror image): the clear blue tank and the water in it, its neck
+## and orange cap; the clear blue barrel and what is seen in it (the dark grey valve and its green seal, the pale blue
+## plunger, the white chamber), the dark blue rail and sight on it, the tubes under it; the orange nozzle, the lime collar,
+## the lime cap and the dark blue ring at the pump tube's front; the orange pump (its ribs) and its lime back; the clear
+## blue receiver, its sticker (the yellow of its words), the orange carry handle; the white frame (its trigger window open),
+## the guard, the orange trigger, the grip's grey panels, the wave sticker; the screws
+static func _water() -> Array:
+	var W := WaterArt; var clear := "3a8fd6"; var white := "e9ebee"; var orange := "f2601d"; var lime := "b7e021"; var dblue := "1d47c4"
+	var box := func(x0: float, y0: float, x1: float, y1: float, col: String, a := 1.0) -> Array:   # (a box between two pixels of the photograph)
+		return ["b", 0.03, absf(W.yp(y1) - W.yp(y0)), absf(W.zp(x1) - W.zp(x0)), 0, (W.yp(y0) + W.yp(y1)) / 2.0, (W.zp(x0) + W.zp(x1)) / 2.0, col, 0.3, 0.0, a]
+	var p: Array = []
+	var tank: Array = []   # (the tank's outline: its profile down one side and back up the other; tank_prof: [radius, forward from its back])
+	for q: Array in W.tank_prof(): tank.push_back([W.TANK_Z.y - float(q[1]), W.TANK_Y + float(q[0])])
+	for i in range(W.tank_prof().size() - 1, -1, -1): var q: Array = W.tank_prof()[i]; tank.push_back([W.TANK_Z.y - float(q[1]), W.TANK_Y - float(q[0])])
+	p.append_array(_rows(tank, 16, "5aa8de"))
+	var top := W.TANK_Y - W.TANK_R + 2.0 * W.TANK_R * W.FULL; var water: Array = []
+	for q: Array in tank: water.push_back([q[0], minf(float(q[1]), top)])
+	p.append_array(_rows(water, 12, "2f86cf"))
+	p.push_back(box.call(2296, 386, 2443, 422, "7fbbe6")); p.push_back(box.call(2280, 303, 2459, 386, orange))   # the neck, the cap (its ridges)
+	for i in 8: p.push_back(box.call(2290 + i * 21, 310, 2298 + i * 21, 380, "c9440c"))
+	p.push_back(box.call(460, 501, 1300, 729, clear))   # the barrel and what is in it
+	p.append_array([box.call(444, 538, 593, 690, "3b3f45"), box.call(591, 576, 606, 654, "2f9a52"), box.call(765, 509, 911, 721, "8fc6ee"), box.call(1117, 510, 1300, 720, "eef2f5")])
+	p.append_array([box.call(440, 452, 1240, 476, dblue), box.call(425, 449, 553, 476, dblue)])   # the rail, the sight
+	p.append_array([box.call(460, 744, 1345, 774, "4f9ae0"), box.call(420, 836, 1345, 864, "4f9ae0")])   # the track, the pump tube
+	p.append_array([box.call(122, 520, 323, 710, orange), box.call(150, 548, 300, 682, "f57a3c"), box.call(322, 465, 420, 765, lime)])   # the nozzle, the collar
+	p.append_array([box.call(277, 760, 331, 880, lime), box.call(352, 752, 477, 888, dblue)])   # the lime cap, the dark blue ring
+	p.append_array(_rows(W._px(W.PUMP_PX), 14, orange)); p.append_array(_rows(W._px(W.PUMP_REAR_PX), 12, lime))
+	for i in 4: p.push_back(box.call(float(W.RIBS_PX[i][0]) + 12, 846, float(W.RIBS_PX[i][0]) + 22, 928, "c9440c"))
+	p.append_array(_rows(W._px(W.RECV_PX), 16, clear)); p.append_array(_rows(W._px(W.STICKER_PX), 8, "36a8de"))
+	p.append_array([box.call(1515, 567, 1690, 607, "ffd23a"), box.call(1490, 615, 1720, 652, "ffb02a")])   # the sticker's words
+	p.append_array(_spans(W._px(W.handle_px()), 14, orange))
+	p.append_array(_spans(W._px(W.FRAME_PX), 22, white)); p.append_array(_rows(W._px(W.GUARD_PX), 6, white))
+	p.append_array(_rows(W._px(W.PANEL_PX), 10, "5b6168")); p.append_array(_rows(W._px(W.STRAP_PX), 12, "5b6168"))
+	p.append_array(_rows(W._px(W.TRIGGER_PX), 6, orange)); p.append_array(_rows(W._px(W.WAVE_PX), 6, "2a8fd8"))
+	for q: Array in W.SCREWS: p.push_back(["c", 0.0026, 0.003, -0.03, W.yp(float(q[1])), W.zp(float(q[0])), "8d9399", "x"])
+	return p
+
 ## outlines seen from the side (their points [z, y]: the first the edge, the others holes through it) as n boxes across
 ## them one above another, each row a box for each run between where it crosses them (so holes and hollows are left open)
 static func _rows_open(polys: Array, n: int, col: String) -> Array:
@@ -447,6 +488,7 @@ static func build(id: String) -> Node3D:
 	if id == "rifle": return NerfArt.build()   # (and the foam-dart blaster, 1.52.0)
 	if id == "sniper": return XbowArt.build()   # (and the tack crossbow, 1.54.0: the laser pointer rifle it took the place of is 응애's prize now, LaserArt)
 	if id == "lmg": return GatlingArt.build()   # (and the rubber-band gatling, 1.55.0)
+	if id == "shotgun": return WaterArt.build()   # (and the pump water gun, 1.56.0)
 	var g := Node3D.new()
 	for p0: Array in parts(id):
 		var p := p0.duplicate(); var tag := ""
@@ -478,7 +520,9 @@ const RELOAD_SND := {
 	# the foam-dart blaster (NerfArt's moments: R_DROP, R_HOME, R_BACK, R_SNAP): the release pressed and the empty magazine
 	# out, the next one pushed home, the charging handle drawn back, let go to snap forward
 	"rifle": [[NerfArt.R_DROP, "toy_dmag_out"], [NerfArt.R_IN.x, "toy_dmag_in"], [NerfArt.R_BACK, "toy_prime_back"], [NerfArt.R_SNAP, "toy_prime_home"]],   # (the next magazine's sound from the moment it is at the well: its knock, and its catch as it goes home)
-	"shotgun": [[0.02, "toy_cork"], [0.16, "toy_glug"], [0.6, "toy_click"], [0.7, "toy_pump"], [0.8, "toy_pump"], [0.9, "toy_pump"]],
+	# the pump water gun (WaterArt's moments): the tank's cap unscrewed, the bottle poured in, the cap screwed on, the pump
+	# worked once (back, home)
+	"shotgun": WaterArt.RELOAD_SND,
 	# the tack crossbow (XbowArt's moments): the empty cork strip unclipped off its rail, the next one clipped on; the string
 	# drawn back to the latch and caught there, the tack plucked out of the strip and laid on the top (the last four only if
 	# its string was not drawn, its tack not laid, as the reload began: reload_step)
@@ -500,7 +544,10 @@ const RELOAD_SND := {
 const SHOT_SND := {"gl": [[0.30, "toy_ball_pop", "reloading too"], [0.52, "toy_draw"]],
 	# the tack crossbow (XbowArt.C_*): your left hand draws its string back to the latch, which catches it; plucks the next
 	# tack out of the strip and lays it on the top (not if a reload has begun: that does them)
-	"sniper": [[XbowArt.C_DRAW.x, "toy_xdraw"], [XbowArt.C_LATCH, "toy_xlatch"], [XbowArt.C_PLUCK, "toy_xpluck"], [XbowArt.C_PLACED, "toy_xtack"]]}
+	"sniper": [[XbowArt.C_DRAW.x, "toy_xdraw"], [XbowArt.C_LATCH, "toy_xlatch"], [XbowArt.C_PLUCK, "toy_xpluck"], [XbowArt.C_PLACED, "toy_xtack"]],
+	# the pump water gun (WaterArt.S_*): your left hand works the pump after the shot, back and home again (not if a reload has
+	# begun: that ends with it)
+	"shotgun": WaterArt.SHOT_SND}
 
 ## whether a reload's step with a third field (RELOAD_SND) is done this time (mag: the rounds it had as it began, s0 the
 ## seconds since its shot then): the crossbow's as XbowArt says (its string drawn again only if it was not); the others'
@@ -510,14 +557,10 @@ static func reload_step(id: String, tag: String, mag: float, s0: float) -> bool:
 	if id == "lmg": return GatlingArt.reload_step(tag, mag)
 	return mag <= 0.0
 
-static func _part(g: Node3D, name: String) -> Node3D:
-	return g.get_node_or_null(name)
-
 ## how the toy looks right now: f is how far a reload has got (-1: not reloading), mag the rounds in it of max, since the seconds since the last shot.
 ## The toys modelled in full say what they show (SlingArt.pose, BottleArt.pose, TorchArt.pose, CapArt.pose, NerfArt.pose,
-## XbowArt.pose, GatlingArt.pose); the others nothing
+## XbowArt.pose, GatlingArt.pose, WaterArt.pose); the others nothing
 static func pose(g: Node3D, id: String, f: float, mag: float, max_mag: float, since: float) -> Dictionary:
-	var sm := func(a: float, b: float) -> float: return clampf((f - a) / (b - a), 0.0, 1.0)   # 0 before a, 1 after b
 	match id:
 		"gl": return SlingArt.pose(g, f, mag, max_mag, since)   # the slingshot: its pouch, your left hand, the bands, the tube of balls
 		"rocket": return BottleArt.pose(g, f, mag, max_mag, since)   # the bottle launcher: the hammer, the flint wheel, the fuse, the rocket, your left hand
@@ -526,13 +569,5 @@ static func pose(g: Node3D, id: String, f: float, mag: float, max_mag: float, si
 		"rifle": return NerfArt.pose(g, f, mag, max_mag, since)   # the foam-dart blaster: the trigger, the darts in the magazine, the magazines, the charging handle, your hands
 		"sniper": return XbowArt.pose(g, f, mag, max_mag, since)   # the tack crossbow: the trigger, the latch, the string and the bow, the tacks, the cork strips, your hands
 		"lmg": return GatlingArt.pose(g, f, mag, max_mag, since)   # the rubber-band gatling: the barrels and their bands, the gears, the crank, your hands
-		"shotgun":   # the stopper comes off, a bottle tips water in (the level in the tank really rises), three strokes of the pump
-			var cap := _part(g, "cap"); var water := _part(g, "water"); var bottle := _part(g, "bottle"); var pump := _part(g, "pump"); var level := mag / max_mag
-			if f < 0.0: cap.position = Vector3.ZERO; cap.rotation = Vector3.ZERO; bottle.visible = false; pump.position.z = 0.05 * maxf(0.0, sin(clampf((since - 0.25) / 0.3, 0.0, 1.0) * PI))
-			else:
-				var off: float = sm.call(0.02, 0.12) - sm.call(0.58, 0.66); cap.position = Vector3(-0.05 * off, 0.03 * off, 0); cap.rotation.z = 1.4 * off
-				bottle.visible = f > 0.12 and f < 0.6; bottle.rotation.z = -2.2 * (sm.call(0.12, 0.2) - sm.call(0.52, 0.6))
-				level = lerpf(level, 1.0, sm.call(0.18, 0.56))
-				pump.position.z = 0.06 * absf(sin(sm.call(0.68, 0.98) * PI * 3.0))
-			water.scale = Vector3(1, 1, maxf(level, 0.02)); water.position.z = 0.1 * (1.0 - level)   # it empties from the front
+		"shotgun": return WaterArt.pose(g, f, mag, max_mag, since)   # the pump water gun: the trigger, the pump and the plunger, the water in the tank, its cap, the bottle, your hands
 	return {}

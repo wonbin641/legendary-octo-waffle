@@ -2172,10 +2172,10 @@ func _ready() -> void:
 				"rifle":
 					if f9 > 0.25 and f9 < 0.4 and not model.get_node("mag").visible: seen.out = true
 					if f9 > 0.8 and model.get_node("slide").position.z > 0.05: seen.rack = true
-				"shotgun":
+				"shotgun":   # (the pump water gun, 1.56.0: how full its tank is drawn, of its height: its water's shader's fill; full is WaterArt.FULL)
 					if f9 > 0.3 and model.get_node("bottle").visible: seen.bottle = true
-					if f9 > 0.05 and f9 < 0.1: seen.low = model.get_node("water").scale.z
-					if f9 > 0.58: seen.high = model.get_node("water").scale.z
+					if f9 > 0.05 and f9 < 0.1: seen.low = float((model.get_meta("water") as ShaderMaterial).get_shader_parameter("fill"))
+					if f9 > 0.65: seen.high = float((model.get_meta("water") as ShaderMaterial).get_shader_parameter("fill"))
 					if f9 > 0.7 and model.get_node("pump").position.z > 0.04: seen.pump = true
 				"sniper":   # (the tack crossbow, 1.54.0: the empty strip off and falling, a full one on, the string drawn to the latch, a tack plucked out of the strip and laid)
 					if f9 > XbowArt.R_DROP and f9 < XbowArt.R_DROP + 0.18 and bool(tp9.spent) and not (model.get_node("strip") as Node3D).visible: seen.out = true
@@ -2193,12 +2193,13 @@ func _ready() -> void:
 			simt.call(1.0 / 30.0)
 		model.free()
 		var steps: Array = Toys.RELOAD_SND[id].map(func(st8): return st8[1]); var heard := Snd.played.filter(func(nm8): return steps.has(nm8))
-		var anim_ok: bool = {"rifle": seen.has("out") and seen.has("rack"), "shotgun": seen.has("bottle") and seen.has("pump") and float(seen.get("low", 1.0)) < 0.2 and float(seen.get("high", 0.0)) > 0.95,
+		var anim_ok: bool = {"rifle": seen.has("out") and seen.has("rack"), "shotgun": seen.has("bottle") and seen.has("pump") and float(seen.get("low", 1.0)) < 0.2 and float(seen.get("high", 0.0)) > WaterArt.FULL - 0.005,
 			"sniper": seen.has("out") and seen.has("home") and seen.has("drawn") and seen.has("held") and seen.has("laid"), "smg": seen.has("open") and seen.has("gone"), "rocket": seen.has("inn") and seen.has("pinch") and seen.has("cocked")}[id]
 		check("toy %s: its own shot and landing sounds, a reload in steps (%s), the parts move" % [id, ", ".join(steps)], shot_ok and land_ok and heard == steps and g.wstate[id].mag == int(W9.mag) and anim_ok,
 			"shot %s land %s heard %s anim %s %s" % [str(shot_ok), str(land_ok), str(heard), str(anim_ok), str(seen)])
 	g.reset(Toys.ORDER.duplicate()); g.cur = "shotgun"; var wm := Toys.build("shotgun"); Toys.pose(wm, "shotgun", -1.0, 3.0, 6.0, 9.0)
-	check("the water gun's tank shows what is left (half full with 3 of 6)", absf(wm.get_node("water").scale.z - 0.5) < 0.01); wm.free()
+	var wm_fill: float = (wm.get_meta("water") as ShaderMaterial).get_shader_parameter("fill")   # (of its height: from WaterArt.LOW, a little left in its foot, to WaterArt.FULL)
+	check("the water gun's tank shows what is left (half full with 3 of 6)", absf((wm_fill - WaterArt.LOW) / (WaterArt.FULL - WaterArt.LOW) - 0.5) < 0.01, wm_fill); wm.free()
 	# ---- the bouncy-ball slingshot (1.42.0; after a shot as the moving picture shows it, 1.42.1): its parts, its cycle after a shot, the reload's steps and sounds, the ball it shoots ----
 	var sl_m := Toys.build("gl"); var sl_miss := []
 	for nm in ["frame", "fork", "rhand", "rarm", "pouch/leather", "pouch/ball", "band_l", "band_r", "wave_l", "wave_r", "lhand/pinch", "lhand/open", "tube/glass", "tube/ends", "tube/follower", "tube/ball5", "feed",
@@ -3035,7 +3036,7 @@ func _ready() -> void:
 	var gt_ph: AABB = (gt_m.get_node("pinch/hand") as MeshInstance3D).get_aabb(); var gt_lh: AABB = (gt_m.get_node("lhand") as MeshInstance3D).get_aabb()
 	check("its band sets off on the line from your eye through the top barrel's tip, %.1f m out; it is held lower and further out than the other toys, turned in toward your aim; your left hand is under the stand, round its left rail; the hand that loads is a right hand (the pinching hand's shape as it stands, not mirrored; its sleeve longer: its end is never in sight)" % GatlingArt.SHOT_OUT,
 		absf(GatlingArt.shot_from(gt_eye, gt_gx).distance_to(gt_eye) - GatlingArt.SHOT_OUT) < 1e-4 and (GatlingArt.shot_from(gt_eye, gt_gx) - gt_eye).normalized().dot((gt_gx * GatlingArt.TOP - gt_eye).normalized()) > 0.99999
-		and GatlingArt.TOP.is_equal_approx(Vector3(0.0, GatlingArt.PITCH, GatlingArt.TIP_Z)) and (Toys.HIP.lmg as Vector3).y < 0.0 and (Toys.HIP.lmg as Vector3).z < 0.0 and float(Toys.HIP_YAW.lmg) > 0.1 and Toys.HIP_YAW.size() == 1
+		and GatlingArt.TOP.is_equal_approx(Vector3(0.0, GatlingArt.PITCH, GatlingArt.TIP_Z)) and (Toys.HIP.lmg as Vector3).y < 0.0 and (Toys.HIP.lmg as Vector3).z < 0.0 and float(Toys.HIP_YAW.lmg) > 0.1 and Toys.HIP_YAW.size() == 2 and float(Toys.HIP_YAW.shotgun) < float(Toys.HIP_YAW.lmg)
 		and is_equal_approx(GatlingArt.GRIP.x, -GatlingArt.RAIL_X) and GatlingArt.GRIP.y > GatlingArt.STAND_Y and GatlingArt.GRIP.y < -0.09 and GatlingArt.GRIP.z > GatlingArt.BODY_Z.x and GatlingArt.GRIP.z < GatlingArt.BODY_Z.y and gt_lh.has_point(GatlingArt.GRIP)
 		and gt_ph.grow(1e-4).encloses(gt_pb) and absf(gt_ph.end.x - gt_pb.end.x) < 1e-4 and absf(gt_pb.end.x + gt_pb.position.x) > 0.01 and gt_ph.end.z > 0.6, [gt_pb, gt_ph, gt_lh, GatlingArt.GRIP])
 	var gt_pic: Dictionary = ToyKit.gun_shape("lmg"); var gt_cols := {}
@@ -3157,6 +3158,189 @@ func _ready() -> void:
 		var gq_heard: Array = Snd.played.filter(func(nm): return str(nm).begins_with("toy_g"))
 		gq_ok = gq_ok and gq_heard == gq_steps and int(g.wstate.lmg.mag) == 120 and g.reload_t == 0.0; gq_info.push_back([gq_heard.size(), gq_steps.size(), g.wstate.lmg.mag])
 	check("toy lmg: its reload heard in its steps (the barrels' run to the first only when they were not there: 36 sounds with three bands left, 35 with none), and the gatling full again (120)", gq_ok and gq_info[0][0] == 36 and gq_info[1][0] == 35, gq_info)
+	# ---- the pump water gun (1.56.0, the owner's): stage 5's shotgun as the owner's photographs show it: a clear blue "PUMP BLASTER" (the big round tank at its back with an orange screw cap on its neck, the clear barrel with its works seen in it, the orange pump under it, the orange nozzle in its lime collar, the clear receiver with its sticker and the orange carry handle, the white frame and grip); a shot squirts a thick jet of water out to where you aim and a spray of drops round it to where its pellets struck, which splash and leave the place wet (Squirts), and your left hand works the pump back and home; a reload brings it up before you, unscrews the cap, pours a bottle of water in, screws the cap home and works the pump ----
+	var wg_m := Toys.build("shotgun"); var wg_miss := []
+	for wg_nm in ["body", "tubes", "receiver", "water", "tank", "pump", "pump/grip", "plunger", "trigger", "cap", "rhand", "rindex", "lhand", "lhand/cup", "lhand/claw", "lhand/wrap", "lforearm", "bottle", "bottle/water", "bottle/shell", "bottle/label", "pour"]:
+		if wg_m.get_node_or_null(wg_nm) == null: wg_miss.push_back(wg_nm)
+	var wg_v := func(wg_n: String) -> bool: return (wg_m.get_node(wg_n) as Node3D).visible
+	var wg_wm: ShaderMaterial = wg_m.get_meta("water")
+	var wg_r0: Dictionary = WaterArt.pose(wg_m, -1.0, 6.0, 6.0, 9.0)
+	var wg_tris := 0; var wg_st: Array = [wg_m]
+	while not wg_st.is_empty():
+		var wg_nd: Node = wg_st.pop_back()
+		for wg_ch in wg_nd.get_children(): wg_st.push_back(wg_ch)
+		if wg_nd is MeshInstance3D and (wg_nd as MeshInstance3D).mesh != null: wg_tris += (wg_nd as MeshInstance3D).mesh.get_faces().size() / 3
+	var wg_bx: AABB = (wg_m.get_node("body") as MeshInstance3D).get_aabb().merge((wg_m.get_node("tank") as MeshInstance3D).get_aabb())
+	check("the pump water gun is the owner's photographs': its body (the nozzle and its collar, the rail and sight, the works seen in the barrel, the receiver's core and marks, the carry handle, the frame and grip, the screws), the clear tubes, receiver and tank, the water in the tank, the pump and the plunger it works, the trigger, the cap, your hands (the right on the grip, its first finger on the trigger; the left under the pump, or on the cap, or round the bottle, with your forearm), the bottle and the water poured from it; modelled in full (%d triangles), %.1f cm from the nozzle's face to the tank's back; as it comes: full (the water %.0f%% up its tank), the pump home, the cap on, your left hand under the pump, no bottle; the shotgun's own count, pace and reload" % [wg_tris, wg_bx.size.z * 100.0, WaterArt.FULL * 100.0],
+		wg_miss.is_empty() and wg_tris > 30000 and absf(wg_bx.size.z - WaterArt.LENGTH) < 0.003 and absf(float(Toys.LENGTH.shotgun) - WaterArt.LENGTH) < 0.01 and absf(wg_bx.position.z - WaterArt.MUZZLE_Z) < 0.002
+		and is_equal_approx(float(wg_r0.level), WaterArt.FULL) and is_equal_approx(float(wg_wm.get_shader_parameter("fill")), WaterArt.FULL) and is_zero_approx(float(wg_r0.pump)) and is_zero_approx(float(wg_r0.cap)) and wg_r0.hand == "cup" and not wg_r0.bottle and not wg_r0.pour
+		and wg_v.call("cap") and wg_v.call("lhand/cup") and not wg_v.call("lhand/claw") and not wg_v.call("lhand/wrap") and not wg_v.call("lforearm") and not wg_v.call("bottle") and not wg_v.call("pour") and Toys.NAMES.shotgun == "펌프 물총"
+		and WaterArt.MAG == int(Weapons.LIST.shotgun.mag) and is_equal_approx(WaterArt.RATE, float(Weapons.LIST.shotgun.rate)) and is_equal_approx(WaterArt.RELOAD, float(Weapons.LIST.shotgun.reload)), [wg_miss, wg_tris, wg_bx, wg_r0])
+	var wg_lv := []; var wg_rise := true
+	for i in 7: wg_lv.push_back(WaterArt.level(float(i), 6.0))
+	for i in range(1, 7): wg_rise = wg_rise and float(wg_lv[i]) > float(wg_lv[i - 1])
+	var wg_half: Dictionary = WaterArt.pose(wg_m, -1.0, 3.0, 6.0, 9.0); var wg_hf: float = wg_wm.get_shader_parameter("fill")
+	var wg_s0: Dictionary = WaterArt.pose(wg_m, -1.0, 5.0, 6.0, 0.0); var wg_s1: Dictionary = WaterArt.pose(wg_m, -1.0, 5.0, 6.0, 0.075); var wg_s2: Dictionary = WaterArt.pose(wg_m, -1.0, 5.0, 6.0, 0.2)
+	check("its tank shows the water left in it: a little in its foot when it is empty (%.0f%% of its height), up to %.0f%% full, a sixth of the way for each shot (half way with 3 of 6), drawn so (its shader's fill); a shot's water leaves it as the shot goes (over 0.15 s)" % [WaterArt.LOW * 100.0, WaterArt.FULL * 100.0],
+		is_equal_approx(float(wg_lv[0]), WaterArt.LOW) and is_equal_approx(float(wg_lv[6]), WaterArt.FULL) and wg_rise and absf(wg_hf - (WaterArt.LOW + WaterArt.FULL) * 0.5) < 1e-4 and is_equal_approx(float(wg_half.level), wg_hf)
+		and is_equal_approx(float(wg_s0.level), WaterArt.level(6.0, 6.0)) and float(wg_s1.level) < float(wg_s0.level) - 0.01 and float(wg_s1.level) > WaterArt.level(5.0, 6.0) + 0.01 and is_equal_approx(float(wg_s2.level), WaterArt.level(5.0, 6.0)), [wg_lv, wg_hf, wg_s0.level, wg_s1.level, wg_s2.level])
+	# after a shot: the trigger pulled and let go; the pump drawn back and pushed home by your left hand (not when it is empty)
+	var wg_tr: Array = []; var wg_pz: Array = []; var wg_on := true; var wg_neg := false; var wg_pl := true
+	for i in 81:
+		var wg_p: Dictionary = WaterArt.pose(wg_m, -1.0, 5.0, 6.0, i * 0.01)
+		wg_tr.push_back(float(wg_p.trigger)); wg_pz.push_back(float(wg_p.pump)); wg_neg = wg_neg or float(wg_p.pump) < -1e-6
+		wg_on = wg_on and wg_p.hand == "cup" and (wg_m.get_node("lhand") as Node3D).transform.is_equal_approx(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, float(wg_p.pump)))) and is_equal_approx((wg_m.get_node("trigger") as Node3D).rotation.x, float(wg_p.trigger))
+		wg_pl = wg_pl and is_equal_approx((wg_m.get_node("plunger") as Node3D).position.z, float(wg_p.pump) * 0.8) and is_equal_approx((wg_m.get_node("pump") as Node3D).position.z, float(wg_p.pump))
+	var wg_e: Dictionary = WaterArt.pose(wg_m, -1.0, 0.0, 6.0, 0.40)
+	check("after a shot: the trigger pulled back as it goes and let go by 0.3 s; then your left hand draws the pump back %.0f mm (%.2f to %.2f s) and pushes it home (%.2f to %.2f s), the plunger in the barrel with it, before the next shot's time; your hand goes with the pump; with no water left the pump is not worked" % [WaterArt.TRAVEL * 1000.0, WaterArt.S_BACK.x, WaterArt.S_BACK.y, WaterArt.S_HOME.x, WaterArt.S_HOME.y],
+		float(wg_tr[0]) < -0.2 and is_zero_approx(float(wg_tr[30])) and is_zero_approx(float(wg_pz[0])) and is_zero_approx(float(wg_pz[20])) and is_equal_approx(float(wg_pz[40]), WaterArt.TRAVEL) and is_zero_approx(float(wg_pz[60])) and is_zero_approx(float(wg_pz[80]))
+		and not wg_neg and wg_on and wg_pl and is_zero_approx(float(wg_e.pump)) and WaterArt.S_BACK.y < WaterArt.S_HOME.x and WaterArt.S_HOME.y < WaterArt.RATE, [wg_tr.slice(0, 31, 10), wg_pz.slice(0, 81, 10), wg_neg, wg_on, wg_pl, wg_e.pump])
+	# its reload, step by step (400 steps)
+	var wg_rl := {"hand": [], "shown": [], "cap": [], "carry": [], "bottle": [], "pour": [], "level": [], "fill": [], "arm": [], "stream": []}
+	var wg_ct := 0.0; var wg_lvp := 0.0; var wg_bfp := 9.0; var wg_pours := 0; var wg_pmax := 0.0; var wg_mouth := 0.0; var wg_tip := 1.0; var wg_turned := 0.0; var wg_end: Dictionary = {}
+	for i in 401:
+		var wg_f := i / 400.0; var wg_r: Dictionary = WaterArt.pose(wg_m, wg_f, 0.0, 6.0, 9.0 + wg_f * WaterArt.RELOAD)
+		var wg_want := "cup"
+		if wg_f >= WaterArt.R_CLAW.x and wg_f < WaterArt.R_DROP.y: wg_want = "claw"
+		elif wg_f >= WaterArt.R_DROP.y and wg_f < WaterArt.R_CAP.x: wg_want = "wrap"
+		elif wg_f >= WaterArt.R_CAP.x and wg_f < WaterArt.R_BACK.x: wg_want = "claw"
+		if wg_r.hand != wg_want: (wg_rl.hand as Array).push_back(wg_f)
+		for wg_h in ["cup", "claw", "wrap"]:
+			if wg_v.call("lhand/" + wg_h) != (wg_r.hand == wg_h): (wg_rl.shown as Array).push_back(wg_f)
+		if wg_v.call("lforearm") != (wg_r.hand != "cup"): (wg_rl.shown as Array).push_back(wg_f)
+		var wg_hx: Transform3D = (wg_m.get_node("lhand") as Node3D).transform; var wg_cx: Node3D = wg_m.get_node("cap"); var wg_c := float(wg_r.cap)
+		# the cap: unscrewed (its turn only ever up, its rise with it), lifted off and carried away in your hand; away while the bottle is poured; brought back, let down, screwed home (its turn only ever down)
+		if wg_f < WaterArt.R_UNSCREW.x and not (is_zero_approx(wg_c) and is_zero_approx(float(wg_r.cap_up))): (wg_rl.cap as Array).push_back(wg_f)
+		if wg_f >= WaterArt.R_UNSCREW.x and wg_f < WaterArt.R_UNSCREW.y and (wg_c < wg_ct - 1e-6 or not is_equal_approx(float(wg_r.cap_up), WaterArt.RISE * wg_c / (2.0 * WaterArt.TURN)) or not wg_cx.transform.origin.is_equal_approx(WaterArt.CAP_AT + Vector3(0.0, float(wg_r.cap_up), 0.0))): (wg_rl.cap as Array).push_back(wg_f)
+		if wg_f >= WaterArt.R_UNSCREW.y and wg_f < WaterArt.R_DROP.y and (not is_equal_approx(wg_c, 2.0 * WaterArt.TURN) or not wg_cx.visible or not wg_cx.position.is_equal_approx(wg_hx.origin)): (wg_rl.carry as Array).push_back(wg_f)
+		if wg_f >= WaterArt.R_DROP.y and wg_f < WaterArt.R_CAP.x and wg_cx.visible: (wg_rl.cap as Array).push_back(wg_f)
+		if wg_f >= WaterArt.R_CAP.x and wg_f < WaterArt.R_SCREW.x and (not wg_cx.visible or not wg_cx.position.is_equal_approx(wg_hx.origin)): (wg_rl.carry as Array).push_back(wg_f)
+		if wg_f >= WaterArt.R_SCREW.x and wg_f < WaterArt.R_LEAVE.x and (wg_c > wg_ct + 1e-6 or not wg_cx.transform.origin.is_equal_approx(WaterArt.CAP_AT + Vector3(0.0, float(wg_r.cap_up), 0.0))): (wg_rl.cap as Array).push_back(wg_f)
+		if wg_f >= WaterArt.R_LEAVE.x and not (is_zero_approx(wg_c) and wg_cx.transform.is_equal_approx(Transform3D(Basis.IDENTITY, WaterArt.CAP_AT))): (wg_rl.cap as Array).push_back(wg_f)
+		if wg_f >= WaterArt.R_UNSCREW.x and wg_f < WaterArt.R_UNSCREW.y: wg_turned = maxf(wg_turned, wg_c)
+		wg_ct = wg_c
+		# the bottle: brought up, tipped over the neck and poured (the stream from its mouth into the neck), taken away; the tank filling as it pours
+		var wg_bt: bool = wg_f >= WaterArt.R_DROP.y and wg_f < WaterArt.R_CAP.x; var wg_po: bool = wg_f > WaterArt.R_POUR.x + 0.012 and wg_f < WaterArt.R_POUR.y - 0.006
+		if bool(wg_r.bottle) != wg_bt or wg_v.call("bottle") != wg_bt: (wg_rl.bottle as Array).push_back(wg_f)
+		if bool(wg_r.pour) != wg_po or wg_v.call("pour") != wg_po: (wg_rl.pour as Array).push_back(wg_f)
+		var wg_l := float(wg_r.level)
+		if (wg_f < WaterArt.R_POUR.x + 0.01 and not is_equal_approx(wg_l, WaterArt.LOW)) or wg_l < wg_lvp - 1e-6 or (wg_f >= WaterArt.R_POUR.y and not is_equal_approx(wg_l, WaterArt.FULL)) or not is_equal_approx(float(wg_wm.get_shader_parameter("fill")), wg_l): (wg_rl.level as Array).push_back(wg_f)
+		wg_lvp = wg_l
+		if wg_bt:
+			var wg_bf2 := float(wg_r.bottle_fill)
+			if (wg_f < WaterArt.R_POUR.x and not is_equal_approx(wg_bf2, WaterArt.BOT_FULL)) or wg_bf2 > wg_bfp + 1e-6 or (wg_f >= WaterArt.R_POUR.y and not is_equal_approx(wg_bf2, 0.05)): (wg_rl.fill as Array).push_back(wg_f)
+			wg_bfp = wg_bf2
+		if wg_po:
+			wg_pours += 1; var wg_bxf: Transform3D = (wg_m.get_node("bottle") as Node3D).transform; var wg_neck := Vector3(0.0, WaterArt.NECK_TOP, WaterArt.NECK.z)
+			wg_mouth = maxf(wg_mouth, absf((wg_bxf * Vector3(0.0, WaterArt.BOT_H, 0.0)).distance_to(wg_neck) - WaterArt.MOUTH_UP))
+			var wg_ax: Vector3 = Basis.from_euler(WaterArt.HOLD_ROT) * wg_bxf.basis.y.normalized()
+			if wg_f > WaterArt.R_POUR.x + 0.03: wg_tip = minf(wg_tip, wg_ax.x if wg_ax.y < 0.0 else -1.0)   # (tipped all the way by then)
+			var wg_px: Transform3D = (wg_m.get_node("pour") as Node3D).transform
+			if (wg_px * Vector3.ZERO).distance_to(wg_bxf * Vector3(0.0, WaterArt.BOT_H - 0.002, 0.0)) > 1e-4 or (wg_px * Vector3(0.0, 0.0, -1.0)).distance_to(wg_neck - Vector3(0.0, 0.004, 0.0)) > 1e-4: (wg_rl.stream as Array).push_back(wg_f)
+		if wg_f >= WaterArt.R_PUMP.x and wg_f <= WaterArt.R_PUMP.y: wg_pmax = maxf(wg_pmax, float(wg_r.pump))
+		# your left forearm: from the wrist of the hand on the cap or the bottle, to your elbow as you see it (down to your left, back toward you), its strap's tab up
+		if wg_r.hand != "cup":
+			var wg_fa: Transform3D = (wg_m.get_node("lforearm") as Node3D).transform; var wg_w0: Vector3 = WaterArt.claw_w0() if wg_r.hand == "claw" else WaterArt.wrap_w0()
+			var wg_sb := Basis.from_euler(WaterArt.HOLD_ROT * WaterArt.held(wg_f)); var wg_d: Vector3 = wg_sb * -wg_fa.basis.z.normalized()
+			var wg_lim: float = WaterArt.SWING * WaterArt.TURN * 0.5 + 1e-3 if wg_r.hand == "claw" else 1e-3
+			if wg_fa.origin.distance_to(wg_hx * wg_w0) > 1e-5 or wg_d.angle_to(WaterArt.ARM_VIEW.normalized()) > wg_lim or (wg_sb * wg_fa.basis.y).y < 0.3: (wg_rl.arm as Array).push_back(wg_f)
+		if i == 400: wg_end = wg_r
+	var wg_left := wg_rl.values().filter(func(q): return not (q as Array).is_empty())
+	check("its reload: your left hand off the pump and onto the cap; two strokes unscrew it (%.0f degrees in all, rising %.1f mm up its thread), it is lifted off and taken away in your hand; up with a bottle, tipped over the neck (its mouth %.0f mm over it, down to your right) and poured (the stream from its mouth into the neck; the tank filling from a little in its foot to full, the bottle emptying), taken away; up with the cap, let down onto the neck and screwed home; your hand back under the pump and the pump worked once (%.0f mm back); your forearm from the wrist of whichever hand is up, toward your elbow as you see it; at the end all as it came" % [rad_to_deg(wg_turned), WaterArt.RISE * 1000.0, WaterArt.MOUTH_UP * 1000.0, wg_pmax * 1000.0],
+		wg_left.is_empty() and is_equal_approx(wg_turned, 2.0 * WaterArt.TURN) and wg_pours > 60 and wg_mouth < 1e-4 and wg_tip > 0.5 and absf(wg_pmax - WaterArt.TRAVEL) < 0.002
+		and wg_end.hand == "cup" and is_zero_approx(float(wg_end.cap)) and is_equal_approx(float(wg_end.level), WaterArt.FULL) and is_zero_approx(float(wg_end.pump)) and not wg_end.bottle and not wg_v.call("lforearm") and wg_v.call("cap"), [wg_rl, wg_turned, wg_pours, wg_mouth, wg_tip, wg_pmax, wg_end])
+	var wg_h3: Array = [WaterArt.hold(-1.0), WaterArt.hold(0.0), WaterArt.hold(1.0)]; var wg_hm: Array = WaterArt.hold(0.5); var wg_hj: Array = WaterArt.hold(WaterArt.R_LIFT.x + 0.025)
+	var wg_seen := Basis.from_euler(WaterArt.HOLD_ROT); var wg_capax: Vector3 = wg_seen * Vector3.UP; var wg_muz: Vector3 = wg_seen * Vector3.FORWARD; var wg_side: Vector3 = wg_seen * Vector3.LEFT
+	check("as it reloads it is brought up before you (from its place at your hip, and back there by the end), its muzzle away to your left and up a little, its left side and the top of its tank toward you (the cap's axis %.0f degrees toward you from straight up), with a jolt as the cap comes off; held as ever when it is not reloading" % rad_to_deg(atan2(wg_capax.z, wg_capax.y)),
+		(wg_h3 as Array).all(func(q): return (q[0] as Vector3).is_zero_approx() and (q[1] as Vector3).is_zero_approx()) and (wg_hm[0] as Vector3).is_equal_approx(WaterArt.HOLD_POS) and (wg_hm[1] as Vector3).is_equal_approx(WaterArt.HOLD_ROT)
+		and (wg_hj[0] as Vector3).y > WaterArt.HOLD_POS.y + 0.002 and wg_capax.y > 0.8 and wg_capax.z > 0.3 and wg_muz.x < -0.5 and wg_muz.y > 0.0 and wg_side.z > 0.5 and WaterArt.R_IN.y <= WaterArt.R_CLAW.y and WaterArt.R_OUT.x >= WaterArt.R_BACK.x - 0.011, [wg_hm, wg_hj, wg_capax, wg_muz, wg_side])
+	# its sounds, in step with what is seen
+	var wg_snd: Array = Toys.RELOAD_SND.shotgun; var wg_names: Array = wg_snd.map(func(q): return q[1]); var wg_up := true; var wg_files := []
+	for i in range(1, wg_snd.size()): wg_up = wg_up and float(wg_snd[i][0]) > float(wg_snd[i - 1][0])
+	for wg_nm2 in wg_names + ["toy_shot_shotgun", "toy_hit_shotgun"]:
+		if not ResourceLoader.exists("res://sounds/%s.wav" % wg_nm2) and not wg_files.has(wg_nm2): wg_files.push_back(wg_nm2)
+	var wg_shs: Array = Toys.SHOT_SND.shotgun
+	check("its sounds in step with it: after a shot the pump drawn back and pushed home (as each begins); a reload's cap unscrewed (as the first stroke begins), the water poured in (as it begins to run), the cap screwed on (as its first stroke begins), the pump drawn back and pushed home (%d sounds, each after the one before; every one's file there)" % wg_snd.size(),
+		wg_names == ["toy_wcap_off", "toy_wpour", "toy_wcap_on", "toy_wpump_back", "toy_wpump_home"] and wg_up and wg_files.is_empty() and is_equal_approx(float(wg_snd[0][0]), WaterArt.R_UNSCREW.x) and float(wg_snd[1][0]) > WaterArt.R_POUR.x and float(wg_snd[1][0]) < WaterArt.R_POUR.x + 0.03
+		and is_equal_approx(float(wg_snd[2][0]), WaterArt.R_SCREW.x) and is_equal_approx(float(wg_snd[3][0]), WaterArt.R_PUMP.x) and float(wg_snd[4][0]) > WaterArt.R_PUMP.x and float(wg_snd[4][0]) < WaterArt.R_PUMP.y
+		and wg_shs.size() == 2 and wg_shs[0][1] == "toy_wpump_back" and is_equal_approx(float(wg_shs[0][0]), WaterArt.S_BACK.x) and wg_shs[1][1] == "toy_wpump_home" and is_equal_approx(float(wg_shs[1][0]), WaterArt.S_HOME.x), [wg_names, wg_up, wg_files, wg_shs])
+	var wg_eye := Vector3(0.1, 1.6, 0.3); var wg_gx := Transform3D(Basis.from_euler(Vector3(0.05, 0.10, 0.0)), Vector3(0.27, 1.38, -0.14))
+	check("its water sets off on the line from your eye through its nozzle, %.2f m out; it is held a little lower and further out than the other toys and turned in a little toward your aim (less than the gatling), further out again as you aim it (its tank kept out of the middle of the view), with a gentler kick than a shotgun's; its hands' glove and skin are the cap gun's and the blaster's (their builders paint them so)" % WaterArt.SHOT_OUT,
+		absf(WaterArt.shot_from(wg_eye, wg_gx).distance_to(wg_eye) - WaterArt.SHOT_OUT) < 1e-4 and (WaterArt.shot_from(wg_eye, wg_gx) - wg_eye).normalized().dot((wg_gx * WaterArt.EXIT - wg_eye).normalized()) > 0.99999
+		and (Toys.HIP.shotgun as Vector3).y < 0.0 and (Toys.HIP.shotgun as Vector3).z < 0.0 and float(Toys.HIP_YAW.shotgun) > 0.0 and float(Toys.HIP_YAW.shotgun) < float(Toys.HIP_YAW.lmg) and (Toys.ADS.shotgun as Vector3).z < 0.0
+		and (Toys.KICK.shotgun as Vector2).x < 1.0 and (Toys.KICK.shotgun as Vector2).y < 1.0 and WaterArt.GLOVE == CapArt.GLOVE and WaterArt.GLOVE == NerfArt.GLOVE and WaterArt.SKIN == CapArt.SKIN and WaterArt.SKIN == NerfArt.SKIN
+		and WaterArt.EXIT.z < WaterArt.MUZZLE_Z and is_equal_approx(WaterArt.EXIT.y, WaterArt.BORE_Y), [WaterArt.shot_from(wg_eye, wg_gx), Toys.HIP.shotgun, Toys.ADS.shotgun, Toys.KICK.shotgun])
+	var wg_pic: Dictionary = ToyKit.gun_shape("shotgun"); var wg_pb: Rect2 = wg_pic.box
+	var wg_of := func(col: String) -> Array: return (wg_pic.parts as Array).filter(func(q): return q[0] == "r" and (q[2] as Color).to_html(false) == col).map(func(q): return q[1])
+	var wg_tank_r: Array = wg_of.call("5aa8de")
+	var wg_cap_r: Array = (wg_of.call("f2601d") as Array).filter(func(r): return (r as Rect2).end.y < -WaterArt.TANK_Y - WaterArt.TANK_R + 0.001 and (r as Rect2).position.x > -WaterArt.TANK_Z.y and (r as Rect2).end.x < -WaterArt.TANK_Z.x)
+	var wg_in_tank := wg_tank_r.size() == 16 and wg_tank_r.all(func(r): return (r as Rect2).position.x >= -WaterArt.TANK_Z.y - 1e-4 and (r as Rect2).end.x <= -WaterArt.TANK_Z.x + 1e-4)
+	var wg_nose: Array = (wg_of.call("f2601d") as Array).filter(func(r): return (r as Rect2).end.x > -WaterArt.MUZZLE_Z - 1e-4)
+	check("its shelf picture is the water gun too, its side as the photograph (mirrored: the nozzle to the right): the clear blue tank at its back over the grip (%d rows, all between its front and its back), the water in it, the orange cap over it on its neck; the barrel with its works, the rail and sight, the tubes; the orange nozzle in its lime collar at the front; the orange pump and its lime back; the receiver, its sticker and words, the orange carry handle; the white frame, guard and grip, its grey panels, the trigger, the wave sticker, the screws; %.1f cm long, wider than it is tall" % [wg_tank_r.size(), wg_pb.size.x * 100.0],
+		wg_in_tank and wg_cap_r.size() == 1 and (wg_cap_r[0] as Rect2).position.x > -WaterArt.TANK_Z.y and (wg_cap_r[0] as Rect2).end.x < -WaterArt.TANK_Z.x and wg_nose.size() == 1 and absf(wg_pb.end.x + WaterArt.MUZZLE_Z) < 1e-4
+		and absf(wg_pb.position.x + WaterArt.TANK_Z.y) < 2e-3 and absf(wg_pb.size.x - WaterArt.LENGTH) < 0.003 and wg_pb.size.x > wg_pb.size.y * 2.0 and (wg_of.call("2f86cf") as Array).size() >= 10 and (wg_of.call("b7e021") as Array).size() >= 3
+		and (wg_of.call("e9ebee") as Array).size() >= 20 and (wg_of.call("5b6168") as Array).size() >= 20, [wg_tank_r.size(), wg_cap_r, wg_nose, wg_pb])
+	wg_m.free()
+	# its water on its own (Squirts): a stream sent off from the nozzle goes out at its pace in a little arc to where the shot struck; while the nozzle squirts it stays on it (follow: drawn then, once a frame); where it gets to it lands (once): the place left wet (on the rug: its top), the landing heard; the water gone after, the patch drying away
+	var sq := Squirts.new(); var sq_root := Node3D.new(); add_child(sq_root); sq.root = sq_root; sq.eye = Vector3(0.0, 1.6, 50.5)
+	var sq_from := Vector3(0.0, 1.4, 50.0); var sq_to := Vector3(0.0, 0.0, 44.0); var sq_rug: float = ToyRoom.rug(0.0, 44.0)
+	Snd.played.clear(); seed(5601); sq.launch(sq_from, sq_to, Vector3.UP, true, true, true, true)
+	var sq_a: Dictionary = sq.flying[0]; var sq_T: float = sq_a.T; var sq_land: Vector3 = sq_a.to
+	sq.update(1.0 / 60.0); var sq_due: bool = sq._follow_due; var sq_n0: int = (sq._jet.mesh as ArrayMesh).get_surface_count()
+	var sq_nz := sq_from + Vector3(0.05, 0.02, 0.0); sq.follow(sq_nz); var sq_n1: int = (sq._jet.mesh as ArrayMesh).get_surface_count(); var sq_on: bool = (sq_a.from as Vector3).is_equal_approx(sq_nz)
+	var sq_va: PackedVector3Array = (sq._jet.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if sq_n1 == 1 else PackedVector3Array()
+	sq.update(1.0 / 60.0); var sq_vb: PackedVector3Array = (sq._jet.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if (sq._jet.mesh as ArrayMesh).get_surface_count() == 1 else PackedVector3Array()   # (not drawn here: follow is to come)
+	sq.update(1.0 / 60.0); var sq_vc: PackedVector3Array = (sq._jet.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if (sq._jet.mesh as ArrayMesh).get_surface_count() == 1 else PackedVector3Array()   # (none came after the last frame: drawn here)
+	var sq_once: bool = not sq_va.is_empty() and sq_vb == sq_va and not sq_vc.is_empty() and sq_vc != sq_vb
+	var sq_tt := 3.0 / 60.0; var sq_wet_at := -1.0
+	while sq_tt < sq_T + Squirts.SPURT + 0.05:
+		sq.update(1.0 / 60.0); sq.follow(sq_nz); sq_tt += 1.0 / 60.0
+		if sq_wet_at < 0.0 and sq.wet.size() == 1: sq_wet_at = sq_tt
+	var sq_w: Array = sq.wet[0] if sq.wet.size() == 1 else [Transform3D.IDENTITY, 0.0, 0.0, PackedVector3Array()]
+	var sq_wo: Vector3 = (sq_w[0] as Transform3D).origin; var sq_left: bool = (sq_from - sq_nz).length() > 0.0 and (sq_a.from as Vector3).is_equal_approx(sq_nz)
+	check("a jet sent 6 m off goes there in %.2f s (%.0f m a second; between %.2f and %.2f s on its way), in a little arc (its middle %.0f cm over the straight line); while the nozzle squirts (%.2f s) it stays on the nozzle, drawn once the gun is posed (follow), or by the next frame if no follow comes; where it gets to it lands once: the floor left wet on the rug's top (%.0f cm over the floor; its patch %.0f cm across), the landing heard; then the water is gone (nothing drawn) and the patch stays" % [sq_T, Squirts.SPEED, Squirts.MIN_T, Squirts.MAX_T, Squirts.ARC * sq_from.distance_to(sq_land) * 100.0, Squirts.SPURT, sq_rug * 100.0, float(sq_w[1]) * 200.0],
+		absf(sq_T - sq_from.distance_to(sq_land) / Squirts.SPEED) < 1e-4 and is_equal_approx(sq_land.y, sq_rug) and sq_rug > 0.05 and sq_due and sq_n0 == 0 and sq_n1 == 1 and sq_on and sq_once and sq_left
+		and sq_wet_at >= sq_T - 0.001 and sq_wet_at < sq_T + 1.0 / 60.0 + 0.001 and sq.wet.size() == 1 and sq_wo.is_equal_approx(sq_land + Vector3.UP * Squirts.OFF) and (sq_w[0] as Transform3D).basis.z.is_equal_approx(Vector3.UP)
+		and float(sq_w[1]) >= Squirts.WET_R.x * Squirts.JET_WET - 1e-6 and float(sq_w[1]) <= Squirts.WET_R.y * Squirts.JET_WET + 1e-6 and Snd.played.count("toy_hit_shotgun") == 1 and sq.flying.is_empty()
+		and (sq._jet.mesh as ArrayMesh).get_surface_count() == 0 and (sq._wet.mesh as ArrayMesh).get_surface_count() == 1 and (sq._wet.mesh as ArrayMesh).surface_get_array_len(0) == Squirts.WET_N
+		and Squirts.at_s(sq_from, sq_land, 0.5).is_equal_approx((sq_from + sq_land) * 0.5 + Vector3.UP * Squirts.ARC * sq_from.distance_to(sq_land)) and Squirts.at_s(sq_from, sq_land, 0.0).is_equal_approx(sq_from) and Squirts.at_s(sq_from, sq_land, 1.0).is_equal_approx(sq_land)
+		and Squirts.span(0.0, 0.2) == Vector2.ZERO and Squirts.span(Squirts.SPURT, 0.2).is_equal_approx(Vector2(0.0, Squirts.SPURT / 0.2)) and Squirts.span(0.2 + Squirts.SPURT, 0.2) == Vector2.ONE
+		and is_equal_approx(Squirts.MIN_T, clampf(0.1 / Squirts.SPEED, Squirts.MIN_T, Squirts.MAX_T)) and is_equal_approx(Squirts.MAX_T, clampf(40.0 / Squirts.SPEED, Squirts.MIN_T, Squirts.MAX_T)),
+		[sq_T, sq_land, sq_rug, sq_due, sq_n0, sq_n1, sq_on, sq_once, sq_wet_at, sq.wet.size(), sq_wo, sq_w[1], Snd.played])
+	var sq_a0: float = Color((sq._wet.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_COLOR][0]).a
+	for i in 300: sq.update(1.0 / 60.0)   # (5 s on: drying)
+	var sq_a5: float = Color((sq._wet.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_COLOR][0]).a if (sq._wet.mesh as ArrayMesh).get_surface_count() == 1 else -1.0
+	for i in 260: sq.update(1.0 / 60.0)
+	var sq_dry: bool = sq.wet.is_empty() and (sq._wet.mesh as ArrayMesh).get_surface_count() == 0
+	Snd.played.clear(); sq.launch(sq_from, Vector3(0.0, 8.0, 20.0)); sq.launch(sq_from, Vector3(0.5, 1.0, 44.0), Vector3(0.0, 0.0, 1.0), false, true, true)   # (the open air: nothing struck; an enemy: struck, not wet)
+	for i in 40: sq.update(1.0 / 60.0)
+	var sq_air: bool = sq.flying.is_empty() and sq.wet.is_empty() and Snd.played.count("toy_hit_shotgun") == 1
+	for i in 60: sq.launch(sq_from, Vector3(-0.6 + 0.02 * i, 0.0, 46.0), Vector3.UP, true, false)
+	for i in 30: sq.update(1.0 / 60.0)
+	var sq_kept := sq.wet.size(); var sq_verts: int = (sq._wet.mesh as ArrayMesh).surface_get_array_len(0) if (sq._wet.mesh as ArrayMesh).get_surface_count() == 1 else 0
+	var sq_tri: int = (sq._wet.mesh as ArrayMesh).surface_get_array_index_len(0) if (sq._wet.mesh as ArrayMesh).get_surface_count() == 1 else 0
+	sq.clear()
+	check("a wet patch dries as it goes (as dark as it gets at first: %.2f, %.2f 5 s on) and is gone %.0f s after; a stream into the open air leaves nothing wet and is not heard landing, one at a toy is heard but leaves nothing wet; the room keeps the last %d patches, all of them one mesh (each patch's shape worked out once); none once a stage begins again" % [sq_a0, sq_a5, Squirts.WET_LIFE, Squirts.MAX_WET],
+		absf(sq_a0 - Squirts.WET.a) < 0.005 and sq_a5 > 0.0 and sq_a5 < sq_a0 * 0.8 and sq_dry and sq_air and sq_kept == Squirts.MAX_WET and sq_verts == Squirts.MAX_WET * Squirts.WET_N and sq_tri == Squirts.MAX_WET * Squirts.WET_SEG * 9
+		and sq.flying.is_empty() and sq.wet.is_empty() and (sq._jet.mesh as ArrayMesh).get_surface_count() == 0 and (sq._wet.mesh as ArrayMesh).get_surface_count() == 0 and not sq._follow_due,
+		[sq_a0, sq_a5, sq_dry, sq_air, sq_kept, sq_verts, sq_tri])
+	var sq_w0: float = sq.width_at(0.0, Vector3(0.0, 1.6, 50.0)); var sq_wf: float = sq.width_at(0.0, Vector3(0.0, 1.6, 0.5))
+	check("the jet is %.0f mm thick at the nozzle and spreads to %.0f mm by its front; far off it is drawn no thinner than %.1f mm a metre from your eye (else it is lost a few metres off)" % [Squirts.W0 * 1000.0, Squirts.W1 * 1000.0, Squirts.MIN_W * 1000.0],
+		is_equal_approx(sq_w0, Squirts.W0) and is_equal_approx(sq.width_at(1.0, Vector3(0.0, 1.6, 50.0)), Squirts.W1) and is_equal_approx(sq_wf, 50.0 * Squirts.MIN_W) and Squirts.W1 > Squirts.W0, [sq_w0, sq_wf])
+	sq_root.queue_free()
+	# in the game: a shot squirts its jet out to where you aim and a stream of drops to where each pellet struck; they land, splash and leave the floor wet; heard once
+	fxn.clear(); g.reset(Toys.ORDER.duplicate()); pl.reset(0.0, 56.0, 0.0); pl.pitch = -0.5; pl.update(0.0, cam, 0.0); g.cur = "shotgun"; g.cooldown = 0.0; g.squirts.clear()
+	var wq_o := cam.global_position; var wq_f := -cam.global_basis.z; var wq_hit := Phys.raycast_static(wq_o, wq_f, 40.0); var wq_at := wq_o + wq_f * Phys.rh_t
+	if wq_hit and wq_at.y < 0.01: wq_at.y += ToyRoom.rug(wq_at.x, wq_at.z)
+	Snd.played.clear(); seed(5602); g.fire()
+	var wq_n: int = g.squirts.flying.size(); var wq_jets: Array = g.squirts.flying.filter(func(a): return bool(a.jet)); var wq_jt: Vector3 = (wq_jets[0].to as Vector3) if wq_jets.size() == 1 else Vector3.INF
+	for i in 60: g.update(1.0 / 60.0)
+	var wq_wet: int = g.squirts.wet.size(); var wq_root: bool = g.squirts.root == fxn and g.squirts._wet != null and g.squirts._wet.get_parent() == fxn
+	check("in the toy room a shot squirts its jet out to where you aim (the floor ahead: on the rug's top there) and a stream of drops to where each of its 9 pellets struck (%d in all); they land, and the floor is left wet where they did (%d patches); its landing heard once; none left once a stage begins again" % [wq_n, wq_wet],
+		wq_hit and wq_n == 10 and wq_jets.size() == 1 and wq_jt.distance_to(wq_at) < 0.01 and g.squirts.flying.is_empty() and wq_wet == 10 and wq_root and Snd.played.has("toy_shot_shotgun") and Snd.played.count("toy_hit_shotgun") == 1,
+		[wq_hit, wq_n, wq_jets.size(), wq_jt, wq_at, wq_wet, wq_root, Snd.played])
+	g.reset(Toys.ORDER.duplicate())
+	check("...and a stage begun again leaves none of its water", g.squirts.flying.is_empty() and g.squirts.wet.is_empty(), [g.squirts.flying.size(), g.squirts.wet.size()])
 	# ---- 응애's laser pointer rifle (1.53.0's stage 5 toy, a gun of its own since 1.54.0: out of 응애's chest at 4-3; its shooting in stage 1 below): the owner's photograph's rifle (an AR-style rifle with a green laser pointer built onto it), its shot as the owner's film (a green bolt out of a green and white burst, sparks, a case thrown out; where it strikes it burns), a burst's cases, its reload (the empty magazine dropped, the next pushed home, the bolt catch), its smoke ----
 	var lr_m := LaserArt.build(); var lr_miss := []
 	for lr_nm in ["body", "glass", "trigger", "bolt", "mag", "spent", "case", "cases", "rhand", "rindex", "lhand/guard", "lhand/hold", "sparks", "star0", "star1", "core", "halo", "haze", "tongue", "disc", "aperture"]:
@@ -5450,8 +5634,9 @@ func _aim_clear() -> void:
 	var MS = load("res://scripts/main.gd")
 	for id in Toys.ORDER:
 		var t := Toys.build(id); holder.add_child(t)
-		var off: Vector2 = GunModels.clear_offset(t, MS.TOY_ADS, GunModels.CLEAR, MS.TOY_TURNS)
-		var n2 := _hits(_tris(t, MS.TOY_ADS + Vector3(off.x, off.y, 0)), GunModels.CLEAR * 0.999); var n0 := _hits(_tris(t, MS.TOY_ADS), GunModels.CLEAR * 0.999)
+		var at: Vector3 = MS.toy_ads(id)   # (where it is aimed: the water gun's further out, Toys.ADS)
+		var off: Vector2 = GunModels.clear_offset(t, at, GunModels.CLEAR, MS.TOY_TURNS)
+		var n2 := _hits(_tris(t, at + Vector3(off.x, off.y, 0)), GunModels.CLEAR * 0.999); var n0 := _hits(_tris(t, at), GunModels.CLEAR * 0.999)
 		if n2 > 0: bad.push_back("toy %s: %d" % [id, n2])
 		if n0 > 0: lifted += 1
 	check("aimed, no gun hides what you aim at: nothing of the eight guns (iron sights or any optic, the biggest muzzle and under-barrel parts on) nor the nine toy guns comes within 6 %% of the screen's height of the middle, by rays through the middle; an optic's window stays on the eye line; held as before, %d of the 17 covered it" % lifted,

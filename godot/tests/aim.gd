@@ -54,6 +54,7 @@ func _ready() -> void:
 	await _laser_light_check()
 	await _toy_glare_check()
 	await _gatling_check()
+	await _water_check()
 	check("whatever names no font of its own (a drop-down's list, a tooltip) is drawn in the game's body font, which has the Korean (on the web, with no system fonts behind Godot's own, it came out as boxes)",
 		ThemeDB.fallback_font == main.f_body and main.f_body.has_char("총".unicode_at(0)) and main.f_body.has_char("탄".unicode_at(0)))
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
@@ -214,6 +215,74 @@ func _gatling_check() -> void:
 		and parts == [true, true, false, GatlingArt.LOOPS, 0, 1] and share > 0.08 and int(g.st().mag) == int(W.mag) and g.reload_t == 0.0 and back.length() < 0.03 and back_p.length() < 0.01
 		and (m.get_node("rhand") as Node3D).visible and not (m.get_node("pinch") as Node3D).visible,
 		[d_rot.snapped(Vector3.ONE * 0.001), d_pos.snapped(Vector3.ONE * 0.001), tip2.round(), hand2.round(), parts, snappedf(share, 0.001), g.st().mag, g.reload_t, back.snapped(Vector3.ONE * 0.001), back_p.snapped(Vector3.ONE * 0.001), (m.get_node("rhand") as Node3D).visible, (m.get_node("pinch") as Node3D).visible])
+
+## stage 5's pump water gun (1.56.0) in the whole game: its water sets off from its nozzle as drawn and stays on it as it
+## squirts; shot at the floor, its jet is seen (light: clear water), and where its water landed the floor is seen wet (darker);
+## its reload, stopped as the bottle pours: the gun up before you, the bottle, its stream and the tank's neck in the picture
+## (your forearm not over the neck); let run to its end it is full and at your hip again
+func _water_check() -> void:
+	Store.settings.toyMode = "sweep"; main.command("start 9"); await _frames(3)
+	if main.state == "cutscene": main.command("skip"); await _frames(3)
+	Engine.time_scale = 0.0; main.player.invuln = 1e9; main.command("at 0 56 0 0"); main.command("sim 0.3"); main.guns.switch_to("shotgun"); main.command("sim 0.8"); await _frames(3)
+	var g = main.guns; var cam: Camera3D = main.cam; var m: Node3D = main.toy_models.shotgun; var W: Dictionary = g.w()
+	var size := Vector2(get_viewport().get_texture().get_size()); var sc := size / cam.get_viewport().get_visible_rect().size
+	var eye := cam.global_position; var mz: Vector3 = g.muzzle_at
+	var nz_px := cam.unproject_position(m.global_transform * WaterArt.EXIT) * sc; var mz_px := cam.unproject_position(mz) * sc
+	check("stage 5's pump water gun in your hands: its water sets off %.2f m out on the line from your eye through its nozzle as it is drawn (below your aim, a little right of the middle)" % WaterArt.SHOT_OUT,
+		main.state == "playing" and main.player.grounded and g.cur == "shotgun" and m.is_visible_in_tree() and absf(mz.distance_to(eye) - WaterArt.SHOT_OUT) < 1e-3 and nz_px.distance_to(mz_px) < 1.5
+		and mz_px.y > size.y * 0.5 and mz_px.y < size.y * 0.85 and mz_px.x > size.x * 0.45 and mz_px.x < size.x * 0.75, [main.state, main.player.grounded, g.cur, snappedf(mz.distance_to(eye), 0.001), nz_px.round(), mz_px.round()])
+	# a shot at the floor a few steps off; just after it, the picture with its water in the air and without
+	var still := func() -> void: main.player.vel = Vector3.ZERO; main.player.speed_xz = 0.0; main.player.shake = 0.0   # (the shot's shake of the view: with the game held still it would jolt the picture each frame)
+	main.player.pitch = -0.35; main.command("sim 0.3"); still.call(); g.cooldown = 0.0; g.squirts.clear(); seed(5603)
+	main.command("hudoff"); g.trigger = true; g.trigger_edge = true; main.command("sim 0.07"); g.trigger = false; still.call(); await _frames(2)
+	var jets: Array = g.squirts.flying.filter(func(a): return bool(a.jet)); var on_nz: bool = jets.size() == 1 and (jets[0].from as Vector3).distance_to(g.muzzle_at) < 1e-4
+	var j1 := get_viewport().get_texture().get_image(); (g.squirts._jet as Node3D).visible = false; await _frames(3)
+	var j0 := get_viewport().get_texture().get_image(); (g.squirts._jet as Node3D).visible = true; await _frames(3)
+	var j2 := get_viewport().get_texture().get_image()   # (...and with it again: nothing else in the picture changes meanwhile)
+	var jn := 0; var lighter := 0; var noise := 0
+	for y in range(0, j1.get_height(), 2):
+		for x in range(0, j1.get_width(), 2):
+			var c1 := j1.get_pixel(x, y); var c0 := j0.get_pixel(x, y); var c2 := j2.get_pixel(x, y)
+			if absf(c1.r - c2.r) + absf(c1.g - c2.g) + absf(c1.b - c2.b) > 0.06: noise += 1
+			elif absf(c1.r - c0.r) + absf(c1.g - c0.g) + absf(c1.b - c0.b) > 0.06:
+				jn += 1
+				if c1.get_luminance() > c0.get_luminance(): lighter += 1
+	check("shot at the floor, its water is seen in the air (%d pixels of the picture at every other line and column), lighter than what it is seen against (%.0f%% of them: clear water and white drops), its jet still on the nozzle as it squirts" % [jn, 100.0 * lighter / maxf(1.0, jn)],
+		on_nz and g.squirts.flying.size() == 10 and jn > 150 and lighter > jn * 0.6 and noise == 0, [on_nz, g.squirts.flying.size(), jn, lighter, noise])
+	# where it landed: the floor wet, darker there
+	main.command("sim 1.0"); still.call(); await _frames(3)
+	var w1 := get_viewport().get_texture().get_image(); (g.squirts._wet as Node3D).visible = false; await _frames(3)
+	var w0 := get_viewport().get_texture().get_image(); (g.squirts._wet as Node3D).visible = true
+	var in_view := 0; var darker := 0; var drop := 0.0
+	for q: Array in g.squirts.wet:
+		var o: Vector3 = (q[0] as Transform3D).origin
+		if cam.is_position_behind(o): continue
+		var p := cam.unproject_position(o) * sc
+		if p.x < 2.0 or p.y < 2.0 or p.x > size.x - 3.0 or p.y > size.y - 3.0: continue
+		in_view += 1; var l1 := w1.get_pixelv(Vector2i(p)).get_luminance(); var l0 := w0.get_pixelv(Vector2i(p)).get_luminance()
+		if l1 < l0 - 0.02: darker += 1
+		drop = maxf(drop, l0 - l1)
+	check("where its water landed the floor is seen wet: darker at each patch's middle in the picture (%d of %d; up to %.2f darker)" % [darker, in_view, drop],
+		g.squirts.flying.is_empty() and g.squirts.wet.size() == 10 and in_view >= 8 and darker == in_view, [g.squirts.wet.size(), in_view, darker, snappedf(drop, 0.01)])
+	# its reload, stopped as the bottle pours
+	main.hud.visible = true; main.view.visible = true; main.player.pitch = 0.0; main.command("sim 0.8"); still.call(); await _frames(3)
+	var rot0: Vector3 = main.view.rotation; var pos0: Vector3 = main.view.position
+	g.st().mag = 0; g.start_reload(); var f := (WaterArt.R_POUR.x + WaterArt.R_POUR.y) * 0.5; g.reload_t = float(W.reload) * (1.0 - f)
+	still.call(); await _frames(3)
+	var d_rot: Vector3 = main.view.rotation - rot0; var d_pos: Vector3 = main.view.position - pos0
+	var px := func(v: Vector3) -> Vector2: return cam.unproject_position(m.global_transform * v) * sc
+	var neck: Vector2 = px.call(Vector3(0.0, WaterArt.NECK_TOP, WaterArt.NECK.z)); var B: Node3D = m.get_node("bottle")
+	var mouth: Vector2 = px.call(B.transform * Vector3(0.0, WaterArt.BOT_H, 0.0)); var foot: Vector2 = px.call(B.transform * Vector3(0.0, 0.0, 0.0))
+	var r1 := get_viewport().get_texture().get_image(); (m.get_node("lforearm") as Node3D).visible = false; await _frames(3)
+	var r0 := get_viewport().get_texture().get_image(); (m.get_node("lforearm") as Node3D).visible = true
+	var nc1 := r1.get_pixelv(Vector2i(neck)); var nc0 := r0.get_pixelv(Vector2i(neck)); var bare := absf(nc1.r - nc0.r) + absf(nc1.g - nc0.g) + absf(nc1.b - nc0.b) < 0.03
+	var view := Rect2(Vector2.ZERO, size); var parts := [B.visible, (m.get_node("pour") as Node3D).visible, (m.get_node("lhand/wrap") as Node3D).visible, (m.get_node("cap") as Node3D).visible, (m.get_node("lforearm") as Node3D).visible]
+	main.command("sim %f" % (float(g.reload_t) + 0.4)); still.call(); await _frames(3)
+	var back: Vector3 = main.view.rotation - rot0; var back_p: Vector3 = main.view.position - pos0; Engine.time_scale = 1.0
+	check("its reload, stopped as the bottle pours: the water gun is up before you, turned and moved from its place at your hip as WaterArt.hold says; the tank's open neck, the bottle's mouth over it and its foot all in the picture (the bottle tipped down to the neck, its foot up to the left), the stream from it seen, your left hand round the bottle and its cap away; your forearm not over the neck; let run to its end it is full (%d) and back at your hip" % int(W.mag),
+		d_rot.distance_to(WaterArt.HOLD_ROT) < 0.03 and d_pos.distance_to(WaterArt.HOLD_POS) < 0.01 and view.has_point(neck) and view.has_point(mouth) and view.has_point(foot) and mouth.distance_to(neck) < 40.0 and foot.x < mouth.x and foot.y < mouth.y
+		and parts == [true, true, true, false, true] and bare and int(g.st().mag) == int(W.mag) and g.reload_t == 0.0 and back.length() < 0.03 and back_p.length() < 0.01 and not (m.get_node("bottle") as Node3D).visible,
+		[d_rot.snapped(Vector3.ONE * 0.001), d_pos.snapped(Vector3.ONE * 0.001), neck.round(), mouth.round(), foot.round(), parts, bare, g.st().mag, g.reload_t, back.snapped(Vector3.ONE * 0.001), back_p.snapped(Vector3.ONE * 0.001)])
 
 ## the rifle aimed (the world zoomed to 42 degrees): two points of it fall on the screen just where a camera at the hip's angle
 ## of view, with no zoom, would put them
