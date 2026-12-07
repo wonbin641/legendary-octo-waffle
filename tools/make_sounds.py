@@ -104,6 +104,55 @@ def struck(f, parts, dur, gain, d=0.0, attack=0.004):
 GREAT_BELL = [(0.5, 0.3, 1.8), (1.0, 0.5, 1.2), (1.5, 0.2, 0.8), (2.0, 0.42, 0.9), (2.378, 0.1, 0.5), (3.0, 0.14, 0.4), (4.0, 0.08, 0.25), (5.04, 0.04, 0.15)]
 # a small bell's (a hand bell's) partials: one clear note with a faint octave and the glassy overtones of the strike
 SMALL_BELL = [(1.0, 1.0, 0.13), (0.5, 0.08, 0.16), (2.0, 0.12, 0.07), (2.76, 0.07, 0.035), (5.4, 0.03, 0.014)]
+# ---- the 30 cm plastic ruler (1.59.0, RulerArt: clear polystyrene, 314 by 38 by 3 mm, held in your fist by its 30 end) ----
+# held so it rings as a beam held at one end, 24 cm of it free beyond the fist (polystyrene: 3 GPa, 1050 kg/m3): bent
+# through its thickness (its first mode, 14 Hz, is the wobble you see and do not hear; then 88, 245, 481, 795, 1188 Hz),
+# bent across its width (177, 1110, 3109 Hz) and twisted (168, 503, 839 Hz). Each dies away as plastic does (a loss of
+# 2.5 %: the low ones in about 70 ms, the high ones in a few); two that are close beat (168 and 177, 481 and 503, 795 and
+# 839), so it buzzes as a plastic ruler does. It strikes with its foot's edge, so the modes across its width ring the
+# loudest, and the high ones carry further than the low (a thing this small moves little air low down). (frequency in Hz,
+# loudness, how long it rings)
+RULER_MODES = [(88, 0.03, 0.145), (168, 0.08, 0.076), (177, 0.2, 0.072), (245, 0.12, 0.052), (481, 0.3, 0.0265), (503, 0.3, 0.0253),
+               (795, 0.35, 0.016), (839, 0.35, 0.0152), (1110, 0.6, 0.0115), (1188, 0.3, 0.0107), (3109, 0.25, 0.0041)]
+RULER_FLAP = 14.0   # its first mode: the blade's wobble, which its swing flutters at (twice a wobble: the air it stirs is
+                    # loudest each time the blade is bent most, either way)
+def swept(seed, dur, kind, q, fc, amp, delay=0.0):
+    """noise of its own (seed) through a filter whose frequency fc(t) and loudness amp(t) follow the time (seconds): a sound
+    that comes and goes with what makes it (a thing swung through the air)"""
+    rng = random.Random(seed); n = int(dur * SR); out = [0.0] * n
+    x1 = x2 = y1 = y2 = 0.0; b0 = b1 = b2 = a1 = a2 = 0.0
+    for i in range(n):
+        t = i / SR
+        if i % 32 == 0:
+            f = min(max(fc(t), 30.0), SR * 0.45); w = 2 * math.pi * f / SR; al = math.sin(w) / (2 * max(q, 0.05)); c = math.cos(w); a0 = 1 + al
+            if kind == 'lowpass': b0, b1, b2 = (1 - c) / 2, 1 - c, (1 - c) / 2
+            elif kind == 'highpass': b0, b1, b2 = (1 + c) / 2, -(1 + c), (1 + c) / 2
+            else: b0, b1, b2 = al, 0.0, -al
+            b0, b1, b2, a1, a2 = b0 / a0, b1 / a0, b2 / a0, -2 * c / a0, (1 - al) / a0
+        x = rng.uniform(-1, 1); y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+        x2, x1, y2, y1 = x1, x, y1, y
+        out[i] = y * amp(t)
+    return delay, out
+def ruler_swing(seed, peak=0.118, hz=1.0, flap=RULER_FLAP, ph=0.0, gain=0.34, depth=1.0):
+    """the ruler swung (RulerArt.KEYS over Weapons.MELEE_T, 0.42 s): as fast as it goes, its 0 end (measured in the swing:
+    about 6 m/s as it comes across, 8.7 just after the blow lands at 0.11 s, then 3 to 4 as it goes down out of sight). What it
+    stirs is louder and higher the faster it goes (its foot's edge cutting the air, a thin rush; its face pushing it, a low
+    one; a hiss at its fastest), and flutters as the blade wobbles (flap; depth 0: no flutter). A take: its own noise (seed),
+    its fastest a little sooner or later (peak), a little higher or lower (hz), its own wobble"""
+    dur = 0.36
+    def v(t):   # (its speed, its most 1)
+        if t < peak: s = 0.3 + 0.7 * (0.5 - 0.5 * math.cos(math.pi * t / peak)) ** 1.3
+        else: s = 0.36 + 0.64 * math.exp(-((t - peak) / 0.055) ** 1.6)
+        return s * min(1.0, (dur - t) / 0.06, t / 0.012 + 0.2)
+    def fl(t, d): return 1.0 - d + d * abs(math.sin(2 * math.pi * flap * t + ph)) ** 1.5
+    return [swept(seed, dur, 'bandpass', 1.2, lambda t: (520 + 1500 * v(t)) * hz, lambda t: gain * 0.9 * v(t) ** 2.6 * fl(t, 0.3 * depth)),
+            swept(seed + 1, dur, 'bandpass', 1.6, lambda t: (240 + 520 * v(t)) * hz, lambda t: gain * 1.1 * v(t) ** 2.2 * fl(t, 0.55 * depth)),
+            swept(seed + 2, dur, 'highpass', 0.7, lambda t: (4500 + 1500 * v(t)) * hz, lambda t: gain * 0.08 * v(t) ** 6)]
+def ruler_strike(seed, gain=1.0, ring=1.0, d=0.0):
+    """the ruler landing: its edge's sharp click on what it strikes, the smack of the air between them, and the ruler ringing
+    in its modes (RULER_MODES), buzzing"""
+    return [NO(seed, 0.005, 'highpass', 5200, 2600, 0.7, 0.9 * gain, d), NO(seed + 1, 0.035, 'bandpass', 2400, 1200, 0.9, 0.7 * gain, d),
+            struck(1.0, RULER_MODES, 0.22, 0.6 * gain * ring, d, 0.0008)]
 SOUNDS = {
     # ---- stage 5, the toy room: plastic, springs, rubber bands, water. no real gunfire ----
     # the foam-dart blaster (1.52.0, NerfArt), as the owner's film sounds: each shot a short 'puk' of air, broad (each octave
@@ -183,7 +232,11 @@ SOUNDS = {
     # the toy flamethrower's gas going through its burner (1.47.0: a deep roar and its rush, twenty a second; as much noise
     # as the spray can's hiss took before it, so that the sounds after keep theirs)
     'toy_shot_flame': lambda: [N(0.2, 'lowpass', 650, 320, 0.7, 0.6), N(0.12, 'bandpass', 1400, 800, 0.7, 0.32)],
-    'toy_ruler': lambda: [N(0.03, 'bandpass', 2200, 1300, 1.5, 0.9), T('square', 900, 420, 0.04, 0.25), T('sine', 260, 150, 0.06, 0.3)],
+    # the 30 cm ruler landing on a wooden toy box (1.59.0, ruler_strike): its click and its ring over the box's hollow knock
+    # (the wood's two notes and the box's air under them). (The noise its first sound drew is drawn and dropped: the sounds
+    # after it keep theirs)
+    'toy_ruler': lambda: [SPENT(0.03)] + ruler_strike(5128) + [struck(1.0, [(560, 1.0, 0.03), (1230, 0.55, 0.016), (2050, 0.3, 0.009)], 0.12, 0.28), T('sine', 240, 200, 0.07, 0.12),
+                          NO(5130, 0.012, 'bandpass', 1900, 1300, 2.0, 0.35)],
     'toy_click': lambda: [N(0.03, 'bandpass', 1900, 1200, 2, 0.5), T('square', 720, 480, 0.025, 0.12)],
     # ---- the toy room's screens (new sounds go here, at the end: the ones above keep their noise) ----
     # the twin-bell alarm clock of the last 30 seconds: its hammer between two bells, 23 strokes a second, dying away
@@ -750,6 +803,19 @@ SOUNDS = {
     # ...the cap screwed on again (WaterArt.R_SCREW): the thread's ticks, quicker, and a firm click as it is tight
     'toy_wcap_on': lambda: [l for i in range(6) for l in (NO(5040 + i, 0.006, 'bandpass', 2600 + 80 * i, 2200, 3, 0.24, 0.015 + 0.04 * i), T('square', 1900 + 50 * i, 1800, 0.005, 0.04, 0.015 + 0.04 * i))]
                            + [NO(5048, 0.012, 'bandpass', 1600, 1100, 2.2, 0.5, 0.26), T('square', 600, 420, 0.015, 0.12, 0.26)],
+    # the 30 cm plastic ruler (1.59.0, RulerArt; the jab in the toy room): swung (ruler_swing), four takes, each with its own
+    # noise, its fastest a little sooner or later, a little higher or lower, its own wobble
+    'toy_rswing': lambda: ruler_swing(5100),
+    'toy_rswing__1': lambda: ruler_swing(5103, 0.112, 1.04, 13.2, 0.7),
+    'toy_rswing__2': lambda: ruler_swing(5106, 0.124, 0.96, 14.8, 1.9),
+    'toy_rswing__3': lambda: ruler_swing(5109, 0.116, 1.02, 14.0, 2.6),
+    # ...landing on a toy of plastic (a soldier, an action figure, a brick figure, the battery battle's fortresses of blocks):
+    # its click and ring over the toy's short dull knock
+    'toy_rslap': lambda: ruler_strike(5120) + [struck(1.0, [(620, 1.0, 0.012), (1340, 0.5, 0.007), (2600, 0.25, 0.004)], 0.08, 0.35), T('sine', 180, 120, 0.05, 0.08)],
+    # ...on a wind-up robot's tin (the small ones' copper, the battery battle's giant ones): the thin shell's bright ring (its
+    # close, uneven partials) and its knock, the ruler's own ring under them
+    'toy_rslap_tin': lambda: ruler_strike(5124, 0.8, 0.7) + [struck(1.0, [(1180, 1.0, 0.07), (1665, 0.75, 0.055), (2330, 0.6, 0.045), (3105, 0.45, 0.035), (3980, 0.3, 0.025), (5200, 0.2, 0.016)], 0.3, 0.15),
+                                                        T('sine', 420, 380, 0.04, 0.2)],
 }
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]

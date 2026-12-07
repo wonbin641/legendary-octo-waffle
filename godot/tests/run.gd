@@ -272,8 +272,12 @@ func _ready() -> void:
 	for c2 in w.crates:
 		if not c2.dead and Phys.collide_at(c2.x, 0, c2.z + 2.0, 0.4, 1.7) == null and Phys.collide_at(c2.x, 0, c2.z + 9.0, 0.4, 1.7) == null and Phys.line_of_sight(Vector3(c2.x, 1.6, c2.z + 9.0), Vector3(c2.x, 0.6, c2.z + 0.7)): crate = c2; break
 	face.call(crate, 1.6)
+	Snd.keep_log = true; Snd.played.clear()   # (what it is heard as: below)
 	g.melee_start(); step.call(0.5)
 	check("a jab (60) breaks a crate in reach", crate.dead, "hp %s cd %s on %s at %s" % [str(crate.hp), str(g.melee_cd), str(g.melee_on), str(pl.pos)])
+	var sj_s1: Array = Snd.played.duplicate(); Snd.keep_log = false
+	check("...heard as it always was out of the toy room: swung, swing; on the crate, melee (the ruler's own sounds, 1.59.0, are the toy room's)",
+		sj_s1.has("swing") and sj_s1.has("melee") and not sj_s1.any(func(n): return str(n).begins_with("toy_r")), sj_s1)
 	for c2 in w.crates:
 		if not c2.dead and Phys.collide_at(c2.x, 0, c2.z + 2.0, 0.4, 1.7) == null and Phys.collide_at(c2.x, 0, c2.z + 3.2, 0.4, 1.7) == null and Phys.collide_at(c2.x, 0, c2.z + 8.0, 0.4, 1.7) == null and Phys.collide_at(c2.x, 0, c2.z + 13.8, 0.4, 1.7) == null \
 				and Phys.line_of_sight(Vector3(c2.x, 1.62, c2.z + 13.8), Vector3(c2.x, 0.6, c2.z + 0.7)) and Phys.line_of_sight(Vector3(c2.x, 1.62, c2.z + 8.0), Vector3(c2.x, 0.6, c2.z + 0.7)): crate = c2; break
@@ -2269,7 +2273,7 @@ func _ready() -> void:
 	for id in Toys.SHOT_SND:
 		for st9 in Toys.SHOT_SND[id]:
 			if not ResourceLoader.exists("res://sounds/%s.wav" % st9[1]): missing_snd.push_back(st9[1])
-	for nm in ["toy_hit_rifle", "toy_hit_shotgun", "toy_hit_sniper", "toy_boom", "toy_ruler", "toy_pump", "toy_stretch", "toy_boing", "toy_peony", "toy_flint"]:
+	for nm in ["toy_hit_rifle", "toy_hit_shotgun", "toy_hit_sniper", "toy_boom", "toy_ruler", "toy_pump", "toy_stretch", "toy_boing", "toy_peony", "toy_flint", "toy_rswing", "toy_rslap", "toy_rslap_tin"]:
 		if not ResourceLoader.exists("res://sounds/%s.wav" % nm): missing_snd.push_back(nm)
 	check("every toy sound exists", missing_snd.is_empty(), missing_snd)
 	# the toy flamethrower: a wide cone every way round, 15 m, eight jets of 2.5 a shot, and what it hits burns on
@@ -3582,6 +3586,49 @@ func _ready() -> void:
 	var rl_sh: Dictionary = ToyKit.gun_shape("ruler"); var rl_sb: Rect2 = rl_sh.box
 	check("its picture (the toy shop's, from its face): 31.4 by 3.8 cm, the clear light blue with its marks and its hole", absf(rl_sb.size.x - 0.314) < 1e-4 and absf(rl_sb.size.y - 0.038) < 1e-4 and (rl_sh.parts as Array).size() > 120, [rl_sb, (rl_sh.parts as Array).size()])
 	rl.free()
+	# ---- the ruler's own sounds (1.59.0, the owner's ask; tools/make_sounds.py, ruler_swing and ruler_strike): swung, a soft
+	# whoosh that swells as it comes across and flutters as its blade wobbles; landing, its edge's click and its own buzzing
+	# ring over what it strikes (a toy's plastic, a wind-up robot's tin, a toy box's wood)
+	var ru_ok := Snd.takes("toy_rswing").size() == 4; var ru_m := []; var ru_loud := 0.0
+	for ru_nm: String in ["toy_rswing", "toy_rswing__1", "toy_rswing__2", "toy_rswing__3"]:
+		var ru_w := _wav("res://sounds/%s.wav" % ru_nm); var ru_x: PackedFloat32Array = ru_w[0]; var ru_sr := float(ru_w[1]); var ru_len := ru_x.size() / ru_sr
+		var ru_r0 := _rms_at(ru_x, ru_sr, 0.0, 0.03); var ru_r1 := _rms_at(ru_x, ru_sr, 0.085, 0.14); var ru_r2 := _rms_at(ru_x, ru_sr, 0.24, 0.32)
+		var ru_z1 := _zc_hz(ru_x, ru_sr, 0.085, 0.14); var ru_z2 := _zc_hz(ru_x, ru_sr, 0.24, 0.32); var ru_fl := _flutter(ru_x, ru_sr); ru_loud = maxf(ru_loud, _loudest(ru_x, ru_sr, 0.05, 0.005).x)
+		ru_m.push_back([ru_nm, snappedf(ru_r1 / ru_r0, 0.1), snappedf(ru_r1 / ru_r2, 0.1), roundi(ru_z1), roundi(ru_z2), snappedf(ru_fl.x, 0.01), snappedf(ru_fl.y, 0.01), snappedf(ru_len, 0.001)])
+		ru_ok = ru_ok and ru_r1 > ru_r0 * 8.0 and ru_r1 > ru_r2 * 8.0 and ru_z1 > ru_z2 * 1.25 and absf(ru_len - 0.36) < 0.005 and ru_fl.x > 2.0 and ru_fl.y < ru_fl.x * 0.5
+	check("the ruler swung has a sound of its own (1.59.0, the owner's ask; the stages' swing before): a soft whoosh of air, four takes of 0.36 s; it swells as the ruler comes across, loudest and highest as the blow lands (0.085 to 0.14 s: over 8 times as loud as as it starts and as it ends, its pitch over a quarter higher than as it goes), and its loudness flutters 28 times a second (twice each wobble of its blade, 14 Hz: what it stirs is loudest as the blade is bent most, either way), not at the wobble's own rate",
+		ru_ok, ru_m)
+	var ru_h := {}; var ru_hit_ok := true
+	for ru_hn: String in ["toy_rslap", "toy_rslap_tin", "toy_ruler"]:
+		var ru_hw := _wav("res://sounds/%s.wav" % ru_hn); var ru_hx: PackedFloat32Array = ru_hw[0]; var ru_hsr := float(ru_hw[1])
+		var ru_v := [Snd.takes(ru_hn).size(), snappedf(ru_hx.size() / ru_hsr, 0.001), snappedf(_loudest(ru_hx, ru_hsr, 0.002, 0.001).y, 0.001), snappedf(_rms_at(ru_hx, ru_hsr, 0.0, 0.01) / _rms_at(ru_hx, ru_hsr, 0.05, 0.1), 0.1),
+			snappedf(_rms_at(ru_hx, ru_hsr, 0.1, 0.2) / _rms_at(ru_hx, ru_hsr, 0.0, 0.02), 0.001), roundi(_zc_hz(ru_hx, ru_hsr, 0.0005, 0.005)), roundi(_zc_hz(ru_hx, ru_hsr, 0.03, 0.1)), snappedf(_loudest(ru_hx, ru_hsr, 0.05, 0.005).x, 0.0001)]
+		ru_h[ru_hn] = ru_v   # (its takes, its length, where its loudest 2 ms start, its click over its ring, what is left of it a tenth of a second on, its click's pitch, its ring's, its loudest 50 ms)
+		ru_hit_ok = ru_hit_ok and int(ru_v[0]) == 1 and float(ru_v[2]) < 0.006 and float(ru_v[3]) > 3.0 and float(ru_v[3]) < 20.0 and int(ru_v[5]) > 1500 and float(ru_v[7]) > ru_loud * 1.5
+	var ru_tin: Array = ru_h.toy_rslap_tin; var ru_pl: Array = ru_h.toy_rslap; var ru_wd: Array = ru_h.toy_ruler
+	check("...and landing, a crisp tak: its edge's click first (its loudest 2 ms within the first 6), then the ruler's buzzing ring, 3 to 20 times quieter, over what it strikes: a toy's plastic, a short dull knock (toy_rslap); a wind-up robot's tin, a bright ring, higher (over 1000 Hz) and longer (toy_rslap_tin); a toy box's wood, a hollow knock (toy_ruler, made anew); one take each, each well louder than the swing",
+		ru_hit_ok and int(ru_tin[6]) > 1000 and int(ru_pl[6]) < 600 and int(ru_wd[6]) < 600 and float(ru_tin[4]) > float(ru_pl[4]) * 1.2 and float(ru_tin[4]) > float(ru_wd[4]) * 1.2 and float(ru_tin[1]) > float(ru_pl[1]) + 0.05,
+		[ru_h, ru_loud])
+	# where each is heard: a plastic soldier, a wind-up robot put in front of you in turn (each back where it was after), a toy box
+	g.reset(Toys.ORDER.duplicate()); pl.reset(0.0, 56.0, 0.0); pl.update(0.0, cam, 0.0); var sj_eye := cam.global_position
+	var sj_s = en.list.filter(func(e): return e.alive and e.type == "soldier")[0]; var sj_r = en.list.filter(func(e): return e.alive and e.type == "rc")[0]
+	var sj_heard := {}; var sj_took := {}
+	for sj_k in 2:
+		var sj_e = sj_s if sj_k == 0 else sj_r; var sj_at: Vector3 = sj_e.pos; var sj_hp: Array = [sj_e.hp, sj_e.max_hp]
+		sj_e.hp = 2000.0; sj_e.max_hp = 2000.0; sj_e.pos = Vector3(sj_eye.x, 0.0, sj_eye.z - 1.2); sj_e.g.position = sj_e.pos
+		pl.pitch = atan2(sj_e.pos.y + (1.0 if sj_k == 0 else 1.2) - sj_eye.y, 1.2); pl.update(0.0, cam, 0.0)
+		Snd.played.clear(); g.melee_cd = 0.0; g.melee_start(); g._melee_strike(); g.melee_on = false
+		sj_heard[sj_e.type] = Snd.played.duplicate(); sj_took[sj_e.type] = 2000.0 - float(sj_e.hp)
+		sj_e.hp = sj_hp[0]; sj_e.max_hp = sj_hp[1]; sj_e.pos = sj_at; sj_e.g.position = sj_at; sj_e.vel = Vector3.ZERO
+	var sj_c = w.crates.filter(func(c): return not c.dead and not c.get("wall", false))[0]; var sj_ch: float = sj_c.hp; sj_c.hp = 1000.0
+	Snd.played.clear(); g.melee_cd = 0.0; g.melee_start(sj_c); g._melee_strike(); g.melee_on = false; sj_heard["box"] = Snd.played.duplicate(); sj_took["box"] = 1000.0 - float(sj_c.hp); sj_c.hp = sj_ch
+	pl.reset(0.0, 56.0, 0.0); pl.update(0.0, cam, 0.0); g.melee_cd = 0.0
+	var sj_only := func(heard: Array, landed: String) -> bool:   # (swung first, then where it landed, and none of the others)
+		var others := ["swing", "melee", "melee_metal", "toy_rslap", "toy_rslap_tin", "toy_ruler"].filter(func(n): return n != landed)
+		return heard.size() >= 2 and heard[0] == "toy_rswing" and heard.count(landed) == 1 and not others.any(func(n): return heard.has(n))
+	check("...in the toy room, the jab swung is heard as the ruler's whoosh (toy_rswing); landing on a plastic soldier, toy_rslap; on a wind-up robot, toy_rslap_tin; on a toy box, toy_ruler (each struck: the soldier and the robot hurt, the box knocked 60)",
+		sj_only.call(sj_heard.get("soldier", []), "toy_rslap") and sj_only.call(sj_heard.get("rc", []), "toy_rslap_tin") and sj_only.call(sj_heard.get("box", []), "toy_ruler")
+		and float(sj_took.get("soldier", 0.0)) > 0.0 and float(sj_took.get("rc", 0.0)) > 0.0 and absf(float(sj_took.get("box", 0.0)) - 60.0) < 0.01, [sj_heard, sj_took])
 	# ---- 응애's laser pointer rifle (1.53.0's stage 5 toy, a gun of its own since 1.54.0: out of 응애's chest at 4-3; its shooting in stage 1 below): the owner's photograph's rifle (an AR-style rifle with a green laser pointer built onto it), its shot as the owner's film (a green bolt out of a green and white burst, sparks, a case thrown out; where it strikes it burns), a burst's cases, its reload (the empty magazine dropped, the next pushed home, the bolt catch), its smoke ----
 	var lr_m := LaserArt.build(); var lr_miss := []
 	for lr_nm in ["body", "glass", "trigger", "bolt", "mag", "spent", "case", "cases", "rhand", "rindex", "lhand/guard", "lhand/hold", "sparks", "star0", "star1", "core", "halo", "haze", "tongue", "disc", "aperture"]:
@@ -4794,7 +4841,9 @@ func _team_modes(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	pl.reset(0.0, -50.0, 0.0); pl.update(0.0, cam, 0.0); var gr_h0 := float(R.robots.them.hp); var gr_hits0: int = g.hits
 	g.fire(Vector3(0, 0, -1)); var gr_shot := gr_h0 - float(R.robots.them.hp); var gr_marked: bool = g.hits == gr_hits0 + 1
 	pl.reset(0.0, 50.0, PI); pl.update(0.0, cam, 0.0); g.cooldown = 0.0; g.fire(Vector3(0, 0, 1)); var gr_own := float(R.robots.us.hp)
+	var gr_kl: bool = Snd.keep_log; Snd.keep_log = true; Snd.played.clear()   # (what the ruler is heard as: below)
 	pl.reset(0.0, -54.6, 0.0); pl.update(0.0, cam, 0.0); g.melee_cd = 0.0; var gr_h1 := float(R.robots.them.hp); g.melee_start(); g._melee_strike(); g.melee_on = false; var gr_jab := gr_h1 - float(R.robots.them.hp)
+	var gr_jab_snd: Array = Snd.played.duplicate(); Snd.keep_log = gr_kl
 	pl.reset(20.0, 0.0, 0.0); pl.update(0.0, cam, 0.0); var gr_h2 := float(R.robots.them.hp)
 	pr.bullet(Vector3(0, 5, -50), Vector3(0, 5, -58), 80.0, 20.0, 0.0, "us"); pr.bullet(Vector3(1, 6, -50), Vector3(1, 6, -58), 80.0, 20.0, 0.0, "them")
 	for i in 20: pr.update(1.0 / 30.0)
@@ -4807,6 +4856,11 @@ func _team_modes(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 		absf(gr_shot - float(gr_w.dmg) * ModeRush.SMALL.robot) < 0.01 and gr_shot > 0.0 and gr_marked and gr_own == ModeRush.ROBOT_HP and absf(gr_jab - Weapons.MELEE_DMG * 0.5) < 0.01 and absf(gr_toy - 10.0) < 0.01
 		and absf(gr_on - 100.0) < 0.01 and absf(gr_by - 50.0) < 0.01 and absf(gr_wall - float(gr_w.dmg) * ModeRush.SMALL.fort) < 0.01 and absf(gr_fb - 50.0) < 0.01 and float(R.forts.us.hp) == ModeRush.FORT_HP,
 		[gr_shot, gr_marked, gr_own, gr_jab, gr_toy, gr_on, gr_by, gr_wall, gr_fb])
+	pl.reset(-7.0, -42.0, 0.0); pl.update(0.0, cam, 0.0); g.melee_cd = 0.0; Snd.keep_log = true; Snd.played.clear(); var gr_f2 := float(R.forts.them.hp); g.melee_start(); g._melee_strike(); g.melee_on = false
+	var gr_fort_snd: Array = Snd.played.duplicate(); var gr_fjab := gr_f2 - float(R.forts.them.hp); Snd.keep_log = gr_kl; pl.reset(-7.0, -36.0, 0.0); pl.update(0.0, cam, 0.0); g.melee_cd = 0.0
+	check("...the ruler heard there as itself (1.59.0): swung, its whoosh; on their giant robot (tin), the ring of tin (toy_rslap_tin); on their fortress (building blocks), the plastic's (toy_rslap), a quarter of the jab taken",
+		gr_jab_snd.has("toy_rswing") and gr_jab_snd.has("toy_rslap_tin") and not gr_jab_snd.has("toy_rslap") and gr_fort_snd.has("toy_rswing") and gr_fort_snd.has("toy_rslap") and not gr_fort_snd.has("toy_rslap_tin")
+		and absf(gr_fjab - Weapons.MELEE_DMG * float(ModeRush.SMALL.fort)) < 0.01, [gr_jab_snd, gr_fort_snd, gr_fjab])
 	# the toys, nobody of the other side about: they shoot the other side's robot, else its fortress, whichever they can see
 	var gr_e: Enemies.Foe = tm.units("them")[0]; gr_e.pos = Vector3(0, 0, 38); gr_e.k.sight = ToyMatch.SIGHT; gr_e.k.erase("st_t"); var gr_st = R.spare_target(gr_e)
 	var gr_a: Enemies.Foe = tm.units("us")[0]; gr_a.pos = Vector3(-7, 0, -30); gr_a.k.sight = ToyMatch.SIGHT; gr_a.k.erase("st_t"); var gr_st2 = R.spare_target(gr_a)
@@ -6883,6 +6937,37 @@ func _zc_hz(x: PackedFloat32Array, sr: float, a: float, b: float) -> float:
 	for i in range(i0, i1):
 		if (x[i - 1] < 0.0) != (x[i] < 0.0): n += 1
 	return n / 2.0 / maxf(b - a, 1e-6)
+## the loudest stretch of a sound (win seconds long, tried every step): its RMS and where it starts (s) (1.59.0)
+func _loudest(x: PackedFloat32Array, sr: float, win: float, step: float) -> Vector2:
+	var best := Vector2(0.0, 0.0); var t := 0.0; var L := x.size() / sr
+	while t + win <= L + 1e-9:
+		var r := _rms_at(x, sr, t, t + win)
+		if r > best.x: best = Vector2(r, t)
+		t += step
+	return best
+## how a sound's loudness wavers (1.59.0, the ruler swung): its loudness in 2 ms steps from 0.04 to 0.24 s against its
+## smooth course (the mean of 15 steps round it), and how strongly that wavers 25 to 31 times a second (x) and 13 to 15 (y),
+## each against its mean over 8 to 60 (1: no more than at any rate)
+func _flutter(x: PackedFloat32Array, sr: float) -> Vector2:
+	var m := int(0.002 * sr); var e := PackedFloat32Array(); var i := int(0.04 * sr)
+	while i < int(0.24 * sr):
+		var s := 0.0
+		for j in range(i, mini(i + m, x.size())): s += x[j] * x[j]
+		e.push_back(sqrt(s / m)); i += m
+	var rel := PackedFloat32Array(); rel.resize(e.size())
+	for k in e.size():
+		var k0 := maxi(0, k - 7); var k1 := mini(e.size(), k + 8); var mean := 0.0
+		for q in range(k0, k1): mean += e[q]
+		rel[k] = e[k] / maxf(mean / (k1 - k0), 1e-9) - 1.0
+	var ref := 0.0; var hi := 0.0; var lo := 0.0
+	for f in range(8, 61):
+		var re := 0.0; var im := 0.0
+		for k in rel.size():
+			var ph := TAU * float(f * k * m) / sr; re += rel[k] * cos(ph); im -= rel[k] * sin(ph)
+		var g := sqrt(re * re + im * im); ref += g / 53.0
+		if f >= 25 and f <= 31: hi = maxf(hi, g)
+		if f >= 13 and f <= 15: lo = maxf(lo, g)
+	return Vector2(hi / maxf(ref, 1e-9), lo / maxf(ref, 1e-9))
 func _realm_pick_sound() -> void:
 	var path := "res://sounds/rm_pick.wav"; var p := _pitch_of(path)
 	var w := _wav(path); var x: PackedFloat32Array = w[0]; var sr := float(w[1])

@@ -110,11 +110,14 @@ func rocket_lock():
 	return best
 
 # ---------- the jab: V or the mouse's back button; 120 to the body, twice that to the head; it breaks crates ----------
+## (in the toy room it is the 30 cm plastic ruler, with sounds of its own since 1.59.0 (tools/make_sounds.py): swung, toy_rswing;
+## landing on a toy of plastic (the rush's fortresses of blocks too), toy_rslap; on a wind-up robot's tin (the rush's giant ones
+## too), toy_rslap_tin; on a wooden toy box, toy_ruler)
 func melee_start(target = null) -> void:
 	if melee_cd > 0.0 or none or busy > 0.0 or switch_t > 0.0 or player.out or fuse_t > 0.0: return   # (not with a fuse alight in your hands)
 	melee_on = true; melee_t = 0.0; melee_cd = 0.62; _melee_hit = false; _melee_target = target
 	reload_t = 0.0; trigger = false; ads_held = false
-	Snd.play("swing")
+	Snd.play("toy_rswing" if toy else "swing")
 
 ## stage 2 on a touch screen (an option in the settings, on at first): a zombie you knock down to the ground gets the aim turned
 ## onto its body and one shot straight at it, so it does not get up again (as a second shot within 3 s would), then the aim
@@ -204,18 +207,19 @@ func _melee_strike() -> void:
 			if best == null or not best.has("e") or eh.t < best.t - 0.15 or (eh.weak and not best.weak and eh.t < best.t + 0.15):
 				best = {"e": eh.enemy, "t": eh.t, "weak": eh.weak, "mult": eh.mult, "bomb": eh.get("bomb", false), "d": d}
 		elif best == null and s_box != null and s_box.kind == "wood" and s_box.ref != null and s_t < Weapons.MELEE_REACH: best = {"crate": s_box.ref, "t": s_t, "d": d}
-		elif best == null and s_box != null and s_box.ref is Dictionary and (s_box.ref as Dictionary).has("struck") and s_t < Weapons.MELEE_REACH: best = {"struck": s_box.ref.struck, "t": s_t, "d": d}   # (a mode's own: the rush's robots, fortresses)
+		elif best == null and s_box != null and s_box.ref is Dictionary and (s_box.ref as Dictionary).has("struck") and s_t < Weapons.MELEE_REACH: best = {"struck": s_box.ref.struck, "t": s_t, "d": d, "tin": s_box.kind == "metal"}   # (a mode's own: the rush's robots (tin), fortresses (blocks))
 	if best == null: return
 	var hit: Vector3 = o + best.d * best.t
 	if best.has("crate"): world.damage_crate(best.crate, 60, hit); Snd.play("toy_ruler" if toy else "melee", 1.0, hit); Snd.buzz(20); return
 	if best.has("struck"):
 		if (best.struck as Callable).call(Weapons.MELEE_DMG, hit, "you", false): _say(hitmark, [false, false]); player.shake = maxf(player.shake, 0.12)
-		Snd.play("toy_ruler" if toy else "melee_metal", 1.0, hit); Snd.buzz(20); return
+		Snd.play(("toy_rslap_tin" if best.tin else "toy_rslap") if toy else "melee_metal", 1.0, hit); Snd.buzz(20); return
 	var e = best.e; var killed := false
 	if best.bomb and e.alive: enemies.blow_vest(e, best.d); killed = true
 	else: enemies.cause = "ruler" if toy else ""; enemies.yours = true; killed = enemies.damage(e, Weapons.MELEE_DMG * (2.0 if best.weak else float(best.mult)), hit, best.d, best.weak); enemies.cause = ""; enemies.yours = false
 	if e.alive and not e.boss: e.vel.x += best.d.x * 4.0; e.vel.z += best.d.z * 4.0   # and a shove
-	_say(hitmark, [killed, best.weak]); Snd.play("melee_metal" if e.robot else "melee", 1.0, hit); player.shake = maxf(player.shake, 0.12); Snd.buzz(30)
+	var landed := ("toy_rslap_tin" if e.type == "rc" else "toy_rslap") if toy else ("melee_metal" if e.robot else "melee")   # (the ruler on a toy: a wind-up robot is tin)
+	_say(hitmark, [killed, best.weak]); Snd.play(landed, 1.0, hit); player.shake = maxf(player.shake, 0.12); Snd.buzz(30)
 
 # ---------- the machine gun's heat (1.34.0, the owner's rule; 100°C since 1.45.0, 120 before) ----------
 ## every shot heats it HEAT_SHOT degrees; at HEAT_MAX it jams for JAM_T seconds (the browser game's six: the time an overheated
