@@ -17,10 +17,13 @@ extends RefCounted
 ##     then sends two missiles up out of its back or throws a silver bomb; before, it salutes now and then as it drives. toys
 ##     near one shoot faster (it shares its battery); broken, its battery bursts in sparks. In the team modes (1.46.0) two a
 ##     side drive where the match sends them (team_drive) and fight whom it picks for them (team_act), ours in blues.
-##   brick figures: block people round the block bridge. they climb straight up walls, shed bricks as they are hurt (a shed brick
-##     picked up again heals them, and so does a quiet moment), and put up little brick walls to shoot from behind.
-## What a hit and a fall do to each of them to look at (a soldier's helmet and pack knocked off, a brick figure's hat and
-## cape, a robot's chest cover jumping on its hinge; each kind's own way of falling) is ToyBreak's (scripts/toybreak.gd).
+##   brick figures: the classic block figure of the owner's photograph (BrickArt: 1.64.0), red, blue and yellow, a little
+##     toy pistol in its right hand, round the block bridge. stiff-legged they walk, their arms swinging against their legs;
+##     standing about before they have seen you, now and then one waves, looks round or nods (the owner's film). they climb
+##     straight up walls, shed bricks as they are hurt (a shed brick picked up again heals them, and so does a quiet moment),
+##     and put up little brick walls to shoot from behind.
+## What a hit and a fall do to each of them to look at (a soldier's helmet and pack knocked off, a brick figure's body
+## cracking, a robot's chest cover jumping on its hinge; each kind's own way of falling) is ToyBreak's (scripts/toybreak.gd).
 
 const TOYS := {
 	"soldier": {"name": "플라스틱 군인", "hp": 110, "speed": 3.4, "r": 0.35, "h": 1.8, "money": 1000, "sight": 32.0},   # a sniper watches out to 60 m
@@ -74,6 +77,10 @@ const FIG_GUNS := ["smg", "shotgun"]   # its carbine, or its pump water gun
 const CHUTE_OPEN := 0.45     # seconds its parachute takes to open out of its pack...
 const CHUTE_FOLD := 0.3      # ...and to go back into it on the ground
 const FIG_EYE := 1.62        # its visor over its feet, standing
+# a brick figure's ways (1.64.0, the owner's photograph and films: BrickArt)
+const BLK_STRIDE := 5.0      # its stride's phase (radians) for every metre it walks: short stiff steps, quick
+const BLK_EYE := 1.55        # its eyes over its feet
+const IDLE_GAP := Vector2(5.0, 12.0)   # standing about before it has seen you: a wave, a look round or a nod, this often
 
 var en: Enemies
 var player: Player
@@ -86,6 +93,7 @@ var bricks: Array = []   # shed brick parts lying about: {n, pos, t}
 var walls: Array = []    # the little brick walls: crate-like records in world.crates
 var brk: ToyBreak        # what a hit and a fall do to a toy, and the pieces left lying about (scripts/toybreak.gd)
 var arng := RandomNumberGenerator.new()   # (the soldiers' salutes and grenades: their own draws, not the game's)
+var brng := RandomNumberGenerator.new()   # (the brick figures' waves, looks and nods: theirs, neither the game's nor the soldiers')
 
 func _init() -> void:
 	brk = ToyBreak.new(); brk.tf = self
@@ -97,19 +105,12 @@ func clear() -> void:
 		if is_instance_valid(b.n): (b.n as Node3D).queue_free()
 	for c in walls:
 		if is_instance_valid(c.node): (c.node as Node3D).queue_free()
-	bricks.clear(); walls.clear(); brk.clear(); arng.seed = 1044
+	bricks.clear(); walls.clear(); brk.clear(); arng.seed = 1044; brng.seed = 1064
 
 # ---- the parts a hit can knock off: each body is made with or without them (a mesh for each, made once) ----
 # (a plastic soldier is ToyArt's: scripts/toyart.gd)
-## a brick figure's: the square body, the round yellow head and its mouth, a hat on its stud (or the bare stud) and a cape
-const BRICK_ACC := ["1d4ed8", "f4b400", "7b2cbf", "2a9d8f"]   # the colour of the hat and cape that go with each body colour
-static func brick_up(cb: String, acc: String, hat: bool, cape: bool) -> Array:
-	var a := [[0.5, 0.62, 0.3, 0, 0.33, 0, cb], [0.3, 0.3, 0.3, 0, 0.82, 0, "f4d35e"], [0.16, 0.04, 0.02, 0, 0.78, 0.16, "1c1c1c"]]
-	if hat: a.append_array([[0.36, 0.1, 0.36, 0, 1.02, 0, acc], [0.16, 0.07, 0.16, 0, 1.105, 0, acc]])
-	else: a.push_back([0.16, 0.08, 0.16, 0, 1.01, 0, "f4d35e"])
-	if cape: a.push_back([0.48, 0.52, 0.03, 0, 0.36, -0.17, acc])
-	return a
-## (a wind-up robot is ToyBot's: scripts/toybot.gd)
+## (a wind-up robot is ToyBot's: scripts/toybot.gd; an action figure FigureArt's, scripts/figureart.gd; a brick figure
+## BrickArt's, scripts/brickart.gd)
 
 func _node(parent: Node3D, at: Vector3, parts: Array, key: String, mat: Material = null) -> Node3D:
 	var n := Node3D.new(); n.position = at; parent.add_child(n)
@@ -145,16 +146,9 @@ func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 			_fig_rig(e, FigureArt.TINT if side.is_empty() else str(side.fig), gun if gun in FIG_GUNS else "smg")
 		"rc":   # the wind-up robot on its two treads (ToyBot: the owner's film), copper; a team match's in its side's colour
 			_bot_rig(e, ToyBot.COPPER if side.is_empty() else str(side.car[ti % 4]))
-		_:   # a block person: square legs, a square body, a round yellow head with a stud on top
-			var cb: String = (side.suit if not side.is_empty() else ["d62828", "1d4ed8", "2a9d8f", "f77f00"])[ti % 4]; var acc: String = (side.trim if not side.is_empty() else BRICK_ACC)[ti % 4]
-			var leg3 := [[0.2, 0.75, 0.24, 0, -0.38, 0, "24272c"]]
-			e.leg_l = _node(e.g, Vector3(-0.12, 0.78, 0), leg3, "tb_leg"); e.leg_r = _node(e.g, Vector3(0.12, 0.78, 0), leg3, "tb_leg")
-			e.upper = _node(e.g, Vector3(0, 0.78, 0), brick_up(cb, acc, true, true), "tb_uphc" + cb); e.k.hat = true; e.k.cape = true; e.k.acc = acc
-			e.arm_l = _node(e.upper, Vector3(-0.32, 0.56, 0), [[0.13, 0.5, 0.14, 0, -0.24, 0, cb], [0.14, 0.14, 0.16, 0, -0.52, 0.02, "f4d35e"]], "tb_arm" + cb)
-			e.arm_r = _node(e.upper, Vector3(0.32, 0.56, 0), [[0.13, 0.5, 0.14, 0, -0.24, 0, cb], [0.14, 0.14, 0.16, 0, -0.52, 0.02, "f4d35e"], [0.07, 0.34, 0.1, 0, -0.72, 0.03, "8d99ae"]], "tb_gun" + cb)
-			e.parts = [_hpart(Vector3(0, 1.6, 0), 0.17, 1.0, true), _hpart(Vector3(0, 1.15, 0), 0.32), _hpart(Vector3(0, 0.75, 0), 0.24, 0.9), _hpart(Vector3(0, 0.38, 0), 0.24, 0.7)]; e.muzzle = Vector3(0.22, 1.3, 0.8); e.k.tint = cb
-	if type == "brick": en.bake_far(e, en._mat)   # (far off it is drawn as the one mesh: see lod; a soldier's are his poses', _far_pose; a robot's, _bot_far; a figure's, _fig_far)
-	en.add_bar(e, Enemies.BAR_RED)
+		_:   # the classic block figure of the owner's photograph (BrickArt: 1.64.0), its toy pistol in its right hand; a team match's body and arms in its side's colour, its hips and legs in its side's trim
+			_blk_rig(e, BrickArt.TINT if side.is_empty() else "%s_%s" % [side.suit[ti % 4], side.trim[ti % 4]])
+	en.add_bar(e, Enemies.BAR_RED)   # (far off each is drawn as one mesh: see lod; a soldier's are his poses', _far_pose; a robot's, _bot_far; a figure's, _fig_far; a brick figure's, _blk_far)
 
 ## a hundred toys about the room, each kind where it fights best. the same every time
 func populate(put: Callable, SR: World.Rng) -> void:
@@ -243,6 +237,7 @@ func _burst(e: Enemies.Foe, dt: float, a: int, b: int, gap: float, p0: float, p1
 func _walk(e: Enemies.Foe, sp: float, dt: float, aim: bool, at = null) -> void:
 	if e.k.has("rig"): _pose(e, sp, dt, aim, at); return
 	if e.k.has("fig"): _fig_pose(e, sp, dt, aim, at); return
+	if e.k.has("blk"): _blk_pose(e, sp, dt, aim, at); return
 	if e.is_far: e.walk += dt * sp * 2.6; e.flinch = maxf(0.0, e.flinch - dt * 5.0); return   # (far off its one mesh stands as it was made: nothing to pose)
 	e.walk += dt * sp * 2.6; var s := sin(e.walk) * clampf(sp / 3.0, 0.0, 1.0) * 0.7
 	e.leg_l.rotation.x = s; e.leg_r.rotation.x = -s
@@ -422,10 +417,12 @@ func lod(e: Enemies.Foe, phone: bool, esh: float) -> void:
 		e.is_far = far
 		if far and e.k.has("rig"): _far_pose(e, _far_key(e))   # (his far mesh as he is now, before it shows)
 		if far and e.k.has("fig"): _fig_far(e, _fig_far_key(e))
+		if far and e.k.has("blk"): _blk_far(e, _blk_far_key(e))
 		if far and e.k.has("bot"): _bot_far(e)
 		show(e)
 	if e.k.has("rig") and not far and e.alive: ToyArt.set_lod(e.k.rig, 1 if (phone or e.dist > NEAR) else 0)   # (a phone: a little coarser throughout)
 	if e.k.has("fig") and not far and e.alive: FigureArt.set_lod(e.k.fig, 1 if (phone or e.dist > NEAR) else 0)
+	if e.k.has("blk") and not far and e.alive: BrickArt.set_lod(e.k.blk, 1 if (phone or e.dist > NEAR) else 0)
 	if e.k.has("bot") and not far and e.alive: ToyBot.set_lod(e.k.bot, 1 if (phone or e.dist > NEAR) else 0)
 	var sh := not phone and e.dist < esh
 	if e.casts != (1 if sh else 0): cast(e, sh)
@@ -449,7 +446,7 @@ func near(e: Enemies.Foe) -> void:
 func rebake(e: Enemies.Foe) -> void:
 	if e.far == null or not e.alive: return
 	if e.k.has("rig"): e.k.far_key = ""; _far_pose(e, _far_key(e)); return   # (a soldier: his far mesh for what he has on him now)
-	if e.k.has("bot") or e.k.has("fig"): return   # (a robot's far meshes are its poses', and nothing comes off it; nor off a figure until it bursts)
+	if e.k.has("bot") or e.k.has("fig") or e.k.has("blk"): return   # (a robot's far meshes are its poses', and nothing comes off it; nor off a figure, nor a brick figure, until it bursts)
 	var old := e.far; var mat: Material = brk._skin_of(e)
 	en.bake_far(e, mat)
 	if e.k.has("body"):
@@ -597,6 +594,84 @@ func _fig_pose(e: Enemies.Foe, sp: float, dt: float, aim: bool, at = null) -> vo
 	var sy := FigureArt.head_y(R) / FigureArt.STAND_HEAD; k.sy = sy; e.H = 1.8 * e.scale * sy; e.eye_h = FIG_EYE * sy
 	for i in 4: e.parts[i].o.y = float(k.base_y[i]) * sy   # the hit spheres go down with it
 
+# ---------------- brick figures: their look and their ways ----------------
+## the classic block figure of the owner's photograph (BrickArt: 1.64.0) in its colours (BrickArt.TINT's form: body_legs),
+## its toy pistol in its right hand
+func _blk_rig(e: Enemies.Foe, tint: String) -> void:
+	var R := BrickArt.blk_rig(e.g, ToyBot.mat(), tint, 1 if en.phone else 0); var k := e.k
+	k.blk = R; k.tint = tint.get_slice("_", 0); k.acc = tint.get_slice("_", 1)   # (its body's colour, what chips off it and the bricks it sheds; its legs')
+	k.act = "stand"; k.act_w = 1.0; k.idle = ""; k.idle_t = 0.0; k.idle_cd = brng.randf_range(1.0, IDLE_GAP.y); k.kick = 0.0; k.crack = 0
+	e.upper = R.body; e.head = R.head; e.leg_l = R.leg_l; e.leg_r = R.leg_r; e.arm_l = R.arm_l; e.arm_r = R.arm_r
+	e.parts = [_hpart(Vector3(0, 1.53, 0), 0.2, 1.0, true), _hpart(Vector3(0, 1.0, 0), 0.3), _hpart(Vector3(0, 0.6, 0), 0.24, 0.9), _hpart(Vector3(0, 0.26, 0), 0.26, 0.7)]
+	e.eye_h = BLK_EYE; e.muzzle = BrickArt.muzzle(R)
+	var f := MeshInstance3D.new(); f.name = "Far"; f.material_override = ToyBot.mat(); f.visible = false; f.set_meta("body", true); e.g.add_child(f); e.far = f; e.is_far = false
+	if e.casts >= 0: MoonShadow.caster(f, e.casts == 1)
+	k.far_key = ""; _blk_far(e, "stand")
+
+## far off: the one mesh of it as it is now (standing, a step of its walk, aiming, climbing, carrying), in its colours, made
+## once and shared by them all (BrickArt.far)
+func _blk_far(e: Enemies.Foe, key: String) -> void:
+	if e.far == null or key == str(e.k.far_key): return
+	e.k.far_key = key; (e.far as MeshInstance3D).mesh = BrickArt.far(key, str(e.k.blk.tint))
+## which of its far meshes is its now (BrickArt.POSES): what it is doing (a walk in four steps; aiming as it walks, a walk;
+## waving, looking round or nodding, standing)
+func _blk_far_key(e: Enemies.Foe) -> String:
+	var act := str(e.k.get("act", "stand"))
+	if act.ends_with("walk"): return "walk" + str(posmod(int(floor(e.walk / (TAU / 4.0))), 4))
+	return act if act in ["aim", "climb", "carry"] else "stand"
+
+## its pose for what it is doing now: climbing a wall (its hands up it in turn), carrying something over its head (a team
+## match's battery), walking stiff-legged with its arms swinging against its legs, aiming its pistol (walking or standing),
+## standing; standing about before it has seen you, now and then it waves, looks round or nods (the owner's film). One pose
+## to the next in a fifth of a second. A shot at its head knocks it back on its neck, a hit makes it start; far off only
+## which far mesh shows; a little way off posed a little less often
+const IDLES := {"wave": BrickArt.WAVE_T, "look": BrickArt.LOOK_T, "nod": BrickArt.NOD_T}
+func _blk_pose(e: Enemies.Foe, sp: float, dt: float, aim: bool, at = null) -> void:
+	var k := e.k; var R: Dictionary = k.blk
+	e.walk += dt * sp * BLK_STRIDE; e.flinch = maxf(0.0, e.flinch - dt * 5.0); k.kick = maxf(0.0, float(k.kick) - dt * 3.0)
+	var act := "stand"
+	if bool(k.get("climb", false)): act = "climb"
+	elif k.get("carrying") != null: act = "carry"
+	elif sp > 0.3: act = "awalk" if aim else "walk"
+	elif aim: act = "aim"
+	if act == "stand" and not e.alert:   # standing about: now and then a wave, a look round, a nod
+		if str(k.idle) == "":
+			k.idle_cd = float(k.idle_cd) - dt
+			if float(k.idle_cd) <= 0.0: k.idle = IDLES.keys()[brng.randi_range(0, IDLES.size() - 1)]; k.idle_t = 0.0
+		else:
+			k.idle_t = float(k.idle_t) + dt
+			if float(k.idle_t) >= float(IDLES[k.idle]): k.idle = ""; k.idle_cd = brng.randf_range(IDLE_GAP.x, IDLE_GAP.y)
+		if str(k.idle) != "": act = str(k.idle)
+	elif str(k.idle) != "": k.idle = ""; k.idle_cd = brng.randf_range(IDLE_GAP.x, IDLE_GAP.y)
+	if act != str(k.act): k.act = act; k.from = k.get("last", null); k.act_w = 0.0
+	k.act_w = minf(1.0, float(k.act_w) + dt / ACT_BLEND)
+	if e.is_far: _blk_far(e, _blk_far_key(e)); return
+	k.pose_t = float(k.get("pose_t", 0.0)) + dt
+	var still := float(k.act_w) >= 1.0 and e.flinch <= 0.0 and float(k.kick) <= 0.0
+	if e.dist > NEAR and float(k.pose_t) < 0.05 and still and k.has("last"): return   # (a little way off: twenty times a second is enough)
+	k.pose_t = 0.0
+	var pitch := 0.0
+	if at != null:
+		var d: Vector3 = (at as Vector3) - (e.pos + Vector3(0, BrickArt.SHO.y * e.scale, 0)); pitch = clampf(atan2(d.y, maxf(Vector2(d.x, d.z).length(), 0.1)), -0.6, 0.9)
+	var amp := clampf(sp / 3.0, 0.45, 1.0); var P: Dictionary
+	match act:
+		"climb": P = BrickArt.climb(e.walk)
+		"carry": P = BrickArt.carry(e.walk, amp if sp > 0.3 else 0.0)
+		"walk": P = BrickArt.walk(e.walk, amp)
+		"awalk": P = BrickArt.aim_walk(e.walk, amp, pitch)
+		"aim": P = BrickArt.aim(pitch)
+		"wave": P = BrickArt.wave(float(k.idle_t))
+		"look": P = BrickArt.look(float(k.idle_t))
+		"nod": P = BrickArt.nod(float(k.idle_t))
+		_: P = BrickArt.stand()
+	if float(k.act_w) < 1.0 and k.get("from") != null: P = ToyArt.blend(k.from, P, smoothstep(0.0, 1.0, float(k.act_w)))
+	k.last = P
+	if e.flinch > 0.0 or float(k.kick) > 0.0:   # (a start: its head back and its arms out a little; a shot at its head, its head knocked back)
+		P = P.duplicate(); var hd: Vector3 = P.head; hd.x -= e.flinch * 0.3 + float(k.kick) * 0.45; P.head = hd
+		P.arm_l = float(P.arm_l) + e.flinch * 0.25; P.arm_r = float(P.arm_r) + e.flinch * 0.25
+	BrickArt.pose(R, P)
+	e.muzzle = BrickArt.muzzle(R)
+
 # ---------------- wind-up robots: their driving ----------------
 func _rc(e: Enemies.Foe, dt: float, dist: float, to: Vector2) -> void:
 	_rc_drive(e, dt, dist, to)
@@ -715,16 +790,19 @@ func _bot_rig(e: Enemies.Foe, tint: String) -> void:
 ## soldier is drawn with at each of its three levels of detail, with what a fall reads of them (their corners, what they are
 ## made of: ToyArt.corners, RaceArt.arrays), so that none of it is made in the fight: the first soldier a little way off,
 ## the first helmet shot off, the first fall (each was a fiftieth of a second or more, the web's longer); and the action
-## figures' in their colours with their guns, and the meshes they are drawn with far off (FigureArt.warm)
+## figures' in their colours with their guns, and the meshes they are drawn with far off (FigureArt.warm); the brick figures'
+## likewise, with what they burst into (BrickArt.warm)
 const SOLDIER_PARTS := ["base", "hips", "torso", "torso_bare", "head", "head_bare", "uarm_l", "uarm_r", "farm_l", "farm_r", "fist_l", "fist_r", "flat_r",
 	"rifle", "rifle_sniper", "thigh_l", "thigh_r", "shin_l", "shin_r", "foot_l", "foot_r", "grenade"]
 func warm() -> void:
-	var tints := {}; var soldiers := false; var figs := {}; var guns := {}
+	var tints := {}; var soldiers := false; var figs := {}; var guns := {}; var blks := {}
 	for e in en.list + (tm.allies as Array if tm != null else []):   # (the team modes: ours in their blues too)
 		if e.k.has("bot"): tints[str(e.k.tint)] = true
 		if e.k.has("rig"): soldiers = true
 		if e.k.has("fig"): figs[str(e.k.fig.tint)] = true; guns[str(e.k.fig.role)] = true
+		if e.k.has("blk"): blks[str(e.k.blk.tint)] = true
 	if not tints.is_empty(): ToyBot.warm(tints.keys())
+	if not blks.is_empty(): BrickArt.warm(blks.keys(), [1, 2] if en.phone else [0, 1, 2])   # (a brick figure's pieces, its far meshes, its shards: BrickArt.warm; a phone's never its finest)
 	if not figs.is_empty(): FigureArt.warm(figs.keys(), guns.keys(), [1, 2] if en.phone else [0, 1, 2])   # (an action figure's pieces, its far meshes: FigureArt.warm; a phone's never its finest)
 	if soldiers:
 		for nm: String in SOLDIER_PARTS:
@@ -1020,8 +1098,8 @@ func on_hurt(e: Enemies.Foe) -> void:
 		e.k.shed = int(e.k.shed) + 1
 		var a := rnd(0, TAU); var p := Vector3(e.pos.x + cos(a) * rnd(0.8, 1.6), 0, e.pos.z + sin(a) * rnd(0.8, 1.6)); p.y = Phys.ground_at(p.x, e.pos.y + 0.6, p.z, 0.2)
 		var n := Node3D.new(); n.position = p; en.add_child(n)
-		var mi := MeshInstance3D.new(); mi.mesh = en._box_mesh("tb_part" + str(e.k.get("tint", "d62828")), [[0.36, 0.2, 0.2, 0, 0.1, 0, str(e.k.get("tint", "d62828"))], [0.1, 0.06, 0.1, -0.09, 0.23, 0, str(e.k.get("tint", "d62828"))], [0.1, 0.06, 0.1, 0.09, 0.23, 0, str(e.k.get("tint", "d62828"))]])
-		mi.material_override = en._mat; n.add_child(mi); n.rotation.y = a; bricks.push_back({"n": n, "pos": p, "t": 0.0}); Snd.play("toy_click", 1.0, p)
+		var mi := MeshInstance3D.new(); mi.mesh = BrickArt.part("brick", 1, str(e.k.blk.tint)) if e.k.has("blk") else BrickArt.part("brick", 1); mi.material_override = ToyBot.mat()   # (a two-stud brick in its body's colour: BrickArt's)
+		n.add_child(mi); n.rotation.y = a; bricks.push_back({"n": n, "pos": p, "t": 0.0}); Snd.play("toy_click", 1.0, p)
 
 ## things lying about: you tread on a shed brick and it is gone (nobody snaps it back on)
 func tick(dt: float) -> void:

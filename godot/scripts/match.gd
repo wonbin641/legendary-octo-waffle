@@ -340,7 +340,7 @@ func unit(u: Enemies.Foe, dt: float) -> void:
 			u.fire_t -= dt
 			if u.fire_t <= 0.0: u.fire_t = randf_range(0.5, 0.8); _shot_at(u, st, GUNS[k.gun])
 	if not held or float(k.get("slip_t", 0.0)) > 0.0: toys._walk(u, minf(sp, (mv.length())), dt, shoot, aim_at(tg) if shoot else null)
-	if k.carrying != null and not k.has("rig") and not k.has("fig"): u.arm_l.rotation = Vector3(-2.7, 0, 0.25); u.arm_r.rotation = Vector3(-2.7, 0, -0.25)   # held up over its head (a soldier's and an action figure's own poses have it: ToyArt.carry, FigureArt.carry)
+	if k.carrying != null and not k.has("rig") and not k.has("fig") and not k.has("blk"): u.arm_l.rotation = Vector3(-2.7, 0, 0.25); u.arm_r.rotation = Vector3(-2.7, 0, -0.25)   # held up over its head (a soldier's, an action figure's and a brick figure's own poses have it: ToyArt.carry, FigureArt.carry, BrickArt.carry)
 
 func _burst(u: Enemies.Foe, t, dt: float) -> void:
 	var G: Array = GUNS[u.k.gun]

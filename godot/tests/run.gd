@@ -2093,6 +2093,7 @@ func _ready() -> void:
 	_toy_far(gm, en, pl, g, pr, w, cam)
 	_toy_bot(gm, en, pl, pr, fxn)
 	_toy_fig(gm, en, pl, pr, fxn)
+	_toy_blk(gm, en, pl, pr, fxn)
 	_elf_wood(gm, en, pl, g, pr, w, cam, fxn, lt)
 	_swap_mode(gm, en, pl, g, pr, w, cam, fxn, lt)
 	_realm_fights(gm, en, pl, g, pr, w, cam, fxn, lt)
@@ -5154,9 +5155,10 @@ func _team_modes(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	for u: Enemies.Foe in en.list:
 		if u.type != "soldier": sweep_hues[str(u.k.tint)] = true
 	var sweep_green: bool = en.list.any(func(u): return u.type == "soldier" and (u.k.mat as StandardMaterial3D).albedo_color.is_equal_approx(World.lin("3f7a3a")))
-	check("a team match's two sides wear their side's colour, whatever kind of toy: every one of theirs reds (suit, cape, hat, car), ours blues; the sweep's toys keep the colours they came in (green and tan soldiers, a blue hero, an orange car)",
-		sides_ok and kinds_seen.size() >= 3 and sweep_green and sweep_hues.has("1d4ed8") and sweep_hues.has("f77f00") and ToyFoes.side_of({}).is_empty() and ToyFoes.side_of({"side": "them"}) == ToyFoes.THEIRS,
-		[side_bad.slice(0, 6), kinds_seen.keys(), sweep_hues.keys()])
+	var sweep_blk: Array = en.list.filter(func(u): return u.type == "brick"); var sweep_photo: bool = not sweep_blk.is_empty() and sweep_blk.all(func(u): return str(u.k.tint) == BrickArt.RED and str(u.k.acc) == BrickArt.BLUE and str(u.k.blk.tint) == BrickArt.TINT)
+	check("a team match's two sides wear their side's colour, whatever kind of toy: every one of theirs reds (suit, trim, car), ours blues; the sweep's toys keep the colours they came in (green and tan soldiers; every block figure the photograph's red body on blue legs, 1.64.0)",
+		sides_ok and kinds_seen.size() >= 3 and sweep_green and sweep_photo and sweep_hues.has(BrickArt.RED) and ToyFoes.side_of({}).is_empty() and ToyFoes.side_of({"side": "them"}) == ToyFoes.THEIRS,
+		[side_bad.slice(0, 6), kinds_seen.keys(), sweep_hues.keys(), sweep_photo])
 	Store.settings.toyMode = "rush"; gm.begin(9); tm = gm.tm; a0 = tm.allies[0]; ray_o = a0.pos + Vector3(0, 1.2, 5.0)   # (the rush again, as it was begun above)
 	var bad_r := _walk_edges(tm)
 	check("battery rush: every way the toys take round the room can be walked (floor, under the bed, desk, bridge, mattress, the stairs, the drops)", bad_r.is_empty(), bad_r)
@@ -5790,6 +5792,156 @@ func _toy_fig(gm: Game, en: Enemies, pl: Player, pr: Proj, fxn: Fx) -> void:
 	Store.settings = set0; Snd.keep_log = log0; en.fx = fx0; pl.invuln = 0.0
 	Store.settings.toyMode = "sweep"; gm.begin(9); check("the sweep again after the figures: the hundred toys, no team mode", gm.tm == null and en.list.size() == 100)
 	Store.settings = set0
+
+## stage 5's brick figure (1.64.0, the owner's photograph and two films): the classic block figure as BrickArt makes it, its
+## poses (the films' stiff walk, its arms against its legs; standing about, a wave, a look round, a nod), in the room, and
+## its sounds
+func _toy_blk(gm: Game, en: Enemies, pl: Player, pr: Proj, fxn: Fx) -> void:
+	var set0: Dictionary = (Store.settings as Dictionary).duplicate(true); var log0: bool = Snd.keep_log; var fx0 = en.fx; en.fx = fxn
+	# ---- the model, on a rig of its own ----
+	var b_root := Node3D.new(); var bR := BrickArt.blk_rig(b_root, null, BrickArt.TINT, 0)
+	var xf_of := func(n: Node3D) -> Transform3D:   # (a node's place in its root's frame)
+		var t := Transform3D.IDENTITY; var a: Node = n
+		while a != b_root: t = (a as Node3D).transform * t; a = a.get_parent()
+		return t
+	var box_of := func(names: Array) -> AABB:   # (what of it is drawn, in its root's frame; names: those pieces only)
+		var lo := Vector3(INF, INF, INF); var hi := -lo
+		for it: Array in bR.parts:
+			var mi: MeshInstance3D = it[0]
+			if not mi.visible or (not names.is_empty() and not names.has(str(it[1]))): continue
+			var t: Transform3D = xf_of.call(mi)
+			for v: Vector3 in mi.mesh.get_faces(): var q := t * v; lo = lo.min(q); hi = hi.max(q)
+		return AABB(lo, hi - lo)
+	var b_tris: Array = []
+	for l in 3:
+		BrickArt.set_lod(bR, l); var n := 0
+		for it: Array in bR.parts:
+			if (it[0] as MeshInstance3D).visible: n += (it[0] as MeshInstance3D).mesh.get_faces().size() / 3
+		b_tris.push_back(n)
+	BrickArt.set_lod(bR, 0)
+	var b_bb: AABB = box_of.call([]); var b_hb: AABB = box_of.call(["head"]); var b_lb: AABB = box_of.call(["leg"])
+	var cols := func(nm: String, tint: String) -> Dictionary:   # (the colours of a piece's corners)
+		var h := {}
+		for c: Color in (RaceArt.arrays(BrickArt.part(nm, 1, tint))[Mesh.ARRAY_COLOR] as PackedColorArray): h[Color(c.r, c.g, c.b).to_html(false)] = true
+		return h
+	var only := func(nm: String, want: Array, tint := BrickArt.TINT) -> bool:
+		var h: Dictionary = cols.call(nm, tint); return h.size() == want.size() and want.all(func(c): return h.has(c))
+	var b_painted: bool = only.call("head", [BrickArt.YELLOW, BrickArt.PRINT]) and only.call("hand", [BrickArt.YELLOW]) and only.call("torso", [BrickArt.RED]) and only.call("arm_l", [BrickArt.RED]) and only.call("arm_r", [BrickArt.RED]) \
+		and only.call("hips", [BrickArt.BLUE]) and only.call("leg", [BrickArt.BLUE]) and only.call("gun", [BrickArt.GUNC, BrickArt.GUNL])
+	var b_face := 0; var b_face_back := 0   # (its printed face's corners: all on its front)
+	var hv: PackedVector3Array = RaceArt.arrays(BrickArt.part("head", 0))[Mesh.ARRAY_VERTEX]; var hc: PackedColorArray = RaceArt.arrays(BrickArt.part("head", 0))[Mesh.ARRAY_COLOR]
+	for i in hv.size():
+		if Color(hc[i].r, hc[i].g, hc[i].b).to_html(false) == BrickArt.PRINT:
+			if hv[i].z > 0.1: b_face += 1
+			else: b_face_back += 1
+	var b_mirror := true   # (its right arm its left one turned over)
+	var al: PackedVector3Array = RaceArt.arrays(BrickArt.part("arm_l", 1))[Mesh.ARRAY_VERTEX]; var ar: PackedVector3Array = RaceArt.arrays(BrickArt.part("arm_r", 1))[Mesh.ARRAY_VERTEX]
+	b_mirror = al.size() == ar.size() and al.size() > 0
+	for i in range(0, al.size(), 5): b_mirror = b_mirror and ar[i].is_equal_approx(Vector3(-al[i].x, al[i].y, al[i].z))
+	var b_names: Array = bR.parts.map(func(it): return str(it[1]))
+	check("stage 5's brick figure as the owner's photograph shows it (1.64.0): 1.80 m to the top of the stud on its head, its feet on the floor; a round yellow head (0.425 m across) on its neck with a stud and a printed face on its front, a red body narrower at its shoulders, red arms bent forward with yellow hands like a C, a blue hip band and two blue legs stepping out into feet, its pistol in its right hand; twelve pieces (two of them its cracks, not seen till it is hurt): about 9,300 triangles near, 4,300 a little way off, 2,900 far",
+		absf(b_bb.end.y - BrickArt.TOP) < 0.002 and absf(b_bb.position.y) < 0.002 and absf(b_hb.size.x - 2.0 * BrickArt.HEAD_R) < 0.002 and absf(b_lb.position.y) < 0.002 and BrickArt.BODY_W1 < BrickArt.BODY_W0
+		and b_painted and b_face > 40 and b_face_back == 0 and b_mirror and b_names.size() == 12 and b_names.count("hand") == 2 and b_names.count("leg") == 2 and b_names.has("gun") and b_names.has("crack1") and b_names.has("crack2")
+		and int(b_tris[0]) > 9000 and int(b_tris[0]) < 9600 and int(b_tris[1]) > 4100 and int(b_tris[1]) < 4500 and int(b_tris[2]) > 2750 and int(b_tris[2]) < 3050, [b_bb, b_hb.size, b_painted, b_face, b_face_back, b_mirror, b_names.size(), b_tris])
+	check("in a side's colours its body and arms are painted the side's suit and its hips and legs its trim; its head and hands stay yellow",
+		only.call("torso", ["d62828"], "d62828_6d0f16") and only.call("arm_l", ["d62828"], "d62828_6d0f16") and only.call("leg", ["6d0f16"], "d62828_6d0f16") and only.call("hips", ["6d0f16"], "d62828_6d0f16") and only.call("head", [BrickArt.YELLOW, BrickArt.PRINT], "d62828_6d0f16"))
+	# its poses: the films' stiff walk, its feet on the floor at every step; aiming, its pistol at its mark
+	var feet_low := func() -> float:   # (the lowest corner of its feet over the floor)
+		var lo := INF
+		for sd: String in ["l", "r"]:
+			var mi := (bR["leg_" + sd] as Node3D).get_child(0) as MeshInstance3D; var t: Transform3D = xf_of.call(mi)
+			for v: Vector3 in mi.mesh.get_faces(): lo = minf(lo, (t * v).y)
+		return lo
+	BrickArt.pose(bR, BrickArt.stand()); var b_stand: float = feet_low.call()
+	var b_walk := 0.0; var b_swing := 0.0; var b_against := true
+	for i in 48:
+		var P := BrickArt.walk(TAU * i / 48.0); BrickArt.pose(bR, P); b_walk = maxf(b_walk, absf(feet_low.call())); b_swing = maxf(b_swing, absf(float(P.leg_l)))
+		b_against = b_against and is_equal_approx(float(P.leg_l), -float(P.leg_r)) and (absf(float(P.leg_l)) < 0.05 or (signf(float(P.arm_l)) == -signf(float(P.leg_l)) and signf(float(P.arm_r)) == -signf(float(P.leg_r))))
+	var b_aim := 0.0
+	for pp: float in [-0.4, 0.0, 0.5, 0.9]:
+		BrickArt.pose(bR, BrickArt.aim(pp)); var gb: Basis = (xf_of.call(bR.gun) as Transform3D).basis; var d := gb.z.normalized()
+		b_aim = maxf(b_aim, absf(atan2(d.y, Vector2(d.x, d.z).length()) - pp))
+	var hand_y := func() -> float: return (xf_of.call(bR.hand_l) as Transform3D).origin.y
+	var b_wave: Array = []
+	for t: float in [0.0, 1.1, BrickArt.WAVE_T]: BrickArt.pose(bR, BrickArt.wave(t)); b_wave.push_back(snappedf(hand_y.call(), 0.01))
+	var b_look: Array = [0.0, 0.25, 0.5, 0.75, 1.0].map(func(u): return snappedf((BrickArt.look(u * BrickArt.LOOK_T).head as Vector3).y, 0.01))
+	var b_nod: Array = [0.0, 0.25, 0.5, 0.75, 1.0].map(func(u): return snappedf((BrickArt.nod(u * BrickArt.NOD_T).head as Vector3).x, 0.01))
+	check("its poses, as the owner's films have it: it walks stiff-legged, its legs swinging from their hinges (half a radian each way), each arm with the other leg, a foot on the floor at every step (within a centimetre); standing about it waves (its left hand up by its head and rocked to and fro), looks round to one side and the other, and nods twice, then is as it was; aiming, its pistol at its mark",
+		b_stand == 0.0 and b_walk < 0.01 and absf(b_swing - BrickArt.STEP) < 0.01 and b_against and b_aim < 0.005 and b_wave[0] < 0.85 and b_wave[1] > BrickArt.NECK + 0.2 and b_wave[2] == b_wave[0]
+		and b_look == [0.0, 0.75, 0.0, -0.75, 0.0] and b_nod == [0.0, 0.34, 0.0, 0.34, 0.0], [b_stand, b_walk, b_swing, b_against, b_aim, b_wave, b_look, b_nod])
+	# far off: one mesh a pose, made once
+	var bf_shared: bool = is_same(BrickArt.far("aim"), BrickArt.far("aim")) and not is_same(BrickArt.far("aim"), BrickArt.far("aim", "d62828_6d0f16")) and not is_same(BrickArt.far("walk0"), BrickArt.far("walk2"))
+	check("far off it is one mesh a pose (standing, the four steps of its walk, aiming, climbing, carrying) in its colours, made once and shared: its pieces at their coarsest, its cracks left out",
+		BrickArt.POSES.size() == 8 and BrickArt.far("stand").get_surface_count() == 1 and BrickArt.far("stand").get_faces().size() / 3 == int(b_tris[2]) and bf_shared, [BrickArt.far("stand").get_faces().size() / 3, b_tris[2], bf_shared])
+	b_root.free()
+
+	# ---- in the room ----
+	Store.settings.toyMode = "sweep"; gm.begin(9); pl.chute = false; pl.reset(-12.0, 48.5, 0.0); pl.invuln = 1e9; var tf: ToyFoes = en.toys; Snd.keep_log = true
+	var blks: Array = en.list.filter(func(e): return e.type == "brick")
+	var b_made: bool = blks.all(func(e): return e.k.has("blk") and str(e.k.blk.tint) == BrickArt.TINT and e.far != null and (e.far as MeshInstance3D).mesh == BrickArt.far("stand") and str(e.k.tint) == BrickArt.RED and str(e.k.acc) == BrickArt.BLUE and is_equal_approx(e.eye_h, ToyFoes.BLK_EYE) and e.head == e.k.blk.head)
+	var bk: Enemies.Foe = blks[0]; var kR: Dictionary = bk.k.blk; var b_lods := []
+	for c: Array in [[6.0, false], [ToyFoes.NEAR + 4.0, false], [6.0, true]]:
+		bk.dist = float(c[0]); bk.is_far = false; tf.lod(bk, bool(c[1]), 28.0); b_lods.push_back(int(kR.lod))
+	check("in the room: 24 brick figures, each the photograph's (its chips red off its body, blue off its legs); near drawn in its finest pieces, a little way off and on a phone in its next",
+		blks.size() == 24 and b_made and b_lods == [0, 1, 1], [blks.size(), b_made, b_lods])
+	# walking: its legs swing against each other and its arms against its legs; far off, the step of its walk it is at
+	var put := func(e: Enemies.Foe, at: Vector3) -> void:
+		e.pos = at; e.g.position = at; e.yaw = 0.0; e.g.rotation = Vector3.ZERO; e.vel = Vector3.ZERO; e.is_far = false; e.dist = 4.0; e.g.visible = true
+	put.call(bk, Vector3(-12.0, 0.0, 44.0)); bk.alert = true; var walk0: float = bk.walk; var w_against := true
+	for i in 30:
+		tf._blk_pose(bk, 3.0, 1.0 / 30.0, false)
+		var sl: float = (kR.leg_l as Node3D).rotation.x; var sr: float = (kR.leg_r as Node3D).rotation.x; var al_x: float = (kR.arm_l as Node3D).rotation.x
+		if i >= 8: w_against = w_against and is_equal_approx(sl, -sr) and (absf(sl) < 0.05 or signf(al_x) == -signf(sl))
+	var walked: bool = str(bk.k.act) == "walk" and absf(bk.walk - walk0 - 3.0 * ToyFoes.BLK_STRIDE) < 0.01 and w_against
+	bk.is_far = true; tf._blk_pose(bk, 3.0, 1.0 / 30.0, false); var w_key: String = "walk%d" % posmod(int(floor(bk.walk / (TAU / 4.0))), 4)
+	var far_step: bool = (bk.far as MeshInstance3D).mesh == BrickArt.far(w_key) and str(bk.k.far_key) == w_key
+	tf._blk_pose(bk, 0.0, 1.0 / 30.0, true); var far_aim: bool = (bk.far as MeshInstance3D).mesh == BrickArt.far("aim")
+	bk.is_far = false
+	check("walking (5 radians of its stride a metre) its legs swing against each other and each arm against its leg; far off its one mesh is the step of its walk it is at, or its aim",
+		walked and far_step and far_aim, [bk.k.act, bk.walk - walk0, w_against, w_key, far_step, far_aim])
+	# standing about before it has seen you: now and then a wave, a look round or a nod; once it has, none
+	var bi: Enemies.Foe = blks[1]; var iR: Dictionary = bi.k.blk; put.call(bi, Vector3(-9.0, 0.0, 44.0)); bi.alert = false
+	var idles := {}; var i_hand := -INF; var i_turn := 0.0; var i_nod := 0.0
+	for i in 2400:
+		tf._blk_pose(bi, 0.0, 0.05, false); var act: String = str(bi.k.act)
+		if act in ["wave", "look", "nod"]: idles[act] = true
+		if act == "wave": i_hand = maxf(i_hand, (iR.hand_l as Node3D).global_position.y - bi.pos.y)
+		if act == "look": i_turn = maxf(i_turn, absf((iR.head as Node3D).rotation.y))
+		if act == "nod": i_nod = maxf(i_nod, (iR.head as Node3D).rotation.x)
+	bi.alert = true; bi.k.idle = "wave"; bi.k.idle_t = 0.5; tf._blk_pose(bi, 0.0, 0.05, false); var i_stops: bool = str(bi.k.idle) == "" and str(bi.k.act) == "stand"
+	check("standing about before it has seen you (two minutes of it) it now and then waves (its left hand up over its head), looks round or nods; once it has seen you, it stops",
+		idles.size() == 3 and i_hand > 1.5 and i_turn > 0.7 and i_nod > 0.3 and i_stops, [idles.keys(), i_hand, i_turn, i_nod, i_stops])
+	# hurt by a quarter: the brick it sheds is a two-stud brick of its body's colour
+	var nb0: int = tf.bricks.size(); en.damage(bi, 45.0, bi.pos + Vector3(0, 1.0, 0.3), Vector3(0, 0, -1), false)
+	var shed_mi: MeshInstance3D = ((tf.bricks[tf.bricks.size() - 1] as Dictionary).n as Node3D).get_child(0) if tf.bricks.size() > nb0 else null
+	check("hurt by a quarter it sheds a two-stud brick of its body's colour (BrickArt's), as it lies on the floor",
+		shed_mi != null and tf.bricks.size() == nb0 + 1 and shed_mi.mesh == BrickArt.part("brick", 1, BrickArt.TINT) and only.call("brick", [BrickArt.RED]), [tf.bricks.size() - nb0])
+	# a team match's: in its side's colours; on a phone, made in its next-finest pieces from the start
+	Store.settings.toyMode = "freeze"; gm.begin(9)
+	var t_them: Enemies.Foe = gm.tm.add_unit("them", "brick", Vector3(0, 0, 40)); var t_us: Enemies.Foe = gm.tm.add_unit("us", "brick", Vector3(2, 0, 40))
+	var side_ok := func(e: Enemies.Foe, side: Dictionary) -> bool:
+		var tint := str(e.k.blk.tint)
+		return (side.suit as Array).has(tint.get_slice("_", 0)) and (side.trim as Array).has(tint.get_slice("_", 1)) and str(e.k.tint) == tint.get_slice("_", 0) and str(e.k.acc) == tint.get_slice("_", 1) \
+			and (e.far as MeshInstance3D).mesh == BrickArt.far("stand", tint) and (e.k.blk.torso as MeshInstance3D).mesh == BrickArt.part("torso", int(e.k.blk.lod), tint)
+	var ph0: bool = en.phone; en.phone = true
+	var t_ph: Enemies.Foe = gm.tm.add_unit("them", "brick", Vector3(4, 0, 40)); var ph_R: Dictionary = t_ph.k.blk
+	en.phone = ph0
+	var ph_ok := int(ph_R.lod) == 1
+	for it: Array in ph_R.parts: ph_ok = ph_ok and (it[0] as MeshInstance3D).mesh == BrickArt.part(str(it[1]), 1, str(ph_R.tint))
+	check("a team match's brick figure wears its side's colours (theirs a red suit's body on its trim's legs, ours blue), far off too; on a phone it is made in its next-finest pieces from the start",
+		side_ok.call(t_them, ToyFoes.THEIRS) and side_ok.call(t_us, ToyFoes.OURS) and ph_ok, [t_them.k.blk.tint, t_us.k.blk.tint, ph_ok])
+	# its sounds, made for it: its body cracking as it is worn down, and its burst
+	var sb := {}
+	for nm: String in ["toy_shatter", "toy_bcrack"]:
+		var w := _wav("res://sounds/%s.wav" % nm); sb[nm] = {"takes": Snd.takes(nm).size(), "x": w[0], "sr": float(w[1])}
+	var sx: PackedFloat32Array = sb.toy_shatter.x; var ssr: float = sb.toy_shatter.sr; var cx: PackedFloat32Array = sb.toy_bcrack.x; var csr: float = sb.toy_bcrack.sr
+	var s_v := [snappedf(sx.size() / ssr, 0.01), snappedf(_loudest(sx, ssr, 0.005, 0.001).y, 0.001), snappedf(_rms_at(sx, ssr, 0.0, 0.05) / _rms_at(sx, ssr, 0.3, 0.55), 0.1), snappedf(_rms_at(sx, ssr, 0.3, 0.55) / _rms_at(sx, ssr, 2.25, 2.5), 0.1), roundi(_zc_hz(sx, ssr, 0.75, 2.0))]
+	var c_v := [snappedf(cx.size() / csr, 0.01), snappedf(_loudest(cx, csr, 0.005, 0.001).y, 0.001), roundi(_zc_hz(cx, csr, 0.0, 0.05))]
+	check("its sounds, made for it (1.64.0): its body cracking, a short snap of plastic (%d Hz); its burst a crack at once, the shards clattering down after it, then a sizzle of the burnt plastic (%d Hz) dying away over two seconds" % [int(c_v[2]), int(s_v[4])],
+		sb.toy_shatter.takes == 1 and sb.toy_bcrack.takes == 1 and float(c_v[0]) < 0.2 and float(c_v[1]) < 0.01 and int(c_v[2]) > 1500
+		and float(s_v[0]) > 2.3 and float(s_v[0]) < 2.7 and float(s_v[1]) < 0.02 and float(s_v[2]) > 5.0 and float(s_v[3]) > 5.0 and int(s_v[4]) > 4500, [s_v, c_v])
+	Store.settings = set0; Snd.keep_log = log0; en.fx = fx0; pl.invuln = 0.0
+	Store.settings.toyMode = "sweep"; gm.begin(9); Store.settings = set0
 
 ## what a falling toy reads of its pieces (the corners it is laid down by; what its one mesh is made of once it lies still):
 ## read once as a level starts (ToyFoes.warm, ToyBot.warm: ToyArt/ToyBot.corners, RaceArt.arrays), not at each fall, and
@@ -8284,10 +8436,15 @@ func _toy_far(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, ca
 			for it: Array in ff_R.parts:
 				if it[0] != ff_R.canopy: sum += (FigureArt.part(str(it[1]), 2, str(ff_R.tint)) as Mesh).surface_get_array_len(0)
 			made_ok = made_ok and e.far != null and (e.far as MeshInstance3D).mesh == FigureArt.far("stand", str(ff_R.role), str(ff_R.tint))
+		elif e.k.has("blk"):   # (a brick figure, 1.64.0: its parts at their coarsest as it stands, but for the cracks it has not yet: BrickArt.far)
+			var fk_R: Dictionary = e.k.blk
+			for it: Array in fk_R.parts:
+				if (it[0] as MeshInstance3D).visible: sum += (BrickArt.part(str(it[1]), 2, str(fk_R.tint)) as Mesh).surface_get_array_len(0)
+			made_ok = made_ok and e.far != null and (e.far as MeshInstance3D).mesh == BrickArt.far("stand", str(fk_R.tint))
 		else:
 			for n in parts_of.call(e): sum += int(verts.call(n))
 		made_ok = made_ok and e.far != null and int(verts.call(e.far)) == sum and not e.is_far
-	check("every toy is made with its far mesh: all its parts merged into one (as many corners as they have together; a plastic soldier's at their coarsest; a wind-up robot's at their coarsest in three: its lower body, its upper body as it stands, its clear cover; an action figure's at their coarsest as it stands, its parachute left in its pack, the one mesh every figure with its gun and colours shares), not yet drawn", made_ok and kinds.size() == 4, kinds.keys())
+	check("every toy is made with its far mesh: all its parts merged into one (as many corners as they have together; a plastic soldier's at their coarsest; a wind-up robot's at their coarsest in three: its lower body, its upper body as it stands, its clear cover; an action figure's at their coarsest as it stands, its parachute left in its pack, the one mesh every figure with its gun and colours shares; a brick figure's likewise, without its cracks), not yet drawn", made_ok and kinds.size() == 4, kinds.keys())
 	var so: Enemies.Foe = kinds.soldier; var bk: Enemies.Foe = kinds.brick; var car: Enemies.Foe = kinds.rc; en.phone = false; en.esh = 28.0
 	for e: Enemies.Foe in [so, bk, car]: e.g.visible = true
 	so.pos = Vector3(0, 0, 20); so.g.position = so.pos; look.call(so); var far40: Array = shown.call(so); var is40 := so.is_far
@@ -8302,8 +8459,8 @@ func _toy_far(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, ca
 	check("far off a toy's legs and arms are not posed (nobody sees them), though its steps are counted; near they swing", leg_far == leg0 and walk1 > walk0 and leg_near != leg0, [leg0, leg_far, leg_near])
 	# what is on it changes: the far mesh is made again without it
 	var v_far0: int = verts.call(so.far); B._shed_soldier(so, "helmet", Vector3(0, 0, -1)); var v_far1: int = verts.call(so.far)
-	var v_bk0: int = verts.call(bk.far); bk.hp = bk.max_hp * 0.5; B.dress(bk); var v_bk1: int = verts.call(bk.far); bk.hp = bk.max_hp; B.dress(bk); var v_bk2: int = verts.call(bk.far)
-	check("a helmet shot off, a hat lost and put back: the far mesh is made again as the toy now is", v_far1 < v_far0 and v_bk1 < v_bk0 and v_bk2 == v_bk0 and so.far != null and not so.far.visible, [v_far0, v_far1, v_bk0, v_bk1, v_bk2])
+	var bk_far0: Mesh = (bk.far as MeshInstance3D).mesh; bk.hp = bk.max_hp * 0.3; B.dress(bk); var bk_cracked := int(bk.k.crack) == 2; var bk_far1: Mesh = (bk.far as MeshInstance3D).mesh; bk.hp = bk.max_hp; B.dress(bk)
+	check("a helmet shot off: the soldier's far mesh is made again as he now is; a brick figure's cracks (1.64.0) are not drawn far off: its far mesh stays the one its pose shares", v_far1 < v_far0 and so.far != null and not so.far.visible and bk_cracked and bk_far1 == bk_far0 and int(bk.k.crack) == 0, [v_far0, v_far1, bk_cracked, bk_far1 == bk_far0])
 	# a soldier blinked out is not drawn at all, far or near; back, it is drawn as its distance says
 	so.pos = Vector3(0, 0, 20); so.g.position = so.pos; look.call(so); so.k.gone = true; tf.show(so); var gone_far: Array = shown.call(so)
 	so.k.gone = false; tf.show(so); var back_far: Array = shown.call(so)
@@ -8548,6 +8705,7 @@ func _toy_breaks(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 		return AABB(vb_lo, vb_hi - vb_lo)
 	var new_sounds := ["toy_clatter", "toy_pop", "toy_unwind", "toy_puff", "toy_crumble", "toy_rattle", "toy_squeak", "toy_fizz", "toy_zap", "toy_stud", "toy_crane", "toy_sweep"]
 	check("the breakages have their sounds (twelve new ones, one take each, made by tools/make_sounds.py)", new_sounds.all(func(n): return Snd.takes(n).size() == 1), new_sounds.filter(func(n): return Snd.takes(n).size() != 1))
+	check("...and a brick figure's (1.64.0): its body cracking and its burst, one take each", ["toy_bcrack", "toy_shatter"].all(func(n): return Snd.takes(n).size() == 1 and ResourceLoader.exists("res://sounds/%s.wav" % n)))
 
 	# ---- a plastic soldier: stress marks where it is struck, the helmet off to a shot at the head, the canteen to a hard one ----
 	var so: Enemies.Foe = pick.call("soldier", -12.0, 50.0); var R: Dictionary = so.k.rig; var lod: int = int(R.lod); var chest: Vector3 = so.pos + Vector3(0.05, 1.3, 0.3)
@@ -8573,16 +8731,26 @@ func _toy_breaks(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	check("a shot at its head knocks the helmet off (once), a hard one (a third of its health at a blow, or the one that takes it under half) the canteen: each flies off as the piece it was on him, and the soldier is drawn without it",
 		helmet_off and once and canteen_off, [helmet_off, once, canteen_off, so.hp])
 
-	# ---- a brick figure: studs at every hit, the hat at two thirds, the cape at one third, back on when mended ----
-	var bk: Enemies.Foe = pick.call("brick", -6.0, 50.0); var bup := bk.upper.get_child(0) as MeshInstance3D; var cb: String = bk.k.tint; var bchest: Vector3 = bk.pos + Vector3(0, 1.15, 0.3)
-	var s0: int = fxn._smoke.p.size(); B.tick(0.2); n0 = B.pieces.size(); Snd.played.clear()
-	en.damage(bk, 10.0, bchest, front, false); var studs: bool = fxn._smoke.p.size() >= s0 + 3 and heard.call("toy_stud") == 1 and bool(bk.k.hat) and bool(bk.k.cape) and bup.mesh == en._box_mesh("tb_uphc" + cb, [])
-	en.damage(bk, 50.0, bchest, front, false); var hat_off: bool = not bool(bk.k.hat) and bool(bk.k.cape) and bup.mesh == en._box_mesh("tb_upc" + cb, []) and B.pieces.size() == n0 + 1
-	en.damage(bk, 50.0, bchest, front, false); var cape_off: bool = not bool(bk.k.cape) and bup.mesh == en._box_mesh("tb_up" + cb, []) and B.pieces.size() == n0 + 2
-	bk.hp = bk.max_hp; B.dress(bk); var mended: bool = bool(bk.k.hat) and bool(bk.k.cape) and bup.mesh == en._box_mesh("tb_uphc" + cb, []) and B.pieces.size() == n0 + 2
-	en.damage(bk, 1.0, bk.pos + Vector3(0, 1.6, 0.1), front, true); var hat_shot: bool = not bool(bk.k.hat) and bool(bk.k.cape) and bk.hp > bk.max_hp * 0.9
-	check("a brick figure sheds studs of its own colour at every hit (a tick each), its hat at two thirds of its health (or to a shot at the head), its cape at one third; mended, it wears them again",
-		studs and hat_off and cape_off and mended and hat_shot, [studs, hat_off, cape_off, mended, hat_shot])
+	# ---- a brick figure (1.64.0, the owner's film): chips of the part a shot strikes and a tick at every hit; a shot at its head
+	# knocks it back on its neck; its body cracks across its chest at two thirds of its health and on round to its back at a
+	# third, a crack of its plastic each time; mended, whole again ----
+	var bk: Enemies.Foe = pick.call("brick", -6.0, 50.0); var bk_R: Dictionary = bk.k.blk; var bchest: Vector3 = bk.pos + Vector3(0, 1.0, 0.3)
+	var chips_of := func() -> Array: return fxn._smoke.p.map(func(q): return (q[6] as Color).to_html(false))   # (the colours of the specks let go since the pool was emptied)
+	var cracks_of := func() -> Array: return [int(bk.k.crack), (bk_R.crack1 as Node3D).visible, (bk_R.crack2 as Node3D).visible]
+	var s0: int = fxn._smoke.p.size(); B.tick(0.2); n0 = B.pieces.size(); Snd.played.clear(); fxn._smoke.reset()
+	en.damage(bk, 10.0, bchest, front, false); var c_body: Array = chips_of.call()
+	var studs: bool = c_body.count(BrickArt.RED) >= 3 and heard.call("toy_stud") == 1 and cracks_of.call() == [0, false, false] and heard.call("toy_bcrack") == 0
+	B.tick(0.2); fxn._smoke.reset(); en.damage(bk, 4.0, bk.pos + Vector3(0.18, 0.35, 0.2), front, false); var c_legs: Array = chips_of.call()
+	B.tick(0.2); fxn._smoke.reset(); en.damage(bk, 4.0, bk.pos + Vector3(0, 1.55, 0.2), front, true); var c_head: Array = chips_of.call()
+	var coloured: bool = c_legs.count(BrickArt.BLUE) >= 3 and c_head.count(BrickArt.YELLOW) >= 3 and heard.call("toy_stud") == 3
+	bk.is_far = false; bk.dist = 3.0; tf._blk_pose(bk, 0.0, 1.0 / 30.0, false); var bk_last: Dictionary = bk.k.last
+	var knocked: bool = float(bk.k.kick) > 0.85 and (bk_R.head as Node3D).rotation.x < (bk_last.head as Vector3).x - 0.35
+	B.tick(0.2); en.damage(bk, 42.0, bchest, front, false); var crack_1: Array = cracks_of.call(); var cr_1: int = heard.call("toy_bcrack")
+	B.tick(0.2); en.damage(bk, 50.0, bchest, front, false); var crack_2: Array = cracks_of.call(); var cr_2: int = heard.call("toy_bcrack")
+	var cracked: bool = crack_1 == [1, true, false] and cr_1 == 1 and crack_2 == [2, false, true] and cr_2 == 2 and B.pieces.size() == n0 and bk.alive
+	bk.hp = bk.max_hp; B.dress(bk); var mended: bool = cracks_of.call() == [0, false, false] and heard.call("toy_bcrack") == 2
+	check("a brick figure (1.64.0) sheds chips of the part a shot strikes (its body's red, its legs' blue, its head's yellow) with a tick at every hit; a shot at its head knocks it back on its neck; its body cracks across its chest at two thirds of its health and on round to its back at a third, a crack of its plastic each time and nothing off it; mended, it is whole again",
+		studs and coloured and knocked and cracked and mended, [c_body.slice(0, 4), c_legs.slice(0, 4), c_head.slice(0, 4), studs, coloured, knocked, crack_1, crack_2, cr_2, mended, bk.hp])
 
 	# ---- a wind-up robot (1.44.0): its clear cover jumps open on its hinge over the gears and the board, its face winces, and
 	# the cover gapes the wider the worse off it is ----
@@ -8599,19 +8767,22 @@ func _toy_breaks(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 		shut and opened and winced and smiles and jumped and settled and gapes and ToyBreak.rc_gape(0.9) == 0.0 and ToyBreak.rc_gape(0.2) > ToyBreak.rc_gape(0.5), [shut, opened, winced, smiles, jumped, settled, gapes, car.hp / car.max_hp, car_hinge.rotation.x])
 
 	# ---- the pump water gun: wet and shining, squeaking as it walks, dry again in seven seconds ----
+	var skin_p := func(mi: MeshInstance3D, nm: String):   # (a setting of the art skin a part wears: ToyBot.skin_mat)
+		var sm_v = (mi.material_override as ShaderMaterial).get_shader_parameter(nm) if mi.material_override is ShaderMaterial else null
+		return sm_v
 	var bw: Enemies.Foe = pick.call("brick", 6.0, 50.0); var leg_mi := bw.leg_l.get_child(0) as MeshInstance3D
-	en.cause = "rifle"; en.damage(bw, 3.0, bw.pos + Vector3(0, 1.1, 0.3), front, false); en.cause = ""; var dry0: bool = not bw.k.has("wet") and leg_mi.material_override == en._mat
+	en.cause = "rifle"; en.damage(bw, 3.0, bw.pos + Vector3(0, 1.1, 0.3), front, false); en.cause = ""; var dry0: bool = not bw.k.has("wet") and leg_mi.material_override == ToyBot.mat()
 	en.cause = "shotgun"; en.damage(bw, 3.0, bw.pos + Vector3(0, 1.1, 0.3), front, false); en.cause = ""
-	var wet_on: bool = float(bw.k.get("wet", 0.0)) == ToyBreak.WET_T and leg_mi.material_override != en._mat and (leg_mi.material_override as StandardMaterial3D).roughness < 0.1 and B.active.has(bw)
+	var wet_on: bool = float(bw.k.get("wet", 0.0)) == ToyBreak.WET_T and leg_mi.material_override != ToyBot.mat() and leg_mi.material_override == ToyBot._skins.get(str(bw.k.skin)) and skin_p.call(leg_mi, "skin_rough") is float and float(skin_p.call(leg_mi, "skin_rough")) < 0.1 and B.active.has(bw)
 	Snd.played.clear(); Snd.listener = bw.pos
 	for i in 24: bw.walk += 0.6; B.tick(0.05)
 	var squeaks: int = heard.call("toy_squeak")
 	for i in 130: B.tick(0.05)
-	var dried: bool = float(bw.k.wet) <= 0.0 and leg_mi.material_override == en._mat and not B.active.has(bw)
+	var dried: bool = float(bw.k.wet) <= 0.0 and leg_mi.material_override == ToyBot.mat() and not B.active.has(bw)
 	var sm: StandardMaterial3D = so.k.mat; var rough0 := sm.roughness; var col0 := sm.albedo_color; B.wet(so); var sol_wet: bool = sm.roughness < 0.1 and sm.albedo_color.g < col0.g
 	for i in 150: B.tick(0.05)
 	var sol_dry: bool = is_equal_approx(sm.roughness, rough0) and sm.albedo_color.is_equal_approx(col0)
-	check("the pump water gun (and no other toy) leaves what it hits wet: a darker, shining skin, drips, a squeak at every step; dry again after seven seconds (a soldier's own plastic, the others' shared skin)",
+	check("the pump water gun (and no other toy) leaves what it hits wet: a darker, shining skin, drips, a squeak at every step; dry again after seven seconds (a soldier's own plastic, the others' skins of their art: a brick figure's too, 1.64.0)",
 		dry0 and wet_on and squeaks >= 3 and dried and sol_wet and sol_dry, [dry0, wet_on, squeaks, dried, sol_wet, sol_dry])
 
 	# ---- a soda can: syrup on everyone in its puddle, strings from the lifted foot, bubbles ----
@@ -8619,23 +8790,26 @@ func _toy_breaks(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	var can_at: Vector3 = (bs.pos + ss.pos) * 0.5; var fl := ToyBreak.flavour(can_at); Snd.played.clear(); Snd.listener = can_at; var ssm: StandardMaterial3D = ss.k.mat; var scol0 := ssm.albedo_color
 	B.soda(can_at, 4.0, [bs, ss, far]); var bs_mi := bs.leg_l.get_child(0) as MeshInstance3D
 	var sticky: bool = float(bs.k.goo_t) == ToyBreak.GOO_T and str(bs.k.goo) == fl and float(ss.k.goo_t) == ToyBreak.GOO_T and not far.k.has("goo_t") and heard.call("toy_fizz") >= 1
-	var stained: bool = (bs_mi.material_override as StandardMaterial3D).albedo_color.is_equal_approx(ToyBreak.skin_col(Color.WHITE, false, fl, 0)) and not ssm.albedo_color.is_equal_approx(scol0)
-	bs.leg_l.rotation.x = 0.7; bs.leg_r.rotation.x = 0.0; s0 = fxn._smoke.p.size(); B.tick(0.05)
-	var strands: Array = bs.k.get("strands", []); var hip := bs.leg_l.position.y
-	var strung: bool = strands.size() == 2 and (strands[0] as Node3D).visible and absf((strands[0] as Node3D).scale.y - (hip - (hip - 0.02) * cos(0.7) - 0.1)) < 0.001 and absf((strands[1] as Node3D).scale.y - 0.02) < 0.001 and is_equal_approx((strands[0] as Node3D).position.y, 0.1)   # (on the rug's top)
+	var goo_lin: Color = (ToyBreak.GOO_COL[fl] as Color).srgb_to_linear()
+	var stained: bool = bs_mi.material_override == ToyBot._skins.get(str(bs.k.skin)) and skin_p.call(bs_mi, "skin_goo") == Vector4(goo_lin.r, goo_lin.g, goo_lin.b, 0.6) and not ssm.albedo_color.is_equal_approx(scol0)
+	var bs_P := BrickArt.stand(); bs_P.leg_l = -0.75; bs_P.leg_r = 0.35; BrickArt.pose(bs.k.blk, bs_P); s0 = fxn._smoke.p.size(); B.tick(0.05)   # (a stiff stride: its left foot forward, off the floor)
+	var strands: Array = bs.k.get("strands", [])
+	var sole_at: Vector3 = (bs.leg_l as Node3D).global_transform * Vector3(0.0, -BrickArt.LEG.y, (BrickArt.TOE - BrickArt.LEG_D) * 0.5)   # (the middle of that foot's sole)
+	var str_top: Vector3 = bs.g.global_transform * ((strands[0] as Node3D).position + Vector3(0.0, (strands[0] as Node3D).scale.y, 0.0)) if strands.size() == 2 else Vector3.INF
+	var strung: bool = strands.size() == 2 and (strands[0] as Node3D).visible and is_equal_approx((strands[0] as Node3D).position.y, 0.1) and str_top.distance_to(sole_at) < 0.002 and (strands[0] as Node3D).scale.y > 0.08 and absf((strands[1] as Node3D).scale.y - 0.02) < 0.001   # (from the rug's top up to the lifted foot; the one it stands on, none to speak of)
 	for i in 20: B.tick(0.05)
 	var bubbles: bool = fxn._smoke.p.size() > s0 + 4
 	for i in 130: B.tick(0.05)
-	var clean: bool = float(bs.k.goo_t) <= 0.0 and not bs.k.has("strands") and bs_mi.material_override == en._mat and ssm.albedo_color.is_equal_approx(scol0)
-	check("a soda can's syrup (cola brown or grape purple, by where it bursts) is on everyone in its puddle: a sticky skin of its colour, a blob on the floor under each foot and a string up to the foot that is lifted, bubbles and a fizz; gone after seven seconds",
-		sticky and stained and strung and bubbles and clean and ToyBreak.GOO_COL.has(fl), [fl, sticky, stained, strung, bubbles, clean])
+	var clean: bool = float(bs.k.goo_t) <= 0.0 and not bs.k.has("strands") and bs_mi.material_override == ToyBot.mat() and ssm.albedo_color.is_equal_approx(scol0)
+	check("a soda can's syrup (cola brown or grape purple, by where it bursts) is on everyone in its puddle: a sticky skin of its colour, a blob on the floor under each foot and a string up to the foot that is lifted (a brick figure's, 1.64.0: up to the middle of its sole), bubbles and a fizz; gone after seven seconds",
+		sticky and stained and strung and bubbles and clean and ToyBreak.GOO_COL.has(fl), [fl, sticky, stained, strung, bubbles, clean, str_top, sole_at, (strands[0] as Node3D).scale.y if strands.size() == 2 else -1.0])
 
 	# ---- the toy flamethrower's fire: scorched darker the longer it burns, smoke over it ----
 	var bf: Enemies.Foe = pick.call("brick", 18.0, 50.0); var bf_mi := bf.leg_l.get_child(0) as MeshInstance3D; en.ignite(bf); s0 = fxn._smoke.p.size(); var hp_f := bf.hp
 	for i in 20: en._burns(0.1); B.tick(0.1)
-	var scorch_1: bool = str(bf.k.skin) == "s01" and (bf_mi.material_override as StandardMaterial3D).albedo_color.r < 0.7
+	var scorch_1: bool = str(bf.k.skin) == "s01" and bf_mi.material_override == ToyBot._skins.get("s01") and is_equal_approx(float(skin_p.call(bf_mi, "skin_char")), 0.4)
 	for i in 12: en._burns(0.1); B.tick(0.1)
-	var scorch_2: bool = str(bf.k.skin) == "s02" and (bf_mi.material_override as StandardMaterial3D).albedo_color.r < 0.4 and (bf_mi.material_override as StandardMaterial3D).roughness > 0.9 and bf.burn_t <= 0.0
+	var scorch_2: bool = str(bf.k.skin) == "s02" and bf_mi.material_override == ToyBot._skins.get("s02") and is_equal_approx(float(skin_p.call(bf_mi, "skin_char")), 0.66) and float(skin_p.call(bf_mi, "skin_rough")) > 0.9 and bf.burn_t <= 0.0
 	var smoked: bool = fxn._smoke.p.size() > s0 + 20 and B.active.has(bf)
 	for i in 40: B.tick(0.1)
 	var stays: bool = str(bf.k.skin) == "s02" and not B.active.has(bf) and bf.hp == hp_f - 72.0
@@ -8734,20 +8908,50 @@ func _toy_breaks(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	check("a broken wind-up robot's battery bursts as before; then its key runs wild, it whirls three times round on its treads where it stands (its face startled), puffs black smoke as its face goes out, tips over onto its side as far as what stands out of it lets it and lies there as two meshes (its paint and its clear cover, its art kept), and the front wheel of the side that came up rolls away and falls flat",
 		wild and whirled and over and lies and wheel_off and pl.hp == hp_pl, [wild, turned / TAU, whirled, over, lies, cw_lie, cw_tilt, cw_uv2, cw_low, wheel_off, cw_w_at.y - ToyBreak.floor_at(cw_w_at.x, cw_w_at.y, cw_w_at.z)])
 
-	# ---- a brick figure comes apart into its bricks; they lie about and rattle underfoot ----
-	var bx: Enemies.Foe = pick.call("brick", -24.0, 58.0); n0 = B.pieces.size(); Snd.played.clear(); Snd.listener = bx.pos
+	# ---- a brick figure bursts as the owner's film has it (1.64.0): shot through its chest its body shatters, its head pops up
+	# highest of all and comes down rolling, its gun, hands, arms and legs fly off to their sides, what is left of its body
+	# stands on its hips where it stood and smokes a while; they lie about and rattle underfoot ----
+	var bx: Enemies.Foe = pick.call("brick", -24.0, 58.0); n0 = B.pieces.size(); Snd.played.clear(); Snd.listener = bx.pos; var bx_R: Dictionary = bx.k.blk; var bx_at := bx.pos
+	var bx_fwd := Vector3(sin(bx.yaw), 0.0, cos(bx.yaw)); var bx_side := Vector3(bx_fwd.z, 0.0, -bx_fwd.x)   # (its left)
+	var smokes0: int = B.smokes.size()
 	en.damage(bx, 1e6, bx.pos + Vector3(0, 1.1, 0), Vector3(0, 0, 1), false)
-	var bricks: Array = B.pieces.slice(n0)
-	var shattered: bool = bricks.size() == 14 and heard.call("toy_crumble") == 1 and not bx.g.visible and bricks.all(func(p): return p.kind == "brick" and p.state == ToyBreak.FLY)
-	run.call(7.0); var lie: bool = bricks.all(func(p): return p.state == ToyBreak.REST and p.filed and p.n.position.y - ToyBreak.floor_at(p.n.position.x, p.n.position.y, p.n.position.z) < 0.2) and not en.dying.has(bx)
+	var bricks: Array = B.pieces.slice(n0); var bx_chips: Array = bricks.filter(func(p): return p.small)
+	var bpiece_of := func(n) -> ToyBreak.Piece:   # (the piece a part of it went off in)
+		for p: ToyBreak.Piece in bricks:
+			if n is Node and is_instance_valid(n) and p.n.is_ancestor_of(n): return p
+		return null
+	var bp := {}
+	for nm: String in ["head", "gun", "hand_l", "hand_r", "arm_l", "arm_r", "leg_l", "leg_r"]: bp[nm] = bpiece_of.call(bx_R[nm])
+	var bp_set := {}
+	for p in bp.values(): bp_set[p] = true
+	var bx_head: ToyBreak.Piece = bp.head; var stumps: Array = bricks.filter(func(p): return p.heavy); var stump: ToyBreak.Piece = stumps[0] if stumps.size() == 1 else null
+	var shards: Array = bricks.filter(func(p): return not p.small and not p.heavy and not bp_set.has(p)); var shards_ok := shards.size() == BrickArt.SHARDS
+	for i in shards.size():   # (each shard of its body as BrickArt cut it, in the order it cut them)
+		var sh_m: Array = meshes.call(shards[i]); shards_ok = shards_ok and sh_m.size() == 1 and (sh_m[0] as MeshInstance3D).mesh == BrickArt.part("shard%d" % i, 1, BrickArt.TINT)
+	var st_m: Array = meshes.call(stump) if stump != null else []
+	var shattered: bool = bricks.size() == BrickArt.SHARDS + 9 + ToyBreak.BRICK_CHIPS and bx_chips.size() == ToyBreak.BRICK_CHIPS and shards_ok and not bp_set.has(null) and bp_set.size() == 8 and stump != null \
+		and st_m.size() == 1 and (st_m[0] as MeshInstance3D).mesh == BrickArt.part("stump", 1, BrickArt.TINT) and bricks.filter(func(p): return p.roll > 0.0) == [bx_head] and heard.call("toy_shatter") == 1 \
+		and not bx.g.visible and str(bx.k.dead) == "apart" and bricks.all(func(p): return p.state == ToyBreak.FLY and (p.small or p.kind == "brick")) and B.smokes.size() == smokes0 + 2
+	run.call(0.35); var top_b := -INF
+	for p: ToyBreak.Piece in bricks:
+		if p != bx_head: top_b = maxf(top_b, p.n.position.y)
+	var bx_highest: bool = bx_head != null and bx_head.n.position.y > top_b + 0.2 and bx_head.n.position.y > bx_at.y + 2.5   # (at 0.35 s: its head over everything)
+	fxn._smoke.reset(); run.call(1.65); var wisps: int = chips_of.call().count("3d3d40")   # (from 0.35 s to 2 s: grey wisps off what is left of it, and off its head)
+	run.call(2.5); fxn._smoke.reset(); run.call(1.0); var wisps_after: int = chips_of.call().count("3d3d40"); var bx_smoked: bool = wisps >= 8 and wisps_after == 0 and B.smokes.size() == smokes0
+	run.call(2.5); var lie: bool = bricks.all(func(p): return p.state == ToyBreak.REST and p.filed and absf((vbox_of.call(p) as AABB).position.y - ToyBreak.floor_at(p.n.position.x, p.n.position.y, p.n.position.z)) < 0.06) and not en.dying.has(bx)
+	var bx_sides: Array = []   # (each hand, arm and leg on its own side of where it stood: the left ones to its left)
+	for nm: String in ["hand_l", "hand_r", "arm_l", "arm_r", "leg_l", "leg_r"]:
+		var pb: ToyBreak.Piece = bp[nm]; bx_sides.push_back(snappedf((pb.n.position - bx_at).dot(bx_side) * (1.0 if nm.ends_with("_l") else -1.0), 0.01) if pb != null else -1.0)
+	var st_off: Vector3 = stump.n.position - bx_at if stump != null else Vector3.INF; var hd_off: Vector3 = bx_head.n.position - bx_at if bx_head != null else Vector3.INF
+	var bx_laid: bool = bx_sides.all(func(x): return x > 0.3) and Vector2(st_off.x, st_off.z).length() < 1.0 and stump.n.basis.y.normalized().dot(Vector3.UP) > 0.95 and Vector2(hd_off.x, hd_off.z).length() < 3.5   # (what is left of its body upright where it stood; its head by it)
 	var q10: ToyBreak.Piece = bricks[1]; var q_at := q10.n.position
 	pl.pos = Vector3(q_at.x - 0.1, 0.0, q_at.z); pl.grounded = true; pl.out = false; pl.vel = Vector3.ZERO; Snd.played.clear(); B.tick(1.0 / 30.0); var still_quiet: bool = q10.state == ToyBreak.REST and heard.call("toy_rattle") == 0
 	pl.vel = Vector3(3.0, 0.0, 0.0); B.tick(1.0 / 30.0); var kicked: bool = q10.state == ToyBreak.FLY and q10.v.x > 0.5 and heard.call("toy_rattle") == 1 and not q10.filed
 	pl.pos = Vector3(52.0, 0.0, 62.0); pl.vel = Vector3.ZERO; run.call(3.0)
 	var q11: ToyBreak.Piece = bricks[2]; var walker: Enemies.Foe = pick.call("soldier", q11.n.position.x - 1.5, q11.n.position.z); walker.pos = Vector3(q11.n.position.x - 1.2, 0.0, q11.n.position.z)
 	B._tread_t = 0.0; B.tick(0.02); walker.pos = Vector3(q11.n.position.x - 0.1, 0.0, q11.n.position.z); B._tread_t = 0.0; B.tick(0.02); var toy_kicks: bool = q11.state == ToyBreak.FLY
-	check("a brick figure that falls is all its bricks at once (head, two of the body, arms, hands, the legs in two each, its gun, the hat and cape it still wore: fourteen), scattering with a clatter; they lie where they stop, and rattle and skip away when you or a toy walk over them (not while you stand)",
-		shattered and lie and still_quiet and kicked and toy_kicks, [bricks.size(), shattered, lie, still_quiet, kicked, toy_kicks])
+	check("a brick figure that falls bursts as the owner's film has it (1.64.0), with a crack and a clatter: shot through its chest its body shatters into ten shards (black round where the shot went in) and five black bits fly; its head pops up highest of all and comes down by the heap, rolling; its pistol, its hands, its arms and its legs fly off, each to its own side; what is left of its body (charred black inside) stands upright on its hips where it stood and smokes a while, its head a little; they lie where they stop, and rattle and skip away when you or a toy walk over them (not while you stand)",
+		shattered and bx_highest and bx_smoked and lie and bx_laid and still_quiet and kicked and toy_kicks, [bricks.size(), shards.size(), bp_set.size(), shattered, bx_highest, wisps, wisps_after, bx_smoked, lie, bx_sides, st_off, hd_off, bx_laid, still_quiet, kicked, toy_kicks])
 
 	# ---- no more lying about than the limit; gone after their time ----
 	B.clear(); en.phone = true; var spare := [[0.2, 0.37, 0.24, 0, 0, 0, "24272c"]]
@@ -8762,7 +8966,8 @@ func _toy_breaks(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	B.clear(); B.tick(0.02); var fallen := 0; var bursts0: int = B.stats.bursts; var before_many: int = en.list.size()
 	for e in en.list.duplicate():
 		if e.type == "brick" and e.alive: e.g.visible = true; en.damage(e, 1e6, e.pos + Vector3(0, 1.1, 0), Vector3(0, 0, 1), false); fallen += 1
-	var burst: bool = fallen >= 10 and B.pieces.size() >= ToyBreak.BURST and B.pieces.size() < ToyBreak.BURST + 14 and int(B.stats.bursts) - bursts0 == fallen - 3 and en.list.size() == before_many - fallen
+	var per_bx: int = BrickArt.SHARDS + 9 + ToyBreak.BRICK_CHIPS; var whole_bx: int = ceili(float(ToyBreak.BURST) / per_bx)   # (a brick figure bursts into 24 pieces on a computer, 1.64.0: two break apart before the rest go in bursts)
+	var burst: bool = fallen >= 10 and B.pieces.size() == whole_bx * per_bx and B.pieces.size() >= ToyBreak.BURST and int(B.stats.bursts) - bursts0 == fallen - whole_bx and en.list.size() == before_many - fallen
 	run.call(0.2); var none_left: bool = en.dying.is_empty()
 	check("no more than 84 pieces lie about at once (44 on a phone): the oldest makes room for a new one; a piece nobody clears away shrinks and is gone after 36 seconds; and when many fall in the same moment only the first few break apart (forty pieces' worth), the rest go in a burst of specks",
 		capped_phone and capped and freed and going and gone and burst and none_left, [capped_phone, live.call(), freed, going, gone, fallen, B.pieces.size(), burst, none_left])

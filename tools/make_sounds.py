@@ -54,6 +54,12 @@ CRUMBLE = [(2300, 0.8, 0.0), (1700, 0.7, 0.018), (2700, 0.6, 0.04), (1500, 0.75,
 # first, the bits after)
 FIG_FALL = [(1900, 0.55, 0.42), (1400, 0.6, 0.5), (2500, 0.4, 0.55), (1200, 0.65, 0.62), (2100, 0.45, 0.68), (1700, 0.5, 0.75), (2800, 0.3, 0.8),
             (1500, 0.45, 0.88), (2300, 0.3, 0.95), (3100, 0.22, 1.02), (1800, 0.25, 1.1), (2600, 0.18, 1.2)]
+# a brick figure's body shattering (1.64.0): each shard's tick (pitch, loudness, moment: the small ones first and highest),
+# and its pieces coming down after (the head last, rolling)
+BRICK_SHATTER = [(4200, 0.75, 0.004), (3500, 0.7, 0.012), (4800, 0.55, 0.02), (3000, 0.65, 0.03), (3900, 0.5, 0.041), (2600, 0.6, 0.055), (3300, 0.45, 0.07),
+                 (2300, 0.5, 0.088), (2900, 0.38, 0.11), (2000, 0.42, 0.135), (2500, 0.3, 0.165), (1800, 0.3, 0.2)]
+BRICK_LAND = [(2200, 0.5, 0.3), (1700, 0.55, 0.38), (2600, 0.4, 0.45), (1500, 0.6, 0.52), (2000, 0.45, 0.6), (2900, 0.3, 0.68), (1800, 0.42, 0.77),
+              (2400, 0.3, 0.86), (1600, 0.35, 0.97), (2100, 0.25, 1.1), (1400, 0.3, 1.27), (1900, 0.18, 1.45)]
 # ---- the race battle's tools (rm_*) ----
 def held(kind, f0, f1, dur, gain, delay=0.0, rise=0.05, fall=0.05):
     """tone() without its fading: it swells in over rise, holds, and is let go over fall"""
@@ -938,6 +944,22 @@ SOUNDS = {
     # ...home: its catch and the spring taking it (a short ring)
     'toy_dhome': lambda: [NO(5512, 0.006, 'highpass', 4500, 3000, 0.8, 0.5), T('square', 1100, 900, 0.012, 0.12), NO(5513, 0.02, 'bandpass', 1600, 900, 1.2, 0.35),
                           T('sine', 700, 650, 0.14, 0.12, 0.004), T('sine', 1400, 1300, 0.07, 0.04, 0.004)],
+    # stage 5's brick figure (1.64.0, BrickArt; the owner's film): its body cracking as it is worn down, a sharp snap of hard
+    # plastic and a little creak after it
+    'toy_bcrack': lambda: [NO(5520, 0.006, 'highpass', 5600, 3200, 0.8, 0.9), NO(5521, 0.03, 'bandpass', 2300, 1500, 1.5, 0.6), T('square', 1350, 950, 0.016, 0.12),
+                           swept(5522, 0.09, 'bandpass', 3.0, lambda t: 1100 + 500 * t / 0.09, lambda t: 0.22 * math.sin(math.pi * t / 0.09) ** 2, 0.02)],
+    # ...shot through its chest and bursting (the film's, as its sound goes): a sharp crack and a hard pop with a thump under
+    # it, its body's plastic shattering (brittle ticks, high first, lower as the bigger pieces part), the pieces clattering
+    # down a moment after, and the burnt plastic crackling and hissing a while as it smokes
+    'toy_shatter': lambda: [NO(5530, 0.008, 'highpass', 6500, 3600, 0.7, 1.25), NO(5531, 0.06, 'bandpass', 2800, 1500, 0.9, 1.0), NO(5532, 0.42, 'lowpass', 2200, 260, 0.7, 1.0),
+                            T('sine', 175, 55, 0.3, 0.75), T('square', 820, 430, 0.025, 0.14, 0.003), NO(5533, 0.3, 'bandpass', 2700, 1500, 1.0, 0.45, 0.02)]
+                           + [NO(5540 + i, 0.028, 'bandpass', f, f * 0.75, 2.0, g * 1.9, dl) for i, (f, g, dl) in enumerate(BRICK_SHATTER)]
+                           + [T('square', f * 0.45, f * 0.36, 0.014, g * 0.2, dl) for f, g, dl in BRICK_SHATTER[:8]]
+                           + [NO(5560 + i, 0.03, 'bandpass', f, f * 0.7, 1.8, g * 2.2, dl) for i, (f, g, dl) in enumerate(BRICK_LAND)]
+                           + [T('square', f * 0.42, f * 0.33, 0.016, g * 0.22, dl) for f, g, dl in BRICK_LAND]
+                           + crackle(5570, 1.9, 34.0, 0.22, 0.5, 3000.0)
+                           + [swept(5571, 2.0, 'highpass', 0.7, lambda t: 3000 + 400 * math.sin(t * 5.0), lambda t: 0.04 * min(1.0, t / 0.4) * min(1.0, (2.0 - t) / 0.8), 0.5),
+                              swept(5572, 2.0, 'bandpass', 1.0, lambda t: 2400 + 300 * math.sin(t * 3.0), lambda t: 0.05 * min(1.0, t / 0.4) * min(1.0, (2.0 - t) / 0.8), 0.5)],
 }
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]
