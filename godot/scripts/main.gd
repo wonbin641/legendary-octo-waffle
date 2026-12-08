@@ -287,6 +287,7 @@ func _pose_gun(dt: float) -> void:
 		elif toy and guns.cur == "sniper": var tx := XbowArt.tip(1.0 - guns.reload_t / W.reload); rot.x += tx.x; rot.z += tx.y; pos.y += tx.z; pos.x += tx.w   # (the crossbow rolled over to show its cork strip as it is changed, turned to your hand as its string is drawn and its tack laid)
 		elif toy and guns.cur == "lmg": var hd := GatlingArt.hold(1.0 - guns.reload_t / W.reload); pos += hd[0] as Vector3; rot += hd[1] as Vector3   # (the gatling brought up before you, its muzzle up, as the bands go on)
 		elif toy and guns.cur == "shotgun": var hw := WaterArt.hold(1.0 - guns.reload_t / W.reload); pos += hw[0] as Vector3; rot += hw[1] as Vector3   # (the water gun turned in to your left hand, its tank's neck where you see it, as its cap comes off and the bottle is poured in)
+		elif toy and guns.cur == "pistol": var hp := DartGunArt.hold(1.0 - guns.reload_t / W.reload); pos += hp[0] as Vector3; rot += hp[1] as Vector3   # (the dart pistol turned on your wrist, its back toward your left hand, as the next dart is slid in, 1.63.0)
 		elif lzg: var tl := LaserArt.tip(1.0 - guns.reload_t / W.reload); rot.x += tl.x; rot.z += tl.y; pos.y += tl.z; pos.x += tl.w   # (the laser rifle rolled over, its muzzle up, as its magazine is changed; a jolt as it goes home and as the bolt catch snaps)
 		elif toy: rot.x += c * 0.22; rot.z += c * 0.3; pos.y += c * 0.02; pos.x -= c * 0.05   # tipped up and turned a little, so you see the hands' work
 		else: var tp := GunModels.reload_tip(guns.cur, 1.0 - guns.reload_t / W.reload); rot.x -= tp.x; rot.z += tp.y; pos.y -= tp.z; rot.y += tp.w
@@ -338,6 +339,9 @@ func _pose_gun(dt: float) -> void:
 	if torch: TorchArt.smoke(toy_models.flame, guns.since_shot if guns.shot_by == "flame" else 9.0, dt, gun_smoke, view.transform)
 	var cap: bool = toy and guns.cur == "smg" and shown and not guns.melee_on   # stage 5's cap gun: the smoke out of its muzzle and its gap, the burnt ring's trail
 	if cap: CapArt.smoke(toy_models.smg, guns.since_shot if guns.shot_by == "smg" else 9.0, dt, gun_smoke, view.transform)
+	var dgun: bool = toy and guns.cur == "pistol" and shown and not guns.melee_on   # stage 5's dart pistol (1.63.0): the puff out of its muzzle; the flight of the dart in it, for the one it shoots
+	if dgun: DartGunArt.smoke(toy_models.pistol, guns.since_shot if guns.shot_by == "pistol" else 9.0, dt, gun_smoke, view.transform)
+	if toy and guns.cur == "pistol" and toy_pose.has("col"): guns.dart_col = int(toy_pose.col)
 	gun_smoke.step(dt)
 	flash.visible = guns.flash_t > 0.0 and guns.ads < 0.5 and not art and not GM.has("flash_art"); flash.position = Vector3(0, 0, -d[0] - 0.05) if art else Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z)
 	flash_light.light_energy = ((3.0 * (GM.flash_art as MuzzleFlash).light() if GM.has("flash_art") else 3.0) if not art else 0.0) if guns.flash_t > 0.0 else flash_light.light_energy * exp(-dt * 30)
@@ -349,6 +353,7 @@ func _pose_gun(dt: float) -> void:
 	if bottle: guns.muzzle_at = BottleArt.shot_from(cam.global_position, (toy_models.rocket as Node3D).global_transform)   # (the bottle launcher's rocket out of its muzzle)
 	if torch: guns.muzzle_at = TorchArt.shot_from(cam.global_position, (toy_models.flame as Node3D).global_transform)   # (the flamethrower's fire out of its burner)
 	if cap: guns.muzzle_at = CapArt.shot_from(cam.global_position, (toy_models.smg as Node3D).global_transform)   # (the cap gun's shot out of its muzzle)
+	if dgun: guns.muzzle_at = DartGunArt.shot_from(cam.global_position, (toy_models.pistol as Node3D).global_transform)   # (the dart pistol's dart out of its muzzle)
 	if toy and guns.cur == "rifle" and shown and not guns.melee_on: guns.muzzle_at = NerfArt.shot_from(cam.global_position, (toy_models.rifle as Node3D).global_transform)   # (the blaster's dart out of its muzzle)
 	if toy and guns.cur == "sniper" and shown and not guns.melee_on: guns.muzzle_at = XbowArt.shot_from(cam.global_position, (toy_models.sniper as Node3D).global_transform)   # (the crossbow's tack out through its ring sight)
 	if toy and guns.cur == "lmg" and shown and not guns.melee_on: guns.muzzle_at = GatlingArt.shot_from(cam.global_position, (toy_models.lmg as Node3D).global_transform)   # (the gatling's band off its top barrel's tip)

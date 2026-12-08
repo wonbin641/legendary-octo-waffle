@@ -84,7 +84,7 @@ static func kill_parts(text: String) -> Array:
 	return []
 
 ## the crosshair each toy has: the water gun a ring of drops, the laser a green dot, the bottle rocket a target...
-const CROSS := {"pistol": "sucker", "shotgun": "drops", "rifle": "bars", "smg": "tee", "sniper": "aperture", "gl": "sling", "lmg": "ring", "rocket": "target", "flame": "spray", "laser": "laser"}
+const CROSS := {"pistol": "bull", "shotgun": "drops", "rifle": "bars", "smg": "tee", "sniper": "aperture", "gl": "sling", "lmg": "ring", "rocket": "target", "flame": "spray", "laser": "laser"}
 
 ## the seconds the clock has left to show (a team mode's), or -1 for the sweep and a mode with no time limit, which have
 ## none (their clock shows the time gone); and whether it is overtime
@@ -576,8 +576,8 @@ func cross(ci, c: Vector2, gap: float, ink: Color, id: String) -> void:
 	var dirs := [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]; var dark := Color(0, 0, 0, 0.3 * ink.a)
 	K.at(ci, Transform2D.IDENTITY)
 	match str(CROSS.get(id, "bars")):
-		"sucker":   # the dart pistol: a sucker's ring and four short marks
-			K.ring(ci, c, 5.5, dark, true); K.ring(ci, c, 4.5, ink, true)
+		"bull":     # the dart pistol: a dartboard's bull (its ring, the red dot in it) and four short marks (1.63.0; a sucker's ring until then)
+			K.ring(ci, c, 6.5, dark, true); K.ring(ci, c, 5.5, ink, true); K.disc(ci, c, 2.0, Color(1, 0.25, 0.2, ink.a))
 			for d: Vector2 in dirs: K.line(ci, c + d * (gap + 3.0), c + d * (gap + 9.0), ink, 2.0, true)
 		"drops":    # the water gun: a ring of eight drops as wide as the spray
 			var r := maxf(gap, 16.0)

@@ -2320,11 +2320,11 @@ func _ready() -> void:
 	Store.save.toy_order = ["pistol", "shotgun", "rifle", "smg", "sniper", "gl", "flame", "lmg", "rocket"]; bu.sel = 9; bu.br_gear.text = ""; bu.br_go.disabled = true; bu._brief_gear()
 	check("stage 5's briefing with the flamethrower moved onto keys 1-7: its toy guns as ever, and 출동 open", bu.br_gear.text.begins_with("장난감 무기 9종") and not bu.br_go.disabled, bu.br_gear.text)
 	Store.save.toy_order = bu_keep; bu.free()
-	for id in ["rifle", "shotgun", "sniper", "smg", "rocket"]:
+	for id in ["rifle", "shotgun", "sniper", "smg", "rocket", "pistol"]:
 		g.reset(Toys.ORDER.duplicate()); g.cur = id; g.cooldown = 0.0; Snd.played.clear(); pl.pitch = -0.25; pl.update(0.0, cam, 0.0)
 		g.trigger = true; g.trigger_edge = true; simt.call(0.1); g.trigger = false; simt.call(2.5); pr.update(3.0)
 		var shot_ok: bool = Snd.played.has("toy_shot_" + id) and not Snd.played.has("shot_" + str(Weapons.LIST[id].sound))
-		var land_ok: bool = Snd.played.has("toy_peony") if id == "rocket" else (Snd.played.has("toy_xtick") if id == "sniper" else Snd.played.has("toy_hit_" + id))   # (the crossbow's tack into the floor: its needle's tick)
+		var land_ok: bool = Snd.played.has("toy_peony") if id == "rocket" else (Snd.played.has("toy_xtick") if id == "sniper" else (Snd.played.has("toy_dstick") if id == "pistol" else Snd.played.has("toy_hit_" + id)))   # (the crossbow's tack into the floor: its needle's tick; the dart pistol's dart: its point's thock, 1.63.0)
 		g.reload_t = 0.0; g.wstate[id].mag = 0; Snd.played.clear(); g.start_reload(); var W9: Dictionary = Custom.weapon(id)
 		var model := Toys.build(id); var seen := {}
 		for i in roundi(W9.reload * 30) + 2:
@@ -2347,6 +2347,10 @@ func _ready() -> void:
 				"smg":
 					if f9 > 0.2 and f9 < 0.5 and (model.get_node("crane") as Node3D).rotation.z > 1.0: seen.open = true   # (the cylinder swung out on its crane, 1.48.0)
 					if f9 > 0.42 and f9 < 0.5 and not (model.get_node("crane/cyl/ring") as Node3D).visible: seen.gone = true
+				"pistol":   # (the dart pistol, 1.63.0: the next dart brought up by its flight in your left hand, its point at the hole at the slide's back; slid home; your hand back round your right)
+					if f9 > DartGunArt.R_BRING.x and f9 < DartGunArt.R_IN and str(tp9.hand) == "pinch" and bool(tp9.dart) and float(tp9.dart_u) > DartGunArt.LEN: seen.bring = true
+					if f9 > DartGunArt.R_HOME and f9 < DartGunArt.R_OFF.x and absf(float(tp9.dart_u) - DartGunArt.LOAD_U) < 1e-4 and (model.get_node("lhand/pinch") as Node3D).visible: seen.home = true
+					if f9 > DartGunArt.R_BACK.y and str(tp9.hand) == "grip" and (model.get_node("lhand/grip") as Node3D).visible: seen.back = true
 				"rocket":
 					if f9 > 0.3 and model.get_node("rocket").visible: seen.inn = true
 					if f9 > 0.15 and f9 < 0.5 and (model.get_node("lhand/pinch") as Node3D).visible and not (model.get_node("lhand/grip") as Node3D).visible: seen.pinch = true
@@ -2355,7 +2359,8 @@ func _ready() -> void:
 		model.free()
 		var steps: Array = Toys.RELOAD_SND[id].map(func(st8): return st8[1]); var heard := Snd.played.filter(func(nm8): return steps.has(nm8))
 		var anim_ok: bool = {"rifle": seen.has("out") and seen.has("rack"), "shotgun": seen.has("bottle") and seen.has("pump") and float(seen.get("low", 1.0)) < 0.2 and float(seen.get("high", 0.0)) > WaterArt.FULL - 0.005,
-			"sniper": seen.has("out") and seen.has("home") and seen.has("drawn") and seen.has("held") and seen.has("laid"), "smg": seen.has("open") and seen.has("gone"), "rocket": seen.has("inn") and seen.has("pinch") and seen.has("cocked")}[id]
+			"sniper": seen.has("out") and seen.has("home") and seen.has("drawn") and seen.has("held") and seen.has("laid"), "smg": seen.has("open") and seen.has("gone"), "rocket": seen.has("inn") and seen.has("pinch") and seen.has("cocked"),
+			"pistol": seen.has("bring") and seen.has("home") and seen.has("back")}[id]
 		check("toy %s: its own shot and landing sounds, a reload in steps (%s), the parts move" % [id, ", ".join(steps)], shot_ok and land_ok and heard == steps and g.wstate[id].mag == int(W9.mag) and anim_ok,
 			"shot %s land %s heard %s anim %s %s" % [str(shot_ok), str(land_ok), str(heard), str(anim_ok), str(seen)])
 	g.reset(Toys.ORDER.duplicate()); g.cur = "shotgun"; var wm := Toys.build("shotgun"); Toys.pose(wm, "shotgun", -1.0, 3.0, 6.0, 9.0)
@@ -3598,6 +3603,213 @@ func _ready() -> void:
 	var rl_sh: Dictionary = ToyKit.gun_shape("ruler"); var rl_sb: Rect2 = rl_sh.box
 	check("its picture (the toy shop's, from its face): 31.4 by 3.8 cm, the clear light blue with its marks and its hole", absf(rl_sb.size.x - 0.314) < 1e-4 and absf(rl_sb.size.y - 0.038) < 1e-4 and (rl_sh.parts as Array).size() > 120, [rl_sb, (rl_sh.parts as Array).size()])
 	rl.free()
+	# ---- the dart pistol (1.63.0, the owner's): stage 5's pistol in the place of the yellow foam-dart pistol with its sucker darts, as the owner's photograph
+	# and film show it: a black slide with a long window in its side (the loaded dart seen through it, its knurled steel barrel), a slot along its top, the
+	# breech, the bare spring in a cut behind it, the rear block; the silver band under the slide stepping up into the silver rear with its slanted ridges;
+	# the blue along the frame, the rail, the squared trigger guard, the stippled grip, the blue back strap and magazine base; green dots on its sights; the
+	# loaded dart's blue flight out of its back (the next one red: blue and red by turns, as the film's)
+	var dg_m := Toys.build("pistol"); var dg_miss := []
+	for dg_nm in ["body", "trigger", "spring", "spring/coil", "dart", "dart/d0", "dart/d1", "rhand", "rindex", "lhand", "lhand/grip", "lhand/pinch"]:
+		if dg_m.get_node_or_null(dg_nm) == null: dg_miss.push_back(dg_nm)
+	var dg_v := func(dg_n: String) -> bool: return (dg_m.get_node(dg_n) as Node3D).visible
+	var dg_full: float = DartGunArt.SPRINGS[DartGunArt.SPRINGS.size() - 1]
+	var dg_r0: Dictionary = DartGunArt.pose(dg_m, -1.0, 12.0, 12.0, 9.0)
+	check("the dart pistol is the owner's photograph's: its slide, its window, the spring in its cut (at rest as long as the cut), the silver, the blue, the grip, the green-dotted sights; a dart loaded in it, its point %.0f mm back from the muzzle's face, its flight blue; your right hand on the grip with its first finger on the trigger, your left round it; 다트 권총, 12 darts, a reload of 1.1 s, held as long as it is with its dart (%.0f cm)" % [DartGunArt.LOAD_U * 1000.0, DartGunArt.LENGTH * 100.0],
+		dg_miss.is_empty() and is_zero_approx(float(dg_r0.trigger)) and is_equal_approx(float(dg_r0.spring), dg_full) and is_equal_approx(dg_full, DartGunArt.CUT.y - DartGunArt.CUT.x)
+		and bool(dg_r0.dart) and int(dg_r0.col) == 0 and str(dg_r0.hand) == "grip" and absf(float(dg_r0.dart_u) - DartGunArt.LOAD_U) < 1e-5
+		and dg_v.call("dart") and dg_v.call("dart/d0") and not dg_v.call("dart/d1") and dg_v.call("lhand/grip") and not dg_v.call("lhand/pinch")
+		and (dg_m.get_node("dart") as Node3D).position.is_equal_approx(DartGunArt.DART_AT) and Toys.NAMES.pistol == "다트 권총"
+		and is_equal_approx(DartGunArt.RELOAD, float(Weapons.LIST.pistol.reload)) and int(Weapons.LIST.pistol.mag) == 12 and absf(float(Toys.LENGTH.pistol) - DartGunArt.LENGTH) < 0.01, [dg_miss, dg_r0])
+	# the dart's way out: nothing of the pistol (nor of your hands) within its barrel's reach of the bore's line, from where its barrel lies back in the
+	# slide out through the muzzle: each triangle of their meshes cut to that stretch and seen along the bore, how near it comes to it
+	var dg_cut := func(q_poly: Array, q_zc: float, q_front: bool) -> Array:   # (the part of a flat shape in front of a cut across the bore, or behind it)
+		var q_out := []
+		for q_i in q_poly.size():
+			var q_a: Vector3 = q_poly[q_i]; var q_b: Vector3 = q_poly[(q_i + 1) % q_poly.size()]; var q_ia: bool = (q_a.z <= q_zc) == q_front; var q_ib: bool = (q_b.z <= q_zc) == q_front
+			if q_ia: q_out.push_back(q_a)
+			if q_ia != q_ib: q_out.push_back(q_a.lerp(q_b, (q_zc - q_a.z) / (q_b.z - q_a.z)))
+		return q_out
+	var dg_near := func(q_poly: Array) -> float:   # (how near a flat shape comes to the bore's line, seen along it: 0 if it lies across it)
+		var q_p := Vector2(0.0, DartGunArt.BORE_Y); var q_in := false; var q_n := INF
+		for q_i in q_poly.size():
+			var q_a := Vector2((q_poly[q_i] as Vector3).x, (q_poly[q_i] as Vector3).y); var q_b := Vector2((q_poly[(q_i + 1) % q_poly.size()] as Vector3).x, (q_poly[(q_i + 1) % q_poly.size()] as Vector3).y)
+			q_n = minf(q_n, Geometry2D.get_closest_point_to_segment(q_p, q_a, q_b).distance_to(q_p))
+			if (q_a.y > q_p.y) != (q_b.y > q_p.y) and q_p.x < q_a.x + (q_p.y - q_a.y) / (q_b.y - q_a.y) * (q_b.x - q_a.x): q_in = not q_in
+		return 0.0 if q_in else q_n
+	var dg_z0: float = DartGunArt.MUZZLE_Z - 0.002; var dg_z1: float = DartGunArt.MUZZLE_Z + DartGunArt.LOAD_U + DartGunArt.D_BARREL.y; var dg_way := INF; var dg_by := ""; var dg_tris := 0
+	for dg_nm in ["body", "trigger", "spring/coil", "rhand", "rindex", "lhand/grip"]:
+		var dg_mi: MeshInstance3D = dg_m.get_node(dg_nm); var dg_xf := Transform3D.IDENTITY; var dg_up: Node = dg_mi; var dg_k: int = 1 if dg_nm == "body" else 0
+		while dg_up != dg_m: dg_xf = (dg_up as Node3D).transform * dg_xf; dg_up = dg_up.get_parent()
+		for dg_si in dg_mi.mesh.get_surface_count():
+			var dg_a: Array = dg_mi.mesh.surface_get_arrays(dg_si); var dg_vs: PackedVector3Array = dg_xf * (dg_a[Mesh.ARRAY_VERTEX] as PackedVector3Array); var dg_ix = dg_a[Mesh.ARRAY_INDEX]
+			if dg_ix == null or (dg_ix as PackedInt32Array).is_empty(): dg_ix = PackedInt32Array(range(dg_vs.size()))
+			for dg_t in range(0, (dg_ix as PackedInt32Array).size(), 3):
+				var dg_p0: Vector3 = dg_vs[dg_ix[dg_t]]; var dg_p1: Vector3 = dg_vs[dg_ix[dg_t + 1]]; var dg_p2: Vector3 = dg_vs[dg_ix[dg_t + 2]]; dg_tris += dg_k
+				if maxf(dg_p0.z, maxf(dg_p1.z, dg_p2.z)) < dg_z0 or minf(dg_p0.z, minf(dg_p1.z, dg_p2.z)) > dg_z1: continue
+				if minf(dg_p0.x, minf(dg_p1.x, dg_p2.x)) > 0.03 or maxf(dg_p0.x, maxf(dg_p1.x, dg_p2.x)) < -0.03: continue
+				if minf(dg_p0.y, minf(dg_p1.y, dg_p2.y)) > DartGunArt.BORE_Y + 0.03 or maxf(dg_p0.y, maxf(dg_p1.y, dg_p2.y)) < DartGunArt.BORE_Y - 0.03: continue
+				var dg_poly: Array = dg_cut.call(dg_cut.call([dg_p0, dg_p1, dg_p2], dg_z1, true), dg_z0, false)
+				if dg_poly.size() < 2: continue
+				var dg_d: float = dg_near.call(dg_poly)
+				if dg_d < dg_way: dg_way = dg_d; dg_by = dg_nm
+	check("its dart's way out is clear: nothing of the pistol comes within the reach of its barrel (%.1f mm round) of the bore's line, from where the barrel lies back in the slide out through the muzzle (the nearest, of the %s, %.1f mm off it); the muzzle's mouth %.0f mm across; the body made of %d triangles" % [5.0, dg_by, dg_way * 1000.0, DartGunArt.BORE_R * 2000.0, dg_tris],
+		dg_way > 0.0055 and DartGunArt.BORE_R > 0.0055 and dg_tris > 12000, [dg_way, dg_by, dg_tris])
+	# its shot, as the film's
+	var dg_c := func(dg_mag: float, dg_s: float) -> Dictionary: return DartGunArt.pose(dg_m, -1.0, dg_mag, 12.0, dg_s)
+	var dg_s0: Dictionary = dg_c.call(11.0, 0.0); var dg_vis0: bool = dg_v.call("dart"); var dg_s1: Dictionary = dg_c.call(11.0, DartGunArt.S_SNAP.y)
+	var dg_s2: Dictionary = dg_c.call(11.0, 0.06); var dg_s3: Dictionary = dg_c.call(11.0, 0.2); var dg_red3: bool = dg_v.call("dart/d1") and not dg_v.call("dart/d0")
+	var dg_s4: Dictionary = dg_c.call(0.0, 0.0); var dg_s5: Dictionary = dg_c.call(0.0, 0.2); var dg_vis5: bool = dg_v.call("dart")
+	check("its shot as the film's: the trigger back, the dart gone out of the muzzle, the spring's front end snapped back toward the rear block (%.0f mm of %.0f long) and out again, the next dart slid the last %.0f mm of its way home behind it by %.2f s, its flight red (the one before it blue), the trigger forward again; with none left, none in it" % [float(DartGunArt.SPRINGS[0]) * 1000.0, dg_full * 1000.0, DartGunArt.NEXT_IN * 1000.0, DartGunArt.S_NEXT.y],
+		is_equal_approx(float(dg_s0.trigger), DartGunArt.TRIGGER_PULL) and not bool(dg_s0.dart) and not dg_vis0 and int(dg_s0.col) == 1
+		and is_equal_approx(float(dg_s1.spring), float(DartGunArt.SPRINGS[0])) and bool(dg_s2.dart) and float(dg_s2.dart_u) > DartGunArt.LOAD_U + 0.005 and float(dg_s2.spring) > float(DartGunArt.SPRINGS[0]) + 0.005
+		and is_zero_approx(float(dg_s3.trigger)) and is_equal_approx(float(dg_s3.spring), dg_full) and bool(dg_s3.dart) and absf(float(dg_s3.dart_u) - DartGunArt.LOAD_U) < 1e-5 and int(dg_s3.col) == 1 and dg_red3
+		and not bool(dg_s4.dart) and not bool(dg_s5.dart) and not dg_vis5 and DartGunArt.TRIGGER_PULL < -0.2, [dg_s0, dg_s1, dg_s2, dg_s3, dg_s4, dg_s5])
+	var dg_cm := DartGunArt.build(); var dg_cols := []
+	for dg_q: Array in [[-1.0, 12.0], [-1.0, 11.0], [-1.0, 10.0], [-1.0, 7.0], [-1.0, 0.0], [0.3, 0.0], [0.9, 0.0], [-1.0, 12.0], [-1.0, 11.0]]:
+		dg_cols.push_back(int(DartGunArt.pose(dg_cm, float(dg_q[0]), float(dg_q[1]), 12.0, 9.0).col))
+	dg_cm.free()
+	check("its darts' flights blue and red by turns, as the film's: each dart the other colour from the one before it, the shots counted by the darts gone out of it (three gone between two looks: three counted); none counted as a reload goes, nor as it is filled again (a full twelve gone, the next blue again)",
+		dg_cols == [0, 1, 0, 1, 0, 0, 0, 0, 1] and DartGunArt.FLIGHTS.size() == 2 and (DartGunArt.FLIGHTS[0] as Color).b > 0.8 and (DartGunArt.FLIGHTS[1] as Color).r > 0.8, dg_cols)
+	# its reload: the film's dart goes in at the muzzle, which no dart pistol could take (its point would face you); the owner's photograph has it loaded
+	# from the back, its flight out of the slide's back: so the pistol is turned on your wrist, its back toward your left hand, which lets go of your right,
+	# brings the next dart up by its flight, sets its point in the hole at the slide's back, slides it home (the spring taking it) and goes back round your right
+	var dg_rl := {"hand": [], "dart": [], "jump": [], "at": [], "end": {}}; var dg_smin := INF; var dg_g2 := DartGunArt.build(); var dg_pd := Vector3.INF; var dg_ph := Vector3.INF; var dg_pg := Vector3.INF
+	for i in 201:
+		var dgf := i / 200.0; var dgr: Dictionary = DartGunArt.pose(dg_g2, dgf, 0.0, 12.0, 9.0 + dgf * DartGunArt.RELOAD)
+		if (str(dgr.hand) == "pinch") != (dgf >= DartGunArt.R_LET.y and dgf < DartGunArt.R_BACK.x): (dg_rl.hand as Array).push_back(dgf)
+		if bool(dgr.dart) != (dgf >= DartGunArt.R_BRING.x): (dg_rl.dart as Array).push_back(dgf)
+		dg_smin = minf(dg_smin, float(dgr.spring))
+		var dg_dp: Vector3 = (dg_g2.get_node("dart") as Node3D).position; var dg_hp: Vector3 = (dg_g2.get_node("lhand/pinch") as Node3D).position; var dg_gp: Vector3 = (dg_g2.get_node("lhand/grip") as Node3D).position
+		if bool(dgr.dart) and dg_pd.is_finite() and dg_dp.distance_to(dg_pd) > 0.015: (dg_rl.jump as Array).push_back(["dart", dgf])
+		if str(dgr.hand) == "pinch" and dgf > DartGunArt.R_BRING.x and dg_ph.is_finite() and dg_hp.distance_to(dg_ph) > 0.03: (dg_rl.jump as Array).push_back(["pinch", dgf])
+		if str(dgr.hand) == "grip" and dg_pg.is_finite() and dg_gp.distance_to(dg_pg) > 0.03: (dg_rl.jump as Array).push_back(["grip", dgf])
+		dg_pd = dg_dp if bool(dgr.dart) else Vector3.INF; dg_ph = dg_hp if str(dgr.hand) == "pinch" and dgf >= DartGunArt.R_BRING.x else Vector3.INF; dg_pg = dg_gp if str(dgr.hand) == "grip" else Vector3.INF
+		if i in [76, 80, 128]: (dg_rl.at as Array).push_back(float(dgr.dart_u))
+		if i == 200: dg_rl.end = dgr
+	var dg_e: Dictionary = dg_rl.end; var dg_at: Array = dg_rl.at
+	var dg_h0: Array = DartGunArt.hold(-1.0); var dg_h1: Array = DartGunArt.hold(0.5); var dg_h2: Array = DartGunArt.hold(1.0); var dg_h3: Array = DartGunArt.hold(DartGunArt.R_HOME + 0.03)
+	var dg_back: Vector3 = Basis.from_euler(DartGunArt.TURN) * Vector3.BACK
+	check("its reload, from the back as the owner's photograph has it loaded: the pistol turned on your wrist (its back toward your left, %.0f° round), your left hand lets go of your right, brings the next dart up by its flight from out of sight below, sets its point in the hole at the slide's back (%.2f), slides it home (%.2f: the spring taken short and out again, a jolt in your hand), lets go and goes back round your right; nothing in it jumps from place to place" % [rad_to_deg(-DartGunArt.TURN.y), DartGunArt.R_IN, DartGunArt.R_HOME],
+		(dg_rl.hand as Array).is_empty() and (dg_rl.dart as Array).is_empty() and (dg_rl.jump as Array).is_empty() and dg_at.size() == 3
+		and absf(float(dg_at[0]) - DartGunArt.HOLE_U) < 1e-4 and absf(float(dg_at[1]) - DartGunArt.IN_U) < 1e-4 and absf(float(dg_at[2]) - DartGunArt.LOAD_U) < 1e-4 and DartGunArt.HOLE_U > DartGunArt.LEN and DartGunArt.IN_U < DartGunArt.LEN
+		and absf(dg_smin - float(DartGunArt.SPRINGS[0])) < 1e-4 and is_equal_approx(float(dg_e.spring), dg_full) and bool(dg_e.dart) and str(dg_e.hand) == "grip" and absf(float(dg_e.dart_u) - DartGunArt.LOAD_U) < 1e-5
+		and (dg_g2.get_node("lhand/grip") as Node3D).transform.is_equal_approx(Transform3D.IDENTITY) and (dg_h0[0] as Vector3).is_zero_approx() and (dg_h0[1] as Vector3).is_zero_approx()
+		and (dg_h1[0] as Vector3).is_equal_approx(DartGunArt.TURN_POS) and (dg_h1[1] as Vector3).is_equal_approx(DartGunArt.TURN) and (dg_h2[0] as Vector3).is_zero_approx() and (dg_h2[1] as Vector3).is_zero_approx()
+		and (dg_h3[1] as Vector3).x < DartGunArt.TURN.x - 0.02 and dg_back.x < -0.85, [dg_rl, dg_smin, dg_back])
+	dg_g2.free()
+	var dg_snd: Array = Toys.RELOAD_SND.pistol; var dg_names: Array = dg_snd.map(func(q8): return q8[1]); var dg_files := true; var dg_lens := []
+	for dg_n8 in ["toy_shot_pistol", "toy_hit_pistol", "toy_dstick", "toy_ddrop", "toy_din", "toy_dhome"]:
+		var dg_ok8 := ResourceLoader.exists("res://sounds/%s.wav" % dg_n8); dg_files = dg_files and dg_ok8
+		if dg_ok8: var dg_w8 := _wav("res://sounds/%s.wav" % dg_n8); dg_lens.push_back([dg_n8, snappedf(float((dg_w8[0] as PackedFloat32Array).size()) / float(dg_w8[1]), 0.001)])
+	check("its sounds as the film's: the shot (the spring's snap, the dart off), its dart striking a toy, going into a wall or the floor (its point's crack, a deep thock, the flight's buzz) and falling off onto the floor (its steel's clink); a reload's: the next dart's point set in the hole at the slide's back and slid in, its catch home with the spring taking it, each as it is seen; all short",
+		dg_names == ["toy_din", "toy_dhome"] and is_equal_approx(float(dg_snd[0][0]), DartGunArt.R_IN) and is_equal_approx(float(dg_snd[1][0]), DartGunArt.R_HOME) and dg_files
+		and dg_lens.size() == 6 and dg_lens.all(func(q): return float(q[1]) > 0.05 and float(q[1]) < 0.5) and not Toys.SHOT_SND.has("pistol"), [dg_names, dg_lens])
+	var dg_sm := GunSmoke.new(); add_child(dg_sm); var dg_sx := Transform3D.IDENTITY
+	DartGunArt.smoke(dg_m, 9.0, 0.0, dg_sm, dg_sx); var dg_p0 := dg_sm.p.size(); DartGunArt.smoke(dg_m, 0.0, 0.0, dg_sm, dg_sx); var dg_p1 := dg_sm.p.size()
+	DartGunArt.smoke(dg_m, 0.05, 0.05, dg_sm, dg_sx); DartGunArt.smoke(dg_m, 0.3, 0.25, dg_sm, dg_sx); var dg_p2 := dg_sm.p.size()
+	var dg_ahead: bool = dg_sm.p.all(func(q): return (q[2] as Vector3).z < DartGunArt.MUZZLE_Z and (q[3] as Vector3).z < -0.2 and str(q[9]) == "")
+	dg_sm.queue_free()
+	check("a breath of air out of the muzzle at each shot (the film's puff): two little puffs blown out ahead of it, then no more till the next", dg_p0 == 0 and dg_p1 == 2 and dg_p2 == 2 and dg_ahead, [dg_p0, dg_p1, dg_p2, dg_ahead])
+	var dg_eye := Vector3(0.1, 1.6, 0.3); var dg_gx := Transform3D(Basis.from_euler(Vector3(0.05, 0.2, 0.0)), Vector3(0.2, 1.4, -0.1))
+	check("its dart goes off on the line from your eye through the muzzle, %.1f m out" % DartGunArt.SHOT_OUT,
+		absf(DartGunArt.shot_from(dg_eye, dg_gx).distance_to(dg_eye) - DartGunArt.SHOT_OUT) < 1e-4 and (DartGunArt.shot_from(dg_eye, dg_gx) - dg_eye).normalized().dot((dg_gx * DartGunArt.EXIT - dg_eye).normalized()) > 0.99999)
+	# its shelf picture: its left side as the film's first picture and the photograph show it, turned to face right as every toy's picture does
+	var dg_pic: Dictionary = ToyKit.gun_shape("pistol"); var dg_pc := {}
+	for dg_q: Array in dg_pic.parts: var dg_h: String = (dg_q[dg_q.size() - 1] as Color).to_html(false); dg_pc[dg_h] = int(dg_pc.get(dg_h, 0)) + 1
+	var dg_wc := Vector2(-(DartGunArt.MUZZLE_Z + (DartGunArt.WIN.x + DartGunArt.WIN.y) / 2.0), -(DartGunArt.BORE_Y + (DartGunArt.WIN.z + DartGunArt.WIN.w) / 2.0)); var dg_top := ""
+	for dg_q: Array in dg_pic.parts:
+		var dg_on: bool = (dg_q[1] as Rect2).has_point(dg_wc) if dg_q[0] == "r" else (dg_q[1] as Vector2).distance_to(dg_wc) < float(dg_q[2])
+		if dg_on: dg_top = (dg_q[dg_q.size() - 1] as Color).to_html(false)
+	var dg_pb: Rect2 = dg_pic.box
+	check("its shelf picture is the dart pistol too, its left side as the film's first picture and the photograph show it (turned to face right, as every toy's picture): the slide's black with its window open (the dart's knurled barrel seen through it, last drawn in the window's middle), the spring in its cut, the silver band and rear with its ridges, the blue along the frame, its back strap and the magazine's base, the stippled grip, the rail, the guard, two green dots; the loaded dart's blue flight (white along its fins' edges) out of the back, %.0f cm from the muzzle to the flight's end" % (dg_pb.size.x * 100.0),
+		absf(dg_pb.size.x - DartGunArt.LENGTH) < 0.001 and dg_pb.size.x > dg_pb.size.y and dg_top == "868a90" and int(dg_pc.get("1f6fe0", 0)) == 12 and int(dg_pc.get("f2f2ee", 0)) == 12
+		and int(dg_pc.get("77ff3a", 0)) == 2 and int(dg_pc.get("2b54b8", 0)) >= 20 and int(dg_pc.get("c9ccd0", 0)) >= 10 and int(dg_pc.get("9ea2a8", 0)) == 21 and int(dg_pc.get("1c1d21", 0)) >= 40
+		and int(dg_pc.get("b9bcc0", 0)) == 9 and int(dg_pc.get("303237", 0)) == 10, [dg_pc, dg_pb, dg_top])
+	dg_m.free()
+	# the darts on their own: one sent off flies point first in a flat arc and gets there in its time (not before); what it struck is told as it gets there;
+	# into a wall it stays stuck by its soft point, its flight standing out; in an enemy it sticks a moment, drops off and lies on the floor on its side;
+	# off what it does not go into it glances and falls; the room keeps no more than 40
+	var pv := PistolDarts.new(); var pv_root := Node3D.new(); add_child(pv_root); pv.root = pv_root; pv.eye = Vector3(0.0, 1.6, 50.5)
+	var pv_from := Vector3(0.0, 1.5, 50.0); var pv_to := Vector3(0.0, 1.0, 40.0); var pv_d: Vector3 = (pv_to - pv_from).normalized(); var pv_calls := []
+	var pv_T: float = clampf(pv_from.distance_to(pv_to) / PistolDarts.SPEED, 0.02, PistolDarts.MAX_T)
+	var pv_hit := func(p: Vector3) -> int: pv_calls.push_back(p); return PistolDarts.HARD
+	pv.launch(pv_from, pv_to, pv_d, Callable(), Vector3(0.0, 0.0, 1.0), pv_hit, 1)
+	var pv_mid := Vector3.ZERO; var pv_mt := 0.0; var pv_tt := 0.0; var pv_early := false; var pv_streak := false; var pv_big := 0.0; var pv_point := 0.0
+	while pv_tt < pv_T - 0.01:
+		pv.update(1.0 / 240.0); pv_tt += 1.0 / 240.0
+		if not pv_calls.is_empty(): pv_early = true
+		if absf(pv_tt - pv_T * 0.5) < 0.5 / 240.0:
+			pv_mid = pv.flying[0].p; pv_mt = pv_tt; pv_streak = (pv._trail.mesh as ArrayMesh).get_surface_count() == 1; pv_big = pv.flying[0].s; pv_point = (-(pv.flying[0].b as Basis).z).dot(pv_d)
+	for i in 12: pv.update(1.0 / 240.0)
+	var pv_lift: float = pv_mid.y - pv_from.lerp(pv_to, pv_mt / pv_T).y; var pv_st: Transform3D = pv.resting[0][0] if pv.resting.size() == 1 else Transform3D.IDENTITY
+	var pv_c: int = int(pv.resting[0][1]) if pv.resting.size() == 1 else -1
+	check("a dart sent 10 m flies there in %.2f s (%.0f m a second), point first in a flat arc (%.1f cm over the straight line half way), drawn bigger the further it is from your eye with a pale streak behind it; what it strikes is told only as it gets there, where it was sent; into a wall square on it stays there, its soft point in (%.0f mm past where it struck), its steel barrel just off the wall, its flight the colour it was shot with" % [pv_T, PistolDarts.SPEED, pv_lift * 100.0, PistolDarts.BURY * 1000.0],
+		not pv_early and pv_calls.size() == 1 and (pv_calls[0] as Vector3).is_equal_approx(pv_to) and absf(pv_lift - 0.5 * PistolDarts.G * pv_mt * (pv_T - pv_mt)) < 1e-4 and pv_lift > 0.005 and pv_streak and pv_big > PistolDarts.SIZE * 1.1
+		and pv_point > 0.999 and absf(pv_T - 10.0125 / PistolDarts.SPEED) < 0.01 and pv.flying.is_empty() and pv.resting.size() == 1 and pv_st.origin.is_equal_approx(pv_to + pv_d * PistolDarts.BURY * PistolDarts.SIZE)
+		and (-pv_st.basis.z).dot(pv_d) > 0.9999 and pv_c == 1 and (pv._rest.mesh as ArrayMesh).get_surface_count() == 1 and PistolDarts.BURY < DartGunArt.D_TIP, [pv_early, pv_calls, pv_mid, pv_T, pv_lift, pv_streak, pv_big, pv_point, pv.resting])
+	pv.clear(); Snd.played.clear(); var pv_mark := {"p": Vector3(0.0, 1.0, 45.0)}; var pv_got := []; var pv_d2: Vector3 = (pv_mark.p - pv_from).normalized()
+	pv.launch(pv_from, pv_mark.p, pv_d2, func(): return pv_mark.p, -pv_d2, func(p: Vector3) -> int: pv_got.push_back(p); return PistolDarts.ON)
+	pv_mark.p = Vector3(0.3, 1.0, 45.0)   # (what it was sent at moves on meanwhile: it follows to where its mark has gone)
+	for i in 12: pv.update(1.0 / 60.0)
+	var pv_in: bool = pv.flying.size() == 1 and pv.flying[0].state == "stuck"; pv_mark.p = Vector3(0.6, 1.0, 45.0); pv.update(1.0 / 60.0)
+	var pv_with: float = absf((pv.flying[0].p as Vector3).distance_to(pv_mark.p) - PistolDarts.BURY * float(pv.flying[0].s)) if pv_in else INF
+	var pv_t := 0.0; var pv_off := -1.0
+	while pv_t < 2.0 and pv_off < 0.0:
+		pv.update(1.0 / 60.0); pv_t += 1.0 / 60.0
+		if not pv.flying.is_empty() and pv.flying[0].state != "stuck": pv_off = pv_t
+	for i in 300: pv.update(1.0 / 60.0)
+	var pv_ly: Transform3D = pv.resting[0][0] if pv.resting.size() == 1 else Transform3D.IDENTITY; var pv_mc: Vector3 = pv_ly * Vector3(0.0, 0.0, DartGunArt.D_LEN * 0.5 * PistolDarts.SIZE)
+	var pv_fl: float = Phys.floor_y(pv_mc.x, pv_mc.z) if pv.resting.size() == 1 else -9.0
+	check("in an enemy it sticks where its mark has gone meanwhile, its point in, and goes with it as it moves; it drops off %.1f s after it struck, falls (its steel's clink heard as it comes down) and lies on the floor on its side near its foot: on its barrel and two fins, its flight's end a little up, along the floor" % PistolDarts.STUCK,
+		pv_got.size() == 1 and (pv_got[0] as Vector3).is_equal_approx(Vector3(0.3, 1.0, 45.0)) and pv_in and pv_with < 1e-4 and pv_off > 1.0 and pv_off < 1.4 and pv.flying.is_empty() and pv.resting.size() == 1
+		and absf(pv_mc.y - pv_fl - PistolDarts.LIE * PistolDarts.SIZE) < 0.002 and Vector2(pv_mc.x - 0.6, pv_mc.z - 45.0).length() < 1.2 and absf(pv_ly.basis.z.y) < 0.1
+		and (pv_ly * Vector3(0.0, 0.0, DartGunArt.D_LEN)).y > pv_ly.origin.y and Snd.played.has("toy_ddrop"), [pv_got, pv_in, pv_with, pv_off, pv.resting, pv_fl])
+	pv.clear()
+	pv.launch(pv_from, pv_to, pv_d, Callable(), Vector3.UP, func(_p: Vector3) -> int: return PistolDarts.HARD)   # (along a floor: too slanting to go in)
+	pv.launch(pv_from, pv_to, pv_d, Callable(), Vector3(0.0, 0.0, 1.0), func(_p: Vector3) -> int: return PistolDarts.GLANCED)   # (a crate)
+	pv.launch(pv_from, pv_to, pv_d, Callable(), Vector3(0.0, 0.0, 1.0), func(_p: Vector3) -> int: return 0)   # (nothing there by then)
+	for i in 16: pv.update(1.0 / 60.0)
+	var pv_how: Array = pv.flying.map(func(a): return [str(a.state), a.v, (a.spin as Vector3).length()])
+	check("struck too slanting it glances off (up off the floor, turning over), so off a crate or the rush's robots (back off it); sent at something gone by then it flies on past; none of them stays",
+		pv.resting.is_empty() and pv_how.size() == 3 and pv_how.all(func(q): return q[0] == "fall") and (pv_how[0][1] as Vector3).y > 0.3 and float(pv_how[0][2]) > 5.0
+		and (pv_how[1][1] as Vector3).z > 0.3 and float(pv_how[1][2]) > 5.0 and (pv_how[2][1] as Vector3).dot(pv_d) > 15.0, pv_how)
+	pv.clear()
+	var pv_hard := func(_p: Vector3) -> int: return PistolDarts.HARD
+	for i in 60: pv.launch(Vector3(0.0, 1.0, 50.0), Vector3(0.0, 1.0, 48.0), Vector3.FORWARD, Callable(), Vector3.BACK, pv_hard, i)
+	for i in 30: pv.update(1.0 / 60.0)
+	var pv_kept := pv.resting.size(); var pv_cols: Array = pv.resting.map(func(q): return int(q[1])); pv.clear()
+	check("the room keeps the last %d darts stuck and lying about (the oldest taken away first), each its own colour; none once a stage begins again" % PistolDarts.MAX_REST,
+		pv_kept == PistolDarts.MAX_REST and pv_cols.count(0) == 20 and pv_cols.count(1) == 20 and pv.resting.is_empty() and pv.flying.is_empty() and (pv._rest.mesh as ArrayMesh).get_surface_count() == 0
+		and (pv._fly.mesh as ArrayMesh).get_surface_count() == 0, [pv_kept, pv_cols])
+	pv_root.queue_free()
+	# in the game: a shot's dart takes its damage to a toy soldier only as it gets there, and sticks in it; one at the floor goes in and stays; one at a wall
+	# low down sticks in the skirting's face (it stands out from the wall)
+	fxn.clear(); g.reset(Toys.ORDER.duplicate()); pl.reset(0.0, 56.0, 0.0); pl.pitch = 0.0; pl.update(0.0, cam, 0.0); g.cur = "pistol"; g.cooldown = 0.0; g.pdarts.clear(); g.dart_col = 1
+	var dn = en.list.filter(func(e): return e.alive and e.type == "soldier")[0]; dn.hp = 2000.0; dn.max_hp = 2000.0
+	var dn_o := cam.global_position; dn.pos = Vector3(dn_o.x, 0.0, dn_o.z - 12.0); var dn_aim: Vector3 = (Vector3(dn.pos.x, dn.pos.y + 1.0, dn.pos.z) - dn_o).normalized()
+	var dn_h0: float = dn.hp; Snd.played.clear(); g.fire(dn_aim); var dn_fly: int = g.pdarts.flying.size(); var dn_h1: float = dn.hp; var dn_col: int = int(g.pdarts.flying[0].col) if dn_fly == 1 else -1
+	var dn_tt := 0.0
+	while dn_tt < 0.6 and dn.hp == dn_h0: g.update(1.0 / 60.0); dn_tt += 1.0 / 60.0
+	var dn_in: bool = g.pdarts.flying.size() == 1 and g.pdarts.flying[0].state == "stuck"
+	check("in the toy room a shot of the dart pistol sends its dart (its flight the colour of the one in it: red here): a toy soldier 12 m off is hurt only as it gets there (%.2f s on), heard striking; it sticks in it" % dn_tt,
+		dn_fly == 1 and dn_h1 == dn_h0 and dn.hp < dn_h0 and dn_tt > 0.2 and dn_tt < 0.4 and dn_col == 1 and Snd.played.has("toy_shot_pistol") and Snd.played.has("toy_hit_pistol") and dn_in, [dn_fly, dn_h0 - dn.hp, dn_tt, dn_col, dn_in])
+	g.pdarts.clear(); g.cooldown = 0.0; Snd.played.clear(); pl.pitch = -0.6; pl.update(0.0, cam, 0.0)
+	var df_o := cam.global_position; var df_f := -cam.global_basis.z; var df_hit := Phys.raycast_static(df_o, df_f, 300.0); var df_at := df_o + df_f * Phys.rh_t; var df_d := (df_at - g.muzzle()).normalized()
+	g.fire(df_f)
+	for i in 30: g.update(1.0 / 60.0)
+	var df_r: Transform3D = g.pdarts.resting[0][0] if g.pdarts.resting.size() == 1 else Transform3D.IDENTITY
+	check("one at the floor goes into it point first and stays, its soft point in (%.0f mm past where the shot met it), its flight up out of it; the thock of its point going in heard" % (PistolDarts.BURY * PistolDarts.SIZE * 1000.0),
+		df_hit and g.pdarts.flying.is_empty() and g.pdarts.resting.size() == 1 and df_r.origin.distance_to(df_at + df_d * PistolDarts.BURY * PistolDarts.SIZE) < 0.002 and (-df_r.basis.z).dot(df_d) > 0.9999
+		and Snd.played.has("toy_dstick") and Snd.played.has("toy_shot_pistol") and not Snd.played.has("toy_hit_pistol"), [df_hit, g.pdarts.flying.size(), g.pdarts.resting, df_at])
+	g.pdarts.clear()
+	# the toy room's skirting stands 30 cm out from its walls, 2.2 m high (drawn so since the room was made; till 1.63.0 nothing but a picture): a shot now
+	# meets its face, so what it leaves there (a dart, a tack, a wet mark) is seen on it, not hidden inside it on the wall behind; it is still nothing you
+	# walk into, nor go round
+	var sk_lo := Phys.raycast_static(Vector3(0.0, 1.0, 66.0), Vector3(0.0, 0.0, 1.0), 10.0); var sk_lt := Phys.rh_t; var sk_ln := Phys.rh_n
+	var sk_hi := Phys.raycast_static(Vector3(0.0, 3.0, 66.0), Vector3(0.0, 0.0, 1.0), 10.0); var sk_ht := Phys.rh_t
+	var sk_walk = Phys.collide_at(0.0, 0.0, 69.4, 0.35, 1.6); var sk_own: bool = not Phys.trims.is_empty() and Phys.trims.all(func(b): return not Phys.colliders.has(b))
+	check("the toy room's skirting (30 cm out from the walls, 2.2 m high) is where a shot meets the wall low down: one at 1 m stops on its face %.2f m in front of the wall, one at 3 m goes on to the wall; you still walk up to the wall through it, nothing finds its way round it" % (sk_ht - sk_lt),
+		sk_lo and absf(sk_lt - 3.7) < 1e-3 and sk_ln.is_equal_approx(Vector3(0.0, 0.0, -1.0)) and sk_hi and absf(sk_ht - (ToyRoom.HALF - 66.0)) < 1e-3 and sk_walk == null and sk_own, [sk_lt, sk_ht, sk_walk, Phys.trims.size()])
 	# ---- the ruler's own sounds (1.59.0, the owner's ask; tools/make_sounds.py, ruler_swing and ruler_strike): swung, a soft
 	# whoosh that swells as it comes across and flutters as its blade wobbles; landing, its edge's click and its own buzzing
 	# ring over what it strikes (a toy's plastic, a wind-up robot's tin, a toy box's wood)
@@ -7903,6 +8115,9 @@ func _toy_screen(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 		ToyHud.CROSS.shotgun == "drops" and ToyHud.CROSS.sniper == "aperture" and ToyHud.CROSS.laser == "laser" and ToyHud.CROSS.rocket == "target" and laser and ra.spr_of("ring") + ra.spr_of("ring2") == 2
 		and rw.spr_of("drop", ink) == 8 and rk.spr_of("ring") + rk.spr_of("ring2") == 3
 		and s1 == 1 and s2 == 2 and s3 == 4 and dd == 1 and rs.spr_of("star") == 3 and s_end == 0 and none1 == 0 and one9 == 1, [laser, rw.spr_of("drop", ink), rk.spr_of("ring"), s1, s2, s3, dd, rs.spr_of("star"), s_end, none1, one9])
+	var rd := DrawRec.new(); T.cross(rd, c0, 12.0, ink, "pistol"); var rd_red: bool = rd.blits.any(func(q): return q[1] == ToyKit.SPR.disc and (q[2] as Color).r > 0.9 and (q[2] as Color).g < 0.4 and (q[2] as Color).b < 0.4)
+	check("the dart pistol's crosshair (1.63.0; a sucker's ring until then): a dartboard's bull, its ring and the red dot in it, and four short marks round it out past the spread",
+		ToyHud.CROSS.pistol == "bull" and rd.spr_of("ring2") == 2 and rd_red and rd.spr_of("bar") == 8 and rd.blits.size() == 11, [rd.spr_of("ring2"), rd_red, rd.spr_of("bar"), rd.blits.size()])
 	# ---- the hand ----
 	var ff := FontFile.new(); ff.data = FileAccess.get_file_as_bytes("res://fonts/jua_Jua-Regular.ttf"); var missing := {}   # (the file by itself: no other font behind it)
 	for f in DirAccess.get_files_at("res://scripts"):

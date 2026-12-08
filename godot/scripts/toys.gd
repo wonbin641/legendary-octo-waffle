@@ -2,13 +2,14 @@ class_name Toys
 ## Stage 5's guns are toys. The same eight guns underneath, each drawn as something from the toy box, and one more that only
 ## this stage has (the toy flamethrower: a gas can and a lighter on a pistol grip, TorchArt). The jab swings a 30 cm ruler
 ## (a clear light blue plastic one, modelled in full from the owner's picture: RulerArt, 1.58.0).
-## Seven are modelled in full, each from the owner's pictures (the slingshot SlingArt, the bottle-rocket launcher BottleArt,
-## the flamethrower TorchArt, the cap gun CapArt, the foam-dart blaster NerfArt, the tack crossbow XbowArt, the rubber-band
-## gatling GatlingArt); the others are built of plain parts (parts)
+## All nine are modelled in full, each from the owner's pictures (the slingshot SlingArt, the bottle-rocket launcher
+## BottleArt, the flamethrower TorchArt, the cap gun CapArt, the foam-dart blaster NerfArt, the tack crossbow XbowArt, the
+## rubber-band gatling GatlingArt, the pump water gun WaterArt, the dart pistol DartGunArt: 1.63.0); their shelf pictures
+## are built of plain parts (parts)
 
 const NAMES := {"pistol": "다트 권총", "shotgun": "펌프 물총", "rifle": "너프 블래스터", "smg": "연발 딱총", "sniper": "압정 쇠뇌", "gl": "탱탱볼 새총",
 	"lmg": "고무줄 개틀링건", "rocket": "병로켓 발사기", "flame": "장난감 화염방사기", "ruler": "30cm 자"}
-const LENGTH := {"pistol": 0.3, "shotgun": 0.60, "rifle": 0.39, "smg": 0.37, "sniper": 0.39, "gl": 0.32, "lmg": 0.74, "rocket": 0.43, "flame": 0.43, "ruler": 0.314}
+const LENGTH := {"pistol": 0.31, "shotgun": 0.60, "rifle": 0.39, "smg": 0.37, "sniper": 0.39, "gl": 0.32, "lmg": 0.74, "rocket": 0.43, "flame": 0.43, "ruler": 0.314}
 const ORDER := ["pistol", "shotgun", "rifle", "smg", "sniper", "gl", "lmg", "rocket", "flame"]
 ## where a toy is held at the hip, if not where the others are: the slingshot a little up and in, so its drawn pouch and
 ## your hand on it are not under the toy's name at the bottom right; the gatling lower and further out (your left hand is
@@ -42,10 +43,7 @@ static func lead(lo: Array) -> int:
 #            ["s", radius, x, y, z, colour]  a ball.   the barrel points along -z, the hand holds it at the origin
 static func parts(id: String) -> Array:
 	match id:
-		"pistol": return [   # a dart pistol: yellow body, orange muzzle, a suction dart sticking out
-			["b", 0.042, 0.062, 0.2, 0, 0, -0.1, "f4d35e"], ["b", 0.044, 0.02, 0.16, 0, 0.04, -0.1, "f77f00"], ["b", 0.04, 0.12, 0.05, 0, -0.085, -0.02, "3d7dca"],
-			["c", 0.018, 0.08, 0, 0.004, -0.24, "f77f00", "z"], ["c", 0.006, 0.07, 0, 0.004, -0.3, "f2f2f2", "z"], ["c", 0.02, 0.014, 0, 0.004, -0.34, "e63946", "z", 0.012],
-			["b", 0.012, 0.03, 0.012, 0, -0.035, -0.07, "e63946"]]
+		"pistol": return _darts()   # the dart pistol (its model in your hands is DartGunArt's; this is its shelf picture, 1.63.0)
 		"shotgun": return _water()   # the pump water gun (its model in your hands is WaterArt's; this is its shelf picture)
 		"rifle": return _nerf()   # the foam-dart blaster (its model in your hands is NerfArt's; this is its shelf picture)
 		"smg": return _cap()   # the cap gun (its model in your hands is CapArt's; this is its shelf picture)
@@ -431,6 +429,64 @@ static func _water() -> Array:
 	for q: Array in W.SCREWS: p.push_back(["c", 0.0026, 0.003, -0.03, W.yp(float(q[1])), W.zp(float(q[0])), "8d9399", "x"])
 	return p
 
+## the dart pistol's shelf picture, from its left side as the film's first picture (DartGunArt's measures): the dark inside
+## its window and its cut, the loaded dart (its point, its knurled barrel, its shaft out through the back to its blue
+## flight, a white stripe along each fin's leading edge), the spring in the cut, the grip (its stippled panel, the blue back
+## strap, the magazine's base), the frame and the rail under its nose, the trigger guard and the trigger, the slide stop,
+## the blue along the frame, the silver band and the silver rear (its slanted ridges), the slide's black over all (the
+## window open in it: the dart seen through it), its sights with their green dots
+static func _darts() -> Array:
+	var D := DartGunArt; var by := D.BORE_Y; var black := "1c1d21"; var blue := "2b54b8"; var silver := "c9ccd0"
+	var zy := func(pts: Array) -> Array:   # (an outline of DartGunArt's, corners [u, h] (r), as [z, y])
+		var out: Array = []
+		for v: Vector2 in D._ol(pts, 3): out.push_back([v.x, v.y])
+		return out
+	var dz := func(u: float) -> float: return D.MUZZLE_Z + D.LOAD_U + u   # (along the loaded dart from its point)
+	var p: Array = []
+	var wy0 := by + D.WIN.z; var wy1 := by + D.WIN.w
+	p.push_back(["b", 0.03, wy1 - wy0, D.WIN.y - D.WIN.x, 0, (wy0 + wy1) / 2.0, D.MUZZLE_Z + (D.WIN.x + D.WIN.y) / 2.0, "0b0b0d"])
+	p.push_back(["b", 0.03, D.TOP - D.STEP.w, D.CUT.y - D.CUT.x, 0, by + (D.TOP + D.STEP.w) / 2.0, D.MUZZLE_Z + (D.CUT.x + D.CUT.y) / 2.0, "0b0b0d"])
+	var s0: float = dz.call(0.085); var s1: float = dz.call(D.D_RING.x)
+	p.push_back(["c", D.D_SHAFT_R, s1 - s0, 0, by, (s0 + s1) / 2.0, "101113", "z"])
+	p.push_back(["c", 0.0017, 0.012, 0, by, dz.call(0.006), "1a1a1c", "z"])
+	p.push_back(["c", 0.0038, 0.0100, 0, by, dz.call(0.0170), "b9bcc0", "z"]); p.push_back(["c", 0.0050, 0.0530, 0, by, dz.call(0.0485), "dfe2e5", "z"])
+	p.push_back(["c", 0.0034, 0.0110, 0, by, dz.call(0.0800), "b9bcc0", "z"])
+	for b: Array in [[0.0232, 0.0410], [0.0424, 0.0602], [0.0616, 0.0745]]: p.push_back(["c", 0.0050, float(b[1]) - float(b[0]), 0, by, dz.call((float(b[0]) + float(b[1])) / 2.0), "868a90", "z"])
+	p.push_back(["c", 0.0027, D.D_RING.y - D.D_RING.x, 0, by, dz.call((D.D_RING.x + D.D_RING.y) / 2.0), "6f7378", "z"])
+	var fy := D.D_SPAN * 0.7071; var f0: float = dz.call(D.D_FLIGHT.x); var f1: float = dz.call(D.D_FLIGHT.x + 0.024); var f2: float = dz.call(D.D_FLIGHT.y)
+	p.append_array(_rows([[f0, by + 0.0007], [f1, by + fy], [f2, by + fy], [f2, by - fy], [f1, by - fy], [f0, by - 0.0007]], 12, "1f6fe0"))
+	for i in 6:
+		var t := (i + 0.5) / 6.0
+		for sg: float in [-1.0, 1.0]: p.push_back(["b", 0.03, fy / 6.0 + 0.0004, 0.0035, 0, by + sg * lerpf(0.0007, fy, t), lerpf(f0, f1, t) + 0.0016, "f2f2ee"])
+	for i in 7: p.push_back(["b", 0.03, 0.0188, 0.0011, 0, by, D.MUZZLE_Z + D.CUT.y - 0.0025 - i * 0.0040, "b9bcc0"])
+	p.append_array(_rows(zy.call(D.grip_outline()), 16, "1a1b1e")); p.append_array(_rows(zy.call(D.panel_outline()), 10, "303237"))
+	p.append_array(_rows(zy.call(D.strap_outline()), 10, blue)); p.append_array(_rows(zy.call(D.base_outline()), 4, blue))
+	p.append_array(_rows(zy.call(D.FRAME_OL), 10, "222429"))
+	var rf := D.FRAME_FOOT - 0.0050
+	p.append_array(_rows(zy.call([[0.034, D.FRAME_FOOT + 0.001], [0.124, D.FRAME_FOOT + 0.001], [0.124, rf], [0.034, rf]]), 2, "1a1b1e"))
+	for i in 5: p.push_back(["b", 0.03, 0.0026, 0.0044, 0, by + rf + 0.0013, D.MUZZLE_Z + 0.1105 - i * 0.0165, "0b0b0d"])
+	p.append_array(_spans(zy.call(D.GUARD_OL), 8, "1d1e21"))
+	p.push_back(["b", 0.03, 0.0190, 0.0050, 0, D.TRIGGER_AT.y - 0.0090, D.TRIGGER_AT.z - 0.0004, "34363b"])
+	p.append_array(_rows(zy.call(D.BLUE_OL), 6, blue)); p.append_array(_rows(zy.call(D.BLUE_BACK_OL), 4, blue))
+	p.append_array(_rows(zy.call([[0.193, D.SIL.y - 0.0050], [0.222, D.SIL.y - 0.0050], [0.222, D.SIL.y - 0.0094], [0.199, D.SIL.y - 0.0104]]), 2, "2a2c31"))
+	p.append_array(_rows(zy.call(D.SILVER_OL), 8, silver))
+	p.append_array(_rows(zy.call([[0.199, D.STEP.w], [D.LEN, D.STEP.w, 0.0015], [D.LEN, D.SIL.y, 0.0015], [0.199, D.SIL.y]]), 6, silver))
+	for i in 7:
+		var u0 := 0.2020 + i * 0.0054
+		for j in 3:
+			var t := (j + 0.5) / 3.0; var h := lerpf(D.SIL.y + 0.0023, D.STEP.w - 0.0022, t)
+			p.push_back(["b", 0.03, (D.STEP.w - D.SIL.y - 0.0044) / 3.0 + 0.0003, 0.0026, 0, by + h, D.MUZZLE_Z + u0 + 0.0013 + 0.0066 * t, "9ea2a8"])
+	var wr := (D.WIN.w - D.WIN.z) * 0.5; var wm := (D.WIN.z + D.WIN.w) * 0.5; var win: Array = []
+	for q: Vector2 in D._stadium(Vector2(D.WIN.x + wr, wm), Vector2(D.WIN.y - wr, wm), wr, 6): win.push_back([D.MUZZLE_Z + q.x, by + q.y])
+	p.append_array(_rows_open([zy.call([[0.026, D.SIL.x], [0.160, D.SIL.x], [0.160, D.TOP], [0.026, D.TOP]]), win], 14, black))
+	p.append_array(_rows(zy.call([[0.0, D.TOP, 0.008], [0.034, D.TOP], [0.034, D.SIL.x], [0.010, D.SIL.x], [0.016, D.SIL.y], [0.0, D.SIL.y, 0.004]]), 10, black))
+	p.append_array(_rows(zy.call([[0.150, D.TOP + 0.0008, 0.017], [D.CUT.x, D.TOP + 0.0008, 0.003], [D.CUT.x, D.STEP.w], [D.STEP.x, D.STEP.y], [0.150, D.STEP.y]]), 12, black))
+	p.append_array(_rows(zy.call([[D.CUT.y, D.STEP.w], [D.CUT.y + 0.003, D.TOP + 0.001, 0.0015], [D.LEN, D.TOP + 0.001, 0.0035], [D.LEN, D.STEP.w]]), 10, black))
+	p.append_array(_rows(zy.call([[0.226, D.TOP + 0.0005], [0.231, D.TOP + 0.0068, 0.0015], [0.2465, D.TOP + 0.0068, 0.0015], [0.248, D.TOP + 0.0005]]), 3, black))
+	p.append_array(_rows(zy.call([[0.006, D.TOP - 0.001], [0.0085, D.TOP + 0.0055, 0.001], [0.0155, D.TOP + 0.0055, 0.001], [0.017, D.TOP - 0.001]]), 3, black))
+	p.push_back(["s", 0.0016, 0, by + D.TOP + 0.0035, D.MUZZLE_Z + 0.0172, "77ff3a"]); p.push_back(["s", 0.0016, 0, by + D.TOP + 0.0044, D.MUZZLE_Z + 0.2487, "77ff3a"])
+	return p
+
 ## outlines seen from the side (their points [z, y]: the first the edge, the others holes through it) as n boxes across
 ## them one above another, each row a box for each run between where it crosses them (so holes and hollows are left open)
 static func _rows_open(polys: Array, n: int, col: String) -> Array:
@@ -497,6 +553,7 @@ static func build(id: String) -> Node3D:
 	if id == "lmg": return GatlingArt.build()   # (and the rubber-band gatling, 1.55.0)
 	if id == "shotgun": return WaterArt.build()   # (and the pump water gun, 1.56.0)
 	if id == "ruler": return RulerArt.build()   # (and the 30 cm ruler the jab swings, 1.58.0)
+	if id == "pistol": return DartGunArt.build()   # (and the dart pistol, 1.63.0)
 	var g := Node3D.new()
 	for p0: Array in parts(id):
 		var p := p0.duplicate(); var tag := ""
@@ -540,7 +597,10 @@ const RELOAD_SND := {
 	# flicked off, the next one pressed onto the star, the snap that shuts the cylinder
 	"smg": [[0.04, "toy_cyl_open"], [0.28, "toy_ring_off"], [0.66, "toy_ring_on"], [0.86, "toy_cyl_shut"]],
 	"rocket": [[0.30, "toy_rocket_in"], [0.74, "toy_hammer"]],   # (BottleArt.RL: the next rocket pushed into the bottle; the hammer cocked, BottleArt.COCK)
-	"pistol": [[0.1, "toy_click"], [0.7, "toy_mag_in"]], "gl": [[0.17, "toy_mag_out"], [0.57, "toy_mag_in"], [0.65, "toy_ball_pop", "empty"], [0.71, "toy_draw"]], "lmg": GatlingArt.RELOAD_SND,   # (the rubber-band gatling's: each barrel's band hooked on, drawn out and let snap home, GatlingArt)
+	"gl": [[0.17, "toy_mag_out"], [0.57, "toy_mag_in"], [0.65, "toy_ball_pop", "empty"], [0.71, "toy_draw"]], "lmg": GatlingArt.RELOAD_SND,   # (the rubber-band gatling's: each barrel's band hooked on, drawn out and let snap home, GatlingArt)
+	# the dart pistol (DartGunArt's moments, 1.63.0): the next dart's point set in the hole at the slide's back, the dart
+	# slid home and the spring taking it
+	"pistol": [[DartGunArt.R_IN, "toy_din"], [DartGunArt.R_HOME, "toy_dhome"]],
 	# the toy flamethrower (TorchArt's moments): the lid pushed shut, each latch flipped, the can lifted out, the next one home
 	# on the valve, each strap pressed shut, the lid flicked open, the wheel struck, the pilot lit
 	"flame": [[0.095, "toy_zippo_close"], [0.14, "toy_latch"], [0.19, "toy_latch"], [0.33, "toy_can_out"], [0.67, "toy_can_in"], [0.75, "toy_latch"], [0.80, "toy_latch"],
@@ -578,4 +638,5 @@ static func pose(g: Node3D, id: String, f: float, mag: float, max_mag: float, si
 		"sniper": return XbowArt.pose(g, f, mag, max_mag, since)   # the tack crossbow: the trigger, the latch, the string and the bow, the tacks, the cork strips, your hands
 		"lmg": return GatlingArt.pose(g, f, mag, max_mag, since)   # the rubber-band gatling: the barrels and their bands, the gears, the crank, your hands
 		"shotgun": return WaterArt.pose(g, f, mag, max_mag, since)   # the pump water gun: the trigger, the pump and the plunger, the water in the tank, its cap, the bottle, your hands
+		"pistol": return DartGunArt.pose(g, f, mag, max_mag, since)   # the dart pistol: the trigger, the spring, the dart in it (blue and red by turns) and the next one loaded, your hands
 	return {}

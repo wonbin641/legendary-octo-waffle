@@ -239,10 +239,22 @@ const ROUND := {"pistol": "dart", "shotgun": "drop", "rifle": "dart2", "smg": "c
 ## one round, about k pixels tall, with its middle at c; n picks a bouncy ball's colour
 static func ammo(ci, icon: String, c: Vector2, k: float, a := 1.0, n := 0) -> void:
 	match icon:
-		"dart", "dart2":   # a foam dart: the shaft and its rubber head (the pistol's white with a red sucker, the blaster's blue with an orange tip)
-			var body := Color("f2f2f2") if icon == "dart" else Color("3d8bd4"); var head := RED if icon == "dart" else ORANGE
+		"dart":   # the dart pistol's steel dart (1.63.0; a foam dart with a red sucker until then): its black point up, the knurled barrel, the thin shaft, the blue flight (its fins out to their span, a white stripe along their edge)
+			var fc := Color("1f6fe0")
+			solid(ci, Rect2(c.x - k * 0.035, c.y - k * 0.5, k * 0.07, k * 0.09), Color(Color("1a1a1c"), a))
+			solid(ci, Rect2(c.x - k * 0.075, c.y - k * 0.42, k * 0.15, k * 0.30), Color(Color("d4d7db"), a))
+			for i in 3: solid(ci, Rect2(c.x - k * 0.075, c.y - k * (0.395 - i * 0.09), k * 0.15, k * 0.055), Color(Color("7d8186"), a))
+			solid(ci, Rect2(c.x - k * 0.025, c.y - k * 0.12, k * 0.05, k * 0.30), Color(Color("101113"), a))
+			var hw := [0.05, 0.10, 0.15, 0.19]   # (the fins widening from the shaft out to their span in steps, then straight on to the flight's end)
+			for i in 4:
+				var yy := c.y + k * (0.10 + 0.045 * i); var w: float = k * float(hw[i]); var inner: float = k * (float(hw[i - 1]) if i > 0 else 0.02)
+				solid(ci, Rect2(c.x - w, yy, w * 2.0, k * 0.045 if i < 3 else c.y + k * 0.5 - yy), Color(fc, a))
+				solid(ci, Rect2(c.x - w, yy, w - inner, maxf(1.0, k * 0.03)), Color(Color("f2f2ee"), a)); solid(ci, Rect2(c.x + inner, yy, w - inner, maxf(1.0, k * 0.03)), Color(Color("f2f2ee"), a))
+			solid(ci, Rect2(c.x - k * 0.02, c.y + k * 0.10, k * 0.04, k * 0.40), Color(fc.darkened(0.35), a))
+		"dart2":   # a foam dart: the shaft and its rubber head (the blaster's blue with an orange tip)
+			var body := Color("3d8bd4")
 			solid(ci, Rect2(c.x - k * 0.15, c.y - k * 0.12, k * 0.3, k * 0.6), Color(body, a)); solid(ci, Rect2(c.x - k * 0.15, c.y + k * 0.34, k * 0.3, k * 0.14), Color(body.darkened(0.25), a))
-			disc(ci, c + Vector2(0, -k * 0.22), k * 0.25, Color(head, a))
+			disc(ci, c + Vector2(0, -k * 0.22), k * 0.25, Color(ORANGE, a))
 		"drop":   # a drop of water
 			drop(ci, c, k * 0.95, Color(BLUE, a)); disc(ci, c + Vector2(-k * 0.1, k * 0.1), k * 0.09, Color(1, 1, 1, 0.75 * a))
 		"cap":   # a paper cap off the ring

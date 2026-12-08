@@ -265,8 +265,15 @@ SOUNDS = {
     'toy_fuse': lambda: [N(0.55, 'highpass', 6800, 4600, 0.6, 0.45), N(0.06, 'bandpass', 2600, 1800, 2, 0.5), T('square', 1800, 1200, 0.02, 0.1)],
     'toy_tube': lambda: [N(0.2, 'lowpass', 800, 300, 0.8, 0.5), T('sine', 240, 150, 0.12, 0.3, 0.14)],
     # the rest of the toy box
-    'toy_shot_pistol': lambda: [T('sine', 520, 210, 0.07, 0.6), N(0.04, 'lowpass', 1800, 500, 0.8, 0.5)],
-    'toy_hit_pistol': lambda: [T('sine', 380, 200, 0.06, 0.4), N(0.03, 'bandpass', 1200, 700, 1.5, 0.3)],
+    # the dart pistol (1.63.0, DartGunArt), as the owner's film has it go off: the sear's click, the spring's thwack and its
+    # coil ringing a moment (a short 'boing'), the puff of air out of the muzzle and the dart's whoosh away. (The noise it
+    # drew when it was the suction-dart pistol's, drawn and dropped: the sounds after it keep theirs)
+    'toy_shot_pistol': lambda: [SPENT(0.04), NO(5500, 0.006, 'highpass', 5500, 3500, 0.7, 0.7), NO(5501, 0.025, 'bandpass', 1800, 900, 1.0, 0.6), T('triangle', 260, 140, 0.05, 0.45),
+                                T('sine', 820, 760, 0.18, 0.16, 0.005), T('sine', 1640, 1520, 0.09, 0.06, 0.005), NO(5502, 0.08, 'lowpass', 2200, 500, 0.8, 0.35, 0.004),
+                                NO(5503, 0.12, 'bandpass', 2600, 1200, 1.5, 0.12, 0.01)],
+    # ...its dart's soft point striking a toy soldier: a plastic 'tok', the flight's flutter
+    'toy_hit_pistol': lambda: [SPENT(0.03), T('sine', 300, 180, 0.05, 0.45), NO(5504, 0.012, 'bandpass', 2000, 1300, 1.4, 0.4), T('sine', 1200, 1050, 0.02, 0.08),
+                               T('sawtooth', 190, 175, 0.06, 0.04, 0.01)],
     'toy_shot_gl': lambda: [T('triangle', 260, 110, 0.16, 0.8), T('sine', 520, 260, 0.1, 0.3), N(0.04, 'bandpass', 1500, 600, 1.5, 0.4)],
     # the rubber-band gatling (1.55.0, GatlingArt): each shot a band let go off its barrel's tip: the snap as it leaves the
     # peg, the rubber's short slap and its low twang dying at once, the wooden tick of the finger that let it go (the noise
@@ -918,6 +925,19 @@ SOUNDS = {
                          + crackle(5423, 0.5, 70.0, 0.38, 0.006, 3600.0)
                          + [NO(5430 + i, 0.02, 'bandpass', f, f * 0.7, 2.4, g, dl) for i, (f, g, dl) in enumerate(FIG_FALL)]
                          + [swept(5440, 1.4, 'highpass', 0.7, lambda t: 2400 + 600 * math.exp(-t / 0.3), lambda t: 0.09 * min(1.0, t / 0.05) * math.exp(-t / 0.5), 0.02)],
+    # stage 5's dart pistol (1.63.0, DartGunArt; its shot and its strike on a soldier are toy_shot_pistol, toy_hit_pistol):
+    # its dart going into a wall, the floor or the furniture as the film's go into the dartboard: the point's crack, a deep
+    # 'thock', the flight buzzing a moment after
+    'toy_dstick': lambda: [NO(5506, 0.006, 'highpass', 4800, 3200, 0.8, 0.45), T('sine', 160, 95, 0.07, 0.6), NO(5507, 0.04, 'lowpass', 900, 250, 0.8, 0.5),
+                           T('sawtooth', 210, 190, 0.12, 0.06, 0.008), T('sine', 420, 380, 0.05, 0.08, 0.004)],
+    # ...one falling off what it struck, onto the floor: its steel barrel's clink, a little bounce
+    'toy_ddrop': lambda: [T('sine', 2400, 2300, 0.05, 0.12), T('sine', 3700, 3600, 0.03, 0.06), NO(5508, 0.006, 'highpass', 5000, 3500, 0.8, 0.3),
+                          T('sine', 2350, 2250, 0.035, 0.06, 0.07), NO(5509, 0.005, 'highpass', 5000, 3500, 0.8, 0.15, 0.07)],
+    # ...a reload: the next dart's point set in the hole at the slide's back (a small plastic tick) and slid in along it
+    'toy_din': lambda: [NO(5510, 0.008, 'bandpass', 3200, 2400, 2, 0.7), T('square', 1400, 1200, 0.008, 0.12), NO(5511, 0.26, 'bandpass', 1200, 2200, 1.8, 0.2, 0.03)],
+    # ...home: its catch and the spring taking it (a short ring)
+    'toy_dhome': lambda: [NO(5512, 0.006, 'highpass', 4500, 3000, 0.8, 0.5), T('square', 1100, 900, 0.012, 0.12), NO(5513, 0.02, 'bandpass', 1600, 900, 1.2, 0.35),
+                          T('sine', 700, 650, 0.14, 0.12, 0.004), T('sine', 1400, 1300, 0.07, 0.04, 0.004)],
 }
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]

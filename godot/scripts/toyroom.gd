@@ -92,7 +92,9 @@ func build(w: World, group: Node3D) -> void:
 	box(-HALF, -0.6, -HALF, HALF, -0.5, HALF, "6e4f30", "wood", false)
 	for wl in [[-HALF - 1.0, -HALF, -HALF, HALF], [HALF, -HALF, HALF + 1.0, HALF], [-HALF, -HALF - 1.0, HALF, -HALF], [-HALF, HALF, HALF, HALF + 1.0]]:
 		if wl[1] == HALF and _skip("south_wall"): continue   # (bedtime: the wall with the room's door in it)
-		box(wl[0], 0, wl[1], wl[2], 46.0, wl[3], "cfe3ea"); box(wl[0] - (0.0 if wl[2] - wl[0] > 5 else 0.3), 0, wl[1] - (0.3 if wl[2] - wl[0] > 5 else 0.0), wl[2] + (0.0 if wl[2] - wl[0] > 5 else 0.3), 2.2, wl[3] + (0.3 if wl[2] - wl[0] > 5 else 0.0), "f4f1e8", "concrete", false)
+		box(wl[0], 0, wl[1], wl[2], 46.0, wl[3], "cfe3ea")
+		var sk := [wl[0] - (0.0 if wl[2] - wl[0] > 5 else 0.3), 0.0, wl[1] - (0.3 if wl[2] - wl[0] > 5 else 0.0), wl[2] + (0.0 if wl[2] - wl[0] > 5 else 0.3), 2.2, wl[3] + (0.3 if wl[2] - wl[0] > 5 else 0.0)]
+		box(sk[0], sk[1], sk[2], sk[3], sk[4], sk[5], "f4f1e8", "concrete", false); Phys.add_trim(sk[0], sk[1], sk[2], sk[3], sk[4], sk[5])   # (the skirting: shots meet its face, nothing walks into it, 1.63.0)
 	_bed(); _desk(); _bridge(); _south(); _train(); _north()
 	if tm != null: tm.mode.build_room(self); tm.build_graph()   # the team mode's own things, then the ways the toys walk
 	# everything boxy in one mesh

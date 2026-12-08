@@ -12,6 +12,10 @@ class Box:
 
 var HALF := 66.0
 var colliders: Array[Box] = []
+## boxes a shot meets but nothing walks into, nor finds its way round (stage 5's skirting: it stands out from the room's
+## walls, drawn there but not in the way; what a shot leaves there (a dart, a tack, a wet mark) is on its face, not hidden
+## inside it on the wall behind, 1.63.0)
+var trims: Array[Box] = []
 const SPC := 8.0
 var SPN := 20
 var SPO := 80.0
@@ -26,7 +30,12 @@ func set_world_size(half: float) -> void:
 	for i in cells.size(): cells[i] = []
 
 func clear() -> void:
-	colliders.clear(); PIT = null; nav_mask = Callable()
+	colliders.clear(); trims.clear(); PIT = null; nav_mask = Callable()
+
+func add_trim(minx: float, miny: float, minz: float, maxx: float, maxy: float, maxz: float, kind := "concrete") -> Box:
+	var b := Box.new()
+	b.minx = minx; b.miny = miny; b.minz = minz; b.maxx = maxx; b.maxy = maxy; b.maxz = maxz; b.kind = kind
+	trims.push_back(b); return b
 
 func floor_y(x: float, z: float) -> float:
 	return PIT.y if PIT != null and x > PIT.x0 and x < PIT.x1 and z > PIT.z0 and z < PIT.z1 else 0.0
@@ -158,7 +167,9 @@ func raycast_static(o: Vector3, d: Vector3, max_t: float) -> bool:
 	var ex := o.x + d.x * best; var ez := o.z + d.z * best
 	# each box's three slabs in turn, x then y then z (written out: no lists made for each box)
 	var ox := o.x; var oy := o.y; var oz := o.z; var dx := d.x; var dy := d.y; var dz := d.z
-	for b in query_near(minf(o.x, ex), minf(o.z, ez), maxf(o.x, ex), maxf(o.z, ez)):
+	var near := query_near(minf(o.x, ex), minf(o.z, ez), maxf(o.x, ex), maxf(o.z, ez))
+	if not trims.is_empty(): near.append_array(trims)   # (the few a shot meets but nothing walks into: _near is made again by the next query)
+	for b in near:
 		if b.grate and not b.glass: continue
 		var t0 := 0.0; var t1 := best; var ax := -1; var sg := 0.0
 		if absf(dx) < 1e-9:
