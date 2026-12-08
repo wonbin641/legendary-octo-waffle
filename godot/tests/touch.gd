@@ -349,18 +349,41 @@ func _ready() -> void:
 	# the board on the phone (the owner's, 1.57.0): a tap on a stage's little dot starts it at once, past its briefing; a tap on the
 	# label box under the dot only picks it (the menu stays, its details beside the board); a locked stage's dot only picks it
 	Store.save = Store.save0(); main.to_menu(); await _frames(3)
+	ui.page_to(1); await _frames()   # (the menu shows again on the page with 6-1, the stage begun last: stage 1's turned to, 1.66.0)
 	var bd_b: Button = ui.stage_btns[1]; var bd_dot: Vector2 = ui.board.global_position + ui._node_pos(1)
 	var bd_box: Vector2 = bd_b.global_position + Vector2(bd_b.size.x / 2.0, 22.0 + ui._dot_r(1) + 4.0 + 18.0)
 	ui.sel = 2; ui.refresh_menu(); await _frames()
 	await _tap(bd_box); await _frames(3)
 	var bd_picked: bool = ui.sel == 1 and main.state == "menu" and ui.cur == "menu"
+	# (4-3 on the board's second page, a phone's, since 1.66.0: turned to with its arrow, and back)
+	await _tap(ui.pg_next.get_global_rect().get_center()); await get_tree().create_timer(0.4).timeout
+	var bd_page: bool = ui.page == 1 and (ui.stage_btns[15] as Button).visible and not (ui.stage_btns[1] as Button).visible
 	await _tap(ui.board.global_position + ui._node_pos(15)); await _frames(3)
 	var bd_locked: bool = ui.sel == 15 and not Store.stage_open(15) and main.state == "menu" and ui.cur == "menu"
+	await _tap(ui.pg_prev.get_global_rect().get_center()); await get_tree().create_timer(0.4).timeout
+	var bd_page0: bool = ui.page == 0 and (ui.stage_btns[1] as Button).visible
 	ui.sel = 2; ui.refresh_menu(); await _frames()
 	await _tap(bd_dot); await _frames(4)
 	var bd_started: bool = main.state != "menu" and main.game.stage == 1 and main.game.deployed and ui.cur != "brief"
-	check("the board on the phone (1.57.0): a tap on a stage's dot starts it at once, past its briefing; a tap on its label box under the dot only picks it, and so does a locked stage's dot",
-		bd_picked and bd_locked and bd_started, [bd_picked, bd_locked, main.state, main.game.stage, ui.cur, ui.sel])
+	check("the board on the phone (1.57.0): a tap on a stage's dot starts it at once, past its briefing; a tap on its label box under the dot only picks it, and so does a locked stage's dot (4-3's, on the board's second page: its arrow turns to it, 1.66.0)",
+		bd_picked and bd_page and bd_locked and bd_page0 and bd_started, [bd_picked, bd_page, bd_locked, bd_page0, main.state, main.game.stage, ui.cur, ui.sel])
+	# a finger drawn sideways over the board turns its page, and the stage it began on is not picked; a short slide picks nothing
+	# (1.66.0); the menu on the phone with nothing off the screen, squeezed, too small for a finger or lying on another, on either page
+	main.to_menu(); await _frames(3); ui.sel = 1; ui.refresh_menu(); await _frames()
+	var bs_b: Button = ui.stage_btns[2]; var bs_at: Vector2 = bs_b.global_position + Vector2(bs_b.size.x / 2.0, bs_b.size.y - 20.0)
+	await _drag(bs_at, Vector2(-110, 0)); await get_tree().create_timer(0.4).timeout
+	var bs_next: bool = ui.page == 1 and ui.sel == 1
+	var bs_issues := {"1": ui.audit()}
+	await _drag(ui.board.global_position + Vector2(ui.board.size.x * 0.3, ui.board.size.y * 0.6), Vector2(110, 0)); await get_tree().create_timer(0.4).timeout
+	var bs_back: bool = ui.page == 0 and ui.sel == 1
+	await _drag(bs_at, Vector2(-26, 0)); await get_tree().create_timer(0.4).timeout
+	var bs_short: bool = ui.page == 0 and ui.sel == 1
+	bs_issues["0"] = ui.audit(); ui.sel = 5; ui.refresh_menu(); await _frames(); bs_issues["5"] = ui.audit()
+	check("a finger drawn sideways over the board on the phone turns its page (and back), the stage it began on not picked; a short slide picks nothing (1.66.0)",
+		bs_next and bs_back and bs_short, [bs_next, bs_back, bs_short, ui.page, ui.sel])
+	check("the 작전 menu on the phone (1.66.0): nothing off the screen, squeezed, smaller than a finger or lying on another, on either page of the board and with a shut stage picked",
+		bs_issues.values().all(func(v): return (v as Array).is_empty()), bs_issues)
+	ui.sel = 2; ui.refresh_menu()
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails > 0 else 0)

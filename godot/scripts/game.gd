@@ -197,6 +197,16 @@ static func boss_pay(B: Dictionary) -> int:
 	elif Folk.KINDS.has(t): base = int(Folk.KINDS[t].money)
 	return base * 20 * Store.PAY
 
+## the bounty the menu shows on a stage's 출동 (1.66.0): what its boss pays as the stage begins (as its briefing says), 0 where it
+## pays none (a replay, a team mode, 4-3's 응애, whose end is not told before) or it has no boss
+static func bounty(st: int) -> int:
+	if Store.ship(st) == "bridge": return 0 if Store.save.cleared.has(st) else int(Robots.ROBOTS.gdrone.get("money", 1000)) * 10 * Store.PAY   # (4-2's queen bee)
+	var B: Dictionary = BOSS.get(st, {})
+	if B.is_empty() or B.type == "mite": return 0
+	if st == Store.ST_ELF: return 0 if Realm.picked() != "solo" or Store.save.best.has("t10") else boss_pay(B)   # (6-1 on your own: ModeSwap, its record t10)
+	if st == Store.ST_ALTAR and Realm.picked_altar() != "solo": return 0   # (6-B's team battles)
+	return 0 if Store.save.cleared.has(st) else boss_pay(B)
+
 ## the nearest open ground to a point on the map: room to land, not on a container, inside the fence; you face the middle of the docks
 func open_spot(x: float, z: float):
 	var rr := 0.0

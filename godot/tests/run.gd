@@ -5052,6 +5052,7 @@ func _ready() -> void:
 	var fp_globals := ["yard_exposure", "yard_tone_k", "yard_fog_density", "yard_fog_disp", "yard_fog_scene", "yard_fog_end"].filter(func(g): return ProjectSettings.has_setting("shader_globals/" + g))
 	check("vertex colours are screen colours (the compatibility renderer reads them so, Forward+ only when told); the see-through layers' globals are declared, and the tone mapping's white comes out as Godot's: 1 at the browser game's white, 1.28 at the toy room's",
 		fp_vc and fp_globals.size() == 6 and absf(Gfx.tone_k(Gfx.TONE_WHITE) - 1.0) < 0.002 and absf(Gfx.tone_k(1.0) - 1.2803) < 0.002, [fp_vc, fp_globals, Gfx.tone_k(Gfx.TONE_WHITE), Gfx.tone_k(1.0)])
+	await _menu_board(gm)   # (last: its stages begun and its sounds draw at random, and the checks before keep their same draws)
 	gm.begin(1)
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails else 0)
@@ -7251,13 +7252,150 @@ func _menu_links() -> void:
 	au.close_sub()
 	check("the menu links to the game's post on FM Korea in every build (at the right end of its top line, shorter on a phone, and in the settings), and on the web to the Windows version's installer as well; pressing one opens its page",
 		lists_ok and addr_ok and top_ok and pressed_ok and short_ok and set_ok and set_press, [lists_ok, addr_ok, top_ok, pressed_ok, short_ok, set_ok, set_press, opened])
-	# a low phone's menu (1.65.0): the name up in the top line, all seven of the rail on the screen, the board past the rail
-	au.size = Vector2(740, 320); au._layout_menu(); var rmin: Vector2 = au.rail.get_combined_minimum_size()
-	var low_ok: bool = rmin.y + 34.0 <= 320.5 and au.strip_brand.visible and not au.brand.visible and au.board.position.x >= rmin.x - 0.5
+	# a low phone's menu (1.65.0): the name up in the top line, the board past the rail. Its rail's rows a finger's size since 1.66.0
+	# (the second UI design's): 44 points, scrolling where all seven do not fit (until then they shrank to 40 to fit)
+	au.size = Vector2(740, 320); au._layout_menu(); var rmin: Vector2 = au.rail.get_combined_minimum_size(); var rsc: ScrollContainer = au.rail.get_meta("scroll")
+	var low_rows: bool = au.rail_btns.all(func(b9): return (b9 as Button).custom_minimum_size.y >= 44.0) and rsc.is_ancestor_of(au.rail_btns[6]) and rsc.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED
+	var low_ok: bool = low_rows and is_equal_approx(au.strip.size.y, Ui.TOP) and au.strip_brand.visible and not au.brand.visible and au.board.position.x >= rmin.x - 0.5
 	au.size = Vector2(1280, 720); au._layout_menu(); var pc_ok: bool = au.brand.visible and not au.strip_brand.visible and au.board.position.x >= 232.0
-	check("a low phone's menu (740 x 320): the name goes up into the top line, so that all seven buttons of the rail fit (the last ran off its bottom) and the stage board starts where the rail really ends; a computer's keeps its big name in the rail",
-		low_ok and pc_ok, [rmin, au.board.position, low_ok, pc_ok])
+	check("a low phone's menu (740 x 320): the name goes up into the top line and the stage board starts where the rail really ends; the rail's rows stay a finger's size (44) and scroll where seven do not fit (1.66.0); a computer's keeps its big name in the rail",
+		low_ok and pc_ok, [rmin, au.board.position, low_rows, low_ok, pc_ok])
 	au.free()
+
+# ---------------- the 작전 menu as the second UI design has it (1.66.0) ----------------
+func _menu_board(gm: Game) -> void:
+	var keep: Dictionary = Store.save.duplicate(true); var keep_set: Dictionary = Store.settings.duplicate(true)
+	Store.save = Store.save0(); Store.fix_save(); Store.settings.dev = false; Store.settings.realmMode = "solo"; Store.settings.altarMode = "solo"
+	var mu := Ui.new(); mu.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); mu.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
+	mu.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); mu.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf"); mu.on_settings = func() -> void: pass
+	add_child(mu); mu._build_menu(); mu.size = Vector2(915, 412); mu._layout_menu(); mu.show_screen("menu")
+	# the board's grid from its room and the names: three columns at a time on two pages on a phone's (and a tablet's enlarged as one),
+	# six on a computer's; on each page every stage inside the board, none over another, each a finger's size; the names whole in two lines
+	var grid_bad: Array = []
+	for z: Array in [[Vector2(915, 412), 1.0, 3], [Vector2(780, 360), 1.0, 3], [Vector2(740, 320), 1.0, 3], [Vector2(915, 572), 1.4, 3], [Vector2(1280, 720), 1.0, 6]]:
+		mu.size = z[0]; mu.zoom = z[1]; mu._layout_menu(); mu.set_page(0)
+		var G: Dictionary = mu.geo
+		if int(G.per) != int(z[2]) or int(G.pages) != 6 / int(z[2]): grid_bad.push_back(["grid", z[0], G.per, G.pages]); continue
+		var seen := {}
+		for p in int(G.pages):
+			mu.set_page(p)
+			var shown: Array = Store.STAGE_ORDER.filter(func(s9): return (mu.stage_btns[s9] as Button).visible)
+			for s9 in shown: seen[s9] = true
+			for i in shown.size():
+				var b: Button = mu.stage_btns[shown[i]]; var r := Rect2(b.position, b.size)
+				if r.position.x < -0.5 or r.end.x > mu.board.size.x + 0.5 or r.position.y < float(G.head) - 0.5 or r.end.y > mu.board.size.y - float(G.foot) + 0.5: grid_bad.push_back(["out", z[0], shown[i], r])
+				if r.size.x < 44.0 or r.size.y < 44.0: grid_bad.push_back(["small", z[0], shown[i], r.size])
+				for j in range(i + 1, shown.size()):
+					var o: Button = mu.stage_btns[shown[j]]
+					if r.intersection(Rect2(o.position, o.size)).get_area() > 1.0: grid_bad.push_back(["over", z[0], shown[i], shown[j]])
+				var fit: Array = mu._fit_text(str(Game.STAGES[shown[i]].name), mu.f_title, [int(G.nfs), 11], float(G.w) - 8.0, int(G.lines))
+				if int(G.lines) == 2 and "".join(fit[1]).contains("…"): grid_bad.push_back(["name", z[0], shown[i], fit])
+		if seen.size() != Store.STAGE_ORDER.size(): grid_bad.push_back(["missing", z[0], seen.size()])
+	mu.zoom = 1.0
+	check("the 작전 board (1.66.0, the second UI design's): its grid from its room and the stages' names, three columns at a time on two pages on a phone's and a tablet's enlarged as one, all six on a computer's; every stage on a page, inside the board, none over another, each 44 points or more; the names whole in two lines",
+		grid_bad.is_empty(), grid_bad)
+	# the open tracks and rings in the console's ink, not the amber (the one colour left for what to press: 출동, and the stage picked)
+	check("the board's open tracks in the console's ink (the amber until 1.66.0: kept for 출동 and the stage picked)",
+		Ui.TRACK_ON.is_equal_approx(Color(Ui.INK, 0.75)) and not Ui.TRACK_ON.is_equal_approx(Color(Ui.SODIUM, Ui.TRACK_ON.a)), Ui.TRACK_ON)
+	# the board turned to the stage picked as the menu shows again; the page arrows (past the last, a shake); none on a computer's
+	mu.size = Vector2(915, 412); mu._layout_menu(); mu.set_page(0)
+	mu.sel = 15; mu.show_screen("menu"); var pg_sel: bool = mu.page == 1 and (mu.stage_btns[15] as Button).visible and not (mu.stage_btns[1] as Button).visible
+	mu.sel = 1; mu.show_screen("menu"); pg_sel = pg_sel and mu.page == 0 and (mu.stage_btns[1] as Button).visible
+	var pg_arrows: bool = mu.pg_prev.visible and mu.pg_next.visible and mu.pg_next.size.x >= 44.0 and mu.pg_next.size.y >= 44.0 and mu.pg_next.position.x + 44.0 <= mu.board.size.x + 0.5 and mu.pg_prev.position.x + 44.0 < mu.pg_next.position.x
+	mu.pg_prev.pressed.emit(); var pg_start: bool = mu.page == 0 and mu.pg_prev.has_meta("shaking")
+	mu.pg_next.pressed.emit(); var pg_on: bool = mu.page == 1
+	mu.pg_next.pressed.emit(); var pg_end: bool = mu.page == 1 and mu.pg_next.has_meta("shaking")
+	await get_tree().create_timer(0.4).timeout
+	mu.pg_prev.pressed.emit(); var pg_back: bool = mu.page == 0
+	await get_tree().create_timer(0.4).timeout
+	mu.size = Vector2(1280, 720); mu._layout_menu(); var pg_pc: bool = not mu.pg_prev.visible and not mu.pg_next.visible and mu.page == 0 and Store.STAGE_ORDER.all(func(s9): return (mu.stage_btns[s9] as Button).visible)
+	check("the board's pages (1.66.0): turned to the stage picked as the menu shows again; its arrows a finger's size at the right of the line over it, a press past the first or the last shakes; a computer's board, all on one page, has none",
+		pg_sel and pg_arrows and pg_start and pg_on and pg_end and pg_back and pg_pc, [pg_sel, pg_arrows, pg_start, pg_on, pg_end, pg_back, pg_pc])
+	# a finger drawn sideways over the board turns its page and picks no stage as it lifts; a short slide turns nothing (and picks nothing)
+	mu.size = Vector2(915, 412); mu._layout_menu(); mu.set_page(0); mu.sel = 1; mu.refresh_menu()
+	var at: Vector2 = mu.view.get_global_rect().get_center()
+	var mb := func(p: Vector2, down: bool) -> void:
+		var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.position = p; e.pressed = down; mu._swipe(e)
+	var mm := func(p: Vector2) -> void:
+		var e := InputEventMouseMotion.new(); e.position = p; mu._swipe(e)
+	mb.call(at, true); mm.call(at + Vector2(-30, 0)); mm.call(at + Vector2(-80, 0)); mb.call(at + Vector2(-80, 0), false)
+	var sw_turn: bool = mu.page == 1 and mu.swiped
+	mu._stage_press(4); var sw_nopick: bool = mu.sel == 1
+	await get_tree().process_frame; var sw_reset: bool = not mu.swiped
+	await get_tree().create_timer(0.4).timeout
+	mb.call(at, true); mm.call(at + Vector2(20, 0)); var sw_short_mark: bool = mu.swiped; mb.call(at + Vector2(20, 0), false)
+	mu._stage_press(4); var sw_short: bool = mu.page == 1 and sw_short_mark and mu.sel == 1
+	await get_tree().process_frame
+	mb.call(at, true); mb.call(at + Vector2(90, 0), false); var sw_back: bool = mu.page == 0
+	await get_tree().create_timer(0.4).timeout
+	var out_at: Vector2 = mu.detail.get_global_rect().get_center(); mb.call(out_at, true); mb.call(out_at + Vector2(-90, 0), false); var sw_out: bool = mu.page == 0
+	mu._stage_press(2); var sw_tap: bool = mu.sel == 2 and not mu.swiped
+	check("a finger drawn sideways over the board (40 points and more) turns its page and picks no stage as it lifts; a short slide turns nothing and picks nothing; one over the details turns nothing; a tap still picks (1.66.0)",
+		sw_turn and sw_nopick and sw_reset and sw_short and sw_back and sw_out and sw_tap, [sw_turn, sw_nopick, sw_reset, sw_short, sw_back, sw_out, sw_tap, mu.page, mu.sel])
+	# 출동 with the boss's bounty, what the stage's briefing says it pays: none on a replay, in a team mode, for 4-3's 응애, or with no boss
+	Store.save = Store.save0(); Store.fix_save()
+	var bty := {}
+	for s9 in [1, 6, 5, 2, 3, 8, 14, 15, 10, 16, 4, 7, 9, 11, 13]: bty[s9] = Game.bounty(s9)
+	var bty_ok: bool = bty[1] == 40000 and bty[6] == 40000 and bty[5] == 40000 and bty[2] == 40000 and bty[3] == 100000 and bty[8] == 100000 and bty[14] == 30000 and bty[15] == 0 and bty[10] == 80000 and bty[16] == 80000 \
+		and bty[4] == 0 and bty[7] == 0 and bty[9] == 0 and bty[11] == 0 and bty[13] == 0
+	Store.save.cleared = [1, 14]; Store.save.best = {"t10": 600}; var bty_replay: Array = [Game.bounty(1), Game.bounty(14), Game.bounty(10), Game.bounty(2)]
+	Store.save = Store.save0(); Store.fix_save(); Store.settings.realmMode = "siege"; Store.settings.altarMode = "sanctum"; var bty_team: Array = [Game.bounty(10), Game.bounty(16)]
+	Store.settings.realmMode = "solo"; Store.settings.altarMode = "solo"
+	var brief_same := true
+	for s9 in [1, 14]:
+		gm.begin(s9); brief_same = brief_same and gm.boss_msg.contains(Store.won(Game.bounty(s9)))
+	Store.save.cleared = [1]; gm.begin(1); brief_same = brief_same and gm.boss_msg.contains("다시 하기") and Game.bounty(1) == 0
+	Store.save = Store.save0(); Store.fix_save()
+	mu.sel = 1; mu.refresh_menu(); var go_gain: bool = mu.d_gain == 40000 and not mu.d_go.disabled and mu.d_go.text == "출동" and mu.d_go.get_theme_color("font_color").a < 0.01
+	mu.sel = 5; mu.refresh_menu(); var go_shut: bool = mu.d_gain == 0 and mu.d_go.disabled and mu.d_msg.visible
+	Store.save.cleared = [1]; mu.sel = 1; mu.refresh_menu(); var go_replay: bool = mu.d_gain == 0 and mu.d_go.get_theme_color("font_color").is_equal_approx(Ui.NIGHT) and not mu.d_msg.visible
+	Store.save = Store.save0(); Store.fix_save()
+	check("출동 with the boss's bounty (1.66.0): 40,000원 for 1, 1-1, 1-2 and 2, 100,000원 for 3 and 3-2, 30,000원 for 4-2's queen bee, 80,000원 for 5-1 and 6-B on your own, as their briefings say; none on a replay, in a team mode, for 4-3's 응애 or where there is no boss; nothing on a shut stage's",
+		bty_ok and bty_replay == [0, 0, 0, 40000] and bty_team == [0, 0] and brief_same and go_gain and go_shut and go_replay, [bty, bty_replay, bty_team, brief_same, go_gain, go_shut, go_replay])
+	# the rail: the screen this is lit, with a bar; the rows a finger's size in ink (not amber); the workshop shut with a padlock and what
+	# opens it (its name as it was), a press on it shaking; as wide as its widest row on a phone's, the board starting past it
+	mu.size = Vector2(915, 412); mu._layout_menu(); mu.refresh_menu()
+	var ws: Button = mu.rail_btns[6]; var widest := 0.0
+	for b9: Button in mu.rail_btns: widest = maxf(widest, b9.get_combined_minimum_size().x)
+	var rail_look: bool = (mu.rail_btns[0] as Button).get_theme_stylebox("normal").bg_color.is_equal_approx(Color(Ui.INK, 0.1)) and (mu.rail_btns[1] as Button).get_theme_stylebox("hover").bg_color.is_equal_approx(Color(Ui.INK, 0.14)) \
+		and (mu.rail_btns[1] as Button).get_theme_stylebox("normal").bg_color.a < 0.01 and mu.rail_btns.all(func(b9): return (b9 as Button).custom_minimum_size.y >= 44.0)
+	var ws_shut: bool = ws.disabled and str(ws.get_meta("why")) == "6-A 후" and str(ws.get_meta("label")) == "연금술 공방" and ws.custom_minimum_size.x > mu._tw(mu.f_bold, "연금술 공방", 13) + mu._tw(mu.f_mono, "6-A 후", 11) + 40.0
+	var rail_w: bool = is_equal_approx(mu.rail.size.x, maxf(132.0, widest)) and is_equal_approx(mu.board.position.x, mu.rail.size.x)
+	var ev := InputEventMouseButton.new(); ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = true; ws.gui_input.emit(ev); var ws_shake: bool = ws.has_meta("shaking")
+	Store.save.cleared = [11]; mu.refresh_menu(); var ws_open: bool = not ws.disabled and str(ws.get_meta("why")) == "" and ws.text.contains("연금술 공방")
+	Store.save = Store.save0(); Store.fix_save(); mu.refresh_menu()
+	check("the menu's rail (1.66.0): the screen this is lit with a bar beside it, the rows 44 points and up in the console's ink (not amber); the workshop shut till 6-A with a padlock and '6-A 후' beside its name, a press shaking it; as wide as its widest row, the board past it",
+		rail_look and ws_shut and rail_w and ws_shake and ws_open, [rail_look, ws_shut, rail_w, mu.rail.size.x, widest, ws_shake, ws_open])
+	# the top line: 44 points, its links a finger's size in ink; the details' code line in steel (the amber is 출동's)
+	var lk: Button = mu.strip_links[0]
+	var top_ok: bool = is_equal_approx(mu.strip.size.y, 44.0) and lk.get_combined_minimum_size().x >= 44.0 and lk.get_combined_minimum_size().y >= 44.0 and lk.get_theme_color("font_color").is_equal_approx(Ui.INK) \
+		and mu.strip_l.get_theme_color("font_color").is_equal_approx(Ui.STEEL) and mu.d_code.get_theme_color("font_color").is_equal_approx(Ui.STEEL)
+	# a phone app's menu inside its camera hole: the top line's ends, the rail's rows and the details clear of it
+	mu.safe = [32.0, 0.0, 24.0, 0.0]; mu._layout_menu()
+	for i in 3: await get_tree().process_frame   # (the rail's rows placed inside its margin)
+	var sb9: StyleBoxFlat = mu.strip.get_theme_stylebox("panel")
+	var safe_ok: bool = is_equal_approx(sb9.content_margin_left, 44.0) and is_equal_approx(sb9.content_margin_right, 26.0) and mu.rail.size.x >= 132.0 + 32.0 and is_equal_approx(mu.detail.position.x + mu.detail.size.x, 915.0 - 24.0 - 6.0) \
+		and is_equal_approx(mu.board.position.x, mu.rail.size.x) and (mu.rail_btns[0] as Button).get_global_rect().position.x >= 32.0 - 0.5
+	mu.safe = [0.0, 0.0, 0.0, 0.0]; mu._layout_menu()
+	check("the menu's top line 44 points high with its links a finger's size in ink, its left words and the details' code line in steel (1.66.0); a phone app's menu inside its camera hole",
+		top_ok and safe_ok, [top_ok, safe_ok, sb9.content_margin_left, sb9.content_margin_right, mu.rail.size.x, mu.detail.position.x + mu.detail.size.x])
+	# the details fitted to their panel on a low phone: the note, then the list of gear, give up lines (ending in …) before anything
+	# runs out of the panel's bottom; on a bigger one the note whole
+	var fit_bad: Array = []
+	for z: Vector2 in [Vector2(740, 320), Vector2(780, 360), Vector2(915, 412)]:
+		mu.size = z; mu._layout_menu()
+		for s9 in Store.STAGE_ORDER:
+			mu.sel = s9; mu.refresh_menu()
+			var need: float = (mu.detail.get_child(0) as Control).get_combined_minimum_size().y + 2.0 * (mu.detail.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_top
+			if need > mu.detail_h + 0.5 or mu.detail.size.y > mu.detail_h + 0.5 or mu.detail.position.y + mu.detail.size.y > z.y + 0.5: fit_bad.push_back([z, s9, need, mu.detail_h])
+			if mu.d_note.text != mu.note_full and not mu.d_note.text.ends_with("…"): fit_bad.push_back([z, s9, "no …", mu.d_note.text])
+	mu.sel = 1; mu.refresh_menu(); var whole: bool = mu.d_note.text == mu.note_full and mu.d_note.text == Ui.NOTE[1]
+	mu.size = Vector2(1280, 720); mu._layout_menu(); mu.sel = 11; mu.refresh_menu(); var pc_tall: float = mu.detail.size.y
+	mu.sel = 1; mu.refresh_menu(); var pc_short: float = mu.detail.size.y
+	var pc_fit: bool = pc_short < pc_tall - 10.0 and absf(pc_short - mu.detail.get_combined_minimum_size().y) < 1.0 and is_equal_approx(mu.detail.size.x, 380.0)
+	check("the details fitted to their panel (1.66.0): on a low phone the note, then the list of gear, give up lines (the last ending in …) before anything runs out of the panel's bottom; on a bigger screen the note whole; a computer's panel as tall as what is in it, smaller again for a stage with less to say",
+		fit_bad.is_empty() and whole and pc_fit, [fit_bad, whole, pc_tall, pc_short, mu.detail.get_combined_minimum_size()])
+	mu.queue_free(); Store.save = keep; Store.settings = keep_set
 
 # ---------------- stage 2's zombie corpse shot on a touch screen (1.5.6) ----------------
 ## a zombie knocked down 30 degrees off to the side, then the game's frames for a second: the most the aim came onto the body (degrees
@@ -11212,8 +11350,12 @@ func _raid_spoils(gm: Game, pl: Player, w: World, cam: Camera3D) -> void:
 	var gauge_ok: bool = lk.gauge != null and lk.orbit != null and lk.charm != null
 	var victim: Realm.Fighter = md.demons()[0]; victim.inv = 0.0; var g0: int = lk._ghosts.size(); rm.slay(victim, rm.me)
 	var popped: bool = lk._ghosts.size() > g0 and lk._ghosts.any(func(q): return q.has("pop"))
-	check("the mythic looks, worn: each people's weapon in its skin's colours in your hands and on the party's bodies (6-A: all of them yours), the furnace cannon's pressure gauge and the obsidian staff's shards, Karnok's mace hanging from the weapon; felled by you, a small black sun over the head bursts",
-		recolored and ally_sk and gauge_ok and popped, [held_keys, recolored, ally_sk, gauge_ok, popped])
+	# (its orange ring on the sun itself, 1.66.0: made in the scene first, it could not be moved onto the sun and stayed behind at the map's middle)
+	var ring_m: Material = lk._mats.get("ecl_ring"); var suns: Array = lk._ghosts.filter(func(q): return q.has("pop"))
+	var ringed: bool = ring_m != null and suns.size() > 0 and (suns[0].n as Node3D).get_children().any(func(c): return c is MeshInstance3D and (c as MeshInstance3D).material_override == ring_m) \
+		and not lk.root.get_children().any(func(c): return c is MeshInstance3D and (c as MeshInstance3D).material_override == ring_m)
+	check("the mythic looks, worn: each people's weapon in its skin's colours in your hands and on the party's bodies (6-A: all of them yours), the furnace cannon's pressure gauge and the obsidian staff's shards, Karnok's mace hanging from the weapon; felled by you, a small black sun with its ring over the head bursts",
+		recolored and ally_sk and gauge_ok and popped and ringed, [held_keys, recolored, ally_sk, gauge_ok, popped, ringed])
 	var M := HudMain.new(); M.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); M.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); M.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf"); M.f_body = M.f_bold
 	M.game = gm; M.player = pl; M.cam = cam
 	var hud := Hud.new(); hud.m = M; var rh: RealmHud = hud.realm

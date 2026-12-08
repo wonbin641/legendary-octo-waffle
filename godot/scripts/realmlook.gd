@@ -473,10 +473,10 @@ func _flat(r: float, key: String, col: Color, y := 0.04) -> MeshInstance3D:
 	var m := _mi(_meshes["disc"], _unlit(key, col)); m.scale = Vector3(r, 1.0, r); m.position.y = y
 	return m
 
-func _ball(r: float, key: String, col: Color, half := false) -> MeshInstance3D:
+func _ball(r: float, key: String, col: Color, half := false, parent: Node3D = null) -> MeshInstance3D:
 	var k := "half" if half else "ball"
 	if not _meshes.has(k): var s := SphereMesh.new(); s.radius = 1.0; s.height = 1.0 if half else 2.0; s.is_hemisphere = half; s.radial_segments = 20; s.rings = 8; _meshes[k] = s
-	var m := _mi(_meshes[k], _unlit(key, col)); m.scale = Vector3.ONE * r
+	var m := _mi(_meshes[k], _unlit(key, col), parent); m.scale = Vector3.ONE * r
 	return m
 
 func field(fd: Dictionary) -> Dictionary:
@@ -800,7 +800,7 @@ func _eclipse_pop(v: Realm.Fighter) -> void:
 	if rm.en == null: return
 	var at := v.pos + Vector3(0, v.H + 0.55, 0)
 	var sun := _ball(0.22, "ecl_sun", Color(0.02, 0.0, 0.02, 1.0)); sun.position = at
-	var ring := _ball(0.3, "ecl_ring", Color(1.0, 0.45, 0.1, 0.6)); ring.scale = Vector3(0.36, 0.05, 0.36); sun.add_child(ring); ring.scale = Vector3(1.5, 0.22, 1.5)
+	var ring := _ball(0.3, "ecl_ring", Color(1.0, 0.45, 0.1, 0.6), false, sun); ring.scale = Vector3(1.5, 0.22, 1.5)   # (made on the sun: added to the scene first, it could not be moved onto it and stayed behind at the map's middle, 1.66.0)
 	_ghosts.push_back({"n": sun, "t": 0.5, "pop": at})
 
 ## someone off the field for good: his body and his bar

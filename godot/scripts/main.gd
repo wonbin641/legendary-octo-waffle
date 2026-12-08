@@ -169,6 +169,7 @@ func _zoom_touch() -> void:
 func _on_resize() -> void:
 	_zoom_touch()   # (a tablet turned, a page resized: the enlargement again first, then the safe area in the UI's units)
 	if OS.has_feature("mobile"): safe_in = insets_of(Rect2(DisplayServer.get_display_safe_area()), Vector2(DisplayServer.window_get_size()), get_window().content_scale_factor)
+	if ui and ui.safe != safe_in: ui.safe = safe_in.duplicate(); ui.layout()   # (the menu inside a camera hole: 1.66.0)
 	var s := get_viewport().get_visible_rect().size; var aspect := s.x / maxf(1.0, s.y)
 	# a narrow screen keeps the same width of view by opening the lens (up to 86 degrees)
 	base_fov = BASE_FOV if aspect >= 1.25 else clampf(rad_to_deg(2.0 * atan(tan(deg_to_rad(33.0)) / aspect)), BASE_FOV, 86.0)
@@ -1149,7 +1150,7 @@ func command(line: String) -> Dictionary:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		"menu": to_menu(); menu_t = float(a[1]) if a.size() > 1 else menu_t
 		"screen": ui.shop_ctx = ui.sel; ui.open_sub(a[1])
-		"select": ui.sel = int(a[1]); ui.refresh_menu()
+		"select": ui.sel = int(a[1]); ui.page_to(ui.sel); ui.refresh_menu()
 		"brief": state = "brief"; ui.open_brief(int(a[1]))
 		"back": ui.back()
 		"pause": pause_game()

@@ -17,11 +17,13 @@ const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵�
 	13: "악마의 땅 · 숲속 캠프에서 무너진 외성문, 용암 위 사슬 다리, 탑의 나선 계단을 지나 꼭대기 제단의 심연의 대군주 바알까지 · 회복 물약 상자 없음 · 보스전 총·헬멧·제트팩 필요 없음",
 	16: "악마의 칼데라 · 끓는 용암 위 세 층(감시 회랑, 쇠사슬에 매달린 제단, 유황 협곡) · 총을 든 나 혼자 악마 37과 심연의 고문관을 모두 쓰러뜨리면 클리어 · 회복 물약 상자 없음, 셋마다 물약 · 보스전 총·헬멧·제트팩 없이도 됨"}
 # (six columns: the main stages along the top, 1, 2, 3, 4-1, 5 and 6-1; each stage's later parts hang under it, 1-1 and 1-2 under 1,
-# 3-1 and 3-2 under 3, 4-2 and 4-3 under 4-1, 6-2 and 6-3 under 6-1; from 6-2 back to the left, 6-A, and 6-B under it)
-const NODE_AT := {1: [0.08, 0.17], 2: [0.248, 0.17], 3: [0.416, 0.17], 4: [0.584, 0.17], 9: [0.752, 0.17], 10: [0.92, 0.17],
-	6: [0.08, 0.50], 5: [0.08, 0.82], 7: [0.416, 0.50], 8: [0.416, 0.82], 14: [0.584, 0.50], 15: [0.584, 0.82], 11: [0.92, 0.50], 12: [0.92, 0.82], 13: [0.752, 0.50], 16: [0.752, 0.82]}
+# 3-1 and 3-2 under 3, 4-2 and 4-3 under 4-1, 6-2 and 6-3 under 6-1; from 6-2 back to the left, 6-A, and 6-B under it. Each its
+# [column, row] on the board's grid since 1.66.0, laid out from the board's room: _geom)
+const NODE_AT := {1: [0, 0], 2: [1, 0], 3: [2, 0], 4: [3, 0], 9: [4, 0], 10: [5, 0],
+	6: [0, 1], 5: [0, 2], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 11: [5, 1], 12: [5, 2], 13: [4, 1], 16: [4, 2]}
 const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [3, 7], [7, 8], [4, 14], [14, 15], [10, 11], [11, 12], [11, 13], [13, 16]]
 const BUILT := [1, 6, 5, 2, 3, 7, 8, 4, 14, 15, 9, 10, 11, 13, 16]   # stages the Godot version can play so far
+const TRACK_ON := Color(INK, 0.75)   # an open track on the board, and its arrow to the other page: the console's ink (the amber until 1.66.0)
 const DOT_HINT := "동그라미를 누르면 바로 출동"   # (over the board: a stage's dot starts it, 1.57.0)
 const RACE_SHORT := {"elf": "엘", "dwarf": "드", "orc": "오", "demon": "악"}
 
@@ -78,9 +80,9 @@ func btn(text: String, kind := "ghost", cb: Callable = Callable()) -> Button:   
 	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
 		var sb := StyleBoxFlat.new(); sb.set_content_margin_all(8); sb.content_margin_left = 16; sb.content_margin_right = 16
 		if st == "focus": sb.draw_center = false; sb.border_color = SODIUM; sb.set_border_width_all(2); sb.set_expand_margin_all(2)
+		elif kind == "rail": sb.bg_color = Color(INK, 0.0 if (st == "normal" or st == "disabled") else 0.14); sb.content_margin_left = 16; sb.content_margin_right = 12   # (the console's ink, not the amber: 1.66.0)
 		elif st == "disabled": sb.bg_color = Color(NIGHT, 0.5); sb.border_color = Color(STEEL, 0.2); sb.set_border_width_all(1)
 		elif primary: sb.bg_color = SODIUM if st == "normal" else SODIUM.lightened(0.15)
-		elif kind == "rail": sb.bg_color = Color(SODIUM, 0.0 if st == "normal" else 0.14); sb.content_margin_left = 20
 		else: sb.bg_color = Color(NIGHT, 0.6 if st == "normal" else 0.9); sb.border_color = Color(STEEL, 0.45 if st == "normal" else 0.95); sb.set_border_width_all(1)
 		b.add_theme_stylebox_override(st, sb)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(c, NIGHT if primary else INK)
@@ -107,16 +109,16 @@ func open_link(url: String) -> void:
 	if OS.has_feature("web"): JavaScriptBridge.eval("try{window.open(%s, '_blank', 'noopener')}catch(e){}" % JSON.stringify(url))
 	else: OS.shell_open(url)
 
-## a link in the menu's top line: plain text in the line's own letters that opens its page
+## a link in the menu's top line: plain text in the line's own letters that opens its page (in the console's ink, as wide and as tall
+## as a finger: 44 points, 1.66.0)
 func _link_btn(text: String, url: String) -> Button:
-	var b := Button.new(); b.text = text; b.flat = true; b.focus_mode = Control.FOCUS_ALL; b.set_meta("url", url)
+	var b := Button.new(); b.text = text; b.flat = true; b.focus_mode = Control.FOCUS_ALL; b.set_meta("url", url); b.custom_minimum_size = Vector2(44, 44)
 	b.add_theme_font_override("font", f_mono); b.add_theme_font_size_override("font_size", 12)
-	for c in ["font_color", "font_focus_color"]: b.add_theme_color_override(c, SODIUM)
-	for c in ["font_hover_color", "font_pressed_color"]: b.add_theme_color_override(c, INK)
-	var fs := StyleBoxFlat.new(); fs.draw_center = false; fs.border_color = SODIUM; fs.set_border_width_all(1); fs.content_margin_left = 6; fs.content_margin_right = 6
+	for c in ["font_color", "font_focus_color", "font_hover_color", "font_pressed_color"]: b.add_theme_color_override(c, INK)
+	var fs := StyleBoxFlat.new(); fs.draw_center = false; fs.border_color = SODIUM; fs.set_border_width_all(1); fs.content_margin_left = 10; fs.content_margin_right = 10
 	b.add_theme_stylebox_override("focus", fs)
 	for st in ["normal", "hover", "pressed"]:
-		var e := StyleBoxEmpty.new(); e.content_margin_left = 6; e.content_margin_right = 6; b.add_theme_stylebox_override(st, e)
+		var e := StyleBoxFlat.new(); e.bg_color = Color(INK, 0.1 if st == "pressed" else (0.06 if st == "hover" else 0.0)); e.content_margin_left = 10; e.content_margin_right = 10; b.add_theme_stylebox_override(st, e)
 	b.pressed.connect(func() -> void: open_link(url))
 	return b
 
@@ -159,7 +161,7 @@ func show_screen(key: String) -> void:
 	for k in screens: (screens[k] as Control).visible = k == key
 	_opening = true   # (opened afresh: its list starts at the top)
 	match key:
-		"menu": refresh_menu()
+		"menu": page_to(sel); refresh_menu()   # (the board on the page with the stage picked)
 		"shop": render_shop()
 		"loadout": render_loadout()
 		"custom": render_custom()
@@ -220,6 +222,7 @@ func _ready() -> void:
 
 ## a keyboard on a touch screen (a tablet's): from its first key on, the screens' first buttons take the focus as on a computer
 func _input(e: InputEvent) -> void:
+	_swipe(e)   # (the board's pages: a finger drawn sideways over it, 1.66.0)
 	if not is_touch or key_mode or not (e is InputEventKey and (e as InputEventKey).pressed): return
 	key_mode = true
 	if cur != "" and screens.has(cur) and get_viewport().gui_get_focus_owner() == null:
@@ -233,13 +236,29 @@ func build() -> void:
 	resized.connect(layout); layout()
 
 # ================= the main menu: the harbour control console =================
+# 1.66.0, the owner's pick from the UI comparison (its second design): the one colour kept for what to press (출동) and the stage
+# picked, the open tracks and rings in the console's ink; the board's grid worked out from its room and the stages' names (six
+# columns, or three at a time on two pages where a name would not fit two lines in one); the line over the board on a plate, with
+# the pages' arrows; the screen this is marked on the rail and the workshop shut with a padlock; 출동 with the boss's bounty;
+# everything a finger presses 44 points or more; a phone app's menu inside its camera hole; a press on what cannot be done yet shakes
+const TOP := 44.0   # the top line's height (34 until 1.66.0: its links now a finger's size)
+var view: Control   # the board's tracks and stages, apart from its head and legend, so that a page slides alone
+var pg_prev: Button; var pg_next: Button   # the board's pages
+var page := 0   # the board's page shown (a narrow board's three columns at a time)
+var geo := {}   # the board's grid as last laid out (_geom)
+var safe := [0.0, 0.0, 0.0, 0.0]   # the phone app's safe area round a camera hole (main's safe_in): left, top, right, bottom
+var d_gain := 0   # the bounty 출동 shows (0: none)
+var swiped := false; var _swipe_x0 = null   # a finger drawn sideways over the board: its page turns, and no stage is picked
+var detail_h := 0.0   # the details' panel's height as laid out: a phone's as tall as the screen allows (0: a computer's, as tall as what is in it)
+var note_full := ""; var spec_full := ""   # the details' note and list of gear before _fit_detail shortens them
+
 func _build_menu() -> void:
 	var root := Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); screens["menu"] = root
-	var sb := _box(Color(NIGHT, 0.92), LINE, 0, 8); sb.content_margin_top = 0; sb.content_margin_bottom = 0   # (the links touched over the line's whole height: 1.65.0)
+	var sb := _box(Color(NIGHT, 0.92), LINE, 0, 0); sb.content_margin_left = 12; sb.content_margin_right = 2   # (the links touched over the line's whole height: 1.65.0)
 	strip = PanelContainer.new(); strip.add_theme_stylebox_override("panel", sb); root.add_child(strip)
-	var sh := hbox(18); strip.add_child(sh)
-	strip_brand = Control.new(); strip_brand.custom_minimum_size = Vector2(66, 0); strip_brand.mouse_filter = Control.MOUSE_FILTER_IGNORE; strip_brand.draw.connect(_draw_strip_brand); sh.add_child(strip_brand)
-	strip_l = lbl("● 7번 야드 관제", f_mono, 12, SODIUM); strip_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; strip_l.clip_text = true; strip_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; strip_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; sh.add_child(strip_l)
+	var sh := hbox(14); strip.add_child(sh)
+	strip_brand = Control.new(); strip_brand.custom_minimum_size = Vector2(ceilf(_tw(f_title, "야르 07", 22)) + 2.0, 0); strip_brand.mouse_filter = Control.MOUSE_FILTER_IGNORE; strip_brand.draw.connect(_draw_strip_brand); sh.add_child(strip_brand)
+	strip_l = lbl("● 7번 야드 관제", f_mono, 12, STEEL); strip_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; strip_l.clip_text = true; strip_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; strip_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; sh.add_child(strip_l)
 	strip_r = lbl("", f_mono, 12, INK); strip_r.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; sh.add_child(strip_r)
 	strip_links.clear()
 	for k: Array in menu_links(OS.has_feature("web")):   # (the links, at the line's right end)
@@ -249,30 +268,41 @@ func _build_menu() -> void:
 	brand = Control.new(); brand.custom_minimum_size = Vector2(0, 150); rv.add_child(brand); brand.draw.connect(_draw_brand)
 	var items := [["작전", func() -> void: show_screen("menu")], ["상점", func() -> void: shop_ctx = sel; open_sub("shop")], ["무기 편성", func() -> void: open_sub("loadout")],
 		["총기 커스텀", func() -> void: open_sub("custom")], ["도감", func() -> void: open_sub("codex")], ["설정 · 저장", func() -> void: open_sub("settings")], ["연금술 공방", func() -> void: open_sub("workshop")]]
-	var rg := GridContainer.new(); rg.columns = 1; rg.add_theme_constant_override("h_separation", 0); rg.add_theme_constant_override("v_separation", 0); rv.add_child(rg); rail.set_meta("grid", rg)
+	# (its rows a finger's size, 44 points and up: on a low screen they scroll, 1.66.0)
+	var rs := ScrollContainer.new(); rs.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; rs.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	rs.size_flags_vertical = Control.SIZE_EXPAND_FILL; rs.scroll_deadzone = int(TOUCH_SLOP); rv.add_child(rs); rail.set_meta("scroll", rs)
+	var rg := GridContainer.new(); rg.columns = 1; rg.add_theme_constant_override("h_separation", 0); rg.add_theme_constant_override("v_separation", 0); rg.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rs.add_child(rg); rail.set_meta("grid", rg)
 	for i in items.size():
 		var b := btn("", "rail", items[i][1]); b.set_meta("label", items[i][0]); b.set_meta("num", "%02d" % (i + 1)); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rg.add_child(b); rail_btns.push_back(b)
-	var sp := Control.new(); sp.size_flags_vertical = Control.SIZE_EXPAND_FILL; rv.add_child(sp)
-	var bug := lbl("버그 제보\nccoo112@naver.com", f_mono, 10, STEEL); var bm := MarginContainer.new(); bm.add_theme_constant_override("margin_left", 20); bm.add_theme_constant_override("margin_bottom", 12); bm.add_child(bug); rv.add_child(bm); rail.set_meta("bug", bm)
+		b.draw.connect(_draw_rail.bind(b))
+	(rail_btns[0] as Button).add_theme_stylebox_override("normal", _rail_box(Color(INK, 0.1)))   # (작전, the screen this is: lit, with a bar beside it)
+	(rail_btns[6] as Button).gui_input.connect(_shut_press.bind(rail_btns[6]))   # (the workshop, shut until 6-A: a press shakes it)
+	var bug := lbl("버그 제보\nccoo112@naver.com", f_mono, 11, STEEL); var bm := MarginContainer.new(); bm.add_theme_constant_override("margin_left", 16); bm.add_theme_constant_override("margin_bottom", 12); bm.add_theme_constant_override("margin_top", 8); bm.add_child(bug); rv.add_child(bm); rail.set_meta("bug", bm)
 	board = Control.new(); root.add_child(board); board.draw.connect(_draw_board)
+	view = Control.new(); view.clip_contents = true; view.mouse_filter = Control.MOUSE_FILTER_IGNORE; board.add_child(view); view.draw.connect(_draw_view)
 	for s in Store.STAGE_ORDER:
 		var b := Button.new(); b.flat = true; b.focus_mode = Control.FOCUS_ALL
 		var fs := StyleBoxFlat.new(); fs.draw_center = false; fs.border_color = SODIUM; fs.set_border_width_all(2); b.add_theme_stylebox_override("focus", fs)
 		for st in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 		b.gui_input.connect(func(ev: InputEvent) -> void: _stage_down(s, ev))
-		b.pressed.connect(func() -> void: _stage_press(s)); board.add_child(b); stage_btns[s] = b
-	detail = PanelContainer.new(); detail.add_theme_stylebox_override("panel", _box(Color(NIGHT, 0.74), LINE, 1, 14)); root.add_child(detail)
+		b.button_down.connect(view.queue_redraw); b.button_up.connect(view.queue_redraw)   # (its label box lit while pressed)
+		b.pressed.connect(func() -> void: _stage_press(s)); view.add_child(b); stage_btns[s] = b
+	pg_prev = _pager(-1); pg_next = _pager(1)
+	detail = PanelContainer.new(); detail.add_theme_stylebox_override("panel", _box(Color(NIGHT, 0.9), LINE, 1, 14)); root.add_child(detail)
+	detail.draw.connect(func() -> void: _brackets(detail, Rect2(Vector2.ZERO, detail.size)))
 	var dv := vbox(8); detail.add_child(dv)
-	d_code = lbl("", f_mono, 12, SODIUM); dv.add_child(d_code)
+	d_code = lbl("", f_mono, 12, STEEL); dv.add_child(d_code)   # (the console's steel: the amber is 출동's alone, 1.66.0)
 	d_name = lbl("", f_title, 34, INK); dv.add_child(d_name)
 	d_note = lbl("", f_body, 13, INK, true); dv.add_child(d_note)
 	var grid := GridContainer.new(); grid.columns = 2; grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 8); dv.add_child(grid); detail.set_meta("grid", grid)
 	var c1 := PanelContainer.new(); c1.add_theme_stylebox_override("panel", _box(Color(NIGHT, 0.6), LINE, 1, 8)); c1.size_flags_horizontal = Control.SIZE_EXPAND_FILL; grid.add_child(c1)
-	var c1v := vbox(2); c1.add_child(c1v); c1v.add_child(lbl("최단 기록", f_mono, 10, STEEL)); d_best = lbl("—", f_bold, 18, INK); c1v.add_child(d_best)
+	var c1v := vbox(2); c1.add_child(c1v); c1v.add_child(lbl("최단 기록", f_mono, 11, STEEL)); d_best = lbl("—", f_bold, 18, INK); c1v.add_child(d_best)
 	var c2 := PanelContainer.new(); c2.add_theme_stylebox_override("panel", _box(Color(NIGHT, 0.6), LINE, 1, 8)); c2.size_flags_horizontal = Control.SIZE_EXPAND_FILL; grid.add_child(c2)
-	var c2v := vbox(2); c2.add_child(c2v); c2v.add_child(lbl("권장 스펙", f_mono, 10, STEEL)); d_spec = lbl("", f_bold, 18, VITAL); c2v.add_child(d_spec)
+	var c2v := vbox(2); c2.add_child(c2v); c2v.add_child(lbl("권장 스펙", f_mono, 11, STEEL)); d_spec = lbl("", f_bold, 18, VITAL); c2v.add_child(d_spec)
 	d_spec_list = lbl("", f_body, 12, STEEL, true); dv.add_child(d_spec_list)
 	d_go = btn("출동", "primary", func() -> void: _to_brief()); d_go.set_meta("first", true); dv.add_child(d_go)
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]: (d_go.get_theme_stylebox(st) as StyleBoxFlat).content_margin_top = 4; (d_go.get_theme_stylebox(st) as StyleBoxFlat).content_margin_bottom = 4   # (44 high on a phone, as the UI kit's)
+	d_go.draw.connect(_draw_go); d_go.gui_input.connect(_shut_press.bind(d_go))   # (the boss's bounty on it; shut, a press shakes it)
 	var row := hbox(); dv.add_child(row); detail.set_meta("row", row)
 	var b1 := btn("상점", "ghost", func() -> void: shop_ctx = sel; open_sub("shop")); b1.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(b1)
 	var b2 := btn("무기 편성", "ghost", func() -> void: open_sub("loadout")); b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(b2)
@@ -288,52 +318,89 @@ func _draw_brand() -> void:
 	var m := _mode()
 	if m == "pc":
 		brand.draw_string(f_title, Vector2(20, 62), "야르", HORIZONTAL_ALIGNMENT_LEFT, -1, 60, INK); brand.draw_string(f_title, Vector2(20, 116), "07", HORIZONTAL_ALIGNMENT_LEFT, -1, 60, SODIUM)
-		brand.draw_string(f_mono, Vector2(20, 140), "단독 작전 · 작업 지시서", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, STEEL)
+		brand.draw_string(f_mono, Vector2(20, 140), "단독 작전 · 작업 지시서", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL)
 	else:
-		brand.draw_string(f_title, Vector2(14, 32), "야르", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, INK); brand.draw_string(f_title, Vector2(66, 32), "07", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, SODIUM)
+		brand.draw_string(f_title, Vector2(14 + float(safe[0]), 32), "야르", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, INK); brand.draw_string(f_title, Vector2(66 + float(safe[0]), 32), "07", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, SODIUM)
 
 func _draw_strip_brand() -> void:
-	var y := strip_brand.size.y / 2.0 + 7.0; var w := f_title.get_string_size("야르 ", HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
-	strip_brand.draw_string(f_title, Vector2(0, y), "야르", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, INK); strip_brand.draw_string(f_title, Vector2(w, y), "07", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, SODIUM)
+	var y := _base(f_title, 22, 0.0, strip_brand.size.y); var w := _tw(f_title, "야르 ", 22)
+	strip_brand.draw_string(f_title, Vector2(0, y), "야르", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, INK); strip_brand.draw_string(f_title, Vector2(w, y), "07", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, SODIUM)
 
 func _layout_menu() -> void:
 	if strip == null: return
-	var m := _mode(); var W := size.x; var H := size.y; var top := 34.0
+	var m := _mode(); var W := size.x; var H := size.y; var sl := float(safe[0]); var st := float(safe[1]); var sr := float(safe[2]); var sbt := float(safe[3]); var top := TOP + st
+	var ssb := strip.get_theme_stylebox("panel") as StyleBoxFlat; ssb.content_margin_left = 12.0 + sl; ssb.content_margin_right = 2.0 + sr; ssb.content_margin_top = st
 	strip.position = Vector2.ZERO; strip.size = Vector2(W, top)
 	for lb: Button in strip_links: lb.text = str(lb.get_meta("long" if m == "pc" else "short"))   # (shorter on a phone)
-	var rw := 232.0 if m == "pc" else (132.0 if m == "phone" else W)
 	var small := m != "pc"
 	brand.custom_minimum_size.y = 150.0 if m == "pc" else (44.0 if m == "portrait" else 0.0); brand.visible = m != "phone"; strip_brand.visible = m == "phone"   # (a phone: the name in the top line, 1.65.0)
+	# the rail's rows: 46 on a computer's, 44 to 48 on a phone's (they scroll where seven do not fit, 1.66.0)
+	var row_h := 46.0 if m == "pc" else (44.0 if m == "portrait" else clampf(floorf((H - top - sbt) / rail_btns.size()), 44.0, 48.0))
 	for b: Button in rail_btns:
-		b.text = ("%s   %s" % [b.get_meta("num"), b.get_meta("label")]) if m == "pc" else str(b.get_meta("label"))
-		b.custom_minimum_size.y = 46.0 if m == "pc" else (44.0 if m == "portrait" else clampf(floorf((H - top) / rail_btns.size()), 36.0, 46.0))   # a short phone: all seven still fit (the name went up to the top line: 1.65.0)
+		var shut := str(b.get_meta("why", "")) != ""   # (the workshop before 6-A: drawn by _draw_rail, with its padlock)
+		b.text = "" if shut else (("%s   %s" % [b.get_meta("num"), b.get_meta("label")]) if m == "pc" else str(b.get_meta("label")))
+		b.custom_minimum_size = Vector2(_rail_w(b, m == "pc") if shut else 0.0, row_h)
 		b.add_theme_font_size_override("font_size", 15 if m == "pc" else 13)
+	var rsb := rail.get_theme_stylebox("panel") as StyleBoxFlat; rsb.content_margin_left = sl if m != "portrait" else 0.0; rsb.content_margin_bottom = sbt if m != "portrait" else 0.0
 	(rail.get_meta("bug") as Control).visible = m == "pc"
 	(rail.get_meta("grid") as GridContainer).columns = 3 if m == "portrait" else 1
 	if m == "portrait":
 		# everything stacked: the brand and the menu on top, the map, then the picked stage
 		var rh := 44.0 + 44.0 * ceili(rail_btns.size() / 3.0) + 4; rail.position = Vector2(0, top); rail.size = Vector2(W, rh)
-		var bh := minf(H * 0.36, 320.0); board.position = Vector2(0, top + rh); board.size = Vector2(W, bh)
-		detail.position = Vector2(8, top + rh + bh + 4); detail.size = Vector2(W - 16, H - (top + rh + bh + 12))
+		var bh := minf(H * 0.36, 320.0); board.position = Vector2(sl, top + rh); board.size = Vector2(W - sl - sr, bh)
+		var dy := top + rh + bh + 4.0; detail_h = maxf(120.0, H - dy - 8.0 - sbt); detail.position = Vector2(8 + sl, dy); detail.size = Vector2(W - 16 - sl - sr, detail_h)
 	else:
-		rail.position = Vector2(0, top); rail.size = Vector2(rw, H - top); rw = maxf(rw, rail.get_combined_minimum_size().x)   # (a long name widens the rail: the board starts past it, 1.65.0)
-		var dw := 380.0 if m == "pc" else minf(300.0, W * 0.38)
-		board.position = Vector2(rw, top); board.size = Vector2(W - rw - dw - (18 if m == "pc" else 8), H - top)
-		detail.position = Vector2(W - dw - (18 if m == "pc" else 6), top + (18 if m == "pc" else 6)); detail.size = Vector2(dw, 0 if m == "pc" else H - top - 12)
+		var rw := (232.0 if m == "pc" else 132.0) + sl
+		rail.position = Vector2(0, top); rail.size = Vector2(rw, H - top); rw = maxf(rw, rail.get_combined_minimum_size().x); rail.size.x = rw   # (a long name widens the rail: the board starts past it, 1.65.0)
+		var dw := 380.0 if m == "pc" else minf(300.0, roundf(W * 0.38)); var gap := 18.0 if m == "pc" else 6.0
+		var dx := W - sr - gap - dw; var dy := top + gap
+		detail_h = 0.0 if m == "pc" else H - dy - gap - sbt; detail.position = Vector2(dx, dy); detail.size = Vector2(dw, detail_h)
 		if m == "pc": detail.reset_size(); detail.size.x = dw
+		board.position = Vector2(rw, top); board.size = Vector2(maxf(0.0, dx - gap - rw), H - top - sbt)
 	d_name.add_theme_font_size_override("font_size", 34 if m == "pc" else 22); d_note.add_theme_font_size_override("font_size", 13 if m == "pc" else 11)
 	(detail.get_meta("row") as Control).visible = m != "phone"
-	d_spec_list.add_theme_font_size_override("font_size", 12 if m == "pc" else 10)
+	d_spec_list.add_theme_font_size_override("font_size", 12 if m == "pc" else 11)
 	d_go.custom_minimum_size.y = 52.0 if m == "pc" else 44.0
 	d_go.get_parent().move_child(d_go, 4 if m == "phone" else 5)   # on a low screen the button comes before the list of gear, so it is never off the bottom
-	var pad := 8 if small else 14; (detail.get_theme_stylebox("panel") as StyleBoxFlat).set_content_margin_all(pad)
-	(detail.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color(NIGHT, 0.9 if is_touch else 0.74)   # (over the bright harbour, read on a phone: 1.65.0)
-	_place_nodes(); board.queue_redraw(); brand.queue_redraw()
+	var pad := 10 if small else 14; (detail.get_theme_stylebox("panel") as StyleBoxFlat).set_content_margin_all(pad)
+	view.position = Vector2.ZERO; view.size = board.size
+	geo = _geom(); page = clampi(page, 0, int(geo.pages) - 1)
+	_place_nodes(); board.queue_redraw(); view.queue_redraw(); brand.queue_redraw(); detail.queue_redraw(); _fit_detail()
+
+## the board's grid for its size (1.66.0): six columns where every stage's name fits two lines in one, or else three at a time on
+## two pages (a phone's); three rows; the label box two lines of name and the state under them, or one of name on a low screen
+func _geom() -> Dictionary:
+	var pc := _mode() == "pc"; var bw := board.size.x; var bh := board.size.y
+	var head := 44.0; var foot := 48.0 if pc else 0.0; var pad_x := 12.0 if pc else 6.0; var nfs := 14 if pc else 12; var lh := 17.0 if pc else 14.0
+	var need := 0.0
+	for s in Store.STAGE_ORDER: need = maxf(need, _two_line_w(str(Game.STAGES[s].name), nfs))
+	need = ceilf(need) + 8.0
+	var per := 6 if (bw - 2.0 * pad_x) / 6.0 - 8.0 >= need else 3
+	var pitch := (bw - 2.0 * pad_x) / per; var w := floorf(minf(pitch - 8.0, 150.0 if pc else 128.0))
+	var rs := 20.0 if pc else 14.0; var dot_h := 2.0 * rs + 2.0; var row_h := (bh - head - foot - 4.0) / 3.0
+	var lines := 2; var box_h := 4.0 + 2.0 * lh + 2.0 + 14.0 + 5.0
+	if dot_h + 4.0 + box_h > row_h - 2.0: lines = 1; box_h -= lh
+	var h := minf(dot_h + 4.0 + box_h, maxf(dot_h + 18.0, row_h - 2.0)); box_h = h - dot_h - 4.0   # (never over the next row's: a press there picks the stage under it, 1.65.0)
+	return {"pc": pc, "head": head, "foot": foot, "pad_x": pad_x, "per": per, "pages": 6 / per, "pitch": pitch, "w": w, "h": h, "row_h": row_h,
+		"rs": rs, "dot_h": dot_h, "box_h": box_h, "nfs": nfs, "lh": lh, "lines": lines}
+
+func _page_of(s: int) -> int: return int(NODE_AT[s][0]) / int(geo.get("per", 6))
+## the board turned to a page (dir: the way it came, for its slide; 0 for none)
+func set_page(p: int, dir := 0) -> void:
+	p = clampi(p, 0, int(geo.get("pages", 1)) - 1)
+	if p == page: return
+	page = p; _place_nodes(); board.queue_redraw(); view.queue_redraw()
+	if dir != 0:
+		view.position.x = 36.0 * dir; view.modulate.a = 0.0
+		var tw := create_tween().set_parallel(); tw.tween_property(view, "position:x", 0.0, 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC); tw.tween_property(view, "modulate:a", 1.0, 0.22)
+## the board on the page with this stage (the menu shown again, a stage picked from elsewhere)
+func page_to(s: int) -> void:
+	if geo.is_empty(): return
+	set_page(_page_of(s))
 
 func _node_pos(s: int) -> Vector2:
-	var m := _mode(); var top := 34.0 if m != "phone" else 22.0
-	var a: Array = NODE_AT[s]; var inner := Vector2(board.size.x - 24.0, board.size.y - top - (30.0 if m == "pc" else 8.0) - (10.0 if m == "pc" else 34.0))   # room for the last row's label
-	return Vector2(12.0 + a[0] * inner.x, top + a[1] * inner.y)
+	var G := geo; var c: Array = NODE_AT[s]; var col := int(c[0]) % int(G.per)
+	return Vector2(float(G.pad_x) + (col + 0.5) * float(G.pitch), float(G.head) + 2.0 + int(c[1]) * float(G.row_h) + (float(G.row_h) - float(G.h)) / 2.0 + float(G.rs) + 1.0)
 
 ## a stage's dot on the board, its radius as drawn: bigger for the one picked, smaller off a computer's screen
 func _dot_r(s: int) -> float:
@@ -349,12 +416,15 @@ func _stage_down(s: int, ev: InputEvent) -> void:
 	elif ev is InputEventScreenTouch and ev.pressed: at = (ev as InputEventScreenTouch).position
 	if at != null: (stage_btns[s] as Button).set_meta("down", [_on_dot(s, at), Time.get_ticks_msec()])
 ## a stage on the board pressed: its label box (or a key) picks it, its details beside the board and the briefing from there; its dot
-## (the owner's, 1.57.0) starts it at once, if it is open
+## (the owner's, 1.57.0) starts it at once, if it is open. A finger that turned the board's page picks nothing
 func _stage_press(s: int) -> void:
-	var b: Button = stage_btns[s]; var d = b.get_meta("down", null)
+	var b: Button = stage_btns[s]; var d = b.get_meta("down") if b.has_meta("down") else null   # (a key's press has none: get_meta with a null default said so as an error)
 	if b.has_meta("down"): b.remove_meta("down")
+	if swiped: return
 	var dot: bool = d is Array and bool(d[0]) and Time.get_ticks_msec() - int(d[1]) < 2000
-	sel = s; refresh_menu()
+	var changed := sel != s; sel = s; refresh_menu()
+	if changed:   # (the details beside the board fade in as they change, 1.66.0)
+		var dv: Control = detail.get_child(0); dv.modulate.a = 0.0; create_tween().tween_property(dv, "modulate:a", 1.0, 0.16).set_ease(Tween.EASE_OUT)
 	if dot: start_now(s)
 ## straight into a stage, as its briefing's 출동 does, with the choices the briefing last had (its mode, your people, 무적); where
 ## there is nothing to fight with, the briefing stays up to say so
@@ -362,12 +432,130 @@ func start_now(s: int) -> void:
 	if not Store.stage_open(s) or not BUILT.has(s): return
 	open_brief(s); _deploy()
 
+## a finger (or the mouse) drawn sideways over the board turns its page (more than 40 points); one that moved sideways at all picks no
+## stage as it lifts
+func _swipe(e: InputEvent) -> void:
+	if e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		var mb := e as InputEventMouseButton
+		if mb.pressed:
+			swiped = false
+			_swipe_x0 = mb.position.x if (cur == "menu" and view != null and view.is_visible_in_tree() and int(geo.get("pages", 1)) > 1 and view.get_global_rect().has_point(mb.position)) else null
+		elif _swipe_x0 != null:
+			var dx: float = mb.position.x - float(_swipe_x0); _swipe_x0 = null
+			if absf(dx) > 40.0: swiped = true; set_page(page + (1 if dx < 0.0 else -1), 1 if dx < 0.0 else -1)
+			if swiped: (func() -> void: swiped = false).call_deferred()   # (once the lifted finger has reached the stage it was on)
+	elif e is InputEventMouseMotion and _swipe_x0 != null and absf((e as InputEventMouseMotion).position.x - float(_swipe_x0)) > 14.0: swiped = true
+
 func _place_nodes() -> void:
-	var gap: float = board.size.x * (float(NODE_AT[2][0]) - float(NODE_AT[1][0]))   # (one column to the next: no label box wider, less a little)
-	var m := _mode(); var w := minf(124.0 if m == "pc" else 80.0, gap - 6.0); var h := 46.0 + (58.0 if m == "pc" else 46.0)   # the dot, then the label box
-	h = minf(h, _node_pos(6).y - _node_pos(1).y - 2.0)   # (...but never over the next row's: a press there picks the stage under it, 1.65.0)
+	var G := geo
+	if G.is_empty(): return
 	for s in stage_btns:
-		var p := _node_pos(s); (stage_btns[s] as Button).position = Vector2(clampf(p.x - w / 2, 2, board.size.x - w - 2), p.y - 22.0); (stage_btns[s] as Button).size = Vector2(w, h)
+		var b: Button = stage_btns[s]; b.visible = _page_of(s) == page
+		var p := _node_pos(s); b.position = Vector2(roundf(p.x - float(G.w) / 2.0), roundf(p.y - float(G.rs) - 1.0)); b.size = Vector2(G.w, G.h)
+	var many := int(G.pages) > 1
+	pg_prev.visible = many; pg_next.visible = many
+	if many:   # (at the right of the line over the board: ‹ 1 / 2 ›)
+		var nw := ceilf(_tw(f_mono, "%d / %d" % [page + 1, int(G.pages)], 11))
+		pg_next.position = Vector2(board.size.x - 44.0, 0); pg_prev.position = Vector2(board.size.x - 44.0 - 4.0 - nw - 4.0 - 44.0, 0)
+		pg_prev.queue_redraw(); pg_next.queue_redraw()
+
+## the line over the board (on a plate: 1.66.0) and, on a computer's, the legend
+func _draw_board() -> void:
+	var G := geo
+	if G.is_empty(): return
+	var bw := board.size.x; var head := float(G.head); var pages := int(G.pages)
+	board.draw_rect(Rect2(0, 0, bw, head), Color(NIGHT, 0.86)); board.draw_rect(Rect2(0, head - 1.0, bw, 1.0), LINE)
+	var pgn := "%d / %d" % [page + 1, pages]; var avail := bw - 14.0 - ((96.0 + ceilf(_tw(f_mono, pgn, 11))) if pages > 1 else 0.0)
+	if G.pc:   # what this is, what to do, and what a dot does (1.57.0), on one line
+		var base := _base(f_title, 18, 0.0, head); var x := 10.0
+		board.draw_string(f_mono, Vector2(x, base), "작전 경로", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL); x += _tw(f_mono, "작전 경로", 11) + 12.0
+		board.draw_string(f_title, Vector2(x, base), "스테이지를 고르세요", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK); x += _tw(f_title, "스테이지를 고르세요", 18) + 12.0
+		board.draw_string(f_mono, Vector2(x, base), _cut(DOT_HINT, f_mono, 11, 10.0 + avail - x), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL)
+	else:   # two lines, or three where two do not fit (wrapped before anything is cut)
+		var a := "작전 경로 · "; var b := "스테이지를 고르세요"
+		if _tw(f_mono, a + b, 11) <= avail:
+			var y1 := _base(f_mono, 11, 7.0, 15.0)
+			board.draw_string(f_mono, Vector2(10, y1), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL); board.draw_string(f_mono, Vector2(10.0 + _tw(f_mono, a, 11), y1), b, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, INK)
+			board.draw_string(f_mono, Vector2(10, _base(f_mono, 11, 22.0, 15.0)), _cut(DOT_HINT, f_mono, 11, avail), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL)
+		else:
+			var lines := [["작전 경로", STEEL], [b, INK], [DOT_HINT, STEEL]]
+			for i in 3: board.draw_string(f_mono, Vector2(10, _base(f_mono, 11, 1.0 + 14.0 * i, 14.0)), _cut(str(lines[i][0]), f_mono, 11, avail), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, lines[i][1])
+	if pages > 1: board.draw_string(f_mono, Vector2(pg_prev.position.x + 48.0, _base(f_mono, 11, 0.0, head)), pgn, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL)
+	if G.pc:   # the legend: the shapes as well as the colours (never colour alone)
+		var items := [["open", "도전 가능"], ["done", "클리어"], ["locked", "잠김"]]; var lw := 24.0 + 14.0 * (items.size() - 1)
+		for it in items: lw += 18.0 + _tw(f_mono, str(it[1]), 11)
+		var y := board.size.y - 38.0; var x := 22.0
+		board.draw_rect(Rect2(10, y, lw, 28), Color(NIGHT, 0.86)); board.draw_rect(Rect2(10, y, lw, 28), LINE, false, 1.0)
+		for it in items:
+			_legend_mark(Vector2(x + 6.0, y + 14.0), str(it[0]))
+			board.draw_string(f_mono, Vector2(x + 18.0, _base(f_mono, 11, y, 28.0)), str(it[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL); x += 18.0 + _tw(f_mono, str(it[1]), 11) + 14.0
+
+## the board's tracks and stages on the page shown
+func _draw_view() -> void:
+	var G := geo
+	if G.is_empty(): return
+	var pc: bool = G.pc; var bw := view.size.x; var ink := TRACK_ON
+	for t in TRACKS:
+		var a: int = t[0]; var b: int = t[1]; var on_a := _page_of(a) == page; var on_b := _page_of(b) == page
+		if not on_a and not on_b: continue
+		var A := _node_pos(a); var B := _node_pos(b); var head := PackedVector2Array()
+		if not (on_a and on_b):   # a track on to the other page: to the board's edge, an arrow there
+			var inside := A if on_a else B; var ex := bw - 3.0 if _page_of(b if on_a else a) > page else 3.0
+			if on_a: B = Vector2(ex, inside.y)
+			else: A = Vector2(ex, inside.y)
+			var sg := signf(ex - inside.x); head = PackedVector2Array([Vector2(ex, inside.y), Vector2(ex - sg * 8.0, inside.y - 6.0), Vector2(ex - sg * 8.0, inside.y + 6.0)])
+		if Store.stage_open(b): view.draw_line(A, B, ink, 4.0 if pc else 3.0)   # (open: the console's ink, as the amber was until 1.66.0)
+		else: view.draw_dashed_line(A, B, Color(INK, 0.3), 3.0 if pc else 2.0, 6.0)
+		if not head.is_empty(): view.draw_colored_polygon(head, ink)
+	for s in Store.STAGE_ORDER:
+		if _page_of(s) != page: continue
+		var p := _node_pos(s); var st: Array = _status(s); var picked: bool = s == sel; var r := _dot_r(s); var dim: bool = st[0] == "locked" or st[0] == "soon"
+		_dot_mark(view, p, r, str(st[0]), picked)
+		if s == Store.ST_PLAIN and st[0] != "soon":   # 6-2: which peoples have taken it, as four small marks beside its dot
+			var by := ModePlain.cleared_by(); var dr := 3.6 if pc else 2.6
+			for i in 4:
+				var race: String = Races.ORDER[i]; var q := p + Vector2(r + 7.0 + dr, (i - 1.5) * (dr * 2.0 + 2.0))
+				view.draw_circle(q, dr, Color(str(Races.R[race].col)) if by.has(race) else Color(NIGHT, 0.9)); view.draw_arc(q, dr, 0, TAU, 12, Color(str(Races.R[race].col)), 1.2)
+		# its tag beside the dot, edged to be read over the harbour
+		var tp := Vector2(p.x + r + (16.0 if s == Store.ST_PLAIN else 5.0), _base(f_mono, 11, p.y - 7.0, 14.0))
+		view.draw_string_outline(f_mono, tp, Store.STAGE_TAG[s], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 3, Color(NIGHT, 0.9)); view.draw_string(f_mono, tp, Store.STAGE_TAG[s], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL)
+		# the label under the dot: the name in two lines (or one, on a low screen; down to 11 points, then cut with …) and the state
+		var b: Button = stage_btns[s]; var box := Rect2(b.position + Vector2(0, float(G.dot_h) + 4.0), Vector2(float(G.w), float(G.box_h)))
+		var down := b.get_draw_mode() == BaseButton.DRAW_PRESSED
+		view.draw_rect(box, Color(0.125, 0.15, 0.21, 0.95) if down else (Color(0.055, 0.075, 0.13, 0.94) if picked else Color(NIGHT, 0.9))); view.draw_rect(box, SODIUM if picked else LINE, false, 1.0)
+		var fit := _fit_text(str(Game.STAGES[s].name), f_title, [int(G.nfs), 11], box.size.x - 8.0, int(G.lines)); var nl: PackedStringArray = fit[1]; var lh := float(G.lh); var ty := box.position.y + 4.0
+		for i in nl.size(): view.draw_string(f_title, Vector2(box.position.x, _base(f_title, fit[0], ty + lh * i, lh)), nl[i], HORIZONTAL_ALIGNMENT_CENTER, box.size.x, fit[0], STEEL if dim else INK)
+		var line: String = st[1]   # (a narrow box: '잠김 · 4-2 후' for '잠김 · 4-2 클리어 후', then '4-2 후': never cut off in the middle)
+		if _tw(f_mono, line, 11) > box.size.x - 6.0: line = line.replace(" 클리어 후", " 후")
+		if _tw(f_mono, line, 11) > box.size.x - 6.0: line = line.replace("잠김 · ", "")
+		if box.end.y - (ty + lh * nl.size() + 2.0) >= 13.0:
+			view.draw_string(f_mono, Vector2(box.position.x, _base(f_mono, 11, ty + lh * nl.size() + 2.0, 14.0)), line, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 11, VITAL if st[0] == "done" else (INK if st[0] == "open" else STEEL))
+
+## a stage's mark (its dot, or the legend's): the one picked a lit lamp with a play mark, a cleared one filled with a tick, an open one
+## an empty ring in the console's ink (amber until 1.66.0), a shut one a dashed ring and a padlock (one not made yet: three dots)
+func _dot_mark(ci: CanvasItem, p: Vector2, r: float, kind: String, picked: bool) -> void:
+	if picked:
+		ci.draw_circle(p, r + 6, Color(SODIUM, 0.22)); ci.draw_circle(p, r, SODIUM)
+		ci.draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.3, -r * 0.42), p + Vector2(r * 0.48, 0), p + Vector2(-r * 0.3, r * 0.42)]), NIGHT)
+	elif kind == "done":
+		ci.draw_circle(p, r, VITAL); ci.draw_polyline(PackedVector2Array([p + Vector2(-r * 0.4, 0), p + Vector2(-r * 0.1, r * 0.3), p + Vector2(r * 0.42, -r * 0.32)]), NIGHT, 2.5 if r > 8.0 else 1.6)
+	elif kind == "open": ci.draw_circle(p, r, NIGHT); ci.draw_arc(p, r, 0, TAU, 32, INK, 2.5 if r > 8.0 else 2.0)
+	else:
+		ci.draw_circle(p, r, NIGHT)
+		for k in 10: ci.draw_arc(p, r, k * TAU / 10, k * TAU / 10 + TAU / 20, 6, Color(STEEL, 0.9), 2.0 if r > 8.0 else 1.4)
+		if kind == "soon":
+			for k in 3: ci.draw_circle(p + Vector2((k - 1) * r * 0.42, 0), r * 0.11, STEEL)
+		else: ci.draw_rect(Rect2(p + Vector2(-r * 0.32, -r * 0.05), Vector2(r * 0.64, r * 0.45)), STEEL); ci.draw_arc(p + Vector2(0, -r * 0.05), r * 0.24, PI, TAU, 10, STEEL, 2.0 if r > 8.0 else 1.4)
+
+## the legend's marks, 12 points (the UI kit's): an ink ring, a green dot with a tick, a dashed ring with a padlock
+func _legend_mark(p: Vector2, kind: String) -> void:
+	var r := 5.5
+	if kind == "open": board.draw_circle(p, r, NIGHT); board.draw_arc(p, r - 1.0, 0, TAU, 24, INK, 2.0)
+	elif kind == "done": board.draw_circle(p, r, VITAL); board.draw_polyline(PackedVector2Array([p + Vector2(-2.4, 0), p + Vector2(-0.6, 1.8), p + Vector2(2.6, -2)]), NIGHT, 1.6)
+	else:
+		board.draw_circle(p, r, NIGHT)
+		for k in 10: board.draw_arc(p, r - 0.7, k * TAU / 10, k * TAU / 10 + TAU / 20, 4, Color(STEEL, 0.9), 1.4)
+		board.draw_rect(Rect2(p + Vector2(-3.5, -0.5), Vector2(7, 5)), STEEL); board.draw_arc(p + Vector2(0, -0.5), 2.6, PI, TAU, 8, STEEL, 1.6)
 
 func _status(s: int) -> Array:   # [state, line]
 	if Store.SOON.has(s): return ["soon", "준비 중"]   # (named on the board, not made yet)
@@ -377,88 +565,184 @@ func _status(s: int) -> Array:   # [state, line]
 	if done: return ["done", "클리어" + (" " + Store.fmt_time(best) if best > 0 else "")]
 	return ["open", "도전 가능"]
 
-func _draw_board() -> void:
-	var m := _mode(); var pc := m == "pc"
-	if m != "phone":
-		board.draw_string(f_mono, Vector2(16, 22), "작전 경로", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL); board.draw_string(f_title, Vector2(92, 24), "스테이지를 고르세요", HORIZONTAL_ALIGNMENT_LEFT, -1, 18 if pc else 15, INK)
-		var tw := f_title.get_string_size("스테이지를 고르세요", HORIZONTAL_ALIGNMENT_LEFT, -1, 18 if pc else 15).x   # (and what a dot does: 1.57.0)
-		board.draw_string(f_mono, Vector2(92 + tw + 12, 22), DOT_HINT, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL)
-	else: board.draw_string(f_mono, Vector2(10, 14), "작전 경로 · 스테이지를 고르세요 · " + DOT_HINT, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, STEEL)
-	for t in TRACKS:
-		var a := _node_pos(t[0]); var b := _node_pos(t[1]); var open := Store.stage_open(t[1])
-		if open: board.draw_line(a, b, SODIUM, 4.0 if pc else 3.0)
-		else: board.draw_dashed_line(a, b, Color(INK, 0.3), 3.0 if pc else 2.0, 6.0)
-	for s in Store.STAGE_ORDER:
-		var p := _node_pos(s); var st: Array = _status(s); var picked: bool = s == sel
-		var r := _dot_r(s)
-		if picked:   # the picked stage: a lit lamp with a play mark
-			board.draw_circle(p, r + 6, Color(SODIUM, 0.22)); board.draw_circle(p, r, SODIUM)
-			board.draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.3, -r * 0.42), p + Vector2(r * 0.48, 0), p + Vector2(-r * 0.3, r * 0.42)]), NIGHT)
-		elif st[0] == "done":   # cleared: filled, with a tick
-			board.draw_circle(p, r, VITAL); board.draw_polyline(PackedVector2Array([p + Vector2(-r * 0.4, 0), p + Vector2(-r * 0.1, r * 0.3), p + Vector2(r * 0.42, -r * 0.32)]), NIGHT, 2.5)
-		elif st[0] == "open": board.draw_circle(p, r, NIGHT); board.draw_arc(p, r, 0, TAU, 32, SODIUM, 3.0)   # open: an empty ring
-		else:   # locked: a dashed ring and a padlock (one not made yet: three dots)
-			board.draw_circle(p, r, NIGHT)
-			for k in 10: board.draw_arc(p, r, k * TAU / 10, k * TAU / 10 + TAU / 20, 6, Color(STEEL, 0.9), 2.0)
-			if st[0] == "soon":
-				for k in 3: board.draw_circle(p + Vector2((k - 1) * r * 0.42, 0), r * 0.11, STEEL)
-			else: board.draw_rect(Rect2(p + Vector2(-r * 0.32, -r * 0.05), Vector2(r * 0.64, r * 0.45)), STEEL); board.draw_arc(p + Vector2(0, -r * 0.05), r * 0.24, PI, TAU, 10, STEEL, 2.0)
-		if s == Store.ST_PLAIN and st[0] != "soon":   # 6-2: which peoples have taken it, as four small marks beside its dot
-			var by := ModePlain.cleared_by(); var dr := 3.6 if pc else 2.6
-			for i in 4:
-				var race: String = Races.ORDER[i]; var q := p + Vector2(r + 7.0 + dr, (i - 1.5) * (dr * 2.0 + 2.0))
-				board.draw_circle(q, dr, Color(str(Races.R[race].col)) if by.has(race) else Color(NIGHT, 0.9)); board.draw_arc(q, dr, 0, TAU, 12, Color(str(Races.R[race].col)), 1.2)
-		# the label under the dot
-		var b: Button = stage_btns[s]; var box := Rect2(b.position + Vector2(0, 22.0 + r + 4), Vector2(b.size.x, 58.0 if pc else 46.0))
-		board.draw_rect(box, Color(0.055, 0.075, 0.13, 0.9) if picked else Color(NIGHT, 0.7)); board.draw_rect(box, SODIUM if picked else LINE, false, 1.0)
-		var fs := 14 if pc else 10; var y := box.position.y + (14 if pc else 11)
-		board.draw_string(f_mono, Vector2(box.position.x, y), Store.STAGE_TAG[s], HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 10 if pc else 9, STEEL)
-		var nm: String = Game.STAGES[s].name; var nfs := fs   # (a narrow box, a low phone's: the name smaller to fit, down to 8 px, 1.65.0)
-		while nfs > 8 and f_title.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x > box.size.x - 4.0: nfs -= 1
-		board.draw_string(f_title, Vector2(box.position.x, y + fs + 3), nm, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, nfs, STEEL if (st[0] == "locked" or st[0] == "soon") else INK)
-		var line: String = st[1]   # (a narrow box: '잠김 · 4-2 후' for '잠김 · 4-2 클리어 후', or its first word only: never cut off in the middle, 1.65.0)
-		if f_mono.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 10 if pc else 9).x > box.size.x - 4.0: line = line.replace(" 클리어 후", " 후")
-		if f_mono.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 10 if pc else 9).x > box.size.x - 2.0: line = line.get_slice(" ", 0)   # ('잠김', '클리어')
-		board.draw_string(f_mono, Vector2(box.position.x, y + fs + (18 if pc else 14)), line, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 10 if pc else 9, VITAL if st[0] == "done" else (SODIUM if st[0] == "open" else STEEL))
-	if pc:   # legend
-		var y := board.size.y - 14.0
-		board.draw_circle(Vector2(22, y - 4), 5, VITAL); board.draw_string(f_mono, Vector2(34, y), "클리어", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL)
-		board.draw_arc(Vector2(100, y - 4), 5, 0, TAU, 16, SODIUM, 2.0); board.draw_string(f_mono, Vector2(112, y), "도전 가능", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL)
+## the board's page arrows (‹ ›: 44 points square); past the last page a press shakes
+func _pager(dir: int) -> Button:
+	var b := Button.new(); b.flat = true; b.focus_mode = Control.FOCUS_ALL; b.size = Vector2(44, 44); b.custom_minimum_size = Vector2(44, 44); b.visible = false
+	for st in ["normal", "hover", "pressed", "disabled"]: b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	var fs := StyleBoxFlat.new(); fs.draw_center = false; fs.border_color = SODIUM; fs.set_border_width_all(2); b.add_theme_stylebox_override("focus", fs)
+	b.draw.connect(func() -> void:
+		var end := (dir < 0 and page <= 0) or (dir > 0 and page >= int(geo.get("pages", 1)) - 1); var k := 0.93 if b.get_draw_mode() == BaseButton.DRAW_PRESSED else 1.0; var c := b.size / 2.0
+		b.draw_polyline(PackedVector2Array([c + Vector2(-2.5 * dir, -5.5) * k, c + Vector2(3.0 * dir, 0) * k, c + Vector2(-2.5 * dir, 5.5) * k]), Color(STEEL, 0.4) if end else INK, 2.2, true))
+	b.button_down.connect(b.queue_redraw); b.button_up.connect(b.queue_redraw)
+	b.pressed.connect(func() -> void:
+		var to := page + dir
+		if to < 0 or to >= int(geo.get("pages", 1)): shake(b)
+		else: set_page(to, dir))
+	board.add_child(b); return b
+
+## the rail's style for a row (its own background)
+func _rail_box(bg: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new(); sb.set_content_margin_all(8); sb.content_margin_left = 16; sb.content_margin_right = 12; sb.bg_color = bg; return sb
+## a rail row's marks: the bar beside the screen this is (작전), and the shut workshop's padlock, its name and what opens it (1.66.0)
+func _draw_rail(b: Button) -> void:
+	if b == rail_btns[0]: b.draw_rect(Rect2(0, 9, 3, b.size.y - 18), INK)
+	var why := str(b.get_meta("why", ""))
+	if why == "": return
+	var pc := _mode() == "pc"; var fs := 15 if pc else 13; var col := Color(STEEL, 0.85); var x := 16.0; var cy := b.size.y / 2.0; var base := _base(f_bold, fs, 0.0, b.size.y)
+	if pc:
+		var num := str(b.get_meta("num")) + "   "; b.draw_string(f_bold, Vector2(x, base), num, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col); x += _tw(f_bold, num, fs)
+	_lock(b, Vector2(x + 5.5, cy), STEEL); x += 17.0
+	b.draw_string(f_bold, Vector2(x, base), str(b.get_meta("label")), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	if _mode() != "portrait": b.draw_string(f_mono, Vector2(b.size.x - 12.0 - _tw(f_mono, why, 11), _base(f_mono, 11, 0.0, b.size.y)), why, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL)
+func _rail_w(b: Button, pc: bool) -> float:
+	var fs := 15 if pc else 13
+	var why := 0.0 if _mode() == "portrait" else 14.0 + _tw(f_mono, str(b.get_meta("why")), 11)   # (upright, three to a row: the padlock only)
+	return ceilf(16.0 + (_tw(f_bold, str(b.get_meta("num")) + "   ", fs) if pc else 0.0) + 17.0 + _tw(f_bold, str(b.get_meta("label")), fs) + why + 12.0)
+
+## 출동 with the boss's bounty (the menu's one amber, and its biggest number, 1.66.0): 출동  ♛ 40,000원
+func _draw_go() -> void:
+	if d_gain <= 0: return
+	var amt := Store.won(d_gain); var lw := _tw(f_title, "출동", 22); var aw := _tw(f_mono, amt, 20); var col := NIGHT
+	var x := (d_go.size.x - (lw + 14.0 + 17.0 + 5.0 + aw)) / 2.0; var cy := d_go.size.y / 2.0
+	d_go.draw_string(f_title, Vector2(x, _base(f_title, 22, 0.0, d_go.size.y) + 0.7), "출동", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, col); x += lw + 14.0
+	var o := Vector2(x, cy - 6.5); var kx := 17.0 / 16.0; var ky := 13.0 / 12.0   # (the crown: the UI kit's 16 x 12 drawn 17 x 13)
+	var crown := PackedVector2Array()
+	for q: Vector2 in [Vector2(1, 3.2), Vector2(4.7, 6.3), Vector2(8, 0.8), Vector2(11.3, 6.3), Vector2(15, 3.2), Vector2(13.7, 11.2), Vector2(2.3, 11.2)]: crown.push_back(o + Vector2(q.x * kx, q.y * ky))
+	d_go.draw_colored_polygon(crown, col); x += 17.0 + 5.0
+	d_go.draw_string(f_mono, Vector2(x, _base(f_mono, 20, 0.0, d_go.size.y)), amt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, col)
+
+## a press on what cannot be done yet (출동 of a shut stage, the workshop before 6-A): it shakes, and 출동's reason under it bumps
+func _shut_press(ev: InputEvent, b: Button) -> void:
+	if not b.disabled or not ((ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed)): return
+	shake(b)
+	if b == d_go and d_msg.text != "":
+		d_msg.pivot_offset = Vector2(0, d_msg.size.y / 2.0); var tw := create_tween(); tw.tween_property(d_msg, "scale", Vector2.ONE * 1.12, 0.1); tw.tween_property(d_msg, "scale", Vector2.ONE, 0.18)
+## a shake to the side (0.32 s) with the dry click, as nothing happens (once at a time)
+func shake(c: Control) -> void:
+	if c.has_meta("shaking"): return
+	Snd.play("empty"); var x0 := c.position.x; c.set_meta("shaking", true)
+	var tw := create_tween()
+	for dx: float in [-5.0, 5.0, -3.0, 2.0, 0.0]: tw.tween_property(c, "position:x", x0 + dx, 0.064)
+	tw.tween_callback(func() -> void: c.remove_meta("shaking"))
+
+## the UI kit's frame on a panel (a stand-in for painted art, 1.66.0): a bracket 7 long and 2 thick at each corner
+func _brackets(ci: CanvasItem, r: Rect2) -> void:
+	var c := Color(INK, 0.5)
+	ci.draw_rect(Rect2(r.position, Vector2(7, 2)), c); ci.draw_rect(Rect2(r.position, Vector2(2, 7)), c)
+	ci.draw_rect(Rect2(Vector2(r.end.x - 7, r.position.y), Vector2(7, 2)), c); ci.draw_rect(Rect2(Vector2(r.end.x - 2, r.position.y), Vector2(2, 7)), c)
+	ci.draw_rect(Rect2(Vector2(r.position.x, r.end.y - 2), Vector2(7, 2)), c); ci.draw_rect(Rect2(Vector2(r.position.x, r.end.y - 7), Vector2(2, 7)), c)
+	ci.draw_rect(Rect2(r.end - Vector2(7, 2), Vector2(7, 2)), c); ci.draw_rect(Rect2(r.end - Vector2(2, 7), Vector2(2, 7)), c)
+## a padlock 11 points wide round c (the UI kit's: its body and its shackle)
+func _lock(ci: CanvasItem, c: Vector2, col: Color, w := 11.0) -> void:
+	var k := w / 12.0; var o := c - Vector2(6.0, 7.0) * k
+	ci.draw_rect(Rect2(o + Vector2(1.4, 6.0) * k, Vector2(9.2, 7.2) * k), col)
+	ci.draw_arc(o + Vector2(6.0, 4.3) * k, 2.5 * k, PI, TAU, 10, col, 1.7 * k)
+	ci.draw_line(o + Vector2(3.5, 4.3) * k, o + Vector2(3.5, 6.0) * k, col, 1.7 * k); ci.draw_line(o + Vector2(8.5, 4.3) * k, o + Vector2(8.5, 6.0) * k, col, 1.7 * k)
+
+func _tw(font: Font, text: String, fs: int) -> float: return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+## where a line of text sits in a band (its top and height): the baseline that centres its letters there
+func _base(font: Font, fs: int, top: float, h: float) -> float: return top + (h - (font.get_ascent(fs) + font.get_descent(fs))) / 2.0 + font.get_ascent(fs)
+## a line cut short with … to a width (more: there is more after it, so the … comes whether it fits or not)
+func _cut(text: String, font: Font, fs: int, max_w: float, more := false) -> String:
+	if not more and _tw(font, text, fs) <= max_w: return text
+	var t := text
+	while t.length() > 1 and _tw(font, t + "…", fs) > max_w: t = t.substr(0, t.length() - 1)
+	return t.strip_edges() + "…"
+## the narrowest box that holds a name in two lines, broken at a space (or, one word, between its letters)
+func _two_line_w(text: String, fs: int) -> float:
+	var parts := text.split(" ", false); var sep := " "
+	if parts.size() < 2:
+		sep = ""; parts = PackedStringArray()
+		for i in text.length(): parts.push_back(text.substr(i, 1))
+	if parts.size() < 2: return _tw(f_title, text, fs)
+	var best := INF
+	for k in range(1, parts.size()): best = minf(best, maxf(_tw(f_title, sep.join(parts.slice(0, k)), fs), _tw(f_title, sep.join(parts.slice(k)), fs)))
+	return best
+## text wrapped to a width: at its spaces, and a word too long for a line between its letters
+func _wrap(text: String, font: Font, fs: int, max_w: float) -> PackedStringArray:
+	var out := PackedStringArray(); var line := ""
+	for wd in text.split(" ", false):
+		var t := (line + " " + wd) if line != "" else wd
+		if _tw(font, t, fs) <= max_w: line = t; continue
+		if line != "": out.push_back(line)
+		if _tw(font, wd, fs) <= max_w: line = wd; continue
+		var part := ""
+		for i in wd.length():
+			var ch := wd.substr(i, 1)
+			if part != "" and _tw(font, part + ch, fs) > max_w: out.push_back(part); part = ch
+			else: part += ch
+		line = part
+	if line != "": out.push_back(line)
+	return out
+## text fitted to a box (the skill's rule): wrapped in so many lines at the first size it fits, or at the smallest with its last
+## line cut short with …; [size, lines]
+func _fit_text(text: String, font: Font, sizes: Array, max_w: float, max_lines: int) -> Array:
+	for f: int in sizes:
+		var L := _wrap(text, font, f, max_w)
+		if L.size() <= max_lines: return [f, L]
+	var fmin: int = sizes[sizes.size() - 1]; var all := _wrap(text, font, fmin, max_w); var out := all.slice(0, max_lines)
+	out[max_lines - 1] = _cut(" ".join(all.slice(max_lines - 1)), font, fmin, max_w)
+	return [fmin, out]
 
 func refresh_menu() -> void:
 	if strip == null: return
 	var n_clear: int = Store.save.cleared.size()
 	strip_r.text = "가방 %s    클리어 %d / %d" % [Store.won(Store.save.money), n_clear, Store.playable().size()]
 	strip_l.text = "● 7번 야드 관제" + ("  ·  개발자 모드 켜짐" if Store.settings.dev else "") + ("  ·  " + account_badge() if Cloud.enabled() else "")
+	var relay := false
 	var cxb: Button = rail_btns[4]; var cx_ok := Codex.ready()   # (the book is open from the start since 1.37.0: the owner's)
-	if cxb.disabled == cx_ok: cxb.disabled = not cx_ok; cxb.set_meta("label", "도감" if cx_ok else "도감 · 첫 클리어 후"); _layout_menu()
+	if cxb.disabled == cx_ok: cxb.disabled = not cx_ok; cxb.set_meta("why", "" if cx_ok else "첫 클리어 후"); relay = true
 	var set_label := "설정 · 계정" if Cloud.enabled() else "설정 · 저장"   # (the account is in with the settings and the save codes)
-	if str(rail_btns[5].get_meta("label")) != set_label: rail_btns[5].set_meta("label", set_label); _layout_menu()
-	var wsb: Button = rail_btns[6]; var ws_ok := Store.stage_open(Store.ST_ROAD)   # (the workshop opens with 6-A)
-	if wsb.disabled == ws_ok: wsb.disabled = not ws_ok; wsb.set_meta("label", "연금술 공방" if ws_ok else "연금술 공방 · 6-A 후"); _layout_menu()
+	if str(rail_btns[5].get_meta("label")) != set_label: rail_btns[5].set_meta("label", set_label); relay = true
+	var wsb: Button = rail_btns[6]; var ws_ok := Store.stage_open(Store.ST_ROAD)   # (the workshop opens with 6-A: till then a padlock and what opens it, 1.66.0)
+	if wsb.disabled == ws_ok: wsb.disabled = not ws_ok; wsb.set_meta("why", "" if ws_ok else "6-A 후"); relay = true
+	if relay: _layout_menu()
 	var tt := str(RaidLoot.data().title)
 	if tt != "": strip_l.text += "  ·  「%s」" % str(RaidLoot.TITLES[tt])
 	var open := Store.stage_open(sel); var st: Array = _status(sel); var best := int(Store.save.best.get("t%d" % sel, 0)); var done: bool = Store.save.cleared.has(sel)
 	d_code.text = "스테이지 " + Store.STAGE_TAG[sel] + "  ·  " + st[1]
 	d_name.text = Game.STAGES[sel].name
-	d_note.text = NOTE[sel] + (" · 다시 하면 보상 없음" if done and sel != Store.ST_PLAIN else "")
+	note_full = NOTE[sel] + (" · 다시 하면 보상 없음" if done and sel != Store.ST_PLAIN else "")
 	d_best.text = Store.fmt_time(best) if best > 0 else "—"
 	if sel == Store.ST_PLAIN:   # 6-2: the peoples that have taken it, each with its best time (a first win with each pays)
 		var by := ModePlain.cleared_by(); var parts: Array = []
 		for r: String in Races.ORDER: parts.push_back(str(Races.R[r].name) + " " + (Store.fmt_time(float(by[r])) if by.has(r) else "—"))
-		d_note.text += "\n깬 종족 · " + " · ".join(parts)
+		note_full += "\n깬 종족 · " + " · ".join(parts)
 		var bt := 0
 		for r: String in by: bt = int(by[r]) if bt == 0 else mini(bt, int(by[r]))
 		d_best.text = Store.fmt_time(bt) if bt > 0 else "—"
 	var fit := Meta.fits(sel); var miss := Meta.missing(sel)
 	var no_spec: bool = Meta.spec(sel).all.is_empty() and Meta.spec(sel).any.is_empty()
 	d_spec.text = "—" if no_spec else ("적합" if fit else "부적합"); d_spec.add_theme_color_override("font_color", INK if no_spec else (VITAL if fit else ALARM))
-	d_spec_list.text = "" if no_spec else "권장 스펙 · " + Meta.spec_text(sel) + ("" if fit else "\n없는 것 · " + ", ".join(miss.map(func(id): return Meta.name_must(sel, id))))
+	spec_full = "" if no_spec else "권장 스펙 · " + Meta.spec_text(sel) + ("" if fit else "\n없는 것 · " + ", ".join(miss.map(func(id): return Meta.name_must(sel, id))))
 	var built := BUILT.has(sel)
 	d_go.disabled = not open or not built
+	d_gain = Game.bounty(sel) if open and built else 0   # (the boss's bounty, on 출동: none on a replay, 1.66.0)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: d_go.add_theme_color_override(c, Color(NIGHT, 0.0) if d_gain > 0 else NIGHT)   # (drawn by _draw_go then)
+	d_go.queue_redraw()
 	d_msg.text = ("스테이지 %s을 깨면 열립니다" % Store.STAGE_TAG[Store.NEEDS[sel]] if Store.NEEDS.has(sel) else "") if not open else ("" if built else "이 스테이지는 아직 Godot판에 옮기지 않았습니다")
 	if Store.SOON.has(sel): d_msg.text = "준비 중인 스테이지입니다 · 맵이 정해지면 열립니다"
-	board.queue_redraw()
+	_fit_detail(); board.queue_redraw(); view.queue_redraw()
+
+## the details fitted to their panel where it is as tall as the screen allows (a phone's, 1.66.0): the note gives up lines, its last
+## ending in …, then the list of gear, before anything runs out of the panel (the skill's rule: all text fits its box)
+func _fit_detail() -> void:
+	if detail == null: return
+	d_note.text = note_full; d_spec_list.text = spec_full; d_spec_list.visible = spec_full != ""; d_msg.visible = d_msg.text != ""   # (no empty lines kept)
+	if detail_h <= 0.0:   # (a computer's: as tall as what is in it, smaller again for a stage with less to say)
+		var w := detail.size.x; detail.reset_size(); detail.size.x = w; return
+	if not detail.is_inside_tree(): return
+	var pad := (detail.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_top; var dv: Control = detail.get_child(0); var inner := detail.size.x - 2.0 * pad
+	for l: Label in [d_code, d_name, d_note, d_spec_list, d_msg]: l.size.x = inner   # (wrapped at the width the panel gives them)
+	for l: Label in [d_note, d_spec_list]:
+		if dv.get_combined_minimum_size().y + 2.0 * pad <= detail_h + 0.5: break
+		var fs := l.get_theme_font_size("font_size"); var L := PackedStringArray()
+		for par in l.text.split("\n"): L.append_array(_wrap(par, f_body, fs, inner - 2.0))
+		for n in range(L.size() - 1, 0, -1):
+			l.text = "\n".join(L.slice(0, n - 1) + PackedStringArray([_cut(L[n - 1], f_body, fs, inner - 2.0, true)]))   # (as a line clamp: the last line kept, then …)
+			if dv.get_combined_minimum_size().y + 2.0 * pad <= detail_h + 0.5: break
+	if dv.get_combined_minimum_size().y + 2.0 * pad > detail_h + 0.5: d_spec_list.visible = false   # (the last to go: its fit is in the cell above it all the same)
+	detail.size.y = detail_h
 
 func _to_brief() -> void:
 	if not Store.stage_open(sel) or not BUILT.has(sel): return
