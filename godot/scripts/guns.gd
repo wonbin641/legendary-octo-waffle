@@ -356,10 +356,11 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 				if k == 0 and world.wood != null: world.wood.shot_by(o, d, s_t)   # (stage 6-1: a shot that misses sets the lanterns by its way swinging)
 				if k == 0 and world.altar != null: world.altar.shot_by(o, d, s_t)   # (6-B: a brazier knocked over, a cap burst, a cactus shattered)
 				if dart or tack or pdart:   # (the dart or the tack to what the shot meets: a crate, the rush's robots and forts struck as it gets there, _dart_at, _tack_at, _pdart_at)
-					var sb: Phys.Box = s_box if s_hit else null; var sh := s_hit
-					if dart: darts.launch(muz, at, d, Callable(), s_n if s_hit else -d, func(p: Vector3) -> int: return _dart_at(sb, sh, p))
-					elif tack: tacks.launch(muz, at, d, Callable(), s_n if s_hit else Vector3.ZERO, func(p: Vector3) -> int: return _tack_at(sb, sh, p))
-					else: pdarts.launch(muz, at, d, Callable(), s_n if s_hit else Vector3.ZERO, func(p: Vector3) -> int: return _pdart_at(sb, sh, p), pcol)
+					var sb: Phys.Box = s_box if s_hit else null; var sh := s_hit; var sn := s_n
+					if ToyRoom.rug_ray(o, d, s_t): at = o + d * Phys.rh_t; sn = Phys.rh_n; sb = null; sh = true   # (down through the rug's pile: it meets the pile's top as you see it, or its edge, and stays there, 1.63.1)
+					if dart: darts.launch(muz, at, d, Callable(), sn if sh else -d, func(p: Vector3) -> int: return _dart_at(sb, sh, p))
+					elif tack: tacks.launch(muz, at, d, Callable(), sn if sh else Vector3.ZERO, func(p: Vector3) -> int: return _tack_at(sb, sh, p))
+					else: pdarts.launch(muz, at, d, Callable(), sn if sh else Vector3.ZERO, func(p: Vector3) -> int: return _pdart_at(sb, sh, p), pcol)
 					continue
 				if s_hit and s_box != null and s_box.kind == "wood" and s_box.ref != null: world.damage_crate(s_box.ref, W.dmg, at)
 				if s_hit and s_box != null and s_box.ref is Dictionary and (s_box.ref as Dictionary).has("struck") and (s_box.ref.struck as Callable).call(W.dmg, at, "you", false): hit_any = true   # (the rush's robots, fortresses)

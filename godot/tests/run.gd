@@ -2863,9 +2863,9 @@ func _ready() -> void:
 		not dq_early and dq_calls.size() == 1 and (dq_calls[0] as Vector3).is_equal_approx(dq_to) and absf(dq_lift - 0.5 * Darts.G * dq_mt * (dq_T - dq_mt)) < 1e-4 and dq_lift > 0.05 and dq_streak and dq_big > Darts.SIZE * 1.1
 		and absf(dq_T - 6.02 / Darts.SPEED) < 0.01, [dq_early, dq_calls, dq_mid, dq_T, dq_lift, dq_streak, dq_big])
 	for i in 400: dq.update(1.0 / 60.0)
-	var dq_rest: Transform3D = dq.resting[0] if dq.resting.size() == 1 else Transform3D.IDENTITY; var dq_floor: float = Phys.floor_y(dq_rest.origin.x, dq_rest.origin.z) if dq.resting.size() == 1 else -9.0
-	check("off the wall it falls (bouncing) and lies on the floor near its foot, along the floor, its size lying about; heard as it comes down",
-		dq.flying.is_empty() and dq.resting.size() == 1 and absf(dq_rest.origin.y - dq_floor - NerfArt.DART_R * Darts.SIZE) < 0.02 and dq_rest.origin.z > 43.0 and dq_rest.origin.z < 47.0
+	var dq_rest: Transform3D = dq.resting[0] if dq.resting.size() == 1 else Transform3D.IDENTITY; var dq_floor: float = Phys.floor_y(dq_rest.origin.x, dq_rest.origin.z) + ToyRoom.rug(dq_rest.origin.x, dq_rest.origin.z) if dq.resting.size() == 1 else -9.0
+	check("off the wall it falls (bouncing) and lies on the floor near its foot (here the rug's top, %.0f cm over the boards: 1.63.1), along the floor, its size lying about; heard as it comes down" % (dq_floor * 100.0),
+		dq.flying.is_empty() and dq.resting.size() == 1 and absf(dq_rest.origin.y - dq_floor - NerfArt.DART_R * Darts.SIZE) < 0.02 and dq_floor > 0.05 and dq_rest.origin.z > 43.0 and dq_rest.origin.z < 47.0
 		and absf(dq_rest.basis.z.normalized().y) < 0.05 and is_equal_approx(dq_rest.basis.get_scale().x, 1.0) and (dq._rest.mesh as ArrayMesh).get_surface_count() == 1 and Snd.played.has("toy_dart_drop"), [dq.resting, dq_floor])
 	var dq_mark := {"p": Vector3(2.0, 1.0, 44.0)}; var dq_got := []
 	dq.launch(dq_from, dq_mark.p, (dq_mark.p - dq_from).normalized(), func(): return dq_mark.p, -Vector3.FORWARD, func(p: Vector3) -> int: dq_got.push_back(p); return Darts.ON)
@@ -3035,10 +3035,10 @@ func _ready() -> void:
 		if not tk.flying.is_empty() and tk.flying[0].state != "stuck": tk_off = tk_t
 	for i in 300: tk.update(1.0 / 60.0)
 	var tk_ly: Transform3D = tk.resting[0] if tk.resting.size() == 1 else Transform3D.IDENTITY; var tk_c: Vector3 = tk_ly * Vector3(0.0, 0.0, XbowArt.TACK_L * 0.5 * Tacks.SIZE)
-	var tk_fl: float = Phys.floor_y(tk_c.x, tk_c.z) if tk.resting.size() == 1 else -9.0
-	check("in an enemy it sticks where its mark has gone meanwhile, its needle in, and goes with it as it moves; it drops off %.1f s after it struck, falls (heard as it comes down) and lies on the floor on its side near its foot: on its disc's edge and its knob, its point a little up, along the floor" % Tacks.STUCK,
+	var tk_fl: float = Phys.floor_y(tk_c.x, tk_c.z) + ToyRoom.rug(tk_c.x, tk_c.z) if tk.resting.size() == 1 else -9.0
+	check("in an enemy it sticks where its mark has gone meanwhile, its needle in, and goes with it as it moves; it drops off %.1f s after it struck, falls (heard as it comes down) and lies on the floor on its side near its foot (here the rug's top, %.0f cm over the boards: 1.63.1): on its disc's edge and its knob, its point a little up, along the floor" % [Tacks.STUCK, tk_fl * 100.0],
 		tk_got.size() == 1 and (tk_got[0] as Vector3).is_equal_approx(Vector3(0.3, 1.0, 45.0)) and tk_in and tk_with < 1e-4 and tk_off > 0.5 and tk_off < 0.8 and tk.flying.is_empty() and tk.resting.size() == 1
-		and absf(tk_c.y - tk_fl - Tacks.LIE * Tacks.SIZE) < 0.002 and Vector2(tk_c.x - 0.6, tk_c.z - 45.0).length() < 1.0 and absf(tk_ly.basis.z.y) < 0.1 and tk_ly.origin.y > (tk_ly * Vector3(0.0, 0.0, XbowArt.TACK_L * Tacks.SIZE)).y
+		and absf(tk_c.y - tk_fl - Tacks.LIE * Tacks.SIZE) < 0.002 and tk_fl > 0.05 and Vector2(tk_c.x - 0.6, tk_c.z - 45.0).length() < 1.0 and absf(tk_ly.basis.z.y) < 0.1 and tk_ly.origin.y > (tk_ly * Vector3(0.0, 0.0, XbowArt.TACK_L * Tacks.SIZE)).y
 		and Snd.played.has("toy_xdrop"), [tk_got, tk_in, tk_with, tk_off, tk.resting, tk_fl])
 	tk.clear()
 	tk.launch(tk_from, tk_to, tk_d, Callable(), Vector3.UP, func(_p: Vector3) -> int: return Tacks.HARD)   # (along a floor: too slanting to go in)
@@ -3067,12 +3067,12 @@ func _ready() -> void:
 	check("in the toy room a shot of the crossbow sends a tack: a toy soldier 12 m off is hurt only as it gets there (%.2f s on), heard striking; it sticks in it" % xt_tt,
 		xt_fly == 1 and xt_h1 == xt_h0 and xt.hp < xt_h0 and xt_tt > 0.15 and xt_tt < 0.4 and Snd.played.has("toy_shot_sniper") and Snd.played.has("toy_hit_sniper") and xt_in, [xt_fly, xt_h0 - xt.hp, xt_tt, xt_in])
 	g.tacks.clear(); g.cooldown = 0.0; Snd.played.clear(); pl.pitch = -0.6; pl.update(0.0, cam, 0.0)
-	var xw_o := cam.global_position; var xw_f := -cam.global_basis.z; var xw_hit := Phys.raycast_static(xw_o, xw_f, 300.0); var xw_at := xw_o + xw_f * Phys.rh_t
+	var xw_o := cam.global_position; var xw_f := -cam.global_basis.z; var xw_hit := Phys.raycast_static(xw_o, xw_f, 300.0) and xw_f.y < 0.0; var xw_at := xw_o + xw_f * ((xw_o.y - 0.1) / -xw_f.y)   # (where the shot meets the rug's top, 10 cm over the boards here: 1.63.1)
 	g.fire(xw_f)
 	for i in 30: g.update(1.0 / 60.0)
 	var xw_r: Transform3D = g.tacks.resting[0] if g.tacks.resting.size() == 1 else Transform3D.IDENTITY
-	check("one at the floor goes into it point first and stays, its needle in (%.0f mm past where the shot met it); its needle's tick heard" % (Tacks.BURY * Tacks.SIZE * 1000.0),
-		xw_hit and g.tacks.flying.is_empty() and g.tacks.resting.size() == 1 and xw_r.origin.distance_to(xw_at + xw_f * Tacks.BURY * Tacks.SIZE) < 0.005 and (-xw_r.basis.z).dot(xw_f) > 0.99
+	check("one at the floor goes into it point first and stays, its needle in (%.0f mm past where the shot met it: here the rug's top, where you see it, not the boards under its pile); its needle's tick heard" % (Tacks.BURY * Tacks.SIZE * 1000.0),
+		xw_hit and is_equal_approx(ToyRoom.rug(xw_at.x, xw_at.z), 0.1) and g.tacks.flying.is_empty() and g.tacks.resting.size() == 1 and xw_r.origin.distance_to(xw_at + xw_f * Tacks.BURY * Tacks.SIZE) < 0.005 and (-xw_r.basis.z).dot(xw_f) > 0.99
 		and Snd.played.has("toy_xtick") and Snd.played.has("toy_shot_sniper") and not Snd.played.has("toy_hit_sniper"), [xw_hit, g.tacks.flying.size(), g.tacks.resting, xw_at])
 	g.tacks.clear()
 	# aimed, through its ring sight: an open sight (the room round it only darkened), the ring's steel round the view lit along its top, its stem and nuts going down, the red knob of the tack laid ready near your eye under the middle; the aim's fine cross and point
@@ -3759,10 +3759,10 @@ func _ready() -> void:
 		if not pv.flying.is_empty() and pv.flying[0].state != "stuck": pv_off = pv_t
 	for i in 300: pv.update(1.0 / 60.0)
 	var pv_ly: Transform3D = pv.resting[0][0] if pv.resting.size() == 1 else Transform3D.IDENTITY; var pv_mc: Vector3 = pv_ly * Vector3(0.0, 0.0, DartGunArt.D_LEN * 0.5 * PistolDarts.SIZE)
-	var pv_fl: float = Phys.floor_y(pv_mc.x, pv_mc.z) if pv.resting.size() == 1 else -9.0
-	check("in an enemy it sticks where its mark has gone meanwhile, its point in, and goes with it as it moves; it drops off %.1f s after it struck, falls (its steel's clink heard as it comes down) and lies on the floor on its side near its foot: on its barrel and two fins, its flight's end a little up, along the floor" % PistolDarts.STUCK,
+	var pv_fl: float = Phys.floor_y(pv_mc.x, pv_mc.z) + ToyRoom.rug(pv_mc.x, pv_mc.z) if pv.resting.size() == 1 else -9.0
+	check("in an enemy it sticks where its mark has gone meanwhile, its point in, and goes with it as it moves; it drops off %.1f s after it struck, falls (its steel's clink heard as it comes down) and lies on the floor on its side near its foot (here the rug's top, %.0f cm over the boards: 1.63.1): on its barrel and two fins, its flight's end a little up, along the floor" % [PistolDarts.STUCK, pv_fl * 100.0],
 		pv_got.size() == 1 and (pv_got[0] as Vector3).is_equal_approx(Vector3(0.3, 1.0, 45.0)) and pv_in and pv_with < 1e-4 and pv_off > 1.0 and pv_off < 1.4 and pv.flying.is_empty() and pv.resting.size() == 1
-		and absf(pv_mc.y - pv_fl - PistolDarts.LIE * PistolDarts.SIZE) < 0.002 and Vector2(pv_mc.x - 0.6, pv_mc.z - 45.0).length() < 1.2 and absf(pv_ly.basis.z.y) < 0.1
+		and absf(pv_mc.y - pv_fl - PistolDarts.LIE * PistolDarts.SIZE) < 0.002 and pv_fl > 0.05 and Vector2(pv_mc.x - 0.6, pv_mc.z - 45.0).length() < 1.2 and absf(pv_ly.basis.z.y) < 0.1
 		and (pv_ly * Vector3(0.0, 0.0, DartGunArt.D_LEN)).y > pv_ly.origin.y and Snd.played.has("toy_ddrop"), [pv_got, pv_in, pv_with, pv_off, pv.resting, pv_fl])
 	pv.clear()
 	pv.launch(pv_from, pv_to, pv_d, Callable(), Vector3.UP, func(_p: Vector3) -> int: return PistolDarts.HARD)   # (along a floor: too slanting to go in)
@@ -3794,14 +3794,86 @@ func _ready() -> void:
 	check("in the toy room a shot of the dart pistol sends its dart (its flight the colour of the one in it: red here): a toy soldier 12 m off is hurt only as it gets there (%.2f s on), heard striking; it sticks in it" % dn_tt,
 		dn_fly == 1 and dn_h1 == dn_h0 and dn.hp < dn_h0 and dn_tt > 0.2 and dn_tt < 0.4 and dn_col == 1 and Snd.played.has("toy_shot_pistol") and Snd.played.has("toy_hit_pistol") and dn_in, [dn_fly, dn_h0 - dn.hp, dn_tt, dn_col, dn_in])
 	g.pdarts.clear(); g.cooldown = 0.0; Snd.played.clear(); pl.pitch = -0.6; pl.update(0.0, cam, 0.0)
-	var df_o := cam.global_position; var df_f := -cam.global_basis.z; var df_hit := Phys.raycast_static(df_o, df_f, 300.0); var df_at := df_o + df_f * Phys.rh_t; var df_d := (df_at - g.muzzle()).normalized()
+	var df_o := cam.global_position; var df_f := -cam.global_basis.z; var df_hit := Phys.raycast_static(df_o, df_f, 300.0) and df_f.y < 0.0; var df_at := df_o + df_f * ((df_o.y - 0.1) / -df_f.y); var df_d := (df_at - g.muzzle()).normalized()   # (df_at: where the shot meets the rug's top, 10 cm over the boards here: 1.63.1)
 	g.fire(df_f)
 	for i in 30: g.update(1.0 / 60.0)
 	var df_r: Transform3D = g.pdarts.resting[0][0] if g.pdarts.resting.size() == 1 else Transform3D.IDENTITY
-	check("one at the floor goes into it point first and stays, its soft point in (%.0f mm past where the shot met it), its flight up out of it; the thock of its point going in heard" % (PistolDarts.BURY * PistolDarts.SIZE * 1000.0),
-		df_hit and g.pdarts.flying.is_empty() and g.pdarts.resting.size() == 1 and df_r.origin.distance_to(df_at + df_d * PistolDarts.BURY * PistolDarts.SIZE) < 0.002 and (-df_r.basis.z).dot(df_d) > 0.9999
+	check("one at the floor goes into it point first and stays, its soft point in (%.0f mm past where the shot met it: here the rug's top, where you see it, not the boards under its pile), its flight up out of it; the thock of its point going in heard" % (PistolDarts.BURY * PistolDarts.SIZE * 1000.0),
+		df_hit and is_equal_approx(ToyRoom.rug(df_at.x, df_at.z), 0.1) and g.pdarts.flying.is_empty() and g.pdarts.resting.size() == 1 and df_r.origin.distance_to(df_at + df_d * PistolDarts.BURY * PistolDarts.SIZE) < 0.002 and (-df_r.basis.z).dot(df_d) > 0.9999
 		and Snd.played.has("toy_dstick") and Snd.played.has("toy_shot_pistol") and not Snd.played.has("toy_hit_pistol"), [df_hit, g.pdarts.flying.size(), g.pdarts.resting, df_at])
 	g.pdarts.clear()
+	# the toy room's rug (10 cm thick, 8 at its edge) is drawn only: you walk through its pile, and a shot goes on through it to the boards (Phys);
+	# but what the blaster's darts, the crossbow's tacks and the dart pistol's darts leave there lies on, or is stuck in, the pile's top, where you
+	# see it, not on the boards under the pile (ToyRoom.rug_ray, 1.63.1); on the bare boards as before
+	var rg_ray := func(o: Vector3, d: Vector3, t: float) -> Array: return [Phys.rh_t, Phys.rh_n] if ToyRoom.rug_ray(o, d.normalized(), t) else []
+	var rg_mid: Array = rg_ray.call(Vector3(0.0, 1.0, 50.0), Vector3(0.0, -1.0, -1.0), 10.0)     # (down onto its middle)
+	var rg_rim: Array = rg_ray.call(Vector3(0.0, 1.0, 36.0), Vector3(0.0, -2.0, -1.0), 10.0)     # (onto its edge's band, z 34 to 36)
+	var rg_side: Array = rg_ray.call(Vector3(-47.0, 0.05, 50.0), Vector3(1.0, 0.0, 0.0), 10.0)   # (level and low, from outside its west edge)
+	var rg_in: Array = rg_ray.call(Vector3(0.0, 0.05, 50.0), Vector3(0.0, -1.0, 0.0), 1.0)       # (from inside its pile)
+	var rg_off: Array = rg_ray.call(Vector3(0.0, 1.0, 20.0), Vector3(0.0, -1.0, -1.0), 10.0)     # (the bare boards north of it)
+	var rg_fl := ToyRoom.raycast(Vector3(0.0, 1.0, 50.0), Vector3.DOWN, 5.0); var rg_ft := Phys.rh_t; var rg_fn := Phys.rh_n
+	var rg_ph := Phys.raycast_static(Vector3(0.0, 1.0, 50.0), Vector3.DOWN, 5.0); var rg_pt := Phys.rh_t
+	var rg_lo := ToyRoom.raycast(Vector3(0.0, 0.05, 60.0), Vector3(0.0, 0.0, 1.0), 20.0); var rg_lt := Phys.rh_t
+	var rg_lp := Phys.raycast_static(Vector3(0.0, 0.05, 60.0), Vector3(0.0, 0.0, 1.0), 20.0); var rg_lpt := Phys.rh_t
+	check("the toy room's rug is drawn only (10 cm thick, 8 at its edge): a shot goes on through its pile to the boards, but the toys' darts and tacks meet the pile's top (%.2f m down a ray that meets the boards at %.2f m), its edge's band 8 cm up, the side of its edge from outside it; a ray from inside the pile goes on through it, one off the rug meets none of it" % [rg_ft, rg_pt],
+		rg_mid.size() == 2 and absf(float(rg_mid[0]) - 0.9 * sqrt(2.0)) < 1e-4 and rg_mid[1] == Vector3.UP and rg_rim.size() == 2 and absf(float(rg_rim[0]) - 0.92 * sqrt(5.0) / 2.0) < 1e-4 and rg_rim[1] == Vector3.UP
+		and rg_side.size() == 2 and absf(float(rg_side[0]) - 1.0) < 1e-4 and rg_side[1] == Vector3(-1.0, 0.0, 0.0) and rg_in.is_empty() and rg_off.is_empty()
+		and rg_fl and absf(rg_ft - 0.9) < 1e-4 and rg_fn == Vector3.UP and rg_ph and absf(rg_pt - 1.0) < 1e-4 and rg_lp and rg_lo and absf(rg_lt - rg_lpt) < 1e-6, [rg_mid, rg_rim, rg_side, rg_in, rg_off, rg_ft, rg_pt, rg_lt, rg_lpt])
+	# in the game: each of the three shot at the floor before your feet, standing on the rug, and standing on the bare boards north of it
+	var rg_bare := Vector3.INF   # (a place on the bare boards, the boards free under you and four metres before you)
+	for rg_c: Vector2 in [Vector2(0.0, 31.0), Vector2(-10.0, 31.0), Vector2(10.0, 31.0), Vector2(-20.0, 30.0), Vector2(20.0, 30.0)]:
+		var rg_ok := not rg_bare.is_finite()
+		for rg_z: float in [0.0, 1.0, 2.0, 3.0, 4.0]:
+			if rg_ok and not (is_zero_approx(ToyRoom.rug(rg_c.x, rg_c.y - rg_z)) and Phys.raycast_static(Vector3(rg_c.x, 1.0, rg_c.y - rg_z), Vector3.DOWN, 5.0) and absf(Phys.rh_t - 1.0) < 1e-3): rg_ok = false
+		if rg_ok: rg_bare = Vector3(rg_c.x, 0.0, rg_c.y)
+	var rg_res := []; var rg_sink := INF
+	for rg_sp: Vector3 in [Vector3(0.0, 0.0, 56.0), rg_bare]:
+		for rg_w: String in ["rifle", "sniper", "pistol"]:
+			if not rg_sp.is_finite(): rg_res.push_back(-1.0); continue
+			fxn.clear(); g.reset(Toys.ORDER.duplicate()); pl.reset(rg_sp.x, rg_sp.z, 0.0); pl.pitch = -0.6; pl.update(0.0, cam, 0.0); g.cur = rg_w; g.cooldown = 0.0
+			g.darts.clear(); g.tacks.clear(); g.pdarts.clear()
+			var rg_o := cam.global_position; var rg_f := -cam.global_basis.z; var rg_h := 0.1 if rg_sp.z > 40.0 else 0.0
+			var rg_at := rg_o + rg_f * ((rg_o.y - rg_h) / -rg_f.y); var rg_d := (rg_at - g.muzzle()).normalized()   # (where the shot meets the pile's top, or the boards)
+			g.fire(rg_f)
+			for i in 240:
+				g.update(1.0 / 60.0)
+				for rg_a: Dictionary in g.darts.flying:
+					if rg_a.fall: rg_sink = minf(rg_sink, (rg_a.p as Vector3).y - ToyRoom.rug((rg_a.p as Vector3).x, (rg_a.p as Vector3).z))
+			var rg_ok := is_equal_approx(ToyRoom.rug(rg_at.x, rg_at.z), rg_h)
+			if rg_w == "rifle":   # (it glances off and comes to lie near by: its middle half a dart's thickness over what it lies on)
+				var rg_r: Vector3 = (g.darts.resting[0] as Transform3D).origin if g.darts.resting.size() == 1 and g.darts.flying.is_empty() else Vector3.INF
+				rg_res.push_back(snappedf(rg_r.y - ToyRoom.rug(rg_r.x, rg_r.z) - NerfArt.DART_R * Darts.SIZE, 0.0001) if rg_ok and rg_r.is_finite() and Vector2(rg_r.x - rg_at.x, rg_r.z - rg_at.z).length() < 3.0 else -1.0)
+			elif rg_w == "sniper":   # (it goes in where the shot met it, its needle in)
+				var rg_r: Vector3 = (g.tacks.resting[0] as Transform3D).origin if g.tacks.resting.size() == 1 and g.tacks.flying.is_empty() else Vector3.INF
+				rg_res.push_back(snappedf(rg_r.distance_to(rg_at + rg_d * Tacks.BURY * Tacks.SIZE), 0.0001) if rg_ok and rg_r.is_finite() else -1.0)
+			else:   # (it goes in where the shot met it, its soft point in)
+				var rg_r: Vector3 = (g.pdarts.resting[0][0] as Transform3D).origin if g.pdarts.resting.size() == 1 and g.pdarts.flying.is_empty() else Vector3.INF
+				rg_res.push_back(snappedf(rg_r.distance_to(rg_at + rg_d * PistolDarts.BURY * PistolDarts.SIZE), 0.0001) if rg_ok and rg_r.is_finite() else -1.0)
+	g.darts.clear(); g.tacks.clear(); g.pdarts.clear()
+	var rg_near := func(q) -> bool: return absf(float(q)) < 0.002   # (-1: not there)
+	check("in the game, standing on the rug and shooting at it before your feet: the blaster's dart glances off the pile's top and comes to lie on it (10 cm over the boards, seen), never sinking into the pile on its way down; the crossbow's tack and the dart pistol's dart go into the pile's top where the shot meets it and stay there, seen",
+		rg_res.size() == 6 and rg_res.slice(0, 3).all(rg_near) and rg_sink > -1e-4, [rg_res, rg_sink])
+	check("...and standing on the bare boards (here %s) the three as before: the dart lies on the boards, the tack and the pistol's dart go into the boards where the shot meets them" % str(rg_bare),
+		rg_bare.is_finite() and rg_res.size() == 6 and rg_res.slice(3, 6).all(rg_near), [rg_bare, rg_res])
+	# ...and one that drops off an enemy's foot sunk in the pile (or bounces off it) falls from the pile's top, and lies on it
+	var rg_feet := []
+	for rg_k in 3:
+		var rg_s = [Darts.new(), Tacks.new(), PistolDarts.new()][rg_k]; var rg_root := Node3D.new(); add_child(rg_root); rg_s.root = rg_root; rg_s.eye = Vector3(0.0, 1.6, 50.5)
+		var rg_from := Vector3(0.0, 1.5, 50.0); var rg_foot := Vector3(0.3, 0.03, 45.0)   # (an enemy's foot, down in the rug's pile)
+		rg_s.launch(rg_from, rg_foot, (rg_foot - rg_from).normalized(), func(): return rg_foot, -Vector3.FORWARD, func(_p: Vector3) -> int: return 1)
+		var rg_low := INF
+		for i in 300:
+			rg_s.update(1.0 / 60.0)
+			for rg_a: Dictionary in rg_s.flying:
+				if (rg_k == 0 and rg_a.fall) or (rg_k > 0 and str(rg_a.state) == "fall"): rg_low = minf(rg_low, (rg_a.p as Vector3).y - ToyRoom.rug((rg_a.p as Vector3).x, (rg_a.p as Vector3).z))
+		var rg_xf: Transform3D = Transform3D(Basis(), Vector3.INF)
+		if rg_s.resting.size() == 1 and rg_s.flying.is_empty(): rg_xf = rg_s.resting[0][0] if rg_k == 2 else rg_s.resting[0]
+		var rg_mc: Vector3 = rg_xf.origin if rg_k == 0 else rg_xf * Vector3(0.0, 0.0, XbowArt.TACK_L * 0.5 * Tacks.SIZE if rg_k == 1 else DartGunArt.D_LEN * 0.5 * PistolDarts.SIZE)   # (its middle)
+		var rg_lie: float = [NerfArt.DART_R * Darts.SIZE, Tacks.LIE * Tacks.SIZE, PistolDarts.LIE * PistolDarts.SIZE][rg_k]
+		rg_feet.push_back([snappedf(rg_mc.y - ToyRoom.rug(rg_mc.x, rg_mc.z) - rg_lie, 0.0001) if rg_mc.is_finite() else -1.0, snappedf(rg_low, 0.0001), ToyRoom.rug(rg_mc.x, rg_mc.z) if rg_mc.is_finite() else -1.0])
+		rg_root.queue_free()
+	check("a dart or a tack that bounces off an enemy's foot sunk in the rug's pile, or drops off it, falls from the pile's top (never inside it) and lies on it",
+		rg_feet.size() == 3 and rg_feet.all(func(q): return absf(float(q[0])) < 0.002 and float(q[1]) > -1e-4 and float(q[2]) > 0.05), rg_feet)
 	# the toy room's skirting stands 30 cm out from its walls, 2.2 m high (drawn so since the room was made; till 1.63.0 nothing but a picture): a shot now
 	# meets its face, so what it leaves there (a dart, a tack, a wet mark) is seen on it, not hidden inside it on the wall behind; it is still nothing you
 	# walk into, nor go round

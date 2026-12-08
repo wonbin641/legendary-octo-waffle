@@ -19,6 +19,40 @@ const RUG := [-46.0, 34.0, 46.0, 66.0]   # its edge [minx, minz, maxx, maxz]: 0.
 static func rug(x: float, z: float) -> float:
 	if x <= RUG[0] or x >= RUG[2] or z <= RUG[1] or z >= RUG[3]: return 0.0
 	return 0.1 if (x > RUG[0] + 3.0 and x < RUG[2] - 3.0 and z > RUG[1] + 2.0 and z < RUG[3] - 2.0) else 0.08
+## the rug's two boxes ([minx, miny, minz, maxx, maxy, maxz]): all of it 0.08 thick, its middle 0.1 (as _south draws it)
+static func rug_boxes() -> Array:
+	return [[RUG[0], 0.0, RUG[1], RUG[2], 0.08, RUG[3]], [RUG[0] + 3.0, 0.08, RUG[1] + 2.0, RUG[2] - 3.0, 0.1, RUG[3] - 2.0]]
+## a ray from o along d (a unit vector), as far as max_t, into the rug: where it meets it first, the top of its pile or the
+## side of its edge, left in Phys's rh_t and rh_n as Phys.raycast_static leaves its own (rh_box: none); false if it meets
+## none of it on its way (nor if it starts inside the pile). The rug stops no shot, but what a toy's dart or tack is left in
+## or lies on there is on its pile's top as you see it, not hidden in it on the floor under it (1.63.1)
+static func rug_ray(o: Vector3, d: Vector3, max_t: float) -> bool:
+	var best := max_t; var bn := Vector3.ZERO
+	for b: Array in rug_boxes():
+		var t0 := -INF; var t1 := best; var nn := Vector3.ZERO; var ok := true
+		for ax in 3:
+			var lo: float = b[ax]; var hi: float = b[ax + 3]
+			if absf(d[ax]) < 1e-9:
+				if o[ax] < lo or o[ax] > hi: ok = false; break
+				continue
+			var ta: float = (lo - o[ax]) / d[ax]; var tb: float = (hi - o[ax]) / d[ax]; var s := -1.0
+			if ta > tb: var q := ta; ta = tb; tb = q; s = 1.0
+			if ta > t0: t0 = ta; nn = Vector3.ZERO; nn[ax] = s
+			if tb < t1: t1 = tb
+			if t0 > t1: ok = false; break
+		if ok and t0 >= -1e-6 and t0 < best and nn != Vector3.ZERO: best = maxf(t0, 0.0); bn = nn   # (one that starts inside it: t0 behind, none)
+	if bn == Vector3.ZERO: return false
+	Phys.rh_t = best; Phys.rh_n = bn; Phys.rh_box = null
+	return true
+## Phys.raycast_static, and the rug as well (rug_ray): what a toy's dart or tack falls on there lies on its pile's top
+static func raycast(o: Vector3, d: Vector3, max_t: float) -> bool:
+	var hit := Phys.raycast_static(o, d, max_t)
+	return rug_ray(o, d, Phys.rh_t) or hit   # (the rug, if it is nearer than what Phys met: its own left in Phys)
+## p lifted onto the rug's top if it is down in its pile (a dart or a tack dropping off an enemy's foot, sunk in it)
+static func out_of_rug(p: Vector3) -> Vector3:
+	var h := rug(p.x, p.z)
+	if p.y < h and p.y > -0.05: p.y = h
+	return p
 const DESK_Y := 9.0
 const BUNK_Y := 28.0
 const SHELF_Y := 20.0
@@ -213,7 +247,7 @@ func _bridge() -> void:
 
 ## south: the carpet and the toy bins. open ground and the long way round
 func _south() -> void:
-	box(RUG[0], 0.0, RUG[1], RUG[2], 0.08, RUG[3], "d8a7b1", "bed", false); box(RUG[0] + 3.0, 0.08, RUG[1] + 2.0, RUG[2] - 3.0, 0.1, RUG[3] - 2.0, "e9c7ce", "bed", false)   # the rug
+	for r: Array in rug_boxes(): box(r[0], r[1], r[2], r[3], r[4], r[5], "d8a7b1" if r[1] == 0.0 else "e9c7ce", "bed", false)   # the rug (drawn only: rug, rug_ray)
 	for b in [[-52.0, "3d7dca"], [42.0, "e63946"]]:   # two toy bins, one by each side's start
 		box(b[0], 0, 46.0, b[0] + 10.0, 7.0, 47.0, b[1]); box(b[0], 0, 57.0, b[0] + 10.0, 7.0, 58.0, b[1]); box(b[0], 0, 47.0, b[0] + 1.0, 7.0, 57.0, b[1]); box(b[0] + 9.0, 0, 47.0, b[0] + 10.0, 7.0, 57.0, b[1])
 		box(b[0] + 1.0, 0, 47.0, b[0] + 9.0, 4.4, 57.0, "f4d35e", "bed")

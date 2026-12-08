@@ -98,8 +98,9 @@ func update(dt: float) -> void:
 			_:
 				a.life += dt; a.s = lerpf(a.s, SIZE, 1.0 - exp(-dt * 6.0))   # (back to its size lying about as it falls)
 				if a.life > LIFE: flying.remove_at(i); continue
+				a.p = ToyRoom.out_of_rug(a.p)   # (on the rug it comes down on its pile's top: ToyRoom.rug_ray, 1.63.1)
 				var v: Vector3 = a.v; v.y -= G * dt; var step: Vector3 = v * dt; var len := step.length()
-				if len > 1e-6 and Phys.raycast_static(a.p, step / len, len + XbowArt.TACK_R * float(a.s)):
+				if len > 1e-6 and ToyRoom.raycast(a.p, step / len, len + XbowArt.TACK_R * float(a.s)):
 					var n := Phys.rh_n; var at: Vector3 = a.p + step / len * Phys.rh_t
 					if not a.tap: a.tap = true; Snd.play("toy_xdrop", clampf(v.length() / 4.0, 0.3, 1.0), at)   # (the first time it comes down on something: a light plastic 'tk')
 					if n.y > 0.6 and (v.length() < 2.6 or a.life > 1.2):   # down on a floor: it lies there on its side, along the way it was going
@@ -143,13 +144,14 @@ func _strike(a: Dictionary) -> bool:
 		a.p = (a.to as Vector3) + (n if n.length_squared() > 0.5 else -dir) * 0.02
 		a.spin = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized() * randf_range(8.0, 18.0)
 		return false
-	a.state = "fall"; a.v = dir * SPEED * 0.6; a.spin = Vector3.ZERO   # nothing there now: on as it was going, falling
+	a.state = "fall"; a.v = dir * SPEED * 0.6; a.spin = Vector3.ZERO; a.p = ToyRoom.out_of_rug(a.p)   # nothing there now: on as it was going, falling
 	return false
 
-## ...it drops off the enemy it was stuck in (d: the way it went in): out and down, turning over
+## ...it drops off the enemy it was stuck in (d: the way it went in): out and down, turning over (off a foot down in the
+## rug's pile: from its top)
 func _drop(a: Dictionary, d: Vector3) -> void:
 	var side := d.cross(Vector3.UP); if side.length_squared() < 1e-6: side = Vector3.RIGHT
-	a.state = "fall"; a.life = 0.0; a.p = (a.p as Vector3) - d * (BURY + 0.01) * float(a.s)
+	a.state = "fall"; a.life = 0.0; a.p = ToyRoom.out_of_rug((a.p as Vector3) - d * (BURY + 0.01) * float(a.s))
 	a.v = -d * randf_range(0.4, 1.0) + side.normalized() * randf_range(-0.5, 0.5) + Vector3.UP * randf_range(0.2, 0.8)
 	a.spin = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized() * randf_range(4.0, 10.0)
 

@@ -81,8 +81,9 @@ func update(dt: float) -> void:
 		else:
 			a.life += dt; a.s = lerpf(a.s, SIZE, 1.0 - exp(-dt * 6.0))   # (back to its size lying about as it falls)
 			if a.life > LIFE: flying.remove_at(i); continue
+			a.p = ToyRoom.out_of_rug(a.p)   # (on the rug it comes down on its pile's top: ToyRoom.rug_ray, 1.63.1)
 			var v: Vector3 = a.v; v.y -= G * dt; var step: Vector3 = v * dt; var len := step.length()
-			if len > 1e-6 and Phys.raycast_static(a.p, step / len, len + NerfArt.DART_R * a.s):
+			if len > 1e-6 and ToyRoom.raycast(a.p, step / len, len + NerfArt.DART_R * a.s):
 				var n := Phys.rh_n; var at: Vector3 = a.p + step / len * Phys.rh_t
 				if not a.tap: a.tap = true; Snd.play("toy_dart_drop", clampf(v.length() / 4.0, 0.3, 1.0), at)   # (the first time it comes down on something: a light 'tk')
 				if n.y > 0.6 and (v.length() < 2.6 or a.life > 1.2):   # down on a floor: it lies there, along the way it was going
@@ -114,6 +115,7 @@ func _strike(a: Dictionary) -> void:
 		a.v = v * 0.08 + n * randf_range(0.6, 1.4) + side * randf_range(-0.6, 0.6); a.p = (a.to as Vector3) + n * 0.02
 	else:   # nothing there now: on as it was going, falling
 		a.v = dir * SPEED * 0.6
+	a.p = ToyRoom.out_of_rug(a.p)   # (off an enemy's foot down in the rug's pile: from its top)
 	a.spin = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized() * randf_range(8.0, 18.0) if what != 0 else Vector3.ZERO
 
 func _rest_at(xf: Transform3D) -> void:
