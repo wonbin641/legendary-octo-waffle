@@ -6422,9 +6422,28 @@ func _mobile() -> void:
 	var r0: Dictionary = mn.touch_rects_for(s9, z4); var r1: Dictionary = mn.touch_rects_for(s9, ins)
 	var b0: Dictionary = mn.touch_buttons_for(s9, z4, false); var b1: Dictionary = mn.touch_buttons_for(s9, [0.0, 0.0, 30.0, 12.0], false)
 	check("a phone app keeps its touch controls clear of a camera hole (Android 15 on draws the game under it): the pad and the pause move in by the hole; without one, all where they were",
-		absf(ins[0] - 96.0 / 2.625) < 1e-4 and ins[1] == 0.0 and ins[2] == 0.0 and ins[3] == 0.0 and r0.pad == Rect2(10, s9.y / 2.0 - 78.0, 156, 156) and r0.pause == Rect2(16, 14, 42, 42)
-		and r0.map == Rect2(s9.x - 60.0, 14, 46, 46) and is_equal_approx(r1.pad.position.x, 10.0 + ins[0]) and is_equal_approx(r1.pause.position.x, 16.0 + ins[0])
+		absf(ins[0] - 96.0 / 2.625) < 1e-4 and ins[1] == 0.0 and ins[2] == 0.0 and ins[3] == 0.0 and r0.pad == Rect2(10, s9.y / 2.0 - 78.0, 156, 156) and r0.pause == Rect2(14, 14, 46, 46)
+		and r0.map == Rect2(s9.x - 60.0, 14, 46, 46) and is_equal_approx(r1.pad.position.x, 10.0 + ins[0]) and is_equal_approx(r1.pause.position.x, 14.0 + ins[0])
 		and is_equal_approx((b1.fire[0] as Vector2).x, (b0.fire[0] as Vector2).x - 30.0) and is_equal_approx((b1.fire[0] as Vector2).y, (b0.fire[0] as Vector2).y - 12.0), [ins, r1.pad])
+	# a tablet's touch screen (1.65.0, the owner's pick from the UI comparison): enlarged as the phone it was laid out on
+	var zt: Array = [mn.touch_zoom(Vector2(914, 411)), mn.touch_zoom(Vector2(740, 320)), mn.touch_zoom(Vector2(1280, 800)), mn.touch_zoom(Vector2(1024, 768)), mn.touch_zoom(Vector2(800, 1280)), mn.touch_zoom(Vector2(1366, 1024))]
+	check("a tablet's touch screen is enlarged to the phone's it was laid out on (915 x 412 of a page's units) by the smaller ratio, and its menus laid out as a phone's; a phone, a smaller page and an upright screen as they were",
+		zt[0] == 1.0 and zt[1] == 1.0 and is_equal_approx(zt[2], 1280.0 / 915.0) and is_equal_approx(zt[3], 1024.0 / 915.0) and zt[4] == 1.0 and is_equal_approx(zt[5], 1366.0 / 915.0)
+		and Ui.mode_of(Vector2(1280, 800) / zt[2], zt[2]) == "phone" and Ui.mode_of(Vector2(1024, 768) / zt[3], zt[3]) == "phone" and Ui.mode_of(Vector2(1280, 800)) == "pc"
+		and Ui.mode_of(Vector2(914, 411)) == "phone" and Ui.mode_of(Vector2(800, 1280)) == "portrait", zt)
+	# a touch screen's fight (1.65.0): the health panel beside the pause button, the banner under the box at the top
+	var tv_bad := []
+	for tv_s: Vector2 in [Vector2(914, 411), Vector2(740, 320), Vector2(915, 572)]:
+		var tv_r: Dictionary = mn.touch_rects_for(tv_s, z4); var tv_v := Hud.vitals_rect(z4); var tv_b: Dictionary = mn.touch_buttons_for(tv_s, z4, false)
+		for k in ["pause", "pad", "map"]:
+			if tv_v.intersects((tv_r[k] as Rect2).grow(4.0)): tv_bad.push_back([tv_s, k])
+		for k in tv_b:
+			if Rect2(tv_b[k][0] - Vector2.ONE * float(tv_b[k][1]), Vector2.ONE * float(tv_b[k][1]) * 2.0).intersects(tv_v): tv_bad.push_back([tv_s, k])
+		var tv_bb := Hud.banner_box(tv_s, true, 69.0)
+		if tv_bb.x < 69.0 or tv_bb.x + tv_bb.y * 1.15 + 6.0 + 16.0 > tv_s.y / 2.0 - 20.0: tv_bad.push_back([tv_s, "banner", tv_bb])
+	var tv_pc := Hud.banner_box(Vector2(1280, 720), false, 0.0)
+	check("a touch screen's fight: the health panel sits beside the pause button under none of the touch controls, and the banner starts under the box at the top with its second line clear above the crosshair (a low screen's came down over it); a computer's banner where and as big as it was",
+		tv_bad.is_empty() and is_equal_approx(tv_pc.x, 720.0 * 0.24) and tv_pc.y == 92.0, [tv_bad, tv_pc])
 	# a finger on the menus (the phone app, a phone's browser): Godot's lists, sliders, gun boxes and text boxes follow a finger
 	# only as the mouse it also comes as; the game itself reads the finger (tests/touch.tscn drags a real finger over them)
 	var fm := InputEventMouseButton.new(); fm.device = InputEvent.DEVICE_ID_EMULATION; var rm := InputEventMouseButton.new(); var ft := InputEventScreenTouch.new()
@@ -7232,6 +7251,12 @@ func _menu_links() -> void:
 	au.close_sub()
 	check("the menu links to the game's post on FM Korea in every build (at the right end of its top line, shorter on a phone, and in the settings), and on the web to the Windows version's installer as well; pressing one opens its page",
 		lists_ok and addr_ok and top_ok and pressed_ok and short_ok and set_ok and set_press, [lists_ok, addr_ok, top_ok, pressed_ok, short_ok, set_ok, set_press, opened])
+	# a low phone's menu (1.65.0): the name up in the top line, all seven of the rail on the screen, the board past the rail
+	au.size = Vector2(740, 320); au._layout_menu(); var rmin: Vector2 = au.rail.get_combined_minimum_size()
+	var low_ok: bool = rmin.y + 34.0 <= 320.5 and au.strip_brand.visible and not au.brand.visible and au.board.position.x >= rmin.x - 0.5
+	au.size = Vector2(1280, 720); au._layout_menu(); var pc_ok: bool = au.brand.visible and not au.strip_brand.visible and au.board.position.x >= 232.0
+	check("a low phone's menu (740 x 320): the name goes up into the top line, so that all seven buttons of the rail fit (the last ran off its bottom) and the stage board starts where the rail really ends; a computer's keeps its big name in the rail",
+		low_ok and pc_ok, [rmin, au.board.position, low_ok, pc_ok])
 	au.free()
 
 # ---------------- stage 2's zombie corpse shot on a touch screen (1.5.6) ----------------

@@ -152,9 +152,12 @@ func _ready() -> void:
 	main.command("start 1"); await get_tree().create_timer(0.8).timeout
 	await _tap(Vector2(450, 200)); await get_tree().create_timer(0.2).timeout
 	var fire: Vector2 = main._touch_buttons().fire[0]; var sh0: int = main.guns.shots
-	await _press(fire); await get_tree().create_timer(0.4).timeout; var held: bool = main.guns.trigger; await _lift(fire); await get_tree().create_timer(0.2).timeout
+	await _press(fire); await get_tree().create_timer(0.4).timeout; var held: bool = main.guns.trigger; var lit: bool = main.btn_down.has("fire"); await _lift(fire); await get_tree().create_timer(0.2).timeout
 	check("in a fight a tap turns the touch controls on and the fire button fires while held, the mouse left free",
 		main.look_mode == "touch" and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and held and not main.guns.trigger and main.guns.shots - sh0 >= 1, [main.look_mode, held, main.guns.shots - sh0])
+	var rl: Vector2 = main._touch_buttons().reload[0]; await _press(rl); var rl_lit: bool = main.btn_down.has("reload"); await _lift(rl)
+	check("every round button is drawn pressed while a finger is on it (before 1.65.0 the fire and aim buttons only), and let go as the finger lifts",
+		lit and not main.btn_down.has("fire") and rl_lit and not main.btn_down.has("reload"), [lit, rl_lit, main.btn_down])
 	# the phone's own option: stage 2's zombie corpse shot, on at first, off when the setting is turned off (Guns._corpse_shot)
 	Store.settings.corpseShot = Store.settings0(true).corpseShot; main.apply_settings()   # (as a new player has it)
 	var cs_on: bool = main.guns.corpse_shot; Store.settings.corpseShot = false; main.apply_settings(); var cs_off: bool = main.guns.corpse_shot

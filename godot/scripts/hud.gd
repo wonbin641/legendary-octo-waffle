@@ -19,7 +19,8 @@ var lock_t := 0.0; var lock_e = null
 var pops: Array = []    # money popping out under the box: [text, age]
 var feed: Array = []    # kill lines: [text, pay, age, red]
 var banner_big := ""; var banner_small := ""; var banner_t := 0.0; var banner_a := 0.0
-var hint_text := ""; var hint_t := 0.0
+var hint_text := ""; var hint_t := 0.0; var hint_at := ""   # (hint_at "map": a touch screen shows it beside the map button)
+var top_y := 0.0   # a touch screen: the bottom of the box at the top and its lines as last drawn (the banner goes under them)
 var ghost := 1.0        # the red behind the health bar, catching up after a hit
 var ghost_wait := 0.0
 var wind_k := 0.0; var wind: Array = []
@@ -55,7 +56,7 @@ func say_feed(text: String, pay := 0, red := false) -> void:
 
 func money_pop(n: int) -> void: pops.push_back(["+" + Store.won(n), 0.0])
 func banner(big: String, small: String, sec: float) -> void: banner_big = big; banner_small = small; banner_t = sec
-func hint(text: String, sec := 1.6) -> void: hint_text = text; hint_t = sec
+func hint(text: String, sec := 1.6, at := "") -> void: hint_text = text; hint_t = sec; hint_at = at
 
 func update(dt: float) -> void:
 	hit_t = maxf(0.0, hit_t - dt); hurt_t = maxf(0.0, hurt_t - dt)
@@ -165,6 +166,7 @@ func draw(ci) -> void:
 		ci.draw_rect(Rect2(c.x - 60, c.y + 44, 120, 4), Color(233 / 255.0, 228 / 255.0, 216 / 255.0, 0.15)); ci.draw_rect(Rect2(c.x - 60, c.y + 44, 120.0 * (1.0 - guns.reload_t / float(W.reload)), 4), SODIUM)
 	# the hint under the crosshair: what was said, or what to press now
 	var ht := hint_text if hint_t > 0.0 else ""
+	if ht != "" and hint_at == "map" and touch and not toy_on: _map_tip(ci, s, ht); ht = ""
 	if ht == "" and int(st.mag) == 0 and float(st.reserve) > 0.0 and guns.reload_t <= 0.0: ht = "장전 버튼을 누르세요" if touch else "R 키로 재장전"
 	if ht == "" and not touch: ht = m.key_hint()
 	if ht != "" and toy_on: toy.words(ci, ht, c.x, c.y + 58, 13)
@@ -173,7 +175,9 @@ func draw(ci) -> void:
 	if banner_a > 0.0 and banner_big != "":
 		var bf := int(clampf(s.x * 0.09, 40, 92)); var bc := INK; bc.a = banner_a; var sc2 := SODIUM; sc2.a = banner_a
 		if toy_on: ToyKit.text(ci, banner_big, c.x, s.y * 0.24, bf, Color(1, 1, 1, banner_a), "center", maxi(4, bf / 7), Color(ToyKit.INK, banner_a)); toy.words(ci, banner_small, c.x, s.y * 0.24 + bf * 1.15 + 6, 15, ToyKit.INK, "center", banner_a)
-		else: _t(ci, f_title, banner_big, c.x, s.y * 0.24, bf, bc, "center"); _t(ci, f_mono, banner_small, c.x, s.y * 0.24 + bf * 1.15 + 6, 13, sc2, "center")
+		else:
+			var b2 := banner_box(s, touch and g.rm == null, top_y)
+			_t(ci, f_title, banner_big, c.x, b2.x, int(b2.y), bc, "center"); _t(ci, f_mono, banner_small, c.x, b2.x + b2.y * 1.15 + 6, 13, sc2, "center")
 	var stt := _status(pl, g, touch)
 	if stt != "" and toy_on:
 		if g.tm != null and (pl.out or stt == "움직이지 마세요!"): toy.words(ci, stt, c.x, s.y * 0.36, int(clampf(s.x * 0.05, 24, 40)), ToyKit.RED if stt == "움직이지 마세요!" else ToyKit.INK)
@@ -195,7 +199,10 @@ func draw(ci) -> void:
 		return
 	if g.rm != null: realm.draw(self, ci, s, c, touch); return   # (a realm battle: its own screen from here)
 	# ---- the box at the top ----
-	_topbox(ci, s, c, g, f_mono, f_bold, f_title)
+	top_y = _topbox(ci, s, c, g, f_mono, f_bold, f_title, touch)
+	if touch:   # (1.65.0: health at the top left, the kill lines under it; the gun's rounds and name are on its buttons)
+		_feed(ci, s, touch, f_body, f_mono, _vitals_touch(ci, g, pl, pct), (m._touch_rects().pad as Rect2).position.y - 4.0)
+		return
 	_feed(ci, s, touch, f_body, f_mono)
 	_vbars(ci, s, g, pl, f_title, f_bold)
 	# ---- health, bottom left ----
@@ -261,8 +268,8 @@ func heat_avoid(s: Vector2, touch: bool) -> Array:
 	var out := []; var g: Game = m.game
 	if g.stage == Store.ST_TOY:
 		var lay := ToyHud.layout(s, touch, m.safe_in); out.push_back(lay.battery); out.push_back(lay.tray)
-	else:
-		var cx := 16.0; var bottom := 12.0 if touch else 18.0   # (as draw lays the chips out)
+	elif not touch:   # (a touch screen's chips are at the top left, 1.65.0)
+		var cx := 16.0; var bottom := 18.0   # (as draw lays the chips out)
 		for it: Array in _items(touch, g): cx += _w(m.f_bold, it[0], 11) + 14.0 + 5.0
 		if cx > 16.0: out.push_back(Rect2(16.0, s.y - bottom - 18.0, cx - 21.0, 18.0))
 	if touch:
@@ -286,18 +293,19 @@ func heat_bar(ci, s: Vector2, touch: bool, guns: Guns, t: float) -> void:
 	else: _t(ci, m.f_mono, "%d°C" % roundi(guns.heat_deg()), r.end.x + 8.0, r.position.y + r.size.y / 2.0 - 8.0, 12, Color(col, heat_a))
 
 ## the stage, kills and bag; the kill bar; then the safari's or the lab's clock, the bleeding and the boss, stacked under it
-func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_title: Font) -> void:
+func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_title: Font, touch := false) -> float:
 	var done := g.kills + g.calm
 	var cells := [["스테이지", Store.STAGE_TAG[g.stage], SODIUM], ["처치", "%d / %d" % [done, g.goal], INK], ["가방", Store.won(Store.save.money), INK]]
+	if touch: cells.remove_at(0)   # (a touch screen, 1.65.0: the stage is on the banner and the pause; the box narrower)
 	if g.tm != null: cells = g.tm.mode.hud_cells()   # stage 5's team modes: their own cells
-	var ws := []; var total := 0.0
-	for q in cells: var w: float = maxf(74.0, maxf(_w(f_mono, q[0], 10), _w(f_mono, q[1], 18)) + 28.0); ws.push_back(w); total += w
+	var ws := []; var total := 0.0; var lf := 11 if touch else 10
+	for q in cells: var w: float = maxf(74.0, maxf(_w(f_mono, q[0], lf), _w(f_mono, q[1], 18)) + 28.0); ws.push_back(w); total += w
 	var x0 := c.x - total / 2.0; var y0 := 14.0; var h := 48.0
-	_panel(ci, Rect2(x0, y0, total, h))
+	_panel(ci, Rect2(x0, y0, total, h), Color(NIGHT, 0.88) if touch else PANEL)
 	var x := x0
 	for i in cells.size():
 		if i > 0: ci.draw_line(Vector2(x, y0), Vector2(x, y0 + h), LINE, 1.0)
-		_t(ci, f_mono, cells[i][0], x + ws[i] / 2.0, y0 + 6, 10, STEEL, "center", false); _t(ci, f_mono, cells[i][1], x + ws[i] / 2.0, y0 + 20, 18, cells[i][2], "center", false); x += ws[i]
+		_t(ci, f_mono, cells[i][0], x + ws[i] / 2.0, y0 + 5, lf, STEEL, "center", false); _t(ci, f_mono, cells[i][1], x + ws[i] / 2.0, y0 + 20, 18, cells[i][2], "center", false); x += ws[i]
 	var y := y0 + h + 3.0
 	var bar := [clampf(float(done) / maxf(1.0, g.goal), 0.0, 1.0), SODIUM] if g.tm == null else g.tm.mode.hud_bar()
 	ci.draw_rect(Rect2(x0, y, total, 4), Color(INK, 0.14)); ci.draw_rect(Rect2(x0, y, total * clampf(float(bar[0]), 0.0, 1.0), 4), bar[1]); y += 7.0
@@ -335,15 +343,22 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 		y += 4.0; var nm := "보스 · " + B.name + (" · " + str(MITE_FORM.get(str(B.k.get("form", "")), "")) if B.type == "mite" else "")
 		var nw := _t(ci, f_title, nm, x0, y, 13, Color("ffb3a8")); var bx := x0 + nw + 8.0; var bwid := maxf(120.0, x0 + total - bx)
 		ci.draw_rect(Rect2(bx, y + 4, bwid, 7), Color(NIGHT, 0.7)); ci.draw_rect(Rect2(bx, y + 4, bwid * clampf(B.hp / B.max_hp, 0.0, 1.0), 7), ALARM); ci.draw_rect(Rect2(bx, y + 4, bwid, 7), Color(ALARM, 0.5), false, 1.0); y += 18.0
+	if touch: y = _hbars(ci, x0, maxf(total, 230.0), y, g)   # (the animal under you and the watchtower: rows here, not tall bars over the buttons)
 	for p: Array in pops:   # money from a kill drops out under the box and fades
 		var k: float = p[1] / 1.2; _t(ci, f_mono, p[0], x0 + total - 4, pop_y + 6 + 24.0 * k, 13, Color(SODIUM, 1.0 - k), "right")
+	return y
 
 ## kill lines: top right (top left after the pause button on a phone), the newest on top, fading after 2.4 s
-func _feed(ci, s: Vector2, touch: bool, f_body: Font, f_mono: Font) -> void:
-	var y := 14.0; var fs := 12 if touch else 13
+## y: where the lines start (a touch screen: under the health panel and its chips, 1.65.0); y_max: as many lines as end above it
+## (a touch screen: the arrows' top), the newest always
+func _feed(ci, s: Vector2, touch: bool, f_body: Font, f_mono: Font, y := 14.0, y_max := INF) -> void:
+	var fs := 12 if touch else 13; var n := 0
+	if touch: y += 6.0
 	for L: Array in feed:
+		if n > 0 and y + fs + 12.0 > y_max: break
+		n += 1
 		var a := 1.0 - clampf((float(L[2]) - 2.4) / 0.45, 0.0, 1.0); var tw := _w(f_body, L[0], fs); var mw := (_w(f_mono, "+" + Store.won(L[1]), fs) + 8.0) if int(L[1]) > 0 else 0.0
-		var w := tw + mw + 20.0; var x := 70.0 if touch else s.x - 16.0 - w; var r := Rect2(x, y, w, fs + 12.0)
+		var w := tw + mw + 20.0; var x: float = (70.0 + float(m.safe_in[0])) if touch else s.x - 16.0 - w; var r := Rect2(x, y, w, fs + 12.0)
 		ci.draw_rect(r, Color(PANEL, PANEL.a * a)); var edge := Color(ALARM if L[3] else SODIUM, a)
 		ci.draw_rect(Rect2(x if touch else x + w - 3.0, y, 3, r.size.y), edge)
 		_t(ci, f_body, L[0], x + 10 + (3 if touch else 0), y + 4, fs, Color(INK, a), "left", false)
@@ -351,12 +366,14 @@ func _feed(ci, s: Vector2, touch: bool, f_body: Font, f_mono: Font) -> void:
 		y += r.size.y + 4.0
 
 ## the animal under you and the safari's watchtower: tall red bars on the right
-func _vbars(ci, s: Vector2, g: Game, pl: Player, f_title: Font, f_bold: Font) -> void:
+func _bars(g: Game) -> Array:
 	var an: Animals = m.enemies.animals; var sf: Safari = m.world.safari; var bars := []
 	if an.m != null: bars.push_back([str(Animals.SEAT[an.m.type].name) + ("\n출혈 ×%d" % an.m.bleed_n if an.m.bleed_t > 0.0 else ""), an.m.hp, an.m.max_hp])
 	if sf != null and sf.standing and not g.ended: bars.push_back(["감시탑\n탑 위" if sf.on else "감시탑", sf.hp, Safari.TOWER.hp])
+	return bars
+func _vbars(ci, s: Vector2, g: Game, pl: Player, f_title: Font, f_bold: Font) -> void:
 	var x := s.x - 18.0
-	for b: Array in bars:
+	for b: Array in _bars(g):
 		var f: float = clampf(float(b[1]) / float(b[2]), 0.0, 1.0); var cxm := x - 32.0; var top := s.y * 0.2; var bottom := s.y * 0.7
 		var num := Store.won(maxi(0, ceili(b[1]))).trim_suffix("원"); _t(ci, f_title, num, cxm, top, 30, Color("ff6b62"), "center")
 		var lines: PackedStringArray = str(b[0]).split("\n"); var lh := 17.0 * lines.size()
@@ -366,6 +383,68 @@ func _vbars(ci, s: Vector2, g: Game, pl: Player, f_title: Font, f_bold: Font) ->
 		var fh := (r.size.y - 6.0) * f; ci.draw_rect(Rect2(r.position.x + 3, r.end.y - 3 - fh, 24, fh), Color(Color("ff7a6e").lerp(Color("d6261c"), 0.5), pulse))
 		for i in lines.size(): _t(ci, f_bold, lines[i], cxm, r.end.y + 6 + i * 17, 13, INK, "center")
 		x -= 64.0 + 16.0
+
+## the colour of a life (yours, the animal under you, the watchtower): green over half, amber over a quarter, red under it
+static func life_color(f: float) -> Color: return VITAL if f > 0.5 else (SODIUM if f > 0.25 else ALARM)
+## a bar of ten cells 2 px apart (1.65.0): its track faint, the red of a hit catching up behind it (ghost, -1: none), then the fill
+func _cells(ci, r: Rect2, f: float, ghost_f: float, col: Color) -> void:
+	var cw := (r.size.x - 18.0) / 10.0
+	for i in 10:
+		var cr := Rect2(r.position.x + i * (cw + 2.0), r.position.y, cw, r.size.y); ci.draw_rect(cr, Color(INK, 0.12))
+		var gk := clampf((ghost_f - i / 10.0) * 10.0, 0.0, 1.0); var fk := clampf((f - i / 10.0) * 10.0, 0.0, 1.0)
+		if gk > fk: ci.draw_rect(Rect2(cr.position, Vector2(cw * gk, cr.size.y)), Color(ALARM, 0.55))
+		if fk > 0.0: ci.draw_rect(Rect2(cr.position, Vector2(cw * fk, cr.size.y)), col)
+var _rbox: StyleBoxFlat = null
+func _round_box() -> StyleBoxFlat:
+	if _rbox == null:
+		_rbox = StyleBoxFlat.new(); _rbox.bg_color = Color(NIGHT, 0.88); _rbox.border_color = LINE; _rbox.set_border_width_all(1); _rbox.set_corner_radius_all(7)
+	return _rbox
+## a touch screen's health (1.65.0, the UI comparison's second design, the owner's pick): a small panel at the top left beside the pause button, the
+## number over a bar of ten cells, and what you carry as chips under it (a row too long goes on to another); the bottom corners are
+## the thumbs'. The village has no health: the antidotes you carry. Returns the y under it all
+static func vitals_rect(ins: Array) -> Rect2: return Rect2(70.0 + float(ins[0]), 14.0 + float(ins[1]), 150.0, 46.0)
+func _vitals_touch(ci, g: Game, pl: Player, pct: float) -> float:
+	var r := vitals_rect(m.safe_in); var f_mono: Font = m.f_mono; var f_bold: Font = m.f_bold; var x0 := r.position.x + 10.0
+	ci.draw_style_box(_round_box(), r)
+	if g.stage == 2:
+		var nw := _t(ci, f_mono, str(g.antidotes), x0, r.position.y + 3, 20, Color("9be88f"), "left", false); _t(ci, f_mono, "해독약", x0 + nw + 6, r.position.y + 12, 11, STEEL, "left", false)
+		_t(ci, f_bold, "상자를 부수면 나옵니다" if g.antidotes == 0 else "감염되면 쓰세요", x0, r.position.y + 28, 11, STEEL, "left", false)
+	else:
+		var hw := _t(ci, f_mono, str(ceili(pl.hp)), x0, r.position.y + 3, 20, INK, "left", false); _t(ci, f_mono, "체력", x0 + hw + 6, r.position.y + 12, 11, STEEL, "left", false)
+		_cells(ci, Rect2(x0, r.position.y + 31, 128, 8), pct / 100.0, ghost, life_color(pct / 100.0))
+	var x := r.position.x; var y := r.end.y + 6.0; var right := r.position.x + 240.0; var any := false
+	for it: Array in _items(true, g):
+		var tw := _w(f_bold, it[0], 11) + 14.0; var col: Color = ALARM if it[1] == "low" else (SODIUM if it[1] == "jet" else INK)
+		if any and x + tw > right: x = r.position.x; y += 22.0
+		_panel(ci, Rect2(x, y, tw, 18), Color(NIGHT, 0.88), Color(col, 0.55) if it[1] != "" else Color(INK, 0.3)); _t(ci, f_bold, it[0], x + 7, y + 1, 11, col, "left", false)
+		x += tw + 5.0; any = true
+	return y + 18.0 if any else r.end.y
+## a touch screen: the animal under you and the safari's watchtower as rows under the box at the top (1.65.0: the tall bars down
+## the right lay over the reload and fire buttons), its name, ten cells coloured as your health is, the number
+func _hbars(ci, x0: float, w: float, y: float, g: Game) -> float:
+	for b: Array in _bars(g):
+		y += 4.0; var f := clampf(float(b[1]) / float(b[2]), 0.0, 1.0); var col := life_color(f)
+		var nw := _t(ci, m.f_bold, str(b[0]).replace("\n", " · "), x0, y, 12, INK)
+		var num := Store.won(maxi(0, ceili(b[1]))).trim_suffix("원"); var numw := _w(m.f_mono, num, 13)
+		var bx := x0 + nw + 8.0; var bw := maxf(90.0, x0 + w - bx - numw - 8.0)
+		var low := f < 0.25; var pulse := (0.75 + 0.25 * sin(m.time * PI / 0.4)) if low else 1.0
+		ci.draw_rect(Rect2(bx - 2, y + 2, bw + 4, 12), Color(NIGHT, 0.75)); _cells(ci, Rect2(bx, y + 4, bw, 8), f, -1.0, Color(col, pulse))
+		_t(ci, m.f_mono, num, bx + bw + 8.0, y - 1, 13, col); y += 18.0
+	return y
+## the banner's top and size (x, y of the result): a quarter of the way down, or on a touch screen under the box at the top (1.65.0);
+## never so big that its second line comes down over the crosshair (on a low screen it did)
+static func banner_box(s: Vector2, under_box: bool, box_bottom: float) -> Vector2:
+	var y := (maxf(box_bottom, 69.0) + 10.0) if under_box else s.y * 0.24
+	var bf := clampf(s.x * 0.09, 40.0, 92.0); bf = minf(bf, maxf(28.0, (s.y / 2.0 - 46.0 - y) / 1.15))
+	return Vector2(y, floorf(bf))
+## a touch screen's hint about the map (1.65.0): beside the map button, pointing at it, instead of under the crosshair
+func _map_tip(ci, s: Vector2, text: String) -> void:
+	var ins: Array = m.safe_in; var a := clampf(hint_t / 0.4, 0.0, 1.0); var tw := _w(m.f_bold, text, 12)
+	var r := Rect2(s.x - 68.0 - float(ins[2]) - 16.0 - tw - 18.0, 22.0 + float(ins[1]), tw + 18.0 + 16.0, 30.0)
+	ci.draw_rect(r, Color(NIGHT, 0.88 * a)); ci.draw_rect(r, Color(SODIUM, 0.7 * a), false, 1.0)
+	_t(ci, m.f_bold, text, r.position.x + 9.0, r.position.y + 6.0, 12, Color(INK, a), "left", false)
+	var ax := r.end.x - 12.0; var ay := r.get_center().y
+	ci.draw_colored_polygon(PackedVector2Array([Vector2(ax + 6, ay), Vector2(ax - 2, ay - 6), Vector2(ax - 2, ay + 6)]), Color(SODIUM, a))
 
 ## g: the game, for what only a stage gives you (stage 6's alchemist's bomb: ready, or the seconds until it is)
 func _items(touch: bool, g: Game = null) -> Array:

@@ -194,10 +194,11 @@ func _gatling_check() -> void:
 	# its reload, stopped half way: three bands left, the fourth barrel's band being drawn
 	main.hud.visible = true; main.view.visible = true; main.player.pitch = 0.0; main.command("sim 0.8")   # (what hudoff hid)
 	var still := func() -> void: main.player.vel = Vector3.ZERO; main.player.speed_xz = 0.0   # (standing still: a toy that has walked up to you by now shoves you, and the gun bobs with your steps)
-	still.call(); await _frames(3)
+	var settle := func() -> void: still.call(); main.player.update(0.0, cam, main.time); main._pose_gun(0.0)   # (the clock held as the pictures are drawn, posed by hand: as the water gun's below, 1.65.0)
+	main.command("hold 1"); settle.call(); await _frames(3)
 	var rot0: Vector3 = main.view.rotation; var pos0: Vector3 = main.view.position
 	g.st().mag = 3; g.start_reload(); var f := GatlingArt.R_LOAD + GatlingArt.R_EACH * 3.5; g.reload_t = float(W.reload) * (1.0 - f)
-	still.call(); await _frames(3)
+	settle.call(); await _frames(3)
 	var d_rot: Vector3 = main.view.rotation - rot0; var d_pos: Vector3 = main.view.position - pos0
 	var tip2 := cam.unproject_position(m.global_transform * GatlingArt.TOP) * sc; var hand2 := cam.unproject_position((m.get_node("pinch") as Node3D).global_position) * sc
 	var parts := [(m.get_node("pinch") as Node3D).visible, (m.get_node("pull") as Node3D).visible, (m.get_node("rhand") as Node3D).visible, (m.get_node("rotor/bands2") as Node3D).get_meta("n"), (m.get_node("rotor/bands3") as Node3D).get_meta("n"), (m.get_node("rotor/bands5") as Node3D).get_meta("n")]
@@ -209,8 +210,8 @@ func _gatling_check() -> void:
 			tot += 1; var c1 := w1.get_pixel(x, y); var c0 := w0.get_pixel(x, y)
 			if absf(c1.r - c0.r) + absf(c1.g - c0.g) + absf(c1.b - c0.b) > 0.06: cover += 1
 	var share := float(cover) / maxf(1.0, tot)
-	main.command("sim %f" % (float(g.reload_t) + 0.4)); still.call(); await _frames(3)
-	var back: Vector3 = main.view.rotation - rot0; var back_p: Vector3 = main.view.position - pos0; Engine.time_scale = 1.0
+	main.command("sim %f" % (float(g.reload_t) + 0.4)); settle.call(); await _frames(3)
+	var back: Vector3 = main.view.rotation - rot0; var back_p: Vector3 = main.view.position - pos0; main.command("hold 0"); Engine.time_scale = 1.0
 	check("its reload, stopped half way: the gatling is up before you (%.0f%% of the picture), its muzzle up (the top barrel's tip in the upper half), turned and moved from its place at your hip as GatlingArt.hold says; your right hand off the knob and at the barrels in the picture, drawing a band out (the strands from the peg to your fingers); the barrels before it loaded (two loops each), the one in hand not yet (none), those to come as they were (one); let run to its end it is full (%d) and back at your hip, your hand on the knob" % [share * 100.0, int(W.mag)],
 		d_rot.distance_to(GatlingArt.HOLD_ROT) < 0.03 and d_pos.distance_to(GatlingArt.HOLD_POS) < 0.01 and tip2.y < size.y * 0.5 and tip2.y > 0.0 and Rect2(Vector2.ZERO, size).has_point(hand2) and hand2.y > tip2.y
 		and parts == [true, true, false, GatlingArt.LOOPS, 0, 1] and share > 0.08 and int(g.st().mag) == int(W.mag) and g.reload_t == 0.0 and back.length() < 0.03 and back_p.length() < 0.01
@@ -265,11 +266,14 @@ func _water_check() -> void:
 		drop = maxf(drop, l0 - l1)
 	check("where its water landed the floor is seen wet: darker at each patch's middle in the picture (%d of %d; up to %.2f darker)" % [darker, in_view, drop],
 		g.squirts.flying.is_empty() and g.squirts.wet.size() == 10 and in_view >= 8 and darker == in_view, [g.squirts.wet.size(), in_view, darker, snappedf(drop, 0.01)])
-	# its reload, stopped as the bottle pours
-	main.hud.visible = true; main.view.visible = true; main.player.pitch = 0.0; main.command("sim 0.8"); still.call(); await _frames(3)
+	# its reload, stopped as the bottle pours. The clock held while these pictures are drawn, and you and the gun posed by hand
+	# standing still (1.65.0): by now a toy car driving about may ram you, and a frame's own step of the game (one of no time)
+	# is enough for that, so the gun bobbed with the speed it gave you as its place at your hip was taken, now and then
+	var settle := func() -> void: still.call(); main.player.update(0.0, cam, main.time); main._pose_gun(0.0)
+	main.hud.visible = true; main.view.visible = true; main.player.pitch = 0.0; main.command("sim 0.8"); main.command("hold 1"); settle.call(); await _frames(3)
 	var rot0: Vector3 = main.view.rotation; var pos0: Vector3 = main.view.position
 	g.st().mag = 0; g.start_reload(); var f := (WaterArt.R_POUR.x + WaterArt.R_POUR.y) * 0.5; g.reload_t = float(W.reload) * (1.0 - f)
-	still.call(); await _frames(3)
+	settle.call(); await _frames(3)
 	var d_rot: Vector3 = main.view.rotation - rot0; var d_pos: Vector3 = main.view.position - pos0
 	var px := func(v: Vector3) -> Vector2: return cam.unproject_position(m.global_transform * v) * sc
 	var neck: Vector2 = px.call(Vector3(0.0, WaterArt.NECK_TOP, WaterArt.NECK.z)); var B: Node3D = m.get_node("bottle")
@@ -278,8 +282,8 @@ func _water_check() -> void:
 	var r0 := get_viewport().get_texture().get_image(); (m.get_node("lforearm") as Node3D).visible = true
 	var nc1 := r1.get_pixelv(Vector2i(neck)); var nc0 := r0.get_pixelv(Vector2i(neck)); var bare := absf(nc1.r - nc0.r) + absf(nc1.g - nc0.g) + absf(nc1.b - nc0.b) < 0.03
 	var view := Rect2(Vector2.ZERO, size); var parts := [B.visible, (m.get_node("pour") as Node3D).visible, (m.get_node("lhand/wrap") as Node3D).visible, (m.get_node("cap") as Node3D).visible, (m.get_node("lforearm") as Node3D).visible]
-	main.command("sim %f" % (float(g.reload_t) + 0.4)); still.call(); await _frames(3)
-	var back: Vector3 = main.view.rotation - rot0; var back_p: Vector3 = main.view.position - pos0; Engine.time_scale = 1.0
+	main.command("sim %f" % (float(g.reload_t) + 0.4)); settle.call(); await _frames(3)
+	var back: Vector3 = main.view.rotation - rot0; var back_p: Vector3 = main.view.position - pos0; main.command("hold 0"); Engine.time_scale = 1.0
 	check("its reload, stopped as the bottle pours: the water gun is up before you, turned and moved from its place at your hip as WaterArt.hold says; the tank's open neck, the bottle's mouth over it and its foot all in the picture (the bottle tipped down to the neck, its foot up to the left), the stream from it seen, your left hand round the bottle and its cap away; your forearm not over the neck; let run to its end it is full (%d) and back at your hip" % int(W.mag),
 		d_rot.distance_to(WaterArt.HOLD_ROT) < 0.03 and d_pos.distance_to(WaterArt.HOLD_POS) < 0.01 and view.has_point(neck) and view.has_point(mouth) and view.has_point(foot) and mouth.distance_to(neck) < 40.0 and foot.x < mouth.x and foot.y < mouth.y
 		and parts == [true, true, true, false, true] and bare and int(g.st().mag) == int(W.mag) and g.reload_t == 0.0 and back.length() < 0.03 and back_p.length() < 0.01 and not (m.get_node("bottle") as Node3D).visible,

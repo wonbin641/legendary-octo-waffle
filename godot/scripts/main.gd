@@ -18,6 +18,7 @@ var is_touch := false
 var ever_locked := false
 var lock_wait := -1.0
 var dpr := 1.0
+var ui_k := 1.0   # a tablet's touch screen: how much its UI is enlarged over the page's units (touch_zoom)
 var base_fov := BASE_FOV
 var toy_models := {}; var ruler: Node3D; var throw_models := {}; var inspect := false; var laser: MeshInstance3D; var laser_body: MeshInstance3D; var laser_dot: MeshInstance3D; var beam_dot: MeshInstance3D
 var carry_view: Node3D = null   # stage 5's battery rush: the battery in your arms
@@ -50,7 +51,7 @@ func _ready() -> void:
 	elif OS.has_feature("mobile"):   # the phone app: always touch, and laid out in the units a phone's browser would use
 		is_touch = true; dpr = phone_ratio(DisplayServer.screen_get_dpi())
 	if is_touch: look_mode = "touch"
-	get_window().content_scale_factor = dpr
+	get_window().content_scale_factor = dpr; _zoom_touch()
 	gpu_name = _gpu_name()
 	World.shadow_map_size = 1024 if is_touch else 2048   # the browser game's moon shadow map: 1024 on phones
 	world = World.new(); add_child(world)
@@ -97,7 +98,7 @@ func _ready() -> void:
 	_build_guns(); _build_hud()
 	cut = Cut.new(); add_child(cut); world.caster_roots.push_back(cut); cut.cam = cam; cut.player = player; cut.game = game; cut.world = world; cut.enemies = enemies; cut.fx = fx
 	cut.build_overlay(hud.get_parent(), f_title, f_mono)
-	ui = Ui.new(); ui.f_title = f_title; ui.f_body = f_body; ui.f_bold = f_bold; ui.f_mono = f_mono; ui.game = game; ui.guns = guns; ui.is_touch = is_touch
+	ui = Ui.new(); ui.f_title = f_title; ui.f_body = f_body; ui.f_bold = f_bold; ui.f_mono = f_mono; ui.game = game; ui.guns = guns; ui.is_touch = is_touch; ui.zoom = ui_k
 	ui.do_deploy = func() -> void: enter_play(true)
 	ui.do_resume = resume_game; ui.do_quit = func() -> void: game.forfeit(); game.return_rentals(); to_menu()
 	ui.do_menu = to_menu; ui.do_again = func(stage: int) -> void:
@@ -148,7 +149,25 @@ func apply_settings() -> void:
 	for id in Weapons.ORDER: gm_models.apply_look(id, Custom.setup(id))   # parts and paint
 	if ui and ui.cur == "menu": ui.refresh_menu()
 
+## a tablet (a touch screen bigger than the phone the touch screen was laid out on, TOUCH_BASE in a page's units): its touch
+## UI (the controls, the fight's screen, the menus) enlarged to that phone's, by the smaller of the two ratios, so that a
+## finger's buttons and the words are the phone's size to the eye there too, as the UI comparison found (1.65.0, the owner's
+## pick: the second design with the tablet enlargement). A phone, a smaller page and an upright screen: 1, as they were. Only where touch is known from
+## the start (the web, the phone app): a computer's touch screen keeps its own size
+const TOUCH_BASE := Vector2(915.0, 412.0)
+static func touch_zoom(css: Vector2) -> float:
+	if css.y > css.x: return 1.0
+	return maxf(1.0, minf(css.x / TOUCH_BASE.x, css.y / TOUCH_BASE.y))
+func _zoom_touch() -> void:
+	if not is_touch or not (OS.has_feature("web") or OS.has_feature("mobile")): return
+	var k := touch_zoom(Vector2(get_window().size) / maxf(0.01, dpr))
+	if absf(k - ui_k) < 0.001: return
+	ui_k = k
+	if ui: ui.zoom = k   # (before the window's scale: the menus lay out again as it changes)
+	get_window().content_scale_factor = dpr * k
+
 func _on_resize() -> void:
+	_zoom_touch()   # (a tablet turned, a page resized: the enlargement again first, then the safe area in the UI's units)
 	if OS.has_feature("mobile"): safe_in = insets_of(Rect2(DisplayServer.get_display_safe_area()), Vector2(DisplayServer.window_get_size()), get_window().content_scale_factor)
 	var s := get_viewport().get_visible_rect().size; var aspect := s.x / maxf(1.0, s.y)
 	# a narrow screen keeps the same width of view by opening the lens (up to 86 degrees)
@@ -496,7 +515,7 @@ func _ride_act() -> String:
 ## (in the toy room the map button is the little paper map itself, a little bigger: ToyHud.touch_map)
 func _touch_rects() -> Dictionary: return touch_rects_for(hud.size, safe_in, game.stage == Store.ST_TOY)
 static func touch_rects_for(s: Vector2, ins: Array, toy := false) -> Dictionary:
-	return {"pad": Rect2(10 + ins[0], s.y / 2.0 - 78.0, 156, 156), "pause": Rect2(16 + ins[0], 14 + ins[1], 42, 42), "map": ToyHud.touch_map(s, ins) if toy else Rect2(s.x - 14.0 - 46.0 - ins[2], 14 + ins[1], 46, 46)}
+	return {"pad": Rect2(10 + ins[0], s.y / 2.0 - 78.0, 156, 156), "pause": Rect2(14 + ins[0], 14 + ins[1], 46, 46), "map": ToyHud.touch_map(s, ins) if toy else Rect2(s.x - 14.0 - 46.0 - ins[2], 14 + ins[1], 46, 46)}
 
 ## the phone app's safe area (a camera hole in the screen, which Android lets the game draw round): how far in from the left,
 ## top, right and bottom the touch controls keep, in the UI's units. Nothing anywhere else (a phone's browser keeps the page
@@ -575,12 +594,17 @@ func _draw_touch() -> void:
 			var c := kr.get_center(); var n := Vector2(-d.y, d.x) * 11.0
 			touch_ui.draw_colored_polygon(PackedVector2Array([c + d * 9.0, c - d * 6.0 + n, c - d * 6.0 - n]), arrow)
 		if pad_sprint: touch_ui.draw_string(f_bold, o + Vector2(52, -9), "달리기", HORIZONTAL_ALIGNMENT_CENTER, 52, 11, SODIUM)
-		var tb := _touch_buttons()
+		var tb := _touch_buttons(); var gun_face := game.rm == null and game.stage != Store.ST_TOY   # (the gun's rounds and name on its buttons; the toy room and a realm battle show theirs on their own screens)
 		for k in tb:
-			var b: Array = tb[k]; var on: bool = (k == "fire" and guns.trigger) or (k == "ads" and guns.ads_held)
-			touch_ui.draw_circle(b[0], b[1], Color(242 / 255.0, 163 / 255.0, 58 / 255.0, 0.45) if on else Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.45))
-			touch_ui.draw_arc(b[0], b[1], 0, TAU, 40, SODIUM if on else Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.35), 1.5)
-			touch_ui.draw_string(f_mono, b[0] + Vector2(-b[1], 4), b[2], HORIZONTAL_ALIGNMENT_CENTER, b[1] * 2, 12 if k == "fire" else 11, INK)
+			var b: Array = tb[k]; var held: bool = btn_down.has(k) or time - float(btn_tap.get(k, -9.0)) < TAP_SHOW
+			var on: bool = (k == "fire" and guns.trigger) or (k == "ads" and guns.ads_held) or held
+			var rad: float = b[1] * ((0.89 if k == "fire" else 0.93) if held else 1.0)   # (pressed: a little smaller, lit)
+			touch_ui.draw_circle(b[0], rad, Color(SODIUM, 0.45) if on else Color(NIGHT, 0.6))
+			touch_ui.draw_arc(b[0], rad, 0, TAU, 40, SODIUM if on else Color(INK, 0.35), 1.5)
+			if gun_face and k == "fire": _fire_face(b[0], rad, b[2])
+			elif gun_face and k == "reload": _reload_face(b[0], rad, b[2])
+			elif gun_face and k == "swap": _two_line(b[0], rad, Custom.weapon(guns.pending if guns.pending != null else guns.cur).short, b[2])   # (the gun in your hands over its name)
+			else: _tlabel(b[0] + Vector2(-b[1], 4), b[2], b[1] * 2.0, 12 if k == "fire" else 11)
 		var pills := _touch_pills()
 		for k in pills:
 			var q: Array = pills[k]; var pr: Rect2 = q[0]
@@ -588,11 +612,46 @@ func _draw_touch() -> void:
 			var ln := SODIUM if k == "car" else (VITAL if k == "anti" else Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.35))
 			touch_ui.draw_style_box(_sbox(bg, ln, int(pr.size.y / 2.0)), pr)
 			touch_ui.draw_string(f_bold, Vector2(pr.position.x, pr.get_center().y + 5), q[1], HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 13 if k == "off" else 15, NIGHT if k == "car" else INK)
-	var q2: Rect2 = r.pause; touch_ui.draw_style_box(_sbox(Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.45), Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.35), 4), q2)
-	touch_ui.draw_string(f_mono, Vector2(q2.position.x, q2.get_center().y + 5), "II", HORIZONTAL_ALIGNMENT_CENTER, q2.size.x, 13, INK)
+	var q2: Rect2 = r.pause; touch_ui.draw_style_box(_sbox(Color(NIGHT, 0.6), Color(INK, 0.35), 6), q2)
+	_tlabel(Vector2(q2.position.x, q2.get_center().y + 5), "II", q2.size.x, 14)
 	if game.stage == Store.ST_TOY: return   # (the toy room's paper map is the map button: ToyHud draws it)
-	var mq: Rect2 = r.map; touch_ui.draw_style_box(_sbox(Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.45), Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.35), 6), mq)
-	touch_ui.draw_string(f_bold, Vector2(mq.position.x, mq.get_center().y + 5), "지도", HORIZONTAL_ALIGNMENT_CENTER, mq.size.x, 12, INK)
+	var mq: Rect2 = r.map; touch_ui.draw_style_box(_sbox(Color(NIGHT, 0.6), Color(INK, 0.35), 6), mq)
+	_tlabel(Vector2(mq.position.x, mq.get_center().y + 5), "지도", mq.size.x, 12, INK, f_bold)
+
+const TAP_SHOW := 0.12   # a quick tap on a round button still shows pressed for this long
+var btn_down := {}   # the round buttons under a finger now: key -> the finger (drawn pressed, 1.65.0)
+var btn_tap := {}    # ...and when each was last pressed
+## words on a touch control, with a dark edge so that they read over a bright sky or a fire as well as over the night
+func _tlabel(at: Vector2, text: String, w: float, fs: int, col := INK, font: Font = null) -> void:
+	var f: Font = font if font != null else f_mono
+	while fs > 8 and f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w - 6.0: fs -= 1   # (a long word on a small button: smaller, not past its edge)
+	touch_ui.draw_string_outline(f, at, text, HORIZONTAL_ALIGNMENT_CENTER, w, fs, 4, Color(NIGHT, 0.85))
+	touch_ui.draw_string(f, at, text, HORIZONTAL_ALIGNMENT_CENTER, w, fs, col)
+## a round button's two lines: what it holds now over its name
+func _two_line(c: Vector2, r: float, top: String, name: String, top_col := INK, top_fs := 13) -> void:
+	_tlabel(c + Vector2(-r, 1), top, r * 2.0, top_fs, top_col, f_bold); _tlabel(c + Vector2(-r, 15), name, r * 2.0, 10)
+## the fire button's face (1.65.0, where the rounds were at the bottom right): the magazine as a ring of cells round its edge (one
+## arc for a long one), the rounds left in the middle and its name under them; red when it is nearly empty, as the rounds were
+func _fire_face(c: Vector2, r: float, name: String) -> void:
+	var W: Dictionary = guns.w(); var st: Dictionary = guns.st(); var cap := int(W.get("mag", 0)); var n := int(st.mag)
+	var low := cap > 0 and n <= ceili(cap * 0.25); var full := Color(Hud.ALARM, 0.95) if low else Color(INK, 0.88); var rr := r - 6.0
+	if cap > 0 and cap <= 24:   # a cell for each round, 7 degrees apart
+		var slot := TAU / cap; var gap := minf(deg_to_rad(7.0), slot * 0.4)
+		for i in cap:
+			var a0 := -PI / 2.0 + i * slot + gap / 2.0; touch_ui.draw_arc(c, rr, a0, a0 + slot - gap, 6, full if i < n else Color(INK, 0.2), 4.0)
+	elif cap > 0:
+		touch_ui.draw_arc(c, rr, 0, TAU, 48, Color(INK, 0.2), 4.0)
+		if n > 0: touch_ui.draw_arc(c, rr, -PI / 2.0, -PI / 2.0 + TAU * float(n) / cap, 48, full, 4.0)
+	_tlabel(c + Vector2(-r, 7), str(n), r * 2.0, 22, Hud.ALARM if low else INK); _tlabel(c + Vector2(-r, 22), name, r * 2.0, 11)
+## the reload button's face: the rounds in reserve over its name (∞: the pistol's never run out); reloading, an arc goes round as
+## the reload does; the magazine nearly empty with rounds to put in, an amber ring asks for it
+func _reload_face(c: Vector2, r: float, name: String) -> void:
+	var W: Dictionary = guns.w(); var st: Dictionary = guns.st(); var cap := int(W.get("mag", 0)); var res := float(st.reserve)
+	if guns.reload_t > 0.0 and float(W.get("reload", 0.0)) > 0.0:
+		touch_ui.draw_arc(c, r - 3.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(1.0 - guns.reload_t / float(W.reload), 0.0, 1.0), 40, SODIUM, 3.0)
+	elif cap > 0 and int(st.mag) <= ceili(cap * 0.25) and res > 0.0:
+		touch_ui.draw_arc(c, r + 2.5, 0, TAU, 40, Color(SODIUM, 0.6 + 0.3 * sin(time * 6.0)), 2.0)
+	_two_line(c, r, "∞" if res == INF else str(int(res)), name, STEEL, 14)
 
 # ---------------- states ----------------
 func _set_state(s: String) -> void:
@@ -600,7 +659,7 @@ func _set_state(s: String) -> void:
 	hud.visible = s == "playing" or s == "down" or s == "ask"; touch_ui.visible = s == "playing" and look_mode == "touch"   # (fallen: the screen as it was, the touch controls gone, as there)
 	if s != "playing" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	joy = Vector2.ZERO; joy_id = -1; look_id = -1; fire_id = -1; pad_sprint = false
-	set_meta("jump_id", -1); set_meta("down_id", -1); set_meta("alt_id", -1)   # (the jump and down buttons let go too: a finger lifted meanwhile never reaches them)
+	set_meta("jump_id", -1); set_meta("down_id", -1); set_meta("alt_id", -1); btn_down.clear()   # (the jump and down buttons let go too: a finger lifted meanwhile never reaches them)
 	if player: player.in_up = false; player.in_down = false
 	if guns: guns.trigger = false; guns.ads_held = false
 	if view: view.visible = s == "playing" or s == "paused" or s == "down" or s == "ask"
@@ -629,7 +688,9 @@ func _go_play() -> void:
 	_set_state("playing"); request_lock(); player.invuln = maxf(player.invuln, 1.5)
 	if game.boss_msg != "": banner("스테이지 " + Store.STAGE_TAG[game.stage], game.boss_msg, 3.5)
 	if game.has_flask(): game.say_feed("연금술 폭탄 · " + ("아래 버튼으로" if look_mode == "touch" else "G 키로") + " 던집니다 · %d초마다 하나" % int(Game.FLASK.cd))   # (stage 6's shared throwable)
-	hint("1번 우리가 10초 뒤에 열립니다 · 창살 사이로 쏠 수 있습니다" if world.lab != null else ("마우스 이동으로 조준 · Q/E로 회전 · M 키로 지도" if look_mode == "drag" else ("오른쪽 위 지도 버튼으로 적 위치를 볼 수 있습니다" if look_mode == "touch" else "M 키로 작전 지도를 볼 수 있습니다")), 3.5)
+	var tip := "1번 우리가 10초 뒤에 열립니다 · 창살 사이로 쏠 수 있습니다" if world.lab != null else ("마우스 이동으로 조준 · Q/E로 회전 · M 키로 지도" if look_mode == "drag" else ("오른쪽 위 지도 버튼으로 적 위치를 볼 수 있습니다" if look_mode == "touch" else "M 키로 작전 지도를 볼 수 있습니다"))
+	if look_mode == "touch" and world.lab == null and game.stage != Store.ST_TOY: hudd.hint("적 위치를 볼 수 있습니다", 3.5, "map")   # (beside the map button, pointing at it: 1.65.0)
+	else: hint(tip, 3.5)
 
 ## the ship: standing at a sealed door, a short look at what waits inside before it locks behind you
 func _boss_cut(D: Dictionary, e: Enemies.Foe, done: Callable) -> void:
@@ -696,6 +757,7 @@ func open_map(from: String) -> void:
 	if from == "play" and state != "playing": return
 	if from == "pause" and state != "paused": return
 	map_from = from; guns.trigger = false
+	if hudd.hint_at == "map": hudd.hint_t = 0.0   # (the map found: its hint is done)
 	if state == "playing": _set_state("paused")
 	ui.back_stack.clear(); ui.open_map(look_mode == "touch")
 
@@ -786,11 +848,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: guns.cycle(1)
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: guns.cycle(-1)
 	if e is InputEventScreenTouch:
-		if look_mode != "touch": look_mode = "touch"; is_touch = true; ui.is_touch = true; guns.look_mode = "touch"; apply_settings(); touch_ui.visible = true
+		if look_mode != "touch": look_mode = "touch"; is_touch = true; ui.is_touch = true; guns.look_mode = "touch"; apply_settings(); touch_ui.visible = true; _zoom_touch.call_deferred()
 		var r := _touch_rects(); var p: Vector2 = e.position   # already in the page's units (the window is scaled by the device pixel ratio)
 		if e.pressed:
-			if (r.pause as Rect2).grow(4).has_point(p): pause_game(); return   # drawn 42 px as the browser game's, touched over 50
-			if (r.map as Rect2).has_point(p): open_map("play"); return
+			if (r.pause as Rect2).grow(4).has_point(p): pause_game(); return   # drawn 46 px (42 as the browser game's until 1.65.0), touched over 54
+			if (r.map as Rect2).grow(4).has_point(p): open_map("play"); return   # (the map too, 1.65.0)
 			var quiet := down_card()   # (down with the card of how you fell: only the pause and the map answer)
 			var tb := {} if quiet else _touch_buttons(); var hit := ""
 			for k in tb:
@@ -825,6 +887,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				"can": if game.tm != null and game.tm.key == "freeze": game.tm.mode.throw_can()
 				"flask": game.throw_flask()
 				"snap", "soda", "chalk": guns.throw_start(hit)
+			if tb.has(hit): btn_down[hit] = e.index; btn_tap[hit] = time   # (drawn pressed while the finger is on it)
 			if hit != "": touch_ui.queue_redraw(); return
 			if joy_id < 0 and not quiet and (r.pad as Rect2).grow(12).has_point(p):
 				joy_id = e.index; _pad_steer(p)
@@ -839,6 +902,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			if e.index == get_meta("jump_id", -1): player.in_up = false; set_meta("jump_id", -1)
 			if e.index == get_meta("alt_id", -1): guns.ads_held = false; set_meta("alt_id", -1)
 			if e.index == get_meta("down_id", -1): player.in_down = false; set_meta("down_id", -1)
+			for k in btn_down.keys():
+				if btn_down[k] == e.index: btn_down.erase(k)
 		touch_ui.queue_redraw()
 	if e is InputEventScreenDrag:
 		if e.index == joy_id: _pad_steer(e.position); touch_ui.queue_redraw()

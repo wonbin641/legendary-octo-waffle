@@ -28,6 +28,7 @@ const RACE_SHORT := {"elf": "엘", "dwarf": "드", "orc": "오", "demon": "악"}
 var f_title: Font; var f_body: Font; var f_bold: Font; var f_mono: Font
 var game: Game; var guns: Guns
 var is_touch := false
+var zoom := 1.0   # a tablet's touch screen enlarged as a phone's (main.touch_zoom): laid out as a phone's, however tall
 var sel := 1                      # the stage picked on the map
 var screens := {}
 var cur := ""
@@ -38,6 +39,7 @@ var in_stage := false             # a stage is under way (the shop and the layou
 var strip: Control; var rail: Control; var board: Control; var detail: PanelContainer; var stage_btns := {}; var rail_btns: Array = []
 var d_code: Label; var d_name: Label; var d_note: Label; var d_best: Label; var d_spec: Label; var d_spec_list: Label; var d_go: Button; var d_msg: Label
 var strip_l: Label; var strip_r: Label; var brand: Control
+var strip_brand: Control   # a phone's: the name in the top line, so that all seven of the rail fit a low screen (1.65.0)
 var strip_links: Array[Button] = []   # the menu's top line's links (menu_links)
 var shop_ctx := 0                 # the stage whose recommended kit the shop shows first (0: none)
 var shop_list: VBoxContainer; var shop_msg: Label; var shop_head: Label; var shop_money: Label
@@ -82,7 +84,7 @@ func btn(text: String, kind := "ghost", cb: Callable = Callable()) -> Button:   
 		else: sb.bg_color = Color(NIGHT, 0.6 if st == "normal" else 0.9); sb.border_color = Color(STEEL, 0.45 if st == "normal" else 0.95); sb.set_border_width_all(1)
 		b.add_theme_stylebox_override(st, sb)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(c, NIGHT if primary else INK)
-	b.add_theme_color_override("font_disabled_color", Color(STEEL, 0.6))
+	b.add_theme_color_override("font_disabled_color", Color(STEEL, 0.85))   # (0.6 until 1.65.0: too faint to read)
 	if kind == "rail": b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	if cb.is_valid(): b.pressed.connect(cb)
 	return b
@@ -183,7 +185,9 @@ func _hold_scroll(list: Control) -> void:
 		if is_instance_valid(sc): sc.scroll_vertical = at
 	put.call_deferred(); get_tree().process_frame.connect(put, CONNECT_ONE_SHOT)
 
+var key_mode := false   # a touch screen a key has been pressed on: its focus shown from then on
 func _focus_first(n: Node) -> void:
+	if is_touch and not key_mode: return   # (1.65.0: a finger has no use for the focus, and its ring round 출동 looked like a choice made)
 	for c in n.find_children("*", "Button", true, false):
 		if (c as Button).is_visible_in_tree() and not (c as Button).disabled and (c as Button).has_meta("first"): (c as Button).grab_focus(); return
 
@@ -214,6 +218,14 @@ func _touch_fit(n: Node) -> void:
 func _ready() -> void:
 	get_tree().node_added.connect(_touch_fit)
 
+## a keyboard on a touch screen (a tablet's): from its first key on, the screens' first buttons take the focus as on a computer
+func _input(e: InputEvent) -> void:
+	if not is_touch or key_mode or not (e is InputEventKey and (e as InputEventKey).pressed): return
+	key_mode = true
+	if cur != "" and screens.has(cur) and get_viewport().gui_get_focus_owner() == null:
+		_focus_first(screens[cur])
+		if get_viewport().gui_get_focus_owner() != null: get_viewport().set_input_as_handled()   # (that key only showed where the focus is)
+
 func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE   # (already in the tree: the offsets must be set too)
 	tac = TacMap.new(); tac.game = game; tac.f_mono = f_mono; tac.f_bold = f_bold
@@ -223,10 +235,12 @@ func build() -> void:
 # ================= the main menu: the harbour control console =================
 func _build_menu() -> void:
 	var root := Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); screens["menu"] = root
-	strip = PanelContainer.new(); strip.add_theme_stylebox_override("panel", _box(Color(NIGHT, 0.92), LINE, 0, 8)); root.add_child(strip)
+	var sb := _box(Color(NIGHT, 0.92), LINE, 0, 8); sb.content_margin_top = 0; sb.content_margin_bottom = 0   # (the links touched over the line's whole height: 1.65.0)
+	strip = PanelContainer.new(); strip.add_theme_stylebox_override("panel", sb); root.add_child(strip)
 	var sh := hbox(18); strip.add_child(sh)
-	strip_l = lbl("● 7번 야드 관제", f_mono, 12, SODIUM); strip_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; strip_l.clip_text = true; strip_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; sh.add_child(strip_l)
-	strip_r = lbl("", f_mono, 12, INK); sh.add_child(strip_r)
+	strip_brand = Control.new(); strip_brand.custom_minimum_size = Vector2(66, 0); strip_brand.mouse_filter = Control.MOUSE_FILTER_IGNORE; strip_brand.draw.connect(_draw_strip_brand); sh.add_child(strip_brand)
+	strip_l = lbl("● 7번 야드 관제", f_mono, 12, SODIUM); strip_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; strip_l.clip_text = true; strip_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; strip_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; sh.add_child(strip_l)
+	strip_r = lbl("", f_mono, 12, INK); strip_r.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; sh.add_child(strip_r)
 	strip_links.clear()
 	for k: Array in menu_links(OS.has_feature("web")):   # (the links, at the line's right end)
 		var lb := _link_btn(str(k[0]) + " ↗", str(k[2])); lb.set_meta("long", str(k[0]) + " ↗"); lb.set_meta("short", str(k[1]) + " ↗"); sh.add_child(lb); strip_links.push_back(lb)
@@ -264,8 +278,11 @@ func _build_menu() -> void:
 	var b2 := btn("무기 편성", "ghost", func() -> void: open_sub("loadout")); b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(b2)
 	d_msg = lbl("", f_body, 12, SODIUM, true); dv.add_child(d_msg)
 
-func _mode() -> String:
-	return "portrait" if size.y > size.x * 1.1 else ("phone" if size.y < 520 else "pc")
+func _mode() -> String: return mode_of(size, zoom)
+## the menu's layout for a screen's size: upright, a phone's (a low screen, or a tablet's touch screen enlarged as a phone's,
+## 1.65.0: 915 points wide and up to 690 tall is too narrow for the computer's), or the computer's
+static func mode_of(s: Vector2, k := 1.0) -> String:
+	return "portrait" if s.y > s.x * 1.1 else ("phone" if s.y < 520 or k > 1.0 else "pc")
 
 func _draw_brand() -> void:
 	var m := _mode()
@@ -275,6 +292,10 @@ func _draw_brand() -> void:
 	else:
 		brand.draw_string(f_title, Vector2(14, 32), "야르", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, INK); brand.draw_string(f_title, Vector2(66, 32), "07", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, SODIUM)
 
+func _draw_strip_brand() -> void:
+	var y := strip_brand.size.y / 2.0 + 7.0; var w := f_title.get_string_size("야르 ", HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+	strip_brand.draw_string(f_title, Vector2(0, y), "야르", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, INK); strip_brand.draw_string(f_title, Vector2(w, y), "07", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, SODIUM)
+
 func _layout_menu() -> void:
 	if strip == null: return
 	var m := _mode(); var W := size.x; var H := size.y; var top := 34.0
@@ -282,10 +303,10 @@ func _layout_menu() -> void:
 	for lb: Button in strip_links: lb.text = str(lb.get_meta("long" if m == "pc" else "short"))   # (shorter on a phone)
 	var rw := 232.0 if m == "pc" else (132.0 if m == "phone" else W)
 	var small := m != "pc"
-	brand.custom_minimum_size.y = 150.0 if m == "pc" else (44.0 if m == "portrait" else 40.0)
+	brand.custom_minimum_size.y = 150.0 if m == "pc" else (44.0 if m == "portrait" else 0.0); brand.visible = m != "phone"; strip_brand.visible = m == "phone"   # (a phone: the name in the top line, 1.65.0)
 	for b: Button in rail_btns:
 		b.text = ("%s   %s" % [b.get_meta("num"), b.get_meta("label")]) if m == "pc" else str(b.get_meta("label"))
-		b.custom_minimum_size.y = 46.0 if m == "pc" else (44.0 if m == "portrait" else clampf(floorf((H - top - 40.0) / rail_btns.size()), 36.0, 46.0))   # a short phone: all seven still fit
+		b.custom_minimum_size.y = 46.0 if m == "pc" else (44.0 if m == "portrait" else clampf(floorf((H - top) / rail_btns.size()), 36.0, 46.0))   # a short phone: all seven still fit (the name went up to the top line: 1.65.0)
 		b.add_theme_font_size_override("font_size", 15 if m == "pc" else 13)
 	(rail.get_meta("bug") as Control).visible = m == "pc"
 	(rail.get_meta("grid") as GridContainer).columns = 3 if m == "portrait" else 1
@@ -295,7 +316,7 @@ func _layout_menu() -> void:
 		var bh := minf(H * 0.36, 320.0); board.position = Vector2(0, top + rh); board.size = Vector2(W, bh)
 		detail.position = Vector2(8, top + rh + bh + 4); detail.size = Vector2(W - 16, H - (top + rh + bh + 12))
 	else:
-		rail.position = Vector2(0, top); rail.size = Vector2(rw, H - top)
+		rail.position = Vector2(0, top); rail.size = Vector2(rw, H - top); rw = maxf(rw, rail.get_combined_minimum_size().x)   # (a long name widens the rail: the board starts past it, 1.65.0)
 		var dw := 380.0 if m == "pc" else minf(300.0, W * 0.38)
 		board.position = Vector2(rw, top); board.size = Vector2(W - rw - dw - (18 if m == "pc" else 8), H - top)
 		detail.position = Vector2(W - dw - (18 if m == "pc" else 6), top + (18 if m == "pc" else 6)); detail.size = Vector2(dw, 0 if m == "pc" else H - top - 12)
@@ -306,6 +327,7 @@ func _layout_menu() -> void:
 	d_go.custom_minimum_size.y = 52.0 if m == "pc" else 44.0
 	d_go.get_parent().move_child(d_go, 4 if m == "phone" else 5)   # on a low screen the button comes before the list of gear, so it is never off the bottom
 	var pad := 8 if small else 14; (detail.get_theme_stylebox("panel") as StyleBoxFlat).set_content_margin_all(pad)
+	(detail.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color(NIGHT, 0.9 if is_touch else 0.74)   # (over the bright harbour, read on a phone: 1.65.0)
 	_place_nodes(); board.queue_redraw(); brand.queue_redraw()
 
 func _node_pos(s: int) -> Vector2:
@@ -343,6 +365,7 @@ func start_now(s: int) -> void:
 func _place_nodes() -> void:
 	var gap: float = board.size.x * (float(NODE_AT[2][0]) - float(NODE_AT[1][0]))   # (one column to the next: no label box wider, less a little)
 	var m := _mode(); var w := minf(124.0 if m == "pc" else 80.0, gap - 6.0); var h := 46.0 + (58.0 if m == "pc" else 46.0)   # the dot, then the label box
+	h = minf(h, _node_pos(6).y - _node_pos(1).y - 2.0)   # (...but never over the next row's: a press there picks the stage under it, 1.65.0)
 	for s in stage_btns:
 		var p := _node_pos(s); (stage_btns[s] as Button).position = Vector2(clampf(p.x - w / 2, 2, board.size.x - w - 2), p.y - 22.0); (stage_btns[s] as Button).size = Vector2(w, h)
 
@@ -390,9 +413,12 @@ func _draw_board() -> void:
 		board.draw_rect(box, Color(0.055, 0.075, 0.13, 0.9) if picked else Color(NIGHT, 0.7)); board.draw_rect(box, SODIUM if picked else LINE, false, 1.0)
 		var fs := 14 if pc else 10; var y := box.position.y + (14 if pc else 11)
 		board.draw_string(f_mono, Vector2(box.position.x, y), Store.STAGE_TAG[s], HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 10 if pc else 9, STEEL)
-		board.draw_string(f_title, Vector2(box.position.x, y + fs + 3), Game.STAGES[s].name, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, fs, STEEL if (st[0] == "locked" or st[0] == "soon") else INK)
-		var line: String = st[1]   # (a narrow box: '잠김 · 4-2 후' for '잠김 · 4-2 클리어 후')
+		var nm: String = Game.STAGES[s].name; var nfs := fs   # (a narrow box, a low phone's: the name smaller to fit, down to 8 px, 1.65.0)
+		while nfs > 8 and f_title.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x > box.size.x - 4.0: nfs -= 1
+		board.draw_string(f_title, Vector2(box.position.x, y + fs + 3), nm, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, nfs, STEEL if (st[0] == "locked" or st[0] == "soon") else INK)
+		var line: String = st[1]   # (a narrow box: '잠김 · 4-2 후' for '잠김 · 4-2 클리어 후', or its first word only: never cut off in the middle, 1.65.0)
 		if f_mono.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 10 if pc else 9).x > box.size.x - 4.0: line = line.replace(" 클리어 후", " 후")
+		if f_mono.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 10 if pc else 9).x > box.size.x - 2.0: line = line.get_slice(" ", 0)   # ('잠김', '클리어')
 		board.draw_string(f_mono, Vector2(box.position.x, y + fs + (18 if pc else 14)), line, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 10 if pc else 9, VITAL if st[0] == "done" else (SODIUM if st[0] == "open" else STEEL))
 	if pc:   # legend
 		var y := board.size.y - 14.0
