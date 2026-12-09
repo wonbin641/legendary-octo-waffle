@@ -5053,6 +5053,7 @@ func _ready() -> void:
 	check("vertex colours are screen colours (the compatibility renderer reads them so, Forward+ only when told); the see-through layers' globals are declared, and the tone mapping's white comes out as Godot's: 1 at the browser game's white, 1.28 at the toy room's",
 		fp_vc and fp_globals.size() == 6 and absf(Gfx.tone_k(Gfx.TONE_WHITE) - 1.0) < 0.002 and absf(Gfx.tone_k(1.0) - 1.2803) < 0.002, [fp_vc, fp_globals, Gfx.tone_k(Gfx.TONE_WHITE), Gfx.tone_k(1.0)])
 	await _menu_board(gm)   # (last: its stages begun and its sounds draw at random, and the checks before keep their same draws)
+	_room_look(gm, w)   # (after it: the toy room begun in its four ways of playing)
 	gm.begin(1)
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails else 0)
@@ -11763,3 +11764,76 @@ func _raid_fights(gm: Game, _en: Enemies, pl: Player, _g: Guns, _pr: Proj, w: Wo
 		Races.ORDER.all(func(r): return picks.has(r)) and Races.BOMBS.all(func(b): return picks.has(b)) and not picks.has("solo") and title == "타락한 마탑의 진격로 · 타락한 마탑 토벌전"
 		and gear.contains("악마로 시작") and gear.contains("Tab") and note.contains("공유 부활 10회") and note.contains("등급 S") and note.contains("첫 승리 보너스"), [picks, title, gear])
 	gm.begin(1)
+
+## stage 5's room drawn anew (RoomArt, 1.67.0: the first of the three steps the owner set, half the look): what stands in the
+## way stands where 1.66.0 put it, in each way of playing the room, and it is drawn where it stands; the look made once, kept
+func _room_look(gm: Game, w: World) -> void:
+	var mode0: String = Store.settings.toyMode
+	var NEW := ["52.60,28.00,-29.40,59.40,40.00,-24.20,wood", "14.30,28.00,23.30,15.70,31.40,24.70,metal", "60.60,0.00,46.40,61.80,23.90,47.60,wood"]   # the tower, the telescope, the slide's pole
+	var OLD := {   # 1.66.0's: how many fixed things stand in the way and where (in their order), where the potion boxes stand
+		"sweep": [244, "5f2674f7761bba543ee5f9455de81750", "e654daa995b31fbd26d90ba01652960b"], "rush": [261, "93eec9c5519d1019964324d6a2a0e201", "46286524cc688144f9642c8c9749d00c"],
+		"escort": [375, "c777bbc05eccb2ab4f33e5177c047b88", "201c6424b24b02d9cea51ad5157f367d"], "freeze": [247, "e8afe26614169f3a6570a91ad1eaed1d", "75452fb38d2b0de4d67b418d2dfae13b"]}
+	var fp := {}; var fp_ok := true; var faces := {}; var faces_ok := true
+	for mode: String in OLD:
+		Store.settings.toyMode = mode; gm.begin(9)
+		var parts := PackedStringArray(); var got := 0
+		for b: Phys.Box in Phys.colliders:
+			if b.ref != null or b.step: continue
+			var key := "%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%s" % [b.minx, b.miny, b.minz, b.maxx, b.maxy, b.maxz, b.kind]
+			if key in NEW: got += 1
+			else: parts.push_back(key)
+		var cps := PackedStringArray()
+		for cr: Dictionary in w.crates: cps.push_back("%.2f,%.2f,%.2f" % [float(cr.x), float(cr.y), float(cr.z)])
+		fp[mode] = [parts.size(), "|".join(parts).md5_text(), "|".join(cps).md5_text(), got]
+		fp_ok = fp_ok and fp[mode] == OLD[mode] + [3]
+		var sv := _room_faces(w.toy.G); faces[mode] = [sv[0], sv[1], sv[2]]
+		faces_ok = faces_ok and (sv[2] as Array).is_empty() and sv[0] >= 0.92 * sv[1]
+	check("stage 5's room drawn anew (RoomArt, 1.67.0: the first of the owner's three steps): everything that stands in the way stands where 1.66.0 put it, in its order, in each way of playing the room (the sweep, the rush, the escort, bedtime), and the potion boxes with it; only three new things have their own: the tower on the upper bunk, the telescope's tripod, the slide's pole",
+		fp_ok, fp)
+	check("and it is drawn where it stands: every face of every fixed thing in the way has something drawn within a metre of it (no wall you cannot see: the steps up the lamp's neck are building bricks under it, the blanket's sides hang to the floor, the pencil cup is full), and at 92% of the places looked at on them within 0.6 m",
+		faces_ok, faces)
+	# the look is made once and kept: the next start of the room draws the same meshes (only what a way of playing changes is made each time)
+	Store.settings.toyMode = "sweep"; RoomArt.forget(); gm.begin(9)
+	var kept: Array = RoomArt._kept.map(func(e): return e.mesh); var regs := {}; var tris := 0; var shown := 0; var fade_ok := true
+	for e: Dictionary in RoomArt._kept:
+		regs[str(e.key).get_slice("|", 0).trim_suffix("~")] = true; tris += (e.mesh as ArrayMesh).surface_get_array_index_len(0) / 3
+	for nd: Node in w.toy.G.get_children():
+		var mi := nd as MeshInstance3D
+		if mi == null or not kept.has(mi.mesh): continue
+		shown += 1; var e: Dictionary = RoomArt._kept[kept.find(mi.mesh)]
+		if e.det: fade_ok = fade_ok and is_equal_approx(mi.visibility_range_end, 64.0) and mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif e.two: fade_ok = fade_ok and mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+	gm.begin(9); var again: bool = RoomArt._kept.size() == kept.size() and RoomArt._kept.all(func(e): return kept.has(e.mesh))
+	check("the room's look is made once and kept: begun again, the room draws the same meshes; one for each part of the room (floor, ceiling, walls, the view and the curtains at the window, the bunk bed, the desk, the bridge, the bookcase and wardrobe, the rug and toy bins) and each material, %d triangles in all (under 150,000); the small things on them (bolts, studs) fade out past 64 m and throw no shadow, the walls throw theirs from both sides" % tris,
+		again and shown == kept.size() and ["floor", "ceil", "walls", "view", "sheer", "bed", "desk", "bridge", "north", "south"].all(func(r): return regs.has(r)) and tris < 150000 and fade_ok, [kept.size(), shown, regs.keys(), tris, fade_ok])
+	Store.settings.toyMode = mode0
+
+## what stands in the way, drawn where it stands: each face of every fixed collider looked at from nine places just outside
+## it (not those against another thing in the way, nor outside the room), a metre each way: [places with a drawn face within
+## 0.6 m, places, faces with nothing drawn near at all]
+func _room_faces(G: Node3D) -> Array:
+	var tri := PackedVector3Array(); var stack: Array = [G]
+	while not stack.is_empty():
+		var nd: Node = stack.pop_back(); stack.append_array(nd.get_children())
+		var mi := nd as MeshInstance3D
+		if mi != null and mi.mesh != null and mi.is_visible_in_tree():
+			var gx := mi.global_transform; var f := mi.mesh.get_faces()
+			for i in f.size(): tri.push_back(gx * f[i])
+	var T := TriangleMesh.new(); T.create_from_faces(tri)
+	var ok := 0; var n := 0; var holes: Array = []
+	for b: Phys.Box in Phys.colliders:
+		if b.ref != null or b.step: continue
+		var c := Vector3(b.minx + b.maxx, b.miny + b.maxy, b.minz + b.maxz) / 2.0; var hs := Vector3(b.maxx - b.minx, b.maxy - b.miny, b.maxz - b.minz) / 2.0
+		for d: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]:
+			var hd := hs.dot(d.abs()); var u := Vector3(d.y, d.z, d.x).abs(); var v := Vector3(d.z, d.x, d.y).abs(); var fn := 0; var fok := 0; var near := 0
+			for fu: float in [-0.6, 0.0, 0.6]:
+				for fv: float in [-0.6, 0.0, 0.6]:
+					var fc := c + d * hd + u * hs.dot(u) * fu + v * hs.dot(v) * fv; var o := fc + d * 0.3
+					if o.y < 0.05 or o.y > 45.9 or absf(o.x) > ToyRoom.HALF - 0.1 or absf(o.z) > ToyRoom.HALF - 0.1 or Phys.collide_at(o.x, o.y - 0.01, o.z, 0.01, 0.02) != null: continue
+					fn += 1; var h: Dictionary = T.intersect_segment(fc + d, fc - d * minf(hd, 1.0))
+					if not h.is_empty() and absf((h.position - fc).dot(d)) < 0.6: fok += 1
+					if not h.is_empty() or not T.intersect_segment(fc + d * 1.6, fc - d * minf(hd, 1.0)).is_empty(): near += 1   # (from further out too: a face inside a drawn tube)
+			if fn < 3: continue
+			n += fn; ok += fok
+			if near == 0: holes.push_back("%.1f,%.1f,%.1f %.1f,%.1f,%.1f %s" % [b.minx, b.miny, b.minz, b.maxx, b.maxy, b.maxz, d])
+	return [ok, n, holes]

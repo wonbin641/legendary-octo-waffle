@@ -1,0 +1,234 @@
+class_name RoomTex
+extends RefCounted
+## The pictures stage 5's room is painted with (1.67.0, RoomArt), made when first wanted and kept: wood's grain (grey, the
+## wood's colour is its mesh's), the bedding's blue gingham, the blanket's knit, the play rug's town of roads, ponds and
+## houses, the globe's map, the garden seen through the window and the tape measure's and the ruler's marks. All drawn with
+## the engine's own image calls (rows filled, noise stretched), so they take a few hundredths of a second, not seconds.
+
+static var _tex := {}
+static func _keep(key: String, make: Callable) -> ImageTexture:
+	if not _tex.has(key): _tex[key] = make.call()
+	return _tex[key]
+static func tex(img: Image) -> ImageTexture:
+	img.generate_mipmaps(); return ImageTexture.create_from_image(img)
+
+## a row-filled round (or egg: rx, ry) in pixels, cut to the picture
+static func disc(img: Image, cx: float, cy: float, rx: float, ry: float, c: Color) -> void:
+	var y0 := maxi(int(floor(cy - ry)), 0); var y1 := mini(int(ceil(cy + ry)), img.get_height() - 1)
+	for y in range(y0, y1 + 1):
+		var dy := (y + 0.5 - cy) / ry
+		if absf(dy) > 1.0: continue
+		var hw := rx * sqrt(1.0 - dy * dy); var x0 := maxi(int(round(cx - hw)), 0); var x1 := mini(int(round(cx + hw)), img.get_width())
+		if x1 > x0: img.fill_rect(Rect2i(x0, y, x1 - x0, 1), c)
+## a quarter (or any part) of a ring about (cx, cy): between radii r0 and r1, on the side sx (x: +1 right, -1 left), sy (y)
+static func ring_q(img: Image, cx: float, cy: float, r0: float, r1: float, sx: int, sy: int, c: Color) -> void:
+	var y_a := int(floor(cy)) if sy > 0 else int(floor(cy - r1)); var y_b := int(ceil(cy + r1)) if sy > 0 else int(ceil(cy))
+	for y in range(maxi(y_a, 0), mini(y_b, img.get_height())):
+		var dy := absf(y + 0.5 - cy)
+		if dy > r1: continue
+		var outer := sqrt(r1 * r1 - dy * dy); var inner := sqrt(maxf(r0 * r0 - dy * dy, 0.0))
+		var xa := cx + inner * sx; var xb := cx + outer * sx
+		var x0 := maxi(int(round(minf(xa, xb))), 0); var x1 := mini(int(round(maxf(xa, xb))), img.get_width())
+		if x1 > x0: img.fill_rect(Rect2i(x0, y, x1 - x0, 1), c)
+static func rect(img: Image, x: float, y: float, w: float, h: float, c: Color) -> void:
+	var r := Rect2i(int(round(x)), int(round(y)), maxi(int(round(w)), 1), maxi(int(round(h)), 1)).intersection(Rect2i(0, 0, img.get_width(), img.get_height()))
+	if r.size.x > 0 and r.size.y > 0: img.fill_rect(r, c)
+## a stretched noise picture (grey, 0..1), seamless, w x h, its features 'sx' times as long across as up
+static func noise(w: int, h: int, sx: float, sd: int, freq: float, oct := 4, warp := 0.0) -> Image:
+	var nz := FastNoiseLite.new(); nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; nz.seed = sd; nz.frequency = freq
+	nz.fractal_type = FastNoiseLite.FRACTAL_FBM; nz.fractal_octaves = oct; nz.fractal_gain = 0.55
+	if warp > 0.0: nz.domain_warp_enabled = true; nz.domain_warp_amplitude = warp; nz.domain_warp_frequency = freq * 0.5
+	var img := nz.get_seamless_image(maxi(int(w / sx), 4), h, false, false, 0.1, true)
+	img.convert(Image.FORMAT_RGBA8); img.resize(w, h, Image.INTERPOLATE_CUBIC)
+	return img
+## a picture lifted toward white: each pixel's v becomes lo + (1 - lo) * v
+static func lift(img: Image, lo: float) -> void:
+	var w := Image.create(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8); w.fill(Color(1, 1, 1, lo))
+	img.blend_rect(w, Rect2i(0, 0, img.get_width(), img.get_height()), Vector2i.ZERO)
+## a colour laid over a picture at this opacity: grey noise under it comes out as that colour, a little lighter and darker
+static func tint(img: Image, c: Color, a: float) -> void:
+	var w := Image.create(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8); w.fill(Color(c.r, c.g, c.b, a))
+	img.blend_rect(w, Rect2i(0, 0, img.get_width(), img.get_height()), Vector2i.ZERO)
+
+# ---------------- wood ----------------
+## wood's grain: long soft streaks with finer lines in them, grey about 0.8 (the wood's colour is its mesh's). u runs along
+## the grain: the picture is 8 m along it and 2 m across (RoomArt's wood material)
+static func wood() -> ImageTexture: return _keep("wood", func() -> ImageTexture: return _wood())
+static func _wood() -> ImageTexture:
+	var nz := FastNoiseLite.new(); nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; nz.seed = 11; nz.frequency = 0.03
+	nz.fractal_type = FastNoiseLite.FRACTAL_FBM; nz.fractal_octaves = 5; nz.fractal_gain = 0.5
+	nz.domain_warp_enabled = true; nz.domain_warp_amplitude = 12.0; nz.domain_warp_frequency = 0.02
+	var w := 64; var h := 256
+	var src := nz.get_seamless_image(w, h, false, false, 0.1, true)   # (L8)
+	var d := src.get_data(); var o := PackedByteArray(); o.resize(d.size())
+	for i in d.size():
+		var n := d[i] / 255.0; var band := 0.5 + 0.5 * sin(n * 46.0)
+		o[i] = int(clampf(0.64 + 0.2 * n + 0.16 * band * band * band, 0.0, 1.0) * 255.0)
+	var img := Image.create_from_data(w, h, false, Image.FORMAT_L8, o)
+	img.convert(Image.FORMAT_RGB8); img.resize(512, 256, Image.INTERPOLATE_CUBIC)
+	return tex(img)
+
+# ---------------- cloth ----------------
+## blue and white gingham: white threads crossed with blue every other band, the blue on blue darkest.
+## 8 checks a side (RoomArt: 2.9 m a side, a check 36 cm: a centimetre at the room's scale)
+static func gingham() -> ImageTexture: return _keep("gingham", func() -> ImageTexture: return _gingham())
+static func _gingham() -> ImageTexture:
+	var n := 128; var s := 16; var img := Image.create(n, n, false, Image.FORMAT_RGBA8); img.fill(Color("f6f6f1"))
+	var lt := Color("9fb8de"); var dk := Color("3b64aa")
+	for k in range(0, n / s, 2):
+		img.fill_rect(Rect2i(0, k * s, n, s), lt); img.fill_rect(Rect2i(k * s, 0, s, n), lt)
+	for a in range(0, n / s, 2):
+		for b in range(0, n / s, 2): img.fill_rect(Rect2i(a * s, b * s, s, s), dk)
+	img.convert(Image.FORMAT_RGB8)
+	return tex(img)
+## knitted stitches: columns of V's, grey (the yarn's colour is the mesh's). 8 stitches across, 10 up a tile
+static func knit() -> ImageTexture: return _keep("knit", func() -> ImageTexture: return _knit())
+static func _knit() -> ImageTexture:
+	var n := 128; var cw := 16; var rh := 13
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8); img.fill(Color(0.55, 0.55, 0.55))
+	for cx in range(0, n, cw):
+		for ry in range(0, n + rh, rh):
+			for y in rh + 3:
+				var f := float(y) / (rh + 2); var g := 0.78 + 0.22 * (1.0 - f)
+				var yy := ry + y - 3
+				if yy < 0 or yy >= n: continue
+				var lx := cx + int(f * 5.0); var rx := cx + cw - 7 - int(f * 5.0)
+				img.fill_rect(Rect2i(lx, yy, 7, 1), Color(g, g, g)); img.fill_rect(Rect2i(rx, yy, 7, 1), Color(g * 0.94, g * 0.94, g * 0.94))
+	img.resize(64, 64, Image.INTERPOLATE_BILINEAR); img.resize(n, n, Image.INTERPOLATE_CUBIC)
+	img.convert(Image.FORMAT_RGB8)
+	return tex(img)
+
+# ---------------- the play rug ----------------
+## the play rug's town, its picture over the whole rug: grass, a ring road and streets with dashed middles, two roundabouts,
+## crossings, ponds, parks, little houses and trees; a dark green binding round its edge. RUG_PX pixels a metre; the rug's
+## (x, z) from (RUG[0], RUG[1]) at its top left
+const RUG_PX := 20.0
+static func rug(R: Array) -> ImageTexture: return _keep("rug", func() -> ImageTexture: return _rug(R))
+static func _rug(R: Array) -> ImageTexture:
+	var W := int((float(R[2]) - float(R[0])) * RUG_PX); var H := int((float(R[3]) - float(R[1])) * RUG_PX)
+	var img := noise(W / 4, H / 4, 1.0, 31, 0.3, 3); img.resize(W, H, Image.INTERPOLATE_CUBIC)   # the pile: grey, under the grass's green
+	tint(img, Color("78b84a"), 0.86)
+	var k := RUG_PX
+	var X := func(x: float) -> float: return (x - float(R[0])) * k
+	var Z := func(z: float) -> float: return (z - float(R[1])) * k
+	# parks, a shade darker
+	for p in [[-40.0, 52.5, 10.0, 8.0], [-8.0, 41.5, 12.0, 6.5], [22.0, 53.0, 9.0, 8.0], [-34.0, 42.0, 6.0, 4.0]]:
+		rect(img, X.call(p[0]), Z.call(p[1]), p[2] * k, p[3] * k, Color("62a53b"))
+	var road := Color("85898e"); var rw := 2.4 * k; var line := Color("f4f2ea")
+	# the ring road: a rectangle with round corners
+	var L := -41.0; var Rr := 41.0; var T := 40.5; var B := 62.0; var cr := 4.5
+	rect(img, X.call(L + cr), Z.call(T) - rw / 2, (Rr - L - 2 * cr) * k, rw, road); rect(img, X.call(L + cr), Z.call(B) - rw / 2, (Rr - L - 2 * cr) * k, rw, road)
+	rect(img, X.call(L) - rw / 2, Z.call(T + cr), rw, (B - T - 2 * cr) * k, road); rect(img, X.call(Rr) - rw / 2, Z.call(T + cr), rw, (B - T - 2 * cr) * k, road)
+	for q in [[L + cr, T + cr, -1, -1], [Rr - cr, T + cr, 1, -1], [L + cr, B - cr, -1, 1], [Rr - cr, B - cr, 1, 1]]:
+		ring_q(img, X.call(q[0]), Z.call(q[1]), cr * k - rw / 2, cr * k + rw / 2, q[2], q[3], road)
+	# streets across it, and one along its middle with a roundabout on it
+	for sx in [-15.0, 17.0]: rect(img, X.call(sx) - rw / 2, Z.call(T), rw, (B - T) * k, road)
+	var mz := 51.0
+	rect(img, X.call(L), Z.call(mz) - rw / 2, (Rr - L) * k, rw, road)
+	for rb in [[1.0, mz], [-28.0, mz]]:
+		disc(img, X.call(rb[0]), Z.call(rb[1]), 4.0 * k, 4.0 * k, road); disc(img, X.call(rb[0]), Z.call(rb[1]), 2.1 * k, 2.1 * k, Color("6fb044"))
+		disc(img, X.call(rb[0]), Z.call(rb[1]), 1.1 * k, 1.1 * k, Color("e6d37a"))
+	# a winding street through the east: a quarter round from the middle street up to the ring
+	ring_q(img, X.call(29.0), Z.call(mz - 10.5), 10.5 * k - rw / 2, 10.5 * k + rw / 2, 1, 1, road)
+	# dashed white middles along the straight parts
+	var dash := func(x0: float, z0: float, x1: float, z1: float) -> void:
+		var len_ := Vector2(x1 - x0, z1 - z0).length(); var n := int(len_ / 1.8)
+		for i in n:
+			var f0 := (i * 1.8 + 0.45) / len_; var f1 := (i * 1.8 + 1.35) / len_
+			if f1 > 1.0: break
+			var ax := lerpf(x0, x1, f0); var az := lerpf(z0, z1, f0); var bx := lerpf(x0, x1, f1); var bz := lerpf(z0, z1, f1)
+			if absf(bx - ax) > absf(bz - az): rect(img, X.call(ax), Z.call(az) - 0.12 * k, (bx - ax) * k, 0.24 * k, line)
+			else: rect(img, X.call(ax) - 0.12 * k, Z.call(az), 0.24 * k, (bz - az) * k, line)
+	dash.call(L + cr, T, Rr - cr, T); dash.call(L + cr, B, Rr - cr, B); dash.call(L, T + cr, L, B - cr); dash.call(Rr, T + cr, Rr, B - cr)
+	for sx in [-15.0, 17.0]: dash.call(sx, T + 2.0, sx, mz - 2.0); dash.call(sx, mz + 2.0, sx, B - 2.0)
+	dash.call(L + 2.0, mz, -32.5, mz); dash.call(-23.5, mz, -17.0, mz); dash.call(-13.0, mz, -3.5, mz); dash.call(5.5, mz, 15.0, mz); dash.call(19.0, mz, Rr - 2.0, mz)
+	# zebra crossings by the junctions
+	for c in [[-15.0, T + 3.2, true], [17.0, T + 3.2, true], [-15.0, B - 3.2, true], [17.0, B - 3.2, true], [-11.5, mz, false], [13.5, mz, false], [-36.0, mz, false], [37.5, mz, false]]:
+		for i in 5:
+			if c[2]: rect(img, X.call(c[0]) - rw / 2 + i * rw / 5.0 + 0.08 * k, Z.call(c[1]) - 0.5 * k, rw / 5.0 - 0.16 * k, 1.0 * k, line)
+			else: rect(img, X.call(c[0]) - 0.5 * k, Z.call(c[1]) - rw / 2 + i * rw / 5.0 + 0.08 * k, 1.0 * k, rw / 5.0 - 0.16 * k, line)
+	# ponds: blue with a pale rim
+	for p in [[-29.0, 57.5, 6.0, 2.9], [30.0, 45.5, 5.2, 2.6], [5.5, 58.0, 4.2, 2.3], [-5.5, 45.0, 3.0, 1.8]]:
+		disc(img, X.call(p[0]), Z.call(p[1]), (p[2] + 0.5) * k, (p[3] + 0.5) * k, Color("c8e7a4"))
+		disc(img, X.call(p[0]), Z.call(p[1]), p[2] * k, p[3] * k, Color("4fa8de")); disc(img, X.call(p[0] - p[2] * 0.25), Z.call(p[1] - p[3] * 0.3), p[2] * 0.45 * k, p[3] * 0.35 * k, Color("7cc3ec"))
+	# a car park
+	rect(img, X.call(-11.0), Z.call(55.0), 7.0 * k, 4.6 * k, Color("9a9da1"))
+	for i in 6: rect(img, X.call(-10.6 + i * 1.15), Z.call(55.2), 0.12 * k, 1.8 * k, line); rect(img, X.call(-10.6 + i * 1.15), Z.call(57.6), 0.12 * k, 1.8 * k, line)
+	# little houses (seen from above: a roof of two halves) and trees, in the blocks between the roads
+	var rng := RandomNumberGenerator.new(); rng.seed = 4242
+	var roofs := [Color("d4483b"), Color("e07a35"), Color("3f78c4"), Color("c23a5a"), Color("7a5a44")]
+	var free := func(x: float, z: float, r: float) -> bool:
+		if absf(z - T) < 1.2 + r + 0.3 or absf(z - B) < 1.2 + r + 0.3 or absf(z - mz) < 1.2 + r + 0.3: return false
+		if absf(x - L) < 1.2 + r + 0.3 or absf(x - Rr) < 1.2 + r + 0.3 or absf(x + 15.0) < 1.2 + r + 0.3 or absf(x - 17.0) < 1.2 + r + 0.3: return false
+		for rb in [[1.0, mz], [-28.0, mz]]:
+			if Vector2(x - rb[0], z - rb[1]).length() < 4.0 + r + 1.0: return false
+		if Vector2((x - 29.0), (z - (mz - 10.5))).length() > 10.5 - 1.8 - r and Vector2((x - 29.0), (z - (mz - 10.5))).length() < 10.5 + 1.8 + r and x > 29.0 and z > mz - 10.5: return false
+		for p in [[-29.0, 57.5, 6.0, 2.9], [30.0, 45.5, 5.2, 2.6], [5.5, 58.0, 4.2, 2.3], [-5.5, 45.0, 3.0, 1.8]]:
+			if Vector2((x - p[0]) / (p[2] + 1.0 + r), (z - p[1]) / (p[3] + 1.0 + r)).length() < 1.0: return false
+		if x > -11.5 and x < -3.5 and z > 54.5 and z < 60.0: return false
+		return true
+	var placed := 0; var tries := 0
+	while placed < 46 and tries < 800:
+		tries += 1
+		var x := rng.randf_range(L + 2.5, Rr - 2.5); var z := rng.randf_range(T + 2.5, B - 2.5)
+		if not free.call(x, z, 1.2): continue
+		var w := rng.randf_range(1.6, 2.6); var d := rng.randf_range(1.4, 2.0); var rc: Color = roofs[rng.randi() % roofs.size()]
+		rect(img, X.call(x - w / 2) + 2, Z.call(z - d / 2) + 3, w * k, d * k, Color(0, 0, 0, 1).lerp(Color("62a53b"), 0.55))   # its shadow
+		rect(img, X.call(x - w / 2), Z.call(z - d / 2), w * k, d * k / 2, rc); rect(img, X.call(x - w / 2), Z.call(z), w * k, d * k / 2, rc.darkened(0.22))
+		placed += 1
+	placed = 0; tries = 0
+	while placed < 120 and tries < 2000:
+		tries += 1
+		var x := rng.randf_range(L - 3.0, Rr + 3.0); var z := rng.randf_range(T - 3.5, B + 2.5)
+		if x < float(R[0]) + 2.2 or x > float(R[2]) - 2.2 or z < float(R[1]) + 2.0 or z > float(R[3]) - 1.8: continue
+		var r := rng.randf_range(0.45, 0.85)
+		if not free.call(x, z, r): continue
+		disc(img, X.call(x) + 2, Z.call(z) + 3, r * k, r * k, Color("4d8a2f"))
+		disc(img, X.call(x), Z.call(z), r * k, r * k, Color("2f7a32")); disc(img, X.call(x - r * 0.3), Z.call(z - r * 0.3), r * 0.5 * k, r * 0.5 * k, Color("4a9a3e"))
+		placed += 1
+	# the binding round its edge, and a thin pale line inside it
+	var bw := 0.9 * k
+	rect(img, 0, 0, W, bw, Color("2f6b2a")); rect(img, 0, H - bw, W, bw, Color("2f6b2a")); rect(img, 0, 0, bw, H, Color("2f6b2a")); rect(img, W - bw, 0, bw, H, Color("2f6b2a"))
+	var lw := 0.12 * k; var li := bw + 0.25 * k
+	rect(img, li, li, W - 2 * li, lw, Color("e9e3c4")); rect(img, li, H - li - lw, W - 2 * li, lw, Color("e9e3c4")); rect(img, li, li, lw, H - 2 * li, Color("e9e3c4")); rect(img, W - li - lw, li, lw, H - 2 * li, Color("e9e3c4"))
+	img.convert(Image.FORMAT_RGB8)
+	return tex(img)
+
+# ---------------- small pictures ----------------
+## the globe's map, the whole world once round (u) and pole to pole (v): blue sea, green and sand-coloured land, white poles
+static func globe() -> ImageTexture: return _keep("globe", func() -> ImageTexture: return _globe())
+static func _globe() -> ImageTexture:
+	var W := 256; var H := 128; var img := noise(W, H, 1.0, 3, 0.05, 3); tint(img, Color("2f6fb8"), 0.9)
+	# (longitude 0..360 from u = 0, latitude 90 at the top) the land as a few blobs, roughly where the continents are
+	var land := [[60, 32, 26, 16], [70, 50, 14, 14], [92, 76, 12, 22], [150, 34, 40, 18], [140, 58, 18, 14], [176, 70, 14, 16], [150, 80, 14, 18], [214, 96, 16, 10], [96, 30, 10, 10], [196, 40, 18, 12]]
+	for b in land:
+		disc(img, b[0], b[1], b[2], b[3], Color("5fa04a")); disc(img, b[0] + b[2] * 0.3, b[1] + b[3] * 0.2, b[2] * 0.5, b[3] * 0.45, Color("c2ad74"))
+	rect(img, 0, 0, W, 8, Color("eef3f6")); rect(img, 0, H - 9, W, 9, Color("eef3f6"))
+	for i in range(0, W, 32): rect(img, i, 0, 1, H, Color(1, 1, 1, 0.25))
+	for j in range(16, H, 16): rect(img, 0, j, W, 1, Color(1, 1, 1, 0.25))
+	img.convert(Image.FORMAT_RGB8)
+	return tex(img)
+## what the window shows: a bright summer garden, overexposed, as a room's window is from inside on a sunny day
+static func view() -> ImageTexture: return _keep("view", func() -> ImageTexture: return _view())
+static func _view() -> ImageTexture:
+	var W := 128; var H := 256; var img := Image.create(W, H, false, Image.FORMAT_RGBA8)
+	for y in H:
+		var f := float(y) / H
+		img.fill_rect(Rect2i(0, y, W, 1), Color("f4f8fc").lerp(Color("dceee0"), smoothstep(0.2, 0.75, f)))
+	var rng := RandomNumberGenerator.new(); rng.seed = 77
+	for i in 40:
+		var x := rng.randf_range(-10, W + 10); var y := rng.randf_range(H * 0.35, H * 1.0); var r := rng.randf_range(10, 28)
+		disc(img, x, y, r, r * 0.9, Color("b9dca3").lerp(Color("d8ecd0"), rng.randf()))
+	img.resize(32, 64, Image.INTERPOLATE_BILINEAR); img.resize(W, H, Image.INTERPOLATE_CUBIC)
+	img.convert(Image.FORMAT_RGB8)
+	return tex(img)
+## a rule's marks: one each 8 pixels (a centimetre: RoomArt lays 8 pixels on 0.36 m), longer each 5th and 10th, coming in
+## from both its edges (v = 0 and v = 1), so a rule shows them along whichever edge faces you
+static func ticks() -> ImageTexture: return _keep("ticks", func() -> ImageTexture: return _ticks())
+static func _ticks() -> ImageTexture:
+	var W := 640; var H := 64; var img := Image.create(W, H, false, Image.FORMAT_RGBA8); img.fill(Color(1, 1, 1))
+	for i in range(0, W, 8):
+		var l := 22 if i % 80 == 0 else (15 if i % 40 == 0 else 9)
+		img.fill_rect(Rect2i(i, 0, 2, l), Color(0.08, 0.08, 0.08)); img.fill_rect(Rect2i(i, H - l, 2, l), Color(0.08, 0.08, 0.08))
+	img.convert(Image.FORMAT_RGB8)
+	return tex(img)

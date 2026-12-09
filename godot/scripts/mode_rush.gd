@@ -123,7 +123,7 @@ func start() -> Dictionary: return {"x": 0.0, "z": 50.0, "yaw": 0.0}
 func build_room(r: ToyRoom) -> void:
 	room = r
 	# stacked school books on the north side too: the desk's other way down, to the bookshelf's side of the room
-	r.stairs(-22.0, 0, -32.0, "-x", 19, 0.47, 0.95, 8.0, "f4d35e", "5fbf8f")
+	r.book_stairs(-22.0, 0, -32.0, "-x", 19, 0.47, 0.95, 8.0, 23, Vector3.FORWARD, true)
 	# the round rug in the middle, under the bridge: where the batteries come down
 	for q in [[13.0, "f2c14e"], [10.0, "e76f51"], [6.5, "2a9d8f"], [3.0, "f4f1e8"]]: r.cyl(Vector3(-6, 0.02 + (13.0 - q[0]) * 0.002, 0), q[0], 0.04, q[1], false)
 	for t in ["us", "them"]: _build_fort(t); _build_robot(t)

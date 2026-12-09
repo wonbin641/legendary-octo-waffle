@@ -75,9 +75,9 @@ func start() -> Dictionary: return {"x": -28.0, "z": 50.0, "yaw": ToyMatch.face_
 func build_room(r: ToyRoom) -> void:
 	room = r; var H := ToyRoom.HALF
 	# the south wall with the door in it: 24 m wide, 40 m high, in the middle
-	r.box(-H, 0, H, -12.0, 46.0, H + 1.0, "cfe3ea"); r.box(12.0, 0, H, H, 46.0, H + 1.0, "cfe3ea"); r.box(-12.0, 40.0, H, 12.0, 46.0, H + 1.0, "cfe3ea")
-	r.box(-H, 0, H - 0.3, -12.0, 2.2, H, "f4f1e8", "concrete", false); r.box(12.0, 0, H - 0.3, H, 2.2, H, "f4f1e8", "concrete", false)
-	r.box(-13.2, 0, H - 0.4, -12.0, 41.2, H, "e9dcc6", "concrete", false); r.box(12.0, 0, H - 0.4, 13.2, 41.2, H, "e9dcc6", "concrete", false); r.box(-13.2, 40.0, H - 0.4, 13.2, 41.2, H, "e9dcc6", "concrete", false)   # the frame
+	r.solid(-H, 0, H, -12.0, 46.0, H + 1.0); r.solid(12.0, 0, H, H, 46.0, H + 1.0); r.solid(-12.0, 40.0, H, 12.0, 46.0, H + 1.0)
+	r.art.south_wall(-12.0, 12.0, 40.0)   # (its face and skirting as the room's other walls, 1.67.0)
+	r.box(-13.2, 0, H - 0.4, -12.0, 41.2, H, "f6f2ea", "concrete", false); r.box(12.0, 0, H - 0.4, 13.2, 41.2, H, "f6f2ea", "concrete", false); r.box(-13.2, 40.0, H - 0.4, 13.2, 41.2, H, "f6f2ea", "concrete", false)   # the frame
 	Phys.add_collider(-12.0, 0.0, H, 12.0, 40.0, H + 0.8, "wood")   # (the doorway stops bullets, open or shut)
 	# the hall outside: a floor, walls, a warm light that comes on with the door
 	for q in [[-34.0, -0.4, H + 1.0, 34.0, 0.0, H + 50.0, "8d6e4b"], [-34.0, 0.0, H + 50.0, 34.0, 70.0, H + 51.0, "e8d9b8"], [-35.0, 0.0, H + 1.0, -34.0, 70.0, H + 51.0, "e2d2b0"], [34.0, 0.0, H + 1.0, 35.0, 70.0, H + 51.0, "e2d2b0"]]:
