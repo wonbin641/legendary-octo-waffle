@@ -9,14 +9,14 @@ extends RefCounted
 ## there. What every way of playing the room shares is made once and kept; what a team mode changes (the south wall, the
 ## track, the few things it takes away) is drawn each time (vol).
 
-const HONEY := Color("dc9a52")      # the bunk bed's wood (its grain takes about a fifth off)
-const HONEY_DK := Color("c27e3c")
+const HONEY := Color("e4a862")      # the bunk bed's wood (its grain takes about a seventh off)
+const HONEY_DK := Color("ca8a48")
 const DESK_C := Color("e6bb7c")
 const CASE_C := Color("d4914c")      # the bookcase and the wardrobe
-const FLOOR_C := Color("a3633a")
+const FLOOR_C := Color("dcaa78")
 const WALL := Color("e9dcc4")
 const TRIM := Color("f6f2ea")
-const CEIL := Color("f3efe7")
+const CEIL := Color("d2cdc3")
 const RED := Color("d22b22")
 const BLUE := Color("1f63c3")
 const YELLOW := Color("f5bf14")

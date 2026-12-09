@@ -51,7 +51,7 @@ static func tint(img: Image, c: Color, a: float) -> void:
 	img.blend_rect(w, Rect2i(0, 0, img.get_width(), img.get_height()), Vector2i.ZERO)
 
 # ---------------- wood ----------------
-## wood's grain: long soft streaks with finer lines in them, grey about 0.8 (the wood's colour is its mesh's). u runs along
+## wood's grain: long soft streaks with finer lines in them, grey about 0.86 (the wood's colour is its mesh's). u runs along
 ## the grain: the picture is 8 m along it and 2 m across (RoomArt's wood material)
 static func wood() -> ImageTexture: return _keep("wood", func() -> ImageTexture: return _wood())
 static func _wood() -> ImageTexture:
@@ -63,7 +63,7 @@ static func _wood() -> ImageTexture:
 	var d := src.get_data(); var o := PackedByteArray(); o.resize(d.size())
 	for i in d.size():
 		var n := d[i] / 255.0; var band := 0.5 + 0.5 * sin(n * 46.0)
-		o[i] = int(clampf(0.64 + 0.2 * n + 0.16 * band * band * band, 0.0, 1.0) * 255.0)
+		o[i] = int(clampf(0.74 + 0.16 * n + 0.12 * band * band * band, 0.0, 1.0) * 255.0)
 	var img := Image.create_from_data(w, h, false, Image.FORMAT_L8, o)
 	img.convert(Image.FORMAT_RGB8); img.resize(512, 256, Image.INTERPOLATE_CUBIC)
 	return tex(img)
@@ -73,7 +73,7 @@ static func _wood() -> ImageTexture:
 ## 8 checks a side (RoomArt: 2.9 m a side, a check 36 cm: a centimetre at the room's scale)
 static func gingham() -> ImageTexture: return _keep("gingham", func() -> ImageTexture: return _gingham())
 static func _gingham() -> ImageTexture:
-	var n := 128; var s := 16; var img := Image.create(n, n, false, Image.FORMAT_RGBA8); img.fill(Color("f6f6f1"))
+	var n := 128; var s := 16; var img := Image.create(n, n, false, Image.FORMAT_RGBA8); img.fill(Color("cfccc3"))
 	var lt := Color("9fb8de"); var dk := Color("3b64aa")
 	for k in range(0, n / s, 2):
 		img.fill_rect(Rect2i(0, k * s, n, s), lt); img.fill_rect(Rect2i(k * s, 0, s, n), lt)
@@ -99,7 +99,7 @@ static func _knit() -> ImageTexture:
 	return tex(img)
 
 # ---------------- the play rug ----------------
-## the play rug's town, its picture over the whole rug: grass, a ring road and streets with dashed middles, two roundabouts,
+## the play rug's town, its picture over the whole rug: grass, a ring road and streets with dashed middles, two roundabouts (a sandy path round a little garden),
 ## crossings, ponds, parks, little houses and trees; a dark green binding round its edge. RUG_PX pixels a metre; the rug's
 ## (x, z) from (RUG[0], RUG[1]) at its top left
 const RUG_PX := 20.0
@@ -107,14 +107,14 @@ static func rug(R: Array) -> ImageTexture: return _keep("rug", func() -> ImageTe
 static func _rug(R: Array) -> ImageTexture:
 	var W := int((float(R[2]) - float(R[0])) * RUG_PX); var H := int((float(R[3]) - float(R[1])) * RUG_PX)
 	var img := noise(W / 4, H / 4, 1.0, 31, 0.3, 3); img.resize(W, H, Image.INTERPOLATE_CUBIC)   # the pile: grey, under the grass's green
-	tint(img, Color("78b84a"), 0.86)
+	tint(img, Color("93ca5d"), 0.86)
 	var k := RUG_PX
 	var X := func(x: float) -> float: return (x - float(R[0])) * k
 	var Z := func(z: float) -> float: return (z - float(R[1])) * k
 	# parks, a shade darker
 	for p in [[-40.0, 52.5, 10.0, 8.0], [-8.0, 41.5, 12.0, 6.5], [22.0, 53.0, 9.0, 8.0], [-34.0, 42.0, 6.0, 4.0]]:
-		rect(img, X.call(p[0]), Z.call(p[1]), p[2] * k, p[3] * k, Color("62a53b"))
-	var road := Color("85898e"); var rw := 2.4 * k; var line := Color("f4f2ea")
+		rect(img, X.call(p[0]), Z.call(p[1]), p[2] * k, p[3] * k, Color("7cba4e"))
+	var road := Color("a6aaae"); var rw := 2.4 * k; var line := Color("e6e4dc")
 	# the ring road: a rectangle with round corners
 	var L := -41.0; var Rr := 41.0; var T := 40.5; var B := 62.0; var cr := 4.5
 	rect(img, X.call(L + cr), Z.call(T) - rw / 2, (Rr - L - 2 * cr) * k, rw, road); rect(img, X.call(L + cr), Z.call(B) - rw / 2, (Rr - L - 2 * cr) * k, rw, road)
@@ -126,8 +126,8 @@ static func _rug(R: Array) -> ImageTexture:
 	var mz := 51.0
 	rect(img, X.call(L), Z.call(mz) - rw / 2, (Rr - L) * k, rw, road)
 	for rb in [[1.0, mz], [-28.0, mz]]:
-		disc(img, X.call(rb[0]), Z.call(rb[1]), 4.0 * k, 4.0 * k, road); disc(img, X.call(rb[0]), Z.call(rb[1]), 2.1 * k, 2.1 * k, Color("6fb044"))
-		disc(img, X.call(rb[0]), Z.call(rb[1]), 1.1 * k, 1.1 * k, Color("e6d37a"))
+		disc(img, X.call(rb[0]), Z.call(rb[1]), 4.0 * k, 4.0 * k, road); disc(img, X.call(rb[0]), Z.call(rb[1]), 2.1 * k, 2.1 * k, Color("e6d37a"))
+		disc(img, X.call(rb[0]), Z.call(rb[1]), 0.6 * k, 0.6 * k, Color("88c25a"))
 	# a winding street through the east: a quarter round from the middle street up to the ring
 	ring_q(img, X.call(29.0), Z.call(mz - 10.5), 10.5 * k - rw / 2, 10.5 * k + rw / 2, 1, 1, road)
 	# dashed white middles along the straight parts
@@ -214,11 +214,11 @@ static func _view() -> ImageTexture:
 	var W := 128; var H := 256; var img := Image.create(W, H, false, Image.FORMAT_RGBA8)
 	for y in H:
 		var f := float(y) / H
-		img.fill_rect(Rect2i(0, y, W, 1), Color("f4f8fc").lerp(Color("dceee0"), smoothstep(0.2, 0.75, f)))
+		img.fill_rect(Rect2i(0, y, W, 1), Color("c8d8e4").lerp(Color("c2d6c4"), smoothstep(0.2, 0.75, f)))
 	var rng := RandomNumberGenerator.new(); rng.seed = 77
 	for i in 40:
 		var x := rng.randf_range(-10, W + 10); var y := rng.randf_range(H * 0.35, H * 1.0); var r := rng.randf_range(10, 28)
-		disc(img, x, y, r, r * 0.9, Color("b9dca3").lerp(Color("d8ecd0"), rng.randf()))
+		disc(img, x, y, r, r * 0.9, Color("a9cc93").lerp(Color("c2dcb8"), rng.randf()))
 	img.resize(32, 64, Image.INTERPOLATE_BILINEAR); img.resize(W, H, Image.INTERPOLATE_CUBIC)
 	img.convert(Image.FORMAT_RGB8)
 	return tex(img)
