@@ -4,6 +4,7 @@ extends Node
 ## weapon layout in the menu and in a stage, the shop, the codex, the settings), on a gun box, a slider and the save-code
 ## box, and on the fire button in a fight. It needs a real window (a phone's size cannot be had headless):
 ## xvfb-run -a -s "-screen 0 2400x1080x24" godot --rendering-driver opengl3 --resolution 2400x1080 --path godot res://tests/touch.tscn
+## (the 초기화면's checks alone, for an odd version that changed only it: ... res://tests/touch.tscn -- --only=title)
 
 const K := 2.625
 var fails := 0
@@ -88,7 +89,17 @@ func _ready() -> void:
 	main._back(); await _frames(); var t_back: bool = ui.cur == "title" and main.state == "menu"
 	check("the 초기화면 on the phone (1.68.0): the game opens on it, its three boxes on the screen, apart and big enough for a finger; a tap on 이지모드 goes into the 메인메뉴 with auto-fire and the corpse shot on, on 하드모드 with both off; the top line's chip and the back button go back to it",
 		t_open and t_issues.is_empty() and tbs.all(func(r): return (r as Rect2).size.x >= 300.0 and (r as Rect2).size.y >= 60.0) and t_easy and t_chip and t_hard and t_back, [t_open, t_issues, tbs, t_easy, t_chip, t_hard, t_back])
-	await _tap((tbs[0] as Rect2).get_center()); await _frames(3)   # (on in 이지모드, as the phone app has always played)
+	# (on in 이지모드, as the phone app has always played: the finger pressed on its box and moved a little before it is lifted.
+	# The words a mouse over the box brings, 1.69.0, do not come with a finger, which Godot passes on as a mouse's too)
+	var e_at: Vector2 = (tbs[0] as Rect2).get_center(); await _press(e_at)
+	var fd := InputEventScreenDrag.new(); fd.position = (e_at + Vector2(14, 4)) * K; fd.relative = Vector2(14, 4) * K; Input.parse_input_event(fd); await _frames(2)
+	var t_no_words: bool = ui.cur == "title" and not ui.title_hint.visible
+	await _lift(e_at + Vector2(14, 4)); await _frames(3)
+	check("a finger on the 초기화면's 이지모드, moved on it before it is lifted, brings none of the words a mouse over it does (1.69.0), and still goes in",
+		t_no_words and ui.cur == "menu" and Store.mode() == "easy", [t_no_words, ui.cur, Store.mode()])
+	if "--only=title" in OS.get_cmdline_user_args():   # (CLAUDE.md: an odd version runs the checks of what it changed: here the 초기화면's)
+		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
+		print("ALL OK" if fails == 0 else "%d FAILED" % fails); get_tree().quit(1 if fails > 0 else 0); return
 	# the weapon layout from the menu
 	ui.open_sub("loadout"); await _frames(); await _layout_checks("the menu"); ui.close_sub(); await _frames()
 	# the shop: a drag scrolls from a row's words or from a rent button, and buys nothing; a tap buys once

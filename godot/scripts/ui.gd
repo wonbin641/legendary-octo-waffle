@@ -242,9 +242,14 @@ func build() -> void:
 # (the stage board) in that mode, as whoever is signed in on this device or as a guest; 로그인 goes into the 메인메뉴 of the mode
 # played last (the account brings it from any device: Store.mode), by way of the account's screen when nobody is signed in yet.
 # The 메인메뉴's back button, Esc and its mode chip come back here (main.to_title). In the console's look: the dimmed yard behind,
-# the boxes framed as its panels, the amber kept for the focus
-const TITLE_SUB := {"easy": "자동 사격 · 좀비 시체 자동 사격", "hard": "자동 사격 없이 직접 쏘기"}
+# the boxes framed as its panels, the amber kept for the focus.
+# 1.69.0 (the owner's): the two modes' boxes say their names only (what each turns on, the line under them until then, is gone);
+# who each is for shows beside the mouse while it is over the box (TITLE_HINT, written as the owner gave it, its spacing set)
+const TITLE_HINT := {"easy": "초등학생, 유아 수준입니다", "hard": "일반적인 FPS를 해봤습니다"}
 var title_btns := {}   # "easy", "hard", "login": the three boxes
+var title_hint: PanelContainer   # the words beside the mouse over 이지모드 or 하드모드
+var title_hint_lbl: Label
+var title_hint_key := ""   # the box they are shown for ("": none shown)
 var title_brand: Control
 var title_login := false   # the account's screen opened from 로그인: once signed in (and the progress settled), on into the 메인메뉴
 var do_title: Callable     # back to the 초기화면 (main.to_title)
@@ -266,8 +271,15 @@ func _build_title() -> void:
 			b.add_theme_stylebox_override(st, sb)
 		b.draw.connect(_draw_title_box.bind(b)); b.pressed.connect(_title_press.bind(k)); b.gui_input.connect(_shut_press.bind(b))   # (shut, 로그인 shakes)
 		b.button_down.connect(b.queue_redraw); b.button_up.connect(b.queue_redraw)
+		if TITLE_HINT.has(k): b.gui_input.connect(_title_hover.bind(b)); b.mouse_exited.connect(_title_unhint)
 		root.add_child(b); title_btns[k] = b
 	(title_btns.easy as Button).set_meta("first", true)
+	# (after the boxes, so drawn over them; never in the mouse's way)
+	title_hint = PanelContainer.new(); title_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE; title_hint.visible = false
+	var hs := _box(Color(NIGHT, 0.97), Color(INK, 0.75)); hs.content_margin_left = 12; hs.content_margin_right = 12; hs.content_margin_top = 7; hs.content_margin_bottom = 8
+	title_hint.add_theme_stylebox_override("panel", hs)
+	title_hint_lbl = lbl("", f_body, 14, INK); title_hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE; title_hint.add_child(title_hint_lbl)
+	root.add_child(title_hint); root.visibility_changed.connect(_title_unhint)
 
 ## the boxes' size for the screen: [width, height, gap, the word's size, the line under it]
 func _title_geo() -> Array:
@@ -291,20 +303,21 @@ func _draw_title_brand() -> void:
 	title_brand.draw_string(f_title, Vector2(x, y), "야르", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK); title_brand.draw_string(f_title, Vector2(x + w1, y), "07", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, SODIUM)
 	if pc:
 		var t := "단독 작전 · 작업 지시서"; title_brand.draw_string(f_mono, Vector2((title_brand.size.x - _tw(f_mono, t, 11)) / 2.0, title_brand.size.y - 2.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL)
-## a box: the console's corner brackets, its word, and a line under it (what the mode turns on; for 로그인, who is signed in)
+## a box: the console's corner brackets and its word; under 로그인's, a line (who is signed in). A mode's word alone, in the middle
 func _draw_title_box(b: Button) -> void:
 	var g := _title_geo(); var k := str(b.get_meta("key")); var r := Rect2(Vector2.ZERO, b.size)
 	_brackets(b, r)
 	var word := str(b.get_meta("label")); var fs: int = g[3]; var ss: int = g[4]
 	var sub := title_sub(k); var shut := b.disabled
 	var col := Color(STEEL, 0.85) if shut else INK
-	var wy := _base(f_title, fs, 0.0, b.size.y - (ss + 8.0)); var sy := wy + float(ss) + 10.0
+	var wy := _base(f_title, fs, 0.0, b.size.y - (ss + 8.0)) if sub != "" else _base(f_title, fs, 0.0, b.size.y); var sy := wy + float(ss) + 10.0
 	b.draw_string(f_title, Vector2((b.size.x - _tw(f_title, word, fs)) / 2.0, wy), word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	if sub == "": return
 	sub = _cut(sub, f_body, ss, b.size.x - 28.0)
 	b.draw_string(f_body, Vector2((b.size.x - _tw(f_body, sub, ss)) / 2.0, sy), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, ss, ALARM if (k == "login" and Cloud.asking()) else STEEL)
-## the line under a box's word
+## the line under a box's word: 로그인's only (the modes' boxes have none since 1.69.0: who each is for is by the mouse, TITLE_HINT)
 func title_sub(k: String) -> String:
-	if k != "login": return TITLE_SUB[k]
+	if k != "login": return ""
 	if not Cloud.enabled(): return "이 곳에서는 계정을 쓸 수 없습니다 · 비로그인으로 하세요"
 	if Cloud.signed_in():
 		if Cloud.asking(): return Cloud.id + " · 진행 상황을 골라야 합니다"
@@ -317,7 +330,31 @@ func refresh_title() -> void:
 	(title_btns.login as Button).disabled = not Cloud.enabled()
 	for b in title_btns.values(): (b as Button).queue_redraw()
 
+## the mouse moving over a mode's box: who the mode is for, just below and right of the pointer (on its other side where the
+## screen ends). A real mouse's only: a finger's touches, which Godot passes on as a mouse's too, show nothing (on a phone
+## there is no pointer to stay over a box, and the words would be left behind once the finger was lifted)
+func _title_hover(e: InputEvent, b: Button) -> void:
+	if not (e is InputEventMouseMotion) or e.device == InputEvent.DEVICE_ID_EMULATION: return
+	var k := str(b.get_meta("key")); title_hint.visible = true
+	if title_hint_key != k:
+		title_hint_key = k; title_hint_lbl.text = TITLE_HINT[k]
+		title_hint_lbl.add_theme_font_size_override("font_size", int(_title_geo()[4]) + 1); title_hint.reset_size()
+	title_hint.position = hint_at(b.position + (e as InputEventMouseMotion).position, title_hint.size)
+## the mouse off the box, the box pressed, or the 초기화면 left: the words go
+func _title_unhint() -> void:
+	title_hint_key = ""
+	if title_hint != null: title_hint.visible = false
+## where words of size s go for the pointer at p on the 초기화면: below and right of it, clear of the arrow; on its left or above
+## it where they would run off the screen, and never past its edges
+func hint_at(p: Vector2, s: Vector2) -> Vector2:
+	var area: Vector2 = (screens.title as Control).size
+	var x := p.x + 16.0; var y := p.y + 22.0
+	if x + s.x > area.x - 8.0: x = p.x - 10.0 - s.x
+	if y + s.y > area.y - 8.0: y = p.y - 10.0 - s.y
+	return Vector2(clampf(x, 8.0, maxf(8.0, area.x - 8.0 - s.x)), clampf(y, 8.0, maxf(8.0, area.y - 8.0 - s.y))).round()
+
 func _title_press(k: String) -> void:
+	_title_unhint()
 	if k == "login": _title_login(); return
 	Store.set_mode(k); title_login = false; on_settings.call(); do_menu.call()   # (as whoever is signed in, or as a guest)
 ## 로그인: signed in already, on into the 메인메뉴 of the mode played last; else the account's screen first (and back here from it

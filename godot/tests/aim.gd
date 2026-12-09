@@ -4,6 +4,7 @@ extends Node
 ## the aim), and the gun is drawn no bigger for the zoom (the world zooms, the gun in your hands does not, as the browser
 ## game's own camera for it). The toy guns and the optics are checked by rays in tests/run.gd. Needs a real window:
 ## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --path godot res://tests/aim.tscn
+## (the 초기화면's checks alone, for an odd version that changed only it: ... res://tests/aim.tscn -- --only=title)
 
 const R := 0.05   # the middle: a disc 5 % of the screen's height across each way from the aim
 var fails := 0
@@ -37,6 +38,9 @@ func _ready() -> void:
 	Store.save = Store.save0(); Store.settings.dev = true; Store.settings.god = true   # (every gun to hand; nothing hurts you while you look)
 	var ids := ["pistol", "shotgun", "rifle", "smg", "gl", "lmg", "rocket"]; Store.save.loadout = ids.duplicate()
 	await _title_check()
+	if "--only=title" in OS.get_cmdline_user_args():   # (CLAUDE.md: an odd version runs the checks of what it changed: here the 초기화면's)
+		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
+		print("ALL OK" if fails == 0 else "%d FAILED" % fails); get_tree().quit(1 if fails > 0 else 0); return
 	main.command("start 1"); await _wait(1.0); main.player.invuln = 1e9
 	var covered := {}
 	for id in ids:
@@ -75,6 +79,9 @@ func _click(c: Control) -> void:
 func _esc() -> void:
 	for down in [true, false]:
 		var e := InputEventKey.new(); e.keycode = KEY_ESCAPE; e.physical_keycode = KEY_ESCAPE; e.pressed = down; Input.parse_input_event(e); await _frames()
+## the mouse moved to p (the viewport's own coordinates), as a mouse sends it
+func _move(p: Vector2) -> void:
+	var e := InputEventMouseMotion.new(); e.position = p; e.global_position = p; get_viewport().push_input(e, true); await _frames()
 
 ## the 초기화면 on a computer (1.68.0, the owner's): the game opens on it, three boxes down the middle with nothing off the screen,
 ## squeezed or on top of another; a click on 하드모드 goes into the 메인메뉴 with no auto-fire, Esc from there comes back, a click on
@@ -87,16 +94,32 @@ func _title_check() -> void:
 	var mid: float = ui.get_viewport_rect().size.x * 0.5
 	var down_mid: bool = rects.all(func(r): return absf((r as Rect2).get_center().x - mid) < 2.0 and (r as Rect2).size.x >= 300.0) \
 		and (rects[0] as Rect2).end.y < (rects[1] as Rect2).position.y and (rects[1] as Rect2).end.y < (rects[2] as Rect2).position.y
+	# (1.69.0, the owner's) the mouse over 이지모드 and over 하드모드: who each is for, beside the pointer, all on the screen and
+	# over nothing it hides from the audit; over 로그인 or off the boxes, nothing; the boxes' names alone, no line under them
+	var vp: Vector2 = ui.get_viewport_rect().size; var h_at: Array = []; var h_seen: Array = []
+	for at in [(rects[0] as Rect2).get_center(), (rects[1] as Rect2).get_center() + Vector2(160, 30), (rects[2] as Rect2).get_center(), Vector2(60, 60)]:
+		await _move(at); await _frames()
+		var hr: Rect2 = ui.title_hint.get_global_rect()
+		h_seen.push_back([ui.title_hint.visible, ui.title_hint_lbl.text if ui.title_hint.visible else ""])
+		h_at.push_back(ui.title_hint.visible and Rect2(Vector2.ZERO, vp).encloses(hr) and not hr.has_point(at) and hr.position.distance_to(at) < 40.0)
+		if h_seen.size() == 1: h_at.push_back(ui.audit())
+	var h_ok: bool = h_seen == [[true, "초등학생, 유아 수준입니다"], [true, "일반적인 FPS를 해봤습니다"], [false, ""], [false, ""]] and h_at[0] and (h_at[1] as Array).is_empty() and h_at[2] \
+		and ui.title_sub("easy") == "" and ui.title_sub("hard") == ""
+	check("the 초기화면's mode boxes on a computer (1.69.0): the mouse over 이지모드 shows '초등학생, 유아 수준입니다' beside the pointer, over 하드모드 '일반적인 FPS를 해봤습니다', on the screen and in the way of nothing; over 로그인 or off the boxes nothing; no line under the modes' names",
+		h_ok, [h_seen, h_at])
+	await _move((rects[0] as Rect2).get_center())   # (the words up as the other box is clicked: they go with the 초기화면)
 	await _click(ui.title_btns.hard); await _frames(3)
 	var hard: bool = ui.cur == "menu" and Store.mode() == "hard" and not main.guns.auto_fire and not main.guns.corpse_shot
 	var m_issues: Array = ui.audit(); var chip: String = ui.mode_chip.text
 	await _esc(); await _frames(); var esc_back: bool = ui.cur == "title" and main.state == "menu"
+	var h_gone: bool = not ui.title_hint.visible and ui.title_hint_key == ""
 	await _click(ui.title_btns.easy); await _frames(3)
 	var easy: bool = ui.cur == "menu" and Store.mode() == "easy" and main.guns.auto_fire and main.guns.corpse_shot and not main.guns.auto_jab and main.look_mode != "touch"
 	await _click(ui.mode_chip); await _frames(3); var chip_back: bool = ui.cur == "title"
 	check("the 초기화면 on a computer (1.68.0): the game opens on it, its three boxes down the middle, nothing off the screen or on another; 하드모드 goes into the 메인메뉴 with no auto-fire, Esc comes back; 이지모드 goes in with auto-fire and the zombie corpse shot on (the mouse's aim, no jab at a crate); the 메인메뉴's chip names the mode and comes back",
 		t_open and t_issues.is_empty() and down_mid and hard and m_issues.is_empty() and chip.begins_with("하드모드") and esc_back and easy and chip_back,
 		[t_open, t_issues, rects, hard, m_issues, chip, esc_back, easy, chip_back])
+	check("the words beside the mouse go with the 초기화면: up as a box was clicked, none are left there when Esc brings it back (1.69.0)", h_gone)
 	Store.save.mode = ""; Store.save.mode_t = 0; main.apply_settings(); main.to_menu(); await _frames()
 
 func _bar_check() -> void:

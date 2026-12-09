@@ -1,8 +1,11 @@
 extends Node
 ## Checks the port against numbers taken from the browser game (tests/dump_reference.js writes reference_stage1.json).
 ## Run: godot --headless --path godot res://tests/run.tscn
+## Blocks alone (CLAUDE.md: an odd version runs only the checks of what it changed), those that set up all they use themselves:
+## ... res://tests/run.tscn -- --only=accounts   (ALONE: the accounts and the 초기화면)
 
 var fails := 0
+const ALONE := ["accounts"]
 
 ## stands in for a control when the checks draw the tactical map: keeps the round marks and the words
 class MapRec:
@@ -83,6 +86,16 @@ func check(name: String, ok: bool, info = "") -> void:
 	print(("ok   " if ok else "FAIL ") + name + ((" " + str(info)) if str(info) != "" else ""))
 	if not ok: fails += 1
 
+## "-- --only=accounts[,…]": those blocks and nothing else; a name not in ALONE fails, so a slip never passes for a run
+func _only(names: String) -> void:
+	var asked := Array(names.split(",", false)).map(func(n): return str(n).strip_edges())
+	check("--only names blocks that run on their own " + str(ALONE), not asked.is_empty() and asked.all(func(n): return ALONE.has(n)), asked)
+	for n: String in asked:
+		match n:
+			"accounts": await _accounts()
+	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
+	get_tree().quit(1 if fails else 0)
+
 ## the state the checks share put back to a fresh player's: the save and settings (in memory only), the stage's locks on
 ## what you carry, the specks' exposure and colour cache, the sound and music volumes. At the start, and between blocks of
 ## checks that each set up what they need on top of it
@@ -95,6 +108,8 @@ func _ready() -> void:
 	Store.ephemeral = true   # (nothing the checks write reaches this machine's own save and settings)
 	Cloud.mute()   # (whoever is signed in on this machine: the checks' saves go to no account)
 	reset_test_state()   # (whatever this machine kept from playing: the checks start from a fresh player)
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--only="): await _only(a.substr(7)); return
 	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/reference_stage1.json"))
 	var r := World.Rng.new(7)
 	var got := [r.next(), r.next(), r.next(), r.next()]; var want := [0.011704753153026104, 0.06195825757458806, 0.97690763277933, 0.6990287057124078]
@@ -7888,8 +7903,28 @@ func _accounts() -> void:
 	var stacked: bool = rects[0].end.y < rects[1].position.y and rects[1].end.y < rects[2].position.y and rects.all(func(r): return absf(r.get_center().x - 640.0) <= 1.0 and r.size.x > r.size.y * 3.0 and r.size.y >= 44.0) \
 		and absf((rects[0].position.y + rects[2].end.y) / 2.0 - 360.0) <= 1.0
 	var guest_sub: String = au.title_sub("login"); var login_open: bool = not (tb.login as Button).disabled
+	# (1.69.0, the owner's) the modes' boxes: their names alone; the mouse over one, who it is for beside the pointer (a real
+	# mouse's motion only, not a finger's that Godot passes on as a mouse's), off it or over 로그인 nothing; kept on the screen
+	var mv := func(k: String, at: Vector2, dev := 0) -> void:
+		var e := InputEventMouseMotion.new(); e.position = at; e.device = dev; (tb[k] as Button).gui_input.emit(e)
+	var hint := func() -> Array: return [au.title_hint.visible, au.title_hint_lbl.text if au.title_hint.visible else "", au.title_hint.position - (tb[au.title_hint_key] as Button).position if au.title_hint_key != "" else Vector2.ZERO]
+	var no_lines: bool = au.title_sub("easy") == "" and au.title_sub("hard") == ""
+	mv.call("easy", Vector2(120, 30)); var h_easy: Array = hint.call(); var h_size: Vector2 = au.title_hint.size
+	mv.call("easy", Vector2(200, 50)); var h_follow: Array = hint.call()
+	(tb.easy as Button).mouse_exited.emit(); var h_off: Array = hint.call()
+	mv.call("hard", Vector2(380, 70)); var h_hard: Array = hint.call(); (tb.hard as Button).mouse_exited.emit()
+	mv.call("login", Vector2(200, 40)); var h_login: Array = hint.call()
+	mv.call("easy", Vector2(120, 30), InputEvent.DEVICE_ID_EMULATION); var h_finger: Array = hint.call()
+	var edge: Vector2 = au.hint_at(Vector2(1275, 716), h_size); var corner: Vector2 = au.hint_at(Vector2(2, 2), h_size)
+	var h_kept: bool = Rect2(8, 8, 1264, 704).encloses(Rect2(edge, h_size)) and not Rect2(edge, h_size).has_point(Vector2(1275, 716)) and Rect2(8, 8, 1264, 704).encloses(Rect2(corner, h_size))
+	mv.call("easy", Vector2(120, 30))   # (up as the box is pressed: gone with it)
 	(tb.easy as Button).pressed.emit()
 	var easy_in: bool = au.cur == "menu" and Store.mode() == "easy" and int(Store.save.mode_t) > 0 and not C.signed_in() and au.mode_chip.text.begins_with("이지모드") and menus[0] == 1
+	var h_pressed: bool = not au.title_hint.visible and au.title_hint_key == ""
+	check("the 초기화면's mode boxes (1.69.0, the owner's): their names alone, no line under them; a mouse over 이지모드 shows '초등학생, 유아 수준입니다' just below and right of the pointer, following it, over 하드모드 '일반적인 FPS를 해봤습니다'; off the box, over 로그인 or for a finger's touch nothing; kept on the screen at its edges; gone as a box is pressed",
+		no_lines and h_easy == [true, "초등학생, 유아 수준입니다", Vector2(136, 52)] and h_follow == [true, "초등학생, 유아 수준입니다", Vector2(216, 72)] and h_off == [false, "", Vector2.ZERO]
+		and h_hard == [true, "일반적인 FPS를 해봤습니다", Vector2(396, 92)] and h_login == [false, "", Vector2.ZERO] and h_finger == [false, "", Vector2.ZERO] and h_kept and h_pressed and h_size.x > 100.0 and h_size.y >= 24.0,
+		[no_lines, h_easy, h_follow, h_off, h_hard, h_login, h_finger, edge, corner, h_size, h_pressed])
 	au.mode_chip.pressed.emit(); var chip_back: bool = au.cur == "title" and titles[0] == 2
 	(tb.hard as Button).pressed.emit(); var hard_in: bool = au.cur == "menu" and Store.mode() == "hard" and au.mode_chip.text.begins_with("하드모드")
 	au.do_title.call(); (tb.login as Button).pressed.emit(); var to_acct: bool = au.cur == "account" and au.ac_mode == "in" and au.title_login
