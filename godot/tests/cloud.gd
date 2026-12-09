@@ -65,6 +65,16 @@ func _ready() -> void:
 	check("the recovery code sets a new password: a new code, the old sign-in and the old password dead, the progress as it was",
 		not rc_bad.ok and str(rc_bad.error).contains("복구 코드") and rc.ok and code_re.search(str(rc.recovery)) != null and rc.recovery != up.recovery and int(old_tok.status) == 401 and int(old_pw.status) == 401 and C.signed_in() and C.rev == 5 and not C.asking(),
 		[rc_bad, rc.ok, old_tok.status, old_pw.status, C.rev])
+	# 이지모드·하드모드 (1.68.0, the owner's): the mode chosen goes up with the save, as the later choice and not as progress; a device
+	# signing in whose own choice is older takes the account's, and nobody is asked about it
+	Store.set_mode("easy"); var m_t := int(Store.save.mode_t)
+	var m_went: bool = await _until(func() -> bool: return not C.dirty and C.rev == 6)
+	var m_gs: Dictionary = await C._call("GET", "/save", null, C.token); var m_up = m_gs.json.get("save", {}).get("data", {}) if m_gs.json.get("save") is Dictionary else {}
+	await C.sign_out(); Store.save.mode = "hard"; Store.save.mode_t = m_t - 60; Store.persist()   # (this device's own choice, a minute older)
+	var m_in: Dictionary = await C.sign_in("e2e_kid", "brand new pass")
+	check("이지모드 (1.68.0): the mode chosen goes up with the save (rev 6), and comes down to a device whose own choice is older; nobody is asked, the progress as it was",
+		m_went and m_up is Dictionary and str(m_up.get("mode", "")) == "easy" and int(m_up.get("mode_t", 0)) == m_t and m_in.ok and Store.mode() == "easy" and int(Store.save.mode_t) == m_t and not C.asking() and C.rev == 6 and int(Store.save.money) == 950,
+		[m_went, m_up.get("mode", "") if m_up is Dictionary else null, m_in.ok, Store.save.mode, C.rev, C.asking()])
 	var del_bad: Dictionary = await C.delete_account("real pass 1"); var del: Dictionary = await C.delete_account("brand new pass")
 	var after: Dictionary = await C.sign_in("e2e_kid", "brand new pass")
 	check("deleting the account with the password: gone from the server, the device's own progress kept", not del_bad.ok and del.ok and not after.ok and not C.signed_in() and int(Store.save.money) == 950, [del_bad, del, after])

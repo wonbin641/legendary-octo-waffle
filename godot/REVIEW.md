@@ -40,7 +40,7 @@
 3. **적과 AI**: `enemies.gd`(사람·좀비와 공통 처리), `animals.gd`(동물·고릴라·탈것), `robots.gd`(우주선 로봇·보스 드론), `botlook.gd`
 4. **스테이지 5**: `toyroom.gd`(방: 부딪치는 것과 쓰임), `roomart.gd`·`roomkit.gd`·`roomtex.gd`(방의 모습, 1.67.0), `toyfoes.gd`·`toys.gd`(장난감 적과 장난감 총), `match.gd`(팀전 뼈대), `toymode.gd`(모드의 바탕),
    `mode_rush.gd`, `mode_escort.gd`, `mode_freeze.gd`
-5. **화면**: `ui.gd`(메뉴·상점·편성·도감·설정·브리핑·결과), `hud.gd`, `tacmap.gd`(작전 지도), `codex.gd`(도감 자료), `cutscene.gd`
+5. **화면**: `ui.gd`(초기화면·메인메뉴·상점·편성·도감·설정·브리핑·결과), `hud.gd`, `tacmap.gd`(작전 지도), `codex.gd`(도감 자료), `cutscene.gd`
 6. **그래픽**: `gfx.gd`(메시·재질 도우미, 톤 매핑), `grade.gd`(마무리 효과), `moonshadow.gd`(달빛 그림자), `aoview.gd`(AO),
    `fx.gd`(입자), `gunmodels.gd`
 7. **시험**: `tests/run.gd`(자동 시험), `tests/fight.gd`(스테이지마다 봇이 싸우는 자동 플레이), `tests/web_sound.js`(웹판의 소리·음악)
@@ -50,7 +50,9 @@
 
 - 자동 로드: `Phys`(충돌·길 찾기), `Snd`(효과음), `Store`(설정·저장), `Music`(스테이지 5 음악).
 - 한 프레임: `main.gd`의 `_process` → `tick` → player, guns, enemies, proj, loot, game, fx, world 순서로 `update`.
-  화면 상태는 `main.state`(menu, brief, playing, paused, cutscene, gameover)입니다.
+  화면 상태는 `main.state`(menu, brief, playing, paused, cutscene, gameover)입니다. state가 menu일 때 `ui.cur`가 "title"이면
+  초기화면(게임이 열리는 화면: 이지모드·하드모드·로그인, 1.68.0), "menu"면 메인메뉴(스테이지 판)입니다(`main.to_title`, `main.to_menu`).
+  이지모드·하드모드는 `Store.mode()`, 그 효과는 `main.apply_settings`(자동 사격, 좀비 시체 자동 사격)에 있습니다.
 - 단위는 미터와 초, y가 위입니다. 스테이지는 안쪽 번호(1, 6 = 1-1, 5 = 1-2, 2, 3, 7 = 3-1, 8 = 3-2, 4, 9 = 스테이지 5)로 다루고
   화면에는 `Store.STAGE_TAG`로 나옵니다.
 - 브라우저판과 같게 맞춘 수치와 순서가 많습니다(같은 난수를 같은 순서로 써서 맵과 적 자리를 만드는 것 등). 일부러 다르게 한

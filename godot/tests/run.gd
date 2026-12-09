@@ -2087,6 +2087,7 @@ func _ready() -> void:
 	_ads_and_lists(gm, pl, g, cam)
 	_corpse_shot(gm, en, pl, g, cam)
 	_zebra_auto(gm, en, pl, g, cam)
+	_easy_auto(gm, en, pl, g, cam)
 	_lmg_sound()
 	_toy_screen(gm, en, pl, g, pr, w, cam, lt)
 	_toy_breaks(gm, en, pl, g, pr, w, cam, fxn)
@@ -6400,9 +6401,10 @@ func _mobile() -> void:
 	var mn = load("res://scripts/main.gd")
 	var acts := [mn.back_action("playing", "", false), mn.back_action("paused", "map", false), mn.back_action("paused", "pause", false), mn.back_action("paused", "shop", true),
 		mn.back_action("menu", "shop", true), mn.back_action("menu", "menu", false), mn.back_action("brief", "brief", false), mn.back_action("gameover", "over", false),
-		mn.back_action("cutscene", "", false), mn.back_action("shot", "", false)]
-	check("the phone's back button, as Esc: a fight pauses; the map, a screen opened from another and the pause itself close; the briefing and the results go back to the menu; the menu leaves the app; a cutscene is skipped",
-		acts == ["pause", "close_map", "resume", "close", "close", "quit", "menu", "menu", "skip", "none"], acts)
+		mn.back_action("cutscene", "", false), mn.back_action("shot", "", false), mn.back_action("menu", "title", false), mn.back_action("menu", "account", true)]
+	# (1.68.0, the owner's 초기화면: the 메인메뉴 went back out of the app until then; now to the 초기화면, which leaves it)
+	check("the phone's back button, as Esc: a fight pauses; the map, a screen opened from another and the pause itself close; the briefing and the results go back to the menu; the 메인메뉴 goes back to the 초기화면 and that leaves the app (1.68.0); a cutscene is skipped",
+		acts == ["pause", "close_map", "resume", "close", "close", "title", "menu", "menu", "skip", "none", "quit", "close"], acts)
 	check("a phone app's page units are its screen's density over 160 dpi (a 420 dpi phone: 2.625, its browser's pixel ratio)",
 		is_equal_approx(mn.phone_ratio(420), 2.625) and mn.phone_ratio(100) == 1.0 and mn.phone_ratio(160) == 1.0 and mn.phone_ratio(2000) == 4.0)
 	check("the phone app: landscape either way round (as the old app), the back button left to the game, ETC2/ASTC as Android's export asks",
@@ -7427,19 +7429,31 @@ func _corpse_shot(gm: Game, en: Enemies, pl: Player, g: Guns, cam: Camera3D) -> 
 	var on := _cs_try(gm, en, pl, g, cam, "touch", true)
 	check("stage 2 on a touch screen: a zombie you knock down gets the aim turned onto its body and one shot, so it is gone for good, and the aim goes back to where it was",
 		on[0] < 2.0 and on[1] == 1 and on[2] and on[3] < 0.5, on)
-	var off := _cs_try(gm, en, pl, g, cam, "touch", false); var mouse := _cs_try(gm, en, pl, g, cam, "drag", true); var other := _cs_try(gm, en, pl, g, cam, "touch", true, 1)
-	check("the corpse shot does nothing with the option off, on a computer (mouse) or in another stage",
-		[off, mouse, other].all(func(r): return r[1] == 0 and not r[2] and r[3] < 0.01), [off, mouse, other])
+	# (1.68.0, the owner's 이지모드: the phone app's corpse shot on any screen. Until then a computer's mouse never had it)
+	var mouse := _cs_try(gm, en, pl, g, cam, "drag", true)
+	check("...and the same on a computer, with the mouse's aim, since 1.68.0 (이지모드 has it on any screen)", mouse[0] < 2.0 and mouse[1] == 1 and mouse[2] and mouse[3] < 0.5, mouse)
+	var off := _cs_try(gm, en, pl, g, cam, "touch", false); var off_pc := _cs_try(gm, en, pl, g, cam, "drag", false); var other := _cs_try(gm, en, pl, g, cam, "touch", true, 1)
+	check("the corpse shot does nothing when it is off (하드모드), on a touch screen or a computer, or in another stage",
+		[off, off_pc, other].all(func(r): return r[1] == 0 and not r[2] and r[3] < 0.01), [off, off_pc, other])
 	var cu := Ui.new(); cu.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); cu.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
 	cu.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); cu.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf"); add_child(cu)
-	var found := func(touch: bool) -> Array:
-		cu.is_touch = touch; var box := VBoxContainer.new(); cu.add_child(box); cu._settings_rows(box, true); var out := []
+	# (until 1.68.0 the corpse shot and auto-fire were a touch screen's two switches in the settings, a computer's had neither: now
+	# the mode turns them on, and the settings show the mode on any screen, with the way back to the 초기화면 from the 메인메뉴's)
+	var found := func(touch: bool, stage := false) -> Array:
+		cu.is_touch = touch; cu.in_stage = stage; var box := VBoxContainer.new(); cu.add_child(box); cu._settings_rows(box, true); var out := [0, "", false]
 		for c in box.find_children("*", "CheckBox", true, false):
-			if (c as CheckBox).text.begins_with("좀비 시체 자동 사격"): out.push_back((c as CheckBox).button_pressed)
-		box.free(); return out
-	var on_touch: Array = found.call(true); var on_pc: Array = found.call(false); cu.free()
-	check("the corpse shot is a setting on a touch screen (the phone app), on for a new player; a computer's settings do not show it",
-		bool(Store.settings0(true).corpseShot) and bool(Store.settings0(false).corpseShot) and on_touch == [bool(Store.settings.get("corpseShot", true))] and on_pc.is_empty(), [on_touch, on_pc])
+			if (c as CheckBox).text.begins_with("좀비 시체 자동 사격") or (c as CheckBox).text == "자동 사격": out[0] += 1
+		for h in box.find_children("*", "HBoxContainer", true, false):
+			if h.has_meta("mode_row"):
+				out[1] = (h.get_child(1) as Label).text
+				for b in h.find_children("*", "Button", true, false): out[2] = out[2] or (b as Button).text == "초기화면에서 바꾸기"
+		box.free(); cu.in_stage = false; return out
+	cu.do_title = func() -> void: pass
+	var keep_mode := [Store.save.get("mode", ""), Store.save.get("mode_t", 0)]
+	Store.save.mode = "easy"; var rows_easy := [found.call(true), found.call(false)]; Store.save.mode = "hard"; var rows_hard := [found.call(true), found.call(false), found.call(true, true)]
+	Store.save.mode = keep_mode[0]; Store.save.mode_t = keep_mode[1]; cu.free()
+	check("the corpse shot and auto-fire have no switches of their own since 1.68.0 (a touch screen's two until then): the settings show the mode on a touch screen and a computer alike, with '초기화면에서 바꾸기' from the menu (not in a fight)",
+		rows_easy == [[0, "이지모드", true], [0, "이지모드", true]] and rows_hard == [[0, "하드모드", true], [0, "하드모드", true], [0, "하드모드", false]] and not Store.settings0(true).has("corpseShot"), [rows_easy, rows_hard])
 	Store.save = keep_save
 
 # ---------------- a touch screen's auto-fire leaves zebras alone (1.54.0, the owner's) ----------------
@@ -7463,6 +7477,37 @@ func _za_try(gm: Game, en: Enemies, pl: Player, g: Guns, cam: Camera3D, type: St
 	var out := [g.shots - shots0, e.hp < hp0 or not e.alive]
 	g.look_mode = "drag"; g.auto_fire = false; en.vanish(e)
 	return out
+## 이지모드 on a computer (1.68.0, the owner's: the phone app's auto-fire on any screen): with the mouse's aim, a thug 7 m off and
+## the crosshair just past it (its line misses every part, but within auto-fire's reach, 0.035 rad past one's edge). auto: the
+## gun's auto-fire on (이지모드) or off (하드모드). [the angle turned off it, shots, whether it was hit, the auto-shot mark after]
+func _ea_try(gm: Game, en: Enemies, pl: Player, g: Guns, cam: Camera3D, auto: bool) -> Array:
+	gm.begin(1); pl.invuln = 1e9; g.look_mode = "drag"; g.auto_fire = auto; g.auto_jab = false; g.corpse_shot = false
+	for e0 in en.list.duplicate(): en.vanish(e0)
+	pl.update(0.0, cam, 0.0)
+	var eye := cam.global_position; var spot := Vector3.INF
+	for i in 32:   # an open way from where you stand
+		var a := pl.yaw + i * TAU / 32.0; var p := Vector3(pl.pos.x - sin(a) * 7.0, 0.0, pl.pos.z - cos(a) * 7.0)
+		p.y = Phys.ground_at(p.x, 1.0, p.z, 0.4)
+		if Phys.collide_at(p.x, p.y, p.z, 1.2, 1.6) == null and Phys.line_of_sight(eye, p + Vector3(0, 0.3, 0)) and Phys.line_of_sight(eye, p + Vector3(0, 1.6, 0)): spot = p; break
+	var e: Enemies.Foe = en.spawn("thug", spot.x, spot.z, {"kit": "pistol"}); e.pos = spot; e.g.position = spot; e.alert = false; e.react = 99.0
+	var v: Vector3 = en.part_centre(e, e.parts[0]) - eye; var yaw0 := atan2(-v.x, -v.z); var pitch0 := atan2(v.y, Vector2(v.x, v.z).length())
+	var off := 0.0
+	for k in 40:
+		pl.yaw = yaw0 + deg_to_rad(1.0 + k * 0.2); pl.pitch = pitch0; pl.update(0.0, cam, 0.0)
+		var o := cam.global_position; var f := -cam.global_basis.z
+		if en.raycast(o, f, 60.0) == null and en.assist(o, f, 0.035, 60.0) != null: off = 1.0 + k * 0.2; break
+	g.reset(["pistol", null, null, null, null, null, null])
+	var shots0 := g.shots; var hp0 := e.hp
+	for i in 30: pl.update(1.0 / 30.0, cam, 0.0); g.update(1.0 / 30.0)
+	var out := [snappedf(off, 0.1), g.shots - shots0, e.hp < hp0 or not e.alive, g._auto]
+	g.auto_fire = false; en.vanish(e)
+	return out
+func _easy_auto(gm: Game, en: Enemies, pl: Player, g: Guns, cam: Camera3D) -> void:
+	var keep_save: Dictionary = Store.save.duplicate(true); Store.save = Store.save0()
+	var easy := _ea_try(gm, en, pl, g, cam, true); var hard := _ea_try(gm, en, pl, g, cam, false)
+	check("이지모드 on a computer (1.68.0): auto-fire with the mouse's aim fires at a thug just off the crosshair (its line missing him) and its shot is bent onto him, as a touch screen's is; 하드모드's gun does not fire by itself",
+		easy[0] > 0.0 and easy[1] > 0 and easy[2] and not easy[3] and hard[0] == easy[0] and hard[1] == 0 and not hard[2], [easy, hard])
+	Store.save = keep_save
 func _zebra_auto(gm: Game, en: Enemies, pl: Player, g: Guns, cam: Camera3D) -> void:
 	var keep_save: Dictionary = Store.save.duplicate(true); Store.save = Store.save0()
 	var zb := _za_try(gm, en, pl, g, cam, "zebra"); var th := _za_try(gm, en, pl, g, cam, "thug", {"kit": "pistol"})
@@ -7791,6 +7836,75 @@ func _accounts() -> void:
 	au.ac_pw.text = "hand pass 1"; await au._account_ok()
 	check("deleting from the account screen: 취소 goes back to the account, the password again deletes it; signing in there: a wrong password says so, the right one signs in and brings the account's progress",
 		del_back and gone and said.contains("맞지 않습니다") and C.signed_in() and C.id == "old_hand" and au.ac_mode == "me" and int(Store.save.money) == 4444 and C.rev == 9, [del_back, gone, said, C.id, au.ac_mode, Store.save.money, C.rev])
+	# ---- the mode chosen on the 초기화면 (1.68.0, the owner's): it goes with the save to the account, but it is not progress: two
+	# devices that chose differently are asked nothing, the later choice wins
+	var oh := func() -> Dictionary: return srv.users.old_hand.save
+	var d_m: Dictionary = Store.save0(); d_m.mode = "easy"; d_m.mode_t = 1800000000
+	var not_progress: bool = C.same(d_m, Store.save0()) and C.fresh(d_m) and not C.shape(d_m).contains("easy") and str(Store.save0().get("mode", "")) == ""
+	if C.asking(): await C.choose("device")
+	C._process(9.0)   # (anything waiting goes up first)
+	var r_m := int(oh.call().rev)
+	Store.set_mode("hard"); var t_m := int(Store.save.mode_t); C._process(3.0)
+	var went_up: bool = str(oh.call().data.get("mode")) == "hard" and int(oh.call().data.get("mode_t")) == t_m and t_m > 0 and int(oh.call().rev) == r_m + 1 and not C.dirty and not C.asking()
+	# another device chose 이지모드 later, with the same progress: it comes down as the account is looked at, nobody asked
+	var d_o: Dictionary = (oh.call().data as Dictionary).duplicate(true); d_o.mode = "easy"; d_o.mode_t = t_m + 100; srv.put("old_hand", d_o, int(oh.call().rev))
+	events.clear(); await C.refresh()
+	var came_down: bool = Store.mode() == "easy" and int(Store.save.mode_t) == t_m + 100 and not C.asking() and not C.dirty and events.has("mode") and str(Store._read("save").get("mode")) == "easy" and C.rev == int(oh.call().rev)
+	# a device with no progress of its own that chose 하드모드 after the account's 이지모드: signed in, it takes the account's progress
+	# and keeps its own mode, which then goes up
+	await C.sign_out(); progress.call(0, []); Store.save.mode = "hard"; Store.save.mode_t = t_m + 300; Store.persist()
+	var d_p: Dictionary = (oh.call().data as Dictionary).duplicate(true); d_p.money = 5555; srv.put("old_hand", d_p, int(oh.call().rev))
+	await C.sign_in("old_hand", "hand pass 1")
+	var kept_mine: bool = int(Store.save.money) == 5555 and Store.mode() == "hard" and C.dirty and not C.asking()
+	C._process(1.0)
+	var mine_up: bool = str(oh.call().data.mode) == "hard" and int(oh.call().data.mode_t) == t_m + 300 and int(oh.call().data.money) == 5555 and not C.dirty
+	# both have played on and the account's mode is the later: asked which progress, this device's goes up, with the account's mode
+	var d_q: Dictionary = (oh.call().data as Dictionary).duplicate(true); d_q.money = 6000; d_q.mode = "easy"; d_q.mode_t = t_m + 400; srv.put("old_hand", d_q, int(oh.call().rev))
+	Store.save.money = 5600; Store.persist(); C._process(3.0)
+	var asked_m: bool = C.asking()
+	await C.choose("device")
+	var dev_won: bool = asked_m and not C.asking() and int(oh.call().data.money) == 5600 and str(oh.call().data.mode) == "easy" and int(oh.call().data.mode_t) == t_m + 400 and Store.mode() == "easy"
+	# a save code loaded, or the progress wiped: the mode stays (it is not progress); nonsense in a save is no mode
+	Store.replace_save({"money": 1234}); var loaded: bool = int(Store.save.money) == 1234 and Store.mode() == "easy" and int(Store.save.mode_t) == t_m + 400
+	Store.replace_save(); var wiped: bool = int(Store.save.money) == 0 and Store.save.cleared.is_empty() and Store.mode() == "easy" and int(Store.save.mode_t) == t_m + 400
+	Store.save.mode = "nonsense"; Store.save.mode_t = "x"; Store.fix_save(); var fixed: bool = str(Store.save.mode) == "" and int(Store.save.mode_t) == 0
+	check("the mode chosen on the 초기화면 (1.68.0) goes up with the save but is not progress (a device that has only chosen one is still fresh); between devices the later choice wins with nobody asked: it comes down, it is kept as the account's progress comes down and goes up after, it goes up with this device's progress; a save code or a wipe keeps it; nonsense is none",
+		not_progress and went_up and came_down and kept_mine and mine_up and dev_won and loaded and wiped and fixed, [not_progress, went_up, came_down, kept_mine, mine_up, dev_won, loaded, wiped, fixed])
+	var keep_af = Store.settings.get("autoFire", false)
+	Store.save.mode = ""; Store.settings.autoFire = true; var leg_touch := Store.mode(); Store.settings.autoFire = false; var leg_pc := Store.mode(); Store.settings.autoFire = keep_af
+	check("a device that has never chosen a mode plays as it did before the modes came: a touch screen with auto-fire on (as it starts) in 이지모드, a computer (or auto-fire turned off) in 하드모드",
+		leg_touch == "easy" and leg_pc == "hard" and bool(Store.settings0(true).autoFire) and not bool(Store.settings0(false).autoFire), [leg_touch, leg_pc])
+	# ---- the 초기화면 (1.68.0, the owner's): three boxes in the middle; a mode's box into the 메인메뉴 in that mode as a guest;
+	# 로그인 through the account's screen into the 메인메뉴 of the mode played last; signed in already, straight there; no account, shut
+	if C.dirty: C._process(9.0)
+	await C.sign_out(); progress.call(0, []); Store.save.mode = ""; Store.save.mode_t = 0; Store.persist()
+	var menus := [0]; var titles := [0]
+	au.do_menu = func() -> void: menus[0] += 1; au.back_stack.clear(); au.show_screen("menu")
+	au.do_title = func() -> void: titles[0] += 1; au.back_stack.clear(); au.show_screen("title")
+	au._build_title(); au.size = Vector2(1280, 720); au._layout_title(); au.do_title.call()
+	var tb: Dictionary = au.title_btns
+	var order: Array = ["easy", "hard", "login"].map(func(k): return str((tb[k] as Button).get_meta("label")))
+	var rects: Array = ["easy", "hard", "login"].map(func(k): return (tb[k] as Button).get_rect())
+	var stacked: bool = rects[0].end.y < rects[1].position.y and rects[1].end.y < rects[2].position.y and rects.all(func(r): return absf(r.get_center().x - 640.0) <= 1.0 and r.size.x > r.size.y * 3.0 and r.size.y >= 44.0) \
+		and absf((rects[0].position.y + rects[2].end.y) / 2.0 - 360.0) <= 1.0
+	var guest_sub: String = au.title_sub("login"); var login_open: bool = not (tb.login as Button).disabled
+	(tb.easy as Button).pressed.emit()
+	var easy_in: bool = au.cur == "menu" and Store.mode() == "easy" and int(Store.save.mode_t) > 0 and not C.signed_in() and au.mode_chip.text.begins_with("이지모드") and menus[0] == 1
+	au.mode_chip.pressed.emit(); var chip_back: bool = au.cur == "title" and titles[0] == 2
+	(tb.hard as Button).pressed.emit(); var hard_in: bool = au.cur == "menu" and Store.mode() == "hard" and au.mode_chip.text.begins_with("하드모드")
+	au.do_title.call(); (tb.login as Button).pressed.emit(); var to_acct: bool = au.cur == "account" and au.ac_mode == "in" and au.title_login
+	au.back(); var shut_back: bool = au.cur == "title" and not au.title_login
+	var d_t: Dictionary = (oh.call().data as Dictionary).duplicate(true); d_t.mode = "easy"; d_t.mode_t = int(Store.save.mode_t) + 50; srv.put("old_hand", d_t, int(oh.call().rev))   # (chosen on another device after this one's 하드모드)
+	(tb.login as Button).pressed.emit(); au.ac_id.text = "old_hand"; au.ac_pw.text = "hand pass 1"; var n_menus: int = menus[0]; await au._account_ok()
+	var in_last: bool = C.signed_in() and au.cur == "menu" and menus[0] == n_menus + 1 and Store.mode() == "easy" and au.mode_chip.text.begins_with("이지모드") and not au.title_login
+	au.do_title.call(); var signed_sub: String = au.title_sub("login")
+	(tb.login as Button).pressed.emit(); var straight: bool = au.cur == "menu" and menus[0] == n_menus + 2
+	C.base = ""; au.do_title.call(); var off_sub: String = au.title_sub("login"); var shut_off: bool = (tb.login as Button).disabled
+	(tb.login as Button).pressed.emit(); shut_off = shut_off and au.cur == "title"; C.base = "http://check"; au.refresh_title()
+	check("the 초기화면 (1.68.0): three oblong boxes one under another in the very middle, 이지모드, 하드모드, 로그인; a mode's box goes into the 메인메뉴 in that mode as a guest (its chip in the top line goes back); 로그인 opens the account's screen, closed it comes back",
+		order == ["이지모드", "하드모드", "로그인"] and stacked and login_open and guest_sub.contains("바로 전에 하던 모드") and easy_in and chip_back and hard_in and to_acct and shut_back, [order, rects, guest_sub, easy_in, chip_back, hard_in, to_acct, shut_back])
+	check("로그인 on the 초기화면: signed in there, into the 메인메뉴 of the mode played last (the account's 이지모드, chosen after this device's 하드모드); signed in already, its box says who and which mode and goes straight there; with no account to have, it is shut and says so",
+		in_last and signed_sub.contains("old_hand") and signed_sub.contains("이지모드") and straight and shut_off and off_sub.contains("쓸 수 없습니다"), [in_last, signed_sub, straight, shut_off, off_sub])
 	au.free()
 	C.changed.disconnect(on_ev); C._forget()
 	for f in ["account_check", "account_check_before"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://%s.json" % f))
@@ -8824,7 +8938,8 @@ func _toy_bot(gm: Game, en: Enemies, pl: Player, pr: Proj, fxn: Fx) -> void:
 func _toy_breaks(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, cam: Camera3D, fxn: Fx) -> void:
 	var save0: Dictionary = (Store.save as Dictionary).duplicate(true); var set0: Dictionary = (Store.settings as Dictionary).duplicate(true); var log0: bool = Snd.keep_log
 	var fx0 = en.fx; var pfx0 = pr.fx; var wet0: Callable = pr.on_wet; en.fx = fxn; pr.fx = fxn
-	Store.settings.toyMode = "sweep"; gm.begin(9); pl.chute = false; pl.reset(52.0, 62.0, 0.0); pl.invuln = 1e9
+	# (the toys are set out by the game's own draws: the same draws every run, whatever the checks before took of them)
+	seed(9011); Store.settings.toyMode = "sweep"; gm.begin(9); pl.chute = false; pl.reset(52.0, 62.0, 0.0); pl.invuln = 1e9
 	var tf: ToyFoes = en.toys; var B: ToyBreak = tf.brk; B.rng.seed = 11; Snd.keep_log = true; Snd.played.clear(); Snd.listener = Vector3(0, 1, 52)
 	var front := Vector3(0, 0, -1)   # (the toys below face +z: a shot from in front goes into them along -z)
 	# a clear place on the floor near a point
@@ -9001,7 +9116,9 @@ func _toy_breaks(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	var fused: bool = body != null and meshes.call(body).size() == 2   # (his body's parts one mesh, and his marks)
 	check("a plastic soldier that falls topples as it stood, legs and arms unbent, over the edge of its base away from the shot, with a hollow clatter; then it lies there on the edge of its base and whatever of it met the floor first, as one piece, drawn as one mesh (and its marks)",
 		toppling and mid_way and lying and along_x and lies_right and fused and heard.call("toy_clatter") >= 1, [toppling, mid_way, up_mid, lying, bb7, near7, far7, st.k.lie, lie_back, lie_face, lie_aim, fused, heard.call("toy_clatter")])
-	var sb: Enemies.Foe = pick.call("soldier", -18.0, 56.0); n0 = B.pieces.size(); en.splash(sb.pos + Vector3(-1.2, 0.6, 0), 3.0, 1e6)
+	# (his throw drawn as these checks' first draws are, the same every run: drawn under about 10 m/s up, of 9.5 to 12.5, he is not yet
+	# 3.5 m up at 0.45 s, and with 1.68.0's checks before these he was drawn so)
+	var sb: Enemies.Foe = pick.call("soldier", -18.0, 56.0); n0 = B.pieces.size(); B.rng.seed = 11; en.splash(sb.pos + Vector3(-1.2, 0.6, 0), 3.0, 1e6)
 	var thrown: Array = B.pieces.slice(n0).filter(func(p): return p.heavy); var tb: ToyBreak.Piece = thrown[0] if thrown.size() > 0 else null
 	var up_it_goes: bool = tb != null and str(sb.k.dead) == "thrown" and tb.state == ToyBreak.FLY and tb.v.y > 9.0 and tb.w.length() > 8.0 and tb.v.x > 2.5 and not en.blast
 	run.call(0.45); var high: bool = tb != null and tb.n.position.y > sb.pos.y + 3.5

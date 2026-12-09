@@ -232,7 +232,7 @@ func shape(d: Dictionary) -> String:
 	Store.save = Store.save0()
 	var j = JSON.parse_string(JSON.stringify(d))
 	if j is Dictionary: Store.save.merge(j, true)
-	Store.fix_save()
+	Store.fix_save(); Store.save.erase("mode"); Store.save.erase("mode_t")   # (the mode chosen is not progress: _mode_merge)
 	var out := JSON.stringify(Store.save); Store.save = keep
 	return out
 func same(a: Dictionary, b: Dictionary) -> bool: return shape(a) == shape(b)
@@ -252,20 +252,43 @@ static func when(unix: int) -> String:
 ## just signed in: the account's progress against this device's
 func _settle(remote) -> void:
 	if not (remote is Dictionary) or not (remote.get("data") is Dictionary): dirty = true; await _push(); return   # nothing kept there yet: this device's goes up
+	_mode_merge(remote.data)
 	if same(remote.data, Store.stored()): _in_step(remote); return
 	if fresh(Store.stored()): _apply(remote); return   # a device with no progress of its own takes the account's
 	ask = remote; changed.emit("ask")
 
 func _in_step(remote: Dictionary) -> void:
-	rev = int(remote.get("rev", 0)); at = int(remote.get("updated", 0)); dirty = false; offline = false; _fails = 0; _keep(); changed.emit("sync")
+	rev = int(remote.get("rev", 0)); at = int(remote.get("updated", 0)); offline = false; _fails = 0
+	dirty = _mode_merge(remote.get("data", {}))   # (the same progress: only this device's mode, chosen later, has to go up)
+	if dirty: _wait = 0.0
+	_keep(); changed.emit("sync")
+
+## the mode chosen on the 초기화면 (Store.mode) is not progress: between this device and the account the one chosen later wins,
+## and nobody is asked. The account's, if later, comes down here; true when this device's is the later (it has to go up)
+static func mode_of(d: Dictionary) -> Array:
+	var t = d.get("mode_t", 0)
+	return [str(d.get("mode", "")), int(t) if (t is float or t is int) else 0]
+func _mode_merge(remote_data) -> bool:
+	if not (remote_data is Dictionary): return false
+	var mine := mode_of(Store.save); var theirs := mode_of(remote_data)
+	if int(theirs[1]) > int(mine[1]) and Store.MODES.has(theirs[0]):
+		_applying = true; Store.save.mode = theirs[0]; Store.save.mode_t = theirs[1]; Store.persist(); _applying = false
+		changed.emit("mode"); return false
+	return int(mine[1]) > int(theirs[1])
 
 ## the account's progress in place of this device's (which is kept aside, as account_before in the game's storage)
 func _apply(remote: Dictionary) -> void:
+	var mine := mode_of(Store.save)
 	_applying = true
 	Store._write(store_key + "_before", Store.stored())
-	Store.save = Store.save0(); Store.save.merge((remote.data as Dictionary).duplicate(true), true); Store.fix_save(); Store.persist()
+	Store.save = Store.save0(); Store.save.merge((remote.data as Dictionary).duplicate(true), true); Store.fix_save()
+	var keep: bool = int(mine[1]) > int(Store.save.mode_t)   # (this device's mode was chosen later than the account's: it stays, and goes up)
+	if keep: Store.save.mode = mine[0]; Store.save.mode_t = mine[1]
+	Store.persist()
 	_applying = false
-	rev = int(remote.get("rev", 0)); at = int(remote.get("updated", 0)); dirty = false; incoming = {}; ask = {}; offline = false; _fails = 0; _keep(); changed.emit("applied")
+	rev = int(remote.get("rev", 0)); at = int(remote.get("updated", 0)); dirty = keep; incoming = {}; ask = {}; offline = false; _fails = 0
+	if keep: _wait = 0.0
+	_keep(); changed.emit("applied")
 
 func _lose() -> void:
 	_forget(true)
@@ -284,12 +307,13 @@ func _push(force := false) -> void:
 	match int(r.status):
 		200:
 			rev = int(r.json.get("rev", rev)); at = int(r.json.get("updated", at)); offline = false; _fails = 0
-			dirty = not same(data, Store.stored())   # (the game may have saved again meanwhile: that goes up next)
+			dirty = not same(data, Store.stored()) or mode_of(data) != mode_of(Store.save)   # (the game may have saved again meanwhile, or a mode been chosen: that goes up next)
 			if force: ask = {}
 			_keep(); changed.emit("sync")
 		409:
 			var remote = r.json.get("save")
 			if remote is Dictionary and remote.get("data") is Dictionary:
+				_mode_merge(remote.data)
 				if same(remote.data, data): _in_step(remote)
 				else: offline = false; ask = remote; changed.emit("ask")
 			else: _missed()
@@ -309,6 +333,7 @@ func refresh() -> void:
 	var remote = r.json.get("save")
 	if not (remote is Dictionary) or not (remote.get("data") is Dictionary): dirty = true; _wait = 0.0; _keep(); return   # nothing there: this device's goes up
 	if int(remote.get("rev", 0)) == rev: changed.emit("sync"); return   # nobody else has written (what this device still has to send goes up by itself)
+	_mode_merge(remote.data)
 	if same(remote.data, Store.stored()): _in_step(remote); return
 	if dirty: ask = remote; changed.emit("ask")
 	else: incoming = remote; _take()
@@ -323,6 +348,7 @@ func _take() -> void:
 func choose(which: String) -> void:
 	if ask.is_empty() or busy: return
 	if which == "account": _apply(ask); return
+	_mode_merge(ask.get("data"))   # (this device's progress goes up, with the mode chosen later)
 	_busy(true); dirty = true; await _push(true); _busy(false)
 
 ## send now what is waiting, and see what the account has (the account screen's button)

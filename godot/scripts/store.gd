@@ -55,11 +55,11 @@ func _ready() -> void:
 	if d is Dictionary: save.merge(d, true)
 	fix_save()
 
-## the settings a new player starts with (touch: a phone or a touch screen). corpseShot: stage 2's zombie corpse shot (Guns,
-## touch only), on until you turn it off. hpNum: the number of health left over whoever you hit (HpBar.shows_number, 상세 옵션):
+## the settings a new player starts with (touch: a phone or a touch screen). autoFire: the touch screen's auto-fire switch
+## until the modes came (1.68.0); now only what decides the mode of one who has never chosen one (mode()). hpNum: the number of health left over whoever you hit (HpBar.shows_number, 상세 옵션):
 ## "all" over everyone's bar as it always was, "boss" over the boss-class' only, "off" over nobody's
 static func settings0(touch: bool) -> Dictionary:
-	return {"sens": 1.0, "vol": 0.7, "music": 0.7, "autoFire": touch, "corpseShot": true, "gfx": "auto", "fps": false, "dev": false, "god": false, "cross": "cross", "crossColor": "ece6d8", "adsColor": "ff4b3a", "mailTo": "", "hpNum": "all"}
+	return {"sens": 1.0, "vol": 0.7, "music": 0.7, "autoFire": touch, "gfx": "auto", "fps": false, "dev": false, "god": false, "cross": "cross", "crossColor": "ece6d8", "adsColor": "ff4b3a", "mailTo": "", "hpNum": "all"}
 
 ## where the computer's quality ladder last settled (the browser game keeps it as yard07.gfxlvl); -1 when never
 func level_saved() -> int:
@@ -114,7 +114,30 @@ func fix_save() -> void:
 	var to: Array = save.toy_order if save.get("toy_order") is Array else []
 	save.toy_order = to.duplicate() if (to.size() == Toys.ORDER.size() and Toys.ORDER.all(func(id): return to.has(id))) else Toys.ORDER.duplicate()
 	save.raid = RaidLoot.fix(save.get("raid"))   # 6-A's spoils: known things only, nothing below nothing
+	var md = save.get("mode", ""); var mt = save.get("mode_t", 0)   # the mode chosen on the 초기화면 and when (mode())
+	save.mode = md if (md is String and MODES.has(md)) else ""; save.mode_t = maxi(0, int(mt)) if (mt is float or mt is int) and save.mode != "" else 0
 	save.v = 4
+
+# ---------------- 이지모드 and 하드모드 (1.68.0, the owner's) ----------------
+## The game opens on the 초기화면 (Ui._build_title): 이지모드, 하드모드, 로그인. 이지모드 is the phone app's auto-fire and stage
+## 2's zombie corpse shot, on any screen; 하드모드 is neither (main.apply_settings). The mode chosen goes with the save, so the
+## account carries it to every device (로그인 there goes back to it), with when it was chosen: it is not progress, two devices
+## that chose differently are not asked which progress to keep (Cloud.shape leaves it out), the later choice wins (Cloud._mode_merge)
+const MODES := ["easy", "hard"]
+const MODE_NAME := {"easy": "이지모드", "hard": "하드모드"}
+## the mode to play: the one chosen last; never chosen yet, what the game did before the modes came (a touch screen with
+## auto-fire on: easy; a computer, or auto-fire turned off: hard)
+func mode() -> String:
+	var m := str(save.get("mode", ""))
+	return m if MODES.has(m) else ("easy" if bool(settings.get("autoFire", false)) else "hard")
+## a mode chosen on the 초기화면 (the account takes it with the save)
+func set_mode(m: String) -> void:
+	if not MODES.has(m): return
+	save.mode = m; save.mode_t = int(Time.get_unix_time_from_system()); persist()
+## a save in place of this one (a save code loaded, the progress wiped): the mode chosen stays, it is not progress
+func replace_save(d := {}) -> void:
+	var m := [save.get("mode", ""), save.get("mode_t", 0)]
+	save = save0(); save.merge(d, true); save.mode = m[0]; save.mode_t = m[1]; fix_save(); persist()
 
 ## the save as it is kept (inside a stage: with what you came in with, not what you have picked up there)
 func stored() -> Dictionary:

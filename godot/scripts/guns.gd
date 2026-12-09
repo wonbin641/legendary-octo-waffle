@@ -10,9 +10,10 @@ var enemies: Enemies
 var fx: Fx
 var proj: Proj
 var look_mode := "lock"
-var auto_fire := false       # touch: the gun fires by itself when the crosshair is on an enemy or a crate within 12 m
+var auto_fire := false       # 이지모드 (on a touch screen until 1.68.0): the gun fires by itself when the crosshair is on an enemy or a crate within 12 m
 var auto_jab := false        # touch: a crate that comes within the jab's reach is jabbed by itself
-var corpse_shot := false     # touch, stage 2 (an option, on at first): a zombie you knock down gets the aim turned on it and one shot
+var corpse_shot := false     # 이지모드 (on a touch screen until 1.68.0), stage 2: a zombie you knock down gets the aim turned on it and one shot
+var _auto := false           # the shot being fired is auto-fire's: the touch screen's aim help bends it on any screen (fire)
 var stage := 1
 var base_fov := 74.0
 var time := 0.0
@@ -141,7 +142,7 @@ func throw_start(k: String) -> bool:
 var _cs = null; var _cs_phase := ""; var _cs_t := 0.0; var _cs_from := Vector2.ZERO; var _cs_home := Vector2.ZERO   # (yaw, pitch)
 const CS_TURN := 0.16; const CS_BACK := 0.18
 func _corpse_shot(dt: float) -> void:
-	if not corpse_shot or look_mode != "touch" or stage != 2: enemies.downs.clear(); _cs_phase = ""; _cs = null; return
+	if not corpse_shot or stage != 2: enemies.downs.clear(); _cs_phase = ""; _cs = null; return
 	match _cs_phase:
 		"":
 			enemies.downs = enemies.downs.filter(func(e): return _cs_lying(e))
@@ -296,7 +297,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 		return
 	var spr := current_spread() if exact == null else 0.0; var muz := muzzle()
 	var b := cam.global_basis; var f: Vector3 = -b.z if exact == null else exact; var right := b.x; var up := b.y; var o := cam.global_position
-	if exact == null and look_mode == "touch" and not W.get("grenade", false) and not W.get("rocket", false):
+	if exact == null and (look_mode == "touch" or _auto) and not W.get("grenade", false) and not W.get("rocket", false):   # (a finger's shot, or auto-fire's, which fires at what is near the crosshair, not only on it)
 		enemies.skip_calm = true   # (the aim help does not pull your shot onto a zebra, or an animal you have tamed: Enemies.calm)
 		var ad = enemies.assist(o, f, 0.03 if ads > 0.5 else 0.045, W.range)
 		enemies.skip_calm = false
@@ -564,7 +565,7 @@ func update(dt: float) -> void:
 	if _auto_reload_t > 0.0:
 		_auto_reload_t -= dt
 		if _auto_reload_t <= 0.0 and _auto_reload_for == cur and st().mag == 0: start_reload()
-	if look_mode == "touch" and auto_fire and not W.get("grenade", false) and not W.get("rocket", false) and not trigger and cooldown <= 0.0 and reload_t <= 0.0 and switch_t <= 0.0 and st().mag > 0 and not player.sprinting \
+	if auto_fire and not W.get("grenade", false) and not W.get("rocket", false) and not trigger and cooldown <= 0.0 and reload_t <= 0.0 and switch_t <= 0.0 and st().mag > 0 and not player.sprinting \
 			and busy <= 0.0 and not melee_on and not player.out:   # (no looking along the sights while the gun cannot fire anyway)
 		var f := -cam.global_basis.z; var o := cam.global_position
 		var reach: float = W.falloff[1] if W.has("falloff") else minf(W.range, 70.0)
@@ -580,7 +581,7 @@ func update(dt: float) -> void:
 		var sees: bool = not held and (first != null or bent != null \
 			or (enemies.robots.mite != null and not enemies.robots.mite.spikes.is_empty() and enemies.robots.mite.shoot_spike(o, f, wall_t, false) != null))   # (a spike missile under the crosshair too)
 		enemies.skip_calm = false
-		if sees or (crate and not held): fire()
+		if sees or (crate and not held): _auto = true; fire(); _auto = false
 	if trigger and (W.auto or trigger_edge): fire(); trigger_edge = false
 	if reload_t > 0.0:
 		reload_t -= dt

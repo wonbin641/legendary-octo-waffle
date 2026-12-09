@@ -75,6 +75,20 @@ func _ready() -> void:
 	var keep_save: Dictionary = Store.save.duplicate(true); var keep_settings: Dictionary = Store.settings.duplicate(true)   # (put back at the end)
 	Store.save = Store.save0(); Store.settings.dev = false; Store.settings.god = false; Store.save.money = 100000
 	var ui = main.ui; ui.is_touch = true
+	# the 초기화면 (1.68.0, the owner's): the game opens on it; its three boxes on the phone, a tap on 이지모드 into the 메인메뉴 in that
+	# mode, its chip back; the phone's back button from the 메인메뉴 back to it as well
+	var t_open: bool = main.state == "menu" and ui.cur == "title"
+	await _frames(); var t_issues: Array = ui.audit()
+	var tbs: Array = ["easy", "hard", "login"].map(func(k): return (ui.title_btns[k] as Button).get_global_rect())
+	await _tap((tbs[0] as Rect2).get_center()); await _frames(3)
+	var t_easy: bool = ui.cur == "menu" and Store.mode() == "easy" and main.guns.auto_fire and main.guns.corpse_shot
+	await _tap(ui.mode_chip.get_global_rect().get_center()); await _frames(3); var t_chip: bool = ui.cur == "title"
+	await _tap((tbs[1] as Rect2).get_center()); await _frames(3)
+	var t_hard: bool = ui.cur == "menu" and Store.mode() == "hard" and not main.guns.auto_fire and not main.guns.corpse_shot
+	main._back(); await _frames(); var t_back: bool = ui.cur == "title" and main.state == "menu"
+	check("the 초기화면 on the phone (1.68.0): the game opens on it, its three boxes on the screen, apart and big enough for a finger; a tap on 이지모드 goes into the 메인메뉴 with auto-fire and the corpse shot on, on 하드모드 with both off; the top line's chip and the back button go back to it",
+		t_open and t_issues.is_empty() and tbs.all(func(r): return (r as Rect2).size.x >= 300.0 and (r as Rect2).size.y >= 60.0) and t_easy and t_chip and t_hard and t_back, [t_open, t_issues, tbs, t_easy, t_chip, t_hard, t_back])
+	await _tap((tbs[0] as Rect2).get_center()); await _frames(3)   # (on in 이지모드, as the phone app has always played)
 	# the weapon layout from the menu
 	ui.open_sub("loadout"); await _frames(); await _layout_checks("the menu"); ui.close_sub(); await _frames()
 	# the shop: a drag scrolls from a row's words or from a rent button, and buys nothing; a tap buys once
@@ -158,11 +172,17 @@ func _ready() -> void:
 	var rl: Vector2 = main._touch_buttons().reload[0]; await _press(rl); var rl_lit: bool = main.btn_down.has("reload"); await _lift(rl)
 	check("every round button is drawn pressed while a finger is on it (before 1.65.0 the fire and aim buttons only), and let go as the finger lifts",
 		lit and not main.btn_down.has("fire") and rl_lit and not main.btn_down.has("reload"), [lit, rl_lit, main.btn_down])
-	# the phone's own option: stage 2's zombie corpse shot, on at first, off when the setting is turned off (Guns._corpse_shot)
-	Store.settings.corpseShot = Store.settings0(true).corpseShot; main.apply_settings()   # (as a new player has it)
-	var cs_on: bool = main.guns.corpse_shot; Store.settings.corpseShot = false; main.apply_settings(); var cs_off: bool = main.guns.corpse_shot
-	Store.settings.corpseShot = true; main.apply_settings()
-	check("on the phone the zombie corpse shot is on at first in a fight, and off once its setting is turned off", cs_on and not cs_off and main.guns.corpse_shot, [cs_on, cs_off])
+	# stage 2's zombie corpse shot (Guns._corpse_shot): until 1.68.0 the phone's own setting, on at first; since then 이지모드's,
+	# with auto-fire (the owner's): on in 이지모드, off in 하드모드, and a player who never chose plays as before (on)
+	# (the jab at a crate in reach stays the touch screen's in both modes)
+	var keep_m := [Store.save.get("mode", ""), Store.save.get("mode_t", 0)]; var keep_af = Store.settings.get("autoFire", false)
+	Store.save.mode = ""; Store.settings.autoFire = Store.settings0(true).autoFire; main.apply_settings()   # (as a new player on the phone has it)
+	var cs_new: bool = main.guns.corpse_shot and main.guns.auto_fire and main.guns.auto_jab; Store.settings.autoFire = keep_af
+	Store.save.mode = "hard"; main.apply_settings(); var cs_off: bool = not main.guns.corpse_shot and not main.guns.auto_fire and main.guns.auto_jab
+	Store.save.mode = "easy"; main.apply_settings(); var cs_on: bool = main.guns.corpse_shot and main.guns.auto_fire and main.guns.auto_jab
+	Store.save.mode = keep_m[0]; Store.save.mode_t = keep_m[1]; main.apply_settings()
+	check("on the phone the zombie corpse shot comes with 이지모드 (with auto-fire), and is off in 하드모드; one who never chose plays on with it, as the phone app did; the jab at a crate stays on in both",
+		cs_new and cs_off and cs_on, [main.look_mode, cs_new, cs_off, cs_on])
 	# a finger on the jump or the down button (flying) as the pause comes, lifted only in the pause: let go with the pause, so
 	# neither stays held when the fight goes on (bug-note 14: it once flew on up, or down, by itself)
 	main.player.jet_on = true; main.player.jet_t = 10.0; await _frames(); var tb: Dictionary = main._touch_buttons(); var still := []   # (flying, with fuel: the down button shows)

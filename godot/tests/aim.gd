@@ -36,6 +36,7 @@ func _ready() -> void:
 	var keep_save: Dictionary = Store.save.duplicate(true); var keep_settings: Dictionary = Store.settings.duplicate(true)   # (put back at the end)
 	Store.save = Store.save0(); Store.settings.dev = true; Store.settings.god = true   # (every gun to hand; nothing hurts you while you look)
 	var ids := ["pistol", "shotgun", "rifle", "smg", "gl", "lmg", "rocket"]; Store.save.loadout = ids.duplicate()
+	await _title_check()
 	main.command("start 1"); await _wait(1.0); main.player.invuln = 1e9
 	var covered := {}
 	for id in ids:
@@ -65,6 +66,39 @@ func _ready() -> void:
 ## the health bars, as drawn: an enemy at 60 % seven metres ahead, looked at from the north, east, south and west: along its
 ## bar, the colour runs unbroken from its left end to 60 % of it (no marks at the quarters: 1.26.5) and the rest is dark (the
 ## old bars' colour ran from the right seen from the south, and hid behind the bar's own dark from the east and the west)
+## a left click on a control, as the mouse sends it (in the viewport's own coordinates, whatever the window's scale)
+func _click(c: Control) -> void:
+	var at: Vector2 = c.get_global_transform_with_canvas() * (c.size * 0.5)
+	for down in [true, false]:
+		var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down; e.position = at; e.global_position = at
+		get_viewport().push_input(e, true); await _frames()
+func _esc() -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new(); e.keycode = KEY_ESCAPE; e.physical_keycode = KEY_ESCAPE; e.pressed = down; Input.parse_input_event(e); await _frames()
+
+## the 초기화면 on a computer (1.68.0, the owner's): the game opens on it, three boxes down the middle with nothing off the screen,
+## squeezed or on top of another; a click on 하드모드 goes into the 메인메뉴 with no auto-fire, Esc from there comes back, a click on
+## 이지모드 goes in with auto-fire and stage 2's zombie corpse shot on, with the mouse's own aim (the jab at a crate stays the
+## touch screen's); the 메인메뉴's chip names the mode and goes back. Left in neither mode (as one who never chose, on a computer)
+func _title_check() -> void:
+	var ui = main.ui
+	var t_open: bool = main.state == "menu" and ui.cur == "title"; var t_issues: Array = ui.audit()
+	var rects: Array = ["easy", "hard", "login"].map(func(k): return (ui.title_btns[k] as Control).get_global_rect())
+	var mid: float = ui.get_viewport_rect().size.x * 0.5
+	var down_mid: bool = rects.all(func(r): return absf((r as Rect2).get_center().x - mid) < 2.0 and (r as Rect2).size.x >= 300.0) \
+		and (rects[0] as Rect2).end.y < (rects[1] as Rect2).position.y and (rects[1] as Rect2).end.y < (rects[2] as Rect2).position.y
+	await _click(ui.title_btns.hard); await _frames(3)
+	var hard: bool = ui.cur == "menu" and Store.mode() == "hard" and not main.guns.auto_fire and not main.guns.corpse_shot
+	var m_issues: Array = ui.audit(); var chip: String = ui.mode_chip.text
+	await _esc(); await _frames(); var esc_back: bool = ui.cur == "title" and main.state == "menu"
+	await _click(ui.title_btns.easy); await _frames(3)
+	var easy: bool = ui.cur == "menu" and Store.mode() == "easy" and main.guns.auto_fire and main.guns.corpse_shot and not main.guns.auto_jab and main.look_mode != "touch"
+	await _click(ui.mode_chip); await _frames(3); var chip_back: bool = ui.cur == "title"
+	check("the 초기화면 on a computer (1.68.0): the game opens on it, its three boxes down the middle, nothing off the screen or on another; 하드모드 goes into the 메인메뉴 with no auto-fire, Esc comes back; 이지모드 goes in with auto-fire and the zombie corpse shot on (the mouse's aim, no jab at a crate); the 메인메뉴's chip names the mode and comes back",
+		t_open and t_issues.is_empty() and down_mid and hard and m_issues.is_empty() and chip.begins_with("하드모드") and esc_back and easy and chip_back,
+		[t_open, t_issues, rects, hard, m_issues, chip, esc_back, easy, chip_back])
+	Store.save.mode = ""; Store.save.mode_t = 0; main.apply_settings(); main.to_menu(); await _frames()
+
 func _bar_check() -> void:
 	main.command("start 1"); await _wait(0.6); main.player.invuln = 1e9; main.hold = true; main.hud.visible = false; HpBar.clear()
 	var en = main.enemies; var p: Vector3 = main.player.pos; var e = null

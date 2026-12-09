@@ -101,13 +101,13 @@ func _ready() -> void:
 	ui = Ui.new(); ui.f_title = f_title; ui.f_body = f_body; ui.f_bold = f_bold; ui.f_mono = f_mono; ui.game = game; ui.guns = guns; ui.is_touch = is_touch; ui.zoom = ui_k
 	ui.do_deploy = func() -> void: enter_play(true)
 	ui.do_resume = resume_game; ui.do_quit = func() -> void: game.forfeit(); game.return_rentals(); to_menu()
-	ui.do_menu = to_menu; ui.do_again = func(stage: int) -> void:
+	ui.do_menu = to_menu; ui.do_title = to_title; ui.do_again = func(stage: int) -> void:
 		state = "brief"; ui.in_stage = false; ui.open_brief(stage)
 	ui.on_settings = apply_settings; ui.do_map = open_map; ui.do_map_close = close_map; ui.do_altar_close = close_altar
 	hud.get_parent().add_child(ui); ui.build(); ui.tac.cam = cam
-	Cloud.idle = func() -> bool: return state == "menu" and (ui.cur == "menu" or ui.cur == "account" or ui.cur == "settings")   # (the account's newer progress comes down only here)
+	Cloud.idle = func() -> bool: return state == "menu" and (ui.cur == "menu" or ui.cur == "title" or ui.cur == "account" or ui.cur == "settings")   # (the account's newer progress comes down only here)
 	get_viewport().size_changed.connect(_on_resize); _on_resize()
-	apply_settings(); to_menu(); _bridge(); _watch_lock()
+	apply_settings(); to_title(); _bridge(); _watch_lock()
 	if OS.get_cmdline_user_args().has("--smoke"): _smoke.call_deferred()
 
 ## a check of a built copy of the game (... --headless -- --smoke): every stage started and played two seconds, then out
@@ -144,8 +144,10 @@ func apply_settings() -> void:
 	enemies.phone = look_mode == "touch"   # no enemy casts the moon's shadow on a phone, as there
 	HpBar.screen_k = HpBar.TOUCH if look_mode == "touch" else 1.0   # (the health bars bigger on a phone's small screen)
 	Snd.volume = float(Store.settings.vol); Music.volume = float(Store.settings.get("music", 0.7)); player.sens = float(Store.settings.sens)
-	guns.auto_fire = look_mode == "touch" and bool(Store.settings.autoFire); guns.auto_jab = look_mode == "touch"
-	guns.corpse_shot = look_mode == "touch" and bool(Store.settings.get("corpseShot", true))   # (stage 2's zombie corpse shot: Guns._corpse_shot)
+	# 이지모드 (1.68.0, the owner's): the phone app's auto-fire and stage 2's zombie corpse shot (Guns._corpse_shot), on any screen;
+	# 하드모드: neither. The jab at a crate in reach stays the touch screen's
+	var easy := Store.mode() == "easy"
+	guns.auto_fire = easy; guns.auto_jab = look_mode == "touch"; guns.corpse_shot = easy
 	for id in Weapons.ORDER: gm_models.apply_look(id, Custom.setup(id))   # parts and paint
 	if ui and ui.cur == "menu": ui.refresh_menu()
 
@@ -666,12 +668,15 @@ func _set_state(s: String) -> void:
 	if view: view.visible = s == "playing" or s == "paused" or s == "down" or s == "ask"
 	if laser != null and s != "playing" and s != "paused": laser.visible = false; laser_body.visible = false; beam_dot.visible = false   # (the laser rifle's beam is drawn only as you fight: not left hanging where it was)
 
-func to_menu() -> void:
+## the 메인메뉴 (the stage board), or with "title" the 초기화면 (1.68.0): out of whatever was on
+func to_menu(screen := "menu") -> void:
 	if game.tm != null: game.tm.clear()
 	if not game.ended and game.stats.time > 0.0: game.forfeit()
 	game.return_rentals(); Store.money_lock = null; Store.ivory_lock = null; Store.own_lock = null
 	enemies.clear(); proj.clear(); loot.clear(); fx.clear(); player.jet_end()
-	cam.fov = base_fov; ui.in_stage = false; ui.back_stack.clear(); cut.abort(); _set_state("menu"); ui.show_screen("menu")
+	cam.fov = base_fov; ui.in_stage = false; ui.back_stack.clear(); cut.abort(); _set_state("menu"); ui.show_screen(screen)
+## the 초기화면 (1.68.0, the owner's): the game opens on it; the 메인메뉴's back button and Esc come back to it
+func to_title() -> void: to_menu("title")
 
 func enter_play(intro := false) -> void:
 	for gid in Weapons.ORDER: gm_models.show_hands(gid, true)
@@ -831,6 +836,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif state == "paused" and ui.cur == "pause" and e.physical_keycode == KEY_M: open_map("pause")
 		elif state == "paused" and ui.cur == "pause" and (e.physical_keycode == KEY_ESCAPE or e.physical_keycode == KEY_P): resume_game()
 		elif e.physical_keycode == KEY_ESCAPE and not ui.back_stack.is_empty(): ui.back()   # (the weapon layout through its check)
+		elif e.physical_keycode == KEY_ESCAPE and state == "menu" and ui.cur == "menu": to_title()   # (the 메인메뉴 back to the 초기화면, 1.68.0)
 	if state != "playing": return
 	if e is InputEventMouseMotion and look_mode != "touch":
 		if look_mode == "lock" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: return
@@ -1107,7 +1113,7 @@ static func back_action(st: String, cur: String, has_back: bool) -> String:
 			return "close" if has_back else "resume"
 	if has_back: return "close"
 	if st == "brief" or st == "gameover": return "menu"
-	if st == "menu": return "quit"
+	if st == "menu": return "quit" if cur == "title" else "title"   # (the 메인메뉴 goes back to the 초기화면, and that leaves the app: 1.68.0)
 	return "none"
 
 func _back() -> void:
@@ -1119,6 +1125,7 @@ func _back() -> void:
 		"close": ui.back()
 		"resume": resume_game()
 		"menu": ui.do_menu.call()
+		"title": to_title()
 		"quit": get_tree().quit()
 
 # ---------------- a door for the browser tests: window.__yarr("command") returns a small object ----------------
@@ -1149,6 +1156,10 @@ func command(line: String) -> Dictionary:
 			if look_mode == "lock": look_mode = "drag"; guns.look_mode = "drag"
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		"menu": to_menu(); menu_t = float(a[1]) if a.size() > 1 else menu_t
+		"title": to_title()
+		"mode":   # 이지모드 or 하드모드 ('mode easy', 'mode hard'), as the 초기화면's boxes choose it; answers the mode and what it turns on
+			if a.size() > 1: Store.set_mode(a[1]); apply_settings()
+			return {"mode": Store.mode(), "auto_fire": guns.auto_fire, "corpse_shot": guns.corpse_shot, "screen": ui.cur}
 		"screen": ui.shop_ctx = ui.sel; ui.open_sub(a[1])
 		"select": ui.sel = int(a[1]); ui.page_to(ui.sel); ui.refresh_menu()
 		"brief": state = "brief"; ui.open_brief(int(a[1]))

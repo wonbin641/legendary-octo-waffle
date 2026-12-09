@@ -154,13 +154,15 @@ func layout() -> void:
 		if not root.has_meta("panel"): continue
 		var p: PanelContainer = root.get_meta("panel"); var w := minf(p.get_meta("max_w"), size.x - 16.0); var h := size.y - 16.0
 		p.position = Vector2((size.x - w) / 2, 8); p.size = Vector2(w, h)
-	_layout_menu()
+	_layout_menu(); _layout_title()
 
 func show_screen(key: String) -> void:
 	cur = key
 	for k in screens: (screens[k] as Control).visible = k == key
 	_opening = true   # (opened afresh: its list starts at the top)
+	if key == "title" or key == "menu": title_login = false   # (the account's screen left without signing in, or signed in: done either way)
 	match key:
+		"title": refresh_title()
 		"menu": page_to(sel); refresh_menu()   # (the board on the page with the stage picked)
 		"shop": render_shop()
 		"loadout": render_loadout()
@@ -232,8 +234,101 @@ func _input(e: InputEvent) -> void:
 func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE   # (already in the tree: the offsets must be set too)
 	tac = TacMap.new(); tac.game = game; tac.f_mono = f_mono; tac.f_bold = f_bold
-	_build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask()
+	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask()
 	resized.connect(layout); layout()
+
+# ================= the 초기화면 (1.68.0, the owner's): the screen the game opens on =================
+# Three oblong boxes one under another in the middle of the screen: 이지모드, 하드모드, 로그인. A mode's box goes into the 메인메뉴
+# (the stage board) in that mode, as whoever is signed in on this device or as a guest; 로그인 goes into the 메인메뉴 of the mode
+# played last (the account brings it from any device: Store.mode), by way of the account's screen when nobody is signed in yet.
+# The 메인메뉴's back button, Esc and its mode chip come back here (main.to_title). In the console's look: the dimmed yard behind,
+# the boxes framed as its panels, the amber kept for the focus
+const TITLE_SUB := {"easy": "자동 사격 · 좀비 시체 자동 사격", "hard": "자동 사격 없이 직접 쏘기"}
+var title_btns := {}   # "easy", "hard", "login": the three boxes
+var title_brand: Control
+var title_login := false   # the account's screen opened from 로그인: once signed in (and the progress settled), on into the 메인메뉴
+var do_title: Callable     # back to the 초기화면 (main.to_title)
+
+func _build_title() -> void:
+	var root := Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.visible = false; add_child(root); screens["title"] = root
+	var dim := ColorRect.new(); dim.color = Color(NIGHT, 0.5); dim.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(dim)
+	title_brand = Control.new(); title_brand.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(title_brand); title_brand.draw.connect(_draw_title_brand)
+	for k in ["easy", "hard", "login"]:
+		var b := Button.new(); b.focus_mode = Control.FOCUS_ALL; b.set_meta("key", k); b.set_meta("label", "로그인" if k == "login" else Store.MODE_NAME[k])
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+			var sb := StyleBoxFlat.new()
+			match st:
+				"focus": sb.draw_center = false; sb.border_color = SODIUM; sb.set_border_width_all(2); sb.set_expand_margin_all(2)
+				"disabled": sb.bg_color = Color(NIGHT, 0.7); sb.border_color = Color(STEEL, 0.2); sb.set_border_width_all(1)
+				"pressed": sb.bg_color = Color(INK, 0.16); sb.border_color = Color(INK, 0.9); sb.set_border_width_all(1)
+				"hover": sb.bg_color = Color(NIGHT, 0.97); sb.border_color = Color(INK, 0.75); sb.set_border_width_all(1)
+				_: sb.bg_color = Color(NIGHT, 0.9); sb.border_color = LINE; sb.set_border_width_all(1)
+			b.add_theme_stylebox_override(st, sb)
+		b.draw.connect(_draw_title_box.bind(b)); b.pressed.connect(_title_press.bind(k)); b.gui_input.connect(_shut_press.bind(b))   # (shut, 로그인 shakes)
+		b.button_down.connect(b.queue_redraw); b.button_up.connect(b.queue_redraw)
+		root.add_child(b); title_btns[k] = b
+	(title_btns.easy as Button).set_meta("first", true)
+
+## the boxes' size for the screen: [width, height, gap, the word's size, the line under it]
+func _title_geo() -> Array:
+	match _mode():
+		"pc": return [400.0, 86.0, 16.0, 32, 13]
+		"portrait": return [minf(360.0, size.x - 40.0), 76.0, 14.0, 28, 12]
+	return [340.0, 66.0, 10.0, 25, 11]
+func _layout_title() -> void:
+	if title_btns.is_empty(): return
+	var g := _title_geo(); var w: float = g[0]; var h: float = g[1]; var gap: float = g[2]
+	var top := roundf((size.y - (3.0 * h + 2.0 * gap)) / 2.0); var x := roundf((size.x - w) / 2.0)   # (the three in the very middle)
+	for i in 3:
+		var b: Button = title_btns[["easy", "hard", "login"][i]]; b.position = Vector2(x, top + i * (h + gap)); b.size = Vector2(w, h)
+	var bg := 24.0 if _mode() == "pc" else 12.0; var bh := minf(top - bg - 6.0, 120.0 if _mode() == "pc" else 70.0)   # (the name above them, where there is room)
+	title_brand.position = Vector2(0, top - bh - bg); title_brand.size = Vector2(size.x, bh); title_brand.visible = bh >= 40.0
+	title_brand.queue_redraw()
+func _draw_title_brand() -> void:
+	var pc := _mode() == "pc"; var fs := 64 if pc else (40 if title_brand.size.y >= 60.0 else 32)
+	var w1 := _tw(f_title, "야르 ", fs); var w := w1 + _tw(f_title, "07", fs); var x := (title_brand.size.x - w) / 2.0
+	var y := title_brand.size.y - (22.0 if pc else 6.0)
+	title_brand.draw_string(f_title, Vector2(x, y), "야르", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK); title_brand.draw_string(f_title, Vector2(x + w1, y), "07", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, SODIUM)
+	if pc:
+		var t := "단독 작전 · 작업 지시서"; title_brand.draw_string(f_mono, Vector2((title_brand.size.x - _tw(f_mono, t, 11)) / 2.0, title_brand.size.y - 2.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL)
+## a box: the console's corner brackets, its word, and a line under it (what the mode turns on; for 로그인, who is signed in)
+func _draw_title_box(b: Button) -> void:
+	var g := _title_geo(); var k := str(b.get_meta("key")); var r := Rect2(Vector2.ZERO, b.size)
+	_brackets(b, r)
+	var word := str(b.get_meta("label")); var fs: int = g[3]; var ss: int = g[4]
+	var sub := title_sub(k); var shut := b.disabled
+	var col := Color(STEEL, 0.85) if shut else INK
+	var wy := _base(f_title, fs, 0.0, b.size.y - (ss + 8.0)); var sy := wy + float(ss) + 10.0
+	b.draw_string(f_title, Vector2((b.size.x - _tw(f_title, word, fs)) / 2.0, wy), word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	sub = _cut(sub, f_body, ss, b.size.x - 28.0)
+	b.draw_string(f_body, Vector2((b.size.x - _tw(f_body, sub, ss)) / 2.0, sy), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, ss, ALARM if (k == "login" and Cloud.asking()) else STEEL)
+## the line under a box's word
+func title_sub(k: String) -> String:
+	if k != "login": return TITLE_SUB[k]
+	if not Cloud.enabled(): return "이 곳에서는 계정을 쓸 수 없습니다 · 비로그인으로 하세요"
+	if Cloud.signed_in():
+		if Cloud.asking(): return Cloud.id + " · 진행 상황을 골라야 합니다"
+		return Cloud.id + " · 바로 전에 하던 " + Store.MODE_NAME[Store.mode()] + "로"
+	if Cloud.lost: return "다시 로그인해 주세요 · 바로 전에 하던 모드로"
+	return "바로 전에 하던 모드로 · 진행 상황은 계정에"
+## the boxes as things stand (who is signed in; 로그인 shut where there is no account)
+func refresh_title() -> void:
+	if title_btns.is_empty(): return
+	(title_btns.login as Button).disabled = not Cloud.enabled()
+	for b in title_btns.values(): (b as Button).queue_redraw()
+
+func _title_press(k: String) -> void:
+	if k == "login": _title_login(); return
+	Store.set_mode(k); title_login = false; on_settings.call(); do_menu.call()   # (as whoever is signed in, or as a guest)
+## 로그인: signed in already, on into the 메인메뉴 of the mode played last; else the account's screen first (and back here from it
+## if it is closed). A choice of progress waiting is made there first
+func _title_login() -> void:
+	if not Cloud.enabled() or in_stage: return
+	if Cloud.signed_in() and not Cloud.asking(): _title_in(); return
+	open_account(); title_login = cur == "account"
+## signed in from the 초기화면 (the progress settled): into the 메인메뉴 of the mode played last, the account's if it was chosen later
+func _title_in() -> void:
+	title_login = false; on_settings.call(); do_menu.call()   # (the top line says who, and the mode: mode_chip)
 
 # ================= the main menu: the harbour control console =================
 # 1.66.0, the owner's pick from the UI comparison (its second design): the one colour kept for what to press (출동) and the stage
@@ -258,6 +353,7 @@ func _build_menu() -> void:
 	strip = PanelContainer.new(); strip.add_theme_stylebox_override("panel", sb); root.add_child(strip)
 	var sh := hbox(14); strip.add_child(sh)
 	strip_brand = Control.new(); strip_brand.custom_minimum_size = Vector2(ceilf(_tw(f_title, "야르 07", 22)) + 2.0, 0); strip_brand.mouse_filter = Control.MOUSE_FILTER_IGNORE; strip_brand.draw.connect(_draw_strip_brand); sh.add_child(strip_brand)
+	mode_chip = _mode_btn(); sh.add_child(mode_chip)
 	strip_l = lbl("● 7번 야드 관제", f_mono, 12, STEEL); strip_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; strip_l.clip_text = true; strip_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; strip_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; sh.add_child(strip_l)
 	strip_r = lbl("", f_mono, 12, INK); strip_r.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; sh.add_child(strip_r)
 	strip_links.clear()
@@ -322,6 +418,24 @@ func _draw_brand() -> void:
 	else:
 		brand.draw_string(f_title, Vector2(14 + float(safe[0]), 32), "야르", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, INK); brand.draw_string(f_title, Vector2(66 + float(safe[0]), 32), "07", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, SODIUM)
 
+## the mode played, at the top line's left (1.68.0): pressed, back to the 초기화면 to choose again. A finger's size (44), its word in
+## a frame the line's own height less a margin, the console's ink
+var mode_chip: Button
+func _mode_btn() -> Button:
+	var b := Button.new(); b.flat = true; b.focus_mode = Control.FOCUS_ALL; b.custom_minimum_size = Vector2(44, 44)
+	b.add_theme_font_override("font", f_bold); b.add_theme_font_size_override("font_size", 13)
+	for c in ["font_color", "font_focus_color", "font_hover_color", "font_pressed_color"]: b.add_theme_color_override(c, INK)
+	var fs := StyleBoxFlat.new(); fs.draw_center = false; fs.border_color = SODIUM; fs.set_border_width_all(1); fs.content_margin_left = 14; fs.content_margin_right = 14
+	b.add_theme_stylebox_override("focus", fs)
+	for st in ["normal", "hover", "pressed"]:
+		var e := StyleBoxFlat.new(); e.bg_color = Color(INK, 0.1 if st == "pressed" else (0.06 if st == "hover" else 0.0)); e.content_margin_left = 14; e.content_margin_right = 14; b.add_theme_stylebox_override(st, e)
+	b.draw.connect(func() -> void:   # (its frame: a chip, so that it reads as something to press)
+		var h := minf(28.0, b.size.y - 12.0); b.draw_rect(Rect2(Vector2(3.0, (b.size.y - h) / 2.0), Vector2(b.size.x - 6.0, h)), Color(STEEL, 0.6), false, 1.0))
+	b.pressed.connect(func() -> void: if do_title.is_valid(): do_title.call())
+	return b
+func _mode_chip_text(long: bool) -> String:
+	return Store.MODE_NAME[Store.mode()] + (" · 바꾸기" if long else "")
+
 func _draw_strip_brand() -> void:
 	var y := _base(f_title, 22, 0.0, strip_brand.size.y); var w := _tw(f_title, "야르 ", 22)
 	strip_brand.draw_string(f_title, Vector2(0, y), "야르", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, INK); strip_brand.draw_string(f_title, Vector2(w, y), "07", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, SODIUM)
@@ -332,6 +446,7 @@ func _layout_menu() -> void:
 	var ssb := strip.get_theme_stylebox("panel") as StyleBoxFlat; ssb.content_margin_left = 12.0 + sl; ssb.content_margin_right = 2.0 + sr; ssb.content_margin_top = st
 	strip.position = Vector2.ZERO; strip.size = Vector2(W, top)
 	for lb: Button in strip_links: lb.text = str(lb.get_meta("long" if m == "pc" else "short"))   # (shorter on a phone)
+	mode_chip.text = _mode_chip_text(m == "pc")
 	var small := m != "pc"
 	brand.custom_minimum_size.y = 150.0 if m == "pc" else (44.0 if m == "portrait" else 0.0); brand.visible = m != "phone"; strip_brand.visible = m == "phone"   # (a phone: the name in the top line, 1.65.0)
 	# the rail's rows: 46 on a computer's, 44 to 48 on a phone's (they scroll where seven do not fit, 1.66.0)
@@ -688,6 +803,8 @@ func refresh_menu() -> void:
 	if strip == null: return
 	var n_clear: int = Store.save.cleared.size()
 	strip_r.text = "가방 %s    클리어 %d / %d" % [Store.won(Store.save.money), n_clear, Store.playable().size()]
+	var chip := _mode_chip_text(_mode() == "pc")
+	if mode_chip.text != chip: mode_chip.text = chip
 	strip_l.text = "● 7번 야드 관제" + ("  ·  개발자 모드 켜짐" if Store.settings.dev else "") + ("  ·  " + account_badge() if Cloud.enabled() else "")
 	var relay := false
 	var cxb: Button = rail_btns[4]; var cx_ok := Codex.ready()   # (the book is open from the start since 1.37.0: the owner's)
@@ -730,7 +847,11 @@ func _fit_detail() -> void:
 	if detail == null: return
 	d_note.text = note_full; d_spec_list.text = spec_full; d_spec_list.visible = spec_full != ""; d_msg.visible = d_msg.text != ""   # (no empty lines kept)
 	if detail_h <= 0.0:   # (a computer's: as tall as what is in it, smaller again for a stage with less to say)
-		var w := detail.size.x; detail.reset_size(); detail.size.x = w; return
+		var w := detail.size.x; var p0 := (detail.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_left
+		# (its lines wrapped at the width the panel gives them first: laid out behind the 초기화면, the 메인메뉴 not yet shown, they
+		# were measured unwrapped and the panel came out three times too tall, down off the screen, 1.68.0)
+		for l: Label in [d_code, d_name, d_note, d_spec_list, d_msg]: l.size.x = w - 2.0 * p0
+		detail.reset_size(); detail.size.x = w; return
 	if not detail.is_inside_tree(): return
 	var pad := (detail.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_top; var dv: Control = detail.get_child(0); var inner := detail.size.x - 2.0 * pad
 	for l: Label in [d_code, d_name, d_note, d_spec_list, d_msg]: l.size.x = inner   # (wrapped at the width the panel gives them)
@@ -1165,17 +1286,20 @@ const GFX := [["auto", "자동"], ["high", "최고 화질"], ["fast", "프레임
 ## 상세 옵션: the number of health left over whoever you hit (HpBar.shows_number), over everyone's as it always was, the
 ## boss-class' only, or nobody's
 const HP_NUM := [["all", "켜기"], ["boss", "보스급만"], ["off", "끄기"]]
-## the settings, in the browser game's order (main menu and pause alike): sensitivity, volume, auto fire (touch), graphics
-## (computers), the crosshair and its colour, the FPS readout and invincibility (see god_row); then the 상세 옵션
+## the settings, in the browser game's order (main menu and pause alike): sensitivity, volume, the mode (이지모드 or 하드모드, the
+## touch screen's auto-fire switches until 1.68.0), graphics (computers), the crosshair and its colour, the FPS readout and
+## invincibility (see god_row); then the 상세 옵션
 func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 	into.add_child(_slider("터치 감도" if is_touch else "마우스 감도", "sens", 0.2, 3.0, 0.1, func(v: float) -> String: return "%.1f" % v))
 	into.add_child(_slider("음량", "vol", 0.0, 1.0, 0.05, func(v: float) -> String: return str(roundi(v * 100))))
 	into.add_child(_slider("음악", "music", 0.0, 1.0, 0.05, func(v: float) -> String: return str(roundi(v * 100))))   # (stage 5's music)
-	if is_touch:
-		into.add_child(_check("자동 사격", "autoFire"))
-		into.add_child(_check("좀비 시체 자동 사격 · 스테이지 2", "corpseShot"))   # (Guns._corpse_shot)
-		into.add_child(lbl("서 있는 좀비를 쓰러뜨리면 조준이 저절로 그 시신으로 가서 한 발 쏘고(다시 일어나지 않게), 원래 보던 곳으로 돌아옵니다.", f_body, 12, STEEL, true))
-	else:
+	# the mode, chosen on the 초기화면 (1.68.0): what it turns on, and from the 메인메뉴's settings the way back there to change it
+	var mr := hbox(10); mr.set_meta("mode_row", true); into.add_child(mr); var ml := lbl("모드", f_body, 14, INK); ml.custom_minimum_size = Vector2(96, 0); mr.add_child(ml)
+	var mv := lbl(Store.MODE_NAME[Store.mode()], f_bold, 14, SODIUM); mv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; mr.add_child(mv)
+	if not in_stage and do_title.is_valid(): mr.add_child(btn("초기화면에서 바꾸기", "small", func() -> void: do_title.call()))
+	into.add_child(lbl("이지모드: 자동 사격(조준선에 적이나 12 m 안의 나무 상자가 오면 저절로 쏨)과 좀비 시체 자동 사격(스테이지 2: 서 있는 좀비를 쓰러뜨리면 조준이 저절로 그 시신으로 가서 한 발 쏘고 원래 보던 곳으로 돌아옴)이 켜집니다. 하드모드: 둘 다 꺼집니다."
+		+ ("" if not in_stage else " 모드는 초기화면에서 바꿉니다."), f_body, 12, STEEL, true))
+	if not is_touch:
 		var gr := hbox(10); into.add_child(gr); var gl := lbl("그래픽", f_body, 14, INK); gl.custom_minimum_size = Vector2(96, 0); gr.add_child(gl)
 		var gi := 0
 		for i in GFX.size():
@@ -1318,11 +1442,11 @@ func _dialog_ok() -> void:
 		"load":
 			var d = SaveCode.decode(dlg_in.text)
 			if d == null: dlg_msg.text = "코드가 맞지 않습니다. 글자를 다시 확인해 주세요."; Snd.play("empty"); return
-			Store.save = Store.save0(); Store.save.merge(d, true); Store.fix_save(); Store.persist(); Snd.play("buy"); close_sub()
+			Store.replace_save(d); Snd.play("buy"); close_sub()   # (the mode chosen stays: it is not progress)
 			var done: Array = Store.STAGE_ORDER.filter(func(st): return Store.save.cleared.has(st)).map(func(st): return Store.STAGE_TAG[st])
 			set_msg.text = "불러왔습니다 · 가방 " + Store.won(Store.save.money) + " · 깬 스테이지 " + (", ".join(done) if not done.is_empty() else "없음"); on_settings.call()
 		"reset":
-			Store.save = Store.save0(); Store.fix_save(); Store.persist(); Snd.play("reload0"); close_sub(); set_msg.text = "모든 진행 상황을 지웠습니다"; on_settings.call()
+			Store.replace_save(); Snd.play("reload0"); close_sub(); set_msg.text = "모든 진행 상황을 지웠습니다"; on_settings.call()
 		"dev":
 			if SaveCode.dev_hash(dlg_in.text.strip_edges()) != SaveCode.DEV_HASH: dlg_msg.text = "비밀번호가 틀렸습니다"; Snd.play("empty"); return
 			Store.settings.dev = true; Store.settings.god = true; Store.persist_settings(); close_sub(); set_msg.text = "개발자 모드 · 모든 스테이지와 모든 총을 쓸 수 있고 무적입니다"; render_settings()
@@ -1471,7 +1595,9 @@ func _account_ok() -> void:
 			ac_last_id = ac_id.text
 			var r: Dictionary = await Cloud.sign_in(ac_id.text, ac_pw.text)
 			if not r.ok: _account_fail(r); return
-			Snd.play("buy"); ac_mode = "me"; ac_msg.text = "" if Cloud.asking() else "로그인했습니다"; render_account()
+			Snd.play("buy")
+			if title_login and not Cloud.asking(): _title_in(); return   # (from the 초기화면's 로그인: on into the mode played last)
+			ac_mode = "me"; ac_msg.text = "" if Cloud.asking() else "로그인했습니다"; render_account()
 		"up":
 			ac_last_id = ac_id.text
 			if ac_pw.text != ac_pw2.text: _account_fail({"error": "비밀번호가 서로 다릅니다"}); return
@@ -1485,7 +1611,9 @@ func _account_ok() -> void:
 			if not r3.ok: _account_fail(r3); return
 			Snd.play("buy"); ac_code = str(r3.get("recovery", "")); ac_mode = "code"; ac_msg.text = "비밀번호를 바꿨습니다 · 새 복구 코드를 적어 두세요"; render_account()
 		"code":
-			ac_code = ""; ac_mode = "me"; ac_msg.text = "" if Cloud.asking() else "로그인했습니다 · 진행 상황이 계정에 저장됩니다"; render_account()
+			ac_code = ""
+			if title_login and not Cloud.asking(): _title_in(); return   # (signed up, or a new password, from the 초기화면's 로그인)
+			ac_mode = "me"; ac_msg.text = "" if Cloud.asking() else "로그인했습니다 · 진행 상황이 계정에 저장됩니다"; render_account()
 		"me": close_sub()
 		"del":
 			var r4: Dictionary = await Cloud.delete_account(ac_pw.text)
@@ -1496,7 +1624,9 @@ func _account_choose(side: String) -> void:
 	if Cloud.busy: return
 	await Cloud.choose(side)
 	if Cloud.asking(): ac_msg.text = "서버에 연결하지 못했습니다. 잠시 뒤에 다시 골라 주세요."; Snd.play("empty"); render_account(); return
-	Snd.play("buy"); ac_mode = "me"; ac_msg.text = "이 기기의 진행 상황을 계정에 저장했습니다" if side == "device" else "계정의 진행 상황을 불러왔습니다"; render_account()
+	Snd.play("buy")
+	if title_login: _title_in(); return   # (the choice made on the way in from the 초기화면's 로그인)
+	ac_mode = "me"; ac_msg.text = "이 기기의 진행 상황을 계정에 저장했습니다" if side == "device" else "계정의 진행 상황을 불러왔습니다"; render_account()
 
 func _account_sync() -> void:
 	if Cloud.busy: return
@@ -1514,8 +1644,9 @@ func _account_changed(what: String) -> void:
 	if what == "busy":
 		if cur == "account": _account_busy()
 		return
-	if what == "applied": on_settings.call()   # (the guns' parts and paint, the menu's numbers)
-	if cur == "menu":
+	if what == "applied" or (what == "mode" and not in_stage): on_settings.call()   # (the guns' parts and paint, the menu's numbers; the mode chosen later on another device)
+	if cur == "title": refresh_title()
+	elif cur == "menu":
 		refresh_menu()
 		if what == "ask" and not in_stage: open_account()
 	elif cur == "settings": render_settings()
