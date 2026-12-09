@@ -19,7 +19,7 @@
 - 내놓기는 `main`을 fast-forward 합니다: `git push origin demon-maps:main`.
 - 끝난 작업은 묻지 말고 바로 내놓습니다:
   1. 버전 올리기(`godot/export_presets.cfg`의 `version/name`; 기능은 마이너, 고침은 패치)
-  2. 웹판: `GODOT=... ./tools/build_godot.sh` → `godot-web/`(GitHub Pages)와 `build/godot-artifact/`
+  2. 웹판: `GODOT=... ./tools/build_godot.sh` → `godot-web/`(GitHub Pages)와 `build/godot-artifact/`, 마이작에 올리는 `download/Yarr07-myzak.zip`(시험: `node godot/tests/web_myzak.js`)
   3. Windows: `./tools/build_windows.sh` → `download/Yarr07-Setup.exe`
   4. Android: `VERSION=x.y.z ./tools/build_android.sh` → `download/Yarr07.apk`
   5. Linux 스모크 시험: `build/linux/Yarr07.x86_64 --headless -- --smoke`
