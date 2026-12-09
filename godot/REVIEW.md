@@ -52,8 +52,13 @@
 - 한 프레임: `main.gd`의 `_process` → `tick` → player, guns, enemies, proj, loot, game, fx, world 순서로 `update`.
   화면 상태는 `main.state`(menu, brief, playing, paused, cutscene, gameover)입니다. state가 menu일 때 `ui.cur`가 "title"이면
   초기화면(게임이 열리는 화면: 이지모드·하드모드·로그인, 1.68.0), "menu"면 메인메뉴(스테이지 판)입니다(`main.to_title`, `main.to_menu`).
-  이지모드·하드모드는 `Store.mode()`, 그 효과는 `main.apply_settings`(자동 사격, 좀비 시체 자동 사격)에 있습니다.
-  모드 상자에 마우스를 올리면 나오는 글(1.69.0)은 `Ui.TITLE_HINT`와 `Ui._title_hover`입니다(진짜 마우스만, 터치는 아님).
+  이지모드·하드모드는 `Store.mode()`, 그 효과는 `main.apply_settings`(자동 사격, 좀비 시체 자동 사격, 컴퓨터 이지모드의
+  화면 흔들림 없음 `Guns.calm`)에 있습니다. 안드로이드 앱과 태블릿은 `Store.easy_only`(이지모드만, "게임시작" 상자 하나).
+  진행 상황은 모드마다 따로입니다(1.70.0): 저장 맨 위가 지금 모드의 것(`save.top`), 다른 모드는 `save.stash`, 바꾸기는
+  `Store.align`(스테이지 중에는 안 함), 둘 다 읽기는 `Store.by_mode`(계정의 비교 `Cloud.shape`도 이것으로).
+  모드 상자의 "누구를 위한 모드인지"(1.69.0)는 `Ui.TITLE_HINT`: 마우스는 0.3초 뒤 `Ui._title_hover`·`title_tick`, 키보드는
+  `Ui._title_focus`, 휴대폰 브라우저는 상자 안의 작은 줄(`Ui.title_sub`)입니다(1.70.0).
+  무적은 개발자 모드가 아니면 판이 끝날 때와 게임을 켤 때 꺼집니다(`main.god_off`, `Store._ready`, 1.70.0).
 - 시험: 모든 시험은 짝수 버전(가운데 숫자)에서만, 홀수 버전은 바꾼 것에 관련된 시험만 돌립니다(저장소 맨 위 `CLAUDE.md`의 "시험").
   묶음만 돌리는 선택지는 `run.tscn -- --only=accounts`, `aim.tscn`·`touch.tscn`의 `-- --only=title`, `fight.tscn`의 `-- --one=...`입니다.
 - 단위는 미터와 초, y가 위입니다. 스테이지는 안쪽 번호(1, 6 = 1-1, 5 = 1-2, 2, 3, 7 = 3-1, 8 = 3-2, 4, 9 = 스테이지 5)로 다루고

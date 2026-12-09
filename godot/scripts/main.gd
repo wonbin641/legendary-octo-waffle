@@ -100,7 +100,7 @@ func _ready() -> void:
 	cut.build_overlay(hud.get_parent(), f_title, f_mono)
 	ui = Ui.new(); ui.f_title = f_title; ui.f_body = f_body; ui.f_bold = f_bold; ui.f_mono = f_mono; ui.game = game; ui.guns = guns; ui.is_touch = is_touch; ui.zoom = ui_k
 	ui.do_deploy = func() -> void: enter_play(true)
-	ui.do_resume = resume_game; ui.do_quit = func() -> void: game.forfeit(); game.return_rentals(); to_menu()
+	ui.do_resume = resume_game; ui.do_quit = func() -> void: game.forfeit(); game.return_rentals(); god_off(); to_menu()
 	ui.do_menu = to_menu; ui.do_title = to_title; ui.do_again = func(stage: int) -> void:
 		state = "brief"; ui.in_stage = false; ui.open_brief(stage)
 	ui.on_settings = apply_settings; ui.do_map = open_map; ui.do_map_close = close_map; ui.do_altar_close = close_altar
@@ -145,9 +145,14 @@ func apply_settings() -> void:
 	HpBar.screen_k = HpBar.TOUCH if look_mode == "touch" else 1.0   # (the health bars bigger on a phone's small screen)
 	Snd.volume = float(Store.settings.vol); Music.volume = float(Store.settings.get("music", 0.7)); player.sens = float(Store.settings.sens)
 	# 이지모드 (1.68.0, the owner's): the phone app's auto-fire and stage 2's zombie corpse shot (Guns._corpse_shot), on any screen;
-	# 하드모드: neither. The jab at a crate in reach stays the touch screen's
+	# 하드모드: neither, ever. Since 1.70.0 (the owner's) the corpse shot is 이지모드's to turn off (easyCorpse), and on the Android
+	# app and a tablet (Store.easy_only: 이지모드 alone there) auto-fire too (easyAuto); elsewhere 이지모드 always fires by itself.
+	# On a computer 이지모드's shots neither shake the view nor kick it up (Guns.calm: it made the owner sick; a phone's was fine).
+	# The jab at a crate in reach stays the touch screen's
 	var easy := Store.mode() == "easy"
-	guns.auto_fire = easy; guns.auto_jab = look_mode == "touch"; guns.corpse_shot = easy
+	guns.auto_fire = easy and (not Store.easy_only or bool(Store.settings.get("easyAuto", true)))
+	guns.corpse_shot = easy and bool(Store.settings.get("easyCorpse", true))
+	guns.auto_jab = look_mode == "touch"; guns.calm = easy and look_mode != "touch"
 	for id in Weapons.ORDER: gm_models.apply_look(id, Custom.setup(id))   # parts and paint
 	if ui and ui.cur == "menu": ui.refresh_menu()
 
@@ -673,6 +678,7 @@ func to_menu(screen := "menu") -> void:
 	if game.tm != null: game.tm.clear()
 	if not game.ended and game.stats.time > 0.0: game.forfeit()
 	game.return_rentals(); Store.money_lock = null; Store.ivory_lock = null; Store.own_lock = null
+	if Store.align(): Store.persist(); apply_settings()   # (a mode the account brought while a stage was on: its progress now, 1.70.0)
 	enemies.clear(); proj.clear(); loot.clear(); fx.clear(); player.jet_end()
 	cam.fov = base_fov; ui.in_stage = false; ui.back_stack.clear(); cut.abort(); _set_state("menu"); ui.show_screen(screen)
 ## the 초기화면 (1.68.0, the owner's): the game opens on it; the 메인메뉴's back button and Esc come back to it
@@ -752,6 +758,14 @@ func _fallen_step(dt: float) -> void:
 
 func _show_result(kind: String) -> void:
 	_set_state("gameover"); ui.in_stage = false; ui.show_result(kind); cut.fade_to = 0.0
+	god_off()
+
+## 무적, without developer mode, is off again once a run is over (1.70.0, the owner's: a stage won before never begins with it
+## on). It is turned on for a run: on the briefing, in the fight's settings, or from the menu's for the next. Developer mode's
+## stays as it is set
+static func god_off() -> void:
+	if bool(Store.settings.get("dev", false)) or not bool(Store.settings.get("god", false)): return
+	Store.settings.god = false; Store.persist_settings()
 
 func pause_game(msg := "") -> void:
 	if state != "playing": return

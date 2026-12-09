@@ -47,19 +47,25 @@ static func save0() -> Dictionary:
 
 func _ready() -> void:
 	var touch: bool = OS.has_feature("mobile") or OS.has_feature("web") and bool(JavaScriptBridge.eval("(window.matchMedia && matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window && navigator.maxTouchPoints > 0)"))
+	# the Android app, or a tablet's browser: 이지모드 alone (1.70.0, the owner's)
+	easy_only = OS.has_feature("mobile") or (OS.has_feature("web") and touch and tablet(float(JavaScriptBridge.eval("Math.min(screen.width || 0, screen.height || 0)"))))
 	settings = settings0(touch)
 	var s = _read("settings")
 	if s is Dictionary: settings.merge(s, true)
+	if not bool(settings.get("dev", false)) and bool(settings.get("god", false)): settings.god = false; persist_settings()   # (무적 is never on as the game starts: 1.70.0)
 	save = save0()
 	var d = _read("save")
 	if d is Dictionary: save.merge(d, true)
 	fix_save()
+	if align(): persist()   # (the mode to play's progress at the top: the Android app's and a tablet's 이지모드, whatever was played last elsewhere)
 
 ## the settings a new player starts with (touch: a phone or a touch screen). autoFire: the touch screen's auto-fire switch
-## until the modes came (1.68.0); now only what decides the mode of one who has never chosen one (mode()). hpNum: the number of health left over whoever you hit (HpBar.shows_number, 상세 옵션):
+## until the modes came (1.68.0); now only what decides the mode of one who has never chosen one (wanted()). easyAuto and
+## easyCorpse (1.70.0, the owner's): 이지모드's two switches, auto-fire (the Android app's and a tablet's only: elsewhere it is
+## always on in 이지모드) and the zombie corpse shot, both on to begin with (main.apply_settings). hpNum: the number of health left over whoever you hit (HpBar.shows_number, 상세 옵션):
 ## "all" over everyone's bar as it always was, "boss" over the boss-class' only, "off" over nobody's
 static func settings0(touch: bool) -> Dictionary:
-	return {"sens": 1.0, "vol": 0.7, "music": 0.7, "autoFire": touch, "gfx": "auto", "fps": false, "dev": false, "god": false, "cross": "cross", "crossColor": "ece6d8", "adsColor": "ff4b3a", "mailTo": "", "hpNum": "all"}
+	return {"sens": 1.0, "vol": 0.7, "music": 0.7, "autoFire": touch, "easyAuto": true, "easyCorpse": true, "gfx": "auto", "fps": false, "dev": false, "god": false, "cross": "cross", "crossColor": "ece6d8", "adsColor": "ff4b3a", "mailTo": "", "hpNum": "all"}
 
 ## where the computer's quality ladder last settled (the browser game keeps it as yard07.gfxlvl); -1 when never
 func level_saved() -> int:
@@ -114,30 +120,105 @@ func fix_save() -> void:
 	var to: Array = save.toy_order if save.get("toy_order") is Array else []
 	save.toy_order = to.duplicate() if (to.size() == Toys.ORDER.size() and Toys.ORDER.all(func(id): return to.has(id))) else Toys.ORDER.duplicate()
 	save.raid = RaidLoot.fix(save.get("raid"))   # 6-A's spoils: known things only, nothing below nothing
-	var md = save.get("mode", ""); var mt = save.get("mode_t", 0)   # the mode chosen on the 초기화면 and when (mode())
+	var md = save.get("mode", ""); var mt = save.get("mode_t", 0)   # the mode chosen on the 초기화면 and when (wanted())
 	save.mode = md if (md is String and MODES.has(md)) else ""; save.mode_t = maxi(0, int(mt)) if (mt is float or mt is int) and save.mode != "" else 0
+	# whose progress the save holds at its top, and the other mode's put aside (1.70.0: align). A save from before then has no
+	# such mark: what it holds is the mode's chosen last (both modes played on it till then), or never chosen, the mode played here
+	var tp = save.get("top", "")
+	save.top = tp if (tp is String and MODES.has(tp)) else (save.mode if save.mode != "" else wanted())
+	var st := {}
+	if save.get("stash") is Dictionary:
+		for m in save.stash:
+			if m is String and MODES.has(m) and m != save.top and save.stash[m] is Dictionary: st[m] = save.stash[m]
+	save.stash = st
 	save.v = 4
 
 # ---------------- 이지모드 and 하드모드 (1.68.0, the owner's) ----------------
-## The game opens on the 초기화면 (Ui._build_title): 이지모드, 하드모드, 로그인. 이지모드 is the phone app's auto-fire and stage
-## 2's zombie corpse shot, on any screen; 하드모드 is neither (main.apply_settings). The mode chosen goes with the save, so the
-## account carries it to every device (로그인 there goes back to it), with when it was chosen: it is not progress, two devices
-## that chose differently are not asked which progress to keep (Cloud.shape leaves it out), the later choice wins (Cloud._mode_merge)
+## The game opens on the 초기화면 (Ui._build_title): 이지모드, 하드모드, 로그인; on the Android app and a tablet (easy_only, 1.70.0,
+## the owner's) 게임시작 alone, 이지모드 there being the only mode. 이지모드 is auto-fire and stage 2's zombie corpse shot, 하드모드
+## neither (main.apply_settings). The mode chosen goes with the save, so the account carries it to every device (로그인 there goes
+## back to it), with when it was chosen: two devices that chose differently are not asked which to keep (Cloud.shape leaves it
+## out), the later choice wins (Cloud._mode_merge).
+## Each mode has its own progress (1.70.0, the owner's: the records, the stages cleared, the bag's money, the guns, everything the
+## save holds but the mode). The save holds the mode in play's at its top, where the game has always read it (save.money,
+## save.cleared...), marked whose (top); the other mode's is put aside in it (stash), and the two change places as the mode does
+## (align). The account carries the save as it is, both modes' (Cloud.shape compares them mode by mode); a save code, made or
+## loaded, and a wipe, the mode in play's alone (SaveCode reads the top; replace_save)
 const MODES := ["easy", "hard"]
 const MODE_NAME := {"easy": "이지모드", "hard": "하드모드"}
-## the mode to play: the one chosen last; never chosen yet, what the game did before the modes came (a touch screen with
-## auto-fire on: easy; a computer, or auto-fire turned off: hard)
-func mode() -> String:
+## what in the save is not one mode's progress: the save's form, the mode chosen and when, whose progress is at the top, the
+## other's put aside
+const SHARED := ["v", "mode", "mode_t", "top", "stash"]
+## the Android app, or a tablet's browser (a touch screen whose shorter side is TABLET_SIDE or more, in a page's units): only
+## 이지모드 there, its two switches (auto-fire, the corpse shot) its own to turn off (1.70.0, the owner's: the app has bugs yet)
+var easy_only := false
+const TABLET_SIDE := 600.0
+static func tablet(short_side: float) -> bool: return short_side >= TABLET_SIDE
+## the mode to play: 이지모드 alone on the Android app and a tablet; elsewhere the one chosen last; never chosen yet, what the game
+## did before the modes came (a touch screen with auto-fire on: easy; a computer, or auto-fire turned off: hard)
+func wanted() -> String:
+	if easy_only: return "easy"
 	var m := str(save.get("mode", ""))
 	return m if MODES.has(m) else ("easy" if bool(settings.get("autoFire", false)) else "hard")
-## a mode chosen on the 초기화면 (the account takes it with the save)
+## the mode in play: the one whose progress is at the top of the save (align brings the wanted one there)
+func mode() -> String:
+	var t := str(save.get("top", ""))
+	return t if MODES.has(t) else wanted()
+## a mode chosen on the 초기화면 (the account takes it with the save): its progress comes to the top
 func set_mode(m: String) -> void:
 	if not MODES.has(m): return
-	save.mode = m; save.mode_t = int(Time.get_unix_time_from_system()); persist()
-## a save in place of this one (a save code loaded, the progress wiped): the mode chosen stays, it is not progress
+	save.mode = m; save.mode_t = int(Time.get_unix_time_from_system()); align(); persist()
+## the wanted mode's progress to the top of the save, the one there put aside: as a mode is chosen, as the game starts, back in
+## the 메인메뉴 (main.to_menu), and when the account brings progress or a mode chosen elsewhere (Cloud, at rest only); never under
+## a stage in play. true: they changed places
+func align() -> bool:
+	var w := wanted(); var t := str(save.get("top", ""))
+	if not MODES.has(t): save.top = w; return false   # (a save not marked yet, the checks' own: its progress is the wanted mode's)
+	if t == w or money_lock != null or ivory_lock != null or own_lock != null: return false   # (never under a stage in play)
+	var st: Dictionary = (save.stash as Dictionary).duplicate() if save.get("stash") is Dictionary else {}   # (a copy: whoever holds the save as it was keeps it whole)
+	var there = st.get(w, {})
+	st.erase(w); st[t] = progress()
+	var nw := save0()
+	if there is Dictionary: nw.merge(there, true)
+	for k in SHARED:
+		if save.has(k): nw[k] = save[k]
+		else: nw.erase(k)
+	nw.top = w; nw.stash = st
+	save = nw; fix_save()
+	return true
+## a save in place of this mode's progress (a save code loaded, the progress wiped): the other mode's progress and the mode
+## chosen stay
 func replace_save(d := {}) -> void:
-	var m := [save.get("mode", ""), save.get("mode_t", 0)]
-	save = save0(); save.merge(d, true); save.mode = m[0]; save.mode_t = m[1]; fix_save(); persist()
+	var keep := {}
+	for k in SHARED:
+		if save.has(k): keep[k] = save[k]
+	save = save0(); save.merge(d, true)
+	for k in SHARED: save.erase(k)
+	save.merge(keep, true); fix_save(); persist()
+## a save's progress mode by mode, each as the game holds it once loaded: {"easy": {...}, "hard": {...}} (Cloud compares these:
+## the mode chosen, and which mode's is at the top, are not progress)
+func by_mode(d: Dictionary) -> Dictionary:
+	var keep := save
+	save = save0(); var j = JSON.parse_string(JSON.stringify(d))
+	if j is Dictionary: save.merge(j, true)
+	fix_save()
+	var top := str(save.top); var st: Dictionary = save.stash; var got := {top: progress()}
+	for m in MODES:
+		if m == top: continue
+		save = save0()
+		if st.get(m) is Dictionary: save.merge(st[m], true)
+		for k in SHARED: save.erase(k)
+		fix_save(); got[m] = progress()
+	save = keep
+	var out := {}
+	for m in MODES: out[m] = got[m]
+	return out
+## the mode in play's progress: everything in the save but what the modes share (SHARED)
+func progress() -> Dictionary:
+	var p := {}
+	for k in save.keys():
+		if not SHARED.has(k): p[k] = save[k]
+	return p
 
 ## the save as it is kept (inside a stage: with what you came in with, not what you have picked up there)
 func stored() -> Dictionary:

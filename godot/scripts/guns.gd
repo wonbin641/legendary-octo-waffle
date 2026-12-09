@@ -14,6 +14,7 @@ var auto_fire := false       # 이지모드 (on a touch screen until 1.68.0): th
 var auto_jab := false        # touch: a crate that comes within the jab's reach is jabbed by itself
 var corpse_shot := false     # 이지모드 (on a touch screen until 1.68.0), stage 2: a zombie you knock down gets the aim turned on it and one shot
 var _auto := false           # the shot being fired is auto-fire's: the touch screen's aim help bends it on any screen (fire)
+var calm := false            # 이지모드 on a computer (1.70.0, the owner's: it made them sick): a shot neither shakes the view nor kicks it up (_kick)
 var stage := 1
 var base_fov := 74.0
 var time := 0.0
@@ -376,8 +377,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 				elif k < 3 and fx: fx.tracer(muz, at)
 		if toy and cur == "shotgun": _water_jet(muz, o, f, W)
 	if hit_any: hits += 1; _say(hitmark, [killed, head])
-	var rk: float = W.recoil * (1.0 - ads * 0.35)
-	player.recoil_pitch += rk; player.pitch += rk * 0.55; player.yaw += randf_range(-1, 1) * rk * 0.35
+	_kick(W)
 	player.push(f, cur)   # (4-3 without gravity: the kick pushes you back the other way)
 	kick_z += W.kick; kick_rot += W.kick * 1.6; bloom = minf(bloom + W.bloom, 0.05); flash_t = 0.045
 	Snd.play(("toy_shot_" + cur) if toy else ("shot_" + W.sound))
@@ -385,7 +385,14 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 	var bolt: bool = W.get("scope", false) and not W.auto   # (a bolt to work after each shot: the sniper rifle's; not the laser rifle, whose scope sits on a gun firing bursts)
 	if (W.pellets > 1 or bolt) and not (toy and cur in ["sniper", "shotgun"]): _pump_t = (0.52 if bolt else 0.28)   # (stage 5's crossbow is drawn again by your hand, the water gun's pump worked by it, their sounds as it goes: Toys.SHOT_SND)
 	if auto_reload and s.mag == 0 and s.reserve > 0: _auto_reload_t = 0.26; _auto_reload_for = cur
-	player.shake = maxf(player.shake, 0.18 if (W.pellets > 1 or bolt) else 0.05)
+	if not calm: player.shake = maxf(player.shake, 0.18 if (W.pellets > 1 or bolt) else 0.05)
+
+## a shot's kick on the view: it jumps up (part of it to stay) and a little aside. Not in 이지모드 on a computer (calm, 1.70.0):
+## there the view stays where you hold it and does not shake; the gun still kicks in your hands
+func _kick(W: Dictionary) -> void:
+	if calm: return
+	var rk: float = W.recoil * (1.0 - ads * 0.35)
+	player.recoil_pitch += rk; player.pitch += rk * 0.55; player.yaw += randf_range(-1, 1) * rk * 0.35
 
 ## the bottle launcher's rocket off out of its muzzle, its fuse burnt down: where you aim now (the enemy nearest the crosshair
 ## taken with it, as the rocket launcher's), and its kick
@@ -393,11 +400,10 @@ func _launch() -> void:
 	fuse_t = 0.0
 	var W := Custom.weapon("rocket"); var b := cam.global_basis; var f := -b.z; var muz := muzzle()
 	proj.rocket(muz, (f + b.y * 0.01).normalized(), W, rocket_lock())
-	var rk: float = W.recoil * (1.0 - ads * 0.35)
-	player.recoil_pitch += rk; player.pitch += rk * 0.55; player.yaw += randf_range(-1, 1) * rk * 0.35
+	_kick(W)
 	player.push(f, "rocket")
 	kick_z += W.kick; kick_rot += W.kick * 1.6; bloom = minf(bloom + W.bloom, 0.05); flash_t = 0.045
-	player.shake = maxf(player.shake, 0.12)
+	if not calm: player.shake = maxf(player.shake, 0.12)
 
 ## what a toy's shot looks and sounds like where it lands (nrm: the way out of what it struck, none in the open air; mark:
 ## a wall or the floor, not an enemy); returns whether the landing sound has been played for this shot

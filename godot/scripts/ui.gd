@@ -193,7 +193,9 @@ var key_mode := false   # a touch screen a key has been pressed on: its focus sh
 func _focus_first(n: Node) -> void:
 	if is_touch and not key_mode: return   # (1.65.0: a finger has no use for the focus, and its ring round 출동 looked like a choice made)
 	for c in n.find_children("*", "Button", true, false):
-		if (c as Button).is_visible_in_tree() and not (c as Button).disabled and (c as Button).has_meta("first"): (c as Button).grab_focus(); return
+		if (c as Button).is_visible_in_tree() and not (c as Button).disabled and (c as Button).has_meta("first"):
+			var keyed := title_keyed; title_keyed = false; (c as Button).grab_focus(); title_keyed = keyed   # (the focus a screen gives as it opens: no words for it, _title_focus)
+			return
 
 func open_sub(key: String) -> void:   # a screen opened from another: closing it goes back
 	back_stack.push_back(cur); show_screen(key)
@@ -225,6 +227,9 @@ func _ready() -> void:
 ## a keyboard on a touch screen (a tablet's): from its first key on, the screens' first buttons take the focus as on a computer
 func _input(e: InputEvent) -> void:
 	_swipe(e)   # (the board's pages: a finger drawn sideways over it, 1.66.0)
+	# (the 초기화면: a key or a pad moves the focus, a press of the mouse or a finger does not: _title_focus)
+	if e is InputEventKey or e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf((e as InputEventJoypadMotion).axis_value) > 0.5): title_keyed = true
+	elif e is InputEventMouseButton or e is InputEventScreenTouch: title_keyed = false
 	if not is_touch or key_mode or not (e is InputEventKey and (e as InputEventKey).pressed): return
 	key_mode = true
 	if cur != "" and screens.has(cur) and get_viewport().gui_get_focus_owner() == null:
@@ -240,16 +245,26 @@ func build() -> void:
 # ================= the 초기화면 (1.68.0, the owner's): the screen the game opens on =================
 # Three oblong boxes one under another in the middle of the screen: 이지모드, 하드모드, 로그인. A mode's box goes into the 메인메뉴
 # (the stage board) in that mode, as whoever is signed in on this device or as a guest; 로그인 goes into the 메인메뉴 of the mode
-# played last (the account brings it from any device: Store.mode), by way of the account's screen when nobody is signed in yet.
+# played last (the account brings it from any device: Store.wanted), by way of the account's screen when nobody is signed in yet.
 # The 메인메뉴's back button, Esc and its mode chip come back here (main.to_title). In the console's look: the dimmed yard behind,
 # the boxes framed as its panels, the amber kept for the focus.
 # 1.69.0 (the owner's): the two modes' boxes say their names only (what each turns on, the line under them until then, is gone);
-# who each is for shows beside the mouse while it is over the box (TITLE_HINT, written as the owner gave it, its spacing set)
+# who each is for shows beside the mouse while it is over the box (TITLE_HINT, written as the owner gave it, its spacing set).
+# 1.70.0 (the owner's): the mouse's words wait 0.3 s (TITLE_WAIT); a mode's box chosen with the keyboard (or a pad) has them
+# beside it; on a phone's browser they are the small line under the box's name (no mouse to hold over it). 로그인's line under
+# it only says who is signed in (a guest's "바로 전에 하던 모드로 · 진행 상황은 계정에" is gone). On the Android app and a tablet
+# (Store.easy_only: 이지모드 alone there) one box, 게임시작, into the 메인메뉴 in 이지모드
 const TITLE_HINT := {"easy": "초등학생, 유아 수준입니다", "hard": "일반적인 FPS를 해봤습니다"}
-var title_btns := {}   # "easy", "hard", "login": the three boxes
-var title_hint: PanelContainer   # the words beside the mouse over 이지모드 or 하드모드
+const TITLE_WAIT := 0.3   # how long the mouse is over a mode's box before who it is for shows
+var title_btns := {}   # "easy", "hard", "login", and "start" (게임시작: the Android app's and a tablet's alone)
+var title_hint: PanelContainer   # the words beside the mouse (or the box chosen with the keyboard) over 이지모드 or 하드모드
 var title_hint_lbl: Label
 var title_hint_key := ""   # the box they are shown for ("": none shown)
+var title_hint_by := ""    # shown by the "mouse" or by a "key"
+var title_wait_key := ""   # the mode's box the mouse is waiting over ("": none)
+var title_wait := 0.0      # how much longer it waits
+var title_mouse := Vector2.ZERO   # where the mouse is on the 초기화면 (the words go by it once the wait is over)
+var title_keyed := false   # the last thing pressed was a key (a keyboard's or a pad's): the focus it moves shows the words
 var title_brand: Control
 var title_login := false   # the account's screen opened from 로그인: once signed in (and the progress settled), on into the 메인메뉴
 var do_title: Callable     # back to the 초기화면 (main.to_title)
@@ -258,8 +273,8 @@ func _build_title() -> void:
 	var root := Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.visible = false; add_child(root); screens["title"] = root
 	var dim := ColorRect.new(); dim.color = Color(NIGHT, 0.5); dim.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(dim)
 	title_brand = Control.new(); title_brand.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(title_brand); title_brand.draw.connect(_draw_title_brand)
-	for k in ["easy", "hard", "login"]:
-		var b := Button.new(); b.focus_mode = Control.FOCUS_ALL; b.set_meta("key", k); b.set_meta("label", "로그인" if k == "login" else Store.MODE_NAME[k])
+	for k in ["easy", "hard", "login", "start"]:
+		var b := Button.new(); b.focus_mode = Control.FOCUS_ALL; b.set_meta("key", k); b.set_meta("label", "로그인" if k == "login" else ("게임시작" if k == "start" else Store.MODE_NAME[k]))
 		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
 			var sb := StyleBoxFlat.new()
 			match st:
@@ -271,9 +286,11 @@ func _build_title() -> void:
 			b.add_theme_stylebox_override(st, sb)
 		b.draw.connect(_draw_title_box.bind(b)); b.pressed.connect(_title_press.bind(k)); b.gui_input.connect(_shut_press.bind(b))   # (shut, 로그인 shakes)
 		b.button_down.connect(b.queue_redraw); b.button_up.connect(b.queue_redraw)
-		if TITLE_HINT.has(k): b.gui_input.connect(_title_hover.bind(b)); b.mouse_exited.connect(_title_unhint)
+		if TITLE_HINT.has(k):
+			b.gui_input.connect(_title_hover.bind(b)); b.mouse_exited.connect(_title_leave.bind(k))
+			b.focus_entered.connect(_title_focus.bind(b)); b.focus_exited.connect(_title_unfocus.bind(k))
 		root.add_child(b); title_btns[k] = b
-	(title_btns.easy as Button).set_meta("first", true)
+	for k in ["easy", "start"]: (title_btns[k] as Button).set_meta("first", true)   # (one of them is there: title_keys)
 	# (after the boxes, so drawn over them; never in the mouse's way)
 	title_hint = PanelContainer.new(); title_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE; title_hint.visible = false
 	var hs := _box(Color(NIGHT, 0.97), Color(INK, 0.75)); hs.content_margin_left = 12; hs.content_margin_right = 12; hs.content_margin_top = 7; hs.content_margin_bottom = 8
@@ -281,6 +298,9 @@ func _build_title() -> void:
 	title_hint_lbl = lbl("", f_body, 14, INK); title_hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE; title_hint.add_child(title_hint_lbl)
 	root.add_child(title_hint); root.visibility_changed.connect(_title_unhint)
 
+## the boxes there are: 게임시작 alone on the Android app and a tablet (이지모드 alone there, 1.70.0), else the modes and 로그인
+func title_keys() -> Array:
+	return ["start"] if Store.easy_only else ["easy", "hard", "login"]
 ## the boxes' size for the screen: [width, height, gap, the word's size, the line under it]
 func _title_geo() -> Array:
 	match _mode():
@@ -289,10 +309,11 @@ func _title_geo() -> Array:
 	return [340.0, 66.0, 10.0, 25, 11]
 func _layout_title() -> void:
 	if title_btns.is_empty(): return
-	var g := _title_geo(); var w: float = g[0]; var h: float = g[1]; var gap: float = g[2]
-	var top := roundf((size.y - (3.0 * h + 2.0 * gap)) / 2.0); var x := roundf((size.x - w) / 2.0)   # (the three in the very middle)
-	for i in 3:
-		var b: Button = title_btns[["easy", "hard", "login"][i]]; b.position = Vector2(x, top + i * (h + gap)); b.size = Vector2(w, h)
+	var g := _title_geo(); var w: float = g[0]; var h: float = g[1]; var gap: float = g[2]; var keys := title_keys(); var n := float(keys.size())
+	var top := roundf((size.y - (n * h + (n - 1.0) * gap)) / 2.0); var x := roundf((size.x - w) / 2.0)   # (in the very middle)
+	for k in title_btns: (title_btns[k] as Button).visible = keys.has(k)
+	for i in keys.size():
+		var b: Button = title_btns[keys[i]]; b.position = Vector2(x, top + i * (h + gap)); b.size = Vector2(w, h)
 	var bg := 24.0 if _mode() == "pc" else 12.0; var bh := minf(top - bg - 6.0, 120.0 if _mode() == "pc" else 70.0)   # (the name above them, where there is room)
 	title_brand.position = Vector2(0, top - bh - bg); title_brand.size = Vector2(size.x, bh); title_brand.visible = bh >= 40.0
 	title_brand.queue_redraw()
@@ -303,7 +324,7 @@ func _draw_title_brand() -> void:
 	title_brand.draw_string(f_title, Vector2(x, y), "야르", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK); title_brand.draw_string(f_title, Vector2(x + w1, y), "07", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, SODIUM)
 	if pc:
 		var t := "단독 작전 · 작업 지시서"; title_brand.draw_string(f_mono, Vector2((title_brand.size.x - _tw(f_mono, t, 11)) / 2.0, title_brand.size.y - 2.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL)
-## a box: the console's corner brackets and its word; under 로그인's, a line (who is signed in). A mode's word alone, in the middle
+## a box: the console's corner brackets and its word; under it, a line where there is one (title_sub). A word alone in the middle
 func _draw_title_box(b: Button) -> void:
 	var g := _title_geo(); var k := str(b.get_meta("key")); var r := Rect2(Vector2.ZERO, b.size)
 	_brackets(b, r)
@@ -315,34 +336,65 @@ func _draw_title_box(b: Button) -> void:
 	if sub == "": return
 	sub = _cut(sub, f_body, ss, b.size.x - 28.0)
 	b.draw_string(f_body, Vector2((b.size.x - _tw(f_body, sub, ss)) / 2.0, sy), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, ss, ALARM if (k == "login" and Cloud.asking()) else STEEL)
-## the line under a box's word: 로그인's only (the modes' boxes have none since 1.69.0: who each is for is by the mouse, TITLE_HINT)
+## the line under a box's word: on a phone's browser a mode's, who it is for (1.70.0: no mouse to hold over it there); 로그인's,
+## who is signed in (or that there is no account here, or that the server signed this device out). Else none
 func title_sub(k: String) -> String:
+	if TITLE_HINT.has(k): return TITLE_HINT[k] if hint_in_box() else ""
 	if k != "login": return ""
 	if not Cloud.enabled(): return "이 곳에서는 계정을 쓸 수 없습니다 · 비로그인으로 하세요"
 	if Cloud.signed_in():
 		if Cloud.asking(): return Cloud.id + " · 진행 상황을 골라야 합니다"
-		return Cloud.id + " · 바로 전에 하던 " + Store.MODE_NAME[Store.mode()] + "로"
-	if Cloud.lost: return "다시 로그인해 주세요 · 바로 전에 하던 모드로"
-	return "바로 전에 하던 모드로 · 진행 상황은 계정에"
-## the boxes as things stand (who is signed in; 로그인 shut where there is no account)
+		return Cloud.id + " · 바로 전에 하던 " + Store.MODE_NAME[Store.wanted()] + "로"
+	return "다시 로그인해 주세요" if Cloud.lost else ""
+## the modes' words in their boxes: a phone's browser (a touch screen, not a tablet's: the app and tablets have 게임시작 alone)
+func hint_in_box() -> bool: return is_touch and not Store.easy_only
+## the boxes as things stand (who is signed in; 로그인 shut where there is no account; which boxes there are)
 func refresh_title() -> void:
 	if title_btns.is_empty(): return
 	(title_btns.login as Button).disabled = not Cloud.enabled()
+	_layout_title()
 	for b in title_btns.values(): (b as Button).queue_redraw()
 
 ## the mouse moving over a mode's box: who the mode is for, just below and right of the pointer (on its other side where the
-## screen ends). A real mouse's only: a finger's touches, which Godot passes on as a mouse's too, show nothing (on a phone
-## there is no pointer to stay over a box, and the words would be left behind once the finger was lifted)
+## screen ends), once it has been there TITLE_WAIT (title_tick), then following it. A real mouse's only: a finger's touches,
+## which Godot passes on as a mouse's too, show nothing (on a phone there is no pointer to stay over a box: the words are in it)
 func _title_hover(e: InputEvent, b: Button) -> void:
-	if not (e is InputEventMouseMotion) or e.device == InputEvent.DEVICE_ID_EMULATION: return
-	var k := str(b.get_meta("key")); title_hint.visible = true
+	if not (e is InputEventMouseMotion) or e.device == InputEvent.DEVICE_ID_EMULATION or hint_in_box(): return
+	var k := str(b.get_meta("key")); title_mouse = b.position + (e as InputEventMouseMotion).position
+	if title_hint.visible and title_hint_by == "mouse" and title_hint_key == k: title_hint.position = hint_at(title_mouse, title_hint.size); return
+	if title_wait_key != k:
+		if title_hint.visible: _title_unhint()   # (a keyboard's words: the mouse has taken over)
+		title_wait_key = k; title_wait = TITLE_WAIT
+## the time going by on the 초기화면 (_process): the mouse's wait over a box, and at its end the words
+func title_tick(dt: float) -> void:
+	if title_wait_key == "": return
+	title_wait -= dt
+	if title_wait > 0.0: return
+	var k := title_wait_key; title_wait_key = ""
+	_title_show(k, "mouse"); title_hint.position = hint_at(title_mouse, title_hint.size)
+func _process(dt: float) -> void:
+	if title_wait_key != "": title_tick(dt)
+## a mode's box given the focus: by a key (title_keyed), who it is for beside the box at once; not the focus the screen gives its
+## first box as it opens, nor a press's
+func _title_focus(b: Button) -> void:
+	if not title_keyed or hint_in_box() or not b.is_visible_in_tree(): return
+	var k := str(b.get_meta("key")); title_wait_key = ""
+	_title_show(k, "key"); title_hint.position = hint_by(Rect2(b.position, b.size), title_hint.size)
+## the mouse off a mode's box: the words the mouse brought there go, and the wait for them (not the keyboard's, nor another box's:
+## the mouse may come straight onto the next box before it is off this one)
+func _title_leave(k: String) -> void:
+	if title_wait_key == k: title_wait_key = ""
+	if title_hint_key == k and title_hint_by == "mouse": _title_unhint()
+func _title_unfocus(k: String) -> void:
+	if title_hint_by == "key" and title_hint_key == k: _title_unhint()
+func _title_show(k: String, by: String) -> void:
+	title_hint.visible = true; title_hint_by = by
 	if title_hint_key != k:
 		title_hint_key = k; title_hint_lbl.text = TITLE_HINT[k]
 		title_hint_lbl.add_theme_font_size_override("font_size", int(_title_geo()[4]) + 1); title_hint.reset_size()
-	title_hint.position = hint_at(b.position + (e as InputEventMouseMotion).position, title_hint.size)
-## the mouse off the box, the box pressed, or the 초기화면 left: the words go
+## a box pressed, the 초기화면 left, or the mouse come onto a box where the keyboard's words are: the words go (and the mouse's wait)
 func _title_unhint() -> void:
-	title_hint_key = ""
+	title_hint_key = ""; title_hint_by = ""; title_wait_key = ""
 	if title_hint != null: title_hint.visible = false
 ## where words of size s go for the pointer at p on the 초기화면: below and right of it, clear of the arrow; on its left or above
 ## it where they would run off the screen, and never past its edges
@@ -352,20 +404,31 @@ func hint_at(p: Vector2, s: Vector2) -> Vector2:
 	if x + s.x > area.x - 8.0: x = p.x - 10.0 - s.x
 	if y + s.y > area.y - 8.0: y = p.y - 10.0 - s.y
 	return Vector2(clampf(x, 8.0, maxf(8.0, area.x - 8.0 - s.x)), clampf(y, 8.0, maxf(8.0, area.y - 8.0 - s.y))).round()
+## where words of size s go for the box r chosen with the keyboard: beside it on its right, level with its middle; on its left where
+## there is no room, under it where there is none either; never past the screen's edges
+func hint_by(r: Rect2, s: Vector2) -> Vector2:
+	var area: Vector2 = (screens.title as Control).size
+	var x := r.end.x + 12.0; var y := r.position.y + (r.size.y - s.y) / 2.0
+	if x + s.x > area.x - 8.0: x = r.position.x - 12.0 - s.x
+	if x < 8.0: x = r.position.x + (r.size.x - s.x) / 2.0; y = r.end.y + 6.0
+	return Vector2(clampf(x, 8.0, maxf(8.0, area.x - 8.0 - s.x)), clampf(y, 8.0, maxf(8.0, area.y - 8.0 - s.y))).round()
 
 func _title_press(k: String) -> void:
 	_title_unhint()
 	if k == "login": _title_login(); return
-	Store.set_mode(k); title_login = false; on_settings.call(); do_menu.call()   # (as whoever is signed in, or as a guest)
+	Store.set_mode("easy" if k == "start" else k); title_login = false; on_settings.call(); do_menu.call()   # (as whoever is signed in, or as a guest)
 ## 로그인: signed in already, on into the 메인메뉴 of the mode played last; else the account's screen first (and back here from it
 ## if it is closed). A choice of progress waiting is made there first
 func _title_login() -> void:
 	if not Cloud.enabled() or in_stage: return
 	if Cloud.signed_in() and not Cloud.asking(): _title_in(); return
 	open_account(); title_login = cur == "account"
-## signed in from the 초기화면 (the progress settled): into the 메인메뉴 of the mode played last, the account's if it was chosen later
+## signed in from the 초기화면 (the progress settled): into the 메인메뉴 of the mode played last, the account's if it was chosen
+## later (its progress brought to the top: Store.align)
 func _title_in() -> void:
-	title_login = false; on_settings.call(); do_menu.call()   # (the top line says who, and the mode: mode_chip)
+	title_login = false
+	if Store.align(): Store.persist()
+	on_settings.call(); do_menu.call()   # (the top line says who, and the mode: mode_chip)
 
 # ================= the main menu: the harbour control console =================
 # 1.66.0, the owner's pick from the UI comparison (its second design): the one colour kept for what to press (출동) and the stage
@@ -471,7 +534,7 @@ func _mode_btn() -> Button:
 	b.pressed.connect(func() -> void: if do_title.is_valid(): do_title.call())
 	return b
 func _mode_chip_text(long: bool) -> String:
-	return Store.MODE_NAME[Store.mode()] + (" · 바꾸기" if long else "")
+	return Store.MODE_NAME[Store.mode()] + (" · 바꾸기" if long and not Store.easy_only else "")   # (the Android app and a tablet: 이지모드 alone, nothing to change)
 
 func _draw_strip_brand() -> void:
 	var y := _base(f_title, 22, 0.0, strip_brand.size.y); var w := _tw(f_title, "야르 ", 22)
@@ -1309,8 +1372,8 @@ func _slider(name: String, key: String, lo: float, hi: float, step: float, show:
 	sl.value_changed.connect(func(v: float) -> void: Store.settings[key] = v; o.text = show.call(v); Store.persist_settings(); on_settings.call())
 	return h
 
-func _check(name: String, key: String) -> CheckBox:
-	var c := CheckBox.new(); c.text = name; c.button_pressed = bool(Store.settings[key]); c.add_theme_font_override("font", f_body); c.add_theme_font_size_override("font_size", 14); c.custom_minimum_size = Vector2(0, 44)
+func _check(name: String, key: String, dflt := false) -> CheckBox:
+	var c := CheckBox.new(); c.text = name; c.button_pressed = bool(Store.settings.get(key, dflt)); c.add_theme_font_override("font", f_body); c.add_theme_font_size_override("font_size", 14); c.custom_minimum_size = Vector2(0, 44)
 	c.toggled.connect(func(on: bool) -> void: Store.settings[key] = on; Store.persist_settings(); on_settings.call())
 	return c
 
@@ -1330,12 +1393,20 @@ func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 	into.add_child(_slider("터치 감도" if is_touch else "마우스 감도", "sens", 0.2, 3.0, 0.1, func(v: float) -> String: return "%.1f" % v))
 	into.add_child(_slider("음량", "vol", 0.0, 1.0, 0.05, func(v: float) -> String: return str(roundi(v * 100))))
 	into.add_child(_slider("음악", "music", 0.0, 1.0, 0.05, func(v: float) -> String: return str(roundi(v * 100))))   # (stage 5's music)
-	# the mode, chosen on the 초기화면 (1.68.0): what it turns on, and from the 메인메뉴's settings the way back there to change it
-	var mr := hbox(10); mr.set_meta("mode_row", true); into.add_child(mr); var ml := lbl("모드", f_body, 14, INK); ml.custom_minimum_size = Vector2(96, 0); mr.add_child(ml)
-	var mv := lbl(Store.MODE_NAME[Store.mode()], f_bold, 14, SODIUM); mv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; mr.add_child(mv)
-	if not in_stage and do_title.is_valid(): mr.add_child(btn("초기화면에서 바꾸기", "small", func() -> void: do_title.call()))
-	into.add_child(lbl("이지모드: 자동 사격(조준선에 적이나 12 m 안의 나무 상자가 오면 저절로 쏨)과 좀비 시체 자동 사격(스테이지 2: 서 있는 좀비를 쓰러뜨리면 조준이 저절로 그 시신으로 가서 한 발 쏘고 원래 보던 곳으로 돌아옴)이 켜집니다. 하드모드: 둘 다 꺼집니다."
-		+ ("" if not in_stage else " 모드는 초기화면에서 바꿉니다."), f_body, 12, STEEL, true))
+	# the mode, chosen on the 초기화면 (1.68.0): what it turns on, and from the 메인메뉴's settings the way back there to change it.
+	# 1.70.0 (the owner's): 이지모드's corpse shot may be turned off (its auto-fire may not, but on the Android app and a tablet,
+	# 이지모드 alone there: no mode to show, its two switches); 하드모드 never has either
+	if Store.easy_only:
+		var er := hbox(16); er.set_meta("easy_row", true); into.add_child(er)
+		er.add_child(_check("자동 사격", "easyAuto", true)); er.add_child(_check("좀비 시체 자동 사격", "easyCorpse", true))
+		into.add_child(lbl("자동 사격: 조준선에 적이나 12 m 안의 나무 상자가 오면 총이 저절로 쏩니다. 좀비 시체 자동 사격(스테이지 2): 서 있는 좀비를 쓰러뜨리면 조준이 저절로 그 시신으로 가서 한 발 쏘고 원래 보던 곳으로 돌아옵니다.", f_body, 12, STEEL, true))
+	else:
+		var mr := hbox(10); mr.set_meta("mode_row", true); into.add_child(mr); var ml := lbl("모드", f_body, 14, INK); ml.custom_minimum_size = Vector2(96, 0); mr.add_child(ml)
+		var mv := lbl(Store.MODE_NAME[Store.mode()], f_bold, 14, SODIUM); mv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; mr.add_child(mv)
+		if not in_stage and do_title.is_valid(): mr.add_child(btn("초기화면에서 바꾸기", "small", func() -> void: do_title.call()))
+		if Store.mode() == "easy": var cr0 := hbox(16); cr0.set_meta("easy_row", true); into.add_child(cr0); cr0.add_child(_check("좀비 시체 자동 사격", "easyCorpse", true))
+		into.add_child(lbl("이지모드: 자동 사격(조준선에 적이나 12 m 안의 나무 상자가 오면 저절로 쏨)은 늘 켜져 있고, 좀비 시체 자동 사격(스테이지 2: 서 있는 좀비를 쓰러뜨리면 조준이 저절로 그 시신으로 가서 한 발 쏘고 원래 보던 곳으로 돌아옴)은 끌 수 있습니다. 하드모드: 둘 다 쓸 수 없습니다. 진행 상황(기록, 클리어, 가방의 돈, 무기)은 모드마다 따로입니다."
+			+ ("" if not in_stage else " 모드는 초기화면에서 바꿉니다."), f_body, 12, STEEL, true))
 	if not is_touch:
 		var gr := hbox(10); into.add_child(gr); var gl := lbl("그래픽", f_body, 14, INK); gl.custom_minimum_size = Vector2(96, 0); gr.add_child(gl)
 		var gi := 0
@@ -1437,14 +1508,14 @@ func open_dialog(kind: String) -> void:
 	match kind:
 		"save":
 			dlg_head.text = "진행 상황 저장"; dlg_title.text = "저장 코드"; dlg_code.text = SaveCode.encode(Store.save, Store.money_lock, Store.ivory_lock, Store.own_lock); dlg_ok.text = "코드 복사"; dlg_cancel.text = "닫기"
-			dlg_text.text = "이 코드를 적어 두거나 복사해 두세요. 메인 메뉴의 불러오기에 넣으면 지금의 돈, 열린 스테이지, 깬 스테이지, 최단 기록, 무기 편성, 가진 총, 아이템과 상아, 총기 커스텀으로 돌아갑니다. 대여 중인 무기는 코드에 들어가지 않습니다."
+			dlg_text.text = "이 코드를 적어 두거나 복사해 두세요. " + Store.MODE_NAME[Store.mode()] + "의 진행 상황을 담은 코드입니다(모드마다 따로입니다). 메인 메뉴의 불러오기에 넣으면 지금의 돈, 열린 스테이지, 깬 스테이지, 최단 기록, 무기 편성, 가진 총, 아이템과 상아, 총기 커스텀으로 돌아갑니다. 대여 중인 무기는 코드에 들어가지 않습니다."
 			mail_in.text = str(Store.settings.get("mailTo", ""))
 		"load":
 			dlg_head.text = "진행 상황 불러오기"; dlg_title.text = "불러오기"; dlg_ok.text = "불러오기"; dlg_cancel.text = "취소"; dlg_in.placeholder_text = "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXX"
-			dlg_text.text = "저장할 때 받은 코드를 넣으세요. 지금 진행 상황은 코드의 내용으로 바뀌고, 대여 중인 무기는 반납됩니다(대여료는 돌려받지 않습니다)." + (" 로그인 중이라 계정의 진행 상황도 코드의 내용으로 바뀝니다." if Cloud.signed_in() else "")
+			dlg_text.text = "저장할 때 받은 코드를 넣으세요. 지금 하는 " + Store.MODE_NAME[Store.mode()] + "의 진행 상황이 코드의 내용으로 바뀌고" + _other_mode_kept() + ", 대여 중인 무기는 반납됩니다(대여료는 돌려받지 않습니다)." + (" 로그인 중이라 계정의 진행 상황도 코드의 내용으로 바뀝니다." if Cloud.signed_in() else "")
 		"reset":
-			dlg_head.text = "진행 상황 초기화"; dlg_title.text = "모두 지울까요?"; dlg_ok.text = "초기화"; dlg_cancel.text = "취소"
-			dlg_text.text = "돈, 열린 스테이지, 깬 기록, 최단 기록, 무기 편성, 대여 중인 무기, 가진 총, 아이템과 상아, 총기 커스텀을 모두 지우고 처음 상태로 돌아갑니다. 되돌릴 수 없으니 필요하면 먼저 저장 코드를 받아 두세요. 설정(감도, 음량, 개발자 모드)은 그대로입니다." + (" 로그인 중이라 계정에 저장된 진행 상황도 함께 지워집니다." if Cloud.signed_in() else "")
+			dlg_head.text = "진행 상황 초기화 · " + Store.MODE_NAME[Store.mode()]; dlg_title.text = "모두 지울까요?"; dlg_ok.text = "초기화"; dlg_cancel.text = "취소"
+			dlg_text.text = Store.MODE_NAME[Store.mode()] + "의 돈, 열린 스테이지, 깬 기록, 최단 기록, 무기 편성, 대여 중인 무기, 가진 총, 아이템과 상아, 총기 커스텀을 모두 지우고 처음 상태로 돌아갑니다" + _other_mode_kept() + ". 되돌릴 수 없으니 필요하면 먼저 저장 코드를 받아 두세요. 설정(감도, 음량, 개발자 모드)은 그대로입니다." + (" 로그인 중이라 계정에 저장된 진행 상황도 함께 지워집니다." if Cloud.signed_in() else "")
 		"dev":
 			dlg_head.text = "개발자 모드"; dlg_title.text = "비밀번호"; dlg_ok.text = "켜기"; dlg_cancel.text = "취소"; dlg_in.placeholder_text = "비밀번호"
 			dlg_text.text = "개발자 모드를 켜려면 비밀번호를 넣으세요. 켜면 모든 스테이지와 모든 총, 아이템을 무료로 쓸 수 있고 무적이 됩니다(무적은 설정에서 끌 수 있습니다)."
@@ -1454,6 +1525,12 @@ func open_dialog(kind: String) -> void:
 	(dlg_cancel if calm else dlg_ok).set_meta("first", true); (dlg_ok if calm else dlg_cancel).remove_meta("first")
 	open_sub("dlg")
 	if dlg_in.visible: dlg_in.grab_focus.call_deferred()
+
+## (1.70.0: each mode its own progress) the other mode's left as it is, said where there is one to play (not on the Android app
+## nor a tablet: 이지모드 alone there)
+func _other_mode_kept() -> String:
+	if Store.easy_only: return ""
+	return "(" + Store.MODE_NAME["hard" if Store.mode() == "easy" else "easy"] + "의 진행 상황은 그대로입니다)"
 
 ## the mail: the code, when, the stages cleared and the bag; to the address if one is written
 func mail_now() -> Dictionary:
@@ -1479,11 +1556,11 @@ func _dialog_ok() -> void:
 		"load":
 			var d = SaveCode.decode(dlg_in.text)
 			if d == null: dlg_msg.text = "코드가 맞지 않습니다. 글자를 다시 확인해 주세요."; Snd.play("empty"); return
-			Store.replace_save(d); Snd.play("buy"); close_sub()   # (the mode chosen stays: it is not progress)
+			Store.replace_save(d); Snd.play("buy"); close_sub()   # (this mode's progress: the other's and the mode chosen stay, 1.70.0)
 			var done: Array = Store.STAGE_ORDER.filter(func(st): return Store.save.cleared.has(st)).map(func(st): return Store.STAGE_TAG[st])
 			set_msg.text = "불러왔습니다 · 가방 " + Store.won(Store.save.money) + " · 깬 스테이지 " + (", ".join(done) if not done.is_empty() else "없음"); on_settings.call()
 		"reset":
-			Store.replace_save(); Snd.play("reload0"); close_sub(); set_msg.text = "모든 진행 상황을 지웠습니다"; on_settings.call()
+			Store.replace_save(); Snd.play("reload0"); close_sub(); set_msg.text = Store.MODE_NAME[Store.mode()] + "의 진행 상황을 모두 지웠습니다"; on_settings.call()
 		"dev":
 			if SaveCode.dev_hash(dlg_in.text.strip_edges()) != SaveCode.DEV_HASH: dlg_msg.text = "비밀번호가 틀렸습니다"; Snd.play("empty"); return
 			Store.settings.dev = true; Store.settings.god = true; Store.persist_settings(); close_sub(); set_msg.text = "개발자 모드 · 모든 스테이지와 모든 총을 쓸 수 있고 무적입니다"; render_settings()
@@ -1587,7 +1664,7 @@ func render_account() -> void:
 			_note("비밀번호를 잊었을 때 새 비밀번호를 정할 수 있는 하나뿐인 방법입니다. 지금 한 번만 보여 드리니 꼭 적어 두거나 복사해 두세요. 이 코드를 아는 사람은 비밀번호를 바꿀 수 있으니 남에게 보여 주지 마세요.", INK)
 		"ask":
 			ac_head.text = "계정 · 진행 상황 고르기"; ac_close.text = "나중에"
-			_note("이 기기와 계정(%s)의 진행 상황이 다릅니다. 어느 쪽으로 이어서 할지 골라 주세요. 고르지 않은 쪽의 진행 상황은 사라집니다." % Cloud.id, INK)
+			_note("이 기기와 계정(%s)의 진행 상황이 다릅니다. 어느 쪽으로 이어서 할지 골라 주세요. 두 모드의 진행 상황을 함께 고르며, 고르지 않은 쪽의 진행 상황은 사라집니다." % Cloud.id, INK)
 			var two := GridContainer.new(); two.columns = 2 if size.x >= 560.0 else 1; two.add_theme_constant_override("h_separation", 10); two.add_theme_constant_override("v_separation", 10)   # side by side where there is room: both in sight at once
 			two.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ac_body.add_child(two)
 			for side in ["device", "account"]:
@@ -1595,7 +1672,9 @@ func render_account() -> void:
 				var pv := vbox(6); pn.add_child(pv)
 				var saved_at := Cloud.when(int(Cloud.ask.get("updated", 0)))
 				pv.add_child(lbl("이 기기" if side == "device" else ("계정" + (" · 마지막 저장 " + saved_at if saved_at != "" else "")), f_bold, 14, SODIUM))
-				pv.add_child(lbl(Cloud.summary(Store.stored() if side == "device" else Cloud.ask.get("data", {})).replace(" · ", "\n"), f_body, 13, INK, true))   # (a line each: the bag, the stages, the guns)
+				for ms: Array in Cloud.summary(Store.stored() if side == "device" else Cloud.ask.get("data", {})):   # (each mode's own: 1.70.0)
+					pv.add_child(lbl(str(ms[0]), f_bold, 13, STEEL))
+					pv.add_child(lbl(str(ms[1]).replace(" · ", "\n"), f_body, 13, INK, true))   # (a line each: the bag, the stages, the guns)
 				pv.add_child(btn("이 기기 것으로 이어 하기" if side == "device" else "계정 것으로 이어 하기", "ghost", func() -> void: _account_choose(side)))
 		"me":
 			ac_head.text = "계정"; ac_ok.text = "닫기"

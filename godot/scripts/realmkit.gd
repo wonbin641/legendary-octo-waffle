@@ -295,7 +295,7 @@ func blast(f: Realm.Fighter) -> Dictionary:
 	for th: Dictionary in things.duplicate():
 		if obj.has(int(th.id)): hurt_thing(th, float(obj[int(th.id)]), "physical", f)
 	_say(f, "rm_cannon"); rm.look.cannon(f, ends, all_close)
-	if f.me and rm.player != null: rm.player.recoil_pitch += deg_to_rad(float(W.kick) * 2.0 if all_close else 2.4)   # (every shard home, close by: the view kicks up 3.5 degrees)
+	if f.me and rm.player != null and not (rm.guns != null and rm.guns.calm): rm.player.recoil_pitch += deg_to_rad(float(W.kick) * 2.0 if all_close else 2.4)   # (every shard home, close by: the view kicks up 3.5 degrees; not in 이지모드 on a computer, Guns.calm)
 	rm.note(["blast", f.id, got.size()])
 	return got
 

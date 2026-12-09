@@ -6362,6 +6362,19 @@ func _god_where_won(gm: Game, pl: Player) -> void:
 	check("…on the briefing: the switch where it works (a stage cleared: what such a run leaves out under it; 6-A: no rank, no spoils), none where it does not; it sets the one setting",
 		not b_new and b_won[0] and b_won[1] and b_won[2] == "무적" and b_won[3] and str(b_won[4]).begins_with("깬 스테이지라") and str(b_won[4]).contains("새 총") and b_off and b_back
 		and b_raid.begins_with("이긴 난이도라") and b_raid.contains("토벌 보상") and b_dev[0] and b_dev[1] == "무적 · 개발자 모드" and not b_dev[2], [b_new, b_won, b_off, b_back, b_raid, b_dev])
+	# (1.70.0, the owner's: 무적 on is no stage's default, in any mode) without developer mode it is off once a run is over (its
+	# result, or left from the pause: Main.god_off) and as the game starts (Store._ready), whatever it was left at; switched on in
+	# the menu, the briefing or the pause, it is for the run then. Developer mode's stays as it is
+	var mn = load("res://scripts/main.gd")
+	Store.settings.dev = false; Store.settings.god = true; mn.god_off(); var go_off: bool = not bool(Store.settings.god) and str(Store._read("settings").get("god")) == "false"
+	Store.settings.dev = true; Store.settings.god = true; mn.god_off(); var go_dev: bool = bool(Store.settings.god); Store.settings.dev = false
+	var keep_mem: Dictionary = Store._mem.duplicate(true); var keep_now: Dictionary = Store.settings.duplicate(true); var keep_sv: Dictionary = Store.save.duplicate(true)
+	Store._mem.settings = JSON.stringify({"god": true, "dev": false, "vol": 0.3}); Store._mem.save = JSON.stringify({"money": 77, "cleared": [1], "mode": "easy", "mode_t": 1800000000})
+	Store._ready(); var st_off: Array = [Store.settings.god, float(Store.settings.vol), str(Store._read("settings").get("god")), Store.mode(), int(Store.save.money)]
+	Store._mem.settings = JSON.stringify({"god": true, "dev": true}); Store._ready(); var st_dev: bool = bool(Store.settings.god)
+	Store._mem = keep_mem; Store.settings = keep_now; Store.save = keep_sv
+	check("1.70.0 (the owner's): 무적 is on in no stage as a run starts: without developer mode it is off once a run is over and as the game starts (the rest of the settings as they were, a save from before 1.70.0 its mode's progress); developer mode's stays on",
+		go_off and go_dev and st_off == [false, 0.3, "false", "easy", 77] and st_dev, [go_off, go_dev, st_off, st_dev])
 	Store.save = keep_save; Store.settings = keep_set; gm.banner = keep_banner; gm.begin(1)
 
 func _yard_music(gm: Game, en: Enemies, pl: Player, w: World, pr: Proj) -> void:
@@ -7453,7 +7466,9 @@ func _corpse_shot(gm: Game, en: Enemies, pl: Player, g: Guns, cam: Camera3D) -> 
 	var cu := Ui.new(); cu.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); cu.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
 	cu.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); cu.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf"); add_child(cu)
 	# (until 1.68.0 the corpse shot and auto-fire were a touch screen's two switches in the settings, a computer's had neither: now
-	# the mode turns them on, and the settings show the mode on any screen, with the way back to the 초기화면 from the 메인메뉴's)
+	# the mode turns them on, and the settings show the mode on any screen, with the way back to the 초기화면 from the 메인메뉴's.
+	# 1.70.0, the owner's: 이지모드's corpse shot has a switch again (its auto-fire none: always on), 하드모드 neither; the Android
+	# app and a tablet, 이지모드 alone there, no mode to show but both switches)
 	var found := func(touch: bool, stage := false) -> Array:
 		cu.is_touch = touch; cu.in_stage = stage; var box := VBoxContainer.new(); cu.add_child(box); cu._settings_rows(box, true); var out := [0, "", false]
 		for c in box.find_children("*", "CheckBox", true, false):
@@ -7464,11 +7479,11 @@ func _corpse_shot(gm: Game, en: Enemies, pl: Player, g: Guns, cam: Camera3D) -> 
 				for b in h.find_children("*", "Button", true, false): out[2] = out[2] or (b as Button).text == "초기화면에서 바꾸기"
 		box.free(); cu.in_stage = false; return out
 	cu.do_title = func() -> void: pass
-	var keep_mode := [Store.save.get("mode", ""), Store.save.get("mode_t", 0)]
-	Store.save.mode = "easy"; var rows_easy := [found.call(true), found.call(false)]; Store.save.mode = "hard"; var rows_hard := [found.call(true), found.call(false), found.call(true, true)]
-	Store.save.mode = keep_mode[0]; Store.save.mode_t = keep_mode[1]; cu.free()
-	check("the corpse shot and auto-fire have no switches of their own since 1.68.0 (a touch screen's two until then): the settings show the mode on a touch screen and a computer alike, with '초기화면에서 바꾸기' from the menu (not in a fight)",
-		rows_easy == [[0, "이지모드", true], [0, "이지모드", true]] and rows_hard == [[0, "하드모드", true], [0, "하드모드", true], [0, "하드모드", false]] and not Store.settings0(true).has("corpseShot"), [rows_easy, rows_hard])
+	Store.save.top = "easy"; var rows_easy := [found.call(true), found.call(false)]; Store.save.top = "hard"; var rows_hard := [found.call(true), found.call(false), found.call(true, true)]   # (the mode in play: whose progress the save holds, 1.70.0)
+	Store.easy_only = true; var rows_only := [found.call(true), found.call(true, true)]; Store.easy_only = false; cu.free()
+	check("the settings show the mode on a touch screen and a computer alike, with '초기화면에서 바꾸기' from the menu (not in a fight) (1.68.0); 1.70.0 (the owner's): 이지모드 with its corpse shot's switch (auto-fire none: always on), 하드모드 with neither; on the Android app and a tablet (이지모드 alone) no mode, the switches of both, on to begin with",
+		rows_easy == [[1, "이지모드", true], [1, "이지모드", true]] and rows_hard == [[0, "하드모드", true], [0, "하드모드", true], [0, "하드모드", false]] and rows_only == [[2, "", false], [2, "", false]]
+		and not Store.settings0(true).has("corpseShot") and Store.settings0(true).easyAuto and Store.settings0(false).easyCorpse, [rows_easy, rows_hard, rows_only])
 	Store.save = keep_save
 
 # ---------------- a touch screen's auto-fire leaves zebras alone (1.54.0, the owner's) ----------------
@@ -7837,12 +7852,14 @@ func _accounts() -> void:
 	var popped: bool = au.cur == "account" and au.ac_mode == "ask"
 	var sides: Array = (au.screens.account as Control).find_children("*", "Button", true, false).filter(func(b): return (b as Button).is_visible_in_tree() and (b as Button).text.ends_with("이어 하기")).map(func(b): return (b as Button).text)
 	var bags: Array = (au.screens.account as Control).find_children("*", "Label", true, false).filter(func(l): return (l as Label).text.begins_with("가방 ")).map(func(l): return (l as Label).text.get_slice("\n", 0))
+	var ask_modes: Array = (au.screens.account as Control).find_children("*", "Label", true, false).filter(func(l): return Store.MODE_NAME.values().has((l as Label).text)).map(func(l): return (l as Label).text)
 	au.back(); var later: bool = au.cur == "menu" and C.asking() and au.strip_l.text.contains("골라야 함")
 	au.open_sub("settings"); var set_ask: bool = shown.call("진행 상황 고르기"); au.open_account()
 	await au._account_choose("account")
-	check("the question of which progress opens by itself over the menu, with each side's bag and a button for each; put off (나중에), the menu and the settings go on saying it must be answered; answered, the account's progress is on the device",
-		popped and sides == ["이 기기 것으로 이어 하기", "계정 것으로 이어 하기"] and bags == ["가방 " + Store.won(350), "가방 " + Store.won(4444)] and later and set_ask and not C.asking() and int(Store.save.money) == 4444 and au.ac_mode == "me",
-		[popped, sides, bags, later, set_ask, C.asking(), Store.save.money, au.ac_mode])
+	check("the question of which progress opens by itself over the menu, with each side's bag and a button for each (1.70.0: each mode's, 이지모드's and 하드모드's: the progress here and the account's from before 1.70.0 are 하드모드's, a computer's never chosen); put off (나중에), the menu and the settings go on saying it must be answered; answered, the account's progress is on the device",
+		popped and sides == ["이 기기 것으로 이어 하기", "계정 것으로 이어 하기"] and bags == ["가방 " + Store.won(0), "가방 " + Store.won(350), "가방 " + Store.won(0), "가방 " + Store.won(4444)]
+		and ask_modes == ["이지모드", "하드모드", "이지모드", "하드모드"] and later and set_ask and not C.asking() and int(Store.save.money) == 4444 and au.ac_mode == "me",
+		[popped, sides, bags, ask_modes, later, set_ask, C.asking(), Store.save.money, au.ac_mode])
 	au._account_mode("del"); au.back(); var del_back: bool = au.cur == "account" and au.ac_mode == "me"   # (취소, Esc)
 	au._account_mode("del"); au.ac_pw.text = "screen pass"; await au._account_ok()
 	var gone: bool = au.ac_mode == "in" and not C.signed_in() and not srv.users.has("screen_kid") and au.ac_msg.text.contains("지웠습니다")
@@ -7855,7 +7872,8 @@ func _accounts() -> void:
 	# devices that chose differently are asked nothing, the later choice wins
 	var oh := func() -> Dictionary: return srv.users.old_hand.save
 	var d_m: Dictionary = Store.save0(); d_m.mode = "easy"; d_m.mode_t = 1800000000
-	var not_progress: bool = C.same(d_m, Store.save0()) and C.fresh(d_m) and not C.shape(d_m).contains("easy") and str(Store.save0().get("mode", "")) == ""
+	var sh_m = JSON.parse_string(C.shape(d_m))   # (1.70.0: the progress of each mode, the mode chosen not in it)
+	var not_progress: bool = C.same(d_m, Store.save0()) and C.fresh(d_m) and sh_m is Dictionary and sh_m.keys() == ["easy", "hard"] and not C.shape(d_m).contains("1800000000") and str(Store.save0().get("mode", "")) == ""
 	if C.asking(): await C.choose("device")
 	C._process(9.0)   # (anything waiting goes up first)
 	var r_m := int(oh.call().rev)
@@ -7878,15 +7896,16 @@ func _accounts() -> void:
 	Store.save.money = 5600; Store.persist(); C._process(3.0)
 	var asked_m: bool = C.asking()
 	await C.choose("device")
-	var dev_won: bool = asked_m and not C.asking() and int(oh.call().data.money) == 5600 and str(oh.call().data.mode) == "easy" and int(oh.call().data.mode_t) == t_m + 400 and Store.mode() == "easy"
-	# a save code loaded, or the progress wiped: the mode stays (it is not progress); nonsense in a save is no mode
-	Store.replace_save({"money": 1234}); var loaded: bool = int(Store.save.money) == 1234 and Store.mode() == "easy" and int(Store.save.mode_t) == t_m + 400
-	Store.replace_save(); var wiped: bool = int(Store.save.money) == 0 and Store.save.cleared.is_empty() and Store.mode() == "easy" and int(Store.save.mode_t) == t_m + 400
+	var dev_won: bool = asked_m and not C.asking() and int(Store.by_mode(oh.call().data).hard.money) == 5600 and str(oh.call().data.mode) == "easy" and int(oh.call().data.mode_t) == t_m + 400 and Store.mode() == "easy"   # (1.70.0: the progress was 하드모드's, kept as its own as 이지모드 came)
+	# a save code loaded, or the progress wiped: the mode stays (it is not progress), and the other mode's progress (1.70.0); nonsense
+	# in a save is no mode
+	Store.replace_save({"money": 1234}); var loaded: bool = int(Store.save.money) == 1234 and Store.mode() == "easy" and int(Store.save.mode_t) == t_m + 400 and int(Store.by_mode(Store.save).hard.money) == 5600
+	Store.replace_save(); var wiped: bool = int(Store.save.money) == 0 and Store.save.cleared.is_empty() and Store.mode() == "easy" and int(Store.save.mode_t) == t_m + 400 and int(Store.by_mode(Store.save).hard.money) == 5600
 	Store.save.mode = "nonsense"; Store.save.mode_t = "x"; Store.fix_save(); var fixed: bool = str(Store.save.mode) == "" and int(Store.save.mode_t) == 0
-	check("the mode chosen on the 초기화면 (1.68.0) goes up with the save but is not progress (a device that has only chosen one is still fresh); between devices the later choice wins with nobody asked: it comes down, it is kept as the account's progress comes down and goes up after, it goes up with this device's progress; a save code or a wipe keeps it; nonsense is none",
+	check("the mode chosen on the 초기화면 (1.68.0) goes up with the save but is not progress (a device that has only chosen one is still fresh); between devices the later choice wins with nobody asked: it comes down, it is kept as the account's progress comes down and goes up after, it goes up with this device's progress; a save code or a wipe keeps it (and, 1.70.0, the other mode's progress); nonsense is none",
 		not_progress and went_up and came_down and kept_mine and mine_up and dev_won and loaded and wiped and fixed, [not_progress, went_up, came_down, kept_mine, mine_up, dev_won, loaded, wiped, fixed])
 	var keep_af = Store.settings.get("autoFire", false)
-	Store.save.mode = ""; Store.settings.autoFire = true; var leg_touch := Store.mode(); Store.settings.autoFire = false; var leg_pc := Store.mode(); Store.settings.autoFire = keep_af
+	Store.save.mode = ""; Store.settings.autoFire = true; var leg_touch := Store.wanted(); Store.settings.autoFire = false; var leg_pc := Store.wanted(); Store.settings.autoFire = keep_af   # (the mode it is to play: Store.wanted, 1.70.0)
 	check("a device that has never chosen a mode plays as it did before the modes came: a touch screen with auto-fire on (as it starts) in 이지모드, a computer (or auto-fire turned off) in 하드모드",
 		leg_touch == "easy" and leg_pc == "hard" and bool(Store.settings0(true).autoFire) and not bool(Store.settings0(false).autoFire), [leg_touch, leg_pc])
 	# ---- the 초기화면 (1.68.0, the owner's): three boxes in the middle; a mode's box into the 메인메뉴 in that mode as a guest;
@@ -7909,22 +7928,45 @@ func _accounts() -> void:
 		var e := InputEventMouseMotion.new(); e.position = at; e.device = dev; (tb[k] as Button).gui_input.emit(e)
 	var hint := func() -> Array: return [au.title_hint.visible, au.title_hint_lbl.text if au.title_hint.visible else "", au.title_hint.position - (tb[au.title_hint_key] as Button).position if au.title_hint_key != "" else Vector2.ZERO]
 	var no_lines: bool = au.title_sub("easy") == "" and au.title_sub("hard") == ""
-	mv.call("easy", Vector2(120, 30)); var h_easy: Array = hint.call(); var h_size: Vector2 = au.title_hint.size
+	# (1.70.0, the owner's: the words once the mouse has stayed over the box 0.3 s, TITLE_WAIT; title_tick is the time going by)
+	mv.call("easy", Vector2(120, 30)); var h_soon: Array = hint.call(); au.title_tick(au.TITLE_WAIT - 0.05); var h_early: Array = hint.call(); au.title_tick(0.06)
+	var h_easy: Array = hint.call(); var h_size: Vector2 = au.title_hint.size
 	mv.call("easy", Vector2(200, 50)); var h_follow: Array = hint.call()
-	(tb.easy as Button).mouse_exited.emit(); var h_off: Array = hint.call()
-	mv.call("hard", Vector2(380, 70)); var h_hard: Array = hint.call(); (tb.hard as Button).mouse_exited.emit()
-	mv.call("login", Vector2(200, 40)); var h_login: Array = hint.call()
-	mv.call("easy", Vector2(120, 30), InputEvent.DEVICE_ID_EMULATION); var h_finger: Array = hint.call()
+	(tb.easy as Button).mouse_exited.emit(); var h_off: Array = hint.call(); au.title_tick(1.0); var h_off_later: Array = hint.call()
+	mv.call("hard", Vector2(380, 70)); au.title_tick(au.TITLE_WAIT + 0.01); var h_hard: Array = hint.call(); (tb.hard as Button).mouse_exited.emit()
+	mv.call("login", Vector2(200, 40)); au.title_tick(1.0); var h_login: Array = hint.call()
+	mv.call("easy", Vector2(120, 30), InputEvent.DEVICE_ID_EMULATION); au.title_tick(1.0); var h_finger: Array = hint.call()
+	# (the mouse straight from 하드모드 onto 이지모드, its leaving the first told after: 이지모드's wait goes on)
+	mv.call("hard", Vector2(380, 70)); mv.call("easy", Vector2(120, 30)); (tb.hard as Button).mouse_exited.emit(); au.title_tick(au.TITLE_WAIT + 0.01)
+	var h_straight: Array = hint.call(); (tb.easy as Button).mouse_exited.emit()
 	var edge: Vector2 = au.hint_at(Vector2(1275, 716), h_size); var corner: Vector2 = au.hint_at(Vector2(2, 2), h_size)
 	var h_kept: bool = Rect2(8, 8, 1264, 704).encloses(Rect2(edge, h_size)) and not Rect2(edge, h_size).has_point(Vector2(1275, 716)) and Rect2(8, 8, 1264, 704).encloses(Rect2(corner, h_size))
-	mv.call("easy", Vector2(120, 30))   # (up as the box is pressed: gone with it)
+	# (1.70.0, the owner's) a mode's box the keyboard (or a pad) gives the focus: who it is for beside it at once, on its right and
+	# level with it; gone as the focus moves on (to 로그인: none for it), and not for a focus given by the mouse or the screen
+	au.title_keyed = true; (tb.hard as Button).grab_focus(); var k_hard: Array = hint.call(); var k_size: Vector2 = au.title_hint.size; var k_by: String = au.title_hint_by
+	(tb.easy as Button).grab_focus(); var k_easy: Array = hint.call(); (tb.login as Button).grab_focus(); var k_login: Array = hint.call()
+	au.title_keyed = false; (tb.hard as Button).grab_focus(); var k_mouse: Array = hint.call(); (tb.hard as Button).release_focus()
+	var k_at: Vector2 = Vector2(412, roundf((86.0 - k_size.y) / 2.0)); var k_side: Vector2 = au.hint_by(Rect2(1100, 300, 160, 60), k_size); var k_under: Vector2 = au.hint_by(Rect2(0, 300, 1280, 60), k_size)
+	check("1.70.0 (the owner's): a mode's box chosen with the keyboard has who it is for beside it at once (on its right, level with its middle; on its left where the screen ends there, under it where it is as wide as the screen); none for 로그인, none for the mouse's or the screen's focus",
+		k_hard == [true, "일반적인 FPS를 해봤습니다", k_at] and k_by == "key" and k_easy[0] and k_easy[1] == "초등학생, 유아 수준입니다" and k_login == [false, "", Vector2.ZERO] and k_mouse == [false, "", Vector2.ZERO]
+		and k_side.x + k_size.x <= 1100.0 - 12.0 + 0.5 and absf(k_side.y + k_size.y / 2.0 - 330.0) <= 1.0 and k_under.y >= 366.0 - 0.5 and absf(k_under.x + k_size.x / 2.0 - 640.0) <= 1.0,
+		[k_hard, k_at, k_by, k_easy, k_login, k_mouse, k_side, k_under, k_size])
+	# (1.70.0, the owner's) a phone's browser: who each mode is for, small in its box under its name (no mouse to hold over it, no
+	# words beside it); 로그인 none for a guest (its 1.68.0 '바로 전에 하던 모드로 · 진행 상황은 계정에' gone)
+	au.is_touch = true; var ph_lines: Array = ["easy", "hard", "login"].map(func(k): return au.title_sub(k))
+	mv.call("easy", Vector2(120, 30)); au.title_tick(1.0); var ph_mouse: Array = hint.call(); au.title_keyed = true; (tb.hard as Button).grab_focus(); var ph_key: Array = hint.call()
+	(tb.hard as Button).release_focus(); au.title_keyed = false; au.is_touch = false
+	check("1.70.0 (the owner's): on a phone's browser 이지모드 and 하드모드 say who each is for under their names, small; nothing beside them; 로그인 says nothing for a guest",
+		ph_lines == ["초등학생, 유아 수준입니다", "일반적인 FPS를 해봤습니다", ""] and ph_mouse == [false, "", Vector2.ZERO] and ph_key == [false, "", Vector2.ZERO] and guest_sub == "", [ph_lines, ph_mouse, ph_key, guest_sub])
+	mv.call("easy", Vector2(120, 30)); au.title_tick(au.TITLE_WAIT + 0.01)   # (up as the box is pressed: gone with it)
 	(tb.easy as Button).pressed.emit()
 	var easy_in: bool = au.cur == "menu" and Store.mode() == "easy" and int(Store.save.mode_t) > 0 and not C.signed_in() and au.mode_chip.text.begins_with("이지모드") and menus[0] == 1
 	var h_pressed: bool = not au.title_hint.visible and au.title_hint_key == ""
-	check("the 초기화면's mode boxes (1.69.0, the owner's): their names alone, no line under them; a mouse over 이지모드 shows '초등학생, 유아 수준입니다' just below and right of the pointer, following it, over 하드모드 '일반적인 FPS를 해봤습니다'; off the box, over 로그인 or for a finger's touch nothing; kept on the screen at its edges; gone as a box is pressed",
-		no_lines and h_easy == [true, "초등학생, 유아 수준입니다", Vector2(136, 52)] and h_follow == [true, "초등학생, 유아 수준입니다", Vector2(216, 72)] and h_off == [false, "", Vector2.ZERO]
-		and h_hard == [true, "일반적인 FPS를 해봤습니다", Vector2(396, 92)] and h_login == [false, "", Vector2.ZERO] and h_finger == [false, "", Vector2.ZERO] and h_kept and h_pressed and h_size.x > 100.0 and h_size.y >= 24.0,
-		[no_lines, h_easy, h_follow, h_off, h_hard, h_login, h_finger, edge, corner, h_size, h_pressed])
+	check("the 초기화면's mode boxes (1.69.0, the owner's): their names alone, no line under them; a mouse over 이지모드 shows '초등학생, 유아 수준입니다' just below and right of the pointer, following it, over 하드모드 '일반적인 FPS를 해봤습니다'; off the box, over 로그인 or for a finger's touch nothing; kept on the screen at its edges; gone as a box is pressed. 1.70.0 (the owner's): only once the mouse has stayed over the box 0.3 s",
+		no_lines and h_soon == [false, "", Vector2.ZERO] and h_early == [false, "", Vector2.ZERO] and h_easy == [true, "초등학생, 유아 수준입니다", Vector2(136, 52)] and h_follow == [true, "초등학생, 유아 수준입니다", Vector2(216, 72)]
+		and h_off == [false, "", Vector2.ZERO] and h_off_later == [false, "", Vector2.ZERO] and h_hard == [true, "일반적인 FPS를 해봤습니다", Vector2(396, 92)] and h_login == [false, "", Vector2.ZERO] and h_finger == [false, "", Vector2.ZERO]
+		and h_straight == [true, "초등학생, 유아 수준입니다", Vector2(136, 52)] and h_kept and h_pressed and h_size.x > 100.0 and h_size.y >= 24.0,
+		[no_lines, h_soon, h_early, h_easy, h_follow, h_off, h_off_later, h_hard, h_login, h_finger, h_straight, edge, corner, h_size, h_pressed])
 	au.mode_chip.pressed.emit(); var chip_back: bool = au.cur == "title" and titles[0] == 2
 	(tb.hard as Button).pressed.emit(); var hard_in: bool = au.cur == "menu" and Store.mode() == "hard" and au.mode_chip.text.begins_with("하드모드")
 	au.do_title.call(); (tb.login as Button).pressed.emit(); var to_acct: bool = au.cur == "account" and au.ac_mode == "in" and au.title_login
@@ -7937,14 +7979,89 @@ func _accounts() -> void:
 	C.base = ""; au.do_title.call(); var off_sub: String = au.title_sub("login"); var shut_off: bool = (tb.login as Button).disabled
 	(tb.login as Button).pressed.emit(); shut_off = shut_off and au.cur == "title"; C.base = "http://check"; au.refresh_title()
 	check("the 초기화면 (1.68.0): three oblong boxes one under another in the very middle, 이지모드, 하드모드, 로그인; a mode's box goes into the 메인메뉴 in that mode as a guest (its chip in the top line goes back); 로그인 opens the account's screen, closed it comes back",
-		order == ["이지모드", "하드모드", "로그인"] and stacked and login_open and guest_sub.contains("바로 전에 하던 모드") and easy_in and chip_back and hard_in and to_acct and shut_back, [order, rects, guest_sub, easy_in, chip_back, hard_in, to_acct, shut_back])
+		order == ["이지모드", "하드모드", "로그인"] and stacked and login_open and easy_in and chip_back and hard_in and to_acct and shut_back, [order, rects, guest_sub, easy_in, chip_back, hard_in, to_acct, shut_back])
 	check("로그인 on the 초기화면: signed in there, into the 메인메뉴 of the mode played last (the account's 이지모드, chosen after this device's 하드모드); signed in already, its box says who and which mode and goes straight there; with no account to have, it is shut and says so",
 		in_last and signed_sub.contains("old_hand") and signed_sub.contains("이지모드") and straight and shut_off and off_sub.contains("쓸 수 없습니다"), [in_last, signed_sub, straight, shut_off, off_sub])
+	# (1.70.0, the owner's) the Android app and a tablet (Store.easy_only: 이지모드 alone there): one box, 게임시작, in the very
+	# middle, into the 메인메뉴 in 이지모드 whatever mode the account was played in last (its 하드모드 progress put aside for it)
+	if C.dirty: C._process(9.0)
+	Store.set_mode("hard"); var eo_hard_money := int(Store.save.money); Store.save.money = 4321; Store.persist(); C._process(9.0)
+	Store.easy_only = true; au.do_title.call()
+	var eo_boxes: Array = tb.keys().filter(func(k): return (tb[k] as Button).visible); var eo_r: Rect2 = (tb.start as Button).get_rect()
+	var eo_word: String = str((tb.start as Button).get_meta("label")); var n_eo: int = menus[0]
+	(tb.start as Button).pressed.emit()
+	var eo_in: bool = au.cur == "menu" and menus[0] == n_eo + 1 and Store.mode() == "easy" and str(Store.save.mode) == "easy" and int(Store.by_mode(Store.save).hard.money) == 4321 and au.mode_chip.text == "이지모드"
+	Store.easy_only = false; au.do_title.call(); var eo_back: Array = tb.keys().filter(func(k): return (tb[k] as Button).visible)
+	check("1.70.0 (the owner's): on the Android app and a tablet the 초기화면 is one box, 게임시작, in the very middle, into the 메인메뉴 in 이지모드 (the 하드모드 played last put aside, its progress its own); the chip offers no other mode",
+		eo_boxes == ["start"] and eo_word == "게임시작" and absf(eo_r.get_center().x - 640.0) <= 1.0 and absf(eo_r.get_center().y - 360.0) <= 1.0 and eo_in and eo_back == ["easy", "hard", "login"],
+		[eo_boxes, eo_word, eo_r, eo_in, au.mode_chip.text, eo_hard_money, eo_back])
 	au.free()
 	C.changed.disconnect(on_ev); C._forget()
 	for f in ["account_check", "account_check_before"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://%s.json" % f))
 	C.store_key = "account"; C.rounds = K.ROUNDS; C.idle = Callable(); C.mute()   # (and nothing goes to a server for the rest of the checks either)
+	await _modes_apart()
 	Store.save = keep_save; Store.fix_save(); Store.money_lock = keep_locks[0]; Store.ivory_lock = keep_locks[1]; Store.own_lock = keep_locks[2]; Store.persist()
+
+## each mode its own progress (1.70.0, the owner's: "진행 상황은 두 모드가 같이 쓰면 안돼. 기록, 클리어, 가방 돈, 무기가 모두
+## 각각 저장되야해"): Store.align swaps them as the mode does, Store.by_mode reads both from a save, Cloud compares them mode by mode
+func _modes_apart() -> void:
+	var C = Cloud; var keep_af = Store.settings.get("autoFire", false); Store.settings.autoFire = false; Store.easy_only = false   # (a computer)
+	Store.save = Store.save0(); Store.fix_save(); var ma_top0: String = Store.save.top   # (never chosen: the mode played here, 하드모드)
+	Store.save.money = 700; Store.save.cleared = [1, 2]; Store.save.best = {"t1": 90}; Store.save.owned = ["rifle"]; Store.save.loadout[1] = "rifle"
+	Store.set_mode("easy")
+	var ma_easy0: Array = [Store.mode(), int(Store.save.money), Store.save.cleared.duplicate(), Store.save.best.duplicate(), Store.save.owned.duplicate(), Store.save.loadout[1]]
+	Store.save.money = 40; Store.save.cleared = [1]
+	Store.set_mode("hard")
+	var ma_hard: Array = [Store.mode(), int(Store.save.money), Store.save.cleared.duplicate(), Store.save.best.duplicate(), Store.save.owned.duplicate(), Store.save.loadout[1]]
+	Store.set_mode("easy"); var ma_easy1: Array = [Store.mode(), int(Store.save.money), Store.save.cleared.duplicate()]
+	var ma_bm: Dictionary = Store.by_mode(Store.save); var ma_stored: Dictionary = Store._read("save")
+	check("each mode its own progress (1.70.0, the owner's): 하드모드's money, stages, records and guns stay its own as 이지모드 is chosen (which starts with none of them) and come back as 하드모드 is chosen again, 이지모드's with it; the save on the device holds both",
+		ma_top0 == "hard" and ma_easy0 == ["easy", 0, [], {}, [], null] and ma_hard == ["hard", 700, [1, 2], {"t1": 90}, ["rifle"], "rifle"] and ma_easy1 == ["easy", 40, [1]]
+		and int(ma_bm.easy.money) == 40 and int(ma_bm.hard.money) == 700 and Store.save.stash.keys() == ["hard"] and str(ma_stored.top) == "easy" and int(ma_stored.stash.hard.money) == 700,
+		[ma_top0, ma_easy0, ma_hard, ma_easy1, ma_bm.easy.money, ma_bm.hard.money])
+	# in a stage (its locks on) nothing changes places: a mode the account brings then waits for the menu (main.to_menu)
+	Store.money_lock = 40; Store.save.mode = "hard"; var ma_held: bool = not Store.align() and Store.mode() == "easy" and int(Store.save.money) == 40
+	Store.money_lock = null; var ma_menu: bool = Store.align() and Store.mode() == "hard" and int(Store.save.money) == 700
+	check("…never in a stage (its locks on): the mode chosen elsewhere meanwhile has its progress brought in the menu", ma_held and ma_menu, [ma_held, ma_menu])
+	# the account sees the two modes' progress, wherever each is in the save; the choice of progress shows both
+	var lay_hard: Dictionary = Store.stored(); Store.set_mode("easy"); var lay_easy: Dictionary = Store.stored()   # (the save itself, out of a stage: the one before the change left whole by it)
+	var other: Dictionary = lay_easy.duplicate(true); other.stash.hard.money = 701
+	var sm: Array = C.summary(lay_easy)
+	check("…the account compares the two modes' progress whichever is at the top of the save (the same progress: nothing to ask; 하드모드's alone changed: not the same), and its choice shows both modes' lines",
+		lay_hard.top == "hard" and lay_easy.top == "easy" and C.same(lay_hard, lay_easy) and not C.same(lay_easy, other) and not C.fresh(lay_easy) and sm.size() == 2 and sm[0][0] == "이지모드" and sm[1][0] == "하드모드"
+		and str(sm[0][1]).begins_with("가방 ") and str(sm[1][1]).contains("클리어 2 /") and str(sm[0][1]).contains("클리어 1 /"), [sm, lay_hard.top, lay_easy.top])
+	# the save code: this mode's progress alone, out and in; the other's stays
+	var code: String = SaveCode.encode(Store.save); Store.set_mode("hard"); var hard_code: String = SaveCode.encode(Store.save)
+	Store.replace_save(SaveCode.decode(code)); var sc_in: Array = [Store.mode(), int(Store.save.money), Store.save.cleared.duplicate(), int(Store.by_mode(Store.save).easy.money)]
+	Store.replace_save(SaveCode.decode(hard_code))
+	check("…a save code holds the mode in play's progress alone: 이지모드's code loaded in 하드모드 puts 이지모드's progress there, 이지모드's own left as it was",
+		code != hard_code and sc_in == ["hard", 40, [1], 40] and int(Store.save.money) == 700, [sc_in])
+	# a save from before 1.70.0 (both modes played on one progress): the mode chosen last has it, never chosen the mode played
+	# here; on the Android app and a tablet (이지모드 alone) one chosen 하드모드 is put aside for it and 이지모드 starts afresh
+	var old: Dictionary = Store.save0(); old.money = 321; old.cleared = [1]; old.mode = "easy"; old.mode_t = 1800000000
+	Store.save = Store.save0(); Store.save.merge(old.duplicate(true), true); Store.fix_save()
+	var mg_easy: Array = [Store.save.top, Store.mode(), int(Store.save.money), int(Store.by_mode(Store.save).hard.money)]
+	var old2: Dictionary = old.duplicate(true); old2.mode = ""; old2.mode_t = 0
+	Store.save = Store.save0(); Store.save.merge(old2, true); Store.fix_save(); var mg_none: Array = [Store.save.top, int(Store.save.money)]
+	Store.easy_only = true; var old3: Dictionary = old.duplicate(true); old3.mode = "hard"
+	Store.save = Store.save0(); Store.save.merge(old3, true); Store.fix_save(); var mg_moved: bool = Store.align()
+	var mg_app: Array = [Store.mode(), int(Store.save.money), int(Store.by_mode(Store.save).hard.money)]
+	Store.save = Store.save0(); Store.save.merge(old2.duplicate(true), true); Store.fix_save(); var mg_app_none: Array = [Store.save.top, int(Store.save.money)]; Store.easy_only = false
+	check("…a save from before 1.70.0: its progress the mode's chosen last (the other mode afresh), never chosen the mode played here (a computer's 하드모드, the app's 이지모드); on the Android app and a tablet one whose 하드모드 was chosen last has that progress put aside for 하드모드, 이지모드 afresh",
+		mg_easy == ["easy", "easy", 321, 0] and mg_none == ["hard", 321] and mg_moved and mg_app == ["easy", 0, 321] and mg_app_none == ["easy", 321], [mg_easy, mg_none, mg_moved, mg_app, mg_app_none])
+	# the account's server takes 16 KB of a save: both modes' progress full to the brim go in
+	var guns: Array = Weapons.LIST.keys().filter(func(id): return id != "pistol")
+	var big: Dictionary = Store.save0(); big.money = 999999999; big.cleared = Array(Store.STAGE_ORDER).duplicate(); big.owned = guns.duplicate(); big.rented = guns.duplicate()
+	for i in 80: big.best["k%02d" % i] = 99999   # (more best times and ranks than the game keeps)
+	big.loadout = ["pistol"] + guns.slice(0, 6); big.items = {"helmet": 1, "vest": 10, "jet": 1, "ivory": 63}; big.mite = "spared"
+	for id in Weapons.LIST: big.custom[id] = {"sight": Custom.PARTS.sight.list[-1].id, "muzzle": Custom.PARTS.muzzle.list[-1].id, "under": Custom.PARTS.under.list[-1].id, "paint": Custom.PAINTS[-1].id}
+	big.raid = {"mat": {"heart": 99999, "shard": 99999, "sulfur": 99999}, "coins": 9999999, "relics": RaidLoot.RELICS.keys(), "looks": RaidLoot.LOOKS.keys(), "wear": RaidLoot.LOOKS.keys(), "boxes": 99,
+		"titles": RaidLoot.TITLES.keys(), "title": RaidLoot.TITLES.keys()[0], "cleared": RaidLoot.DIFF.keys(), "feats": RaidLoot.FEATS.keys() + RaidLoot.TITLES.keys(), "runs": 99999, "ward": "dwarf"}
+	Store.save = Store.save0(); Store.replace_save(big.duplicate(true)); Store.set_mode("easy" if Store.mode() == "hard" else "hard"); Store.replace_save(big.duplicate(true))
+	var big_n: int = JSON.stringify(Store.stored()).to_utf8_buffer().size(); var big_bm: Dictionary = Store.by_mode(Store.save)
+	check("…both modes' progress full to the brim (every stage, gun, part, record and spoil) is still well under the 16 KB the account's server takes of a save",
+		big_n < 16384 * 0.75 and (big_bm.easy.cleared as Array).size() == Store.STAGE_ORDER.size() and (big_bm.hard.cleared as Array).size() == Store.STAGE_ORDER.size() and int(big_bm.hard.money) == 999999999, "%d bytes" % big_n)
+	Store.settings.autoFire = keep_af
 
 ## stage 5's things to throw (1.61.0, the owner's ask: the 콩알탄, the 탄산음료 캔 폭탄 and the 분필 가루 지우개 as models of the
 ## best quality, with their effects and their sounds): ThrowArt's models, thrown by Throws (G, T, Z), what each does and sounds like
@@ -10061,6 +10178,12 @@ func _realm_fights(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: Worl
 	check("five to the magazine, then 1.8 s to load, and as it is loaded its steam scalds whoever stands right by (15, fire) and gives two seconds back to the dwarf's dash",
 		vented.size() == 1 and near.call(float(vented[0][3]), 15.0) and vented[0][4] == "fire" and loading and reloaded and near.call(dash_left, 6.0 - 0.5 - 2.0, 0.02), [vented, loading, reloaded, dash_left])
 	g.trigger = false
+	# (1.70.0, the owner's) 이지모드 on a computer (Guns.calm: the view's kick and shake made the owner sick): every shard home,
+	# the blast kicks the view no more; its harm the same
+	set_up.call("dwarf"); put.call(oc, 3.0); aim.call(oc.pos + Vector3(0, 1.1, 0)); g.calm = true; var rp_calm := pl.recoil_pitch
+	g.trigger = true; step.call(0.02); g.trigger = false; g.calm = false; var calm_one: Array = hurts.call(oc, "cannon")
+	check("이지모드 on a computer (Guns.calm, 1.70.0): the cannon's blast, every shard home, kicks the view no more; its harm the same (140 into an orc three metres off)",
+		rp_calm == 0.0 and pl.recoil_pitch == 0.0 and calm_one.size() == 1 and near.call(float(calm_one[0][3]), 140.0, 0.001), [rp_calm, rad_to_deg(pl.recoil_pitch), calm_one])
 	set_up.call("dwarf"); put.call(oc, 16.0); aim.call(oc.pos + Vector3(0, 1.1, 0)); g.trigger = true; step.call(0.02); g.trigger = false
 	var far_d: float = total.call(oc, "cannon"); var per_far := 14.0 * lerpf(1.0, 0.3, (16.0 - oc.R - 9.0) / 15.0)
 	check("far off its shards are weak and wide: at 16 m each is worth about two thirds, and not all of them find an orc", far_d > 0.0 and far_d < 10.0 * per_far + 0.5 and far_d < 100.0, [far_d, per_far])

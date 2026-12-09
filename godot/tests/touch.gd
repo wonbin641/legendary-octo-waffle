@@ -97,6 +97,28 @@ func _ready() -> void:
 	await _lift(e_at + Vector2(14, 4)); await _frames(3)
 	check("a finger on the 초기화면's 이지모드, moved on it before it is lifted, brings none of the words a mouse over it does (1.69.0), and still goes in",
 		t_no_words and ui.cur == "menu" and Store.mode() == "easy", [t_no_words, ui.cur, Store.mode()])
+	# (1.70.0, the owner's) on a phone's browser, who each mode is for in its box, small, under its name (no mouse to hold over it),
+	# whole; on the Android app and a tablet (Store.easy_only: 이지모드 alone there) one box, 게임시작, in the middle and big enough
+	# for a finger, into the 메인메뉴 in 이지모드 with auto-fire and the corpse shot on as its two switches start, each of which can
+	# be turned off there (its auto-fire still has bugs on the app); the chip names the mode and offers no other
+	var p_lines: Array = ["easy", "hard"].map(func(k): return ui.title_sub(k)); var p_ss: int = ui._title_geo()[4]
+	var p_whole: bool = ["easy", "hard"].all(func(k): return ui._tw(ui.f_body, ui.TITLE_HINT[k], p_ss) <= (ui.title_btns[k] as Button).size.x - 28.0)
+	check("1.70.0 (the owner's): on a phone's browser the 초기화면's 이지모드 and 하드모드 have who each is for small under their names, whole",
+		p_lines == ["초등학생, 유아 수준입니다", "일반적인 FPS를 해봤습니다"] and p_whole and p_ss <= 13 and ui.hint_in_box(), [p_lines, p_whole, p_ss])
+	Store.easy_only = true; main.to_title(); await _frames(3)
+	var s_keys: Array = ui.title_btns.keys().filter(func(k): return (ui.title_btns[k] as Button).is_visible_in_tree())
+	var s_r: Rect2 = (ui.title_btns.start as Button).get_global_rect(); var s_issues: Array = ui.audit(); var s_mid: Vector2 = ui.get_global_rect().get_center()
+	var s_word: String = ui.title_btns.start.get_meta("label"); var s_sub: String = ui.title_sub("start")
+	await _tap(s_r.get_center()); await _frames(3)
+	var s_in: bool = ui.cur == "menu" and Store.mode() == "easy" and main.guns.auto_fire and main.guns.corpse_shot and ui.mode_chip.text == "이지모드"
+	Store.settings.easyAuto = false; main.apply_settings(); var s_auto_off: bool = not main.guns.auto_fire and main.guns.corpse_shot
+	Store.settings.easyCorpse = false; main.apply_settings(); var s_both_off: bool = not main.guns.auto_fire and not main.guns.corpse_shot
+	Store.settings.easyAuto = true; Store.settings.easyCorpse = true; Store.easy_only = false; main.apply_settings(); main.to_title(); await _frames(2)
+	var s_back: bool = ui.title_btns.keys().filter(func(k): return (ui.title_btns[k] as Button).is_visible_in_tree()) == ["easy", "hard", "login"]
+	check("1.70.0 (the owner's): on the Android app and a tablet the 초기화면 is one box, 게임시작, in the middle and big enough for a finger, into the 메인메뉴 in 이지모드 (auto-fire and the corpse shot on as they start; each can be turned off there); the chip names the mode alone",
+		s_keys == ["start"] and s_word == "게임시작" and s_sub == "" and s_issues.is_empty() and s_r.size.x >= 300.0 and s_r.size.y >= 60.0 and s_r.get_center().distance_to(s_mid) < 2.0 \
+		and s_in and s_auto_off and s_both_off and s_back, [s_keys, s_word, s_sub, s_issues, s_r, s_mid, s_in, ui.mode_chip.text, s_auto_off, s_both_off, s_back])
+	await _tap((tbs[0] as Rect2).get_center()); await _frames(3)   # (into the 메인메뉴 in 이지모드 again, as the checks after go on)
 	if "--only=title" in OS.get_cmdline_user_args():   # (CLAUDE.md: an odd version runs the checks of what it changed: here the 초기화면's)
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		print("ALL OK" if fails == 0 else "%d FAILED" % fails); get_tree().quit(1 if fails > 0 else 0); return
@@ -186,14 +208,17 @@ func _ready() -> void:
 	# stage 2's zombie corpse shot (Guns._corpse_shot): until 1.68.0 the phone's own setting, on at first; since then 이지모드's,
 	# with auto-fire (the owner's): on in 이지모드, off in 하드모드, and a player who never chose plays as before (on)
 	# (the jab at a crate in reach stays the touch screen's in both modes)
-	var keep_m := [Store.save.get("mode", ""), Store.save.get("mode_t", 0)]; var keep_af = Store.settings.get("autoFire", false)
-	Store.save.mode = ""; Store.settings.autoFire = Store.settings0(true).autoFire; main.apply_settings()   # (as a new player on the phone has it)
+	# (1.70.0, the owner's: a phone's browser keeps auto-fire on in 이지모드, its corpse shot can be turned off; 하드모드 has
+	# neither. The save's progress read as the other mode's for the check, as nothing is swapped in a fight: Store.align)
+	var keep_m := [Store.save.get("mode", ""), Store.save.get("mode_t", 0), Store.save.get("top", "")]; var keep_af = Store.settings.get("autoFire", false)
+	Store.save.mode = ""; Store.save.erase("top"); Store.settings.autoFire = Store.settings0(true).autoFire; main.apply_settings()   # (as a new player on the phone has it)
 	var cs_new: bool = main.guns.corpse_shot and main.guns.auto_fire and main.guns.auto_jab; Store.settings.autoFire = keep_af
-	Store.save.mode = "hard"; main.apply_settings(); var cs_off: bool = not main.guns.corpse_shot and not main.guns.auto_fire and main.guns.auto_jab
-	Store.save.mode = "easy"; main.apply_settings(); var cs_on: bool = main.guns.corpse_shot and main.guns.auto_fire and main.guns.auto_jab
-	Store.save.mode = keep_m[0]; Store.save.mode_t = keep_m[1]; main.apply_settings()
-	check("on the phone the zombie corpse shot comes with 이지모드 (with auto-fire), and is off in 하드모드; one who never chose plays on with it, as the phone app did; the jab at a crate stays on in both",
-		cs_new and cs_off and cs_on, [main.look_mode, cs_new, cs_off, cs_on])
+	Store.save.top = "hard"; main.apply_settings(); var cs_off: bool = not main.guns.corpse_shot and not main.guns.auto_fire and main.guns.auto_jab
+	Store.save.top = "easy"; main.apply_settings(); var cs_on: bool = main.guns.corpse_shot and main.guns.auto_fire and main.guns.auto_jab and not main.guns.calm
+	Store.settings.easyCorpse = false; main.apply_settings(); var cs_switch: bool = not main.guns.corpse_shot and main.guns.auto_fire; Store.settings.easyCorpse = true
+	Store.save.mode = keep_m[0]; Store.save.mode_t = keep_m[1]; Store.save.top = keep_m[2]; main.apply_settings()
+	check("on the phone the zombie corpse shot comes with 이지모드 (with auto-fire), and is off in 하드모드; one who never chose plays on with it, as the phone app did; the jab at a crate stays on in both; 1.70.0: 이지모드's corpse shot turned off by its switch leaves auto-fire on, and a touch screen's view kicks as before",
+		cs_new and cs_off and cs_on and cs_switch, [main.look_mode, cs_new, cs_off, cs_on, cs_switch])
 	# a finger on the jump or the down button (flying) as the pause comes, lifted only in the pause: let go with the pause, so
 	# neither stays held when the fight goes on (bug-note 14: it once flew on up, or down, by itself)
 	main.player.jet_on = true; main.player.jet_t = 10.0; await _frames(); var tb: Dictionary = main._touch_buttons(); var still := []   # (flying, with fuel: the down button shows)

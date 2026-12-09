@@ -226,22 +226,22 @@ func delete_account(password: String) -> Dictionary:
 	return {"ok": true}
 
 # ---------------- which progress ----------------
-## a save as the game holds it once loaded, as text: two saves are the same progress when these are the same
+## a save's progress as the game holds it once loaded, as text: two saves are the same progress when these are the same. Each
+## mode's (1.70.0: Store.by_mode), whichever is at the top; the mode chosen is not progress (_mode_merge)
 func shape(d: Dictionary) -> String:
-	var keep: Dictionary = Store.save
-	Store.save = Store.save0()
-	var j = JSON.parse_string(JSON.stringify(d))
-	if j is Dictionary: Store.save.merge(j, true)
-	Store.fix_save(); Store.save.erase("mode"); Store.save.erase("mode_t")   # (the mode chosen is not progress: _mode_merge)
-	var out := JSON.stringify(Store.save); Store.save = keep
-	return out
+	return JSON.stringify(Store.by_mode(d))
 func same(a: Dictionary, b: Dictionary) -> bool: return shape(a) == shape(b)
 func fresh(a: Dictionary) -> bool: return shape(a) == shape(Store.save0())
 
-## a save in a line, for the choice: the bag, the stages cleared, the guns owned
-static func summary(d: Dictionary) -> String:
-	var cl = d.get("cleared", []); var ow = d.get("owned", [])
-	return "가방 %s · 클리어 %d / %d · 가진 총 %d자루" % [Store.won(int(d.get("money", 0))), (cl as Array).size() if cl is Array else 0, Store.playable().size(), ((ow as Array).size() if ow is Array else 0) + 1]
+## a save for the choice, mode by mode (1.70.0: each has its own progress): [the mode's name, its line], its line the bag, the
+## stages cleared and the guns owned
+func summary(d: Dictionary) -> Array:
+	var bm := Store.by_mode(d); var out := []
+	for m in Store.MODES: out.push_back([Store.MODE_NAME[m], line_of(bm[m])])
+	return out
+static func line_of(p: Dictionary) -> String:
+	var cl = p.get("cleared", []); var ow = p.get("owned", [])
+	return "가방 %s · 클리어 %d / %d · 가진 총 %d자루" % [Store.won(int(p.get("money", 0))), (cl as Array).size() if cl is Array else 0, Store.playable().size(), ((ow as Array).size() if ow is Array else 0) + 1]
 
 ## a moment on the server's clock, as this device's day and time
 static func when(unix: int) -> String:
@@ -263,7 +263,7 @@ func _in_step(remote: Dictionary) -> void:
 	if dirty: _wait = 0.0
 	_keep(); changed.emit("sync")
 
-## the mode chosen on the 초기화면 (Store.mode) is not progress: between this device and the account the one chosen later wins,
+## the mode chosen on the 초기화면 (Store.wanted) is not progress: between this device and the account the one chosen later wins,
 ## and nobody is asked. The account's, if later, comes down here; true when this device's is the later (it has to go up)
 static func mode_of(d: Dictionary) -> Array:
 	var t = d.get("mode_t", 0)
@@ -272,9 +272,14 @@ func _mode_merge(remote_data) -> bool:
 	if not (remote_data is Dictionary): return false
 	var mine := mode_of(Store.save); var theirs := mode_of(remote_data)
 	if int(theirs[1]) > int(mine[1]) and Store.MODES.has(theirs[0]):
-		_applying = true; Store.save.mode = theirs[0]; Store.save.mode_t = theirs[1]; Store.persist(); _applying = false
+		_applying = true; Store.save.mode = theirs[0]; Store.save.mode_t = theirs[1]; _line_up(); Store.persist(); _applying = false
 		changed.emit("mode"); return false
 	return int(mine[1]) > int(theirs[1])
+## the progress of the mode to play to the top of the save (Store.align, 1.70.0), when the game is at rest: under a stage in play
+## it goes on in the mode it began in, and the move waits for the 메인메뉴 (main.to_menu)
+func _line_up() -> bool:
+	if idle.is_valid() and not idle.call(): return false
+	return Store.align()
 
 ## the account's progress in place of this device's (which is kept aside, as account_before in the game's storage)
 func _apply(remote: Dictionary) -> void:
@@ -284,7 +289,7 @@ func _apply(remote: Dictionary) -> void:
 	Store.save = Store.save0(); Store.save.merge((remote.data as Dictionary).duplicate(true), true); Store.fix_save()
 	var keep: bool = int(mine[1]) > int(Store.save.mode_t)   # (this device's mode was chosen later than the account's: it stays, and goes up)
 	if keep: Store.save.mode = mine[0]; Store.save.mode_t = mine[1]
-	Store.persist()
+	_line_up(); Store.persist()   # (the mode to play's progress at the top: 1.70.0)
 	_applying = false
 	rev = int(remote.get("rev", 0)); at = int(remote.get("updated", 0)); dirty = keep; incoming = {}; ask = {}; offline = false; _fails = 0
 	if keep: _wait = 0.0

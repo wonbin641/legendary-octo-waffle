@@ -22,7 +22,8 @@ func _ready() -> void:
 	if re.search(url) == null: print("FAIL needs the address of a server on this machine in YARR07_ACCOUNTS: run server/test/game.test.mjs"); get_tree().quit(1); return
 	Store.ephemeral = true   # (nothing the checks write reaches this machine's own save and settings)
 	var C = Cloud; var K = load("res://scripts/cloud.gd")
-	var keep_save: Dictionary = Store.save.duplicate(true)
+	var keep_save: Dictionary = Store.save.duplicate(true); var keep_af = Store.settings.get("autoFire", false)
+	Store.settings.autoFire = false; Store.easy_only = false   # (a computer that has never chosen a mode: its progress is 하드모드's, Store.wanted)
 	C.mute(); C.store_key = "account_check"; C.base = url; C.rounds = K.ROUNDS; C._forget()
 	var progress := func(money: int, cleared: Array) -> void:
 		Store.save = Store.save0(); Store.save.money = money; Store.save.cleared = cleared.duplicate(); Store.fix_save(); Store.persist()
@@ -66,24 +67,26 @@ func _ready() -> void:
 		not rc_bad.ok and str(rc_bad.error).contains("복구 코드") and rc.ok and code_re.search(str(rc.recovery)) != null and rc.recovery != up.recovery and int(old_tok.status) == 401 and int(old_pw.status) == 401 and C.signed_in() and C.rev == 5 and not C.asking(),
 		[rc_bad, rc.ok, old_tok.status, old_pw.status, C.rev])
 	# 이지모드·하드모드 (1.68.0, the owner's): the mode chosen goes up with the save, as the later choice and not as progress; a device
-	# signing in whose own choice is older takes the account's, and nobody is asked about it
-	Store.set_mode("easy"); var m_t := int(Store.save.mode_t)
+	# signing in whose own choice is older takes the account's, and nobody is asked about it. Each mode its own progress (1.70.0,
+	# the owner's): what was played until then is 하드모드's, and 이지모드 starts from nothing; both go up and come down together
+	Store.set_mode("easy"); var m_t := int(Store.save.mode_t); var m_fresh: bool = int(Store.save.money) == 0 and int(Store.by_mode(Store.save).hard.money) == 950
 	var m_went: bool = await _until(func() -> bool: return not C.dirty and C.rev == 6)
 	var m_gs: Dictionary = await C._call("GET", "/save", null, C.token); var m_up = m_gs.json.get("save", {}).get("data", {}) if m_gs.json.get("save") is Dictionary else {}
 	await C.sign_out(); Store.save.mode = "hard"; Store.save.mode_t = m_t - 60; Store.persist()   # (this device's own choice, a minute older)
-	var m_in: Dictionary = await C.sign_in("e2e_kid", "brand new pass")
-	check("이지모드 (1.68.0): the mode chosen goes up with the save (rev 6), and comes down to a device whose own choice is older; nobody is asked, the progress as it was",
-		m_went and m_up is Dictionary and str(m_up.get("mode", "")) == "easy" and int(m_up.get("mode_t", 0)) == m_t and m_in.ok and Store.mode() == "easy" and int(Store.save.mode_t) == m_t and not C.asking() and C.rev == 6 and int(Store.save.money) == 950,
-		[m_went, m_up.get("mode", "") if m_up is Dictionary else null, m_in.ok, Store.save.mode, C.rev, C.asking()])
+	var m_in: Dictionary = await C.sign_in("e2e_kid", "brand new pass"); var m_bm: Dictionary = Store.by_mode(Store.save)
+	check("이지모드 (1.68.0): the mode chosen goes up with the save (rev 6), and comes down to a device whose own choice is older; nobody is asked, the progress as it was (1.70.0: 이지모드's its own, from nothing; 하드모드's kept, up on the account too)",
+		m_fresh and m_went and m_up is Dictionary and str(m_up.get("mode", "")) == "easy" and int(m_up.get("mode_t", 0)) == m_t and int(Store.by_mode(m_up).hard.money) == 950 and m_in.ok and Store.mode() == "easy" and int(Store.save.mode_t) == m_t
+		and not C.asking() and C.rev == 6 and int(m_bm.easy.money) == 0 and int(m_bm.hard.money) == 950,
+		[m_fresh, m_went, m_up.get("mode", "") if m_up is Dictionary else null, m_in.ok, Store.save.mode, C.rev, C.asking(), m_bm.easy.money, m_bm.hard.money])
 	var del_bad: Dictionary = await C.delete_account("real pass 1"); var del: Dictionary = await C.delete_account("brand new pass")
 	var after: Dictionary = await C.sign_in("e2e_kid", "brand new pass")
-	check("deleting the account with the password: gone from the server, the device's own progress kept", not del_bad.ok and del.ok and not after.ok and not C.signed_in() and int(Store.save.money) == 950, [del_bad, del, after])
+	check("deleting the account with the password: gone from the server, the device's own progress kept", not del_bad.ok and del.ok and not after.ok and not C.signed_in() and int(Store.by_mode(Store.save).hard.money) == 950, [del_bad, del, after])
 	C.base = "http://127.0.0.1:9"   # (nothing listens there)
 	var t1 := Time.get_ticks_msec(); var none: Dictionary = await C.sign_in("e2e_kid", "brand new pass"); var t_none := Time.get_ticks_msec() - t1
 	check("no server to reach: the game says so (and soon), and nobody is signed in", not none.ok and str(none.error).contains("서버에 연결하지 못했습니다") and not C.signed_in() and t_none < 15000, [none, "%d ms" % t_none])
 	C._forget()
 	for f in ["account_check", "account_check_before"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://%s.json" % f))
 	C.store_key = "account"; C.mute()
-	Store.save = keep_save; Store.fix_save(); Store.persist()
+	Store.save = keep_save; Store.settings.autoFire = keep_af; Store.fix_save(); Store.persist()
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails else 0)
