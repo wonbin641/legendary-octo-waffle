@@ -2,10 +2,11 @@ extends Node
 ## Checks the port against numbers taken from the browser game (tests/dump_reference.js writes reference_stage1.json).
 ## Run: godot --headless --path godot res://tests/run.tscn
 ## Blocks alone (CLAUDE.md: an odd version runs only the checks of what it changed), those that set up all they use themselves:
-## ... res://tests/run.tscn -- --only=accounts   (ALONE: the accounts and the 초기화면)
+## ... res://tests/run.tscn -- --only=accounts   (ALONE: the accounts and the 초기화면; font: the hand has every letter the
+## scripts put on the screen, for any version that changes the words; a few seconds each)
 
 var fails := 0
-const ALONE := ["accounts"]
+const ALONE := ["accounts", "font"]
 
 ## stands in for a control when the checks draw the tactical map: keeps the round marks and the words
 class MapRec:
@@ -93,8 +94,23 @@ func _only(names: String) -> void:
 	for n: String in asked:
 		match n:
 			"accounts": await _accounts()
+			"font": _hand_font(ToyKit.hand())
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails else 0)
+
+## the hand's letters: Jua cut down to the game's own (tools/make_toy_font.py), so a new word on the screen can want a letter
+## it has not. Alone too ("-- --only=font"), for any version that changes the words on the screen (1.71.0: 1.69.0's words
+## went without two letters, its checks skipped)
+func _hand_font(hand: Font) -> void:
+	var ff := FontFile.new(); ff.data = FileAccess.get_file_as_bytes("res://fonts/jua_Jua-Regular.ttf"); var missing := {}   # (the file by itself: no other font behind it)
+	for f in DirAccess.get_files_at("res://scripts"):
+		if not f.ends_with(".gd"): continue
+		var txt := FileAccess.get_file_as_string("res://scripts/" + f)
+		for i in txt.length():
+			var ch := txt.unicode_at(i)
+			if ch >= 0xAC00 and ch <= 0xD7A3 and not ff.has_char(ch): missing[String.chr(ch)] = true
+	check("the hand (Jua, cut down to the game's own letters by tools/make_toy_font.py) has every Korean letter the scripts use; what it has not (the middle dot) the body font draws",
+		missing.is_empty() and ff.has_char("가".unicode_at(0)) and not ff.has_char("·".unicode_at(0)) and (hand as FontFile).fallbacks.size() == 1, "".join(missing.keys()))
 
 ## the state the checks share put back to a fresh player's: the save and settings (in memory only), the stage's locks on
 ## what you carry, the specks' exposure and colour cache, the sound and music volumes. At the start, and between blocks of
@@ -569,6 +585,47 @@ func _ready() -> void:
 	for i in 3: await get_tree().process_frame
 	check("the shop drawn again in its place stays scrolled where it was (a rent or a buy down the list), not sent back to the top", sh_at > 100 and sh_sc.scroll_vertical == sh_at, [sh_room, sh_at, sh_sc.scroll_vertical])
 	sh_ui.queue_free(); Store.save = sh_keep
+	# 1.71.0 (the handover's list, from the skill): on a computer's screen from Ui.SHOP_WIDE across the shop's rows go two to a
+	# line under each heading in a wider window (one on a phone's, a tablet's enlarged as a phone's, a narrower window's, as
+	# before); the window opens from 94 % and clear and closes faster than it came, the screen after it there at once and no press
+	# reaching the window as it goes; the row pressed flashes, and the bag rolls from what it showed to what is in it
+	var sw_keep: Dictionary = Store.save; Store.save = Store.save0(); Store.save.money = 300000
+	var sw_ui := Ui.new(); add_child(sw_ui); sw_ui._build_shop(); sw_ui.size = Vector2(1280, 720); sw_ui.layout()
+	var sw_grids := func() -> Array: return sw_ui.shop_list.get_children().filter(func(c): return c is GridContainer).map(func(g): return (g as GridContainer).columns)
+	var sw_p: Control = (sw_ui.screens.shop as Control).get_meta("panel")
+	sw_ui.shop_ctx = 3; sw_ui.show_screen("shop")
+	var sw_open := [sw_p.scale.x, sw_p.modulate.a, sw_ui._shop_tw != null]
+	sw_ui.settle_motion(); var sw_rest := [sw_p.scale.x, sw_p.modulate.a, sw_p.size.x]
+	var sw_two: Array = sw_grids.call()   # (the look over the screen at this size is the computer's window's: tests/aim.tscn)
+	var sw_buy: Button = null
+	for b9 in sw_ui.shop_list.find_children("*", "Button", true, false):
+		if (b9 as Button).text == "구매" and not (b9 as Button).disabled: sw_buy = b9; break
+	sw_buy.pressed.emit()
+	var sw_roll := [sw_ui.shop_money.text, sw_ui._bag_tw != null and sw_ui._bag_tw.is_running()]
+	var sw_flash := sw_ui.shop_list.find_children("*", "PanelContainer", true, false).filter(func(r): return r.has_meta("id") and (r as Control).modulate.r > 1.2).map(func(r): return str(r.get_meta("id")))
+	sw_ui.settle_motion(); var sw_bag: String = sw_ui.shop_money.text
+	sw_ui.size = Vector2(915, 412); sw_ui.layout(); var sw_one: Array = sw_grids.call(); var sw_pw := sw_p.size.x
+	sw_ui.zoom = 1.6; sw_ui.size = Vector2(1280, 800); var sw_tab := sw_ui.shop_cols(); sw_ui.zoom = 1.0
+	sw_ui.size = Vector2(1100, 720); var sw_mid := sw_ui.shop_cols()
+	sw_ui.size = Vector2(1280, 720); sw_ui.layout(); var sw_back: Array = sw_grids.call()
+	var sw_shop: Control = sw_ui.screens.shop
+	var sw_hands := func() -> Array: return ([sw_shop] + sw_shop.find_children("*", "Control", true, false)).map(func(c): return [(c as Control).mouse_filter, (c as Control).focus_mode])
+	var sw_was: Array = sw_hands.call()
+	sw_ui.show_screen("")
+	var sw_ghost: bool = sw_shop.visible and sw_ui.cur == "" and ([sw_shop] + sw_shop.find_children("*", "Control", true, false)).all(func(c): return (c as Control).mouse_filter == Control.MOUSE_FILTER_IGNORE and (c as Control).focus_mode == Control.FOCUS_NONE)
+	sw_ui.settle_motion()
+	var sw_after: bool = not sw_shop.visible and sw_hands.call() == sw_was   # (each as it was: a list's buttons let a drag through, 1.66.0)
+	# narrowed while it was shut (its rows last two to a line): opened again, its window the narrow one's, in the middle
+	sw_ui.size = Vector2(915, 412); sw_ui.layout(); sw_ui.show_screen("shop"); sw_ui.settle_motion(); var sw_shut := [sw_p.size.x, sw_p.position.x, sw_grids.call()]
+	sw_ui.show_screen(""); sw_ui.settle_motion()
+	check("the shop on a computer's wide screen: two rows to a line under each heading in a window 1,180 wide; one to a line on a phone's, a tablet's and a window narrower than 1,116 (760 wide, as before); laid out again as the window changes, open or shut",
+		sw_rest[2] == Ui.SHOP_WIDE_W and sw_two.size() == 3 and sw_two.all(func(c): return c == 2) and sw_one.is_empty() and sw_pw == 760.0 and sw_tab == 1 and sw_mid == 1 and sw_back == sw_two
+		and sw_shut == [760.0, 77.5, []], [sw_rest, sw_two, sw_one, sw_pw, sw_tab, sw_mid, sw_back, sw_shut])
+	check("the shop's window opens from 94 % and clear with a small overshoot and closes faster, the screen after it there at once and no press or focus reaching the window as it fades; at rest after",
+		sw_open[0] < 0.99 and sw_open[1] < 0.5 and sw_open[2] and sw_rest[0] == 1.0 and sw_rest[1] == 1.0 and Ui.SHOP_OUT < Ui.SHOP_IN and Ui.SHOP_IN <= 0.3 and sw_ghost and sw_after, [sw_open, sw_rest, sw_ghost, sw_after])
+	check("a buy in the shop: the row bought flashes, the bag rolls from what it showed (300,000) to what is in it and stops there",
+		sw_roll[0] == "가방 " + Store.won(300000) and sw_roll[1] and sw_flash == ["helmet"] and Store.save.money < 300000 and sw_bag == "가방 " + Store.won(Store.save.money), [sw_roll, sw_flash, sw_bag, Store.save.money])
+	sw_ui.queue_free(); Store.save = sw_keep
 	check("the guided rocket launcher rents for 45,000 (half the browser game's 90,000)", Weapons.rent("rocket") == 45000 and Weapons.LIST.rocket.price == 150000)
 	Store.settings.dev = true
 	var dv_cl: Array = Store.save.cleared.duplicate(); Store.save.cleared = []
@@ -6457,6 +6514,12 @@ func _mobile() -> void:
 		absf(ins[0] - 96.0 / 2.625) < 1e-4 and ins[1] == 0.0 and ins[2] == 0.0 and ins[3] == 0.0 and r0.pad == Rect2(10, s9.y / 2.0 - 78.0, 156, 156) and r0.pause == Rect2(14, 14, 46, 46)
 		and r0.map == Rect2(s9.x - 60.0, 14, 46, 46) and is_equal_approx(r1.pad.position.x, 10.0 + ins[0]) and is_equal_approx(r1.pause.position.x, 14.0 + ins[0])
 		and is_equal_approx((b1.fire[0] as Vector2).x, (b0.fire[0] as Vector2).x - 30.0) and is_equal_approx((b1.fire[0] as Vector2).y, (b0.fire[0] as Vector2).y - 12.0), [ins, r1.pad])
+	# the D-pad's dead middle (1.71.0): 0.18 of its radius (0.24 before), an arrow all or nothing past it; 60 degrees an arrow, 30 a diagonal
+	var pw := 156.0; var pr := pw * 0.5
+	var pd: Array = [mn.pad_dir(Vector2(pr * 0.17, 0), pw), mn.pad_dir(Vector2(pr * 0.19, 0), pw), mn.pad_dir(Vector2(0, -pr * 0.2), pw), mn.pad_dir(Vector2(-pr * 0.6, 0), pw),
+		mn.pad_dir(Vector2.from_angle(deg_to_rad(29.0)) * pr * 0.6, pw), mn.pad_dir(Vector2.from_angle(deg_to_rad(31.0)) * pr * 0.6, pw), mn.pad_dir(Vector2(pr * 0.21, pr * 0.21), pw)]
+	check("the touch D-pad stands still only within 0.18 of its radius of the middle (0.24 until 1.71.0; the skill's 0.15 to 0.2), past it each arrow all or nothing, 60 degrees an arrow and 30 a diagonal",
+		mn.PAD_DEAD == 0.18 and pd == [Vector2.ZERO, Vector2(1, 0), Vector2(0, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(1, 1), Vector2(1, 1)], pd)
 	# a tablet's touch screen (1.65.0, the owner's pick from the UI comparison): enlarged as the phone it was laid out on
 	var zt: Array = [mn.touch_zoom(Vector2(914, 411)), mn.touch_zoom(Vector2(740, 320)), mn.touch_zoom(Vector2(1280, 800)), mn.touch_zoom(Vector2(1024, 768)), mn.touch_zoom(Vector2(800, 1280)), mn.touch_zoom(Vector2(1366, 1024))]
 	check("a tablet's touch screen is enlarged to the phone's it was laid out on (915 x 412 of a page's units) by the smaller ratio, and its menus laid out as a phone's; a phone, a smaller page and an upright screen as they were",
@@ -6473,6 +6536,19 @@ func _mobile() -> void:
 			if Rect2(tv_b[k][0] - Vector2.ONE * float(tv_b[k][1]), Vector2.ONE * float(tv_b[k][1]) * 2.0).intersects(tv_v): tv_bad.push_back([tv_s, k])
 		var tv_bb := Hud.banner_box(tv_s, true, 69.0)
 		if tv_bb.x < 69.0 or tv_bb.x + tv_bb.y * 1.15 + 6.0 + 16.0 > tv_s.y / 2.0 - 20.0: tv_bad.push_back([tv_s, "banner", tv_bb])
+	# the fight's start and the box at the top (1.71.0, the skill's HUD motion): the HUD slides in by an ease-out over 0.25 s; the
+	# stage's banner closes on the first press after its first 0.3 s (out in 0.2 s), other banners keep their time; the kill
+	# track's cells inside the kill cell, under its number, clear of its edges, at the computer's and the phone's sizes
+	var hk := Hud.new(); var sk: Array = [Hud.slide_k(0.0), Hud.slide_k(0.125), Hud.slide_k(0.25), Hud.slide_k(3.0)]
+	hk.banner("스테이지 1", "보스", 3.5, true); hk.first_input(); var b_early := [hk.banner_t, hk.banner_quit]
+	hk.banner_age = 0.31; hk.first_input(); var b_shut := [hk.banner_t, hk.banner_out, hk.banner_quit]
+	hk.banner("웨이브", "", 3.5); hk.banner_age = 2.0; hk.first_input(); var b_other := hk.banner_t
+	var kmono: Font = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf"); var k_bad := []
+	for kw: float in [74.0, 104.0, 160.0]:
+		var kr := Hud.kill_track_rect(300.0, kw, 14.0, Hud.BOX_H)
+		if kr.position.x < 300.0 + 8.0 or kr.end.x > 300.0 + kw - 8.0 or kr.position.y < 14.0 + 20.0 + kmono.get_ascent(18) + 4.0 or kr.end.y > 14.0 + Hud.BOX_H - 3.0 or (kr.size.x - 18.0) / 10.0 < 3.0: k_bad.push_back([kw, kr])
+	check("the HUD slides in as the fight starts (0.25 s, ease-out: most of the way in half the time); the stage's banner closes on the first press but not in its first 0.3 s, out in 0.2 s, other banners keep their time; the kill track sits inside the kill cell under its number",
+		sk[0] == 0.0 and is_equal_approx(sk[1], 0.875) and sk[2] == 1.0 and sk[3] == 1.0 and b_early == [3.5, true] and b_shut == [0.2, 0.2, false] and b_other == 3.5 and k_bad.is_empty(), [sk, b_early, b_shut, b_other, k_bad])
 	var tv_pc := Hud.banner_box(Vector2(1280, 720), false, 0.0)
 	check("a touch screen's fight: the health panel sits beside the pause button under none of the touch controls, and the banner starts under the box at the top with its second line clear above the crosshair (a low screen's came down over it); a computer's banner where and as big as it was",
 		tv_bad.is_empty() and is_equal_approx(tv_pc.x, 720.0 * 0.24) and tv_pc.y == 92.0, [tv_bad, tv_pc])
@@ -8773,15 +8849,7 @@ func _toy_screen(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	check("the dart pistol's crosshair (1.63.0; a sucker's ring until then): a dartboard's bull, its ring and the red dot in it, and four short marks round it out past the spread",
 		ToyHud.CROSS.pistol == "bull" and rd.spr_of("ring2") == 2 and rd_red and rd.spr_of("bar") == 8 and rd.blits.size() == 11, [rd.spr_of("ring2"), rd_red, rd.spr_of("bar"), rd.blits.size()])
 	# ---- the hand ----
-	var ff := FontFile.new(); ff.data = FileAccess.get_file_as_bytes("res://fonts/jua_Jua-Regular.ttf"); var missing := {}   # (the file by itself: no other font behind it)
-	for f in DirAccess.get_files_at("res://scripts"):
-		if not f.ends_with(".gd"): continue
-		var txt := FileAccess.get_file_as_string("res://scripts/" + f)
-		for i in txt.length():
-			var ch := txt.unicode_at(i)
-			if ch >= 0xAC00 and ch <= 0xD7A3 and not ff.has_char(ch): missing[String.chr(ch)] = true
-	check("the hand (Jua, cut down to the game's own letters by tools/make_toy_font.py) has every Korean letter the scripts use; what it has not (the middle dot) the body font draws",
-		missing.is_empty() and ff.has_char("가".unicode_at(0)) and not ff.has_char("·".unicode_at(0)) and (hand as FontFile).fallbacks.size() == 1, "".join(missing.keys()))
+	_hand_font(hand)
 	# ---- the toy shop's shelf: the modes on the briefing, the nine toys in the layout ----
 	var bu := Ui.new(); bu.game = gm; bu.guns = g; bu.f_title = M.f_title; bu.f_body = M.f_body; bu.f_bold = M.f_bold; bu.f_mono = M.f_mono; add_child(bu); bu._build_brief(); bu.size = Vector2(1280, 720)
 	Store.settings.toyMode = "sweep"; Store.save.best["t9e"] = 100; gm.begin(9); bu._mode_buttons(9)

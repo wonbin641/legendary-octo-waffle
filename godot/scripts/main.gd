@@ -36,6 +36,13 @@ var cu_ang := 0.6
 var cu_light: OmniLight3D = null   # the menu scene is dark: the gun being fitted out gets a lamp of its own
 var f_title: Font; var f_body: Font; var f_bold: Font; var f_mono: Font
 var joy_id := -1; var look_id := -1; var fire_id := -1; var joy := Vector2.ZERO; var pad_sprint := false; var pad_last_up := -9.0
+## a game pad (1.71.0; Pad has the buttons' table): the one last used (its device), whether it is what was used last (its
+## names in the hints, its rumble; till a key, the mouse or a finger), a PlayStation pad's names, the left stick's press
+## sprinting till you stop pushing forward, the triggers and the buttons held as last read
+var pad_dev := -1; var pad_on := false; var pad_ps := false; var pad_run := false
+var _pad_rt := false; var _pad_lt := false; var _pad_up := false; var _pad_down := false
+var touch_start := false   # touch known from the start (a phone's or a tablet's browser, the phone app), not a finger on a computer's screen mid-fight
+var desk_look := "lock"; var _touch_frame := -1   # (the look a finger took over on a computer, for a key or the mouse to give back; the frame of the last finger)
 var _js_cb
 var _lock_cb; var web_locked := false   # the web: whether the page holds the pointer, kept by the browser's pointerlockchange (no asking every frame)
 
@@ -44,12 +51,14 @@ func _ready() -> void:
 	f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
 	f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf")
 	f_mono.fallbacks = [f_bold]; f_title.fallbacks = [f_bold]  # the mono and title fonts have gaps; the body font fills them
+	Input.joy_connection_changed.connect(_pad_link); Pad.ui_actions()   # (a pad gone mid-fight: what it held let go, the fight paused; A and B in the menus)
 	ThemeDB.fallback_font = f_body   # (whatever names no font of its own, a drop-down's list, a tooltip: on the web, with no system fonts behind Godot's own, its Korean came out as boxes)
 	if OS.has_feature("web"):
 		dpr = float(JavaScriptBridge.eval("window.devicePixelRatio || 1"))
-		is_touch = bool(JavaScriptBridge.eval("(window.matchMedia && matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window && navigator.maxTouchPoints > 0)"))
+		is_touch = Store.web_touch()   # (a finger the page's main pointer: a phone, a tablet; a touch-screen laptop is a computer, 1.71.0)
 	elif OS.has_feature("mobile"):   # the phone app: always touch, and laid out in the units a phone's browser would use
 		is_touch = true; dpr = phone_ratio(DisplayServer.screen_get_dpi())
+	touch_start = is_touch
 	if is_touch: look_mode = "touch"
 	get_window().content_scale_factor = dpr; _zoom_touch()
 	gpu_name = _gpu_name()
@@ -166,7 +175,7 @@ static func touch_zoom(css: Vector2) -> float:
 	if css.y > css.x: return 1.0
 	return maxf(1.0, minf(css.x / TOUCH_BASE.x, css.y / TOUCH_BASE.y))
 func _zoom_touch() -> void:
-	if not is_touch or not (OS.has_feature("web") or OS.has_feature("mobile")): return
+	if not is_touch or not touch_start: return   # (a computer's touch screen, the web's since 1.71.0 too, keeps its own size)
 	var k := touch_zoom(Vector2(get_window().size) / maxf(0.01, dpr))
 	if absf(k - ui_k) < 0.001: return
 	ui_k = k
@@ -505,9 +514,9 @@ func key_hint() -> String:
 	if int(guns.st().mag) <= 0 or not world.style.get("ride", false): return ""
 	var an := enemies.animals; var act := _ride_act()
 	if act == "": return ""
-	return "E 키로 " + act + (" · X 키로 내리기" if (an.m != null and act != "내리기") else "")
+	return press_by("ride") + " " + act + ((" · " + press_by("off") + " 내리기") if (an.m != null and act != "내리기") else "")
 
-func banner(title: String, sub: String, sec: float) -> void: hudd.banner(title, sub, sec)
+func banner(title: String, sub: String, sec: float, quits := false) -> void: hudd.banner(title, sub, sec, quits)
 func hint(text: String, sec: float) -> void: hudd.hint(text, sec)
 func feed(text: String, pay := 0, red := false) -> void:
 	if look_mode == "touch" and pay > 0: return   # on a phone the kill lines are left out: the bag at the top still counts up
@@ -664,6 +673,7 @@ func _reload_face(c: Vector2, r: float, name: String) -> void:
 # ---------------- states ----------------
 func _set_state(s: String) -> void:
 	state = s
+	if s != "playing": _pad_let_go()   # (out of the fight: nothing the pad held stays held, 1.71.0)
 	hud.visible = s == "playing" or s == "down" or s == "ask"; touch_ui.visible = s == "playing" and look_mode == "touch"   # (fallen: the screen as it was, the touch controls gone, as there)
 	if s != "playing" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	joy = Vector2.ZERO; joy_id = -1; look_id = -1; fire_id = -1; pad_sprint = false
@@ -697,10 +707,10 @@ func enter_play(intro := false) -> void:
 
 ## the fight starts (after the opening scene, or at once)
 func _go_play() -> void:
-	_set_state("playing"); request_lock(); player.invuln = maxf(player.invuln, 1.5)
-	if game.boss_msg != "": banner("스테이지 " + Store.STAGE_TAG[game.stage], game.boss_msg, 3.5)
-	if game.has_flask(): game.say_feed("연금술 폭탄 · " + ("아래 버튼으로" if look_mode == "touch" else "G 키로") + " 던집니다 · %d초마다 하나" % int(Game.FLASK.cd))   # (stage 6's shared throwable)
-	var tip := "1번 우리가 10초 뒤에 열립니다 · 창살 사이로 쏠 수 있습니다" if world.lab != null else ("마우스 이동으로 조준 · Q/E로 회전 · M 키로 지도" if look_mode == "drag" else ("오른쪽 위 지도 버튼으로 적 위치를 볼 수 있습니다" if look_mode == "touch" else "M 키로 작전 지도를 볼 수 있습니다"))
+	_set_state("playing"); request_lock(); player.invuln = maxf(player.invuln, 1.5); hudd.slide_in()   # (the HUD in from its edges, 1.71.0)
+	if game.boss_msg != "": banner("스테이지 " + Store.STAGE_TAG[game.stage], game.boss_msg, 3.5, true)   # (closed by the first press, 1.71.0)
+	if game.has_flask(): game.say_feed("연금술 폭탄 · " + ("아래 버튼으로" if look_mode == "touch" else press_by("throw")) + " 던집니다 · %d초마다 하나" % int(Game.FLASK.cd))   # (stage 6's shared throwable)
+	var tip := "1번 우리가 10초 뒤에 열립니다 · 창살 사이로 쏠 수 있습니다" if world.lab != null else ("마우스 이동으로 조준 · Q/E로 회전 · M 키로 지도" if look_mode == "drag" else ("오른쪽 위 지도 버튼으로 적 위치를 볼 수 있습니다" if look_mode == "touch" else press_by("map") + " 작전 지도를 볼 수 있습니다"))
 	if look_mode == "touch" and world.lab == null and game.stage != Store.ST_TOY: hudd.hint("적 위치를 볼 수 있습니다", 3.5, "map")   # (beside the map button, pointing at it: 1.65.0)
 	else: hint(tip, 3.5)
 
@@ -818,6 +828,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
 		get_viewport().set_input_as_handled(); return
+	if e is InputEventJoypadButton or e is InputEventJoypadMotion: _pad_input(e); return
+	if pad_on and ((e is InputEventKey and e.pressed) or (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed) or (e is InputEventMouseMotion and (e as InputEventMouseMotion).relative.length() > 8.0)): _pad_turn(false)
+	# a computer's touch screen turned the fight to touch: a key, or the mouse's button (not the one a finger also came as), turns it back
+	if look_mode == "touch" and not touch_start and state == "playing" and ((e is InputEventKey and e.pressed and not e.echo) or (e is InputEventMouseButton and e.pressed and Engine.get_process_frames() != _touch_frame)): _to_desk()
 	if state == "cutscene":
 		if (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_SPACE, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_E]) or (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed): cut.skip()
 		return
@@ -826,32 +840,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			if e.physical_keycode in [KEY_1, KEY_KP_1, KEY_Y]: _answer(true)
 			elif e.physical_keycode in [KEY_2, KEY_KP_2, KEY_N]: _answer(false)
 		return
-	if e is InputEventKey and e.pressed and not e.echo:
-		if e.physical_keycode == KEY_F3 or e.physical_keycode == KEY_QUOTELEFT: Store.settings.fps = not Store.settings.fps; Store.persist_settings()  # some browsers keep F3 for themselves: the ` key does the same
-		elif state == "playing":
-			if e.physical_keycode == KEY_SPACE: player.jump_buf = 0.15; player.jet_tap(Time.get_ticks_msec() / 1000.0)
-			if game.rm != null and realm_key(e.physical_keycode): return   # (a realm battle has its own keys)
-			if e.physical_keycode == KEY_R: guns.start_reload()
-			if e.physical_keycode == KEY_V: guns.melee_start()
-			if e.physical_keycode == KEY_F: game.use_antidote()
-			if e.physical_keycode == KEY_G and game.tm != null and game.tm.key == "freeze": game.tm.mode.throw_can()   # (bedtime: a soda can)
-			elif e.physical_keycode == KEY_G and game.has_flask(): game.throw_flask()   # (stage 6: the alchemist's bomb)
-			elif e.physical_keycode == KEY_G and guns.throws.on: guns.throw_start(Throws.SNAP)   # (stage 5: a snap, 1.61.0)
-			elif (e.physical_keycode == KEY_E and look_mode != "drag") or e.physical_keycode == KEY_G:
-				enemies.animals.ride_toggle()
-			if e.physical_keycode == KEY_X and enemies.animals.m != null: enemies.animals.ride_off(false)
-			if e.physical_keycode == KEY_T and guns.throws.on: guns.throw_start(Throws.SODA)   # (stage 5: the soda can)
-			if e.physical_keycode == KEY_Z and guns.throws.on: guns.throw_start(Throws.CHALK)   # (...and the chalk eraser)
-			if e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_9: guns.switch_slot(e.physical_keycode - KEY_1)
-			if e.physical_keycode == KEY_ESCAPE or e.physical_keycode == KEY_P: pause_game()
-			if e.physical_keycode == KEY_M: open_map("play")
-		elif state == "paused" and ui.cur == "map" and (e.physical_keycode == KEY_M or e.physical_keycode == KEY_ESCAPE): close_map()
-		elif state == "paused" and ui.cur == "altar" and (e.physical_keycode == KEY_B or e.physical_keycode == KEY_ESCAPE): close_altar()
-		elif state == "paused" and ui.cur == "pause" and e.physical_keycode == KEY_M: open_map("pause")
-		elif state == "paused" and ui.cur == "pause" and (e.physical_keycode == KEY_ESCAPE or e.physical_keycode == KEY_P): resume_game()
-		elif e.physical_keycode == KEY_ESCAPE and not ui.back_stack.is_empty(): ui.back()   # (the weapon layout through its check)
-		elif e.physical_keycode == KEY_ESCAPE and state == "menu" and ui.cur == "menu": to_title()   # (the 메인메뉴 back to the 초기화면, 1.68.0)
+	if e is InputEventKey and e.pressed and not e.echo: press_key(e.physical_keycode)
 	if state != "playing": return
+	if hudd.banner_quit and e.is_pressed() and not e.is_echo() and (e is InputEventKey or e is InputEventMouseButton or e is InputEventScreenTouch): hudd.first_input()
 	if e is InputEventMouseMotion and look_mode != "touch":
 		if look_mode == "lock" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: return
 		# browsers sometimes report one huge jump right after the pointer locks; drop it
@@ -869,7 +860,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: guns.cycle(1)
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: guns.cycle(-1)
 	if e is InputEventScreenTouch:
-		if look_mode != "touch": look_mode = "touch"; is_touch = true; ui.is_touch = true; guns.look_mode = "touch"; apply_settings(); touch_ui.visible = true; _zoom_touch.call_deferred()
+		_touch_frame = Engine.get_process_frames()
+		if e.pressed and look_mode != "touch": desk_look = look_mode; look_mode = "touch"; is_touch = true; ui.is_touch = true; guns.look_mode = "touch"; apply_settings(); touch_ui.visible = true; _zoom_touch.call_deferred()
 		var r := _touch_rects(); var p: Vector2 = e.position   # already in the page's units (the window is scaled by the device pixel ratio)
 		if e.pressed:
 			if (r.pause as Rect2).grow(4).has_point(p): pause_game(); return   # drawn 46 px (42 as the browser game's until 1.65.0), touched over 54
@@ -930,21 +922,148 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.index == joy_id: _pad_steer(e.position); touch_ui.queue_redraw()
 		elif e.index == look_id: player.look_dx += e.relative.x * 1.7; player.look_dy += e.relative.y * 1.7
 
-## the D-pad steers by where the thumb is relative to its centre: 60 degrees for each arrow, the 30 between them for diagonals
-func _pad_steer(p: Vector2) -> void:
-	var r: Rect2 = _touch_rects().pad; var d := p - r.get_center(); joy = Vector2.ZERO
-	if d.length() > r.size.x * 0.12:
-		var a := atan2(d.y, d.x); var q := roundf(a / (PI / 2)); var off := absf(a - q * PI / 2)
-		joy = Vector2(roundf(cos(q * PI / 2)), roundf(sin(q * PI / 2))) if off < PI / 6 else Vector2(signf(d.x), signf(d.y))
+## a key pressed (its place on the keyboard), or the pad's button standing for it (Pad's tables): what it does in the fight, the
+## pause, the map, the rune altar and the menus
+func press_key(k: int) -> void:
+	if k == KEY_F3 or k == KEY_QUOTELEFT: Store.settings.fps = not Store.settings.fps; Store.persist_settings()  # some browsers keep F3 for themselves: the ` key does the same
+	elif state == "playing":
+		if k == KEY_SPACE: player.jump_buf = 0.15; player.jet_tap(Time.get_ticks_msec() / 1000.0)
+		if game.rm != null and realm_key(k): return   # (a realm battle has its own keys)
+		if k == KEY_R: guns.start_reload()
+		if k == KEY_V: guns.melee_start()
+		if k == KEY_F: game.use_antidote()
+		if k == KEY_G and game.tm != null and game.tm.key == "freeze": game.tm.mode.throw_can()   # (bedtime: a soda can)
+		elif k == KEY_G and game.has_flask(): game.throw_flask()   # (stage 6: the alchemist's bomb)
+		elif k == KEY_G and guns.throws.on: guns.throw_start(Throws.SNAP)   # (stage 5: a snap, 1.61.0)
+		elif (k == KEY_E and look_mode != "drag") or k == KEY_G:
+			enemies.animals.ride_toggle()
+		if k == KEY_X and enemies.animals.m != null: enemies.animals.ride_off(false)
+		if k == KEY_T and guns.throws.on: guns.throw_start(Throws.SODA)   # (stage 5: the soda can)
+		if k == KEY_Z and guns.throws.on: guns.throw_start(Throws.CHALK)   # (...and the chalk eraser)
+		if k >= KEY_1 and k <= KEY_9: guns.switch_slot(k - KEY_1)
+		if k == KEY_ESCAPE or k == KEY_P: pause_game()
+		if k == KEY_M: open_map("play")
+	elif state == "paused" and ui.cur == "map" and (k == KEY_M or k == KEY_ESCAPE): close_map()
+	elif state == "paused" and ui.cur == "altar" and (k == KEY_B or k == KEY_ESCAPE): close_altar()
+	elif state == "paused" and ui.cur == "pause" and k == KEY_M: open_map("pause")
+	elif state == "paused" and ui.cur == "pause" and (k == KEY_ESCAPE or k == KEY_P): resume_game()
+	elif k == KEY_ESCAPE and not ui.back_stack.is_empty(): ui.back()   # (the weapon layout through its check)
+	elif k == KEY_ESCAPE and state == "menu" and ui.cur == "menu": to_title()   # (the 메인메뉴 back to the 초기화면, 1.68.0)
 
-func _read_keys() -> void:
+## a game pad's button or stick (1.71.0): its buttons through Pad's tables to the keys they stand for (press_key); the triggers
+## fire and aim as the mouse's buttons (pulled past Pad.PULL, let go under Pad.LET); the left stick's press sprints; the sticks
+## themselves are read with the keys (_read_keys). Its first press in a fight shuts the stage's banner as a key's does, a stick
+## pushed past half way too. In the menus Godot's ui actions have the D-pad, the left stick and A; B is Esc, 보기 the map
+func _pad_input(e: InputEvent) -> void:
+	if e.device != pad_dev: pad_dev = e.device; pad_ps = Pad.is_ps(pad_dev)
+	if e is InputEventJoypadMotion:
+		var v: float = (e as InputEventJoypadMotion).axis_value; var ax: int = (e as InputEventJoypadMotion).axis
+		if absf(v) > 0.5: _pad_turn(true)
+		if ax == JOY_AXIS_TRIGGER_RIGHT or ax == JOY_AXIS_TRIGGER_LEFT:
+			var was: bool = _pad_rt if ax == JOY_AXIS_TRIGGER_RIGHT else _pad_lt
+			var held: bool = v > (Pad.LET if was else Pad.PULL)
+			if held == was: return
+			if ax == JOY_AXIS_TRIGGER_RIGHT: _pad_rt = held
+			else: _pad_lt = held
+			if state != "playing": return
+			if ax == JOY_AXIS_TRIGGER_RIGHT:
+				guns.trigger = held
+				if held: guns.trigger_edge = true
+			else: guns.ads_held = held
+			if held and hudd.banner_quit: hudd.first_input()
+		elif state == "playing" and absf(v) > 0.5 and hudd.banner_quit: hudd.first_input()
+		return
+	var b: int = (e as InputEventJoypadButton).button_index
+	if not e.pressed: return   # (what is held, A up and B down in a jetpack's flight, is read with the keys)
+	_pad_turn(true)
+	match state:
+		"cutscene":
+			if b in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_START]: cut.skip()
+		"playing":
+			if hudd.banner_quit: hudd.first_input()
+			if b == JOY_BUTTON_LEFT_STICK: pad_run = not pad_run; return
+			if game.rm == null:
+				if b == JOY_BUTTON_LEFT_SHOULDER: guns.cycle(-1); return
+				if b == JOY_BUTTON_RIGHT_SHOULDER: guns.cycle(1); return
+				if b == JOY_BUTTON_B and (player.jet_on or player.zero_g): return   # (the way down while you fly: held)
+				if b == JOY_BUTTON_DPAD_RIGHT and enemies.animals.m != null: press_key(KEY_X); return   # (riding: get off)
+			var k: int = (Pad.REALM if game.rm != null else Pad.FIGHT).get(b, KEY_NONE)
+			if k != KEY_NONE: press_key(k)
+		_:
+			if b == JOY_BUTTON_START and state != "paused": return
+			var k: int = Pad.MENU.get(b, KEY_NONE)
+			if k != KEY_NONE: press_key(k)
+
+## the pad is (or is no longer) what was used last: its names in the hints, its rumble on the big events (Snd.buzz)
+func _pad_turn(on: bool) -> void:
+	if pad_on == on: return
+	pad_on = on; Snd.pad = pad_dev if on else -1; ui.pad = on; ui.pad_ps = pad_ps
+
+## a pad plugged in or out: the one in use gone, what it held let go and a fight paused (as the window losing the focus)
+func _pad_link(dev: int, connected: bool) -> void:
+	if connected or dev != pad_dev: return
+	_pad_let_go(); _pad_turn(false); pad_dev = -1; pause_game()
+
+## what the pad held let go (the fight left, the window's focus lost, the pad gone): its trigger, its aim, its sprint
+func _pad_let_go() -> void:
+	if _pad_rt: guns.trigger = false
+	if _pad_lt: guns.ads_held = false
+	_pad_rt = false; _pad_lt = false; pad_run = false; _pad_up = false; _pad_down = false
+
+## how to do it now, for the hints: "R 키로", "X 버튼으로" (the pad last used: its names), "□ 버튼으로" (a PlayStation pad)
+const PRESS_KEY := {"reload": "R", "map": "M", "ride": "E", "off": "X", "throw": "G"}
+const PRESS_PAD := {"reload": JOY_BUTTON_X, "map": JOY_BUTTON_BACK, "ride": JOY_BUTTON_DPAD_UP, "off": JOY_BUTTON_DPAD_RIGHT, "throw": JOY_BUTTON_Y}
+func press_by(act: String) -> String:
+	return Pad.label(PRESS_PAD[act], pad_ps) + "으로" if pad_on else str(PRESS_KEY[act]) + " 키로"
+
+## a computer whose main pointer is a mouse or a touchpad (1.71.0, the owner's: a device used mostly with a mouse is a computer) whose touch
+## screen a finger turned the fight to touch: a key or the mouse's button gives it back its own look, the pointer lock asked
+## for again, what the fingers held let go and the picture's quality level as it was (the touch screen's went without the
+## occlusion). The skill's "any physical key switches to keyboard mode and any touch switches back"; never where touch was
+## known from the start (touch_start: a phone, a tablet, the phone app)
+func _to_desk() -> void:
+	look_mode = desk_look; guns.look_mode = desk_look; is_touch = false; ui.is_touch = false
+	joy_id = -1; look_id = -1; fire_id = -1; joy = Vector2.ZERO; pad_sprint = false; btn_down.clear()
+	guns.trigger = false; guns.ads_held = false; player.in_up = false; player.in_down = false
+	for m in ["jump_id", "alt_id", "down_id"]: set_meta(m, -1)
+	touch_ui.visible = false; apply_settings(); world.gfx_apply(world.gfx_level); request_lock()
+
+## the D-pad steers by where the thumb is relative to its centre: 60 degrees for each arrow, the 30 between them for diagonals.
+## Within PAD_DEAD of its radius of the centre, nothing: 0.18 since 1.71.0 (0.24 before; the skill's 0.15 to 0.2 for a stick),
+## so a thumb resting on the middle stands still and a small push already walks. Each arrow is all or nothing, a pad's, so
+## nothing is rescaled as a stick's range is
+const PAD_DEAD := 0.18
+static func pad_dir(d: Vector2, w: float) -> Vector2:
+	if d.length() <= w * 0.5 * PAD_DEAD: return Vector2.ZERO
+	var a := atan2(d.y, d.x); var q := roundf(a / (PI / 2)); var off := absf(a - q * PI / 2)
+	return Vector2(roundf(cos(q * PI / 2)), roundf(sin(q * PI / 2))) if off < PI / 6 else Vector2(signf(d.x), signf(d.y))
+func _pad_steer(p: Vector2) -> void:
+	var r: Rect2 = _touch_rects().pad; joy = pad_dir(p - r.get_center(), r.size.x)
+
+func _read_keys(dt := 0.0) -> void:
 	var k := func(c: Key) -> float: return 1.0 if Input.is_physical_key_pressed(c) else 0.0
 	player.in_f = k.call(KEY_W) - k.call(KEY_S) - joy.y
 	player.in_s = k.call(KEY_D) - k.call(KEY_A) + joy.x
-	player.in_run = Input.is_physical_key_pressed(KEY_SHIFT) or (look_mode == "touch" and pad_sprint)
+	# a game pad (1.71.0): the left stick walks (its deadzone a circle, the rest of the way from zero: Pad.stick), the right one
+	# looks, given as the mouse's movement (so aiming slows it as it slows the mouse); A held flies up, B held down in a jetpack
+	var pu := false; var pd := false
+	if pad_dev >= 0:
+		var ls := Pad.stick(Vector2(Input.get_joy_axis(pad_dev, JOY_AXIS_LEFT_X), Input.get_joy_axis(pad_dev, JOY_AXIS_LEFT_Y)))
+		player.in_f -= ls.y; player.in_s += ls.x
+		if pad_run and -ls.y < 0.3: pad_run = false   # (the sprint the stick's press began: over once you stop pushing forward)
+		var lk := Pad.look(Vector2(Input.get_joy_axis(pad_dev, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad_dev, JOY_AXIS_RIGHT_Y)))
+		if lk != Vector2.ZERO:
+			var rad := 0.0021 * player.sens   # (the mouse's radians a pixel at its sensitivity: Player.update)
+			player.look_dx += lk.x * dt / rad; player.look_dy += lk.y * dt / rad
+		pu = Input.is_joy_button_pressed(pad_dev, JOY_BUTTON_A); pd = Input.is_joy_button_pressed(pad_dev, JOY_BUTTON_B) and (player.jet_on or player.zero_g)
+	player.in_run = Input.is_physical_key_pressed(KEY_SHIFT) or (look_mode == "touch" and pad_sprint) or pad_run
 	player.in_turn = k.call(KEY_LEFT) - k.call(KEY_RIGHT) + ((k.call(KEY_Q) - k.call(KEY_E)) if look_mode == "drag" else 0.0)
 	player.in_pitch = k.call(KEY_UP) - k.call(KEY_DOWN)
-	if look_mode != "touch": player.in_up = Input.is_physical_key_pressed(KEY_SPACE); player.in_down = Input.is_physical_key_pressed(KEY_CTRL) or Input.is_physical_key_pressed(KEY_C)
+	if look_mode != "touch": player.in_up = Input.is_physical_key_pressed(KEY_SPACE) or pu; player.in_down = Input.is_physical_key_pressed(KEY_CTRL) or Input.is_physical_key_pressed(KEY_C) or pd
+	else:   # (the touch buttons hold them as fingers do: the pad's only as it presses and lets go)
+		if pu or _pad_up: player.in_up = pu
+		if pd or _pad_down: player.in_down = pd
+	_pad_up = pu; _pad_down = pd
 
 # ---------------- the frame ----------------
 var tick_ms := 0.0   # the frame's own work (not the drawing), averaged, for the performance figures
@@ -956,7 +1075,7 @@ func tick(dt: float) -> void:
 func _tick(dt: float) -> void:
 	time += dt
 	if game.rm != null and game.rm.cam == null: game.rm.cam = cam
-	_read_keys(); player.update(dt, cam, time)
+	_read_keys(dt); player.update(dt, cam, time)
 	if world.toy: world.toy.update(dt, player)
 	if world.wood: world.wood.update(dt, player)   # (stage 6-1: the wind path, the moonwell, the portals and the rest)
 	if world.plain: world.plain.update(dt)   # (6-2: the landmarks' fires, smoke, turning crystals and falls)
@@ -1173,7 +1292,7 @@ func command(line: String) -> Dictionary:
 		"title": to_title()
 		"mode":   # 이지모드 or 하드모드 ('mode easy', 'mode hard'), as the 초기화면's boxes choose it; answers the mode and what it turns on
 			if a.size() > 1: Store.set_mode(a[1]); apply_settings()
-			return {"mode": Store.mode(), "auto_fire": guns.auto_fire, "corpse_shot": guns.corpse_shot, "screen": ui.cur}
+			return {"mode": Store.mode(), "auto_fire": guns.auto_fire, "corpse_shot": guns.corpse_shot, "screen": ui.cur, "easy_only": Store.easy_only, "touch": is_touch}
 		"screen": ui.shop_ctx = ui.sel; ui.open_sub(a[1])
 		"select": ui.sel = int(a[1]); ui.page_to(ui.sel); ui.refresh_menu()
 		"brief": state = "brief"; ui.open_brief(int(a[1]))

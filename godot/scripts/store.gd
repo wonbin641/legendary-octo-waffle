@@ -45,8 +45,17 @@ static func save0() -> Dictionary:
 		"raid": RaidLoot.blank(), "mite": ""}   # (6-A's spoils: the materials, coins, relics, looks and titles; and how 4-3's 응애 was left, "spared"
 		# or "killed", for it to come back elsewhere one day: neither in the save code)
 
+## the web: whether the page's main pointer is a finger (CSS `pointer: coarse`: a phone's, a tablet's). A computer whose main
+## pointer is a mouse or a touchpad is a computer even with a touch screen too, a touch-screen laptop (1.71.0, the owner's:
+## a device used mostly with a mouse is a computer; README has the words, not here: the hand font checks every Korean letter
+## in the scripts); until 1.70.0 any touch screen counted ('ontouchstart' and navigator.maxTouchPoints).
+## A finger on that laptop's screen still turns the fight's controls to touch, and a key or the mouse turns them back (Main)
+const WEB_TOUCH := "(function(){try{return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches)}catch(e){return false}})()"
+static func web_touch() -> bool:
+	return OS.has_feature("web") and bool(JavaScriptBridge.eval(WEB_TOUCH))
+
 func _ready() -> void:
-	var touch: bool = OS.has_feature("mobile") or OS.has_feature("web") and bool(JavaScriptBridge.eval("(window.matchMedia && matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window && navigator.maxTouchPoints > 0)"))
+	var touch: bool = OS.has_feature("mobile") or web_touch()
 	# the Android app, or a tablet's browser: 이지모드 alone (1.70.0, the owner's)
 	easy_only = OS.has_feature("mobile") or (OS.has_feature("web") and touch and tablet(float(JavaScriptBridge.eval("Math.min(screen.width || 0, screen.height || 0)"))))
 	settings = settings0(touch)

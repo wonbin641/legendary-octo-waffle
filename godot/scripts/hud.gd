@@ -1,7 +1,8 @@
 class_name Hud
 extends RefCounted
 ## The fight's screen, laid out as the browser game's (src/08c_hud.js, src/01_head.html): the stage, kills and bag in a box at the top
-## middle with the kill bar under it (and the next cage, the bleeding, the boss under that), the kill lines at the top right, health at
+## middle with the kill track in its kill cell (1.71.0; the browser game's bar under the box before), and the next cage, the
+## savanna's dial, the bleeding, the boss under it, the kill lines at the top right, health at
 ## the bottom left, the gun and its rounds at the bottom right with the slots above. Over the view: where a hit came from, the red edge
 ## of low health, the green of infection or poison with a heartbeat, the white of a stun, arrows to the last ten enemies (or to the
 ## chest), the rocket's lock, the hit mark, the reload bar, the hint, the banner, and the SMG's green wind.
@@ -27,6 +28,9 @@ var wind_k := 0.0; var wind: Array = []
 var _tex := {}
 var toy := ToyHud.new()   # stage 5's own screen: the same things as a child's desk would show them (scripts/toyhud.gd)
 var heat_a := 0.0         # the machine gun's heat bar, shown (0 to 1): see heat_bar
+var in_t := 9.0           # seconds since the HUD began to slide in at the start of a fight (1.71.0); long past SLIDE when it is not sliding
+var banner_quit := false; var banner_age := 0.0; var banner_out := 0.35   # the stage's opening banner: the first press closes it, faster than it came (1.71.0)
+var seg_n := 0; var seg_t := 0.0   # the kill track: its cells full as last seen, and the flash of the one just filled (1.71.0)
 var realm := RealmHud.new()   # stage 6's team battles: their own screen (scripts/realmhud.gd)
 
 func _init() -> void:
@@ -36,6 +40,7 @@ func _init() -> void:
 
 func reset() -> void:
 	feed.clear(); pops.clear(); hit_t = 0.0; hurt_t = 0.0; hint_t = 0.0; banner_t = 0.0; banner_a = 0.0; ghost = 1.0; toy.reset()
+	banner_quit = false; banner_out = 0.35; seg_n = 0; seg_t = 0.0
 	for A in arcs: A[0] = 0.0
 
 # ---------------- what the game tells it ----------------
@@ -55,7 +60,21 @@ func say_feed(text: String, pay := 0, red := false) -> void:
 	if feed.size() > 4: feed.pop_back()
 
 func money_pop(n: int) -> void: pops.push_back(["+" + Store.won(n), 0.0])
-func banner(big: String, small: String, sec: float) -> void: banner_big = big; banner_small = small; banner_t = sec
+func banner(big: String, small: String, sec: float, quits := false) -> void:
+	banner_big = big; banner_small = small; banner_t = sec; banner_quit = quits; banner_age = 0.0; banner_out = 0.35
+## the fight's first press (a key, a mouse button, a finger, the pad: main) closes the stage's opening banner (1.71.0, the
+## skill's "a big card closes on the first press"; it never held the fight up, but stood over the view for 3.5 s), out in 0.2 s
+## where it came in 0.35. Not in its first 0.3 s, so the press that sent you in does not close it before it is seen
+func first_input() -> void:
+	if banner_quit and banner_t > 0.2 and banner_age >= 0.3: banner_t = 0.2; banner_out = 0.2; banner_quit = false
+## the HUD's way in as the fight starts (1.71.0, the skill's "the HUD slides in at the start of play"): the box at the top and
+## the kill lines down from the top, the tall bars from the right, health and the gun up from the bottom, in SLIDE seconds,
+## fast at first and settling (ease-out). The crosshair, the hint and the banner are there at once; the touch controls do not
+## move (a finger must find them where they are drawn)
+const SLIDE := 0.25
+func slide_in() -> void: in_t = 0.0
+static func slide_k(t: float) -> float:
+	var x := clampf(t / SLIDE, 0.0, 1.0); return 1.0 - pow(1.0 - x, 3.0)
 func hint(text: String, sec := 1.6, at := "") -> void: hint_text = text; hint_t = sec; hint_at = at
 
 func update(dt: float) -> void:
@@ -68,7 +87,12 @@ func update(dt: float) -> void:
 		feed[i][2] += dt
 		if feed[i][2] > 2.85: feed.remove_at(i)
 	if banner_t > 0.0: banner_t -= dt
-	banner_a = move_toward(banner_a, 1.0 if banner_t > 0.35 else 0.0, dt / 0.35)
+	banner_age += dt; in_t += dt
+	banner_a = move_toward(banner_a, 1.0 if banner_t > banner_out else 0.0, dt / banner_out)
+	if m != null and m.game != null:   # the kill track: a cell as it fills flashes (1.71.0)
+		var kf := clampf(float(m.game.kills + m.game.calm) / maxf(1.0, float(m.game.goal)), 0.0, 1.0); var full := int(floorf(kf * 10.0 + 1e-4))
+		if full > seg_n: seg_t = SEG_FLASH
+		seg_n = full; seg_t = maxf(0.0, seg_t - dt)
 	var hg: Guns = m.guns if m != null else null   # the heat bar: up at once while the machine gun is warm in your hands, gone in half a second once cold
 	var hw := 1.0 if (hg != null and not hg.none and hg.cur == "lmg" and (float(hg.wstate.lmg.heat) > 0.0 or hg.wstate.lmg.hot)) else 0.0
 	heat_a = move_toward(heat_a, hw, dt / (0.1 if hw > heat_a else 0.5))
@@ -167,7 +191,7 @@ func draw(ci) -> void:
 	# the hint under the crosshair: what was said, or what to press now
 	var ht := hint_text if hint_t > 0.0 else ""
 	if ht != "" and hint_at == "map" and touch and not toy_on: _map_tip(ci, s, ht); ht = ""
-	if ht == "" and int(st.mag) == 0 and float(st.reserve) > 0.0 and guns.reload_t <= 0.0: ht = "장전 버튼을 누르세요" if touch else "R 키로 재장전"
+	if ht == "" and int(st.mag) == 0 and float(st.reserve) > 0.0 and guns.reload_t <= 0.0: ht = "장전 버튼을 누르세요" if touch else m.press_by("reload") + " 재장전"
 	if ht == "" and not touch: ht = m.key_hint()
 	if ht != "" and toy_on: toy.words(ci, ht, c.x, c.y + 58, 13)
 	elif ht != "": _t(ci, f_mono, ht, c.x, c.y + 58, 12, SODIUM, "center")
@@ -199,12 +223,17 @@ func draw(ci) -> void:
 		return
 	if g.rm != null: realm.draw(self, ci, s, c, touch); return   # (a realm battle: its own screen from here)
 	# ---- the box at the top ----
+	var kin := slide_k(in_t)   # (1.71.0: the HUD slides in from its edges as the fight starts)
+	if kin < 1.0: ci.draw_set_transform(Vector2(0.0, -(1.0 - kin) * 90.0))
 	top_y = _topbox(ci, s, c, g, f_mono, f_bold, f_title, touch)
 	if touch:   # (1.65.0: health at the top left, the kill lines under it; the gun's rounds and name are on its buttons)
 		_feed(ci, s, touch, f_body, f_mono, _vitals_touch(ci, g, pl, pct), (m._touch_rects().pad as Rect2).position.y - 4.0)
+		if kin < 1.0: ci.draw_set_transform(Vector2.ZERO)
 		return
 	_feed(ci, s, touch, f_body, f_mono)
+	if kin < 1.0: ci.draw_set_transform(Vector2((1.0 - kin) * 140.0, 0.0))
 	_vbars(ci, s, g, pl, f_title, f_bold)
+	if kin < 1.0: ci.draw_set_transform(Vector2(0.0, (1.0 - kin) * 110.0))
 	# ---- health, bottom left ----
 	var bottom := 12.0 if touch else 18.0; var vw := minf(200.0, s.x * 0.4) if touch else minf(280.0, s.x * 0.42); var vx := 16.0
 	var items := _items(touch, g); var iy := s.y - bottom
@@ -236,6 +265,7 @@ func draw(ci) -> void:
 			var txt := "%d %s" % [i + 1, (Toys.NAMES[id] if g.stage == Store.ST_TOY else Custom.weapon(id).short)]; var tw := _w(f_mono, txt, 11) + 14.0; x -= tw
 			var on: bool = id == (guns.pending if guns.pending != null else guns.cur)
 			_panel(ci, Rect2(x, sy, tw, 18), SODIUM if on else PANEL, SODIUM if on else LINE); _t(ci, f_mono, txt, x + 7, sy + 1, 11, NIGHT if on else STEEL, "left", false); x -= 4.0
+	if kin < 1.0: ci.draw_set_transform(Vector2.ZERO)
 
 ## the machine gun's heat (1.34.0, the owner's): at the bottom middle, a third of the screen wide, while it is warm in your hands.
 ## Its bright part how hot it is (to Guns.HEAT_MAX, 100°C since 1.45.0), the rest of it faint; its colour yellow when cool, orange as
@@ -300,22 +330,26 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 	if g.tm != null: cells = g.tm.mode.hud_cells()   # stage 5's team modes: their own cells
 	var ws := []; var total := 0.0; var lf := 11 if touch else 10
 	for q in cells: var w: float = maxf(74.0, maxf(_w(f_mono, q[0], lf), _w(f_mono, q[1], 18)) + 28.0); ws.push_back(w); total += w
-	var x0 := c.x - total / 2.0; var y0 := 14.0; var h := 48.0
+	var x0 := c.x - total / 2.0; var y0 := 14.0; var h := BOX_H
 	_panel(ci, Rect2(x0, y0, total, h), Color(NIGHT, 0.88) if touch else PANEL)
-	var x := x0
+	var x := x0; var kill_i := (0 if touch else 1) if g.tm == null else -1   # (the kill cell: its track inside it, 1.71.0)
 	for i in cells.size():
 		if i > 0: ci.draw_line(Vector2(x, y0), Vector2(x, y0 + h), LINE, 1.0)
-		_t(ci, f_mono, cells[i][0], x + ws[i] / 2.0, y0 + 5, lf, STEEL, "center", false); _t(ci, f_mono, cells[i][1], x + ws[i] / 2.0, y0 + 20, 18, cells[i][2], "center", false); x += ws[i]
+		_t(ci, f_mono, cells[i][0], x + ws[i] / 2.0, y0 + 5, lf, STEEL, "center", false); _t(ci, f_mono, cells[i][1], x + ws[i] / 2.0, y0 + 20, 18, cells[i][2], "center", false)
+		if i == kill_i: _kill_track(ci, kill_track_rect(x, ws[i], y0, h), clampf(float(done) / maxf(1.0, g.goal), 0.0, 1.0))
+		x += ws[i]
 	var y := y0 + h + 3.0
-	var bar := [clampf(float(done) / maxf(1.0, g.goal), 0.0, 1.0), SODIUM] if g.tm == null else g.tm.mode.hud_bar()
-	ci.draw_rect(Rect2(x0, y, total, 4), Color(INK, 0.14)); ci.draw_rect(Rect2(x0, y, total * clampf(float(bar[0]), 0.0, 1.0), 4), bar[1]); y += 7.0
+	if g.tm != null:   # (a team mode's own bar under the whole box, as before)
+		var bar: Array = g.tm.mode.hud_bar()
+		ci.draw_rect(Rect2(x0, y, total, 4), Color(INK, 0.14)); ci.draw_rect(Rect2(x0, y, total * clampf(float(bar[0]), 0.0, 1.0), 4), bar[1]); y += 7.0
 	var pop_y := y
 	# the safari: the time to the stampede, then how many are left. the lab: the next cage and its countdown
-	var sf: Safari = m.world.safari; var lab: Lab = m.world.lab; var lb := ""; var txt := ""; var sec := ""; var soon := false
+	var sf: Safari = m.world.safari; var lab: Lab = m.world.lab; var lb := ""; var txt := ""; var sec := ""; var soon := false; var dial := -1.0
 	if sf != null and not g.ended:
 		var L := sf.left(); var cs := ceili(L)
 		lb = "습격 중" if sf.stampede else "습격까지"; txt = "남은 동물" if sf.stampede else "동물 %d마리가 감시탑으로" % g.goal
 		sec = ("%d마리" % (g.goal - g.kills - g.calm)) if sf.stampede else "%d:%02d" % [cs / 60, cs % 60]; soon = not sf.stampede and L <= 30.0
+		if not sf.stampede: dial = L / Safari.T_STAMPEDE
 	elif lab != null and lab.running:
 		var nc = lab.next_cage()
 		if nc != null:
@@ -325,12 +359,13 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 			lb = "다음 우리"; txt = "%d번 · %s" % [nc.n, ("보스 " + Game.BOSS[3].name) if nc.boss else "%s %d마리" % [Animals.ANIMALS[nc.type].name, alive]]
 			sec = (("버튼을 누르는 중" if lab.reach == nc else "앞 우리 %d마리 남음" % mini(99, lab.wait_left(nc))) if nc.held else "%d초" % ceili(maxf(0.0, nc.open_at - lab.t)))
 			soon = not nc.held and nc.open_at - lab.t <= 3.0
-	var lines: Array = [[lb, txt, sec, soon]] if lb != "" else []
+	var lines: Array = [[lb, txt, sec, soon, dial]] if lb != "" else []
 	if g.tm != null and not g.ended: lines = g.tm.mode.hud_lines()
 	for L: Array in lines:
-		y += 4.0; var lx := _t(ci, f_mono, L[0], x0, y + 5, 10, SODIUM); var tx := _t(ci, f_bold, L[1], x0 + lx + 8, y + 1, 13, INK)
-		var pulse := 1.0 + (0.06 * (0.5 + 0.5 * sin(m.time * PI / 0.35)) if L[3] else 0.0)
-		_t(ci, f_mono, L[2], x0 + lx + tx + 16, y - 2, int(18 * pulse), ALARM if L[3] else SODIUM); y += 22.0
+		y += 4.0; var pulse := 1.0 + (0.06 * (0.5 + 0.5 * sin(m.time * PI / 0.35)) if L[3] else 0.0); var dx := 0.0
+		if L.size() > 4 and float(L[4]) >= 0.0: _dial(ci, Vector2(x0 + 11.0, y + 9.0), 9.0 * pulse, float(L[4]), L[3]); dx = 26.0   # (the savanna's time to the stampede: a dial, 1.71.0)
+		var lx := _t(ci, f_mono, L[0], x0 + dx, y + 5, 10, SODIUM); var tx := _t(ci, f_bold, L[1], x0 + dx + lx + 8, y + 1, 13, INK)
+		_t(ci, f_mono, L[2], x0 + dx + lx + tx + 16, y - 2, int(18 * pulse), ALARM if L[3] else SODIUM); y += 22.0
 	var an: Animals = m.enemies.animals
 	if an.bleed_t > 0.0:   # bleeding: how many wounds and how long they keep going
 		y += 4.0; var bt := "출혈 ×%d" % an.bleed_n; var bw := _w(f_bold, bt, 12) + 10.0
@@ -347,6 +382,24 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 	for p: Array in pops:   # money from a kill drops out under the box and fades
 		var k: float = p[1] / 1.2; _t(ci, f_mono, p[0], x0 + total - 4, pop_y + 6 + 24.0 * k, 13, Color(SODIUM, 1.0 - k), "right")
 	return y
+
+## the kill track (1.71.0, from the bar under the whole box): ten cells along the bottom of the kill cell, under its number, each a
+## tenth of the goal and filling as you go; the cell just filled flashes white a pixel taller for SEG_FLASH (the skill's
+## segmented meter filling segment by segment). Its place: inside the cell, clear of the number and of the cell's edges
+const SEG_FLASH := 0.35
+const BOX_H := 52.0   # the box at the top's height (48 until 1.71.0: the track under the number wanted room)
+static func kill_track_rect(x: float, w: float, y0: float, h: float) -> Rect2: return Rect2(x + 10.0, y0 + h - 7.0, w - 20.0, 3.0)
+func _kill_track(ci, r: Rect2, f: float) -> void:
+	_cells(ci, r, f, -1.0, SODIUM)
+	var full := int(floorf(f * 10.0 + 1e-4))
+	if seg_t > 0.0 and full > 0:
+		var cw := (r.size.x - 18.0) / 10.0
+		ci.draw_rect(Rect2(r.position.x + (full - 1) * (cw + 2.0), r.position.y - 1.0, cw, r.size.y + 2.0), Color(1, 1, 1, 0.85 * seg_t / SEG_FLASH))
+## a time dial (1.71.0, the savanna's line to the stampede): a faint ring, and over it the share of the time left from the top,
+## clockwise, amber, red and beating with the numbers in the last 30 s (the skill's "a time dial that pulses near the end")
+func _dial(ci, at: Vector2, r: float, left: float, soon: bool) -> void:
+	ci.draw_arc(at, r, 0.0, TAU, 32, Color(INK, 0.16), 3.0, true)
+	if left > 0.0: ci.draw_arc(at, r, -PI / 2.0, -PI / 2.0 + TAU * clampf(left, 0.0, 1.0), maxi(4, int(32 * left)), ALARM if soon else SODIUM, 3.0, true)
 
 ## kill lines: top right (top left after the pause button on a phone), the newest on top, fading after 2.4 s
 ## y: where the lines start (a touch screen: under the health panel and its chips, 1.65.0); y_max: as many lines as end above it

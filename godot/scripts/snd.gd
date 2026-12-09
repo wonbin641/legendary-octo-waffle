@@ -278,5 +278,8 @@ func jet(level: float, dt := 0.0) -> void:
 
 ## a short buzz of the phone, where the browser game has one (only with the touch controls; nothing elsewhere)
 var touch := false
+var pad := -1   # the game pad in use (Main._pad_turn): it rumbles where the phone buzzes, 1.71.0
 func buzz(ms: int) -> void:
 	if touch: Input.vibrate_handheld(ms)
+	if pad >= 0:   # (the skill's "rumble on big events")
+		var r := Pad.rumble(ms); Input.start_joy_vibration(pad, r.x, r.y, ms / 1000.0 + 0.05)

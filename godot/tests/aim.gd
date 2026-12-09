@@ -4,7 +4,8 @@ extends Node
 ## the aim), and the gun is drawn no bigger for the zoom (the world zooms, the gun in your hands does not, as the browser
 ## game's own camera for it). The toy guns and the optics are checked by rays in tests/run.gd. Needs a real window:
 ## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --path godot res://tests/aim.tscn
-## (the 초기화면's checks alone, for an odd version that changed only it: ... res://tests/aim.tscn -- --only=title)
+## (the 초기화면's checks alone, for an odd version that changed only it: ... res://tests/aim.tscn -- --only=title; the input's,
+## a computer's touch screen and the game pad: -- --only=input; the shop's on a computer's screen: -- --only=shop)
 
 const R := 0.05   # the middle: a disc 5 % of the screen's height across each way from the aim
 var fails := 0
@@ -37,8 +38,13 @@ func _ready() -> void:
 	var keep_save: Dictionary = Store.save.duplicate(true); var keep_settings: Dictionary = Store.settings.duplicate(true)   # (put back at the end)
 	Store.save = Store.save0(); Store.settings.dev = true; Store.settings.god = true   # (every gun to hand; nothing hurts you while you look)
 	var ids := ["pistol", "shotgun", "rifle", "smg", "gl", "lmg", "rocket"]; Store.save.loadout = ids.duplicate()
-	await _title_check()
-	if "--only=title" in OS.get_cmdline_user_args():   # (CLAUDE.md: an odd version runs the checks of what it changed: here the 초기화면's)
+	var only := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="): only = arg.trim_prefix("--only=")
+	if only == "" or only == "title": await _title_check()
+	if only == "input": await _input_check()
+	if only == "" or only == "shop": await _shop_check()
+	if only != "":   # (CLAUDE.md: an odd version runs the checks of what it changed: the 초기화면's, the input's or the shop's)
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		print("ALL OK" if fails == 0 else "%d FAILED" % fails); get_tree().quit(1 if fails > 0 else 0); return
 	main.command("start 1"); await _wait(1.0); main.player.invuln = 1e9
@@ -62,6 +68,7 @@ func _ready() -> void:
 	await _gatling_check()
 	await _water_check()
 	await _ruler_check()
+	await _input_check()
 	check("whatever names no font of its own (a drop-down's list, a tooltip) is drawn in the game's body font, which has the Korean (on the web, with no system fonts behind Godot's own, it came out as boxes)",
 		ThemeDB.fallback_font == main.f_body and main.f_body.has_char("총".unicode_at(0)) and main.f_body.has_char("탄".unicode_at(0)))
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
@@ -431,6 +438,136 @@ func _ruler_check() -> void:
 	check("stage 5's jab: once its blow lands the ruler wobbles, bent by its shaders (main sets it as RulerArt.flap_at says: %.1f cm at its 0 end 15 ms after the blow, none before it): its blade's outer part drawn elsewhere (%d pixels round its 0 end, which moved %.0f pixels), your fist below your first finger and your forearm as they were (%d and %d)" % [wb * 100.0, at_tip.x, tip0.distance_to(tip1), at_fist.x, at_arm.x],
 		wa == 0.0 and is_equal_approx(wb, RulerArt.flap_at(t, 0.11, 0, 1.0)) and absf(wb) > 0.02 and view.has_point(tip0) and view.has_point(fist) and view.has_point(fore) and tip0.distance_to(tip1) > 8.0
 		and at_tip.x > 150 and at_tip.x > 10 * (at_tip.y + 1) and at_fist.x <= at_fist.y + 2 and at_arm.x <= at_arm.y + 2, [snappedf(wa, 1e-4), snappedf(wb, 1e-4), tip0.round(), tip1.round(), fist.round(), fore.round(), at_tip, at_fist, at_arm])
+
+## the input's checks (1.71.0): a computer's touch screen, then the game pad
+func _input_check() -> void:
+	await _desk_check()
+	await _start_check()
+	await _pad_check()
+
+## a game pad's button or stick, as the system sends it (device 0)
+func _pad_btn(b: int, down: bool) -> void:
+	var e := InputEventJoypadButton.new(); e.device = 0; e.button_index = b; e.pressed = down; Input.parse_input_event(e)
+func _pad_tap(b: int) -> void:
+	_pad_btn(b, true); await _frames(2); _pad_btn(b, false); await _frames(2)
+func _pad_axis(ax: int, v: float) -> void:
+	var e := InputEventJoypadMotion.new(); e.device = 0; e.axis = ax; e.axis_value = v; Input.parse_input_event(e)
+
+## a game pad (1.71.0, the handover's list from the skill) in the whole game: the left stick walks, nothing within its deadzone
+## (0.18 of the way: a stick resting off centre), slowly from there, no faster on the diagonal; its press sprints till you stop
+## pushing forward; the right stick turns up to Pad.YAW a second across and creeps near the middle; RT fires and LT aims as
+## the mouse's buttons; A jumps, X reloads, RB and LB change guns; a stick pushed past half way shuts the stage's banner as a
+## key does; the hints name the pad's buttons after its press and the keys again after a key; the pad rumbles on a big event;
+## 메뉴 pauses, the D-pad moves the pause's focus and A presses 계속하기; 보기 opens the map and B shuts it; a pad gone
+## mid-fight lets go of its trigger and pauses
+func _pad_check() -> void:
+	main.command("start 1"); await _wait(0.4); main.player.invuln = 1e9
+	var P = main.player; var G = main.guns
+	_pad_axis(JOY_AXIS_LEFT_Y, -0.12); await _frames(3); var dead: Array = [P.in_f, main.hudd.banner_quit]
+	_pad_axis(JOY_AXIS_LEFT_Y, -0.6); await _frames(3); var half: Array = [P.in_f, main.hudd.banner_quit, main.hudd.banner_t]
+	_pad_axis(JOY_AXIS_LEFT_Y, -1.0); await _frames(3); var full: float = P.in_f
+	_pad_axis(JOY_AXIS_LEFT_X, 1.0); await _frames(3); var diag := Vector2(P.in_s, P.in_f).length()
+	_pad_axis(JOY_AXIS_LEFT_X, 0.0); var pos0: Vector3 = P.pos; var t0: float = main.time; await _wait(0.5)
+	var walked: float = Vector2(P.pos.x - pos0.x, P.pos.z - pos0.z).length() / maxf(main.time - t0, 0.001)   # (metres a second of the game's own time: a slow window's frames are capped)
+	await _pad_tap(JOY_BUTTON_LEFT_STICK); await _frames(3); var run_on: bool = main.pad_run and P.sprinting
+	_pad_axis(JOY_AXIS_LEFT_Y, 0.0); await _frames(3); var run_off: bool = not main.pad_run and not P.sprinting
+	check("the pad's left stick: nothing within its deadzone, a slow walk half way (rescaled from the deadzone's edge), full speed all the way and no faster on the diagonal; its press sprints till you stop pushing forward",
+		dead[0] == 0.0 and is_equal_approx(half[0], (0.6 - Pad.DEAD) / (1.0 - Pad.DEAD)) and is_equal_approx(full, 1.0) and absf(diag - 1.0) < 0.001 and walked > 4.0 and run_on and run_off,
+		[dead, half, full, diag, walked, run_on, run_off])
+	check("the stage's banner: a stick inside half way leaves it up, past half way shuts it as a key does",
+		dead[1] and not half[1] and half[2] <= 0.2, [dead, half])
+	_pad_axis(JOY_AXIS_RIGHT_X, 1.0); await _frames(1); var y0: float = P.yaw; var t1: float = main.time; await _wait(0.5)   # (from the frame the stick is read in)
+	var turned: float = (y0 - P.yaw) / maxf(main.time - t1, 0.001)   # (radians a second of the game's own time, the stick still over)
+	_pad_axis(JOY_AXIS_RIGHT_X, 0.0); await _frames(2)
+	var y1: float = P.yaw; _pad_axis(JOY_AXIS_RIGHT_X, 0.1); await _wait(0.3); _pad_axis(JOY_AXIS_RIGHT_X, 0.0); await _frames(2); var still: float = absf(P.yaw - y1)
+	_pad_axis(JOY_AXIS_RIGHT_X, 0.4); await _frames(1); var y2: float = P.yaw; var t2: float = main.time; await _wait(0.5)
+	var crept: float = (y2 - P.yaw) / maxf(main.time - t2, 0.001); _pad_axis(JOY_AXIS_RIGHT_X, 0.0); await _frames(2)
+	var p0: float = P.pitch; _pad_axis(JOY_AXIS_RIGHT_Y, -1.0); await _wait(0.3); _pad_axis(JOY_AXIS_RIGHT_Y, 0.0); await _frames(2); var up: float = P.pitch - p0
+	check("the pad's right stick turns right up to Pad.YAW a second all the way over (about 180 degrees), none within the deadzone, slowly a little way over; pushed up, it looks up",
+		absf(turned - Pad.YAW) < 0.05 and still == 0.0 and absf(crept - Pad.YAW * pow((0.4 - Pad.DEAD) / (1.0 - Pad.DEAD), 2.0)) < 0.02 and up > 0.05, [turned, still, crept, up])
+	_pad_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0); await _frames(2); var rt: Array = [G.trigger]
+	_pad_axis(JOY_AXIS_TRIGGER_RIGHT, 0.3); await _frames(2); rt.push_back(G.trigger)
+	_pad_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0); await _frames(2); rt.push_back(G.trigger)
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0); await _frames(2); var lt: Array = [G.ads_held]
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0); await _frames(2); lt.push_back(G.ads_held)
+	await _wait(0.6); await _pad_tap(JOY_BUTTON_A); var jumped: bool = P.vel.y > 0.5 or not P.grounded
+	await _wait(1.0); var st: Dictionary = G.st(); st.mag = maxi(int(st.mag) - 3, 0); await _pad_tap(JOY_BUTTON_X); var reloading: bool = G.reload_t > 0.0
+	await _wait(3.0); var g0: String = G.cur; await _pad_tap(JOY_BUTTON_RIGHT_SHOULDER); await _wait(0.8); var g1: String = G.cur
+	await _pad_tap(JOY_BUTTON_LEFT_SHOULDER); await _wait(0.8); var g2: String = G.cur
+	check("the pad's RT fires (held till let go under its lower line) and LT aims as the mouse's buttons; A jumps, X reloads, RB and LB change guns as the wheel does",
+		rt == [true, true, false] and lt == [true, false] and jumped and reloading and g1 != g0 and g2 == g0, [rt, lt, jumped, reloading, g0, g1, g2])
+	var by_pad: String = main.press_by("reload"); var map_pad: String = main.press_by("map")
+	await _key(KEY_W); var by_key: String = main.press_by("reload")
+	await _pad_tap(JOY_BUTTON_Y); Snd.buzz(160); var rumble: Vector2 = Input.get_joy_vibration_strength(0)
+	check("the hints name the pad's buttons after its press ('X 버튼으로 재장전', '보기 버튼으로' the map) and the keys again after a key; the pad rumbles on a big event (both motors for a heavy one)",
+		by_pad == "X 버튼으로" and map_pad == "보기 버튼으로" and by_key == "R 키로" and rumble.x > 0.5 and rumble.y > 0.3, [by_pad, map_pad, by_key, rumble])
+	await _pad_tap(JOY_BUTTON_START); await _frames(2); var paused: bool = main.state == "paused" and main.ui.cur == "pause"
+	var f0 = get_viewport().gui_get_focus_owner(); await _pad_tap(JOY_BUTTON_DPAD_RIGHT); var f1 = get_viewport().gui_get_focus_owner()   # (the pause's buttons stand in a row)
+	await _pad_tap(JOY_BUTTON_DPAD_LEFT); var f2 = get_viewport().gui_get_focus_owner()
+	await _pad_tap(JOY_BUTTON_A); await _frames(2); var resumed: bool = main.state == "playing"
+	await _pad_tap(JOY_BUTTON_BACK); await _frames(2); var mapped: bool = main.state == "paused" and main.ui.cur == "map"
+	await _pad_tap(JOY_BUTTON_B); await _frames(2); var unmapped: bool = main.state == "playing"
+	check("the pad's 메뉴 pauses; there the D-pad moves the focus and A presses 계속하기; 보기 opens the map and B shuts it",
+		paused and f0 is Button and (f0 as Button).text == "계속하기" and f1 != f0 and f2 == f0 and resumed and mapped and unmapped, [paused, f0, f1, f2, resumed, mapped, unmapped])
+	_pad_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0); await _frames(2); var held: bool = G.trigger
+	Input.joy_connection_changed.emit(0, false); await _frames(2)
+	var gone: Array = [held, G.trigger, main.state, main.pad_dev, main.pad_on]
+	_pad_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0); await _frames(2)
+	check("a pad gone mid-fight: its trigger let go, the fight paused", gone == [true, false, "paused", -1, false], gone)
+	main.to_menu(); await _frames(2)
+
+## the shop on a computer's screen (1.71.0): two rows to a line under each heading with nothing off the screen, squeezed or on top
+## of another once the window has opened (and none at the window's first frame either: the look over it waits for its motion)
+func _shop_check() -> void:
+	var ui = main.ui; main.to_menu(); await _frames(2)
+	Store.save.money = 300000; ui.shop_ctx = 3; ui.open_sub("shop"); await _frames(1)
+	var early: Array = ui.audit()
+	await _wait(0.4); var issues: Array = ui.audit(); var cols: int = ui.shop_cols()
+	var grids: Array = ui.shop_list.get_children().filter(func(c): return c is GridContainer).map(func(g): return (g as GridContainer).columns)
+	ui.close_sub(); await _wait(0.3)
+	check("the shop on a computer's 1280 x 720 screen: two rows to a line under each heading, nothing off the screen, squeezed or on top of another (as it opens too)",
+		cols == 2 and not grids.is_empty() and grids.all(func(c): return c == 2) and issues.is_empty() and early.is_empty() and ui.cur == "menu", [cols, grids, issues, early, ui.cur])
+
+## a key, pressed or let go, as the keyboard sends it
+func _key_at(code: Key, down: bool) -> void:
+	var e := InputEventKey.new(); e.keycode = code; e.physical_keycode = code; e.pressed = down; Input.parse_input_event(e)
+
+## the fight's start in the whole game (1.71.0): the HUD begins to slide in and the stage's banner stands; a key in its first 0.3 s
+## leaves it (the press that sent you in), the first key after closes it, gone in 0.2 s
+func _start_check() -> void:
+	main.command("start 1"); await _frames(2)
+	var at0 := [main.hudd.in_t < 0.2, main.hudd.banner_quit, main.hudd.banner_t > 3.0, main.hudd.banner_big]
+	_key_at(KEY_W, true); await _frames(2); _key_at(KEY_W, false); await _frames(1)
+	var early: bool = main.hudd.banner_quit and main.hudd.banner_t > 3.0
+	await _wait(0.4); _key_at(KEY_W, true); await _frames(2); var shut: float = main.hudd.banner_t; _key_at(KEY_W, false)
+	await _wait(0.45)
+	check("the fight's start: the HUD slides in, the stage's banner stands through a key in its first 0.3 s and the first key after closes it (out in 0.2 s)",
+		at0 == [true, true, true, "스테이지 1"] and early and shut <= 0.2 and main.hudd.banner_a == 0.0 and not main.hudd.banner_quit, [at0, early, shut, main.hudd.banner_a])
+	main.to_menu(); await _frames(2)
+
+## a computer whose main pointer is a mouse (1.71.0, the owner's: "마우스를 주로 쓰는 기기는 컴퓨터로"), with a touch screen: the game
+## opened as a computer (no touch at the start, so no tablet enlargement either); a finger on the screen mid-fight turns the
+## fight to touch, the mouse button that same finger also came as (a system that sends a finger on as the mouse too) does not
+## turn it back, nor does a key where touch was known from the start; here a key does, and lets go of what the finger held,
+## the finger's own look given back; the finger lifted afterwards leaves it so
+func _desk_check() -> void:
+	main.command("start 1"); await _wait(0.6); main.player.invuln = 1e9
+	var lm0: String = main.look_mode; var start0: bool = main.touch_start; var k0: float = main.ui_k
+	var at: Vector2 = main.hud.size * Vector2(0.55, 0.3)
+	var t := InputEventScreenTouch.new(); t.index = 0; t.position = at; t.pressed = true; Input.parse_input_event(t)
+	var mb := InputEventMouseButton.new(); mb.button_index = MOUSE_BUTTON_LEFT; mb.pressed = true; mb.position = at; mb.global_position = at; Input.parse_input_event(mb)
+	await _frames(3)
+	var by_finger := [main.look_mode, main.is_touch, main.ui.is_touch, main.touch_ui.visible, main.look_id, main.ui_k]
+	main.touch_start = true; _key_at(KEY_W, true); await _frames(2); var kept: String = main.look_mode; _key_at(KEY_W, false); await _frames(2)
+	main.touch_start = start0; _key_at(KEY_W, true); await _frames(2)
+	var by_key := [main.look_mode, main.is_touch, main.ui.is_touch, main.touch_ui.visible, main.look_id, main.guns.look_mode]
+	_key_at(KEY_W, false); var up := InputEventScreenTouch.new(); up.index = 0; up.position = at; up.pressed = false; Input.parse_input_event(up)
+	var mu := InputEventMouseButton.new(); mu.button_index = MOUSE_BUTTON_LEFT; mu.pressed = false; mu.position = at; mu.global_position = at; Input.parse_input_event(mu)
+	await _frames(3)
+	check("a computer's touch screen (1.71.0): the game opened as a computer (%s); a finger mid-fight turns it to touch (the mouse button it also came as does not turn it back; no tablet enlargement), a key does not where touch was known from the start, and here a key turns it back with what the finger held let go; the finger lifted then leaves it so" % lm0,
+		not start0 and lm0 != "touch" and by_finger == ["touch", true, true, true, 0, k0] and kept == "touch" and by_key == [lm0, false, false, false, -1, lm0] and main.look_mode == lm0 and not main.touch_ui.visible,
+		[start0, lm0, by_finger, kept, by_key, main.look_mode])
+	main.to_menu(); await _frames(2)
 
 ## the rifle aimed (the world zoomed to 42 degrees): two points of it fall on the screen just where a camera at the hip's angle
 ## of view, with no zoom, would put them

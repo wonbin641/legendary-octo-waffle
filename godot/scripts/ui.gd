@@ -30,6 +30,7 @@ const RACE_SHORT := {"elf": "엘", "dwarf": "드", "orc": "오", "demon": "악"}
 var f_title: Font; var f_body: Font; var f_bold: Font; var f_mono: Font
 var game: Game; var guns: Guns
 var is_touch := false
+var pad := false; var pad_ps := false   # a game pad is what was used last (Main._pad_turn): its names in the words, 1.71.0
 var zoom := 1.0   # a tablet's touch screen enlarged as a phone's (main.touch_zoom): laid out as a phone's, however tall
 var sel := 1                      # the stage picked on the map
 var screens := {}
@@ -149,14 +150,19 @@ func sheet(key: String, title: String, code: String, max_w := 760.0) -> Array:
 func layout() -> void:
 	_layout_maps(); _layout_ask()
 	if ov.has("grid"): (ov.grid as GridContainer).columns = 5 if size.x >= 560 else 2   # the result's five numbers: on one line, or two to a line on a narrow screen
-	for key in screens:
-		var root: Control = screens[key]
-		if not root.has_meta("panel"): continue
-		var p: PanelContainer = root.get_meta("panel"); var w := minf(p.get_meta("max_w"), size.x - 16.0); var h := size.y - 16.0
-		p.position = Vector2((size.x - w) / 2, 8); p.size = Vector2(w, h)
+	for key in screens: _size_panel(screens[key])
 	_layout_menu(); _layout_title()
+	if shop_list != null and cur == "shop" and _shop_cols_drawn != shop_cols(): render_shop()   # (the window widened or narrowed past SHOP_WIDE: its rows one or two to a line again)
+
+## a screen's window in the middle at the top: as wide as its own width (the shop's wider with its rows two to a line) or the
+## screen less 16, as tall as the screen less 16
+func _size_panel(root: Control) -> void:
+	if not root.has_meta("panel"): return
+	var p: PanelContainer = root.get_meta("panel"); var w := minf(p.get_meta("wide") if (p.has_meta("wide") and shop_cols() > 1) else p.get_meta("max_w"), size.x - 16.0); var h := size.y - 16.0
+	p.position = Vector2((size.x - w) / 2, 8); p.size = Vector2(w, h)
 
 func show_screen(key: String) -> void:
+	var was := cur
 	cur = key
 	for k in screens: (screens[k] as Control).visible = k == key
 	_opening = true   # (opened afresh: its list starts at the top)
@@ -164,7 +170,7 @@ func show_screen(key: String) -> void:
 	match key:
 		"title": refresh_title()
 		"menu": page_to(sel); refresh_menu()   # (the board on the page with the stage picked)
-		"shop": render_shop()
+		"shop": render_shop(); _shop_open_motion()
 		"loadout": render_loadout()
 		"custom": render_custom()
 		"codex": render_codex()
@@ -174,6 +180,7 @@ func show_screen(key: String) -> void:
 		"pause": render_pause()
 		"brief": _brief_gear()   # (back from the layout or the shop: the guns to deploy with, the kit, whether 출동 can be pressed)
 		"over": _over_money()    # (back from the shop: the bag as it is now)
+	if was == "shop" and key != "shop": _shop_close_motion()
 	_opening = false
 	if key != "": _focus_first.call_deferred(screens[key])
 
@@ -230,7 +237,7 @@ func _input(e: InputEvent) -> void:
 	# (the 초기화면: a key or a pad moves the focus, a press of the mouse or a finger does not: _title_focus)
 	if e is InputEventKey or e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf((e as InputEventJoypadMotion).axis_value) > 0.5): title_keyed = true
 	elif e is InputEventMouseButton or e is InputEventScreenTouch: title_keyed = false
-	if not is_touch or key_mode or not (e is InputEventKey and (e as InputEventKey).pressed): return
+	if not is_touch or key_mode or not ((e is InputEventKey or e is InputEventJoypadButton) and e.is_pressed()): return   # (a pad's button too, 1.71.0)
 	key_mode = true
 	if cur != "" and screens.has(cur) and get_viewport().gui_get_focus_owner() == null:
 		_focus_first(screens[cur])
@@ -972,7 +979,7 @@ func _to_brief() -> void:
 # ================= the shop =================
 func _build_shop() -> void:
 	var s := sheet("shop", "상점", "가방 0원"); shop_list = s[1]; shop_msg = s[3]
-	shop_head = s[0].get_meta("title"); shop_money = s[0].get_meta("code")
+	shop_head = s[0].get_meta("title"); shop_money = s[0].get_meta("code"); (s[0].get_meta("panel") as Control).set_meta("wide", SHOP_WIDE_W)
 	var b := btn("돌아가기", "primary", close_sub); b.set_meta("first", true); s[2].add_child(b); s[2].move_child(b, 0)
 
 const REC_FILL := Color(0.95, 0.64, 0.23, 0.17)   # the shop: a gun or item in the stage's recommended kit (and not had yet) is filled amber
@@ -1011,47 +1018,137 @@ func _gun_row(id: String, rec := false) -> Control:
 	var price := "무료" if id == "pistol" else ("무료 · 개발자 모드" if Store.settings.dev else ("보유 · 영구 (보물상자)" if owned else ("대여 중" if rented else "대여료 " + Store.won(fee))))
 	var bs := []
 	if toy: pass   # (the row as it is, with nothing to press)
-	elif not has: bs.push_back(["대여", func() -> void: shop_msg.text = Meta.rent(id, mid); _after_buy(), Store.save.money < fee])
-	elif rented and not owned and not mid and not Store.settings.dev: bs.push_back(["대여 취소", func() -> void: shop_msg.text = Meta.cancel_rent(id); _after_buy()])
+	elif not has: bs.push_back(["대여", func() -> void: shop_msg.text = Meta.rent(id, mid); _after_buy(id), Store.save.money < fee])
+	elif rented and not owned and not mid and not Store.settings.dev: bs.push_back(["대여 취소", func() -> void: shop_msg.text = Meta.cancel_rent(id); _after_buy(id)])
 	if has and mid and not toy and Weapons.AMMO100.has(id):
 		var pk := Meta.ammo_pack(id, guns); var c: int = pk[1]; var rk: bool = W.get("rocket", false); var st: Dictionary = guns.wstate[id]; var full := Meta.ammo_room(id, guns) < 1
 		bs.push_back([("로켓 +1 · " if rk else ("총알 가득" if full else "총알 +%d · " % int(pk[0]))) + ("" if (full and not rk) else (Store.won(c) if c > 0 else "무료")) + (" (%d/12)" % int(st.mag + st.reserve) if rk else ""),
-			func() -> void: shop_msg.text = Meta.buy_ammo(id, guns); _after_buy(), Store.save.money < c or full])
+			func() -> void: shop_msg.text = Meta.buy_ammo(id, guns); _after_buy(id), Store.save.money < c or full])
 	var in_lo: bool = Store.save.loadout.has(id)
 	var state := "" if (not has or toy) else ("%d번 칸" % (Store.save.loadout.find(id) + 1) if in_lo else "빈 칸이 없어 무기 편성에서 넣어 주세요" if not Store.save.loadout.has(null) else "무기 편성에서 넣어 주세요")
-	if has and not toy and not in_lo and Store.save.loadout.has(null): bs.push_back(["무기 편성", func() -> void: Meta.place(id); _after_buy()])
-	return _row(W.name, W.model, W.cls + " · 총알 " + ("무제한" if W.reserve == INF else "%d발" % int(W.reserve)) + (" · " + W.note if W.has("note") else ""), state, price, bs, has,
-		[["피해", (W.dmg * W.pellets) / 170.0], ["연사", (1.0 / W.rate) / 22.2], ["탄창", log(W.mag) / log(1200.0)]], rec)
+	if has and not toy and not in_lo and Store.save.loadout.has(null): bs.push_back(["무기 편성", func() -> void: Meta.place(id); _after_buy(id)])
+	return _shop_tag(id, _row(W.name, W.model, W.cls + " · 총알 " + ("무제한" if W.reserve == INF else "%d발" % int(W.reserve)) + (" · " + W.note if W.has("note") else ""), state, price, bs, has,
+		[["피해", (W.dmg * W.pellets) / 170.0], ["연사", (1.0 / W.rate) / 22.2], ["탄창", log(W.mag) / log(1200.0)]], rec))
 
 func _item_row(id: String, rec := false) -> Control:
 	var I: Dictionary = Meta.ITEMS[id]; var have: bool = int(Store.save.items[id]) > 0; var price: int = 0 if Store.settings.dev else I.price
 	var tag: String = I.tag + "".join(Meta.must_for(id).map(func(t): return " · %s 필수" % t))   # (the jetpack: 4-3's must, 1.57.0)
-	return _row(I.name, tag, I.desc_touch if (is_touch and I.has("desc_touch")) else I.desc, Meta.item_state(id), Store.won(price) if price > 0 else "무료 · 개발자 모드",
-		[["보유 중" if have else "구매", func() -> void: shop_msg.text = Meta.buy_item(id); _after_buy(), have or Store.save.money < price]], have, [], rec)
+	return _shop_tag(id, _row(I.name, tag, I.desc_touch if (is_touch and I.has("desc_touch")) else I.desc, Meta.item_state(id), Store.won(price) if price > 0 else "무료 · 개발자 모드",
+		[["보유 중" if have else "구매", func() -> void: shop_msg.text = Meta.buy_item(id); _after_buy(id), have or Store.save.money < price]], have, [], rec))
 
-func _after_buy() -> void:
+## a press in the shop done: the layout followed in a fight, the shop drawn again in its place, the row pressed in it flashing
+func _after_buy(id := "") -> void:
 	if in_stage: guns.loadout = game.layout(); guns.slots = guns.loadout.filter(func(x): return x != null); guns.none = guns.slots.is_empty()
-	render_shop()
+	shop_flash = id; render_shop()
+
+# ---- the shop's motion and wide screens (1.71.0, the handover's list from the skill: "panels open with a scale-and-fade
+# overshoot and close faster than they open", "count-ups speed up then land with a pop", a flash on what was bought, and a
+# wide screen's room used) ----
+## a computer's screen from SHOP_WIDE points across: the shop's window SHOP_WIDE_W wide (760 before) and its rows two to a line
+## under each heading; a phone's, a tablet's (laid out as a phone's) and a narrower window's: one to a line, as they were
+const SHOP_WIDE := 1116.0; const SHOP_WIDE_W := 1180.0
+func shop_cols() -> int: return 2 if (size.x >= SHOP_WIDE and _mode() == "pc") else 1
+var shop_flash := ""   # the row just pressed (a gun's or an item's id, "ivory"): it flashes as the shop is drawn again
+func _shop_tag(id: String, row: Control) -> Control:
+	row.set_meta("id", id); return row
+## the shop's lists: each heading (and the words under it), then its rows, one to a line or two (shop_cols); the row just
+## pressed brightens and settles back in ROW_FLASH
+const ROW_FLASH := 0.45
+var _shop_cols_drawn := 0
+func _shop_lay(parts: Array) -> void:
+	var cols := shop_cols(); var was := _shop_cols_drawn; _shop_cols_drawn = cols
+	for P: Array in parts:
+		for h: Control in P[0]: shop_list.add_child(h)
+		var into: Container = shop_list
+		if cols > 1:
+			var g := GridContainer.new(); g.columns = cols; g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 10)
+			g.size_flags_horizontal = Control.SIZE_EXPAND_FILL; shop_list.add_child(g); into = g
+		for r: Control in P[1]:
+			if cols > 1: r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			into.add_child(r)
+			if shop_flash != "" and str(r.get_meta("id", "")) == shop_flash:
+				r.modulate = Color(1.7, 1.7, 1.7)
+				r.create_tween().set_ignore_time_scale(true).tween_property(r, "modulate", Color.WHITE, ROW_FLASH).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	shop_flash = ""
+	# (one or two to a line now where it was the other: the window sized again for these rows. Sized with the old ones in it, it
+	# could not be narrower than they needed: 796 for 760, past the edge of a window 800 wide)
+	if was != 0 and was != cols and size.x > 0.0: _size_panel(screens.shop)
+## the bag at the top: drawn at once as the shop opens; after a press it runs from what it showed to what is in the bag in
+## BAG_ROLL, faster as it goes, and lands with a pop (a fifth bigger, back with a small overshoot)
+const BAG_ROLL := 0.45
+var _bag_shown := -1; var _bag_tw: Tween = null; var _bag_goal := 0
+func _bag_to(n: int) -> void:
+	if _bag_tw != null: _bag_tw.kill(); _bag_tw = null
+	_bag_goal = n
+	if _bag_shown < 0 or _opening or not shop_money.is_visible_in_tree() or n == _bag_shown:
+		_bag_shown = n; shop_money.text = "가방 " + Store.won(n); shop_money.scale = Vector2.ONE; return
+	_bag_tw = create_tween().set_ignore_time_scale(true)
+	_bag_tw.tween_method(func(v: float) -> void: _bag_shown = roundi(v); shop_money.text = "가방 " + Store.won(_bag_shown), float(_bag_shown), float(n), BAG_ROLL).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_bag_tw.tween_callback(func() -> void: shop_money.pivot_offset = shop_money.size / 2.0)   # (about the middle of the number as it ends)
+	_bag_tw.tween_property(shop_money, "scale", Vector2.ONE * 1.2, 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_bag_tw.tween_property(shop_money, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+## the shop's window opening: from 94 % and clear to its size with a small overshoot, in SHOP_IN, the dim behind it fading in;
+## closing: the screen under it there at once (the next press is its), the window going to 96 % and clear in SHOP_OUT, faster
+## than it came, taking no press or focus meanwhile
+const SHOP_IN := 0.2; const SHOP_OUT := 0.12
+var _shop_tw: Tween = null
+func _shop_parts() -> Array:
+	var root: Control = screens.shop; return [root, root.get_meta("panel"), root.get_child(0)]
+func _shop_open_motion() -> void:
+	var q := _shop_parts(); var p: Control = q[1]; var dim: Control = q[2]
+	_shop_settle(); p.pivot_offset = p.size / 2.0; p.scale = Vector2.ONE * 0.94; p.modulate.a = 0.0; dim.modulate.a = 0.0
+	_shop_tw = create_tween().set_parallel(true).set_ignore_time_scale(true)
+	_shop_tw.tween_property(p, "scale", Vector2.ONE, SHOP_IN).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_shop_tw.tween_property(p, "modulate:a", 1.0, SHOP_IN * 0.7).set_ease(Tween.EASE_OUT)
+	_shop_tw.tween_property(dim, "modulate:a", 1.0, SHOP_IN * 0.7)
+func _shop_close_motion() -> void:
+	var q := _shop_parts(); var root: Control = q[0]; var p: Control = q[1]; var dim: Control = q[2]
+	_shop_settle(); root.visible = true; _ghost(root, true); p.pivot_offset = p.size / 2.0
+	_shop_tw = create_tween().set_parallel(true).set_ignore_time_scale(true)
+	_shop_tw.tween_property(p, "scale", Vector2.ONE * 0.96, SHOP_OUT).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_shop_tw.tween_property(p, "modulate:a", 0.0, SHOP_OUT).set_ease(Tween.EASE_IN)
+	_shop_tw.tween_property(dim, "modulate:a", 0.0, SHOP_OUT)
+	_shop_tw.chain().tween_callback(_shop_settle)
+## every motion in the shop ended where it goes (for the look over the screen, and the checks): the window at rest, the bag
+## at what is in it
+func settle_motion() -> void:
+	if _bag_tw != null: _bag_tw.kill(); _bag_tw = null; _bag_shown = _bag_goal; shop_money.text = "가방 " + Store.won(_bag_goal); shop_money.scale = Vector2.ONE
+	if _shop_tw != null: _shop_settle()
+## the window's motion ended where it goes: at rest at its size, clear; hidden unless the shop is the screen
+func _shop_settle() -> void:
+	if _shop_tw != null: _shop_tw.kill(); _shop_tw = null
+	var q := _shop_parts(); var root: Control = q[0]; var p: Control = q[1]; var dim: Control = q[2]
+	_ghost(root, false); p.scale = Vector2.ONE; p.modulate.a = 1.0; dim.modulate.a = 1.0; root.visible = cur == "shop"
+## a window going away over the screen after it: no press reaches it, nothing in it keeps or takes the focus
+func _ghost(root: Control, on: bool) -> void:
+	if bool(root.get_meta("ghost", false)) == on: return
+	root.set_meta("ghost", on)
+	for c: Control in [root] + root.find_children("*", "Control", true, false):
+		if on:
+			c.set_meta("mf", c.mouse_filter); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.set_meta("fm", c.focus_mode)
+			if c.has_focus(): c.release_focus()
+			c.focus_mode = Control.FOCUS_NONE
+		elif c.has_meta("mf"): c.mouse_filter = c.get_meta("mf"); c.focus_mode = c.get_meta("fm"); c.remove_meta("mf"); c.remove_meta("fm")
 
 func render_shop() -> void:
 	_hold_scroll(shop_list); clear(shop_list); var mid := in_stage
-	shop_money.text = "가방 " + Store.won(Store.save.money)
-	var toy := toy_shop()
+	_bag_to(Store.save.money)
+	var toy := toy_shop(); var parts: Array = []
 	shop_head.text = "상점 · 개발자 모드: 모두 무료" if Store.settings.dev else ("상점 · 장난감 방" if toy else ("상점 · 대여는 이번 스테이지 동안" if mid else "상점 · 아이템과 무기 대여"))
 	# the stage's recommended kit, when something in it is missing
 	var miss: Array = Meta.missing(shop_ctx) if shop_ctx > 0 else []
 	if not miss.is_empty():
-		shop_list.add_child(_head("추천 상품 · 스테이지 %s 권장 스펙에 없는 것" % Store.STAGE_TAG[shop_ctx], ALARM))
-		for id in miss: shop_list.add_child(_item_row(id, true) if Meta.ITEMS.has(id) else _gun_row(id, true))
-	shop_list.add_child(_head("아이템 · 다 쓸 때까지 가지고 다닙니다"))
-	for id in Meta.ITEM_ORDER: shop_list.add_child(_item_row(id, miss.has(id)))
+		parts.push_back([[_head("추천 상품 · 스테이지 %s 권장 스펙에 없는 것" % Store.STAGE_TAG[shop_ctx], ALARM)], miss.map(func(id): return _item_row(id, true) if Meta.ITEMS.has(id) else _gun_row(id, true))])
+	var items: Array = Meta.ITEM_ORDER.map(func(id): return _item_row(id, miss.has(id)))
 	var have := int(Store.save.items.ivory); var can: int = have if Store.ivory_lock == null else mini(have, Store.ivory_lock)
-	var ib := [["1개 팔기", func() -> void: shop_msg.text = Meta.sell_ivory(1); render_shop(), can < 1]]
-	if can > 1: ib.push_back(["모두 팔기 · " + Store.won(Meta.ivory_price() * can), func() -> void: shop_msg.text = Meta.sell_ivory(can); render_shop()])
-	shop_list.add_child(_row("상아", "팔기", "스테이지 3의 코끼리를 잡으면 얻습니다(다시 하기에서는 안 나옴). 1개에 " + Store.won(Meta.ivory_price()) + "에 삽니다.", "%d개 가지고 있음" % have if have > 0 else "없음", "1개 " + Store.won(Meta.ivory_price()), ib, have > 0))
-	shop_list.add_child(_head("무기 대여 · 장난감 방에서는 장난감 총만 씁니다" if toy else ("무기 대여 · 이번 스테이지 동안" if mid else "무기 대여 · 다음 스테이지 한 번")))
-	if toy: shop_list.add_child(lbl("대여한 무기는 여기서 반납되지 않고 다음에 다른 스테이지에서 씁니다", f_body, 13, INK, true))
-	for id in Weapons.carried(): shop_list.add_child(_gun_row(id, miss.has(id)))   # (a prize gun, once it is yours: no rent, its rounds mid-stage)
+	var ib := [["1개 팔기", func() -> void: shop_msg.text = Meta.sell_ivory(1); shop_flash = "ivory"; render_shop(), can < 1]]
+	if can > 1: ib.push_back(["모두 팔기 · " + Store.won(Meta.ivory_price() * can), func() -> void: shop_msg.text = Meta.sell_ivory(can); shop_flash = "ivory"; render_shop()])
+	items.push_back(_shop_tag("ivory", _row("상아", "팔기", "스테이지 3의 코끼리를 잡으면 얻습니다(다시 하기에서는 안 나옴). 1개에 " + Store.won(Meta.ivory_price()) + "에 삽니다.", "%d개 가지고 있음" % have if have > 0 else "없음", "1개 " + Store.won(Meta.ivory_price()), ib, have > 0)))
+	parts.push_back([[_head("아이템 · 다 쓸 때까지 가지고 다닙니다")], items])
+	var gh: Array = [_head("무기 대여 · 장난감 방에서는 장난감 총만 씁니다" if toy else ("무기 대여 · 이번 스테이지 동안" if mid else "무기 대여 · 다음 스테이지 한 번"))]
+	if toy: gh.push_back(lbl("대여한 무기는 여기서 반납되지 않고 다음에 다른 스테이지에서 씁니다", f_body, 13, INK, true))
+	parts.push_back([gh, Weapons.carried().map(func(id): return _gun_row(id, miss.has(id)))])   # (a prize gun, once it is yours: no rent, its rounds mid-stage)
+	_shop_lay(parts)
 
 # ================= the weapon layout =================
 func _build_loadout() -> void:
@@ -1465,6 +1562,7 @@ func render_settings() -> void:
 	set_body.add_child(_head("조작법"))
 	set_body.add_child(lbl("왼쪽 방향 패드 이동 (▲ 두 번 눌러 달리기) · 화면을 밀어 조준 · 발사 · 조준 · 장전 · 근접 · 던지기(스테이지 5) · 무기 · 점프" if is_touch else
 		"WASD 이동 · Shift 달리기 · Space 점프 · 마우스 조준 · 좌클릭 발사 · 우클릭 조준 · R 재장전 · V 근접 · G·T·Z 던지기(스테이지 5) · 1-7 무기 · 휠 무기 바꾸기 · Esc 일시정지 · 상점 · F3 FPS 표시", f_body, 13, INK, true))
+	set_body.add_child(lbl(pad_help(pad_ps), f_body, 13, INK, true))
 	set_body.add_child(_head("링크"))
 	var lk := HFlowContainer.new(); lk.add_theme_constant_override("h_separation", 8); lk.add_theme_constant_override("v_separation", 8); set_body.add_child(lk)
 	for k: Array in menu_links(OS.has_feature("web")):
@@ -2064,7 +2162,7 @@ func render_altar() -> void:
 
 func open_map(touch: bool) -> void:
 	tac.setup(game.stage); mp_code.text = ("스테이지 %s · %s" % [Store.STAGE_TAG[game.stage], ToyMatch.SHORT[game.tm.key]]) if game.tm != null else ("스테이지 %s · %s" % [Store.STAGE_TAG[game.stage], game.rm.mode.mode_name()]) if game.rm != null else "스테이지 %s · 처치 %d / %d" % [Store.STAGE_TAG[game.stage], game.kills, game.goal]
-	mp_hint.text = "게임 중 오른쪽 위 지도 버튼으로 다시 열 수 있습니다" if touch else "M 키로 열고 닫기"
+	mp_hint.text = "게임 중 오른쪽 위 지도 버튼으로 다시 열 수 있습니다" if touch else (Pad.label(JOY_BUTTON_BACK, pad_ps) + "으로 열고 닫기" if pad else "M 키로 열고 닫기")
 	_legend(mp_leg_h, mp_leg_v, true); show_screen("map"); mp_map.queue_redraw()
 
 ## the map's size: under the title on a tall screen, at the left beside everything else on a short landscape one
@@ -2155,10 +2253,18 @@ func show_result(kind: String) -> void:
 func _over_money() -> void:
 	(ov.best as Label).text = str(ov.get("best_head", "")) + "가방 " + Store.won(Store.save.money)
 
+## the game pad's controls for the 조작법 (1.71.0; Pad's tables): its names, a PlayStation pad's when that is the one in use
+static func pad_help(ps := false) -> String:
+	var n := func(b: int) -> String: return Pad.label(b, ps).trim_suffix(" 버튼")
+	return "게임패드: 왼쪽 스틱 이동 (누르면 달리기) · 오른쪽 스틱 조준 · %s 발사 · %s 조준 · %s 점프 · %s 재장전 · %s 근접 · %s 던지기·타기 · %s·%s 무기 · 십자 ↑ 타기 ↓ 해독제 ←→ 던지기(스테이지 5) · %s 지도 · %s 일시정지" % [
+		Pad.label(-2, ps).trim_suffix(" 버튼"), Pad.label(-1, ps).trim_suffix(" 버튼"), n.call(JOY_BUTTON_A), n.call(JOY_BUTTON_X), n.call(JOY_BUTTON_B), n.call(JOY_BUTTON_Y),
+		n.call(JOY_BUTTON_LEFT_SHOULDER), n.call(JOY_BUTTON_RIGHT_SHOULDER), n.call(JOY_BUTTON_BACK), n.call(JOY_BUTTON_START)]
+
 ## a look over the screen on show (for the checks at five screen sizes): anything off the edge of the screen (outside a
 ## scrolling list), anything squeezed below the size its contents need, things to press lying on one another, and things
 ## to press smaller than 44 x 44 px. Each line says what and where.
 func audit() -> Array:
+	settle_motion()   # (the screen looked over as it stands, not a window on its way in at 94 %)
 	var out: Array = []; var vp := get_viewport_rect().size
 	var root: Control = screens.get(cur)
 	if root == null: return out

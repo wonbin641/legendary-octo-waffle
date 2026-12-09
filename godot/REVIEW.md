@@ -22,7 +22,7 @@
 | 내보내기 설정 | "Web" (스레드 없음, 소리는 브라우저 샘플) | "Windows Desktop" | "Android" (Gradle 없이 템플릿 APK, arm64·armv7) |
 | 렌더러 | Compatibility (WebGL2) | Forward+ (D3D12/Vulkan) | Compatibility (GLES3) |
 | 만드는 법 | `tools/build_godot.sh` | `tools/build_windows.sh`, `tools/windows_installer.nsi` (NSIS) | `tools/build_android.sh` (서명 키는 저장소 밖, 환경 변수로만 건넴) |
-| 이 버전에서만 도는 코드 | `OS.has_feature("web")`: `main.gd`(화면 배율·터치 감지, 시험용 `window.__yarr` 다리), `store.gd`(localStorage), `snd.gd`의 `WEB_MIX`(브라우저 Web Audio 노드를 Godot 웹 런타임의 버스에 끼움: 패너, 압축기, 음악의 저역 통과, 음악 고리를 브라우저가 직접 돌리게 하는 패치), `ui.gd`(메일·클립보드), `world.gd`(웹판만의 낮은 품질 단계), `music.gd`(샘플 미리 만들기) | `Gfx.fplus`(Forward+일 때): `world.gd`(달 그림자 지도, 화질 사다리), `gfx.gd`, `moonshadow.gd`, `botlook.gd` | `OS.has_feature("mobile")`: `main.gd`(처음부터 터치, 화면 단위 `phone_ratio`, 뒤로 버튼 `back_action`, 백그라운드에서 일시정지, 카메라 구멍을 피하는 `insets_of`·`touch_rects_for`·`touch_buttons_for`), `store.gd`(자동 사격 기본값) |
+| 이 버전에서만 도는 코드 | `OS.has_feature("web")`: `main.gd`(화면 배율·터치 감지(`Store.web_touch`: 주로 쓰는 포인터가 손가락일 때만, 1.71.0), 시험용 `window.__yarr` 다리), `store.gd`(localStorage), `snd.gd`의 `WEB_MIX`(브라우저 Web Audio 노드를 Godot 웹 런타임의 버스에 끼움: 패너, 압축기, 음악의 저역 통과, 음악 고리를 브라우저가 직접 돌리게 하는 패치), `ui.gd`(메일·클립보드), `world.gd`(웹판만의 낮은 품질 단계), `music.gd`(샘플 미리 만들기) | `Gfx.fplus`(Forward+일 때): `world.gd`(달 그림자 지도, 화질 사다리), `gfx.gd`, `moonshadow.gd`, `botlook.gd` | `OS.has_feature("mobile")`: `main.gd`(처음부터 터치, 화면 단위 `phone_ratio`, 뒤로 버튼 `back_action`, 백그라운드에서 일시정지, 카메라 구멍을 피하는 `insets_of`·`touch_rects_for`·`touch_buttons_for`), `store.gd`(자동 사격 기본값) |
 | 버전에 맞춘 시험 | `tests/web_sound.js` (빌드된 웹판을 크로미엄에서) | 리눅스판의 `--smoke` (같은 데스크톱 코드) | `tests/run.gd`의 `_mobile()` |
 
 터치 조작(가상 방향 패드, 버튼, 자동 사격·근접)은 휴대폰 브라우저와 앱이 같은 코드(`look_mode == "touch"`)를 씁니다.
@@ -34,7 +34,7 @@
 0. **플랫폼·빌드·저장·소리**: `project.godot`, `export_presets.cfg`, `main.tscn`, 빌드 스크립트 넷, `store.gd`(설정·저장),
    `savecode.gd`(저장 코드), `meta.gd`(상점·대여·권장 스펙), `weapons.gd`, `custom.gd`(총 꾸미기), `snd.gd`(효과음과 버스),
    `music.gd`(스테이지 5 음악)
-1. **게임 루프와 전투**: `main.gd`(화면 상태, 입력, 터치, 프레임), `game.gd`(스테이지 진행, 처치·돈·결과), `player.gd`,
+1. **게임 루프와 전투**: `main.gd`(화면 상태, 입력, 터치, 프레임), `pad.gd`(게임패드: 버튼이 대신하는 키의 표, 스틱 데드존, 버튼 이름, 1.71.0), `game.gd`(스테이지 진행, 처치·돈·결과), `player.gd`,
    `guns.gd`, `proj.gd`(유탄·로켓·적의 탄), `loot.gd`, `phys.gd`(충돌 상자·길 찾기 격자·광선), `picture.gd`(3D를 따로 그리는 뷰포트)
 2. **맵과 스테이지**: `world.gd`(스테이지 짓기, 조명, 품질), `village.gd`(2), `lab.gd`(3, 3-2), `safari.gd`(3-1), `ship.gd`(4)
 3. **적과 AI**: `enemies.gd`(사람·좀비와 공통 처리), `animals.gd`(동물·고릴라·탈것), `robots.gd`(우주선 로봇·보스 드론), `botlook.gd`
