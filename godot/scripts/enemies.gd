@@ -82,8 +82,9 @@ func calm(e: Foe) -> bool: return e.animal and (e.type == "zebra" or e.tamed or 
 ## the browser game's isTouch, for drawing: on a phone no person, animal or robot casts the moon's shadow, and in the lab a beast
 ## is drawn baked from nearer (main sets it with the phone's settings)
 var phone := false
-## how far away they still cast it on a computer (Gfx.esh), by the quality level the frame rate leaves (main sets it)
-const ESH := [0.0, 28.0, 28.0, 45.0, 45.0]
+## how far away they still cast it on a computer (Gfx.esh), by the quality ladder's step the frame rate leaves (main sets it;
+## World.GFX_LEVELS' esh: 45 m from 높음 +1 up since 1.71.1, from 매우 높음 in the browser game's five)
+const ESH := [0.0, 28.0, 28.0, 45.0, 45.0, 45.0, 45.0, 45.0]
 var esh := 45.0
 var _far_meshes := {}
 var player: Player

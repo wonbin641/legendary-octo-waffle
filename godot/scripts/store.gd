@@ -76,12 +76,26 @@ func _ready() -> void:
 static func settings0(touch: bool) -> Dictionary:
 	return {"sens": 1.0, "vol": 0.7, "music": 0.7, "autoFire": touch, "easyAuto": true, "easyCorpse": true, "gfx": "auto", "fps": false, "dev": false, "god": false, "cross": "cross", "crossColor": "ece6d8", "adsColor": "ff4b3a", "mailTo": "", "hpNum": "all"}
 
-## where the computer's quality ladder last settled (the browser game keeps it as yard07.gfxlvl); -1 when never
+## where the computer's quality ladder last settled; -1 when never. The browser game keeps it as yard07.gfxlvl, one of its
+## five levels, as this port did until 1.71.1; the ladder's eight steps since are kept as gfxlevel, and a level of the five
+## from before is read as the same step of the eight (낮음, 보통, 높음, 매우 높음, 최고)
+const LEVEL_OF_FIVE := [0, 1, 2, 6, 7]
 func level_saved() -> int:
-	var v = _read("gfxlvl")
-	return int(v) if (v is float or v is int) else -1
+	var v = _read("gfxlevel")
+	if v is float or v is int: return int(v)
+	v = _read("gfxlvl")
+	return LEVEL_OF_FIVE[clampi(int(v), 0, 4)] if (v is float or v is int) else -1
 func save_level(l: int) -> void:
-	_write("gfxlvl", l)
+	_write("gfxlevel", l)
+## the ladder's ceiling (1.71.1, World.gfx_cap): the highest step 자동 climbs to, below one that did not hold, and how many
+## times in a row that one has not; [-1, 0] while none has failed
+func cap_saved() -> Array:
+	var v = _read("gfxcap")
+	if not (v is Dictionary and (v.get("cap") is float or v.get("cap") is int)): return [-1, 0]
+	var f = v.get("fails", 1)
+	return [int(v.cap), int(f) if (f is float or f is int) else 1]
+func save_cap(cap: int, fails: int) -> void:
+	_write("gfxcap", {"cap": cap, "fails": fails})
 
 func _read(key: String):
 	var text := ""

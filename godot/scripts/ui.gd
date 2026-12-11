@@ -1479,7 +1479,9 @@ const CROSS_COL := [["ece6d8", "흰색"], ["5ed6b0", "초록"], ["ff5260", "빨�
 ## the aim's own mark once you aim down the sights (the dot in the middle; through the sniper's scope its fine cross), one colour
 ## for every gun (총기 커스텀): red as it always was, or another
 const ADS_COL := [["ff4b3a", "빨강 (기본)"], ["4cff7a", "초록"], ["4fd2ff", "하늘"], ["ffe14a", "노랑"], ["ff9a2a", "주황"], ["ff6ad5", "분홍"], ["b48cff", "보라"], ["ffffff", "흰색"]]
-const GFX := [["auto", "자동"], ["high", "최고 화질"], ["fast", "프레임 우선"]]
+## the 그래픽 setting: the browser game's 자동 and 프레임 우선, and (1.71.1, the owner's) each of its five levels kept fixed
+## (World.GFX_FIXED), 최고 its "최고 화질" as before
+const GFX := [["auto", "자동"], ["fast", "프레임 우선"], ["low", "낮음 (고정)"], ["medium", "보통 (고정)"], ["good", "높음 (고정)"], ["great", "매우 높음 (고정)"], ["high", "최고 (고정)"]]
 ## 상세 옵션: the number of health left over whoever you hit (HpBar.shows_number), over everyone's as it always was, the
 ## boss-class' only, or nobody's
 const HP_NUM := [["all", "켜기"], ["boss", "보스급만"], ["off", "끄기"]]

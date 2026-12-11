@@ -177,22 +177,33 @@ func _process(_dt: float) -> void:
 	while lp.size() < 6: lp.push_back(Vector4.ZERO)   # the shader's six, always all sent: none left over from a stage with more lamps
 	shadow_mat.set_shader_parameter("lamp_pos", lp)
 
-## the browser game's quality ladder on a computer (src/03b_gfx.js Gfx): five levels. Each sets the picture's pixel ratio
-## (to the screen's at most), whether the finishing pass (bloom, grading) runs, the moon's shadow picture, the occlusion,
-## and how far away enemies still cast the moon's shadow. On "자동" it starts at the top (or where it last settled), steps
-## down while the frame rate sags under 50 (two steps under 30), creeps back up after three spells above 57, and holds off
-## a minute if a step up does not last; "최고 화질" keeps the top; "프레임 우선" goes no higher than level 1. A computer
-## drawing without its graphics card keeps level 0 unless told the top. Phones keep their own settings, as there
+## the browser game's quality ladder on a computer (src/03b_gfx.js Gfx): its five levels (낮음, 보통, 높음, 매우 높음, 최고).
+## Each sets the picture's pixel ratio (to the screen's at most), whether the finishing pass (bloom, grading) runs, the moon's
+## shadow picture, the occlusion, and how far away enemies still cast the moon's shadow ("filter": how finely Forward+ softens
+## the moon's own shadow). 1.71.1 (the owner's): the browser game's step from 높음 to 매우 높음 turns four things on at once,
+## too big a step for a computer between them, so here it is four steps, cheapest first: enemies' shadows to 45 m, the shadow
+## picture at 4096, the occlusion, then the pixel ratio (높음 +1 to +3 between). On "자동" the ladder starts at the top (or
+## where it last settled), steps down one at a time while most frames of two seconds come slower than 50 a second, climbs
+## again after three spells above 57, and keeps below a step that did not hold (the ceiling, below). "프레임 우선" goes no
+## higher than 보통; a fixed level keeps its own (최고 the browser game's "최고 화질"). A computer drawing without its
+## graphics card keeps 낮음 unless told a level. Phones keep their own settings, as there
 const GFX_LEVELS := [
-	{"name": "낮음", "pr": 0.85, "post": false, "shadow": 1024, "esh": 0.0, "ao": false},
-	{"name": "보통", "pr": 1.0, "post": false, "shadow": 2048, "esh": 28.0, "ao": false},
-	{"name": "높음", "pr": 1.0, "post": true, "shadow": 2048, "esh": 28.0, "ao": false},
-	{"name": "매우 높음", "pr": 1.5, "post": true, "shadow": 4096, "esh": 45.0, "ao": true},
-	{"name": "최고", "pr": 2.0, "post": true, "shadow": 4096, "esh": 45.0, "ao": true},
+	{"name": "낮음", "pr": 0.85, "post": false, "shadow": 1024, "esh": 0.0, "ao": false, "filter": 0},
+	{"name": "보통", "pr": 1.0, "post": false, "shadow": 2048, "esh": 28.0, "ao": false, "filter": 0},
+	{"name": "높음", "pr": 1.0, "post": true, "shadow": 2048, "esh": 28.0, "ao": false, "filter": 1},
+	{"name": "높음 +1", "pr": 1.0, "post": true, "shadow": 2048, "esh": 45.0, "ao": false, "filter": 1},
+	{"name": "높음 +2", "pr": 1.0, "post": true, "shadow": 4096, "esh": 45.0, "ao": false, "filter": 2},
+	{"name": "높음 +3", "pr": 1.0, "post": true, "shadow": 4096, "esh": 45.0, "ao": true, "filter": 2},
+	{"name": "매우 높음", "pr": 1.5, "post": true, "shadow": 4096, "esh": 45.0, "ao": true, "filter": 2},
+	{"name": "최고", "pr": 2.0, "post": true, "shadow": 4096, "esh": 45.0, "ao": true, "filter": 3},
 ]
-var gfx_mode := "auto"   # the setting: "auto", "high" or "fast"
+const TOP := 7   # (the ladder's last step)
+## the 그래픽 setting's fixed levels (1.71.1, the owner's), each by the word the setting keeps: 낮음, 보통, 높음, 매우 높음,
+## and 최고 as "high" (the browser game's 최고 화질 always was)
+const GFX_FIXED := {"low": 0, "medium": 1, "good": 2, "great": 6, "high": TOP}
+var gfx_mode := "auto"   # the setting: "auto", "fast" or a fixed level's word
 var gfx_soft := false    # drawn by the CPU, not a graphics card
-var gfx_level := 4
+var gfx_level := TOP
 var on_level: Callable = Callable()   # main: what a level asks of the picture itself (pixel ratio, finishing pass)
 ## below the ladder's lowest, on 자동 or 프레임 우선: a frame rate level 0 still cannot carry draws the picture smaller (one
 ## step: three quarters of level 0's size, two: three fifths), without the 4x smoothing, and gets it back, a step per three
@@ -207,37 +218,75 @@ var web := OS.has_feature("web")
 func gfx_set_under(u: int) -> void:
 	gfx_under = clampi(u, 0, UNDER_SHARE.size() - 1)
 	if on_under.is_valid(): on_under.call(gfx_under)
-var _gv := {"acc": 0.0, "n": 0, "good": 0, "t": 0.0, "up_at": -1e9, "hold": 0.0}
+var _gv := {"acc": 0.0, "n": 0, "good": 0, "t": 0.0, "up_at": -1e9}   # (the spell: its time, frames, good spells in a row; the ladder's clock, its last step up)
+## each frame of the spell being judged, at most 0.05 s (as the browser game counts a frame: BUGS.md 21, 1.71.1)
+var _ft := PackedFloat32Array()
+## the ceiling (1.71.1, the owner's): a step up that does not hold (the frame rate sags within ten seconds of it) is not tried
+## again a minute on, as it was (on a computer just short of it, a judder every minute or so): the ladder climbs no higher than
+## the step below it, and tries that step again after five minutes of play, then ten, twenty and forty if it keeps failing;
+## once it holds, the whole ladder is open again. Kept on the computer for the next game (its wait from the game's start)
+const RETRY := 300.0
+var gfx_cap := TOP
+var _fails := 0           # how many times in a row the step above the ceiling has not held
+var _retry_at := INF      # the ladder's clock (_gv.t) when that step may be tried again
+var _trying := -1         # that step, its wait over, until it holds or fails again
+## the level a fixed setting keeps; -1 on 자동 and 프레임 우선
+func gfx_fixed() -> int:
+	return int(GFX_FIXED.get(gfx_mode, -1))
 func gfx_max() -> int:
-	return 4 if gfx_mode == "high" else (0 if gfx_soft else (1 if gfx_mode == "fast" else 4))
+	var f := gfx_fixed()
+	return f if f >= 0 else (0 if gfx_soft else mini(1 if gfx_mode == "fast" else TOP, gfx_cap))
+## the moon's own shadow filter last asked of Forward+ (a level's "filter"; -1: none yet), and how many times it was asked.
+## Asked only when it changes (1.71.1): each ask rebuilds every pipeline of the scene, even when it asks the same (measured
+## on a CPU-drawn Vulkan: the next frame took 6 to 16 s where it took 0.17), and every step of the ladder asked it. Now
+## the steps that keep the filter (낮음 and 보통, 높음 and +1, +2 to 매우 높음) and a step applied again ask nothing
+var filter_q := -1
+var filter_asks := 0
 func gfx_apply(l: int) -> void:
-	gfx_level = clampi(l, 0, gfx_max()); var L: Dictionary = GFX_LEVELS[gfx_level]; gfx_under = 0
+	var f := gfx_fixed()
+	gfx_level = f if f >= 0 else clampi(l, 0, gfx_max()); var L: Dictionary = GFX_LEVELS[gfx_level]; gfx_under = 0
 	set_shadow_size(int(L.shadow)); use_ao = L.ao; set_ao(use_ao and toy == null)
-	if Gfx.fplus:   # (Forward+: the moon's own shadow, filtered more finely up the ladder)
-		var q: int = [RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_ULTRA][gfx_level]
-		RenderingServer.directional_soft_shadow_filter_set_quality(q)
+	if int(L.filter) != filter_q:
+		filter_q = int(L.filter); filter_asks += 1
+		if Gfx.fplus:   # (Forward+: the moon's own shadow, filtered more finely up the ladder)
+			var q: int = [RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_ULTRA][filter_q]
+			RenderingServer.directional_soft_shadow_filter_set_quality(q)
 	if on_level.is_valid(): on_level.call(L)
 	Store.save_level(gfx_level)
-## at start: the top if told so, level 0 without a graphics card or on the web, else where the ladder last settled (the top at first)
-func gfx_init(saved: int) -> void:
-	gfx_apply(4 if gfx_mode == "high" else (0 if (gfx_soft or web) else (saved if saved >= 0 else 4)))
-## the setting changed: start the count again from the top ("프레임 우선": no higher than 1)
+## at start: a fixed level's own, 낮음 without a graphics card or on the web, else where the ladder last settled (the top at
+## first), no higher than the ceiling kept ([the ceiling, its failures in a row]; [-1, 0]: none)
+func gfx_init(saved: int, cap: Array = [-1, 0]) -> void:
+	gfx_cap = clampi(int(cap[0]), 0, TOP) if int(cap[0]) >= 0 else TOP; _fails = clampi(int(cap[1]), 0, 4); _trying = -1
+	_retry_at = float(_gv.t) + RETRY * pow(2.0, maxi(_fails, 1) - 1) if gfx_cap < TOP else INF
+	gfx_apply(0 if (gfx_soft or web) else (saved if saved >= 0 else TOP))
+## the setting changed: start the count again, 자동 from the top (낮음 on the web; no higher than the ceiling), 프레임 우선 no
+## higher than 보통, a fixed level at its own
 func gfx_set_mode(m: String) -> void:
-	gfx_mode = m; _gv.good = 0; _gv.acc = 0.0; _gv.n = 0; _gv.hold = 0.0
-	gfx_apply(4 if m == "high" else (mini(gfx_level, 1) if m == "fast" else (0 if web else 4)))
+	gfx_mode = m; _gv.good = 0; _gv.acc = 0.0; _gv.n = 0; _gv.up_at = -1e9
+	gfx_apply(mini(gfx_level, 1) if m == "fast" else (0 if web else TOP))
+## every frame while you play (main: the frame's own time). A spell of two seconds is judged by its middle frame: a few long
+## ones (a shader made the first time it is needed, a save point's retry) move nothing. Down one step while most frames come
+## slower than 50 a second; a good spell has most frames, and the spell as a whole, faster than 57
 func govern(delta: float) -> void:
-	if gfx_mode == "high": return
-	var G := _gv; G.t += delta; G.acc += delta; G.n += 1
+	if gfx_fixed() >= 0: return
+	var G := _gv; var d := minf(delta, 0.05)
+	if int(G.n) == 0: _ft.clear()
+	G.t += d; G.acc += d; G.n += 1; _ft.push_back(d)
 	if G.acc < 2.0: return
-	var avg: float = G.acc / G.n; G.acc = 0.0; G.n = 0
-	if avg > 1.0 / 50.0 and gfx_level > 0:
-		if G.t - G.up_at < 10.0: G.hold = G.t + 60.0   # the last step up did not hold: stay put for a while
-		gfx_apply(gfx_level - (2 if avg > 1.0 / 30.0 and gfx_level > 1 else 1)); G.good = 0
-	elif avg > 1.0 / 50.0 and web and gfx_under < UNDER_SHARE.size() - 1:   # (at level 0 already: below it, on the web)
+	var mean: float = G.acc / G.n; _ft.sort(); var mid: float = _ft[_ft.size() >> 1]; G.acc = 0.0; G.n = 0
+	if gfx_cap < TOP and G.t >= _retry_at: gfx_cap += 1; _trying = gfx_cap; _retry_at = INF   # its wait over: the step above, once more
+	if _trying >= 0 and gfx_level >= _trying and G.t - G.up_at >= 10.0:   # it held: the whole ladder open again
+		_trying = -1; _fails = 0; gfx_cap = TOP; Store.save_cap(TOP, 0)
+	if mid > 1.0 / 50.0 and gfx_level > 0:
+		if G.t - G.up_at < 10.0:   # the last step up did not hold: the ceiling below it, for a while (longer if it failed before)
+			_fails = mini(_fails + 1, 4) if gfx_level == _trying else 1
+			gfx_cap = gfx_level - 1; _trying = -1; _retry_at = G.t + RETRY * pow(2.0, _fails - 1); Store.save_cap(gfx_cap, _fails)
+		gfx_apply(gfx_level - 1); G.good = 0
+	elif mid > 1.0 / 50.0 and web and gfx_under < UNDER_SHARE.size() - 1:   # (at 낮음 already: below it, on the web)
 		gfx_set_under(gfx_under + 1); G.good = 0
-	elif avg < 1.0 / 57.0 and (gfx_under > 0 or gfx_level < gfx_max()):
+	elif mid < 1.0 / 57.0 and mean < 1.0 / 57.0 and (gfx_under > 0 or gfx_level < gfx_max()):
 		G.good += 1
-		if G.good >= 3 and G.t > G.hold:
+		if G.good >= 3:
 			G.good = 0
 			if gfx_under > 0: gfx_set_under(gfx_under - 1)
 			else: gfx_apply(gfx_level + 1); G.up_at = G.t

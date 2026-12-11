@@ -77,7 +77,7 @@ func _ready() -> void:
 	world.use_ao = not is_touch   # the browser game's occlusion: computers at its top quality levels, never phones
 	world.on_level = _on_level; world.on_under = func(_u: int) -> void: _on_level(World.GFX_LEVELS[world.gfx_level])
 	if not is_touch:   # the computer's quality ladder, as the browser game's Gfx.init
-		world.gfx_soft = gpu_soft(gpu_name); world.gfx_mode = str(Store.settings.gfx); world.gfx_init(Store.level_saved())
+		world.gfx_soft = gpu_soft(gpu_name); world.gfx_mode = str(Store.settings.gfx); world.gfx_init(Store.level_saved(), Store.cap_saved())
 	fx = Fx.new(); add_child(fx); world.fx = fx
 	proj = Proj.new(); add_child(proj); enemies = Enemies.new(); add_child(enemies); loot = Loot.new(); add_child(loot)
 	world.caster_roots = [enemies, loot]   # people, animals, robots and what they drop cast the moon's shadow, as there
@@ -500,7 +500,7 @@ func perf_text(fps: float, ms: float, worst_ms: float, cpu_ms: float) -> String:
 static func perf_format(fps: float, ms: float, worst_ms: float, cpu_ms: float, phone: bool, level: String, mode: String, w: int, h: int, pr: float,
 		bloom: bool, ao: bool, shadow: int, calls: int, tris: int, gpu: String) -> String:
 	var t := "FPS %d · %.1fms (최악 %d) · CPU %.1fms\n" % [roundi(fps), ms, roundi(worst_ms), cpu_ms]
-	t += ("휴대폰 설정" if phone else "그래픽 " + level + (" (자동)" if mode == "auto" else (" (고정)" if mode == "high" else " (프레임 우선)")))
+	t += ("휴대폰 설정" if phone else "그래픽 " + level + (" (고정)" if World.GFX_FIXED.has(mode) else (" (프레임 우선)" if mode == "fast" else " (자동)")))
 	t += " · 해상도 %d×%d (%.2f배)" % [w, h, pr] + (" · 블룸" if bloom else "") + (" · AO" if ao else "") + " · 그림자 %d\n" % shadow
 	t += "드로우콜 %d · 삼각형 %dk\n" % [calls, roundi(tris / 1000.0)]
 	return t + "GPU " + gpu_short(gpu) + (" · 그래픽 가속 꺼짐: CPU로 그리는 중" if gpu_soft(gpu) else "")
@@ -1488,8 +1488,8 @@ func command(line: String) -> Dictionary:
 				if (n as VisualInstance3D).get_layer_mask_value(MoonShadow.CASTER): casters += 1
 			var sm: ShaderMaterial = world.shadow_mat
 			return {"moon_col": str(sm.get_shader_parameter("moon_col")), "hemi_sky": str(sm.get_shader_parameter("hemi_sky")), "exposure": sm.get_shader_parameter("exposure"), "moon_dir": str(sm.get_shader_parameter("moon_dir")), "lamps": str(sm.get_shader_parameter("lamp_pos")), "img": img != null, "near": near, "of": tot, "min": mn, "cam": [ms.cam.global_position.x, ms.cam.global_position.y, ms.cam.global_position.z], "layer": world.shadow_layer.visible, "casters": casters, "update": ms.render_target_update_mode}
-		"gfx":   # the 그래픽 setting: "gfx high" (the top, fixed, as the browser game's 최고 화질), "gfx fast" (프레임 우선), "gfx auto"
-			var gm2: String = a[1] if a.size() > 1 and a[1] in ["high", "fast", "auto"] else "auto"
+		"gfx":   # the 그래픽 setting: "gfx auto", "gfx fast" (프레임 우선), or a fixed level: "gfx high" (the top, as the browser game's 최고 화질), low, medium, good, great (World.GFX_FIXED)
+			var gm2: String = a[1] if a.size() > 1 and (a[1] in ["fast", "auto"] or World.GFX_FIXED.has(a[1])) else "auto"
 			Store.settings.gfx = gm2   # (for pictures and checks: not kept, as the browser game's harness sets its own)
 			if not is_touch: world.gfx_set_mode(gm2)
 			return {"level": world.gfx_level, "under": world.gfx_under, "name": level_name(), "mode": world.gfx_mode, "soft": world.gfx_soft, "scale": picture.share, "size": [picture.render_size().x, picture.render_size().y],

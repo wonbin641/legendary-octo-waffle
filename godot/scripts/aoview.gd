@@ -1,6 +1,7 @@
 class_name AoView
 extends SubViewport
-## The browser game's ambient occlusion on a computer at its two top quality levels (src/03b_gfx.js occlusion): a
+## The browser game's ambient occlusion on a computer at its two top quality levels (src/03b_gfx.js occlusion; here from
+## the ladder's 높음 +3 up, since 1.71.1 split the step to 매우 높음): a
 ## half-size depth picture of the solid world, twelve taps round each point in a spiral turned by a per-pixel noise,
 ## then blurred along depth and multiplied into the finished picture before the gun is drawn. Here the half-size
 ## picture is this viewport's, seen by a camera that follows the main one, and the occlusion it works out (with its

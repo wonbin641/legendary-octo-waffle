@@ -3,10 +3,11 @@ extends Node
 ## Run: godot --headless --path godot res://tests/run.tscn
 ## Blocks alone (CLAUDE.md: an odd version runs only the checks of what it changed), those that set up all they use themselves:
 ## ... res://tests/run.tscn -- --only=accounts   (ALONE: the accounts and the 초기화면; font: the hand has every letter the
-## scripts put on the screen, for any version that changes the words; a few seconds each)
+## scripts put on the screen, for any version that changes the words; ladder: the computer's quality ladder (1.71.1) on
+## made-up computers; a few seconds each)
 
 var fails := 0
-const ALONE := ["accounts", "font"]
+const ALONE := ["accounts", "font", "ladder"]
 
 ## stands in for a control when the checks draw the tactical map: keeps the round marks and the words
 class MapRec:
@@ -95,6 +96,7 @@ func _only(names: String) -> void:
 		match n:
 			"accounts": await _accounts()
 			"font": _hand_font(ToyKit.hand())
+			"ladder": _ladder()
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails else 0)
 
@@ -4685,33 +4687,37 @@ func _ready() -> void:
 	check("a speck redder than the screen can show (a robot's burning bits) still comes out nearest to it", absf(e_sod.x - 0.97) < 0.003 and absf(e_sod.y - 0.3) < 0.003 and absf(e_sod.z - 0.05) < 0.04, e_sod)
 	w.set_ao(false); var e_off := not w.ao_layer.visible and w.ao.render_target_update_mode == SubViewport.UPDATE_DISABLED; w.set_ao(true)
 	check("the computer's ambient occlusion can be switched off (phones and stage 5 go without)", e_off and w.ao_layer.visible)
-	w.gfx_mode = "auto"; w.gfx_apply(4)
-	for i in 81: w.govern(1.0 / 40.0)   # two seconds at 40 a second: one step down, the occlusion stays
+	w.gfx_mode = "auto"; w.gfx_apply(World.TOP)
+	for i in 81: w.govern(1.0 / 40.0)   # two seconds at 40 a second: one step down (매우 높음), the occlusion stays
 	var e_l1 := [w.gfx_level, w.ao_layer.visible]
-	for i in 81: w.govern(1.0 / 40.0)   # another: level 2, the occlusion goes
+	for i in 81: w.govern(1.0 / 40.0)   # another: 높음 +3, the occlusion still on
 	var e_l2 := [w.gfx_level, w.ao_layer.visible]
-	for i in 3 * 121: w.govern(1.0 / 60.0)   # three good spells: back up to 3, the occlusion returns
+	for i in 81: w.govern(1.0 / 40.0)   # another: 높음 +2, the occlusion goes
 	var e_l3 := [w.gfx_level, w.ao_layer.visible]
-	check("the occlusion follows the browser game's quality ladder: down a step per sagging two seconds, gone below level 3, back after three good spells",
-		e_l1 == [3, true] and e_l2 == [2, false] and e_l3[1] == true and int(e_l3[0]) >= 3, [e_l1, e_l2, e_l3])
-	# the whole ladder, as the browser game's Gfx: what each level sets, the three settings, a computer drawing without its card
-	var gl_want := [[0.85, false, 1024, 0.0, false], [1.0, false, 2048, 28.0, false], [1.0, true, 2048, 28.0, false], [1.5, true, 4096, 45.0, true], [2.0, true, 4096, 45.0, true]]
-	var gl_ok := World.GFX_LEVELS.size() == 5 and World.GFX_LEVELS.map(func(L): return L.name) == ["낮음", "보통", "높음", "매우 높음", "최고"]
+	for i in 3 * 121: w.govern(1.0 / 60.0)   # three good spells: back up to 높음 +3, the occlusion returns
+	var e_l4 := [w.gfx_level, w.ao_layer.visible]
+	check("the occlusion follows the browser game's quality ladder: down a step per sagging two seconds, gone below 높음 +3 (its own step since 1.71.1), back after three good spells",
+		e_l1 == [6, true] and e_l2 == [5, true] and e_l3 == [4, false] and e_l4 == [5, true], [e_l1, e_l2, e_l3, e_l4])
+	# the whole ladder, as the browser game's Gfx (its jump from 높음 to 매우 높음 in four steps since 1.71.1, the owner's): what
+	# each step sets, the settings, a computer drawing without its card
+	var gl_want := [[0.85, false, 1024, 0.0, false], [1.0, false, 2048, 28.0, false], [1.0, true, 2048, 28.0, false], [1.0, true, 2048, 45.0, false],
+		[1.0, true, 4096, 45.0, false], [1.0, true, 4096, 45.0, true], [1.5, true, 4096, 45.0, true], [2.0, true, 4096, 45.0, true]]
+	var gl_ok := World.GFX_LEVELS.size() == 8 and World.TOP == 7 and World.GFX_LEVELS.map(func(L): return L.name) == ["낮음", "보통", "높음", "높음 +1", "높음 +2", "높음 +3", "매우 높음", "최고"]
 	var gl_seen := []
-	for gl_i in 5:
+	for gl_i in 8:
 		var L: Dictionary = World.GFX_LEVELS[gl_i]; gl_ok = gl_ok and [L.pr, L.post, L.shadow, L.esh, L.ao] == gl_want[gl_i] and Enemies.ESH[gl_i] == L.esh
 		w.gfx_apply(gl_i); gl_seen.push_back([w.gfx_level, w.moon_shadow.size.x, w.ao_layer.visible])
-	check("the quality ladder's five levels as the browser game's (pixel ratio, bloom, shadow picture, enemies' shadow reach, occlusion), and each sets its shadow picture and occlusion",
-		gl_ok and gl_seen == [[0, 1024, false], [1, 2048, false], [2, 2048, false], [3, 4096, true], [4, 4096, true]], gl_seen)
-	w.gfx_apply(4); w.gfx_set_mode("fast"); var gl_fast := w.gfx_level
+	check("the quality ladder: the browser game's five levels (pixel ratio, bloom, shadow picture, enemies' shadow reach, occlusion) with its jump from 높음 to 매우 높음 in four steps (1.71.1, the owner's: enemies' shadows to 45 m, the shadow picture at 4096, the occlusion, the pixel ratio), and each sets its shadow picture and occlusion",
+		gl_ok and gl_seen == [[0, 1024, false], [1, 2048, false], [2, 2048, false], [3, 2048, false], [4, 4096, false], [5, 4096, true], [6, 4096, true], [7, 4096, true]], gl_seen)
+	w.gfx_apply(World.TOP); w.gfx_set_mode("fast"); var gl_fast := w.gfx_level
 	for i in 3 * 121: w.govern(1.0 / 60.0)
 	var gl_fast2 := w.gfx_level; w.gfx_set_mode("high"); var gl_high := w.gfx_level
 	for i in 3 * 81: w.govern(1.0 / 20.0)
 	var gl_high2 := w.gfx_level; w.gfx_set_mode("auto"); var gl_auto := w.gfx_level
 	w.gfx_soft = true; w.gfx_init(3); var gl_soft := w.gfx_level; w.gfx_mode = "high"; w.gfx_init(3); var gl_soft_hi := w.gfx_level
 	w.gfx_soft = false; w.gfx_mode = "auto"; w.gfx_init(2); var gl_saved := [w.gfx_level, Store.level_saved()]; w.gfx_init(-1); var gl_first := w.gfx_level
-	check("the 그래픽 setting: 프레임 우선 stays at level 1 or below, 최고 화질 holds the top whatever the frame rate, 자동 starts from the top; without a graphics card level 0 unless told the top; the level it settled at is kept for next time",
-		gl_fast == 1 and gl_fast2 == 1 and gl_high == 4 and gl_high2 == 4 and gl_auto == 4 and gl_soft == 0 and gl_soft_hi == 4 and gl_saved == [2, 2] and gl_first == 4,
+	check("the 그래픽 setting: 프레임 우선 stays at 보통 or below, 최고 (the browser game's 최고 화질) holds the top whatever the frame rate, 자동 starts from the top; without a graphics card 낮음 unless told the top; the level it settled at is kept for next time",
+		gl_fast == 1 and gl_fast2 == 1 and gl_high == 7 and gl_high2 == 7 and gl_auto == 7 and gl_soft == 0 and gl_soft_hi == 7 and gl_saved == [2, 2] and gl_first == 7,
 		[gl_fast, gl_fast2, gl_high, gl_high2, gl_auto, gl_soft, gl_soft_hi, gl_saved, gl_first])
 	var gl_main = load("res://scripts/main.gd")
 	var gl_txt: String = gl_main.perf_format(59.6, 16.78, 21.4, 3.26, false, "최고", "auto", 1280, 720, 1.0, true, true, 4096, 312, 120400, "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)")
@@ -4719,7 +4725,7 @@ func _ready() -> void:
 	check("the FPS readout's four lines word for word as the browser game's (the graphics card's name shortened as there, the warning when the CPU draws)",
 		gl_txt == "FPS 60 · 16.8ms (최악 21) · CPU 3.3ms\n그래픽 최고 (자동) · 해상도 1280×720 (1.00배) · 블룸 · AO · 그림자 4096\n드로우콜 312 · 삼각형 120k\nGPU NVIDIA GeForce RTX 3060"
 		and gl_soft_txt.ends_with("· 그래픽 가속 꺼짐: CPU로 그리는 중") and gl_soft_txt.contains("그래픽 낮음 (프레임 우선) · 해상도 1088×612 (0.85배) · 그림자 1024"), [gl_txt, gl_soft_txt])
-	w.gfx_mode = "auto"; w.gfx_apply(4)
+	w.gfx_mode = "auto"; w.gfx_apply(World.TOP)
 	var e_gr := Grade.new(); add_child(e_gr); e_gr.tune(World.STAGE_STYLE[9]); var e_toy := e_gr.visible; e_gr.tune(World.STAGE_STYLE[1]); var e_yard := e_gr.visible
 	e_gr.allowed = false; e_gr.tune(World.STAGE_STYLE[1]); var e_phone := e_gr.visible; e_gr.queue_free()
 	check("the finishing pass: on a computer in the browser game's stages, never in stage 5 (this port's own room keeps its light) nor on phones", not e_toy and e_yard and not e_phone, [e_toy, e_yard, e_phone])
@@ -5011,7 +5017,7 @@ func _ready() -> void:
 	var d10_b: Enemies.Foe = en.spawn("thug", d10_px + 8.0, d10_pz + 2.0, {"kit": "pistol"}); w._flush_fresh(); d10_b.lod = 0.0; en.update(0.001, 0.0)
 	var d10_cp: int = d10_cast.call(d10_b); en.phone = false
 	check("D10: enemies cast the moon's shadow within 45 m at the top quality and 28 m below it, never on a phone; their health bars never",
-		d10_c29 == d10_all and d10_all >= 6 and d10_c50 == 0 and d10_c30 == 0 and d10_c20 == d10_all and d10_bar == 0 and d10_cp == 0 and Enemies.ESH == [0.0, 28.0, 28.0, 45.0, 45.0],
+		d10_c29 == d10_all and d10_all >= 6 and d10_c50 == 0 and d10_c30 == 0 and d10_c20 == d10_all and d10_bar == 0 and d10_cp == 0 and Enemies.ESH == [0.0, 28.0, 28.0, 45.0, 45.0, 45.0, 45.0, 45.0],
 		[d10_all, d10_c29, d10_c50, d10_c30, d10_c20, d10_bar, d10_cp])
 	# a helmet is in the bake; knocked off, the bake is made again without it
 	var d10_h: Enemies.Foe = en.spawn("thug", d10_px + 12.0, d10_pz + 3.0, {"kit": "pistol", "helmet": true})
@@ -5098,9 +5104,9 @@ func _ready() -> void:
 	un_seen.push_back([w.gfx_level, w.gfx_under])
 	w.gfx_apply(0); w.gfx_set_under(2); w.gfx_set_mode("high"); var un_high := [w.gfx_level, w.gfx_under]
 	for un_i in 3 * 81: w.govern(1.0 / 20.0)
-	un_high.append_array([w.gfx_level, w.gfx_under]); w.web = false; w.gfx_mode = "auto"; w.gfx_apply(4)
+	un_high.append_array([w.gfx_level, w.gfx_under]); w.web = false; w.gfx_mode = "auto"; w.gfx_apply(World.TOP)
 	check("the web is the taster: 자동 starts at level 0 there (the computer's game at the top, or where it settled) and only there goes below it: the picture three quarters, then three fifths of level 0's size while the frame rate still sags, back a step per three good spells before the ladder climbs; never on 최고 화질",
-		un_desk == [0, 0, 4, 3, 0, 0, 0] and un_seen == [[0, 1], [0, 2], [0, 2], [0, 1], [1, 0]] and un_high == [4, 0, 4, 0] and World.UNDER_SHARE == [1.0, 0.75, 0.6], [un_desk, un_seen, un_high])
+		un_desk == [0, 0, 7, 3, 0, 0, 0] and un_seen == [[0, 1], [0, 2], [0, 2], [0, 1], [1, 0]] and un_high == [7, 0, 7, 0] and World.UNDER_SHARE == [1.0, 0.75, 0.6], [un_desk, un_seen, un_high])
 	# ---- the computer's game on Forward+ (these run on the compatibility path: Gfx.fplus is false here, as on the web)
 	var fp_main = load("res://scripts/main.gd")
 	var fp_share := [fp_main.level_share(2.0, 2.0, true), fp_main.level_share(2.0, 1.0, true), fp_main.level_share(0.85, 1.0, true), fp_main.level_share(2.0, 1.0, false), fp_main.level_share(1.5, 1.0, false), fp_main.level_share(0.85, 1.0, false)]
@@ -5128,6 +5134,7 @@ func _ready() -> void:
 	await _menu_board(gm)   # (last: its stages begun and its sounds draw at random, and the checks before keep their same draws)
 	_room_look(gm, w)   # (after it: the toy room begun in its four ways of playing)
 	gm.begin(1)
+	_ladder()   # (1.71.1: last, as its notes asked, so the checks before keep their same draws)
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails else 0)
 
@@ -12180,3 +12187,111 @@ func _room_faces(G: Node3D) -> Array:
 			n += fn; ok += fok
 			if near == 0: holes.push_back("%.1f,%.1f,%.1f %.1f,%.1f,%.1f %s" % [b.minx, b.miny, b.minz, b.maxx, b.maxy, b.maxz, d])
 	return [ok, n, holes]
+
+# ---------------- the computer's quality ladder of 1.71.1 (the owner's: the lag notes' 4.7), on made-up computers ----------------
+
+## seconds of play on a made-up computer, each step's frame time fixed (stalls: a frame's number → its long time), the ladder
+## fed it frame by frame as it is while you play: [seconds spent at a step it cannot carry (slower than 50 a second: a
+## judder), when it climbed to such a step]
+func _ladder_play(w: World, ft: Array, secs: float, stalls := {}) -> Array:
+	var t := 0.0; var jud := 0.0; var ups: Array = []; var k := 0
+	while t < secs:
+		var lv := w.gfx_level; var d: float = stalls.get(k, ft[lv])
+		w.govern(d); t += d; k += 1
+		if ft[lv] > 1.0 / 50.0: jud += d
+		if w.gfx_level > lv and ft[w.gfx_level] > 1.0 / 50.0: ups.push_back(snappedf(t, 0.1))
+	return [snappedf(jud, 0.1), ups]
+
+## a step up that does not hold is not tried again a minute on, as it was (on a computer just short of a step: a judder every
+## minute or so, the lag that came and went); a long frame moves nothing; the ladder steps down one at a time; its ceiling is
+## kept for the next game and opened again once the step holds; a fixed level holds whatever the frame rate. Alone too
+## ("-- --only=ladder"): it sets up all it uses, on a world of its own
+func _ladder() -> void:
+	var w := World.new(); add_child(w); var keep_mem: Dictionary = Store._mem.duplicate(true)
+	var fresh := func() -> void:   # a new game on a computer that has kept nothing (the clock from 0)
+		w._gv = {"acc": 0.0, "n": 0, "good": 0, "t": 0.0, "up_at": -1e9}; w.web = false; w.gfx_soft = false; w.gfx_mode = "auto"; Store._mem.erase("gfxcap")
+	var even := func(v: float) -> Array: var a := []; a.resize(8); a.fill(v); return a
+	# a computer just short of 매우 높음: 62 frames a second or more up to 높음 +3, 38 at 매우 높음, 25 at 최고. Half an hour on
+	# it from 높음 +3 (where it settled): as it was, a step up a minute or so apart that sagged at once (two seconds of judder each)
+	var just_short := [1.0 / 90.0, 1.0 / 80.0, 1.0 / 72.0, 1.0 / 70.0, 1.0 / 66.0, 1.0 / 62.0, 1.0 / 38.0, 1.0 / 25.0]
+	fresh.call(); w.gfx_init(5); var ls := _ladder_play(w, just_short, 1800.0); var ls_ups: Array = ls[1]
+	check("the ladder keeps below a step up that did not hold: on a computer just short of 매우 높음, in half an hour it tries it three times (at once, then after 5 and 10 more minutes of play: %s s), a spell of two seconds each (%.1f s of judder in all; it was a try a minute or so, 29 in half an hour); the ceiling (높음 +3, three failures in a row) kept on the computer" % [str(ls_ups), ls[0]],
+		ls_ups.size() == 3 and float(ls_ups[1]) - float(ls_ups[0]) >= 300.0 and float(ls_ups[2]) - float(ls_ups[1]) >= 600.0 and float(ls[0]) <= 8.0
+		and w.gfx_level == 5 and w.gfx_cap == 5 and Store.cap_saved() == [5, 3], [ls, w.gfx_level, w.gfx_cap, Store.cap_saved()])
+	# the next game on it: where it settled, no higher than the ceiling, the step above tried again only after its wait
+	# (doubled for each failure in a row: 20 minutes after three), from the game's start
+	w._gv = {"acc": 0.0, "n": 0, "good": 0, "t": 0.0, "up_at": -1e9}; w.gfx_init(Store.level_saved(), Store.cap_saved()); var ln_start := w.gfx_level
+	var ln := _ladder_play(w, just_short, 1300.0); var ln_ups: Array = ln[1]
+	check("...and the next game keeps it: it starts where it settled (높음 +3), and tries 매우 높음 again only after 20 minutes of play (three failures before: %s s), its ceiling then kept with four" % str(ln_ups),
+		ln_start == 5 and ln_ups.size() == 1 and float(ln_ups[0]) >= 1200.0 and float(ln[0]) <= 3.0 and Store.cap_saved() == [5, 4], [ln_start, ln, Store.cap_saved()])
+	# long frames (a shader made the first time it is needed, a save point's retry, a stage's first seconds) on a computer
+	# that carries the top easily: one counts 0.05 s at most, and a spell is judged by its middle frame (BUGS.md 21: one
+	# frame of a second and a half took it two steps down, and kept it there)
+	var lf_stall := {}
+	for k in range(2400, 14400, 2400): lf_stall[k] = 1.5
+	lf_stall[5000] = 3.0
+	for k in range(7000, 7012): lf_stall[k] = 0.3
+	fresh.call(); w.gfx_init(-1); var lf := _ladder_play(w, even.call(1.0 / 120.0), 120.0, lf_stall)
+	check("a long frame moves nothing: two minutes at 120 a second with a frame of 1.5 s every 20 s, one of 3 s and twelve of 0.3 s in one spell keep the top (each counts 0.05 s at most, and the spell goes by its middle frame)",
+		w.gfx_level == World.TOP and lf == [0.0, []] and Store.cap_saved() == [-1, 0], [w.gfx_level, lf])
+	# down one step a spell, never two (it was two under 30 a second)
+	fresh.call(); w.gfx_init(-1); var ld := []
+	for i in 4: _ladder_play(w, even.call(1.0 / 22.0), 2.1); ld.push_back(w.gfx_level)
+	check("down one step a spell, never two: at 22 frames a second from the top, 매우 높음, 높음 +3, 높음 +2, 높음 +1", ld == [6, 5, 4, 3], ld)
+	# a heavy moment long after a step up (a fight): down a step, no ceiling, and back up once it has passed
+	fresh.call(); w.gfx_init(-1); _ladder_play(w, even.call(1.0 / 120.0), 30.0); _ladder_play(w, even.call(1.0 / 40.0), 4.1)
+	var lh := [w.gfx_level, w.gfx_cap]; _ladder_play(w, even.call(1.0 / 120.0), 14.0); lh.append_array([w.gfx_level, Store.cap_saved()])
+	check("a heavy moment long after a step up (a fight) takes it a step down but sets no ceiling: back to the top once it has passed",
+		lh == [6, World.TOP, World.TOP, [-1, 0]], lh)
+	# the computer faster since (another program closed): its ceiling's step tried again after the wait, it holds, and the
+	# whole ladder is open again
+	fresh.call(); w.gfx_init(5, [5, 1]); _ladder_play(w, even.call(1.0 / 90.0), 290.0); var lo := [w.gfx_level]
+	_ladder_play(w, even.call(1.0 / 90.0), 40.0); lo.append_array([w.gfx_level, w.gfx_cap, Store.cap_saved()])
+	check("once the step above the ceiling holds (tried again after its wait: five minutes after one failure), the ladder is open to the top again and keeps no ceiling",
+		lo == [5, World.TOP, World.TOP, [World.TOP, 0]], lo)
+	# the web starts at 낮음 and climbs: no higher than a ceiling kept
+	fresh.call(); w.web = true; w.gfx_init(-1, [2, 1]); var lw := [w.gfx_level]; _ladder_play(w, even.call(1.0 / 90.0), 250.0); lw.push_back(w.gfx_level); w.web = false
+	check("on the web the ladder climbs from 낮음 no higher than a ceiling kept (높음)", lw == [0, 2], lw)
+	# the settings: 프레임 우선 at most 보통 (and a step down on a slow computer, as 자동); each fixed level holds at any frame
+	# rate, above a ceiling too
+	fresh.call(); w.gfx_init(-1); w.gfx_set_mode("fast"); var lf2 := [w.gfx_level]; _ladder_play(w, even.call(1.0 / 120.0), 20.0); lf2.push_back(w.gfx_level)
+	_ladder_play(w, even.call(1.0 / 30.0), 4.1); lf2.push_back(w.gfx_level)
+	var lx := []; w.gfx_cap = 2
+	for word: String in World.GFX_FIXED:
+		w.gfx_set_mode(word); var lx_a := w.gfx_level; _ladder_play(w, even.call(1.0 / 20.0), 6.0); var lx_b := w.gfx_level; _ladder_play(w, even.call(1.0 / 120.0), 8.0)
+		lx.push_back([word, lx_a, lx_b, w.gfx_level])
+	w.gfx_cap = World.TOP; w.gfx_set_mode("auto")
+	check("프레임 우선 goes no higher than 보통 (and down a step on a slow computer); 낮음, 보통, 높음, 매우 높음 and 최고 fixed (1.71.1, the owner's) each hold whatever the frame rate, above a ceiling too",
+		lf2 == [1, 1, 0] and lx == [["low", 0, 0, 0], ["medium", 1, 1, 1], ["good", 2, 2, 2], ["great", 6, 6, 6], ["high", 7, 7, 7]], [lf2, lx])
+	# the settings screen's choices and the readout's word; the five fixed are the browser game's five levels
+	var lu_words: Array = Ui.GFX.map(func(g): return g[0]); var lu_ok := lu_words == ["auto", "fast", "low", "medium", "good", "great", "high"]
+	for g in Ui.GFX.slice(2): lu_ok = lu_ok and str(g[1]) == str(World.GFX_LEVELS[World.GFX_FIXED[g[0]]].name) + " (고정)"
+	var lu_main = load("res://scripts/main.gd")
+	var lu_txt: String = lu_main.perf_format(60.0, 16.7, 18.0, 3.0, false, "매우 높음", "great", 1280, 720, 1.5, true, true, 4096, 300, 120000, "")
+	var lu_txt2: String = lu_main.perf_format(60.0, 16.7, 18.0, 3.0, false, "높음 +2", "auto", 1280, 720, 1.0, true, false, 4096, 300, 120000, "")
+	check("the 그래픽 setting offers 자동, 프레임 우선 and the browser game's five levels fixed, each named as its level; the FPS readout says 고정 for them (and names the steps between as 높음 +1 to +3)",
+		lu_ok and World.GFX_FIXED.values() == Store.LEVEL_OF_FIVE and lu_txt.contains("그래픽 매우 높음 (고정)") and lu_txt2.contains("그래픽 높음 +2 (자동)"), [lu_words, lu_txt, lu_txt2])
+	# each step between 높음 and 매우 높음 turns one thing on (the lag notes: the four of the browser game's jump, apart), and no
+	# step turns anything down
+	var lk_one := []; var lk_up := true
+	for i in range(1, World.GFX_LEVELS.size()):
+		var a: Dictionary = World.GFX_LEVELS[i - 1]; var b: Dictionary = World.GFX_LEVELS[i]
+		lk_up = lk_up and b.pr >= a.pr and int(b.post) >= int(a.post) and b.shadow >= a.shadow and b.esh >= a.esh and int(b.ao) >= int(a.ao) and b.filter >= a.filter
+		if i >= 3 and i <= 6: lk_one.push_back(["pr", "post", "shadow", "esh", "ao"].filter(func(f): return a[f] != b[f]))
+	check("each step between 높음 and 매우 높음 turns one thing on (enemies' shadows to 45 m, the shadow picture at 4096, the occlusion, the pixel ratio), and no step up turns anything down",
+		lk_up and lk_one == [["esh"], ["shadow"], ["ao"], ["pr"]], lk_one)
+	# a level kept by a game before 1.71.1 (one of the five) is read as the same step of the eight; the eight's own comes first
+	var lv := []; Store._mem.erase("gfxlevel")
+	for v in 5: Store._mem["gfxlvl"] = str(v); lv.push_back(Store.level_saved())
+	Store._mem.erase("gfxlvl"); lv.push_back(Store.level_saved()); Store._mem["gfxlvl"] = "4"; Store.save_level(3); lv.push_back(Store.level_saved())
+	check("a level kept before 1.71.1 (the browser game's five) is read as the same step of the eight (낮음, 보통, 높음, 매우 높음, 최고); none kept: -1; the eight's own, once kept, first",
+		lv == [0, 1, 2, 6, 7, -1, 3], lv)
+	# the moon's own shadow filter is asked of the renderer only when a step changes it: each ask rebuilds every pipeline of
+	# the scene, even asking the same (on a CPU-drawn Vulkan the next frame took seconds), and every step asked it
+	fresh.call(); w.gfx_init(-1); var lq0 := w.filter_asks; var lq := []
+	for l in [7, 7, 6, 5, 4, 3, 2, 1, 0]: w.gfx_apply(l); lq.push_back(w.filter_asks - lq0)
+	for l in [5, 6, 5, 6]: w.gfx_apply(l)
+	lq.push_back(w.filter_asks - lq0)
+	check("the moon's shadow filter is asked of the renderer only when a step changes it (each ask rebuilds every pipeline of the scene, a stall even when it asks the same): the top applied again asks nothing, the whole way down to 낮음 three times (not eight), and 높음 +3 and 매우 높음 in turn nothing more",
+		lq == [0, 0, 1, 1, 1, 2, 2, 3, 3, 4], lq)
+	Store._mem = keep_mem; w.queue_free()
