@@ -72,7 +72,7 @@ var world: World
 var G: Node3D
 var parts: Array = []            # boxes to merge into one mesh: [sx, sy, sz, x, y, z, colour]
 var pads: Array = []             # springs: {x, z, y, r, vy}
-var catapults: Array = []        # {x, z, y, r, vel: Vector3}
+var catapults: Array = []        # {x, z, y (how high it throws you from), vel: Vector3, and CatArt.rig's: its frame B, its parts, its throw}
 var ziplines: Array = []         # {a: Vector3, b: Vector3, speed}
 var tacks: Array = []            # thumbtack patches: {x, z, r}
 var beds: Array = []             # mattress areas: [minx, minz, maxx, maxz, y] (a little more spring in your jump)
@@ -373,9 +373,21 @@ func _spring(x: float, z: float, y: float, vy: float) -> void:
 	Phys.add_collider(x - 1.7, y, z - 1.7, x + 1.7, y + 0.45, z + 1.7, "metal")
 	pads.push_back({"x": x, "z": z, "y": y + 0.45, "r": 1.9, "vy": vy})
 
+## a catapult at (x, z), throwing along vel (1.72.0: the wooden toy catapult on four wheels of the owner's pictures, CatArt;
+## what stands in the way is its frame at your feet, piece by piece (rails, wheels, the winch's drum, the dowel), each
+## piece's box turned with it; you step in over the dowel across its front, between its rails, and it throws you. Its arm
+## swings up and the winch draws it back: CatArt.animate)
 func _catapult(x: float, z: float, vel: Vector3) -> void:
-	solid(x - 2.0, 0, z - 1.4, x + 2.0, 0.45, z + 1.4, "wood"); art.catapult(x, z, atan2(vel.x, vel.z))
-	catapults.push_back({"x": x, "z": z, "y": 0.45, "r": 1.6, "vel": vel})
+	var B := Transform3D(Basis(Vector3.UP, atan2(vel.x, vel.z)), Vector3(x, 0, z))
+	for b: AABB in CatArt.boxes():
+		var w := B * b; solid(w.position.x, w.position.y, w.position.z, w.end.x, w.end.y, w.end.z, "wood")
+	CatArt.frame(art, B)
+	var c := CatArt.rig(G, B); c.merge({"x": x, "z": z, "y": 0.45, "vel": vel}); catapults.push_back(c)
+## standing between a catapult's rails, at its foot (not on the dowel or a rail): where it throws you from. (Before 1.72.0 you
+## stood on its board, 0.45 m up, within c.r of its middle)
+static func in_catapult(c: Dictionary, p: Vector3) -> bool:
+	var l: Vector3 = (c.inv as Transform3D) * p
+	return p.y < 0.55 and absf(l.x) < CatArt.RX.x and absf(l.z) < 1.6
 
 func _zip(a: Vector3, b: Vector3) -> void:
 	ziplines.push_back({"a": a, "b": b, "speed": 20.0})
@@ -400,6 +412,7 @@ func track_d(x: float, z: float) -> float:
 
 ## what the room does each frame: the train runs, springs and catapults throw you, the tape measure carries you, tacks hurt
 func update(dt: float, p: Player) -> void:
+	for c in catapults: CatArt.animate(c, dt)   # (a throw's arm swinging, the winch drawing it back: 1.72.0)
 	# the train: each car is a moving platform; standing on one, you go with it
 	if not train_hold: train.t += dt * train.speed
 	for c in train.cars:
@@ -426,7 +439,9 @@ func update(dt: float, p: Player) -> void:
 		for s in pads:
 			if absf(p.pos.y - s.y) < 0.2 and Vector2(p.pos.x - s.x, p.pos.z - s.z).length() < s.r: p.vel.y = s.vy; p.grounded = false; Snd.play("pump")
 		for c in catapults:
-			if absf(p.pos.y - c.y) < 0.2 and Vector2(p.pos.x - c.x, p.pos.z - c.z).length() < c.r: p.launch(c.vel); Snd.play("swing")
+			if in_catapult(c, p.pos):   # thrown from its middle, as high as its board was (1.72.0: clear of its frame all the way out)
+				var l: Vector3 = (c.inv as Transform3D) * p.pos
+				p.pos = (c.B as Transform3D) * Vector3(0.0, maxf(l.y, float(c.y)), clampf(l.z, -0.9, 1.2)); p.launch(c.vel); Snd.play("swing"); CatArt.fire(c)
 	# a softer, springier jump on a mattress
 	p.jump_mul = 1.0
 	for b in beds:

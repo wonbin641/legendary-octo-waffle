@@ -2350,6 +2350,47 @@ func _ready() -> void:
 	check("nine toy guns and the ruler are modelled", okm and Toys.ORDER.size() == 9)
 	g.reset(Toys.ORDER.duplicate()); g.cur = "flame"; g.cooldown = 0.0; pl.reset(0.0, 56.0, 0.0); pl.update(0.0, cam, 0.0); g.trigger = true; simt.call(1.0); g.trigger = false
 	check("the toy flamethrower fires (20 a second)", g.wstate.flame.mag < 120 and g.wstate.flame.mag >= 104, g.wstate.flame.mag)
+	# the catapults as the owner's pictures (1.72.0, CatArt): their moving parts, a throw's swing, knock and winding back, the way in
+	var cats: Array = toy.catapults; var cat0: Dictionary = cats[0]
+	var cat_parts: bool = cats.size() == 2 and cats.all(func(c): return ["arm", "drum", "rope", "springs"].all(func(n): return c[n] is MeshInstance3D and (c[n] as MeshInstance3D).mesh != null and (c[n] as MeshInstance3D).mesh.get_surface_count() > 0))
+	check("the two catapults are built as the owner's pictures: each with its arm (and bowl), its winch's drum, its rope and its springs to move, and each at rest after its throw above, the arm held down by its rope",
+		cat_parts and cats.all(func(c): return is_equal_approx(float(c.th), CatArt.LOAD) and float(c.t) < 0.0 and int(c.throws) == 1), cats.map(func(c): return [c.th, c.t, c.throws]))
+	var cat_at := func(c: Dictionary, l: Vector3, d: Vector3) -> void:   # stand at l in c's frame, facing d (in its frame: +z is where it throws)
+		var wp: Vector3 = (c.B as Transform3D) * l; var wd: Vector3 = (c.B as Transform3D).basis * d
+		pl.reset(wp.x, wp.z, atan2(-wd.x, -wd.z)); pl.pos.y = wp.y
+	Snd.keep_log = true; Snd.played.clear(); cat_at.call(cat0, Vector3(0.0, 0.0, 0.3), Vector3.BACK)
+	var ct_fire := -1.0; var ct_hit := -1.0; var ct_rest := -1.0; var ct_max := 0.0; var ct_drum := 0.0
+	for i in 150:
+		simt.call(1.0 / 30.0); var ctt := (i + 1) / 30.0
+		if ct_fire < 0.0 and int(cat0.throws) == 2: ct_fire = ctt
+		ct_max = maxf(ct_max, float(cat0.th)); ct_drum = maxf(ct_drum, CatArt.drum_angle(cat0))
+		if ct_hit < 0.0 and float(cat0.th) > CatArt.STOP - 0.03: ct_hit = ctt
+		if ct_fire >= 0.0 and ct_rest < 0.0 and float(cat0.t) < 0.0: ct_rest = ctt
+	var ct_snd := [Snd.played.count("swing"), Snd.played.count("toy_cat_knock"), Snd.played.count("toy_xtick")]; Snd.keep_log = false
+	var ct_teeth := floori(CatArt.drum_angle({"th": CatArt.STOP, "rest": cat0.rest}) / (TAU / CatArt.PEGS))   # the pegs the drum turns past, the arm up
+	check("a throw: the arm swings up onto the crossbar within 0.2 s and never through it, the winch's drum spinning free as its rope pays out; it knocks once (its own sound), then the winch draws it back down a click a peg, at rest again in about 3 s",
+		ct_fire > 0.0 and ct_fire < 0.1 and ct_hit - ct_fire <= 0.2 and ct_max <= CatArt.STOP + 0.0001 and ct_drum > 3.0 and ct_rest - ct_fire > 3.0 and ct_rest - ct_fire < 3.4
+		and ct_snd[0] == 1 and ct_snd[1] == 1 and ct_snd[2] >= ct_teeth - 1 and ct_snd[2] <= ct_teeth and ct_teeth >= 4 and is_equal_approx(float(cat0.th), CatArt.LOAD)
+		and (cat0.drum as Node3D).transform.basis.is_equal_approx(Basis.IDENTITY), [ct_fire, ct_hit, ct_max, ct_drum, ct_rest, ct_snd, ct_teeth])
+	var cat_bx: Array = CatArt.boxes(); var cat_front: Array = cat_bx.filter(func(b): return (b as AABB).position.z > 1.7)
+	check("its frame stands in the way piece by piece: its rails, wheels and the winch at its back too high to step onto, the dowel across its front low enough to step over (under half a metre)",
+		cat_bx.size() >= 16 and cat_front.size() == 1 and (cat_front[0] as AABB).end.y < 0.5 and cat_bx.all(func(b): return (b as AABB).position.z > 1.7 or (b as AABB).end.y > 0.69), cat_bx.map(func(b): return snappedf((b as AABB).end.y, 0.01)))
+	var cat_walk := func(c: Dictionary, l: Vector3, d: Vector3) -> Vector3:   # walk in from l toward d for 1.5 s (letting go once thrown), then 4 s more; where you end up, in its frame
+		cat_at.call(c, l, d); pl.in_f = 1.0
+		for i in 45:
+			simt.call(1.0 / 30.0)
+			if pl.launched: pl.in_f = 0.0
+		pl.in_f = 0.0; simt.call(4.0); return (c.inv as Transform3D) * pl.pos
+	var cw_side: Vector3 = cat_walk.call(cat0, Vector3(2.4, 0.0, 0.3), Vector3.LEFT); var cw_n0 := int(cat0.throws)
+	var cw_back: Vector3 = cat_walk.call(cat0, Vector3(0.0, 0.0, -3.4), Vector3.BACK); var cw_n1 := int(cat0.throws)
+	check("you can't get in through its side (past a rail) or its back (the winch): neither throws you", cw_n0 == 2 and cw_n1 == 2 and absf(cw_side.x) > CatArt.RX.y and cw_back.z < -1.9, [cw_side, cw_back, cw_n1])
+	cat_walk.call(cat0, Vector3(0.0, 0.0, 3.0), Vector3.FORWARD); var cw_shelf := pl.pos; var cw_n2 := int(cat0.throws)
+	cat_walk.call(cats[1], Vector3(0.0, 0.0, 3.0), Vector3.FORWARD); var cw_bunk := pl.pos
+	check("but walk in at its front over the dowel and it throws you, onto the bookshelf and onto the upper bunk as from its middle",
+		cw_n2 == 3 and int(cats[1].throws) == 2 and absf(cw_shelf.y - ToyRoom.SHELF_Y) < 0.6 and cw_shelf.z < -56.0 and absf(cw_bunk.y - ToyRoom.BUNK_Y) < 0.6 and pl.grounded, [cw_shelf, cw_bunk])
+	check("standing between its rails (not on a rail, the dowel, the winch or up in its frame) is where it throws you from",
+		ToyRoom.in_catapult(cat0, (cat0.B as Transform3D) * Vector3(0.0, 0.0, 1.0)) and ToyRoom.in_catapult(cat0, (cat0.B as Transform3D) * Vector3(0.5, 0.3, -1.4))
+		and not [Vector3(0.9, 0.7, 0.0), Vector3(0.0, 0.48, 1.85), Vector3(0.0, 0.92, -1.72), Vector3(0.0, 1.9, 0.2), Vector3(1.6, 0.0, 0.0)].any(func(l): return ToyRoom.in_catapult(cat0, (cat0.B as Transform3D) * l)))
 	# ---- the toys' sounds, reloads and effects ----
 	gm.begin(9); pl.reset(0.0, 56.0, 0.0); pl.pitch = -0.25; pl.update(0.0, cam, 0.0); Snd.keep_log = true; g.fx = fxn; pr.fx = fxn
 	check("in the toy room the guns are toys", g.toy)
@@ -12127,18 +12168,29 @@ func _room_look(gm: Game, w: World) -> void:
 	for mode: String in OLD:
 		Store.settings.toyMode = mode; gm.begin(9)
 		var parts := PackedStringArray(); var got := 0
+		# (1.72.0, the second of the owner's steps: each catapult's board is its frame now, piece by piece, CatArt.boxes(); its
+		# pieces stand where the board stood in the order, the board's place in 1.66.0's: everything else is as it was)
+		var cat_keys := {}; var cat_seen := {}; var cat_n := 0
+		for c: Dictionary in w.toy.catapults:
+			var board := "%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,wood" % [float(c.x) - 2.0, 0.0, float(c.z) - 1.4, float(c.x) + 2.0, 0.45, float(c.z) + 1.4]
+			for cb: AABB in CatArt.boxes():
+				var wb: AABB = (c.B as Transform3D) * cb
+				cat_keys["%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,wood" % [wb.position.x, wb.position.y, wb.position.z, wb.end.x, wb.end.y, wb.end.z]] = board
 		for b: Phys.Box in Phys.colliders:
 			if b.ref != null or b.step: continue
 			var key := "%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%s" % [b.minx, b.miny, b.minz, b.maxx, b.maxy, b.maxz, b.kind]
 			if key in NEW: got += 1
+			elif cat_keys.has(key):
+				cat_n += 1
+				if not cat_seen.has(cat_keys[key]): cat_seen[cat_keys[key]] = true; parts.push_back(cat_keys[key])
 			else: parts.push_back(key)
 		var cps := PackedStringArray()
 		for cr: Dictionary in w.crates: cps.push_back("%.2f,%.2f,%.2f" % [float(cr.x), float(cr.y), float(cr.z)])
-		fp[mode] = [parts.size(), "|".join(parts).md5_text(), "|".join(cps).md5_text(), got]
-		fp_ok = fp_ok and fp[mode] == OLD[mode] + [3]
+		fp[mode] = [parts.size(), "|".join(parts).md5_text(), "|".join(cps).md5_text(), got, cat_n]
+		fp_ok = fp_ok and fp[mode] == OLD[mode] + [3, w.toy.catapults.size() * CatArt.boxes().size()] and w.toy.catapults.size() == 2
 		var sv := _room_faces(w.toy.G); faces[mode] = [sv[0], sv[1], sv[2]]
 		faces_ok = faces_ok and (sv[2] as Array).is_empty() and sv[0] >= 0.92 * sv[1]
-	check("stage 5's room drawn anew (RoomArt, 1.67.0: the first of the owner's three steps): everything that stands in the way stands where 1.66.0 put it, in its order, in each way of playing the room (the sweep, the rush, the escort, bedtime), and the potion boxes with it; only three new things have their own: the tower on the upper bunk, the telescope's tripod, the slide's pole",
+	check("stage 5's room drawn anew (RoomArt, 1.67.0: the first of the owner's three steps): everything that stands in the way stands where 1.66.0 put it, in its order, in each way of playing the room (the sweep, the rush, the escort, bedtime), and the potion boxes with it; only three new things have their own: the tower on the upper bunk, the telescope's tripod, the slide's pole; and (1.72.0, the second step) the two catapults' boards are their frames now, piece by piece, where each board stood in the order",
 		fp_ok, fp)
 	check("and it is drawn where it stands: every face of every fixed thing in the way has something drawn within a metre of it (no wall you cannot see: the steps up the lamp's neck are building bricks under it, the blanket's sides hang to the floor, the pencil cup is full), and at 92% of the places looked at on them within 0.6 m",
 		faces_ok, faces)

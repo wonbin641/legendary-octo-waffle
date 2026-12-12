@@ -43,6 +43,7 @@ const NODES := {
 	"ub_s": Vector3(14, 0, 12), "ub_n": Vector3(14, 0, -12), "ub_se": Vector3(14, 0, 27), "ub_ne": Vector3(16, 0, -27),
 	"x_s": Vector3(14, 0, 34), "x_n": Vector3(16, 0, -36), "sd_n": Vector3(12, 0, -38),
 	"w_s": Vector3(-32, 0, 38), "w_n": Vector3(-30, 0, -44), "e_far_s": Vector3(34, 0, 42), "e_far_n": Vector3(34, 0, -44),
+	"k_s": Vector3(-10, 0, 34.5),   # (1.72.0: behind the catapult by the carpet; its frame stands in the way now, where its board was stepped over)
 	"br": Vector3(-14, 9, 0), "br_w": Vector3(-21, 9, 0), "br_e": Vector3(1, 7.5, 0), "br_sj": Vector3(-8, 9, 3), "br_nj": Vector3(-8, 9, -3),
 	"dk_e": Vector3(-26, 9, 0), "dk_s1": Vector3(-33, 9, 3), "dk_s2": Vector3(-39.6, 9, 17.5), "st_s": Vector3(-39.6, 8.93, 22.0),
 	"dk_n1": Vector3(-33, 9, -4), "dk_n15": Vector3(-40, 9, -14), "dk_w": Vector3(-46, 9, -14),
@@ -55,7 +56,7 @@ const EDGES := [
 	["c_s", "e_s", false, ""], ["c_n", "e_n", false, ""], ["e_s", "ub_s", false, "bed"], ["e_n", "ub_n", false, "bed"], ["ub_s", "ub_n", false, "bed"],
 	["ub_s", "ub_se", false, "bed"], ["ub_n", "ub_ne", false, "bed"], ["ub_se", "x_s", false, "bed"], ["ub_ne", "x_n", false, "bed"],
 	["x_s", "z_s", false, ""], ["x_n", "z_n", false, ""], ["sd_n", "z_n", false, ""], ["x_n", "sd_n", false, ""],
-	["m_s", "w_s", false, ""], ["m_n", "w_n", false, ""], ["w_n", "z_n", false, ""],
+	["m_s", "k_s", false, ""], ["k_s", "w_s", false, ""], ["m_n", "w_n", false, ""], ["w_n", "z_n", false, ""],
 	["x_s", "e_far_s", false, ""], ["e_far_s", "z_s", false, ""], ["x_n", "e_far_n", false, ""], ["e_far_n", "z_n", false, ""],
 	["br", "br_w", false, "high"], ["br_w", "dk_e", false, "high"], ["dk_e", "dk_s1", false, "high"], ["dk_s1", "dk_s2", false, "high"], ["dk_s2", "st_s", false, "high"],
 	["st_s", "bs_s", false, "high"], ["dk_e", "dk_n1", false, "high"], ["dk_n1", "dk_n15", false, "high"], ["dk_n15", "dk_w", false, "high"],

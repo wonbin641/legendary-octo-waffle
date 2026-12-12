@@ -204,6 +204,17 @@ def whoosh(seed, peak=0.06, hz=1.0, gain=0.42):
     def v(t): return math.exp(-((t - peak) / (0.035 if t < peak else 0.07)) ** 2)
     return [swept(seed, 0.24, 'bandpass', 0.9, lambda t: (380 + 1300 * v(t)) * hz, lambda t: gain * v(t) ** 1.5),
             swept(seed + 1, 0.24, 'highpass', 0.7, lambda t: (2600 + 1800 * v(t)) * hz, lambda t: gain * 0.25 * v(t) ** 3)]
+def cat_knock(seed, g, hi=1.0):
+    """the catapult's arm striking its crossbar's leather pad (1.72.0, CatArt): a dull knock (the pad takes its edge off) and
+    the whole wooden frame booming under it, the arm knocking twice more, smaller, as it bounces (CatArt.BOUNCE: back on the
+    pad an eighth and a quarter of a second after), the steel springs down its sides twanging"""
+    out = [NO(seed, 0.012, 'bandpass', 1500 * hi, 900 * hi, 1.0, 0.55 * g), NO(seed + 1, 0.07, 'lowpass', 700, 160, 0.8, 0.7 * g),
+           struck(1.0, [(240 * hi, 1.0, 0.05), (655 * hi, 0.55, 0.025), (1290 * hi, 0.3, 0.012), (2110 * hi, 0.15, 0.006)], 0.18, 0.55 * g, 0.0, 0.0015),
+           T('sine', 120 * hi, 62, 0.14, 0.5 * g), T('sine', 310 * hi, 255 * hi, 0.42, 0.09 * g, 0.01), T('sine', 905 * hi, 860 * hi, 0.24, 0.04 * g, 0.01)]
+    for k, (d, b) in enumerate([(0.125, 0.42), (0.25, 0.17)]):
+        out += [NO(seed + 2 + k, 0.01, 'bandpass', 1700 * hi, 1100 * hi, 1.2, 0.45 * g * b, d),
+                struck(1.0, [(250 * hi, 1.0, 0.03), (690 * hi, 0.5, 0.015)], 0.08, 0.5 * g * b, d, 0.001)]
+    return out
 SODA_SHAKE = (0.13, 0.32, 9.0)   # ThrowArt.SHAKE: the can shaken from 0.13 s into the throw for 0.32 s, up and down 9 times a second
 SOUNDS = {
     # ---- stage 5, the toy room: plastic, springs, rubber bands, water. no real gunfire ----
@@ -960,6 +971,9 @@ SOUNDS = {
                            + crackle(5570, 1.9, 34.0, 0.22, 0.5, 3000.0)
                            + [swept(5571, 2.0, 'highpass', 0.7, lambda t: 3000 + 400 * math.sin(t * 5.0), lambda t: 0.04 * min(1.0, t / 0.4) * min(1.0, (2.0 - t) / 0.8), 0.5),
                               swept(5572, 2.0, 'bandpass', 1.0, lambda t: 2400 + 300 * math.sin(t * 3.0), lambda t: 0.05 * min(1.0, t / 0.4) * min(1.0, (2.0 - t) / 0.8), 0.5)],
+    # the wooden catapult (1.72.0, CatArt) throwing you: its arm striking the crossbar's pad and bouncing, its springs twanging
+    # (its winch winding it back clicks a tooth at a time: the tack's 'toy_xtick'; the throw's whoosh: 'swing')
+    'toy_cat_knock': lambda: cat_knock(5600, 1.0),
 }
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]

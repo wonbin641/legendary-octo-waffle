@@ -68,6 +68,73 @@ static func _wood() -> ImageTexture:
 	img.convert(Image.FORMAT_RGB8); img.resize(512, 256, Image.INTERPOLATE_CUBIC)
 	return tex(img)
 
+## (1.72.0, the catapults: CatArt) oak's grain as on a varnished toy: fine, close lines (each year's late wood) a little
+## darker than the wood between, running straight with a slow wander and here and there a long arch, pores along them, the
+## whole board a shade lighter or darker in long streaks. Grey about 0.86 (the wood's colour is its mesh's); u along the
+## grain. RoomArt's oak lays it on 2.4 m along and 0.6 m across: 18 lines across it
+static func oak() -> ImageTexture: return _keep("oak", func() -> ImageTexture: return _oak())
+static func _oak() -> ImageTexture:
+	var w := 128; var h := 256; var lines := 18.0
+	var slow := FastNoiseLite.new(); slow.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; slow.seed = 23; slow.frequency = 0.01
+	slow.fractal_type = FastNoiseLite.FRACTAL_FBM; slow.fractal_octaves = 3; slow.fractal_gain = 0.5
+	var bend := slow.get_seamless_image(w, h, false, false, 0.1, true).get_data()   # (L8) the lines' slow wander, the streaks
+	var fine := FastNoiseLite.new(); fine.noise_type = FastNoiseLite.TYPE_SIMPLEX; fine.seed = 7; fine.frequency = 0.21
+	var grit := fine.get_seamless_image(w, h, false, false, 0.1, true).get_data()    # the pores and the fibres
+	var arch := FastNoiseLite.new(); arch.noise_type = FastNoiseLite.TYPE_CELLULAR; arch.seed = 5; arch.frequency = 0.02
+	arch.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
+	var cells := arch.get_seamless_image(w, h, false, false, 0.1, true).get_data()   # where the saw cut across the rings: arches
+	var o := PackedByteArray(); o.resize(w * h)
+	for y in h:
+		for x in w:
+			var i := y * w + x; var b := bend[i] / 255.0
+			var r := float(y) / h * lines + (b - 0.5) * 2.4 + pow(cells[i] / 255.0, 2.0) * 0.8
+			var f := r - floorf(r)
+			var late := smoothstep(0.62, 0.86, f) * (1.0 - smoothstep(0.92, 1.0, f))
+			var g := grit[i] / 255.0
+			var v := 0.86 - 0.075 * late + 0.035 * (g - 0.5) + 0.06 * (b - 0.5) - (0.03 if (late > 0.4 and g > 0.78) else 0.0)
+			o[i] = int(clampf(v, 0.0, 1.0) * 255.0)
+	var img := Image.create_from_data(w, h, false, Image.FORMAT_L8, o)
+	img.convert(Image.FORMAT_RGB8); img.resize(512, h, Image.INTERPOLATE_CUBIC)
+	return tex(img)
+## (1.72.0) the end of an oak board, sawn across: its rings round a heart (each piece shows another part of them: CatArt
+## slides the picture), a few cracks out from the heart. Grey; seamless, 0.8 m a side (RoomArt's endgrain)
+static func endgrain() -> ImageTexture: return _keep("endgrain", func() -> ImageTexture: return _endgrain())
+static func _endgrain() -> ImageTexture:
+	var n := 160; var rings := 20.0
+	var nz := FastNoiseLite.new(); nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; nz.seed = 31; nz.frequency = 0.03
+	nz.fractal_type = FastNoiseLite.FRACTAL_FBM; nz.fractal_octaves = 3
+	var wob := nz.get_seamless_image(n, n, false, false, 0.1, true).get_data()
+	var fine := FastNoiseLite.new(); fine.noise_type = FastNoiseLite.TYPE_SIMPLEX; fine.seed = 9; fine.frequency = 0.35
+	var grit := fine.get_seamless_image(n, n, false, false, 0.1, true).get_data()
+	var o := PackedByteArray(); o.resize(n * n)
+	for y in n:
+		for x in n:
+			var i := y * n + x
+			var dx := absf(x + 0.5 - n * 0.5); var dy := absf(y + 0.5 - n * 0.5)   # (round the picture's middle: seamless, as the tiles repeat it)
+			var d := sqrt(dx * dx + dy * dy) / (n * 0.5) * rings * 0.5 + (wob[i] / 255.0 - 0.5) * 2.5
+			var f := d - floorf(d)
+			var ring := smoothstep(0.7, 0.88, f) * (1.0 - smoothstep(0.94, 1.0, f))
+			var crack := 1.0 if (absf(atan2(y + 0.5 - n * 0.5, x + 0.5 - n * 0.5) - 0.7) < 0.012 or absf(atan2(y + 0.5 - n * 0.5, x + 0.5 - n * 0.5) + 2.1) < 0.01) and d > 3.0 else 0.0
+			var v := 0.85 - 0.1 * ring - 0.08 * crack + 0.05 * (grit[i] / 255.0 - 0.5)
+			o[i] = int(clampf(v, 0.0, 1.0) * 255.0)
+	var img := Image.create_from_data(n, n, false, Image.FORMAT_L8, o); img.convert(Image.FORMAT_RGB8)
+	return tex(img)
+## (1.72.0) a three-strand rope's twist, round it (u, once round: 0.2 m) and along it (v, 0.2 m: a strand goes once round
+## in that), each strand round in the middle and dark in the groove between it and the next, with fibres along it. Grey
+static func rope() -> ImageTexture: return _keep("rope", func() -> ImageTexture: return _rope())
+static func _rope() -> ImageTexture:
+	var n := 64
+	var fine := FastNoiseLite.new(); fine.noise_type = FastNoiseLite.TYPE_SIMPLEX; fine.seed = 3; fine.frequency = 0.5
+	var grit := fine.get_seamless_image(n, n, false, false, 0.1, true).get_data()
+	var o := PackedByteArray(); o.resize(n * n)
+	for y in n:
+		for x in n:
+			var s := 3.0 * float(x) / n + 3.0 * float(y) / n; var f := s - floorf(s)
+			var v := 0.42 + 0.5 * pow(sin(PI * f), 0.7) + 0.1 * (grit[y * n + x] / 255.0 - 0.5)
+			o[y * n + x] = int(clampf(v, 0.0, 1.0) * 255.0)
+	var img := Image.create_from_data(n, n, false, Image.FORMAT_L8, o); img.convert(Image.FORMAT_RGB8)
+	return tex(img)
+
 # ---------------- cloth ----------------
 ## blue and white gingham: white threads crossed with blue every other band, the blue on blue darkest.
 ## 8 checks a side (RoomArt: 2.9 m a side, a check 36 cm: a centimetre at the room's scale)

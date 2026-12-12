@@ -46,6 +46,11 @@ static func mat(name: String) -> StandardMaterial3D:
 		"floor": m.albedo_texture = RoomTex.wood(); m.uv1_scale = Vector3(1.0 / 14.0, 1.0 / 3.0, 1.0); m.roughness = 0.45
 		"plastic": m.roughness = 0.3
 		"metal": m.roughness = 0.35; m.metallic = 0.2
+		"oak": m.albedo_texture = RoomTex.oak(); m.uv1_scale = Vector3(1.0 / 2.4, 1.0 / 0.6, 1.0); m.roughness = 0.42   # (1.72.0, the catapults: varnished)
+		"endgrain": m.albedo_texture = RoomTex.endgrain(); m.uv1_scale = Vector3(1.0 / 0.8, 1.0 / 0.8, 1.0); m.roughness = 0.62
+		"brass": m.roughness = 0.28; m.metallic = 0.55
+		"steel": m.roughness = 0.3; m.metallic = 0.7
+		"rope": m.albedo_texture = RoomTex.rope(); m.uv1_scale = Vector3(1.0 / 0.201, 1.0 / 0.2, 1.0); m.roughness = 0.95
 		"gingham": m.albedo_texture = RoomTex.gingham(); m.uv1_scale = Vector3(1.0 / 2.9, 1.0 / 2.9, 1.0); m.roughness = 0.95
 		"knit": m.albedo_texture = RoomTex.knit(); m.uv1_scale = Vector3(1.0 / 1.44, 1.0 / 1.2, 1.0); m.roughness = 1.0
 		"cloth", "fur": m.roughness = 1.0
@@ -1013,25 +1018,6 @@ func tack(p: Vector3, c: Color) -> void:
 	if not live(): return
 	k("plastic").lathe(p, PackedVector2Array([Vector2(0.5, 0.0), Vector2(0.52, 0.06), Vector2(0.46, 0.13), Vector2(0.2, 0.17), Vector2(0.15, 0.3), Vector2(0.0, 0.32)]), c, 14)
 	k("metal").lathe(p + Vector3(0, 0.3, 0), PackedVector2Array([Vector2(0.05, 0.0), Vector2(0.045, 0.5), Vector2(0.0, 0.6)]), Color("c9ced6"), 6)
-## a catapult at (x, z): its board on the floor (its collider), a frame and an arm with a spoon, turned to throw along yaw
-func catapult(x: float, z: float, yaw: float) -> void:
-	if not live(): return
-	wood(Vector3(x - 2.0, 0, z - 1.4), Vector3(x + 2.0, 0.45, z + 1.4), Color("9c6b3e"), 0, 0.12)
-	for p in [Vector3(x - 1.6, 0.45, z - 1.0), Vector3(x + 1.6, 0.45, z - 1.0), Vector3(x - 1.6, 0.45, z + 1.0), Vector3(x + 1.6, 0.45, z + 1.0)]: bolt(p, Vector3.UP, 0.18)
-	xf = Transform3D(Basis(Vector3.UP, yaw), Vector3(x, 0.45, z))
-	var kw := k("wood")
-	for s in [-1.0, 1.0]:
-		kw.box(Vector3(s * 0.9 - 0.2, 0, 0.4), Vector3(s * 0.9 + 0.2, 1.9, 0.8), HONEY_DK, 1, 0.06)
-		kw.box(Vector3(s * 0.9 - 0.2, 0, -0.3), Vector3(s * 0.9 + 0.2, 0.25, 1.5), HONEY_DK, 2, 0.05)
-	k("metal").tube(PackedVector3Array([Vector3(-1.2, 1.6, 0.6), Vector3(1.2, 1.6, 0.6)]), 0.09, Color("9aa0a8"), 8, true)
-	var tip := Vector3(0, 0.75, -3.8); var piv := Vector3(0, 1.6, 0.6)
-	xf = xf * Transform3D(Basis.looking_at(tip - piv, Vector3.UP), piv)
-	k("wood").box(Vector3(-0.25, -0.15, -piv.distance_to(tip) + 0.6), Vector3(0.25, 0.15, 0.3), Color("c98b5a"), 2, 0.07)
-	xf = Transform3D(Basis(Vector3.UP, yaw), Vector3(x, 0.45, z))
-	k("plastic").lathe(tip + Vector3(0, -0.05, 0), PackedVector2Array([Vector2(0.0, -0.1), Vector2(0.6, -0.05), Vector2(0.95, 0.2), Vector2(1.0, 0.4), Vector2(0.85, 0.35), Vector2(0.55, 0.12), Vector2(0.0, 0.08)]), YELLOW, 16)
-	k("plastic").tube(PackedVector3Array([Vector3(-0.9, 1.2, 0.6), Vector3(0, 1.05, -1.2), Vector3(0.9, 1.2, 0.6)]), 0.08, Color("d32f2f"), 6)
-	xf = Transform3D.IDENTITY
-
 # ---------------- the train ----------------
 ## the wooden track round the loop: a strip of pale wood with two grooves in it for the wheels, a square where it turns
 func track(loop: Array) -> void:
