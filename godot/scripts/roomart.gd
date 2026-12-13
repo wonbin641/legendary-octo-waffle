@@ -49,6 +49,8 @@ static func mat(name: String) -> StandardMaterial3D:
 		"oak": m.albedo_texture = RoomTex.oak(); m.uv1_scale = Vector3(1.0 / 2.4, 1.0 / 0.6, 1.0); m.roughness = 0.42   # (1.72.0, the catapults: varnished)
 		"endgrain": m.albedo_texture = RoomTex.endgrain(); m.uv1_scale = Vector3(1.0 / 0.8, 1.0 / 0.8, 1.0); m.roughness = 0.62
 		"brass": m.roughness = 0.28; m.metallic = 0.55
+		"powder": m.roughness = 0.52   # (1.73.0, the desk lamp's powder coat: satin, its light broad)
+		"bulb": m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # (its glass, lit: see-through as its corners' alpha says)
 		"steel": m.roughness = 0.3; m.metallic = 0.7
 		"rope": m.albedo_texture = RoomTex.rope(); m.uv1_scale = Vector3(1.0 / 0.201, 1.0 / 0.2, 1.0); m.roughness = 0.95
 		"gingham": m.albedo_texture = RoomTex.gingham(); m.uv1_scale = Vector3(1.0 / 2.9, 1.0 / 2.9, 1.0); m.roughness = 0.95
@@ -357,9 +359,75 @@ func headboard(x0: float, x1: float, z0: float, z1: float, top: float) -> void:
 ## a mattress, lo to hi, in its blue and white gingham
 func mattress(lo: Vector3, hi: Vector3) -> void:
 	if live(): k("gingham").cushion(lo, hi, Color(0.93, 0.93, 0.93), 0.12, 0.25, 0.0, 8)
-## a pillow, lo to hi: white, or gingham
-func pillow(lo: Vector3, hi: Vector3, check: bool) -> void:
-	if live(): k("gingham" if check else "cloth").cushion(lo, hi, Color(0.95, 0.95, 0.95) if check else Color("f3f0e8"), 0.35, 0.45, 0.4, 8)
+## a pillow lying from lo to hi (its collider; 1.73.0, the owner's picture: "white, its colour and its pattern gone"): plain
+## white cloth stuffed plump, full in its middle and down to its seam low round its edge (a thin lip sewn out there, the
+## corners pointed, the sides drawn in between them by the stuffing), its underside tucked round under the seam onto what it
+## lies on; soft creases from its corners, the cloth a shade greyer down in them and low by the seam
+const PILLOW := Color("f4f1ea")
+func pillow(lo: Vector3, hi: Vector3) -> void:
+	if not live(): return
+	var c := (lo + hi) * 0.5; var H := hi.y - lo.y; var fl := 0.14   # (the lip: how far out round the seam)
+	var a := (hi.x - lo.x) * 0.5 - fl; var b := (hi.z - lo.z) * 0.5 - fl; var ys := lo.y + H * 0.17; var W := 2.2 * H / 2.6
+	var body := func(u: float, v: float) -> Vector2:   # the seam's line (u, v from -1 to 1), its sides drawn in up to 0.32 m
+		return Vector2(a * u * (1.0 - 0.32 / a * pow(1.0 - v * v, 0.7)), b * v * (1.0 - 0.32 / b * pow(1.0 - u * u, 0.7)))
+	var G := func(d: float) -> float: var q := 1.0 - minf(maxf(d, 0.0), 1.0); return pow(1.0 - q * q * q, 1.0 / 3.0)
+	# its creases: from each corner in toward the middle, two a corner, deepest a quarter of the way in, gone by half way; and
+	# short pleats in from its sides where the stuffing draws them in ([from, its way, how far, how deep, how wide there, and in])
+	var creases: Array = []; var dp := 0.2 * H / 2.6
+	for cx: float in [-1.0, 1.0]:
+		for cz: float in [-1.0, 1.0]:
+			var corner := Vector2(cx * a, cz * b)
+			for tw: float in [-0.2, 0.17]: creases.push_back([corner, (-corner).normalized().rotated(tw * cx * cz), corner.length() * 0.5, dp * (1.0 if tw < 0.0 else 0.7), 0.2, 0.6])
+	for sz: float in [-0.32, 0.3]:
+		for sx: float in [-1.0, 1.0]: creases.push_back([Vector2(sx * a, sz * b * sx), Vector2(-sx, 0.08 * sx), a * 0.42, dp * 0.6, 0.16, 0.4])
+	for sz: float in [-1.0, 1.0]: creases.push_back([Vector2(0.18 * a * sz, sz * b), Vector2(0.1 * sz, -sz), b * 0.3, dp * 0.55, 0.16, 0.4])
+	var dent := func(p: Vector2) -> float:
+		var d := 0.0
+		for cr: Array in creases:
+			var q: Vector2 = p - (cr[0] as Vector2); var dir: Vector2 = (cr[1] as Vector2).normalized(); var t := q.dot(dir); var L: float = cr[2]
+			if t <= 0.0 or t >= L: continue
+			var off := (q - dir * t).length(); var w := float(cr[4]) + float(cr[5]) * t / L
+			d += float(cr[3]) * exp(-(off * off) / (w * w)) * sin(PI * t / L)
+		return d
+	# the top: rows along x, from -z to +z; its first and last row and column the lip
+	var us := [-1.0]; var n := 26
+	for i in n: us.push_back(sin(PI * 0.5 * (-1.0 + 2.0 * i / (n - 1))))
+	us.push_back(1.0)
+	var vs := [-1.0]; var m := maxi(roundi(n * b / a), n)
+	for i in m: vs.push_back(sin(PI * 0.5 * (-1.0 + 2.0 * i / (m - 1))))
+	vs.push_back(1.0)
+	var rows := []; var cols := []
+	for j in vs.size():
+		var row := PackedVector3Array(); var crow := PackedColorArray(); var lip_v := j == 0 or j == vs.size() - 1
+		for i in us.size():
+			var u: float = us[i]; var v: float = vs[j]; var p: Vector2 = body.call(u, v)
+			if lip_v or i == 0 or i == us.size() - 1:   # the lip: out from the seam, a little down
+				var o := Vector2(fl * u if (i == 0 or i == us.size() - 1) else 0.0, fl * v if lip_v else 0.0)
+				row.push_back(Vector3(c.x + p.x + o.x, ys - 0.03, c.z + p.y + o.y)); crow.push_back(PILLOW.darkened(0.05)); continue
+			var g: float = G.call(a * (1.0 - absf(u)) / W) * G.call(b * (1.0 - absf(v)) / W)
+			var dn: float = dent.call(p) * g
+			var y := ys + (hi.y - ys) * g * (1.0 - 0.13 * (u * u + v * v)) - dn
+			row.push_back(Vector3(c.x + p.x, y, c.z + p.y)); crow.push_back(PILLOW.darkened(0.1 * (1.0 - g) + 1.6 * dn / H))
+		rows.push_back(row); cols.push_back(crow)
+	var kc := k("cloth")
+	kc.grid(rows, func(r: int, cc: int) -> Color: return (cols[r] as PackedColorArray)[cc])
+	# the underside: round the lip's loop, from it in under the seam and down onto what it lies on (its middle, flat on it, unseen)
+	var loop := PackedVector3Array(); var R := rows.size(); var C: int = (rows[0] as PackedVector3Array).size()
+	for i in C: loop.push_back((rows[0] as PackedVector3Array)[i])
+	for j in range(1, R): loop.push_back((rows[j] as PackedVector3Array)[C - 1])
+	for i in range(C - 2, -1, -1): loop.push_back((rows[R - 1] as PackedVector3Array)[i])
+	for j in range(R - 2, 0, -1): loop.push_back((rows[j] as PackedVector3Array)[0])
+	loop.reverse()   # (round it the way that turns its faces out and down)
+	var srows := [loop]; var scol := [PILLOW.darkened(0.05)]; var Wb := 0.55 * H / 2.6
+	for r in range(1, 6):
+		var th := PI * 0.5 * (r - 1) / 4.0; var ring := PackedVector3Array()
+		for p in loop:
+			var q := Vector2(p.x - c.x, p.z - c.z); var dirn := Vector2(signf(q.x) * maxf(absf(q.x) - a + 1.2, 0.0) / 1.2, signf(q.y) * maxf(absf(q.y) - b + 1.2, 0.0) / 1.2)
+			dirn = dirn.normalized() if dirn.length_squared() > 1e-6 else q.normalized()
+			var e := q - dirn * fl - dirn * Wb * (1.0 - cos(th))
+			ring.push_back(Vector3(c.x + e.x, lo.y + (ys - 0.05 - lo.y) * (1.0 - sin(th)), c.z + e.y))
+		srows.push_back(ring); scol.push_back(PILLOW.darkened(0.12 + 0.06 * r / 5.0))
+	kc.grid(srows, func(r: int, _cc: int) -> Color: return scol[r], [], false, true)
 ## a rolled fold of knitted blanket, lo to hi
 func roll(lo: Vector3, hi: Vector3, c: Color) -> void:
 	if live(): k("knit").cushion(lo, hi, c, 0.45, 0.85, 0.0, 6)
@@ -713,53 +781,6 @@ func pencil(at: Vector3, len_: float, c: Color) -> void:
 	k("paint").lathe(at, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.34, 0.0), Vector2(0.34, b)]), c, 6, false)
 	k("wood").lathe(at, PackedVector2Array([Vector2(0.34, b), Vector2(0.12, b + 0.75)]), Color("e8c28e"), 6, false)
 	k("paint").lathe(at, PackedVector2Array([Vector2(0.12, b + 0.75), Vector2(0.0, b + 1.0)]), Color("3a3a3c"), 6)
-
-## the desk lamp: its round base at 'base' (r 3.6, 1 high), its ribbed neck along these points (the tops of the steps it is
-## for you), the plate its head rests on at the shelf, an arm out to its shade (at shade_c, tilted 'tilt' about z: wide end
-## down toward the east)
-func lamp(base: Vector3, neck: PackedVector3Array, plate_lo: Vector3, plate_hi: Vector3, shade_c: Vector3, tilt: float) -> void:
-	if not live(): return
-	var OR := Color("e8772e"); var kp := k("plastic")
-	kp.lathe(base, PackedVector2Array([Vector2(3.55, 0.0), Vector2(3.6, 0.5), Vector2(3.4, 0.85), Vector2(2.6, 1.0), Vector2(1.6, 1.05), Vector2(1.3, 1.5), Vector2(0.0, 1.6)]), OR, 32)
-	k("plastic", true).lathe(base + Vector3(-1.9, 1.0, 1.4), PackedVector2Array([Vector2(0.45, 0.0), Vector2(0.4, 0.18), Vector2(0.0, 0.2)]), Color("f4f1ea"), 12)   # (its switch)
-	var rs := PackedFloat32Array()
-	for i in neck.size(): rs.push_back(1.2 if i % 2 == 0 else 1.08)   # (ribs: every point, alternately)
-	var dense := PackedVector3Array(); var dr := PackedFloat32Array()
-	for i in neck.size() - 1:
-		for j in 4:
-			var t := j / 4.0; dense.push_back(neck[i].lerp(neck[i + 1], t)); dr.push_back(1.2 if j % 2 == 0 else 1.05)
-	dense.push_back(neck[neck.size() - 1]); dr.push_back(1.2)
-	k("metal").tube(dense, dr, Color("b9bec6"), 14)
-	bx("metal", plate_lo, plate_hi, Color("9aa0a8"), 2, 0.12)
-	var end := neck[neck.size() - 1]; var top := shade_c + Basis(Vector3.BACK, tilt) * Vector3(0, 2.1, 0)
-	k("metal").tube(PackedVector3Array([end + Vector3(-1.0, -0.4, 1.4), end.lerp(top, 0.5) + Vector3(0, 0.6, 0), top]), 0.36, Color("b9bec6"), 10)
-	k("metal").ball(end + Vector3(-1.0, -0.4, 1.4), Vector3(0.6, 0.6, 0.6), Color("9aa0a8"), 10, 6)
-	xf = Transform3D(Basis(Vector3.BACK, tilt), shade_c)
-	k("plastic").lathe(Vector3.ZERO, PackedVector2Array([Vector2(4.2, -2.0), Vector2(4.25, -1.85), Vector2(3.0, 0.2), Vector2(1.7, 1.9), Vector2(1.2, 2.25), Vector2(0.0, 2.35)]), OR, 32)
-	k("paint").lathe(Vector3.ZERO, PackedVector2Array([Vector2(1.6, 1.85), Vector2(2.9, 0.15), Vector2(4.1, -1.9)]), Color("f6f0e4"), 32)
-	k("glow").ball(Vector3(0, 0.9, 0), Vector3(1.05, 1.15, 1.05), Color("fff2c8"), 14, 8)
-	xf = Transform3D.IDENTITY
-
-## building bricks under the lamp's neck where it reaches over to the bookshelf: a stepped wall from the desk's edge (cx its
-## middle, hw half its width, y0 its foot; the steps along -z from z_start, each 'run' long; mids[i] the neck's middle over
-## step i). The climb's steps stand whole down to y0 (1.66.0 drew them so), so what is in the way under the neck is drawn
-func neck_wall(cx: float, hw: float, y0: float, z_start: float, run: float, mids: Array) -> void:
-	if not live(): return
-	var n := mids.size(); var ch := 0.8; var lens := [3.2, 2.4, 1.6, 3.2, 2.4, 1.6, 2.4]; var z_far := z_start - n * run
-	var row := 0
-	while true:
-		var ylo := y0 + row * ch; var yhi := ylo + ch; var first := -1
-		for i in n:
-			if float(mids[i]) + 0.4 >= yhi: first = i; break   # (each course runs under the neck where its top is hidden in it)
-		if first < 0: break
-		var z_near := z_start - first * run; var z := z_far; var j := row
-		while z < z_near - 0.05:
-			var L: float = lens[j % lens.size()] * (0.5 if row % 2 == 1 and z == z_far else 1.0)   # (the joints staggered course on course)
-			var z2 := minf(z + L, z_near)
-			if z_near - z2 < 0.8: z2 = z_near
-			brick(Vector3(cx - hw, ylo, z + 0.02), Vector3(cx + hw, yhi - 0.02, z2 - 0.02), BRICKS[(j * 3 + row) % 4], 0.8, false)
-			z = z2; j += 1
-		row += 1
 
 ## the eraser block standing on the desk, lo to hi: soft white rubber, a paper sleeve round its middle
 func eraser(lo: Vector3, hi: Vector3) -> void:

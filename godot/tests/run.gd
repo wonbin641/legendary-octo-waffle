@@ -2299,8 +2299,11 @@ func _ready() -> void:
 	check("up the stacked books beside the desk", q1.y > 8.5 and q1.x < -36.0, q1)
 	q1 = walk.call(-26.0, ToyRoom.DESK_Y, 0.0, -PI / 2, 9.0)
 	check("across the block bridge from the desk to the bed", absf(q1.y - ToyRoom.BED_Y) < 0.05 and q1.x > 12.0, q1)
-	q1 = walk.call(-34.0, ToyRoom.DESK_Y + 1.01, -22.5, 0.0, 7.0)
-	check("up the lamp's neck to the top of the bookshelf", absf(q1.y - ToyRoom.SHELF_Y) < 0.05 and q1.z < -56.0, q1)
+	q1 = walk.call(-34.0, ToyRoom.DESK_Y + 1.01, -22.5, 0.0, 8.5)
+	check("up the lamp's lower arm to the top of the bookshelf (1.73.0, the owner's lamp: its arm's end is 1.6 m over the shelf), down the books stacked at its end onto the shelf",
+		absf(q1.y - ToyRoom.SHELF_Y) < 0.05 and q1.z < -63.0, q1)
+	q1 = walk.call(-34.0, ToyRoom.SHELF_Y, -66.0, PI, 10.0)
+	check("and back: from the bookshelf up the books onto the lamp's arm, down it and off its base onto the desk", absf(q1.y - ToyRoom.DESK_Y) < 0.05 and q1.z > -18.0, q1)
 	q1 = walk.call(-5.0, ToyRoom.SHELF_Y, -61.5, -PI / 2, 3.0)
 	check("from the bookshelf up the books to the wardrobe's top", absf(q1.y - ToyRoom.WARD_Y) < 0.05 and q1.x > 8.0, q1)
 	check("the upper bunk is the room's highest ground, above the wardrobe's top", ToyRoom.BUNK_Y > ToyRoom.WARD_Y + 2.0 and ToyRoom.WARD_Y > ToyRoom.SHELF_Y, ToyRoom.BUNK_Y)
@@ -2391,6 +2394,81 @@ func _ready() -> void:
 	check("standing between its rails (not on a rail, the dowel, the winch or up in its frame) is where it throws you from",
 		ToyRoom.in_catapult(cat0, (cat0.B as Transform3D) * Vector3(0.0, 0.0, 1.0)) and ToyRoom.in_catapult(cat0, (cat0.B as Transform3D) * Vector3(0.5, 0.3, -1.4))
 		and not [Vector3(0.9, 0.7, 0.0), Vector3(0.0, 0.48, 1.85), Vector3(0.0, 0.92, -1.72), Vector3(0.0, 1.9, 0.2), Vector3(1.6, 0.0, 0.0)].any(func(l): return ToyRoom.in_catapult(cat0, (cat0.B as Transform3D) * l)))
+	# the desk lamp as the owner's pictures (1.73.0, LampArt): its three meshes, the way up its lower arm, what stands clear of it
+	var lp_mi: Array = ["LampMain", "LampDet", "LampGlow"].map(func(nm): return toy.G.get_node_or_null(nm) as MeshInstance3D)
+	var lp_tris := LampArt.triangles()
+	check("the desk lamp is the owner's pictures' (1.73.0): a terracotta architect lamp, modelled in full (%d triangles) and drawn as three meshes made once, where it stands on the desk: what throws a shadow, the small things (its bolts, nuts and clips) fading out past 64 m as the room's do, and what is lit (the enamel round its bulb, the bulb, its filament) throwing none" % lp_tris,
+		lp_mi.all(func(lp_m): return lp_m != null and lp_m.mesh != null and (lp_m as MeshInstance3D).position.is_equal_approx(LampArt.AT))
+		and (lp_mi[0] as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		and is_equal_approx((lp_mi[1] as MeshInstance3D).visibility_range_end, 64.0) and (lp_mi[1] as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		and (lp_mi[2] as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and lp_tris > 25000 and lp_tris < 50000, [lp_mi, lp_tris])
+	var lp_bx: Array = LampArt.boxes(); var lp_tr: Array = lp_bx.slice(2); var lp_land: Array = LampArt.landing()
+	var lp_case: Array = Phys.colliders.filter(func(lp_b): return lp_b.ref == null and is_equal_approx(lp_b.maxy, ToyRoom.SHELF_Y) and lp_b.minx < LampArt.AT.x and lp_b.maxx > LampArt.AT.x and lp_b.maxz < LampArt.AT.z)
+	var lp_front: float = lp_case.map(func(lp_b): return lp_b.maxz).max() if not lp_case.is_empty() else 0.0
+	var lp_under := LampArt.top_at(LampArt.REST.z) - 2.0 * LampArt.BAR_H / -LampArt.DIR.z
+	check("its lower arm lies from its base on the desk over to the bookcase, its underside resting on the bookcase's top front edge (%.2f m up the desk)" % (lp_under),
+		not lp_case.is_empty() and absf(lp_under - LampArt.REST.y) < 0.01 and is_equal_approx(LampArt.AT.y + LampArt.REST.y, ToyRoom.SHELF_Y) and absf(LampArt.AT.z + LampArt.REST.z - lp_front) < 0.25,
+		[lp_under, LampArt.REST, lp_front])
+	# the way up: the base, the drum, the treads (each its two bars' width, its top the arm's top line), the books at its end, the shelf
+	var lp_ys := []; var lp_cont := true; var lp_flat := true
+	for i in lp_bx.size():
+		var lp_b: AABB = lp_bx[i]; lp_ys.push_back(lp_b.end.y)
+		if i >= 2:
+			var lp_prev: AABB = lp_bx[i - 1]
+			lp_cont = lp_cont and absf(lp_b.end.z - lp_prev.position.z) < 0.001 and is_equal_approx(lp_b.position.x, LampArt.AT.x - LampArt.BAR.y) and is_equal_approx(lp_b.end.x, LampArt.AT.x + LampArt.BAR.y)
+			lp_flat = lp_flat and absf(lp_b.end.y - (LampArt.AT.y + LampArt.top_at(lp_b.get_center().z - LampArt.AT.z))) < 0.001
+	for i in range(lp_land.size() - 1, -1, -1): lp_ys.push_back((lp_land[i][1] as Vector3).y)
+	lp_ys.push_back(ToyRoom.SHELF_Y)
+	var lp_rise := 0.0
+	for i in range(1, lp_ys.size()): lp_rise = maxf(lp_rise, absf(float(lp_ys[i]) - float(lp_ys[i - 1])))
+	var lp_over: Array = lp_tr.filter(func(lp_b): return (lp_b as AABB).position.z < lp_front)
+	check("up its lower arm: %d treads one after the other from its drum to its end (each its two bars' width, its top the bars' top), none more than %.2f m over the one before (the base, the drum, the books at its end and the shelf with them); those over the bookcase above its top" % [lp_tr.size(), lp_rise],
+		lp_tr.size() == LampArt.TREADS and lp_cont and lp_flat and absf((lp_tr[0] as AABB).end.z - (lp_bx[1] as AABB).position.z) < 0.001 and lp_rise <= 0.5
+		and lp_over.size() >= 2 and lp_over.all(func(lp_b): return (lp_b as AABB).position.y >= ToyRoom.SHELF_Y - 0.001), [lp_ys, lp_over.size()])
+	var lp_end: AABB = lp_tr[lp_tr.size() - 1]; var lp_stack := true
+	for i in lp_land.size():
+		var lp_lo: Vector3 = lp_land[i][0]; var lp_hi: Vector3 = lp_land[i][1]
+		lp_stack = lp_stack and is_equal_approx(lp_lo.y, ToyRoom.SHELF_Y + 0.45 * i) and absf(lp_hi.z - lp_end.position.z) < 0.1 and lp_lo.x < LampArt.AT.x - LampArt.BAR.y and lp_hi.x > LampArt.AT.x + LampArt.BAR.y
+		if i > 0: lp_stack = lp_stack and is_equal_approx(lp_lo.y, (lp_land[i - 1][1] as Vector3).y) and lp_lo.z > (lp_land[i - 1][0] as Vector3).z + 1.0
+	check("at its end, three books stacked on the bookshelf, each shorter than the one under it: steps down from the arm onto the shelf and back up",
+		lp_land.size() == 3 and lp_stack and (lp_land[0][0] as Vector3).z > lp_front - 14.0, lp_land)
+	# nothing drawn in your way up it (what is not in the way is drawn beside the treads or high over them): looked down on at a
+	# jumping player's height, at every half metre of it
+	var lp_tri := PackedVector3Array()
+	for lp_m in lp_mi.slice(0, 2):
+		if lp_m != null: lp_tri.append_array((lp_m as MeshInstance3D).mesh.get_faces())
+	var lp_T := TriangleMesh.new(); lp_T.create_from_faces(lp_tri); var lp_hit := []
+	var lp_z := LampArt.TREAD_Z.x - 0.25
+	while lp_z > LampArt.TREAD_Z.y:
+		for lp_x: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+			var lp_t0 := LampArt.top_at(lp_z)
+			if not lp_T.intersect_segment(Vector3(lp_x, lp_t0 + 0.03, lp_z), Vector3(lp_x, lp_t0 + Player.HEIGHT + 1.2, lp_z)).is_empty(): lp_hit.push_back(Vector3(lp_x, lp_t0, lp_z))
+		lp_z -= 0.5
+	var lp_rim := INF
+	for i in 48:
+		var lp_q := LampArt.shade_xf() * (Vector3(cos(TAU * i / 48.0) * (LampArt.RIM.x + 0.095), LampArt.RIM.y - 0.095, sin(TAU * i / 48.0) * (LampArt.RIM.x + 0.095)) * LampArt.K)
+		lp_rim = minf(lp_rim, lp_q.y - LampArt.top_at(lp_q.z))
+	var lp_cord := LampArt.cord_path(); var lp_cord_ok := true
+	for lp_p in lp_cord:
+		if lp_p.z < LampArt.TREAD_Z.x:   # (beside the treads, or along a bar's side under its top, or high over them: the cord 0.2 m round)
+			var lp_up := lp_p.y - LampArt.top_at(lp_p.z)
+			lp_cord_ok = lp_cord_ok and (absf(lp_p.x) - 0.2 >= LampArt.BAR.y - 0.001 or lp_up + 0.2 <= 0.0 or lp_up - 0.2 > Player.HEIGHT + 1.2)
+	check("nothing of it is drawn in your way up its arm: its upper arm and the elbow's and head's plates stand beside the treads (its bars %.2f m out from the middle, the treads %.2f m), its cord runs beside them (along the bars' sides, under their tops) and over them only high up into the shade's top, the shade's rim %.1f m over them" % [LampArt.UP_X.x, LampArt.BAR.y, lp_rim],
+		not lp_tri.is_empty() and lp_hit.is_empty() and LampArt.UP_X.x > LampArt.BAR.y + 0.2 and LampArt.PLATE_X.x > LampArt.UP_X.x and lp_cord_ok and lp_rim > Player.HEIGHT + 1.2, [lp_hit.slice(0, 6), lp_rim, lp_cord_ok])
+	# the pillows as the owner's picture (1.73.0): plain white, stuffed plump, its colour and pattern gone
+	var pw_art := RoomArt.new(); pw_art.keep = true; pw_art.region = "bed"; var pw_lo := Vector3(49.0, ToyRoom.BED_Y, -26.0); var pw_hi := Vector3(59.0, ToyRoom.BED_Y + 2.6, -8.0)
+	pw_art.pillow(pw_lo, pw_hi)
+	var pw_v := PackedVector3Array(); var pw_c := PackedColorArray(); var pw_tris := 0
+	for pw_key: String in pw_art.kits: var pw_kit: RoomKit = pw_art.kits[pw_key]; pw_v.append_array(pw_kit.vs); pw_c.append_array(pw_kit.cs); pw_tris += pw_kit.idx.size() / 3
+	var pw_box := AABB(pw_v[0], Vector3.ZERO) if not pw_v.is_empty() else AABB()
+	for lp_p in pw_v: pw_box = pw_box.expand(lp_p)
+	var pw_white := not pw_c.is_empty(); var pw_mean := Color(0, 0, 0, 0); var pw_min := 1.0
+	for pw_col in pw_c: pw_white = pw_white and pw_col.s < 0.08; pw_min = minf(pw_min, pw_col.v); pw_mean += pw_col / float(maxi(pw_c.size(), 1))
+	check("the bunk bed's pillows are the owner's picture's (1.73.0): plain white cloth stuffed plump (%d triangles each), their gingham and its colour gone: from its lip at its collider's corners down on the bed up to its top over its middle, white, a pale grey only down in its creases and low round its seam (on average %.2f bright, %.2f at the darkest)" % [pw_tris, pw_mean.v, pw_min],
+		not pw_art.kits.is_empty() and pw_art.kits.keys().all(func(k): return str(k).ends_with("|cloth")) and pw_white and pw_mean.v > 0.85 and pw_min > 0.6 and pw_tris > 2000
+		and Vector2(pw_box.position.x, pw_box.position.z).is_equal_approx(Vector2(pw_lo.x, pw_lo.z)) and Vector2(pw_box.end.x, pw_box.end.z).is_equal_approx(Vector2(pw_hi.x, pw_hi.z))
+		and absf(pw_box.position.y - pw_lo.y) < 0.001 and pw_box.end.y <= pw_hi.y + 0.001 and pw_box.end.y > pw_hi.y - 0.05, [pw_art.kits.keys(), pw_box, pw_mean, pw_min, pw_tris])
+	check("and the little map draws them white too", ToyHud.PLAN.filter(func(e): return e[0] == "pillow").all(func(e): return e[5] == "ffffff") and ToyHud.PLAN.filter(func(e): return e[0] == "pillow").size() == 2)
 	# ---- the toys' sounds, reloads and effects ----
 	gm.begin(9); pl.reset(0.0, 56.0, 0.0); pl.pitch = -0.25; pl.update(0.0, cam, 0.0); Snd.keep_log = true; g.fx = fxn; pr.fx = fxn
 	check("in the toy room the guns are toys", g.toy)
@@ -12176,6 +12254,16 @@ func _room_look(gm: Game, w: World) -> void:
 			for cb: AABB in CatArt.boxes():
 				var wb: AABB = (c.B as Transform3D) * cb
 				cat_keys["%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,wood" % [wb.position.x, wb.position.y, wb.position.z, wb.end.x, wb.end.y, wb.end.z]] = board
+		# (1.73.0, the owner's lamp, LampArt: its base (where the old one's stood), its drum and the treads up its lower arm stand
+		# where the old lamp's base, the steps up its neck and its plate on the bookshelf stood in the order; the three books
+		# stacked at its end on the shelf are new)
+		var lamp_old := ["-37.24,9.00,-25.24,-30.76,10.00,-18.76,concrete"]; var rise := (ToyRoom.SHELF_Y - ToyRoom.DESK_Y - 1.0) / 22.0
+		for i in 22: lamp_old.push_back("%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,concrete" % [-35.2, 10.0, -24.0 - (i + 1) * 1.25, -32.8, 10.0 + (i + 1) * rise, -24.0 - i * 1.25])
+		lamp_old.push_back("-37.00,19.60,-56.00,-31.00,20.00,-51.50,concrete")
+		var lamp_keys := {}; var land_keys := {}; var lamp_n := 0; var land_n := 0
+		for lb: AABB in LampArt.boxes(): lamp_keys["%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,metal" % [lb.position.x, lb.position.y, lb.position.z, lb.end.x, lb.end.y, lb.end.z]] = true
+		for la: Array in LampArt.landing():
+			var llo: Vector3 = la[0]; var lhi: Vector3 = la[1]; land_keys["%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,concrete" % [llo.x, llo.y, llo.z, lhi.x, lhi.y, lhi.z]] = true
 		for b: Phys.Box in Phys.colliders:
 			if b.ref != null or b.step: continue
 			var key := "%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%s" % [b.minx, b.miny, b.minz, b.maxx, b.maxy, b.maxz, b.kind]
@@ -12183,16 +12271,20 @@ func _room_look(gm: Game, w: World) -> void:
 			elif cat_keys.has(key):
 				cat_n += 1
 				if not cat_seen.has(cat_keys[key]): cat_seen[cat_keys[key]] = true; parts.push_back(cat_keys[key])
+			elif lamp_keys.has(key):
+				lamp_n += 1
+				if lamp_n == 1: parts.append_array(lamp_old)
+			elif land_keys.has(key): land_n += 1
 			else: parts.push_back(key)
 		var cps := PackedStringArray()
 		for cr: Dictionary in w.crates: cps.push_back("%.2f,%.2f,%.2f" % [float(cr.x), float(cr.y), float(cr.z)])
-		fp[mode] = [parts.size(), "|".join(parts).md5_text(), "|".join(cps).md5_text(), got, cat_n]
-		fp_ok = fp_ok and fp[mode] == OLD[mode] + [3, w.toy.catapults.size() * CatArt.boxes().size()] and w.toy.catapults.size() == 2
+		fp[mode] = [parts.size(), "|".join(parts).md5_text(), "|".join(cps).md5_text(), got, cat_n, lamp_n, land_n]
+		fp_ok = fp_ok and fp[mode] == OLD[mode] + [3, w.toy.catapults.size() * CatArt.boxes().size(), LampArt.boxes().size(), 3] and w.toy.catapults.size() == 2
 		var sv := _room_faces(w.toy.G); faces[mode] = [sv[0], sv[1], sv[2]]
 		faces_ok = faces_ok and (sv[2] as Array).is_empty() and sv[0] >= 0.92 * sv[1]
-	check("stage 5's room drawn anew (RoomArt, 1.67.0: the first of the owner's three steps): everything that stands in the way stands where 1.66.0 put it, in its order, in each way of playing the room (the sweep, the rush, the escort, bedtime), and the potion boxes with it; only three new things have their own: the tower on the upper bunk, the telescope's tripod, the slide's pole; and (1.72.0, the second step) the two catapults' boards are their frames now, piece by piece, where each board stood in the order",
+	check("stage 5's room drawn anew (RoomArt, 1.67.0: the first of the owner's three steps): everything that stands in the way stands where 1.66.0 put it, in its order, in each way of playing the room (the sweep, the rush, the escort, bedtime), and the potion boxes with it; only three new things have their own: the tower on the upper bunk, the telescope's tripod, the slide's pole; and (1.72.0, the second step) the two catapults' boards are their frames now, piece by piece, where each board stood in the order; and (1.73.0, the owner's lamp) the new lamp's base, drum and the treads up its lower arm stand where the old one's base, the steps up its neck and its plate stood, with three books stacked at its arm's end on the shelf",
 		fp_ok, fp)
-	check("and it is drawn where it stands: every face of every fixed thing in the way has something drawn within a metre of it (no wall you cannot see: the steps up the lamp's neck are building bricks under it, the blanket's sides hang to the floor, the pencil cup is full), and at 92% of the places looked at on them within 0.6 m",
+	check("and it is drawn where it stands: every face of every fixed thing in the way has something drawn within a metre of it (no wall you cannot see: the treads up the lamp are its lower arm's bars, the books at its end are books, the blanket's sides hang to the floor, the pencil cup is full), and at 92% of the places looked at on them within 0.6 m",
 		faces_ok, faces)
 	# the look is made once and kept: the next start of the room draws the same meshes (only what a way of playing changes is made each time)
 	Store.settings.toyMode = "sweep"; RoomArt.forget(); gm.begin(9)

@@ -204,7 +204,7 @@ func _bed() -> void:
 	solid(x1, 0, z0, x1 + 1.6, BUNK_Y + 2.0, z1, "wood"); art.headboard(x1, x1 + 1.6, z0, z1, BUNK_Y + 2.0)   # the headboard, against the east wall
 	# pillows and the teddy bear at the head of the bed: bunkers
 	solid(49.0, BED_Y, -26.0, 59.0, BED_Y + 2.6, -8.0, "bed"); solid(49.0, BED_Y, 8.0, 59.0, BED_Y + 2.6, 26.0, "bed")
-	art.pillow(Vector3(49.0, BED_Y, -26.0), Vector3(59.0, BED_Y + 2.6, -8.0), false); art.pillow(Vector3(49.0, BED_Y, 8.0), Vector3(59.0, BED_Y + 2.6, 26.0), true)
+	art.pillow(Vector3(49.0, BED_Y, -26.0), Vector3(59.0, BED_Y + 2.6, -8.0)); art.pillow(Vector3(49.0, BED_Y, 8.0), Vector3(59.0, BED_Y + 2.6, 26.0))   # (1.73.0: both white, as the owner's picture)
 	solid(51.5, BED_Y, -4.5, 58.5, BED_Y + 5.0, 4.5, "bed")   # (the teddy plump, on a folded blanket: as wide as what stands in the way)
 	art.roll(Vector3(51.5, BED_Y, -4.5), Vector3(58.5, BED_Y + 1.4, 4.5), BLANKET2.darkened(0.05)); art.teddy(Vector3(55.0, BED_Y + 1.2, 0.0), -PI / 2.0, 1.0, 1.2)
 	# a crumpled knitted blanket: long folds with trenches between them, gaps to cross through
@@ -230,7 +230,7 @@ func _bed() -> void:
 	for e in [-1.0, 1.0]: art.beam(Vector3(sx + 0.3, BED_Y - 0.35, sz + e * 1.55), Vector3(lx, BUNK_Y - 0.95, sz + e * 1.55), 0.3, 0.8, RoomArt.HONEY_DK)
 	art.handrail(Vector3(sx - 0.4, BED_Y + rise + 1.1, sz + 1.5), Vector3(lx + 0.4, BUNK_Y + 1.1, sz + 1.5), 9)
 	solid(48.0, BUNK_Y, -24.0, 58.0, BUNK_Y + 2.4, -10.0, "bed"); solid(20.0, BUNK_Y, 4.0, 22.6, BUNK_Y + 1.8, 22.0, "bed"); solid(34.0, BUNK_Y, -22.0, 36.6, BUNK_Y + 1.8, -2.0, "bed")
-	art.pillow(Vector3(48.0, BUNK_Y, -24.0), Vector3(58.0, BUNK_Y + 2.4, -10.0), true); art.roll(Vector3(20.0, BUNK_Y, 4.0), Vector3(22.6, BUNK_Y + 1.9, 22.0), BLANKET2); art.roll(Vector3(34.0, BUNK_Y, -22.0), Vector3(36.6, BUNK_Y + 1.9, -2.0), BLANKET2)
+	art.pillow(Vector3(48.0, BUNK_Y, -24.0), Vector3(58.0, BUNK_Y + 2.4, -10.0)); art.roll(Vector3(20.0, BUNK_Y, 4.0), Vector3(22.6, BUNK_Y + 1.9, 22.0), BLANKET2); art.roll(Vector3(34.0, BUNK_Y, -22.0), Vector3(36.6, BUNK_Y + 1.9, -2.0), BLANKET2)
 	# springs: by the bed's west corners on the floor (up to the mattress and the desk), and on the mattress (up to the upper bunk)
 	_spring(6.0, -22.0, 0.0, 21.0); _spring(6.0, 10.0, 0.0, 21.0)
 	solid(6.0, 0, -35.0, 14.0, BED_Y, -30.0, "wood"); art.book_pile(Vector3(6.0, 0, -35.0), Vector3(14.0, BED_Y, -30.0), 7, 11, [Vector3.BACK, Vector3.LEFT, Vector3.FORWARD]); _spring(9.0, -32.5, BED_Y, 32.0)   # a pile of books at the bed's corner, level with the mattress, with the spring for the upper bunk
@@ -267,18 +267,15 @@ func _desk() -> void:
 	# the pencil holder and its pencils: a round tower to shoot from behind
 	_cyl_solid(Vector3(-50.0, DESK_Y + 4.0, 10.0), 3.4, 8.0)
 	art.pencil_cup(Vector3(-50.0, DESK_Y, 10.0), 3.4, 8.0, [[-51.2, 9.0, "f4d35e", 0.12], [-49.0, 11.2, "e63946", -0.1], [-50.4, 11.4, "3d7dca", 0.05], [-48.8, 8.8, "5fbf8f", -0.14]], DESK_Y + 9.5)
-	# the desk lamp: a heavy base, and its bent neck is the climb to the bookshelf
-	_cyl_solid(Vector3(-34.0, DESK_Y + 0.5, -22.0), 3.6, 1.0)
-	var rise := (SHELF_Y - DESK_Y - 1.0) / 22.0
-	_steps(-34.0, DESK_Y + 1.0, -24.0, "-z", 22, rise, 1.25, 2.4)
-	solid(-37.0, SHELF_Y - 0.4, -56.0, -31.0, SHELF_Y, -51.5)   # the lamp head rests against the shelf: the last stretch
-	var neck := PackedVector3Array([Vector3(-34.0, DESK_Y + 0.4, -22.5)])   # (its root hidden in the base's dome)
-	for i in 22: neck.push_back(Vector3(-34.0, DESK_Y + 1.0 + (i + 1) * rise - 1.17, -24.0 - 1.25 * (i + 0.5)))   # (the tube's crest on each step's top: you walk on it)
-	neck.push_back(Vector3(-34.0, SHELF_Y - 0.6, -52.0))
-	art.lamp(Vector3(-34.0, DESK_Y, -22.0), neck, Vector3(-37.0, SHELF_Y - 0.4, -56.0), Vector3(-31.0, SHELF_Y, -51.5), Vector3(-40.0, SHELF_Y + 3.0, -46.0), 0.5)
-	var mids: Array = []
-	for i in 22: mids.push_back(neck[i + 1].y)
-	art.neck_wall(-34.0, 1.2, DESK_Y + 1.0, -24.0, 1.25, mids)   # (its steps stand whole under the neck: building bricks there)
+	# the desk lamp (1.73.0, LampArt: the owner's terracotta architect lamp): a heavy base, and its lower arm, lying over to
+	# the bookcase's top and resting on its front edge, is the climb to the bookshelf (its treads: you walk up its two bars)
+	for b: AABB in LampArt.boxes(): solid(b.position.x, b.position.y, b.position.z, b.end.x, b.end.y, b.end.z, "metal")
+	LampArt.place(G)
+	# and at the arm's end on the bookshelf (1.6 m over it) three books stacked as steps, down to the shelf and back up
+	art.region = "north"
+	for b: Array in LampArt.landing():
+		var lo: Vector3 = b[0]; var hi: Vector3 = b[1]; solid(lo.x, lo.y, lo.z, hi.x, hi.y, hi.z); art.book(lo, hi, b[2], b[3])
+	art.region = "desk"
 	# stacked school books: steps up from the floor to the desk on the south side, and cover on top
 	book_stairs(-22.0, 0, z1 + 4.0, "-x", 19, 0.47, 0.95, 8.0, 21)   # along the desk's south edge, rising westward; step off north onto the desk
 	solid(-46.0, DESK_Y, -8.0, -38.0, DESK_Y + 1.1, 0.0); solid(-45.4, DESK_Y + 1.1, -7.2, -38.8, DESK_Y + 2.1, -0.6); solid(-44.6, DESK_Y + 2.1, -6.4, -39.6, DESK_Y + 3.0, -1.4)

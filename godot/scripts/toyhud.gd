@@ -494,7 +494,7 @@ func top(ci, s: Vector2, touch: bool) -> void:
 # ---- the little map, top left ----
 ## the room as a child would draw it: [what, min x, min z, max x, max z, crayon]. The bed blue, the desk brown.
 const PLAN := [
-	["rug", -46.0, 34.0, 46.0, 66.0, "f6b6c6"], ["bed", 10.0, -30.0, 62.0, 30.0, "4f8fe0"], ["pillow", 49.0, -26.0, 59.0, -8.0, "ffffff"], ["pillow", 49.0, 8.0, 59.0, 26.0, "ffe9a8"],
+	["rug", -46.0, 34.0, 46.0, 66.0, "f6b6c6"], ["bed", 10.0, -30.0, 62.0, 30.0, "4f8fe0"], ["pillow", 49.0, -26.0, 59.0, -8.0, "ffffff"], ["pillow", 49.0, 8.0, 59.0, 26.0, "ffffff"],
 	["desk", -62.0, -28.0, -22.0, 20.0, "a8703c"], ["shelf", -62.0, -70.0, -6.0, -56.0, "e8913c"], ["wardrobe", 6.0, -70.0, 50.0, -54.0, "9b7fd1"],
 	["bin", -52.0, 46.0, -42.0, 58.0, "3d7dca"], ["bin", 42.0, 46.0, 52.0, 58.0, "e63946"],
 	["block", -22.0, -4.0, -14.0, 4.0, "e63946"], ["block", -14.0, -4.0, -6.0, 4.0, "f4d35e"], ["block", -6.0, -4.0, 2.0, 4.0, "3d7dca"], ["block", 2.0, -4.0, 10.0, 4.0, "5fbf8f"],
