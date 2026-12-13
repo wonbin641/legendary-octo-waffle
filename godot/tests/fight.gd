@@ -4,7 +4,7 @@ extends Node
 ## Godot's Input as a real key press) and the mouse (movement to aim, the left button to fire, through the game's
 ## _unhandled_input). It turns onto the nearest enemy it can see at a hand's speed and fires once it is on it, side-steps
 ## while it fights, reloads when the magazine runs dry, injects an antidote when infected, and with nothing in sight walks
-## the walking grid towards the nearest enemy. A stage passes when the bot has hit and killed at least so many (MIN_KILLS),
+## the walking grid towards the nearest enemy (the nearest it can walk to, when that one has no way to it on foot). A stage passes when the bot has hit and killed at least so many (MIN_KILLS),
 ## the enemies have hurt it, and the stage's own moments came (MOMENTS: an antidote, a cage opening, the siege).
 ## Last, falling: the fight stands still at once, as the browser game's (no walking, firing or chest in the second before
 ## the result), the view sinks, then the result sheet.
@@ -503,12 +503,22 @@ func _aim_at(e) -> Vector3:
 ## which way to walk to reach the nearest living enemy: the walking grid's flow from that enemy, read where the bot stands
 ## (the grid is put back to flow towards the player straight after, as the enemies use it)
 func _path_to_nearest(en, pl) -> Vector2:
-	var best = null; var bd := INF
+	var best = null; var bd := INF; var near: Array = []
 	for e in en.list:
 		if not e.alive or e.ridden or e.tamed or e.caged: continue
 		var d: float = Vector2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z).length()
+		near.push_back([d, e])
 		if d < bd: best = e; bd = d
 	if best == null: return Vector2.ZERO
-	Phys.update_flow(best.pos.x, best.pos.z); var f: Vector2 = Phys.flow_dir(pl.pos.x, pl.pos.z); Phys.update_flow(pl.pos.x, pl.pos.z)
+	Phys.update_flow(best.pos.x, best.pos.z); var f: Vector2 = Phys.flow_dir(pl.pos.x, pl.pos.z)
+	if f == Vector2.ZERO and bd > 2.0:
+		# no way there on foot (1-2: men up on the containers' roofs): the nearest of the next few there is a way to, as a
+		# person would go for. Walking straight at it ran the bot into the container's corner for the rest of the fight (1.74.0)
+		near.sort_custom(func(a, b): return a[0] < b[0])
+		for k in mini(near.size(), 6):
+			if near[k][1] == best: continue
+			Phys.update_flow(near[k][1].pos.x, near[k][1].pos.z); f = Phys.flow_dir(pl.pos.x, pl.pos.z)
+			if f != Vector2.ZERO: break
+	Phys.update_flow(pl.pos.x, pl.pos.z)
 	if f == Vector2.ZERO: f = Vector2(best.pos.x - pl.pos.x, best.pos.z - pl.pos.z).normalized()
 	return f

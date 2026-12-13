@@ -5,10 +5,10 @@ extends Node
 ## ... res://tests/run.tscn -- --only=accounts   (ALONE: the accounts and the 초기화면; font: the hand has every letter the
 ## scripts put on the screen, for any version that changes the words; ladder: the computer's quality ladder (1.71.1) on
 ## made-up computers; toyroom: stage 5's soft pillows, the lamp's upper arm and the bunk bed's rolls (1.73.1), in a room of
-## its own; a few seconds each)
+## its own; skill: the skill game-detail-bar's rules put into the game (1.74.0), in a yard of its own; a few seconds each)
 
 var fails := 0
-const ALONE := ["accounts", "font", "ladder", "toyroom"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill"]
 
 ## stands in for a control when the checks draw the tactical map: keeps the round marks and the words
 class MapRec:
@@ -37,6 +37,18 @@ class MapRec:
 			var col: Color = c[2]
 			if (absf(r - 3.2) < 1e-3 or absf(r - 4.2) < 1e-3 or absf(r - 5.5) < 1e-3 or absf(r - 7.0) < 1e-3) and col.a > 0.4 and not col.is_equal_approx(Color(58 / 255.0, 74 / 255.0, 34 / 255.0, 0.85)): n += 1   # (not a tree)
 		return n
+## what the engine says (its warnings and errors, a script's too) while it is listened to: for the checks that a thing is done
+## without a word from it (1.74.0: a warning on the web page's log the checks here had not heard)
+class Said extends Logger:
+	var lines: Array = []
+	var _m := Mutex.new()
+	func _log_error(function: String, _file: String, _line: int, code: String, rationale: String, _notify: bool, _type: int, _bt: Array[ScriptBacktrace]) -> void:
+		_m.lock(); lines.push_back((rationale if rationale != "" else code) + " (" + function + ")"); _m.unlock()
+	func _log_message(_message: String, _error: bool) -> void:
+		pass
+	func heard() -> Array:
+		_m.lock(); var out := lines.duplicate(); _m.unlock()
+		return out
 ## stands in for the control the fight's screen is drawn on: keeps what was drawn (the words and the font they were in,
 ## the round marks, the boxes and the rounded pieces) and counts the rest
 class DrawRec:
@@ -99,6 +111,7 @@ func _only(names: String) -> void:
 			"font": _hand_font(ToyKit.hand())
 			"ladder": _ladder()
 			"toyroom": _toyroom()
+			"skill": _skill174()
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails else 0)
 
@@ -4235,7 +4248,7 @@ func _ready() -> void:
 	sj_s.hp = 2000.0; sj_s.max_hp = 2000.0; sj_s.pos = Vector3(wj_eye.x, 0.0, wj_eye.z - 1.2); sj_s.g.position = sj_s.pos
 	pl.pitch = atan2(sj_s.pos.y + 1.0 - wj_eye.y, 1.2); pl.update(0.0, cam, 0.0)
 	var wj_jab := func() -> Array:   # (a whole jab in the game's frames: [when its blow landed, its swing's take, its pitch, its take and pitch heard, the wobble before it landed])
-		g.melee_cd = 0.0; g.melee_start(); var wj_take: int = g.melee_take; var wj_pitch: float = g.melee_pitch; var wj_heard := false
+		_snd_fresh(); g.melee_cd = 0.0; g.melee_start(); var wj_take: int = g.melee_take; var wj_pitch: float = g.melee_pitch; var wj_heard := false
 		for wj_v: AudioStreamPlayer in Snd._players: wj_heard = wj_heard or (wj_v.stream == Snd.takes("toy_rswing")[wj_take] and is_equal_approx(wj_v.pitch_scale, wj_pitch))
 		var wj_first: float = g.melee_landed; var wj_before := 0.0; var wj_landed := -1.0
 		while g.melee_on:
@@ -5263,6 +5276,7 @@ func _ready() -> void:
 	gm.begin(1)
 	_ladder()   # (1.71.1: last, as its notes asked, so the checks before keep their same draws)
 	_toyroom()   # (1.73.1: after it, in a room of its own, for the same reason)
+	_skill174()   # (1.74.0: after them, in a yard of its own)
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails else 0)
 
@@ -5552,6 +5566,11 @@ func _team_modes(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	check("train escort: on the map its own track is a ladder of rails and sleepers too (1.50.0), the rails of the way the train has come blue up to the wagon; the legend says so; there is no room's train",
 		em_ties.size() == 1 and em_bad.is_empty() and em_blue_ok and em_map.toy_track().is_empty() and em_leg.any(func(it): return str(it[0]) == "rail" and str(it[1]).begins_with("선로"))
 		and not em_leg.any(func(it): return str(it[1]) == "장난감 기차 · 선로"), [em_ties.size(), em_bad.slice(0, 4), em_blue.size()])
+	var em_rc0 := MapRec.new(); em_map.draw(em_rc0, Vector2(600, 600))   # (at the start: the wagon on the station's point)
+	var em_short: Array = em_rc0.polylines.filter(func(q): return (q[0] as PackedVector2Array).size() < 2).map(func(q): return [(q[0] as PackedVector2Array).size(), q[1]])
+	check("train escort: at the start, the wagon still on the station's point, the map has no blue rails yet (no way come) and draws no polyline of fewer than two points (the engine's error; "
+		+ "1.74.0: the web page's log showed it as the briefing's map was drawn again fading out over the fight)",
+		em_short.is_empty() and not em_rc0.polylines.any(func(q): return (q[1] as Color).is_equal_approx(Color("5f9cff"))) and em_rc0.polylines.size() >= 2, [em_short, em_rc0.polylines.size()])
 	var em_pp := MapRec.new(); E.tac(em_pp, func(x: float) -> float: return x + 72.0, func(z: float) -> float: return z + 72.0, 1.04, 0.63, true)   # (the paper map: a computer's)
 	check("train escort: the little paper map keeps its track a line, grey with the way come blue, as before (too small there for a ladder)",
 		em_pp.multis.is_empty() and em_pp.polylines.size() == 2 and (em_pp.polylines[0][1] as Color).is_equal_approx(Color(0.75, 0.78, 0.84, 0.7)) and (em_pp.polylines[1][1] as Color).is_equal_approx(Color("5f9cff")), em_pp.polylines.size())
@@ -6408,7 +6427,7 @@ func _music(gm: Game, en: Enemies, pl: Player, w: World) -> void:
 	for i9 in Snd._players.size():
 		Snd._players[i9].stop()
 		if i9 != 5: Snd._players[i9].stream = fv_long; Snd._players[i9].play()
-	Snd._next = 2; Snd.play("coin"); var fv_used := (Snd._next - 1 + Snd._players.size()) % Snd._players.size()
+	_snd_fresh(); Snd._next = 2; Snd.play("coin"); var fv_used := (Snd._next - 1 + Snd._players.size()) % Snd._players.size()
 	var fv_kept: bool = Snd._players[2].playing and Snd._players[2].stream == fv_long and Snd._players[5].stream != fv_long
 	Snd.play("toy_boom"); var ty_p: AudioStreamPlayer = Snd._players[(Snd._next - 1 + Snd._players.size()) % Snd._players.size()]; var ty_db: float = ty_p.volume_db
 	for p9 in Snd._players: p9.stop()
@@ -8525,6 +8544,11 @@ func _throwables(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 
 # ---------------- the machine gun's shot: the Godot version's own since 1.6.1 (tools/render_sounds.js, godotLmg) ----------------
 ## a WAV file as tools/render_sounds.js writes it (16-bit mono): [samples, rate]
+## a new frame for the sounds' crowding count (Snd.PER_FRAME of one sound in a frame, 1.74.0): these checks run many in one
+## frame of the engine, so a check that plays a sound starts from none of it played yet, as a frame of the game does
+func _snd_fresh() -> void:
+	Snd._frame_of.clear(); Snd._frame_n.clear()
+
 func _wav(path: String) -> Array:
 	var b := FileAccess.get_file_as_bytes(path); var n := b.decode_u32(40) / 2; var x := PackedFloat32Array(); x.resize(n)
 	for i in n: x[i] = b.decode_s16(44 + i * 2) / 32767.0
@@ -12612,3 +12636,282 @@ func _toyroom() -> void:
 		bool(top_r[1]) and absf(tq.y - dk_last.end.y) < 0.01 and absf(tq.z - (dk_stop.position.z - Player.R)) < 0.1 and side <= LampArt.UP_X.x - Player.R + 0.01 and absf(side_y - wm.end.y) < 0.01
 		and bool(back[1]) and absf(bq.y - ToyRoom.SHELF_Y) < 0.05 and bq.z < -62.0, [tq, side, side_y, bq])
 	Snd.keep_log = log0; Store.settings.toyMode = mode0; w.queue_free()
+
+## 1.74.0: the skill game-detail-bar's rules put into the game (README, 1.74.0), each checked. Alone too ("-- --only=skill", a
+## few seconds): the settings brought into shape, the save's backup and the storage that refuses, a script error caught and
+## its card, quitting asked, the results counting up, the view's kick, punch and shake, the sounds' discipline, the input
+## buffers, the one warning language (a grenade's ring, the arrow, the "!"), the cases, the gun's sway, the first-time lines
+## and the version; in a yard of its own (stage 1)
+func _skill174() -> void:
+	reset_test_state()
+	var mem0: Dictionary = Store._mem.duplicate(true); var mn = load("res://scripts/main.gd")
+	# ---- the settings, as read back: brought into shape, every one (9d)
+	var d0: Dictionary = Store.settings0(false); Store.settings = d0.duplicate(true)
+	Store.settings.merge({"sfx": 7.0, "shake": -2, "vol": INF, "sens": "fast", "gfx": "ultra", "cross": 3, "crossColor": "zz00zz", "adsColor": "ff4b3a00", "flashLess": "yes",
+		"motionLess": 1, "full": null, "mailTo": 5, "seen": {"map": true, "x": 3, "y": "no"}}, true)
+	Store.fix_settings(d0); var fs: Dictionary = Store.settings
+	check("1.74.0 (the skill's 9d): the settings as read back are brought into shape: a number past its range to its end (효과음 7 to 1, 화면 흔들림 -2 to 0), one that is no number (endless, a word) and a choice or a colour that is none of its own to a new player's; a switch of 1 on, of a word off; the first-time things kept only as true or false",
+		fs.sfx == 1.0 and fs.shake == 0.0 and fs.vol == 0.7 and fs.sens == 1.0 and fs.gfx == "auto" and fs.cross == "cross" and fs.crossColor == "ece6d8" and fs.adsColor == "ff4b3a"
+		and fs.flashLess == false and fs.motionLess == true and fs.full == false and fs.mailTo == "" and fs.seen == {"map": true}, fs)
+	check("...the new ones a new player starts with: the sounds at full under 음량, the shaking all kept, no flashes nor motion toned down, the right button and Shift held, a window, nothing seen yet",
+		d0.sfx == 1.0 and d0.shake == 1.0 and not d0.flashLess and not d0.motionLess and not d0.adsToggle and not d0.runToggle and not d0.full and d0.seen == {} and not Store.save0().has("seen"), d0)
+	# ---- the save: its last good copy, a broken one read from it, storage that refuses (12)
+	Store.settings = Store.settings0(false); Store._mem.clear()
+	Store.load_save(); var fresh := [Store.restored, int(Store.save.money)]
+	Store.save.money = 1234; Store.persist(); var bak0: bool = Store._mem.has("save.bak")
+	Store.save.money = 2000; Store.persist(); var bak1 = JSON.parse_string(str(Store._mem.get("save.bak", "")))
+	var cut: String = str(Store._mem.save).substr(0, 20); Store._mem.save = cut   # (a save cut off as it was written)
+	Store.load_save(); var from_bak := [Store.restored, int(Store.save.money), str(Store._mem.get("save.broken", "")) == cut]
+	Store.save.money = 2500; Store.persist(); var bak_kept = JSON.parse_string(str(Store._mem.get("save.bak", "")))   # (the broken one never taken for a good copy)
+	Store._mem.erase("save.bak"); Store._mem.erase("save.broken"); Store._mem.save = "{\"money\": 9"
+	Store.load_save(); var lost := [Store.restored, int(Store.save.money), str(Store._mem.get("save.broken", ""))]
+	check("1.74.0 (the skill's 12): a save written keeps the one before it as save.bak; one that cannot be read is read from that copy (the 초기화면 says so: restored), the broken one kept as save.broken and never taken for a good copy; with no copy either, a new start that says so, the broken one still kept",
+		fresh == ["", 0] and not bak0 and bak1 is Dictionary and int(bak1.money) == 1234 and from_bak == ["backup", 1234, true] and bak_kept is Dictionary and int(bak_kept.money) == 1234
+		and lost == ["lost", 0, "{\"money\": 9"], [fresh, bak0, bak1, from_bak, bak_kept, lost])
+	var sf: Array = []; var on_sf := func(f: bool) -> void: sf.push_back(f)
+	Store.storage_failed.connect(on_sf)
+	Store.refuse = true; Store.persist(); Store.persist_settings(); var f_on: bool = Store.failing; var hud_chip: bool = Hud.new()._items(false).any(func(c): return c[0] == "저장 안 됨")
+	Store.refuse = false; Store.persist(); var f_off: bool = Store.failing
+	Store.storage_failed.disconnect(on_sf)
+	check("storage that refuses what is written (a private window's, a full one's): failing, said once to the screens (the menus' notice, the fight's chip 저장 안 됨) however many writes fail, and once more as a write goes through again",
+		sf == [true, false] and f_on and hud_chip and not f_off, [sf, f_on, hud_chip, f_off])
+	Store.ephemeral = false
+	var at_ok: bool = Store._put("skill_check", "{\"a\":1}") and Store._put("skill_check", "{\"a\":2}")
+	var at_txt := FileAccess.get_file_as_string("user://skill_check.json"); var at_tmp := FileAccess.file_exists("user://skill_check.json.tmp")
+	DirAccess.remove_absolute("user://skill_check.json"); Store.ephemeral = true
+	check("on a computer and the phone app a key is written to a file beside its own and put in its place (a write cut off leaves the old one whole): written twice, the second is there and nothing is left beside it",
+		at_ok and at_txt == "{\"a\":2}" and not at_tmp and not FileAccess.file_exists("user://skill_check.json"), [at_ok, at_txt, at_tmp])
+	# ---- a script error on purpose: caught as it is logged (12)
+	ErrorWatch.install(); ErrorWatch.install(); ErrorWatch.take(); var ew0 := ErrorWatch.count
+	print("(a script error on purpose follows: the error card's check)")
+	mn.qa_error()
+	var ew := ErrorWatch.take()
+	check("a script error is caught as it is logged (ErrorWatch, installed once however often it is asked): counted once, with what and where for the error card",
+		ErrorWatch.count == ew0 + 1 and ew.size() == 1 and str(ew[0].at).contains("main.gd") and str(ew[0].at).contains("qa_error") and str(ew[0].msg) != "", [ErrorWatch.count - ew0, ew])
+	# ---- the screens: the error card, the notice, quitting asked, the settings' new rows, the results counting up
+	var su := Ui.new(); su.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); su.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
+	su.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); su.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf"); su.on_settings = func() -> void: pass
+	add_child(su); su._build_menu(); su._build_settings(); su._build_dialog(); su._build_error(); su._build_notice()
+	var acts: Array = []
+	su.do_error = func(what: String) -> void: acts.push_back(what)
+	su.do_resume = func() -> void: acts.push_back("resume")
+	su.do_quit = func() -> void: acts.push_back("quit")
+	var press := func(t: String) -> bool:
+		for b in (su.screens[su.cur] as Control).find_children("*", "Button", true, false):
+			if (b as Button).text == t and (b as Button).is_visible_in_tree(): (b as Button).pressed.emit(); return true
+		return false
+	su.show_screen("menu"); su.show_error([{"msg": "boom", "at": "guns.gd:10 fire()"}], "9.9.9", "menu")
+	var e_card := [su.cur, su.er_again.visible, su.er_detail.begins_with("야르 07 9.9.9 · "), su.er_detail.contains("\nboom\nguns.gd:10 fire()\n위치: menu"), su.er_more.text]
+	su.show_error([{"msg": "again", "at": ""}], "9.9.9", "menu"); var e_more: String = su.er_more.text
+	var e_btns := [press.call("계속하기"), press.call("메인 메뉴로"), press.call("내용 복사"), su.er_msg.text.contains("복사했습니다")]
+	check("a script error's card: what happened in a line, its details (the version, the time, the error and where, the screens on the way there, the device) to copy for a bug report; 다시 시도 in a fight only; a second error while it is up counts on it, not a card over it; 계속하기 and 메인 메뉴로 say so to Main",
+		e_card == ["error", false, true, true, "오류 1번 · boom"] and e_more.contains("오류 2번") and e_btns == [true, true, true, true] and acts == ["go", "menu"], [e_card, e_more, e_btns, acts])
+	su.notice("저장 안 됨", 0.0, true); var n_on := [su.note_on, su.note_box.visible]; su.notice_tick(30.0); var n_kept: bool = su.note_on
+	su.notice_off(); var n_off: bool = su.note_on; su.notice("다시 저장됩니다", 3.0); su.notice_tick(2.0); var n_two: bool = su.note_on; su.notice_tick(1.1)
+	check("a notice over the screens lets every press through (it takes no mouse), stays as long as it is asked to (storage refusing: till it takes a write again) or its seconds",
+		n_on == [true, true] and n_kept and not n_off and n_two and not su.note_on and su.note_box.mouse_filter == Control.MOUSE_FILTER_IGNORE, [n_on, n_kept, n_off, n_two, su.note_on])
+	acts.clear(); Store.money_lock = 100; Store.save.money = 350
+	su.open_dialog("quit"); var q1 := [su.cur, su.dlg_title.text, su.dlg_ok.text, su.dlg_cancel.text, su.dlg_cancel.has_meta("first"), su.dlg_ok.has_meta("first"), su.dlg_text.text.contains(Store.won(250))]
+	su.dlg_cancel.pressed.emit(); su.open_dialog("quit"); su._dialog_ok()
+	Store.money_lock = null; su.open_dialog("quit"); var q_none: String = su.dlg_text.text; su.close_sub()
+	check("1.74.0 (the skill's 9a): giving up a fight asks first, saying what it costs (the money made in it: here %s), with 계속하기 the answer the first key gives; 계속하기 goes back to the fight, 작전 포기 out of it" % Store.won(250),
+		q1 == ["dlg", "작전을 포기할까요?", "작전 포기", "계속하기", true, false, true] and acts == ["resume", "quit"] and q_none.contains("기록 없이"), [q1, acts, q_none])
+	var sb := VBoxContainer.new(); su.add_child(sb); su._settings_rows(sb, true)
+	var s_lab: Array = sb.find_children("*", "Label", true, false).map(func(l): return (l as Label).text)
+	var s_chk: Array = sb.find_children("*", "CheckBox", true, false).map(func(c): return (c as CheckBox).text)
+	var calm_box: CheckBox = sb.find_children("*", "CheckBox", true, false).filter(func(c): return (c as CheckBox).text == "움직임 줄이기")[0]
+	calm_box.button_pressed = true; var calm_set: bool = Store.settings.motionLess == true and str(Store._mem.get("settings", "")).contains("\"motionLess\":true"); calm_box.button_pressed = false
+	su.is_touch = true; var sb2 := VBoxContainer.new(); su.add_child(sb2); su._settings_rows(sb2, true); su.is_touch = false
+	var s_chk2: Array = sb2.find_children("*", "CheckBox", true, false).map(func(c): return (c as CheckBox).text)
+	var ease := ["번쩍임 줄이기", "움직임 줄이기", "우클릭 조준 전환", "Shift 달리기 전환", "전체 화면"]
+	check("1.74.0 (the skill's 9a, 9d, 10): the settings have 효과음 under 음악 (the sounds and the music apart), 화면 흔들림, and switches for fewer flashes and less motion, the right button and Shift as switches and the whole screen (a computer's); a switch is kept at once; on a touch screen the first two only",
+		s_lab.find("효과음") == s_lab.find("음악") + 2 and s_lab.has("화면 흔들림") and s_chk.filter(func(t): return ease.has(t)) == ease and calm_set and not Store.settings.motionLess
+		and s_chk2.filter(func(t): return ease.has(t)) == ["번쩍임 줄이기", "움직임 줄이기"], [s_lab, s_chk, s_chk2, calm_set])
+	var cl := Label.new(); su.add_child(cl); var to_s := func(v: int) -> String: return str(v)
+	su._count_from_zero([[cl, 500, to_s]]); var c0 := cl.text; su.count_tick(0.3); var c_half := cl.text; su.count_tick(0.31); var c_end := cl.text; var c_left: int = su._counts.size()
+	su.calm = true; su._count_from_zero([[cl, 500, to_s]]); var c_calm := cl.text; su.calm = false
+	check("1.74.0 (the skill's 6 and 9c): a result's numbers count up from nothing, slow at first and faster as they go (at half the time a quarter of it), on the sum at 0.6 s; with 움직임 줄이기 on it at once",
+		[c0, c_half, c_end, c_left, c_calm] == ["0", "125", "500", 0, "500"], [c0, c_half, c_end, c_left, c_calm])
+	check("a fall says what to try next: by what felled you (a bite left too long, poison, the gorilla's slam, bleeding), else by the stage; never in a team match; three stars for a clear: the clear, half the shots on target, half the health kept",
+		Ui.fail_tip("zombie", 2, false) == Ui.FAIL_TIP.zombie and Ui.fail_tip("down", 7, false) == Ui.STAGE_TIP[7] and Ui.fail_tip("slam", 7, false) == Ui.FAIL_TIP.slam and Ui.fail_tip("zombie", 2, true) == ""
+		and Ui.STAR_WORD == ["클리어", "명중률 50%", "체력 절반"] and Ui.STAR_ACC == 0.5 and Ui.STAR_HP == 0.5)
+	# ---- the view: a hit's kick away from it, a blast's zoom punch, the shake's square; the aim never moved (1, 9d)
+	var fp := Player.new(); fp.reset(0.0, 0.0, 0.0)
+	fp.hit_kick(Vector3(4, 0, 0), 30.0); var kz: Array = []
+	for i in 60: fp.feel(1.0 / 60.0, i / 60.0, 0.0); kz.push_back(fp.kick.z)
+	fp.punch(1.0); var fk: Array = []
+	for i in 60: fp.feel(1.0 / 60.0, i / 60.0, 0.0); fk.push_back(fp.fov_kick)
+	var s_full := fp.feel(1.0 / 60.0, 0.37, 0.3).length(); var s_small := fp.feel(1.0 / 60.0, 0.37, 0.03).length(); fp.shake_k = 0.0; var s_none := fp.feel(1.0 / 60.0, 0.37, 0.3).length(); fp.shake_k = 1.0
+	fp.calm_k = 0.0; fp.kick_v = Vector3.ZERO; fp.fov_v = 0.0; fp.hit_kick(Vector3(4, 0, 0), 30.0); fp.punch(1.0); var calm_still: bool = fp.kick_v == Vector3.ZERO and fp.fov_v == 0.0
+	check("1.74.0 (the skill's 1): a hit from your right rolls the view away from it and springs back with a small overshoot, still in a second; a blast's zoom punch throws the angle of view out and back; the shake is its trauma's square (a tenth the knock, a hundredth the shake) and 화면 흔들림 0 none; 움직임 줄이기 neither kick nor punch; where you aim never moved",
+		kz.max() > 0.01 and kz.min() < -0.001 and absf(kz[-1]) < 0.002 and fk.max() > 1.0 and absf(fk[-1]) < 0.05 and s_full > 0.01 and s_small < s_full * 0.02 and s_none < 1e-3 and calm_still and fp.yaw == 0.0 and fp.pitch == 0.0,
+		[kz.max(), kz.min(), kz[-1], fk.max(), fk[-1], s_full, s_small, s_none, calm_still])
+	# the view shaken hard and kicked from the front and side: all through the step it stays where it is put (the step's shots,
+	# sight and sounds go from there: the fight as it was); after the step the picture moves a few centimetres and tips about
+	# its own axis, never turning where it looks, so the crosshair stays on where the shots go. On foot and floating (zero_g)
+	if Phys.cells.is_empty(): Phys.set_world_size(Phys.HALF)   # (no stage built yet, as with --only=skill: an empty one to stand in)
+	var vpl := Player.new(); var vcam := Camera3D.new(); var v_rows: Array = []
+	for zg in [false, true]:
+		vpl.reset(0.0, 0.0, 0.7); vpl.pitch = 0.2; vpl.zero_g = zg; vpl.update(0.0, vcam, 0.37); vpl.feel_view(vcam)
+		var vp0 := vcam.position; var vr0 := vcam.rotation; var vf0 := -vcam.basis.z
+		vpl.shake = 0.3; vpl.kick = Vector3(0.05, 0.0, 0.05); vpl.update(0.0, vcam, 0.37)
+		var v_step := vcam.position.distance_to(vp0) + (vcam.rotation - vr0).length()
+		vpl.feel_view(vcam); var v_moved := vcam.position.distance_to(vp0); var vf1 := -vcam.basis.z; var v_again := vcam.position
+		vpl.feel_view(vcam)   # (once a step: a second call puts nothing more on)
+		v_rows.push_back([v_step, v_moved, absf(vcam.rotation.x - vr0.x), absf(vcam.rotation.y - vr0.y), absf(vcam.rotation.z - vr0.z), vf1.distance_to(vf0), vcam.position == v_again])
+	vcam.free()
+	check("1.74.0 (the skill's 1, as far as it leaves aiming alone): a hard shake and a kick leave the view where it is put all through the step (the fight as it was), then move the picture a few centimetres and tip it about its own axis, once, never turning where it looks: the crosshair stays on where the shots go (on foot and floating)",
+		v_rows.all(func(r): return r[0] < 1e-6 and r[1] > 0.02 and r[1] < 0.12 and r[2] < 1e-6 and r[3] < 1e-6 and r[4] > 0.02 and r[5] < 1e-5 and r[6]), v_rows)
+	var ss := func(id: String) -> float: return Guns.shot_shake(id, Weapons.LIST[id], false)
+	check("1.74.0 (the skill's 2: an action's answer by its weight): a shot shakes the view by its gun, the rocket launcher most, then the grenade launcher, the shotgun and the bolt gun, the SMG least; a toy's 60 %",
+		ss.call("rocket") > ss.call("gl") and ss.call("gl") > ss.call("shotgun") and ss.call("shotgun") >= ss.call("sniper") and ss.call("pistol") > ss.call("smg") and absf(Guns.shot_shake("rifle", Weapons.LIST.rifle, true) - 0.6 * ss.call("rifle")) < 1e-9)
+	# ---- the sounds' discipline (3)
+	var cr4: Array = []
+	for i in 4: cr4.push_back(Snd._crowded("skill_check"))
+	seed(2024)
+	for i in 5: Snd.play("empty")
+	var r_after := randi(); seed(2024)
+	for i in 5: randi()
+	var r_want := randi(); var pj: Array = []
+	for i in 40: pj.push_back(Snd._pitch("empty"))
+	seed(31); var g0 := randf(); seed(31); Snd._pitch("empty"); var g1 := randf()
+	Snd.away(true); var muted := AudioServer.is_bus_mute(0); Snd.away(false); var unmuted := not AudioServer.is_bus_mute(0)
+	check("1.74.0 (the skill's 3): no more than three of one sound start in one frame (the rest drawn for as ever: the game's random numbers after them the same); each a little higher or lower (±3 %) from a generator of its own, the UI's and the tunes' as made; all of it silent while the game is in the background",
+		cr4 == [false, false, false, true] and r_after == r_want and pj.min() >= 0.97 and pj.max() <= 1.03 and pj.max() - pj.min() > 0.02 and Snd._pitch("ui_press") == 1.0 and Snd._pitch("heart") == 1.0 and g0 == g1 and muted and unmuted,
+		[cr4, r_after == r_want, pj.min(), pj.max(), g0 == g1, muted, unmuted])
+	_snd_fresh(); seed(55); var own0 := randi(); seed(55)
+	for i in 4: Snd.play("ui_press")   # (the fourth crowded out too: still nothing drawn)
+	Snd.play("heart", 0.6, null, true); var own1 := randi(); seed(55); Snd.play("heart"); var own2 := randi()
+	check("1.74.0 (the skill's 11): the sounds that came with 1.74.0 (the screens' ui_*, low health's heartbeat) choose their take from the sounds' own generator, nothing from the game's random numbers, so the fights come out as before; a sound from before still draws its take from the game's (the browser game's order)",
+		own1 == own0 and own2 != own0, [own0, own1, own2])
+	# ---- a yard of its own
+	var w := World.new(); add_child(w); w.build_stage(1)
+	var vp := SubViewport.new(); vp.size = Vector2i(1280, 720); vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(vp)   # (a screen of a computer's size to see it through: the checks' own window is 64 pixels)
+	var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; vp.add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false
+	pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
+	gm.begin(1); pl.invuln = 1e9
+	var step := func(sec: float) -> void:
+		for i in roundi(sec * 60.0): g.update(1.0 / 60.0); pl.update(1.0 / 60.0, cam, 0.0); pr.update(1.0 / 60.0)
+	var tap := func() -> void:
+		g.trigger = true; g.trigger_edge = true; step.call(1.0 / 60.0); g.trigger = false
+	# ---- the input buffers (2): a press a little early counts, once; a reload asked while the hands are busy waits for them
+	g.reset(["pistol", "rifle", "sniper", "lmg"]); g.cur = "pistol"; g.cooldown = 0.0; pl.reset(0.0, 0.0, 0.0); pl.update(0.0, cam, 0.0)
+	var b_s0 := g.shots; tap.call(); var b_n1 := g.shots - b_s0; var b_cd := g.cooldown
+	step.call(maxf(0.0, b_cd - 0.1)); tap.call(); var b_wait := g.shots - b_s0; step.call(0.4); var b_n2 := g.shots - b_s0
+	g.cur = "sniper"; g.cooldown = 0.0; tap.call(); var b_s1 := g.shots; step.call(0.05); tap.call(); step.call(2.0); var b_s2 := g.shots
+	check("1.74.0 (the skill's input buffer): the pistol pressed again 0.1 s before it can fire fires as it can, once; the bolt gun pressed again long before it is ready (more than 0.15 s) does not fire by itself later",
+		b_n1 == 1 and b_wait == 1 and b_n2 == 2 and b_s2 == b_s1, [b_n1, b_cd, b_wait, b_n2, b_s1, b_s2])
+	g.reset(["pistol", "rifle", "sniper", "lmg"]); g.cur = "pistol"; g.wstate.rifle.mag = 5; g.switch_to("rifle"); step.call(0.25); g.want_reload()
+	var rb_wait: bool = g.reload_t == 0.0 and g._reload_buf > 0.0; step.call(0.2); var rb_go: bool = g.reload_t > 0.0
+	g.reset(["pistol", "rifle", "sniper", "lmg"]); g.cur = "pistol"; g.switch_to("rifle"); step.call(0.25); g.want_reload(); step.call(0.3); var rb_full: bool = g.reload_t == 0.0
+	g.reset(["pistol", "rifle", "sniper", "lmg"]); g.cur = "pistol"; g.wstate.rifle.mag = 5; g.switch_to("rifle"); g.want_reload(); step.call(0.5); var rb_early: bool = g.reload_t == 0.0
+	g.reset(["pistol", "rifle", "sniper", "lmg"]); g.cur = "lmg"; g.wstate.lmg.hot = true; g.busy = 0.5; g.want_reload(); var rb_jam: bool = g._reload_buf == 0.0 and g.reload_t == 0.0; g.wstate.lmg.hot = false; g.busy = 0.0
+	check("...a reload asked in a swap's last 0.15 s begins as the swap is done (until then such a press was lost); none with the magazine full, none from a press at the swap's start (0.36 s: longer than the buffer), none waiting on a jammed machine gun",
+		rb_wait and rb_go and rb_full and rb_early and rb_jam, [rb_wait, rb_go, rb_full, rb_early, rb_jam])
+	# ---- the one warning language (Tele, 2): a grenade's ring on the ground, its timing the real one; the arrow to one out of sight
+	var tr := Tele.ring(self, 5.5); var fills: Array = []
+	for left: float in [2.6, 1.3, 0.0]: Tele.ring_step(tr, Vector3(1, 0, 2), left, 2.6, 0.0); fills.push_back(snappedf((tr.get_child(1) as Node3D).scale.x, 1e-4))
+	check("the warning's ring: as big as the blast (5.5 m), on the ground under it, filling from its middle out to its rim in just the time left; it beats faster as it runs out (2 to 7 a second)",
+		tr.scale == Vector3(5.5, 1.0, 5.5) and tr.position.is_equal_approx(Vector3(1, 0.035, 2)) and fills == [0.001, 0.5, 1.0] and absf(Tele.beat(0.0, 0.25)) < 1e-6 and absf(Tele.beat(1.0, 1.0 / 14.0)) < 1e-6 and Tele.DANGER == Color("ff5260"), [tr.scale, tr.position, fills])
+	tr.free()
+	pr.clear(); pl.reset(0.0, 0.0, 0.0); pl.update(0.0, cam, 0.0); pr.egrenade(Vector3(8, 1.5, 0), Vector3(3, 0.3, 0), "nade"); var gp: Dictionary = pr.list[0]
+	var t_land := 0.0
+	while not gp.has("ring") and t_land < 3.0: pr.update(1.0 / 60.0); t_land += 1.0 / 60.0
+	var rg: Node3D = gp.get("ring"); var ring_ok := rg != null and rg.scale.x == 5.5
+	for i in 20: pr.update(1.0 / 60.0)
+	var fill_now: float = (rg.get_child(1) as Node3D).scale.x if rg != null else -1.0; var fill_want := 1.0 - float(gp.fuse) / 2.6
+	var hm := HudMain.new(); hm.game = gm; hm.player = pl; hm.guns = g; hm.cam = cam; hm.proj = pr; hm.enemies = en; hm.f_mono = SystemFont.new(); hm.f_bold = SystemFont.new()
+	var hh := Hud.new(); hh.m = hm; var rec := DrawRec.new(); var mid := rec.size / 2.0
+	hh._dangers(rec, mid, pl); var side := [rec.polys, rec.circles.filter(func(q): return absf(float(q[1]) - 6.0) < 1e-3 and (q[0] as Vector2).x > mid.x + 80.0).size()]
+	pl.yaw = atan2(-(gp.pos.x - pl.pos.x), -(gp.pos.z - pl.pos.z)); pl.pitch = -0.6; pl.update(0.0, cam, 0.0); var rec2 := DrawRec.new(); hh._dangers(rec2, mid, pl); var ahead := rec2.polys + rec2.circles.size(); var ahead_at := cam.unproject_position(gp.pos)
+	var t_off := 0.0
+	while not pr.list.is_empty() and t_off < 4.0: pr.update(1.0 / 60.0); t_off += 1.0 / 60.0
+	var rec3 := DrawRec.new(); pl.yaw = 0.0; pl.pitch = 0.0; pl.update(0.0, cam, 0.0); hh._dangers(rec3, mid, pl)
+	check("1.74.0 (the skill's 2: consequences read before they land): a thrown grenade, down, has its blast's ring on the ground (5.5 m), filling as its fuse burns (%.2f of %.2f); out of sight to your right a red arrow round the crosshair points to it, a bomb's ball at its tail (a shape, not colour alone); in sight none (its ring says it); gone with it" % [fill_now, fill_want],
+		ring_ok and absf(fill_now - fill_want) < 0.02 and side == [2, 1] and ahead == 0 and pr.list.is_empty() and (rg == null or rg.is_queued_for_deletion()) and rec3.polys == 0, [ring_ok, fill_now, fill_want, side, ahead, ahead_at, t_off])
+	# ---- the "!" over a man who has just seen you, as long as his reaction really is; the glint before his first shot
+	pl.reset(0.0, 0.0, 0.0); pl.update(0.0, cam, 0.0)
+	var th: Enemies.Foe = en.spawn("thug", 0.0, -12.0, {"kit": "pistol"}); th.g.position = th.pos; th.g.visible = true; th.dist = 12.0
+	var met: Array = []; en.first_met = func(e: Enemies.Foe) -> void: met.push_back(e)
+	en.alarm(th); th.state = "move"; th.los = true; th.los_t = 5.0; th.lod = 0.0; en.update(1.0 / 60.0, 0.0)
+	var engaged := [th.state, snappedf(th.seen_t, 1e-6) == snappedf(th.react, 1e-6), th.seen0 == th.seen_t, th.react > 0.2, met.has(th)]
+	for e9: Enemies.Foe in en.list: e9.seen_t = 0.0   # (whoever else saw you in that step: only his mark drawn)
+	th.seen_t = 0.5; th.seen0 = 0.6; var r1 := DrawRec.new(); hh._noticed(r1)
+	var bang := [r1.polys, r1.circles.filter(func(q): return (q[2] as Color) == Tele.NOTICE).size(), r1.lines]
+	th.seen_t = 0.1; var r2 := DrawRec.new(); hh._noticed(r2); var glint := [r2.lines, r2.circles.size()]
+	th.dist = 50.0; var r3 := DrawRec.new(); hh._noticed(r3); th.dist = 12.0; th.seen_t = 0.0; var r4 := DrawRec.new(); hh._noticed(r4)
+	check("1.74.0 (the skill's 2 and 9d): a man who sees you engages with his reaction's wait as the time his \"!\" shows (yellow, a shape with a dark rim, popping in: %.2f to 1 with its overshoot), and his kind is met (the first-time line); in its last 0.2 s a glint at his muzzle; none past 45 m, none once he acts" % Hud._pop(0.0),
+		engaged == ["engage", true, true, true, true] and bang == [2, 1, 0] and glint == [2, 3] and r3.polys == 0 and r4.polys == 0 and absf(Hud._pop(0.0) - 0.4) < 1e-6 and Hud._pop(1.0) == 1.0 and Hud._pop(0.6) > 1.0,
+		[engaged, bang, glint, r3.polys, r4.polys])
+	# ---- the first-time lines and the map's hint, once per player (kept with the settings), and the hint again when stuck (9e)
+	Store.settings.seen = {}
+	var sn9: Enemies.Foe = en.spawn("thug", 30.0, 30.0, {"kit": "sniper"}); var hl9: Enemies.Foe = en.spawn("thug", 31.0, 30.0, {"kit": "pistol", "helmet": true}); var pp9: Enemies.Foe = en.spawn("thug", 32.0, 30.0, {"kit": "pistol"})
+	var fm := [mn.first_met_line(sn9, false), mn.first_met_line(sn9, false), mn.first_met_line(hl9, true), mn.first_met_line(hl9, false), mn.first_met_line(pp9, false)]
+	var fm_kept: bool = (JSON.parse_string(str(Store._mem.get("settings", "{}"))).get("seen", {}) as Dictionary).has("foe_helmet")
+	check("1.74.0 (the skill's 9e): the first time you meet a kind of man (a sniper, a bomber, a helmet...) one line tells the thing to know about him, once per player and kept with the settings; not in a team match; nothing for a plain gunman",
+		fm == ["처음 보는 적 · " + str(mn.FIRST_MET.sniper), "", "", "처음 보는 적 · " + str(mn.FIRST_MET.helmet), ""] and fm_kept and mn.FIRST_MET.size() == 9, fm)
+	var map_due: bool = not mn.seen("map"); mn.mark_seen("map")
+	var tips := [mn.map_tip_text(false, false, "M 키로"), mn.map_tip_text(true, false, ""), mn.map_tip_text(true, true, "")]
+	var sa: Array = [0.0, false]; var due_at := -1.0
+	for i in 700:
+		sa = mn.stuck_after(float(sa[0]), 0.1, false, true, 5)
+		if bool(sa[1]) and due_at < 0.0: due_at = (i + 1) * 0.1
+	check("...the map's hint at a stage's start until you have opened the map once (then never again), by the key you play with or the touch button; and again after %d s of the fight with no enemy down and some left (not in a team match nor the lab, a kill counting again)" % roundi(mn.STUCK_T),
+		map_due and mn.seen("map") and tips == ["M 키로 작전 지도를 볼 수 있습니다", "적 위치를 볼 수 있습니다", "오른쪽 위 지도 버튼으로 적 위치를 볼 수 있습니다"] and absf(due_at - 60.0) < 0.11
+		and mn.stuck_after(59.0, 0.1, true, true, 5) == [0.0, false] and mn.stuck_after(59.95, 0.1, false, true, 0)[1] == false and mn.stuck_after(59.95, 0.1, false, false, 5) == [0.0, false], [tips, due_at])
+	# ---- the gun's sway behind your look (4): a turn left behind and taken back, never past its most, no jump of the view
+	var e11 := exp(-11.0 / 60.0); var sw: Vector2 = mn.sway_next(Vector2.ZERO, Vector2(0.05, 0.0), 1.0 / 60.0); var sw_big: Vector2 = mn.sway_next(Vector2.ZERO, Vector2(0.4, -0.4), 1.0 / 60.0)
+	var sw_jump: Vector2 = mn.sway_next(Vector2(0.02, 0.0), Vector2(1.0, 0.0), 1.0 / 60.0); var sw_back := sw
+	for i in 30: sw_back = mn.sway_next(sw_back, Vector2.ZERO, 1.0 / 60.0)
+	check("1.74.0 (the skill's 4): the gun lags behind a turn by a fifth of it, at most 0.05 each way, taken back in a fraction of a second; a jump of the view (a new stage, a cutscene's camera) is no turn",
+		sw.is_equal_approx(Vector2(-0.01 * e11, 0.0)) and sw_big.is_equal_approx(Vector2(-0.05 * e11, 0.05 * e11)) and sw_jump.is_equal_approx(Vector2(0.02 * e11, 0.0)) and absf(sw_back.x) < absf(sw.x) * 0.01, [sw, sw_big, sw_jump, sw_back])
+	# ---- the cases (2: effects come from the art)
+	var gvw := Node3D.new(); add_child(gvw); var gmo := GunModels.new(); gmo.build(gvw); var dt := 1.0 / 60.0
+	var shown := func(id: String) -> Array: return (gmo.models[id].cs.nodes as Array).filter(func(n): return (n as Node3D).visible)
+	gmo.cases("rifle", 0, dt); var c_none: int = shown.call("rifle").size()
+	gmo.cases("rifle", 1, dt); var c_one: Array = shown.call("rifle"); var cn: Node3D = c_one[0] if not c_one.is_empty() else null; var p0: Vector3 = cn.position if cn != null else Vector3.INF
+	for i in 12: gmo.cases("rifle", 1, dt)
+	var p1: Vector3 = cn.position if cn != null else Vector3.INF
+	for i in 24: gmo.cases("rifle", 1, dt)
+	var c_gone: int = shown.call("rifle").size()
+	gmo.cases("rifle", 3, dt); var c_two_a: int = shown.call("rifle").size(); for i in 3: gmo.cases("rifle", 3, dt)
+	var c_two_b: int = shown.call("rifle").size(); gmo.cases("rifle", 3, 1.0)
+	gmo.cases("shotgun", 0, dt); gmo.cases("shotgun", 1, dt); var sg_soon: int = shown.call("shotgun").size()
+	for i in 9: gmo.cases("shotgun", 1, dt)
+	var sg_mid: int = shown.call("shotgun").size()
+	seed(77); gmo.cases("rifle", 9, dt); var rr1 := randi(); seed(77); var rr2 := randi(); gmo.cases("rifle", 9, 1.0)
+	gmo.seen_shots("rifle", 30); gmo.cases("rifle", 30, dt); var c_seen: int = shown.call("rifle").size()
+	gmo.lmg("lmg", 9.0, 5, -1.0, dt, 0.0); gmo.seen_shots("lmg", 30); var lm_seen: bool = int(gmo.models.lmg.lm.shots) == 30 and int(gmo.models.lmg.lm.smoke_shots) == 30
+	check("1.74.0 (the skill's 2: effects come from the art): the rifle throws an empty case at each shot from its port on the right, up, to the right and back, falling, gone in half a second; two shots in one frame two cases 45 ms apart, the first first; the shotgun's red shell as its pump comes back (0.15 s); their tumbles from a random of their own (the game's untouched); shots another gun fired throw nothing, and the machine gun brought up after them no longer jolts nor throws for them",
+		c_none == 0 and c_one.size() == 1 and p0.distance_to(GunModels.case_port("rifle")) < 0.03 and p1.x > p0.x + 0.1 and c_gone == 0 and c_two_a == 1 and c_two_b == 2 and sg_soon == 0 and sg_mid == 1
+		and rr1 == rr2 and c_seen == 0 and lm_seen, [c_none, c_one.size(), p0, p1, c_gone, c_two_a, c_two_b, sg_soon, sg_mid, rr1 == rr2, c_seen, lm_seen])
+	# ---- one version everywhere: the project's (the error card's details, the title) as the exports'
+	var pv := str(ProjectSettings.get_setting("application/config/version", "")); var ep := FileAccess.get_file_as_string("res://export_presets.cfg")
+	var v_names: Array = []; var v_files: Array = []
+	for m9 in RegEx.create_from_string("version/name=\"([^\"]+)\"").search_all(ep): v_names.push_back(m9.get_string(1))
+	for m9 in RegEx.create_from_string("application/(?:file|product)_version=\"([^\"]+)\"").search_all(ep): v_files.push_back(m9.get_string(1))
+	check("one version everywhere: the project's (%s: the error card's details) as the Android app's name and the Windows installer's file and product versions" % pv,
+		pv != "" and not v_names.is_empty() and v_names.all(func(n): return n == pv) and not v_files.is_empty() and v_files.all(func(v): return v == pv + ".0"), [pv, v_names, v_files])
+	# ---- a window gone again in the frame it came (출동 at once after the briefing, a dialog shut as it opens): on its way out it
+	# is given no focus, and the engine has nothing to say about it; one that stays gets its first button as before (1.74.0:
+	# the web page's log showed "This control can't grab focus" for each, the frame's end giving the focus to a window fading out)
+	var said := Said.new(); OS.add_logger(said)
+	var fq := Ui.new(); fq.is_touch = false; fq.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); fq.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
+	fq.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); fq.f_mono = fq.f_bold; add_child(fq); fq.size = Vector2(1280, 720); fq._build_dialog()
+	var dq: Control = fq.screens.dlg
+	fq.open_dialog("load"); fq.close_sub()   # (shut in the frame it opened: on its way out)
+	var fq_ghost: bool = bool(dq.get_meta("ghost", false)) and dq.visible
+	fq._focus_first(dq); fq._focus_box(fq.dlg_in)   # (what the frame's end then asks: its first button, its box)
+	var fq_owner := fq.get_viewport().gui_get_focus_owner(); var fq_gone: bool = fq_owner == null or not dq.is_ancestor_of(fq_owner)
+	fq.settle_motion(); fq.open_dialog("reset"); fq._focus_first(dq); var fq_stays: bool = fq.dlg_cancel.has_focus()
+	OS.remove_logger(said); var fq_said: Array = said.heard()
+	check("1.74.0 (the skill's 9c, windows that come and go): a window shut in the frame it opened (출동 pressed as the briefing comes, a dialog shut at once) is given no focus on its way out, "
+		+ "and the engine says nothing about it (it warned on the web page: \"This control can't grab focus\"); one that stays is given its first button as before (초기화's 취소)",
+		fq_ghost and fq_gone and fq_stays and fq_said.is_empty(), [fq_ghost, fq_owner, fq_stays, fq_said])
+	fq.settle_motion(); fq.queue_free()
+	for n9: Node in [su, w, en, pr, fxn, lt, vp, gvw]: n9.queue_free()
+	Store._mem = mem0; reset_test_state()

@@ -476,8 +476,11 @@ func tac(ci, X: Callable, Z: Callable, k: float, u: float, paper := false) -> vo
 	if not paper:
 		var sz := TacMap.ladder_size(k, MAP_GAUGE, 2.0, 3.0)
 		TacMap.draw_ladder(ci, TacMap.ladder(pts, false, sz.x, sz.y, sz.z), TacMap.RAIL, TacMap.SLEEPER, maxf(1.2, 1.7 * u))
-		if done_pts.size() >= 2:
-			for r: PackedVector2Array in TacMap.ladder(done_pts, false, sz.x, sz.y, sz.z).rails: ci.draw_polyline(r, Color("5f9cff"), maxf(1.5, 2.2 * u), true)
+		if done_pts.size() >= 2:   # (each rail of the way come only once it is a line: at the start the wagon is on the station's point, and the
+			# ladder of a way no longer than that has no rails to draw; a polyline of fewer than two points is the engine's error. 1.74.0:
+			# the briefing's map, drawn again as its window fades out over the fight, showed it on the web page's log)
+			for r: PackedVector2Array in TacMap.ladder(done_pts, false, sz.x, sz.y, sz.z).rails:
+				if r.size() >= 2: ci.draw_polyline(r, Color("5f9cff"), maxf(1.5, 2.2 * u), true)
 	else:
 		ci.draw_polyline(pts, Color(0.75, 0.78, 0.84, 0.7), 3.0 * u)
 		if done_pts.size() >= 2: ci.draw_polyline(done_pts, Color("5f9cff"), 3.4 * u)

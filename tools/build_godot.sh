@@ -11,6 +11,9 @@ set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd); G=${GODOT:-godot}
 OUT=$ROOT/build/godot-web; ART=$ROOT/build/godot-artifact; SITE=$ROOT/godot-web
 rm -rf "$OUT" "$ART"; mkdir -p "$OUT" "$ART" "$SITE"
+# the game's own version (the error card's details, 1.74.0) kept as the export's: export_presets.cfg's version/name
+V=$(sed -n 's/^version\/name="\(.*\)"$/\1/p' "$ROOT/godot/export_presets.cfg" | head -1)
+[ -n "$V" ] && sed -i "s/^config\/version=.*/config\/version=\"$V\"/" "$ROOT/godot/project.godot"
 "$G" --headless --path "$ROOT/godot" --import > /dev/null 2>&1 || true
 "$G" --headless --path "$ROOT/godot" --export-release Web "$OUT/index.html" > "$ROOT/build/godot-export.log" 2>&1
 [ -s "$OUT/index.pck" ] && [ -s "$OUT/index.wasm" ] || { echo "export failed, see build/godot-export.log"; exit 1; }

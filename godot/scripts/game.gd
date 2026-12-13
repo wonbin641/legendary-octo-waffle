@@ -486,6 +486,7 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 		Store.save.items.ivory = mini(63, int(Store.save.items.ivory) + 1); Store.persist()
 		_say(banner, ["상아 획득", "상점에서 " + Store.won(Meta.ivory_price()) + "에 팔 수 있습니다", 2.6])
 	if e.boss:
+		player.punch(-0.7); player.shake = maxf(player.shake, 0.22)   # (its fall a moment of its own: the view zooms in a little and jolts, time running on, 1.74.0)
 		_say(feed, ["보스 " + e.name + " 처치", pay, true])
 		_say(banner, ["보스 처치" + (" · +" + Store.won(pay) if pay > 0 else ""), "보물상자가 떨어졌습니다", 3.0])
 		loot.chest(e.pos.x, e.pos.z, 0.0 if e.kong else e.pos.y, "laser" if e.type == "mite" else ""); boss = null   # (응애's: its laser rifle, 1.54.0)
@@ -587,6 +588,8 @@ func finish() -> void:
 	if not Store.save.cleared.has(stage): Store.save.cleared.push_back(stage); Store.save.cleared.sort()
 	return_rentals()
 	var key := "t%d" % stage; var t := int(stats.time)
+	stats.record = not Store.no_record() and Store.save.best.has(key) and t < int(Store.save.best[key])   # (the result sheet's new record: a time beaten, 1.74.0)
+	stats.hp = clampf(player.hp / maxf(1.0, player.max_hp), 0.0, 1.0) if not player.no_hp else 1.0   # (and its stars: the health kept)
 	if not Store.no_record() and (not Store.save.best.has(key) or t < int(Store.save.best[key])): Store.save.best[key] = t   # (invincible on a replay: no record, 1.51.0)
 	Store.persist(); Snd.play("clear")
 	_say(banner, ["스테이지 " + Store.STAGE_TAG[stage] + " 클리어", ("탑의 마력이 잦아듭니다 · " if world.wood != null else ("심연의 불길이 잦아듭니다 · " if world.altar != null else "헬기가 데리러 옵니다 · ")) + (("다시 하기라 보상 없음" + (" · 무적을 켠 판이라 기록 없음" if Store.no_record() else "")) if replay else "가방 " + Store.won(Store.save.money)), 2.5])
@@ -606,6 +609,7 @@ func win_match() -> void:
 	var extra: int = md.bonus() if first else 0
 	if md is RealmMode and (md as RealmMode).clears() and not Store.save.cleared.has(stage): Store.save.cleared.push_back(stage); Store.save.cleared.sort()   # (6-2: the stage cleared, and the next opens)
 	Store.save.money += extra; stats.earned += extra
+	stats.record = not Store.no_record() and not first and t < int(Store.save.best[key]); stats.hp = clampf(player.hp / maxf(1.0, player.max_hp), 0.0, 1.0)   # (1.74.0: the result sheet's)
 	if not Store.no_record() and (first or t < int(Store.save.best[key])): Store.save.best[key] = t   # (invincible on a replay: no record, 1.51.0)
 	return_rentals(); Store.persist(); Snd.play("clear"); player.jet_end()
 	_say(banner, [md.win_title(), ("첫 승리 보너스 +" + Store.won(extra) if extra > 0 else (("무적을 켠 판이라 등급 기록과 토벌 보상 없음" if Store.no_record() else "토벌 보상은 연금술 공방에") if md is ModeRaid else ("다시 하기라 보상 없음" + (" · 무적을 켠 판이라 기록 없음" if Store.no_record() else "")))) + " · 가방 " + Store.won(Store.save.money), 2.6])

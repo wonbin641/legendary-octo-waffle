@@ -35,16 +35,16 @@
    `savecode.gd`(저장 코드), `meta.gd`(상점·대여·권장 스펙), `weapons.gd`, `custom.gd`(총 꾸미기), `snd.gd`(효과음과 버스),
    `music.gd`(스테이지 5 음악)
 1. **게임 루프와 전투**: `main.gd`(화면 상태, 입력, 터치, 프레임), `pad.gd`(게임패드: 버튼이 대신하는 키의 표, 스틱 데드존, 버튼 이름, 1.71.0), `game.gd`(스테이지 진행, 처치·돈·결과), `player.gd`,
-   `guns.gd`, `proj.gd`(유탄·로켓·적의 탄), `loot.gd`, `phys.gd`(충돌 상자·길 찾기 격자·광선), `picture.gd`(3D를 따로 그리는 뷰포트)
+   `guns.gd`, `proj.gd`(유탄·로켓·적의 탄), `loot.gd`, `phys.gd`(충돌 상자·길 찾기 격자·광선), `picture.gd`(3D를 따로 그리는 뷰포트), `errorwatch.gd`(스크립트 오류를 지켜봐 오류 카드를 띄움, 1.74.0)
 2. **맵과 스테이지**: `world.gd`(스테이지 짓기, 조명, 품질), `village.gd`(2), `lab.gd`(3, 3-2), `safari.gd`(3-1), `ship.gd`(4)
 3. **적과 AI**: `enemies.gd`(사람·좀비와 공통 처리), `animals.gd`(동물·고릴라·탈것), `robots.gd`(우주선 로봇·보스 드론), `botlook.gd`
 4. **스테이지 5**: `toyroom.gd`(방: 부딪치는 것과 쓰임), `roomart.gd`·`roomkit.gd`·`roomtex.gd`(방의 모습, 1.67.0), `catart.gd`(투석기의 모습과 던질 때의 움직임, 1.72.0), `lampart.gd`(책상 스탠드의 모습과 오르는 디딤판, 1.73.0), `toyfoes.gd`·`toys.gd`(장난감 적과 장난감 총), `match.gd`(팀전 뼈대), `toymode.gd`(모드의 바탕),
    `mode_rush.gd`, `mode_escort.gd`, `mode_freeze.gd`
-5. **화면**: `ui.gd`(초기화면·메인메뉴·상점·편성·도감·설정·브리핑·결과), `hud.gd`, `tacmap.gd`(작전 지도), `codex.gd`(도감 자료), `cutscene.gd`
+5. **화면**: `ui.gd`(초기화면·메인메뉴·상점·편성·도감·설정·브리핑·결과, 오류 카드·작전 포기 확인), `hud.gd`, `tele.gd`(위험 알림의 색과 고리, 1.74.0), `tacmap.gd`(작전 지도), `codex.gd`(도감 자료), `cutscene.gd`
 6. **그래픽**: `gfx.gd`(메시·재질 도우미, 톤 매핑), `grade.gd`(마무리 효과), `moonshadow.gd`(달빛 그림자), `aoview.gd`(AO),
    `fx.gd`(입자), `gunmodels.gd`
 7. **시험**: `tests/run.gd`(자동 시험), `tests/fight.gd`(스테이지마다 봇이 싸우는 자동 플레이), `tests/web_sound.js`(웹판의 소리·음악)
-8. **소리·음악을 만드는 도구**: `tools/make_music.py`, `tools/make_sounds.py`, `tools/render_sounds.js`
+8. **소리·음악을 만드는 도구**: `tools/make_music.py`, `tools/make_sounds.py`, `tools/render_sounds.js` (소리를 만드는 법과 화면 소리의 목록은 `godot/AUDIO.md`, 1.74.0)
 
 ## 읽을 때 알아 둘 것
 
@@ -60,7 +60,8 @@
   `Ui._title_focus`, 휴대폰 브라우저는 상자 안의 작은 줄(`Ui.title_sub`)입니다(1.70.0).
   무적은 개발자 모드가 아니면 판이 끝날 때와 게임을 켤 때 꺼집니다(`main.god_off`, `Store._ready`, 1.70.0).
 - 시험: 모든 시험은 짝수 버전(가운데 숫자)에서만, 홀수 버전은 바꾼 것에 관련된 시험만 돌립니다(저장소 맨 위 `CLAUDE.md`의 "시험").
-  묶음만 돌리는 선택지는 `run.tscn -- --only=accounts`, `aim.tscn`·`touch.tscn`의 `-- --only=title`, `fight.tscn`의 `-- --one=...`입니다.
+  묶음만 돌리는 선택지는 `run.tscn -- --only=accounts`(그 밖에 `font`, `ladder`, `toyroom`, `skill`), `aim.tscn`·`touch.tscn`의 `-- --only=title`(1.74.0의 것은 `--only=skill`), `fight.tscn`의 `-- --one=...`입니다.
+- 1.74.0(스킬 `game-detail-bar` 적용): 설정은 저장과 따로 두고 읽을 때 `Store.fix_settings`가 종류와 범위를 확인합니다. 저장은 옆 파일에 쓰고 옮기며(`Store._put`), 바꾸기 전 것을 `save.bak`로 남기고, 못 읽으면 `Store.load_save`가 백업을 읽습니다. 스크립트 오류는 `ErrorWatch`(엔진의 기록을 지켜보는 Logger)가 잡아 `main`이 게임을 멈추고 오류 카드(`Ui.show_error`)를 띄웁니다. 화면 흔들림·시선 밀림·줌 펀치는 `Player`(`shake_k`, `hit_kick`, `punch`; 흔들림과 밀림은 한 단계가 끝난 뒤 그림에만 얹는 `feel_view`), 위험 알림은 `Tele`와 `Hud._dangers`·`Hud._noticed`입니다.
 - 단위는 미터와 초, y가 위입니다. 스테이지는 안쪽 번호(1, 6 = 1-1, 5 = 1-2, 2, 3, 7 = 3-1, 8 = 3-2, 4, 9 = 스테이지 5)로 다루고
   화면에는 `Store.STAGE_TAG`로 나옵니다.
 - 브라우저판과 같게 맞춘 수치와 순서가 많습니다(같은 난수를 같은 순서로 써서 맵과 적 자리를 만드는 것 등). 일부러 다르게 한

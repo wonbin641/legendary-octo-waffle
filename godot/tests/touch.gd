@@ -4,7 +4,8 @@ extends Node
 ## weapon layout in the menu and in a stage, the shop, the codex, the settings), on a gun box, a slider and the save-code
 ## box, and on the fire button in a fight. It needs a real window (a phone's size cannot be had headless):
 ## xvfb-run -a -s "-screen 0 2400x1080x24" godot --rendering-driver opengl3 --resolution 2400x1080 --path godot res://tests/touch.tscn
-## (the 초기화면's checks alone, for an odd version that changed only it: ... res://tests/touch.tscn -- --only=title)
+## (the 초기화면's checks alone, for an odd version that changed only it: ... res://tests/touch.tscn -- --only=title; 1.74.0's,
+## the skill game-detail-bar's on the phone: -- --only=skill, after the 초기화면's)
 
 const K := 2.625
 var fails := 0
@@ -119,7 +120,8 @@ func _ready() -> void:
 		s_keys == ["start"] and s_word == "게임시작" and s_sub == "" and s_issues.is_empty() and s_r.size.x >= 300.0 and s_r.size.y >= 60.0 and s_r.get_center().distance_to(s_mid) < 2.0 \
 		and s_in and s_auto_off and s_both_off and s_back, [s_keys, s_word, s_sub, s_issues, s_r, s_mid, s_in, ui.mode_chip.text, s_auto_off, s_both_off, s_back])
 	await _tap((tbs[0] as Rect2).get_center()); await _frames(3)   # (into the 메인메뉴 in 이지모드 again, as the checks after go on)
-	if "--only=title" in OS.get_cmdline_user_args():   # (CLAUDE.md: an odd version runs the checks of what it changed: here the 초기화면's)
+	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args():   # (CLAUDE.md: an odd version runs the checks of what it changed: here the 초기화면's, or 1.74.0's after them)
+		if "--only=skill" in OS.get_cmdline_user_args(): await _skill_check()
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		print("ALL OK" if fails == 0 else "%d FAILED" % fails); get_tree().quit(1 if fails > 0 else 0); return
 	# the weapon layout from the menu
@@ -440,6 +442,54 @@ func _ready() -> void:
 	check("the 작전 menu on the phone (1.66.0): nothing off the screen, squeezed, smaller than a finger or lying on another, on either page of the board and with a shut stage picked",
 		bs_issues.values().all(func(v): return (v as Array).is_empty()), bs_issues)
 	ui.sel = 2; ui.refresh_menu()
+	await _skill_check()
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
+
+## a button on a screen by its words (shown ones only)
+func _named(root: Node, text: String) -> Button:
+	for b in root.find_children("*", "Button", true, false):
+		if (b as Button).text == text and (b as Button).is_visible_in_tree(): return b
+	return null
+## a label or a button with these words on a screen
+func _has_words(root: Node, text: String) -> bool:
+	return _named(root, text) != null or root.find_children("*", "Label", true, false).any(func(l): return (l as Label).text == text and (l as Label).is_visible_in_tree())
+
+## 1.74.0 (the skill game-detail-bar put in whole) on the phone: the settings with their new rows (효과음 apart from 음악, 화면
+## 흔들림, 번쩍임 줄이기, 움직임 줄이기) with nothing off the screen, squeezed, smaller than a finger or on another (CLAUDE.md's
+## touch rules 5 and 8); for a player who has never opened the map, its hint at a stage's start, the short one for beside the
+## map button; mid-fight a script error on purpose shows the error card, likewise, with no key's focus ring on it (rule 7); a
+## tap on 계속하기 back to the pause (likewise); its 작전 포기 asks first (likewise), a tap on 계속하기 back to the fight
+func _skill_check() -> void:
+	var ui = main.ui; main.to_menu(); await _frames(2)
+	ui.open_sub("settings"); await get_tree().create_timer(0.4).timeout
+	var s_issues: Array = ui.audit(); var s_words: Array = ["효과음", "화면 흔들림", "번쩍임 줄이기", "움직임 줄이기"].filter(func(w): return _has_words(ui.screens.settings, w))
+	var s_none: Array = ["우클릭 조준 전환", "Shift 달리기 전환"].filter(func(w): return _has_words(ui.screens.settings, w))   # (a phone has no right button nor Shift)
+	ui.close_sub(); await _frames(2)
+	check("1.74.0 (the skill's 3 and 9d): the settings on the phone have the new rows (효과음 apart from 음악, 화면 흔들림, 번쩍임 줄이기, 움직임 줄이기; not a computer's toggles for the right button and Shift), nothing off the screen, squeezed, smaller than a finger or on another",
+		s_words.size() == 4 and s_none.is_empty() and s_issues.is_empty(), [s_words, s_none, s_issues])
+	var seen0 = Store.settings.get("seen"); Store.settings.seen = {}
+	main.command("touch"); main.command("start 1"); await _frames(2); main.player.invuln = 1e9
+	var tip: Array = [main.look_mode, main.hudd.hint_at, main.hudd.hint_text, main.hudd.hint_t > 0.0]
+	await get_tree().create_timer(0.6).timeout
+	print("(a script error on purpose follows: the error card's check)")
+	var n0: int = ErrorWatch.count; main.command("qa error"); await _frames(3)
+	var card: Array = [ui.cur, main.state, ErrorWatch.count - n0]
+	await get_tree().create_timer(0.4).timeout; var c_issues: Array = ui.audit(); var c_ring: bool = get_viewport().gui_get_focus_owner() != null and not ui.key_mode
+	var go := _named(ui.screens.error, "계속하기")
+	if go != null: await _tap(go.get_global_rect().get_center())
+	await get_tree().create_timer(0.4).timeout
+	var back: Array = [ui.cur, main.state]; var p_issues: Array = ui.audit()
+	var qb := _named(ui.screens.pause, "작전 포기")
+	if qb != null: await _tap(qb.get_global_rect().get_center())
+	await get_tree().create_timer(0.4).timeout
+	var q: Array = [ui.cur, ui.dlg_kind, ui.dlg_cancel.text]; var q_issues: Array = ui.audit()
+	await _tap(ui.dlg_cancel.get_global_rect().get_center()); await get_tree().create_timer(0.4).timeout
+	var kept: Array = [main.state, ui.cur]
+	check("1.74.0 (the skill's 9e and 12) on the phone: the map's hint at a stage's start for a player who has never opened the map, the short one for beside its button; a script error on purpose mid-fight shows the error card over the paused fight with no focus ring, nothing off the screen, squeezed, too small or on another; a tap on 계속하기 back to the pause (likewise); 작전 포기 asks first (likewise), a tap on 계속하기 back to the fight",
+		tip == ["touch", "map", "적 위치를 볼 수 있습니다", true] and card == ["error", "paused", 1] and c_issues.is_empty() and not c_ring and back == ["pause", "paused"] and p_issues.is_empty() \
+		and q == ["dlg", "quit", "계속하기"] and q_issues.is_empty() and kept == ["playing", ""], [tip, card, c_issues, c_ring, back, p_issues, q, q_issues, kept])
+	main.to_menu(); await _frames(2)
+	if seen0 is Dictionary: Store.settings.seen = seen0
+	else: Store.settings.erase("seen")

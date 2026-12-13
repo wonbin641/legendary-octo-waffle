@@ -5,7 +5,8 @@ extends Node
 ## game's own camera for it). The toy guns and the optics are checked by rays in tests/run.gd. Needs a real window:
 ## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --path godot res://tests/aim.tscn
 ## (the 초기화면's checks alone, for an odd version that changed only it: ... res://tests/aim.tscn -- --only=title; the input's,
-## a computer's touch screen and the game pad: -- --only=input; the shop's on a computer's screen: -- --only=shop)
+## a computer's touch screen and the game pad: -- --only=input; the shop's on a computer's screen: -- --only=shop; 1.74.0's,
+## the skill game-detail-bar's in the whole game: -- --only=skill)
 
 const R := 0.05   # the middle: a disc 5 % of the screen's height across each way from the aim
 var fails := 0
@@ -44,7 +45,8 @@ func _ready() -> void:
 	if only == "" or only == "title": await _title_check()
 	if only == "input": await _input_check()
 	if only == "" or only == "shop": await _shop_check()
-	if only != "":   # (CLAUDE.md: an odd version runs the checks of what it changed: the 초기화면's, the input's or the shop's)
+	if only == "" or only == "skill": await _skill_check()
+	if only != "":   # (CLAUDE.md: an odd version runs the checks of what it changed: the 초기화면's, the input's, the shop's or 1.74.0's)
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		print("ALL OK" if fails == 0 else "%d FAILED" % fails); get_tree().quit(1 if fails > 0 else 0); return
 	main.command("start 1"); await _wait(1.0); main.player.invuln = 1e9
@@ -582,3 +584,101 @@ func _lens_check() -> void:
 	ref.free()
 	check("aimed, the world zooms but the gun in your hands is drawn as at the hip's angle of view (the rifle: %.0f degrees of view, %.0f for the gun)" % [cam.fov, main.base_fov],
 		cam.fov < main.base_fov - 20.0 and off.all(func(d): return d < 0.5), off)
+
+## frames until cond holds (at most limit seconds of the wall's clock)
+func _until(cond: Callable, limit := 5.0) -> void:
+	var t0 := Time.get_ticks_msec()
+	while not cond.call() and Time.get_ticks_msec() - t0 < int(limit * 1000.0): await get_tree().process_frame
+
+## a button on a screen by its words (shown ones only)
+func _named(root: Node, text: String) -> Button:
+	for b in root.find_children("*", "Button", true, false):
+		if (b as Button).text == text and (b as Button).is_visible_in_tree(): return b
+	return null
+
+## 1.74.0 (the skill game-detail-bar put in whole), in the whole game on a computer's 1280 x 720 screen. For a player who has
+## never opened the map, its hint at a stage's start (the pointer locked, as a computer plays), gone as the map opens and not
+## shown again. The gun lags a turn of the view a little and comes back. A script error thrown on purpose mid-fight ('qa
+## error') shows the error card over the fight, paused under it, nothing off the screen, squeezed or on another, the save as it
+## was; 계속하기 back to the pause. 작전 포기 there asks first, saying what it costs, its 계속하기 the answer the first key gives
+## (Enter: back to the fight); the dialog's own 작전 포기 leaves for the 메인메뉴. The pause and the settings: nothing off the
+## screen. The rifle's case out of its port and on the screen after a shot; the machine gun brought up after the rifle has
+## fired throws no cases for those shots (before 1.74.0 it did, and jolted and shook its legs for them)
+func _skill_check() -> void:
+	var ui = main.ui; main.to_menu(); await _frames(2)
+	var seen0 = Store.settings.get("seen"); var save_keep: Dictionary = Store.save.duplicate(true)   # (작전 포기 below takes the guns not owned out of the loadout, Store.fix_save: put back after)
+	Store.settings.seen = {}; main.look_mode = "lock"; main.guns.look_mode = "lock"
+	main.command("start 1"); await _frames(2); main.player.invuln = 1e9
+	var tip: Array = [main.hudd.hint_at, main.hudd.hint_text, main.hudd.hint_t > 0.0]; var tip_want: String = main.map_tip_text(false, false, main.press_by("map"))
+	main.open_map("play"); await _frames(2); var map_on: bool = ui.cur == "map"; var tip_gone: bool = main.hudd.hint_t <= 0.0 and main.seen("map")
+	main.to_menu(); await _frames(2); main.look_mode = "lock"; main.guns.look_mode = "lock"
+	main.command("start 1"); await _frames(2); main.player.invuln = 1e9; var tip_again: bool = main.hudd.hint_at == "map" and main.hudd.hint_t > 0.0
+	check("1.74.0 (the skill's 9e): the map's hint at a stage's start for a player who has never opened the map ('%s'), gone as the map opens and not shown at the next start" % tip_want,
+		tip == ["map", tip_want, true] and tip_want.begins_with("M 키로") and map_on and tip_gone and not tip_again, [tip, map_on, tip_gone, tip_again])
+	# the gun's lag behind a turn of the view, and its way back
+	await _wait(0.6); var sw0: Vector2 = main.sway
+	for i in 5:
+		main.player.yaw += 0.03; await _frames(1)
+	var sw1: Vector2 = main.sway; await _wait(0.6); var sw2: Vector2 = main.sway
+	check("1.74.0 (the skill's 4: a carried weight swings): the gun lags a turn of the view a little (%.3f for 0.15 of a turn) and comes back" % sw1.x,
+		sw0.length() < 0.002 and sw1.x < -0.004 and sw1.x >= -main.SWAY_MAX and absf(sw2.x) < absf(sw1.x) * 0.1, [sw0, sw1, sw2])
+	# the error card mid-fight
+	var mem0 = Store._mem.get("save", ""); var n0: int = ErrorWatch.count
+	print("(a script error on purpose follows: the error card's check)")
+	main.command("qa error"); await _frames(3)
+	var card: Array = [ui.cur, main.state, ErrorWatch.count - n0, ui.er_again.visible]
+	await _wait(0.4); var c_issues: Array = ui.audit(); var go := _named(ui.screens.error, "계속하기")
+	var go_first: bool = go != null and get_viewport().gui_get_focus_owner() == go
+	await _click(go); await _wait(0.4)
+	var after: Array = [ui.cur, main.state, Store._mem.get("save", "") == mem0]; var p_issues: Array = ui.audit()
+	check("1.74.0 (the skill's 12): a script error thrown on purpose mid-fight shows the error card over the fight, paused under it, its 계속하기 first, nothing off the screen, squeezed or on another; 계속하기 back to the pause (nothing off it either), the save as it was",
+		card == ["error", "paused", 1, true] and c_issues.is_empty() and go_first and after == ["pause", "paused", true] and p_issues.is_empty(), [card, c_issues, go_first, after, p_issues])
+	# 작전 포기 asks first
+	Store.money_lock = int(Store.save.money); Store.save.money = int(Store.save.money) + 150
+	await _click(_named(ui.screens.pause, "작전 포기")); await _wait(0.4)
+	var q: Array = [ui.cur, ui.dlg_kind, ui.dlg_title.text, ui.dlg_ok.text, ui.dlg_cancel.text, ui.dlg_text.text.contains("150원을 잃고")]
+	var q_first: bool = get_viewport().gui_get_focus_owner() == ui.dlg_cancel; var q_issues: Array = ui.audit()
+	await _key(KEY_ENTER); await _wait(0.3); var kept: Array = [main.state, ui.cur]
+	main.pause_game(); await _wait(0.4); await _click(_named(ui.screens.pause, "작전 포기")); await _wait(0.4)
+	await _click(ui.dlg_ok); await _wait(0.3); var left: Array = [main.state, ui.cur]
+	check("1.74.0 (the skill's 9a): 작전 포기 in the pause asks first and says what it costs (the 150원 made in the fight), its 계속하기 the first key's answer (Enter: back to the fight), nothing off the screen; the dialog's 작전 포기 leaves for the 메인메뉴",
+		q == ["dlg", "quit", "작전을 포기할까요?", "작전 포기", "계속하기", true] and q_first and q_issues.is_empty() and kept == ["playing", ""] and left == ["menu", "menu"],
+		[q, q_first, q_issues, kept, left])
+	ui.open_sub("settings"); await _wait(0.4); var s_issues: Array = ui.audit()
+	var s_words: Array = ["효과음", "화면 흔들림", "번쩍임 줄이기", "움직임 줄이기", "우클릭 조준 전환", "Shift 달리기 전환"].filter(func(w): return ui.screens.settings.find_children("*", "Label", true, false).any(func(l): return (l as Label).text == w) or _named(ui.screens.settings, w) != null)
+	ui.close_sub(); await _wait(0.3)
+	check("1.74.0 (the skill's 3 and 9d): the settings on a computer's screen have the new rows (효과음 apart from 음악, 화면 흔들림, 번쩍임 줄이기, 움직임 줄이기, the hold keys as toggles), nothing off the screen, squeezed or on another",
+		s_words.size() == 6 and s_issues.is_empty(), [s_words, s_issues])
+	# the empty cases
+	Store.save = save_keep.duplicate(true); main.command("start 1"); await _wait(0.6); main.player.invuln = 1e9
+	var g = main.guns; var gmm = main.gm_models
+	# (a gun's swap takes 0.36 s of the game's clock, which runs slower than the wall's in a slow window: a frame's step is at most
+	# 0.05 s. So the swaps are waited for, not timed)
+	var held: Array = [g.cur]; g.switch_to("lmg"); await _until(func() -> bool: return g.cur == "lmg" and g.switch_t <= 0.0); await _frames(3); held.push_back(g.cur)
+	g.switch_to("rifle"); await _until(func() -> bool: return g.cur == "rifle" and g.switch_t <= 0.0); held.push_back(g.cur)
+	var cs: Dictionary = gmm.models.rifle.cs; g.cooldown = 0.0; var n1: int = g.shots; g.fire(); await _frames(3)
+	var flying: Array = (cs.nodes as Array).filter(func(c): return (c as Node3D).visible)
+	var on_screen: bool = flying.size() == 1 and not main.cam.is_position_behind((flying[0] as Node3D).global_position) \
+		and Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).has_point(main.cam.unproject_position((flying[0] as Node3D).global_position))
+	for i in 2:
+		await _wait(0.15); g.cooldown = 0.0; g.fire()
+	await _wait(0.7); var fired: int = g.shots - n1
+	g.switch_to("lmg"); await _until(func() -> bool: return g.cur == "lmg"); await _frames(3); held.push_back(g.cur)
+	var L: Dictionary = gmm.models.lmg.lm
+	var lm_ok: bool = int(L.shots) == g.shots and (gmm.models.lmg.cases as Array).all(func(c): return not (c as Node3D).visible)
+	check("1.74.0 (the skill's 2: effects come from the art): the rifle's empty case out of its port and on the screen after a shot; the machine gun brought up after the rifle has fired %d throws no cases for those shots" % fired,
+		held == ["pistol", "lmg", "rifle", "lmg"] and on_screen and fired == 3 and lm_ok, [held, flying.size(), on_screen, fired, L.shots, g.shots, L.case_age])
+	# a click quicker than a step (the skill's 10: a press is never lost, nor counted twice): pressed and let go before the fight's
+	# next step, it fires in that step, once; the steps after it, many in one frame too ('sim', as the auto-play's bot steps the
+	# game), find the trigger let go (it stayed held there once: counted in the engine's frames, not the fight's steps)
+	await _until(func() -> bool: return g.switch_t <= 0.0 and g.reload_t <= 0.0)
+	var qc_af: bool = g.auto_fire; g.auto_fire = false; g.cooldown = 0.0; var qc0: int = g.shots
+	var qd := InputEventMouseButton.new(); qd.button_index = MOUSE_BUTTON_LEFT; qd.pressed = true; main._unhandled_input(qd)
+	var qu := InputEventMouseButton.new(); qu.button_index = MOUSE_BUTTON_LEFT; qu.pressed = false; main._unhandled_input(qu)
+	var qc_held: bool = g.trigger; main.tick(1.0 / 60.0); var qc_one: int = g.shots - qc0; var qc_let: bool = not g.trigger
+	main.command("sim 1"); var qc_sim: int = g.shots - qc0; g.auto_fire = qc_af
+	check("1.74.0 (the skill's 10): a click let go before the fight's next step still fires in that step, once; the trigger is let go after it, so the 30 steps that follow in one frame fire nothing more",
+		qc_held and qc_one == 1 and qc_let and qc_sim == 1, [qc_held, qc_one, qc_let, qc_sim])
+	main.to_menu(); await _frames(2); Store.save = save_keep
+	if seen0 is Dictionary: Store.settings.seen = seen0
+	else: Store.settings.erase("seen")

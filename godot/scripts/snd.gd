@@ -21,6 +21,7 @@ var _lp_hz := -1.0
 var _lp_res := -1.0
 var _next := 0
 var volume := 0.7
+var sfx := 1.0   # 효과음 (1.74.0): the sounds' own level under 음량 (volume); the music has 음악 (Music.volume) instead
 var listener := Vector3.ZERO
 var listener_yaw := 0.0   # the camera's turn, for the pan
 var keep_log := false   # the tests listen in
@@ -49,6 +50,8 @@ func _ready() -> void:
 		JavaScriptBridge.eval(WEB_MIX, false)   # (in the engine's own context, where its audio is: GodotAudio)
 		_web = JavaScriptBridge.get_interface("__yarrSnd")
 		if _web != null: _web.setup(mix)
+	if OS.has_feature("web"): JavaScriptBridge.eval(WEB_AWAY, false)   # (a hidden tab silent, 1.74.0)
+	_jit.seed = 7400
 
 ## On the web: the browser game's master DynamicsCompressor (threshold -14 dB, ratio 6, the rest Web Audio's defaults) on the
 ## mix's bus, and a StereoPanner on each voice's bus, taking the sound as one channel (equal power) as the browser game's
@@ -217,23 +220,50 @@ static func pan_as_web(pan: float) -> Vector2:
 	var x := (pan + 1.0) * 0.5; var gl := cos(x * PI * 0.5); var gr := sin(x * PI * 0.5)
 	return Vector2((gr - gl) / (gr + gl), (gl + gr) * 0.5)
 
-func play(name: String, gain := 1.0, at = null) -> void:
+## 1.74.0 (the skill game-detail-bar, 3): the mix's discipline. No more than PER_FRAME of one sound start in one frame (a
+## blast that fells ten makes three kills heard, not ten on top of each other: louder, phasing, every voice taken); and every
+## sound but the tunes (NO_JIT) a little higher or lower each time it plays (JITTER), from a generator of its own, so that a
+## repeat is never the same and the game's random numbers (the fights', the browser game's order) are not touched. What is
+## left out is still drawn for as it was (its take) and logged
+const PER_FRAME := 3
+const JITTER := 0.03
+const NO_JIT := ["clear", "reward_fanfare", "horn", "siren", "alarm", "laser_siren1", "laser_siren2", "laser_siren3", "heart", "ring", "rotor", "jet_hi", "jet_lo", "saber_hum"]
+var _jit := RandomNumberGenerator.new()
+var _frame_of := {}; var _frame_n := {}
+func _crowded(name: String) -> bool:
+	var f := Engine.get_process_frames()
+	if int(_frame_of.get(name, -1)) != f: _frame_of[name] = f; _frame_n[name] = 0
+	_frame_n[name] = int(_frame_n[name]) + 1
+	return int(_frame_n[name]) > PER_FRAME
+func _pitch(name: String) -> float:
+	return 1.0 if (name.begins_with("ui_") or NO_JIT.has(name)) else _jit.randf_range(1.0 - JITTER, 1.0 + JITTER)
+
+## own: a sound that came with 1.74.0 where none played before (the screens' ui_* always; low health's heartbeat): its take
+## drawn from the sounds' own generator, nothing from the game's, so that adding it left the fights' random numbers as they
+## were (the skill's 11: cosmetic randomness apart). Every other sound draws its take from the game's, as it always has
+func play(name: String, gain := 1.0, at = null, own := false) -> void:
 	if keep_log: played.push_back(name)
 	last_take = 0; last_pitch = 1.0
 	var t := takes(name)
 	if t.is_empty() or volume <= 0.0: return
+	own = own or name.begins_with("ui_")
+	if _crowded(name):   # (its take still drawn, as before: the random numbers after it the same)
+		if own: return
+		randi()
+		if name.begins_with("toy_"): randf()
+		return
 	var i := _free_voice(); var p := _players[i]
-	last_take = randi() % t.size(); p.stream = t[last_take]
+	last_take = (_jit.randi() if own else randi()) % t.size(); p.stream = t[last_take]
 	if name.begins_with("toy_"):   # stage 5's own sounds: as they always were (stored at half level as the rest: tools/make_sounds.py)
 		if at != null: gain *= clampf(1.6 / (1.0 + (at as Vector3).distance_to(listener) * 0.09), 0.04, 1.0)
 		last_pitch = randf_range(0.96, 1.04)
-		p.bus = "Master"; p.volume_db = linear_to_db(maxf(0.0001, gain * volume / SCALE)); p.pitch_scale = last_pitch; p.play(); return
-	var level := gain * volume / SCALE; var pn := 0.0; var kp := place(at) if at != null else Vector2(1.0, 0.0)
+		p.bus = "Master"; p.volume_db = linear_to_db(maxf(0.0001, gain * volume * sfx / SCALE)); p.pitch_scale = last_pitch; p.play(); return
+	var level := gain * volume * sfx / SCALE; var pn := 0.0; var kp := place(at) if at != null else Vector2(1.0, 0.0)
 	# a sound with a place goes through the panner (a sound without one reaches both ears whole, as there)
 	if _web != null and _web.pan(_voice_bus[i], kp.y, at != null): level *= kp.x   # (the browser's own panner, on the web)
 	elif at != null: var w := pan_as_web(kp.y); level *= kp.x * w.y; pn = w.x
 	_panners[i].pan = pn; p.bus = "Voice%d" % i
-	p.volume_db = linear_to_db(maxf(0.0001, level)); p.pitch_scale = 1.0; p.play()
+	last_pitch = _pitch(name); p.volume_db = linear_to_db(maxf(0.0001, level)); p.pitch_scale = last_pitch; p.play()
 
 ## one of stage 5's sounds at a pitch the caller picks, its first take: nothing is drawn from the game's random numbers
 ## (the breakages' sounds: ToyBreak, which keeps the fights as they were)
@@ -241,15 +271,16 @@ func toy(name: String, gain := 1.0, at = null, pitch := 1.0) -> void:
 	if keep_log: played.push_back(name)
 	var t := takes(name)
 	if t.is_empty() or volume <= 0.0: return
+	if _crowded(name): return
 	var p := _players[_free_voice()]; p.stream = t[0]
 	if at != null: gain *= clampf(1.6 / (1.0 + (at as Vector3).distance_to(listener) * 0.09), 0.04, 1.0)
-	p.bus = "Master"; p.volume_db = linear_to_db(maxf(0.0001, gain * volume / SCALE)); p.pitch_scale = pitch; p.play()
+	p.bus = "Master"; p.volume_db = linear_to_db(maxf(0.0001, gain * volume * sfx / SCALE)); p.pitch_scale = pitch; p.play()
 
 ## a sound that keeps going (the helicopter's rotor, the jetpack): started at a level, held there while it is called again, stopped at 0
 var _loops := {}
 func loop(name: String, gain: float) -> void:
 	var p: AudioStreamPlayer = _loops.get(name)
-	if gain <= 0.0 or volume <= 0.0:
+	if gain <= 0.0 or volume <= 0.0 or sfx <= 0.0:
 		if p != null and p.playing: p.stop()
 		return
 	if p == null:
@@ -258,7 +289,7 @@ func loop(name: String, gain: float) -> void:
 		var w := (load(path) as AudioStreamWAV).duplicate() as AudioStreamWAV
 		w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_begin = 0; w.loop_end = roundi(w.get_length() * w.mix_rate)   # all of it (in frames, whatever it is stored as: QOA here)
 		p = AudioStreamPlayer.new(); p.stream = w; p.bus = "Mix"; add_child(p); _loops[name] = p
-	p.volume_db = linear_to_db(maxf(0.0001, gain * volume / SCALE))
+	p.volume_db = linear_to_db(maxf(0.0001, gain * volume * sfx / SCALE))
 	if not p.playing:
 		if _web != null: _web.ready()   # (through the browser game's compressor on the web too, even before any other sound)
 		p.play()
@@ -275,6 +306,20 @@ func jet(level: float, dt := 0.0) -> void:
 	elif level > 0.0: want = Vector2(level / 0.45, 0.0)
 	_jet = want if (level <= 0.0 or dt <= 0.0) else _jet + (want - _jet) * (1.0 - exp(-dt / 0.08))
 	loop("jet_lo", _jet.x); loop("jet_hi", _jet.y)
+
+## the game in the background (Main._notification: another window in front, the phone app sent home): every sound and the
+## music silent (the master bus muted) until it is back, as the skill asks (1.74.0). The web's hidden tab is the browser's own
+## to tell: WEB_AWAY suspends the audio there and wakes it as the tab comes back (iOS's Safari needs the waking too)
+var is_away := false
+func away(on: bool) -> void:
+	is_away = on; AudioServer.set_bus_mute(0, on)
+const WEB_AWAY := """(function () {
+	if (typeof GodotAudio === 'undefined' || window.__yarrAway) return;
+	window.__yarrAway = true;
+	document.addEventListener('visibilitychange', function () {
+		try { const c = GodotAudio.ctx; if (!c) return; if (document.hidden) c.suspend(); else c.resume(); } catch (e) {}
+	});
+})();"""
 
 ## a short buzz of the phone, where the browser game has one (only with the touch controls; nothing elsewhere)
 var touch := false

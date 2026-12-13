@@ -275,6 +275,12 @@ func _art_parts(id: String, M: Dictionary) -> void:
 	if spec.has("case"):   # the bolt gun's empty case, thrown out when the bolt comes back (bolt); your right hand's place on the grip
 		var cs := _add(g, M4Art.built(pre + "case", spec.case), M.art, Vector3.ZERO); cs.visible = false; cs.set_meta("no_clear", true); M.case = cs
 		for i in 2: (M.hands[i] as Node3D).set_meta("p0", (M.hands[i] as Node3D).position)
+	if CASES.has(id):   # the rifle's, the SMG's and the shotgun's empty cases in flight (cases, 1.74.0): the rifle's as the machine gun's, the SMG's a pistol round's, the shotgun's its red shell
+		var mk: Array = [["lm_case", LmgArt.casing], ["ps_case", PistolArt.casing], ["sg_shell", ShotgunArt.shell]][["rifle", "smg", "shotgun"].find(id)]
+		M.cs = {"nodes": [], "age": [], "r": [], "next": 0, "shots": -1}
+		for i in int(CASES[id][0]):
+			var cs := _add(g, M4Art.built(str(mk[0]), mk[1]), M.art, Vector3.ZERO); cs.visible = false; cs.set_meta("no_clear", true)
+			(M.cs.nodes as Array).push_back(cs); (M.cs.age as Array).push_back(9.0); (M.cs.r as Array).push_back(0.0)
 	if not spec.get("optics", true): return
 	var base: float = float(MUZZLE[id][2]) + lo
 	var osc: float = float(spec.get("optic_scale", 1.0))   # (a handgun's optics smaller: drawn as big, then shrunk about their foot on its rail, their windows still on the eye line)
@@ -401,6 +407,46 @@ func pistol(id: String, since_shot: float, k: float) -> void:
 ## side under the handguard (to 0.95) and away (to 1); and the gun is brought up and in as the drums are changed, its nose
 ## up as the next one goes in, then forward as the handle is worked. Returns the view's own move: [position, rotation]
 const LMG_CASES := 12
+## the rifle's, the SMG's and the shotgun's empty cases (1.74.0, the skill's "effects come from the art": until then only the
+## pistol, the bolt gun and the machine gun threw theirs): [how many in the air at most, when after its shot one comes out
+## (the shotgun's as its pump is all the way back, Main.pump_k), its throw: right, up, back (m/s), how fast it tumbles]
+const CASES := {"rifle": [6, 0.012, Vector3(1.15, 0.95, 0.35), 1.0], "smg": [8, 0.01, Vector3(1.0, 0.75, 0.12), 1.15], "shotgun": [2, 0.15, Vector3(0.8, 0.7, 0.28), 0.6]}
+## where in the gun's own frame its case comes out: the port on its right (the rifle's under its dust cover, the SMG's in
+## the receiver's side over the magazine, the shotgun's over the loading port)
+static func case_port(id: String) -> Vector3:
+	match id:
+		"rifle": return Vector3(0.0176, M4Art.yp(530.0), M4Art.zp(1133.0))
+		"smg": return Vector3(SmgArt.RECV_W + 0.0012, SmgArt.yp(722.0), SmgArt.zp(1440.0))
+	return Vector3(ShotgunArt.RECV_W + 0.0012, ShotgunArt.yp(457.0), ShotgunArt.zp(1137.0))
+
+## the shots fired so far taken as seen without this gun's having fired them (another gun's: its count went on meanwhile),
+## so that brought up again it throws no cases, jolts not and shakes not its legs for them (1.74.0: the machine gun did)
+func seen_shots(id: String, shots: int) -> void:
+	var M: Dictionary = models.get(id, {})
+	if M.has("lm"): M.lm.shots = shots; M.lm.smoke_shots = shots
+	if M.has("cs"): M.cs.shots = shots
+
+## the rifle's, the SMG's or the shotgun's cases (CASES), every frame it is in your hands (shots: the count going on): one
+## more out of the port for each shot since the last frame, each up, to the right and back, falling and tumbling its own way
+## (its own random from the shot's number: a replay throws them alike, and the game's own is not touched), gone in 0.5 s
+func cases(id: String, shots: int, dt: float) -> void:
+	var M: Dictionary = models.get(id, {})
+	if not M.has("cs"): return
+	var C: Dictionary = M.cs; var nodes: Array = C.nodes; var ages: Array = C.age; var rs: Array = C.r; var spec: Array = CASES[id]; var n := 0
+	if int(C.shots) < 0 or shots < int(C.shots): C.shots = shots   # (its first frame, or a new stage: the count begun again)
+	else: n = mini(shots - int(C.shots), nodes.size()); C.shots = shots
+	var r := RandomNumberGenerator.new()
+	for j in n:
+		var ci := int(C.next); C.next = (ci + 1) % nodes.size(); r.seed = hash((shots - n + 1 + j) * 7919 + 17)
+		ages[ci] = -float(spec[1]) - 0.045 * j; rs[ci] = r.randf()   # (two in one frame: the first out first, the next 45 ms after it)
+	var port := case_port(id); var v: Vector3 = spec[2]; var spin: float = spec[3]
+	for i in nodes.size():
+		var cs: Node3D = nodes[i]; var age: float = float(ages[i]) + dt; ages[i] = age
+		cs.visible = age >= 0.0 and age < 0.5
+		if cs.visible:
+			var cr: float = rs[i]; var c2 := fposmod(cr * 7.31, 1.0)
+			cs.position = port + Vector3(v.x * (0.85 + 0.3 * c2), v.y * (0.85 + 0.3 * cr), v.z * (0.7 + 0.6 * c2)) * age + Vector3(0, -4.9, 0) * age * age
+			cs.rotation = Vector3(age * 11.0 * spin + cr * 0.6, age * 16.0 * spin + cr * 0.8, age * 5.0 * spin)   # (out along the bore, its mouth forward, then end over end)
 const LMG_GRAB := Vector3(-0.072, -0.03, 0.03)   # (your left hand's place on a drum it holds, from the drum's middle: on its side toward you, at its back face)
 const LMG_AWAY := Vector3(-0.12, -0.34, 0.16)    # (your left hand's place off the gun as it fires, from its place under the handguard: down out of sight)
 const LMG_OUT := Vector3(-0.2, -0.42, 0.07)      # (the old drum pulled down and away out of sight, the next one brought up from there)

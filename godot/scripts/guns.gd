@@ -38,6 +38,9 @@ var kick_rot := 0.0
 var flash_t := 0.0
 var trigger := false
 var trigger_edge := false
+const EDGE_BUF := 0.15
+var _edge_t := 0.0   # a press waiting for the gun (EDGE_BUF)
+var _reload_buf := 0.0   # a reload asked for while the hands were busy, waiting for them (EDGE_BUF, want_reload)
 var wstate := {}
 var shots := 0
 var hits := 0
@@ -85,7 +88,7 @@ func reset(layout: Array) -> void:
 		wstate[id].heat = 0.0; wstate[id].hot = false; wstate[id].smoke_t = 0.0; wstate[id].cool_t = 0.0
 	since_shot = 9.0; _reload_f = 0.0; shots = 0; hits = 0   # the result sheet's accuracy is this stage's alone, as the browser game's
 	cooldown = 0.0; reload_t = 0.0; switch_t = 0.0; pending = null; ads = 0.0; ads_held = false; bloom = 0.0; kick_z = 0.0; kick_rot = 0.0; flash_t = 0.0
-	trigger = false; trigger_edge = false; melee_on = false; melee_t = 0.0; melee_cd = 0.0; _melee_target = null; melee_landed = -1.0; melee_take = 0; melee_pitch = 1.0; _pump_t = -1.0; _auto_reload_t = -1.0; shot_by = ""; fuse_t = 0.0; shot_ages.clear(); _charge_t = -1.0
+	trigger = false; trigger_edge = false; _edge_t = 0.0; _reload_buf = 0.0; melee_on = false; melee_t = 0.0; melee_cd = 0.0; _melee_target = null; melee_landed = -1.0; melee_take = 0; melee_pitch = 1.0; _pump_t = -1.0; _auto_reload_t = -1.0; shot_by = ""; fuse_t = 0.0; shot_ages.clear(); _charge_t = -1.0
 	_cs_phase = ""; _cs = null; darts.clear(); tacks.clear(); bands.clear(); squirts.clear(); pdarts.clear(); throws.clear()
 	loadout = layout.duplicate(); slots = loadout.filter(func(x): return x != null); none = slots.is_empty(); lock_to = ""
 	cur = slots[0] if not none else "pistol"; _heat_cur = cur
@@ -385,7 +388,14 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 	var bolt: bool = W.get("scope", false) and not W.auto   # (a bolt to work after each shot: the sniper rifle's; not the laser rifle, whose scope sits on a gun firing bursts)
 	if (W.pellets > 1 or bolt) and not (toy and cur in ["sniper", "shotgun"]): _pump_t = (0.52 if bolt else 0.28)   # (stage 5's crossbow is drawn again by your hand, the water gun's pump worked by it, their sounds as it goes: Toys.SHOT_SND)
 	if auto_reload and s.mag == 0 and s.reserve > 0: _auto_reload_t = 0.26; _auto_reload_for = cur
-	if not calm: player.shake = maxf(player.shake, 0.18 if (W.pellets > 1 or bolt) else 0.05)
+	if not calm: player.shake = maxf(player.shake, shot_shake(cur, W, toy))
+
+## how hard a shot shakes the view (1.74.0, the skill's weight per action: until then 0.18 for a shotgun or a bolt and 0.05
+## for the rest, so the rocket launcher's was the pistol's): the player's trauma, of which the view shakes the square (Player.feel)
+const SHOT_SHAKE := {"pistol": 0.06, "smg": 0.05, "rifle": 0.07, "lmg": 0.09, "shotgun": 0.18, "sniper": 0.18, "rocket": 0.26, "gl": 0.2, "flame": 0.03, "laser": 0.04}
+static func shot_shake(id: String, W: Dictionary, toy: bool) -> float:
+	var v: float = SHOT_SHAKE.get(id, 0.18 if int(W.get("pellets", 1)) > 1 else 0.05)
+	return v * (0.6 if toy else 1.0)
 
 ## a shot's kick on the view: it jumps up (part of it to stay) and a little aside. Not in 이지모드 on a computer (calm, 1.70.0):
 ## there the view stays where you hold it and does not shake; the gun still kicks in your hands
@@ -510,6 +520,14 @@ func start_reload() -> void:
 	reload_t = W.reload; reload_half = false; _reload_f = 0.0
 	if not toy and cur != "laser": Snd.play("reload0")   # (the laser rifle's steps have their own: LaserArt.RELOAD_SND)
 
+## R, the reload button, the pad's: a reload now if the hands are free; asked while they are busy (a jab, a swap, a throw,
+## the rocket's fuse), it waits for them EDGE_BUF and begins as soon as they are (1.74.0, the skill's input buffer: until
+## then such a press was lost). A full magazine or no rounds left is no reason to wait
+func want_reload() -> void:
+	start_reload()
+	var jammed: bool = w().get("heat", false) and st().hot   # (the hot machine gun says so once, start_reload: no reload waits on it)
+	if reload_t <= 0.0 and not jammed and (busy > 0.0 or melee_on or switch_t > 0.0 or fuse_t > 0.0 or throws.busy()): _reload_buf = EDGE_BUF
+
 func _finish_reload() -> void:
 	var W := w(); var s := st()
 	var take: float = minf(W.mag - s.mag, s.reserve)
@@ -527,7 +545,7 @@ func switch_to(id) -> void:
 func force_to(id: String) -> void:
 	if not slots.has(id): return
 	if fuse_t > 0.0: _launch()
-	melee_on = false; reload_t = 0.0; trigger = false; ads_held = false
+	melee_on = false; reload_t = 0.0; trigger = false; ads_held = false; _reload_buf = 0.0
 	if cur == id and pending == null: return
 	pending = id; switch_t = 0.36; Snd.play("reload0")
 
@@ -588,7 +606,16 @@ func update(dt: float) -> void:
 			or (enemies.robots.mite != null and not enemies.robots.mite.spikes.is_empty() and enemies.robots.mite.shoot_spike(o, f, wall_t, false) != null))   # (a spike missile under the crosshair too)
 		enemies.skip_calm = false
 		if sees or (crate and not held): _auto = true; fire(); _auto = false
-	if trigger and (W.auto or trigger_edge): fire(); trigger_edge = false
+	# a press (1.74.0, the skill's input buffer): fired once, as soon as the gun can, if that is within EDGE_BUF of it (the
+	# pistol still cooling from the last shot, a reload or a swap just ending); held, an automatic gun goes on firing. Until
+	# then a press the gun could not take that frame was lost (and a click quicker than a frame fired nothing: Main holds the
+	# trigger for the step after it now)
+	if trigger_edge: trigger_edge = false; _edge_t = EDGE_BUF
+	if (trigger and W.auto) or _edge_t > 0.0:
+		var n0 := shots; var c0 := cooldown
+		fire()
+		if shots != n0 or cooldown != c0: _edge_t = 0.0   # (taken: a shot, or the dry click of an empty or jammed gun)
+	_edge_t = maxf(0.0, _edge_t - dt)
 	if reload_t > 0.0:
 		reload_t -= dt
 		if toy or cur == "laser":   # each step of a toy's reload has its own sound (and of the laser rifle's, LaserArt.RELOAD_SND)
@@ -603,12 +630,15 @@ func update(dt: float) -> void:
 		var before := switch_t; switch_t -= dt
 		if before > 0.18 and switch_t <= 0.18 and pending != null: cur = pending; pending = null; cooldown = 0.1
 		if switch_t < 0.0: switch_t = 0.0
+	if _reload_buf > 0.0:   # (a reload asked for a moment ago: now, if the hands are free; want_reload)
+		_reload_buf -= dt; start_reload()
+		if reload_t > 0.0: _reload_buf = 0.0
 	W = w()
 	var want_ads := ads_held and reload_t <= 0.0 and switch_t <= 0.0 and not player.sprinting and busy <= 0.0 and not melee_on and not throws.busy()
 	var sp: float = W.get("adsSpeed", 7.0)  # a light SMG comes up to the eye fast, the heavy machine gun slowly
 	ads = clampf(ads + (dt * sp if want_ads else -dt * sp), 0.0, 1.0)
 	var a := ads * ads * (3.0 - 2.0 * ads)
-	if cam: cam.fov = lerpf(base_fov, W.adsFov * (1.0 if W.get("scope", false) else base_fov / 74.0), a)
+	if cam: cam.fov = lerpf(base_fov, W.adsFov * (1.0 if W.get("scope", false) else base_fov / 74.0), a) + player.fov_kick * (1.0 - a)   # (a blast's zoom punch, Player.punch: not through the sights)
 	kick_z *= exp(-dt * 14); kick_rot *= exp(-dt * 12)
 	if flash_t > 0.0: flash_t -= dt
 	# what the player's legs and eyes need to know about the gun

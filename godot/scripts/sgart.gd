@@ -223,6 +223,15 @@ static func _stock(k: ArtKit) -> void:   # the telescoping stock: its adapter wi
 
 # ---------------- its parts (the customisation's) ----------------
 ## the muzzle parts, in the barrel's place: each ends where the game puts its flash (GunModels.MOUNT_GEO's 0.10 for the can)
+## the empty shell thrown out of the port as the pump comes back (GunModels.cases, 1.74.0), in its own frame: its brass head
+## at the origin (its rim, the primer in its middle), its mouth toward -z: the red hull, its crimp opened by the shot
+static func shell(k: ArtKit) -> void:
+	k.paint(C_BRASS, 0.85, 0.3, M4Art.PLAIN)
+	M4Art.bore(k, 0.0, [[0.0, 0.0], [0.0109, 0.0], [0.0109, 0.0013], [0.0103, 0.0017], [0.0103, 0.013], [0.0098, 0.0136]], 18, 0.0)
+	k.paint(Color("b5262b"), 0.0, 0.55, M4Art.PLAIN)
+	M4Art.bore(k, -0.012, [[0.0101, 0.0], [0.0101, 0.054], [0.0106, 0.057], [0.0096, 0.0575]], 18, 0.0, 0.0, 0.0, TAU, false)
+	k.paint(Color("8a6a2e"), 0.8, 0.4, M4Art.PLAIN); M4Art.bore(k, 0.0004, [[0.0, 0.0], [0.0032, 0.0]], 12, 0.0, 0.0, 0.0, TAU, false)
+
 static func sup(k: ArtKit) -> void:   # the suppressor: a fat can ending at -0.72
 	var zb := zp(93.0) + 0.006; var L := zb - (-0.72)
 	bore(k, zb, [[0.0124, 0.0], [0.0172, 0.006], [0.0178, 0.012], [0.0178, L - 0.008], [0.0172, L - 0.003], [0.0128, L], [0.0062, L]], 32)

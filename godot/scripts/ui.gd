@@ -63,6 +63,9 @@ var do_map: Callable; var do_map_close: Callable
 var map_short := false   # a short landscape screen: the map on the left, the rest beside it
 var pa_note: Label; var pa_body: VBoxContainer
 var ov: Dictionary = {}
+## 움직임 줄이기 (1.74.0, Main.apply_settings): the windows fade in and out without growing or shrinking, the buttons do not
+## sink or lift, the result's numbers land without their pop
+static var calm := false
 
 # ---------------- small builders ----------------
 func lbl(text: String, font: Font, size: int, color: Color, wrap := false) -> Label:
@@ -151,7 +154,7 @@ func layout() -> void:
 	_layout_maps(); _layout_ask()
 	if ov.has("grid"): (ov.grid as GridContainer).columns = 5 if size.x >= 560 else 2   # the result's five numbers: on one line, or two to a line on a narrow screen
 	for key in screens: _size_panel(screens[key])
-	_layout_menu(); _layout_title()
+	_layout_menu(); _layout_title(); _place_note()
 	if shop_list != null and cur == "shop" and _shop_cols_drawn != shop_cols(): render_shop()   # (the window widened or narrowed past SHOP_WIDE: its rows one or two to a line again)
 
 ## a screen's window in the middle at the top: as wide as its own width (the shop's wider with its rows two to a line) or the
@@ -164,13 +167,14 @@ func _size_panel(root: Control) -> void:
 func show_screen(key: String) -> void:
 	var was := cur
 	cur = key
+	if key != was: trail.push_back(key if key != "" else "싸움"); trail = trail.slice(-8)
 	for k in screens: (screens[k] as Control).visible = k == key
 	_opening = true   # (opened afresh: its list starts at the top)
 	if key == "title" or key == "menu": title_login = false   # (the account's screen left without signing in, or signed in: done either way)
 	match key:
 		"title": refresh_title()
 		"menu": page_to(sel); refresh_menu()   # (the board on the page with the stage picked)
-		"shop": render_shop(); _shop_open_motion()
+		"shop": render_shop()
 		"loadout": render_loadout()
 		"custom": render_custom()
 		"codex": render_codex()
@@ -180,7 +184,7 @@ func show_screen(key: String) -> void:
 		"pause": render_pause()
 		"brief": _brief_gear()   # (back from the layout or the shop: the guns to deploy with, the kit, whether 출동 can be pressed)
 		"over": _over_money()    # (back from the shop: the bag as it is now)
-	if was == "shop" and key != "shop": _shop_close_motion()
+	if was != key: _win_motion(was, key)   # (every window's way in and out, the shop's since 1.71.0, all of them since 1.74.0)
 	_opening = false
 	if key != "": _focus_first.call_deferred(screens[key])
 
@@ -199,8 +203,9 @@ func _hold_scroll(list: Control) -> void:
 var key_mode := false   # a touch screen a key has been pressed on: its focus shown from then on
 func _focus_first(n: Node) -> void:
 	if is_touch and not key_mode: return   # (1.65.0: a finger has no use for the focus, and its ring round 출동 looked like a choice made)
+	if not is_instance_valid(n) or bool(n.get_meta("ghost", false)): return   # (a window gone again in the frame it came, as 출동 at once after the briefing: on its way out, it takes no focus. _ghost)
 	for c in n.find_children("*", "Button", true, false):
-		if (c as Button).is_visible_in_tree() and not (c as Button).disabled and (c as Button).has_meta("first"):
+		if (c as Button).is_visible_in_tree() and not (c as Button).disabled and (c as Button).focus_mode != Control.FOCUS_NONE and (c as Button).has_meta("first"):
 			var keyed := title_keyed; title_keyed = false; (c as Button).grab_focus(); title_keyed = keyed   # (the focus a screen gives as it opens: no words for it, _title_focus)
 			return
 
@@ -229,7 +234,45 @@ func _touch_fit(n: Node) -> void:
 		p = p.get_parent()
 
 func _ready() -> void:
-	get_tree().node_added.connect(_touch_fit)
+	get_tree().node_added.connect(_touch_fit); get_tree().node_added.connect(_feel_fit)
+
+## a button's feel (1.74.0, the skill's 9c and 3: "hover lifts, press sinks", each with its own sound): the mouse coming onto it
+## lifts it a little (LIFT) with a breath of a tick (ui_hover, a real mouse's only: a finger's touch shows no hover); pressed down
+## it sinks (SINK) and springs back as it is let go; taken (pressed), a soft click (ui_press). It grows about its middle and moves
+## nothing beside it (a scale: the lists lay them out). Not the 초기화면's boxes (their own frame, and the words that follow the
+## mouse over them), nor a disabled one (it shakes: shake). 움직임 줄이기 (calm): the sounds alone
+const LIFT := 1.03; const SINK := 0.95
+var _hover_at := -1.0   # (the last hover's tick: not more than one in 60 ms as the mouse runs down a list)
+func _feel_fit(n: Node) -> void:
+	if not n is BaseButton or n.has_meta("felt") or not is_ancestor_of(n): return
+	var b := n as BaseButton; b.set_meta("felt", true)
+	var lift := not b.has_meta("key") and not (b is OptionButton)   # (the 초기화면's boxes; a drop-down's list opens over it)
+	b.mouse_entered.connect(func() -> void:
+		if is_touch or b.disabled or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): return
+		if lift: _btn_to(b, LIFT, 0.09)
+		var now := Time.get_ticks_msec() / 1000.0
+		if now - _hover_at > 0.06: _hover_at = now; Snd.play("ui_hover"))
+	b.mouse_exited.connect(func() -> void: if lift: _btn_to(b, 1.0, 0.1))
+	b.button_down.connect(func() -> void: if lift and not b.disabled: _btn_to(b, SINK, 0.05))
+	b.button_up.connect(func() -> void: if lift: _btn_to(b, LIFT if (b.is_hovered() and not is_touch) else 1.0, 0.16, true))
+	b.pressed.connect(func() -> void: Snd.play("ui_press"))
+func _btn_to(b: BaseButton, k: float, sec: float, spring := false) -> void:
+	if calm or not b.is_inside_tree():
+		b.scale = Vector2.ONE; return
+	var tw: Tween = b.get_meta("tw") if b.has_meta("tw") else null
+	if tw != null and tw.is_valid(): tw.kill()
+	if is_equal_approx(b.scale.x, k): return
+	b.pivot_offset = b.size / 2.0
+	tw = create_tween().set_ignore_time_scale(true); b.set_meta("tw", tw)
+	tw.tween_property(b, "scale", Vector2.ONE * k, sec).set_trans(Tween.TRANS_BACK if spring else Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+## every button at its size (the look over the screen: settle_motion)
+func _settle_buttons() -> void:
+	for b in find_children("*", "BaseButton", true, false):
+		if b.has_meta("tw"):
+			var tw: Tween = b.get_meta("tw")
+			if tw != null and tw.is_valid(): tw.kill()
+			b.remove_meta("tw")
+		(b as Control).scale = Vector2.ONE
 
 ## a keyboard on a touch screen (a tablet's): from its first key on, the screens' first buttons take the focus as on a computer
 func _input(e: InputEvent) -> void:
@@ -246,7 +289,7 @@ func _input(e: InputEvent) -> void:
 func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE   # (already in the tree: the offsets must be set too)
 	tac = TacMap.new(); tac.game = game; tac.f_mono = f_mono; tac.f_bold = f_bold
-	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask()
+	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask(); _build_error(); _build_notice()
 	resized.connect(layout); layout()
 
 # ================= the 초기화면 (1.68.0, the owner's): the screen the game opens on =================
@@ -381,6 +424,7 @@ func title_tick(dt: float) -> void:
 	_title_show(k, "mouse"); title_hint.position = hint_at(title_mouse, title_hint.size)
 func _process(dt: float) -> void:
 	if title_wait_key != "": title_tick(dt)
+	notice_tick(dt); count_tick(dt)
 ## a mode's box given the focus: by a key (title_keyed), who it is for beside the box at once; not the focus the screen gives its
 ## first box as it opens, nor a press's
 func _title_focus(b: Button) -> void:
@@ -1087,38 +1131,61 @@ func _bag_to(n: int) -> void:
 	_bag_tw.tween_callback(func() -> void: shop_money.pivot_offset = shop_money.size / 2.0)   # (about the middle of the number as it ends)
 	_bag_tw.tween_property(shop_money, "scale", Vector2.ONE * 1.2, 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_bag_tw.tween_property(shop_money, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-## the shop's window opening: from 94 % and clear to its size with a small overshoot, in SHOP_IN, the dim behind it fading in;
-## closing: the screen under it there at once (the next press is its), the window going to 96 % and clear in SHOP_OUT, faster
-## than it came, taking no press or focus meanwhile
-const SHOP_IN := 0.2; const SHOP_OUT := 0.12
-var _shop_tw: Tween = null
-func _shop_parts() -> Array:
-	var root: Control = screens.shop; return [root, root.get_meta("panel"), root.get_child(0)]
-func _shop_open_motion() -> void:
-	var q := _shop_parts(); var p: Control = q[1]; var dim: Control = q[2]
-	_shop_settle(); p.pivot_offset = p.size / 2.0; p.scale = Vector2.ONE * 0.94; p.modulate.a = 0.0; dim.modulate.a = 0.0
-	_shop_tw = create_tween().set_parallel(true).set_ignore_time_scale(true)
-	_shop_tw.tween_property(p, "scale", Vector2.ONE, SHOP_IN).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_shop_tw.tween_property(p, "modulate:a", 1.0, SHOP_IN * 0.7).set_ease(Tween.EASE_OUT)
-	_shop_tw.tween_property(dim, "modulate:a", 1.0, SHOP_IN * 0.7)
-func _shop_close_motion() -> void:
-	var q := _shop_parts(); var root: Control = q[0]; var p: Control = q[1]; var dim: Control = q[2]
-	_shop_settle(); root.visible = true; _ghost(root, true); p.pivot_offset = p.size / 2.0
-	_shop_tw = create_tween().set_parallel(true).set_ignore_time_scale(true)
-	_shop_tw.tween_property(p, "scale", Vector2.ONE * 0.96, SHOP_OUT).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_shop_tw.tween_property(p, "modulate:a", 0.0, SHOP_OUT).set_ease(Tween.EASE_IN)
-	_shop_tw.tween_property(dim, "modulate:a", 0.0, SHOP_OUT)
-	_shop_tw.chain().tween_callback(_shop_settle)
-## every motion in the shop ended where it goes (for the look over the screen, and the checks): the window at rest, the bag
-## at what is in it
+## a window opening (1.71.0 the shop's, 1.74.0 every window's: the skill's 9c): from 94 % and clear to its size with a small
+## overshoot, in SHOP_IN, the dim behind it fading in, and the sound of it (ui_open); closing: the screen under it there at once
+## (the next press is its), the window going to 96 % and clear in SHOP_OUT, faster than it came, taking no press or focus
+## meanwhile (ui_close as it goes back to the fight or the menu's board, not as another window takes its place). A screen without a
+## window (the 초기화면, the 메인메뉴's board) fades in. 움직임 줄이기 (calm): the fades alone, nothing grows or shrinks
+const SHOP_IN := 0.2; const SHOP_OUT := 0.12; const FADE_IN := 0.15
+var _win_tw := {}   # a screen's key -> its motion under way
+var _shop_tw: Tween:
+	get: return _win_tw.get("shop")
+func _win_parts(key: String) -> Array:
+	var root: Control = screens[key]; return [root, root.get_meta("panel"), root.get_child(0)]
+func _win_motion(was: String, key: String) -> void:
+	if not is_inside_tree(): return   # (a sheet shown before the UI is on the screen: no tween to run it)
+	if was != "" and screens.has(was) and (screens[was] as Control).has_meta("panel"): _win_close(was, key == "" or not (screens.get(key, self) as Control).has_meta("panel"))
+	if key == "" or not screens.has(key): return
+	if (screens[key] as Control).has_meta("panel"): _win_open(key)
+	else: _fade_in(key)
+func _win_open(key: String) -> void:
+	var q := _win_parts(key); var p: Control = q[1]; var dim: Control = q[2]
+	_win_settle(key); p.pivot_offset = p.size / 2.0; p.scale = Vector2.ONE * (1.0 if calm else 0.94); p.modulate.a = 0.0; dim.modulate.a = 0.0
+	var tw := create_tween().set_parallel(true).set_ignore_time_scale(true); _win_tw[key] = tw
+	if not calm: tw.tween_property(p, "scale", Vector2.ONE, SHOP_IN).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(p, "modulate:a", 1.0, SHOP_IN * 0.7).set_ease(Tween.EASE_OUT)
+	tw.tween_property(dim, "modulate:a", 1.0, SHOP_IN * 0.7)
+	Snd.play("ui_open")
+func _win_close(key: String, heard: bool) -> void:
+	var q := _win_parts(key); var root: Control = q[0]; var p: Control = q[1]; var dim: Control = q[2]
+	_win_settle(key); root.visible = true; _ghost(root, true); p.pivot_offset = p.size / 2.0
+	var tw := create_tween().set_parallel(true).set_ignore_time_scale(true); _win_tw[key] = tw
+	if not calm: tw.tween_property(p, "scale", Vector2.ONE * 0.96, SHOP_OUT).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(p, "modulate:a", 0.0, SHOP_OUT).set_ease(Tween.EASE_IN)
+	tw.tween_property(dim, "modulate:a", 0.0, SHOP_OUT)
+	tw.chain().tween_callback(_win_settle.bind(key))
+	if heard: Snd.play("ui_close")
+## the 초기화면 and the 메인메뉴: there in a fade (FADE_IN), not a hard cut
+func _fade_in(key: String) -> void:
+	var root: Control = screens[key]; _win_settle(key); root.modulate.a = 0.0
+	var tw := create_tween().set_ignore_time_scale(true); _win_tw[key] = tw
+	tw.tween_property(root, "modulate:a", 1.0, FADE_IN).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(_win_settle.bind(key))
+## every motion ended where it goes (for the look over the screen, and the checks): the windows at rest, the bag at what is in it,
+## the buttons at their size, the result's numbers at their sums
 func settle_motion() -> void:
 	if _bag_tw != null: _bag_tw.kill(); _bag_tw = null; _bag_shown = _bag_goal; shop_money.text = "가방 " + Store.won(_bag_goal); shop_money.scale = Vector2.ONE
-	if _shop_tw != null: _shop_settle()
-## the window's motion ended where it goes: at rest at its size, clear; hidden unless the shop is the screen
-func _shop_settle() -> void:
-	if _shop_tw != null: _shop_tw.kill(); _shop_tw = null
-	var q := _shop_parts(); var root: Control = q[0]; var p: Control = q[1]; var dim: Control = q[2]
-	_ghost(root, false); p.scale = Vector2.ONE; p.modulate.a = 1.0; dim.modulate.a = 1.0; root.visible = cur == "shop"
+	for k in _win_tw.keys(): _win_settle(k)
+	_settle_buttons(); _count_settle()
+## a screen's motion ended where it goes: its window at rest at its size, clear; hidden unless it is the screen
+func _win_settle(key: String) -> void:
+	var tw: Tween = _win_tw.get(key)
+	if tw != null: tw.kill(); _win_tw.erase(key)
+	var root: Control = screens[key]; root.modulate.a = 1.0
+	if root.has_meta("panel"):
+		var q := _win_parts(key); var p: Control = q[1]; var dim: Control = q[2]
+		_ghost(root, false); p.scale = Vector2.ONE; p.modulate.a = 1.0; dim.modulate.a = 1.0
+	root.visible = cur == key
 ## a window going away over the screen after it: no press reaches it, nothing in it keeps or takes the focus
 func _ghost(root: Control, on: bool) -> void:
 	if bool(root.get_meta("ghost", false)) == on: return
@@ -1466,8 +1533,12 @@ func _slider(name: String, key: String, lo: float, hi: float, step: float, show:
 	var h := hbox(10); var n := lbl(name, f_body, 14, INK); n.custom_minimum_size = Vector2(96, 0); h.add_child(n)
 	var sl := HSlider.new(); sl.min_value = lo; sl.max_value = hi; sl.step = step; sl.value = float(Store.settings[key]); sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sl.custom_minimum_size = Vector2(0, 44); sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(sl)
 	var o := lbl(show.call(sl.value), f_mono, 13, SODIUM); o.custom_minimum_size = Vector2(40, 0); h.add_child(o)
-	sl.value_changed.connect(func(v: float) -> void: Store.settings[key] = v; o.text = show.call(v); Store.persist_settings(); on_settings.call())
+	sl.value_changed.connect(func(v: float) -> void:
+		Store.settings[key] = v; o.text = show.call(v); Store.persist_settings(); on_settings.call()
+		var now := Time.get_ticks_msec() / 1000.0   # (a detent's tick as it moves, 1.74.0: no more than one in 40 ms; at its new level
+		if now - _slide_at > 0.04: _slide_at = now; Snd.play("ui_slide"))   # for 음량 and 효과음, so the level is heard as it is set)
 	return h
+var _slide_at := -1.0
 
 func _check(name: String, key: String, dflt := false) -> CheckBox:
 	var c := CheckBox.new(); c.text = name; c.button_pressed = bool(Store.settings.get(key, dflt)); c.add_theme_font_override("font", f_body); c.add_theme_font_size_override("font_size", 14); c.custom_minimum_size = Vector2(0, 44)
@@ -1492,6 +1563,7 @@ func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 	into.add_child(_slider("터치 감도" if is_touch else "마우스 감도", "sens", 0.2, 3.0, 0.1, func(v: float) -> String: return "%.1f" % v))
 	into.add_child(_slider("음량", "vol", 0.0, 1.0, 0.05, func(v: float) -> String: return str(roundi(v * 100))))
 	into.add_child(_slider("음악", "music", 0.0, 1.0, 0.05, func(v: float) -> String: return str(roundi(v * 100))))   # (stage 5's music)
+	into.add_child(_slider("효과음", "sfx", 0.0, 1.0, 0.05, func(v: float) -> String: return str(roundi(v * 100))))   # (1.74.0: the sounds, under 음량 as the music is)
 	# the mode, chosen on the 초기화면 (1.68.0): what it turns on, and from the 메인메뉴's settings the way back there to change it.
 	# 1.70.0 (the owner's): 이지모드's corpse shot may be turned off (its auto-fire may not, but on the Android app and a tablet,
 	# 이지모드 alone there: no mode to show, its two switches); 하드모드 never has either
@@ -1534,6 +1606,23 @@ func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 	var ho := _option(HP_NUM.map(func(h): return h[1]), hi, func(j: int) -> void: Store.settings.hpNum = HP_NUM[j][0]; Store.persist_settings())
 	ho.set_meta("hp_num", true); hr.add_child(ho)
 	into.add_child(lbl("맞힌 적의 체력바 위에 남은 체력이 숫자로 잠깐 뜹니다. 보스급만 고르면 보스와 여왕벌드론, 용암 거수에게만 뜹니다 (체력바는 그대로 보입니다).", f_body, 12, STEEL, true))
+	_ease_rows(into)
+
+## 1.74.0 (the skill game-detail-bar's 9d and 10): how much the view shakes, the flashes and the motion toned down, and on a computer
+## the right button and Shift as switches and the whole screen. Kept with the settings (never the save), as the rest
+func _ease_rows(into: VBoxContainer) -> void:
+	into.add_child(_head("화면과 조작"))
+	var sh := _slider("화면 흔들림", "shake", 0.0, 1.0, 0.05, func(v: float) -> String: return str(roundi(v * 100)) + "%"); sh.set_meta("ease", "shake"); into.add_child(sh)
+	var er := HFlowContainer.new(); er.add_theme_constant_override("h_separation", 16); er.add_theme_constant_override("v_separation", 4); er.set_meta("ease_row", true); into.add_child(er)
+	er.add_child(_check("번쩍임 줄이기", "flashLess")); er.add_child(_check("움직임 줄이기", "motionLess"))
+	if not is_touch:
+		er.add_child(_check("우클릭 조준 전환", "adsToggle")); er.add_child(_check("Shift 달리기 전환", "runToggle"))
+		if can_full(): er.add_child(_check("전체 화면", "full"))
+	into.add_child(lbl("화면 흔들림: 총을 쏘거나 맞거나 가까이서 터질 때 화면이 흔들리는 정도 · 번쩍임 줄이기: 총구 불빛과 맞을 때의 붉은 화면을 어둡게 · 움직임 줄이기: 맞을 때 화면이 밀리는 것, 폭발과 보스 처치 때 시야가 커졌다 작아지는 것, 총의 흔들림, 창이 튀어나오는 움직임을 끔"
+		+ ("" if is_touch else " · 조준·달리기 전환: 누르고 있지 않아도 되게 한 번 눌러 켜고 다시 눌러 끔 (달리기는 앞으로 가기를 멈추면 꺼짐)") + (" · 전체 화면: F11이나 Alt+Enter로도 바꿈" if can_full() else ""), f_body, 12, STEEL, true))
+## the 전체 화면 switch: a computer's own window (Windows, Linux), not the web's (the browser's) nor the phone app's (always whole)
+static func can_full() -> bool:
+	return not OS.has_feature("web") and not OS.has_feature("mobile")
 
 ## the 무적 switch among the settings: always in developer mode (no word under it); without it (1.51.0, the owner's) from the
 ## menu once anything is won, and in a fight only where you have won before (Store.replay_here), with a word on what it does
@@ -1592,7 +1681,8 @@ func _build_dialog() -> void:
 	mr.add_child(btn("Gmail로 보내기", "ghost", func() -> void: _send_mail("gmail")))
 	mr.add_child(btn("메일 내용 복사", "ghost", func() -> void: _copy_mail()))
 	mail_box.add_child(lbl("보내 둔 메일 속 코드를 다른 기기나 다시 설치한 앱의 메인 메뉴 '불러오기'에 넣으면 이어서 할 수 있습니다. 메일 앱이 열리지 않으면 '메일 내용 복사'로 복사해 직접 보내세요. 주소는 이 기기에만 기억됩니다.", f_body, 12, STEEL, true))
-	dlg_ok = btn("확인", "primary", _dialog_ok); dlg_ok.set_meta("first", true); dlg_cancel = btn("닫기", "ghost", close_sub)
+	dlg_ok = btn("확인", "primary", _dialog_ok); dlg_ok.set_meta("first", true); dlg_cancel = btn("닫기", "ghost", func() -> void: if dlg_kind == "quit": do_resume.call()
+	else: close_sub())
 	s[2].add_child(dlg_ok); s[2].add_child(dlg_cancel); s[2].move_child(dlg_ok, 0); s[2].move_child(dlg_cancel, 1)
 
 ## the reset's button is red
@@ -1603,7 +1693,7 @@ func _danger(b: Button, on: bool) -> void:
 
 func open_dialog(kind: String) -> void:
 	dlg_kind = kind; dlg_msg.text = ""; dlg_in.visible = kind == "save" or kind == "load" or kind == "dev"; dlg_in.secret = kind == "dev"; dlg_in.editable = kind != "save"; dlg_in.text = ""; dlg_ok.visible = true
-	dlg_in.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER if kind == "dev" else LineEdit.KEYBOARD_TYPE_DEFAULT; mail_box.visible = kind == "save"; _danger(dlg_ok, kind == "reset")
+	dlg_in.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER if kind == "dev" else LineEdit.KEYBOARD_TYPE_DEFAULT; mail_box.visible = kind == "save"; _danger(dlg_ok, kind == "reset" or kind == "quit")
 	dlg_in.visible = kind == "load" or kind == "dev"; (dlg_code.get_meta("box") as Control).visible = kind == "save"
 	match kind:
 		"save":
@@ -1616,15 +1706,25 @@ func open_dialog(kind: String) -> void:
 		"reset":
 			dlg_head.text = "진행 상황 초기화 · " + Store.MODE_NAME[Store.mode()]; dlg_title.text = "모두 지울까요?"; dlg_ok.text = "초기화"; dlg_cancel.text = "취소"
 			dlg_text.text = Store.MODE_NAME[Store.mode()] + "의 돈, 열린 스테이지, 깬 기록, 최단 기록, 무기 편성, 대여 중인 무기, 가진 총, 아이템과 상아, 총기 커스텀을 모두 지우고 처음 상태로 돌아갑니다" + _other_mode_kept() + ". 되돌릴 수 없으니 필요하면 먼저 저장 코드를 받아 두세요. 설정(감도, 음량, 개발자 모드)은 그대로입니다." + (" 로그인 중이라 계정에 저장된 진행 상황도 함께 지워집니다." if Cloud.signed_in() else "")
+		"quit":   # (1.74.0, the skill's 9a: quitting asks, with 계속하기 the answer the first key gives)
+			dlg_head.text = "작전 포기"; dlg_title.text = "작전을 포기할까요?"; dlg_ok.text = "작전 포기"; dlg_cancel.text = "계속하기"
+			dlg_text.text = quit_text()
 		"dev":
 			dlg_head.text = "개발자 모드"; dlg_title.text = "비밀번호"; dlg_ok.text = "켜기"; dlg_cancel.text = "취소"; dlg_in.placeholder_text = "비밀번호"
 			dlg_text.text = "개발자 모드를 켜려면 비밀번호를 넣으세요. 켜면 모든 스테이지와 모든 총, 아이템을 무료로 쓸 수 있고 무적이 됩니다(무적은 설정에서 끌 수 있습니다)."
 	# the first press: as there, the reset and the save start on 취소/닫기 (so one Enter or Space wipes nothing), the load and the
 	# password on their box (focused below, after the screen's first button)
-	var calm := kind == "save" or kind == "reset"
-	(dlg_cancel if calm else dlg_ok).set_meta("first", true); (dlg_ok if calm else dlg_cancel).remove_meta("first")
+	var careful := kind == "save" or kind == "reset" or kind == "quit"
+	(dlg_cancel if careful else dlg_ok).set_meta("first", true); (dlg_ok if careful else dlg_cancel).remove_meta("first")
 	open_sub("dlg")
-	if dlg_in.visible: dlg_in.grab_focus.call_deferred()
+	if dlg_in.visible: _focus_box.call_deferred(dlg_in)
+
+## what giving up the fight costs, said before it is done: the money it has made so far (the bag goes back to what you came in
+## with: Game.forfeit), and the rented guns given back
+func quit_text() -> String:
+	var lost := 0
+	if Store.money_lock != null: lost = maxi(0, int(Store.save.money) - int(Store.money_lock))
+	return ("지금 나가면 이번 작전에서 번 %s을 잃고 메인 메뉴로 돌아갑니다." % Store.won(lost) if lost > 0 else "지금 나가면 이번 작전은 기록 없이 끝나고 메인 메뉴로 돌아갑니다.") + " 빌린 무기는 반납되고, 가지고 들어온 돈과 총은 그대로입니다."
 
 ## (1.70.0: each mode its own progress) the other mode's left as it is, said where there is one to play (not on the Android app
 ## nor a tablet: 이지모드 alone there)
@@ -1661,6 +1761,8 @@ func _dialog_ok() -> void:
 			set_msg.text = "불러왔습니다 · 가방 " + Store.won(Store.save.money) + " · 깬 스테이지 " + (", ".join(done) if not done.is_empty() else "없음"); on_settings.call()
 		"reset":
 			Store.replace_save(); Snd.play("reload0"); close_sub(); set_msg.text = Store.MODE_NAME[Store.mode()] + "의 진행 상황을 모두 지웠습니다"; on_settings.call()
+		"quit":
+			back_stack.clear(); do_quit.call()
 		"dev":
 			if SaveCode.dev_hash(dlg_in.text.strip_edges()) != SaveCode.DEV_HASH: dlg_msg.text = "비밀번호가 틀렸습니다"; Snd.play("empty"); return
 			Store.settings.dev = true; Store.settings.god = true; Store.persist_settings(); close_sub(); set_msg.text = "개발자 모드 · 모든 스테이지와 모든 총을 쓸 수 있고 무적입니다"; render_settings()
@@ -1700,8 +1802,8 @@ func _account_mode(m: String) -> void:
 	ac_mode = m; ac_msg.text = ""; render_account()
 	if not is_touch and ac_id != null: _focus_box.call_deferred(ac_id)   # (a phone's keyboard comes up when the box is tapped, not before)
 
-func _focus_box(e) -> void:
-	if is_instance_valid(e) and (e as Control).is_inside_tree() and (e as Control).is_visible_in_tree(): (e as Control).grab_focus()
+func _focus_box(e) -> void:   # (only what can take it: a window on its way out takes none, _ghost; asked of one, the engine warns)
+	if is_instance_valid(e) and (e as Control).is_inside_tree() and (e as Control).is_visible_in_tree() and (e as Control).focus_mode != Control.FOCUS_NONE: (e as Control).grab_focus()
 
 ## a box to type in. On a phone the list moves the box to the top when it is tapped, clear of the keyboard
 func _field(hint: String, secret := false, max_len := 64) -> LineEdit:
@@ -2193,7 +2295,7 @@ func _build_pause() -> void:
 	var s := sheet("pause", "작업 지시서 · 단독 작전", "YRD-PAUSE", 560.0); pa_body = s[1]
 	var b := btn("계속하기", "primary", func() -> void: do_resume.call()); b.set_meta("first", true)
 	var bm := btn("지도", "ghost", func() -> void: do_map.call("pause"))
-	var b1 := btn("상점", "ghost", func() -> void: shop_ctx = sel; open_sub("shop")); var b2 := btn("무기 편성", "ghost", func() -> void: open_sub("loadout")); var b3 := btn("작전 포기", "ghost", func() -> void: do_quit.call())
+	var b1 := btn("상점", "ghost", func() -> void: shop_ctx = sel; open_sub("shop")); var b2 := btn("무기 편성", "ghost", func() -> void: open_sub("loadout")); var b3 := btn("작전 포기", "ghost", func() -> void: open_dialog("quit"))   # (asked first, 계속하기 the answer ready: 1.74.0)
 	for i in 5: s[2].add_child([b, bm, b1, b2, b3][i]); s[2].move_child([b, bm, b1, b2, b3][i], i)
 
 func render_pause() -> void:
@@ -2204,11 +2306,94 @@ func render_pause() -> void:
 	_settings_rows(pa_body, false)
 var pa_note_text := ""
 
+# ================= the error card (1.74.0, the skill game-detail-bar's 12) =================
+# A script error (ErrorWatch) shows this over whatever is on the screen, the fight paused under it (Main.show_error): what
+# happened in a line, that the save is safe (it is only written by what went right: the last good one stays), and the ways on:
+# 계속하기 (the game runs on after a script error), 다시 시도 (the stage from its briefing again; elsewhere the card closes),
+# 메인 메뉴로 (out of the fight as 작전 포기 leaves it), 내용 복사 (the details for a bug report: the message, where, the
+# version, the stage and screen, the last screens). More errors after it count on the card, not a card each
+var er_text: Label; var er_more: Label; var er_again: Button; var do_error: Callable
+var er_detail := ""; var er_n := 0
+var trail: Array = []   # the last screens shown, for the details (show_screen)
+func _build_error() -> void:
+	var s := sheet("error", "오류 보고", "YRD-ERR", 560.0); var body: VBoxContainer = s[1]
+	body.add_child(lbl("문제가 생겼습니다", f_title, 30, INK))
+	er_text = lbl("", f_body, 13, INK, true); body.add_child(er_text)
+	er_more = lbl("", f_mono, 12, STEEL, true); body.add_child(er_more)
+	var go := btn("계속하기", "primary", func() -> void: if do_error.is_valid(): do_error.call("go")); go.set_meta("first", true)
+	er_again = btn("다시 시도", "ghost", func() -> void: if do_error.is_valid(): do_error.call("again"))
+	var menu := btn("메인 메뉴로", "ghost", func() -> void: if do_error.is_valid(): do_error.call("menu"))
+	var copy := btn("내용 복사", "ghost", copy_error)
+	for i in 4: s[2].add_child([go, er_again, menu, copy][i]); s[2].move_child([go, er_again, menu, copy][i], i)
+	er_msg = s[3]
+var er_msg: Label
+## the card for the errors just caught (or the count going up on it, if it is on show already)
+func show_error(errs: Array, version: String, where: String) -> void:
+	if errs.is_empty(): return
+	er_n += errs.size()
+	if cur == "error":
+		er_more.text = "오류 %d번 · 처음 것: %s" % [er_n, str(errs[0].msg)]; return
+	er_n = errs.size(); var e: Dictionary = errs[0]; er_msg.text = ""
+	er_text.text = "게임 코드에 오류가 나서 방금 하던 일 하나가 끝나지 못했습니다. 진행 상황은 마지막으로 저장된 그대로 안전합니다. 계속하기로 이어서 하고, 이상하면 다시 시도하거나 메인 메뉴로 나가 주세요. 내용 복사를 눌러 버그 제보에 붙여 주시면 고치는 데 도움이 됩니다."
+	er_more.text = "오류 %d번 · %s" % [er_n, str(e.msg)]
+	er_again.visible = in_stage
+	er_detail = "야르 07 %s · %s\n%s\n%s\n위치: %s\n화면: %s · 지나온 화면: %s\n기기: %s %s" % [version, Time.get_datetime_string_from_system(), str(e.msg), str(e.get("at", "")), where, cur if cur != "" else "싸움", " > ".join(PackedStringArray(trail)), OS.get_name(), "웹" if OS.has_feature("web") else ""]
+	Snd.play("ui_error"); open_sub("error")
+func copy_error() -> void:
+	DisplayServer.clipboard_set(er_detail)
+	if OS.has_feature("web"): JavaScriptBridge.eval("try{navigator.clipboard.writeText(%s)}catch(e){}" % JSON.stringify(er_detail))
+	er_msg.text = "오류 내용을 복사했습니다 · 버그 제보에 붙여 주세요"
+
+# ================= the notice at the foot of the screen (1.74.0, the skill's 12: "storage can fail") =================
+# A small line over any screen, letting every press through: the save that could not be read and its last good copy read
+# instead (once, on the 초기화면), or the storage refusing what is written (as long as it does, Store.storage_failed: the menus
+# show it here, a fight in its chips, Hud._items). It slides up and fades in with its two notes (ui_toast), and out again
+var note_box: PanelContainer; var note_lbl: Label; var _note_tw: Tween = null; var note_left := 0.0; var note_keep := false
+func _build_notice() -> void:
+	note_box = PanelContainer.new(); note_box.mouse_filter = Control.MOUSE_FILTER_IGNORE; note_box.visible = false
+	var sb := _box(Color(NIGHT, 0.96), Color(ALARM, 0.8), 1, 10); sb.content_margin_left = 14; sb.content_margin_right = 14; note_box.add_theme_stylebox_override("panel", sb)
+	note_lbl = lbl("", f_bold, 13, INK, true); note_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE; note_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; note_box.add_child(note_lbl)
+	add_child(note_box)
+## a notice for sec seconds (keep: until notice_off)
+func notice(text: String, sec := 6.0, keep := false) -> void:
+	if note_box == null: return
+	var was := note_on and note_lbl.text == text
+	note_lbl.text = text; note_left = sec; note_keep = keep; _place_note(); note_on = true
+	if was: return
+	note_box.visible = cur != ""; Snd.play("ui_toast")
+	if _note_tw != null: _note_tw.kill()
+	note_box.modulate.a = 0.0; var y0 := note_box.position.y; note_box.position.y = y0 + (0.0 if calm else 12.0)
+	_note_tw = create_tween().set_parallel(true).set_ignore_time_scale(true)
+	_note_tw.tween_property(note_box, "modulate:a", 1.0, 0.2); _note_tw.tween_property(note_box, "position:y", y0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+func notice_off() -> void:
+	if note_box == null or not note_on: return
+	note_on = false; note_keep = false; note_left = 0.0
+	if _note_tw != null: _note_tw.kill()
+	_note_tw = create_tween().set_ignore_time_scale(true); _note_tw.tween_property(note_box, "modulate:a", 0.0, 0.15); _note_tw.tween_callback(func() -> void: note_box.visible = note_on)
+## its place: in the middle at the foot of the screen, as wide as its words (at most 560, or the screen less 32), clear of a
+## phone's cut-out (Ui.safe's bottom); hidden while a fight is on (Hud says it there)
+func _place_note() -> void:
+	if note_box == null: return
+	var w := minf(560.0, size.x - 32.0); note_box.custom_minimum_size = Vector2(0, 0); note_lbl.custom_minimum_size.x = 0.0
+	note_box.size = Vector2.ZERO; note_lbl.custom_minimum_size.x = minf(w - 28.0, _tw(f_bold, note_lbl.text, 13) + 2.0); note_box.reset_size()
+	note_box.position = Vector2(roundf((size.x - note_box.size.x) / 2.0), roundf(size.y - note_box.size.y - 16.0 - _safe_bottom()))
+func _safe_bottom() -> float:
+	return float(safe[3])
+var note_on := false   # a notice is up (shown over the screens, not over the fight)
+func notice_tick(dt: float) -> void:
+	if note_box == null or not note_on: return
+	note_box.visible = cur != ""   # (not over the fight: Hud's chip says it there)
+	if note_keep: return
+	note_left -= dt
+	if note_left <= 0.0: notice_off()
+
 # ================= the result sheet =================
 func _build_over() -> void:
 	var s := sheet("over", "작전 결과 보고", "—", 620.0); var body: VBoxContainer = s[1]
 	ov.code = s[0].get_meta("code"); ov.stamp = lbl("작전 실패", f_title, 20, ALARM); body.add_child(ov.stamp)
 	ov.title = lbl("", f_title, 40, INK, true); body.add_child(ov.title)
+	ov.tip = lbl("", f_body, 13, INK, true); ov.tip.visible = false; body.add_child(ov.tip)   # (a fall: what to try next, 1.74.0)
+	var stars := Control.new(); stars.custom_minimum_size = Vector2(0, 62); stars.mouse_filter = Control.MOUSE_FILTER_IGNORE; stars.draw.connect(_draw_stars.bind(stars)); stars.visible = false; body.add_child(stars); ov.stars = stars
 	var grid := GridContainer.new(); grid.columns = 5 if size.x >= 560 else 2; grid.add_theme_constant_override("h_separation", 18); grid.add_theme_constant_override("v_separation", 8); body.add_child(grid); ov.grid = grid
 	for k in [["kills", "처치"], ["earn", "번 돈"], ["hs", "헤드샷"], ["acc", "명중률"], ["time", "시간"]]:
 		var v := vbox(0); v.add_child(lbl(k[1], f_mono, 11, STEEL)); ov[k[0]] = lbl("0", f_bold, 20, INK); v.add_child(ov[k[0]]); grid.add_child(v)
@@ -2232,6 +2417,17 @@ func show_result(kind: String) -> void:
 		(ov.kills as Label).text = "파티 %d · 쓰러짐 %d%s" % [rd.score("us"), rd.deaths, (" · 등급 " + rd.rank) if rd.rank != "" else ""]
 	(ov.earn as Label).add_theme_color_override("font_color", ALARM if (not clear_ and st.earned > 0) else INK)
 	(ov.acc as Label).text = "%d%%" % (roundi(100.0 * st.hits / st.shots) if st.shots > 0 else 0); (ov.time as Label).text = Store.fmt_time(st.time)
+	# 1.74.0 (the skill's 6 and 9c): the numbers count up from nothing and land with a pop, a tick as they go; a clear's three stars
+	# pop in one by one; a time beaten has its own sound; a fall says what to try next (fail_tip)
+	_count_from_zero([[ov.earn, int(st.earned), func(v: int) -> String: return Store.won(v)], [ov.hs, int(st.heads), func(v: int) -> String: return str(v)],
+		[ov.acc, roundi(100.0 * st.hits / st.shots) if st.shots > 0 else 0, func(v: int) -> String: return "%d%%" % v]])
+	var acc_k: float = float(st.hits) / float(st.shots) if st.shots > 0 else 0.0
+	star_on = [true, acc_k >= STAR_ACC, float(st.get("hp", 0.0)) >= STAR_HP] if clear_ else [false, false, false]
+	star_t = -0.35; (ov.stars as Control).visible = clear_; (ov.stars as Control).queue_redraw()
+	if clear_ and bool(st.get("record", false)): _record_due = 0.35 + 3.0 * STAR_GAP
+	else: _record_due = -1.0
+	var tip := "" if clear_ else fail_tip(kind, game.stage, md != null)
+	(ov.tip as Label).text = tip; (ov.tip as Label).visible = tip != ""
 	(ov.code as Label).text = "보고 번호 " + Store.iso_code("YRD", (game.stage * 100000 + st.kills * 997) % 1000000)
 	(ov.again as Button).text = "다시 하기" if clear_ else "다시 도전"
 	var nx: Array = Store.next_stages(game.stage) if clear_ else []
@@ -2250,6 +2446,90 @@ func show_result(kind: String) -> void:
 	if clear_ and Weapons.LIST.has(str(st.get("prize", ""))):   # a boss's chest gave you a new gun: said first
 		var PW: Dictionary = Weapons.LIST[str(st.prize)]; ov.best_head = "보물상자 · 새 총 %s %s 획득 · " % [PW.model, PW.name] + str(ov.best_head)
 	back_stack.clear(); show_screen("over")   # (which writes the bag on the last line: _over_money)
+
+## a clear's three stars (1.74.0, the skill's 6: "results screens are mostly pictures, stars pop in one by one"): the stage
+## cleared, half the shots or more on target, half the health or more kept. Each pops in STAR_GAP after the one before (a
+## quarter bigger and back), its chime with it (ui_star) when it is won; a star not won is its outline, without a sound
+const STAR_ACC := 0.5; const STAR_HP := 0.5; const STAR_GAP := 0.3; const STAR_GOLD := Color("f2c14e")
+const STAR_WORD := ["클리어", "명중률 50%", "체력 절반"]
+const STARS_END := 3.0 * STAR_GAP + 0.4
+var star_on := [false, false, false]; var star_t := -1.0; var _record_due := -1.0
+func _draw_stars(c: Control) -> void:
+	for i in 3:
+		var at := star_t - float(i) * STAR_GAP; if at < 0.0: continue
+		var k := 1.0 if calm else (minf(1.0, at / 0.12) * 1.25 if at < 0.12 else lerpf(1.25, 1.0, minf(1.0, (at - 0.12) / 0.13)))
+		var cx := 26.0 + float(i) * 96.0; var cy := 22.0; var r := 17.0 * k
+		var pts := PackedVector2Array()
+		for j in 10:
+			var a := -PI / 2.0 + float(j) * PI / 5.0; var rr := r if j % 2 == 0 else r * 0.45
+			pts.push_back(Vector2(cx + cos(a) * rr, cy + sin(a) * rr))
+		if bool(star_on[i]): c.draw_colored_polygon(pts, STAR_GOLD)
+		else:
+			pts.push_back(pts[0]); c.draw_polyline(pts, Color(STEEL, 0.8), 1.5, true)
+		var w: String = STAR_WORD[i]; var tw := _tw(f_mono, w, 11)
+		c.draw_string(f_mono, Vector2(cx - tw / 2.0, cy + 36.0), w, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, INK if bool(star_on[i]) else STEEL)
+## a fall's one tip (1.74.0, the skill's 9e: "the fail screen names the cause with one tip that fits it"): for what ended it
+## (the stamp and the title say which), else for the stage; none for a team match (its own sheet says how it went)
+const FAIL_TIP := {"zombie": "좀비에게 물리면 5초 안에 해독약을 써야 합니다 · 해독약 상자는 오두막 안에만 있으니 미리 모아 두세요",
+	"poison": "달려드는 좀비에게 맞으면 중독되어 8초 안에 해독약을 써야 합니다 · 달려오는 좀비부터 쓰러뜨리세요",
+	"slam": "고릴라가 내려찍기 전에 바닥에 고리가 나타납니다 · 고리 밖으로 피하세요",
+	"bleed": "짐승에게 물릴 때마다 10초 동안 피를 흘리고, 겹치면 더 빨리 흘립니다 · 짐승과 거리를 두고 싸우세요"}
+const STAGE_TIP := {1: "총소리를 들으면 조직원들이 몰려옵니다 · 엄폐물 뒤에서 장전하고, 한자리에 오래 서 있지 마세요",
+	6: "헬멧은 머리를 한 번 맞히면 벗겨집니다 · 벗겨진 머리를 다시 노리세요",
+	5: "자폭맨은 다가오기 전에 멀리서 쓰러뜨리고, 칼과 광선검을 든 적과는 거리를 두세요",
+	7: "5분 뒤 동물들이 가운데 감시탑으로 몰려옵니다 · 그 전에 탄약을 채우고 탑 가까이 자리를 잡으세요",
+	8: "앞 우리의 동물을 다 잡아야 다음 우리가 열립니다 · 우리가 열릴 때는 문에서 떨어져 기다리세요",
+	9: "장난감들은 무리 지어 옵니다 · 높은 곳에 올라 내려다보며 쏘세요",
+	3: "동물을 타고 싸우면 더 빠르고 셉니다 · 바닥에 고리가 나타나면 밖으로 피하세요",
+	4: "회복 물약이 없습니다 · 포탑과 로봇은 모퉁이에 숨어 하나씩 상대하세요",
+	14: "호위 드론부터 줄이고, 여왕벌드론이 창을 들고 돌진하면 옆으로 피하세요",
+	15: "거대 로봇의 내려찍기 충격파는 점프로 넘으세요",
+	10: "체력은 종족마다 따로입니다 · 한 종족이 지치면 다른 종족으로 바꾸고 달샘에서 체력을 채우세요",
+	11: "적 건물을 부수면 그 건물에서 적이 더 나오지 않습니다 · 가까운 적 건물부터 부수세요",
+	13: "회복 물약 상자가 없습니다 · 다리와 계단에서는 한 번에 한 무리씩 상대하세요",
+	16: "적 셋을 쓰러뜨릴 때마다 물약이 나옵니다 · 높은 곳에서 떨어지지 않게 조심하세요"}
+static func fail_tip(kind: String, stage: int, team: bool) -> String:
+	if team: return ""
+	return FAIL_TIP.get(kind, STAGE_TIP.get(stage, ""))
+## the result's numbers counting up: [label, from, to, how it is written, time] each, run on real time (count_tick); faster as
+## they go (COUNT_SEC), a tick each time one shows a new number (not more than one in 50 ms), a pop as it lands. 움직임 줄이기:
+## the numbers at their sums at once
+const COUNT_SEC := 0.6
+var _counts: Array = []; var _tick_at := -1.0
+func _count_from_zero(list: Array) -> void:
+	_counts.clear()
+	for q: Array in list:
+		var l: Label = q[0]; l.scale = Vector2.ONE
+		if calm or int(q[1]) <= 0: l.text = (q[2] as Callable).call(int(q[1])); continue
+		l.text = (q[2] as Callable).call(0); _counts.push_back([l, int(q[1]), q[2], 0.0])
+func count_tick(dt: float) -> void:
+	if star_t > -1.0 and star_t < STARS_END:
+		var was := star_t; star_t = minf(STARS_END, star_t + dt)
+		for i in 3:
+			var at := float(i) * STAR_GAP
+			if was < at and star_t >= at and bool(star_on[i]) and cur == "over": Snd.play("ui_star")
+		if ov.has("stars"): (ov.stars as Control).queue_redraw()
+	if _record_due > 0.0:
+		_record_due -= dt
+		if _record_due <= 0.0 and cur == "over": Snd.play("ui_record")
+	if _counts.is_empty(): return
+	var ticked := false
+	for q: Array in _counts.duplicate():
+		q[3] = float(q[3]) + dt; var u := minf(1.0, float(q[3]) / COUNT_SEC); var l: Label = q[0]
+		var v := roundi(float(q[1]) * u * u)   # (slow at first, faster as it goes)
+		var txt: String = (q[2] as Callable).call(v)
+		if txt != l.text: l.text = txt; ticked = true
+		if u >= 1.0:
+			_counts.erase(q); l.pivot_offset = l.size / 2.0
+			var tw := create_tween().set_ignore_time_scale(true); tw.tween_property(l, "scale", Vector2.ONE * 1.18, 0.07); tw.tween_property(l, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var now := Time.get_ticks_msec() / 1000.0
+	if ticked and now - _tick_at > 0.05 and cur == "over": _tick_at = now; Snd.play("ui_tick")
+## every count at its sum, the stars all in (the look over the screen: settle_motion)
+func _count_settle() -> void:
+	for q: Array in _counts: (q[0] as Label).text = (q[2] as Callable).call(int(q[1])); (q[0] as Label).scale = Vector2.ONE
+	_counts.clear()
+	if star_t > -1.0: star_t = STARS_END
+	if ov.has("stars"): (ov.stars as Control).queue_redraw()
 
 ## the result sheet's last line: how the run ended, then the bag as it is now (written again back from the shop)
 func _over_money() -> void:
@@ -2326,7 +2606,7 @@ func _layout_ask() -> void:
 	var h := ask_panel.get_combined_minimum_size().y; ask_panel.size = Vector2(w, h); ask_panel.position = Vector2((size.x - w) / 2.0, size.y - h - maxf(16.0, size.y * 0.05))
 func show_ask(cb: Callable) -> void:
 	_ask_cb = cb; ask_spare.text = "살려준다" + ("" if is_touch else "  [1]"); ask_kill.text = "처치한다" + ("" if is_touch else "  [2]")
-	ask_root.visible = true; _layout_ask(); _layout_ask.call_deferred(); ask_spare.grab_focus.call_deferred(); Snd.play("mite_beg")
+	ask_root.visible = true; _layout_ask(); _layout_ask.call_deferred(); _focus_box.call_deferred(ask_spare); Snd.play("mite_beg")
 func hide_ask() -> void:
 	if ask_root != null: ask_root.visible = false
 func _ask_answer(spare: bool) -> void:

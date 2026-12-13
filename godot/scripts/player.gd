@@ -20,6 +20,55 @@ var step_dist := 0.0
 var recoil_pitch := 0.0
 var shake := 0.0
 var land_dip := 0.0
+## 1.74.0 (the skill game-detail-bar, 1 and 9d): how the view answers what happens to you. shake is trauma, as before the
+## biggest event's (maxf) and dying away; what it shakes is its square against SHAKE_FULL (a small knock all but nothing, a
+## big one a real jolt), along smooth noise (not a new random number each frame), and about the view's own axis too (roll).
+## The 화면 흔들림 setting scales it (shake_k: 0 none, 1 all). kick: a hit's push away from where it came from (the view
+## rolls away from its side, dips from the front), on a spring that comes back with a small overshoot; fov_kick: the
+## zoom punch of a blast near you or a great foe's fall, added to the angle of view (Guns). Both off with 움직임 줄이기
+## (calm_k 0). Only the view, and never its direction: the shake and the kick move it a few centimetres and tip it about its
+## own axis (roll), they never turn it, so the crosshair stays on where your shots go and where you aim (pitch, yaw) is
+## never moved for you (CLAUDE.md: the skill only as far as it leaves aiming alone. Till 1.73.1 the shake turned the view a
+## little at random, and the shots with it)
+var shake_k := 1.0
+var calm_k := 1.0
+var kick := Vector3.ZERO; var kick_v := Vector3.ZERO
+var fov_kick := 0.0; var fov_v := 0.0
+const SHAKE_FULL := 0.3
+const SHAKE_POS := Vector2(0.05, 0.05)   # the most it moves the view, at SHAKE_FULL (metres: up, aside)
+const SHAKE_ROLL := 0.035   # the most it tips the view about its own axis, at SHAKE_FULL (radians)
+const KICK_MAX := 0.05
+const KICK_DIP := 1.2   # a blow from in front: the view dips (metres for each radian of the kick's nod)
+## hit from a point: the view pushed away from it, harder the harder the blow (dmg)
+func hit_kick(from: Vector3, dmg: float) -> void:
+	var d := Vector3(from.x - pos.x, 0.0, from.z - pos.z)
+	if d.length() < 0.05 or calm_k <= 0.0: return
+	d = d.normalized(); var right := Vector3(cos(yaw), 0.0, -sin(yaw)); var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	var k := clampf(0.35 + dmg / 40.0, 0.35, 1.0) * calm_k
+	kick_v += Vector3(fwd.dot(d) * 0.3, 0.0, right.dot(d) * 0.8) * k
+## a zoom punch: the angle of view thrown out (k > 0, a blast) or in (k < 0, a great foe falling) and sprung back
+func punch(k: float) -> void:
+	fov_v += 55.0 * k * calm_k
+## the view's shake, kick and punch moved on by dt: what they do to the view [moved up (m), moved aside (m), tipped about its
+## own axis (radians)]: put on the picture after the step (feel_view)
+func feel(dt: float, time: float, sh: float) -> Vector3:
+	kick_v += (-180.0 * kick - 16.0 * kick_v) * dt; kick += kick_v * dt   # (a spring: about 0.6 of critical damping, a small overshoot)
+	kick = kick.clamp(-Vector3.ONE * KICK_MAX, Vector3.ONE * KICK_MAX)
+	fov_v += (-130.0 * fov_kick - 14.0 * fov_v) * dt; fov_kick = clampf(fov_kick + fov_v * dt, -6.0, 8.0)
+	var v := Vector3(-absf(kick.x) * KICK_DIP, 0.0, kick.z)
+	var tr := clampf(sh / SHAKE_FULL, 0.0, 1.0); var a := tr * tr * shake_k
+	if a <= 0.0: return v
+	var n := Vector3(sin(time * 31.0) * 0.55 + sin(time * 17.3 + 1.3) * 0.45, sin(time * 27.1 + 2.1) * 0.6 + sin(time * 13.7 + 0.4) * 0.4, sin(time * 23.9 + 4.2) * 0.6 + sin(time * 11.1 + 3.3) * 0.4)
+	return v + Vector3(n.x * SHAKE_POS.x, n.y * SHAKE_POS.y, n.z * SHAKE_ROLL) * a
+## the picture moved and tipped as feel said, once the step is done (Main.tick): up, aside across where you look, and about
+## its own axis. Only what you see: all through the step the view stays where it was put, so the step's shots, sight and
+## sounds go from where they always did (a fighter's muzzle in the realms is the view's place: Realm) and the shake and the
+## kick change nothing of the fight
+var feel_v := Vector3.ZERO; var _feel_due := false
+func feel_view(cam: Camera3D) -> void:
+	if not _feel_due or cam == null: return
+	_feel_due = false
+	cam.position += Vector3(cos(yaw) * feel_v.y, feel_v.x, -sin(yaw) * feel_v.y); cam.rotation.z += feel_v.z
 var jump_buf := 0.0
 
 # what the input code sets each frame
@@ -150,7 +199,7 @@ func jet_end(msg := "") -> void:
 
 func reset(x: float, z: float, yaw_: float) -> void:
 	pos = Vector3(x, 0, z); vel = Vector3.ZERO; yaw = yaw_; pitch = 0.0; grounded = true
-	jump_buf = 0.0; sprint_lock = 0.0; shake = 0.0; land_dip = 0.0; recoil_pitch = 0.0; look_dx = 0.0; look_dy = 0.0
+	jump_buf = 0.0; sprint_lock = 0.0; shake = 0.0; land_dip = 0.0; recoil_pitch = 0.0; look_dx = 0.0; look_dy = 0.0; kick = Vector3.ZERO; kick_v = Vector3.ZERO; fov_kick = 0.0; fov_v = 0.0; feel_v = Vector3.ZERO; _feel_due = false
 	jump_mul = 1.0; slow_mul = 1.0; launched = false; chute = false; since_zip = 9.0
 	hp = max_hp; air_n = 0; dash_t = 0.0; _dash_done = false; invuln = 0.0; stun_t = 0.0; fear_t = 0.0; toss_on = false; ads = 0.0; jet_on = false; jet_t = 0.0; jet_last_tap = -9.0; Snd.jet(0.0)
 	out = false; carry_mul = 1.0; held = false; zero_g = false; grav_k = 1.0; touch_t = 9.0
@@ -182,7 +231,9 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 		var rs := shake; shake *= exp(-dt * 7)
 		if cam != null:
 			var sw0 := clampf(stun_t, 0.0, 1.0) if stunned else 0.0
-			cam.position = rider.ride_cam(dt); cam.rotation = Vector3(pitch + recoil_pitch * 0.5 + randf_range(-1, 1) * rs * 0.05 - 0.12 * sw0, yaw + randf_range(-1, 1) * rs * 0.05, sin(time * 3.1) * 0.09 * sw0)
+			randf_range(-1, 1); randf_range(-1, 1)   # (the shake's two numbers, drawn each frame until 1.74.0: still drawn, the fights' random numbers as they were)
+			feel_v = feel(dt, time, rs); _feel_due = true
+			cam.position = rider.ride_cam(dt); cam.rotation = Vector3(pitch + recoil_pitch * 0.5 - 0.12 * sw0, yaw, sin(time * 3.1) * 0.09 * sw0)
 		return
 	if toss_on: f = 0.0; sd = 0.0; jump_buf = 0.0
 	var m := sqrt(f * f + sd * sd)
@@ -245,7 +296,9 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	var sh := shake; shake *= exp(-dt * 7)
 	cam.position = Vector3(pos.x, pos.y + (0.45 if out else eye) - bob - land_dip, pos.z)   # (down: the view lies on the floor)
 	var sw := clampf(stun_t, 0.0, 1.0) if stunned else 0.0   # knocked out: the view sags and swims
-	cam.rotation = Vector3(pitch + recoil_pitch * 0.5 + randf_range(-1, 1) * sh * 0.05 + sin(time * 2.3) * 0.07 * sw - 0.12 * sw, yaw + randf_range(-1, 1) * sh * 0.05 + sin(time * 1.7) * 0.05 * sw,
+	randf_range(-1, 1); randf_range(-1, 1)   # (the shake's two numbers, drawn each frame until 1.74.0: still drawn, the fights' random numbers as they were)
+	feel_v = feel(dt, time, sh); _feel_due = true
+	cam.rotation = Vector3(pitch + recoil_pitch * 0.5 + sin(time * 2.3) * 0.07 * sw - 0.12 * sw, yaw + sin(time * 1.7) * 0.05 * sw,
 		sin(step_phase * 0.5) * 0.004 * clampf(speed_xz / 6.0, 0.0, 1.0) + sin(time * 3.1) * 0.09 * sw)
 
 ## floating (4-3 without gravity): moved only by your guns' kick (push) and by kicking off what you touch, drifting on, a little
@@ -287,4 +340,6 @@ func _float(dt: float, cam: Camera3D, time: float) -> void:
 	if cam == null: return
 	var sh := shake; shake *= exp(-dt * 7)
 	cam.position = Vector3(pos.x, pos.y + eye, pos.z)
-	cam.rotation = Vector3(pitch + recoil_pitch * 0.5 + randf_range(-1, 1) * sh * 0.05, yaw + randf_range(-1, 1) * sh * 0.05, sin(time * 0.7) * 0.012)
+	randf_range(-1, 1); randf_range(-1, 1)   # (as update's)
+	feel_v = feel(dt, time, sh); _feel_due = true
+	cam.rotation = Vector3(pitch + recoil_pitch * 0.5, yaw, sin(time * 0.7) * 0.012)

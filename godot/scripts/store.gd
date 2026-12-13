@@ -59,11 +59,25 @@ func _ready() -> void:
 	# the Android app, or a tablet's browser: 이지모드 alone (1.70.0, the owner's)
 	easy_only = OS.has_feature("mobile") or (OS.has_feature("web") and touch and tablet(float(JavaScriptBridge.eval("Math.min(screen.width || 0, screen.height || 0)"))))
 	settings = settings0(touch)
+	if OS.has_feature("web"): settings.motionLess = bool(JavaScriptBridge.eval(WEB_CALM))   # (움직임 줄이기 from the browser's own setting, until it is set here)
+	var d0 := settings.duplicate(true)
 	var s = _read("settings")
 	if s is Dictionary: settings.merge(s, true)
+	fix_settings(d0)
 	if not bool(settings.get("dev", false)) and bool(settings.get("god", false)): settings.god = false; persist_settings()   # (무적 is never on as the game starts: 1.70.0)
-	save = save0()
-	var d = _read("save")
+	load_save()
+
+## the save read from storage and brought into shape, as the game starts (the checks read it again). A save that cannot be
+## read (cut off, edited by hand): its last good copy (save.bak, _write) in its place, and the 초기화면 says so (restored); with
+## no copy either, the broken one is kept aside as save.broken, never written over unseen
+func load_save() -> void:
+	restored = ""; save = save0()
+	var txt := _read_text("save"); var d = JSON.parse_string(txt) if txt != "" else null
+	if not (d is Dictionary) and (txt != "" or _read_text("save.bak") != ""):
+		var b = _read("save.bak")
+		if txt != "": _put("save.broken", txt)
+		if b is Dictionary: d = b; restored = "backup"
+		else: restored = "lost"
 	if d is Dictionary: save.merge(d, true)
 	fix_save()
 	if align(): persist()   # (the mode to play's progress at the top: the Android app's and a tablet's 이지모드, whatever was played last elsewhere)
@@ -74,7 +88,36 @@ func _ready() -> void:
 ## always on in 이지모드) and the zombie corpse shot, both on to begin with (main.apply_settings). hpNum: the number of health left over whoever you hit (HpBar.shows_number, 상세 옵션):
 ## "all" over everyone's bar as it always was, "boss" over the boss-class' only, "off" over nobody's
 static func settings0(touch: bool) -> Dictionary:
-	return {"sens": 1.0, "vol": 0.7, "music": 0.7, "autoFire": touch, "easyAuto": true, "easyCorpse": true, "gfx": "auto", "fps": false, "dev": false, "god": false, "cross": "cross", "crossColor": "ece6d8", "adsColor": "ff4b3a", "mailTo": "", "hpNum": "all"}
+	return {"sens": 1.0, "vol": 0.7, "music": 0.7, "autoFire": touch, "easyAuto": true, "easyCorpse": true, "gfx": "auto", "fps": false, "dev": false, "god": false, "cross": "cross", "crossColor": "ece6d8", "adsColor": "ff4b3a", "mailTo": "", "hpNum": "all",
+		"sfx": 1.0, "shake": 1.0, "flashLess": false, "motionLess": false, "adsToggle": false, "runToggle": false, "full": false, "seen": {}}
+
+## 1.74.0 (the skill game-detail-bar's settings, 9a and 9d): sfx, the sounds' own level under 음량 (음악 the music's: the two
+## apart); shake, how much of the view's shaking is kept (0 to 1); flashLess, the flashes toned down (the muzzle's light, the
+## screen's red edge, the white of a blast); motionLess, the motion (the view's kicks and zoom punches, the gun's sway, the
+## windows' overshoot), from the browser's own setting on the web (WEB_CALM) until it is set here; adsToggle and runToggle,
+## the right button and Shift as switches rather than held (a computer's); full, the whole screen (a computer's, F11 too); seen,
+## the first-time things shown once to a player (Coach: a card, a prompt), kept with the settings, not the save
+const WEB_CALM := "(function(){try{return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)}catch(e){return false}})()"
+## what a setting may be: a number's range, a choice's names (Ui.GFX, Ui.CROSS and Ui.HP_NUM have them, the checks keep them
+## in step); a switch is true or false, a colour six hex digits
+const RANGES := {"sens": [0.2, 3.0], "vol": [0.0, 1.0], "music": [0.0, 1.0], "sfx": [0.0, 1.0], "shake": [0.0, 1.0]}
+const CHOICES := {"gfx": ["auto", "fast", "low", "medium", "good", "great", "high"], "cross": ["cross", "circle", "big", "dot"], "hpNum": ["all", "boss", "off"]}
+## the settings as they were read brought into shape (a file edited by hand, an older version's, another device's): anything
+## out of its range or not what it may be is what a new player starts with (d0), never left to break the game later
+func fix_settings(d0: Dictionary) -> void:
+	for k in d0:
+		var v = settings.get(k); var v0 = d0[k]
+		if RANGES.has(k): settings[k] = clampf(float(v), RANGES[k][0], RANGES[k][1]) if (v is float or v is int) and is_finite(float(v)) else v0
+		elif CHOICES.has(k): settings[k] = v if (v is String and (CHOICES[k] as Array).has(v)) else v0
+		elif k == "crossColor" or k == "adsColor": settings[k] = v if (v is String and (v as String).length() == 6 and (v as String).is_valid_hex_number()) else v0
+		elif v0 is bool: settings[k] = bool(v) if (v is bool or v is float or v is int) else v0
+		elif v0 is String: settings[k] = v if v is String else v0
+		elif v0 is Dictionary:
+			var o := {}
+			if v is Dictionary:
+				for n in v:
+					if n is String and v[n] is bool: o[n] = v[n]
+			settings[k] = o
 
 ## where the computer's quality ladder last settled; -1 when never. The browser game keeps it as yard07.gfxlvl, one of its
 ## five levels, as this port did until 1.71.1; the ladder's eight steps since are kept as gfxlevel, and a level of the five
@@ -98,19 +141,44 @@ func save_cap(cap: int, fails: int) -> void:
 	_write("gfxcap", {"cap": cap, "fails": fails})
 
 func _read(key: String):
-	var text := ""
-	if ephemeral: text = str(_mem.get(key, ""))
-	elif OS.has_feature("web"): text = str(JavaScriptBridge.eval("(function(){try{return localStorage.getItem('yarr07.godot.%s')||''}catch(e){return ''}})()" % key))
-	elif FileAccess.file_exists("user://%s.json" % key): text = FileAccess.get_file_as_string("user://%s.json" % key)
+	var text := _read_text(key)
 	return JSON.parse_string(text) if text != "" else null
+func _read_text(key: String) -> String:
+	if ephemeral: return str(_mem.get(key, ""))
+	if OS.has_feature("web"): return str(JavaScriptBridge.eval("(function(){try{return localStorage.getItem('yarr07.godot.%s')||''}catch(e){return ''}})()" % key))
+	if FileAccess.file_exists("user://%s.json" % key): return FileAccess.get_file_as_string("user://%s.json" % key)
+	return ""
 
-func _write(key: String, value) -> void:
+## storage that refuses what is written (a private window's, a full one's, a folder that cannot be written): progress is not
+## being kept, and the screens say so (Ui on the menus, Hud in a fight) until a write goes through again (1.74.0, the skill's
+## "storage can fail"). refuse: the checks' storage that takes nothing. restored: the save could not be read as the game began,
+## "backup" when its last good copy was read instead, "lost" when there was none (the 초기화면 says which, once)
+signal storage_failed(failing: bool)
+var failing := false
+var refuse := false
+var restored := ""
+
+## a key written (1.74.0): on a computer and the phone app into a file beside it, then put in its place, so that a write cut off
+## (the power, the app killed) leaves the old one whole; the save's last good copy kept as save.bak before it is replaced. The
+## web keeps the copy in a key of its own. false: the storage refused it
+func _write(key: String, value) -> bool:
 	var text := JSON.stringify(value)
-	if ephemeral: _mem[key] = text; return
-	if OS.has_feature("web"): JavaScriptBridge.eval("try{localStorage.setItem('yarr07.godot.%s', %s)}catch(e){}" % [key, JSON.stringify(text)])
-	else:
-		var f := FileAccess.open("user://%s.json" % key, FileAccess.WRITE)
-		if f: f.store_string(text)
+	if key == "save":
+		var old := _read_text(key)
+		if old != "" and old != text and JSON.parse_string(old) is Dictionary: _put("save.bak", old)
+	var ok := _put(key, text)
+	if ok == failing:   # (the storage began refusing, or took a write again)
+		failing = not ok; storage_failed.emit(failing)
+	return ok
+func _put(key: String, text: String) -> bool:
+	if refuse: return false
+	if ephemeral: _mem[key] = text; return true
+	if OS.has_feature("web"): return bool(JavaScriptBridge.eval("(function(){try{localStorage.setItem('yarr07.godot.%s', %s);return true}catch(e){return false}})()" % [key, JSON.stringify(text)]))
+	var path := "user://%s.json" % key; var tmp := path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null: return false
+	f.store_string(text); var good := f.get_error() == OK; f.close()
+	return good and DirAccess.rename_absolute(tmp, path) == OK
 
 ## bring a save into shape: 7 slots, one slot per gun, known guns and stages only, whole numbers
 func fix_save() -> void:
@@ -253,7 +321,7 @@ func stored() -> Dictionary:
 	return o
 
 func persist() -> void:
-	_write("save", stored()); saved.emit()
+	if _write("save", stored()): saved.emit()
 
 func persist_settings() -> void:
 	_write("settings", settings)

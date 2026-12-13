@@ -44,6 +44,7 @@ class Foe:
 	var hp := 100.0; var max_hp := 100.0; var dmg_mul := 1.0; var diff := 0.0; var speed := 3.6
 	var alive := true; var alert := false; var awake := false; var dist := 999.0; var lod := 0.0
 	var state := "move"; var los := false; var los_t := 0.0; var no_los := 0.0; var react := 0.0
+	var seen_t := 0.0; var seen0 := 0.0   # the "!" over it as it has just seen you: how long till it acts (its react), of how long (Hud, Tele, 1.74.0)
 	var fire_t := 1.0; var burst := 0; var burst_t := 0.0; var strafe := 1.0; var strafe_t := 1.0
 	var walk := 0.0; var flinch := 0.0; var idle_t := 0.0; var idle_yaw := 0.0; var has_idle_yaw := false
 	var dead_t := 0.0; var fall_dir := -1.0; var vanish := false; var sid := -1
@@ -75,6 +76,7 @@ class Foe:
 var list: Array[Foe] = []
 var dying: Array[Foe] = []
 var downs: Array[Foe] = []   # zombies just knocked down, in the order they fell: stage 2's corpse shot takes them (Guns._corpse_shot)
+var first_met := Callable()   # (Main._first_met: a man has just seen you, 1.74.0)
 var skip_calm := false   # (the touch screen's aim help, while it is set, leaves alone what calm() says: Guns)
 ## what a touch screen's auto-fire and aim help leave alone (1.54.0, the owner's: a zebra kept dying before you could get
 ## on it): a zebra, and any animal you have tamed or are riding. A shot you aim at one yourself still strikes it
@@ -969,7 +971,10 @@ func update(dt: float, _time: float) -> void:
 			if fd != Vector2.ZERO: mvx = fd.x * e.speed; mvz = fd.y * e.speed
 			else: mvx = to.x / dist * e.speed; mvz = to.y / dist * e.speed
 			_turn_toward(e, face_yaw if (e.los and dist < 34.0) else atan2(mvx, mvz), 6.0, dt)
-			if e.los and dist < e.K.range * (1.2 if e.boss else 1.0): e.state = "engage"; e.react = (0.15 if e.K.get("melee", false) else randf_range(0.45, 0.9)) * (1.0 - e.diff * 0.35)
+			if e.los and dist < e.K.range * (1.2 if e.boss else 1.0):
+				e.state = "engage"; e.react = (0.15 if e.K.get("melee", false) else randf_range(0.45, 0.9)) * (1.0 - e.diff * 0.35)
+				e.seen_t = e.react; e.seen0 = e.react   # (its "!" for as long as it really waits: Hud._noticed)
+				if first_met.is_valid(): first_met.call(e)   # (his kind's first meeting taught once: Main._first_met)
 		else:
 			e.strafe_t -= dt
 			if e.strafe_t <= 0.0: e.strafe *= -1.0; e.strafe_t = randf_range(0.9, 2.4)
@@ -981,9 +986,9 @@ func update(dt: float, _time: float) -> void:
 				var fwd := 1.0 if dist > e.K.far else (-0.8 if dist < e.K.near else 0.0)
 				mvx = (fx * fwd - fz * e.strafe * 0.6) * e.speed * 0.55; mvz = (fz * fwd + fx * e.strafe * 0.6) * e.speed * 0.55
 			_turn_toward(e, face_yaw, 9.0 if melee else 7.0, dt)
-			e.react -= dt
+			e.react -= dt; e.seen_t = maxf(0.0, e.seen_t - dt)
 			if e.no_los > 1.6 or dist > e.K.range + 6.0:
-				e.state = "move"; e.flame_on = 0.0
+				e.state = "move"; e.flame_on = 0.0; e.seen_t = 0.0
 				if e.laser: e.laser.visible = false
 			if e.react <= 0.0 and (e.los or melee) and e.alive and _fight(e, dt, dist): mvx *= 0.4; mvz *= 0.4
 			if not e.alive: continue   # a bomber who has just gone off

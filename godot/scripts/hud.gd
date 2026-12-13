@@ -16,6 +16,9 @@ var arcs: Array = []   # where hits came from: [life, from]
 var arc_i := 0
 var hit_t := 0.0; var hit_kill := false; var hit_head := false
 var heart_t := 0.0
+var flash_k := 1.0   # 번쩍임 줄이기 (1.74.0): the red of a hit, and the pulse of low health, this much as bright (Main.apply_settings)
+var low_beat := 0.0  # low health's heartbeat (1.74.0): seconds to the next
+var heal_t := 0.0; var _hp_f := 1.0   # health just given back: the bar's leading edge glows (1.74.0), and the health as last seen
 var lock_t := 0.0; var lock_e = null
 var pops: Array = []    # money popping out under the box: [text, age]
 var feed: Array = []    # kill lines: [text, pay, age, red]
@@ -39,13 +42,13 @@ func _init() -> void:
 	for i in 40: wind.push_back({"a": randf() * TAU, "r": 0.5 + randf() * 0.6, "v": 0.7 + randf() * 0.6, "l": 0.08 + randf() * 0.14, "wd": 1.6 + randf() * 2.2})
 
 func reset() -> void:
-	feed.clear(); pops.clear(); hit_t = 0.0; hurt_t = 0.0; hint_t = 0.0; banner_t = 0.0; banner_a = 0.0; ghost = 1.0; toy.reset()
+	feed.clear(); pops.clear(); hit_t = 0.0; hurt_t = 0.0; hint_t = 0.0; banner_t = 0.0; banner_a = 0.0; ghost = 1.0; toy.reset(); low_beat = 0.0; heal_t = 0.0; _hp_f = 1.0
 	banner_quit = false; banner_out = 0.35; seg_n = 0; seg_t = 0.0
 	for A in arcs: A[0] = 0.0
 
 # ---------------- what the game tells it ----------------
 func hurt(dmg: float, from) -> void:
-	hurt_t = minf(0.6, 0.2 + dmg * 0.012)
+	hurt_t = maxf(hurt_t, minf(0.6, 0.2 + dmg * 0.012))   # (the bigger hit's red stays: a graze after a blow no longer cut it short, 1.74.0)
 	if from is Vector3: arcs[arc_i] = [1.2, from]; arc_i = (arc_i + 1) % arcs.size()
 
 func hitmark(kill: bool, head: bool) -> void:
@@ -72,7 +75,7 @@ func first_input() -> void:
 ## fast at first and settling (ease-out). The crosshair, the hint and the banner are there at once; the touch controls do not
 ## move (a finger must find them where they are drawn)
 const SLIDE := 0.25
-func slide_in() -> void: in_t = 0.0
+func slide_in() -> void: in_t = 9.0 if (m != null and m.get("calm_ui") == true) else 0.0   # (움직임 줄이기: there at once, 1.74.0)
 static func slide_k(t: float) -> float:
 	var x := clampf(t / SLIDE, 0.0, 1.0); return 1.0 - pow(1.0 - x, 3.0)
 func hint(text: String, sec := 1.6, at := "") -> void: hint_text = text; hint_t = sec; hint_at = at
@@ -111,6 +114,14 @@ func update(dt: float) -> void:
 		heart_t -= dt
 		if heart_t <= 0.0: heart_t = 0.45 + T * 0.12; Snd.play("heart"); Snd.buzz(25)
 	else: heart_t = 0.0
+	# low health (1.74.0, the skill: a warning heard, not only seen): the same heartbeat, softer and slower, under a quarter of
+	# health (the village has none; infection's has its own); quicker the lower it goes
+	if f < 0.25 and m.player.hp > 0.0 and g.stage != 2 and heart_t <= 0.0 and m.state == "playing" and not m.player.out:
+		low_beat -= dt
+		if low_beat <= 0.0: low_beat = 0.55 + f * 2.4; Snd.play("heart", 0.6, null, true)   # (own: the game's random numbers as they were)
+	else: low_beat = 0.0
+	if f > _hp_f + 0.004: heal_t = 0.45   # (a potion, a heal: its glow at the bar's end)
+	_hp_f = f; heal_t = maxf(0.0, heal_t - dt)
 	# the SMG's green wind, stronger the faster you run with it
 	var sp: float = m.player.speed_xz; var want := minf(1.0, maxf(0.3, (sp - 0.8) / 7.0)) if (m.state == "playing" and m.guns.cur == "smg" and not m.guns.none and sp > 0.8) else 0.0
 	wind_k += (want - wind_k) * (1.0 - exp(-dt * 6.0))
@@ -166,8 +177,8 @@ func draw(ci) -> void:
 	if toy_on: toy.m = m
 	# ---- over the view ----
 	_wind(ci, s, c)
-	_glow(ci, "hurt", hurt_t * 2.2)
-	if g.stage != 2 and pct < 35.0 and not (g.rm != null and pl.out): _glow(ci, "low", (0.55 + sin(t * 6.0) * 0.25) * (1.0 - pct / 35.0) + 0.2)
+	_glow(ci, "hurt", hurt_t * 2.2 * flash_k)
+	if g.stage != 2 and pct < 35.0 and not (g.rm != null and pl.out): _glow(ci, "low", (0.55 + sin(t * 6.0) * 0.25 * flash_k) * (1.0 - pct / 35.0) + 0.2)
 	var inf := g.infected; var poi := g.poison_t > 0.0; var T := 0.0
 	if inf or poi:
 		T = minf(g.infect_t, g.poison_t) if (inf and poi) else (g.infect_t if inf else g.poison_t)
@@ -180,6 +191,9 @@ func draw(ci) -> void:
 	_dmgdir(ci, c, pl)
 	if g.tm != null: _friends(ci, g)
 	_targets(ci, c, g, pl)
+	_dangers(ci, c, pl)
+	_noticed(ci)
+	if foe_view and Store.settings.dev: _foe_view(ci)
 	_lock(ci, s, W, guns, st)
 	if toy_on: toy.stickers_draw(ci, c)   # (the toy room: star stickers instead)
 	elif hit_t > 0.0:   # the hit mark: white, orange for the head, red for a kill
@@ -246,7 +260,8 @@ func draw(ci) -> void:
 		var hw := _t(ci, f_mono, str(ceili(pl.hp)), vx, y0, 34, INK); _t(ci, f_mono, "체력", vx + hw + 10, y0 + 18, 10, STEEL)
 		ci.draw_rect(Rect2(vx, by, vw, 8), Color(233 / 255.0, 228 / 255.0, 216 / 255.0, 0.12))
 		ci.draw_rect(Rect2(vx, by, vw * ghost, 8), Color(1, 82 / 255.0, 96 / 255.0, 0.55))
-		ci.draw_rect(Rect2(vx, by, vw * pct / 100.0, 8), VITAL if pct > 50.0 else (SODIUM if pct > 25.0 else ALARM)); ci.draw_rect(Rect2(vx, by, vw, 8), LINE, false, 1.0)
+		ci.draw_rect(Rect2(vx, by, vw * pct / 100.0, 8), bar_color(pct / 100.0, t, heal_t)); ci.draw_rect(Rect2(vx, by, vw, 8), LINE, false, 1.0)
+		if heal_t > 0.0: ci.draw_rect(Rect2(vx + vw * pct / 100.0 - 6.0, by - 2, 6, 12), Color(1, 1, 1, heal_t / 0.45 * 0.8))
 	var cx := vx
 	for it: Array in items:   # what you carry, as chips under your health
 		var tw := _w(f_bold, it[0], 11) + 14.0; var col: Color = ALARM if it[1] == "low" else (SODIUM if it[1] == "jet" else INK)
@@ -439,6 +454,12 @@ func _vbars(ci, s: Vector2, g: Game, pl: Player, f_title: Font, f_bold: Font) ->
 
 ## the colour of a life (yours, the animal under you, the watchtower): green over half, amber over a quarter, red under it
 static func life_color(f: float) -> Color: return VITAL if f > 0.5 else (SODIUM if f > 0.25 else ALARM)
+## the health bar's fill (1.74.0, the skill's bars: low values pulse): its colour, and under a quarter of health a pulse to
+## the white and back twice a second; healing, a moment brighter
+static func bar_color(f: float, t: float, heal: float) -> Color:
+	var c := life_color(f)
+	if f <= 0.25 and f > 0.0: c = c.lerp(Color.WHITE, 0.3 * (0.5 + 0.5 * sin(t * 12.0)))
+	return c.lerp(Color.WHITE, clampf(heal / 0.45, 0.0, 1.0) * 0.25)
 ## a bar of ten cells 2 px apart (1.65.0): its track faint, the red of a hit catching up behind it (ghost, -1: none), then the fill
 func _cells(ci, r: Rect2, f: float, ghost_f: float, col: Color) -> void:
 	var cw := (r.size.x - 18.0) / 10.0
@@ -464,7 +485,7 @@ func _vitals_touch(ci, g: Game, pl: Player, pct: float) -> float:
 		_t(ci, f_bold, "상자를 부수면 나옵니다" if g.antidotes == 0 else "감염되면 쓰세요", x0, r.position.y + 28, 11, STEEL, "left", false)
 	else:
 		var hw := _t(ci, f_mono, str(ceili(pl.hp)), x0, r.position.y + 3, 20, INK, "left", false); _t(ci, f_mono, "체력", x0 + hw + 6, r.position.y + 12, 11, STEEL, "left", false)
-		_cells(ci, Rect2(x0, r.position.y + 31, 128, 8), pct / 100.0, ghost, life_color(pct / 100.0))
+		_cells(ci, Rect2(x0, r.position.y + 31, 128, 8), pct / 100.0, ghost, bar_color(pct / 100.0, m.time, heal_t))
 	var x := r.position.x; var y := r.end.y + 6.0; var right := r.position.x + 240.0; var any := false
 	for it: Array in _items(true, g):
 		var tw := _w(f_bold, it[0], 11) + 14.0; var col: Color = ALARM if it[1] == "low" else (SODIUM if it[1] == "jet" else INK)
@@ -508,6 +529,7 @@ func _items(touch: bool, g: Game = null) -> Array:
 	if int(it.vest) > 0: chips.push_back(["조끼 %d/10" % int(it.vest), "low" if int(it.vest) <= 3 else ""])
 	if int(it.jet) > 0: chips.push_back(["제트팩 · 점프 두 번" if touch else "제트팩 · Space 두 번", "jet"])
 	if int(it.ivory) > 0: chips.push_back(["상아 %d" % int(it.ivory), ""])
+	if Store.failing: chips.push_back(["저장 안 됨", "low"])   # (the storage refusing what is written: 1.74.0, the skill's 12)
 	return chips
 
 ## 응애's forms, as the boss's line names them (4-3, 1.39.0)
@@ -561,6 +583,84 @@ func _targets(ci, c: Vector2, g: Game, pl: Player) -> void:
 		for i in 3: tri[i] = c + tri[i].rotated(rot)
 		ci.draw_colored_polygon(PackedVector2Array([tri[0] + Vector2(1, 1.5), tri[1] + Vector2(1, 1.5), tri[2] + Vector2(1, 1.5)]), Color(0, 0, 0, 0.5 * a[1]))
 		ci.draw_colored_polygon(tri, Color(a[2] if a.size() > 2 else SODIUM, a[1]))
+
+## the "!" over a man who has just seen you, from that moment till he acts (his reaction: as long as it really is, so the
+## mark is the warning's own timing), popping in; the gunman's glint at his muzzle in its last 0.2 s, his first shot about
+## to come (Tele, 1.74.0: a man's first shot came out of nowhere). Not over the far away (past 45 m) nor behind the lens
+const NOTICE_FAR := 45.0
+func _noticed(ci) -> void:
+	if m.enemies == null or m.cam == null: return
+	var cam: Camera3D = m.cam; var room := Rect2(Vector2.ZERO, ci.size)
+	for e: Enemies.Foe in m.enemies.list:
+		if not e.alive or e.seen_t <= 0.0 or e.dist > NOTICE_FAR or not e.g.visible: continue
+		var top: Vector3 = e.pos + Vector3(0, e.H + 0.8 * e.scale, 0)
+		if cam.is_position_behind(top): continue
+		var p := cam.unproject_position(top)
+		if not p.is_finite() or not room.has_point(p): continue
+		var age := e.seen0 - e.seen_t; var k := 1.0 if calm() else (_pop(age / 0.16))   # (in with a small overshoot; at once with 움직임 줄이기)
+		_bang(ci, p, 11.0 * k, Tele.NOTICE)
+		if e.seen_t < 0.2 and not bool(e.K.get("melee", false)):   # the glint: his gun's muzzle catching the light as it comes up on you
+			var mz: Vector3 = m.enemies.muzzle_of(e)
+			if cam.is_position_behind(mz): continue
+			var q := cam.unproject_position(mz); var gl := 1.0 - e.seen_t / 0.2; var r := lerpf(4.0, 13.0, gl)
+			if not q.is_finite(): continue
+			ci.draw_circle(q, r * 0.35, Color(1, 0.97, 0.85, 0.9))
+			ci.draw_line(q - Vector2(r, 0), q + Vector2(r, 0), Color(1, 0.95, 0.75, 0.85), 2.0); ci.draw_line(q - Vector2(0, r), q + Vector2(0, r), Color(1, 0.95, 0.75, 0.85), 2.0)
+
+## the size of a pop at u (0 to 1 and on): up past its size and back, then 1
+static func _pop(u: float) -> float:
+	if u >= 1.0: return 1.0
+	var t := clampf(u, 0.0, 1.0); return 0.4 + 0.6 * (1.0 + 2.70158 * pow(t - 1.0, 3.0) + 1.70158 * pow(t - 1.0, 2.0))   # (the usual ease out with its overshoot)
+
+## a "!" s high (its bar and its dot) with its foot at p, in col, outlined dark so it reads on any ground
+func _bang(ci, p: Vector2, s: float, col: Color) -> void:
+	var bar := PackedVector2Array([p + Vector2(-s * 0.32, -s * 2.0), p + Vector2(s * 0.32, -s * 2.0), p + Vector2(s * 0.18, -s * 0.62), p + Vector2(-s * 0.18, -s * 0.62)])
+	var dot := p + Vector2(0, -s * 0.2); var o := maxf(1.5, s * 0.16)
+	var rim := PackedVector2Array()
+	for v in bar: rim.push_back(v + (v - (p + Vector2(0, -s * 1.3))).normalized() * o)
+	ci.draw_colored_polygon(rim, Color(0, 0, 0, 0.7)); ci.draw_circle(dot, s * 0.22 + o, Color(0, 0, 0, 0.7))
+	ci.draw_colored_polygon(bar, col); ci.draw_circle(dot, s * 0.22, col)
+
+## 움직임 줄이기 (1.74.0)
+func calm() -> bool: return m != null and m.get("calm_ui") == true
+
+## developer mode's view of the men's minds (F4, 1.74.0, the skill's debug view): over each within 40 m its state, how long
+## till it acts, whether it sees you, how long it has not
+var foe_view := false
+func _foe_view(ci) -> void:
+	var cam: Camera3D = m.cam; var room := Rect2(Vector2.ZERO, ci.size); var f_mono: Font = m.f_mono
+	for e: Enemies.Foe in m.enemies.list:
+		if not e.alive or e.dist > 40.0: continue
+		var top: Vector3 = e.pos + Vector3(0, e.H + 0.3 * e.scale, 0)
+		if cam.is_position_behind(top): continue
+		var p := cam.unproject_position(top)
+		if not p.is_finite() or not room.has_point(p): continue
+		var line := "%s %s r%.2f %s%s" % [e.type, e.state, maxf(0.0, e.react), "LOS" if e.los else "-", (" n%.1f" % e.no_los) if e.no_los > 0.0 else ""]
+		_t(ci, f_mono, line, p.x, p.y - 14.0, 11, Color(0.75, 1.0, 0.8) if e.alert else STEEL, "center")
+
+## a grenade about to go off near you but out of sight (behind you, or past the view's edge): a red arrow round the
+## crosshair toward it, a bomb's ball at its tail (its shape says it, not its colour alone), beating as the fuse burns the
+## way its ring on the ground does (Tele, 1.74.0: only its beeps told of it till then). In sight, its ring says it
+const DANGER_NEAR := 9.0
+func _dangers(ci, c: Vector2, pl: Player) -> void:
+	if m.proj == null or m.cam == null: return
+	var cam: Camera3D = m.cam; var sy := sin(pl.yaw); var cy := cos(pl.yaw); var view := Rect2(Vector2.ZERO, ci.size).grow(-40.0)
+	for p: Dictionary in m.proj.list:
+		if not p.has("ring"): continue
+		var q: Vector3 = p.pos
+		if q.distance_to(pl.pos) > DANGER_NEAR: continue
+		if not cam.is_position_behind(q):
+			var sp := cam.unproject_position(q)
+			if sp.is_finite() and view.has_point(sp): continue
+		var dx := q.x - pl.pos.x; var dz := q.z - pl.pos.z; var rot := atan2(dx * cy - dz * sy, -dx * sy - dz * cy)
+		var u := clampf(1.0 - float(p.fuse) / maxf(0.01, float(p.fuse0)), 0.0, 1.0); var a := lerpf(0.55, 1.0, Tele.beat(u, m.proj.clock))
+		var tri := PackedVector2Array([Vector2(0, -124), Vector2(10, -106), Vector2(-10, -106)])
+		for i in 3: tri[i] = c + tri[i].rotated(rot)
+		var ball := c + Vector2(0, -96).rotated(rot)
+		ci.draw_colored_polygon(PackedVector2Array([tri[0] + Vector2(1, 1.5), tri[1] + Vector2(1, 1.5), tri[2] + Vector2(1, 1.5)]), Color(0, 0, 0, 0.5 * a))
+		ci.draw_circle(ball + Vector2(1, 1.5), 6.5, Color(0, 0, 0, 0.5 * a))
+		ci.draw_colored_polygon(tri, Color(Tele.DANGER, a)); ci.draw_circle(ball, 6.0, Color(Tele.DANGER, a))
+		ci.draw_line(ball + Vector2(3, -4).rotated(rot), ball + Vector2(6, -8).rotated(rot), Color(Tele.DANGER, a), 2.0)   # (its fuse)
 
 ## stage 5's team modes: a little blue mark over each of our soldiers in view (a battery over one carrying), a red battery over
 ## theirs that carry one

@@ -163,7 +163,7 @@ func blast(c: Vector3, radius: float, dmg: float, hits_enemies: bool) -> void:
 		if radius > 6.0: fx.explode(c + Vector3(0.8, 0.3, -0.5), true); fx.chunks(c, 10, 0.2, "metal")
 	Snd.play("boom", 1.0, c); enemies.noise(c, 50); Music.blast(c)
 	var body := Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z); var d := c.distance_to(body)
-	player.shake = maxf(player.shake, clampf(0.9 - d * 0.04, 0.0, 0.9))
+	player.shake = maxf(player.shake, clampf(0.9 - d * 0.04, 0.0, 0.9)); player.punch(clampf(1.0 - d / 25.0, 0.0, 1.0))   # (and its zoom punch, 1.74.0)
 	if d < radius and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z)): player.hurt(dmg * (1.0 - d / radius), c, "body")
 	if hits_enemies and enemies.robots.mite != null: enemies.robots.mite.blast_spikes(c, radius)   # (4-3: 응애's spike missiles caught in it go down too)
 	_crates_near(c, radius)
@@ -278,6 +278,8 @@ func update(dt: float) -> void:
 				if hit and p.mode == "gl": blast(p.pos, 5.5, 120.0, false); dead = true
 				elif hit:   # a thrown grenade bounces and rolls
 					var g := Phys.ground_at(p.pos.x, p.pos.y + 0.3, p.pos.z, 0.05); p.pos.y = maxf(p.pos.y, g + 0.06)
+					if not p.has("ring") and p.get("team", "them") != "us":   # (down: the ring of its blast on the ground, filling as its fuse burns, Tele, 1.74.0)
+						p.ring = Tele.ring(self, float(p.radius) if p.mode == "toy" else 5.5); p.fuse0 = TOY_FUSE if p.mode == "toy" else 2.6
 					if absf(p.vel.y) > 1.2: Snd.play("toy_rattle" if p.mode == "toy" else "metal", 1.0, p.pos)
 					p.vel = Vector3(p.vel.x * 0.45, absf(p.vel.y) * 0.3, p.vel.z * 0.45)
 			if not dead and p.mode == "toy":   # a toy's: tumbling as it goes, three ticks, each with a little green wink, then it goes off
@@ -294,6 +296,7 @@ func update(dt: float) -> void:
 					if fx: fx.glow(p.pos + Vector3(0, 0.05, 0), Vector3.ZERO, 0.18, 0.5, 0.2, Color(1, 0.12, 0.08, 1))
 				if p.fuse <= 0.0: blast(p.pos, 5.5, 100.0, false); dead = true
 			elif not dead and fx and randf() < 0.6: fx.puff(p.pos, 1, 0.5, 0.15)
+			if p.has("ring") and not dead: Tele.ring_step(p.ring, Vector3(p.pos.x, Phys.ground_at(p.pos.x, p.pos.y + 0.3, p.pos.z, 0.05), p.pos.z), float(p.fuse), float(p.fuse0), clock)
 			if p.life <= 0.0 and not dead:
 				if p.mode == "toy": toy_blast(p.pos, float(p.radius), float(p.dmg), [0.5, 1.0, 0.4], str(p.get("team", "them")))
 				else: blast(p.pos, 5.5, 120.0 if p.mode == "gl" else 100.0, false)
@@ -356,6 +359,7 @@ func update(dt: float) -> void:
 
 func _drop(p: Dictionary) -> void:
 	(p.m as MeshInstance3D).queue_free()
+	if p.has("ring"): (p.ring as Node3D).queue_free()   # (a grenade's ring goes with it)
 	if p.has("trail"): p.trail.live = false   # (its rainbow left to fade where it went: _rainbows)
 
 func clear() -> void:

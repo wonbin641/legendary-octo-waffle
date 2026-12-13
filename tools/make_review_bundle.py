@@ -16,8 +16,8 @@ PARTS = [
      ['godot/project.godot', 'godot/export_presets.cfg', 'godot/main.tscn', 'tools/build_godot.sh', 'tools/build_windows.sh', 'tools/windows_installer.nsi',
       'tools/build_android.sh', 'server/src/index.js', 'server/schema.sql', 'server/wrangler.toml', S + 'store.gd', S + 'cloud.gd', S + 'savecode.gd', S + 'meta.gd', S + 'weapons.gd', S + 'custom.gd', S + 'snd.gd', S + 'music.gd']),
     ('part1_loop_combat', '1 · 게임 루프와 전투',
-     '화면 상태·입력·터치·프레임(main.gd, 앱판의 뒤로 버튼과 안전 영역 포함), 게임패드(pad.gd), 스테이지 진행과 처치·돈·결과(game.gd), 플레이어, 총, 날아가는 것, 전리품, 충돌과 길 찾기, 3D 뷰포트.',
-     [S + 'main.gd', S + 'pad.gd', S + 'game.gd', S + 'player.gd', S + 'guns.gd', S + 'proj.gd', S + 'loot.gd', S + 'phys.gd', S + 'picture.gd']),
+     '화면 상태·입력·터치·프레임(main.gd, 앱판의 뒤로 버튼과 안전 영역 포함), 게임패드(pad.gd), 스테이지 진행과 처치·돈·결과(game.gd), 플레이어, 총, 날아가는 것, 전리품, 충돌과 길 찾기, 3D 뷰포트, 스크립트 오류를 지켜보는 errorwatch.gd(1.74.0).',
+     [S + 'main.gd', S + 'pad.gd', S + 'game.gd', S + 'player.gd', S + 'guns.gd', S + 'proj.gd', S + 'loot.gd', S + 'phys.gd', S + 'picture.gd', S + 'errorwatch.gd']),
     ('part2_world_stages', '2 · 맵과 스테이지',
      '스테이지를 짓는 world.gd(조명·품질, 웹판과 Forward+의 갈림 포함)와 스테이지 2(마을), 3·3-2(연구소), 3-1(사파리), 4(우주선).',
      [S + 'world.gd', S + 'village.gd', S + 'lab.gd', S + 'safari.gd', S + 'ship.gd']),
@@ -28,8 +28,8 @@ PARTS = [
      '장난감 방(부딪치는 것은 toyroom.gd, 모습은 roomart.gd와 그 메시·그림 도구), 장난감 적과 장난감 총, 팀전의 뼈대와 모드 세 가지(AA 배터리 쟁탈전, 장난감 기차 호위전, 취침 시간 술래잡기).',
      [S + 'toyroom.gd', S + 'roomart.gd', S + 'roomkit.gd', S + 'roomtex.gd', S + 'toyfoes.gd', S + 'toys.gd', S + 'match.gd', S + 'toymode.gd', S + 'mode_rush.gd', S + 'mode_escort.gd', S + 'mode_freeze.gd']),
     ('part5_ui_hud', '5 · 화면: 메뉴와 HUD',
-     '메뉴·상점·편성·도감·설정·브리핑·결과(ui.gd), 싸울 때의 화면 표시, 작전 지도, 도감 자료, 컷신.',
-     [S + 'ui.gd', S + 'hud.gd', S + 'tacmap.gd', S + 'codex.gd', S + 'cutscene.gd']),
+     '메뉴·상점·편성·도감·설정·브리핑·결과(ui.gd, 오류 카드와 작전 포기 확인 포함), 싸울 때의 화면 표시, 위험 알림의 색과 고리(tele.gd, 1.74.0), 작전 지도, 도감 자료, 컷신.',
+     [S + 'ui.gd', S + 'hud.gd', S + 'tele.gd', S + 'tacmap.gd', S + 'codex.gd', S + 'cutscene.gd']),
     ('part6_graphics', '6 · 그래픽',
      '메시·재질 도우미와 톤 매핑, 마무리 효과, 달빛 그림자, AO, 입자, 손에 든 총 모델.',
      [S + 'gfx.gd', S + 'grade.gd', S + 'moonshadow.gd', S + 'aoview.gd', S + 'fx.gd', S + 'gunmodels.gd']),
@@ -40,7 +40,7 @@ PARTS = [
      '스테이지 5의 배경 음악(make_music.py), 장난감 효과음(make_sounds.py), 브라우저판 Sound 코드로 효과음을 굽는 도구(render_sounds.js).',
      ['tools/make_music.py', 'tools/make_sounds.py', 'tools/render_sounds.js']),
 ]
-EXTRA = ['godot/README.md', 'godot/REVIEW.md', 'godot/tests/run.tscn', 'godot/tests/fight.tscn', 'godot/tests/touch.tscn', 'godot/tests/aim.tscn', 'godot/tests/cloud.tscn', 'godot/tests/reference_stage1.json', 'server/README.md', 'server/package.json']
+EXTRA = ['godot/README.md', 'godot/REVIEW.md', 'godot/AUDIO.md', 'godot/tests/run.tscn', 'godot/tests/fight.tscn', 'godot/tests/touch.tscn', 'godot/tests/aim.tscn', 'godot/tests/cloud.tscn', 'godot/tests/reference_stage1.json', 'server/README.md', 'server/package.json']
 LANG = {'.gd': 'gdscript', '.py': 'python', '.js': 'javascript', '.mjs': 'javascript', '.sql': 'sql', '.toml': 'toml', '.sh': 'bash', '.nsi': 'nsis', '.cfg': 'ini', '.godot': 'ini', '.tscn': 'ini', '.md': 'markdown', '.json': 'json'}
 
 def read(rel): return open(os.path.join(ROOT, rel), encoding='utf-8').read()
