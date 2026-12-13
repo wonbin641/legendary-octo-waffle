@@ -65,6 +65,46 @@ static func mat(name: String) -> StandardMaterial3D:
 		"view": m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_texture = RoomTex.view()
 		"sheer": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.roughness = 1.0; m.albedo_color = Color(1, 1, 1, 0.62)
 	_mats[name] = m; return m
+## (1.73.1) a pillow's cloth as "cloth" draws it, with a dent pressed into it where you stand on it: its middle 'at' (x, z),
+## 'sink' deep there (metres), a round bowl 'r' wide, less the lower down the pillow a point is (none at its seam, 'base_y',
+## all of it at its top, 'top_y': the bowl's floor under your feet, its seam and its underside where they were); the bowl's
+## walls leaning as it does, the cloth a shade darker down in it. (the room's meshes are made where they stand: their own
+## frame is the room's)
+const DENT := """shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+uniform vec2 at = vec2(0.0, 0.0);
+uniform float sink = 0.0;
+uniform float r = 2.2;
+uniform float base_y = 0.0;
+uniform float top_y = 1.0;
+varying float shade;
+void vertex() {
+	vec2 d = VERTEX.xz - at;
+	float f = exp(-dot(d, d) / (r * r));
+	float k = clamp((VERTEX.y - base_y) / (top_y - base_y), 0.0, 1.0);
+	float s = sink * f * k;
+	VERTEX.y -= s;
+	vec2 g = (-2.0 / (r * r)) * s * d;
+	float up = max(NORMAL.y, 0.0);
+	NORMAL = normalize(vec3(NORMAL.x + g.x * up, NORMAL.y, NORMAL.z + g.y * up));
+	shade = 1.0 - 0.2 * f * k * clamp(sink / 0.6, 0.0, 1.0);
+	if (!OUTPUT_IS_SRGB) {
+		COLOR.rgb = mix(pow((COLOR.rgb + vec3(0.055)) * (1.0 / (1.0 + 0.055)), vec3(2.4)), COLOR.rgb * (1.0 / 12.92), lessThan(COLOR.rgb, vec3(0.04045)));
+	}
+}
+void fragment() {
+	ALBEDO = COLOR.rgb * shade;
+	METALLIC = 0.0;
+	SPECULAR = 0.5;
+	ROUGHNESS = 1.0;
+}
+"""
+static var _dent: Shader
+static func dent_mat(base: float, top: float) -> ShaderMaterial:
+	if _dent == null: _dent = Shader.new(); _dent.code = DENT
+	var m := ShaderMaterial.new(); m.shader = _dent
+	m.set_shader_parameter("base_y", base); m.set_shader_parameter("top_y", top)
+	return m
 
 # ---------------- what is drawn where ----------------
 static var _kept: Array = []         # the shared meshes, once made: {mesh, mat, det, shadow, two}
@@ -73,6 +113,7 @@ var vol := false                     # drawing the team mode's part (never kept)
 var region := "room"                 # a mesh for each part of the room and each material (each culled on its own)
 var xf := Transform3D.IDENTITY
 var kits := {}
+var drawn := {}                      # (each mesh flush() put in the room, by its key: "region|material")
 
 func _init() -> void: keep = _kept.is_empty()
 func live() -> bool: return keep or vol
@@ -110,7 +151,7 @@ func flush(G: Node3D) -> void:
 		elif e.two: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED   # (the walls are drawn from inside: the sun is outside them)
 		if e.det:   # (bolts, studs and such: gone a way off, faded out)
 			mi.visibility_range_end = 64.0; mi.visibility_range_end_margin = 8.0; mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		G.add_child(mi)
+		G.add_child(mi); drawn[e.key] = mi
 	kits.clear()
 ## what stands on the floor a little darker at its foot (the light the floor round it keeps off it)
 static func _low_shade(kit: RoomKit) -> void:
@@ -428,9 +469,16 @@ func pillow(lo: Vector3, hi: Vector3) -> void:
 			ring.push_back(Vector3(c.x + e.x, lo.y + (ys - 0.05 - lo.y) * (1.0 - sin(th)), c.z + e.y))
 		srows.push_back(ring); scol.push_back(PILLOW.darkened(0.12 + 0.06 * r / 5.0))
 	kc.grid(srows, func(r: int, _cc: int) -> Color: return scol[r], [], false, true)
-## a rolled fold of knitted blanket, lo to hi
+## a rolled fold of blanket, lo to hi: plain cloth (1.73.1, the owner: "just paint it blue", its knitted stitches
+## that read as a check gone), finer round than the knitted one was (no stitches now to hide its facets), a shade darker low
+## down where it lies on the bed
 func roll(lo: Vector3, hi: Vector3, c: Color) -> void:
-	if live(): k("knit").cushion(lo, hi, c, 0.45, 0.85, 0.0, 6)
+	if not live(): return
+	var kit := k("cloth"); var n0 := kit.vs.size(); var H := maxf(hi.y - lo.y, 0.01)
+	kit.cushion(lo, hi, c, 0.45, 0.85, 0.0, 8)
+	var cs := kit.cs
+	for i in range(n0, kit.vs.size()): var t := clampf((kit.vs[i].y - lo.y) / H, 0.0, 1.0); cs[i] = cs[i].darkened(0.2 * (1.0 - t) * (1.0 - t))
+	kit.cs = cs
 ## a knitted blanket lying flat over the mattress at y, a little rumpled
 func knit_sheet(x0: float, x1: float, z0: float, z1: float, y: float, c: Color) -> void:
 	if not live(): return

@@ -48,6 +48,14 @@ const TREADS := 26                    # what you walk on up the lower arm: from 
 const TREAD_Z := Vector2(-3.25, -36.0)
 const CLIPS := [3.5, 9.0, 14.5, 20.0, 25.5]   # the cord's clips: along the lower arm from its root, and the upper from the elbow
 const UP_CLIPS := [5.0, 10.5, 16.0, 21.5]
+# (1.73.1, the owner's: coming down off the bookshelf, walk on and you go down the lower arm, jump and you go up onto the
+# lamp's upper part) the upper arm walked up
+const DECK := Vector2(3.6, 27.0)      # the web between its bars, at their top: from, to (metres along it from the elbow). It starts
+									  # where you walk on under it down the lower arm (its underside 2 m over the lower arm's top there)
+const DECK_T := 0.2                   # ...its thickness, up and down
+const DECK_RUN := 1.2                 # ...each tread's length (a step of 0.43 m, as the lower arm's)
+const FORK := 2.4                     # where a jump goes higher: on the lower arm's top from its end to this far past the elbow
+const SPRING := 1.3                   # ...this much higher (the mattress's is 1.18): from there you land on the web
 
 # ---------------- where things are ----------------
 static func elbow() -> Vector3: return P0 + DIR * LOW_L
@@ -78,6 +86,32 @@ static func boxes() -> Array:
 		var z1 := TREAD_Z.x - (i + 1) * run; var top := top_at(TREAD_Z.x - (i + 0.5) * run)
 		out.push_back(AABB(AT + Vector3(-BAR.y, top - th, z1), Vector3(2.0 * BAR.y, th, run)))
 	return out
+
+## (1.73.1) the upper arm's top at z (the lamp's frame): its bars' top edge, the web's top
+static func up_top_at(z: float) -> float: var E := elbow(); return E.y + (z - E.z) * (UP_DIR.y / UP_DIR.z) + UP_H / UP_DIR.z
+## (1.73.1) the way up the upper arm, in the world: jump onto it where the arms fork (at_fork) and walk up between its links to
+## the shade. Its treads, each as wide as its two bars and the web between them, its top their top line at its middle (from
+## DECK.x along it: a walker going on down the lower arm passes under its first tread, a jump from the fork lands on it); the
+## link bar over each side (1.17 m over the bars: nobody stands under it), a wall each tread's length, its middle's height; and
+## the shade's top at its end (its lid, its nipple and the neck under them), in the way up to the nipple's height
+static func deck() -> Array:
+	var out := []; var E := elbow()
+	var z0 := E.z + UP_DIR.z * DECK.x; var z1 := E.z + UP_DIR.z * DECK.y
+	var n := maxi(1, roundi((z1 - z0) / DECK_RUN)); var run := (z1 - z0) / n
+	var dl := LINK.y - LINK.z * UP_DIR.y / UP_DIR.z; var hb := UP_H / UP_DIR.z   # (the link's middle line over the bar's; half a bar up and down)
+	var top := 0.0
+	for i in n:
+		var za := z0 + i * run; top = up_top_at(za + run * 0.5)
+		out.push_back(AABB(AT + Vector3(-UP_X.y, top - DECK_T, za), Vector3(2.0 * UP_X.y, DECK_T, run)))
+		for s: float in [-1.0, 1.0]:
+			out.push_back(AABB(AT + Vector3(minf(s * UP_X.x, s * UP_X.y), top + dl - 2.0 * hb, za), Vector3(UP_X.y - UP_X.x, 2.0 * hb, run)))
+	var lid := shade_xf() * Vector3(0.0, 7.38 * K, 1.12 * K)   # (the lid's south edge: the shade's top tilts up toward the desk)
+	out.push_back(AABB(AT + Vector3(-UP_X.x, top - DECK_T, z1), Vector3(2.0 * UP_X.x, _nipple().y + 0.12 - (top - DECK_T), lid.z - z1)))
+	return out
+## (1.73.1) on the lower arm's top where the arms fork (world): from its end to FORK past the elbow, on its treads
+static func at_fork(p: Vector3) -> bool:
+	var l := p - AT
+	return absf(l.x) < BAR.y + 0.3 and l.z > TREAD_Z.y - 0.3 and l.z < elbow().z + FORK and absf(l.y - top_at(l.z)) < 0.35
 
 ## the books stacked at the arm's end on the bookshelf (its end 1.6 m over the shelf): steps down from the arm to the shelf
 ## and back up onto it, each 0.45 m, the last 0.24 m up to the arm. [lo, hi, its cover, its spine's way] each, in the world
@@ -277,6 +311,18 @@ static func _upper(A: RoomArt) -> void:
 		_ext(A.k("powder"), _stadium(E, H, UP_H), x0, x1, TERRA, 0.07)
 		_ext(A.k("powder"), _stadium(E + LINK, H + LINK, UP_H), x0, x1, TERRA, 0.07)
 		for q: Vector3 in [E.lerp(H, 0.5), (E + LINK).lerp(H + LINK, 0.5)]: _bolt(A, Vector3(s * UP_X.y, q.y, q.z), s, 0.13)
+	# (1.73.1) the web between its bars, at their top, where its treads are (DECK): as the lower arm's web, darker than the bars;
+	# along each edge a row of brass rivets into the bars
+	var up := Vector3(0.0, UP_DIR.z, -UP_DIR.y); var t := DECK_T * UP_DIR.z
+	A.xf = Transform3D(Basis(Vector3.RIGHT, up, UP_DIR), E)
+	A.k("powder").box(Vector3(-UP_X.x, UP_H - t, DECK.x), Vector3(UP_X.x, UP_H, DECK.y), TERRA.darkened(0.18), 2, 0.03, Vector2.ZERO, 3)
+	A.xf = Transform3D.IDENTITY
+	var nr := roundi((DECK.y - DECK.x) / 2.2)
+	for i in nr + 1:
+		var q := E + UP_DIR * lerpf(DECK.x + 0.5, DECK.y - 0.5, float(i) / nr) + up * UP_H
+		for s: float in [-1.0, 1.0]:
+			_pin(A, Transform3D.IDENTITY, "brass", q + Vector3(s * (UP_X.x - 0.22), 0, 0), up, PackedVector2Array([Vector2(0.13, 0.0), Vector2(0.13, 0.012), Vector2(0.1, 0.035), Vector2(0.05, 0.05), Vector2(0.0, 0.054)]), BRASS.darkened(0.1), 12, true)
+	A.xf = Transform3D.IDENTITY
 
 ## the head: a plate each side holding the upper arm's bar and link and the shade's collar (its pivot, the big wing nut)
 static func _head(A: RoomArt) -> void:

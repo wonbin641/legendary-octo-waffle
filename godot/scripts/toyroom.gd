@@ -76,6 +76,10 @@ var catapults: Array = []        # {x, z, y (how high it throws you from), vel: 
 var ziplines: Array = []         # {a: Vector3, b: Vector3, speed}
 var tacks: Array = []            # thumbtack patches: {x, z, r}
 var beds: Array = []             # mattress areas: [minx, minz, maxx, maxz, y] (a little more spring in your jump)
+var pillows: Array = []          # (1.73.1) the pillows, soft under you: {b: its collider, top: its top when full, D: how far it gives,
+                                 # depth, v: how far and how fast it has given now, at: the dent's middle (x, z), mi, mat, on}
+var _prng := RandomNumberGenerator.new()   # (their sound's take and pitch: nothing drawn from the game's own random numbers)
+var _vy := 0.0                   # (how fast you were going up or down, the frame before: how hard you land on a pillow)
 var train: Dictionary = {}
 var riding = null                # the zipline you are on: {line, t}
 var _tack_t := 0.0
@@ -143,7 +147,7 @@ func ball(at: Vector3, r: float, color: String, solid := true) -> MeshInstance3D
 # ---------- the room ----------
 var art: RoomArt                 # the room as it looks (1.67.0)
 func build(w: World, group: Node3D) -> void:
-	world = w; G = group; art = RoomArt.new()
+	world = w; G = group; art = RoomArt.new(); pillows.clear(); _prng.seed = 1731
 	Phys.set_world_size(HALF); Phys.set_nav(150, 1.0)
 	# the plank floor, the walls with their mouldings, the ceiling, the window (RoomArt); the walls and the skirting stand in the way
 	var south := not _skip("south_wall")   # (bedtime: the wall with the room's door in it is the team mode's)
@@ -156,6 +160,10 @@ func build(w: World, group: Node3D) -> void:
 	_bed(); _desk(); _bridge(); _south(); _train(); _north()
 	if tm != null: tm.mode.build_room(self); tm.build_graph()   # the team mode's own things, then the ways the toys walk
 	art.flush(G)
+	for i in pillows.size():   # (each pillow its own mesh, drawn with the dent in it)
+		var pw: Dictionary = pillows[i]; var mi: MeshInstance3D = art.drawn.get("pillow%d|cloth" % i)
+		if mi == null: continue
+		pw.mi = mi; pw.mat = RoomArt.dent_mat(pw.base, pw.top); mi.material_override = pw.mat
 	if not parts.is_empty():   # (the team mode's boxy things in one mesh)
 		var mi := MeshInstance3D.new(); mi.mesh = Gfx.merge_boxes(parts, true); var mat := StandardMaterial3D.new(); mat.vertex_color_use_as_albedo = true; mat.roughness = 0.75; mi.material_override = mat; G.add_child(mi)
 	_crates()
@@ -203,16 +211,15 @@ func _bed() -> void:
 	beds.push_back([x0, z0, x1, z1, BED_Y])
 	solid(x1, 0, z0, x1 + 1.6, BUNK_Y + 2.0, z1, "wood"); art.headboard(x1, x1 + 1.6, z0, z1, BUNK_Y + 2.0)   # the headboard, against the east wall
 	# pillows and the teddy bear at the head of the bed: bunkers
-	solid(49.0, BED_Y, -26.0, 59.0, BED_Y + 2.6, -8.0, "bed"); solid(49.0, BED_Y, 8.0, 59.0, BED_Y + 2.6, 26.0, "bed")
-	art.pillow(Vector3(49.0, BED_Y, -26.0), Vector3(59.0, BED_Y + 2.6, -8.0)); art.pillow(Vector3(49.0, BED_Y, 8.0), Vector3(59.0, BED_Y + 2.6, 26.0))   # (1.73.0: both white, as the owner's picture)
+	_pillow(Vector3(49.0, BED_Y, -26.0), Vector3(59.0, BED_Y + 2.6, -8.0)); _pillow(Vector3(49.0, BED_Y, 8.0), Vector3(59.0, BED_Y + 2.6, 26.0))   # (1.73.0: both white, as the owner's picture; 1.73.1: soft)
 	solid(51.5, BED_Y, -4.5, 58.5, BED_Y + 5.0, 4.5, "bed")   # (the teddy plump, on a folded blanket: as wide as what stands in the way)
-	art.roll(Vector3(51.5, BED_Y, -4.5), Vector3(58.5, BED_Y + 1.4, 4.5), BLANKET2.darkened(0.05)); art.teddy(Vector3(55.0, BED_Y + 1.2, 0.0), -PI / 2.0, 1.0, 1.2)
+	art.roll(Vector3(51.5, BED_Y, -4.5), Vector3(58.5, BED_Y + 1.4, 4.5), ROLL.lightened(0.08)); art.teddy(Vector3(55.0, BED_Y + 1.2, 0.0), -PI / 2.0, 1.0, 1.2)
 	# a crumpled knitted blanket: long folds with trenches between them, gaps to cross through
 	art.knit_sheet(x0 + 0.6, 47.0, z0 + 0.6, z1 - 0.6, BED_Y, BLANKET)
 	var folds := [[16.0, -24.0, 2.0, 20.0], [22.0, -6.0, 2.2, 22.0], [28.0, -26.0, 1.9, 16.0], [28.0, -4.0, 1.9, 12.0], [34.0, 6.0, 2.3, 20.0], [40.0, -22.0, 2.0, 24.0], [40.0, 10.0, 2.0, 14.0], [16.0, 6.0, 1.8, 18.0]]
 	for i in folds.size():
 		var f: Array = folds[i]; solid(f[0], BED_Y, f[1], f[0] + 2.6, BED_Y + f[2], f[1] + f[3], "bed")
-		art.roll(Vector3(f[0], BED_Y, f[1]), Vector3(f[0] + 2.6, BED_Y + f[2] + 0.15, f[1] + f[3]), BLANKET.darkened(0.06 * (i % 3)))
+		art.roll(Vector3(f[0], BED_Y, f[1]), Vector3(f[0] + 2.6, BED_Y + f[2] + 0.15, f[1] + f[3]), ROLL.darkened(0.05 * (i % 3)))
 	# the blanket hangs over the west edge down to the floor: the way up from the carpet
 	_steps(x0 - 14 * 0.75, 0, 20.0, "+x", 14, BED_Y / 14.0, 0.75, 9.0); art.drape(x0 - 14 * 0.75, x0, BED_Y, 20.0 - 4.5, 20.0 + 4.5, BLANKET)   # lowest step out on the floor, the top one against the bed
 	# the upper bunk: its slab, a rail to hide behind, and the ladder up from the mattress
@@ -229,8 +236,8 @@ func _bed() -> void:
 	art.tread(Vector3(lx - 3.2, BUNK_Y - 0.6, sz - 1.7), Vector3(lx, BUNK_Y, sz + 1.7), 0); art.wood(Vector3(lx - 3.8, BUNK_Y - 0.6, sz - 1.7), Vector3(lx - 3.2, BUNK_Y + 1.3, sz + 1.7), RoomArt.HONEY_DK, 1)
 	for e in [-1.0, 1.0]: art.beam(Vector3(sx + 0.3, BED_Y - 0.35, sz + e * 1.55), Vector3(lx, BUNK_Y - 0.95, sz + e * 1.55), 0.3, 0.8, RoomArt.HONEY_DK)
 	art.handrail(Vector3(sx - 0.4, BED_Y + rise + 1.1, sz + 1.5), Vector3(lx + 0.4, BUNK_Y + 1.1, sz + 1.5), 9)
-	solid(48.0, BUNK_Y, -24.0, 58.0, BUNK_Y + 2.4, -10.0, "bed"); solid(20.0, BUNK_Y, 4.0, 22.6, BUNK_Y + 1.8, 22.0, "bed"); solid(34.0, BUNK_Y, -22.0, 36.6, BUNK_Y + 1.8, -2.0, "bed")
-	art.pillow(Vector3(48.0, BUNK_Y, -24.0), Vector3(58.0, BUNK_Y + 2.4, -10.0)); art.roll(Vector3(20.0, BUNK_Y, 4.0), Vector3(22.6, BUNK_Y + 1.9, 22.0), BLANKET2); art.roll(Vector3(34.0, BUNK_Y, -22.0), Vector3(36.6, BUNK_Y + 1.9, -2.0), BLANKET2)
+	_pillow(Vector3(48.0, BUNK_Y, -24.0), Vector3(58.0, BUNK_Y + 2.4, -10.0)); solid(20.0, BUNK_Y, 4.0, 22.6, BUNK_Y + 1.8, 22.0, "bed"); solid(34.0, BUNK_Y, -22.0, 36.6, BUNK_Y + 1.8, -2.0, "bed")
+	art.roll(Vector3(20.0, BUNK_Y, 4.0), Vector3(22.6, BUNK_Y + 1.9, 22.0), ROLL_UP); art.roll(Vector3(34.0, BUNK_Y, -22.0), Vector3(36.6, BUNK_Y + 1.9, -2.0), ROLL_UP)
 	# springs: by the bed's west corners on the floor (up to the mattress and the desk), and on the mattress (up to the upper bunk)
 	_spring(6.0, -22.0, 0.0, 21.0); _spring(6.0, 10.0, 0.0, 21.0)
 	solid(6.0, 0, -35.0, 14.0, BED_Y, -30.0, "wood"); art.book_pile(Vector3(6.0, 0, -35.0), Vector3(14.0, BED_Y, -30.0), 7, 11, [Vector3.BACK, Vector3.LEFT, Vector3.FORWARD]); _spring(9.0, -32.5, BED_Y, 32.0)   # a pile of books at the bed's corner, level with the mattress, with the spring for the upper bunk
@@ -253,8 +260,19 @@ func _bed() -> void:
 	for i in 9: hooks.push_back(Vector3(x0 - 0.35, BUNK_Y + 0.45, lerpf(z0 + 1.2, z1 - 1.2, i / 8.0)))
 	art.lights(hooks)
 	solid(60.6, 0, 46.4, 61.8, 23.9, 47.6, "wood"); art.slide()   # (the pole up to its brick cap)
+## a pillow lying from lo to hi: where it stands in the way, and RoomArt's white pillow in a mesh of its own (the dent you
+## press into it drawn in it: update)
+const PILLOW_GIVE := 0.42        # (1.73.1, the owner: the ground sinks where you stand on a pillow: how much of its height gives under you)
+func _pillow(lo: Vector3, hi: Vector3) -> void:
+	var b := solid(lo.x, lo.y, lo.z, hi.x, hi.y, hi.z, "bed")
+	var reg := art.region; art.region = "pillow%d" % pillows.size(); art.pillow(lo, hi); art.region = reg
+	pillows.push_back({"b": b, "top": hi.y, "base": lo.y + (hi.y - lo.y) * 0.17, "D": (hi.y - lo.y) * PILLOW_GIVE, "depth": 0.0, "v": 0.0,
+		"extra": 0.0, "at": Vector2((lo.x + hi.x) * 0.5, (lo.z + hi.z) * 0.5), "mi": null, "mat": null, "on": false})
 const BLANKET := Color("86b4e8")
-const BLANKET2 := Color("a3c4e6")
+## the blanket's rolled folds and the upper bunk's two bolsters: plain blue cloth (1.73.1, the owner: "the blue check, just paint it blue";
+## they were the knitted blanket's light blues (86b4e8, a3c4e6), its stitches reading as a blue check)
+const ROLL := Color("3f73c4")
+const ROLL_UP := Color("4a82d6")
 
 ## west: the study desk. high ground with a long view over the bed
 func _desk() -> void:
@@ -270,6 +288,9 @@ func _desk() -> void:
 	# the desk lamp (1.73.0, LampArt: the owner's terracotta architect lamp): a heavy base, and its lower arm, lying over to
 	# the bookcase's top and resting on its front edge, is the climb to the bookshelf (its treads: you walk up its two bars)
 	for b: AABB in LampArt.boxes(): solid(b.position.x, b.position.y, b.position.z, b.end.x, b.end.y, b.end.z, "metal")
+	# (1.73.1, the owner's) and its upper arm: walk on and you go down the lower arm under it; jump where they fork and you land
+	# on the web between its bars, and walk up it between its links to the shade
+	for b: AABB in LampArt.deck(): solid(b.position.x, b.position.y, b.position.z, b.end.x, b.end.y, b.end.z, "metal")
 	LampArt.place(G)
 	# and at the arm's end on the bookshelf (1.6 m over it) three books stacked as steps, down to the shelf and back up
 	art.region = "north"
@@ -407,6 +428,35 @@ func track_d(x: float, z: float) -> float:
 		d = minf(d, p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2(a.x, a.z), Vector2(b.x, b.z))))
 	return d
 
+## a pillow this frame: given under you while you stand on it (a spring a little under its damping: it gives, a touch past,
+## and settles), the harder you landed the deeper and faster at first, with a soft whump as you land on it; filling out
+## again slowly once you are off it, no faster than a toy on it keeps its feet, and never up past yours over it
+const GIVE_MOST := 1.35          # (at most, landing hard: this much of how far it gives under you standing)
+func _give(pw: Dictionary, dt: float, p: Player) -> void:
+	var b: Phys.Box = pw.b; var R := Player.R
+	var over := p.pos.x + R > b.minx and p.pos.x - R < b.maxx and p.pos.z + R > b.minz and p.pos.z - R < b.maxz and p.pos.y >= b.miny
+	var on := over and p.grounded and absf(p.pos.y - b.maxy) < 0.12
+	var d0: float = pw.depth; var v: float = pw.v; var D: float = pw.D
+	if on:
+		if not pw.on:   # (landed on it: how fast you came down, the frame before)
+			var fall := maxf(-_vy, 0.0)
+			v = maxf(v, fall * 0.3); pw.extra = clampf((fall - 4.0) * 0.06, 0.0, 0.3) * D
+			Snd.toy("toy_pillow" if _prng.randi() % 2 == 0 else "toy_pillow__1", clampf(0.5 + fall * 0.04, 0.5, 1.0), null, _prng.randf_range(0.94, 1.06))
+		pw.at = Vector2(p.pos.x, p.pos.z)
+		v += (130.0 * (D + float(pw.extra) - d0) - 14.1 * v) * dt
+	else:
+		v += (-12.0 * d0 - 7.0 * v) * dt
+	pw.extra = float(pw.extra) * exp(-dt * 5.0)
+	var free := d0 + v * dt; var d := clampf(free, 0.0, D * GIVE_MOST)
+	if not on:
+		d = maxf(d, d0 - 0.05)
+		if over: d = maxf(d, float(pw.top) - p.pos.y)
+		d = minf(d, D * GIVE_MOST)
+	if d != free: v = (d - d0) / maxf(dt, 0.0001)
+	pw.depth = d; pw.v = v; pw.on = on; b.maxy = float(pw.top) - d
+	if on: p.pos.y -= d - d0
+	if pw.mat != null: (pw.mat as ShaderMaterial).set_shader_parameter("sink", d); (pw.mat as ShaderMaterial).set_shader_parameter("at", pw.at)
+
 ## what the room does each frame: the train runs, springs and catapults throw you, the tape measure carries you, tacks hurt
 func update(dt: float, p: Player) -> void:
 	for c in catapults: CatArt.animate(c, dt)   # (a throw's arm swinging, the winch drawing it back: 1.72.0)
@@ -423,6 +473,10 @@ func update(dt: float, p: Player) -> void:
 			p.pos = Phys.move_xz(p.pos, (np.x - old.x) * 1.5, (np.z - old.z) * 1.5, Player.R, Player.HEIGHT, 0.0)[0]
 			if Phys.collide_at(p.pos.x, p.pos.y, p.pos.z, Player.R, Player.HEIGHT) == c.b: p.pos.y = top + 0.01
 		c.pos = np; (c.n as Node3D).position = np; (c.n as Node3D).rotation.y = at[1]
+	# (1.73.1) the pillows: stand on one and it gives under you, a soft bowl pressed into it round your feet and you going
+	# down with it (carried, as on the train: still on your feet); step off and it fills out again
+	for pw: Dictionary in pillows: _give(pw, dt, p)
+	_vy = p.vel.y
 	# the tape measure: touch its top end and you slide down it
 	if riding != null:
 		var L: Dictionary = riding.line; var len_: float = (L.b - L.a).length(); riding.t += L.speed * dt / len_
@@ -443,6 +497,8 @@ func update(dt: float, p: Player) -> void:
 	p.jump_mul = 1.0
 	for b in beds:
 		if absf(p.pos.y - b[4]) < 0.3 and p.pos.x > b[0] and p.pos.x < b[2] and p.pos.z > b[1] and p.pos.z < b[3]: p.jump_mul = 1.18
+	# (1.73.1) and where the lamp's arms fork: a jump from there lands you on the upper arm's web (walk on: down the lower arm)
+	if p.grounded and LampArt.at_fork(p.pos): p.jump_mul = LampArt.SPRING
 	# thumbtacks: they slow you and prick
 	p.slow_mul = 1.0; _tack_t -= dt
 	for t in tacks:

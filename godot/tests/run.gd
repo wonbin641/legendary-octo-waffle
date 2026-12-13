@@ -4,10 +4,11 @@ extends Node
 ## Blocks alone (CLAUDE.md: an odd version runs only the checks of what it changed), those that set up all they use themselves:
 ## ... res://tests/run.tscn -- --only=accounts   (ALONE: the accounts and the 초기화면; font: the hand has every letter the
 ## scripts put on the screen, for any version that changes the words; ladder: the computer's quality ladder (1.71.1) on
-## made-up computers; a few seconds each)
+## made-up computers; toyroom: stage 5's soft pillows, the lamp's upper arm and the bunk bed's rolls (1.73.1), in a room of
+## its own; a few seconds each)
 
 var fails := 0
-const ALONE := ["accounts", "font", "ladder"]
+const ALONE := ["accounts", "font", "ladder", "toyroom"]
 
 ## stands in for a control when the checks draw the tactical map: keeps the round marks and the words
 class MapRec:
@@ -97,6 +98,7 @@ func _only(names: String) -> void:
 			"accounts": await _accounts()
 			"font": _hand_font(ToyKit.hand())
 			"ladder": _ladder()
+			"toyroom": _toyroom()
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails else 0)
 
@@ -2306,7 +2308,7 @@ func _ready() -> void:
 	check("and back: from the bookshelf up the books onto the lamp's arm, down it and off its base onto the desk", absf(q1.y - ToyRoom.DESK_Y) < 0.05 and q1.z > -18.0, q1)
 	q1 = walk.call(-5.0, ToyRoom.SHELF_Y, -61.5, -PI / 2, 3.0)
 	check("from the bookshelf up the books to the wardrobe's top", absf(q1.y - ToyRoom.WARD_Y) < 0.05 and q1.x > 8.0, q1)
-	check("the upper bunk is the room's highest ground, above the wardrobe's top", ToyRoom.BUNK_Y > ToyRoom.WARD_Y + 2.0 and ToyRoom.WARD_Y > ToyRoom.SHELF_Y, ToyRoom.BUNK_Y)
+	check("the upper bunk is the room's highest ground, above the wardrobe's top (but for the lamp's upper arm since 1.73.1: a narrow way up it to the shade, at its top 30.5 m)", ToyRoom.BUNK_Y > ToyRoom.WARD_Y + 2.0 and ToyRoom.WARD_Y > ToyRoom.SHELF_Y, ToyRoom.BUNK_Y)
 	q1 = walk.call(60.5, ToyRoom.BED_Y, 31.7, PI / 2, ToyRoom.STAIRS * ToyRoom.STAIR_RUN / 5.4 + 2.0); var q1top := q1; q1 = walk.call(q1.x, q1.y, 31.7, 0.0, 1.0)
 	check("up the long stairs along the bed's south side to the landing, then in onto the upper bunk", absf(q1top.y - ToyRoom.BUNK_Y) < 0.05 and q1top.x < 21.0 and absf(q1.y - ToyRoom.BUNK_Y) < 0.05 and q1.z < 28.5, [q1top, q1])
 	# springs
@@ -2433,16 +2435,22 @@ func _ready() -> void:
 	check("at its end, three books stacked on the bookshelf, each shorter than the one under it: steps down from the arm onto the shelf and back up",
 		lp_land.size() == 3 and lp_stack and (lp_land[0][0] as Vector3).z > lp_front - 14.0, lp_land)
 	# nothing drawn in your way up it (what is not in the way is drawn beside the treads or high over them): looked down on at a
-	# jumping player's height, at every half metre of it
+	# jumping player's height, at every half metre of it. (1.73.1, the owner's: jump from where the arms fork onto the upper arm)
+	# Over a walker's head past the elbow, the upper arm's web: drawn where its treads stand in the way (a jump under it bumps them)
 	var lp_tri := PackedVector3Array()
 	for lp_m in lp_mi.slice(0, 2):
 		if lp_m != null: lp_tri.append_array((lp_m as MeshInstance3D).mesh.get_faces())
 	var lp_T := TriangleMesh.new(); lp_T.create_from_faces(lp_tri); var lp_hit := []
+	var lp_treads: Array = LampArt.deck().filter(func(lp_d): return (lp_d as AABB).size.x > 2.0 * LampArt.UP_X.y - 0.01); var lp_webs := 0
 	var lp_z := LampArt.TREAD_Z.x - 0.25
 	while lp_z > LampArt.TREAD_Z.y:
 		for lp_x: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
 			var lp_t0 := LampArt.top_at(lp_z)
-			if not lp_T.intersect_segment(Vector3(lp_x, lp_t0 + 0.03, lp_z), Vector3(lp_x, lp_t0 + Player.HEIGHT + 1.2, lp_z)).is_empty(): lp_hit.push_back(Vector3(lp_x, lp_t0, lp_z))
+			var lp_h: Dictionary = lp_T.intersect_segment(Vector3(lp_x, lp_t0 + 0.03, lp_z), Vector3(lp_x, lp_t0 + Player.HEIGHT + 1.2, lp_z))
+			if lp_h.is_empty(): continue
+			var lp_w: Vector3 = lp_h.position + LampArt.AT
+			if lp_w.y - LampArt.AT.y - lp_t0 > Player.HEIGHT and lp_treads.any(func(lp_d): return lp_w.x > (lp_d as AABB).position.x and lp_w.x < (lp_d as AABB).end.x and lp_w.z > (lp_d as AABB).position.z - 0.01 and lp_w.z < (lp_d as AABB).end.z + 0.01 and absf(lp_w.y - (lp_d as AABB).position.y) < 0.3): lp_webs += 1
+			else: lp_hit.push_back(Vector3(lp_x, lp_t0, lp_z))
 		lp_z -= 0.5
 	var lp_rim := INF
 	for i in 48:
@@ -2453,8 +2461,8 @@ func _ready() -> void:
 		if lp_p.z < LampArt.TREAD_Z.x:   # (beside the treads, or along a bar's side under its top, or high over them: the cord 0.2 m round)
 			var lp_up := lp_p.y - LampArt.top_at(lp_p.z)
 			lp_cord_ok = lp_cord_ok and (absf(lp_p.x) - 0.2 >= LampArt.BAR.y - 0.001 or lp_up + 0.2 <= 0.0 or lp_up - 0.2 > Player.HEIGHT + 1.2)
-	check("nothing of it is drawn in your way up its arm: its upper arm and the elbow's and head's plates stand beside the treads (its bars %.2f m out from the middle, the treads %.2f m), its cord runs beside them (along the bars' sides, under their tops) and over them only high up into the shade's top, the shade's rim %.1f m over them" % [LampArt.UP_X.x, LampArt.BAR.y, lp_rim],
-		not lp_tri.is_empty() and lp_hit.is_empty() and LampArt.UP_X.x > LampArt.BAR.y + 0.2 and LampArt.PLATE_X.x > LampArt.UP_X.x and lp_cord_ok and lp_rim > Player.HEIGHT + 1.2, [lp_hit.slice(0, 6), lp_rim, lp_cord_ok])
+	check("nothing of it is drawn in your way up its arm: its upper arm and the elbow's and head's plates stand beside the treads (its bars %.2f m out from the middle, the treads %.2f m), its cord runs beside them (along the bars' sides, under their tops) and over them only high up into the shade's top, the shade's rim %.1f m over them; and (1.73.1) past the elbow, over a walker's head, the upper arm's web where its treads are (%d places)" % [LampArt.UP_X.x, LampArt.BAR.y, lp_rim, lp_webs],
+		not lp_tri.is_empty() and lp_hit.is_empty() and lp_webs > 0 and LampArt.UP_X.x > LampArt.BAR.y + 0.2 and LampArt.PLATE_X.x > LampArt.UP_X.x and lp_cord_ok and lp_rim > Player.HEIGHT + 1.2, [lp_hit.slice(0, 6), lp_rim, lp_cord_ok])
 	# the pillows as the owner's picture (1.73.0): plain white, stuffed plump, its colour and pattern gone
 	var pw_art := RoomArt.new(); pw_art.keep = true; pw_art.region = "bed"; var pw_lo := Vector3(49.0, ToyRoom.BED_Y, -26.0); var pw_hi := Vector3(59.0, ToyRoom.BED_Y + 2.6, -8.0)
 	pw_art.pillow(pw_lo, pw_hi)
@@ -2480,7 +2488,7 @@ func _ready() -> void:
 	for id in Toys.SHOT_SND:
 		for st9 in Toys.SHOT_SND[id]:
 			if not ResourceLoader.exists("res://sounds/%s.wav" % st9[1]): missing_snd.push_back(st9[1])
-	for nm in ["toy_hit_rifle", "toy_hit_shotgun", "toy_hit_sniper", "toy_boom", "toy_ruler", "toy_pump", "toy_stretch", "toy_boing", "toy_peony", "toy_flint", "toy_rswing", "toy_rslap", "toy_rslap_tin"]:
+	for nm in ["toy_hit_rifle", "toy_hit_shotgun", "toy_hit_sniper", "toy_boom", "toy_ruler", "toy_pump", "toy_stretch", "toy_boing", "toy_peony", "toy_flint", "toy_rswing", "toy_rslap", "toy_rslap_tin", "toy_pillow", "toy_pillow__1"]:   # (the pillow's two takes: 1.73.1)
 		if not ResourceLoader.exists("res://sounds/%s.wav" % nm): missing_snd.push_back(nm)
 	check("every toy sound exists", missing_snd.is_empty(), missing_snd)
 	# the toy flamethrower: a wide cone every way round, 15 m, eight jets of 2.5 a shot, and what it hits burns on
@@ -5254,6 +5262,7 @@ func _ready() -> void:
 	_room_look(gm, w)   # (after it: the toy room begun in its four ways of playing)
 	gm.begin(1)
 	_ladder()   # (1.71.1: last, as its notes asked, so the checks before keep their same draws)
+	_toyroom()   # (1.73.1: after it, in a room of its own, for the same reason)
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails else 0)
 
@@ -12262,6 +12271,9 @@ func _room_look(gm: Game, w: World) -> void:
 		lamp_old.push_back("-37.00,19.60,-56.00,-31.00,20.00,-51.50,concrete")
 		var lamp_keys := {}; var land_keys := {}; var lamp_n := 0; var land_n := 0
 		for lb: AABB in LampArt.boxes(): lamp_keys["%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,metal" % [lb.position.x, lb.position.y, lb.position.z, lb.end.x, lb.end.y, lb.end.z]] = true
+		# (1.73.1, the owner's: the lamp's upper arm walked up) its web's treads, its link bars and the shade's top at its end are new
+		var deck_keys := {}; var deck_n := 0
+		for db: AABB in LampArt.deck(): deck_keys["%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,metal" % [db.position.x, db.position.y, db.position.z, db.end.x, db.end.y, db.end.z]] = true
 		for la: Array in LampArt.landing():
 			var llo: Vector3 = la[0]; var lhi: Vector3 = la[1]; land_keys["%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,concrete" % [llo.x, llo.y, llo.z, lhi.x, lhi.y, lhi.z]] = true
 		for b: Phys.Box in Phys.colliders:
@@ -12275,14 +12287,15 @@ func _room_look(gm: Game, w: World) -> void:
 				lamp_n += 1
 				if lamp_n == 1: parts.append_array(lamp_old)
 			elif land_keys.has(key): land_n += 1
+			elif deck_keys.has(key): deck_n += 1
 			else: parts.push_back(key)
 		var cps := PackedStringArray()
 		for cr: Dictionary in w.crates: cps.push_back("%.2f,%.2f,%.2f" % [float(cr.x), float(cr.y), float(cr.z)])
-		fp[mode] = [parts.size(), "|".join(parts).md5_text(), "|".join(cps).md5_text(), got, cat_n, lamp_n, land_n]
-		fp_ok = fp_ok and fp[mode] == OLD[mode] + [3, w.toy.catapults.size() * CatArt.boxes().size(), LampArt.boxes().size(), 3] and w.toy.catapults.size() == 2
+		fp[mode] = [parts.size(), "|".join(parts).md5_text(), "|".join(cps).md5_text(), got, cat_n, lamp_n, land_n, deck_n]
+		fp_ok = fp_ok and fp[mode] == OLD[mode] + [3, w.toy.catapults.size() * CatArt.boxes().size(), LampArt.boxes().size(), 3, LampArt.deck().size()] and w.toy.catapults.size() == 2
 		var sv := _room_faces(w.toy.G); faces[mode] = [sv[0], sv[1], sv[2]]
 		faces_ok = faces_ok and (sv[2] as Array).is_empty() and sv[0] >= 0.92 * sv[1]
-	check("stage 5's room drawn anew (RoomArt, 1.67.0: the first of the owner's three steps): everything that stands in the way stands where 1.66.0 put it, in its order, in each way of playing the room (the sweep, the rush, the escort, bedtime), and the potion boxes with it; only three new things have their own: the tower on the upper bunk, the telescope's tripod, the slide's pole; and (1.72.0, the second step) the two catapults' boards are their frames now, piece by piece, where each board stood in the order; and (1.73.0, the owner's lamp) the new lamp's base, drum and the treads up its lower arm stand where the old one's base, the steps up its neck and its plate stood, with three books stacked at its arm's end on the shelf",
+	check("stage 5's room drawn anew (RoomArt, 1.67.0: the first of the owner's three steps): everything that stands in the way stands where 1.66.0 put it, in its order, in each way of playing the room (the sweep, the rush, the escort, bedtime), and the potion boxes with it; only three new things have their own: the tower on the upper bunk, the telescope's tripod, the slide's pole; and (1.72.0, the second step) the two catapults' boards are their frames now, piece by piece, where each board stood in the order; and (1.73.0, the owner's lamp) the new lamp's base, drum and the treads up its lower arm stand where the old one's base, the steps up its neck and its plate stood, with three books stacked at its arm's end on the shelf; and (1.73.1, the owner's) the web up its upper arm, the link bars over it and the shade's top at its end, new",
 		fp_ok, fp)
 	check("and it is drawn where it stands: every face of every fixed thing in the way has something drawn within a metre of it (no wall you cannot see: the treads up the lamp are its lower arm's bars, the books at its end are books, the blanket's sides hang to the floor, the pencil cup is full), and at 92% of the places looked at on them within 0.6 m",
 		faces_ok, faces)
@@ -12439,3 +12452,163 @@ func _ladder() -> void:
 	check("the moon's shadow filter is asked of the renderer only when a step changes it (each ask rebuilds every pipeline of the scene, a stall even when it asks the same): the top applied again asks nothing, the whole way down to 낮음 three times (not eight), and 높음 +3 and 매우 높음 in turn nothing more",
 		lq == [0, 0, 1, 1, 1, 2, 2, 3, 3, 4], lq)
 	Store._mem = keep_mem; w.queue_free()
+
+# ---------------- stage 5's room, 1.73.1 (the owner's: "베게를 밟으면 바닥이 꺼지게하고 스탠드 책장위에서 내려올때 점프안하고
+# 내려오면 아래로 가고 점프하면 스탠드 위쪽으로 갈 수 있도록 해. 그리고 2층침대위에 그 막대모양 구조물 파란색 체크무늬있는데 그냥
+# 파란색으로 칠해") ----------------
+
+## the soft pillows, the lamp's upper arm and the bunk bed's plain blue rolls, in a room of its own (alone too: "-- --only=toyroom")
+func _toyroom() -> void:
+	var mode0: String = Store.settings.toyMode; Store.settings.toyMode = "sweep"; var log0 := Snd.keep_log
+	var w := World.new(); add_child(w); w.build_stage(Store.ST_TOY); var toy: ToyRoom = w.toy; var pl := Player.new()
+	var hz := 60.0; var trace: Array = []   # (each frame: [feet, the pillow's top, grounded, its depth])
+	var sim := func(sec: float, pw = null) -> void:
+		for i in roundi(sec * hz):
+			pl.update(1.0 / hz, null, 0.0); toy.update(1.0 / hz, pl)
+			if pw != null: trace.push_back([pl.pos.y, (pw.b as Phys.Box).maxy, pl.grounded, float(pw.depth), Phys.collide_at(pl.pos.x, pl.pos.y, pl.pos.z, Player.R, Player.HEIGHT) == null])
+	# ---- the pillows: each its own mesh, drawn with the dent in it
+	var pw_ok := toy.pillows.size() == 3
+	for pw: Dictionary in toy.pillows:
+		var mi: MeshInstance3D = pw.mi; var b: Phys.Box = pw.b
+		pw_ok = pw_ok and mi != null and pw.mat is ShaderMaterial and mi.material_override == pw.mat and (pw.mat as ShaderMaterial).shader.code == RoomArt.DENT
+		if mi == null: continue
+		var bb := mi.get_aabb()
+		pw_ok = pw_ok and absf(bb.position.x - b.minx) < 0.01 and absf(bb.end.x - b.maxx) < 0.01 and absf(bb.position.z - b.minz) < 0.01 and absf(bb.end.z - b.maxz) < 0.01 and absf(bb.end.y - b.maxy) < 0.05
+		pw_ok = pw_ok and absf(float(pw.D) - (b.maxy - b.miny) * ToyRoom.PILLOW_GIVE) < 1e-4 and float(pw.depth) == 0.0
+	check("the bunk bed's three pillows (two below, one up top) are each a mesh of their own, just the pillow, drawn with the dent you press into it (RoomArt.DENT); each gives %d%% of its height" % roundi(ToyRoom.PILLOW_GIVE * 100.0), pw_ok,
+		toy.pillows.map(func(pw): return [pw.mi != null, pw.D]))
+	# dropped onto one from a metre up: it gives under you, a touch past and back, and you go down with it on your feet
+	var p0: Dictionary = toy.pillows[0]; var b0: Phys.Box = p0.b; var top0: float = p0.top
+	Snd.keep_log = true; Snd.played.clear(); pl.reset(54.0, -22.0, PI); pl.pos.y = top0 + 1.0; trace.clear(); sim.call(1.6, p0)
+	var land := trace.find(trace.filter(func(t): return t[2])[0]) if trace.any(func(t): return t[2]) else -1
+	var after: Array = trace.slice(land) if land >= 0 else []; var deepest := 0.0; var on_feet := not after.is_empty(); var carried := true
+	for t: Array in after:
+		deepest = maxf(deepest, float(t[3])); on_feet = on_feet and bool(t[2]) and bool(t[4]); carried = carried and absf(float(t[0]) - float(t[1])) < 1e-4
+	var at_rest: float = p0.depth; var sank_by := top0 - pl.pos.y; var sh: ShaderMaterial = p0.mat
+	var whumps := Snd.played.filter(func(n): return str(n).begins_with("toy_pillow"))
+	check("dropped onto a pillow it gives under you (%.2f m, at its deepest %.2f: a touch past, and back), you going down with it on your feet all the way (never off them, never inside it), its top under them; one soft whump as you land (a new sound, toy_pillow, two takes)" % [at_rest, deepest],
+		land >= 0 and on_feet and carried and absf(at_rest - float(p0.D)) < 0.02 and deepest > float(p0.D) + 0.02 and deepest <= float(p0.D) * ToyRoom.GIVE_MOST + 1e-4 and absf(sank_by - at_rest) < 1e-3
+		and absf(b0.maxy - (top0 - at_rest)) < 1e-6 and whumps.size() == 1, [land, on_feet, carried, at_rest, deepest, sank_by, whumps])
+	check("...and drawn so: the dent sinks as deep as you do, its middle under your feet",
+		absf(float(sh.get_shader_parameter("sink")) - at_rest) < 1e-6 and (sh.get_shader_parameter("at") as Vector2).is_equal_approx(Vector2(pl.pos.x, pl.pos.z)), [sh.get_shader_parameter("sink"), sh.get_shader_parameter("at")])
+	# the harder you land the deeper it gives at first: from 4 m up deeper than from 1 m
+	var deepest_from := func(h: float) -> float:
+		pl.reset(40.0, -17.0, 0.0); pl.pos.y = ToyRoom.BED_Y
+		for i in 240: pl.update(1.0 / hz, null, 0.0); toy.update(1.0 / hz, pl)   # (off it: filled out again first)
+		pl.reset(54.0, -22.0, PI); pl.pos.y = top0 + h; trace.clear(); sim.call(0.8 + sqrt(2.0 * h / 19.0), p0)
+		return trace.reduce(func(m, t): return maxf(m, float(t[3])), 0.0)
+	var g1: float = deepest_from.call(1.0); var g4: float = deepest_from.call(4.0)
+	check("the harder you land on it, the deeper it gives at first (dropped from 1 m up: %.2f m at its deepest; from 4 m: %.2f m), never more than %d%% past how far it gives standing" % [g1, g4, roundi(ToyRoom.GIVE_MOST * 100.0 - 100.0)],
+		g1 > float(p0.D) and g4 > g1 + 0.07 and g4 <= float(p0.D) * ToyRoom.GIVE_MOST + 1e-4, [g1, g4])
+	# walking on it the dent goes with you; off its edge it fills out again, slowly, rising no faster than 0.05 m a frame
+	sim.call(1.0, p0); var walk_ok := true; var walk_low := INF; pl.in_f = 1.0
+	for i in 60:
+		pl.update(1.0 / hz, null, 0.0); toy.update(1.0 / hz, pl); walk_low = minf(walk_low, float(p0.depth))
+		walk_ok = walk_ok and pl.grounded and absf(pl.pos.y - b0.maxy) < 1e-4 and (sh.get_shader_parameter("at") as Vector2).is_equal_approx(Vector2(pl.pos.x, pl.pos.z))
+	var walked := pl.pos.z + 22.0
+	trace.clear(); sim.call(2.0, p0); pl.in_f = 0.0; var off_at := -1
+	for i in trace.size():
+		if off_at < 0 and float(trace[i][0]) < float(trace[i][1]) - 0.5: off_at = i
+	sim.call(3.0, p0); var rise := 0.0
+	for i in range(1, trace.size()): rise = maxf(rise, float(trace[i][1]) - float(trace[i - 1][1]))
+	check("walking on it, you stay down in it on your feet and the dent goes with you (%.1f m, never less than %.2f m deep); off its edge onto the mattress it fills out again in under three seconds, rising no faster than 0.05 m a frame (%.3f)" % [walked, walk_low, rise],
+		walk_ok and walked > 4.0 and walk_low > float(p0.D) - 0.05 and off_at > 0 and absf(pl.pos.y - ToyRoom.BED_Y) < 0.05 and float(p0.depth) < 0.02 and absf(b0.maxy - (top0 - float(p0.depth))) < 1e-6 and rise <= 0.0501,
+		[walk_ok, walked, walk_low, off_at, pl.pos, p0.depth, rise])
+	# a jump from down in it: it fills out under you as you rise but never up past your feet, and gives again as you land
+	pl.reset(54.0, -17.0, 0.0); pl.pos.y = top0 + 0.5; sim.call(1.5, p0); Snd.played.clear(); var d_before: float = p0.depth
+	pl.jump_buf = 0.15; trace.clear(); sim.call(1.2, p0); var clear_ok := true; var air := 0; var up_most := 0.0
+	for t: Array in trace:
+		clear_ok = clear_ok and bool(t[4]) and float(t[1]) <= float(t[0]) + 1e-4
+		if not bool(t[2]): air += 1
+		up_most = maxf(up_most, float(t[1]))
+	check("jumping from down in it: it fills out under you as you rise, never up past your feet (nor round you), and gives again as you land (another whump)",
+		d_before > float(p0.D) - 0.02 and clear_ok and air > 20 and up_most > top0 - d_before + 0.2 and pl.grounded and absf(float(p0.depth) - float(p0.D)) < 0.05 and Snd.played.filter(func(n): return str(n).begins_with("toy_pillow")).size() == 1,
+		[d_before, clear_ok, air, up_most, p0.depth, Snd.played])
+	# the upper bunk's pillow gives too; someone on the lower mattress under it does not press it
+	var p2: Dictionary = toy.pillows[2]; pl.reset(53.0, -17.0, 0.0); pl.pos.y = ToyRoom.BED_Y; sim.call(0.5); var under: float = p2.depth
+	pl.reset(53.0, -17.0, 0.0); pl.pos.y = float(p2.top) + 0.5; sim.call(1.5); var up_d: float = p2.depth
+	check("the upper bunk's pillow gives as well (%.2f m); standing on the lower mattress under it presses nothing" % up_d, under == 0.0 and absf(up_d - float(p2.D)) < 0.02 and absf(pl.pos.y - (float(p2.top) - up_d)) < 1e-3, [under, up_d, pl.pos])
+	# ---- the bunk bed's rolls: plain blue cloth, their knitted check gone
+	var ra := RoomArt.new(); ra.keep = true; ra.region = "bed"; ra.roll(Vector3(20.0, ToyRoom.BUNK_Y, 4.0), Vector3(22.6, ToyRoom.BUNK_Y + 1.9, 22.0), ToyRoom.ROLL_UP)
+	var rc := PackedColorArray(); var rv := PackedVector3Array()
+	for k: String in ra.kits: rc.append_array((ra.kits[k] as RoomKit).cs); rv.append_array((ra.kits[k] as RoomKit).vs)
+	var r_blue := not rc.is_empty(); var r_top := Color(0, 0, 0); var r_low := Color(1, 1, 1)
+	for i in rc.size():
+		var c: Color = rc[i]; r_blue = r_blue and c.h > 0.55 and c.h < 0.68 and c.s > 0.45
+		if rv[i].y > ToyRoom.BUNK_Y + 1.8 and c.v > r_top.v: r_top = c
+		if rv[i].y < ToyRoom.BUNK_Y + 0.1 and c.v < r_low.v: r_low = c
+	var in_room := {}
+	for e: Dictionary in RoomArt._kept:
+		var vs: PackedVector3Array = (e.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var n := 0
+		for v in vs:
+			if v.x > 20.05 and v.x < 22.55 and v.y > ToyRoom.BUNK_Y + 0.3 and v.z > 4.5 and v.z < 21.5: n += 1
+		if n > 0: in_room[e.key] = n
+	check("the rolls on the bunk bed (the upper bunk's two, the blanket's folds below) are plain blue cloth now, their knitted stitches (a blue check) gone: blue all over, a shade darker low down where they lie (%s at the top, %s at the foot); in the room the upper bunk's roll is in the bed's cloth, not its knit" % [r_top.to_html(false), r_low.to_html(false)],
+		ra.kits.keys().all(func(k): return str(k).ends_with("|cloth")) and r_blue and r_low.v < r_top.v - 0.08 and in_room.keys() == ["bed|cloth"], [ra.kits.keys(), r_blue, in_room])
+	# ---- the lamp's upper arm (the owner's: "스탠드 책장위에서 내려올때 점프안하고 내려오면 아래로 가고 점프하면 스탠드 위쪽으로")
+	var dk: Array = LampArt.deck(); var dk_tr: Array = []; var dk_lk: Array = []; var dk_stop: AABB = dk[dk.size() - 1]
+	for i in dk.size() - 1: (dk_tr if i % 3 == 0 else dk_lk).push_back(dk[i])
+	var dk_in := func(b: AABB) -> bool: return Phys.colliders.any(func(c): return c.kind == "metal" and absf(c.minx - b.position.x) < 1e-3 and absf(c.miny - b.position.y) < 1e-3 and absf(c.minz - b.position.z) < 1e-3 and absf(c.maxx - b.end.x) < 1e-3 and absf(c.maxy - b.end.y) < 1e-3 and absf(c.maxz - b.end.z) < 1e-3)
+	var dk_ok := dk_lk.size() == 2 * dk_tr.size() and dk_tr.size() >= 15 and dk.all(func(b): return dk_in.call(b)); var dk_rise := 0.0; var apex := 6.6 * 6.6 / 38.0
+	for i in dk_tr.size():
+		var b: AABB = dk_tr[i]
+		dk_ok = dk_ok and absf(b.end.y - LampArt.AT.y - LampArt.up_top_at(b.get_center().z - LampArt.AT.z)) < 1e-3 and is_equal_approx(b.position.x, LampArt.AT.x - LampArt.UP_X.y) and is_equal_approx(b.end.x, LampArt.AT.x + LampArt.UP_X.y)
+		if i > 0: dk_ok = dk_ok and absf(b.position.z - (dk_tr[i - 1] as AABB).end.z) < 1e-3; dk_rise = maxf(dk_rise, b.end.y - (dk_tr[i - 1] as AABB).end.y)
+		for s in 2:   # (its link bar each side: too low to stand under, too high to jump onto)
+			var l: AABB = dk_lk[2 * i + s]; var lx := absf(l.get_center().x - LampArt.AT.x)
+			dk_ok = dk_ok and l.position.y - b.end.y < Player.HEIGHT and l.end.y - b.end.y > apex + 0.2 and lx > LampArt.UP_X.x and lx < LampArt.UP_X.y and absf(l.position.z - b.position.z) < 1e-3
+	var dk_last: AABB = dk_tr[dk_tr.size() - 1]
+	dk_ok = dk_ok and absf(dk_stop.position.z - dk_last.end.z) < 1e-3 and dk_stop.end.y > LampArt.AT.y + LampArt._nipple().y and dk_stop.end.y - dk_last.end.y > apex + 0.2 and is_equal_approx(dk_stop.size.x, 2.0 * LampArt.UP_X.x)
+	# a walker going on down the lower arm passes under it: everywhere, its treads over the lower arm's (under your feet) more than your height
+	var lo_tr: Array = LampArt.boxes().slice(2); var room := INF; var zc: float = (dk_tr[0] as AABB).position.z - 1.5
+	while zc < (dk_tr[0] as AABB).position.z + 8.0:
+		var feet := -INF; var ceil_ := INF
+		for b: AABB in lo_tr: if b.end.z > zc - Player.R and b.position.z < zc + Player.R: feet = maxf(feet, b.end.y)
+		for b: AABB in dk_tr: if b.end.z > zc - Player.R and b.position.z < zc + Player.R: ceil_ = minf(ceil_, b.position.y)
+		if feet > -INF and ceil_ < INF: room = minf(room, ceil_ - feet)
+		zc += 0.02
+	# drawn where its treads are: at each one's middle the web's top on its top, its underside on its foot
+	var lm := TriangleMesh.new(); lm.create_from_faces(LampArt.mesh("main").get_faces()); var drawn_ok := true
+	for b: AABB in dk_tr:
+		var c := b.get_center() - LampArt.AT
+		for x: float in [-1.0, 0.0, 1.0]:
+			var ht: Dictionary = lm.intersect_segment(Vector3(x, b.end.y - LampArt.AT.y + 1.0, c.z), Vector3(x, b.end.y - LampArt.AT.y - 0.1, c.z))
+			var hb: Dictionary = lm.intersect_segment(Vector3(x, b.position.y - LampArt.AT.y - 1.0, c.z), Vector3(x, b.position.y - LampArt.AT.y + 0.1, c.z))
+			drawn_ok = drawn_ok and not ht.is_empty() and not hb.is_empty() and absf(ht.position.y + LampArt.AT.y - b.end.y) < 0.02 and absf(hb.position.y + LampArt.AT.y - b.position.y) < 0.02
+	check("the lamp's upper arm can be walked up (1.73.1, the owner's): a web between its bars at their top, %d treads one after the other up it (each its two bars' and the web's width, its top their top line, %.2f m over the one before), drawn where they stand; its link bar each side a wall (too low to stand under, too high to jump onto); the shade's top at its end in the way up to its nipple; a walker going on down the lower arm passes under it with %.2f m over the feet (you are %.1f m tall)" % [dk_tr.size(), dk_rise, room, Player.HEIGHT],
+		dk_ok and dk_rise <= 0.5 and room >= Player.HEIGHT + 0.05 and drawn_ok, [dk_ok, dk_rise, room, drawn_ok])
+	# down from the bookshelf: walk on and you go down the lower arm (in its middle or to either side), under the web, to the desk
+	var go := func(x: float, z: float, yaw: float, y: float, sprint: bool, jump_z: float, sec: float) -> Array:
+		pl.reset(x, z, yaw); pl.pos.y = y; pl.in_f = 1.0; pl.in_run = sprint; var jumped := jump_z > 900.0; var clear := true; var mul := 0.0
+		for i in roundi(sec * hz):
+			if not jumped and pl.pos.z >= jump_z and pl.grounded: pl.jump_buf = 0.15; jumped = true; mul = pl.jump_mul
+			pl.update(1.0 / hz, null, 0.0); toy.update(1.0 / hz, pl)
+			clear = clear and Phys.collide_at(pl.pos.x, pl.pos.y, pl.pos.z, Player.R, Player.HEIGHT) == null
+		pl.in_f = 0.0; pl.in_run = false; return [pl.pos, clear, mul]
+	var downs := []; var down_ok := true
+	for x: float in [-0.9, 0.0, 0.9]:
+		var r: Array = go.call(LampArt.AT.x + x, -66.0, PI, ToyRoom.SHELF_Y, false, 999.0, 10.0); var q: Vector3 = r[0]; downs.push_back(q)
+		down_ok = down_ok and bool(r[1]) and absf(q.y - ToyRoom.DESK_Y) < 0.05 and q.z > -18.0
+	check("down from the bookshelf without a jump you go down the lower arm, under the upper arm's web, and off the lamp's base onto the desk (along its middle and to either side)", down_ok, downs)
+	# a jump where the arms fork (from the arm's end to 2.4 m past the elbow) goes 1.3 times as high, and lands you on the web
+	var w_top: float = (dk_tr[0] as AABB).end.y; var ups := []; var up_ok := true
+	for jz: Array in [[-58.0, false], [-57.57, false], [-56.6, false], [-55.6, false], [-57.57, true]]:
+		var r: Array = go.call(LampArt.AT.x, -66.0, PI, ToyRoom.SHELF_Y, bool(jz[1]), float(jz[0]), 3.2); var q: Vector3 = r[0]
+		ups.push_back([jz, snappedf(q.y, 0.01), r[2]]); up_ok = up_ok and bool(r[1]) and q.y > w_top - 0.01 and is_equal_approx(float(r[2]), LampArt.SPRING)
+	var bonk: Array = go.call(LampArt.AT.x, -66.0, PI, ToyRoom.SHELF_Y, false, -54.0, 3.0)
+	var mid_tr: AABB = lo_tr.filter(func(b): return (b as AABB).position.z <= -40.0 and (b as AABB).end.z >= -40.0)[0]
+	pl.reset(LampArt.AT.x, -40.0, PI); pl.pos.y = mid_tr.end.y; sim.call(0.3); var mid_mul := pl.jump_mul; var mid_on := pl.grounded and absf(pl.pos.y - mid_tr.end.y) < 1e-3
+	check("a jump where the arms fork (on the lower arm from its end to %.1f m past the elbow) goes %.1f times as high and lands you on the web, walking or running; jump further on under it and you bump your head and come down on the lower arm; halfway down the arm a jump is as ever" % [LampArt.FORK, LampArt.SPRING],
+		up_ok and bool(bonk[1]) and (bonk[0] as Vector3).y < w_top - 1.0 and float(bonk[2]) == 1.0 and mid_mul == 1.0 and mid_on, [ups, bonk, mid_mul, mid_on])
+	# up the web to the shade: between its links all the way, stopped at the shade's top on the last tread
+	var top_r: Array = go.call(LampArt.AT.x, -66.0, PI, ToyRoom.SHELF_Y, false, -57.57, 12.0); var tq: Vector3 = top_r[0]
+	var wm: AABB = dk_tr[dk_tr.size() / 2]; pl.reset(LampArt.AT.x, wm.get_center().z, PI); pl.pos.y = wm.end.y; pl.in_s = 1.0; var side := 0.0
+	for i in roundi(4.5 * hz):
+		if i == 90: pl.in_s = -1.0; pl.jump_buf = 0.15
+		pl.update(1.0 / hz, null, 0.0); toy.update(1.0 / hz, pl); side = maxf(side, absf(pl.pos.x - LampArt.AT.x))
+	pl.in_s = 0.0; var side_y := pl.pos.y
+	var back: Array = go.call(LampArt.AT.x, wm.get_center().z, 0.0, wm.end.y, false, 999.0, 9.0); var bq: Vector3 = back[0]
+	check("up the web you walk between its links to the shade, stopped at its top on the last tread (%.1f m up the room); sideways, walking or jumping, its links keep you on it (%.2f m from its middle at most); walking back down it you drop off its front onto the lower arm and on up the books to the bookshelf" % [tq.y, side],
+		bool(top_r[1]) and absf(tq.y - dk_last.end.y) < 0.01 and absf(tq.z - (dk_stop.position.z - Player.R)) < 0.1 and side <= LampArt.UP_X.x - Player.R + 0.01 and absf(side_y - wm.end.y) < 0.01
+		and bool(back[1]) and absf(bq.y - ToyRoom.SHELF_Y) < 0.05 and bq.z < -62.0, [tq, side, side_y, bq])
+	Snd.keep_log = log0; Store.settings.toyMode = mode0; w.queue_free()

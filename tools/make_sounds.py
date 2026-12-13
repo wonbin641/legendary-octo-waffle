@@ -215,6 +215,17 @@ def cat_knock(seed, g, hi=1.0):
         out += [NO(seed + 2 + k, 0.01, 'bandpass', 1700 * hi, 1100 * hi, 1.2, 0.45 * g * b, d),
                 struck(1.0, [(250 * hi, 1.0, 0.03), (690 * hi, 0.5, 0.015)], 0.08, 0.5 * g * b, d, 0.001)]
     return out
+def pillow_flump(seed, g, hi=1.0):
+    """a big soft pillow giving under you (1.73.1, ToyRoom: stood on, it sinks): a deep muffled whump with no click at its
+    start (cloth on stuffing, nothing hard), the air breathing out through the cloth (a soft hiss swelling a moment after
+    and fading), and its creases rustling as they fold round your feet (small dry brushes, high to low)"""
+    out = [swept(seed, 0.36, 'lowpass', 0.7, lambda t: 90 + 650 * hi * math.exp(-t / 0.05), lambda t: 0.95 * g * min(1.0, t / 0.014) * math.exp(-t / 0.09)),
+           T('sine', 92 * hi, 46, 0.24, 0.5 * g), T('sine', 150 * hi, 80, 0.12, 0.18 * g),
+           swept(seed + 1, 0.6, 'bandpass', 0.6, lambda t: (800 + 1700 * min(1.0, t / 0.2)) * hi, lambda t: 0.24 * g * min(1.0, t / 0.07) * math.exp(-max(0.0, t - 0.09) / 0.16), 0.02),
+           swept(seed + 2, 0.55, 'highpass', 0.7, lambda t: 3600, lambda t: 0.05 * g * min(1.0, t / 0.09) * math.exp(-t / 0.22), 0.03)]
+    for i, (f, a, d) in enumerate([(2100, 0.1, 0.05), (2700, 0.07, 0.1), (1600, 0.08, 0.16), (2300, 0.05, 0.23), (1400, 0.04, 0.3)]):
+        out.append(NO(seed + 3 + i, 0.035, 'bandpass', f * hi, f * 0.7 * hi, 1.6, a * g, d))
+    return out
 SODA_SHAKE = (0.13, 0.32, 9.0)   # ThrowArt.SHAKE: the can shaken from 0.13 s into the throw for 0.32 s, up and down 9 times a second
 SOUNDS = {
     # ---- stage 5, the toy room: plastic, springs, rubber bands, water. no real gunfire ----
@@ -974,6 +985,9 @@ SOUNDS = {
     # the wooden catapult (1.72.0, CatArt) throwing you: its arm striking the crossbar's pad and bouncing, its springs twanging
     # (its winch winding it back clicks a tooth at a time: the tack's 'toy_xtick'; the throw's whoosh: 'swing')
     'toy_cat_knock': lambda: cat_knock(5600, 1.0),
+    # a pillow on the bunk bed stood on (1.73.1): two takes, the second a little smaller and lower
+    'toy_pillow': lambda: pillow_flump(5620, 1.0),
+    'toy_pillow__1': lambda: pillow_flump(5630, 0.9, 0.9),
 }
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]
