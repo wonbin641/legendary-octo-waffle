@@ -13,7 +13,7 @@
 - **웹판, 다운로드판(Windows), 앱판(Android)은 코드가 하나입니다.** 셋 다 `godot/`의 같은 GDScript를 Godot의 내보내기
   설정(`godot/export_presets.cfg`)만 바꿔 만듭니다. 버전마다 다른 것은 렌더러, 빌드 스크립트, 그리고
   `OS.has_feature(...)`와 `Gfx.fplus`로 갈리는 몇 군데뿐입니다(아래 표).
-- 크기: GDScript 121개 파일 약 64,800줄(4.8 MB), 시험 약 15,600줄(그중 `tests/run.gd`가 12,900줄). 한 번에 다 넣기
+- 크기: GDScript 121개 파일 약 64,800줄(4.8 MB), 시험 약 15,700줄(그중 `tests/run.gd`가 10,000줄, 최종 시험 `tests/final/final.gd`가 3,000줄). 한 번에 다 넣기
   어려우면 아래 묶음 0~17을 차례로 봅니다.
 
 ## 세 버전
@@ -63,7 +63,7 @@
     `fx.gd`(효과와 입자), `fxlayer.gd`(장난감 방의 효과를 셰이더가 움직이는 층), `artkit.gd`·`meshkit.gd`(모양을 한 메시로 모으는 도구)
 15. **손에 든 총 모델: 스테이지 1~4**: `gunmodels.gd`, `pistolart.gd`, `sgart.gd`, `m4art.gd`, `smgart.gd`, `sniperart.gd`, `glart.gd`, `lmgart.gd`, `rocketart.gd`,
     `gunsmoke.gd`(총 둘레의 연기), `muzzleflash.gd`(총구 불꽃)
-16. **시험**: `tests/run.gd`(자동 시험), `tests/fight.gd`(스테이지마다 봇이 싸우는 자동 플레이), `tests/touch.gd`(휴대폰 크기 창의 손가락), `tests/aim.gd`(정조준),
+16. **시험**: `tests/run.gd`(자동 시험), `tests/final/final.gd`(최종 시험: 50번 넘게 돌고 한 번도 실패하지 않은 검사, 1.74.0 뒤), `tests/fight.gd`(스테이지마다 봇이 싸우는 자동 플레이), `tests/touch.gd`(휴대폰 크기 창의 손가락), `tests/aim.gd`(정조준),
     `tests/cloud.gd`(게임의 계정 코드), `tests/web_sound.js`·`web_myzak.js`·`web_touch.js`(빌드된 웹판), `server/test/`(계정 서버). 커서 여러 파일로 나뉩니다.
 17. **소리·음악·글꼴을 만드는 도구**: `tools/make_music.py`(스테이지 5), `tools/make_yard_music.py`(스테이지 1), `tools/make_realm_music.py`(종족 전투와 6-2), `tools/make_sounds.py`,
     `tools/render_sounds.js`, `tools/make_toy_font.py`(스테이지 5의 손글씨 글꼴) (소리를 만드는 법과 화면 소리의 목록은 `godot/AUDIO.md`, 1.74.0)
@@ -83,6 +83,8 @@
   `Ui._title_focus`, 휴대폰 브라우저는 상자 안의 작은 줄(`Ui.title_sub`)입니다(1.70.0).
   무적은 개발자 모드가 아니면 판이 끝날 때와 게임을 켤 때 꺼집니다(`main.god_off`, `Store._ready`, 1.70.0).
 - 시험: 모든 시험은 짝수 버전(가운데 숫자)의 대규모 변경에서만, 그 밖에는 바꾼 것에 관련된 시험만 돌립니다(저장소 맨 위 `CLAUDE.md`의 "시험").
+  최종 시험(`tests/final/`, 1.74.0 뒤)은 주인이 "최종 테스트 돌려"라고 할 때만 돌립니다. `run.gd`의 `final_check(...)`와 `if final_mode:` 아래는
+  최종 시험의 것입니다: 평소 시험은 그 검사를 알리지 않고 그 준비를 건너뛰며, 최종 시험은 `_ready`를 그대로 다 돌립니다(`tests/final/README.md`).
   묶음만 돌리는 선택지는 `run.tscn -- --only=accounts`(그 밖에 `font`, `ladder`, `toyroom`, `skill`), `aim.tscn`·`touch.tscn`의 `-- --only=title`(1.74.0의 것은 `--only=skill`), `fight.tscn`의 `-- --one=...`입니다.
 - 1.74.0(스킬 `game-detail-bar` 적용): 설정은 저장과 따로 두고 읽을 때 `Store.fix_settings`가 종류와 범위를 확인합니다. 저장은 옆 파일에 쓰고 옮기며(`Store._put`), 바꾸기 전 것을 `save.bak`로 남기고, 못 읽으면 `Store.load_save`가 백업을 읽습니다. 스크립트 오류는 `ErrorWatch`(엔진의 기록을 지켜보는 Logger)가 잡아 `main`이 게임을 멈추고 오류 카드(`Ui.show_error`)를 띄웁니다. 화면 흔들림·시선 밀림·줌 펀치는 `Player`(`shake_k`, `hit_kick`, `punch`; 흔들림과 밀림은 한 단계가 끝난 뒤 그림에만 얹는 `feel_view`), 위험 알림은 `Tele`와 `Hud._dangers`·`Hud._noticed`입니다.
 - 단위는 미터와 초, y가 위입니다. 스테이지는 안쪽 번호(1, 6 = 1-1, 5 = 1-2, 2, 3, 7 = 3-1, 8 = 3-2, 4 = 4-1, 14 = 4-2, 15 = 4-3,
@@ -94,8 +96,8 @@
 - 묶음에 없는 것: 소리(`sounds/*.wav`)·음악(`music/*.ogg`)·글꼴·아이콘 같은 바이너리(만드는 도구는 묶음 17), 브라우저판 원본(`src/`)과
   그 빌드 도구, 예전 웹뷰 앱(`android/`), 서명 키(저장소에도 없음). 시험의 기준 자료(`tests/reference_stage1.json`,
   `tests/balance_overrides.json`)와 문서(`godot/README.md`, `godot/BUGS.md`, `godot/AUDIO.md`)는 압축 파일에만 있습니다.
-- 돌려 보기: `godot --headless --path godot res://tests/run.tscn`(자동 시험), `godot --headless --path godot res://tests/fight.tscn`
-  (자동 플레이), 웹 빌드 뒤 `node godot/tests/web_sound.js`. 전체 프로젝트(바이너리 포함)는 GitHub에 있습니다.
+- 돌려 보기: `godot --headless --path godot res://tests/run.tscn`(자동 시험의 평소 시험; 최종 시험은 `res://tests/final/final.tscn`),
+  `godot --headless --path godot res://tests/fight.tscn`(자동 플레이), 웹 빌드 뒤 `node godot/tests/web_sound.js`. 전체 프로젝트(바이너리 포함)는 GitHub에 있습니다.
 
 ## 리뷰를 부탁할 점 (제안)
 
