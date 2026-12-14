@@ -1,49 +1,91 @@
 #!/usr/bin/env python3
 """다른 AI(또는 사람)에게 코드 리뷰를 맡길 묶음을 build/review/ 에 만듭니다. 파이썬 표준 라이브러리만 씁니다.
-  00_REVIEW.md               안내 (godot/REVIEW.md: 세 버전이 한 코드라는 것, 버전마다 다른 곳, 읽는 법, 부탁할 점)
-  part0_....md ~ part8_....md 분야별 코드 묶음 (파일마다 경로와 코드 블록; AI에게 하나씩 올리기 좋은 크기)
-  yarr07-code-review.zip     위의 것들과 소스 트리 (godot/의 코드·장면·설정·시험, tools/의 빌드·소리 도구; 소리·음악·글꼴 같은 바이너리는 뺌)
-godot/scripts/의 .gd 파일이 어느 묶음에도 없으면 멈춥니다(새 파일을 빠뜨리지 않게). 비밀이 섞이지 않았는지도 봅니다:
-android/app/keystore.properties의 비밀번호(있으면), 환경 변수 YARD_DEV_PW(개발자 비밀번호, 있으면)."""
-import glob, os, sys, zipfile
+  00_REVIEW.md                    안내 (godot/REVIEW.md: 세 버전이 한 코드라는 것, 버전마다 다른 곳, 읽는 법, 부탁할 점)
+  part00_....md ~ part17_....md   분야별 코드 묶음 (파일마다 경로와 코드 블록; AI에게 하나씩 올리기 좋은 크기)
+                                  CAP보다 큰 묶음은 함수의 경계에서 잘라 part16_tests_1of4.md처럼 나눕니다
+  yarr07-code-review.zip          위의 것들과 소스 트리 (godot/의 코드·장면·설정·시험, tools/의 빌드·소리 도구; 소리·음악·글꼴 같은 바이너리는 뺌)
+WATCH에 드는 파일(게임 스크립트, 시험, 도구, 계정 서버의 코드와 시험)이 PARTS·EXTRA·SKIP 어디에도 없으면 멈춥니다(새 파일을
+빠뜨리지 않게). 비밀이 섞이지 않았는지도 봅니다: android/app/keystore.properties의 비밀번호(있으면), 환경 변수 YARD_DEV_PW(개발자
+비밀번호, 있으면)."""
+import functools, glob, os, re, sys, zipfile
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 OUT = os.path.join(ROOT, 'build', 'review')
 S = 'godot/scripts/'
+CAP = 480_000   # bytes in one part file at most: about 133k tokens by the estimate printed at the end (bytes / 3.6), so a part and
+                # the guide (about 10k) fit a chat that takes 200k tokens with room for the answer. A bigger part is cut into
+                # pieces of about the same size (1/2, 2/2, ...), between top-level functions where it can be
+# each part: its file name after partNN_, its title after "N · ", what it holds (for the reviewer), its files. The numbers come from the order
 PARTS = [
-    ('part0_platform_build_save_audio', '0 · 플랫폼·빌드·저장·소리',
-     '세 버전(웹·다운로드·앱)이 갈리는 곳: 프로젝트와 내보내기 설정, 빌드 스크립트 넷. 그리고 설정·저장(Store), 계정(Cloud와 server/의 계정 서버), 저장 코드, 상점 규칙, 총 수치, 효과음(Snd, 웹판의 WEB_MIX 포함)과 스테이지 5 음악(Music).',
-     ['godot/project.godot', 'godot/export_presets.cfg', 'godot/main.tscn', 'tools/build_godot.sh', 'tools/build_windows.sh', 'tools/windows_installer.nsi',
+    ('platform_build_save_audio', '플랫폼·빌드·저장·소리',
+     '세 버전(웹·다운로드·앱)이 갈리는 곳: 프로젝트와 내보내기 설정, 빌드 스크립트 넷과 마이작 페이지의 틀(myzak.html). 그리고 설정·저장(Store), 계정(Cloud와 server/의 계정 서버), 저장 코드, 상점 규칙, 총 수치, 효과음(Snd, 웹판의 WEB_MIX 포함)과 배경 음악(Music: 스테이지 1의 테마곡, 스테이지 5의 행진곡, 종족 전투와 6-2의 음악).',
+     ['godot/project.godot', 'godot/export_presets.cfg', 'godot/main.tscn', 'tools/build_godot.sh', 'tools/myzak.html', 'tools/build_windows.sh', 'tools/windows_installer.nsi',
       'tools/build_android.sh', 'server/src/index.js', 'server/schema.sql', 'server/wrangler.toml', S + 'store.gd', S + 'cloud.gd', S + 'savecode.gd', S + 'meta.gd', S + 'weapons.gd', S + 'custom.gd', S + 'snd.gd', S + 'music.gd']),
-    ('part1_loop_combat', '1 · 게임 루프와 전투',
-     '화면 상태·입력·터치·프레임(main.gd, 앱판의 뒤로 버튼과 안전 영역 포함), 게임패드(pad.gd), 스테이지 진행과 처치·돈·결과(game.gd), 플레이어, 총, 날아가는 것, 전리품, 충돌과 길 찾기, 3D 뷰포트, 스크립트 오류를 지켜보는 errorwatch.gd(1.74.0).',
-     [S + 'main.gd', S + 'pad.gd', S + 'game.gd', S + 'player.gd', S + 'guns.gd', S + 'proj.gd', S + 'loot.gd', S + 'phys.gd', S + 'picture.gd', S + 'errorwatch.gd']),
-    ('part2_world_stages', '2 · 맵과 스테이지',
-     '스테이지를 짓는 world.gd(조명·품질, 웹판과 Forward+의 갈림 포함)와 스테이지 2(마을), 3·3-2(연구소), 3-1(사파리), 4(우주선).',
-     [S + 'world.gd', S + 'village.gd', S + 'lab.gd', S + 'safari.gd', S + 'ship.gd']),
-    ('part3_enemies_ai', '3 · 적과 AI',
-     '사람·좀비와 적 공통 처리, 동물·고릴라·탈것, 우주선 로봇과 보스 드론, 로봇 모양.',
-     [S + 'enemies.gd', S + 'animals.gd', S + 'robots.gd', S + 'botlook.gd']),
-    ('part4_stage5_toyroom_teams', '4 · 스테이지 5: 장난감 방과 팀 모드',
-     '장난감 방(부딪치는 것은 toyroom.gd, 모습은 roomart.gd와 그 메시·그림 도구), 장난감 적과 장난감 총, 팀전의 뼈대와 모드 세 가지(AA 배터리 쟁탈전, 장난감 기차 호위전, 취침 시간 술래잡기).',
-     [S + 'toyroom.gd', S + 'roomart.gd', S + 'roomkit.gd', S + 'roomtex.gd', S + 'toyfoes.gd', S + 'toys.gd', S + 'match.gd', S + 'toymode.gd', S + 'mode_rush.gd', S + 'mode_escort.gd', S + 'mode_freeze.gd']),
-    ('part5_ui_hud', '5 · 화면: 메뉴와 HUD',
-     '메뉴·상점·편성·도감·설정·브리핑·결과(ui.gd, 오류 카드와 작전 포기 확인 포함), 싸울 때의 화면 표시, 위험 알림의 색과 고리(tele.gd, 1.74.0), 작전 지도, 도감 자료, 컷신.',
-     [S + 'ui.gd', S + 'hud.gd', S + 'tele.gd', S + 'tacmap.gd', S + 'codex.gd', S + 'cutscene.gd']),
-    ('part6_graphics', '6 · 그래픽',
-     '메시·재질 도우미와 톤 매핑, 마무리 효과, 달빛 그림자, AO, 입자, 손에 든 총 모델.',
-     [S + 'gfx.gd', S + 'grade.gd', S + 'moonshadow.gd', S + 'aoview.gd', S + 'fx.gd', S + 'gunmodels.gd']),
-    ('part7_tests', '7 · 시험',
-     '자동 시험(run.gd, 브라우저판에서 뽑은 기준 자료와 비교하는 것 포함), 스테이지마다 봇이 싸우는 자동 플레이(fight.gd), 휴대폰 크기 창에서 손가락으로 메뉴를 써 보는 시험(touch.gd), 정조준한 총이 조준점을 가리지 않는지 보는 시험(aim.gd), 빌드된 웹판의 소리·음악 시험(web_sound.js).',
-     ['godot/tests/run.gd', 'godot/tests/fight.gd', 'godot/tests/touch.gd', 'godot/tests/aim.gd', 'godot/tests/web_sound.js', 'godot/tests/cloud.gd', 'server/test/server.test.mjs', 'server/test/game.test.mjs', 'server/test/web.test.mjs', 'server/test/live.py']),
-    ('part8_audio_tools', '8 · 소리·음악을 만드는 도구',
-     '스테이지 5의 배경 음악(make_music.py), 장난감 효과음(make_sounds.py), 브라우저판 Sound 코드로 효과음을 굽는 도구(render_sounds.js).',
-     ['tools/make_music.py', 'tools/make_sounds.py', 'tools/render_sounds.js']),
+    ('loop_combat', '게임 루프와 전투',
+     '화면 상태·입력·터치·프레임(main.gd, 앱판의 뒤로 버튼과 안전 영역 포함), 게임패드(pad.gd), 스테이지 진행과 처치·돈·결과(game.gd), 플레이어, 총, 날아가는 것, 전리품, 충돌과 길 찾기, 3D 뷰포트, 보스 상자에서 나온 새 총과 6-A의 전리품을 크게 보여 주는 카드(reward.gd), 스크립트 오류를 지켜보는 errorwatch.gd(1.74.0).',
+     [S + 'main.gd', S + 'pad.gd', S + 'game.gd', S + 'player.gd', S + 'guns.gd', S + 'proj.gd', S + 'loot.gd', S + 'phys.gd', S + 'picture.gd', S + 'reward.gd', S + 'errorwatch.gd']),
+    ('world_stages', '맵과 스테이지 1~4',
+     '스테이지를 짓는 world.gd(스테이지 1·1-1·1-2의 부두, 조명·품질, 웹판과 Forward+의 갈림 포함)와 스테이지 2(마을), 3·3-2(연구소), 3-1(사파리), 4-1·4-2·4-3(한 척의 우주선), 그리고 들어갈 때와 나올 때의 컷신(cutscene.gd).',
+     [S + 'world.gd', S + 'village.gd', S + 'lab.gd', S + 'safari.gd', S + 'ship.gd', S + 'cutscene.gd']),
+    ('enemies_ai', '적과 AI: 스테이지 1~4',
+     '사람·좀비와 적 공통 처리, 동물·고릴라·탈것, 우주선 로봇과 보스 드론, 로봇 모양, 4-2의 벌(bees.gd, 모습은 beeart.gd), 4-3의 보스 응애(mite.gd, 모습은 miteart.gd), 모든 스테이지에서 머리 위에 뜨는 체력 막대(hpbar.gd).',
+     [S + 'enemies.gd', S + 'animals.gd', S + 'robots.gd', S + 'botlook.gd', S + 'bees.gd', S + 'beeart.gd', S + 'mite.gd', S + 'miteart.gd', S + 'hpbar.gd']),
+    ('stage5_room', '스테이지 5: 장난감 방',
+     '아이 방 하나가 싸움터인 스테이지 5(Godot판에만 있음). 부딪치는 것과 쓰임은 toyroom.gd, 모습은 roomart.gd와 그 메시·그림 도구(roomkit.gd, roomtex.gd, 1.67.0), 투석기의 모습과 던질 때의 움직임(catart.gd, 1.72.0), 책상 스탠드의 모습과 오르는 디딤판(lampart.gd, 1.73.0).',
+     [S + 'toyroom.gd', S + 'roomart.gd', S + 'roomkit.gd', S + 'roomtex.gd', S + 'catart.gd', S + 'lampart.gd']),
+    ('stage5_toy_foes', '스테이지 5: 장난감 적',
+     '장난감 적 네 종류의 움직임과 기술(toyfoes.gd)과 모습: 플라스틱 군인(toyart.gd), 태엽 로봇(toybot.gd), 조립 블록 피규어(brickart.gd), 액션 피규어(figureart.gd). 그리고 피 대신 부서지는 것(toybreak.gd: 맞은 자국, 물·탄산음료·불이 남기는 것, 쓰러지고 조각나는 모습).',
+     [S + 'toyfoes.gd', S + 'toyart.gd', S + 'toybot.gd', S + 'brickart.gd', S + 'figureart.gd', S + 'toybreak.gd']),
+    ('stage5_toy_guns', '스테이지 5: 장난감 총과 던질 것',
+     '장난감 총의 규칙(toys.gd: 같은 여덟 자루를 장난감으로, 그리고 이 스테이지에만 있는 화염방사기)과 방 안을 날아가는 것: 너프 다트(darts.gd), 다트 권총의 다트(pistoldarts.gd), 압정(tacks.gd), 물줄기(squirts.gd), 고무줄(bands.gd). 그리고 근접 공격의 30 cm 자(rulerart.gd)와 던질 것 셋(throws.gd: 콩알탄·탄산음료 캔 폭탄·분필 지우개, 모습은 throwart.gd).',
+     [S + 'toys.gd', S + 'darts.gd', S + 'pistoldarts.gd', S + 'tacks.gd', S + 'squirts.gd', S + 'bands.gd', S + 'rulerart.gd', S + 'throws.gd', S + 'throwart.gd']),
+    ('stage5_toy_gun_models_1', '스테이지 5: 장난감 총 모델 1',
+     '손에 든 장난감 총의 3D 모델과 움직이는 부분(이 판의 주인이 준 사진과 영상대로): 다트 권총(dartgunart.gd), 펌프 물총(waterart.gd), 너프 블래스터(nerfart.gd), 연발 딱총(capart.gd), 압정 쇠뇌(xbowart.gd), 탱탱볼 새총(slingart.gd).',
+     [S + 'dartgunart.gd', S + 'waterart.gd', S + 'nerfart.gd', S + 'capart.gd', S + 'xbowart.gd', S + 'slingart.gd']),
+    ('stage5_toy_gun_models_2', '스테이지 5: 장난감 총 모델 2',
+     '레이저 포인터 라이플(laserart.gd, 응애를 잡으면 얻는 총), 고무줄 개틀링건(gatlingart.gd), 병로켓 발사기(bottleart.gd), 장난감 화염방사기(torchart.gd)의 3D 모델과 움직이는 부분.',
+     [S + 'laserart.gd', S + 'gatlingart.gd', S + 'bottleart.gd', S + 'torchart.gd']),
+    ('stage5_teams', '스테이지 5: 팀전과 싸울 때의 화면',
+     '팀전의 뼈대(match.gd: 두 편의 장난감, 쓰러지면 다시 나옴)와 모드의 바탕(toymode.gd), 모드 세 가지(AA 배터리 쟁탈전, 장난감 기차 호위전, 취침 시간 술래잡기). 그리고 스테이지 5에서 싸울 때의 화면(toyhud.gd: 책상 위 물건을 화면 구석에 붙인 HUD, 그 조각은 toykit.gd).',
+     [S + 'match.gd', S + 'toymode.gd', S + 'mode_rush.gd', S + 'mode_escort.gd', S + 'mode_freeze.gd', S + 'toyhud.gd', S + 'toykit.gd']),
+    ('stage6_realm', '스테이지 6: 네 종족의 팀전',
+     '스테이지 6(Godot판에만 있음)의 다섯 대 다섯 종족 전투: 판의 진행(realm.gd), 모드의 바탕(realmmode.gd), 네 종족의 수치(races.gd), 무기·Shift·룬 단검·연금 폭탄·궁극기(realmkit.gd), 나머지 아홉의 길 찾기와 싸움(realmai.gd), 보이는 것(realmlook.gd), 화면(realmhud.gd). 모드는 6-1의 교대 모드, 성소 각인전, 비전 핵 공성전과 6-2의 네 깃발 평원.',
+     [S + 'realm.gd', S + 'realmmode.gd', S + 'races.gd', S + 'realmkit.gd', S + 'realmai.gd', S + 'realmlook.gd', S + 'realmhud.gd', S + 'mode_swap.gd', S + 'mode_sanctum.gd', S + 'mode_siege.gd', S + 'mode_plain.gd']),
+    ('stage6_peoples_places', '스테이지 6: 종족의 모습과 6-1·6-2',
+     '네 종족의 모습(raceart.gd, 원화 설정대로), 6-1에서 싸우는 엘프(folk.gd: 석궁병·바람검사·저격수 들, 스테이지 6의 종족이 적으로 나올 때의 바탕), 6-1 은빛 경계림과 대마법사의 탑(elfwood.gd), 6-2 네 깃발 평원(plain.gd).',
+     [S + 'raceart.gd', S + 'folk.gd', S + 'elfwood.gd', S + 'plain.gd']),
+    ('stage6_demons', '스테이지 6: 악마의 땅 6-A·6-B',
+     '6-A 타락한 마탑의 진격로(demonroad.gd)와 그곳의 악마(fiends.gd), 네 종족이 한 편이 되는 토벌전(mode_raid.gd)과 그 전리품(raidloot.gd). 6-B 심연의 흑요석 제단(caldera.gd), 그곳의 팀전(calderafield.gd와 칼데라판 모드 셋), 총을 들고 혼자 싸울 때의 악마(hellfolk.gd).',
+     [S + 'demonroad.gd', S + 'fiends.gd', S + 'mode_raid.gd', S + 'raidloot.gd', S + 'caldera.gd', S + 'calderafield.gd', S + 'hellfolk.gd', S + 'mode_plain_caldera.gd', S + 'mode_sanctum_caldera.gd', S + 'mode_siege_caldera.gd']),
+    ('ui_hud', '화면: 메뉴와 HUD',
+     '초기화면·메인메뉴·상점·편성·도감·설정·브리핑·결과(ui.gd, 오류 카드와 작전 포기 확인 포함), 싸울 때의 화면 표시(hud.gd), 위험 알림의 색과 고리(tele.gd, 1.74.0), 작전 지도(tacmap.gd), 도감 자료(codex.gd).',
+     [S + 'ui.gd', S + 'hud.gd', S + 'tele.gd', S + 'tacmap.gd', S + 'codex.gd']),
+    ('graphics', '그래픽',
+     '코드로 만드는 그림과 메시 도우미, 톤 매핑(gfx.gd), 마무리 효과(grade.gd), 달빛 그림자(moonshadow.gd), AO(aoview.gd), 효과와 입자(fx.gd), 장난감 방의 효과를 셰이더가 움직이는 층(fxlayer.gd), 모양을 한 메시로 모으는 도구 둘(artkit.gd: 종족의 무기·몸과 여러 총 모델이 씀, meshkit.gd: 스테이지 5·6의 장소가 씀).',
+     [S + 'gfx.gd', S + 'grade.gd', S + 'moonshadow.gd', S + 'aoview.gd', S + 'fx.gd', S + 'fxlayer.gd', S + 'artkit.gd', S + 'meshkit.gd']),
+    ('gun_models', '손에 든 총 모델: 스테이지 1~4',
+     '손에 든 총 여덟 자루와 부품(gunmodels.gd: 브라우저판의 상자 모델)과 참고 사진대로 다시 만든 모델: 권총(pistolart.gd), 산탄총(sgart.gd), 돌격소총(m4art.gd), 기관단총(smgart.gd), 저격총(sniperart.gd), 유탄 발사기(glart.gd), 기관총(lmgart.gd), 로켓 발사기(rocketart.gd). 그리고 총 둘레의 연기(gunsmoke.gd)와 총구 불꽃(muzzleflash.gd).',
+     [S + 'gunmodels.gd', S + 'pistolart.gd', S + 'sgart.gd', S + 'm4art.gd', S + 'smgart.gd', S + 'sniperart.gd', S + 'glart.gd', S + 'lmgart.gd', S + 'rocketart.gd', S + 'gunsmoke.gd', S + 'muzzleflash.gd']),
+    ('tests', '시험',
+     '자동 시험(run.gd, 브라우저판에서 뽑은 기준 자료와 비교하는 것 포함), 스테이지마다 봇이 싸우는 자동 플레이(fight.gd), 휴대폰 크기 창에서 손가락으로 메뉴를 써 보는 시험(touch.gd), 정조준한 총이 조준점을 가리지 않는지 보는 시험(aim.gd), 게임의 계정 코드를 서버에 붙여 보는 것(cloud.gd), 빌드된 웹판의 소리·음악(web_sound.js), 마이작 묶음(web_myzak.js), 터치 판단(web_touch.js) 시험, 계정 서버의 시험(server/test/). run.gd가 커서 이 묶음은 여러 파일로 나뉩니다.',
+     ['godot/tests/run.gd', 'godot/tests/fight.gd', 'godot/tests/touch.gd', 'godot/tests/aim.gd', 'godot/tests/cloud.gd', 'godot/tests/web_sound.js', 'godot/tests/web_myzak.js', 'godot/tests/web_touch.js',
+      'server/test/server.test.mjs', 'server/test/game.test.mjs', 'server/test/web.test.mjs', 'server/test/live.py']),
+    ('audio_font_tools', '소리·음악·글꼴을 만드는 도구',
+     '배경 음악을 만드는 도구 셋(make_music.py: 스테이지 5의 행진곡, make_yard_music.py: 스테이지 1의 테마곡, make_realm_music.py: 종족 전투와 6-2의 음악), 효과음(make_sounds.py: 장난감·종족·화면의 소리, render_sounds.js: 브라우저판 Sound 코드로 굽기), 스테이지 5의 손글씨 글꼴을 쓰는 글자만 남기는 도구(make_toy_font.py). 소리를 만드는 법과 화면 소리의 목록은 압축 파일의 godot/AUDIO.md에 있습니다.',
+     ['tools/make_music.py', 'tools/make_yard_music.py', 'tools/make_realm_music.py', 'tools/make_sounds.py', 'tools/render_sounds.js', 'tools/make_toy_font.py']),
 ]
-EXTRA = ['godot/README.md', 'godot/REVIEW.md', 'godot/AUDIO.md', 'godot/tests/run.tscn', 'godot/tests/fight.tscn', 'godot/tests/touch.tscn', 'godot/tests/aim.tscn', 'godot/tests/cloud.tscn', 'godot/tests/reference_stage1.json', 'server/README.md', 'server/package.json']
-LANG = {'.gd': 'gdscript', '.py': 'python', '.js': 'javascript', '.mjs': 'javascript', '.sql': 'sql', '.toml': 'toml', '.sh': 'bash', '.nsi': 'nsis', '.cfg': 'ini', '.godot': 'ini', '.tscn': 'ini', '.md': 'markdown', '.json': 'json'}
+EXTRA = ['godot/README.md', 'godot/REVIEW.md', 'godot/BUGS.md', 'godot/AUDIO.md', 'godot/tests/run.tscn', 'godot/tests/fight.tscn', 'godot/tests/touch.tscn', 'godot/tests/aim.tscn', 'godot/tests/cloud.tscn',
+         'godot/tests/reference_stage1.json', 'godot/tests/balance_overrides.json', 'server/README.md', 'server/package.json']   # in the zip only
+WATCH = ['godot/scripts/*.gd', 'godot/tests/*', 'tools/*', 'server/src/*', 'server/test/*']   # every file here is in PARTS, EXTRA or SKIP
+SKIP = ['tools/make_review_bundle.py', 'tools/build.sh', 'tools/build_app.sh', 'tools/build_site.sh', 'tools/subset_fonts.py']   # this script; the browser game's (src/): its build, its old app (android/) and that app's font cutter, its Pages site
+LANG = {'.gd': 'gdscript', '.py': 'python', '.js': 'javascript', '.mjs': 'javascript', '.sql': 'sql', '.toml': 'toml', '.sh': 'bash', '.nsi': 'nsis', '.cfg': 'ini', '.godot': 'ini', '.tscn': 'ini', '.md': 'markdown', '.json': 'json', '.html': 'html'}
+DECL = re.compile(r'(static func|func|class) ')
 
-def read(rel): return open(os.path.join(ROOT, rel), encoding='utf-8').read()
+@functools.lru_cache(maxsize=None)
+def read(rel):
+    with open(os.path.join(ROOT, rel), encoding='utf-8') as f: return f.read()
+
+def lines_of(rel): return read(rel).rstrip('\n').split('\n')
 
 def secrets():
     out = []
@@ -55,35 +97,89 @@ def secrets():
     if os.environ.get('YARD_DEV_PW'): out.append(os.environ['YARD_DEV_PW'])
     return out
 
+def ranks(lines):
+    """How good a place each line is to begin a piece: 3 a top-level func or class (with the comments over it), 2 a comment in a
+    function's body (the long test functions go in sections), 1 any other statement of a function's body, 0 elsewhere."""
+    r = [2 if t.startswith('\t#') else 1 if t[:1] == '\t' and t[1:2] not in ('', '\t', ' ') else 0 for t in lines]
+    for i, t in enumerate(lines):
+        if DECL.match(t):
+            j = i
+            while j > 0 and lines[j - 1].startswith('#'): j -= 1
+            r[j] = 3
+    return r
+
+def pieces(files):
+    """A part's files in as few pieces as keep each under CAP, of about the same size: each piece a list of [file, first line,
+    last line] (lines counted from 1). Each cut is the best place ranks() names near an even share; a file's start is best of all."""
+    rows = []   # (file, line, bytes, rank)
+    for f in files:
+        ls = lines_of(f)
+        rows += [(f, i + 1, len(t.encode('utf-8')) + 1, 4 if i == 0 else r) for i, (t, r) in enumerate(zip(ls, ranks(ls)))]
+    at = [0]   # the bytes before each row
+    for row in rows: at.append(at[-1] + row[2])
+    room = CAP - 16_000   # each piece's head (its title, what it holds, its list of files) and the fences round its files
+    k = max(1, -(-at[-1] // room))
+    cuts = [0]
+    for j in range(1, k):
+        share = at[-1] * j / k
+        lo = max(share - 0.15 * at[-1] / k, at[-1] - (k - j) * room)   # near the share, and leaving no more for the rest than they can hold
+        hi = min(share + 0.15 * at[-1] / k, at[cuts[-1]] + room)
+        near = [i for i in range(cuts[-1] + 1, len(rows)) if lo <= at[i] <= hi]
+        if not near: near = [min(range(cuts[-1] + 1, len(rows)), key=lambda i: abs(at[i] - min(share, hi)))]
+        cuts.append(max(near, key=lambda i: (rows[i][3], -abs(at[i] - share))))
+    cuts.append(len(rows))
+    out = []
+    for a, b in zip(cuts, cuts[1:]):
+        segs = []
+        for f, n, _, _ in rows[a:b]:
+            if segs and segs[-1][0] == f: segs[-1][2] = n
+            else: segs.append([f, n, n])
+        out.append(segs)
+    return out
+
 def main():
     listed = {f for _, _, _, fs in PARTS for f in fs}
-    missing = sorted(f for f in (S + os.path.basename(p) for p in glob.glob(os.path.join(ROOT, S, '*.gd'))) if f not in listed)
-    if missing: sys.exit('scripts in no part: ' + ', '.join(missing))
+    known = listed | set(EXTRA) | set(SKIP)
+    found = {os.path.relpath(p, ROOT).replace(os.sep, '/') for w in WATCH for p in glob.glob(os.path.join(ROOT, w)) if os.path.isfile(p) and not p.endswith('.uid')}
+    missing = sorted(found - known)
+    if missing: sys.exit('files in no part (put each in PARTS, EXTRA or SKIP): ' + ', '.join(missing))
+    gone = sorted(f for f in listed | set(EXTRA) if not os.path.isfile(os.path.join(ROOT, f)))
+    if gone: sys.exit('listed but not there: ' + ', '.join(gone))
+    twice = sorted(f for f in listed if sum(f in fs for _, _, _, fs in PARTS) > 1)
+    if twice: sys.exit('in more than one part: ' + ', '.join(twice))
     os.makedirs(OUT, exist_ok=True)
     for old in glob.glob(os.path.join(OUT, '*')): os.remove(old)
     texts = {'00_REVIEW.md': read('godot/REVIEW.md')}
     n = len(PARTS)
-    for i, (name, title, about, files) in enumerate(PARTS):
-        lines = ['# 야르 07 Godot판 코드 · 묶음 %s' % title, '',
-                 '이 파일은 코드 묶음 %d개 가운데 하나입니다(0~%d). 세 버전(웹·다운로드·앱)이 한 코드라는 것과 읽는 법은 `00_REVIEW.md`를 먼저 봐 주세요.' % (n, n - 1), '',
-                 about, '', '이 묶음의 파일:', '']
-        lines += ['- `%s` (%d줄)' % (f, read(f).count('\n') + 1) for f in files]
-        for f in files:
-            body = read(f)
-            fence = '````' if '```' in body else '```'
-            lines += ['', '---', '', '## `%s`' % f, '', fence + LANG.get(os.path.splitext(f)[1], ''), body.rstrip('\n'), fence]
-        texts[name + '.md'] = '\n'.join(lines) + '\n'
+    for p, (key, label, about, files) in enumerate(PARTS):
+        ps = pieces(files)
+        for j, segs in enumerate(ps):
+            one = len(ps) == 1
+            lines = ['# 야르 07 Godot판 코드 · 묶음 %d · %s%s' % (p, label, '' if one else ' (%d/%d)' % (j + 1, len(ps))), '',
+                     '이 파일은 코드 묶음 %d개(0~%d) 가운데 %d번%s입니다. 세 버전(웹·다운로드·앱)이 한 코드라는 것과 읽는 법은 `00_REVIEW.md`를 먼저 봐 주세요.'
+                     % (n, n - 1, p, '' if one else '의 %d/%d(한 번에 올리기 좋게 나눈 것)' % (j + 1, len(ps))), '',
+                     about, '', '이 파일에 든 것:', '']
+            for f, a, b in segs:
+                total = len(lines_of(f))
+                lines.append('- `%s` (%d줄)' % (f, total) if (a, b) == (1, total) else '- `%s`의 %d~%d줄 (모두 %d줄)' % (f, a, b, total))
+            for f, a, b in segs:
+                body = '\n'.join(lines_of(f)[a - 1:b])
+                fence = '````' if '```' in body else '```'
+                head = '## `%s`' % f if (a, b) == (1, len(lines_of(f))) else '## `%s` (%d~%d줄)' % (f, a, b)
+                lines += ['', '---', '', head, '', fence + LANG.get(os.path.splitext(f)[1], ''), body, fence]
+            texts['part%02d_%s%s.md' % (p, key, '' if one else '_%dof%d' % (j + 1, len(ps)))] = '\n'.join(lines) + '\n'
     bad = [s for s in secrets() if any(s in t for t in texts.values()) or any(s in read(f) for f in EXTRA)]
     if bad: sys.exit('a secret is in the bundle: stopped')
     for name, t in texts.items():
-        open(os.path.join(OUT, name), 'w', encoding='utf-8').write(t)
+        with open(os.path.join(OUT, name), 'w', encoding='utf-8') as f: f.write(t)
     z = os.path.join(OUT, 'yarr07-code-review.zip')
     with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for name in texts: zf.write(os.path.join(OUT, name), 'yarr07-code-review/' + name)
         for f in sorted(listed | set(EXTRA)): zf.write(os.path.join(ROOT, f), 'yarr07-code-review/source/' + f)
     for name, t in texts.items():
-        b = len(t.encode('utf-8')); print('%-40s %7.0f KB  ~%3.0fk tokens' % (name, b / 1024, b / 3.6 / 1000))
+        b = len(t.encode('utf-8')); print('%-40s %7.0f KB  ~%3.0fk tokens%s' % (name, b / 1024, b / 3.6 / 1000, '  over CAP' if b > CAP else ''))
     print('%-40s %7.0f KB' % ('yarr07-code-review.zip', os.path.getsize(z) / 1024))
+    print('%d parts in %d files (each at most %.0f KB, about %.0fk tokens)' % (n, len(texts) - 1, CAP / 1024, CAP / 3.6 / 1000))
 
 if __name__ == '__main__':
     main()

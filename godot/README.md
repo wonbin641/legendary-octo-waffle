@@ -558,7 +558,7 @@ python3 tools/make_realm_music.py               # 종족 전투와 6-2의 배경
 python3 tools/make_toy_font.py                  # 스테이지 5 화면의 손글씨 글꼴(godot/fonts/jua_Jua-Regular.ttf)을 게임이 쓰는 글자로 다시 줄이기 (fonttools)
 python3 tools/make_music.py                     # 스테이지 5의 배경 음악(godot/music/*.ogg)을 다시 만들기 (numpy, ffmpeg의 libvorbis)
 python3 tools/make_yard_music.py                # 스테이지 1의 테마곡(godot/music/y_song.ogg, 1.51.0부터 한 곡)을 다시 만들기 (numpy, ffmpeg의 libvorbis; --preview 파일.mp3 로 들어 보기)
-python3 tools/make_review_bundle.py             # 다른 AI에게 코드 리뷰를 맡길 묶음(build/review/: 안내 REVIEW.md, 분야별 코드 9묶음, 압축 파일)
+python3 tools/make_review_bundle.py             # 다른 AI에게 코드 리뷰를 맡길 묶음(build/review/: 안내 REVIEW.md, 분야별 코드 18묶음(130k 토큰이 넘는 묶음은 나눔), 압축 파일; 묶음에 없는 스크립트·시험·도구가 있으면 멈춤)
 node tests/dump_reference.js                    # 기준 자료(godot/tests/reference_stage1.json)를 브라우저판에서 다시 뽑기
 ```
 

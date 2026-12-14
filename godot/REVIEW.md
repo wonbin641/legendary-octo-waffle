@@ -2,17 +2,19 @@
 
 다른 AI(또는 사람)에게 코드 리뷰를 맡길 때 함께 주는 안내입니다. 코드는 GitHub에 공개되어 있고
 (<https://github.com/wonbin641/legendary-octo-waffle/tree/main/godot>), `python3 tools/make_review_bundle.py`로
-올리기 좋은 묶음(이 안내, 분야별 코드 묶음 9개, 압축 파일 하나)을 `build/review/`에 만듭니다.
+올리기 좋은 묶음(이 안내, 분야별 코드 묶음 18개, 압축 파일 하나)을 `build/review/`에 만듭니다.
 
 ## 한눈에
 
-- 브라우저 1인칭 슈팅 게임 「야르 07」(three.js, 저장소의 `src/`)을 Godot 4.7(GDScript)로 옮긴 판입니다. 스테이지 1~4와
-  곁가지 스테이지는 브라우저판과 같게 맞췄고(시험이 브라우저판에서 뽑은 기준 자료와 비교합니다), 스테이지 5(장난감 방과
-  팀 모드 세 가지)와 그 배경 음악은 Godot판에만 있습니다.
+- 브라우저 1인칭 슈팅 게임 「야르 07」(three.js, 저장소의 `src/`)을 Godot 4.7(GDScript)로 옮긴 판입니다. 브라우저판의
+  스테이지 8개(1, 1-1, 1-2, 2, 3, 3-1, 3-2, 4)는 브라우저판과 같게 맞췄고(시험이 브라우저판에서 뽑은 기준 자료와 비교합니다),
+  4는 이 판에서 4-1·4-2·4-3으로 나뉩니다(4-2의 벌과 4-3의 응애는 Godot판에서 더한 것). 스테이지 5(장난감 방과 팀 모드
+  세 가지), 스테이지 6(네 종족의 세계: 6-1, 6-2, 6-A, 6-B)과 그 배경 음악은 Godot판에만 있습니다.
 - **웹판, 다운로드판(Windows), 앱판(Android)은 코드가 하나입니다.** 셋 다 `godot/`의 같은 GDScript를 Godot의 내보내기
   설정(`godot/export_presets.cfg`)만 바꿔 만듭니다. 버전마다 다른 것은 렌더러, 빌드 스크립트, 그리고
   `OS.has_feature(...)`와 `Gfx.fplus`로 갈리는 몇 군데뿐입니다(아래 표).
-- 크기: GDScript 약 16,000줄(1.2 MB), 시험 약 2,000줄. 한 번에 다 넣기 어려우면 아래 묶음 0~8을 차례로 봅니다.
+- 크기: GDScript 121개 파일 약 64,800줄(4.8 MB), 시험 약 15,600줄(그중 `tests/run.gd`가 12,900줄). 한 번에 다 넣기
+  어려우면 아래 묶음 0~17을 차례로 봅니다.
 
 ## 세 버전
 
@@ -31,25 +33,46 @@
 
 ## 코드 묶음
 
-0. **플랫폼·빌드·저장·소리**: `project.godot`, `export_presets.cfg`, `main.tscn`, 빌드 스크립트 넷, `store.gd`(설정·저장),
+묶음 하나는 AI와의 대화 하나에 올리기 좋게 약 130k 토큰(470 KB)을 넘지 않습니다. 그보다 큰 묶음은 스크립트가 함수의 경계에서
+잘라 `part16_tests_1of4.md`, `part16_tests_2of4.md`처럼 나눕니다(지금은 시험 묶음이 넷으로 나뉩니다). 묶음은 서로 기대지
+않으니 필요한 것만 골라 봐도 됩니다.
+
+0. **플랫폼·빌드·저장·소리**: `project.godot`, `export_presets.cfg`, `main.tscn`, 빌드 스크립트 넷(`tools/build_godot.sh`,
+   `build_windows.sh`, `windows_installer.nsi`, `build_android.sh`)과 마이작 페이지의 틀 `tools/myzak.html`, 계정 서버(`server/src/index.js`, `schema.sql`, `wrangler.toml`), `store.gd`(설정·저장), `cloud.gd`(계정),
    `savecode.gd`(저장 코드), `meta.gd`(상점·대여·권장 스펙), `weapons.gd`, `custom.gd`(총 꾸미기), `snd.gd`(효과음과 버스),
-   `music.gd`(스테이지 5 음악)
+   `music.gd`(배경 음악: 스테이지 1의 테마곡, 스테이지 5의 행진곡, 종족 전투와 6-2의 음악)
 1. **게임 루프와 전투**: `main.gd`(화면 상태, 입력, 터치, 프레임), `pad.gd`(게임패드: 버튼이 대신하는 키의 표, 스틱 데드존, 버튼 이름, 1.71.0), `game.gd`(스테이지 진행, 처치·돈·결과), `player.gd`,
-   `guns.gd`, `proj.gd`(유탄·로켓·적의 탄), `loot.gd`, `phys.gd`(충돌 상자·길 찾기 격자·광선), `picture.gd`(3D를 따로 그리는 뷰포트), `errorwatch.gd`(스크립트 오류를 지켜봐 오류 카드를 띄움, 1.74.0)
-2. **맵과 스테이지**: `world.gd`(스테이지 짓기, 조명, 품질), `village.gd`(2), `lab.gd`(3, 3-2), `safari.gd`(3-1), `ship.gd`(4)
-3. **적과 AI**: `enemies.gd`(사람·좀비와 공통 처리), `animals.gd`(동물·고릴라·탈것), `robots.gd`(우주선 로봇·보스 드론), `botlook.gd`
-4. **스테이지 5**: `toyroom.gd`(방: 부딪치는 것과 쓰임), `roomart.gd`·`roomkit.gd`·`roomtex.gd`(방의 모습, 1.67.0), `catart.gd`(투석기의 모습과 던질 때의 움직임, 1.72.0), `lampart.gd`(책상 스탠드의 모습과 오르는 디딤판, 1.73.0), `toyfoes.gd`·`toys.gd`(장난감 적과 장난감 총), `match.gd`(팀전 뼈대), `toymode.gd`(모드의 바탕),
-   `mode_rush.gd`, `mode_escort.gd`, `mode_freeze.gd`
-5. **화면**: `ui.gd`(초기화면·메인메뉴·상점·편성·도감·설정·브리핑·결과, 오류 카드·작전 포기 확인), `hud.gd`, `tele.gd`(위험 알림의 색과 고리, 1.74.0), `tacmap.gd`(작전 지도), `codex.gd`(도감 자료), `cutscene.gd`
-6. **그래픽**: `gfx.gd`(메시·재질 도우미, 톤 매핑), `grade.gd`(마무리 효과), `moonshadow.gd`(달빛 그림자), `aoview.gd`(AO),
-   `fx.gd`(입자), `gunmodels.gd`
-7. **시험**: `tests/run.gd`(자동 시험), `tests/fight.gd`(스테이지마다 봇이 싸우는 자동 플레이), `tests/web_sound.js`(웹판의 소리·음악)
-8. **소리·음악을 만드는 도구**: `tools/make_music.py`, `tools/make_sounds.py`, `tools/render_sounds.js` (소리를 만드는 법과 화면 소리의 목록은 `godot/AUDIO.md`, 1.74.0)
+   `guns.gd`, `proj.gd`(유탄·로켓·적의 탄), `loot.gd`, `phys.gd`(충돌 상자·길 찾기 격자·광선), `picture.gd`(3D를 따로 그리는 뷰포트), `reward.gd`(보스 상자에서 나온 새 총과 6-A 전리품을 크게 보여 주는 카드), `errorwatch.gd`(스크립트 오류를 지켜봐 오류 카드를 띄움, 1.74.0)
+2. **맵과 스테이지 1~4**: `world.gd`(스테이지 짓기, 조명, 품질; 스테이지 1·1-1·1-2의 부두), `village.gd`(2), `lab.gd`(3, 3-2), `safari.gd`(3-1), `ship.gd`(4-1·4-2·4-3의 한 척의 배), `cutscene.gd`(들어갈 때와 나올 때의 컷신)
+3. **적과 AI: 스테이지 1~4**: `enemies.gd`(사람·좀비와 공통 처리), `animals.gd`(동물·고릴라·탈것), `robots.gd`(우주선 로봇·보스 드론), `botlook.gd`, `bees.gd`·`beeart.gd`(4-2의 벌),
+   `mite.gd`·`miteart.gd`(4-3의 보스 응애), `hpbar.gd`(모든 스테이지에서 머리 위에 뜨는 체력 막대)
+4. **스테이지 5: 장난감 방**: `toyroom.gd`(방: 부딪치는 것과 쓰임), `roomart.gd`·`roomkit.gd`·`roomtex.gd`(방의 모습, 1.67.0), `catart.gd`(투석기의 모습과 던질 때의 움직임, 1.72.0), `lampart.gd`(책상 스탠드의 모습과 오르는 디딤판, 1.73.0)
+5. **스테이지 5: 장난감 적**: `toyfoes.gd`(네 종류의 움직임과 기술), `toyart.gd`(플라스틱 군인), `toybot.gd`(태엽 로봇), `brickart.gd`(조립 블록 피규어), `figureart.gd`(액션 피규어), `toybreak.gd`(피 대신 부서지는 모습)
+6. **스테이지 5: 장난감 총과 던질 것**: `toys.gd`(장난감 총의 규칙), `darts.gd`·`pistoldarts.gd`·`tacks.gd`·`squirts.gd`·`bands.gd`(방 안을 날아가는 다트·압정·물줄기·고무줄), `rulerart.gd`(근접 공격의 30 cm 자),
+   `throws.gd`·`throwart.gd`(던질 것 셋: 콩알탄·탄산음료 캔 폭탄·분필 지우개)
+7. **스테이지 5: 장난감 총 모델 1**: `dartgunart.gd`(다트 권총), `waterart.gd`(펌프 물총), `nerfart.gd`(너프 블래스터), `capart.gd`(연발 딱총), `xbowart.gd`(압정 쇠뇌), `slingart.gd`(탱탱볼 새총)
+8. **스테이지 5: 장난감 총 모델 2**: `laserart.gd`(레이저 포인터 라이플), `gatlingart.gd`(고무줄 개틀링건), `bottleart.gd`(병로켓 발사기), `torchart.gd`(장난감 화염방사기)
+9. **스테이지 5: 팀전과 싸울 때의 화면**: `match.gd`(팀전 뼈대), `toymode.gd`(모드의 바탕), `mode_rush.gd`, `mode_escort.gd`, `mode_freeze.gd`, `toyhud.gd`·`toykit.gd`(스테이지 5의 HUD와 그 조각)
+10. **스테이지 6: 네 종족의 팀전**: `realm.gd`(판의 진행), `realmmode.gd`(모드의 바탕), `races.gd`(네 종족의 수치), `realmkit.gd`(무기·Shift·룬 단검·연금 폭탄·궁극기), `realmai.gd`(나머지 아홉),
+    `realmlook.gd`(보이는 것), `realmhud.gd`, `mode_swap.gd`(6-1 교대 모드), `mode_sanctum.gd`(성소 각인전), `mode_siege.gd`(비전 핵 공성전), `mode_plain.gd`(6-2 네 깃발 평원)
+11. **스테이지 6: 종족의 모습과 6-1·6-2**: `raceart.gd`(네 종족의 모습), `folk.gd`(6-1에서 싸우는 엘프), `elfwood.gd`(6-1 은빛 경계림과 대마법사의 탑), `plain.gd`(6-2 네 깃발 평원)
+12. **스테이지 6: 악마의 땅 6-A·6-B**: `demonroad.gd`·`fiends.gd`·`mode_raid.gd`·`raidloot.gd`(6-A 타락한 마탑의 진격로, 그곳의 악마, 토벌전과 전리품), `caldera.gd`·`calderafield.gd`·`hellfolk.gd`(6-B 심연의 흑요석 제단,
+    그곳의 팀전, 혼자 싸울 때의 악마), `mode_plain_caldera.gd`·`mode_sanctum_caldera.gd`·`mode_siege_caldera.gd`(칼데라판 모드)
+13. **화면: 메뉴와 HUD**: `ui.gd`(초기화면·메인메뉴·상점·편성·도감·설정·브리핑·결과, 오류 카드·작전 포기 확인), `hud.gd`, `tele.gd`(위험 알림의 색과 고리, 1.74.0), `tacmap.gd`(작전 지도), `codex.gd`(도감 자료)
+14. **그래픽**: `gfx.gd`(메시·재질 도우미, 톤 매핑), `grade.gd`(마무리 효과), `moonshadow.gd`(달빛 그림자), `aoview.gd`(AO),
+    `fx.gd`(효과와 입자), `fxlayer.gd`(장난감 방의 효과를 셰이더가 움직이는 층), `artkit.gd`·`meshkit.gd`(모양을 한 메시로 모으는 도구)
+15. **손에 든 총 모델: 스테이지 1~4**: `gunmodels.gd`, `pistolart.gd`, `sgart.gd`, `m4art.gd`, `smgart.gd`, `sniperart.gd`, `glart.gd`, `lmgart.gd`, `rocketart.gd`,
+    `gunsmoke.gd`(총 둘레의 연기), `muzzleflash.gd`(총구 불꽃)
+16. **시험**: `tests/run.gd`(자동 시험), `tests/fight.gd`(스테이지마다 봇이 싸우는 자동 플레이), `tests/touch.gd`(휴대폰 크기 창의 손가락), `tests/aim.gd`(정조준),
+    `tests/cloud.gd`(게임의 계정 코드), `tests/web_sound.js`·`web_myzak.js`·`web_touch.js`(빌드된 웹판), `server/test/`(계정 서버). 커서 여러 파일로 나뉩니다.
+17. **소리·음악·글꼴을 만드는 도구**: `tools/make_music.py`(스테이지 5), `tools/make_yard_music.py`(스테이지 1), `tools/make_realm_music.py`(종족 전투와 6-2), `tools/make_sounds.py`,
+    `tools/render_sounds.js`, `tools/make_toy_font.py`(스테이지 5의 손글씨 글꼴) (소리를 만드는 법과 화면 소리의 목록은 `godot/AUDIO.md`, 1.74.0)
 
 ## 읽을 때 알아 둘 것
 
-- 자동 로드: `Phys`(충돌·길 찾기), `Snd`(효과음), `Store`(설정·저장), `Music`(스테이지 5 음악).
-- 한 프레임: `main.gd`의 `_process` → `tick` → player, guns, enemies, proj, loot, game, fx, world 순서로 `update`.
+- 자동 로드: `Phys`(충돌·길 찾기), `Snd`(효과음), `Store`(설정·저장), `Music`(배경 음악), `Cloud`(계정).
+- 한 프레임: `main.gd`의 `_process` → `tick` → player, guns, enemies, proj, loot, game, fx, world 순서로 `update`(스테이지 5·6에서는
+  player 다음에 그 장소: `world.toy`, `wood`, `plain`, `road`, `altar`).
   화면 상태는 `main.state`(menu, brief, playing, paused, cutscene, gameover)입니다. state가 menu일 때 `ui.cur`가 "title"이면
   초기화면(게임이 열리는 화면: 이지모드·하드모드·로그인, 1.68.0), "menu"면 메인메뉴(스테이지 판)입니다(`main.to_title`, `main.to_menu`).
   이지모드·하드모드는 `Store.mode()`, 그 효과는 `main.apply_settings`(자동 사격, 좀비 시체 자동 사격, 컴퓨터 이지모드의
@@ -59,21 +82,24 @@
   모드 상자의 "누구를 위한 모드인지"(1.69.0)는 `Ui.TITLE_HINT`: 마우스는 0.3초 뒤 `Ui._title_hover`·`title_tick`, 키보드는
   `Ui._title_focus`, 휴대폰 브라우저는 상자 안의 작은 줄(`Ui.title_sub`)입니다(1.70.0).
   무적은 개발자 모드가 아니면 판이 끝날 때와 게임을 켤 때 꺼집니다(`main.god_off`, `Store._ready`, 1.70.0).
-- 시험: 모든 시험은 짝수 버전(가운데 숫자)에서만, 홀수 버전은 바꾼 것에 관련된 시험만 돌립니다(저장소 맨 위 `CLAUDE.md`의 "시험").
+- 시험: 모든 시험은 짝수 버전(가운데 숫자)의 대규모 변경에서만, 그 밖에는 바꾼 것에 관련된 시험만 돌립니다(저장소 맨 위 `CLAUDE.md`의 "시험").
   묶음만 돌리는 선택지는 `run.tscn -- --only=accounts`(그 밖에 `font`, `ladder`, `toyroom`, `skill`), `aim.tscn`·`touch.tscn`의 `-- --only=title`(1.74.0의 것은 `--only=skill`), `fight.tscn`의 `-- --one=...`입니다.
 - 1.74.0(스킬 `game-detail-bar` 적용): 설정은 저장과 따로 두고 읽을 때 `Store.fix_settings`가 종류와 범위를 확인합니다. 저장은 옆 파일에 쓰고 옮기며(`Store._put`), 바꾸기 전 것을 `save.bak`로 남기고, 못 읽으면 `Store.load_save`가 백업을 읽습니다. 스크립트 오류는 `ErrorWatch`(엔진의 기록을 지켜보는 Logger)가 잡아 `main`이 게임을 멈추고 오류 카드(`Ui.show_error`)를 띄웁니다. 화면 흔들림·시선 밀림·줌 펀치는 `Player`(`shake_k`, `hit_kick`, `punch`; 흔들림과 밀림은 한 단계가 끝난 뒤 그림에만 얹는 `feel_view`), 위험 알림은 `Tele`와 `Hud._dangers`·`Hud._noticed`입니다.
-- 단위는 미터와 초, y가 위입니다. 스테이지는 안쪽 번호(1, 6 = 1-1, 5 = 1-2, 2, 3, 7 = 3-1, 8 = 3-2, 4, 9 = 스테이지 5)로 다루고
-  화면에는 `Store.STAGE_TAG`로 나옵니다.
+- 단위는 미터와 초, y가 위입니다. 스테이지는 안쪽 번호(1, 6 = 1-1, 5 = 1-2, 2, 3, 7 = 3-1, 8 = 3-2, 4 = 4-1, 14 = 4-2, 15 = 4-3,
+  9 = 5, 10 = 6-1, 11 = 6-2, 12 = 6-3(아직 없음), 13 = 6-A, 16 = 6-B)로 다루고 화면에는 `Store.STAGE_TAG`로 나옵니다.
 - 브라우저판과 같게 맞춘 수치와 순서가 많습니다(같은 난수를 같은 순서로 써서 맵과 적 자리를 만드는 것 등). 일부러 다르게 한
   것은 `godot/README.md`의 "브라우저판과 다른 것"에 있고, 소유자가 정한 규칙(모든 수입 2배 `Store.PAY`, 사자의 수와 크기,
   스테이지 4는 보스 드론을 잡으면 끝 등)도 의도된 것입니다.
 - 코드 주석은 영어, 화면 글자는 한국어입니다.
-- 묶음에 없는 것: 소리(`sounds/*.wav`)·음악(`music/*.ogg`)·글꼴·아이콘 같은 바이너리(만드는 도구는 묶음 8), 브라우저판 원본(`src/`),
-  예전 웹뷰 앱(`android/`), 서명 키(저장소에도 없음). 시험의 기준 자료 `tests/reference_stage1.json`은 압축 파일에만 있습니다.
+- 묶음에 없는 것: 소리(`sounds/*.wav`)·음악(`music/*.ogg`)·글꼴·아이콘 같은 바이너리(만드는 도구는 묶음 17), 브라우저판 원본(`src/`)과
+  그 빌드 도구, 예전 웹뷰 앱(`android/`), 서명 키(저장소에도 없음). 시험의 기준 자료(`tests/reference_stage1.json`,
+  `tests/balance_overrides.json`)와 문서(`godot/README.md`, `godot/BUGS.md`, `godot/AUDIO.md`)는 압축 파일에만 있습니다.
 - 돌려 보기: `godot --headless --path godot res://tests/run.tscn`(자동 시험), `godot --headless --path godot res://tests/fight.tscn`
   (자동 플레이), 웹 빌드 뒤 `node godot/tests/web_sound.js`. 전체 프로젝트(바이너리 포함)는 GitHub에 있습니다.
 
 ## 리뷰를 부탁할 점 (제안)
+
+알려진 버그와 고친 버그는 `godot/BUGS.md`(압축 파일에)에 있습니다. 거기 있는 것은 다시 짚지 않아도 됩니다.
 
 1. 정확성 버그: 화면 상태 전환(일시정지, 결과, 다시 하기), 세이브 포인트, 팀 모드의 다시 나옴과 점수, 경계 값.
 2. 버전마다의 위험: 웹(샘플 재생과 `WEB_MIX` 패치가 Godot 웹 런타임이 바뀔 때 깨질 수 있는지, 메모리), Windows(Forward+ 화질 사다리),
