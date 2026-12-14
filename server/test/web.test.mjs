@@ -16,7 +16,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const DIR = process.env.WEB_DIR || path.resolve(here, "../../build/godot-web");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".pck": "application/octet-stream", ".png": "image/png", ".svg": "image/svg+xml" };
 let fails = 0, oks = 0;
-const check = (name, ok, info) => { console.log((ok ? "ok   " : "FAIL ") + name + (info !== undefined ? " " + JSON.stringify(info) : "")); if (ok) oks++; else fails++; };
+const { Ledger } = require("../../godot/tests/ledger.js");
+const ledger = new Ledger("server_web");   // the ledger of test runs (godot/tests/ledger.js): each check told
+const check = (name, ok, info) => { console.log((ok ? "ok   " : "FAIL ") + name + (info !== undefined ? " " + JSON.stringify(info) : "")); if (ok) oks++; else fails++; ledger.note(name, ok); };
 if (!fs.existsSync(path.join(DIR, "index.pck"))) { console.log("FAIL no web build in " + DIR + " (run tools/build_godot.sh)"); process.exit(1); }
 
 const serve = () => new Promise((ok) => {
@@ -100,5 +102,5 @@ check("there the game shows no account at all (rather than one whose every reque
 await d.ctx.close();
 
 await browser.close(); await mf.dispose(); web.close(); stranger.close();
-console.log(fails === 0 ? `ALL OK (${oks})` : `${fails} FAILED`);
+ledger.save(); console.log(fails === 0 ? `ALL OK (${oks})` : `${fails} FAILED`);
 process.exit(fails === 0 ? 0 : 1);

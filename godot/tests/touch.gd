@@ -11,9 +11,12 @@ const K := 2.625
 var fails := 0
 var main
 
+## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
+var ledger = preload("res://tests/ledger.gd").new("touch")
 func check(name: String, ok: bool, info = "") -> void:
 	print(("ok   " if ok else "FAIL ") + name + ((" " + str(info)) if str(info) != "" else ""))
 	if not ok: fails += 1
+	ledger.note(name, ok)
 
 func _frames(n := 2) -> void:
 	for i in n: await get_tree().process_frame
@@ -123,7 +126,7 @@ func _ready() -> void:
 	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args():   # (CLAUDE.md: an odd version runs the checks of what it changed: here the 초기화면's, or 1.74.0's after them)
 		if "--only=skill" in OS.get_cmdline_user_args(): await _skill_check()
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
-		print("ALL OK" if fails == 0 else "%d FAILED" % fails); get_tree().quit(1 if fails > 0 else 0); return
+		ledger.save(); print("ALL OK" if fails == 0 else "%d FAILED" % fails); get_tree().quit(1 if fails > 0 else 0); return
 	# the weapon layout from the menu
 	ui.open_sub("loadout"); await _frames(); await _layout_checks("the menu"); ui.close_sub(); await _frames()
 	# the shop: a drag scrolls from a row's words or from a rent button, and buys nothing; a tap buys once
@@ -444,7 +447,7 @@ func _ready() -> void:
 	ui.sel = 2; ui.refresh_menu()
 	await _skill_check()
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
-	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
+	ledger.save(); print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
 
 ## a button on a screen by its words (shown ones only)

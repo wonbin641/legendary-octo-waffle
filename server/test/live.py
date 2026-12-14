@@ -3,16 +3,21 @@
 refused a stale save, sets a new password with the recovery code, checks which pages may ask from a browser, and deletes
 the account again (nothing is left behind). Standard library only.
 Run: python3 test/live.py https://accounts.yarr07.workers.dev [https://the-web-game's-origin]"""
-import hashlib, json, secrets, sys, urllib.error, urllib.request
+import hashlib, json, os, secrets, sys, urllib.error, urllib.request
+sys.dont_write_bytecode = True   # (no __pycache__ left in tools/)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools'))
+from final_tests import Ledger   # the ledger of test runs (godot/tests/ledger.gd): each check told
 
 BASE = sys.argv[1].rstrip('/') if len(sys.argv) > 1 else sys.exit(__doc__)
 PAGE = sys.argv[2] if len(sys.argv) > 2 else 'https://wonbin641.github.io'
 fails = 0
+ledger = Ledger('live')
 
 def check(name, ok, info=''):
     global fails
     print(('ok   ' if ok else 'FAIL ') + name + (' ' + str(info) if info != '' else ''))
     if not ok: fails += 1
+    ledger.note(name, ok)
 
 def key_of(i, pw):  # what the game sends for a password
     return hashlib.pbkdf2_hmac('sha256', pw.encode(), ('yarr07:' + i).encode(), 100000, 32).hex()
@@ -64,5 +69,6 @@ finally:
     s, j, _ = call('POST', '/delete', {'key': k}, tok)
     s2, _, _ = call('POST', '/login', {'id': i, 'key': k})
     check('the throwaway account is deleted again, with its save and sign-ins', s == 200 and j.get('ok') is True and s2 == 401, [s, s2])
+ledger.save()
 print('ALL OK' if fails == 0 else '%d FAILED' % fails)
 sys.exit(1 if fails else 0)

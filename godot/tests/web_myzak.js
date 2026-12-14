@@ -13,7 +13,9 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const ZIP = path.join(ROOT, 'download', 'Yarr07-myzak.zip');
 const SHOTS = process.argv[2] || '';
 let fails = 0;
-const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name + (info !== undefined ? ' ' + JSON.stringify(info) : '')); if (!ok) fails++; };
+const { Ledger } = require('./ledger.js');
+const ledger = new Ledger('web_myzak');   // the ledger of test runs (tests/ledger.js): each check told
+const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name + (info !== undefined ? ' ' + JSON.stringify(info) : '')); if (!ok) fails++; ledger.note(name, ok); };
 
 (async () => {
   if (!fs.existsSync(ZIP)) { console.log('FAIL no ' + ZIP + ' (run tools/build_godot.sh)'); process.exit(1); }
@@ -173,5 +175,5 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
     await ctx.close();
   }
   await b.close(); site.close(); host.close(); fs.rmSync(dir, { recursive: true, force: true });
-  console.log(fails ? `${fails} FAILED` : 'ALL OK'); process.exit(fails ? 1 : 0);
+  ledger.save(); console.log(fails ? `${fails} FAILED` : 'ALL OK'); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log('FAIL ' + (e && e.stack || e)); process.exit(1); });

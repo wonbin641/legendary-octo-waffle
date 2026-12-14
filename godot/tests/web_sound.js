@@ -12,7 +12,9 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const DIR = path.resolve(__dirname, '..', '..', 'build', 'godot-web');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.pck': 'application/octet-stream', '.png': 'image/png', '.svg': 'image/svg+xml' };
 let fails = 0;
-const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name + (info !== undefined ? ' ' + JSON.stringify(info) : '')); if (!ok) fails++; };
+const { Ledger } = require('./ledger.js');
+const ledger = new Ledger('web_sound');   // the ledger of test runs (tests/ledger.js): each check told
+const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name + (info !== undefined ? ' ' + JSON.stringify(info) : '')); if (!ok) fails++; ledger.note(name, ok); };
 
 (async () => {
   if (!fs.existsSync(path.join(DIR, 'index.pck'))) { console.log('FAIL no web build in build/godot-web (run tools/build_godot.sh)'); process.exit(1); }
@@ -157,5 +159,5 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   check('back at the menu: no music', (await music()).length === 0, await music());
   noErrors('back at the menu');
   await b.close(); server.close();
-  console.log(fails ? fails + ' FAILED' : 'ALL OK'); process.exitCode = fails ? 1 : 0;
+  ledger.save(); console.log(fails ? fails + ' FAILED' : 'ALL OK'); process.exitCode = fails ? 1 : 0;
 })();

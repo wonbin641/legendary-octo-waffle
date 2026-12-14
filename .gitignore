@@ -16,3 +16,5 @@ android/app/*.jks
 # stray screenshots at the top
 /*.png
 /shots/
+# the ledger of test runs: a write that broke off (godot/tests/ledger.gd)
+godot/tests/final/*.tmp

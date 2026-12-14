@@ -24,11 +24,15 @@ const SECONDS_ELSE := 80.0
 const DT := 1.0 / 30.0
 var fails := 0
 var main
+## the ledger of test runs (tests/ledger.gd). A piece in a game of its own hands its checks to the game that started it
+## (--relay), which writes them once for the whole run
+var ledger = preload("res://tests/ledger.gd").new("fight")
 var keys := {}   # keycode -> held
 
 func check(name: String, ok: bool, info = "") -> void:
 	print(("ok   " if ok else "FAIL ") + name + ((" " + str(info)) if str(info) != "" else ""))
 	if not ok: fails += 1
+	ledger.note(name, ok)
 
 # the pieces, each played in a game of its own: a fight in each stage (9: stage 5, the toy room, in its first mode; 10:
 # stage 6-1, the elves' Silverwood, in its swap mode), 6-1's two team battles, 6-B's three on the caldera (its summon battle
@@ -48,6 +52,7 @@ func _ready() -> void:
 	var one := ""
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--one="): one = a.substr(6)
+		if a == "--relay": ledger.relay = true
 	Store.ephemeral = true   # (nothing the checks write reaches this machine's own save and settings)
 	Cloud.mute()   # (whoever is signed in on this machine: the checks' saves go to no account)
 	if one == "": _all(); return
@@ -72,6 +77,7 @@ func _ready() -> void:
 		"ruler": _toy_ruler()
 		"death": _death_stops()
 		_: check("a piece called " + one, false)
+	ledger.save()
 	get_tree().quit(1 if fails > 0 else 0)
 
 ## every piece, a few games at once (one fewer than the computer's cores, at most four), their lines in the pieces' order
@@ -85,12 +91,14 @@ func _all() -> void:
 	for p: String in PIECES:
 		var r: Array = _out[p]; var code: int = r[0]; var lines := 0; var failed := 0
 		for line: String in str(r[1]).split("\n"):
+			if ledger.take(line): continue
 			if line.begins_with("ok   ") or line.begins_with("FAIL "):
 				print(line); lines += 1
 				if line.begins_with("FAIL "): failed += 1
 		fails += failed
 		if lines == 0 or (code != 0 and failed == 0):   # (its game stopped before it said how it went)
 			check("the piece \"%s\" played to its end in its own game (exit %d)" % [p, code], false, str(r[1]).right(600))
+	ledger.save()
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
 
@@ -99,7 +107,7 @@ func _worker() -> void:
 	while true:
 		_lock.lock(); var i := _next; _next += 1; _lock.unlock()
 		if i >= PIECES.size(): return
-		var out := []; var code := OS.execute(exe, ["--headless", "--path", dir, "res://tests/fight.tscn", "--", "--one=" + str(PIECES[i])], out, true)
+		var out := []; var code := OS.execute(exe, ["--headless", "--path", dir, "res://tests/fight.tscn", "--", "--one=" + str(PIECES[i]), "--relay"], out, true)
 		_lock.lock(); _out[PIECES[i]] = [code, "\n".join(out)]; _lock.unlock()
 
 # ---- the hands: walking keys through Input (as the keyboard would; the game reads them each frame), the other keys and the

@@ -15,6 +15,8 @@ var told := 0   # the checks told in this run (ok or FAIL)
 ## leaves the final checks out: written final_check(...) here, the work only they need under `if final_mode:`, and the
 ## functions that have only those in final/final.gd (called by name from _ready)
 var final_mode := false
+## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
+var ledger = preload("res://tests/ledger.gd").new("run")
 const ALONE := ["accounts", "font", "ladder", "toyroom", "skill"]
 
 ## stands in for a control when the checks draw the tactical map: keeps the round marks and the words
@@ -116,6 +118,7 @@ func _tell(name: String, ok: bool, info) -> void:
 	print(("ok   " if ok else "FAIL ") + name + ((" " + str(info)) if str(info) != "" else ""))
 	told += 1
 	if not ok: fails += 1
+	ledger.note(name, ok)
 
 ## "-- --only=accounts[,…]": those blocks and nothing else; a name not in ALONE fails, so a slip never passes for a run
 func _only(names: String) -> void:
@@ -129,6 +132,7 @@ func _only(names: String) -> void:
 			"toyroom": _toyroom()
 			"skill": _skill174()
 	print("%d %s checks told" % [told, "final" if final_mode else "everyday"])
+	ledger.save(final_mode)
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails else 0)
 
@@ -1114,7 +1118,7 @@ func _ready() -> void:
 	var s4_walk := [Ship.room_at(Ship.START.x, 10.0), Ship.room_at(Ship.START.x, -65.0), Ship.room_at(20.0, -65.0), Ship.room_at(75.0, -65.0), Ship.room_at(71.5, -92.0), Ship.room_at(66.5, -146.5)]
 	var s4_off := [Ship.room_at(-41.75, -80.0), Ship.room_at(0.0, -7.5), Ship.room_at(20.0, -40.0), Ship.room_at(-30.0, 10.0), Ship.room_at(-55.0, -65.0), Ship.room_at(61.0, -92.0), Ship.room_at(100.0, -40.0)]
 	var s4_join: bool = is_equal_approx(s4_BRm[0], s4_E[2]) and s4_BRm[1] < s4_E[1] and s4_BRm[3] > s4_E[3] and is_equal_approx(s4_P[3], s4_BRm[1]) and is_equal_approx(s4_P[1], s4_H[3]) and s4_P[0] >= Ship.UNDER.x0 and s4_P[2] <= Ship.UNDER.x1 and s4_P[2] - s4_P[0] >= 4.0
-	check("stage 4 is one ship: from the airlock straight north up the corridor's west leg (95 m), right along its east leg (95 m) to the control room behind the door at its end; in the control room's left (north) wall, under its left stair's top (1.57.0: by that door until then), a door onto a passage north to the main hall",
+	final_check("stage 4 is one ship: from the airlock straight north up the corridor's west leg (95 m), right along its east leg (95 m) to the control room behind the door at its end; in the control room's left (north) wall, under its left stair's top (1.57.0: by that door until then), a door onto a passage north to the main hall",
 		s4_legs and s4_join and s4_walk.all(func(r): return not r.is_empty()) and s4_off.all(func(r): return r.is_empty()) and s4_walk[1] == s4_V and s4_walk[2] == s4_E
 		and s4_walk[3] == s4_BRm and s4_walk[4] == s4_P and s4_walk[5] == s4_H and s4_sh.doors.size() == 3 and s4_sh.doors.map(func(d): return d.mode) == ["shut", "shut", "shut"],
 		[s4_legs, s4_join, s4_walk.map(func(r): return r.size()), s4_off.map(func(r): return r.size())])
@@ -1229,7 +1233,7 @@ func _ready() -> void:
 	var one_LD: Dictionary = s4_sh.doors[2]; var one_lm := Ship.door_mid(one_LD); var one_hints := []; var one_keep_hint: Callable = gm.hint; gm.hint = func(t: String, _s: float) -> void: one_hints.push_back(t)
 	pl.pos = Vector3(one_lm.x, 0, one_lm.y + 0.8); s4_sh.key_hint_t = 0.0; s4_sh.update(0.02, 0.0); gm.hint = one_keep_hint
 	var one_shut: bool = Phys.raycast_static(Vector3(one_lm.x, 1.5, one_lm.y + 6.0), Vector3(0, 0, -1), 12.0) and absf(Phys.rh_t - (6.0 - 0.2)) < 0.01
-	check("4-2: in the control room's left (north) wall, under its left stair (the owner's, 1.57.0: right by the door you came in at until then), a door with the main hall's sign over it: shut while she lives (walk up to it: it stays shut and says so), and it stops bullets; the hall's door past it shut too",
+	final_check("4-2: in the control room's left (north) wall, under its left stair (the owner's, 1.57.0: right by the door you came in at until then), a door with the main hall's sign over it: shut while she lives (walk up to it: it stays shut and says so), and it stops bullets; the hall's door past it shut too",
 		one_LD.get("left", false) and one_LD.mode == "shut" and one_hints.size() == 1 and str(one_hints[0]).contains("메인홀") and one_shut and s4_sh.doors[1].mode == "shut"
 		and one_lm.y < s4_BRm[1] and one_lm.x > Ship.BRIDGE.stairLo and one_lm.x < Ship.BRIDGE.stairHi and pl.pos.distance_to(Vector3(one_lm.x, 0, one_lm.y + 0.8)) < 0.01, [one_hints, one_shut, Phys.rh_t])
 	# the way under that stair (the owner's, 1.57.0): its top seven steps on a roof 3.8 m up, the lower nine solid to the floor as
@@ -1251,7 +1255,7 @@ func _ready() -> void:
 		var ud_m := ud_n as MeshInstance3D
 		if ud_m.mesh is QuadMesh and (ud_m.mesh as QuadMesh).size.is_equal_approx(Vector2(4.4, 4.4 * 0.3125)) and absf(ud_m.position.x - one_lm.x) < 0.01 and absf(ud_m.position.z - ud_BR.z0) < 0.1: ud_sign = ud_m
 	var ud_sign_ok: bool = ud_sign != null and (ud_sign.material_override as StandardMaterial3D).albedo_texture == Ship.sign_tex("메인홀", "down", Color("5ed6b0")) and ud_sign.position.y - 4.4 * 0.3125 / 2.0 > ud_BR.gy + 0.8
-	check("4-2: the way under the left stair (the owner's, 1.57.0): its top seven steps on a roof 3.8 m up (the lower nine solid to the floor), nothing in the way from the room's floor to the door under it, the door 3.5 m high with the wall over it up to the passage's ceiling, a lamp in it, its sign high on the wall over the stair pointing down",
+	final_check("4-2: the way under the left stair (the owner's, 1.57.0): its top seven steps on a roof 3.8 m up (the lower nine solid to the floor), nothing in the way from the room's floor to the door under it, the door 3.5 m high with the wall over it up to the passage's ceiling, a lamp in it, its sign high on the wall over the stair pointing down",
 		ud_roof and ud_low and not ud_blocked and ud_walk.z < ud_BR.z0 + 0.8 and is_equal_approx(float(one_LD.h), 3.5) and is_equal_approx(float(ud_U.top), 3.8) and is_equal_approx(float(ud_U.x0), ud_BR.stairLo + (int(ud_U.k) - 1) * ud_run)
 		and is_equal_approx(float(ud_U.x1), ud_BR.stairHi) and float(one_LD.x0) >= float(ud_U.x0) and float(one_LD.x1) <= float(ud_U.x1) and float(one_LD.x1) - float(one_LD.x0) >= 4.0 and ud_wall == [3.4, 3.4, 3.4] and ud_lamp and ud_sign_ok,
 		[ud_roof, ud_low, ud_blocked, ud_walk, ud_wall, ud_lamp, ud_sign != null])
@@ -4045,7 +4049,7 @@ func _ready() -> void:
 	pv.launch(pv_from, pv_to, pv_d, Callable(), Vector3(0.0, 0.0, 1.0), func(_p: Vector3) -> int: return 0)   # (nothing there by then)
 	for i in 16: pv.update(1.0 / 60.0)
 	var pv_how: Array = pv.flying.map(func(a): return [str(a.state), a.v, (a.spin as Vector3).length()])
-	check("struck too slanting it glances off (up off the floor, turning over), so off a crate or the rush's robots (back off it); sent at something gone by then it flies on past; none of them stays",
+	final_check("struck too slanting it glances off (up off the floor, turning over), so off a crate or the rush's robots (back off it); sent at something gone by then it flies on past; none of them stays",
 		pv.resting.is_empty() and pv_how.size() == 3 and pv_how.all(func(q): return q[0] == "fall") and (pv_how[0][1] as Vector3).y > 0.3 and float(pv_how[0][2]) > 5.0
 		and (pv_how[1][1] as Vector3).z > 0.3 and float(pv_how[1][2]) > 5.0 and (pv_how[2][1] as Vector3).dot(pv_d) > 15.0, pv_how)
 	pv.clear()
@@ -4612,7 +4616,7 @@ func _ready() -> void:
 		else:
 			c_run.call(1.6); c_lmid = float(c_LD.open); c_run.call(3.0); c_cam42 = cam.global_position; c_look42 = -cam.global_transform.basis.z; c_run.call(3.5)
 		var c_lm := Ship.door_mid(c_LD)
-		check("4-2's ending: in the control room the door in its left wall, under its left stair (1.57.0; by the one you came in at until then), slides open on the passage to the main hall's door, the view drawn up to it; then black, the door open for good, the airlock left shut (%s)" % ("skipped" if c_skip42 else "watched"),
+		final_check("4-2's ending: in the control room the door in its left wall, under its left stair (1.57.0; by the one you came in at until then), slides open on the passage to the main hall's door, the view drawn up to it; then black, the door open for good, the airlock left shut (%s)" % ("skipped" if c_skip42 else "watched"),
 			c_k42 == "leftdoor" and c_LD.get("left", false) and c_done[0] == 1 and not ct.active() and is_equal_approx(float(c_LD.open), 1.0) and c_LD.mode == "open" and c_LD.col == null
 			and (c_LD.a as Node3D).position.x < c_lm.x - Ship.door_half(c_LD) + 0.1 and (c_LD.b as Node3D).position.x > c_lm.x + Ship.door_half(c_LD) - 0.1 and ct.fade_to == 1.0 and S4.door_open == 0.0 and S4.doors[1].mode == "shut"
 			and Phys.line_of_sight(Vector3(c_lm.x, 1.6, c_lm.y + 5.0), Vector3(c_lm.x, 1.6, c_lm.y - 12.0))
@@ -5349,6 +5353,7 @@ func _ready() -> void:
 	_toyroom()   # (1.73.1: after it, in a room of its own, for the same reason)
 	_skill174()   # (1.74.0: after them, in a yard of its own)
 	print("%d %s checks told" % [told, "final" if final_mode else "everyday"])
+	ledger.save(final_mode)
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails else 0)
 
@@ -5607,7 +5612,7 @@ func _team_modes(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	R.cmd(["hurt", "them", "robot", 99999])
 	final_check("their robot down: it topples over (its box gone), the win a moment later", R.robots.them.state == "down" and R.robots.them.box == null and R.phase == "end" and R.winner == "us" and not gm.ended)
 	run.call(ModeRush.END_T + 0.3)
-	check("...a win", gm.ended and gm.result == "clear")
+	final_check("...a win", gm.ended and gm.result == "clear")
 	if final_mode:
 		# a side whose robot is up has no use for batteries; with both up none come down
 		gm.begin(9); tm = gm.tm; R = tm.mode; pl.invuln = 1e9

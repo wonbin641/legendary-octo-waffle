@@ -5,9 +5,12 @@ extends Node
 ## Run: (in server/) GODOT=/path/to/godot node test/game.test.mjs
 
 var fails := 0
+## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
+var ledger = preload("res://tests/ledger.gd").new("cloud")
 func check(name: String, ok: bool, info = "") -> void:
 	print(("ok   " if ok else "FAIL ") + name + ((" " + str(info)) if str(info) != "" else ""))
 	if not ok: fails += 1
+	ledger.note(name, ok)
 
 ## until it is so, or two hundred frames... (a request takes a few)
 func _until(cond: Callable, secs := 10.0) -> bool:
@@ -88,5 +91,5 @@ func _ready() -> void:
 	for f in ["account_check", "account_check_before"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://%s.json" % f))
 	C.store_key = "account"; C.mute()
 	Store.save = keep_save; Store.settings.autoFire = keep_af; Store.fix_save(); Store.persist()
-	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
+	ledger.save(); print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails else 0)

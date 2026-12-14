@@ -11,7 +11,8 @@ value is [the runs that told it, the runs that told it FAIL, the game's version 
   python3 tools/final_tests.py              what the ledger says: the everyday checks that have earned the final test,
                                             the final checks that have failed, and the counts (-v: every check)
   python3 tools/final_tests.py move         move the run suite's checks that have earned it: check(...) -> final_check(...)
-  python3 tools/final_tests.py scan [PATH...] [--out FILE] [--skip TEXT]...
+  python3 tools/final_tests.py back         the final checks that have failed back to the everyday tests (final_check -> check)
+  python3 tools/final_tests.py scan [PATH...] [--out FILE] [--skip TEXT]... [--brief]
                                             count the check lines in saved test output and in Claude's session transcripts
                                             (by default this machine's ~/.claude/projects and scratchpads), per check
   python3 tools/final_tests.py seed FILE... [--transcript-runs]
@@ -74,12 +75,20 @@ class _Lock:   # a directory: made by one at a time (the tests of a fight run at
         except OSError: pass
 
 
-def load():
+def load(strict=False):
+    """The ledger ({} when there is none yet). One that does not read as JSON: None when strict (so nothing overwrites it)."""
     try:
-        d = json.load(open(LEDGER, encoding='utf-8'))
-    except (OSError, ValueError):
+        text = open(LEDGER, encoding='utf-8').read()
+    except OSError:
         return {}
-    return {k: [int(v[0]), int(v[1]), str(v[2]) if len(v) > 2 else ''] for k, v in d.items()}
+    try:
+        d = json.loads(text)
+        if not isinstance(d, dict): raise ValueError
+    except ValueError:
+        if strict: return None
+        print('the ledger %s does not read as JSON (mend it, or take it back from git)' % LEDGER)
+        return {}
+    return {k: [int(v[0]), int(v[1]), str(v[2]) if len(v) > 2 else ''] for k, v in d.items() if isinstance(v, list) and len(v) >= 2}
 
 
 def store(data):
@@ -91,8 +100,12 @@ def store(data):
 def add(entries, runs=None):
     """One more run for each key (key -> whether it failed in it); the keys that have earned the final test now."""
     v = version()
+    if not entries: return []
     with _Lock():
-        data = load()
+        data = load(strict=True)
+        if data is None:
+            print('the ledger %s does not read as JSON: nothing written to it (mend it, or take it back from git)' % LEDGER)
+            return []
         for k, failed in entries.items():
             e = data.get(k, [0, 0, v])
             data[k] = [e[0] + (1 if runs is None else runs[k][0]), e[1] + (int(failed) if runs is None else runs[k][1]), v if runs is None else e[2] or v]
@@ -278,6 +291,8 @@ class Site:
         # a ledger key's name (its numbers written #)
         self.krx = re.compile('^' + ''.join(re.escape(norm(x[1])) if x[0] == 'lit' else (r'-?#' if x[1] == 'int' else r'.*?') for x in p) + '$', re.S) if p else None
         self.literal = norm(p[0][1]) if len(p) == 1 and p[0][0] == 'lit' else None   # its key, when the name is all words
+        # a key for counts from before the ledger, when the name changes from run to run (… for what changes)
+        self.synthetic = ''.join(norm(x[1]) if x[0] == 'lit' else ('#' if x[1] == 'int' else '…') for x in p) if p and self.literal is None else None
 
 
 def sites(root=ROOT):
@@ -323,14 +338,14 @@ def report(verbose=False):
     data, ss = load(), sites()
     ix = Index(ss)
     keys_of, unmapped = collections.defaultdict(list), []
-    for k in data:
+    for k in data:   # (checks with the same name, written the same way, cannot be told apart: a key counts for each)
         s = ix.key(k)
-        (keys_of[s].append(k) if s else unmapped.append(k))
+        (keys_of[s.id].append(k) if s else unmapped.append(k))
     earned, failed, rows = [], [], []
     for s in ss:
-        ks = keys_of.get(s)
+        ks = keys_of.get(s.id)
         if not ks: continue
-        runs, fails = min(data[k][0] for k in ks), sum(data[k][1] for k in ks)
+        runs, fails = min(data[k][0] for k in ks), max(data[k][1] for k in ks)   # (counts from before the ledger went to each of its keys)
         rows.append((s, runs, fails))
         if not s.final and runs >= BAR and fails == 0: earned.append((s, runs))
         if s.final and fails: failed.append((s, runs, fails))
@@ -343,17 +358,55 @@ def report(verbose=False):
     print('everyday checks that have earned the final test (run %d times or more, never failed): %d' % (BAR, len(earned)))
     for s, runs in earned:
         print('  %s %s:%d  %d runs  %s' % ('move' if s.suite in FINAL_MODE else 'no final test in this suite yet:', s.file, s.line, runs, s.expr[:100]))
-    print('final checks that have failed (move back to the everyday tests, or mend): %d' % len(failed))
+    print('final checks that have failed (back to the everyday tests: python3 tools/final_tests.py back): %d' % len(failed))
     for s, runs, fails in failed: print('  %s:%d  %d runs, %d failed  %s' % (s.file, s.line, runs, fails, s.expr[:100]))
     if verbose:
         for s, runs, fails in sorted(rows, key=lambda r: (r[0].suite, r[0].final, -r[1])):
             print('  %-10s %-8s %3d runs %2d failed  %s:%d  %s' % (s.suite, 'final' if s.final else 'everyday', runs, fails, s.file, s.line, s.expr[:80]))
         for k in unmapped: print('  not in the sources:', k[:120])
-    return earned
+    return earned, failed
+
+
+def _gated(src, off):
+    """Whether the call at off is under `if final_mode:` (the work an everyday run leaves out), on its line or above it."""
+    head = src[:off].split('\n')
+    if re.match(r'\s*if final_mode\s*:', head[-1]): return True
+    ind = len(head[-1]) - len(head[-1].lstrip('\t '))
+    for l in reversed(head[:-1]):
+        if not l.strip() or l.lstrip().startswith('#'): continue
+        i = len(l) - len(l.lstrip('\t '))
+        if i < ind:
+            if re.match(r'\s*if final_mode\s*:', l): return True
+            ind = i
+            if i == 0: break
+    return False
+
+
+def back():
+    """The final checks that have failed go back to the everyday tests: final_check(...) -> check(...) where an everyday
+    run does the work they need; the others are listed, to be taken out by hand."""
+    _, failed = report()
+    by_file, hand = collections.defaultdict(list), []
+    for s, _, _ in failed:
+        if s.suite not in FINAL_MODE: continue
+        src = open(os.path.join(ROOT, s.file), encoding='utf-8').read()
+        if s.file != SUITES[s.suite][0] or _gated(src, s.off): hand.append(s)
+        else: by_file[s.file].append(s)
+    for rel, ss in by_file.items():
+        path = os.path.join(ROOT, rel)
+        src = open(path, encoding='utf-8').read()
+        for s in sorted(ss, key=lambda s: -s.off):
+            assert src.startswith('final_check(', s.off), (rel, s.line)
+            src = src[:s.off] + src[s.off + len('final_'):]
+        open(path, 'w', encoding='utf-8').write(src)
+        print('moved %d checks of %s back to the everyday tests' % (len(ss), rel))
+    for s in hand:
+        print('by hand (its work is under `if final_mode:` or in final/final.gd: take that out for everyday runs too, then write check): %s:%d  %s' % (s.file, s.line, s.expr[:100]))
+    if by_file or hand: print('now run the everyday tests: they must pass')
 
 
 def move():
-    earned = [s for s, _ in report() if s.suite in FINAL_MODE]
+    earned = [s for s, _ in report()[0] if s.suite in FINAL_MODE]
     by_file = collections.defaultdict(list)
     for s in earned: by_file[s.file].append(s)
     for rel, ss in by_file.items():
@@ -414,7 +467,7 @@ def _docs(paths, skip, leave):
                 continue
 
 
-def scan(paths, out, leave=()):
+def scan(paths, out, leave=(), brief=False):
     ss = sites(); ix = Index(ss)
     runs_file, runs_tr, fails = collections.Counter(), collections.Counter(), collections.Counter()
     first, last, example = {}, {}, {}
@@ -452,6 +505,13 @@ def scan(paths, out, leave=()):
     with open(out, 'w', encoding='utf-8') as f: json.dump(res, f, ensure_ascii=False, indent=0)
     print('%d outputs with checks (%s); %d checks seen, %d of them failed somewhere; %d FAIL lines of checks not in the sources now -> %s' % (
         sum(stats.values()), ', '.join('%s %d' % kv for kv in stats.items()), len(ids), len(fails), sum(unmatched.values()), out))
+    if brief:   # (short enough to paste into a message: the failures, and how often each suite was seen)
+        per = collections.defaultdict(list)
+        for i in ids: per[i.split('|', 1)[0]].append(runs_file[i] + runs_tr[i])
+        for suite, rs in sorted(per.items()): print('seen %-10s %4d checks, the most runs %d' % (suite, len(rs), max(rs)))
+        for i in sorted(fails, key=lambda i: (first.get(i, ''), i)):
+            print('failed %dx %s..%s %s' % (fails[i], first.get(i, '')[:10], last.get(i, '')[:10], i[:160]))
+        for t, c in unmatched.most_common(40): print('failed %dx (not in the sources now) %s' % (c, t[:160]))
 
 
 def seed(files, transcript_runs=False):
@@ -468,20 +528,23 @@ def seed(files, transcript_runs=False):
         for i, row in json.load(open(fn, encoding='utf-8'))['sites'].items():
             runs, fails = row[0] + (row[1] if transcript_runs else 0), row[2]
             if not runs and not fails: continue
-            ks = keys_of.get(i) or [s.suite + '|' + s.literal for s in by_id.get(i, []) if s.literal is not None]
+            ks = keys_of.get(i) or sorted({s.suite + '|' + (s.literal if s.literal is not None else s.synthetic) for s in by_id.get(i, [])
+                                           if s.literal is not None or s.synthetic is not None})
             if not ks: missing += 1; continue
             for k in ks:
                 r, f = plus.get(k, (0, 0)); plus[k] = (r + max(runs, fails), f + fails)
     add({k: f > 0 for k, (r, f) in plus.items()}, runs=plus)
-    print('added the counts of %d checks to the ledger (%d checks not found now, or with a name that changes from run to run and not in the ledger yet)' % (len(plus), missing))
+    print('added the counts of %d checks to the ledger (%d checks not found now: renamed, gone, or a name that is all code)' % (len(plus), missing))
 
 
 if __name__ == '__main__':
     a = sys.argv[1:]
     if a[:1] == ['move']: move()
+    elif a[:1] == ['back']: back()
     elif a[:1] == ['scan']:   # (--skip TEXT, as often as needed: leave out the files whose path has TEXT in)
         rest, out, leave, j = [], 'final_tests_scan.json', [], 1
         while j < len(a):
+            if a[j] == '--brief': j += 1; continue
             if a[j] in ('--out', '--skip') and j + 1 < len(a):
                 if a[j] == '--out': out = a[j + 1]
                 else: leave.append(a[j + 1])
@@ -489,6 +552,6 @@ if __name__ == '__main__':
             else:
                 rest.append(a[j]); j += 1
         home = os.path.expanduser('~')
-        scan(rest or [os.path.join(home, '.claude', 'projects')] + sorted(glob.glob('/tmp/claude-*/**/scratchpad', recursive=True)), out, leave)
+        scan(rest or [os.path.join(home, '.claude', 'projects')] + sorted(glob.glob('/tmp/claude-*/**/scratchpad', recursive=True)), out, leave, '--brief' in a)
     elif a[:1] == ['seed']: seed([x for x in a[1:] if not x.startswith('--')], '--transcript-runs' in a)
     else: report('-v' in a)

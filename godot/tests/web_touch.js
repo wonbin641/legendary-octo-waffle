@@ -10,7 +10,9 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const DIR = path.resolve(__dirname, '..', '..', 'build', 'godot-web');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.pck': 'application/octet-stream', '.png': 'image/png', '.svg': 'image/svg+xml' };
 let fails = 0;
-const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name + (info !== undefined ? ' ' + JSON.stringify(info) : '')); if (!ok) fails++; };
+const { Ledger } = require('./ledger.js');
+const ledger = new Ledger('web_touch');   // the ledger of test runs (tests/ledger.js): each check told
+const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name + (info !== undefined ? ' ' + JSON.stringify(info) : '')); if (!ok) fails++; ledger.note(name, ok); };
 
 (async () => {
   if (!fs.existsSync(path.join(DIR, 'index.pck'))) { console.log('FAIL no web build in build/godot-web (run tools/build_godot.sh)'); process.exit(1); }
@@ -51,6 +53,6 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   check('a phone (a finger, 915 x 412) opens as touch with both modes',
     ph.ok && ph.marks.coarse && ph.marks.expr === true && ph.mode.touch === true && ph.mode.easy_only === false && ph.mode.screen === 'title' && ph.look === 'touch' && ph.errs.length === 0, ph);
   await b.close(); server.close();
-  console.log(fails === 0 ? 'ALL OK' : fails + ' FAILED');
+  ledger.save(); console.log(fails === 0 ? 'ALL OK' : fails + ' FAILED');
   process.exit(fails === 0 ? 0 : 1);
 })();

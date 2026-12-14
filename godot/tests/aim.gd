@@ -12,9 +12,12 @@ const R := 0.05   # the middle: a disc 5 % of the screen's height across each wa
 var fails := 0
 var main
 
+## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
+var ledger = preload("res://tests/ledger.gd").new("aim")
 func check(name: String, ok: bool, info = "") -> void:
 	print(("ok   " if ok else "FAIL ") + name + ((" " + str(info)) if str(info) != "" else ""))
 	if not ok: fails += 1
+	ledger.note(name, ok)
 
 func _frames(n := 2) -> void:
 	for i in n: await get_tree().process_frame
@@ -48,7 +51,7 @@ func _ready() -> void:
 	if only == "" or only == "skill": await _skill_check()
 	if only != "":   # (CLAUDE.md: an odd version runs the checks of what it changed: the 초기화면's, the input's, the shop's or 1.74.0's)
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
-		print("ALL OK" if fails == 0 else "%d FAILED" % fails); get_tree().quit(1 if fails > 0 else 0); return
+		ledger.save(); print("ALL OK" if fails == 0 else "%d FAILED" % fails); get_tree().quit(1 if fails > 0 else 0); return
 	main.command("start 1"); await _wait(1.0); main.player.invuln = 1e9
 	var covered := {}
 	for id in ids:
@@ -74,7 +77,7 @@ func _ready() -> void:
 	check("whatever names no font of its own (a drop-down's list, a tooltip) is drawn in the game's body font, which has the Korean (on the web, with no system fonts behind Godot's own, it came out as boxes)",
 		ThemeDB.fallback_font == main.f_body and main.f_body.has_char("총".unicode_at(0)) and main.f_body.has_char("탄".unicode_at(0)))
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
-	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
+	ledger.save(); print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
 
 ## the health bars, as drawn: an enemy at 60 % seven metres ahead, looked at from the north, east, south and west: along its

@@ -5,13 +5,17 @@ import { readFileSync } from "node:fs";
 import { pbkdf2Sync } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { createRequire } from "node:module";
+const { Ledger } = createRequire(import.meta.url)("../../godot/tests/ledger.js");
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PAGE = "https://game.example";
 let fails = 0, oks = 0;
+const ledger = new Ledger("server");   // the ledger of test runs (godot/tests/ledger.js): each check told
 function check(name, ok, info = "") {
   console.log((ok ? "ok   " : "FAIL ") + name + (info !== "" ? " " + (typeof info === "string" ? info : JSON.stringify(info)) : ""));
   if (ok) oks++; else fails++;
+  ledger.note(name, ok);
 }
 
 export async function startServer(extra = {}) {
@@ -237,7 +241,7 @@ async function main() {
   await bare.mf.dispose();
   check("without its secret the server answers nothing (it never runs with an empty one)", down);
 
-  console.log(fails === 0 ? `ALL OK (${oks})` : `${fails} FAILED`);
+  ledger.save(); console.log(fails === 0 ? `ALL OK (${oks})` : `${fails} FAILED`);
   process.exit(fails === 0 ? 0 : 1);
 }
 
