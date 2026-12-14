@@ -68,7 +68,7 @@ PARTS = [
      [S + 'gunmodels.gd', S + 'pistolart.gd', S + 'sgart.gd', S + 'm4art.gd', S + 'smgart.gd', S + 'sniperart.gd', S + 'glart.gd', S + 'lmgart.gd', S + 'rocketart.gd', S + 'gunsmoke.gd', S + 'muzzleflash.gd']),
     ('tests', '시험',
      '자동 시험(run.gd, 브라우저판에서 뽑은 기준 자료와 비교하는 것 포함; 50번 넘게 돌고 한 번도 실패하지 않은 검사는 주인이 부탁할 때만 도는 최종 시험(final/final.gd와 run.gd의 final_check)으로 옮김), 스테이지마다 봇이 싸우는 자동 플레이(fight.gd), 휴대폰 크기 창에서 손가락으로 메뉴를 써 보는 시험(touch.gd), 정조준한 총이 조준점을 가리지 않는지 보는 시험(aim.gd), 게임의 계정 코드를 서버에 붙여 보는 것(cloud.gd), 빌드된 웹판의 소리·음악(web_sound.js), 마이작 묶음(web_myzak.js), 터치 판단(web_touch.js) 시험, 계정 서버의 시험(server/test/). run.gd가 커서 이 묶음은 여러 파일로 나뉩니다.',
-     ['godot/tests/run.gd', 'godot/tests/final/final.gd', 'godot/tests/fight.gd', 'godot/tests/touch.gd', 'godot/tests/aim.gd', 'godot/tests/cloud.gd', 'godot/tests/web_sound.js', 'godot/tests/web_myzak.js', 'godot/tests/web_touch.js',
+     ['godot/tests/run.gd', 'godot/tests/final/final.gd', 'tools/final_tests.py', 'godot/tests/fight.gd', 'godot/tests/touch.gd', 'godot/tests/aim.gd', 'godot/tests/cloud.gd', 'godot/tests/web_sound.js', 'godot/tests/web_myzak.js', 'godot/tests/web_touch.js',
       'server/test/server.test.mjs', 'server/test/game.test.mjs', 'server/test/web.test.mjs', 'server/test/live.py']),
     ('audio_font_tools', '소리·음악·글꼴을 만드는 도구',
      '배경 음악을 만드는 도구 셋(make_music.py: 스테이지 5의 행진곡, make_yard_music.py: 스테이지 1의 테마곡, make_realm_music.py: 종족 전투와 6-2의 음악), 효과음(make_sounds.py: 장난감·종족·화면의 소리, render_sounds.js: 브라우저판 Sound 코드로 굽기), 스테이지 5의 손글씨 글꼴을 쓰는 글자만 남기는 도구(make_toy_font.py). 소리를 만드는 법과 화면 소리의 목록은 압축 파일의 godot/AUDIO.md에 있습니다.',
