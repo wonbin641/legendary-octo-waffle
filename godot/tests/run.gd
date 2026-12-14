@@ -565,7 +565,7 @@ func _ready() -> void:
 	final_check("1-2: everything but the jetpack, rocket launcher, shotgun and pistol", Meta.spec(5).all == ["rifle", "smg", "sniper", "gl", "lmg", "helmet", "vest"])
 	final_check("3: everything but the jetpack, shotgun and pistol", Meta.spec(3).all == ["rifle", "smg", "sniper", "gl", "lmg", "rocket", "helmet", "vest"] and Meta.spec(4).all == Meta.spec(3).all)
 	final_check("3-1 and 3-2: everything but the pistol", Meta.spec(7).all == ["shotgun", "rifle", "smg", "sniper", "gl", "lmg", "rocket", "helmet", "vest", "jet"] and Meta.spec(8).all == Meta.spec(7).all)
-	check("4-2 as 4-1; 4-3 (the owner's, 1.57.0) everything but the shotgun and pistol: the jetpack too, its must (필수) wherever the kit is named; no other stage has one",
+	final_check("4-2 as 4-1; 4-3 (the owner's, 1.57.0) everything but the shotgun and pistol: the jetpack too, its must (필수) wherever the kit is named; no other stage has one",
 		Meta.spec(14).all == Meta.spec(4).all and Meta.spec(15).all == ["rifle", "smg", "sniper", "gl", "lmg", "rocket", "helmet", "vest", "jet"] and Meta.must(15) == ["jet"] and Meta.must_for("jet") == ["4-3"]
 		and Meta.spec_text(15).ends_with("방탄조끼 · 제트백팩 (필수)") and not Meta.spec_text(7).contains("필수") and Store.STAGE_TAG.keys().all(func(st): return st == 15 or Meta.must(st).is_empty()),
 		[Meta.spec(15).all, Meta.spec_text(15)])
@@ -1709,7 +1709,7 @@ func _ready() -> void:
 	en.damage(boss4, 300.0, boss4.pos, Vector3(0, 0, 1), false); var m4_hp_rise: float = boss4.hp
 	Store.save.items.jet = 1; pl.jet_tap(50.0); pl.jet_tap(50.1); var m4_jet := pl.jet_on; pl.jet_end(); Store.save.items.jet = 0   # (lit there since 1.57.0: below)
 	var m4_core: Color = s4_sh.core_mat.albedo_color
-	check("4-3: at 30% 응애 (a stomp under way finished first) falters, turns on the gravity device, rears up and brings both front feet down on its dais either side of its column, and blows up with it: the device goes out (its column a dull red), its shocks die with the floor's gravity, the hall loses its gravity and you float off the floor (the jetpack lights there: since 1.57.0 it flies you every way, the owner's); its saucer comes up out of the wreck, nothing getting through while it rises",
+	final_check("4-3: at 30% 응애 (a stomp under way finished first) falters, turns on the gravity device, rears up and brings both front feet down on its dais either side of its column, and blows up with it: the device goes out (its column a dull red), its shocks die with the floor's gravity, the hall loses its gravity and you float off the floor (the jetpack lights there: since 1.57.0 it flies you every way, the owner's); its saucer comes up out of the wreck, nothing getting through while it rises",
 		m4_modes == ["stomp", "walk", "smash", "blowup", "rise"] and m4_smashed and m4_rings_pre > 0 and m4_rings_p2 == 0 and m4_rise == ["saucer", "rise", true, 8100.0] and m4_hp_rise == 8100.0 and s4_sh.gravity_broken and s4_sh.zero_g and pl.zero_g and pl.vel.y > 0.0 and m4_jet and m4_core.r > m4_core.b * 2.0,
 		[m4_modes, m4_feet_dev, m4_rings_pre, m4_rings_p2, m4_rise, m4_hp_rise, s4_sh.zero_g, pl.zero_g, m4_jet, m4_core])
 	for m4_i in 150:
@@ -1761,7 +1761,7 @@ func _ready() -> void:
 	m4_mt.stars.clear(); boss4.k.mode = "fly"; boss4.k.cd = 99.0
 	pl.invuln = 0.0; pl.hp = Player.MAX_HP; m4_mt.stars.push_back({"p": pl.pos + Vector3(0, 1.0, 0), "v": Vector3(0.1, 0, 0), "life": 1.0, "c": Color.WHITE})
 	m4_run.call(1.0 / 30.0); var m4_star_hit := Player.MAX_HP - pl.hp; pl.invuln = 1e9
-	check("4-3: 응애's star barrage (the owner's, 1.57.0: a big spiral, the star of 60 before): a flat disc of 66 stars at you, three arms of 22 wound a turn and a quarter out to a rim twice the star's (0.62), coming on together and turning slowly about the middle as they spread (between two arms is the way out), three waves 0.6 s apart; a turning spray of five streams; a star that meets you hurts (12)",
+	final_check("4-3: 응애's star barrage (the owner's, 1.57.0: a big spiral, the star of 60 before): a flat disc of 66 stars at you, three arms of 22 wound a turn and a quarter out to a rim twice the star's (0.62), coming on together and turning slowly about the middle as they spread (between two arms is the way out), three waves 0.6 s apart; a turning spray of five streams; a star that meets you hurts (12)",
 		m4_w1 == int(spi_SP.arms) * int(spi_SP.per) and m4_w1 == 66 and m4_spd and spi_ax.angle_to(m4_aim2) < 0.02 and absf(m4_cone - atan(float(spi_SP.spread))) < 1e-3 and spi_flat.y - spi_flat.x < 1e-3 and spi_arms == 3
 		and spi_dt > 0.2 and absf(spi_turned + float(spi_SP.swirl) * spi_dt) < 0.01 and m4_w3 > 2 * m4_w1 and m4_sp1 >= 25 and m4_sp1 <= 40 and m4_star_hit == Mite.STAR.dmg,
 		[m4_w1, m4_spd, spi_ax.angle_to(m4_aim2), m4_cone, spi_flat, spi_arms, spi_turned, spi_dt, m4_w3, m4_sp1, m4_star_hit])
@@ -1877,7 +1877,7 @@ func _ready() -> void:
 	var m4_must1 := [m4_l1.get_theme_color("font_color") == Ui.INK, m4_l1.text.contains("없습니다"), m4_u.br_gear.text.contains("필수")]
 	var m4_row: Control = m4_u._item_row("jet"); var m4_row_t: Array = m4_row.find_children("*", "Label", true, false).map(func(l): return (l as Label).text); m4_row.free()
 	Store.save.items.jet = m4_jet0
-	check("4-3's jetpack, its must (the owner's, 1.57.0): the briefing's note of it red with where to get one when you have none, and the kit's line saying so; plain with one; the shop's row tagged '비행 · 4-3 필수', saying how it flies there",
+	final_check("4-3's jetpack, its must (the owner's, 1.57.0): the briefing's note of it red with where to get one when you have none, and the kit's line saying so; plain with one; the shop's row tagged '비행 · 4-3 필수', saying how it flies there",
 		m4_must0 == [true, true, true] and m4_must1 == [true, false, false] and m4_row_t.has("비행 · 4-3 필수") and m4_row_t.any(func(t): return str(t).contains("4-3 무중력에서는")), [m4_must0, m4_must1, m4_row_t])
 	m4_u.queue_free()
 	var m4_tell: Array = (m4_ask_texts + m4_zt + [gm.boss_msg]).filter(func(t): return str(t).contains("도망") or str(t).contains("보상") or str(t).contains("보물상자") or str(t).contains("원"))
@@ -1966,12 +1966,12 @@ func _ready() -> void:
 	pl.jet_end(); s4_sh.restore_gravity(); Store.save.items.jet = zj_keep
 	check("4-3's second phase (the owner's, 1.57.0): the jetpack in the hall without gravity flies you every way at will: the way you look and back (looking up, up that way), to either side, straight up and down",
 		zj_free and zj_ways_ok and zj_moves.size() == 7, [zj_free, zj_moves])
-	check("4-3's jetpack without gravity: let go, it holds you still (from a drift, and from a shot's kick: the guns still push you); at most %.1f m/s every way at once, half again with Shift; it sounds as hard as it pushes (held still a soft hiss, a third of its hover's on the ground; setting off, its loud roar; between the two the one take fading into the other)" % float(Player.JET_ZG.top),
+	final_check("4-3's jetpack without gravity: let go, it holds you still (from a drift, and from a shot's kick: the guns still push you); at most %.1f m/s every way at once, half again with Shift; it sounds as hard as it pushes (held still a soft hiss, a third of its hover's on the ground; setting off, its loud roar; between the two the one take fading into the other)" % float(Player.JET_ZG.top),
 		zj_hold0 < 0.1 and zj_kick > 5.0 and zj_hold1 < 0.1 and zj_top > float(Player.JET_ZG.top) - 0.1 and zj_top <= float(Player.JET_ZG.top) + 1e-3
 		and zj_boost > float(Player.JET_ZG.top) * float(Player.JET_ZG.boost) - 0.1 and zj_boost <= float(Player.JET_ZG.top) * float(Player.JET_ZG.boost) + 1e-3
 		and zj_snd_still.x > 0.25 and zj_snd_still.x < 0.4 and zj_snd_still.y < 0.01 and zj_snd_go.y > 0.5 and zj_snd_mid.is_equal_approx(Vector2(0.5, 0.5 * 0.65 / 0.85)),
 		[zj_hold0, zj_kick, zj_hold1, zj_top, zj_boost, zj_snd_still, zj_snd_go, zj_snd_mid])
-	check("4-3's jetpack without gravity burns no fuel there (lit on the floor before the gravity went, it flew on through it), says so on the screen, and goes out with the gravity coming back (down softly, as without it); lit while floating it does not kick you up",
+	final_check("4-3's jetpack without gravity burns no fuel there (lit on the floor before the gravity went, it flew on through it), says so on the screen, and goes out with the gravity coming back (down softly, as without it); lit while floating it does not kick you up",
 		zj_lit0 == [true, true, 0] and zj_through and zj_fuel == [true, 10.0] and zj_hud.begins_with("제트백팩 · 무중력 비행 · WASD 보는 쪽으로 · Space 위로 · Ctrl(C) 아래로 · ")
 		and zj_hud_t.begins_with("제트백팩 · 무중력 비행 · 보는 쪽으로 이동 · 점프 위로 · 내려가기 아래로 · ") and zj_after == [false, false, true] and zj_lit1 == [true, 1.1, 0],
 		[zj_lit0, zj_through, zj_fuel, zj_hud, zj_hud_t, zj_after, zj_lit1])
@@ -3811,7 +3811,7 @@ func _ready() -> void:
 	var rl_tris := 0
 	for rl_n: Node in rl.get_children():
 		if rl_n is MeshInstance3D: rl_tris += (rl_corners.call((rl_n as MeshInstance3D).mesh) as PackedVector3Array).size() / 3
-	check("stage 5's jab swings the owner's ruler: 30 cm of clear light blue plastic (its back, its edges, its printed face; the marks drawn by its own shader over a filter of what is seen through it), its print, your gloved fist round it and your forearm; %.1f x %.1f x %.1f cm, its foot bevelled down to 1 mm, a hole near its 0 end (%d triangles)" % [rl_box.size.x * 100.0, rl_box.size.y * 100.0, rl_box.size.z * 100.0, rl_tris],
+	final_check("stage 5's jab swings the owner's ruler: 30 cm of clear light blue plastic (its back, its edges, its printed face; the marks drawn by its own shader over a filter of what is seen through it), its print, your gloved fist round it and your forearm; %.1f x %.1f x %.1f cm, its foot bevelled down to 1 mm, a hole near its 0 end (%d triangles)" % [rl_box.size.x * 100.0, rl_box.size.y * 100.0, rl_box.size.z * 100.0, rl_tris],
 		rl_miss.is_empty() and rl.get_child_count() == 6 and absf(rl_box.size.x - 0.314) < 1e-5 and absf(rl_box.size.y - 0.038) < 1e-5 and absf(rl_box.size.z - 0.003) < 1e-5 and absf(rl_box.position.x + 0.007) < 1e-5
 		and absf(float(Toys.LENGTH.ruler) - rl_box.size.x) < 1e-6 and not rl_holed and rl_wall_n >= 48 and absf(rl_foot - RulerArt.FOOT_W * RulerArt.S) < 1e-7 and is_equal_approx(rl_top_lo, RulerArt.HT * RulerArt.S) and is_equal_approx(rl_top_hi, RulerArt.HT * RulerArt.S)
 		and rl_cm != null and rl_fm.shader.code.contains("blend_mul") and rl_cm.shader.code.contains("blend_mix") and rl_cm.render_priority == Gfx.PRIO_HAND and rl_tris > 8000,
@@ -3831,7 +3831,7 @@ func _ready() -> void:
 	var rl_bh: Array = rl_count.call(rl_f + 0.85, 1); var rl_bc: Array = rl_count.call(rl_f + 2.5, 1); var rl_bn: Array = rl_count.call(rl_f - 0.5, 1); var rl_bt: Array = rl_count.call(rl_HW - 1.0, 1)
 	var rl_avg := true
 	for i in 40: rl_avg = rl_avg and absf(RulerArt.mark_at(20.0 + i * 3.7, rl_HW - 1.0, 0, Vector2(2.5, 0.01)) - RulerArt.TICK) < 0.01
-	check("its marks, from its top edge: the millimetres' (%.1f mm long, 301 from 0 to 30), the half centimetres' (%.1f, 61), the centimetres' (%.1f, 31), each %.2f mm wide; on its bevel the half and whole centimetres' (61, 31) up from 1 mm over its foot's edge; drawn as the share of each pixel they cover, so seen from afar they are a steady grey (%.2f), not a shimmer" % [RulerArt.MM, RulerArt.HALF, RulerArt.CM, RulerArt.TICK, RulerArt.TICK],
+	final_check("its marks, from its top edge: the millimetres' (%.1f mm long, 301 from 0 to 30), the half centimetres' (%.1f, 61), the centimetres' (%.1f, 31), each %.2f mm wide; on its bevel the half and whole centimetres' (61, 31) up from 1 mm over its foot's edge; drawn as the share of each pixel they cover, so seen from afar they are a steady grey (%.2f), not a shimmer" % [RulerArt.MM, RulerArt.HALF, RulerArt.CM, RulerArt.TICK, RulerArt.TICK],
 		rl_mm[0] == 301 and rl_half[0] == 61 and rl_cmk[0] == 31 and rl_none[0] == 0 and rl_bh[0] == 61 and rl_bc[0] == 31 and rl_bn[0] == 0 and rl_bt[0] == 0
 		and absf(float(rl_mm[1]) - RulerArt.TICK) <= 0.03 and absf(float(rl_mm[2]) - RulerArt.TICK) <= 0.03 and rl_avg, [rl_mm, rl_half, rl_cmk, rl_none, rl_bh, rl_bc, rl_bn, rl_bt, rl_avg])
 	# its print: the numbers 0 to 30 (its 13 too) each over its mark, the "cm" between the 0 and the 1, on its face (and seen through its back)
@@ -3877,10 +3877,10 @@ func _ready() -> void:
 		var arm: Node3D = rl_g2.get_node("arm"); var wv := p + b * RulerArt.W0; var dir := b * -arm.transform.basis.z
 		rl_arm_ok = rl_arm_ok and arm.transform.origin.is_equal_approx(RulerArt.W0) and dir.dot((RulerArt.ELBOW - wv).normalized()) > 0.9999 and dir.x > 0.0 and dir.y < 0.0
 	rl_g2.free()
-	check("swung (the blow lands at a quarter of the swing, 0.11 s): out of sight at first, up from under the view at your right; the ruler crosses the middle of the view as the blow lands (%.2f of half the view's height from it), its 0 end on the left; it sweeps right to left, its printed face toward you, its bevelled foot first; then down out of sight; your forearm from your wrist to your elbow down at your right" % rl_cross,
+	final_check("swung (the blow lands at a quarter of the swing, 0.11 s): out of sight at first, up from under the view at your right; the ruler crosses the middle of the view as the blow lands (%.2f of half the view's height from it), its 0 end on the left; it sweeps right to left, its printed face toward you, its bevelled foot first; then down out of sight; your forearm from your wrist to your elbow down at your right" % rl_cross,
 		rl_out and rl_in and rl_cross < 0.12 and rl_tip0.x < 0.0 and rl_fist0.x > 0.0 and rl_left and rl_face_k and rl_lead and rl_arm_ok, [rl_out, rl_in, rl_tip0, rl_fist0, rl_cross, rl_left, rl_face_k, rl_lead, rl_arm_ok])
 	var rl_sh: Dictionary = ToyKit.gun_shape("ruler"); var rl_sb: Rect2 = rl_sh.box
-	check("its picture (the toy shop's, from its face): 31.4 by 3.8 cm, the clear light blue with its marks and its hole", absf(rl_sb.size.x - 0.314) < 1e-4 and absf(rl_sb.size.y - 0.038) < 1e-4 and (rl_sh.parts as Array).size() > 120, [rl_sb, (rl_sh.parts as Array).size()])
+	final_check("its picture (the toy shop's, from its face): 31.4 by 3.8 cm, the clear light blue with its marks and its hole", absf(rl_sb.size.x - 0.314) < 1e-4 and absf(rl_sb.size.y - 0.038) < 1e-4 and (rl_sh.parts as Array).size() > 120, [rl_sb, (rl_sh.parts as Array).size()])
 	rl.free()
 	# ---- the dart pistol (1.63.0, the owner's): stage 5's pistol in the place of the yellow foam-dart pistol with its sucker darts, as the owner's photograph
 	# and film show it: a black slide with a long window in its side (the loaded dart seen through it, its knurled steel barrel), a slot along its top, the
@@ -6963,7 +6963,7 @@ func _accounts() -> void:
 	var toml := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../server/wrangler.toml"))
 	var orx := RegEx.new(); orx.compile("(?m)^ORIGINS = \"([^\"]*)\""); var om := orx.search(toml)
 	var listed: Array = Array(om.get_string(1).split(",")).map(func(x): return str(x).strip_edges()) if om != null else []
-	final_check("the web game turns its account on only on the pages the server answers from a browser (the same list as server/wrangler.toml's ORIGINS)", om != null and listed == K.WEB_PAGES, [listed, K.WEB_PAGES])
+	check("the web game turns its account on only on the pages the server answers from a browser (the same list as server/wrangler.toml's ORIGINS)", om != null and listed == K.WEB_PAGES, [listed, K.WEB_PAGES])
 	final_check("an id is 3 to 16 of a-z, 0-9 and _, a password 8 to 64 letters of any kind",
 		K.id_error("ab") != "" and K.id_error("has space") != "" and K.id_error("한글아이디") != "" and K.id_error("a".repeat(17)) != "" and K.id_error("Upper") != "" and K.id_error("good_id_1") == ""
 		and K.pw_error("1234567") != "" and K.pw_error("12345678") == "" and K.pw_error("한글 비밀번호도") == "" and K.pw_error("p".repeat(65)) != "")

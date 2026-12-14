@@ -7,17 +7,38 @@ extends Node
 ## (the 초기화면's checks alone, for an odd version that changed only it: ... res://tests/aim.tscn -- --only=title; the input's,
 ## a computer's touch screen and the game pad: -- --only=input; the shop's on a computer's screen: -- --only=shop; 1.74.0's,
 ## the skill game-detail-bar's in the whole game: -- --only=skill)
+## Its final checks (run 50 times or more and never failed: final_check) are told only by the final test, which runs only when
+## the owner says "최종 테스트 돌려": the same command with res://tests/final/final_aim.tscn (final/README.md)
 
 const R := 0.05   # the middle: a disc 5 % of the screen's height across each way from the aim
 var fails := 0
+var told := 0   # the checks told in this run (ok or FAIL)
 var main
+## the final test's (final/final_aim.gd sets it): then the final checks are told and the everyday ones not. An everyday run
+## leaves the final checks out (written final_check(...) here) but does their work all the same, so every other check
+## sees what it always saw
+var final_mode := false
 
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("aim")
 func check(name: String, ok: bool, info = "") -> void:
+	if not final_mode: _tell(name, ok, info)
+
+## a final check (it ran 50 times or more and never failed): told in the final test only
+func final_check(name: String, ok: bool, info = "") -> void:
+	if final_mode: _tell(name, ok, info)
+
+func _tell(name: String, ok: bool, info) -> void:
 	print(("ok   " if ok else "FAIL ") + name + ((" " + str(info)) if str(info) != "" else ""))
+	told += 1
 	if not ok: fails += 1
 	ledger.note(name, ok)
+
+## the end of a run: how many checks it told, the ledger written, and the verdict
+func _end() -> void:
+	print("%d %s checks told" % [told, "final" if final_mode else "everyday"])
+	ledger.save(final_mode); print("ALL OK" if fails == 0 else "%d FAILED" % fails)
+	get_tree().quit(1 if fails > 0 else 0)
 
 func _frames(n := 2) -> void:
 	for i in n: await get_tree().process_frame
@@ -51,7 +72,7 @@ func _ready() -> void:
 	if only == "" or only == "skill": await _skill_check()
 	if only != "":   # (CLAUDE.md: an odd version runs the checks of what it changed: the 초기화면's, the input's, the shop's or 1.74.0's)
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
-		ledger.save(); print("ALL OK" if fails == 0 else "%d FAILED" % fails); get_tree().quit(1 if fails > 0 else 0); return
+		_end(); return
 	main.command("start 1"); await _wait(1.0); main.player.invuln = 1e9
 	var covered := {}
 	for id in ids:
@@ -63,7 +84,7 @@ func _ready() -> void:
 		covered[id] = snappedf(_differs(a, b), 0.001)
 		if id == "rifle": await _lens_check()
 		main.guns.ads_held = false; await _wait(0.4)
-	check("aimed all the way, no gun hides what you aim at: the middle of the screen looks the same with the gun as without it, for every gun of stage 1",
+	final_check("aimed all the way, no gun hides what you aim at: the middle of the screen looks the same with the gun as without it, for every gun of stage 1",
 		covered.values().all(func(v): return v <= 0.01), covered)
 	main.guns.ads_held = false; await _calm_check()
 	await _bar_check()
@@ -74,11 +95,10 @@ func _ready() -> void:
 	await _water_check()
 	await _ruler_check()
 	await _input_check()
-	check("whatever names no font of its own (a drop-down's list, a tooltip) is drawn in the game's body font, which has the Korean (on the web, with no system fonts behind Godot's own, it came out as boxes)",
+	final_check("whatever names no font of its own (a drop-down's list, a tooltip) is drawn in the game's body font, which has the Korean (on the web, with no system fonts behind Godot's own, it came out as boxes)",
 		ThemeDB.fallback_font == main.f_body and main.f_body.has_char("총".unicode_at(0)) and main.f_body.has_char("탄".unicode_at(0)))
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
-	ledger.save(); print("ALL OK" if fails == 0 else "%d FAILED" % fails)
-	get_tree().quit(1 if fails > 0 else 0)
+	_end()
 
 ## the health bars, as drawn: an enemy at 60 % seven metres ahead, looked at from the north, east, south and west: along its
 ## bar, the colour runs unbroken from its left end to 60 % of it (no marks at the quarters: 1.26.5) and the rest is dark (the
@@ -212,7 +232,7 @@ func _bar_check() -> void:
 			else: dark += int(black)
 		out[d[0]] = "".join(row); ok = ok and lit == 7 and dark == 4
 	main.hold = false; main.hud.visible = true
-	check("the health bars as drawn: an enemy at 60 %, looked at from the north, east, south and west, its bar coloured from the left end to 60 % with no marks at the quarters, and dark beyond, every way", ok, out)
+	final_check("the health bars as drawn: an enemy at 60 %, looked at from the north, east, south and west, its bar coloured from the left end to 60 % with no marks at the quarters, and dark beyond, every way", ok, out)
 
 ## the machine gun's heat bar, as drawn (1.34.0): warm in your hands, low in the middle of the screen; its bright part yellow going
 ## orange at 25°C, an orange-red at 85°C (the rest of it dark), a bright red when it jams at 100 (since 1.45.0; the shares 0.25, 0.85, 1 of it)
@@ -233,7 +253,7 @@ func _heat_check() -> void:
 		else: good = c.r > 0.5 and c.r > c.g + 0.3 and c.r > c.b + 0.3
 		out[d[0]] = [c.to_html(false), e.to_html(false)]; ok = ok and good and r.position.y > vs.y * 0.8 and absf(r.get_center().x - vs.x / 2.0) < 1.0
 	s.heat = 0.0; s.hot = false; s.cool_t = 0.0
-	check("the machine gun's heat bar as drawn: low in the middle of the screen, its bright part yellow going orange at 25°C, orange-red at 85°C with the rest of it dark, a bright red when it jams at 100", ok, out)
+	final_check("the machine gun's heat bar as drawn: low in the middle of the screen, its bright part yellow going orange at 25°C, orange-red at 85°C with the rest of it dark, a bright red when it jams at 100", ok, out)
 
 ## 응애's laser pointer rifle's light (1.54.0): held down, its burst lights your hands and round you green, and each shot's light
 ## dies away green too (it went the warm orange of a gun's flash as it faded, between the shots and after the burst)
@@ -585,7 +605,7 @@ func _lens_check() -> void:
 		var plain: Vector3 = cam.global_transform * (main.view.transform * g.transform * mi.transform).origin   # (where it is held, before the lens)
 		off.push_back(snappedf(cam.unproject_position(mi.global_position).distance_to(ref.unproject_position(plain)), 0.01))
 	ref.free()
-	check("aimed, the world zooms but the gun in your hands is drawn as at the hip's angle of view (the rifle: %.0f degrees of view, %.0f for the gun)" % [cam.fov, main.base_fov],
+	final_check("aimed, the world zooms but the gun in your hands is drawn as at the hip's angle of view (the rifle: %.0f degrees of view, %.0f for the gun)" % [cam.fov, main.base_fov],
 		cam.fov < main.base_fov - 20.0 and off.all(func(d): return d < 0.5), off)
 
 ## frames until cond holds (at most limit seconds of the wall's clock)

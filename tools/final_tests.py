@@ -10,7 +10,8 @@ value is [the runs that told it, the runs that told it FAIL, the game's version 
 
   python3 tools/final_tests.py              what the ledger says: the everyday checks that have earned the final test,
                                             the final checks that have failed, and the counts (-v: every check)
-  python3 tools/final_tests.py move         move the run suite's checks that have earned it: check(...) -> final_check(...)
+  python3 tools/final_tests.py move         move the checks that have earned it, in the suites with a final test (FINAL_MODE):
+                                            check(...) -> final_check(...)
   python3 tools/final_tests.py back         the final checks that have failed back to the everyday tests (final_check -> check)
   python3 tools/final_tests.py scan [PATH...] [--out FILE] [--skip TEXT]... [--brief]
                                             count the check lines in saved test output and in Claude's session transcripts
@@ -23,14 +24,14 @@ import collections, glob, hashlib, json, os, re, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEDGER = os.path.join(ROOT, 'godot', 'tests', 'final', 'ledger.json')
 BAR = 50
-SUITES = {   # a suite and its sources (the run suite's final checks are in final/final.gd as well)
+SUITES = {   # a suite and its sources (a suite's final test in final/ as well: final.gd for run, final_aim.gd for aim)
     'run': ['godot/tests/run.gd', 'godot/tests/final/final.gd'],
-    'fight': ['godot/tests/fight.gd'], 'touch': ['godot/tests/touch.gd'], 'aim': ['godot/tests/aim.gd'],
+    'fight': ['godot/tests/fight.gd'], 'touch': ['godot/tests/touch.gd'], 'aim': ['godot/tests/aim.gd', 'godot/tests/final/final_aim.gd'],
     'cloud': ['godot/tests/cloud.gd'], 'web_sound': ['godot/tests/web_sound.js'], 'web_myzak': ['godot/tests/web_myzak.js'],
     'web_touch': ['godot/tests/web_touch.js'], 'server': ['server/test/server.test.mjs'],
     'server_web': ['server/test/web.test.mjs'], 'live': ['server/test/live.py'],
 }
-FINAL_MODE = {'run'}   # the suites that have a final test of their own (final_check and a final run)
+FINAL_MODE = {'run', 'aim'}   # the suites that have a final test of their own (final_check and a final run)
 NUM = re.compile(r'[0-9]+(?:\.[0-9]+)*')
 
 

@@ -8,18 +8,21 @@
 ## 돌리기
 
 ```bash
-godot --headless --path godot res://tests/final/final.tscn                      # 최종 시험 모두 (1,137개, 3분쯤)
-godot --headless --path godot res://tests/final/final.tscn -- --only=accounts   # 계정과 초기화면 묶음의 최종 검사만 (24개)
+godot --headless --path godot res://tests/final/final.tscn                      # 최종 시험 모두 (1,146개, 3분쯤)
+godot --headless --path godot res://tests/final/final.tscn -- --only=accounts   # 계정과 초기화면 묶음의 최종 검사만 (23개)
+xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --path godot res://tests/final/final_aim.tscn
+                                                                                # 조준 시험의 최종 검사 (5개, 진짜 창 필요)
 ```
 
-끝에 `1137 final checks told`와 `ALL OK`가 나옵니다. 평소 시험(`run.tscn`)은 `237 everyday checks told`입니다.
+끝에 `1146 final checks told`와 `ALL OK`가 나옵니다. 평소 시험(`run.tscn`)은 `228 everyday checks told`입니다.
+조준 시험은 최종 시험이 `5 final checks told`, 평소 시험(`aim.tscn`)이 `33 everyday checks told`입니다.
 `--only`는 `run.tscn`과 같은 이름을 받지만, 최종 검사가 있는 묶음은 `accounts`뿐입니다(`font`, `ladder`, `toyroom`,
-`skill`은 모두 평소 검사).
+`skill`은 모두 평소 검사). 조준 시험의 `--only` 묶음(`title`, `input`, `shop`, `skill`)에는 최종 검사가 없습니다.
 
 ## 기록 (`ledger.json`)
 
 - 모든 시험이 끝날 때 알린 검사를 이 폴더의 `ledger.json`에 적습니다.
-  - 적는 시험: `run`(최종 시험 포함), `fight`, `touch`, `aim`, `cloud`, 웹 시험 셋, 계정 서버의 `server.test.mjs`·`web.test.mjs`·`live.py`
+  - 적는 시험: `run`·`aim`(최종 시험 포함), `fight`, `touch`, `aim`, `cloud`, 웹 시험 셋, 계정 서버의 `server.test.mjs`·`web.test.mjs`·`live.py`
   - 적는 코드: Godot 시험은 `tests/ledger.gd`, node 시험은 `tests/ledger.js`, `live.py`는 `tools/final_tests.py`의 `Ledger`.
     셋이 똑같은 파일을 씁니다(바이트까지 같음을 맞춰 봄).
 - 한 줄이 검사 하나입니다: `"시험|검사 이름": [돈 횟수, 실패한 횟수, 마지막으로 돈 버전]`.
@@ -39,7 +42,7 @@ godot --headless --path godot res://tests/final/final.tscn -- --only=accounts   
 - 평소 시험 끝에 이 줄이 나오면 옮길 때입니다.
   `N checks have run 50 times or more and never failed: they go to the final test (python3 tools/final_tests.py)`
   1. `python3 tools/final_tests.py`로 기록을 봅니다. 옮길 검사와, 최종 검사 가운데 실패한 것을 보여 줍니다(`-v`: 모든 검사).
-  2. `python3 tools/final_tests.py move`로 옮깁니다. `run.gd`의 그 검사가 `check(...)`에서 `final_check(...)`로 바뀝니다.
+  2. `python3 tools/final_tests.py move`로 옮깁니다. `run.gd`나 `aim.gd`의 그 검사가 `check(...)`에서 `final_check(...)`로 바뀝니다.
   3. 평소 시험을 다시 돌려 통과하는지 봅니다(최종 시험은 돌리지 않음).
      옮긴 검사의 일은 평소 시험에서도 그대로 하고 알리기만 하지 않으므로, 다른 검사의 값은 바뀌지 않습니다.
   4. 보고서에 옮긴 검사를 적습니다.
@@ -49,9 +52,13 @@ godot --headless --path godot res://tests/final/final.tscn -- --only=accounts   
     꺼낸 뒤 `check`로 바꿉니다.
 - `run` 말고 다른 시험에서 처음으로 50번을 채운 검사가 생길 수 있습니다. 그러면 도구가
   `no final test in this suite yet`이라고 알립니다.
-  - 그때 그 시험에도 `run.gd`처럼 `final_check`와 최종 모드를 만듭니다(예: `-- --final`이면 `final_check`만 알림).
+  - 그때 그 시험에도 `run.gd`처럼 `final_check`와 최종 모드를 만듭니다. 조준 시험이 그렇게 했습니다.
+    - `aim.gd`에 `final_mode`·`final_check`·`_tell`을 둡니다(`run.gd` 맨 위와 같음).
+    - 이 폴더에 `aim.gd`를 이어받아 `final_mode = true`로 두는 `final_aim.gd`와 그 장면 `final_aim.tscn`을 만듭니다.
+    - `tools/final_tests.py`의 `SUITES`(그 시험의 파일)와 `FINAL_MODE`에 더합니다. 그러면 `move`·`back`이 그 시험에도 됩니다.
   - 최종 시험을 돌리는 명령을 이 파일의 "돌리기"에 더합니다.
-  - 지금은 `run` 말고는 50번에 가까운 검사가 없습니다. 가장 많이 돈 것이 조준 시험 37번, 손가락 시험 33번입니다.
+  - 지금 최종 모드가 있는 시험은 `run`과 `aim`입니다. 다른 시험에서 실패한 적 없이 가장 많이 돈 검사는 자동 플레이
+    38번, 손가락 37번입니다.
 
 ## 지난 세션의 기록 더하기
 
@@ -82,12 +89,26 @@ PYTHONDONTWRITEBYTECODE=1 python3 /tmp/lw-main/tools/final_tests.py scan ~/.clau
 3. 실패한 최종 검사는 `back`, 50번을 채운 평소 검사는 `move`로 옮깁니다.
 4. 평소 시험을 돌려 통과를 확인합니다.
 
+### 더한 결과 (1.74.0 뒤, 12월 14일)
+
+- "GitHub 저장소 점검" 세션: 그 세션이 세어 fps-의 `test-history-check` 브랜치에 올린 파일을 `seed`로 더했습니다.
+  - 기록 68개(대화 26, 파일 42)에서 검사 1,349곳을 봤고, 12월 8일에 6곳이 실패했습니다.
+    - 물총 장전(조준, 4번), 개틀링 장전(조준, 1번), 장난감 병정이 폭발에 날아감(run, 2번)
+    - 손글씨 글꼴의 글자(run, 3번), 웹판이 계정을 켜는 페이지 목록(run, 3번), 휴대폰 지도판 누르기(손가락, 3번)
+  - 이 6곳은 앞으로 최종 시험에 가지 않습니다. 그중 웹판의 페이지 목록은 최종 검사여서 평소 시험으로 되돌렸습니다.
+  - 이 기록으로 50번을 넘긴 평소 검사 15곳(run 10곳, 조준 5곳)을 옮겼습니다(아래 "지난 세션의 기록을 더한 날").
+- "솔로 슈팅 게임 FPS" 세션(1.50.0 전): 새 컨테이너로 옮겨져서 예전 대화 기록과 로그가 남아 있지 않습니다.
+  - 남은 것은 웹 소리 검사 2개를 한 번씩 돌린 기록뿐이라 더하지 않았습니다.
+  - 그래서 1.50.0 전의 기록은 되살릴 수 없습니다.
+
 ## 무엇을 옮겼나
 
-- `tests/run.gd`의 검사 1,326곳 가운데 1,093곳입니다. 되풀이 안의 검사는 여러 번 알려서, 한 번 돌 때 1,137줄이 됩니다.
-  평소 시험에는 233곳(237줄)이 남았습니다.
+- `tests/run.gd`의 검사 1,326곳 가운데 1,102곳입니다. 되풀이 안의 검사는 여러 번 알려서, 한 번 돌 때 1,146줄이 됩니다.
+  평소 시험에는 224곳(228줄)이 남았습니다.
   - 처음(1.74.0 뒤)에 1,087곳을 옮겼습니다.
   - 기록 장치를 단 날 6곳을 더 옮겼습니다(아래 "기록 장치를 단 날").
+  - 지난 세션의 기록을 더한 날 10곳을 더 옮기고 1곳을 되돌렸습니다(아래 "지난 세션의 기록을 더한 날").
+- `tests/aim.gd`의 검사 38곳 가운데 5곳입니다(지난 세션의 기록을 더한 날). 모두 `aim.gd`에 `final_check(...)`로 있습니다.
 - 최종 검사만 있는 함수 28개와 그 함수들만 쓰는 도우미 10개는 이 폴더의 `final.gd`로 옮겼습니다.
   - 스테이지와 싸움: `_team_bots`, `_fall_reads`, `_fixes_153`, `_fixes_154`, `_aim_clear`
   - 손에 든 총 모델: `_rifle_art`, `_shotgun_art`, `_smg_art`, `_sniper_art`, `_rocket_art`, `_gl_art`, `_pistol_art`, `_lmg_art`
@@ -95,9 +116,10 @@ PYTHONDONTWRITEBYTECODE=1 python3 /tmp/lw-main/tools/final_tests.py scan ~/.clau
   - 화면과 HUD: `_hp_bars`, `_hp_numbers`, `_ads_and_lists`, `_reward_card`
   - 스테이지 5·6: `_toy_bot`, `_elf_wood`, `_caldera`, `_plain_fights`, `_caldera_team`, `_caldera_plain`, `_realm_art`, `_raid_fights`
   - 도우미: `_altar_demon`, `_altar_tick`, `_edge_hz`, `_hits`, `_pitch_of`, `_ref_bot_lie`, `_ref_fuse`, `_ref_lie`, `_tris`, `_walk_floor`
-- 나머지 최종 검사 836곳은 평소 검사와 같은 함수 안에 섞여 있어서 `run.gd`에 `final_check(...)`로 남았습니다.
-- 다른 시험(`fight`, `touch`, `aim`, `cloud`, 웹 시험 셋, 계정 서버)에는 50번 넘게 돌고 한 번도 실패하지 않은 검사가 없어서
-  그대로 둡니다. 가장 많이 돈 것은 자동 플레이의 52번인데, 실패한 적이 있습니다.
+- 나머지 최종 검사는 평소 검사와 같은 함수 안에 섞여 있어서 `run.gd`에 `final_check(...)`로 남았습니다. 처음에 836곳,
+  지금은 851곳입니다(그 뒤 옮기고 되돌린 것은 모두 `run.gd` 안의 것).
+- 다른 시험(`fight`, `touch`, `cloud`, 웹 시험 셋, 계정 서버)에는 50번 넘게 돌고 한 번도 실패하지 않은 검사가 없어서
+  그대로 둡니다. 가장 많이 돈 것은 자동 플레이의 55번인데, 실패한 적이 있습니다.
 
 ## 어떻게 셌나
 
@@ -115,8 +137,8 @@ PYTHONDONTWRITEBYTECODE=1 python3 /tmp/lw-main/tools/final_tests.py scan ~/.clau
 
 ## 한계
 
-- 1.50.0 전(지난 세션들)의 기록은 아직 들어 있지 않습니다. 그때 실패했어도 아직 모릅니다. 더하는 법은 위
-  "지난 세션의 기록 더하기"에 있습니다.
+- 1.50.0 전("솔로 슈팅 게임 FPS" 세션)의 기록은 남아 있지 않아서 들어 있지 않습니다. 그때 실패한 검사가 최종 시험에
+  있을 수 있습니다. "GitHub 저장소 점검" 세션(12-01 ~ 12-08)의 기록은 더했습니다(위 "더한 결과").
 - 파일로 남기지 않고 화면으로만 본 실행은 횟수에 들지 않았습니다(그 실행의 실패 줄은 대화에서 셌습니다). 그래서 실제로
   돈 횟수는 이보다 많습니다.
 - 스크립트 오류로 `_ready`가 멈춰 검사 줄이 찍히지 않은 실행은 실패로 남지 않습니다.
@@ -134,6 +156,8 @@ PYTHONDONTWRITEBYTECODE=1 python3 /tmp/lw-main/tools/final_tests.py scan ~/.clau
   - `_ready`가 최종 시험에서만 이름으로 부르는 `final.gd`의 함수(`call("_team_bots", ...)`)
 - `final.gd`는 `run.gd`를 이어받습니다(`extends "res://tests/run.gd"`). `final_mode = true`로 `_ready`를 처음부터 끝까지 그대로
   돌리므로, 최종 검사는 옮기기 전과 같은 순서와 같은 상태에서 같은 값을 봅니다.
+- 조준 시험도 같습니다. `final_aim.gd`가 `aim.gd`를 이어받아 `_ready`를 그대로 돌립니다. 조준 시험에는 최종 검사에만
+  필요한 준비가 따로 없어서, 평소 시험도 최종 검사의 일을 그대로 하고 알리지만 않습니다.
 - 평소 검사에 필요한 준비는 평소 시험에 남겼습니다(앞에서 시작한 게임, 같은 변수, 그 블록의 앞부분). 어떤 줄을 남길지는
   도구로 정했고, 두 시험이 알리는 값을 옮기기 전과 맞춰 봤습니다(아래).
 
@@ -174,6 +198,26 @@ PYTHONDONTWRITEBYTECODE=1 python3 /tmp/lw-main/tools/final_tests.py scan ~/.clau
   - 값이 다른 줄은 3줄인데, 실행마다 바뀌는 객체 번호(`<Button#…>` 같은 것)뿐입니다.
 - 최종 시험은 돌리지 않았습니다. 옮긴 검사는 평소 시험에서도 같은 일을 하고 알리기만 하지 않으므로, 최종 시험에서는
   옮기기 전과 같은 자리에서 같은 값을 봅니다.
+
+## 지난 세션의 기록을 더한 날 (1.74.0 뒤, 12월 14일)
+
+- "GitHub 저장소 점검" 세션의 기록을 더했습니다(위 "더한 결과").
+- `back`: 최종 검사 1곳을 평소 시험으로 되돌렸습니다.
+  - 웹판이 계정을 켜는 페이지 목록이 `server/wrangler.toml`의 `ORIGINS`와 같은지 보는 검사입니다.
+  - 그 세션에서 81번 가운데 3번 실패했습니다.
+  - 준비가 `if final_mode:` 아래에 없어서 `check`로 바꾸기만 했습니다.
+- `move`: 50번을 넘긴 평소 검사 15곳(한 번 돌 때 15줄)을 옮겼습니다.
+  - run 10곳(51 ~ 54번): 4-2·4-3에 가져가는 무기와 제트백팩, 30 %에서 비틀거리는 응애, 응애의 별 탄막, 제트백팩이 꼭 있어야
+    한다는 안내, 무중력의 제트백팩 둘, 스테이지 5의 자 넷(모양, 눈금, 휘두르기, 진열대 그림)
+  - 조준 5곳(54번): 정조준한 총이 조준점을 가리지 않음, 글꼴이 없는 것은 본문 글꼴, 적의 체력 바, 기관총의 열 막대,
+    정조준 때 총은 확대되지 않음
+- 조준 시험에 최종 모드를 만들었습니다(위 "옮기기").
+- 옮긴 뒤 평소 시험은 모두 통과했습니다.
+  - `run.tscn` 228개(106초). 옮기기 전 실행과 견주면 옮긴 10줄이 빠지고 되돌린 1줄이 들어왔습니다.
+    값이 다른 줄 4줄은 실행마다 바뀌는 객체 번호(`<Button#…>` 같은 것)와 소리 높이 흔들기(±3 % 안)뿐입니다.
+  - `aim.tscn` 33개(3분 34초). 옮긴 5줄이 빠졌습니다.
+    값이 다른 줄은 6줄인데, 실행마다 조금씩 달라지는 잰 값입니다(고무줄이 떨어진 거리, 물줄기의 화소 수 같은 것).
+- 최종 시험은 run과 조준 모두 돌리지 않았습니다. 조준 시험의 최종 시험(`final_aim.tscn`)은 아직 한 번도 돌지 않았습니다.
 
 ## 앞으로
 
