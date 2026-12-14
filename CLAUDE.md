@@ -75,11 +75,14 @@
   - `node godot/tests/web_sound.js`, `(cd server && npm test)`
   - 최종 시험 `godot --headless --path godot res://tests/final/final.tscn` (1,146개, 3분쯤)과 `xvfb-run ... res://tests/final/final_aim.tscn` (5개): 주인이 "최종 테스트 돌려"라고 할 때만
 
-## 스킬과 터치 UI 규칙 (이 판의 주인이 정함, 1.71.0)
+## 스킬과 터치 UI 규칙 (이 판의 주인이 정함, 1.71.0; 1.74.0 뒤에 더함)
 
-- 스킬 `game-detail-bar`가 `.claude/skills/`에 있어 게임 일을 할 때 자동으로 읽힙니다. 출처는 github.com/Xyloforge/claude-game-skills(31aa45e, MIT, LICENSE 함께)입니다.
+- 스킬 두 개가 `.claude/skills/`에 있어 일에 맞으면 자동으로 읽힙니다. 출처는 github.com/Xyloforge/claude-game-skills(5bbdcce, MIT, 폴더마다 LICENSE 함께)입니다.
+  - `game-detail-bar`: 게임 완성도의 기준입니다. 1.71.0에 31aa45e 판을 넣었고, 1.74.0 뒤(12월 14일)에 새 판으로 바꿨습니다(초기화면·메뉴 안내 `menus.md`, "손으로 해 보기" 규칙).
+  - `game-asset-pipeline`: 그림·효과음·음악을 구하고 다듬는 안내와 도구입니다(1.74.0 뒤, 12월 14일). `game-detail-bar`가 효과음 목록, 그림 만들기, 참고 영상 재기에서 이 스킬을 가리킵니다.
   - 이 파일과 다르면 이 파일이 이깁니다. 이 게임은 FPS라서 스킬의 2D·캐주얼 규칙(예: "HUD의 모든 것이 움직인다")은 조준과 시선을 방해하지 않는 만큼만 따릅니다.
-  - `SKILL.md`만 57 KB(약 1만 5천 토큰)라 읽힐 때마다 세션이 그만큼 무거워집니다. 너무 무거우면 지우거나 설명(description)을 좁힙니다.
+  - "손으로 해 보기": 클라우드 세션은 사람 손으로 해 볼 수 없습니다. 자동 조작으로 확인한 것은 보고서에 그렇게 밝힙니다. 플레이어가 지루하거나 거슬린다고 할 만한 약점을 알면 숨기지 않고, 보고서의 절 가운데 맨 앞("알고 있는 약점")에 적습니다.
+  - `game-detail-bar`의 `SKILL.md`만 59 KB(약 1만 5천 토큰)라 읽힐 때마다 세션이 그만큼 무거워집니다. 너무 무거우면 지우거나 설명(description)을 좁힙니다.
 - 터치 화면을 고칠 때 따르는 규칙(1.65.0·1.66.0에 고른 "추천 2"):
   1. 배치 기준: 휴대폰(915 × 412, 페이지 단위)으로 짓습니다. 큰 태블릿은 `main.touch_zoom`으로 통째로 키우고, 컴퓨터 화면은 따로 둡니다.
   2. 색: 주황은 누를 것과 고른 것에만 씁니다. 나머지 선과 테두리는 흰 잉크와 회색입니다.

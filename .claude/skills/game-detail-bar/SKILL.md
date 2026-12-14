@@ -1,6 +1,6 @@
 ---
 name: game-detail-bar
-description: The attention-to-detail bar for building any game in any genre - presentation and camera, feedback on every player action, sound and music, animation, content that never repeats, characters and options that each play differently, scoring and balance, testing, art direction, UI and HUD layout that never spills out of its frames, UI motion, accessibility, teaching the player, input and rebinding, mobile, simulation timing, seeded randomness and physics, saves and error recovery, performance and working method, for a browser, Godot, Unity or any engine. Genre guides (action combat, side-view platforming, run-based roguelites, sims and economies, real-time multiplayer, open worlds, 3D scenes, voxel worlds) add rules on top when the game fits. Use when pitching, specifying, building, reviewing or reporting on any game or game feature.
+description: The attention-to-detail bar for building any game in any genre - presentation and camera, feedback on every player action, sound and music, animation, content that never repeats, characters and options that each play differently, scoring and balance, testing, art direction, UI and HUD layout that never spills out of its frames, title and menu screens that belong to the game, UI motion, accessibility, teaching the player, input and rebinding, mobile, simulation timing, seeded randomness and physics, saves and error recovery, performance and working method, for a browser, Godot, Unity or any engine. Genre guides (action combat, side-view platforming, run-based roguelites, sims and economies, real-time multiplayer, open worlds, 3D scenes, voxel worlds) add rules on top when the game fits. Use when pitching, specifying, building, reviewing or reporting on any game or game feature.
 ---
 
 # Game detail bar
@@ -10,6 +10,16 @@ person had to ask for. Example numbers are in [reference.md](reference.md).
 
 **The core rule:** a feature is not done when it works. It is done when it *looks, sounds, moves, reads and balances*
 like a finished game. Build all of that in the same turn, not as "polish later".
+
+**Finishing features and passing tests is not the goal.** The goal is a game a person enjoys playing. An AI tends to
+tick off the feature list, turn the checks green and call it done; that is the failure this whole skill exists to
+stop. Green checks are the floor, not the finish. Before saying done:
+
+- **Play it by hand** with the real controls, the way a player would: no auto-aim, teleporting, scripted input or
+  debug shortcuts. Automation shows that things work, never that they are fun.
+- **Name the top three reasons a player would call it boring, fake or annoying.** If you can name them, fix them.
+  What you cannot fix goes first in the report. Never present work as finished while you already know its weaknesses.
+- **Say plainly where automation stood in for a player** (for example "the preview used auto-aim").
 
 This file holds the rules that apply to every game. Rules that only make sense for one kind of game live in the genre
 guides below. Neither this file nor the guides name or point into any particular game: examples describe a kind of
@@ -25,7 +35,8 @@ the *how* differs, a rule says so: "in a browser" for web games (canvas, WebGL, 
    roguelite with fighting reads action combat, roguelite runs and real-time multiplayer.
 2. **Pitching or speccing:** go through each section here and in the guides, and write the answers into the spec:
    camera plan, feedback per action, SFX list, animation list, what makes each character, option, opponent and area
-   different, a scoring and balance model, a UI layout plan for phone and desktop, and a test plan.
+   different, a scoring and balance model, a UI layout plan for phone and desktop, a menu plan and mockup
+   ([menus.md](menus.md)), and a test plan.
 3. **Building:** every new action, character, opponent, item, area or menu ships with its own camera, feedback, SFX,
    animation, HUD, layout check and tests, in the same turn.
 4. **Before reporting done:** go through the checklist at the bottom and the checklist of every guide you used. In
@@ -213,6 +224,9 @@ These apply to any view: a board, a map, a side view, top-down or 3D.
 
 ## 7. Testing and verification
 
+Everything in this section catches breakage. None of it shows the game is good; that takes playing it by hand (the
+core rule at the top).
+
 - **A `verify.js` with deterministic checks** for every rule: timing windows, odds tables, payouts exactly once,
   save migration, fairness rules. It grows with each feature (100 to 150 checks for a full game).
 - **Bots play the real game** (skilled, average, careless), over several seeds, asserting ranges, not single values,
@@ -263,6 +277,9 @@ These apply to any view: a board, a map, a side view, top-down or 3D.
   nothing gets pressed.
 - **Icons, colour and numbers over sentences** in play: a silhouette, an arrow, a count say it faster than a caption
   ("Boss in 3 levels" becomes the boss's silhouette and a 3). Short tips are fine; banners of sentences are not.
+- **Title and menu screens belong to the game:** themed controls, a logotype, a live background (an emblem in a
+  dark room, a scene from the world, or live play), and a mockup the user approves before any menu is built. Never a
+  dark rounded web card. Read [menus.md](menus.md) before building or restyling any screen outside play.
 - **Painted UI kit and bundled fonts, never system fonts or plain rect bars.** 9-slice panels, themed frames, icons
   at native sizes, fonts bundled with the game with their license (woff2 in a browser).
 - **A HUD that lives:** counters that roll up and bump, a time dial that pulses near the end, a recoverable-damage
@@ -616,6 +633,8 @@ warm-up, 3D measurement).
 
 ## Done checklist (go through it before saying "done")
 
+- [ ] Played by hand start to finish with the real controls, no automation; the top three weaknesses a player would
+      name are fixed or listed first in the report; any automation that stood in for a player is disclosed.
 - [ ] Camera eases and reacts (shake, kick, jolt, zoom); the HUD stays still; portrait has its own framing; a camera
       the player steers is never moved for them, and the character is never moved for them.
 - [ ] One thing to look at, two at most, across the whole screen: one reward headline at a time, one hero action per
@@ -633,6 +652,8 @@ warm-up, 3D measurement).
 - [ ] UI: painted kit and bundled fonts; every panel uses the content rect; no text past a border; bars fill inside
       their frames; layouts survive the content count; HUD regions never stack; stale HUD clears; screenshots at
       desktop and phone sizes checked.
+- [ ] Menus: approved mockup per orientation; themed controls pass the crop test; logotype title; a live
+      background with its focal point clear; nothing from the "Never" list in [menus.md](menus.md).
 - [ ] Every HUD and UI element animates on enter, change, idle and exit, each with its own sound.
 - [ ] Accessibility: nothing carried by colour alone (checked under colour-blind simulation); text contrast and size
       setting; shake, flash and motion settings; subtitles and cues for important sounds; hold-to-toggle; an assist
