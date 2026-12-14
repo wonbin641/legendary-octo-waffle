@@ -388,8 +388,7 @@ def _docs(paths, skip, leave):
         for p in sorted(files):
             if os.path.abspath(p) in skip or any(x in p for x in leave): continue
             try:
-                if os.path.getsize(p) > 400 * 1024 * 1024: continue
-                if p.endswith('.jsonl'):
+                if p.endswith('.jsonl'):  # read a line at a time, however big the transcript
                     with open(p, encoding='utf-8', errors='replace') as f:
                         for n, row in enumerate(f):
                             if 'ok   ' not in row and 'FAIL ' not in row: continue
@@ -407,6 +406,7 @@ def _docs(paths, skip, leave):
                             elif isinstance(tur, str): cands.append(tur)
                             if cands: yield '%s:%d' % (p, n + 1), 'transcript', e.get('timestamp', ''), max(cands, key=len)
                 else:
+                    if os.path.getsize(p) > 400 * 1024 * 1024: continue
                     with open(p, 'rb') as f: head = f.read(4096)
                     if b'\0' in head: continue
                     yield p, 'file', time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(os.path.getmtime(p))), open(p, encoding='utf-8', errors='replace').read()
