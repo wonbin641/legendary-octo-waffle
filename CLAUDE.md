@@ -69,7 +69,7 @@
   - 내놓기 5단계의 Linux 스모크 시험(몇 초)은 내놓는 판이 켜지는지 보는 것이라 언제나 돌립니다.
   - 돌린 시험과 건너뛴 시험, 그리고 소규모·대규모로 본 까닭을 보고서의 "확인한 것"에 적습니다.
 - 주요 명령(자세한 목록은 `godot/README.md`의 "만들기와 시험"):
-  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 228개, 2분쯤)
+  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 232개, 2분쯤)
   - `godot --headless --path godot res://tests/fight.tscn` (자동 플레이; 한 판만은 `-- --one="fight 5"`)
   - `xvfb-run ... res://tests/touch.tscn`, `res://tests/aim.tscn` (진짜 창 필요)
   - `node godot/tests/web_sound.js`, `(cd server && npm test)`

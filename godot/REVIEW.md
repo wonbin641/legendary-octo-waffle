@@ -59,7 +59,7 @@
 11. **스테이지 6: 종족의 모습과 6-1·6-2**: `raceart.gd`(네 종족의 모습), `folk.gd`(6-1에서 싸우는 엘프), `elfwood.gd`(6-1 은빛 경계림과 대마법사의 탑), `plain.gd`(6-2 네 깃발 평원)
 12. **스테이지 6: 악마의 땅 6-A·6-B**: `demonroad.gd`·`fiends.gd`·`mode_raid.gd`·`raidloot.gd`(6-A 타락한 마탑의 진격로, 그곳의 악마, 토벌전과 전리품), `caldera.gd`·`calderafield.gd`·`hellfolk.gd`(6-B 심연의 흑요석 제단,
     그곳의 팀전, 혼자 싸울 때의 악마), `mode_plain_caldera.gd`·`mode_sanctum_caldera.gd`·`mode_siege_caldera.gd`(칼데라판 모드)
-13. **화면: 메뉴와 HUD**: `ui.gd`(초기화면·메인메뉴·상점·편성·도감·설정·브리핑·결과, 오류 카드·작전 포기 확인), `hud.gd`, `tele.gd`(위험 알림의 색과 고리, 1.74.0), `tacmap.gd`(작전 지도), `codex.gd`(도감 자료)
+13. **화면: 메뉴와 HUD**: `ui.gd`(초기화면·메인메뉴·상점·편성·도감·설정·브리핑·결과, 오류 카드·작전 포기 확인), `titleart.gd`(초기화면의 컨테이너 강판·표지판·꼬리표 그림과 셰이더, 1.75.0), `hud.gd`, `tele.gd`(위험 알림의 색과 고리, 1.74.0), `tacmap.gd`(작전 지도), `codex.gd`(도감 자료)
 14. **그래픽**: `gfx.gd`(메시·재질 도우미, 톤 매핑), `grade.gd`(마무리 효과), `moonshadow.gd`(달빛 그림자), `aoview.gd`(AO),
     `fx.gd`(효과와 입자), `fxlayer.gd`(장난감 방의 효과를 셰이더가 움직이는 층), `artkit.gd`·`meshkit.gd`(모양을 한 메시로 모으는 도구)
 15. **손에 든 총 모델: 스테이지 1~4**: `gunmodels.gd`, `pistolart.gd`, `sgart.gd`, `m4art.gd`, `smgart.gd`, `sniperart.gd`, `glart.gd`, `lmgart.gd`, `rocketart.gd`,

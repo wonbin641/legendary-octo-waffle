@@ -14,8 +14,8 @@ xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolu
                                                                                 # 조준 시험의 최종 검사 (5개, 진짜 창 필요)
 ```
 
-끝에 `1146 final checks told`와 `ALL OK`가 나옵니다. 평소 시험(`run.tscn`)은 `228 everyday checks told`입니다.
-조준 시험은 최종 시험이 `5 final checks told`, 평소 시험(`aim.tscn`)이 `33 everyday checks told`입니다.
+끝에 `1146 final checks told`와 `ALL OK`가 나옵니다. 평소 시험(`run.tscn`)은 `232 everyday checks told`입니다(1.75.0에 초기화면 검사 4개를 더함).
+조준 시험은 최종 시험이 `5 final checks told`, 평소 시험(`aim.tscn`)이 `36 everyday checks told`입니다(1.75.0에 초기화면 검사 3개를 더함).
 `--only`는 `run.tscn`과 같은 이름을 받지만, 최종 검사가 있는 묶음은 `accounts`뿐입니다(`font`, `ladder`, `toyroom`,
 `skill`은 모두 평소 검사). 조준 시험의 `--only` 묶음(`title`, `input`, `shop`, `skill`)에는 최종 검사가 없습니다.
 

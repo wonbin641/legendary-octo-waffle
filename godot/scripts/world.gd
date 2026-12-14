@@ -108,6 +108,9 @@ var lab: Lab = null
 var ship: Ship = null
 var safari: Safari = null
 var steady := false   # pictures beside the browser game's: lamps and fires at their mean brightness, no flicker
+var built := 0        # the stage last built (build_stage)
+var hooks: Array = []   # the gantry cranes' trolleys' undersides, where their ropes hang from (the 초기화면's crane: title_hook)
+var title_buzz := false   # behind the 초기화면 (main, 1.75.0): the lamps hum, and one of them now and then catches twice
 var fire_mats: Array = []   # the village's flames, embers and smoke (their time is set each frame)
 var _backdrop_blink: Array = []
 var _tex := {}
@@ -450,7 +453,7 @@ func thicken_air(k: float, col: Vector3, density: float) -> void:
 func air_k() -> float: return _air_k
 
 func build_stage(stage: int) -> void:
-	dispose()
+	dispose(); built = stage; hooks.clear()
 	var S: Dictionary = STAGE_STYLE[Store.map_of(stage)]; style = S   # (4-2 and 4-3: 4-1's ship)
 	forget_textures(stage_kind(stage))
 	if grade: grade.tune(S)
@@ -563,7 +566,9 @@ func build_stage(stage: int) -> void:
 				parts.push_back([0.9, 21, 0.9, sx * 8.5, 10.5, sz * 6.6])
 				Phys.add_collider(cx + sx * 8.5 - 0.45, 0, cz + sz * 6.6 - 0.45, cx + sx * 8.5 + 0.45, 21, cz + sz * 6.6 + 0.45, "metal")
 		parts.append_array([[18.8, 1.3, 1.3, 0, 21, -6.6], [18.8, 1.3, 1.3, 0, 21, 6.6], [1.3, 1.3, 14.5, -8.5, 21, 0], [1.3, 1.3, 14.5, 8.5, 21, 0]])
-		parts.append_array([[4, 2, 4, R.rng(-5, 5), 22.6, 0], [2.2, 2.2, 2.2, 8.5, 17.5, -4.8], [1.6, 0.6, 3.6, -8.5, 0.6, 0], [1.6, 0.6, 3.6, 8.5, 0.6, 0]])
+		var tx := R.rng(-5, 5)   # (where the trolley is along the beam: drawn from the stage's numbers as it always was)
+		parts.append_array([[4, 2, 4, tx, 22.6, 0], [2.2, 2.2, 2.2, 8.5, 17.5, -4.8], [1.6, 0.6, 3.6, -8.5, 0.6, 0], [1.6, 0.6, 3.6, 8.5, 0.6, 0]])
+		hooks.push_back(Vector3(cx + tx, 21.6, cz - 2.0))   # (its underside's near edge: what a camera before it and below sees)
 		var m := MeshInstance3D.new(); m.mesh = Gfx.merge_boxes(parts); m.material_override = crane_mat; m.position = Vector3(cx, 0, cz); G.add_child(m); MoonShadow.caster(m)
 		var bl := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.4; sm.height = 0.8; sm.radial_segments = 8; sm.rings = 6
 		bl.mesh = sm; bl.material_override = blink_mat; bl.position = Vector3(cx, 22.3, cz - 6.6); G.add_child(bl); blink.push_back(bl)
@@ -742,6 +747,19 @@ func update_world(dt: float, t: float, px: float, pz: float) -> void:
 		var k: float = style.lamp[1] if lights[i].get_meta("on", false) else 0.0
 		if style.get("flicker", false) and k > 0.0: k *= 0.85 if steady else (0.2 if sin(t * 17.0 + i * 5.3) > 0.94 else 1.0) * (0.85 + 0.15 * sin(t * 2.7 + i))
 		if style.get("fire", false) and k > 0.0: k *= 0.72 if steady else 0.72 + 0.18 * sin(t * 13.0 + i * 2.1) + 0.1 * sin(t * 29.0 + i * 5.7)
+		if title_buzz and not steady and k > 0.0: k *= buzz(t, i)
 		lights[i].light_energy = k * LAMP_K * lamp_scale
 	for m in fire_mats: (m as ShaderMaterial).set_shader_parameter("ft", t)   # the fires burn on
 	for i in blink.size(): blink[i].visible = fmod(t + i * 0.3, 1.8) < 0.25
+## the 초기화면's crane (1.75.0): the trolley's underside of the gantry crane at (24, 22), which every yard has (INF: none here)
+func title_hook() -> Vector3:
+	for h: Vector3 in hooks:
+		if absf(h.x - 24.0) < 6.0 and absf(h.z - 20.0) < 1.0: return h
+	return Vector3.INF
+## the sodium lamps' hum behind the 초기화면 (1.75.0): a few percent up and down, and every 7.3 s the second nearest catching twice
+static func buzz(t: float, i: int) -> float:
+	var k := 1.0 + 0.03 * sin(t * 5.6 + i * 1.9)
+	if i == 1:
+		var c := fmod(t, 7.3)
+		if c < 0.06 or (c > 0.16 and c < 0.21): k *= 0.55
+	return k

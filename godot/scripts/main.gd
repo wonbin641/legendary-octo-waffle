@@ -13,6 +13,11 @@ var player := Player.new()
 var state := "menu"
 var time := 0.0
 var menu_t := 0.0
+# the 초기화면's camera (1.75.0): before the gantry crane, and between there and the circle round the yard a glide (CAM_GLIDE)
+const CAM_GLIDE := 1.2
+var cam_from := Transform3D()   # where the glide began
+var cam_k := 1.0                # how far along it is (1: there)
+var cam_title := true           # where it is going: the crane (the 초기화면, and the account's screen opened from its 로그인) or the circle
 var look_mode := "lock"            # lock (pointer lock), drag (no lock: aim by moving the mouse, Q/E turn), touch
 var is_touch := false
 var ever_locked := false
@@ -722,6 +727,7 @@ func _set_state(s: String) -> void:
 	if guns: guns._edge_t = 0.0   # (and a press waiting for the gun)
 	if view: view.visible = s == "playing" or s == "paused" or s == "down" or s == "ask"
 	if laser != null and s != "playing" and s != "paused": laser.visible = false; laser_body.visible = false; beam_dot.visible = false   # (the laser rifle's beam is drawn only as you fight: not left hanging where it was)
+	if s != "menu": cam_k = 1.0   # (back from a fight or a scene: the menu's camera is where it goes, at once)
 
 ## the 메인메뉴 (the stage board), or with "title" the 초기화면 (1.68.0): out of whatever was on
 func to_menu(screen := "menu") -> void:
@@ -730,9 +736,20 @@ func to_menu(screen := "menu") -> void:
 	game.return_rentals(); Store.money_lock = null; Store.ivory_lock = null; Store.own_lock = null
 	if Store.align(): Store.persist(); apply_settings()   # (a mode the account brought while a stage was on: its progress now, 1.70.0)
 	enemies.clear(); proj.clear(); loot.clear(); fx.clear(); player.jet_end()
+	# the 초기화면 before the crane in the yard of stage 1 (1.75.0): the world built again where a stage played since has left another
+	if screen == "title" and world.built != 1: world.build_stage(1)
 	cam.fov = base_fov; ui.in_stage = false; ui.back_stack.clear(); cut.abort(); _set_state("menu"); ui.show_screen(screen)
 ## the 초기화면 (1.68.0, the owner's): the game opens on it; the 메인메뉴's back button and Esc come back to it
 func to_title() -> void: to_menu("title")
+## the 초기화면's view (1.75.0, the owner's pick of its mockup): 17.5 m before the gantry crane at (24, 22), the eye 8 m up (a
+## phone's 7.5), looking up so that its trolley's underside (T) is where the ropes to the name's container want it on the
+## screen (ui.title_hook_y) as the lens is now (keep height)
+func title_view(T: Vector3) -> Transform3D:
+	var h := get_viewport().get_visible_rect().size.y
+	var pos := Vector3(T.x, 8.0 if ui._mode() == "pc" else 7.5, T.z + 17.5)
+	var a := atan2(T.y - pos.y, pos.z - T.z)
+	var p := clampf(a - atan((1.0 - 2.0 * ui.title_hook_y() / maxf(1.0, h)) * tan(deg_to_rad(base_fov) / 2.0)), -0.2, 0.5)
+	return Transform3D(Basis.from_euler(Vector3(p, 0.0, 0.0)), pos)
 
 func enter_play(intro := false) -> void:
 	for gid in Weapons.ORDER: gm_models.show_hands(gid, true)
@@ -1312,10 +1329,19 @@ func _process(delta: float) -> void:
 		world.update_world(dt, time, cam.position.x, cam.position.z)
 	elif state != "paused":
 		time += dt; menu_t += dt * 0.04
-		# behind the menu the camera circles the yard
+		# behind the menu the camera circles the yard; behind the 초기화면 it stands before the crane (title_view: 1.75.0), and
+		# between the two it glides (CAM_GLIDE; at once with 움직임 줄이기)
 		var orbit := 58.0 if world.toy else 42.0; var oh := 34.0 if world.toy else 16.0   # the toy room is seen from higher up
-		cam.fov = base_fov; cam.position = Vector3(cos(menu_t) * orbit, oh + sin(menu_t * 2.0) * 2.0, sin(menu_t) * orbit); cam.look_at(Vector3(0, 6 if world.toy else 3, 0), Vector3.UP)
-		world.update_world(dt, time, cam.position.x * 0.5, cam.position.z * 0.5)
+		var circle := Transform3D(Basis.IDENTITY, Vector3(cos(menu_t) * orbit, oh + sin(menu_t * 2.0) * 2.0, sin(menu_t) * orbit)).looking_at(Vector3(0, 6 if world.toy else 3, 0), Vector3.UP)
+		var hook: Vector3 = world.title_hook(); var at_title := (ui.cur == "title" or (ui.cur == "account" and ui.title_login)) and is_finite(hook.x)
+		if at_title != cam_title: cam_title = at_title; cam_from = cam.transform; cam_k = 0.0
+		cam_k = 1.0 if calm_ui else minf(1.0, cam_k + dt / CAM_GLIDE)
+		var goal := title_view(hook) if at_title else circle; var glide := smoothstep(0.0, 1.0, cam_k)
+		cam.fov = base_fov; cam.transform = goal if cam_k >= 1.0 else cam_from.interpolate_with(goal, glide)
+		ui.title_settle = glide if at_title else 0.0
+		ui.title_hook = cam.unproject_position(hook) if at_title and not cam.is_position_behind(hook) else Vector2.INF   # (where the ropes go up to)
+		world.title_buzz = at_title and not calm_ui and flash_k >= 1.0   # (the lamps' hum; not with 번쩍임 줄이기)
+		world.update_world(dt, time, cam.position.x * (1.0 if at_title else 0.5), cam.position.z * (1.0 if at_title else 0.5))
 		# the customisation screen: the gun you are fitting out turns slowly beside the sheet (on a screen wide enough to have a beside)
 		var cu: bool = ui.cur == "custom" and hud.size.x >= 980.0
 		for id in gun_models: (gun_models[id] as Node3D).visible = cu and id == ui.cu_gun

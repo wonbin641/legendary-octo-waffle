@@ -66,7 +66,7 @@ func _ready() -> void:
 	var only := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="): only = arg.trim_prefix("--only=")
-	if only == "" or only == "title": await _title_check()
+	if only == "" or only == "title": await _title_check(); await _title_look_check()
 	if only == "input": await _input_check()
 	if only == "" or only == "shop": await _shop_check()
 	if only == "" or only == "skill": await _skill_check()
@@ -192,6 +192,63 @@ func _title_check() -> void:
 		[t_open, t_issues, rects, hard, m_issues, chip, esc_back, easy, chip_back])
 	check("the words beside the mouse go with the 초기화면: up as a box was clicked, none are left there when Esc brings it back (1.69.0), nor any for the box Esc's return gives the focus (1.70.0); the mouse onto a box takes them from the keyboard", h_gone and k_mouse, [h_gone, k_mouse])
 	Store.save = keep_s; main.apply_settings(); main.to_menu(); await _frames()
+
+## the 초기화면's look in a real window (1.75.0, the owner's pick of its mockup: "어 이 시안대로 만들어"): the camera before the
+## gantry crane, its trolley's underside just where the ropes to the name's container go up to; the boxes' steel and the name's
+## container drawn by the graphics card in their colours (the shaders compiled and ran); the container swaying, held still with
+## 움직임 줄이기; between the 초기화면 and the 메인메뉴 a glide, not a jump (at once with 움직임 줄이기); the lamps' hum there alone
+## (and not with 번쩍임 줄이기); from a stage played since, the yard of stage 1 built again behind it
+func _title_look_check() -> void:
+	var ui = main.ui; main.to_title(); await _glided()
+	var T: Vector3 = main.world.title_hook(); var vp: Vector2 = ui.get_viewport_rect().size; var on: Vector2 = main.cam.unproject_position(T)
+	var hooked: bool = is_finite(T.x) and absf(on.y - ui.title_hook_y()) <= 2.0 and absf(on.x - vp.x / 2.0) <= 1.0 and ui.title_hook.distance_to(on) <= 0.5 and ui.title_settle == 1.0 and ui.title_rig.visible
+	var img := get_viewport().get_texture().get_image(); var px := float(img.get_width()) / vp.x
+	var avg := func(r: Rect2) -> Color:
+		var c := Color(0, 0, 0, 0); var n := 0
+		for y in 6:
+			for x in 6:
+				var p := (r.position + r.size * Vector2((x + 0.5) / 6.0, (y + 0.5) / 6.0)) * px; c += img.get_pixel(int(p.x), int(p.y)); n += 1
+		return c / float(n)
+	var side := func(c: Control) -> Rect2:   # (a box's left end, between its corner post and its placard: steel alone)
+		var r: Rect2 = c.get_global_rect(); return Rect2(r.position.x + 12.0, r.position.y + 12.0, r.size.x * 0.14, r.size.y - 24.0)
+	var c_easy: Color = avg.call(side.call(ui.title_btns.easy)); var c_hard: Color = avg.call(side.call(ui.title_btns.hard)); var c_name: Color = avg.call(side.call(ui.title_rig))
+	var colours: bool = c_easy.g > c_easy.r + 0.05 and c_easy.g > c_easy.b + 0.05 and c_hard.r > c_hard.g + 0.1 and c_hard.r > c_hard.b + 0.1 and c_name.b > c_name.r + 0.03
+	var sway: Array = []
+	for i in 10:
+		await _wait(0.15); sway.push_back(rad_to_deg(ui.title_rig.rotation))
+	var buzz_t: bool = main.world.title_buzz
+	Store.settings.flashLess = true; main.apply_settings(); await _frames(2); var buzz_flash: bool = main.world.title_buzz; Store.settings.flashLess = false; main.apply_settings()
+	check("1.75.0 (the owner's pick of the mockup): the 초기화면's camera before the gantry crane, its trolley's underside where the ropes to the name's container go up to (within 2 points); the boxes' steel and the container drawn in their colours (이지모드 green, 하드모드 red, the name blue); the container swaying on its ropes; the lamps humming (not with 번쩍임 줄이기)",
+		hooked and colours and sway.max() - sway.min() > 0.05 and buzz_t and not buzz_flash, [T, on, ui.title_hook_y(), ui.title_hook, ui.title_settle, c_easy, c_hard, c_name, sway, buzz_t, buzz_flash])
+	# (the glide: to the 메인메뉴's circle round the yard and back, each at its end, and no jump on the way: no step of the camera's
+	# in a frame over a fourteenth of the way (a frame's time is held to 0.05 s: 1.2 s takes 24 frames at the least)
+	# with 움직임 줄이기 there at once, and the container held at -0.7)
+	var steps := func() -> Array:
+		var most := 0.0; var from: Vector3 = main.cam.position; var was := from; var t := 0.0
+		while main.cam_k < 1.0 and t < 20.0:
+			await _frames(1); t += get_process_delta_time(); most = maxf(most, main.cam.position.distance_to(was)); was = main.cam.position
+		return [most, main.cam.position, from.distance_to(main.cam.position)]
+	main.to_menu(); await _frames(1); var g_out: Array = await steps.call()
+	var circled: bool = absf(Vector2((g_out[1] as Vector3).x, (g_out[1] as Vector3).z).length() - 42.0) < 0.5 and ui.title_settle == 0.0 and not main.world.title_buzz
+	main.to_title(); await _frames(1); var g_in: Array = await steps.call(); await _frames(2)
+	var at_crane: bool = main.cam.position.distance_to(Vector3(T.x, 8.0, T.z + 17.5)) < 0.01
+	Store.settings.motionLess = true; main.apply_settings(); main.to_menu(); await _frames(2); var calm_jump: bool = main.cam_k == 1.0
+	main.to_title(); await _frames(3); var calm_held: bool = main.cam_k == 1.0 and is_equal_approx(rad_to_deg(ui.title_rig.rotation), -0.7)
+	Store.settings.motionLess = false; main.apply_settings()
+	check("1.75.0: from the 초기화면 to the 메인메뉴's circle round the yard and back, the camera glides (no jump: no step in a frame over a fourteenth of the way) and ends where each wants it; with 움직임 줄이기 it is there at once and the container still",
+		g_out[0] < float(g_out[2]) / 14.0 and g_out[2] > 5.0 and circled and g_in[0] < float(g_in[2]) / 14.0 and g_in[2] > 5.0 and at_crane and calm_jump and calm_held, [g_out, circled, g_in, at_crane, calm_jump, calm_held])
+	# (a stage played since: its world is behind the 메인메뉴; back on the 초기화면 the yard of stage 1 is built again, the crane there)
+	main.world.build_stage(2); main.to_menu(); await _frames(3); var b_menu: int = main.world.built
+	main.to_title(); await _glided(); var T2: Vector3 = main.world.title_hook()
+	check("1.75.0: back on the 초기화면 from a stage played since (its world behind the 메인메뉴), the yard of stage 1 is built again and the camera stands before its crane",
+		b_menu == 2 and main.world.built == 1 and is_finite(T2.x) and main.cam.position.distance_to(Vector3(T2.x, 8.0, T2.z + 17.5)) < 0.01 and ui.audit().is_empty(), [b_menu, main.world.built, T2, main.cam.position, ui.audit()])
+
+## the camera's glide between the 초기화면 and the 메인메뉴 over (main.cam_k), and a few frames more
+func _glided() -> void:
+	var t := 0.0
+	while main.cam_k < 1.0 and t < 20.0:
+		await _frames(1); t += get_process_delta_time()
+	await _frames(3)
 
 ## 이지모드 on a computer (1.70.0, the owner's: the view kicking and shaking as you shoot made them sick; a phone's did not): its
 ## shots leave the view where you hold it, neither kicked up or aside nor shaken; the gun still kicks in your hands. 하드모드 as before

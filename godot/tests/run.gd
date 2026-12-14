@@ -7240,12 +7240,91 @@ func _accounts() -> void:
 	check("1.70.0 (the owner's): on the Android app and a tablet the 초기화면 is one box, 게임시작, in the very middle, into the 메인메뉴 in 이지모드 (the 하드모드 played last put aside, its progress its own); the chip offers no other mode",
 		eo_boxes == ["start"] and eo_word == "게임시작" and absf(eo_r.get_center().x - 640.0) <= 1.0 and absf(eo_r.get_center().y - 360.0) <= 1.0 and eo_in and eo_back == ["easy", "hard", "login"],
 		[eo_boxes, eo_word, eo_r, eo_in, au.mode_chip.text, eo_hard_money, eo_back])
+	_title_look(au)
 	au.free()
 	C.changed.disconnect(on_ev); C._forget()
 	for f in ["account_check", "account_check_before"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://%s.json" % f))
 	C.store_key = "account"; C.rounds = K.ROUNDS; C.idle = Callable(); C.mute()   # (and nothing goes to a server for the rest of the checks either)
 	await _modes_apart()
 	Store.save = keep_save; Store.fix_save(); Store.money_lock = keep_locks[0]; Store.ivory_lock = keep_locks[1]; Store.own_lock = keep_locks[2]; Store.persist()
+
+## the 초기화면's look (1.75.0, the owner's pick of its mockup: "어 이 시안대로 만들어"), on the screens' Ui of the accounts' checks
+func _title_look(au: Ui) -> void:
+	# at each size the game is played at (a computer's three, a phone's, a Galaxy's, a low phone's, upright, a tablet's enlarged),
+	# with three boxes or 게임시작 alone: the boxes in the very middle one under another, inside the screen, a finger's size on a
+	# phone's (300 x 60 and more), each one's word inside it, on a phone's browser who a mode is for whole on its sticker inside its
+	# box; the name's container over them and clear of them, inside the screen, its rig under a little rope from the trolley's
+	# underside (hook_y), which is on the screen; none only where the screen is too low for it (a low phone's, with three boxes)
+	var at := [[Vector2(1280, 720), 1.0, false], [Vector2(1366, 768), 1.0, false], [Vector2(1920, 1080), 1.0, false], [Vector2(915, 412), 1.0, true],
+		[Vector2(780, 360), 1.0, true], [Vector2(740, 320), 1.0, true], [Vector2(412, 915), 1.0, true], [Vector2(800, 500), 1.6, true]]
+	var bad: Array = []; var no_name: Array = []; var stickers := 0
+	for eo in [false, true]:
+		Store.easy_only = eo
+		for s: Array in at:
+			au.size = s[0]; au.zoom = s[1]; au.is_touch = s[2]; au.refresh_title()
+			var sz: Vector2 = s[0]; var keys: Array = au.title_keys(); var g: Array = au._title_geo(); var tag := "%dx%d%s" % [sz.x, sz.y, " app" if eo else ""]
+			var rs: Array = keys.map(func(k): return (au.title_btns[k] as Button).get_rect()); var screen := Rect2(Vector2.ZERO, sz)
+			for i in rs.size():
+				var r: Rect2 = rs[i]; var b: Button = au.title_btns[keys[i]]; var L: Dictionary = au.plate_lay(b)
+				if not screen.encloses(r) or absf(r.get_center().x - sz.x / 2.0) > 1.0 or r.size.y < 44.0: bad.push_back([tag, keys[i], r])
+				if au._mode() != "pc" and (r.size.x < 300.0 or r.size.y < 60.0): bad.push_back([tag, keys[i], "finger", r])
+				if i > 0 and (rs[i - 1] as Rect2).end.y >= r.position.y: bad.push_back([tag, keys[i], "stack"])
+				if (L.word_at as Vector2).x < 4.0 or (L.word_at as Vector2).x + au._tw(au.f_title, str(L.word), int(L.fs)) > r.size.x - 4.0: bad.push_back([tag, keys[i], "word", L.word_at])
+				if au.TITLE_HINT.has(keys[i]) and au.hint_in_box():
+					var post := maxf(4.0, roundf(r.size.y * 0.075)); var rail := maxf(4.0, roundf(r.size.y * 0.07)); stickers += 1
+					if str(L.sub) != au.TITLE_HINT[keys[i]] or not Rect2(post, rail, r.size.x - 2.0 * post, r.size.y - 2.0 * rail).encloses(L.sticker): bad.push_back([tag, keys[i], "sticker", L.sub, L.sticker])
+			if absf(((rs[0] as Rect2).position.y + (rs[-1] as Rect2).end.y) / 2.0 - sz.y / 2.0) > 1.0: bad.push_back([tag, "middle"])
+			var lay: Dictionary = au.title_lay
+			if not lay.shown:
+				no_name.push_back(tag); continue
+			var nr: Rect2 = lay.rect; var rig_top: float = nr.position.y - TitleArt.rig_h(nr.size.y)
+			if not screen.encloses(nr) or nr.end.y > (rs[0] as Rect2).position.y - float(g[16]) + 0.5 or absf(nr.get_center().x - sz.x / 2.0) > 1.0 or float(lay.hook_y) < 0.0 or float(lay.hook_y) > rig_top - 2.0 \
+				or not au.title_rig.visible or au.title_rig.position != nr.position:
+				bad.push_back([tag, "name", nr, lay.hook_y])
+	Store.easy_only = false; au.zoom = 1.0; au.is_touch = false; au.size = Vector2(1280, 720); au.refresh_title()
+	check("1.75.0 (the owner's pick of the mockup): at every size, with three boxes or 게임시작 alone, the 초기화면's boxes in the very middle one under another, inside the screen, a finger's size on a phone, their words inside them, on a phone's browser who a mode is for whole on a sticker in its box; the name's container over them, clear of them, its rig under a rope from the trolley on the screen; none only on a low phone's screen with three boxes",
+		bad.is_empty() and no_name == ["740x320"] and stickers == 10, [bad, no_name, stickers])
+	# the boxes' states as the mockup's: lit (the mouse over it, chosen, or on a phone the first box, the one to press) 2 points
+	# up, its steel 1.03 bright and more saturated; pressed 2 down and 0.8 bright; 로그인's zinc lit 1.08; shut, grey and dark;
+	# with 움직임 줄이기 nothing lifts or sinks. Rung (the amber ring) when chosen with a key, or on a computer where the focus is
+	var eb: Button = au.title_btns.easy; var zb: Button = au.title_btns.login; var hb: Button = au.title_btns.hard
+	var st := func(b: Button, v: Dictionary) -> Array:
+		b.set_meta("v", v); au._plate_show(b); var m: ShaderMaterial = (b.get_node("Skin") as ColorRect).material
+		return [(b.get_node("Word") as Control).position.y, snappedf(float(m.get_shader_parameter("bright")), 0.001), snappedf(float(m.get_shader_parameter("sat")), 0.001), float(m.get_shader_parameter("grey"))]
+	var s_rest: Array = st.call(eb, {"lit": 0.0, "press": 0.0, "ring": 0.0}); var s_lit: Array = st.call(eb, {"lit": 1.0, "press": 0.0, "ring": 1.0})
+	var s_down: Array = st.call(eb, {"lit": 1.0, "press": 1.0, "ring": 1.0}); var z_lit: Array = st.call(zb, {"lit": 1.0, "press": 0.0, "ring": 0.0})
+	Ui.calm = true; var s_calm: Array = st.call(eb, {"lit": 1.0, "press": 0.0, "ring": 0.0}); Ui.calm = false
+	zb.disabled = true; var z_shut: Array = st.call(zb, {"lit": 0.0, "press": 0.0, "ring": 0.0}); zb.disabled = false
+	for b: Button in [eb, zb]: st.call(b, {"lit": 0.0, "press": 0.0, "ring": 0.0})
+	au.key_mode = false; hb.grab_focus(); var f_pc: Dictionary = au.plate_state(hb); var f_other: Dictionary = au.plate_state(eb)
+	au.is_touch = true; var f_touch: Dictionary = au.plate_state(hb); var f_hero: Dictionary = au.plate_state(eb)
+	au.key_mode = true; var f_key: Dictionary = au.plate_state(hb); au.key_mode = false; au.is_touch = false; hb.release_focus()
+	var none := {"lit": 0.0, "press": 0.0, "ring": 0.0}
+	check("1.75.0: the 초기화면's boxes lit as the mockup's (2 points up, the steel 1.03 bright and 1.12 saturated; 로그인's zinc 1.08), pressed 2 down and 0.8 bright, shut grey and dark; with 움직임 줄이기 none moves; the amber ring for the box chosen with a key (a computer's focus), on a phone the first box lit as the one to press",
+		s_rest == [0.0, 0.8, 1.0, 0.0] and s_lit == [-2.0, 1.03, 1.12, 0.0] and s_down == [2.0, 0.8, 1.05, 0.0] and z_lit[1] == 1.08 and s_calm[0] == 0.0 and z_shut[1] == 0.62 and z_shut[3] == 0.9
+		and f_pc == {"lit": 1.0, "press": 0.0, "ring": 1.0} and f_other == none and f_touch == none and f_hero == {"lit": 1.0, "press": 0.0, "ring": 0.0} and f_key.ring == 1.0,
+		[s_rest, s_lit, s_down, z_lit, s_calm, z_shut, f_pc, f_other, f_touch, f_hero, f_key])
+	# the name's container sways on its ropes about the trolley's underside (its pivot), a degree and a bit about -0.7; with
+	# 움직임 줄이기 held at -0.7 and the mist still. Who a mode is for on its cargo tag: 2.35 times its words' height, its eyelet's end
+	# 0.78 of that on their left, the words in the dark ink, SemiBold
+	var nr0: Rect2 = au.title_lay.rect; var sway: Array = []
+	for i in 16:
+		au._title_anim(0.25); sway.push_back(rad_to_deg(au.title_rig.rotation))
+	var pivot: Vector2 = au.title_rig.pivot_offset
+	Ui.calm = true; au._title_anim(0.25); var held := rad_to_deg(au.title_rig.rotation); var mist0: float = au.title_mist_t; au._title_anim(0.5); var mist_still: bool = au.title_mist_t == mist0; Ui.calm = false
+	var lo: float = sway.min(); var hi: float = sway.max()
+	au.title_keyed = true; hb.grab_focus(); var tg_fs := int(au._title_geo()[4]) + 1; var tg_th := roundf(tg_fs * 2.35)
+	var tg: Array = [au.title_hint.visible, au.title_hint.size.y, (au.title_hint.get_theme_stylebox("panel") as StyleBox).content_margin_left, au.title_hint_lbl.get_theme_font("font") == au.f_bold, au.title_hint_lbl.get_theme_color("font_color") == TitleArt.TAG_INK]
+	hb.release_focus(); au.title_keyed = false
+	check("1.75.0: the name's container sways on its ropes about the trolley's underside, a degree and a bit about -0.7 (held at -0.7 with 움직임 줄이기, the mist still too); who a mode is for on a cargo tag 2.35 times its words' height, the words SemiBold in the tag's dark ink",
+		hi - lo > 0.3 and lo >= -1.45 and hi <= 0.05 and is_equal_approx(held, -0.7) and mist_still and pivot.is_equal_approx(Vector2(nr0.size.x / 2.0, float(au.title_lay.hook_y) - nr0.position.y))
+		and tg[0] and absf(float(tg[1]) - tg_th) <= 1.0 and float(tg[2]) == roundf(tg_th * 0.78) and tg[3] and tg[4], [lo, hi, held, mist_still, pivot, nr0, tg, tg_th])
+	# the lamps behind the 초기화면 (World.buzz): their hum a few percent, and every 7.3 s the second nearest catching twice
+	var hum: Array = []
+	for i in 40: hum.push_back(World.buzz(i * 0.173 + 0.3, 0))
+	check("1.75.0: behind the 초기화면 the lamps hum a few percent (3 % at most), and every 7.3 s the second nearest catches twice, dimmed to about half",
+		hum.all(func(v): return absf(float(v) - 1.0) <= 0.031) and World.buzz(0.03, 1) < 0.6 and World.buzz(7.3 * 3.0 + 0.18, 1) < 0.6 and World.buzz(7.3 * 3.0 + 0.1, 1) > 0.95 and World.buzz(3.0, 1) > 0.95,
+		[hum.min(), hum.max(), World.buzz(0.03, 1), World.buzz(3.0, 1)])
 
 ## each mode its own progress (1.70.0, the owner's: "진행 상황은 두 모드가 같이 쓰면 안돼. 기록, 클리어, 가방 돈, 무기가 모두
 ## 각각 저장되야해"): Store.align swaps them as the mode does, Store.by_mode reads both from a save, Cloud compares them mode by mode

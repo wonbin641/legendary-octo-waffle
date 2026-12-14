@@ -296,18 +296,26 @@ func build() -> void:
 # Three oblong boxes one under another in the middle of the screen: 이지모드, 하드모드, 로그인. A mode's box goes into the 메인메뉴
 # (the stage board) in that mode, as whoever is signed in on this device or as a guest; 로그인 goes into the 메인메뉴 of the mode
 # played last (the account brings it from any device: Store.wanted), by way of the account's screen when nobody is signed in yet.
-# The 메인메뉴's back button, Esc and its mode chip come back here (main.to_title). In the console's look: the dimmed yard behind,
-# the boxes framed as its panels, the amber kept for the focus.
+# The 메인메뉴's back button, Esc and its mode chip come back here (main.to_title).
 # 1.69.0 (the owner's): the two modes' boxes say their names only (what each turns on, the line under them until then, is gone);
 # who each is for shows beside the mouse while it is over the box (TITLE_HINT, written as the owner gave it, its spacing set).
 # 1.70.0 (the owner's): the mouse's words wait 0.3 s (TITLE_WAIT); a mode's box chosen with the keyboard (or a pad) has them
 # beside it; on a phone's browser they are the small line under the box's name (no mouse to hold over it). 로그인's line under
 # it only says who is signed in (a guest's "바로 전에 하던 모드로 · 진행 상황은 계정에" is gone). On the Android app and a tablet
-# (Store.easy_only: 이지모드 alone there) one box, 게임시작, into the 메인메뉴 in 이지모드
+# (Store.easy_only: 이지모드 alone there) one box, 게임시작, into the 메인메뉴 in 이지모드.
+# 1.75.0 (the owner's pick of its mockup: "어 이 시안대로 만들어"): the yard's own things in place of the console's panels
+# (TitleArt). Each mode's box is a container's ribbed steel, 이지모드 green and 하드모드 red, with a dangerous-goods placard
+# (a lock-on sight, a skull); 게임시작 green with a go sign; 로그인 the riveted zinc data plate off a container's door. The game's
+# name is painted on a container the gantry crane at (24, 22) holds up over them on its four ropes (main.title_view stands the
+# camera before that crane and puts its trolley where the ropes want it, title_hook_y); it sways a little, still with 움직임
+# 줄이기. Who a mode is for is on a manila cargo tag (on a piece of twine from the pointer, or beside the box chosen with a key);
+# on a phone's browser on a cream sticker under the mode's word. A box the mouse is over or the keyboard has chosen is lit
+# and lifts 2 points, a phone's first box lit as the one to press; chosen with a key (or a pad) an amber ring goes round it;
+# pressed, it sinks 2. Behind them the yard darkens to its edges and its foot, a thin mist drifting over the ground
 const TITLE_HINT := {"easy": "초등학생, 유아 수준입니다", "hard": "일반적인 FPS를 해봤습니다"}
 const TITLE_WAIT := 0.3   # how long the mouse is over a mode's box before who it is for shows
 var title_btns := {}   # "easy", "hard", "login", and "start" (게임시작: the Android app's and a tablet's alone)
-var title_hint: PanelContainer   # the words beside the mouse (or the box chosen with the keyboard) over 이지모드 or 하드모드
+var title_hint: PanelContainer   # the words beside the mouse (or the box chosen with the keyboard) over 이지모드 or 하드모드: a cargo tag
 var title_hint_lbl: Label
 var title_hint_key := ""   # the box they are shown for ("": none shown)
 var title_hint_by := ""    # shown by the "mouse" or by a "key"
@@ -315,27 +323,42 @@ var title_wait_key := ""   # the mode's box the mouse is waiting over ("": none)
 var title_wait := 0.0      # how much longer it waits
 var title_mouse := Vector2.ZERO   # where the mouse is on the 초기화면 (the words go by it once the wait is over)
 var title_keyed := false   # the last thing pressed was a key (a keyboard's or a pad's): the focus it moves shows the words
-var title_brand: Control
+var title_brand: Control   # the game's name on its container (title_rig), and what holds it up
+var title_rig: Control     # the container: it sways about the trolley's underside (its pivot)
+var title_air: ColorRect   # the yard's edges and foot darkened, and the mist (TitleArt.AIR_GLSL)
+var title_hook := Vector2.INF   # where the trolley's underside is on the screen (main, as it draws the yard); INF: not known
+var title_settle := 1.0    # how far the camera has come to the crane (main): the container shows as it gets there
+var title_t := 0.0         # the 초기화면's own time (the sway)
+var title_mist_t := 0.0    # the mist's (stopped with 움직임 줄이기)
+var title_lay := {}        # the layout as last worked out: the name's container (rect, letters, code) and the trolley's height
+var _rig_hook := Vector2.INF   # the ropes' top as last drawn (in the container's own units)
 var title_login := false   # the account's screen opened from 로그인: once signed in (and the progress settled), on into the 메인메뉴
 var do_title: Callable     # back to the 초기화면 (main.to_title)
 
 func _build_title() -> void:
 	var root := Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.visible = false; add_child(root); screens["title"] = root
-	var dim := ColorRect.new(); dim.color = Color(NIGHT, 0.5); dim.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(dim)
-	title_brand = Control.new(); title_brand.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(title_brand); title_brand.draw.connect(_draw_title_brand)
+	title_air = ColorRect.new(); title_air.color = Color.WHITE; title_air.material = TitleArt.material("air"); title_air.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_air.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(title_air)
+	title_brand = Control.new(); title_brand.mouse_filter = Control.MOUSE_FILTER_IGNORE; title_brand.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(title_brand)
+	title_rig = Control.new(); title_rig.mouse_filter = Control.MOUSE_FILTER_IGNORE; title_brand.add_child(title_rig); title_rig.draw.connect(_draw_rig)
+	var skin := ColorRect.new(); skin.name = "Skin"; skin.mouse_filter = Control.MOUSE_FILTER_IGNORE; skin.material = TitleArt.material("steel"); title_rig.add_child(skin)
+	var m: ShaderMaterial = skin.material; m.set_shader_parameter("col", _rgb(TitleArt.steel_of("name"))); m.set_shader_parameter("seed", 70.0); m.set_shader_parameter("glow_up", 0.16)
+	var paint := Control.new(); paint.name = "Paint"; paint.mouse_filter = Control.MOUSE_FILTER_IGNORE; paint.material = TitleArt.material("spray"); title_rig.add_child(paint); paint.draw.connect(_draw_name.bind(paint))
+	var code := Control.new(); code.name = "Code"; code.mouse_filter = Control.MOUSE_FILTER_IGNORE; title_rig.add_child(code); code.draw.connect(_draw_code.bind(code))   # (stencilled, not sprayed: small)
+	var spray := TitleArt.material("spray")
 	for k in ["easy", "hard", "login", "start"]:
 		var b := Button.new(); b.focus_mode = Control.FOCUS_ALL; b.set_meta("key", k); b.set_meta("label", "로그인" if k == "login" else ("게임시작" if k == "start" else Store.MODE_NAME[k]))
-		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
-			var sb := StyleBoxFlat.new()
-			match st:
-				"focus": sb.draw_center = false; sb.border_color = SODIUM; sb.set_border_width_all(2); sb.set_expand_margin_all(2)
-				"disabled": sb.bg_color = Color(NIGHT, 0.7); sb.border_color = Color(STEEL, 0.2); sb.set_border_width_all(1)
-				"pressed": sb.bg_color = Color(INK, 0.16); sb.border_color = Color(INK, 0.9); sb.set_border_width_all(1)
-				"hover": sb.bg_color = Color(NIGHT, 0.97); sb.border_color = Color(INK, 0.75); sb.set_border_width_all(1)
-				_: sb.bg_color = Color(NIGHT, 0.9); sb.border_color = LINE; sb.set_border_width_all(1)
-			b.add_theme_stylebox_override(st, sb)
-		b.draw.connect(_draw_title_box.bind(b)); b.pressed.connect(_title_press.bind(k)); b.gui_input.connect(_shut_press.bind(b))   # (shut, 로그인 shakes)
-		b.button_down.connect(b.queue_redraw); b.button_up.connect(b.queue_redraw)
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]: b.add_theme_stylebox_override(st, StyleBoxEmpty.new())   # (its parts draw it)
+		# its parts, each over the one before: its shadow, glow and ring; its steel; its placard or key and the lines under its
+		# word; its word, sprayed on. They lift and sink as it does, the box itself (what is pressed) staying where it is
+		var back := _plate_part(b, "Back"); back.draw.connect(_draw_plate_back.bind(b))
+		var sk := ColorRect.new(); sk.name = "Skin"; sk.mouse_filter = Control.MOUSE_FILTER_IGNORE; sk.material = TitleArt.material("steel"); b.add_child(sk)
+		var sm: ShaderMaterial = sk.material; sm.set_shader_parameter("col", _rgb(TitleArt.steel_of(k))); sm.set_shader_parameter("zinc", 1.0 if k == "login" else 0.0)
+		sm.set_shader_parameter("seed", {"easy": 11.0, "hard": 23.0, "login": 12.0, "start": 31.0}[k])
+		var face := _plate_part(b, "Face"); face.draw.connect(_draw_plate_face.bind(b))
+		var word := _plate_part(b, "Word"); word.material = spray; word.draw.connect(_draw_plate_word.bind(b))
+		b.set_meta("v", {"lit": 0.0, "press": 0.0, "ring": 0.0})   # (how lit, pressed and ringed it is shown: eased to what it is, _title_anim)
+		b.pressed.connect(_title_press.bind(k)); b.gui_input.connect(_shut_press.bind(b))   # (shut, 로그인 shakes)
 		if TITLE_HINT.has(k):
 			b.gui_input.connect(_title_hover.bind(b)); b.mouse_exited.connect(_title_leave.bind(k))
 			b.focus_entered.connect(_title_focus.bind(b)); b.focus_exited.connect(_title_unfocus.bind(k))
@@ -343,49 +366,204 @@ func _build_title() -> void:
 	for k in ["easy", "start"]: (title_btns[k] as Button).set_meta("first", true)   # (one of them is there: title_keys)
 	# (after the boxes, so drawn over them; never in the mouse's way)
 	title_hint = PanelContainer.new(); title_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE; title_hint.visible = false
-	var hs := _box(Color(NIGHT, 0.97), Color(INK, 0.75)); hs.content_margin_left = 12; hs.content_margin_right = 12; hs.content_margin_top = 7; hs.content_margin_bottom = 8
-	title_hint.add_theme_stylebox_override("panel", hs)
-	title_hint_lbl = lbl("", f_body, 14, INK); title_hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE; title_hint.add_child(title_hint_lbl)
+	title_hint.add_theme_stylebox_override("panel", StyleBoxEmpty.new()); title_hint.draw.connect(_draw_tag)   # (the tag under the words: TitleArt.tag)
+	title_hint_lbl = lbl("", f_bold, 14, TitleArt.TAG_INK); title_hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE; title_hint.add_child(title_hint_lbl)
 	root.add_child(title_hint); root.visibility_changed.connect(_title_unhint)
+func _plate_part(b: Button, n: String) -> Control:
+	var c := Control.new(); c.name = n; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(c); return c
+static func _rgb(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b)
 
 ## the boxes there are: 게임시작 alone on the Android app and a tablet (이지모드 alone there, 1.70.0), else the modes and 로그인
 func title_keys() -> Array:
 	return ["start"] if Store.easy_only else ["easy", "hard", "login"]
-## the boxes' size for the screen: [width, height, gap, the word's size, the line under it]
+## the 초기화면's sizes for the screen (1.75.0, the mockup's; a phone's three boxes 60 high, a finger's and more): [0] a mode's
+## box's width, [1] its height, [2] the gap between the boxes, [3] a mode's word's size, [4] the line under it (a phone's
+## browser's sticker; the words beside the mouse are a size up), [5] 로그인's width, [6] its height, [7] its word's size, [8]
+## the line under it, [9] the name's container's width, [10] its height, [11] its letters' size, [12] its code shown, [13]
+## 게임시작's width, [14] its height, [15] its word's size, [16] the room between the name's container and the boxes
 func _title_geo() -> Array:
 	match _mode():
-		"pc": return [400.0, 86.0, 16.0, 32, 13]
-		"portrait": return [minf(360.0, size.x - 40.0), 76.0, 14.0, 28, 12]
-	return [340.0, 66.0, 10.0, 25, 11]
+		"pc": return [400.0, 86.0, 14.0, 34, 13, 300.0, 56.0, 24, 12, 480.0, 108.0, 64, true, 420.0, 92.0, 36, 24.0]
+		"portrait":
+			var w := minf(360.0, size.x - 40.0)
+			return [w, 76.0, 14.0, 30, 12, minf(300.0, w), 60.0, 22, 12, minf(340.0, size.x - 40.0), 76.0, 46, false, minf(380.0, size.x - 40.0), 84.0, 34, 16.0]
+	return [340.0, 60.0, 8.0, 24, 11, 300.0, 60.0, 20, 11, 300.0, 62.0, 38, false, 380.0, 84.0, 34, 8.0]
+## the name's container as the 초기화면 would have it at its biggest: [width, height, letters, code]. The Android app's and a
+## tablet's (게임시작 alone: room to spare) bigger, as the mockup's
+func _name_geo(g: Array) -> Array:
+	if Store.easy_only and _mode() != "pc": return [340.0, 76.0, 52, false]
+	return [g[9], g[10], g[11], g[12]]
 func _layout_title() -> void:
 	if title_btns.is_empty(): return
-	var g := _title_geo(); var w: float = g[0]; var h: float = g[1]; var gap: float = g[2]; var keys := title_keys(); var n := float(keys.size())
-	var top := roundf((size.y - (n * h + (n - 1.0) * gap)) / 2.0); var x := roundf((size.x - w) / 2.0)   # (in the very middle)
+	var g := _title_geo(); var keys := title_keys(); var ws: Array = []; var hs: Array = []
+	for k in keys:
+		ws.push_back(_login_w(g) if k == "login" else (g[13] if k == "start" else g[0])); hs.push_back(g[6] if k == "login" else (g[14] if k == "start" else g[1]))
+	var tot: float = float(g[2]) * (keys.size() - 1)
+	for h: float in hs: tot += h
+	var top := roundf((size.y - tot) / 2.0); var y := top   # (in the very middle)
 	for k in title_btns: (title_btns[k] as Button).visible = keys.has(k)
 	for i in keys.size():
-		var b: Button = title_btns[keys[i]]; b.position = Vector2(x, top + i * (h + gap)); b.size = Vector2(w, h)
-	var bg := 24.0 if _mode() == "pc" else 12.0; var bh := minf(top - bg - 6.0, 120.0 if _mode() == "pc" else 70.0)   # (the name above them, where there is room)
-	title_brand.position = Vector2(0, top - bh - bg); title_brand.size = Vector2(size.x, bh); title_brand.visible = bh >= 40.0
-	title_brand.queue_redraw()
-func _draw_title_brand() -> void:
-	var pc := _mode() == "pc"; var fs := 64 if pc else (40 if title_brand.size.y >= 60.0 else 32)
-	var w1 := _tw(f_title, "야르 ", fs); var w := w1 + _tw(f_title, "07", fs); var x := (title_brand.size.x - w) / 2.0
-	var y := title_brand.size.y - (22.0 if pc else 6.0)
-	title_brand.draw_string(f_title, Vector2(x, y), "야르", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK); title_brand.draw_string(f_title, Vector2(x + w1, y), "07", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, SODIUM)
-	if pc:
-		var t := "단독 작전 · 작업 지시서"; title_brand.draw_string(f_mono, Vector2((title_brand.size.x - _tw(f_mono, t, 11)) / 2.0, title_brand.size.y - 2.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL)
-## a box: the console's corner brackets and its word; under it, a line where there is one (title_sub). A word alone in the middle
-func _draw_title_box(b: Button) -> void:
-	var g := _title_geo(); var k := str(b.get_meta("key")); var r := Rect2(Vector2.ZERO, b.size)
-	_brackets(b, r)
-	var word := str(b.get_meta("label")); var fs: int = g[3]; var ss: int = g[4]
-	var sub := title_sub(k); var shut := b.disabled
-	var col := Color(STEEL, 0.85) if shut else INK
-	var wy := _base(f_title, fs, 0.0, b.size.y - (ss + 8.0)) if sub != "" else _base(f_title, fs, 0.0, b.size.y); var sy := wy + float(ss) + 10.0
-	b.draw_string(f_title, Vector2((b.size.x - _tw(f_title, word, fs)) / 2.0, wy), word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
-	if sub == "": return
-	sub = _cut(sub, f_body, ss, b.size.x - 28.0)
-	b.draw_string(f_body, Vector2((b.size.x - _tw(f_body, sub, ss)) / 2.0, sy), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, ss, ALARM if (k == "login" and Cloud.asking()) else STEEL)
+		var b: Button = title_btns[keys[i]]; b.position = Vector2(roundf((size.x - float(ws[i])) / 2.0), y); b.size = Vector2(ws[i], hs[i]); y += float(hs[i]) + float(g[2])
+		var sm: ShaderMaterial = (b.get_node("Skin") as ColorRect).material; sm.set_shader_parameter("wh", b.size); sm.set_shader_parameter("rib", 10.0 if _mode() == "pc" else 8.0)
+		_plate_show(b)
+	# the name's container over them, as big as the room above allows: its rig and a little rope over it, the trolley's
+	# underside a little below the screen's top (hook_min). None on a screen too low for it (under 34 high), the crane alone
+	var ng := _name_geo(g); var hook_min := roundf(size.y * 0.046); var bottom := top - float(g[16])
+	var lh := minf(float(ng[1]), bottom - TitleArt.rig_h(ng[1]) - 6.0 - hook_min); var shown := lh >= 34.0
+	var r := Rect2()
+	if shown:
+		var lw := roundf(float(ng[0]) * lh / float(ng[1])); r = Rect2(roundf((size.x - lw) / 2.0), bottom - lh, lw, lh)
+	var hook_y: float = maxf(hook_min, r.position.y - TitleArt.rig_h(lh) - roundf(size.y * 0.038)) if shown else hook_min
+	title_lay = {"rect": r, "fs": roundi(float(ng[2]) * lh / float(ng[1])) if shown else 0, "code": bool(ng[3]) and lh >= 90.0, "hook_y": hook_y, "shown": shown}
+	title_rig.visible = shown; title_rig.position = r.position; title_rig.size = r.size
+	for c in title_rig.get_children(): (c as Control).position = Vector2.ZERO; (c as Control).size = r.size
+	var nm: ShaderMaterial = (title_rig.get_node("Skin") as ColorRect).material; nm.set_shader_parameter("wh", r.size); nm.set_shader_parameter("rib", maxf(8.0, roundf(lh / 11.0)))
+	(title_air.material as ShaderMaterial).set_shader_parameter("wh", size)
+	_rig_hook = Vector2.INF; _title_rig_step()
+	for n in ["Paint", "Code"]: (title_rig.get_node(n) as Control).queue_redraw()
+## where the trolley's underside is to be on the screen, for the camera to put it there (main.title_view): above the ropes
+func title_hook_y() -> float: return float(title_lay.get("hook_y", roundf(size.y * 0.046)))
+## 로그인's plate as wide as what is on it needs (its key, its word, who is signed in: the mockup's 300 on a computer, or a
+## phone's), up to a mode's box's width; past that, the line under its word is cut with …
+func _login_w(g: Array) -> float:
+	var h: float = g[6]; var sub := title_sub("login"); var fs: int = g[7] if sub == "" else int(g[7]) - 3
+	var need := 2.0 * maxf(4.0, roundf(h * 0.11)) + roundf(h * 0.46) + 14.0 + maxf(_tw(f_title, "로그인", fs), _tw(f_bold, sub, int(g[8])) if sub != "" else 0.0) + 24.0
+	return clampf(ceilf(need), float(g[5]), float(g[0]))
+
+## the 초기화면's time going by (_process, while it is shown): each box shown as it is (lit, pressed, ringed: eased there in
+## about a tenth of a second), the container swaying from its ropes, the mist drifting
+func _title_anim(dt: float) -> void:
+	title_t += dt
+	if not calm: title_mist_t += dt
+	(title_air.material as ShaderMaterial).set_shader_parameter("t", title_mist_t)
+	var e := 1.0 - exp(-18.0 * dt)
+	for k in title_keys():
+		var b: Button = title_btns[k]; var v: Dictionary = b.get_meta("v"); var to := plate_state(b); var moved := false
+		for n: String in to:
+			var nv := lerpf(float(v[n]), float(to[n]), e)
+			if absf(nv - float(to[n])) < 0.004: nv = float(to[n])
+			if nv != float(v[n]): v[n] = nv; moved = true
+		if moved: _plate_show(b)
+	_title_rig_step()
+## what a box is as things stand: lit (the mouse over it, chosen with a key, pressed; on a phone the first box until a key is
+## pressed, the one to press), pressed (held down), ringed (chosen with a key or a pad: a finger's screen shows no focus)
+func plate_state(b: Button) -> Dictionary:
+	if b.disabled: return {"lit": 0.0, "press": 0.0, "ring": 0.0}
+	var dm := b.get_draw_mode(); var down := dm == BaseButton.DRAW_PRESSED or dm == BaseButton.DRAW_HOVER_PRESSED
+	var hover := not is_touch and (dm == BaseButton.DRAW_HOVER or dm == BaseButton.DRAW_HOVER_PRESSED)
+	var keyed := b.has_focus() and (not is_touch or key_mode); var hero := is_touch and not key_mode and b.has_meta("first")
+	return {"lit": 1.0 if (hover or keyed or down or hero) else 0.0, "press": 1.0 if down else 0.0, "ring": 1.0 if keyed else 0.0}
+## a box shown as its state is (v): its parts lifted or sunk (not with 움직임 줄이기), its steel's light (the mockup's filters:
+## a mode's box 0.8 bright, lit 1.03 and more saturated, pressed 0.8 again; shut, grey and dark)
+func _plate_show(b: Button) -> void:
+	var v: Dictionary = b.get_meta("v"); var zinc := str(b.get_meta("key")) == "login"; var lit: float = v.lit; var pr: float = v.press
+	var dy: float = 0.0 if calm else roundf(lerpf(-2.0 * lit, 2.0, pr) * 4.0) / 4.0
+	for c in b.get_children(): (c as Control).position = Vector2(0, dy); (c as Control).size = b.size
+	var m: ShaderMaterial = (b.get_node("Skin") as ColorRect).material
+	var bright: float = lerpf(lerpf(1.0, 1.08, lit), 0.85, pr) if zinc else lerpf(lerpf(0.8, 1.03, lit), 0.8, pr)
+	m.set_shader_parameter("bright", 0.62 if b.disabled else bright); m.set_shader_parameter("grey", 0.9 if b.disabled else 0.0)
+	m.set_shader_parameter("sat", 1.0 if zinc else lerpf(lerpf(1.0, 1.12, lit), 1.05, pr)); m.set_shader_parameter("lit", 0.0 if zinc else lit)
+	for n in ["Back", "Face", "Word"]: (b.get_node(n) as Control).queue_redraw()
+## the container on its ropes: its pivot where the trolley's underside is (main tells where: title_hook; not told, right over
+## it), swaying a degree and a bit about -0.7 (held at -0.7 with 움직임 줄이기), there as the camera comes to the crane
+func _title_rig_step() -> void:
+	if title_rig == null or not title_rig.visible or not title_lay.has("rect"): return
+	var r: Rect2 = title_lay.rect
+	var hook: Vector2 = title_hook - r.position if is_finite(title_hook.x) and is_finite(title_hook.y) else Vector2(r.size.x / 2.0, float(title_lay.hook_y) - r.position.y)
+	if not is_finite(_rig_hook.x) or hook.distance_to(_rig_hook) > 0.25: _rig_hook = hook; title_rig.queue_redraw()
+	title_rig.pivot_offset = hook
+	title_rig.rotation = deg_to_rad(-0.7 if calm else -0.7 + 0.55 * sin(title_t * TAU / 6.2) + 0.12 * sin(title_t * TAU / 2.3 + 1.1))
+	title_rig.modulate.a = smoothstep(0.6, 1.0, title_settle)
+
+## a box's shadow on the yard behind it (7 below and 14 soft; lit 11 and 20; pressed 3 and 6), its dark edge, and chosen with
+## a key, its amber glow and ring (the ring 2 wide, a dark band 2 wide outside it)
+func _draw_plate_back(b: Button) -> void:
+	var c: Control = b.get_node("Back"); var v: Dictionary = b.get_meta("v"); var r := Rect2(Vector2.ZERO, b.size)
+	var lit: float = v.lit; var pr: float = v.press; var ring: float = v.ring; var zinc := str(b.get_meta("key")) == "login"
+	var sb := StyleBoxFlat.new(); sb.bg_color = Color(0, 0, 0, 0)
+	sb.shadow_color = Color(0, 0, 0, lerpf(lerpf(0.55, 0.6, lit), 0.6, pr)); sb.shadow_size = roundi(lerpf(lerpf(10.0, 14.0, lit), 4.0, pr)); sb.shadow_offset = Vector2(0, lerpf(lerpf(7.0, 11.0, lit), 3.0, pr))
+	c.draw_style_box(sb, r)
+	if ring > 0.0:
+		var gl := StyleBoxFlat.new(); gl.bg_color = Color(0, 0, 0, 0); gl.set_expand_margin_all(lerpf(3.0, 2.0, pr))
+		gl.shadow_color = Color(SODIUM, lerpf(0.42, 0.32, pr) * ring); gl.shadow_size = roundi(lerpf(18.0, 13.0, pr)); c.draw_style_box(gl, r)
+	var edge := StyleBoxFlat.new(); edge.bg_color = Color(0, 0, 0, lerpf(0.6, 0.5, lit)); edge.set_expand_margin_all(1); edge.set_corner_radius_all(4 if zinc else 0); c.draw_style_box(edge, r)
+	if ring > 0.0:   # (filled, under the steel: what shows of them is the band and the ring, round 로그인's corners too)
+		var band := StyleBoxFlat.new(); band.bg_color = Color(NIGHT, 0.85 * ring); band.set_expand_margin_all(4); band.set_corner_radius_all(7 if zinc else 0); c.draw_style_box(band, r)
+		var rg := StyleBoxFlat.new(); rg.bg_color = Color(SODIUM, ring); rg.set_expand_margin_all(2); rg.set_corner_radius_all(5 if zinc else 0); c.draw_style_box(rg, r)
+## a box's placard (a mode's) or key (로그인's), and the lines under its word: on a phone's browser a mode's sticker, who it
+## is for; 로그인's, who is signed in. 로그인's word too (stamped on its plate, not sprayed)
+func _draw_plate_face(b: Button) -> void:
+	var c: Control = b.get_node("Face"); var L := plate_lay(b); var k := str(b.get_meta("key")); var v: Dictionary = b.get_meta("v")
+	if k == "login":
+		var a := 0.5 if b.disabled else 1.0
+		TitleArt.key_icon(c, L.icon_c, L.icon, Color(INK, a))
+		c.draw_string(f_title, L.word_at + Vector2(0, 1), L.word, HORIZONTAL_ALIGNMENT_LEFT, -1, L.fs, Color(0, 0, 0, 0.75 * a))
+		c.draw_string(f_title, L.word_at + Vector2(0, -1), L.word, HORIZONTAL_ALIGNMENT_LEFT, -1, L.fs, Color(1, 1, 1, 0.1 * a))
+		c.draw_string(f_title, L.word_at, L.word, HORIZONTAL_ALIGNMENT_LEFT, -1, L.fs, Color(INK, a))
+		if L.sub != "":
+			var col: Color = Color("9aa3b2") if b.disabled else (ALARM if Cloud.asking() else TitleArt.WHO)
+			c.draw_string(f_bold, L.sub_at + Vector2(0, 1), L.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, L.ss, Color(0, 0, 0, 0.6)); c.draw_string(f_bold, L.sub_at, L.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, L.ss, col)
+		return
+	TitleArt.placard(c, L.placard_c, L.placard, k, lerpf(0.9, 1.0, float(v.lit)))
+	if L.sub != "":
+		var sr: Rect2 = L.sticker
+		c.draw_rect(Rect2(sr.position + Vector2(0, 1), sr.size), Color(0, 0, 0, 0.35)); c.draw_rect(sr, TitleArt.STICKER)
+		c.draw_string(f_bold, L.sub_at, L.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, L.ss, TitleArt.STICKER_INK)
+## a mode's word, sprayed on its steel (TitleArt.SPRAY_GLSL wears it), with its shadow
+func _draw_plate_word(b: Button) -> void:
+	if str(b.get_meta("key")) == "login": return
+	var c: Control = b.get_node("Word"); var L := plate_lay(b)
+	c.draw_string(f_title, L.word_at + Vector2(0, 2), L.word, HORIZONTAL_ALIGNMENT_LEFT, -1, L.fs, Color(0, 0, 0, 0.45))
+	c.draw_string(f_title, L.word_at, L.word, HORIZONTAL_ALIGNMENT_LEFT, -1, L.fs, INK)
+## where a box's things go, in a row in its middle (the mockup's): a mode's placard (0.7 of its height), 14 points, its word and
+## under it its sticker; 로그인's key (0.46 of its height), its word and under it who is signed in (cut with … to the plate)
+func plate_lay(b: Button) -> Dictionary:
+	var g := _title_geo(); var k := str(b.get_meta("key")); var w := b.size.x; var h := b.size.y; var gap := 14.0
+	var L := {"word": str(b.get_meta("label")), "sub": title_sub(k)}
+	if k == "login":
+		var inset := maxf(4.0, roundf(h * 0.11)); var icon := roundf(h * 0.46); var fs: int = g[7] if L.sub == "" else int(g[7]) - 3; var ss: int = g[8]
+		var sub: String = _cut(L.sub, f_bold, ss, w - 2.0 * inset - icon - gap - 12.0) if L.sub != "" else ""
+		var col_w := maxf(_tw(f_title, L.word, fs), _tw(f_bold, sub, ss) if sub != "" else 0.0); var x0 := roundf((w - (icon + gap + col_w)) / 2.0)
+		var col_h: float = float(fs) + (3.0 + ceilf(f_bold.get_height(ss)) if sub != "" else 0.0); var y0 := roundf((h - col_h) / 2.0)
+		L.merge({"icon": icon, "icon_c": Vector2(x0 + icon / 2.0, h / 2.0), "fs": fs, "ss": ss, "sub": sub, "word_at": Vector2(x0 + icon + gap, _base(f_title, fs, y0, fs)),
+			"sub_at": Vector2(x0 + icon + gap, _base(f_bold, ss, y0 + fs + 3.0, ceilf(f_bold.get_height(ss))))}, true)
+		return L
+	var fs: int = g[15] if k == "start" else g[3]; var ss: int = g[4]; var ps := roundf(h * 0.7); var post := maxf(4.0, roundf(h * 0.075))
+	var sub: String = L.sub; var sw := 0.0; var sh := 0.0
+	if sub != "":
+		sub = _cut(sub, f_bold, ss, w - 2.0 * post - 8.0 - ps - gap - 12.0); sw = _tw(f_bold, sub, ss) + 12.0; sh = roundf(ss * 1.25) + 3.0
+	var col_w := maxf(_tw(f_title, L.word, fs), sw); var x0 := roundf((w - (ps + gap + col_w)) / 2.0)
+	var col_h: float = float(fs) + (3.0 + sh if sub != "" else 0.0); var y0 := roundf((h - col_h) / 2.0); var wx := x0 + ps + gap
+	L.merge({"placard": ps, "placard_c": Vector2(x0 + ps / 2.0, h / 2.0), "fs": fs, "ss": ss, "sub": sub, "word_at": Vector2(wx, _base(f_title, fs, y0, fs)),
+		"sticker": Rect2(wx, y0 + fs + 3.0, sw, sh), "sub_at": Vector2(wx + 6.0, _base(f_bold, ss, y0 + fs + 3.0, sh))}, true)
+	return L
+
+## the crane's rig over the name's container and the container's shadow on the night (TitleArt.rig); the ropes to the trolley
+func _draw_rig() -> void:
+	var r: Rect2 = title_lay.get("rect", Rect2()); var sb := StyleBoxFlat.new(); sb.bg_color = Color(0, 0, 0, 0)
+	sb.shadow_color = Color(0, 0, 0, 0.4); sb.shadow_size = 16; sb.shadow_offset = Vector2(0, 14); title_rig.draw_style_box(sb, Rect2(Vector2.ZERO, r.size))
+	TitleArt.rig(title_rig, r.size.x, r.size.y, _rig_hook)
+## the game's name sprayed on its container, 야르 in the ink and 07 in the amber (the mockup's), and on a computer's screen its
+## owner's code and type in the top right, as every container in the yard has
+func _draw_name(c: Control) -> void:
+	if not title_lay.get("shown", false): return
+	var r: Rect2 = title_lay.rect; var fs: int = title_lay.fs; var w := r.size.x; var h := r.size.y
+	var w1 := _tw(f_title, "야르", fs); var gap := roundf(fs * 0.22); var w2 := _tw(f_title, "07", fs); var x := roundf((w - (w1 + gap + w2)) / 2.0)
+	var y := roundf(_base(f_title, fs, 0.0, h) - fs * 0.02)
+	for i in 2:
+		var d: Vector2 = Vector2(0, 2) if i == 0 else Vector2.ZERO
+		c.draw_string(f_title, Vector2(x, y) + d, "야르", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.28) if i == 0 else Color(INK, 0.92))
+		c.draw_string(f_title, Vector2(x + w1 + gap, y) + d, "07", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.28) if i == 0 else SODIUM)
+func _draw_code(c: Control) -> void:
+	if not title_lay.get("shown", false) or not title_lay.code: return
+	var h: float = (title_lay.rect as Rect2).size.y; var w: float = (title_lay.rect as Rect2).size.x
+	var cs := maxi(11, roundi(h * 0.105)); var cs2 := maxi(11, cs - 2); var right := w - roundf(h * 0.16); var b1 := roundf(h * 0.13) + f_mono.get_ascent(cs)
+	var col := Color(0.941, 0.925, 0.886, 0.78)
+	c.draw_string(f_mono, Vector2(right - _tw(f_mono, "YRDU 070007 0", cs), b1), "YRDU 070007 0", HORIZONTAL_ALIGNMENT_LEFT, -1, cs, col)
+	c.draw_string(f_mono, Vector2(right - _tw(f_mono, "45G1", cs2), b1 + roundf(cs * 1.15)), "45G1", HORIZONTAL_ALIGNMENT_LEFT, -1, cs2, col)
+## who a mode is for, on its cargo tag; by the mouse, its twine to the pointer
+func _draw_tag() -> void:
+	TitleArt.tag(title_hint, title_hint.size, title_mouse - title_hint.position if title_hint_by == "mouse" else Vector2.INF)
 ## the line under a box's word: on a phone's browser a mode's, who it is for (1.70.0: no mouse to hold over it there); 로그인's,
 ## who is signed in (or that there is no account here, or that the server signed this device out). Else none
 func title_sub(k: String) -> String:
@@ -403,7 +581,7 @@ func refresh_title() -> void:
 	if title_btns.is_empty(): return
 	(title_btns.login as Button).disabled = not Cloud.enabled()
 	_layout_title()
-	for b in title_btns.values(): (b as Button).queue_redraw()
+	for b in title_btns.values(): _plate_show(b)
 
 ## the mouse moving over a mode's box: who the mode is for, just below and right of the pointer (on its other side where the
 ## screen ends), once it has been there TITLE_WAIT (title_tick), then following it. A real mouse's only: a finger's touches,
@@ -411,7 +589,8 @@ func refresh_title() -> void:
 func _title_hover(e: InputEvent, b: Button) -> void:
 	if not (e is InputEventMouseMotion) or e.device == InputEvent.DEVICE_ID_EMULATION or hint_in_box(): return
 	var k := str(b.get_meta("key")); title_mouse = b.position + (e as InputEventMouseMotion).position
-	if title_hint.visible and title_hint_by == "mouse" and title_hint_key == k: title_hint.position = hint_at(title_mouse, title_hint.size); return
+	if title_hint.visible and title_hint_by == "mouse" and title_hint_key == k:
+		title_hint.position = hint_at(title_mouse, title_hint.size); title_hint.queue_redraw(); return   # (its twine to the pointer)
 	if title_wait_key != k:
 		if title_hint.visible: _title_unhint()   # (a keyboard's words: the mouse has taken over)
 		title_wait_key = k; title_wait = TITLE_WAIT
@@ -421,16 +600,17 @@ func title_tick(dt: float) -> void:
 	title_wait -= dt
 	if title_wait > 0.0: return
 	var k := title_wait_key; title_wait_key = ""
-	_title_show(k, "mouse"); title_hint.position = hint_at(title_mouse, title_hint.size)
+	_title_show(k, "mouse"); title_hint.position = hint_at(title_mouse, title_hint.size); title_hint.queue_redraw()
 func _process(dt: float) -> void:
 	if title_wait_key != "": title_tick(dt)
+	if cur == "title": _title_anim(dt)
 	notice_tick(dt); count_tick(dt)
 ## a mode's box given the focus: by a key (title_keyed), who it is for beside the box at once; not the focus the screen gives its
 ## first box as it opens, nor a press's
 func _title_focus(b: Button) -> void:
 	if not title_keyed or hint_in_box() or not b.is_visible_in_tree(): return
 	var k := str(b.get_meta("key")); title_wait_key = ""
-	_title_show(k, "key"); title_hint.position = hint_by(Rect2(b.position, b.size), title_hint.size)
+	_title_show(k, "key"); title_hint.position = hint_by(Rect2(b.position, b.size), title_hint.size); title_hint.queue_redraw()
 ## the mouse off a mode's box: the words the mouse brought there go, and the wait for them (not the keyboard's, nor another box's:
 ## the mouse may come straight onto the next box before it is off this one)
 func _title_leave(k: String) -> void:
@@ -438,11 +618,17 @@ func _title_leave(k: String) -> void:
 	if title_hint_key == k and title_hint_by == "mouse": _title_unhint()
 func _title_unfocus(k: String) -> void:
 	if title_hint_by == "key" and title_hint_key == k: _title_unhint()
+## who a mode is for shown (by the mouse or a key), on its tag: the words a size over the line under a box's word, the tag
+## 2.35 times as high as they are, its eyelet's end on their left (the mockup's)
 func _title_show(k: String, by: String) -> void:
 	title_hint.visible = true; title_hint_by = by
 	if title_hint_key != k:
 		title_hint_key = k; title_hint_lbl.text = TITLE_HINT[k]
-		title_hint_lbl.add_theme_font_size_override("font_size", int(_title_geo()[4]) + 1); title_hint.reset_size()
+		var fs := int(_title_geo()[4]) + 1; var th := roundf(fs * 2.35); var lh := ceilf(f_bold.get_height(fs)); var sb: StyleBox = title_hint.get_theme_stylebox("panel")
+		sb.content_margin_left = roundf(th * 0.78); sb.content_margin_right = 16.0
+		sb.content_margin_top = floorf((th - lh) / 2.0); sb.content_margin_bottom = th - lh - floorf((th - lh) / 2.0)
+		title_hint_lbl.add_theme_font_size_override("font_size", fs); title_hint.reset_size()
+	title_hint.queue_redraw()
 ## a box pressed, the 초기화면 left, or the mouse come onto a box where the keyboard's words are: the words go (and the mouse's wait)
 func _title_unhint() -> void:
 	title_hint_key = ""; title_hint_by = ""; title_wait_key = ""
