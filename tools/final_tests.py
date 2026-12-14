@@ -11,7 +11,7 @@ value is [the runs that told it, the runs that told it FAIL, the game's version 
   python3 tools/final_tests.py              what the ledger says: the everyday checks that have earned the final test,
                                             the final checks that have failed, and the counts (-v: every check)
   python3 tools/final_tests.py move         move the run suite's checks that have earned it: check(...) -> final_check(...)
-  python3 tools/final_tests.py scan [PATH...] [--out FILE] [--skip TEXT]
+  python3 tools/final_tests.py scan [PATH...] [--out FILE] [--skip TEXT]...
                                             count the check lines in saved test output and in Claude's session transcripts
                                             (by default this machine's ~/.claude/projects and scratchpads), per check
   python3 tools/final_tests.py seed FILE... [--transcript-runs]
@@ -479,11 +479,16 @@ def seed(files, transcript_runs=False):
 if __name__ == '__main__':
     a = sys.argv[1:]
     if a[:1] == ['move']: move()
-    elif a[:1] == ['scan']:   # (--skip TEXT: leave out the files whose path has it in)
-        opt = {o: a[a.index(o) + 1] for o in ('--out', '--skip') if o in a}
-        rest = [x for j, x in enumerate(a[1:], 1) if x not in opt and a[j - 1] not in opt]
+    elif a[:1] == ['scan']:   # (--skip TEXT, as often as needed: leave out the files whose path has TEXT in)
+        rest, out, leave, j = [], 'final_tests_scan.json', [], 1
+        while j < len(a):
+            if a[j] in ('--out', '--skip') and j + 1 < len(a):
+                if a[j] == '--out': out = a[j + 1]
+                else: leave.append(a[j + 1])
+                j += 2
+            else:
+                rest.append(a[j]); j += 1
         home = os.path.expanduser('~')
-        scan(rest or [os.path.join(home, '.claude', 'projects')] + sorted(glob.glob('/tmp/claude-*/**/scratchpad', recursive=True)),
-             opt.get('--out', 'final_tests_scan.json'), [opt['--skip']] if '--skip' in opt else [])
+        scan(rest or [os.path.join(home, '.claude', 'projects')] + sorted(glob.glob('/tmp/claude-*/**/scratchpad', recursive=True)), out, leave)
     elif a[:1] == ['seed']: seed([x for x in a[1:] if not x.startswith('--')], '--transcript-runs' in a)
     else: report('-v' in a)
