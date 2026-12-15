@@ -227,7 +227,7 @@ static func pan_as_web(pan: float) -> Vector2:
 ## left out is still drawn for as it was (its take) and logged
 const PER_FRAME := 3
 const JITTER := 0.03
-const NO_JIT := ["clear", "reward_fanfare", "horn", "siren", "alarm", "laser_siren1", "laser_siren2", "laser_siren3", "heart", "ring", "rotor", "jet_hi", "jet_lo", "saber_hum"]
+const NO_JIT := ["clear", "reward_fanfare", "horn", "siren", "alarm", "laser_siren1", "laser_siren2", "laser_siren3", "ring", "rotor", "jet_hi", "jet_lo", "saber_hum"]
 var _jit := RandomNumberGenerator.new()
 var _frame_of := {}; var _frame_n := {}
 func _crowded(name: String) -> bool:
@@ -238,9 +238,10 @@ func _crowded(name: String) -> bool:
 func _pitch(name: String) -> float:
 	return 1.0 if (name.begins_with("ui_") or NO_JIT.has(name)) else _jit.randf_range(1.0 - JITTER, 1.0 + JITTER)
 
-## own: a sound that came with 1.74.0 where none played before (the screens' ui_* always; low health's heartbeat): its take
-## drawn from the sounds' own generator, nothing from the game's, so that adding it left the fights' random numbers as they
-## were (the skill's 11: cosmetic randomness apart). Every other sound draws its take from the game's, as it always has
+## own: a sound that came with 1.74.0 where none played before (the screens' ui_* always; low health's heartbeat did, until
+## the owner had the heartbeat taken out in 1.78.1): its take drawn from the sounds' own generator, nothing from the game's,
+## so that adding it left the fights' random numbers as they were (the skill's 11: cosmetic randomness apart). Every other
+## sound draws its take from the game's, as it always has
 func play(name: String, gain := 1.0, at = null, own := false) -> void:
 	if keep_log: played.push_back(name)
 	last_take = 0; last_pitch = 1.0

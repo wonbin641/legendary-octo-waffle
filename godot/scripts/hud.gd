@@ -4,7 +4,7 @@ extends RefCounted
 ## middle with the kill track in its kill cell (1.71.0; the browser game's bar under the box before), and the next cage, the
 ## savanna's dial, the bleeding, the boss under it, the kill lines at the top right, health at
 ## the bottom left, the gun and its rounds at the bottom right with the slots above. Over the view: where a hit came from, the red edge
-## of low health, the green of infection or poison with a heartbeat, the white of a stun, arrows to the last ten enemies (or to the
+## of low health, the green of infection or poison (no heartbeat since 1.78.1), the white of a stun, arrows to the last ten enemies (or to the
 ## chest), the rocket's lock, the hit mark, the reload bar, the hint, the banner, and the SMG's green wind.
 
 const NIGHT := Color("0d1220"); const INK := Color("ece6d8"); const STEEL := Color("8f9bb0"); const SODIUM := Color("f2a33a"); const ALARM := Color("ff5260"); const VITAL := Color("5ed6b0")
@@ -15,9 +15,7 @@ var hurt_t := 0.0
 var arcs: Array = []   # where hits came from: [life, from]
 var arc_i := 0
 var hit_t := 0.0; var hit_kill := false; var hit_head := false
-var heart_t := 0.0
 var flash_k := 1.0   # 번쩍임 줄이기 (1.74.0): the red of a hit, and the pulse of low health, this much as bright (Main.apply_settings)
-var low_beat := 0.0  # low health's heartbeat (1.74.0): seconds to the next
 var heal_t := 0.0; var _hp_f := 1.0   # health just given back: the bar's leading edge glows (1.74.0), and the health as last seen
 var lock_t := 0.0; var lock_e = null
 var pops: Array = []    # money popping out under the box: [text, age]
@@ -42,7 +40,7 @@ func _init() -> void:
 	for i in 40: wind.push_back({"a": randf() * TAU, "r": 0.5 + randf() * 0.6, "v": 0.7 + randf() * 0.6, "l": 0.08 + randf() * 0.14, "wd": 1.6 + randf() * 2.2})
 
 func reset() -> void:
-	feed.clear(); pops.clear(); hit_t = 0.0; hurt_t = 0.0; hint_t = 0.0; banner_t = 0.0; banner_a = 0.0; ghost = 1.0; toy.reset(); low_beat = 0.0; heal_t = 0.0; _hp_f = 1.0
+	feed.clear(); pops.clear(); hit_t = 0.0; hurt_t = 0.0; hint_t = 0.0; banner_t = 0.0; banner_a = 0.0; ghost = 1.0; toy.reset(); heal_t = 0.0; _hp_f = 1.0
 	banner_quit = false; banner_out = 0.35; seg_n = 0; seg_t = 0.0
 	for A in arcs: A[0] = 0.0
 
@@ -107,19 +105,9 @@ func update(dt: float) -> void:
 		ghost_wait += dt
 		if ghost_wait > 0.25: ghost = maxf(f, ghost - dt * 1.4)
 	else: ghost_wait = 0.0
-	# infection and poison: a heartbeat that quickens as the time runs out
-	var g: Game = m.game
-	if g.infected or g.poison_t > 0.0:
-		var T: float = minf(g.infect_t, g.poison_t) if (g.infected and g.poison_t > 0.0) else (g.infect_t if g.infected else g.poison_t)
-		heart_t -= dt
-		if heart_t <= 0.0: heart_t = 0.45 + T * 0.12; Snd.play("heart"); Snd.buzz(25)
-	else: heart_t = 0.0
-	# low health (1.74.0, the skill: a warning heard, not only seen): the same heartbeat, softer and slower, under a quarter of
-	# health (the village has none; infection's has its own); quicker the lower it goes
-	if f < 0.25 and m.player.hp > 0.0 and g.stage != 2 and heart_t <= 0.0 and m.state == "playing" and not m.player.out:
-		low_beat -= dt
-		if low_beat <= 0.0: low_beat = 0.55 + f * 2.4; Snd.play("heart", 0.6, null, true)   # (own: the game's random numbers as they were)
-	else: low_beat = 0.0
+	# no heartbeat (1.78.1, the owner's word: "심장소리같은 소리 삭제"): neither infection's and poison's (the browser game's,
+	# quicker as the time ran out, with a buzz on a phone) nor low health's (1.74.0); the green edge and the countdown say the
+	# one, the red edge and the bar the other
 	if f > _hp_f + 0.004: heal_t = 0.45   # (a potion, a heal: its glow at the bar's end)
 	_hp_f = f; heal_t = maxf(0.0, heal_t - dt)
 	# the SMG's green wind, stronger the faster you run with it

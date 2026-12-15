@@ -614,7 +614,6 @@ func finish(why := "") -> void:
 	return_rentals()
 	var key := "t%d" % stage; var t := int(stats.time)
 	stats.record = not Store.no_record() and Store.save.best.has(key) and t < int(Store.save.best[key])   # (the result sheet's new record: a time beaten, 1.74.0)
-	stats.hp = clampf(player.hp / maxf(1.0, player.max_hp), 0.0, 1.0) if not player.no_hp else 1.0   # (and its stars: the health kept)
 	if not Store.no_record() and (not Store.save.best.has(key) or t < int(Store.save.best[key])): Store.save.best[key] = t   # (invincible on a replay: no record, 1.51.0)
 	Store.persist(); Snd.play("clear")
 	_say(banner, ["스테이지 " + Store.STAGE_TAG[stage] + " 클리어", _way_out(why) + (("다시 하기라 보상 없음" + (" · 무적을 켠 판이라 기록 없음" if Store.no_record() else "")) if replay else "가방 " + Store.won(Store.save.money)), 2.5])
@@ -644,7 +643,7 @@ func win_match() -> void:
 	var extra: int = md.bonus() if first else 0
 	if md is RealmMode and (md as RealmMode).clears() and not Store.save.cleared.has(stage): Store.save.cleared.push_back(stage); Store.save.cleared.sort()   # (6-2: the stage cleared, and the next opens)
 	Store.save.money += extra; stats.earned += extra
-	stats.record = not Store.no_record() and not first and t < int(Store.save.best[key]); stats.hp = clampf(player.hp / maxf(1.0, player.max_hp), 0.0, 1.0)   # (1.74.0: the result sheet's)
+	stats.record = not Store.no_record() and not first and t < int(Store.save.best[key])   # (1.74.0: the result sheet's new record)
 	if not Store.no_record() and (first or t < int(Store.save.best[key])): Store.save.best[key] = t   # (invincible on a replay: no record, 1.51.0)
 	return_rentals(); Store.persist(); Snd.play("clear"); player.jet_end()
 	_say(banner, [md.win_title(), ("첫 승리 보너스 +" + Store.won(extra) if extra > 0 else (("무적을 켠 판이라 등급 기록과 토벌 보상 없음" if Store.no_record() else "토벌 보상은 연금술 공방에") if md is ModeRaid else ("다시 하기라 보상 없음" + (" · 무적을 켠 판이라 기록 없음" if Store.no_record() else "")))) + " · 가방 " + Store.won(Store.save.money), 2.6])

@@ -228,11 +228,8 @@ def pillow_flump(seed, g, hi=1.0):
     return out
 # ---- the screens' own sounds (1.74.0, the skill game-detail-bar's 3: "UI and HUD count too"): small, soft and short, each its
 # own noise (NO, swept): a hover's breath of a tick, a press's soft click, a window's rise and fall, a slider's detent, the
-# result's count-up tick, a star's chime, a new record's run up, a notice's two notes, the error card's low two tones ----
-def ui_star(seed, g):
-    """a star popping in on the result sheet: a bright struck chime (E6 with its glassy partials) and a breath of sparkle"""
-    return [struck(1318.5, [(1.0, 1.0, 0.16), (2.0, 0.35, 0.08), (2.76, 0.22, 0.05), (4.1, 0.08, 0.03)], 0.42, 0.4 * g),
-            struck(1975.5, [(1.0, 0.6, 0.1), (2.0, 0.2, 0.05)], 0.3, 0.22 * g, 0.03)] + crackle(seed, 0.22, 60.0, 0.05 * g, 0.01, 7000.0)
+# result's count-up tick, a new record's run up, a notice's two notes, the error card's low two tones (a star's chime, ui_star,
+# went with the result sheet's stars in 1.78.1, the owner's word) ----
 def ui_record(seed, g):
     """a new best time: a quick run up C6 E6 G6 C7, each a little bell, the last held, a shimmer over it"""
     out = []
@@ -248,7 +245,6 @@ UI = {
                          T('sine', 700, 470, 0.08, 0.1)],
     'ui_slide': lambda: [NO(7404, 0.01, 'bandpass', 4400, 4000, 2.2, 0.22), T('sine', 1900, 1850, 0.018, 0.06)],
     'ui_tick': lambda: [T('sine', 1560, 1540, 0.035, 0.14), NO(7405, 0.008, 'bandpass', 6000, 5000, 2.0, 0.12)],
-    'ui_star': lambda: ui_star(7406, 1.0),
     'ui_record': lambda: ui_record(7407, 1.0),
     'ui_toast': lambda: [struck(NOTE(81), [(1.0, 1.0, 0.07), (2.0, 0.25, 0.03)], 0.2, 0.22), struck(NOTE(86), [(1.0, 1.0, 0.1), (2.0, 0.25, 0.04)], 0.3, 0.2, 0.09)],
     'ui_error': lambda: [T('square', 330, 320, 0.11, 0.42), T('square', 247, 240, 0.2, 0.42, 0.12), NO(7408, 0.02, 'lowpass', 900, 500, 0.8, 0.3)],

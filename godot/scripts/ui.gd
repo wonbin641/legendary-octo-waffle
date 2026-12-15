@@ -2661,7 +2661,6 @@ func _build_over() -> void:
 	ov.code = s[0].get_meta("code"); ov.stamp = lbl("작전 실패", f_title, 20, ALARM); body.add_child(ov.stamp)
 	ov.title = lbl("", f_title, 40, INK, true); body.add_child(ov.title)
 	ov.tip = lbl("", f_body, 13, INK, true); ov.tip.visible = false; body.add_child(ov.tip)   # (a fall: what to try next, 1.74.0)
-	var stars := Control.new(); stars.custom_minimum_size = Vector2(0, 62); stars.mouse_filter = Control.MOUSE_FILTER_IGNORE; stars.draw.connect(_draw_stars.bind(stars)); stars.visible = false; body.add_child(stars); ov.stars = stars
 	var grid := GridContainer.new(); grid.columns = 5 if size.x >= 560 else 2; grid.add_theme_constant_override("h_separation", 18); grid.add_theme_constant_override("v_separation", 8); body.add_child(grid); ov.grid = grid
 	for k in [["kills", "처치"], ["earn", "번 돈"], ["hs", "헤드샷"], ["acc", "명중률"], ["time", "시간"]]:
 		var v := vbox(0); v.add_child(lbl(k[1], f_mono, 11, STEEL)); ov[k[0]] = lbl("0", f_bold, 20, INK); v.add_child(ov[k[0]]); grid.add_child(v)
@@ -2685,14 +2684,12 @@ func show_result(kind: String) -> void:
 		(ov.kills as Label).text = "파티 %d · 쓰러짐 %d%s" % [rd.score("us"), rd.deaths, (" · 등급 " + rd.rank) if rd.rank != "" else ""]
 	(ov.earn as Label).add_theme_color_override("font_color", ALARM if (not clear_ and st.earned > 0) else INK)
 	(ov.acc as Label).text = "%d%%" % (roundi(100.0 * st.hits / st.shots) if st.shots > 0 else 0); (ov.time as Label).text = Store.fmt_time(st.time)
-	# 1.74.0 (the skill's 6 and 9c): the numbers count up from nothing and land with a pop, a tick as they go; a clear's three stars
-	# pop in one by one; a time beaten has its own sound; a fall says what to try next (fail_tip)
+	# 1.74.0 (the skill's 6 and 9c): the numbers count up from nothing and land with a pop, a tick as they go; a time beaten has
+	# its own sound as they land; a fall says what to try next (fail_tip). (A clear's three stars, 1.74.0, are gone: the owner had
+	# them taken out in 1.78.1, never having asked for them)
 	_count_from_zero([[ov.earn, int(st.earned), func(v: int) -> String: return Store.won(v)], [ov.hs, int(st.heads), func(v: int) -> String: return str(v)],
 		[ov.acc, roundi(100.0 * st.hits / st.shots) if st.shots > 0 else 0, func(v: int) -> String: return "%d%%" % v]])
-	var acc_k: float = float(st.hits) / float(st.shots) if st.shots > 0 else 0.0
-	star_on = [true, acc_k >= STAR_ACC, float(st.get("hp", 0.0)) >= STAR_HP] if clear_ else [false, false, false]
-	star_t = -0.35; (ov.stars as Control).visible = clear_; (ov.stars as Control).queue_redraw()
-	if clear_ and bool(st.get("record", false)): _record_due = 0.35 + 3.0 * STAR_GAP
+	if clear_ and bool(st.get("record", false)): _record_due = RECORD_AT
 	else: _record_due = -1.0
 	var tip := "" if clear_ else fail_tip(kind, game.stage, md != null)
 	(ov.tip as Label).text = tip; (ov.tip as Label).visible = tip != ""
@@ -2715,27 +2712,6 @@ func show_result(kind: String) -> void:
 		var PW: Dictionary = Weapons.LIST[str(st.prize)]; ov.best_head = "보물상자 · 새 총 %s %s 획득 · " % [PW.model, PW.name] + str(ov.best_head)
 	back_stack.clear(); show_screen("over")   # (which writes the bag on the last line: _over_money)
 
-## a clear's three stars (1.74.0, the skill's 6: "results screens are mostly pictures, stars pop in one by one"): the stage
-## cleared, half the shots or more on target, half the health or more kept. Each pops in STAR_GAP after the one before (a
-## quarter bigger and back), its chime with it (ui_star) when it is won; a star not won is its outline, without a sound
-const STAR_ACC := 0.5; const STAR_HP := 0.5; const STAR_GAP := 0.3; const STAR_GOLD := Color("f2c14e")
-const STAR_WORD := ["클리어", "명중률 50%", "체력 절반"]
-const STARS_END := 3.0 * STAR_GAP + 0.4
-var star_on := [false, false, false]; var star_t := -1.0; var _record_due := -1.0
-func _draw_stars(c: Control) -> void:
-	for i in 3:
-		var at := star_t - float(i) * STAR_GAP; if at < 0.0: continue
-		var k := 1.0 if calm else (minf(1.0, at / 0.12) * 1.25 if at < 0.12 else lerpf(1.25, 1.0, minf(1.0, (at - 0.12) / 0.13)))
-		var cx := 26.0 + float(i) * 96.0; var cy := 22.0; var r := 17.0 * k
-		var pts := PackedVector2Array()
-		for j in 10:
-			var a := -PI / 2.0 + float(j) * PI / 5.0; var rr := r if j % 2 == 0 else r * 0.45
-			pts.push_back(Vector2(cx + cos(a) * rr, cy + sin(a) * rr))
-		if bool(star_on[i]): c.draw_colored_polygon(pts, STAR_GOLD)
-		else:
-			pts.push_back(pts[0]); c.draw_polyline(pts, Color(STEEL, 0.8), 1.5, true)
-		var w: String = STAR_WORD[i]; var tw := _tw(f_mono, w, 11)
-		c.draw_string(f_mono, Vector2(cx - tw / 2.0, cy + 36.0), w, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, INK if bool(star_on[i]) else STEEL)
 ## a fall's one tip (1.74.0, the skill's 9e: "the fail screen names the cause with one tip that fits it"): for what ended it
 ## (the stamp and the title say which), else for the stage; none for a team match (its own sheet says how it went)
 const FAIL_TIP := {"zombie": "좀비에게 물리면 5초 안에 해독약을 써야 합니다 · 해독약 상자는 오두막 안에만 있으니 미리 모아 두세요",
@@ -2763,7 +2739,8 @@ static func fail_tip(kind: String, stage: int, team: bool) -> String:
 ## they go (COUNT_SEC), a tick each time one shows a new number (not more than one in 50 ms), a pop as it lands. 움직임 줄이기:
 ## the numbers at their sums at once
 const COUNT_SEC := 0.6
-var _counts: Array = []; var _tick_at := -1.0
+const RECORD_AT := COUNT_SEC + 0.15   # a time beaten: its run up (ui_record) as the numbers land
+var _counts: Array = []; var _tick_at := -1.0; var _record_due := -1.0
 func _count_from_zero(list: Array) -> void:
 	_counts.clear()
 	for q: Array in list:
@@ -2771,12 +2748,6 @@ func _count_from_zero(list: Array) -> void:
 		if calm or int(q[1]) <= 0: l.text = (q[2] as Callable).call(int(q[1])); continue
 		l.text = (q[2] as Callable).call(0); _counts.push_back([l, int(q[1]), q[2], 0.0])
 func count_tick(dt: float) -> void:
-	if star_t > -1.0 and star_t < STARS_END:
-		var was := star_t; star_t = minf(STARS_END, star_t + dt)
-		for i in 3:
-			var at := float(i) * STAR_GAP
-			if was < at and star_t >= at and bool(star_on[i]) and cur == "over": Snd.play("ui_star")
-		if ov.has("stars"): (ov.stars as Control).queue_redraw()
 	if _record_due > 0.0:
 		_record_due -= dt
 		if _record_due <= 0.0 and cur == "over": Snd.play("ui_record")
@@ -2792,12 +2763,10 @@ func count_tick(dt: float) -> void:
 			var tw := create_tween().set_ignore_time_scale(true); tw.tween_property(l, "scale", Vector2.ONE * 1.18, 0.07); tw.tween_property(l, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var now := Time.get_ticks_msec() / 1000.0
 	if ticked and now - _tick_at > 0.05 and cur == "over": _tick_at = now; Snd.play("ui_tick")
-## every count at its sum, the stars all in (the look over the screen: settle_motion)
+## every count at its sum (the look over the screen: settle_motion)
 func _count_settle() -> void:
 	for q: Array in _counts: (q[0] as Label).text = (q[2] as Callable).call(int(q[1])); (q[0] as Label).scale = Vector2.ONE
 	_counts.clear()
-	if star_t > -1.0: star_t = STARS_END
-	if ov.has("stars"): (ov.stars as Control).queue_redraw()
 
 ## the result sheet's last line: how the run ended, then the bag as it is now (written again back from the shop)
 func _over_money() -> void:

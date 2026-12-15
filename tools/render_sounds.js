@@ -41,7 +41,7 @@ const SOUNDS = {
   boom: 'boom(null, true)', boom_small: 'boom(null, false)', metal: 'metal(null)', hurt: 'hurt()', spawn: 'spawn(null)',
   pickup_hp: "pickup('hp')", pickup_ammo: "pickup('ammo')", step: 'step()', land: 'land()', alarm: 'alarm()', clear: 'clear()',
   pistol_far: 'pistolFar(null)', moan: 'moan(null)', bite: 'bite()', crack: 'crack(null)', thud: 'thud(null)', coin: 'coin()', gulp: 'gulp()',
-  heart: 'heart()', inject: 'inject()', cured: 'cured()', scream: 'scream(null)', rage: 'rage(null)', ring: 'ring()', revive: 'revive(null)',
+  inject: 'inject()', cured: 'cured()', scream: 'scream(null)', rage: 'rage(null)', ring: 'ring()', revive: 'revive(null)',
   zap: 'zap(null)', zap_mech: "zap(null, 'mech')", zap_drone: "zap(null, 'drone')", zap_turret: "zap(null, 'turret')", zap_crawler: "zap(null, 'crawler')",
   ping: 'ping(null)', thump: 'thump(null)', beep: 'beep(null)',
   shot_far: 'farShot(null)', far_deagle: "farShot(null, 'deagle')", far_smg: "farShot(null, 'smg')", far_rifle: "farShot(null, 'rifle')",
