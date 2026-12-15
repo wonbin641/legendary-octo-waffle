@@ -414,9 +414,9 @@ static func points(list: PackedVector3Array, color: Color, size: float, alpha :=
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, a)
 	var sh := Shader.new()   # (Forward+: mixed in as shown, SHOWN_GLSL)
 	sh.code = "shader_type spatial;\n" + ("#define FOG\n" if fog else "") + "#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\nrender_mode unshaded, " + ("" if fog else "fog_disabled, ") + "blend_mix, depth_draw_never;\n" \
-		+ "#else\nrender_mode unshaded, fog_disabled, blend_add, depth_draw_never;\n#endif\nuniform vec4 col : source_color; uniform float size; varying float dist;\n" + SHOWN_GLSL \
+		+ "#else\nrender_mode unshaded, fog_disabled, blend_mix, depth_draw_never;\n#endif\nuniform vec4 col : source_color; uniform float size; varying float dist;\n" + SHOWN_GLSL \
 		+ "void vertex(){ POINT_SIZE = size; dist = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz); }\nvoid fragment(){\n#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\n\tALBEDO = col.rgb; ALPHA = col.a;\n#else\n" \
-		+ "\tvec3 l = col.rgb;\n#ifdef FOG\n\tl = sh_fog(l, dist);\n#endif\n\tALBEDO = shown(sh_show(l), col.a, SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX); ALPHA = 1.0;\n#endif\n}"
+		+ "\tvec3 l = col.rgb;\n#ifdef FOG\n\tl = sh_fog(l, dist);\n#endif\n\tvec4 s = shown(sh_show(l), col.a, SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX); ALBEDO = s.rgb; ALPHA = s.a;\n#endif\n}"
 	var mat := ShaderMaterial.new(); mat.shader = sh; mat.set_shader_parameter("col", Color(color.r, color.g, color.b, alpha)); mat.set_shader_parameter("size", size)
 	var n := MeshInstance3D.new(); n.mesh = m; n.material_override = mat; n.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 500, 800))
 	return n
@@ -529,7 +529,7 @@ vec3 enc(vec3 l) { l = clamp(l, 0.0, 1.0); return mix(l * 12.92, 1.055 * pow(l, 
 void fragment() {
 	vec4 t = texture(tex, UV * uv_scale);
 #ifdef SEE_FPLUS
-	ALBEDO = shown(enc(dec(t.rgb) * mul), clamp(t.a * opacity, 0.0, 1.0), SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX); ALPHA = 1.0;
+	vec4 s = shown(enc(dec(t.rgb) * mul), clamp(t.a * opacity, 0.0, 1.0), SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX); ALBEDO = s.rgb; ALPHA = s.a;
 #else
 	ALBEDO = albedo_of(unshow(enc(dec(t.rgb) * mul)));
 	%s
@@ -543,8 +543,8 @@ static func untoned(mul: Color, map: Texture2D = null, exposure := 1.0, opacity 
 	if not _untoned.has(key):
 		var sh := Shader.new()
 		var modes := ("blend_add, " if add else "blend_mix, ") + ("depth_draw_never, " if see else "") + ("cull_disabled, " if two_sided else "")
-		# (Forward+: a see-through one adds the light that shows it mixed as three.js mixes it, SHOWN_GLSL)
-		var fmodes := ("blend_add, depth_draw_never, " if see else "blend_mix, ") + ("cull_disabled, " if two_sided else "")
+		# (Forward+: a see-through one adds the light that shows it, or is mixed in, as three.js mixes it: SHOWN_GLSL)
+		var fmodes := ((("blend_add, " if add else "blend_mix, ") + "depth_draw_never, ") if see else "blend_mix, ") + ("cull_disabled, " if two_sided else "")
 		var defs := ("#define SEE\n#if CURRENT_RENDERER != RENDERER_COMPATIBILITY\n#define SEE_FPLUS\n#endif\n" + ("#define SHOWN_ADD\n" if add else "")) if see else ""
 		sh.code = (UNTONED % [defs, modes, fmodes, "" if see else "stencil_mode write, compare_always, 2;", ALBEDO_GLSL, UNSHOW_GLSL, SHOWN_GLSL if see else "", "ALPHA = t.a * opacity;" if see else ""]).replace("cull_disabled,  cull_back", "cull_disabled")
 		_untoned[key] = sh
@@ -682,16 +682,32 @@ vec3 sh_under(vec2 suv, mat4 ipm, mat4 iv) {
 	}
 	return b;
 }
-// the light to add (blend_add, ALPHA 1) for a layer of screen colour c at alpha a: added on the screen (SHOWN_ADD), or
-// mixed over what is shown
-vec3 shown(vec3 c, float a, vec2 suv, mat4 ipm, mat4 iv) {
+// what a layer of screen colour c at alpha a writes (ALBEDO .rgb, ALPHA .a). Added on the screen (SHOWN_ADD, blend_add):
+// the light that makes the picture under it show plus c * a, at alpha 1. Mixed over it (blend_mix, 1.78.0): a colour and
+// how much of it. The colour is the point of the line from the light under it through the light that shows the mix
+// nearest the layer's own colour as light (cs), kept within 15% of cs; the alpha is the one that lands nearest the mix
+// (least squares, each channel weighed by the light there). Over the picture under it that shows what three.js shows, or
+// close (the colour leaves the line only where the line passes far from cs); and a layer over layers only mixes toward
+// a colour near its own, as three.js's do. Until 1.77.1 a mixed layer added the difference as well, worked out from the
+// picture under all of them: over a picture lit far past white (a wall lit by the muzzle), a few overlapping puffs took
+// away more red and green than there was, and left blue and black blotches (the owner's report, 1.78.0)
+vec4 shown(vec3 c, float a, vec2 suv, mat4 ipm, mat4 iv) {
 	vec3 B = sh_under(suv, ipm, iv);
 #ifdef SHOWN_ADD
-	vec3 D = min(B + c * a, vec3(1.0));
+	return vec4(sh_unshow(min(B + c * a, vec3(1.0))) - sh_unshow(B), 1.0);
 #else
-	vec3 D = mix(B, c, a);
+	vec3 lb = sh_unshow(B);
+	vec3 ld = sh_unshow(mix(B, c, a));
+	vec3 cs = sh_unshow(c);
+	vec3 d = ld - lb;
+	float dd = dot(d, d);
+	float u = dd > 1e-10 ? max(dot(cs - lb, d) / dd, 1.0) : 1.0 / max(a, 0.001);
+	vec3 t = clamp(lb + u * d, cs * 0.85, cs * 1.15 + 0.004);
+	vec3 w = 1.0 / (lb + ld + 0.02); w *= w;
+	vec3 e = lb - t;
+	float den = dot(w, e * e);
+	return vec4(t, den > 1e-12 ? clamp(dot(w, (lb - ld) * e) / den, 0.0, 1.0) : a);
 #endif
-	return sh_unshow(D) - sh_unshow(B);
 }
 #endif
 """
@@ -711,7 +727,7 @@ static func tone_k(white: float) -> float:
 ## colour later with tint() and set_alpha(), which take either kind
 const SEE_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, %s, fog_disabled, shadows_disabled%s;
+render_mode unshaded, %s, depth_draw_never, %s, fog_disabled, shadows_disabled%s;
 %s
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable, hint_default_white;
@@ -742,7 +758,7 @@ void fragment() {
 #ifdef FOG
 	l = sh_fog(l, dist);
 #endif
-	ALBEDO = shown(sh_show(l), min(c.a, 1.0), SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX); ALPHA = 1.0;
+	vec4 s = shown(sh_show(l), min(c.a, 1.0), SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX); ALBEDO = s.rgb; ALPHA = s.a;
 }
 """
 static var _see := {}
@@ -756,7 +772,7 @@ static func see_through(m: BaseMaterial3D) -> Material:
 		var defs := ""
 		for d: Array in [[add, "SHOWN_ADD"], [tex, "TEX"], [vc, "VCOL"], [bb, "BILLBOARD"], [keep, "KEEP_SCALE"], [fog, "FOG"]]:
 			if d[0]: defs += "#define %s\n" % d[1]
-		var sh := Shader.new(); sh.code = SEE_SHADER % [cull, ", depth_test_disabled" if notest else "", defs, SHOWN_GLSL]
+		var sh := Shader.new(); sh.code = SEE_SHADER % ["blend_add" if add else "blend_mix", cull, ", depth_test_disabled" if notest else "", defs, SHOWN_GLSL]
 		_see[key] = sh
 	var s := ShaderMaterial.new(); s.shader = _see[key]; s.render_priority = m.render_priority
 	s.set_shader_parameter("albedo", m.albedo_color); s.set_shader_parameter("uv_scale", m.uv1_scale); s.set_shader_parameter("uv_offset", m.uv1_offset)

@@ -113,11 +113,14 @@ func build(e: Enemies.Foe, type: String) -> void:
 			e.parts = [_part(Vector3(0, 1.81, 0), 0.17, true), _part(Vector3(0, 1.33, 0), 0.33), {"o": Vector3(0, 0.98, 0), "r": 0.25, "mult": 0.9, "weak": false, "bomb": false}, {"o": Vector3(0, 0.5, 0), "r": 0.26, "mult": 0.7, "weak": false, "bomb": false}]
 			e.eye_h = 1.82
 		"droneA":   # a little quadcopter: a flat body, arms out to the four corners with a propeller on each, a red eye under the nose
+			# (the four motor hubs at the arms' ends are in the body's one mesh, 1.78.0: they never move, and a hundred robots on 4-1 made
+			# each drone's ten draws count; only the propellers, which turn, are apart)
+			var hubs := []
+			for q in [[0.3, 0.3], [-0.3, 0.3], [0.3, -0.3], [-0.3, -0.3]]: hubs.push_back([0.08, 0.07, 0.08, q[0], 0.05, q[1], "2a2f3a"])
 			_kmesh(e.g, "s_drone", [[0.42, 0.12, 0.42, 0, 0, 0, "cfd4dc"], [0.3, 0.1, 0.3, 0, -0.1, 0.02, "2a2f3a"], [0.84, 0.04, 0.06, 0, 0.02, 0, "3a4150", [0, PI / 4, 0]],
-				[0.84, 0.04, 0.06, 0, 0.02, 0, "3a4150", [0, -PI / 4, 0]], [0.05, 0.08, 0.18, 0, -0.16, 0.16, "1c2028"]])
+				[0.84, 0.04, 0.06, 0, 0.02, 0, "3a4150", [0, -PI / 4, 0]], [0.05, 0.08, 0.18, 0, -0.16, 0.16, "1c2028"]] + hubs)
 			e.k.rotors = []
 			for q in [[0.3, 0.3], [-0.3, 0.3], [0.3, -0.3], [-0.3, -0.3]]:
-				_kmesh(e.g, "s_hub", [[0.08, 0.07, 0.08, 0, 0, 0, "2a2f3a"]], Vector3(q[0], 0.05, q[1]))
 				var ro := _grp(e.g, Vector3(q[0], 0.1, q[1])); _kmesh(ro, "s_rotor", [[0.42, 0.012, 0.05, 0, 0, 0, "1c2028"], [0.05, 0.012, 0.42, 0, 0, 0, "1c2028"]]); e.k.rotors.push_back(ro)
 			_add(e.g, _bx(0.08, 0.05, 0.03), _basic("ff2a2a"), Vector3(0, -0.13, 0.25))
 			e.muzzle = Vector3(0, -0.16, 0.28); e.eye_h = 0.0; e.fly = true; e.bar_y = 0.5

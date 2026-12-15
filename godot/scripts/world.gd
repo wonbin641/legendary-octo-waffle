@@ -595,7 +595,7 @@ func build_stage(stage: int) -> void:
 	csh.code = "shader_type spatial; render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled; uniform vec3 col; uniform float op; varying float h;\n#define SHOWN_ADD\n" + Gfx.ALBEDO_GLSL + Gfx.SHOWN_GLSL \
 		+ "void vertex(){ h = (VERTEX.y + 7.5) / 15.0; }\nvoid fragment(){ float t = 1.0 - h; float s = t < 0.5 ? mix(1.0, 0.33333, t * 2.0) : mix(0.33333, 0.0, t * 2.0 - 1.0);\n" \
 		+ "\tfloat g = s <= 0.04045 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4);\n#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\n\tALBEDO = albedo_of(col * g); ALPHA = op;\n" \
-		+ "#else\n\tALBEDO = shown(sh_show(col * g), op, SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX); ALPHA = 1.0;   // (as shown: Gfx.SHOWN_GLSL)\n#endif\n}"
+		+ "#else\n\tALBEDO = shown(sh_show(col * g), op, SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX).rgb; ALPHA = 1.0;   // (added as shown: Gfx.SHOWN_GLSL)\n#endif\n}"
 	var cmat := ShaderMaterial.new(); cmat.shader = csh; var lc := Color(S.lamp[0]); cmat.set_shader_parameter("col", Vector3(lc.r, lc.g, lc.b)); cmat.set_shader_parameter("op", 0.1)
 	var cones := Gfx.multimesh(cm, cone_x); cones.material_override = cmat; cones.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(cones)
 	var plm := PlaneMesh.new(); plm.size = Vector2(18, 18)

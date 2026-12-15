@@ -130,7 +130,7 @@ static func _shader(k: String, add: bool) -> Shader:
 		var defs := "#define %s\n" % k.to_upper()
 		if add: defs += "#define ADD\n"
 		if Gfx.fplus: defs += "#define FPLUS\n" + ("#define SHOWN_ADD\n" if add else "")
-		var code := SHADER.replace("$BLEND", "blend_add" if add or Gfx.fplus else "blend_mix").replace("$DEFS", defs).replace("$SHOWN", Gfx.SHOWN_GLSL if Gfx.fplus else "")
+		var code := SHADER.replace("$BLEND", "blend_add" if add else "blend_mix").replace("$DEFS", defs).replace("$SHOWN", Gfx.SHOWN_GLSL if Gfx.fplus else "")
 		var n := {"PX": Fx.PX, "PW": 1.0 / (1 + Fx.PUFF_KINDS), "PUFF_DRAG": Fx.PUFF_DRAG, "PUFF_RISE": Fx.PUFF_RISE, "SPARK_DRAG": Fx.SPARK_DRAG,
 			"SPARK_GRAV": Fx.SPARK_GRAV, "PEONY_DRAG": Fx.PEONY_DRAG, "PEONY_GRAV": Fx.PEONY_GRAV, "STAR_TAIL": Fx.STAR_TAIL, "STAR_W": Fx.STAR_W,
 			"STAR_HEAD": Fx.STAR_HEAD, "GLITTER_DT": Fx.GLITTER_DT, "GLITTER_W": Fx.GLITTER_W, "GLITTER_LX": Fx.GLITTER_LIFE.x,
@@ -315,7 +315,7 @@ void fragment() {
 #ifdef FPLUS
 	vec4 c = tx * vec4(mix(col.rgb / 12.92, pow((col.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), col.rgb)), col.a);
 	if (c.a <= 0.0) discard;
-	ALBEDO = shown(sh_show(c.rgb), min(c.a, 1.0), SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX); ALPHA = 1.0;
+	vec4 s = shown(sh_show(c.rgb), min(c.a, 1.0), SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX); ALBEDO = s.rgb; ALPHA = s.a;
 #else
 	vec4 t = tx * col;
 	ALBEDO = t.rgb; ALPHA = t.a;

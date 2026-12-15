@@ -1016,7 +1016,7 @@ func _ready() -> void:
 	gm.begin(1)
 	final_check("stage 1: the harbour is back behind the yard, the mast blinks, the moon is the docks' size", w._port.all(func(n9): return n9.visible) and not w.blink.is_empty() and (w.moon_spr.mesh as QuadMesh).size == Vector2(62, 62) and w.fire_mats.is_empty())
 	# ---------------- stage 3: the lab ----------------
-	gm.begin(3); var lab: Lab = w.lab; var an: Animals = en.animals; pl.invuln = 0.0
+	gm.begin(3); var lab: Lab = w.lab; var an: Animals = en.animals; pl.invuln = 0.0; var s3_way: String = gm._way_out("")   # (the clear's line: checked with 4-1's, 1.78.0)
 	final_check("stage 3: 48 animals in ten cages (six of each kind where the browser game has twelve: the owner's rule, the lions big), the giant gorilla in the last", en.list.size() == 48 and gm.goal == 48 and lab.cages[7].animals.size() == 6 and gm.boss != null and gm.boss.max_hp == 5200.0 and gm.boss.scale == 3.0 and lab.cages[5].animals.size() == 3 and lab.cages[8].animals.size() == 2
 		and [0, 1, 2, 3, 4, 6].all(func(i): return lab.cages[i].animals.size() == 6), en.list.size())
 	var zb3 = lab.cages[0].animals[0]; var gb3 = lab.cages[9].animals[0]
@@ -1189,12 +1189,20 @@ func _ready() -> void:
 	final_check("stage 3-1: at zero the tower comes down and you fall with it", not sf.standing and Phys.colliders.size() == col7 - 16 and pl.stun_t >= 1.0 and not sf.holds())
 	# ---------------- stage 4: the spaceship, one ship in three parts (1.37.0, the owner's): 4-1 its ┌ corridor, 4-2 the control room at its end, 4-3 the main hall beyond the control room's left door ----------------
 	gm.begin(4); var s4_sh: Ship = w.ship; var s4_rb: Robots = en.robots; pl.invuln = 0.0
-	if final_mode:
-		var s4_kinds := {}
-		for e in en.list: s4_kinds[e.type] = int(s4_kinds.get(e.type, 0)) + 1
-		final_check("4-1: from the airlock, the corridor's robots alone (18 cameras, 12 patrols, 24 drones, 16 buried mines), no bee and no boss",
-			s4_sh.part == "corr" and s4_kinds == {"cctv": 18, "patrol": 12, "droneA": 24, "mine": 16} and gm.goal == 70 and gm.boss == null and gm.mid == null
-			and Vector2(pl.pos.x - Ship.START.x, pl.pos.z - Ship.START.z).length() < 0.01 and not s4_sh.key_obj.visible, s4_kinds)
+	# (1.78.0, the owner's "4-1 난이도를 좀 높여": a hundred, the stage table's, where there had been seventy (18 cameras, 12
+	# patrols, 24 drones, 16 mines). A final check till then, back here with the count it now keeps)
+	var s4_kinds := {}
+	for e in en.list: s4_kinds[e.type] = int(s4_kinds.get(e.type, 0)) + 1
+	check("4-1: from the airlock, the corridor's robots alone, the stage table's 100 (1.78.0: 20 cameras, 18 patrols, 36 drones, 26 buried mines; 70 until then), no bee and no boss",
+		s4_sh.part == "corr" and s4_kinds == {"cctv": 20, "patrol": 18, "droneA": 36, "mine": 26} and gm.goal == 100 and int(Game.STAGES[4].goal) == 100 and gm.boss == null and gm.mid == null
+		and Vector2(pl.pos.x - Ship.START.x, pl.pos.z - Ship.START.z).length() < 0.01 and not s4_sh.key_obj.visible, s4_kinds)
+	var s4_guard: Array = en.list.filter(func(e): return e.type == "patrol" and e.pos.x > 50.0)
+	var s4_cams: Array = en.list.filter(func(e): return e.type == "cctv" and e.pos.x > 45.0)
+	var s4_cam_x := {}
+	for e in s4_cams: s4_cam_x[snappedf(e.pos.x, 0.5)] = int(s4_cam_x.get(snappedf(e.pos.x, 0.5), 0)) + 1
+	check("4-1 (1.78.0): four patrols stand guard before the control room's door, no beat to walk, looking down the corridor at whoever comes; over the last stretch two pairs of cameras face each other across it",
+		s4_guard.size() == 4 and s4_guard.all(func(e): return not e.k.has("wp") and absf(wrapf(float(e.yaw) + PI / 2.0, -PI, PI)) < 0.05 and float(Ship.DOORS[0].x) - e.pos.x < 8.0)
+		and s4_cam_x == {46.0: 2, 55.5: 2}, [s4_guard.map(func(e): return [snappedf(e.pos.x, 0.1), snappedf(e.pos.z, 0.1), snappedf(e.yaw, 0.01), e.k.has("wp")]), s4_cam_x])
 	# the owner's 4-1 (1.27.0): a corridor bent like a ㄱ turned over to the right (┌), no crates and so no health potions; at its end
 	# the control room's door, behind it the control room, in its left wall the door onto a passage north to the main hall (1.37.0;
 	# under its left stair since 1.57.0, the owner's: until then by the door you come in at)
@@ -1272,9 +1280,11 @@ func _ready() -> void:
 			var eye := Vector3(bm.x + off, 1.6, -65.0) if along_x else Vector3(-41.75, 1.6, bm.y + off)
 			if Phys.line_of_sight(eye, Vector3(bm.x, 0.2, bm.y)): s4_seen += 1
 			else: s4_hid += 1
-	final_check("4-1: twelve of its sixteen mines lie buried behind barricades, between each and its wall, out of sight from the corridor's middle (one barricade has none); four out on the open floor",
-		s4_mn.size() == 16 and s4_mn.filter(func(m): return int(m.k.get("cover", -9)) >= 0).size() == 12 and s4_in == 12 and s4_hid >= 12 * 5 * 0.85 and s4_mn.all(func(m): return m.bs == "hidden")
-		and s4_mn.filter(func(m): return int(m.k.get("cover", -9)) == -1).size() == 4, [s4_in, s4_hid, s4_seen])
+	var s4_open: Array = s4_mn.filter(func(m): return int(m.k.get("cover", -9)) == -1)
+	var s4_spread := [s4_open.filter(func(m): return m.pos.x < s4_V[2]).size(), s4_open.filter(func(m): return m.pos.x >= s4_V[2] and m.pos.x < Ship.OPEN_41).size(), s4_open.filter(func(m): return m.pos.x >= Ship.OPEN_41).size()]
+	check("4-1: twelve of its 26 mines lie buried behind barricades, between each and its wall, out of sight from the corridor's middle (one barricade has none); 14 out on the open floor (1.78.0; four until then): five up the west leg, five along the east, four on the last stretch to the control room's door, none within 6 m of it",
+		s4_mn.size() == 26 and s4_mn.filter(func(m): return int(m.k.get("cover", -9)) >= 0).size() == 12 and s4_in == 12 and s4_hid >= 12 * 5 * 0.85 and s4_mn.all(func(m): return m.bs == "hidden")
+		and s4_open.size() == 14 and s4_spread == [5, 5, 4] and s4_open.all(func(m): return m.pos.x <= float(Ship.DOORS[0].x) - 6.0), [s4_in, s4_hid, s4_seen, s4_spread])
 	# one of those: you walk past it down the middle of the corridor and it stays put; come round its barricade and it springs
 	var s4_bm = s4_mn.filter(func(m): return int(m.k.get("cover", -9)) >= 0 and not Ship.BARS_41[int(m.k.cover)][2])[0]; var s4_bq: Array = Ship.BARS_41[int(s4_bm.k.cover)]
 	var s4_far_x: float = -41.75 + (2.4 if s4_bm.pos.x < -41.75 else -2.4)
@@ -1286,23 +1296,38 @@ func _ready() -> void:
 	cam.global_position = s4_cam0
 	final_check("4-1: a mine behind a barricade lies still while you walk past down the corridor on the far side, and springs once you come round the barricade's end",
 		s4_still == "hidden" and s4_bm.bs != "hidden", [s4_still, s4_bm.bs])
+	gm.begin(4); s4_sh = w.ship
+	# the control room's door at the end of the east leg: shut, stops bullets
+	var s4_D: Dictionary = s4_sh.doors[0]
 	if final_mode:
-		gm.begin(4); s4_sh = w.ship
-		# the control room's door at the end of the east leg: shut, stops bullets, and says it is 4-2's
-		var s4_D: Dictionary = s4_sh.doors[0]
 		final_check("4-1: the control room's door closes the end of the corridor, shut, and stops bullets", s4_sh.doors.size() == 3 and s4_D.room == "bridge" and s4_D.part == "bridge" and s4_D.mode == "shut"
 			and absf(float(s4_D.x) - (s4_E[2] - 0.3)) < 1e-4 and Phys.raycast_static(Vector3(50, 1.5, -65), Vector3(1, 0, 0), 20.0) and absf(Phys.rh_t - 7.5) < 0.01, Phys.rh_t)
-		var s4_hints := []; var s4_keep_hint: Callable = gm.hint; gm.hint = func(t: String, _s: float) -> void: s4_hints.push_back(t)
-		pl.pos = Vector3(float(s4_D.x) - 0.8, 0, -65.0); s4_sh.key_hint_t = 0.0; s4_sh.update(0.02, 0.0); gm.hint = s4_keep_hint
-		final_check("4-1: walk up to it and it stays shut: you go through it in 4-2", s4_D.mode == "shut" and s4_hints.size() == 1 and str(s4_hints[0]).contains("4-2"), s4_hints)
-		pl.invuln = 1e9; var s4_last = null
-		for e in en.list.duplicate():
-			if not e.alive: continue
-			if s4_last == null: s4_last = e; continue
-			en.damage(e, 1e6, e.pos, Vector3(0, 0, 1), false)
-		var s4_hold: bool = not gm.ended and gm.goal - gm.kills == 1
-		en.damage(s4_last, 1e6, s4_last.pos, Vector3(0, 0, 1), false)
-		final_check("4-1 is cleared when the last of its seventy robots is down, mines and all (not before)", s4_hold and gm.ended and gm.result == "clear" and Store.save.cleared.has(4) and not Store.save.cleared.has(14), [s4_hold, gm.kills, gm.ended])
+	# 1.78.0 (the owner's: "스테이지 4-1은 적이 남아도 운전실 문 앞까지 가면 클리어된것으로 해"): up to that door with robots about,
+	# and 4-1 is cleared there. Until then it said it was 4-2's door and stayed shut (a final check, as was the one after this of
+	# the last robot down: both back here with what they now keep)
+	Store.save.cleared.erase(4); Store.save.cleared.erase(14)
+	var s4_said := []; var s4_keep_banner: Callable = gm.banner; gm.banner = func(t: String, sub: String, _s: float) -> void: s4_said.push_back(t + " / " + sub)
+	var s4_hints := []; var s4_keep_hint: Callable = gm.hint; gm.hint = func(t: String, _s: float) -> void: s4_hints.push_back(t)
+	var s4_money0 := int(Store.save.money); var s4_left0: int = en.list.size(); s4_sh.key_hint_t = 0.0
+	pl.pos = Vector3(float(s4_D.x) - 3.0, 0, -65.0); s4_sh.update(0.02, 0.0); var s4_short: bool = gm.ended   # (3 m short of it: not yet)
+	pl.pos = Vector3(float(s4_D.x) - 0.8, 0, -65.0); s4_sh.update(0.02, 0.0)
+	var s4_ways := {}
+	for s4_pt: String in ["corr", "bridge", "hall"]: s4_sh.part = s4_pt; s4_ways[s4_pt] = gm._way_out("")
+	s4_sh.part = "corr"; gm.banner = s4_keep_banner; gm.hint = s4_keep_hint
+	check("4-1 (1.78.0, the owner's): walk up to the control room's door with its robots still about (all 100) and the stage is cleared there: 4-2 opens, the clear's line says you reached it, the robots left go off the board neither paid for nor counted, and the door stays shut for the ending to open; 3 m short of it, not yet (until 1.77.1 it said it was 4-2's door)",
+		not s4_short and gm.ended and gm.result == "clear" and Store.save.cleared.has(4) and not Store.save.cleared.has(14) and s4_left0 == 100 and en.list.is_empty() and gm.kills == 0
+		and int(Store.save.money) == s4_money0 and s4_D.mode == "shut" and s4_hints.is_empty() and s4_said.size() == 1 and str(s4_said[0]).begins_with("스테이지 4-1 클리어 / 운전실 문 앞 도착 · "),
+		[s4_short, gm.ended, s4_left0, en.list.size(), gm.kills, s4_said, s4_hints])
+	check("the clear's line says how you leave, as the ending shows it (1.78.0; the browser game's lab and ship lines, which had become the helicopter's): the lab's emergency door, 4-1 the control room's door opening, 4-2 the door to the main hall, 4-3 out through the airlock",
+		s3_way == "비상 출입문이 열립니다 · " and s4_ways == {"corr": "운전실 문이 열립니다 · ", "bridge": "메인홀로 가는 문이 열립니다 · ", "hall": "에어록으로 빠져나갑니다 · "}, [s3_way, s4_ways])
+	Store.save.cleared.erase(4); gm.begin(4); s4_sh = w.ship; pl.invuln = 1e9; var s4_last = null
+	for e in en.list.duplicate():
+		if not e.alive: continue
+		if s4_last == null: s4_last = e; continue
+		en.damage(e, 1e6, e.pos, Vector3(0, 0, 1), false)
+	var s4_hold: bool = not gm.ended and gm.goal - gm.kills == 1
+	en.damage(s4_last, 1e6, s4_last.pos, Vector3(0, 0, 1), false)
+	check("4-1 is cleared too when the last of its 100 robots is down, mines and all (not before), away from the control room's door", s4_hold and gm.ended and gm.result == "clear" and Store.save.cleared.has(4) and not Store.save.cleared.has(14) and gm.goal == 100, [s4_hold, gm.kills, gm.ended])
 	gm.begin(14); s4_sh = w.ship; var bee4 = gm.mid; var s42_kinds := {}
 	for s4_e in en.list: s42_kinds[s4_e.type] = int(s42_kinds.get(s4_e.type, 0)) + 1
 	var one_fw := Vector2(-sin(pl.yaw), -cos(pl.yaw)); var one_toD: Vector2 = (Ship.door_mid(s4_sh.doors[0]) - Vector2(pl.pos.x, pl.pos.z)).normalized()
@@ -3295,7 +3320,7 @@ func _ready() -> void:
 		and absf(dq_T - 6.02 / Darts.SPEED) < 0.01, [dq_early, dq_calls, dq_mid, dq_T, dq_lift, dq_streak, dq_big])
 	for i in 400: dq.update(1.0 / 60.0)
 	var dq_rest: Transform3D = dq.resting[0] if dq.resting.size() == 1 else Transform3D.IDENTITY; var dq_floor: float = Phys.floor_y(dq_rest.origin.x, dq_rest.origin.z) + ToyRoom.rug(dq_rest.origin.x, dq_rest.origin.z) if dq.resting.size() == 1 else -9.0
-	check("off the wall it falls (bouncing) and lies on the floor near its foot (here the rug's top, %.0f cm over the boards: 1.63.1), along the floor, its size lying about; heard as it comes down" % (dq_floor * 100.0),
+	final_check("off the wall it falls (bouncing) and lies on the floor near its foot (here the rug's top, %.0f cm over the boards: 1.63.1), along the floor, its size lying about; heard as it comes down" % (dq_floor * 100.0),
 		dq.flying.is_empty() and dq.resting.size() == 1 and absf(dq_rest.origin.y - dq_floor - NerfArt.DART_R * Darts.SIZE) < 0.02 and dq_floor > 0.05 and dq_rest.origin.z > 43.0 and dq_rest.origin.z < 47.0
 		and absf(dq_rest.basis.z.normalized().y) < 0.05 and is_equal_approx(dq_rest.basis.get_scale().x, 1.0) and (dq._rest.mesh as ArrayMesh).get_surface_count() == 1 and Snd.played.has("toy_dart_drop"), [dq.resting, dq_floor])
 	var dq_mark := {"p": Vector3(2.0, 1.0, 44.0)}; var dq_got := []
@@ -3467,7 +3492,7 @@ func _ready() -> void:
 	for i in 300: tk.update(1.0 / 60.0)
 	var tk_ly: Transform3D = tk.resting[0] if tk.resting.size() == 1 else Transform3D.IDENTITY; var tk_c: Vector3 = tk_ly * Vector3(0.0, 0.0, XbowArt.TACK_L * 0.5 * Tacks.SIZE)
 	var tk_fl: float = Phys.floor_y(tk_c.x, tk_c.z) + ToyRoom.rug(tk_c.x, tk_c.z) if tk.resting.size() == 1 else -9.0
-	check("in an enemy it sticks where its mark has gone meanwhile, its needle in, and goes with it as it moves; it drops off %.1f s after it struck, falls (heard as it comes down) and lies on the floor on its side near its foot (here the rug's top, %.0f cm over the boards: 1.63.1): on its disc's edge and its knob, its point a little up, along the floor" % [Tacks.STUCK, tk_fl * 100.0],
+	final_check("in an enemy it sticks where its mark has gone meanwhile, its needle in, and goes with it as it moves; it drops off %.1f s after it struck, falls (heard as it comes down) and lies on the floor on its side near its foot (here the rug's top, %.0f cm over the boards: 1.63.1): on its disc's edge and its knob, its point a little up, along the floor" % [Tacks.STUCK, tk_fl * 100.0],
 		tk_got.size() == 1 and (tk_got[0] as Vector3).is_equal_approx(Vector3(0.3, 1.0, 45.0)) and tk_in and tk_with < 1e-4 and tk_off > 0.5 and tk_off < 0.8 and tk.flying.is_empty() and tk.resting.size() == 1
 		and absf(tk_c.y - tk_fl - Tacks.LIE * Tacks.SIZE) < 0.002 and tk_fl > 0.05 and Vector2(tk_c.x - 0.6, tk_c.z - 45.0).length() < 1.0 and absf(tk_ly.basis.z.y) < 0.1 and tk_ly.origin.y > (tk_ly * Vector3(0.0, 0.0, XbowArt.TACK_L * Tacks.SIZE)).y
 		and Snd.played.has("toy_xdrop"), [tk_got, tk_in, tk_with, tk_off, tk.resting, tk_fl])
@@ -3502,7 +3527,7 @@ func _ready() -> void:
 	g.fire(xw_f)
 	for i in 30: g.update(1.0 / 60.0)
 	var xw_r: Transform3D = g.tacks.resting[0] if g.tacks.resting.size() == 1 else Transform3D.IDENTITY
-	check("one at the floor goes into it point first and stays, its needle in (%.0f mm past where the shot met it: here the rug's top, where you see it, not the boards under its pile); its needle's tick heard" % (Tacks.BURY * Tacks.SIZE * 1000.0),
+	final_check("one at the floor goes into it point first and stays, its needle in (%.0f mm past where the shot met it: here the rug's top, where you see it, not the boards under its pile); its needle's tick heard" % (Tacks.BURY * Tacks.SIZE * 1000.0),
 		xw_hit and is_equal_approx(ToyRoom.rug(xw_at.x, xw_at.z), 0.1) and g.tacks.flying.is_empty() and g.tacks.resting.size() == 1 and xw_r.origin.distance_to(xw_at + xw_f * Tacks.BURY * Tacks.SIZE) < 0.005 and (-xw_r.basis.z).dot(xw_f) > 0.99
 		and Snd.played.has("toy_xtick") and Snd.played.has("toy_shot_sniper") and not Snd.played.has("toy_hit_sniper"), [xw_hit, g.tacks.flying.size(), g.tacks.resting, xw_at])
 	g.tacks.clear()
@@ -4156,7 +4181,7 @@ func _ready() -> void:
 		var dg_on: bool = (dg_q[1] as Rect2).has_point(dg_wc) if dg_q[0] == "r" else (dg_q[1] as Vector2).distance_to(dg_wc) < float(dg_q[2])
 		if dg_on: dg_top = (dg_q[dg_q.size() - 1] as Color).to_html(false)
 	var dg_pb: Rect2 = dg_pic.box
-	check("its shelf picture is the dart pistol too, its left side as the film's first picture and the photograph show it (turned to face right, as every toy's picture): the slide's black with its window open (the dart's knurled barrel seen through it, last drawn in the window's middle), the spring in its cut, the silver band and rear with its ridges, the blue along the frame, its back strap and the magazine's base, the stippled grip, the rail, the guard, two green dots; the loaded dart's blue flight (white along its fins' edges) out of the back, %.0f cm from the muzzle to the flight's end" % (dg_pb.size.x * 100.0),
+	final_check("its shelf picture is the dart pistol too, its left side as the film's first picture and the photograph show it (turned to face right, as every toy's picture): the slide's black with its window open (the dart's knurled barrel seen through it, last drawn in the window's middle), the spring in its cut, the silver band and rear with its ridges, the blue along the frame, its back strap and the magazine's base, the stippled grip, the rail, the guard, two green dots; the loaded dart's blue flight (white along its fins' edges) out of the back, %.0f cm from the muzzle to the flight's end" % (dg_pb.size.x * 100.0),
 		absf(dg_pb.size.x - DartGunArt.LENGTH) < 0.001 and dg_pb.size.x > dg_pb.size.y and dg_top == "868a90" and int(dg_pc.get("1f6fe0", 0)) == 12 and int(dg_pc.get("f2f2ee", 0)) == 12
 		and int(dg_pc.get("77ff3a", 0)) == 2 and int(dg_pc.get("2b54b8", 0)) >= 20 and int(dg_pc.get("c9ccd0", 0)) >= 10 and int(dg_pc.get("9ea2a8", 0)) == 21 and int(dg_pc.get("1c1d21", 0)) >= 40
 		and int(dg_pc.get("b9bcc0", 0)) == 9 and int(dg_pc.get("303237", 0)) == 10, [dg_pc, dg_pb, dg_top])
@@ -4195,7 +4220,7 @@ func _ready() -> void:
 	for i in 300: pv.update(1.0 / 60.0)
 	var pv_ly: Transform3D = pv.resting[0][0] if pv.resting.size() == 1 else Transform3D.IDENTITY; var pv_mc: Vector3 = pv_ly * Vector3(0.0, 0.0, DartGunArt.D_LEN * 0.5 * PistolDarts.SIZE)
 	var pv_fl: float = Phys.floor_y(pv_mc.x, pv_mc.z) + ToyRoom.rug(pv_mc.x, pv_mc.z) if pv.resting.size() == 1 else -9.0
-	check("in an enemy it sticks where its mark has gone meanwhile, its point in, and goes with it as it moves; it drops off %.1f s after it struck, falls (its steel's clink heard as it comes down) and lies on the floor on its side near its foot (here the rug's top, %.0f cm over the boards: 1.63.1): on its barrel and two fins, its flight's end a little up, along the floor" % [PistolDarts.STUCK, pv_fl * 100.0],
+	final_check("in an enemy it sticks where its mark has gone meanwhile, its point in, and goes with it as it moves; it drops off %.1f s after it struck, falls (its steel's clink heard as it comes down) and lies on the floor on its side near its foot (here the rug's top, %.0f cm over the boards: 1.63.1): on its barrel and two fins, its flight's end a little up, along the floor" % [PistolDarts.STUCK, pv_fl * 100.0],
 		pv_got.size() == 1 and (pv_got[0] as Vector3).is_equal_approx(Vector3(0.3, 1.0, 45.0)) and pv_in and pv_with < 1e-4 and pv_off > 1.0 and pv_off < 1.4 and pv.flying.is_empty() and pv.resting.size() == 1
 		and absf(pv_mc.y - pv_fl - PistolDarts.LIE * PistolDarts.SIZE) < 0.002 and pv_fl > 0.05 and Vector2(pv_mc.x - 0.6, pv_mc.z - 45.0).length() < 1.2 and absf(pv_ly.basis.z.y) < 0.1
 		and (pv_ly * Vector3(0.0, 0.0, DartGunArt.D_LEN)).y > pv_ly.origin.y and Snd.played.has("toy_ddrop"), [pv_got, pv_in, pv_with, pv_off, pv.resting, pv_fl])
@@ -4233,7 +4258,7 @@ func _ready() -> void:
 	g.fire(df_f)
 	for i in 30: g.update(1.0 / 60.0)
 	var df_r: Transform3D = g.pdarts.resting[0][0] if g.pdarts.resting.size() == 1 else Transform3D.IDENTITY
-	check("one at the floor goes into it point first and stays, its soft point in (%.0f mm past where the shot met it: here the rug's top, where you see it, not the boards under its pile), its flight up out of it; the thock of its point going in heard" % (PistolDarts.BURY * PistolDarts.SIZE * 1000.0),
+	final_check("one at the floor goes into it point first and stays, its soft point in (%.0f mm past where the shot met it: here the rug's top, where you see it, not the boards under its pile), its flight up out of it; the thock of its point going in heard" % (PistolDarts.BURY * PistolDarts.SIZE * 1000.0),
 		df_hit and is_equal_approx(ToyRoom.rug(df_at.x, df_at.z), 0.1) and g.pdarts.flying.is_empty() and g.pdarts.resting.size() == 1 and df_r.origin.distance_to(df_at + df_d * PistolDarts.BURY * PistolDarts.SIZE) < 0.002 and (-df_r.basis.z).dot(df_d) > 0.9999
 		and Snd.played.has("toy_dstick") and Snd.played.has("toy_shot_pistol") and not Snd.played.has("toy_hit_pistol"), [df_hit, g.pdarts.flying.size(), g.pdarts.resting, df_at])
 	g.pdarts.clear()
@@ -4250,7 +4275,7 @@ func _ready() -> void:
 	var rg_ph := Phys.raycast_static(Vector3(0.0, 1.0, 50.0), Vector3.DOWN, 5.0); var rg_pt := Phys.rh_t
 	var rg_lo := ToyRoom.raycast(Vector3(0.0, 0.05, 60.0), Vector3(0.0, 0.0, 1.0), 20.0); var rg_lt := Phys.rh_t
 	var rg_lp := Phys.raycast_static(Vector3(0.0, 0.05, 60.0), Vector3(0.0, 0.0, 1.0), 20.0); var rg_lpt := Phys.rh_t
-	check("the toy room's rug is drawn only (10 cm thick, 8 at its edge): a shot goes on through its pile to the boards, but the toys' darts and tacks meet the pile's top (%.2f m down a ray that meets the boards at %.2f m), its edge's band 8 cm up, the side of its edge from outside it; a ray from inside the pile goes on through it, one off the rug meets none of it" % [rg_ft, rg_pt],
+	final_check("the toy room's rug is drawn only (10 cm thick, 8 at its edge): a shot goes on through its pile to the boards, but the toys' darts and tacks meet the pile's top (%.2f m down a ray that meets the boards at %.2f m), its edge's band 8 cm up, the side of its edge from outside it; a ray from inside the pile goes on through it, one off the rug meets none of it" % [rg_ft, rg_pt],
 		rg_mid.size() == 2 and absf(float(rg_mid[0]) - 0.9 * sqrt(2.0)) < 1e-4 and rg_mid[1] == Vector3.UP and rg_rim.size() == 2 and absf(float(rg_rim[0]) - 0.92 * sqrt(5.0) / 2.0) < 1e-4 and rg_rim[1] == Vector3.UP
 		and rg_side.size() == 2 and absf(float(rg_side[0]) - 1.0) < 1e-4 and rg_side[1] == Vector3(-1.0, 0.0, 0.0) and rg_in.is_empty() and rg_off.is_empty()
 		and rg_fl and absf(rg_ft - 0.9) < 1e-4 and rg_fn == Vector3.UP and rg_ph and absf(rg_pt - 1.0) < 1e-4 and rg_lp and rg_lo and absf(rg_lt - rg_lpt) < 1e-6, [rg_mid, rg_rim, rg_side, rg_in, rg_off, rg_ft, rg_pt, rg_lt, rg_lpt])
@@ -4286,9 +4311,9 @@ func _ready() -> void:
 				rg_res.push_back(snappedf(rg_r.distance_to(rg_at + rg_d * PistolDarts.BURY * PistolDarts.SIZE), 0.0001) if rg_ok and rg_r.is_finite() else -1.0)
 	g.darts.clear(); g.tacks.clear(); g.pdarts.clear()
 	var rg_near := func(q) -> bool: return absf(float(q)) < 0.002   # (-1: not there)
-	check("in the game, standing on the rug and shooting at it before your feet: the blaster's dart glances off the pile's top and comes to lie on it (10 cm over the boards, seen), never sinking into the pile on its way down; the crossbow's tack and the dart pistol's dart go into the pile's top where the shot meets it and stay there, seen",
+	final_check("in the game, standing on the rug and shooting at it before your feet: the blaster's dart glances off the pile's top and comes to lie on it (10 cm over the boards, seen), never sinking into the pile on its way down; the crossbow's tack and the dart pistol's dart go into the pile's top where the shot meets it and stay there, seen",
 		rg_res.size() == 6 and rg_res.slice(0, 3).all(rg_near) and rg_sink > -1e-4, [rg_res, rg_sink])
-	check("...and standing on the bare boards (here %s) the three as before: the dart lies on the boards, the tack and the pistol's dart go into the boards where the shot meets them" % str(rg_bare),
+	final_check("...and standing on the bare boards (here %s) the three as before: the dart lies on the boards, the tack and the pistol's dart go into the boards where the shot meets them" % str(rg_bare),
 		rg_bare.is_finite() and rg_res.size() == 6 and rg_res.slice(3, 6).all(rg_near), [rg_bare, rg_res])
 	# ...and one that drops off an enemy's foot sunk in the pile (or bounces off it) falls from the pile's top, and lies on it
 	var rg_feet := []
@@ -4307,7 +4332,7 @@ func _ready() -> void:
 		var rg_lie: float = [NerfArt.DART_R * Darts.SIZE, Tacks.LIE * Tacks.SIZE, PistolDarts.LIE * PistolDarts.SIZE][rg_k]
 		rg_feet.push_back([snappedf(rg_mc.y - ToyRoom.rug(rg_mc.x, rg_mc.z) - rg_lie, 0.0001) if rg_mc.is_finite() else -1.0, snappedf(rg_low, 0.0001), ToyRoom.rug(rg_mc.x, rg_mc.z) if rg_mc.is_finite() else -1.0])
 		rg_root.queue_free()
-	check("a dart or a tack that bounces off an enemy's foot sunk in the rug's pile, or drops off it, falls from the pile's top (never inside it) and lies on it",
+	final_check("a dart or a tack that bounces off an enemy's foot sunk in the rug's pile, or drops off it, falls from the pile's top (never inside it) and lies on it",
 		rg_feet.size() == 3 and rg_feet.all(func(q): return absf(float(q[0])) < 0.002 and float(q[1]) > -1e-4 and float(q[2]) > 0.05), rg_feet)
 	# the toy room's skirting stands 30 cm out from its walls, 2.2 m high (drawn so since the room was made; till 1.63.0 nothing but a picture): a shot now
 	# meets its face, so what it leaves there (a dart, a tack, a wet mark) is seen on it, not hidden inside it on the wall behind; it is still nothing you

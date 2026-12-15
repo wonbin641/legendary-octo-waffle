@@ -16,7 +16,7 @@ const STAGES := {
 	12: {"name": "오크", "enemy": "orc", "goal": 0, "unit": "명", "label": "오크", "intro": "준비 중"},
 	13: {"name": "타락한 마탑의 진격로", "enemy": "demon", "goal": 0, "unit": "명", "label": "악마", "intro": "숲속 캠프 → 무너진 외성문의 경비병 → 용암 칼데라 위 사슬 다리의 정예병 → 탑 안 나선 계단의 중간 수호자 → 꼭대기 심연의 제단 · 심연의 대군주 바알을 쓰러뜨리면 끝"},
 	16: {"name": "심연의 흑요석 제단", "enemy": "demon", "goal": 0, "unit": "명", "label": "악마", "intro": "끓는 용암 위 세 층의 칼데라 · 위는 고문관의 감시 회랑, 가운데는 쇠사슬에 매달린 혈월의 심연 제단, 아래는 유황 균열 협곡의 징검다리 · 혈약의 차원문이 층을 잇습니다 · 악마를 모두 쓰러뜨리면 끝"},
-	4: {"name": "우주선 복도", "enemy": "robot", "goal": 100, "unit": "대", "label": "로봇", "intro": "에어록에서 북쪽으로 곧게 가다 오른쪽으로 꺾이는 ┌자 복도 · CCTV 포탑, 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자도 회복 물약도 없습니다 · 로봇을 모두 처치하면 클리어 · 복도 끝 운전실 문 너머는 4-2"},
+	4: {"name": "우주선 복도", "enemy": "robot", "goal": 100, "unit": "대", "label": "로봇", "intro": "에어록에서 북쪽으로 곧게 가다 오른쪽으로 꺾이는 ┌자 복도 · 로봇 100대: CCTV 포탑, 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자도 회복 물약도 없습니다 · 복도 끝 운전실 문 앞까지 가면 클리어(경비 로봇 넷이 문을 지킵니다) · 로봇을 모두 처치해도 클리어 · 문 너머 운전실은 4-2"},
 	14: {"name": "운전실", "enemy": "robot", "goal": 16, "unit": "대", "label": "로봇", "intro": "┌자 복도 끝 2층 운전실 · 여왕벌드론과의 결전 · 드론 A 10대가 여왕벌 둘레를 떼 지어 맴돌며 지키고 수컷벌 드론 5마리가 호위 · 창 돌진, 벌집에서 수컷벌 소환, 꿀 마시기 · 문을 열고 들어가면 잠김 · 계단은 문 쪽에서 안쪽으로 올라가고 계단 위에 상자 4개, 2층 회랑에 상자 3개 · 여왕벌을 쓰러뜨리면 호위도 함께 떨어지고 메인홀 열쇠를 얻으며 클리어 · 그때 왼쪽 계단 아래 벽의 문이 열려 메인홀로 가는 통로가 열림"},
 	15: {"name": "메인홀", "enemy": "robot", "goal": 1, "unit": "대", "label": "로봇", "intro": "운전실 왼쪽 계단 아래 문 너머 통로 끝, 유리 천장 너머로 우주가 보이는 메인홀 · 벌 유충에 기생해 벌들을 조종해 온 최종 보스 응애 · 1페이즈: 역피라미드 구덩이 속 거대 로봇(새끼 응애·등 가시 미사일은 총으로 부술 수 있음·다리로 바닥을 내려찍으면 바닥을 따라 퍼지는 충격파는 점프로 넘기) · 체력 30%에 로봇이 중력 유지 장치를 내려찍어 함께 터지며 무중력 · 2페이즈: 비행접시를 탄 응애의 별 탄막 · 체력이 다하면 맨몸의 응애가 살려 달라고 빕니다"},
 }
@@ -596,7 +596,9 @@ func open_chest(prize := "") -> void:
 	else: _say(banner, ["보물상자 · " + W.name, W.model + " " + W.name + " 획득 · 이제 영구히 내 총입니다(살아서 나가면) · 모든 총 탄약 가득", 3.6])
 	_say(feed, ["보물상자 · 새 총 " + W.model + " " + W.name + " 획득" + ("" if slot >= 0 else " · 빈 칸이 없어 무기 편성에서 넣어 주세요"), 0, true])
 
-func finish() -> void:
+## the stage cleared: why is the clear banner's line before the bag when it is not the usual way out (_way_out): 4-1 reached at
+## the control room's door with robots left (Ship._reach_bridge, 1.78.0)
+func finish(why := "") -> void:
 	if ended: return
 	if loot.pending() != null:   # the way out waits for the chest
 		if not _chest_wait: _chest_wait = true; player.invuln = 1e9; enemies.animals.bleed_stop(true); player.fear_t = 0.0; infected = false; infect_t = 0.0; poison_t = 0.0; _say(banner, ["보물상자를 여세요", "상자를 열면 우주선을 빠져나갑니다" if world.ship != null else "상자를 열면 탑을 떠납니다" if world.wood != null else "상자를 열면 칼데라를 떠납니다" if world.altar != null else "상자를 열어야 헬기가 옵니다", 3.0])
@@ -615,8 +617,18 @@ func finish() -> void:
 	stats.hp = clampf(player.hp / maxf(1.0, player.max_hp), 0.0, 1.0) if not player.no_hp else 1.0   # (and its stars: the health kept)
 	if not Store.no_record() and (not Store.save.best.has(key) or t < int(Store.save.best[key])): Store.save.best[key] = t   # (invincible on a replay: no record, 1.51.0)
 	Store.persist(); Snd.play("clear")
-	_say(banner, ["스테이지 " + Store.STAGE_TAG[stage] + " 클리어", ("탑의 마력이 잦아듭니다 · " if world.wood != null else ("심연의 불길이 잦아듭니다 · " if world.altar != null else "헬기가 데리러 옵니다 · ")) + (("다시 하기라 보상 없음" + (" · 무적을 켠 판이라 기록 없음" if Store.no_record() else "")) if replay else "가방 " + Store.won(Store.save.money)), 2.5])
+	_say(banner, ["스테이지 " + Store.STAGE_TAG[stage] + " 클리어", _way_out(why) + (("다시 하기라 보상 없음" + (" · 무적을 켠 판이라 기록 없음" if Store.no_record() else "")) if replay else "가방 " + Store.won(Store.save.money)), 2.5])
 	result = "clear"; _result_kind = "clear"; _result_t = 1.7
+
+## the clear banner's line before the bag: how you leave, as the ending then shows it (the browser game's: the lab's door, the
+## ship's airlock, else the helicopter). Until 1.78.0 the lab and the ship's three parts said the helicopter's
+func _way_out(why: String) -> String:
+	if why != "": return why
+	if world.wood != null: return "탑의 마력이 잦아듭니다 · "
+	if world.altar != null: return "심연의 불길이 잦아듭니다 · "
+	if world.lab != null: return "비상 출입문이 열립니다 · "
+	if world.ship != null: return str({"corr": "운전실 문이 열립니다 · ", "bridge": "메인홀로 가는 문이 열립니다 · ", "hall": "에어록으로 빠져나갑니다 · "}.get(world.ship.part, ""))
+	return "헬기가 데리러 옵니다 · "
 
 ## 6-A won: its spoils (already kept), shown big over the fight and said again on the result sheet
 func show_spoils(list: Array, rank: String, diff: String) -> void:

@@ -85,6 +85,7 @@ const MITE_YARD := 19.5
 const BARS_41 := [[-44.8, 12.0, false], [-38.7, 0.0, false], [-44.8, -12.0, false], [-38.7, -24.0, false], [-44.8, -36.0, false], [-38.7, -48.0, false],
 	[-28.0, -61.7, true], [-16.0, -68.3, true], [-4.0, -61.7, true], [8.0, -68.3, true], [20.0, -61.7, true], [32.0, -68.3, true], [44.0, -61.7, true]]
 const BAR_HALF := [1.5, 0.35]   # half its length, half its thickness
+const OPEN_41 := 34.0   # 4-1's last stretch before the control room's door: from here along the east leg (its open mines: _populate_41)
 const BEE_41 := Vector3(70.0, 3.6, -65.0)   # where the queen bee hangs in the control room behind its door as 4-1 ends, until it opens
 const MAP := {"cx": 33.0, "cz": -82.0, "h": 114.0}   # the tactical map's frame round the whole ship, the same for all three parts (TacMap)
 static var played := "corr"   # the part being played (set as the ship is built)
@@ -995,7 +996,7 @@ func _wall(pass_: int, d: int, a: int, c: Dictionary, GX: float, GZ: float, CS: 
 	var xb := GX + (a if d < 0 else a + 1) * CS
 	return [xb - T if d < 0 else xb, c.y0, GZ + c.b0 * CS, xb if d < 0 else xb + T, c.y1 + 0.4, GZ + c.b1 * CS]
 
-## who is on board for the part played: 4-1 the corridor's seventy, 4-2 the queen bee and her escort in the control room, 4-3 the
+## who is on board for the part played: 4-1 the corridor's hundred (seventy until 1.78.0), 4-2 the queen bee and her escort in the control room, 4-3 the
 ## boss drone over the hall, its eight patrols and the hall's twenty buried mines
 func populate(put: Callable, SR: World.Rng, boss_opts: Dictionary) -> void:
 	match part:
@@ -1045,12 +1046,16 @@ func _escort(put: Callable, q) -> void:
 		var m = put.call("mbee", {"x": c.x - 7.2 + absf(i - 2.0) * 1.1, "z": c.z - (i - 2.0) * 3.4, "y": 8.8 + ER.rng(-0.3, 0.4)}, {"yaw": -PI / 2})
 		if m != null: m.sealed = true; m.from_bee = true
 
-## 4-1's seventy along the ┌ corridor, as many of each kind as the corridor always had: eighteen cameras high on its walls (six up
-## the west leg on alternate walls, one at its top looking back down it, one in the turn looking along the east leg, ten along that
-## on alternate walls), twelve patrols walking beats in two lanes clear of the barricades (five up the west leg, seven along the
-## east), twenty-four drones over it, and sixteen spider mines: twelve buried behind barricades, in the strip between a barricade
-## and its wall where the barricade hides them from the corridor (one barricade, picked at random, has none), four out on the open
-## floor. Nothing within a dozen metres of the airlock
+## 4-1's hundred along the ┌ corridor (the stage table's 100: 1.78.0, the owner's "4-1 난이도를 좀 높여"; seventy until then, as
+## many of each kind as the corridor had always had). Twenty cameras high on its walls: six up the west leg on alternate walls, one
+## at its top looking back down it, one in the turn looking along the east leg, ten along that on alternate walls and two facing
+## the last two of those over the last stretch to the control room's door. Eighteen patrols: walking beats in two lanes clear of
+## the barricades, six up the west leg and eight along the east, and four standing guard before the door, looking down the
+## corridor. Thirty-six drones over it (twelve up the west leg, sixteen along the east, eight over the last stretch). Twenty-six
+## spider mines: twelve buried behind barricades, in the strip between a barricade and its wall where the barricade hides them
+## from the corridor (one barricade, picked at random, has none), fourteen out on the open floor (five up the west leg, five along
+## the east, four on the last stretch). Since 1.78.0 the stage is cleared at the door too (_reach_bridge): its guard and the last
+## stretch's cameras, drones and mines are what stand before it. Nothing within a dozen metres of the airlock
 func _populate_41(put: Callable, SR: World.Rng) -> void:
 	var V: Array = ROOMS[LEG_W]; var E: Array = ROOMS[LEG_E]; var vx: float = (V[0] + V[2]) / 2.0; var ez: float = (E[1] + E[3]) / 2.0
 	for i in 6:
@@ -1059,18 +1064,23 @@ func _populate_41(put: Callable, SR: World.Rng) -> void:
 	put.call("cctv", {"x": V[0] + 0.45, "z": ez, "y": 5.55}, {"yaw": PI / 2})
 	for i in 10:
 		var north := i % 2 == 0; put.call("cctv", {"x": -30.0 + i * 9.5, "z": E[1] + 0.45 if north else E[3] - 0.45, "y": 5.55}, {"yaw": 0.0 if north else PI})
-	for i in 5:
-		var lx: float = vx - 1.85 if i % 2 == 0 else vx + 1.85; var z0 := 10.0 - i * 14.0; var z1 := z0 - SR.rng(7, 10); var pz := z0 - SR.rng(0.5, 2)
+	for cx: float in [46.0, 55.5]:   # (the last stretch's pair: on the other wall from those two of the ten)
+		var north2 := cx > 50.0; put.call("cctv", {"x": cx, "z": E[1] + 0.45 if north2 else E[3] - 0.45, "y": 5.55}, {"yaw": 0.0 if north2 else PI})
+	for i in 6:
+		var lx: float = vx - 1.85 if i % 2 == 0 else vx + 1.85; var z0 := 10.0 - i * 12.0; var z1 := z0 - SR.rng(7, 10); var pz := z0 - SR.rng(0.5, 2)
 		var e = put.call("patrol", {"x": lx, "z": pz}, {"yaw": PI}); var wt := SR.rng(0, 2)
 		if e != null: e.k.wp = [Vector2(lx, z0), Vector2(lx, z1)]; e.k.wi = 1; e.k.waitT = wt
-	for i in 7:
-		var lz: float = ez - 2.1 if i % 2 == 0 else ez + 2.1; var x0 := -32.0 + i * 13.0; var x1 := minf(54.0, x0 + SR.rng(7, 10)); var px := x0 + SR.rng(0.5, 2)
+	for i in 8:
+		var lz: float = ez - 2.1 if i % 2 == 0 else ez + 2.1; var x0 := -32.0 + i * 10.0; var x1 := minf(54.0, x0 + SR.rng(7, 10)); var px := x0 + SR.rng(0.5, 2)
 		var e2 = put.call("patrol", {"x": px, "z": lz}, {"yaw": PI / 2}); var wt2 := SR.rng(0, 2)
 		if e2 != null: e2.k.wp = [Vector2(x0, lz), Vector2(x1, lz)]; e2.k.wi = 1; e2.k.waitT = wt2
-	for i in 24:
+	for g: Vector2 in [Vector2(50.5, -66.6), Vector2(50.5, -63.4), Vector2(53.6, -68.0), Vector2(53.6, -62.0)]:   # the door's guard (no beat: it stands)
+		put.call("patrol", {"x": g.x, "z": g.y}, {"yaw": -PI / 2})
+	for i in 36:
 		var dx: float; var dz: float
-		if i < 10: dz = 8.0 - i * 7.0 + SR.rng(-1.5, 1.5); dx = SR.rng(V[0] + 2.0, V[2] - 2.0)
-		else: dx = -30.0 + (i - 10) * 6.0 + SR.rng(-1.5, 1.5); dz = SR.rng(E[1] + 2.0, E[3] - 2.0)
+		if i < 12: dz = 8.0 - i * 6.0 + SR.rng(-1.5, 1.5); dx = SR.rng(V[0] + 2.0, V[2] - 2.0)
+		elif i < 28: dx = -30.0 + (i - 12) * 5.0 + SR.rng(-1.5, 1.5); dz = SR.rng(E[1] + 2.0, E[3] - 2.0)
+		else: dx = SR.rng(44.0, 55.0); dz = SR.rng(E[1] + 2.0, E[3] - 2.0)
 		var dy := SR.rng(3, 4.6); var dyaw := SR.rng(0, TAU)
 		put.call("droneA", {"x": dx, "z": dz, "y": dy}, {"yaw": dyaw})
 	var spare := mini(int(SR.rng(0, BARS_41.size())), BARS_41.size() - 1); var laid: Array[Vector2] = []
@@ -1078,14 +1088,17 @@ func _populate_41(put: Callable, SR: World.Rng) -> void:
 		if b == spare: continue
 		var at := behind_bar(b, SR.rng(-0.6, 0.6)); var myaw := SR.rng(0, TAU)
 		_bury(put.call("mine", {"x": at.x, "z": at.y, "y": -0.16}, {"yaw": myaw}), b); laid.push_back(at)
-	var n := 0; var tries := 0
-	while n < 4 and tries < 600:
-		tries += 1; var leg: Array = V if n < 2 else E
-		var x := SR.rng(leg[0] + 1.5, leg[2] - 1.5); var z := SR.rng(leg[1] + 1.5, leg[3] - 1.5)
-		if Vector2(x - START.x, z - START.z).length() < 18.0 or x > DOORS[0].x - 6.0 or Phys.collide_at(x, 0.05, z, 1.6, 0.6) != null: continue
-		if laid.any(func(m: Vector2) -> bool: return m.distance_to(Vector2(x, z)) < 5.0): continue
-		var myaw2 := SR.rng(0, TAU)
-		_bury(put.call("mine", {"x": x, "z": z, "y": -0.16}, {"yaw": myaw2}), -1); laid.push_back(Vector2(x, z)); n += 1
+	# out on the open floor, in three stretches (x0, x1, z0, z1, how many): none within 18 m of the airlock, nor 6 m of the door,
+	# nor by a barricade, nor within 5 m of another
+	for sp: Array in [[V[0], V[2], V[1], V[3], 5], [E[0], OPEN_41, E[1], E[3], 5], [OPEN_41, DOORS[0].x - 6.0, E[1], E[3], 4]]:
+		var n := 0; var tries := 0
+		while n < int(sp[4]) and tries < 600:
+			tries += 1
+			var x := SR.rng(float(sp[0]) + 1.5, float(sp[1]) - 1.5); var z := SR.rng(float(sp[2]) + 1.5, float(sp[3]) - 1.5)
+			if Vector2(x - START.x, z - START.z).length() < 18.0 or x > DOORS[0].x - 6.0 or Phys.collide_at(x, 0.05, z, 1.6, 0.6) != null: continue
+			if laid.any(func(m: Vector2) -> bool: return m.distance_to(Vector2(x, z)) < 5.0): continue
+			var myaw2 := SR.rng(0, TAU)
+			_bury(put.call("mine", {"x": x, "z": z, "y": -0.16}, {"yaw": myaw2}), -1); laid.push_back(Vector2(x, z)); n += 1
 
 ## a mine put down buried, on the floor (cover: the barricade it lies behind, -1 out in the open)
 func _bury(e, cover: int) -> void:
@@ -1206,7 +1219,8 @@ func update(dt: float, time: float) -> void:
 	anim_door(dt)
 	if player != null: player.zero_g = zero_g; player.grav_k = grav if gravity_broken else 1.0   # (4-3: the hall's gravity, gone or coming back)
 	# the doors: shut until you stand right against one from outside, and only the door of the part played lets you in (the control
-	# room's in 4-2, the hall's in 4-3; in 4-1 neither); the control room's left door opens only as 4-2 ends. Shut, they stop bullets
+	# room's in 4-2, the hall's in 4-3; in 4-1 neither: there the control room's door is where it is cleared, 1.78.0); the control
+	# room's left door opens only as 4-2 ends. Shut, they stop bullets
 	key_hint_t -= dt
 	for D in doors:
 		if D.mode == "shut" and not game.ended:
@@ -1215,6 +1229,7 @@ func update(dt: float, time: float) -> void:
 			if out > 0.0 and out < 1.3 and along < door_half(D) - 0.3 and player.pos.y < 2.5:
 				if D.get("left", false):
 					if key_hint_t <= 0.0: key_hint_t = 3.5; game.say_hint("메인홀로 가는 문은 닫혀 있습니다 · 여왕벌드론을 쓰러뜨리면 열립니다", 3.0); Snd.play("clank", 1.0, Vector3(D.x, 2, D.z))
+				elif part == "corr" and D.room == "bridge": _reach_bridge()
 				elif D.part != part:
 					if key_hint_t <= 0.0: key_hint_t = 3.5; game.say_hint("%s 문은 잠겨 있습니다 · 스테이지 %s에서 들어갑니다" % [D.name, "4-2" if D.part == "bridge" else "4-3"], 3.0); Snd.play("clank", 1.0, Vector3(D.x, 2, D.z))
 				else: enter(D)
@@ -1235,6 +1250,16 @@ func update(dt: float, time: float) -> void:
 	if ring2 and not gravity_broken: ring2.rotation.y -= dt * 0.6
 	if screens_mat: var sk := 0.85 + 0.15 * sin(time * 4.3); screens_mat.albedo_color = World.lin(Color(sk, sk, sk))
 	if key_obj != null and key_obj.visible: key_obj.rotation.y += dt * 1.2; Gfx.set_alpha(key_glow.material_override, 0.55 + 0.3 * sin(time * 4.0))
+
+## 4-1: you are at the control room's door at the corridor's end, and the stage is cleared there whatever robots are left (1.78.0,
+## the owner's: "적이 남아도 운전실 문 앞까지 가면 클리어"; until then it said the door was 4-2's and only the last robot down
+## cleared it, as that still does). Those left go off the board as it is cleared, neither paid for nor counted, and the corridor is
+## as empty for the ending's look up it (Cutscene._start_bee_door) as when the last of them is down
+func _reach_bridge() -> void:
+	game.finish("운전실 문 앞 도착 · ")
+	if not game.ended: return
+	for o in enemies.list.duplicate():
+		if o.alive and o.robot: enemies.vanish(o)
 
 ## the gravity device wrecked: its column of light flickering down to a dull red, its rings come loose and tipping, smoke out of
 ## its foot, the red lights round the walls turning; and the gravity, once the emergency one is on, coming back up softly

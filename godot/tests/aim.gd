@@ -6,7 +6,8 @@ extends Node
 ## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --path godot res://tests/aim.tscn
 ## (the 초기화면's checks alone, for an odd version that changed only it: ... res://tests/aim.tscn -- --only=title; the input's,
 ## a computer's touch screen and the game pad: -- --only=input; the shop's on a computer's screen: -- --only=shop; 1.74.0's,
-## the skill game-detail-bar's in the whole game: -- --only=skill)
+## the skill game-detail-bar's in the whole game: -- --only=skill). The computer's renderer, Forward+, alone (1.78.0: the smoke
+## over a wall the muzzle lights): ... godot --rendering-driver vulkan ... res://tests/aim.tscn -- --only=fplus (lavapipe will do)
 ## Its final checks (run 50 times or more and never failed: final_check) are told only by the final test, which runs only when
 ## the owner says "최종 테스트 돌려": the same command with res://tests/final/final_aim.tscn (final/README.md)
 
@@ -37,7 +38,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1 and G-3): an error no check
 ## expected fails the run, as does a run that told no check (an --only that names no block of it) or one that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "input", "shop", "skill"]
+const ONLY := ["title", "input", "shop", "skill", "fplus"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): told in both modes, not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -88,6 +89,7 @@ func _ready() -> void:
 	if only == "input": await _input_check()
 	if only == "" or only == "shop": await _shop_check()
 	if only == "" or only == "skill": await _skill_check()
+	if only == "fplus": await _fplus_check()   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer)
 	if only != "":   # (CLAUDE.md: an odd version runs the checks of what it changed: the 초기화면's, the input's, the shop's or 1.74.0's)
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		_end(); return
@@ -842,3 +844,58 @@ func _skill_check() -> void:
 	main.to_menu(); await _frames(2); Store.save = save_keep
 	if seen0 is Dictionary: Store.settings.seen = seen0
 	else: Store.settings.erase("seen")
+
+## the computer's game draws with Forward+, and on it the see-through smoke reads the picture under it and is mixed in as
+## three.js mixes it (Gfx.SHOWN_GLSL). Stage 4-1 emptied of enemies, the machine gun fired at the corridor's wall from a step
+## away (its muzzle lights the wall far past white), and the same frame drawn with and without the mixed layers (the gun's
+## smoke and the smoke pool): the smoke greys what is under it and never makes it bluer than grey smoke can. Until 1.77.1 a few
+## overlapping puffs over the lit wall took away more red and green than there was there and left blue (and black) blotches
+## (the owner's report, 1.78.0: "기관총 쏠 때 파란색 파티클"). The game is stepped by hand (hold), the clock stopped for each pair
+func _fplus_check() -> void:
+	var how := RenderingServer.get_current_rendering_method()
+	if how != "forward_plus": _harness("--only=fplus draws with Forward+ (run it with --rendering-driver vulkan)", false, how); return
+	main.command("gfx high"); main.command("start 4"); await _wait(2.5); main.player.invuln = 1e9
+	for e in main.enemies.list.duplicate(): main.enemies.vanish(e)
+	var g = main.guns; g.switch_to("lmg"); await _wait(1.0)
+	main.command("stand -45.2 8"); main.player.yaw = PI / 2.0; main.player.pitch = -0.05; await _wait(0.8)
+	g.wstate.lmg.mag = 120; g.wstate.lmg.heat = 0.0; g.wstate.lmg.hot = false
+	main.hold = true
+	var blue := []; var greyed := []; var lamps := []; var shots := 0
+	for i in 4:
+		for s in 10:   # (a third of a second a pair; the last pair a third of a second after letting go)
+			g.trigger = i < 3; main.tick(1.0 / 30.0); main._pose_gun(1.0 / 30.0)
+		g.trigger = false; shots = 120 - int(g.wstate.lmg.mag)
+		Engine.time_scale = 0.0
+		for f in 3: await RenderingServer.frame_post_draw
+		var a := get_viewport().get_texture().get_image()
+		main.gun_smoke.visible = false; main.fx._smoke.node.visible = false
+		for f in 3: await RenderingServer.frame_post_draw
+		var b := get_viewport().get_texture().get_image()
+		main.gun_smoke.visible = true; main.fx._smoke.node.visible = true; Engine.time_scale = 1.0
+		var n := _bluer(a, b); blue.append(n[0]); greyed.append(n[1]); lamps.append(n[2])
+	main.hold = false; await _frames(2)
+	check("Forward+ (1.78.0): the machine gun's smoke over a wall its muzzle lights greys it and never turns it blue: no pixel the smoke made bluer than grey smoke can, a third, two thirds and a whole second into a burst at the wall from a step away and a third of a second after",
+		shots >= 12 and blue == [0, 0, 0, 0] and greyed[3] >= 2000 and range(4).all(func(i): return lamps[i] * 5 <= greyed[i]),
+		{"shots": shots, "bluer": blue, "changed": greyed, "lamp (not judged; a fifth of the changed at most)": lamps})
+	main.to_menu(); await _frames(2)
+
+## [pixels the smoke made bluer than grey smoke can, pixels it changed, lamp pixels] between a picture with the smoke (a) and
+## without (b), in the middle of the screen where the gun's smoke and the hits are: bluer is the blue above the brighter of red
+## and green (0..255), over what it was without the smoke (at least 3) by more than 20 (the hits' puffs are a touch blue: 8 at
+## most). A lamp pixel is not judged: one whose blue was full (255) and more than 10 over its red and green without the smoke,
+## a blue light past white such as 4-1's ceiling strip. The picture under it holds more blue than the screen shows, so grey
+## smoke takes its red and green down and leaves its blue at 255 (a deeper blue, as Forward+ mixes; the compatibility renderer
+## mixes after the screen's limit). The check's first full run (1.78.0) found 483 and 1,074 such pixels on the strip, and
+## none bluer anywhere else; white (255, 255, 255) and a warm lit wall are still judged
+func _bluer(a: Image, b: Image) -> Array:
+	a.convert(Image.FORMAT_RGB8); b.convert(Image.FORMAT_RGB8)
+	var w := a.get_width(); var h := a.get_height(); var da := a.get_data(); var db := b.get_data(); var n := 0; var ch := 0; var lamp := 0
+	for y in range(int(h * 0.08), int(h * 0.78)):
+		for x in range(int(w * 0.3), int(w * 0.7)):
+			var o := (y * w + x) * 3
+			var ar := da[o]; var ag := da[o + 1]; var ab := da[o + 2]; var br := db[o]; var bg := db[o + 1]; var bb := db[o + 2]
+			if absi(ar - br) + absi(ag - bg) + absi(ab - bb) <= 6: continue
+			ch += 1
+			if bb == 255 and bb - maxi(br, bg) > 10: lamp += 1; continue
+			if ab - maxi(ar, ag) > maxi(bb - maxi(br, bg), 3) + 20: n += 1
+	return [n, ch, lamp]
