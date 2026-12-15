@@ -26,12 +26,15 @@ var loadout: Array = ["pistol", null, null, null, null, null, null]
 var none := false
 var busy := 0.0
 var cooldown := 0.0
-## a steady gun's (Weapons "steady", 1.77.0, the owner's: the machine guns 15 a second at any frame rate): how long ago,
-## within this frame, its wait ran out. The shot it fires now takes that off the next wait, so the time a frame leaves over
-## counts toward the next shot (until then every gun threw it away: the wait came out a whole number of frames, and the
-## gun fired less often the fewer frames a second, the review's E-13). Set by update, used by fire
+## how long ago, within this frame, the gun's wait between shots ran out. The shot it fires now takes that off the next
+## wait, so the time a frame leaves over counts toward the next shot and every gun fires as often as its rate says at any
+## frame rate (1.77.0 for the two machine guns and 응애's laser rifle, "steady"; 1.77.1 every gun, the owner's: "모든 총 fps
+## 상관없이 높은 dps로". Until then the time was thrown away, the wait came out a whole number of frames, and a gun fired
+## less often the fewer frames a second, or on a hair of rounding one frame later, the review's E-13: the pistol 6 a
+## second at 60 fps for its 6.7, the rifle 6.7 at 20 for its 9.1, the flamethrower 15 at 60 for its 20). Nothing is carried
+## from before the trigger was pulled: the first shot after a pause waits its whole rate. Set by update, used by fire
 var _late := 0.0
-const STEADY_EPS := 1e-6   # (a wait that comes out a hair over nought by rounding is nought: 1/15 s is four 1/60 s frames)
+const STEADY_EPS := 1e-6   # (a wait that comes out a hair over nought by rounding is nought: 1/15 s is four 1/60 s frames, 0.15 s nine)
 var reload_t := 0.0
 var reload_half := false
 var switch_t := 0.0
@@ -295,7 +298,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 		if s.reserve > 0: start_reload()
 		else: _say(hint, ["탄약 없음 · 다른 총으로", 2.0])   # (no shop in a fight since 1.76.0, so no "상점에서 채우거나")
 		return
-	s.mag -= 1; cooldown = W.rate - (_late if W.get("steady", false) else 0.0); _late = 0.0; shots += 1; since_shot = 0.0; shot_by = cur; var hit_snd := false
+	s.mag -= 1; cooldown = W.rate - _late; _late = 0.0; shots += 1; since_shot = 0.0; shot_by = cur; var hit_snd := false
 	shot_ages.insert(0, 0.0)
 	if shot_ages.size() > LaserArt.CASES: shot_ages.resize(LaserArt.CASES)
 	var lz := cur == "laser"   # 응애's laser pointer rifle (1.54.0): a bolt of green light, and where it strikes it burns (_laser_hit)
@@ -578,7 +581,7 @@ func update(dt: float) -> void:
 	var W := w()
 	_auto_crate(); _melee_update(dt); _heat_update(dt)
 	var cd0 := cooldown; cooldown = maxf(0.0, cooldown - dt); _late = 0.0
-	if W.get("steady", false) and cd0 > 0.0 and cooldown <= STEADY_EPS: cooldown = 0.0; _late = clampf(dt - cd0, 0.0, dt)   # (its wait ran out partway through this frame: _late)
+	if cd0 > 0.0 and cooldown <= STEADY_EPS: cooldown = 0.0; _late = clampf(dt - cd0, 0.0, dt)   # (its wait ran out partway through this frame: _late)
 	_corpse_shot(dt)
 	bloom = maxf(0.0, bloom - dt * (0.02 if (trigger and W.auto) else 0.09))
 	if _pump_t > 0.0:

@@ -503,7 +503,7 @@ func _water_check() -> void:
 	var size := Vector2(get_viewport().get_texture().get_size()); var sc := size / cam.get_viewport().get_visible_rect().size
 	var eye := cam.global_position; var mz: Vector3 = g.muzzle_at
 	var nz_px := cam.unproject_position(m.global_transform * WaterArt.EXIT) * sc; var mz_px := cam.unproject_position(mz) * sc
-	check("stage 5's pump water gun in your hands: its water sets off %.2f m out on the line from your eye through its nozzle as it is drawn (below your aim, a little right of the middle)" % WaterArt.SHOT_OUT,
+	final_check("stage 5's pump water gun in your hands: its water sets off %.2f m out on the line from your eye through its nozzle as it is drawn (below your aim, a little right of the middle)" % WaterArt.SHOT_OUT,
 		main.state == "playing" and main.player.grounded and g.cur == "shotgun" and m.is_visible_in_tree() and absf(mz.distance_to(eye) - WaterArt.SHOT_OUT) < 1e-3 and nz_px.distance_to(mz_px) < 1.5
 		and mz_px.y > size.y * 0.5 and mz_px.y < size.y * 0.85 and mz_px.x > size.x * 0.45 and mz_px.x < size.x * 0.75, [main.state, main.player.grounded, g.cur, snappedf(mz.distance_to(eye), 0.001), nz_px.round(), mz_px.round()])
 	# a shot at the floor a few steps off; just after it, the picture with its water in the air and without
@@ -537,7 +537,7 @@ func _water_check() -> void:
 		in_view += 1; var l1 := w1.get_pixelv(Vector2i(p)).get_luminance(); var l0 := w0.get_pixelv(Vector2i(p)).get_luminance()
 		if l1 < l0 - 0.02: darker += 1
 		drop = maxf(drop, l0 - l1)
-	check("where its water landed the floor is seen wet: darker at each patch's middle in the picture (%d of %d; up to %.2f darker)" % [darker, in_view, drop],
+	final_check("where its water landed the floor is seen wet: darker at each patch's middle in the picture (%d of %d; up to %.2f darker)" % [darker, in_view, drop],
 		g.squirts.flying.is_empty() and g.squirts.wet.size() == 10 and in_view >= 8 and darker == in_view, [g.squirts.wet.size(), in_view, darker, snappedf(drop, 0.01)])
 	# its reload, stopped as the bottle pours. The clock held while these pictures are drawn, and you and the gun posed by hand
 	# standing still (1.65.0): by now a toy car driving about may ram you, and a frame's own step of the game (one of no time)

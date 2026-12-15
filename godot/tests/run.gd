@@ -10,7 +10,7 @@ extends Node
 ## its own; skill: the skill game-detail-bar's rules put into the game (1.74.0), in a yard of its own; toyorder: the toy room's
 ## toy guns in an order of their own and the 메인메뉴 without its 상점 (1.76.0), no world at all; noshop: no shop in a fight
 ## (1.76.0), no world at all; steady: the machine guns' 15 shots a second and the laser rifle's 0.09 s at any frame rate
-## (1.77.0), on the docks; pal: 응애 at your side once spared (1.77.0), on the docks and in the ship's hall; a few seconds each)
+## (1.77.0), and every gun's own rate at any (1.77.1), on the docks; pal: 응애 at your side once spared (1.77.0), on the docks and in the ship's hall; a few seconds each)
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -304,7 +304,13 @@ func _ready() -> void:
 			# 12.7 s, cold, the trigger still held fires those 20 (the box empty at 14 s) and starts the reload (5.2 s): at 17 s still reloading, the box
 			# empty, the 1200 untouched, not jammed)
 			want_mag = 0; want_hot = false; want_rl = true; why = " (the machine gun as the owner's rules have it: a six-second jam at 100°C since 1.45.0 (120 from 1.34.0), a box of 120 since 1.43.3, then the reload)"
-		final_check("hold the trigger %d s: %s%s" % [f.sec, f.id, why], s2.mag == want_mag and res_ok and (g.reload_t > 0.0) == want_rl and s2.hot == want_hot,
+		elif f.id == "rifle":   # (1.77.1, the owner's "모든 총 fps 상관없이 높은 dps로": the time a frame leaves over counts toward the next shot, so at this step's 30 frames
+			# a second the rifle fires every 0.11 s, not every fourth frame (0.133 s) as the browser game's did: its shots at 0, 0.11, 0.22 … 2.86 s, the last of the
+			# 90 steps at 2.967 s, 27 in all where the browser game's were 23. Every other gun here is as the browser game's: a pull of a semi-automatic fires once,
+			# the submachine gun empties its 40 either way, the rocket launcher holds one)
+			var rf: Dictionary = Weapons.LIST.rifle; var rf_n := 1 + floori((roundi(float(f.sec) * 30) - 1) / 30.0 / float(rf.rate) + 1e-6)
+			want_mag = int(rf.mag) - rf_n; why = " (a shot every %.2f s at any frame rate since 1.77.1, the owner's: %d shots, where the browser game's 30 frames a second fired %d)" % [float(rf.rate), rf_n, int(rf.mag) - int(f.mag)]
+		check("hold the trigger %d s: %s%s" % [f.sec, f.id, why], s2.mag == want_mag and res_ok and (g.reload_t > 0.0) == want_rl and s2.hot == want_hot,
 			"mag %d reserve %s reloading %s hot %s (browser %s)" % [s2.mag, str(s2.reserve), str(g.reload_t > 0.0), str(s2.hot), JSON.stringify(f)])
 	if final_mode:
 		# the machine gun's heat (1.34.0, the owner's rule): 1°C a shot; at 100 (since 1.45.0; 120 before) it jams for six seconds, neither firing nor reloading; off the
@@ -2452,12 +2458,13 @@ func _ready() -> void:
 	# a lightsaber and a bat hit hard and aim at the head; a helmet you wear stops one such blow
 	var sb9 = en.list.filter(func(e8): return e8.kit == "saber")[0]; Store.save.items.helmet = 1
 	pl.reset(sb9.pos.x + 1.0, sb9.pos.z, 0.0); pl.pos.y = sb9.pos.y; pl.hp = 1000.0; pl.invuln = 0.0; pl.update(0.0, cam, 0.0); en.alarm(sb9); sb9.state = "engage"; sb9.react = 0.0
+	sb9.lod = 0.0   # (he wakes as anyone near you does, at his next look round: the sniper's check just before put everyone but its sniper to sleep, him too, and from 1.76.1 till 1.77.1 he slept through this one and never swung)
 	for e8 in en.list:
 		if e8 != sb9: e8.awake = false; e8.lod = 99.0; e8.alert = false
 	for i in 20: en.update(1.0 / 30.0, 0.0)
-	final_check("1-2: your motorcycle helmet takes the first lightsaber cut", pl.hp == 1000.0 and int(Store.save.items.helmet) == 0, pl.hp)
+	check("1-2: your motorcycle helmet takes the first lightsaber cut", pl.hp == 1000.0 and int(Store.save.items.helmet) == 0, pl.hp)
 	for i in 50: en.update(1.0 / 30.0, 0.0)
-	final_check("1-2: the next cut is 300", pl.hp == 700.0 or pl.hp == 400.0, pl.hp)
+	check("1-2: the next cut is 300", pl.hp == 700.0 or pl.hp == 400.0, pl.hp)
 	if final_mode:
 		# a grenade thrown by a grenadier: it bounces, beeps and bursts
 		pr.clear(); pl.reset(0.0, 0.0, 0.0); pl.hp = 1000.0; pl.invuln = 0.0; pr.egrenade(Vector3(8, 1.5, 0), Vector3(0, 0.3, 0), "nade")
@@ -2567,7 +2574,11 @@ func _ready() -> void:
 		var n := Toys.build(id); okm = okm and n.get_child_count() >= 5 and Toys.NAMES.has(id) and Toys.LENGTH.has(id); n.free()
 	final_check("nine toy guns and the ruler are modelled", okm and Toys.ORDER.size() == 9)
 	g.reset(Toys.ORDER.duplicate()); g.cur = "flame"; g.cooldown = 0.0; pl.reset(0.0, 56.0, 0.0); pl.update(0.0, cam, 0.0); g.trigger = true; simt.call(1.0); g.trigger = false
-	final_check("the toy flamethrower fires (20 a second)", g.wstate.flame.mag < 120 and g.wstate.flame.mag >= 104, g.wstate.flame.mag)
+	# (1.77.1, the owner's "모든 총 fps 상관없이 높은 dps로": at these steps' 30 frames a second its 0.05 s comes two shots to three frames, its shots at 0, 0.05 …
+	# 0.95 s, 20 in the second; till then a shot every other frame, 15 (the old bound here, 1 to 16 shots, was that))
+	var fl: Dictionary = Weapons.EXTRA.flame; var fl_n := 1 + floori(29 / 30.0 / float(fl.rate) + 1e-6)
+	check("the toy flamethrower fires 20 a second: held a second at 30 frames a second, %d shots, its can down to %d of %d (1.77.1, the owner's: every gun as often as its rate says at any frame rate; till then 15, a shot every other frame)" % [fl_n, int(fl.mag) - fl_n, int(fl.mag)],
+		fl_n == 20 and g.wstate.flame.mag == int(fl.mag) - fl_n, g.wstate.flame.mag)
 	# the catapults as the owner's pictures (1.72.0, CatArt): their moving parts, a throw's swing, knock and winding back, the way in
 	var cats: Array = toy.catapults; var cat0: Dictionary = cats[0]
 	var cat_parts: bool = cats.size() == 2 and cats.all(func(c): return ["arm", "drum", "rope", "springs"].all(func(n): return c[n] is MeshInstance3D and (c[n] as MeshInstance3D).mesh != null and (c[n] as MeshInstance3D).mesh.get_surface_count() > 0))
@@ -3544,24 +3555,26 @@ func _ready() -> void:
 		gt_bp.size() > 20 and gt_groove < GatlingArt.NOTCH_R + 0.002 and gt_peg < 0.005 and gt_over > 0.0 and gt_over < 0.004 and gt_pegp.x > 0.03 and GatlingArt.PEG_AT.distance_to(gt_pegp) < 0.005
 		and gt_sum and GatlingArt.fired(0, 1) == 1 and GatlingArt.fired(1, 1) == 0 and GatlingArt.fired(7, 120) == 15 and gt_half.loops == [1, 1, 1, 1, 2, 2, 2, 2] and gt_low.loops == [0, 0, 0, 0, 1, 1, 1, 1]
 		and gt_low_v == [false, false, false, false, true, true, true, true] and (gt_none.loops as Array).all(func(q): return int(q) == 0), [gt_groove, gt_peg, gt_over, gt_sum, gt_half.loops, gt_low.loops, gt_low_v])
-	if final_mode:
-		# a shot: the top barrel's band seen leaving its tip, the barrels on to the next by the next shot's time; the crank, the gears and your hand with them
-		var gt_cont := true
-		for gt_n in range(1, 17):
-			if absf(GatlingArt.turned(gt_n, GatlingArt.RATE - 1e-6) - GatlingArt.turned(gt_n + 1, 0.0)) > 1e-3 or absf(GatlingArt.turned(gt_n, GatlingArt.RATE) - gt_n) > 1e-6 or absf(GatlingArt.turned(gt_n, 9.0) - gt_n) > 1e-9: gt_cont = false
-		var gt_s0: Dictionary = GatlingArt.pose(gt_m, -1.0, 119.0, 120.0, 0.0); var gt_fly0: bool = gt_v.call("fly"); var gt_flyp: Vector3 = (gt_m.get_node("fly") as Node3D).position
-		var gt_s1: Dictionary = GatlingArt.pose(gt_m, -1.0, 119.0, 120.0, 0.02); var gt_flyp1: Vector3 = (gt_m.get_node("fly") as Node3D).position
-		var gt_s2: Dictionary = GatlingArt.pose(gt_m, -1.0, 119.0, 120.0, 0.04); var gt_fly2: bool = gt_v.call("fly")
-		var gt_s3: Dictionary = GatlingArt.pose(gt_m, -1.0, 104.0, 120.0, 9.0)   # (sixteen shots: the barrels twice round, the crank once)
-		var gt_rot3: float = (gt_m.get_node("rotor") as Node3D).rotation.z; var gt_drive3: float = (gt_m.get_node("drive") as Node3D).rotation.z
-		var gt_s4: Dictionary = GatlingArt.pose(gt_m, -1.0, 116.0, 120.0, 9.0); var gt_hand4: Vector3 = (gt_m.get_node("rhand") as Node3D).position
-		var gt_rot4: float = (gt_m.get_node("rotor") as Node3D).rotation.z; var gt_crank4: float = (gt_m.get_node("crank") as Node3D).rotation.z; var gt_lay4: float = (gt_m.get_node("lay") as Node3D).rotation.z
-		final_check("a shot: the band the top barrel lets go is seen leaving its tip (for %.2f s, straight on), and the barrels turn on to bring up the next by the next shot's time (a shot every %.2f s: never a jump from one shot to the next, and still once they stop); the drive gear goes round with them, the crank at half their pace (once round for sixteen shots) and the shaft under it three times the crank's; your right hand goes round with the knob" % [GatlingArt.FLY_T, GatlingArt.RATE],
-			gt_cont and gt_s0.fly and gt_fly0 and is_zero_approx(float(gt_s0.turned)) and int(gt_s0.top) == 1 and gt_flyp.is_equal_approx(GatlingArt.TOP + Vector3(0.0, 0.004, -0.05)) and gt_s1.fly and gt_flyp1.z < gt_flyp.z - 0.2
-			and not gt_s2.fly and not gt_fly2 and absf(float(gt_s2.turned) - 0.8) < 1e-4 and is_equal_approx(float(gt_s3.turned), 16.0) and is_equal_approx(float(gt_s3.crank), TAU) and absf(angle_difference(gt_rot3, 0.0)) < 1e-3
-			and absf(angle_difference(gt_rot3, gt_drive3)) < 1e-3 and is_equal_approx(gt_rot4, -4.0 * GatlingArt.STEP) and is_equal_approx(gt_crank4, -PI * 0.5) and is_equal_approx(gt_lay4, PI * 0.5 * GatlingArt.T_CRANK / GatlingArt.T_PIN)
-			and is_equal_approx(float(gt_s4.crank), PI * 0.5) and gt_hand4.is_equal_approx(GatlingArt.knob_at(PI * 0.5)) and GatlingArt.knob_at(0.0).is_equal_approx(GatlingArt.KNOB) and GatlingArt.knob_at(PI * 0.5).x < -0.05,
-			[gt_cont, gt_s0, gt_flyp, gt_flyp1, gt_s2, gt_s3, gt_rot3, gt_drive3, gt_rot4, gt_crank4, gt_lay4, gt_hand4])
+	# a shot: the top barrel's band seen leaving its tip, the barrels on to the next by the next shot's time; the crank, the gears and your hand with them
+	# (an everyday check again since 1.77.1, by the rule: the final test after 1.77.0 failed it. Its 0.8 of a turn 0.04 s after
+	# a shot was 0.04 s of the 0.05 s between shots before 1.77.0; the machine gun has fired 15 a second since (the owner's),
+	# 0.04 s is 0.6 of a turn now)
+	var gt_cont := true
+	for gt_n in range(1, 17):
+		if absf(GatlingArt.turned(gt_n, GatlingArt.RATE - 1e-6) - GatlingArt.turned(gt_n + 1, 0.0)) > 1e-3 or absf(GatlingArt.turned(gt_n, GatlingArt.RATE) - gt_n) > 1e-6 or absf(GatlingArt.turned(gt_n, 9.0) - gt_n) > 1e-9: gt_cont = false
+	var gt_s0: Dictionary = GatlingArt.pose(gt_m, -1.0, 119.0, 120.0, 0.0); var gt_fly0: bool = gt_v.call("fly"); var gt_flyp: Vector3 = (gt_m.get_node("fly") as Node3D).position
+	var gt_s1: Dictionary = GatlingArt.pose(gt_m, -1.0, 119.0, 120.0, 0.02); var gt_flyp1: Vector3 = (gt_m.get_node("fly") as Node3D).position
+	var gt_s2: Dictionary = GatlingArt.pose(gt_m, -1.0, 119.0, 120.0, 0.04); var gt_fly2: bool = gt_v.call("fly")
+	var gt_s3: Dictionary = GatlingArt.pose(gt_m, -1.0, 104.0, 120.0, 9.0)   # (sixteen shots: the barrels twice round, the crank once)
+	var gt_rot3: float = (gt_m.get_node("rotor") as Node3D).rotation.z; var gt_drive3: float = (gt_m.get_node("drive") as Node3D).rotation.z
+	var gt_s4: Dictionary = GatlingArt.pose(gt_m, -1.0, 116.0, 120.0, 9.0); var gt_hand4: Vector3 = (gt_m.get_node("rhand") as Node3D).position
+	var gt_rot4: float = (gt_m.get_node("rotor") as Node3D).rotation.z; var gt_crank4: float = (gt_m.get_node("crank") as Node3D).rotation.z; var gt_lay4: float = (gt_m.get_node("lay") as Node3D).rotation.z
+	check("a shot: the band the top barrel lets go is seen leaving its tip (for %.2f s, straight on), and the barrels turn on to bring up the next by the next shot's time (a shot every %.2f s: never a jump from one shot to the next, and still once they stop); the drive gear goes round with them, the crank at half their pace (once round for sixteen shots) and the shaft under it three times the crank's; your right hand goes round with the knob" % [GatlingArt.FLY_T, GatlingArt.RATE],
+		gt_cont and gt_s0.fly and gt_fly0 and is_zero_approx(float(gt_s0.turned)) and int(gt_s0.top) == 1 and gt_flyp.is_equal_approx(GatlingArt.TOP + Vector3(0.0, 0.004, -0.05)) and gt_s1.fly and gt_flyp1.z < gt_flyp.z - 0.2
+		and not gt_s2.fly and not gt_fly2 and absf(float(gt_s2.turned) - 0.04 / GatlingArt.RATE) < 1e-4 and is_equal_approx(float(gt_s3.turned), 16.0) and is_equal_approx(float(gt_s3.crank), TAU) and absf(angle_difference(gt_rot3, 0.0)) < 1e-3
+		and absf(angle_difference(gt_rot3, gt_drive3)) < 1e-3 and is_equal_approx(gt_rot4, -4.0 * GatlingArt.STEP) and is_equal_approx(gt_crank4, -PI * 0.5) and is_equal_approx(gt_lay4, PI * 0.5 * GatlingArt.T_CRANK / GatlingArt.T_PIN)
+		and is_equal_approx(float(gt_s4.crank), PI * 0.5) and gt_hand4.is_equal_approx(GatlingArt.knob_at(PI * 0.5)) and GatlingArt.knob_at(0.0).is_equal_approx(GatlingArt.KNOB) and GatlingArt.knob_at(PI * 0.5).x < -0.05,
+		[gt_cont, gt_s0, gt_flyp, gt_flyp1, gt_s2, gt_s3, gt_rot3, gt_drive3, gt_rot4, gt_crank4, gt_lay4, gt_hand4])
 	# its reload, three bands left of 120 (117 fired: the barrels three places short of the first)
 	var gt_rl := {"hand": [], "loading": [], "pull": [], "loops": [], "back": [], "wind": [], "bunch": [], "ends": [], "end": {}}; var gt_tn := -INF; var gt_ck := INF; var gt_l0: Array = [0, 0, 0, 0, 0, 1, 1, 1]
 	var gt_hookd := 0.0; var gt_fard := 0.0; var gt_hooks := 0; var gt_fars := 0
@@ -4036,7 +4049,7 @@ func _ready() -> void:
 	var dg_v := func(dg_n: String) -> bool: return (dg_m.get_node(dg_n) as Node3D).visible
 	var dg_full: float = DartGunArt.SPRINGS[DartGunArt.SPRINGS.size() - 1]
 	var dg_r0: Dictionary = DartGunArt.pose(dg_m, -1.0, 12.0, 12.0, 9.0)
-	check("the dart pistol is the owner's photograph's: its slide, its window, the spring in its cut (at rest as long as the cut), the silver, the blue, the grip, the green-dotted sights; a dart loaded in it, its point %.0f mm back from the muzzle's face, its flight blue; your right hand on the grip with its first finger on the trigger, your left round it; 다트 권총, 12 darts, a reload of 1.1 s, held as long as it is with its dart (%.0f cm)" % [DartGunArt.LOAD_U * 1000.0, DartGunArt.LENGTH * 100.0],
+	final_check("the dart pistol is the owner's photograph's: its slide, its window, the spring in its cut (at rest as long as the cut), the silver, the blue, the grip, the green-dotted sights; a dart loaded in it, its point %.0f mm back from the muzzle's face, its flight blue; your right hand on the grip with its first finger on the trigger, your left round it; 다트 권총, 12 darts, a reload of 1.1 s, held as long as it is with its dart (%.0f cm)" % [DartGunArt.LOAD_U * 1000.0, DartGunArt.LENGTH * 100.0],
 		dg_miss.is_empty() and is_zero_approx(float(dg_r0.trigger)) and is_equal_approx(float(dg_r0.spring), dg_full) and is_equal_approx(dg_full, DartGunArt.CUT.y - DartGunArt.CUT.x)
 		and bool(dg_r0.dart) and int(dg_r0.col) == 0 and str(dg_r0.hand) == "grip" and absf(float(dg_r0.dart_u) - DartGunArt.LOAD_U) < 1e-5
 		and dg_v.call("dart") and dg_v.call("dart/d0") and not dg_v.call("dart/d1") and dg_v.call("lhand/grip") and not dg_v.call("lhand/pinch")
@@ -4081,7 +4094,7 @@ func _ready() -> void:
 	var dg_s0: Dictionary = dg_c.call(11.0, 0.0); var dg_vis0: bool = dg_v.call("dart"); var dg_s1: Dictionary = dg_c.call(11.0, DartGunArt.S_SNAP.y)
 	var dg_s2: Dictionary = dg_c.call(11.0, 0.06); var dg_s3: Dictionary = dg_c.call(11.0, 0.2); var dg_red3: bool = dg_v.call("dart/d1") and not dg_v.call("dart/d0")
 	var dg_s4: Dictionary = dg_c.call(0.0, 0.0); var dg_s5: Dictionary = dg_c.call(0.0, 0.2); var dg_vis5: bool = dg_v.call("dart")
-	check("its shot as the film's: the trigger back, the dart gone out of the muzzle, the spring's front end snapped back toward the rear block (%.0f mm of %.0f long) and out again, the next dart slid the last %.0f mm of its way home behind it by %.2f s, its flight red (the one before it blue), the trigger forward again; with none left, none in it" % [float(DartGunArt.SPRINGS[0]) * 1000.0, dg_full * 1000.0, DartGunArt.NEXT_IN * 1000.0, DartGunArt.S_NEXT.y],
+	final_check("its shot as the film's: the trigger back, the dart gone out of the muzzle, the spring's front end snapped back toward the rear block (%.0f mm of %.0f long) and out again, the next dart slid the last %.0f mm of its way home behind it by %.2f s, its flight red (the one before it blue), the trigger forward again; with none left, none in it" % [float(DartGunArt.SPRINGS[0]) * 1000.0, dg_full * 1000.0, DartGunArt.NEXT_IN * 1000.0, DartGunArt.S_NEXT.y],
 		is_equal_approx(float(dg_s0.trigger), DartGunArt.TRIGGER_PULL) and not bool(dg_s0.dart) and not dg_vis0 and int(dg_s0.col) == 1
 		and is_equal_approx(float(dg_s1.spring), float(DartGunArt.SPRINGS[0])) and bool(dg_s2.dart) and float(dg_s2.dart_u) > DartGunArt.LOAD_U + 0.005 and float(dg_s2.spring) > float(DartGunArt.SPRINGS[0]) + 0.005
 		and is_zero_approx(float(dg_s3.trigger)) and is_equal_approx(float(dg_s3.spring), dg_full) and bool(dg_s3.dart) and absf(float(dg_s3.dart_u) - DartGunArt.LOAD_U) < 1e-5 and int(dg_s3.col) == 1 and dg_red3
@@ -4090,7 +4103,7 @@ func _ready() -> void:
 	for dg_q: Array in [[-1.0, 12.0], [-1.0, 11.0], [-1.0, 10.0], [-1.0, 7.0], [-1.0, 0.0], [0.3, 0.0], [0.9, 0.0], [-1.0, 12.0], [-1.0, 11.0]]:
 		dg_cols.push_back(int(DartGunArt.pose(dg_cm, float(dg_q[0]), float(dg_q[1]), 12.0, 9.0).col))
 	dg_cm.free()
-	check("its darts' flights blue and red by turns, as the film's: each dart the other colour from the one before it, the shots counted by the darts gone out of it (three gone between two looks: three counted); none counted as a reload goes, nor as it is filled again (a full twelve gone, the next blue again)",
+	final_check("its darts' flights blue and red by turns, as the film's: each dart the other colour from the one before it, the shots counted by the darts gone out of it (three gone between two looks: three counted); none counted as a reload goes, nor as it is filled again (a full twelve gone, the next blue again)",
 		dg_cols == [0, 1, 0, 1, 0, 0, 0, 0, 1] and DartGunArt.FLIGHTS.size() == 2 and (DartGunArt.FLIGHTS[0] as Color).b > 0.8 and (DartGunArt.FLIGHTS[1] as Color).r > 0.8, dg_cols)
 	# its reload: the film's dart goes in at the muzzle, which no dart pistol could take (its point would face you); the owner's photograph has it loaded
 	# from the back, its flight out of the slide's back: so the pistol is turned on your wrist, its back toward your left hand, which lets go of your right,
@@ -4123,7 +4136,7 @@ func _ready() -> void:
 	for dg_n8 in ["toy_shot_pistol", "toy_hit_pistol", "toy_dstick", "toy_ddrop", "toy_din", "toy_dhome"]:
 		var dg_ok8 := ResourceLoader.exists("res://sounds/%s.wav" % dg_n8); dg_files = dg_files and dg_ok8
 		if dg_ok8: var dg_w8 := _wav("res://sounds/%s.wav" % dg_n8); dg_lens.push_back([dg_n8, snappedf(float((dg_w8[0] as PackedFloat32Array).size()) / float(dg_w8[1]), 0.001)])
-	check("its sounds as the film's: the shot (the spring's snap, the dart off), its dart striking a toy, going into a wall or the floor (its point's crack, a deep thock, the flight's buzz) and falling off onto the floor (its steel's clink); a reload's: the next dart's point set in the hole at the slide's back and slid in, its catch home with the spring taking it, each as it is seen; all short",
+	final_check("its sounds as the film's: the shot (the spring's snap, the dart off), its dart striking a toy, going into a wall or the floor (its point's crack, a deep thock, the flight's buzz) and falling off onto the floor (its steel's clink); a reload's: the next dart's point set in the hole at the slide's back and slid in, its catch home with the spring taking it, each as it is seen; all short",
 		dg_names == ["toy_din", "toy_dhome"] and is_equal_approx(float(dg_snd[0][0]), DartGunArt.R_IN) and is_equal_approx(float(dg_snd[1][0]), DartGunArt.R_HOME) and dg_files
 		and dg_lens.size() == 6 and dg_lens.all(func(q): return float(q[1]) > 0.05 and float(q[1]) < 0.5) and not Toys.SHOT_SND.has("pistol"), [dg_names, dg_lens])
 	var dg_sm := GunSmoke.new(); add_child(dg_sm); var dg_sx := Transform3D.IDENTITY
@@ -4131,9 +4144,9 @@ func _ready() -> void:
 	DartGunArt.smoke(dg_m, 0.05, 0.05, dg_sm, dg_sx); DartGunArt.smoke(dg_m, 0.3, 0.25, dg_sm, dg_sx); var dg_p2 := dg_sm.p.size()
 	var dg_ahead: bool = dg_sm.p.all(func(q): return (q[2] as Vector3).z < DartGunArt.MUZZLE_Z and (q[3] as Vector3).z < -0.2 and str(q[9]) == "")
 	dg_sm.queue_free()
-	check("a breath of air out of the muzzle at each shot (the film's puff): two little puffs blown out ahead of it, then no more till the next", dg_p0 == 0 and dg_p1 == 2 and dg_p2 == 2 and dg_ahead, [dg_p0, dg_p1, dg_p2, dg_ahead])
+	final_check("a breath of air out of the muzzle at each shot (the film's puff): two little puffs blown out ahead of it, then no more till the next", dg_p0 == 0 and dg_p1 == 2 and dg_p2 == 2 and dg_ahead, [dg_p0, dg_p1, dg_p2, dg_ahead])
 	var dg_eye := Vector3(0.1, 1.6, 0.3); var dg_gx := Transform3D(Basis.from_euler(Vector3(0.05, 0.2, 0.0)), Vector3(0.2, 1.4, -0.1))
-	check("its dart goes off on the line from your eye through the muzzle, %.1f m out" % DartGunArt.SHOT_OUT,
+	final_check("its dart goes off on the line from your eye through the muzzle, %.1f m out" % DartGunArt.SHOT_OUT,
 		absf(DartGunArt.shot_from(dg_eye, dg_gx).distance_to(dg_eye) - DartGunArt.SHOT_OUT) < 1e-4 and (DartGunArt.shot_from(dg_eye, dg_gx) - dg_eye).normalized().dot((dg_gx * DartGunArt.EXIT - dg_eye).normalized()) > 0.99999)
 	# its shelf picture: its left side as the film's first picture and the photograph show it, turned to face right as every toy's picture does
 	var dg_pic: Dictionary = ToyKit.gun_shape("pistol"); var dg_pc := {}
@@ -4165,7 +4178,7 @@ func _ready() -> void:
 	for i in 12: pv.update(1.0 / 240.0)
 	var pv_lift: float = pv_mid.y - pv_from.lerp(pv_to, pv_mt / pv_T).y; var pv_st: Transform3D = pv.resting[0][0] if pv.resting.size() == 1 else Transform3D.IDENTITY
 	var pv_c: int = int(pv.resting[0][1]) if pv.resting.size() == 1 else -1
-	check("a dart sent 10 m flies there in %.2f s (%.0f m a second), point first in a flat arc (%.1f cm over the straight line half way), drawn bigger the further it is from your eye with a pale streak behind it; what it strikes is told only as it gets there, where it was sent; into a wall square on it stays there, its soft point in (%.0f mm past where it struck), its steel barrel just off the wall, its flight the colour it was shot with" % [pv_T, PistolDarts.SPEED, pv_lift * 100.0, PistolDarts.BURY * 1000.0],
+	final_check("a dart sent 10 m flies there in %.2f s (%.0f m a second), point first in a flat arc (%.1f cm over the straight line half way), drawn bigger the further it is from your eye with a pale streak behind it; what it strikes is told only as it gets there, where it was sent; into a wall square on it stays there, its soft point in (%.0f mm past where it struck), its steel barrel just off the wall, its flight the colour it was shot with" % [pv_T, PistolDarts.SPEED, pv_lift * 100.0, PistolDarts.BURY * 1000.0],
 		not pv_early and pv_calls.size() == 1 and (pv_calls[0] as Vector3).is_equal_approx(pv_to) and absf(pv_lift - 0.5 * PistolDarts.G * pv_mt * (pv_T - pv_mt)) < 1e-4 and pv_lift > 0.005 and pv_streak and pv_big > PistolDarts.SIZE * 1.1
 		and pv_point > 0.999 and absf(pv_T - 10.0125 / PistolDarts.SPEED) < 0.01 and pv.flying.is_empty() and pv.resting.size() == 1 and pv_st.origin.is_equal_approx(pv_to + pv_d * PistolDarts.BURY * PistolDarts.SIZE)
 		and (-pv_st.basis.z).dot(pv_d) > 0.9999 and pv_c == 1 and (pv._rest.mesh as ArrayMesh).get_surface_count() == 1 and PistolDarts.BURY < DartGunArt.D_TIP, [pv_early, pv_calls, pv_mid, pv_T, pv_lift, pv_streak, pv_big, pv_point, pv.resting])
@@ -4200,7 +4213,7 @@ func _ready() -> void:
 	for i in 60: pv.launch(Vector3(0.0, 1.0, 50.0), Vector3(0.0, 1.0, 48.0), Vector3.FORWARD, Callable(), Vector3.BACK, pv_hard, i)
 	for i in 30: pv.update(1.0 / 60.0)
 	var pv_kept := pv.resting.size(); var pv_cols: Array = pv.resting.map(func(q): return int(q[1])); pv.clear()
-	check("the room keeps the last %d darts stuck and lying about (the oldest taken away first), each its own colour; none once a stage begins again" % PistolDarts.MAX_REST,
+	final_check("the room keeps the last %d darts stuck and lying about (the oldest taken away first), each its own colour; none once a stage begins again" % PistolDarts.MAX_REST,
 		pv_kept == PistolDarts.MAX_REST and pv_cols.count(0) == 20 and pv_cols.count(1) == 20 and pv.resting.is_empty() and pv.flying.is_empty() and (pv._rest.mesh as ArrayMesh).get_surface_count() == 0
 		and (pv._fly.mesh as ArrayMesh).get_surface_count() == 0, [pv_kept, pv_cols])
 	pv_root.queue_free()
@@ -4213,7 +4226,7 @@ func _ready() -> void:
 	var dn_tt := 0.0
 	while dn_tt < 0.6 and dn.hp == dn_h0: g.update(1.0 / 60.0); dn_tt += 1.0 / 60.0
 	var dn_in: bool = g.pdarts.flying.size() == 1 and g.pdarts.flying[0].state == "stuck"
-	check("in the toy room a shot of the dart pistol sends its dart (its flight the colour of the one in it: red here): a toy soldier 12 m off is hurt only as it gets there (%.2f s on), heard striking; it sticks in it" % dn_tt,
+	final_check("in the toy room a shot of the dart pistol sends its dart (its flight the colour of the one in it: red here): a toy soldier 12 m off is hurt only as it gets there (%.2f s on), heard striking; it sticks in it" % dn_tt,
 		dn_fly == 1 and dn_h1 == dn_h0 and dn.hp < dn_h0 and dn_tt > 0.2 and dn_tt < 0.4 and dn_col == 1 and Snd.played.has("toy_shot_pistol") and Snd.played.has("toy_hit_pistol") and dn_in, [dn_fly, dn_h0 - dn.hp, dn_tt, dn_col, dn_in])
 	g.pdarts.clear(); g.cooldown = 0.0; Snd.played.clear(); pl.pitch = -0.6; pl.update(0.0, cam, 0.0)
 	var df_o := cam.global_position; var df_f := -cam.global_basis.z; var df_hit := Phys.raycast_static(df_o, df_f, 300.0) and df_f.y < 0.0; var df_at := df_o + df_f * ((df_o.y - 0.1) / -df_f.y); var df_d := (df_at - g.muzzle()).normalized()   # (df_at: where the shot meets the rug's top, 10 cm over the boards here: 1.63.1)
@@ -4302,7 +4315,7 @@ func _ready() -> void:
 	var sk_lo := Phys.raycast_static(Vector3(0.0, 1.0, 66.0), Vector3(0.0, 0.0, 1.0), 10.0); var sk_lt := Phys.rh_t; var sk_ln := Phys.rh_n
 	var sk_hi := Phys.raycast_static(Vector3(0.0, 3.0, 66.0), Vector3(0.0, 0.0, 1.0), 10.0); var sk_ht := Phys.rh_t
 	var sk_walk = Phys.collide_at(0.0, 0.0, 69.4, 0.35, 1.6); var sk_own: bool = not Phys.trims.is_empty() and Phys.trims.all(func(b): return not Phys.colliders.has(b))
-	check("the toy room's skirting (30 cm out from the walls, 2.2 m high) is where a shot meets the wall low down: one at 1 m stops on its face %.2f m in front of the wall, one at 3 m goes on to the wall; you still walk up to the wall through it, nothing finds its way round it" % (sk_ht - sk_lt),
+	final_check("the toy room's skirting (30 cm out from the walls, 2.2 m high) is where a shot meets the wall low down: one at 1 m stops on its face %.2f m in front of the wall, one at 3 m goes on to the wall; you still walk up to the wall through it, nothing finds its way round it" % (sk_ht - sk_lt),
 		sk_lo and absf(sk_lt - 3.7) < 1e-3 and sk_ln.is_equal_approx(Vector3(0.0, 0.0, -1.0)) and sk_hi and absf(sk_ht - (ToyRoom.HALF - 66.0)) < 1e-3 and sk_walk == null and sk_own, [sk_lt, sk_ht, sk_walk, Phys.trims.size()])
 	# ---- the ruler's own sounds (1.59.0, the owner's ask; tools/make_sounds.py, ruler_swing and ruler_strike): swung, a soft
 	# whoosh that swells as it comes across and flutters as its blade wobbles; landing, its edge's click and its own buzzing
@@ -8078,7 +8091,7 @@ func _toy_screen(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 		and rw.spr_of("drop", ink) == 8 and rk.spr_of("ring") + rk.spr_of("ring2") == 3
 		and s1 == 1 and s2 == 2 and s3 == 4 and dd == 1 and rs.spr_of("star") == 3 and s_end == 0 and none1 == 0 and one9 == 1, [laser, rw.spr_of("drop", ink), rk.spr_of("ring"), s1, s2, s3, dd, rs.spr_of("star"), s_end, none1, one9])
 	var rd := DrawRec.new(); T.cross(rd, c0, 12.0, ink, "pistol"); var rd_red: bool = rd.blits.any(func(q): return q[1] == ToyKit.SPR.disc and (q[2] as Color).r > 0.9 and (q[2] as Color).g < 0.4 and (q[2] as Color).b < 0.4)
-	check("the dart pistol's crosshair (1.63.0; a sucker's ring until then): a dartboard's bull, its ring and the red dot in it, and four short marks round it out past the spread",
+	final_check("the dart pistol's crosshair (1.63.0; a sucker's ring until then): a dartboard's bull, its ring and the red dot in it, and four short marks round it out past the spread",
 		ToyHud.CROSS.pistol == "bull" and rd.spr_of("ring2") == 2 and rd_red and rd.spr_of("bar") == 8 and rd.blits.size() == 11, [rd.spr_of("ring2"), rd_red, rd.spr_of("bar"), rd.blits.size()])
 	# ---- the hand ----
 	_hand_font(hand)
@@ -10617,7 +10630,8 @@ func _noshop() -> void:
 ## 1.77.0 (the owner's): the submachine gun and the machine gun 15 shots a second at any frame rate, and 응애's laser rifle its
 ## 0.09 s (11.1 a second) at any. Until then the time a frame left over was thrown away, the wait between shots came out a whole
 ## number of frames, and a gun fired less often the fewer frames a second (the review's E-13: the submachine gun 20 a second at
-## 60 fps, 15 at 30; the machine gun 18 at 144, 15 at 60, 20 at 20; the laser rifle 11.3 at 144, 10 at 60, 30 and 20)
+## 60 fps, 15 at 30; the machine gun 18 at 144, 15 at 60, 20 at 20; the laser rifle 11.3 at 144, 10 at 60, 30 and 20).
+## 1.77.1 (the owner's): every gun so, at its own rate
 func _steady() -> void:
 	reset_test_state()
 	var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; add_child(cam)
@@ -10633,17 +10647,45 @@ func _steady() -> void:
 			var n0 := g.shots; g.trigger = true
 			for i in 3 * hz: g.update(1.0 / hz)
 			g.trigger = false; var n := g.shots - n0; row.push_back(n)
-			ok = ok and absf(float(n) - want) <= 1.0 and bool(W.get("steady", false))
+			ok = ok and absf(float(n) - want) <= 1.0
 		got[id] = row
 	var spread := func(r: Array) -> int: return int(r.max()) - int(r.min())
 	check("1.77.0 (the owner's): the submachine gun and the machine gun fire 15 a second at 144, 60, 30 and 20 frames a second (45 shots in 3 s at each), and 응애's laser rifle its 0.09 s (33 or 34 in 3 s) at each: the time a frame leaves over counts toward the next shot",
 		ok and is_equal_approx(float(Weapons.LIST.smg.rate), 1.0 / 15.0) and is_equal_approx(float(Weapons.LIST.lmg.rate), 1.0 / 15.0) and is_equal_approx(float(Weapons.LIST.laser.rate), 0.09)
 		and got.smg == [45, 45, 45, 45] and got.lmg == [45, 45, 45, 45] and spread.call(got.laser) <= 1 and is_equal_approx(GatlingArt.RATE, 1.0 / 15.0), got)
-	# the other guns keep their own ways for now (the owner to say: the bug notes' 해야 할 것); one shot fired by hand waits its full rate
+	# 1.77.1 (the owner's: "모든 총 fps 상관없이 높은 dps로"): every gun as they, the trigger held (an automatic) or pressed as
+	# fast as it will take (one press a frame: a semi-automatic), over about 40 of its waits at each frame rate. A shot comes at
+	# the end of a frame, so the one after k waits is at most a frame past k waits from the first: from the first shot to the
+	# last, k waits and less than a frame more, whatever the frame rate (till 1.77.1 a whole frame or more was lost at every
+	# wait that did not come out a whole number of frames: the pistol 6 a second at 60 fps for its 6.7, the rifle 6.7 at 20
+	# for its 9.1, the flamethrower 15 at 60 for its 20, the review's E-13)
+	var ids: Array = Weapons.LIST.keys() + Weapons.EXTRA.keys(); var every := {}; var late := {}; var all_ok := true
+	for id: String in ids:
+		var W: Dictionary = Custom.weapon(id); var rate := float(W.rate); var row := []
+		for hz: int in [144, 60, 30, 20]:
+			g.reset([id]); pl.reset(0.0, 6.0, 0.0); pl.pitch = 1.2; pl.update(0.0, cam, 0.0); pl.invuln = 1e9
+			g.wstate[id].mag = 100000; g.wstate[id].reserve = 100000
+			var times := []; var frames := int(ceil((40.0 * rate + 0.25) * hz))
+			for i in frames:
+				if W.auto: g.trigger = true
+				else: g.trigger_edge = true
+				var n1 := g.shots; g.update(1.0 / hz)
+				if g.shots > n1: times.push_back((i + 1) / float(hz))
+			g.trigger = false; g.trigger_edge = false
+			var k := times.size() - 1; var span: float = float(times[k]) - float(times[0]) if k > 0 else 0.0
+			var fine := k >= 39 and span >= k * rate - 1e-4 and span < k * rate + 1.0 / hz + 1e-4
+			row.push_back(snappedf(k / span, 0.001) if span > 0.0 else 0.0)
+			if not fine: all_ok = false; late["%s %d" % [id, hz]] = [k, snappedf(span, 0.0001), snappedf(k * rate, 0.0001)]
+		every[id] = row
+	pl.invuln = 0.0
+	var none_steady := (Weapons.LIST.values() + Weapons.EXTRA.values()).all(func(x): return not x.has("steady"))
+	check("1.77.1 (the owner's): every gun fires as often as its rate says at 144, 60, 30 and 20 frames a second, the trigger held or pressed as fast as it will take: over 40 of its waits it is never a frame behind (the pistol, the shotgun, the rifle, the submachine gun, the sniper rifle, the grenade launcher, the machine gun, the rocket launcher, 응애's laser rifle, the flamethrower)",
+		all_ok and ids.size() == 10 and none_steady, [late, every])
+	# no time carried from before the trigger was pulled: one shot fired by hand waits its whole rate, every gun alike
 	g.reset(["rifle"]); g.trigger = true; g.update(1.0 / 60.0); g.trigger = false; var rf_cd := g.cooldown
 	g.reset(["smg"]); g.trigger = true; g.update(1.0 / 60.0); g.trigger = false; var sm_cd := g.cooldown
-	check("a steady gun's first shot waits its whole rate before the next (no time carried from before the trigger was pulled); a gun that is not steady (the rifle) waits its rate as before",
-		is_equal_approx(sm_cd, 1.0 / 15.0) and is_equal_approx(rf_cd, float(Weapons.LIST.rifle.rate)) and not Weapons.LIST.rifle.has("steady"), [sm_cd, rf_cd])
+	check("a gun's first shot waits its whole rate before the next (no time carried from before the trigger was pulled), the rifle as the submachine gun (1.77.1: every gun alike; till then only the two machine guns and the laser rifle carried time)",
+		is_equal_approx(sm_cd, 1.0 / 15.0) and is_equal_approx(rf_cd, float(Weapons.LIST.rifle.rate)), [sm_cd, rf_cd])
 	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); reset_test_state()
 
 ## 응애 at your side (1.77.0, the owner's: spared in 4-3, it is your friend and fights beside you in stages 1 to 4, health 1000).
