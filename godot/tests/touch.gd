@@ -129,6 +129,21 @@ func _ready() -> void:
 		ledger.save(); print("ALL OK" if fails == 0 else "%d FAILED" % fails); get_tree().quit(1 if fails > 0 else 0); return
 	# the weapon layout from the menu
 	ui.open_sub("loadout"); await _frames(); await _layout_checks("the menu"); ui.close_sub(); await _frames()
+	# its toy room's page (1.76.0, the owner's): opened with the toy room picked, its nine toys on a shelf; a tap picks one up and a
+	# tap on another changes the two over; a drag that starts on a toy scrolls the shelf and picks nothing up
+	var lt_sel: int = ui.sel; ui.sel = Store.ST_TOY; ui.open_sub("loadout"); await _frames(3)
+	var lt_issues: Array = ui.audit(); var lt_tab: String = ui.lo_tab
+	var lt_pack := func(id: String) -> Button: return _list().find_children("*", "Button", true, false).filter(func(b): return str(b.get_meta("toy", "")) == id and str(b.get_meta("part", "")) == "pack")[0]
+	var lt_drag: Array = await _scrolls((lt_pack.call("shotgun") as Control).get_global_rect().get_center())
+	var lt_after_drag := [ui.toy_pick, Store.toys() == Toys.ORDER]
+	_list().scroll_vertical = 0; await _frames()
+	await _tap((lt_pack.call("pistol") as Control).get_global_rect().get_center()); var lt_held: String = ui.toy_pick
+	_list().ensure_control_visible(lt_pack.call("lmg")); await _frames()
+	await _tap((lt_pack.call("lmg") as Control).get_global_rect().get_center()); var lt_order: Array = Store.toys()
+	check("the weapon layout opened with the toy room picked, on a phone: on the toy room's page, nothing out of the window, too small or on top of another; a drag that starts on a toy scrolls the shelf and picks nothing up; a tap picks the dart pistol up, a tap on the gatling changes the two over (1.76.0)",
+		lt_tab == "toy" and lt_issues.is_empty() and lt_drag[0] > 40 and lt_after_drag == ["", true] and lt_held == "pistol" and lt_order[0] == "lmg" and lt_order[6] == "pistol" and ui.toy_pick == "",
+		[lt_tab, lt_issues, lt_drag, lt_after_drag, lt_held, lt_order])
+	Store.save.toys = Toys.ORDER.duplicate(); ui.close_sub(); ui.sel = lt_sel; await _frames()
 	# the shop: a drag scrolls from a row's words or from a rent button, and buys nothing; a tap buys once
 	ui.shop_ctx = 1; ui.open_sub("shop"); await _frames()
 	var sc := _list(); var words: Vector2 = (sc.get_child(0).get_child(2) as Control).get_global_rect().position + Vector2(30, 14)
@@ -234,8 +249,14 @@ func _ready() -> void:
 		still.push_back([on, main.player.in_up or main.player.in_down])
 	main.player.jet_end()
 	check("a finger on the jump or the down button as the pause comes is let go with it: neither stays held when the fight goes on", still == [[true, false], [true, false]], still)
+	# the pause of a stage: no shop in a fight (1.76.0, the owner's: "게임 중간에 상점에 들어가서 살 수 없게해. 무기, 아이템, 총알 모두")
+	main.pause_game(); await get_tree().create_timer(0.4).timeout
+	var p_shop: bool = _named(ui.screens.pause, "상점") != null; var p_issues: Array = ui.audit(); main.command("screen shop"); await _frames(); var p_stay: String = ui.cur
 	# the weapon layout in the pause of a stage (where it was first seen not to scroll)
-	main.pause_game(); await _frames(); ui.open_sub("loadout"); await _frames(); await _layout_checks("a stage's pause")
+	ui.open_sub("loadout"); await _frames(); var p_rent: bool = _named(ui.screens.loadout, "무기 대여") != null
+	check("1.76.0 (the owner's: no shop in a fight) on the phone: a stage's pause has no 상점 (nothing off it, squeezed or on another), the shop asked for anyway changes nothing, and 무기 편성 from it has no 무기 대여",
+		not p_shop and p_issues.is_empty() and p_stay == "pause" and not p_rent, [p_shop, p_issues, p_stay, p_rent])
+	await _layout_checks("a stage's pause")
 	# there, emptied, the layout is not shut by the phone's back button or by Esc either (as by 완료); with a gun put back, Esc shuts it
 	var lo_keep: Array = (Store.save.loadout as Array).duplicate(); Store.save.loadout = [null, null, null, null, null, null, null]; ui.render_loadout(); await _frames()
 	main._back(); await _frames(); var by_back: String = ui.cur

@@ -8,13 +8,13 @@
 ## 돌리기
 
 ```bash
-godot --headless --path godot res://tests/final/final.tscn                      # 최종 시험 모두 (1,146개, 3분쯤)
+godot --headless --path godot res://tests/final/final.tscn                      # 최종 시험 모두 (1,156개, 3분쯤)
 godot --headless --path godot res://tests/final/final.tscn -- --only=accounts   # 계정과 초기화면 묶음의 최종 검사만 (23개)
 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --path godot res://tests/final/final_aim.tscn
                                                                                 # 조준 시험의 최종 검사 (5개, 진짜 창 필요)
 ```
 
-끝에 `1146 final checks told`와 `ALL OK`가 나옵니다. 평소 시험(`run.tscn`)은 `232 everyday checks told`입니다(1.75.0에 초기화면 검사 4개를 더함).
+끝에 `1156 final checks told`와 `ALL OK`가 나옵니다(1.76.0에 바뀐 수를 셈으로 낸 것: 최종 시험은 그 뒤로 돌리지 않음, 아래 "1.76.0"). 평소 시험(`run.tscn`)은 `233 everyday checks told`입니다(1.75.0에 초기화면 검사 4개를 더함, 1.76.0에 장난감 총 차례 검사 14개와 싸우는 중 상점 검사 2개를 더하고 15개를 옮김).
 조준 시험은 최종 시험이 `5 final checks told`, 평소 시험(`aim.tscn`)이 `36 everyday checks told`입니다(1.75.0에 초기화면 검사 3개를 더함).
 `--only`는 `run.tscn`과 같은 이름을 받지만, 최종 검사가 있는 묶음은 `accounts`뿐입니다(`font`, `ladder`, `toyroom`,
 `skill`은 모두 평소 검사). 조준 시험의 `--only` 묶음(`title`, `input`, `shop`, `skill`)에는 최종 검사가 없습니다.
@@ -103,11 +103,12 @@ PYTHONDONTWRITEBYTECODE=1 python3 /tmp/lw-main/tools/final_tests.py scan ~/.clau
 
 ## 무엇을 옮겼나
 
-- `tests/run.gd`의 검사 1,326곳 가운데 1,102곳입니다. 되풀이 안의 검사는 여러 번 알려서, 한 번 돌 때 1,146줄이 됩니다.
-  평소 시험에는 224곳(228줄)이 남았습니다.
+- `tests/run.gd`의 검사 1,339곳 가운데 1,112곳입니다. 되풀이 안의 검사는 여러 번 알려서, 한 번 돌 때 1,156줄이 됩니다.
+  평소 시험에는 227곳(231줄)이 남았고, 1.76.0에 싸우는 중 상점 검사 2곳을 더해 229곳(233줄)이 되었습니다.
   - 처음(1.74.0 뒤)에 1,087곳을 옮겼습니다.
   - 기록 장치를 단 날 6곳을 더 옮겼습니다(아래 "기록 장치를 단 날").
   - 지난 세션의 기록을 더한 날 10곳을 더 옮기고 1곳을 되돌렸습니다(아래 "지난 세션의 기록을 더한 날").
+  - 1.76.0에 15곳을 더 옮기고, 주인의 요청으로 지키던 동작이 바뀐 5곳을 평소 검사로 다시 쓰거나 지웠습니다(아래 "1.76.0").
 - `tests/aim.gd`의 검사 38곳 가운데 5곳입니다(지난 세션의 기록을 더한 날). 모두 `aim.gd`에 `final_check(...)`로 있습니다.
 - 최종 검사만 있는 함수 28개와 그 함수들만 쓰는 도우미 10개는 이 폴더의 `final.gd`로 옮겼습니다.
   - 스테이지와 싸움: `_team_bots`, `_fall_reads`, `_fixes_153`, `_fixes_154`, `_aim_clear`
@@ -117,7 +118,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 /tmp/lw-main/tools/final_tests.py scan ~/.clau
   - 스테이지 5·6: `_toy_bot`, `_elf_wood`, `_caldera`, `_plain_fights`, `_caldera_team`, `_caldera_plain`, `_realm_art`, `_raid_fights`
   - 도우미: `_altar_demon`, `_altar_tick`, `_edge_hz`, `_hits`, `_pitch_of`, `_ref_bot_lie`, `_ref_fuse`, `_ref_lie`, `_tris`, `_walk_floor`
 - 나머지 최종 검사는 평소 검사와 같은 함수 안에 섞여 있어서 `run.gd`에 `final_check(...)`로 남았습니다. 처음에 836곳,
-  지금은 851곳입니다(그 뒤 옮기고 되돌린 것은 모두 `run.gd` 안의 것).
+  지금은 861곳입니다(그 뒤 옮기고 되돌린 것은 모두 `run.gd` 안의 것).
 - 다른 시험(`fight`, `touch`, `cloud`, 웹 시험 셋, 계정 서버)에는 50번 넘게 돌고 한 번도 실패하지 않은 검사가 없어서
   그대로 둡니다. 가장 많이 돈 것은 자동 플레이의 55번인데, 실패한 적이 있습니다.
 
@@ -218,6 +219,36 @@ PYTHONDONTWRITEBYTECODE=1 python3 /tmp/lw-main/tools/final_tests.py scan ~/.clau
   - `aim.tscn` 33개(3분 34초). 옮긴 5줄이 빠졌습니다.
     값이 다른 줄은 6줄인데, 실행마다 조금씩 달라지는 잰 값입니다(고무줄이 떨어진 거리, 물줄기의 화소 수 같은 것).
 - 최종 시험은 run과 조준 모두 돌리지 않았습니다. 조준 시험의 최종 시험(`final_aim.tscn`)은 아직 한 번도 돌지 않았습니다.
+
+## 1.76.0 (12월 15일)
+
+- `move`: 평소 시험 끝에 `15 checks have run 50 times or more and never failed`가 나와서 15곳(한 번 돌 때 15줄)을 옮겼습니다.
+  모두 50번 돌았고 한 번도 실패하지 않았습니다.
+  - 스테이지 5의 자 2곳: 셰이더가 자를 휘게 하는 것(1.58.0), 맞은 뒤의 출렁임(1.60.0)
+  - 스테이지 5의 던지는 것 13곳(1.61.0): 크기와 모양, 오른손에서 던지는 움직임, 손에 든 수와 G·T·Z, 캔 폭탄(소리,
+    시럽 장판), 콩알탄, 분필 지우개(가루 구름, 그 너머가 안 보임), 컴퓨터의 칸과 터치 화면의 둥근 버튼, 소리, 다시 시작하면
+    남는 것이 없음, 스테이지 5에만 있음
+- 주인의 요청으로 지키던 동작이 바뀐 최종 검사 5곳을 바꿨습니다(1.76.0: 장난감 방의 아홉 장난감 총이 무기 편성과 따로
+  자기 차례를 가지고, 다트 권총이 1번에 묶이지 않음).
+  - "the toy room's nine toy guns change order too (keys 1-9), and keep it": 평소 검사로 다시 썼습니다(저장 이름이
+    `toy_order`에서 `toys`로 바뀜).
+  - "stage 5 follows the weapon layout…": 동작이 거꾸로 바뀌어 평소 검사 "stage 5 does not follow the weapon layout…"로
+    다시 썼습니다.
+  - "moving one of those toys moves its gun in the weapon layout itself…": 그 동작이 없어져 지웠습니다. 대신 "any toy goes
+    on key 1…"을 평소 검사로 더했습니다.
+  - "stage 5's briefing with the flamethrower moved onto keys 1-7…": 준비가 바뀌어(무기 편성이 아니라 장난감 차례로 1번에
+    둠) 평소 검사로 다시 썼습니다.
+  - "the nine toys are on the shelf too…": 진열대 둘이 무기 편성의 "장난감 방 1-9번" 쪽 하나로 바뀌어, `_toyorder`의 평소
+    검사로 바꿨습니다(`run.tscn -- --only=toyorder`).
+  - 기록(`ledger.json`)의 그 다섯 이름은 지우지 않았습니다. 지난 횟수만 남은 기록입니다.
+- 옮기고 바꾼 뒤 평소 시험(`run.tscn`)은 231개가 모두 통과했습니다. 옮기기 전 실행(246개)과 견주면 옮긴 15줄만 빠졌습니다.
+  그 뒤 주인이 싸우는 중의 상점을 막으라고 해서("게임 중간에 상점에 들어가서 살 수 없게해. 무기, 아이템, 총알 모두") 평소
+  검사 2개(`run.tscn -- --only=noshop`)를 더했고, 233개가 모두 통과했습니다.
+- 최종 검사 "bug 18: stage 5's shop (from its briefing or its pause)…"는 상점 화면을 직접 그려 보는 검사라 코드로는 그대로
+  지나가지만, 그 이름의 "일시정지에서 연 상점"은 1.76.0부터 게임에서 열리지 않습니다(일시정지에 상점이 없음). 이것도 다음
+  최종 시험 때 함께 봐 주세요.
+- 최종 시험은 돌리지 않았습니다(주인이 말할 때만). 1,156개는 1,146개에서 바꾼 5개를 빼고 옮긴 15개를 더한 셈입니다.
+  바꾼 다섯이 지키던 동작이 달라졌으니 다음에 최종 시험을 돌려 보기를 권합니다.
 
 ## 앞으로
 

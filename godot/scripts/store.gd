@@ -41,9 +41,10 @@ var ivory_lock = null
 var own_lock = null
 
 static func save0() -> Dictionary:
-	return {"v": 4, "money": 0, "cleared": [], "best": {}, "loadout": ["pistol", null, null, null, null, null, null], "rented": [], "owned": [], "items": {"helmet": 0, "vest": 0, "jet": 0, "ivory": 0}, "custom": {}, "toy_order": Toys.ORDER.duplicate(),
+	return {"v": 4, "money": 0, "cleared": [], "best": {}, "loadout": ["pistol", null, null, null, null, null, null], "rented": [], "owned": [], "items": {"helmet": 0, "vest": 0, "jet": 0, "ivory": 0}, "custom": {},
 		"raid": RaidLoot.blank(), "mite": ""}   # (6-A's spoils: the materials, coins, relics, looks and titles; and how 4-3's 응애 was left, "spared"
-		# or "killed", for it to come back elsewhere one day: neither in the save code)
+		# or "killed", for it to come back elsewhere one day: neither in the save code. The toy room's order, toys, is not
+		# here: fix_save puts it in, from what a save of 1.75.0 or before held if it is one, so a save laid over this keeps it)
 
 ## the web: whether the page's main pointer is a finger (CSS `pointer: coarse`: a phone's, a tablet's). A computer whose main
 ## pointer is a mouse or a touchpad is a computer even with a touch screen too, a touch-screen laptop (1.71.0, the owner's:
@@ -207,9 +208,9 @@ func fix_save() -> void:
 			if Weapons.LIST.has(id) and save.custom[id] is Dictionary: cu[id] = save.custom[id]
 	save.custom = cu
 	for id in cu.keys(): cu[id] = Custom.setup(id)   # only parts that fit the gun
-	# the toy room's nine toy guns in the order you put them (keys 1-9); not in the save code
-	var to: Array = save.toy_order if save.get("toy_order") is Array else []
-	save.toy_order = to.duplicate() if (to.size() == Toys.ORDER.size() and Toys.ORDER.all(func(id): return to.has(id))) else Toys.ORDER.duplicate()
+	# the toy room's nine toy guns in the order you put them in 무기 편성 (keys 1-9; 1.76.0: their own, apart from the weapon
+	# layout); not in the save code
+	save.toys = toys_of(save); save.erase("toy_order")
 	save.raid = RaidLoot.fix(save.get("raid"))   # 6-A's spoils: known things only, nothing below nothing
 	var md = save.get("mode", ""); var mt = save.get("mode_t", 0)   # the mode chosen on the 초기화면 and when (wanted())
 	save.mode = md if (md is String and MODES.has(md)) else ""; save.mode_t = maxi(0, int(mt)) if (mt is float or mt is int) and save.mode != "" else 0
@@ -223,6 +224,18 @@ func fix_save() -> void:
 			if m is String and MODES.has(m) and m != save.top and save.stash[m] is Dictionary: st[m] = save.stash[m]
 	save.stash = st
 	save.v = 4
+
+## the toy room's nine toy guns in key order (1-9), as you put them in 무기 편성 (1.76.0, the owner's: "무기 편성에서 직접
+## 딱총,고무줄개틀링건 등 순서를 조정하고 바꿀 수 있게 해", and the dart pistol no longer fixed on 1): Game.layout in the toy room
+func toys() -> Array: return toys_of(save)
+## ...those of a save, or of a mode's progress: its own (toys); or, from a save of 1.75.0 or before (toy_order there), the order
+## it played with: the weapon layout's guns' toys first, then toy_order's (Toys.order_for). Its own wins where both are (a save
+## the old game had a hand in since: what it added there is the old way's, not your order)
+static func toys_of(p: Dictionary) -> Array:
+	var tk = p.get("toys")
+	if Toys.whole(tk): return (tk as Array).duplicate()
+	var old = p.get("toy_order")
+	return Toys.order_for(p.loadout if p.get("loadout") is Array else [], old if Toys.whole(old) else [])
 
 # ---------------- 이지모드 and 하드모드 (1.68.0, the owner's) ----------------
 ## The game opens on the 초기화면 (Ui._build_title): 이지모드, 하드모드, 로그인; on the Android app and a tablet (easy_only, 1.70.0,

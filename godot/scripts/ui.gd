@@ -210,7 +210,10 @@ func _focus_first(n: Node) -> void:
 			return
 
 func open_sub(key: String) -> void:   # a screen opened from another: closing it goes back
-	back_stack.push_back(cur); show_screen(key)
+	if key == "shop" and in_stage: return   # (no shop in a fight, whatever asks for it: 1.76.0, the owner's "게임 중간에 상점에 들어가서 살 수 없게해")
+	var from := cur; back_stack.push_back(cur)
+	if key == "loadout" and from != "loadout": lo_tab = "toy" if _toy_side(from) else "gun"; toy_pick = ""   # (the page for where it was opened from: 1.76.0)
+	show_screen(key)
 func close_sub() -> void:
 	show_screen(back_stack.pop_back() if not back_stack.is_empty() else "menu")
 
@@ -737,7 +740,7 @@ func _build_menu() -> void:
 	for st in ["normal", "hover", "pressed", "focus", "disabled"]: (d_go.get_theme_stylebox(st) as StyleBoxFlat).content_margin_top = 4; (d_go.get_theme_stylebox(st) as StyleBoxFlat).content_margin_bottom = 4   # (44 high on a phone, as the UI kit's)
 	d_go.draw.connect(_draw_go); d_go.gui_input.connect(_shut_press.bind(d_go))   # (the boss's bounty on it; shut, a press shakes it)
 	var row := hbox(); dv.add_child(row); detail.set_meta("row", row)
-	var b1 := btn("상점", "ghost", func() -> void: shop_ctx = sel; open_sub("shop")); b1.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(b1)
+	var b1 := btn("상점", "ghost", func() -> void: shop_ctx = sel; open_sub("shop")); b1.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(b1); detail.set_meta("shop", b1)   # (not for the toy room: refresh_menu)
 	var b2 := btn("무기 편성", "ghost", func() -> void: open_sub("loadout")); b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(b2)
 	d_msg = lbl("", f_body, 12, SODIUM, true); dv.add_child(d_msg)
 
@@ -1170,6 +1173,9 @@ func refresh_menu() -> void:
 	d_spec.text = "—" if no_spec else ("적합" if fit else "부적합"); d_spec.add_theme_color_override("font_color", INK if no_spec else (VITAL if fit else ALARM))
 	spec_full = "" if no_spec else "권장 스펙 · " + Meta.spec_text(sel) + ("" if fit else "\n없는 것 · " + ", ".join(miss.map(func(id): return Meta.name_must(sel, id))))
 	var built := BUILT.has(sel)
+	# no 상점 beside 무기 편성 for the toy room (1.76.0, the owner's: "메인메뉴에서 장난감 방 스테이지를 선택한 상태에서 나오는 메뉴에서
+	# 상점을 삭제해"): it hands you its nine toy guns, nothing there is rented or bought; 무기 편성 takes the whole row
+	(detail.get_meta("shop") as Control).visible = sel != Store.ST_TOY
 	d_go.disabled = not open or not built
 	d_gain = Game.bounty(sel) if open and built else 0   # (the boss's bounty, on 출동: none on a replay, 1.66.0)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: d_go.add_theme_color_override(c, Color(NIGHT, 0.0) if d_gain > 0 else NIGHT)   # (drawn by _draw_go then)
@@ -1250,6 +1256,8 @@ func _gun_row(id: String, rec := false) -> Control:
 	if toy: pass   # (the row as it is, with nothing to press)
 	elif not has: bs.push_back(["대여", func() -> void: shop_msg.text = Meta.rent(id, mid); _after_buy(id), Store.save.money < fee])
 	elif rented and not owned and not mid and not Store.settings.dev: bs.push_back(["대여 취소", func() -> void: shop_msg.text = Meta.cancel_rent(id); _after_buy(id)])
+	# (mid: the shop as it was in a fight, renting for the stage and filling up ammo. Since 1.76.0 the game no longer opens the
+	# shop in a fight (open_sub), so a player never sees it; kept as it was for Meta's rules and the checks that draw it)
 	if has and mid and not toy and Weapons.AMMO100.has(id):
 		var pk := Meta.ammo_pack(id, guns); var c: int = pk[1]; var rk: bool = W.get("rocket", false); var st: Dictionary = guns.wstate[id]; var full := Meta.ammo_room(id, guns) < 1
 		bs.push_back([("로켓 +1 · " if rk else ("총알 가득" if full else "총알 +%d · " % int(pk[0]))) + ("" if (full and not rk) else (Store.won(c) if c > 0 else "무료")) + (" (%d/12)" % int(st.mag + st.reserve) if rk else ""),
@@ -1407,9 +1415,26 @@ func render_shop() -> void:
 func _build_loadout() -> void:
 	var s := sheet("loadout", "무기 편성 · 1-7번 키에 놓을 총", "YRD-LOAD", 620.0); lo_list = s[1]; lo_msg = s[3]
 	var b := btn("완료", "primary", close_loadout); b.set_meta("first", true)
-	var r := btn("무기 대여", "ghost", func() -> void: shop_ctx = sel; open_sub("shop"))
+	var r := btn("무기 대여", "ghost", func() -> void: shop_ctx = sel; open_sub("shop")); s[0].set_meta("rent", r)
 	var c := btn("총기 커스텀", "ghost", func() -> void: open_sub("custom")); s[0].set_meta("cu", c)
 	s[2].add_child(b); s[2].add_child(r); s[2].add_child(c); s[2].move_child(b, 0); s[2].move_child(r, 1); s[2].move_child(c, 2)
+	# its two pages (1.76.0): tabs under the title, over the list (they stay as it scrolls); not in a fight (_lo_page)
+	var v: Control = (s[0].get_meta("panel") as Control).get_child(0); var tabs := hbox(6); v.add_child(tabs); v.move_child(tabs, 1); s[0].set_meta("tabs", tabs)
+	for t: Array in [["gun", "총 · 1-7번"], ["toy", "장난감 방 · 1-9번"]]:
+		var tb := btn(t[1], "ghost", _lo_tab_to.bind(str(t[0]))); tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tb.set_meta("tab", t[0]); tabs.add_child(tb)
+
+## the weapon layout's other page: the list fades in on it (as the codex's do), the one picked on the shelf put back
+func _lo_tab_to(t: String) -> void:
+	if lo_tab == t: return
+	lo_tab = t; toy_pick = ""; _opening = true; render_loadout(); _opening = false   # (the new page from its top: _hold_scroll)
+	(lo_list.get_parent() as ScrollContainer).scroll_vertical = 0
+	if not calm and lo_list.is_inside_tree(): lo_list.modulate.a = 0.0; lo_list.create_tween().tween_property(lo_list, "modulate:a", 1.0, 0.16).set_ease(Tween.EASE_OUT)
+## a tab's look: the page open in the console's amber, as btn's primary; the other plain, as its ghost
+func _tab_look(b: Button, on: bool) -> void:
+	var src := btn("", "primary" if on else "ghost")
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]: b.add_theme_stylebox_override(st, src.get_theme_stylebox(st))
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(c, src.get_theme_color(c))
+	b.add_theme_font_override("font", f_title if on else f_bold); b.add_theme_font_size_override("font_size", 17 if on else 15); src.free()
 
 ## the weapon layout closed (its 완료, Esc, the phone's back button: all come here): in a fight, not with no gun at all in it
 func close_loadout() -> void:
@@ -1429,10 +1454,11 @@ func _relayout() -> void:
 func _move_gun(id: String, step: int, toys: bool, again: Callable) -> void:
 	if Meta.move_gun(id, step, toys): Snd.play("reload0")
 	_relayout(); again.call()
-## (across: left and right arrows, for things laid out in a row as the toy shelf's)
-func _arrows(row: HBoxContainer, up: Callable, down: Callable, can_up: bool, can_down: bool, across := false) -> void:
+## (across: left and right arrows, for things laid out in a row as the toy shelf's). [the one back, the one on]
+func _arrows(row: HBoxContainer, up: Callable, down: Callable, can_up: bool, can_down: bool, across := false) -> Array:
 	var u := btn("◀" if across else "▲", "small", up); u.disabled = not can_up; u.tooltip_text = "앞 번호로"; row.add_child(u)
 	var d := btn("▶" if across else "▼", "small", down); d.disabled = not can_down; d.tooltip_text = "뒤 번호로"; row.add_child(d)
+	return [u, d]
 ## the guns in your hands in key order, each with arrows to move it (the pause; the toy room's nine toy guns there)
 func _gun_order(into: VBoxContainer, again: Callable) -> void:
 	var toys: bool = game.stage == Store.ST_TOY; var lay: Array = guns.loadout; var held := lay.filter(func(x): return x != null)
@@ -1445,36 +1471,82 @@ func _gun_order(into: VBoxContainer, again: Callable) -> void:
 		var nm := lbl(Toys.NAMES[id] if toys else Weapons.LIST[id].name + " " + Weapons.LIST[id].model, f_body, 14, INK); nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(nm)
 		_arrows(row, func() -> void: _move_gun(id, -1, toys, again), func() -> void: _move_gun(id, 1, toys, again),
 			Meta.can_move_toy(id, -1) if toys else at > 0, Meta.can_move_toy(id, 1) if toys else at < held.size() - 1)
-	if toys and Toys.lead(Store.save.loadout) > 0:
-		into.add_child(lbl("1-%d번은 무기 편성 순서를 따릅니다 · 그 뒤는 나머지 장난감" % Toys.lead(Store.save.loadout), f_body, 12, STEEL, true))
 
-## the toy room's nine toys on the shop's shelf, each in its package in key order (its picture from the side under the
-## bubble, its name, its key on the tag); the arrows under one move it a place
+## The weapon layout has two pages outside a fight (1.76.0, the owner's: "무기 편성에서 직접 딱총,고무줄개틀링건 등 순서를
+## 조정하고 바꿀 수 있게 해"): "gun", the guns on keys 1-7 for every stage but the toy room; "toy", the toy room's nine toy guns
+## on 1-9, an order of their own (Store.toys). It opens on the toy room's for the toy room (picked on the 메인메뉴's map, its
+## briefing, its result sheet: open_sub), on the guns' elsewhere; in a fight only that fight's page is there (_lo_page)
+var lo_tab := "gun"
+var toy_pick := ""   # the toy picked up on the shelf, to change places with the next one pressed ("": none)
+var toy_flash: Array = []   # the toys that have just changed places: they flash as the shelf is drawn again
+func _lo_page() -> String:
+	if in_stage: return "toy" if game.stage == Store.ST_TOY else "gun"
+	return lo_tab
+## the weapon layout opened from this screen for the toy room: it picked on the 메인메뉴, or its briefing or result sheet
+## (toy_shop, once this screen is on the stack)
+func _toy_side(from: String) -> bool:
+	return toy_shop() or (from == "menu" and sel == Store.ST_TOY)
+
+## the toy room's nine toys on the toy shop's shelf, each in its package in key order (its picture from the side under the
+## bubble, its name, its key on the sticker). 1.76.0 (the owner's): any toy on any key, set straight here; until 1.75.0 the
+## weapon layout's toys came first and an arrow moved a toy only among its own kind, so the dart pistol stayed on 1. A press
+## picks a toy up (it stands forward, edged in yellow, 선택 on its tape), a press on another changes the two over (both
+## flash, the click of the arrows), a press on it again puts it back; the arrows under one move it a place. From a key or a
+## pad the focus stays on the toy pressed (title_keyed): a finger's tap leaves no ring
 func _toy_shelf(into: VBoxContainer, again: Callable) -> void:
-	var lay: Array = Toys.order_for(Store.save.loadout, Store.save.toy_order); var n := Toys.lead(Store.save.loadout)
-	into.add_child(_head("장난감 진열대 · 숫자 키 1-%d번 차례" % lay.size()))
+	var lay: Array = Store.toys()
+	if not lay.has(toy_pick): toy_pick = ""
+	into.add_child(_head("장난감 진열대 · 1-%d번 차례 · 1번을 처음 듭니다" % lay.size()))
+	into.add_child(lbl(("고른 장난감 · %s · 바꿀 자리의 장난감을 누르세요" % Toys.NAMES[toy_pick]) if toy_pick != "" else "장난감을 누르고 다른 장난감을 누르면 두 자리가 바뀝니다 · 화살표는 한 칸씩", f_body, 13, SODIUM if toy_pick != "" else INK, true))
 	var flow := HFlowContainer.new(); flow.add_theme_constant_override("h_separation", 8); flow.add_theme_constant_override("v_separation", 10); flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL; into.add_child(flow)
 	for i in lay.size():
-		var id = lay[i]
-		if i == n and n > 0:   # the layout's toys first, the others on a shelf of their own
-			into.add_child(lbl("1-%d번 · 무기 편성에 넣은 총의 장난감판, 무기 편성 순서대로" % n, f_body, 12, STEEL, true))
-			into.add_child(_head("나머지 장난감 · %d-%d번" % [n + 1, lay.size()]))
-			flow = HFlowContainer.new(); flow.add_theme_constant_override("h_separation", 8); flow.add_theme_constant_override("v_separation", 10); flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL; into.add_child(flow)
+		var id: String = lay[i]
 		var cell := VBoxContainer.new(); cell.add_theme_constant_override("separation", 2); flow.add_child(cell)
-		var pk := Control.new(); pk.custom_minimum_size = Vector2(136, 116); pk.mouse_filter = Control.MOUSE_FILTER_IGNORE; pk.set_meta("toy", id); cell.add_child(pk)
-		pk.draw.connect(func() -> void:
-			ToyKit.pack(pk, pk.size, Toys.NAMES[id], Color(str(ToyKit.BRICKS[i % 5])).lightened(0.4), "", false, false, false, func(r: Rect2) -> void: ToyKit.gun(pk, str(id), r.grow(-2.0)), 0.0, str(i + 1)))
+		var pk := _pack(Vector2(136, 116), func(c: Button) -> void:
+			ToyKit.pack(c, c.size, Toys.NAMES[id], Color(str(ToyKit.BRICKS[i % 5])).lightened(0.4), "", toy_pick == id, c.is_hovered() or c.has_focus(), false, func(r: Rect2) -> void: ToyKit.gun(c, id, r.grow(-2.0)), 0.0, str(i + 1)),
+			func() -> void: _toy_press(id, again))
+		pk.set_meta("toy", id); pk.set_meta("part", "pack"); pk.tooltip_text = Toys.NAMES[id]; cell.add_child(pk)
+		if toy_flash.has(id):
+			pk.modulate = Color(1.7, 1.7, 1.7)
+			if is_inside_tree(): pk.create_tween().set_ignore_time_scale(true).tween_property(pk, "modulate", Color.WHITE, ROW_FLASH).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			else: pk.modulate = Color.WHITE
 		var row := hbox(6); row.alignment = BoxContainer.ALIGNMENT_CENTER; cell.add_child(row)
-		_arrows(row, func() -> void: _move_gun(id, -1, true, again), func() -> void: _move_gun(id, 1, true, again), Meta.can_move_toy(id, -1), Meta.can_move_toy(id, 1), true)
+		var ar: Array = _arrows(row, func() -> void: _toy_step(id, -1, again), func() -> void: _toy_step(id, 1, again), Meta.can_move_toy(id, -1), Meta.can_move_toy(id, 1), true)
+		for k in 2: (ar[k] as Button).set_meta("toy", id); (ar[k] as Button).set_meta("part", ["back", "on"][k])
+	toy_flash = []
+	into.add_child(lbl("장난감 방에서는 아홉 자루를 모두 듭니다 · 다른 스테이지의 총 편성과는 따로입니다", f_body, 12, STEEL, true))
+## a toy's package pressed: picked up, put back, or changed over with the one picked
+func _toy_press(id: String, again: Callable) -> void:
+	if toy_pick == "": toy_pick = id
+	elif toy_pick == id: toy_pick = ""
+	else:
+		if Meta.swap_toys(toy_pick, id): Snd.play("reload0"); toy_flash = [toy_pick, id]; _relayout()
+		toy_pick = ""
+	again.call(); _toy_focus(id, "pack")
+## an arrow under a toy: it moves a place (the others' picked one stays picked)
+func _toy_step(id: String, step: int, again: Callable) -> void:
+	if Meta.move_toy(id, step): Snd.play("reload0"); toy_flash = [id]
+	_relayout(); again.call(); _toy_focus(id, "back" if step < 0 else "on")
+## after a key's or a pad's press on the shelf: the focus on the same toy's package or arrow, drawn again (an arrow at the end
+## of the shelf, shut now: its package)
+func _toy_focus(id: String, part: String) -> void:
+	if not title_keyed or lo_list == null: return
+	var pack: Button = null
+	for c in lo_list.find_children("*", "Button", true, false):
+		if str(c.get_meta("toy", "")) != id: continue
+		if str(c.get_meta("part", "")) == part and not (c as Button).disabled: (c as Button).grab_focus(); return
+		if str(c.get_meta("part", "")) == "pack": pack = c
+	if pack != null: pack.grab_focus()
 
 func render_loadout() -> void:
-	_hold_scroll(lo_list); clear(lo_list); (screens.loadout.get_meta("cu") as Button).visible = not in_stage
-	(screens.loadout.get_meta("title") as Label).text = "무기 편성 · 장난감 가게 진열대" if (toy_shop() and in_stage) else ("무기 편성 · 장난감 방도 이 순서대로" if toy_shop() else "무기 편성 · 1-7번 키에 놓을 총")
-	if toy_shop() and in_stage:   # the toy room hands you all nine toy guns: only their order (keys 1-9) changes
-		_toy_shelf(lo_list, render_loadout)
-		lo_list.add_child(lbl("장난감 방에서는 장난감 총 아홉 자루를 모두 듭니다 · 화살표로 숫자 키 차례를 바꿉니다", f_body, 13, INK, true))
-		return
-	# (before a stage-5 run, from its briefing or its result sheet: the layout itself, then the shelf of toys it makes, below)
+	_hold_scroll(lo_list); clear(lo_list); var page := _lo_page()
+	(screens.loadout.get_meta("cu") as Button).visible = not in_stage and page == "gun"
+	(screens.loadout.get_meta("rent") as Button).visible = page == "gun" and not in_stage   # (no toy is rented, and nothing in a fight: 1.76.0)
+	(screens.loadout.get_meta("title") as Label).text = "무기 편성 · 장난감 방 1-9번" if page == "toy" else "무기 편성 · 1-7번 키에 놓을 총"
+	var tabs: Control = screens.loadout.get_meta("tabs"); tabs.visible = not in_stage   # (the two pages: the guns, and the toy room's toys)
+	for tb in tabs.get_children(): _tab_look(tb, str(tb.get_meta("tab")) == page)
+	if page == "toy":   # the toy room hands you all nine toy guns: only their order (keys 1-9) is yours to set
+		_toy_shelf(lo_list, render_loadout); return
 	for i in 7:
 		var cur_id = Store.save.loadout[i]; var row := hbox(10); lo_list.add_child(row)
 		var k := lbl(str(i + 1), f_mono, 16, SODIUM); k.custom_minimum_size = Vector2(22, 0); row.add_child(k)
@@ -1498,9 +1570,8 @@ func render_loadout() -> void:
 		var id = Store.save.loadout[i]
 		if id != null and Store.gun_available(id): ready.push_back("%d %s" % [i + 1, Weapons.LIST[id].short])
 	lo_sum = lbl("출동하면 쓸 무기 · " + " · ".join(ready) if not ready.is_empty() else "넣은 무기가 없습니다 · 무기를 하나 이상 넣어야 출동할 수 있습니다", f_body, 13, INK if not ready.is_empty() else ALARM, true)
-	if toy_shop(): lo_sum.text = "장난감 방에서는 장난감 총 아홉 자루를 모두 듭니다 · 무기 편성에 넣은 총이 앞 번호에 옵니다"; lo_sum.add_theme_color_override("font_color", INK)
 	lo_list.add_child(lo_sum)
-	if toy_shop(): _toy_shelf(lo_list, render_loadout)
+	if not in_stage: lo_list.add_child(lbl("장난감 방(스테이지 5)은 이 편성을 쓰지 않습니다 · 위의 장난감 방 1-9번을 누르면 따로 정합니다", f_body, 12, STEEL, true))
 
 # ================= gun customisation =================
 func _build_custom() -> void:
@@ -2262,7 +2333,7 @@ func _brief_gear() -> void:
 		br_gear.add_theme_color_override("font_color", SODIUM); br_go.disabled = false; return
 	if sel == Store.ST_TOY:   # (first: the toy room's nine toy guns are not the layout, and its flamethrower is no gun of Weapons.LIST)
 		var k := ToyMatch.picked()
-		br_gear.text = "장난감 무기 9종 · 1-9번 키(무기 편성 순서가 앞 번호)" + {"rush": " · 건전지를 들면 다트 권총과 30cm 자만", "escort": " · 화물칸 탄약 상자에서 보급", "freeze": " · 탄산 캔 G"}.get(k, ""); br_go.disabled = false; return
+		br_gear.text = "장난감 무기 9종 · 1-9번 키 · 1번 %s (차례는 무기 편성에서 바꿉니다)" % Toys.NAMES[Store.toys()[0]] + {"rush": " · 건전지를 들면 다트 권총과 30cm 자만", "escort": " · 화물칸 탄약 상자에서 보급", "freeze": " · 탄산 캔 G"}.get(k, ""); br_go.disabled = false; return
 	var ready := []; var lo := game.layout()
 	for i in 7:
 		if lo[i] != null: ready.push_back("%d %s" % [i + 1, Weapons.LIST[lo[i]].short])
@@ -2481,8 +2552,10 @@ func _build_pause() -> void:
 	var s := sheet("pause", "작업 지시서 · 단독 작전", "YRD-PAUSE", 560.0); pa_body = s[1]
 	var b := btn("계속하기", "primary", func() -> void: do_resume.call()); b.set_meta("first", true)
 	var bm := btn("지도", "ghost", func() -> void: do_map.call("pause"))
-	var b1 := btn("상점", "ghost", func() -> void: shop_ctx = sel; open_sub("shop")); var b2 := btn("무기 편성", "ghost", func() -> void: open_sub("loadout")); var b3 := btn("작전 포기", "ghost", func() -> void: open_dialog("quit"))   # (asked first, 계속하기 the answer ready: 1.74.0)
-	for i in 5: s[2].add_child([b, bm, b1, b2, b3][i]); s[2].move_child([b, bm, b1, b2, b3][i], i)
+	# no 상점 here (1.76.0, the owner's: "게임 중간에 상점에 들어가서 살 수 없게해. 무기, 아이템, 총알 모두"): nothing is rented,
+	# bought or filled up in a fight; the shop is for the briefing, the result and the main menu (open_sub turns it away in a fight)
+	var b2 := btn("무기 편성", "ghost", func() -> void: open_sub("loadout")); var b3 := btn("작전 포기", "ghost", func() -> void: open_dialog("quit"))   # (asked first, 계속하기 the answer ready: 1.74.0)
+	for i in 4: s[2].add_child([b, bm, b2, b3][i]); s[2].move_child([b, bm, b2, b3][i], i)
 
 func render_pause() -> void:
 	clear(pa_body); pa_body.add_child(lbl("일시정지", f_title, 48, INK))
@@ -2663,7 +2736,7 @@ const FAIL_TIP := {"zombie": "좀비에게 물리면 5초 안에 해독약을 �
 const STAGE_TIP := {1: "총소리를 들으면 조직원들이 몰려옵니다 · 엄폐물 뒤에서 장전하고, 한자리에 오래 서 있지 마세요",
 	6: "헬멧은 머리를 한 번 맞히면 벗겨집니다 · 벗겨진 머리를 다시 노리세요",
 	5: "자폭맨은 다가오기 전에 멀리서 쓰러뜨리고, 칼과 광선검을 든 적과는 거리를 두세요",
-	7: "5분 뒤 동물들이 가운데 감시탑으로 몰려옵니다 · 그 전에 탄약을 채우고 탑 가까이 자리를 잡으세요",
+	7: "5분 뒤 동물들이 가운데 감시탑으로 몰려옵니다 · 그 전에 장전해 두고 탑 가까이 자리를 잡으세요",   # (1.76.0: no ammo bought in a fight, so not "탄약을 채우고")
 	8: "앞 우리의 동물을 다 잡아야 다음 우리가 열립니다 · 우리가 열릴 때는 문에서 떨어져 기다리세요",
 	9: "장난감들은 무리 지어 옵니다 · 높은 곳에 올라 내려다보며 쏘세요",
 	3: "동물을 타고 싸우면 더 빠르고 셉니다 · 바닥에 고리가 나타나면 밖으로 피하세요",

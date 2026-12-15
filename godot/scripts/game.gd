@@ -112,7 +112,7 @@ func quench() -> void:
 	burn_t = 0.0; Snd.play("rd_cool"); say_hint("연금술 냉각 수조 · 화상이 꺼졌습니다", 1.8)
 
 func layout() -> Array:
-	if stage == Store.ST_TOY: return Toys.order_for(Store.save.loadout, Store.save.toy_order)   # every toy gun in hand (keys 1-9): your weapon layout's first, in its order
+	if stage == Store.ST_TOY: return Store.toys()   # every toy gun in hand (keys 1-9), in the order you put them in 무기 편성 (1.76.0)
 	return (Store.save.loadout as Array).map(func(id): return id if (id != null and Store.gun_available(id, bonus_guns)) else null)
 
 func begin(stage_: int) -> void:

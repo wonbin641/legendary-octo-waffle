@@ -24,19 +24,18 @@ const HIP_YAW := {"lmg": 0.26, "shotgun": 0.10}
 const ADS := {"shotgun": Vector3(0.0, 0.0, -0.08)}
 ## how much of a shot's kick a toy in your hands takes, if not all of it (back, up): the water gun's jet hardly pushes it
 const KICK := {"shotgun": Vector2(0.35, 0.3)}
-## the nine toy guns in key order (1-9): the guns in your weapon layout (lo: 무기 편성) first, in its order (an empty slot takes
-## no number), then the others in the order you put them in (rest: Store.save.toy_order), any it lacks last
+## the nine toy guns in key order (1-9) are your own, set in 무기 편성 (1.76.0, the owner's: Store.toys, Meta.move_toy).
+## Until 1.75.0 they were this: the guns in your weapon layout (lo) first, in its order (an empty slot takes no number), then
+## the others in the order you put them in (rest: the save's toy_order then), any it lacks last; so the free pistol in the
+## layout's first slot kept the dart pistol on 1. A save from then keeps the order it played with (Store.toys_of)
 static func order_for(lo: Array, rest: Array) -> Array:
 	var out: Array = []
 	for id in lo + rest + ORDER:
 		if id != null and ORDER.has(id) and not out.has(id): out.push_back(id)
 	return out
-## how many of those come from the weapon layout: they keep its order, and the others come after them
-static func lead(lo: Array) -> int:
-	var seen: Array = []
-	for id in lo:
-		if id != null and ORDER.has(id) and not seen.has(id): seen.push_back(id)
-	return seen.size()
+## whether this is the nine toy guns, each once, in some order
+static func whole(a) -> bool:
+	return a is Array and (a as Array).size() == ORDER.size() and ORDER.all(func(id): return (a as Array).has(id))
 
 # each part: ["b", sx, sy, sz, x, y, z, colour, rough, metal, alpha]  a box
 #            ["c", radius, length, x, y, z, colour, axis, top radius (-1: same), rough, metal, alpha]  a cylinder along x, y or z

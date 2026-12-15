@@ -9,7 +9,7 @@
 - 구조 안내는 `godot/REVIEW.md`(짧음)를 먼저 보세요. `godot/README.md`는 270 KB가 넘으니 **통째로 읽지 말고** `grep`이나 줄 범위로 필요한 부분만 읽습니다. 버그 목록은 `godot/BUGS.md`.
 - 계정 서버는 `server/`(Cloudflare Workers + D1). 비밀값과 서명 키는 저장소에 없고 환경 변수로만 건넵니다.
 
-## 용어 (이 판의 주인이 정함, 1.68.0; 1.70.0에 더함)
+## 용어 (이 판의 주인이 정함, 1.68.0; 1.70.0과 1.76.0에 더함)
 
 - **이지 버전**(이지모드): 안드로이드 앱에 있던 **자동 사격**과 **좀비 시체 자동 사격**을 켠 판. 하드모드는 둘 다 끈 판입니다. 휴대폰·PC·웹 어디서든 고를 수 있습니다.
   - 웹판·윈도우판(안드로이드 앱과 태블릿이 아닌 곳): 이지모드의 자동 사격은 끌 수 없고 좀비 시체 자동 사격은 끌 수 있습니다. 하드모드에서는 둘 다 절대 쓸 수 없습니다(1.70.0).
@@ -17,6 +17,7 @@
   - 진행 상황(기록, 클리어, 가방의 돈, 무기 등)은 두 모드가 함께 쓰지 않고 모드마다 따로 저장합니다(1.70.0).
 - **초기화면**: 게임을 켜면 처음 나오는 화면. 화면 가운데에 직사각형 상자 3개가 세로로 있습니다: 이지모드, 하드모드, 로그인. 로그인하면 바로 전에 하던 모드의 메인메뉴로 들어가고, 로그인하지 않고 이지모드·하드모드를 누르면 비로그인(게스트)으로 합니다. 안드로이드 앱과 태블릿은 "게임시작" 상자 하나만 있고 이지모드로 들어갑니다(1.70.0).
 - **메인메뉴**: 스테이지 지도(스테이지 판)가 있는 화면. 초기화면에서 모드를 고르면 들어옵니다.
+- **코인** (이 판의 주인이 정함, 1.76.0 때 기록만 함; **아직 만들지 않음**): 주인의 말 그대로 "코인 : 죽은 상태에서 사용하면 0.5초간 무적, 탄창 풀, 장전 풀, 체력 풀(full)". 죽은 뒤에 코인을 쓰면 되살아나서 0.5초 동안 무적이고, 탄창·장전·체력이 모두 가득 찹니다. "장전 풀"은 예비탄을 가득 채우는 것으로 읽었는데, 만들기 전에 주인에게 확인합니다(재장전을 바로 끝내는 뜻일 수도 있음). 코인을 어떻게 얻는지, 몇 개 쥐는지, 어디서 쓰는지(죽은 화면의 버튼 등)는 아직 정하지 않았습니다. 주인이 만들라고 할 때 만들고, 자세한 것은 `godot/README.md`의 "정해 두었지만 아직 만들지 않은 것".
 
 ## 건드리지 않는 것
 
@@ -42,7 +43,7 @@
 - 사용자가 요청한 동작으로 바뀐 경우에만 기대값을 고칠 수 있습니다. 그때는 보고서에 적습니다.
 - 새 기능에는 시험을 더합니다(보통 `godot/tests/run.gd`).
 - **최종 시험 (이 판의 주인이 정함, 1.74.0 뒤; 앞으로도 계속 적용하는 규칙)**: 50번 넘게 돌고 한 번도 실패하지 않은 시험은 `godot/tests/final/`의 최종 시험으로 옮깁니다. 한 번 옮기고 끝나는 것이 아니라 시험이 50번을 채울 때마다 옮깁니다. 최종 시험은 주인이 "최종 테스트 돌려"라고 할 때만 돌리고, 그 밖에는 돌리지 않습니다(짝수 버전의 대규모 변경에서도).
-  - 돌리기: `godot --headless --path godot res://tests/final/final.tscn` (1,146개, 3분쯤)과 조준 시험의 최종 시험 `xvfb-run ... res://tests/final/final_aim.tscn` (5개, 진짜 창 필요). 무엇을 옮겼고 어떻게 셌는지는 `godot/tests/final/README.md`.
+  - 돌리기: `godot --headless --path godot res://tests/final/final.tscn` (1,156개, 3분쯤)과 조준 시험의 최종 시험 `xvfb-run ... res://tests/final/final_aim.tscn` (5개, 진짜 창 필요). 무엇을 옮겼고 어떻게 셌는지는 `godot/tests/final/README.md`.
   - 세기: 모든 시험이 끝날 때 검사마다 돈 횟수와 실패를 `godot/tests/final/ledger.json`에 적습니다(`tests/ledger.gd`, `tests/ledger.js`). 시험을 돌려 바뀐 이 파일은 그 작업의 커밋에 함께 넣습니다.
   - 옮기기: 평소 시험 끝에 `N checks have run 50 times or more and never failed`가 나오면 `python3 tools/final_tests.py`로 보고, `python3 tools/final_tests.py move`로 옮기고, 평소 시험을 다시 돌려 통과를 확인한 뒤 보고서에 적습니다. 최종 시험에서 실패한 최종 검사는 규칙대로 평소 시험으로 되돌립니다(`back`). `run` 말고 다른 시험에서 처음으로 옮길 검사가 생기면 그 시험에도 최종 모드를 만듭니다(`godot/tests/final/README.md`의 "옮기기"). 지금 최종 모드가 있는 시험은 `run`과 `aim`입니다.
   - 아래의 "모든 시험"과 주요 명령은 평소 시험입니다. `run.tscn`은 평소 검사(`check`)만 알리고, 최종 검사(`final_check`)와 그것에만 필요한 준비(`if final_mode:` 아래, `final.gd`의 함수)는 건너뜁니다. `aim.tscn`도 최종 검사는 알리지 않습니다(그 일은 평소에도 함).
@@ -69,11 +70,11 @@
   - 내놓기 5단계의 Linux 스모크 시험(몇 초)은 내놓는 판이 켜지는지 보는 것이라 언제나 돌립니다.
   - 돌린 시험과 건너뛴 시험, 그리고 소규모·대규모로 본 까닭을 보고서의 "확인한 것"에 적습니다.
 - 주요 명령(자세한 목록은 `godot/README.md`의 "만들기와 시험"):
-  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 232개, 2분쯤)
+  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 233개, 2분쯤)
   - `godot --headless --path godot res://tests/fight.tscn` (자동 플레이; 한 판만은 `-- --one="fight 5"`)
   - `xvfb-run ... res://tests/touch.tscn`, `res://tests/aim.tscn` (진짜 창 필요)
   - `node godot/tests/web_sound.js`, `(cd server && npm test)`
-  - 최종 시험 `godot --headless --path godot res://tests/final/final.tscn` (1,146개, 3분쯤)과 `xvfb-run ... res://tests/final/final_aim.tscn` (5개): 주인이 "최종 테스트 돌려"라고 할 때만
+  - 최종 시험 `godot --headless --path godot res://tests/final/final.tscn` (1,156개, 3분쯤)과 `xvfb-run ... res://tests/final/final_aim.tscn` (5개): 주인이 "최종 테스트 돌려"라고 할 때만
 
 ## 스킬과 터치 UI 규칙 (이 판의 주인이 정함, 1.71.0; 1.74.0 뒤에 더함)
 

@@ -286,7 +286,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 	if s.mag <= 0:
 		Snd.play("empty"); cooldown = 0.3
 		if s.reserve > 0: start_reload()
-		else: _say(hint, ["탄약 없음 · 상점에서 채우거나 다른 총으로", 2.0])
+		else: _say(hint, ["탄약 없음 · 다른 총으로", 2.0])   # (no shop in a fight since 1.76.0, so no "상점에서 채우거나")
 		return
 	s.mag -= 1; cooldown = W.rate; shots += 1; since_shot = 0.0; shot_by = cur; var hit_snd := false
 	shot_ages.insert(0, 0.0)

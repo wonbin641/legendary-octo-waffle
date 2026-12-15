@@ -7,7 +7,9 @@ extends Node
 ## ... res://tests/run.tscn -- --only=accounts   (ALONE: the accounts and the 초기화면; font: the hand has every letter the
 ## scripts put on the screen, for any version that changes the words; ladder: the computer's quality ladder (1.71.1) on
 ## made-up computers; toyroom: stage 5's soft pillows, the lamp's upper arm and the bunk bed's rolls (1.73.1), in a room of
-## its own; skill: the skill game-detail-bar's rules put into the game (1.74.0), in a yard of its own; a few seconds each)
+## its own; skill: the skill game-detail-bar's rules put into the game (1.74.0), in a yard of its own; toyorder: the toy room's
+## toy guns in an order of their own and the 메인메뉴 without its 상점 (1.76.0), no world at all; noshop: no shop in a fight
+## (1.76.0), no world at all; a few seconds each)
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -17,7 +19,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop"]
 
 ## stands in for a control when the checks draw the tactical map: keeps the round marks and the words
 class MapRec:
@@ -131,6 +133,8 @@ func _only(names: String) -> void:
 			"ladder": _ladder()
 			"toyroom": _toyroom()
 			"skill": _skill174()
+			"toyorder": _toyorder()
+			"noshop": _noshop()
 	print("%d %s checks told" % [told, "final" if final_mode else "everyday"])
 	ledger.save(final_mode)
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
@@ -2347,18 +2351,23 @@ func _ready() -> void:
 	# ---------------- stage 5: the toy room ----------------
 	Store.save = Store.save0(); gm.begin(9); var toy: ToyRoom = w.toy
 	final_check("the toy room: a hundred toys in it, every toy gun in hand", toy != null and en.list.size() == 100 and g.loadout == Toys.ORDER and Store.stage_open(9))
-	var to_moved := Meta.move_gun("rocket", -1, true); var to_lay: Array = gm.layout(); var to_first := Meta.move_gun("pistol", -1, true)
-	final_check("the toy room's nine toy guns change order too (keys 1-9), and keep it", to_moved and not to_first and to_lay[6] == "rocket" and to_lay[7] == "lmg" and to_lay.size() == 9 and Store.save.toy_order == to_lay, to_lay)
-	Store.save.toy_order = Toys.ORDER.duplicate(); g.reset(gm.layout())
-	# the toy room follows the weapon layout (무기 편성): its guns' toys first, in its order (an empty slot takes no key), then the rest
+	var to_moved := Meta.move_gun("rocket", -1, true); var to_lay: Array = gm.layout(); var to_first := Meta.move_gun("pistol", -1, true); var to_last := Meta.move_gun("flame", 1, true)
+	check("the toy room's nine toy guns change order (keys 1-9) a place at a time, not past either end, and the save keeps it as an order of their own (1.76.0)",
+		to_moved and not to_first and not to_last and to_lay[6] == "rocket" and to_lay[7] == "lmg" and to_lay.size() == 9 and Store.save.get("toys") == to_lay, to_lay)
+	Store.save.toys = Toys.ORDER.duplicate(); g.reset(gm.layout())
+	# 1.76.0 (the owner's): the toy room no longer follows the weapon layout (무기 편성). Until 1.75.0 its guns' toys came first,
+	# so the free pistol in the layout's first slot kept the dart pistol on key 1; now any toy goes on any key
 	var lo_keep: Array = (Store.save.loadout as Array).duplicate(); Store.save.loadout = ["sniper", null, "rifle", null, "lmg", null, null]
-	gm.begin(9); var lo_toys: Array = g.loadout.duplicate(); var lo_cur := g.cur; g.switch_slot(1)
-	final_check("stage 5 follows the weapon layout: the toys of the guns in it come first in its order (keys 1-3 here), the rest after; you start with the first",
-		lo_toys == ["sniper", "rifle", "lmg", "pistol", "shotgun", "smg", "gl", "rocket", "flame"] and lo_cur == "sniper" and g.pending == "rifle", [lo_toys, lo_cur, g.pending])
-	var lo_sw := Meta.move_gun("rifle", -1, true); var lo_cross := Meta.move_gun("lmg", 1, true); var lo_rest := Meta.move_gun("rocket", -1, true)
-	final_check("moving one of those toys moves its gun in the weapon layout itself (two of them swap slots); the others keep their own order after them, and neither passes the other",
-		lo_sw and not lo_cross and lo_rest and Store.save.loadout == ["rifle", null, "sniper", null, "lmg", null, null] and gm.layout() == ["rifle", "sniper", "lmg", "pistol", "shotgun", "smg", "rocket", "gl", "flame"], [Store.save.loadout, gm.layout()])
-	Store.save.loadout = lo_keep; Store.save.toy_order = Toys.ORDER.duplicate(); gm.begin(9); toy = w.toy
+	gm.begin(9); var lo_toys: Array = g.loadout.duplicate(); var lo_cur := g.cur
+	check("stage 5 does not follow the weapon layout: the guns put in it change nothing there; its nine toys stand in their own order, and you start with the first (1.76.0)",
+		lo_toys == Toys.ORDER and lo_cur == "pistol", [lo_toys, lo_cur])
+	for i in 3: Meta.move_gun("smg", -1, true)   # (the cap gun, 연발 딱총, from key 4 to key 1)
+	var lo_back := Meta.move_gun("smg", -1, true); var lo_sw := Meta.swap_toys("lmg", "pistol"); var lo_same := Meta.swap_toys("rifle", "rifle")
+	gm.begin(9); var lo_toys2: Array = g.loadout.duplicate(); var lo_cur2 := g.cur; g.switch_slot(1)
+	check("any toy goes on key 1: the cap gun moved there is the gun you start stage 5 with (the dart pistol no longer kept on 1); two toys change places (the rubber-band gatling and the dart pistol here); the weapon layout stays as it was (1.76.0)",
+		not lo_back and lo_sw and not lo_same and lo_toys2 == ["smg", "lmg", "shotgun", "rifle", "sniper", "gl", "pistol", "rocket", "flame"] and lo_cur2 == "smg" and g.pending == "lmg"
+		and Store.save.loadout == ["sniper", null, "rifle", null, "lmg", null, null], [lo_toys2, lo_cur2, g.pending, Store.save.loadout])
+	Store.save.loadout = lo_keep; Store.save.toys = Toys.ORDER.duplicate(); gm.begin(9); toy = w.toy
 	var simt := func(sec: float) -> void:
 		for i in roundi(sec * 30): pl.update(1.0 / 30.0, cam, 0.0); toy.update(1.0 / 30.0, pl); g.update(1.0 / 30.0)
 	pl.in_f = 0.0; pl.in_s = 0.0; pl.in_run = false; simt.call(4.0)
@@ -2591,10 +2600,11 @@ func _ready() -> void:
 	final_check("each touch of the fire starts its 3 s over (it does not stack)", fl_t.burn_t > 1.7 and fl_t.burn_t < 1.9, fl_t.burn_t)
 	fl_t.burn_t = 0.0; fl_t.hp = 10.0; var fl_k0: int = gm.kills; en.ignite(fl_t); for i in 30: en._burns(0.02)
 	final_check("a toy the burning finishes is your kill", not fl_t.alive and gm.kills == fl_k0 + 1, [fl_t.alive, gm.kills - fl_k0])
-	var bu := Ui.new(); bu.game = gm; add_child(bu); bu._build_brief(); var bu_keep: Array = (Store.save.toy_order as Array).duplicate()
-	Store.save.toy_order = ["pistol", "shotgun", "rifle", "smg", "sniper", "gl", "flame", "lmg", "rocket"]; bu.sel = 9; bu.br_gear.text = ""; bu.br_go.disabled = true; bu._brief_gear()
-	final_check("stage 5's briefing with the flamethrower moved onto keys 1-7: its toy guns as ever, and 출동 open", bu.br_gear.text.begins_with("장난감 무기 9종") and not bu.br_go.disabled, bu.br_gear.text)
-	Store.save.toy_order = bu_keep; bu.free()
+	var bu := Ui.new(); bu.game = gm; add_child(bu); bu._build_brief(); var bu_keep: Array = Store.toys()
+	Store.save.toys = ["flame", "shotgun", "rifle", "smg", "sniper", "gl", "pistol", "lmg", "rocket"]; bu.sel = 9; bu.br_gear.text = ""; bu.br_go.disabled = true; bu._brief_gear()
+	check("stage 5's briefing with the flamethrower (no gun of the shop's) moved onto key 1: its toy guns as ever, the one you start with named, and 출동 open (1.76.0)",
+		bu.br_gear.text.begins_with("장난감 무기 9종") and bu.br_gear.text.contains("1번 장난감 화염방사기") and not bu.br_go.disabled, bu.br_gear.text)
+	Store.save.toys = bu_keep; bu.free()
 	for id in ["rifle", "shotgun", "sniper", "smg", "rocket", "pistol"]:
 		g.reset(Toys.ORDER.duplicate()); g.cur = id; g.cooldown = 0.0; Snd.played.clear(); pl.pitch = -0.25; pl.update(0.0, cam, 0.0)
 		g.trigger = true; g.trigger_edge = true; simt.call(0.1); g.trigger = false; simt.call(2.5); pr.update(3.0)
@@ -4241,7 +4251,7 @@ func _ready() -> void:
 	RulerArt.set_flap(wob_g, 0.03); var wob_set := true
 	for wob_m: ShaderMaterial in wob_mats: wob_set = wob_set and is_equal_approx(float(wob_m.get_shader_parameter("flap")), 0.03)
 	wob_set = wob_set and wob_arm.get_shader_parameter("flap") == null
-	check("...its shaders bend it: its plastic's two passes (the filter and the frost over it), its print and your hand each move a point through the blade's thickness by the mode and turn its normal with the slope (set_flap sets all four); the print's and your hand's material is WaterArt's but for that (its noise still on the plastic where it was), your forearm's WaterArt's own, unbent",
+	final_check("...its shaders bend it: its plastic's two passes (the filter and the frost over it), its print and your hand each move a point through the blade's thickness by the mode and turn its normal with the slope (set_flap sets all four); the print's and your hand's material is WaterArt's but for that (its noise still on the plastic where it was), your forearm's WaterArt's own, unbent",
 		wob_wired and wob_code and wob_same and wob_plain and wob_params and wob_set, [wob_wired, wob_code, wob_same, wob_plain, wob_params, wob_set])
 	var wob_still := true; var wob_through := true; var wob_tip := 0; var wob_tip_ok := true; var wob_norm := true; var wob_nn := 0
 	for wob_part: String in ["face", "back", "edge"]:
@@ -4302,7 +4312,7 @@ func _ready() -> void:
 		var wob_r0 := _flap_fit(wob_x, wob_sr, wob_k, 0); var wob_rq := _flap_fit(wob_x, wob_sr, wob_k, 8)
 		wob_fit[wob_nm] = [snappedf(wob_r0, 0.001), snappedf(wob_rq, 0.001), wob_best]
 		wob_fit_ok = wob_fit_ok and wob_r0 > 0.25 and wob_rq < -0.2 and absi(wob_best) <= 2
-	check("...from the blow on (none before it, none for a jab that lands on nothing), up to %.1f cm in its first 50 ms and down to %.0f%% of that a quarter second on (as its sound ends); each take of the swing's sound wobbling at its own rate, faster or slower at the pitch it is played at (%s); and in time with it: the take's loudness wavers with how far out of true the ruler is (r %s, a quarter of a wobble later r %s), the best fit within a 16th of a wobble of the game's (%s)" % [wob_peak * 100.0, 100.0 * wob_late / maxf(wob_peak, 1e-9), wob_rate, wob_fit.values().map(func(wob_fv): return wob_fv[0]), wob_fit.values().map(func(wob_fv): return wob_fv[1]), wob_fit.values().map(func(wob_fv): return wob_fv[2])],
+	final_check("...from the blow on (none before it, none for a jab that lands on nothing), up to %.1f cm in its first 50 ms and down to %.0f%% of that a quarter second on (as its sound ends); each take of the swing's sound wobbling at its own rate, faster or slower at the pitch it is played at (%s); and in time with it: the take's loudness wavers with how far out of true the ruler is (r %s, a quarter of a wobble later r %s), the best fit within a 16th of a wobble of the game's (%s)" % [wob_peak * 100.0, 100.0 * wob_late / maxf(wob_peak, 1e-9), wob_rate, wob_fit.values().map(func(wob_fv): return wob_fv[0]), wob_fit.values().map(func(wob_fv): return wob_fv[1]), wob_fit.values().map(func(wob_fv): return wob_fv[2])],
 		wob_none and wob_peak > wob_A * 0.7 and wob_peak <= wob_A and wob_late < wob_peak * 0.3 and wob_rate_ok and wob_fit_ok, [wob_none, wob_peak, wob_late, wob_rate, wob_fit])
 	# in the game: a jab on a soldier lands as its blow does (0.11 s on) and wobbles from then on in time with the swing's take
 	# you hear; a jab at nothing does not wobble, and starts unbent after one that did
@@ -5352,6 +5362,8 @@ func _ready() -> void:
 	_ladder()   # (1.71.1: last, as its notes asked, so the checks before keep their same draws)
 	_toyroom()   # (1.73.1: after it, in a room of its own, for the same reason)
 	_skill174()   # (1.74.0: after them, in a yard of its own)
+	_toyorder()   # (1.76.0: after them, no world at all)
+	_noshop()   # (1.76.0: no world at all either)
 	print("%d %s checks told" % [told, "final" if final_mode else "everyday"])
 	ledger.save(final_mode)
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
@@ -7419,12 +7431,12 @@ func _throwables(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	var th_sn: Vector3 = th_size.get(th_S, Vector3.ZERO); var th_cn: Vector3 = th_size.get(th_C, Vector3.ZERO); var th_er: Vector3 = th_size.get(th_Z, Vector3.ZERO)
 	var th_fine: bool = int(th_tris[th_S][0]) >= 1500 and int(th_tris[th_C][0]) >= 12000 and int(th_tris[th_Z][0]) >= 1500
 	for th_k: String in ThrowArt.KINDS: th_fine = th_fine and int(th_tris[th_k][1]) >= 9000 and int(th_tris[th_k][2]) >= 9000
-	check("the things to throw (1.61.0, the owner's ask: models of the best quality, as the owner's photographs show them) are each at its own size: the snap a twist of white paper, %.0f mm long and %.0f across its bulb; the can a 355 ml can, %.1f by %.1f mm, in three parts that part as it bursts (its body, its lid with the wick, its lever with the key ring); the oak and felt eraser %.0f by %.0f by %.0f mm; in fine detail (%d, %d and %d triangles; your hand round each near 10,000)" % [th_sn.y, th_sn.x, th_cn.x, th_cn.y, th_er.x, th_er.z, th_er.y, th_tris[th_S][0], th_tris[th_C][0], th_tris[th_Z][0]],
+	final_check("the things to throw (1.61.0, the owner's ask: models of the best quality, as the owner's photographs show them) are each at its own size: the snap a twist of white paper, %.0f mm long and %.0f across its bulb; the can a 355 ml can, %.1f by %.1f mm, in three parts that part as it bursts (its body, its lid with the wick, its lever with the key ring); the oak and felt eraser %.0f by %.0f by %.0f mm; in fine detail (%d, %d and %d triangles; your hand round each near 10,000)" % [th_sn.y, th_sn.x, th_cn.x, th_cn.y, th_er.x, th_er.z, th_er.y, th_tris[th_S][0], th_tris[th_C][0], th_tris[th_Z][0]],
 		th_sn.y > 28.0 and th_sn.y < 33.0 and th_sn.x > 14.0 and th_sn.x < 18.5 and absf(th_cn.x - 66.2) < 0.2 and absf(th_cn.y - 122.2) < 0.2 and absf(th_er.x - 127.0) < 0.5 and absf(th_er.z - 52.0) < 0.5 and absf(th_er.y - 30.0) < 1.0
 		and th_names[th_S] == ["snap"] and th_names[th_C] == ["body", "lid", "lever"] and th_names[th_Z] == ["eraser"] and th_fine, [th_size, th_tris, th_names])
 	th.eye = Vector3(0.0, 1.6, 0.0)
 	var th_sz := [th.size_at(th_S, Vector3(0.0, 1.6, -0.5)), th.size_at(th_S, Vector3(0.0, 1.6, -40.0)), th.size_at(th_C, Vector3(0.0, 0.05, -1.0), true), th.size_at(th_C, Vector3(0.0, 0.05, -40.0), true), th.size_at("lid", Vector3(0.0, 0.05, -1.0), true), th.size_at(th_Z, Vector3(0.0, 0.05, -1.0), true)]
-	check("...each thrown from your right hand: it comes up from under the view, is drawn back past your ear (out of sight) and leaves your hand before you, your open hand going on down to your left; in your hand at its own size, on its way bigger the further it is from your eye (the snap up to 4.5 times), lying in the room never smaller than 2 to 2.6 times (to be seen there; the can's lid as the can)",
+	final_check("...each thrown from your right hand: it comes up from under the view, is drawn back past your ear (out of sight) and leaves your hand before you, your open hand going on down to your left; in your hand at its own size, on its way bigger the further it is from your eye (the snap up to 4.5 times), lying in the room never smaller than 2 to 2.6 times (to be seen there; the can's lid as the can)",
 		th_held and th_way and is_equal_approx(float(th_sz[0]), 1.0) and is_equal_approx(float(th_sz[1]), 4.5) and is_equal_approx(float(th_sz[2]), 2.6) and is_equal_approx(float(th_sz[3]), 3.4) and is_equal_approx(float(th_sz[4]), 2.6) and is_equal_approx(float(th_sz[5]), 2.2), [th_held, th_way, th_sz])
 	# ---- in your hand: so many of each, one at a time; meanwhile your toy is not fired, jabbed, reloaded or changed ----
 	g.reset(Toys.ORDER.duplicate()); pl.reset(0.0, 56.0, 0.0); pl.pitch = -0.3; pl.update(0.0, cam, 0.0)
@@ -7440,7 +7452,7 @@ func _throwables(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 		if th_sw_t < 0.0 and Snd.played.has("toy_throw"): th_sw_t = th_t
 		if th_rel_t < 0.0 and th.items.any(func(a): return a.kind == th_C): th_rel_t = th_t; th_lever = th.items.any(func(a): return a.kind == "lever")
 		if th_free_t < 0.0 and not th.busy(): th_free_t = th_t
-	check("in your hand: four snaps, two cans and two erasers at first; G, T or Z throws one (the can here), one at a time; while it is thrown your toy is not fired, jabbed, reloaded or changed; your arm comes forward past your ear %.2f s on (a whoosh), the can leaves your hand at %.2f s, its lever springing off; your hands are free again at %.2f s (0.22 s after), a can fewer" % [th_sw_t, th_rel_t, th_free_t],
+	final_check("in your hand: four snaps, two cans and two erasers at first; G, T or Z throws one (the can here), one at a time; while it is thrown your toy is not fired, jabbed, reloaded or changed; your arm comes forward past your ear %.2f s on (a whoosh), the can leaves your hand at %.2f s, its lever springing off; your hands are free again at %.2f s (0.22 s after), a can fewer" % [th_sw_t, th_rel_t, th_free_t],
 		th_full and th_go and not th_two and not th_fire and not th_jab and not th_rl and not th_sw and absf(th_sw_t - 0.6) < 0.02 and absf(th_rel_t - 0.72) < 0.02 and th_lever and absf(th_free_t - 1.22) < 0.03
 		and int(th.left[th_C]) == 1 and int(th.left[th_S]) == 4 and th.ready_to(th_S), [th_full, th_go, th_two, th_fire, th_jab, th_rl, th_sw, th_sw_t, th_rel_t, th_free_t, th_lever, th.left])
 	# ---- the can: it fizzes as it flies and lies, and FUSE after it left your hand its lid flies off ----
@@ -7465,7 +7477,7 @@ func _throwables(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	var th_pc: Vector3 = th_pd.c; var th_floor := Phys.ground_at(th_pc.x, th_pc.y + 0.2, th_pc.z, 0.1) if th_pc.is_finite() else INF
 	var th_slow0 := Throws.slow_at(th_pc + Vector3(2.5, 0.0, 0.0))   # (2.5 m from its middle: not there yet)
 	var th_snds: Array = Snd.played.filter(func(n): return str(n).begins_with("toy_"))
-	check("the can (T): heard shaken as it is shaken, then the whoosh, its lever and the hiss of its wick as it leaves your hand; it burns (its wick going black) and dribbles soda where it lies (%s), and %.2f s after it left your hand its lid flies off with a pop: a flash and its light, sparks, foam and steam, a crown of %d drops of soda (glossy spheres, one MultiMesh of %d), what is near it hurt (%.0f at 1.5 m, nothing at 9 m), the lid flying and the can kicking back" % [th_state, th_pop_t - th_rel_t, th_nd, Throws.DROP_MAX, th_hurt[0]],
+	final_check("the can (T): heard shaken as it is shaken, then the whoosh, its lever and the hiss of its wick as it leaves your hand; it burns (its wick going black) and dribbles soda where it lies (%s), and %.2f s after it left your hand its lid flies off with a pop: a flash and its light, sparks, foam and steam, a crown of %d drops of soda (glossy spheres, one MultiMesh of %d), what is near it hurt (%.0f at 1.5 m, nothing at 9 m), the lid flying and the can kicking back" % [th_state, th_pop_t - th_rel_t, th_nd, Throws.DROP_MAX, th_hurt[0]],
 		th_snds.slice(0, 4) == ["toy_can_shake", "toy_throw", "toy_can_lever", "toy_can_hiss"] and th_snds.count("toy_can_pop") == 1 and absf(th_pop_t - th_rel_t - Throws.FUSE) < 0.02 and th_state in ["roll", "lie"]
 		and th_dribble > 0 and th_soot > 0.6 and fxn._lights.size() > th_l0 and fxn._glow.p.size() >= th_g0 + 32 and fxn._smoke.p.size() >= th_s0 + 26 and th_nd >= 100 and th_mm_ok
 		and float(th_hurt[0]) > 60.0 and float(th_hurt[1]) == 0.0 and th_kinds.has("body") and th_kinds.has("lid") and not th_kinds.has(th_C), [th_snds, th_pop_t - th_rel_t, th_state, th_dribble, th_soot, th_nd, th_mm_ok, th_hurt, th_kinds])
@@ -7476,7 +7488,7 @@ func _throwables(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	th_tick.call(90); var th_dry: int = th.drops.size(); var th_vis: int = th_mm.multimesh.visible_instance_count if th_mm != null else -1
 	th_tick.call(roundi((Throws.PUDDLE_T - float(th_pd.t)) * 60.0) + 2)
 	var th_gone: bool = th.puddles.is_empty() and Throws.slow_at(th_pc) == 1.0 and th_pd.mi != null and (th_pd.mi as Node).is_queued_for_deletion()
-	check("...its syrup on the floor under it (%.3f m over the floor), spreading: spreading (2.5 m out of its middle a breath after the burst, as soon after); an enemy in it walks at %.2f of its pace (%.3f m against %.3f) and it sticks to it (%s); 6 m off, as ever; its drops gone where they come down (none left 2 s on); after %.0f s the syrup has dried away" % [th_pc.y - th_floor, th_wa / maxf(th_wb, 1e-6), th_wa, th_wb, th_goo, Throws.PUDDLE_T],
+	final_check("...its syrup on the floor under it (%.3f m over the floor), spreading: spreading (2.5 m out of its middle a breath after the burst, as soon after); an enemy in it walks at %.2f of its pace (%.3f m against %.3f) and it sticks to it (%s); 6 m off, as ever; its drops gone where they come down (none left 2 s on); after %.0f s the syrup has dried away" % [th_pc.y - th_floor, th_wa / maxf(th_wb, 1e-6), th_wa, th_wb, th_goo, Throws.PUDDLE_T],
 		absf(th_pc.y - th_floor) < 0.06 and th_slow0 == 1.0 and th_slow1 == Throws.SLOW and th_slow_far == 1.0 and absf(th_wa / maxf(th_wb, 1e-6) - Throws.SLOW) < 0.02 and th_goo == "cola" and th_dry == 0 and th_vis == 0 and th_gone,
 		[th_pc, th_floor, th_slow0, th_slow1, th_slow_far, th_wa, th_wb, th_goo, th_dry, th_vis, th_gone])
 	# ---- the snap (G): it goes off where it first meets anything, no fuse; never on you ----
@@ -7490,7 +7502,7 @@ func _throwables(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 		if Snd.played.has("toy_snap"): th_pop2 = th_t
 	var th_sh: float = 2000.0 - float(th_A.hp); var th_snap_left: bool = th.items.any(func(a): return a.kind == th_S)
 	th_tick.call(30); pl.invuln = 0.0; pl.hp = Player.MAX_HP; pl.pitch = -1.45; pl.update(0.0, cam, 0.0); g.throw_start(th_S); th_tick.call(60); var th_mine: float = Player.MAX_HP - pl.hp; pl.invuln = 1e9
-	check("the snap (G) leaves your hand at %.2f s and goes off the moment it meets anything (here a plastic soldier, %.2f s later), no fuse and no bounce: a crack, a white flash going gold and its light, %d gold sparks and specks, white smoke and bits of its paper; what is near it is hurt (%.0f); thrown at your own feet it never hurts you" % [th_out_t, th_pop2 - th_out_t, fxn._glow.p.size() - th_g0, th_sh],
+	final_check("the snap (G) leaves your hand at %.2f s and goes off the moment it meets anything (here a plastic soldier, %.2f s later), no fuse and no bounce: a crack, a white flash going gold and its light, %d gold sparks and specks, white smoke and bits of its paper; what is near it is hurt (%.0f); thrown at your own feet it never hurts you" % [th_out_t, th_pop2 - th_out_t, fxn._glow.p.size() - th_g0, th_sh],
 		absf(th_out_t - 0.25) < 0.02 and th_pop2 > th_out_t and th_pop2 - th_out_t < 0.5 and not th_snap_left and Snd.played.count("toy_snap") == 2 and fxn._lights.size() > th_l0 and fxn._glow.p.size() >= th_g0 + 46 and fxn._smoke.p.size() >= th_s0 + 28
 		and th_sh > 30.0 and th_mine == 0.0, [th_out_t, th_pop2, th_snap_left, Snd.played, th_sh, th_mine])
 	# ---- the eraser (Z): where it first meets anything (a soldier it strikes is hurt a little) a cloud of chalk blooms ----
@@ -7509,7 +7521,7 @@ func _throwables(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	while th_n < 240 and (float(th_q.t) < 1.0 or th.items.any(func(a): return a.kind == th_Z and a.state != "lie")): th_tick.call(1); th_n += 1
 	var th_ers: Array = th.items.filter(func(a): return a.kind == th_Z)
 	var th_through := Throws.smoked(th_cc + Vector3(0.0, 0.0, 6.0), th_cc - Vector3(0.0, 0.0, 6.0)); var th_beside := Throws.smoked(th_cc + Vector3(7.0, 0.0, 6.0), th_cc + Vector3(7.0, 0.0, -6.0))
-	check("the eraser (Z) trails chalk as it tumbles; where it first meets anything (a plastic soldier, hurt %.0f) a cloud of chalk dust blooms, its middle %.2f m over the floor where it struck, heard as a thud and a soft whump of chalk; it bounces and lies (one cloud only); seen through not at all once bloomed (%.1f s), as ever beside it" % [th_er_hurt, th_cc.y - float(th_q.gy), th_q.t],
+	final_check("the eraser (Z) trails chalk as it tumbles; where it first meets anything (a plastic soldier, hurt %.0f) a cloud of chalk dust blooms, its middle %.2f m over the floor where it struck, heard as a thud and a soft whump of chalk; it bounces and lies (one cloud only); seen through not at all once bloomed (%.1f s), as ever beside it" % [th_er_hurt, th_cc.y - float(th_q.gy), th_q.t],
 		th_heard.has("toy_eraser_hit") and th_heard.has("toy_chalk_puff") and th_heard.find("toy_throw") < th_heard.find("toy_eraser_hit") and absf(th_er_hurt - Throws.ER_DMG) < 0.01
 		and absf(th_cc.y - float(th_q.gy) - Throws.CLOUD_UP) < 0.01 and Vector2(th_cc.x - th_er_at.x, th_cc.z - th_er_at.z).length() < 0.6 and th.clouds.size() == 1 and th_ers.size() == 1 and th_ers[0].state == "lie" and bool(th_ers[0].hit)
 		and not th_bloom0 and th_through and not th_beside, [th_heard, th_er_hurt, th_cc, th_er_at, th.clouds.size(), th_ers.size(), th_bloom0, th_through, th_beside])
@@ -7527,7 +7539,7 @@ func _throwables(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	pl.reset(th_cc.x, th_cc.z + 12.0, 0.0); pl.update(0.0, cam, 0.0); th_tick.call(1); var th_veil_out := th.veil_now
 	th_q.t = Throws.GROW + Throws.HOLD + Throws.FADE * 0.55; var th_thin := Throws.smoked(th_cc + Vector3(0.0, 0.0, 6.0), th_cc - Vector3(0.0, 0.0, 6.0))
 	th_q.t = Throws.GROW + Throws.HOLD + Throws.FADE - 0.001; th_tick.call(1); var th_cgone: bool = th.clouds.is_empty() and th_q.mi != null and (th_q.mi as Node).is_queued_for_deletion()
-	check("...nobody sees through it: a plastic soldier beyond it does not see you (as it does without it), nor does the aim help find it through it; with your eye inside it your glass goes white (%.2f; 12 m off, %.2f); it hangs %.0f s and thins away in %.0f, seen through again half way through its thinning, then gone" % [th_veil_in, th_veil_out, Throws.HOLD, Throws.FADE],
+	final_check("...nobody sees through it: a plastic soldier beyond it does not see you (as it does without it), nor does the aim help find it through it; with your eye inside it your glass goes white (%.2f; 12 m off, %.2f); it hangs %.0f s and thins away in %.0f, seen through again half way through its thinning, then gone" % [th_veil_in, th_veil_out, Throws.HOLD, Throws.FADE],
 		not th_los_in and th_los_out and th_as_in == null and th_as_out != null and th_veil_in > 0.8 and th_veil_out == 0.0 and not th_thin and th_cgone, [th_los_in, th_los_out, th_as_in, th_as_out, th_veil_in, th_veil_out, th_thin, th_cgone])
 	# ---- the screen: how many of each in the tray's capsules (a computer's: on a touch screen the round buttons say it), and
 	# inside a cloud the glass gone white ----
@@ -7540,7 +7552,7 @@ func _throwables(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	var th_wc := Color(0.93, 0.93, 0.91, 0.6); th.veil_now = 0.6; var th_r3 := DrawRec.new(); th_T.glass(th_r3, th_r3.size, false)
 	th.veil_now = 0.0; var th_r4 := DrawRec.new(); th_T.glass(th_r4, th_r4.size, false)
 	var th_white: Array = th_r3.blits.filter(func(q): return q[1] == ToyKit.SPR.px and (q[2] as Color).is_equal_approx(th_wc))
-	check("on the screen: on a computer the tray's capsules show how many of each you have under its key (G ×4, T ×1, Z ×2), the line under the can's half filled as the next comes; on a touch screen none (its round buttons say it); inside a cloud the whole glass goes white with it",
+	final_check("on the screen: on a computer the tray's capsules show how many of each you have under its key (G ×4, T ×1, Z ×2), the line under the can's half filled as the next comes; on a touch screen none (its round buttons say it); inside a cloud the whole glass goes white with it",
 		th_r1.has("G ×4") and th_r1.has("T ×1") and th_r1.has("Z ×2") and not th_r2.has("G ×4") and not th_r2.has("T ×1") and th_white.size() == 1 and (th_white[0][0] as Rect2) == Rect2(Vector2.ZERO, th_r3.size)
 		and th_r4.blits.filter(func(q): return (q[2] as Color).is_equal_approx(th_wc)).is_empty(), [th_r1.has("G ×4"), th_r1.has("T ×1"), th_r1.has("Z ×2"), th_r2.has("G ×4"), th_white.size()])
 	# ---- a touch screen: a column of three round buttons of their own, clear of everything else (the down button too, flying) ----
@@ -7562,7 +7574,7 @@ func _throwables(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 					if (th_bi[0] as Vector2).distance_to(th_bj[0]) < float(th_bi[1]) + float(th_bj[1]) - 0.5: th_clash.push_back([th_ss, th_jet, th_ks[th_i], th_ks[th_j]])
 	var th_plain: Dictionary = mn.touch_buttons_for(Vector2(914, 411), th_none, true)
 	var th_lbl: Array = [mn.touch_buttons_for(Vector2(914, 411), th_none, false, false, false, true)[th_S][2], mn.touch_buttons_for(Vector2(914, 411), th_none, false, false, false, true)[th_C][2], mn.touch_buttons_for(Vector2(914, 411), th_none, false, false, false, true)[th_Z][2]]
-	check("on a touch screen the three are round buttons of their own (콩알탄, 캔폭탄, 지우개: the game adds how many are left), a column beside the six at five screen sizes, on the screen and clear of one another, of the others, of the arrows, the pause and the toy room's battery, tray and paper map; with the jetpack lit its down button goes left of them (it sat on the can's); none in other stages",
+	final_check("on a touch screen the three are round buttons of their own (콩알탄, 캔폭탄, 지우개: the game adds how many are left), a column beside the six at five screen sizes, on the screen and clear of one another, of the others, of the arrows, the pause and the toy room's battery, tray and paper map; with the jetpack lit its down button goes left of them (it sat on the can's); none in other stages",
 		th_clash.is_empty() and th_lbl == ["콩알탄", "캔폭탄", "지우개"] and not th_plain.has(th_S) and not th_plain.has(th_C), th_clash)
 	# ---- the sounds: each its own (made for 1.61.0), each where it is heard ----
 	var th_re := RegEx.new(); th_re.compile("Snd\\.play\\(\"([a-z_0-9]+)\""); var th_used := {}
@@ -7600,7 +7612,7 @@ func _throwables(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	for th_nm: String in ["toy_eraser_hit", "toy_eraser_hit__1"]: th_ch = th_ch and th_v1.call(th_nm, "at") < 0.006 and th_v1.call(th_nm, "tail") < 0.2 and th_v1.call(th_nm, "zc") < 1000.0
 	var th_pf: Array = th_snd["toy_chalk_puff"]["tail"]
 	th_ch = th_ch and th_v1.call("toy_chalk_puff", "at") > 0.01 and th_v1.call("toy_chalk_puff", "len") > 2.0 and float(th_pf[0]) < 0.2 and float(th_pf[0]) > 0.03 and int(th_pf[1]) < 600
-	check("their sounds, each made for them (1.61.0, the owner's ask: the films' sounds as the models): every one Throws plays is there, with its takes (the whoosh, a can's knock and an eraser's thud two each, as a gun's shot has); the snap a crack at once, high (%d Hz) and gone in a tenth of a second; the throw a whoosh swelling and dying (quieter than anything landing); the can shaken: still, then sloshing from %.2f s (when your hand shakes it: ThrowArt.SHAKE), then fizzing; its lever a click; its wick's hiss as long as its fuse (%.2f s), steady; its bounce a short hollow knock of thin aluminium; its pop the loudest of them, at once, its fizz rising again after it; the eraser a dull thud (%d Hz) gone in a twentieth; its chalk a soft low whump (%d Hz) dying away over %.1f s as its cloud blooms" % [th_v1.call("toy_snap", "zc"), th_shk[2], th_v1.call("toy_can_hiss", "len"), th_v1.call("toy_eraser_hit", "zc"), th_pf[1], th_v1.call("toy_chalk_puff", "len")],
+	final_check("their sounds, each made for them (1.61.0, the owner's ask: the films' sounds as the models): every one Throws plays is there, with its takes (the whoosh, a can's knock and an eraser's thud two each, as a gun's shot has); the snap a crack at once, high (%d Hz) and gone in a tenth of a second; the throw a whoosh swelling and dying (quieter than anything landing); the can shaken: still, then sloshing from %.2f s (when your hand shakes it: ThrowArt.SHAKE), then fizzing; its lever a click; its wick's hiss as long as its fuse (%.2f s), steady; its bounce a short hollow knock of thin aluminium; its pop the loudest of them, at once, its fizz rising again after it; the eraser a dull thud (%d Hz) gone in a twentieth; its chalk a soft low whump (%d Hz) dying away over %.1f s as its cloud blooms" % [th_v1.call("toy_snap", "zc"), th_shk[2], th_v1.call("toy_can_hiss", "len"), th_v1.call("toy_eraser_hit", "zc"), th_pf[1], th_v1.call("toy_chalk_puff", "len")],
 		th_all and th_ch, [th_used, th_snd])
 	# ---- a stage begun again: nothing left in your hand or about the room, all of each again ----
 	th._puddle(Vector3(0.0, 0.0, 50.0)); th._cloud(Vector3(0.0, Throws.CLOUD_UP, 50.0), 0.0); th._soda_drop(Vector3(0.0, 1.0, 50.0), Vector3.UP, 1.0, 0.03, false, 0.0); th_tick.call(1)
@@ -7612,7 +7624,7 @@ func _throwables(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	var th_fresh: bool = th.items.is_empty() and th.puddles.is_empty() and th.clouds.is_empty() and th.drops.is_empty() and th._drop_mm == null and th.kind == "" and not th.busy() and Throws.live == null
 	for th_k: String in Throws.KINDS: th_fresh = th_fresh and int(th.left[th_k]) == int(Throws.MAX[th_k])
 	for th_node: Node in th_nodes: th_fresh = th_fresh and th_node != null and th_node.is_queued_for_deletion()
-	check("a stage begun again (here the rush after the sweep): nothing in your hand or about the room any more (%d things, %d syrup, %d cloud, %d drops, one in your hand: each gone), all of each again" % [th_had[0], th_had[1], th_had[2], th_had[3]],
+	final_check("a stage begun again (here the rush after the sweep): nothing in your hand or about the room any more (%d things, %d syrup, %d cloud, %d drops, one in your hand: each gone), all of each again" % [th_had[0], th_had[1], th_had[2], th_had[3]],
 		th_fresh and int(th_had[0]) >= 1 and int(th_had[1]) == 1 and int(th_had[2]) == 1 and int(th_had[3]) >= 1 and th_had[4] == th_S and th.on, [th_had, th_fresh])
 	var th_tm: ToyMatch = gm.tm; var th_them: Array = en.list.filter(func(e): return e.alive and str(e.k.get("team", "")) == "them" and e.k.has("sight"))
 	var th_u = th_them[0]; var th_ally = th_tm.allies[0]
@@ -7633,7 +7645,7 @@ func _throwables(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	# ---- not at bedtime (G throws its own soda cans there), nor outside the toy room ----
 	Store.settings.toyMode = "freeze"; gm.begin(Store.ST_TOY); var th_bed := [th.on, g.throw_start(th_S)]
 	gm.begin(1); var th_s1 := [th.on, g.throw_start(th_S)]
-	check("they are stage 5's: not at bedtime (G throws the mode's own soda cans there), nor in another stage", th_bed == [false, false] and th_s1 == [false, false], [th_bed, th_s1])
+	final_check("they are stage 5's: not at bedtime (G throws the mode's own soda cans there), nor in another stage", th_bed == [false, false] and th_s1 == [false, false], [th_bed, th_s1])
 	Store.settings = th_set0; gm.begin(Store.ST_TOY); g.reset(Toys.ORDER.duplicate()); pl.reset(0.0, 56.0, 0.0); pl.pitch = 0.0; pl.invuln = th_inv0; pl.update(0.0, cam, 0.0); fxn.clear(); Snd.keep_log = th_log0; Snd.played.clear()
 
 # ---------------- the machine gun's shot: the Godot version's own since 1.6.1 (tools/render_sounds.js, godotLmg) ----------------
@@ -7884,18 +7896,9 @@ func _toy_screen(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 		order == ToyMatch.MODES and packs.all(func(c): return (c as Control).custom_minimum_size == ps_pc) and ps_pc.x == 160.0 and 4.0 * ps_ph.x + 30.0 <= 914.0 - 48.0 - 24.0 - 285.0 and ps_ph.x >= 120.0 and ps_tall.x >= 150.0
 		and rp.has(ToyMatch.NAMES.escort) and rp.has("다시 하기") and rp.has("선택") and rp.spr_of("star") == 1 and rp.spr_of("tag") == 2 and rp.tex_of(ToyKit.kraft_tex()) == 1 and ToyKit.two_lines("취침 시간 술래잡기", 15, 60.0) == ["취침 시간", "술래잡기"] and shapes_ok,
 		[order, ps_pc, ps_ph, ps_tall, rp.texts.map(func(q): return q[0]), shapes_ok])
-	var vb := VBoxContainer.new(); bu.add_child(vb); Store.save.toy_order = Toys.ORDER.duplicate(); var again := [0]; var sh_lo: Array = (Store.save.loadout as Array).duplicate()
-	Store.save.loadout = ["sniper", null, "rifle", null, null, null, null]; bu._toy_shelf(vb, func() -> void: again[0] += 1)
-	var flows: Array = vb.get_children().filter(func(c): return c is HFlowContainer); var cells: Array = []
-	for fl in flows: cells.append_array((fl as Node).get_children())
-	var toys_in: Array = cells.map(func(c): return (c as Node).get_child(0).get_meta("toy")); var arr := func(i: int, k: int) -> Button: return (cells[i] as Node).get_child(1).get_child(k)
-	var sh_dis: Array = [arr.call(0, 0).disabled, arr.call(0, 1).disabled, arr.call(1, 1).disabled, arr.call(2, 0).disabled, arr.call(2, 1).disabled, arr.call(8, 1).disabled]
-	arr.call(0, 1).pressed.emit(); var sh_lo1: Array = (Store.save.loadout as Array).duplicate(); arr.call(2, 1).pressed.emit()
-	final_check("the nine toys are on the shelf too, each in its package in key order: the weapon layout's toys on a shelf of their own first, then the rest; arrows move one a place within its own shelf (the first cannot go forward, the last cannot go back, none across)",
-		flows.size() == 2 and (flows[0] as Node).get_child_count() == 2 and cells.size() == 9 and toys_in == ["sniper", "rifle", "pistol", "shotgun", "smg", "gl", "lmg", "rocket", "flame"]
-		and sh_dis == [true, false, true, true, false, true] and sh_lo1 == ["rifle", null, "sniper", null, null, null, null] and Store.save.toy_order.find("shotgun") < Store.save.toy_order.find("pistol") and again[0] == 2,
-		[toys_in, sh_dis, sh_lo1, Store.save.toy_order, again])
-	Store.save.loadout = sh_lo; Store.save.toy_order = Toys.ORDER.duplicate()
+	# (the nine toys on the weapon layout's shelf: until 1.75.0 the layout's toys on a shelf of their own first, then the rest;
+	# since 1.76.0 one shelf in an order of their own, a press picking one up and a press on another changing the two over:
+	# _toyorder, at the end)
 	bu.free()
 	# ---- under Main's HUD each piece is a control of its own, drawn again only when what it shows has changed ----
 	var holder := Control.new(); add_child(holder); holder.size = Vector2(1280, 720); M.hud = holder
@@ -10113,3 +10116,119 @@ func _skill174() -> void:
 	fq.settle_motion(); fq.queue_free()
 	for n9: Node in [su, w, en, pr, fxn, lt, vp, gvw]: n9.queue_free()
 	Store._mem = mem0; reset_test_state()
+
+# ---------------- 1.76.0 (the owner's: "메인메뉴에서 장난감 방 스테이지를 선택한 상태에서 나오는 메뉴에서 상점을 삭제해. 그리고
+# 무기 편성에서 직접 딱총,고무줄개틀링건 등 순서를 조정하고 바꿀 수 있게 해. 그리고 스테이지5 게임안에서 1번무기 권총으로
+# 고정되있는거 왜그런거야? 바꿀 수 있게해") ----------------
+
+## the toy room's nine toy guns in an order of their own, set in 무기 편성 (a page of its own there: its shelf, a press picking a
+## toy up and a press on another changing the two over), the dart pistol no longer kept on key 1; a save of before keeps the
+## order it played with; no 상점 on the 메인메뉴 with the toy room picked. Alone too ("-- --only=toyorder", a few seconds): no
+## world at all, a game that is stage 5 by its number
+func _toyorder() -> void:
+	reset_test_state(); var log0 := Snd.keep_log
+	# ---- the save: the order of its own, and a save of before keeping the order it played with
+	var old := Store.save0(); old.loadout = ["sniper", null, "rifle", null, null, null, null]; old.toy_order = ["pistol", "shotgun", "smg", "rifle", "sniper", "gl", "lmg", "rocket", "flame"]
+	Store.save = Store.save0(); Store.save.merge(old.duplicate(true), true); Store.fix_save(); var mig = Store.save.get("toys"); var mig_gone := not Store.save.has("toy_order")
+	check("a save of 1.75.0 or before keeps the order its toy guns had (the weapon layout's toys first, then its toy_order), now an order of their own; the old toy_order goes (1.76.0)",
+		mig == ["sniper", "rifle", "pistol", "shotgun", "smg", "gl", "lmg", "rocket", "flame"] and mig_gone and Store.toys() == mig, [mig, mig_gone])
+	var both := Store.save0(); both.toys = ["flame", "lmg", "smg", "pistol", "shotgun", "rifle", "sniper", "gl", "rocket"]; both.toy_order = Toys.ORDER.duplicate()
+	Store.save = Store.save0(); Store.save.merge(both.duplicate(true), true); Store.fix_save(); var kept = Store.save.get("toys"); var kept_gone := not Store.save.has("toy_order")
+	var bad := Store.save0(); bad.toys = ["flame", "flame", "pistol"]; bad.toy_order = 7
+	Store.save = Store.save0(); Store.save.merge(bad, true); Store.fix_save(); var mended = Store.save.get("toys")
+	check("...one with both (an older game has had a hand in it since) keeps its own order; one whose order is not the nine toys each once, nor its old one, gets a new player's (1.76.0)",
+		kept == both.toys and kept_gone and mended == Toys.ORDER and Store.save0().has("toys") == false, [kept, kept_gone, mended])
+	var raw := {"v": 4, "money": 50, "loadout": ["sniper", null, "rifle", null, null, null, null], "toy_order": Toys.ORDER.duplicate(), "top": "easy", "mode": "easy", "mode_t": 1,
+		"stash": {"hard": {"loadout": ["lmg", null, null, null, null, null, null], "toy_order": ["rocket", "pistol", "shotgun", "rifle", "smg", "sniper", "gl", "lmg", "flame"]}}}
+	var bm: Dictionary = Store.by_mode(raw); Store.save = Store.save0(); Store.save.merge(raw.duplicate(true), true); Store.fix_save(); var migrated: Dictionary = Store.save.duplicate(true)
+	check("...each mode's: the other mode's progress, put aside, keeps its own order too; and to the account the save is the same progress before it is brought over and after (Cloud.same: no question which to keep) (1.76.0)",
+		bm.easy.get("toys") == ["sniper", "rifle", "pistol", "shotgun", "smg", "gl", "lmg", "rocket", "flame"] and bm.hard.get("toys") == ["lmg", "rocket", "pistol", "shotgun", "rifle", "smg", "sniper", "gl", "flame"]
+		and not bm.hard.has("toy_order") and not bm.easy.has("toy_order") and Cloud.same(raw, migrated), [bm.easy.get("toys"), bm.hard.get("toys"), Cloud.same(raw, migrated)])
+	# ---- the game: stage 5's keys 1-9 are that order, whatever the weapon layout holds; the first is the toy you start with
+	Store.save = Store.save0(); Store.fix_save(); Store.save.loadout = ["sniper", null, "rifle", null, "lmg", null, null]
+	var gm := Game.new(); gm.stage = Store.ST_TOY; var lay0: Array = gm.layout()
+	var mv := [Meta.move_toy("lmg", -1), Meta.move_toy("lmg", -1), Meta.move_toy("pistol", -1), Meta.can_move_toy("flame", 1), Meta.can_move_toy("flame", -1), Meta.can_move_toy("ruler", 1)]
+	var lay1: Array = gm.layout(); for i in 4: Meta.move_toy("lmg", -1)
+	var gg := Guns.new(); gg.reset(gm.layout())
+	check("stage 5's keys 1-9 are the toys' own order, not the weapon layout's (a new player's: the dart pistol first, as ever); any toy moves a place either way, not off either end; one moved onto key 1 (the gatling here) is the toy you start with; the weapon layout stays as it was (1.76.0)",
+		lay0 == Toys.ORDER and mv == [true, true, false, false, true, false] and lay1 == ["pistol", "shotgun", "rifle", "smg", "lmg", "sniper", "gl", "rocket", "flame"] and gg.cur == "lmg" and gg.slots.size() == 9
+		and Store.save.loadout == ["sniper", null, "rifle", null, "lmg", null, null], [lay0, mv, lay1, gg.cur, Store.save.loadout])
+	# ---- the 메인메뉴: no 상점 beside 무기 편성 with the toy room picked
+	var ui := Ui.new(); ui.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); ui.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
+	ui.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); ui.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf"); ui.on_settings = func() -> void: pass
+	add_child(ui); ui._build_menu(); ui._build_loadout(); ui.size = Vector2(1280, 720)
+	var shop_b: Button = ui.detail.get_meta("shop"); var lo_b: Button = shop_b.get_parent().get_children().filter(func(c): return c is Button and (c as Button).text == "무기 편성")[0]
+	ui.sel = Store.ST_TOY; ui.refresh_menu(); var off9 := [shop_b.visible, lo_b.visible]
+	ui.sel = 1; ui.refresh_menu(); var on1 := [shop_b.visible, lo_b.visible]
+	check("the 메인메뉴 with the toy room picked: no 상점 beside 무기 편성 (it hands you its toys: nothing there is rented or bought); with another stage picked 상점 is back (1.76.0)",
+		off9 == [false, true] and on1 == [true, true], [off9, on1])
+	# ---- 무기 편성's two pages: the guns' (1-7) and the toy room's (1-9), the one opened for where it is opened from
+	var tabs: Control = ui.screens.loadout.get_meta("tabs"); var tab := func(t: String) -> Button: return tabs.get_children().filter(func(c): return str(c.get_meta("tab")) == t)[0]
+	var amber := func(b: Button) -> bool: return (b.get_theme_stylebox("normal") as StyleBoxFlat).bg_color == Ui.SODIUM
+	var lo_state := func() -> Array: return [ui.lo_tab, tabs.visible, amber.call(tab.call("gun")), amber.call(tab.call("toy")), (ui.screens.loadout.get_meta("title") as Label).text,
+		(ui.screens.loadout.get_meta("rent") as Control).visible, (ui.screens.loadout.get_meta("cu") as Control).visible, ui.lo_list.find_children("*", "OptionButton", true, false).size()]
+	ui.cur = "menu"; ui.sel = Store.ST_TOY; ui.open_sub("loadout"); var on_toy: Array = lo_state.call(); ui.close_sub()
+	ui.sel = 1; ui.open_sub("loadout"); var on_gun: Array = lo_state.call()
+	tab.call("toy").pressed.emit(); var turned: Array = lo_state.call(); tab.call("gun").pressed.emit(); var back: Array = lo_state.call(); tab.call("toy").pressed.emit()
+	check("무기 편성 has two pages, the guns' (1-7) and the toy room's (1-9): opened with the toy room picked on the 메인메뉴, on the toy room's (its tab in amber, its title, no 무기 대여 nor 총기 커스텀, no gun boxes); with another stage, on the guns' (their seven boxes); a tab turns the page (1.76.0)",
+		on_toy == ["toy", true, false, true, "무기 편성 · 장난감 방 1-9번", false, false, 0] and on_gun == ["gun", true, true, false, "무기 편성 · 1-7번 키에 놓을 총", true, true, 7]
+		and turned == ["toy", true, false, true, "무기 편성 · 장난감 방 1-9번", false, false, 0] and back == on_gun, [on_toy, on_gun, turned, back])
+	# ---- the toy room's shelf: a press picks a toy up, a press on another changes the two over; the arrows a place at a time
+	Store.save.toys = Toys.ORDER.duplicate(); ui.toy_pick = ""; ui.render_loadout(); Snd.keep_log = true; Snd.played.clear()
+	var parts := func(part: String) -> Array: return ui.lo_list.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("toy") and str(b.get_meta("part", "")) == part)
+	var pk := func(id: String) -> Button: return parts.call("pack").filter(func(b): return str(b.get_meta("toy")) == id)[0]
+	var arrow := func(id: String, part: String) -> Button: return parts.call(part).filter(func(b): return str(b.get_meta("toy")) == id)[0]
+	var shelf0: Array = parts.call("pack").map(func(b): return str(b.get_meta("toy"))); var flows: int = ui.lo_list.get_children().filter(func(c): return c is HFlowContainer).size()
+	var ends := [arrow.call("pistol", "back").disabled, arrow.call("pistol", "on").disabled, arrow.call("sniper", "back").disabled, arrow.call("sniper", "on").disabled, arrow.call("flame", "back").disabled, arrow.call("flame", "on").disabled]
+	var big: bool = parts.call("pack").all(func(b): return (b as Control).custom_minimum_size.x >= 44.0 and (b as Control).custom_minimum_size.y >= 44.0)
+	check("the toy room's page: its nine toys on one shelf in key order, each its package and a button a finger can press; the arrows under each move it a place either way, shut only at the two ends (1.76.0)",
+		shelf0 == Toys.ORDER and flows == 1 and ends == [true, false, false, false, false, true] and big, [shelf0, flows, ends, big])
+	pk.call("smg").pressed.emit(); var picked := [ui.toy_pick, Store.toys() == Toys.ORDER]
+	var hint: Array = ui.lo_list.find_children("*", "Label", true, false).filter(func(l): return (l as Label).text.begins_with("고른 장난감 · 연발 딱총"))
+	var hint_amber: bool = hint.size() == 1 and (hint[0] as Label).get_theme_color("font_color") == Ui.SODIUM
+	pk.call("lmg").pressed.emit(); var swapped: Array = Store.toys(); var flash := [pk.call("smg").modulate.r > 1.5, pk.call("lmg").modulate.r > 1.5, is_equal_approx(pk.call("rifle").modulate.r, 1.0)]
+	var clicks: int = Snd.played.count("reload0")
+	check("a press picks a toy up (the line over the shelf says which, in amber), a press on another changes the two over (the cap gun to the gatling's key 7, the gatling to key 4): both flash, with the arrows' click; nothing is held after (1.76.0)",
+		picked == ["smg", true] and hint_amber and swapped == ["pistol", "shotgun", "rifle", "lmg", "sniper", "gl", "smg", "rocket", "flame"] and flash == [true, true, true] and clicks == 1 and ui.toy_pick == "",
+		[picked, hint_amber, swapped, flash, clicks, ui.toy_pick])
+	pk.call("rifle").pressed.emit(); var held: String = ui.toy_pick; pk.call("rifle").pressed.emit(); var put_back := [held, ui.toy_pick, Store.toys() == swapped]
+	arrow.call("pistol", "on").pressed.emit(); var stepped: Array = Store.toys()
+	check("...a press on the toy picked puts it back (nothing changes); an arrow moves one a place (the dart pistol off key 1: the first key is anyone's); the weapon layout stays as it was (1.76.0)",
+		put_back == ["rifle", "", true] and stepped == ["shotgun", "pistol", "rifle", "lmg", "sniper", "gl", "smg", "rocket", "flame"] and Store.save.loadout == ["sniper", null, "rifle", null, "lmg", null, null],
+		[put_back, stepped, Store.save.loadout])
+	ui.close_sub()
+	# ---- stage 5's pause: its 무기 순서, the toys in your hands with arrows a place at a time, free as on the shelf
+	ui.game = gm; ui.guns = Guns.new(); ui.guns.reset(gm.layout()); ui.in_stage = true
+	var vb := VBoxContainer.new(); ui.add_child(vb); var again := [0]; ui._gun_order(vb, func() -> void: again[0] += 1)
+	var rows: Array = vb.get_children().filter(func(c): return c is HBoxContainer)
+	var row_arr := func(i: int) -> Array: return (rows[i] as Node).get_children().filter(func(c): return c is Button)
+	var p_dis := [(row_arr.call(0)[0] as Button).disabled, (row_arr.call(0)[1] as Button).disabled, (row_arr.call(1)[0] as Button).disabled, (row_arr.call(8)[1] as Button).disabled]
+	(row_arr.call(1)[0] as Button).pressed.emit()   # (the dart pistol, on key 2, back to key 1)
+	var note: bool = vb.find_children("*", "Label", true, false).any(func(l): return (l as Label).text.contains("무기 편성 순서를 따릅니다"))
+	check("stage 5's pause: its 무기 순서 lists the nine toys in key order, each moving a place either way, shut only at the two ends (until 1.75.0 the weapon layout's toys kept the front, a note under them said so); the keys follow at once (1.76.0)",
+		rows.size() == 9 and p_dis == [true, false, false, true] and Store.toys()[0] == "pistol" and ui.guns.loadout[0] == "pistol" and again[0] == 1 and not note, [rows.size(), p_dis, Store.toys(), ui.guns.loadout, again, note])
+	ui.in_stage = false; ui.game = null; ui.queue_free(); Snd.keep_log = log0; Snd.played.clear(); reset_test_state()
+
+# ---------------- 1.76.0 (the owner's: "아 그리고 게임 중간에 상점에 들어가서 살 수 없게해. 무기, 아이템, 총알 모두"): no shop in
+# a fight. The pause has no 상점, 무기 편성 opened in a fight has no 무기 대여, and the shop asked for in a fight (by a button
+# or the command 'screen shop') does not open; out of a fight (the 메인메뉴, the briefing, the result) it opens as ever
+func _noshop() -> void:
+	reset_test_state()
+	var ui := Ui.new(); ui.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); ui.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
+	ui.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); ui.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf"); ui.on_settings = func() -> void: pass
+	add_child(ui); ui._build_menu(); ui._build_loadout(); ui._build_shop(); ui._build_pause(); ui.size = Vector2(1280, 720)
+	var foot: Array = ui.screens.pause.find_children("*", "Button", true, false).map(func(b): return (b as Button).text)
+	var four := ["계속하기", "지도", "무기 편성", "작전 포기"]
+	check("the pause has no 상점 (1.76.0, the owner's: nothing rented, bought or filled up in a fight): 계속하기, 지도, 무기 편성, 작전 포기, in that order",
+		not foot.has("상점") and foot.filter(func(t): return four.has(t)) == four, foot)
+	var gm := Game.new(); gm.stage = 1; ui.game = gm; ui.guns = Guns.new(); ui.guns.reset(gm.layout()); ui.shop_ctx = 1
+	ui.in_stage = true; ui.cur = "pause"; ui.back_stack = []
+	ui.open_sub("shop"); var mid := [ui.cur, ui.back_stack.size(), ui.screens.shop.visible]
+	ui.lo_tab = "gun"; ui.render_loadout(); var rent_mid: bool = (ui.screens.loadout.get_meta("rent") as Control).visible
+	ui.in_stage = false; ui.render_loadout(); var rent_out: bool = (ui.screens.loadout.get_meta("rent") as Control).visible
+	var opened := []
+	for from: String in ["menu", "brief", "over"]:
+		ui.cur = from; ui.back_stack = []; ui.screens.shop.visible = false; ui.open_sub("shop"); opened.push_back([ui.cur, ui.back_stack.duplicate(), ui.screens.shop.visible])
+	check("in a fight the shop does not open, whatever asks for it (nothing changes: the pause stays), and 무기 편성 has no 무기 대여; out of a fight it opens from the 메인메뉴, the briefing and the result, 무기 대여 back (1.76.0)",
+		mid == ["pause", 0, false] and not rent_mid and rent_out and opened == [["shop", ["menu"], true], ["shop", ["brief"], true], ["shop", ["over"], true]], [mid, rent_mid, rent_out, opened])
+	ui.game = null; ui.queue_free(); reset_test_state()

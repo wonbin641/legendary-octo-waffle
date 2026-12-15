@@ -713,6 +713,12 @@ func _skill_check() -> void:
 	var after: Array = [ui.cur, main.state, Store._mem.get("save", "") == mem0]; var p_issues: Array = ui.audit()
 	check("1.74.0 (the skill's 12): a script error thrown on purpose mid-fight shows the error card over the fight, paused under it, its 계속하기 first, nothing off the screen, squeezed or on another; 계속하기 back to the pause (nothing off it either), the save as it was",
 		card == ["error", "paused", 1, true] and c_issues.is_empty() and go_first and after == ["pause", "paused", true] and p_issues.is_empty(), [card, c_issues, go_first, after, p_issues])
+	# no shop in a fight (1.76.0, the owner's: "게임 중간에 상점에 들어가서 살 수 없게해. 무기, 아이템, 총알 모두")
+	var no_shop: bool = _named(ui.screens.pause, "상점") == null; main.command("screen shop"); await _frames(2); var stay: Array = [ui.cur, main.state]
+	await _click(_named(ui.screens.pause, "무기 편성")); await _wait(0.4); var lo_mid: Array = [ui.cur, _named(ui.screens.loadout, "무기 대여") == null]; var lo_issues: Array = ui.audit()
+	ui.close_sub(); await _wait(0.4); var back_p: Array = [ui.cur, main.state]
+	check("1.76.0 (the owner's: no shop in a fight): the pause on a computer's screen has no 상점, the shop asked for anyway changes nothing, 무기 편성 from it has no 무기 대여 (nothing off the screen, squeezed or on another) and closes back to the pause",
+		no_shop and stay == ["pause", "paused"] and lo_mid == ["loadout", true] and lo_issues.is_empty() and back_p == ["pause", "paused"], [no_shop, stay, lo_mid, lo_issues, back_p])
 	# 작전 포기 asks first
 	Store.money_lock = int(Store.save.money); Store.save.money = int(Store.save.money) + 150
 	await _click(_named(ui.screens.pause, "작전 포기")); await _wait(0.4)
