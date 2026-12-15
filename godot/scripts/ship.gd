@@ -962,8 +962,9 @@ func _hall(w: World, G: Node3D, S: Dictionary, solid: Array, glow: Array, pipes:
 		w.lamps.push_back({"x": q[0], "y": q[1], "z": q[2]})
 	for q in pillars():
 		if not q[5]: w.lamps.push_back({"x": q[0], "y": float(q[4]) + 1.4, "z": q[1]})
-	# eight hatches, shut and dark until the boss's third phase; then two leaves slide apart over a red glow, and a column of red light
-	# stands up out of each, bright at the floor and gone by head height (both shown as they are, without tone mapping)
+	# eight hatches, shut and dark (until 1.77.0 the nearest opened for 응애 to get away through, spared; now they stay shut in a fight);
+	# opened, two leaves slide apart over a red glow, and a column of red light stands up out of it, bright at the floor and gone by
+	# head height (both shown as they are, without tone mapping)
 	var ex := Gfx.exposure(float(S.get("exposure", 1.15)))
 	var lid_mat := Gfx.std(World.lin("2a2f38"), 0.45, 0.7); var lid_mesh := Gfx.box(Vector3(1.2, 0.06, 2.4)); var shaft_mat := Gfx.untoned(Color.WHITE, shaft_tex(), ex, 0.9, true, true)
 	for q in HATCHES:
@@ -1163,20 +1164,14 @@ func _slide(D: Dictionary) -> void:
 	if str(D.get("ax", "x")) == "x": (D.a as Node3D).position.z = m.y - k * w; (D.b as Node3D).position.z = m.y + k * w
 	else: (D.a as Node3D).position.x = m.x - k * w; (D.b as Node3D).position.x = m.x + k * w
 
-## one of the floor's hatches slides open (응애 getting away through it, 1.39.0), or shut again
+## one of the floor's hatches slides open, or shut again (응애 got away through the nearest one when spared, 1.39.0 to 1.76.1; since
+## 1.77.0 it comes to your side instead, the owner's, and nothing in a fight opens them: they stay shut in the hall's floor)
 func open_hatch(i: int) -> void:
 	var Hh: Dictionary = hatches[i]
 	if not Hh.open: Hh.open = true; Snd.play("clank", 1.0, Vector3(Hh.x, Hh.y + 0.5, Hh.z))
 func shut_hatch(i: int) -> void:
 	var Hh: Dictionary = hatches[i]
 	if Hh.open: Hh.open = false; Snd.play("clank", 1.0, Vector3(Hh.x, Hh.y + 0.5, Hh.z))
-## the hatch nearest a point (x, z)
-func near_hatch(at: Vector3) -> int:
-	var best := 0; var bd := INF
-	for i in hatches.size():
-		var Hh: Dictionary = hatches[i]; var d := Vector3(Hh.x - at.x, Hh.y - at.y, Hh.z - at.z).length()
-		if d < bd: bd = d; best = i
-	return best
 
 ## 응애's giant robot blows up against the gravity device (1.39.0, the owner's story): the device goes out, its light column dies
 ## down to a red glow, its two rings come loose, the red lights high on the walls start to turn, and the hall floats

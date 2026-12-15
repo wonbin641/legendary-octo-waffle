@@ -158,9 +158,10 @@ func fire(e: Enemies.Foe, dt: float, dist: float) -> bool:
 		if e.burst_t <= 0.0:
 			e.burst -= 1; e.burst_t = S[2]; var mz := en.muzzle_of(e)
 			var aim := Vector3(player.pos.x + player.vel.x * dist / 110.0, player.pos.y + 1.25, player.pos.z + player.vel.z * dist / 110.0)
+			if e.at_pal and en.pal != null and en.pal.up: aim = en.pal.pos   # (at 응애 by you, this burst: MitePal.lure, 1.77.0)
 			proj.bullet(mz, aim, 62.0, S[3] * e.dmg_mul, 0.3 + dist * 0.024 + player.speed_xz * 0.07 - (0.12 if e.boss else 0.0)); Snd.play("zap", 1.0, mz)
 		return true
-	if e.fire_t <= 0.0: e.burst = randi_range(S[0], S[1]); e.burst_t = 0.0; e.fire_t = rnd(S[4], S[5])
+	if e.fire_t <= 0.0: e.burst = randi_range(S[0], S[1]); e.burst_t = 0.0; e.fire_t = rnd(S[4], S[5]); e.at_pal = en.pal != null and en.pal.lure(e)
 	return false
 
 func _walk(e: Enemies.Foe, sp: float, dt: float) -> void:
@@ -339,6 +340,7 @@ func _blast(c: Vector3) -> void:
 	var d := Vector3(c.x - player.pos.x, c.y - (player.pos.y + 0.9), c.z - player.pos.z).length()
 	player.shake = maxf(player.shake, clampf(0.6 - d * 0.05, 0.0, 0.6))
 	if d < 3.5 and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.0, player.pos.z)): player.hurt(100.0 if d < 2.0 else roundf(100.0 * (1.0 - (d - 2.0) / 1.5)), c, "body")
+	if en.pal != null: en.pal.blast(c, 3.5, 100.0, 2.0)   # (응애 by you as well, 1.77.0)
 	for cr in world.crates.duplicate():
 		if not cr.dead and Vector3(cr.x - c.x, cr.y + 0.6 - c.y, cr.z - c.z).length() < 2.6: world.damage_crate(cr, 100.0, Vector3(cr.x, cr.y + 0.6, cr.z))
 	en.splash(c, 3.0, 100.0)   # other mines go off in a chain
@@ -369,6 +371,7 @@ func _rocket_blast(c: Vector3, dmg: float, loud: bool) -> void:
 	var d := Vector3(c.x - player.pos.x, c.y - (player.pos.y + 0.9), c.z - player.pos.z).length()
 	player.shake = maxf(player.shake, clampf(0.4 - d * 0.03, 0.0, 0.4))
 	if d < 3.0 and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z)): player.hurt(dmg if d < 1.2 else dmg * (1.0 - (d - 1.2) / 1.8 * 0.7), c, "body")
+	if en.pal != null: en.pal.blast(c, 3.0, dmg, 1.2, 0.3)   # (응애 by you as well, 1.77.0)
 
 func tick(dt: float) -> void:
 	if bees != null: bees.tick(dt)

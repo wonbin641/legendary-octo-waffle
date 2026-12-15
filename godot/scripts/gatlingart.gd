@@ -110,7 +110,7 @@ const SHOT_OUT := 0.9
 ## top barrel's tip, SHOT_OUT from the eye (the toy in your hands is drawn in a lens of its own: there it is at the tip)
 static func shot_from(eye: Vector3, xf: Transform3D) -> Vector3: var at := xf * TOP; return eye + (at - eye).normalized() * SHOT_OUT
 const MAG := 120                        # the bands it holds (Weapons lmg), a shot's seconds, a reload's
-const RATE := 0.05
+const RATE := 1.0 / 15.0               # (1.77.0: the machine gun's 15 a second; 0.05 until then)
 const RELOAD := 5.2
 const LOOPS := 2                        # the loops drawn on a full barrel
 

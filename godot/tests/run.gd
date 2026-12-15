@@ -9,7 +9,8 @@ extends Node
 ## made-up computers; toyroom: stage 5's soft pillows, the lamp's upper arm and the bunk bed's rolls (1.73.1), in a room of
 ## its own; skill: the skill game-detail-bar's rules put into the game (1.74.0), in a yard of its own; toyorder: the toy room's
 ## toy guns in an order of their own and the 메인메뉴 without its 상점 (1.76.0), no world at all; noshop: no shop in a fight
-## (1.76.0), no world at all; a few seconds each)
+## (1.76.0), no world at all; steady: the machine guns' 15 shots a second and the laser rifle's 0.09 s at any frame rate
+## (1.77.0), on the docks; pal: 응애 at your side once spared (1.77.0), on the docks and in the ship's hall; a few seconds each)
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -19,7 +20,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -169,6 +170,8 @@ func _only(names: String) -> void:
 			"skill": _skill174()
 			"toyorder": _toyorder()
 			"noshop": _noshop()
+			"steady": _steady()
+			"pal": _pal()
 	_finish()
 
 ## the hand's letters: Jua cut down to the game's own (tools/make_toy_font.py), so a new word on the screen can want a letter
@@ -264,7 +267,7 @@ func _ready() -> void:
 	# ---------------- weapons ----------------
 	var nbad := 0; var which := ""
 	# numbers the owner of this port set apart from the browser game's: tests/balance_overrides.json (with the browser game's own beside them):
-	# the rocket's price and rental, the machine gun's box of 120 (1.43.3)
+	# the rocket's price and rental, the machine gun's box of 120 (1.43.3), the submachine gun's and the machine gun's 15 a second (1.77.0)
 	var overrides: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/balance_overrides.json"))
 	for id in ref.weapons:
 		var a: Dictionary = ref.weapons[id]; var b: Dictionary = Weapons.LIST.get(id, {}); var ow: Dictionary = overrides.weapons.get(id, {})
@@ -1918,22 +1921,8 @@ func _ready() -> void:
 	final_check("4-3: 응애's health gone, its saucer sputters and breaks (nothing more gets through): its dome and its disc float off, and the mite itself comes out, tears in its eyes and its mouth wavering, floats up in front of you and begs; then the question is put",
 		m4_brk == [1.0, "break", true] and m4_beg == ["mite", "beg", true, true] and m4_face == [true, true, false] and m4_hp_beg == 1.0 and str(boss4.k.mode) == "ask" and m4_asked == [boss4] and absf(m4_near - 2.7) < 0.4 and boss4.alive,
 		[m4_brk, m4_beg, m4_face, m4_hp_beg, boss4.k.mode, m4_asked.size(), m4_near])
-	if final_mode:
-		# let go: it thanks you and gets away through the nearest hatch; the emergency gravity comes on and the stage is won, without its chest
-		var m4_money := int(Store.save.money); var m4_earned: int = gm.stats.earned
-		gm.mite_answer(true)
-		var m4_sp: Array = [str(Store.save.mite), str(boss4.k.mode), (m4_M.mouths.smile as Node3D).visible]
-		var m4_hatch := -1; var m4_open_seen := false; var m4_minvy := 0.0; var m4_back_on := false
-		for m4_i in 600:
-			m4_run.call(1.0 / 30.0)
-			if m4_hatch < 0 and boss4.k.has("hatch"): m4_hatch = int(boss4.k.hatch)
-			if m4_hatch >= 0 and s4_sh.hatches[m4_hatch].open: m4_open_seen = true
-			if not s4_sh.zero_g: m4_back_on = true; m4_minvy = minf(m4_minvy, pl.vel.y)
-			if gm.ended: break
-		final_check("4-3: let go, 응애 thanks you (smiling now), and gets away through the nearest hatch in the floor, which shuts behind it; the emergency gravity comes on (you come down softly) and the stage is won, without its chest or its pay (remembered: it may be met again elsewhere)",
-			m4_sp == ["spared", "thanks", true] and m4_hatch >= 0 and m4_open_seen and not s4_sh.hatches[m4_hatch].open and not boss4.alive and m4_back_on and not pl.zero_g and m4_minvy >= -7.01
-			and gm.ended and gm.result == "clear" and Store.save.cleared.has(15) and lt.pending() == null and int(Store.save.money) == m4_money and gm.stats.earned == m4_earned,
-			[m4_sp, m4_hatch, m4_open_seen, boss4.alive, m4_back_on, m4_minvy, gm.ended, gm.result, lt.pending() == null, int(Store.save.money) - m4_money])
+	# (spared: since 1.77.0, the owner's, it comes to your side instead of getting away through a hatch; the final check that watched the
+	# hatch went with it, and the everyday check in _pal (run.tscn -- --only=pal) watches the new way, smile and soft landing too)
 	# finished instead: it cries, and is gone in a puff of sparkles; the boss's chest and its pay
 	Store.save.cleared.erase(15); Store.save.owned.erase("laser"); m4_asked.clear(); gm.begin(15); s4_sh = w.ship; boss4 = gm.boss; m4_mt = en.robots._mite()
 	if final_mode:
@@ -2153,12 +2142,12 @@ func _ready() -> void:
 		if i in [14, 49]: s5_ch.push_back(snappedf(float(s5_f.k.chute), 0.01))
 	var s5_open: bool = s5_ch.size() == 2 and s5_ch[0] > 0.2 and s5_ch[0] < 0.6 and s5_ch[1] == 1.0 and (s5_FR.chute as Node3D).visible and absf((s5_FR.chute as Node3D).basis.get_scale().x - 1.0) < 0.15 \
 		and str(s5_f.k.act) == "glide" and Snd.played.count("toy_chute") == 1
-	check("stage 5: falling from high up it opens the parachute out of its pack (a rush of nylon and a whump as it fills; open in 0.45 s) and glides: a second's drop is under 3 m (not 9.5)", bool(s5_f.k.glide) and s5_f.pos.y > 17.0 and s5_open, [s5_f.pos.y, s5_ch, s5_f.k.act, Snd.played.count("toy_chute")])
+	final_check("stage 5: falling from high up it opens the parachute out of its pack (a rush of nylon and a whump as it fills; open in 0.45 s) and glides: a second's drop is under 3 m (not 9.5)", bool(s5_f.k.glide) and s5_f.pos.y > 17.0 and s5_open, [s5_f.pos.y, s5_ch, s5_f.k.act, Snd.played.count("toy_chute")])
 	s5_f.pos = Vector3(-2, 0, 12); s5_f.vy = 0.0; s5_f.k.glide = false; s5_f.k.jumps = 0; s5_f.alert = false; var s5_fold: Array = []
 	for i in 20:
 		var t8 := Vector2(pl.pos.x - s5_f.pos.x, pl.pos.z - s5_f.pos.z); s5_tf.update(s5_f, 0.02, t8.length(), t8, atan2(t8.x, t8.y))
 		if i in [4, 19]: s5_fold.push_back(snappedf(float(s5_f.k.chute), 0.01))
-	check("stage 5: down again it folds its parachute away into its pack (in 0.3 s) and stands", s5_fold.size() == 2 and s5_fold[0] > 0.3 and s5_fold[0] < 0.9 and s5_fold[1] == 0.0 and not (s5_FR.chute as Node3D).visible and str(s5_f.k.act) == "stand", [s5_fold, s5_f.k.act])
+	final_check("stage 5: down again it folds its parachute away into its pack (in 0.3 s) and stands", s5_fold.size() == 2 and s5_fold[0] > 0.3 and s5_fold[0] < 0.9 and s5_fold[1] == 0.0 and not (s5_FR.chute as Node3D).visible and str(s5_f.k.act) == "stand", [s5_fold, s5_f.k.act])
 	Snd.keep_log = s5_kl0
 	# wind-up car: faster the longer it runs; it rams; broken, its battery bursts; toys near it shoot faster
 	var s5_r = en.list.filter(func(e): return e.type == "rc")[0]
@@ -5508,6 +5497,8 @@ func _ready() -> void:
 	_skill174()   # (1.74.0: after them, in a yard of its own)
 	_toyorder()   # (1.76.0: after them, no world at all)
 	_noshop()   # (1.76.0: no world at all either)
+	_steady()   # (1.77.0: last, on the docks of its own)
+	_pal()   # (1.77.0: 응애 at your side, on the docks and in the ship's hall of its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -5980,7 +5971,7 @@ func _toy_fig(gm: Game, en: Enemies, pl: Player, pr: Proj, fxn: Fx) -> void:
 		var ml: PackedVector3Array = RaceArt.arrays(FigureArt.part(nm + "_l", 1))[Mesh.ARRAY_VERTEX]; var mr: PackedVector3Array = RaceArt.arrays(FigureArt.part(nm + "_r", 1))[Mesh.ARRAY_VERTEX]
 		fa_mirror = fa_mirror and ml.size() == mr.size() and ml.size() > 0
 		for i in range(0, ml.size(), 7): fa_mirror = fa_mirror and mr[i] == Vector3(-ml[i].x, ml[i].y, ml[i].z)
-	check("stage 5's action figure as the owner's photographs show it (1.62.0): 1.80 m to the top of its helmet, its soles on the floor, its shoulder pads 0.64 m across; jointed as a figure is (hips, torso, chest plate, pack, helmet, sleeves and shoulder pads, forearms, hands, thighs and their plates, shins, boots; its gun and the water gun's pump; its parachute folded in its pack); each right piece its left one turned over; about 74,000 triangles near, 26,000 a little way off, 8,400 far",
+	final_check("stage 5's action figure as the owner's photographs show it (1.62.0): 1.80 m to the top of its helmet, its soles on the floor, its shoulder pads 0.64 m across; jointed as a figure is (hips, torso, chest plate, pack, helmet, sleeves and shoulder pads, forearms, hands, thighs and their plates, shins, boots; its gun and the water gun's pump; its parachute folded in its pack); each right piece its left one turned over; about 74,000 triangles near, 26,000 a little way off, 8,400 far",
 		absf(fa_bb.end.y - 1.80) < 0.015 and absf(fa_bb.position.y) < 0.005 and absf(fa_bb.size.x - 0.64) < 0.02 and fa_names.size() == 23 and fw_names.size() == 24 and fw_names.has("wpump") and fa_names.has("chute") and fa_mirror
 		and int(fa_t[0]) > 70000 and int(fa_t[0]) < 78000 and int(fa_t[1]) > 24000 and int(fa_t[1]) < 29000 and int(fa_t[2]) > 7800 and int(fa_t[2]) < 9000, [fa_bb, fa_names.size(), fw_names.size(), fa_mirror, fa_t])
 	# another side's colours: its olive suit and slate plates painted over, every other colour and its shape as they were
@@ -5993,7 +5984,7 @@ func _toy_fig(gm: Game, en: Enemies, pl: Player, pr: Proj, fxn: Fx) -> void:
 			var key := "%s>%s" % [c0[i].to_html(false), c1[i].to_html(false)]; fa_rc[key] = true
 	var fa_keys: Array = fa_rc.keys().filter(func(k): return not str(k).ends_with("_shape"))
 	var fa_painted: bool = fa_rc.torso_shape and fa_rc.chest_shape and fa_rc.has("64654c>5c2624") and fa_rc.has("58606f>a8343a") and fa_keys.all(func(k): return str(k) in ["64654c>5c2624", "58606f>a8343a"] or str(k).get_slice(">", 0) == str(k).get_slice(">", 1))
-	check("in a side's colours its pieces are painted again: its olive suit and its slate plates swapped for the side's, every other colour (the grey vest, buckles, slots) and its shape as they were", fa_painted, fa_keys)
+	final_check("in a side's colours its pieces are painted again: its olive suit and its slate plates swapped for the side's, every other colour (the grey vest, buckles, slots) and its shape as they were", fa_painted, fa_keys)
 	# its poses: each hand and foot where the pose puts it; aiming, its gun straight at its mark
 	var fa_off := 0.0; var fa_feet := 0.0; var fa_dir := 0.0; var fa_look := 0.0; var fa_cnt := 0
 	for R: Dictionary in [fa_R, fw_R]:
@@ -6023,7 +6014,7 @@ func _toy_fig(gm: Game, en: Enemies, pl: Player, pr: Proj, fxn: Fx) -> void:
 	# far off: one mesh a pose, made once
 	var fa_far: ArrayMesh = FigureArt.far("stand", "smg"); var fa_glide: ArrayMesh = FigureArt.far("glide", "smg"); var fa_can := (FigureArt.part("chute", 2) as ArrayMesh).get_faces().size() / 3
 	var fa_shared: bool = is_same(FigureArt.far("aim", "shotgun"), FigureArt.far("aim", "shotgun")) and not is_same(FigureArt.far("aim", "smg"), FigureArt.far("aim", "shotgun")) and not is_same(FigureArt.far("aim", "smg"), FigureArt.far("aim", "smg", "5c2624_a8343a"))
-	check("far off it is one mesh a pose (standing, the four steps of a run, aiming, in the air, gliding, carrying) for its gun and colours, made once and shared: its pieces at their coarsest, under the parachute with the parachute open",
+	final_check("far off it is one mesh a pose (standing, the four steps of a run, aiming, in the air, gliding, carrying) for its gun and colours, made once and shared: its pieces at their coarsest, under the parachute with the parachute open",
 		fa_far.get_surface_count() == 1 and fa_far.get_faces().size() / 3 == int(fa_t[2]) and fa_glide.get_faces().size() / 3 == int(fa_t[2]) + fa_can and fa_shared and FigureArt.POSES.size() == 9, [fa_far.get_faces().size() / 3, fa_glide.get_faces().size() / 3, fa_can, fa_shared])
 	fa_root.free(); fw_root.free()
 
@@ -6038,7 +6029,7 @@ func _toy_fig(gm: Game, en: Enemies, pl: Player, pr: Proj, fxn: Fx) -> void:
 	var lods := []
 	for c: Array in [[6.0, false], [ToyFoes.NEAR + 4.0, false], [6.0, true]]:
 		fg.dist = float(c[0]); fg.is_far = false; tf.lod(fg, bool(c[1]), 28.0); lods.push_back(int(fR.lod))
-	check("in the room: 22 action figures, 12 with the carbine and 10 with the pump water gun, each in the photographs' colours (its chips the slate of its plates); near drawn in its finest pieces, a little way off and on a phone in its next",
+	final_check("in the room: 22 action figures, 12 with the carbine and 10 with the pump water gun, each in the photographs' colours (its chips the slate of its plates); near drawn in its finest pieces, a little way off and on a phone in its next",
 		figs.size() == 22 and by_gun.get("smg", 0) == 12 and by_gun.get("shotgun", 0) == 10 and all_made and lods == [0, 1, 1], [figs.size(), by_gun, all_made, lods])
 	# it aims at you: its body turned to it, its hit spheres down with its head; it shoots its water gun and pumps it
 	var put := func(e: Enemies.Foe, at: Vector3) -> void:
@@ -6056,7 +6047,7 @@ func _toy_fig(gm: Game, en: Enemies, pl: Player, pr: Proj, fxn: Fx) -> void:
 		if i == 29: pb.push_back(snappedf(((fR.pump as Node3D).position - FigureArt.W_PUMP).z, 0.001))
 	var pumped: bool = Snd.played.count("toy_wpump_back") == 1 and Snd.played.count("toy_wpump_home") == 1 and Snd.played.find("toy_wpump_back") < Snd.played.find("toy_wpump_home") and pb[0] < -0.05 and pb[1] == 0.0
 	var s_t0 := float(fs.k.pump_t); tf.fig_shot(fs)
-	check("aiming at you it turns its upper body to it and its hit spheres go down with its head (1.6 m); shooting its water gun it pumps it, back (heard) and home (heard), its left hand with the pump; a carbine is not pumped",
+	final_check("aiming at you it turns its upper body to it and its hit spheres go down with its head (1.6 m); shooting its water gun it pumps it, back (heard) and home (heard), its left hand with the pump; a carbine is not pumped",
 		aimed and pumped and float(fs.k.pump_t) == s_t0, [fg.k.act, fg.parts[0].o.y, fg.eye_h, Snd.played, pb, fs.k.pump_t])
 	# a hit: sparks off its plates, a chip of their colour, two black bits, a wisp of smoke
 	fxn.clear(); en.cause = ""; var g0 := fxn._glow.p.size(); var s0 := fxn._smoke.p.size()
@@ -6065,12 +6056,12 @@ func _toy_fig(gm: Game, en: Enemies, pl: Player, pr: Proj, fxn: Fx) -> void:
 	var plate_c: Color = Color(FigureArt.ARMOR); var smoke: Array = fxn._smoke.p.slice(s0)
 	var chips: Array = smoke.filter(func(q): return (q[6] as Color).is_equal_approx(Color(plate_c, 1.0))); var blacks: Array = smoke.filter(func(q): return (q[6] as Color).r < 0.1)
 	var wisps: Array = smoke.filter(func(q): return (q[6] as Color).a < 0.5 and float(q[7]) < 0.0)
-	check("a shot that hits it knocks sparks off its plates (five), a chip of their slate, two black bits and a wisp of smoke",
+	final_check("a shot that hits it knocks sparks off its plates (five), a chip of their slate, two black bits and a wisp of smoke",
 		sparks.size() == 5 and chips.size() == 1 and blacks.size() == 2 and wisps.size() == 1 and smoke.size() == 4, [sparks.size(), chips.size(), blacks.size(), wisps.size(), smoke.size()])
 	# a team match's: in its side's colours, with the gun its squad gives it
 	Store.settings.toyMode = "freeze"; gm.begin(9)
 	var t_them: Enemies.Foe = gm.tm.add_unit("them", "figure", Vector3(0, 0, 40), {"gun": "shotgun"}); var t_us: Enemies.Foe = gm.tm.add_unit("us", "figure", Vector3(2, 0, 40), {"gun": "smg"})
-	check("a team match's action figure wears its side's colours (theirs red plates on a dark red suit, ours blue on navy) with the gun its squad gives it; its chips its plates' colour",
+	final_check("a team match's action figure wears its side's colours (theirs red plates on a dark red suit, ours blue on navy) with the gun its squad gives it; its chips its plates' colour",
 		str(t_them.k.fig.tint) == "5c2624_a8343a" and str(t_them.k.fig.role) == "shotgun" and str(t_them.k.tint) == "a8343a" and str(t_us.k.fig.tint) == "25304c_3a62c4" and str(t_us.k.fig.role) == "smg" and (t_them.far as MeshInstance3D).mesh == FigureArt.far("stand", "shotgun", "5c2624_a8343a"),
 		[t_them.k.fig.tint, t_them.k.fig.role, t_us.k.fig.tint, t_us.k.fig.role])
 	# on a phone: made in its next-finest pieces from the start, as a phone draws it (ToyFoes.lod), and the room makes none of
@@ -6082,7 +6073,7 @@ func _toy_fig(gm: Game, en: Enemies, pl: Player, pr: Proj, fxn: Fx) -> void:
 	for it: Array in ph_R.parts: ph_ok = ph_ok and (it[0] as MeshInstance3D).mesh == FigureArt.part(str(it[1]), 1, str(ph_R.tint))
 	FigureArt.warm(["123456_654321"], ["smg"], [1, 2]); var ph_made: Dictionary = FigureArt._made
 	var ph_warm: Array = [ph_made.has("torso_123456_654321_0"), ph_made.has("torso_123456_654321_1"), ph_made.has("torso_123456_654321_2"), FigureArt.far("stand", "smg", "123456_654321") != null]
-	check("on a phone an action figure is made in its next-finest pieces from the start, as a phone draws it, and the room makes none of its finest there (the most of the 1.1 s they take)",
+	final_check("on a phone an action figure is made in its next-finest pieces from the start, as a phone draws it, and the room makes none of its finest there (the most of the 1.1 s they take)",
 		ph_ok and ph_warm == [false, true, true, true], [ph_R.lod, ph_warm])
 	# its sounds: the parachute out of its pack, and its burst
 	var fs_snd := {}
@@ -6092,11 +6083,11 @@ func _toy_fig(gm: Game, en: Enemies, pl: Player, pr: Proj, fxn: Fx) -> void:
 	var cx: PackedFloat32Array = fs_snd.toy_chute.x; var csr: float = fs_snd.toy_chute.sr; var bx: PackedFloat32Array = fs_snd.toy_burst.x; var bsr: float = fs_snd.toy_burst.sr
 	var c_v := [snappedf(_rms_at(cx, csr, 0.3, 0.4) / _rms_at(cx, csr, 0.0, 0.1), 0.01), snappedf((fs_snd.toy_chute.l50 as Vector2).y, 0.005), roundi(_zc_hz(cx, csr, 0.0, 0.35)), roundi(_zc_hz(cx, csr, 0.45, 0.52)), snappedf(_rms_at(cx, csr, 0.6, 1.0) / (fs_snd.toy_chute.l50 as Vector2).x, 0.001)]
 	var b_v := [snappedf(_loudest(bx, bsr, 0.002, 0.001).y, 0.001), snappedf(_rms_at(bx, bsr, 0.0, 0.05) / _rms_at(bx, bsr, 0.1, 0.15), 0.1), roundi(_zc_hz(bx, bsr, 0.3, 0.8)), snappedf(_rms_at(bx, bsr, 1.0, 1.4) / _rms_at(bx, bsr, 0.0, 0.05), 0.001)]
-	check("its sounds, made for it (1.62.0): the parachute a rush of nylon swelling out of its pack (%d Hz) to a whump as it fills (at %.2f s), a low thud after, its flutter quiet; the burst a crack at once, a hiss of smoke after it (%d Hz) dying away over a second and a half" % [c_v[2], c_v[1], b_v[2]],
+	final_check("its sounds, made for it (1.62.0): the parachute a rush of nylon swelling out of its pack (%d Hz) to a whump as it fills (at %.2f s), a low thud after, its flutter quiet; the burst a crack at once, a hiss of smoke after it (%d Hz) dying away over a second and a half" % [c_v[2], c_v[1], b_v[2]],
 		fs_snd.toy_chute.takes == 1 and fs_snd.toy_burst.takes == 1 and float(c_v[0]) > 2.0 and float(c_v[1]) > 0.36 and float(c_v[1]) < 0.44 and int(c_v[2]) > 2000 and int(c_v[3]) < 300 and float(c_v[4]) < 0.05
 		and float(b_v[0]) < 0.02 and float(b_v[1]) > 3.0 and int(b_v[2]) > 4000 and float(b_v[3]) < 0.1 and float(fs_snd.toy_burst.len) > 1.2 and float(fs_snd.toy_burst.len) < 1.7, [c_v, b_v, fs_snd.toy_chute.len, fs_snd.toy_burst.len])
 	Store.settings = set0; Snd.keep_log = log0; en.fx = fx0; pl.invuln = 0.0
-	Store.settings.toyMode = "sweep"; gm.begin(9); check("the sweep again after the figures: the hundred toys, no team mode", gm.tm == null and en.list.size() == 100)
+	Store.settings.toyMode = "sweep"; gm.begin(9); final_check("the sweep again after the figures: the hundred toys, no team mode", gm.tm == null and en.list.size() == 100)
 	Store.settings = set0
 
 ## stage 5's brick figure (1.64.0, the owner's photograph and two films): the classic block figure as BrickArt makes it, its
@@ -8469,7 +8460,7 @@ func _toy_breaks(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 	var h_off: Vector3 = head.n.position - fg_at if head != null else Vector3.INF; var b_off: Vector3 = body8.n.position - fg_at if body8 != null else Vector3.INF
 	var by_heap: bool = head != null and h_off.x > 0.2 and Vector2(h_off.x, h_off.z).length() < 3.2 and absf(head.n.position.y - head.half.y - ToyBreak.floor_at(head.n.position.x, head.n.position.y, head.n.position.z)) < 0.06 \
 		and Vector2(b_off.x, b_off.z).length() < 1.8 and meshes.call(body8).size() == 1   # (the body, fused as it lies, where it stood; the helmet by it, rolled on a little the way the shot went)
-	check("an action figure bursts apart as the owner's film has it, with a pop and a burst: thirteen pieces (its helmet with the head in it, chest plate, pack, two shoulder pads, two arms, two thigh plates, two legs, its gun, what is left of its body) and five black bits that lie with them; the helmet pops up highest of all and comes down by the heap, rolling on a little the way the shot went; the pads, arms and thigh plates land out to their own sides; what is left of its body falls where it stood, one mesh as it lies; its parachute is gone with it",
+	final_check("an action figure bursts apart as the owner's film has it, with a pop and a burst: thirteen pieces (its helmet with the head in it, chest plate, pack, two shoulder pads, two arms, two thigh plates, two legs, its gun, what is left of its body) and five black bits that lie with them; the helmet pops up highest of all and comes down by the heap, rolling on a little the way the shot went; the pads, arms and thigh plates land out to their own sides; what is left of its body falls where it stood, one mesh as it lies; its parachute is gone with it",
 		apart and foe_gone and highest and all_down and out8 and by_heap, [parts8.size(), fp_set.size(), limbs8, apart, foe_gone, highest, all_down, sides8, h_off, b_off, meshes.call(body8).size() if body8 != null else -1])
 	var wall_x := Phys.HALF - 0.15; var ball := B.make("tf_headd62828", [[0.22, 0.25, 0.24, 0, 0, 0, "e0b895"]], Transform3D(Basis.IDENTITY, Vector3(wall_x - 2.0, 0.14, 62.0)), Vector3(6.0, 0.0, 0.0), Vector3.ZERO)
 	ball.roll = 0.13; run.call(0.5); var struck_wall: bool = ball.n.position.x > wall_x - 0.6 and ball.v.x <= 0.0 and absf(ball.v.x) < 1.0
@@ -10622,3 +10613,154 @@ func _noshop() -> void:
 	check("in a fight the shop does not open, whatever asks for it (nothing changes: the pause stays), and 무기 편성 has no 무기 대여; out of a fight it opens from the 메인메뉴, the briefing and the result, 무기 대여 back (1.76.0)",
 		mid == ["pause", 0, false] and not rent_mid and rent_out and opened == [["shop", ["menu"], true], ["shop", ["brief"], true], ["shop", ["over"], true]], [mid, rent_mid, rent_out, opened])
 	ui.game = null; ui.queue_free(); reset_test_state()
+
+## 1.77.0 (the owner's): the submachine gun and the machine gun 15 shots a second at any frame rate, and 응애's laser rifle its
+## 0.09 s (11.1 a second) at any. Until then the time a frame left over was thrown away, the wait between shots came out a whole
+## number of frames, and a gun fired less often the fewer frames a second (the review's E-13: the submachine gun 20 a second at
+## 60 fps, 15 at 30; the machine gun 18 at 144, 15 at 60, 20 at 20; the laser rifle 11.3 at 144, 10 at 60, 30 and 20)
+func _steady() -> void:
+	reset_test_state()
+	var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; add_child(cam)
+	var w := World.new(); add_child(w); w.build_stage(1)   # (the docks, looking up at the sky: nothing in the way of a shot, nobody to hit)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; pr.player = pl; pr.world = w; pr.enemies = en
+	var got := {}; var ok := true
+	for id: String in ["smg", "lmg", "laser"]:
+		var row := []; var W: Dictionary = Custom.weapon(id); var want := 3.0 / float(W.rate)   # (shots in 3 s with the trigger held: one at its start, then one each wait)
+		for hz: int in [144, 60, 30, 20]:
+			g.reset([id]); pl.reset(0.0, 6.0, 0.0); pl.pitch = 1.2; pl.update(0.0, cam, 0.0)
+			g.wstate[id].mag = 100000; g.wstate[id].reserve = 100000
+			var n0 := g.shots; g.trigger = true
+			for i in 3 * hz: g.update(1.0 / hz)
+			g.trigger = false; var n := g.shots - n0; row.push_back(n)
+			ok = ok and absf(float(n) - want) <= 1.0 and bool(W.get("steady", false))
+		got[id] = row
+	var spread := func(r: Array) -> int: return int(r.max()) - int(r.min())
+	check("1.77.0 (the owner's): the submachine gun and the machine gun fire 15 a second at 144, 60, 30 and 20 frames a second (45 shots in 3 s at each), and 응애's laser rifle its 0.09 s (33 or 34 in 3 s) at each: the time a frame leaves over counts toward the next shot",
+		ok and is_equal_approx(float(Weapons.LIST.smg.rate), 1.0 / 15.0) and is_equal_approx(float(Weapons.LIST.lmg.rate), 1.0 / 15.0) and is_equal_approx(float(Weapons.LIST.laser.rate), 0.09)
+		and got.smg == [45, 45, 45, 45] and got.lmg == [45, 45, 45, 45] and spread.call(got.laser) <= 1 and is_equal_approx(GatlingArt.RATE, 1.0 / 15.0), got)
+	# the other guns keep their own ways for now (the owner to say: the bug notes' 해야 할 것); one shot fired by hand waits its full rate
+	g.reset(["rifle"]); g.trigger = true; g.update(1.0 / 60.0); g.trigger = false; var rf_cd := g.cooldown
+	g.reset(["smg"]); g.trigger = true; g.update(1.0 / 60.0); g.trigger = false; var sm_cd := g.cooldown
+	check("a steady gun's first shot waits its whole rate before the next (no time carried from before the trigger was pulled); a gun that is not steady (the rifle) waits its rate as before",
+		is_equal_approx(sm_cd, 1.0 / 15.0) and is_equal_approx(rf_cd, float(Weapons.LIST.rifle.rate)) and not Weapons.LIST.rifle.has("steady"), [sm_cd, rf_cd])
+	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); reset_test_state()
+
+## 응애 at your side (1.77.0, the owner's: spared in 4-3, it is your friend and fights beside you in stages 1 to 4, health 1000).
+## Alone too ("-- --only=pal"): the docks and the ship's hall, of its own
+func _pal() -> void:
+	reset_test_state(); seed(1770)
+	var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; add_child(cam)
+	var w := World.new(); add_child(w); w.build_stage(1)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn
+	en.on_kill = gm.on_kill; lt.take = gm.take_loot; lt.open_chest = gm.open_chest
+	var lines: Array = []; gm.feed = func(t: String, _a = 0, _b = false) -> void: lines.push_back(t)
+	var said: Array = []; gm.banner = func(t: String, sub: String, _s: float) -> void: said.push_back(t + " / " + sub)
+	# ---- who comes: the stages it joins, and only when spared the last time
+	var tbl := {}
+	for st: int in Store.STAGE_ORDER: Store.save.mite = "spared"; tbl[st] = MitePal.joins(st)
+	Store.save.mite = "killed"; var j_killed := MitePal.joins(1); Store.save.mite = ""; var j_none := MitePal.joins(1)
+	var want_in := [1, 6, 5, 2, 3, 7, 8, 4, 14]; var tbl_ok := tbl.keys().all(func(st): return bool(tbl[st]) == want_in.has(st))
+	gm.begin(1); var none_made := en.pal == null
+	check("1.77.0 (the owner's): 응애, spared in 4-3, fights beside you in stages 1 to 4 (1, 1-1, 1-2, 2, 3, 3-1, 3-2, 4-1 and 4-2): not in 4-3 (it is the boss there), stage 5 or stage 6; nowhere when it was finished in 4-3 the last time, or not met yet",
+		tbl_ok and not j_killed and not j_none and none_made, [tbl, j_killed, j_none, none_made])
+	# ---- at your side on the docks
+	Store.save.mite = "spared"; gm.begin(1); pl.invuln = 1e9
+	var P: MitePal = en.pal; var foes: Array = en.list.filter(func(o): return not o.boss).slice(0, 3)
+	for o in en.list.duplicate():
+		if not foes.has(o): en.vanish(o)
+	for o in foes: o.alert = false; o.g.visible = true; o.pos = Vector3(0, 0, 200)   # (out of the way till wanted)
+	pl.reset(0.0, 6.0, 0.0); pl.update(0.0, cam, 0.0)   # (the docks' open middle, looking north)
+	var run := func(sec: float) -> void:
+		for i in roundi(sec * 60.0): pl.update(1.0 / 60.0, cam, 0.0); pr.update(1.0 / 60.0); gm.update(1.0 / 60.0)
+	run.call(2.0)
+	var rel: Vector3 = P.pos - cam.global_position; var side_deg := rad_to_deg(atan2(rel.x, -rel.z))
+	var casts := (P.M.g as Node3D).find_children("*", "GeometryInstance3D", true, false).filter(func(n): return (n as GeometryInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	check("at your side: 응애 is made with the fight, whole (1000) and up, and says so once as the fight starts; it floats to your right (1.4 m right, 2 m ahead, 0.25 m over your eye, bobbing), 35 degrees off the middle of the view (in it on a 4:3 screen and wider), at 0.3 of its size in 4-3 and casting no shadow",
+		P != null and P.up and P.hp == 1000.0 and lines.count("응애가 함께 싸웁니다 · 체력 1,000") == 1 and absf(rel.x - 1.4) < 0.1 and absf(rel.z + 2.0) < 0.1 and absf(rel.y - 0.25) < 0.1
+		and side_deg > 32.0 and side_deg < 38.0 and P.pos.distance_to(MitePal.spot(cam, pl)) < 0.1 and P.is_visible_in_tree() and absf((P.M.g as Node3D).scale.x - 0.3) < 0.01 and casts.is_empty(),
+		[P != null, lines, rel, side_deg, (P.M.g as Node3D).scale, casts.size()])
+	# ---- what it throws at: one after you, in its sight; not one that has not noticed you, nor one behind a wall
+	var A = foes[0]; A.pos = Vector3(P.pos.x, Phys.ground_at(P.pos.x, 1.0, P.pos.z - 15.0, 0.3), P.pos.z - 15.0); A.yaw = 0.0
+	var n0 := P.thrown; run.call(1.5); var calm_n := P.thrown - n0
+	var wall := Phys.add_collider(A.pos.x - 2.0, 0.0, A.pos.z + 3.0, A.pos.x + 2.0, 4.0, A.pos.z + 3.4, "concrete"); A.alert = true
+	n0 = P.thrown; run.call(1.5); var walled_n := P.thrown - n0; Phys.remove_collider(wall)
+	check("it leaves alone one that has not noticed you, and one it cannot see (a wall between)", calm_n == 0 and walled_n == 0, [calm_n, walled_n])
+	var kills0 := gm.kills; var heads0: int = gm.stats.heads; var money0 := int(Store.save.money); var hp_a: float = A.max_hp
+	n0 = P.thrown; var t_fell := -1.0
+	for i in 300:
+		run.call(1.0 / 60.0)
+		if not A.alive and t_fell < 0.0: t_fell = i / 60.0
+	var want_stars := ceili(hp_a / float(MitePal.STAR.dmg))
+	check("one after you and in its sight 15 m off: it throws its stars at him, one each 0.45 s, 40 a star, till he falls; he is yours (a kill counted and paid as yours, never as a shot to the head), and it cheers",
+		not A.alive and P.felled == 1 and P.landed == want_stars and P.thrown - n0 == want_stars and gm.kills == kills0 + 1 and gm.stats.heads == heads0
+		and int(Store.save.money) == money0 + 1000 * Store.PAY and t_fell > (want_stars - 1) * 0.45 and t_fell < (want_stars - 1) * 0.45 + 1.0,
+		[A.alive, P.felled, P.landed, P.thrown - n0, want_stars, gm.kills - kills0, gm.stats.heads, int(Store.save.money) - money0, t_fell])
+	# ---- what hurts it: the enemies' rounds and blasts (each as it hurts you); never yours
+	var B = foes[1]; B.alert = false; B.pos = Vector3(P.pos.x - 0.5, Phys.ground_at(P.pos.x, 1.0, P.pos.z - 10.0, 0.3), P.pos.z - 10.0)
+	var hp0 := P.hp; pr.bullet(P.pos + Vector3(10, 0, 0), P.pos, 80.0, 25.0, 0.0); run.call(0.4); var by_round := hp0 - P.hp; var bar_on := P.bar.visible
+	hp0 = P.hp; pr.bullet(P.pos + Vector3(10, 0, 0), P.pos, 80.0, 25.0, 0.0, "us"); run.call(0.4); var by_ours := hp0 - P.hp
+	hp0 = P.hp; pr.blast(P.pos + Vector3(0, 0, -1.0), 5.5, 100.0, false); var by_blast := hp0 - P.hp
+	hp0 = P.hp; en.robots._blast(P.pos + Vector3(1.5, 0, 0)); var by_mine := hp0 - P.hp
+	hp0 = P.hp; en.robots._rocket_blast(P.pos + Vector3(2.0, 0, 0), 200.0, true); var by_rocket := hp0 - P.hp
+	check("an enemy's round through it takes its harm (25) and shows its bar (ours, blue); one of yours goes through it harmlessly; blasts as they hurt you: a grenade's 100 at 1 m of 5.5 (82), a mine's 100 within 2 m, a homing rocket's 200 at 2 m (138)",
+		is_equal_approx(by_round, 25.0) and bar_on and P.bar.color == HpBar.OURS and by_ours == 0.0 and absf(by_blast - 100.0 * (1.0 - 1.0 / 5.5)) < 0.01 and is_equal_approx(by_mine, 100.0)
+		and absf(by_rocket - 200.0 * (1.0 - 0.8 / 1.8 * 0.7)) < 0.01, [by_round, bar_on, by_ours, by_blast, by_mine, by_rocket])
+	# ---- now and then a gunman shoots at it instead of you: when it is the nearer and he sees it
+	B.alert = true; var C = foes[2]; C.pos = Vector3(pl.pos.x, pl.pos.y, pl.pos.z + 10.0); C.alert = true
+	var lure_front: bool = P.lure(B, 0.1); var lure_roll: bool = P.lure(B, MitePal.LURE + 0.01); var lure_back: bool = P.lure(C, 0.1)
+	var wall2 := Phys.add_collider(P.pos.x - 1.5, 0.0, P.pos.z - 4.0, P.pos.x + 0.5, 4.0, P.pos.z - 3.6, "concrete"); var lure_wall: bool = P.lure(B, 0.1); Phys.remove_collider(wall2)
+	for q in pr.list: (q.m as Node3D).queue_free()
+	pr.list.clear(); seed(77); B.kit = "pistol"; B.burst = 1; B.burst_t = 0.0; B.at_pal = true; B.fire_t = 9.0
+	en._fight(B, 1.0 / 60.0, Vector2(pl.pos.x - B.pos.x, pl.pos.z - B.pos.z).length())
+	var b_at := INF; var b_you := INF
+	if pr.list.size() == 1:
+		var q: Dictionary = pr.list[0]; var o: Vector3 = q.pos; var d: Vector3 = (q.vel as Vector3).normalized()
+		var near_of := func(x: Vector3) -> float: return (x - o - d * maxf(0.0, (x - o).dot(d))).length()
+		b_at = near_of.call(P.pos); b_you = near_of.call(pl.pos + Vector3(0, 1.25, 0))
+	check("a gunman about to fire shoots at 응애 instead of you now and then (35% of his bursts), when it is the nearer of the two and he sees it; that burst goes at it",
+		lure_front and not lure_roll and not lure_back and not lure_wall and pr.list.size() == 1 and b_at < b_you, [lure_front, lure_roll, lure_back, lure_wall, pr.list.size(), b_at, b_you])
+	for q in pr.list: (q.m as Node3D).queue_free()
+	pr.list.clear(); B.alert = false; C.alert = false
+	# ---- fallen: it cries, drops and is gone for the rest of the fight; the next fight it is back, whole
+	lines.clear(); P.hurt(5000.0, P.pos); var fell_face := str(P.M.mood); n0 = P.thrown
+	A = null; B.alert = true; run.call(1.5)
+	var gone: bool = not P.up and not P.visible and not P.takes(P.pos) and P.thrown == n0 and fell_face == "cry" and lines == ["응애가 쓰러졌습니다 · 다음 싸움에서 다시 함께합니다"]
+	gm.begin(1); var back: bool = en.pal != null and en.pal != P and en.pal.up and en.pal.hp == MitePal.HP and en.pal.visible
+	check("at nought it cries, drops and is gone in a puff for the rest of the fight (no more stars, nothing more hurts it), and says so; the next fight it is back, whole (1000)", gone and back, [gone, fell_face, lines, back])
+	# ---- 4-3: spared, 응애 comes to your side (no hatch any more) and the ship is won without its chest; it fights on beside you after
+	Store.save.items.jet = 1; lines.clear(); said.clear(); seed(4303)
+	gm.begin(15); var sh: Ship = w.ship; var boss = gm.boss; var made_43 := en.pal == null
+	var clock := [0.0]
+	var run43 := func(sec: float) -> void:
+		for i in roundi(sec * 30.0):
+			clock[0] = float(clock[0]) + 1.0 / 30.0; var now: float = clock[0]
+			pl.update(1.0 / 30.0, cam, now); w.ship.update(1.0 / 30.0, now); en.update(1.0 / 30.0, now); lt.update(1.0 / 30.0); gm.update(1.0 / 30.0)
+	var d2 := Ship.door_mid(sh.doors[1]); pl.pos = Vector3(d2.x, 0, d2.y + 0.8); sh.update(0.02, 0.0); pl.invuln = 1e9; boss.lod = 0.0
+	run43.call(0.1); boss.k.cd = 99.0
+	boss.hp = boss.max_hp * Mite.SPLIT; boss.k.p2_due = true; boss.k.mode = "blowup"; boss.k.t = 0.0; boss.k.boom_n = 0
+	run43.call(4.0); boss.k.cd = 99.0
+	en.damage(boss, 1e6, boss.pos, Vector3(0, 0, 1), false)
+	run43.call(0.9 + Mite.BEG_T + 0.5)
+	var asked := str(boss.k.mode); var money1 := int(Store.save.money); var earned1: int = gm.stats.earned
+	gm.mite_answer(true)
+	var smiled: Array = [str(boss.k.mode), (boss.k.art3.mouths.smile as Node3D).visible]
+	var opened := false; var t_join := -1.0; var at_join := Vector3.ZERO; var join_off := INF; var t := 0.0; var back_on := false; var min_vy := 0.0
+	for i in 600:
+		run43.call(1.0 / 30.0); t += 1.0 / 30.0
+		for h in sh.hatches:
+			if h.open: opened = true
+		if en.pal != null and t_join < 0.0: t_join = t; at_join = en.pal.pos; join_off = at_join.distance_to(MitePal.spot(cam, pl))
+		if not sh.zero_g: back_on = true; min_vy = minf(min_vy, pl.vel.y)
+		if gm.ended: break
+	var J: MitePal = en.pal
+	check("4-3 (1.77.0, the owner's): spared, 응애 thanks you (smiling now), waves, and comes to its place on your right in 1.1 s, shrinking to its size there and cheering: your friend from now on (no hatch opens; until 1.77.0 it got away through one); the emergency gravity comes back (you come down softly) and the ship is won without its chest or its pay",
+		made_43 and asked == "ask" and smiled == ["thanks", true] and str(Store.save.mite) == "spared" and not opened and J != null and J.up and J.hp == MitePal.HP and not boss.alive and absf(t_join - (1.4 + Mite.JOIN_T)) < 0.2 and join_off < 0.3
+		and gm.ended and gm.result == "clear" and Store.save.cleared.has(15) and lt.pending() == null and int(Store.save.money) == money1 and gm.stats.earned == earned1 and not sh.zero_g
+		and back_on and not pl.zero_g and min_vy >= -7.01
+		and lines.has("응애를 살려 주었습니다") and said.has("응애가 동료가 되었습니다 / 스테이지 1~4에서 함께 싸웁니다 · 체력 1,000"),
+		[made_43, asked, smiled, Store.save.mite, opened, J != null, t_join, join_off, gm.ended, gm.result, lt.pending() == null, int(Store.save.money) - money1, sh.zero_g, back_on, pl.zero_g, min_vy, lines, said])
+	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free(); reset_test_state()

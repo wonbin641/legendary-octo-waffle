@@ -46,6 +46,7 @@ class Foe:
 	var state := "move"; var los := false; var los_t := 0.0; var no_los := 0.0; var react := 0.0
 	var seen_t := 0.0; var seen0 := 0.0   # the "!" over it as it has just seen you: how long till it acts (its react), of how long (Hud, Tele, 1.74.0)
 	var fire_t := 1.0; var burst := 0; var burst_t := 0.0; var strafe := 1.0; var strafe_t := 1.0
+	var at_pal := false   # this burst goes at 응애 at your side, not at you (MitePal.lure, 1.77.0)
 	var walk := 0.0; var flinch := 0.0; var idle_t := 0.0; var idle_yaw := 0.0; var has_idle_yaw := false
 	var dead_t := 0.0; var fall_dir := -1.0; var vanish := false; var sid := -1
 	var foot := {}; var foot_r := 0.0; var parts: Array = []; var muzzle := Vector3(0.2, 1.42, 0.62)
@@ -92,6 +93,7 @@ var _far_meshes := {}
 var player: Player
 var cam: Camera3D
 var proj: Proj
+var pal: MitePal = null   # 응애 at your side, spared in 4-3 (1.77.0, the owner's): made by Game.begin, gone with the fight (clear)
 var on_kill: Callable = Callable()   # (foe, weak)
 var say: Callable = Callable()       # a line for the feed
 var hitmark: Callable = Callable()
@@ -647,6 +649,8 @@ func clear() -> void:
 		_drop_stream(e)
 	for f in flying: f[0].queue_free()
 	list.clear(); dying.clear(); flying.clear(); downs.clear()
+	if pal != null and is_instance_valid(pal): pal.queue_free()
+	pal = null
 	if animals.player != null: animals.reset()
 	robots.clear(); toys.clear(); folk.clear()
 
@@ -770,12 +774,15 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 			e.burst -= 1; e.burst_t = G[2] * (0.62 if (e.boss and kit == "pistol") else 1.0)
 			var mz := muzzle_of(e); var lead := 120.0 if kit == "shotgun" else 150.0
 			var aim := Vector3(player.pos.x + player.vel.x * dist / lead, player.pos.y + 1.25, player.pos.z + player.vel.z * dist / lead)
+			if e.at_pal and pal != null and pal.up: aim = pal.pos   # (at 응애 by you, this burst: MitePal.lure)
 			if kit == "shotgun":
 				for k in 7: proj.bullet(mz, aim, 70.0, G[3] * m, 0.9 + dist * 0.05)
 			else: proj.bullet(mz, aim, 95.0 if kit == "deagle" else 80.0, G[3] * m, (0.2 if kit == "deagle" else (0.55 if kit == "smg" else 0.35)) + dist * 0.028 + player.speed_xz * 0.08 - (0.15 if e.boss else 0.0))
 			Snd.play(FAR_SHOT.get(kit, "shot_far"), 1.0, mz)   # each gun its own voice at a distance (the browser game's farShot)
 		return true
-	if e.fire_t <= 0.0: e.burst = 4 if (e.boss and kit == "pistol") else randi_range(G[0], G[1]); e.burst_t = 0.0; e.fire_t = randf_range(G[4], G[5]) * (0.7 if e.boss else 1.0)
+	if e.fire_t <= 0.0:
+		e.burst = 4 if (e.boss and kit == "pistol") else randi_range(G[0], G[1]); e.burst_t = 0.0; e.fire_t = randf_range(G[4], G[5]) * (0.7 if e.boss else 1.0)
+		e.at_pal = pal != null and pal.lure(e)   # (now and then at 응애, when it is the nearer and he sees it, 1.77.0)
 	return false
 
 func _animate(e: Foe, sp: float, dt: float, aim: bool) -> void:

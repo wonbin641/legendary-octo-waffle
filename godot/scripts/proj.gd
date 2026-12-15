@@ -165,6 +165,7 @@ func blast(c: Vector3, radius: float, dmg: float, hits_enemies: bool) -> void:
 	var body := Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z); var d := c.distance_to(body)
 	player.shake = maxf(player.shake, clampf(0.9 - d * 0.04, 0.0, 0.9)); player.punch(clampf(1.0 - d / 25.0, 0.0, 1.0))   # (and its zoom punch, 1.74.0)
 	if d < radius and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z)): player.hurt(dmg * (1.0 - d / radius), c, "body")
+	if enemies.pal != null: enemies.pal.blast(c, radius, dmg)   # (응애 by you as well, 1.77.0)
 	if hits_enemies and enemies.robots.mite != null: enemies.robots.mite.blast_spikes(c, radius)   # (4-3: 응애's spike missiles caught in it go down too)
 	_crates_near(c, radius)
 	if hits_enemies: enemies.splash(c, radius, dmg)
@@ -307,6 +308,7 @@ func update(dt: float) -> void:
 			var hy0 := player.pos.y + 0.1; var hy1 := player.pos.y + Player.HEIGHT
 			var steps := maxi(3, ceili((p.vel as Vector3).length() * dt / 0.3))
 			var mine: bool = p.team == "us"
+			var pal: MitePal = enemies.pal if not mine else null   # (응애 at your side takes the enemies' rounds as you do, 1.77.0)
 			var near: Array = tm.bullet_cands(p.pos, p.pos + p.vel * dt, p.team) if tm != null else []   # (stage 5's team modes: the toys of the other side by its way)
 			for s in steps:
 				p.pos += p.vel * (dt / steps)
@@ -317,6 +319,7 @@ func update(dt: float) -> void:
 						if p.gun == "shotgun" and on_wet.is_valid(): on_wet.call()
 						break
 					if not p.whiz and dd < 1.5: p.whiz = true; Snd.play("whiz", 1.0, p.pos)
+					if pal != null and pal.takes(p.pos): pal.hurt(p.dmg, p.src); dead = true; break
 				for u in near:
 					if tm.bullet_hits(u, p.pos): enemies.cause = p.gun; tm.bullet_hit(u, p.pos, p.dmg, p.vel, p.src); enemies.cause = ""; dead = true; break
 				if dead: break

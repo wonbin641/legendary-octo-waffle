@@ -51,6 +51,10 @@ export CLOUDFLARE_API_TOKEN=...   CLOUDFLARE_ACCOUNT_ID=...
 npx wrangler deploy                                         # 코드를 고친 뒤에는 이것만 (비밀값과 데이터베이스는 그대로)
 ```
 
+올린 기록(최근 것부터):
+
+- 2026-12-15, 게임 1.77.0 무렵: 12월 코드 리뷰의 B-2 고침(한꺼번에 보낸 요청이 아이디별 실패 한도 10번과 주소별 가입 한도를 넘던 것: 시도를 검사하기 전에 한 문장으로 셈, `src/index.js`)을 이 판의 주인이 "b2올리고"라고 해서 올렸습니다. 올리기 전에 `npm test` 37가지가 모두 통과했고, 올린 뒤 서버의 `GET /`가 `{"ok":true,"name":"yarr07-accounts","v":1}`로 답했습니다. Cloudflare의 버전 ID는 `7cb98c67-ebd0-48c1-9650-dbaa0246bb97`이고, 되돌릴 때 쓸 바로 전 버전은 `6dc8f380-ee7f-44ea-9369-905fc7ff3c98`입니다(`npx wrangler rollback 6dc8f380-ee7f-44ea-9369-905fc7ff3c98`). 데이터베이스와 비밀값은 그대로입니다.
+
 처음 한 번(이미 해 둠): 계정의 workers.dev 이름을 `yarr07`로 정하고(Cloudflare가 저절로 붙이는 이름은 가입한 이메일에서 따오므로 미리 정함), 데이터베이스를 만들어 `schema.sql`을 넣고, 비밀값을 정했습니다.
 
 ```bash

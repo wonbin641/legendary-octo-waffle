@@ -167,6 +167,7 @@ func begin(stage_: int) -> void:
 		var d = open_spot(0.0, 58.0)
 		if d != null: world.start = d; player.reset(d.x, d.z, d.yaw); player.invuln = 1.5
 	populate()
+	if MitePal.joins(stage): enemies.pal = MitePal.make(self)   # (응애 at your side: spared in 4-3, stages 1 to 4 but 4-3, 1.77.0, the owner's)
 	if world.toy != null: enemies.toys.warm()   # (the wind-up robots' poses and faces made now, not at the first sight of each)
 	if world.toy != null: fx.warm()   # (the bottle rockets' smoke, sparks and peonies: their layers and shaders made ready now, not at the first rocket)
 	if world.village != null: world.village.drop_ghosts()   # (stage 2: the crates out in the village only kept the zombies where the browser game puts them)
@@ -379,6 +380,7 @@ func update(dt: float) -> void:
 	if world.lab != null: world.lab.update(dt)
 	if world.ship != null: world.ship.update(dt, clock)
 	if world.safari != null: world.safari.update(dt)
+	if enemies.pal != null: enemies.pal.update(dt)
 	enemies.animals.bleed_update(dt); enemies.animals.roar_cd -= dt
 	# the needle: lower the gun, in it goes, and at 0.82 s the antidote takes
 	if inject_on:
@@ -435,16 +437,20 @@ func tame(e: Enemies.Foe) -> void:
 func ask_mite(e: Enemies.Foe) -> void:
 	if ended: return
 	_say(on_ask, [e])
-## your answer: let it go (it gets away through a hatch, to be met again elsewhere: no chest, no pay) or finish it (the boss's
-## chest and pay; the owner's own reward for it is to come)
+## your answer: spare it (it comes to your side, your friend from now on, 1.77.0, the owner's: no chest, no pay) or finish it
+## (the boss's chest, its laser rifle in it, 1.54.0, and its pay)
 func mite_answer(spare: bool) -> void:
 	if ended or boss == null or not boss.alive: return
 	enemies.robots._mite().answer(boss, spare)
-	say_feed("응애를 살려 보냈습니다" if spare else "응애를 처치하기로 했습니다")
-## let go, it is away and the gravity is back: the ship is won (without its chest)
+	say_feed("응애를 살려 주었습니다" if spare else "응애를 처치하기로 했습니다")
+## spared, it has come to your side (Mite's "join"): 응애 floating to your right from here (MitePal), cheering
+func pal_join(at: Vector3, yaw: float) -> void:
+	if enemies.pal == null: enemies.pal = MitePal.make(self, at)
+	enemies.pal.yaw = yaw; enemies.pal.rotation.y = yaw; enemies.pal.joined()
+## spared, it is at your side and the gravity is back: the ship is won (without its chest)
 func spared_done() -> void:
 	if ended: return
-	boss = null; _say(banner, ["응애를 살려 보냈습니다", "해치 속으로 사라졌습니다 · 언젠가 다른 곳에서 다시 만날지도 모릅니다", 3.0])
+	boss = null; _say(banner, ["응애가 동료가 되었습니다", "스테이지 1~4에서 함께 싸웁니다 · 체력 1,000", 3.0])
 	finish()
 
 ## the giant gorilla's leap: coming down on you is the end

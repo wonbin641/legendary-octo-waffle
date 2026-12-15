@@ -26,6 +26,12 @@ var loadout: Array = ["pistol", null, null, null, null, null, null]
 var none := false
 var busy := 0.0
 var cooldown := 0.0
+## a steady gun's (Weapons "steady", 1.77.0, the owner's: the machine guns 15 a second at any frame rate): how long ago,
+## within this frame, its wait ran out. The shot it fires now takes that off the next wait, so the time a frame leaves over
+## counts toward the next shot (until then every gun threw it away: the wait came out a whole number of frames, and the
+## gun fired less often the fewer frames a second, the review's E-13). Set by update, used by fire
+var _late := 0.0
+const STEADY_EPS := 1e-6   # (a wait that comes out a hair over nought by rounding is nought: 1/15 s is four 1/60 s frames)
 var reload_t := 0.0
 var reload_half := false
 var switch_t := 0.0
@@ -289,7 +295,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 		if s.reserve > 0: start_reload()
 		else: _say(hint, ["탄약 없음 · 다른 총으로", 2.0])   # (no shop in a fight since 1.76.0, so no "상점에서 채우거나")
 		return
-	s.mag -= 1; cooldown = W.rate; shots += 1; since_shot = 0.0; shot_by = cur; var hit_snd := false
+	s.mag -= 1; cooldown = W.rate - (_late if W.get("steady", false) else 0.0); _late = 0.0; shots += 1; since_shot = 0.0; shot_by = cur; var hit_snd := false
 	shot_ages.insert(0, 0.0)
 	if shot_ages.size() > LaserArt.CASES: shot_ages.resize(LaserArt.CASES)
 	var lz := cur == "laser"   # 응애's laser pointer rifle (1.54.0): a bolt of green light, and where it strikes it burns (_laser_hit)
@@ -571,7 +577,8 @@ func update(dt: float) -> void:
 	throws.update(dt)
 	var W := w()
 	_auto_crate(); _melee_update(dt); _heat_update(dt)
-	cooldown = maxf(0.0, cooldown - dt)
+	var cd0 := cooldown; cooldown = maxf(0.0, cooldown - dt); _late = 0.0
+	if W.get("steady", false) and cd0 > 0.0 and cooldown <= STEADY_EPS: cooldown = 0.0; _late = clampf(dt - cd0, 0.0, dt)   # (its wait ran out partway through this frame: _late)
 	_corpse_shot(dt)
 	bloom = maxf(0.0, bloom - dt * (0.02 if (trigger and W.auto) else 0.09))
 	if _pump_t > 0.0:

@@ -14,9 +14,10 @@ extends RefCounted
 ##   as they spread at you (1.57.0, the owner's; a gap between their arms is the way out), a turning spray of them, or it dashes
 ##   into you;
 ## - its health gone, the saucer breaks, its glass dome flies off, and the mite itself (picture 1) floats up to you, its eyes wet,
-##   its hands together, and begs: the question (Game.ask_mite). Let go, it thanks you and gets away through a hatch in the floor
-##   (to come back in another stage: Store.save.mite); finished, it vanishes and leaves the boss's chest (the owner's reward is to
-##   come). Either way the emergency gravity comes on and the stage is won.
+##   its hands together, and begs: the question (Game.ask_mite). Spared, it thanks you and comes to your side, your friend
+##   from now on (1.77.0, the owner's: MitePal, in stages 1 to 4; Store.save.mite; until then it got away through a hatch in the
+##   floor); finished, it vanishes and leaves the boss's chest, its laser rifle in it (1.54.0). Either way the emergency gravity
+##   comes on and the stage is won.
 ## The robot's legs are placed each frame (each foot planted till its place has moved a stride on, then stepping there; a two-bone
 ## bend at the knee to reach it); the robot itself never collides with anything (you are pushed out of its body).
 
@@ -120,7 +121,7 @@ func guard(e: Enemies.Foe, dmg: float) -> float:
 	var k := e.k
 	if not k.has("form"): return dmg
 	var mode: String = k.get("mode", "")
-	if mode in ["smash", "blowup", "rise", "break", "beg", "ask", "thanks", "flee", "poof"] or k.get("p2_due", false) or k.form == "mite": return 0.0
+	if mode in ["smash", "blowup", "rise", "break", "beg", "ask", "thanks", "join", "poof"] or k.get("p2_due", false) or k.form == "mite": return 0.0
 	if k.form != "saucer":
 		var floor_hp := e.max_hp * SPLIT
 		if e.hp - dmg <= floor_hp: e.hp = floor_hp; k.p2_due = true; return 0.0
@@ -679,7 +680,7 @@ func _break(e: Enemies.Foe, dt: float) -> void:
 		k.art3 = M; MiteArt.face(M, "beg"); _set_form(e, "mite"); e.pos = at; k.mode = "beg"; k.t = 0.0; k.from = at
 		Snd.play("mite_beg", 1.0, at)
 
-## the bare mite: up to you, begging; then the question. After it: thanking you and away to a hatch, or gone
+## the bare mite: up to you, begging; then the question. After it: thanking you and to your side (1.77.0), or gone
 func _bare(e: Enemies.Foe, dt: float) -> void:
 	var k := e.k; var M: Dictionary = k.art3; var mg: Node3D = M.g; var P = R.player
 	var eye: Vector3 = P.pos + Vector3(0, Player.EYE, 0); var fwd := Vector3(-sin(P.yaw) * cos(P.pitch), sin(P.pitch), -cos(P.yaw) * cos(P.pitch))
@@ -690,16 +691,16 @@ func _bare(e: Enemies.Foe, dt: float) -> void:
 			e.pos = (k.from as Vector3).lerp(want, _ease(minf(1.0, float(k.t) / 1.6))) + Vector3(0, sin(float(k.spin) * 2.0) * 0.06, 0)
 			e.yaw = atan2(eye.x - e.pos.x, eye.z - e.pos.z); MiteArt.move(M, float(k.spin), "beg")
 			if k.mode == "beg" and float(k.t) >= BEG_T: k.mode = "ask"; R.game.ask_mite(e)
-		"thanks":   # spared: it brightens, waves, and is off to the nearest hatch
+		"thanks":   # spared: it brightens, waves, and comes to your side (1.77.0, the owner's: your friend from now on; until then it got away through a hatch)
 			MiteArt.move(M, float(k.spin), "wave"); e.pos += Vector3(0, sin(float(k.spin) * 5.0) * 0.004, 0)
-			if float(k.t) >= 1.4:
-				var sh: Ship = R.world.ship; k.hatch = sh.near_hatch(e.pos); sh.open_hatch(int(k.hatch)); k.mode = "flee"; k.t = 0.0; Snd.play("mite_yay", 1.0, e.pos)
-		"flee":
-			var sh2: Ship = R.world.ship; var Hh: Dictionary = sh2.hatches[int(k.hatch)]; var to := Vector3(Hh.x, float(Hh.y) + 0.2, Hh.z)
-			var d := to - e.pos; var l := d.length(); e.pos += d.limit_length(7.5 * dt); e.yaw = atan2(d.x, d.z)
-			MiteArt.move(M, float(k.spin), "cheer")
-			if l < 2.0: mg.scale = Vector3.ONE * maxf(0.05, l / 2.0)
-			if l < 0.4 or float(k.t) > 12.0: mg.visible = false; ending = "spared"; end_t = 0.0; end_hatch = int(k.hatch); R.en.vanish(e)
+			if float(k.t) >= 1.4: k.mode = "join"; k.t = 0.0; k.from = e.pos; Snd.play("mite_yay", 1.0, e.pos)
+		"join":   # to its place on your right (MitePal.spot), shrinking to a friend's size as it comes, cheering; there MitePal takes over
+			var want: Vector3 = MitePal.spot(R.en.cam, P) - Vector3(0, MitePal.MID * MitePal.SCALE, 0); var u := _ease(minf(1.0, float(k.t) / JOIN_T))
+			e.pos = (k.from as Vector3).lerp(want, u); mg.scale = Vector3.ONE * lerpf(1.0, MitePal.SCALE, u)
+			e.yaw = lerp_angle(e.yaw, atan2(eye.x - e.pos.x, eye.z - e.pos.z), minf(1.0, dt * 6.0)); MiteArt.move(M, float(k.spin), "cheer")
+			if u >= 1.0:
+				mg.visible = false; ending = "spared"; end_t = 0.0
+				R.game.pal_join(e.pos + Vector3(0, MitePal.MID * MitePal.SCALE, 0), e.yaw); R.en.vanish(e)
 		"poof":   # finished: it cries a moment, then is gone in a puff of sparkles
 			MiteArt.move(M, float(k.spin), "")
 			if float(k.t) >= 0.9:
@@ -707,8 +708,8 @@ func _bare(e: Enemies.Foe, dt: float) -> void:
 				Snd.play("mite_poof", 1.0, e.pos); mg.visible = false; ending = "killed"; end_t = 0.0
 				e.k.poof = true; R.en.kill(e, false, null)
 static func _ease(t: float) -> float: return t * t * (3.0 - 2.0 * t)
+const JOIN_T := 1.1   # (spared: how long it takes to come to your side)
 
-var end_hatch := -1
 ## the answer to the question (Game.mite_answer): let it go, or finish it
 func answer(e: Enemies.Foe, spare: bool) -> void:
 	var k := e.k; var M: Dictionary = k.art3; k.t = 0.0
@@ -784,10 +785,9 @@ func tick(dt: float) -> void:
 	_rings(dt)
 	_floaters(dt)
 	_draw_spikes(); _draw_stars()
-	# after the answer: the hatch shut behind it, the gravity back, and the stage won
+	# after the answer: the gravity back, and the stage won
 	if ending != "":
 		end_t += dt
-		if ending == "spared" and end_t >= 0.7 and end_hatch >= 0 and R.world.ship != null: R.world.ship.shut_hatch(end_hatch); end_hatch = -1
 		if end_t >= 0.8 and R.world.ship != null and R.world.ship.zero_g: R.world.ship.restore_gravity()
 		if ending == "spared" and end_t >= 0.8 + Ship.GRAV_BACK + 0.6 and not R.game.ended: R.game.spared_done(); ending = "done"
 

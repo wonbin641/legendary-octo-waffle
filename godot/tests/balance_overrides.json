@@ -2,7 +2,8 @@
 	"_note": "Numbers (and words: notes) the owner of this port set apart from the browser game's (reference_stage1.json keeps the browser game's own). The checks compare the port's weapons with the reference, these taking the place of the reference's where they are named.",
 	"weapons": {
 		"rocket": {"price": 150000, "rent": 45000, "browser": {"price": 300000, "rent": 90000}},
-		"lmg": {"mag": 120, "since": "1.43.3: the machine gun's box, the owner's rule", "browser": {"mag": 240}}
+		"smg": {"rate": 0.06666666666666667, "since": "1.77.0: 15 shots a second at any frame rate, the owner's rule (the browser game's 0.045 s, a wait counted in whole frames, fired 20 a second at 60 fps and 15 at 30: the review's E-13)", "browser": {"rate": 0.045}},
+		"lmg": {"mag": 120, "rate": 0.06666666666666667, "since": "1.43.3: the machine gun's box, the owner's rule; 1.77.0: 15 shots a second at any frame rate, the owner's rule (the browser game's 0.05 s fired 15 a second at 60 fps, 18 at 144, 20 at 20)", "browser": {"mag": 240, "rate": 0.05}}
 	},
 	"notes": {
 		"lmg": {"note": "탄창 120발 · 한 발에 1°C씩 달아올라 100°C가 되면 6초 동안 멈춤(연기) · 쏘지 않으면 초당 40°C씩 식음 · 다른 총으로 바꾸면 바로 식음 · 이동속도 10% 감소", "since": "1.34.0: the machine gun's heat, the owner's rule (Guns.HEAT_MAX); 1.43.3: its box of 120; 1.45.0: it jams at 100°C, not 120",
