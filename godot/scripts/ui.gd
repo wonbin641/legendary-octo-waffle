@@ -885,7 +885,7 @@ func _stage_press(s: int) -> void:
 ## there is nothing to fight with, the briefing stays up to say so
 func start_now(s: int) -> void:
 	if not Store.stage_open(s) or not BUILT.has(s): return
-	open_brief(s); _deploy()
+	_brief(s); _deploy()
 
 ## a finger (or the mouse) drawn sideways over the board turns its page (more than 40 points); one that moved sideways at all picks no
 ## stage as it lifts
@@ -1180,7 +1180,7 @@ func refresh_menu() -> void:
 	d_gain = Game.bounty(sel) if open and built else 0   # (the boss's bounty, on 출동: none on a replay, 1.66.0)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: d_go.add_theme_color_override(c, Color(NIGHT, 0.0) if d_gain > 0 else NIGHT)   # (drawn by _draw_go then)
 	d_go.queue_redraw()
-	d_msg.text = ("스테이지 %s을 깨면 열립니다" % Store.STAGE_TAG[Store.NEEDS[sel]] if Store.NEEDS.has(sel) else "") if not open else ("" if built else "이 스테이지는 아직 Godot판에 옮기지 않았습니다")
+	d_msg.text = ("스테이지 %s 깨면 열립니다" % Races.josa(Store.STAGE_TAG[Store.NEEDS[sel]], "을를") if Store.NEEDS.has(sel) else "") if not open else ("" if built else "이 스테이지는 아직 Godot판에 옮기지 않았습니다")   # (을 or 를 as the tag is said: "4-2를", "6-A를", 1.76.1, the review's E-6)
 	if Store.SOON.has(sel): d_msg.text = "준비 중인 스테이지입니다 · 맵이 정해지면 열립니다"
 	_fit_detail(); board.queue_redraw(); view.queue_redraw()
 
@@ -1210,7 +1210,13 @@ func _fit_detail() -> void:
 
 func _to_brief() -> void:
 	if not Store.stage_open(sel) or not BUILT.has(sel): return
-	open_brief(sel)
+	_brief(sel)
+## the briefing, through the game's own way to it where there is one (main: its state the briefing's, so its music is the briefing's
+## and the back button goes to the menu, as from the results' 다시 하기; 1.76.1, the review's E-1: from the menu's 출동 the game
+## stayed in the menu's state, the music silent and Android's back going to the 초기화면)
+func _brief(s: int) -> void:
+	if do_again.is_valid(): do_again.call(s)
+	else: open_brief(s)
 
 # ================= the shop =================
 func _build_shop() -> void:
@@ -2477,7 +2483,10 @@ func render_altar() -> void:
 		for it: Array in items:
 			var b := btn(str(it[1]), "primary" if picked.has(it[0]) else "ghost", func() -> void: cb.call(it[0]); render_altar())
 			b.disabled = off.has(it[0]); b.set_meta("pick", it[0]); fl.add_child(b)
-	if not (rm.mode is ModeRaid):   # (6-A's party is one of each people: each keeps his own)
+	if rm.mode is ModePlain:   # (6-2 and the caldera's 건물 소환전: the people picked on the briefing is your landmark's, and its record and
+		# first win's are kept for it; changed here, a win as an elf went down as the orcs', 1.76.1, the review's C-3)
+		al_body.add_child(lbl("출전한 종족 · %s (%s) · 우리 건물이 이 종족의 것이라 브리핑에서만 고릅니다" % [str(Races.R[f.race].name), str(Races.R[f.race].weapon)], f_body, 13, INK, true))
+	elif not (rm.mode is ModeRaid):   # (6-A's party is one of each people: each keeps his own)
 		row.call("종족 (다른 종족의 각인은 값을 돌려받습니다)", Races.ORDER.map(func(r): return [r, Races.R[r].name]), [f.race], func(r) -> void:
 			rm.become(f, str(r)); Store.settings.realmRace = str(r); Store.persist_settings())
 	else: al_body.add_child(lbl("지금 맡은 동료 · %s (%s) · 다른 동료의 각인은 Tab으로 교대한 뒤에" % [str(Races.R[f.race].name), str(Races.R[f.race].weapon)], f_body, 13, INK, true))
@@ -2692,7 +2701,7 @@ func show_result(kind: String) -> void:
 	var nx: Array = Store.next_stages(game.stage) if clear_ else []
 	for i in 2:
 		var b: Button = [ov.next, ov.next2][i]; b.visible = i < nx.size()
-		if i < nx.size(): b.set_meta("st", nx[i]); b.text = "스테이지 %s%s" % [Store.STAGE_TAG[nx[i]], "으로" if Store.STAGE_TAG[nx[i]].ends_with("1") or Store.STAGE_TAG[nx[i]].ends_with("3") else "로"]; b.disabled = not BUILT.has(nx[i])
+		if i < nx.size(): b.set_meta("st", nx[i]); b.text = "스테이지 %s" % Races.josa(Store.STAGE_TAG[nx[i]], "으로"); b.disabled = not BUILT.has(nx[i])   # (으로 or 로 as the tag is said: "1-1로", "3으로", "6-1로"; 1.76.1, the review's E-6)
 	var all_done: bool = Store.playable().all(func(s): return Store.save.cleared.has(s))
 	ov.best_head = (("모든 스테이지를 깼습니다 · " if all_done else ("탑을 떠나 번 돈을 챙겼습니다 · " if Store.realm(game.stage) != "" else "헬기로 탈출해 번 돈을 챙겼습니다 · ")) if clear_ else ("탈출하지 못해 이번에 번 %s을 잃었습니다 · " % Store.won(st.earned) if st.earned > 0 else ""))
 	if md != null: ov.best_head = (("이겨서 번 돈을 챙겼습니다 · 최고 기록 " + Store.fmt_time(float(Store.save.best.get(md.record_key(), 0)))) if clear_ else ("져서 이번에 번 %s을 잃었습니다" % Store.won(st.earned) if st.earned > 0 else "다시 도전해 보세요")) + " · "

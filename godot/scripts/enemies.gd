@@ -248,7 +248,7 @@ func part_centre(e: Foe, p: Dictionary) -> Vector3:
 func raycast(o: Vector3, d: Vector3, max_t: float):
 	var best := max_t; var hit: Foe = null; var r_mult := 1.0; var r_weak := false; var r_bomb := false
 	for e in list:
-		if not e.alive: continue
+		if not e.alive or e.ridden: continue   # (your own mount: shots go past it, as the browser game's; its head was in the way of a shot 2.5-5 m ahead, 1.76.1, the bug notes' 3)
 		if (e.pos.x - o.x) * d.x + (e.pos.z - o.z) * d.z < -2.0 * e.scale: continue
 		for p in (e.down_parts if e.downed else e.parts):
 			var c := part_centre(e, p); var oc := o - c; var pr: float = p.r * e.scale
@@ -264,7 +264,7 @@ func raycast(o: Vector3, d: Vector3, max_t: float):
 func assist(o: Vector3, d: Vector3, max_ang: float, max_dist: float):
 	var best_score := INF; var best = null
 	for e in list:
-		if not e.alive or not e.g.visible or (skip_calm and calm(e)): continue
+		if not e.alive or not e.g.visible or e.ridden or (skip_calm and calm(e)): continue   # (never your own mount, 1.76.1)
 		var md := max_dist * (0.5 if (e.toy and toys.camo(e)) else 1.0)   # a plastic soldier gone still: aim help reaches half as far
 		for p in (e.down_parts if e.downed else e.parts):
 			var v := part_centre(e, p) - o; var dist := v.length()
@@ -431,7 +431,7 @@ func _zombie(e: Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> vo
 func kill(e: Foe, weak: bool, dir) -> void:
 	var seen: bool = e.g.visible
 	e.alive = false; e.dead_t = 0.0; e.bar.visible = false; e.g.visible = true
-	_drop_laser(e)
+	_drop_laser(e); _drop_stream(e)
 	if e.K.get("vest", false):   # the vest goes off (at once if the bomb itself was hit, or he set it off)
 		var now := e.self_det or e.vest_shot; proj.bomb(e.pos, 0.02 if now else 0.3)
 		if now: e.vanish = true
@@ -456,7 +456,7 @@ func kill(e: Foe, weak: bool, dir) -> void:
 func vanish(e: Foe) -> void:
 	if not e.alive: return
 	e.alive = false; e.vanish = true; e.dead_t = 0.0; e.bar.visible = false; list.erase(e); dying.push_back(e)
-	_drop_laser(e)
+	_drop_laser(e); _drop_stream(e)
 	if fx: fx.puff(e.pos, 3, 0.3, 0.4)
 
 ## a sniper's laser goes with him (it hangs under this node, not his body: freed with the body later, a red line lit as he fell
@@ -592,7 +592,7 @@ func splash(c: Vector3, radius: float, dmg: float, skip = null) -> void:
 func _splash(c: Vector3, radius: float, dmg: float, skip) -> void:
 	var mine := yours; yours = false; var best: Foe = null; var bk := -1.0   # (yours: the number shows over the one nearest the blast)
 	for e in list.duplicate():
-		if e == skip: continue
+		if e == skip or e.ridden: continue   # (nor your own mount: your rocket 5 m ahead killed it, and paid you for it, 1.76.1, the bug notes' 3)
 		var d := Vector3(e.pos.x - c.x, e.pos.y + 1.0 - c.y, e.pos.z - c.z).length()
 		if d > radius + e.R: continue
 		var mid := Vector3(e.pos.x, e.pos.y + e.H * 0.6, e.pos.z)
@@ -644,10 +644,19 @@ func clear() -> void:
 	for e in list + dying:
 		e.g.queue_free(); e.bar.queue_free()
 		if e.laser: e.laser.queue_free()
+		_drop_stream(e)
 	for f in flying: f[0].queue_free()
 	list.clear(); dying.clear(); flying.clear(); downs.clear()
 	if animals.player != null: animals.reset()
 	robots.clear(); toys.clear(); folk.clear()
+
+## the 4-2 queen's honey stream hangs in the world, not on her (Bees._honey_stream): it goes as she falls, or as the stage
+## does (1.76.1, the review's D-3: killed as she drank, the stream stayed in the air, in the menu and in the next stages too)
+func _drop_stream(e: Foe) -> void:
+	if e.k.has("stream"):
+		var n = e.k.stream
+		if is_instance_valid(n): (n as Node).queue_free()
+		e.k.erase("stream")
 
 # ---------------- the people's AI ----------------
 func stop_dist(e: Foe) -> float:
@@ -987,8 +996,8 @@ func update(dt: float, _time: float) -> void:
 				mvx = (fx * fwd - fz * e.strafe * 0.6) * e.speed * 0.55; mvz = (fz * fwd + fx * e.strafe * 0.6) * e.speed * 0.55
 			_turn_toward(e, face_yaw, 9.0 if melee else 7.0, dt)
 			e.react -= dt; e.seen_t = maxf(0.0, e.seen_t - dt)
-			if e.no_los > 1.6 or dist > e.K.range + 6.0:
-				e.state = "move"; e.flame_on = 0.0; e.seen_t = 0.0
+			if (e.no_los > 1.6 or dist > e.K.range + 6.0) and e.fuse <= 0.0:   # (a bomber's lit fuse burns on to its end whether he sees you or not: it stood still where it was, and he walked on with his arms up and his vest flashing to go off far from you whenever he saw you again, 1.76.1, the review's D-10)
+				e.state = "move"; e.flame_on = 0.0; e.seen_t = 0.0; e.aim_t = 0.0   # (a sniper's aim let go with you: seen again he aims afresh, his laser the whole 1.3 s before the shot; it went on from what was left, 0.3 to 0.5 s, 1.76.1, D-10)
 				if e.laser: e.laser.visible = false
 			if e.react <= 0.0 and (e.los or melee) and e.alive and _fight(e, dt, dist): mvx *= 0.4; mvz *= 0.4
 			if not e.alive: continue   # a bomber who has just gone off

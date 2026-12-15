@@ -7,6 +7,7 @@ extends RefCounted
 const HALF := 54.0
 const CEIL := 15.0
 const FIRST := 10.0
+const SEQ_FIRST := 5.0   # 3-2's first cage opens this far in (the others each as the one before it is emptied)
 const STEP := 15.0
 const WIN := {"w": 8.0, "y0": 5.0, "y1": 10.0, "depth": 5.0}
 const LION_SCALE := 1.5   # the lions: fewer (half), and half as big again (and as tough): the owner's rule
@@ -234,7 +235,7 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 	for def: Dictionary in CAGES:
 		var c := def.duplicate(); c.open = false; c.open_at = FIRST + STEP * (int(def.n) - 1); c.opened_t = 0.0; c.panels = []; c.animals = []; c.clang = false; c.held = false; c.last_beep = 0; c.boss = def.get("boss", false)
 		if seq:   # 3-2: the first opens 5 s in, every other one waits for the one before it to be emptied
-			if int(def.n) == 1: c.open_at = 5.0
+			if int(def.n) == 1: c.open_at = SEQ_FIRST
 			else: c.held = true; c.open_at = INF
 		var st := MeshInstance3D.new(); var sm := PlaneMesh.new(); sm.size = Vector2(c.w - 0.4, c.d - 0.4); st.mesh = sm; st.material_override = straw; st.position = Vector3(c.x, 0.012, c.z); G.add_child(st)
 		# hazard stripes just outside the bars

@@ -34,8 +34,23 @@ func _tell(name: String, ok: bool, info) -> void:
 	if not ok: fails += 1
 	ledger.note(name, ok)
 
+## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1 and G-3): an error no check
+## expected fails the run, as does a run that told no check (an --only that names no block of it) or one that never ends
+var watch = preload("res://tests/watch.gd").new()
+const ONLY := ["title", "input", "shop", "skill"]
+const LIMIT_S := 900.0
+## the run's own checks (watch.verdicts): told in both modes, not in the ledger
+func _harness(name: String, ok: bool, info = "") -> void:
+	print(("ok   " if ok else "FAIL ") + name + ((" " + str(info)) if str(info) != "" else ""))
+	if not ok: fails += 1
+func _limit() -> void:
+	await get_tree().create_timer(LIMIT_S, true, false, true).timeout
+	_harness("the run ended within %d s" % int(LIMIT_S), false, "%d checks told by then" % told)
+	print("%d FAILED" % fails); get_tree().quit(1)
+
 ## the end of a run: how many checks it told, the ledger written, and the verdict
 func _end() -> void:
+	for v: Array in watch.verdicts(told): _harness(v[0], v[1], v[2])
 	print("%d %s checks told" % [told, "final" if final_mode else "everyday"])
 	ledger.save(final_mode); print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
@@ -55,6 +70,8 @@ func _differs(a: Image, b: Image) -> float:
 	return float(hit) / maxf(1.0, n)
 
 func _ready() -> void:
+	OS.add_logger(watch)   # (first: every error from here on is heard)
+	_limit()
 	Store.ephemeral = true   # (nothing the checks write reaches this machine's own save and settings)
 	Cloud.mute()   # (whoever is signed in on this machine: the checks' saves go to no account)
 	main = load("res://main.tscn").instantiate(); add_child(main)
@@ -66,7 +83,8 @@ func _ready() -> void:
 	var only := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="): only = arg.trim_prefix("--only=")
-	if only == "" or only == "title": await _title_check(); await _title_look_check()
+	if only != "": _harness("--only names a block of this test " + str(ONLY), only in ONLY, only)
+	if only == "" or only == "title": await _title_check(); await _title_look_check(); await _brief_check(); await _left_on_check()
 	if only == "input": await _input_check()
 	if only == "" or only == "shop": await _shop_check()
 	if only == "" or only == "skill": await _skill_check()
@@ -192,6 +210,62 @@ func _title_check() -> void:
 		[t_open, t_issues, rects, hard, m_issues, chip, esc_back, easy, chip_back])
 	check("the words beside the mouse go with the 초기화면: up as a box was clicked, none are left there when Esc brings it back (1.69.0), nor any for the box Esc's return gives the focus (1.70.0); the mouse onto a box takes them from the keyboard", h_gone and k_mouse, [h_gone, k_mouse])
 	Store.save = keep_s; main.apply_settings(); main.to_menu(); await _frames()
+
+## the menu's 출동 (1.76.1, the review's E-1): the briefing it opens is the game's briefing, as the one from the results' 다시 하기
+## is: stage 1's song made ready, Android's back to the 메인메뉴 (it went to the 초기화면, no music). And 4-3's question (the
+## review's E-3): left as 응애 begs by the error card's 메인 메뉴로, it goes with the fight (it stayed over the menu, its answers dead)
+func _brief_check() -> void:
+	var ui = main.ui; main.to_menu(); await _frames()
+	ui._stage_press(1); ui.d_go.pressed.emit(); await _frames(2)
+	var b_menu: Array = [main.state, ui.cur, main.back_action(main.state, ui.cur, not ui.back_stack.is_empty()), main.music_ctx(0.0)]
+	ui.do_menu.call(); await _frames(2); var b_back: Array = [main.state, ui.cur]
+	main.command("start 1"); await _frames(3)
+	if main.state == "cutscene": main.command("skip"); await _frames(3)
+	main._ask(null); await _frames(2); var a_up: Array = [main.state, ui.ask_root.visible]
+	print("(a script error on purpose follows: the error card over 4-3's question)")
+	watch.expect(true); main.command("qa error"); await _frames(3); watch.expect(false)
+	var a_card: String = ui.cur; ui.do_error.call("menu"); await _frames(3)
+	var a_left: Array = [main.state, ui.cur, ui.ask_root.visible]
+	main.command("start 1"); await _frames(3)
+	if main.state == "cutscene": main.command("skip"); await _frames(3)
+	var a_next: bool = ui.ask_root.visible
+	check("the menu's 출동 opens the game's briefing (stage 1's song made ready, back goes to the 메인메뉴), and 4-3's question left by the error card's 메인 메뉴로 goes with the fight, over neither the menu nor the next stage (1.76.1, the review's E-1 and E-3)",
+		b_menu == ["brief", "brief", "menu", {"warm": "yard"}] and b_back == ["menu", "menu"] and a_up == ["ask", true] and a_card == "error" and a_left == ["menu", "menu", false] and not a_next,
+		[b_menu, b_back, a_up, a_card, a_left, a_next])
+	main.to_menu(); await _frames()
+
+## what went on drawing unseen (1.76.1, the review's F-1 and F-2): the finishing pass's bloom where the quality ladder had turned
+## it off, back on with any setting, a pause or a sortie; a boss chest's card, its gun turning in a view of its own, on under
+## the result sheet and the menu
+func _left_on_check() -> void:
+	main.to_menu(); await _frames()
+	var gr: Grade = main.grade; var lp0: bool = gr.level_post
+	gr.level_post = false; gr.visible = false; main.apply_settings(); var f1_low: bool = gr.visible
+	gr.level_post = true; main.apply_settings(); var f1_up: bool = gr.visible
+	gr.level_post = lp0; main.apply_settings()
+	check("a setting, a pause or a sortie leaves the finishing pass (its bloom) off where the quality ladder turned it off, and on where it is on (till 1.76.1 any of them turned its bloom's ten views back on, the review's F-1)",
+		not f1_low and f1_up == (gr.allowed and main.world.toy == null) and f1_up, [f1_low, f1_up, gr.allowed])
+	var rw: Reward = main.reward; var f2 := []
+	for f2_way: String in ["menu", "result"]:
+		main.command("start 1"); await _frames(3)
+		if main.state == "cutscene": main.command("skip"); await _frames(3)
+		rw.start("smg", main.hud.size); await _frames(2); var f2_up: bool = rw.on()
+		if f2_way == "menu": main.to_menu()
+		else: main._show_result("fail")
+		await _frames(3)
+		f2.push_back([f2_way, f2_up, rw.on(), rw.vp == null or rw.vp.render_target_update_mode == SubViewport.UPDATE_DISABLED])
+	check("a boss chest's card (its gun turning in its own view) goes with the fight: given up to the menu, or with the result sheet up, the card off and its view no longer drawn (till 1.76.1 it went on under them till the next sortie, the review's F-2)",
+		f2 == [["menu", true, false, true], ["result", true, false, true]], f2)
+	# stage 5's rush with the battery in your arms, given up: the battery goes with it (the bug notes' 27)
+	var cv_mode: String = str(Store.settings.get("toyMode", "sweep")); main.command("toymode rush"); main.command("start 9"); await _frames(3)
+	if main.state == "cutscene": main.command("skip"); await _frames(3)
+	main.command("tmc carry"); await _frames(10)
+	var cv: Node3D = main.carry_view; var cv_held: bool = cv != null and cv.visible and main.game.tm != null and main.game.tm.key == "rush"
+	main.to_menu(); await _frames(4)
+	check("stage 5's rush given up with the battery in your arms: it goes with the stage, not left big and black before the menu's view till the next sortie (the bug notes' 27, 1.76.1)",
+		cv_held and cv != null and not cv.is_visible_in_tree() and main.state == "menu", [cv_held, cv.visible if cv != null else null, main.state])
+	Store.settings.toyMode = cv_mode
+	main.to_menu(); await _frames()
 
 ## the 초기화면's look in a real window (1.75.0, the owner's pick of its mockup: "어 이 시안대로 만들어"): the camera before the
 ## gantry crane, its trolley's underside just where the ropes to the name's container go up to; the boxes' steel and the name's
@@ -363,7 +437,7 @@ func _gatling_check() -> void:
 	var size := Vector2(get_viewport().get_texture().get_size()); var sc := size / cam.get_viewport().get_visible_rect().size
 	var eye := cam.global_position; var mz: Vector3 = g.muzzle_at
 	var tip_px := cam.unproject_position(m.global_transform * GatlingArt.TOP) * sc; var mz_px := cam.unproject_position(mz) * sc
-	check("stage 5's rubber-band gatling in your hands: its band sets off %.1f m out on the line from your eye through the top barrel's tip as it is drawn (a little under your aim, about the middle of the screen)" % GatlingArt.SHOT_OUT,
+	final_check("stage 5's rubber-band gatling in your hands: its band sets off %.1f m out on the line from your eye through the top barrel's tip as it is drawn (a little under your aim, about the middle of the screen)" % GatlingArt.SHOT_OUT,
 		main.state == "playing" and main.player.grounded and g.cur == "lmg" and m.is_visible_in_tree() and absf(mz.distance_to(eye) - GatlingArt.SHOT_OUT) < 1e-3 and tip_px.distance_to(mz_px) < 1.5
 		and tip_px.y > size.y * 0.5 and tip_px.y < size.y * 0.8 and absf(tip_px.x - size.x * 0.5) < size.x * 0.2, [main.state, main.player.grounded, g.cur, snappedf(mz.distance_to(eye), 0.001), tip_px.round(), mz_px.round()])
 	# the trigger held for a second, the muzzle down at the floor a few steps off; then the room with its bands, and without
@@ -705,7 +779,7 @@ func _skill_check() -> void:
 	# the error card mid-fight
 	var mem0 = Store._mem.get("save", ""); var n0: int = ErrorWatch.count
 	print("(a script error on purpose follows: the error card's check)")
-	main.command("qa error"); await _frames(3)
+	watch.expect(true); main.command("qa error"); await _frames(3); watch.expect(false)
 	var card: Array = [ui.cur, main.state, ErrorWatch.count - n0, ui.er_again.visible]
 	await _wait(0.4); var c_issues: Array = ui.audit(); var go := _named(ui.screens.error, "계속하기")
 	var go_first: bool = go != null and get_viewport().gui_get_focus_owner() == go

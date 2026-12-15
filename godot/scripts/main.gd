@@ -166,7 +166,7 @@ func _smoke() -> void:
 
 func apply_settings() -> void:
 	Snd.touch = look_mode == "touch"
-	grade.allowed = look_mode != "touch"; grade.visible = grade.allowed and world.toy == null   # phones draw without the finishing pass, as the browser game's do
+	grade.allowed = look_mode != "touch"; grade.visible = grade.allowed and grade.level_post and world.toy == null   # phones draw without the finishing pass, as the browser game's do; nor where the quality ladder has turned it off (any setting, a pause or a sortie turned its bloom's views back on, 1.76.1, the review's F-1)
 	if look_mode == "touch" and world.use_ao: world.use_ao = false; world.set_ao(false)
 	if not is_touch and str(Store.settings.gfx) != world.gfx_mode: world.gfx_set_mode(str(Store.settings.gfx))   # the 그래픽 setting
 	enemies.phone = look_mode == "touch"   # no enemy casts the moon's shadow on a phone, as there
@@ -422,7 +422,7 @@ func _pose_gun(dt: float) -> void:
 	if toy and guns.cur == "pistol" and toy_pose.has("col"): guns.dart_col = int(toy_pose.col)
 	gun_smoke.step(dt)
 	flash.visible = guns.flash_t > 0.0 and guns.ads < 0.5 and not art and not GM.has("flash_art"); flash.position = Vector3(0, 0, -d[0] - 0.05) if art else Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z)
-	var fe: float = float(Weapons.LIST[guns.cur].get("flash", 3.0)) * flash_k   # (each gun's own, as the browser game's: the pistol's 2.2 to the shotgun's 3.6, 1.74.0; 3.0 for all till then)
+	var fe: float = float(W.get("flash", 3.0)) * flash_k   # (each gun's own, as the browser game's: the pistol's 2.2 to the shotgun's 3.6, 1.74.0; 3.0 for all till then. Read off the gun in hand, the toy room's own flamethrower too: looked up in the eight's list it was an error each frame that stopped the posing here, so its fire went off from where the last gun's had and lit nothing, 1.76.1)
 	flash_light.light_energy = ((fe * (GM.flash_art as MuzzleFlash).light() if GM.has("flash_art") else fe) if not art else 0.0) if guns.flash_t > 0.0 else flash_light.light_energy * exp(-dt * 30)
 	if guns.flash_t > 0.0 and not art: flash_light.light_color = Color(1, 0.8, 0.5)   # (a gun's own flash: warm)
 	var own_muz: bool = not art and GM.has("flash_art") and game.rm == null   # (the machine gun: its flash lights what is ahead of its muzzle, not the gun from your eye; its tracers start at its muzzle)
@@ -739,6 +739,9 @@ func to_menu(screen := "menu") -> void:
 	# the 초기화면 before the crane in the yard of stage 1 (1.75.0): the world built again where a stage played since has left another
 	if screen == "title" and world.built != 1: world.build_stage(1)
 	cam.fov = base_fov; ui.in_stage = false; ui.back_stack.clear(); cut.abort(); _set_state("menu"); ui.show_screen(screen)
+	reward.stop()   # (a boss chest's card given up with the stage: its gun's view off, 1.76.1, the review's F-2)
+	if carry_view != null: carry_view.visible = false   # (stage 5's rush: the battery in your arms, given up with the stage, stayed before the menu's view, big and black, till the next sortie, 1.76.1, the bug notes' 27)
+	ui.hide_ask()   # (4-3's question, left by the error card's 메인 메뉴로 as 응애 begged: it stayed over the menu and the next stages, its answers dead, 1.76.1, the review's E-3)
 ## the 초기화면 (1.68.0, the owner's): the game opens on it; the 메인메뉴's back button and Esc come back to it
 func to_title() -> void: to_menu("title")
 ## the 초기화면's view (1.75.0, the owner's pick of its mockup): 17.5 m before the gantry crane at (24, 22), the eye 8 m up (a
@@ -768,9 +771,15 @@ func _go_play() -> void:
 	if game.boss_msg != "": banner("스테이지 " + Store.STAGE_TAG[game.stage], game.boss_msg, 3.5, true)   # (closed by the first press, 1.71.0)
 	if game.has_flask(): game.say_feed("연금술 폭탄 · " + ("아래 버튼으로" if look_mode == "touch" else press_by("throw")) + " 던집니다 · %d초마다 하나" % int(Game.FLASK.cd))   # (stage 6's shared throwable)
 	_stuck_t = 0.0; _stuck_kills = game.kills
-	if world.lab != null: hint("1번 우리가 10초 뒤에 열립니다 · 창살 사이로 쏠 수 있습니다", 3.5)
+	if world.lab != null: hint(start_hint(world.lab.seq), 3.5)
 	elif look_mode == "drag": hint("마우스 이동으로 조준 · Q/E로 회전 · M 키로 지도", 3.5)
 	elif not seen("map"): map_tip()   # (the map's hint until you have opened it once, 1.74.0: every stage's start till then)
+
+## the lab's word as you come in: 3's first cage opens 10 s in and its bars let shots through; 3-2's opens 5 s in and every one of its
+## cages is bulletproof glass (1.76.1, the review's E-10: 3-2 said 3's, ten seconds and shots between the bars, which do nothing there)
+static func start_hint(seq: bool) -> String:
+	if seq: return "1번 우리가 %d초 뒤에 열립니다 · 모든 우리가 방탄유리라 열린 뒤에 쏘세요" % int(Lab.SEQ_FIRST)
+	return "1번 우리가 %d초 뒤에 열립니다 · 창살 사이로 쏠 수 있습니다" % int(Lab.FIRST)
 
 ## what you have been shown or done once (1.74.0, the skill's "once per player"): kept with the settings (seen), so a new
 ## save or another mode does not show it again
@@ -880,6 +889,7 @@ func _fallen_step(dt: float) -> void:
 
 func _show_result(kind: String) -> void:
 	_set_state("gameover"); ui.in_stage = false; ui.show_result(kind); cut.fade_to = 0.0
+	reward.stop()   # (a boss chest's card, if it was up: its gun's own view went on drawing under the result sheet and the menu, 1.76.1, the review's F-2)
 	god_off()
 
 ## 무적, without developer mode, is off again once a run is over (1.70.0, the owner's: a stage won before never begins with it
@@ -1462,9 +1472,13 @@ func _watch_lock() -> void:
 
 func _bridge() -> void:
 	if not OS.has_feature("web"): return
+	JavaScriptBridge.eval("window.__godotReady = true; var st = document.getElementById('st'); if (st) st.remove();")
+	# the door itself only on a page opened for the tests (?qa=1): the game's commands set developer mode and 무적 without its
+	# password, the money and the progress (1.76.1, the review's B-1: open on the released page to anyone's browser console)
+	if not bool(JavaScriptBridge.eval("/[?&]qa=1(&|$)/.test(location.search)")): return
 	_js_cb = JavaScriptBridge.create_callback(_on_js)
 	JavaScriptBridge.get_interface("window").__yarrCall = _js_cb
-	JavaScriptBridge.eval("window.__yarr = (c) => { window.__yarrOut = 'null'; window.__yarrCall(c); return JSON.parse(window.__yarrOut); }; window.__godotReady = true; var st = document.getElementById('st'); if (st) st.remove();")
+	JavaScriptBridge.eval("window.__yarr = (c) => { window.__yarrOut = 'null'; window.__yarrCall(c); return JSON.parse(window.__yarrOut); };")
 
 func _on_js(args: Array) -> void:
 	JavaScriptBridge.eval("window.__yarrOut = %s" % JSON.stringify(JSON.stringify(command(str(args[0])))))

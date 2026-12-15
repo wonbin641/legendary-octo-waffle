@@ -27,7 +27,7 @@
 
 `/save`, `/logout`, `/delete`는 `Authorization: Bearer <토큰>`이 필요합니다.
 
-틀린 시도 제한: 로그인은 아이디마다 15분에 10번·주소마다 40번, 복구 코드는 아이디마다 1시간에 5번·주소마다 20번, 가입은 주소마다 1시간에 20번. 넘으면 429와 기다릴 시간(초)을 돌려줍니다.
+틀린 시도 제한: 로그인은 아이디마다 15분에 10번·주소마다 40번, 복구 코드는 아이디마다 1시간에 5번·주소마다 20번, 가입은 주소마다 1시간에 20번. 1.76.1부터 시도는 확인하기 전에 먼저 셉니다(세면서 그 수를 돌려받는 한 문장). 그래서 한꺼번에 보낸 요청도 그 수를 넘어 확인되지 않습니다(그전에는 한꺼번에 보낸 틀린 비밀번호 60개 가운데 15 ~ 60개가 확인되고, 가입 40개가 모두 통과했음). 막힌 시도와 맞은 비밀번호·복구 코드는 센 것을 되돌려서, 예전처럼 틀린 것만 셉니다. 넘으면 429와 기다릴 시간(초)을 돌려줍니다.
 
 웹판은 브라우저가 다른 주소의 서버에 묻는 것이라, `wrangler.toml`의 `ORIGINS`에 적힌 페이지에서 온 요청에만 브라우저가 읽을 수 있는 답을 줍니다. 앱과 PC판은 해당이 없습니다. 게임 쪽에도 같은 목록이 있어서(`godot/scripts/cloud.gd`의 `WEB_PAGES`) 다른 곳에 올린 웹판은 계정을 보여 주지 않습니다. 웹판을 새 주소에 올리려면 두 곳에 함께 적습니다.
 
@@ -36,7 +36,7 @@
 ```bash
 cd server
 npm install
-npm test                                        # 서버만: Cloudflare 런타임(workerd)과 진짜 D1로 33가지
+npm test                                        # 서버만: Cloudflare 런타임(workerd)과 진짜 D1로 37가지
 GODOT=/path/to/godot node test/game.test.mjs    # 게임(godot/tests/cloud.tscn)이 이 서버에 실제 HTTP로 붙어서 가입·저장·로그인·충돌·복구·삭제
 node test/web.test.mjs                          # 웹판을 Chromium에서 띄워 같은 서버에 붙임 (먼저 tools/build_godot.sh)
 python3 test/live.py https://accounts.yarr07.workers.dev   # 실제로 돌고 있는 서버를 밖에서: 쓰고 버리는 계정 하나로 가입·저장·충돌·복구·CORS·삭제 (남기는 것 없음)

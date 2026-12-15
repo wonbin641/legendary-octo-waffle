@@ -31,7 +31,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
     const ctx = await b.newContext(opts), p = await ctx.newPage(), errs = [];
     if (init) await p.addInitScript(init);
     p.on('pageerror', (e) => errs.push('' + e));
-    await p.goto(`http://127.0.0.1:${server.address().port}/index.html`);
+    await p.goto(`http://127.0.0.1:${server.address().port}/index.html?qa=1`);   // (?qa=1: window.__yarr is only there)
     let ok = true;
     try { await p.waitForFunction(() => window.__godotReady, null, { timeout: 240000, polling: 500 }); } catch (e) { ok = false; }
     const marks = await p.evaluate((e) => ({ coarse: matchMedia('(pointer: coarse)').matches, old: ('ontouchstart' in window && navigator.maxTouchPoints > 0), expr: eval(e), side: Math.min(screen.width, screen.height) }), WEB_TOUCH);

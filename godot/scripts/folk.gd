@@ -499,8 +499,9 @@ func tick(dt: float) -> void:
 		var step := v * dt; var len := step.length()
 		if float(s.life) <= 0.0 or len <= 0.0: _burst(s, p); _gone(s); shots.remove_at(i); continue
 		var d := step / len
+		var wall := Phys.raycast_static(p, d, len); var w_t := Phys.rh_t if wall else len; var w_n := Phys.rh_n; var w_box = Phys.rh_box if wall else null   # (the world first, kept: what a wall stops on this step never reaches you behind it; asked after you, a low wall let arrows, bolts and spears through to whoever stood at its back, 1.76.1, the review's D-9)
 		# you
-		var t := clampf((chest - p).dot(d), 0.0, len); var q := p + d * t
+		var t := clampf((chest - p).dot(d), 0.0, w_t); var q := p + d * t
 		var dy := q.y - player.pos.y; var reach := 0.42 + float(s.r) + (0.25 if s.kind == "orb" else 0.0)
 		if Vector2(q.x - player.pos.x, q.z - player.pos.z).length() < reach and dy > -0.1 and dy < 1.95:
 			if float(s.splash) > 0.0: _burst(s, q)
@@ -513,10 +514,10 @@ func tick(dt: float) -> void:
 					player.launch(flat.normalized() * minf(float(s.pull), flat.length() * 2.2) + Vector3(0, 4.0, 0)); Snd.play("rd_chain", 1.0)
 			_gone(s); shots.remove_at(i); continue
 		# the world
-		if Phys.raycast_static(p, d, len):
-			var at := p + d * Phys.rh_t
-			if int(s.n) > 0 and wood != null and Phys.rh_box != null and wood.mirrors.has(Phys.rh_box):   # mirror bark: it glances off
-				s.n = int(s.n) - 1; s.vel = v.bounce(Phys.rh_n); s.pos = at + Phys.rh_n * 0.03; Snd.play("elf_chime", 0.7, at)
+		if wall:
+			var at := p + d * w_t
+			if int(s.n) > 0 and wood != null and w_box != null and wood.mirrors.has(w_box):   # mirror bark: it glances off
+				s.n = int(s.n) - 1; s.vel = v.bounce(w_n); s.pos = at + w_n * 0.03; Snd.play("elf_chime", 0.7, at)
 				if fx != null: fx.sparks(at, 5, [0.8, 1.0, 1.0], 2.5)
 				_place(s); continue
 			_burst(s, at); _gone(s); shots.remove_at(i); continue

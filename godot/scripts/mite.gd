@@ -520,7 +520,7 @@ static func _plate_mesh() -> ArrayMesh:   # a piece of its shell: a curved bronz
 ## the hall's other robots (its patrols and buried mines) and the robot's young: thrown about as the gravity goes, they break
 ## down one after another (nobody is paid for them)
 func _wreck_hall(e: Enemies.Foe) -> void:
-	for o in R.en.list:
+	for o in R.en.list.duplicate():   # (a copy walked: the young taken off the list as it went skipped every other one, and two of five lived on in the zero-g, 1.76.1, the review's D-1)
 		if o == e or not o.alive: continue
 		if o.type == "babymite":
 			R.en.vanish(o)

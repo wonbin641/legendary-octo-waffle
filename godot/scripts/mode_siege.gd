@@ -108,6 +108,7 @@ func start() -> void:
 func _half() -> void:
 	stage = 1; time_left = TIME1; elapsed = 0.0; turn_t = 0.0; wards = {"a": true, "b": true}
 	for k: String in sites: rm.look.prop_state(nodes.get("altar_" + k), "whole")
+	rm.look.prop_state(nodes.get("nucleus"), "whole")   # (the second half's nucleus whole again: broken in the first, its core and shield stayed hidden while the new one was fought over, 1.76.1, the review's C-2)
 	_new_bomb(0.0)
 	muster()
 	rm.kit.things.clear()

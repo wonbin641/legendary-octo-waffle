@@ -168,6 +168,29 @@ async function main() {
   for (let i = 0; i < 20; i++) last = await call("POST", "/register", { id: "bulk_" + i, key: K });
   r = await call("POST", "/register", { id: "bulk_20", key: K });
   check("twenty sign-ups from one address in an hour, then a wait", last.status === 201 && r.status === 429 && r.j.wait > 0, [last.status, r.status]);
+  // tries sent all at once: each is counted before it is checked, so no more are checked than one by one (1.76.1: sixty
+  // together had 15 to 60 checked, forty sign-ups together all went through)
+  const many = (n, f) => Promise.all(Array.from({ length: n }, (_, i) => f(i)));
+  const tally = (rs) => [rs.filter((x) => x.status === 401 || x.status === 201).length, rs.filter((x) => x.status === 429).length];
+  const idBurst = tally(await many(60, (i) => call("POST", "/login", { id: "no_one_here", key: keyOf("no_one_here", "burst" + i) }, undefined, { "cf-connecting-ip": "198.51.100." + (i + 1) })));
+  const idRow = await db.prepare("SELECT n FROM tries WHERE k = 'login:no_one_here'").first();
+  check("sixty wrong passwords for an id sent all at once (from sixty addresses): ten are checked, the rest told to wait, ten counted",
+    idBurst.join() === "10,50" && idRow && idRow.n === 10, [idBurst, idRow && idRow.n]);
+  ip = "192.0.2.80";
+  const ipBurst = tally(await many(60, (i) => call("POST", "/login", { id: "ghost_b" + i, key: K })));
+  check("sixty wrong sign-ins from one address sent all at once (sixty ids): forty are checked, the rest told to wait", ipBurst.join() === "40,20", ipBurst);
+  ip = "192.0.2.90";
+  const upBurst = tally(await many(40, (i) => call("POST", "/register", { id: "rush_" + i, key: K })));
+  const rushed = (await db.prepare("SELECT COUNT(*) AS n FROM users WHERE id LIKE 'rush_%'").first()).n;
+  check("forty sign-ups from one address sent all at once: twenty go through, the rest told to wait", upBurst.join() === "20,20" && rushed === 20, [upBurst, rushed]);
+  const ipRows = async () => (await db.prepare("SELECT k, n FROM tries WHERE k LIKE 'login-ip:%'").all()).results;
+  const before = new Set((await ipRows()).map((q) => q.k));
+  ip = "192.0.2.91";
+  await call("POST", "/login", { id: "other_one", key: keyOf("other_one", "not it") });
+  r = await call("POST", "/login", { id: "other_one", key: keyOf("other_one", "pw pw pw pw") });
+  const fresh = (await ipRows()).filter((q) => !before.has(q.k));
+  check("a right password is not counted against its address, a wrong one is: after one of each, the address has one try",
+    r.status === 200 && fresh.length === 1 && fresh[0].n === 1, [r.status, fresh]);
 
   // ---- the recovery code
   ip = "203.0.113.80";

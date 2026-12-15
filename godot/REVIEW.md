@@ -64,7 +64,7 @@
     `fx.gd`(효과와 입자), `fxlayer.gd`(장난감 방의 효과를 셰이더가 움직이는 층), `artkit.gd`·`meshkit.gd`(모양을 한 메시로 모으는 도구)
 15. **손에 든 총 모델: 스테이지 1~4**: `gunmodels.gd`, `pistolart.gd`, `sgart.gd`, `m4art.gd`, `smgart.gd`, `sniperart.gd`, `glart.gd`, `lmgart.gd`, `rocketart.gd`,
     `gunsmoke.gd`(총 둘레의 연기), `muzzleflash.gd`(총구 불꽃)
-16. **시험**: `tests/run.gd`(자동 시험), `tests/final/final.gd`(최종 시험: 50번 넘게 돌고 한 번도 실패하지 않은 검사, 1.74.0 뒤)와 `tests/final/final_aim.gd`(조준 시험의 최종 시험), `tests/ledger.gd`·`tests/ledger.js`와 `tools/final_tests.py`(검사마다 돈 횟수와 실패를 `tests/final/ledger.json`에 적는 기록 장치와, 그것으로 최종 시험에 옮기고 되돌리는 도구), `tests/fight.gd`(스테이지마다 봇이 싸우는 자동 플레이), `tests/touch.gd`(휴대폰 크기 창의 손가락), `tests/aim.gd`(정조준),
+16. **시험**: `tests/run.gd`(자동 시험), `tests/final/final.gd`(최종 시험: 50번 넘게 돌고 한 번도 실패하지 않은 검사, 1.74.0 뒤)와 `tests/final/final_aim.gd`(조준 시험의 최종 시험), `tests/ledger.gd`·`tests/ledger.js`와 `tools/final_tests.py`(검사마다 돈 횟수와 실패를 `tests/final/ledger.json`에 적는 기록 장치와, 그것으로 최종 시험에 옮기고 되돌리는 도구), `tests/watch.gd`(엔진의 기록을 듣고, 검사가 알리지 않은 스크립트·엔진 오류나 검사를 하나도 알리지 않은 실행을 실패로 함, 1.76.1), `tests/fight.gd`(스테이지마다 봇이 싸우는 자동 플레이), `tests/touch.gd`(휴대폰 크기 창의 손가락), `tests/aim.gd`(정조준),
     `tests/cloud.gd`(게임의 계정 코드), `tests/web_sound.js`·`web_myzak.js`·`web_touch.js`(빌드된 웹판), `server/test/`(계정 서버). 커서 여러 파일로 나뉩니다.
 17. **소리·음악·글꼴을 만드는 도구**: `tools/make_music.py`(스테이지 5), `tools/make_yard_music.py`(스테이지 1), `tools/make_realm_music.py`(종족 전투와 6-2), `tools/make_sounds.py`,
     `tools/render_sounds.js`, `tools/make_toy_font.py`(스테이지 5의 손글씨 글꼴) (소리를 만드는 법과 화면 소리의 목록은 `godot/AUDIO.md`, 1.74.0)

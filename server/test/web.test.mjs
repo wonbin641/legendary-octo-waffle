@@ -44,7 +44,7 @@ async function open(from, toApi = true) {
   p.on("console", (m) => { if (m.type() === "error") errs.push(m.text().slice(0, 200)); });
   p.on("pageerror", (e) => errs.push("" + e));
   p.on("request", (q) => { if (q.url().startsWith(api)) asked.push(q.method() + " " + new URL(q.url()).pathname); });
-  const load = async () => { await p.goto(from + "/index.html"); await p.waitForFunction(() => window.__godotReady, null, { timeout: 240000 }); };
+  const load = async () => { await p.goto(from + "/index.html?qa=1"); await p.waitForFunction(() => window.__godotReady, null, { timeout: 240000 }); };
   await load();
   const y = (c) => p.evaluate((c) => window.__yarr(c), c);
   const until = async (f, ms = 90000) => { const t0 = Date.now(); let s; do { s = await y("acct"); if (f(s)) return s; await p.waitForTimeout(100); } while (Date.now() - t0 < ms); return s; };

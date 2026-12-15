@@ -84,11 +84,24 @@ async function waitFor(env, k, limit, t) {
   const r = await env.DB.prepare("SELECT n, until FROM tries WHERE k = ?1").bind(k).first();
   return r && r.until > t && r.n >= limit[0] ? r.until - t : 0;
 }
-async function strike(env, k, limit, t) {
-  await env.DB.prepare(
-    "INSERT INTO tries (k, n, until) VALUES (?1, 1, ?2) ON CONFLICT(k) DO UPDATE SET " +
-      "n = CASE WHEN tries.until <= ?3 THEN 1 ELSE tries.n + 1 END, until = CASE WHEN tries.until <= ?3 THEN ?2 ELSE tries.until END",
-  ).bind(k, t + limit[1], t).run();
+// a try is counted before it is checked, by one statement that answers with the count: tries sent all at once cannot all be
+// checked before the first of them is counted (1.76.1: sixty wrong passwords sent together had 15 to 60 checked, the limit
+// ten; forty sign-ups together all went through, the limit twenty). A try not let through is given back, and so is a right
+// password or code: only the wrong ones count, as before. [[key, limit], ...]: the seconds to wait (0: go on, counted)
+async function take(env, t, keys) {
+  let w = 0;
+  for (const [k, limit] of keys) {
+    const r = await env.DB.prepare(
+      "INSERT INTO tries (k, n, until) VALUES (?1, 1, ?2) ON CONFLICT(k) DO UPDATE SET " +
+        "n = CASE WHEN tries.until <= ?3 THEN 1 ELSE tries.n + 1 END, until = CASE WHEN tries.until <= ?3 THEN ?2 ELSE tries.until END RETURNING n, until",
+    ).bind(k, t + limit[1], t).first();
+    if (r && r.n > limit[0]) w = Math.max(w, r.until - t, 1);
+  }
+  if (w > 0) await giveBack(env, keys.map((q) => q[0]));
+  return w;
+}
+async function giveBack(env, ks) {
+  await env.DB.batch(ks.map((k) => env.DB.prepare("UPDATE tries SET n = n - 1 WHERE k = ?1 AND n > 0").bind(k)));
 }
 // who is asking, as a hash: the address itself is not kept
 async function ipKey(req, env) {
@@ -141,9 +154,8 @@ async function register(req, env, body, t) {
   const id = cleanId(body.id), key = body.key;
   if (!ID_RE.test(id) || typeof key !== "string" || !KEY_RE.test(key)) return BAD();
   const kip = "register-ip:" + (await ipKey(req, env));
-  const w = await waitFor(env, kip, LIMIT.registerIp, t);
+  const w = (await waitFor(env, kip, LIMIT.registerIp, t)) || (await take(env, t, [[kip, LIMIT.registerIp]]));   // (every sign-up counts, a taken id too)
   if (w > 0) return json(429, { error: "wait", wait: w });
-  await strike(env, kip, LIMIT.registerIp, t);
   const salt = hex(random(16)), code = newCode();
   const r = await env.DB.prepare("INSERT INTO users (id, salt, pw, rc, kdf, created, seen) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6) ON CONFLICT(id) DO NOTHING")
     .bind(id, salt, await mac(env, "pw|" + salt + "|" + key), await mac(env, "rc|" + salt + "|" + code), body.kdf === undefined ? 1 : body.kdf | 0, t).run();
@@ -155,16 +167,15 @@ async function login(req, env, body, t) {
   const id = cleanId(body.id), key = body.key;
   if (!ID_RE.test(id) || typeof key !== "string" || !KEY_RE.test(key)) return BAD();
   const kid = "login:" + id, kip = "login-ip:" + (await ipKey(req, env));
-  const w = Math.max(await waitFor(env, kid, LIMIT.loginId, t), await waitFor(env, kip, LIMIT.loginIp, t));
+  const w = Math.max(await waitFor(env, kid, LIMIT.loginId, t), await waitFor(env, kip, LIMIT.loginIp, t)) || (await take(env, t, [[kid, LIMIT.loginId], [kip, LIMIT.loginIp]]));
   if (w > 0) return json(429, { error: "wait", wait: w });
   const u = await env.DB.prepare("SELECT salt, pw FROM users WHERE id = ?1").bind(id).first();
   const got = await mac(env, "pw|" + (u ? u.salt : "-") + "|" + key);   // (worked out for an id that is not there too)
-  if (!u || !same(got, u.pw)) {
-    await strike(env, kid, LIMIT.loginId, t);
-    await strike(env, kip, LIMIT.loginIp, t);
-    return json(401, { error: "wrong" });   // the same answer for a wrong id and a wrong password
-  }
-  await env.DB.prepare("DELETE FROM tries WHERE k = ?1").bind(kid).run();
+  if (!u || !same(got, u.pw)) return json(401, { error: "wrong" });   // the same answer for a wrong id and a wrong password (its try counted)
+  await env.DB.batch([   // (the id's count starts again; the address's try given back)
+    env.DB.prepare("DELETE FROM tries WHERE k = ?1").bind(kid),
+    env.DB.prepare("UPDATE tries SET n = n - 1 WHERE k = ?1 AND n > 0").bind(kip),
+  ]);
   return json(200, { id, token: await openSession(env, id, t), save: await readSave(env, id) });
 }
 
@@ -172,21 +183,18 @@ async function recover(req, env, body, t) {
   const id = cleanId(body.id), key = body.key, code = cleanCode(body.recovery);
   if (!ID_RE.test(id) || typeof key !== "string" || !KEY_RE.test(key) || code.length !== CODE_LEN) return BAD();
   const kid = "recover:" + id, kip = "recover-ip:" + (await ipKey(req, env));
-  const w = Math.max(await waitFor(env, kid, LIMIT.recoverId, t), await waitFor(env, kip, LIMIT.recoverIp, t));
+  const w = Math.max(await waitFor(env, kid, LIMIT.recoverId, t), await waitFor(env, kip, LIMIT.recoverIp, t)) || (await take(env, t, [[kid, LIMIT.recoverId], [kip, LIMIT.recoverIp]]));
   if (w > 0) return json(429, { error: "wait", wait: w });
   const u = await env.DB.prepare("SELECT salt, rc FROM users WHERE id = ?1").bind(id).first();
   const got = await mac(env, "rc|" + (u ? u.salt : "-") + "|" + code);
-  if (!u || !same(got, u.rc)) {
-    await strike(env, kid, LIMIT.recoverId, t);
-    await strike(env, kip, LIMIT.recoverIp, t);
-    return json(401, { error: "wrong" });
-  }
+  if (!u || !same(got, u.rc)) return json(401, { error: "wrong" });   // (its try counted)
   // a new password, a new code, and every device signed out (whoever knew the old password is out)
   const salt = hex(random(16)), next = newCode();
   await env.DB.batch([
     env.DB.prepare("UPDATE users SET salt = ?2, pw = ?3, rc = ?4, kdf = ?5 WHERE id = ?1").bind(id, salt, await mac(env, "pw|" + salt + "|" + key), await mac(env, "rc|" + salt + "|" + next), body.kdf === undefined ? 1 : body.kdf | 0),
     env.DB.prepare("DELETE FROM sessions WHERE user = ?1").bind(id),
     env.DB.prepare("DELETE FROM tries WHERE k IN (?1, ?2)").bind(kid, "login:" + id),
+    env.DB.prepare("UPDATE tries SET n = n - 1 WHERE k = ?1 AND n > 0").bind(kip),
   ]);
   return json(200, { id, token: await openSession(env, id, t), recovery: showCode(next), save: await readSave(env, id) });
 }
@@ -195,13 +203,10 @@ async function remove(env, me, body, t) {
   const key = body.key;
   if (typeof key !== "string" || !KEY_RE.test(key)) return BAD();
   const kid = "delete:" + me.id;
-  const w = await waitFor(env, kid, LIMIT.deleteId, t);
+  const w = (await waitFor(env, kid, LIMIT.deleteId, t)) || (await take(env, t, [[kid, LIMIT.deleteId]]));
   if (w > 0) return json(429, { error: "wait", wait: w });
   const u = await env.DB.prepare("SELECT salt, pw FROM users WHERE id = ?1").bind(me.id).first();
-  if (!u || !same(await mac(env, "pw|" + u.salt + "|" + key), u.pw)) {
-    await strike(env, kid, LIMIT.deleteId, t);
-    return json(401, { error: "wrong" });
-  }
+  if (!u || !same(await mac(env, "pw|" + u.salt + "|" + key), u.pw)) return json(401, { error: "wrong" });   // (its try counted)
   await env.DB.batch([
     env.DB.prepare("DELETE FROM saves WHERE user = ?1").bind(me.id),
     env.DB.prepare("DELETE FROM sessions WHERE user = ?1").bind(me.id),

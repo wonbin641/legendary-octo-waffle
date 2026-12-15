@@ -30,7 +30,7 @@ const CARD_COL := Color("ff6a3a")   # (his name, shown big as he wakes)
 const ARMOUR := 0.75   # what a warden's plates let through of a shot to the body
 ## the inquisitor: three parts by his health; his numbers
 const INQ := {"p2": 0.6, "p3": 0.3, "act": [3.2, 2.6, 2.0], "lance": 40.0, "lance_aim": 0.8, "lance_speed": 120.0, "brand": 50.0, "brand_fuse": 1.3, "brand_r": 2.6,
-	"fan_n": 7, "fan_arc": 0.11, "fan_dmg": 16.0, "fan_speed": 34.0, "fan_waves": 3, "port": [0.0, 8.0, 0.0], "imps": [2, 3, 2], "call": [22.0, 20.0, 15.0],
+	"fan_n": 7, "fan_arc": 0.11, "fan_dmg": 16.0, "fan_speed": 34.0, "fan_waves": 3, "port": [0.0, 8.0, 0.0], "imps": [2, 3, 2], "call": [22.0, 20.0, 15.0], "imp_cap": 8,
 	"sweep_r": 5.0, "sweep_dmg": 45.0, "sweep_cd": 3.0, "hold": 10.0, "rage": 1.4, "rouse": 26.0}
 const C_FIRE := Color(1.0, 0.5, 0.12, 0.95); const C_LANCE := Color(1.0, 0.28, 0.1, 0.95); const C_SEAL := Color(1.0, 0.25, 0.12, 0.9); const C_AIM := Color(1.0, 0.12, 0.08, 0.7)
 
@@ -430,7 +430,7 @@ func _inquisitor(e: Enemies.Foe, dt: float, dist: float, _to: Vector2, face_yaw:
 		var spot = altar.perch_away(e.pos, fk.player.pos)
 		if spot != null: _fire_puff(e.pos + Vector3(0, 1.4, 0)); e.pos = spot; e.vel = Vector3.ZERO; k.post = spot; _fire_puff(spot + Vector3(0, 1.4, 0)); Snd.play("rm_rift", 1.0, e.pos)
 	if float(k.call) <= 0.0:   # imps called to him
-		k.call = float(INQ.call[ph - 1]); _summon(e, int(INQ.imps[ph - 1]))
+		k.call = float(INQ.call[ph - 1]); call_imps(e, ph)
 	if ph == 3:   # down on the sanctum: toward you, but not off it; the chain's sweep when you are close
 		var c := Vector3(0, Caldera.MID_Y, 0); var f2 := _to / maxf(dist, 0.001); var mv := Vector2.ZERO
 		var nxt := Vector2(e.pos.x, e.pos.z) + f2 * 0.5
@@ -475,6 +475,19 @@ func _fan(e: Enemies.Foe) -> void:
 		var a := (i - (n - 1) * 0.5) * float(INQ.fan_arc)
 		fk.shoot("fire", from, (d * cos(a) + side * sin(a)).normalized() * float(INQ.fan_speed), float(INQ.fan_dmg) * e.dmg_mul, 0, "fan")
 	Snd.play("rd_fan", 1.0, from)
+
+## imps called to him, so many by his part (INQ.imps), never more than INQ.imp_cap of his up at once (1.76.1, the review's
+## D-5: left alone they came on for ever, 28 by five minutes in his first part and 42 two minutes into his third)
+func call_imps(e: Enemies.Foe, ph: int) -> void:
+	var n := mini(int(INQ.imps[ph - 1]), int(INQ.imp_cap) - imps_up())
+	if n > 0: _summon(e, n)
+
+## how many of the imps he called are up
+func imps_up() -> int:
+	var n := 0
+	for o in fk.en.list:
+		if o.alive and o.extra and o.type == "dm_imp": n += 1
+	return n
 
 ## imps called up out of the lava round you (they count for nothing, and go with him)
 func _summon(e: Enemies.Foe, n: int) -> void:

@@ -233,7 +233,7 @@ func update(dt: float) -> void:
 				if dead: break
 				p.pos += p.vel * (dt / steps); var hit_e = null
 				for e in enemies.list:
-					if not e.alive: continue
+					if not e.alive or e.ridden: continue   # (never the one you ride, as the grenades', 1.76.1, the bug notes' 3)
 					if e.fly:
 						if (e.pos as Vector3).distance_to(p.pos) < e.R + 0.3: hit_e = e; break
 						continue

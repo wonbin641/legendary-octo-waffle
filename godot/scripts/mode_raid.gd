@@ -36,6 +36,11 @@ var fiends: Fiends = null
 var cp := 0                         # the last checkpoint reached (its section)
 var revives := REVIVES
 var diff := "normal"                # the difficulty (RaidLoot.DIFF): the lords' health, blows and pace, the comebacks, the eclipse
+
+## the difficulty picked as the mode is made, not at its build: the stage asks whether it was won here (its record's key) before
+## the build (1.76.1, the review's C-1: a Normal won made a Nightmare never won a replay, 무적 on and its first win paid again
+## and again)
+func _init() -> void: diff = RaidLoot.picked()
 var spoils: Array = []              # what the raid won gave (RaidLoot.grant), for the screens
 var _rng := RandomNumberGenerator.new()   # (the spoils' dice: the game's own are not drawn)
 var deaths := 0                     # the party's falls

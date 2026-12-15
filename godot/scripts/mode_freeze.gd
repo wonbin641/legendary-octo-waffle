@@ -134,6 +134,9 @@ func populate() -> void:
 		for i in ToyMatch.BOTS: m.add_unit(t, "rc", BOT_SPAWN[t][i], {"job": "bot", "idx": i, "tint": i})
 
 func on_respawn(u, _team: String) -> void:
+	# off the hand's line (1.76.1, the review's C-6: caught, fallen and back at the base, you were still on it, and the hand came for
+	# you there though you stood still)
+	caught = caught.filter(func(c): return c.who != u)
 	if u is Player:
 		# back at your base, perhaps in the middle of a look: seen standing there now (not where you fell), and your shots counted
 		# from now (the guns start over), so only a move or a shot after you are back gets you caught
@@ -330,7 +333,7 @@ func throw_can() -> bool:
 	cans -= 1
 	var cam: Camera3D = m.guns.cam; var f: Vector3 = -cam.global_basis.z
 	_can(cam.global_position + f * 0.6, f * 17.0 + Vector3(0, 5.0, 0), "us")
-	if phase == "look" and phase_t > GRACE: _catch(m.player)   # (throwing is moving)
+	if phase == "look" and phase_t > GRACE and not _is_caught(m.player): _catch(m.player)   # (throwing is moving; once on the hand's line, once: each can put you on it again, 1.76.1, the review's C-6)
 	return true
 
 func _can(from: Vector3, vel: Vector3, team: String) -> void:

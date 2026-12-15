@@ -668,37 +668,41 @@ func _fly(s: Dictionary, dt: float) -> bool:
 	var d := mv / L
 	_through(s, p0, mv)
 	if _parried(s, p0, d, L): return true
-	var wall := Phys.raycast_static(p0, d, L); var tb := Phys.rh_t if wall else L; var n := Phys.rh_n; var wb = Phys.rh_box if wall else null
-	var who: Realm.Fighter = null; var what = null; var fake = null
-	for e: Realm.Fighter in rm.all:
-		if not e.alive or e.team == s.team or s.hit.has(e.id) or e.inv > 0.0: continue
-		var t := ray_cyl(p0, d, tb, e.pos, e.R + float(s.r), e.H)
-		if t >= 0.0 and t < tb: tb = t; who = e
-	for th: Dictionary in things:
-		if th.team == s.team or float(th.hp) <= 0.0 or s.hit.has(int(th.id)): continue
-		var t := ray_cyl(p0, d, tb, th.pos, float(th.r) + float(s.r), float(th.h))
-		if t >= 0.0 and t < tb: tb = t; what = th; who = null
-	for dc: Dictionary in decoys:
-		if dc.team == s.team: continue
-		var t := ray_cyl(p0, d, tb, dc.pos, float(dc.R) + float(s.r), float(dc.H))
-		if t >= 0.0 and t < tb: tb = t; fake = dc; who = null; what = null
-	if who == null and what == null and fake == null:
-		var hb = bldg_of(wb, s.team)
-		if hb != null and not s.hit.has(int(hb.id)): what = hb   # (a landmark's wall: the landmark)
-	var at := p0 + d * tb
-	if fake != null:   # an elf's echo: whoever shot it is shown to the elf's side
-		var by: Realm.Fighter = s.by
-		if by != null: by.mark_t = maxf(by.mark_t, float(Races.RUNE.echo_reveal)); rm.note(["echo", by.id])
-		fake.t = 0.0
-		return false
-	if who != null or what != null:
-		_strike(s, who, what, at, d)
-		if s.get("pierce", false):
-			if who != null: s.hit[who.id] = true
-			else: s.hit[int(what.id)] = true
-			s.pos = p0 + mv; return float(s.life) > 0.0
-		return false
-	if wall: return _wall(s, at, n, d)
+	var wall := Phys.raycast_static(p0, d, L); var tw := Phys.rh_t if wall else L; var n := Phys.rh_n; var wb = Phys.rh_box if wall else null
+	while true:   # (a piercing shot goes on along the same step past whoever it struck, to the next one or the wall: it went the whole step at once, so it missed whoever stood behind the first on that step and came out through the wall beyond, more the fewer frames a second, 1.76.1, the review's C-8)
+		var tb := tw
+		var who: Realm.Fighter = null; var what = null; var fake = null; var landmark := false
+		for e: Realm.Fighter in rm.all:
+			if not e.alive or e.team == s.team or s.hit.has(e.id) or e.inv > 0.0: continue
+			var t := ray_cyl(p0, d, tb, e.pos, e.R + float(s.r), e.H)
+			if t >= 0.0 and t < tb: tb = t; who = e
+		for th: Dictionary in things:
+			if th.team == s.team or float(th.hp) <= 0.0 or s.hit.has(int(th.id)): continue
+			var t := ray_cyl(p0, d, tb, th.pos, float(th.r) + float(s.r), float(th.h))
+			if t >= 0.0 and t < tb: tb = t; what = th; who = null
+		for dc: Dictionary in decoys:
+			if dc.team == s.team: continue
+			var t := ray_cyl(p0, d, tb, dc.pos, float(dc.R) + float(s.r), float(dc.H))
+			if t >= 0.0 and t < tb: tb = t; fake = dc; who = null; what = null
+		if who == null and what == null and fake == null:
+			var hb = bldg_of(wb, s.team)
+			if hb != null and not s.hit.has(int(hb.id)): what = hb; landmark = true   # (a landmark's wall: the landmark)
+		var at := p0 + d * tb
+		if fake != null:   # an elf's echo: whoever shot it is shown to the elf's side
+			var by: Realm.Fighter = s.by
+			if by != null: by.mark_t = maxf(by.mark_t, float(Races.RUNE.echo_reveal)); rm.note(["echo", by.id])
+			fake.t = 0.0
+			return false
+		if who != null or what != null:
+			_strike(s, who, what, at, d)
+			if s.get("pierce", false):
+				if who != null: s.hit[who.id] = true
+				else: s.hit[int(what.id)] = true
+				if landmark: s.pos = p0 + mv; return float(s.life) > 0.0   # (through a landmark's wall, as it always went)
+				continue
+			return false
+		break
+	if wall: return _wall(s, p0 + d * tw, n, d)
 	s.pos = p0 + mv
 	if float(s.life) <= 0.0:
 		if s.kind == "flask": flask_burst(s, s.pos)

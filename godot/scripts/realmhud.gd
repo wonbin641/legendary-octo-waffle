@@ -50,6 +50,11 @@ func _veils(ci, s: Vector2, c: Vector2, rm: Realm, f: Realm.Fighter) -> void:
 		var sm := ShaderMaterial.new(); sm.shader = sh; veil.material = sm; (ci as Control).add_child(veil)
 	if veil != null and is_instance_valid(veil): veil.visible = on
 
+## no realm battle on: the dagger's black and white is off (the battle left within its 0.15 s, by giving the stage up or its
+## end, it stayed over the screen of the menu and the stages after, 1.76.1, the review's E-2)
+func veil_off() -> void:
+	if veil != null and is_instance_valid(veil): veil.visible = false
+
 ## your side over their heads, the foes shown to you through whatever stands between, what the match is about
 func _marks(ci, rm: Realm, f: Realm.Fighter) -> void:
 	var cam: Camera3D = h.m.cam

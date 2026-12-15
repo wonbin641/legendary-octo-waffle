@@ -9,14 +9,36 @@ extends Node
 
 const K := 2.625
 var fails := 0
+var told := 0   # the checks told in this run (ok or FAIL)
 var main
 
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("touch")
 func check(name: String, ok: bool, info = "") -> void:
 	print(("ok   " if ok else "FAIL ") + name + ((" " + str(info)) if str(info) != "" else ""))
+	told += 1
 	if not ok: fails += 1
 	ledger.note(name, ok)
+
+## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): an error no check expected
+## fails the run, as does a run that told no check, an --only that names no block of it, or a run that never ends
+var watch = preload("res://tests/watch.gd").new()
+const ONLY := ["title", "skill"]
+const LIMIT_S := 900.0
+## the run's own checks (watch.verdicts): not in the ledger
+func _harness(name: String, ok: bool, info = "") -> void:
+	print(("ok   " if ok else "FAIL ") + name + ((" " + str(info)) if str(info) != "" else ""))
+	if not ok: fails += 1
+func _limit() -> void:
+	await get_tree().create_timer(LIMIT_S, true, false, true).timeout
+	_harness("the run ended within %d s" % int(LIMIT_S), false, "%d checks told by then" % told)
+	print("%d FAILED" % fails); get_tree().quit(1)
+## the end of a run: the run's own checks, the ledger written, and the verdict
+func _end() -> void:
+	for v: Array in watch.verdicts(told): _harness(v[0], v[1], v[2])
+	print("%d checks told" % told)
+	ledger.save(); print("ALL OK" if fails == 0 else "%d FAILED" % fails)
+	get_tree().quit(1 if fails > 0 else 0)
 
 func _frames(n := 2) -> void:
 	for i in n: await get_tree().process_frame
@@ -68,6 +90,10 @@ func _layout_checks(where: String) -> void:
 		not on_press and open and was == null and Store.save.loadout[1] == "pistol", [on_press, open, was, Store.save.loadout[1]])
 
 func _ready() -> void:
+	OS.add_logger(watch)   # (first: every error from here on is heard)
+	_limit()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="): _harness("--only names a block of this test " + str(ONLY), arg.trim_prefix("--only=") in ONLY, arg)
 	Store.ephemeral = true   # (nothing the checks write reaches this machine's own save and settings)
 	Cloud.mute()   # (whoever is signed in on this machine: the checks' saves go to no account)
 	get_window().size = Vector2i(2400, 1080); get_window().content_scale_factor = K
@@ -126,7 +152,7 @@ func _ready() -> void:
 	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args():   # (CLAUDE.md: an odd version runs the checks of what it changed: here the 초기화면's, or 1.74.0's after them)
 		if "--only=skill" in OS.get_cmdline_user_args(): await _skill_check()
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
-		ledger.save(); print("ALL OK" if fails == 0 else "%d FAILED" % fails); get_tree().quit(1 if fails > 0 else 0); return
+		_end(); return
 	# the weapon layout from the menu
 	ui.open_sub("loadout"); await _frames(); await _layout_checks("the menu"); ui.close_sub(); await _frames()
 	# its toy room's page (1.76.0, the owner's): opened with the toy room picked, its nine toys on a shelf; a tap picks one up and a
@@ -468,8 +494,7 @@ func _ready() -> void:
 	ui.sel = 2; ui.refresh_menu()
 	await _skill_check()
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
-	ledger.save(); print("ALL OK" if fails == 0 else "%d FAILED" % fails)
-	get_tree().quit(1 if fails > 0 else 0)
+	_end()
 
 ## a button on a screen by its words (shown ones only)
 func _named(root: Node, text: String) -> Button:
@@ -498,7 +523,7 @@ func _skill_check() -> void:
 	var tip: Array = [main.look_mode, main.hudd.hint_at, main.hudd.hint_text, main.hudd.hint_t > 0.0]
 	await get_tree().create_timer(0.6).timeout
 	print("(a script error on purpose follows: the error card's check)")
-	var n0: int = ErrorWatch.count; main.command("qa error"); await _frames(3)
+	var n0: int = ErrorWatch.count; watch.expect(true); main.command("qa error"); await _frames(3); watch.expect(false)
 	var card: Array = [ui.cur, main.state, ErrorWatch.count - n0]
 	await get_tree().create_timer(0.4).timeout; var c_issues: Array = ui.audit(); var c_ring: bool = get_viewport().gui_get_focus_owner() != null and not ui.key_mode
 	var go := _named(ui.screens.error, "계속하기")

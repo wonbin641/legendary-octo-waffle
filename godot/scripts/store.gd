@@ -330,8 +330,14 @@ func stored() -> Dictionary:
 	var o: Dictionary = save.duplicate(true)
 	if money_lock != null: o.money = maxi(0, mini(save.money, money_lock))
 	if ivory_lock != null: o.items.ivory = maxi(0, mini(save.items.ivory, ivory_lock))
-	if own_lock != null: o.owned = save.owned.filter(func(id): return own_lock.has(id))
+	if own_lock != null: o.owned = save.owned.filter(func(id): return own_lock.has(id)); o.loadout = layout_without(o.loadout, gained())
 	return o
+
+## the guns got inside the stage in play (yours once you are out alive), and a layout with them taken out: the save kept on the
+## disk mid-stage, and the stage given up, have no gun you do not own in a slot (1.76.1, the review's A-4). A rented one got
+## from a chest keeps its slot, as rented guns do
+func gained() -> Array: return [] if own_lock == null else save.owned.filter(func(id): return not own_lock.has(id) and not (save.rented as Array).has(id))
+static func layout_without(lo: Array, gone: Array) -> Array: return lo.map(func(id): return null if gone.has(id) else id)
 
 func persist() -> void:
 	if _write("save", stored()): saved.emit()

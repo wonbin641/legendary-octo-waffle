@@ -175,6 +175,7 @@ func draw(ci) -> void:
 	var pct := clampf(pl.hp / pl.max_hp, 0.0, 1.0) * 100.0
 	var toy_on := g.stage == Store.ST_TOY   # the toy room: the same things, drawn as ToyHud draws them
 	if toy_on: toy.m = m
+	if g.rm == null: realm.veil_off()   # (a realm battle's black-and-white over: never over another stage's view)
 	# ---- over the view ----
 	_wind(ci, s, c)
 	_glow(ci, "hurt", hurt_t * 2.2 * flash_k)
@@ -644,7 +645,7 @@ func _foe_view(ci) -> void:
 const DANGER_NEAR := 9.0
 func _dangers(ci, c: Vector2, pl: Player) -> void:
 	if m.proj == null or m.cam == null: return
-	var cam: Camera3D = m.cam; var sy := sin(pl.yaw); var cy := cos(pl.yaw); var view := Rect2(Vector2.ZERO, ci.size).grow(-40.0)
+	var cam: Camera3D = m.cam; var sy := sin(pl.yaw); var cy := cos(pl.yaw); var view := Rect2(Vector2.ZERO, ci.size).grow(-40.0).abs()   # (abs: a window under 80 px, the headless one of 64, left a size below 0, the engine's error each frame; 1.76.1)
 	for p: Dictionary in m.proj.list:
 		if not p.has("ring"): continue
 		var q: Vector3 = p.pos

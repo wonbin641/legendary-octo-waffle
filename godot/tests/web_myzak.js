@@ -50,7 +50,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
     r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     r.end(`<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1"><body style="margin:0;font:16px sans-serif;background:#f4f1ea">
 <div id="top" style="height:160px;padding:16px">마이작 같은 사이트의 작품 페이지</div>
-<iframe id="f" src="${SITE}/${a.get('folder') || 'works'}/yarr07/index.html" style="border:0;${frame}" allow="autoplay; fullscreen; gamepad; pointer-lock"${sandbox}></iframe>
+<iframe id="f" src="${SITE}/${a.get('folder') || 'works'}/yarr07/index.html?qa=1" style="border:0;${frame}" allow="autoplay; fullscreen; gamepad; pointer-lock"${sandbox}></iframe>
 <div id="below" style="height:2400px;padding:16px">아래 내용</div></body>`);
   });
   await new Promise((ok) => host.listen(0, 'localhost', ok));

@@ -3,6 +3,7 @@
 // another device's save, uses the recovery code and deletes the account, over real HTTP.
 // Run: GODOT=/path/to/godot node test/game.test.mjs   (in server/)
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { startServer } from "./server.test.mjs";
@@ -30,7 +31,10 @@ const left = await db.prepare("SELECT (SELECT COUNT(*) FROM users) AS u, (SELECT
 const clean = left.u === 0 && left.s === 0 && left.t === 0;
 console.log((clean ? "ok   " : "FAIL ") + "on the server afterwards: no account, no save and no sign-in left " + JSON.stringify(left));
 if (!clean) fails++;
-if (oks < 10) { console.log("FAIL the game's checks did not all run (" + oks + ")"); fails++; }
+// every check the game's test has, each said ok (1.76.1, the code review's G-1: "at least 10" let one of its 11 go missing
+// unseen). Its checks are written one after another, never in a loop, so its own source says how many there are
+const want = (readFileSync(path.join(here, "../../godot/tests/cloud.gd"), "utf8").match(/^\s*check\(/gm) || []).length;
+if (want < 11 || oks !== want) { console.log("FAIL the game's checks all ran and said ok (" + oks + " of the " + want + " in tests/cloud.gd)"); fails++; }
 await mf.dispose();
 console.log(fails === 0 ? `ALL OK (${oks + 1})` : `${fails} FAILED`);
 process.exit(fails === 0 ? 0 : 1);

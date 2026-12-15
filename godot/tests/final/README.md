@@ -8,14 +8,14 @@
 ## 돌리기
 
 ```bash
-godot --headless --path godot res://tests/final/final.tscn                      # 최종 시험 모두 (1,156개, 3분쯤)
+godot --headless --path godot res://tests/final/final.tscn                      # 최종 시험 모두 (1,150개, 3분쯤)
 godot --headless --path godot res://tests/final/final.tscn -- --only=accounts   # 계정과 초기화면 묶음의 최종 검사만 (23개)
 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --path godot res://tests/final/final_aim.tscn
-                                                                                # 조준 시험의 최종 검사 (5개, 진짜 창 필요)
+                                                                                # 조준 시험의 최종 검사 (6개, 진짜 창 필요)
 ```
 
-끝에 `1156 final checks told`와 `ALL OK`가 나옵니다(1.76.0에 바뀐 수를 셈으로 낸 것: 최종 시험은 그 뒤로 돌리지 않음, 아래 "1.76.0"). 평소 시험(`run.tscn`)은 `233 everyday checks told`입니다(1.75.0에 초기화면 검사 4개를 더함, 1.76.0에 장난감 총 차례 검사 14개와 싸우는 중 상점 검사 2개를 더하고 15개를 옮김).
-조준 시험은 최종 시험이 `5 final checks told`, 평소 시험(`aim.tscn`)이 `36 everyday checks told`입니다(1.75.0에 초기화면 검사 3개를 더함).
+끝에 `1150 final checks told`와 `ALL OK`가 나옵니다(1.76.0과 1.76.1에 바뀐 수를 셈으로 낸 것: 최종 시험은 1.74.0 뒤로 돌리지 않음, 아래 "1.76.0"과 "1.76.1"). 평소 시험(`run.tscn`)은 `263 everyday checks told`입니다(1.75.0에 초기화면 검사 4개를 더함, 1.76.0에 장난감 총 차례 검사 14개와 싸우는 중 상점 검사 2개를 더하고 15개를 옮김, 1.76.1에 12월 코드 리뷰와 버그 노트의 검사 30줄을 더함).
+조준 시험은 최종 시험이 `6 final checks told`, 평소 시험(`aim.tscn`)이 `40 everyday checks told`입니다(1.75.0에 초기화면 검사 3개를 더함, 1.76.1에 리뷰와 버그 노트의 검사 5개를 더하고 1개를 옮김).
 `--only`는 `run.tscn`과 같은 이름을 받지만, 최종 검사가 있는 묶음은 `accounts`뿐입니다(`font`, `ladder`, `toyroom`,
 `skill`은 모두 평소 검사). 조준 시험의 `--only` 묶음(`title`, `input`, `shop`, `skill`)에는 최종 검사가 없습니다.
 
@@ -103,13 +103,16 @@ PYTHONDONTWRITEBYTECODE=1 python3 /tmp/lw-main/tools/final_tests.py scan ~/.clau
 
 ## 무엇을 옮겼나
 
-- `tests/run.gd`의 검사 1,339곳 가운데 1,112곳입니다. 되풀이 안의 검사는 여러 번 알려서, 한 번 돌 때 1,156줄이 됩니다.
-  평소 시험에는 227곳(231줄)이 남았고, 1.76.0에 싸우는 중 상점 검사 2곳을 더해 229곳(233줄)이 되었습니다.
+- `tests/run.gd`의 검사 1,365곳 가운데 1,106곳입니다. 되풀이 안의 검사는 여러 번 알려서, 한 번 돌 때 1,150줄이 됩니다.
+  평소 시험에는 227곳(231줄)이 남았고, 1.76.0에 싸우는 중 상점 검사 2곳을 더해 229곳(233줄), 1.76.1에 리뷰와 버그 노트의
+  검사 30곳을 더해 259곳(263줄)이 되었습니다.
   - 처음(1.74.0 뒤)에 1,087곳을 옮겼습니다.
   - 기록 장치를 단 날 6곳을 더 옮겼습니다(아래 "기록 장치를 단 날").
   - 지난 세션의 기록을 더한 날 10곳을 더 옮기고 1곳을 되돌렸습니다(아래 "지난 세션의 기록을 더한 날").
   - 1.76.0에 15곳을 더 옮기고, 주인의 요청으로 지키던 동작이 바뀐 5곳을 평소 검사로 다시 쓰거나 지웠습니다(아래 "1.76.0").
-- `tests/aim.gd`의 검사 38곳 가운데 5곳입니다(지난 세션의 기록을 더한 날). 모두 `aim.gd`에 `final_check(...)`로 있습니다.
+  - 1.76.1에 이름보다 덜 보던 6곳을 이름대로 보는 평소 검사로 다시 썼습니다(아래 "1.76.1").
+- `tests/aim.gd`의 검사 46곳 가운데 6곳입니다(지난 세션의 기록을 더한 날 5곳, 1.76.1에 1곳). 모두 `aim.gd`에 `final_check(...)`로
+  있습니다.
 - 최종 검사만 있는 함수 28개와 그 함수들만 쓰는 도우미 10개는 이 폴더의 `final.gd`로 옮겼습니다.
   - 스테이지와 싸움: `_team_bots`, `_fall_reads`, `_fixes_153`, `_fixes_154`, `_aim_clear`
   - 손에 든 총 모델: `_rifle_art`, `_shotgun_art`, `_smg_art`, `_sniper_art`, `_rocket_art`, `_gl_art`, `_pistol_art`, `_lmg_art`
@@ -249,6 +252,43 @@ PYTHONDONTWRITEBYTECODE=1 python3 /tmp/lw-main/tools/final_tests.py scan ~/.clau
   최종 시험 때 함께 봐 주세요.
 - 최종 시험은 돌리지 않았습니다(주인이 말할 때만). 1,156개는 1,146개에서 바꾼 5개를 빼고 옮긴 15개를 더한 셈입니다.
   바꾼 다섯이 지키던 동작이 달라졌으니 다음에 최종 시험을 돌려 보기를 권합니다.
+
+## 1.76.1 (12월 15일)
+
+- 12월 코드 리뷰(1.76.0을 읽은 76건)를 고치면서 시험도 고쳤습니다(리뷰의 G-1·G-2·G-3, 버그 노트의 41·42·43·48·50·51번;
+  `godot/BUGS.md`).
+  - `tests/watch.gd`: 시험이 엔진의 기록을 듣습니다. 검사가 미리 알리지 않은 스크립트 오류나 엔진 오류가 나오면 그 실행은
+    실패하고, 검사를 하나도 알리지 않은 실행(`--only`에 없는 이름 같은 것)도 실패합니다. 최종 시험 둘(`final.gd`,
+    `final_aim.gd`)도 `run.gd`·`aim.gd`를 이어받아 같이 듣습니다.
+  - 이름보다 덜 보던 최종 검사 6곳을, 이름대로 보는 평소 검사로 다시 썼습니다. 최종 시험에서는 빠집니다.
+    - "a ray down the open lane hits nothing for 20 m" (8 m만 봄) → "a ray down the open lane hits nothing for its whole 20 m"
+    - "stage 3: a zebra can be mounted from the floor, a giraffe cannot" (괄호가 빠져 늘 참) → "stage 3: from the floor E
+      finds the zebra in front of you to ride, and a giraffe is not one to ride"
+    - "...back at its base", "...and back at your base a few seconds later, at full health" (준비만으로 참) → "...and back: one
+      new of its kind at their base…", "...and, fallen in the middle of the room, back at your base a few seconds later…"
+    - "the train crawls over the thumbtacks, and the mousetrap stops it dead" (덫이 없어지기만 해도 참) → 같은 이름에 "seen
+      stopped, standing while it is, both traps gone under it"를 더한 평소 검사
+    - "a trap shot to bits is gone" (개수 비교가 늘 참) → "a trap shot to bits is gone: off the track's list and out of the world"
+    - 기록(`ledger.json`)의 그 여섯 이름은 지우지 않았습니다. 지난 횟수만 남은 기록입니다.
+  - 이름보다 덜 보던 최종 검사 다섯(기관총 장전 5.2초, 총 바꾸기 0.36초, 발밑 로켓 500의 35 ~ 100 %, 유도 로켓의 100, 배터리
+    쟁탈전의 첫 승리 보너스)은 그대로 두고, 이름대로 보는 평소 검사를 옆에 더했습니다.
+  - 최종 검사 "you fall: down (no moving, no shooting)…"과 "down, your gun does nothing"은 그 준비(방 가운데에서 쓰러지기)를
+    새 평소 검사와 함께 쓰게 되어 `if final_mode:` 밖으로 꺼냈습니다. 이름과 조건은 그대로이고, 최종 모드에서는 전과 같은
+    차례로 돕니다.
+- 평소 시험을 모두 돌렸고 모두 통과했습니다(짝수 버전의 대규모 변경). `run.tscn` 263개, `aim.tscn` 41개, `touch.tscn` 38개,
+  자동 플레이 27판(검사 29개), 계정 서버 37가지와 게임의 계정 코드 12개, 웹 시험은 내놓을 웹판을 만든 뒤에 돌렸습니다(보고서).
+- `move`: 조준 시험 끝에 `1 checks have run 50 times or more and never failed`가 나와서 1곳을 옮겼습니다.
+  - "stage 5's rubber-band gatling in your hands: its band sets off %.1f m out on the line from your eye through the top
+    barrel's tip…" (1.55.0, 50번 돌고 실패 없음). 고무줄 개틀링의 장전 검사(12월 8일에 한 번 실패)와는 다른 검사입니다.
+  - 옮긴 뒤 `aim.tscn`을 다시 돌려 40개가 모두 통과했습니다. 옮기기 전 실행과 견주면 옮긴 1줄만 빠졌고(그리고 검사 수 41 → 40),
+    값이 다른 줄 6줄은 실행마다 조금씩 달라지는 잰 값입니다(바닥에 놓인 고무줄 수, 물줄기의 화소 수, 카메라의 시간 같은 것).
+  - `run`은 저장소의 기록으로 50번을 채운 평소 검사가 없었습니다.
+- 최종 시험은 돌리지 않았습니다(주인이 말할 때만). 1,150개는 1,156개에서 다시 쓴 6개를 뺀 셈이고, 조준의 6개는 5개에 옮긴
+  1개를 더한 셈입니다.
+- 이번 고침이 바꾼 동작 가운데 최종 검사가 가까이에서 보는 곳이 있습니다. 다음에 최종 시험을 돌려 보기를 권합니다.
+  - 보스 상자 자리(배 위 화물 더미에서 내려옴), 다시 한 판의 보상(6-A 악몽), 1-2의 자폭병과 저격수, 6-1 엘프의 충전 화살과
+    날기, 6-B 고문관의 임프 수, 6-2에서 종족을 고르는 곳, 3-2의 첫 안내 글, 해독약을 놓다가 그만둔 뒤의 손, 탄 동물을 맞히지
+    않는 총알·폭발·로켓, 화면 등급 표시(`grade`), `window.__yarr`(이제 `?qa=1`일 때만)
 
 ## 앞으로
 

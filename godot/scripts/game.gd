@@ -207,17 +207,31 @@ static func bounty(st: int) -> int:
 	if st == Store.ST_ALTAR and Realm.picked_altar() != "solo": return 0   # (6-B's team battles)
 	return 0 if Store.save.cleared.has(st) else boss_pay(B)
 
-## the nearest open ground to a point on the map: room to land, not on a container, inside the fence; you face the middle of the docks
-func open_spot(x: float, z: float):
+## the nearest open ground to a point on the map: room to land, not on a container, inside the fence; you face the middle of the docks.
+## level, when given: only ground seen level from (x, level, z), nothing taller between (a chest off a cargo stack never lands past a wall)
+func open_spot(x: float, z: float, level := NAN):
 	var rr := 0.0
 	while rr <= 9.0:
 		var n := maxi(8, roundi(rr * 6.0)) if rr > 0.0 else 1
 		for i in n:
 			var a := (float(i) / n) * TAU; var px := x + cos(a) * rr; var pz := z + sin(a) * rr
 			if absf(px) > Phys.HALF - 4 or absf(pz) > Phys.HALF - 4 or Phys.collide_at(px, 0.05, pz, 1.1, 2) != null or Phys.ground_at(px, 0.3, pz, 0.5) > 0.1: continue
+			if not is_nan(level) and not Phys.line_of_sight(Vector3(x, level, z), Vector3(px, level, pz)): continue
 			return {"x": px, "z": pz, "yaw": atan2(px, pz) if Vector2(px, pz).length() > 3.0 else 0.0}
 		rr += 0.5
 	return null
+
+## where a boss's chest is put: under where it fell (a gorilla's on the ground). On the ship, up on a cargo stack (5.0-5.8 m, where 응애
+## can float in 4-3's weightless ending), it could be neither climbed nor jumped to, and 4-3 ends only once it is open: there it goes
+## to the nearest open floor seen level from up there, as the browser game's (1.76.1, the bug notes' 1). Anywhere else a boss up high
+## was fought up there (6-1's tower top, 6-B's gallery over the lava): its chest stays where it fell
+func chest_spot(e: Enemies.Foe) -> Vector3:
+	var at := Vector3(e.pos.x, 0.0 if e.kong else e.pos.y, e.pos.z)
+	if world.ship == null: return at
+	var gy := Phys.ground_at(at.x, at.y + 0.6, at.z, 0.6)
+	if gy <= 1.0: return at
+	var d = open_spot(at.x, at.z, gy + 0.5)
+	return at if d == null else Vector3(d.x, 0.0, d.z)
 
 func set_drop(d: Dictionary) -> void:
 	world.start = {"x": d.x, "z": d.z, "yaw": d.yaw}; player.pos = Vector3(d.x, 0, d.z); player.yaw = d.yaw; player.pitch = 0.0; Phys.update_flow(d.x, d.z)
@@ -489,7 +503,8 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 		player.punch(-0.7); player.shake = maxf(player.shake, 0.22)   # (its fall a moment of its own: the view zooms in a little and jolts, time running on, 1.74.0)
 		_say(feed, ["보스 " + e.name + " 처치", pay, true])
 		_say(banner, ["보스 처치" + (" · +" + Store.won(pay) if pay > 0 else ""), "보물상자가 떨어졌습니다", 3.0])
-		loot.chest(e.pos.x, e.pos.z, 0.0 if e.kong else e.pos.y, "laser" if e.type == "mite" else ""); boss = null   # (응애's: its laser rifle, 1.54.0)
+		var cs := chest_spot(e)
+		loot.chest(cs.x, cs.z, cs.y, "laser" if e.type == "mite" else ""); boss = null   # (응애's: its laser rifle, 1.54.0)
 		if e.kong: enemies.animals.unwarn()
 		if world.lab != null: world.lab.monkey_mode = "panic"
 		if e.type == "mite":   # (finished: anything of its left goes with it; the hall door opens)
@@ -560,9 +575,11 @@ func open_chest(prize := "") -> void:
 		Snd.play("pickup_ammo"); _say(banner, ["보물상자", ("무적을 켠 판이라 새 총은 없습니다" if not pool.is_empty() else "모든 총을 이미 가지고 있습니다") + " · 모든 총 탄약 가득", 3.2]); party_t = PARTY_ALL; return
 	var id: String = pool[randi() % pool.size()]; var W: Dictionary = Weapons.LIST[id]
 	Store.save.owned.push_back(id)
-	if not Store.save.loadout.has(id):
-		var slot: int = Store.save.loadout.find(null)
-		Store.save.loadout[slot if slot >= 0 else 6] = id
+	var slot: int = Store.save.loadout.find(id)
+	if slot < 0:   # (a free slot takes it; a full layout keeps its guns, the new one waiting in 무기 편성 as a gun rented into a full
+		# layout does: 1.76.1, the review's A-4, the 7th slot's gun had been dropped for it without a word)
+		slot = Store.save.loadout.find(null)
+		if slot >= 0: Store.save.loadout[slot] = id
 	Store.persist()
 	guns.wstate[id].mag = W.mag; guns.wstate[id].reserve = W.reserve
 	guns.loadout = layout(); guns.slots = guns.loadout.filter(func(x): return x != null); guns.none = guns.slots.is_empty(); guns.switch_to(id)
@@ -571,7 +588,7 @@ func open_chest(prize := "") -> void:
 	party_t = PARTY
 	if on_reward.is_valid(): on_reward.call(id)
 	else: _say(banner, ["보물상자 · " + W.name, W.model + " " + W.name + " 획득 · 이제 영구히 내 총입니다(살아서 나가면) · 모든 총 탄약 가득", 3.6])
-	_say(feed, ["보물상자 · 새 총 " + W.model + " " + W.name + " 획득", 0, true])
+	_say(feed, ["보물상자 · 새 총 " + W.model + " " + W.name + " 획득" + ("" if slot >= 0 else " · 빈 칸이 없어 무기 편성에서 넣어 주세요"), 0, true])
 
 func finish() -> void:
 	if ended: return
@@ -641,7 +658,9 @@ func return_rentals() -> void:
 
 ## not getting out means not keeping what you earned in there
 func forfeit() -> void:
-	if Store.own_lock != null: var keep: Array = Store.own_lock; Store.save.owned = Store.save.owned.filter(func(id): return keep.has(id)); Store.own_lock = null
+	if Store.own_lock != null:   # (a gun got in the stage goes, and from the layout too: its slot as the stage found it; 1.76.1, the review's A-4)
+		Store.save.loadout = Store.layout_without(Store.save.loadout, Store.gained()); var keep: Array = Store.own_lock
+		Store.save.owned = Store.save.owned.filter(func(id): return keep.has(id)); Store.own_lock = null
 	if Store.ivory_lock != null: Store.save.items.ivory = maxi(0, mini(Store.save.items.ivory, Store.ivory_lock)); Store.ivory_lock = null
 	if Store.money_lock != null: Store.save.money = maxi(0, mini(Store.save.money, Store.money_lock)); Store.money_lock = null
 	Store.fix_save(); Store.persist()

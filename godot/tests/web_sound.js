@@ -27,7 +27,13 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   const p = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage(); const errs = [];
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); }); p.on('pageerror', (e) => errs.push('' + e));
+  // the page as a player opens it: ready, and no door for the tests on it (1.76.1, the review's B-1: window.__yarr set developer
+  // mode and 무적 without the password, the money and the progress, from anyone's console)
   await p.goto(`http://127.0.0.1:${server.address().port}/index.html`);
+  await p.waitForFunction(() => window.__godotReady, null, { timeout: 240000 });
+  const shut = await p.evaluate(() => [typeof window.__yarr, typeof window.__yarrCall, !document.getElementById('st')]);
+  check('the page as a player opens it has no door for the tests (window.__yarr): only one opened with ?qa=1 does; its loading words gone as it is ready', JSON.stringify(shut) === JSON.stringify(['undefined', 'undefined', true]), shut);
+  await p.goto(`http://127.0.0.1:${server.address().port}/index.html?qa=1`);   // (?qa=1: the page's door for tests, window.__yarr, is only there)
   await p.waitForFunction(() => window.__godotReady, null, { timeout: 240000 });
   const y = (c) => p.evaluate((c) => window.__yarr(c), c);
   // waiting is for a state the page or the game reports, not for a set time: until(what, test) polls it (a FAIL if it never comes)

@@ -87,6 +87,7 @@ func reset(layout: Array) -> void:
 		wstate[id].mag = Custom.weapon(id).mag; wstate[id].reserve = Custom.weapon(id).reserve
 		wstate[id].heat = 0.0; wstate[id].hot = false; wstate[id].smoke_t = 0.0; wstate[id].cool_t = 0.0
 	since_shot = 9.0; _reload_f = 0.0; shots = 0; hits = 0   # the result sheet's accuracy is this stage's alone, as the browser game's
+	busy = 0.0   # (an antidote's hands, left busy by a stage given up in the middle of its 1.35 s: every gun dead till a restart; 1.76.1, the bug notes' 2)
 	cooldown = 0.0; reload_t = 0.0; switch_t = 0.0; pending = null; ads = 0.0; ads_held = false; bloom = 0.0; kick_z = 0.0; kick_rot = 0.0; flash_t = 0.0
 	trigger = false; trigger_edge = false; _edge_t = 0.0; _reload_buf = 0.0; melee_on = false; melee_t = 0.0; melee_cd = 0.0; _melee_target = null; melee_landed = -1.0; melee_take = 0; melee_pitch = 1.0; _pump_t = -1.0; _auto_reload_t = -1.0; shot_by = ""; fuse_t = 0.0; shot_ages.clear(); _charge_t = -1.0
 	_cs_phase = ""; _cs = null; darts.clear(); tacks.clear(); bands.clear(); squirts.clear(); pdarts.clear(); throws.clear()
@@ -588,7 +589,9 @@ func update(dt: float) -> void:
 		elif fuse_t <= 0.0: _launch()
 	if _auto_reload_t > 0.0:
 		_auto_reload_t -= dt
-		if _auto_reload_t <= 0.0 and _auto_reload_for == cur and st().mag == 0: start_reload()
+		if _auto_reload_t <= 0.0 and _auto_reload_for == cur and st().mag == 0:
+			start_reload()
+			if reload_t <= 0.0 and st().reserve > 0 and (melee_on or busy > 0.0 or throws.busy()): _auto_reload_t = 0.05   # (held off by a blow, a syringe or a throw: tried again till it is over; a blow right after the last shot lost the reload, the gun empty till the trigger or R, 1.76.1, the review's E-12)
 	if auto_fire and not W.get("grenade", false) and not W.get("rocket", false) and not trigger and cooldown <= 0.0 and reload_t <= 0.0 and switch_t <= 0.0 and st().mag > 0 and not player.sprinting \
 			and busy <= 0.0 and not melee_on and not player.out:   # (no looking along the sights while the gun cannot fire anyway)
 		var f := -cam.global_basis.z; var o := cam.global_position
