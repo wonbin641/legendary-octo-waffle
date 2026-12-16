@@ -151,10 +151,36 @@ static func bend(p: Vector3, n: Vector3, w: float, xf := Transform3D.IDENTITY) -
 ## how far its 0 end is out of true t into the jab (seconds), the blow having landed at `landed` (< 0: it has not), the
 ## swing's sound its take `take` at `pitch`: in time with that take's flutter (at its pitch it goes faster, as the sound
 ## does), bending furthest as the sound swells; from nothing as the blow lands, dying away
-static func flap_at(t: float, landed: float, take: int, pitch: float) -> float:
+static func flap_at(t: float, landed: float, take: int, pitch: float, wall := false) -> float:
 	if landed < 0.0 or t < landed: return 0.0
 	var a := t - landed; var tk: Array = SWING_TAKES[clampi(take, 0, SWING_TAKES.size() - 1)]
+	if wall:   # (held back against it, then let go into the wobble from as far as it was bent: 1.79.0)
+		var let := wall_let(landed, take, pitch)
+		if t < let: return WALL_BEND * smoothstep(0.0, WALL_PRESS, a)
+		return WALL_BEND * exp(-(t - let) / FLAP_T) * sin(TAU * float(tk[0]) * pitch * t + float(tk[1]))
 	return FLAP_A * (1.0 - exp(-a / FLAP_RISE)) * exp(-a / FLAP_T) * sin(TAU * float(tk[0]) * pitch * t + float(tk[1]))
+## a wall (1.79.0, the owner's: "장난감맵 근접공격인 30cm 자가 벽에맞으면 휘게해", as its wobble after a blow, 1.60.0): the
+## jab's blow lands on it and its 0 end is held back there while your fist drives on, so the blade bends against it, its 0
+## end WALL_BEND out of true toward its printed face (the way it lags: the swing takes its 0 end away from that face, a third
+## as fast as across), in WALL_PRESS; then it slips off and springs back through true, wobbling as after a blow but from as
+## far as it was bent (the free blade let go from a bend: its first mode at its height) and still in time with the swing's
+## sound: let go at the top of the take's flutter, at least WALL_HOLD on. Your fist is slowed to a quarter while it presses
+## (swing_t)
+const WALL_BEND := 0.08                # metres (0.8% stretch where it bends most: twice the wobble's, short of breaking)
+const WALL_PRESS := 0.025
+const WALL_HOLD := 0.04
+const WALL_SLOW := 0.25
+## when it is let go: the first top of the take's flutter (its sin at 1) WALL_HOLD after the blow lands
+static func wall_let(landed: float, take: int, pitch: float) -> float:
+	var tk: Array = SWING_TAKES[clampi(take, 0, SWING_TAKES.size() - 1)]; var w := TAU * float(tk[0]) * pitch; var ph := float(tk[1])
+	var k := ceilf((w * (landed + WALL_HOLD) + ph - PI * 0.5) / TAU)
+	return (PI * 0.5 + TAU * k - ph) / w
+## how far through the swing (seconds, as Guns.melee_t) your fist is at t: as t itself, but held back to WALL_SLOW of it
+## while the ruler presses against a wall (it moves on as fast again once it is let go; the swing's end, out of sight at
+## the bottom left, is what is cut short)
+static func swing_t(t: float, landed: float, take: int, pitch: float, wall: bool) -> float:
+	if not wall or landed < 0.0 or t <= landed: return t
+	return t - (1.0 - WALL_SLOW) * (minf(t, wall_let(landed, take, pitch)) - landed)
 ## the wobble set on a ruler in your fist (build's): its plastic, its print, your hand
 static func set_flap(g: Node3D, w: float) -> void:
 	for m: ShaderMaterial in g.get_meta("flap_mats"): m.set_shader_parameter("flap", w)

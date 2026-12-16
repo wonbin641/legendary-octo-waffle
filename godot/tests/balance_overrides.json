@@ -3,6 +3,7 @@
 	"weapons": {
 		"rocket": {"price": 150000, "rent": 45000, "browser": {"price": 300000, "rent": 90000}},
 		"smg": {"rate": 0.06666666666666667, "since": "1.77.0: 15 shots a second at any frame rate, the owner's rule (the browser game's 0.045 s, a wait counted in whole frames, fired 20 a second at 60 fps and 15 at 30: the review's E-13)", "browser": {"rate": 0.045}},
+		"shotgun": {"spread": 0.10, "adsSpread": 0.07, "since": "1.79.0: a tighter shot, the owner's \"산탄총은 근접했을때 치명적인 피해를 줘야 하는데 못 주고있어\" (with the port's own close: twice the damage within 3 m, back to once by 7 m, Guns.reach_mul)", "browser": {"spread": 0.14, "adsSpread": 0.10}},
 		"lmg": {"mag": 120, "rate": 0.06666666666666667, "since": "1.43.3: the machine gun's box, the owner's rule; 1.77.0: 15 shots a second at any frame rate, the owner's rule (the browser game's 0.05 s fired 15 a second at 60 fps, 18 at 144, 20 at 20)", "browser": {"mag": 240, "rate": 0.05}}
 	},
 	"notes": {

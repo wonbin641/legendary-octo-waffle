@@ -2353,6 +2353,7 @@ func _ready() -> void:
 		call("_hp_numbers", gm, en, pl, cam)
 		call("_ads_and_lists", gm, pl, g, cam)
 	_corpse_shot(gm, en, pl, g, cam)
+	_shotgun_close(gm, en, pl, g, cam)
 	_zebra_auto(gm, en, pl, g, cam)
 	_easy_auto(gm, en, pl, g, cam)
 	if final_mode:
@@ -4506,6 +4507,55 @@ func _ready() -> void:
 	check("...in the game: a jab on a plastic soldier lands as its blow does (%.3f s on) and wobbles from then on in time with the take of the swing's sound drawn for it (take %d at %.3f, the voice it is heard in), not before; a jab at nothing does not wobble at all, starting unbent after the one that did; a new stage's guns start unbent" % [float(wj_hit[0]), int(wj_hit[1]), float(wj_hit[2])],
 		wj_reset and float(wj_hit[0]) >= 0.11 and float(wj_hit[0]) < 0.11 + 1.0 / 60.0 + 1e-6 and int(wj_hit[1]) >= 0 and int(wj_hit[1]) < 4 and float(wj_hit[2]) >= 0.96 and float(wj_hit[2]) <= 1.04 and wj_hit[3] and float(wj_hit[4]) == 0.0
 		and float(wj_miss[0]) < 0.0 and float(wj_miss[5]) < 0.0 and wj_miss[3] and float(wj_miss[4]) == 0.0, [wj_reset, wj_hit, wj_miss])
+	# a jab at a wall (1.79.0, the owner's: "장난감맵 근접공격인 30cm 자가 벽에맞으면 휘게해(전에말했던그거)", the wobble after a
+	# blow of 1.60.0): the ruler lands on it, bent back against it as your fist is slowed, then let go into the wobble, in time
+	# with the swing's sound still. The wall: the first thing (not a mattress) straight ahead from the middle of the room in the
+	# first of the four ways with one 3 m off or more, faced from 1.2 m; then the same wall 0.5 m beside you, as you jab past it
+	var ww_stash: Array = []   # (the room's toys out of the way meanwhile, under its floor: only the wall in reach)
+	for ww_e in en.list:
+		if ww_e.alive: ww_stash.push_back([ww_e, ww_e.pos]); ww_e.pos = Vector3(ww_e.pos.x, -100.0, ww_e.pos.z)
+	var ww_way := -1; var ww_far := 0.0; var ww_kind := ""
+	for ww_i in 4:
+		pl.reset(0.0, 56.0, ww_i * PI * 0.5); pl.pitch = 0.0; pl.update(0.0, cam, 0.0)
+		if Phys.raycast_static(cam.global_position, -cam.global_basis.z, 40.0) and Phys.rh_box != null and Phys.rh_box.kind != "bed" and Phys.rh_t > 3.0: ww_way = ww_i; ww_far = Phys.rh_t; ww_kind = Phys.rh_box.kind; break
+	var ww_yaw := ww_way * PI * 0.5; var ww_fw := Vector3(-sin(ww_yaw), 0.0, -cos(ww_yaw))
+	var ww_spot := Vector3(0.0, 0.0, 56.0) + ww_fw * (ww_far - 1.2)
+	pl.reset(ww_spot.x, ww_spot.z, ww_yaw); pl.pitch = 0.0; pl.update(0.0, cam, 0.0)
+	var ww_kl: bool = Snd.keep_log; var ww_log: Array = Snd.played.duplicate(); Snd.keep_log = true; Snd.played.clear()
+	var ww_jab: Array = wj_jab.call(); var ww_wall: bool = g.melee_wall; var ww_heard: Array = Snd.played.duplicate(); Snd.played.clear()
+	# ...and beside it: 0.5 m off, turned along it (its far side rays reach it; the middle ones do not)
+	var ww_side := ww_spot + ww_fw * 0.7
+	pl.reset(ww_side.x, ww_side.z, ww_yaw + PI * 0.5); pl.pitch = 0.0; pl.update(0.0, cam, 0.0)
+	var ww_b := cam.global_basis; var ww_reach := false
+	for ww_ab in [[0.3, -0.12], [-0.3, -0.12]]:
+		ww_reach = ww_reach or (Phys.raycast_static(cam.global_position, (-ww_b.z + ww_b.x * float(ww_ab[0]) + ww_b.y * float(ww_ab[1])).normalized(), Weapons.MELEE_REACH) and Phys.rh_box != null)
+	var ww_past: Array = wj_jab.call(); var ww_past_wall: bool = g.melee_wall; var ww_past_heard: Array = Snd.played.duplicate()
+	Snd.keep_log = ww_kl; Snd.played = ww_log
+	for ww_s in ww_stash: ww_s[0].pos = ww_s[1]
+	pl.reset(0.0, 56.0, 0.0); pl.update(0.0, cam, 0.0); g.melee_cd = 0.0
+	# the bend and the wobble after it (take 0 at its own pitch, landed at 0.11 s): held at WALL_BEND till it is let go at the top
+	# of the take's flutter, then through true and back at the take's rate, dying away; the fist slowed to a quarter meanwhile
+	var ww_let := RulerArt.wall_let(0.11, 0, 1.0); var ww_held := true; var ww_max := 0.0; var ww_late := 0.0; var ww_z: Array = []; var ww_prev := 1.0
+	for ww_i in 3100:
+		var ww_t := 0.11 + ww_i * 0.0001; var ww_v := RulerArt.flap_at(ww_t, 0.11, 0, 1.0, true)
+		if ww_t >= 0.11 + RulerArt.WALL_PRESS and ww_t <= ww_let: ww_held = ww_held and is_equal_approx(ww_v, RulerArt.WALL_BEND)
+		ww_max = maxf(ww_max, absf(ww_v))
+		if ww_t > 0.36: ww_late = maxf(ww_late, absf(ww_v))
+		if ww_t > ww_let and (ww_v < 0.0) != (ww_prev < 0.0): ww_z.push_back(ww_t)
+		ww_prev = ww_v
+	var ww_rate := 1.0 / ((float(ww_z.back()) - float(ww_z[0])) / (ww_z.size() - 1) * 2.0) if ww_z.size() > 2 else 0.0
+	var ww_jump := absf(RulerArt.flap_at(ww_let - 1e-5, 0.11, 0, 1.0, true) - RulerArt.flap_at(ww_let + 1e-5, 0.11, 0, 1.0, true))
+	var ww_slow := [RulerArt.swing_t(0.13, 0.11, 0, 1.0, true) - 0.11, RulerArt.swing_t(ww_let + 0.05, 0.11, 0, 1.0, true) - RulerArt.swing_t(ww_let, 0.11, 0, 1.0, true), RulerArt.swing_t(0.2, 0.11, 0, 1.0, false)]
+	# the way it bends: back against the swing (its 0 end held while it goes on), as the blow lands (u 0.26)
+	var ww_tip := func(u: float) -> Vector3: return Transform3D(RulerArt.swing_basis(u), RulerArt.swing(u)[0]) * RulerArt.at(RulerArt.L0, 0.0)
+	var ww_go: Vector3 = (ww_tip.call(0.265) - ww_tip.call(0.255)).normalized(); var ww_bend: Vector3 = RulerArt.swing_basis(0.26) * (RulerArt.blade_xf().basis * Vector3(0.0, 0.0, 1.0))
+	check("1.79.0 (the owner's: \"30cm 자가 벽에맞으면 휘게해\"): a jab at a wall (%s, 1.2 m ahead) lands as its blow does and is heard on it (the swing, then the ruler on it: %s); its 0 end held back %.0f cm toward its printed face (the way it lags: the swing takes it the other way, %.2f) till it is let go at the top of the swing sound's flutter (%.3f s), then through true at the take's rate (%.1f Hz) and dying away; your fist slowed to a quarter as it presses; a jab past the same wall 0.5 m beside you (its far side rays reaching it) does not land" % [ww_kind, ww_heard, RulerArt.WALL_BEND * 100.0, ww_go.dot(ww_bend), ww_let, ww_rate],
+		ww_way >= 0 and float(ww_jab[0]) >= 0.11 and float(ww_jab[0]) < 0.11 + 1.0 / 60.0 + 1e-6 and ww_wall and ww_heard == ["toy_rswing", "toy_rslap_tin" if ww_kind == "metal" else "toy_ruler"] and float(ww_jab[4]) == 0.0
+		and ww_held and absf(ww_max - RulerArt.WALL_BEND) < 1e-6 and ww_max > wob_peak * 1.8 and ww_late < RulerArt.WALL_BEND * 0.3 and ww_jump < 1e-4
+		and absf(ww_rate - float(RulerArt.SWING_TAKES[0][0])) < 0.2 and ww_go.dot(ww_bend) < -0.2 and ww_let >= 0.11 + RulerArt.WALL_HOLD and ww_let < 0.11 + RulerArt.WALL_HOLD + 1.0 / 14.0 + 1e-6
+		and absf(float(ww_slow[0]) - 0.005) < 1e-6 and absf(float(ww_slow[1]) - 0.05) < 1e-6 and is_equal_approx(float(ww_slow[2]), 0.2)
+		and ww_reach and float(ww_past[0]) < 0.0 and not ww_past_wall and ww_past_heard == ["toy_rswing"],
+		[ww_way, snappedf(ww_far, 0.01), ww_kind, ww_jab, ww_wall, ww_heard, ww_past_heard, ww_held, ww_max, wob_peak, ww_late, ww_jump, ww_rate, ww_go.dot(ww_bend), ww_slow, ww_reach, ww_past, ww_past_wall])
 	# ---- stage 5's things to throw (1.61.0): the snap, the soda can and the chalk eraser, thrown, going off and heard (below)
 	_throwables(gm, en, pl, g, pr, w, cam, fxn, lt)
 	# ---- 응애's laser pointer rifle (1.53.0's stage 5 toy, a gun of its own since 1.54.0: out of 응애's chest at 4-3; its shooting in stage 1 below): the owner's photograph's rifle (an AR-style rifle with a green laser pointer built onto it), its shot as the owner's film (a green bolt out of a green and white burst, sparks, a case thrown out; where it strikes it burns), a burst's cases, its reload (the empty magazine dropped, the next pushed home, the bolt catch), its smoke ----
@@ -4964,14 +5014,14 @@ func _ready() -> void:
 		final_check("arrows: none while many are left, the nearest three once ten or fewer are (4-1's last robots too, to be found: it is cleared with them all); never in 4-2 or 4-3", h_none == 0 and h_three == 3 and h_corr == 3 and h_hall == 0, [h_none, h_three, h_corr, h_hall])
 	gm.begin(2); Snd.keep_log = true; Snd.played.clear(); gm.infected = true; gm.infect_t = 5.0
 	for i in 60: hud9.update(1.0 / 30.0)
-	var hb_inf := Snd.played.filter(func(n): return n == "heart").size(); gm.infected = false
+	var hb_inf := Snd.played.filter(func(n): return n == "heart").size(); gm.infected = false; Snd.played.clear()
 	gm.begin(1); gm.poison_t = 6.0
 	for i in 60: hud9.update(1.0 / 30.0)
-	var hb_poi := Snd.played.filter(func(n): return n == "heart").size(); gm.poison_t = 0.0; var hb_hp0: float = pl.hp; pl.hp = pl.max_hp * 0.1
+	var hb_poi := Snd.played.filter(func(n): return n == "heart").size(); gm.poison_t = 0.0; Snd.played.clear(); var hb_hp0: float = pl.hp; pl.hp = pl.max_hp * 0.1
 	for i in 90: hud9.update(1.0 / 30.0)   # (1.74.0 to 1.78.0: a beat every 0.79 s at a tenth of the health, four in these 3 s)
 	var hb_low := Snd.played.filter(func(n): return n == "heart").size(); pl.hp = hb_hp0; Snd.keep_log = false
-	check("1.78.1 (the owner's word: \"심장소리같은 소리 삭제\"): no heartbeat at all: not while infected (2 s) or poisoned (2 s), as the browser game had, nor at a tenth of the health (3 s), as 1.74.0 had; its sound gone from the game",
-		[hb_inf, hb_poi, hb_low] == [0, 0, 0] and Snd.takes("heart").is_empty(), [hb_inf, hb_poi, hb_low, Snd.takes("heart").size()])
+	check("1.79.0 (the owner's word: \"두근거리는소리는 좀비스테이지 중독,감염등에는 그대로 놓아\"): infection and poison beat again, as the browser game and 1.78.0 had (every 1.05 s with 5 s of infection to go, 1.17 s with 6 s of poison: two beats in 2 s each); at a tenth of the health still none (3 s), as since 1.78.1 (\"심장소리같은 소리 삭제\"); the sound back in the game",
+		[hb_inf, hb_poi, hb_low] == [2, 2, 0] and not Snd.takes("heart").is_empty(), [hb_inf, hb_poi, hb_low, Snd.takes("heart").size()])
 	gm.begin(1); var h_thug = en.list.filter(func(e): return not e.boss)[0]; h_thug.lod = 0.0
 	en.damage(h_thug, 10.0, h_thug.pos + Vector3(0, 1.3, 0), Vector3(0, 0, -1), false); var h_f: float = h_thug.flash_t
 	en.update(0.02, 0.0); var h_on: String = h_thug.glow
@@ -6664,7 +6714,7 @@ func _mobile() -> void:
 		mn.PAD_DEAD == 0.18 and pd == [Vector2.ZERO, Vector2(1, 0), Vector2(0, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(1, 1), Vector2(1, 1)], pd)
 	# a tablet's touch screen (1.65.0, the owner's pick from the UI comparison): enlarged as the phone it was laid out on
 	var zt: Array = [mn.touch_zoom(Vector2(914, 411)), mn.touch_zoom(Vector2(740, 320)), mn.touch_zoom(Vector2(1280, 800)), mn.touch_zoom(Vector2(1024, 768)), mn.touch_zoom(Vector2(800, 1280)), mn.touch_zoom(Vector2(1366, 1024))]
-	check("a tablet's touch screen is enlarged to the phone's it was laid out on (915 x 412 of a page's units) by the smaller ratio, and its menus laid out as a phone's; a phone, a smaller page and an upright screen as they were",
+	final_check("a tablet's touch screen is enlarged to the phone's it was laid out on (915 x 412 of a page's units) by the smaller ratio, and its menus laid out as a phone's; a phone, a smaller page and an upright screen as they were",
 		zt[0] == 1.0 and zt[1] == 1.0 and is_equal_approx(zt[2], 1280.0 / 915.0) and is_equal_approx(zt[3], 1024.0 / 915.0) and zt[4] == 1.0 and is_equal_approx(zt[5], 1366.0 / 915.0)
 		and Ui.mode_of(Vector2(1280, 800) / zt[2], zt[2]) == "phone" and Ui.mode_of(Vector2(1024, 768) / zt[3], zt[3]) == "phone" and Ui.mode_of(Vector2(1280, 800)) == "pc"
 		and Ui.mode_of(Vector2(914, 411)) == "phone" and Ui.mode_of(Vector2(800, 1280)) == "portrait", zt)
@@ -6692,7 +6742,7 @@ func _mobile() -> void:
 	check("the HUD slides in as the fight starts (0.25 s, ease-out: most of the way in half the time); the stage's banner closes on the first press but not in its first 0.3 s, out in 0.2 s, other banners keep their time; the kill track sits inside the kill cell under its number",
 		sk[0] == 0.0 and is_equal_approx(sk[1], 0.875) and sk[2] == 1.0 and sk[3] == 1.0 and b_early == [3.5, true] and b_shut == [0.2, 0.2, false] and b_other == 3.5 and k_bad.is_empty(), [sk, b_early, b_shut, b_other, k_bad])
 	var tv_pc := Hud.banner_box(Vector2(1280, 720), false, 0.0)
-	check("a touch screen's fight: the health panel sits beside the pause button under none of the touch controls, and the banner starts under the box at the top with its second line clear above the crosshair (a low screen's came down over it); a computer's banner where and as big as it was",
+	final_check("a touch screen's fight: the health panel sits beside the pause button under none of the touch controls, and the banner starts under the box at the top with its second line clear above the crosshair (a low screen's came down over it); a computer's banner where and as big as it was",
 		tv_bad.is_empty() and is_equal_approx(tv_pc.x, 720.0 * 0.24) and tv_pc.y == 92.0, [tv_bad, tv_pc])
 	# a finger on the menus (the phone app, a phone's browser): Godot's lists, sliders, gun boxes and text boxes follow a finger
 	# only as the mouse it also comes as; the game itself reads the finger (tests/touch.tscn drags a real finger over them)
@@ -6771,7 +6821,7 @@ func _menu_links() -> void:
 	var low_rows: bool = au.rail_btns.all(func(b9): return (b9 as Button).custom_minimum_size.y >= 44.0) and rsc.is_ancestor_of(au.rail_btns[6]) and rsc.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED
 	var low_ok: bool = low_rows and is_equal_approx(au.strip.size.y, Ui.TOP) and au.strip_brand.visible and not au.brand.visible and au.board.position.x >= rmin.x - 0.5
 	au.size = Vector2(1280, 720); au._layout_menu(); var pc_ok: bool = au.brand.visible and not au.strip_brand.visible and au.board.position.x >= 232.0
-	check("a low phone's menu (740 x 320): the name goes up into the top line and the stage board starts where the rail really ends; the rail's rows stay a finger's size (44) and scroll where seven do not fit (1.66.0); a computer's keeps its big name in the rail",
+	final_check("a low phone's menu (740 x 320): the name goes up into the top line and the stage board starts where the rail really ends; the rail's rows stay a finger's size (44) and scroll where seven do not fit (1.66.0); a computer's keeps its big name in the rail",
 		low_ok and pc_ok, [rmin, au.board.position, low_rows, low_ok, pc_ok])
 	au.free()
 
@@ -6805,10 +6855,10 @@ func _menu_board(gm: Game) -> void:
 				if int(G.lines) == 2 and "".join(fit[1]).contains("…"): grid_bad.push_back(["name", z[0], shown[i], fit])
 		if seen.size() != Store.STAGE_ORDER.size(): grid_bad.push_back(["missing", z[0], seen.size()])
 	mu.zoom = 1.0
-	check("the 작전 board (1.66.0, the second UI design's): its grid from its room and the stages' names, three columns at a time on two pages on a phone's and a tablet's enlarged as one, all six on a computer's; every stage on a page, inside the board, none over another, each 44 points or more; the names whole in two lines",
+	final_check("the 작전 board (1.66.0, the second UI design's): its grid from its room and the stages' names, three columns at a time on two pages on a phone's and a tablet's enlarged as one, all six on a computer's; every stage on a page, inside the board, none over another, each 44 points or more; the names whole in two lines",
 		grid_bad.is_empty(), grid_bad)
 	# the open tracks and rings in the console's ink, not the amber (the one colour left for what to press: 출동, and the stage picked)
-	check("the board's open tracks in the console's ink (the amber until 1.66.0: kept for 출동 and the stage picked)",
+	final_check("the board's open tracks in the console's ink (the amber until 1.66.0: kept for 출동 and the stage picked)",
 		Ui.TRACK_ON.is_equal_approx(Color(Ui.INK, 0.75)) and not Ui.TRACK_ON.is_equal_approx(Color(Ui.SODIUM, Ui.TRACK_ON.a)), Ui.TRACK_ON)
 	# the board turned to the stage picked as the menu shows again; the page arrows (past the last, a shake); none on a computer's
 	mu.size = Vector2(915, 412); mu._layout_menu(); mu.set_page(0)
@@ -6822,7 +6872,7 @@ func _menu_board(gm: Game) -> void:
 	mu.pg_prev.pressed.emit(); var pg_back: bool = mu.page == 0
 	await get_tree().create_timer(0.4).timeout
 	mu.size = Vector2(1280, 720); mu._layout_menu(); var pg_pc: bool = not mu.pg_prev.visible and not mu.pg_next.visible and mu.page == 0 and Store.STAGE_ORDER.all(func(s9): return (mu.stage_btns[s9] as Button).visible)
-	check("the board's pages (1.66.0): turned to the stage picked as the menu shows again; its arrows a finger's size at the right of the line over it, a press past the first or the last shakes; a computer's board, all on one page, has none",
+	final_check("the board's pages (1.66.0): turned to the stage picked as the menu shows again; its arrows a finger's size at the right of the line over it, a press past the first or the last shakes; a computer's board, all on one page, has none",
 		pg_sel and pg_arrows and pg_start and pg_on and pg_end and pg_back and pg_pc, [pg_sel, pg_arrows, pg_start, pg_on, pg_end, pg_back, pg_pc])
 	# a finger drawn sideways over the board turns its page and picks no stage as it lifts; a short slide turns nothing (and picks nothing)
 	mu.size = Vector2(915, 412); mu._layout_menu(); mu.set_page(0); mu.sel = 1; mu.refresh_menu()
@@ -6843,7 +6893,7 @@ func _menu_board(gm: Game) -> void:
 	await get_tree().create_timer(0.4).timeout
 	var out_at: Vector2 = mu.detail.get_global_rect().get_center(); mb.call(out_at, true); mb.call(out_at + Vector2(-90, 0), false); var sw_out: bool = mu.page == 0
 	mu._stage_press(2); var sw_tap: bool = mu.sel == 2 and not mu.swiped
-	check("a finger drawn sideways over the board (40 points and more) turns its page and picks no stage as it lifts; a short slide turns nothing and picks nothing; one over the details turns nothing; a tap still picks (1.66.0)",
+	final_check("a finger drawn sideways over the board (40 points and more) turns its page and picks no stage as it lifts; a short slide turns nothing and picks nothing; one over the details turns nothing; a tap still picks (1.66.0)",
 		sw_turn and sw_nopick and sw_reset and sw_short and sw_back and sw_out and sw_tap, [sw_turn, sw_nopick, sw_reset, sw_short, sw_back, sw_out, sw_tap, mu.page, mu.sel])
 	# 출동 with the boss's bounty, what the stage's briefing says it pays: none on a replay, in a team mode, for 4-3's 응애, or with no boss
 	Store.save = Store.save0(); Store.fix_save()
@@ -6863,7 +6913,7 @@ func _menu_board(gm: Game) -> void:
 	mu.sel = 5; mu.refresh_menu(); var go_shut: bool = mu.d_gain == 0 and mu.d_go.disabled and mu.d_msg.visible
 	Store.save.cleared = [1]; mu.sel = 1; mu.refresh_menu(); var go_replay: bool = mu.d_gain == 0 and mu.d_go.get_theme_color("font_color").is_equal_approx(Ui.NIGHT) and not mu.d_msg.visible
 	Store.save = Store.save0(); Store.fix_save()
-	check("출동 with the boss's bounty (1.66.0): 40,000원 for 1, 1-1, 1-2 and 2, 100,000원 for 3 and 3-2, 30,000원 for 4-2's queen bee, 80,000원 for 5-1 and 6-B on your own, as their briefings say; none on a replay, in a team mode, for 4-3's 응애 or where there is no boss; nothing on a shut stage's",
+	final_check("출동 with the boss's bounty (1.66.0): 40,000원 for 1, 1-1, 1-2 and 2, 100,000원 for 3 and 3-2, 30,000원 for 4-2's queen bee, 80,000원 for 5-1 and 6-B on your own, as their briefings say; none on a replay, in a team mode, for 4-3's 응애 or where there is no boss; nothing on a shut stage's",
 		bty_ok and bty_replay == [0, 0, 0, 40000] and bty_team == [0, 0] and brief_same and go_gain and go_shut and go_replay, [bty, bty_replay, bty_team, brief_same, go_gain, go_shut, go_replay])
 	# the rail: the screen this is lit, with a bar; the rows a finger's size in ink (not amber); the workshop shut with a padlock and what
 	# opens it (its name as it was), a press on it shaking; as wide as its widest row on a phone's, the board starting past it
@@ -6877,7 +6927,7 @@ func _menu_board(gm: Game) -> void:
 	var ev := InputEventMouseButton.new(); ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = true; ws.gui_input.emit(ev); var ws_shake: bool = ws.has_meta("shaking")
 	Store.save.cleared = [11]; mu.refresh_menu(); var ws_open: bool = not ws.disabled and str(ws.get_meta("why")) == "" and ws.text.contains("연금술 공방")
 	Store.save = Store.save0(); Store.fix_save(); mu.refresh_menu()
-	check("the menu's rail (1.66.0): the screen this is lit with a bar beside it, the rows 44 points and up in the console's ink (not amber); the workshop shut till 6-A with a padlock and '6-A 후' beside its name, a press shaking it; as wide as its widest row, the board past it",
+	final_check("the menu's rail (1.66.0): the screen this is lit with a bar beside it, the rows 44 points and up in the console's ink (not amber); the workshop shut till 6-A with a padlock and '6-A 후' beside its name, a press shaking it; as wide as its widest row, the board past it",
 		rail_look and ws_shut and rail_w and ws_shake and ws_open, [rail_look, ws_shut, rail_w, mu.rail.size.x, widest, ws_shake, ws_open])
 	# the top line: 44 points, its links a finger's size in ink; the details' code line in steel (the amber is 출동's)
 	var lk: Button = mu.strip_links[0]
@@ -6890,7 +6940,7 @@ func _menu_board(gm: Game) -> void:
 	var safe_ok: bool = is_equal_approx(sb9.content_margin_left, 44.0) and is_equal_approx(sb9.content_margin_right, 26.0) and mu.rail.size.x >= 132.0 + 32.0 and is_equal_approx(mu.detail.position.x + mu.detail.size.x, 915.0 - 24.0 - 6.0) \
 		and is_equal_approx(mu.board.position.x, mu.rail.size.x) and (mu.rail_btns[0] as Button).get_global_rect().position.x >= 32.0 - 0.5
 	mu.safe = [0.0, 0.0, 0.0, 0.0]; mu._layout_menu()
-	check("the menu's top line 44 points high with its links a finger's size in ink, its left words and the details' code line in steel (1.66.0); a phone app's menu inside its camera hole",
+	final_check("the menu's top line 44 points high with its links a finger's size in ink, its left words and the details' code line in steel (1.66.0); a phone app's menu inside its camera hole",
 		top_ok and safe_ok, [top_ok, safe_ok, sb9.content_margin_left, sb9.content_margin_right, mu.rail.size.x, mu.detail.position.x + mu.detail.size.x])
 	# the details fitted to their panel on a low phone: the note, then the list of gear, give up lines (ending in …) before anything
 	# runs out of the panel's bottom; on a bigger one the note whole
@@ -6906,7 +6956,7 @@ func _menu_board(gm: Game) -> void:
 	mu.size = Vector2(1280, 720); mu._layout_menu(); mu.sel = 11; mu.refresh_menu(); var pc_tall: float = mu.detail.size.y
 	mu.sel = 1; mu.refresh_menu(); var pc_short: float = mu.detail.size.y
 	var pc_fit: bool = pc_short < pc_tall - 10.0 and absf(pc_short - mu.detail.get_combined_minimum_size().y) < 1.0 and is_equal_approx(mu.detail.size.x, 380.0)
-	check("the details fitted to their panel (1.66.0): on a low phone the note, then the list of gear, give up lines (the last ending in …) before anything runs out of the panel's bottom; on a bigger screen the note whole; a computer's panel as tall as what is in it, smaller again for a stage with less to say",
+	final_check("the details fitted to their panel (1.66.0): on a low phone the note, then the list of gear, give up lines (the last ending in …) before anything runs out of the panel's bottom; on a bigger screen the note whole; a computer's panel as tall as what is in it, smaller again for a stage with less to say",
 		fit_bad.is_empty() and whole and pc_fit, [fit_bad, whole, pc_tall, pc_short, mu.detail.get_combined_minimum_size()])
 	mu.queue_free(); Store.save = keep; Store.settings = keep_set
 
@@ -6968,6 +7018,43 @@ func _corpse_shot(gm: Game, en: Enemies, pl: Player, g: Guns, cam: Camera3D) -> 
 		rows_easy == [[1, "이지모드", true], [1, "이지모드", true]] and rows_hard == [[0, "하드모드", true], [0, "하드모드", true], [0, "하드모드", false]] and rows_only == [[2, "", false], [2, "", false]]
 		and not Store.settings0(true).has("corpseShot") and Store.settings0(true).easyAuto and Store.settings0(false).easyCorpse, [rows_easy, rows_hard, rows_only])
 	Store.save = keep_save
+
+# ---------------- the shotgun up close (1.79.0, the owner's: "산탄총은 근접했을때 치명적인 피해를 줘야 하는데 못 주고있어") ----------------
+## a zombie d metres off on open ground, facing you and standing still, and one shot of the shotgun from the hip at its chest, with
+## the game's random numbers from s: [whether it went down (or died), its health left]
+func _sg_try(gm: Game, en: Enemies, pl: Player, g: Guns, cam: Camera3D, d: float, s: int) -> Array:
+	gm.begin(1); pl.invuln = 1e9; g.look_mode = "drag"; g.auto_fire = false; g.auto_jab = false; g.corpse_shot = false
+	for e0 in en.list.duplicate(): en.vanish(e0)
+	for i in 10: pl.update(1.0 / 30.0, cam, 0.0)   # (on its feet: a shot in the air spreads wider)
+	var eye := cam.global_position; var spot := Vector3.INF
+	for i in 32:   # an open way from where you stand
+		var a := pl.yaw + i * TAU / 32.0; var p := Vector3(pl.pos.x - sin(a) * d, 0.0, pl.pos.z - cos(a) * d)
+		p.y = Phys.ground_at(p.x, 1.0, p.z, 0.4)
+		if Phys.collide_at(p.x, p.y, p.z, 1.2, 1.6) == null and Phys.line_of_sight(eye, p + Vector3(0, 0.3, 0)) and Phys.line_of_sight(eye, p + Vector3(0, 1.6, 0)): spot = p; break
+	var e: Enemies.Foe = en.spawn("zombie", spot.x, spot.z, {"yaw": atan2(eye.x - spot.x, eye.z - spot.z)}); e.pos = spot; e.g.position = spot; e.alert = false; e.react = 99.0
+	var v: Vector3 = en.part_centre(e, e.parts[1]) - eye   # (its chest)
+	pl.yaw = atan2(-v.x, -v.z); pl.pitch = atan2(v.y, Vector2(v.x, v.z).length()); pl.update(0.0, cam, 0.0); g.reset(["shotgun", null, null, null, null, null, null])
+	seed(s); g.fire()
+	var out := [e.downed or not e.alive, maxf(0.0, e.hp)]
+	en.vanish(e); return out
+func _shotgun_close(gm: Game, en: Enemies, pl: Player, g: Guns, cam: Camera3D) -> void:
+	var W: Dictionary = Weapons.LIST.shotgun
+	var at := [2.0, 3.0, 5.0, 7.0, 24.0].map(func(t): return Guns.reach_mul(W, t))
+	var others := [Guns.reach_mul(Weapons.LIST.pistol, 2.0), Guns.reach_mul(Weapons.LIST.smg, 24.0), Guns.reach_mul(Weapons.LIST.smg, 2.0)]
+	var near := func(a: Array, b: Array) -> bool: return range(a.size()).all(func(i): return absf(float(a[i]) - float(b[i])) < 1e-6)
+	var downs := {}; var left := {}
+	for d in [2.0, 3.0, 10.0]:
+		downs[d] = 0; left[d] = []
+		for s in 12:
+			var r := _sg_try(gm, en, pl, g, cam, d, 700 + s)
+			if r[0]: downs[d] += 1
+			left[d].push_back(roundi(r[1]))
+	var row: String = Codex.guns()[Weapons.ORDER.find("shotgun")].rows[1][1]
+	check("1.79.0 (the owner's: \"산탄총은 근접했을때 치명적인 피해를 줘야 하는데 못 주고있어\"): the shotgun strikes twice as hard within 3 m, back to once by 7 m (×1.5 at 5 m), its fall-off beyond as before (0.35 at 24 m; the SMG's too, the pistol none); from the hip at a zombie's chest one shot drops it every time at 2 m and 3 m (12 shots each; the browser game's nine pellets made 175.5 at most, short of its 180), never at 10 m; the gun book says so",
+		near.call(at, [2.0, 2.0, 1.5, 1.0, 0.35]) and near.call(others, [1.0, 0.675, 1.0]) and downs[2.0] == 12 and downs[3.0] == 12 and downs[10.0] == 0
+		and float(W.dmg) * int(W.pellets) < float(Enemies.ETYPES.zombie.hp) and row.contains("3 m 안 ×2") and str(W.note).contains("3 m 안에서는 피해 2배"),
+		[at, others, downs, left, row])
+	g.look_mode = "drag"
 
 # ---------------- a touch screen's auto-fire leaves zebras alone (1.54.0, the owner's) ----------------
 ## one thing 7 m ahead of you on open ground, the game's frames for a while with auto-fire on: the shots fired, its health
@@ -7392,7 +7479,7 @@ func _accounts() -> void:
 		not_progress and went_up and came_down and kept_mine and mine_up and dev_won and loaded and wiped and fixed, [not_progress, went_up, came_down, kept_mine, mine_up, dev_won, loaded, wiped, fixed])
 	var keep_af = Store.settings.get("autoFire", false)
 	Store.save.mode = ""; Store.settings.autoFire = true; var leg_touch := Store.wanted(); Store.settings.autoFire = false; var leg_pc := Store.wanted(); Store.settings.autoFire = keep_af   # (the mode it is to play: Store.wanted, 1.70.0)
-	check("a device that has never chosen a mode plays as it did before the modes came: a touch screen with auto-fire on (as it starts) in 이지모드, a computer (or auto-fire turned off) in 하드모드",
+	final_check("a device that has never chosen a mode plays as it did before the modes came: a touch screen with auto-fire on (as it starts) in 이지모드, a computer (or auto-fire turned off) in 하드모드",
 		leg_touch == "easy" and leg_pc == "hard" and bool(Store.settings0(true).autoFire) and not bool(Store.settings0(false).autoFire), [leg_touch, leg_pc])
 	# ---- the 초기화면 (1.68.0, the owner's): three boxes in the middle; a mode's box into the 메인메뉴 in that mode as a guest;
 	# 로그인 through the account's screen into the 메인메뉴 of the mode played last; signed in already, straight there; no account, shut
@@ -7464,9 +7551,9 @@ func _accounts() -> void:
 	(tb.login as Button).pressed.emit(); var straight: bool = au.cur == "menu" and menus[0] == n_menus + 2
 	C.base = ""; au.do_title.call(); var off_sub: String = au.title_sub("login"); var shut_off: bool = (tb.login as Button).disabled
 	(tb.login as Button).pressed.emit(); shut_off = shut_off and au.cur == "title"; C.base = "http://check"; au.refresh_title()
-	check("the 초기화면 (1.68.0): three oblong boxes one under another in the very middle, 이지모드, 하드모드, 로그인; a mode's box goes into the 메인메뉴 in that mode as a guest (its chip in the top line goes back); 로그인 opens the account's screen, closed it comes back",
+	final_check("the 초기화면 (1.68.0): three oblong boxes one under another in the very middle, 이지모드, 하드모드, 로그인; a mode's box goes into the 메인메뉴 in that mode as a guest (its chip in the top line goes back); 로그인 opens the account's screen, closed it comes back",
 		order == ["이지모드", "하드모드", "로그인"] and stacked and login_open and easy_in and chip_back and hard_in and to_acct and shut_back, [order, rects, guest_sub, easy_in, chip_back, hard_in, to_acct, shut_back])
-	check("로그인 on the 초기화면: signed in there, into the 메인메뉴 of the mode played last (the account's 이지모드, chosen after this device's 하드모드); signed in already, its box says who and which mode and goes straight there; with no account to have, it is shut and says so",
+	final_check("로그인 on the 초기화면: signed in there, into the 메인메뉴 of the mode played last (the account's 이지모드, chosen after this device's 하드모드); signed in already, its box says who and which mode and goes straight there; with no account to have, it is shut and says so",
 		in_last and signed_sub.contains("old_hand") and signed_sub.contains("이지모드") and straight and shut_off and off_sub.contains("쓸 수 없습니다"), [in_last, signed_sub, straight, shut_off, off_sub])
 	# (1.70.0, the owner's) the Android app and a tablet (Store.easy_only: 이지모드 alone there): one box, 게임시작, in the very
 	# middle, into the 메인메뉴 in 이지모드 whatever mode the account was played in last (its 하드모드 progress put aside for it)
@@ -9838,7 +9925,7 @@ func _raid_spoils(gm: Game, pl: Player, w: World, cam: Camera3D) -> void:
 	var ring_m: Material = lk._mats.get("ecl_ring"); var suns: Array = lk._ghosts.filter(func(q): return q.has("pop"))
 	var ringed: bool = ring_m != null and suns.size() > 0 and (suns[0].n as Node3D).get_children().any(func(c): return c is MeshInstance3D and (c as MeshInstance3D).material_override == ring_m) \
 		and not lk.root.get_children().any(func(c): return c is MeshInstance3D and (c as MeshInstance3D).material_override == ring_m)
-	check("the mythic looks, worn: each people's weapon in its skin's colours in your hands and on the party's bodies (6-A: all of them yours), the furnace cannon's pressure gauge and the obsidian staff's shards, Karnok's mace hanging from the weapon; felled by you, a small black sun with its ring over the head bursts",
+	final_check("the mythic looks, worn: each people's weapon in its skin's colours in your hands and on the party's bodies (6-A: all of them yours), the furnace cannon's pressure gauge and the obsidian staff's shards, Karnok's mace hanging from the weapon; felled by you, a small black sun with its ring over the head bursts",
 		recolored and ally_sk and gauge_ok and popped and ringed, [held_keys, recolored, ally_sk, gauge_ok, popped, ringed])
 	var M := HudMain.new(); M.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); M.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); M.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf"); M.f_body = M.f_bold
 	M.game = gm; M.player = pl; M.cam = cam
@@ -10416,7 +10503,7 @@ func _skill174() -> void:
 	seed(31); var g0 := randf(); seed(31); Snd._pitch("empty"); var g1 := randf()
 	Snd.away(true); var muted := AudioServer.is_bus_mute(0); Snd.away(false); var unmuted := not AudioServer.is_bus_mute(0)
 	check("1.74.0 (the skill's 3): no more than three of one sound start in one frame (the rest drawn for as ever: the game's random numbers after them the same); each a little higher or lower (±3 %) from a generator of its own, the UI's and the tunes' as made; all of it silent while the game is in the background",
-		cr4 == [false, false, false, true] and r_after == r_want and pj.min() >= 0.97 and pj.max() <= 1.03 and pj.max() - pj.min() > 0.02 and Snd._pitch("ui_press") == 1.0 and Snd._pitch("clear") == 1.0 and g0 == g1 and muted and unmuted,
+		cr4 == [false, false, false, true] and r_after == r_want and pj.min() >= 0.97 and pj.max() <= 1.03 and pj.max() - pj.min() > 0.02 and Snd._pitch("ui_press") == 1.0 and Snd._pitch("clear") == 1.0 and Snd._pitch("heart") == 1.0 and g0 == g1 and muted and unmuted,
 		[cr4, r_after == r_want, pj.min(), pj.max(), g0 == g1, muted, unmuted])
 	_snd_fresh(); seed(55); var own0 := randi(); seed(55)
 	for i in 4: Snd.play("ui_press")   # (the fourth crowded out too: still nothing drawn)

@@ -24,7 +24,12 @@ const LIST := {
 	"pistol": {"name": "권총", "model": "P9", "short": "권총", "tab": "권총", "cls": "9mm 반자동 권총", "price": 0, "real": 770000, "dmg": 34, "rate": 0.15, "auto": false, "mag": 12, "reserve": INF, "reload": 1.1,
 		"spread": 0.01, "adsSpread": 0.002, "moveSpread": 0.018, "pellets": 1, "recoil": 0.024, "kick": 0.07, "range": 90, "adsFov": 60, "sound": "pistol", "flash": 2.2, "head": 2.5, "bloom": 0.012, "adsSpeed": 7, "ammoCost": 0, "moveMul": 1},
 	"shotgun": {"name": "산탄총", "model": "S-12", "short": "산탄총", "tab": "산탄", "cls": "12게이지 펌프액션 산탄총", "price": 7000, "real": 700000, "dmg": 19.5, "rate": 0.8, "auto": false, "mag": 6, "reserve": 480, "reload": 2.3,
-		"spread": 0.14, "adsSpread": 0.10, "moveSpread": 0.012, "pellets": 9, "recoil": 0.06, "kick": 0.13, "range": 40, "adsFov": 64, "sound": "shotgun", "flash": 3.6, "head": 1.6, "bloom": 0, "falloff": [7, 24], "adsSpeed": 7, "ammoCost": 360, "moveMul": 1},
+		"spread": 0.10, "adsSpread": 0.07, "moveSpread": 0.012, "pellets": 9, "recoil": 0.06, "kick": 0.13, "range": 40, "adsFov": 64, "sound": "shotgun", "flash": 3.6, "head": 1.6, "bloom": 0, "falloff": [7, 24], "adsSpeed": 7, "ammoCost": 360, "moveMul": 1,
+		# (1.79.0, the owner's: "산탄총은 근접했을때 치명적인 피해를 줘야 하는데 못 주고있어". The browser game's nine pellets of 19.5
+		# made 175.5 at most, short of a zombie's 180 even point-blank, and its spread of 0.14 (0.10 aimed) let half of them past
+		# a man 4 m off. Now each pellet strikes twice as hard within 3 m, back to once by 7 m (Guns.reach_mul; the fall-off
+		# beyond as it was), and the shot spreads 0.10 from the hip, 0.07 aimed: tests/balance_overrides.json)
+		"close": [3, 7, 2.0], "note": "가까울수록 셈 · 3 m 안에서는 피해 2배 · 멀면 약해짐"},
 	"rifle": {"name": "돌격소총", "model": "AR-7", "short": "소총", "tab": "소총", "cls": "5.56mm 돌격소총", "price": 17000, "real": 1700000, "dmg": 42, "rate": 0.11, "auto": true, "mag": 30, "reserve": 480, "reload": 2.0,
 		"spread": 0.012, "adsSpread": 0.0008, "moveSpread": 0.042, "pellets": 1, "recoil": 0.021, "kick": 0.05, "range": 240, "adsFov": 42, "sound": "rifle", "flash": 3.0, "head": 2.5, "bloom": 0.0045, "ammoCost": 1400, "moveMul": 0.96, "adsSpeed": 6,
 		"note": "한 발이 세고 정확함 · 움직이며 쏘면 많이 퍼짐"},

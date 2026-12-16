@@ -81,6 +81,7 @@ var _melee_target = null
 var melee_landed := -1.0   # when this jab's blow landed (melee_t; < 0: it has not), and the swing's sound (its take, its pitch):
 var melee_take := 0        # stage 5's ruler wobbles from then on in time with it (RulerArt.flap_at, 1.60.0)
 var melee_pitch := 1.0
+var melee_wall := false   # ...and whether it landed on a wall (or furniture): stage 5's ruler bends against it first (1.79.0)
 
 func _init() -> void:
 	for id in Weapons.all_ids(): wstate[id] = {"mag": Custom.weapon(id).mag, "reserve": Custom.weapon(id).reserve, "heat": 0.0, "hot": false, "hot_t": 0.0, "cool_t": 0.0, "smoke_t": 0.0}
@@ -98,7 +99,7 @@ func reset(layout: Array) -> void:
 	since_shot = 9.0; _reload_f = 0.0; shots = 0; hits = 0   # the result sheet's accuracy is this stage's alone, as the browser game's
 	busy = 0.0   # (an antidote's hands, left busy by a stage given up in the middle of its 1.35 s: every gun dead till a restart; 1.76.1, the bug notes' 2)
 	cooldown = 0.0; reload_t = 0.0; switch_t = 0.0; pending = null; ads = 0.0; ads_held = false; bloom = 0.0; kick_z = 0.0; kick_rot = 0.0; flash_t = 0.0
-	trigger = false; trigger_edge = false; _edge_t = 0.0; _reload_buf = 0.0; melee_on = false; melee_t = 0.0; melee_cd = 0.0; _melee_target = null; melee_landed = -1.0; melee_take = 0; melee_pitch = 1.0; _pump_t = -1.0; _auto_reload_t = -1.0; shot_by = ""; fuse_t = 0.0; shot_ages.clear(); _charge_t = -1.0
+	trigger = false; trigger_edge = false; _edge_t = 0.0; _reload_buf = 0.0; melee_on = false; melee_t = 0.0; melee_cd = 0.0; _melee_target = null; melee_landed = -1.0; melee_take = 0; melee_pitch = 1.0; melee_wall = false; _pump_t = -1.0; _auto_reload_t = -1.0; shot_by = ""; fuse_t = 0.0; shot_ages.clear(); _charge_t = -1.0
 	_cs_phase = ""; _cs = null; darts.clear(); tacks.clear(); bands.clear(); squirts.clear(); pdarts.clear(); throws.clear()
 	loadout = layout.duplicate(); slots = loadout.filter(func(x): return x != null); none = slots.is_empty(); lock_to = ""
 	cur = slots[0] if not none else "pistol"; _heat_cur = cur
@@ -110,6 +111,15 @@ func muzzle() -> Vector3:
 	if muzzle_at.is_finite(): return muzzle_at
 	var b := cam.global_basis
 	return cam.global_position + (-b.z) * 0.7 + b.x * 0.16 * (1.0 - ads) + b.y * (-0.12 * (1.0 - ads) - 0.03 - 0.06 * ads)
+
+## how hard a pellet strikes at t metres from your eye, as a part of its damage: the browser game's fall-off (1 to falloff[0]
+## metres, down to 0.35 at falloff[1]), and the shotgun's close (1.79.0, the owner's: "산탄총은 근접했을때 치명적인 피해를 줘야
+## 하는데 못 주고있어"): close[2] times within close[0] metres, back to 1 by close[1]
+static func reach_mul(W: Dictionary, t: float) -> float:
+	var m := 1.0
+	if W.has("falloff"): m *= lerpf(1.0, 0.35, clampf((t - float(W.falloff[0])) / (float(W.falloff[1]) - float(W.falloff[0])), 0.0, 1.0))
+	if W.has("close"): m *= lerpf(float(W.close[2]), 1.0, clampf((t - float(W.close[0])) / (float(W.close[1]) - float(W.close[0])), 0.0, 1.0))
+	return m
 
 func current_spread() -> float:
 	var W := w(); var mv := clampf(player.speed_xz / 6.0, 0.0, 1.4)
@@ -138,7 +148,7 @@ func melee_start(target = null) -> void:
 	if melee_cd > 0.0 or none or busy > 0.0 or switch_t > 0.0 or player.out or fuse_t > 0.0 or throws.busy(): return   # (not with a fuse alight in your hands, nor throwing)
 	melee_on = true; melee_t = 0.0; melee_cd = 0.62; _melee_hit = false; _melee_target = target
 	reload_t = 0.0; trigger = false; ads_held = false
-	Snd.play("toy_rswing" if toy else "swing"); melee_landed = -1.0; melee_take = Snd.last_take; melee_pitch = Snd.last_pitch
+	Snd.play("toy_rswing" if toy else "swing"); melee_landed = -1.0; melee_take = Snd.last_take; melee_pitch = Snd.last_pitch; melee_wall = false
 
 ## stage 5: throw one of your things (Throws: G the snap, T the soda can, Z the chalk eraser): not while you jab, change toys,
 ## light the bottle rocket's fuse or are out; a reload is let go of, your aim let down
@@ -221,23 +231,31 @@ func _melee_update(dt: float) -> void:
 	if not _melee_hit and melee_t >= 0.11: _melee_hit = true; _melee_strike()
 	if melee_t >= Weapons.MELEE_T: melee_on = false
 
-## a fan of short rays: the nearest body in reach wins (a head over a body at the same distance), else a crate
+## a fan of short rays: the nearest body in reach wins (a head over a body at the same distance), else a crate. In stage 5,
+## with neither, the ruler meets a wall or a piece of furniture in its middle rays (not the far side ones, so a wall beside
+## you is not struck as you jab past it; not a mattress, which gives) and bends against it (1.79.0, the owner's: "30cm 자가
+## 벽에맞으면 휘게해"): its blow lands there (RulerArt.flap_at, swing_t), with the sound of it on wood, or tin on metal
 func _melee_strike() -> void:
 	if _melee_target != null:
 		var c = _melee_target; _melee_target = null
 		if c.dead: return
 		var at := Vector3(c.x, c.y + 0.6, c.z); world.damage_crate(c, 60, at); Snd.play("toy_ruler" if toy else "melee", 1.0, at); Snd.buzz(20); melee_landed = melee_t; return
 	var b := cam.global_basis; var f := -b.z; var o := cam.global_position; var best = null
+	var wall_t := Weapons.MELEE_REACH; var wall_box: Phys.Box = null; var wall_at := Vector3.ZERO
 	for ab in [[0, 0], [0.16, 0], [-0.16, 0], [0, -0.15], [0, 0.12], [0.3, -0.12], [-0.3, -0.12], [0, -0.32]]:
 		var d: Vector3 = (f + b.x * ab[0] + b.y * ab[1]).normalized()
 		Phys.raycast_static(o, d, Weapons.MELEE_REACH)
 		var s_t := Phys.rh_t; var s_box := Phys.rh_box; var eh = enemies.raycast(o, d, s_t)
+		if toy and s_box != null and s_t < wall_t and absf(float(ab[0])) < 0.2 and float(ab[1]) > -0.2 and s_box.kind != "bed": wall_t = s_t; wall_box = s_box; wall_at = o + d * s_t
 		if eh != null:
 			if best == null or not best.has("e") or eh.t < best.t - 0.15 or (eh.weak and not best.weak and eh.t < best.t + 0.15):
 				best = {"e": eh.enemy, "t": eh.t, "weak": eh.weak, "mult": eh.mult, "bomb": eh.get("bomb", false), "d": d}
 		elif best == null and s_box != null and s_box.kind == "wood" and s_box.ref != null and s_t < Weapons.MELEE_REACH: best = {"crate": s_box.ref, "t": s_t, "d": d}
 		elif best == null and s_box != null and s_box.ref is Dictionary and (s_box.ref as Dictionary).has("struck") and s_t < Weapons.MELEE_REACH: best = {"struck": s_box.ref.struck, "t": s_t, "d": d, "tin": s_box.kind == "metal"}   # (a mode's own: the rush's robots (tin), fortresses (blocks))
-	if best == null: return
+	if best == null:
+		if wall_box != null:   # (stage 5: the ruler on a wall, 1.79.0)
+			melee_landed = melee_t; melee_wall = true; Snd.play("toy_rslap_tin" if wall_box.kind == "metal" else "toy_ruler", 1.0, wall_at); Snd.buzz(20)
+		return
 	var hit: Vector3 = o + best.d * best.t; melee_landed = melee_t   # (it lands: on a toy, a crate, a mode's own)
 	if best.has("crate"): world.damage_crate(best.crate, 60, hit); Snd.play("toy_ruler" if toy else "melee", 1.0, hit); Snd.buzz(20); return
 	if best.has("struck"):
@@ -346,7 +364,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 			if eh != null:
 				var at: Vector3 = o + d * eh.t
 				var dmg: float = W.dmg * ((eh.enemy.head_x if eh.enemy.head_x > 0.0 else float(W.head)) if eh.weak else float(eh.mult))
-				if W.has("falloff"): dmg *= lerpf(1.0, 0.35, clampf((eh.t - W.falloff[0]) / (W.falloff[1] - W.falloff[0]), 0.0, 1.0))
+				dmg *= reach_mul(W, eh.t)   # (the fall-off far off; the shotgun's twice as hard up close, 1.79.0)
 				var amp := world.altar.amp_ray(o, d, eh.t) if world.altar != null else 1.0   # (6-B: through a hellfire ring: a fifth harder, and it burns)
 				dmg *= amp
 				if (dart or tack or pdart) and not eh.get("bomb", false):   # (the dart or the tack follows it to where its mark has gone; what the shot does there waits for it: _dart_on, _tack_on, _pdart_on)

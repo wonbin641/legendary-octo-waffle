@@ -4,7 +4,7 @@ extends RefCounted
 ## middle with the kill track in its kill cell (1.71.0; the browser game's bar under the box before), and the next cage, the
 ## savanna's dial, the bleeding, the boss under it, the kill lines at the top right, health at
 ## the bottom left, the gun and its rounds at the bottom right with the slots above. Over the view: where a hit came from, the red edge
-## of low health, the green of infection or poison (no heartbeat since 1.78.1), the white of a stun, arrows to the last ten enemies (or to the
+## of low health, the green of infection or poison with a heartbeat (low health's none since 1.78.1), the white of a stun, arrows to the last ten enemies (or to the
 ## chest), the rocket's lock, the hit mark, the reload bar, the hint, the banner, and the SMG's green wind.
 
 const NIGHT := Color("0d1220"); const INK := Color("ece6d8"); const STEEL := Color("8f9bb0"); const SODIUM := Color("f2a33a"); const ALARM := Color("ff5260"); const VITAL := Color("5ed6b0")
@@ -15,6 +15,7 @@ var hurt_t := 0.0
 var arcs: Array = []   # where hits came from: [life, from]
 var arc_i := 0
 var hit_t := 0.0; var hit_kill := false; var hit_head := false
+var heart_t := 0.0
 var flash_k := 1.0   # 번쩍임 줄이기 (1.74.0): the red of a hit, and the pulse of low health, this much as bright (Main.apply_settings)
 var heal_t := 0.0; var _hp_f := 1.0   # health just given back: the bar's leading edge glows (1.74.0), and the health as last seen
 var lock_t := 0.0; var lock_e = null
@@ -105,9 +106,16 @@ func update(dt: float) -> void:
 		ghost_wait += dt
 		if ghost_wait > 0.25: ghost = maxf(f, ghost - dt * 1.4)
 	else: ghost_wait = 0.0
-	# no heartbeat (1.78.1, the owner's word: "심장소리같은 소리 삭제"): neither infection's and poison's (the browser game's,
-	# quicker as the time ran out, with a buzz on a phone) nor low health's (1.74.0); the green edge and the countdown say the
-	# one, the red edge and the bar the other
+	# infection and poison: a heartbeat that quickens as the time runs out (the browser game's, with a buzz on a phone). 1.78.1 took
+	# it out with low health's; 1.79.0 has it back, the owner's word: "두근거리는소리는 좀비스테이지 중독,감염등에는 그대로 놓아"
+	var g: Game = m.game
+	if g.infected or g.poison_t > 0.0:
+		var T: float = minf(g.infect_t, g.poison_t) if (g.infected and g.poison_t > 0.0) else (g.infect_t if g.infected else g.poison_t)
+		heart_t -= dt
+		if heart_t <= 0.0: heart_t = 0.45 + T * 0.12; Snd.play("heart"); Snd.buzz(25)
+	else: heart_t = 0.0
+	# low health has no heartbeat (1.78.1, the owner's word: "심장소리같은 소리 삭제", heard in 4-1; 1.74.0's): the red edge and
+	# the pulsing bar say it
 	if f > _hp_f + 0.004: heal_t = 0.45   # (a potion, a heal: its glow at the bar's end)
 	_hp_f = f; heal_t = maxf(0.0, heal_t - dt)
 	# the SMG's green wind, stronger the faster you run with it

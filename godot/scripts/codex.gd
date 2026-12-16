@@ -43,7 +43,7 @@ static func guns() -> Array:
 		var id: String = g.id; var w: Dictionary = g.w; var free := id == "pistol"; var owned: bool = (Store.save.owned as Array).has(id)
 		var rocket: bool = w.get("rocket", false); var grenade: bool = w.get("grenade", false)
 		var price := ("무료 · 총알 무한" if free else (("영구 소유" + (" (보물상자)" if Weapons.PRIZE.has(id) else "") if owned else "대여 " + Store.won(Weapons.rent(id))) + " · " + ("로켓 1발 " if rocket else "총알 100발 ") + Store.won(Weapons.AMMO100[id])))
-		var dmg := (num(w.dmg) + " × " + str(int(w.pellets)) + "발 = " + n(g.shot)) if int(w.pellets) > 1 else (("직격 " + n(w.dmg) + " · 폭발 최대 " + n(w.splashDmg) + " (반경 " + num(w.splash) + " m)") if rocket
+		var dmg := (num(w.dmg) + " × " + str(int(w.pellets)) + "발 = " + n(g.shot) + (" · %s m 안 ×%s" % [num(w.close[0]), num(w.close[2])] if w.has("close") else "")) if int(w.pellets) > 1 else (("직격 " + n(w.dmg) + " · 폭발 최대 " + n(w.splashDmg) + " (반경 " + num(w.splash) + " m)") if rocket
 			else (("폭발 " + n(w.dmg) + " (반경 " + num(w.splash) + " m, 멀수록 약함)") if grenade else n(w.dmg)))
 		var mm: float = float(w.moveMul); var move := "100%" if mm == 1.0 else "%d%% (%s%d%%)" % [roundi(mm * 100.0), "+" if mm > 1.0 else "", roundi((mm - 1.0) * 100.0)]
 		var fo = w.get("falloff", null)
