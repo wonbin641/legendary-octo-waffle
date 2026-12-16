@@ -4,7 +4,7 @@ extends Node
 ## weapon layout in the menu and in a stage, the shop, the codex, the settings), on a gun box, a slider and the save-code
 ## box, and on the fire button in a fight. It needs a real window (a phone's size cannot be had headless):
 ## xvfb-run -a -s "-screen 0 2400x1080x24" godot --rendering-driver opengl3 --resolution 2400x1080 --path godot res://tests/touch.tscn
-## (the 초기화면's checks alone, for an odd version that changed only it: ... res://tests/touch.tscn -- --only=title; 1.74.0's,
+## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/touch.tscn -- --only=title; 1.74.0's,
 ## the skill game-detail-bar's on the phone: -- --only=skill, after the 초기화면's)
 
 const K := 2.625
@@ -149,7 +149,7 @@ func _ready() -> void:
 		s_keys == ["start"] and s_word == "게임시작" and s_sub == "" and s_issues.is_empty() and s_r.size.x >= 300.0 and s_r.size.y >= 60.0 and s_r.get_center().distance_to(s_mid) < 2.0 \
 		and s_in and s_auto_off and s_both_off and s_back, [s_keys, s_word, s_sub, s_issues, s_r, s_mid, s_in, ui.mode_chip.text, s_auto_off, s_both_off, s_back])
 	await _tap((tbs[0] as Rect2).get_center()); await _frames(3)   # (into the 메인메뉴 in 이지모드 again, as the checks after go on)
-	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args():   # (CLAUDE.md: an odd version runs the checks of what it changed: here the 초기화면's, or 1.74.0's after them)
+	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args():   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: here the 초기화면's, or 1.74.0's after them)
 		if "--only=skill" in OS.get_cmdline_user_args(): await _skill_check()
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		_end(); return

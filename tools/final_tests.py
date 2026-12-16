@@ -2,7 +2,8 @@
 """The final test's tools: the ledger of test runs, and the checks that have earned the final test.
 
 The owner's rule (after 1.74.0, and from then on): a check that has run 50 times or more and never failed goes to the
-final test, which runs only when the owner says "최종 테스트 돌려" (godot/tests/final/README.md). Every test writes the
+final test, which runs only when the owner says "최종 테스트 돌려" or with the full tests of a version whose middle
+number is a multiple of 30 (godot/tests/final/README.md). Every test writes the
 checks it told into the ledger (godot/tests/final/ledger.json) as it ends, a FAIL at once: tests/ledger.gd for the Godot
 tests, tests/ledger.js for the web and server ones, Ledger here for server/test/live.py. A key is the suite and the
 check's name with every number in it written # (a name that carries a count or a version is still the same check); its

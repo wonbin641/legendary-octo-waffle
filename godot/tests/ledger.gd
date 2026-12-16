@@ -2,7 +2,8 @@
 ## "suite|its name, every number in it written #": [runs that told it, runs that told it FAIL, the game's version when it
 ## was last told]. A FAIL goes in at once (a run that breaks off still leaves it), the rest when the test ends (save).
 ## The owner's rule (after 1.74.0, and from then on): a check that has run 50 times or more and never failed goes to the
-## final test, which runs only when the owner says "최종 테스트 돌려" (tests/final/README.md); python3 tools/final_tests.py
+## final test, which runs only when the owner says "최종 테스트 돌려" or with the full tests of a version whose middle
+## number is a multiple of 30 (tests/final/README.md); python3 tools/final_tests.py
 ## tells which checks have earned it. Keep the file's format in step with tools/final_tests.py and tests/ledger.js.
 ## Use: var ledger = preload("res://tests/ledger.gd").new("fight"); ledger.note(name, ok) in check(); ledger.save() at the end.
 extends RefCounted

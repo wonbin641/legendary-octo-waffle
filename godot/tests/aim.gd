@@ -4,12 +4,12 @@ extends Node
 ## the aim), and the gun is drawn no bigger for the zoom (the world zooms, the gun in your hands does not, as the browser
 ## game's own camera for it). The toy guns and the optics are checked by rays in tests/run.gd. Needs a real window:
 ## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --path godot res://tests/aim.tscn
-## (the 초기화면's checks alone, for an odd version that changed only it: ... res://tests/aim.tscn -- --only=title; the input's,
+## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/aim.tscn -- --only=title; the input's,
 ## a computer's touch screen and the game pad: -- --only=input; the shop's on a computer's screen: -- --only=shop; 1.74.0's,
 ## the skill game-detail-bar's in the whole game: -- --only=skill). The computer's renderer, Forward+, alone (1.78.0: the smoke
 ## over a wall the muzzle lights): ... godot --rendering-driver vulkan ... res://tests/aim.tscn -- --only=fplus (lavapipe will do)
 ## Its final checks (run 50 times or more and never failed: final_check) are told only by the final test, which runs only when
-## the owner says "최종 테스트 돌려": the same command with res://tests/final/final_aim.tscn (final/README.md)
+## the owner says "최종 테스트 돌려" or with the full tests of a version whose middle number is a multiple of 30: the same command with res://tests/final/final_aim.tscn (final/README.md)
 
 const R := 0.05   # the middle: a disc 5 % of the screen's height across each way from the aim
 var fails := 0
@@ -90,7 +90,7 @@ func _ready() -> void:
 	if only == "" or only == "shop": await _shop_check()
 	if only == "" or only == "skill": await _skill_check()
 	if only == "fplus": await _fplus_check()   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer)
-	if only != "":   # (CLAUDE.md: an odd version runs the checks of what it changed: the 초기화면's, the input's, the shop's or 1.74.0's)
+	if only != "":   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: the 초기화면's, the input's, the shop's or 1.74.0's)
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		_end(); return
 	main.command("start 1"); await _wait(1.0); main.player.invuln = 1e9

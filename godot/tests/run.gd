@@ -2,8 +2,8 @@ extends Node
 ## Checks the port against numbers taken from the browser game (tests/dump_reference.js writes reference_stage1.json).
 ## Run: godot --headless --path godot res://tests/run.tscn
 ## Its final checks (those that ran 50 times or more and never failed: the owner's rule, after 1.74.0) run only in the
-## final test, when the owner asks for it: godot --headless --path godot res://tests/final/final.tscn (final/README.md)
-## Blocks alone (CLAUDE.md: an odd version runs only the checks of what it changed), those that set up all they use themselves:
+## final test, when the owner asks for it or with the full tests of a version whose middle number is a multiple of 30: godot --headless --path godot res://tests/final/final.tscn (final/README.md)
+## Blocks alone (CLAUDE.md: a version that doesn't run the full tests runs only the checks of what it changed), those that set up all they use themselves:
 ## ... res://tests/run.tscn -- --only=accounts   (ALONE: the accounts and the 초기화면; font: the hand has every letter the
 ## scripts put on the screen, for any version that changes the words; ladder: the computer's quality ladder (1.71.1) on
 ## made-up computers; toyroom: stage 5's soft pillows, the lamp's upper arm and the bunk bed's rolls (1.73.1), in a room of

@@ -1,6 +1,7 @@
 extends "res://tests/run.gd"
 ## The final test: run.gd's checks that ran 50 times or more and never failed (the owner's rule, after 1.74.0: they run only when
-## the owner says "최종 테스트 돌려"). It runs run.gd's _ready as it is, every step in its order, so each check sees what
+## the owner says "최종 테스트 돌려", and (after 1.78.1) with the full tests of a version whose middle number is a
+## multiple of 30: CLAUDE.md). It runs run.gd's _ready as it is, every step in its order, so each check sees what
 ## it always saw, and tells only the final checks (README.md here: what they are and how they were counted).
 ## Run: godot --headless --path godot res://tests/final/final.tscn   (-- --only=accounts: that block's final checks)
 ## Here: the functions whose checks are all final, and the helpers only they use; run.gd's _ready calls them by name.
