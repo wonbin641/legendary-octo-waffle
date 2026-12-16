@@ -101,7 +101,7 @@ func _ready() -> void:
 	proj.player = player; proj.world = world; proj.enemies = enemies; proj.fx = fx; proj.hitmark = guns.hitmark
 	enemies.player = player; enemies.cam = cam; enemies.proj = proj; loot.player = player; loot.fx = fx; enemies.fx = fx; enemies.hitmark = guns.hitmark; enemies.say = func(t: String) -> void: feed(t, 0)
 	game.world = world; game.player = player; game.enemies = enemies; game.guns = guns; game.proj = proj; game.loot = loot; game.fx = fx
-	game.banner = banner; game.feed = feed; game.on_result = _on_result; game.on_down = _on_down
+	game.banner = banner; game.feed = feed; game.on_result = _on_result; game.on_down = _on_down; game.on_revive = _revived
 	game.on_reward = func(id: String) -> void: reward.start(id, hud.size)
 	game.on_spoils = func(list: Array, rank: String, diff: String) -> void: reward.start_spoils(list, rank, diff, hud.size)
 	game.on_card = _card_cut
@@ -717,7 +717,7 @@ func _reload_face(c: Vector2, r: float, name: String) -> void:
 func _set_state(s: String) -> void:
 	state = s
 	if s != "playing": _pad_let_go()   # (out of the fight: nothing the pad held stays held, 1.71.0)
-	hud.visible = s == "playing" or s == "down" or s == "ask"; touch_ui.visible = s == "playing" and look_mode == "touch"   # (fallen: the screen as it was, the touch controls gone, as there)
+	hud.visible = s == "playing" or s == "down" or s == "ask"; touch_ui.visible = s == "playing" and look_mode == "touch"   # (fallen: the screen as it was, the touch controls gone, as there. The continue's count: the HUD stepped back, the count alone over the dimmed world, and slid in again with a coin, 1.80.0)
 	if s != "playing" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	joy = Vector2.ZERO; joy_id = -1; look_id = -1; fire_id = -1; pad_sprint = false
 	set_meta("jump_id", -1); set_meta("down_id", -1); set_meta("alt_id", -1); btn_down.clear()   # (the jump and down buttons let go too: a finger lifted meanwhile never reaches them)
@@ -725,13 +725,15 @@ func _set_state(s: String) -> void:
 	if guns: guns.trigger = false; guns.ads_held = false
 	ads_on = false; run_on = false; _trig_let = false   # (the switches' aim and sprint too, 1.74.0)
 	if guns: guns._edge_t = 0.0   # (and a press waiting for the gun)
-	if view: view.visible = s == "playing" or s == "paused" or s == "down" or s == "ask"
+	if view: view.visible = s == "playing" or s == "paused" or s == "down" or s == "ask" or s == "cont"
 	if laser != null and s != "playing" and s != "paused": laser.visible = false; laser_body.visible = false; beam_dot.visible = false   # (the laser rifle's beam is drawn only as you fight: not left hanging where it was)
 	if s != "menu": cam_k = 1.0   # (back from a fight or a scene: the menu's camera is where it goes, at once)
 
 ## the 메인메뉴 (the stage board), or with "title" the 초기화면 (1.68.0): out of whatever was on
 func to_menu(screen := "menu") -> void:
 	if game.tm != null: game.tm.clear()
+	if game.cont_on: game.give_up()   # (left from the continue screen, the error card's 메인 메뉴로: the fall stands, what the stage gave goes, 1.80.0)
+	ui.hide_cont(); _rise_t = 0.0
 	if not game.ended and game.stats.time > 0.0: game.forfeit()
 	game.return_rentals(); Store.money_lock = null; Store.ivory_lock = null; Store.own_lock = null
 	if Store.align(): Store.persist(); apply_settings()   # (a mode the account brought while a stage was on: its progress now, 1.70.0)
@@ -878,7 +880,48 @@ func _on_result(kind: String) -> void:
 ## you have fallen (not in a team mode): as the browser game's, the fight stops there and then (no one walks or shoots, no
 ## chest is opened, no key taken), and the result follows when the game's second is up (_fallen_step, Game.result_tick)
 func _on_down(_kind: String) -> void:
+	if game.cont_on: _cont_open(); return   # (on your own: the continue screen first, 1.80.0)
 	_set_state("down")
+
+## the continue screen (1.80.0, the owner's coin: "죽으면 10초를 세고 그안에 코인을 쓰지않으면 죽는거지"): fallen on your own, ten
+## seconds (Game.CONT_T) to spend a coin before the fall stands. The fight holds still meanwhile as fallen (_fallen_step: what is
+## dying finishes falling, the lights and specks go on, the view sinks and tips); the count holds while the window is away (a
+## coin's ten seconds are yours to see). Space, Enter, the pad's A or START spend one (Game.use_coin); Esc, the pad's B, the
+## phone's back give up; at 0 the fall stands and the result follows as it always did. Neither is taken in its first CONT_GUARD
+## s: the jump, the shot or the key you were pressing as you fell does not spend a coin or give the fight up
+const CONT_GUARD := 0.5
+const RISE_T := 0.35   # up again: the fallen view comes back up to your eyes (none with 움직임 줄이기)
+var cont_t := 0.0; var cont_age := 0.0; var cont_hold := false; var _cont_n := 0
+var _rise_t := 0.0; var _rise_from := Vector2.ZERO
+func _cont_open() -> void:
+	_set_state("cont"); cont_t = Game.CONT_T; cont_age = 0.0; _cont_n = ceili(cont_t)
+	hudd.banner_t = 0.0; hudd.banner_a = 0.0; hudd.hint_t = 0.0   # (the stage's opening banner and a hint, if still up: not through the count, nor after it)
+	ui.show_cont(Store.coins(), _cont_n, cont_use, cont_give_up); Snd.play("coin_tick", 1.0, null, true)
+func _cont_step(dt: float) -> void:
+	_fallen_step(dt); cont_age += dt
+	if cont_hold: return
+	cont_t -= dt
+	var n := ceili(maxf(0.0, cont_t))
+	if n != _cont_n and n > 0: _cont_n = n; Snd.play("coin_tick_hi" if n <= 3 else "coin_tick", 1.0, null, true); ui.cont_tick(n)
+	if cont_t <= 0.0: cont_give_up(true)
+## a coin spent (the button, Space, Enter, the pad's A): up again where you fell (Game.revive, then _revived). None in hand: the
+## button shakes with the denied sound
+func cont_use() -> void:
+	if state != "cont" or cont_age < CONT_GUARD: return
+	if Store.coins() <= 0: ui.cont_denied(); return
+	Snd.play("coin_in", 1.0, null, true)
+	if not game.use_coin(): ui.cont_denied()
+## 포기 (the button, Esc, the pad's B, the phone's back), or the count run out (timeout): the fall stands (Game.give_up), the
+## result a moment after as it always was
+func cont_give_up(timeout := false) -> void:
+	if state != "cont" or (not timeout and cont_age < CONT_GUARD): return
+	game.give_up(); ui.hide_cont(); Snd.play("coin_out", 1.0, null, true); _set_state("down")
+## up again (Game.on_revive): the screen's burst (Ui.revive_fx), back to the fight, the pointer locked again, the HUD sliding in,
+## and the fallen view rising back to your eyes over RISE_T s (tick)
+func _revived() -> void:
+	ui.hide_cont(); ui.revive_fx(flash_k)
+	_rise_from = Vector2(cam.position.y, cam.rotation.z); _rise_t = 0.0 if calm_ui else RISE_T
+	_set_state("playing"); request_lock(); hudd.slide_in()
 
 ## fallen, and behind the result sheet after: as there, what is dying finishes falling, the world's lights and specks go
 ## on, and the view sinks to the floor and tips over
@@ -964,6 +1007,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e is InputEventKey and e.pressed and not e.echo:
 			if e.physical_keycode in [KEY_1, KEY_KP_1, KEY_Y]: _answer(true)
 			elif e.physical_keycode in [KEY_2, KEY_KP_2, KEY_N]: _answer(false)
+		return
+	if state == "cont":   # (the continue screen, 1.80.0: Space or Enter a coin, Esc 포기; its buttons take the mouse and a finger)
+		if e is InputEventKey and e.pressed and not e.echo:
+			if e.physical_keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]: cont_use()
+			elif e.physical_keycode == KEY_ESCAPE: cont_give_up()
 		return
 	if e is InputEventKey and e.pressed and not e.echo: press_key(e.physical_keycode)
 	if state != "playing": return
@@ -1116,6 +1164,9 @@ func _pad_input(e: InputEvent) -> void:
 	match state:
 		"cutscene":
 			if b in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_START]: cut.skip()
+		"cont":   # (the continue screen, 1.80.0: A or START a coin, B 포기)
+			if b == JOY_BUTTON_A or b == JOY_BUTTON_START: cont_use()
+			elif b == JOY_BUTTON_B: cont_give_up()
 		"playing":
 			if hudd.banner_quit: hudd.first_input()
 			if b == JOY_BUTTON_LEFT_STICK: pad_run = not pad_run; return
@@ -1209,6 +1260,9 @@ func tick(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_tick(dt)
 	player.feel_view(cam)   # (the view's shake and kick on the picture only, now that the step is done: Player.feel_view)
+	if _rise_t > 0.0:   # (up again with a coin: the view from where it lay back up to your eyes, 1.80.0)
+		_rise_t = maxf(0.0, _rise_t - dt); var rk := smoothstep(0.0, 1.0, _rise_t / RISE_T)
+		cam.position.y = lerpf(cam.position.y, _rise_from.x, rk); cam.rotation.z = lerpf(cam.rotation.z, _rise_from.y, rk)
 	_steps += 1
 	if _trig_let: _trig_let = false; guns.trigger = false   # (the click let go before this step: now that the step has seen it)
 	tick_ms = lerpf(tick_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.1)
@@ -1270,22 +1324,23 @@ func _cut_step(dt: float) -> void:
 ## stage 6's battles', stage 1's theme (your shots, your health, the enemies left)
 var _near_t := 0.0; var _near := 0
 func music_ctx(dt: float) -> Dictionary:
-	if game.rm != null and (state == "playing" or state == "paused" or state == "down" or state == "cutscene"):   # stage 6's team battles: their own music (on through 6-A's look over the road and its lords' names)
-		var rc: Dictionary = game.rm.music(); rc.paused = state == "paused"
+	var st := "paused" if state == "cont" else state   # (the continue screen: the music held low as paused, the fight not over yet, 1.80.0)
+	if game.rm != null and (st == "playing" or st == "paused" or st == "down" or st == "cutscene"):   # stage 6's team battles: their own music (on through 6-A's look over the road and its lords' names)
+		var rc: Dictionary = game.rm.music(); rc.paused = st == "paused"
 		if game.ended: rc.what = ""
 		return rc
-	if state == "brief" and ui.sel == Store.ST_ELF: return {"warm": "rt" if Realm.picked() == "siege" else "rf"}   # (its stems made ready on the web; the swap mode plays the wood's set too)
-	if state == "brief" and ui.sel == Store.ST_ALTAR and Realm.picked_altar() != "solo": return {"warm": "rt"}   # (6-B's team battles: the tower's set)
-	if state == "brief" and ui.sel == Store.ST_PLAIN and game.rm != null: return {"warm": game.rm.mode.music_set()}
-	var yc = yard_for(state, ui.sel, game.stage, world.toy != null, game.ended)
+	if st == "brief" and ui.sel == Store.ST_ELF: return {"warm": "rt" if Realm.picked() == "siege" else "rf"}   # (its stems made ready on the web; the swap mode plays the wood's set too)
+	if st == "brief" and ui.sel == Store.ST_ALTAR and Realm.picked_altar() != "solo": return {"warm": "rt"}   # (6-B's team battles: the tower's set)
+	if st == "brief" and ui.sel == Store.ST_PLAIN and game.rm != null: return {"warm": game.rm.mode.music_set()}
+	var yc = yard_for(st, ui.sel, game.stage, world.toy != null, game.ended and not game.cont_on)
 	if yc != null: return yc
-	if world.toy == null or (state != "playing" and state != "paused"): return music_for(state, world.toy != null, null, false, Vector3.ZERO, false, 0, 0, 0.0)
+	if world.toy == null or (st != "playing" and st != "paused"): return music_for(st, world.toy != null, null, false, Vector3.ZERO, false, 0, 0, 0.0)
 	_near_t -= dt
 	if _near_t <= 0.0:
 		_near_t = 0.3; _near = 0
 		for e in enemies.list:   # (a team match's are all theirs and all fighting; the sweep's count once they are after you)
 			if e.alive and (game.tm != null or e.alert) and Vector2(e.pos.x - player.pos.x, e.pos.z - player.pos.z).length() < 20.0: _near += 1
-	return music_for(state, true, game.tm, game.ended, player.pos, player.out, _near, guns.shots, player.hp)
+	return music_for(st, true, game.tm, game.ended and not game.cont_on, player.pos, player.out, _near, guns.shots, player.hp)
 
 ## stage 1's theme (scripts/music.gd): made ready in the briefing; from the helicopter's landing to the end (gone as the stage is
 ## won), an ordinary song (1.51.0, the owner's): nothing of the fight is told it. null: not stage 1's to say
@@ -1331,6 +1386,8 @@ func _process(delta: float) -> void:
 		_cut_step(dt)
 	elif state == "ask":
 		_ask_step(dt)
+	elif state == "cont":
+		_cont_step(dt)
 	elif state == "down":
 		_fallen_step(dt); game.result_tick(dt)
 	elif state == "gameover" and game.result != "clear":
@@ -1385,10 +1442,11 @@ func _gun_lens() -> void:
 ## own watch, Snd's), the save written as it stands (inside a stage: what you came in with, Store.stored)
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
-		pause_game()
+		pause_game(); cont_hold = true   # (the continue screen's count holds while the game is away, 1.80.0)
 		if not OS.has_feature("web"): Snd.away(true)
 		if what == NOTIFICATION_APPLICATION_PAUSED and Store.save.size() > 0: Store.persist()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN or what == NOTIFICATION_APPLICATION_RESUMED:
+		cont_hold = false
 		if not OS.has_feature("web"): Snd.away(false)
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST: _back()
 
@@ -1440,6 +1498,7 @@ static func back_action(st: String, cur: String, has_back: bool) -> String:
 	match st:
 		"cutscene": return "skip"
 		"playing": return "pause"
+		"cont": return "give_up"   # (the continue screen's 포기, as Esc: 1.80.0)
 		"paused":
 			if cur == "map": return "close_map"
 			return "close" if has_back else "resume"
@@ -1453,6 +1512,7 @@ func _back() -> void:
 	match back_action(state, ui.cur, not ui.back_stack.is_empty()):
 		"skip": cut.skip()
 		"pause": pause_game()
+		"give_up": cont_give_up()
 		"close_map": close_map()
 		"close": ui.back()
 		"resume": resume_game()

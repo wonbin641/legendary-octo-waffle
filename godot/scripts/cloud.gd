@@ -252,7 +252,7 @@ static func when(unix: int) -> String:
 ## just signed in: the account's progress against this device's
 func _settle(remote) -> void:
 	if not (remote is Dictionary) or not (remote.get("data") is Dictionary): dirty = true; await _push(); return   # nothing kept there yet: this device's goes up
-	_mode_merge(remote.data)
+	_mode_merge(remote.data); _coin_merge(remote.data)
 	if same(remote.data, Store.stored()): _in_step(remote); return
 	if fresh(Store.stored()): _apply(remote); return   # a device with no progress of its own takes the account's
 	ask = remote; changed.emit("ask")
@@ -260,6 +260,7 @@ func _settle(remote) -> void:
 func _in_step(remote: Dictionary) -> void:
 	rev = int(remote.get("rev", 0)); at = int(remote.get("updated", 0)); offline = false; _fails = 0
 	dirty = _mode_merge(remote.get("data", {}))   # (the same progress: only this device's mode, chosen later, has to go up)
+	dirty = _coin_merge(remote.get("data", {})) or dirty   # (...or coins of this device's the account has not seen, 1.80.0)
 	if dirty: _wait = 0.0
 	_keep(); changed.emit("sync")
 
@@ -275,6 +276,17 @@ func _mode_merge(remote_data) -> bool:
 		_applying = true; Store.save.mode = theirs[0]; Store.save.mode_t = theirs[1]; _line_up(); Store.persist(); _applying = false
 		changed.emit("mode"); return false
 	return int(mine[1]) > int(theirs[1])
+## the coins (1.80.0, Store.coin_merge): the account's and this device's records joined whichever progress is kept, nobody asked,
+## at rest or in a stage (a coin used on another device is used here too). true when the account lacks some of this device's
+## (they have to go up)
+func _coin_merge(remote_data) -> bool:
+	if not (remote_data is Dictionary): return false
+	var day := Store.today(); var theirs := Store.coin_fix(remote_data.get("coin"), day); var mine := Store.coin_fix(Store.save.get("coin"), day)
+	var both := Store.coin_merge(mine, theirs)
+	if both != mine:
+		_applying = true; Store.save.coin = both; Store.persist(); _applying = false
+		changed.emit("coin")
+	return both != theirs
 ## the progress of the mode to play to the top of the save (Store.align, 1.70.0), when the game is at rest: under a stage in play
 ## it goes on in the mode it began in, and the move waits for the 메인메뉴 (main.to_menu)
 func _line_up() -> bool:
@@ -283,12 +295,15 @@ func _line_up() -> bool:
 
 ## the account's progress in place of this device's (which is kept aside, as account_before in the game's storage)
 func _apply(remote: Dictionary) -> void:
-	var mine := mode_of(Store.save)
+	var mine := mode_of(Store.save); var my_coin := Store.coin_fix(Store.save.get("coin"), Store.today())
 	_applying = true
 	Store._write(store_key + "_before", Store.stored())
 	Store.save = Store.save0(); Store.save.merge((remote.data as Dictionary).duplicate(true), true); Store.fix_save()
+	var coin := Store.coin_merge(my_coin, Store.save.coin); var coin_up: bool = coin != Store.coin_fix((remote.data as Dictionary).get("coin"), Store.today())
+	Store.save.coin = coin   # (the coins are the player's whichever progress is taken: this device's used ones stay used, 1.80.0)
 	var keep: bool = int(mine[1]) > int(Store.save.mode_t)   # (this device's mode was chosen later than the account's: it stays, and goes up)
 	if keep: Store.save.mode = mine[0]; Store.save.mode_t = mine[1]
+	keep = keep or coin_up
 	_line_up(); Store.persist()   # (the mode to play's progress at the top: 1.70.0)
 	_applying = false
 	rev = int(remote.get("rev", 0)); at = int(remote.get("updated", 0)); dirty = keep; incoming = {}; ask = {}; offline = false; _fails = 0
@@ -312,13 +327,13 @@ func _push(force := false) -> void:
 	match int(r.status):
 		200:
 			rev = int(r.json.get("rev", rev)); at = int(r.json.get("updated", at)); offline = false; _fails = 0
-			dirty = not same(data, Store.stored()) or mode_of(data) != mode_of(Store.save)   # (the game may have saved again meanwhile, or a mode been chosen: that goes up next)
+			dirty = not same(data, Store.stored()) or mode_of(data) != mode_of(Store.save) or Store.coin_fix(data.get("coin"), Store.today()) != Store.coin_fix(Store.save.get("coin"), Store.today())   # (the game may have saved again meanwhile, a mode been chosen or a coin used: that goes up next)
 			if force: ask = {}
 			_keep(); changed.emit("sync")
 		409:
 			var remote = r.json.get("save")
 			if remote is Dictionary and remote.get("data") is Dictionary:
-				_mode_merge(remote.data)
+				_mode_merge(remote.data); _coin_merge(remote.data)
 				if same(remote.data, data): _in_step(remote)
 				else: offline = false; ask = remote; changed.emit("ask")
 			else: _missed()
@@ -338,7 +353,7 @@ func refresh() -> void:
 	var remote = r.json.get("save")
 	if not (remote is Dictionary) or not (remote.get("data") is Dictionary): dirty = true; _wait = 0.0; _keep(); return   # nothing there: this device's goes up
 	if int(remote.get("rev", 0)) == rev: changed.emit("sync"); return   # nobody else has written (what this device still has to send goes up by itself)
-	_mode_merge(remote.data)
+	_mode_merge(remote.data); _coin_merge(remote.data)
 	if same(remote.data, Store.stored()): _in_step(remote); return
 	if dirty: ask = remote; changed.emit("ask")
 	else: incoming = remote; _take()
@@ -353,7 +368,7 @@ func _take() -> void:
 func choose(which: String) -> void:
 	if ask.is_empty() or busy: return
 	if which == "account": _apply(ask); return
-	_mode_merge(ask.get("data"))   # (this device's progress goes up, with the mode chosen later)
+	_mode_merge(ask.get("data")); _coin_merge(ask.get("data"))   # (this device's progress goes up, with the mode chosen later and both one's coins)
 	_busy(true); dirty = true; await _push(true); _busy(false)
 
 ## send now what is waiting, and see what the account has (the account screen's button)

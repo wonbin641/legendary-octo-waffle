@@ -73,6 +73,7 @@ class Foe:
 	var fuse := 0.0; var beep2 := false; var flame_on := 0.0; var flame_acc := 0.0; var flame_snd := 0.0; var aim_t := 0.0; var laser: MeshInstance3D = null   # a flying thing; a head that takes more than the gun's usual headshot (0: the usual)
 	var body_meshes: Array = []; var body_known := false   # the meshes of its body (a hit's glow goes on them), found once
 	var far: MeshInstance3D = null; var is_far := false; var no_far := false; var casts := -1   # far away: one baked mesh (see bake_far); the moon's shadow (-1 not yet set)
+	var hold_t := 0.0; var hold0 := 0.0; var held_big := false   # a coin's burst (1.80.0): thrown back reeling, or (a boss) held still, this long more (of hold0)
 
 var list: Array[Foe] = []
 var dying: Array[Foe] = []
@@ -682,6 +683,45 @@ func _ground_move(e: Foe, vx: float, vz: float, dt: float) -> bool:
 	e.pos.x = clampf(e.pos.x, -Phys.HALF + e.R, Phys.HALF - e.R); e.pos.z = clampf(e.pos.z, -Phys.HALF + e.R, Phys.HALF - e.R)
 	return res[1]
 
+## a coin used where you fell (Game.revive, 1.80.0, the owner's: "코인을 쓰면 이펙트와 함께 주위 적들에게 약간의 넉백, 중간보스나
+## 보스에겐 약간의 경직(0.5초정도)를 줘"): every enemy within r m of `at` that the burst reaches (no wall between) is thrown back
+## from it, the nearer the harder (COIN_V: the 1 to 2 m it slides), and reels `reel` s, its mind off; a boss, the middle boss
+## (the 4-2 queen) or 응애's giants are held still where they stand for `stun` s instead (Ui marks it). Those down, ridden,
+## tamed, caged or in the air, and those that never move (the cameras), are left as they are. [thrown, held]
+const COIN_V := Vector2(11.0, 6.0)   # the push's speed (m/s) at the middle and at r, slowing by COIN_DRAG
+const COIN_DRAG := 5.0
+func coin_push(at: Vector3, r: float, reel: float, stun: float) -> Array:
+	var thrown := 0; var held := 0; var eye := at + Vector3(0, 1.0, 0)
+	for e in list:
+		if not e.alive or e.downed or e.ridden or e.tamed or e.caged or e.airborne or e.tossed: continue
+		var d := Vector2(e.pos.x - at.x, e.pos.z - at.z); var l := d.length()
+		if l > r + e.R or absf(e.pos.y - at.y) > 6.0: continue
+		if not Phys.line_of_sight(eye, Vector3(e.pos.x, e.pos.y + minf(e.H, 2.0) * 0.6, e.pos.z)): continue
+		if e.boss or bool(e.T.get("mid", false)) or e.giant:
+			e.hold_t = maxf(e.hold_t, stun); e.hold0 = e.hold_t; e.held_big = true; e.vel = Vector3.ZERO; e.flinch = 1.0; held += 1; continue
+		if e.speed <= 0.0 or (e.toy and bool(e.k.get("air", false))): continue
+		var dir := d / l if l > 0.05 else Vector2(-sin(e.yaw), -cos(e.yaw))
+		var v := lerpf(COIN_V.x, COIN_V.y, clampf(l / r, 0.0, 1.0))
+		e.vel = Vector3(dir.x * v, 0.0, dir.y * v); e.hold_t = maxf(e.hold_t, reel); e.hold0 = e.hold_t; e.held_big = false; e.flinch = 1.0
+		if not e.robot and not e.toy and not e.animal: e.flash_t = 0.12
+		thrown += 1
+	return [thrown, held]
+
+## one thrown back by a coin's burst, sliding to a stop (a flier along its height), a little hop as it goes; a boss held still
+## shakes where it stands (Enemies.coin_push). Its mind and its own movement wait till it is done
+func _held(e: Foe, dt: float) -> void:
+	e.hold_t = maxf(0.0, e.hold_t - dt)
+	if e.vel.length_squared() > 1e-4:
+		if e.fly: e.pos = Phys.move_xz(e.pos, e.vel.x * dt, e.vel.z * dt, e.R, e.H, 0.0)[0]
+		else: _ground_move(e, e.vel.x, e.vel.z, dt)
+		e.vel *= exp(-dt * COIN_DRAG)
+	var k := 1.0 - e.hold_t / maxf(e.hold0, 0.001); var off := Vector3.ZERO; var a := (1.0 - k) * 0.06
+	if e.held_big: off = Vector3(sin(e.hold_t * 61.0) * a, 0.0, cos(e.hold_t * 53.0) * a)   # (a boss: a shudder, dying away)
+	elif not e.fly: off.y = 0.22 * sin(PI * k)   # (thrown: off its feet a little, and down again)
+	e.g.position = e.pos + off; e.g.rotation.y = e.yaw + (e.yaw_off if e.animal else 0.0)
+	if e.hold_t <= 0.0: e.held_big = false; e.g.position = e.pos
+	if e.bar.visible: e.bar.position = Vector3(e.pos.x, e.pos.y + (e.bar_y * e.scale if (e.robot and e.bar_y > -90.0) else e.H + 0.4 * e.scale), e.pos.z)
+
 ## how each kit fights once it has you in sight. returns true while it is busy (and moves slower)
 func _fight(e: Foe, dt: float, dist: float) -> bool:
 	var kit := e.kit; var m := e.dmg_mul; e.fire_t -= dt; var sd := stop_dist(e); var dy := absf(player.pos.y - e.pos.y)
@@ -912,6 +952,7 @@ func update(dt: float, _time: float) -> void:
 			else: _glow(e, "")
 			e.bar.visible = false; continue
 		if e.animal and e.glow != "": _glow(e, "")   # (got off mid-flash: the glow goes with the ride)
+		if e.hold_t > 0.0: _held(e, dt); continue   # (a coin's burst: thrown back, or a boss held still, its mind off meanwhile, 1.80.0)
 		if not e.awake: continue
 		if e.toy and toys.tm != null and e.k.has("team"):   # stage 5's team modes: the match moves its toys
 			toys.tm.unit(e, dt)

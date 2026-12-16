@@ -20,7 +20,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -172,6 +172,7 @@ func _only(names: String) -> void:
 			"noshop": _noshop()
 			"steady": _steady()
 			"pal": _pal()
+			"coin": await _coin()
 	_finish()
 
 ## the hand's letters: Jua cut down to the game's own (tools/make_toy_font.py), so a new word on the screen can want a letter
@@ -520,9 +521,10 @@ func _ready() -> void:
 		var closest := 999.0
 		for e3 in en.list: closest = minf(closest, Vector2(e3.pos.x - pl.pos.x, e3.pos.z - pl.pos.z).length())
 		final_check("nobody stands inside you", closest > 0.5, closest)
-		# dying loses what was earned in there
-		pl.hp = 1.0; pl.invuln = 0.0; pl.hurt(50, Vector3.ZERO); sim.call(1.2)
-		final_check("falling ends the run and forfeits the money earned in it", gm.ended and shown == ["dead"] and Store.save.money == money0 and not Store.save.cleared.has(1), "%s money %d" % [str(shown), Store.save.money])
+		# dying loses what was earned in there: held over the continue screen till it is given up (1.80.0, the owner's coins)
+		pl.hp = 1.0; pl.invuln = 0.0; pl.hurt(50, Vector3.ZERO); sim.call(1.2); var held_on := [gm.cont_on, shown.duplicate(), Store.save.money > money0]
+		gm.give_up(); sim.call(1.2)
+		final_check("falling ends the run and forfeits the money earned in it", held_on == [true, [], true] and gm.ended and shown == ["dead"] and Store.save.money == money0 and not Store.save.cleared.has(1), "%s %s money %d" % [str(held_on), str(shown), Store.save.money])
 	# clear it: kill everyone, the boss last; the chest must be opened before the helicopter comes
 	shown.clear(); gm.begin(1); pl.invuln = 1e9
 	var bossy = gm.boss
@@ -5593,6 +5595,7 @@ func _ready() -> void:
 	_noshop()   # (1.76.0: no world at all either)
 	_steady()   # (1.77.0: last, on the docks of its own)
 	_pal()   # (1.77.0: 응애 at your side, on the docks and in the ship's hall of its own)
+	await _coin()   # (1.80.0: the coins; the continue screen, a coin used, on the docks of its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -7429,7 +7432,7 @@ func _accounts() -> void:
 	au.back(); var later: bool = au.cur == "menu" and C.asking() and au.strip_l.text.contains("골라야 함")
 	au.open_sub("settings"); var set_ask: bool = shown.call("진행 상황 고르기"); au.open_account()
 	await au._account_choose("account")
-	check("the question of which progress opens by itself over the menu, with each side's bag and a button for each (1.70.0: each mode's, 이지모드's and 하드모드's: the progress here and the account's from before 1.70.0 are 하드모드's, a computer's never chosen); put off (나중에), the menu and the settings go on saying it must be answered; answered, the account's progress is on the device",
+	final_check("the question of which progress opens by itself over the menu, with each side's bag and a button for each (1.70.0: each mode's, 이지모드's and 하드모드's: the progress here and the account's from before 1.70.0 are 하드모드's, a computer's never chosen); put off (나중에), the menu and the settings go on saying it must be answered; answered, the account's progress is on the device",
 		popped and sides == ["이 기기 것으로 이어 하기", "계정 것으로 이어 하기"] and bags == ["가방 " + Store.won(0), "가방 " + Store.won(350), "가방 " + Store.won(0), "가방 " + Store.won(4444)]
 		and ask_modes == ["이지모드", "하드모드", "이지모드", "하드모드"] and later and set_ask and not C.asking() and int(Store.save.money) == 4444 and au.ac_mode == "me",
 		[popped, sides, bags, ask_modes, later, set_ask, C.asking(), Store.save.money, au.ac_mode])
@@ -7475,7 +7478,7 @@ func _accounts() -> void:
 	Store.replace_save({"money": 1234}); var loaded: bool = int(Store.save.money) == 1234 and Store.mode() == "easy" and int(Store.save.mode_t) == t_m + 400 and int(Store.by_mode(Store.save).hard.money) == 5600
 	Store.replace_save(); var wiped: bool = int(Store.save.money) == 0 and Store.save.cleared.is_empty() and Store.mode() == "easy" and int(Store.save.mode_t) == t_m + 400 and int(Store.by_mode(Store.save).hard.money) == 5600
 	Store.save.mode = "nonsense"; Store.save.mode_t = "x"; Store.fix_save(); var fixed: bool = str(Store.save.mode) == "" and int(Store.save.mode_t) == 0
-	check("the mode chosen on the 초기화면 (1.68.0) goes up with the save but is not progress (a device that has only chosen one is still fresh); between devices the later choice wins with nobody asked: it comes down, it is kept as the account's progress comes down and goes up after, it goes up with this device's progress; a save code or a wipe keeps it (and, 1.70.0, the other mode's progress); nonsense is none",
+	final_check("the mode chosen on the 초기화면 (1.68.0) goes up with the save but is not progress (a device that has only chosen one is still fresh); between devices the later choice wins with nobody asked: it comes down, it is kept as the account's progress comes down and goes up after, it goes up with this device's progress; a save code or a wipe keeps it (and, 1.70.0, the other mode's progress); nonsense is none",
 		not_progress and went_up and came_down and kept_mine and mine_up and dev_won and loaded and wiped and fixed, [not_progress, went_up, came_down, kept_mine, mine_up, dev_won, loaded, wiped, fixed])
 	var keep_af = Store.settings.get("autoFire", false)
 	Store.save.mode = ""; Store.settings.autoFire = true; var leg_touch := Store.wanted(); Store.settings.autoFire = false; var leg_pc := Store.wanted(); Store.settings.autoFire = keep_af   # (the mode it is to play: Store.wanted, 1.70.0)
@@ -7520,7 +7523,7 @@ func _accounts() -> void:
 	(tb.easy as Button).grab_focus(); var k_easy: Array = hint.call(); (tb.login as Button).grab_focus(); var k_login: Array = hint.call()
 	au.title_keyed = false; (tb.hard as Button).grab_focus(); var k_mouse: Array = hint.call(); (tb.hard as Button).release_focus()
 	var k_at: Vector2 = Vector2(412, roundf((86.0 - k_size.y) / 2.0)); var k_side: Vector2 = au.hint_by(Rect2(1100, 300, 160, 60), k_size); var k_under: Vector2 = au.hint_by(Rect2(0, 300, 1280, 60), k_size)
-	check("1.70.0 (the owner's): a mode's box chosen with the keyboard has who it is for beside it at once (on its right, level with its middle; on its left where the screen ends there, under it where it is as wide as the screen); none for 로그인, none for the mouse's or the screen's focus",
+	final_check("1.70.0 (the owner's): a mode's box chosen with the keyboard has who it is for beside it at once (on its right, level with its middle; on its left where the screen ends there, under it where it is as wide as the screen); none for 로그인, none for the mouse's or the screen's focus",
 		k_hard == [true, "일반적인 FPS를 해봤습니다", k_at] and k_by == "key" and k_easy[0] and k_easy[1] == "초등학생, 유아 수준입니다" and k_login == [false, "", Vector2.ZERO] and k_mouse == [false, "", Vector2.ZERO]
 		and k_side.x + k_size.x <= 1100.0 - 12.0 + 0.5 and absf(k_side.y + k_size.y / 2.0 - 330.0) <= 1.0 and k_under.y >= 366.0 - 0.5 and absf(k_under.x + k_size.x / 2.0 - 640.0) <= 1.0,
 		[k_hard, k_at, k_by, k_easy, k_login, k_mouse, k_side, k_under, k_size])
@@ -7529,13 +7532,13 @@ func _accounts() -> void:
 	au.is_touch = true; var ph_lines: Array = ["easy", "hard", "login"].map(func(k): return au.title_sub(k))
 	mv.call("easy", Vector2(120, 30)); au.title_tick(1.0); var ph_mouse: Array = hint.call(); au.title_keyed = true; (tb.hard as Button).grab_focus(); var ph_key: Array = hint.call()
 	(tb.hard as Button).release_focus(); au.title_keyed = false; au.is_touch = false
-	check("1.70.0 (the owner's): on a phone's browser 이지모드 and 하드모드 say who each is for under their names, small; nothing beside them; 로그인 says nothing for a guest",
+	final_check("1.70.0 (the owner's): on a phone's browser 이지모드 and 하드모드 say who each is for under their names, small; nothing beside them; 로그인 says nothing for a guest",
 		ph_lines == ["초등학생, 유아 수준입니다", "일반적인 FPS를 해봤습니다", ""] and ph_mouse == [false, "", Vector2.ZERO] and ph_key == [false, "", Vector2.ZERO] and guest_sub == "", [ph_lines, ph_mouse, ph_key, guest_sub])
 	mv.call("easy", Vector2(120, 30)); au.title_tick(au.TITLE_WAIT + 0.01)   # (up as the box is pressed: gone with it)
 	(tb.easy as Button).pressed.emit()
 	var easy_in: bool = au.cur == "menu" and Store.mode() == "easy" and int(Store.save.mode_t) > 0 and not C.signed_in() and au.mode_chip.text.begins_with("이지모드") and menus[0] == 1
 	var h_pressed: bool = not au.title_hint.visible and au.title_hint_key == ""
-	check("the 초기화면's mode boxes (1.69.0, the owner's): their names alone, no line under them; a mouse over 이지모드 shows '초등학생, 유아 수준입니다' just below and right of the pointer, following it, over 하드모드 '일반적인 FPS를 해봤습니다'; off the box, over 로그인 or for a finger's touch nothing; kept on the screen at its edges; gone as a box is pressed. 1.70.0 (the owner's): only once the mouse has stayed over the box 0.3 s",
+	final_check("the 초기화면's mode boxes (1.69.0, the owner's): their names alone, no line under them; a mouse over 이지모드 shows '초등학생, 유아 수준입니다' just below and right of the pointer, following it, over 하드모드 '일반적인 FPS를 해봤습니다'; off the box, over 로그인 or for a finger's touch nothing; kept on the screen at its edges; gone as a box is pressed. 1.70.0 (the owner's): only once the mouse has stayed over the box 0.3 s",
 		no_lines and h_soon == [false, "", Vector2.ZERO] and h_early == [false, "", Vector2.ZERO] and h_easy == [true, "초등학생, 유아 수준입니다", Vector2(136, 52)] and h_follow == [true, "초등학생, 유아 수준입니다", Vector2(216, 72)]
 		and h_off == [false, "", Vector2.ZERO] and h_off_later == [false, "", Vector2.ZERO] and h_hard == [true, "일반적인 FPS를 해봤습니다", Vector2(396, 92)] and h_login == [false, "", Vector2.ZERO] and h_finger == [false, "", Vector2.ZERO]
 		and h_straight == [true, "초등학생, 유아 수준입니다", Vector2(136, 52)] and h_kept and h_pressed and h_size.x > 100.0 and h_size.y >= 24.0,
@@ -7565,9 +7568,26 @@ func _accounts() -> void:
 	(tb.start as Button).pressed.emit()
 	var eo_in: bool = au.cur == "menu" and menus[0] == n_eo + 1 and Store.mode() == "easy" and str(Store.save.mode) == "easy" and int(Store.by_mode(Store.save).hard.money) == 4321 and au.mode_chip.text == "이지모드"
 	Store.easy_only = false; au.do_title.call(); var eo_back: Array = tb.keys().filter(func(k): return (tb[k] as Button).visible)
-	check("1.70.0 (the owner's): on the Android app and a tablet the 초기화면 is one box, 게임시작, in the very middle, into the 메인메뉴 in 이지모드 (the 하드모드 played last put aside, its progress its own); the chip offers no other mode",
+	final_check("1.70.0 (the owner's): on the Android app and a tablet the 초기화면 is one box, 게임시작, in the very middle, into the 메인메뉴 in 이지모드 (the 하드모드 played last put aside, its progress its own); the chip offers no other mode",
 		eo_boxes == ["start"] and eo_word == "게임시작" and absf(eo_r.get_center().x - 640.0) <= 1.0 and absf(eo_r.get_center().y - 360.0) <= 1.0 and eo_in and eo_back == ["easy", "hard", "login"],
 		[eo_boxes, eo_word, eo_r, eo_in, au.mode_chip.text, eo_hard_money, eo_back])
+	# ---- 1.80.0, the coins: one player's on every device of the account (Cloud._coin_merge), joined whichever progress is
+	# kept and nobody asked: the earlier start, and on each device the more used. Ten days after the coins began, 10:00 in Korea
+	if C.dirty: C._process(9.0)
+	var cd0 := Store.COIN_EPOCH + 10; Store.clock = func() -> float: return float(cd0) * 86400.0 - 9.0 * 3600.0 + 10.0 * 3600.0
+	var me_dev := Store.coin_dev(); var other_dev := "abcdef012345"
+	Store.save.coin = {"d0": cd0 - 3, "use": {me_dev: 2}}; Store.persist(); C._process(9.0)
+	var went: Dictionary = Store.coin_fix(oh.call().data.get("coin"), cd0)
+	var d_c: Dictionary = (oh.call().data as Dictionary).duplicate(true); d_c.coin = {"d0": cd0 - 5, "use": {me_dev: 1, other_dev: 3}}; srv.put("old_hand", d_c, int(oh.call().rev))
+	events.clear(); await C.refresh(); C._process(0.1); C._process(9.0)
+	var joined: Dictionary = Store.coin_fix(Store.save.get("coin"), cd0); var srv_c: Dictionary = Store.coin_fix(oh.call().data.get("coin"), cd0); var n_join := Store.coins()
+	await C.refresh(); C._process(9.0)
+	var again_same: bool = Store.coin_fix(Store.save.get("coin"), cd0) == joined and Store.coin_fix(oh.call().data.get("coin"), cd0) == joined
+	Store.use_coin(); C._process(9.0); var after_use: Dictionary = Store.coin_fix(oh.call().data.get("coin"), cd0)
+	Store.clock = Callable()
+	check("1.80.0: the coins are the player's on every device of one account: this device's go up with the save; another device's come down and are joined to them, nobody asked (the earlier start; on each device the more used); looked at again, nothing changes and nothing is counted twice; a coin used here goes up",
+		went == {"d0": cd0 - 3, "use": {me_dev: 2}} and joined == {"d0": cd0 - 5, "use": {me_dev: 2, other_dev: 3}} and srv_c == joined and n_join == 5 and events.has("coin") and not C.asking() and again_same
+		and after_use == {"d0": cd0 - 5, "use": {me_dev: 3, other_dev: 3}}, [went, joined, srv_c, n_join, events, C.asking(), again_same, after_use])
 	_title_look(au)
 	au.free()
 	C.changed.disconnect(on_ev); C._forget()
@@ -7667,14 +7687,14 @@ func _modes_apart() -> void:
 	var ma_hard: Array = [Store.mode(), int(Store.save.money), Store.save.cleared.duplicate(), Store.save.best.duplicate(), Store.save.owned.duplicate(), Store.save.loadout[1]]
 	Store.set_mode("easy"); var ma_easy1: Array = [Store.mode(), int(Store.save.money), Store.save.cleared.duplicate()]
 	var ma_bm: Dictionary = Store.by_mode(Store.save); var ma_stored: Dictionary = Store._read("save")
-	check("each mode its own progress (1.70.0, the owner's): 하드모드's money, stages, records and guns stay its own as 이지모드 is chosen (which starts with none of them) and come back as 하드모드 is chosen again, 이지모드's with it; the save on the device holds both",
+	final_check("each mode its own progress (1.70.0, the owner's): 하드모드's money, stages, records and guns stay its own as 이지모드 is chosen (which starts with none of them) and come back as 하드모드 is chosen again, 이지모드's with it; the save on the device holds both",
 		ma_top0 == "hard" and ma_easy0 == ["easy", 0, [], {}, [], null] and ma_hard == ["hard", 700, [1, 2], {"t1": 90}, ["rifle"], "rifle"] and ma_easy1 == ["easy", 40, [1]]
 		and int(ma_bm.easy.money) == 40 and int(ma_bm.hard.money) == 700 and Store.save.stash.keys() == ["hard"] and str(ma_stored.top) == "easy" and int(ma_stored.stash.hard.money) == 700,
 		[ma_top0, ma_easy0, ma_hard, ma_easy1, ma_bm.easy.money, ma_bm.hard.money])
 	# in a stage (its locks on) nothing changes places: a mode the account brings then waits for the menu (main.to_menu)
 	Store.money_lock = 40; Store.save.mode = "hard"; var ma_held: bool = not Store.align() and Store.mode() == "easy" and int(Store.save.money) == 40
 	Store.money_lock = null; var ma_menu: bool = Store.align() and Store.mode() == "hard" and int(Store.save.money) == 700
-	check("…never in a stage (its locks on): the mode chosen elsewhere meanwhile has its progress brought in the menu", ma_held and ma_menu, [ma_held, ma_menu])
+	final_check("…never in a stage (its locks on): the mode chosen elsewhere meanwhile has its progress brought in the menu", ma_held and ma_menu, [ma_held, ma_menu])
 	# the account sees the two modes' progress, wherever each is in the save; the choice of progress shows both
 	var lay_hard: Dictionary = Store.stored(); Store.set_mode("easy"); var lay_easy: Dictionary = Store.stored()   # (the save itself, out of a stage: the one before the change left whole by it)
 	var other: Dictionary = lay_easy.duplicate(true); other.stash.hard.money = 701
@@ -7686,7 +7706,7 @@ func _modes_apart() -> void:
 	var code: String = SaveCode.encode(Store.save); Store.set_mode("hard"); var hard_code: String = SaveCode.encode(Store.save)
 	Store.replace_save(SaveCode.decode(code)); var sc_in: Array = [Store.mode(), int(Store.save.money), Store.save.cleared.duplicate(), int(Store.by_mode(Store.save).easy.money)]
 	Store.replace_save(SaveCode.decode(hard_code))
-	check("…a save code holds the mode in play's progress alone: 이지모드's code loaded in 하드모드 puts 이지모드's progress there, 이지모드's own left as it was",
+	final_check("…a save code holds the mode in play's progress alone: 이지모드's code loaded in 하드모드 puts 이지모드's progress there, 이지모드's own left as it was",
 		code != hard_code and sc_in == ["hard", 40, [1], 40] and int(Store.save.money) == 700, [sc_in])
 	# a save from before 1.70.0 (both modes played on one progress): the mode chosen last has it, never chosen the mode played
 	# here; on the Android app and a tablet (이지모드 alone) one chosen 하드모드 is put aside for it and 이지모드 starts afresh
@@ -7699,7 +7719,7 @@ func _modes_apart() -> void:
 	Store.save = Store.save0(); Store.save.merge(old3, true); Store.fix_save(); var mg_moved: bool = Store.align()
 	var mg_app: Array = [Store.mode(), int(Store.save.money), int(Store.by_mode(Store.save).hard.money)]
 	Store.save = Store.save0(); Store.save.merge(old2.duplicate(true), true); Store.fix_save(); var mg_app_none: Array = [Store.save.top, int(Store.save.money)]; Store.easy_only = false
-	check("…a save from before 1.70.0: its progress the mode's chosen last (the other mode afresh), never chosen the mode played here (a computer's 하드모드, the app's 이지모드); on the Android app and a tablet one whose 하드모드 was chosen last has that progress put aside for 하드모드, 이지모드 afresh",
+	final_check("…a save from before 1.70.0: its progress the mode's chosen last (the other mode afresh), never chosen the mode played here (a computer's 하드모드, the app's 이지모드); on the Android app and a tablet one whose 하드모드 was chosen last has that progress put aside for 하드모드, 이지모드 afresh",
 		mg_easy == ["easy", "easy", 321, 0] and mg_none == ["hard", 321] and mg_moved and mg_app == ["easy", 0, 321] and mg_app_none == ["easy", 321], [mg_easy, mg_none, mg_moved, mg_app, mg_app_none])
 	# the account's server takes 16 KB of a save: both modes' progress full to the brim go in
 	var guns: Array = Weapons.LIST.keys().filter(func(id): return id != "pistol")
@@ -7711,7 +7731,7 @@ func _modes_apart() -> void:
 		"titles": RaidLoot.TITLES.keys(), "title": RaidLoot.TITLES.keys()[0], "cleared": RaidLoot.DIFF.keys(), "feats": RaidLoot.FEATS.keys() + RaidLoot.TITLES.keys(), "runs": 99999, "ward": "dwarf"}
 	Store.save = Store.save0(); Store.replace_save(big.duplicate(true)); Store.set_mode("easy" if Store.mode() == "hard" else "hard"); Store.replace_save(big.duplicate(true))
 	var big_n: int = JSON.stringify(Store.stored()).to_utf8_buffer().size(); var big_bm: Dictionary = Store.by_mode(Store.save)
-	check("…both modes' progress full to the brim (every stage, gun, part, record and spoil) is still well under the 16 KB the account's server takes of a save",
+	final_check("…both modes' progress full to the brim (every stage, gun, part, record and spoil) is still well under the 16 KB the account's server takes of a save",
 		big_n < 16384 * 0.75 and (big_bm.easy.cleared as Array).size() == Store.STAGE_ORDER.size() and (big_bm.hard.cleared as Array).size() == Store.STAGE_ORDER.size() and int(big_bm.hard.money) == 999999999, "%d bytes" % big_n)
 	Store.settings.autoFire = keep_af
 
@@ -10937,3 +10957,216 @@ func _pal() -> void:
 		and lines.has("응애를 살려 주었습니다") and said.has("응애가 동료가 되었습니다 / 스테이지 1~4에서 함께 싸웁니다 · 체력 1,000"),
 		[made_43, asked, smiled, Store.save.mite, opened, J != null, t_join, join_off, gm.ended, gm.result, lt.pending() == null, int(Store.save.money) - money1, sh.zero_g, back_on, pl.zero_g, min_vy, lines, said])
 	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free(); reset_test_state()
+
+## 1.80.0, the owner's coins ("코인은 처음시작할때 모든플레이어에게 5개를 주고, 하루에 1개씩 무료로 제공되. 쌓이는 한계는 없어 …
+## 죽으면 10초를 세고 그안에 코인을 쓰지않으면 죽는거지"): the coins as the save keeps them (Store), a fall held over the continue
+## screen and a coin used there (Game: give_up, use_coin, revive; Enemies.coin_push), the continue screen and the menu's coin
+## notices (Ui), the burst's look and its sounds. The device's clock is stood in for (Store.clock) on 2026-12-16 in Korea, the
+## coins' first day. Alone too ("-- --only=coin")
+func _coin() -> void:
+	reset_test_state(); seed(1800)
+	var MID := 1797346800.0   # (2026-12-16 00:00 in Korea, UTC+9: COIN_EPOCH's first second)
+	var now := [MID + 10.0 * 3600.0]; Store.clock = func() -> float: return float(now[0])
+	var D := Store.COIN_EPOCH
+	var cn := func(c: Dictionary) -> String:   # (a record in words, its devices in order: the same coins read the same, whatever made them)
+		var ks: Array = (c.use as Dictionary).keys(); ks.sort()
+		return "%d|%s" % [int(c.d0), ",".join(ks.map(func(k): return "%s=%d" % [k, int(c.use[k])]))]
+	# ---- the count: five at first, one more each day with no limit, less what was used; never below none
+	var c0 := {"d0": D, "use": {}}; var c3 := {"d0": D, "use": {"aa": 2, "bb": 1}}
+	var counts := [Store.coin_count(c0, D), Store.coin_count(c0, D + 1), Store.coin_count(c0, D + 400), Store.coin_used(c3), Store.coin_count(c3, D + 1),
+		Store.coin_count({"d0": D, "use": {"aa": 9}}, D), Store.coin_count({"d0": D + 5, "use": {}}, D), Store.coin_count({"d0": D + 5, "use": {"aa": 2}}, D + 1)]
+	check("1.80.0 (the owner's): five coins to every player at first and one more every day, with no limit to how many wait (400 days on, 405); those used come off, never below none; a clock set back to before the coins began lends none (five, less those used)",
+		Store.kst_day(MID) == D and Store.kst_day(MID - 1.0) == D - 1 and Store.COIN_START == 5 and counts == [5, 6, 405, 3, 3, 0, 5, 3], [Store.kst_day(MID), D, counts])
+	# ---- what a save holds, brought into shape (Store.coin_fix): a player can edit the save
+	var junk: Array = [Store.coin_fix(null, D + 3), Store.coin_fix("x", D), Store.coin_fix({"d0": "7", "use": [1]}, D + 2), Store.coin_fix({"d0": NAN}, D + 1), Store.coin_fix({"d0": INF}, D + 1), Store.coin_fix({"d0": 100}, D + 9)]
+	var bad_use := Store.coin_fix({"d0": D, "use": {"abc": 2.7, "_": 3, "xyz": 1, "../a": 1, "0123456789abcdef012345678": 1, "dd": -1, "ee": 0, "ff": NAN, "a1": "3", "b2": 1e12, 5: 2}}, D)
+	var junk_s: Array = junk.map(func(c): return cn.call(c))
+	check("a coin record brought into shape (a save edited, or broken): none, or one of the wrong kind, begins today; a start before the coins' first day is their first day; of the coins used only whole numbers over none, by a device's name (a-f and digits, 24 at most, or _), stay: cut to whole numbers, none past 2^30",
+		junk_s == ["%d|" % (D + 3), "%d|" % D, "%d|" % (D + 2), "%d|" % (D + 1), "%d|" % (D + 1), "%d|" % D] and cn.call(bad_use) == "%d|_=3,abc=2,b2=%d" % [D, 1 << 30], [junk_s, cn.call(bad_use)])
+	var many := {}
+	for i in 20: many["%02x" % (0xa0 + i)] = i + 1   # (a0: 1 … b3: 20)
+	var kept := Store.coin_fix({"d0": D, "use": many}, D)
+	check("past 16 devices the fewest used are added up under one name (_): 16 names kept, the 15 that used the most under their own, and not one coin forgotten (210 used, 210 still)",
+		(kept.use as Dictionary).size() == Store.COIN_DEVS and Store.coin_used(kept) == 210 and int(kept.use.get("_", 0)) == 15 and int(kept.use.get("b3", 0)) == 20 and int(kept.use.get("a5", 0)) == 6 and not kept.use.has("a4"),
+		[(kept.use as Dictionary).size(), Store.coin_used(kept), kept.use])
+	# (the account's server takes 16 KB of a save; both modes' progress full to the brim came to 5.3 KB in 1.80.0, a check of the accounts)
+	var full_c := {}
+	for i in 30: full_c["%024x" % (0xabcdef000000 + i)] = 1 << 31   # (more devices than are kept, names as long as may be, each past what is kept)
+	var full_cf := Store.coin_fix({"d0": D, "use": full_c}, D); var full_n: int = JSON.stringify(full_cf).to_utf8_buffer().size()
+	check("the coins' record at its fullest (16 names, 24 letters long, each at the most kept, 2^30) is under 1 KB: the save stays well under the 16 KB the account's server takes",
+		(full_cf.use as Dictionary).size() == Store.COIN_DEVS and full_n < 1024, "%d names, %d bytes" % [(full_cf.use as Dictionary).size(), full_n])
+	var ma := {"d0": D + 3, "use": {"aa": 2, "bb": 1}}; var mb := {"d0": D + 1, "use": {"aa": 1, "cc": 4}}
+	var mab := Store.coin_merge(ma, mb); var mba := Store.coin_merge(mb, ma)
+	check("two records of one player's coins as one (this device's and the account's): the earlier start and, device by device, the more used; the same whichever comes first, and the same however often (nothing counted twice, nothing used forgotten)",
+		cn.call(mab) == "%d|aa=2,bb=1,cc=4" % (D + 1) and cn.call(mba) == cn.call(mab) and cn.call(Store.coin_merge(mab, ma)) == cn.call(mab) and cn.call(Store.coin_merge(mab, mab)) == cn.call(mab)
+		and Store.coin_count(mab, D + 4) == 1, [cn.call(mab), cn.call(mba), Store.coin_count(mab, D + 4)])
+	# ---- by the device's clock (stood in for): the day in Korea; a coin used is set down under this device's own name
+	Store.save = Store.save0(); Store.fix_save(); Store.settings.coinDev = ""
+	var dev := Store.coin_dev(); var dev2 := Store.coin_dev(); var fresh := Store.coins(); var d0_fresh := int(Store.save.coin.d0)
+	var used_ok := Store.use_coin(); var after1 := Store.coins()
+	for i in 4: Store.use_coin()
+	var none_left := Store.use_coin(); var at0 := Store.coins()
+	var waits := []
+	now[0] = MID + 10.0 * 3600.0; waits.push_back(Store.coin_wait())
+	now[0] = MID + 86400.0 - 30.0; waits.push_back(Store.coin_wait())
+	now[0] = MID + 86400.0; waits.push_back(Store.coin_wait()); var next_day := Store.coins()
+	now[0] = MID + 3.0 * 86400.0 + 5.0; var day4 := Store.coins()
+	now[0] = MID - 2.0 * 86400.0; var set_back := Store.coins()
+	now[0] = MID + 10.0 * 3600.0
+	check("a new player on the coins' first day (2026-12-16 in Korea) has five; this device names itself once (12 of a-f and digits, kept with the settings) and a coin used is set down under its name; five used, there are none more; the next free one comes at the next midnight in Korea (at 10:00, in 14 hours; at 23:59:30, in 30 s; at midnight, in a day) and one more each day; a clock set back to before the coins began lends none",
+		fresh == 5 and d0_fresh == D and dev.length() == 12 and dev.is_valid_hex_number() and dev2 == dev and str(Store.settings.coinDev) == dev and used_ok and after1 == 4
+		and not none_left and at0 == 0 and int(Store.save.coin.use.get(dev, 0)) == 5 and waits == [14 * 3600, 30, 86400] and next_day == 1 and day4 == 3 and set_back == 0,
+		[fresh, d0_fresh, dev, used_ok, after1, none_left, at0, Store.save.coin, waits, next_day, day4, set_back])
+	# ---- the player's, not a mode's: both modes use the same coins; a save code loaded, or the progress wiped, keeps them
+	Store.save = Store.save0(); Store.save.coin = {"d0": D, "use": {dev: 1}}; Store.save.mode = "easy"; Store.fix_save(); Store.save.money = 500
+	var in_easy := Store.coins(); Store.set_mode("hard"); var in_hard := [Store.coins(), int(Store.save.money)]
+	Store.use_coin(); Store.set_mode("easy"); var back_easy := [Store.coins(), int(Store.save.money)]
+	Store.replace_save({"money": 7}); var replaced := [Store.coins(), int(Store.save.money)]
+	check("the coins are the player's, not a mode's (Store.SHARED): 하드모드 has the coins 이지모드 had and its own money, and a coin used in one is gone in the other; a save code loaded or the progress wiped (replace_save) leaves them",
+		Store.SHARED.has("coin") and in_easy == 4 and in_hard == [4, 0] and back_easy == [3, 500] and replaced == [3, 7], [in_easy, in_hard, back_easy, replaced])
+	# ---- a fall on your own, held over the continue screen (Game.over): on the docks of stage 1, as _pal's
+	reset_test_state(); seed(1801); Store.save.coin = {"d0": D, "use": {}}
+	var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; add_child(cam)
+	var w := World.new(); add_child(w); w.build_stage(1)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn
+	en.on_kill = gm.on_kill; en.on_bite = gm.bitten; en.on_poison = gm.poison; en.on_stun = gm.stun; lt.take = gm.take_loot; lt.open_chest = gm.open_chest
+	var lines: Array = []; gm.feed = func(t: String, _a = 0, _b = false) -> void: lines.push_back(t)
+	var downs: Array = []; gm.on_down = func(why: String) -> void: downs.push_back(why)
+	var shown: Array = []; gm.on_result = func(kind: String) -> void: shown.push_back(kind)
+	var ups := [0]; gm.on_revive = func() -> void: ups[0] += 1
+	var tick := func(sec: float) -> void:   # (the game's own clock alone: the world stands, as main's does while the continue screen is up)
+		for i in roundi(sec * 60.0): gm.update(1.0 / 60.0)
+	var live := func(sec: float) -> void:   # (you and the game; the enemies stand)
+		for i in roundi(sec * 60.0): pl.update(1.0 / 60.0, cam, 0.0); gm.update(1.0 / 60.0)
+	var fall := func() -> void: pl.hp = 1.0; pl.invuln = 0.0; pl.hurt(50.0, pl.pos + Vector3(0, 0, -3)); tick.call(0.1)
+	var earn := func() -> void:   # (one of them down, paid as yours)
+		var f = en.list[1] if en.list[0].boss else en.list[0]; en.damage(f, 5000, f.pos, Vector3(0, 0, -1), false)
+	Store.save.money = 1000; gm.begin(1); pl.invuln = 0.0; var lock0 = Store.money_lock; earn.call(); var earned := int(Store.save.money)
+	fall.call(); tick.call(1.5)
+	var held := [gm.ended, gm.cont_on, gm.result, gm.cont_why, downs.duplicate(), shown.duplicate(), int(Store.save.money), Store.money_lock]
+	gm.give_up(); var gave := [gm.cont_on, int(Store.save.money), Store.money_lock]; tick.call(0.5); var shown_half := shown.duplicate(); tick.call(0.2)
+	gm.give_up()   # (again: nothing more)
+	tick.call(1.0)
+	check("1.80.0 (the owner's: \"죽으면 10초를 세고 그안에 코인을 쓰지않으면 죽는거지\"): a fall on your own holds the stage over the continue screen: over and fallen (said to main once), no result sheet however long it stands, what the stage gave still in the bag; given up (포기, or the count run out), the fall stands: the stage's money gone and the result sheet 0.6 s after, once",
+		lock0 == 1000 and earned == 1000 + 1000 * Store.PAY and held == [true, true, "dead", "dead", ["dead"], [], earned, 1000] and gave == [false, 1000, null] and shown_half.is_empty() and shown == ["dead"],
+		[lock0, earned, held, gave, shown_half, shown])
+	shown.clear(); downs.clear(); gm.begin(1); pl.invuln = 0.0; earn.call(); fall.call()
+	var pending := [gm.cont_on, int(Store.save.money)]
+	gm.begin(1); tick.call(1.0)
+	check("a stage begun again while a fall waits on the continue screen gives that fall up first: what that run gave is gone before the new one counts from it, and no result sheet comes in the new one",
+		pending == [true, 1000 + 1000 * Store.PAY] and not gm.cont_on and not gm.ended and int(Store.save.money) == 1000 and Store.money_lock == 1000 and shown.is_empty(), [pending, gm.cont_on, gm.ended, int(Store.save.money), Store.money_lock, shown])
+	# ---- a coin used (Game.use_coin, revive): up again where you fell, everything full, everything cured, out of harm's way
+	Store.save.mite = "spared"; gm.begin(1); pl.invuln = 0.0; earn.call(); var earned2 := int(Store.save.money); var lock2 = Store.money_lock
+	var P: MitePal = en.pal; P.hurt(5000.0, P.pos); var pal_fell := not P.up
+	for id in Weapons.all_ids():
+		g.wstate[id].mag = 0; g.wstate[id].reserve = 0; g.wstate[id].heat = 0.9
+	g.reload_t = 0.5
+	for k in Throws.KINDS: g.throws.left[k] = 0
+	gm.infected = true; gm.infect_t = 2.0; gm.poison_t = 3.0; gm.burn_t = 2.0; pl.stun_t = 1.0; pl.fear_t = 1.0; pl.jet_on = true; pl.jet_t = 4.0
+	var coins0 := Store.coins(); lines.clear(); ups[0] = 0
+	fall.call(); var fell := [gm.cont_on, pl.jet_on]
+	var used := gm.use_coin()
+	var full := Weapons.all_ids().all(func(id): return g.wstate[id].mag == Custom.weapon(id).mag and g.wstate[id].reserve == Custom.weapon(id).reserve and g.wstate[id].heat == 0.0)
+	var thrown_all := Throws.KINDS.all(func(k): return int(g.throws.left[k]) == int(Throws.MAX[k]))
+	check("1.80.0 (the owner's: \"120/1200 … 둘다 코인쓰면 최대수치로 회복 … 중독,출혈 상태 등도 회복\"; 1.76.0's \"0.5초간 무적, 탄창 풀, 장전 풀, 체력 풀\"): a coin used, you are up where you fell: your health full, every gun's magazine and reserve full and its heat gone, a reload let go, stage 5's things to throw all in hand; a bite, poison, fire, a stun and a fright gone; half a second (0.5) out of harm's way; the jetpack lit again as it was; a coin fewer, said in the feed; the stage goes on, what it gave still in the bag",
+		fell == [true, false] and used and not gm.cont_on and not gm.ended and gm.result == "" and pl.hp == pl.max_hp and pl.invuln >= 0.5 and is_equal_approx(gm.safe_t, 0.5) and full and g.reload_t == 0.0 and thrown_all
+		and not gm.infected and gm.poison_t == 0.0 and gm.burn_t == 0.0 and pl.stun_t == 0.0 and pl.fear_t == 0.0 and pl.jet_on and Store.coins() == coins0 - 1
+		and lines.has("코인 사용 · 남은 코인 %d개" % (coins0 - 1)) and ups[0] == 1 and gm.conts == 1 and int(Store.save.money) == earned2 and Store.money_lock == lock2,
+		[fell, used, gm.cont_on, gm.ended, pl.hp, pl.invuln, gm.safe_t, full, g.reload_t, g.throws.left, gm.infected, gm.poison_t, gm.burn_t, pl.jet_on, Store.coins(), coins0, lines, ups[0], gm.conts])
+	check("응애 at your side, fallen before you, stays fallen as you get up (the owner's: \"코인을 썼다고 응애는 살아나지 않아\")", pal_fell and not P.up, [pal_fell, P.up])
+	var bf = en.list[1] if en.list[0].boss else en.list[0]
+	gm.bitten(bf); gm.poison(bf); pl.hurt(200.0, pl.pos + Vector3(0, 0, -2)); var safe_now := [gm.infected, gm.poison_t, pl.hp == pl.max_hp]
+	live.call(0.6)
+	gm.bitten(bf); pl.hurt(200.0, pl.pos + Vector3(0, 0, -2)); var after := [gm.infected, pl.hp < pl.max_hp, gm.safe_t]
+	gm.infected = false; gm.infect_t = 0.0; pl.hp = pl.max_hp
+	check("for half a second after it (Game.CONT_SAFE) nothing takes: no bite, no poison, no hurt; then they do again", safe_now == [false, 0.0, true] and after == [true, true, 0.0], [safe_now, after])
+	# ---- the burst as you get up: the enemies round you thrown back (7 m), a boss held still half a second; none through a wall or further off
+	gm.begin(1); pl.invuln = 1e9
+	var boss = gm.boss; var foes: Array = en.list.filter(func(o): return not o.boss).slice(0, 3)
+	for o in en.list.duplicate():
+		if o != boss and not foes.has(o): en.vanish(o)
+	pl.reset(0.0, 6.0, 0.0); pl.update(0.0, cam, 0.0)   # (the docks' open middle, as _pal's)
+	var put := func(o, dx: float, dz: float) -> void:
+		o.pos = Vector3(pl.pos.x + dx, Phys.ground_at(pl.pos.x + dx, 1.0, pl.pos.z + dz, 0.3), pl.pos.z + dz); o.vel = Vector3.ZERO; o.hold_t = 0.0; o.g.position = o.pos
+	var A = foes[0]; var B = foes[1]; var C = foes[2]
+	put.call(A, 0.0, -3.0); put.call(B, 0.0, 10.0); put.call(C, -3.0, 0.0); put.call(boss, 4.0, 0.0)
+	var wall := Phys.add_collider(pl.pos.x - 1.6, 0.0, pl.pos.z - 1.0, pl.pos.x - 1.2, 4.0, pl.pos.z + 1.0, "concrete")
+	var a0: Vector3 = A.pos; var boss0: Vector3 = boss.pos
+	fall.call(); gm.use_coin()
+	var right_after := [A.hold_t, A.vel.length(), B.hold_t, B.vel.length(), C.hold_t, C.vel.length(), boss.hold_t, boss.held_big, boss.vel.length()]
+	Phys.remove_collider(wall)
+	for i in roundi(Game.CONT_REEL * 60.0): en.update(1.0 / 60.0, 0.0)
+	var a1: Vector3 = A.pos; var boss_mid := [boss.hold_t, boss.pos.distance_to(boss0)]
+	for i in roundi((Game.CONT_STUN - Game.CONT_REEL) * 60.0) + 1: en.update(1.0 / 60.0, 0.0)
+	var boss_end := [boss.hold_t, boss.held_big]
+	var thrown := Vector2(a1.x - a0.x, a1.z - a0.z); var away := Vector2(a0.x - pl.pos.x, a0.z - pl.pos.z).normalized()
+	check("the burst as you get up (the owner's: \"주위 적들에게 약간의 넉백, 중간보스나 보스에겐 약간의 경직(0.5초정도)\"): one 3 m off is thrown straight back from you some 1.5 m, reeling 0.35 s; the boss 4 m off is held where it stands 0.5 s, then let go; one 10 m off, and one behind a wall, are left alone",
+		is_equal_approx(right_after[0], Game.CONT_REEL) and absf(right_after[1] - lerpf(Enemies.COIN_V.x, Enemies.COIN_V.y, 3.0 / Game.CONT_PUSH)) < 0.05 and right_after.slice(2, 6) == [0.0, 0.0, 0.0, 0.0]
+		and is_equal_approx(right_after[6], Game.CONT_STUN) and right_after[7] and right_after[8] == 0.0 and thrown.length() > 1.2 and thrown.length() < 1.9 and thrown.normalized().dot(away) > 0.95
+		and boss_mid[0] > 0.1 and boss_mid[1] < 0.01 and boss_end == [0.0, false], [right_after, thrown, thrown.length(), boss_mid, boss_end])
+	var cc := [gm.can_continue()]; gm.tm = ToyMatch.new(); cc.push_back(gm.can_continue()); gm.tm = null; gm.rm = Realm.new(); cc.push_back(gm.can_continue()); gm.rm = null
+	check("the continue screen is for a fight on your own: not in stage 5's team modes nor stage 6's battles (6-1's swap mode too: its four peoples are its lives)", cc == [true, false, false], cc)
+	# ---- what it looks and sounds like: the burst of light (Fx.revive_burst) and the five sounds
+	var lights0: int = fxn._lights.size(); var specks := fxn.revive_burst(pl.pos); var lt1: Array = fxn._lights.back()
+	var dim_n := fxn.revive_burst(pl.pos, 0.45); var lt2: Array = fxn._lights.back()
+	var snd_ok := ["coin_tick", "coin_tick_hi", "coin_in", "coin_revive", "coin_out"].all(func(n): return not Snd.takes(n).is_empty())
+	check("the burst: two rings of light running out along the ground as far as it throws (48 and 32 specks, 7 m), 42 sparkles rising round you and a light of its own (7; with 번쩍임 줄이기 3.15); its five sounds are in the game (the count's two ticks, the coin going in, the rising, the giving up)",
+		specks == 122 and dim_n == 122 and Fx.REVIVE_R == Game.CONT_PUSH and fxn._lights.size() == lights0 + 2 and is_equal_approx(float(lt1[2]), 7.0) and is_equal_approx(float(lt2[2]), 3.15) and snd_ok,
+		[specks, dim_n, fxn._lights.size() - lights0, lt1.slice(1), lt2.slice(1), snd_ok])
+	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free()
+	# ---- the continue screen (Ui.show_cont) at every size the touch rules name, clear of a phone's cut-outs; nothing off it, squeezed or small
+	var u := _ui(); add_child(u); u._build_cont(); u._build_notice()
+	var used_cb := [0, 0]; var bad_at := []
+	var sizes := [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0], true], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0], true], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0], true],
+		[Vector2(915, 572), [0.0, 0.0, 0.0, 0.0], true], [Vector2(1280, 720), [0.0, 0.0, 0.0, 0.0], false], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0], true]]
+	for sz: Array in sizes:
+		u.size = sz[0]; u.safe = sz[1]; u.is_touch = sz[2]
+		for have: int in [3, 0]:
+			u.show_cont(have, 10, func() -> void: used_cb[0] += 1, func() -> void: used_cb[1] += 1)
+			await get_tree().process_frame; await get_tree().process_frame
+			u._cont_settle(); u._layout_cont(); await get_tree().process_frame
+			var out := []; var presses := []; var vp: Vector2 = sz[0]; var sf: Array = sz[1]
+			u._audit_walk(u.cont_root, vp, out, presses, false, Rect2(Vector2.ZERO, vp))
+			var room := Rect2(sf[0], sf[1], vp.x - sf[0] - sf[2], vp.y - sf[1] - sf[3]); var box := u.cont_box.get_global_rect()
+			if not out.is_empty() or not room.encloses(box) or u.cont_num.fs < 84 or u.cont_use_btn.size.y < 44.0 or u.cont_quit_btn.size.y < 44.0:
+				bad_at.push_back([sz[0], sf, sz[2], have, out, box, u.cont_num.fs])
+	check("the continue screen at every size the touch rules name (a phone 915 x 412, a Galaxy 780 x 360, a low phone 740 x 320, a tablet zoomed 915 x 572, a computer 1280 x 720, a camera hole 32 left and 24 right), with coins and with none: all of it on the screen and clear of the cut-outs, nothing squeezed, both buttons 44 px or more, the count's figure 84 px or more",
+		bad_at.is_empty(), bad_at)
+	u.size = Vector2(1280, 720); u.safe = [0.0, 0.0, 0.0, 0.0]; u.is_touch = false
+	u.show_cont(3, 10, func() -> void: used_cb[0] += 1, func() -> void: used_cb[1] += 1)
+	var keys_txt := [u.cont_use_btn.text, u.cont_quit_btn.text, u.cont_coins.text, u.cont_wait.visible, u.cont_use_btn.disabled]
+	u.cont_use_btn.pressed.emit(); u.cont_quit_btn.pressed.emit(); var cbs := used_cb.duplicate()
+	u.cont_tick(4); var red4: bool = u._cont_red; u.cont_tick(3); var red3: bool = u._cont_red; var num3: String = u.cont_num.text
+	u.is_touch = true; u.show_cont(0, 10, Callable(), Callable())
+	var none_txt := [u.cont_use_btn.text, u.cont_quit_btn.text, u.cont_use_btn.disabled, u.cont_wait.visible, u.cont_wait.text]
+	u.cont_denied(); var shook := u.cont_use_btn.has_meta("shaking")
+	u.hide_cont(); var hid := [u.cont_root.visible, u._cont_use_cb.is_valid(), u._cont_quit_cb.is_valid()]
+	check("its words: on a computer the keys on its buttons (코인 사용 [Space], 포기 [Esc]) and the coins in hand (× 3); its buttons call what they are for; the count red over its last three; on a phone no keys; none in hand, its button says so (코인 없음), cannot be pressed and shakes when asked, and the wait till the next free coin shows (at 10:00 in Korea, 14 hours); hidden, its calls let go",
+		keys_txt == ["코인 사용  [Space]", "포기  [Esc]", "× 3", false, false] and cbs == [1, 1] and not red4 and red3 and num3 == "3"
+		and none_txt == ["코인 없음", "포기", true, true, "다음 무료 코인까지 14시간"] and shook and hid == [false, false, false], [keys_txt, cbs, red4, red3, num3, none_txt, shook, hid])
+	var wt := [Ui.wait_text(11280), Ui.wait_text(59), Ui.wait_text(0), Ui.wait_text(3600), Ui.wait_text(86400), Ui.wait_text(61)]
+	check("the wait in words, its minutes rounded up (never 0분)", wt == ["3시간 8분", "1분", "1분", "1시간", "24시간", "2분"], wt)
+	u.revive_fx(1.0); var rv_on := u.rv_fx.visible; u._revive_tick(Ui.REVIVE_T + 0.01)
+	check("up again, the screen's burst (Ui.revive_fx) shows for its 0.8 s and is gone", rv_on and not u.rv_fx.visible, [rv_on, u.rv_fx.visible])
+	# ---- the coins told on the 메인메뉴 (Ui.coin_told), once a day on this device
+	Store.save.coin = {"d0": D, "use": {}}; Store.settings.coinTold = 0
+	u.coin_told(); var first := [u.note_on, u.note_lbl.text, int(Store.settings.coinTold)]
+	u.notice_off(); u.coin_told(); var again := u.note_on
+	now[0] = MID + 86400.0 + 60.0; u.coin_told(); var next := [u.note_on, u.note_lbl.text]
+	now[0] = MID + 4.0 * 86400.0; u.notice_off(); u.coin_told(); var later := u.note_lbl.text
+	u.notice_off(); Store.settings.coinTold = 0; u.notice("저장 공간에 쓸 수 없습니다", 6.0, true); u.coin_told(); var under_keep := [u.note_lbl.text, int(Store.settings.coinTold)]
+	u.notice_off(); now[0] = MID + 10.0 * 3600.0
+	check("the coins told on the 메인메뉴 once a day on this device: the first time what they are for and how many (5); the same day nothing more; the next day the free one that came (+1, 6 now); days later all that came meanwhile (+3, 9); never over a notice that stays (storage refusing), but told later",
+		first == [true, "코인 5개 · 쓰러졌을 때 10초 안에 쓰면 그 자리에서 다시 일어납니다 · 매일 1개씩 무료", D] and not again and next == [true, "무료 코인 +1 · 지금 6개"] and later == "무료 코인 +3 · 지금 9개"
+		and under_keep == ["저장 공간에 쓸 수 없습니다", 0], [first, again, next, later, under_keep])
+	# ---- a notice's box as tall as its words (1.80.0: it took the height of the last one's words, wrapped at their own width)
+	u.size = Vector2(1280, 720); u.notice("코인 5개 · 쓰러졌을 때 10초 안에 쓰면 그 자리에서 다시 일어납니다 · 매일 1개씩 무료 · " + "아주 긴 알림이 여러 줄로 넘어갑니다 ".repeat(4), 5.0); var long_h := u.note_box.size.y
+	u.notice("무료 코인 +1 · 지금 6개", 5.0); var short_h := u.note_box.size.y; var short_w := u.note_box.size.x
+	u.size = Vector2(740, 320); u.notice("코인 5개 · 쓰러졌을 때 10초 안에 쓰면 그 자리에서 다시 일어납니다 · 매일 1개씩 무료", 5.0); var low_h := u.note_box.size.y; var low_r := u.note_box.get_rect()
+	u.notice_off()
+	check("a notice's box is as tall as its words: one line some 41 px (45 at most) after a long one of several lines; the first coins' notice on a low phone (740 x 320) in one line, on the screen",
+		long_h > 60.0 and short_h <= 45.0 and short_w < 400.0 and low_h <= 45.0 and Rect2(Vector2.ZERO, u.size).encloses(low_r), [long_h, short_h, short_w, low_h, low_r])
+	u.queue_free(); Store.clock = Callable(); reset_test_state()

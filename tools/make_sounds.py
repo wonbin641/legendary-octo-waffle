@@ -248,6 +248,23 @@ UI = {
     'ui_record': lambda: ui_record(7407, 1.0),
     'ui_toast': lambda: [struck(NOTE(81), [(1.0, 1.0, 0.07), (2.0, 0.25, 0.03)], 0.2, 0.22), struck(NOTE(86), [(1.0, 1.0, 0.1), (2.0, 0.25, 0.04)], 0.3, 0.2, 0.09)],
     'ui_error': lambda: [T('square', 330, 320, 0.11, 0.42), T('square', 247, 240, 0.2, 0.42, 0.12), NO(7408, 0.02, 'lowpass', 900, 500, 0.8, 0.3)],
+    # ---- the coin (1.80.0, the owner's): the continue screen's count, a coin dropped in, up again, the fall standing ----
+    # each second of the count: a counter's dry tock (its knock, a hollow square and its octave under it)
+    'coin_tick': lambda: [NO(7410, 0.012, 'bandpass', 2600, 1800, 1.6, 0.42), T('square', 880, 860, 0.05, 0.1), T('sine', 440, 430, 0.08, 0.2)],
+    # ...its last three: higher and doubled, hurrying
+    'coin_tick_hi': lambda: [NO(7411, 0.012, 'bandpass', 3400, 2400, 1.6, 0.45), T('square', 1320, 1300, 0.05, 0.12), T('sine', 660, 650, 0.08, 0.22),
+                             T('square', 1320, 1300, 0.04, 0.07, 0.085), T('sine', 660, 650, 0.06, 0.12, 0.085)],
+    # a coin dropped in: its clink (a small disc's partials, not a bell's: they stand apart), the slot's tick, its second clink
+    # as it falls on, and the box's thunk under it
+    'coin_in': lambda: [struck(2350, [(1.0, 1.0, 0.07), (1.93, 0.55, 0.05), (2.71, 0.35, 0.03), (3.9, 0.2, 0.02)], 0.25, 0.32), NO(7412, 0.006, 'highpass', 6000, 4500, 0.8, 0.5),
+                        struck(2620, [(1.0, 1.0, 0.05), (2.3, 0.4, 0.03)], 0.15, 0.18, 0.055), NO(7413, 0.05, 'lowpass', 600, 220, 0.8, 0.45, 0.11), T('sine', 140, 90, 0.06, 0.3, 0.11)],
+    # up again: the light gathering (a rush swept up from low to high), then at its top a bright chord struck (C5 E5 G5 C6, each
+    # a moment after the last), a low boom as the burst throws the enemies back, and sparks falling glittering over it
+    'coin_revive': lambda: [swept(7414, 0.4, 'bandpass', 1.2, lambda t: 500 + 4500 * (t / 0.4) ** 1.5, lambda t: 0.32 * min(1.0, t / 0.05) * min(1.0, (0.4 - t) / 0.08))]
+                           + [struck(NOTE(m), [(1.0, 1.0, 0.35), (2.0, 0.3, 0.15), (3.0, 0.12, 0.06)], 1.0, 0.2, 0.28 + 0.025 * i) for i, m in enumerate((72, 76, 79, 84))]
+                           + [T('sine', 95, 42, 0.5, 0.55, 0.3), NO(7415, 0.25, 'lowpass', 500, 120, 0.8, 0.5, 0.3)] + crackle(7416, 0.7, 30.0, 0.06, 0.32, 7500.0),
+    # the count run out or given up: the light going out (a falling note and its octave under it), a soft low breath
+    'coin_out': lambda: [T('triangle', 520, 130, 0.55, 0.3), T('sine', 260, 70, 0.6, 0.25, 0.05), NO(7417, 0.3, 'lowpass', 800, 200, 0.7, 0.2)],
 }
 SODA_SHAKE = (0.13, 0.32, 9.0)   # ThrowArt.SHAKE: the can shaken from 0.13 s into the throw for 0.32 s, up and down 9 times a second
 SOUNDS = {

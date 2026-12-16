@@ -88,6 +88,24 @@ var on_flash: Callable = Callable()   # (amount, from): the red flash and the di
 var on_pay: Callable = Callable()     # (money): it pops out under the box at the top
 var tm: ToyMatch = null               # stage 5's team modes (battery rush, train escort, bedtime): the two sides and the rules
 var rm: Realm = null                  # stage 6's team battles (the sanctum, the siege): five a side, each one of the four peoples
+# ---------------- 코인: 이어하기 (1.80.0, the owner's) ----------------
+# The owner's words: "죽으면 10초를 세고 그안에 코인을 쓰지않으면 죽는거지. 코인을 썼다고 응애는 살아나지 않아. … 기관총은
+# 120/1200 이런식인데 왼쪽 120이 장전된 총알이고 1200이 예비 탄창인데 둘다 코인쓰면 최대수치로 회복된다는거야. 중독,출혈 상태
+# 등도 회복되고. … 코인을 쓰면 이펙트와 함께 주위 적들에게 약간의 넉백, 중간보스나 보스에겐 약간의 경직(0.5초정도)를 줘." (and
+# 1.76.0's: "죽은 상태에서 사용하면 0.5초간 무적, 탄창 풀, 장전 풀, 체력 풀"). A fall on your own holds the stage over the continue
+# screen (main's "cont", CONT_T s): what the stage gave you stays till you give up or the count runs out. Not in a team mode (you
+# are back at your base there anyway) nor 6-1's swap mode (its four peoples are its lives): can_continue
+const CONT_T := 10.0        # the continue screen's count
+const CONT_SAFE := 0.5      # out of harm's way once up again: no hurt, no bite, no poison
+const CONT_PUSH := 7.0      # how far round you the burst throws the enemies back (Enemies.coin_push)...
+const CONT_REEL := 0.35     # ...and how long they reel, their minds off
+const CONT_STUN := 0.5      # a boss, the middle boss or 응애's giants held still where they stand instead (the owner's "경직(0.5초정도)")
+var cont_on := false        # the continue screen is up: fallen, the stage not over yet
+var cont_why := ""          # what felled you
+var conts := 0              # coins used in this run
+var safe_t := 0.0           # CONT_SAFE counting down
+var _jet_was := false       # (the jetpack was lit as you fell: lit again as you get up, what fuel it had left)
+var on_revive: Callable = Callable()   # on_revive(): up again (main: back to the fight, the view rising, the burst on the screen)
 ## the realm battle as a match of sides (the team battles, 6-2, 6-A), not 6-1's swap mode, which is the stage on your own
 ## as it always was, only fought as the four peoples (its screens are the stage's own)
 func team_rm() -> Realm: return rm if rm != null and not (rm.mode is ModeSwap) else null
@@ -116,6 +134,7 @@ func layout() -> Array:
 	return (Store.save.loadout as Array).map(func(id): return id if (id != null and Store.gun_available(id, bonus_guns)) else null)
 
 func begin(stage_: int) -> void:
+	if cont_on: give_up()   # (a fall still on the continue screen: it stands, what that run gave gone, before the next begins: 1.80.0)
 	stage = stage_; spoils = []; HpBar.clear()   # (no number left over a bar from the fight before)
 	var an := enemies.animals; an.player = player; an.game = self; an.world = world; an.fx = fx; player.rider = an; player.on_toss_land = an.toss_land
 	var tf := enemies.toys; tf.player = player; tf.game = self; tf.world = world; tf.fx = fx; tf.proj = proj
@@ -160,6 +179,7 @@ func begin(stage_: int) -> void:
 	if world.start.has("y"): player.pos.y = float(world.start.y)   # (a start that is not on the ground: 6-1's terrace)
 	infected = false; infect_t = 0.0; poison_t = 0.0; burn_t = 0.0; _heal_due = false; antidotes = 1 if stage == 2 else 0; inject_on = false; inject_t = 0.0; player.stun_t = 0.0; player.no_hp = stage == 2
 	kills = 0; ended = false; result = ""; _result_t = -1.0; _chest_wait = false; deployed = false; party_t = 0.0
+	cont_on = false; cont_why = ""; conts = 0; safe_t = 0.0; _jet_was = false   # (1.80.0)
 	flask_cd = 0.0; flasks = 0
 	# 1-2 crowds the middle of the docks: its enemies stand where they stand for a drop at the south edge, and you always come
 	# down in the corner at the bottom right of the map (the east and south ends), facing in
@@ -358,6 +378,7 @@ func _populate_armed(SR: World.Rng, ok: Callable, find: Callable, put: Callable,
 
 func update(dt: float) -> void:
 	if not ended: stats.time += dt
+	safe_t = maxf(0.0, safe_t - dt)
 	if not ended and Store.god_no_record(): Store.god_run = true   # (무적 on in this run without developer mode, at any time: no record, no prize)
 	flask_cd = maxf(0.0, flask_cd - dt)
 	# the enemies' way to you, every 0.3 s as the browser game's: at most 3 ms of the search a frame (a fast computer does it
@@ -410,7 +431,7 @@ func _god() -> bool:
 	return Store.god()
 
 func bitten(e: Enemies.Foe) -> void:
-	if ended or _god(): return
+	if ended or _god() or safe_t > 0.0: return   # (just up again with a coin: nothing takes, 1.80.0)
 	player.shake = maxf(player.shake, 0.35); _say(on_flash, [30.0, e.pos]); Snd.buzz(90)
 	var d := Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z); var l := maxf(d.length(), 0.001)
 	player.vel.x += d.x / l * 6.0; player.vel.z += d.y / l * 6.0
@@ -421,7 +442,7 @@ func bitten(e: Enemies.Foe) -> void:
 
 ## stage 2 has no health: a zombie's dash poisons, and the poison kills in 8 seconds unless an antidote goes in, just like a bite
 func poison(e: Enemies.Foe) -> void:
-	if ended or _god(): return
+	if ended or _god() or safe_t > 0.0: return
 	Snd.play("bite"); Snd.buzz(120); _say(on_flash, [30.0, e.pos]); player.shake = maxf(player.shake, 0.35)
 	if poison_t > 0.0: poison_t = maxf(0.6, poison_t - 1.5); _say(feed, ["또 중독 · 남은 시간이 줄었습니다", 0, true]); return
 	poison_t = 8.0
@@ -657,10 +678,10 @@ func lose_match() -> void:
 	_say(banner, [md.lose_stamp, md.lose_title, 2.6]); Snd.play("hurt")
 	result = "lost"; _result_kind = "lost"; _result_t = 2.2
 
-func _leave_animals() -> void:
+func _leave_animals(keep_wounds := false) -> void:
 	var an := enemies.animals
 	if an.m != null: an.ride_off(true)
-	an.bleed_stop(true); player.fear_t = 0.0
+	an.bleed_stop(not keep_wounds); player.fear_t = 0.0   # (yours stop; the beasts' bleed on, kept still, while a coin can still carry the fight on: 1.80.0)
 	if player.toss_on: player.toss_on = false; player.pos.y = Phys.ground_at(player.pos.x, player.pos.y, player.pos.z, Player.R); player.vel.y = 0.0
 
 ## rented guns go back when the stage ends, however it ends; a stage never deployed into (the briefing left, the app
@@ -685,7 +706,45 @@ func forfeit() -> void:
 func over(reason: String) -> void:
 	if ended: return
 	if Store.god(): infected = false; infect_t = 0.0; poison_t = 0.0; player.hp = maxf(player.hp, 1.0); return   # invincibility (developer mode's; a stage won before, 1.51.0)
-	ended = true; forfeit(); _leave_animals(); player.jet_end()
-	return_rentals()
-	result = reason; _result_kind = reason; _result_t = 1.0
+	ended = true; result = reason; _result_kind = reason
+	if can_continue():   # (1.80.0: the continue screen first; what the stage gave waits on what you choose there: give_up, use_coin)
+		_leave_animals(true); _jet_was = player.jet_on; player.jet_end()
+		cont_on = true; cont_why = reason; _result_t = -1.0
+		_say(on_down, [reason]); return
+	forfeit(); _leave_animals(); player.jet_end()
+	return_rentals(); _result_t = 1.0
 	_say(on_down, [reason])   # (main stops the fight there and then, as the browser game's: no walking, shooting, chest or key in that second)
+
+## whether a fall here is held over the continue screen: on your own (stages 1 to 4, stage 5's sweep, 6-B alone)
+func can_continue() -> bool: return tm == null and rm == null
+
+## the continue screen given up (포기, Esc), or its count run out: the fall stands. What the stage gave is gone, rented guns go
+## back, and the result sheet follows a moment after
+func give_up() -> void:
+	if not cont_on: return
+	cont_on = false; enemies.animals.bleed_stop(true); forfeit(); return_rentals(); _result_t = 0.6
+
+## a coin used on the continue screen (Store.use_coin): up again (revive). false, and nothing done, with none in hand
+func use_coin() -> bool:
+	if not cont_on or not Store.use_coin(): return false
+	revive(); return true
+
+## up again where you fell: health full; every gun's magazine and reserve full (Guns.refill) and stage 5's things to throw;
+## a bite, poison, fire and bleeding cured, a stun and a fright shaken off; CONT_SAFE s out of harm's way; the enemies round
+## you thrown back and a boss held still (Enemies.coin_push); the pillar of light (Fx.revive_burst) and its sound. 응애 at
+## your side, if it fell, stays fallen (the owner's: "코인을 썼다고 응애는 살아나지 않아")
+func revive() -> void:
+	cont_on = false; ended = false; result = ""; _result_kind = ""; _result_t = -1.0; conts += 1
+	player.hp = player.max_hp; player.invuln = maxf(player.invuln, CONT_SAFE); safe_t = CONT_SAFE
+	player.stun_t = 0.0; player.fear_t = 0.0; player.vel = Vector3(0.0, minf(player.vel.y, 0.0), 0.0); player.launched = false
+	infected = false; infect_t = 0.0; poison_t = 0.0; burn_t = 0.0; inject_on = false; inject_t = 0.0
+	enemies.animals.bleed_stop()
+	guns.refill(); guns.throws.fill()
+	if _jet_was and player.jet_t > 0.0: player.jet_on = true; Snd.jet(0.8)
+	_jet_was = false
+	var feet := player.pos
+	enemies.coin_push(feet, CONT_PUSH, CONT_REEL, CONT_STUN)
+	fx.revive_burst(feet, 0.45 if bool(Store.settings.get("flashLess", false)) else 1.0)   # (번쩍임 줄이기: its light dimmer, as the screen's flashes are)
+	Snd.play("coin_revive", 1.0, null, true); Snd.buzz(160); player.shake = maxf(player.shake, 0.25)
+	_say(feed, ["코인 사용 · 남은 코인 %d개" % Store.coins(), 0])
+	_say(on_revive, [])

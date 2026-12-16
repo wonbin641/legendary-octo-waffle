@@ -90,7 +90,8 @@ func load_save() -> void:
 ## "all" over everyone's bar as it always was, "boss" over the boss-class' only, "off" over nobody's
 static func settings0(touch: bool) -> Dictionary:
 	return {"sens": 1.0, "vol": 0.7, "music": 0.7, "autoFire": touch, "easyAuto": true, "easyCorpse": true, "gfx": "auto", "fps": false, "dev": false, "god": false, "cross": "cross", "crossColor": "ece6d8", "adsColor": "ff4b3a", "mailTo": "", "hpNum": "all",
-		"sfx": 1.0, "shake": 1.0, "flashLess": false, "motionLess": false, "adsToggle": false, "runToggle": false, "full": false, "seen": {}}
+		"sfx": 1.0, "shake": 1.0, "flashLess": false, "motionLess": false, "adsToggle": false, "runToggle": false, "full": false, "seen": {},
+		"coinDev": "", "coinTold": 0}
 
 ## 1.74.0 (the skill game-detail-bar's settings, 9a and 9d): sfx, the sounds' own level under 음량 (음악 the music's: the two
 ## apart); shake, how much of the view's shaking is kept (0 to 1); flashLess, the flashes toned down (the muzzle's light, the
@@ -112,6 +113,8 @@ func fix_settings(d0: Dictionary) -> void:
 		elif CHOICES.has(k): settings[k] = v if (v is String and (CHOICES[k] as Array).has(v)) else v0
 		elif k == "crossColor" or k == "adsColor": settings[k] = v if (v is String and (v as String).length() == 6 and (v as String).is_valid_hex_number()) else v0
 		elif v0 is bool: settings[k] = bool(v) if (v is bool or v is float or v is int) else v0
+		elif v0 is int: settings[k] = clampi(int(v), 0, 1 << 30) if (v is float or v is int) and is_finite(float(v)) else v0
+		elif k == "coinDev": settings[k] = v if (v is String and (v as String).length() <= 24 and (v as String).is_valid_hex_number()) else v0
 		elif v0 is String: settings[k] = v if v is String else v0
 		elif v0 is Dictionary:
 			var o := {}
@@ -223,6 +226,7 @@ func fix_save() -> void:
 		for m in save.stash:
 			if m is String and MODES.has(m) and m != save.top and save.stash[m] is Dictionary: st[m] = save.stash[m]
 	save.stash = st
+	save.coin = coin_fix(save.get("coin"), today())   # (the coins: 1.80.0; a save from before has none, and its player gets COIN_START today)
 	save.v = 4
 
 ## the toy room's nine toy guns in key order (1-9), as you put them in 무기 편성 (1.76.0, the owner's: "무기 편성에서 직접
@@ -251,8 +255,8 @@ static func toys_of(p: Dictionary) -> Array:
 const MODES := ["easy", "hard"]
 const MODE_NAME := {"easy": "이지모드", "hard": "하드모드"}
 ## what in the save is not one mode's progress: the save's form, the mode chosen and when, whose progress is at the top, the
-## other's put aside
-const SHARED := ["v", "mode", "mode_t", "top", "stash"]
+## other's put aside, and the coins (1.80.0: the player's, both modes')
+const SHARED := ["v", "mode", "mode_t", "top", "stash", "coin"]   # (coin: the coins, a player's and not a mode's, 1.80.0)
 ## the Android app, or a tablet's browser (a touch screen whose shorter side is TABLET_SIDE or more, in a page's units): only
 ## 이지모드 there, its two switches (auto-fire, the corpse shot) its own to turn off (1.70.0, the owner's: the app has bugs yet)
 var easy_only := false
@@ -323,6 +327,74 @@ func progress() -> Dictionary:
 	for k in save.keys():
 		if not SHARED.has(k): p[k] = save[k]
 	return p
+
+# ---------------- 코인 (1.80.0, the owner's) ----------------
+## A coin carries you on where a fall would end the stage (Game.over: the continue screen, CONT_T s; used, you are on your feet
+## where you fell, your health and every gun's magazine and reserve full, poison, bleeding and a bite cured, CONT_SAFE s out of
+## harm's way, the enemies round you thrown back and a boss held still; 응애 at your side, fallen, stays fallen). The owner's
+## words: "코인은 처음시작할때 모든플레이어에게 5개를 주고, 하루에 1개씩 무료로 제공되. 쌓이는 한계는 없어. 그리고 게임이용자한테
+## 1개에 100원에 판매할거야" (the selling is not made yet: README's "정해 두었지만 아직 만들지 않은 것").
+## The player's, not a mode's (SHARED): both modes use the same coins. The save keeps not the count but what it comes from, so
+## that two devices on one account add up rightly (coin_merge, Cloud._coin_merge): d0, the day (in Korea, UTC+9) the coins
+## began, never before COIN_EPOCH, the day they came into the game; use, the coins used on each device, by that device's own
+## name (settings.coinDev). The count is COIN_START, and one more for every day since d0, less all used: a day goes by, a coin
+## comes, with no limit to how many wait. A clock set ahead lends the coins of days to come, never more: set back, the count
+## falls back (never below none) till the days catch up
+const COIN_START := 5
+const COIN_EPOCH := 20803   # 2026-12-16 in Korea (1.80.0): the first day there were coins
+const COIN_DEVS := 16       # devices kept by name in use; past that the fewest are added up under "_"
+var clock := Callable()     # (the checks: stand in for the device's clock) func() -> float, seconds since 1970
+## a moment's day in Korea, counted from 1970-01-01 (the coins' days begin at midnight there, wherever the device is)
+static func kst_day(unix: float) -> int: return int(floor((unix + 9.0 * 3600.0) / 86400.0))
+func now_unix() -> float: return float(clock.call()) if clock.is_valid() else Time.get_unix_time_from_system()
+func today() -> int: return kst_day(now_unix())
+## a coin record brought into shape: d0 a whole day no earlier than COIN_EPOCH (none: day, the day it is made), use whole
+## numbers, none below nothing, by devices' names (letters and digits, 24 at most), the fewest past COIN_DEVS added up as "_"
+static func coin_fix(c, day: int) -> Dictionary:
+	var d0 := day
+	if c is Dictionary and (c.get("d0") is float or c.get("d0") is int) and is_finite(float(c.d0)): d0 = int(c.d0)
+	var use := {}
+	if c is Dictionary and c.get("use") is Dictionary:
+		for k in c.use:
+			var v = c.use[k]
+			if k is String and (k as String).length() <= 24 and ((k as String).is_valid_hex_number() or k == "_") and (v is float or v is int) and is_finite(float(v)) and int(v) > 0:
+				use[k] = mini(int(v), 1 << 30)
+	if use.size() > COIN_DEVS:   # (the fewest added up, so that the sum stays as it was)
+		var ks: Array = use.keys().filter(func(k): return k != "_"); ks.sort_custom(func(a, b): return int(use[a]) > int(use[b]) or (int(use[a]) == int(use[b]) and str(a) < str(b)))
+		var rest := int(use.get("_", 0)); var kept := {}
+		for i in ks.size():
+			if i < COIN_DEVS - 1: kept[ks[i]] = use[ks[i]]
+			else: rest += int(use[ks[i]])
+		if rest > 0: kept["_"] = rest
+		use = kept
+	return {"d0": maxi(d0, COIN_EPOCH), "use": use}
+static func coin_used(c: Dictionary) -> int:
+	var n := 0
+	for k in c.use: n += int(c.use[k])
+	return n
+## how many coins a record holds on a day
+static func coin_count(c: Dictionary, day: int) -> int: return maxi(0, COIN_START + maxi(0, day - int(c.d0)) - coin_used(c))
+## two records of one player's coins as one (this device's and the account's): the earlier start, and on each device the more
+## used. However often it is done, and in whatever order, nothing is counted twice and nothing used is forgotten
+static func coin_merge(a: Dictionary, b: Dictionary) -> Dictionary:
+	var use: Dictionary = (a.use as Dictionary).duplicate()
+	for k in b.use: use[k] = maxi(int(use.get(k, 0)), int(b.use[k]))
+	return coin_fix({"d0": mini(int(a.d0), int(b.d0)), "use": use}, maxi(int(a.d0), int(b.d0)))
+## the coins in hand now
+func coins() -> int: return coin_count(coin_fix(save.get("coin"), today()), today())
+## this device's own name for the coins used on it (made once, kept with the settings, never in the save code)
+func coin_dev() -> String:
+	var d := str(settings.get("coinDev", ""))
+	if d == "": d = Crypto.new().generate_random_bytes(6).hex_encode(); settings.coinDev = d; persist_settings()
+	return d
+## a coin used (the continue screen's): false with none in hand
+func use_coin() -> bool:
+	if coins() <= 0: return false
+	var c := coin_fix(save.get("coin"), today()); var d := coin_dev()
+	c.use[d] = int(c.use.get(d, 0)) + 1; save.coin = c; persist()
+	return true
+## seconds till the next free coin: the next midnight in Korea
+func coin_wait() -> int: return maxi(1, (today() + 1) * 86400 - 9 * 3600 - int(floor(now_unix())))
 
 ## the save as it is kept (inside a stage: with what you came in with, not what you have picked up there)
 func stored() -> Dictionary:

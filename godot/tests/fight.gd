@@ -7,7 +7,8 @@ extends Node
 ## the walking grid towards the nearest enemy (the nearest it can walk to, when that one has no way to it on foot). A stage passes when the bot has hit and killed at least so many (MIN_KILLS),
 ## the enemies have hurt it, and the stage's own moments came (MOMENTS: an antidote, a cage opening, the siege).
 ## Last, falling: the fight stands still at once, as the browser game's (no walking, firing or chest in the second before
-## the result), the view sinks, then the result sheet.
+## the result), the view sinks, the continue screen counts its ten seconds (1.80.0), then the result sheet; and the coins: the
+## continue screen as a player meets it, with the keys, the pad, the window away and none in hand.
 ## Each fight is played in a copy of the game of its own (this scene again, with "-- --one=<piece>"; a few at once): a fight
 ## comes out the same whatever was played before it. In one game they did not: what the stages before had left (the stride,
 ## the textures painted once and kept, which take random numbers only the first time) shifted the seeded numbers, so a
@@ -48,9 +49,9 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # the pieces, each played in a game of its own: a fight in each stage (9: stage 5, the toy room, in its first mode; 10:
 # stage 6-1, the elves' Silverwood, in its swap mode), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, 6-1's swap keys, the toy flamethrower, the toy slingshot's
-# shot, the ruler's swing, falling
+# shot, the ruler's swing, falling, the coins' continue screen
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16",
-	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "swapkeys", "flame", "sling", "ruler", "death"]
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "swapkeys", "flame", "sling", "ruler", "death", "coin"]
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
 # each in a game of its own (1.11.0), most fights pass on all ten (1-2: 7, stage 2: 8, 3-1: 9, 6-2's dwarf: 8), the toy
@@ -91,6 +92,7 @@ func _ready() -> void:
 		"sling": _toy_sling()
 		"ruler": _toy_ruler()
 		"death": _death_stops()
+		"coin": _coin_flow()
 		_: check("a piece called " + one, false)
 	var v: Array = watch.verdicts(told)
 	_harness("the piece \"%s\" heard no script error and no engine error that a check did not expect, and told its checks" % one, v[0][1] and v[1][1], "%s; %d checks told" % [watch.said(), told])
@@ -481,9 +483,10 @@ func _toy_ruler() -> void:
 		held and posed and shown and crossed and back_low and back_up and frames >= 11, [held, posed, shown, crossed, back_low, back_up, frames])
 	main.command("menu")
 
-## falling stops the fight there and then, as the browser game's: in the second before the result you neither walk nor fire
-## (the keys and the mouse still pressed) and a chest at your feet stays shut, the view sinks to the floor and tips over, and
-## then the result sheet comes. It once ran on for that second. The game's own frame (_process) runs it, as a real one would
+## falling stops the fight there and then, as the browser game's: you neither walk nor fire (the keys and the mouse still
+## pressed) and a chest at your feet stays shut, the view sinks to the floor and tips over. Since 1.80.0 (the owner's coins)
+## the continue screen counts its ten seconds over that first; run out, the fall stands and the result sheet comes a moment
+## after, as it always did. It once ran on for that second. The game's own frame (_process) runs it, as a real one would
 func _death_stops() -> void:
 	main.command("start 1"); var pl = main.player; var g = main.game; var gn = main.guns
 	for i in 3: main._process(DT)
@@ -493,12 +496,78 @@ func _death_stops() -> void:
 	_key(KEY_W, true); _fire(true)
 	for i in 15: main._process(DT)   # half a second
 	var moved: float = (pl.pos as Vector3).distance_to(p0); var fired: int = gn.shots - shots0; var st1: String = main.state
-	var sunk: float = cy0 - main.cam.position.y; var roll: float = main.cam.rotation.z
+	var sunk: float = cy0 - main.cam.position.y; var roll: float = main.cam.rotation.z; var counting: bool = main.ui.cont_root.visible
+	for i in roundi(Game.CONT_T / DT): main._process(DT)   # the count runs out
+	var st2: String = main.state
 	for i in 30: main._process(DT)   # past the second
 	_let_go()
-	check("falling stops the fight there and then (as the browser game's): in the second before the result you neither walk nor fire and a chest at your feet stays shut, the view sinks and tips over; then the result",
-		st0 == "down" and st1 == "down" and moved < 0.01 and fired == 0 and Store.save.owned == owned0 and sunk > 0.3 and roll > 0.1 and main.state == "gameover" and main.ui.cur == "over" and g.result == "dead",
-		{"states": [st0, st1, main.state], "moved": snappedf(moved, 0.001), "fired": fired, "sunk": snappedf(sunk, 0.01), "roll": snappedf(roll, 0.01), "screen": main.ui.cur, "owned": Store.save.owned})
+	check("falling stops the fight there and then (as the browser game's): you neither walk nor fire and a chest at your feet stays shut, the view sinks and tips over; 1.80.0: the continue screen counts its ten seconds over it, and as they run out the fall stands; then the result",
+		st0 == "cont" and st1 == "cont" and counting and moved < 0.01 and fired == 0 and Store.save.owned == owned0 and sunk > 0.3 and roll > 0.1 and st2 == "down"
+		and main.state == "gameover" and main.ui.cur == "over" and g.result == "dead" and not main.ui.cont_root.visible,
+		{"states": [st0, st1, st2, main.state], "moved": snappedf(moved, 0.001), "fired": fired, "sunk": snappedf(sunk, 0.01), "roll": snappedf(roll, 0.01), "screen": main.ui.cur, "owned": Store.save.owned})
+	main.command("menu")
+
+## 1.80.0 (the owner's coins): the continue screen as a player meets it, the game's own frame running it. A key pressed in its
+## first half second (the jump or the shot you were on as you fell) neither spends a coin nor gives up; after it Space spends
+## one: up where you fell, health full, a coin fewer, the stage's money still yours, the fight on, the view back up at your eyes.
+## Fallen again, the count holds while the window is away and the pad's A spends one; fallen a third time, Esc gives up: the
+## result sheet, the stage's money gone. With none in hand Space shakes the button and the count goes on, the pad's B gives up;
+## and the menu from the continue screen gives the fall up as 포기 does
+func _pad_tap(b: JoyButton) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventJoypadButton.new(); e.device = 0; e.button_index = b; e.pressed = down; main._unhandled_input(e)
+
+func _coin_flow() -> void:
+	Store.save.coin = {"d0": Store.today(), "use": {}}; Store.fix_save()
+	main.command("start 1"); var pl = main.player; var g = main.game; var en = main.enemies
+	for i in 3: main._process(DT)
+	var m0 := int(Store.money_lock); var f = en.list[1] if en.list[0].boss else en.list[0]; en.damage(f, 5000, f.pos, Vector3(0, 0, -1), false); var earned := int(Store.save.money)
+	pl.hp = 0.0; main._process(DT); var c5 := Store.coins()
+	_tap(KEY_SPACE); _tap(KEY_ESCAPE); main._process(DT); var guard := [main.state, Store.coins()]
+	for i in 18: main._process(DT)
+	_tap(KEY_SPACE); var up := [main.state, Store.coins(), pl.hp == pl.max_hp, g.cont_on, main.ui.cont_root.visible, main.ui.rv_fx.visible, int(Store.save.money)]
+	for i in 15: main._process(DT)
+	var level: bool = absf(main.cam.rotation.z) < 0.05 and main._rise_t == 0.0
+	check("1.80.0 (the owner's coins): fallen, the continue screen; a key pressed in its first half second (the jump or the shot you were on) neither spends a coin nor gives up; after it Space spends one: up where you fell, your health full, a coin fewer, the stage's money still yours, the fight on, the screen's burst, and the view back up at your eyes",
+		m0 < earned and guard == ["cont", 5] and c5 == 5 and up == ["playing", 4, true, false, false, true, earned] and level, [m0, earned, guard, up, main.cam.rotation.z, main._rise_t])
+	for i in 20: main._process(DT)   # (past the half second out of harm's way)
+	pl.hp = 0.0; main._process(DT); var c4 := Store.coins()
+	for i in 18: main._process(DT)
+	var t_before: float = main.cont_t; main._notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	for i in 60: main._process(DT)   # two seconds away
+	var held_t: float = main.cont_t; var held_st: String = main.state
+	main._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	for i in 3: main._process(DT)
+	var ran_on: bool = main.cont_t < held_t - 0.05
+	_pad_tap(JOY_BUTTON_A); var pad_up := [main.state, Store.coins()]
+	for i in 20: main._process(DT)
+	pl.hp = 0.0; main._process(DT)
+	for i in 18: main._process(DT)
+	_tap(KEY_ESCAPE); var gave := [main.state, int(Store.save.money), Store.coins()]
+	for i in 30: main._process(DT)
+	check("fallen again, the count stands still while the window is away and runs on as it is back; the pad's A spends a coin as Space does; fallen a third time, Esc gives up: the fall stands with no coin spent, the stage's money gone, then the result sheet",
+		c4 == 4 and held_st == "cont" and absf(held_t - t_before) < 0.001 and ran_on and pad_up == ["playing", 3] and gave == ["down", m0, 3] and main.state == "gameover" and main.ui.cur == "over" and g.result == "dead",
+		[c4, held_st, t_before, held_t, ran_on, pad_up, gave, main.state, main.ui.cur, g.result])
+	main.command("menu")
+	Store.save.coin = {"d0": Store.today(), "use": {"ffffffffffff": 99}}   # (none in hand)
+	main.command("start 1")
+	for i in 3: main._process(DT)
+	var m1 := int(Store.money_lock); f = en.list[1] if en.list[0].boss else en.list[0]; en.damage(f, 5000, f.pos, Vector3(0, 0, -1), false)
+	pl.hp = 0.0; main._process(DT)
+	for i in 18: main._process(DT)
+	var t0: float = main.cont_t; _tap(KEY_SPACE); main._process(DT)
+	var denied := [main.state, Store.coins(), main.ui.cont_use_btn.has_meta("shaking"), main.ui.cont_use_btn.disabled, main.ui.cont_wait.visible, main.cont_t < t0]
+	_pad_tap(JOY_BUTTON_B); var pad_gave := [main.state, int(Store.save.money)]
+	for i in 30: main._process(DT)
+	main.command("menu")
+	main.command("start 1")
+	for i in 3: main._process(DT)
+	var m2 := int(Store.money_lock); f = en.list[1] if en.list[0].boss else en.list[0]; en.damage(f, 5000, f.pos, Vector3(0, 0, -1), false)
+	pl.hp = 0.0; main._process(DT)
+	for i in 18: main._process(DT)
+	main.command("menu"); var left := [main.state, int(Store.save.money), g.cont_on, main.ui.cont_root.visible]
+	check("with no coin in hand the continue screen's button says so and cannot be pressed: Space shakes it, spends nothing, and the count goes on; the pad's B gives up as Esc does; the menu from the continue screen gives the fall up too (the stage's money gone, the screen gone)",
+		denied == ["cont", 0, true, true, true, true] and pad_gave == ["down", m1] and left == ["menu", m2, false, false], [denied, pad_gave, m1, left, m2])
 	main.command("menu")
 
 ## at a hand's speed: no more than about 6 radians a second, as mouse movement in pixels

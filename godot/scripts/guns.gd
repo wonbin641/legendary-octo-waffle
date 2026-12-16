@@ -104,6 +104,14 @@ func reset(layout: Array) -> void:
 	loadout = layout.duplicate(); slots = loadout.filter(func(x): return x != null); none = slots.is_empty(); lock_to = ""
 	cur = slots[0] if not none else "pistol"; _heat_cur = cur
 
+## every gun's magazine and reserve full again, its heat gone and any reload let go (a coin used: Game.revive, 1.80.0, the owner's:
+## "왼쪽 120이 장전된 총알이고 1200이 예비 탄창인데 둘다 코인쓰면 최대수치로 회복"); the gun in your hands stays in your hands
+func refill() -> void:
+	for id in Weapons.all_ids():
+		wstate[id].mag = Custom.weapon(id).mag; wstate[id].reserve = Custom.weapon(id).reserve
+		wstate[id].heat = 0.0; wstate[id].hot = false; wstate[id].hot_t = 0.0; wstate[id].cool_t = 0.0
+	busy = 0.0; reload_t = 0.0; _reload_buf = 0.0; _auto_reload_t = -1.0; _reload_f = 0.0
+
 ## where a shot's tracer and smoke start: the gun in your hands' own muzzle, where its view knows it (the machine gun's,
 ## turned in at the hip: main sets muzzle_at), else a point ahead of you, out to the right as the browser game's
 var muzzle_at := Vector3.INF

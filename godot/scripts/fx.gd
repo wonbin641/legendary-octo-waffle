@@ -208,6 +208,29 @@ func firework(at: Vector3) -> void:
 		_bit(at, Color(cols[i % 5], 1.0), randf_range(0.6, 1.0), Vector3(cos(a) * cos(e), sin(e), sin(a) * cos(e)) * sp, 0.16, 0.03, 7.0)
 	var l := OmniLight3D.new(); l.light_color = Color(1, 0.8, 0.6); l.light_energy = 6.0; l.omni_range = 14.0; l.position = at; add_child(l); _lights.push_back([l, 0.3])
 
+## a coin used where you fell (Game.revive, 1.80.0): a pillar of light comes down on the place and spreads out over the floor.
+## The owner asked for the effects to follow Dungeon & Fighter's revival (its look only: nothing of it is used here). Two
+## rings run out over the floor, cyan and then gold, as far as the enemies are thrown (Game.CONT_PUSH, by their speed and
+## drag); sparkles rise round you in a column; a white-blue light flashes over the place (k: 번쩍임 줄이기's share of it).
+## The screen's half of it (the flash, the beam, the coin) is Ui's (revive_fx). [specks in all]
+const REVIVE_R := 7.0
+const REVIVE_COLS := [Color(0.45, 0.95, 1.0), Color(1.0, 0.82, 0.35), Color(1.0, 0.98, 0.92)]   # cyan, gold, white
+var _rv_rng := RandomNumberGenerator.new()   # (the sparkles' own: a look, so it never moves the fight's random numbers, the skill's "cosmetic randomness uses a separate generator")
+func revive_burst(at: Vector3, k := 1.0) -> int:
+	var n := 0; var drag := 2.0
+	for ring: Array in [[48, 0.7, 0.55, 0.16, 0], [32, 0.95, 0.42, 0.1, 1]]:   # [specks, life, width at first, at last, colour]
+		var life: float = ring[1]; var v0 := REVIVE_R * drag / (1.0 - exp(-drag * life))   # (out to REVIVE_R by the end of its life)
+		if int(ring[4]) == 1: v0 *= 0.62
+		for i in int(ring[0]):
+			var a := TAU * (i + 0.5 * int(ring[4])) / float(ring[0]); var d := Vector3(cos(a), 0.0, sin(a))
+			_glow.emit(at + d * 0.45 + Vector3(0, 0.12 + 0.2 * int(ring[4]), 0), d * v0, life, ring[2], ring[3], REVIVE_COLS[ring[4]], 0.0, drag); n += 1
+	var q := _rv_rng
+	for i in 42:   # the column of sparkles round you, rising
+		var a := TAU * i / 42.0 + q.randf() * 0.15; var r := q.randf_range(0.55, 1.5)
+		_glow.emit(at + Vector3(cos(a) * r, q.randf_range(0.0, 2.0), sin(a) * r), Vector3(0.0, q.randf_range(2.2, 4.8), 0.0), q.randf_range(0.6, 1.1), q.randf_range(0.14, 0.24), 0.02, REVIVE_COLS[i % 3], -2.0, 0.6); n += 1
+	var l := OmniLight3D.new(); l.light_color = Color(0.78, 0.95, 1.0); l.omni_range = 14.0; l.position = at + Vector3(0, 2.4, 0); add_child(l); _lights.push_back([l, 0.6, 7.0 * k, 0.6])
+	return n
+
 ## a twinkle the slingshot's bouncy ball leaves where it went (Proj), as the moving picture's: a little light, a white middle
 ## in a glow of gold, orange, pink, teal or violet, that drifts, hangs and goes out (counted, for the checks). Bigger than a
 ## fleck the ball's size would leave, so it shows in the room's daylight

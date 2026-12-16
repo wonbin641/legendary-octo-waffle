@@ -151,7 +151,7 @@ func sheet(key: String, title: String, code: String, max_w := 760.0) -> Array:
 	return [root, body, foot, msg]
 
 func layout() -> void:
-	_layout_maps(); _layout_ask()
+	_layout_maps(); _layout_ask(); _layout_cont()
 	if ov.has("grid"): (ov.grid as GridContainer).columns = 5 if size.x >= 560 else 2   # the result's five numbers: on one line, or two to a line on a narrow screen
 	for key in screens: _size_panel(screens[key])
 	_layout_menu(); _layout_title(); _place_note()
@@ -173,7 +173,7 @@ func show_screen(key: String) -> void:
 	if key == "title" or key == "menu": title_login = false   # (the account's screen left without signing in, or signed in: done either way)
 	match key:
 		"title": refresh_title()
-		"menu": page_to(sel); refresh_menu()   # (the board on the page with the stage picked)
+		"menu": page_to(sel); refresh_menu(); coin_told()   # (the board on the page with the stage picked)
 		"shop": render_shop()
 		"loadout": render_loadout()
 		"custom": render_custom()
@@ -292,7 +292,7 @@ func _input(e: InputEvent) -> void:
 func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE   # (already in the tree: the offsets must be set too)
 	tac = TacMap.new(); tac.game = game; tac.f_mono = f_mono; tac.f_bold = f_bold
-	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask(); _build_error(); _build_notice()
+	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask(); _build_cont(); _build_error(); _build_notice()
 	resized.connect(layout); layout()
 
 # ================= the 초기화면 (1.68.0, the owner's): the screen the game opens on =================
@@ -607,7 +607,7 @@ func title_tick(dt: float) -> void:
 func _process(dt: float) -> void:
 	if title_wait_key != "": title_tick(dt)
 	if cur == "title": _title_anim(dt)
-	notice_tick(dt); count_tick(dt)
+	notice_tick(dt); count_tick(dt); _cont_anim(dt); _revive_tick(dt)
 ## a mode's box given the focus: by a key (title_keyed), who it is for beside the box at once; not the focus the screen gives its
 ## first box as it opens, nor a press's
 func _title_focus(b: Button) -> void:
@@ -1142,7 +1142,7 @@ func _fit_text(text: String, font: Font, sizes: Array, max_w: float, max_lines: 
 func refresh_menu() -> void:
 	if strip == null: return
 	var n_clear: int = Store.save.cleared.size()
-	strip_r.text = "가방 %s    클리어 %d / %d" % [Store.won(Store.save.money), n_clear, Store.playable().size()]
+	strip_r.text = "가방 %s    코인 %d    클리어 %d / %d" % [Store.won(Store.save.money), Store.coins(), n_clear, Store.playable().size()]   # (the coins: 1.80.0)
 	var chip := _mode_chip_text(_mode() == "pc")
 	if mode_chip.text != chip: mode_chip.text = chip
 	strip_l.text = "● 7번 야드 관제" + ("  ·  개발자 모드 켜짐" if Store.settings.dev else "") + ("  ·  " + account_badge() if Cloud.enabled() else "")
@@ -1376,7 +1376,7 @@ func _fade_in(key: String) -> void:
 func settle_motion() -> void:
 	if _bag_tw != null: _bag_tw.kill(); _bag_tw = null; _bag_shown = _bag_goal; shop_money.text = "가방 " + Store.won(_bag_goal); shop_money.scale = Vector2.ONE
 	for k in _win_tw.keys(): _win_settle(k)
-	_settle_buttons(); _count_settle()
+	_settle_buttons(); _count_settle(); _cont_settle()
 ## a screen's motion ended where it goes: its window at rest at its size, clear; hidden unless it is the screen
 func _win_settle(key: String) -> void:
 	var tw: Tween = _win_tw.get(key)
@@ -2643,7 +2643,8 @@ func notice_off() -> void:
 func _place_note() -> void:
 	if note_box == null: return
 	var w := minf(560.0, size.x - 32.0); note_box.custom_minimum_size = Vector2(0, 0); note_lbl.custom_minimum_size.x = 0.0
-	note_box.size = Vector2.ZERO; note_lbl.custom_minimum_size.x = minf(w - 28.0, _tw(f_bold, note_lbl.text, 13) + 2.0); note_box.reset_size()
+	note_box.size = Vector2.ZERO; note_lbl.custom_minimum_size.x = minf(w - 28.0, _tw(f_bold, note_lbl.text, 13) + 2.0)
+	note_lbl.size = Vector2(note_lbl.custom_minimum_size.x, 0.0); note_lbl.update_minimum_size(); note_box.update_minimum_size(); note_box.reset_size()   # (its words wrapped at that width before the box takes their height: wrapped at the last notice's, a line's box stood several lines tall, a long one's over most of the menu, until 1.80.0)
 	note_box.position = Vector2(roundf((size.x - note_box.size.x) / 2.0), roundf(size.y - note_box.size.y - 16.0 - _safe_bottom()))
 func _safe_bottom() -> float:
 	return float(safe[3])
@@ -2785,10 +2786,11 @@ static func pad_help(ps := false) -> String:
 func audit() -> Array:
 	settle_motion()   # (the screen looked over as it stands, not a window on its way in at 94 %)
 	var out: Array = []; var vp := get_viewport_rect().size
-	var root: Control = screens.get(cur)
-	if root == null: return out
+	var roots: Array = []; var root: Control = screens.get(cur)
+	if root != null: roots.push_back(root)
+	if cont_root != null and cont_root.visible: roots.push_back(cont_root)   # (the continue screen over the fight, 1.80.0)
 	var presses: Array = []
-	_audit_walk(root, vp, out, presses, false, Rect2(Vector2.ZERO, vp))
+	for r: Control in roots: _audit_walk(r, vp, out, presses, false, Rect2(Vector2.ZERO, vp))
 	for i in presses.size():
 		for j in range(i + 1, presses.size()):
 			var a: Control = presses[i][0]; var b: Control = presses[j][0]
@@ -2848,3 +2850,220 @@ func hide_ask() -> void:
 	if ask_root != null: ask_root.visible = false
 func _ask_answer(spare: bool) -> void:
 	if _ask_cb.is_valid(): _ask_cb.call(spare)
+
+# ================= the continue screen (1.80.0, the owner's coin) =================
+## fallen on your own (main's "cont"): over the fallen view, darkened to its edges, "이어하기?" in silver and the count from 10 in
+## big gold chrome figures (the owner's "전체적인 디자인은 메탈슬러그 형식처럼": an arcade's continue count), red over its last
+## three, the edges reddening; under it what a coin does, the coins in hand, and the two buttons: 코인 사용 (Space or Enter, the
+## pad's A) and 포기 (Esc, the pad's B). With none in hand the button says so and shakes, and the time to the next free one shows.
+## Each second the figure pops in (not with 움직임 줄이기). The keys' names are not on a touch screen's buttons
+const CONT_GOLD := [Color("fffdf0"), Color("ffe680"), Color("b35a10"), Color("ffd24a"), Color("ff9a1f"), Color("2a1204")]
+const CONT_RED := [Color("fff0f0"), Color("ffb0a0"), Color("a01818"), Color("ff5a4a"), Color("d41e1e"), Color("2a0606")]
+const CONT_SILVER := [Color("ffffff"), Color("dfe6f0"), Color("5a6478"), Color("c4ccd8"), Color("8f9bb0"), Color("141a26")]
+var cont_root: Control; var cont_dim: Control; var cont_box: VBoxContainer; var cont_head: ChromeText; var cont_num: ChromeText
+var cont_sub: Label; var cont_icon: Control; var cont_coins: Label; var cont_use_btn: Button; var cont_quit_btn: Button; var cont_wait: Label
+var _cont_use_cb: Callable; var _cont_quit_cb: Callable; var _cont_pop: Tween; var _cont_a := 0.0; var _cont_red := false; var _cont_have := 0
+func _build_cont() -> void:
+	rv_fx = Control.new(); rv_fx.name = "Revive"; rv_fx.set_anchors_preset(Control.PRESET_FULL_RECT); rv_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE; rv_fx.visible = false; add_child(rv_fx)
+	rv_fx.draw.connect(_revive_draw)
+	cont_root = Control.new(); cont_root.name = "Cont"; cont_root.set_anchors_preset(Control.PRESET_FULL_RECT); cont_root.visible = false; cont_root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(cont_root)
+	cont_dim = Control.new(); cont_dim.set_anchors_preset(Control.PRESET_FULL_RECT); cont_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE; cont_root.add_child(cont_dim); cont_dim.draw.connect(_cont_dim_draw)
+	cont_box = vbox(10); cont_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; cont_box.mouse_filter = Control.MOUSE_FILTER_IGNORE; cont_root.add_child(cont_box)
+	cont_head = ChromeText.new(); cont_head.font = f_title; cont_head.ink = 0.77; cont_head.wide = "이어하기?"; cont_head.set_look("이어하기?", CONT_SILVER); cont_head.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; cont_box.add_child(cont_head)
+	cont_num = ChromeText.new(); cont_num.font = f_title; cont_num.ink = 0.655; cont_num.wide = "10"; cont_num.set_look("10", CONT_GOLD); cont_num.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; cont_box.add_child(cont_num)
+	cont_sub = lbl("코인 1개로 이 자리에서 다시 일어납니다 · 체력·탄약 가득", f_body, 14, Color(INK, 0.9), true); cont_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; cont_sub.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	cont_sub.add_theme_color_override("font_outline_color", Color(NIGHT, 0.9)); cont_sub.add_theme_constant_override("outline_size", 4); cont_box.add_child(cont_sub)
+	var row := hbox(8); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; cont_box.add_child(row)
+	cont_icon = Control.new(); cont_icon.custom_minimum_size = Vector2(30, 30); cont_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.add_child(cont_icon)
+	cont_icon.draw.connect(func() -> void: coin_draw(cont_icon, cont_icon.size / 2.0, 13.0))
+	cont_coins = lbl("× 0", f_title, 24, Color("ffe680")); cont_coins.add_theme_color_override("font_outline_color", Color("2a1204")); cont_coins.add_theme_constant_override("outline_size", 6); row.add_child(cont_coins)
+	var btns := hbox(14); btns.alignment = BoxContainer.ALIGNMENT_CENTER; btns.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; cont_box.add_child(btns)
+	cont_use_btn = btn("코인 사용", "primary", func() -> void: if _cont_use_cb.is_valid(): _cont_use_cb.call()); cont_use_btn.custom_minimum_size = Vector2(190, 52); btns.add_child(cont_use_btn)
+	cont_use_btn.gui_input.connect(func(ev: InputEvent) -> void: _shut_press(ev, cont_use_btn))   # (none in hand: pressed, it shakes)
+	cont_quit_btn = btn("포기", "ghost", func() -> void: if _cont_quit_cb.is_valid(): _cont_quit_cb.call()); cont_quit_btn.custom_minimum_size = Vector2(130, 52); cont_quit_btn.add_theme_font_size_override("font_size", 18); btns.add_child(cont_quit_btn)
+	cont_wait = lbl("", f_body, 13, STEEL); cont_wait.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; cont_wait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	cont_wait.add_theme_color_override("font_outline_color", Color(NIGHT, 0.9)); cont_wait.add_theme_constant_override("outline_size", 4); cont_box.add_child(cont_wait)
+## the screen up: the coins in hand (have), the count's first figure (n), what its two buttons call
+func show_cont(have: int, n: int, use_cb: Callable, quit_cb: Callable) -> void:
+	_cont_use_cb = use_cb; _cont_quit_cb = quit_cb; _cont_have = have; _cont_a = 0.0; _cont_red = false
+	var keys := not is_touch or key_mode or pad
+	var a_key := ("[%s]" % Pad.label(JOY_BUTTON_A, pad_ps).trim_suffix(" 버튼")) if pad else "[Space]"
+	var b_key := ("[%s]" % Pad.label(JOY_BUTTON_B, pad_ps).trim_suffix(" 버튼")) if pad else "[Esc]"
+	cont_use_btn.disabled = have <= 0
+	cont_use_btn.text = ("코인 사용" + ("  " + a_key if keys else "")) if have > 0 else "코인 없음"
+	cont_quit_btn.text = "포기" + ("  " + b_key if keys else "")
+	cont_coins.text = "× %d" % have
+	cont_wait.visible = have <= 0
+	if have <= 0: cont_wait.text = "다음 무료 코인까지 " + wait_text(Store.coin_wait())
+	cont_num.set_look(str(n), CONT_GOLD)
+	cont_root.visible = true; cont_root.modulate.a = 1.0; cont_box.modulate.a = 0.0
+	_layout_cont(); _layout_cont.call_deferred(); cont_dim.queue_redraw(); _cont_pop_in()
+	if keys: _focus_box.call_deferred(cont_use_btn if have > 0 else cont_quit_btn)
+## a new second of the count: its figure (red over the last three, the edges reddening) popping in
+func cont_tick(n: int) -> void:
+	if cont_root == null or not cont_root.visible: return
+	_cont_red = n <= 3; cont_num.set_look(str(n), CONT_RED if _cont_red else CONT_GOLD); cont_dim.queue_redraw(); _cont_pop_in()
+## a coin asked for with none in hand: the button shakes, with the dry click
+func cont_denied() -> void:
+	if cont_use_btn != null and cont_root.visible: shake(cont_use_btn)
+func hide_cont() -> void:
+	if cont_root == null: return
+	cont_root.visible = false; _cont_use_cb = Callable(); _cont_quit_cb = Callable()
+	if _cont_pop != null: _cont_pop.kill(); _cont_pop = null
+	cont_num.scale = Vector2.ONE
+## the coins told on the 메인메뉴 (1.80.0), once a day on this device (settings' coinTold: the day last told): the first time
+## what they are for and how many there are; on a later day the free ones that came meanwhile. Not over a notice that stays
+## (storage refusing what is written)
+func coin_told() -> void:
+	if note_keep and note_on: return
+	var t := Store.today(); var told := int(Store.settings.get("coinTold", 0))
+	if told >= t: return
+	var d0 := int(Store.coin_fix(Store.save.get("coin"), t).d0); var gain := t - maxi(told, d0)
+	if told <= 0: notice("코인 %d개 · 쓰러졌을 때 10초 안에 쓰면 그 자리에서 다시 일어납니다 · 매일 1개씩 무료" % Store.coins(), 8.0)
+	elif gain > 0: notice("무료 코인 +%d · 지금 %d개" % [gain, Store.coins()], 5.0)
+	Store.settings.coinTold = t; Store.persist_settings()
+## the continue screen as it ends up (the look over the screen: settle_motion): faded in, its figure at its size
+func _cont_settle() -> void:
+	if cont_root == null or not cont_root.visible: return
+	if _cont_pop != null: _cont_pop.kill(); _cont_pop = null
+	_cont_a = 1.0; cont_box.modulate.a = 1.0; cont_num.scale = Vector2.ONE; cont_dim.queue_redraw()
+## a wait in words: "3시간 12분", "12분" (the minutes rounded up: never "0분")
+static func wait_text(secs: int) -> String:
+	var m := maxi(1, ceili(secs / 60.0)); var h := m / 60; m = m % 60
+	if h <= 0: return "%d분" % m
+	return "%d시간" % h if m == 0 else "%d시간 %d분" % [h, m]
+## the figure popping in, 1.35 times its size to its own in a fifth of a second (none with 움직임 줄이기)
+func _cont_pop_in() -> void:
+	if _cont_pop != null: _cont_pop.kill(); _cont_pop = null
+	cont_num.pivot_offset = cont_num.custom_minimum_size / 2.0
+	if calm: cont_num.scale = Vector2.ONE; return
+	cont_num.scale = Vector2.ONE * 1.35
+	_cont_pop = create_tween().set_ignore_time_scale(true); _cont_pop.tween_property(cont_num, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+## the screen's size: the figures a third of its height (90 to 220 points), the heading a thirteenth, the whole in the middle
+## of what the camera hole leaves (safe)
+func _layout_cont() -> void:
+	if cont_box == null or not cont_root.visible: return
+	var sl: float = safe[0]; var st: float = safe[1]; var sr: float = safe[2]; var sb: float = safe[3]; var W := size.x - sl - sr; var H := size.y - st - sb
+	var nfs := int(clampf(H * 0.3, 84.0, 220.0)); var hfs := int(clampf(H * 0.075, 22.0, 48.0))
+	cont_num.fs = nfs; cont_num.ow = maxi(4, roundi(nfs * 0.05)); cont_num.drop = maxf(3.0, nfs * 0.03)
+	cont_head.fs = hfs; cont_head.ow = maxi(3, roundi(hfs * 0.12)); cont_head.drop = maxf(2.0, hfs * 0.06)
+	cont_num.custom_minimum_size = cont_num.need(); cont_head.custom_minimum_size = cont_head.need()
+	cont_sub.custom_minimum_size.x = minf(_tw(f_body, cont_sub.text, 14) + 8.0, W - 32.0)
+	cont_box.add_theme_constant_override("separation", int(clampf(H * 0.018, 4.0, 14.0)))
+	cont_box.reset_size(); var m := cont_box.get_combined_minimum_size()
+	cont_box.size = m; cont_box.position = Vector2(sl + (W - m.x) / 2.0, st + maxf(4.0, (H - m.y) / 2.0))
+	cont_num.pivot_offset = cont_num.custom_minimum_size / 2.0
+	for c: ChromeText in [cont_head, cont_num]: c.queue_redraw()
+	cont_dim.queue_redraw()
+## its time going by (_process, real time): the darkening and the words fading in over a quarter of a second
+func _cont_anim(dt: float) -> void:
+	if cont_root == null or not cont_root.visible or _cont_a >= 1.0: return
+	_cont_a = minf(1.0, _cont_a + dt / 0.25); cont_box.modulate.a = _cont_a; cont_dim.queue_redraw()
+## the darkening: the whole a little, its edges more (dark red over the count's last three)
+func _cont_dim_draw() -> void:
+	var w := cont_dim.size.x; var h := cont_dim.size.y; var a := _cont_a
+	cont_dim.draw_rect(Rect2(0, 0, w, h), Color(0.02, 0.03, 0.06, 0.4 * a))
+	var edge := Color(0.28, 0.0, 0.02, 0.6 * a) if _cont_red else Color(0.0, 0.0, 0.0, 0.55 * a); var clear := Color(edge, 0.0); var e := minf(w, h) * 0.3
+	cont_dim.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, e), Vector2(0, e)]), PackedColorArray([edge, edge, clear, clear]))
+	cont_dim.draw_polygon(PackedVector2Array([Vector2(0, h - e), Vector2(w, h - e), Vector2(w, h), Vector2(0, h)]), PackedColorArray([clear, clear, edge, edge]))
+	cont_dim.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(e, 0), Vector2(e, h), Vector2(0, h)]), PackedColorArray([edge, clear, clear, edge]))
+	cont_dim.draw_polygon(PackedVector2Array([Vector2(w - e, 0), Vector2(w, 0), Vector2(w, h), Vector2(w - e, h)]), PackedColorArray([clear, edge, edge, clear]))
+
+## up again with a coin (main._revived; the owner's "이펙트같은건 던파를 참고해"): for REVIVE_T s over the view a flash of white
+## gold (as bright as 번쩍임 줄이기 allows: k), a pillar of light down the middle of the screen, a ring going out from it, the coin
+## turning as it rises and fades, and four-pointed stars glinting about it. With 움직임 줄이기 the flash and the pillar alone
+const REVIVE_T := 0.8
+var rv_fx: Control; var _rv_t := -1.0; var _rv_k := 1.0; var _rv_stars: Array = []
+func revive_fx(k := 1.0) -> void:
+	if rv_fx == null: return
+	_rv_t = 0.0; _rv_k = k; rv_fx.visible = true; _rv_stars.clear()
+	var rng := RandomNumberGenerator.new(); rng.seed = Time.get_ticks_usec()   # (the look's own numbers: nothing drawn from the fight's)
+	for i in 10: _rv_stars.push_back([Vector2(rng.randf_range(-0.34, 0.34), rng.randf_range(-0.32, 0.22)), rng.randf_range(0.0, 0.4), rng.randf_range(0.6, 1.0), i % 3])
+	rv_fx.queue_redraw()
+func _revive_tick(dt: float) -> void:
+	if _rv_t < 0.0: return
+	_rv_t += dt
+	if _rv_t >= REVIVE_T: _rv_t = -1.0; rv_fx.visible = false; return
+	rv_fx.queue_redraw()
+const RV_STAR := [Color("fffdf0"), Color("ffe680"), Color("a8f4ff")]
+func _revive_draw() -> void:
+	if _rv_t < 0.0: return
+	var W := rv_fx.size.x; var H := rv_fx.size.y; var c := Vector2(W / 2.0, H / 2.0); var t := _rv_t; var u := t / REVIVE_T
+	if t < 0.25: rv_fx.draw_rect(Rect2(0, 0, W, H), Color(1.0, 0.96, 0.82, 0.55 * _rv_k * (1.0 - t / 0.25)))   # the flash
+	var bw := W * 0.15 * sin(minf(1.0, u * 1.4) * PI); var ba := 0.75 * _rv_k * (1.0 - u)   # the pillar: white at its heart, cyan at its edges
+	if bw > 1.0:
+		var edge := Color(0.45, 0.95, 1.0, 0.0); var mid := Color(0.88, 1.0, 1.0, ba)
+		rv_fx.draw_polygon(PackedVector2Array([Vector2(c.x - bw, 0), Vector2(c.x, 0), Vector2(c.x, H), Vector2(c.x - bw, H)]), PackedColorArray([edge, mid, mid, edge]))
+		rv_fx.draw_polygon(PackedVector2Array([Vector2(c.x, 0), Vector2(c.x + bw, 0), Vector2(c.x + bw, H), Vector2(c.x, H)]), PackedColorArray([mid, edge, edge, mid]))
+	if calm: return
+	var rr := lerpf(24.0, maxf(W, H) * 0.75, ease(u, 0.4))   # the ring going out
+	rv_fx.draw_arc(c, rr, 0.0, TAU, 72, Color(1.0, 0.88, 0.45, 0.6 * (1.0 - u)), lerpf(12.0, 2.0, u))
+	coin_draw(rv_fx, Vector2(c.x, c.y - H * 0.14 * u), 22.0 * lerpf(1.6, 1.0, minf(1.0, u * 3.0)), cos(t * 16.0), 1.0 - u * u)   # the coin, turning as it rises
+	var s := minf(W, H)
+	for st: Array in _rv_stars:   # the glints: each in and out again at its own moment
+		var v: float = (t - float(st[1])) / 0.35
+		if v <= 0.0 or v >= 1.0: continue
+		var p: Vector2 = st[0]; var sc: Color = RV_STAR[int(st[3])]; _star4(rv_fx, c + Vector2(p.x * W, p.y * H), s * 0.05 * float(st[2]) * sin(v * PI), Color(sc, 0.95))
+## a gold coin of radius r about at (sx: squeezed across as it turns; its back a deeper gold), its rim, its inner ring, its shine
+## and a star struck in it: the screen's coin (the continue screen's, the menu's, the burst's)
+func coin_draw(ci: CanvasItem, at: Vector2, r: float, sx := 1.0, a := 1.0) -> void:
+	ci.draw_set_transform(at, 0.0, Vector2(maxf(0.08, absf(sx)), 1.0))
+	ci.draw_circle(Vector2.ZERO, r, Color(Color("b35a10"), a))
+	ci.draw_circle(Vector2.ZERO, r * 0.86, Color(Color("ffd24a") if sx >= 0.0 else Color("f0b030"), a))
+	ci.draw_arc(Vector2.ZERO, r * 0.66, 0.0, TAU, 28, Color(Color("ff9a1f"), a), maxf(1.0, r * 0.08))
+	ci.draw_arc(Vector2.ZERO, r * 0.74, PI * 1.05, PI * 1.45, 10, Color(Color("fffdf0"), 0.9 * a), maxf(1.0, r * 0.1))
+	_star4(ci, Vector2.ZERO, r * 0.42, Color(Color("fffdf0"), a))
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+## a four-pointed star of radius r (a glint)
+func _star4(ci: CanvasItem, at: Vector2, r: float, col: Color) -> void:
+	if r < 0.5: return
+	var w := r * 0.26
+	ci.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(w, -w), at + Vector2(r, 0), at + Vector2(w, w), at + Vector2(0, r), at + Vector2(-w, w), at + Vector2(-r, 0), at + Vector2(-w, -w)]), col)
+
+## arcade chrome letters (the continue screen's count and its heading, 1.80.0): the text in five bands of colour down its letters
+## (cols: light at the top, a dark line across the middle as polished metal's horizon, bright again below and deep at the foot;
+## then the outline's colour), a thin light rim inside a dark outline, and a drop shadow under it. ink: how far above the
+## baseline its letters reach, of its size (Black Han Sans's figures 0.64, its Hangul 0.77); wide: the text whose width it keeps
+## (the count's "10", so that 9 to 1 do not move it). Each band is a child clipped to its strip, drawing the whole text in its colour
+class ChromeText extends Control:
+	const CUTS := [0.2, 0.47, 0.53, 0.8]   # the bands' edges down the letters, top to foot
+	var text := ""; var wide := ""; var font: Font; var fs := 100; var ink := 0.64; var cols: Array = []; var ow := 6; var drop := 4.0
+	var _bands: Array = []
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for i in 5:
+			var b := ChromeBand.new(); b.top = self; b.i = i; _bands.push_back(b); add_child(b)
+	func set_look(t: String, c: Array) -> void:
+		text = t; cols = c; _place(); queue_redraw()
+	## what its letters need, outline and shadow and all (the wide text's width)
+	func need() -> Vector2:
+		var w := font.get_string_size(wide if wide != "" else text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		return Vector2(ceilf(w + ow * 2.0 + drop + 6.0), ceilf(fs * (ink + 0.05) + ow * 2.0 + drop + 4.0))
+	## where its baseline starts: the letters in the middle
+	func base() -> Vector2:
+		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		return Vector2(roundf((size.x - w - drop * 0.6) / 2.0), roundf((size.y + fs * ink - drop) / 2.0))
+	func _place() -> void:
+		if font == null: return
+		var top := base().y - fs * ink; var h := fs * (ink + 0.03); var e := [0.0]
+		for k: float in CUTS: e.push_back(top + h * k)
+		e.push_back(size.y)
+		for i in 5:
+			var b: Control = _bands[i]; b.position = Vector2(0, e[i]); b.size = Vector2(size.x, maxf(0.0, e[i + 1] - e[i])); b.queue_redraw()
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_RESIZED: _place()
+	func _draw() -> void:
+		if font == null or text == "" or cols.size() < 6: return
+		var b0 := base(); var sh := b0 + Vector2(drop * 0.6, drop)
+		draw_string_outline(font, sh, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ow, Color(0, 0, 0, 0.5))
+		draw_string(font, sh, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.5))
+		var rim: Color = cols[0]; var dark: Color = cols[5]
+		draw_string_outline(font, b0, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ow, dark)
+		draw_string_outline(font, b0, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, roundi(ow * 0.34)), Color(rim, 0.9))
+## one band of the chrome letters: the whole text in its colour, clipped to its strip
+class ChromeBand extends Control:
+	var top: ChromeText; var i := 0
+	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE; clip_contents = true
+	func _draw() -> void:
+		if top == null or top.font == null or top.text == "" or top.cols.size() < 6: return
+		draw_string(top.font, top.base() - position, top.text, HORIZONTAL_ALIGNMENT_LEFT, -1, top.fs, top.cols[i])

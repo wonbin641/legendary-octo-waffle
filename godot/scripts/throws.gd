@@ -698,6 +698,10 @@ func veil(e: Vector3) -> float:
 		best = maxf(best, smoothstep(1.0, 0.55, d) * thick(tt) * 0.9)
 	return best
 
+## all of each in hand again, what is in flight and on the floor left as it is (a coin used: Game.revive, 1.80.0)
+func fill() -> void:
+	for k in KINDS: left[k] = MAX[k]; refill[k] = 0.0
+
 ## none in your hand, none in the room, all of each again (a stage begun again)
 func clear() -> void:
 	for a: Dictionary in items:

@@ -74,7 +74,7 @@
 - 자동 로드: `Phys`(충돌·길 찾기), `Snd`(효과음), `Store`(설정·저장), `Music`(배경 음악), `Cloud`(계정).
 - 한 프레임: `main.gd`의 `_process` → `tick` → player, guns, enemies, proj, loot, game, fx, world 순서로 `update`(스테이지 5·6에서는
   player 다음에 그 장소: `world.toy`, `wood`, `plain`, `road`, `altar`).
-  화면 상태는 `main.state`(menu, brief, playing, paused, cutscene, gameover)입니다. state가 menu일 때 `ui.cur`가 "title"이면
+  화면 상태는 `main.state`(menu, brief, playing, paused, down(쓰러진 순간), ask(응애의 질문), cont(이어하기, 1.80.0), cutscene, gameover)입니다. state가 menu일 때 `ui.cur`가 "title"이면
   초기화면(게임이 열리는 화면: 이지모드·하드모드·로그인, 1.68.0), "menu"면 메인메뉴(스테이지 판)입니다(`main.to_title`, `main.to_menu`).
   이지모드·하드모드는 `Store.mode()`, 그 효과는 `main.apply_settings`(자동 사격, 좀비 시체 자동 사격, 컴퓨터 이지모드의
   화면 흔들림 없음 `Guns.calm`)에 있습니다. 안드로이드 앱과 태블릿은 `Store.easy_only`(이지모드만, "게임시작" 상자 하나).
@@ -83,11 +83,16 @@
   모드 상자의 "누구를 위한 모드인지"(1.69.0)는 `Ui.TITLE_HINT`: 마우스는 0.3초 뒤 `Ui._title_hover`·`title_tick`, 키보드는
   `Ui._title_focus`, 휴대폰 브라우저는 상자 안의 작은 줄(`Ui.title_sub`)입니다(1.70.0).
   무적은 개발자 모드가 아니면 판이 끝날 때와 게임을 켤 때 꺼집니다(`main.god_off`, `Store._ready`, 1.70.0).
+- 코인(1.80.0, 주인이 정함): 혼자 하는 싸움에서 쓰러지면 `Game.over`가 판을 끝내지 않고 이어하기 화면(`main`의 "cont",
+  `Ui.show_cont`)을 띄웁니다. 그동안 그 판의 돈과 빌린 총은 그대로이고, 포기나 10초(`Game.give_up`)에야 몰수되며, 코인을 쓰면
+  (`Game.use_coin` → `revive`, `Enemies.coin_push`, `Fx.revive_burst`, `Ui.revive_fx`) 그 자리에서 일어납니다. 코인 수는 저장의
+  `coin`(처음 날과 기기마다 쓴 수: `Store.coin_fix`·`coin_count`·`coin_merge`)에서 세고, 두 모드가 함께 쓰며(`Store.SHARED`),
+  계정의 기기끼리는 `Cloud._coin_merge`로 묻지 않고 합칩니다. 팔기(100원)는 아직 없습니다.
 - 시험: 모든 시험(대규모 시험)은 가운데 숫자가 10의 배수인 버전에서만(바로 전 버전이 돌렸으면 그 버전도 관련 시험만), 그 밖에는 바꾼 것에 관련된 시험만 돌립니다(1.78.1 뒤; 저장소 맨 위 `CLAUDE.md`의 "시험").
   최종 시험(`tests/final/`, 1.74.0 뒤)은 주인이 "최종 테스트 돌려"라고 할 때와 가운데 숫자가 30의 배수인 버전의 대규모 시험에서 돌립니다. 50번 넘게 돌고 한 번도 실패하지 않은 검사는 그때마다
   최종 시험으로 옮깁니다(앞으로도 계속 적용하는 규칙; 모든 시험이 `tests/final/ledger.json`에 횟수를 적고, `python3 tools/final_tests.py move`·`back`). `run.gd`·`aim.gd`의 `final_check(...)`와 `run.gd`의 `if final_mode:` 아래는
   최종 시험의 것입니다: 평소 시험은 그 검사를 알리지 않고 그 준비를 건너뛰며, 최종 시험은 `_ready`를 그대로 다 돌립니다(`tests/final/README.md`).
-  묶음만 돌리는 선택지는 `run.tscn -- --only=accounts`(그 밖에 `font`, `ladder`, `toyroom`, `skill`), `aim.tscn`·`touch.tscn`의 `-- --only=title`(1.74.0의 것은 `--only=skill`), `fight.tscn`의 `-- --one=...`입니다.
+  묶음만 돌리는 선택지는 `run.tscn -- --only=accounts`(그 밖에 `font`, `ladder`, `toyroom`, `skill`, `toyorder`, `noshop`, `steady`, `pal`, `coin`), `aim.tscn`·`touch.tscn`의 `-- --only=title`(1.74.0의 것은 `--only=skill`), `fight.tscn`의 `-- --one=...`입니다.
 - 1.74.0(스킬 `game-detail-bar` 적용): 설정은 저장과 따로 두고 읽을 때 `Store.fix_settings`가 종류와 범위를 확인합니다. 저장은 옆 파일에 쓰고 옮기며(`Store._put`), 바꾸기 전 것을 `save.bak`로 남기고, 못 읽으면 `Store.load_save`가 백업을 읽습니다. 스크립트 오류는 `ErrorWatch`(엔진의 기록을 지켜보는 Logger)가 잡아 `main`이 게임을 멈추고 오류 카드(`Ui.show_error`)를 띄웁니다. 화면 흔들림·시선 밀림·줌 펀치는 `Player`(`shake_k`, `hit_kick`, `punch`; 흔들림과 밀림은 한 단계가 끝난 뒤 그림에만 얹는 `feel_view`), 위험 알림은 `Tele`와 `Hud._dangers`·`Hud._noticed`입니다.
 - 단위는 미터와 초, y가 위입니다. 스테이지는 안쪽 번호(1, 6 = 1-1, 5 = 1-2, 2, 3, 7 = 3-1, 8 = 3-2, 4 = 4-1, 14 = 4-2, 15 = 4-3,
   9 = 5, 10 = 6-1, 11 = 6-2, 12 = 6-3(아직 없음), 13 = 6-A, 16 = 6-B)로 다루고 화면에는 `Store.STAGE_TAG`로 나옵니다.
