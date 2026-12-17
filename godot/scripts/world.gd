@@ -49,8 +49,16 @@ const STAGE_STYLE := {
 	# 3-1: the old safari at golden hour, a low sun, warm haze over the grass
 	7: {"day": true, "savanna": true, "ride": true, "fog": [0.30, 0.25, 0.17], "density": 0.0058, "zenith": [0.10, 0.20, 0.42], "glow": [0.55, 0.28, 0.08], "hemi": ["b0c4e0", "6b5a3a", 0.62], "moon": ["ffd7a8", 1.0], "exposure": 0.82,
 		"lamp": ["ffffff", 0.0], "seed": 41, "sunOff": [-70, 38, 25], "crates": 46},
-	1: {"fog": [0.026, 0.033, 0.052], "density": 0.016, "zenith": [0.006, 0.008, 0.017], "glow": [0.06, 0.036, 0.022], "hemi": ["5d6f96", "2b2420", 0.62],
-		"moon": ["a8bcff", 0.42], "lamp": ["ffa548", 1.8], "seed": 7, "crates": 40, "singles": 12, "empty": 0.1},
+	# stage 1 (1.82.0, B-69, the owner's "스테이지1맵 이 첨부파일대로 해. 최고화질로 해." with the file Stage1_Map_Ultra.md): the
+	# same yard drawn as that file draws it, in its first mood, a snowy night (YardUltra): its sky's horizon, clouds and their
+	# tint; ten lamp lights (YardUltra.LIGHTS) and a faint warm light from the city (fill, from fillOff, no shadow); its sea
+	# (deep colour, glints of the lamps), the cones and pools of lamplight, and its own finishing pass (post) and occlusion (ao:
+	# radius, intensity, reach, reach on the screen, strength)
+	1: {"ultra": true, "fog": [0.055, 0.068, 0.098], "density": 0.0152, "zenith": [0.014, 0.022, 0.044], "horizon": [0.062, 0.076, 0.112], "glow": [0.16, 0.10, 0.065],
+		"cloud": [0.20, 0.24, 0.34], "hemi": ["a6bcdf", "454e5e", 0.92], "moon": ["d8e6ff", 0.62], "lamp": ["ffad54", 2.35], "exposure": 1.18,
+		"seed": 7, "crates": 40, "singles": 12, "empty": 0.1, "fill": ["ffb578", 0.14], "fillOff": [45, 22, 55],
+		"water": [[0.018, 0.036, 0.068], [0.95, 0.72, 0.45]], "cone": 0.16, "pool": 0.82,
+		"post": {"threshold": 0.68, "knee": 0.18, "strength": 0.62, "vig": 0.52, "sat": 1.12, "split": 1.0, "curve": 0.18}, "ao": [0.92, 1.4, 48.0, 50.0, 0.85]},
 }
 
 ## the browser game's seeded generator (mulberry32), bit for bit
@@ -122,6 +130,14 @@ var title_buzz := false   # behind the 초기화면 (main, 1.75.0): the lamps hu
 var fire_mats: Array = []   # the village's flames, embers and smoke (their time is set each frame)
 var _backdrop_blink: Array = []
 var _tex := {}
+var dome: MeshInstance3D   # the sky dome (sky_mat, or stage 1's YardUltra.sky)
+var ultra: YardUltra = null   # (1.82.0) stage 1's night round the yard, built the first time stage 1 is
+var _ultra_on := false
+var _ao_strength := 0.9   # the AO layer's strength (AoView.tune)
+var _ao_mul := 0.0        # what the see-through things were last told of it (the global yard_ao_mul)
+var _snow: Array = []   # its two layers of falling snow
+var _lamp_n := 6   # how many of the lamp lights the stage uses (stage 1: YardUltra.LIGHTS), and their falloff (Godot's energy per
+var _lamp_fit: Array = [LAMP_K, LAMP_RANGE, LAMP_ATTEN]   # unit of three.js intensity, the range, the attenuation)
 
 func _ready() -> void:
 	# the picture as three.js r128 drew it (see Gfx): tone mapped inside each material, fog laid over the finished colours
@@ -137,7 +153,7 @@ func _ready() -> void:
 	# the sky dome: a sphere 380 m round the middle of the map, as the browser game's, drawn after the fog layer (it takes none)
 	sky_mat = ShaderMaterial.new(); sky_mat.shader = Gfx.sky_shader(); sky_mat.render_priority = Gfx.PRIO_SKY
 	var sm := SphereMesh.new(); sm.radius = 380.0; sm.height = 760.0; sm.radial_segments = 32; sm.rings = 16
-	var dome := MeshInstance3D.new(); dome.name = "Sky"; dome.mesh = sm; dome.material_override = sky_mat; dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dome = MeshInstance3D.new(); dome.name = "Sky"; dome.mesh = sm; dome.material_override = sky_mat; dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	dome.custom_aabb = AABB(Vector3(-400, -400, -400), Vector3(800, 800, 800)); add_child(dome)
 	# the fog layer over everything solid
 	fog_mat = ShaderMaterial.new(); fog_mat.shader = Gfx.fog_shader(); fog_mat.render_priority = Gfx.PRIO_FOG
@@ -152,6 +168,7 @@ func _ready() -> void:
 	moon = DirectionalLight3D.new(); moon.shadow_enabled = false; moon.light_specular = 1.0; moon.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	moon.directional_shadow_max_distance = 80.0; moon.shadow_bias = 0.06; moon.shadow_normal_bias = 1.5; add_child(moon)
 	# (1.81.0) stage 5's soft light from the window's side: no shadow, no shine (its style's "fill"); off elsewhere
+	# (1.82.0) and stage 1's faint warm light from the city, as the owner's file has it
 	fill = DirectionalLight3D.new(); fill.light_specular = 0.0; fill.shadow_enabled = false; fill.visible = false; add_child(fill)
 	moon_shadow = MoonShadow.new(); add_child(moon_shadow); moon_shadow.setup(shadow_map_size)
 	shadow_mat = ShaderMaterial.new(); var ssh := Shader.new(); ssh.code = MoonShadow.LAYER_SHADER % [Gfx.ALBEDO_GLSL, Gfx.UNSHOW_GLSL]; shadow_mat.shader = ssh; shadow_mat.render_priority = Gfx.PRIO_SHADOW
@@ -161,15 +178,17 @@ func _ready() -> void:
 	shadow_layer = MeshInstance3D.new(); shadow_layer.name = "ShadowLayer"; shadow_layer.mesh = sq; shadow_layer.material_override = shadow_mat
 	shadow_layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; shadow_layer.extra_cull_margin = 16384.0; add_child(shadow_layer)
 	ao = AoView.new(); add_child(ao); ao.setup(); ao.make_blur(self)
-	ao_mat = ShaderMaterial.new(); var ash := Shader.new(); ash.code = AoView.APPLY_SHADER % [Gfx.ALBEDO_GLSL, Gfx.UNSHOW_GLSL]; ao_mat.shader = ash; ao_mat.render_priority = Gfx.PRIO_AO
+	ao_mat = ShaderMaterial.new(); var ash := Shader.new(); ash.code = AoView.APPLY_SHADER % [Gfx.ALBEDO_GLSL, Gfx.UNSHOW_GLSL, Gfx.SHOWN_GLSL]; ao_mat.shader = ash; ao_mat.render_priority = Gfx.PRIO_AO
 	ao_mat.set_shader_parameter("ao_tex", ao.blur_v.get_texture())
+	RenderingServer.global_shader_parameter_set("yard_ao_tex", ao.blur_v.get_texture())   # (1.82.0: stage 1's own see-through things read it too, Gfx.SHOWN_GLSL)
 	var aq := QuadMesh.new(); aq.size = Vector2(2, 2)
 	ao_layer = MeshInstance3D.new(); ao_layer.name = "AoLayer"; ao_layer.mesh = aq; ao_layer.material_override = ao_mat
 	ao_layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ao_layer.extra_cull_margin = 16384.0; add_child(ao_layer)
 	# the full-screen layers and the sky are for the main camera only (the shadow and occlusion cameras would run them too)
 	for n: VisualInstance3D in [shadow_layer, fog_layer, ao_layer, dome]: n.layers = 1 << (Gfx.MAIN_ONLY - 1)
-	# the lamps: three.js point lights reaching 30 m with (1 - d/30)^2; Godot's falloff fitted to it from 6 to 30 m (within 0.035, 0.012 past 8 m)
-	for i in 6:
+	# the lamps: three.js point lights reaching 30 m with (1 - d/30)^2; Godot's falloff fitted to it from 6 to 30 m (within 0.035, 0.012 past 8 m).
+	# Six of them go to the six lamps nearest you; stage 1 as the owner's file draws it has ten (1.82.0: YardUltra.LAMP)
+	for i in YardUltra.LIGHTS:
 		var l := OmniLight3D.new(); l.omni_range = LAMP_RANGE; l.omni_attenuation = LAMP_ATTEN; l.light_energy = 0.0; l.shadow_enabled = false; l.light_specular = 0.5; add_child(l); lights.push_back(l)   # (gloss 0.5 is the physical amount for a point light, doubled inside; 1.0 for the moon)
 	get_tree().node_added.connect(_on_node_added)
 	_tex.asphalt = Gfx.asphalt_tex(); _tex.concrete = Gfx.concrete_tex(); _tex.crate = Gfx.crate_tex()
@@ -182,12 +201,15 @@ func _process(_dt: float) -> void:
 		if sc: sun_spr.global_position = sc.global_position + Vector3(so[0], so[1], so[2]).normalized() * 330.0
 	if ao_layer.visible:
 		var c := get_viewport().get_camera_3d()
-		if c: ao.follow(c, picture.render_size() if picture else Vector2i(Vector2(get_viewport().size) * get_viewport().scaling_3d_scale))   # (half the picture's own size, as there)
+		if c: ao.follow(c, _ao_base())   # (half the picture's own size, as there)
+	# (1.82.0) stage 1's own see-through things write for the AO layer's multiply of what shows while it is on (Gfx.SHOWN_GLSL)
+	var am: float = _ao_strength if ao_layer.visible and _ultra_on else 0.0
+	if am != _ao_mul: _ao_mul = am; RenderingServer.global_shader_parameter_set("yard_ao_mul", am)
 	if not shadow_layer.visible: return
 	shadow_mat.set_shader_parameter("shadow_clip", moon_shadow.world_to_clip())
 	var lp := PackedVector4Array()
 	for l: OmniLight3D in lights: lp.push_back(Vector4(l.position.x, l.position.y, l.position.z, l.light_energy if l.visible else 0.0))
-	while lp.size() < 6: lp.push_back(Vector4.ZERO)   # the shader's six, always all sent: none left over from a stage with more lamps
+	while lp.size() < YardUltra.LIGHTS: lp.push_back(Vector4.ZERO)   # the shader's ten, always all sent: none left over from a stage with more lamps
 	shadow_mat.set_shader_parameter("lamp_pos", lp)
 
 ## the browser game's quality ladder on a computer (src/03b_gfx.js Gfx): its five levels (낮음, 보통, 높음, 매우 높음, 최고).
@@ -312,6 +334,18 @@ func set_shadow_size(n: int) -> void:
 	if moon_shadow.size.x == n: return
 	moon_shadow.size = Vector2i(n, n); shadow_mat.set_shader_parameter("map_size", float(n))
 
+## the size the occlusion is worked out at half of: the picture's own, as the browser game's. Stage 1 (1.82.0) keeps to the
+## owner's file: its picture is at most the screen's own pixels (pixel ratio 2 at most, the screen's at most), so its
+## occlusion is half the window's size even at 최고, where the computer draws its picture at twice the window's. That file
+## reads its depth at the nearest pixel but works out each point from where it looked, so a surface seen slantwise darkens
+## itself a little further off (half way, some 30 m away, looking down from a crane's height); at the window's half size
+## this game's occlusion does the same, measured within 0.05 of the file's from above (at twice it, half as much)
+func _ao_base() -> Vector2i:
+	var rs: Vector2i = picture.render_size() if picture else Vector2i(Vector2(get_viewport().size) * get_viewport().scaling_3d_scale)
+	if not _ultra_on: return rs
+	var win: Vector2i = get_viewport().size
+	return Vector2i(mini(rs.x, win.x), mini(rs.y, win.y))
+
 ## the computer's ambient occlusion on or off (phones, stage 5's own room, or a frame rate that cannot carry it)
 func set_ao(on: bool) -> void:
 	ao_layer.visible = on; ao.blur_on(on)
@@ -433,14 +467,14 @@ static func stage_kind(stage: int) -> String:
 ## a death, keeps its own): only the place being played holds its textures
 static func forget_textures(keep: String) -> void:
 	if keep != "village": Gfx.forget_cached(["dirt"])
-	if keep != "docks": Gfx.forget_cached(["side:", "door:"])   # (the yard's ground, walls and crates are every stage's: kept)
+	if keep != "docks": Gfx.forget_cached(["side:", "door:"]); YardUltra.forget()   # (the yard's ground, walls and crates are every stage's: kept)
 	if keep != "lab": Lab._tx.clear()
 	if keep != "safari": Safari._tx.clear()
 	if keep != "ship": Ship._tx.clear()
 
 func dispose() -> void:
 	if group: group.queue_free(); group = null
-	Phys.clear(); crates.clear(); lamps.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; wood = null; plain = null; road = null; altar = null; village = null; lab = null; safari = null; ship = null; fire_mats.clear()
+	Phys.clear(); crates.clear(); lamps.clear(); _snow.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; wood = null; plain = null; road = null; altar = null; village = null; lab = null; safari = null; ship = null; fire_mats.clear()
 
 ## the stage's fog, its colour as shown (`fogc`) and its density: the fog layer over everything solid, Godot's own for what is
 ## see-through, and the globals Forward+'s see-through layers read
@@ -466,6 +500,10 @@ func build_stage(stage: int) -> void:
 	dispose(); built = stage; hooks.clear()
 	var S: Dictionary = STAGE_STYLE[Store.map_of(stage)]; style = S   # (4-2 and 4-3: 4-1's ship)
 	forget_textures(stage_kind(stage))
+	var U: bool = S.get("ultra", false); _ultra_on = U   # (1.82.0: stage 1 as the owner's file draws it, YardUltra)
+	RenderingServer.global_shader_parameter_set("yard_fog_shown", 1.0 if U else 0.0)   # see-through things fogged as three.js does (Gfx.sh_show_fog)
+	if U and ultra == null: ultra = YardUltra.new(self)
+	if ultra: ultra.root.visible = U
 	if grade: grade.tune(S)
 	var R := Rng.new(S.seed)
 	var G := Node3D.new(); G.name = "Stage"; add_child(G); group = G
@@ -475,6 +513,8 @@ func build_stage(stage: int) -> void:
 	sky_mat.set_shader_parameter("horizon", fogc)
 	sky_mat.set_shader_parameter("zenith", Vector3(S.zenith[0], S.zenith[1], S.zenith[2]))
 	sky_mat.set_shader_parameter("glow", Vector3(S.glow[0], S.glow[1], S.glow[2]))
+	dome.material_override = ultra.sky if U else sky_mat
+	if U: ultra.tune(S)
 	var fog_scene := Gfx.scene_for(fogc, e)   # three.js mixed the fog colour into the finished picture; this scene colour tone maps to it
 	_air_k = 0.0; _set_fog(fogc, float(S.density))
 	var hs := Color(S.hemi[0]); var hg := Color(S.hemi[1]); var hi: float = S.hemi[2]
@@ -492,12 +532,22 @@ func build_stage(stage: int) -> void:
 	shadow_mat.set_shader_parameter("moon_dir", Vector3(off[0], off[1], off[2]).normalized())
 	shadow_mat.set_shader_parameter("hemi_sky", Vector3(hs.r, hs.g, hs.b) * hi); shadow_mat.set_shader_parameter("hemi_ground", Vector3(hg.r, hg.g, hg.b) * hi)
 	var lamp_c := Color(S.lamp[0]); shadow_mat.set_shader_parameter("lamp_col", Vector3(lamp_c.r, lamp_c.g, lamp_c.b)); shadow_mat.set_shader_parameter("exposure", Gfx.exposure(e))
+	if U:   # (stage 1's faint warm light from the city: in the shadow layer's reckoning too, as light the moon's shadow leaves be)
+		var fo: Array = S.fillOff; var fc := Color(S.fill[0])
+		fill.light_color = lin(fc); fill.light_energy = S.fill[1]; fill.light_specular = 1.0; fill.look_at_from_position(Vector3(fo[0], fo[1], fo[2]), Vector3.ZERO, Vector3.UP)
+		shadow_mat.set_shader_parameter("fill_col", Vector3(fc.r, fc.g, fc.b) * float(S.fill[1])); shadow_mat.set_shader_parameter("fill_dir", Vector3(fo[0], fo[1], fo[2]).normalized())
+	else: shadow_mat.set_shader_parameter("fill_col", Vector3.ZERO)
 	_shadow_off = off; moon_shadow.place(start.x, start.z, off)
 	if Gfx.fplus:   # Forward+ lights a shadowed moon in the main pass, as three.js does: its own shadow, cast only by what casts there
 		moon.shadow_enabled = true; moon.shadow_caster_mask = 1 << (MoonShadow.CASTER - 1); shadow_layer.visible = false; moon_shadow.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	else: moon.shadow_enabled = false; shadow_layer.visible = true; moon_shadow.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	ao_mat.set_shader_parameter("strength", ao.tune(S)); ao_mat.set_shader_parameter("exposure", Gfx.exposure(e)); set_ao(use_ao)
-	for l in lights: l.light_color = lin(S.lamp[0]); l.light_energy = 0.0; l.set_meta("on", false); l.visible = not S.get("toy", false)   # (stage 5 has no lamps: its six are not there to be looked up for every thing drawn)
+	_ao_strength = ao.tune(S); ao_mat.set_shader_parameter("strength", _ao_strength); ao_mat.set_shader_parameter("exposure", Gfx.exposure(e)); set_ao(use_ao)
+	ao_mat.set_shader_parameter("shown_mul", 1.0 if U else 0.0)   # (stage 1: multiplied into what shows, as the owner's file does)
+	_lamp_n = YardUltra.LIGHTS if U else 6; _lamp_fit = YardUltra.LAMP if U else [LAMP_K, LAMP_RANGE, LAMP_ATTEN]
+	for i in lights.size():   # (stage 5 has no lamps: its lights are not there to be looked up for every thing drawn; nor the four stage 1 alone uses)
+		var l := lights[i]; l.light_color = lin(S.lamp[0]); l.light_energy = 0.0; l.set_meta("on", false); l.visible = not S.get("toy", false) and i < _lamp_n
+		l.omni_range = _lamp_fit[1]; l.omni_attenuation = _lamp_fit[2]
+	shadow_mat.set_shader_parameter("lamp_range", _lamp_fit[1]); shadow_mat.set_shader_parameter("lamp_atten", _lamp_fit[2])
 	_lamp_t = 0.0
 	(get_node("Night") as Node3D).visible = not S.get("toy", false)
 	sun_spr.visible = S.get("day", false)
@@ -513,17 +563,18 @@ func build_stage(stage: int) -> void:
 		if Gfx.fplus: moon.light_energy = float(S.moon[1]) * TOY_FPLUS_SUN
 		hemi_up.light_energy = 0.0; hemi_dn.light_energy = 0.0
 		var fo: Array = S.fillOff
-		fill.light_color = Color(S.fill[0]); fill.light_energy = S.fill[1]; fill.look_at_from_position(Vector3(fo[0], fo[1], fo[2]), Vector3.ZERO, Vector3.UP)
+		fill.light_color = Color(S.fill[0]); fill.light_energy = S.fill[1]; fill.light_specular = 0.0; fill.look_at_from_position(Vector3(fo[0], fo[1], fo[2]), Vector3.ZERO, Vector3.UP)
 		env.adjustment_saturation = S.grade3d[0]; env.adjustment_contrast = S.grade3d[1]; env.adjustment_brightness = 1.0
 		moon.shadow_enabled = true; moon.shadow_caster_mask = 0xFFFFFFFF; shadow_layer.visible = false; moon_shadow.render_target_update_mode = SubViewport.UPDATE_DISABLED; set_ao(false)
 		toy = ToyRoom.new(); toy.tm = toy_tm; toy.build(self, G)
 		if not Gfx.fplus: RenderingServer.directional_shadow_atlas_set_size(mini(int(GFX_LEVELS[gfx_level].shadow), shadow_map_size), true)   # (as set_shadow_size, for the room just made)
 		return
-	(get_node("Night") as Node3D).visible = not S.get("day", false) and not S.get("indoor", false)
+	(get_node("Night") as Node3D).visible = not S.get("day", false) and not S.get("indoor", false) and not U   # (stage 1: its own, YardUltra's)
 	# the harbour skyline and ship only belong to the docks; the village gets the stars and a bigger moon
 	for p in _port: p.visible = is_yard(stage)
 	(moon_spr.mesh as QuadMesh).size = Vector2.ONE * (92.0 if stage == 2 else 62.0)   # (a billboard keeps no node scale)
 	if not is_yard(stage): blink.clear()
+	if U: blink = [ultra.mast]   # (its ship's red light, then the cranes' as they are built)
 	if S.get("wood", false): wood = ElfWood.new(); wood.build(self, G); return   # (stage 6-1: no crates there, as in all of stage 6)
 	if S.get("plain", false): plain = BannerPlain.new(); plain.build(self, G, Realm.picked_race()); return   # (6-2: you start at your own people's landmark)
 	if S.get("road", false): road = DemonRoad.new(); road.build(self, G); return   # (6-A: a party of four from the camp in the wood)
@@ -536,22 +587,27 @@ func build_stage(stage: int) -> void:
 	if stage == 2: village = Village.new(); village.build(self, G, S, R); return
 
 	var gm := PlaneMesh.new(); gm.size = Vector2(240, 240)
-	var gmat := Gfx.std(Color.WHITE, 0.93, 0.0, _tex.asphalt); gmat.uv1_scale = Vector3(22, 22, 1)
+	var gmat := YardUltra.ground() if U else Gfx.std(Color.WHITE, 0.93, 0.0, _tex.asphalt)   # (stage 1: snow, as the owner's file)
+	if not U: gmat.uv1_scale = Vector3(22, 22, 1)
 	var ground := MeshInstance3D.new(); ground.mesh = gm; ground.material_override = gmat; G.add_child(ground)
 
 	# perimeter: concrete walls on three sides, the quay edge to the east
 	var E := 67.0
-	var wall_mat := Gfx.std(Color.WHITE, 0.95, 0.0, _tex.concrete); wall_mat.uv1_scale = Vector3(34, 1, 1)
+	var wall_mat := YardUltra.wall() if U else Gfx.std(Color.WHITE, 0.95, 0.0, _tex.concrete)
+	if not U: wall_mat.uv1_scale = Vector3(34, 1, 1)
 	for w: Array in [[0.0, -E - 0.6, 2 * E + 2, 1.2], [0.0, E + 0.6, 2 * E + 2, 1.2], [-E - 0.6, 0.0, 1.2, 2 * E + 2]]:
 		var wx: float = w[0]; var wz: float = w[1]; var wsx: float = w[2]; var wsz: float = w[3]
-		var m := MeshInstance3D.new(); m.mesh = Gfx.box(Vector3(wsx, 4.2, wsz)); m.material_override = wall_mat; m.position = Vector3(wx, 2.1, wz); G.add_child(m)
+		var m := MeshInstance3D.new(); m.mesh = YardUltra.box(Vector3(wsx, 4.2, wsz)) if U else Gfx.box(Vector3(wsx, 4.2, wsz)); m.material_override = wall_mat; m.position = Vector3(wx, 2.1, wz); G.add_child(m)
+		if U: MoonShadow.caster(m)   # (the owner's file: the walls cast the moon's shadow)
 		Phys.add_collider(wx - wsx / 2, 0, wz - wsz / 2, wx + wsx / 2, 10, wz + wsz / 2, "concrete")
-	var curb := MeshInstance3D.new(); curb.mesh = Gfx.box(Vector3(1, 0.45, 2 * E + 2)); curb.material_override = Gfx.std(lin("c9c6bd"), 0.95, 0.0, _tex.concrete); curb.position = Vector3(E + 0.2, 0.22, 0); G.add_child(curb)
+	var curb := MeshInstance3D.new(); curb.mesh = YardUltra.box(Vector3(1, 0.45, 2 * E + 2)) if U else Gfx.box(Vector3(1, 0.45, 2 * E + 2))
+	curb.material_override = YardUltra.curb() if U else Gfx.std(lin("c9c6bd"), 0.95, 0.0, _tex.concrete); curb.position = Vector3(E + 0.2, 0.22, 0); G.add_child(curb)
 	Phys.add_collider(E - 0.3, 0, -E - 1, E + 1.5, 10, E + 1, "concrete")
-	var bol := CylinderMesh.new(); bol.top_radius = 0.22; bol.bottom_radius = 0.28; bol.height = 0.7; bol.radial_segments = 10
+	var bol := CylinderMesh.new(); bol.top_radius = 0.22; bol.bottom_radius = 0.28; bol.height = 0.7; bol.radial_segments = 16 if U else 10
 	var bx := []
 	for i in 12: bx.push_back(Transform3D(Basis.IDENTITY, Vector3(E - 0.1, 0.8, -60 + i * 11)))
-	var bolm := Gfx.multimesh(bol, bx); bolm.material_override = Gfx.std(lin("23262b"), 0.6, 0.5); G.add_child(bolm)
+	var bolm := Gfx.multimesh(bol, bx); bolm.material_override = YardUltra.bollard() if U else Gfx.std(lin("23262b"), 0.6, 0.5); G.add_child(bolm)
+	if U: MoonShadow.caster(bolm)
 
 	# blocks of container stacks with lanes between them
 	var place := []
@@ -574,7 +630,7 @@ func build_stage(stage: int) -> void:
 				else: stack.call(bx_, z, true, "x", 0)
 
 	# rubber-tyred gantry cranes straddling some blocks
-	var crane_mat := Gfx.std(lin("c9a227"), 0.6, 0.3); var blink_mat := Gfx.backdrop(Gfx.unlit(lin("ff3a3a"), false))
+	var crane_mat := YardUltra.crane() if U else Gfx.std(lin("c9a227"), 0.6, 0.3); var blink_mat := Gfx.backdrop(Gfx.unlit(lin("ff3b3b" if U else "ff3a3a"), false))
 	for c: Array in ([[-24.0, -22.0], [24.0, 22.0], [-48.0, 22.0], [48.0, -22.0]] if stage == 1 else [[24.0, 22.0], [-24.0, -22.0], [48.0, 22.0]]):
 		var cx: float = c[0]; var cz: float = c[1]; var parts := []
 		for sx: int in [-1, 1]:
@@ -582,42 +638,53 @@ func build_stage(stage: int) -> void:
 				parts.push_back([0.9, 21, 0.9, sx * 8.5, 10.5, sz * 6.6])
 				Phys.add_collider(cx + sx * 8.5 - 0.45, 0, cz + sz * 6.6 - 0.45, cx + sx * 8.5 + 0.45, 21, cz + sz * 6.6 + 0.45, "metal")
 		parts.append_array([[18.8, 1.3, 1.3, 0, 21, -6.6], [18.8, 1.3, 1.3, 0, 21, 6.6], [1.3, 1.3, 14.5, -8.5, 21, 0], [1.3, 1.3, 14.5, 8.5, 21, 0]])
+		if U: parts.append_array([[17.2, 0.45, 0.45, 0, 12.2, -6.6], [17.2, 0.45, 0.45, 0, 12.2, 6.6]])   # (the file's upper rail braces; no colliders there, as in the file)
 		var tx := R.rng(-5, 5)   # (where the trolley is along the beam: drawn from the stage's numbers as it always was)
 		parts.append_array([[4, 2, 4, tx, 22.6, 0], [2.2, 2.2, 2.2, 8.5, 17.5, -4.8], [1.6, 0.6, 3.6, -8.5, 0.6, 0], [1.6, 0.6, 3.6, 8.5, 0.6, 0]])
 		hooks.push_back(Vector3(cx + tx, 21.6, cz - 2.0))   # (its underside's near edge: what a camera before it and below sees)
 		var m := MeshInstance3D.new(); m.mesh = Gfx.merge_boxes(parts); m.material_override = crane_mat; m.position = Vector3(cx, 0, cz); G.add_child(m); MoonShadow.caster(m)
-		var bl := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.4; sm.height = 0.8; sm.radial_segments = 8; sm.rings = 6
+		var bl := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.42 if U else 0.4; sm.height = sm.radius * 2.0; sm.radial_segments = 12 if U else 8; sm.rings = 8 if U else 6
 		bl.mesh = sm; bl.material_override = blink_mat; bl.position = Vector3(cx, 22.3, cz - 6.6); G.add_child(bl); blink.push_back(bl)
+		if U: YardUltra.halo(bl, 5.5)   # (a red glow round it, on and off with it)
 
 	# lamp towers: many posts, the six nearest the player get real lights
 	var lamp_spots := []
 	for x: float in [-36.0, -12.0, 12.0, 36.0]:
 		for z: float in [-33.0, -11.0, 11.0, 33.0]:
 			if not Phys.occupied(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 0.5): lamp_spots.push_back([x, z])
-	var pole_x := []; var head_x := []; var cone_x := []; var pool_x := []
+	var pole_x := []; var head_x := []; var cone_x := []; var pool_x := []; var glow_at := []
 	for s: Array in lamp_spots:
 		var lx: float = s[0]; var lz: float = s[1]
 		pole_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx, 8, lz))); Phys.add_collider(lx - 0.25, 0, lz - 0.25, lx + 0.25, 16, lz + 0.25, "metal")
 		head_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + 0.6, 15.9, lz)))
 		cone_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + 0.6, 8.2, lz)))
-		pool_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + 0.6, 0.03, lz)))
+		pool_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + 0.6, 0.03, lz))); glow_at.push_back(Vector3(lx + 0.6, 15.5, lz))
 		lamps.push_back({"x": lx + 0.6, "y": 15.2, "z": lz})
-	var pm := CylinderMesh.new(); pm.top_radius = 0.16; pm.bottom_radius = 0.22; pm.height = 16; pm.radial_segments = 8
-	var poles := Gfx.multimesh(pm, pole_x); poles.material_override = Gfx.std(lin("3a3f48"), 0.6, 0.6); G.add_child(poles); MoonShadow.caster(poles)
-	var hm := BoxMesh.new(); hm.size = Vector3(1.4, 0.3, 0.7)
-	var heads := Gfx.multimesh(hm, head_x); heads.material_override = Gfx.unlit(lin("ffd08a")); G.add_child(heads)
-	var cm := CylinderMesh.new(); cm.top_radius = 0.0; cm.bottom_radius = 6.5; cm.height = 15; cm.radial_segments = 24; cm.cap_top = false; cm.cap_bottom = false
-	var csh := Shader.new()
-	csh.code = "shader_type spatial; render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled; uniform vec3 col; uniform float op; varying float h;\n#define SHOWN_ADD\n" + Gfx.ALBEDO_GLSL + Gfx.SHOWN_GLSL \
-		+ "void vertex(){ h = (VERTEX.y + 7.5) / 15.0; }\nvoid fragment(){ float t = 1.0 - h; float s = t < 0.5 ? mix(1.0, 0.33333, t * 2.0) : mix(0.33333, 0.0, t * 2.0 - 1.0);\n" \
-		+ "\tfloat g = s <= 0.04045 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4);\n#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\n\tALBEDO = albedo_of(col * g); ALPHA = op;\n" \
-		+ "#else\n\tALBEDO = shown(sh_show(col * g), op, SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX).rgb; ALPHA = 1.0;   // (added as shown: Gfx.SHOWN_GLSL)\n#endif\n}"
-	var cmat := ShaderMaterial.new(); cmat.shader = csh; var lc := Color(S.lamp[0]); cmat.set_shader_parameter("col", Vector3(lc.r, lc.g, lc.b)); cmat.set_shader_parameter("op", 0.1)
-	var cones := Gfx.multimesh(cm, cone_x); cones.material_override = cmat; cones.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(cones)
-	var plm := PlaneMesh.new(); plm.size = Vector2(18, 18)
-	var pmat := StandardMaterial3D.new(); pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; pmat.albedo_texture = _tex.pool; pmat.albedo_color = lin(S.lamp[0])
-	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; pmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; pmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	var pools := Gfx.multimesh(plm, pool_x); pools.material_override = Gfx.see_through(pmat); pools.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(pools)
+	var pm := CylinderMesh.new(); pm.top_radius = 0.16; pm.bottom_radius = 0.23 if U else 0.22; pm.height = 16; pm.radial_segments = 12 if U else 8
+	var poles := Gfx.multimesh(pm, pole_x); poles.material_override = YardUltra.pole() if U else Gfx.std(lin("3a3f48"), 0.6, 0.6); G.add_child(poles); MoonShadow.caster(poles)
+	var hm := BoxMesh.new(); hm.size = Vector3(1.5, 0.34, 0.78) if U else Vector3(1.4, 0.3, 0.7)
+	var heads := Gfx.multimesh(hm, head_x); heads.material_override = Gfx.unlit(lin("ffe4ad" if U else "ffd08a")); G.add_child(heads)
+	if U:   # stage 1 as the owner's file draws it: its cones of light, its pools on the snow, a glow round every bulb
+		var cones_u := Gfx.multimesh(YardUltra.cone_mesh(), cone_x); cones_u.name = "UltraCones"; cones_u.material_override = YardUltra.cone(Color(S.lamp[0]), float(S.cone) * 1.45, e)
+		cones_u.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(cones_u)
+		var plu := PlaneMesh.new(); plu.size = Vector2(22, 22)
+		var pools_u := Gfx.multimesh(plu, pool_x); pools_u.name = "UltraPools"; pools_u.material_override = YardUltra.pool(Color(S.lamp[0]), float(S.pool)); pools_u.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(pools_u)
+		var gl: Array = YardUltra.glow("glow_bulb.webp", 9.5, 0.85)
+		for at: Vector3 in glow_at:
+			var g := MeshInstance3D.new(); g.mesh = gl[0]; g.material_override = gl[1]; g.position = at; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(g)
+	if not U:   # the browser game's cones and pools of light
+		var cm := CylinderMesh.new(); cm.top_radius = 0.0; cm.bottom_radius = 6.5; cm.height = 15; cm.radial_segments = 24; cm.cap_top = false; cm.cap_bottom = false
+		var csh := Shader.new()
+		csh.code = "shader_type spatial; render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled; uniform vec3 col; uniform float op; varying float h;\n#define SHOWN_ADD\n" + Gfx.ALBEDO_GLSL + Gfx.SHOWN_GLSL \
+			+ "void vertex(){ h = (VERTEX.y + 7.5) / 15.0; }\nvoid fragment(){ float t = 1.0 - h; float s = t < 0.5 ? mix(1.0, 0.33333, t * 2.0) : mix(0.33333, 0.0, t * 2.0 - 1.0);\n" \
+			+ "\tfloat g = s <= 0.04045 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4);\n#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\n\tALBEDO = albedo_of(col * g); ALPHA = op;\n" \
+			+ "#else\n\tALBEDO = shown(sh_show(col * g), op, SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX).rgb; ALPHA = 1.0;   // (added as shown: Gfx.SHOWN_GLSL)\n#endif\n}"
+		var cmat := ShaderMaterial.new(); cmat.shader = csh; var lc := Color(S.lamp[0]); cmat.set_shader_parameter("col", Vector3(lc.r, lc.g, lc.b)); cmat.set_shader_parameter("op", 0.1)
+		var cones := Gfx.multimesh(cm, cone_x); cones.material_override = cmat; cones.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(cones)
+		var plm := PlaneMesh.new(); plm.size = Vector2(18, 18)
+		var pmat := StandardMaterial3D.new(); pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; pmat.albedo_texture = _tex.pool; pmat.albedo_color = lin(S.lamp[0])
+		pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; pmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; pmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		var pools := Gfx.multimesh(plm, pool_x); pools.material_override = Gfx.see_through(pmat); pools.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(pools)
 
 	# single containers dropped across lanes
 	var i := 0; var tries := 0
@@ -641,11 +708,15 @@ func build_stage(stage: int) -> void:
 		bar_x.push_back(Transform3D(Basis(Vector3.UP, PI / 2 if b[2] == "x" else 0.0), Vector3(bx0, 0, bz0)))
 		if b[2] == "x": Phys.add_collider(bx0 - 1.5, 0, bz0 - 0.3, bx0 + 1.5, 0.82, bz0 + 0.3, "concrete")
 		else: Phys.add_collider(bx0 - 0.3, 0, bz0 - 1.5, bx0 + 0.3, 0.82, bz0 + 1.5, "concrete")
-	var bars := Gfx.multimesh(_jersey_mesh(), bar_x); var jm := Gfx.std(lin("d8d6cf"), 0.95, 0.0, _tex.concrete); jm.cull_mode = BaseMaterial3D.CULL_DISABLED; bars.material_override = jm; G.add_child(bars); MoonShadow.caster(bars)
+	var bars := Gfx.multimesh(YardUltra.jersey_mesh() if U else _jersey_mesh(), bar_x)
+	if U: bars.material_override = YardUltra.jersey()   # (the owner's file: three.js's bevelled extrusion, one-sided, snow on it)
+	else: var jm := Gfx.std(lin("d8d6cf"), 0.95, 0.0, _tex.concrete); jm.cull_mode = BaseMaterial3D.CULL_DISABLED; bars.material_override = jm
+	G.add_child(bars); MoonShadow.caster(bars)
 
 	# wooden crates all over the yard
 	_place_crates(G, S.crates, func() -> Array: return [R.rng(-62, 62), R.rng(-62, 62)],
-		func(x: float, z: float) -> bool: return Vector2(x, z - 6).length() >= 5 and not Phys.occupied(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0.35))
+		func(x: float, z: float) -> bool: return Vector2(x, z - 6).length() >= 5 and not Phys.occupied(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0.35),
+		false, YardUltra.box(Vector3(1.2, 1.2, 1.2)) if U else null, YardUltra.crate() if U else null)
 
 	# lane paint
 	var dash_x := []
@@ -655,12 +726,15 @@ func build_stage(stage: int) -> void:
 	for x: float in [-36.0, -12.0, 12.0, 36.0]:
 		for t in range(-64, 65, 4):
 			if not Phys.occupied(x - 0.1, t - 0.1, x + 0.1, t + 0.1, 0): dash_x.push_back(Transform3D(Basis(Vector3.UP, PI / 2), Vector3(x, 0.012, t)))
-	var dmesh := PlaneMesh.new(); dmesh.size = Vector2(2.2, 0.16)
-	var dashes := Gfx.multimesh(dmesh, dash_x); dashes.material_override = Gfx.std(lin("c9962c"), 0.85); dashes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(dashes)
+	var dmesh := PlaneMesh.new(); dmesh.size = Vector2(2.2, 0.17) if U else Vector2(2.2, 0.16)
+	var dashes := Gfx.multimesh(dmesh, dash_x); dashes.material_override = YardUltra.paint() if U else Gfx.std(lin("c9962c"), 0.85); dashes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(dashes)
 	# the yard number painted on the ground: the browser game's canvas "07", lit like the asphalt it lies on
-	var img := Image.create(256, 128, false, Image.FORMAT_RGBA8); img.fill(Color(0, 0, 0, 0))
-	Gfx.text(img, "07", load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"), 96, 128, 68, "center", "middle", Color8(201, 150, 44, 230))
-	var lm := Gfx.std(Color(1, 1, 1, 0.6 if stage == 2 else 1.0), 0.85, 0.0, Gfx.tex(img)); lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; lm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	# (stage 1: the owner's file's, sprayed through a stencil and worn)
+	var lm: Material = YardUltra.stencil() if U else null
+	if not U:
+		var img := Image.create(256, 128, false, Image.FORMAT_RGBA8); img.fill(Color(0, 0, 0, 0))
+		Gfx.text(img, "07", load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"), 96, 128, 68, "center", "middle", Color8(201, 150, 44, 230))
+		var lmat := Gfx.std(Color(1, 1, 1, 0.6 if stage == 2 else 1.0), 0.85, 0.0, Gfx.tex(img)); lmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; lmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; lm = lmat
 	var lp := PlaneMesh.new(); lp.size = Vector2(10, 5)
 	var lbl := MeshInstance3D.new(); lbl.mesh = lp; lbl.material_override = lm; lbl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lbl.position = Vector3(0, 0.014, 1); G.add_child(lbl)
 
@@ -677,11 +751,19 @@ func build_stage(stage: int) -> void:
 		serial = (serial * 7 + 1301) % 1000000
 		var owner: String = OWNERS[(ci * 3 + (1 if long else 0)) % OWNERS.size()]
 		var mesh := Gfx.box3(12.19 if long else 6.06, 2.59, 2.44)
-		if not door_m.has(ci): door_m[ci] = Gfx.std(Color.WHITE, 0.62, 0.3, Gfx.door_tex(color)); top_m[ci] = Gfx.std(lin(Gfx.shade(color, 0.75)), 0.75, 0.25)
-		mesh.surface_set_material(0, door_m[ci]); mesh.surface_set_material(1, top_m[ci]); mesh.surface_set_material(2, Gfx.std(Color.WHITE, 0.62, 0.3, Gfx.side_tex(color, Store.iso_code(owner, serial), owner, long)))
+		if U:   # (stage 1: the owner's file's pictures, each batch's sides with its own code, with their bump and roughness)
+			var um: Array = YardUltra.container(ci, long)
+			for si in 3: mesh.surface_set_material(si, um[si])
+		else:
+			if not door_m.has(ci): door_m[ci] = Gfx.std(Color.WHITE, 0.62, 0.3, Gfx.door_tex(color)); top_m[ci] = Gfx.std(lin(Gfx.shade(color, 0.75)), 0.75, 0.25)
+			mesh.surface_set_material(0, door_m[ci]); mesh.surface_set_material(1, top_m[ci]); mesh.surface_set_material(2, Gfx.std(Color.WHITE, 0.62, 0.3, Gfx.side_tex(color, Store.iso_code(owner, serial), owner, long)))
 		var xs := []
 		for p: Dictionary in list: xs.push_back(Transform3D(Basis(Vector3.UP, PI / 2 if p.axis == "z" else 0.0), Vector3(p.x, 1.295 + p.lv * 2.59, p.z)))
 		var cmm := Gfx.multimesh(mesh, xs); G.add_child(cmm); MoonShadow.caster(cmm)
+
+	if U:   # (stage 1: the owner's file's snow, big soft flakes and fine ones behind them; cosmetic, the stage's numbers untouched)
+		for L: Array in [[1100, 0.36, 1.5, 2.8, 0.95, 0.92, 72.0, 34.0], [1500, 0.18, 0.9, 1.9, 0.55, 0.70, 82.0, 40.0]]:
+			var sn := YardUltra.snow(L[0], L[1], L[2], L[3], L[4], L[5], L[6], L[7]); G.add_child(sn); _snow.push_back(sn)
 
 	Phys.index_colliders(); Phys.build_nav()
 	spawns.clear()
@@ -704,7 +786,7 @@ func _jersey_mesh() -> ArrayMesh:
 	st.generate_normals()
 	return st.commit()
 
-func _place_crates(G: Node3D, count: int, cand: Callable, fits: Callable, with_y := false) -> void:
+func _place_crates(G: Node3D, count: int, cand: Callable, fits: Callable, with_y := false, mesh: Mesh = null, mat: Material = null) -> void:
 	var xs := []; var i := 0; var tries := 0
 	while i < count and tries < count * 40:
 		tries += 1
@@ -714,7 +796,7 @@ func _place_crates(G: Node3D, count: int, cand: Callable, fits: Callable, with_y
 		var cr := {"idx": xs.size(), "hp": 45.0, "x": x, "z": z, "y": y, "dead": false}
 		xs.push_back(Transform3D(Basis(Vector3.UP, randf_range(-0.2, 0.2)), Vector3(x, y + 0.6, z)))
 		cr.b = Phys.add_collider(x - 0.6, y, z - 0.6, x + 0.6, y + 1.2, z + 0.6, "wood", cr); crates.push_back(cr); i += 1
-	var mmi := Gfx.multimesh(Gfx.box(Vector3(1.2, 1.2, 1.2)), xs); mmi.material_override = Gfx.std(Color.WHITE, 0.9, 0.0, _tex.crate); G.add_child(mmi); MoonShadow.caster(mmi); crate_mm = mmi.multimesh; crate_mmi = mmi; crate_xf = xs.duplicate()
+	var mmi := Gfx.multimesh(mesh if mesh else Gfx.box(Vector3(1.2, 1.2, 1.2)), xs); mmi.material_override = mat if mat else Gfx.std(Color.WHITE, 0.9, 0.0, _tex.crate); G.add_child(mmi); MoonShadow.caster(mmi); crate_mm = mmi.multimesh; crate_mmi = mmi; crate_xf = xs.duplicate()
 
 ## a broken crate gone from the picture: the crates are drawn again from a new MultiMesh (one changed in place does not
 ## always reach the screen on the web renderer, and the broken crate stayed in view). However many break in one frame (a blast,
@@ -752,21 +834,22 @@ func damage_crate(c: Dictionary, dmg: float, _at: Vector3) -> void:
 func update_world(dt: float, t: float, px: float, pz: float) -> void:
 	moon_shadow.place(px, pz, _shadow_off)   # the shadow box goes with the player, as the browser game's
 	_lamp_t -= dt
-	if _lamp_t <= 0.0:   # the six lights go to the six nearest lamps
-		_lamp_t = 0.35
+	if _lamp_t <= 0.0:   # the six lights go to the six nearest lamps (stage 1: ten, every 0.32 s, as the owner's file)
+		_lamp_t = 0.32 if _ultra_on else 0.35
 		var near := lamps.duplicate()
 		near.sort_custom(func(a, b): return (a.x - px) * (a.x - px) + (a.z - pz) * (a.z - pz) < (b.x - px) * (b.x - px) + (b.z - pz) * (b.z - pz))
 		for i in lights.size():
-			lights[i].set_meta("on", i < near.size())
+			lights[i].set_meta("on", i < near.size() and i < _lamp_n)
 			if i < near.size(): lights[i].position = Vector3(near[i].x, near[i].y, near[i].z)
 	for i in lights.size():
 		var k: float = style.lamp[1] if lights[i].get_meta("on", false) else 0.0
 		if style.get("flicker", false) and k > 0.0: k *= 0.85 if steady else (0.2 if sin(t * 17.0 + i * 5.3) > 0.94 else 1.0) * (0.85 + 0.15 * sin(t * 2.7 + i))
 		if style.get("fire", false) and k > 0.0: k *= 0.72 if steady else 0.72 + 0.18 * sin(t * 13.0 + i * 2.1) + 0.1 * sin(t * 29.0 + i * 5.7)
 		if title_buzz and not steady and k > 0.0: k *= buzz(t, i)
-		lights[i].light_energy = k * LAMP_K * lamp_scale
+		lights[i].light_energy = k * float(_lamp_fit[0]) * lamp_scale
 	for m in fire_mats: (m as ShaderMaterial).set_shader_parameter("ft", t)   # the fires burn on
-	for i in blink.size(): blink[i].visible = fmod(t + i * 0.3, 1.8) < 0.25
+	for i in blink.size(): blink[i].visible = fmod(t + i * 0.3, 1.8) < (0.28 if _ultra_on else 0.25)
+	if _ultra_on and ultra: ultra.update(t, _snow)   # (stage 1's clouds, sea and snow, on the same clock)
 ## the 초기화면's crane (1.75.0): the trolley's underside of the gantry crane at (24, 22), which every yard has (INF: none here)
 func title_hook() -> Vector3:
 	for h: Vector3 in hooks:

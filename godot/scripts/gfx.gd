@@ -414,9 +414,9 @@ static func points(list: PackedVector3Array, color: Color, size: float, alpha :=
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, a)
 	var sh := Shader.new()   # (Forward+: mixed in as shown, SHOWN_GLSL)
 	sh.code = "shader_type spatial;\n" + ("#define FOG\n" if fog else "") + "#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\nrender_mode unshaded, " + ("" if fog else "fog_disabled, ") + "blend_mix, depth_draw_never;\n" \
-		+ "#else\nrender_mode unshaded, fog_disabled, blend_mix, depth_draw_never;\n#endif\nuniform vec4 col : source_color; uniform float size; varying float dist;\n" + SHOWN_GLSL \
-		+ "void vertex(){ POINT_SIZE = size; dist = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz); }\nvoid fragment(){\n#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\n\tALBEDO = col.rgb; ALPHA = col.a;\n#else\n" \
-		+ "\tvec3 l = col.rgb;\n#ifdef FOG\n\tl = sh_fog(l, dist);\n#endif\n\tvec4 s = shown(sh_show(l), col.a, SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX); ALBEDO = s.rgb; ALPHA = s.a;\n#endif\n}"
+		+ "#else\nrender_mode unshaded, fog_disabled, blend_mix, depth_draw_never;\n#endif\nuniform vec4 col : source_color; uniform float size; varying float dist; varying float depth;\n" + SHOWN_GLSL \
+		+ "void vertex(){ POINT_SIZE = size; vec3 vp = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; dist = length(vp); depth = -vp.z; }\nvoid fragment(){\n#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\n\tALBEDO = col.rgb; ALPHA = col.a;\n#else\n" \
+		+ "#ifdef FOG\n\tvec3 sc = sh_show_fog(col.rgb, dist, depth);\n#else\n\tvec3 sc = sh_show(col.rgb);\n#endif\n\tvec4 s = shown(sc, col.a, SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX); ALBEDO = s.rgb; ALPHA = s.a;\n#endif\n}"
 	var mat := ShaderMaterial.new(); mat.shader = sh; mat.set_shader_parameter("col", Color(color.r, color.g, color.b, alpha)); mat.set_shader_parameter("size", size)
 	var n := MeshInstance3D.new(); n.mesh = m; n.material_override = mat; n.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 500, 800))
 	return n
@@ -651,6 +651,13 @@ global uniform float yard_fog_density;
 global uniform vec3 yard_fog_disp;
 global uniform vec3 yard_fog_scene;
 global uniform float yard_fog_end;
+global uniform float yard_fog_shown;
+// (1.82.0) stage 1 as the owner's file draws it: the AO layer multiplies what shows by its m (AoView.APPLY_SHADER's
+// shown_mul), after the see-through things. Its strength while it does so (0 while it does not) and its occlusion picture
+// (World sets both); and, on a see-through thing of stage 1's own (YardUltra), drawn before that multiply, 1
+global uniform float yard_ao_mul;
+global uniform sampler2D yard_ao_tex : filter_linear, repeat_disable;
+uniform float sh_ao = 0.0;
 const mat3 SH_RRT = mat3(vec3(0.59719 * 1.8, 0.35458 * 1.8, 0.04823 * 1.8), vec3(0.07600 * 1.8, 0.90834 * 1.8, 0.01566 * 1.8), vec3(0.02840 * 1.8, 0.13383 * 1.8, 0.83777 * 1.8));
 const mat3 SH_ODT = mat3(vec3(1.60475, -0.53108, -0.07367), vec3(-0.10208, 1.10813, -0.00605), vec3(-0.00327, -0.07276, 1.07602));
 // (their inverses, worked out once)
@@ -671,6 +678,12 @@ vec3 sh_unshow(vec3 s) {
 // Godot's own fog on a see-through thing at this distance, as the compatibility renderer lays it (World sets it to the
 // colour that tone maps to the browser game's fog)
 vec3 sh_fog(vec3 l, float far_m) { return mix(l, yard_fog_scene, smoothstep(0.0, yard_fog_end, far_m)); }
+// a see-through thing's colour as the screen shows it, fogged: Godot's fog as above, then shown; or (yard_fog_shown 1:
+// stage 1 as the owner's file draws it, 1.82.0) as three.js r128 fogs it, FogExp2 mixed into the shown colour at the depth
+vec3 sh_show_fog(vec3 l, float far_m, float depth_m) {
+	if (yard_fog_shown > 0.5) return mix(sh_show(l), yard_fog_disp, 1.0 - exp(-yard_fog_density * yard_fog_density * depth_m * depth_m));
+	return sh_show(sh_fog(l, far_m));
+}
 // what the screen shows under this pixel when the see-through things come: the solid world and the sky, and the fog layer's
 // fog over the world (not the sky dome, past Gfx.SKY_R from the middle)
 vec3 sh_under(vec2 suv, mat4 ipm, mat4 iv) {
@@ -682,6 +695,23 @@ vec3 sh_under(vec2 suv, mat4 ipm, mat4 iv) {
 	}
 	return b;
 }
+// (1.82.0) the AO layer's m under this pixel, for a see-through thing of stage 1's own while that layer multiplies what
+// shows (1 for everything else, and where it leaves the picture alone: nothing drawn, the sky dome, too faint to matter)
+float sh_ao_m(vec2 suv, mat4 ipm, mat4 iv) {
+	if (sh_ao < 0.5 || yard_ao_mul <= 0.0) return 1.0;
+	float d = texture(sh_depth, suv).r;
+	if (d <= 0.000001) return 1.0;
+	vec4 v = ipm * vec4(suv * 2.0 - 1.0, d, 1.0);
+	if (length((iv * vec4(v.xyz / v.w, 1.0)).xyz) > 370.0) return 1.0;
+	float m = mix(1.0, texture(yard_ao_tex, suv).r, yard_ao_mul);
+	return m >= 0.999 ? 1.0 : m;
+}
+// what that layer multiplies the light by, per channel, where what shows under the see-through things is B: the light
+// that shows B * m over the light that shows B (m itself where there is no light)
+vec3 sh_ao_r(vec3 B, float m) {
+	vec3 lb = sh_unshow(B);
+	return mix(vec3(m), sh_unshow(B * m) / max(lb, vec3(1e-6)), step(vec3(1e-6), lb));
+}
 // what a layer of screen colour c at alpha a writes (ALBEDO .rgb, ALPHA .a). Added on the screen (SHOWN_ADD, blend_add):
 // the light that makes the picture under it show plus c * a, at alpha 1. Mixed over it (blend_mix, 1.78.0): a colour and
 // how much of it. The colour is the point of the line from the light under it through the light that shows the mix
@@ -691,14 +721,21 @@ vec3 sh_under(vec2 suv, mat4 ipm, mat4 iv) {
 // a colour near its own, as three.js's do. Until 1.77.1 a mixed layer added the difference as well, worked out from the
 // picture under all of them: over a picture lit far past white (a wall lit by the muzzle), a few overlapping puffs took
 // away more red and green than there was, and left blue and black blotches (the owner's report, 1.78.0)
+// (1.82.0) Under the AO layer's multiply of what shows (sh_ao_m below 1: stage 1's own see-through things), the layer
+// writes for the light that shows its mix times m, before that layer multiplies it by sh_ao_r: a pool of lamplight on
+// the occluded ground round a pole's foot then shows (B + c a) m, as the owner's file's, not the light of B + c a
+// times what darkens B alone (in the shoulder of the tone curve that kept 2.6 times as much of the pool as there)
 vec4 shown(vec3 c, float a, vec2 suv, mat4 ipm, mat4 iv) {
 	vec3 B = sh_under(suv, ipm, iv);
+	float m = sh_ao_m(suv, ipm, iv);
 #ifdef SHOWN_ADD
+	if (m < 1.0) return vec4(sh_unshow(min(B + c * a, vec3(1.0)) * m) / max(sh_ao_r(B, m), vec3(1e-4)) - sh_unshow(B), 1.0);
 	return vec4(sh_unshow(min(B + c * a, vec3(1.0))) - sh_unshow(B), 1.0);
 #else
 	vec3 lb = sh_unshow(B);
 	vec3 ld = sh_unshow(mix(B, c, a));
 	vec3 cs = sh_unshow(c);
+	if (m < 1.0) { vec3 r = max(sh_ao_r(B, m), vec3(1e-4)); ld = sh_unshow(mix(B, c, a) * m) / r; cs = sh_unshow(c * m) / r; }
 	vec3 d = ld - lb;
 	float dd = dot(d, d);
 	float u = dd > 1e-10 ? max(dot(cs - lb, d) / dd, 1.0) : 1.0 / max(a, 0.001);
@@ -733,7 +770,7 @@ uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform vec3 uv_scale = vec3(1.0); uniform vec3 uv_offset = vec3(0.0);
 %s
-varying float dist;
+varying float dist; varying float depth;
 void vertex() {
 	UV = UV * uv_scale.xy + uv_offset.xy;
 #ifdef BILLBOARD
@@ -743,7 +780,7 @@ void vertex() {
 #endif
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 #endif
-	dist = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
+	vec3 vp = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; dist = length(vp); depth = -vp.z;
 }
 void fragment() {
 	vec4 c = albedo;
@@ -754,11 +791,12 @@ void fragment() {
 	c *= vec4(mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), COLOR.rgb)), COLOR.a);
 #endif
 	if (c.a <= 0.0) discard;
-	vec3 l = c.rgb;
 #ifdef FOG
-	l = sh_fog(l, dist);
+	vec3 sc = sh_show_fog(c.rgb, dist, depth);
+#else
+	vec3 sc = sh_show(c.rgb);
 #endif
-	vec4 s = shown(sh_show(l), min(c.a, 1.0), SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX); ALBEDO = s.rgb; ALPHA = s.a;
+	vec4 s = shown(sc, min(c.a, 1.0), SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX); ALBEDO = s.rgb; ALPHA = s.a;
 }
 """
 static var _see := {}

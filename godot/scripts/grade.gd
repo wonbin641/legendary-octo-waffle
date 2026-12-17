@@ -53,9 +53,13 @@ render_mode unshaded;
 uniform sampler2D scene : filter_linear, repeat_disable;
 uniform sampler2D bloom : filter_linear, repeat_disable;
 uniform float strength = 0.55; uniform float vig = 0.6; uniform float sat = 1.07;
+uniform float split = 0.0; uniform float curve = 0.0;   // (1.82.0: stage 1, the owner's file's own: cool shadows and warm lights, a gentle S-curve)
 void fragment() {
 	vec3 c = texture(scene, UV).rgb + texture(bloom, UV).rgb * strength;
-	float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, sat);
+	float l = dot(c, vec3(0.299, 0.587, 0.114));
+	c += split * mix(vec3(-0.010, -0.002, 0.018), vec3(0.018, 0.008, -0.008), smoothstep(0.18, 0.85, l));
+	c = mix(vec3(l), c, sat);
+	if (curve > 0.0) { c = clamp(c, 0.0, 1.0); c = mix(c, c * c * (3.0 - 2.0 * c), curve); }
 	vec2 q = UV - 0.5; c *= clamp(1.0 - dot(q, q) * vig, 0.0, 1.0);
 	c += (fract(sin(dot(FRAGCOORD.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
 	COLOR = vec4(c, 1.0);
@@ -130,13 +134,18 @@ func _on_visible() -> void:
 
 ## the browser game's Post.tune: daylight and the white lab bloom less and darken the corners less. Stage 5, this port's
 ## own room, keeps the light it was made with: no finishing pass
+## (1.82.0) stage 1 as the owner's file draws it brings that file's own (its style's "post"): a little more bloom from a lower
+## threshold, a softer vignette, fuller colour, cool shadows and warm lights (split) and a gentle S-curve (curve)
 func tune(style: Dictionary) -> void:
 	visible = allowed and level_post and not style.get("toy", false)
 	var day: bool = style.get("day", false) or style.get("lab", false)
+	var p: Dictionary = style.get("post", {})
+	_tuned = {"threshold": p.get("threshold", 0.9 if day else 0.76), "knee": p.get("knee", 0.08 if day else 0.14), "strength": p.get("strength", 0.3 if day else 0.55),
+		"vig": p.get("vig", 0.4 if day else 0.6), "sat": p.get("sat", 1.04 if day else 1.07)}
+	if not p.is_empty(): _tuned.split = p.get("split", 0.0); _tuned.curve = p.get("curve", 0.0)
 	if mat_bright:
-		mat_bright.set_shader_parameter("threshold", 0.9 if day else 0.76); mat_bright.set_shader_parameter("knee", 0.08 if day else 0.14)
+		mat_bright.set_shader_parameter("threshold", _tuned.threshold); mat_bright.set_shader_parameter("knee", _tuned.knee)
 	if mat_final:
-		mat_final.set_shader_parameter("strength", 0.3 if day else 0.55); mat_final.set_shader_parameter("vig", 0.4 if day else 0.6)
-		mat_final.set_shader_parameter("sat", 1.04 if day else 1.07)
-	_tuned = {"threshold": 0.9 if day else 0.76, "knee": 0.08 if day else 0.14, "strength": 0.3 if day else 0.55, "vig": 0.4 if day else 0.6, "sat": 1.04 if day else 1.07}
+		mat_final.set_shader_parameter("strength", _tuned.strength); mat_final.set_shader_parameter("vig", _tuned.vig); mat_final.set_shader_parameter("sat", _tuned.sat)
+		mat_final.set_shader_parameter("split", _tuned.get("split", 0.0)); mat_final.set_shader_parameter("curve", _tuned.get("curve", 0.0))
 var _tuned := {}

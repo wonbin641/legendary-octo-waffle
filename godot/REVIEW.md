@@ -6,7 +6,8 @@
 <https://wonbin641.github.io/legendary-octo-waffle/download/yarr07-code-review.zip>에서 바로 내려받을 수 있습니다(만든 때의 코드).
 스테이지 1(부두)의 맵만 떼어 다른 AI가 다시 만들어 보게 한 묶음은 `download/stage1-map.md`입니다
 (<https://wonbin641.github.io/legendary-octo-waffle/download/stage1-map.md>). three.js r128 HTML 보기 프로그램과 Godot 독립 프로젝트의
-코드, 위에서 본 지도, 그림이 들어 있습니다(1.81.0 때의 코드).
+코드, 위에서 본 지도, 그림이 들어 있습니다(1.81.0 때의 코드). 이 판의 주인이 그 묶음으로 만든 "울트라" 판(`Stage1_Map_Ultra.md`,
+원본 그대로 `tools/stage1_ultra/stage1-map-ultra.html`)을 받아 1.82.0부터 스테이지 1은 그 모습(눈 오는 밤)으로 그립니다: `yard_ultra.gd`.
 
 ## 한눈에
 
@@ -49,7 +50,7 @@
    `music.gd`(배경 음악: 스테이지 1의 테마곡, 스테이지 5의 행진곡, 종족 전투와 6-2의 음악)
 1. **게임 루프와 전투**: `main.gd`(화면 상태, 입력, 터치, 프레임), `pad.gd`(게임패드: 버튼이 대신하는 키의 표, 스틱 데드존, 버튼 이름, 1.71.0), `game.gd`(스테이지 진행, 처치·돈·결과), `player.gd`,
    `guns.gd`, `proj.gd`(유탄·로켓·적의 탄), `loot.gd`, `phys.gd`(충돌 상자·길 찾기 격자·광선), `picture.gd`(3D를 따로 그리는 뷰포트), `reward.gd`(보스 상자에서 나온 새 총과 6-A 전리품을 크게 보여 주는 카드), `errorwatch.gd`(스크립트 오류를 지켜봐 오류 카드를 띄움, 1.74.0)
-2. **맵과 스테이지 1~4**: `world.gd`(스테이지 짓기, 조명, 품질; 스테이지 1·1-1·1-2의 부두), `village.gd`(2), `lab.gd`(3, 3-2), `safari.gd`(3-1), `ship.gd`(4-1·4-2·4-3의 한 척의 배), `cutscene.gd`(들어갈 때와 나올 때의 컷신)
+2. **맵과 스테이지 1~4**: `world.gd`(스테이지 짓기, 조명, 품질; 스테이지 1·1-1·1-2의 부두), `yard_ultra.gd`(1.82.0: 스테이지 1을 주인의 파일대로: 그림 `art/stage1/`, 밤·바다·배, 가로등 빛 10개, 빛기둥, 눈; 그림 굽기 `tools/stage1_ultra/`), `village.gd`(2), `lab.gd`(3, 3-2), `safari.gd`(3-1), `ship.gd`(4-1·4-2·4-3의 한 척의 배), `cutscene.gd`(들어갈 때와 나올 때의 컷신)
 3. **적과 AI: 스테이지 1~4**: `enemies.gd`(사람·좀비와 공통 처리), `animals.gd`(동물·고릴라·탈것), `robots.gd`(우주선 로봇·보스 드론), `botlook.gd`, `bees.gd`·`beeart.gd`(4-2의 벌),
    `mite.gd`·`miteart.gd`(4-3의 보스 응애), `hpbar.gd`(모든 스테이지에서 머리 위에 뜨는 체력 막대)
 4. **스테이지 5: 장난감 방**: `toyroom.gd`(방: 부딪치는 것과 쓰임), `roomart.gd`·`roomkit.gd`·`roomtex.gd`(방의 모습, 1.67.0), `catart.gd`(투석기의 모습과 던질 때의 움직임, 1.72.0), `lampart.gd`(책상 스탠드의 모습과 오르는 디딤판, 1.73.0), `roomlight.gd`(방이 가리는 빛을 방의 모양에서 미리 구워 둔 것 `data/room_light.res`, 1.81.0; 굽기는 `tests/room_light_bake.tscn`)

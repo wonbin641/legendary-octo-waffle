@@ -1,0 +1,528 @@
+class_name YardUltra
+extends RefCounted
+## Stage 1 as the owner's file draws it (1.82.0, B-69, the owner's "스테이지1맵 이 첨부파일대로 해. 최고화질로 해.", with
+## Stage1_Map_Ultra.md: a three.js page of the same yard, drawn at its best). The yard is the browser game's to the last
+## container (seed 7: the same numbers in the same order, so every stack, crate, lamp and barrier stands where it stood
+## and every collider is the same); only the way it is drawn is the file's, in its default mood, "눈 오는 밤" (a snowy
+## night): its pictures (godot/art/stage1, baked from its canvases by tools/stage1_ultra), each with its bump map (made
+## into a normal map here) and its roughness map; new container colours, snow on the roofs, barriers, crates and walls;
+## ten lamp lights, a cone of light under each lamp and a glow round each bulb; red halos round the beacons; a sky with
+## clouds and the moon's glow; the lit city, the stars, the sea and a ship; two layers of falling snow; and its own
+## finishing pass (bloom, grading, occlusion: STAGE_STYLE[1] "post" and "ao"). World builds it where stage 1 asks
+## (its style's "ultra"); 1-1 and 1-2 keep the browser game's yard.
+
+const DIR := "res://art/stage1/"
+## the file's container colours (its CONT_COLORS), the browser game's order: a container's colour number is the same
+const COLORS := ["963a2b", "1f4b7a", "2d6342", "cf6b24", "6e7884", "1f6e78", "6b2638", "b5a684"]
+## the file's lamps: three.js point lights reaching 34 m with (1 - d/34)^1.85. Godot's falloff K (1 - (d/R)^4)^2 d^-a
+## fitted to it from 6 to 34 m: within 0.046, and 0.020 from 8 to 30 m. [K, R, a] (World.LAMP_K and the rest for the rest)
+const LAMP := [2.7058, 30.565, 0.7189]
+const LIGHTS := 10   # the file's real lights: the ten lamps nearest you (the browser game had six)
+
+# ---------------- pictures ----------------
+static var _tx := {}
+static func tex(n: String) -> Resource:
+	if not _tx.has(n): _tx[n] = load(DIR + n)
+	return _tx[n]
+## a bump map's slopes as a normal map. three.js tilts the surface by bumpScale times the height's change per metre (the
+## height in the picture's 0..1); per texel that is bumpScale over the metres a texel covers, which is `s` here. Made once
+## and kept (the bump maps come in as pictures, Godot's "Image" importer: see tools/stage1_ultra/pack.py)
+static func normal(bump: String, s: float) -> Texture2D:
+	var k := "%s@%.2f" % [bump, s]
+	if not _tx.has(k):
+		var img := (tex(bump) as Image).duplicate() as Image
+		img.bump_map_to_normal_map(s); img.generate_mipmaps()
+		_tx[k] = ImageTexture.create_from_image(img)
+	return _tx[k]
+## the pictures let go (another kind of place is built: see World.forget_textures), and the materials made with them
+static func forget() -> void: _tx.clear(); _doors.clear(); _roofs.clear()
+static func _v3(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
+
+## a MeshStandardMaterial of the file's: its picture, colour (three.js numbers), roughness and metalness, a bump map (and
+## its scale per texel, `s`), a roughness map, and the picture's repeat
+static func mat(map: String, color: Color, rough: float, metal: float, bump := "", s := 0.0, rough_map := "", rep := Vector3.ONE) -> StandardMaterial3D:
+	var m := Gfx.std(World.lin(color), rough, metal, tex(map) as Texture2D if map != "" else null)
+	m.uv1_scale = rep
+	if bump != "": m.normal_enabled = true; m.normal_texture = normal(bump, s)
+	if rough_map != "": m.roughness_texture = tex(rough_map) as Texture2D; m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	return m
+
+## a mesh with tangents (a normal map needs them): Gfx.box has none
+static func tangents(mesh: Mesh) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for i in mesh.get_surface_count():
+		var st := SurfaceTool.new(); st.create_from(mesh, i); st.generate_tangents(); st.commit(out)
+	return out
+static func box(size: Vector3) -> ArrayMesh: return tangents(Gfx.box(size))
+
+# ---------------- the yard's things, as the file makes them ----------------
+## the snowy ground: 240 m, the picture 16 times across (15 m a picture, 1024 texels: bump 0.032)
+static func ground() -> StandardMaterial3D:
+	return mat("snow_color.webp", Color.WHITE, 0.90, 0.02, "snow_bump.png", 0.032 * 1024.0 / 15.0, "snow_rough.png", Vector3(16, 16, 1))
+## the perimeter walls: concrete 34 times along and once up (4 m and 4.2 m a picture, 512 texels: bump 0.06), a little snow on them
+static func wall() -> StandardMaterial3D:
+	return mat("concrete_color.webp", Color("dde6f2"), 0.92, 0.0, "concrete_bump.png", 7.5, "", Vector3(34, 1, 1))
+## the quay's curb: the concrete once over its whole length, as the file has it (its bump the walls', near enough there)
+static func curb() -> StandardMaterial3D:
+	return mat("concrete_color.webp", Color("c9c6bd"), 0.9, 0.0, "concrete_bump.png", 7.5)
+static func bollard() -> StandardMaterial3D: return Gfx.std(World.lin("282c33"), 0.45, 0.68)
+static func crane() -> StandardMaterial3D: return Gfx.std(World.lin("cfa72c"), 0.48, 0.42)
+static func pole() -> StandardMaterial3D: return Gfx.std(World.lin("3b414c"), 0.45, 0.72)
+## the barriers: concrete in metres (the picture a metre across, 512 texels: bump 0.04), snow on them. The file makes its
+## concrete picture without telling three.js to repeat it (only the bump repeats), and three.js then holds a picture at its
+## edges: along a barrier's 3 m the picture runs from 1 down to -2, so two metres of each show its bottom row drawn out
+## (the damp base, its streaks running along) and the sloped faces its edge column. A material of Godot's repeats all its
+## pictures or none, so this one is a shader of its own, lit as the rest (Lambert, no fog of Godot's: Gfx.three_like):
+## 1.82.0, the barriers 16 shades darker than with the picture repeated, as the file's
+const JERSEY_SHADER := """
+shader_type spatial;
+render_mode diffuse_lambert, fog_disabled;
+uniform vec4 albedo : source_color = vec4(1.0);
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D bump : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+void fragment() {
+	ALBEDO = albedo.rgb * texture(tex, UV).rgb;
+	ROUGHNESS = 0.9; METALLIC = 0.0; SPECULAR = 0.5;
+	NORMAL_MAP = texture(bump, UV).rgb; NORMAL_MAP_DEPTH = 1.0;
+}
+"""
+static var _jersey_sh: Shader = null
+static func jersey() -> ShaderMaterial:
+	if _jersey_sh == null: _jersey_sh = Shader.new(); _jersey_sh.code = JERSEY_SHADER
+	var m := ShaderMaterial.new(); m.shader = _jersey_sh
+	m.set_shader_parameter("albedo", World.lin(Color("eef3fa"))); m.set_shader_parameter("tex", tex("concrete_color.webp"))
+	m.set_shader_parameter("bump", normal("concrete_bump.png", 0.04 * 512.0))
+	return m
+## the crates: 1.2 m a face, 256 texels (bump 0.04), snow on them
+static func crate() -> StandardMaterial3D:
+	return mat("crate_color.webp", Color("e6eef8"), 0.86, 0.0, "crate_bump.png", 0.04 * 256.0 / 1.2)
+static func paint() -> StandardMaterial3D: return Gfx.std(World.lin("d4a02e"), 0.72, 0.05)
+## the 07 on the ground: the file's stencil, worn. three.js lights the paint and mixes it over the snow as the screen
+## shows both; Godot mixes light, and over snow lit past white that left the paint about half as strong (the 07 faded).
+## On Forward+ Godot still lights the paint (its shine as well), but how much of it goes on is chosen so that the mix
+## shows what three.js's does: the paint as it will be lit, near enough (the light the snow under it has over the snow's
+## own colour, times the paint's: the light falls on both alike), mixed with the snow as the screen shows both (Gfx
+## SHOWN_GLSL); then the alpha whose mix of light shows nearest that (searched: the snow's light can be far past what
+## the screen shows, so it is not worked back from the screen). The compatibility renderer has the plain material
+const STENCIL_SHADER := """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_back, diffuse_lambert, specular_schlick_ggx;
+uniform sampler2D paint : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
+uniform sampler2D snow : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
+uniform float snow_size = 240.0; uniform float snow_rep = 16.0;
+%s
+varying float dist; varying float depth; varying vec3 wpos;
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 vp = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; dist = length(vp); depth = -vp.z;
+}
+void fragment() {
+	vec4 st = texture(paint, UV);
+	if (st.a <= 0.002) discard;
+	vec3 lit_snow = texture(sh_screen, SCREEN_UV).rgb;   // (the snow as lit, before the layers: the shadow, the fog)
+	vec3 snow_col = texture(snow, (wpos.xz + snow_size * 0.5) / snow_size * snow_rep).rgb;   // (the ground plane's own picture there)
+	vec3 p = sh_fog(st.rgb * lit_snow / max(snow_col, vec3(0.02)), dist);   // (the paint as Godot will light and fog it)
+	vec3 B = sh_under(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
+	vec3 F = lit_snow + sh_unshow(B) - sh_unshow(sh_show(lit_snow));   // (the light under it: the snow's, the fog layer's part added)
+	vec3 T = mix(B, sh_show_fog(st.rgb * lit_snow / max(snow_col, vec3(0.02)), dist, depth), st.a);
+	float lo = 0.0, hi = 1.0;
+	for (int i = 0; i < 12; i++) {
+		float m1 = mix(lo, hi, 0.381966), m2 = mix(lo, hi, 0.618034);
+		vec3 d1 = sh_show(mix(F, p, m1)) - T, d2 = sh_show(mix(F, p, m2)) - T;
+		if (dot(d1, d1) < dot(d2, d2)) hi = m2; else lo = m1;
+	}
+	ALBEDO = st.rgb; ROUGHNESS = 0.78; METALLIC = 0.0; ALPHA = 0.5 * (lo + hi);
+}
+"""
+static var _stencil_sh: Shader = null
+static func stencil() -> Material:
+	var m := Gfx.std(Color.WHITE, 0.78, 0.0, tex("stencil_07.webp") as Texture2D)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	if not Gfx.fplus: return m
+	if _stencil_sh == null: _stencil_sh = Shader.new(); _stencil_sh.code = STENCIL_SHADER % Gfx.SHOWN_GLSL
+	var sm := ShaderMaterial.new(); sm.shader = _stencil_sh
+	sm.set_shader_parameter("paint", m.albedo_texture); sm.set_shader_parameter("snow", tex("snow_color.webp"))
+	return sm
+
+## a container's three materials (Gfx.box3's surfaces: the doors' ends, top and bottom, the sides), as the file makes them:
+## the doors per colour, the roof per colour (its bump scaled for the length it lies on), the sides per colour and length
+## with the owner's code and serial painted on (the batch's own picture, baked in the browser game's order). The pictures:
+## a side 1536 or 768 texels for 12.19 or 6.06 m by 384 for 2.59 m (bump 0.075), a door 512 for 2.44 by 2.59 m (0.07),
+## a roof 512 along the length by 128 across 2.44 m (0.055)
+static var _doors := {}; static var _roofs := {}
+static func container(ci: int, long: bool) -> Array:
+	if not _doors.has(ci):
+		_doors[ci] = mat("door_%d.webp" % ci, Color.WHITE, 0.60, 0.45, "door_bump.png", 0.07 * 512.0 / 2.5, "door_rough.png")
+	var rk := "%d_%d" % [ci, 1 if long else 0]
+	if not _roofs.has(rk):
+		var ln := 12.19 if long else 6.06
+		_roofs[rk] = mat("roof_%d.webp" % ci, Color("e6effc"), 0.88, 0.35, "roof_bump.png", 0.055 * (512.0 / ln + 128.0 / 2.44) / 2.0)
+	var side := mat("side_%d_%d.webp" % [ci, 1 if long else 0], Color.WHITE, 0.62, 0.42, "side_bump_%s.png" % ("long" if long else "short"),
+		0.075 * ((1536.0 if long else 768.0) / (12.19 if long else 6.06) + 384.0 / 2.59) / 2.0, "side_rough_%s.png" % ("long" if long else "short"))
+	return [_doors[ci], _roofs[rk], side]
+
+## the jersey barrier as three.js's ExtrudeGeometry makes it from the browser game's profile: 3 m long with a bevel 0.02 m
+## deep and 0.015 m out in two steps at each end, flat-shaded, textured in metres (its WorldUVGenerator), centred
+static func jersey_mesh() -> ArrayMesh:
+	var prof := PackedVector2Array([Vector2(-0.32, 0), Vector2(0.32, 0), Vector2(0.3, 0.08), Vector2(0.12, 0.3), Vector2(0.1, 0.82), Vector2(-0.1, 0.82), Vector2(-0.12, 0.3), Vector2(-0.3, 0.08)])
+	var n := prof.size()
+	# the bevel's rings: each point pushed out along its corner's mitre (three.js getBevelVec: one unit off both edges, at
+	# most the square root of 2), by the step's size; the steps at a quarter circle, as three.js lays them
+	var mv := PackedVector2Array()
+	for i in n:
+		var e0 := (prof[i] - prof[(i - 1 + n) % n]).normalized(); var e1 := (prof[(i + 1) % n] - prof[i]).normalized()
+		var o0 := Vector2(e0.y, -e0.x); var o1 := Vector2(e1.y, -e1.x)   # (outward: the profile runs anticlockwise)
+		var m := o0 + o1; m = m / maxf(m.dot(o1), 1e-4)
+		if m.length_squared() > 2.0: m = m.normalized() * sqrt(2.0)
+		mv.push_back(m)
+	var q := PI / 4.0
+	var layers := [[-0.02, 0.0], [-0.02 * cos(q), 0.015 * sin(q)], [0.0, 0.015], [3.0, 0.015], [3.0 + 0.02 * cos(q), 0.015 * sin(q)], [3.02, 0.0]]
+	var rings: Array[PackedVector3Array] = []
+	for L: Array in layers:
+		var r := PackedVector3Array()
+		for i in n: var p := prof[i] + mv[i] * float(L[1]); r.push_back(Vector3(p.x, p.y, float(L[0])))
+		rings.push_back(r)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for li in layers.size() - 1:
+		var r0 := rings[li]; var r1 := rings[li + 1]
+		for i in n:
+			var j := (i + 1) % n
+			var a := r0[i]; var b := r0[j]; var c := r1[j]; var d := r1[i]
+			var ed := prof[j] - prof[i]; var out := Vector3(ed.y, -ed.x, 0.0)
+			var flat := absf(a.y - b.y) < absf(a.x - b.x)   # (WorldUVGenerator: across along x or along y, and along the length)
+			_jtri(st, [a, b, d], flat, out); _jtri(st, [b, c, d], flat, out)
+	var caps := Geometry2D.triangulate_polygon(prof)
+	for z: float in [-0.02, 3.02]:
+		for t in range(0, caps.size(), 3):
+			var pts := []
+			for k in 3: pts.push_back(Vector3(prof[caps[t + k]].x, prof[caps[t + k]].y, z))
+			_jtri(st, pts, true, Vector3(0, 0, signf(z - 1.5)), true)
+	st.generate_tangents()
+	return st.commit()
+## one of its triangles, turned to face `out` (Godot's front faces turn clockwise), flat, with three.js's texture coordinates
+## as Godot reads a picture: three.js turns a picture upside down as it takes it in (flipY), so its v is 1 - v here. With
+## the picture repeated that only mirrored it; held at its edges (jersey()) it picks the row drawn out: the bottom one
+static func _jtri(st: SurfaceTool, p: Array, flat: bool, out: Vector3, cap := false) -> void:
+	var fn: Vector3 = (p[1] - p[0]).cross(p[2] - p[0])
+	if fn.length_squared() < 1e-14: return
+	if fn.dot(out) > 0.0: p = [p[0], p[2], p[1]]; fn = -fn
+	st.set_normal(-fn.normalized())
+	for v: Vector3 in p:
+		st.set_uv(Vector2(v.x, 1.0 - v.y) if cap else Vector2(v.x if flat else v.y, v.z)); st.add_vertex(v + Vector3(0, 0, -1.5))
+
+# ---------------- light: cones, pools, glows, halos ----------------
+## a glow facing you (a three.js Sprite, additive, without fog): the bulbs' and the beacons'
+static func glow(map: String, size: float, opacity := 1.0) -> Array:
+	var q := QuadMesh.new(); q.size = Vector2(size, size)
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_texture = tex(map) as Texture2D; m.albedo_color = Color(1, 1, 1, opacity)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.disable_fog = true
+	return [q, ao_aware(Gfx.see_through(m))]
+static func halo(at: Node3D, size: float) -> MeshInstance3D:
+	var g := glow("glow_red.webp", size); var h := MeshInstance3D.new(); h.mesh = g[0]; h.material_override = g[1]
+	h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; at.add_child(h)   # (on the beacon: it blinks with it)
+	return h
+## the pool of light under a lamp: the file's picture in the lamp's colour, added, with fog
+static func pool(lamp: Color, opacity: float) -> Material:
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_texture = tex("glow_pool.webp") as Texture2D
+	var c := World.lin(lamp); m.albedo_color = Color(c.r, c.g, c.b, opacity)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	return ao_aware(Gfx.see_through(m))
+## (1.82.0) the file multiplies its whole picture by its occlusion after these, as the AO layer here multiplies what shows
+## on stage 1 (World): a see-through thing of this stage's own writes for that (Gfx.SHOWN_GLSL's sh_ao; Forward+ only)
+static func ao_aware(m: Material) -> Material:
+	if m is ShaderMaterial: (m as ShaderMaterial).set_shader_parameter("sh_ao", 1.0)
+	return m
+
+## the cone of light under a lamp (the file's coneMat, a three.js ShaderMaterial not tone mapped): strongest a little
+## below the lamp, gone at the ground and at the lamp, brightest where you look through its side square on. It writes
+## the lamp's colour times alpha with alpha, additively: alpha squared of the colour is added to the screen
+const CONE_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
+uniform vec3 col; uniform float op; uniform float exposure = 1.0;
+varying float h;
+#define SHOWN_ADD
+%s
+%s
+%s
+void vertex() { h = (VERTEX.y + 7.7) / 15.4; }   // (1 at the tip by the lamp, 0 at the ground)
+void fragment() {
+	float vert = pow(smoothstep(0.0, 0.96, h), 1.45) * (1.0 - smoothstep(0.92, 1.0, h));
+	float edge = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 1.75);
+	float a = vert * edge * op;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALBEDO = albedo_of(unshow(col * a)); ALPHA = a;
+#else
+	ALBEDO = shown(col, a * a, SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX).rgb; ALPHA = 1.0;   // (added as shown: Gfx.SHOWN_GLSL)
+#endif
+}
+"""
+static var _cone_sh: Shader = null
+static func cone(lamp: Color, opacity: float, exposure: float) -> ShaderMaterial:
+	if _cone_sh == null: _cone_sh = Shader.new(); _cone_sh.code = CONE_SHADER % [Gfx.ALBEDO_GLSL, Gfx.UNSHOW_GLSL, Gfx.SHOWN_GLSL]
+	var m := ShaderMaterial.new(); m.shader = _cone_sh
+	m.set_shader_parameter("col", Vector3(lamp.r, lamp.g, lamp.b)); m.set_shader_parameter("op", opacity); m.set_shader_parameter("exposure", Gfx.exposure(exposure))
+	ao_aware(m); return m
+static func cone_mesh() -> CylinderMesh:
+	var cm := CylinderMesh.new(); cm.top_radius = 0.0; cm.bottom_radius = 7.8; cm.height = 15.4; cm.radial_segments = 36; cm.rings = 0; cm.cap_top = false; cm.cap_bottom = false
+	return cm
+
+# ---------------- the sky ----------------
+## the file's sky: from the horizon to the zenith, the city's glow low down, the moon's glow round it, and thin clouds
+## drifting across, lit from the moon's side. Seen from where you stand (the dome stays round the middle of the map, as
+## the browser game's; this one looks along the line from your eye), tone mapped as the rest
+const SKY_SHADER := """
+shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, fog_disabled, cull_front, depth_draw_never, shadows_disabled;
+#else
+render_mode unshaded, fog_disabled, cull_front, shadows_disabled;
+#endif
+uniform vec3 horizon; uniform vec3 zenith; uniform vec3 glow; uniform vec3 cloud;
+uniform vec3 moon_dir = vec3(-0.498161, 0.613121, -0.613121);   // (-130, 160, -160), where the moon hangs
+uniform float time = 0.0;
+%s
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+float noise(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) {
+	float v = 0.0, a = 0.5;
+	mat2 m = mat2(vec2(0.80, -0.60), vec2(0.60, 0.80));
+	for (int i = 0; i < 4; i++) { v += a * noise(p); p = m * p * 2.03; a *= 0.5; }
+	return v;
+}
+void fragment() {
+	vec3 d = normalize(mat3(INV_VIEW_MATRIX) * VERTEX);
+	float h = d.y;
+	vec3 col = mix(horizon, zenith, smoothstep(0.0, 0.58, max(h, 0.0)));
+	col += glow * exp(-max(h, 0.0) * 9.0) * smoothstep(-0.08, 0.02, h);
+	float md = max(dot(d, moon_dir), 0.0);
+	col += vec3(0.055, 0.075, 0.13) * pow(md, 12.0) * smoothstep(-0.05, 0.12, h);
+	col += vec3(0.09, 0.11, 0.18) * pow(md, 64.0);
+	if (h > 0.02) {
+		vec2 cuv = d.xz / (h + 0.16) * 1.45 + vec2(time * 0.0045, time * 0.0018);
+		float c = fbm(cuv);
+		float mask = smoothstep(0.46, 0.78, c) * smoothstep(0.02, 0.22, h) * (1.0 - smoothstep(0.25, 0.95, h));
+		col = mix(col, cloud * (pow(md, 4.0) * 0.9 + 0.35) + glow * 0.35 * (1.0 - h), mask * 0.42);
+	}
+	ALBEDO = albedo_of(col);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALPHA = 1.0;
+#endif
+}
+"""
+
+# ---------------- the sea ----------------
+## the file's harbour water (a ShaderMaterial of its own): waves that lift the plane, ripples that tilt its light, the sky
+## in it at a glance, the moon's glints, the quay lamps' warm streaks, the ship's red beacon, and its own fog mixed in
+## before tone mapping (so the far sea goes paler than the yard's fog). Drawn after the fog layer, which would fog it twice
+const WATER_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_always, cull_back, fog_disabled, shadows_disabled;
+uniform float time = 0.0; uniform float fog_density = 0.0152;
+uniform vec3 deep; uniform vec3 spec; uniform vec3 fog_col;
+uniform vec3 moon_dir = vec3(-0.486664, 0.811107, -0.324443);
+varying vec3 world;
+%s
+float wave(vec2 p, float t) {
+	return sin(p.x * 0.35 + p.y * 0.22 + t * 1.35) * 0.45 + sin(p.x * -0.28 + p.y * 0.44 + t * 1.05) * 0.30
+		+ sin(p.x * 0.85 - p.y * 0.65 + t * 2.15) * 0.15 + sin(p.x * 1.7 + p.y * 1.3 - t * 2.8) * 0.08;
+}
+void vertex() {
+	// (Godot's plane lies in x and z; three.js's lay in x and y, its y our -z, and the waves lifted it along its z, our y)
+	VERTEX.y += sin(VERTEX.x * 0.14 + time * 1.1) * 0.16 + cos(-VERTEX.z * 0.11 - time * 0.85) * 0.12;
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec2 uv = world.xz; float e = 0.22;
+	float h = wave(uv, time);
+	float hx = wave(uv + vec2(e, 0.0), time) - h;
+	float hz = wave(uv + vec2(0.0, e), time) - h;
+	vec3 N = normalize(vec3(-hx * 1.6, 1.0, -hz * 1.6));
+	vec3 V = normalize(CAMERA_POSITION_WORLD - world);
+	float fres = pow(1.0 - max(dot(N, V), 0.0), 4.0);
+	vec3 col = mix(deep, vec3(0.045, 0.075, 0.13), fres * 0.85);
+	vec3 H = normalize(moon_dir + V);
+	col += vec3(0.65, 0.78, 1.0) * pow(max(dot(N, H), 0.0), 96.0) * 0.85;
+	for (int i = -1; i <= 1; i++) {
+		vec3 lp = vec3(40.0, 15.0, float(i) * 22.0);
+		vec3 L = normalize(lp - world); float d = length(lp - world);
+		float att = clamp(1.0 - d / 120.0, 0.0, 1.0);
+		col += spec * pow(max(dot(N, normalize(L + V)), 0.0), 42.0) * att * att * 0.52;
+	}
+	float rd = length(world.xz - vec2(96.0, 88.0));
+	col += vec3(0.6, 0.08, 0.06) * exp(-rd * 0.045) * (0.35 + 0.65 * fres) * 0.25;
+	float dist = length(CAMERA_POSITION_WORLD - world);
+	col = mix(col, fog_col, clamp(1.0 - exp(-pow(fog_density * dist, 2.0)), 0.0, 1.0));
+	ALBEDO = albedo_of(col); ALPHA = 1.0;
+}
+"""
+
+# ---------------- snow ----------------
+## the file's snow: flakes falling at their own speed, swaying on two slow waves and blown east at 0.55 m/s, wrapping
+## round a square over the yard; one that lands is let go again from the top at a new place. The file moves each flake
+## on the CPU every frame; here each one's place is worked out from the time alone (its fall so far: which fall this is
+## gives it its place, and the sway and the wind are summed from when it was let go), so they cost nothing to move. A
+## three.js PointsMaterial with its size shrinking with distance (size × the picture's height / 2 / depth), fog on
+const SNOW_SHADER := """
+shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+#else
+render_mode unshaded, fog_disabled, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+#endif
+uniform vec4 col : source_color;
+uniform sampler2D flake : source_color, filter_linear_mipmap, hint_default_white;
+uniform float size = 0.36; uniform float time = 0.0;
+uniform float spread = 72.0; uniform float height = 34.0; uniform float sway = 0.95; uniform float vmin = 1.5; uniform float vmax = 2.8;
+varying float dist; varying float depth;
+#define FOG
+%s
+float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+void vertex() {
+	// each flake's own numbers: VERTEX x and z (where it first falls, 0..1), y (its sway's phase, 0..1); UV its speed and
+	// how far into its first fall it is, UV2 where it is let go from (height - 1 to height + 2)
+	float vel = mix(vmin, vmax, UV.x), ph = VERTEX.y * 6.2831853;
+	float top = height - 1.0 + 3.0 * UV2.x, span = top - 0.05;
+	float c = time * vel / span + UV.y, k = floor(c);
+	float ts = (k - UV.y) * span / vel;   // when this fall began
+	vec2 p0 = k < 0.5 ? VERTEX.xz : vec2(hash12(vec2(VERTEX.x * 113.1 + k * 1.618, VERTEX.z * 71.7 + k * 0.737)), hash12(vec2(VERTEX.z * 97.3 - k * 1.414, VERTEX.x * 53.9 + k * 2.236)));
+	float x = (p0.x * 2.0 - 1.0) * spread + 0.55 * (time - ts) + sway * (cos(0.9 * ts + ph) - cos(0.9 * time + ph)) / 0.9;
+	float z = (p0.y * 2.0 - 1.0) * spread + sway * 0.7 * (sin(0.75 * time + 1.3 * ph) - sin(0.75 * ts + 1.3 * ph)) / 0.75;
+	VERTEX = vec3(mod(x + spread, 2.0 * spread) - spread, top - fract(c) * span, mod(z + spread, 2.0 * spread) - spread);
+	vec3 vp = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	dist = length(vp); depth = -vp.z;
+	POINT_SIZE = size * VIEWPORT_SIZE.y * 0.5 / max(-vp.z, 0.01);
+}
+void fragment() {
+	vec4 c = col * texture(flake, vec2(POINT_COORD.x, 1.0 - POINT_COORD.y));
+	if (c.a <= 0.002) discard;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALBEDO = c.rgb; ALPHA = c.a;
+#else
+	vec4 s = shown(sh_show_fog(c.rgb, dist, depth), c.a, SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX); ALBEDO = s.rgb; ALPHA = s.a;
+#endif
+}
+"""
+static var _snow_sh: Shader = null
+## a layer of snow: so many flakes of this size, falling at speeds between these, swaying so much, so opaque, over a
+## square so wide, let go from about so high
+static func snow(count: int, size: float, vmin: float, vmax: float, sway: float, opacity: float, spread: float, height: float) -> MeshInstance3D:
+	if _snow_sh == null: _snow_sh = Shader.new(); _snow_sh.code = SNOW_SHADER % Gfx.SHOWN_GLSL
+	var vs := PackedVector3Array(); var u1 := PackedVector2Array(); var u2 := PackedVector2Array()
+	var rr := RandomNumberGenerator.new(); rr.seed = FX_SEED + count   # (its own numbers: the game's own draws, and so the fights, untouched)
+	for i in count:
+		vs.push_back(Vector3(rr.randf(), rr.randf(), rr.randf())); u2.push_back(Vector2(rr.randf(), 0.0))
+		# (into its fall as the file starts them, anywhere from 0.2 m to the top: the top's share)
+		var top := height - 1.0 + 3.0 * u2[i].x; u1.push_back(Vector2(rr.randf(), clampf((top - rr.randf_range(0.2, height)) / (top - 0.05), 0.0, 0.999)))
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = vs; a[Mesh.ARRAY_TEX_UV] = u1; a[Mesh.ARRAY_TEX_UV2] = u2
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, a)
+	var sm := ShaderMaterial.new(); sm.shader = _snow_sh
+	var c := World.lin("f0f6ff"); sm.set_shader_parameter("col", Color(c.r, c.g, c.b, opacity)); sm.set_shader_parameter("flake", tex("glow_flake.webp")); ao_aware(sm)
+	for kv: Array in [["size", size], ["spread", spread], ["height", height], ["sway", sway], ["vmin", vmin], ["vmax", vmax]]: sm.set_shader_parameter(kv[0], kv[1])
+	var n := MeshInstance3D.new(); n.name = "Snow"; n.mesh = m; n.material_override = sm; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 500, 800)); n.layers = 1 << (Gfx.MAIN_ONLY - 1)   # (not in the occlusion's depth picture)
+	return n
+
+# ---------------- the night round the yard: built once ----------------
+var root: Node3D
+var sky: ShaderMaterial
+var water: ShaderMaterial
+var mast: MeshInstance3D
+var stars: Array[MeshInstance3D] = []
+var _t := 0.0
+
+## the file draws its city, stars and ship from its own generator (mulberry32 from 20261217, the one that paints its
+## textures), so the night has its own shape; these are how many numbers it had drawn when each part began (bake.js
+## counts them: tools/stage1_ultra/bake.json "night"). Its state only steps by 0x6D2B79F5 a draw, so the game starts
+## each part where the file did without drawing what came before (the textures in between are baked)
+const FX_SEED := 20261217
+const FX_AT := {"city": 560010, "moon": 564683, "deck": 564795, "bridge": 565262, "end": 565547}
+## the generator as the file had it after so many draws
+static func fx_at(n: int) -> World.Rng:
+	var r := World.Rng.new(0); r.s = (FX_SEED + n * 0x6D2B79F5) & 0xFFFFFFFF
+	return r
+var fx_ok := {}   # (each part drew as many numbers as the file's did: the generator ends where the next part begins)
+
+## the file's backdrop: the city round the yard (64 blocks, their lit windows warm and cool), the stars in three colours,
+## the moon, the sea and the container ship at the quay with its bridge lit and its red beacon. As the browser game's
+## night: the city, its windows, the stars and the moon take no fog (after the fog layer); the ship and its windows do
+func _init(w: World) -> void:
+	root = Node3D.new(); root.name = "UltraNight"; root.visible = false; w.add_child(root)
+	sky = ShaderMaterial.new(); var ssh := Shader.new(); ssh.code = SKY_SHADER % Gfx.ALBEDO_GLSL; sky.shader = ssh; sky.render_priority = Gfx.PRIO_SKY
+	var sil_a := Gfx.backdrop(Gfx.unlit(World.lin(Color(0.006, 0.009, 0.018)), false)); var sil_b := Gfx.backdrop(Gfx.unlit(World.lin(Color(0.011, 0.015, 0.029)), false))
+	var st_a := SurfaceTool.new(); st_a.begin(Mesh.PRIMITIVE_TRIANGLES); var st_b := SurfaceTool.new(); st_b.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var warm := PackedVector3Array(); var cool := PackedVector3Array()
+	var fx := fx_at(FX_AT.city)
+	for i in 64:
+		var a := (i / 64.0) * TAU; var r := fx.rng(195, 245); var h := fx.rng(10, 58); var bw := fx.rng(10, 24)
+		if cos(a) > 0.55: continue   # (the sea side stays open)
+		var pos := Vector3(cos(a) * r, h / 2 - 2, sin(a) * r)
+		var bm := BoxMesh.new(); bm.size = Vector3(bw, h, fx.rng(10, 22))
+		(st_b if i % 3 else st_a).append_from(bm, 0, Transform3D(Basis.IDENTITY, pos).looking_at(Vector3(0, h / 2, 0), Vector3.UP))
+		for k in ceili(h / 3.2):
+			if fx.next() < 0.34:
+				var warm_one := fx.next() < 0.72
+				(warm if warm_one else cool).push_back(Vector3(pos.x + fx.rng(-bw / 2, bw / 2) * 0.8, fx.rng(1.5, h - 2), pos.z + fx.rng(-3, 3)))
+	for pair in [[st_a, sil_a], [st_b, sil_b]]:
+		var mi := MeshInstance3D.new(); mi.mesh = pair[0].commit(); mi.material_override = pair[1]; root.add_child(mi)
+	root.add_child(Gfx.points(warm, World.lin("ffc67d"), 2.2)); root.add_child(Gfx.points(cool, World.lin("bcd8ff"), 1.8))
+	var sp: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+	for i in 1100:
+		var a := fx.rng(0, TAU); var e := fx.rng(0.10, 1.45); var t := fx.next()
+		sp[0 if t < 0.35 else (1 if t < 0.78 else 2)].push_back(Vector3(cos(a) * cos(e), sin(e), sin(a) * cos(e)) * 340.0)
+	for k in 3:
+		var s := Gfx.points(sp[k], World.lin([Color(0.72, 0.82, 1.0), Color(0.95, 0.96, 1.0), Color(1.0, 0.88, 0.70)][k]), 1.5, 0.42); root.add_child(s); stars.push_back(s)
+	fx_ok.city = fx.s == fx_at(FX_AT.moon).s   # (then the file paints its moon from the same numbers: baked)
+	var mq := QuadMesh.new(); mq.size = Vector2(68, 68)
+	var mm := StandardMaterial3D.new(); mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mm.albedo_texture = tex("moon.webp") as Texture2D; mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; mm.disable_fog = true; mm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var ms := MeshInstance3D.new(); ms.name = "Moon"; ms.mesh = mq; ms.material_override = Gfx.see_through(mm); ms.position = Vector3(-130, 160, -160); root.add_child(ms)
+	# the sea: 340 by 520 m in 64 by 64 squares, east of the quay
+	var wp := PlaneMesh.new(); wp.size = Vector2(340, 520); wp.subdivide_width = 63; wp.subdivide_depth = 63
+	water = ShaderMaterial.new(); var wsh := Shader.new(); wsh.code = WATER_SHADER % Gfx.ALBEDO_GLSL; water.shader = wsh; water.render_priority = Gfx.PRIO_BACKDROP
+	var wm := MeshInstance3D.new(); wm.name = "Sea"; wm.mesh = wp; wm.material_override = water; wm.position = Vector3(67 + 170, -2.4, 0); wm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wm.custom_aabb = AABB(Vector3(-180, -5, -270), Vector3(360, 10, 540)); root.add_child(wm)
+	# the ship
+	var hull := MeshInstance3D.new(); hull.mesh = Gfx.merge_boxes([[32, 15, 230, 0, 5, 0], [26, 4, 20, 0, 4, 118], [24, 26, 18, 0, 25, 88], [18, 8, 12, 0, 42, 88]])
+	hull.material_override = Gfx.std(World.lin("2c1f22"), 0.72, 0.35); hull.position = Vector3(96, 0, 0); root.add_child(hull)
+	var xf := []; var cols := []
+	fx = fx_at(FX_AT.deck)
+	var z := -100.0
+	while z < 75 and xf.size() < 360:
+		var x := -13.0
+		while x <= 13 and xf.size() < 360:
+			for k in 2 + int(fx.next() * 4):
+				if xf.size() >= 360: break
+				xf.push_back(Transform3D(Basis.IDENTITY, Vector3(96 + x, 13.8 + k * 2.6, z)))
+				var c := Color(COLORS[int(fx.next() * 8)]); cols.push_back(World.lin(Color(c.r * 0.82, c.g * 0.82, c.b * 0.82)))   # (an instance colour is read as a screen colour)
+			x += 2.5
+		z += 12.6
+	fx_ok.deck = fx.s == fx_at(FX_AT.bridge).s
+	var bm2 := BoxMesh.new(); bm2.size = Vector3(2.44, 2.59, 12.19)
+	var deck := Gfx.multimesh(bm2, xf, cols); var dm := Gfx.std(World.lin("6b453d"), 0.65, 0.25); dm.vertex_color_use_as_albedo = true; dm.vertex_color_is_srgb = true; deck.material_override = dm; root.add_child(deck)
+	var bw2 := PackedVector3Array()
+	for i in 95: bw2.push_back(Vector3(96 + fx.rng(-11.5, 11.5), fx.rng(15, 36.5), 78.8 - fx.rng(0, 0.3)))
+	fx_ok.bridge = fx.s == fx_at(FX_AT.end).s
+	root.add_child(Gfx.points(bw2, World.lin("fff1c9"), 2.6, 1.0, true))   # (the ship's windows do take fog)
+	mast = MeshInstance3D.new(); mast.name = "Mast"; var sm := SphereMesh.new(); sm.radius = 0.75; sm.height = 1.5; sm.radial_segments = 12; sm.rings = 8
+	mast.mesh = sm; mast.material_override = Gfx.backdrop(Gfx.unlit(World.lin("ff3b3b"), false)); mast.position = Vector3(96, 47, 88); root.add_child(mast)
+	halo(mast, 9.0)
+
+## stage 1's light and air on the sky, the sea and the stars (its style: STAGE_STYLE[1])
+func tune(S: Dictionary) -> void:
+	sky.set_shader_parameter("horizon", _v3(S.horizon)); sky.set_shader_parameter("zenith", _v3(S.zenith))
+	sky.set_shader_parameter("glow", _v3(S.glow)); sky.set_shader_parameter("cloud", _v3(S.cloud))
+	water.set_shader_parameter("deep", _v3(S.water[0])); water.set_shader_parameter("spec", _v3(S.water[1]))
+	water.set_shader_parameter("fog_col", _v3(S.fog)); water.set_shader_parameter("fog_density", float(S.density))
+
+## the time the sky's clouds, the sea and the snow move by (the game's clock, as the beacons blink by)
+func update(t: float, snow_layers: Array) -> void:
+	_t = fmod(t, 36000.0)
+	sky.set_shader_parameter("time", _t); water.set_shader_parameter("time", _t)
+	for s in snow_layers:
+		if is_instance_valid(s): ((s as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("time", _t)

@@ -110,9 +110,16 @@ func follow(main_cam: Camera3D, window: Vector2i) -> void:
 	cam.global_transform = main_cam.global_transform; cam.fov = main_cam.fov; cam.near = main_cam.near; cam.far = main_cam.far; cam.keep_aspect = main_cam.keep_aspect
 
 ## the browser game's Post.tune for the occlusion: daylight and the white lab reach a little further and press less
+## (1.82.0) stage 1 as the owner's file draws it brings that file's own (its style's "ao": radius, intensity, how far off it
+## still reaches, how far across the screen, how strongly it is multiplied in)
 func tune(style: Dictionary) -> float:
 	var day: bool = style.get("day", false) or style.get("lab", false)
+	var a: Array = style.get("ao", [])
+	if not a.is_empty():
+		mat.set_shader_parameter("radius", a[0]); mat.set_shader_parameter("intensity", a[1]); mat.set_shader_parameter("max_dist", a[2]); mat.set_shader_parameter("max_px", a[3])
+		return a[4]
 	mat.set_shader_parameter("radius", 1.0 if day else 0.85); mat.set_shader_parameter("intensity", 1.2 if day else 1.3)
+	mat.set_shader_parameter("max_dist", 42.0); mat.set_shader_parameter("max_px", 48.0)
 	return 0.85 if day else 0.9   # how strongly it is multiplied in
 
 ## the layer that lays it over the main picture, as the browser game's aoMul: the blurred occlusion, enlarged smoothly from
@@ -125,6 +132,8 @@ uniform sampler2D ao_tex : filter_linear, repeat_disable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform float strength = 0.9; uniform float flip = 0.0; uniform float exposure = 1.0;   // (screen to screen: the same way up)
 uniform float ao_gamma = 2.2;
+uniform float shown_mul = 0.0;   // (1.82.0) stage 1: m times what shows on the screen, as the owner's file multiplies it
+%s
 %s
 %s
 float apply(vec2 suv, mat4 ipm, mat4 iv) {
@@ -143,6 +152,15 @@ void fragment() {
 	ALBEDO = albedo_of(unshow(vec3(m))); ALPHA = 1.0;   // tone mapped on the way out, it comes to m itself: the multiplier
 #else
 	ALBEDO = vec3(pow(m, ao_gamma)); ALPHA = 1.0;   // (Forward+ multiplies the light before tone mapping: m on the screen is about m^gamma of the light)
+	if (shown_mul > 0.5) {
+		// stage 1 (1.82.0): three.js multiplied the finished picture, what shows, by m; m^gamma of the light darkens a dark
+		// side more than that and the lit snow less (a ship's hull 10 shades darker than the owner's file at the quay).
+		// What shows under this pixel when this layer comes is the solid world with the fog layer's fog over it (sh_under),
+		// and the light there is the light that shows it (the fog layer wrote it so): the light that shows B * m is that
+		// light times this, per channel
+		// (the see-through things of stage 1's own wrote for this: Gfx.SHOWN_GLSL's shown)
+		ALBEDO = sh_ao_r(sh_under(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX), m);
+	}
 #endif
 }
 """

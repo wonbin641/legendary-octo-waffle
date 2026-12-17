@@ -107,7 +107,8 @@ uniform float map_size = 2048.0;
 uniform float flip = 0.0;
 uniform vec3 moon_dir; uniform vec3 moon_col;
 uniform vec3 hemi_sky; uniform vec3 hemi_ground;
-uniform vec4 lamp_pos[6]; uniform vec3 lamp_col;
+uniform vec4 lamp_pos[10]; uniform vec3 lamp_col;
+uniform vec3 fill_dir = vec3(0.0, 1.0, 0.0); uniform vec3 fill_col = vec3(0.0);   // (1.82.0: stage 1's light from the city, no shadow)
 uniform float lamp_range = 26.75; uniform float lamp_atten = 0.82;
 uniform float exposure = 1.0;
 uniform float bias = 0.0006; uniform float normal_bias = 0.03;
@@ -149,13 +150,13 @@ vec4 shade(vec2 suv, vec2 vsize, mat4 ipm, mat4 iv) {
 	if (v >= 0.999) return vec4(0.0);
 	vec3 H = mix(hemi_ground, hemi_sky, 0.5 * n.y + 0.5);
 	vec3 Li = vec3(0.0);
-	for (int i = 0; i < 6; i++) {
+	for (int i = 0; i < 10; i++) {
 		vec3 l = lamp_pos[i].xyz - p; float dl = length(l);
 		float nd = dl / lamp_range; nd *= nd; nd *= nd; nd = max(1.0 - nd, 0.0); nd *= nd;
 		Li += lamp_col * lamp_pos[i].w * nd * pow(max(dl, 0.0001), -lamp_atten) * max(dot(n, l / max(dl, 0.0001)), 0.0);
 	}
 	vec3 M = moon_col * nl;
-	vec3 base = H + Li;
+	vec3 base = H + Li + fill_col * max(dot(n, fill_dir), 0.0);
 	// the moon's gloss (three.js GGX, as Godot's directional light at gloss 1.0), reckoned for a rough dielectric
 	// (roughness 0.9, as most of what lies in the yard) and taken at half, which is what matches the browser game's shadows
 	// on its asphalt seen low along the ground: it goes out whole in the shadow, the diffuse light only by the moon's share

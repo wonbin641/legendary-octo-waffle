@@ -100,9 +100,10 @@ func _ready() -> void:
 	for id in ids:
 		main.guns.switch_to(id); await _wait(0.6)
 		main.guns.ads_held = true; await _wait(1.0)
+		main.hold = true; await _frames(2)   # (1.82.0: stage 1's snow, clouds and sea move by themselves; the clock held while the two pictures are taken, so the gun is all that differs)
 		var a := get_viewport().get_texture().get_image()
 		main.view.visible = false; await _frames(3)
-		var b := get_viewport().get_texture().get_image(); main.view.visible = true
+		var b := get_viewport().get_texture().get_image(); main.view.visible = true; main.hold = false
 		covered[id] = snappedf(_differs(a, b), 0.001)
 		if id == "rifle": await _lens_check()
 		main.guns.ads_held = false; await _wait(0.4)
@@ -344,6 +345,7 @@ func _calm_check() -> void:
 
 func _bar_check() -> void:
 	main.command("start 1"); await _wait(0.6); main.player.invuln = 1e9; main.hold = true; main.hud.visible = false; HpBar.clear()
+	for sn: Node3D in main.world._snow: sn.visible = false   # (1.82.0: stage 1's snow, a flake between you and the bar is not the bar's colour)
 	var en = main.enemies; var p: Vector3 = main.player.pos; var e = null
 	for q in en.list:
 		if q.alive and not q.boss and e == null: e = q
@@ -367,6 +369,7 @@ func _bar_check() -> void:
 			else: dark += int(black)
 		out[d[0]] = "".join(row); ok = ok and lit == 7 and dark == 4
 	main.hold = false; main.hud.visible = true
+	for sn: Node3D in main.world._snow: sn.visible = true
 	final_check("the health bars as drawn: an enemy at 60 %, looked at from the north, east, south and west, its bar coloured from the left end to 60 % with no marks at the quarters, and dark beyond, every way", ok, out)
 
 ## the machine gun's heat bar, as drawn (1.34.0): warm in your hands, low in the middle of the screen; its bright part yellow going
@@ -595,7 +598,7 @@ func _ruler_check() -> void:
 	var H := size.y; var at_tip: Vector2i = near.call((tip0 + tip1) * 0.5, H * 0.06); var at_fist: Vector2i = near.call(fist, H * 0.03); var at_arm: Vector2i = near.call(fore, H * 0.03)
 	g.melee_on = false; g.melee_t = 0.0; g.melee_cd = 0.0; g.melee_landed = -1.0; main._pose_gun(0.0); main.hud.visible = true; main.view.visible = true; Engine.time_scale = 1.0
 	var view := Rect2(Vector2.ZERO, size)
-	check("stage 5's jab: once its blow lands the ruler wobbles, bent by its shaders (main sets it as RulerArt.flap_at says: %.1f cm at its 0 end 15 ms after the blow, none before it): its blade's outer part drawn elsewhere (%d pixels round its 0 end, which moved %.0f pixels), your fist below your first finger and your forearm as they were (%d and %d)" % [wb * 100.0, at_tip.x, tip0.distance_to(tip1), at_fist.x, at_arm.x],
+	final_check("stage 5's jab: once its blow lands the ruler wobbles, bent by its shaders (main sets it as RulerArt.flap_at says: %.1f cm at its 0 end 15 ms after the blow, none before it): its blade's outer part drawn elsewhere (%d pixels round its 0 end, which moved %.0f pixels), your fist below your first finger and your forearm as they were (%d and %d)" % [wb * 100.0, at_tip.x, tip0.distance_to(tip1), at_fist.x, at_arm.x],
 		wa == 0.0 and is_equal_approx(wb, RulerArt.flap_at(t, 0.11, 0, 1.0)) and absf(wb) > 0.02 and view.has_point(tip0) and view.has_point(fist) and view.has_point(fore) and tip0.distance_to(tip1) > 8.0
 		and at_tip.x > 150 and at_tip.x > 10 * (at_tip.y + 1) and at_fist.x <= at_fist.y + 2 and at_arm.x <= at_arm.y + 2, [snappedf(wa, 1e-4), snappedf(wb, 1e-4), tip0.round(), tip1.round(), fist.round(), fore.round(), at_tip, at_fist, at_arm])
 
