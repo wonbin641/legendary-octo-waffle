@@ -5,7 +5,12 @@
 ## 프로젝트
 
 - 지금 만드는 것은 `godot/`의 **Godot 4.7(GDScript) 판**입니다. 브라우저판(`src/`, three.js)을 옮긴 것이고, 스테이지 5·6 등은 Godot판에만 있습니다.
-- 웹판(`godot-web/`), Windows 설치 파일(`download/Yarr07-Setup.exe`), Android 앱(`download/Yarr07.apk`)은 같은 코드에서 내보내기 설정(`godot/export_presets.cfg`)만 바꿔 만듭니다.
+- 웹판(`godot-web/`), Windows 설치 파일(`download/Yarr07-Setup.exe`), Android 앱(`download/Yarr07.apk`, 1.81.0에서 멈춤)은 같은 코드에서 내보내기 설정(`godot/export_presets.cfg`)만 바꿔 만듭니다.
+- **PC에서만 서비스** (이 판의 주인이 정함, 1.81.0 뒤(12월 17일)): 주인의 말 "이제 야르07은 Pc에서만 서비스할 생각이니까 모바일앱은 더이상 만들지 말고. 하지만 삭제는하지마."
+  - Android 앱은 더 만들지 않습니다. 내놓을 때 4단계(Android)와 "Release x.y.z: Android app" 커밋을 건너뛰고, `download/Yarr07.apk`는 1.81.0에 멈춰 둡니다.
+  - 지우지 않는 것: `download/Yarr07.apk`, `tools/build_android.sh`, `export_presets.cfg`의 "Android" 설정, 게임 안의 앱·태블릿 코드와 그 시험(`run.gd`의 `_mobile()`), 비공개 저장소 fps-의 서명 키. 주인이 다시 만들라고 하면 예전 방법 그대로 만듭니다.
+  - 웹판과 마이작 묶음은 지금처럼 만듭니다. 휴대폰 브라우저에서도 열리므로 아래의 터치 화면 규칙과 터치 시험(`touch.tscn`)도 그대로입니다.
+  - 이미 깔린 앱(1.81.0)이 같은 계정의 클라우드 저장을 쓸 수 있습니다. 저장 형식을 바꿀 때는 옛 앱이 그 저장을 받아 다시 올려도 진행이 사라지지 않는지 살핍니다.
 - 구조 안내는 `godot/REVIEW.md`(짧음)를 먼저 보세요. `godot/README.md`는 270 KB가 넘으니 **통째로 읽지 말고** `grep`이나 줄 범위로 필요한 부분만 읽습니다. 버그 목록은 `godot/BUGS.md`.
 - 계정 서버는 `server/`(Cloudflare Workers + D1). 비밀값과 서명 키는 저장소에 없고 환경 변수로만 건넵니다.
 
@@ -34,10 +39,10 @@
   1. 버전 올리기(`godot/export_presets.cfg`의 `version/name`; 기능은 마이너, 고침은 패치)
   2. 웹판: `GODOT=... ./tools/build_godot.sh` → `godot-web/`(GitHub Pages)와 `build/godot-artifact/`, 마이작에 올리는 `download/Yarr07-myzak.zip`(시험: `node godot/tests/web_myzak.js`, 대규모 시험을 돌리는 버전이거나 웹판·마이작 묶음을 바꿨을 때)
   3. Windows: `./tools/build_windows.sh` → `download/Yarr07-Setup.exe`
-  4. Android: `VERSION=x.y.z ./tools/build_android.sh` → `download/Yarr07.apk`
+  4. (Android 앱은 1.81.0 뒤로 만들지 않음: 위의 "PC에서만 서비스". 다시 만들 때는 `VERSION=x.y.z ./tools/build_android.sh` → `download/Yarr07.apk`)
   5. Linux 스모크 시험: `build/linux/Yarr07.x86_64 --headless -- --smoke`
   6. claude.ai 아티팩트 "Yarr 07 Godot"을 `build/godot-artifact/`로 새 버전 올리기
-  7. 커밋은 지금까지처럼: 기능 커밋 하나("Stage 5: ... (1.48.0)", 영어, 본문에 무엇을 왜), 그다음 "Release x.y.z: web and Windows installer", "Release x.y.z: Android app"
+  7. 커밋은 지금까지처럼: 기능 커밋 하나("Stage 5: ... (1.48.0)", 영어, 본문에 무엇을 왜), 그다음 "Release x.y.z: web and Windows installer"(1.81.0까지는 그 뒤에 "Release x.y.z: Android app"도 있었음)
 - 기능을 바꾸면 `godot/README.md`의 해당 부분도 함께 고칩니다(버전 번호와 "이 판의 주인이 정함" 같은 출처를 적는 기존 방식 그대로).
 
 ## 시험
@@ -121,7 +126,7 @@
 내놓은 뒤 한국어 보고서를 그림과 함께 남깁니다.
 
 1. 첫머리: 무엇을 했는지 두세 문장
-2. 링크: 웹판, Windows 설치 파일, Android APK, 아티팩트(버전 번호 포함)
+2. 링크: 웹판, Windows 설치 파일, 아티팩트(버전 번호 포함). Android APK는 1.81.0에 멈춰 있어 넣지 않습니다
 3. 내용에 맞는 절. 예:
    - **모양** / **쏠 때** / **재장전** / **진열대 그림** (총·장난감 작업일 때)
    - **그대로 둔 것** (일부러 안 바꾼 것과 이유)

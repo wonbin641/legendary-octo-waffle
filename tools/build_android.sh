@@ -1,4 +1,5 @@
 #!/bin/bash
+# 1.81.0 뒤로는 쓰지 않습니다(이 판의 주인이 정함, 12월 17일: PC에서만 서비스해서 앱을 더 만들지 않음). 지우지 말고 남겨 둡니다.
 # 안드로이드 앱(APK)을 만듭니다: Godot판(godot/)을 Godot의 안드로이드 내보내기(GLES3, arm64-v8a와 armeabi-v7a)로.
 # 예전 앱(브라우저판을 담던 app.yard07.game, 마지막 5.20)과 같은 패키지 이름과 같은 서명 키라서 그 위에 업데이트로 깔립니다.
 # 필요한 것: Godot 4.7과 그 안드로이드 내보내기 템플릿, Android SDK(build-tools의 apksigner·aapt2; Godot 편집기 설정의
