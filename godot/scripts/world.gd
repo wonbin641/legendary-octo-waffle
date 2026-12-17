@@ -22,7 +22,14 @@ const STAGE_STYLE := {
 	# and its sun 0.217 where they were 0.5 and 0.62: on the web and the phone the shadowed sun is drawn in a pass of its own and added
 	# on the screen, and with those two together every pale thing in the sun came out pure white, walls, floor, the mattresses and the
 	# wardrobe, a sixth to two thirds of the screen. Now 1% at most, about a sixth darker, its colours in the sun again)
-	9: {"toy": true, "fog": [0.55, 0.62, 0.68], "density": 0.004, "zenith": [0.55, 0.62, 0.68], "glow": [0.0, 0.0, 0.0], "hemi": ["ffffff", "cdb99a", 0.35], "moon": ["fff1d6", 0.217], "lamp": ["ffffff", 0.0], "seed": 77, "crates": 24, "sunOff": [30, 60, 34], "exposure": 0.95},
+	# (1.81.0, B-66, the owner's "스테이지5를 2단계인 그래픽100% 달성해", after the owner's video of the room: a golden afternoon. The
+	# sun's shadow over the whole room (shadowFar: the east wall keeps the sun out but at the window, its light a warm patch on the
+	# floor), warmer light from all round (kept off under things by RoomLight), a soft light from the window's side with no shadow
+	# (fill, fillOff: where it comes from) and the colours a little fuller (grade3d: saturation, contrast). The walls a warm beige
+	# and the gingham's white a little grey (RoomArt.WALL, RoomTex), as the video's are: with this light they came out near white,
+	# 8 to 18% of the glare check's pictures; now 0.4, 0.2 and 1.0%, their mean 0.51, 0.52 and 0.71 as before (aim.tscn)
+	9: {"toy": true, "fog": [0.55, 0.62, 0.68], "density": 0.004, "zenith": [0.55, 0.62, 0.68], "glow": [0.0, 0.0, 0.0], "hemi": ["e6d0b4", "e6d0b4", 0.42], "moon": ["ffd6a6", 0.3255], "lamp": ["ffffff", 0.0], "seed": 77, "crates": 24, "sunOff": [30, 60, 34], "exposure": 0.95,
+		"fill": ["fff0dc", 0.14], "fillOff": [1.0, 0.45, 0.25], "shadowFar": 220.0, "grade3d": [1.14, 1.06]},
 	# 1-2: the same docks later that night, a little colder, laid out differently
 	5: {"fog": [0.024, 0.031, 0.052], "density": 0.016, "zenith": [0.005, 0.008, 0.019], "glow": [0.05, 0.03, 0.03], "hemi": ["5a6c98", "2a2422", 0.6], "moon": ["a8bcff", 0.44], "lamp": ["ffb060", 1.8], "seed": 11, "crates": 40, "singles": 14, "empty": 0.12},
 	# 1-1: the docks again, another night, another layout, mist over the water
@@ -85,6 +92,7 @@ var caster_roots: Array = []         # drawn things added under these cast the m
 var fog_layer: MeshInstance3D
 var hemi_up: DirectionalLight3D
 var hemi_dn: DirectionalLight3D
+var fill: DirectionalLight3D   # (1.81.0: stage 5's light from the window's side)
 var _shadow_off: Array = [-30, 50, -20]
 var lamp_scale := 1.0   # 0 puts the lamp lights out (pictures that compare light by light)
 var _fresh: Array = []   # drawn things added since the last frame, to be given three.js's material rules (Gfx.three_like)
@@ -143,6 +151,8 @@ func _ready() -> void:
 	# the moon lights in the main pass; its shadow comes from MoonShadow (only stage 5, this port's own room, keeps Godot's)
 	moon = DirectionalLight3D.new(); moon.shadow_enabled = false; moon.light_specular = 1.0; moon.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	moon.directional_shadow_max_distance = 80.0; moon.shadow_bias = 0.06; moon.shadow_normal_bias = 1.5; add_child(moon)
+	# (1.81.0) stage 5's soft light from the window's side: no shadow, no shine (its style's "fill"); off elsewhere
+	fill = DirectionalLight3D.new(); fill.light_specular = 0.0; fill.shadow_enabled = false; fill.visible = false; add_child(fill)
 	moon_shadow = MoonShadow.new(); add_child(moon_shadow); moon_shadow.setup(shadow_map_size)
 	shadow_mat = ShaderMaterial.new(); var ssh := Shader.new(); ssh.code = MoonShadow.LAYER_SHADER % [Gfx.ALBEDO_GLSL, Gfx.UNSHOW_GLSL]; shadow_mat.shader = ssh; shadow_mat.render_priority = Gfx.PRIO_SHADOW
 	shadow_mat.set_shader_parameter("shadow_map", moon_shadow.get_texture()); shadow_mat.set_shader_parameter("map_size", float(shadow_map_size)); shadow_mat.set_shader_parameter("flip", 1.0)
@@ -468,6 +478,9 @@ func build_stage(stage: int) -> void:
 	var fog_scene := Gfx.scene_for(fogc, e)   # three.js mixed the fog colour into the finished picture; this scene colour tone maps to it
 	_air_k = 0.0; _set_fog(fogc, float(S.density))
 	var hs := Color(S.hemi[0]); var hg := Color(S.hemi[1]); var hi: float = S.hemi[2]
+	var room: bool = S.get("toy", false)
+	moon.directional_shadow_max_distance = float(S.get("shadowFar", 80.0)); hemi_up.visible = not room; hemi_dn.visible = not room
+	fill.visible = S.has("fill"); env.adjustment_enabled = S.has("grade3d")
 	env.ambient_light_color = lin(Color((hs.r + hg.r) / 2, (hs.g + hg.g) / 2, (hs.b + hg.b) / 2)); env.ambient_light_energy = hi
 	var half := lin(Color((hs.r - hg.r) / 2, (hs.g - hg.g) / 2, (hs.b - hg.b) / 2))
 	hemi_up.light_color = half; hemi_dn.light_color = half; hemi_up.light_energy = hi; hemi_dn.light_energy = hi
@@ -499,6 +512,9 @@ func build_stage(stage: int) -> void:
 		# brightness; 2.5 for the brighter light before 1.34.1)
 		if Gfx.fplus: moon.light_energy = float(S.moon[1]) * TOY_FPLUS_SUN
 		hemi_up.light_energy = 0.0; hemi_dn.light_energy = 0.0
+		var fo: Array = S.fillOff
+		fill.light_color = Color(S.fill[0]); fill.light_energy = S.fill[1]; fill.look_at_from_position(Vector3(fo[0], fo[1], fo[2]), Vector3.ZERO, Vector3.UP)
+		env.adjustment_saturation = S.grade3d[0]; env.adjustment_contrast = S.grade3d[1]; env.adjustment_brightness = 1.0
 		moon.shadow_enabled = true; moon.shadow_caster_mask = 0xFFFFFFFF; shadow_layer.visible = false; moon_shadow.render_target_update_mode = SubViewport.UPDATE_DISABLED; set_ao(false)
 		toy = ToyRoom.new(); toy.tm = toy_tm; toy.build(self, G)
 		if not Gfx.fplus: RenderingServer.directional_shadow_atlas_set_size(mini(int(GFX_LEVELS[gfx_level].shadow), shadow_map_size), true)   # (as set_shadow_size, for the room just made)

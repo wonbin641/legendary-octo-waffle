@@ -10,7 +10,8 @@ extends Node
 ## its own; skill: the skill game-detail-bar's rules put into the game (1.74.0), in a yard of its own; toyorder: the toy room's
 ## toy guns in an order of their own and the 메인메뉴 without its 상점 (1.76.0), no world at all; noshop: no shop in a fight
 ## (1.76.0), no world at all; steady: the machine guns' 15 shots a second and the laser rifle's 0.09 s at any frame rate
-## (1.77.0), and every gun's own rate at any (1.77.1), on the docks; pal: 응애 at your side once spared (1.77.0), on the docks and in the ship's hall; a few seconds each)
+## (1.77.0), and every gun's own rate at any (1.77.1), on the docks; pal: 응애 at your side once spared (1.77.0), on the docks and in the ship's hall; a few seconds each;
+## coin: the coins and the continue screen (1.80.0); roomlook: stage 5's room as it stands and is drawn in its four ways of playing, and its baked light (1.81.0), a minute or so)
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -20,7 +21,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "roomlook"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -173,6 +174,7 @@ func _only(names: String) -> void:
 			"steady": _steady()
 			"pal": _pal()
 			"coin": await _coin()
+			"roomlook": _roomlook()
 	_finish()
 
 ## the hand's letters: Jua cut down to the game's own (tools/make_toy_font.py), so a new word on the screen can want a letter
@@ -10064,9 +10066,31 @@ func _room_look(gm: Game, w: World) -> void:
 		if e.det: fade_ok = fade_ok and is_equal_approx(mi.visibility_range_end, 64.0) and mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif e.two: fade_ok = fade_ok and mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	gm.begin(9); var again: bool = RoomArt._kept.size() == kept.size() and RoomArt._kept.all(func(e): return kept.has(e.mesh))
-	check("the room's look is made once and kept: begun again, the room draws the same meshes; one for each part of the room (floor, ceiling, walls, the view and the curtains at the window, the bunk bed, the desk, the bridge, the bookcase and wardrobe, the rug and toy bins) and each material, %d triangles in all (under 150,000); the small things on them (bolts, studs) fade out past 64 m and throw no shadow, the walls throw theirs from both sides" % tris,
+	final_check("the room's look is made once and kept: begun again, the room draws the same meshes; one for each part of the room (floor, ceiling, walls, the view and the curtains at the window, the bunk bed, the desk, the bridge, the bookcase and wardrobe, the rug and toy bins) and each material, %d triangles in all (under 150,000); the small things on them (bolts, studs) fade out past 64 m and throw no shadow, the walls throw theirs from both sides" % tris,
 		again and shown == kept.size() and ["floor", "ceil", "walls", "view", "sheer", "bed", "desk", "bridge", "north", "south"].all(func(r): return regs.has(r)) and tris < 150000 and fade_ok, [kept.size(), shown, regs.keys(), tris, fade_ok])
+	# (1.81.0, B-66: the second of the owner's steps) the room's baked shade (RoomLight) was worked out from the room as it is
+	# drawn: draw it anew and bake it anew (tests/room_light_bake.tscn), or its corners' shade lies where nothing stands
+	var rl := load(RoomLight.PATH) as RoomLight; var sig := RoomLight.signature(RoomLight.faces()); var tx: Array = RoomLight.textures()
+	var lit_ok := true
+	for nm in ["wood", "floor", "gingham", "rug", "paper", "cork"]:
+		var sm := RoomArt.mat(nm) as ShaderMaterial
+		lit_ok = lit_ok and sm != null and float(sm.get_shader_parameter("ao_amt")) == 1.0 and sm.get_shader_parameter("ao_p") == tx[0]
+	check("stage 5's room's light (1.81.0): its baked shade (data/room_light.res) was worked out from the room as it is drawn now (its faces' signature %s; if not, bake it again: godot --path godot res://tests/room_light_bake.tscn), two %d x %d pictures, and the room's own materials have it" % [sig, RoomLight.N.x * RoomLight.TILES.x, RoomLight.N.z * RoomLight.TILES.y],
+		rl != null and rl.sig == sig and tx.size() == 2 and (tx[0] as Texture2D).get_width() == RoomLight.N.x * RoomLight.TILES.x and (tx[1] as Texture2D).get_height() == RoomLight.N.z * RoomLight.TILES.y and lit_ok, [rl.sig if rl != null else "none", sig, tx.size(), lit_ok])
 	Store.settings.toyMode = mode0
+
+## (1.81.0) the toy room's look and light alone ("-- --only=roomlook", a minute or so): its four ways of playing begun, what
+## stands in the way where 1.66.0 put it and drawn where it stands, its look made once and kept, its light baked from it
+func _roomlook() -> void:
+	reset_test_state()
+	var w := World.new(); add_child(w); w.build_stage(1)
+	var cam := Camera3D.new(); add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr
+	pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
+	_room_look(gm, w)
 
 ## what stands in the way, drawn where it stands: each face of every fixed collider looked at from nine places just outside
 ## it (not those against another thing in the way, nor outside the room), a metre each way: [places with a drawn face within
@@ -10223,7 +10247,7 @@ func _toyroom() -> void:
 	var pw_ok := toy.pillows.size() == 3
 	for pw: Dictionary in toy.pillows:
 		var mi: MeshInstance3D = pw.mi; var b: Phys.Box = pw.b
-		pw_ok = pw_ok and mi != null and pw.mat is ShaderMaterial and mi.material_override == pw.mat and (pw.mat as ShaderMaterial).shader.code == RoomArt.DENT
+		pw_ok = pw_ok and mi != null and pw.mat is ShaderMaterial and mi.material_override == pw.mat and (pw.mat as ShaderMaterial).shader.code == RoomArt.dent_code()   # (1.81.0: DENT with the room's light in it)
 		if mi == null: continue
 		var bb := mi.get_aabb()
 		pw_ok = pw_ok and absf(bb.position.x - b.minx) < 0.01 and absf(bb.end.x - b.maxx) < 0.01 and absf(bb.position.z - b.minz) < 0.01 and absf(bb.end.z - b.maxz) < 0.01 and absf(bb.end.y - b.maxy) < 0.05

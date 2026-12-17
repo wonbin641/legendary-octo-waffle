@@ -6,7 +6,8 @@ extends Node
 ## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --path godot res://tests/aim.tscn
 ## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/aim.tscn -- --only=title; the input's,
 ## a computer's touch screen and the game pad: -- --only=input; the shop's on a computer's screen: -- --only=shop; 1.74.0's,
-## the skill game-detail-bar's in the whole game: -- --only=skill). The computer's renderer, Forward+, alone (1.78.0: the smoke
+## the skill game-detail-bar's in the whole game: -- --only=skill; stage 5's room and the toys in your hands, its glare, the
+## rubber bands, the water and the ruler's wobble: -- --only=toy, 1.81.0). The computer's renderer, Forward+, alone (1.78.0: the smoke
 ## over a wall the muzzle lights): ... godot --rendering-driver vulkan ... res://tests/aim.tscn -- --only=fplus (lavapipe will do)
 ## Its final checks (run 50 times or more and never failed: final_check) are told only by the final test, which runs only when
 ## the owner says "최종 테스트 돌려" or with the full tests of a version whose middle number is a multiple of 30: the same command with res://tests/final/final_aim.tscn (final/README.md)
@@ -38,7 +39,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1 and G-3): an error no check
 ## expected fails the run, as does a run that told no check (an --only that names no block of it) or one that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "input", "shop", "skill", "fplus"]
+const ONLY := ["title", "input", "shop", "skill", "fplus", "toy"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): told in both modes, not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -90,7 +91,8 @@ func _ready() -> void:
 	if only == "" or only == "shop": await _shop_check()
 	if only == "" or only == "skill": await _skill_check()
 	if only == "fplus": await _fplus_check()   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer)
-	if only != "":   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: the 초기화면's, the input's, the shop's or 1.74.0's)
+	if only == "toy": await _toy_glare_check(); await _gatling_check(); await _water_check(); await _ruler_check()   # (as the full run has them, the ruler's after the water gun's)
+	if only != "":   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: the 초기화면's, the input's, the shop's, 1.74.0's or stage 5's)
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		_end(); return
 	main.command("start 1"); await _wait(1.0); main.player.invuln = 1e9

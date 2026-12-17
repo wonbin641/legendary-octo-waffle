@@ -47,7 +47,7 @@
 2. **맵과 스테이지 1~4**: `world.gd`(스테이지 짓기, 조명, 품질; 스테이지 1·1-1·1-2의 부두), `village.gd`(2), `lab.gd`(3, 3-2), `safari.gd`(3-1), `ship.gd`(4-1·4-2·4-3의 한 척의 배), `cutscene.gd`(들어갈 때와 나올 때의 컷신)
 3. **적과 AI: 스테이지 1~4**: `enemies.gd`(사람·좀비와 공통 처리), `animals.gd`(동물·고릴라·탈것), `robots.gd`(우주선 로봇·보스 드론), `botlook.gd`, `bees.gd`·`beeart.gd`(4-2의 벌),
    `mite.gd`·`miteart.gd`(4-3의 보스 응애), `hpbar.gd`(모든 스테이지에서 머리 위에 뜨는 체력 막대)
-4. **스테이지 5: 장난감 방**: `toyroom.gd`(방: 부딪치는 것과 쓰임), `roomart.gd`·`roomkit.gd`·`roomtex.gd`(방의 모습, 1.67.0), `catart.gd`(투석기의 모습과 던질 때의 움직임, 1.72.0), `lampart.gd`(책상 스탠드의 모습과 오르는 디딤판, 1.73.0)
+4. **스테이지 5: 장난감 방**: `toyroom.gd`(방: 부딪치는 것과 쓰임), `roomart.gd`·`roomkit.gd`·`roomtex.gd`(방의 모습, 1.67.0), `catart.gd`(투석기의 모습과 던질 때의 움직임, 1.72.0), `lampart.gd`(책상 스탠드의 모습과 오르는 디딤판, 1.73.0), `roomlight.gd`(방이 가리는 빛을 방의 모양에서 미리 구워 둔 것 `data/room_light.res`, 1.81.0; 굽기는 `tests/room_light_bake.tscn`)
 5. **스테이지 5: 장난감 적**: `toyfoes.gd`(네 종류의 움직임과 기술), `toyart.gd`(플라스틱 군인), `toybot.gd`(태엽 로봇), `brickart.gd`(조립 블록 피규어), `figureart.gd`(액션 피규어), `toybreak.gd`(피 대신 부서지는 모습)
 6. **스테이지 5: 장난감 총과 던질 것**: `toys.gd`(장난감 총의 규칙), `darts.gd`·`pistoldarts.gd`·`tacks.gd`·`squirts.gd`·`bands.gd`(방 안을 날아가는 다트·압정·물줄기·고무줄), `rulerart.gd`(근접 공격의 30 cm 자),
    `throws.gd`·`throwart.gd`(던질 것 셋: 콩알탄·탄산음료 캔 폭탄·분필 지우개)

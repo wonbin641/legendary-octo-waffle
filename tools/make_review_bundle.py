@@ -29,11 +29,11 @@ PARTS = [
      '스테이지를 짓는 world.gd(스테이지 1·1-1·1-2의 부두, 조명·품질, 웹판과 Forward+의 갈림 포함)와 스테이지 2(마을), 3·3-2(연구소), 3-1(사파리), 4-1·4-2·4-3(한 척의 우주선), 그리고 들어갈 때와 나올 때의 컷신(cutscene.gd).',
      [S + 'world.gd', S + 'village.gd', S + 'lab.gd', S + 'safari.gd', S + 'ship.gd', S + 'cutscene.gd']),
     ('enemies_ai', '적과 AI: 스테이지 1~4',
-     '사람·좀비와 적 공통 처리, 동물·고릴라·탈것, 우주선 로봇과 보스 드론, 로봇 모양, 4-2의 벌(bees.gd, 모습은 beeart.gd), 4-3의 보스 응애(mite.gd, 모습은 miteart.gd), 모든 스테이지에서 머리 위에 뜨는 체력 막대(hpbar.gd).',
-     [S + 'enemies.gd', S + 'animals.gd', S + 'robots.gd', S + 'botlook.gd', S + 'bees.gd', S + 'beeart.gd', S + 'mite.gd', S + 'miteart.gd', S + 'hpbar.gd']),
+     '사람·좀비와 적 공통 처리, 동물·고릴라·탈것, 우주선 로봇과 보스 드론, 로봇 모양, 4-2의 벌(bees.gd, 모습은 beeart.gd), 4-3의 보스 응애(mite.gd, 모습은 miteart.gd)와 살려 주면 곁에서 싸우는 동료 응애(mitepal.gd, 1.77.0), 모든 스테이지에서 머리 위에 뜨는 체력 막대(hpbar.gd).',
+     [S + 'enemies.gd', S + 'animals.gd', S + 'robots.gd', S + 'botlook.gd', S + 'bees.gd', S + 'beeart.gd', S + 'mite.gd', S + 'miteart.gd', S + 'mitepal.gd', S + 'hpbar.gd']),
     ('stage5_room', '스테이지 5: 장난감 방',
-     '아이 방 하나가 싸움터인 스테이지 5(Godot판에만 있음). 부딪치는 것과 쓰임은 toyroom.gd, 모습은 roomart.gd와 그 메시·그림 도구(roomkit.gd, roomtex.gd, 1.67.0), 투석기의 모습과 던질 때의 움직임(catart.gd, 1.72.0), 책상 스탠드의 모습과 오르는 디딤판(lampart.gd, 1.73.0).',
-     [S + 'toyroom.gd', S + 'roomart.gd', S + 'roomkit.gd', S + 'roomtex.gd', S + 'catart.gd', S + 'lampart.gd']),
+     '아이 방 하나가 싸움터인 스테이지 5(Godot판에만 있음). 부딪치는 것과 쓰임은 toyroom.gd, 모습은 roomart.gd와 그 메시·그림 도구(roomkit.gd, roomtex.gd, 1.67.0), 투석기의 모습과 던질 때의 움직임(catart.gd, 1.72.0), 책상 스탠드의 모습과 오르는 디딤판(lampart.gd, 1.73.0), 방이 가리는 빛을 방의 모양에서 미리 구워 둔 것(roomlight.gd, 1.81.0; 굽는 장면은 tests/room_light_bake.gd).',
+     [S + 'toyroom.gd', S + 'roomart.gd', S + 'roomkit.gd', S + 'roomtex.gd', S + 'catart.gd', S + 'lampart.gd', S + 'roomlight.gd', 'godot/tests/room_light_bake.gd']),
     ('stage5_toy_foes', '스테이지 5: 장난감 적',
      '장난감 적 네 종류의 움직임과 기술(toyfoes.gd)과 모습: 플라스틱 군인(toyart.gd), 태엽 로봇(toybot.gd), 조립 블록 피규어(brickart.gd), 액션 피규어(figureart.gd). 그리고 피 대신 부서지는 것(toybreak.gd: 맞은 자국, 물·탄산음료·불이 남기는 것, 쓰러지고 조각나는 모습).',
      [S + 'toyfoes.gd', S + 'toyart.gd', S + 'toybot.gd', S + 'brickart.gd', S + 'figureart.gd', S + 'toybreak.gd']),
@@ -76,10 +76,10 @@ PARTS = [
      ['tools/make_music.py', 'tools/make_yard_music.py', 'tools/make_realm_music.py', 'tools/make_sounds.py', 'tools/render_sounds.js', 'tools/make_toy_font.py']),
 ]
 EXTRA = ['godot/README.md', 'godot/REVIEW.md', 'godot/BUGS.md', 'godot/AUDIO.md', 'godot/tests/run.tscn', 'godot/tests/fight.tscn', 'godot/tests/touch.tscn', 'godot/tests/aim.tscn', 'godot/tests/cloud.tscn',
-         'godot/tests/final/final.tscn', 'godot/tests/final/final_aim.tscn', 'godot/tests/final/README.md', 'godot/tests/final/ledger.json',
+         'godot/tests/final/final.tscn', 'godot/tests/final/final_aim.tscn', 'godot/tests/room_light_bake.tscn', 'godot/tests/final/README.md', 'godot/tests/final/ledger.json',
          'godot/tests/reference_stage1.json', 'godot/tests/balance_overrides.json', 'server/README.md', 'server/package.json']   # in the zip only
 WATCH = ['godot/scripts/*.gd', 'godot/tests/*', 'godot/tests/final/*', 'tools/*', 'server/src/*', 'server/test/*']   # every file here is in PARTS, EXTRA or SKIP
-SKIP = ['tools/make_review_bundle.py', 'tools/build.sh', 'tools/build_app.sh', 'tools/build_site.sh', 'tools/subset_fonts.py']   # this script; the browser game's (src/): its build, its old app (android/) and that app's font cutter, its Pages site
+SKIP = ['tools/make_review_bundle.py', 'tools/chat_list.py', 'tools/build.sh', 'tools/build_app.sh', 'tools/build_site.sh', 'tools/subset_fonts.py']   # this script; the session's list of the owner's messages (no game in it, 1.78.1); the browser game's (src/): its build, its old app (android/) and that app's font cutter, its Pages site
 LANG = {'.gd': 'gdscript', '.py': 'python', '.js': 'javascript', '.mjs': 'javascript', '.sql': 'sql', '.toml': 'toml', '.sh': 'bash', '.nsi': 'nsis', '.cfg': 'ini', '.godot': 'ini', '.tscn': 'ini', '.md': 'markdown', '.json': 'json', '.html': 'html'}
 DECL = re.compile(r'(static func|func|class) ')
 

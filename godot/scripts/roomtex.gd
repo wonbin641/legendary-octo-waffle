@@ -54,16 +54,28 @@ static func tint(img: Image, c: Color, a: float) -> void:
 ## wood's grain: long soft streaks with finer lines in them, grey about 0.86 (the wood's colour is its mesh's). u runs along
 ## the grain: the picture is 8 m along it and 2 m across (RoomArt's wood material)
 static func wood() -> ImageTexture: return _keep("wood", func() -> ImageTexture: return _wood())
+## (1.81.0, B-66: the owner's video of the room, its pine's grain plain to see) a pine board's grain: growth rings as long
+## lines a little darker than the wood between (each year's late wood), wandering slowly, here and there a long arch where the
+## saw cut across them, fibres and pores along them; grey about 0.85 as before (the wood's colour is its mesh's). Made 128 by
+## 256 and stretched four times along the grain. Before 1.81.0: soft noise streaks stretched eight times, a blur close up
 static func _wood() -> ImageTexture:
-	var nz := FastNoiseLite.new(); nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; nz.seed = 11; nz.frequency = 0.03
-	nz.fractal_type = FastNoiseLite.FRACTAL_FBM; nz.fractal_octaves = 5; nz.fractal_gain = 0.5
-	nz.domain_warp_enabled = true; nz.domain_warp_amplitude = 12.0; nz.domain_warp_frequency = 0.02
-	var w := 64; var h := 256
-	var src := nz.get_seamless_image(w, h, false, false, 0.1, true)   # (L8)
-	var d := src.get_data(); var o := PackedByteArray(); o.resize(d.size())
-	for i in d.size():
-		var n := d[i] / 255.0; var band := 0.5 + 0.5 * sin(n * 46.0)
-		o[i] = int(clampf(0.74 + 0.16 * n + 0.12 * band * band * band, 0.0, 1.0) * 255.0)
+	var w := 128; var h := 256; var lines := 12.0
+	var slow := FastNoiseLite.new(); slow.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; slow.seed = 11; slow.frequency = 0.012
+	slow.fractal_type = FastNoiseLite.FRACTAL_FBM; slow.fractal_octaves = 3; slow.fractal_gain = 0.5
+	var bend := slow.get_seamless_image(w, h, false, false, 0.1, true).get_data()   # (L8) the lines' slow wander, the streaks
+	var fine := FastNoiseLite.new(); fine.noise_type = FastNoiseLite.TYPE_SIMPLEX; fine.seed = 3; fine.frequency = 0.16
+	var grit := fine.get_seamless_image(w, h, false, false, 0.1, true).get_data()    # fibres and pores
+	var arch := FastNoiseLite.new(); arch.noise_type = FastNoiseLite.TYPE_CELLULAR; arch.seed = 9; arch.frequency = 0.016
+	arch.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
+	var cells := arch.get_seamless_image(w, h, false, false, 0.1, true).get_data()   # the arches
+	var o := PackedByteArray(); o.resize(w * h)
+	for y in h:
+		var ry := float(y) / h * lines
+		for x in w:
+			var i := y * w + x; var b := bend[i] / 255.0; var c := cells[i] / 255.0
+			var f := fposmod(ry + (b - 0.5) * 1.3 + c * c * 0.9, 1.0)
+			var late := smoothstep(0.58, 0.8, f) * (1.0 - smoothstep(0.88, 1.0, f))
+			o[i] = int(clampf(0.885 - 0.16 * late + 0.05 * (grit[i] / 255.0 - 0.5) + 0.08 * (b - 0.5), 0.0, 1.0) * 255.0)
 	var img := Image.create_from_data(w, h, false, Image.FORMAT_L8, o)
 	img.convert(Image.FORMAT_RGB8); img.resize(512, 256, Image.INTERPOLATE_CUBIC)
 	return tex(img)
@@ -137,17 +149,29 @@ static func _rope() -> ImageTexture:
 
 # ---------------- cloth ----------------
 ## blue and white gingham: white threads crossed with blue every other band, the blue on blue darkest.
-## 8 checks a side (RoomArt: 2.9 m a side, a check 36 cm: a centimetre at the room's scale)
+## 8 checks a side (RoomArt: 12 m a side, a check 1.5 m, as the owner's video shows the bedding; 2.9 m and 36 cm before 1.81.0)
 static func gingham() -> ImageTexture: return _keep("gingham", func() -> ImageTexture: return _gingham())
+## (1.81.0, B-66: as the bedding in the owner's video) blue and white gingham, 8 checks a tile: white (a light warm grey, as
+## the video's in the shade: a whiter one came out near white in the sun), pale blue where one band crosses, deep blue where
+## two do, each band's threads a shade apart at its edges, a cotton's faint weave over it all
 static func _gingham() -> ImageTexture:
-	var n := 128; var s := 16; var img := Image.create(n, n, false, Image.FORMAT_RGBA8); img.fill(Color("cfccc3"))
-	var lt := Color("9fb8de"); var dk := Color("3b64aa")
+	var n := 256; var s := 32; var img := Image.create(n, n, false, Image.FORMAT_RGBA8); img.fill(Color("d4cfc4"))
+	var lt := Color("93b0dc"); var dk := Color("2f5aa6")
 	for k in range(0, n / s, 2):
 		img.fill_rect(Rect2i(0, k * s, n, s), lt); img.fill_rect(Rect2i(k * s, 0, s, n), lt)
 	for a in range(0, n / s, 2):
 		for b in range(0, n / s, 2): img.fill_rect(Rect2i(a * s, b * s, s, s), dk)
+	for k in n / s:   # (the bands' edges: a thread's width a shade darker)
+		img.blend_rect(_line(n, 2, Color(0.1, 0.2, 0.45, 0.16)), Rect2i(0, 0, n, 2), Vector2i(0, k * s))
+		img.blend_rect(_line(2, n, Color(0.1, 0.2, 0.45, 0.16)), Rect2i(0, 0, 2, n), Vector2i(k * s, 0))
+	var weave := noise(n, n, 1.0, 17, 0.35, 2); weave.convert(Image.FORMAT_RGBA8)
+	var a8 := weave.get_data()
+	for i in range(3, a8.size(), 4): a8[i] = 40   # (the weave laid over at a sixth)
+	img.blend_rect(Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, a8), Rect2i(0, 0, n, n), Vector2i.ZERO)
 	img.convert(Image.FORMAT_RGB8)
 	return tex(img)
+static func _line(w: int, h: int, c: Color) -> Image:
+	var l := Image.create(w, h, false, Image.FORMAT_RGBA8); l.fill(c); return l
 ## knitted stitches: columns of V's, grey (the yarn's colour is the mesh's). 8 stitches across, 10 up a tile
 static func knit() -> ImageTexture: return _keep("knit", func() -> ImageTexture: return _knit())
 static func _knit() -> ImageTexture:
@@ -261,7 +285,38 @@ static func _rug(R: Array) -> ImageTexture:
 	img.convert(Image.FORMAT_RGB8)
 	return tex(img)
 
+## (1.81.0, B-66) the rug's pile close up, a tile RoomArt lays on PILE_M metres: in blue its tufts (each tuft's top lighter
+## than its sides), in red and green how far its fibres lean (RoomArt's rug carries its picture that far sideways, so a road's
+## edge frays as a printed rug's does instead of showing the picture's pixels as steps)
+const PILE_M := 0.8
+static func pile() -> ImageTexture: return _keep("pile", func() -> ImageTexture: return _pile())
+static func _pile() -> ImageTexture:
+	var n := 256
+	var nz := FastNoiseLite.new(); nz.noise_type = FastNoiseLite.TYPE_CELLULAR; nz.seed = 5; nz.frequency = 1.0 / 13.0
+	nz.cellular_distance_function = FastNoiseLite.DISTANCE_EUCLIDEAN; nz.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
+	nz.cellular_jitter = 1.0; nz.fractal_type = FastNoiseLite.FRACTAL_NONE
+	var tuft := nz.get_seamless_image(n, n, true, false, 0.1, true).get_data()   # (inverted: near a tuft's middle, light)
+	var lean := FastNoiseLite.new(); lean.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; lean.frequency = 1.0 / 14.0
+	lean.fractal_type = FastNoiseLite.FRACTAL_FBM; lean.fractal_octaves = 2
+	lean.seed = 11; var lx := lean.get_seamless_image(n, n, false, false, 0.1, true).get_data()
+	lean.seed = 12; var lz := lean.get_seamless_image(n, n, false, false, 0.1, true).get_data()
+	lean.seed = 13; lean.frequency = 1.0 / 4.0; var fib := lean.get_seamless_image(n, n, false, false, 0.1, true).get_data()   # (the fibres' own fuzz)
+	var px := PackedByteArray(); px.resize(n * n * 3)
+	for i in n * n:
+		px[i * 3] = lx[i]; px[i * 3 + 1] = lz[i]; px[i * 3 + 2] = (tuft[i] + fib[i]) >> 1
+	return tex(Image.create_from_data(n, n, false, Image.FORMAT_RGB8, px))
+
 # ---------------- small pictures ----------------
+## (1.81.0, B-66) cork: a fine crumb of lighter and darker grains, grey about 0.85 (the board's colour is its mesh's); 128
+## pixels on 3 m
+static func cork() -> ImageTexture: return _keep("cork", func() -> ImageTexture: return _cork())
+static func _cork() -> ImageTexture:
+	var nz := FastNoiseLite.new(); nz.noise_type = FastNoiseLite.TYPE_CELLULAR; nz.seed = 21; nz.frequency = 1.0 / 3.0
+	nz.cellular_return_type = FastNoiseLite.RETURN_CELL_VALUE; nz.fractal_type = FastNoiseLite.FRACTAL_NONE
+	var img := nz.get_seamless_image(128, 128, false, false, 0.1, true); img.convert(Image.FORMAT_RGBA8)
+	lift(img, 0.7)
+	img.convert(Image.FORMAT_RGB8)
+	return tex(img)
 ## the globe's map, the whole world once round (u) and pole to pole (v): blue sea, green and sand-coloured land, white poles
 static func globe() -> ImageTexture: return _keep("globe", func() -> ImageTexture: return _globe())
 static func _globe() -> ImageTexture:

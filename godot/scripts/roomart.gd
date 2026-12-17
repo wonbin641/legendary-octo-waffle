@@ -14,9 +14,9 @@ const HONEY_DK := Color("ca8a48")
 const DESK_C := Color("e6bb7c")
 const CASE_C := Color("d4914c")      # the bookcase and the wardrobe
 const FLOOR_C := Color("dcaa78")
-const WALL := Color("e9dcc4")
+const WALL := Color("d4c2a2")      # (1.81.0: the warm beige of the owner's video, its walls about 0.6 bright there; e9dcc4 before, near white in the light)
 const TRIM := Color("f6f2ea")
-const CEIL := Color("d2cdc3")
+const CEIL := Color("c4b49a")      # (1.81.0: warmer, as the afternoon light makes it)
 const RED := Color("d22b22")
 const BLUE := Color("1f63c3")
 const YELLOW := Color("f5bf14")
@@ -37,7 +37,11 @@ const CORNERS := [Vector3(-HALF, 0, -HALF), Vector3(HALF, 0, -HALF), Vector3(HAL
 
 # ---------------- materials ----------------
 static var _mats := {}
-static func mat(name: String) -> StandardMaterial3D:
+## (1.81.0) the names StandardMaterial3D still draws: the rope (a catapult copies it and stretches its picture), the lit
+## glass and glows, the ceiling, the view and the sheer curtains. Every other one is the room's own shader (LIT) with what
+## StandardMaterial3D gave it, and the room's light (RoomLight) on it.
+const PLAIN := ["rope", "bulb", "glow", "ceil", "view", "sheer"]
+static func mat(name: String) -> Material:
 	if _mats.has(name): return _mats[name]
 	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.roughness = 0.8
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -53,31 +57,87 @@ static func mat(name: String) -> StandardMaterial3D:
 		"bulb": m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # (its glass, lit: see-through as its corners' alpha says)
 		"steel": m.roughness = 0.3; m.metallic = 0.7
 		"rope": m.albedo_texture = RoomTex.rope(); m.uv1_scale = Vector3(1.0 / 0.201, 1.0 / 0.2, 1.0); m.roughness = 0.95
-		"gingham": m.albedo_texture = RoomTex.gingham(); m.uv1_scale = Vector3(1.0 / 2.9, 1.0 / 2.9, 1.0); m.roughness = 0.95
+		"gingham": m.albedo_texture = RoomTex.gingham(); m.uv1_scale = Vector3(1.0 / 12.0, 1.0 / 12.0, 1.0); m.roughness = 0.95   # (1.81.0: checks 1.5 m, as the video's bedding; 0.36 m read as plain blue)
 		"knit": m.albedo_texture = RoomTex.knit(); m.uv1_scale = Vector3(1.0 / 1.44, 1.0 / 1.2, 1.0); m.roughness = 1.0
 		"cloth", "fur": m.roughness = 1.0
 		"paper": m.roughness = 0.9
+		"cork": m.albedo_texture = RoomTex.cork(); m.uv1_scale = Vector3(1.0 / 3.0, 1.0 / 3.0, 1.0); m.roughness = 0.95   # (1.81.0: the board over the desk)
 		"paint": m.roughness = 0.85
 		"rug": m.albedo_texture = RoomTex.rug(ToyRoom.RUG); m.roughness = 1.0
 		"globe": m.albedo_texture = RoomTex.globe(); m.roughness = 0.35
 		"ticks": m.albedo_texture = RoomTex.ticks(); m.roughness = 0.4
 		"glow", "ceil": m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		"view": m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_texture = RoomTex.view()
+		"view": m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_texture = RoomTex.view(); m.albedo_color = Color(0.85, 0.85, 0.85)   # (1.81.0: under the room's fuller colours the garden came out near white, the owner's glare rule)
 		"sheer": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.roughness = 1.0; m.albedo_color = Color(1, 1, 1, 0.62)
+	if not (name in PLAIN):
+		if _lit == null: _lit = Shader.new(); _lit.code = LIT.replace("//AO\n", RoomLight.shader_code())
+		if name == "rug" and _rug == null: _rug = Shader.new(); _rug.code = LIT.replace(LIT_TEX, RUG_TEX).replace("//AO\n", RoomLight.shader_code() + RUG_PILE)
+		var s := ShaderMaterial.new(); s.shader = _rug if name == "rug" else _lit
+		if name == "rug":
+			var R: Array = ToyRoom.RUG; var lean := 0.09   # (metres: the fibres carry the picture up to this far, the picture's pixel 5 cm)
+			s.set_shader_parameter("pile", RoomTex.pile()); s.set_shader_parameter("pile_m", RoomTex.PILE_M)
+			s.set_shader_parameter("pile_lean", Vector2(lean / (float(R[2]) - float(R[0])), lean / (float(R[3]) - float(R[1]))))
+		if m.albedo_texture: s.set_shader_parameter("tex", m.albedo_texture)
+		s.set_shader_parameter("uv_scale", Vector2(m.uv1_scale.x, m.uv1_scale.y)); s.set_shader_parameter("rough", m.roughness); s.set_shader_parameter("metal", m.metallic)
+		RoomLight.apply(s); _mats[name] = s; return s
 	_mats[name] = m; return m
+## (1.81.0) what StandardMaterial3D drew for the room (its vertex colours as sRGB, a picture over them, roughness, metallic;
+## lit as Gfx.three_like makes every StandardMaterial3D of a stage: Lambert's diffuse and no fog of its own), and the room's light (RoomLight.shader_code): the light from all round kept off where the room shuts it out (AO), and a
+## little of the sun's with it (AO_LIGHT_AFFECT: its own shadow is the sun's)
+const LIT := """shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_schlick_ggx, fog_disabled;
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
+uniform vec2 uv_scale = vec2(1.0, 1.0);
+uniform float rough = 0.8;
+uniform float metal = 0.0;
+//AO
+varying vec3 wp;
+varying vec3 wn;
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = MODEL_NORMAL_MATRIX * NORMAL;
+	if (!OUTPUT_IS_SRGB) {
+		COLOR.rgb = mix(pow((COLOR.rgb + vec3(0.055)) * (1.0 / (1.0 + 0.055)), vec3(2.4)), COLOR.rgb * (1.0 / 12.92), lessThan(COLOR.rgb, vec3(0.04045)));
+	}
+}
+void fragment() {
+	ALBEDO = COLOR.rgb * texture(tex, UV * uv_scale).rgb;
+	METALLIC = metal;
+	SPECULAR = 0.5;
+	ROUGHNESS = rough;
+	AO = room_ao(wp, normalize(wn));
+	AO_LIGHT_AFFECT = ao_light;
+}
+"""
+static var _lit: Shader
+## (1.81.0, B-66) the play rug: LIT with its pile (RoomTex.pile) over its picture: each tuft's top a little lighter than its
+## sides, and the picture carried sideways as far as its fibres lean (read as the picture's own slope says, so it is no
+## blurrier for it): up close, a printed rug's frayed edges and tufts, not the picture's pixels
+const LIT_TEX := "ALBEDO = COLOR.rgb * texture(tex, UV * uv_scale).rgb;"
+const RUG_TEX := """vec2 uv0 = UV * uv_scale;
+	vec3 fb = texture(pile, wp.xz / pile_m).rgb;
+	ALBEDO = COLOR.rgb * textureGrad(tex, uv0 + (fb.rg - 0.5) * 2.0 * pile_lean, dFdx(uv0), dFdy(uv0)).rgb * mix(0.86, 1.05, fb.b);"""
+const RUG_PILE := """uniform sampler2D pile : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform float pile_m = 0.8;
+uniform vec2 pile_lean = vec2(0.0);
+"""
+static var _rug: Shader
 ## (1.73.1) a pillow's cloth as "cloth" draws it, with a dent pressed into it where you stand on it: its middle 'at' (x, z),
 ## 'sink' deep there (metres), a round bowl 'r' wide, less the lower down the pillow a point is (none at its seam, 'base_y',
 ## all of it at its top, 'top_y': the bowl's floor under your feet, its seam and its underside where they were); the bowl's
 ## walls leaning as it does, the cloth a shade darker down in it. (the room's meshes are made where they stand: their own
 ## frame is the room's)
 const DENT := """shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_schlick_ggx, fog_disabled;
 uniform vec2 at = vec2(0.0, 0.0);
 uniform float sink = 0.0;
 uniform float r = 2.2;
 uniform float base_y = 0.0;
 uniform float top_y = 1.0;
+//AO
 varying float shade;
+varying vec3 wp;
+varying vec3 wn;
 void vertex() {
 	vec2 d = VERTEX.xz - at;
 	float f = exp(-dot(d, d) / (r * r));
@@ -88,6 +148,8 @@ void vertex() {
 	float up = max(NORMAL.y, 0.0);
 	NORMAL = normalize(vec3(NORMAL.x + g.x * up, NORMAL.y, NORMAL.z + g.y * up));
 	shade = 1.0 - 0.2 * f * k * clamp(sink / 0.6, 0.0, 1.0);
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = MODEL_NORMAL_MATRIX * NORMAL;
 	if (!OUTPUT_IS_SRGB) {
 		COLOR.rgb = mix(pow((COLOR.rgb + vec3(0.055)) * (1.0 / (1.0 + 0.055)), vec3(2.4)), COLOR.rgb * (1.0 / 12.92), lessThan(COLOR.rgb, vec3(0.04045)));
 	}
@@ -97,12 +159,16 @@ void fragment() {
 	METALLIC = 0.0;
 	SPECULAR = 0.5;
 	ROUGHNESS = 1.0;
+	AO = room_ao(wp, normalize(wn));
+	AO_LIGHT_AFFECT = ao_light;
 }
 """
 static var _dent: Shader
+## the pillows' shader as drawn: DENT with the room's light in it (1.81.0)
+static func dent_code() -> String: return DENT.replace("//AO\n", RoomLight.shader_code())
 static func dent_mat(base: float, top: float) -> ShaderMaterial:
-	if _dent == null: _dent = Shader.new(); _dent.code = DENT
-	var m := ShaderMaterial.new(); m.shader = _dent
+	if _dent == null: _dent = Shader.new(); _dent.code = dent_code()
+	var m := ShaderMaterial.new(); m.shader = _dent; RoomLight.apply(m)
 	m.set_shader_parameter("base_y", base); m.set_shader_parameter("top_y", top)
 	return m
 
@@ -479,7 +545,7 @@ func roll(lo: Vector3, hi: Vector3, c: Color) -> void:
 	var cs := kit.cs
 	for i in range(n0, kit.vs.size()): var t := clampf((kit.vs[i].y - lo.y) / H, 0.0, 1.0); cs[i] = cs[i].darkened(0.2 * (1.0 - t) * (1.0 - t))
 	kit.cs = cs
-## a knitted blanket lying flat over the mattress at y, a little rumpled
+## a blanket lying flat over the mattress at y, a little rumpled (knitted until 1.81.0: gingham now, as the owner's video)
 func knit_sheet(x0: float, x1: float, z0: float, z1: float, y: float, c: Color) -> void:
 	if not live(): return
 	var rows := []
@@ -487,7 +553,7 @@ func knit_sheet(x0: float, x1: float, z0: float, z1: float, y: float, c: Color) 
 		var z := lerpf(z0, z1, j / 20.0); var row := PackedVector3Array()
 		for i in 19: var x := lerpf(x0, x1, i / 18.0); row.push_back(Vector3(x, y + 0.03 + 0.03 * sin(x * 0.9) * sin(z * 0.7), z))
 		rows.push_back(row)
-	k("knit").grid(rows, c)
+	k("gingham").grid(rows, c.lerp(Color.WHITE, 0.8))   # (1.81.0: the blanket in the bedding's gingham, as the owner's video; its rolls stay plain blue, 1.73.1)
 ## the blanket hanging over the bed's west edge to the floor (its steps are what you climb, x_foot to x_top): a sheet along
 ## the line of the steps' middles, in folds, its sides hanging over them, a heap of it on the floor at its foot
 func drape(x_foot: float, x_top: float, y_top: float, z0: float, z1: float, c: Color) -> void:
@@ -511,9 +577,9 @@ func drape(x_foot: float, x_top: float, y_top: float, z0: float, z1: float, c: C
 			var ground := 0.04 if x < x_top else y_top + 0.02
 			row.push_back(Vector3(x, lerpf(y, minf(ground, y), fall), z))
 		rows.push_back(row)
-	k("knit").grid(rows, c)
+	var cw := c.lerp(Color.WHITE, 0.8); k("gingham").grid(rows, cw)
 	# (its back, seen from under the bed: tucked down the steps' end)
-	k("knit").quad(Vector3(x_top, 0.04, z0 - 0.75), Vector3(x_top, 0.04, z1 + 0.75), Vector3(x_top, y_top, z1 + 0.75), Vector3(x_top, y_top, z0 - 0.75), Vector3.RIGHT, c.darkened(0.12),
+	k("gingham").quad(Vector3(x_top, 0.04, z0 - 0.75), Vector3(x_top, 0.04, z1 + 0.75), Vector3(x_top, y_top, z1 + 0.75), Vector3(x_top, y_top, z0 - 0.75), Vector3.RIGHT, cw.darkened(0.12),
 		Vector2(z0, 0.0), Vector2(z1, 0.0), Vector2(z1, y_top), Vector2(z0, y_top))
 
 ## a guard rail round the upper bunk, lo to hi (its collider): a board, a battlement of bricks on it, uprights on a long one
@@ -791,6 +857,65 @@ func desk(x0: float, x1: float, z0: float, z1: float, y0: float, y1: float) -> v
 		wood(Vector3(xf0, ya, z0 + 1.0), Vector3(xf0 + 0.4, yb, z0 + 15.0), DESK_C, 2, 0.1)
 		wood(Vector3(xf0 + 0.3, ya + 0.35, z0 + 1.6), Vector3(xf0 + 0.5, yb - 0.35, z0 + 14.4), DESK_C.lightened(0.05), 2, 0.12)
 		knob(Vector3(xf0 + 0.5, (ya + yb) / 2.0, z0 + 8.0), Vector3.RIGHT, 0.45, BRASS)
+## (1.81.0, B-66: the owner's video, the wall by the desk) on the west wall over the desk: a cork board in a pine frame with
+## notes and drawings pinned to it, and beside it a child's drawing taped up. Flat on the wall (half a metre at most), so
+## nothing stands in the way for it: the wall is what you meet. (Each sheet faces the room, +x: seen from there, its right
+## is -z; RoomKit's faces turn clockwise as seen)
+func wall_board(z0: float, z1: float, y0: float, y1: float) -> void:
+	if not live(): return
+	var x := -HALF; var fw := 0.7; var fd := 0.5
+	k("cork").box(Vector3(x, y0, z0), Vector3(x + 0.3, y1, z1), Color("c99c6b"), 2, 0.0, Vector2.ZERO, 63 ^ 1)   # (its face only)
+	for f in [[y0 - fw, y0, z0 - fw, z1 + fw], [y1, y1 + fw, z0 - fw, z1 + fw], [y0, y1, z0 - fw, z0], [y0, y1, z1, z1 + fw]]:
+		wood(Vector3(x, f[0], f[2]), Vector3(x + fd, f[1], f[3]), CASE_C.lightened(0.12), 2 if f[1] - f[0] < 1.0 else 1, 0.14, 2)
+	var R := RandomNumberGenerator.new(); R.seed = 81
+	var papers := [Color("f6f3ea"), Color("fbeea0"), Color("f7c6cf"), Color("bfe0f2"), Color("f6f3ea"), Color("d5efc0")]
+	var pins := [RED, BLUE, YELLOW, GREEN]
+	var spots := [[0.18, 0.7, 3.2, 3.8], [0.5, 0.72, 3.6, 2.8], [0.82, 0.68, 3.0, 3.6], [0.3, 0.26, 3.8, 3.0], [0.7, 0.27, 3.2, 3.8]]
+	for i in spots.size():
+		var s: Array = spots[i]; var cz := lerpf(z1 - 1.6, z0 + 1.6, s[0]); var cy := lerpf(y0 + 1.6, y1 - 1.6, s[1])
+		var a := R.randf_range(-0.12, 0.12); var at := Vector3(x + 0.36 + i * 0.05, cy, cz)
+		xf = Transform3D(Basis(Vector3.RIGHT, a), at)
+		_sheet(k("paper"), s[2], s[3], papers[i % papers.size()], i, R)
+		xf = toward(Vector3.RIGHT, at + Basis(Vector3.RIGHT, a) * Vector3(0, s[3] / 2.0 - 0.45, 0) + Vector3(0.03, 0, 0))
+		k("plastic").lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.32, 0.0), Vector2(0.34, 0.1), Vector2(0.2, 0.2), Vector2(0.16, 0.42), Vector2(0.3, 0.5), Vector2(0.28, 0.62), Vector2(0.0, 0.66)]), pins[i % pins.size()], 10)
+	xf = Transform3D.IDENTITY
+## (beside the board) a child's drawing taped to the wall: the sun, a house, a tree, grass, a strip of tape over each corner
+func wall_drawing(zc: float, yc: float, w: float, h: float) -> void:
+	if not live(): return
+	var R := RandomNumberGenerator.new(); R.seed = 82
+	xf = Transform3D(Basis(Vector3.RIGHT, 0.05), Vector3(-HALF + 0.08, yc, zc))
+	var kp := k("paper"); _sheet(kp, w, h, Color("f8f5ee"), 9, R)
+	for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:   # (seen from the room, c: right and up)
+		var p := Vector3(0.1, c.y * (h / 2.0 - 0.2), -c.x * (w / 2.0 - 0.2)); var d := Vector3(0, c.y, -c.x).normalized() * 0.6; var e := Vector3(0, c.x, c.y).normalized() * 0.28
+		kp.quad(p - d + e, p + d + e, p + d - e, p - d - e, Vector3.RIGHT, Color(0.93, 0.9, 0.78))
+	xf = Transform3D.IDENTITY
+## a sheet of paper w across and h up, facing +x (xf puts it), and a child's crayon drawing on it: which one is 'which'
+func _sheet(kp: RoomKit, w: float, h: float, pc: Color, which: int, R: RandomNumberGenerator) -> void:
+	var q := func(u0: float, v0: float, u1: float, v1: float, c: Color, lift := 0.05) -> void:   # (u: right as seen from the room, v: up)
+		kp.quad(Vector3(lift, v0, -u1), Vector3(lift, v0, -u0), Vector3(lift, v1, -u0), Vector3(lift, v1, -u1), Vector3.RIGHT, c)
+	q.call(-w / 2.0, -h / 2.0, w / 2.0, h / 2.0, pc, 0.0)
+	var kinds := which % 5
+	if which == 9 or kinds == 0:   # the sun in a corner, a house with a red roof, a tree, grass along the bottom
+		q.call(-w * 0.42, h * 0.22, -w * 0.18, h * 0.44, Color("f5c518"))
+		for r in 6:
+			var ang := TAU * r / 6.0; var c := Vector2(-w * 0.3, h * 0.33) + Vector2(cos(ang), sin(ang)) * w * 0.17
+			q.call(c.x - 0.08, c.y - 0.08, c.x + 0.08, c.y + 0.08, Color("f0a818"))
+		q.call(-w * 0.05, -h * 0.3, w * 0.3, -h * 0.02, Color("e0603a"))
+		kp.tri(Vector3(0.06, -h * 0.02, w * 0.1), Vector3(0.06, h * 0.2, -w * 0.125), Vector3(0.06, -h * 0.02, -w * 0.35), Vector3.RIGHT, Color("c62f2f"))
+		q.call(w * 0.08, -h * 0.3, w * 0.16, -h * 0.14, Color("6b4a2a"), 0.07)
+		q.call(-w * 0.36, -h * 0.32, -w * 0.3, -h * 0.08, Color("7a5230")); q.call(-w * 0.45, -h * 0.12, -w * 0.21, h * 0.08, Color("3e9e44"))
+		q.call(-w * 0.46, -h * 0.42, w * 0.46, -h * 0.32, Color("58b04a"))
+	elif kinds == 1:   # lines of writing
+		for r in 5: q.call(-w * 0.38, h * (0.3 - r * 0.15), w * R.randf_range(0.0, 0.38), h * (0.3 - r * 0.15) + 0.14, Color(0.25, 0.3, 0.5))
+	elif kinds == 2:   # a rainbow
+		var cs := [Color("e34b4b"), Color("f39c34"), Color("f2d24a"), Color("5cb85c"), Color("4a8fd6")]
+		for r in 5: q.call(-w * (0.4 - r * 0.06), -h * 0.2 + r * 0.25, w * (0.4 - r * 0.06), -h * 0.2 + r * 0.25 + 0.22, cs[r])
+	elif kinds == 3:   # a star and a smile
+		q.call(-w * 0.3, -h * 0.1, -w * 0.05, h * 0.25, Color("f2c230"))
+		q.call(w * 0.05, -h * 0.25, w * 0.35, h * 0.2, Color("f08080")); q.call(w * 0.12, -h * 0.15, w * 0.28, -h * 0.08, Color("8a2a2a"), 0.07)
+	else:   # a car
+		q.call(-w * 0.35, -h * 0.1, w * 0.35, h * 0.12, Color("3b7dd8")); q.call(-w * 0.18, h * 0.12, w * 0.2, h * 0.3, Color("8fc3f0"))
+		q.call(-w * 0.28, -h * 0.24, -w * 0.12, -h * 0.08, Color(0.15, 0.15, 0.15), 0.07); q.call(w * 0.12, -h * 0.24, w * 0.28, -h * 0.08, Color(0.15, 0.15, 0.15), 0.07)
 ## a round knob on a face (d: the way it looks): a neck and a mushroom head
 func knob(p: Vector3, d: Vector3, r: float, c: Color, m := "metal") -> void:
 	xf = toward(d, p)

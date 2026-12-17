@@ -282,6 +282,7 @@ func _desk() -> void:
 	solid(x0, 0, z0, x0 + 18.0, DESK_Y - 1.0, z0 + 16.0, "wood")   # the drawer unit
 	for p in [[x1 - 2.0, z0], [x1 - 2.0, z1 - 2.0], [x0, z1 - 2.0]]: solid(p[0], 0, p[1], p[0] + 2.0, DESK_Y - 1.0, p[1] + 2.0, "wood")
 	art.desk(x0, x1, z0, z1, DESK_Y - 1.0, DESK_Y)
+	art.wall_board(-16.0, -2.0, 16.0, 26.0); art.wall_drawing(5.0, 20.5, 6.0, 7.6)   # (1.81.0: on the wall over it, drawn only)
 	# the pencil holder and its pencils: a round tower to shoot from behind
 	_cyl_solid(Vector3(-50.0, DESK_Y + 4.0, 10.0), 3.4, 8.0)
 	art.pencil_cup(Vector3(-50.0, DESK_Y, 10.0), 3.4, 8.0, [[-51.2, 9.0, "f4d35e", 0.12], [-49.0, 11.2, "e63946", -0.1], [-50.4, 11.4, "3d7dca", 0.05], [-48.8, 8.8, "5fbf8f", -0.14]], DESK_Y + 9.5)
