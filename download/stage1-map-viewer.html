@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Yarr! 07 · 스테이지 1 부두 맵</title>
+<!-- Yarr! 07, stage 1 (the container yard at night), rebuilt from the game's own three.js r128 code
+     (src/04a_world.js, src/04c_stage.js, src/03b_gfx.js). The yard is laid out by the same seeded generator
+     (mulberry32, seed 7) in the same order, so every container, crate, lamp and barrier stands where it stands in the game. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0f1a; color: #e8ecf4;
+    font: 13px/1.45 system-ui, -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+  canvas { display: block; touch-action: none; cursor: grab; }
+  canvas.drag { cursor: grabbing; }
+  #hud { position: fixed; left: 10px; top: 10px; max-width: min(440px, calc(100vw - 20px)); box-sizing: border-box; padding: 8px 11px;
+    border-radius: 8px; background: rgba(8, 11, 20, 0.74); border: 1px solid rgba(255, 255, 255, 0.13); pointer-events: none; }
+  #hud h1 { margin: 0 0 3px; font: 17px "Black Han Sans", system-ui, sans-serif; letter-spacing: 0.4px; color: #f2c14e; }
+  #hud .mono { font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: #b9c3d6; white-space: pre-wrap; }
+  #hud .help { margin-top: 5px; font-size: 12px; color: #cfd6e4; }
+  #hud.min .mono, #hud.min .help { display: none; }
+  #bar { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 6px;
+    justify-content: center; width: max-content; max-width: calc(100vw - 20px); }
+  #bar button { min-width: 44px; min-height: 44px; padding: 0 11px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(8, 11, 20, 0.8); color: #e8ecf4; font: inherit; font-size: 13px; cursor: pointer; transition: transform 0.08s; }
+  #bar button:hover { border-color: #f2a33a; }
+  #bar button:active { transform: scale(0.95); }
+  #bar button.on { border-color: #f2a33a; color: #ffd28a; }
+  #msg { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px;
+    text-align: center; font-size: 15px; color: #cfd6e4; pointer-events: none; }
+  body.lean #hud, body.lean #bar { display: none; }
+</style>
+</head>
+<body>
+<div id="msg">불러오는 중…</div>
+<div id="hud" hidden>
+  <h1>스테이지 1 · 부두의 밤</h1>
+  <div class="mono" id="stats"></div>
+  <div class="help" id="help"></div>
+</div>
+<div id="bar" hidden></div>
+<script>
+(function () {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const say = (t) => { const m = $('msg'); m.textContent = t; m.hidden = !t; };
+
+/* ---- 1. three.js r128 (the game's own version), from the first CDN that answers ---- */
+const THREE_URLS = [
+  'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+  'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
+  'https://unpkg.com/three@0.128.0/build/three.min.js',
+];
+let tried = 0;
+function loadThree() {
+  if (window.THREE && THREE.REVISION === '128') return waitFonts();
+  if (tried >= THREE_URLS.length) return say('three.js r128을 불러오지 못했어요. 인터넷 연결이나 CDN 차단을 확인해 주세요.');
+  const s = document.createElement('script'); s.src = THREE_URLS[tried++]; s.onload = loadThree; s.onerror = loadThree;
+  document.head.appendChild(s);
+}
+/* the container sides and the "07" are painted with the game's two fonts: wait for them, but never more than 2.5 s
+   (the game does the same; without them the canvas falls back to monospace and sans-serif) */
+function waitFonts() {
+  const want = ['34px "Black Han Sans"', '96px "Black Han Sans"', '600 14px "IBM Plex Mono"', '600 11px "IBM Plex Mono"'];
+  const ready = document.fonts && document.fonts.load ? Promise.all(want.map((f) => document.fonts.load(f))) : Promise.resolve();
+  Promise.race([ready, new Promise((r) => setTimeout(r, 2500))]).catch(() => {}).then(() => {
+    try { main(); } catch (e) { console.error(e); say('그리다가 오류가 났어요: ' + (e && e.message ? e.message : e)); }
+  });
+}
+loadThree();
+
+function main() {
+/* ---- 2. helpers, as in src/03_core.js ---- */
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const TAU = Math.PI * 2;
+function mulberry(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+/* the game paints textures, the skyline, the stars and the ship's containers with Math.random(); this viewer uses its own
+   fixed seed for them so every load looks the same. The yard itself always uses the stage's seed (7), as in the game */
+const FX = mulberry(20261217);
+const rand = (a, b) => a + FX() * (b - a);
+const pick = (arr) => arr[Math.floor(FX() * arr.length)];
+const isTouch = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
+/* ISO 6346 container codes with real check digits */
+const ISO_VAL = (() => { const m = {}; let v = 10;
+  for (const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') { if (v % 11 === 0) v++; m[ch] = v; v++; }
+  for (let d = 0; d < 10; d++) m[String(d)] = d; return m; })();
+function isoCode(owner, serial) {
+  const body = owner + 'U' + String(serial).padStart(6, '0');
+  let sum = 0; for (let i = 0; i < 10; i++) sum += ISO_VAL[body[i]] * Math.pow(2, i);
+  const check = (sum % 11) % 10;
+  return { owner: owner + 'U', serial: body.slice(4), check, text: owner + 'U ' + body.slice(4) + ' ' + check };
+}
+
+/* ---- 3. renderer, scene and camera, as in src/03_core.js ---- */
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); }
+catch (e) { return say('이 브라우저에서는 WebGL을 쓸 수 없어요.'); }
+const dpr = Math.max(1, window.devicePixelRatio || 1);
+renderer.setPixelRatio(Math.min(dpr, 1.6));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false; // updated once per frame, right before the world is drawn
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.autoClear = false;
+renderer.info.autoReset = false;
+document.body.insertBefore(renderer.domElement, document.body.firstChild);
+const scene = new THREE.Scene();
+// fog colour is given in linear space; the sky dome runs the same tone mapping so the horizon matches it
+renderer.setClearColor(0x0b0f1a);
+scene.fog = new THREE.FogExp2(new THREE.Color(0.026, 0.033, 0.052), 0.021);
+const BASE_FOV = 74;
+const camera = new THREE.PerspectiveCamera(BASE_FOV, innerWidth / innerHeight, 0.05, 460);
+camera.rotation.order = 'YXZ';
+scene.add(camera);
+function fovFor(aspect) {
+  if (aspect >= 1.25) return BASE_FOV;
+  const v = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(33)) / aspect));
+  return clamp(v, BASE_FOV, 86);
+}
+function onResize() {
+  renderer.setSize(innerWidth, innerHeight);
+  const aspect = innerWidth / innerHeight;
+  camera.aspect = aspect; camera.fov = fovFor(aspect); camera.updateProjectionMatrix();
+}
+addEventListener('resize', onResize);
+
+/* ---- 4. the world: textures, lights and the harbour backdrop (src/04a_world.js) ---- */
+const MAX_ANISO = Math.min(16, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1);
+function canvasTex(w, h, draw, rx, ry) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = MAX_ANISO;
+  if (rx) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry || rx); }
+  return t;
+}
+function speckle(g, w, h, n, colors, size) {
+  for (let i = 0; i < n; i++) { g.fillStyle = pick(colors); const s = rand(size * 0.5, size * 1.5); g.fillRect(FX() * w, FX() * h, s, s); }
+}
+function shade(hex, f) { const c = new THREE.Color(hex); c.multiplyScalar(f); return '#' + c.getHexString(); }
+function glowTex(inner, outer) {
+  return canvasTex(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, inner); gr.addColorStop(0.35, outer); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
+}
+/* the moon: a pale disk with darker seas and a soft halo around it */
+function moonTex() {
+  return canvasTex(256, 256, (g, w, h) => {
+    const c = w / 2, R = w * 0.2;
+    const halo = g.createRadialGradient(c, c, R * 0.9, c, c, c); halo.addColorStop(0, 'rgba(180,198,255,0.42)'); halo.addColorStop(0.35, 'rgba(140,160,230,0.12)'); halo.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = halo; g.fillRect(0, 0, w, h);
+    const disk = g.createRadialGradient(c - R * 0.25, c - R * 0.25, R * 0.1, c, c, R); disk.addColorStop(0, '#f6f8ff'); disk.addColorStop(0.85, '#dfe5f2'); disk.addColorStop(1, '#c4cbe0');
+    g.fillStyle = disk; g.beginPath(); g.arc(c, c, R, 0, TAU); g.fill();
+    g.save(); g.beginPath(); g.arc(c, c, R, 0, TAU); g.clip();
+    [[-0.3, -0.2, 0.32, 0.22], [0.25, -0.35, 0.2, 0.15], [0.1, 0.25, 0.3, 0.2], [-0.35, 0.35, 0.18, 0.12], [0.42, 0.1, 0.14, 0.2]].forEach(([x, y, a, b]) => {
+      g.fillStyle = 'rgba(150,160,188,0.38)'; g.beginPath(); g.ellipse(c + x * R, c + y * R, a * R, b * R, 0.4, 0, TAU); g.fill(); });
+    for (let i = 0; i < 14; i++) { g.strokeStyle = 'rgba(160,170,195,0.35)'; g.lineWidth = 1; g.beginPath(); g.arc(c + rand(-0.8, 0.8) * R, c + rand(-0.8, 0.8) * R, rand(1.5, 4), 0, TAU); g.stroke(); }
+    g.restore();
+  });
+}
+function mergeBoxes(parts) {
+  return mergeGeos(parts.map((p) => { const g = new THREE.BoxGeometry(p[0], p[1], p[2]); g.translate(p[3], p[4], p[5]); return g; }));
+}
+function mergeGeos(list) {
+  const pos = [], nor = [], uv = [], idx = []; let off = 0;
+  for (const g of list) {
+    const a = g.attributes;
+    for (let i = 0; i < a.position.array.length; i++) { pos.push(a.position.array[i]); nor.push(a.normal.array[i]); }
+    for (let i = 0; i < a.uv.array.length; i++) uv.push(a.uv.array[i]);
+    for (let i = 0; i < g.index.array.length; i++) idx.push(g.index.array[i] + off);
+    off += a.position.count; g.dispose();
+  }
+  const m = new THREE.BufferGeometry();
+  m.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); m.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  m.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); m.setIndex(idx); return m;
+}
+const CONT_COLORS = ['#8c3a2b', '#2c4f7c', '#356b45', '#c4682a', '#7b8288', '#2f7a7a', '#6a2a35', '#b8ab8a'];
+const OWNERS = ['YRD', 'KJT', 'HWS', 'SLV', 'PRC', 'DGN', 'TRV', 'BNK'];
+/* stage 1's look (the game has one entry per stage; 1-1 and 1-2 are the same docks with other seeds and colours) */
+const S = { fog: [0.026, 0.033, 0.052], density: 0.016, zenith: [0.006, 0.008, 0.017], glow: [0.06, 0.036, 0.022],
+  hemi: [0x5d6f96, 0x2b2420, 0.62], moon: [0xa8bcff, 0.42], lamp: [0xffa548, 1.8], seed: 7, crates: 40, singles: 12, empty: 0.1 };
+
+const hemi = new THREE.HemisphereLight(0x5d6f96, 0x2b2420, 0.62); scene.add(hemi);
+const moon = new THREE.DirectionalLight(0xa8bcff, 0.42);
+moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048);
+const sc = moon.shadow.camera; sc.left = -40; sc.right = 40; sc.top = 40; sc.bottom = -40; sc.near = 1; sc.far = 160;
+moon.shadow.bias = -0.0006; moon.shadow.normalBias = 0.03; scene.add(moon); scene.add(moon.target);
+const lights = []; // six real lamp lights: every 0.35 s they move to the six lamp posts nearest the player
+for (let i = 0; i < 6; i++) { const L = new THREE.PointLight(0xffa548, 0, 30, 2); scene.add(L); lights.push(L); }
+const lamps = [], blink = [];
+let lampT = 0;
+
+const night = new THREE.Group(); scene.add(night);
+/* ---- sky, skyline, the ship at the quay ---- */
+const sky = new THREE.Mesh(new THREE.SphereGeometry(380, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false,
+  uniforms: { horizon: { value: scene.fog.color }, zenith: { value: new THREE.Color() }, glow: { value: new THREE.Color() } },
+  vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform vec3 horizon; uniform vec3 zenith; uniform vec3 glow; varying vec3 vP;\nvoid main(){ float h = normalize(vP).y; vec3 c = mix(horizon, zenith, smoothstep(0.0, 0.6, h));' +
+    ' c += glow * exp(-max(h, 0.0) * 12.0) * smoothstep(-0.08, 0.0, h); gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}',
+}));
+sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
+(function backdrop() {
+  const sil = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.007, 0.009, 0.017), fog: false });
+  const sil2 = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.011, 0.014, 0.026), fog: false });
+  const win = [], skyA = [], skyB = [], b = new THREE.Object3D();
+  for (let i = 0; i < 52; i++) {
+    const a = (i / 52) * TAU, r = rand(200, 235), h = rand(10, 50), w = rand(10, 24);
+    if (Math.cos(a) > 0.55) continue; // the sea side (east) stays open
+    const geo = new THREE.BoxGeometry(w, h, rand(10, 20));
+    b.position.set(Math.cos(a) * r, h / 2 - 2, Math.sin(a) * r); b.lookAt(0, h / 2, 0); b.updateMatrix(); geo.applyMatrix4(b.matrix);
+    (i % 3 ? skyB : skyA).push(geo);
+    for (let k = 0; k < h / 4; k++) if (FX() < 0.3) win.push(b.position.x + rand(-w / 2, w / 2) * 0.8, rand(1, h - 2), b.position.z + rand(-3, 3));
+  }
+  night.add(new THREE.Mesh(mergeGeos(skyA), sil), new THREE.Mesh(mergeGeos(skyB), sil2));
+  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(win, 3));
+  night.add(new THREE.Points(wg, new THREE.PointsMaterial({ color: 0xffc27a, size: 2, sizeAttenuation: false, fog: false })));
+  const st = [];
+  for (let i = 0; i < 600; i++) { const a = rand(0, TAU), e = rand(0.12, 1.4), r = 300; st.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r); }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(st, 3));
+  night.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0x8090b8, size: 1.3, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.7 })));
+  const moonSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: moonTex(), fog: false, depthWrite: false }));
+  moonSpr.position.set(-130, 160, -160); moonSpr.scale.set(62, 62, 1); night.add(moonSpr);
+  // water and a container ship moored beyond the quay (east side)
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(260, 420), new THREE.MeshStandardMaterial({ color: 0x0a1626, roughness: 0.25, metalness: 0.2 }));
+  water.rotation.x = -Math.PI / 2; water.position.set(67 + 130, -2.4, 0); night.add(water);
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0x2a1f22, roughness: 0.8, metalness: 0.3 });
+  const hull = new THREE.Mesh(mergeBoxes([[32, 15, 230, 0, 5, 0], [26, 4, 20, 0, 4, 118], [24, 26, 18, 0, 25, 88], [18, 8, 12, 0, 42, 88]]), hullMat);
+  hull.position.set(96, 0, 0); night.add(hull);
+  const boxMat = new THREE.MeshStandardMaterial({ color: 0x5a3a34, roughness: 0.7 });
+  const deck = new THREE.InstancedMesh(new THREE.BoxGeometry(2.44, 2.59, 12.19), boxMat, 360);
+  const o = new THREE.Object3D(), cc = new THREE.Color(); let n = 0;
+  for (let z = -100; z < 75 && n < 360; z += 12.6) for (let x = -13; x <= 13 && n < 360; x += 2.5) {
+    const hgt = 2 + Math.floor(FX() * 4);
+    for (let k = 0; k < hgt && n < 360; k++) { o.position.set(96 + x, 13.8 + k * 2.6, z); o.updateMatrix(); deck.setMatrixAt(n, o.matrix);
+      cc.set(pick(CONT_COLORS)).multiplyScalar(0.7); deck.setColorAt(n, cc); n++; }
+  }
+  deck.count = n; deck.frustumCulled = false; night.add(deck);
+  const bridgeWin = [];
+  for (let i = 0; i < 80; i++) bridgeWin.push(96 + rand(-12, 12), rand(14, 36), 79 - rand(0, 0.5));
+  const bw = new THREE.BufferGeometry(); bw.setAttribute('position', new THREE.Float32BufferAttribute(bridgeWin, 3));
+  night.add(new THREE.Points(bw, new THREE.PointsMaterial({ color: 0xfff0c8, size: 2.2, sizeAttenuation: false })));
+  const mast = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3a3a, fog: false }));
+  mast.position.set(96, 47, 88); night.add(mast); blink.push(mast);
+})();
+
+/* ---- textures ---- */
+const asphalt = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#2a2e35'; g.fillRect(0, 0, w, h);
+  speckle(g, w, h, 9000, ['#33373f', '#24272d', '#3a3e46', '#1f2227'], 2);
+  for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(10,12,16,' + rand(0.08, 0.2) + ')'; g.beginPath(); g.ellipse(rand(0, w), rand(0, h), rand(20, 90), rand(10, 50), rand(0, 3), 0, TAU); g.fill(); }
+  g.strokeStyle = 'rgba(12,13,16,0.7)'; g.lineWidth = 1.2;
+  for (let i = 0; i < 8; i++) { g.beginPath(); let x = rand(0, w), y = rand(0, h); g.moveTo(x, y); for (let k = 0; k < 8; k++) { x += rand(-25, 25); y += rand(-25, 25); g.lineTo(x, y); } g.stroke(); }
+}, 22, 22);
+const concreteTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#7d8088'; g.fillRect(0, 0, w, h);
+  speckle(g, w, h, 5000, ['#868991', '#73767e', '#8e9199', '#6b6e75'], 2);
+  for (let i = 0; i < 10; i++) { const x = rand(0, w), gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(40,40,45,0.35)'); gr.addColorStop(1, 'rgba(40,40,45,0)'); g.fillStyle = gr; g.fillRect(x, 0, rand(3, 14), h); }
+});
+const crateTex = canvasTex(128, 128, (g, w, h) => {
+  g.fillStyle = '#7a5a36'; g.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 16) { g.fillStyle = y % 32 ? '#6d5030' : '#82603a'; g.fillRect(0, y, w, 15); g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, y + 15, w, 1); }
+  g.fillStyle = '#5a4026'; g.fillRect(0, 0, w, 10); g.fillRect(0, h - 10, w, 10); g.fillRect(0, 0, 10, h); g.fillRect(w - 10, 0, 10, h);
+  g.save(); g.translate(w / 2, h / 2); g.rotate(Math.PI / 4); g.fillRect(-90, -5, 180, 10); g.restore();
+  speckle(g, w, h, 300, ['rgba(0,0,0,0.2)', 'rgba(255,220,160,0.08)'], 2);
+});
+const crateMat = new THREE.MeshStandardMaterial({ map: crateTex, roughness: 0.9 });
+const crateGeo = new THREE.BoxGeometry(1.2, 1.2, 1.2);
+/* a jersey barrier: this profile pushed 3 m along z */
+const prof = new THREE.Shape();
+prof.moveTo(-0.32, 0); prof.lineTo(0.32, 0); prof.lineTo(0.3, 0.08); prof.lineTo(0.12, 0.3); prof.lineTo(0.1, 0.82); prof.lineTo(-0.1, 0.82); prof.lineTo(-0.12, 0.3); prof.lineTo(-0.3, 0.08); prof.closePath();
+const jerseyGeo = new THREE.ExtrudeGeometry(prof, { depth: 3, bevelEnabled: false }); jerseyGeo.translate(0, 0, -1.5);
+const jerseyMat = new THREE.MeshStandardMaterial({ map: concreteTex, color: 0xd8d6cf, roughness: 0.95 });
+const poolTex = glowTex('rgba(255,200,140,0.5)', 'rgba(255,160,80,0.16)');
+const coneTex = canvasTex(4, 64, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.5, '#555555'); gr.addColorStop(1, '#000000'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+/* a container's long side: corrugation, rails, rust running down, grime, the ISO code, the size-type code and the owner's mark */
+function sideTex(color, code, long) {
+  const w = long ? 512 : 256, h = 128;
+  return canvasTex(w, h, (g) => {
+    g.fillStyle = color; g.fillRect(0, 0, w, h);
+    for (let x = 0, k = 0; x < w; x += 7, k++) { g.fillStyle = k % 2 ? shade(color, 0.76) : shade(color, 1.14); g.fillRect(x, 6, 3.5, h - 12); }
+    g.fillStyle = shade(color, 0.55); g.fillRect(0, 0, w, 6); g.fillRect(0, h - 7, w, 7); g.fillRect(0, 0, 5, h); g.fillRect(w - 5, 0, 5, h);
+    for (let i = 0; i < (long ? 14 : 7); i++) { const x = rand(5, w - 5), gr = g.createLinearGradient(0, 6, 0, rand(40, 120));
+      gr.addColorStop(0, 'rgba(90,40,20,0.55)'); gr.addColorStop(1, 'rgba(90,40,20,0)'); g.fillStyle = gr; g.fillRect(x, 6, rand(2, 6), 116); }
+    speckle(g, w, h, long ? 700 : 350, ['rgba(0,0,0,0.18)', 'rgba(255,255,255,0.06)', 'rgba(80,40,20,0.25)'], 2);
+    g.fillStyle = 'rgba(240,236,226,0.92)'; g.textAlign = 'right'; g.font = '600 14px "IBM Plex Mono", monospace';
+    g.fillText(code.text, w - 14, 26); g.font = '600 11px "IBM Plex Mono", monospace'; g.fillText(long ? '42G1' : '22G1', w - 14, 41);
+    g.textAlign = 'left'; g.font = '34px "Black Han Sans", sans-serif'; g.fillStyle = 'rgba(240,236,226,0.7)'; g.fillText(code.owner.slice(0, 3), 18, 86);
+  });
+}
+function doorTex(color) {
+  return canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = color; g.fillRect(0, 0, w, h);
+    g.fillStyle = shade(color, 0.6); g.fillRect(0, 0, w, 6); g.fillRect(0, h - 6, w, 6); g.fillRect(0, 0, 6, h); g.fillRect(w - 6, 0, 6, h); g.fillRect(w / 2 - 1.5, 6, 3, h - 12);
+    [20, 46, 82, 108].forEach((x) => { g.fillStyle = '#8f949a'; g.fillRect(x - 2, 8, 4, h - 16); g.fillStyle = '#5c6167'; g.fillRect(x - 5, 42, 10, 6); g.fillRect(x - 5, 84, 10, 6); });
+    speckle(g, w, h, 220, ['rgba(0,0,0,0.2)', 'rgba(80,40,20,0.3)'], 2);
+  });
+}
+
+/* ---- 5. the yard: buildStage(1) from src/04c_stage.js, stage-1 branches only ---- */
+const colliders = []; // the game's physics boxes; here they only steer the layout (nothing may stand on anything else)
+function addCollider(minx, miny, minz, maxx, maxy, maxz, kind) { const b = { minx, miny, minz, maxx, maxy, maxz, kind }; colliders.push(b); return b; }
+const occupied = (minx, minz, maxx, maxz, m) => {
+  for (const b of colliders) if (maxx + m > b.minx && minx - m < b.maxx && maxz + m > b.minz && minz - m < b.maxz) return true;
+  return false;
+};
+const crates = [];
+function buildStage() {
+  const stage = 1, R = mulberry(S.seed), r = (a, b) => a + R() * (b - a);
+  const G = new THREE.Group(); scene.add(G);
+  scene.fog.color.setRGB(S.fog[0], S.fog[1], S.fog[2]); scene.fog.density = S.density;
+  sky.material.uniforms.zenith.value.setRGB(S.zenith[0], S.zenith[1], S.zenith[2]);
+  sky.material.uniforms.glow.value.setRGB(S.glow[0], S.glow[1], S.glow[2]);
+  hemi.color.setHex(S.hemi[0]); hemi.groundColor.setHex(S.hemi[1]); hemi.intensity = S.hemi[2];
+  moon.color.setHex(S.moon[0]); moon.intensity = S.moon[1];
+  lights.forEach((L) => { L.color.setHex(S.lamp[0]); L.intensity = 0; L.userData.on = false; });
+  renderer.toneMappingExposure = 1.15;
+
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.93, color: 0xffffff }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; G.add(ground);
+
+  /* perimeter: concrete walls on three sides, the quay edge to the east */
+  const E = 67;
+  const wallTex = concreteTex.clone(); wallTex.needsUpdate = true; wallTex.wrapS = wallTex.wrapT = THREE.RepeatWrapping; wallTex.repeat.set(34, 1);
+  const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.95 });
+  [[0, -E - 0.6, 2 * E + 2, 1.2], [0, E + 0.6, 2 * E + 2, 1.2], [-E - 0.6, 0, 1.2, 2 * E + 2]].forEach(([x, z, sx, sz]) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, 4.2, sz), wallMat); m.position.set(x, 2.1, z); m.receiveShadow = true; G.add(m);
+    addCollider(x - sx / 2, 0, z - sz / 2, x + sx / 2, 10, z + sz / 2, 'concrete');
+  });
+  const curb = new THREE.Mesh(new THREE.BoxGeometry(1, 0.45, 2 * E + 2), new THREE.MeshStandardMaterial({ map: concreteTex, color: 0xc9c6bd, roughness: 0.95 }));
+  curb.position.set(E + 0.2, 0.22, 0); curb.receiveShadow = true; G.add(curb);
+  addCollider(E - 0.3, 0, -E - 1, E + 1.5, 10, E + 1, 'concrete');
+  const bollards = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.28, 0.7, 10), new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.6, metalness: 0.5 }), 12);
+  const o = new THREE.Object3D();
+  for (let i = 0; i < 12; i++) { o.position.set(E - 0.1, 0.8, -60 + i * 11); o.rotation.set(0, 0, 0); o.updateMatrix(); bollards.setMatrixAt(i, o.matrix); }
+  bollards.frustumCulled = false; G.add(bollards);
+
+  /* blocks of container stacks: a 5 x 5 grid of blocks (the middle one is the open plaza), 4 rows in each block */
+  const place = [];
+  function stack(x, z, long, axis, h) {
+    const L = long ? 12.19 : 6.06, hx = axis === 'x' ? L / 2 : 1.22, hz = axis === 'x' ? 1.22 : L / 2;
+    if (!h) { const q = R(); h = q < 0.28 ? 1 : q < 0.74 ? 2 : 3; }
+    for (let lv = 0; lv < h; lv++) place.push({ x, z, long, lv, ci: Math.floor(R() * 8), axis });
+    addCollider(x - hx, 0, z - hz, x + hx, h * 2.59, z + hz, 'metal');
+  }
+  for (const bx of [-48, -24, 0, 24, 48]) for (const bz of [-44, -22, 0, 22, 44]) {
+    if ((bx === 0 && bz === 0) || R() < S.empty) continue;
+    for (let k = 0; k < 4; k++) {
+      const z = bz - 3.66 + k * 2.44, p = R();
+      if (p < 0.12) continue;
+      if (p < 0.34) { if (R() > 0.15) stack(bx - 3.05, z, false, 'x'); if (R() > 0.15) stack(bx + 3.05, z, false, 'x'); }
+      else stack(bx, z, true, 'x');
+    }
+  }
+
+  /* rubber-tyred gantry cranes straddling four blocks */
+  const craneMat = new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.6, metalness: 0.3 });
+  const blinkMat = new THREE.MeshBasicMaterial({ color: 0xff3a3a, fog: false });
+  [[-24, -22], [24, 22], [-48, 22], [48, -22]].forEach(([cx, cz]) => {
+    const parts = [];
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { parts.push([0.9, 21, 0.9, sx * 8.5, 10.5, sz * 6.6]); addCollider(cx + sx * 8.5 - 0.45, 0, cz + sz * 6.6 - 0.45, cx + sx * 8.5 + 0.45, 21, cz + sz * 6.6 + 0.45, 'metal'); }
+    parts.push([18.8, 1.3, 1.3, 0, 21, -6.6], [18.8, 1.3, 1.3, 0, 21, 6.6], [1.3, 1.3, 14.5, -8.5, 21, 0], [1.3, 1.3, 14.5, 8.5, 21, 0]);
+    parts.push([4, 2, 4, r(-5, 5), 22.6, 0], [2.2, 2.2, 2.2, 8.5, 17.5, -4.8], [1.6, 0.6, 3.6, -8.5, 0.6, 0], [1.6, 0.6, 3.6, 8.5, 0.6, 0]);
+    const m = new THREE.Mesh(mergeBoxes(parts), craneMat); m.position.set(cx, 0, cz); m.castShadow = true; m.receiveShadow = true; G.add(m);
+    const bl = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), blinkMat); bl.position.set(cx, 22.3, cz - 6.6); G.add(bl); blink.push(bl);
+  });
+
+  /* lamp towers on a 4 x 4 grid where the ground is free; the six nearest the player get real lights */
+  const lampSpots = [];
+  for (const x of [-36, -12, 12, 36]) for (const z of [-33, -11, 11, 33]) if (!occupied(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 0.5)) lampSpots.push([x, z]);
+  const lit = lampSpots; // on the docks every post is lit (other stages leave some dark)
+  const poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.22, 16, 8), new THREE.MeshStandardMaterial({ color: 0x3a3f48, roughness: 0.6, metalness: 0.6 }), lampSpots.length);
+  const heads = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 0.3, 0.7), new THREE.MeshBasicMaterial({ color: 0xffd08a }), Math.max(1, lit.length));
+  const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(6.5, 15, 24, 1, true), new THREE.MeshBasicMaterial({ color: S.lamp[0], map: coneTex, transparent: true, opacity: 0.1,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }), Math.max(1, lit.length));
+  const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(18, 18), new THREE.MeshBasicMaterial({ map: poolTex, color: S.lamp[0], transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), Math.max(1, lit.length));
+  lampSpots.forEach(([x, z], i) => { o.position.set(x, 8, z); o.rotation.set(0, 0, 0); o.updateMatrix(); poles.setMatrixAt(i, o.matrix); addCollider(x - 0.25, 0, z - 0.25, x + 0.25, 16, z + 0.25, 'metal'); });
+  lit.forEach(([x, z], i) => {
+    o.position.set(x + 0.6, 15.9, z); o.rotation.set(0, 0, 0); o.updateMatrix(); heads.setMatrixAt(i, o.matrix);
+    o.position.set(x + 0.6, 8.2, z); o.updateMatrix(); cones.setMatrixAt(i, o.matrix);
+    o.position.set(x + 0.6, 0.03, z); o.rotation.set(-Math.PI / 2, 0, 0); o.updateMatrix(); pools.setMatrixAt(i, o.matrix);
+    lamps.push({ x: x + 0.6, y: 15.2, z, d: 0 });
+  });
+  heads.count = cones.count = pools.count = lit.length;
+  [poles, heads, cones, pools].forEach((m) => { m.frustumCulled = false; G.add(m); }); poles.castShadow = true;
+
+  /* single containers dropped across the lanes */
+  for (let i = 0, tries = 0; i < S.singles && tries < 300; tries++) {
+    const x = r(-58, 58), z = r(-58, 58), axis = R() < 0.5 ? 'z' : 'x';
+    const hx = axis === 'x' ? 3.05 : 1.22, hz = axis === 'x' ? 1.22 : 3.05;
+    if (Math.hypot(x, z - 6) < 14 || occupied(x - hx, z - hz, x + hx, z + hz, 3)) continue;
+    stack(x, z, false, axis, R() < 0.6 ? 1 : 2); i++;
+  }
+  /* jersey barriers: a ring around the plaza plus 16 in the lanes */
+  const bar = [[-6, -3, 'x'], [6, -3, 'x'], [-9, 6, 'z'], [9, 6, 'z'], [0, 13, 'x'], [-3, -12, 'x'], [4, -14, 'z']];
+  for (let i = 0, tries = 0; i < 16 && tries < 300; tries++) {
+    const x = r(-60, 60), z = r(-60, 60), a = R() < 0.5 ? 'x' : 'z';
+    if (occupied(x - 1.6, z - 1.6, x + 1.6, z + 1.6, 1.2)) continue;
+    bar.push([x, z, a]); i++;
+  }
+  const bars = new THREE.InstancedMesh(jerseyGeo, jerseyMat, bar.length);
+  bar.forEach(([x, z, a], i) => {
+    o.position.set(x, 0, z); o.rotation.set(0, a === 'x' ? Math.PI / 2 : 0, 0); o.updateMatrix(); bars.setMatrixAt(i, o.matrix);
+    if (a === 'x') addCollider(x - 1.5, 0, z - 0.3, x + 1.5, 0.82, z + 0.3, 'concrete'); else addCollider(x - 0.3, 0, z - 1.5, x + 0.3, 0.82, z + 1.5, 'concrete');
+  });
+  bars.castShadow = bars.receiveShadow = true; bars.frustumCulled = false; G.add(bars);
+
+  /* 40 wooden crates all over the yard (in the game, shooting one open drops a potion) */
+  placeCrates(G, S.crates, () => [r(-62, 62), r(-62, 62)], (x, z) => Math.hypot(x, z - 6) >= 5 && !occupied(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0.35));
+
+  /* lane paint: dashes down the eight lanes, and a big "07" painted on the plaza */
+  const paint = new THREE.MeshStandardMaterial({ color: 0xc9962c, roughness: 0.85 });
+  const dash = [];
+  for (const z of [-33, -11, 11, 33]) for (let t = -64; t <= 64; t += 4) dash.push([t, z, 0]);
+  for (const x of [-36, -12, 12, 36]) for (let t = -64; t <= 64; t += 4) dash.push([x, t, 1]);
+  const dashes = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.2, 0.16), paint, dash.length);
+  let nd = 0;
+  dash.forEach(([x, z, rot]) => { if (occupied(x - 0.1, z - 0.1, x + 0.1, z + 0.1, 0)) return;
+    o.position.set(x, 0.012, z); o.rotation.set(-Math.PI / 2, 0, rot ? Math.PI / 2 : 0); o.updateMatrix(); dashes.setMatrixAt(nd++, o.matrix); });
+  dashes.count = nd; dashes.receiveShadow = true; dashes.frustumCulled = false; G.add(dashes);
+  const t07 = canvasTex(256, 128, (g, w, h) => { g.fillStyle = 'rgba(201,150,44,0.9)'; g.font = '96px "Black Han Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('07', w / 2, h / 2 + 4); });
+  const lbl = new THREE.Mesh(new THREE.PlaneGeometry(10, 5), new THREE.MeshStandardMaterial({ map: t07, transparent: true, roughness: 0.85, depthWrite: false, opacity: 1 }));
+  lbl.rotation.x = -Math.PI / 2; lbl.position.set(0, 0.014, 1); lbl.receiveShadow = true; G.add(lbl);
+
+  /* containers, instanced per colour and length: ends get the door picture, the long sides their own code */
+  const groups = {};
+  place.forEach((p) => { const k = p.ci + '_' + (p.long ? 1 : 0); (groups[k] = groups[k] || []).push(p); });
+  const doorM = {}, topM = {};
+  let serial = 418203 + stage * 1111;
+  Object.keys(groups).forEach((k) => {
+    const list = groups[k], ci = list[0].ci, long = list[0].long, color = CONT_COLORS[ci];
+    serial = (serial * 7 + 1301) % 1000000;
+    const code = isoCode(OWNERS[(ci * 3 + (long ? 1 : 0)) % OWNERS.length], serial);
+    const side = new THREE.MeshStandardMaterial({ map: sideTex(color, code, long), roughness: 0.62, metalness: 0.3 });
+    const door = doorM[ci] || (doorM[ci] = new THREE.MeshStandardMaterial({ map: doorTex(color), roughness: 0.62, metalness: 0.3 }));
+    const top = topM[ci] || (topM[ci] = new THREE.MeshStandardMaterial({ color: shade(color, 0.75), roughness: 0.75, metalness: 0.25 }));
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(long ? 12.19 : 6.06, 2.59, 2.44), [door, door, top, top, side, side], list.length);
+    list.forEach((p, i) => { o.position.set(p.x, 1.295 + p.lv * 2.59, p.z); o.rotation.set(0, p.axis === 'z' ? Math.PI / 2 : 0, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
+    im.castShadow = im.receiveShadow = true; im.frustumCulled = false; G.add(im);
+  });
+  return { boxes: place.length, groups: Object.keys(groups).length, lamps: lamps.length, barriers: bar.length, crates: crates.length };
+}
+/* crates share one instanced mesh */
+function placeCrates(G, count, cand, fits) {
+  const o = new THREE.Object3D(), im = new THREE.InstancedMesh(crateGeo, crateMat, Math.max(1, count));
+  for (let i = 0, tries = 0; i < count && tries < count * 40; tries++) {
+    const [x, z, y0] = cand(), y = y0 || 0; if (!fits(x, z, y)) continue;
+    o.position.set(x, y + 0.6, z); o.rotation.set(0, rand(-0.2, 0.2), 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+    const c = { idx: i, hp: 45, x, z, y, dead: false };
+    c.b = addCollider(x - 0.6, y, z - 0.6, x + 0.6, y + 1.2, z + 0.6, 'wood'); crates.push(c); i++;
+  }
+  im.count = crates.length; im.castShadow = im.receiveShadow = true; im.frustumCulled = false; G.add(im);
+}
+/* every frame: lamps follow the player, the moon's shadow box follows in whole shadow texels, red lights blink */
+function updateWorld(dt, t, px, pz) {
+  lampT -= dt;
+  if (lampT <= 0) {
+    lampT = 0.35;
+    lamps.forEach((l) => { l.d = (l.x - px) * (l.x - px) + (l.z - pz) * (l.z - pz); });
+    const near = lamps.slice().sort((a, b) => a.d - b.d);
+    lights.forEach((light, i) => { const s = near[i]; light.userData.on = !!s; if (s) light.position.set(s.x, s.y, s.z); });
+  }
+  lights.forEach((light) => { light.intensity = light.userData.on ? S.lamp[1] : 0; });
+  const texel = 80 / moon.shadow.mapSize.x, sx = Math.round(px / texel) * texel, sz = Math.round(pz / texel) * texel;
+  const off = [-30, 50, -20]; // where the moonlight comes from (north-west, high)
+  moon.position.set(sx + off[0], off[1], sz + off[2]); moon.target.position.set(sx, 0, sz);
+  blink.forEach((b, i) => { b.visible = ((t + i * 0.3) % 1.8) < 0.25; });
+}
+
+/* ---- 6. post (src/03b_gfx.js): 4x multisampled frame, bloom down and up a mip chain, vignette, saturation, dither;
+   ambient occlusion from a half-size depth pass at the top levels ---- */
+const Post = (() => {
+  const can = renderer.capabilities.isWebGL2 && !!THREE.WebGLMultisampleRenderTarget;
+  const N_MIP = 5, _v = new THREE.Vector2();
+  let rt = null, mips = [], w = 0, h = 0;
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), pscene = new THREE.Scene();
+  const tri = new THREE.BufferGeometry();
+  tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  tri.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
+  const quad = new THREE.Mesh(tri); quad.frustumCulled = false; pscene.add(quad);
+  const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+  const mk = (fs, uniforms, blending) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms, depthTest: false, depthWrite: false,
+    blending: blending || THREE.NoBlending, transparent: !!blending, toneMapped: false });
+  const texel = () => ({ value: new THREE.Vector2() });
+  const bright = mk(`uniform sampler2D tex; uniform vec2 texel; uniform float threshold, knee; varying vec2 vUv;
+    vec3 tap(vec2 o) { return texture2D(tex, vUv + o * texel).rgb; }
+    void main() {
+      vec3 c = (tap(vec2(-1.0, -1.0)) + tap(vec2(1.0, -1.0)) + tap(vec2(-1.0, 1.0)) + tap(vec2(1.0, 1.0))) * 0.25;
+      float br = max(c.r, max(c.g, c.b));
+      float s = clamp(br - threshold + knee, 0.0, 2.0 * knee); s = s * s / (4.0 * knee + 1e-4);
+      gl_FragColor = vec4(c * max(s, br - threshold) / max(br, 1e-4), 1.0);
+    }`, { tex: { value: null }, texel: texel(), threshold: { value: 0.76 }, knee: { value: 0.14 } });
+  const down = mk(`uniform sampler2D tex; uniform vec2 texel; varying vec2 vUv;
+    void main() {
+      vec3 s = texture2D(tex, vUv).rgb * 4.0;
+      s += texture2D(tex, vUv - texel).rgb + texture2D(tex, vUv + texel).rgb;
+      s += texture2D(tex, vUv + vec2(texel.x, -texel.y)).rgb + texture2D(tex, vUv + vec2(-texel.x, texel.y)).rgb;
+      gl_FragColor = vec4(s * 0.125, 1.0);
+    }`, { tex: { value: null }, texel: texel() });
+  const up = mk(`uniform sampler2D tex; uniform vec2 texel; varying vec2 vUv;
+    void main() {
+      vec3 s = texture2D(tex, vUv + vec2(-2.0 * texel.x, 0.0)).rgb + texture2D(tex, vUv + vec2(2.0 * texel.x, 0.0)).rgb
+             + texture2D(tex, vUv + vec2(0.0, -2.0 * texel.y)).rgb + texture2D(tex, vUv + vec2(0.0, 2.0 * texel.y)).rgb;
+      s += (texture2D(tex, vUv - texel).rgb + texture2D(tex, vUv + texel).rgb
+          + texture2D(tex, vUv + vec2(texel.x, -texel.y)).rgb + texture2D(tex, vUv + vec2(-texel.x, texel.y)).rgb) * 2.0;
+      gl_FragColor = vec4(s / 12.0, 1.0);
+    }`, { tex: { value: null }, texel: texel() }, THREE.AdditiveBlending);
+  const final = mk(`uniform sampler2D scene, bloom; uniform float strength, vig, sat; varying vec2 vUv;
+    void main() {
+      vec3 c = texture2D(scene, vUv).rgb + texture2D(bloom, vUv).rgb * strength;
+      float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, sat);
+      vec2 q = vUv - 0.5; c *= clamp(1.0 - dot(q, q) * vig, 0.0, 1.0);
+      c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+      gl_FragColor = vec4(c, 1.0);
+    }`, { scene: { value: null }, bloom: { value: null }, strength: { value: 0.55 }, vig: { value: 0.6 }, sat: { value: 1.07 } });
+  let dRT = null, aoA = null, aoB = null, aoW = 0, aoH = 0;
+  const depthMats = {}, solid = [], _cc = new THREE.Color();
+  const depthFor = (o) => {
+    const k = (o.isInstancedMesh ? (o.instanceColor ? 'c' : 'i') : 'p') + ((Array.isArray(o.material) ? o.material[0] : o.material).side || 0);
+    return depthMats[k] || (depthMats[k] = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false, toneMapped: false, side: (Array.isArray(o.material) ? o.material[0] : o.material).side }));
+  };
+  const LIN = `uniform float cNear, cFar; uniform sampler2D tDepth;
+    float viewZ(vec2 uv) { float d = texture2D(tDepth, uv).x; return (cNear * cFar) / ((cFar - cNear) * d - cFar); }`;
+  const aoMat = mk(LIN + `
+    uniform sampler2D tMask; uniform mat4 projInv; uniform vec2 texel; uniform float radius, intensity, bias, maxDist, pxPerM, maxPx; varying vec2 vUv;
+    vec3 vpos(vec2 uv) { float d = texture2D(tDepth, uv).x; vec4 c = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return c.xyz / c.w; }
+    void main() {
+      float d0 = texture2D(tDepth, vUv).x;
+      if (d0 >= 0.99999 || texture2D(tMask, vUv).r > 0.02) { gl_FragColor = vec4(1.0); return; }
+      vec3 P = vpos(vUv); float dist = -P.z;
+      if (dist > maxDist) { gl_FragColor = vec4(1.0); return; }
+      vec3 pr = vpos(vUv + vec2(texel.x, 0.0)) - P, pl = P - vpos(vUv - vec2(texel.x, 0.0));
+      vec3 pu = vpos(vUv + vec2(0.0, texel.y)) - P, pd = P - vpos(vUv - vec2(0.0, texel.y));
+      vec3 N = normalize(cross(abs(pr.z) < abs(pl.z) ? pr : pl, abs(pu.z) < abs(pd.z) ? pu : pd));
+      float rpx = min(maxPx, radius * pxPerM / dist), r2 = radius * radius, sum = 0.0;
+      float phi = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      for (int i = 0; i < 12; i++) {
+        float a = (float(i) + 0.5) / 12.0, ang = a * 6.2831853 * 7.0 + phi;
+        vec2 uv = vUv + vec2(cos(ang), sin(ang)) * (a * rpx) * texel;
+        if (texture2D(tDepth, uv).x >= 0.99999) continue;
+        vec3 v = vpos(uv) - P; float vv = dot(v, v), vn = dot(v, N);
+        float f = max(r2 - vv, 0.0), g = texture2D(tMask, uv).r > 0.02 ? 0.3 : 1.0;
+        sum += g * f * f * f * max((vn - bias) / (0.01 + vv), 0.0);
+      }
+      float A = max(0.0, 1.0 - sum * intensity / pow(radius, 6.0) * (5.0 / 12.0));
+      gl_FragColor = vec4(mix(1.0, A, smoothstep(maxDist, maxDist * 0.6, dist)), 1.0, 1.0, 1.0);
+    }`, { tMask: { value: null }, tDepth: { value: null }, cNear: { value: 0.05 }, cFar: { value: 460 }, projInv: { value: new THREE.Matrix4() }, texel: texel(),
+    radius: { value: 0.85 }, intensity: { value: 1.3 }, bias: { value: 0.012 }, maxDist: { value: 42 }, pxPerM: { value: 300 }, maxPx: { value: 48 } });
+  const aoBlur = mk(LIN + `
+    uniform sampler2D tAO; uniform vec2 dir; varying vec2 vUv;
+    void main() {
+      float zc = viewZ(vUv), sum = 0.0, wsum = 0.0;
+      for (int i = -3; i <= 3; i++) {
+        vec2 uv = vUv + dir * float(i); float z = viewZ(uv);
+        float w = exp(-float(i * i) / 8.0) * max(0.0, 1.0 - abs(z - zc) / (0.04 * abs(zc) + 0.08));
+        sum += texture2D(tAO, uv).r * w; wsum += w;
+      }
+      gl_FragColor = vec4(wsum > 0.0 ? sum / wsum : 1.0, 1.0, 1.0, 1.0);
+    }`, { tDepth: { value: null }, tAO: { value: null }, cNear: { value: 0.05 }, cFar: { value: 460 }, dir: { value: new THREE.Vector2() } });
+  const aoMul = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: `uniform sampler2D tAO; uniform float strength; varying vec2 vUv;
+      void main() { gl_FragColor = vec4(vec3(mix(1.0, texture2D(tAO, vUv).r, strength)), 1.0); }`,
+    uniforms: { tAO: { value: null }, strength: { value: 0.9 } }, depthTest: false, depthWrite: false, transparent: true, toneMapped: false,
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor });
+  function aoTargets() {
+    const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1);
+    if (dRT && hw === aoW && hh === aoH) return;
+    aoW = hw; aoH = hh;
+    if (dRT) { dRT.depthTexture.dispose(); dRT.dispose(); aoA.dispose(); aoB.dispose(); }
+    dRT = new THREE.WebGLRenderTarget(hw, hh, { depthBuffer: true, stencilBuffer: false });
+    dRT.depthTexture = new THREE.DepthTexture(hw, hh); dRT.depthTexture.type = THREE.UnsignedIntType;
+    const o = { depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
+    aoA = new THREE.WebGLRenderTarget(hw, hh, o); aoB = new THREE.WebGLRenderTarget(hw, hh, o);
+  }
+  function occlusion() {
+    aoTargets();
+    // the solid world only: sky, light cones, pools, points and sprites live on layer 1
+    camera.layers.set(0);
+    for (const s of solid) { s.m = s.o.material; s.o.material = s.d; }
+    renderer.getClearColor(_cc); const ca = renderer.getClearAlpha();
+    renderer.setClearColor(0x000000, 1); renderer.setRenderTarget(dRT); renderer.clear(); renderer.render(scene, camera);
+    renderer.setClearColor(_cc, ca);
+    for (const s of solid) s.o.material = s.m;
+    camera.layers.enable(1);
+    const U = aoMat.uniforms, dt = dRT.depthTexture;
+    U.tMask.value = dRT.texture; U.tDepth.value = dt; U.cNear.value = camera.near; U.cFar.value = camera.far; U.projInv.value.copy(camera.projectionMatrixInverse);
+    U.texel.value.set(1 / aoW, 1 / aoH); U.pxPerM.value = camera.projectionMatrix.elements[5] * 0.5 * aoH;
+    pass(aoMat, aoA);
+    const B = aoBlur.uniforms; B.tDepth.value = dt; B.cNear.value = camera.near; B.cFar.value = camera.far;
+    B.tAO.value = aoA.texture; B.dir.value.set(1 / aoW, 0); pass(aoBlur, aoB);
+    B.tAO.value = aoB.texture; B.dir.value.set(0, 1 / aoH); pass(aoBlur, aoA);
+    aoMul.uniforms.tAO.value = aoA.texture; pass(aoMul, rt);
+  }
+  function size() {
+    rt.setSize(w, h);
+    let mw = w, mh = h;
+    for (const m of mips) { mw = Math.max(1, mw >> 1); mh = Math.max(1, mh >> 1); m.setSize(mw, mh); }
+  }
+  function ensure() {
+    renderer.getDrawingBufferSize(_v);
+    if (!rt) {
+      w = _v.x; h = _v.y;
+      rt = new THREE.WebGLMultisampleRenderTarget(w, h, { format: THREE.RGBAFormat, encoding: THREE.sRGBEncoding, stencilBuffer: false });
+      rt.samples = 4;
+      for (let i = 0; i < N_MIP; i++) mips.push(new THREE.WebGLRenderTarget(1, 1, { format: THREE.RGBAFormat, depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }));
+      size();
+    } else if (_v.x !== w || _v.y !== h) { w = _v.x; h = _v.y; size(); }
+  }
+  function pass(mat, target) { quad.material = mat; renderer.setRenderTarget(target); renderer.render(pscene, cam); }
+  return {
+    can,
+    begin() { ensure(); renderer.setRenderTarget(rt); },
+    afterScene(useAO) { if (useAO) { occlusion(); renderer.setRenderTarget(rt); } },
+    /* keep see-through things out of the AO depth pass */
+    tag(root) {
+      camera.layers.enable(1); solid.length = 0;
+      root.traverse((o) => {
+        const m = o.material;
+        const see = o.isSprite || o.isPoints || o.isLine || (m && (Array.isArray(m) ? m.some((x) => x.transparent || x.alphaTest > 0) : (m.transparent || m.isShaderMaterial)));
+        if (see) o.layers.set(1);
+        else if (o.isMesh && m) solid.push({ o, m: null, d: depthFor(o) });
+      });
+    },
+    end() {
+      bright.uniforms.tex.value = rt.texture; bright.uniforms.texel.value.set(1 / w, 1 / h); pass(bright, mips[0]);
+      for (let i = 1; i < N_MIP; i++) { const s = mips[i - 1]; down.uniforms.tex.value = s.texture; down.uniforms.texel.value.set(1 / s.width, 1 / s.height); pass(down, mips[i]); }
+      for (let i = N_MIP - 1; i > 0; i--) { const s = mips[i]; up.uniforms.tex.value = s.texture; up.uniforms.texel.value.set(0.5 / s.width, 0.5 / s.height); pass(up, mips[i - 1]); }
+      final.uniforms.scene.value = rt.texture; final.uniforms.bloom.value = mips[0].texture; pass(final, null);
+    },
+    release() {
+      if (rt) { rt.dispose(); mips.forEach((m) => m.dispose()); rt = null; mips = []; }
+      if (dRT) { dRT.depthTexture.dispose(); dRT.dispose(); aoA.dispose(); aoB.dispose(); dRT = null; aoW = aoH = 0; }
+    },
+  };
+})();
+
+/* ---- 7. the game's quality ladder for computers (phones in the game draw without post at their own resolution) ---- */
+const LEVELS = [
+  { name: '낮음', pr: 0.85, post: false, shadow: 1024 },
+  { name: '보통', pr: 1, post: false, shadow: 2048 },
+  { name: '높음', pr: 1, post: true, shadow: 2048 },
+  { name: '매우 높음', pr: 1.5, post: true, shadow: 4096, ao: true },
+  { name: '최고', pr: 2, post: true, shadow: 4096, ao: true },
+];
+let level = 4, Lq = LEVELS[4];
+function setLevel(l) {
+  level = clamp(l, 0, LEVELS.length - 1); Lq = LEVELS[level];
+  renderer.setPixelRatio(Math.min(Lq.pr, dpr));
+  onResize();
+  const sh = moon.shadow;
+  if (sh.mapSize.x !== Lq.shadow) { sh.mapSize.set(Lq.shadow, Lq.shadow); if (sh.map) { sh.map.dispose(); sh.map = null; } }
+  if (!(Lq.post && Post.can)) Post.release();
+  showBar();
+}
+
+/* ---- 8. build, then look around ---- */
+/* the five views the reference pictures in the .md were taken from, and a map view from straight above */
+const VIEWS = [
+  ['출발 자리', 0, 1.62, 6, 0, 0],
+  ['남쪽 길', 12, 1.62, 58, 0, 0],
+  ['부두와 배', 58, 1.62, 40, -0.9, 0.02],
+  ['크레인', 24, 1.62, 38, 0, 0.32],
+  ['위에서', -30, 26, 52, -0.55, -0.42],
+  ['지도', 0, 96, 0, 0, -Math.PI / 2],
+];
+let yaw = 0, pitch = 0, mapMode = false, frozen = false, time = 0;
+/* the buttons along the bottom: the six views and the quality */
+let viewOn = 0;
+function showBar(on) {
+  if (on !== undefined) viewOn = on;
+  const bar = $('bar'); bar.textContent = '';
+  VIEWS.forEach((v, i) => { const b = document.createElement('button'); b.textContent = (i + 1) + ' ' + v[0]; if (i === viewOn) b.className = 'on';
+    b.onclick = () => setView(i); bar.appendChild(b); });
+  const q = document.createElement('button'); q.textContent = '화질: ' + Lq.name; q.onclick = () => setLevel((level + 1) % LEVELS.length); bar.appendChild(q);
+}
+const built = buildStage();
+Post.tag(scene);
+const params = new URLSearchParams(location.search);
+setLevel(params.has('q') ? +params.get('q') : isTouch ? 1 : 4);
+
+function setCam(x, y, z, yw, pt) { camera.position.set(x, y, z); yaw = yw; pitch = pt; lampT = 0; }
+function setView(i) {
+  const v = VIEWS[clamp(i, 0, VIEWS.length - 1)];
+  mapMode = v[0] === '지도';
+  scene.fog.density = mapMode ? 0 : S.density; // the map view clears the fog away, or it would be all fog from up there
+  setCam(v[1], v[2], v[3], v[4], v[5]); showBar(i);
+}
+setView(params.has('view') ? +params.get('view') - 1 : 0);
+
+/* keys: physical positions (WASD works on any keyboard layout) */
+const keys = new Set();
+addEventListener('keydown', (e) => {
+  keys.add(e.code);
+  const d = /^Digit([1-6])$/.exec(e.code); if (d) setView(+d[1] - 1);
+  if (e.code === 'KeyG') setLevel((level + 1) % LEVELS.length);
+  if (e.code === 'KeyH') $('hud').classList.toggle('min');
+  if (e.code === 'KeyU') document.body.classList.toggle('lean');
+});
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+/* mouse: drag to look. touch: drag on the left of the screen to move, on the right to look */
+const cv = renderer.domElement, ptrs = new Map();
+cv.addEventListener('pointerdown', (e) => {
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  const kind = e.pointerType === 'touch' && e.clientX < innerWidth * 0.45 ? 'move' : 'look';
+  ptrs.set(e.pointerId, { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, kind }); cv.classList.add('drag');
+});
+cv.addEventListener('pointermove', (e) => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  if (p.kind === 'look') { yaw -= (e.clientX - p.x) * 0.0042; pitch = clamp(pitch - (e.clientY - p.y) * 0.0042, -Math.PI / 2, 1.5); }
+  p.x = e.clientX; p.y = e.clientY;
+});
+const ptrEnd = (e) => { ptrs.delete(e.pointerId); if (!ptrs.size) cv.classList.remove('drag'); };
+cv.addEventListener('pointerup', ptrEnd); cv.addEventListener('pointercancel', ptrEnd);
+cv.addEventListener('wheel', (e) => { e.preventDefault(); const f = new THREE.Vector3(); camera.getWorldDirection(f); camera.position.addScaledVector(f, -e.deltaY * 0.02); }, { passive: false });
+function moveCamera(dt) {
+  let fx = 0, fz = 0, fy = 0;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) fz -= 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) fz += 1;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) fx -= 1;
+  if (keys.has('KeyD') || keys.has('ArrowRight')) fx += 1;
+  if (keys.has('KeyE') || keys.has('Space')) fy += 1;
+  if (keys.has('KeyQ') || keys.has('KeyC')) fy -= 1;
+  for (const p of ptrs.values()) if (p.kind === 'move') { fx += clamp((p.x - p.x0) / 70, -1, 1); fz += clamp((p.y - p.y0) / 70, -1, 1); }
+  const sp = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 3 : 1) * (mapMode ? 30 : 7) * dt;
+  const s = Math.sin(yaw), c = Math.cos(yaw);
+  camera.position.x = clamp(camera.position.x + (fx * c + fz * s) * sp, -300, 300);
+  camera.position.z = clamp(camera.position.z + (-fx * s + fz * c) * sp, -300, 300);
+  camera.position.y = clamp(camera.position.y + fy * sp, 0.3, 200);
+  camera.rotation.set(pitch, yaw, 0);
+}
+
+$('help').innerHTML = (isTouch
+  ? ['왼쪽 끌기: 움직이기', '오른쪽 끌기: 둘러보기', '아래 단추: 시점과 화질']
+  : ['드래그: 둘러보기', 'W A S D: 움직이기', 'Q / E: 아래 / 위', 'Shift: 빠르게', '휠: 앞뒤', '1–6: 시점', 'G: 화질', 'H: 글 접기', 'U: 글과 단추 숨기기'])
+  .map((t) => '<span style="white-space:nowrap">' + t + '</span>').join(' · ');
+if (params.get('hud') === '0') document.body.classList.add('lean');
+say(''); $('hud').hidden = false; $('bar').hidden = false;
+
+/* ---- 9. the frame, in the game's order ---- */
+let last = performance.now(), ms = 16.7, statT = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
+  if (!frozen) time += dt;
+  moveCamera(dt);
+  updateWorld(dt, time, camera.position.x, camera.position.z);
+  sky.position.copy(camera.position);
+  renderer.info.reset();
+  const post = Lq.post && Post.can, ao = post && !!Lq.ao && !mapMode;
+  if (post) Post.begin();
+  renderer.shadowMap.needsUpdate = true;
+  renderer.clear(); renderer.render(scene, camera);
+  if (post) Post.afterScene(ao);
+  if (post) Post.end();
+  ms += (dt * 1000 - ms) * 0.05; statT -= dt;
+  if (statT <= 0) {
+    statT = 0.25;
+    const p = camera.position, deg = ((-yaw * 180 / Math.PI) % 360 + 360) % 360;
+    $('stats').textContent = '화질 ' + Lq.name + ' · 후처리 ' + (post ? '켬' : '끔') + ' · AO ' + (ao ? '켬' : '끔') + ' · 그림자 ' + moon.shadow.mapSize.x + '\n'
+      + Math.round(1000 / ms) + ' fps · ' + ms.toFixed(1) + ' ms · 그리기 ' + renderer.info.render.calls + ' · 삼각형 ' + Math.round(renderer.info.render.triangles / 1000) + 'k\n'
+      + 'x ' + p.x.toFixed(1) + '  y ' + p.y.toFixed(1) + '  z ' + p.z.toFixed(1) + ' · 방향 ' + Math.round(deg) + '° (0° = 북쪽, -z)'
+      + (mapMode ? '\n지도 보기: 안개를 걷어 냄' : '');
+  }
+}
+requestAnimationFrame(frame);
+
+/* for scripts and screenshots: viewer.view(1..6), viewer.cam(x, y, z, yaw, pitch), viewer.quality(0..4), viewer.freeze(t) */
+window.viewer = {
+  view: (n) => setView(n - 1), cam: setCam, quality: setLevel,
+  freeze: (t) => { frozen = t !== undefined && t !== null; if (frozen) time = t; },
+  info: () => Object.assign({ level: Lq.name, post: Lq.post && Post.can, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+    lampSpots: lamps.length, colliders: colliders.length }, built),
+  layout: () => ({ boxes: colliders.map((b) => [b.minx, b.miny, b.minz, b.maxx, b.maxy, b.maxz, b.kind]), lamps: lamps.map((l) => [l.x, l.z]) }),
+};
+}
+})();
+</script>
+</body>
+</html>
