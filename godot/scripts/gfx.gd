@@ -442,6 +442,8 @@ const PRIO_SKY := -125       # then the sky dome and what stands in front of it 
 const PRIO_BACKDROP := -124
 const MAIN_ONLY := 19        # render layer of the full-screen layers: drawn for the main camera alone
 const IN_HAND := 18          # render layer of the gun in hand: not in the occlusion's depth picture
+const STAND_IN := 16         # render layer of what stands in for a body in the moon's shadow picture alone (MoonShadow's camera;
+                             # the main camera leaves it out): stage 2's zombie casts its shadow from its plain mesh (ZombieArt, 1.84.0)
 
 static func exposure(e: float) -> float:
 	return e / 0.6 / 1.8

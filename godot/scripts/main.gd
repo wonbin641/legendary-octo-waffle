@@ -87,6 +87,7 @@ func _ready() -> void:
 	cam = Camera3D.new(); cam.near = 0.05; cam.far = 460.0; cam.fov = BASE_FOV; cam.rotation_order = EULER_ORDER_YXZ; add_child(cam); cam.make_current()
 	picture.follow = cam
 	cam.set_cull_mask_value(MoonShadow.ENCODE, false); cam.set_cull_mask_value(AoView.LAYER, false)   # those quads are for their own cameras only
+	cam.set_cull_mask_value(Gfx.STAND_IN, false)   # (and the zombies' stand-ins for the moon's shadow picture: ZombieArt)
 	world.use_ao = not is_touch   # the browser game's occlusion: computers at its top quality levels, never phones
 	world.on_level = _on_level; world.on_under = func(_u: int) -> void: _on_level(World.GFX_LEVELS[world.gfx_level])
 	if not is_touch:   # the computer's quality ladder, as the browser game's Gfx.init

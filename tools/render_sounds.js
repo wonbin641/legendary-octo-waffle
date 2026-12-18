@@ -40,7 +40,8 @@ const SOUNDS = {
   enemy_shot0: 'enemyShot(null, 0)', enemy_shot1: 'enemyShot(null, 1)', enemy_shot2: 'enemyShot(null, 2)',
   boom: 'boom(null, true)', boom_small: 'boom(null, false)', metal: 'metal(null)', hurt: 'hurt()', spawn: 'spawn(null)',
   pickup_hp: "pickup('hp')", pickup_ammo: "pickup('ammo')", step: 'step()', land: 'land()', alarm: 'alarm()', clear: 'clear()',
-  pistol_far: 'pistolFar(null)', moan: 'moan(null)', bite: 'bite()', crack: 'crack(null)', thud: 'thud(null)', coin: 'coin()', gulp: 'gulp()',
+  pistol_far: 'pistolFar(null)', bite: 'bite()',   // (moan: the zombies' own since 1.84.0, tools/make_zombie_sounds.py)
+  crack: 'crack(null)', thud: 'thud(null)', coin: 'coin()', gulp: 'gulp()',
   heart: 'heart()', inject: 'inject()', cured: 'cured()', scream: 'scream(null)', rage: 'rage(null)', ring: 'ring()', revive: 'revive(null)',
   zap: 'zap(null)', zap_mech: "zap(null, 'mech')", zap_drone: "zap(null, 'drone')", zap_turret: "zap(null, 'turret')", zap_crawler: "zap(null, 'crawler')",
   ping: 'ping(null)', thump: 'thump(null)', beep: 'beep(null)',

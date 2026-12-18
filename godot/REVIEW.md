@@ -52,7 +52,7 @@
 1. **게임 루프와 전투**: `main.gd`(화면 상태, 입력, 터치, 프레임), `pad.gd`(게임패드: 버튼이 대신하는 키의 표, 스틱 데드존, 버튼 이름, 1.71.0), `game.gd`(스테이지 진행, 처치·돈·결과), `player.gd`,
    `guns.gd`, `proj.gd`(유탄·로켓·적의 탄), `loot.gd`, `phys.gd`(충돌 상자·길 찾기 격자·광선), `picture.gd`(3D를 따로 그리는 뷰포트), `reward.gd`(보스 상자에서 나온 새 총과 6-A 전리품을 크게 보여 주는 카드), `errorwatch.gd`(스크립트 오류를 지켜봐 오류 카드를 띄움, 1.74.0)
 2. **맵과 스테이지 1~4**: `world.gd`(스테이지 짓기, 조명, 품질; 스테이지 1·1-1·1-2의 부두), `yard_ultra.gd`(1.82.0: 스테이지 1을, 1.83.0: 1-1·1-2도 주인의 파일대로(분위기 셋: 눈 오는 밤, 푸른 새벽, 비 온 뒤 밤): 그림 `art/stage1/`, 밤·바다·배, 가로등 빛 10개, 빛기둥, 눈과 안개 알갱이; 그림 굽기 `tools/stage1_ultra/`), `village.gd`(2), `lab.gd`(3, 3-2), `safari.gd`(3-1), `ship.gd`(4-1·4-2·4-3의 한 척의 배), `cutscene.gd`(들어갈 때와 나올 때의 컷신)
-3. **적과 AI: 스테이지 1~4**: `enemies.gd`(사람·좀비와 공통 처리), `animals.gd`(동물·고릴라·탈것), `robots.gd`(우주선 로봇·보스 드론), `botlook.gd`, `bees.gd`·`beeart.gd`(4-2의 벌),
+3. **적과 AI: 스테이지 1~4**: `enemies.gd`(사람·좀비와 공통 처리), `zombieart.gd`(스테이지 2 좀비의 모습: 주인의 그림대로 깎은 몸과 뼈, 맞은 자리와 피, 1.84.0), `animals.gd`(동물·고릴라·탈것), `robots.gd`(우주선 로봇·보스 드론), `botlook.gd`, `bees.gd`·`beeart.gd`(4-2의 벌),
    `mite.gd`·`miteart.gd`(4-3의 보스 응애), `hpbar.gd`(모든 스테이지에서 머리 위에 뜨는 체력 막대)
 4. **스테이지 5: 장난감 방**: `toyroom.gd`(방: 부딪치는 것과 쓰임), `roomart.gd`·`roomkit.gd`·`roomtex.gd`(방의 모습, 1.67.0), `catart.gd`(투석기의 모습과 던질 때의 움직임, 1.72.0), `lampart.gd`(책상 스탠드의 모습과 오르는 디딤판, 1.73.0), `roomlight.gd`(방이 가리는 빛을 방의 모양에서 미리 구워 둔 것 `data/room_light.res`, 1.81.0; 굽기는 `tests/room_light_bake.tscn`)
 5. **스테이지 5: 장난감 적**: `toyfoes.gd`(네 종류의 움직임과 기술), `toyart.gd`(플라스틱 군인), `toybot.gd`(태엽 로봇), `brickart.gd`(조립 블록 피규어), `figureart.gd`(액션 피규어), `toybreak.gd`(피 대신 부서지는 모습)
@@ -74,7 +74,7 @@
 16. **시험**: `tests/run.gd`(자동 시험), `tests/final/final.gd`(최종 시험: 50번 넘게 돌고 한 번도 실패하지 않은 검사, 1.74.0 뒤)와 `tests/final/final_aim.gd`(조준 시험의 최종 시험), `tests/ledger.gd`·`tests/ledger.js`와 `tools/final_tests.py`(검사마다 돈 횟수와 실패를 `tests/final/ledger.json`에 적는 기록 장치와, 그것으로 최종 시험에 옮기고 되돌리는 도구), `tests/watch.gd`(엔진의 기록을 듣고, 검사가 알리지 않은 스크립트·엔진 오류나 검사를 하나도 알리지 않은 실행을 실패로 함, 1.76.1), `tests/fight.gd`(스테이지마다 봇이 싸우는 자동 플레이), `tests/touch.gd`(휴대폰 크기 창의 손가락), `tests/aim.gd`(정조준),
     `tests/cloud.gd`(게임의 계정 코드), `tests/web_sound.js`·`web_myzak.js`·`web_touch.js`(빌드된 웹판), `server/test/`(계정 서버). 커서 여러 파일로 나뉩니다.
 17. **소리·음악·글꼴을 만드는 도구**: `tools/make_music.py`(스테이지 5), `tools/make_yard_music.py`(스테이지 1), `tools/make_realm_music.py`(종족 전투와 6-2), `tools/make_sounds.py`,
-    `tools/render_sounds.js`, `tools/make_toy_font.py`(스테이지 5의 손글씨 글꼴) (소리를 만드는 법과 화면 소리의 목록은 `godot/AUDIO.md`, 1.74.0)
+    `tools/render_sounds.js`, `tools/make_zombie_sounds.py`(스테이지 2 좀비의 신음·끙 소리·총알이 박히는 소리, 1.84.0), `tools/make_toy_font.py`(스테이지 5의 손글씨 글꼴) (소리를 만드는 법과 화면 소리의 목록은 `godot/AUDIO.md`, 1.74.0)
 
 ## 읽을 때 알아 둘 것
 

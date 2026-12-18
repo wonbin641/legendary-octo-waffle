@@ -9,6 +9,8 @@ var _lights: Array = []
 var _tmat: StandardMaterial3D; var _tmat_s: Material   # (the tracers' material, and as Forward+ draws it: Gfx.see_through)
 var _glow: Pool
 var _smoke: Pool
+var _gore: Pool = null   # stage 2's zombies hit: blood and bits (ZombieArt.gore), laid over as the smoke; made the first time
+var _dot_t: Texture2D
 var _boom: OmniLight3D   # one light for every blast, moved to the newest (the browser game's boomLight)
 var _boom_t := 0.0
 const BOOM_COL := [1.0, 0.55, 0.2]
@@ -16,7 +18,7 @@ const BOOM_COL := [1.0, 0.55, 0.2]
 func _ready() -> void:
 	_tmat = Gfx.unlit(World.lin(Color(1.0, 0.85, 0.6)), false); _tmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _tmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_tmat_s = Gfx.see_through(_tmat)
-	var dot := _dot_tex()
+	var dot := _dot_tex(); _dot_t = dot
 	_glow = Pool.new(900, true, dot); add_child(_glow.node)
 	_smoke = Pool.new(260, false, dot); add_child(_smoke.node)
 	_boom = OmniLight3D.new(); _boom.light_color = World.lin("ff8a3a"); _boom.omni_range = 16.0; _boom.light_energy = 0.0; _boom.visible = false; add_child(_boom)
@@ -144,6 +146,16 @@ static func shown(c: Color) -> Color:
 
 func glow(at: Vector3, vel: Vector3, life: float, s0: float, s1: float, col: Color, grav := 0.0, drag := 0.0) -> void:
 	_glow.emit(at, vel, life, s0, s1, col, grav, drag)
+
+## a speck of blood or a bit off a zombie (ZombieArt.gore, 1.84.0): its own pool, laid over, so the blood never crowds out the
+## sparks and smoke (nor they it); nothing drawn from the game's random numbers here
+func gore(at: Vector3, vel: Vector3, life: float, s0: float, s1: float, col: Color, grav := 9.8, drag := 0.6) -> void:
+	if _gore == null: _gore = Pool.new(420, false, _dot_t); add_child(_gore.node)
+	_gore.emit(at, vel, life, s0, s1, col, grav, drag)
+
+## blood and bits in flight
+func gore_live() -> int:
+	return _gore.p.size() if _gore != null else 0
 
 ## specks in flight in both pools
 func live() -> int:
@@ -711,6 +723,7 @@ func update(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var cb := cam.global_transform.basis if cam != null else Basis.IDENTITY
 	_glow.step(dt, cb); _smoke.step(dt, cb)
+	if _gore != null: _gore.step(dt, cb)
 	if _boom_t > 0.0:
 		_boom_t -= dt; _boom.light_energy *= exp(-dt * 9.0)
 		if _boom_t <= 0.0: _boom.light_energy = 0.0; _boom.visible = false
@@ -744,6 +757,7 @@ func clear() -> void:
 	if _burst_mix != null:
 		for mi: MeshInstance3D in [_burst_mix, _burst_add]: (mi.mesh as ArrayMesh).clear_surfaces(); mi.visible = false
 	_glow.reset(); _smoke.reset()
+	if _gore != null: _gore.reset()
 	_boom_t = 0.0; _boom.light_energy = 0.0; _boom.visible = false
 	_hole_n = 0; hole_xf.clear()
 	if _holes != null: _holes.clear_surfaces()

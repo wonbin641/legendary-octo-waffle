@@ -36,7 +36,7 @@ func setup(map_size: int) -> void:
 	var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color.WHITE
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; env.tonemap_exposure = 1.0
 	cam = Camera3D.new(); cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = BOX; cam.near = 1.0; cam.far = 160.0
-	cam.cull_mask = (1 << (CASTER - 1)) | (1 << (ENCODE - 1)); cam.environment = env; add_child(cam); cam.current = true
+	cam.cull_mask = (1 << (CASTER - 1)) | (1 << (ENCODE - 1)) | (1 << (Gfx.STAND_IN - 1)); cam.environment = env; add_child(cam); cam.current = true
 	var sh := Shader.new(); sh.code = ENCODE_SHADER % Gfx.ALBEDO_GLSL
 	var m := ShaderMaterial.new(); m.shader = sh
 	var q := QuadMesh.new(); q.size = Vector2(2, 2)

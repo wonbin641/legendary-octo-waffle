@@ -392,6 +392,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 				if toy: hit_snd = _toy_hit(muz, at, k, hit_snd, -d)
 				elif lz: hit_snd = _laser_hit(muz, at, hit_snd, -d)
 				elif k < 3 and fx: fx.tracer(muz, at)
+				if not toy and not lz and not hit_snd and eh.enemy.zb != null: hit_snd = true; Snd.play("zombie_hit", 1.0, at, true)   # (stage 2: the wet smack of a bullet into a zombie, once a shot however many pellets land; its own take, 1.84.0)
 			else:
 				var at := o + d * s_t
 				if k == 0 and world.wood != null: world.wood.shot_by(o, d, s_t)   # (stage 6-1: a shot that misses sets the lanterns by its way swinging)

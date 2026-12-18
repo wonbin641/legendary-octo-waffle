@@ -54,7 +54,7 @@ class Foe:
 	var fly := false; var head_x := 0.0
 	var helmet := false; var helmet_node: Node3D = null; var vest_shot := false; var vest_light: Node3D = null
 	var swing_cd := 0.0; var swing_t := 0.0; var swing_l := false; var stabbed := false; var bat_hit := false
-	var downed := false; var down_t := 0.0; var rising := false; var revived := false; var down_parts: Array = []
+	var downed := false; var down_t := 0.0; var rising := false; var revived := false; var down_parts: Array = []; var down_n := 0
 	var dash_used := false; var rage := false; var charge_cd := 0.0; var state_t := 0.0; var hit_done := false; var cx := 0.0; var cz := 0.0; var attack_cd := 0.0; var moan_t := 0.0
 	# robots (stage 4)
 	var toy := false   # stage 5
@@ -74,6 +74,7 @@ class Foe:
 	var body_meshes: Array = []; var body_known := false   # the meshes of its body (a hit's glow goes on them), found once
 	var far: MeshInstance3D = null; var is_far := false; var no_far := false; var casts := -1   # far away: one baked mesh (see bake_far); the moon's shadow (-1 not yet set)
 	var hold_t := 0.0; var hold0 := 0.0; var held_big := false   # a coin's burst (1.80.0): thrown back reeling, or (a boss) held still, this long more (of hold0)
+	var zb = null   # stage 2's zombie: its sculpted body (ZombieArt.Rig, 1.84.0); its five pivots above are empty then, posed as ever, and the body follows them
 
 var list: Array[Foe] = []
 var dying: Array[Foe] = []
@@ -134,11 +135,25 @@ func _part(parent: Node3D, at: Vector3, key: String, parts: Array) -> Node3D:
 	var m := MeshInstance3D.new(); m.mesh = _box_mesh(key, parts); m.material_override = _mat; m.set_meta("body", true); n.add_child(m)
 	return n
 
+## an empty joint (a zombie's: ZombieArt reads how it is turned)
+func _pivot(parent: Node3D, at: Vector3) -> Node3D:
+	var n := Node3D.new(); n.position = at; parent.add_child(n)
+	return n
+
 ## one person: legs, a torso with the head, two arms (the gun in the right hand)
 func _build(e: Foe) -> void:
 	var zombie := e.type == "zombie"
-	var body: String = RAGS[randi() % RAGS.size()] if zombie else JACKETS[randi() % JACKETS.size()]; var skin: String = ROT[randi() % ROT.size()] if zombie else SKIN[randi() % SKIN.size()]; var pants := "2c2c2a" if zombie else "22252b"
+	var rag_i := randi() % (RAGS.size() if zombie else JACKETS.size()); var rot_i := randi() % (ROT.size() if zombie else SKIN.size())   # (the same two draws as ever, in the same order)
+	var body: String = RAGS[rag_i] if zombie else JACKETS[rag_i]; var skin: String = ROT[rot_i] if zombie else SKIN[rot_i]; var pants := "2c2c2a" if zombie else "22252b"
 	e.g = Node3D.new(); e.g.rotation_order = EULER_ORDER_YXZ; add_child(e.g)
+	if zombie:   # stage 2 (1.84.0, the owner's pictures): one sculpted body, skinned (ZombieArt); the old body's pivots kept, empty, for its moves
+		e.leg_l = _pivot(e.g, Vector3(-0.11, 0.92, 0)); e.leg_r = _pivot(e.g, Vector3(0.11, 0.92, 0)); e.upper = _pivot(e.g, Vector3(0, 0.92, 0))
+		e.arm_l = _pivot(e.upper, Vector3(-0.29, 0.6, 0)); e.arm_r = _pivot(e.upper, Vector3(0.29, 0.6, 0))
+		e.zb = ZombieArt.make(e, e.g, rag_i, rot_i); e.no_far = true   # (its own three meshes by distance: no baked one)
+		e.parts = [{"o": Vector3(0, 1.72, 0.01), "r": 0.15, "mult": 1.0, "weak": true, "bomb": false}, {"o": Vector3(0, 1.3, 0), "r": 0.3, "mult": 1.0, "weak": false, "bomb": false},
+			{"o": Vector3(0, 0.95, 0), "r": 0.22, "mult": 0.9, "weak": false, "bomb": false}, {"o": Vector3(0, 0.48, 0), "r": 0.24, "mult": 0.7, "weak": false, "bomb": false}]
+		add_bar(e, BAR_GREEN)
+		return
 	var leg := [[0.15, 0.9, 0.17, 0, -0.45, 0, pants], [0.16, 0.09, 0.27, 0, -0.88, 0.05, "161616"]]
 	e.leg_l = _part(e.g, Vector3(-0.11, 0.92, 0), "leg", leg); e.leg_r = _part(e.g, Vector3(0.11, 0.92, 0), "leg", leg)
 	var K := e.K; var up := [[0.44, 0.62, 0.26, 0, 0.36, 0, body], [0.22, 0.25, 0.24, 0, 0.8, 0.01, skin]]
@@ -285,7 +300,9 @@ func alarm(e: Foe) -> void:
 	if e.alert or not e.alive or e.downed or e.sealed: return
 	e.alert = true; e.state = "move"
 	if e.type == "zombie":
-		if e.dist < 30.0: Snd.play("moan", 1.0, e.pos)
+		if e.dist < 30.0:
+			Snd.play("moan", 1.0, e.pos)
+			if e.zb != null: e.zb.say(1.5)   # (its jaw works as it moans)
 	else: e.react = maxf(e.react, randf_range(0.4, 0.8))
 
 const ZOMBIE_EAR := 1.5   # zombies hear gunfire and blasts half as far again as anyone (the owner's rule)
@@ -307,7 +324,8 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 	if weak and e.helmet: _knock_helmet(e, dir); return false   # a helmet takes the first shot to the head and flies off
 	# a zombie lying on the ground: one more hit and the body is gone for good
 	if e.downed:
-		if fx: fx.puff(_at, 6, 0.9, 0.6); fx.sparks(_at, 10, [0.55, 0.85, 0.4], 3.0)
+		if fx: fx.puff(_at, 6, 0.9 if e.zb == null else 0.32, 0.6); fx.sparks(_at, 10, [0.55, 0.85, 0.4] if e.zb == null else [0.85, 0.3, 0.12], 3.0)   # (1.84.0: a dark spray, red sparks)
+		if e.zb != null: e.zb.burst(_at, dir, fx)   # (and it bursts: blood, bits of it and its rags)
 		Snd.play("squelch", 1.0, e.pos); e.vanish = true; kill(e, weak, dir); return true
 	e.hp -= dmg
 	if quiet:   # bleeding: no flinch, no shove
@@ -318,8 +336,9 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 	if e.robot: Snd.play("metal", 1.0, _at)   # (as the browser game's damage: a robot rings of metal when it is hit)
 	if not e.robot and not e.toy: e.flash_t = 0.08   # (a beast shows it only while you ride it, as there)
 	if fx:
-		fx.sparks(_at, 8 if weak else 4, [0.6, 0.8, 0.45] if e.type == "zombie" else ([1.0, 0.85, 0.45] if e.robot else [0.9, 0.8, 0.7]), 4.0 if e.robot else 2.5)
+		fx.sparks(_at, 8 if weak else 4, ([1.0, 0.68, 0.28] if e.zb != null else [0.6, 0.8, 0.45]) if e.type == "zombie" else ([1.0, 0.85, 0.45] if e.robot else [0.9, 0.8, 0.7]), 4.0 if e.robot else 2.5)   # (1.84.0: a zombie's are the hit's orange star, as the owner's pictures)
 		fx.puff(_at, 1, 0.25 if e.type == "zombie" else 0.4, 0.25)
+	if e.zb != null: e.zb.hit(_at, dir, weak, dmg, fx)   # (where it went in: the wound, its twitch, the blood, a grunt)
 	var shove := 0.18 if e.type == "soldier" else 0.9   # one piece of plastic: blasts barely move it
 	if not e.boss and not e.ridden: e.vel.x += dir.x * shove; e.vel.z += dir.z * shove
 	if e.toy: toys.brk.struck(e, _at, dir, weak, dmg)   # (stage 5: what the hit leaves on the toy)
@@ -339,12 +358,14 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 ## zombies do not stay dead: they drop, and unless shot again within 3 seconds they get back up at full health
 func _down(e: Foe, dir) -> void:
 	e.downed = true; e.down_t = 0.0; e.hp = 0.0; e.state = "down"; e.vel = Vector3.ZERO; e.flinch = 0.0; e.rising = false; downs.push_back(e)
+	e.down_n += 1   # (each time it drops: its blood is a new pool each time, ZombieArt)
 	e.fall_dir = 1.0
 	if dir != null: e.fall_dir = 1.0 if sin(e.yaw) * dir.x + cos(e.yaw) * dir.z > 0.0 else -1.0
 	# where the body is once it lies flat, for bullets: along the fall direction, just off the ground
 	e.down_parts = e.parts.map(func(p): return {"o": Vector3(p.o.x, maxf(0.16, p.o.y * 0.12 + 0.08), e.fall_dir * p.o.y * 0.99), "r": p.r * 1.05, "mult": 1.0, "weak": p.weak, "bomb": false})
 	e.bar.set_color(BAR_AMBER); e.bar.reset(); HpBar.forget(e.bar)
 	Snd.play("thud", 1.0, e.pos); Snd.play("moan", 1.0, e.pos)
+	if e.zb != null: e.zb.say(1.2)
 	if not down_hint and say.is_valid(): down_hint = true; say.call("쓰러진 좀비는 3초 안에 한 번 더 쏴야 사라집니다 · 안 그러면 다시 일어납니다")
 
 func _update_downed(e: Foe, dt: float) -> void:
@@ -372,9 +393,11 @@ func _update_downed(e: Foe, dt: float) -> void:
 func _zombie_skill(e: Foe, dt: float, dist: float, to: Vector2) -> bool:
 	if e.boss and not e.rage and e.hp <= e.max_hp * 0.5:
 		e.rage = true; e.speed *= 1.9; e.charge_cd = 1.6
-		var rm: StandardMaterial3D = _mat.duplicate(); rm.albedo_color = World.lin(Color(1, 0.4, 0.36))   # it turns red (the glow pulses on top)
-		for n in body_of(e):
-			if is_instance_valid(n): (n as MeshInstance3D).material_override = rm
+		if e.zb != null: e.zb.enrage()   # (its own shader turns it red, the glow pulsing on top: ZombieArt)
+		else:
+			var rm: StandardMaterial3D = _mat.duplicate(); rm.albedo_color = World.lin(Color(1, 0.4, 0.36))   # it turns red (the glow pulses on top)
+			for n in body_of(e):
+				if is_instance_valid(n): (n as MeshInstance3D).material_override = rm
 		Snd.play("rage", 1.0, e.pos); player.shake = maxf(player.shake, 0.25)
 		if banner.is_valid(): banner.call(e.name + " 폭주", "빨라지고 가끔 돌진합니다 · 맞으면 2초 기절", 2.4)
 	if not e.boss and not e.dash_used and e.hp > 0.0 and e.hp <= e.max_hp * 0.3 and e.state != "lunge":
@@ -429,7 +452,9 @@ func _zombie(e: Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> vo
 	e.moan_t -= dt
 	if e.moan_t <= 0.0:
 		e.moan_t = randf_range(3, 8)
-		if dist < 28.0: Snd.play("moan", 1.0, e.pos)
+		if dist < 28.0:
+			Snd.play("moan", 1.0, e.pos)
+			if e.zb != null: e.zb.say(1.5)
 
 func kill(e: Foe, weak: bool, dir) -> void:
 	var seen: bool = e.g.visible
@@ -484,6 +509,7 @@ var _flash_mat: Material; var _rage_mat: Material   # (as Forward+ draws them: G
 func _glow(e: Foe, kind: String) -> void:
 	if e.glow == kind: return
 	e.glow = kind
+	if e.zb != null: e.zb.glow(kind); return   # (stage 2's zombie: the glow is its own shader's)
 	if _flash_mat == null:
 		# the browser game's emissive on the body's material: 0.6, 0.35, 0.2 for a hit; the raging boss's pulsing red
 		var fm := Gfx.unlit(World.lin(Color(0.6, 0.35, 0.2)), false); fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; _flash_mat = Gfx.see_through(fm)
@@ -587,6 +613,7 @@ func set_far(e: Foe, far: bool) -> void:
 ## whether an enemy casts the moon's shadow; what is added to it later follows (World reads the mark)
 func cast_shadow(e: Foe, on: bool) -> void:
 	e.casts = 1 if on else 0; e.g.set_meta("shadow", on); MoonShadow.caster(e.g, on)
+	if e.zb != null: e.zb.shade()   # (stage 2's zombie casts from a stand-in: ZombieArt.Rig.shade)
 
 func splash(c: Vector3, radius: float, dmg: float, skip = null) -> void:
 	var was := blast; blast = true
@@ -1065,7 +1092,14 @@ func update(dt: float, _time: float) -> void:
 	if robots.world != null: robots.tick(dt)
 	if toys.world != null: toys.tick(dt)
 	if folk.world != null: folk.tick(dt)
+	var cxf := _cam_xf()
+	for e in list:   # stage 2's zombies: their bones to the pose just set (ZombieArt: near every frame, further off less often)
+		if e.zb != null and e.g.visible: e.zb.sync(dt, cxf)
 	update_dying(dt)
+
+## where you look from: a zombie turns its head to it, and its bones wait while it is behind you
+func _cam_xf() -> Transform3D:
+	return cam.global_transform if cam else Transform3D(Basis.IDENTITY, Vector3(player.pos.x, player.pos.y + Player.EYE, player.pos.z))
 
 ## helmets tumbling away, and the fallen tipping over, lying a while, then sinking away (as the browser game's updateDying:
 ## this goes on once you have fallen too, while the fight itself stands still)
@@ -1087,6 +1121,7 @@ func update_dying(dt: float) -> void:
 		if e.vanish: e.g.scale = Vector3.ONE * maxf(0.001, 1.0 - e.dead_t / 0.45) * e.scale; e.dead_t = 99.0 if e.dead_t > 0.45 else e.dead_t
 		else: e.g.rotation = Vector3(e.fall_dir * ease * 1.45, e.yaw, 0)
 		if e.dead_t > 2.6: e.pos.y -= dt * 0.6; e.g.position = e.pos
+		if e.zb != null and e.g.visible and e.dead_t <= 3.4: e.zb.sync(dt, _cam_xf())   # (stage 2: limp as it falls)
 		if e.dead_t > 3.4:
 			e.g.queue_free(); e.bar.queue_free(); dying.remove_at(i)
 			if e.laser: e.laser.queue_free()
