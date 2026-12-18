@@ -45,7 +45,10 @@ func _ready() -> void:
 	Store.save.money = 7000; Store.save.cleared = [1, 6]; Store.persist()
 	var went: bool = await _until(func() -> bool: return not C.dirty and C.rev == 2)
 	check("a save on the device goes up by itself (after its moment's wait)", went and not C.offline, [C.rev, C.dirty, C.offline])
-	await C.sign_out(); progress.call(0, [])
+	await C.sign_out()
+	check("signing out (1.85.0, the owner's): the account's progress leaves the device, and the guest's own from before signing up comes back",
+		not C.signed_in() and int(Store.save.money) == 5000 and Store.save.cleared == [1], [Store.save.money, Store.save.cleared])
+	progress.call(0, [])
 	var in1: Dictionary = await C.sign_in("e2e_kid", "real pass 1")
 	check("signing in on a device with no progress: the account's comes down as it went up", in1.ok and int(Store.save.money) == 7000 and Store.save.cleared == [1, 6] and C.rev == 2 and not C.asking(), [in1, Store.save.money, Store.save.cleared, C.rev])
 	var bad: Dictionary = await C.sign_in("e2e_kid", "real pass 1")   # (already signed in: the game's screens do not offer it; the server answers all the same)
@@ -88,7 +91,7 @@ func _ready() -> void:
 	var t1 := Time.get_ticks_msec(); var none: Dictionary = await C.sign_in("e2e_kid", "brand new pass"); var t_none := Time.get_ticks_msec() - t1
 	check("no server to reach: the game says so (and soon), and nobody is signed in", not none.ok and str(none.error).contains("서버에 연결하지 못했습니다") and not C.signed_in() and t_none < 15000, [none, "%d ms" % t_none])
 	C._forget()
-	for f in ["account_check", "account_check_before"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://%s.json" % f))
+	for f in ["account_check", "account_check_before", "account_check_guest", "account_check_left"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://%s.json" % f))
 	C.store_key = "account"; C.mute()
 	Store.save = keep_save; Store.settings.autoFire = keep_af; Store.fix_save(); Store.persist()
 	ledger.save(); print("ALL OK" if fails == 0 else "%d FAILED" % fails)

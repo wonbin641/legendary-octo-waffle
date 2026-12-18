@@ -11,7 +11,9 @@ extends Node
 ## toy guns in an order of their own and the 메인메뉴 without its 상점 (1.76.0), no world at all; noshop: no shop in a fight
 ## (1.76.0), no world at all; steady: the machine guns' 15 shots a second and the laser rifle's 0.09 s at any frame rate
 ## (1.77.0), and every gun's own rate at any (1.77.1), on the docks; pal: 응애 at your side once spared (1.77.0), on the docks and in the ship's hall; a few seconds each;
-## coin: the coins and the continue screen (1.80.0); roomlook: stage 5's room as it stands and is drawn in its four ways of playing, and its baked light (1.81.0), a minute or so)
+## coin: the coins and the continue screen (1.80.0); roomlook: stage 5's room as it stands and is drawn in its four ways of playing, and its baked light (1.81.0), a minute or so;
+## ultra: stage 1, 1-1 and 1-2 as the owner's file draws them (1.82.0, 1.83.0, 1.85.0); zombie: stage 2's zombies (1.84.0); replay: a replay's
+## result sheet without a word of money (1.85.0); steps: your boot prints in stage 1's snow (1.85.0))
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -21,7 +23,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "roomlook", "ultra", "zombie"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "roomlook", "ultra", "zombie", "replay", "steps"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -177,6 +179,8 @@ func _only(names: String) -> void:
 			"roomlook": _roomlook()
 			"ultra": _ultra()
 			"zombie": _zombie184()
+			"replay": _replay_line()
+			"steps": _steps()
 	_finish()
 
 ## the hand's letters: Jua cut down to the game's own (tools/make_toy_font.py), so a new word on the screen can want a letter
@@ -303,7 +307,9 @@ func _ready() -> void:
 		g.reset(all); pl.reset(0, 6, 0); pl.pitch = 1.2; pl.update(0.0, cam, 0.0); g.cur = f.id; g.cooldown = 0.0
 		g.trigger = true; g.trigger_edge = true; step.call(f.sec); g.trigger = false
 		var s2: Dictionary = g.wstate[f.id]
-		var res_ok: bool = (s2.reserve == INF) if str(f.reserve) == "inf" else (s2.reserve == int(f.reserve))
+		# (1.85.0, the owner's "모든 총 예비탄창 절반으로 줄여": the port's reserves half the browser game's, so what is left is what the
+		# browser game's had left less the half it never carried: balance_overrides.json)
+		var res_ok: bool = (s2.reserve == INF) if str(f.reserve) == "inf" else (s2.reserve == int(f.reserve) - (int(ref.weapons[f.id].reserve) - int(Weapons.LIST[f.id].reserve)))
 		var want_mag := int(f.mag); var want_hot: bool = f.hot; var want_rl: bool = f.reloading; var why := ""
 		if f.id == "lmg":   # (the owner's heat rule since 1.34.0, where the browser game emptied its box of 240 in one go and overheated; its box of 120 since
 			# 1.43.3 and the jam at 100°C since 1.45.0: at this step's 15 shots a second the 100th shot jams it at 6.7 s, 20 left in the box; free again at
@@ -346,9 +352,10 @@ func _ready() -> void:
 		final_check("jammed, another gun in the hands and back, and the machine gun is cold and fires again at once",
 			lh_jam2 and lh_after > 3 and absf(g.heat_deg() - float(lh_after)) < 1e-3, [lh_jam2, lh_after, g.heat_deg()])
 		g.wstate.lmg.mag = 0; g.start_reload()
-		step.call(5.3); final_check("the machine gun's reload takes 5.2 s and fills the box: 120 from the 1200", g.reload_t == 0.0 and g.wstate.lmg.mag == 120 and g.wstate.lmg.reserve == 1080, [g.wstate.lmg.mag, g.wstate.lmg.reserve])
-		final_check("the machine gun's box holds 120 (1.43.3, the owner's rule; the browser game's 240): a fresh one 120 and 1200 more, and its words say so",
-			lmg_box == 120 and int(lh_fresh[0]) == 120 and float(lh_fresh[1]) == 1200.0 and str(Weapons.LIST.lmg.note).begins_with("탄창 120발 · "), [lmg_box, lh_fresh, Weapons.LIST.lmg.note])
+		# (1.85.0, the owner's "모든 총 예비탄창 절반으로 줄여": 600 carried, the 1200 of before halved)
+		step.call(5.3); final_check("the machine gun's reload takes 5.2 s and fills the box: 120 from the 600", g.reload_t == 0.0 and g.wstate.lmg.mag == 120 and g.wstate.lmg.reserve == 480, [g.wstate.lmg.mag, g.wstate.lmg.reserve])
+		final_check("the machine gun's box holds 120 (1.43.3, the owner's rule; the browser game's 240): a fresh one 120 and 600 more, and its words say so",
+			lmg_box == 120 and int(lh_fresh[0]) == 120 and float(lh_fresh[1]) == 600.0 and str(Weapons.LIST.lmg.note).begins_with("탄창 120발 · "), [lmg_box, lh_fresh, Weapons.LIST.lmg.note])
 		# (1.43.3: when the box's last shot is the one that jams it, the reload an emptied gun takes by itself a quarter second on waits the jam out, and
 		# comes then; since 1.45.0 a full box jams at its 100th, so here the box has 100 left, fired in one go from cold)
 		g.reset(all); pl.reset(0, 6, 0); pl.pitch = 1.2; pl.update(0.0, cam, 0.0); g.cur = "lmg"; g.cooldown = 0.0; g.wstate.lmg.mag = 100; g.trigger = true; lh_n = 0
@@ -358,7 +365,7 @@ func _ready() -> void:
 		step.call(4.8); var ar_still: bool = g.wstate.lmg.hot and g.reload_t == 0.0; step.call(0.4); var ar_on: bool = not g.wstate.lmg.hot and g.reload_t > 0.0
 		step.call(5.3)
 		final_check("100 left in the box, fired in one go from cold: its last shot jams the machine gun, the reload waits out the six seconds and then comes by itself (5.2 s), the box full again",
-			ar_shots == 100 and ar_wait and ar_still and ar_on and g.reload_t == 0.0 and g.wstate.lmg.mag == 120 and g.wstate.lmg.reserve == 1080 and not g.wstate.lmg.hot, [ar_shots, ar_wait, ar_still, ar_on, g.wstate.lmg.mag, g.wstate.lmg.reserve])
+			ar_shots == 100 and ar_wait and ar_still and ar_on and g.reload_t == 0.0 and g.wstate.lmg.mag == 120 and g.wstate.lmg.reserve == 480 and not g.wstate.lmg.hot, [ar_shots, ar_wait, ar_still, ar_on, g.wstate.lmg.mag, g.wstate.lmg.reserve])
 		g.auto_reload = false
 		var hb0 := Hud.heat_color(0.0); var hb5 := Hud.heat_color(0.5); var hb1 := Hud.heat_color(1.0); var hbr := Hud.heat_rect(Vector2(1280, 720), false); var hbt := Hud.heat_rect(Vector2(900, 405), true)
 		final_check("the machine gun's heat bar: a third of the screen wide, at the bottom middle (a phone's too); yellow when cool, orange halfway, a bright red at 100°C",
@@ -369,8 +376,8 @@ func _ready() -> void:
 	# only by 5.3 s)
 	g.reset(all); pl.reset(0, 6, 0); pl.update(0.0, cam, 0.0); g.cur = "lmg"; g.wstate.lmg.mag = 0; g.start_reload()
 	step.call(5.1); var lmgr_mid := [g.reload_t > 0.0, int(g.wstate.lmg.mag)]; step.call(0.2)
-	check("the machine gun's reload takes its 5.2 s: still at it at 5.1 s, its box empty; at 5.3 s done, 120 in it from the 1200",
-		lmgr_mid == [true, 0] and g.reload_t == 0.0 and int(g.wstate.lmg.mag) == 120 and int(g.wstate.lmg.reserve) == 1080, [lmgr_mid, g.wstate.lmg.mag, g.wstate.lmg.reserve])
+	check("the machine gun's reload takes its 5.2 s: still at it at 5.1 s, its box empty; at 5.3 s done, 120 in it from the 600",
+		lmgr_mid == [true, 0] and g.reload_t == 0.0 and int(g.wstate.lmg.mag) == 120 and int(g.wstate.lmg.reserve) == 480, [lmgr_mid, g.wstate.lmg.mag, g.wstate.lmg.reserve])
 	# a blow right after a gun's last shot: the reload the emptied gun takes by itself waits the blow out and comes then (1.76.1,
 	# the review's E-12: it was lost, the gun empty till the trigger or R)
 	g.reset(all); pl.reset(0, 6, 0); pl.update(0.0, cam, 0.0); g.auto_reload = true; g.cur = "pistol"; g.cooldown = 0.0; g.wstate.pistol.mag = 1
@@ -471,7 +478,7 @@ func _ready() -> void:
 		g.reset(all); pl.reset(0, 6, 0); pl.pitch = -0.7; pl.update(0.0, cam, 0.0); g.cur = "rocket"; g.cooldown = 0.0
 		g.trigger = true; g.trigger_edge = true; step.call(1.0); g.trigger = false
 		final_check("a rocket into the ground nearby hurts you (35-100% of 500)", pl.hp < 1000.0 and pl.hp >= 500.0, pl.hp)
-		final_check("one rocket in the tube, eleven carried", Weapons.LIST.rocket.mag == 1 and Weapons.LIST.rocket.reserve == 11)
+		final_check("one rocket in the tube, five carried (the browser game's eleven halved and put down, the owner's since 1.85.0: six in all)", Weapons.LIST.rocket.mag == 1 and Weapons.LIST.rocket.reserve == 5)
 	# a rocket fired at the ground at your feet: 35 to 100% of its 500 (1.76.1, the bug notes' 43: the final check beside it took any hurt)
 	g.reset(all); pl.reset(0, 6, 0); pl.pitch = -0.7; pl.update(0.0, cam, 0.0); g.cur = "rocket"; g.cooldown = 0.0
 	g.trigger = true; g.trigger_edge = true; step.call(1.0); g.trigger = false; var rk_lost := Player.MAX_HP - pl.hp
@@ -686,7 +693,7 @@ func _ready() -> void:
 			rg_own.ends_with("이미 가진 무기입니다") and rg_has.ends_with("이미 가진 무기입니다") and rg_twice.ends_with("이미 대여 중입니다") and rg_n == 1 and rg_m1 == rg_m - Weapons.rent("smg") and rg_m2 == rg_m1
 			and rg_none == "" and rg_m3 == rg_m and rg_dm == rg_m and rg_dc == rg_m and not Store.save.rented.has("shotgun"), [rg_own, rg_has, rg_twice, rg_n, rg_m1 - rg_m, rg_m3 - rg_m, rg_dm - rg_m, rg_dc - rg_m])
 		# ammo in a stage: no more than the gun's full reserve (the last pack only what still fits, for its share of the price); a rocket
-		# to 12 in all; the pistol's endless rounds: none to buy
+		# to 6 in all (12 till 1.85.0, when the owner had every reserve halved); the pistol's endless rounds: none to buy
 		var am_keep: Dictionary = g.wstate.smg.duplicate(); var am_res: int = int(Weapons.LIST.smg.reserve); g.wstate.smg.reserve = am_res - 30
 		var am_pk := Meta.ammo_pack("smg", g); var am_m0: int = Store.save.money; var am_msg := Meta.buy_ammo("smg", g); var am_m1: int = Store.save.money
 		var am_full: bool = int(g.wstate.smg.reserve) == am_res; var am_more := Meta.buy_ammo("smg", g)
@@ -2554,7 +2561,7 @@ func _ready() -> void:
 	final_check("and back: from the bookshelf up the books onto the lamp's arm, down it and off its base onto the desk", absf(q1.y - ToyRoom.DESK_Y) < 0.05 and q1.z > -18.0, q1)
 	q1 = walk.call(-5.0, ToyRoom.SHELF_Y, -61.5, -PI / 2, 3.0)
 	final_check("from the bookshelf up the books to the wardrobe's top", absf(q1.y - ToyRoom.WARD_Y) < 0.05 and q1.x > 8.0, q1)
-	check("the upper bunk is the room's highest ground, above the wardrobe's top (but for the lamp's upper arm since 1.73.1: a narrow way up it to the shade, at its top 30.5 m)", ToyRoom.BUNK_Y > ToyRoom.WARD_Y + 2.0 and ToyRoom.WARD_Y > ToyRoom.SHELF_Y, ToyRoom.BUNK_Y)
+	final_check("the upper bunk is the room's highest ground, above the wardrobe's top (but for the lamp's upper arm since 1.73.1: a narrow way up it to the shade, at its top 30.5 m)", ToyRoom.BUNK_Y > ToyRoom.WARD_Y + 2.0 and ToyRoom.WARD_Y > ToyRoom.SHELF_Y, ToyRoom.BUNK_Y)
 	q1 = walk.call(60.5, ToyRoom.BED_Y, 31.7, PI / 2, ToyRoom.STAIRS * ToyRoom.STAIR_RUN / 5.4 + 2.0); var q1top := q1; q1 = walk.call(q1.x, q1.y, 31.7, 0.0, 1.0)
 	final_check("up the long stairs along the bed's south side to the landing, then in onto the upper bunk", absf(q1top.y - ToyRoom.BUNK_Y) < 0.05 and q1top.x < 21.0 and absf(q1.y - ToyRoom.BUNK_Y) < 0.05 and q1.z < 28.5, [q1top, q1])
 	# springs
@@ -2711,7 +2718,7 @@ func _ready() -> void:
 		if lp_p.z < LampArt.TREAD_Z.x:   # (beside the treads, or along a bar's side under its top, or high over them: the cord 0.2 m round)
 			var lp_up := lp_p.y - LampArt.top_at(lp_p.z)
 			lp_cord_ok = lp_cord_ok and (absf(lp_p.x) - 0.2 >= LampArt.BAR.y - 0.001 or lp_up + 0.2 <= 0.0 or lp_up - 0.2 > Player.HEIGHT + 1.2)
-	check("nothing of it is drawn in your way up its arm: its upper arm and the elbow's and head's plates stand beside the treads (its bars %.2f m out from the middle, the treads %.2f m), its cord runs beside them (along the bars' sides, under their tops) and over them only high up into the shade's top, the shade's rim %.1f m over them; and (1.73.1) past the elbow, over a walker's head, the upper arm's web where its treads are (%d places)" % [LampArt.UP_X.x, LampArt.BAR.y, lp_rim, lp_webs],
+	final_check("nothing of it is drawn in your way up its arm: its upper arm and the elbow's and head's plates stand beside the treads (its bars %.2f m out from the middle, the treads %.2f m), its cord runs beside them (along the bars' sides, under their tops) and over them only high up into the shade's top, the shade's rim %.1f m over them; and (1.73.1) past the elbow, over a walker's head, the upper arm's web where its treads are (%d places)" % [LampArt.UP_X.x, LampArt.BAR.y, lp_rim, lp_webs],
 		not lp_tri.is_empty() and lp_hit.is_empty() and lp_webs > 0 and LampArt.UP_X.x > LampArt.BAR.y + 0.2 and LampArt.PLATE_X.x > LampArt.UP_X.x and lp_cord_ok and lp_rim > Player.HEIGHT + 1.2, [lp_hit.slice(0, 6), lp_rim, lp_cord_ok])
 	# the pillows as the owner's picture (1.73.0): plain white, stuffed plump, its colour and pattern gone
 	var pw_art := RoomArt.new(); pw_art.keep = true; pw_art.region = "bed"; var pw_lo := Vector3(49.0, ToyRoom.BED_Y, -26.0); var pw_hi := Vector3(59.0, ToyRoom.BED_Y + 2.6, -8.0)
@@ -5598,6 +5605,8 @@ func _ready() -> void:
 	await _coin()   # (1.80.0: the coins; the continue screen, a coin used, on the docks of its own)
 	_ultra()   # (1.82.0: stage 1 as the owner's file draws it, in a world of its own)
 	_zombie184()   # (1.84.0: stage 2's zombies as the owner's pictures draw them, in a stage 2 of its own)
+	_replay_line()   # (1.85.0: a replay's result sheet says nothing of money)
+	_steps()   # (1.85.0: your boot prints in stage 1's snow, in a world of its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -7324,9 +7333,10 @@ func _accounts() -> void:
 	var in_stage_money := int(acct.call().save.data.money); Store.money_lock = null; Store.save.money = 7000
 	final_check("inside a stage the account gets what the device keeps: what you came in with, not what you have picked up there", in_stage_money == 7000 and int(acct.call().save.rev) == 3, [in_stage_money, acct.call().save.rev])
 	await C.sign_out()
+	var out_back: Array = [int(Store.save.money), (Store.save.cleared as Array).duplicate()]   # (1.85.0: the guest's own, from before signing up)
 	var n_out := srv.calls.size(); Store.save.money = 7100; Store.persist(); C._process(9.0)
-	final_check("signing out: the device forgets the account and its sign-in is ended on the server; the progress stays on the device, and saves after that go nowhere",
-		not C.signed_in() and srv.sessions.is_empty() and int(Store.save.money) == 7100 and srv.calls.size() == n_out and srv.calls[-1] == "POST /logout" and C.status_text().begins_with("게스트"), [C.signed_in(), srv.sessions.size(), srv.calls.slice(-2)])
+	final_check("signing out: the device forgets the account and its sign-in is ended on the server; the device has its own progress from before back (1.85.0, the owner's: till then the account's stayed), and saves after that go nowhere",
+		not C.signed_in() and srv.sessions.is_empty() and out_back == [5000, [1]] and int(Store.save.money) == 7100 and srv.calls.size() == n_out and srv.calls[-1] == "POST /logout" and C.status_text().begins_with("게스트"), [C.signed_in(), srv.sessions.size(), srv.calls.slice(-2), out_back])
 	if final_mode:
 		# ---- signing in: which progress
 		progress.call(0, [])   # a device with no progress of its own
@@ -7388,8 +7398,10 @@ func _accounts() -> void:
 			[kept is Dictionary, again.signed_in(), srv.calls.slice(n_again)])
 		again.free()
 		srv.sessions.clear(); Store.save.money = 1100; Store.persist(); C._process(3.0)
-		final_check("the server no longer knows this device (the password was set again elsewhere, or half a year away): it is signed out and told to sign in again, its progress untouched",
-			not C.signed_in() and C.lost and int(Store.save.money) == 1100 and C.status_text().begins_with("다시 로그인"), [C.signed_in(), C.lost, C.status_text()])
+		var lost_left = Store._read("account_check_left")
+		final_check("the server no longer knows this device (the password was set again elsewhere, or half a year away): it is signed out and told to sign in again; what had not gone up is kept aside for the account, and the device has its own progress from before back (1.85.0, the owner's: till then the account's stayed)",
+			not C.signed_in() and C.lost and int(Store.save.money) == 100 and lost_left is Dictionary and int(lost_left.get("mina_07", {}).get("save", {}).get("money", 0)) == 1100 and C.status_text().begins_with("다시 로그인"),
+			[C.signed_in(), C.lost, Store.save.money, C.status_text()])
 		# ---- the recovery code; deleting
 		var code: String = acct.call().code
 		var rc_bad: Dictionary = await C.recover("mina_07", "WRONG-CODE-0000-0000", "new pass word"); var rc: Dictionary = await C.recover("Mina_07", code, "new pass word")
@@ -7590,15 +7602,86 @@ func _accounts() -> void:
 	check("1.80.0: the coins are the player's on every device of one account: this device's go up with the save; another device's come down and are joined to them, nobody asked (the earlier start; on each device the more used); looked at again, nothing changes and nothing is counted twice; a coin used here goes up",
 		went == {"d0": cd0 - 3, "use": {me_dev: 2}} and joined == {"d0": cd0 - 5, "use": {me_dev: 2, other_dev: 3}} and srv_c == joined and n_join == 5 and events.has("coin") and not C.asking() and again_same
 		and after_use == {"d0": cd0 - 5, "use": {me_dev: 3, other_dev: 3}}, [went, joined, srv_c, n_join, events, C.asking(), again_same, after_use])
+	await _accounts_guest(au, srv, events, progress)
 	_title_look(au)
 	au.free()
 	C.changed.disconnect(on_ev); C._forget()
-	for f in ["account_check", "account_check_before"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://%s.json" % f))
+	for f in ["account_check", "account_check_before", "account_check_guest", "account_check_left"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://%s.json" % f))
 	C.store_key = "account"; C.rounds = K.ROUNDS; C.idle = Callable(); C.mute()   # (and nothing goes to a server for the rest of the checks either)
 	await _modes_apart()
 	Store.save = keep_save; Store.fix_save(); Store.money_lock = keep_locks[0]; Store.ivory_lock = keep_locks[1]; Store.own_lock = keep_locks[2]; Store.persist()
 
 ## the 초기화면's look (1.75.0, the owner's pick of its mockup: "어 이 시안대로 만들어"), on the screens' Ui of the accounts' checks
+## 1.85.0 (the owner's: "스테이지가 클리어된 계정으로 로그인을 하고, 로그아웃을 했을때 스테이지가 깬 상태로 남아있는 버그를 수정해"):
+## signing out, the account's progress leaves the device and the guest's own comes back; what had not gone up is kept aside for
+## the account and goes up when it signs in here again; signed out by the server under a stage, the menu does it
+func _accounts_guest(au: Ui, srv, events: Array, progress: Callable) -> void:
+	var C = Cloud; var K = load("res://scripts/cloud.gd")
+	if C.dirty: C._process(9.0)
+	await C.sign_out()
+	var won_d: Dictionary = Store.save0(); won_d.money = 88000; won_d.cleared = [1, 6, 5, 2, 3]   # an account that has cleared stages
+	srv.users["won_kid"] = {"key": K.key_of("won_kid", "won pass 12", 300), "code": "CODE-2222-3333-4444-5555", "save": {"data": won_d, "rev": 3, "updated": 1795000000}}
+	var wk := func() -> Dictionary: return srv.users.won_kid.save
+	# a new player's device (no progress of its own) signs in to it, plays, uses a coin and signs out on the account's screen
+	progress.call(0, []); Store.set_mode("hard")
+	var g_in: Dictionary = await C.sign_in("won_kid", "won pass 12")
+	var took: bool = g_in.ok and Store.save.cleared == [1, 2, 3, 5, 6] and int(Store.save.money) == 88000 and not C.asking()
+	Store.save.money = 88500; Store.persist(); C._process(3.0); Store.use_coin(); C._process(3.0)
+	var coins_in := Store.coins(); var mode_in := Store.mode(); var up_in: bool = int(wk.call().data.money) == 88500 and not C.dirty
+	events.clear(); au.show_screen("menu"); au.open_account(); au._account_mode("me")
+	var me_note: bool = (au.screens.account as Control).find_children("*", "Label", true, false).any(func(l): return (l as Label).text.contains("로그인하기 전의 진행 상황으로 돌아갑니다"))
+	await au._account_out()
+	var g_out: Array = [int(Store.save.money), (Store.save.cleared as Array).duplicate(), Store.coins(), Store.mode()]
+	var gk = Store._read("account_check_guest")
+	check("1.85.0 (the owner's): signed in to an account that has cleared stages and signed out, the device is back to the guest's own progress (a new player's: no stage cleared), the account's on the account; the coins as they were (none given back) and the mode played kept; the account's screen says so before and after",
+		took and up_in and g_out == [0, [], coins_in, mode_in] and int(wk.call().data.money) == 88500 and (wk.call().data.cleared as Array).size() == 5 and not C.signed_in() and events.has("guest")
+		and au.ac_msg.text.contains("로그인하기 전의 진행 상황으로 돌아왔습니다") and me_note and au.account_badge() == "게스트" and gk is Dictionary and (gk as Dictionary).is_empty(),
+		[took, up_in, g_out, coins_in, mode_in, wk.call().data.money, events, au.ac_msg.text, me_note])
+	# a guest with progress of its own: asked which, it takes the account's; signed out, its own comes back (with what it earned
+	# while the question stood). Signed out while the question stands, nothing of the account's was ever here: the device's stays
+	progress.call(300, [1]); await C.sign_in("won_kid", "won pass 12"); var asked_g: bool = C.asking()
+	Store.save.money = 333; Store.persist()
+	await C.choose("account"); var took2: bool = int(Store.save.money) == 88500 and (Store.save.cleared as Array).size() == 5
+	await C.sign_out(); var back2: Array = [int(Store.save.money), (Store.save.cleared as Array).duplicate()]
+	await C.sign_in("won_kid", "won pass 12"); var asked3: bool = C.asking(); Store.save.money = 444; Store.persist()
+	var back3: bool = await C.sign_out(); var stay3: Array = [int(Store.save.money), (Store.save.cleared as Array).duplicate(), C.asking(), back3]
+	check("1.85.0: a guest with progress of its own takes the account's (asked, the answer 'the account's'), and signing out brings its own back, with what it earned while the question stood; signed out with the question still standing, nothing of the account's was ever here and the device's own stays",
+		asked_g and took2 and back2 == [333, [1]] and asked3 and stay3 == [444, [1], false, false] and int(wk.call().data.money) == 88500, [asked_g, took2, back2, asked3, stay3])
+	# what had not gone up (no server to reach) is kept aside for the account as it signs out, and goes up as it signs in here again
+	progress.call(0, []); await C.sign_in("won_kid", "won pass 12")
+	srv.down = true; Store.save.money = 90000; Store.persist(); C._process(3.0)
+	var off_g: bool = C.offline and C.dirty
+	await C.sign_out(); var left_g = Store._read("account_check_left")
+	var aside_g: bool = int(Store.save.money) == 0 and left_g is Dictionary and int(left_g.get("won_kid", {}).get("save", {}).get("money", 0)) == 90000
+	srv.down = false; var r_g := int(wk.call().rev)
+	await C.sign_in("won_kid", "won pass 12")
+	var went_g: bool = int(wk.call().data.money) == 90000 and int(wk.call().rev) == r_g + 1 and not C.asking() and not C.dirty and int(Store.save.money) == 90000
+	var left_after = Store._read("account_check_left")
+	await C.sign_out()
+	check("1.85.0: what had not gone up to the account (no server to reach) is kept aside for it as it signs out, the device back to the guest's; signed in here again, it goes up with nobody asked (nobody had written since), and the guest's comes back after",
+		off_g and aside_g and went_g and left_after is Dictionary and not (left_after as Dictionary).has("won_kid") and int(Store.save.money) == 0, [off_g, aside_g, went_g, Store.save.money])
+	# signed out by the server under a stage in play: nothing moves till the menu; there the guest's comes back, and the account's
+	# (with what the stage brought) goes aside for it, kept through a restart too
+	await C.sign_in("won_kid", "won pass 12")
+	C.idle = func() -> bool: return false   # (in a stage)
+	srv.sessions.clear(); Store.save.money = 91000; Store.persist(); C._process(3.0)
+	var kept_d = Store._read("account_check")
+	var mid: bool = not C.signed_in() and C.lost and int(Store.save.money) == 91000 and kept_d is Dictionary and kept_d.get("due") is Dictionary
+	var re_d = K.new(); re_d.store_key = "account_check"; re_d.idle = func() -> bool: return false
+	add_child(re_d)   # (the game started again)
+	var re_due = re_d._due; var restart_due: bool = not (re_d._due as Dictionary).is_empty() and not re_d.signed_in(); re_d.free()
+	Store.save.money = 91500; Store.persist(); C._process(1.0); var still_mid: bool = int(Store.save.money) == 91500   # (the stage won: what it brought, saved)
+	C.idle = func() -> bool: return true
+	C._process(0.1)
+	var left_d = Store._read("account_check_left"); var keep_d = Store._read("account_check")
+	var home: bool = int(Store.save.money) == 0 and left_d is Dictionary and int(left_d.get("won_kid", {}).get("save", {}).get("money", 0)) == 91500 and keep_d is Dictionary and not (keep_d as Dictionary).has("due")
+	var r_d := int(wk.call().rev); await C.sign_in("won_kid", "won pass 12")
+	var up_d: bool = int(wk.call().data.money) == 91500 and int(wk.call().rev) == r_d + 1 and not C.asking()
+	await C.sign_out()
+	check("1.85.0: signed out by the server under a stage in play, the device goes on with what it has till the menu (and remembers so through a restart); there the guest's comes back and the account's, with what the stage brought, is kept aside for it; signed in again, it goes up",
+		mid and restart_due and still_mid and home and up_d and int(Store.save.money) == 0 and C.status_text().begins_with("게스트"), [mid, restart_due, still_mid, home, up_d, Store.save.money, re_due, kept_d])
+	au.do_title.call()   # (the 초기화면 again, as the checks after this have it)
+
 func _title_look(au: Ui) -> void:
 	# at each size the game is played at (a computer's three, a phone's, a Galaxy's, a low phone's, upright, a tablet's enlarged),
 	# with three boxes or 게임시작 alone: the boxes in the very middle one under another, inside the screen, a finger's size on a
@@ -7632,7 +7715,7 @@ func _title_look(au: Ui) -> void:
 				or not au.title_rig.visible or au.title_rig.position != nr.position:
 				bad.push_back([tag, "name", nr, lay.hook_y])
 	Store.easy_only = false; au.zoom = 1.0; au.is_touch = false; au.size = Vector2(1280, 720); au.refresh_title()
-	check("1.75.0 (the owner's pick of the mockup): at every size, with three boxes or 게임시작 alone, the 초기화면's boxes in the very middle one under another, inside the screen, a finger's size on a phone, their words inside them, on a phone's browser who a mode is for whole on a sticker in its box; the name's container over them, clear of them, its rig under a rope from the trolley on the screen; none only on a low phone's screen with three boxes",
+	final_check("1.75.0 (the owner's pick of the mockup): at every size, with three boxes or 게임시작 alone, the 초기화면's boxes in the very middle one under another, inside the screen, a finger's size on a phone, their words inside them, on a phone's browser who a mode is for whole on a sticker in its box; the name's container over them, clear of them, its rig under a rope from the trolley on the screen; none only on a low phone's screen with three boxes",
 		bad.is_empty() and no_name == ["740x320"] and stickers == 10, [bad, no_name, stickers])
 	# the boxes' states as the mockup's: lit (the mouse over it, chosen, or on a phone the first box, the one to press) 2 points
 	# up, its steel 1.03 bright and more saturated; pressed 2 down and 0.8 bright; 로그인's zinc lit 1.08; shut, grey and dark;
@@ -7650,7 +7733,7 @@ func _title_look(au: Ui) -> void:
 	au.is_touch = true; var f_touch: Dictionary = au.plate_state(hb); var f_hero: Dictionary = au.plate_state(eb)
 	au.key_mode = true; var f_key: Dictionary = au.plate_state(hb); au.key_mode = false; au.is_touch = false; hb.release_focus()
 	var none := {"lit": 0.0, "press": 0.0, "ring": 0.0}
-	check("1.75.0: the 초기화면's boxes lit as the mockup's (2 points up, the steel 1.03 bright and 1.12 saturated; 로그인's zinc 1.08), pressed 2 down and 0.8 bright, shut grey and dark; with 움직임 줄이기 none moves; the amber ring for the box chosen with a key (a computer's focus), on a phone the first box lit as the one to press",
+	final_check("1.75.0: the 초기화면's boxes lit as the mockup's (2 points up, the steel 1.03 bright and 1.12 saturated; 로그인's zinc 1.08), pressed 2 down and 0.8 bright, shut grey and dark; with 움직임 줄이기 none moves; the amber ring for the box chosen with a key (a computer's focus), on a phone the first box lit as the one to press",
 		s_rest == [0.0, 0.8, 1.0, 0.0] and s_lit == [-2.0, 1.03, 1.12, 0.0] and s_down == [2.0, 0.8, 1.05, 0.0] and z_lit[1] == 1.08 and s_calm[0] == 0.0 and z_shut[1] == 0.62 and z_shut[3] == 0.9
 		and f_pc == {"lit": 1.0, "press": 0.0, "ring": 1.0} and f_other == none and f_touch == none and f_hero == {"lit": 1.0, "press": 0.0, "ring": 0.0} and f_key.ring == 1.0,
 		[s_rest, s_lit, s_down, z_lit, s_calm, z_shut, f_pc, f_other, f_touch, f_hero, f_key])
@@ -7672,7 +7755,7 @@ func _title_look(au: Ui) -> void:
 	# the lamps behind the 초기화면 (World.buzz): their hum a few percent, and every 7.3 s the second nearest catching twice
 	var hum: Array = []
 	for i in 40: hum.push_back(World.buzz(i * 0.173 + 0.3, 0))
-	check("1.75.0: behind the 초기화면 the lamps hum a few percent (3 % at most), and every 7.3 s the second nearest catches twice, dimmed to about half",
+	final_check("1.75.0: behind the 초기화면 the lamps hum a few percent (3 % at most), and every 7.3 s the second nearest catches twice, dimmed to about half",
 		hum.all(func(v): return absf(float(v) - 1.0) <= 0.031) and World.buzz(0.03, 1) < 0.6 and World.buzz(7.3 * 3.0 + 0.18, 1) < 0.6 and World.buzz(7.3 * 3.0 + 0.1, 1) > 0.95 and World.buzz(3.0, 1) > 0.95,
 		[hum.min(), hum.max(), World.buzz(0.03, 1), World.buzz(3.0, 1)])
 
@@ -10480,7 +10563,7 @@ func _skill174() -> void:
 	calm_box.button_pressed = true; var calm_set: bool = Store.settings.motionLess == true and str(Store._mem.get("settings", "")).contains("\"motionLess\":true"); calm_box.button_pressed = false
 	su.is_touch = true; var sb2 := VBoxContainer.new(); su.add_child(sb2); su._settings_rows(sb2, true); su.is_touch = false
 	var s_chk2: Array = sb2.find_children("*", "CheckBox", true, false).map(func(c): return (c as CheckBox).text)
-	var ease := ["번쩍임 줄이기", "움직임 줄이기", "우클릭 조준 전환", "Shift 달리기 전환", "전체 화면"]
+	var ease := ["번쩍임 줄이기", "움직임 줄이기", "우클릭 조준 고정", "Shift 달리기 전환", "전체 화면"]   # (1.85.0, the owner's: "우클릭 조준 전환" now "우클릭 조준 고정")
 	final_check("1.74.0 (the skill's 9a, 9d, 10): the settings have 효과음 under 음악 (the sounds and the music apart), 화면 흔들림, and switches for fewer flashes and less motion, the right button and Shift as switches and the whole screen (a computer's); a switch is kept at once; on a touch screen the first two only",
 		s_lab.find("효과음") == s_lab.find("음악") + 2 and s_lab.has("화면 흔들림") and s_chk.filter(func(t): return ease.has(t)) == ease and calm_set and not Store.settings.motionLess
 		and s_chk2.filter(func(t): return ease.has(t)) == ["번쩍임 줄이기", "움직임 줄이기"], [s_lab, s_chk, s_chk2, calm_set])
@@ -10530,7 +10613,7 @@ func _skill174() -> void:
 		vpl.feel_view(vcam)   # (once a step: a second call puts nothing more on)
 		v_rows.push_back([v_step, v_moved, absf(vcam.rotation.x - vr0.x), absf(vcam.rotation.y - vr0.y), absf(vcam.rotation.z - vr0.z), vf1.distance_to(vf0), vcam.position == v_again])
 	vcam.free()
-	check("1.74.0 (the skill's 1, as far as it leaves aiming alone): a hard shake and a kick leave the view where it is put all through the step (the fight as it was), then move the picture a few centimetres and tip it about its own axis, once, never turning where it looks: the crosshair stays on where the shots go (on foot and floating)",
+	final_check("1.74.0 (the skill's 1, as far as it leaves aiming alone): a hard shake and a kick leave the view where it is put all through the step (the fight as it was), then move the picture a few centimetres and tip it about its own axis, once, never turning where it looks: the crosshair stays on where the shots go (on foot and floating)",
 		v_rows.all(func(r): return r[0] < 1e-6 and r[1] > 0.02 and r[1] < 0.12 and r[2] < 1e-6 and r[3] < 1e-6 and r[4] > 0.02 and r[5] < 1e-5 and r[6]), v_rows)
 	var ss := func(id: String) -> float: return Guns.shot_shake(id, Weapons.LIST[id], false)
 	final_check("1.74.0 (the skill's 2: an action's answer by its weight): a shot shakes the view by its gun, the rocket launcher most, then the grenade launcher, the shotgun and the bolt gun, the SMG least; a toy's 60 %",
@@ -10884,52 +10967,158 @@ func _pal() -> void:
 	gm.begin(1); var none_made := en.pal == null
 	check("1.77.0 (the owner's): 응애, spared in 4-3, fights beside you in stages 1 to 4 (1, 1-1, 1-2, 2, 3, 3-1, 3-2, 4-1 and 4-2): not in 4-3 (it is the boss there), stage 5 or stage 6; nowhere when it was finished in 4-3 the last time, or not met yet",
 		tbl_ok and not j_killed and not j_none and none_made, [tbl, j_killed, j_none, none_made])
-	# ---- at your side on the docks
-	Store.save.mite = "spared"; gm.begin(1); pl.invuln = 1e9
-	var P: MitePal = en.pal; var foes: Array = en.list.filter(func(o): return not o.boss).slice(0, 3)
+	# ---- at your side on the docks: on the ground by you, walking after you (1.85.0, the owner's: "응애는 지상으로 걸어다니고")
+	Store.save.mite = "spared"; Store.settings.palAi = "coop"; gm.begin(1); pl.invuln = 1e9
+	var P: MitePal = en.pal; var foes: Array = en.list.filter(func(o): return not o.boss).slice(0, 4)
 	for o in en.list.duplicate():
 		if not foes.has(o): en.vanish(o)
 	for o in foes: o.alert = false; o.g.visible = true; o.pos = Vector3(0, 0, 200)   # (out of the way till wanted)
 	pl.reset(0.0, 6.0, 0.0); pl.update(0.0, cam, 0.0)   # (the docks' open middle, looking north)
 	var run := func(sec: float) -> void:
 		for i in roundi(sec * 60.0): pl.update(1.0 / 60.0, cam, 0.0); pr.update(1.0 / 60.0); gm.update(1.0 / 60.0)
+	var open_at := func(from: Vector3, d: float, toward: Vector2) -> Vector3:   # (a free spot on the ground d m from `from`, in its sight low down (응애's middle) to a man's knees, middle and chest there: the way `toward` first, then turning out to each side by 15°; the docks have boxes about)
+		var a0 := atan2(toward.y, toward.x)
+		for k in 25:
+			var a := a0 + float(floori((k + 1) / 2.0)) * (1.0 if k % 2 == 1 else -1.0) * PI / 12.0
+			var x := from.x + cos(a) * d; var z := from.z + sin(a) * d; var gy := Phys.ground_at(x, from.y + 1.0, z, 0.3)
+			if absf(gy - from.y) > 0.3 or Phys.collide_at(x, gy + 0.05, z, 0.5, 1.6) != null: continue
+			var eye := from + Vector3(0, MitePal.FOOT, 0)
+			if [0.25, 1.0, 1.5].all(func(h): return Phys.line_of_sight(eye, Vector3(x, gy + float(h), z))): return Vector3(x, gy, z)
+		return Vector3.INF
 	run.call(2.0)
-	var rel: Vector3 = P.pos - cam.global_position; var side_deg := rad_to_deg(atan2(rel.x, -rel.z))
+	var place := Vector3(1.6, 0, 6.0 + 1.3); var gy0 := Phys.ground_at(P.foot.x, P.foot.y + 0.3, P.foot.z, MitePal.R)
 	var casts := (P.M.g as Node3D).find_children("*", "GeometryInstance3D", true, false).filter(func(n): return (n as GeometryInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-	check("at your side: 응애 is made with the fight, whole (1000) and up, and says so once as the fight starts; it floats to your right (1.4 m right, 2 m ahead, 0.25 m over your eye, bobbing), 35 degrees off the middle of the view (in it on a 4:3 screen and wider), at 0.3 of its size in 4-3 and casting no shadow",
-		P != null and P.up and P.hp == 1000.0 and lines.count("응애가 함께 싸웁니다 · 체력 1,000") == 1 and absf(rel.x - 1.4) < 0.1 and absf(rel.z + 2.0) < 0.1 and absf(rel.y - 0.25) < 0.1
-		and side_deg > 32.0 and side_deg < 38.0 and P.pos.distance_to(MitePal.spot(cam, pl)) < 0.1 and P.is_visible_in_tree() and absf((P.M.g as Node3D).scale.x - 0.3) < 0.01 and casts.is_empty(),
-		[P != null, lines, rel, side_deg, (P.M.g as Node3D).scale, casts.size()])
-	# ---- what it throws at: one after you, in its sight; not one that has not noticed you, nor one behind a wall
-	var A = foes[0]; A.pos = Vector3(P.pos.x, Phys.ground_at(P.pos.x, 1.0, P.pos.z - 15.0, 0.3), P.pos.z - 15.0); A.yaw = 0.0
-	var n0 := P.thrown; run.call(1.5); var calm_n := P.thrown - n0
-	var wall := Phys.add_collider(A.pos.x - 2.0, 0.0, A.pos.z + 3.0, A.pos.x + 2.0, 4.0, A.pos.z + 3.4, "concrete"); A.alert = true
-	n0 = P.thrown; run.call(1.5); var walled_n := P.thrown - n0; Phys.remove_collider(wall)
-	check("it leaves alone one that has not noticed you, and one it cannot see (a wall between)", calm_n == 0 and walled_n == 0, [calm_n, walled_n])
-	var kills0 := gm.kills; var heads0: int = gm.stats.heads; var money0 := int(Store.save.money); var hp_a: float = A.max_hp
-	n0 = P.thrown; var t_fell := -1.0
-	for i in 300:
+	var hands_on: Array = ["rhand", "rindex", "lhand"].filter(func(nm): return (P.rifle.get_node(nm) as Node3D).visible)
+	check("1.85.0 (the owner's): 응애 is made with the fight, whole (1000) and up, and says so once with its mind (AI 협동 at first); it stands on the ground at its place by you (1.6 m to your right, 1.3 m behind you), its middle 0.25 m over the ground, at 0.45 of its size in 4-3, its six legs its own, the laser pointer rifle in its hands (none of your hands on it), its round body alone casting a shadow",
+		P != null and P.up and P.hp == 1000.0 and lines.count("응애가 함께 싸웁니다 · 체력 1,000 · AI 협동") == 1 and Vector2(P.foot.x - place.x, P.foot.z - place.z).length() < MitePal.NEAR + 0.05
+		and absf(P.foot.y - gy0) < 0.01 and absf(P.pos.y - P.foot.y - MitePal.FOOT) < 0.001 and absf((P.M.g as Node3D).scale.x - 0.45) < 0.01 and (P.M.legs as Array).size() == 6
+		and P.rifle.is_visible_in_tree() and hands_on.is_empty() and casts.size() == 1 and casts[0] == P.M.body,
+		[P != null, lines, P.foot, place, gy0, (P.M.g as Node3D).scale, hands_on, casts.size()])
+	# ...it walks after you, its legs stepping three and three, and is never in your way
+	var steps: Array = []; var near_you := INF; var leg_a := [0.0, 0.0]
+	for i in 150:   # (you walk north 13.5 m in 2.5 s)
+		pl.pos.z -= 5.4 / 60.0; run.call(1.0 / 60.0)
+		near_you = minf(near_you, Vector2(P.foot.x - pl.pos.x, P.foot.z - pl.pos.z).length())
+		if i == 60: leg_a = [(P.M.legs[0] as Node3D).rotation.y, (P.M.legs[1] as Node3D).rotation.y]; steps.push_back(P._amp)
+	var behind := Vector2(P.foot.x - (pl.pos.x + 1.6), P.foot.z - (pl.pos.z + 1.3)).length()
+	run.call(1.5); var settled := Vector2(P.foot.x - (pl.pos.x + 1.6), P.foot.z - (pl.pos.z + 1.3)).length()
+	check("it walks after you as you go (its legs stepping three and three: the front and back legs of a side with the middle one of the other), keeping up (at most 3 m from its place as you walk on), and stands at its place again once you stop; never nearer you than 1 m",
+		float(steps[0]) > 0.5 and signf(leg_a[0]) != signf(leg_a[1]) and absf(leg_a[0]) > 0.05 and behind < 3.0 and settled < MitePal.NEAR + 0.05 and near_you >= MitePal.NEAR_YOU - 0.15 and P.homes == 0,
+		[steps, leg_a, behind, settled, near_you, P.homes])
+	# ---- 협동: whom it fires at: one after you, in its sight; not one that has not noticed you, nor one behind a wall
+	var A = foes[0]; A.pos = open_at.call(P.foot, 15.0, Vector2(0, -1)); A.yaw = 0.0   # (15 m off it, in its sight: north first)
+	var n0 := P.fired; run.call(1.5); var calm_n := P.fired - n0
+	var wc: Vector3 = A.pos + (P.foot - A.pos).normalized() * 3.0   # (a wall 3 m in front of him, across its line to him)
+	var wall := Phys.add_collider(wc.x - 1.2, 0.0, wc.z - 1.2, wc.x + 1.2, 4.0, wc.z + 1.2, "concrete"); A.alert = true
+	n0 = P.fired; run.call(1.5); var walled_n := P.fired - n0; Phys.remove_collider(wall)
+	check("협동: it leaves alone one that has not noticed you, and one it cannot see (a wall between)", A.pos.is_finite() and calm_n == 0 and walled_n == 0, [A.pos, calm_n, walled_n])
+	# ---- its aim: bursts of four bolts 0.09 s apart, a rest of 0.9 to 1.3 s; under half of them hit (45 % at 8 m and nearer, down
+	# to 15 % at 40 m), and it does less harm a second than its stars did (40 every 0.45 s: 89)
+	var tough_hp: float = A.hp; A.hp = 1e9; A.alert = true
+	var rolls := RandomNumberGenerator.new(); rolls.seed = 1850; P.roll = func() -> float: return rolls.randf()   # (its rolls of its own: the same however much else drew on randf before)
+	var shots: Array = []; var hp_was: float = A.hp; var fx0 := fxn.bolts; n0 = P.fired; var land0 := P.landed; var burns0 := fxn.burns
+	for i in 60 * 120:
+		var nb := P.fired; run.call(1.0 / 60.0)
+		if P.fired > nb: shots.push_back(i / 60.0)
+	var gaps: Array = []
+	for i in range(1, shots.size()): gaps.push_back(float(shots[i]) - float(shots[i - 1]))
+	var in_burst := gaps.filter(func(g): return g < 0.2); var rests := gaps.filter(func(g): return g >= 0.2)
+	var d_a: float = P.muzzle().distance_to(MitePal.aim_at(A)); var want_p := MitePal.hit_chance(d_a)
+	var n_fired := P.fired - n0; var n_hit := P.landed - land0; var ratio := float(n_hit) / maxf(1.0, float(n_fired)); var dps: float = (hp_was - A.hp) / 120.0
+	check("its aim (the owner's: \"명중률은 50% 이하 … 지금보다 응애가 더 세지면 안돼 … 10%까지 낮춰도 돼\"): it fires bursts of four green bolts 0.09 s apart, resting 0.9 to 1.3 s between, each a bolt drawn and a sound; at 15 m it hits about 38 % (45 % at 8 m and nearer, down to 15 % at 40 m: never over half, never under a tenth), 40 a bolt that hits, so it does about 45 a second to him (never over 61, under the 89 of its stars before); a miss burns what it strikes behind him",
+		n_fired > 300 and absf(ratio - want_p) < 0.06 and ratio < 0.5 and is_equal_approx(MitePal.hit_chance(0.0), 0.45) and is_equal_approx(MitePal.hit_chance(40.0), 0.15) and is_equal_approx(MitePal.hit_chance(400.0), 0.15)
+		and in_burst.all(func(g): return absf(float(g) - 0.09) < 0.02) and rests.all(func(g): return float(g) > 0.85 and float(g) < 1.45) and in_burst.size() >= rests.size() * 3 - 3
+		and fxn.bolts - fx0 == n_fired and dps > 25.0 and dps < 61.0 and dps < 40.0 / 0.45 and absf(dps - (hp_was - A.hp) / 120.0) < 0.001 and fxn.burns - burns0 >= n_fired - n_hit - 5,
+		[n_fired, n_hit, ratio, want_p, d_a, in_burst.size(), rests.size(), rests.slice(0, 6), dps, fxn.bolts - fx0, fxn.burns - burns0])
+	A.hp = tough_hp; P.roll = Callable()
+	# ---- what it fells is yours
+	var kills0 := gm.kills; var heads0: int = gm.stats.heads; var money0 := int(Store.save.money); var t_fell := -1.0; var felled0 := P.felled
+	for i in 60 * 40:
 		run.call(1.0 / 60.0)
-		if not A.alive and t_fell < 0.0: t_fell = i / 60.0
-	var want_stars := ceili(hp_a / float(MitePal.STAR.dmg))
-	check("one after you and in its sight 15 m off: it throws its stars at him, one each 0.45 s, 40 a star, till he falls; he is yours (a kill counted and paid as yours, never as a shot to the head), and it cheers",
-		not A.alive and P.felled == 1 and P.landed == want_stars and P.thrown - n0 == want_stars and gm.kills == kills0 + 1 and gm.stats.heads == heads0
-		and int(Store.save.money) == money0 + 1000 * Store.PAY and t_fell > (want_stars - 1) * 0.45 and t_fell < (want_stars - 1) * 0.45 + 1.0,
-		[A.alive, P.felled, P.landed, P.thrown - n0, want_stars, gm.kills - kills0, gm.stats.heads, int(Store.save.money) - money0, t_fell])
+		if not A.alive: t_fell = i / 60.0; break
+	run.call(0.5)
+	check("one after you in its sight falls to its bolts in time; he is yours (a kill counted and paid as yours, never as a shot to the head), and it hops for joy",
+		not A.alive and t_fell > 0.0 and P.felled == felled0 + 1 and gm.kills == kills0 + 1 and gm.stats.heads == heads0 and int(Store.save.money) == money0 + 1000 * Store.PAY,
+		[A.alive, t_fell, P.felled - felled0, gm.kills - kills0, gm.stats.heads, int(Store.save.money) - money0])
+	# ---- never through you: you in its line, it holds its fire and steps aside
+	var Bx = foes[3]; Bx.alert = true; Bx.hp = 1e9; Bx.pos = Vector3(P.foot.x - 1.6 * 2.0, Phys.ground_at(P.foot.x - 3.2, 1.0, P.foot.z - 2.6, 0.3), P.foot.z - 2.6 * 1.0)
+	var mid_y := pl.pos.y
+	var hold_n := 0; var stepped := false; var shot_through := false
+	for i in 90:
+		pl.pos = Vector3((P.foot.x + Bx.pos.x) * 0.5, mid_y, (P.foot.z + Bx.pos.z) * 0.5); var nb := P.fired
+		run.call(1.0 / 60.0)
+		if P._side_t > 0.0: stepped = true
+		if P.fired > nb and not P.clear(P.muzzle(), MitePal.aim_at(Bx)): shot_through = true
+		hold_n += P.fired - nb
+	check("never through you: with you in its line to him it holds its fire (not a bolt through you) and steps aside", not shot_through and stepped, [hold_n, shot_through, stepped])
+	Bx.alert = false; Bx.pos = Vector3(0, 0, 200); pl.pos = Vector3(0.0, mid_y, pl.pos.z); run.call(2.0)
+	# ---- 자율, switched in the fight (T; Game.pal_toggle): it goes after one who has not noticed you, keeping 8 to 16 m from him
+	lines.clear(); var Cx = foes[2]; Cx.alert = false; Cx.angry = false; Cx.hp = 1e9; Cx.pos = open_at.call(P.foot, 30.0, Vector2(-0.13, -1.0))   # (30 m off it, in its sight)
+	gm.pal_toggle(); var to_free := [MitePal.mode(), str(Store.settings.palAi), lines.duplicate()]
+	n0 = P.fired; var woke := false; var leash_max := 0.0; var keep_d := 0.0
+	for i in 60 * 8:
+		run.call(1.0 / 60.0); leash_max = maxf(leash_max, Vector2(P.foot.x - pl.pos.x, P.foot.z - pl.pos.z).length())
+		if Cx.alert: woke = true
+	keep_d = Vector2(P.foot.x - Cx.pos.x, P.foot.z - Cx.pos.z).length(); var free_n := P.fired - n0
+	lines.clear(); gm.pal_toggle(); var to_coop := [MitePal.mode(), str(Store.settings.palAi), lines.duplicate()]
+	gm.pal_toggle("coop"); var same_n := lines.size()
+	check("1.85.0 (the owner's: \"AI 는 자율, 협동 2가지로 하고 게임중에도 바꿀수 있게해\"): switched in the fight to 자율 it says so, goes after one 30 m off who has not noticed you (its bolts wake him), keeping 8 to 16 m from him and within 22 m of you; switched back to 협동 it says so too (a switch to the mind it has already says nothing); the mind is kept with the settings",
+		to_free[0] == "free" and to_free[1] == "free" and to_free[2] == ["응애 AI: 자율 · 스스로 적을 찾아 싸웁니다"] and free_n > 0 and woke and keep_d > 7.0 and keep_d < 17.5 and leash_max < MitePal.LEASH + 1.0
+		and to_coop[0] == "coop" and to_coop[1] == "coop" and to_coop[2] == ["응애 AI: 협동 · 곁에서 함께 싸웁니다"] and same_n == 1,
+		[to_free, free_n, woke, keep_d, leash_max, to_coop, same_n, Cx.pos])
+	Cx.alert = false; Cx.angry = false; Cx.pos = Vector3(0, 0, 200); run.call(1.0)
+	var junk_ai: Array = []
+	for v in ["free", "coop", "rogue", 3, null]:
+		Store.settings.palAi = v; Store.fix_settings(Store.settings0(false)); junk_ai.push_back(Store.settings.palAi)
+	Store.settings.palAi = "coop"
+	check("its mind among the settings: 협동 (coop) at first; 자율 (free) or 협동 kept, anything else read as 협동", str(Store.settings0(false).palAi) == "coop" and junk_ai == ["free", "coop", "coop", "coop", "coop"], junk_ai)
+	# ---- its mind in the pause menu, the 응애 AI row: while it fights beside you (a pick there switches it, as T does), and among the
+	# menu's settings once it is your friend (kept with the settings); no row before it is, nor in a fight it is not in
+	var pu := _ui(); add_child(pu); pu.game = gm; pu.in_stage = true
+	var row_of := func(u: Ui) -> Array:   # (the row's choices, the one picked, its drop-down and the note under it; [] with no row)
+		var vb := VBoxContainer.new(); u.add_child(vb); u._pal_row(vb)
+		var rows: Array = vb.get_children().filter(func(c): return (c as Node).has_meta("pal_row"))
+		if rows.is_empty(): vb.queue_free(); return []
+		var ob: OptionButton = (rows[0] as Node).find_children("*", "OptionButton", true, false)[0]; var its: Array = []
+		for i in ob.item_count: its.push_back(ob.get_item_text(i))
+		var nt: String = (vb.get_child(1) as Label).text if vb.get_child_count() > 1 and vb.get_child(1) is Label else ""
+		return [its, ob.selected, ob, nt]
+	lines.clear(); var r_in: Array = row_of.call(pu); var in_free := []
+	if r_in.size() == 4: (r_in[2] as OptionButton).select(1); (r_in[2] as OptionButton).item_selected.emit(1)
+	in_free = [MitePal.mode(), lines.duplicate()]; gm.pal_toggle("coop")
+	pu.in_stage = false; var r_menu: Array = row_of.call(pu)
+	if r_menu.size() == 4: (r_menu[2] as OptionButton).item_selected.emit(1)
+	var menu_free := [str(Store.settings.palAi), str(Store._mem.get("settings", "")).contains("\"palAi\":\"free\"")]; Store.settings.palAi = "coop"
+	Store.save.mite = ""; var r_none: Array = row_of.call(pu); Store.save.mite = "spared"
+	var pu2 := _ui(); add_child(pu2); pu2.game = Game.new(); pu2.in_stage = true; var r_out: Array = row_of.call(pu2)   # (a fight without it: stage 5's, 6's, 4-3)
+	check("1.85.0: its mind in the pause menu, the row 응애 AI (협동, 자율), while it fights beside you: a pick there switches it as T does (and it says so); among the menu's settings once it is your friend, kept with the settings; no row before it is, nor in a fight it is not in; the note under it says what each does, and the key",
+		r_in.size() == 4 and r_in[0] == ["협동", "자율"] and r_in[1] == 0 and in_free == ["free", ["응애 AI: 자율 · 스스로 적을 찾아 싸웁니다"]] and r_menu.size() == 4 and menu_free == ["free", true]
+		and r_none.is_empty() and r_out.is_empty() and str(r_in[3]).contains("협동: ") and str(r_in[3]).contains("자율: ") and str(r_in[3]).contains("T 키로도 바꿈"),
+		[r_in.slice(0, 2), in_free, r_menu.slice(0, 2), menu_free, r_none.size(), r_out.size(), r_in[3] if r_in.size() == 4 else ""])
+	pu.queue_free(); pu2.queue_free()
+	# ---- left behind (far off, stuck, on another floor), it is back by you, where you do not see it
+	P.foot = Vector3(pl.pos.x + 45.0, P.foot.y, pl.pos.z); run.call(0.1)
+	var back_d := Vector2(P.foot.x - pl.pos.x, P.foot.z - pl.pos.z).length()
+	check("left far behind (45 m), it is back by you at once (2 to 3 m off, on your floor), where you do not see it", P.homes == 1 and back_d > 1.0 and back_d < 3.0 and not P.seen() and absf(P.foot.y - pl.pos.y) < 0.6, [P.homes, back_d, P.seen(), P.foot.y, pl.pos.y])
+	A = foes[1]; A.alert = false; A.pos = Vector3(0, 0, 200)
 	# ---- what hurts it: the enemies' rounds and blasts (each as it hurts you); never yours
-	var B = foes[1]; B.alert = false; B.pos = Vector3(P.pos.x - 0.5, Phys.ground_at(P.pos.x, 1.0, P.pos.z - 10.0, 0.3), P.pos.z - 10.0)
-	var hp0 := P.hp; pr.bullet(P.pos + Vector3(10, 0, 0), P.pos, 80.0, 25.0, 0.0); run.call(0.4); var by_round := hp0 - P.hp; var bar_on := P.bar.visible
-	hp0 = P.hp; pr.bullet(P.pos + Vector3(10, 0, 0), P.pos, 80.0, 25.0, 0.0, "us"); run.call(0.4); var by_ours := hp0 - P.hp
+	run.call(1.5)   # (back at its place by you)
+	var away := Vector2(P.foot.x - pl.pos.x, P.foot.z - pl.pos.z).normalized()
+	var B = foes[1]; B.alert = false; B.pos = open_at.call(P.foot, 10.0, away)   # (10 m off it, on its far side from you: it the nearer of you two to him)
+	var src: Vector3 = B.pos + Vector3(0, MitePal.FOOT, 0)   # (a round from there at its height, by nothing on its way)
+	var hp0 := P.hp; pr.bullet(src, P.pos, 80.0, 25.0, 0.0); run.call(0.4); var by_round := hp0 - P.hp; var bar_on := P.bar.visible
+	hp0 = P.hp; pr.bullet(src, P.pos, 80.0, 25.0, 0.0, "us"); run.call(0.4); var by_ours := hp0 - P.hp
 	hp0 = P.hp; pr.blast(P.pos + Vector3(0, 0, -1.0), 5.5, 100.0, false); var by_blast := hp0 - P.hp
 	hp0 = P.hp; en.robots._blast(P.pos + Vector3(1.5, 0, 0)); var by_mine := hp0 - P.hp
 	hp0 = P.hp; en.robots._rocket_blast(P.pos + Vector3(2.0, 0, 0), 200.0, true); var by_rocket := hp0 - P.hp
 	check("an enemy's round through it takes its harm (25) and shows its bar (ours, blue); one of yours goes through it harmlessly; blasts as they hurt you: a grenade's 100 at 1 m of 5.5 (82), a mine's 100 within 2 m, a homing rocket's 200 at 2 m (138)",
 		is_equal_approx(by_round, 25.0) and bar_on and P.bar.color == HpBar.OURS and by_ours == 0.0 and absf(by_blast - 100.0 * (1.0 - 1.0 / 5.5)) < 0.01 and is_equal_approx(by_mine, 100.0)
-		and absf(by_rocket - 200.0 * (1.0 - 0.8 / 1.8 * 0.7)) < 0.01, [by_round, bar_on, by_ours, by_blast, by_mine, by_rocket])
+		and absf(by_rocket - 200.0 * (1.0 - 0.8 / 1.8 * 0.7)) < 0.01, [by_round, bar_on, by_ours, by_blast, by_mine, by_rocket, B.pos])
 	# ---- now and then a gunman shoots at it instead of you: when it is the nearer and he sees it
-	B.alert = true; var C = foes[2]; C.pos = Vector3(pl.pos.x, pl.pos.y, pl.pos.z + 10.0); C.alert = true
+	B.alert = true; var C = foes[2]; C.pos = pl.pos - Vector3(away.x, 0, away.y) * 10.0; C.alert = true   # (C on your far side from it: you the nearer)
 	var lure_front: bool = P.lure(B, 0.1); var lure_roll: bool = P.lure(B, MitePal.LURE + 0.01); var lure_back: bool = P.lure(C, 0.1)
-	var wall2 := Phys.add_collider(P.pos.x - 1.5, 0.0, P.pos.z - 4.0, P.pos.x + 0.5, 4.0, P.pos.z - 3.6, "concrete"); var lure_wall: bool = P.lure(B, 0.1); Phys.remove_collider(wall2)
+	var w2c: Vector3 = P.foot + (B.pos - P.foot).normalized() * 4.0   # (a wall between him and it)
+	var wall2 := Phys.add_collider(w2c.x - 1.0, 0.0, w2c.z - 1.0, w2c.x + 1.0, 4.0, w2c.z + 1.0, "concrete"); var lure_wall: bool = P.lure(B, 0.1); Phys.remove_collider(wall2)
 	for q in pr.list: (q.m as Node3D).queue_free()
 	pr.list.clear(); seed(77); B.kit = "pistol"; B.burst = 1; B.burst_t = 0.0; B.at_pal = true; B.fire_t = 9.0
 	en._fight(B, 1.0 / 60.0, Vector2(pl.pos.x - B.pos.x, pl.pos.z - B.pos.z).length())
@@ -10942,12 +11131,12 @@ func _pal() -> void:
 		lure_front and not lure_roll and not lure_back and not lure_wall and pr.list.size() == 1 and b_at < b_you, [lure_front, lure_roll, lure_back, lure_wall, pr.list.size(), b_at, b_you])
 	for q in pr.list: (q.m as Node3D).queue_free()
 	pr.list.clear(); B.alert = false; C.alert = false
-	# ---- fallen: it cries, drops and is gone for the rest of the fight; the next fight it is back, whole
-	lines.clear(); P.hurt(5000.0, P.pos); var fell_face := str(P.M.mood); n0 = P.thrown
+	# ---- fallen: it cries, topples over and is gone for the rest of the fight; the next fight it is back, whole
+	lines.clear(); P.hurt(5000.0, P.pos); var fell_face := str(P.M.mood); n0 = P.fired
 	A = null; B.alert = true; run.call(1.5)
-	var gone: bool = not P.up and not P.visible and not P.takes(P.pos) and P.thrown == n0 and fell_face == "cry" and lines == ["응애가 쓰러졌습니다 · 다음 싸움에서 다시 함께합니다"]
+	var gone: bool = not P.up and not P.visible and not P.takes(P.pos) and P.fired == n0 and fell_face == "cry" and lines == ["응애가 쓰러졌습니다 · 다음 싸움에서 다시 함께합니다"]
 	gm.begin(1); var back: bool = en.pal != null and en.pal != P and en.pal.up and en.pal.hp == MitePal.HP and en.pal.visible
-	check("at nought it cries, drops and is gone in a puff for the rest of the fight (no more stars, nothing more hurts it), and says so; the next fight it is back, whole (1000)", gone and back, [gone, fell_face, lines, back])
+	check("at nought it cries, topples over and is gone in a puff for the rest of the fight (no more bolts, nothing more hurts it), and says so; the next fight it is back, whole (1000)", gone and back, [gone, fell_face, lines, back])
 	# ---- 4-3: spared, 응애 comes to your side (no hatch any more) and the ship is won without its chest; it fights on beside you after
 	Store.save.items.jet = 1; lines.clear(); said.clear(); seed(4303)
 	gm.begin(15); var sh: Ship = w.ship; var boss = gm.boss; var made_43 := en.pal == null
@@ -10974,7 +11163,7 @@ func _pal() -> void:
 		if not sh.zero_g: back_on = true; min_vy = minf(min_vy, pl.vel.y)
 		if gm.ended: break
 	var J: MitePal = en.pal
-	check("4-3 (1.77.0, the owner's): spared, 응애 thanks you (smiling now), waves, and comes to its place on your right in 1.1 s, shrinking to its size there and cheering: your friend from now on (no hatch opens; until 1.77.0 it got away through one); the emergency gravity comes back (you come down softly) and the ship is won without its chest or its pay",
+	check("4-3 (1.77.0, the owner's): spared, 응애 thanks you (smiling now), waves, and comes to its place by you in 1.1 s (on the floor at your right, a little behind you, 1.85.0), shrinking to its size there and cheering: your friend from now on (no hatch opens; until 1.77.0 it got away through one); the emergency gravity comes back (you come down softly) and the ship is won without its chest or its pay",
 		made_43 and asked == "ask" and smiled == ["thanks", true] and str(Store.save.mite) == "spared" and not opened and J != null and J.up and J.hp == MitePal.HP and not boss.alive and absf(t_join - (1.4 + Mite.JOIN_T)) < 0.2 and join_off < 0.3
 		and gm.ended and gm.result == "clear" and Store.save.cleared.has(15) and lt.pending() == null and int(Store.save.money) == money1 and gm.stats.earned == earned1 and not sh.zero_g
 		and back_on and not pl.zero_g and min_vy >= -7.01
@@ -11200,7 +11389,8 @@ func _coin() -> void:
 ## materials, the see-through things that write for its occlusion, its finishing pass. (1.83.0, B-70: the owner's "1-1,1-2는
 ## 각각 푸른새벽,비온뒤밤으로 만들어") 1-1 and 1-2 too, in the file's moods "푸른 새벽" and "비 온 뒤 밤", their yards laid
 ## out as before; the browser game's docks, as 1-1 and 1-2 were until then, kept for the checks of its picture (World
-## BROWSER_DOCKS: "E: the browser game's picture"). Alone too ("-- --only=ultra")
+## BROWSER_DOCKS: "E: the browser game's picture"). (1.85.0, B-73, the owner's "1-1,1-2는 푸른새벽,비온뒤 밤에서 '일반'으로
+## 바꿔") both now in the file's plain mood "원본 밤" (the original night). Alone too ("-- --only=ultra")
 func _ultra() -> void:
 	reset_test_state()
 	var S: Dictionary = World.STAGE_STYLE[1]
@@ -11219,12 +11409,13 @@ func _ultra() -> void:
 		var d := {}
 		for k: String in mood_keys: d[k] = st.get(k)
 		return d
-	var moods_ok: bool = fm.moods.size() == 4 and fm.stars_rule and fm.moods[0].name == "비 온 뒤 밤" and fm.moods[2].name == "푸른 새벽" and fm.moods[3].name == "눈 오는 밤" and fm.moods[3].get("snow", 0.0) == 1.0 \
-		and mine.call(S) == as_file.call(fm.moods[3], 0.42) and mine.call(S6) == as_file.call(fm.moods[2], 0.18) and mine.call(S5) == as_file.call(fm.moods[0], 0.82)
-	var own_ok: bool = S6.get("ultra", false) and S5.get("ultra", false) and S6.mood == "dawn" and S5.mood == "rain"
+	# (1.85.0, B-73) 1-1 and 1-2 both in the file's plain night, its moods[1] "원본 밤" (the file's stars 0.82 there: not dawn, no snow)
+	var moods_ok: bool = fm.moods.size() == 4 and fm.stars_rule and fm.moods[1].name == "원본 밤" and fm.moods[1].get("snow", 0.0) == 0.0 and fm.moods[3].name == "눈 오는 밤" and fm.moods[3].get("snow", 0.0) == 1.0 \
+		and mine.call(S) == as_file.call(fm.moods[3], 0.42) and mine.call(S6) == as_file.call(fm.moods[1], 0.82) and mine.call(S5) == as_file.call(fm.moods[1], 0.82)
+	var own_ok: bool = S6.get("ultra", false) and S5.get("ultra", false) and S6.mood == "night" and S5.mood == "night" and not YardUltra.snowy(S6) and not YardUltra.snowy(S5)
 	for k: String in ["seed", "crates", "singles", "empty"]: own_ok = own_ok and S6[k] == World.BROWSER_DOCKS[6][k] and S5[k] == World.BROWSER_DOCKS[5][k]
 	for k: String in ["fill", "fillOff", "post", "ao"]: own_ok = own_ok and S6[k] == S[k] and S5[k] == S[k]
-	check("1-1's and 1-2's styles are the owner's file's moods 푸른 새벽 and 비 온 뒤 밤 number for number, and stage 1's its 눈 오는 밤 (read from the file: fog, sky, clouds, hemisphere, moon and lamp light, exposure, sea, the ground's roughness, the cones and pools of lamplight, the stars 0.18, 0.82 and 0.42); each yard's own seed and numbers as before, the city's light, finishing pass and occlusion stage 1's (1.83.0)",
+	check("1-1's and 1-2's styles are both the owner's file's plain mood 원본 밤 number for number (1.85.0, the owner's '일반'; 푸른 새벽 and 비 온 뒤 밤 from 1.83.0), and stage 1's its 눈 오는 밤 (read from the file: fog, sky, clouds, hemisphere, moon and lamp light, exposure, sea, the ground's roughness, the cones and pools of lamplight, the stars 0.82 and 0.42); each yard's own seed and numbers as before, the city's light, finishing pass and occlusion stage 1's (1.83.0)",
 		moods_ok and own_ok, [fm.moods.map(func(M: Dictionary): return M.get("name", "")), fm.stars_rule, mine.call(S6), mine.call(S5)])
 	var lw := 0.0; var lw8 := 0.0
 	for d: float in [6.0, 8.0, 10.0, 12.0, 15.0, 20.0, 25.0, 30.0, 34.0]:
@@ -11316,7 +11507,7 @@ func _ultra() -> void:
 		lay_same.push_back([st, was[0].size(), was[1].size(), was == lay.call()])
 	check("1-1 and 1-2 are laid out as before (1.83.0): the same colliders, crates, spawn points, navigation and start in the owner's file's moods as in the browser game's look",
 		lay_same.all(func(x: Array): return x[1] > 100 and x[2] == 40 and x[3]), lay_same)
-	# 1-1 at dawn and 1-2 after the rain: drawn as stage 1 is, each in its mood
+	# 1-1 and 1-2 on the plain night (1.85.0; at dawn and after the rain from 1.83.0): drawn as stage 1 is, in their mood
 	var look := {}
 	for st: int in [6, 5]:
 		w.build_stage(st); var SS: Dictionary = World.STAGE_STYLE[st]; w.set_ao(true); w._process(0.0)
@@ -11348,10 +11539,10 @@ func _ultra() -> void:
 	var back1 := [not conts1b.is_empty() and conts1b.all(func(n: MultiMeshInstance3D): var r := n.multimesh.mesh.surface_get_material(1) as StandardMaterial3D; return r.albedo_color == World.lin(Color("e6effc")) and is_equal_approx(r.roughness, 0.88)),
 		u.stars.all(func(s: MeshInstance3D): return is_equal_approx(((s.material_override as ShaderMaterial).get_shader_parameter("col") as Color).a, 0.42)),
 		w._air.map(func(n: MeshInstance3D): return (n.mesh as ArrayMesh).surface_get_array_len(0)), ground1b.size() == 1 and (ground1b[0].material_override as StandardMaterial3D).albedo_texture == YardUltra.tex("snow_color.webp")]
-	check("1-1 (the owner's file's blue dawn) and 1-2 (its night after the rain) draw as stage 1 does (1.83.0): its night round the yard, sky and ten lamp lights, the occlusion multiplied into what shows, each in its mood's light and air (the lamps' colour, the exposure, the fog, the sky's horizon and clouds, the sea, the stars at 0.18 and 0.82; stage 1's 0.42 again after them)",
+	check("1-1 and 1-2 (the owner's file's plain night, 1.85.0) draw as stage 1 does (1.83.0): its night round the yard, sky and ten lamp lights, the occlusion multiplied into what shows, each in its mood's light and air (the lamps' colour, the exposure, the fog, the sky's horizon and clouds, the sea, the stars at 0.82; stage 1's 0.42 again after them)",
 		look[6].night == [true, true, false, true, 1.0, true] and look[5].night == look[6].night and look[6].lamps == [YardUltra.LIGHTS, true] and look[5].lamps == look[6].lamps
 		and look[6].air == [true, true] and look[5].air == [true, true] and look[6].sky == [true, true, true, true] and look[5].sky == [true, true, true, true] and back1[1], [look, back1])
-	check("1-1 and 1-2 are made of the owner's file's things in its moods without snow (1.83.0): the wet asphalt (its picture 22 times across with its bump and roughness maps, rough 0.84 at dawn and 0.78 after the rain, metalness 0.08), the walls and crates white, the barriers dedad2, bare roofs (white, 0.64), the cones and pools of lamplight in their moods' strength and colour, the mist's 340 motes and no snow; stage 1 its snow and its snowy roofs again after them",
+	check("1-1 and 1-2 are made of the owner's file's things in its moods without snow (1.83.0): the wet asphalt (its picture 22 times across with its bump and roughness maps, rough 0.93 on the plain night (1.85.0), metalness 0.08), the walls and crates white, the barriers dedad2, bare roofs (white, 0.64), the cones and pools of lamplight in their moods' strength and colour, the mist's 340 motes and no snow; stage 1 its snow and its snowy roofs again after them",
 		look[6].ground and look[5].ground and look[6].bare == [true, true, true, true] and look[5].bare == [true, true, true, true] and look[6].light == [true, true, true, true] and look[5].light == [true, true, true, true]
 		and look[6].drift == [1, ["Motes"], [340]] and look[5].drift == [1, ["Motes"], [340]] and back1[0] and back1[2] == [1100, 1500] and back1[3], [look, back1])
 	# the mist's motes: the file's own, from its generator
@@ -11565,3 +11756,122 @@ func _zombie184() -> void:
 		(tk.moan as Array).size() == 4 and (tk.zombie_hurt as Array).size() == 4 and (tk.zombie_hit as Array).size() == 4 and (tk.moan as Array).all(func(t): return t >= 1.15 and t <= 1.8)
 		and (tk.zombie_hurt as Array).all(func(t): return t >= 0.35 and t <= 0.6) and (tk.zombie_hit as Array).all(func(t): return t >= 0.3 and t <= 0.4), tk)
 	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free(); reset_test_state()
+
+# ---------------- a replay's result sheet (1.85.0, B-73: the owner's "스테이지3에서 클리어한번하고 다시클리어했을때 돈을
+# 못챙겨가지만 아래 작은글씨로 돈얼마 챙겼다고 나오는데 아에 작은글씨 삭제해") ----------------
+## a stage cleared before pays nothing when played again, so its result sheet's small line under the numbers says nothing of
+## money: on a stage it is gone altogether, a new gun from a boss's chest alone still said; the first clear and a fall that
+## lost money as before. Alone too ("-- --only=replay")
+func _replay_line() -> void:
+	reset_test_state()
+	var ru := _ui(); var rg := Game.new(); rg.stage = 3; ru.game = rg; add_child(ru); ru._build_brief(); ru._build_loadout(); ru._build_shop(); ru._build_over(); ru._build_dialog()
+	Store.save.money = 300000
+	var sheet := func(kind: String, replay: bool, earned: int, prize := "") -> Array:
+		rg.replay = replay; rg.stats = {"shots": 10, "hits": 5, "kills": 40, "heads": 3, "earned": earned, "time": 300.0}
+		if prize != "": rg.stats.prize = prize
+		ru.show_result(kind); var b := ru.ov.best as Label
+		var words: Array = ru.find_children("*", "Label", true, false).filter(func(l: Label): return l.is_visible_in_tree()).map(func(l: Label): return l.text)
+		return [b.visible, b.text, words.any(func(t: String): return t.contains("챙겼") or t.contains("가방 "))]
+	var first: Array = sheet.call("clear", false, 52000)
+	var again: Array = sheet.call("clear", true, 0)
+	var shop_back := [ru.cur]; ru.shop_ctx = 3; ru.open_sub("shop"); Store.save.money += 1000; ru.back(); shop_back.append_array([ru.cur, (ru.ov.best as Label).visible, (ru.ov.best as Label).text])
+	var gun := Weapons.LIST[Weapons.PRIZE[0]] as Dictionary
+	var again_gun: Array = sheet.call("clear", true, 0, Weapons.PRIZE[0])
+	var fell_again: Array = sheet.call("dead", true, 0)
+	var fell: Array = sheet.call("dead", false, 26000)
+	check("a stage cleared before (3, played again: no pay) ends on a sheet whose small line says nothing of money, gone altogether (no \"번 돈을 챙겼습니다\", no bag), back from the shop too; a new gun from a boss's chest alone still said; the first clear and a fall that lost money as before (1.85.0, the owner's word)",
+		first[0] and str(first[1]).contains("번 돈을 챙겼습니다") and str(first[1]).ends_with("가방 " + Store.won(300000)) and first[2]
+		and again == [false, "", false] and shop_back == ["over", "over", false, ""]
+		and again_gun == [true, "보물상자 · 새 총 %s %s 획득" % [gun.model, gun.name], false] and fell_again == [false, "", false]
+		and fell[0] and str(fell[1]).begins_with("탈출하지 못해 이번에 번 %s을 잃었습니다" % Store.won(26000)) and str(fell[1]).ends_with("가방 " + Store.won(301000)),
+		[first, again, shop_back, again_gun, fell_again, fell])
+	ru.queue_free(); reset_test_state()
+
+# ---------------- boot prints in stage 1's snow (1.85.0, B-73: the owner's "스테이지1은 걸어갔을때 발자국 남게해") ----------------
+## walking on stage 1's snowy night leaves your boot prints (BootPrints): one foot and then the other, twice to each step's
+## sound, on the ground either side of your way with the toe the way you face; none off its snow (1-1, 1-2, the other
+## stages), under a roof, over an edge or on top of the last one of the same foot; 120 at most, whole for 40 s and filled
+## over 20, and gone with the stage. Drawn after the pools of lamplight and before every other see-through thing. No random
+## numbers drawn. Alone too ("-- --only=steps")
+func _steps() -> void:
+	reset_test_state()
+	var fp_was := Gfx.fplus; Gfx.fplus = true
+	var m_fp := BootPrints.material(); var pool_fp := YardUltra.pool(Color("ffad54"), 0.8)
+	Gfx.fplus = false; var m_gl := BootPrints.material(); var pool_gl := YardUltra.pool(Color("ffad54"), 0.8); Gfx.fplus = fp_was
+	check("the boot prints are drawn after the pools of lamplight (the pools now first of the see-through things after the layers of shadow, fog, sky and backdrop) and before every other see-through thing; on a computer their own shader, written for the occlusion's multiply as the pools are, mixing in (not multiplying: yellow boots under the lamps); on the web a plain mix toward the cold dark",
+		Gfx.PRIO_BACKDROP < Gfx.PRIO_POOL and Gfx.PRIO_POOL < Gfx.PRIO_PRINTS and Gfx.PRIO_PRINTS < 0 and pool_fp.render_priority == Gfx.PRIO_POOL and pool_gl.render_priority == Gfx.PRIO_POOL
+		and m_fp is ShaderMaterial and m_fp.render_priority == Gfx.PRIO_PRINTS and (m_fp as ShaderMaterial).get_shader_parameter("sh_ao") == 1.0
+		and BootPrints.PRINT_SHADER.contains("render_mode unshaded, blend_mix,") and BootPrints.PRINT_SHADER.contains("ALPHA = 1.0 - k;")
+		and m_gl is StandardMaterial3D and m_gl.render_priority == Gfx.PRIO_PRINTS and (m_gl as StandardMaterial3D).albedo_color == BootPrints.TINT and (m_gl as StandardMaterial3D).vertex_color_use_as_albedo,
+		[Gfx.PRIO_POOL, Gfx.PRIO_PRINTS, pool_fp.render_priority, pool_gl.render_priority, m_fp.render_priority, m_gl.render_priority])
+	var w := World.new(); add_child(w)
+	w.build_stage(1); var bp: BootPrints = w.prints
+	var made1 := [bp != null and bp.on and bp.visible and bp.marks.is_empty() and bp.get_parent() == w]
+	# walking from the start, straight on, then running: the prints as the feet come down
+	var walked := _steps_walk(w, bp, false, 180); var ran := _steps_walk(w, bp, true, 110)
+	check("walking on stage 1's snow leaves a print each time a foot comes down: twice to each step's sound (the other foot's halfway), one foot and then the other, 1.05 m apart walking and 1.3 m running (half the sound's 2.1 and 2.6), on the ground 11 cm either side of your way, the toe the way you face turned a little out (1.85.0, the owner's word)",
+		made1[0] and walked[2] >= 8 and walked[2] == walked[1] and (walked[1] == 2 * walked[0] or walked[1] == 2 * walked[0] + 1) and (walked[3] as Array).is_empty() and walked[5]
+		and ran[2] >= 8 and ran[2] == ran[1] and (ran[1] == 2 * ran[0] or ran[1] == 2 * ran[0] + 1) and (ran[3] as Array).is_empty() and ran[5],
+		[made1, walked, ran])
+	# where the snow takes none: on a platform of its own high over the docks, a roof over it or an edge under the toe
+	var deck := Phys.add_collider(-20.0, 99.5, -20.0, 20.0, 100.0, 20.0, "concrete"); var top := Vector3(0.0, 100.0, 0.0)
+	bp.reset(true); var open_ok := bp.step(top, 0.0)
+	var roof := Phys.add_collider(-2.0, 103.0, 1.0, 2.0, 103.4, 6.0, "metal"); var roofed := [bp.step(top + Vector3(0.0, 0.0, 3.0), 0.0), bp.step(top + Vector3(0.0, 0.0, 4.2), 0.0)]; Phys.remove_collider(roof)
+	var edge := [bp.step(Vector3(0.0, 100.0, -19.95), 0.0), bp.step(Vector3(0.0, 100.0, 19.95), 0.0)]   # (the toe past the deck's far edge, the heel past its near one)
+	bp.reset(true); var same := [bp.step(top, 0.0), bp.step(top, 0.0), bp.step(top, 0.0), bp.step(top, 0.0)]   # (feet that come down where they stand: against a wall)
+	check("no print where the snow takes none: under a roof (anything over you lower than 6 m), with its toe or heel over an edge, or on top of the last one of the same foot (pushing against a wall); on open snow one",
+		open_ok and roofed == [false, false] and edge == [false, false] and same == [true, true, false, false], [open_ok, roofed, edge, same])
+	# 120 at most, the oldest gone first; whole for 40 s, filled over the next 20, then gone
+	bp.reset(true); var at_cap := []
+	for i in 130:
+		bp.step(Vector3(-15.0 + float(i % 12) * 2.5, 100.0, -15.0 + float(i / 12) * 2.5), 0.0)
+		if i == 119 or i == 129: at_cap.append([bp.marks.size(), bp.made, bp.marks[0][0]])
+	var tri: int = bp.mesh.surface_get_array_index_len(0) / 3 if bp.mesh.get_surface_count() > 0 else -1
+	bp.reset(true); bp.step(top, 0.0); var made_at := bp.clock; var deep := float(bp.marks[0][4])
+	var alpha_now := func() -> float: return ((bp.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] as PackedColorArray)[0].a if bp.mesh.get_surface_count() > 0 else -1.0)
+	bp._process(39.0); var at39 := [bp.marks.size(), snappedf(alpha_now.call(), 0.001)]
+	bp._process(11.0); var at50 := [bp.marks.size(), snappedf(alpha_now.call(), 0.001)]
+	bp._process(10.5); var at60 := [bp.marks.size(), bp.mesh.get_surface_count()]
+	check("120 prints at most, the oldest gone first, all of them one mesh of 240 triangles; each stays as it was made for 40 s, the snow fills it over the next 20 (half at 50 s), and then it is gone",
+		at_cap.size() == 2 and at_cap[0][0] == 120 and at_cap[1][0] == 120 and at_cap[1][1] == 130 and (at_cap[1][2] as Vector3).distance_to(Vector3(-15.0 + 10 * 2.5 + BootPrints.SIDE, 100.015, -15.0)) < 0.001 and tri == 240
+		and made_at == 0.0 and at39[0] == 1 and absf(at39[1] - deep) < 0.005 and at50[0] == 1 and absf(at50[1] - deep * 0.5) < 0.01 and at60 == [0, 0], [at_cap, tri, deep, at39, at50, at60])   # (a vertex colour is kept in 8 bits)
+	Phys.remove_collider(deck)
+	# no random numbers drawn: a print's small turn, size and depth come from its count
+	seed(4321); var r0 := randi(); seed(4321)
+	bp.reset(true); var dq := Phys.add_collider(-20.0, 99.5, -20.0, 20.0, 100.0, 20.0, "concrete")
+	for i in 40: bp.step(Vector3(-15.0 + float(i % 12) * 2.5, 100.0, -15.0 + float(i / 12) * 2.5), 0.0)
+	bp._process(45.0); BootPrints.sole(); var r1 := randi(); Phys.remove_collider(dq)
+	check("the prints draw no random numbers (their small differences from their count): the fights' draws as they were", r0 == r1 and bp.marks.size() == 40, [r0, r1])
+	# gone with the stage, and none off stage 1's snow: 1-2's and 1-1's plain night (no snow), stage 2
+	bp.reset(true); bp.step(Vector3(float(w.start.x), 0.0, float(w.start.z)), float(w.start.yaw)); var before := bp.marks.size()
+	var off := []
+	for st: int in [5, 6, 2]:
+		w.build_stage(st); off.append([st, bp.on, bp.visible, bp.marks.size(), bp.step(Vector3(float(w.start.x), 0.0, float(w.start.z)), 0.0), w.prints == bp])
+	w.build_stage(1); var back1 := [bp.on, bp.visible, bp.marks.size(), w.prints == bp]
+	check("a new stage takes the prints away, and there are none off stage 1's snow: on 1-1's and 1-2's plain night and on stage 2 none are made; back on stage 1 the snow takes them again, none left from before",
+		before == 1 and off.all(func(o: Array) -> bool: return o.slice(1) == [false, false, 0, false, true]) and back1 == [true, true, 0, true], [before, off, back1])
+	w.queue_free(); reset_test_state()
+## (for _steps) you walk (or run) straight on from the stage's start for so many 60ths of a second, each foot's print laid as
+## the game lays it (main: Player.on_print to BootPrints.step): what was heard and laid, and what is wrong with the prints
+func _steps_walk(w: World, bp: BootPrints, run: bool, ticks: int) -> Array:
+	bp.reset(true)
+	var pl := Player.new(); pl.reset(float(w.start.x), float(w.start.z), float(w.start.yaw)); pl.in_f = 1.0; pl.in_run = run
+	var heard := [0, 0]
+	pl.on_step = func() -> void: heard[0] += 1
+	pl.on_print = func() -> void:
+		heard[1] += 1
+		bp.step(pl.pos, pl.yaw)
+	for i in ticks: pl.update(1.0 / 60.0, null, 0.0)
+	pl.on_step = Callable(); pl.on_print = Callable()
+	var fwd := Vector3(-sin(pl.yaw), 0.0, -cos(pl.yaw)); var right := Vector3(-fwd.z, 0.0, fwd.x); var o := Vector3(float(w.start.x), 0.0, float(w.start.z))
+	var bad := []; var gaps := []
+	for i in bp.marks.size():
+		var mk: Array = bp.marks[i]; var p: Vector3 = mk[0]; var f: Vector3 = mk[1]; var side := (p - o).dot(right)
+		if absf(absf(side) - BootPrints.SIDE) > 0.01 or (side < 0.0) != bool(mk[2]): bad.append(["side", i, snappedf(side, 0.001)])
+		if absf(p.y - (Phys.ground_at(p.x, p.y + 0.3, p.z, 0.0) + 0.015)) > 0.002: bad.append(["ground", i, p.y])
+		if f.dot(fwd) < cos(0.17) or absf(f.y) > 1e-6 or (f.dot(right) < 0.0) != bool(mk[2]): bad.append(["toe", i, f])
+		if i > 0:
+			if mk[2] == bp.marks[i - 1][2]: bad.append(["foot", i])
+			gaps.append(snappedf((p - (bp.marks[i - 1][0] as Vector3)).dot(fwd), 0.01))
+	var want := 1.3 if run else 1.05
+	return [heard[0], heard[1], bp.marks.size(), bad, gaps, gaps.all(func(g: float) -> bool: return absf(g - want) < 0.15)]

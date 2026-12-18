@@ -96,6 +96,7 @@ var player: Player
 var cam: Camera3D
 var proj: Proj
 var pal: MitePal = null   # 응애 at your side, spared in 4-3 (1.77.0, the owner's): made by Game.begin, gone with the fight (clear)
+var struck: Foe = null    # the last one your own shots hurt (응애's 협동 fights him first: MitePal._pick, 1.85.0)
 var on_kill: Callable = Callable()   # (foe, weak)
 var say: Callable = Callable()       # a line for the feed
 var hitmark: Callable = Callable()
@@ -331,7 +332,7 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 	if quiet:   # bleeding: no flinch, no shove
 		if e.hp <= 0.0: kill(e, false, dir); return true
 		return false
-	if yours: HpBar.mark(e.bar, e.max_hp)
+	if yours: HpBar.mark(e.bar, e.max_hp); struck = e
 	e.flinch = 1.0
 	if e.robot: Snd.play("metal", 1.0, _at)   # (as the browser game's damage: a robot rings of metal when it is hit)
 	if not e.robot and not e.toy: e.flash_t = 0.08   # (a beast shows it only while you ride it, as there)
@@ -679,6 +680,7 @@ func clear() -> void:
 	list.clear(); dying.clear(); flying.clear(); downs.clear()
 	if pal != null and is_instance_valid(pal): pal.queue_free()
 	pal = null
+	struck = null
 	if animals.player != null: animals.reset()
 	robots.clear(); toys.clear(); folk.clear()
 

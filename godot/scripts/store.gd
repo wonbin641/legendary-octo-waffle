@@ -87,11 +87,12 @@ func load_save() -> void:
 ## until the modes came (1.68.0); now only what decides the mode of one who has never chosen one (wanted()). easyAuto and
 ## easyCorpse (1.70.0, the owner's): 이지모드's two switches, auto-fire (the Android app's and a tablet's only: elsewhere it is
 ## always on in 이지모드) and the zombie corpse shot, both on to begin with (main.apply_settings). hpNum: the number of health left over whoever you hit (HpBar.shows_number, 상세 옵션):
-## "all" over everyone's bar as it always was, "boss" over the boss-class' only, "off" over nobody's
+## "all" over everyone's bar as it always was, "boss" over the boss-class' only, "off" over nobody's. palAi (1.85.0, the owner's):
+## 응애's mind at your side, "coop" (협동) or "free" (자율) (MitePal)
 static func settings0(touch: bool) -> Dictionary:
 	return {"sens": 1.0, "vol": 0.7, "music": 0.7, "autoFire": touch, "easyAuto": true, "easyCorpse": true, "gfx": "auto", "fps": false, "dev": false, "god": false, "cross": "cross", "crossColor": "ece6d8", "adsColor": "ff4b3a", "mailTo": "", "hpNum": "all",
 		"sfx": 1.0, "shake": 1.0, "flashLess": false, "motionLess": false, "adsToggle": false, "runToggle": false, "full": false, "seen": {},
-		"coinDev": "", "coinTold": 0}
+		"coinDev": "", "coinTold": 0, "palAi": "coop"}
 
 ## 1.74.0 (the skill game-detail-bar's settings, 9a and 9d): sfx, the sounds' own level under 음량 (음악 the music's: the two
 ## apart); shake, how much of the view's shaking is kept (0 to 1); flashLess, the flashes toned down (the muzzle's light, the
@@ -103,7 +104,7 @@ const WEB_CALM := "(function(){try{return !!(window.matchMedia && matchMedia('(p
 ## what a setting may be: a number's range, a choice's names (Ui.GFX, Ui.CROSS and Ui.HP_NUM have them, the checks keep them
 ## in step); a switch is true or false, a colour six hex digits
 const RANGES := {"sens": [0.2, 3.0], "vol": [0.0, 1.0], "music": [0.0, 1.0], "sfx": [0.0, 1.0], "shake": [0.0, 1.0]}
-const CHOICES := {"gfx": ["auto", "fast", "low", "medium", "good", "great", "high"], "cross": ["cross", "circle", "big", "dot"], "hpNum": ["all", "boss", "off"]}
+const CHOICES := {"gfx": ["auto", "fast", "low", "medium", "good", "great", "high"], "cross": ["cross", "circle", "big", "dot"], "hpNum": ["all", "boss", "off"], "palAi": ["coop", "free"]}
 ## the settings as they were read brought into shape (a file edited by hand, an older version's, another device's): anything
 ## out of its range or not what it may be is what a new player starts with (d0), never left to break the game later
 func fix_settings(d0: Dictionary) -> void:

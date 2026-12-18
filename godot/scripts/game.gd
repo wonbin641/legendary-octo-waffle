@@ -105,6 +105,7 @@ var cont_why := ""          # what felled you
 var conts := 0              # coins used in this run
 var safe_t := 0.0           # CONT_SAFE counting down
 var _jet_was := false       # (the jetpack was lit as you fell: lit again as you get up, what fuel it had left)
+var pal_how: Callable = Callable()   # pal_how(): how to change 응애's mind now ("T 키로", a pad's button, the pause menu on a touch screen: main, 1.85.0)
 var on_revive: Callable = Callable()   # on_revive(): up again (main: back to the fight, the view rising, the burst on the screen)
 ## the realm battle as a match of sides (the team battles, 6-2, 6-A), not 6-1's swap mode, which is the stage on your own
 ## as it always was, only fought as the four peoples (its screens are the stage's own)
@@ -464,7 +465,14 @@ func mite_answer(spare: bool) -> void:
 	if ended or boss == null or not boss.alive: return
 	enemies.robots._mite().answer(boss, spare)
 	say_feed("응애를 살려 주었습니다" if spare else "응애를 처치하기로 했습니다")
-## spared, it has come to your side (Mite's "join"): 응애 floating to your right from here (MitePal), cheering
+## 응애's mind (AI) changed in a fight (1.85.0, the owner's: "AI 는 자율, 협동 2가지로 하고 게임중에도 바꿀수 있게해"): 협동 to
+## 자율 or back (T, a pad's D-pad left, or the pause menu: main, Ui), kept with the settings; 응애 says so. Nothing without 응애
+func pal_toggle(to := "") -> void:
+	if enemies.pal == null: return
+	var was := MitePal.mode()
+	Store.settings.palAi = to if (to == "coop" or to == "free") else ("coop" if was == "free" else "free"); Store.persist_settings()
+	if MitePal.mode() != was: enemies.pal.mode_changed()
+## spared, it has come to your side (Mite's "join"): 응애 walking by you from here (MitePal), cheering
 func pal_join(at: Vector3, yaw: float) -> void:
 	if enemies.pal == null: enemies.pal = MitePal.make(self, at)
 	enemies.pal.yaw = yaw; enemies.pal.rotation.y = yaw; enemies.pal.joined()

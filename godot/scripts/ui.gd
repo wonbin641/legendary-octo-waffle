@@ -1266,7 +1266,7 @@ func _gun_row(id: String, rec := false) -> Control:
 	# shop in a fight (open_sub), so a player never sees it; kept as it was for Meta's rules and the checks that draw it)
 	if has and mid and not toy and Weapons.AMMO100.has(id):
 		var pk := Meta.ammo_pack(id, guns); var c: int = pk[1]; var rk: bool = W.get("rocket", false); var st: Dictionary = guns.wstate[id]; var full := Meta.ammo_room(id, guns) < 1
-		bs.push_back([("로켓 +1 · " if rk else ("총알 가득" if full else "총알 +%d · " % int(pk[0]))) + ("" if (full and not rk) else (Store.won(c) if c > 0 else "무료")) + (" (%d/12)" % int(st.mag + st.reserve) if rk else ""),
+		bs.push_back([("로켓 +1 · " if rk else ("총알 가득" if full else "총알 +%d · " % int(pk[0]))) + ("" if (full and not rk) else (Store.won(c) if c > 0 else "무료")) + (" (%d/%d)" % [int(st.mag + st.reserve), int(W.mag + W.reserve)] if rk else ""),
 			func() -> void: shop_msg.text = Meta.buy_ammo(id, guns); _after_buy(id), Store.save.money < c or full])
 	var in_lo: bool = Store.save.loadout.has(id)
 	var state := "" if (not has or toy) else ("%d번 칸" % (Store.save.loadout.find(id) + 1) if in_lo else "빈 칸이 없어 무기 편성에서 넣어 주세요" if not Store.save.loadout.has(null) else "무기 편성에서 넣어 주세요")
@@ -1841,6 +1841,7 @@ func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 		if Store.mode() == "easy": var cr0 := hbox(16); cr0.set_meta("easy_row", true); into.add_child(cr0); cr0.add_child(_check("좀비 시체 자동 사격", "easyCorpse", true))
 		into.add_child(lbl("이지모드: 자동 사격(조준선에 적이나 12 m 안의 나무 상자가 오면 저절로 쏨)은 늘 켜져 있고, 좀비 시체 자동 사격(스테이지 2: 서 있는 좀비를 쓰러뜨리면 조준이 저절로 그 시신으로 가서 한 발 쏘고 원래 보던 곳으로 돌아옴)은 끌 수 있습니다. 하드모드: 둘 다 쓸 수 없습니다. 진행 상황(기록, 클리어, 가방의 돈, 무기)은 모드마다 따로입니다."
 			+ ("" if not in_stage else " 모드는 초기화면에서 바꿉니다."), f_body, 12, STEEL, true))
+	_pal_row(into)
 	if not is_touch:
 		var gr := hbox(10); into.add_child(gr); var gl := lbl("그래픽", f_body, 14, INK); gl.custom_minimum_size = Vector2(96, 0); gr.add_child(gl)
 		var gi := 0
@@ -1871,6 +1872,21 @@ func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 	into.add_child(lbl("맞힌 적의 체력바 위에 남은 체력이 숫자로 잠깐 뜹니다. 보스급만 고르면 보스와 여왕벌드론, 용암 거수에게만 뜹니다 (체력바는 그대로 보입니다).", f_body, 12, STEEL, true))
 	_ease_rows(into)
 
+## 응애's mind (1.85.0, the owner's: "AI 는 자율, 협동 2가지로 하고 게임중에도 바꿀수 있게해"): 협동 or 자율, in the pause menu while
+## 응애 fights beside you (Game.pal_toggle: it says so) and among the settings once it is your friend (Store.save.mite); T or a
+## pad's D-pad left in a fight as well
+const PAL_AI := [["coop", "협동"], ["free", "자율"]]
+func _pal_row(into: VBoxContainer) -> void:
+	var here: bool = in_stage and game != null and game.enemies != null and game.enemies.pal != null
+	if not here and (in_stage or str(Store.save.get("mite", "")) != "spared"): return
+	var pr := hbox(10); pr.set_meta("pal_row", true); into.add_child(pr); var pl := lbl("응애 AI", f_body, 14, INK); pl.custom_minimum_size = Vector2(96, 0); pr.add_child(pl)
+	var pi := 1 if MitePal.mode() == "free" else 0
+	pr.add_child(_option(PAL_AI.map(func(a): return a[1]), pi, func(j: int) -> void:
+		if in_stage and game != null and game.enemies.pal != null: game.pal_toggle(PAL_AI[j][0])
+		else: Store.settings.palAi = PAL_AI[j][0]; Store.persist_settings()))
+	var how := "" if is_touch else (" · 싸우는 중에 " + (Pad.label(JOY_BUTTON_DPAD_LEFT, pad_ps) + "으로" if pad else "T 키로") + "도 바꿈")
+	into.add_child(lbl("협동: 곁에서 따라오며 나를 노리는 적만 쏩니다(내가 맞힌 적부터) · 자율: 혼자 다니며 눈에 띄는 적을 먼저 쏩니다" + how, f_body, 12, STEEL, true))
+
 ## 1.74.0 (the skill game-detail-bar's 9d and 10): how much the view shakes, the flashes and the motion toned down, and on a computer
 ## the right button and Shift as switches and the whole screen. Kept with the settings (never the save), as the rest
 func _ease_rows(into: VBoxContainer) -> void:
@@ -1879,10 +1895,10 @@ func _ease_rows(into: VBoxContainer) -> void:
 	var er := HFlowContainer.new(); er.add_theme_constant_override("h_separation", 16); er.add_theme_constant_override("v_separation", 4); er.set_meta("ease_row", true); into.add_child(er)
 	er.add_child(_check("번쩍임 줄이기", "flashLess")); er.add_child(_check("움직임 줄이기", "motionLess"))
 	if not is_touch:
-		er.add_child(_check("우클릭 조준 전환", "adsToggle")); er.add_child(_check("Shift 달리기 전환", "runToggle"))
+		er.add_child(_check("우클릭 조준 고정", "adsToggle")); er.add_child(_check("Shift 달리기 전환", "runToggle"))
 		if can_full(): er.add_child(_check("전체 화면", "full"))
 	into.add_child(lbl("화면 흔들림: 총을 쏘거나 맞거나 가까이서 터질 때 화면이 흔들리는 정도 · 번쩍임 줄이기: 총구 불빛과 맞을 때의 붉은 화면을 어둡게 · 움직임 줄이기: 맞을 때 화면이 밀리는 것, 폭발과 보스 처치 때 시야가 커졌다 작아지는 것, 총의 흔들림, 창이 튀어나오는 움직임을 끔"
-		+ ("" if is_touch else " · 조준·달리기 전환: 누르고 있지 않아도 되게 한 번 눌러 켜고 다시 눌러 끔 (달리기는 앞으로 가기를 멈추면 꺼짐)") + (" · 전체 화면: F11이나 Alt+Enter로도 바꿈" if can_full() else ""), f_body, 12, STEEL, true))
+		+ ("" if is_touch else " · 우클릭 조준 고정과 Shift 달리기 전환: 누르고 있지 않아도 되게 한 번 눌러 켜고 다시 눌러 끔 (달리기는 앞으로 가기를 멈추면 꺼짐)") + (" · 전체 화면: F11이나 Alt+Enter로도 바꿈" if can_full() else ""), f_body, 12, STEEL, true))
 ## the 전체 화면 switch: a computer's own window (Windows, Linux), not the web's (the browser's) nor the phone app's (always whole)
 static func can_full() -> bool:
 	return not OS.has_feature("web") and not OS.has_feature("mobile")
@@ -2149,7 +2165,7 @@ func render_account() -> void:
 			row5.add_child(btn("지금 저장", "small", func() -> void: _account_sync()))
 			row5.add_child(btn("로그아웃", "small", func() -> void: _account_out()))
 			row5.add_child(btn("계정 삭제", "small", func() -> void: _account_mode("del")))
-			_note("진행 상황은 바뀔 때마다 계정에 저장됩니다. 다른 기기에서도 같은 아이디로 로그인하면 이어서 할 수 있습니다. 로그아웃해도 이 기기의 진행 상황은 그대로 남습니다. 비밀번호를 바꾸려면 로그아웃한 뒤 '비밀번호를 잊었어요'에서 복구 코드로 새로 정하세요.")
+			_note("진행 상황은 바뀔 때마다 계정에 저장됩니다. 다른 기기에서도 같은 아이디로 로그인하면 이어서 할 수 있습니다. 로그아웃하면 계정의 진행 상황은 계정에 남고, 이 기기는 로그인하기 전의 진행 상황으로 돌아갑니다. 비밀번호를 바꾸려면 로그아웃한 뒤 '비밀번호를 잊었어요'에서 복구 코드로 새로 정하세요.")
 		"del":
 			ac_head.text = "계정 · 삭제"; ac_ok.text = "계정 삭제"; ac_close.text = "취소"
 			ac_body.add_child(lbl("계정을 지울까요?", f_title, 30, INK))
@@ -2216,8 +2232,8 @@ func _account_sync() -> void:
 
 func _account_out() -> void:
 	if Cloud.busy: return
-	await Cloud.sign_out()
-	ac_mode = "in"; ac_msg.text = "로그아웃했습니다 · 이 기기의 진행 상황은 그대로입니다"; render_account()
+	var back: bool = await Cloud.sign_out()   # (1.85.0: the account's progress stays on the account, the guest's comes back here)
+	ac_mode = "in"; ac_msg.text = "로그아웃했습니다 · " + ("로그인하기 전의 진행 상황으로 돌아왔습니다" if back else "이 기기의 진행 상황은 그대로입니다"); render_account()
 
 ## the account has changed under the screens: the menu's top line and the settings follow, the account's own screen keeps
 ## what is being typed, and a choice that turns up while the menu is on show opens by itself
@@ -2225,7 +2241,7 @@ func _account_changed(what: String) -> void:
 	if what == "busy":
 		if cur == "account": _account_busy()
 		return
-	if what == "applied" or (what == "mode" and not in_stage): on_settings.call()   # (the guns' parts and paint, the menu's numbers; the mode chosen later on another device)
+	if what == "applied" or what == "guest" or (what == "mode" and not in_stage): on_settings.call()   # (the guns' parts and paint, the menu's numbers; the mode chosen later on another device; the guest's progress back, 1.85.0)
 	if cur == "title": refresh_title()
 	elif cur == "menu":
 		refresh_menu()
@@ -2701,8 +2717,13 @@ func show_result(kind: String) -> void:
 		var b: Button = [ov.next, ov.next2][i]; b.visible = i < nx.size()
 		if i < nx.size(): b.set_meta("st", nx[i]); b.text = "스테이지 %s" % Races.josa(Store.STAGE_TAG[nx[i]], "으로"); b.disabled = not BUILT.has(nx[i])   # (으로 or 로 as the tag is said: "1-1로", "3으로", "6-1로"; 1.76.1, the review's E-6)
 	var all_done: bool = Store.playable().all(func(s): return Store.save.cleared.has(s))
-	ov.best_head = (("모든 스테이지를 깼습니다 · " if all_done else ("탑을 떠나 번 돈을 챙겼습니다 · " if Store.realm(game.stage) != "" else "헬기로 탈출해 번 돈을 챙겼습니다 · ")) if clear_ else ("탈출하지 못해 이번에 번 %s을 잃었습니다 · " % Store.won(st.earned) if st.earned > 0 else ""))
-	if md != null: ov.best_head = (("이겨서 번 돈을 챙겼습니다 · 최고 기록 " + Store.fmt_time(float(Store.save.best.get(md.record_key(), 0)))) if clear_ else ("져서 이번에 번 %s을 잃었습니다" % Store.won(st.earned) if st.earned > 0 else "다시 도전해 보세요")) + " · "
+	# (1.85.0, B-73, the owner's "스테이지3에서 클리어한번하고 다시클리어했을때 돈을 못챙겨가지만 아래 작은글씨로 돈얼마 챙겼다고
+	# 나오는데 아에 작은글씨 삭제해") a replay pays nothing (Game.replay: a stage cleared before, a team mode won before), so the
+	# small line under the numbers says nothing of money there, neither "번 돈을 챙겼습니다" nor the bag (ov.no_bag): on a stage
+	# it is gone altogether (a new gun from a boss's chest alone still said), on a team mode its best time and rank alone
+	var paid_none: bool = game.replay; ov.no_bag = paid_none
+	ov.best_head = "" if paid_none else ((("모든 스테이지를 깼습니다 · " if all_done else ("탑을 떠나 번 돈을 챙겼습니다 · " if Store.realm(game.stage) != "" else "헬기로 탈출해 번 돈을 챙겼습니다 · ")) if clear_ else ("탈출하지 못해 이번에 번 %s을 잃었습니다 · " % Store.won(st.earned) if st.earned > 0 else "")))
+	if md != null: ov.best_head = ((("" if paid_none else "이겨서 번 돈을 챙겼습니다 · ") + "최고 기록 " + Store.fmt_time(float(Store.save.best.get(md.record_key(), 0)))) if clear_ else ("져서 이번에 번 %s을 잃었습니다" % Store.won(st.earned) if st.earned > 0 else "다시 도전해 보세요")) + " · "
 	if md is ModeRaid and clear_: ov.best_head = str(ov.best_head) + "최고 등급 " + ModeRaid.best_rank((md as ModeRaid).diff) + " · "
 	(ov.loot as Label).visible = md is ModeRaid and clear_ and not game.spoils.is_empty()
 	if (ov.loot as Label).visible:
@@ -2771,7 +2792,8 @@ func _count_settle() -> void:
 
 ## the result sheet's last line: how the run ended, then the bag as it is now (written again back from the shop)
 func _over_money() -> void:
-	(ov.best as Label).text = str(ov.get("best_head", "")) + "가방 " + Store.won(Store.save.money)
+	var t := str(ov.get("best_head", "")) + ("" if bool(ov.get("no_bag", false)) else "가방 " + Store.won(Store.save.money))
+	(ov.best as Label).text = t.trim_suffix(" · "); (ov.best as Label).visible = t != ""   # (a replay's: nothing of money, 1.85.0)
 
 ## the game pad's controls for the 조작법 (1.71.0; Pad's tables): its names, a PlayStation pad's when that is the one in use
 static func pad_help(ps := false) -> String:

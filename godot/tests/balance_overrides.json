@@ -1,13 +1,16 @@
 {
 	"_note": "Numbers (and words: notes) the owner of this port set apart from the browser game's (reference_stage1.json keeps the browser game's own). The checks compare the port's weapons with the reference, these taking the place of the reference's where they are named.",
 	"weapons": {
-		"rocket": {"price": 150000, "rent": 45000, "browser": {"price": 300000, "rent": 90000}},
-		"smg": {"rate": 0.06666666666666667, "since": "1.77.0: 15 shots a second at any frame rate, the owner's rule (the browser game's 0.045 s, a wait counted in whole frames, fired 20 a second at 60 fps and 15 at 30: the review's E-13)", "browser": {"rate": 0.045}},
-		"shotgun": {"spread": 0.10, "adsSpread": 0.07, "since": "1.79.0: a tighter shot, the owner's \"산탄총은 근접했을때 치명적인 피해를 줘야 하는데 못 주고있어\" (with the port's own close: twice the damage within 3 m, back to once by 7 m, Guns.reach_mul)", "browser": {"spread": 0.14, "adsSpread": 0.10}},
-		"lmg": {"mag": 120, "rate": 0.06666666666666667, "since": "1.43.3: the machine gun's box, the owner's rule; 1.77.0: 15 shots a second at any frame rate, the owner's rule (the browser game's 0.05 s fired 15 a second at 60 fps, 18 at 144, 20 at 20)", "browser": {"mag": 240, "rate": 0.05}}
+		"rocket": {"price": 150000, "rent": 45000, "browser": {"price": 300000, "rent": 90000, "reserve": 11}, "reserve": 5, "since": "1.85.0: every gun's reserve half the browser game's, the owner's \"모든 총 예비탄창 절반으로 줄여\" (11's half, 5.5, put down: 6 rockets in all where it held 12)"},
+		"smg": {"rate": 0.06666666666666667, "since": "1.77.0: 15 shots a second at any frame rate, the owner's rule (the browser game's 0.045 s, a wait counted in whole frames, fired 20 a second at 60 fps and 15 at 30: the review's E-13); 1.85.0: every gun's reserve half the browser game's, the owner's \"모든 총 예비탄창 절반으로 줄여\"", "browser": {"rate": 0.045, "reserve": 960}, "reserve": 480},
+		"shotgun": {"spread": 0.1, "adsSpread": 0.07, "since": "1.79.0: a tighter shot, the owner's \"산탄총은 근접했을때 치명적인 피해를 줘야 하는데 못 주고있어\" (with the port's own close: twice the damage within 3 m, back to once by 7 m, Guns.reach_mul); 1.85.0: every gun's reserve half the browser game's, the owner's \"모든 총 예비탄창 절반으로 줄여\"", "browser": {"spread": 0.14, "adsSpread": 0.1, "reserve": 480}, "reserve": 240},
+		"lmg": {"mag": 120, "rate": 0.06666666666666667, "since": "1.43.3: the machine gun's box, the owner's rule; 1.77.0: 15 shots a second at any frame rate, the owner's rule (the browser game's 0.05 s fired 15 a second at 60 fps, 18 at 144, 20 at 20); 1.85.0: every gun's reserve half the browser game's, the owner's \"모든 총 예비탄창 절반으로 줄여\"", "browser": {"mag": 240, "rate": 0.05, "reserve": 1200}, "reserve": 600},
+		"rifle": {"reserve": 240, "browser": {"reserve": 480}, "since": "1.85.0: every gun's reserve half the browser game's, the owner's \"모든 총 예비탄창 절반으로 줄여\""},
+		"sniper": {"reserve": 50, "browser": {"reserve": 100}, "since": "1.85.0: every gun's reserve half the browser game's, the owner's \"모든 총 예비탄창 절반으로 줄여\""},
+		"gl": {"reserve": 21, "browser": {"reserve": 42}, "since": "1.85.0: every gun's reserve half the browser game's, the owner's \"모든 총 예비탄창 절반으로 줄여\""}
 	},
 	"notes": {
-		"lmg": {"note": "탄창 120발 · 한 발에 1°C씩 달아올라 100°C가 되면 6초 동안 멈춤(연기) · 쏘지 않으면 초당 40°C씩 식음 · 다른 총으로 바꾸면 바로 식음 · 이동속도 10% 감소", "since": "1.34.0: the machine gun's heat, the owner's rule (Guns.HEAT_MAX); 1.43.3: its box of 120; 1.45.0: it jams at 100°C, not 120",
-			"browser": "탄창 240발 · 쏠수록 총이 빨갛게 달아오름 · 한 탄창을 쉬지 않고 다 쏘면 과열(연기) · 과열되면 다른 총으로 바꿔야 재장전 · 이동속도 10% 감소"}
+		"lmg": {"note": "탄창 120발 · 한 발에 1°C씩 달아올라 100°C가 되면 6초 동안 멈춤(연기) · 쏘지 않으면 초당 40°C씩 식음 · 다른 총으로 바꾸면 바로 식음 · 이동속도 10% 감소", "since": "1.34.0: the machine gun's heat, the owner's rule (Guns.HEAT_MAX); 1.43.3: its box of 120; 1.45.0: it jams at 100°C, not 120", "browser": "탄창 240발 · 쏠수록 총이 빨갛게 달아오름 · 한 탄창을 쉬지 않고 다 쏘면 과열(연기) · 과열되면 다른 총으로 바꿔야 재장전 · 이동속도 10% 감소"},
+		"rocket": {"note": "쏠 때 조준선에 가장 가까운 적을 쫓아감 · 직격 1,000 · 폭발 반경 6 m (나도 맞음) · 한 발마다 재장전 · 최대 6발", "since": "1.85.0: 6 rockets in all (one in the tube, five carried), the reserve halved by the owner's \"모든 총 예비탄창 절반으로 줄여\"", "browser": "쏠 때 조준선에 가장 가까운 적을 쫓아감 · 직격 1,000 · 폭발 반경 6 m (나도 맞음) · 한 발마다 재장전 · 최대 12발"}
 	}
 }

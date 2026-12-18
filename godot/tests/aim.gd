@@ -812,7 +812,7 @@ func _skill_check() -> void:
 		q == ["dlg", "quit", "작전을 포기할까요?", "작전 포기", "계속하기", true] and q_first and q_issues.is_empty() and kept == ["playing", ""] and left == ["menu", "menu"],
 		[q, q_first, q_issues, kept, left])
 	ui.open_sub("settings"); await _wait(0.4); var s_issues: Array = ui.audit()
-	var s_words: Array = ["효과음", "화면 흔들림", "번쩍임 줄이기", "움직임 줄이기", "우클릭 조준 전환", "Shift 달리기 전환"].filter(func(w): return ui.screens.settings.find_children("*", "Label", true, false).any(func(l): return (l as Label).text == w) or _named(ui.screens.settings, w) != null)
+	var s_words: Array = ["효과음", "화면 흔들림", "번쩍임 줄이기", "움직임 줄이기", "우클릭 조준 고정", "Shift 달리기 전환"].filter(func(w): return ui.screens.settings.find_children("*", "Label", true, false).any(func(l): return (l as Label).text == w) or _named(ui.screens.settings, w) != null)
 	ui.close_sub(); await _wait(0.3)
 	check("1.74.0 (the skill's 3 and 9d): the settings on a computer's screen have the new rows (효과음 apart from 음악, 화면 흔들림, 번쩍임 줄이기, 움직임 줄이기, the hold keys as toggles), nothing off the screen, squeezed or on another",
 		s_words.size() == 6 and s_issues.is_empty(), [s_words, s_issues])

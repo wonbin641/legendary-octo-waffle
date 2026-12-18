@@ -125,7 +125,8 @@ static func cancel_rent(id: String) -> String:
 	Store.save.rented.erase(id); refund(fee); Snd.play("reload0")
 	return Weapons.LIST[id].name + " 대여를 취소했습니다 · " + Store.won(fee) + " 돌려받음"
 
-## how many more rounds a gun can take in the middle of a stage: a rocket up to its 12 (in the tube and carried), the other guns
+## how many more rounds a gun can take in the middle of a stage: a rocket up to its 6 (in the tube and carried; 12 till 1.85.0, when every
+## reserve was halved: the owner's "모든 총 예비탄창 절반으로 줄여"), the other guns
 ## up to their full reserve (the browser game sells them without end; this port stops at the reserve: the owner's rule, 1.6.2)
 static func ammo_room(id: String, guns: Guns) -> int:
 	var W: Dictionary = Weapons.LIST[id]; var st: Dictionary = guns.wstate[id]
@@ -145,7 +146,7 @@ static func buy_ammo(id: String, guns: Guns) -> String:
 	var pk := ammo_pack(id, guns); var n: int = pk[0]; var c: int = pk[1]
 	if Store.save.money < c: return Store.won(c - Store.save.money) + " 더 필요합니다"
 	spend(c); st.reserve += n; Snd.play("reload1")
-	return W.name + (" 로켓 1발 · %d/12" % int(st.mag + st.reserve) if W.get("rocket", false) else " 총알 %d발 · %d발" % [n, int(st.reserve)])
+	return W.name + (" 로켓 1발 · %d/%d" % [int(st.mag + st.reserve), int(W.mag + W.reserve)] if W.get("rocket", false) else " 총알 %d발 · %d발" % [n, int(st.reserve)])
 
 ## put a gun in a slot (or empty it); a gun sits in one slot only
 ## the weapon order, changed in the middle of a stage too: a gun swaps places with the next gun before it (step -1) or after it

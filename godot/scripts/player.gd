@@ -107,6 +107,7 @@ var since_hurt := 0.0
 var on_hurt: Callable = Callable()
 var realm_hurt: Callable = Callable()   # (6-1's swap mode: a blow of the wood's on you, for your fighter: ModeSwap)
 var on_step: Callable = Callable()
+var on_print: Callable = Callable()   # (1.85.0) a foot comes down: twice to each step's sound (main lays stage 1's boot prints, BootPrints)
 
 var jump_mul := 1.0     # a mattress gives a little more
 var slow_mul := 1.0     # thumbtacks underfoot
@@ -284,10 +285,13 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	elif pos.y > gy + 0.05: grounded = false
 	speed_xz = sqrt(vel.x * vel.x + vel.z * vel.z)
 	if grounded and speed_xz > 0.5:
+		var gap := 2.6 if sprinting else 2.1; var was := step_dist
 		step_phase += speed_xz * dt * 1.7; step_dist += speed_xz * dt
-		if step_dist > (2.6 if sprinting else 2.1):
+		if was < gap * 0.5 and step_dist >= gap * 0.5 and on_print.is_valid(): on_print.call()   # (1.85.0) the other foot's print, halfway between the sounds
+		if step_dist > gap:
 			step_dist = 0.0
 			if on_step.is_valid(): on_step.call()
+			if on_print.is_valid(): on_print.call()   # (and this foot's, with its sound: BootPrints)
 	sprint_blend = lerpf(sprint_blend, 1.0 if sprinting else 0.0, 1.0 - exp(-dt * 8))
 	land_dip *= exp(-dt * 8)
 	invuln = maxf(0.0, invuln - dt); since_hurt += dt

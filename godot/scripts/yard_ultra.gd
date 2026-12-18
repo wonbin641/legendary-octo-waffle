@@ -14,7 +14,9 @@ extends RefCounted
 ## (seeds 19 and 11) drawn in another of the file's moods (its style's "mood"): 1-1 "푸른 새벽" (a blue dawn) and 1-2
 ## "비 온 뒤 밤" (a night after the rain). Those two have no snow: the ground is the file's wet asphalt (its own picture,
 ## bump and roughness maps), the roofs, barriers, crates and walls their own colours without it, the stars brighter or
-## fainter, and the file's mist motes drift where the snow falls (motes()); their light and air are their moods' numbers
+## fainter, and the file's mist motes drift where the snow falls (motes()); their light and air are their moods' numbers.
+## (1.85.0, B-73, the owner's "1-1,1-2는 푸른새벽,비온뒤 밤에서 '일반'으로 바꿔") both now in the file's plain mood, "원본 밤"
+## (its original night, no weather of its own: mood "night"), drawn as the other moods without snow are
 
 const DIR := "res://art/stage1/"
 ## the file's container colours (its CONT_COLORS), the browser game's order: a container's colour number is the same
@@ -66,7 +68,8 @@ static func box(size: Vector3) -> ArrayMesh: return tangents(Gfx.box(size))
 static func snowy(S: Dictionary) -> bool: return S.get("mood", "") == "snow"
 ## the ground, 240 m: in the snowy night the snow, the picture 16 times across (15 m a picture, 1024 texels: bump 0.032,
 ## metalness 0.02); in the other moods the wet asphalt, 22 times across (10.9 m a picture: bump 0.022, metalness 0.08).
-## Its roughness the mood's (the file's asphaltRough: 0.90 under the snow, 0.84 at dawn, 0.78 after the rain)
+## Its roughness the mood's (the file's asphaltRough: 0.90 under the snow, 0.93 on the plain night of 1-1 and 1-2; 0.84 at
+## dawn and 0.78 after the rain in the file's other two)
 static func ground(S: Dictionary) -> StandardMaterial3D:
 	if snowy(S): return mat("snow_color.webp", Color.WHITE, float(S.rough), 0.02, "snow_bump.png", 0.032 * 1024.0 / 15.0, "snow_rough.png", Vector3(16, 16, 1))
 	return mat("asphalt_color.webp", Color.WHITE, float(S.rough), 0.08, "asphalt_bump.png", 0.022 * 1024.0 / (240.0 / 22.0), "asphalt_rough.png", Vector3(22, 22, 1))
@@ -238,11 +241,13 @@ static func halo(at: Node3D, size: float) -> MeshInstance3D:
 	var g := glow("glow_red.webp", size); var h := MeshInstance3D.new(); h.mesh = g[0]; h.material_override = g[1]
 	h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; at.add_child(h)   # (on the beacon: it blinks with it)
 	return h
-## the pool of light under a lamp: the file's picture in the lamp's colour, added, with fog
+## the pool of light under a lamp: the file's picture in the lamp's colour, added, with fog; drawn first of the see-through
+## things on the ground (Gfx.PRIO_POOL, 1.85.0), so a boot print drawn after it is as dark in its light as out of it
 static func pool(lamp: Color, opacity: float) -> Material:
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_texture = tex("glow_pool.webp") as Texture2D
 	var c := World.lin(lamp); m.albedo_color = Color(c.r, c.g, c.b, opacity)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.render_priority = Gfx.PRIO_POOL   # (1.85.0) before the other see-through things: the boot prints after it darken its light (BootPrints)
 	return ao_aware(Gfx.see_through(m))
 ## (1.82.0) the file multiplies its whole picture by its occlusion after these, as the AO layer here multiplies what shows
 ## on stage 1 (World): a see-through thing of this stage's own writes for that (Gfx.SHOWN_GLSL's sh_ao; Forward+ only)
@@ -445,7 +450,7 @@ static func snow(count: int, size: float, vmin: float, vmax: float, sway: float,
 	return n
 
 # ---------------- mist ----------------
-## (1.83.0) the file's mist in its moods without snow (1-1 and 1-2): 340 warm motes drifting on the sea breeze over the
+## (1.83.0) the file's mist in its moods without snow (1-1 and 1-2; since 1.85.0 its plain night): 340 warm motes drifting on the sea breeze over the
 ## yard, each at its own slow pace (to 0.22 m/s across, 0.08 up or down), wrapping round the yard's 128 m and from 0.6 to
 ## 15 m up. The file moves them every frame; here each one's place is worked out from the time. A three.js PointsMaterial
 ## with no picture: squares, their size shrinking with distance (0.16 × the picture's height / 2 / depth), added to the
@@ -585,7 +590,8 @@ func _init(w: World) -> void:
 	halo(mast, 9.0)
 
 ## the stage's mood on the sky, the sea and the stars (its style: STAGE_STYLE[1], [6] or [5]). The stars as the file's
-## moods show them: 0.42 through the snow, 0.82 after the rain, 0.18 fading at dawn ("stars")
+## moods show them: 0.42 through the snow, 0.82 on the plain night (1-1 and 1-2) as after the rain, 0.18 fading at dawn
+## ("stars")
 func tune(S: Dictionary) -> void:
 	sky.set_shader_parameter("horizon", _v3(S.horizon)); sky.set_shader_parameter("zenith", _v3(S.zenith))
 	sky.set_shader_parameter("glow", _v3(S.glow)); sky.set_shader_parameter("cloud", _v3(S.cloud))

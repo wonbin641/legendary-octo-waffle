@@ -30,24 +30,23 @@ const STAGE_STYLE := {
 	# 8 to 18% of the glare check's pictures; now 0.4, 0.2 and 1.0%, their mean 0.51, 0.52 and 0.71 as before (aim.tscn)
 	9: {"toy": true, "fog": [0.55, 0.62, 0.68], "density": 0.004, "zenith": [0.55, 0.62, 0.68], "glow": [0.0, 0.0, 0.0], "hemi": ["e6d0b4", "e6d0b4", 0.42], "moon": ["ffd6a6", 0.3255], "lamp": ["ffffff", 0.0], "seed": 77, "crates": 24, "sunOff": [30, 60, 34], "exposure": 0.95,
 		"fill": ["fff0dc", 0.14], "fillOff": [1.0, 0.45, 0.25], "shadowFar": 220.0, "grade3d": [1.14, 1.06]},
-	# 1-2 (1.83.0, B-70, the owner's "1-1,1-2는 각각 푸른새벽,비온뒤밤으로 만들어"): its own yard as before (seed 11, laid out
-	# as the browser game's), drawn as the owner's file draws the docks in its mood "비 온 뒤 밤", a night after the rain
-	# (YardUltra): a darker, clearer sky, the wet asphalt (rough 0.78) under brighter lamps (2.55) with fuller pools of light,
-	# the stars out (0.82), mist motes in the air; the rest of its numbers as stage 1's (the city's light, the finishing pass,
-	# the occlusion: the file's whatever its mood). Until 1.83.0 the browser game's (BROWSER_DOCKS)
-	5: {"ultra": true, "mood": "rain", "fog": [0.020, 0.030, 0.056], "density": 0.0135, "zenith": [0.004, 0.007, 0.018], "horizon": [0.022, 0.036, 0.068], "glow": [0.095, 0.052, 0.028],
-		"cloud": [0.10, 0.14, 0.24], "hemi": ["6e88bd", "2e241e", 0.72], "moon": ["b4cbff", 0.56], "lamp": ["ffa342", 2.55], "exposure": 1.24,
+	# 1-2 and 1-1 (1.85.0, B-73, the owner's "1-1,1-2는 푸른새벽,비온뒤 밤에서 '일반'으로 바꿔"): their own yards as before
+	# (seeds 11 and 19, laid out as the browser game's), drawn as the owner's file draws the docks in its plain mood, "원본 밤"
+	# (the original night, "Moods (original night + …)" in the file): a dark, clear night with no weather of its own, the
+	# moon dimmer (0.42) and the lamps (ffa548, 1.85) the docks' light, the wet asphalt (rough 0.93: hardly a shine), the
+	# lamplight's cones and pools between the other moods' (0.10, 0.75), the stars out (0.82), mist motes in the air. The rest
+	# of their numbers as stage 1's (the city's light, the finishing pass, the occlusion: the file's whatever its mood).
+	# 1.83.0 to 1.84.0 (B-70): 1-2 in the file's "비 온 뒤 밤" and 1-1 in its "푸른 새벽"; until 1.83.0 the browser
+	# game's (BROWSER_DOCKS)
+	5: {"ultra": true, "mood": "night", "fog": [0.026, 0.033, 0.052], "density": 0.016, "zenith": [0.006, 0.008, 0.017], "horizon": [0.026, 0.033, 0.052], "glow": [0.06, 0.036, 0.022],
+		"cloud": [0.06, 0.08, 0.13], "hemi": ["5d6f96", "2b2420", 0.62], "moon": ["a8bcff", 0.42], "lamp": ["ffa548", 1.85], "exposure": 1.15,
 		"seed": 11, "crates": 40, "singles": 14, "empty": 0.12, "fill": ["ffb578", 0.14], "fillOff": [45, 22, 55],
-		"water": [[0.015, 0.042, 0.082], [0.95, 0.68, 0.38]], "cone": 0.135, "pool": 0.95, "rough": 0.78, "stars": 0.82,
+		"water": [[0.012, 0.028, 0.052], [0.75, 0.58, 0.35]], "cone": 0.10, "pool": 0.75, "rough": 0.93, "stars": 0.82,
 		"post": {"threshold": 0.68, "knee": 0.18, "strength": 0.62, "vig": 0.52, "sat": 1.12, "split": 1.0, "curve": 0.18}, "ao": [0.92, 1.4, 48.0, 50.0, 0.85]},
-	# 1-1 (1.83.0, B-70): its own yard as before (seed 19), drawn as the owner's file draws the docks in its mood "푸른 새벽",
-	# a blue dawn: the horizon warming under a pale blue sky, clouds tinted rose, a brighter, warmer moonlight (0.68), the lamps
-	# dimmer (1.65) and their cones and pools faint (0.085, 0.62), the wet asphalt (rough 0.84), the last stars (0.18), mist
-	# motes in the air. Until 1.83.0 the browser game's (BROWSER_DOCKS)
-	6: {"ultra": true, "mood": "dawn", "fog": [0.065, 0.082, 0.125], "density": 0.0125, "zenith": [0.018, 0.032, 0.072], "horizon": [0.16, 0.11, 0.12], "glow": [0.34, 0.16, 0.075],
-		"cloud": [0.32, 0.24, 0.26], "hemi": ["89a2d1", "45352c", 0.95], "moon": ["ffd8b5", 0.68], "lamp": ["ffaa52", 1.65], "exposure": 1.18,
+	6: {"ultra": true, "mood": "night", "fog": [0.026, 0.033, 0.052], "density": 0.016, "zenith": [0.006, 0.008, 0.017], "horizon": [0.026, 0.033, 0.052], "glow": [0.06, 0.036, 0.022],
+		"cloud": [0.06, 0.08, 0.13], "hemi": ["5d6f96", "2b2420", 0.62], "moon": ["a8bcff", 0.42], "lamp": ["ffa548", 1.85], "exposure": 1.15,
 		"seed": 19, "crates": 40, "singles": 12, "empty": 0.1, "fill": ["ffb578", 0.14], "fillOff": [45, 22, 55],
-		"water": [[0.035, 0.065, 0.115], [1.0, 0.72, 0.45]], "cone": 0.085, "pool": 0.62, "rough": 0.84, "stars": 0.18,
+		"water": [[0.012, 0.028, 0.052], [0.75, 0.58, 0.35]], "cone": 0.10, "pool": 0.75, "rough": 0.93, "stars": 0.82,
 		"post": {"threshold": 0.68, "knee": 0.18, "strength": 0.62, "vig": 0.52, "sat": 1.12, "split": 1.0, "curve": 0.18}, "ao": [0.92, 1.4, 48.0, 50.0, 0.85]},
 	# the village: deep blue night, a big moon, fires flickering orange
 	2: {"fog": [0.018, 0.024, 0.04], "density": 0.019, "zenith": [0.004, 0.007, 0.02], "glow": [0.07, 0.03, 0.008], "hemi": ["4c5c86", "1a1914", 0.42], "moon": ["c4d6ff", 0.62], "lamp": ["ff7a30", 2.6],
@@ -77,7 +76,8 @@ const STAGE_STYLE := {
 		"post": {"threshold": 0.68, "knee": 0.18, "strength": 0.62, "vig": 0.52, "sat": 1.12, "split": 1.0, "curve": 0.18}, "ao": [0.92, 1.4, 48.0, 50.0, 0.85]},
 }
 
-## 1-1 and 1-2 as the browser game drew them, and this port until 1.83.0 (the owner's file's moods since: STAGE_STYLE). No
+## 1-1 and 1-2 as the browser game drew them, and this port until 1.83.0 (the owner's file's moods since: STAGE_STYLE; its
+## plain "원본 밤" since 1.85.0, the file's own take on this night). No
 ## stage is drawn so now; the checks of the browser game's picture (tests/run.gd, "E: the browser game's picture") build
 ## 1-2 so (browser_docks) and hold that yard to what the browser game's three.js drew
 const BROWSER_DOCKS := {
@@ -161,6 +161,7 @@ var _tex := {}
 var dome: MeshInstance3D   # the sky dome (sky_mat, or the docks' YardUltra.sky)
 var ultra: YardUltra = null   # (1.82.0) the docks' night round the yard as the owner's file draws it (stage 1, and 1-1 and 1-2 since 1.83.0), built the first time one of them is
 var _ultra_on := false
+var prints: BootPrints = null   # (1.85.0) your boot prints in stage 1's snow, made the first time it is built
 var _ao_strength := 0.9   # the AO layer's strength (AoView.tune)
 var _ao_mul := 0.0        # what the see-through things were last told of it (the global yard_ao_mul)
 var _air: Array = []   # what drifts in the docks' air: stage 1's two layers of falling snow, or 1-1's and 1-2's mist motes (1.83.0)
@@ -530,7 +531,9 @@ func build_stage(stage: int) -> void:
 	var S: Dictionary = BROWSER_DOCKS[key] if browser_docks and BROWSER_DOCKS.has(key) else STAGE_STYLE[key]; style = S   # (4-2 and 4-3: 4-1's ship)
 	forget_textures(stage_kind(stage))
 	var U: bool = S.get("ultra", false); _ultra_on = U   # (1.82.0: stage 1 as the owner's file draws it, YardUltra; 1-1 and 1-2 too since 1.83.0)
-	var snow := YardUltra.snowy(S)   # (its mood: stage 1's snowy night, or 1-1's dawn and 1-2's night after the rain)
+	var snow := YardUltra.snowy(S)   # (its mood: stage 1's snowy night, or 1-1's and 1-2's plain night, 1.85.0)
+	if snow and U and prints == null: prints = BootPrints.new(); add_child(prints)
+	if prints != null: prints.reset(snow and U)   # (1.85.0) stage 1's boot prints: none left from before, and none off its snow
 	RenderingServer.global_shader_parameter_set("yard_fog_shown", 1.0 if U else 0.0)   # see-through things fogged as three.js does (Gfx.sh_show_fog)
 	if U and ultra == null: ultra = YardUltra.new(self)
 	if ultra: ultra.root.visible = U
@@ -699,6 +702,7 @@ func build_stage(stage: int) -> void:
 		cones_u.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(cones_u)
 		var plu := PlaneMesh.new(); plu.size = Vector2(22, 22)
 		var pools_u := Gfx.multimesh(plu, pool_x); pools_u.name = "UltraPools"; pools_u.material_override = YardUltra.pool(Color(S.lamp[0]), float(S.pool)); pools_u.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(pools_u)
+		if prints != null and prints.on: prints.lamps(pools_u.material_override, pool_x, plu.size.x)   # (1.85.0: the boot prints over them)
 		var gl: Array = YardUltra.glow("glow_bulb.webp", 9.5, 0.85)
 		for at: Vector3 in glow_at:
 			var g := MeshInstance3D.new(); g.mesh = gl[0]; g.material_override = gl[1]; g.position = at; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(g)

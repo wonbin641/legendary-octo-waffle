@@ -5,46 +5,90 @@ extends Node3D
 ## latest answer in 4-3 is the one that holds (finished there another time, it is gone). It fights beside you in stages 1 to
 ## 4 (1, 1-1, 1-2, 2, 3, 3-1, 3-2, 4-1 and 4-2): not in 4-3, where 응애 is the boss again, nor in stages 5 and 6, which need
 ## nothing the earlier stages gave (Game.ST6_GEAR, the owner's, 1.30.0).
-## - It is the fluffy mite of 4-3's end (MiteArt.mite) at 0.3 of the size it begged at, floating to your right, a little ahead
-##   and over your eye, so that it shows at the side of the view (about a twelfth of its width) without hiding your gun, the
-##   ground before you or who stands there; drawn in short of a wall in between. It casts no shadow (one draw a piece).
-## - It throws little stars (its own from 4-3, smaller) at the nearest enemy that is after you and in its sight: 40 a star,
-##   one each 0.45 s, 40 m at most; a star curves a little after whom it was thrown at. What it fells is yours: it counts
-##   and pays as yours (never as a shot to the head). It leaves alone what is not after you (one that has not noticed
-##   you, a beast that is calm or tamed, one caged, one already down), and never hurts you.
+## 1.85.0 (the owner's: "응애는 지상으로 걸어다니고, 항상 주인공의 시야에 있을 필요가 없어. AI 는 자율, 협동 2가지로 하고 게임중에도
+## 바꿀수 있게해. 그리고 응애는 레이저 포인트 라이플을 들고 쏘는거고, 명중률은 50% 이하로해. 지금보다 응애가 더 세지면 안돼.
+## 명중률을 10%까지 낮춰도 돼."; till then it floated at the right of your view and threw stars that never missed):
+## - It walks on the ground on its six little legs, three at a time as an insect does (MiteArt.mite's walking legs), at 0.45
+##   of its size in 4-3; it runs when it has fallen behind (RUN, faster than you sprint), goes round what is in its way by
+##   the enemies' own way to you (Phys.flow_dir) and is never in your way (NEAR_YOU). It need not be in your view: left
+##   far behind (LOST), stuck (STUCK) or on another floor, it is back by you while you do not see it (_home).
+## - Its mind (AI), one of two, switched in a fight with T (a pad's D-pad left) or in the pause menu, kept with the settings
+##   (Store.settings.palAi, "coop" the first; Game.pal_toggle):
+##   협동 (coop): it keeps by you, a little behind you on your right (SIDE, BACK), and fights only those after you, the one
+##     you hit last first (Enemies.struck);
+##   자율 (free): it goes its own way within LEASH of you, hunting whoever it sees (one who has not noticed you too: its
+##     shots wake him and those near him, as yours do), keeping RANGE from whom it fights and stepping aside now and then
+##     (where it still sees him); out of its sight he is hunted a while (HUNT); with nobody to fight it scouts ahead of you.
+## - It holds 응애's laser pointer rifle (LaserArt, its own: no hands; its flash and its module's light as yours, its parts too small to see at its size left out) and fires
+##   bursts of BURST green bolts, one each 0.09 s as the rifle does, then rests 0.9 to 1.3 s: 40 a bolt that hits. A bolt
+##   hits HIT.x of the time at HIT_NEAR m and nearer, falling to HIT.y at its reach (SHOT.reach, 40 m); a miss goes by a
+##   little to one side or over and burns where it strikes behind. So it does at most 61 a second to whom it fights (52 on
+##   average, close by), and its stars did 89: never stronger than it was. What it fells is yours: it counts and pays as
+##   yours (never as a shot to the head). Never through you: with you in its line it holds its fire (and steps aside).
 ## - Health 1000 (its bar ours, blue, over it once it is hurt). The enemies' rounds and blasts hurt it as they do you (your
 ##   own never do); the gunmen and the ship's robots now and then (LURE) shoot at it instead of you when it is the nearer
-##   and they see it. Bites, blades and charges cannot reach it up there.
-## - At nought it cries, drops and is gone in a puff for the rest of the fight; the next fight it is back, whole.
-## Its voice is 응애's own from 4-3 (mite_star, mite_star_hit, mite_yay, mite_chitter, mite_cry, mite_poof): nothing new.
+##   and they see it. Bites, blades and charges are for you alone.
+## - At nought it cries, topples over and is gone in a puff for the rest of the fight; the next fight it is back, whole.
+## Its voice is 응애's own from 4-3 (mite_yay, mite_chitter, mite_cry, mite_poof), its shots the laser rifle's (shot_laser,
+## laser_hit): nothing new.
 
 const HP := 1000.0
-const SCALE := 0.3                 # its size (the bare mite in 4-3 is 1; it comes out of its saucer at 0.62)
+const SCALE := 0.45                # its size (the bare mite in 4-3 is 1; it comes out of its saucer at 0.62)
 const MID := 0.55                  # its body's middle over the model's foot, at scale 1 (MiteArt._fluff)
-const SIDE := 1.4                  # where it floats: this far right of your eye,
-const AHEAD := 2.0                 # this far ahead (35 degrees off the middle of the view: in it on a 4:3 screen and wider),
-const LIFT := 0.25                 # and this far over it (m): over the heads of those standing a few metres off
-const FOLLOW := 7.0                # how fast it comes after that place (the gap closing by 1 - exp(-FOLLOW dt))
+const FOOT := MID * SCALE          # ...its middle over the ground
 const BODY := 0.6 * SCALE          # its body's radius, to what is shot or goes off at it (the fluff ball 0.64 x 0.5 at scale 1)
 const BAR_UP := 0.84 * SCALE       # its health bar over its middle
-const STAR := {"dmg": 40.0, "every": 0.45, "speed": 32.0, "reach": 40.0, "turn": 8.0, "size": 0.42, "life": 2.0}
-const MAX_STARS := 8
+const R := 0.26                    # how wide it is to the walls (m), and how tall (TALL)
+const TALL := 0.5
+const WALK := 5.4                  # its walk (m/s, your own) ...
+const RUN := 9.0                   # ... and its run, once it is more than 5 m from where it is going (you sprint at 8.2)
+const SIDE := 1.6                  # 협동: its place by you, this far to your right
+const BACK := 1.3                  # ... and this far behind you
+const NEAR := 0.8                  # near enough to where it is going: it stands there
+const NEAR_YOU := 1.0              # never nearer you than this (m)
+const LEASH := 22.0                # 자율: how far from you it goes
+const RANGE := Vector2(8.0, 16.0)  # 자율: how far it keeps from whom it fights
+const LOST := 30.0                 # farther from you than this ...
+const STUCK := 3.0                 # ... or this many seconds against a wall, or 2 s on another floor: back by you, unseen
+const STRIDE := 0.3                # a step (m): its legs go round once in two
+const SHOT := {"dmg": 40.0, "every": 0.09, "reach": 40.0}
+const BURST := 4
+const REST := Vector2(0.9, 1.3)    # its rest between bursts (s)
+const HIT := Vector2(0.45, 0.15)   # a bolt's chance to hit: at HIT_NEAR m and nearer, and at its reach (straight between)
+const HIT_NEAR := 8.0
+const HUNT := 4.0                  # 자율: how long it goes after whom it fights once he is out of its sight (s)
 const LURE := 0.35                 # how often a gunman or a robot who sees it nearer than you shoots at it instead (each burst)
-const COLS := [Color(1.0, 0.86, 0.35), Color(1.0, 0.62, 0.9), Color(0.6, 0.9, 1.0)]
+const MODES := {"coop": "협동", "free": "자율"}
+const MODE_SAY := {"coop": "곁에서 함께 싸웁니다", "free": "스스로 적을 찾아 싸웁니다"}
+# how it holds its rifle (in its own frame at scale 1: its face to +z): the rifle's hold (its grip) and how big it is, its
+# shoulders as it holds it, and the arm's length to its round hand (MiteArt._arm)
+const GRIP := Vector3(0.1, 0.3, 0.42)
+const RIFLE_K := 1.8               # (0.58 m at its size: about twice its round body)
+const TOO_SMALL := ["glass", "trigger", "bolt", "spent", "case", "cases"]   # its rifle's parts too small to see at its size (a draw each)
+const RIFLE_FAR := 25.0            # its rifle drawn out to this far from you (a few pixels past it; the first-person rifle's detail)
+const SHOULDER_R := Vector3(0.44, 0.38, 0.3)
+const SHOULDER_L := Vector3(-0.4, 0.34, 0.36)
+const ARM := 0.33
 
 var game: Game; var en: Enemies; var player: Player; var fx: Fx
 var hp := HP
 var up := true                     # in the fight (false: fallen, gone for the rest of it)
+var foot := Vector3.ZERO           # where it stands
 var pos := Vector3.ZERO            # its middle (where shots and blasts are measured to)
 var yaw := 0.0
+var vel := Vector3.ZERO            # how it walks (m/s, along the ground)
 var M: Dictionary                  # its model (MiteArt.mite)
+var rifle: Node3D                  # its laser rifle (LaserArt)
 var bar: HpBar
 var target: Enemies.Foe = null
-var stars: Array = []              # in flight: {p, v, life, c, e}
-var thrown := 0; var landed := 0; var felled := 0   # (for the checks: stars thrown, stars that struck someone, and who fell to one)
-var _mm: MultiMeshInstance3D
-var _spin := 0.0; var _look_t := 0.0; var _cd := 0.6; var _throw_t := 0.0; var _cheer := 0.0; var _ouch := 0.0; var _ouch_snd := 0.0
-var _fall := -1.0; var _vy := 0.0; var _said := false
+var roll: Callable = Callable()    # (the checks: a bolt's roll, 0 to 1; else randf)
+var fired := 0; var landed := 0; var felled := 0; var homes := 0   # (for the checks: bolts, those that hit, who fell to one, and its hops back to you)
+var _t := 0.0; var _look_t := 0.0; var _cd := 0.6; var _burst := 0; var _shot_t := 0.0; var _since := 9.0
+var _cheer := 0.0; var _ouch := 0.0; var _ouch_snd := 0.0; var _hop := 0.0; var _kick := 0.0
+var _fall := -1.0; var _said := false; var _won := false
+var _ph := 0.0; var _amp := 0.0; var _stuck := 0.0; var _away := 0.0; var _side_t := 0.0; var _side := 0.0
+var _roam := Vector3.INF; var _roam_t := 0.0; var _strafe := 0.0; var _strafe_t := 0.0; var _aim_ok := false; var _pitch := 0.0
+var _sees := false; var _lost_t := 0.0   # (whom it fights in its sight at its last look; 자율: how long he has been out of it)
 
 ## whether 응애 fights beside you in this stage: spared in 4-3 (the latest answer there), and stages 1 to 4 but 4-3
 static func joins(stage_: int) -> bool:
@@ -52,143 +96,292 @@ static func joins(stage_: int) -> bool:
 	var tag := str(Store.STAGE_TAG.get(stage_, ""))
 	return tag != "" and int(tag.left(1)) >= 1 and int(tag.left(1)) <= 4
 
+## its mind now: "coop" (협동) or "free" (자율)
+static func mode() -> String: return "free" if str(Store.settings.get("palAi", "coop")) == "free" else "coop"
+
 ## 응애 made for a fight (Game.begin), at `at` (its middle) or at its place by you
 static func make(g: Game, at = null) -> MitePal:
 	var p := MitePal.new(); p.name = "MitePal"; p.game = g; p.en = g.enemies; p.player = g.player; p.fx = g.fx
 	g.enemies.add_child(p)
-	p.M = MiteArt.mite(p, SCALE); (p.M.g as Node3D).position = Vector3(0, -MID * SCALE, 0)
+	p.M = MiteArt.mite(p, SCALE, true); (p.M.g as Node3D).position = Vector3(0, -FOOT, 0)
 	for n in (p.M.g as Node3D).find_children("*", "GeometryInstance3D", true, false): (n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	p.pos = at if at is Vector3 else spot(null, g.player); p.position = p.pos; p.yaw = g.player.yaw + PI; p.rotation.y = p.yaw
+	(p.M.body as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON   # (its round body alone casts one: it stands on the ground)
+	p.rifle = LaserArt.build(); (p.M.g as Node3D).add_child(p.rifle)
+	for nm: String in ["rhand", "rindex", "lhand"] + TOO_SMALL: (p.rifle.get_node(nm) as Node3D).visible = false
+	for n in p.rifle.find_children("*", "GeometryInstance3D", true, false):
+		var gi := n as GeometryInstance3D; gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; gi.visibility_range_end = RIFLE_FAR; gi.visibility_range_end_margin = 2.0
+	var mid: Vector3 = at if at is Vector3 else spot(null, g.player)
+	p.foot = Vector3(mid.x, Phys.ground_at(mid.x, mid.y, mid.z, R), mid.z)
+	p.pos = p.foot + Vector3(0, FOOT, 0); p.position = p.pos; p.yaw = g.player.yaw + PI; p.rotation.y = p.yaw
 	p.bar = HpBar.new(HpBar.OURS); p.bar.base = 0.55; p.bar.top_level = true; p.add_child(p.bar); p.bar.visible = false
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true
-	var q := QuadMesh.new(); q.size = Vector2.ONE * float(STAR.size); mm.mesh = q; mm.instance_count = MAX_STARS; mm.visible_instance_count = 0
-	p._mm = MultiMeshInstance3D.new(); p._mm.top_level = true; p._mm.multimesh = mm; p._mm.material_override = MiteArt.star_mat()
-	p._mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; p._mm.custom_aabb = AABB(Vector3(-400, -80, -400), Vector3(800, 240, 800)); p.add_child(p._mm)
+	p._hold(); p._pose_rifle()
 	return p
 
-## where it floats: to your right, a little ahead and over your eye (from the camera, as you look; without one, from where you
-## stand), and in short of a wall between
-static func spot(cam: Camera3D, P: Player) -> Vector3:
-	var eye := P.pos + Vector3(0, Player.EYE, 0); var f := Vector3(-sin(P.yaw), 0, -cos(P.yaw))
-	if cam != null and cam.is_inside_tree():
-		eye = cam.global_position; var b := cam.global_basis; var cf := Vector3(-b.z.x, 0, -b.z.z)
-		if cf.length() > 0.05: f = cf.normalized()
-	var r := Vector3(-f.z, 0, f.x)
-	var want := eye + r * SIDE + f * AHEAD + Vector3(0, LIFT, 0); var d := want - eye; var l := d.length()
-	if Phys.raycast_static(eye, d / l, l + BODY): want = eye + d / l * maxf(0.35, Phys.rh_t - BODY - 0.05)
-	return want
+## its place by you (협동's): to your right and a little behind you, on the ground (its middle), in short of a wall between
+static func spot(_cam: Camera3D, P: Player) -> Vector3:
+	var f := Vector3(-sin(P.yaw), 0, -cos(P.yaw)); var r := Vector3(-f.z, 0, f.x)
+	var want := P.pos + r * SIDE - f * BACK
+	var from := P.pos + Vector3(0, 0.5, 0); var d := want - P.pos; var l := d.length()
+	if l > 0.01 and Phys.raycast_static(from, d / l, l + R): want = P.pos + d / l * maxf(0.0, Phys.rh_t - R - 0.05)
+	return Vector3(want.x, Phys.ground_at(want.x, P.pos.y + 0.5, want.z, R) + FOOT, want.z)
 
-## the middle of an enemy's body, where a star goes
+## the middle of an enemy's body, where it aims
 static func aim_at(e: Enemies.Foe) -> Vector3:
 	return Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.55), e.pos.z)
 
-## whom it may throw at: after you, there to be seen, and not out of it (down, caged, sealed, calm, your mount; stage 5's toys
-## and stage 6's peoples are never in a fight it is in)
+## a bolt's chance to hit someone d m off: HIT.x at HIT_NEAR and nearer, down to HIT.y at its reach (never over 50 %)
+static func hit_chance(d: float) -> float:
+	return lerpf(HIT.x, HIT.y, clampf((d - HIT_NEAR) / (float(SHOT.reach) - HIT_NEAR), 0.0, 1.0))
+
+## whom it may fight: there to be seen and not out of it (down, caged, sealed, a calm or tamed beast, your mount; stage 5's toys
+## and stage 6's peoples are never in a fight it is in); 협동 only one after you, 자율 anyone
 func fair(e: Enemies.Foe) -> bool:
-	return e.alive and e.g != null and e.g.visible and not e.downed and not e.ridden and not e.caged and not e.sealed and not e.toy and not e.folk \
-		and not en.calm(e) and (e.alert or e.angry or e.fury)
+	if not (e.alive and e.g != null and e.g.visible and not e.downed and not e.ridden and not e.caged and not e.sealed and not e.toy and not e.folk and not en.calm(e)): return false
+	return mode() == "free" or e.alert or e.angry or e.fury
 
 func update(dt: float) -> void:
-	_spin += dt; _ouch = maxf(0.0, _ouch - dt); _ouch_snd = maxf(0.0, _ouch_snd - dt); _cheer = maxf(0.0, _cheer - dt); _throw_t = maxf(0.0, _throw_t - dt)
-	_stars(dt)
-	if not up: _down(dt); return
+	_t += dt; _ouch = maxf(0.0, _ouch - dt); _ouch_snd = maxf(0.0, _ouch_snd - dt); _cheer = maxf(0.0, _cheer - dt); _hop = maxf(0.0, _hop - dt)
+	_kick = maxf(0.0, _kick - dt * 9.0); _since += dt
+	if not up: _down(dt); _pose_rifle(); return
 	if not _said:
-		_said = true; game.say_feed("응애가 함께 싸웁니다 · 체력 " + Store.won(roundi(HP)).trim_suffix("원"))
-	var cam: Camera3D = en.cam
-	var want := spot(cam, player) + Vector3(0, sin(_spin * 2.2) * 0.06, 0)   # (bobbing as it floats)
-	pos = pos.lerp(want, 1.0 - exp(-FOLLOW * dt)); position = pos
+		_said = true; game.say_feed(start_line())
 	_look_t -= dt
 	if _look_t <= 0.0: _look_t = 0.25; target = _pick()
 	if target != null and not fair(target): target = null
-	# it looks at whom it throws at; else round at you (its face to be seen), a little to the front
-	var eye: Vector3 = cam.global_position if (cam != null and cam.is_inside_tree()) else player.pos + Vector3(0, Player.EYE, 0)
-	var at: Vector3 = aim_at(target) if target != null else eye
-	var wy := atan2(at.x - pos.x, at.z - pos.z)
-	if target == null: wy = lerp_angle(wy, player.yaw + PI, 0.3)
-	yaw = lerp_angle(yaw, wy, 1.0 - exp(-8.0 * dt)); rotation.y = yaw
-	var mood := "happy" if (target == null or game.ended or _cheer > 0.0) else "angry"
-	if hp < HP * 0.3 and _cheer <= 0.0: mood = "beg"   # (its health low: tears, its mouth wavering)
-	if str(M.get("mood", "")) != mood: MiteArt.face(M, mood)
-	MiteArt.move(M, _spin, "cheer" if (_cheer > 0.0 or game.ended) else ("wave" if _spin < 1.6 else ""))
-	if _throw_t > 0.0: (M.arms[1] as Node3D).rotation = Vector3(0, 0, -0.3 + 1.9 * (_throw_t / 0.18))   # (its right arm: up, and down as the star goes)
-	var sq := 1.0 - 0.18 * (_ouch / 0.25); (M.g as Node3D).scale = Vector3(SCALE / sqrt(sq), SCALE * sq, SCALE / sqrt(sq))   # (a hit squashes it a moment)
+	_lost_t = _lost_t + dt if target != null and not _sees else 0.0
+	_walk(dt)
+	_face(dt)
+	_shoot(dt)
+	if game.ended and not _won and game.result == "clear": _won = true; _hop = 0.35; _cheer = 2.0; Snd.play("mite_yay", 0.8, pos)   # (won: a hop for joy)
+	_pose_rifle()
+	_animate(dt)
 	if bar.visible: bar.global_position = pos + Vector3(0, BAR_UP, 0)
-	_cd -= dt
-	if target != null and _cd <= 0.0 and not game.ended and stars.size() < MAX_STARS: _throw(target); _cd = float(STAR.every)
 
-## the nearest it may throw at within its reach and in its sight (the one it has kept while it still can)
+## what it says as the fight starts: its health and its mind, and how to change it (Game.pal_how: the key or button, or the
+## pause menu on a touch screen)
+func start_line() -> String:
+	var how := str(game.pal_how.call()) if game.pal_how.is_valid() else ""
+	return "응애가 함께 싸웁니다 · 체력 " + Store.won(roundi(HP)).trim_suffix("원") + " · AI " + MODES[mode()] + (" · " + how + " 바꿈" if how != "" else "")
+
+## its mind changed (Game.pal_toggle): it says so, chirps, and looks again for whom to fight
+func mode_changed() -> void:
+	target = null; _look_t = 0.0; _burst = 0; _roam = Vector3.INF; _stuck = 0.0
+	game.say_feed("응애 AI: " + MODES[mode()] + " · " + MODE_SAY[mode()])
+	if up: Snd.play("mite_chitter", 0.7, pos); _hop = 0.35
+
+## the nearest it may fight within its reach and in its sight (the one it fights kept while it still can; 협동: the one you hit
+## last, when it may and sees him)
 func _pick() -> Enemies.Foe:
-	var R: float = STAR.reach
-	if target != null and fair(target) and pos.distance_to(aim_at(target)) < R and Phys.line_of_sight(pos, aim_at(target)): return target
+	var R2: float = SHOT.reach; var free := mode() == "free"; var eye := pos
+	var yours: Enemies.Foe = null if free else en.struck
+	if yours != null and fair(yours) and eye.distance_to(aim_at(yours)) < R2 and Phys.line_of_sight(eye, aim_at(yours)): return _saw(yours)
+	if target != null and fair(target) and eye.distance_to(aim_at(target)) < R2 and Phys.line_of_sight(eye, aim_at(target)): return _saw(target)
 	var near: Array = []
 	for e in en.list:
 		if not fair(e): continue
-		var d := pos.distance_to(aim_at(e))
-		if d < R: near.push_back([d, e])
+		var d := eye.distance_to(aim_at(e))
+		if d < R2: near.push_back([d, e])
 	near.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
 	for i in mini(6, near.size()):   # (the nearest six looked at: a wall in the way of each costs a look along the way)
-		if Phys.line_of_sight(pos, aim_at(near[i][1])): return near[i][1]
+		if Phys.line_of_sight(eye, aim_at(near[i][1])): return _saw(near[i][1])
+	_sees = false
+	if free and target != null and fair(target) and _lost_t < HUNT: return target   # (자율: out of its sight now, it goes after him a while)
 	return null
 
-func _throw(e: Enemies.Foe) -> void:
-	var c := aim_at(e); var t := pos.distance_to(c) / float(STAR.speed)
-	var lead := c + Vector3(e.vel.x, 0, e.vel.z) * t * 0.6   # (where it is going, a little: the star curves the rest)
-	var from := pos + (lead - pos).normalized() * (BODY + 0.05)
-	stars.push_back({"p": from, "v": (lead - from).normalized() * float(STAR.speed), "life": float(STAR.life), "c": COLS[thrown % COLS.size()], "e": e})
-	thrown += 1; _throw_t = 0.18; Snd.play("mite_star", 0.55, from)
+## whom it fights, in its sight now
+func _saw(e: Enemies.Foe) -> Enemies.Foe:
+	if e != target: _lost_t = 0.0
+	_sees = true; return e
 
-## the stars in flight: on, curving after whom they were thrown at; on what they meet, an enemy or a wall
-func _stars(dt: float) -> void:
-	for i in range(stars.size() - 1, -1, -1):
-		var s: Dictionary = stars[i]; s.life = float(s.life) - dt
-		var p: Vector3 = s.p; var v: Vector3 = s.v; var e = s.e
-		if e != null and e.alive and not e.downed:
-			var vn := v.normalized(); var want := (aim_at(e) - p).normalized(); var ang := vn.angle_to(want)
-			if ang > 1e-4: v = vn.slerp(want, minf(1.0, float(STAR.turn) * dt / ang)) * float(STAR.speed)
-		var step := v.length() * dt; var vd := v / maxf(v.length(), 0.001)
-		var wall := Phys.raycast_static(p, vd, step); var reach := Phys.rh_t if wall else step
-		var hit := _meets(p, vd, reach)
-		if not hit.is_empty():
-			_strike(hit.e, p + vd * float(hit.t), vd); stars.remove_at(i); continue
-		p += vd * reach; s.p = p; s.v = v
-		if wall or float(s.life) <= 0.0 or p.y < Phys.floor_y(p.x, p.z):
-			if fx and float(s.life) > 0.0: fx.sparks(p, 3, [(s.c as Color).r, (s.c as Color).g, (s.c as Color).b], 2.0)
-			stars.remove_at(i); continue
-		if fx and randf() < dt * 25.0: fx.glow(p, Vector3.ZERO, 0.18, 0.12, 0.02, s.c)   # (a few sparkles behind it)
-	_draw_stars()
+# ---- walking ----
+## where it is going now (on the ground): 협동 its place by you (and a step aside when you are in its line); 자율 a spot RANGE
+## from whom it fights (stepping aside now and then), or one ahead of you it scouts; never past LEASH of you
+func _goal(dt: float) -> Vector3:
+	var P := player.pos; var f := Vector3(-sin(player.yaw), 0, -cos(player.yaw)); var r := Vector3(-f.z, 0, f.x)
+	if mode() == "coop":
+		var g := P + r * SIDE - f * BACK
+		if _side_t > 0.0: g += r * _side
+		return g
+	var g2: Vector3
+	if target != null:
+		var tp: Vector3 = target.pos; var away := Vector2(foot.x - tp.x, foot.z - tp.z); var l := away.length()
+		var dv := away / maxf(l, 0.01); var want := clampf(l, RANGE.x, RANGE.y) if _sees else minf(l, RANGE.x)   # (out of its sight: nearer him)
+		_strafe_t -= dt
+		if _strafe_t <= 0.0:   # (a step aside now and then, only where it would still see him)
+			_strafe_t = randf_range(1.6, 2.6); _strafe = randf_range(-3.0, 3.0)
+			var to := Vector2(tp.x, tp.z) + dv * want + Vector2(-dv.y, dv.x) * _strafe
+			if not Phys.line_of_sight(Vector3(to.x, foot.y + FOOT, to.y), aim_at(target)): _strafe = 0.0
+		var side := Vector2(-dv.y, dv.x) * (_strafe if _sees else 0.0); var at := Vector2(tp.x, tp.z) + dv * want + side
+		g2 = Vector3(at.x, foot.y, at.y)
+	else:
+		_roam_t -= dt
+		if not _roam.is_finite() or _roam_t <= 0.0 or Vector2(_roam.x - foot.x, _roam.z - foot.z).length() < NEAR * 2.0:
+			_roam_t = randf_range(3.0, 5.0); _roam = P + f * randf_range(6.0, 14.0) + r * randf_range(-6.0, 6.0)
+		g2 = _roam
+	var off := Vector2(g2.x - P.x, g2.z - P.z)
+	if off.length() > LEASH: off = off.normalized() * LEASH; g2 = Vector3(P.x + off.x, g2.y, P.z + off.y)
+	return g2
 
-## the first enemy a star going from p along d meets within far: {e, t}, or nothing (only those near its way looked at closely)
-func _meets(p: Vector3, d: Vector3, far: float) -> Dictionary:
-	var best := far; var hit: Enemies.Foe = null
-	for e in en.list:
-		if not e.alive or e.ridden or e.downed: continue
-		if Vector2(e.pos.x - p.x, e.pos.z - p.z).length() > far + 3.0 * e.scale + e.R: continue
-		for q in e.parts:
-			var c := en.part_centre(e, q); var oc := p - c; var r: float = float(q.r) * e.scale + 0.1
-			var b := oc.dot(d); var cc := oc.length_squared() - r * r; var disc := b * b - cc
-			if disc < 0.0: continue
-			var t := -b - sqrt(disc)
-			if t < 0.0: t = 0.0 if cc <= 0.0 else -b + sqrt(disc)
-			if t >= 0.0 and t <= best: best = t; hit = e
-	return {} if hit == null else {"e": hit, "t": best}
+func _walk(dt: float) -> void:
+	var P := player.pos; var goal := _goal(dt)
+	var to := Vector2(goal.x - foot.x, goal.z - foot.z); var d := to.length()
+	var sp := 0.0 if d < NEAR else lerpf(WALK, RUN, clampf((d - 5.0) / 5.0, 0.0, 1.0))
+	if _burst > 0: sp *= 0.5   # (it slows as it fires)
+	var dir := to / maxf(d, 0.001)
+	if sp > 0.0 and _stuck > 0.4:   # (a wall in its way: round it, the way the enemies come to you, when it is going your way)
+		var fd := Phys.flow_dir(foot.x, foot.z)
+		if fd != Vector2.ZERO and fd.dot(Vector2(P.x - foot.x, P.z - foot.z)) > 0.0: dir = fd
+	var you := Vector2(foot.x - P.x, foot.z - P.z); var yl := you.length()   # (never into you: pushed aside, round you)
+	var push := Vector2.ZERO
+	if yl < NEAR_YOU: push = (you / maxf(yl, 0.001) if yl > 0.01 else Vector2(cos(_t), sin(_t))) * (NEAR_YOU - yl) * 6.0
+	var want := Vector2(dir.x * sp, dir.y * sp) + push
+	vel = vel.lerp(Vector3(want.x, 0, want.y), 1.0 - exp(-12.0 * dt))
+	var was := foot
+	var res := Phys.move_xz(foot, vel.x * dt, vel.z * dt, R, TALL, 0.45); foot = res[0]
+	var gy := Phys.ground_at(foot.x, foot.y, foot.z, R)
+	foot.y = gy if foot.y <= gy + 0.02 else maxf(gy, foot.y - 9.0 * dt)   # (down a step it drops, quickly)
+	var moved := Vector2(foot.x - was.x, foot.z - was.z).length()
+	_stuck = _stuck + dt if (bool(res[1]) and sp > 0.0 and moved < sp * dt * 0.5) else maxf(0.0, _stuck - dt * 2.0)
+	_away = _away + dt if absf(foot.y - P.y) > 2.2 else 0.0
+	_ph += moved / STRIDE * PI; _amp = lerpf(_amp, clampf(moved / maxf(dt, 0.001) / WALK, 0.0, 1.0), 1.0 - exp(-10.0 * dt))
+	_side_t = maxf(0.0, _side_t - dt)
+	if (Vector2(foot.x - P.x, foot.z - P.z).length() > LOST or _stuck > STUCK or _away > 2.0) and not seen(): _home()
+	pos = foot + Vector3(0, FOOT, 0); position = pos
 
-## a star strikes someone: a burst of its colour; the harm if it is one it may fight (as yours; never a head's)
-func _strike(e: Enemies.Foe, at: Vector3, dir: Vector3) -> void:
-	landed += 1
-	if fx: fx.sparks(at, 7, [1.0, 0.85, 0.45], 3.0)
-	Snd.play("mite_star_hit", 0.6, at)
-	if en.calm(e) or e.toy or e.folk or e.caged: return   # (a calm beast, one behind bars: the star bursts on it, no harm done)
-	if en.damage(e, float(STAR.dmg), at, dir, false):
-		felled += 1; _cheer = 0.9
-		if felled % 3 == 1: Snd.play("mite_yay", 0.5, pos)
+## whether you can see it now (in your view, nothing in between)
+func seen() -> bool:
+	var cam: Camera3D = en.cam
+	if cam == null or not cam.is_inside_tree(): return false
+	return cam.is_position_in_frustum(pos) and Phys.line_of_sight(cam.global_position, pos)
 
-func _draw_stars() -> void:
-	var mm := _mm.multimesh; mm.visible_instance_count = stars.size()
-	if stars.is_empty(): return
-	var cam: Camera3D = en.cam; var cb := cam.global_basis if (cam != null and cam.is_inside_tree()) else Basis.IDENTITY
-	for i in stars.size():
-		var s: Dictionary = stars[i]
-		mm.set_instance_transform(i, Transform3D(cb * Basis(Vector3.BACK, _spin * 9.0 + i * 1.3), s.p)); mm.set_instance_color(i, s.c)
+## back by you, where you do not see it (behind you first): a free spot on your floor, in your sight of the way
+func _home() -> void:
+	var P := player.pos; var f := Vector3(-sin(player.yaw), 0, -cos(player.yaw)); var r := Vector3(-f.z, 0, f.x)
+	var eye := P + Vector3(0, 1.0, 0); var best := Vector3.INF
+	for w: Vector2 in [Vector2(0.6, -2.2), Vector2(-0.6, -2.2), Vector2(1.8, -1.6), Vector2(-1.8, -1.6), Vector2(2.2, 0.0), Vector2(-2.2, 0.0), Vector2(0.0, -1.2)]:
+		var at := P + r * w.x + f * w.y
+		var gy := Phys.ground_at(at.x, P.y + 0.5, at.z, R)
+		if absf(gy - P.y) > 0.6 or Phys.collide_at(at.x, gy + 0.05, at.z, R, TALL) != null: continue
+		var c := Vector3(at.x, gy + FOOT, at.z)
+		if not Phys.line_of_sight(eye, c): continue
+		best = Vector3(at.x, gy, at.z)
+		if en.cam == null or not en.cam.is_inside_tree() or not en.cam.is_position_in_frustum(c): break   # (out of your view: there)
+	if not best.is_finite(): best = Vector3(P.x, Phys.ground_at(P.x, P.y + 0.5, P.z, R), P.z) - f * 0.6
+	foot = best; vel = Vector3.ZERO; _stuck = 0.0; _away = 0.0; _roam = Vector3.INF; homes += 1
+
+# ---- aiming and shooting ----
+## it faces whom it fights (else the way it walks, else your way); its rifle rises or dips to him
+func _face(dt: float) -> void:
+	var wy := yaw
+	if target != null:
+		var c := aim_at(target); wy = atan2(c.x - pos.x, c.z - pos.z)
+		var hd := Vector2(c.x - pos.x, c.z - pos.z).length(); _pitch = lerpf(_pitch, clampf(atan2(c.y - (pos.y - 0.05), hd), -0.9, 0.9), 1.0 - exp(-12.0 * dt))
+	else:
+		_pitch = lerpf(_pitch, 0.0, 1.0 - exp(-6.0 * dt))
+		if Vector2(vel.x, vel.z).length() > 0.6: wy = atan2(vel.x, vel.z)
+		else: wy = player.yaw + PI
+	yaw = lerp_angle(yaw, wy, 1.0 - exp(-10.0 * dt)); rotation.y = yaw
+	_aim_ok = target != null and absf(angle_difference(yaw, wy)) < 0.25
+
+## a burst when it has someone to fight in front of it and its rest is over; a bolt each SHOT.every through it; never with you
+## in its line (it steps aside then: 협동 further to your right or left)
+func _shoot(dt: float) -> void:
+	_cd -= dt
+	if game.ended: _burst = 0; return
+	if _burst > 0:
+		_shot_t -= dt
+		if _shot_t > 0.0: return
+		if target == null or not fair(target) or not _sees or not clear(muzzle(), aim_at(target)): _burst = 0; _cd = 0.3; return
+		_fire(target); _burst -= 1; _shot_t += float(SHOT.every)   # (the rest carried: one each 0.09 s, whatever the frame rate)
+		if _burst == 0: _cd = randf_range(REST.x, REST.y); _shot_t = 0.0
+		return
+	if target == null or not _sees or not _aim_ok or _cd > 0.0: return
+	if not clear(muzzle(), aim_at(target)):
+		if _side_t <= 0.0: _side_t = 1.2; _side = 1.6 if randf() < 0.5 else -3.4   # (you in its way: a step aside)
+		return
+	_burst = BURST; _shot_t = 0.0; _shoot(0.0)
+
+## where its bolts leave the rifle (just out of its muzzle)
+func muzzle() -> Vector3: return rifle.global_transform * LaserArt.EXIT
+
+## whether a bolt from a to b keeps clear of you (by 0.6 m)
+func clear(a: Vector3, b: Vector3) -> bool:
+	var ab := b - a; var l2 := maxf(ab.length_squared(), 1e-6)
+	for h: float in [0.4, 1.0, 1.5]:
+		var p := player.pos + Vector3(0, h, 0); var t := clampf((p - a).dot(ab) / l2, 0.0, 1.0)
+		if (a + ab * t).distance_to(p) < 0.6: return false
+	return true
+
+## one bolt at e: it hits by its chance (hit_chance: the harm as yours, never a head's), else it goes by him and burns where it
+## strikes behind; a wall come between since its last look takes it
+func _fire(e: Enemies.Foe) -> void:
+	var mz := muzzle(); var c := aim_at(e); var d := mz.distance_to(c); var dir := (c - mz) / maxf(d, 0.001)
+	fired += 1; _since = 0.0; _kick = 1.0
+	Snd.play("shot_laser", 0.45, mz)
+	if Phys.raycast_static(mz, dir, maxf(0.0, d - 0.05)):   # (a wall come between since its last look: the bolt burns that)
+		var wend := mz + dir * Phys.rh_t
+		if fx: fx.burn(wend, Phys.rh_n, true, true); fx.laser_bolt(mz, wend)
+		return
+	var rr: float = float(roll.call()) if roll.is_valid() else randf()
+	if rr < hit_chance(d):
+		var at := c + Vector3(randf_range(-0.12, 0.12), randf_range(-0.15, 0.15), randf_range(-0.12, 0.12)) * e.scale
+		landed += 1
+		if fx: fx.laser_bolt(mz, at); fx.burn(at, -dir, false, true)
+		Snd.play("laser_hit", 0.5, at)
+		if en.calm(e) or e.toy or e.folk or e.caged: return   # (a calm beast, one behind bars: no harm done)
+		if en.damage(e, float(SHOT.dmg), at, dir, false):
+			felled += 1; _cheer = 0.9; _hop = 0.35
+			if felled % 3 == 1: Snd.play("mite_yay", 0.5, pos)
+		return
+	# a miss: by him, to one side or over his head, out of his body, on to what it strikes
+	var side := dir.cross(Vector3.UP); side = side.normalized() if side.length() > 0.01 else Vector3.RIGHT
+	var upv := side.cross(dir).normalized(); var a := randf_range(-PI * 0.15, PI * 1.15)   # (to a side or over: never into the ground at his feet)
+	var off := (side * cos(a) + upv * absf(sin(a))) * (maxf(e.R, 0.3) * e.scale + randf_range(0.35, 1.0))
+	var md := ((c + off) - mz).normalized(); var end := mz + md * 60.0
+	if Phys.raycast_static(mz, md, 60.0):
+		end = mz + md * Phys.rh_t
+		if fx: fx.burn(end, Phys.rh_n, true, true)
+	if fx: fx.laser_bolt(mz, end)
+
+# ---- its look ----
+## how it holds its rifle: its shoulders down at its front, its right hand on the grip, its left under the magazine
+func _hold() -> void:
+	var rx := rifle.transform
+	var grip: Vector3 = rx * (LaserArt.G_O + Vector3(0, -0.005, 0)); var under: Vector3 = rx * (LaserArt.MAG_C + Vector3(0, -0.02, 0))
+	_reach(M.arms[1], SHOULDER_R, grip); _reach(M.arms[0], SHOULDER_L, under)
+
+## an arm from its shoulder to a point (in the model's frame): the arm along +x to its hand (ARM long), drawn out to reach
+static func _reach(arm: Node3D, at: Vector3, to: Vector3) -> void:
+	var d := to - at; var l := maxf(d.length(), 0.05); var x := d / l
+	var y0 := Vector3.UP if absf(x.y) < 0.95 else Vector3.FORWARD
+	var z := x.cross(y0).normalized(); var y := z.cross(x)
+	arm.transform = Transform3D(Basis(x * clampf(l / ARM, 0.8, 1.8), y, z), at)
+
+## its rifle where it holds it, risen or dipped to whom it fights, kicked back a little by each bolt; its flash and the light on
+## its module (LaserArt.pose; its trigger, glass and cases too small to see at its size, not drawn)
+func _pose_rifle() -> void:
+	var kb := Vector3(0, 0.01, -0.06) * _kick
+	rifle.transform = Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, _pitch - 0.08 * _kick) * RIFLE_K, GRIP + kb)
+	LaserArt.pose(rifle, -1.0, 30.0, 30.0, _since)
+	for nm: String in TOO_SMALL: (rifle.get_node(nm) as Node3D).visible = false
+
+## a moment of its look: its legs stepping (three and three), its body bobbing and swaying as it walks, a hop when it fells
+## someone or its mind changes, a squash when it is hit, its face for how it is
+func _animate(_dt: float) -> void:
+	var g: Node3D = M.g
+	for i in 6:
+		var s := -1.0 if i < 3 else 1.0; var grp := ((i % 3) + (0 if s > 0.0 else 1)) % 2
+		var ph := _ph + grp * PI; var leg: Node3D = M.legs[i]
+		leg.rotation = Vector3(0, -s * 0.5 * _amp * sin(ph), s * 0.45 * _amp * maxf(0.0, cos(ph)))
+	var hop := sin(PI * (1.0 - _hop / 0.35)) * 0.1 if _hop > 0.0 else 0.0
+	g.position = Vector3(0, -FOOT + absf(sin(_ph)) * 0.02 * _amp + hop, -0.025 * _kick)
+	var sq := 1.0 - 0.18 * (_ouch / 0.25); g.scale = Vector3(SCALE / sqrt(sq), SCALE * sq, SCALE / sqrt(sq))
+	var mood := "happy" if (target == null or game.ended or _cheer > 0.0) else "angry"
+	if hp < HP * 0.3 and _cheer <= 0.0: mood = "beg"   # (its health low: tears, its mouth wavering)
+	if str(M.get("mood", "")) != mood: MiteArt.face(M, mood)
+	MiteArt.move(M, _t, "")
+	g.rotation = Vector3(0.12 * _amp, 0, sin(_ph) * 0.06 * _amp + (0.04 * sin(_t * 31.0) if mood == "beg" else 0.0))   # (it leans into its walk)
+	_hold()
 
 # ---- what hurts it ----
 ## an enemy's round through its body (Proj), or what a blast leaves of its harm here
@@ -212,24 +405,24 @@ func blast(c: Vector3, radius: float, dmg: float, full := 0.0, keep := 0.0) -> v
 
 ## a gunman or a robot about to fire a burst: at it instead of you? Now and then (roll under LURE), when it is the nearer of
 ## the two to him and he sees it
-func lure(e: Enemies.Foe, roll := -1.0) -> bool:
-	if not up or game.ended or (roll if roll >= 0.0 else randf()) >= LURE: return false
+func lure(e: Enemies.Foe, roll_ := -1.0) -> bool:
+	if not up or game.ended or (roll_ if roll_ >= 0.0 else randf()) >= LURE: return false
 	var from := Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.8), e.pos.z)
 	if from.distance_to(pos) >= from.distance_to(player.pos + Vector3(0, 1.2, 0)): return false
 	return Phys.line_of_sight(from, pos)
 
 # ---- fallen ----
 func _fell() -> void:
-	up = false; _fall = 0.0; _vy = 1.2; target = null; bar.visible = false; MiteArt.face(M, "cry")
+	up = false; _fall = 0.0; target = null; _burst = 0; bar.visible = false; MiteArt.face(M, "cry")
 	Snd.play("mite_cry", 0.8, pos)
 	game.say_feed("응애가 쓰러졌습니다 · 다음 싸움에서 다시 함께합니다")
 
-## crying, it drops to the floor and is gone in a puff of sparkles
+## crying, it topples over and is gone in a puff of sparkles
 func _down(dt: float) -> void:
 	if _fall < 0.0: return
-	_fall += dt; _vy -= 9.8 * dt
-	pos.y = maxf(Phys.floor_y(pos.x, pos.z) + MID * SCALE, pos.y + _vy * dt); position = pos
-	MiteArt.move(M, _spin, "")
+	_fall += dt
+	var g: Node3D = M.g; g.rotation = Vector3(0, 0, -minf(1.4, _fall * 4.0)); g.position = Vector3(0, -FOOT + 0.1 * minf(1.0, _fall * 4.0), 0)
+	MiteArt.move(M, _t, "")
 	if _fall >= 1.1:
 		_fall = -1.0; visible = false
 		if fx: fx.sparks(pos, 30, [1.0, 0.85, 0.95], 4.0); fx.puff(pos, 3, 0.8, 0.6)
@@ -237,4 +430,4 @@ func _down(dt: float) -> void:
 
 ## spared just now in 4-3 (Mite's "join"): here at your side, cheering
 func joined() -> void:
-	_cheer = 2.0; _said = true; MiteArt.face(M, "happy"); Snd.play("mite_yay", 1.0, pos)
+	_cheer = 2.0; _hop = 0.35; _said = true; MiteArt.face(M, "happy"); Snd.play("mite_yay", 1.0, pos)

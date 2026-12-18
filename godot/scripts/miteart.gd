@@ -250,6 +250,13 @@ static func saucer(parent: Node3D) -> Dictionary:
 const FUR := Color("8a5a2c"); const FUR_LIGHT := Color("b07b47"); const LIMB := Color("3a2418")
 ## its body: a fluffy brown ball, a lighter front, tufts all over; its six little legs under it
 static func _fluff(k: ArtKit) -> void:
+	_fur(k)
+	for i in 6:   # its little legs
+		var side := -1.0 if i < 3 else 1.0; var j := i % 3; var z := 0.18 - j * 0.2
+		k.paint(LIMB, 0.0, 0.8, ArtKit.SKIN); k.tube(ArtKit.bezier(Vector3(side * 0.3, 0.22, z), Vector3(side * 0.48, 0.18, z), Vector3(side * 0.56, 0.05, z), Vector3(side * 0.6, -0.02, z + 0.04), 6), [0.06, 0.055, 0.05, 0.045, 0.04, 0.04, 0.04], 6)
+		k.paint(LIMB, 0.0, 0.8, ArtKit.SKIN); k.ball(Vector3(side * 0.61, -0.02, z + 0.06), Vector3(0.07, 0.04, 0.09), 8, 5)
+## ...the ball alone (its legs their own: walking, MitePal 1.85.0)
+static func _fur(k: ArtKit) -> void:
 	k.paint(FUR, 0.0, 0.95, ArtKit.CLOTH); k.ball(Vector3(0, 0.55, 0), Vector3(0.64, 0.5, 0.54), 26, 14)
 	k.paint(FUR_LIGHT, 0.0, 0.95, ArtKit.CLOTH); k.ball(Vector3(0, 0.45, 0.2), Vector3(0.46, 0.34, 0.36), 20, 10)
 	var R := World.Rng.new(907)
@@ -258,10 +265,12 @@ static func _fluff(k: ArtKit) -> void:
 		var d := Vector3(cos(a) * rr, y, sin(a) * rr); var p := Vector3(0, 0.55, 0) + d * Vector3(0.64, 0.5, 0.54) * 0.97
 		if d.z > 0.25 and d.y < 0.75: continue   # (none on its face: its eyes, cheeks and mouth show)
 		k.paint(FUR if i % 3 else FUR_LIGHT.darkened(0.1), 0.0, 0.95, ArtKit.CLOTH); k.dome(p, d, R.rng(0.08, 0.13), R.rng(0.07, 0.16), 6)
-	for i in 6:   # its little legs
-		var side := -1.0 if i < 3 else 1.0; var j := i % 3; var z := 0.18 - j * 0.2
-		k.paint(LIMB, 0.0, 0.8, ArtKit.SKIN); k.tube(ArtKit.bezier(Vector3(side * 0.3, 0.22, z), Vector3(side * 0.48, 0.18, z), Vector3(side * 0.56, 0.05, z), Vector3(side * 0.6, -0.02, z + 0.04), 6), [0.06, 0.055, 0.05, 0.045, 0.04, 0.04, 0.04], 6)
-		k.paint(LIMB, 0.0, 0.8, ArtKit.SKIN); k.ball(Vector3(side * 0.61, -0.02, z + 0.06), Vector3(0.07, 0.04, 0.09), 8, 5)
+## one of its little legs out from its hip (at the origin) on its right (side 1) or left (-1), as _fluff has them
+static func _leg(k: ArtKit, side: float) -> void:
+	k.paint(LIMB, 0.0, 0.8, ArtKit.SKIN); k.tube(ArtKit.bezier(Vector3.ZERO, Vector3(side * 0.18, -0.04, 0), Vector3(side * 0.26, -0.17, 0), Vector3(side * 0.3, -0.24, 0.04), 6), [0.06, 0.055, 0.05, 0.045, 0.04, 0.04, 0.04], 6)
+	k.paint(LIMB, 0.0, 0.8, ArtKit.SKIN); k.ball(Vector3(side * 0.31, -0.24, 0.06), Vector3(0.07, 0.04, 0.09), 8, 5)
+## where each leg's hip is (left three, then right three, front to back): _fluff's legs
+static func hip_of(i: int) -> Vector3: return Vector3((-1.0 if i < 3 else 1.0) * 0.3, 0.22, 0.18 - (i % 3) * 0.2)
 static func _eye_white(k: ArtKit) -> void: k.paint(Color("ffffff"), 0.0, 0.12); k.ball(Vector3.ZERO, Vector3(0.2, 0.22, 0.12), 16, 10)
 static func _pupil(k: ArtKit) -> void:
 	k.paint(Color("1b0f0c"), 0.0, 0.08); k.ball(Vector3.ZERO, Vector3(0.14, 0.16, 0.05), 16, 10)
@@ -281,11 +290,16 @@ static func _arm(k: ArtKit) -> void:   # out along +x from the shoulder, a littl
 	k.paint(LIMB, 0.0, 0.8, ArtKit.SKIN); k.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0.14, -0.04, 0), Vector3(0.28, -0.02, 0)]), [0.065, 0.06, 0.055], 6)
 	k.paint(LIMB, 0.0, 0.8, ArtKit.SKIN); k.ball(Vector3(0.33, -0.01, 0), Vector3.ONE * 0.075, 10, 6)
 
-## the mite: {g, eyes: [white, pupil] x2, brows: [l, r], mouths: {smile, frown, wobble}, tears: [l, r], arms: [l, r]} at scale s
-static func mite(parent: Node3D, s := 1.0) -> Dictionary:
+## the mite: {g, eyes: [white, pupil] x2, brows: [l, r], mouths: {smile, frown, wobble}, tears: [l, r], arms: [l, r]} at scale s.
+## walks: its six legs as their own nodes, to step with (legs: left three then right three, front to back; MitePal, 1.85.0)
+static func mite(parent: Node3D, s := 1.0, walks := false) -> Dictionary:
 	var m := fur_mat(); var M := {}
 	var g := Node3D.new(); g.name = "Mite"; g.scale = Vector3.ONE * s; parent.add_child(g); M.g = g
-	_piece(g, "fluff", _fluff, m)
+	M.body = _piece(g, "fur" if walks else "fluff", _fur if walks else _fluff, m); M.legs = []
+	if walks:
+		for i in 6:
+			var side := -1.0 if i < 3 else 1.0
+			M.legs.push_back(_piece(g, "leg_r" if side > 0.0 else "leg_l", func(k: ArtKit) -> void: _leg(k, side), m, hip_of(i)))
 	M.eyes = []; M.brows = []; M.tears = []; M.arms = []
 	for sx: float in [-1.0, 1.0]:
 		var w := _piece(g, "eye_white", _eye_white, m, Vector3(sx * 0.21, 0.7, 0.44)); var p := _piece(g, "pupil", _pupil, m, Vector3(sx * 0.21, 0.69, 0.53)); M.eyes.push_back([w, p])

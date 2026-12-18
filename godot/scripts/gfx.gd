@@ -440,6 +440,9 @@ const PRIO_AO := 126         # the computer's ambient occlusion (AoView): multip
 const PRIO_HAND := 127       # what is see-through on the gun in hand (the muzzle flash, a scope's glass, a laser): after the occlusion
 const PRIO_SKY := -125       # then the sky dome and what stands in front of it without fog (skyline, red mast lights)
 const PRIO_BACKDROP := -124
+const PRIO_POOL := -101      # (1.85.0) stage 1's pools of lamplight on the ground (YardUltra.pool): the first of the see-through things
+                             # after those layers, under all the rest (until 1.84.0 among them at 0: the boot prints, after them, showed)
+const PRIO_PRINTS := -100    # (1.85.0) then the boot prints in stage 1's snow (BootPrints): they darken the pools' light, and nothing in the air
 const MAIN_ONLY := 19        # render layer of the full-screen layers: drawn for the main camera alone
 const IN_HAND := 18          # render layer of the gun in hand: not in the occlusion's depth picture
 const STAND_IN := 16         # render layer of what stands in for a body in the moon's shadow picture alone (MoonShadow's camera;

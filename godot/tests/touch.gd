@@ -514,7 +514,7 @@ func _skill_check() -> void:
 	var ui = main.ui; main.to_menu(); await _frames(2)
 	ui.open_sub("settings"); await get_tree().create_timer(0.4).timeout
 	var s_issues: Array = ui.audit(); var s_words: Array = ["효과음", "화면 흔들림", "번쩍임 줄이기", "움직임 줄이기"].filter(func(w): return _has_words(ui.screens.settings, w))
-	var s_none: Array = ["우클릭 조준 전환", "Shift 달리기 전환"].filter(func(w): return _has_words(ui.screens.settings, w))   # (a phone has no right button nor Shift)
+	var s_none: Array = ["우클릭 조준 고정", "Shift 달리기 전환"].filter(func(w): return _has_words(ui.screens.settings, w))   # (a phone has no right button nor Shift)
 	ui.close_sub(); await _frames(2)
 	check("1.74.0 (the skill's 3 and 9d): the settings on the phone have the new rows (효과음 apart from 음악, 화면 흔들림, 번쩍임 줄이기, 움직임 줄이기; not a computer's toggles for the right button and Shift), nothing off the screen, squeezed, smaller than a finger or on another",
 		s_words.size() == 4 and s_none.is_empty() and s_issues.is_empty(), [s_words, s_none, s_issues])

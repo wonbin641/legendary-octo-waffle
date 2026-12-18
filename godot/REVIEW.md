@@ -7,8 +7,8 @@
 스테이지 1(부두)의 맵만 떼어 다른 AI가 다시 만들어 보게 한 묶음은 `download/stage1-map.md`입니다
 (<https://wonbin641.github.io/legendary-octo-waffle/download/stage1-map.md>). three.js r128 HTML 보기 프로그램과 Godot 독립 프로젝트의
 코드, 위에서 본 지도, 그림이 들어 있습니다(1.81.0 때의 코드). 이 판의 주인이 그 묶음으로 만든 "울트라" 판(`Stage1_Map_Ultra.md`,
-원본 그대로 `tools/stage1_ultra/stage1-map-ultra.html`)을 받아 1.82.0부터 스테이지 1은 그 모습(눈 오는 밤)으로, 1.83.0부터 1-1과 1-2는 그 파일의 다른 분위기(푸른 새벽, 비 온 뒤 밤)로
-그립니다: `yard_ultra.gd`.
+원본 그대로 `tools/stage1_ultra/stage1-map-ultra.html`)을 받아 1.82.0부터 스테이지 1은 그 모습(눈 오는 밤)으로, 1.83.0부터 1-1과 1-2는 그 파일의 다른 분위기(1.85.0부터 둘 다 원본 밤)로
+그립니다: `yard_ultra.gd`. 1.85.0부터 스테이지 1의 눈 위에 발자국이 남습니다: `bootprints.gd`.
 
 ## 한눈에
 
@@ -51,9 +51,9 @@
    `music.gd`(배경 음악: 스테이지 1의 테마곡, 스테이지 5의 행진곡, 종족 전투와 6-2의 음악)
 1. **게임 루프와 전투**: `main.gd`(화면 상태, 입력, 터치, 프레임), `pad.gd`(게임패드: 버튼이 대신하는 키의 표, 스틱 데드존, 버튼 이름, 1.71.0), `game.gd`(스테이지 진행, 처치·돈·결과), `player.gd`,
    `guns.gd`, `proj.gd`(유탄·로켓·적의 탄), `loot.gd`, `phys.gd`(충돌 상자·길 찾기 격자·광선), `picture.gd`(3D를 따로 그리는 뷰포트), `reward.gd`(보스 상자에서 나온 새 총과 6-A 전리품을 크게 보여 주는 카드), `errorwatch.gd`(스크립트 오류를 지켜봐 오류 카드를 띄움, 1.74.0)
-2. **맵과 스테이지 1~4**: `world.gd`(스테이지 짓기, 조명, 품질; 스테이지 1·1-1·1-2의 부두), `yard_ultra.gd`(1.82.0: 스테이지 1을, 1.83.0: 1-1·1-2도 주인의 파일대로(분위기 셋: 눈 오는 밤, 푸른 새벽, 비 온 뒤 밤): 그림 `art/stage1/`, 밤·바다·배, 가로등 빛 10개, 빛기둥, 눈과 안개 알갱이; 그림 굽기 `tools/stage1_ultra/`), `village.gd`(2), `lab.gd`(3, 3-2), `safari.gd`(3-1), `ship.gd`(4-1·4-2·4-3의 한 척의 배), `cutscene.gd`(들어갈 때와 나올 때의 컷신)
+2. **맵과 스테이지 1~4**: `world.gd`(스테이지 짓기, 조명, 품질; 스테이지 1·1-1·1-2의 부두), `yard_ultra.gd`(1.82.0: 스테이지 1을, 1.83.0: 1-1·1-2도 주인의 파일대로(분위기: 스테이지 1은 눈 오는 밤, 1-1·1-2는 1.85.0부터 원본 밤; 1.84.0까지 푸른 새벽, 비 온 뒤 밤): 그림 `art/stage1/`, 밤·바다·배, 가로등 빛 10개, 빛기둥, 눈과 안개 알갱이; 그림 굽기 `tools/stage1_ultra/`), `bootprints.gd`(스테이지 1 눈 위의 내 발자국, 1.85.0), `village.gd`(2), `lab.gd`(3, 3-2), `safari.gd`(3-1), `ship.gd`(4-1·4-2·4-3의 한 척의 배), `cutscene.gd`(들어갈 때와 나올 때의 컷신)
 3. **적과 AI: 스테이지 1~4**: `enemies.gd`(사람·좀비와 공통 처리), `zombieart.gd`(스테이지 2 좀비의 모습: 주인의 그림대로 깎은 몸과 뼈, 맞은 자리와 피, 1.84.0), `animals.gd`(동물·고릴라·탈것), `robots.gd`(우주선 로봇·보스 드론), `botlook.gd`, `bees.gd`·`beeart.gd`(4-2의 벌),
-   `mite.gd`·`miteart.gd`(4-3의 보스 응애), `hpbar.gd`(모든 스테이지에서 머리 위에 뜨는 체력 막대)
+   `mite.gd`·`miteart.gd`(4-3의 보스 응애), `mitepal.gd`(살려 준 동료 응애, 1.77.0; 1.85.0부터 땅을 걷고 협동·자율 AI와 레이저 포인터 라이플), `hpbar.gd`(모든 스테이지에서 머리 위에 뜨는 체력 막대)
 4. **스테이지 5: 장난감 방**: `toyroom.gd`(방: 부딪치는 것과 쓰임), `roomart.gd`·`roomkit.gd`·`roomtex.gd`(방의 모습, 1.67.0), `catart.gd`(투석기의 모습과 던질 때의 움직임, 1.72.0), `lampart.gd`(책상 스탠드의 모습과 오르는 디딤판, 1.73.0), `roomlight.gd`(방이 가리는 빛을 방의 모양에서 미리 구워 둔 것 `data/room_light.res`, 1.81.0; 굽기는 `tests/room_light_bake.tscn`)
 5. **스테이지 5: 장난감 적**: `toyfoes.gd`(네 종류의 움직임과 기술), `toyart.gd`(플라스틱 군인), `toybot.gd`(태엽 로봇), `brickart.gd`(조립 블록 피규어), `figureart.gd`(액션 피규어), `toybreak.gd`(피 대신 부서지는 모습)
 6. **스테이지 5: 장난감 총과 던질 것**: `toys.gd`(장난감 총의 규칙), `darts.gd`·`pistoldarts.gd`·`tacks.gd`·`squirts.gd`·`bands.gd`(방 안을 날아가는 다트·압정·물줄기·고무줄), `rulerart.gd`(근접 공격의 30 cm 자),
@@ -99,7 +99,7 @@
   최종 시험(`tests/final/`, 1.74.0 뒤)은 주인이 "최종 테스트 돌려"라고 할 때와 가운데 숫자가 30의 배수인 버전의 대규모 시험에서 돌립니다. 50번 넘게 돌고 한 번도 실패하지 않은 검사는 그때마다
   최종 시험으로 옮깁니다(앞으로도 계속 적용하는 규칙; 모든 시험이 `tests/final/ledger.json`에 횟수를 적고, `python3 tools/final_tests.py move`·`back`). `run.gd`·`aim.gd`의 `final_check(...)`와 `run.gd`의 `if final_mode:` 아래는
   최종 시험의 것입니다: 평소 시험은 그 검사를 알리지 않고 그 준비를 건너뛰며, 최종 시험은 `_ready`를 그대로 다 돌립니다(`tests/final/README.md`).
-  묶음만 돌리는 선택지는 `run.tscn -- --only=accounts`(그 밖에 `font`, `ladder`, `toyroom`, `skill`, `toyorder`, `noshop`, `steady`, `pal`, `coin`), `aim.tscn`·`touch.tscn`의 `-- --only=title`(1.74.0의 것은 `--only=skill`), `fight.tscn`의 `-- --one=...`입니다.
+  묶음만 돌리는 선택지는 `run.tscn -- --only=accounts`(그 밖에 `font`, `ladder`, `toyroom`, `skill`, `toyorder`, `noshop`, `steady`, `pal`, `coin`, `roomlook`, `ultra`, `zombie`, `replay`, `steps`), `aim.tscn`·`touch.tscn`의 `-- --only=title`(1.74.0의 것은 `--only=skill`), `fight.tscn`의 `-- --one=...`입니다.
 - 1.74.0(스킬 `game-detail-bar` 적용): 설정은 저장과 따로 두고 읽을 때 `Store.fix_settings`가 종류와 범위를 확인합니다. 저장은 옆 파일에 쓰고 옮기며(`Store._put`), 바꾸기 전 것을 `save.bak`로 남기고, 못 읽으면 `Store.load_save`가 백업을 읽습니다. 스크립트 오류는 `ErrorWatch`(엔진의 기록을 지켜보는 Logger)가 잡아 `main`이 게임을 멈추고 오류 카드(`Ui.show_error`)를 띄웁니다. 화면 흔들림·시선 밀림·줌 펀치는 `Player`(`shake_k`, `hit_kick`, `punch`; 흔들림과 밀림은 한 단계가 끝난 뒤 그림에만 얹는 `feel_view`), 위험 알림은 `Tele`와 `Hud._dangers`·`Hud._noticed`입니다.
 - 단위는 미터와 초, y가 위입니다. 스테이지는 안쪽 번호(1, 6 = 1-1, 5 = 1-2, 2, 3, 7 = 3-1, 8 = 3-2, 4 = 4-1, 14 = 4-2, 15 = 4-3,
   9 = 5, 10 = 6-1, 11 = 6-2, 12 = 6-3(아직 없음), 13 = 6-A, 16 = 6-B)로 다루고 화면에는 `Store.STAGE_TAG`로 나옵니다.
