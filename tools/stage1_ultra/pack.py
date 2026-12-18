@@ -5,13 +5,14 @@
     python3 tools/stage1_ultra/pack.py build/stage1_ultra/png godot/art/stage1
     godot --headless --path godot --import
 
-Colour pictures (container sides, doors and roofs, the snowy ground, concrete, crates, the glows, the moon, the 07) are
+Colour pictures (container sides, doors and roofs, the snowy and the wet ground, concrete, crates, the glows, the moon, the 07) are
 kept as lossless WebP and go into the game's package as lossy WebP (quality 0.9, with mipmaps): small to download and
 the same on every renderer. The grey bump and roughness maps are kept as 8-bit grey PNG and go in lossless: the bump
 maps as pictures the game reads itself (Godot's "Image" importer), turned into normal maps when the stage is built
 (YardUltra.normal; read back from a texture, a grey picture loses its numbers on the web renderer), the roughness maps
 as textures, read as they are.
-The rain mood's asphalt is not packed: stage 1 is the Ultra file's snowy night.
+The wet asphalt went in with 1.83.0 (B-70: 1-1 the file's blue dawn and 1-2 its night after the rain, both on it); before
+that only the snowy ground was packed, stage 1 being the file's snowy night.
 """
 import os
 import sys
@@ -20,10 +21,10 @@ from PIL import Image
 
 GREY = {
     "side_bump_long", "side_bump_short", "side_rough_long", "side_rough_short", "door_bump", "door_rough", "roof_bump",
-    "snow_bump", "snow_rough", "concrete_bump", "crate_bump",
+    "snow_bump", "snow_rough", "concrete_bump", "crate_bump", "asphalt_bump", "asphalt_rough",
 }
-ROUGH = {"side_rough_long", "side_rough_short", "door_rough", "snow_rough"}   # (read as textures, with mipmaps; the rest are bump maps)
-SKIP = {"asphalt_color", "asphalt_bump", "asphalt_rough"}
+ROUGH = {"side_rough_long", "side_rough_short", "door_rough", "snow_rough", "asphalt_rough"}   # (read as textures, with mipmaps; the rest are bump maps)
+SKIP: set = set()
 
 COLOUR_IMPORT = """[remap]
 

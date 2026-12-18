@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bghpnbbblfxdf"
+path="res://.godot/imported/side_bump_short.png-ac146d1f45ab6f8952986f31375fae5a.image"
+
+[deps]
+
+source_file="res://art/stage1/side_bump_short.png"
+dest_files=["res://.godot/imported/side_bump_short.png-ac146d1f45ab6f8952986f31375fae5a.image"]
+
+[params]
+

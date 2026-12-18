@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bnrgsmajpsrf0"
+path="res://.godot/imported/concrete_bump.png-057de75a70b5f10f8f078c1b7cab2a5a.image"
+
+[deps]
+
+source_file="res://art/stage1/concrete_bump.png"
+dest_files=["res://.godot/imported/concrete_bump.png-057de75a70b5f10f8f078c1b7cab2a5a.image"]
+
+[params]
+

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bvih6bpwqhycn"
+path="res://.godot/imported/asphalt_bump.png-f049a906990666a644d5a1eb43e7bdc0.image"
+
+[deps]
+
+source_file="res://art/stage1/asphalt_bump.png"
+dest_files=["res://.godot/imported/asphalt_bump.png-f049a906990666a644d5a1eb43e7bdc0.image"]
+
+[params]
+

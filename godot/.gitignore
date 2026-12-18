@@ -1,2 +1,6 @@
 .godot/
 *.import
+# (1.83.0) stage 1's pictures keep their import settings: its bump maps are read as pictures (Godot's "Image"
+# importer, YardUltra.normal) and its colour pictures go in as lossy WebP; a fresh clone would take them in as plain
+# textures, and stage 1 would not build (tools/stage1_ultra/pack.py)
+!art/stage1/*.import

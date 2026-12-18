@@ -57,6 +57,9 @@ function page_source() {
   swap('  let n = 0;\n  for (let z = -100;', '  let n = 0;\n  window.__fx.deck = FX.n;\n  for (let z = -100;');
   swap('  const bridgeWin = [];', '  window.__fx.bridge = FX.n;\n  const bridgeWin = [];');
   swap('  const bw = new THREE.BufferGeometry();', '  window.__fx.end = FX.n;\n  const bw = new THREE.BufferGeometry();');
+  // (1.83.0) and where its mist motes began and ended (1-1 and 1-2 draw them: YardUltra.motes)
+  swap('const moteCount = 340;', 'window.__fx.motes = FX.n;\nconst moteCount = 340;');
+  swap('const motes = new THREE.Points(moteGeo, moteMat);', 'window.__fx.motesEnd = FX.n; window.__motes = { pos: motePos.slice(), vel: moteVel.slice() };   // (copies: the page moves its motes every frame)\nconst motes = new THREE.Points(moteGeo, moteMat);');
   return s;
 }
 
@@ -131,6 +134,9 @@ function page_source() {
         night['city_' + (o.material.color.r < 0.008 ? 'a' : 'b')] = { vertices: o.geometry.attributes.position.count, min: [bb.min.x, bb.min.y, bb.min.z].map((v) => Math.round(v * 1000) / 1000), max: [bb.max.x, bb.max.y, bb.max.z].map((v) => Math.round(v * 1000) / 1000) };
       }
     });
+    // (1.83.0) the mist motes as the file starts them: the first and the last, where and how fast
+    const mp = window.__motes.pos, mv = window.__motes.vel, mn = mp.length / 3;
+    night.motes = { count: mn, first: [p3(mp, 0), p3(mv, 0)], last: [p3(mp, mn - 1), p3(mv, mn - 1)] };
     info.night = night;
     return { out, info };
   });

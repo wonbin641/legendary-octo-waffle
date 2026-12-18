@@ -30,10 +30,25 @@ const STAGE_STYLE := {
 	# 8 to 18% of the glare check's pictures; now 0.4, 0.2 and 1.0%, their mean 0.51, 0.52 and 0.71 as before (aim.tscn)
 	9: {"toy": true, "fog": [0.55, 0.62, 0.68], "density": 0.004, "zenith": [0.55, 0.62, 0.68], "glow": [0.0, 0.0, 0.0], "hemi": ["e6d0b4", "e6d0b4", 0.42], "moon": ["ffd6a6", 0.3255], "lamp": ["ffffff", 0.0], "seed": 77, "crates": 24, "sunOff": [30, 60, 34], "exposure": 0.95,
 		"fill": ["fff0dc", 0.14], "fillOff": [1.0, 0.45, 0.25], "shadowFar": 220.0, "grade3d": [1.14, 1.06]},
-	# 1-2: the same docks later that night, a little colder, laid out differently
-	5: {"fog": [0.024, 0.031, 0.052], "density": 0.016, "zenith": [0.005, 0.008, 0.019], "glow": [0.05, 0.03, 0.03], "hemi": ["5a6c98", "2a2422", 0.6], "moon": ["a8bcff", 0.44], "lamp": ["ffb060", 1.8], "seed": 11, "crates": 40, "singles": 14, "empty": 0.12},
-	# 1-1: the docks again, another night, another layout, mist over the water
-	6: {"fog": [0.03, 0.034, 0.05], "density": 0.018, "zenith": [0.007, 0.008, 0.016], "glow": [0.07, 0.04, 0.024], "hemi": ["5f6f92", "2b2420", 0.6], "moon": ["b0c0ff", 0.42], "lamp": ["ffa040", 1.85], "seed": 19, "crates": 40, "singles": 12, "empty": 0.1},
+	# 1-2 (1.83.0, B-70, the owner's "1-1,1-2는 각각 푸른새벽,비온뒤밤으로 만들어"): its own yard as before (seed 11, laid out
+	# as the browser game's), drawn as the owner's file draws the docks in its mood "비 온 뒤 밤", a night after the rain
+	# (YardUltra): a darker, clearer sky, the wet asphalt (rough 0.78) under brighter lamps (2.55) with fuller pools of light,
+	# the stars out (0.82), mist motes in the air; the rest of its numbers as stage 1's (the city's light, the finishing pass,
+	# the occlusion: the file's whatever its mood). Until 1.83.0 the browser game's (BROWSER_DOCKS)
+	5: {"ultra": true, "mood": "rain", "fog": [0.020, 0.030, 0.056], "density": 0.0135, "zenith": [0.004, 0.007, 0.018], "horizon": [0.022, 0.036, 0.068], "glow": [0.095, 0.052, 0.028],
+		"cloud": [0.10, 0.14, 0.24], "hemi": ["6e88bd", "2e241e", 0.72], "moon": ["b4cbff", 0.56], "lamp": ["ffa342", 2.55], "exposure": 1.24,
+		"seed": 11, "crates": 40, "singles": 14, "empty": 0.12, "fill": ["ffb578", 0.14], "fillOff": [45, 22, 55],
+		"water": [[0.015, 0.042, 0.082], [0.95, 0.68, 0.38]], "cone": 0.135, "pool": 0.95, "rough": 0.78, "stars": 0.82,
+		"post": {"threshold": 0.68, "knee": 0.18, "strength": 0.62, "vig": 0.52, "sat": 1.12, "split": 1.0, "curve": 0.18}, "ao": [0.92, 1.4, 48.0, 50.0, 0.85]},
+	# 1-1 (1.83.0, B-70): its own yard as before (seed 19), drawn as the owner's file draws the docks in its mood "푸른 새벽",
+	# a blue dawn: the horizon warming under a pale blue sky, clouds tinted rose, a brighter, warmer moonlight (0.68), the lamps
+	# dimmer (1.65) and their cones and pools faint (0.085, 0.62), the wet asphalt (rough 0.84), the last stars (0.18), mist
+	# motes in the air. Until 1.83.0 the browser game's (BROWSER_DOCKS)
+	6: {"ultra": true, "mood": "dawn", "fog": [0.065, 0.082, 0.125], "density": 0.0125, "zenith": [0.018, 0.032, 0.072], "horizon": [0.16, 0.11, 0.12], "glow": [0.34, 0.16, 0.075],
+		"cloud": [0.32, 0.24, 0.26], "hemi": ["89a2d1", "45352c", 0.95], "moon": ["ffd8b5", 0.68], "lamp": ["ffaa52", 1.65], "exposure": 1.18,
+		"seed": 19, "crates": 40, "singles": 12, "empty": 0.1, "fill": ["ffb578", 0.14], "fillOff": [45, 22, 55],
+		"water": [[0.035, 0.065, 0.115], [1.0, 0.72, 0.45]], "cone": 0.085, "pool": 0.62, "rough": 0.84, "stars": 0.18,
+		"post": {"threshold": 0.68, "knee": 0.18, "strength": 0.62, "vig": 0.52, "sat": 1.12, "split": 1.0, "curve": 0.18}, "ao": [0.92, 1.4, 48.0, 50.0, 0.85]},
 	# the village: deep blue night, a big moon, fires flickering orange
 	2: {"fog": [0.018, 0.024, 0.04], "density": 0.019, "zenith": [0.004, 0.007, 0.02], "glow": [0.07, 0.03, 0.008], "hemi": ["4c5c86", "1a1914", 0.42], "moon": ["c4d6ff", 0.62], "lamp": ["ff7a30", 2.6],
 		"seed": 23, "crates": 46, "fire": true, "sunOff": [-40, 49, -49]},
@@ -53,13 +68,26 @@ const STAGE_STYLE := {
 	# same yard drawn as that file draws it, in its first mood, a snowy night (YardUltra): its sky's horizon, clouds and their
 	# tint; ten lamp lights (YardUltra.LIGHTS) and a faint warm light from the city (fill, from fillOff, no shadow); its sea
 	# (deep colour, glints of the lamps), the cones and pools of lamplight, and its own finishing pass (post) and occlusion (ao:
-	# radius, intensity, reach, reach on the screen, strength)
-	1: {"ultra": true, "fog": [0.055, 0.068, 0.098], "density": 0.0152, "zenith": [0.014, 0.022, 0.044], "horizon": [0.062, 0.076, 0.112], "glow": [0.16, 0.10, 0.065],
+	# radius, intensity, reach, reach on the screen, strength). (1.83.0) Its mood named ("snow": YardUltra.snowy), with the
+	# ground's roughness (rough, the file's asphaltRough) and how bright its stars show (stars), as 1-1's and 1-2's moods
+	1: {"ultra": true, "mood": "snow", "rough": 0.90, "stars": 0.42, "fog": [0.055, 0.068, 0.098], "density": 0.0152, "zenith": [0.014, 0.022, 0.044], "horizon": [0.062, 0.076, 0.112], "glow": [0.16, 0.10, 0.065],
 		"cloud": [0.20, 0.24, 0.34], "hemi": ["a6bcdf", "454e5e", 0.92], "moon": ["d8e6ff", 0.62], "lamp": ["ffad54", 2.35], "exposure": 1.18,
 		"seed": 7, "crates": 40, "singles": 12, "empty": 0.1, "fill": ["ffb578", 0.14], "fillOff": [45, 22, 55],
 		"water": [[0.018, 0.036, 0.068], [0.95, 0.72, 0.45]], "cone": 0.16, "pool": 0.82,
 		"post": {"threshold": 0.68, "knee": 0.18, "strength": 0.62, "vig": 0.52, "sat": 1.12, "split": 1.0, "curve": 0.18}, "ao": [0.92, 1.4, 48.0, 50.0, 0.85]},
 }
+
+## 1-1 and 1-2 as the browser game drew them, and this port until 1.83.0 (the owner's file's moods since: STAGE_STYLE). No
+## stage is drawn so now; the checks of the browser game's picture (tests/run.gd, "E: the browser game's picture") build
+## 1-2 so (browser_docks) and hold that yard to what the browser game's three.js drew
+const BROWSER_DOCKS := {
+	# 1-2: the same docks later that night, a little colder, laid out differently
+	5: {"fog": [0.024, 0.031, 0.052], "density": 0.016, "zenith": [0.005, 0.008, 0.019], "glow": [0.05, 0.03, 0.03], "hemi": ["5a6c98", "2a2422", 0.6], "moon": ["a8bcff", 0.44], "lamp": ["ffb060", 1.8], "seed": 11, "crates": 40, "singles": 14, "empty": 0.12},
+	# 1-1: the docks again, another night, another layout, mist over the water
+	6: {"fog": [0.03, 0.034, 0.05], "density": 0.018, "zenith": [0.007, 0.008, 0.016], "glow": [0.07, 0.04, 0.024], "hemi": ["5f6f92", "2b2420", 0.6], "moon": ["b0c0ff", 0.42], "lamp": ["ffa040", 1.85], "seed": 19, "crates": 40, "singles": 12, "empty": 0.1},
+}
+## (tests) build 1-1 and 1-2 as the browser game drew them (BROWSER_DOCKS), not as they are played
+static var browser_docks := false
 
 ## the browser game's seeded generator (mulberry32), bit for bit
 class Rng:
@@ -130,12 +158,12 @@ var title_buzz := false   # behind the 초기화면 (main, 1.75.0): the lamps hu
 var fire_mats: Array = []   # the village's flames, embers and smoke (their time is set each frame)
 var _backdrop_blink: Array = []
 var _tex := {}
-var dome: MeshInstance3D   # the sky dome (sky_mat, or stage 1's YardUltra.sky)
-var ultra: YardUltra = null   # (1.82.0) stage 1's night round the yard, built the first time stage 1 is
+var dome: MeshInstance3D   # the sky dome (sky_mat, or the docks' YardUltra.sky)
+var ultra: YardUltra = null   # (1.82.0) the docks' night round the yard as the owner's file draws it (stage 1, and 1-1 and 1-2 since 1.83.0), built the first time one of them is
 var _ultra_on := false
 var _ao_strength := 0.9   # the AO layer's strength (AoView.tune)
 var _ao_mul := 0.0        # what the see-through things were last told of it (the global yard_ao_mul)
-var _snow: Array = []   # its two layers of falling snow
+var _air: Array = []   # what drifts in the docks' air: stage 1's two layers of falling snow, or 1-1's and 1-2's mist motes (1.83.0)
 var _lamp_n := 6   # how many of the lamp lights the stage uses (stage 1: YardUltra.LIGHTS), and their falloff (Godot's energy per
 var _lamp_fit: Array = [LAMP_K, LAMP_RANGE, LAMP_ATTEN]   # unit of three.js intensity, the range, the attenuation)
 
@@ -474,7 +502,7 @@ static func forget_textures(keep: String) -> void:
 
 func dispose() -> void:
 	if group: group.queue_free(); group = null
-	Phys.clear(); crates.clear(); lamps.clear(); _snow.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; wood = null; plain = null; road = null; altar = null; village = null; lab = null; safari = null; ship = null; fire_mats.clear()
+	Phys.clear(); crates.clear(); lamps.clear(); _air.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; wood = null; plain = null; road = null; altar = null; village = null; lab = null; safari = null; ship = null; fire_mats.clear()
 
 ## the stage's fog, its colour as shown (`fogc`) and its density: the fog layer over everything solid, Godot's own for what is
 ## see-through, and the globals Forward+'s see-through layers read
@@ -498,9 +526,11 @@ func air_k() -> float: return _air_k
 
 func build_stage(stage: int) -> void:
 	dispose(); built = stage; hooks.clear()
-	var S: Dictionary = STAGE_STYLE[Store.map_of(stage)]; style = S   # (4-2 and 4-3: 4-1's ship)
+	var key := Store.map_of(stage)
+	var S: Dictionary = BROWSER_DOCKS[key] if browser_docks and BROWSER_DOCKS.has(key) else STAGE_STYLE[key]; style = S   # (4-2 and 4-3: 4-1's ship)
 	forget_textures(stage_kind(stage))
-	var U: bool = S.get("ultra", false); _ultra_on = U   # (1.82.0: stage 1 as the owner's file draws it, YardUltra)
+	var U: bool = S.get("ultra", false); _ultra_on = U   # (1.82.0: stage 1 as the owner's file draws it, YardUltra; 1-1 and 1-2 too since 1.83.0)
+	var snow := YardUltra.snowy(S)   # (its mood: stage 1's snowy night, or 1-1's dawn and 1-2's night after the rain)
 	RenderingServer.global_shader_parameter_set("yard_fog_shown", 1.0 if U else 0.0)   # see-through things fogged as three.js does (Gfx.sh_show_fog)
 	if U and ultra == null: ultra = YardUltra.new(self)
 	if ultra: ultra.root.visible = U
@@ -587,13 +617,13 @@ func build_stage(stage: int) -> void:
 	if stage == 2: village = Village.new(); village.build(self, G, S, R); return
 
 	var gm := PlaneMesh.new(); gm.size = Vector2(240, 240)
-	var gmat := YardUltra.ground() if U else Gfx.std(Color.WHITE, 0.93, 0.0, _tex.asphalt)   # (stage 1: snow, as the owner's file)
+	var gmat := YardUltra.ground(S) if U else Gfx.std(Color.WHITE, 0.93, 0.0, _tex.asphalt)   # (the owner's file's: snow on stage 1, wet asphalt on 1-1 and 1-2)
 	if not U: gmat.uv1_scale = Vector3(22, 22, 1)
 	var ground := MeshInstance3D.new(); ground.mesh = gm; ground.material_override = gmat; G.add_child(ground)
 
 	# perimeter: concrete walls on three sides, the quay edge to the east
 	var E := 67.0
-	var wall_mat := YardUltra.wall() if U else Gfx.std(Color.WHITE, 0.95, 0.0, _tex.concrete)
+	var wall_mat := YardUltra.wall(snow) if U else Gfx.std(Color.WHITE, 0.95, 0.0, _tex.concrete)
 	if not U: wall_mat.uv1_scale = Vector3(34, 1, 1)
 	for w: Array in [[0.0, -E - 0.6, 2 * E + 2, 1.2], [0.0, E + 0.6, 2 * E + 2, 1.2], [-E - 0.6, 0.0, 1.2, 2 * E + 2]]:
 		var wx: float = w[0]; var wz: float = w[1]; var wsx: float = w[2]; var wsz: float = w[3]
@@ -709,14 +739,14 @@ func build_stage(stage: int) -> void:
 		if b[2] == "x": Phys.add_collider(bx0 - 1.5, 0, bz0 - 0.3, bx0 + 1.5, 0.82, bz0 + 0.3, "concrete")
 		else: Phys.add_collider(bx0 - 0.3, 0, bz0 - 1.5, bx0 + 0.3, 0.82, bz0 + 1.5, "concrete")
 	var bars := Gfx.multimesh(YardUltra.jersey_mesh() if U else _jersey_mesh(), bar_x)
-	if U: bars.material_override = YardUltra.jersey()   # (the owner's file: three.js's bevelled extrusion, one-sided, snow on it)
+	if U: bars.material_override = YardUltra.jersey(snow)   # (the owner's file: three.js's bevelled extrusion, one-sided, snow on it on stage 1)
 	else: var jm := Gfx.std(lin("d8d6cf"), 0.95, 0.0, _tex.concrete); jm.cull_mode = BaseMaterial3D.CULL_DISABLED; bars.material_override = jm
 	G.add_child(bars); MoonShadow.caster(bars)
 
 	# wooden crates all over the yard
 	_place_crates(G, S.crates, func() -> Array: return [R.rng(-62, 62), R.rng(-62, 62)],
 		func(x: float, z: float) -> bool: return Vector2(x, z - 6).length() >= 5 and not Phys.occupied(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0.35),
-		false, YardUltra.box(Vector3(1.2, 1.2, 1.2)) if U else null, YardUltra.crate() if U else null)
+		false, YardUltra.box(Vector3(1.2, 1.2, 1.2)) if U else null, YardUltra.crate(snow) if U else null)
 
 	# lane paint
 	var dash_x := []
@@ -730,7 +760,7 @@ func build_stage(stage: int) -> void:
 	var dashes := Gfx.multimesh(dmesh, dash_x); dashes.material_override = YardUltra.paint() if U else Gfx.std(lin("c9962c"), 0.85); dashes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(dashes)
 	# the yard number painted on the ground: the browser game's canvas "07", lit like the asphalt it lies on
 	# (stage 1: the owner's file's, sprayed through a stencil and worn)
-	var lm: Material = YardUltra.stencil() if U else null
+	var lm: Material = YardUltra.stencil(snow) if U else null
 	if not U:
 		var img := Image.create(256, 128, false, Image.FORMAT_RGBA8); img.fill(Color(0, 0, 0, 0))
 		Gfx.text(img, "07", load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"), 96, 128, 68, "center", "middle", Color8(201, 150, 44, 230))
@@ -752,7 +782,7 @@ func build_stage(stage: int) -> void:
 		var owner: String = OWNERS[(ci * 3 + (1 if long else 0)) % OWNERS.size()]
 		var mesh := Gfx.box3(12.19 if long else 6.06, 2.59, 2.44)
 		if U:   # (stage 1: the owner's file's pictures, each batch's sides with its own code, with their bump and roughness)
-			var um: Array = YardUltra.container(ci, long)
+			var um: Array = YardUltra.container(ci, long, snow)
 			for si in 3: mesh.surface_set_material(si, um[si])
 		else:
 			if not door_m.has(ci): door_m[ci] = Gfx.std(Color.WHITE, 0.62, 0.3, Gfx.door_tex(color)); top_m[ci] = Gfx.std(lin(Gfx.shade(color, 0.75)), 0.75, 0.25)
@@ -761,9 +791,11 @@ func build_stage(stage: int) -> void:
 		for p: Dictionary in list: xs.push_back(Transform3D(Basis(Vector3.UP, PI / 2 if p.axis == "z" else 0.0), Vector3(p.x, 1.295 + p.lv * 2.59, p.z)))
 		var cmm := Gfx.multimesh(mesh, xs); G.add_child(cmm); MoonShadow.caster(cmm)
 
-	if U:   # (stage 1: the owner's file's snow, big soft flakes and fine ones behind them; cosmetic, the stage's numbers untouched)
+	if U and snow:   # (stage 1: the owner's file's snow, big soft flakes and fine ones behind them; cosmetic, the stage's numbers untouched)
 		for L: Array in [[1100, 0.36, 1.5, 2.8, 0.95, 0.92, 72.0, 34.0], [1500, 0.18, 0.9, 1.9, 0.55, 0.70, 82.0, 40.0]]:
-			var sn := YardUltra.snow(L[0], L[1], L[2], L[3], L[4], L[5], L[6], L[7]); G.add_child(sn); _snow.push_back(sn)
+			var sn := YardUltra.snow(L[0], L[1], L[2], L[3], L[4], L[5], L[6], L[7]); G.add_child(sn); _air.push_back(sn)
+	elif U:   # (1-1 and 1-2, 1.83.0: the file's mist motes drifting over the yard, its moods without snow; cosmetic as well)
+		var mo := YardUltra.motes(); G.add_child(mo); _air.push_back(mo)
 
 	Phys.index_colliders(); Phys.build_nav()
 	spawns.clear()
@@ -849,7 +881,7 @@ func update_world(dt: float, t: float, px: float, pz: float) -> void:
 		lights[i].light_energy = k * float(_lamp_fit[0]) * lamp_scale
 	for m in fire_mats: (m as ShaderMaterial).set_shader_parameter("ft", t)   # the fires burn on
 	for i in blink.size(): blink[i].visible = fmod(t + i * 0.3, 1.8) < (0.28 if _ultra_on else 0.25)
-	if _ultra_on and ultra: ultra.update(t, _snow)   # (stage 1's clouds, sea and snow, on the same clock)
+	if _ultra_on and ultra: ultra.update(t, _air)   # (the docks' clouds, sea and snow or mist, on the same clock)
 ## the 초기화면's crane (1.75.0): the trolley's underside of the gantry crane at (24, 22), which every yard has (INF: none here)
 func title_hook() -> Vector3:
 	for h: Vector3 in hooks:

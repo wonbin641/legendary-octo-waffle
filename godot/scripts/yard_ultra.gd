@@ -8,8 +8,13 @@ extends RefCounted
 ## into a normal map here) and its roughness map; new container colours, snow on the roofs, barriers, crates and walls;
 ## ten lamp lights, a cone of light under each lamp and a glow round each bulb; red halos round the beacons; a sky with
 ## clouds and the moon's glow; the lit city, the stars, the sea and a ship; two layers of falling snow; and its own
-## finishing pass (bloom, grading, occlusion: STAGE_STYLE[1] "post" and "ao"). World builds it where stage 1 asks
-## (its style's "ultra"); 1-1 and 1-2 keep the browser game's yard.
+## finishing pass (bloom, grading, occlusion: STAGE_STYLE[1] "post" and "ao"). World builds it where a stage's style
+## asks ("ultra").
+## (1.83.0, B-70, the owner's "1-1,1-2는 각각 푸른새벽,비온뒤밤으로 만들어") 1-1 and 1-2 too, each its own yard as before
+## (seeds 19 and 11) drawn in another of the file's moods (its style's "mood"): 1-1 "푸른 새벽" (a blue dawn) and 1-2
+## "비 온 뒤 밤" (a night after the rain). Those two have no snow: the ground is the file's wet asphalt (its own picture,
+## bump and roughness maps), the roofs, barriers, crates and walls their own colours without it, the stars brighter or
+## fainter, and the file's mist motes drift where the snow falls (motes()); their light and air are their moods' numbers
 
 const DIR := "res://art/stage1/"
 ## the file's container colours (its CONT_COLORS), the browser game's order: a container's colour number is the same
@@ -56,12 +61,19 @@ static func tangents(mesh: Mesh) -> ArrayMesh:
 static func box(size: Vector3) -> ArrayMesh: return tangents(Gfx.box(size))
 
 # ---------------- the yard's things, as the file makes them ----------------
-## the snowy ground: 240 m, the picture 16 times across (15 m a picture, 1024 texels: bump 0.032)
-static func ground() -> StandardMaterial3D:
-	return mat("snow_color.webp", Color.WHITE, 0.90, 0.02, "snow_bump.png", 0.032 * 1024.0 / 15.0, "snow_rough.png", Vector3(16, 16, 1))
-## the perimeter walls: concrete 34 times along and once up (4 m and 4.2 m a picture, 512 texels: bump 0.06), a little snow on them
-static func wall() -> StandardMaterial3D:
-	return mat("concrete_color.webp", Color("dde6f2"), 0.92, 0.0, "concrete_bump.png", 7.5, "", Vector3(34, 1, 1))
+## (1.83.0) whether a stage's mood is the file's snowy night (stage 1's): the file's applyMood draws its snow and dusts the
+## roofs, barriers, crates and walls with it in that mood alone
+static func snowy(S: Dictionary) -> bool: return S.get("mood", "") == "snow"
+## the ground, 240 m: in the snowy night the snow, the picture 16 times across (15 m a picture, 1024 texels: bump 0.032,
+## metalness 0.02); in the other moods the wet asphalt, 22 times across (10.9 m a picture: bump 0.022, metalness 0.08).
+## Its roughness the mood's (the file's asphaltRough: 0.90 under the snow, 0.84 at dawn, 0.78 after the rain)
+static func ground(S: Dictionary) -> StandardMaterial3D:
+	if snowy(S): return mat("snow_color.webp", Color.WHITE, float(S.rough), 0.02, "snow_bump.png", 0.032 * 1024.0 / 15.0, "snow_rough.png", Vector3(16, 16, 1))
+	return mat("asphalt_color.webp", Color.WHITE, float(S.rough), 0.08, "asphalt_bump.png", 0.022 * 1024.0 / (240.0 / 22.0), "asphalt_rough.png", Vector3(22, 22, 1))
+## the perimeter walls: concrete 34 times along and once up (4 m and 4.2 m a picture, 512 texels: bump 0.06), a little snow on
+## them in the snowy night
+static func wall(snow: bool) -> StandardMaterial3D:
+	return mat("concrete_color.webp", Color("dde6f2") if snow else Color.WHITE, 0.92, 0.0, "concrete_bump.png", 7.5, "", Vector3(34, 1, 1))
 ## the quay's curb: the concrete once over its whole length, as the file has it (its bump the walls', near enough there)
 static func curb() -> StandardMaterial3D:
 	return mat("concrete_color.webp", Color("c9c6bd"), 0.9, 0.0, "concrete_bump.png", 7.5)
@@ -87,29 +99,31 @@ void fragment() {
 }
 """
 static var _jersey_sh: Shader = null
-static func jersey() -> ShaderMaterial:
+## (its colour the file's: eef3fa with snow on it, dedad2 without)
+static func jersey(snow: bool) -> ShaderMaterial:
 	if _jersey_sh == null: _jersey_sh = Shader.new(); _jersey_sh.code = JERSEY_SHADER
 	var m := ShaderMaterial.new(); m.shader = _jersey_sh
-	m.set_shader_parameter("albedo", World.lin(Color("eef3fa"))); m.set_shader_parameter("tex", tex("concrete_color.webp"))
+	m.set_shader_parameter("albedo", World.lin(Color("eef3fa" if snow else "dedad2"))); m.set_shader_parameter("tex", tex("concrete_color.webp"))
 	m.set_shader_parameter("bump", normal("concrete_bump.png", 0.04 * 512.0))
 	return m
-## the crates: 1.2 m a face, 256 texels (bump 0.04), snow on them
-static func crate() -> StandardMaterial3D:
-	return mat("crate_color.webp", Color("e6eef8"), 0.86, 0.0, "crate_bump.png", 0.04 * 256.0 / 1.2)
+## the crates: 1.2 m a face, 256 texels (bump 0.04), snow on them in the snowy night
+static func crate(snow: bool) -> StandardMaterial3D:
+	return mat("crate_color.webp", Color("e6eef8") if snow else Color.WHITE, 0.86, 0.0, "crate_bump.png", 0.04 * 256.0 / 1.2)
 static func paint() -> StandardMaterial3D: return Gfx.std(World.lin("d4a02e"), 0.72, 0.05)
-## the 07 on the ground: the file's stencil, worn. three.js lights the paint and mixes it over the snow as the screen
+## the 07 on the ground: the file's stencil, worn. three.js lights the paint and mixes it over the ground as the screen
 ## shows both; Godot mixes light, and over snow lit past white that left the paint about half as strong (the 07 faded).
 ## On Forward+ Godot still lights the paint (its shine as well), but how much of it goes on is chosen so that the mix
-## shows what three.js's does: the paint as it will be lit, near enough (the light the snow under it has over the snow's
-## own colour, times the paint's: the light falls on both alike), mixed with the snow as the screen shows both (Gfx
-## SHOWN_GLSL); then the alpha whose mix of light shows nearest that (searched: the snow's light can be far past what
-## the screen shows, so it is not worked back from the screen). The compatibility renderer has the plain material
+## shows what three.js's does: the paint as it will be lit, near enough (the light the ground under it has over the
+## ground's own colour, times the paint's: the light falls on both alike), mixed with the ground as the screen shows both
+## (Gfx SHOWN_GLSL); then the alpha whose mix of light shows nearest that (searched: the ground's light can be far past
+## what the screen shows, so it is not worked back from the screen). The ground's picture is the snow's or, in the moods
+## without snow (1.83.0), the wet asphalt's. The compatibility renderer has the plain material
 const STENCIL_SHADER := """
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, diffuse_lambert, specular_schlick_ggx;
 uniform sampler2D paint : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
-uniform sampler2D snow : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
-uniform float snow_size = 240.0; uniform float snow_rep = 16.0;
+uniform sampler2D ground : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
+uniform float ground_size = 240.0; uniform float ground_rep = 16.0;
 %s
 varying float dist; varying float depth; varying vec3 wpos;
 void vertex() {
@@ -119,12 +133,12 @@ void vertex() {
 void fragment() {
 	vec4 st = texture(paint, UV);
 	if (st.a <= 0.002) discard;
-	vec3 lit_snow = texture(sh_screen, SCREEN_UV).rgb;   // (the snow as lit, before the layers: the shadow, the fog)
-	vec3 snow_col = texture(snow, (wpos.xz + snow_size * 0.5) / snow_size * snow_rep).rgb;   // (the ground plane's own picture there)
-	vec3 p = sh_fog(st.rgb * lit_snow / max(snow_col, vec3(0.02)), dist);   // (the paint as Godot will light and fog it)
+	vec3 lit_ground = texture(sh_screen, SCREEN_UV).rgb;   // (the ground as lit, before the layers: the shadow, the fog)
+	vec3 ground_col = texture(ground, (wpos.xz + ground_size * 0.5) / ground_size * ground_rep).rgb;   // (the ground plane's own picture there)
+	vec3 p = sh_fog(st.rgb * lit_ground / max(ground_col, vec3(0.02)), dist);   // (the paint as Godot will light and fog it)
 	vec3 B = sh_under(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
-	vec3 F = lit_snow + sh_unshow(B) - sh_unshow(sh_show(lit_snow));   // (the light under it: the snow's, the fog layer's part added)
-	vec3 T = mix(B, sh_show_fog(st.rgb * lit_snow / max(snow_col, vec3(0.02)), dist, depth), st.a);
+	vec3 F = lit_ground + sh_unshow(B) - sh_unshow(sh_show(lit_ground));   // (the light under it: the ground's, the fog layer's part added)
+	vec3 T = mix(B, sh_show_fog(st.rgb * lit_ground / max(ground_col, vec3(0.02)), dist, depth), st.a);
 	float lo = 0.0, hi = 1.0;
 	for (int i = 0; i < 12; i++) {
 		float m1 = mix(lo, hi, 0.381966), m2 = mix(lo, hi, 0.618034);
@@ -135,28 +149,30 @@ void fragment() {
 }
 """
 static var _stencil_sh: Shader = null
-static func stencil() -> Material:
+static func stencil(snow: bool) -> Material:
 	var m := Gfx.std(Color.WHITE, 0.78, 0.0, tex("stencil_07.webp") as Texture2D)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	if not Gfx.fplus: return m
 	if _stencil_sh == null: _stencil_sh = Shader.new(); _stencil_sh.code = STENCIL_SHADER % Gfx.SHOWN_GLSL
 	var sm := ShaderMaterial.new(); sm.shader = _stencil_sh
-	sm.set_shader_parameter("paint", m.albedo_texture); sm.set_shader_parameter("snow", tex("snow_color.webp"))
+	sm.set_shader_parameter("paint", m.albedo_texture)
+	sm.set_shader_parameter("ground", tex("snow_color.webp" if snow else "asphalt_color.webp")); sm.set_shader_parameter("ground_rep", 16.0 if snow else 22.0)   # (as ground())
 	return sm
 
 ## a container's three materials (Gfx.box3's surfaces: the doors' ends, top and bottom, the sides), as the file makes them:
 ## the doors per colour, the roof per colour (its bump scaled for the length it lies on), the sides per colour and length
 ## with the owner's code and serial painted on (the batch's own picture, baked in the browser game's order). The pictures:
 ## a side 1536 or 768 texels for 12.19 or 6.06 m by 384 for 2.59 m (bump 0.075), a door 512 for 2.44 by 2.59 m (0.07),
-## a roof 512 along the length by 128 across 2.44 m (0.055)
+## a roof 512 along the length by 128 across 2.44 m (0.055). The roofs as the file's moods have them: snow on them in the
+## snowy night (e6effc, roughness 0.88), bare in the others (white, 0.64); kept apart, the docks' three stages share these
 static var _doors := {}; static var _roofs := {}
-static func container(ci: int, long: bool) -> Array:
+static func container(ci: int, long: bool, snow: bool) -> Array:
 	if not _doors.has(ci):
 		_doors[ci] = mat("door_%d.webp" % ci, Color.WHITE, 0.60, 0.45, "door_bump.png", 0.07 * 512.0 / 2.5, "door_rough.png")
-	var rk := "%d_%d" % [ci, 1 if long else 0]
+	var rk := "%d_%d_%s" % [ci, 1 if long else 0, "snow" if snow else "bare"]
 	if not _roofs.has(rk):
 		var ln := 12.19 if long else 6.06
-		_roofs[rk] = mat("roof_%d.webp" % ci, Color("e6effc"), 0.88, 0.35, "roof_bump.png", 0.055 * (512.0 / ln + 128.0 / 2.44) / 2.0)
+		_roofs[rk] = mat("roof_%d.webp" % ci, Color("e6effc") if snow else Color.WHITE, 0.88 if snow else 0.64, 0.35, "roof_bump.png", 0.055 * (512.0 / ln + 128.0 / 2.44) / 2.0)
 	var side := mat("side_%d_%d.webp" % [ci, 1 if long else 0], Color.WHITE, 0.62, 0.42, "side_bump_%s.png" % ("long" if long else "short"),
 		0.075 * ((1536.0 if long else 768.0) / (12.19 if long else 6.06) + 384.0 / 2.59) / 2.0, "side_rough_%s.png" % ("long" if long else "short"))
 	return [_doors[ci], _roofs[rk], side]
@@ -428,6 +444,60 @@ static func snow(count: int, size: float, vmin: float, vmax: float, sway: float,
 	n.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 500, 800)); n.layers = 1 << (Gfx.MAIN_ONLY - 1)   # (not in the occlusion's depth picture)
 	return n
 
+# ---------------- mist ----------------
+## (1.83.0) the file's mist in its moods without snow (1-1 and 1-2): 340 warm motes drifting on the sea breeze over the
+## yard, each at its own slow pace (to 0.22 m/s across, 0.08 up or down), wrapping round the yard's 128 m and from 0.6 to
+## 15 m up. The file moves them every frame; here each one's place is worked out from the time. A three.js PointsMaterial
+## with no picture: squares, their size shrinking with distance (0.16 × the picture's height / 2 / depth), added to the
+## picture at 0.34, fogged (three.js fogs it before adding it, so a far mote adds a little of the fog's colour)
+const MOTES_SHADER := """
+shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+#else
+render_mode unshaded, fog_disabled, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+#endif
+uniform vec4 col : source_color;
+uniform float size = 0.16; uniform float time = 0.0;
+varying float dist; varying float depth;
+#define SHOWN_ADD
+%s
+void vertex() {
+	// each mote's own numbers: VERTEX where it starts, UV its speed across (x, z) and UV2.x up
+	vec3 p = VERTEX + vec3(UV.x, UV2.x, UV.y) * time;
+	VERTEX = vec3(mod(p.x + 64.0, 128.0) - 64.0, 0.6 + mod(p.y - 0.6, 14.4), mod(p.z + 64.0, 128.0) - 64.0);
+	vec3 vp = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	dist = length(vp); depth = -vp.z;
+	POINT_SIZE = size * VIEWPORT_SIZE.y * 0.5 / max(-vp.z, 0.01);
+}
+void fragment() {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALBEDO = col.rgb; ALPHA = col.a;
+#else
+	ALBEDO = shown(sh_show_fog(col.rgb, dist, depth), col.a, SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX).rgb; ALPHA = 1.0;   // (added as shown)
+#endif
+}
+"""
+static var _motes_sh: Shader = null
+## the mist's motes, from the file's own generator where it drew them (FX_AT "motes": straight after its ship's lit
+## windows; the generator ends where the file's did, kept as the node's "fx_ok")
+static func motes() -> MeshInstance3D:
+	if _motes_sh == null: _motes_sh = Shader.new(); _motes_sh.code = MOTES_SHADER % Gfx.SHOWN_GLSL
+	var fx := fx_at(FX_AT.motes)
+	var vs := PackedVector3Array(); var u1 := PackedVector2Array(); var u2 := PackedVector2Array()
+	for i in 340:
+		vs.push_back(Vector3(fx.rng(-64, 64), fx.rng(0.6, 15.0), fx.rng(-64, 64)))
+		var vx := fx.rng(-0.22, 0.22); var vy := fx.rng(-0.08, 0.08); var vz := fx.rng(-0.22, 0.22)
+		u1.push_back(Vector2(vx, vz)); u2.push_back(Vector2(vy, 0.0))
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = vs; a[Mesh.ARRAY_TEX_UV] = u1; a[Mesh.ARRAY_TEX_UV2] = u2
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, a)
+	var sm := ShaderMaterial.new(); sm.shader = _motes_sh
+	var c := World.lin("ffdfa8"); sm.set_shader_parameter("col", Color(c.r, c.g, c.b, 0.34)); ao_aware(sm)
+	var n := MeshInstance3D.new(); n.name = "Motes"; n.mesh = m; n.material_override = sm; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.custom_aabb = AABB(Vector3(-66, 0, -66), Vector3(132, 16, 132)); n.layers = 1 << (Gfx.MAIN_ONLY - 1)   # (not in the occlusion's depth picture)
+	n.set_meta("fx_ok", fx.s == fx_at(FX_AT.motes_end).s)
+	return n
+
 # ---------------- the night round the yard: built once ----------------
 var root: Node3D
 var sky: ShaderMaterial
@@ -439,9 +509,10 @@ var _t := 0.0
 ## the file draws its city, stars and ship from its own generator (mulberry32 from 20261217, the one that paints its
 ## textures), so the night has its own shape; these are how many numbers it had drawn when each part began (bake.js
 ## counts them: tools/stage1_ultra/bake.json "night"). Its state only steps by 0x6D2B79F5 a draw, so the game starts
-## each part where the file did without drawing what came before (the textures in between are baked)
+## each part where the file did without drawing what came before (the textures in between are baked). Its mist's motes
+## next (1.83.0: 340 of them, six numbers each)
 const FX_SEED := 20261217
-const FX_AT := {"city": 560010, "moon": 564683, "deck": 564795, "bridge": 565262, "end": 565547}
+const FX_AT := {"city": 560010, "moon": 564683, "deck": 564795, "bridge": 565262, "end": 565547, "motes": 565547, "motes_end": 567587}
 ## the generator as the file had it after so many draws
 static func fx_at(n: int) -> World.Rng:
 	var r := World.Rng.new(0); r.s = (FX_SEED + n * 0x6D2B79F5) & 0xFFFFFFFF
@@ -513,16 +584,20 @@ func _init(w: World) -> void:
 	mast.mesh = sm; mast.material_override = Gfx.backdrop(Gfx.unlit(World.lin("ff3b3b"), false)); mast.position = Vector3(96, 47, 88); root.add_child(mast)
 	halo(mast, 9.0)
 
-## stage 1's light and air on the sky, the sea and the stars (its style: STAGE_STYLE[1])
+## the stage's mood on the sky, the sea and the stars (its style: STAGE_STYLE[1], [6] or [5]). The stars as the file's
+## moods show them: 0.42 through the snow, 0.82 after the rain, 0.18 fading at dawn ("stars")
 func tune(S: Dictionary) -> void:
 	sky.set_shader_parameter("horizon", _v3(S.horizon)); sky.set_shader_parameter("zenith", _v3(S.zenith))
 	sky.set_shader_parameter("glow", _v3(S.glow)); sky.set_shader_parameter("cloud", _v3(S.cloud))
 	water.set_shader_parameter("deep", _v3(S.water[0])); water.set_shader_parameter("spec", _v3(S.water[1]))
 	water.set_shader_parameter("fog_col", _v3(S.fog)); water.set_shader_parameter("fog_density", float(S.density))
+	for s in stars:
+		var sm := s.material_override as ShaderMaterial; var c: Color = sm.get_shader_parameter("col"); c.a = float(S.stars); sm.set_shader_parameter("col", c)
 
-## the time the sky's clouds, the sea and the snow move by (the game's clock, as the beacons blink by)
-func update(t: float, snow_layers: Array) -> void:
+## the time the sky's clouds, the sea and what drifts in the air (the snow, or the mist's motes) move by (the game's
+## clock, as the beacons blink by)
+func update(t: float, air: Array) -> void:
 	_t = fmod(t, 36000.0)
 	sky.set_shader_parameter("time", _t); water.set_shader_parameter("time", _t)
-	for s in snow_layers:
+	for s in air:
 		if is_instance_valid(s): ((s as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("time", _t)

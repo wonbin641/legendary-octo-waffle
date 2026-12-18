@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://c8bktfw8rr236"
+path="res://.godot/imported/door_bump.png-9a6632f666b7bc22ef76a7b8d83b4d47.image"
+
+[deps]
+
+source_file="res://art/stage1/door_bump.png"
+dest_files=["res://.godot/imported/door_bump.png-9a6632f666b7bc22ef76a7b8d83b4d47.image"]
+
+[params]
+

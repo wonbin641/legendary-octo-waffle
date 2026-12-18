@@ -199,6 +199,7 @@ func reset_test_state() -> void:
 	Store.save = Store.save0(); Store.money_lock = null; Store.own_lock = null; Store.ivory_lock = null
 	Store.settings = Store.settings0(false); Store.settings.toyMode = "sweep"
 	Fx.exposure = 1.15; Fx._shown.clear(); Snd.volume = 0.7; Music.volume = 0.7
+	World.browser_docks = false   # (1.83.0: the browser game's docks only while a check builds them)
 
 func _ready() -> void:
 	OS.add_logger(watch)   # (first: every error from here on is heard)
@@ -5083,7 +5084,9 @@ func _ready() -> void:
 			f_kept and f_v and f_same and f_sides.size() >= 4 and Lab._tx.is_empty() and Ship._tx.is_empty() and Safari._tx.is_empty() and not Gfx._tex_cache.has("dirt")
 			and World.stage_kind(4) == "ship" and World.stage_kind(7) == "safari" and World.stage_kind(8) == "lab" and World.stage_kind(5) == "docks" and World.stage_kind(9) == "toy",
 			[f_kept, f_v, f_same, f_sides.size(), Lab._tx.size(), Ship._tx.size(), Safari._tx.size()])
-	gm.begin(5)   # (1-2: since 1.82.0 stage 1 is drawn as the owner's file draws it, checked in _ultra; 1-1 and 1-2 keep the browser game's yard)
+	# (1-2 as the browser game drew it: since 1.82.0 stage 1, and since 1.83.0 1-1 and 1-2, are drawn as the owner's file draws
+	# them, checked in _ultra; the browser game's docks are built for these checks alone: World.BROWSER_DOCKS)
+	World.browser_docks = true; gm.begin(5)
 	# ---- E: the browser game's picture ----
 	var e_fit := func(x: float) -> float: return (x * (x + 0.0245786) - 0.000090537) / (x * (0.983729 * x + 0.432951) + 0.238081)
 	final_check("Godot's ACES draws three.js's curve: exposure e/0.6/1.8 and a white (14.26) at which Godot's divide-by-white is 1",
@@ -5099,7 +5102,7 @@ func _ready() -> void:
 	final_check("colours sent to a shader come back through the compatibility renderer's sRGB decode as asked",
 		absf(e_dec.call(e_al.x) - 0.01) < 1e-6 and absf(e_dec.call(e_al.y) - 0.2) < 1e-6 and absf(e_dec.call(e_al.z) - 0.8) < 1e-6)
 	final_check("the exposures are the browser game's (3-1 0.82, lab 1.08, night lab 1.02, ship 1.12, others 1.15)",
-		World.STAGE_STYLE[7].exposure == 0.82 and World.STAGE_STYLE[3].exposure == 1.08 and World.STAGE_STYLE[8].exposure == 1.02 and World.STAGE_STYLE[4].exposure == 1.12 and not World.STAGE_STYLE[5].has("exposure"))
+		World.STAGE_STYLE[7].exposure == 0.82 and World.STAGE_STYLE[3].exposure == 1.08 and World.STAGE_STYLE[8].exposure == 1.02 and World.STAGE_STYLE[4].exposure == 1.12 and not World.BROWSER_DOCKS[5].has("exposure"))
 	var e_worst := 0.0
 	for d in [6.0, 10.0, 15.2, 20.0, 24.0]:
 		var nd := pow(d / World.LAMP_RANGE, 4.0); var godot := World.LAMP_K * pow(maxf(1.0 - nd, 0.0), 2.0) * pow(d, -World.LAMP_ATTEN)
@@ -5179,8 +5182,8 @@ func _ready() -> void:
 		gl_txt == "FPS 60 · 16.8ms (최악 21) · CPU 3.3ms\n그래픽 최고 (자동) · 해상도 1280×720 (1.00배) · 블룸 · AO · 그림자 4096\n드로우콜 312 · 삼각형 120k\nGPU NVIDIA GeForce RTX 3060"
 		and gl_soft_txt.ends_with("· 그래픽 가속 꺼짐: CPU로 그리는 중") and gl_soft_txt.contains("그래픽 낮음 (프레임 우선) · 해상도 1088×612 (0.85배) · 그림자 1024"), [gl_txt, gl_soft_txt])
 	w.gfx_mode = "auto"; w.gfx_apply(World.TOP)
-	var e_gr := Grade.new(); add_child(e_gr); e_gr.tune(World.STAGE_STYLE[9]); var e_toy := e_gr.visible; e_gr.tune(World.STAGE_STYLE[5]); var e_yard := e_gr.visible
-	e_gr.allowed = false; e_gr.tune(World.STAGE_STYLE[5]); var e_phone := e_gr.visible; e_gr.queue_free()
+	var e_gr := Grade.new(); add_child(e_gr); e_gr.tune(World.STAGE_STYLE[9]); var e_toy := e_gr.visible; e_gr.tune(World.BROWSER_DOCKS[5]); var e_yard := e_gr.visible
+	e_gr.allowed = false; e_gr.tune(World.BROWSER_DOCKS[5]); var e_phone := e_gr.visible; e_gr.queue_free()
 	final_check("the finishing pass: on a computer in the browser game's stages, never in stage 5 (this port's own room keeps its light) nor on phones", not e_toy and e_yard and not e_phone, [e_toy, e_yard, e_phone])
 	# the 3D picture of its own and the finishing pass worked from it, pass by pass as the browser game's Post
 	var pc := Picture.new(); add_child(pc); var pc_cam := Camera3D.new(); add_child(pc_cam); pc_cam.position = Vector3(3, 2, 1); pc_cam.fov = 61.0
@@ -5202,7 +5205,7 @@ func _ready() -> void:
 	gp_ok = gp_ok and gp_order.size() == gp_want.size()
 	for gi in mini(gp_order.size(), gp_want.size()): gp_ok = gp_ok and gp_order[gi] == gp_want[gi]   # each made after the one it reads, so drawn after it
 	gp_ok = gp_ok and gp.mat_final.get_shader_parameter("scene") == pc.scene_vp.get_texture() and gp.mat_final.get_shader_parameter("bloom") == gp.ups[0].get_texture() and gp.show.texture == gp.final_vp.get_texture()
-	gp.tune(World.STAGE_STYLE[5]); var gp_night: Dictionary = gp._tuned.duplicate(); gp.tune(World.STAGE_STYLE[7]); var gp_day: Dictionary = gp._tuned.duplicate()
+	gp.tune(World.BROWSER_DOCKS[5]); var gp_night: Dictionary = gp._tuned.duplicate(); gp.tune(World.STAGE_STYLE[7]); var gp_day: Dictionary = gp._tuned.duplicate()
 	gp_ok = gp_ok and gp_night == {"threshold": 0.76, "knee": 0.14, "strength": 0.55, "vig": 0.6, "sat": 1.07} and gp_day == {"threshold": 0.9, "knee": 0.08, "strength": 0.3, "vig": 0.4, "sat": 1.04}
 	gp_ok = gp_ok and Grade.BRIGHT.contains("s = s * s / (4.0 * knee + 1e-4);") and Grade.DOWN.contains("* 0.125") and Grade.UP.contains("s / 12.0") and Grade.FINAL.contains("43758.5453) - 0.5) / 255.0")
 	gp.visible = false; var gp_off: bool = gp.mips.all(func(m): return m.render_target_update_mode == SubViewport.UPDATE_DISABLED) and gp.final_vp.render_target_update_mode == SubViewport.UPDATE_DISABLED
@@ -5210,7 +5213,7 @@ func _ready() -> void:
 		pc_ok and gp_ok and gp_off, [pc.scene_vp.size, gp_sizes, gp_night, gp_day])
 	gp.queue_free(); pc.queue_free(); pc_cam.queue_free()
 	# ---- E 3-1: the savanna by day, as the browser game draws it ----
-	gm.begin(7); var sv := func(nm: String) -> Node: return w.group.find_child(nm, true, false)
+	World.browser_docks = false; gm.begin(7); var sv := func(nm: String) -> Node: return w.group.find_child(nm, true, false)
 	var sv_cam := Camera3D.new(); add_child(sv_cam); sv_cam.position = Vector3(5, 2, 7); sv_cam.current = true; w._process(0.0)
 	var sv_sm := w.sun_spr.material_override as StandardMaterial3D; var sv_off: Array = World.STAGE_STYLE[7].sunOff
 	var sv_want := Vector3(5, 2, 7) + Vector3(sv_off[0], sv_off[1], sv_off[2]).normalized() * 330.0
@@ -11199,16 +11202,35 @@ func _coin() -> void:
 
 ## stage 1 as the owner's file draws it (1.82.0, B-69: the owner's "스테이지1맵 이 첨부파일대로 해. 최고화질로 해." with the
 ## file Stage1_Map_Ultra.md; YardUltra): its night built once and shown there alone, its ten lamp lights, its pictures and
-## materials, the see-through things that write for its occlusion, its finishing pass; 1-1 and 1-2 keep the browser game's
-## yard (the browser game's picture is checked on 1-2 since: "E: the browser game's picture"). Alone too ("-- --only=ultra")
+## materials, the see-through things that write for its occlusion, its finishing pass. (1.83.0, B-70: the owner's "1-1,1-2는
+## 각각 푸른새벽,비온뒤밤으로 만들어") 1-1 and 1-2 too, in the file's moods "푸른 새벽" and "비 온 뒤 밤", their yards laid
+## out as before; the browser game's docks, as 1-1 and 1-2 were until then, kept for the checks of its picture (World
+## BROWSER_DOCKS: "E: the browser game's picture"). Alone too ("-- --only=ultra")
 func _ultra() -> void:
 	reset_test_state()
 	var S: Dictionary = World.STAGE_STYLE[1]
-	var u_style: bool = S.get("ultra", false) and not World.STAGE_STYLE[5].has("ultra") and not World.STAGE_STYLE[6].has("ultra") and S.exposure == 1.18 and S.density == 0.0152 \
+	var u_style: bool = S.get("ultra", false) and S.mood == "snow" and S.exposure == 1.18 and S.density == 0.0152 \
 		and S.ao == [0.92, 1.4, 48.0, 50.0, 0.85] and S.post == {"threshold": 0.68, "knee": 0.18, "strength": 0.62, "vig": 0.52, "sat": 1.12, "split": 1.0, "curve": 0.18}
-	var gr := Grade.new(); add_child(gr); gr.tune(S); var gr1: Dictionary = gr._tuned.duplicate(); gr.tune(World.STAGE_STYLE[5]); var gr5: Dictionary = gr._tuned.duplicate(); gr.queue_free()
-	check("stage 1's style is the owner's file's snowy night (its fog, exposure 1.18, occlusion and finishing pass with its split toning and curve); 1-1 and 1-2 keep the browser game's",
+	var gr := Grade.new(); add_child(gr); gr.tune(S); var gr1: Dictionary = gr._tuned.duplicate(); gr.tune(World.BROWSER_DOCKS[5]); var gr5: Dictionary = gr._tuned.duplicate(); gr.queue_free()
+	check("stage 1's style is the owner's file's snowy night (its fog, exposure 1.18, occlusion and finishing pass with its split toning and curve); the browser game's docks have its own night's finishing pass",
 		u_style and gr1 == S.post and gr5 == {"threshold": 0.76, "knee": 0.14, "strength": 0.55, "vig": 0.6, "sat": 1.07}, [gr1, gr5])
+	# (1.83.0) the three docks' moods, number for number as the owner's file has them (read from the file itself)
+	var fm := _file_moods(); var S6: Dictionary = World.STAGE_STYLE[6]; var S5: Dictionary = World.STAGE_STYLE[5]
+	var mood_keys := ["fog", "density", "zenith", "horizon", "glow", "cloud", "hemi", "moon", "lamp", "exposure", "water", "rough", "cone", "pool", "stars"]
+	var as_file := func(M: Dictionary, stars: float) -> Dictionary:
+		return {"fog": M.fog, "density": M.density, "zenith": M.zenith, "horizon": M.horizon, "glow": M.glow, "cloud": M.cloudTint, "hemi": M.hemi, "moon": M.moon, "lamp": M.lamp,
+			"exposure": M.exposure, "water": [M.waterDeep, M.waterSpec], "rough": M.asphaltRough, "cone": M.coneOpacity, "pool": M.poolOpacity, "stars": stars}
+	var mine := func(st: Dictionary) -> Dictionary:
+		var d := {}
+		for k: String in mood_keys: d[k] = st.get(k)
+		return d
+	var moods_ok: bool = fm.moods.size() == 4 and fm.stars_rule and fm.moods[0].name == "비 온 뒤 밤" and fm.moods[2].name == "푸른 새벽" and fm.moods[3].name == "눈 오는 밤" and fm.moods[3].get("snow", 0.0) == 1.0 \
+		and mine.call(S) == as_file.call(fm.moods[3], 0.42) and mine.call(S6) == as_file.call(fm.moods[2], 0.18) and mine.call(S5) == as_file.call(fm.moods[0], 0.82)
+	var own_ok: bool = S6.get("ultra", false) and S5.get("ultra", false) and S6.mood == "dawn" and S5.mood == "rain"
+	for k: String in ["seed", "crates", "singles", "empty"]: own_ok = own_ok and S6[k] == World.BROWSER_DOCKS[6][k] and S5[k] == World.BROWSER_DOCKS[5][k]
+	for k: String in ["fill", "fillOff", "post", "ao"]: own_ok = own_ok and S6[k] == S[k] and S5[k] == S[k]
+	check("1-1's and 1-2's styles are the owner's file's moods 푸른 새벽 and 비 온 뒤 밤 number for number, and stage 1's its 눈 오는 밤 (read from the file: fog, sky, clouds, hemisphere, moon and lamp light, exposure, sea, the ground's roughness, the cones and pools of lamplight, the stars 0.18, 0.82 and 0.42); each yard's own seed and numbers as before, the city's light, finishing pass and occlusion stage 1's (1.83.0)",
+		moods_ok and own_ok, [fm.moods.map(func(M: Dictionary): return M.get("name", "")), fm.stars_rule, mine.call(S6), mine.call(S5)])
 	var lw := 0.0; var lw8 := 0.0
 	for d: float in [6.0, 8.0, 10.0, 12.0, 15.0, 20.0, 25.0, 30.0, 34.0]:
 		var nd := pow(d / YardUltra.LAMP[1], 4.0); var e := absf(YardUltra.LAMP[0] * pow(maxf(1.0 - nd, 0.0), 2.0) * pow(d, -YardUltra.LAMP[2]) - pow(1.0 - d / 34.0, 1.85))
@@ -11243,25 +11265,25 @@ func _ultra() -> void:
 	var sides1: bool = not conts1.is_empty() and conts1.all(func(n: MultiMeshInstance3D): var sm := n.multimesh.mesh.surface_get_material(2) as StandardMaterial3D; return sm != null and sm.normal_enabled and sm.roughness_texture != null)
 	var o7: Array = grp.call(func(n: Node): return n is MeshInstance3D and (n as MeshInstance3D).mesh is PlaneMesh and ((n as MeshInstance3D).mesh as PlaneMesh).size == Vector2(10, 5))
 	var o7_tex = (o7[0].material_override as StandardMaterial3D).albedo_texture if o7.size() == 1 and o7[0].material_override is StandardMaterial3D else null
-	var snow_n: Array = w._snow.map(func(s: MeshInstance3D): return (s.mesh as ArrayMesh).surface_get_array_len(0))
+	var snow_n: Array = w._air.map(func(s: MeshInstance3D): return (s.mesh as ArrayMesh).surface_get_array_len(0))
 	var made1 := [gmat1 is StandardMaterial3D and gmat1.normal_enabled and gmat1.albedo_texture == YardUltra.tex("snow_color.webp"), bars1.size(), sides1, o7_tex == YardUltra.tex("stencil_07.webp"), snow_n,
 		w.group.find_child("UltraCones", false, false) != null, w.group.find_child("UltraPools", false, false) != null]
-	# the browser game's yard again: 1-2
-	w.build_stage(5)
+	# the browser game's yard again: 1-2 as it drew it (the owner's file's mood since 1.83.0: checked below)
+	World.browser_docks = true; w.build_stage(5)
 	var seen5 := [w._ultra_on, u != null and u.root.visible, night.visible, w.dome.material_override == w.sky_mat, w.ao_mat.get_shader_parameter("shown_mul")]
 	var lit5 := [w.lights.filter(func(l: OmniLight3D): return l.visible).size(), w.lights.all(func(l: OmniLight3D): return is_equal_approx(l.omni_range, World.LAMP_RANGE) and is_equal_approx(l.omni_attenuation, World.LAMP_ATTEN))]
 	w._process(0.0); var am5 := w._ao_mul; var ao5 := w._ao_base()
 	var ground5: Array = grp.call(func(n: Node): return n is MeshInstance3D and (n as MeshInstance3D).mesh is PlaneMesh and ((n as MeshInstance3D).mesh as PlaneMesh).size.x >= 239.0)
 	var made5 := [ground5.size() == 1 and ground5[0].material_override is StandardMaterial3D and not (ground5[0].material_override as StandardMaterial3D).normal_enabled,
 		grp.call(func(n: Node): return n is MultiMeshInstance3D and n.material_override is ShaderMaterial and (n.material_override as ShaderMaterial).shader.code == YardUltra.JERSEY_SHADER).size(),
-		w._snow.size(), w.group.find_child("UltraCones", false, false) != null]
-	w.build_stage(1); var again := w.ultra == u and u.root.visible and w._ultra_on
-	check("stage 1 draws as the owner's file, built the first time it is played and kept: its own night (the browser game's hidden) and sky, ten lamp lights with the file's falloff, the occlusion multiplied into what shows; 1-2 has the browser game's night, sky and six lamps back",
+		w._air.size(), w.group.find_child("UltraCones", false, false) != null]
+	World.browser_docks = false; w.build_stage(1); var again := w.ultra == u and u.root.visible and w._ultra_on
+	check("stage 1 draws as the owner's file, built the first time it is played and kept: its own night (the browser game's hidden) and sky, ten lamp lights with the file's falloff, the occlusion multiplied into what shows; the browser game's docks (1-2 as it drew them) have its night, sky and six lamps back",
 		seen1 == [true, true, false, true, 1.0] and lit1 == [YardUltra.LIGHTS, YardUltra.LIGHTS, true] and seen5 == [false, false, true, true, 0.0] and lit5 == [6, true] and again, [seen1, lit1, seen5, lit5, again])
 	check("stage 1's occlusion is the file's (radius 0.92, intensity 1.4, reach 48 m and 50 px, strength 0.85), worked out at half the window's size even where the picture is drawn at twice it (the file's pixel ratio is the screen's at most); elsewhere at half the picture's own",
 		ao_t == [0.92, 1.4, 48.0, 50.0, 0.85] and ao1 == win and ao5 == pc.render_size() and pc.render_size() == win * 2, [ao_t, ao1, ao5, win, pc.render_size()])
-	check("stage 1's see-through things are told the occlusion's strength while it is on (0 when off, and 0 on 1-2)", is_equal_approx(am_on, 0.85) and am_off == 0.0 and am5 == 0.0, [am_on, am_off, am5])
-	check("stage 1 is made of the file's things: the snowy ground with its bump, barriers of the file's own concrete material, container sides with bump and roughness maps, the stenciled 07, two layers of snow (1,100 and 1,500 flakes), cones and pools of lamplight; 1-2 keeps the browser game's",
+	check("stage 1's see-through things are told the occlusion's strength while it is on (0 when off, and 0 on the browser game's docks)", is_equal_approx(am_on, 0.85) and am_off == 0.0 and am5 == 0.0, [am_on, am_off, am5])
+	check("stage 1 is made of the file's things: the snowy ground with its bump, barriers of the file's own concrete material, container sides with bump and roughness maps, the stenciled 07, two layers of snow (1,100 and 1,500 flakes), cones and pools of lamplight; the browser game's docks keep its own",
 		made1 == [true, 1, true, true, [1100, 1500], true, true] and made5 == [true, 0, 0, false], [made1, made5])
 	# the barrier as the file's: its concrete picture held at its edges (only its bump repeats), its texture coordinates as
 	# three.js's ExtrudeGeometry gives them and three.js reads a picture (turned upside down as it takes it in)
@@ -11279,7 +11301,7 @@ func _ultra() -> void:
 	var aw := [YardUltra.pool(Color("ffad54"), 0.8), YardUltra.glow("glow_bulb.webp", 9.5, 0.85)[1], YardUltra.cone(Color("ffad54"), 0.2, 1.18), aw_snow.material_override]
 	var aw_ok: bool = aw.all(func(m: Material): return m is ShaderMaterial and (m as ShaderMaterial).get_shader_parameter("sh_ao") == 1.0 and (m as ShaderMaterial).shader.code.contains("uniform float sh_ao"))
 	var plain := StandardMaterial3D.new(); plain.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; var other := Gfx.see_through(plain)
-	var st_fp := YardUltra.stencil(); Gfx.fplus = false; var st_gl := YardUltra.stencil(); Gfx.fplus = fp_was
+	var st_fp := YardUltra.stencil(true); Gfx.fplus = false; var st_gl := YardUltra.stencil(true); Gfx.fplus = fp_was
 	check("on Forward+ stage 1's pools, glows, cones and snow write for the occlusion's multiply of what shows (the file multiplies its picture by it after them); other see-through things do not; the 07 is the stencil's shader there and a plain material on the web",
 		aw_ok and other is ShaderMaterial and (other as ShaderMaterial).get_shader_parameter("sh_ao") != 1.0 and st_fp is ShaderMaterial and st_gl is StandardMaterial3D
 		and Gfx.SHOWN_GLSL.contains("global uniform float yard_ao_mul;") and Gfx.SHOWN_GLSL.contains("global uniform sampler2D yard_ao_tex") and AoView.APPLY_SHADER.contains("sh_ao_r(")
@@ -11288,4 +11310,89 @@ func _ultra() -> void:
 	# the snow's flakes from numbers of their own: the game's draws (and so its fights) untouched
 	seed(4242); var r0 := randf(); seed(4242); var s1 := YardUltra.snow(30, 0.3, 1.0, 2.0, 0.5, 0.9, 70.0, 30.0); var r1 := randf(); var s2 := YardUltra.snow(30, 0.3, 1.0, 2.0, 0.5, 0.9, 70.0, 30.0)
 	check("stage 1's snow falls from numbers of its own: the same flakes each time, the game's own random numbers untouched", r0 == r1 and (s1.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] == (s2.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX], [r0, r1])
-	s1.free(); s2.free(); aw_snow.free(); w.queue_free(); pc.queue_free(); cam.queue_free()
+	s1.free(); s2.free(); aw_snow.free()
+	# ---- (1.83.0, B-70) 1-1 and 1-2 in the owner's file's other moods ----
+	# their yards as before: built in the browser game's look and in the file's, the same boxes to the last
+	var lay := func() -> Array:
+		return [Phys.colliders.map(func(b): return [b.minx, b.miny, b.minz, b.maxx, b.maxy, b.maxz, b.kind]), w.crates.map(func(c): return [c.x, c.z]), w.spawns.duplicate(true), Phys.nav_blocked.duplicate(), w.start.duplicate()]
+	var lay_same := []
+	for st: int in [6, 5]:
+		World.browser_docks = true; w.build_stage(st); var was: Array = lay.call(); World.browser_docks = false; w.build_stage(st)
+		lay_same.push_back([st, was[0].size(), was[1].size(), was == lay.call()])
+	check("1-1 and 1-2 are laid out as before (1.83.0): the same colliders, crates, spawn points, navigation and start in the owner's file's moods as in the browser game's look",
+		lay_same.all(func(x: Array): return x[1] > 100 and x[2] == 40 and x[3]), lay_same)
+	# 1-1 at dawn and 1-2 after the rain: drawn as stage 1 is, each in its mood
+	var look := {}
+	for st: int in [6, 5]:
+		w.build_stage(st); var SS: Dictionary = World.STAGE_STYLE[st]; w.set_ao(true); w._process(0.0)
+		var gm_n: Array = grp.call(func(n: Node): return n is MeshInstance3D and (n as MeshInstance3D).mesh is PlaneMesh and ((n as MeshInstance3D).mesh as PlaneMesh).size.x >= 239.0)
+		var gm = gm_n[0].material_override if gm_n.size() == 1 else null
+		var walls: Array = grp.call(func(n: Node): return n is MeshInstance3D and n.material_override is StandardMaterial3D and (n.material_override as StandardMaterial3D).albedo_texture == YardUltra.tex("concrete_color.webp") and (n.material_override as StandardMaterial3D).uv1_scale == Vector3(34, 1, 1))
+		var bars: Array = grp.call(func(n: Node): return n is MultiMeshInstance3D and n.material_override is ShaderMaterial and (n.material_override as ShaderMaterial).shader.code == YardUltra.JERSEY_SHADER)
+		var conts: Array = grp.call(func(n: Node): return n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh.mesh.get_surface_count() == 3)
+		var roofs_bare: bool = not conts.is_empty() and conts.all(func(n: MultiMeshInstance3D): var r := n.multimesh.mesh.surface_get_material(1) as StandardMaterial3D; return r.albedo_color == Color.WHITE and is_equal_approx(r.roughness, 0.64))
+		var cone_m := (w.group.find_child("UltraCones", false, false) as GeometryInstance3D).material_override as ShaderMaterial
+		var pool_m = (w.group.find_child("UltraPools", false, false) as GeometryInstance3D).material_override
+		var lc := Color(SS.lamp[0]); var pool_c: Color = pool_m.albedo_color if pool_m is StandardMaterial3D else Color.BLACK
+		look[st] = {
+			"night": [w._ultra_on, u.root.visible, night.visible, w.dome.material_override == u.sky, w.ao_mat.get_shader_parameter("shown_mul"), is_equal_approx(w._ao_mul, 0.85)],
+			"lamps": [w.lights.filter(func(l: OmniLight3D): return l.visible).size(), w.lights.all(func(l: OmniLight3D): return l.light_color.is_equal_approx(World.lin(SS.lamp[0])) and is_equal_approx(l.omni_range, YardUltra.LAMP[1]))],
+			"air": [is_equal_approx(w.env.tonemap_exposure, Gfx.exposure(SS.exposure)), is_equal_approx(float(w.fog_mat.get_shader_parameter("density")), SS.density)],
+			"sky": [(u.sky.get_shader_parameter("horizon") as Vector3).is_equal_approx(YardUltra._v3(SS.horizon)), (u.sky.get_shader_parameter("cloud") as Vector3).is_equal_approx(YardUltra._v3(SS.cloud)),
+				(u.water.get_shader_parameter("deep") as Vector3).is_equal_approx(YardUltra._v3(SS.water[0])), u.stars.all(func(s: MeshInstance3D): return is_equal_approx(((s.material_override as ShaderMaterial).get_shader_parameter("col") as Color).a, SS.stars))],
+			"ground": gm is StandardMaterial3D and gm.albedo_texture == YardUltra.tex("asphalt_color.webp") and gm.normal_enabled and gm.roughness_texture == YardUltra.tex("asphalt_rough.png") and gm.uv1_scale == Vector3(22, 22, 1)
+				and is_equal_approx(gm.roughness, SS.rough) and is_equal_approx(gm.metallic, 0.08),
+			"bare": [walls.size() == 3 and walls.all(func(n: Node): return (n.material_override as StandardMaterial3D).albedo_color == Color.WHITE),
+				bars.size() == 1 and (bars[0].material_override as ShaderMaterial).get_shader_parameter("albedo") == World.lin(Color("dedad2")), (w.crate_mmi.material_override as StandardMaterial3D).albedo_color == Color.WHITE, roofs_bare],
+			"light": [is_equal_approx(float(cone_m.get_shader_parameter("op")), SS.cone * 1.45), (cone_m.get_shader_parameter("col") as Vector3).is_equal_approx(Vector3(lc.r, lc.g, lc.b)),
+				is_equal_approx(pool_c.a, SS.pool), Color(pool_c.r, pool_c.g, pool_c.b).is_equal_approx(World.lin(lc))],
+			"drift": [w._air.size(), w._air.map(func(n: MeshInstance3D): return str(n.name)), w._air.map(func(n: MeshInstance3D): return (n.mesh as ArrayMesh).surface_get_array_len(0))]}
+	w.build_stage(1)   # (and stage 1 in its snow again after them: its roofs kept apart, its stars, its snow)
+	var conts1b: Array = grp.call(func(n: Node): return n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh.mesh.get_surface_count() == 3)
+	var ground1b: Array = grp.call(func(n: Node): return n is MeshInstance3D and (n as MeshInstance3D).mesh is PlaneMesh and ((n as MeshInstance3D).mesh as PlaneMesh).size.x >= 239.0)
+	var back1 := [not conts1b.is_empty() and conts1b.all(func(n: MultiMeshInstance3D): var r := n.multimesh.mesh.surface_get_material(1) as StandardMaterial3D; return r.albedo_color == World.lin(Color("e6effc")) and is_equal_approx(r.roughness, 0.88)),
+		u.stars.all(func(s: MeshInstance3D): return is_equal_approx(((s.material_override as ShaderMaterial).get_shader_parameter("col") as Color).a, 0.42)),
+		w._air.map(func(n: MeshInstance3D): return (n.mesh as ArrayMesh).surface_get_array_len(0)), ground1b.size() == 1 and (ground1b[0].material_override as StandardMaterial3D).albedo_texture == YardUltra.tex("snow_color.webp")]
+	check("1-1 (the owner's file's blue dawn) and 1-2 (its night after the rain) draw as stage 1 does (1.83.0): its night round the yard, sky and ten lamp lights, the occlusion multiplied into what shows, each in its mood's light and air (the lamps' colour, the exposure, the fog, the sky's horizon and clouds, the sea, the stars at 0.18 and 0.82; stage 1's 0.42 again after them)",
+		look[6].night == [true, true, false, true, 1.0, true] and look[5].night == look[6].night and look[6].lamps == [YardUltra.LIGHTS, true] and look[5].lamps == look[6].lamps
+		and look[6].air == [true, true] and look[5].air == [true, true] and look[6].sky == [true, true, true, true] and look[5].sky == [true, true, true, true] and back1[1], [look, back1])
+	check("1-1 and 1-2 are made of the owner's file's things in its moods without snow (1.83.0): the wet asphalt (its picture 22 times across with its bump and roughness maps, rough 0.84 at dawn and 0.78 after the rain, metalness 0.08), the walls and crates white, the barriers dedad2, bare roofs (white, 0.64), the cones and pools of lamplight in their moods' strength and colour, the mist's 340 motes and no snow; stage 1 its snow and its snowy roofs again after them",
+		look[6].ground and look[5].ground and look[6].bare == [true, true, true, true] and look[5].bare == [true, true, true, true] and look[6].light == [true, true, true, true] and look[5].light == [true, true, true, true]
+		and look[6].drift == [1, ["Motes"], [340]] and look[5].drift == [1, ["Motes"], [340]] and back1[0] and back1[2] == [1100, 1500] and back1[3], [look, back1])
+	# the mist's motes: the file's own, from its generator
+	seed(4242); var r0m := randf(); seed(4242); var mo := YardUltra.motes(); var r1m := randf()
+	var ma := (mo.mesh as ArrayMesh).surface_get_arrays(0); var mv: PackedVector3Array = ma[Mesh.ARRAY_VERTEX]; var mu: PackedVector2Array = ma[Mesh.ARRAY_TEX_UV]; var mu2: PackedVector2Array = ma[Mesh.ARRAY_TEX_UV2]
+	var mote := func(i: int) -> Array: return [mv[i], Vector3(mu[i].x, mu2[i].x, mu[i].y)]
+	var near := func(a: Vector3, b: Array) -> bool: return a.distance_to(Vector3(b[0], b[1], b[2])) < 0.0011
+	var mm := mo.material_override as ShaderMaterial; var mc := World.lin("ffdfa8")
+	var mote_ok: bool = mv.size() == 340 and mo.get_meta("fx_ok", false) and near.call(mote.call(0)[0], [32.063, 4.271, 21.634]) and near.call(mote.call(0)[1], [0.085, -0.062, 0.086]) \
+		and near.call(mote.call(339)[0], [-57.848, 12.47, -54.374]) and near.call(mote.call(339)[1], [-0.033, 0.009, 0.213]) and r0m == r1m
+	mote_ok = mote_ok and mm.get_shader_parameter("col") == Color(mc.r, mc.g, mc.b, 0.34) and mm.get_shader_parameter("sh_ao") == 1.0 and YardUltra.MOTES_SHADER.contains("uniform float size = 0.16;")
+	mote_ok = mote_ok and YardUltra.MOTES_SHADER.contains("render_mode unshaded, fog_disabled, blend_add,") and YardUltra.MOTES_SHADER.contains("#define SHOWN_ADD") and mo.layers == 1 << (Gfx.MAIN_ONLY - 1)
+	check("the mist's 340 motes are the owner's file's (1.83.0): from its own generator where it drew them, straight after its ship's windows (the first and the last where and how fast the file has them, the generator ending where the file's did), from numbers of their own (the game's own untouched); warm (ffdfa8) at 0.34, 0.16 m across, added to the picture, fogged as three.js does, written for the occlusion's multiply",
+		mote_ok, [mote.call(0), mote.call(339), mo.get_meta("fx_ok", false), r0m == r1m])
+	mo.free()
+	# the 07 over the ground it lies on
+	var fp_s := Gfx.fplus; Gfx.fplus = true; var st_snow := YardUltra.stencil(true) as ShaderMaterial; var st_wet := YardUltra.stencil(false) as ShaderMaterial; Gfx.fplus = fp_s
+	check("the 07's paint is mixed over the ground it lies on, as that ground's own picture there (1.83.0): the snow's, 16 times across, on stage 1; the wet asphalt's, 22 times, on 1-1 and 1-2",
+		st_snow != null and st_wet != null and st_snow.get_shader_parameter("ground") == YardUltra.tex("snow_color.webp") and st_snow.get_shader_parameter("ground_rep") == 16.0
+		and st_wet.get_shader_parameter("ground") == YardUltra.tex("asphalt_color.webp") and st_wet.get_shader_parameter("ground_rep") == 22.0)
+	World.browser_docks = false; w.queue_free(); pc.queue_free(); cam.queue_free()
+
+## (1.83.0) the owner's file's moods, read from the file itself (tools/stage1_ultra/stage1-map-ultra.html): each one's
+## numbers in the file's order (lists of numbers, colours as their six hex digits), and whether its stars show as the
+## game's styles have them (its applyMood: 0.18 in its third mood, 0.42 in the snow, 0.82 otherwise)
+func _file_moods() -> Dictionary:
+	var src := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../tools/stage1_ultra/stage1-map-ultra.html"))
+	var a := src.find("const MOODS = ["); var b := src.find("\n];", a); var moods := []; var cur := {}
+	if a >= 0 and b > a:
+		for line: String in src.substr(a, b - a).split("\n").slice(1):
+			var t := line.strip_edges()
+			if t == "{": cur = {}
+			elif t.begins_with("}"): moods.push_back(cur)
+			elif t.contains(":"):
+				var k := t.get_slice(":", 0).strip_edges(); var v := t.substr(t.find(":") + 1).strip_edges().trim_suffix(",")
+				if v.begins_with("'"): cur[k] = v.trim_prefix("'").trim_suffix("'")
+				elif v.begins_with("["): cur[k] = Array(v.trim_prefix("[").trim_suffix("]").split(",")).map(func(x: String): x = x.strip_edges(); return x.substr(2) if x.begins_with("0x") else x.to_float())
+				else: cur[k] = v.to_float()
+	return {"moods": moods, "stars_rule": src.contains("starMat.opacity = moodIdx === 2 ? 0.18 : (isSnow ? 0.42 : 0.82);")}

@@ -345,7 +345,7 @@ func _calm_check() -> void:
 
 func _bar_check() -> void:
 	main.command("start 1"); await _wait(0.6); main.player.invuln = 1e9; main.hold = true; main.hud.visible = false; HpBar.clear()
-	for sn: Node3D in main.world._snow: sn.visible = false   # (1.82.0: stage 1's snow, a flake between you and the bar is not the bar's colour)
+	for sn: Node3D in main.world._air: sn.visible = false   # (1.82.0: stage 1's snow, a flake between you and the bar is not the bar's colour; 1.83.0: or 1-1's and 1-2's mist)
 	var en = main.enemies; var p: Vector3 = main.player.pos; var e = null
 	for q in en.list:
 		if q.alive and not q.boss and e == null: e = q
@@ -369,7 +369,7 @@ func _bar_check() -> void:
 			else: dark += int(black)
 		out[d[0]] = "".join(row); ok = ok and lit == 7 and dark == 4
 	main.hold = false; main.hud.visible = true
-	for sn: Node3D in main.world._snow: sn.visible = true
+	for sn: Node3D in main.world._air: sn.visible = true
 	final_check("the health bars as drawn: an enemy at 60 %, looked at from the north, east, south and west, its bar coloured from the left end to 60 % with no marks at the quarters, and dark beyond, every way", ok, out)
 
 ## the machine gun's heat bar, as drawn (1.34.0): warm in your hands, low in the middle of the screen; its bright part yellow going
