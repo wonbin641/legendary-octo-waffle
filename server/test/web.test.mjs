@@ -1,7 +1,9 @@
 // The web build in a real browser against the real account server: the game's page asks another address (the
 // server's), so the browser itself decides whether the answer may be read (CORS). Chromium loads the built game from
 // a page the server lists, signs up and saves; a second browser (another device) signs in and finds the progress; and
-// the same game from a page the server does not list gets nothing.
+// the same game from a page the server does not list gets nothing. The coin shop (1.86.0): a pack clicked as a player would opens
+// the server's payment page in a window of its own (the browser lets a page open one only for a press), its order is on the server,
+// and once paid the coins come into the game.
 // Run: (after tools/build_godot.sh) node test/web.test.mjs   (in server/; WEB_DIR=... for a build elsewhere)
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -31,7 +33,8 @@ const serve = () => new Promise((ok) => {
 });
 const web = await serve(), stranger = await serve();
 const page = `http://127.0.0.1:${web.address().port}`, other = `http://127.0.0.1:${stranger.address().port}`;
-const { mf, db } = await startServer({ bindings: { ORIGINS: page }, options: { host: "127.0.0.1", port: 0 } });
+// (the shop with Toss's test keys, made up: open to web_kid alone, and no payment ever reaches Toss: the check marks the order paid)
+const { mf, db } = await startServer({ bindings: { ORIGINS: page, TOSS_CLIENT_KEY: "test_ck_webcheck0000", TOSS_SECRET_KEY: "test_sk_webcheck0000", SHOP_TESTERS: "web_kid" }, options: { host: "127.0.0.1", port: 0 } });
 const api = `http://127.0.0.1:${(await mf.ready).port}`;
 const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"] });
 
@@ -82,6 +85,33 @@ await b.load();   // the page opened again
 s = await b.until((x) => x.in === true, 20000);
 check("the page opened again is still signed in (the id and the token are in the browser's storage for the game, not the password)",
   s.in === true && s.id === "web_kid" && s.money === 7000 && !(await b.p.evaluate(() => JSON.stringify(Object.entries(localStorage)))).includes("webpass123"), s);
+step("the coin shop in the second browser");
+const coins = async (f, ms = 60000, open = false) => { const t0 = Date.now(); let x = await b.y(open ? "coins open" : "coins"); while (!f(x) && Date.now() - t0 < ms) { await b.p.waitForTimeout(200); x = await b.y("coins"); } return x; };
+let cs = await coins((x) => x.asked && x.packs.length === 5, 60000, true);
+check("the coin shop in the browser: the server's answer read from the page (a tester's shop, in test mode), the five packs to buy",
+  cs.screen === "coins" && cs.open && cs.test && cs.packs.map((q) => q.n).join() === "1,3,10,30,100" && cs.packs.every((q) => !q.disabled) && b.asked.includes("GET /shop"), cs);
+const pk = cs.packs.find((q) => q.n === 10) || { x: 0, y: 0 };
+const cv = await b.p.evaluate(() => { const r = document.querySelector("canvas").getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
+const popped = b.ctx.waitForEvent("page", { timeout: 30000 }).catch(() => null);
+await b.p.mouse.click(cv[0] + pk.x * cv[2] / cs.win[0], cv[1] + pk.y * cv[3] / cs.win[1]);   // (the pack of 10, clicked as a player clicks it)
+const pop = await popped;
+if (pop) await pop.waitForURL(/\/pay\?o=/, { timeout: 30000 }).catch(() => {});   // (the page itself asks again, with &try=N, while the order is on its way)
+cs = await coins((x) => x.order !== "", 30000);
+// (the game sends the order a frame after the press, and Playwright tells of a request from the page some half a second after the
+// server already has it (seen in the run that failed for it): so the check waits, up to 30 s, until both are there before it looks)
+const orderRow = () => db.prepare("SELECT user, coins, cur, amount, mode, state FROM orders WHERE id = ?1").bind(cs.order).first();
+let row = null;
+for (const t0 = Date.now(); cs.order && Date.now() - t0 < 30000; await b.p.waitForTimeout(100)) { row = await orderRow(); if (row && b.asked.includes("POST /shop/order")) break; }
+check("a pack clicked in the browser: the server's payment page opens in a window of its own (not blocked as a window no press opened), its order on the server",
+  pop !== null && pop.url().split("&try=")[0] === api + "/pay?o=" + cs.order && /^y7[0-9a-f]{24}$/.test(cs.order) && cs.state === "new" && b.asked.includes("POST /shop/order")
+  && row && row.user === "web_kid" && row.coins === 10 && row.mode === "test" && row.state === "new" && row.cur === cs.cur && row.amount === (cs.cur === "USD" ? "3.33" : "5000"),
+  { url: pop && pop.url(), cs, row, asked: b.asked.filter((q) => q.includes("/shop")) });
+if (pop) await pop.close();
+const had = cs.count;
+await db.prepare("UPDATE orders SET state = 'paid', kept = coins, updated = ?2 WHERE id = ?1").bind(cs.order, Math.floor(Date.now() / 1000)).run();   // (as the payment page does once Toss confirms it)
+cs = await coins((x) => x.order === "" && x.bought === 10, 30000);
+check("paid: the game, asking now and then from the page, finds it and the coins come in (10 bought, the count 10 more)",
+  cs.order === "" && cs.bought === 10 && cs.count === had + 10 && b.asked.some((q) => q.startsWith("GET /shop/order/")), { cs, had });
 check("no errors on the game's pages", a.errs.length === 0 && b.errs.length === 0, [a.errs, b.errs]);
 await b.ctx.close();
 

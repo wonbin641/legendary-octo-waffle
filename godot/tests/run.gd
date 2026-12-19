@@ -23,7 +23,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "roomlook", "ultra", "zombie", "replay", "steps"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "roomlook", "ultra", "zombie", "replay", "steps"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -176,6 +176,7 @@ func _only(names: String) -> void:
 			"steady": _steady()
 			"pal": _pal()
 			"coin": await _coin()
+			"coinshop": await _coinshop()
 			"roomlook": _roomlook()
 			"ultra": _ultra()
 			"zombie": _zombie184()
@@ -5603,6 +5604,7 @@ func _ready() -> void:
 	_steady()   # (1.77.0: last, on the docks of its own)
 	_pal()   # (1.77.0: 응애 at your side, on the docks and in the ship's hall of its own)
 	await _coin()   # (1.80.0: the coins; the continue screen, a coin used, on the docks of its own)
+	await _coinshop()   # (1.86.0: the coin shop; its prices, the coins bought, the account's word for them, its screen)
 	_ultra()   # (1.82.0: stage 1 as the owner's file draws it, in a world of its own)
 	_zombie184()   # (1.84.0: stage 2's zombies as the owner's pictures draw them, in a stage 2 of its own)
 	_replay_line()   # (1.85.0: a replay's result sheet says nothing of money)
@@ -7249,7 +7251,42 @@ func _ref_ray(o: Vector3, d: Vector3, max_t: float) -> bool:
 ## answers, kept in memory
 class Accounts:
 	var users := {}; var sessions := {}; var down := false; var wait := 0; var calls: Array = []; var bodies: Array = []; var n := 0
+	## the coin shop (1.86.0, server/src/shop.js): shut with no keys ("off"), "test" (test keys: the testers alone may buy, and
+	## what they buy is tbuy) or "live"; its orders {o: {user, n, cur, state, kept, mode}}, paid by the checks (pay, refund)
+	var shop := "off"; var testers: Array = []; var orders := {}
+	const PACKS := [{"n": 1, "krw": 500, "usd": "0.33"}, {"n": 3, "krw": 1500, "usd": "1.00"}, {"n": 10, "krw": 5000, "usd": "3.33"}, {"n": 30, "krw": 15000, "usd": "10.00"}, {"n": 100, "krw": 50000, "usd": "33.33"}]
 	func _j(x): return JSON.parse_string(JSON.stringify(x))   # (as over the wire: every number comes back a float)
+	func _open_for(me: String) -> bool: return me != "" and (shop == "live" or (shop == "test" and me in testers))
+	## the coins an account bought, as the server keeps them (paidMap): {buy, tbuy}, the test ones only while the keys are test keys
+	func paid_of(me: String) -> Dictionary:
+		var buy := {}; var tbuy := {}
+		for o: String in orders:
+			var r: Dictionary = orders[o]
+			if r.user != me or int(r.kept) <= 0: continue
+			if r.mode == "live": buy[o] = int(r.kept)
+			elif shop == "test": tbuy[o] = int(r.kept)
+		return {"buy": buy, "tbuy": tbuy}
+	## a save's coin record with the coins bought as the server has them (putBuy, withPaid): never the device's word for them
+	func _with_paid(me: String, data, before) -> Variant:
+		if not (data is Dictionary): return data
+		var paid := paid_of(me); var c = data.get("coin")
+		for k in ["buy", "tbuy"]:
+			if (paid[k] as Dictionary).is_empty():
+				if c is Dictionary: c.erase(k)
+			else:
+				if not (c is Dictionary): c = {}; data["coin"] = c
+				c[k] = paid[k]
+		if c is Dictionary and before is Dictionary and before.get("coin") is Dictionary:   # (an older game's save, without the coins it used of those bought: the account's kept)
+			for k in ["spent", "tspent"]:
+				if not c.has(k) and before.coin.get(k) is Dictionary and not (before.coin[k] as Dictionary).is_empty(): c[k] = before.coin[k]
+		return data
+	## an account's save as the server reads it out (readSave: at signing in, a recovery, GET /save, a conflict), the coins bought as they stand
+	func _save_of(me: String) -> Variant:
+		var sv = _j(users[me].save)
+		if sv is Dictionary: sv.data = _with_paid(me, sv.data, null)
+		return sv
+	func pay(o: String) -> void: orders[o].state = "paid"; orders[o].kept = orders[o].n
+	func refund(o: String, kept := 0) -> void: orders[o].state = "refunded"; orders[o].kept = kept
 	func _open(id: String) -> String:
 		n += 1; var t := "t%042d" % n; sessions[t] = id; return t
 	func _end(id: String) -> void:
@@ -7268,28 +7305,46 @@ class Accounts:
 			"/login":
 				if wait > 0: return {"status": 429, "json": {"error": "wait", "wait": wait}}
 				if not users.has(id) or users[id].key != b.get("key"): return {"status": 401, "json": {"error": "wrong"}}
-				return {"status": 200, "json": {"id": id, "token": _open(id), "save": _j(users[id].save)}}
+				return {"status": 200, "json": {"id": id, "token": _open(id), "save": _save_of(id)}}
 			"/recover":
 				if not users.has(id) or users[id].code != b.get("recovery"): return {"status": 401, "json": {"error": "wrong"}}
 				n += 1; users[id].key = b.get("key"); users[id].code = "CODE-%04d-CCCC-DDDD" % n; _end(id)
-				return {"status": 200, "json": {"id": id, "token": _open(id), "recovery": users[id].code, "save": _j(users[id].save)}}
+				return {"status": 200, "json": {"id": id, "token": _open(id), "recovery": users[id].code, "save": _save_of(id)}}
+		if method == "GET" and path == "/shop":
+			var open := _open_for(str(sessions.get(tok, "")))
+			return {"status": 200, "json": {"open": open, "test": open and shop == "test", "why": "" if open else ("sign" if shop == "live" else "soon"), "packs": _j(PACKS)}}
 		if not sessions.has(tok): return {"status": 401, "json": {"error": "auth"}}
 		var me: String = sessions[tok]
+		if method == "GET" and path.begins_with("/shop/order/"):
+			var o := path.trim_prefix("/shop/order/")
+			if not orders.has(o) or orders[o].user != me: return {"status": 404, "json": {"error": "nope"}}
+			var paid := paid_of(me)
+			return {"status": 200, "json": _j({"state": orders[o].state, "n": orders[o].n, "buy": paid.buy, "tbuy": paid.tbuy})}
 		match method + " " + path:
-			"GET /save": return {"status": 200, "json": {"save": _j(users[me].save)}}
+			"GET /save": return {"status": 200, "json": {"save": _save_of(me)}}
 			"PUT /save": return put(me, b.get("data"), int(b.get("base", 0)), bool(b.get("force", false)))
+			"POST /shop/order":
+				if not _open_for(me): return {"status": 403, "json": {"error": "shut"}}
+				var o := str(b.get("o", "")); var re := RegEx.new(); re.compile("^y7[0-9a-f]{24}$")
+				if re.search(o) == null or not PACKS.any(func(p): return int(p.n) == int(b.get("n", 0))) or not (str(b.get("cur", "")) in ["KRW", "USD"]): return {"status": 400, "json": {"error": "bad"}}
+				if orders.has(o): return {"status": 409, "json": {"error": "taken"}}
+				orders[o] = {"user": me, "n": int(b.n), "cur": str(b.cur), "state": "new", "kept": 0, "mode": shop}
+				return {"status": 201, "json": {"o": o, "url": "http://check/pay?o=" + o}}
 			"POST /logout": sessions.erase(tok); return {"status": 200, "json": {"ok": true}}
 			"POST /delete":
 				if users[me].key != b.get("key"): return {"status": 401, "json": {"error": "wrong"}}
 				users.erase(me); _end(me)
+				for o: String in orders:   # (forgetOrders: kept for the books, nobody's any more)
+					if orders[o].user == me: orders[o].user = "-" + me + "-"
 				return {"status": 200, "json": {"ok": true}}
 		return {"status": 404, "json": {"error": "nope"}}
 	## a save written: by this device, or (called by the checks) by another device of the same account
 	func put(me: String, data, base: int, force := false) -> Dictionary:
 		var cur = users[me].save; var rev := int(cur.rev) if cur != null else 0
-		if cur != null and not force and base != rev: return {"status": 409, "json": {"error": "conflict", "save": _j(cur)}}
-		users[me].save = {"data": _j(data), "rev": rev + 1, "updated": 1795000000 + rev * 60}
-		return {"status": 200, "json": {"rev": rev + 1, "updated": 1795000000 + rev * 60}}
+		if cur != null and not force and base != rev: return {"status": 409, "json": {"error": "conflict", "save": _save_of(me)}}
+		var d = _with_paid(me, _j(data), cur.data if cur != null else null)
+		users[me].save = {"data": d, "rev": rev + 1, "updated": 1795000000 + rev * 60}
+		return {"status": 200, "json": {"rev": rev + 1, "updated": 1795000000 + rev * 60, "coin": _j(d.get("coin")) if d is Dictionary else null}}
 
 func _accounts() -> void:
 	var C = Cloud; var K = load("res://scripts/cloud.gd")
@@ -11451,6 +11506,296 @@ func _coin() -> void:
 	check("a notice's box is as tall as its words: one line some 41 px (45 at most) after a long one of several lines; the first coins' notice on a low phone (740 x 320) in one line, on the screen",
 		long_h > 60.0 and short_h <= 45.0 and short_w < 400.0 and low_h <= 45.0 and Rect2(Vector2.ZERO, u.size).encloses(low_r), [long_h, short_h, short_w, low_h, low_r])
 	u.queue_free(); Store.clock = Callable(); reset_test_state()
+
+## the coin shop (1.86.0, B-76: the owner's "과금상점 만들어. 코인하나는 원화 500원이고 3개에1달러야.1개,3개,10개,30개,100개
+## 이렇게 팔아."): its prices, the same on the server, in the game and in these checks' server; the coins bought in the save
+## (Store: buy and tbuy the server's word, spent and tspent this device's) and which coin a coin used is; the account's word for
+## them (Cloud with these checks' server: the shop open or not, an order, paid, a save edited, signing out and in, the test coins,
+## the account deleted); the shop's screen (the rail's eighth row, each way it can stand, a pack bought, the coins coming in, at
+## every size the touch rules name). Alone too ("-- --only=coinshop")
+func _coinshop() -> void:
+	reset_test_state(); seed(1860)
+	var MID := 1797346800.0   # (2026-12-16 00:00 in Korea: COIN_EPOCH's first second)
+	var now := [MID + 10.0 * 3600.0]; Store.clock = func() -> float: return float(now[0])
+	var D := Store.COIN_EPOCH
+	var o1 := "y7" + "a".repeat(24); var o2 := "y7" + "b".repeat(24); var o3 := "y7" + "c".repeat(24)
+	# ---- the prices: the owner's, and the same on the server (server/src/shop.js), in the game and in these checks' server
+	var js := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../server/src/shop.js"))
+	var prx := RegEx.new(); prx.compile("\\{ n: (\\d+), krw: (\\d+), usd: \"([0-9.]+)\" \\}")
+	var on_server: Array = prx.search_all(js).map(func(m: RegExMatch): return {"n": int(m.get_string(1)), "krw": int(m.get_string(2)), "usd": m.get_string(3)})
+	var owners: Array = []
+	for n: int in [1, 3, 10, 30, 100]:
+		var cents := floori(n * 100 / 3.0)   # (a dollar for three: a cent less where three do not go)
+		owners.push_back({"n": n, "krw": 500 * n, "usd": "%d.%02d" % [floori(cents / 100.0), cents % 100]})
+	var shown := [Ui.pack_price(Ui.COIN_PACKS[0], "KRW"), Ui.pack_price(Ui.COIN_PACKS[4], "KRW"), Ui.pack_price(Ui.COIN_PACKS[0], "USD"), Ui.pack_price(Ui.COIN_PACKS[1], "USD"), Ui.pack_price(Ui.COIN_PACKS[4], "USD")]
+	check("1.86.0 (the owner's B-76: \"코인하나는 원화 500원이고 3개에1달러야. 1개,3개,10개,30개,100개 이렇게 팔아\"): five packs of 1, 3, 10, 30 and 100 coins, 500 won a coin and a dollar for three (a cent less where three do not go: $0.33, $3.33, $33.33), the same on the server (server/src/shop.js), in the game and in these checks' server; shown 500원, 50,000원, $0.33, $1.00, $33.33",
+		on_server == owners and Ui.COIN_PACKS == owners and Accounts.PACKS == owners and shown == ["500원", "50,000원", "$0.33", "$1.00", "$33.33"], [on_server, shown])
+	# ---- the coins bought in a save, brought into shape (Store.coin_fix): a player can edit the save
+	var fixed := Store.coin_fix({"d0": D, "use": {"aa": 1}, "buy": {o1: 10, "y7nothex": 5, o2: -3, o3: 2.9, "_": 4}, "tbuy": {}, "spent": {"aa": 2, "../x": 1, "bb": 0}, "tspent": "x"}, D)
+	var capped := Store.coin_fix({"d0": D, "use": {}, "buy": {o1: 1e9}, "tbuy": {o2: 7}}, D)
+	var old := Store.coin_fix({"d0": D, "use": {"aa": 2}}, D)
+	var lots := {}
+	for i in 140: lots["y7%024x" % i] = 1
+	var folded := Store.coin_fix({"d0": D, "use": {}, "buy": lots}, D)
+	check("the coins bought in a save brought into shape: by orders' names alone (y7 and 24 hex digits, or _), whole numbers over none, none past 2^20 an order; those used of them by devices' names, as the coins used; a kind with none left out, so a record that bought nothing is as 1.80.0 wrote it; past 128 orders the rest added up under _, not one coin forgotten (140 orders, 140 coins)",
+		fixed == {"d0": D, "use": {"aa": 1}, "buy": {o1: 10, o3: 2, "_": 4}, "spent": {"aa": 2}} and capped == {"d0": D, "use": {}, "buy": {o1: 1 << 20}, "tbuy": {o2: 7}}
+		and old.keys() == ["d0", "use"] and (folded.buy as Dictionary).size() == Store.BUY_KEYS and int(folded.buy.get("_", 0)) == 13 and Store._sum(folded.buy) == 140, [fixed, capped, old, (folded.buy as Dictionary).size(), folded.buy.get("_")])
+	# ---- the count, and which coin a coin used is: a free one while there is one, then one bought in a test, then one bought
+	var c := {"d0": D, "use": {"aa": 4}, "buy": {o1: 10}, "tbuy": {o2: 3}, "spent": {"aa": 2}, "tspent": {"bb": 1}}
+	var counts := [Store.coin_free(c, D), Store.coin_paid(c, "tbuy"), Store.coin_paid(c, "buy"), Store.coin_count(c, D)]
+	Store.settings.coinDev = "cc"; Store.save.coin = c.duplicate(true)
+	var held := [Store.coins(), Store.coins_bought()]; var spent_as := []
+	for i in 14:
+		var b4 := Store.coin_fix(Store.save.coin, D)
+		if not Store.use_coin(): spent_as.push_back("none"); break
+		var af := Store.coin_fix(Store.save.coin, D)
+		for k: String in ["use", "tspent", "spent"]:
+			if Store._sum(af.get(k)) > Store._sum(b4.get(k)): spent_as.push_back(k)
+	var want := ["use", "tspent", "tspent"]
+	for i in 8: want.push_back("spent")
+	want.push_back("none")
+	check("the coins in hand: the free ones (five and one a day, less those used: 1 left), what is left of those bought in a test (3 less 1: 2) and of those bought (10 less 2: 8), 11 in all, 10 of them bought; a coin used is a free one while there is one, then one bought in a test, then one bought, each counted by this device's name; with none left, none",
+		counts == [1, 2, 8, 11] and held == [11, 10] and spent_as == want and Store.coins() == 0, [counts, held, spent_as])
+	# ---- two records as one (Store.coin_merge): the coins bought the account's word, those used of them never forgotten
+	var dev := {"d0": D, "use": {"aa": 1}, "buy": {o1: 10, o2: 50}, "spent": {"aa": 3, "bb": 1}}   # (this device's: an order of 50 written in by hand)
+	var acc := {"d0": D + 2, "use": {"bb": 2}, "buy": {o1: 10}, "spent": {"aa": 1, "bb": 4}}   # (the account's)
+	var m1 := Store.coin_merge(dev, acc); var m2 := Store.coin_merge({"d0": D, "use": {}, "buy": {o1: 10}, "spent": {"aa": 2}}, {"d0": D, "use": {}}); var m3 := Store.coin_merge(dev, acc, true)
+	check("two records of one player's coins as one: the coins bought are the account's alone (an order written in on the device goes; an account with none, none), and of those used on each device the more (b_paid, the progress of another account or a guest laid in this one's place: its own count alone); a guest's record keeps none of it, and what the device itself has to say leaves out what was bought",
+		m1 == {"d0": D, "use": {"aa": 1, "bb": 2}, "buy": {o1: 10}, "spent": {"aa": 3, "bb": 4}} and m2 == {"d0": D, "use": {}, "spent": {"aa": 2}} and m3 == {"d0": D, "use": {"aa": 1, "bb": 2}, "buy": {o1: 10}, "spent": {"aa": 1, "bb": 4}}
+		and Store.coin_own(m1) == {"d0": D, "use": {"aa": 1, "bb": 2}} and Store.coin_mine(m1, D) == {"d0": D, "use": {"aa": 1, "bb": 2}, "spent": {"aa": 3, "bb": 4}}, [m1, m2, m3])
+	# ---- the shop and the account (Cloud with these checks' server, Accounts): whether it is open, an order, paid
+	var C = Cloud; var K = load("res://scripts/cloud.gd")
+	var srv := Accounts.new(); var events: Array = []; var on_ev := func(w: String) -> void: events.push_back(w)
+	C.changed.connect(on_ev)
+	C.store_key = "account_check"; C.base = "http://check"; C.transport = srv.handle; C.rounds = 300; C.idle = Callable(); C._forget()
+	Store.save = Store.save0(); Store.fix_save(); Store.settings.shopCur = "KRW"; Store.persist()
+	var info_off: Dictionary = await C.shop_info(); srv.shop = "live"; var info_out: Dictionary = await C.shop_info()
+	var up: Dictionary = await C.sign_up("coin_buyer", "pass word 1")
+	var info_live: Dictionary = await C.shop_info()
+	srv.shop = "test"; var info_other: Dictionary = await C.shop_info(); srv.testers = ["coin_buyer"]; var info_test: Dictionary = await C.shop_info()
+	var sh := func(i: Dictionary) -> Array: return [i.get("ok"), i.get("open"), i.get("test"), i.get("why"), (i.get("packs", []) as Array).size()]
+	check("whether the shop is open, as the server says (its answer the five packs every time): without Toss Payments' keys shut to all, not yet (soon); once live, open to every player signed in (signed out: sign in, sign); with test keys open only to its testers (another player: not yet), and said to be a test",
+		up.ok and sh.call(info_off) == [true, false, false, "soon", 5] and sh.call(info_out) == [true, false, false, "sign", 5] and sh.call(info_live) == [true, true, false, "", 5]
+		and sh.call(info_other) == [true, false, false, "soon", 5] and sh.call(info_test) == [true, true, true, "", 5], [up, sh.call(info_off), sh.call(info_out), sh.call(info_live), sh.call(info_other), sh.call(info_test)])
+	srv.shop = "off"; var r_shut: Dictionary = await C.order(o1, 10, "KRW")
+	srv.shop = "live"
+	var r_name: Dictionary = await C.order("y7nothex", 10, "KRW"); var r_pack: Dictionary = await C.order(o1, 7, "KRW"); var r_cur: Dictionary = await C.order(o1, 10, "EUR")
+	var r_ok: Dictionary = await C.order(o1, 10, "KRW"); var r_again: Dictionary = await C.order(o1, 10, "KRW")
+	var names: Array = [K.new_order(), K.new_order()]; var ore := RegEx.new(); ore.compile("^y7[0-9a-f]{24}$")
+	var made := "주문을 만들지 못했습니다. 다시 눌러 주세요."
+	check("an order (Cloud.order): refused while the shop is shut (지금은 코인을 팔지 않습니다); a name not of the server's kind, a pack it does not sell or money other than won and dollars refused; made once (its name taken after: one order on the server, this account's, 10 coins in won); a new order's name y7 and 24 hex digits, never the same twice; paid on the server's own page",
+		r_shut == {"ok": false, "error": "지금은 코인을 팔지 않습니다"} and r_name.get("error") == made and r_pack.get("error") == made and r_cur.get("error") == made and r_ok == {"ok": true} and r_again == {"ok": false, "error": made}
+		and srv.orders.size() == 1 and srv.orders.get(o1) == {"user": "coin_buyer", "n": 10, "cur": "KRW", "state": "new", "kept": 0, "mode": "live"}
+		and ore.search(names[0]) != null and ore.search(names[1]) != null and names[0] != names[1] and C.pay_url(o1) == "http://check/pay?o=" + o1, [r_shut, r_name, r_pack, r_cur, r_ok, r_again, srv.orders, names])
+	var n_before := Store.coins()
+	var st_new: Dictionary = await C.order_state(o1)
+	srv.pay(o1); events.clear()
+	var st_paid: Dictionary = await C.order_state(o1)
+	var after_pay := [Store.coins(), Store.coins_bought(), Store.coin_fix(Store.save.coin, D).get("buy")]
+	var st_none: Dictionary = await C.order_state(o2)
+	check("an order looked at (Cloud.order_state): as it stands on the server (new, then paid), and once paid its coins in the device's record at once, as the account has them (5 free and 10 bought, 15); an order not there is not found",
+		st_new == {"ok": true, "state": "new", "n": 10} and st_paid == {"ok": true, "state": "paid", "n": 10} and n_before == 5 and after_pay == [15, 10, {o1: 10}] and events.has("coin")
+		and st_none == {"ok": false, "status": 404}, [st_new, st_paid, n_before, after_pay, events, st_none])
+	# ---- a save edited by hand: the coins bought are the server's word, whatever the device sends
+	var forged := Store.coin_fix(Store.save.coin, D); forged.buy = {o1: 10, o2: 500}; Store.save.coin = forged; Store.persist()
+	var forged_n := Store.coins(); C._process(9.0)
+	var acct_c := Store.coin_fix(srv.users["coin_buyer"].save.data.get("coin"), D)
+	check("a save edited by hand to hold coins never paid for (an order of 500 made up): they go to the server and come back as it has them, the account's 10 alone, here and on the account (15, not 515)",
+		forged_n == 515 and Store.coins() == 15 and Store.coin_fix(Store.save.coin, D).get("buy") == {o1: 10} and acct_c.get("buy") == {o1: 10} and not C.dirty, [forged_n, Store.coins(), Store.save.coin, acct_c])
+	# ---- coins used, then signing out and in: the coins bought are the account's, never the device's
+	for i in 6: Store.use_coin()
+	C._process(9.0)
+	var used_here := Store.coin_fix(Store.save.coin, D); var acct_used := Store.coin_fix(srv.users["coin_buyer"].save.data.get("coin"), D); var n_used := Store.coins()
+	await C.sign_out()
+	var out_c := Store.coin_fix(Store.save.coin, D); var out_n := [Store.coins(), Store.coins_bought()]
+	var back_in: Dictionary = await C.sign_in("coin_buyer", "pass word 1")
+	var back_n := [Store.coins(), Store.coins_bought()]; var back_c := Store.coin_fix(Store.save.coin, D)
+	check("coins used: the five free first, then one bought (counted by this device's name), and that goes up to the account (9 left); signed out, the device keeps nothing bought nor its count of those used (the free ones used stay used: none left); signed in again, the account's come back as they were (9, all bought)",
+		used_here.get("use") == {"cc": 5} and used_here.get("spent") == {"cc": 1} and acct_used.get("spent") == {"cc": 1} and n_used == 9
+		and out_c.keys() == ["d0", "use"] and out_c.use == {"cc": 5} and out_n == [0, 0] and back_in.ok and back_n == [9, 9] and back_c.get("buy") == {o1: 10} and back_c.get("spent") == {"cc": 1}, [used_here, acct_used, n_used, out_c, out_n, back_n, back_c])
+	# ---- answers overtaken on their way (Cloud._asked): an older one never takes back coins a later one brought
+	var had := Store.coin_fix(Store.save.coin, D); var n_old: int = C._asked(); var n_new: int = C._asked()
+	var newer: Dictionary = had.duplicate(true); newer.buy = {o1: 10, o3: 30}
+	C._coin_merge({"coin": newer}, n_new); var after_new = Store.coin_fix(Store.save.coin, D).get("buy")
+	C._coin_merge({"coin": {"d0": D, "use": {}}}, n_old); var after_old = Store.coin_fix(Store.save.coin, D).get("buy")
+	C._coin_merge({"coin": had}, C._asked()); var put_back = Store.coin_fix(Store.save.coin, D).get("buy")
+	check("answers overtaken on their way: one that set out earlier and comes in later never takes back the coins a later one brought (30 more stay), and the next answer is the server's word again",
+		after_new == {o1: 10, o3: 30} and after_old == {o1: 10, o3: 30} and put_back == {o1: 10}, [after_new, after_old, put_back])
+	# ---- asked which progress, and signed out unanswered: the device's own progress stays, nothing the account bought
+	await C.sign_out()
+	Store.save.money = 300; Store.save.cleared = [1]; Store.fix_save(); Store.persist()   # (this device has gone its own way)
+	await C.sign_in("coin_buyer", "pass word 1")
+	var asked := [C.asking(), Store.coins_bought()]
+	await C.sign_out()
+	var left_c := Store.coin_fix(Store.save.coin, D)
+	check("signing in where the device and the account both have progress: the account's coins bought come down at once (9) while the player is asked which progress; signed out unanswered, the device's own progress stays (as since 1.85.0) but nothing the account bought",
+		asked == [true, 9] and int(Store.save.money) == 300 and left_c.keys() == ["d0", "use"] and Store.coins_bought() == 0, [asked, Store.save.money, left_c])
+	# ---- coins bought with the test keys: the testers' alone, kept apart (tbuy), gone when the shop goes live
+	await C.sign_in("coin_buyer", "pass word 1"); await C.choose("account")
+	srv.shop = "test"
+	var r_t: Dictionary = await C.order(o2, 3, "USD"); srv.pay(o2); await C.order_state(o2)
+	var t_in := [Store.coins(), Store.coins_bought(), Store.coin_fix(Store.save.coin, D).get("tbuy"), srv.orders[o2].mode]
+	Store.use_coin(); C._process(9.0)
+	var t_used := Store.coin_fix(Store.save.coin, D); var t_n := Store.coins()
+	srv.shop = "live"; await C.refresh()
+	var live_c := Store.coin_fix(Store.save.coin, D)
+	check("coins bought with the test keys (only the testers can): kept apart (tbuy, 3 more: 12), used before those bought with money (11), and gone when the shop goes live, those bought with money untouched (9)",
+		not C.asking() and r_t.ok and t_in == [12, 12, {o2: 3}, "test"] and t_used.get("tspent") == {"cc": 1} and t_used.get("spent") == {"cc": 1} and t_n == 11
+		and not live_c.has("tbuy") and live_c.get("buy") == {o1: 10} and Store.coins() == 9, [C.asking(), r_t, t_in, t_used, t_n, live_c, Store.coins()])
+	# ---- the shop's screen: the rail's eighth row, never in a fight; each way it can stand
+	var u := _ui(); u.on_settings = func() -> void: pass
+	add_child(u); u._build_menu(); u._build_settings(); u._build_dialog(); u._build_account(); u._build_coins(); u._build_notice()
+	u.resized.connect(u.layout)   # (as Ui.build does: laid out again at every size)
+	var links: Array = []; u.opener = func(url: String) -> void: links.push_back(url)
+	u.size = Vector2(1280, 720); u.safe = [0.0, 0.0, 0.0, 0.0]; u.is_touch = false
+	u.show_screen("menu")
+	var rail8: Button = u.rail_btns[7]; var rail_said := [u.rail_btns.size(), str(rail8.get_meta("label")), str(rail8.get_meta("num"))]
+	u.in_stage = true; u.open_coins(); var fight_cur: String = u.cur; u.in_stage = false
+	rail8.pressed.emit(); var rail_cur: String = u.cur
+	srv.shop = "off"; await _cs_redo(u)
+	var w_off := _cs_words(u); var p_off := _cs_packs(u)
+	srv.shop = "test"; await _cs_redo(u)
+	var w_test := _cs_words(u); var p_test := _cs_packs(u)
+	srv.shop = "live"; await _cs_redo(u)
+	var w_live := _cs_words(u); var p_live := _cs_packs(u)
+	var have := Store.coins(); var bought := Store.coins_bought()
+	var test_line := "시험 결제 중이에요 · 실제로 돈이 나가지 않아요"
+	check("the coin shop is the 메인메뉴 rail's eighth row (08 코인 상점, after the seven before it), never opened in a fight; it shows the coins in hand (코인 9개, of them bought) and the five packs priced in won; shut (no keys yet) it says so, and its packs cannot be bought; with the test keys a tester sees it is a test (실제로 돈이 나가지 않아요); live, none of that, and the packs can be bought",
+		rail_said == [8, "코인 상점", "08"] and fight_cur == "menu" and rail_cur == "coins" and have == 9
+		and w_off.has("코인 %d개" % have) and w_off.has("무료 %d개 · 산 코인 %d개" % [have - bought, bought]) and w_off.has("코인 판매를 준비하고 있어요. 무료 코인은 지금처럼 매일 1개씩 들어와요.")
+		and p_off == [[1, "500원", false], [3, "1,500원", false], [10, "5,000원", false], [30, "15,000원", false], [100, "50,000원", false]]
+		and w_test.has(test_line) and p_test.size() == 5 and p_test.all(func(p): return p[2]) and not w_live.has(test_line)
+		and p_live == [[1, "500원", true], [3, "1,500원", true], [10, "5,000원", true], [30, "15,000원", true], [100, "50,000원", true]], [rail_said, fight_cur, rail_cur, w_off, p_off, w_test, w_live, p_live])
+	# ---- won or dollars, as chosen (kept with the settings)
+	var usd_b: Button = u.cs_body.find_children("*", "Button", true, false).filter(func(b): return str(b.get_meta("cur", "")) == "USD")[0]
+	usd_b.pressed.emit(); var p_usd := _cs_packs(u); var cur_kept := str(Store.settings.get("shopCur", ""))
+	var krw_b: Button = u.cs_body.find_children("*", "Button", true, false).filter(func(b): return str(b.get_meta("cur", "")) == "KRW")[0]
+	krw_b.pressed.emit(); var p_krw := _cs_packs(u)
+	check("won or dollars, as the player chooses (원화, 달러: kept with the settings): in dollars $0.33, $1.00, $3.33, $10.00, $33.33; back in won as before",
+		p_usd.map(func(p): return p[1]) == ["$0.33", "$1.00", "$3.33", "$10.00", "$33.33"] and cur_kept == "USD" and str(Store.settings.shopCur) == "KRW" and p_krw == p_live, [p_usd, cur_kept, p_krw])
+	# ---- a pack bought: its page opened in the same press, its order on the server, the game waiting for it
+	var n_links := links.size(); var n_orders := srv.orders.size()
+	var b10: Button = u.cs_body.find_children("*", "Button", true, false).filter(func(b): return int(b.get_meta("pack", 0)) == 10)[0]
+	b10.pressed.emit(); await get_tree().process_frame
+	var o_ui: String = u.cs_order; var w_wait := _cs_words(u)
+	check("a pack bought (10 coins, 5,000원): the server's payment page opens in the same press (/pay?o= and the order's name), the order goes to the server (10 coins in won, this account's); the shop waits for it, saying what it is (코인 10개 · 5,000원) and what to do, with the page again, an end to the waiting and the order's number",
+		links.size() == n_links + 1 and links[-1] == "http://check/pay?o=" + o_ui and srv.orders.size() == n_orders + 1 and srv.orders.get(o_ui, {}) == {"user": "coin_buyer", "n": 10, "cur": "KRW", "state": "new", "kept": 0, "mode": "live"}
+		and w_wait.has("코인 10개 · 5,000원") and w_wait.has("브라우저에 열린 결제 페이지에서 결제를 마쳐 주세요. 결제가 끝나면 코인이 바로 들어와요.") and w_wait.has("[결제 페이지 다시 열기]") and w_wait.has("[그만 기다리기]")
+		and w_wait.has("이 창을 닫아도 결제가 끝나면 코인이 들어와요. 주문번호 " + o_ui) and _cs_packs(u).is_empty(), [links, o_ui, srv.orders.get(o_ui), w_wait])
+	# ---- waiting: the order looked at every 3 s, at once as the game comes back to the front, never in a fight; paid, the coins come in
+	var looks := func() -> int: return srv.calls.count("GET /shop/order/" + o_ui)
+	var l0: int = looks.call()
+	u.coins_tick(1.0); var l1: int = looks.call()
+	u.coins_wake(); u.coins_tick(0.01); var l2: int = looks.call()
+	u.in_stage = true; u.coins_tick(5.0); var l3: int = looks.call(); u.in_stage = false
+	u.coins_tick(0.01); var l4: int = looks.call()
+	var again_b: Button = u.cs_body.find_children("*", "Button", true, false).filter(func(b): return (b as Button).text == "결제 페이지 다시 열기")[0]
+	again_b.pressed.emit(); var reopened: bool = links.size() == n_links + 2 and links[-1] == "http://check/pay?o=" + o_ui
+	var was_n := Store.coins()
+	srv.pay(o_ui); u.coins_wake(); u.coins_tick(0.01)
+	var paid_now := [u.cs_order, u.note_on, u.note_lbl.text, Store.coins(), Store.coins_bought()]
+	check("the order waited for: looked at every 3 s (not after 1 s), at once as the game comes back to the front (its window, its tab), never in a fight, and again after it; its page opened again on asking; paid, the coins come in with a notice (코인 10개가 들어왔어요 · 지금 19개) and the shop is as before",
+		[l1 - l0, l2 - l0, l3 - l0, l4 - l0] == [0, 1, 1, 2] and reopened and paid_now == ["", true, "코인 10개가 들어왔어요 · 지금 %d개" % (was_n + 10), was_n + 10, 19] and was_n == 9 and _cs_packs(u).size() == 5,
+		[l0, l1, l2, l3, l4, reopened, paid_now])
+	# ---- an order given up on: none paid within 30 minutes, 그만 기다리기, or the shop shut as it was sent
+	b10 = u.cs_body.find_children("*", "Button", true, false).filter(func(b): return int(b.get_meta("pack", 0)) == 10)[0]
+	b10.pressed.emit(); var o_late: String = u.cs_order
+	u.coins_tick(Ui.CS_WAIT + 1.0); var late := [u.cs_order, u.cs_msg.text, srv.orders.get(o_late, {}).get("state")]
+	b10 = u.cs_body.find_children("*", "Button", true, false).filter(func(b): return int(b.get_meta("pack", 0)) == 10)[0]
+	b10.pressed.emit(); var o_stop: String = u.cs_order
+	var stop_b: Button = u.cs_body.find_children("*", "Button", true, false).filter(func(b): return (b as Button).text == "그만 기다리기")[0]
+	stop_b.pressed.emit(); var stopped := [u.cs_order, u.cs_msg.text, _cs_packs(u).size()]
+	srv.shop = "off"   # (shut between the shop's answer and the press)
+	b10 = u.cs_body.find_children("*", "Button", true, false).filter(func(b): return int(b.get_meta("pack", 0)) == 10)[0]
+	b10.pressed.emit(); var refused := [u.cs_order, u.cs_msg.text, _cs_packs(u).size()]
+	srv.shop = "live"
+	check("an order given up on: none paid within 30 minutes, no longer waited for and the player told what was paid comes with the next sync; 그만 기다리기 ends the waiting at once; the shop shut as the order went, the player told so; each time the packs again",
+		o_late != "" and late == ["", "결제를 확인하지 못했어요. 결제했다면 다음에 계정과 맞출 때 코인이 들어와요.", "new"] and o_stop != "" and o_stop != o_late and stopped == ["", "", 5]
+		and refused == ["", "지금은 코인을 팔지 않습니다", 5], [late, stopped, refused])
+	# ---- at every size the touch rules name, as a test, waiting, and with the server not reached
+	var sizes := [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0], true], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0], true], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0], true],
+		[Vector2(915, 572), [0.0, 0.0, 0.0, 0.0], true], [Vector2(1280, 720), [0.0, 0.0, 0.0, 0.0], false], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0], true]]
+	var bad_in := []; var w_down := []
+	for sz: Array in sizes:
+		u.size = sz[0]; u.safe = sz[1]; u.is_touch = sz[2]
+		srv.shop = "test"; await _cs_redo(u); var a1 := _cs_look(u, sz[0], sz[1])
+		await u._coins_buy(Ui.COIN_PACKS[4]); await get_tree().process_frame; await get_tree().process_frame; var a2 := _cs_look(u, sz[0], sz[1])
+		u._coins_stop("")
+		srv.down = true; await _cs_redo(u); var a3 := _cs_look(u, sz[0], sz[1]); w_down = _cs_words(u); srv.down = false
+		if not (a1.is_empty() and a2.is_empty() and a3.is_empty()): bad_in.push_back([sz[0], sz[1], a1, a2, a3])
+	srv.shop = "live"; u.size = Vector2(915, 412); u.safe = [0.0, 0.0, 0.0, 0.0]; u.is_touch = true; await _cs_redo(u); u.settle_motion()
+	var sc_r: Rect2 = (u.cs_body.get_parent() as Control).get_global_rect()
+	var in_sight: int = u.cs_body.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("pack") and sc_r.encloses((b as Control).get_global_rect())).size()
+	check("the shop at every size the touch rules name (a phone 915 x 412, a Galaxy 780 x 360, a low phone 740 x 320, a tablet zoomed 915 x 572, a computer 1280 x 720, a camera hole 32 left and 24 right), as a test, waiting for an order and with the server not reached: nothing off the screen, squeezed, under 44 px or on another, nothing in the cut-outs; the packs five to a line, all five and their prices in sight on a phone as it opens; the server not reached, it says so, with 다시 시도",
+		bad_in.is_empty() and u.coin_cols() == 5 and in_sight == 5 and w_down.has("서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.") and w_down.has("[다시 시도]"), [bad_in, u.coin_cols(), in_sight, sc_r, w_down])
+	# ---- the account deleted: told first that the coins bought go with it; the device keeps its own progress, as before, and nothing bought
+	u.size = Vector2(1280, 720); u.is_touch = false; u.show_screen("menu"); u.open_account(); u._account_mode("del")
+	var del_words: Array = u.ac_body.find_children("*", "Label", true, false).map(func(l): return (l as Label).text)
+	var warn := "계정에 산 코인 %d개도 함께 사라집니다. 사라진 코인은 돌려받을 수 없습니다." % Store.coins_bought()
+	var del: Dictionary = await C.delete_account("pass word 1")
+	var del_c := Store.coin_fix(Store.save.coin, D)
+	check("deleting an account that bought coins: its screen says first that they go with it, never to come back (19); deleted, the device keeps nothing bought (its free coins as they were), and the server keeps the orders for the books under a name nobody can have",
+		u.ac_mode == "del" and del_words.has(warn) and warn.contains("19개") and del.ok and not C.signed_in() and del_c.keys() == ["d0", "use"] and Store.coins_bought() == 0
+		and not srv.users.has("coin_buyer") and srv.orders.values().all(func(r): return r.user == "-coin_buyer-"), [del_words, warn, del, del_c, srv.orders.values().map(func(r): return r.user)])
+	# ---- signed out: the shop says to sign in; with no account to have (a page away from the official ones), where coins are sold
+	u.show_screen("menu"); u.open_coins(); await get_tree().process_frame; await get_tree().process_frame
+	var w_guest := _cs_words(u); var p_guest := _cs_packs(u)
+	var shut_b: Button = u.cs_body.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("pack"))[0]
+	var ev := InputEventMouseButton.new(); ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = true
+	shut_b.gui_input.emit(ev); var shook := shut_b.has_meta("shaking")
+	var login_b: Button = u.cs_body.find_children("*", "Button", true, false).filter(func(b): return (b as Button).text == "로그인")[0]
+	login_b.pressed.emit(); var to_login := [u.cur, u.ac_mode]
+	C.base = ""; u.show_screen("menu"); u.open_coins(); await get_tree().process_frame; await get_tree().process_frame
+	var w_none := _cs_words(u); var p_none := _cs_packs(u); C.base = "http://check"
+	check("signed out: the shop says the coins bought are the account's and to sign in (로그인 opens the account's screen), its packs cannot be bought and shake when pressed; with no account to have (a page away from the official ones) it says coins are bought on the Windows game or the official web game, drawn once (five packs, not ten)",
+		w_guest.has("산 코인은 계정에 들어가요. 코인을 사려면 로그인해 주세요.") and w_guest.has("[로그인]") and p_guest.size() == 5 and p_guest.all(func(p): return not p[2]) and shook
+		and to_login == ["account", "in"] and w_none.has("이 판에서는 코인을 살 수 없어요. 윈도우판이나 공식 웹판에서 살 수 있어요.") and p_none.size() == 5 and p_none.all(func(p): return not p[2]), [w_guest, p_guest, shook, to_login, w_none, p_none])
+	var bad_out := []
+	for sz: Array in sizes:
+		u.size = sz[0]; u.safe = sz[1]; u.is_touch = sz[2]; await _cs_redo(u)
+		var a := _cs_look(u, sz[0], sz[1])
+		if not a.is_empty(): bad_out.push_back([sz[0], sz[1], a])
+	check("signed out, at every size the touch rules name: nothing off the screen, squeezed, under 44 px or on another, nothing in the cut-outs", bad_out.is_empty(), bad_out)
+	await get_tree().process_frame; await get_tree().process_frame
+	u.free()
+	C.changed.disconnect(on_ev); C._forget()
+	for f in ["account_check", "account_check_before", "account_check_guest", "account_check_left"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://%s.json" % f))
+	C.store_key = "account"; C.rounds = K.ROUNDS; C.idle = Callable(); C.mute()   # (nothing goes to a server for the rest of the checks)
+	Store.clock = Callable(); reset_test_state()
+
+## the coin shop's screen asked again (as it opens) and drawn once the answer is in
+func _cs_redo(u: Ui) -> void:
+	u.cs_info = {}; u.render_coins()
+	await get_tree().process_frame; await get_tree().process_frame
+## what the coin shop's screen says, in order; a button as [its words] (" x" after them: it cannot be pressed)
+func _cs_words(u: Ui) -> Array:
+	var out: Array = []
+	for n in u.cs_body.find_children("*", "", true, false):
+		if n is Button: out.push_back("[%s%s]" % [(n as Button).text, " x" if (n as Button).disabled else ""])
+		elif n is Label: out.push_back((n as Label).text)
+	return out
+## the coin shop's packs as drawn: [coins, the price on its button, whether it can be pressed]
+func _cs_packs(u: Ui) -> Array:
+	var out: Array = []
+	for b in u.cs_body.find_children("*", "Button", true, false):
+		if b.has_meta("pack"): out.push_back([int(b.get_meta("pack")), (b as Button).text, not (b as Button).disabled])
+	return out
+## the coin shop's screen as it stands at a size: what is off it, squeezed or small (Ui._audit_walk), buttons on each other, and a
+## button in a phone's cut-outs (sf: as Ui.safe)
+func _cs_look(u: Ui, vp: Vector2, sf: Array) -> Array:
+	u.settle_motion()
+	var out: Array = []; var presses: Array = []
+	u._audit_walk(u.screens["coins"], vp, out, presses, false, Rect2(Vector2.ZERO, vp))
+	var room := Rect2(sf[0], sf[1], vp.x - sf[0] - sf[2], vp.y - sf[1] - sf[3]).grow(0.5)
+	for i in presses.size():
+		var a: Control = presses[i][0]
+		if not room.encloses(presses[i][1]): out.push_back("cut-out %s %s" % [u._who(a), u._rs(presses[i][1])])
+		for j in range(i + 1, presses.size()):
+			var b: Control = presses[j][0]
+			if a.is_ancestor_of(b) or b.is_ancestor_of(a): continue
+			var r := (presses[i][1] as Rect2).intersection(presses[j][1])
+			if r.size.x > 2.0 and r.size.y > 2.0: out.push_back("overlap %s / %s" % [u._who(a), u._who(b)])
+	return out
 
 ## stage 1 as the owner's file draws it (1.82.0, B-69: the owner's "스테이지1맵 이 첨부파일대로 해. 최고화질로 해." with the
 ## file Stage1_Map_Ultra.md; YardUltra): its night built once and shown there alone, its ten lamp lights, its pictures and

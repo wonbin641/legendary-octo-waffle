@@ -46,7 +46,7 @@
 않으니 필요한 것만 골라 봐도 됩니다.
 
 0. **플랫폼·빌드·저장·소리**: `project.godot`, `export_presets.cfg`, `main.tscn`, 빌드 스크립트 넷(`tools/build_godot.sh`,
-   `build_windows.sh`, `windows_installer.nsi`, `build_android.sh`)과 마이작 페이지의 틀 `tools/myzak.html`, 계정 서버(`server/src/index.js`, `schema.sql`, `wrangler.toml`), `store.gd`(설정·저장), `cloud.gd`(계정),
+   `build_windows.sh`, `windows_installer.nsi`, `build_android.sh`)과 마이작 페이지의 틀 `tools/myzak.html`, 계정 서버(`server/src/index.js`, 코인 상점 `server/src/shop.js`(1.86.0), `schema.sql`, `wrangler.toml`), `store.gd`(설정·저장), `cloud.gd`(계정),
    `savecode.gd`(저장 코드), `meta.gd`(상점·대여·권장 스펙), `weapons.gd`, `custom.gd`(총 꾸미기), `snd.gd`(효과음과 버스),
    `music.gd`(배경 음악: 스테이지 1의 테마곡, 스테이지 5의 행진곡, 종족 전투와 6-2의 음악)
 1. **게임 루프와 전투**: `main.gd`(화면 상태, 입력, 터치, 프레임), `pad.gd`(게임패드: 버튼이 대신하는 키의 표, 스틱 데드존, 버튼 이름, 1.71.0), `game.gd`(스테이지 진행, 처치·돈·결과), `player.gd`,
@@ -94,7 +94,12 @@
   `Ui.show_cont`)을 띄웁니다. 그동안 그 판의 돈과 빌린 총은 그대로이고, 포기나 10초(`Game.give_up`)에야 몰수되며, 코인을 쓰면
   (`Game.use_coin` → `revive`, `Enemies.coin_push`, `Fx.revive_burst`, `Ui.revive_fx`) 그 자리에서 일어납니다. 코인 수는 저장의
   `coin`(처음 날과 기기마다 쓴 수: `Store.coin_fix`·`coin_count`·`coin_merge`)에서 세고, 두 모드가 함께 쓰며(`Store.SHARED`),
-  계정의 기기끼리는 `Cloud._coin_merge`로 묻지 않고 합칩니다. 팔기(100원)는 아직 없습니다.
+  계정의 기기끼리는 `Cloud._coin_merge`로 묻지 않고 합칩니다.
+- 코인 상점(1.86.0, 주인이 정함: 1개 500원, 3개 1달러; 1·3·10·30·100개): 메인메뉴 레일의 여덟째 줄(`Ui.open_coins`·`render_coins`).
+  결제는 서버(`server/src/shop.js`)의 결제 페이지에서 토스페이먼츠로 하고, 게임은 주문(`Cloud.order`)을 보내며 브라우저를 연 뒤
+  결제됐는지 묻기만 합니다(`Cloud.order_state`, `Ui.coins_tick`·`coins_wake`). 산 코인은 저장의 `coin.buy`(시험 결제는 `tbuy`)에
+  서버가 넣고(`putBuy`·`withPaid`: 게임이 보낸 것은 쓰지 않음), 기기는 그 가운데 쓴 수(`spent`·`tspent`)만 셉니다(`Store.coin_paid`·
+  `use_coin`: 무료 코인부터). 게스트에게는 남지 않습니다(`Store.coin_own`, `Cloud._guest_coins`). 키를 넣기 전까지 상점은 닫혀 있습니다.
 - 시험: 모든 시험(대규모 시험)은 가운데 숫자가 10의 배수인 버전에서만(바로 전 버전이 돌렸으면 그 버전도 관련 시험만), 그 밖에는 바꾼 것에 관련된 시험만 돌립니다(1.78.1 뒤; 저장소 맨 위 `CLAUDE.md`의 "시험").
   최종 시험(`tests/final/`, 1.74.0 뒤)은 주인이 "최종 테스트 돌려"라고 할 때와 가운데 숫자가 30의 배수인 버전의 대규모 시험에서 돌립니다. 50번 넘게 돌고 한 번도 실패하지 않은 검사는 그때마다
   최종 시험으로 옮깁니다(앞으로도 계속 적용하는 규칙; 모든 시험이 `tests/final/ledger.json`에 횟수를 적고, `python3 tools/final_tests.py move`·`back`). `run.gd`·`aim.gd`의 `final_check(...)`와 `run.gd`의 `if final_mode:` 아래는

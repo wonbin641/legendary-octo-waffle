@@ -6,6 +6,7 @@ import { pbkdf2Sync } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { shopChecks } from "./shop.test.mjs";
 const { Ledger } = createRequire(import.meta.url)("../../godot/tests/ledger.js");
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -21,8 +22,9 @@ function check(name, ok, info = "") {
 export async function startServer(extra = {}) {
   // (written as Miniflare 4 took its options; Miniflare 5 has a converter for them)
   const opts = {
-    modules: true,
-    scriptPath: path.join(here, "../src/index.js"),
+    // (the worker's modules, each named: Miniflare does not follow an import by itself. wrangler, deploying, bundles them)
+    modules: ["index.js", "shop.js"].map((f) => ({ type: "ESModule", path: path.join(here, "../src", f) })),
+    modulesRoot: path.join(here, ".."),
     compatibilityDate: "2026-11-01",
     d1Databases: ["DB"],
     bindings: { PEPPER: "test-pepper-0123456789abcdef0123456789abcdef", ORIGINS: PAGE + ", http://127.0.0.1:8061", ...(extra.bindings || {}) },
@@ -263,6 +265,9 @@ async function main() {
   const down = r.status === 500 && (await r.json()).error === "down";
   await bare.mf.dispose();
   check("without its secret the server answers nothing (it never runs with an empty one)", down);
+
+  // ---- the coin shop (1.86.0): test/shop.test.mjs
+  await shopChecks({ check, startServer, keyOf });
 
   ledger.save(); console.log(fails === 0 ? `ALL OK (${oks})` : `${fails} FAILED`);
   process.exit(fails === 0 ? 0 : 1);

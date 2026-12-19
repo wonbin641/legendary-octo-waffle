@@ -1453,6 +1453,7 @@ func _notification(what: int) -> void:
 		if what == NOTIFICATION_APPLICATION_PAUSED and Store.save.size() > 0: Store.persist()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN or what == NOTIFICATION_APPLICATION_RESUMED:
 		cont_hold = false
+		if ui != null: ui.coins_wake()   # (back from the payment page: the coin order looked at now, 1.86.0)
 		if not OS.has_feature("web"): Snd.away(false)
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST: _back()
 
@@ -1604,6 +1605,17 @@ func command(line: String) -> Dictionary:
 				"sync": Cloud.sync_now()
 			return {"on": Cloud.enabled(), "id": Cloud.id, "in": Cloud.signed_in(), "rev": Cloud.rev, "dirty": Cloud.dirty, "ask": Cloud.asking(), "busy": Cloud.busy, "offline": Cloud.offline, "lost": Cloud.lost,
 				"money": Store.save.money, "cleared": Store.save.cleared, "badge": ui.account_badge()}
+		"coins":   # the coin shop (1.86.0), for the browser checks: 'coins open' opens it as its rail row does; always answers how it stands, and where its pack buttons' middles are (in the window's pixels, win its size)
+			if a.size() > 1 and a[1] == "open": ui.open_coins()
+			var packs := []
+			if ui.cs_body != null and ui.cur == "coins":
+				for b: Node in ui.cs_body.find_children("*", "Button", true, false):
+					if b.has_meta("pack") and (b as Button).is_visible_in_tree():
+						var c: Vector2 = get_viewport().get_final_transform() * ((b as Button).get_global_transform_with_canvas() * ((b as Button).size / 2.0))
+						packs.push_back({"n": int(b.get_meta("pack")), "x": c.x, "y": c.y, "disabled": (b as Button).disabled})
+			var win := DisplayServer.window_get_size()
+			return {"screen": ui.cur, "asked": not ui.cs_info.is_empty(), "open": bool(ui.cs_info.get("open", false)), "test": bool(ui.cs_info.get("test", false)), "order": ui.cs_order,
+				"state": ui.cs_state, "count": Store.coins(), "bought": Store.coins_bought(), "cur": ui.shop_cur(), "packs": packs, "win": [win.x, win.y]}
 		"dev": Store.settings.dev = a[1] == "1"; Store.settings.god = a.size() > 2 and a[2] == "1"; ui.refresh_menu()
 		"god":   # 무적, the setting ('god 1', 'god 0'), and whether it works here (1.51.0: where you have won, without developer mode too)
 			if a.size() > 1: Store.settings.god = a[1] == "1"

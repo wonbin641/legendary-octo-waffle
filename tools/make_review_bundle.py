@@ -19,9 +19,9 @@ CAP = 480_000   # bytes in one part file at most: about 133k tokens by the estim
 # each part: its file name after partNN_, its title after "N · ", what it holds (for the reviewer), its files. The numbers come from the order
 PARTS = [
     ('platform_build_save_audio', '플랫폼·빌드·저장·소리',
-     '세 버전(웹·다운로드·앱)이 갈리는 곳: 프로젝트와 내보내기 설정, 빌드 스크립트 넷과 마이작 페이지의 틀(myzak.html). 그리고 설정·저장(Store), 계정(Cloud와 server/의 계정 서버), 저장 코드, 상점 규칙, 총 수치, 효과음(Snd, 웹판의 WEB_MIX 포함)과 배경 음악(Music: 스테이지 1의 테마곡, 스테이지 5의 행진곡, 종족 전투와 6-2의 음악).',
+     '세 버전(웹·다운로드·앱)이 갈리는 곳: 프로젝트와 내보내기 설정, 빌드 스크립트 넷과 마이작 페이지의 틀(myzak.html). 그리고 설정·저장(Store), 계정(Cloud와 server/의 계정 서버; 1.86.0부터 코인 상점 server/src/shop.js: 토스페이먼츠 결제와 산 코인), 저장 코드, 상점 규칙, 총 수치, 효과음(Snd, 웹판의 WEB_MIX 포함)과 배경 음악(Music: 스테이지 1의 테마곡, 스테이지 5의 행진곡, 종족 전투와 6-2의 음악).',
      ['godot/project.godot', 'godot/export_presets.cfg', 'godot/main.tscn', 'tools/build_godot.sh', 'tools/myzak.html', 'tools/build_windows.sh', 'tools/windows_installer.nsi',
-      'tools/build_android.sh', 'server/src/index.js', 'server/schema.sql', 'server/wrangler.toml', S + 'store.gd', S + 'cloud.gd', S + 'savecode.gd', S + 'meta.gd', S + 'weapons.gd', S + 'custom.gd', S + 'snd.gd', S + 'music.gd']),
+      'tools/build_android.sh', 'server/src/index.js', 'server/src/shop.js', 'server/schema.sql', 'server/wrangler.toml', S + 'store.gd', S + 'cloud.gd', S + 'savecode.gd', S + 'meta.gd', S + 'weapons.gd', S + 'custom.gd', S + 'snd.gd', S + 'music.gd']),
     ('loop_combat', '게임 루프와 전투',
      '화면 상태·입력·터치·프레임(main.gd, 앱판의 뒤로 버튼과 안전 영역 포함), 게임패드(pad.gd), 스테이지 진행과 처치·돈·결과(game.gd), 플레이어, 총, 날아가는 것, 전리품, 충돌과 길 찾기, 3D 뷰포트, 보스 상자에서 나온 새 총과 6-A의 전리품을 크게 보여 주는 카드(reward.gd), 스크립트 오류를 지켜보는 errorwatch.gd(1.74.0).',
      [S + 'main.gd', S + 'pad.gd', S + 'game.gd', S + 'player.gd', S + 'guns.gd', S + 'proj.gd', S + 'loot.gd', S + 'phys.gd', S + 'picture.gd', S + 'reward.gd', S + 'errorwatch.gd']),
@@ -70,7 +70,7 @@ PARTS = [
     ('tests', '시험',
      '자동 시험(run.gd, 브라우저판에서 뽑은 기준 자료와 비교하는 것 포함; 50번 넘게 돌고 한 번도 실패하지 않은 검사는 주인이 부탁할 때만 도는 최종 시험(final/final.gd와 run.gd의 final_check, 조준 시험은 final/final_aim.gd와 aim.gd의 final_check)으로 옮김; 모든 시험이 검사마다 돈 횟수와 실패를 final/ledger.json에 적고(ledger.gd·ledger.js), tools/final_tests.py가 옮길 것을 알려 줌; 1.76.1부터 watch.gd가 엔진의 기록을 들어, 검사가 알리지 않은 스크립트·엔진 오류나 검사를 하나도 알리지 않은 실행을 실패로 함), 스테이지마다 봇이 싸우는 자동 플레이(fight.gd), 휴대폰 크기 창에서 손가락으로 메뉴를 써 보는 시험(touch.gd), 정조준한 총이 조준점을 가리지 않는지 보는 시험(aim.gd), 게임의 계정 코드를 서버에 붙여 보는 것(cloud.gd), 빌드된 웹판의 소리·음악(web_sound.js), 마이작 묶음(web_myzak.js), 터치 판단(web_touch.js) 시험, 계정 서버의 시험(server/test/). run.gd가 커서 이 묶음은 여러 파일로 나뉩니다.',
      ['godot/tests/run.gd', 'godot/tests/final/final.gd', 'tools/final_tests.py', 'godot/tests/ledger.gd', 'godot/tests/ledger.js', 'godot/tests/watch.gd', 'godot/tests/fight.gd', 'godot/tests/touch.gd', 'godot/tests/aim.gd', 'godot/tests/final/final_aim.gd', 'godot/tests/cloud.gd', 'godot/tests/web_sound.js', 'godot/tests/web_myzak.js', 'godot/tests/web_touch.js',
-      'server/test/server.test.mjs', 'server/test/game.test.mjs', 'server/test/web.test.mjs', 'server/test/live.py']),
+      'server/test/server.test.mjs', 'server/test/shop.test.mjs', 'server/test/game.test.mjs', 'server/test/web.test.mjs', 'server/test/live.py']),
     ('audio_font_tools', '소리·음악·글꼴을 만드는 도구',
      '배경 음악을 만드는 도구 셋(make_music.py: 스테이지 5의 행진곡, make_yard_music.py: 스테이지 1의 테마곡, make_realm_music.py: 종족 전투와 6-2의 음악), 효과음(make_sounds.py: 장난감·종족·화면의 소리, render_sounds.js: 브라우저판 Sound 코드로 굽기, make_zombie_sounds.py: 스테이지 2 좀비의 신음·끙 소리·총알이 박히는 소리), 스테이지 5의 손글씨 글꼴을 쓰는 글자만 남기는 도구(make_toy_font.py). 소리를 만드는 법과 화면 소리의 목록은 압축 파일의 godot/AUDIO.md에 있습니다.',
      ['tools/make_music.py', 'tools/make_yard_music.py', 'tools/make_realm_music.py', 'tools/make_sounds.py', 'tools/render_sounds.js', 'tools/make_zombie_sounds.py', 'tools/make_toy_font.py']),

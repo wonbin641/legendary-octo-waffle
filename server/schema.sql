@@ -39,3 +39,24 @@ CREATE TABLE IF NOT EXISTS tries (
   until INTEGER NOT NULL
 ) STRICT;
 CREATE INDEX IF NOT EXISTS tries_until ON tries (until);
+
+-- coins bought (1.86.0, the coin shop: src/shop.js): an order the game made, and how it went. The payment is Toss Payments': here
+-- only its key, never a card or anything else of the buyer's. kept: the coins the account holds from it (0 till paid, all of them
+-- once paid, fewer after a refund); an account deleted leaves its orders under a name no new account can have
+CREATE TABLE IF NOT EXISTS orders (
+  id TEXT PRIMARY KEY,               -- the game's new id: y7 and 24 hex digits
+  user TEXT NOT NULL,                -- the account
+  coins INTEGER NOT NULL,            -- the pack: 1, 3, 10, 30 or 100
+  kept INTEGER NOT NULL,             -- the coins the account holds from it
+  cur TEXT NOT NULL,                 -- KRW or USD
+  amount TEXT NOT NULL,              -- as Toss is asked for it: '500', '0.33'
+  mode TEXT NOT NULL,                -- test or live: the keys it was made with
+  state TEXT NOT NULL,               -- new, paying, paid, failed, refunded, expired, check
+  pkey TEXT,                         -- Toss's paymentKey, once its window is through
+  method TEXT,                       -- how it was paid, as Toss names it
+  note TEXT,                         -- why it did not go through (Toss's code)
+  created INTEGER NOT NULL,
+  updated INTEGER NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS orders_user ON orders (user, created);
+CREATE INDEX IF NOT EXISTS orders_state ON orders (state, updated);

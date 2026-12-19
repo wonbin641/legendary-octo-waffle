@@ -6,6 +6,9 @@ main = "src/index.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
 preview_urls = false
+# the coin shop's settings the owner gives in Cloudflare's dashboard (1.86.0: SELLER_INFO, SHOP_TESTERS; README "코인 상점") stay
+# through a deploy from here even when given there as plain text, not as a secret (a deploy otherwise leaves only the [vars] below)
+keep_vars = true
 
 [vars]
 # the pages that may ask from a browser (the web game on GitHub Pages); the app and the computer's game need no entry

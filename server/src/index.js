@@ -17,6 +17,12 @@
 // save is null or {data, rev, updated}. /save, /logout and /delete take "Authorization: Bearer <token>".
 // base is the rev the device last had (0: none): a save written from another device since then is not overwritten
 // (409, with what is there) unless force is true, which the game sends only after the player has chosen.
+//
+// The coin shop (1.86.0: /shop, /pay, src/shop.js) sells coins for money. The coins an account has bought are kept as its orders,
+// and every save the server hands out or keeps carries them in its coin record (coin.buy, and coin.tbuy for test payments),
+// whatever the game sent: so PUT /save answers with the coin record as kept ({rev, updated, coin}).
+
+import { shopRoute, paidMap, putBuy, withPaid, saysUsed, shopSweep, forgetOrders } from "./shop.js";
 
 const ID_RE = /^[a-z0-9_]{3,16}$/;
 const KEY_RE = /^[0-9a-f]{64}$/;
@@ -131,13 +137,21 @@ async function who(req, env, t) {
 // ---------- the progress ----------
 async function readSave(env, id) {
   const r = await env.DB.prepare("SELECT data, rev, updated FROM saves WHERE user = ?1").bind(id).first();
-  return r ? { data: JSON.parse(r.data), rev: r.rev, updated: r.updated } : null;
+  return r ? { data: putBuy(JSON.parse(r.data), await paidMap(env, id)), rev: r.rev, updated: r.updated } : null;   // (the coins bought: 1.86.0)
 }
 async function writeSave(env, id, body, t) {
   const data = body.data;
   if (data === null || typeof data !== "object" || Array.isArray(data)) return BAD();
+  if (enc.encode(JSON.stringify(data)).length > SAVE_MAX) return json(413, { error: "big" });
+  // the coins bought are the server's to say (1.86.0): put in whatever the game sent, and the bought coins used kept from the save
+  // before when the game sent none (an earlier game drops what it does not know)
+  let before = null;
+  if (!saysUsed(data)) {
+    const b = await env.DB.prepare("SELECT data FROM saves WHERE user = ?1").bind(id).first();
+    before = b ? JSON.parse(b.data) : null;
+  }
+  withPaid(data, before, await paidMap(env, id));
   const text = JSON.stringify(data);
-  if (enc.encode(text).length > SAVE_MAX) return json(413, { error: "big" });
   const force = body.force === true;
   const base = Number.isInteger(body.base) && body.base >= 0 ? body.base : 0;
   // written only if nobody wrote since this device last read it (or the player chose to overwrite)
@@ -146,7 +160,7 @@ async function writeSave(env, id, body, t) {
     ? await env.DB.prepare(sql + " RETURNING rev").bind(id, text, t).first()
     : await env.DB.prepare(sql + " WHERE saves.rev = ?4 RETURNING rev").bind(id, text, t, base).first();
   if (!r) return json(409, { error: "conflict", save: await readSave(env, id) });
-  return json(200, { rev: r.rev, updated: t });
+  return json(200, { rev: r.rev, updated: t, coin: data.coin ?? null });
 }
 
 // ---------- the requests ----------
@@ -212,6 +226,7 @@ async function remove(env, me, body, t) {
     env.DB.prepare("DELETE FROM sessions WHERE user = ?1").bind(me.id),
     env.DB.prepare("DELETE FROM users WHERE id = ?1").bind(me.id),
     env.DB.prepare("DELETE FROM tries WHERE k IN (?1, ?2, ?3)").bind(kid, "login:" + me.id, "recover:" + me.id),
+    forgetOrders(env, me.id, t),   // (its orders kept as the payments' record, under a name a new account of this id cannot have: 1.86.0)
   ]);
   return json(200, { ok: true });
 }
@@ -230,6 +245,10 @@ async function route(req, env) {
       try { body = JSON.parse(text); } catch { return BAD(); }
     }
     if (body === null || typeof body !== "object" || Array.isArray(body)) return BAD();
+  }
+  if (path === "/shop" || path.startsWith("/shop/") || path === "/pay" || path.startsWith("/pay/")) {   // the coin shop (1.86.0, src/shop.js)
+    const res = await shopRoute(req, env, m, path, new URL(req.url), body, t, { who, take });
+    if (res) return res;
   }
   if (m === "POST" && path === "/register") return register(req, env, body, t);
   if (m === "POST" && path === "/login") return login(req, env, body, t);
@@ -270,6 +289,7 @@ async function sweep(env) {
     env.DB.prepare("DELETE FROM tries WHERE until < ?1").bind(t),
     env.DB.prepare("DELETE FROM sessions WHERE seen < ?1").bind(t - SESSION_DAYS * 86400),
   ]);
+  try { await shopSweep(env); } catch (e) { console.error("shop sweep", (e && e.stack) || e); }   // (orders: 1.86.0)
 }
 
 export default {

@@ -88,11 +88,12 @@ func load_save() -> void:
 ## easyCorpse (1.70.0, the owner's): 이지모드's two switches, auto-fire (the Android app's and a tablet's only: elsewhere it is
 ## always on in 이지모드) and the zombie corpse shot, both on to begin with (main.apply_settings). hpNum: the number of health left over whoever you hit (HpBar.shows_number, 상세 옵션):
 ## "all" over everyone's bar as it always was, "boss" over the boss-class' only, "off" over nobody's. palAi (1.85.0, the owner's):
-## 응애's mind at your side, "coop" (협동) or "free" (자율) (MitePal)
+## 응애's mind at your side, "coop" (협동) or "free" (자율) (MitePal). shopCur (1.86.0): the coin shop's money, "KRW" (won: a card,
+## an easy payment) or "USD" (dollars: PayPal), "" till chosen (then won on a Korean device, dollars elsewhere: Ui.shop_cur)
 static func settings0(touch: bool) -> Dictionary:
 	return {"sens": 1.0, "vol": 0.7, "music": 0.7, "autoFire": touch, "easyAuto": true, "easyCorpse": true, "gfx": "auto", "fps": false, "dev": false, "god": false, "cross": "cross", "crossColor": "ece6d8", "adsColor": "ff4b3a", "mailTo": "", "hpNum": "all",
 		"sfx": 1.0, "shake": 1.0, "flashLess": false, "motionLess": false, "adsToggle": false, "runToggle": false, "full": false, "seen": {},
-		"coinDev": "", "coinTold": 0, "palAi": "coop"}
+		"coinDev": "", "coinTold": 0, "palAi": "coop", "shopCur": ""}
 
 ## 1.74.0 (the skill game-detail-bar's settings, 9a and 9d): sfx, the sounds' own level under 음량 (음악 the music's: the two
 ## apart); shake, how much of the view's shaking is kept (0 to 1); flashLess, the flashes toned down (the muzzle's light, the
@@ -104,7 +105,7 @@ const WEB_CALM := "(function(){try{return !!(window.matchMedia && matchMedia('(p
 ## what a setting may be: a number's range, a choice's names (Ui.GFX, Ui.CROSS and Ui.HP_NUM have them, the checks keep them
 ## in step); a switch is true or false, a colour six hex digits
 const RANGES := {"sens": [0.2, 3.0], "vol": [0.0, 1.0], "music": [0.0, 1.0], "sfx": [0.0, 1.0], "shake": [0.0, 1.0]}
-const CHOICES := {"gfx": ["auto", "fast", "low", "medium", "good", "great", "high"], "cross": ["cross", "circle", "big", "dot"], "hpNum": ["all", "boss", "off"], "palAi": ["coop", "free"]}
+const CHOICES := {"gfx": ["auto", "fast", "low", "medium", "good", "great", "high"], "cross": ["cross", "circle", "big", "dot"], "hpNum": ["all", "boss", "off"], "palAi": ["coop", "free"], "shopCur": ["", "KRW", "USD"]}
 ## the settings as they were read brought into shape (a file edited by hand, an older version's, another device's): anything
 ## out of its range or not what it may be is what a new player starts with (d0), never left to break the game later
 func fix_settings(d0: Dictionary) -> void:
@@ -334,7 +335,7 @@ func progress() -> Dictionary:
 ## where you fell, your health and every gun's magazine and reserve full, poison, bleeding and a bite cured, CONT_SAFE s out of
 ## harm's way, the enemies round you thrown back and a boss held still; 응애 at your side, fallen, stays fallen). The owner's
 ## words: "코인은 처음시작할때 모든플레이어에게 5개를 주고, 하루에 1개씩 무료로 제공되. 쌓이는 한계는 없어. 그리고 게임이용자한테
-## 1개에 100원에 판매할거야" (the selling is not made yet: README's "정해 두었지만 아직 만들지 않은 것").
+## 1개에 100원에 판매할거야" (sold since 1.86.0 at the owner's later price: 500 won a coin, 3 a dollar. Below, PAID).
 ## The player's, not a mode's (SHARED): both modes use the same coins. The save keeps not the count but what it comes from, so
 ## that two devices on one account add up rightly (coin_merge, Cloud._coin_merge): d0, the day (in Korea, UTC+9) the coins
 ## began, never before COIN_EPOCH, the day they came into the game; use, the coins used on each device, by that device's own
@@ -349,15 +350,38 @@ var clock := Callable()     # (the checks: stand in for the device's clock) func
 static func kst_day(unix: float) -> int: return int(floor((unix + 9.0 * 3600.0) / 86400.0))
 func now_unix() -> float: return float(clock.call()) if clock.is_valid() else Time.get_unix_time_from_system()
 func today() -> int: return kst_day(now_unix())
+## Coins bought (1.86.0, the owner's: "과금상점 만들어. 코인하나는 원화 500원이고 3개에1달러야.1개,3개,10개,30개,100개 이렇게
+## 팔아."; the coin shop, Ui.render_coins, and the server's server/src/shop.js): the account's, as the server says, never this
+## device's to write. buy, {order: coins} bought with money; tbuy, bought in a test (the server's test keys: they go when the shop
+## goes live). What this device has used of them it counts itself, as use: spent (of buy) and tspent (of tbuy), by device. The
+## count is the free coins, as before, and what is left of those bought; a coin used is a free one while there is one, then one
+## bought in a test, then one bought. A guest holds none of it (Cloud: signing out, signing in from a guest's save, the account
+## deleted), so no coin bought ever goes from one account to another
+const PAID := ["buy", "tbuy"]
+const USED := ["spent", "tspent"]
+const BUY_KEYS := 128   # orders a record keeps by name (the server sends at most 64); past that the rest added up under "_"
+static var _order_re: RegEx
 ## a coin record brought into shape: d0 a whole day no earlier than COIN_EPOCH (none: day, the day it is made), use whole
-## numbers, none below nothing, by devices' names (letters and digits, 24 at most), the fewest past COIN_DEVS added up as "_"
+## numbers, none below nothing, by devices' names (letters and digits, 24 at most), the fewest past COIN_DEVS added up as "_";
+## the coins bought (buy, tbuy) by orders' names (y7 and 24 hex digits, or "_"), and those of them used (spent, tspent) as use,
+## each kept only when it holds any (so a record with none is as 1.80.0 wrote it)
 static func coin_fix(c, day: int) -> Dictionary:
 	var d0 := day
 	if c is Dictionary and (c.get("d0") is float or c.get("d0") is int) and is_finite(float(c.d0)): d0 = int(c.d0)
+	var out := {"d0": maxi(d0, COIN_EPOCH), "use": _by_dev(c.get("use") if c is Dictionary else null)}
+	for k in PAID:
+		var m := _by_order(c.get(k) if c is Dictionary else null)
+		if not m.is_empty(): out[k] = m
+	for k in USED:
+		var m := _by_dev(c.get(k) if c is Dictionary else null)
+		if not m.is_empty(): out[k] = m
+	return out
+## coins by devices' names (use, spent, tspent), brought into shape
+static func _by_dev(m) -> Dictionary:
 	var use := {}
-	if c is Dictionary and c.get("use") is Dictionary:
-		for k in c.use:
-			var v = c.use[k]
+	if m is Dictionary:
+		for k in m:
+			var v = m[k]
 			if k is String and (k as String).length() <= 24 and ((k as String).is_valid_hex_number() or k == "_") and (v is float or v is int) and is_finite(float(v)) and int(v) > 0:
 				use[k] = mini(int(v), 1 << 30)
 	if use.size() > COIN_DEVS:   # (the fewest added up, so that the sum stays as it was)
@@ -368,31 +392,80 @@ static func coin_fix(c, day: int) -> Dictionary:
 			else: rest += int(use[ks[i]])
 		if rest > 0: kept["_"] = rest
 		use = kept
-	return {"d0": maxi(d0, COIN_EPOCH), "use": use}
-static func coin_used(c: Dictionary) -> int:
+	return use
+## coins by orders' names (buy, tbuy), brought into shape: past BUY_KEYS, the rest added up under "_" (the sum as it was)
+static func _by_order(m) -> Dictionary:
+	var out := {}
+	if not (m is Dictionary): return out
+	if _order_re == null: _order_re = RegEx.create_from_string("^y7[0-9a-f]{24}$")
+	var rest := 0
+	for k in m:
+		var v = m[k]
+		if not (k is String) or not ((v is float or v is int) and is_finite(float(v)) and int(v) > 0): continue
+		if k != "_" and _order_re.search(k) == null: continue
+		var n := mini(int(v), 1 << 20)
+		if k == "_" or out.size() >= BUY_KEYS - 1: rest += n
+		else: out[k] = n
+	if rest > 0: out["_"] = mini(rest, 1 << 30)
+	return out
+static func _sum(m) -> int:
 	var n := 0
-	for k in c.use: n += int(c.use[k])
+	if m is Dictionary:
+		for k in m: n += int(m[k])
 	return n
-## how many coins a record holds on a day
-static func coin_count(c: Dictionary, day: int) -> int: return maxi(0, COIN_START + maxi(0, day - int(c.d0)) - coin_used(c))
+static func coin_used(c: Dictionary) -> int: return _sum(c.use)
+## the free coins a record holds on a day (five at first and one a day, less those used)
+static func coin_free(c: Dictionary, day: int) -> int: return maxi(0, COIN_START + maxi(0, day - int(c.d0)) - coin_used(c))
+## what is left of the coins bought: k "buy" (with money) or "tbuy" (in a test)
+static func coin_paid(c: Dictionary, k := "buy") -> int: return maxi(0, _sum(c.get(k)) - _sum(c.get("spent" if k == "buy" else "tspent")))
+## how many coins a record holds on a day: the free ones and what is left of those bought
+static func coin_count(c: Dictionary, day: int) -> int: return coin_free(c, day) + coin_paid(c, "tbuy") + coin_paid(c, "buy")
 ## two records of one player's coins as one (this device's and the account's): the earlier start, and on each device the more
-## used. However often it is done, and in whatever order, nothing is counted twice and nothing used is forgotten
-static func coin_merge(a: Dictionary, b: Dictionary) -> Dictionary:
-	var use: Dictionary = (a.use as Dictionary).duplicate()
-	for k in b.use: use[k] = maxi(int(use.get(k, 0)), int(b.use[k]))
-	return coin_fix({"d0": mini(int(a.d0), int(b.d0)), "use": use}, maxi(int(a.d0), int(b.d0)))
+## used. However often it is done, and in whatever order, nothing is counted twice and nothing used is forgotten. The coins
+## bought are b's (the account's: the server's word), and of them the more used on each device; b_paid: those used b's too
+## (Cloud._lay: another account's progress, or a guest's, in place of this one's: nothing bought goes from one to the other)
+static func coin_merge(a: Dictionary, b: Dictionary, b_paid := false) -> Dictionary:
+	var out := {"d0": mini(int(a.d0), int(b.d0)), "use": _most(a.use, b.use)}
+	for k in PAID:
+		if b.get(k) is Dictionary: out[k] = (b[k] as Dictionary).duplicate()
+	for k in USED: out[k] = (b.get(k, {}) as Dictionary).duplicate() if b_paid else _most(a.get(k, {}), b.get(k, {}))
+	return coin_fix(out, maxi(int(a.d0), int(b.d0)))
+static func _most(x: Dictionary, y: Dictionary) -> Dictionary:
+	var o := x.duplicate()
+	for k in y: o[k] = maxi(int(o.get(k, 0)), int(y[k]))
+	return o
+## a coin record as a guest's (Cloud): the free coins' alone, nothing bought nor used of what was bought
+static func coin_own(c: Dictionary) -> Dictionary:
+	var o := c.duplicate(true)
+	for k in PAID + USED: o.erase(k)
+	return o
+## what of a record is the device's own word (all but the coins bought, which are the server's): two records the same in this
+## have nothing of the device's for the account (Cloud._push)
+static func coin_mine(c, day: int) -> Dictionary:
+	var o := coin_fix(c, day)
+	for k in PAID: o.erase(k)
+	return o
 ## the coins in hand now
 func coins() -> int: return coin_count(coin_fix(save.get("coin"), today()), today())
+## ...of which bought (with money, or in a test), what is left
+func coins_bought() -> int:
+	var c := coin_fix(save.get("coin"), today())
+	return coin_paid(c, "buy") + coin_paid(c, "tbuy")
 ## this device's own name for the coins used on it (made once, kept with the settings, never in the save code)
 func coin_dev() -> String:
 	var d := str(settings.get("coinDev", ""))
 	if d == "": d = Crypto.new().generate_random_bytes(6).hex_encode(); settings.coinDev = d; persist_settings()
 	return d
-## a coin used (the continue screen's): false with none in hand
+## a coin used (the continue screen's): a free one while there is one, then one bought in a test, then one bought. false with
+## none in hand
 func use_coin() -> bool:
-	if coins() <= 0: return false
-	var c := coin_fix(save.get("coin"), today()); var d := coin_dev()
-	c.use[d] = int(c.use.get(d, 0)) + 1; save.coin = c; persist()
+	var day := today(); var c := coin_fix(save.get("coin"), day); var k := "use"
+	if coin_free(c, day) <= 0:
+		if coin_paid(c, "tbuy") > 0: k = "tspent"
+		elif coin_paid(c, "buy") > 0: k = "spent"
+		else: return false
+	var d := coin_dev(); var m: Dictionary = c.get(k, {})
+	m[d] = int(m.get(d, 0)) + 1; c[k] = m; save.coin = c; persist()
 	return true
 ## seconds till the next free coin: the next midnight in Korea
 func coin_wait() -> int: return maxi(1, (today() + 1) * 86400 - 9 * 3600 - int(floor(now_unix())))

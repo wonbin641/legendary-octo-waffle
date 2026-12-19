@@ -156,6 +156,7 @@ func layout() -> void:
 	for key in screens: _size_panel(screens[key])
 	_layout_menu(); _layout_title(); _place_note()
 	if shop_list != null and cur == "shop" and _shop_cols_drawn != shop_cols(): render_shop()   # (the window widened or narrowed past SHOP_WIDE: its rows one or two to a line again)
+	if cs_body != null and cur == "coins" and cs_order == "" and cs_cols_drawn != coin_cols(): render_coins()   # (the coin packs as many to a line as fit now)
 
 ## a screen's window in the middle at the top: as wide as its own width (the shop's wider with its rows two to a line) or the
 ## screen less 16, as tall as the screen less 16
@@ -183,6 +184,7 @@ func show_screen(key: String) -> void:
 		"workshop": render_workshop()
 		"settings": render_settings()
 		"account": render_account()
+		"coins": render_coins()
 		"pause": render_pause()
 		"brief": _brief_gear()   # (back from the layout or the shop: the guns to deploy with, the kit, whether 출동 can be pressed)
 		"over": _over_money()    # (back from the shop: the bag as it is now)
@@ -294,7 +296,7 @@ func _input(e: InputEvent) -> void:
 func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE   # (already in the tree: the offsets must be set too)
 	tac = TacMap.new(); tac.game = game; tac.f_mono = f_mono; tac.f_bold = f_bold
-	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask(); _build_cont(); _build_error(); _build_notice()
+	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_coins(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask(); _build_cont(); _build_error(); _build_notice()
 	resized.connect(layout); layout()
 
 # ================= the 초기화면 (1.68.0, the owner's): the screen the game opens on =================
@@ -609,7 +611,7 @@ func title_tick(dt: float) -> void:
 func _process(dt: float) -> void:
 	if title_wait_key != "": title_tick(dt)
 	if cur == "title": _title_anim(dt)
-	notice_tick(dt); count_tick(dt); _cont_anim(dt); _revive_tick(dt)
+	notice_tick(dt); count_tick(dt); _cont_anim(dt); _revive_tick(dt); coins_tick(dt)
 ## a mode's box given the focus: by a key (title_keyed), who it is for beside the box at once; not the focus the screen gives its
 ## first box as it opens, nor a press's
 func _title_focus(b: Button) -> void:
@@ -705,7 +707,8 @@ func _build_menu() -> void:
 	var rv := vbox(0); rail.add_child(rv)
 	brand = Control.new(); brand.custom_minimum_size = Vector2(0, 150); rv.add_child(brand); brand.draw.connect(_draw_brand)
 	var items := [["작전", func() -> void: show_screen("menu")], ["상점", func() -> void: shop_ctx = sel; open_sub("shop")], ["무기 편성", func() -> void: open_sub("loadout")],
-		["총기 커스텀", func() -> void: open_sub("custom")], ["도감", func() -> void: open_sub("codex")], ["설정 · 저장", func() -> void: open_sub("settings")], ["연금술 공방", func() -> void: open_sub("workshop")]]
+		["총기 커스텀", func() -> void: open_sub("custom")], ["도감", func() -> void: open_sub("codex")], ["설정 · 저장", func() -> void: open_sub("settings")], ["연금술 공방", func() -> void: open_sub("workshop")],
+		["코인 상점", open_coins]]   # (1.86.0: the eighth, last so that the rows before keep their places)
 	# (its rows a finger's size, 44 points and up: on a low screen they scroll, 1.66.0)
 	var rs := ScrollContainer.new(); rs.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; rs.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	rs.size_flags_vertical = Control.SIZE_EXPAND_FILL; rs.scroll_deadzone = int(TOUCH_SLOP); rv.add_child(rs); rail.set_meta("scroll", rs)
@@ -1078,7 +1081,7 @@ func _shut_press(ev: InputEvent, b: Button) -> void:
 func shake(c: Control) -> void:
 	if c.has_meta("shaking"): return
 	Snd.play("empty"); var x0 := c.position.x; c.set_meta("shaking", true)
-	var tw := create_tween()
+	var tw := c.create_tween() if c.is_inside_tree() else create_tween()   # (bound to what shakes: gone with it, as a list drawn again frees a button mid-shake, 1.86.0)
 	for dx: float in [-5.0, 5.0, -3.0, 2.0, 0.0]: tw.tween_property(c, "position:x", x0 + dx, 0.064)
 	tw.tween_callback(func() -> void: c.remove_meta("shaking"))
 
@@ -2065,6 +2068,210 @@ var ac_body: VBoxContainer; var ac_msg: Label; var ac_head: Label; var ac_ok: Bu
 var ac_id: LineEdit; var ac_pw: LineEdit; var ac_pw2: LineEdit; var ac_rc: LineEdit; var ac_state: Label
 var ac_code := ""; var ac_last_id := ""
 var old_out_asked := false   # (1.85.1: the question of a device signed out by an earlier version, asked once a run: Cloud.left_behind)
+# ================= the coin shop (1.86.0) =================
+## The owner's: "과금상점 만들어. 코인하나는 원화 500원이고 3개에1달러야.1개,3개,10개,30개,100개 이렇게 팔아." The rail's eighth row
+## (the menu only: no shop in a fight). Whether it is open and what it sells come from the server (Cloud.shop_info: shut until
+## the owner gives it Toss Payments' keys, then open to every signed-in player). A pack bought opens the server's payment page in
+## the device's browser in the same press (Toss's window there: the game never sees a card) as its order goes (Cloud.order); the
+## game waits for it to be paid (Cloud.order_state every CS_POLL s, and at once as the game comes back to the front: coins_wake),
+## and the coins come in with the coin sound, a notice and the count rolling up. Won (a card, an easy payment) or dollars
+## (PayPal), as chosen (settings.shopCur)
+const CS_POLL := 3.0
+const CS_WAIT := 1800.0   # s an order is waited for (Toss's own window is long shut by then: what was paid comes with the next sync)
+const COIN_PACKS := [{"n": 1, "krw": 500, "usd": "0.33"}, {"n": 3, "krw": 1500, "usd": "1.00"}, {"n": 10, "krw": 5000, "usd": "3.33"},
+	{"n": 30, "krw": 15000, "usd": "10.00"}, {"n": 100, "krw": 50000, "usd": "33.33"}]   # (the server's PACKS: shown till its own answer is in)
+var cs_body: VBoxContainer; var cs_msg: Label
+var cs_info := {}; var cs_asking := false   # the server's answer (Cloud.shop_info), for whom (who); on its way
+var cs_order := ""; var cs_pack := {}; var cs_cur := ""   # the order waited for ("": none), its pack and money
+var cs_t := 0.0; var cs_poll := 0.0; var cs_state := ""; var cs_looking := false; var cs_spin: Control
+
+func _build_coins() -> void:
+	var s := sheet("coins", "코인 상점", "YRD-COIN", CS_W); cs_body = s[1]; cs_msg = s[3]
+	var close := btn("닫기", "ghost", back); close.set_meta("first", true); s[2].add_child(close); s[2].move_child(close, 0)
+
+## the packs side by side, as many to a line as fit (all five on a phone's 915 x 412: none scrolled away), else 3 + 2, 2 + 2 + 1
+const CS_W := 700.0     # the shop's window at its widest
+const CS_CARD := 112.0  # a pack's card at its narrowest
+var cs_cols_drawn := 0
+func coin_cols() -> int:
+	var w := minf(CS_W, size.x - 16.0) - 32.0 - 12.0   # (the window less its margins and the list's bar)
+	for c: int in [5, 3, 2]:
+		if w >= c * CS_CARD + (c - 1) * 8.0: return c
+	return 1
+
+## the money the shop asks in: the one chosen, else won on a Korean device and dollars elsewhere
+func shop_cur() -> String:
+	var c := str(Store.settings.get("shopCur", ""))
+	if c == "KRW" or c == "USD": return c
+	return "KRW" if OS.get_locale_language() == "ko" else "USD"
+static func pack_price(p: Dictionary, cur: String) -> String:
+	return ("$" + str(p.get("usd", ""))) if cur == "USD" else Store.won(int(p.get("krw", 0)))
+
+func open_coins() -> void:
+	if in_stage: return
+	cs_info = {}; cs_msg.text = ""   # (asked afresh as it opens: the shop may have opened since)
+	open_sub("coins")
+
+func _coins_ask() -> void:
+	if cs_asking or not cs_info.is_empty(): return
+	cs_asking = true; var who := Cloud.id
+	var got := await Cloud.shop_info()
+	cs_asking = false; got["who"] = who; cs_info = got
+	if cur == "coins": render_coins()
+
+func render_coins() -> void:
+	if cs_body == null: return
+	_hold_scroll(cs_body); clear(cs_body)
+	if not cs_info.is_empty() and str(cs_info.get("who", "")) != Cloud.id: cs_info = {}   # (signed in or out since: asked again)
+	if cs_info.is_empty() and not cs_asking: _coins_ask.call_deferred()   # (after this drawing: an answer at once, as with no server, draws it again)
+	# the coins in hand, and (beside them, on the right) the money the packs are priced in
+	var have := hbox(12); cs_body.add_child(have)
+	var icon := Control.new(); icon.custom_minimum_size = Vector2(44, 44); icon.mouse_filter = Control.MOUSE_FILTER_IGNORE; have.add_child(icon)
+	icon.draw.connect(func() -> void: coin_draw(icon, icon.size / 2.0, 18.0))
+	var hv := vbox(0); hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hv.alignment = BoxContainer.ALIGNMENT_CENTER; have.add_child(hv)
+	var n := Store.coins(); var bought := Store.coins_bought()
+	var big := lbl("코인 %d개" % n, f_title, 26, INK); hv.add_child(big); cs_body.set_meta("count", big)
+	hv.add_child(lbl(("무료 %d개 · 산 코인 %d개" % [n - bought, bought]) if bought > 0 else "매일 한국 시각 자정에 무료 코인 1개", f_mono, 12, STEEL, true))
+	if cs_order != "": _coins_wait_card(); return
+	var cur_ := shop_cur(); var money := hbox(6); money.size_flags_vertical = Control.SIZE_SHRINK_CENTER; have.add_child(money)
+	for c: Array in [["KRW", "원화"], ["USD", "달러"]]:
+		var mb := btn(str(c[1]), "ghost", _coins_cur.bind(str(c[0]))); mb.custom_minimum_size = Vector2(76, 44); mb.set_meta("cur", c[0]); _tab_look(mb, c[0] == cur_); money.add_child(mb)
+	var can := _coins_state()
+	var packs: Array = cs_info.packs if (bool(cs_info.get("ok", false)) and cs_info.get("packs") is Array) else COIN_PACKS
+	var grid := GridContainer.new(); cs_cols_drawn = coin_cols(); grid.columns = cs_cols_drawn
+	grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 8); cs_body.add_child(grid)
+	for p in packs:
+		if p is Dictionary: grid.add_child(_coins_card(p, cur_, can))
+	cs_body.add_child(lbl("쓰러졌을 때 10초 안에 코인을 쓰면 그 자리에서 다시 일어나요. 체력과 탄이 가득 차고 상태 이상이 풀려요.", f_body, 12, INK, true))
+	cs_body.add_child(lbl("원화는 카드·간편결제, 달러는 PayPal로 토스페이먼츠의 결제 페이지(브라우저)에서 결제해요. 산 코인은 계정에 들어가 어느 기기에서든 쓸 수 있고, 무료 코인을 다 쓴 뒤에 쓰여요. 쓰지 않은 코인은 결제한 날부터 7일 안에 환불을 요청할 수 있어요. 만 19세 미만은 법정대리인의 동의를 받아 결제해 주세요.", f_body, 11, STEEL, true))
+
+## why nothing can be bought now, in a line with what to do about it; true: it can
+func _coins_state() -> bool:
+	var line := ""; var col := STEEL; var act: Array = []
+	if not Cloud.enabled(): line = "이 판에서는 코인을 살 수 없어요. 윈도우판이나 공식 웹판에서 살 수 있어요."
+	elif cs_info.is_empty(): line = "상점을 여는 중…"
+	elif not bool(cs_info.get("ok", false)):
+		line = "서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요."; col = ALARM
+		act = [["다시 시도", func() -> void: cs_info = {}; render_coins()]]
+	elif not Cloud.signed_in(): line = "산 코인은 계정에 들어가요. 코인을 사려면 로그인해 주세요."; act = [["로그인", open_account]]
+	elif not bool(cs_info.get("open", false)): line = "코인 판매를 준비하고 있어요. 무료 코인은 지금처럼 매일 1개씩 들어와요."
+	if line == "":
+		if bool(cs_info.get("test", false)):
+			var tb := PanelContainer.new(); tb.add_theme_stylebox_override("panel", _box(Color(VITAL, 0.08), Color(VITAL, 0.7), 1, 8)); cs_body.add_child(tb)
+			tb.add_child(lbl("시험 결제 중이에요 · 실제로 돈이 나가지 않아요", f_bold, 13, VITAL, true))
+		return true
+	var row := HFlowContainer.new(); row.add_theme_constant_override("h_separation", 8); row.add_theme_constant_override("v_separation", 8); cs_body.add_child(row)
+	var l := lbl(line, f_body, 13, col, true); l.custom_minimum_size.x = 240.0; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(l)
+	for a: Array in act: row.add_child(btn(str(a[0]), "small", a[1]))
+	return false
+
+## a pack's card: a pile of its coins (the more, the higher), how many, and its price on the button that buys it (shut: the
+## button shakes)
+func _coins_card(p: Dictionary, cur_: String, can: bool) -> Control:
+	var n := int(p.get("n", 0))
+	var panel := PanelContainer.new(); panel.add_theme_stylebox_override("panel", _box(Color(NIGHT, 0.5), LINE, 1, 8)); panel.set_meta("n", n)
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := vbox(4); panel.add_child(v)
+	var icon := Control.new(); icon.custom_minimum_size = Vector2(0, 40); icon.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.add_child(icon)
+	var k := 1 if n < 3 else (2 if n < 10 else (3 if n < 30 else (4 if n < 100 else 5)))
+	icon.draw.connect(func() -> void:
+		for i in k: coin_draw(icon, Vector2(icon.size.x / 2.0 - (k - 1) * 3.0 + i * 6.0, icon.size.y - 14.0 - i * 4.0), 12.0))
+	var name_l := lbl("코인 %d개" % n, f_bold, 16, INK); name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(name_l)
+	var b := btn(pack_price(p, cur_), "primary", _coins_buy.bind(p)); b.add_theme_font_size_override("font_size", 19); b.set_meta("pack", n); v.add_child(b)
+	if not can: b.disabled = true; b.gui_input.connect(_shut_press.bind(b))
+	return panel
+
+func _coins_cur(c: String) -> void:
+	if shop_cur() == c and str(Store.settings.get("shopCur", "")) == c: return
+	Store.settings.shopCur = c; Store.persist_settings(); render_coins()
+
+## a pack bought: its payment page opened at once (a browser opens a page for a press, not a moment later), its order sent
+func _coins_buy(p: Dictionary) -> void:
+	if cs_order != "" or not Cloud.signed_in() or not bool(cs_info.get("open", false)): return
+	var o := Cloud.new_order(); var c := shop_cur()
+	cs_order = o; cs_pack = p; cs_cur = c; cs_t = 0.0; cs_poll = CS_POLL; cs_state = "new"; cs_msg.text = ""
+	open_link(Cloud.pay_url(o))
+	render_coins()
+	var r: Dictionary = await Cloud.order(o, int(p.get("n", 0)), c)
+	if cs_order != o: return
+	if not bool(r.get("ok", false)): cs_order = ""; cs_state = ""; cs_msg.text = str(r.get("error", "")); render_coins()
+
+## the order waited for: what it is, how it stands, its page again, and an end to the waiting
+func _coins_wait_card() -> void:
+	var card := PanelContainer.new(); card.add_theme_stylebox_override("panel", _box(Color(0.1, 0.16, 0.2, 0.55), Color(SODIUM, 0.8), 2, 14)); cs_body.add_child(card)
+	var v := vbox(8); card.add_child(v)
+	var top := hbox(10); v.add_child(top)
+	cs_spin = Control.new(); cs_spin.custom_minimum_size = Vector2(30, 30); cs_spin.mouse_filter = Control.MOUSE_FILTER_IGNORE; top.add_child(cs_spin)
+	var sp := cs_spin
+	sp.draw.connect(func() -> void: coin_draw(sp, sp.size / 2.0, 13.0, 1.0 if calm else cos(cs_t * 4.0)))   # (a coin turning over while it waits; still with 움직임 줄이기)
+	top.add_child(lbl("코인 %d개 · %s" % [int(cs_pack.get("n", 0)), pack_price(cs_pack, cs_cur)], f_title, 22, INK))
+	var t := "브라우저에 열린 결제 페이지에서 결제를 마쳐 주세요. 결제가 끝나면 코인이 바로 들어와요."
+	if cs_state == "paying": t = "결제를 확인하는 중이에요…"
+	elif cs_state == "failed": t = "결제가 되지 않았어요. 결제 페이지에서 다시 할 수 있어요."
+	v.add_child(lbl(t, f_body, 13, ALARM if cs_state == "failed" else INK, true))
+	var row := HFlowContainer.new(); row.add_theme_constant_override("h_separation", 8); row.add_theme_constant_override("v_separation", 8); v.add_child(row)
+	var again := btn("결제 페이지 다시 열기", "primary", _coins_reopen)
+	again.add_theme_font_size_override("font_size", 17); row.add_child(again)
+	row.add_child(btn("그만 기다리기", "ghost", func() -> void: _coins_stop("")))
+	v.add_child(lbl("이 창을 닫아도 결제가 끝나면 코인이 들어와요. 주문번호 " + cs_order, f_mono, 11, STEEL, true))
+
+func _coins_reopen() -> void:
+	if cs_order != "": open_link(Cloud.pay_url(cs_order))
+
+## the order waited for, looked at now and then (_process): every CS_POLL s, never in a fight, for CS_WAIT s at most
+func coins_tick(dt: float) -> void:
+	if cs_order == "": return
+	cs_t += dt
+	if cs_spin != null and is_instance_valid(cs_spin) and cs_spin.is_visible_in_tree() and not calm: cs_spin.queue_redraw()
+	if cs_looking: return
+	cs_poll -= dt
+	if cs_t > CS_WAIT: _coins_stop("결제를 확인하지 못했어요. 결제했다면 다음에 계정과 맞출 때 코인이 들어와요."); return
+	if cs_poll > 0.0 or in_stage: return
+	cs_poll = CS_POLL; _coins_look()
+## the game back at the front (main: its window, its tab): the order waited for looked at now (the payment was made meanwhile)
+func coins_wake() -> void:
+	if cs_order != "": cs_poll = 0.0
+
+func _coins_look() -> void:
+	if cs_looking or cs_order == "": return
+	cs_looking = true; var o := cs_order
+	var r: Dictionary = await Cloud.order_state(o)
+	cs_looking = false
+	if cs_order != o: return
+	if not bool(r.get("ok", false)):
+		if int(r.get("status", 0)) == 401: _coins_stop("로그인이 끝났어요. 다시 로그인해 주세요.")
+		elif int(r.get("status", 0)) == 404 and cs_t > 20.0: _coins_stop("주문을 찾지 못했어요. 다시 해 주세요.")   # (the order never went: the server not reached as it was sent)
+		return   # (the server not reached: looked at again in a moment)
+	var st := str(r.get("state", ""))
+	match st:
+		"paid": _coins_paid(int(r.get("n", 0)))
+		"expired": _coins_stop("주문 시간이 지났어요. 다시 해 주세요.")
+		"refunded": _coins_stop("취소된 주문이에요.")
+		"check": _coins_stop("결제 내용을 확인하고 있어요. 문제가 있으면 버그 제보 주소로 주문번호 %s를 알려 주세요." % o)
+		_:
+			if st != cs_state:
+				cs_state = st
+				if cur == "coins": render_coins()
+
+func _coins_paid(n: int) -> void:
+	var was := Store.coins() - n
+	cs_order = ""; cs_state = ""; cs_msg.text = ""
+	Snd.play("coin"); notice("코인 %d개가 들어왔어요 · 지금 %d개" % [n, Store.coins()], 6.0)
+	if cur == "coins": render_coins(); _coins_roll(maxi(0, was), Store.coins())
+	refresh_menu()
+## the count in the shop rolling up to what came in, with a pop
+func _coins_roll(from: int, to: int) -> void:
+	var big = cs_body.get_meta("count") if cs_body.has_meta("count") else null
+	if not (big is Label) or not is_instance_valid(big) or calm or from == to: return
+	var lb: Label = big
+	var tw := lb.create_tween(); tw.tween_method(func(v: float) -> void: lb.text = "코인 %d개" % roundi(v), float(from), float(to), 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	lb.pivot_offset = Vector2(0, lb.size.y / 2.0)
+	var tp := lb.create_tween(); tp.tween_property(lb, "scale", Vector2.ONE * 1.15, 0.12); tp.tween_property(lb, "scale", Vector2.ONE, 0.2)
+
+func _coins_stop(why: String) -> void:
+	cs_order = ""; cs_state = ""; cs_msg.text = why
+	if cur == "coins": render_coins()
+
 func _build_account() -> void:
 	var s := sheet("account", "계정", "YRD-ID", 560.0); ac_body = s[1]; ac_msg = s[3]; ac_head = s[0].get_meta("title")
 	ac_ok = btn("로그인", "primary", _account_ok); ac_ok.set_meta("first", true); ac_close = btn("닫기", "ghost", back)
@@ -2182,6 +2389,7 @@ func render_account() -> void:
 			ac_head.text = "계정 · 삭제"; ac_ok.text = "계정 삭제"; ac_close.text = "취소"
 			ac_body.add_child(lbl("계정을 지울까요?", f_title, 30, INK))
 			_note("계정(%s)과 계정에 저장된 진행 상황을 서버에서 모두 지웁니다. 되돌릴 수 없습니다. 이 기기에 있는 진행 상황은 그대로 남습니다. 비밀번호를 넣어 확인해 주세요." % Cloud.id, INK)
+			if Store.coins_bought() > 0: _note("계정에 산 코인 %d개도 함께 사라집니다. 사라진 코인은 돌려받을 수 없습니다." % Store.coins_bought(), ALARM)   # (they are the account's: 1.86.0)
 			ac_pw = _field("비밀번호", true, Cloud.PW_MAX); ac_body.add_child(ac_pw)
 	if is_touch and (ac_id != null or ac_pw != null):   # room to move a box up clear of the phone's keyboard
 		var sp := Control.new(); sp.custom_minimum_size = Vector2(0, 240); sp.mouse_filter = Control.MOUSE_FILTER_IGNORE; ac_body.add_child(sp)
@@ -2250,6 +2458,7 @@ func _account_out() -> void:
 ## the account has changed under the screens: the menu's top line and the settings follow, the account's own screen keeps
 ## what is being typed, and a choice that turns up while the menu is on show opens by itself
 func _account_changed(what: String) -> void:
+	if what == "sign" and not Cloud.signed_in(): cs_order = ""; cs_state = ""   # (signed out: the order waited for is the account's, not this device's to wait on, 1.86.0)
 	if what == "busy":
 		if cur == "account": _account_busy()
 		return
@@ -2259,6 +2468,7 @@ func _account_changed(what: String) -> void:
 		refresh_menu()
 		if what == "ask" and not in_stage: open_account()
 	elif cur == "settings": render_settings()
+	elif cur == "coins" and what != "busy": render_coins()   # (signed in or out, the coins come down: 1.86.0)
 	elif cur == "account" and not Cloud.busy:
 		if what == "sync" and ac_mode != "ask":
 			if ac_state != null: ac_state.text = Cloud.status_text()
