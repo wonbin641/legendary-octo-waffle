@@ -57,7 +57,7 @@ const BOT_POST := {"us": [Vector3(-2, 0, 12), Vector3(13, 0, 14)], "them": [Vect
 const BOT_SIEGE := {"us": [Vector3(-6, 0, 37), Vector3(6, 0, 38)], "them": [Vector3(-6, 0, -37), Vector3(6, 0, -38)]}   # before each side's gate, for the other side's
 const BOT_CHASE := 30.0       # how far a robot goes after a carrier of the other side's (on the floor)
 
-var room: ToyRoom
+var room   # (ToyRoom)
 var batteries: Array = []    # {pos, state: fall/ground/carried/fly/slot/gone, by, node, chute, beacon, idle, pull, pull_team, fly_t, from, team}
 var drop_t := FIRST_DROP
 var drops := 0
@@ -120,7 +120,7 @@ func keep_off(x: float, z: float, _y: float) -> bool:
 
 func start() -> Dictionary: return {"x": 0.0, "z": 50.0, "yaw": 0.0}
 
-func build_room(r: ToyRoom) -> void:
+func build_room(r) -> void:
 	room = r
 	# stacked school books on the north side too: the desk's other way down, to the bookshelf's side of the room
 	r.book_stairs(-22.0, 0, -32.0, "-x", 19, 0.47, 0.95, 8.0, 23, Vector3.FORWARD, true)
@@ -154,8 +154,8 @@ func _build_fort(team: String) -> void:
 	var towers: Array = []; var tops: Array = []
 	for tx in [-9.5, 9.5]:
 		add.call(tx - 1.3, 0.0, gz - 1.3, tx + 1.3, 7.0, gz + 1.3, c2 if team == "us" else col, false); towers.push_back(Vector3(tx, 7.0, gz))
-		var roof := room.cyl(Vector3(tx, 8.2, gz), 1.8, 2.4, col if team == "us" else "f2f2f2", false, 0.0)
-		var pole := room.cyl(Vector3(tx, 10.4, gz), 0.07, 2.4, "c9ced6", false)
+		var roof: MeshInstance3D = room.cyl(Vector3(tx, 8.2, gz), 1.8, 2.4, col if team == "us" else "f2f2f2", false, 0.0)
+		var pole: MeshInstance3D = room.cyl(Vector3(tx, 10.4, gz), 0.07, 2.4, "c9ced6", false)
 		var flag := MeshInstance3D.new(); var fb := BoxMesh.new(); fb.size = Vector3(1.4, 0.8, 0.04); flag.mesh = fb; flag.material_override = Gfx.std(Color("5f9cff" if team == "us" else "ff5260"), 0.6); flag.position = Vector3(tx + 0.75, 11.1, gz); room.G.add_child(flag)
 		tops.push_back([flag, pole, roof])
 	var mat := StandardMaterial3D.new(); mat.vertex_color_use_as_albedo = true; mat.roughness = 0.6

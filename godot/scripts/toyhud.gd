@@ -41,7 +41,7 @@ const DROPS := 26          # drops on the glass at once
 
 func reset() -> void:
 	boards.clear(); stickers.clear(); sigs.clear(); tray_gun = ""; tray_mag = -1; tray_kick = 0.0; dial_full = 0.0; ringing = false; _rang = false; drops.clear(); wet_t = 0.0
-	if hud != null and hud.is_toy(): K.sheet(); plan_tex()   # (the toy room is starting: its pictures made now, not in the fight)
+	if hud != null and hud.is_toy(): K.sheet(); plan_tex(_which())   # (the toy room is starting: its pictures made now, not in the fight)
 
 # ---------------- what there is to show ----------------
 ## how many of the battery's ten cells are lit for this much health (per cent): any health at all lights one
@@ -503,16 +503,16 @@ const PLAN_PX := 200
 ## the train's track in pencil on it: the pencil's grey, and the ladder's width a share of the map's (3.9 pixels on a computer's
 ## map of 150; a phone's, 46 to 74 across, has no room for one and gets a line)
 const PENCIL := Color(0.35, 0.37, 0.45, 0.75); const PENCIL_GAUGE := 0.026
-static var _plan: ImageTexture
+static var _plans := {}   # each map's plan, made once: "room" (PLAN) and "kitchen" (5-1's, ToyKitchen.PLAN; 1.87.0)
 
 ## the plan's picture, made once: squared paper, each piece of furniture hatched in crayon with its edge pressed harder
-static func plan_image() -> Image:
+static func plan_image(which := "room") -> Image:
 	var n := PLAN_PX; var img := Image.create(n, n, false, Image.FORMAT_RGBA8); var paper := Color("fdf8ea"); img.fill(paper)
 	for i in range(0, n, 8):
 		var gc := Color("a9cbe6") if i % 40 == 0 else Color("d3e4f1")
 		img.fill_rect(Rect2i(i, 0, 1, n), gc); img.fill_rect(Rect2i(0, i, n, 1), gc)
 	var H := ToyRoom.HALF + 2.0; var k := n / (2.0 * H); var R := RandomNumberGenerator.new(); R.seed = 9
-	for S: Array in PLAN:
+	for S: Array in (ToyKitchen.PLAN if which == "kitchen" else PLAN):
 		var x0 := int(roundf((float(S[1]) + H) * k)); var z0 := int(roundf((float(S[2]) + H) * k)); var x1 := int(roundf((float(S[3]) + H) * k)); var z1 := int(roundf((float(S[4]) + H) * k))
 		var col := Color(str(S[5])); var ph := R.randf() * 6.0; var edge := col.darkened(0.3)
 		for y in range(z0, z1):
@@ -523,14 +523,16 @@ static func plan_image() -> Image:
 				img.set_pixel(x, y, img.get_pixel(x, y).lerp(edge if e <= 1 else col, a))
 	return img
 
-static func plan_tex() -> ImageTexture:
-	if _plan == null: _plan = ImageTexture.create_from_image(plan_image())
-	return _plan
+static func plan_tex(which := "room") -> ImageTexture:
+	if not _plans.has(which): _plans[which] = ImageTexture.create_from_image(plan_image(which))
+	return _plans[which]
+## which map's plan the stage being played draws: 5-1's kitchen its own
+func _which() -> String: return "kitchen" if m != null and m.world != null and m.world.toy is ToyKitchen else "room"
 
 ## the paper map about its middle, S across: the plan, the mode's own marks, the toys as pins, you as an arrow
 func draw_map(ci, S: float, touch: bool) -> void:
 	var g: Game = m.game; var o := Vector2(-S / 2.0, -S / 2.0)
-	K.solid(ci, Rect2(o + Vector2(1.5, 3.0), Vector2(S, S)), Color(0, 0, 0, 0.3)); ci.draw_texture_rect(plan_tex(), Rect2(o, Vector2(S, S)), false)
+	K.solid(ci, Rect2(o + Vector2(1.5, 3.0), Vector2(S, S)), Color(0, 0, 0, 0.3)); ci.draw_texture_rect(plan_tex(_which()), Rect2(o, Vector2(S, S)), false)
 	var H := ToyRoom.HALF + 2.0; var k := S / (2.0 * H); var u := S / 240.0
 	var X := func(x: float) -> float: return o.x + (x + H) * k
 	var Z := func(z: float) -> float: return o.y + (z + H) * k
@@ -538,7 +540,12 @@ func draw_map(ci, S: float, touch: bool) -> void:
 	if w != null and w.toy != null and not (w.toy.train.cars as Array).is_empty():   # the toy train's loop in pencil: a ladder, as a child draws a railway (1.50.0), on a map big enough for one; a line on a phone's
 		var lp: Array = w.toy.train.loop; var tp := PackedVector2Array(); var gauge := S * PENCIL_GAUGE
 		for q: Vector3 in lp: tp.push_back(Vector2(X.call(q.x), Z.call(q.z)))
-		if gauge >= 2.8:
+		if w.toy is ToyKitchen:   # (5-1's robot vacuum: its round dashed in pencil, the vacuum a grey disc on it)
+			for i in tp.size(): ci.draw_dashed_line(tp[i], tp[(i + 1) % tp.size()], PENCIL, maxf(1.0, 1.2 * u), maxf(3.0, 4.0 * u))
+			for c: Dictionary in w.toy.train.cars:
+				var cb: Phys.Box = c.b
+				if cb != null: K.disc(ci, Vector2(X.call((cb.minx + cb.maxx) / 2.0), Z.call((cb.minz + cb.maxz) / 2.0)), maxf(2.0, ToyKitchen.VAC_R * k), Color(0.25, 0.27, 0.3, 0.85))
+		elif gauge >= 2.8:
 			var L := TacMap.ladder(tp, true, gauge, gauge * 1.3, gauge * 1.6); var ties: PackedVector2Array = L.ties
 			for i in range(0, ties.size(), 2): K.line(ci, ties[i], ties[i + 1], Color(PENCIL, 0.55), 0.35)
 			for r: PackedVector2Array in L.rails:

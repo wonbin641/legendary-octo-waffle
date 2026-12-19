@@ -18,6 +18,10 @@ const CELL := Vector3(2.0, 1.0, 2.0)
 const N := Vector3i(70, 46, 70)
 const REACH := 16.0
 const PATH := "res://data/room_light.res"
+const KITCHEN_PATH := "res://data/kitchen_light.res"   # (1.87.0: 5-1's kitchen, on the same grid)
+## the map whose light is read (RoomArt.use sets it): "room" or "kitchen"
+static var map := "room"
+static func path_of(m: String) -> String: return KITCHEN_PATH if m == "kitchen" else PATH
 
 ## the cells' openness, 0 to 255: a cell at x, y, z (counted from LO) at (y * N.z + z) * N.x + x, three bytes each (+x, +y, +z;
 ## and -x, -y, -z): the rows of a picture by z, its layers by y
@@ -30,15 +34,15 @@ const PATH := "res://data/room_light.res"
 ## reads alike (the web's and the phones' too), two layers of it mixed in the shader for the height between them
 const TILES := Vector2i(8, 6)
 
-static var _tex: Array = []   # [pos, neg] as ImageTexture, once read (empty: not there)
-static var _tried := false
+static var _texs := {}   # each map's [pos, neg] as ImageTexture, once read (empty: not there)
 
-## the two pictures the room's shader reads ([] if there are none)
+## the two pictures the shader reads for the map in use ([] if there are none)
 static func textures() -> Array:
-	if _tried: return _tex
-	_tried = true
-	if not ResourceLoader.exists(PATH): return _tex
-	var d := load(PATH) as RoomLight
+	if _texs.has(map): return _texs[map]
+	var _tex := []; _texs[map] = _tex
+	var path := path_of(map)
+	if not ResourceLoader.exists(path): return _tex
+	var d := load(path) as RoomLight
 	if d == null or d.pos.size() != N.x * N.y * N.z * 3 or d.neg.size() != d.pos.size(): return _tex
 	var row := N.x * 3; var blank := PackedByteArray(); blank.resize(row)
 	for bytes: PackedByteArray in [d.pos, d.neg]:
@@ -84,10 +88,12 @@ static func apply(m: ShaderMaterial) -> void:
 	if t.is_empty(): m.set_shader_parameter("ao_amt", 0.0); return
 	m.set_shader_parameter("ao_p", t[0]); m.set_shader_parameter("ao_n", t[1]); m.set_shader_parameter("ao_amt", 1.0)
 
-## what the light is worked out from: every face of the room's kept meshes and the desk lamp's, where they stand
+## what the light is worked out from: every face of the map's kept meshes (RoomArt._kept: the map in use), and in the room
+## the desk lamp's, where they stand
 static func faces() -> PackedVector3Array:
 	var f := PackedVector3Array()
 	for e: Dictionary in RoomArt._kept: f.append_array((e.mesh as ArrayMesh).get_faces())
+	if map != "room": return f
 	var lf := LampArt.mesh("main").get_faces()
 	for i in lf.size(): lf[i] += LampArt.AT
 	f.append_array(lf)

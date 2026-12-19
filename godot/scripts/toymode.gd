@@ -11,7 +11,7 @@ var lose_stamp := "패배"
 var lose_title := ""
 
 ## things of its own in the room, built with the room (before the crates are placed and the paths are worked out)
-func build_room(_room: ToyRoom) -> void: pass
+func build_room(_room) -> void: pass   # (_room: the place, ToyRoom; untyped for the toys' other places, 1.87.0)
 ## a part of the room it builds its own way or leaves out ("south_wall", "train", "tacks_mid", "block_x_z", "sock_x_z")
 func skips(_what: String) -> bool: return false
 ## the room's toy train track (ToyRoom.TRAIN: its corners in the order the train runs, each leg along x or z) as this mode
@@ -61,7 +61,7 @@ func trap_broken(_c: Dictionary) -> void: pass
 func win_title() -> String: return ""
 func pause_line() -> String: return ""
 func bonus() -> int: return 30000 * Store.PAY   # the first win's bonus
-func record_key() -> String: return "t9" + key.substr(0, 1)
+func record_key() -> String: return "t%d%s" % [m.game.stage if m != null and m.game != null else Store.ST_TOY, key.substr(0, 1)]   # (t9r, t9e, t9f in the room; by the stage it is played on, 1.87.0)
 func state() -> Dictionary: return {}   # for the tests: what the mode holds
 func cleanup() -> void: pass           # things of its own to free when the stage goes
 func cmd(_a: Array) -> Dictionary: return {}   # the tests' and pictures' commands (main's "tmc ...")

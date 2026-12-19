@@ -55,7 +55,7 @@ func hitmark(kill: bool, head: bool) -> void:
 	if is_toy(): toy.hit(kill, head)
 
 ## stage 5, the toy room: its screen is ToyHud's
-func is_toy() -> bool: return m != null and m.game != null and m.game.stage == Store.ST_TOY
+func is_toy() -> bool: return m != null and m.game != null and Store.is_toy(m.game.stage)
 
 func say_feed(text: String, pay := 0, red := false) -> void:
 	feed.push_front([text, pay, 0.0, red])
@@ -169,7 +169,7 @@ func draw(ci) -> void:
 	var t: float = m.time; var W: Dictionary = guns.w(); var st: Dictionary = guns.st()
 	var f_title: Font = m.f_title; var f_body: Font = m.f_body; var f_bold: Font = m.f_bold; var f_mono: Font = m.f_mono
 	var pct := clampf(pl.hp / pl.max_hp, 0.0, 1.0) * 100.0
-	var toy_on := g.stage == Store.ST_TOY   # the toy room: the same things, drawn as ToyHud draws them
+	var toy_on := Store.is_toy(g.stage)   # the toy room: the same things, drawn as ToyHud draws them
 	if toy_on: toy.m = m
 	if g.rm == null: realm.veil_off()   # (a realm battle's black-and-white over: never over another stage's view)
 	# ---- over the view ----
@@ -267,14 +267,14 @@ func draw(ci) -> void:
 	var ax := s.x - 16.0; var ay := s.y - bottom
 	var mag := str(int(st.mag)); var res := "/ " + ("∞" if float(st.reserve) == INF else str(int(st.reserve)))
 	var rw := _w(f_mono, res, 18); _t(ci, f_mono, res, ax, ay - 22, 18, STEEL, "right"); _t(ci, f_mono, mag, ax - rw - 8, ay - 40, 40, ALARM if int(st.mag) <= ceili(float(W.mag) * 0.25) else INK, "right")
-	var wn: String = Toys.NAMES[guns.cur] if g.stage == Store.ST_TOY else str(W.model) + " " + str(W.name) + (" · 이동 -%d%%" % roundi((1.0 - float(W.moveMul)) * 100.0) if W.get("heavy", false) else "") + (" · 과열" if (W.get("heat", false) and st.get("hot", false)) else "")
+	var wn: String = Toys.NAMES[guns.cur] if Store.is_toy(g.stage) else str(W.model) + " " + str(W.name) + (" · 이동 -%d%%" % roundi((1.0 - float(W.moveMul)) * 100.0) if W.get("heavy", false) else "") + (" · 과열" if (W.get("heat", false) and st.get("hot", false)) else "")
 	_t(ci, f_title, wn, ax, ay - 40 - 6 - 22, 18, SODIUM, "right")
 	if not touch:
 		var x := ax; var sy := s.y - 96.0 - 18.0
 		for i in range(guns.loadout.size() - 1, -1, -1):
 			var id = guns.loadout[i]
 			if id == null: continue
-			var txt := "%d %s" % [i + 1, (Toys.NAMES[id] if g.stage == Store.ST_TOY else Custom.weapon(id).short)]; var tw := _w(f_mono, txt, 11) + 14.0; x -= tw
+			var txt := "%d %s" % [i + 1, (Toys.NAMES[id] if Store.is_toy(g.stage) else Custom.weapon(id).short)]; var tw := _w(f_mono, txt, 11) + 14.0; x -= tw
 			var on: bool = id == (guns.pending if guns.pending != null else guns.cur)
 			_panel(ci, Rect2(x, sy, tw, 18), SODIUM if on else PANEL, SODIUM if on else LINE); _t(ci, f_mono, txt, x + 7, sy + 1, 11, NIGHT if on else STEEL, "left", false); x -= 4.0
 	if kin < 1.0: ci.draw_set_transform(Vector2.ZERO)
@@ -308,7 +308,7 @@ static func heat_place(s: Vector2, touch: bool, avoid: Array) -> Rect2:
 ## room's battery and tray, a phone's pills (riding, the soda cans, the rune altar, the alchemist's bomb)
 func heat_avoid(s: Vector2, touch: bool) -> Array:
 	var out := []; var g: Game = m.game
-	if g.stage == Store.ST_TOY:
+	if Store.is_toy(g.stage):
 		var lay := ToyHud.layout(s, touch, m.safe_in); out.push_back(lay.battery); out.push_back(lay.tray)
 	elif not touch:   # (a touch screen's chips are at the top left, 1.65.0)
 		var cx := 16.0; var bottom := 18.0   # (as draw lays the chips out)
@@ -700,7 +700,7 @@ func _scope_and_cross(ci, s: Vector2, c: Vector2, W: Dictionary, guns: Guns, pl:
 	var aim := ads_ink()   # (the aim's own mark once aimed: one colour for every gun, 총기 커스텀)
 	if guns.scoped():   # through the scope: black all round a circle, a fine cross in the aim's colour
 		var r := minf(s.x, s.y) * 0.42
-		if guns.cur == "sniper" and m.game.stage == Store.ST_TOY: _xbow_sight(ci, s, c, r, aim); return   # (stage 5's tack crossbow: through its big ring sight)
+		if guns.cur == "sniper" and Store.is_toy(m.game.stage): _xbow_sight(ci, s, c, r, aim); return   # (stage 5's tack crossbow: through its big ring sight)
 		ci.draw_arc(c, r + s.length(), 0, TAU, 96, Color.BLACK, s.length() * 2.0); ci.draw_arc(c, r, 0, TAU, 96, Color.BLACK, 4.0)
 		if guns.cur == "laser": _laser_scope(ci, s, c, r); return   # (응애's laser pointer rifle: its own scope, as the film's)
 		ci.draw_line(c - Vector2(r, 0), c + Vector2(r, 0), Color(aim, 0.9), 1.0); ci.draw_line(c - Vector2(0, r), c + Vector2(0, r), Color(aim, 0.9), 1.0); return
@@ -708,7 +708,7 @@ func _scope_and_cross(ci, s: Vector2, c: Vector2, W: Dictionary, guns: Guns, pl:
 	# the gap: the spread itself, as it falls on the screen
 	var fov_r := deg_to_rad(m.cam.fov) / 2.0; var gap := roundf(tan(guns.current_spread()) / tan(fov_r) * s.y / 2.0 + 4.0)
 	var co := (1.0 - guns.ads) * (1.0 - pl.sprint_blend); ink.a *= co
-	if co > 0.01 and (m.game.stage == Store.ST_TOY or guns.cur == "laser"): toy.cross(ci, c, gap, ink, guns.cur)   # (the toy room: each toy its own; 응애's laser rifle its pointer's green dot)
+	if co > 0.01 and (Store.is_toy(m.game.stage) or guns.cur == "laser"): toy.cross(ci, c, gap, ink, guns.cur)   # (the toy room: each toy its own; 응애's laser rifle its pointer's green dot)
 	elif co > 0.01:
 		match str(Store.settings.cross):
 			"circle": ci.draw_arc(c, maxf(gap + 2.0, 9.0), 0, TAU, 40, ink, 1.5); ci.draw_circle(c, 1.5, ink)

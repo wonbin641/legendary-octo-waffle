@@ -115,7 +115,7 @@ func _ready() -> void:
 	player.on_hurt = func(dmg: float, from: Vector3) -> void: hudd.hurt(dmg, from); Snd.play("hurt"); player.hit_kick(from, dmg)   # (the view pushed away from the blow, 1.74.0)
 	player.on_step = func() -> void:
 		Snd.play("step")
-		if hudd.toy.wet_t > 0.0 and game.stage == Store.ST_TOY: Snd.toy("toy_squeak", 0.5, null, 0.9 + fmod(time * 7.3, 0.25))   # (soaked by a toy's water gun: your steps squeak)
+		if hudd.toy.wet_t > 0.0 and Store.is_toy(game.stage): Snd.toy("toy_squeak", 0.5, null, 0.9 + fmod(time * 7.3, 0.25))   # (soaked by a toy's water gun: your steps squeak)
 	player.on_print = func() -> void:   # (1.85.0, the owner's: your boot prints in stage 1's snow, BootPrints)
 		if world.prints != null: world.prints.step(player.pos, player.yaw)
 	proj.on_wet = func() -> void: hudd.toy.splash()
@@ -144,7 +144,7 @@ func _ready() -> void:
 
 ## a check of a built copy of the game (... --headless -- --smoke): every stage started and played two seconds, then out
 func _smoke() -> void:
-	for st in ["1", "6", "5", "2", "3", "8", "7", "4", "14", "15", "9", "10", "16"]:   # (16: 6-B, the caldera alone with your guns)
+	for st in ["1", "6", "5", "2", "3", "8", "7", "4", "14", "15", "9", "17", "10", "16"]:   # (16: 6-B, the caldera alone with your guns; 17: 5-1, the kitchen)
 		command("start " + st); command("sim 2")
 		print("smoke: stage %s %s, %d enemies" % [Store.STAGE_TAG.get(int(st), st), state, enemies.list.size()])
 	var was := ToyMatch.picked()
@@ -333,7 +333,7 @@ static func sway_next(sw: Vector2, d: Vector2, dt: float) -> Vector2:
 
 func _pose_gun(dt: float) -> void:
 	var W := guns.w(); var a := guns.ads * guns.ads * (3.0 - 2.0 * guns.ads); var d: Array = GUN_SHAPE.get(guns.cur, [0.5, 0.07, 0.05])   # (the toy room's own flamethrower has no plain shape: a toy's length is set below)
-	var toy := game.stage == Store.ST_TOY; var shown: bool = not guns.scoped() and not guns.none and not player.out
+	var toy := Store.is_toy(game.stage); var shown: bool = not guns.scoped() and not guns.none and not player.out
 	var lzg: bool = not toy and guns.cur == "laser"   # 응애's laser pointer rifle (1.54.0): modelled in full by its own art and posed as the toys are
 	var art := toy or lzg; var am: Node3D = (toy_models.get(guns.cur) if toy else gun_models.get("laser")) if art else null
 	if carry_view != null: carry_view.visible = game.tm != null and game.tm.key == "rush" and game.tm.mode.carry != null and not player.out   # the battery under your arm
@@ -577,7 +577,7 @@ func _ride_act() -> String:
 
 ## the touch layout of the browser game: the D-pad at the left middle, the pause button top left, the map top right
 ## (in the toy room the map button is the little paper map itself, a little bigger: ToyHud.touch_map)
-func _touch_rects() -> Dictionary: return touch_rects_for(hud.size, safe_in, game.stage == Store.ST_TOY)
+func _touch_rects() -> Dictionary: return touch_rects_for(hud.size, safe_in, Store.is_toy(game.stage))
 static func touch_rects_for(s: Vector2, ins: Array, toy := false) -> Dictionary:
 	return {"pad": Rect2(10 + ins[0], s.y / 2.0 - 78.0, 156, 156), "pause": Rect2(14 + ins[0], 14 + ins[1], 46, 46), "map": ToyHud.touch_map(s, ins) if toy else Rect2(s.x - 14.0 - 46.0 - ins[2], 14 + ins[1], 46, 46)}
 
@@ -658,7 +658,7 @@ func _draw_touch() -> void:
 			var c := kr.get_center(); var n := Vector2(-d.y, d.x) * 11.0
 			touch_ui.draw_colored_polygon(PackedVector2Array([c + d * 9.0, c - d * 6.0 + n, c - d * 6.0 - n]), arrow)
 		if pad_sprint: touch_ui.draw_string(f_bold, o + Vector2(52, -9), "달리기", HORIZONTAL_ALIGNMENT_CENTER, 52, 11, SODIUM)
-		var tb := _touch_buttons(); var gun_face := game.rm == null and game.stage != Store.ST_TOY   # (the gun's rounds and name on its buttons; the toy room and a realm battle show theirs on their own screens)
+		var tb := _touch_buttons(); var gun_face := game.rm == null and not Store.is_toy(game.stage)   # (the gun's rounds and name on its buttons; the toy room and a realm battle show theirs on their own screens)
 		for k in tb:
 			var b: Array = tb[k]; var held: bool = btn_down.has(k) or time - float(btn_tap.get(k, -9.0)) < TAP_SHOW
 			var on: bool = (k == "fire" and guns.trigger) or (k == "ads" and guns.ads_held) or held
@@ -678,7 +678,7 @@ func _draw_touch() -> void:
 			touch_ui.draw_string(f_bold, Vector2(pr.position.x, pr.get_center().y + 5), q[1], HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 13 if k == "off" else 15, NIGHT if k == "car" else INK)
 	var q2: Rect2 = r.pause; touch_ui.draw_style_box(_sbox(Color(NIGHT, 0.6), Color(INK, 0.35), 6), q2)
 	_tlabel(Vector2(q2.position.x, q2.get_center().y + 5), "II", q2.size.x, 14)
-	if game.stage == Store.ST_TOY: return   # (the toy room's paper map is the map button: ToyHud draws it)
+	if Store.is_toy(game.stage): return   # (the toy room's paper map is the map button: ToyHud draws it)
 	var mq: Rect2 = r.map; touch_ui.draw_style_box(_sbox(Color(NIGHT, 0.6), Color(INK, 0.35), 6), mq)
 	_tlabel(Vector2(mq.position.x, mq.get_center().y + 5), "지도", mq.size.x, 12, INK, f_bold)
 
@@ -799,7 +799,7 @@ static func mark_seen(key: String) -> void:
 ## the map's hint: beside the map button on a touch screen (pointing at it: 1.65.0), under the crosshair elsewhere; gone as
 ## the map opens (open_map)
 func map_tip() -> void:
-	hudd.hint(map_tip_text(look_mode == "touch", game.stage == Store.ST_TOY, press_by("map")), 3.5, "map")
+	hudd.hint(map_tip_text(look_mode == "touch", Store.is_toy(game.stage), press_by("map")), 3.5, "map")
 static func map_tip_text(touch: bool, toy: bool, by: String) -> String:
 	if touch and not toy: return "적 위치를 볼 수 있습니다"
 	return "오른쪽 위 지도 버튼으로 적 위치를 볼 수 있습니다" if touch else by + " 작전 지도를 볼 수 있습니다"
@@ -1364,7 +1364,7 @@ static func music_for(st: String, toy: bool, tm, ended: bool, pos: Vector3, out:
 	if tm != null and not ended:
 		var tl: float = tm.mode.time_left
 		ot = (tl > 0.0 and tl <= Music.OT_AT) or tm.mode.get("overtime") == true   # (only the escort has an overtime: the others have no such word)
-	return {"what": "march", "paused": st == "paused", "spawn": out, "bed": ToyRoom.under_bed(pos), "near": near, "shots": shots, "hp": hp, "ot": ot, "teams": tm != null}
+	return {"what": "march", "paused": st == "paused", "spawn": out, "bed": ToyRoom.hiding(pos), "near": near, "shots": shots, "hp": hp, "ot": ot, "teams": tm != null}
 
 var hold := false
 func _process(delta: float) -> void:

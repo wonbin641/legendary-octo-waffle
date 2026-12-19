@@ -13,6 +13,9 @@ const STAGES := {
 	9: {"name": "장난감 방", "enemy": "toy", "goal": 100, "unit": "개", "label": "장난감", "intro": "아이 방 전체가 싸움터 · 침대, 책상, 블록 다리, 책장 꼭대기 · 플라스틱 군인 42, 액션 피규어 22, 태엽·RC 유닛 12, 조립 블록 피규어 24"},
 	10: {"name": "은빛 경계림", "enemy": "elf", "goal": 61, "unit": "명", "label": "엘프", "intro": "서쪽 숲 경계에서 동쪽 끝 대마법사의 나선형 탑까지 · 지하 수로, 뿌리 길, 수관 다리 세 층 · 회복은 달샘에서 · 탑 꼭대기의 대마법사를 쓰러뜨리면 끝"},
 	11: {"name": "네 깃발 평원", "enemy": "realm", "goal": 0, "unit": "명", "label": "종족", "intro": "정사각형 평원의 네 모서리에 엘프·드워프·오크·악마의 상징 건물 · 고른 종족의 건물은 아군을, 나머지 셋은 적을 소환합니다 · 적 건물 셋과 남은 적을 모두 쓰러뜨리면 끝"},
+	17: {"name": "주방", "enemy": "toy", "goal": 100, "unit": "개", "label": "장난감", "intro": "부엌 전체가 싸움터 · 가스레인지 불판, 냉장고 꼭대기, 아일랜드 식탁 밑 굴, 싱크대 · 로봇 청소기가 바닥을 돎 · 플라스틱 군인 50, 액션 피규어 20, 태엽·RC 유닛 10, 조립 블록 피규어 20"},   # (5-1, 1.87.0: the owner's guide)
+	18: {"name": "마당", "enemy": "toy", "goal": 0, "unit": "개", "label": "장난감", "intro": "준비 중"},   # (5-2: to come)
+	19: {"name": "욕실", "enemy": "toy", "goal": 0, "unit": "개", "label": "장난감", "intro": "준비 중"},   # (5-3: to come)
 	12: {"name": "오크", "enemy": "orc", "goal": 0, "unit": "명", "label": "오크", "intro": "준비 중"},
 	13: {"name": "타락한 마탑의 진격로", "enemy": "demon", "goal": 0, "unit": "명", "label": "악마", "intro": "숲속 캠프 → 무너진 외성문의 경비병 → 용암 칼데라 위 사슬 다리의 정예병 → 탑 안 나선 계단의 중간 수호자 → 꼭대기 심연의 제단 · 심연의 대군주 바알을 쓰러뜨리면 끝"},
 	16: {"name": "심연의 흑요석 제단", "enemy": "demon", "goal": 0, "unit": "명", "label": "악마", "intro": "끓는 용암 위 세 층의 칼데라 · 위는 고문관의 감시 회랑, 가운데는 쇠사슬에 매달린 혈월의 심연 제단, 아래는 유황 균열 협곡의 징검다리 · 혈약의 차원문이 층을 잇습니다 · 악마를 모두 쓰러뜨리면 끝"},
@@ -131,7 +134,7 @@ func quench() -> void:
 	burn_t = 0.0; Snd.play("rd_cool"); say_hint("연금술 냉각 수조 · 화상이 꺼졌습니다", 1.8)
 
 func layout() -> Array:
-	if stage == Store.ST_TOY: return Store.toys()   # every toy gun in hand (keys 1-9), in the order you put them in 무기 편성 (1.76.0)
+	if Store.is_toy(stage): return Store.toys()   # every toy gun in hand (keys 1-9), in the order you put them in 무기 편성 (1.76.0)
 	return (Store.save.loadout as Array).map(func(id): return id if (id != null and Store.gun_available(id, bonus_guns)) else null)
 
 func begin(stage_: int) -> void:
@@ -146,8 +149,8 @@ func begin(stage_: int) -> void:
 	if rm != null: rm.clear()
 	rm = null; player.max_hp = Player.MAX_HP; player.eye = Player.EYE; player.air_max = 0; player.realm = false; player.realm_hurt = Callable()
 	enemies.clear(); proj.clear(); loot.clear(); fx.clear()
-	if stage == Store.ST_TOY and ToyMatch.picked() != "sweep":   # a team mode in the toy room: its things are built with the room
-		tm = ToyMatch.create(ToyMatch.picked()); tm.game = self; tm.world = world; tm.en = enemies; tm.toys = tf; tm.player = player; tm.guns = guns; tm.proj = proj; tm.fx = fx
+	if ToyMatch.offered(stage) and ToyMatch.picked() != "sweep":   # a team mode in the toy room: its things are built with the room (only the room's yet: 1.87.0)
+		tm = ToyMatch.create(ToyMatch.picked(), Store.toy_map(stage)); tm.game = self; tm.world = world; tm.en = enemies; tm.toys = tf; tm.player = player; tm.guns = guns; tm.proj = proj; tm.fx = fx
 	world.toy_tm = tm; tf.tm = tm; proj.tm = tm; enemies.vis_r = 160.0 if tm != null else 0.0
 	if stage == Store.ST_ELF:   # a team battle on the Silverwood, or on your own as the four peoples in turn (the swap mode, 1.30.0)
 		rm = Realm.create(Realm.picked()); rm.game = self; rm.world = world; rm.en = enemies; rm.player = player; rm.guns = guns; rm.fx = fx
@@ -171,12 +174,12 @@ func begin(stage_: int) -> void:
 	if world.safari != null: world.safari.player = player; world.safari.game = self; world.safari.enemies = enemies; world.safari.fx = fx
 	bonus_guns = []; replay = Store.save.best.has(tm.mode.record_key()) if tm != null else (Store.save.best.has(rm.mode.record_key()) if rm != null else Store.save.cleared.has(stage))   # (a team mode: once won, it pays no more)
 	Store.replay_here = replay; Store.god_run = false   # (where 무적 works without developer mode, and whether it was on: 1.51.0)
-	guns.reset(layout()); guns.stage = stage; enemies.stage = stage; enemies.down_hint = false; proj.stage = stage; guns.toy = stage == Store.ST_TOY
-	guns.throws.on = stage == Store.ST_TOY and (tm == null or tm.key != "freeze"); guns.throws.tm = tm; guns.throws.phone = enemies.phone   # (stage 5's things to throw: not at bedtime, which has its own soda cans)
+	guns.reset(layout()); guns.stage = stage; enemies.stage = stage; enemies.down_hint = false; proj.stage = stage; guns.toy = Store.is_toy(stage)
+	guns.throws.on = Store.is_toy(stage) and (tm == null or tm.key != "freeze"); guns.throws.tm = tm; guns.throws.phone = enemies.phone   # (stage 5's things to throw: not at bedtime, which has its own soda cans)
 	stats = {"shots": 0, "hits": 0, "kills": 0, "heads": 0, "earned": 0, "time": 0.0}
 	Store.money_lock = Store.save.money; Store.ivory_lock = Store.save.items.ivory; Store.own_lock = (Store.save.owned as Array).duplicate()
 	player.reset(world.start.x, world.start.z, world.start.yaw); player.invuln = 1.5
-	if stage == Store.ST_TOY: player.pos.y = 42.0; player.grounded = false; player.chute = true   # you come down into the room under a parachute
+	if Store.is_toy(stage): player.pos.y = 42.0; player.grounded = false; player.chute = true   # you come down into the room (or the kitchen) under a parachute
 	if world.start.has("y"): player.pos.y = float(world.start.y)   # (a start that is not on the ground: 6-1's terrace)
 	infected = false; infect_t = 0.0; poison_t = 0.0; burn_t = 0.0; _heal_due = false; antidotes = 1 if stage == 2 else 0; inject_on = false; inject_t = 0.0; player.stun_t = 0.0; player.no_hp = stage == 2
 	kills = 0; ended = false; result = ""; _result_t = -1.0; _chest_wait = false; deployed = false; party_t = 0.0
@@ -698,7 +701,7 @@ func _leave_animals(keep_wounds := false) -> void:
 func return_rentals() -> void:
 	if not deployed: return
 	deployed = false
-	if stage == Store.ST_TOY: return
+	if Store.is_toy(stage): return
 	if (Store.save.rented as Array).is_empty(): return
 	Store.save.rented = []; Store.persist()
 

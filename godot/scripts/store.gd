@@ -4,13 +4,23 @@ extends Node
 
 const ST_ARMED := 5   # the inner number of stage 1-2 (the armed docks)
 const ST_TOY := 9     # the inner number of stage 5 (the toy room)
+## (1.87.0, the owner's guide "장난감 세계 신규 맵": three more places of the toys' world after the room, each its own stage: 5-1 the
+## kitchen, 5-2 the yard, 5-3 the bathroom; the yard and the bathroom are named in the tables and wait to be made)
+const ST_TOY_KITCHEN := 17
+const ST_TOY_YARD := 18
+const ST_TOY_BATH := 19
+## the toys' world: which place each of its stages is played in (ToyRoom for the room, ToyKitchen for the kitchen)
+const TOY_MAP := {9: "room", 17: "kitchen", 18: "yard", 19: "bathroom"}
+static func toy_map(n: int) -> String: return str(TOY_MAP.get(n, ""))
+static func is_toy(n: int) -> bool: return TOY_MAP.has(n)
 const ST_ELF := 10    # the inner number of stage 6-1 (the elves' Silverwood); 6-2 and 6-3 are 11 and 12, 6-A and 6-B 13 and 16
 const ST_PLAIN := 11  # the inner number of stage 6-2 (the plain of the four banners)
 const ST_ROAD := 13   # the inner number of stage 6-A (the road to the fallen tower, the demons': alone, to their lord)
 const ST_ALTAR := 16  # the inner number of stage 6-B (the obsidian altar of the abyss, the demons' caldera: alone, or a battle)
-const STAGE_ORDER := [1, 6, 5, 2, 3, 7, 8, 4, 14, 15, 9, 10, 11, 12, 13, 16]   # 4, 14, 15 are stage 4 (4-1 to 4-3); 9 is stage 5, the toy room; 10 to 13 and 16 are stage 6 (6-1, 6-2, 6-3, 6-A, 6-B)
-const STAGE_TAG := {1: "1", 6: "1-1", 5: "1-2", 2: "2", 3: "3", 7: "3-1", 8: "3-2", 4: "4-1", 14: "4-2", 15: "4-3", 9: "5", 10: "6-1", 11: "6-2", 12: "6-3", 13: "6-A", 16: "6-B"}
-const NEXT := {1: [2, 6], 6: [5], 5: [2], 2: [3], 3: [4, 7], 7: [8], 8: [4], 4: [14], 14: [15], 15: [9], 9: [10], 10: [11], 11: [13, 12], 12: [], 13: [16], 16: []}
+const STAGE_ORDER := [1, 6, 5, 2, 3, 7, 8, 4, 14, 15, 9, 17, 10, 11, 12, 13, 16]   # 4, 14, 15 are stage 4 (4-1 to 4-3); 9 is stage 5, the toy room, and 17 its kitchen (5-1, 1.87.0); 10 to 13 and 16 are stage 6 (6-1, 6-2, 6-3, 6-A, 6-B)
+# (5-2 and 5-3, 18 and 19, join it as they are made: until then they are not on the stage board at all, the owner's guide)
+const STAGE_TAG := {1: "1", 6: "1-1", 5: "1-2", 2: "2", 3: "3", 7: "3-1", 8: "3-2", 4: "4-1", 14: "4-2", 15: "4-3", 9: "5", 17: "5-1", 18: "5-2", 19: "5-3", 10: "6-1", 11: "6-2", 12: "6-3", 13: "6-A", 16: "6-B"}
+const NEXT := {1: [2, 6], 6: [5], 5: [2], 2: [3], 3: [4, 7], 7: [8], 8: [4], 4: [14], 14: [15], 15: [9], 9: [10, 17], 17: [18], 18: [19], 19: [], 10: [11], 11: [13, 12], 12: [], 13: [16], 16: []}
 ## stage 4 is the ship, played in three parts on the one ship: 4-1 the airlock, the passage and the long corridor (cleared when
 ## every robot there is down), 4-2 the bridge at its west end (the gold bee), 4-3 the main hall at its east end (the boss drone
 ## and its chest). "Stage 4" means all three; 4-1 keeps stage 4's inner number, so a stage 4 cleared before the split is 4-1's
@@ -22,7 +32,7 @@ static func map_of(n: int) -> int: return 4 if SHIP.has(n) else n
 ## (6-3, to come) and the demons' two (6-A the road up to their lord's altar, 6-B their caldera, where the battles are fought
 ## too). "Stage 6" means all of them. No crate there holds a health potion
 const REALM := {10: "elf", 11: "plain", 12: "orc", 13: "demon", 16: "demon"}
-const SOON := [12]   # named on the stage board, not made yet (its map is to come)
+const SOON := [12, 18, 19]   # named, not made yet (their maps are to come): 6-3 on the stage board; 5-2 and 5-3 kept off it until made (1.87.0)
 static func realm(n: int) -> String: return str(REALM.get(n, ""))
 ## the stages there are to play (those only named so far are left out)
 static func playable() -> Array: return STAGE_ORDER.filter(func(s): return not SOON.has(s))
@@ -202,6 +212,11 @@ func fix_save() -> void:
 	var cl := []
 	for n in (save.cleared if save.get("cleared") is Array else []):
 		if STAGE_ORDER.has(int(n)) and not cl.has(int(n)): cl.push_back(int(n))
+	# (1.87.0) a stage the 1.81.0 phone app does not know (5-1 on) is dropped from 'cleared' when that app loads the account's
+	# save, and could go back up so; its time in 'best', which that app keeps as it is, says it was cleared
+	var bt: Dictionary = save.best if save.get("best") is Dictionary else {}
+	for n in [ST_TOY_KITCHEN, ST_TOY_YARD, ST_TOY_BATH]:
+		if STAGE_ORDER.has(n) and not cl.has(n) and bt.has("t%d" % n): cl.push_back(n)
 	cl.sort(); save.cleared = cl
 	var it: Dictionary = save.items if save.get("items") is Dictionary else {}
 	save.items = {"helmet": 1 if int(it.get("helmet", 0)) else 0, "vest": clampi(int(it.get("vest", 0)), 0, 10), "jet": 1 if int(it.get("jet", 0)) else 0, "ivory": clampi(int(it.get("ivory", 0)), 0, 63)}
@@ -507,7 +522,7 @@ func won_any() -> bool: return not (save.get("cleared", []) as Array).is_empty()
 ## cleared: 1-1 after 1, 1-2 after 1-1, 3-1 after 3, 3-2 after 3-1. New side stages follow the same rule. Developer mode opens
 ## them all, and a stage once cleared stays open (every stage used to be open from the start). NEXT only says which stages follow
 ## on the stage tree
-const NEEDS := {6: 1, 5: 6, 7: 3, 8: 7, 14: 4, 15: 14, 11: 10, 12: 11, 13: 11, 16: 13}   # (stages 4 and 6: the first part open as a main stage is, each of the rest after the one before)
+const NEEDS := {6: 1, 5: 6, 7: 3, 8: 7, 14: 4, 15: 14, 11: 10, 12: 11, 13: 11, 16: 13, 17: 9, 18: 17, 19: 18}   # (stages 4 and 6: the first part open as a main stage is, each of the rest after the one before; 5-1 after the room, 1.87.0)
 const PAY := 2   # every way of earning pays twice what the browser game pays (kills, bosses, ivory, stage 5's team modes): the owner's rule
 func stage_open(n: int) -> bool:
 	if not STAGE_TAG.has(n) or SOON.has(n): return false

@@ -1,5 +1,5 @@
 extends Node
-## Auto-play: in each of the browser game's eight stages, the toy room and the elves' Silverwood (6-1) a bot fights as a person would, with no invincibility and nothing
+## Auto-play: in each of the browser game's eight stages, the toy room, its kitchen (5-1, 1.87.0) and the elves' Silverwood (6-1) a bot fights as a person would, with no invincibility and nothing
 ## switched on in developer mode, through the game's own input handling only: the keyboard (W A S D, space, R, F, through
 ## Godot's Input as a real key press) and the mouse (movement to aim, the left button to fire, through the game's
 ## _unhandled_input). It turns onto the nearest enemy it can see at a hand's speed and fires once it is on it, side-steps
@@ -17,8 +17,10 @@ extends Node
 
 # the least each fight must come to (about half what the bot does now: a fight that kills next to nothing fails), and the
 # moments a stage is built round that it must reach: bitten and an antidote injected, a cage opening, the siege. The ship's
-# doors and key lie past where the bot falls (about 14 s in, at the start passage), so stage 4 counts its kills only
-const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 3: 3, 7: 4, 8: 6, 4: 2, 9: 1, 10: 7, 16: 4}
+# doors and key lie past where the bot falls (about 14 s in, at the start passage), so stage 4 counts its kills only. 5-1's
+# kitchen (17, 1.87.0): over ten seeds (7017 to 7026) the bot killed 5 to 14 (11 on its own, 7017) before it fell, about
+# 30 s in: 4 at least
+const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 3: 3, 7: 4, 8: 6, 4: 2, 9: 1, 10: 7, 16: 4, 17: 4}
 const MOMENTS := {2: ["infected", "antidote"], 3: ["cage"], 7: ["stampede"], 8: ["cage"]}
 const SECONDS := {8: 200.0}   # 3-2 lets its animals out one at a time, the first ones tame: it takes longer to be bitten
 const SECONDS_ELSE := 80.0
@@ -47,10 +49,10 @@ func _harness(name: String, ok: bool, info = "") -> void:
 	if not ok: fails += 1
 
 # the pieces, each played in a game of its own: a fight in each stage (9: stage 5, the toy room, in its first mode; 10:
-# stage 6-1, the elves' Silverwood, in its swap mode), 6-1's two team battles, 6-B's three on the caldera (its summon battle
+# stage 6-1, the elves' Silverwood, in its swap mode; 17: 5-1, the kitchen, 1.87.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, 6-1's swap keys, the toy flamethrower, the toy slingshot's
 # shot, the ruler's swing, falling, the coins' continue screen
-const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16",
+const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16", "fight 17",
 	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "swapkeys", "flame", "sling", "ruler", "death", "coin"]
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,

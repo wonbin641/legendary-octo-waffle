@@ -16,6 +16,7 @@ const THEME := {
 	7: {"bg": "3b3a24", "grid": [240, 230, 190, 0.07], "block": "857560", "blockHi": "9a8a70", "wall": "6a5a3a", "label": "사파리 감시탑"},
 	# stage 5 is the Godot version's own: a wooden floor, the furniture lighter the higher its top
 	9: {"bg": "2e261f", "grid": [255, 235, 205, 0.06], "block": "6f5d49", "blockHi": "9b8466", "wall": "c9b48f", "label": "장난감 방"},
+	17: {"bg": "262a2e", "grid": [225, 240, 255, 0.06], "block": "5f6872", "blockHi": "8d98a4", "wall": "c4ccd4", "label": "주방"},
 	# stage 6-1, the elves' wood: moss, pale marble and silver bark (drawn as two bands, see _draw_strip)
 	10: {"bg": "16211f", "grid": [200, 255, 240, 0.06], "block": "6f7f7a", "blockHi": "a9b6b2", "wall": "cfd8d4", "label": "은빛 경계림"},
 	# stage 6-2, the plain of the four banners: grass, its stones and walls, the cliffs about it
@@ -36,6 +37,7 @@ const KINDS := {
 	8: [["cat", "ff7a3a", "치타 · 호랑이 · 숫사자"], ["big", "ffc061", "물소 · 하마 · 코뿔소 · 기린 · 코끼리"], ["prey", "f0ede4", "얼룩말"], ["gorilla", "c58bff", "고릴라 졸개"], ["tame", "5ed6b0", "길들인 동물"]],
 	7: [["cat", "ff7a3a", "치타 · 호랑이 · 숫사자"], ["big", "ffc061", "물소 · 하마 · 코뿔소 · 기린 · 코끼리"], ["prey", "f0ede4", "얼룩말"], ["gorilla", "c58bff", "로랜드고릴라"], ["tame", "5ed6b0", "길들인 동물"]],
 	9: [["soldier", "7fc96b", "플라스틱 군인"], ["figure", "ff7a3a", "액션 피규어"], ["rc", "4f8cff", "태엽·RC 유닛"], ["brick", "ffd23a", "조립 블록 피규어"]],
+	17: [["soldier", "7fc96b", "플라스틱 군인"], ["figure", "ff7a3a", "액션 피규어"], ["rc", "4f8cff", "태엽·RC 유닛"], ["brick", "ffd23a", "조립 블록 피규어"]],
 	10: [["elf_ranger", "ff5260", "석궁병"], ["elf_blade", "ff9a3a", "바람검사"], ["elf_sniper", "ffd23a", "저격수 · 나무 위"], ["elf_mage", "ff7ad9", "비전술사"]],
 	11: [],   # (6-2 has no foes of the old kinds: its legend is the battle's)
 	13: [],   # (6-A: the party and the demons, its legend is the raid's)
@@ -65,7 +67,7 @@ static func half_of(st: int) -> float:
 	if st == Store.ST_PLAIN: return BannerPlain.HALF
 	if st == Store.ST_ROAD: return DemonRoad.X1   # (folded in two as 6-1's: see _draw_road)
 	if st == Store.ST_ALTAR: return (Caldera.BAY_BACK + 1.5) if Realm.picked_altar() == "plain" else Caldera.RIM_R + 2.0   # (the summon battle: out to the niches' back walls)
-	return Lab.HALF + 2.0 if (st == 3 or st == 8) else (float(Ship.MAP.h) if st == 4 else (180.0 if st == 7 else (ToyRoom.HALF + 2.0 if st == Store.ST_TOY else 68.0)))
+	return Lab.HALF + 2.0 if (st == 3 or st == 8) else (float(Ship.MAP.h) if st == 4 else (180.0 if st == 7 else (ToyRoom.HALF + 2.0 if Store.is_toy(st) else 68.0)))
 
 func setup(st: int) -> void:
 	part = Store.ship(st); st = Store.map_of(st)
@@ -92,6 +94,8 @@ const DOOR_SHUT := Color("ff8a3a"); const DOOR_OPEN := Color(94 / 255.0, 214 / 2
 ## stage 5's train tracks as maps draw a railway, a ladder (1.50.0, the owner's): steel rails, wooden sleepers across them.
 ## The room's toy train on its track in its own colours: the engine red, the wagons blue and green (ToyRoom._train)
 const RAIL := Color("d9dee6"); const SLEEPER := Color("b48a5c"); const TRAIN_CARS := ["e63946", "3d7dca", "5fbf8f"]
+## 5-1's robot vacuum (1.87.0): its round as a dashed line, the vacuum a charcoal disc with a light rim
+const VACUUM := Color("3a3f47"); const VACUUM_PATH := Color(0.85, 0.88, 0.92, 0.55)
 
 static func enemy_color(e: Enemies.Foe) -> Color:
 	var C := _colors()
@@ -161,7 +165,7 @@ func draw(ci, size: Vector2) -> void:
 			if s2.land: _text(ci, f_mono, "%dm" % roundi(s2.y), X.call(cx), Z.call(cz - float(s2.az) + float(s2.w) / 2.0), fs, pc)
 		_text(ci, f_mono, "%dm" % roundi(Ship.PYR_BOTTOM), X.call(cx), Z.call(cz - w.ship.pyr_bz + 2.0), fs, pc)
 	# what stands in the way. crates, cage walls, the watchtower and doors are drawn live; ceilings and lintels are overhead
-	var toy := stage == Store.ST_TOY; var list: Array = Phys.colliders if live else []
+	var toy := Store.is_toy(stage); var list: Array = Phys.colliders if live else []
 	var track := toy_track(); var cars: Array = (w.toy.train.cars as Array).map(func(c: Dictionary) -> Variant: return c.b) if not track.is_empty() else []
 	if toy:   # the toy room: the floor and the room's walls left out, the furniture in the order of its height so the tops show
 		list = list.filter(func(b: Phys.Box) -> bool: return b.maxy > 0.05 and b.maxy - b.miny <= 30.0 and not cars.has(b))   # (the train's cars: on their track, below)
@@ -183,7 +187,16 @@ func draw(ci, size: Vector2) -> void:
 		for nm: Array in SHIP_ROOMS:
 			var mine: bool = str(nm[3]) == part and (part != "hall" or str(nm[0]) == "메인홀")
 			_text(ci, f_bold, str(nm[0]), X.call(float(nm[1])), Z.call(float(nm[2])), roundi((13.0 if mine else 11.0) * u), SODIUM if mine else Color(143 / 255.0, 163 / 255.0, 192 / 255.0, 0.9), "right" if str(nm[0]) == "통로" else "center", 3.5 * u, Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.9))
-	if not track.is_empty():   # the toy train's track as a ladder (1.50.0), over the furniture it runs under, and the train on it
+	if not track.is_empty() and stage == Store.ST_TOY_KITCHEN:   # 5-1's robot vacuum (1.87.0): its round as a dashed line, the vacuum a dark disc on it
+		var vp := PackedVector2Array()
+		for q: Vector3 in track: vp.push_back(Vector2(X.call(q.x), Z.call(q.z)))
+		vp.push_back(vp[0])
+		for i in vp.size() - 1: ci.draw_dashed_line(vp[i], vp[i + 1], VACUUM_PATH, maxf(1.2, 1.6 * u), 6.0 * u)
+		for cb: Phys.Box in cars:
+			if cb == null: continue
+			var vc := Vector2(X.call((cb.minx + cb.maxx) / 2.0), Z.call((cb.minz + cb.maxz) / 2.0))
+			ci.draw_circle(vc, ToyKitchen.VAC_R * k, VACUUM); ci.draw_arc(vc, ToyKitchen.VAC_R * k, 0, TAU, 20, Color(0.9, 0.92, 0.95, 0.9), maxf(1.0, 1.2 * u))
+	elif not track.is_empty():   # the toy train's track as a ladder (1.50.0), over the furniture it runs under, and the train on it
 		var tp := PackedVector2Array()
 		for q: Vector3 in track: tp.push_back(Vector2(X.call(q.x), Z.call(q.z)))
 		var sz := ladder_size(k, 1.8, 2.4, 3.0)   # (the rails 1.8 m apart, as built)
@@ -193,8 +206,8 @@ func draw(ci, size: Vector2) -> void:
 			if cb == null: continue
 			var cr := Rect2(X.call(cb.minx), Z.call(cb.minz), (cb.maxx - cb.minx) * k, (cb.maxz - cb.minz) * k)
 			ci.draw_rect(cr, Color(str(TRAIN_CARS[i % TRAIN_CARS.size()]))); ci.draw_rect(cr, Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.9), false, maxf(1.0, 1.2 * u))
-	if toy:   # the furniture's names (ToyRoom.NAMES), under everything that moves
-		for nm: Array in ToyRoom.NAMES: _text(ci, f_bold, str(nm[0]), X.call(float(nm[1])), Z.call(float(nm[2])), roundi(19.0 * u), INKC, "center", 4.5 * u, Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.9))
+	if toy:   # the furniture's names (ToyRoom.NAMES; 5-1's kitchen its own, ToyKitchen.NAMES), under everything that moves
+		for nm: Array in (ToyKitchen.NAMES if stage == Store.ST_TOY_KITCHEN else ToyRoom.NAMES): _text(ci, f_bold, str(nm[0]), X.call(float(nm[1])), Z.call(float(nm[2])), roundi(19.0 * u), INKC, "center", 4.5 * u, Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.9))
 	if live and stage == 2 and w.village != null:
 		for q: Array in w.village.pines: ci.draw_circle(Vector2(X.call(q[0]), Z.call(q[1])), float(q[3]) * k, Color(58 / 255.0, 74 / 255.0, 34 / 255.0, 0.85))
 		for q: Array in w.village.fires:
@@ -272,7 +285,7 @@ func draw(ci, size: Vector2) -> void:
 			if e.toy and game.enemies.toys != null and game.enemies.toys.camo(e): col.a = 0.45   # a soldier gone still: fainter
 			ci.draw_circle(ep, rr, col)
 			if e.alert or e.angry: ci.draw_arc(ep, rr + 2.0 * u, 0, TAU, 24, Color.WHITE, 1.2 * u)
-	if stage == Store.ST_TOY and game.tm != null:   # stage 5's team modes: the mode's own marks, and our blue soldiers
+	if Store.is_toy(stage) and game.tm != null:   # stage 5's team modes: the mode's own marks, and our blue soldiers
 		game.tm.mode.tac(ci, X, Z, k, u)
 		for a in game.tm.allies:
 			if a.alive and not bool(a.k.get("gone", false)):
@@ -347,7 +360,7 @@ static func draw_ladder(ci, L: Dictionary, rail: Color, sleeper: Color, width: f
 ## in the order it runs them (the rush's bend in it), or nothing
 func toy_track() -> Array:
 	var w: World = game.world if game != null else null
-	if stage != Store.ST_TOY or w == null or w.toy == null or Store.map_of(game.stage) != stage or (w.toy.train.cars as Array).is_empty(): return []
+	if not Store.is_toy(stage) or w == null or w.toy == null or Store.map_of(game.stage) != stage or (w.toy.train.cars as Array).is_empty(): return []
 	return w.toy.train.loop
 
 static func _dashed_rect(ci, r: Rect2, color: Color, width: float, dash: float) -> void:
@@ -714,7 +727,7 @@ func _draw_caldera(ci, r: Rect2) -> void:
 func legend(live: bool) -> Array:
 	var lab := stage == 3 or stage == 8; var out := []
 	out.push_back(["me", "나 · 바라보는 방향", ME, ""])
-	var lz := "출입문 · 시작하는 곳" if lab else (str(SHIP_LZ.get(part, "")) if stage == 4 else ("헬기에서 내리는 곳 · 오른쪽 아래 구석" if stage == Store.ST_ARMED else ("내리는 곳" if stage == Store.ST_TOY else "헬기에서 내리는 곳")))
+	var lz := "출입문 · 시작하는 곳" if lab else (str(SHIP_LZ.get(part, "")) if stage == 4 else ("헬기에서 내리는 곳 · 오른쪽 아래 구석" if stage == Store.ST_ARMED else ("내리는 곳" if Store.is_toy(stage) else "헬기에서 내리는 곳")))
 	if stage == Store.ST_ELF: lz = "시작하는 곳 · 서쪽 끝 (위 줄 왼쪽에서 아래 줄 오른쪽으로)"
 	if stage == Store.ST_ALTAR and game != null and game.rm != null:   # 6-B's team battles: the two sides, the match's marks, what the place does
 		out.push_back(["en", "우리 편", Color("5f9cff"), ""]); out.push_back(["en", "적", Color("ff5260"), ""])
@@ -741,7 +754,7 @@ func legend(live: bool) -> Array:
 		out.push_back(["en", "룬 제단 · 축복의 마법진", Color("8ff7ea"), ""]); out.push_back(["cr", "보급 상자", Color("e0b050"), ""]); out.push_back(["al", "붉은 선 · 아직 닫힌 봉인", Color("ff3a4a"), ""])
 		out.push_back(["en", "냉각진 · 화상 해제", Color(0.42, 0.85, 1.0), ""]); out.push_back(["al", "중력진 · 위로 솟구침", Color("b04aff"), ""])
 		return out
-	if not ((stage == Store.ST_ELF or stage == Store.ST_PLAIN) and game != null and game.team_rm() != null): out.push_back(["lz", lz, SODIUM, "" if (stage == Store.ST_TOY or stage == Store.ST_ELF) else _lz_letter(lab)])   # (a realm battle has no one place to start)
+	if not ((stage == Store.ST_ELF or stage == Store.ST_PLAIN) and game != null and game.team_rm() != null): out.push_back(["lz", lz, SODIUM, "" if (Store.is_toy(stage) or stage == Store.ST_ELF) else _lz_letter(lab)])   # (a realm battle has no one place to start)
 	if (stage == Store.ST_ELF or stage == Store.ST_PLAIN) and game != null and game.team_rm() != null:   # a realm battle: the two sides and the match's marks
 		out.push_back(["en", "우리 편", Color("5f9cff"), ""]); out.push_back(["en", "적", Color("ff5260"), ""])
 		var seen := {}
@@ -750,15 +763,16 @@ func legend(live: bool) -> Array:
 			if nm in ["우리", "적"] or seen.has(nm): continue
 			seen[nm] = true; out.push_back(["en", str(q.label) if nm != "결계" else "결계 제단", Color(str(q.c)), ""])
 		return out
-	if stage == Store.ST_TOY and game != null and game.tm != null:   # stage 5's team modes: their own marks (a track among them drawn as one)
+	if Store.is_toy(stage) and game != null and game.tm != null:   # stage 5's team modes: their own marks (a track among them drawn as one)
 		for it: Array in game.tm.mode.legend(): out.push_back(["rail" if str(it[0]) == "rail" else "en", it[2], Color(str(it[1])), ""])
 		if not toy_track().is_empty(): out.push_back(["rail", "장난감 기차 · 선로", RAIL, ""])
 		out.push_back(["cr", "나무 상자", Color("a7804e"), ""])
 		return out
 	for kd: Array in _kinds(): out.push_back(["en", kd[2], Color(str(kd[1])), ""])
-	if not toy_track().is_empty(): out.push_back(["rail", "장난감 기차 · 선로", RAIL, ""])
+	if not toy_track().is_empty() and stage == Store.ST_TOY_KITCHEN: out.push_back(["en", "로봇 청소기 · 올라타면 함께 돎", VACUUM, ""])
+	elif not toy_track().is_empty(): out.push_back(["rail", "장난감 기차 · 선로", RAIL, ""])
 	if stage == 7: out.push_back(["tw", "감시탑 · 체력", Color("8a6440"), ""])
-	elif stage != Store.ST_TOY and part != "corr" and part != "bridge": out.push_back(["bo", "보스 · 대마법사" if stage == Store.ST_ELF else "보스", Color("ff2d3d"), ""])
+	elif not Store.is_toy(stage) and part != "corr" and part != "bridge": out.push_back(["bo", "보스 · 대마법사" if stage == Store.ST_ELF else "보스", Color("ff2d3d"), ""])
 	if stage == Store.ST_ELF:   # (no crates here: what the place does instead)
 		out.push_back(["en", "달샘 · 체력 회복", Color("8ff7ea"), ""]); out.push_back(["al", "포탈 · 점선 끝으로 이동", Color("b892ff"), ""]); out.push_back(["en", "포자 버섯 · 쏘면 상승 기류", Color("a56bff"), ""])
 		out.push_back(["cr", "나무 위 발판과 다리", Color(0.62, 0.42, 0.25), ""])

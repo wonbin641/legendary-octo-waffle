@@ -9,6 +9,7 @@ extends RefCounted
 var vs := PackedVector3Array(); var ns := PackedVector3Array(); var cs := PackedColorArray(); var uv := PackedVector2Array(); var idx := PackedInt32Array()
 var xf := Transform3D.IDENTITY; var nb := Basis.IDENTITY   # where shapes go, and how their normals turn (the inverse transpose)
 var ident := true                                             # (no transform: corners go as given)
+var cap := 0.0   # (1.87.0) no corner's colour brighter than this (its luminance, as a screen colour): 5-1's kitchen's paint and plastic (KitchenArt.WHITE_CAP); 0, none
 
 func corners() -> int: return vs.size()
 func tris() -> int: return idx.size() / 3
@@ -18,6 +19,9 @@ func set_xf(t: Transform3D) -> void: xf = t; nb = t.basis.inverse().transposed()
 func _v(p: Vector3, n: Vector3, c: Color, t: Vector2) -> int:
 	if ident: vs.push_back(p); ns.push_back(n.normalized())
 	else: vs.push_back(xf * p); ns.push_back((nb * n).normalized())
+	if cap > 0.0:
+		var l := 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+		if l > cap: c = Color(c.r * cap / l, c.g * cap / l, c.b * cap / l, c.a)
 	cs.push_back(c); uv.push_back(t); return vs.size() - 1
 ## three corners as a face, turned so that it is seen from the side their normals point to (Godot shows the side from which
 ## the corners run clockwise)

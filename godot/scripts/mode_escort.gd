@@ -38,7 +38,7 @@ const BOT_SPAWN := {"us": [Vector3(-22, 0, 58), Vector3(-22, 0, 61)], "them": [V
 const BOT_HOLD := {"us": [Vector3(-10, 0, -30), Vector3(-8, 0, -44)], "them": [Vector3(4, 0, -46), Vector3(10, 0, -38)]}
 const BOT_SIDE := 5.5           # how far to the side of the track ours keep (out of the way of the soldiers by it, inside PUSH_R)
 
-var room: ToyRoom
+var room   # (ToyRoom)
 var cum: Array = []             # the track's length up to each of its points
 var total := 0.0
 var d := 0.0                    # where the wagon is along the track
@@ -112,7 +112,7 @@ func keep_off(x: float, z: float, y: float) -> bool:
 
 func start() -> Dictionary: return {"x": -30.0, "z": 58.0, "yaw": 0.0}
 
-func build_room(r: ToyRoom) -> void:
+func build_room(r) -> void:
 	room = r; _measure()
 	# the rails and sleepers all along it
 	for i in range(1, TRACK.size()):
@@ -371,8 +371,8 @@ func _lay(kind: String, dist: float) -> void:
 	if kind == "tack":
 		for i in 10:
 			var a := i * 2.4; var rr := 1.3 * sqrt((i + 0.5) / 10.0); var q := Vector3(cos(a) * rr, 0.0, sin(a) * rr * 0.6)
-			var c := room.cyl(Vector3.ZERO, 0.45, 0.1, ["e63946", "f4d35e", "3d7dca"][i % 3], false); c.reparent(n, false); c.position = q + Vector3(0, 0.25, 0)
-			var pin := room.cyl(Vector3.ZERO, 0.05, 0.7, "c9ced6", false, 0.0); pin.reparent(n, false); pin.position = q + Vector3(0, 0.6, 0)
+			var c: MeshInstance3D = room.cyl(Vector3.ZERO, 0.45, 0.1, ["e63946", "f4d35e", "3d7dca"][i % 3], false); c.reparent(n, false); c.position = q + Vector3(0, 0.25, 0)
+			var pin: MeshInstance3D = room.cyl(Vector3.ZERO, 0.05, 0.7, "c9ced6", false, 0.0); pin.reparent(n, false); pin.position = q + Vector3(0, 0.6, 0)
 	else:
 		var mm := MeshInstance3D.new(); mm.mesh = Gfx.merge_boxes([[3.0, 0.2, 1.6, 0, 0.1, 0, "c98b5a"], [2.8, 0.08, 0.08, 0, 0.26, -0.6, "c9ced6"], [0.08, 0.08, 1.2, -1.36, 0.26, 0, "c9ced6"], [0.08, 0.08, 1.2, 1.36, 0.26, 0, "c9ced6"], [0.5, 0.12, 0.4, 0.3, 0.26, 0.2, "f4d35e"]], true)
 		var mat := StandardMaterial3D.new(); mat.vertex_color_use_as_albedo = true; mat.roughness = 0.6; mm.material_override = mat; n.add_child(mm)

@@ -2,6 +2,8 @@ extends Node
 ## (1.81.0) works out the toy room's light (RoomLight) from the room's shape and keeps it in res://data/room_light.res.
 ## Run it again whenever the room's shared shape changes (run.tscn's room check says when it has):
 ##   godot --headless --path godot res://tests/room_light_bake.tscn
+## and 5-1's kitchen (1.87.0) into res://data/kitchen_light.res, the same way:
+##   godot --headless --path godot res://tests/room_light_bake.tscn -- --kitchen
 ## About a minute on four cores. Each cell of the grid looks out in DIRS directions (a Fibonacci sphere turned a little
 ## for each cell, from its own seed, so the same room always gives the same light), each direction as open as far as it
 ## gets before it meets a face, up to RoomLight.REACH (all of it past that). Cells inside something (more than two thirds of
@@ -21,7 +23,8 @@ func _ready() -> void:
 	var main = load("res://main.tscn").instantiate(); add_child(main)
 	for i in 3: await get_tree().process_frame
 	Store.save = Store.save0(); Store.settings.toyMode = "sweep"
-	main.command("start 9")
+	var kitchen := OS.get_cmdline_user_args().has("--kitchen")
+	main.command("start %d" % (Store.ST_TOY_KITCHEN if kitchen else Store.ST_TOY))
 	F = RoomLight.faces(); var sig := RoomLight.signature(F)
 	T.create_from_faces(F)
 	print("room light: %d faces, signature %s" % [F.size() / 3, sig])
@@ -109,5 +112,6 @@ func _finish(sig: String) -> void:
 		hist[int(d.pos[c * 3 + 1] / 25.6)] += 1
 	print("room light: how open upward, by tenths: ", hist)
 	DirAccess.make_dir_recursive_absolute("res://data")
-	var err := ResourceSaver.save(d, RoomLight.PATH, ResourceSaver.FLAG_COMPRESS)
-	print("room light: saved ", RoomLight.PATH, " ", err, " (", FileAccess.get_file_as_bytes(RoomLight.PATH).size(), " bytes)")
+	var path := RoomLight.path_of(RoomLight.map)
+	var err := ResourceSaver.save(d, path, ResourceSaver.FLAG_COMPRESS)
+	print("room light: saved ", path, " ", err, " (", FileAccess.get_file_as_bytes(path).size(), " bytes)")

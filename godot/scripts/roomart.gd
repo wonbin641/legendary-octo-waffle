@@ -66,9 +66,23 @@ static func mat(name: String) -> Material:
 		"rug": m.albedo_texture = RoomTex.rug(ToyRoom.RUG); m.roughness = 1.0
 		"globe": m.albedo_texture = RoomTex.globe(); m.roughness = 0.35
 		"ticks": m.albedo_texture = RoomTex.ticks(); m.roughness = 0.4
+		# (1.87.0) the kitchen's (KitchenArt, KitchenTex): its glazed floor tiles (5 m), the white tiles behind the counters, the
+		# marble tops, the red gingham, satin paint, enamel, glass, chrome, glazed pottery, bread, a sponge
+		"tile": m.albedo_texture = KitchenTex.tile(); m.uv1_scale = Vector3(0.1, 0.1, 1.0); m.roughness = 0.3
+		"subway": m.albedo_texture = KitchenTex.subway(); m.uv1_scale = Vector3(0.2, 0.4, 1.0); m.roughness = 0.14
+		"marble": m.albedo_texture = KitchenTex.marble(); m.uv1_scale = Vector3(1.0 / 16.0, 1.0 / 16.0, 1.0); m.roughness = 0.2
+		"gingham_red": m.albedo_texture = KitchenTex.gingham_red(); m.uv1_scale = Vector3(1.0 / 8.0, 1.0 / 8.0, 1.0); m.roughness = 0.95
+		"satin": m.roughness = 0.5
+		"enamel": m.roughness = 0.16
+		"glass": m.roughness = 0.05
+		"chrome": m.roughness = 0.16; m.metallic = 0.5   # (a room has little bright round it to mirror: more metal than this read near black)
+		"ceramic": m.roughness = 0.14
+		"bread": m.albedo_texture = KitchenTex.bread(); m.uv1_scale = Vector3(1.0 / 3.0, 1.0 / 3.0, 1.0); m.roughness = 0.95
+		"sponge": m.albedo_texture = KitchenTex.pores(); m.uv1_scale = Vector3(0.5, 0.5, 1.0); m.roughness = 1.0
 		"glow", "ceil": m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		"view": m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_texture = RoomTex.view(); m.albedo_color = Color(0.85, 0.85, 0.85)   # (1.81.0: under the room's fuller colours the garden came out near white, the owner's glare rule)
 		"sheer": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.roughness = 1.0; m.albedo_color = Color(1, 1, 1, 0.62)
+	if map == "kitchen" and name == "steel": m.metallic = 0.42; m.roughness = 0.26   # (1.87.0: the kitchen's sink, hob, oven and hood, steel the size of a car: as the bedroom's 0.7 they read near black)
 	if not (name in PLAIN):
 		if _lit == null: _lit = Shader.new(); _lit.code = LIT.replace("//AO\n", RoomLight.shader_code())
 		if name == "rug" and _rug == null: _rug = Shader.new(); _rug.code = LIT.replace(LIT_TEX, RUG_TEX).replace("//AO\n", RoomLight.shader_code() + RUG_PILE)
@@ -183,13 +197,28 @@ var drawn := {}                      # (each mesh flush() put in the room, by it
 
 func _init() -> void: keep = _kept.is_empty()
 func live() -> bool: return keep or vol
-## (for a test: the shared meshes made again by the next room)
-static func forget() -> void: _kept.clear()
+## (for a test: the shared meshes made again by the next room; every map's, 1.87.0)
+static func forget() -> void: _kept.clear(); _other.clear()
+## (1.87.0) which map's shared meshes and materials are kept: "room" (stage 5's bedroom) or "kitchen" (5-1's, KitchenArt).
+## Each map keeps its own, made once, each material with its own light (RoomLight); a map built again takes back what it
+## made before
+static var map := "room"
+static var _other := {}   # the maps not in use: name -> [kept, mats]
+static func use(m: String) -> void:
+	RoomLight.map = m
+	if m == map: return
+	_other[map] = [_kept, _mats]
+	var back: Array = _other.get(m, [[], {}]); _other.erase(m)
+	_kept = back[0]; _mats = back[1]; map = m
+	CatArt._parts.clear()   # (the catapults' moving parts: made again with this map's materials, its light on them)
 
 func k(m: String, det := false) -> RoomKit:
-	var key := ("v:" if vol else "") + region + ("~" if det else "") + "|" + m
+	var reg := "kitchen" if map == "kitchen" and not det and region in KitchenArt.ONE else region   # (1.87.0: the kitchen's furniture one mesh a material, KitchenArt.ONE)
+	var key := ("v:" if vol else "") + reg + ("~" if det else "") + "|" + m
 	var kit: RoomKit = kits.get(key)
-	if kit == null: kit = RoomKit.new(); kits[key] = kit
+	if kit == null:
+		kit = RoomKit.new(); kits[key] = kit
+		if map == "kitchen" and m in KitchenArt.CAPPED: kit.cap = KitchenArt.WHITE_CAP   # (1.87.0: the glare rule)
 	if kit.xf != xf: kit.set_xf(xf)
 	return kit
 

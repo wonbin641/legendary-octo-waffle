@@ -12,11 +12,18 @@ const BED_Y := 6.0
 ## (the bookshelf and the wardrobe along the north wall, the desk to the west, the bunk bed to the east)
 const NAMES := [["책장", -34.0, -63.0], ["옷장", 28.0, -62.0], ["책상", -42.0, -4.0], ["2층침대", 36.0, 0.0]]
 const BED := [10.0, -30.0, 62.0, 30.0, 4.0]   # under the bed: [minx, minz, maxx, maxz] and below this height (the frame is at 4.4)
-static func under_bed(p: Vector3) -> bool: return p.x > BED[0] and p.x < BED[2] and p.z > BED[1] and p.z < BED[3] and p.y < BED[4]
+static func under_bed(p: Vector3) -> bool: return rug_on and p.x > BED[0] and p.x < BED[2] and p.z > BED[1] and p.z < BED[3] and p.y < BED[4]
+## whether the map built last is this room (1.87.0: 5-1's kitchen, ToyKitchen, sets it false: no rug there, no bunk bed, and
+## what lies about lies on its tiles; the room's build sets it again)
+static var rug_on := true
+## a place to hide on the map built last, for the march's quiet verse (Main.music_for): under the bunk bed here, under the
+## kitchen's island there
+static func hiding(p: Vector3) -> bool: return under_bed(p) if rug_on else ToyKitchen.under_island(p)
 ## how high the rug's top lies over the floor at a place (it is drawn, not stood on: feet sink into its pile; what is left
 ## lying about lies on top of it)
 const RUG := [-46.0, 34.0, 46.0, 66.0]   # its edge [minx, minz, maxx, maxz]: 0.08 thick; three metres in (two at the ends), 0.1
 static func rug(x: float, z: float) -> float:
+	if not rug_on: return 0.0
 	if x <= RUG[0] or x >= RUG[2] or z <= RUG[1] or z >= RUG[3]: return 0.0
 	return 0.1 if (x > RUG[0] + 3.0 and x < RUG[2] - 3.0 and z > RUG[1] + 2.0 and z < RUG[3] - 2.0) else 0.08
 ## the rug's two boxes ([minx, miny, minz, maxx, maxy, maxz]): all of it 0.08 thick, its middle 0.1 (as _south draws it)
@@ -27,6 +34,7 @@ static func rug_boxes() -> Array:
 ## none of it on its way (nor if it starts inside the pile). The rug stops no shot, but what a toy's dart or tack is left in
 ## or lies on there is on its pile's top as you see it, not hidden in it on the floor under it (1.63.1)
 static func rug_ray(o: Vector3, d: Vector3, max_t: float) -> bool:
+	if not rug_on: return false
 	var best := max_t; var bn := Vector3.ZERO
 	for b: Array in rug_boxes():
 		var t0 := -INF; var t1 := best; var nn := Vector3.ZERO; var ok := true
@@ -147,7 +155,7 @@ func ball(at: Vector3, r: float, color: String, solid := true) -> MeshInstance3D
 # ---------- the room ----------
 var art: RoomArt                 # the room as it looks (1.67.0)
 func build(w: World, group: Node3D) -> void:
-	world = w; G = group; art = RoomArt.new(); pillows.clear(); _prng.seed = 1731
+	world = w; G = group; rug_on = true; RoomArt.use("room"); art = RoomArt.new(); pillows.clear(); _prng.seed = 1731
 	Phys.set_world_size(HALF); Phys.set_nav(150, 1.0)
 	# the plank floor, the walls with their mouldings, the ceiling, the window (RoomArt); the walls and the skirting stand in the way
 	var south := not _skip("south_wall")   # (bedtime: the wall with the room's door in it is the team mode's)

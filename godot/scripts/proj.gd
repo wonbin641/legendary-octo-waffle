@@ -23,7 +23,7 @@ func _mesh(scale_: Vector3, color: String) -> MeshInstance3D:
 func grenade(from: Vector3, dir: Vector3, W: Dictionary) -> void:
 	var m := _mesh(Vector3.ONE * 0.05, "3d4430")
 	var g := {"kind": "grenade", "pos": from, "src": from, "vel": dir * 40.0, "dmg": float(W.dmg), "radius": float(W.splash), "life": 6.0, "bounced": false, "m": m}
-	if stage == Store.ST_TOY:
+	if Store.is_toy(stage):
 		m.material_override = SlingArt.ball_mat(false); (m.mesh as SphereMesh).radial_segments = 16; (m.mesh as SphereMesh).rings = 10; m.scale = Vector3.ONE * (0.05 * BALL_FROM)
 		g.trail = _rainbow(from)
 	list.push_back(g)
@@ -40,7 +40,7 @@ func rocket(from: Vector3, dir: Vector3, W: Dictionary, target) -> void:
 	var m := _mesh(Vector3(0.055, 0.055, 0.32), "59603f")
 	var r := {"kind": "rocket", "pos": from, "src": from, "speed": 24.0, "vel": dir * 24.0, "dmg": float(W.dmg), "radius": float(W.splash), "splash_dmg": float(W.get("splashDmg", W.dmg * 0.5)),
 		"life": 7.0, "age": 0.0, "target": target, "m": m}
-	if stage == Store.ST_TOY:
+	if Store.is_toy(stage):
 		m.mesh = BottleArt.flying_mesh(); m.material_override = BottleArt.mat(false); m.scale = Vector3.ONE * BottleArt.FLY_SCALE; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		r.tail = from - dir * TAIL
 	m.look_at_from_position(from, from + dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
@@ -60,7 +60,7 @@ func bullet(from: Vector3, target: Vector3, speed: float, dmg: float, spread_r: 
 	if gun == "blaster": m.mesh = _bolt_mesh(); m.material_override = _bolt_mat(team == "us")   # (a wind-up robot's: a green bolt of light, the film's; one of ours, blue)
 	m.look_at_from_position(from, from + v, Vector3.UP if absf(v.normalized().y) < 0.99 else Vector3.RIGHT)
 	list.push_back({"kind": "bullet", "pos": from, "src": from, "vel": v, "dmg": dmg, "life": 2.0, "whiz": false, "m": m, "team": team, "gun": gun})
-	if fx and stage != Store.ST_TOY: fx.glow(from, Vector3.ZERO, 0.08, 0.45, 0.1, Color(1, 0.8, 0.5, 0.9))   # the flash at his muzzle
+	if fx and not Store.is_toy(stage): fx.glow(from, Vector3.ZERO, 0.08, 0.45, 0.1, Color(1, 0.8, 0.5, 0.9))   # the flash at his muzzle
 
 ## a wind-up robot's blaster bolt (stage 5, the film's): longer and thicker than a round, bright green, through what is in front
 var _bolt_box: BoxMesh = null
@@ -180,7 +180,7 @@ func _crates_near(c: Vector3, radius: float) -> void:
 
 func _rocket_hit(p: Dictionary, e) -> void:
 	var c: Vector3 = p.pos
-	if stage == Store.ST_TOY:   # a bottle rocket: a peony of coloured stars (a little back out of what it struck, so they are seen)
+	if Store.is_toy(stage):   # a bottle rocket: a peony of coloured stars (a little back out of what it struck, so they are seen)
 		if fx: fx.peony(c - (p.vel as Vector3).normalized() * 0.3)
 		Snd.play("toy_peony", 1.0, c); Music.blast(c)
 	else:
@@ -241,15 +241,15 @@ func update(dt: float) -> void:
 					if p.pos.y < e.pos.y - 0.1 or p.pos.y > e.pos.y + e.H + 0.2: continue
 					if Vector2(e.pos.x - p.pos.x, e.pos.z - p.pos.z).length() < e.R * 0.95 + 0.25: hit_e = e; break
 				if hit_e != null or p.pos.y <= Phys.floor_y(p.pos.x, p.pos.z) + 0.05 or Phys.collide_at(p.pos.x, p.pos.y - 0.06, p.pos.z, 0.06, 0.12) != null: _rocket_hit(p, hit_e); dead = true
-			if not dead and stage != Store.ST_TOY and fx: fx.puff(p.pos, 1, 0.75, 0.32); fx.glow(p.pos - rd * 0.3, Vector3.ZERO, 0.07, 0.35, 0.1, Color(1, 0.6, 0.25, 0.9))   # smoke and the tail of fire
+			if not dead and not Store.is_toy(stage) and fx: fx.puff(p.pos, 1, 0.75, 0.32); fx.glow(p.pos - rd * 0.3, Vector3.ZERO, 0.07, 0.35, 0.1, Color(1, 0.6, 0.25, 0.9))   # smoke and the tail of fire
 			if not dead and p.life <= 0.0: _rocket_hit(p, null); dead = true
-			if not dead and stage == Store.ST_TOY:   # its fire and smoke, from where its tail was to where it is
+			if not dead and Store.is_toy(stage):   # its fire and smoke, from where its tail was to where it is
 				var tail: Vector3 = p.pos - rd * TAIL
 				if fx: fx.rocket_trail(p.tail, tail, rd)
 				p.tail = tail
 			if not dead:
 				(p.m as MeshInstance3D).look_at_from_position(p.pos, p.pos + rd, Vector3.UP if absf(rd.y) < 0.99 else Vector3.RIGHT)
-				if stage == Store.ST_TOY: (p.m as MeshInstance3D).rotate_object_local(Vector3.BACK, p.age * ROLL)
+				if Store.is_toy(stage): (p.m as MeshInstance3D).rotate_object_local(Vector3.BACK, p.age * ROLL)
 		elif p.kind == "bomb":
 			if p.life <= 0.0: blast(p.pos, 7.0, 300.0, true); dead = true
 		elif p.kind == "pod":   # a wind-up robot's missile: along its arc; where it comes down follows you (or whom it is after) a little
@@ -347,14 +347,14 @@ func update(dt: float) -> void:
 				if impact:
 					if armed: _explode(p); dead = true
 					elif not p.bounced:
-						p.bounced = true; p.vel *= -0.25; p.vel.y = absf(p.vel.y) + 1.0; p.pos.y = maxf(p.pos.y, 0.06); Snd.play("toy_boing" if stage == Store.ST_TOY else "metal", 1.0, p.pos)
-						if fx and stage != Store.ST_TOY: fx.puff(p.pos, 2, 0.4, 0.3)
+						p.bounced = true; p.vel *= -0.25; p.vel.y = absf(p.vel.y) + 1.0; p.pos.y = maxf(p.pos.y, 0.06); Snd.play("toy_boing" if Store.is_toy(stage) else "metal", 1.0, p.pos)
+						if fx and not Store.is_toy(stage): fx.puff(p.pos, 2, 0.4, 0.3)
 					else:
 						if fx: fx.puff(p.pos, 3, 0.4, 0.35)
 						dead = true
 			if fx and p.kind == "flask":
 				if randf() < 0.5: fx.glow(p.pos, Vector3.ZERO, 0.3, 0.12, 0.02, Color(0.5, 1.0, 0.8, 0.6))   # (what is in it shines as it flies)
-			elif fx and stage != Store.ST_TOY and randf() < 0.6: fx.puff(p.pos, 1, 0.55, 0.18)
+			elif fx and not Store.is_toy(stage) and randf() < 0.6: fx.puff(p.pos, 1, 0.55, 0.18)
 			if not dead: (p.m as MeshInstance3D).position = p.pos
 			if p.has("trail"): _fly(p, dt, dead)   # (the bouncy ball spinning as it goes, its rainbow behind it)
 		if dead or p.life <= 0.0: _drop(p); list.remove_at(i)

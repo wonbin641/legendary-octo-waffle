@@ -150,10 +150,11 @@ func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 			_blk_rig(e, BrickArt.TINT if side.is_empty() else "%s_%s" % [side.suit[ti % 4], side.trim[ti % 4]])
 	en.add_bar(e, Enemies.BAR_RED)   # (far off each is drawn as one mesh: see lod; a soldier's are his poses', _far_pose; a robot's, _bot_far; a figure's, _fig_far; a brick figure's, _blk_far)
 
-## a hundred toys about the room, each kind where it fights best. the same every time
-func populate(put: Callable, SR: World.Rng) -> void:
-	var st := world.start; var placed: Array = []
-	var at := func(x0: float, x1: float, z0: float, z1: float, y: float, gap: float, rad := 0.6):
+## a spot for a toy: somewhere in [x0, x1] x [z0, z1] flat at about y under its whole footprint (rad), clear of what stands
+## in the way to its height, 16 m or more from where you start, 'gap' from every toy already placed; or null (80 tries)
+func _spots(SR: World.Rng, placed: Array) -> Callable:
+	var st := world.start
+	return func(x0: float, x1: float, z0: float, z1: float, y: float, gap: float, rad := 0.6):
 		for k in 80:
 			var x := SR.rng(x0, x1); var z := SR.rng(z0, z1); var gy := Phys.ground_at(x, y + 1.2, z, 0.05)
 			if absf(Phys.ground_at(x, y + 1.2, z, rad) - gy) > 0.01: continue   # flat under its whole footprint: not on an edge or a step
@@ -164,6 +165,11 @@ func populate(put: Callable, SR: World.Rng) -> void:
 			if not ok: continue
 			placed.push_back(Vector3(x, gy, z)); return {"x": x, "z": z, "y": gy}
 		return null
+
+## a hundred toys about the room, each kind where it fights best. the same every time
+func populate(put: Callable, SR: World.Rng) -> void:
+	if world.toy is ToyKitchen: populate_kitchen(put, SR); return
+	var at := _spots(SR, [])
 	var B := ToyRoom.BED_Y; var D := ToyRoom.DESK_Y; var U := ToyRoom.BUNK_Y; var S := ToyRoom.SHELF_Y; var W := ToyRoom.WARD_Y
 	var n := 0
 	# plastic soldiers: ambushers in the blanket's trenches and on the desk; snipers by the pencil pot, on the upper bunk and the bookshelf
@@ -195,6 +201,53 @@ func populate(put: Callable, SR: World.Rng) -> void:
 	n = en.list.size()
 	while n < 100:
 		var p = at.call(12.0, 47.0, -28.0, 28.0, B, 2.0)
+		if p == null: break
+		put.call("soldier", p, {"role": "trooper", "tint": n % 2}); n += 1
+
+## (1.87.0, B-80: the owner's guide) 5-1's hundred, about the kitchen: plastic soldiers 50 (30 holding its parts, 10 on
+## guard by the wind-up cars, 10 snipers up on the shelf and the fridge), action figures 20 (the island, the counters, the
+## table), wind-up and RC units 10 (under the island in its dark, and out on the floor), brick figures 20 (under the
+## island, on the floor north of it by the catapult and the brick steps, by the table, on the west counter). Nobody on the
+## hob (its burners), none within 16 m of where you come down; the same every time
+func populate_kitchen(put: Callable, SR: World.Rng) -> void:
+	var at := _spots(SR, [])
+	var C := ToyKitchen.COUNTER_Y; var T := ToyKitchen.TABLE_Y; var U := ToyKitchen.UPPER_Y
+	var I: Array = ToyKitchen.ISLAND; var ix0: float = I[0] + 1.0; var iz0: float = I[1] + 1.0; var ix1: float = I[2] - 1.0; var iz1: float = I[3] - 1.0
+	var counters := [[-68.0, -12.0, -69.0, -53.0], [12.0, 68.0, -69.0, -53.0], [-69.0, -49.0, -13.0, 23.0], [51.0, 69.0, -51.0, 23.0]]   # the north counter either side of the hob, the west, the east
+	# plastic soldiers: troopers holding the counters, the island's top, the table, the floor north of the island
+	for i in 8: put.call("soldier", at.call(counters[i % 2][0], counters[i % 2][1], counters[i % 2][2], counters[i % 2][3], C, 3.0), {"role": "trooper", "tint": i % 2})
+	for i in 5: put.call("soldier", at.call(-69.0, -49.0, -13.0, 23.0, C, 3.0), {"role": "trooper", "tint": i % 2})
+	for i in 5: put.call("soldier", at.call(51.0, 69.0, -51.0, 23.0, C, 3.0), {"role": "trooper", "tint": i % 2})
+	for i in 6: put.call("soldier", at.call(ix0, ix1, iz0, iz1, C, 3.0), {"role": "trooper", "tint": i % 2})
+	for i in 3: put.call("soldier", at.call(-15.0, 15.0, 31.0, 42.0, T, 3.0), {"role": "trooper", "tint": i % 2})
+	for i in 3: put.call("soldier", at.call(-40.0, 40.0, -48.0, -20.0, 0.0, 4.0), {"role": "trooper", "tint": i % 2})
+	# snipers up high: the shelf along the north wall (the hood's ledge between its halves), the fridge's top
+	for i in 6: put.call("soldier", at.call(-45.0, 45.0, -69.0, -59.0, U, 8.0), {"role": "sniper", "tint": i % 2})
+	for i in 4: put.call("soldier", at.call(-63.0, -45.0, -35.0, -15.0, U, 5.0), {"role": "sniper", "tint": 0})
+	# action figures: the island's top, the counters, the table
+	for i in 5: put.call("figure", at.call(ix0, ix1, iz0, iz1, C, 4.0), {"role": "smg" if i % 2 else "shotgun", "tint": i})
+	for i in 5: put.call("figure", at.call(counters[i % 2][0], counters[i % 2][1], counters[i % 2][2], counters[i % 2][3], C, 4.0), {"role": "shotgun" if i % 2 else "smg", "tint": i + 1})
+	for i in 4: put.call("figure", at.call(51.0, 69.0, -51.0, 23.0, C, 4.0), {"role": "smg" if i % 2 else "shotgun", "tint": i + 2})
+	for i in 3: put.call("figure", at.call(-69.0, -49.0, -13.0, 23.0, C, 4.0), {"role": "shotgun" if i % 2 else "smg", "tint": i + 3})
+	for i in 3: put.call("figure", at.call(-15.0, 15.0, 31.0, 42.0, T, 4.0), {"role": "smg" if i % 2 else "shotgun", "tint": i + 4})
+	# wind-up and RC units under the island and out on the floor, a plastic soldier on guard by each
+	for i in 10:
+		var p = at.call(ix0 + 1.0, ix1 - 1.0, iz0 + 1.0, iz1 - 1.0, 0.0, 5.0, 0.8) if i < 5 else at.call(-44.0, 44.0, 16.0, 44.0, 0.0, 6.0, 0.8)
+		if p == null: continue
+		var unit = put.call("rc", p, {"tint": i if i < 5 else i - 4})
+		if unit == null: continue
+		var gx: float = p.x; var gz: float = p.z; var guard = at.call(gx - 3.5, gx + 3.5, gz - 3.5, gz + 3.5, 0.0, 1.6, 0.6)
+		if guard != null: put.call("soldier", guard, {"role": "guard", "tint": i % 2})
+	# brick figures: under the island, the floor north of it (by the catapult and the brick steps), by the table, the west counter
+	for i in 6: put.call("brick", at.call(ix0, ix1, iz0, iz1, 0.0, 3.0), {"tint": i})
+	for i in 6: put.call("brick", at.call(-40.0, 42.0, -48.0, -20.0, 0.0, 3.0), {"tint": i + 1})
+	for i in 5: put.call("brick", at.call(-44.0, 44.0, 16.0, 48.0, 0.0, 3.0), {"tint": i + 2})
+	for i in 3: put.call("brick", at.call(-69.0, -49.0, -13.0, 23.0, C, 2.5), {"tint": i + 3})
+	# anyone who found no room in their own corner goes on the island's top
+	var n := en.list.size()
+	while n < 100:
+		var p = at.call(ix0, ix1, iz0, iz1, C, 2.0)
+		if p == null: p = at.call(-44.0, 44.0, -48.0, 48.0, 0.0, 2.0)
 		if p == null: break
 		put.call("soldier", p, {"role": "trooper", "tint": n % 2}); n += 1
 

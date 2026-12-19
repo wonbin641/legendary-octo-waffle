@@ -8,6 +8,7 @@ const ALARM := Color("ff5260"); const VITAL := Color("5ed6b0"); const LINE := Co
 const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵니다", 6: "오토바이 헬멧 쓴 조직원 100명 · 헬멧은 헤드샷 한 번에 벗겨짐", 5: "단검 20 · 파란 광선검 10 · 쌍광선검 · 야구방망이 · 자폭맨 · 저격 · 보스는 기관총 · 오른쪽 아래 구석에서 시작",
 	2: "불타는 오두막 마을 · 좀비 100마리 · 체력 없이 감염과 중독만 · 해독약 상자는 오두막 안에만", 7: "넓은 사파리 · 5분 뒤 동물 93마리가 가운데 감시탑으로 습격 · 탑 체력 10,000", 8: "우리를 하나씩 · 앞 우리 동물을 다 잡아야 원숭이 박사가 다음 우리를 엶 · 모든 우리 방탄유리",
 	9: "아이 방 전체가 싸움터 · 장난감 100개 · 플라스틱 군인, 액션 피규어, 태엽·RC 유닛, 조립 블록 피규어",
+	17: "부엌 전체가 싸움터 · 장난감 100개 · 가스레인지 불판, 냉장고 꼭대기, 아일랜드 식탁 밑 굴, 싱크대 · 바닥을 도는 로봇 청소기 · 토스터 발사대",
 	3: "우리 10개가 차례로 열리는 연구소 · 얼룩말·기린·코끼리를 타고 싸움 · 보스 고릴라는 방탄유리 우리에",
 	4: "우주선 에어록과 ┌자로 꺾인 복도 · 로봇 100대: CCTV 포탑, 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자·회복 물약 없음 · 복도 끝 운전실 문 앞까지 가면 클리어(경비 로봇 넷이 지킴), 로봇을 모두 처치해도 클리어 · 문 너머가 운전실(4-2)",
 	14: "복도 끝 2층 운전실 · 여왕벌드론과 호위 드론 15대 (드론 A 10대가 여왕벌 둘레에서 떼 지어 지킴) · 창 돌진 · 수컷벌 소환 · 꿀 · 쓰러뜨리면 메인홀 열쇠와 함께 클리어, 운전실 왼쪽 계단 아래 문이 열려 메인홀 가는 길이 열림",
@@ -18,11 +19,18 @@ const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵�
 	16: "악마의 칼데라 · 끓는 용암 위 세 층(감시 회랑, 쇠사슬에 매달린 제단, 유황 협곡) · 총을 든 나 혼자 악마 37과 심연의 고문관을 모두 쓰러뜨리면 클리어 · 회복 물약 상자 없음, 셋마다 물약 · 보스전 총·헬멧·제트팩 없이도 됨"}
 # (six columns: the main stages along the top, 1, 2, 3, 4-1, 5 and 6-1; each stage's later parts hang under it, 1-1 and 1-2 under 1,
 # 3-1 and 3-2 under 3, 4-2 and 4-3 under 4-1, 6-2 and 6-3 under 6-1; from 6-2 back to the left, 6-A, and 6-B under it. Each its
-# [column, row] on the board's grid since 1.66.0, laid out from the board's room: _geom)
+# [column, row] on the board's grid since 1.66.0, laid out from the board's room: _geom. 1.87.0: 5-1 (the kitchen) under 5, and so
+# a fourth row: 6-2 and 6-3 a row lower, 6-A and 6-B with them; 5-2 and 5-3 wait off the board until they are built)
 const NODE_AT := {1: [0, 0], 2: [1, 0], 3: [2, 0], 4: [3, 0], 9: [4, 0], 10: [5, 0],
-	6: [0, 1], 5: [0, 2], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 11: [5, 1], 12: [5, 2], 13: [4, 1], 16: [4, 2]}
-const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [3, 7], [7, 8], [4, 14], [14, 15], [10, 11], [11, 12], [11, 13], [13, 16]]
-const BUILT := [1, 6, 5, 2, 3, 7, 8, 4, 14, 15, 9, 10, 11, 13, 16]   # stages the Godot version can play so far
+	6: [0, 1], 5: [0, 2], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 11: [5, 2], 12: [5, 3], 13: [4, 2], 16: [4, 3]}
+const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [3, 7], [7, 8], [4, 14], [14, 15], [9, 17], [10, 11], [11, 12], [11, 13], [13, 16]]
+const BUILT := [1, 6, 5, 2, 3, 7, 8, 4, 14, 15, 9, 17, 10, 11, 13, 16]   # stages the Godot version can play so far
+static var _rows := 0
+## the board's rows: as many as NODE_AT uses (four since 1.87.0)
+static func board_rows() -> int:
+	if _rows == 0:
+		for s in NODE_AT: _rows = maxi(_rows, int(NODE_AT[s][1]) + 1)
+	return _rows
 const TRACK_ON := Color(INK, 0.75)   # an open track on the board, and its arrow to the other page: the console's ink (the amber until 1.66.0)
 const DOT_HINT := "동그라미를 누르면 바로 출동"   # (over the board: a stage's dot starts it, 1.57.0)
 const RACE_SHORT := {"elf": "엘", "dwarf": "드", "orc": "오", "demon": "악"}
@@ -828,7 +836,7 @@ func _layout_menu() -> void:
 	_place_nodes(); board.queue_redraw(); view.queue_redraw(); brand.queue_redraw(); detail.queue_redraw(); _fit_detail()
 
 ## the board's grid for its size (1.66.0): six columns where every stage's name fits two lines in one, or else three at a time on
-## two pages (a phone's); three rows; the label box two lines of name and the state under them, or one of name on a low screen
+## two pages (a phone's); three rows (four since 1.87.0: board_rows); the label box two lines of name and the state under them, or one of name on a low screen
 func _geom() -> Dictionary:
 	var pc := _mode() == "pc"; var bw := board.size.x; var bh := board.size.y
 	var head := 44.0; var foot := 48.0 if pc else 0.0; var pad_x := 12.0 if pc else 6.0; var nfs := 14 if pc else 12; var lh := 17.0 if pc else 14.0
@@ -837,7 +845,7 @@ func _geom() -> Dictionary:
 	need = ceilf(need) + 8.0
 	var per := 6 if (bw - 2.0 * pad_x) / 6.0 - 8.0 >= need else 3
 	var pitch := (bw - 2.0 * pad_x) / per; var w := floorf(minf(pitch - 8.0, 150.0 if pc else 128.0))
-	var rs := 20.0 if pc else 14.0; var dot_h := 2.0 * rs + 2.0; var row_h := (bh - head - foot - 4.0) / 3.0
+	var rs := 20.0 if pc else 14.0; var dot_h := 2.0 * rs + 2.0; var row_h := (bh - head - foot - 4.0) / float(board_rows())
 	var lines := 2; var box_h := 4.0 + 2.0 * lh + 2.0 + 14.0 + 5.0
 	if dot_h + 4.0 + box_h > row_h - 2.0: lines = 1; box_h -= lh
 	var h := minf(dot_h + 4.0 + box_h, maxf(dot_h + 18.0, row_h - 2.0)); box_h = h - dot_h - 4.0   # (never over the next row's: a press there picks the stage under it, 1.65.0)
@@ -1180,7 +1188,7 @@ func refresh_menu() -> void:
 	var built := BUILT.has(sel)
 	# no 상점 beside 무기 편성 for the toy room (1.76.0, the owner's: "메인메뉴에서 장난감 방 스테이지를 선택한 상태에서 나오는 메뉴에서
 	# 상점을 삭제해"): it hands you its nine toy guns, nothing there is rented or bought; 무기 편성 takes the whole row
-	(detail.get_meta("shop") as Control).visible = sel != Store.ST_TOY
+	(detail.get_meta("shop") as Control).visible = not Store.is_toy(sel)   # (1.87.0: 5-1's kitchen too)
 	d_go.disabled = not open or not built
 	d_gain = Game.bounty(sel) if open and built else 0   # (the boss's bounty, on 출동: none on a replay, 1.66.0)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: d_go.add_theme_color_override(c, Color(NIGHT, 0.0) if d_gain > 0 else NIGHT)   # (drawn by _draw_go then)
@@ -1257,7 +1265,7 @@ func _head(t: String, color := STEEL) -> Label:
 ## the shop in stage 5's run (its briefing, its pause, its result sheet): the toy room hands you its nine toy guns, so there no gun is
 ## rented, given bullets or put in the layout (what you rented before waits for the next stage: Game.return_rentals)
 func toy_shop() -> bool:
-	return game != null and game.stage == Store.ST_TOY and (in_stage or back_stack.has("brief") or back_stack.has("over"))
+	return game != null and Store.is_toy(game.stage) and (in_stage or back_stack.has("brief") or back_stack.has("over"))
 
 func _gun_row(id: String, rec := false) -> Control:
 	var W: Dictionary = Custom.weapon(id); var rented: bool = Store.save.rented.has(id); var owned: bool = Store.save.owned.has(id); var free: bool = id == "pistol" or Store.settings.dev
@@ -1472,7 +1480,7 @@ func _arrows(row: HBoxContainer, up: Callable, down: Callable, can_up: bool, can
 	return [u, d]
 ## the guns in your hands in key order, each with arrows to move it (the pause; the toy room's nine toy guns there)
 func _gun_order(into: VBoxContainer, again: Callable) -> void:
-	var toys: bool = game.stage == Store.ST_TOY; var lay: Array = guns.loadout; var held := lay.filter(func(x): return x != null)
+	var toys: bool = Store.is_toy(game.stage); var lay: Array = guns.loadout; var held := lay.filter(func(x): return x != null)
 	into.add_child(_head("무기 순서 · 숫자 키 %d-%d번" % [1, lay.size()]))
 	for i in lay.size():
 		var id = lay[i]
@@ -1491,12 +1499,12 @@ var lo_tab := "gun"
 var toy_pick := ""   # the toy picked up on the shelf, to change places with the next one pressed ("": none)
 var toy_flash: Array = []   # the toys that have just changed places: they flash as the shelf is drawn again
 func _lo_page() -> String:
-	if in_stage: return "toy" if game.stage == Store.ST_TOY else "gun"
+	if in_stage: return "toy" if Store.is_toy(game.stage) else "gun"
 	return lo_tab
 ## the weapon layout opened from this screen for the toy room: it picked on the 메인메뉴, or its briefing or result sheet
 ## (toy_shop, once this screen is on the stack)
 func _toy_side(from: String) -> bool:
-	return toy_shop() or (from == "menu" and sel == Store.ST_TOY)
+	return toy_shop() or (from == "menu" and Store.is_toy(sel))
 
 ## the toy room's nine toys on the toy shop's shelf, each in its package in key order (its picture from the side under the
 ## bubble, its name, its key on the sticker). 1.76.0 (the owner's): any toy on any key, set straight here; until 1.75.0 the
@@ -2552,7 +2560,7 @@ func _mode_buttons(stage: int) -> void:
 	if stage != Store.ST_TOY: return
 	var cur_mode := ToyMatch.picked(); var ps := _pack_size()
 	for k: String in ToyMatch.MODES:
-		var won: bool = Store.save.cleared.has(Store.ST_TOY) if k == "sweep" else Store.save.best.has("t9" + k.substr(0, 1))
+		var won: bool = Store.save.cleared.has(Store.ST_TOY) if k == "sweep" else Store.save.best.has("t%d%s" % [stage, k.substr(0, 1)])
 		var tag: String = ("장난감 %d개" % int(Game.STAGES[Store.ST_TOY].goal)) if k == "sweep" else ("다시 하기" if won else "첫 승리 +" + Store.won(ToyMode.new().bonus()))
 		var b := _pack(ps, func(c: Button) -> void:
 			ToyKit.pack(c, c.size, ToyMatch.NAMES[k], Color(str(ToyKit.MODE_CARD[k])), tag, k == cur_mode, c.is_hovered() or c.has_focus(), won, func(r: Rect2) -> void: ToyKit.scene(c, k, r), float(c.get_meta("pop", 0.0))),
@@ -2565,7 +2573,7 @@ func _mode_buttons(stage: int) -> void:
 
 func _pick_mode(k: String) -> void:
 	if ToyMatch.picked() == k: return
-	Store.settings.toyMode = k; Store.persist_settings(); Snd.play("toy_rip"); _torn = k; open_brief(9)
+	Store.settings.toyMode = k; Store.persist_settings(); Snd.play("toy_rip"); _torn = k; open_brief(sel)
 
 func _brief_gear() -> void:
 	if sel == Store.ST_ELF or (sel == Store.ST_ALTAR and Realm.picked_altar() != "solo") or sel == Store.ST_PLAIN or sel == Store.ST_ROAD:   # (a realm battle, 6-1's swap mode too: your people's own arms, not the layout)
@@ -2575,8 +2583,8 @@ func _brief_gear() -> void:
 		if sel == Store.ST_ELF and Realm.picked() == "solo":   # (6-1's swap mode: the elf first, the four in turn, nobody else on the field)
 			br_gear.text = "엘프로 시작 · 전장에는 나 혼자 · Tab(또는 1~4)으로 엘프·드워프·오크·악마 교대 · 체력은 종족마다 따로\n좌클릭 공격 · 우클릭 특수 · Shift 이동기 · Q(또는 G) 폭탄 · V 단검 · F 튕겨내기 · X 비전 비기"
 		br_gear.add_theme_color_override("font_color", SODIUM); br_go.disabled = false; return
-	if sel == Store.ST_TOY:   # (first: the toy room's nine toy guns are not the layout, and its flamethrower is no gun of Weapons.LIST)
-		var k := ToyMatch.picked()
+	if Store.is_toy(sel):   # (first: the toy room's nine toy guns are not the layout, and its flamethrower is no gun of Weapons.LIST; 5-1's kitchen the same, sweep only)
+		var k := ToyMatch.picked() if ToyMatch.offered(sel) else "sweep"
 		br_gear.text = "장난감 무기 9종 · 1-9번 키 · 1번 %s (차례는 무기 편성에서 바꿉니다)" % Toys.NAMES[Store.toys()[0]] + {"rush": " · 건전지를 들면 다트 권총과 30cm 자만", "escort": " · 화물칸 탄약 상자에서 보급", "freeze": " · 탄산 캔 G"}.get(k, ""); br_go.disabled = false; return
 	var ready := []; var lo := game.layout()
 	for i in 7:

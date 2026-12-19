@@ -36,7 +36,7 @@ const FLOOR_HOT := [Vector3(-6, 0, 10), Vector3(-6, 0, -10), Vector3(-10, 0, 30)
 const BOT_SPAWN := {"us": [Vector3(-22, 0, 52), Vector3(-32, 0, 48)], "them": [Vector3(26, 0, -44), Vector3(32, 0, -40)]}
 const SQUAD := [["soldier", "trooper"], ["soldier", "trooper"], ["soldier", "trooper"], ["soldier", "trooper"], ["soldier", "trooper"], ["soldier", "trooper"], ["soldier", "trooper"], ["figure", "smg"], ["figure", "shotgun"], ["brick", "brick"], ["brick", "brick"]]
 
-var room: ToyRoom
+var room   # (ToyRoom)
 var phase := "calm"           # calm, warn (footsteps), open (the door swings), look, close
 var phase_t := 0.0
 var next_t := FIRST_VISIT
@@ -72,7 +72,7 @@ func keep_off(x: float, z: float, _y: float) -> bool:
 func start() -> Dictionary: return {"x": -28.0, "z": 50.0, "yaw": ToyMatch.face_in(Vector3(-28, 0, 50))}
 
 # ---------------- the room's door, the hall behind it, the owner ----------------
-func build_room(r: ToyRoom) -> void:
+func build_room(r) -> void:
 	room = r; var H := ToyRoom.HALF
 	# the south wall with the door in it: 24 m wide, 40 m high, in the middle
 	r.solid(-H, 0, H, -12.0, 46.0, H + 1.0); r.solid(12.0, 0, H, H, 46.0, H + 1.0); r.solid(-12.0, 40.0, H, 12.0, 46.0, H + 1.0)

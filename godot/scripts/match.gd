@@ -72,7 +72,8 @@ var player: Player
 var guns: Guns
 var proj: Proj
 var fx: Fx
-var room: ToyRoom
+var room   # the place it is played in: ToyRoom (or, later, ToyKitchen: 1.87.0)
+var map_id := MAP_ROOM   # which place of the toys' world (1.87.0): its ways (graph_of)
 var mode: ToyMode
 var key := ""
 
@@ -90,8 +91,8 @@ var lost_t := -1.0             # the match is over: the result in this long
 var _ally_gun: StandardMaterial3D
 var _plan_t := 0.0
 
-static func create(k: String) -> ToyMatch:
-	var mt := ToyMatch.new(); mt.key = k
+static func create(k: String, mid := MAP_ROOM) -> ToyMatch:
+	var mt := ToyMatch.new(); mt.key = k; mt.map_id = mid
 	match k:
 		"rush": mt.mode = ModeRush.new()
 		"escort": mt.mode = ModeEscort.new()
@@ -104,13 +105,43 @@ static func picked() -> String:
 	var k := str(Store.settings.get("toyMode", "sweep"))
 	return k if MODES.has(k) else "sweep"
 
+## (1.87.0) the team modes are the room's own, built round its things (the rush's forts, the escort's track, bedtime's door):
+## a stage offers them only where they were made for it. The kitchen (5-1) has the sweep alone until it has modes of its own
+static func offered(stage: int) -> bool: return stage == Store.ST_TOY
+
 # ---------------- the room's ways ----------------
+## (1.87.0, the owner's guide) the places of the toys' world a match can be played in, and each one's ways: [waypoints, ways]
+const MAP_ROOM := "room"
+const MAP_KITCHEN := "kitchen"
+const MAP_YARD := "yard"
+const MAP_BATHROOM := "bathroom"
+## the kitchen's waypoints (ToyKitchen): the floor south of the dining table and round it, under the island and north of it;
+## the dining table, the island's top, the west counter by the fridge, the sink's counter and the stove's; the fridge's top, and
+## the shelf over the stove (the hood's ledge) and its east end
+const KITCHEN_NODES := {
+	"south_mid": Vector3(0, 0, 58), "south_west": Vector3(-34, 0, 44), "south_east": Vector3(34, 0, 44), "island_under": Vector3(0, 0, 0), "north_floor": Vector3(0, 0, -34),
+	"dining_table": Vector3(0, 9.5, 43), "island_top": Vector3(0, 15, -1), "fridge_mid": Vector3(-52, 15, 6), "sink_top": Vector3(52, 15, -4), "stove_counter": Vector3(0, 15, -54),
+	"fridge_top": Vector3(-54, 23, -22), "upper_hood": Vector3(0, 23, -60), "upper_east": Vector3(34, 23, -60),
+}
+## its ways ([from, to, one way, kind], as EDGES): on the floor; the toaster on the table throwing you onto the island, the
+## catapult north of it onto the stove's counter, the spatula from the fridge's top to the shelf, the east twine from the shelf's
+## end down to the sink's counter and the west one from the fridge to the stove's (one way each); the bread board and the baking
+## sheet from the island to the counters; the shelf along the north wall; down off the fridge onto the west counter
+const KITCHEN_EDGES := [
+	["south_mid", "south_west"], ["south_mid", "south_east"], ["south_mid", "island_under"], ["island_under", "north_floor"],
+	["dining_table", "island_top", true, "high"], ["north_floor", "stove_counter", true, "high"], ["fridge_top", "upper_hood", true, "high"], ["upper_east", "sink_top", true, "high"],
+	["fridge_top", "stove_counter", true, "high"], ["fridge_top", "fridge_mid", true, "high"],
+	["island_top", "fridge_mid", false, "high"], ["island_top", "sink_top", false, "high"], ["upper_hood", "upper_east", false, "high"],
+]
+static func graph_of(mid: String) -> Array: return [KITCHEN_NODES, KITCHEN_EDGES] if mid == MAP_KITCHEN else [NODES, EDGES]
+
 func build_graph() -> void:
-	nodes = NODES.duplicate(); nodes.merge(mode.extra_nodes(), true); adj = {}
+	var gr := graph_of(map_id)
+	nodes = (gr[0] as Dictionary).duplicate(); nodes.merge(mode.extra_nodes(), true); adj = {}
 	for n in mode.cut_nodes(): nodes.erase(n)
 	for n in nodes: adj[n] = []
 	var cut: Array = mode.cut_edges().map(func(c): return str(c[0]) + "|" + str(c[1]))
-	for e: Array in EDGES + mode.extra_edges():
+	for e: Array in (gr[1] as Array) + mode.extra_edges():
 		var a: String = e[0]; var b: String = e[1]
 		if not nodes.has(a) or not nodes.has(b) or cut.has(a + "|" + b) or cut.has(b + "|" + a): continue
 		var d: float = (nodes[a] as Vector3).distance_to(nodes[b]); var kind: String = e[3] if e.size() > 3 else ""

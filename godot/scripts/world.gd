@@ -30,6 +30,15 @@ const STAGE_STYLE := {
 	# 8 to 18% of the glare check's pictures; now 0.4, 0.2 and 1.0%, their mean 0.51, 0.52 and 0.71 as before (aim.tscn)
 	9: {"toy": true, "fog": [0.55, 0.62, 0.68], "density": 0.004, "zenith": [0.55, 0.62, 0.68], "glow": [0.0, 0.0, 0.0], "hemi": ["e6d0b4", "e6d0b4", 0.42], "moon": ["ffd6a6", 0.3255], "lamp": ["ffffff", 0.0], "seed": 77, "crates": 24, "sunOff": [30, 60, 34], "exposure": 0.95,
 		"fill": ["fff0dc", 0.14], "fillOff": [1.0, 0.45, 0.25], "shadowFar": 220.0, "grade3d": [1.14, 1.06]},
+	# 5-1, the kitchen (1.87.0): the toy room's way of lighting a room at toy size (its own sun, here from the east over the sink,
+	# and the light from all round), cooler and brighter as a kitchen's white walls and tiles make it. By the glare rule (aim.tscn's
+	# measure, from seven places in it: under 3% of the screen near white) its whites are a matte paint's (KitchenArt.WHITE_CAP)
+	# and its sun 0.15 where it was 0.3255 as the room's: on the compatibility renderer its pale tiles, marble and the fridge's top
+	# in the sun came out near white, a tenth to a half of the screen (now 0.6% at most). Forward+ adds no pass of its own for the
+	# sun, so there its sun is fplusSun times that, 0.81 (the room's TOY_FPLUS_SUN made it 0.45 and the kitchen a dimmer one than
+	# the web's; with this the two pictures' mean brightness within 0.02 of each other, 0.7% near white at most)
+	17: {"toy": true, "fog": [0.6, 0.66, 0.7], "density": 0.004, "zenith": [0.6, 0.66, 0.7], "glow": [0.0, 0.0, 0.0], "hemi": ["ece4d6", "ece4d6", 0.44], "moon": ["fff0da", 0.15], "fplusSun": 5.4, "lamp": ["ffffff", 0.0], "seed": 171, "crates": 24, "sunOff": [44, 60, 16], "exposure": 0.9,
+		"fill": ["e6eeff", 0.15], "fillOff": [-1.0, 0.5, 0.3], "shadowFar": 220.0, "grade3d": [1.1, 1.05]},
 	# 1-2 and 1-1 (1.85.0, B-73, the owner's "1-1,1-2는 푸른새벽,비온뒤 밤에서 '일반'으로 바꿔"): their own yards as before
 	# (seeds 11 and 19, laid out as the browser game's), drawn as the owner's file draws the docks in its plain mood, "원본 밤"
 	# (the original night, "Moods (original night + …)" in the file): a dark, clear night with no weather of its own, the
@@ -140,7 +149,7 @@ var spawns: Array = []
 var _lamp_t := 0.0
 var on_crate: Callable = Callable()   # called with the crate when one breaks
 var fx: Fx = null
-var toy: ToyRoom = null
+var toy = null   # stage 5's place: ToyRoom (the room, 9) or ToyKitchen (the kitchen, 5-1, 1.87.0); each has the same build, update, train and gimmicks
 var toy_tm = null   # stage 5's team mode (ToyMatch) to build into the room, or null for the sweep
 var wood: ElfWood = null   # stage 6-1: the elves' Silverwood and the Archmage's tower
 var plain: BannerPlain = null   # stage 6-2: the plain of the four banners
@@ -593,13 +602,14 @@ func build_stage(stage: int) -> void:
 		# screen: what it lights comes out near white. Forward+ lights in one pass, so its sun is TOY_FPLUS_SUN times as strong
 		# for the same room (measured against the compatibility picture from five places in it: within 2.8% a pixel, 0.1% in
 		# brightness; 2.5 for the brighter light before 1.34.1)
-		if Gfx.fplus: moon.light_energy = float(S.moon[1]) * TOY_FPLUS_SUN
+		if Gfx.fplus: moon.light_energy = float(S.moon[1]) * float(S.get("fplusSun", TOY_FPLUS_SUN))   # (5-1's its own, 1.87.0: see its light above)
 		hemi_up.light_energy = 0.0; hemi_dn.light_energy = 0.0
 		var fo: Array = S.fillOff
 		fill.light_color = Color(S.fill[0]); fill.light_energy = S.fill[1]; fill.light_specular = 0.0; fill.look_at_from_position(Vector3(fo[0], fo[1], fo[2]), Vector3.ZERO, Vector3.UP)
 		env.adjustment_saturation = S.grade3d[0]; env.adjustment_contrast = S.grade3d[1]; env.adjustment_brightness = 1.0
 		moon.shadow_enabled = true; moon.shadow_caster_mask = 0xFFFFFFFF; shadow_layer.visible = false; moon_shadow.render_target_update_mode = SubViewport.UPDATE_DISABLED; set_ao(false)
-		toy = ToyRoom.new(); toy.tm = toy_tm; toy.build(self, G)
+		toy = ToyKitchen.new() if Store.toy_map(stage) == "kitchen" else ToyRoom.new()   # (5-1: the kitchen, 1.87.0)
+		toy.tm = toy_tm; toy.build(self, G)
 		if not Gfx.fplus: RenderingServer.directional_shadow_atlas_set_size(mini(int(GFX_LEVELS[gfx_level].shadow), shadow_map_size), true)   # (as set_shadow_size, for the room just made)
 		return
 	(get_node("Night") as Node3D).visible = not S.get("day", false) and not S.get("indoor", false) and not U   # (stage 1: its own, YardUltra's)
