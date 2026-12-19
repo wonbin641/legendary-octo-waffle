@@ -7333,10 +7333,10 @@ func _accounts() -> void:
 	var in_stage_money := int(acct.call().save.data.money); Store.money_lock = null; Store.save.money = 7000
 	final_check("inside a stage the account gets what the device keeps: what you came in with, not what you have picked up there", in_stage_money == 7000 and int(acct.call().save.rev) == 3, [in_stage_money, acct.call().save.rev])
 	await C.sign_out()
-	var out_back: Array = [int(Store.save.money), (Store.save.cleared as Array).duplicate()]   # (1.85.0: the guest's own, from before signing up)
+	var out_back: Array = [int(Store.save.money), (Store.save.cleared as Array).duplicate()]   # (1.85.1: a new player's; 1.85.0: the guest's own from before signing up)
 	var n_out := srv.calls.size(); Store.save.money = 7100; Store.persist(); C._process(9.0)
-	final_check("signing out: the device forgets the account and its sign-in is ended on the server; the device has its own progress from before back (1.85.0, the owner's: till then the account's stayed), and saves after that go nowhere",
-		not C.signed_in() and srv.sessions.is_empty() and out_back == [5000, [1]] and int(Store.save.money) == 7100 and srv.calls.size() == n_out and srv.calls[-1] == "POST /logout" and C.status_text().begins_with("게스트"), [C.signed_in(), srv.sessions.size(), srv.calls.slice(-2), out_back])
+	final_check("signing out: the device forgets the account and its sign-in is ended on the server; the device starts again as a new player's, nothing cleared (1.85.1, the owner's, asked again; 1.85.0 brought back its own from before signing up, and till then the account's stayed), and saves after that go nowhere",
+		not C.signed_in() and srv.sessions.is_empty() and out_back == [0, []] and int(Store.save.money) == 7100 and srv.calls.size() == n_out and srv.calls[-1] == "POST /logout" and C.status_text().begins_with("게스트"), [C.signed_in(), srv.sessions.size(), srv.calls.slice(-2), out_back])
 	if final_mode:
 		# ---- signing in: which progress
 		progress.call(0, [])   # a device with no progress of its own
@@ -7366,7 +7366,8 @@ func _accounts() -> void:
 		await C.sign_out(); progress.call(100, [2]); await C.sign_in("mina_07", "pass word 1"); var asked2: bool = C.asking()
 		await C.choose("device")
 		final_check("the answer 'this device's': it goes over the account's, as the next rev", asked2 and not C.asking() and int(acct.call().save.data.money) == 100 and int(acct.call().save.rev) == 4 and C.rev == 4 and not C.dirty and int(Store.save.money) == 100, [asked2, C.asking(), acct.call().save.rev, C.rev])
-		await C.sign_out(); events.clear(); await C.sign_in("mina_07", "pass word 1")
+		await C.sign_out(); progress.call(100, [2])   # (the device holding what the account holds: signed out, it starts as a new player's since 1.85.1)
+		events.clear(); await C.sign_in("mina_07", "pass word 1")
 		final_check("signing in where both hold the same progress asks nothing and moves nothing", C.signed_in() and not C.asking() and not events.has("ask") and not events.has("applied") and C.rev == 4 and not C.dirty, [events, C.rev])
 	# ---- two devices
 	var other := func(money: int) -> void:   # another device of the same account plays on and saves
@@ -7399,8 +7400,8 @@ func _accounts() -> void:
 		again.free()
 		srv.sessions.clear(); Store.save.money = 1100; Store.persist(); C._process(3.0)
 		var lost_left = Store._read("account_check_left")
-		final_check("the server no longer knows this device (the password was set again elsewhere, or half a year away): it is signed out and told to sign in again; what had not gone up is kept aside for the account, and the device has its own progress from before back (1.85.0, the owner's: till then the account's stayed)",
-			not C.signed_in() and C.lost and int(Store.save.money) == 100 and lost_left is Dictionary and int(lost_left.get("mina_07", {}).get("save", {}).get("money", 0)) == 1100 and C.status_text().begins_with("다시 로그인"),
+		final_check("the server no longer knows this device (the password was set again elsewhere, or half a year away): it is signed out and told to sign in again; what had not gone up is kept aside for the account, and the device starts again as a new player's (1.85.1, the owner's, asked again; 1.85.0 brought back its own from before, and till then the account's stayed)",
+			not C.signed_in() and C.lost and int(Store.save.money) == 0 and (Store.save.cleared as Array).is_empty() and lost_left is Dictionary and int(lost_left.get("mina_07", {}).get("save", {}).get("money", 0)) == 1100 and C.status_text().begins_with("다시 로그인"),
 			[C.signed_in(), C.lost, Store.save.money, C.status_text()])
 		# ---- the recovery code; deleting
 		var code: String = acct.call().code
@@ -7611,10 +7612,11 @@ func _accounts() -> void:
 	await _modes_apart()
 	Store.save = keep_save; Store.fix_save(); Store.money_lock = keep_locks[0]; Store.ivory_lock = keep_locks[1]; Store.own_lock = keep_locks[2]; Store.persist()
 
-## the 초기화면's look (1.75.0, the owner's pick of its mockup: "어 이 시안대로 만들어"), on the screens' Ui of the accounts' checks
-## 1.85.0 (the owner's: "스테이지가 클리어된 계정으로 로그인을 하고, 로그아웃을 했을때 스테이지가 깬 상태로 남아있는 버그를 수정해"):
-## signing out, the account's progress leaves the device and the guest's own comes back; what had not gone up is kept aside for
-## the account and goes up when it signs in here again; signed out by the server under a stage, the menu does it
+## 1.85.0 and 1.85.1 (the owner's, asked twice: "스테이지가 클리어된 계정으로 로그인을 하고, 로그아웃을 했을때 스테이지가 깬
+## 상태로 남아있는 버그를 수정해"): signing out, the account's progress leaves the device, which starts again as a new player's
+## (1.85.1; 1.85.0 brought back what the device had before signing in, and on a device signed out before 1.85.0 that was the
+## account's own, left there, so the cleared stages came back); what had not gone up is kept aside for the account and goes up
+## when it signs in here again; signed out by the server under a stage, the menu does it
 func _accounts_guest(au: Ui, srv, events: Array, progress: Callable) -> void:
 	var C = Cloud; var K = load("res://scripts/cloud.gd")
 	if C.dirty: C._process(9.0)
@@ -7622,6 +7624,8 @@ func _accounts_guest(au: Ui, srv, events: Array, progress: Callable) -> void:
 	var won_d: Dictionary = Store.save0(); won_d.money = 88000; won_d.cleared = [1, 6, 5, 2, 3]   # an account that has cleared stages
 	srv.users["won_kid"] = {"key": K.key_of("won_kid", "won pass 12", 300), "code": "CODE-2222-3333-4444-5555", "save": {"data": won_d, "rev": 3, "updated": 1795000000}}
 	var wk := func() -> Dictionary: return srv.users.won_kid.save
+	var none_cleared := func() -> bool:   # a new player's progress in every mode: nothing cleared, an empty bag
+		return Store.by_mode(Store.stored()).values().all(func(pm): return (pm.get("cleared", []) as Array).is_empty() and int(pm.get("money", 0)) == 0)
 	# a new player's device (no progress of its own) signs in to it, plays, uses a coin and signs out on the account's screen
 	progress.call(0, []); Store.set_mode("hard")
 	var g_in: Dictionary = await C.sign_in("won_kid", "won pass 12")
@@ -7629,24 +7633,87 @@ func _accounts_guest(au: Ui, srv, events: Array, progress: Callable) -> void:
 	Store.save.money = 88500; Store.persist(); C._process(3.0); Store.use_coin(); C._process(3.0)
 	var coins_in := Store.coins(); var mode_in := Store.mode(); var up_in: bool = int(wk.call().data.money) == 88500 and not C.dirty
 	events.clear(); au.show_screen("menu"); au.open_account(); au._account_mode("me")
-	var me_note: bool = (au.screens.account as Control).find_children("*", "Label", true, false).any(func(l): return (l as Label).text.contains("로그인하기 전의 진행 상황으로 돌아갑니다"))
+	var me_note: bool = (au.screens.account as Control).find_children("*", "Label", true, false).any(func(l): return (l as Label).text.contains("이 기기는 처음부터 시작하는 게스트가 됩니다"))
 	await au._account_out()
 	var g_out: Array = [int(Store.save.money), (Store.save.cleared as Array).duplicate(), Store.coins(), Store.mode()]
 	var gk = Store._read("account_check_guest")
-	check("1.85.0 (the owner's): signed in to an account that has cleared stages and signed out, the device is back to the guest's own progress (a new player's: no stage cleared), the account's on the account; the coins as they were (none given back) and the mode played kept; the account's screen says so before and after",
-		took and up_in and g_out == [0, [], coins_in, mode_in] and int(wk.call().data.money) == 88500 and (wk.call().data.cleared as Array).size() == 5 and not C.signed_in() and events.has("guest")
-		and au.ac_msg.text.contains("로그인하기 전의 진행 상황으로 돌아왔습니다") and me_note and au.account_badge() == "게스트" and gk is Dictionary and (gk as Dictionary).is_empty(),
-		[took, up_in, g_out, coins_in, mode_in, wk.call().data.money, events, au.ac_msg.text, me_note])
-	# a guest with progress of its own: asked which, it takes the account's; signed out, its own comes back (with what it earned
-	# while the question stood). Signed out while the question stands, nothing of the account's was ever here: the device's stays
+	check("1.85.1 (the owner's, asked again): signed in to an account that has cleared stages and signed out, the device starts again as a new player's, no stage cleared in any mode, the account's on the account; the coins as they were (none given back) and the mode played kept; the account's screen says so before and after, and nothing is kept for a guest to bring back",
+		took and up_in and g_out == [0, [], coins_in, mode_in] and none_cleared.call() and int(wk.call().data.money) == 88500 and (wk.call().data.cleared as Array).size() == 5 and not C.signed_in() and events.has("guest")
+		and au.ac_msg.text.contains("이 기기는 처음부터 시작합니다") and me_note and au.account_badge() == "게스트" and (gk == null or (gk is Dictionary and (gk as Dictionary).is_empty())),
+		[took, up_in, g_out, coins_in, mode_in, wk.call().data.money, events, au.ac_msg.text, me_note, gk])
+	# the owner's case, asked again (B-74): a device signed out before 1.85.0 still has the account's progress (1.84.0 left it there,
+	# cleared stages and all); 1.85.0 took it for the guest's own at the next sign-in and brought it back as the account signed
+	# out. And what 1.85.0 kept aside as the guest's on a device it signed in is not brought back either
+	var left_84: Dictionary = (wk.call().data as Dictionary).duplicate(true)
+	Store.save = Store.save0(); Store.save.merge(left_84, true); Store.fix_save(); Store.persist()   # (as 1.84.0 left it, signed out)
+	var shown_84: bool = (Store.save.cleared as Array).size() == 5 and not C.signed_in()
+	var in_84: Dictionary = await C.sign_in("won_kid", "won pass 12")
+	if C.asking(): await C.choose("account")
+	var had_84: bool = in_84.ok and (Store.save.cleared as Array).size() == 5
+	var back_84: bool = await C.sign_out(); var out_84: Array = [int(Store.save.money), (Store.save.cleared as Array).duplicate(), none_cleared.call(), back_84]
+	await C.sign_in("won_kid", "won pass 12")
+	Store._write("account_check_guest", left_84)   # (what 1.85.0 would have kept aside as the guest's on that device)
+	await C.sign_out(); var gk85 = Store._read("account_check_guest")
+	var out_85: Array = [int(Store.save.money), (Store.save.cleared as Array).duplicate(), none_cleared.call()]
+	check("1.85.1 (B-74, the owner's word again): a device signed out before 1.85.0, the account's progress still on it as 1.84.0 left it (five stages cleared), signs in and out again: it starts as a new player's, no stage cleared (1.85.0 kept that progress as the guest's own and brought it back); and a guest's progress 1.85.0 kept aside is not brought back, and is let go",
+		shown_84 and had_84 and out_84 == [0, [], true, true] and out_85 == [0, [], true] and gk85 is Dictionary and (gk85 as Dictionary).is_empty() and int(wk.call().data.money) == 88500,
+		[shown_84, had_84, out_84, out_85, gk85 is Dictionary])
+	# and a device signed out by an earlier version, opened again (1.85.1): the account's progress may still be on it as its own
+	# (1.84.0 left it there; 1.85.0 brought it back), and the game cannot tell that from a guest's own progress or from what a
+	# deleted account left the device (the same {} kept for the sign-in), so it asks once: 처음부터 starts it as a new player's,
+	# what it held kept aside on the device (account_before); 그대로 두기 keeps it; either answer, never asked again. Not asked: a
+	# device signed out since 1.85.1 (marked so), one with nothing of anyone's on it (marked then), and one never signed in
+	var mark_out = Store._read("account_check")   # (signed out just now, by 1.85.1)
+	var started := func() -> Node:   # the game started again on this device: its Cloud as it stands then (freed by the caller)
+		var re_c = K.new(); re_c.store_key = "account_check"; re_c.base = "http://check"; add_child(re_c)
+		for i in 2: await get_tree().process_frame
+		return re_c
+	var is_clean := func() -> bool:
+		var mk = Store._read("account_check"); return mk is Dictionary and bool((mk as Dictionary).get("clean", false))
+	Store.save = Store.save0(); Store.save.merge(left_84.duplicate(true), true); Store.fix_save(); Store.persist()
+	Store._write("account_check", {}); Store._write("account_check_before", null)   # (what 1.84.0 and 1.85.0 kept for a device they signed out)
+	var re1: Node = await started.call(); var asked1: bool = re1.left_behind and (Store.save.cleared as Array).size() == 5 and not is_clean.call()   # (asked; nothing moved by itself)
+	re1.clean_up(true); var bk = Store._read("account_check_before")
+	var over: Array = [none_cleared.call(), bk is Dictionary and int((bk as Dictionary).get("money", 0)) == 88500 and ((bk as Dictionary).get("cleared", []) as Array).size() == 5, is_clean.call(), re1.left_behind]
+	re1.free()
+	var re2: Node = await started.call(); var again1: bool = re2.left_behind; re2.free()
+	progress.call(500, [1]); Store._write("account_check", {})   # (a guest's own progress, or what a deleted account left: the same trace)
+	var re3: Node = await started.call(); var asked3b: bool = re3.left_behind; re3.clean_up(false); re3.free()
+	var re4: Node = await started.call(); var kept_b: Array = [int(Store.save.money), (Store.save.cleared as Array).duplicate(), is_clean.call(), re4.left_behind]; re4.free()
+	progress.call(0, []); Store._write("account_check", {})   # (nothing of anyone's on the device)
+	var re5: Node = await started.call(); var fresh_not: bool = not re5.left_behind and is_clean.call(); re5.free()
+	progress.call(500, [1]); Store._write("account_check", null)   # (a device never signed in)
+	var re6: Node = await started.call(); var never_in: bool = not re6.left_behind and Store._read("account_check") == null and int(Store.save.money) == 500; re6.free()
+	check("1.85.1 (B-74): a device signed out by an earlier version, the account's progress maybe still on it as its own (five stages cleared), is opened again: the game asks once and moves nothing by itself; 처음부터 starts it as a new player's, what it held kept aside on the device (account_before); 그대로 두기 keeps a guest's own; either way never asked again; a device signed out since 1.85.1, a new player's and one never signed in are not asked",
+		mark_out is Dictionary and bool((mark_out as Dictionary).get("clean", false)) and asked1 and over == [true, true, true, false] and not again1 and asked3b and kept_b == [500, [1], true, false] and fresh_not and never_in,
+		[mark_out, asked1, over, again1, asked3b, kept_b, fresh_not, never_in])
+	# on the screens: the 메인메뉴 asks (not the 초기화면), once a run; 처음부터 in red, 그대로 두기 the first key's answer
+	progress.call(500, [1]); Store._write("account_check", {}); C.left_behind = true; au.old_out_asked = false; au.show_screen("title")
+	await get_tree().process_frame; var on_title: bool = au.cur == "title"
+	au.show_screen("menu"); await get_tree().process_frame
+	var q: Array = [au.cur, au.dlg_kind, au.dlg_head.text, au.dlg_title.text, au.dlg_ok.text, au.dlg_cancel.text, au.dlg_cancel.has_meta("first") and not au.dlg_ok.has_meta("first"), au.dlg_text.text.contains("1.85.0까지는 로그아웃해도")]
+	au._dialog_cancel(); var keep_ui: Array = [au.cur, int(Store.save.money), C.left_behind, is_clean.call()]
+	au.show_screen("menu"); await get_tree().process_frame; var once: bool = au.cur == "menu"
+	C.left_behind = true; au.old_out_asked = false; Store._write("account_check", {}); au.show_screen("menu"); await get_tree().process_frame
+	var bk_n := 0; Store._write("account_check_before", null)
+	au._dialog_ok(); var over_ui: Array = [au.cur, none_cleared.call(), C.left_behind, is_clean.call(), Store._read("account_check_before") is Dictionary]
+	if Store._read("account_check_before") is Dictionary: bk_n = int((Store._read("account_check_before") as Dictionary).get("money", 0))
+	check("1.85.1 (B-74): on the screens the 메인메뉴 asks it (the 초기화면 does not), its 처음부터 red and 그대로 두기 the first key's answer; 그대로 두기 keeps the progress and 처음부터 starts a new player's (what was there kept aside), back on the 메인메뉴 either way, and it is asked once a run",
+		on_title and q == ["dlg", "old_out", "로그아웃한 기기", "처음부터 시작할까요?", "처음부터", "그대로 두기", true, true] and keep_ui == ["menu", 500, false, true] and once and over_ui == ["menu", true, false, true, true] and bk_n == 500,
+		[on_title, q, keep_ui, once, over_ui, bk_n])
+	# a guest with progress of its own: asked which, it takes the account's (its own kept aside on the device as account_before, as
+	# since the accounts began); signed out, the device starts again as a new player's (1.85.0 brought its own back). Signed out
+	# while the question stands, nothing of the account's was ever here: the device's own stays
 	progress.call(300, [1]); await C.sign_in("won_kid", "won pass 12"); var asked_g: bool = C.asking()
 	Store.save.money = 333; Store.persist()
 	await C.choose("account"); var took2: bool = int(Store.save.money) == 88500 and (Store.save.cleared as Array).size() == 5
+	var before2 = Store._read("account_check_before")
 	await C.sign_out(); var back2: Array = [int(Store.save.money), (Store.save.cleared as Array).duplicate()]
-	await C.sign_in("won_kid", "won pass 12"); var asked3: bool = C.asking(); Store.save.money = 444; Store.persist()
+	progress.call(400, [1]); await C.sign_in("won_kid", "won pass 12"); var asked3: bool = C.asking(); Store.save.money = 444; Store.persist()
 	var back3: bool = await C.sign_out(); var stay3: Array = [int(Store.save.money), (Store.save.cleared as Array).duplicate(), C.asking(), back3]
-	check("1.85.0: a guest with progress of its own takes the account's (asked, the answer 'the account's'), and signing out brings its own back, with what it earned while the question stood; signed out with the question still standing, nothing of the account's was ever here and the device's own stays",
-		asked_g and took2 and back2 == [333, [1]] and asked3 and stay3 == [444, [1], false, false] and int(wk.call().data.money) == 88500, [asked_g, took2, back2, asked3, stay3])
+	check("1.85.1: a guest with progress of its own takes the account's (asked, the answer 'the account's'; its own kept aside on the device as account_before), and signing out leaves the device a new player's, nothing cleared (1.85.0 brought its own back); signed out with the question still standing, nothing of the account's was ever here and the device's own stays",
+		asked_g and took2 and before2 is Dictionary and int((before2 as Dictionary).get("money", -1)) == 333 and back2 == [0, []] and asked3 and stay3 == [444, [1], false, false] and int(wk.call().data.money) == 88500,
+		[asked_g, took2, before2 is Dictionary, back2, asked3, stay3])
 	# what had not gone up (no server to reach) is kept aside for the account as it signs out, and goes up as it signs in here again
 	progress.call(0, []); await C.sign_in("won_kid", "won pass 12")
 	srv.down = true; Store.save.money = 90000; Store.persist(); C._process(3.0)
@@ -7658,10 +7725,10 @@ func _accounts_guest(au: Ui, srv, events: Array, progress: Callable) -> void:
 	var went_g: bool = int(wk.call().data.money) == 90000 and int(wk.call().rev) == r_g + 1 and not C.asking() and not C.dirty and int(Store.save.money) == 90000
 	var left_after = Store._read("account_check_left")
 	await C.sign_out()
-	check("1.85.0: what had not gone up to the account (no server to reach) is kept aside for it as it signs out, the device back to the guest's; signed in here again, it goes up with nobody asked (nobody had written since), and the guest's comes back after",
-		off_g and aside_g and went_g and left_after is Dictionary and not (left_after as Dictionary).has("won_kid") and int(Store.save.money) == 0, [off_g, aside_g, went_g, Store.save.money])
-	# signed out by the server under a stage in play: nothing moves till the menu; there the guest's comes back, and the account's
-	# (with what the stage brought) goes aside for it, kept through a restart too
+	check("1.85.0: what had not gone up to the account (no server to reach) is kept aside for it as it signs out, the device a new player's (1.85.1); signed in here again, it goes up with nobody asked (nobody had written since), and the device a new player's after again",
+		off_g and aside_g and went_g and left_after is Dictionary and not (left_after as Dictionary).has("won_kid") and int(Store.save.money) == 0 and none_cleared.call(), [off_g, aside_g, went_g, Store.save.money])
+	# signed out by the server under a stage in play: nothing moves till the menu; there the device starts again as a new player's,
+	# and the account's (with what the stage brought) goes aside for it, kept through a restart too
 	await C.sign_in("won_kid", "won pass 12")
 	C.idle = func() -> bool: return false   # (in a stage)
 	srv.sessions.clear(); Store.save.money = 91000; Store.persist(); C._process(3.0)
@@ -7674,14 +7741,15 @@ func _accounts_guest(au: Ui, srv, events: Array, progress: Callable) -> void:
 	C.idle = func() -> bool: return true
 	C._process(0.1)
 	var left_d = Store._read("account_check_left"); var keep_d = Store._read("account_check")
-	var home: bool = int(Store.save.money) == 0 and left_d is Dictionary and int(left_d.get("won_kid", {}).get("save", {}).get("money", 0)) == 91500 and keep_d is Dictionary and not (keep_d as Dictionary).has("due")
+	var home: bool = int(Store.save.money) == 0 and none_cleared.call() and left_d is Dictionary and int(left_d.get("won_kid", {}).get("save", {}).get("money", 0)) == 91500 and keep_d is Dictionary and not (keep_d as Dictionary).has("due")
 	var r_d := int(wk.call().rev); await C.sign_in("won_kid", "won pass 12")
 	var up_d: bool = int(wk.call().data.money) == 91500 and int(wk.call().rev) == r_d + 1 and not C.asking()
 	await C.sign_out()
-	check("1.85.0: signed out by the server under a stage in play, the device goes on with what it has till the menu (and remembers so through a restart); there the guest's comes back and the account's, with what the stage brought, is kept aside for it; signed in again, it goes up",
+	check("1.85.0: signed out by the server under a stage in play, the device goes on with what it has till the menu (and remembers so through a restart); there it starts again as a new player's (1.85.1) and the account's, with what the stage brought, is kept aside for it; signed in again, it goes up",
 		mid and restart_due and still_mid and home and up_d and int(Store.save.money) == 0 and C.status_text().begins_with("게스트"), [mid, restart_due, still_mid, home, up_d, Store.save.money, re_due, kept_d])
 	au.do_title.call()   # (the 초기화면 again, as the checks after this have it)
 
+## the 초기화면's look (1.75.0, the owner's pick of its mockup: "어 이 시안대로 만들어"), on the screens' Ui of the accounts' checks
 func _title_look(au: Ui) -> void:
 	# at each size the game is played at (a computer's three, a phone's, a Galaxy's, a low phone's, upright, a tablet's enlarged),
 	# with three boxes or 게임시작 alone: the boxes in the very middle one under another, inside the screen, a finger's size on a

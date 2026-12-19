@@ -46,8 +46,8 @@ func _ready() -> void:
 	var went: bool = await _until(func() -> bool: return not C.dirty and C.rev == 2)
 	check("a save on the device goes up by itself (after its moment's wait)", went and not C.offline, [C.rev, C.dirty, C.offline])
 	await C.sign_out()
-	check("signing out (1.85.0, the owner's): the account's progress leaves the device, and the guest's own from before signing up comes back",
-		not C.signed_in() and int(Store.save.money) == 5000 and Store.save.cleared == [1], [Store.save.money, Store.save.cleared])
+	check("signing out (1.85.1, the owner's, asked again): the account's progress leaves the device, which starts again as a new player's, nothing cleared (1.85.0 brought back the guest's own from before signing up)",
+		not C.signed_in() and int(Store.save.money) == 0 and (Store.save.cleared as Array).is_empty(), [Store.save.money, Store.save.cleared])
 	progress.call(0, [])
 	var in1: Dictionary = await C.sign_in("e2e_kid", "real pass 1")
 	check("signing in on a device with no progress: the account's comes down as it went up", in1.ok and int(Store.save.money) == 7000 and Store.save.cleared == [1, 6] and C.rev == 2 and not C.asking(), [in1, Store.save.money, Store.save.cleared, C.rev])

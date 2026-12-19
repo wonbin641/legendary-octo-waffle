@@ -27,7 +27,7 @@ const ID_MIN := 3; const ID_MAX := 16; const PW_MIN := 8; const PW_MAX := 64
 const RETRY := 15.0; const RETRY_MAX := 300.0   # the server not reached: again in 15 s, then twice as long each time, 5 minutes at most
 
 ## "sign": signed in or out. "sync": a save has gone up, or could not. "ask": a choice to make. "applied": the account's
-## progress is now this device's. "guest": signed out, the guest's own progress is back on the device (1.85.0). "busy":
+## progress is now this device's. "guest": signed out, the device starts again as a new player's (1.85.1; 1.85.0: the guest's own back). "busy":
 ## working (the key, a request): progress has how far
 signal changed(what: String)
 
@@ -44,7 +44,8 @@ var offline := false           # the last try did not reach the server
 var lost := false              # signed out by the server (the password was set again somewhere, or 180 days away): sign in again
 var own := false               # since signing in, the device's save is still its own (the guest's): nothing of the account's has
                                # taken its place, nor has it gone up (only while the player is asked which progress)
-var _due := {}                 # signed out by the server under a stage in play: the guest's progress comes back in the menu (_go_guest)
+var _due := {}                 # signed out by the server under a stage in play: a new player's progress in the menu (_go_guest)
+var left_behind := false       # signed out by an earlier version with progress on the device: the player is asked once (clean_up)
 var _wait := 0.0; var _fails := 0; var _applying := false; var _talking := false
 
 func enabled() -> bool: return base != ""
@@ -63,17 +64,37 @@ func _ready() -> void:
 	elif d is Dictionary and d.get("due") is Dictionary: _due = d.due   # (the game was shut under a stage after the server signed it out)
 	Store.saved.connect(_on_saved)
 	if enabled() and signed_in(): refresh.call_deferred()
+	elif enabled() and d is Dictionary and not bool(d.get("clean", false)) and _due.is_empty():   # (signed out before 1.85.1)
+		if fresh(Store.stored()): _keep()   # (nothing of anyone's on the device: nothing to ask)
+		else: left_behind = true
 
 ## (the checks) nothing goes to a server in this run, whoever is signed in on this machine; what the device keeps of the
 ## sign-in is not touched
 func mute() -> void:
-	base = ""; transport = Callable(); id = ""; token = ""; rev = 0; dirty = false; at = 0; ask = {}; incoming = {}; offline = false; lost = false; own = false; _due = {}
+	base = ""; transport = Callable(); id = ""; token = ""; rev = 0; dirty = false; at = 0; ask = {}; incoming = {}; offline = false; lost = false; own = false; _due = {}; left_behind = false
 
 func _keep() -> void:
-	Store._write(store_key, {"id": id, "token": token, "rev": rev, "dirty": dirty, "at": at, "own": own} if signed_in() else ({"due": _due} if not _due.is_empty() else {}))
+	var out := {"clean": true}   # (signed out since 1.85.1, or asked once since: nothing of an account's left on the device as its own, clean_up)
+	if not _due.is_empty(): out["due"] = _due
+	Store._write(store_key, {"id": id, "token": token, "rev": rev, "dirty": dirty, "at": at, "own": own} if signed_in() else out)
 
-## where the device keeps the guest's own progress while an account's is in its place, and what accounts left here unsent
-## ({id: {rev, save}}): Store's storage, beside the sign-in (1.85.0)
+## signed out by an earlier version, the device may hold an account's progress as its own (1.85.1, the owner's, asked again:
+## "스테이지가 클리어된 계정으로 로그인을 하고, 로그아웃을 했을때 스테이지가 깬 상태로 남아있는 버그를 수정해"; 1.84.0 left it
+## there as it signed out, and 1.85.0 brought back what the device had before signing in, which on such a device was that). The
+## game cannot tell it from a guest's own, nor from what an account deleted left (the device keeps that), so the player is
+## asked once, on the 메인메뉴 (Ui, the dialog old_out): clean_up. A device never signed in has no sign-in kept at all and is
+## not asked; nor one signed out since 1.85.1 ("clean"), nor one with nothing of anyone's on it
+func clean_up(start_over: bool) -> void:
+	var was := left_behind; left_behind = false
+	if not was or signed_in() or busy: return
+	if start_over:   # (a new player's, as signing out does since 1.85.1; what it held kept aside on the device, account_before, as _apply keeps what an account's replaces)
+		Store._write(store_key + "_before", Store.stored())
+		_lay({}); changed.emit("guest")
+	if Store._read(guest_key()) != null: Store._write(guest_key(), {})   # (what 1.85.0 kept there is not brought back)
+	_keep()   # ("clean": not asked again)
+
+## where 1.85.0 kept the guest's own progress while an account's was in its place (emptied as the account signs out, never
+## brought back since 1.85.1), and what accounts left here unsent ({id: {rev, save}}): Store's storage, beside the sign-in
 func guest_key() -> String: return store_key + "_guest"
 func left_key() -> String: return store_key + "_left"
 
@@ -184,6 +205,7 @@ func _busy(on: bool) -> void:
 func _signed(i: String, tok: String) -> void:
 	if not _due.is_empty(): _go_guest(_due)   # (signed out by the server under a stage, and in again before the menu was reached)
 	if not signed_in(): own = true   # (signed in already, which the screens never offer: the device's save stays as it was)
+	left_behind = false   # (signing in settles it: the account's progress or this device's, and signing out leaves a new player's)
 	id = i; token = tok; rev = 0; dirty = false; at = 0; ask = {}; incoming = {}; offline = false; lost = false; _fails = 0; _wait = 0.0; _keep(); changed.emit("sign")
 
 ## the device forgets who was signed in (by_server: it was the server that ended it, and the player is told to sign in again)
@@ -195,13 +217,12 @@ func _forget(by_server := false) -> void:
 func _leaving() -> Dictionary:
 	return {"own": own, "left": not own and (dirty or asking()), "id": id, "rev": rev}
 
-## the device's save stops being only its own (the account's takes its place, or it goes up to the account): kept aside as the
-## guest's, to come back when the account signs out
+## the device's save stops being only its own (the account's takes its place, or it goes up to the account): from here, signing
+## out leaves the device a new player's (1.85.1; 1.85.0 kept it aside as the guest's, to come back then)
 func _guest_keep() -> void:
-	if not own: return
-	own = false; Store._write(guest_key(), Store.stored())
+	own = false
 
-## a save's progress in place of the device's (the guest's coming back, what an account left here): the coins the device knows
+## a save's progress in place of the device's (a new player's as an account signs out, what an account left here): the coins the device knows
 ## joined to its own (a coin used is used, whoever's progress), and the mode chosen later kept
 func _lay(d: Dictionary) -> void:
 	var day := Store.today(); var coin := Store.coin_merge(Store.coin_fix(Store.save.get("coin"), day), Store.coin_fix(d.get("coin"), day))
@@ -212,9 +233,11 @@ func _lay(d: Dictionary) -> void:
 	Store.align(); Store.persist()
 	_applying = false
 
-## signed out (st: _leaving, as it was): the account's progress leaves the device and the guest's own comes back, or a new
-## player's if the guest had none kept (signed in before 1.85.0). What the account had not got goes aside under its id. true:
-## the progress on the device has changed
+## signed out (st: _leaving, as it was): the account's progress leaves the device, which starts again as a new player's, nothing
+## cleared (1.85.1, the owner's, asked again: "스테이지가 클리어된 계정으로 로그인을 하고, 로그아웃을 했을때 스테이지가 깬 상태로
+## 남아있는 버그를 수정해"). 1.85.0 brought back what the device had before signing in; but a device signed out before 1.85.0
+## still had the account's progress then (1.84.0 left it there), taken for the guest's own at the next sign-in, so the cleared
+## stages came back. What the account had not got goes aside under its id. true: the progress on the device has changed
 func _go_guest(st: Dictionary) -> bool:
 	_due = {}
 	if bool(st.get("own", false)): _keep(); return false   # (its save was still its own: it stays)
@@ -223,19 +246,19 @@ func _go_guest(st: Dictionary) -> bool:
 		if not (all is Dictionary): all = {}
 		all[str(st.get("id", ""))] = {"rev": int(st.get("rev", 0)), "save": Store.stored()}
 		Store._write(left_key(), all)
-	var g = Store._read(guest_key())
-	_lay(g if g is Dictionary else {})
-	Store._write(guest_key(), {})
+	_lay({})   # (the coins the device knows and the mode chosen stay: _lay)
+	if Store._read(guest_key()) != null: Store._write(guest_key(), {})   # (what 1.85.0 kept there is not brought back)
 	_keep(); changed.emit("guest")
 	return true
 
-## signing in where the account left something here unsent as it signed out: that is this device's progress again (the guest's
-## kept aside), at the rev it was on, to go up if nobody has written since (_settle)
+## signing in where the account left something here unsent as it signed out: that is this device's progress again (what it had
+## till then kept aside as account_before, as _apply does), at the rev it was on, to go up if nobody has written since (_settle)
 func _pick_up() -> void:
 	var all = Store._read(left_key())
 	if not (all is Dictionary) or not (all.get(id) is Dictionary): return
 	var l: Dictionary = all[id]; all.erase(id); Store._write(left_key(), all)
 	if not (l.get("save") is Dictionary): return
+	Store._write(store_key + "_before", Store.stored())
 	_guest_keep(); _lay(l.save)
 	rev = int(l.get("rev", 0)); dirty = true; _keep(); changed.emit("applied")
 
@@ -272,8 +295,9 @@ func recover(the_id: String, code: String, password: String) -> Dictionary:
 	_signed(i, str(r.json.get("token", ""))); _pick_up(); await _settle(r.json.get("save")); _busy(false)
 	return {"ok": true, "recovery": str(r.json.get("recovery", ""))}
 
-## this device forgets the account: its progress stays on the account, and the guest's own comes back to the device (1.85.0;
-## until then the account's stayed). true: the progress on the device has changed
+## this device forgets the account: its progress stays on the account, and the device starts again as a new player's (1.85.1;
+## 1.85.0 brought back the device's own from before signing in; until then the account's stayed). true: the progress on the
+## device has changed
 func sign_out() -> bool:
 	if not signed_in() or busy: return false
 	_busy(true)
@@ -391,7 +415,7 @@ func _apply(remote: Dictionary) -> void:
 
 func _lose() -> void:
 	var st := _leaving(); _forget(true)
-	if idle.is_valid() and not idle.call():   # (under a stage in play: the guest's progress comes back in the menu, and what the stage adds goes aside with the account's)
+	if idle.is_valid() and not idle.call():   # (under a stage in play: a new player's progress in the menu, and what the stage adds goes aside with the account's)
 		st.left = not st.own; _due = st; _keep(); return
 	_go_guest(st)
 

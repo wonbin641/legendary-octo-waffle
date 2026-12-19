@@ -171,6 +171,8 @@ func show_screen(key: String) -> void:
 	for k in screens: (screens[k] as Control).visible = k == key
 	_opening = true   # (opened afresh: its list starts at the top)
 	if key == "title" or key == "menu": title_login = false   # (the account's screen left without signing in, or signed in: done either way)
+	if key == "menu" and Cloud.left_behind and not old_out_asked and not in_stage and not Cloud.signed_in():   # (1.85.1: asked once a run, on the 메인메뉴)
+		old_out_asked = true; open_dialog.call_deferred("old_out")
 	match key:
 		"title": refresh_title()
 		"menu": page_to(sel); refresh_menu(); coin_told()   # (the board on the page with the stage picked)
@@ -1960,8 +1962,7 @@ func _build_dialog() -> void:
 	mr.add_child(btn("Gmail로 보내기", "ghost", func() -> void: _send_mail("gmail")))
 	mr.add_child(btn("메일 내용 복사", "ghost", func() -> void: _copy_mail()))
 	mail_box.add_child(lbl("보내 둔 메일 속 코드를 다른 기기나 다시 설치한 앱의 메인 메뉴 '불러오기'에 넣으면 이어서 할 수 있습니다. 메일 앱이 열리지 않으면 '메일 내용 복사'로 복사해 직접 보내세요. 주소는 이 기기에만 기억됩니다.", f_body, 12, STEEL, true))
-	dlg_ok = btn("확인", "primary", _dialog_ok); dlg_ok.set_meta("first", true); dlg_cancel = btn("닫기", "ghost", func() -> void: if dlg_kind == "quit": do_resume.call()
-	else: close_sub())
+	dlg_ok = btn("확인", "primary", _dialog_ok); dlg_ok.set_meta("first", true); dlg_cancel = btn("닫기", "ghost", _dialog_cancel)
 	s[2].add_child(dlg_ok); s[2].add_child(dlg_cancel); s[2].move_child(dlg_ok, 0); s[2].move_child(dlg_cancel, 1)
 
 ## the reset's button is red
@@ -1972,7 +1973,7 @@ func _danger(b: Button, on: bool) -> void:
 
 func open_dialog(kind: String) -> void:
 	dlg_kind = kind; dlg_msg.text = ""; dlg_in.visible = kind == "save" or kind == "load" or kind == "dev"; dlg_in.secret = kind == "dev"; dlg_in.editable = kind != "save"; dlg_in.text = ""; dlg_ok.visible = true
-	dlg_in.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER if kind == "dev" else LineEdit.KEYBOARD_TYPE_DEFAULT; mail_box.visible = kind == "save"; _danger(dlg_ok, kind == "reset" or kind == "quit")
+	dlg_in.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER if kind == "dev" else LineEdit.KEYBOARD_TYPE_DEFAULT; mail_box.visible = kind == "save"; _danger(dlg_ok, kind == "reset" or kind == "quit" or kind == "old_out")
 	dlg_in.visible = kind == "load" or kind == "dev"; (dlg_code.get_meta("box") as Control).visible = kind == "save"
 	match kind:
 		"save":
@@ -1988,12 +1989,15 @@ func open_dialog(kind: String) -> void:
 		"quit":   # (1.74.0, the skill's 9a: quitting asks, with 계속하기 the answer the first key gives)
 			dlg_head.text = "작전 포기"; dlg_title.text = "작전을 포기할까요?"; dlg_ok.text = "작전 포기"; dlg_cancel.text = "계속하기"
 			dlg_text.text = quit_text()
+		"old_out":   # (1.85.1, the owner's, asked again: a device signed out by an earlier version may hold an account's progress, Cloud.clean_up)
+			dlg_head.text = "로그아웃한 기기"; dlg_title.text = "처음부터 시작할까요?"; dlg_ok.text = "처음부터"; dlg_cancel.text = "그대로 두기"
+			dlg_text.text = "1.85.0까지는 로그아웃해도 계정의 진행 상황(깬 스테이지, 돈, 무기)이 이 기기에 그대로 남았습니다. 지금 이 기기의 진행 상황이 그렇게 남은 것이면 '처음부터'를 누르세요. 계정의 진행 상황은 계정에 그대로 있어 다시 로그인하면 돌아오고, 지금의 진행 상황은 이 기기에 따로 보관됩니다. 계정을 지운 뒤 이어 온 진행 상황처럼 이 기기의 것이면 '그대로 두기'를 누르세요. 고르면 다시 묻지 않습니다."
 		"dev":
 			dlg_head.text = "개발자 모드"; dlg_title.text = "비밀번호"; dlg_ok.text = "켜기"; dlg_cancel.text = "취소"; dlg_in.placeholder_text = "비밀번호"
 			dlg_text.text = "개발자 모드를 켜려면 비밀번호를 넣으세요. 켜면 모든 스테이지와 모든 총, 아이템을 무료로 쓸 수 있고 무적이 됩니다(무적은 설정에서 끌 수 있습니다)."
 	# the first press: as there, the reset and the save start on 취소/닫기 (so one Enter or Space wipes nothing), the load and the
 	# password on their box (focused below, after the screen's first button)
-	var careful := kind == "save" or kind == "reset" or kind == "quit"
+	var careful := kind == "save" or kind == "reset" or kind == "quit" or kind == "old_out"
 	(dlg_cancel if careful else dlg_ok).set_meta("first", true); (dlg_ok if careful else dlg_cancel).remove_meta("first")
 	open_sub("dlg")
 	if dlg_in.visible: _focus_box.call_deferred(dlg_in)
@@ -2026,6 +2030,11 @@ func _copy_mail() -> void:
 	if OS.has_feature("web"): JavaScriptBridge.eval("try{navigator.clipboard.writeText(%s)}catch(e){}" % JSON.stringify(all))
 	dlg_msg.text = "메일 내용을 복사했습니다 · 메일에 붙여 넣어 보내세요"
 
+func _dialog_cancel() -> void:
+	if dlg_kind == "quit": do_resume.call(); return
+	if dlg_kind == "old_out": Cloud.clean_up(false)   # (그대로 두기: the device's progress stays its own, and it is not asked again)
+	close_sub()
+
 func _dialog_ok() -> void:
 	match dlg_kind:
 		"save":
@@ -2042,6 +2051,8 @@ func _dialog_ok() -> void:
 			Store.replace_save(); Snd.play("reload0"); close_sub(); set_msg.text = Store.MODE_NAME[Store.mode()] + "의 진행 상황을 모두 지웠습니다"; on_settings.call()
 		"quit":
 			back_stack.clear(); do_quit.call()
+		"old_out":
+			Cloud.clean_up(true); Snd.play("reload0"); close_sub()   # (the menu follows: Cloud.changed "guest")
 		"dev":
 			if SaveCode.dev_hash(dlg_in.text.strip_edges()) != SaveCode.DEV_HASH: dlg_msg.text = "비밀번호가 틀렸습니다"; Snd.play("empty"); return
 			Store.settings.dev = true; Store.settings.god = true; Store.persist_settings(); close_sub(); set_msg.text = "개발자 모드 · 모든 스테이지와 모든 총을 쓸 수 있고 무적입니다"; render_settings()
@@ -2053,6 +2064,7 @@ var ac_mode := "in"
 var ac_body: VBoxContainer; var ac_msg: Label; var ac_head: Label; var ac_ok: Button; var ac_close: Button
 var ac_id: LineEdit; var ac_pw: LineEdit; var ac_pw2: LineEdit; var ac_rc: LineEdit; var ac_state: Label
 var ac_code := ""; var ac_last_id := ""
+var old_out_asked := false   # (1.85.1: the question of a device signed out by an earlier version, asked once a run: Cloud.left_behind)
 func _build_account() -> void:
 	var s := sheet("account", "계정", "YRD-ID", 560.0); ac_body = s[1]; ac_msg = s[3]; ac_head = s[0].get_meta("title")
 	ac_ok = btn("로그인", "primary", _account_ok); ac_ok.set_meta("first", true); ac_close = btn("닫기", "ghost", back)
@@ -2165,7 +2177,7 @@ func render_account() -> void:
 			row5.add_child(btn("지금 저장", "small", func() -> void: _account_sync()))
 			row5.add_child(btn("로그아웃", "small", func() -> void: _account_out()))
 			row5.add_child(btn("계정 삭제", "small", func() -> void: _account_mode("del")))
-			_note("진행 상황은 바뀔 때마다 계정에 저장됩니다. 다른 기기에서도 같은 아이디로 로그인하면 이어서 할 수 있습니다. 로그아웃하면 계정의 진행 상황은 계정에 남고, 이 기기는 로그인하기 전의 진행 상황으로 돌아갑니다. 비밀번호를 바꾸려면 로그아웃한 뒤 '비밀번호를 잊었어요'에서 복구 코드로 새로 정하세요.")
+			_note("진행 상황은 바뀔 때마다 계정에 저장됩니다. 다른 기기에서도 같은 아이디로 로그인하면 이어서 할 수 있습니다. 로그아웃하면 계정의 진행 상황은 계정에만 남고, 이 기기는 처음부터 시작하는 게스트가 됩니다. 비밀번호를 바꾸려면 로그아웃한 뒤 '비밀번호를 잊었어요'에서 복구 코드로 새로 정하세요.")
 		"del":
 			ac_head.text = "계정 · 삭제"; ac_ok.text = "계정 삭제"; ac_close.text = "취소"
 			ac_body.add_child(lbl("계정을 지울까요?", f_title, 30, INK))
@@ -2232,8 +2244,8 @@ func _account_sync() -> void:
 
 func _account_out() -> void:
 	if Cloud.busy: return
-	var back: bool = await Cloud.sign_out()   # (1.85.0: the account's progress stays on the account, the guest's comes back here)
-	ac_mode = "in"; ac_msg.text = "로그아웃했습니다 · " + ("로그인하기 전의 진행 상황으로 돌아왔습니다" if back else "이 기기의 진행 상황은 그대로입니다"); render_account()
+	var back: bool = await Cloud.sign_out()   # (1.85.1: the account's progress stays on the account, and the device starts again as a new player's)
+	ac_mode = "in"; ac_msg.text = "로그아웃했습니다 · " + ("이 기기는 처음부터 시작합니다" if back else "이 기기의 진행 상황은 그대로입니다"); render_account()
 
 ## the account has changed under the screens: the menu's top line and the settings follow, the account's own screen keeps
 ## what is being typed, and a choice that turns up while the menu is on show opens by itself
@@ -2241,7 +2253,7 @@ func _account_changed(what: String) -> void:
 	if what == "busy":
 		if cur == "account": _account_busy()
 		return
-	if what == "applied" or what == "guest" or (what == "mode" and not in_stage): on_settings.call()   # (the guns' parts and paint, the menu's numbers; the mode chosen later on another device; the guest's progress back, 1.85.0)
+	if what == "applied" or what == "guest" or (what == "mode" and not in_stage): on_settings.call()   # (the guns' parts and paint, the menu's numbers; the mode chosen later on another device; signed out, a new player's progress, 1.85.0 and 1.85.1)
 	if cur == "title": refresh_title()
 	elif cur == "menu":
 		refresh_menu()

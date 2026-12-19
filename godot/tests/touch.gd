@@ -149,6 +149,18 @@ func _ready() -> void:
 		s_keys == ["start"] and s_word == "게임시작" and s_sub == "" and s_issues.is_empty() and s_r.size.x >= 300.0 and s_r.size.y >= 60.0 and s_r.get_center().distance_to(s_mid) < 2.0 \
 		and s_in and s_auto_off and s_both_off and s_back, [s_keys, s_word, s_sub, s_issues, s_r, s_mid, s_in, ui.mode_chip.text, s_auto_off, s_both_off, s_back])
 	await _tap((tbs[0] as Rect2).get_center()); await _frames(3)   # (into the 메인메뉴 in 이지모드 again, as the checks after go on)
+	# 1.85.1 (B-74, the owner's word again): a device signed out by an earlier version is asked once, on the 메인메뉴, whether to
+	# start over (Cloud.clean_up): on the phone the dialog whole on the screen, its two buttons big enough for a finger (nothing
+	# off it, squeezed, small or on another); 그대로 두기 tapped keeps the progress
+	var oo_keep: Dictionary = Store.save.duplicate(true)
+	Store.save.money = 500; Store.save.cleared = [1, 2]; Store.persist(); Cloud.left_behind = true; ui.old_out_asked = false
+	main.to_title(); await _frames(3); await _tap((tbs[0] as Rect2).get_center()); await _frames(4)
+	var oo_q: Array = [ui.cur, ui.dlg_kind]; var oo_issues: Array = ui.audit(); var oo_btns: Array = [ui.dlg_ok.get_global_rect(), ui.dlg_cancel.get_global_rect()]
+	await _tap(ui.dlg_cancel.get_global_rect().get_center()); await _frames(3); var oo_kept: Array = [ui.cur, int(Store.save.money), Cloud.left_behind]
+	check("1.85.1 (B-74): on the phone, the question a device signed out by an earlier version is asked once on the 메인메뉴 (start over?) is whole on the screen, its two buttons big enough for a finger, nothing off it, squeezed or on another; 그대로 두기 tapped keeps the progress",
+		oo_q == ["dlg", "old_out"] and oo_issues.is_empty() and oo_btns.all(func(r): return (r as Rect2).size.x >= 44.0 and (r as Rect2).size.y >= 44.0) and oo_kept == ["menu", 500, false],
+		[oo_q, oo_issues, oo_btns, oo_kept])
+	Store.save = oo_keep; Store.persist()
 	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args():   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: here the 초기화면's, or 1.74.0's after them)
 		if "--only=skill" in OS.get_cmdline_user_args(): await _skill_check()
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()

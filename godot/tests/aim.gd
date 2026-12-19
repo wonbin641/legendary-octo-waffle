@@ -86,7 +86,7 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="): only = arg.trim_prefix("--only=")
 	if only != "": _harness("--only names a block of this test " + str(ONLY), only in ONLY, only)
-	if only == "" or only == "title": await _title_check(); await _title_look_check(); await _brief_check(); await _left_on_check()
+	if only == "" or only == "title": await _title_check(); await _title_look_check(); await _brief_check(); await _left_on_check(); await _old_out_check()
 	if only == "input": await _input_check()
 	if only == "" or only == "shop": await _shop_check()
 	if only == "" or only == "skill": await _skill_check()
@@ -271,6 +271,28 @@ func _left_on_check() -> void:
 		cv_held and cv != null and not cv.is_visible_in_tree() and main.state == "menu", [cv_held, cv.visible if cv != null else null, main.state])
 	Store.settings.toyMode = cv_mode
 	main.to_menu(); await _frames()
+
+## 1.85.1 (B-74, the owner's word again: "스테이지가 클리어된 계정으로 로그인을 하고, 로그아웃을 했을때 스테이지가 깬 상태로
+## 남아있는 버그를 수정해"): a device signed out by an earlier version may still hold an account's progress as its own, and the
+## 메인메뉴 asks once whether to start over (Cloud.clean_up). In a real window: the dialog whole on the screen (nothing off it,
+## squeezed or on another), 그대로 두기 the first key's answer (Enter keeps the progress), not asked again this run; 처음부터
+## clicked starts a new player's. The save left as found
+func _old_out_check() -> void:
+	var ui = main.ui; var C = Cloud; var keep_s: Dictionary = Store.save.duplicate(true)
+	main.to_title(); await _glided()
+	Store.set_mode("easy"); Store.save.money = 500; Store.save.cleared = [1, 2]; Store.persist()   # (this device's own, in the mode the box below goes into)
+	C.left_behind = true; ui.old_out_asked = false
+	await _click(ui.title_btns.easy); await _wait(0.4)
+	var q: Array = [ui.cur, ui.dlg_kind, ui.dlg_title.text, ui.dlg_ok.text, ui.dlg_cancel.text]
+	var q_first: bool = get_viewport().gui_get_focus_owner() == ui.dlg_cancel; var q_issues: Array = ui.audit()
+	await _key(KEY_ENTER); await _wait(0.3); var kept: Array = [ui.cur, int(Store.save.money), (Store.save.cleared as Array).duplicate(), C.left_behind]
+	await _esc(); await _glided(); await _click(ui.title_btns.easy); await _wait(0.4); var once: bool = ui.cur == "menu"
+	C.left_behind = true; ui.old_out_asked = false; await _esc(); await _glided(); await _click(ui.title_btns.easy); await _wait(0.4)
+	await _click(ui.dlg_ok); await _wait(0.3); var over: Array = [ui.cur, int(Store.save.money), (Store.save.cleared as Array).size(), C.left_behind]
+	check("1.85.1 (B-74): a device signed out by an earlier version is asked once on the 메인메뉴 whether to start over: in a real window the dialog is whole on the screen, 그대로 두기 the first key's answer (Enter keeps the progress, not asked again this run), 처음부터 clicked starts a new player's",
+		q == ["dlg", "old_out", "처음부터 시작할까요?", "처음부터", "그대로 두기"] and q_first and q_issues.is_empty() and kept == ["menu", 500, [1, 2], false] and once and over == ["menu", 0, 0, false],
+		[q, q_first, q_issues, kept, once, over])
+	C.left_behind = false; Store.save = keep_s; Store.fix_save(); Store.persist(); main.to_menu(); await _frames()
 
 ## the 초기화면's look in a real window (1.75.0, the owner's pick of its mockup: "어 이 시안대로 만들어"): the camera before the
 ## gantry crane, its trolley's underside just where the ropes to the name's container go up to; the boxes' steel and the name's
