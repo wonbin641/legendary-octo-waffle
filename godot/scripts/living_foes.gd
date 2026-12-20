@@ -53,7 +53,7 @@ static func ks(type: String):
 
 ## a new fight (ToyFoes.clear): no shots in the air, no squads, no flocks, nobody held in a bubble
 static func clear() -> void:
-	LivingShots.clear(); KsMarionette.reset(); KsBallerina.reset(); squads.clear(); flocks.clear(); trap = {}; kills = 0; blind = 0.0; blind_at = -99.0; _ids = 0; LivingFx.hush()
+	LivingShots.clear(); KsMarionette.reset(); KsBallerina.reset(); KsBubblefrog.reset(); squads.clear(); flocks.clear(); trap = {}; kills = 0; blind = 0.0; blind_at = -99.0; _ids = 0; LivingFx.hush()
 	rng.seed = 7170; fx_rng.seed = 7171
 
 # ---------------- made ----------------
@@ -146,10 +146,10 @@ static func head_of(cause: String) -> float:
 ## a move begun: it strikes on beat `beat` of a bar (0 the downbeat) at least `wind` bars from now (never under 0.75 bar: the
 ## warning's least), and its warning shows from now till then (LivingFx.telegraph: kind ring, line, cone or glint, at `at`,
 ## reaching r, toward `to`). The strike's play time is kept (WaltzClock.strike_at), never the music's
-static func start(e: Enemies.Foe, verb: String, beat: int, wind: float, tel := "", at := Vector3.ZERO, r := 0.0, to := Vector3.ZERO) -> void:
+static func start(e: Enemies.Foe, verb: String, beat: int, wind: float, tel := "", at := Vector3.ZERO, r := 0.0, to := Vector3.ZERO, half := 0.87) -> void:
 	var k := e.k; cancel(e)
 	k.verb = verb; k.strike = WaltzClock.strike_at(beat, maxf(0.75, wind) * WaltzClock.BAR); k.vt = 0.0
-	if tel != "": k.tel = LivingFx.telegraph(at, r, float(k.strike) - WaltzClock.game_t, tel, to)
+	if tel != "": k.tel = LivingFx.telegraph(at, r, float(k.strike) - WaltzClock.game_t, tel, to, half)
 ## whether its move's beat has come
 static func due(e: Enemies.Foe) -> bool: return str(e.k.verb) != "" and WaltzClock.game_t >= float(e.k.strike)
 ## seconds to its move's strike (below 0: past it)

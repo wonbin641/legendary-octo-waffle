@@ -313,6 +313,7 @@ func assist(o: Vector3, d: Vector3, max_ang: float, max_dist: float):
 		if not e.alive or not e.g.visible or e.ridden or (skip_calm and calm(e)): continue   # (never your own mount, 1.76.1)
 		var md := max_dist * (0.5 if (e.toy and toys.camo(e)) else 1.0)   # a plastic soldier gone still: aim help reaches half as far
 		for p in (e.down_parts if e.downed else e.parts):
+			if p.get("off", false): continue   # (1.90.0: a part that is not there now: a jester shut in its box, a frog's throat at rest)
 			var v := part_centre(e, p) - o; var dist := v.length()
 			if dist < 0.5 or dist > md: continue
 			var c := v.dot(d) / dist

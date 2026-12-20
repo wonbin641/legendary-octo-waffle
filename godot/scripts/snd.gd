@@ -19,6 +19,9 @@ var music_bus := -1
 var _music_lp: AudioEffectLowPassFilter
 var _lp_hz := -1.0
 var _lp_res := -1.0
+var _mix_bus := -1
+var _mix_lp: AudioEffectLowPassFilter   # the sounds' own low-pass (1.90.0: shut in a frog's giant bubble, the room muffled)
+var _mlp_hz := -1.0
 var _next := 0
 var volume := 0.7
 var sfx := 1.0   # 효과음 (1.74.0): the sounds' own level under 음량 (volume); the music has 음악 (Music.volume) instead
@@ -38,6 +41,8 @@ func _ready() -> void:
 	# the browser game's master compressor (threshold -14 dB, ratio 6, Web Audio's soft knee), fitted to what it measures
 	var comp := AudioEffectCompressor.new(); comp.threshold = -5.6; comp.ratio = 1.3; comp.gain = 0.74; comp.attack_us = 3000.0; comp.release_ms = 250.0
 	AudioServer.add_bus_effect(mix, comp)
+	_mix_bus = mix; _mix_lp = AudioEffectLowPassFilter.new(); _mix_lp.cutoff_hz = 20000.0; _mix_lp.resonance = 0.5
+	AudioServer.add_bus_effect(mix, _mix_lp); AudioServer.set_bus_effect_enabled(mix, 1, false)
 	for i in 12:
 		var b := mix + 1 + i; AudioServer.set_bus_name(b, "Voice%d" % i); AudioServer.set_bus_send(b, "Mix")
 		var pn := AudioEffectPanner.new(); AudioServer.add_bus_effect(b, pn); _panners.push_back(pn); _voice_bus.push_back(b)
@@ -140,6 +145,13 @@ const WEB_MIX := """window.__yarrSnd = (function (A) {
 		}
 		return true;
 	};
+	o.mixLow = (hz) => {   // the sounds' own low-pass, after the mix's compressor (1.90.0: shut in a frog's bubble)
+		if (!o.ready()) return false;
+		const m = A.buses[o.mix]; let f = m.__low;
+		if (!f) { f = A.ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.7; f.frequency.value = 20000; const c = m.__yarr; c.disconnect(); c.connect(f); f.connect(m._soloNode); m.__low = f; }
+		f.frequency.setTargetAtTime(Math.min(hz, 20000), A.ctx.currentTime, 0.05);
+		return true;
+	};
 	o.lowpass = (bus, hz, q) => {   // the music's bus: a low-pass, gliding to its new frequency; q its resonance (in dB, as Web Audio takes it)
 		const b = A.ctx && A.buses ? A.buses[bus] : null;
 		if (!b) return false;
@@ -188,6 +200,17 @@ func music_lowpass(hz: float, res := -1.0) -> void:
 		return
 	_music_lp.resonance = 0.5 if res < 0.0 else res
 	_music_lp.cutoff_hz = hz; AudioServer.set_bus_effect_enabled(music_bus, 0, hz < 18000.0)
+
+## the sounds' own low-pass (not the music's: music_lowpass), 20000 for none: Godot's filter after the mix's compressor, the
+## browser's own on the web (1.90.0: inside a frog's giant bubble the room is muffled)
+func sfx_lowpass(hz: float) -> void:
+	if absf(hz - _mlp_hz) < maxf(1.0, _mlp_hz * 0.01): return
+	_mlp_hz = hz
+	if _web != null:
+		if not _web.mixLow(hz): _mlp_hz = -1.0   # (the browser's audio not up yet: again next time)
+		return
+	if _mix_lp == null or _mix_bus < 0: return
+	_mix_lp.cutoff_hz = minf(hz, 20000.0); AudioServer.set_bus_effect_enabled(_mix_bus, 1, hz < 18000.0)
 
 ## a sound's takes: name.wav and name__1..3.wav
 func takes(name: String) -> Array:

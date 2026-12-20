@@ -546,13 +546,14 @@ var _tel_id := 0
 const LOOPS := ["toy_top_whine", "toy_mat_spin", "toy_lv_turntable", "toy_lv_airship_prop"]
 static func hush() -> void:
 	for n: String in LOOPS: Snd.loop(n, 0.0)
+	Snd.sfx_lowpass(20000.0)   # (a frog's bubble round you muffles the room: never left on)
 
 ## a warning: kind ring (at, reaching r), line (from at to `to`, r wide; in the air when either end is off the floor), cone
 ## (at, facing `to`, reaching r) or glint (on the toy at `at`, r across). It strikes strike_in seconds from now. Its id
 ## (cancel, tel_move), or -1 outside the living room
-static func telegraph(at: Vector3, r: float, strike_in: float, kind := "ring", to := Vector3.ZERO) -> int:
+static func telegraph(at: Vector3, r: float, strike_in: float, kind := "ring", to := Vector3.ZERO, half := 0.87) -> int:
 	if cur == null or not is_instance_valid(cur.G): return -1
-	return cur._tel_add(at, r, strike_in, kind, to)
+	return cur._tel_add(at, r, strike_in, kind, to, half)
 ## a warning called off (its toy was broken, knocked over, jammed): gone at once, no flash
 static func cancel(id: int) -> void:
 	if cur == null or id < 0: return
@@ -588,7 +589,7 @@ func _tel_node() -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.mesh = _quad(); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m := _shader(TEL); var c: Color = LivingArt.GOLD_WARN.srgb_to_linear(); m.set_shader_parameter("col", Vector3(c.r, c.g, c.b))
 	mi.material_override = m; G.add_child(mi); return mi
-func _tel_add(at: Vector3, r: float, strike_in: float, kind: String, to: Vector3) -> int:
+func _tel_add(at: Vector3, r: float, strike_in: float, kind: String, to: Vector3, half := 0.87) -> int:
 	_tel_id += 1
 	var n: MeshInstance3D = _tel_pool.pop_back() if not _tel_pool.is_empty() else _tel_node()
 	var beats := clampi(ceili(strike_in / WaltzClock.BEAT - 0.02), 1, 6)
@@ -597,6 +598,7 @@ func _tel_add(at: Vector3, r: float, strike_in: float, kind: String, to: Vector3
 	var m: ShaderMaterial = w.m
 	m.set_shader_parameter("kind", int(TEL_KINDS.get(kind, 0))); m.set_shader_parameter("slots", float(beats)); m.set_shader_parameter("dashes", float(beats))
 	m.set_shader_parameter("flash", 0.0); m.set_shader_parameter("fill", 0.0); m.set_shader_parameter("k", 0.6 if flash_less else 1.0)
+	m.set_shader_parameter("half_ang", half)   # (a cone's half angle: set every time, the nodes are pooled)
 	n.visible = true; _tels.push_back(w); _tel_place(w)
 	return _tel_id
 func _tel_free(i: int) -> void:
@@ -667,7 +669,20 @@ static var _film_in: ShaderMaterial = null
 static func film_mat() -> ShaderMaterial:
 	if _film == null: _film = _shader(FILM)
 	return _film
-## ...the bubble round you, from inside: fainter (you see out through it)
+## ...the bubble round you, from inside (1.90.0: a frog's giant bubble): a rainbow film round the edge of your view, swirling,
+## clear in its middle (you see out through it, and shoot); drawn on a small ball round your eye, over everything
+const FILM_IN := """shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, cull_front, shadows_disabled, fog_disabled;
+uniform float k = 1.0;
+void fragment() {
+	vec2 q = SCREEN_UV * 2.0 - 1.0; float asp = VIEWPORT_SIZE.x / VIEWPORT_SIZE.y; q.x *= asp;
+	float r = length(q) / length(vec2(asp, 1.0)); float edge = smoothstep(0.35, 1.0, r); float ang = atan(q.y, q.x);
+	float ph = (r * 2.2 + sin(ang * 3.0 + TIME * 0.7) * 0.15 + TIME * 0.12) * 6.2832;
+	vec3 iri = 0.5 + 0.5 * cos(vec3(ph, ph + 2.094, ph + 4.188));
+	float swirl = 0.75 + 0.25 * sin(ang * 5.0 - TIME * 1.3 + r * 9.0);
+	ALBEDO = iri * edge * edge * swirl * 0.35 * k + vec3(0.015) * edge * k;
+}
+"""
 static func film_inside() -> ShaderMaterial:
-	if _film_in == null: _film_in = _shader(FILM); _film_in.set_shader_parameter("alpha_k", 0.3)
+	if _film_in == null: _film_in = _shader(FILM_IN)
 	return _film_in
