@@ -133,7 +133,34 @@ const KITCHEN_EDGES := [
 	["fridge_top", "stove_counter", true, "high"], ["fridge_top", "fridge_mid", true, "high"],
 	["island_top", "fridge_mid", false, "high"], ["island_top", "sink_top", false, "high"], ["upper_hood", "upper_east", false, "high"],
 ]
-static func graph_of(mid: String) -> Array: return [KITCHEN_NODES, KITCHEN_EDGES] if mid == MAP_KITCHEN else [NODES, EDGES]
+## (1.88.0, the owner's guide for 5-2) the yard's waypoints (ToyYard), the guide's twelve where it put them: the lawn south of the
+## truck's round and the two corners of it, the lawn south of the fountain's terrace and north of it; the terrace's paving by the
+## pool; the wooden deck (west), the tool shed's lid (east) and the raised vegetable bed beside it; the potting bench along the
+## north wall, at its west end, its middle and its east end
+const YARD_NODES := {
+	"south_mid": Vector3(0, 0, 58), "south_west": Vector3(-36, 0, 44), "south_east": Vector3(36, 0, 44), "center_low": Vector3(0, 0, 18), "north_floor": Vector3(0, 0, -34),
+	"fountain_mid": Vector3(0, 4, -2), "west_deck": Vector3(-48, 10.5, -6), "east_shed": Vector3(48, 10.5, -6), "east_garden": Vector3(46, 4, 16),
+	"north_shelf_w": Vector3(-44, 21, -56), "north_shelf_c": Vector3(0, 21, -56), "north_shelf_e": Vector3(44, 21, -56),
+}
+## its ways ([from, to, one way, kind]): on the lawn round the terrace (the floor's: a robot's); the guide's three one way, the
+## clothesline from the bench's west end down to the deck and the garden hose from its east end to the shed ("zip"), the
+## catapult on the lawn south-west of the terrace onto the deck (the guide's trowel, drawn as the room's catapult: "fly"), and one
+## more, the toadstools and the upturned pot north of it up to the bench's middle ("fly"); up and down both ways, the deck's
+## stairs, the bridge of floating treads from the terrace to the deck, the terrace's steps, the plant stand onto the vegetable
+## bed, the stacked bricks from it to the shed's lid, the paving slabs stacked from the deck to the bench and the plank from the
+## shed's lid to it; along the bench
+const YARD_EDGES := [
+	["south_mid", "south_west"], ["south_mid", "south_east"], ["south_mid", "center_low"], ["south_west", "north_floor"], ["south_east", "north_floor"],
+	["north_shelf_w", "west_deck", true, "zip"], ["north_shelf_e", "east_shed", true, "zip"], ["center_low", "west_deck", true, "fly"], ["north_floor", "north_shelf_c", true, "fly"],
+	["south_west", "west_deck", false, "high"], ["fountain_mid", "west_deck", false, "high"], ["center_low", "fountain_mid", false, "high"], ["south_east", "east_garden", false, "high"],
+	["east_garden", "east_shed", false, "high"], ["west_deck", "north_shelf_w", false, "high"], ["east_shed", "north_shelf_e", false, "high"],
+	["north_shelf_w", "north_shelf_c", false, "high"], ["north_shelf_c", "north_shelf_e", false, "high"],
+]
+static func graph_of(mid: String) -> Array:
+	match mid:
+		MAP_KITCHEN: return [KITCHEN_NODES, KITCHEN_EDGES]
+		MAP_YARD: return [YARD_NODES, YARD_EDGES]
+	return [NODES, EDGES]
 
 func build_graph() -> void:
 	var gr := graph_of(map_id)

@@ -14,11 +14,13 @@ const NAMES := [["책장", -34.0, -63.0], ["옷장", 28.0, -62.0], ["책상", -4
 const BED := [10.0, -30.0, 62.0, 30.0, 4.0]   # under the bed: [minx, minz, maxx, maxz] and below this height (the frame is at 4.4)
 static func under_bed(p: Vector3) -> bool: return rug_on and p.x > BED[0] and p.x < BED[2] and p.z > BED[1] and p.z < BED[3] and p.y < BED[4]
 ## whether the map built last is this room (1.87.0: 5-1's kitchen, ToyKitchen, sets it false: no rug there, no bunk bed, and
-## what lies about lies on its tiles; the room's build sets it again)
+## what lies about lies on its tiles; 5-2's yard, ToyYard, as well, 1.88.0; the room's build sets it again)
 static var rug_on := true
 ## a place to hide on the map built last, for the march's quiet verse (Main.music_for): under the bunk bed here, under the
-## kitchen's island there
-static func hiding(p: Vector3) -> bool: return under_bed(p) if rug_on else ToyKitchen.under_island(p)
+## kitchen's island there, under the yard's deck or its potting bench (1.88.0)
+static func hiding(p: Vector3) -> bool:
+	if rug_on: return under_bed(p)
+	return ToyYard.under_cover(p) if RoomArt.map == "yard" else ToyKitchen.under_island(p)
 ## how high the rug's top lies over the floor at a place (it is drawn, not stood on: feet sink into its pile; what is left
 ## lying about lies on top of it)
 const RUG := [-46.0, 34.0, 46.0, 66.0]   # its edge [minx, minz, maxx, maxz]: 0.08 thick; three metres in (two at the ends), 0.1

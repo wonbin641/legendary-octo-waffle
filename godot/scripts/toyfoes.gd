@@ -169,6 +169,7 @@ func _spots(SR: World.Rng, placed: Array) -> Callable:
 ## a hundred toys about the room, each kind where it fights best. the same every time
 func populate(put: Callable, SR: World.Rng) -> void:
 	if world.toy is ToyKitchen: populate_kitchen(put, SR); return
+	if world.toy is ToyYard: populate_yard(put, SR); return
 	var at := _spots(SR, [])
 	var B := ToyRoom.BED_Y; var D := ToyRoom.DESK_Y; var U := ToyRoom.BUNK_Y; var S := ToyRoom.SHELF_Y; var W := ToyRoom.WARD_Y
 	var n := 0
@@ -248,6 +249,55 @@ func populate_kitchen(put: Callable, SR: World.Rng) -> void:
 	while n < 100:
 		var p = at.call(ix0, ix1, iz0, iz1, C, 2.0)
 		if p == null: p = at.call(-44.0, 44.0, -48.0, 48.0, 0.0, 2.0)
+		if p == null: break
+		put.call("soldier", p, {"role": "trooper", "tint": n % 2}); n += 1
+
+## (1.88.0) a hundred toys about 5-2's yard, by the owner's guide: a few snipers on the bench along the wall (the yard is
+## open, its long sight lines broken by the fountain, the pots and the shed), troopers on the lawn, the terrace, the deck,
+## the shed's lid and in the vegetable bed (clear of the roses), and down in the shade under the deck and the bench; the
+## wind-up robots out on the lawn, more of them than indoors (room to run at you), a soldier on guard by each; the brick
+## figures about the lawn and in the shade. Never on the truck's track (inside its round or north of it)
+func populate_yard(put: Callable, SR: World.Rng) -> void:
+	var at := _spots(SR, [])
+	var S := ToyYard.SHELF_Y; var D := ToyYard.DECK_Y; var T := ToyYard.STONE_Y
+	var deck := [-68.0, -32.0, -28.0, 18.0]; var lid := [40.0, 62.0, -28.0, -4.0]; var terrace := [-10.0, 10.0, -5.0, 15.0]
+	var lawn_n := [-28.0, 30.0, -48.0, -10.0]; var lawn_e := [13.0, 30.0, -6.0, 22.0]; var lawn_s := [-36.0, 36.0, 32.0, 56.0]
+	var under_d := [-68.0, -32.0, -28.0, 18.0]; var under_b := [-66.0, 66.0, -68.0, -52.5]; var veg := [40.0, 58.0, 7.5, 20.5]
+	var pick := func(r: Array, y: float, gap: float, rad := 0.6): return at.call(r[0], r[1], r[2], r[3], y, gap, rad)
+	# plastic soldiers: a few snipers on the bench, troopers everywhere else
+	for i in 4: put.call("soldier", at.call(-64.0, 64.0, -64.0, -52.0, S, 14.0), {"role": "sniper", "tint": i % 2})
+	for i in 5: put.call("soldier", pick.call(terrace, T, 3.0), {"role": "trooper", "tint": i % 2})
+	for i in 6: put.call("soldier", pick.call(deck, D, 3.0), {"role": "trooper", "tint": i % 2})
+	for i in 3: put.call("soldier", pick.call(lid, D, 3.0), {"role": "trooper", "tint": i % 2})
+	for i in 3: put.call("soldier", pick.call(veg, T, 3.0), {"role": "trooper", "tint": i % 2})
+	for i in 6: put.call("soldier", pick.call(lawn_s, 0.0, 4.0), {"role": "trooper", "tint": i % 2})
+	for i in 4: put.call("soldier", pick.call(lawn_n, 0.0, 4.0), {"role": "trooper", "tint": i % 2})
+	for i in 3: put.call("soldier", pick.call(under_d, 0.0, 4.0), {"role": "trooper", "tint": i % 2})
+	# action figures: the deck, the terrace, the shed's lid, along the bench's front, the lawn
+	for i in 5: put.call("figure", pick.call(deck, D, 4.0), {"role": "smg" if i % 2 else "shotgun", "tint": i})
+	for i in 4: put.call("figure", pick.call(terrace, T, 4.0), {"role": "shotgun" if i % 2 else "smg", "tint": i + 1})
+	for i in 3: put.call("figure", pick.call(lid, D, 4.0), {"role": "smg" if i % 2 else "shotgun", "tint": i + 2})
+	for i in 3: put.call("figure", at.call(-60.0, 60.0, -58.0, -52.0, S, 6.0), {"role": "shotgun" if i % 2 else "smg", "tint": i + 3})
+	for i in 5: put.call("figure", pick.call(lawn_e if i % 2 else lawn_n, 0.0, 4.0), {"role": "smg" if i % 2 else "shotgun", "tint": i + 4})
+	# wind-up robots out on the lawn (south inside the truck's round, north before the bench, east by the bed), a guard by each
+	for i in 14:
+		var r: Array = lawn_s if i < 7 else (lawn_n if i < 11 else lawn_e)
+		var p = pick.call(r, 0.0, 6.0, 0.8)
+		if p == null: continue
+		var unit = put.call("rc", p, {"tint": i % 6})
+		if unit == null: continue
+		var gx: float = p.x; var gz: float = p.z; var guard = at.call(gx - 3.5, gx + 3.5, gz - 3.5, gz + 3.5, 0.0, 1.6, 0.6)
+		if guard != null: put.call("soldier", guard, {"role": "guard", "tint": i % 2})
+	# brick figures: the lawn before the bench, in the shade under the deck and the bench, the lawn by the bed
+	for i in 6: put.call("brick", pick.call(lawn_n, 0.0, 3.0), {"tint": i})
+	for i in 4: put.call("brick", pick.call(under_d, 0.0, 3.0), {"tint": i + 1})
+	for i in 4: put.call("brick", pick.call(under_b, 0.0, 3.0), {"tint": i + 2})
+	for i in 4: put.call("brick", pick.call(lawn_e, 0.0, 3.0), {"tint": i + 3})
+	# anyone who found no room in their own corner goes on the lawn before the bench, or the deck
+	var n := en.list.size()
+	while n < 100:
+		var p = pick.call(lawn_n, 0.0, 2.0)
+		if p == null: p = pick.call(deck, D, 2.0)
 		if p == null: break
 		put.call("soldier", p, {"role": "trooper", "tint": n % 2}); n += 1
 

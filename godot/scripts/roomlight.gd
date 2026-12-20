@@ -19,9 +19,14 @@ const N := Vector3i(70, 46, 70)
 const REACH := 16.0
 const PATH := "res://data/room_light.res"
 const KITCHEN_PATH := "res://data/kitchen_light.res"   # (1.87.0: 5-1's kitchen, on the same grid)
-## the map whose light is read (RoomArt.use sets it): "room" or "kitchen"
+const YARD_PATH := "res://data/yard_light.res"         # (1.88.0: 5-2's yard, on the same grid: under the open sky)
+## the map whose light is read (RoomArt.use sets it): "room", "kitchen" or "yard"
 static var map := "room"
-static func path_of(m: String) -> String: return KITCHEN_PATH if m == "kitchen" else PATH
+static func path_of(m: String) -> String:
+	match m:
+		"kitchen": return KITCHEN_PATH
+		"yard": return YARD_PATH
+	return PATH
 
 ## the cells' openness, 0 to 255: a cell at x, y, z (counted from LO) at (y * N.z + z) * N.x + x, three bytes each (+x, +y, +z;
 ## and -x, -y, -z): the rows of a picture by z, its layers by y

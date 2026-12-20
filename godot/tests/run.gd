@@ -24,7 +24,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "yard"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -184,6 +184,7 @@ func _only(names: String) -> void:
 			"replay": _replay_line()
 			"steps": _steps()
 			"kitchen": _kitchen()
+			"yard": _yard()
 	_finish()
 
 ## the hand's letters: Jua cut down to the game's own (tools/make_toy_font.py), so a new word on the screen can want a letter
@@ -565,15 +566,15 @@ func _ready() -> void:
 	Store.save.cleared = [13]; ul_6.push_back(Store.stage_open(16)); ul_6n.push_back(Store.next_stages(13)); Store.save.cleared = []
 	Store.save.cleared = [4]; var ul_4 := [Store.stage_open(14), Store.stage_open(15)]; Store.save.cleared = [4, 14]; ul_4.push_back(Store.stage_open(15)); var ul_4n := [Store.next_stages(4), Store.next_stages(14), Store.next_stages(15)]; Store.save.cleared = []
 	final_check("the five main stages (1 to 5) and stage 6's first place (6-1) are open from the start; a side stage opens when the one before it is cleared (1-1 after 1, 1-2 after 1-1, 3-1 after 3, 3-2 after 3-1), and a stage once cleared stays open",
-		Store.STAGE_ORDER.size() == 17 and Store.playable().size() == 16 and ul_open == [1, 2, 3, 4, 9, 10] and ul_1 == [true, false, true] and ul_3 == [true, false, true] and ul_kept == [true, true, false, false] and not Store.stage_open(17), [ul_open, ul_1, ul_3, ul_kept])
+		Store.STAGE_ORDER.size() == 18 and Store.playable().size() == 17 and ul_open == [1, 2, 3, 4, 9, 10] and ul_1 == [true, false, true] and ul_3 == [true, false, true] and ul_kept == [true, true, false, false] and not Store.stage_open(17), [ul_open, ul_1, ul_3, ul_kept])
 	final_check("stage 4 is three parts on the one ship (4-1 the corridor, 4-2 the bridge, 4-3 the main hall): 4-1 is open as a main stage is (it keeps stage 4's own number: a stage 4 cleared before is 4-1's), 4-2 opens once 4-1 is cleared, 4-3 once 4-2 is; after 4-3 comes stage 5",
 		[4, 14, 15].map(func(s4): return Store.STAGE_TAG[s4]) == ["4-1", "4-2", "4-3"] and [4, 14, 15].map(func(s4): return Store.ship(s4)) == ["corr", "bridge", "hall"] and [4, 14, 15].all(func(s4): return Store.map_of(s4) == 4)
 		and Store.map_of(9) == 9 and Store.ship(9) == "" and not Store.NEEDS.has(4) and Store.NEEDS[14] == 4 and Store.NEEDS[15] == 14 and ul_4 == [true, false, true] and ul_4n == [[14], [15], [9]]
 		and Store.STAGE_ORDER.slice(7, 10) == [4, 14, 15] and Game.STAGES[14].enemy == "robot" and Game.STAGES[15].enemy == "robot" and Game.BOSS.has(15) and not Game.BOSS.has(4) and not Game.BOSS.has(14), [ul_4, ul_4n])
 	final_check("stage 6 is the peoples' places (6-1 the elves' wood, 6-2 the plain where all four peoples meet, 6-3 the orcs', and the demons' two: 6-A the road to the fallen tower, 6-B the obsidian altar): 6-2 opens once 6-1 is cleared, 6-A once 6-2 is, 6-B once 6-A is; 6-3, not made yet, is named on the board and does not open",
 		[10, 11, 12, 13, 16].map(func(s6): return Store.STAGE_TAG[s6]) == ["6-1", "6-2", "6-3", "6-A", "6-B"] and [10, 11, 12, 13, 16].map(func(s6): return Store.realm(s6)) == ["elf", "plain", "orc", "demon", "demon"] and Store.realm(9) == ""
-		and Store.ST_ROAD == 13 and Store.ST_ALTAR == 16 and Store.STAGE_ORDER.slice(12) == [10, 11, 12, 13, 16]
-		and not Store.NEEDS.has(10) and Store.NEEDS[11] == 10 and Store.NEEDS[12] == 11 and Store.NEEDS[13] == 11 and Store.NEEDS[16] == 13 and Store.SOON == [12, 18, 19]
+		and Store.ST_ROAD == 13 and Store.ST_ALTAR == 16 and Store.STAGE_ORDER.slice(13) == [10, 11, 12, 13, 16]
+		and not Store.NEEDS.has(10) and Store.NEEDS[11] == 10 and Store.NEEDS[12] == 11 and Store.NEEDS[13] == 11 and Store.NEEDS[16] == 13 and Store.SOON == [12, 19]
 		and ul_6 == [true, true, false, false, false, true, false, true] and ul_6n == [[10], [11], [13], [16]]
 		and Game.STAGES[10].enemy == "elf" and Game.STAGES[11].enemy == "realm" and Game.STAGES[12].enemy == "orc" and Game.STAGES[13].enemy == "demon" and Game.STAGES[16].enemy == "demon", [ul_6, ul_6n])
 	Store.save = keep_save; Store.settings.dev = keep_dev
@@ -5612,6 +5613,7 @@ func _ready() -> void:
 	_replay_line()   # (1.85.0: a replay's result sheet says nothing of money)
 	_steps()   # (1.85.0: your boot prints in stage 1's snow, in a world of its own)
 	_kitchen()   # (1.87.0: stage 5-1, the kitchen, in a world of its own; then the room as it was)
+	_yard()   # (1.88.0: stage 5-2, the yard, in a world of its own; then the kitchen and the room as they were)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -12301,16 +12303,16 @@ func _steps_walk(w: World, bp: BootPrints, run: bool, ticks: int) -> Array:
 func _kitchen() -> void:
 	reset_test_state()
 	var keep_save: Dictionary = Store.save; var keep_dev: bool = Store.settings.dev
-	# ---- where it stands: next after the room, opened by it; 5-2 and 5-3 named, not made yet
+	# ---- where it stands: next after the room, opened by it; 5-2 after it (made in 1.88.0: _yard), 5-3 named, not made yet
 	Store.save = Store.save0(); Store.settings.dev = false
 	var st_open := [Store.stage_open(17)]; Store.save.cleared = [9]; st_open.push_back(Store.stage_open(17)); var nx9: Array = Store.next_stages(9)
 	Store.save.cleared = [17]; st_open.push_back(Store.stage_open(17)); var nx17: Array = Store.next_stages(17)
 	Store.settings.dev = true; var dev_open := [Store.stage_open(17), Store.stage_open(18), Store.stage_open(19)]; Store.settings.dev = false
 	Store.save = keep_save; Store.settings.dev = keep_dev
-	check("stage 5-1 (1.87.0, the owner's guide): the kitchen, stage 17, of the toys' world as the room is; next after the room in the order, its tag 5-1; it opens once the room is cleared and stays open once cleared itself; 5-2 (the yard) and 5-3 (the bathroom) named, not made yet: off the board, never open, not even in developer mode",
+	check("stage 5-1 (1.87.0, the owner's guide): the kitchen, stage 17, of the toys' world as the room is; next after the room in the order, its tag 5-1; it opens once the room is cleared and stays open once cleared itself; after it 5-2 (the yard, made in 1.88.0, the owner's guide: it opens once the kitchen is cleared); 5-3 (the bathroom) named, not made yet: off the board, never open, not even in developer mode",
 		Store.ST_TOY_KITCHEN == 17 and Store.is_toy(17) and Store.toy_map(17) == "kitchen" and Store.toy_map(9) == "room" and not Store.is_toy(10)
 		and Store.STAGE_ORDER.find(17) == Store.STAGE_ORDER.find(9) + 1 and Store.STAGE_TAG[17] == "5-1" and Store.STAGE_TAG[18] == "5-2" and Store.STAGE_TAG[19] == "5-3"
-		and st_open == [false, true, true] and nx9 == [10, 17] and nx17 == [] and dev_open == [true, false, false] and Store.playable().has(17) and not Store.STAGE_ORDER.has(18) and not Store.STAGE_ORDER.has(19)
+		and st_open == [false, true, true] and nx9 == [10, 17] and nx17 == [18] and dev_open == [true, true, false] and Store.playable().has(17) and Store.STAGE_ORDER.find(18) == Store.STAGE_ORDER.find(17) + 1 and not Store.STAGE_ORDER.has(19)
 		and int(Game.STAGES[17].goal) == 100 and Ui.BUILT.has(17) and Ui.NODE_AT[17] == [4, 1] and Ui.TRACKS.has([9, 17]) and Ui.board_rows() == 4 and Ui.NOTE.has(17), [st_open, nx9, nx17, dev_open])
 	# ---- the kitchen built for it: the sweep, whatever the room is set to (no team mode is offered there yet)
 	var w := World.new(); add_child(w); w.build_stage(1)
@@ -12536,5 +12538,288 @@ func _kitchen() -> void:
 	mu.zoom = 1.0; mu.queue_free(); Store.save = keep_b; Store.settings = keep_s
 	check("the 작전 board with 5-1 under 5 (1.87.0): four rows now (6-2 and 6-3, 6-A and 6-B a row lower), three columns at a time on two pages on a phone's and a tablet's enlarged, all six on a computer's; at each size every stage on a page, inside the board, none over another, each 44 points or more, the names whole where two lines fit",
 		grid_bad.is_empty(), grid_bad if not grid_bad.is_empty() else rows_h)
+	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
+	reset_test_state()
+
+## stage 5-2, the yard (1.88.0, B-81 and B-82: the owner's guide, "야르 07 — 장난감 세계 마당(1단계) 제작 지시서", "스테이지5-2야.
+## 최고화질 3d 모델링과 최고화질 그래픽으로만들어."): where it stands on the board and in the order, the yard built for it (ToyYard
+## and YardArt), its hundred toys, its potion boxes, its ways (walked as a player steers), its gimmicks, its light; then the
+## kitchen and the room begun after it as they were, their records apart from its. Alone too ("-- --only=yard"): it sets up all
+## it uses, on a world of its own
+func _yard() -> void:
+	reset_test_state()
+	var keep_save: Dictionary = Store.save; var keep_dev: bool = Store.settings.dev
+	# ---- where it stands: next after the kitchen, opened by it; 5-3 (the bathroom) after it, named, not made yet
+	Store.save = Store.save0(); Store.settings.dev = false
+	var st_open := [Store.stage_open(18)]; Store.save.cleared = [9]; st_open.push_back(Store.stage_open(18)); Store.save.cleared = [9, 17]; st_open.push_back(Store.stage_open(18))
+	Store.save.cleared = [18]; st_open.push_back(Store.stage_open(18)); var nx17: Array = Store.next_stages(17); var nx18: Array = Store.next_stages(18)
+	Store.settings.dev = true; var dev_open := [Store.stage_open(18), Store.stage_open(19)]; Store.settings.dev = false
+	Store.save = keep_save; Store.settings.dev = keep_dev
+	check("stage 5-2 (1.88.0, the owner's guide): the yard, stage 18, of the toys' world as the room and the kitchen are; next after the kitchen in the order, its tag 5-2; it opens once the kitchen is cleared and stays open once cleared itself; 5-3 (the bathroom) after it, named, not made yet (never open, not even in developer mode); on the 작전 board under 5-1 (6-A a row lower, under it; 6-B to 6-A's left), its notes and its tracks, nothing to win but the stage (Meta)",
+		Store.ST_TOY_YARD == 18 and Store.is_toy(18) and Store.toy_map(18) == "yard" and Store.toy_map(17) == "kitchen" and Store.STAGE_ORDER.find(18) == Store.STAGE_ORDER.find(17) + 1 and Store.STAGE_TAG[18] == "5-2"
+		and st_open == [false, false, true, true] and nx17 == [18] and nx18 == [] and dev_open == [true, false] and Store.playable().has(18) and Store.SOON == [12, 19] and int(Store.NEEDS[18]) == 17
+		and int(Game.STAGES[18].goal) == 100 and Ui.BUILT.has(18) and Ui.NODE_AT[18] == [4, 2] and Ui.NODE_AT[13] == [4, 3] and Ui.NODE_AT[16] == [3, 3] and Ui.TRACKS.has([17, 18]) and Ui.board_rows() == 4 and Ui.NOTE.has(18)
+		and Meta.spec(18) == {"all": [], "any": []}, [st_open, nx17, nx18, dev_open])
+	# ---- the yard built for it: the sweep, whatever the room is set to (no team mode is offered there yet)
+	var w := World.new(); add_child(w); w.build_stage(1)
+	var cam := Camera3D.new(); add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr
+	pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
+	Store.settings.toyMode = "rush"; var t0 := Time.get_ticks_msec(); gm.begin(18); var build_ms := Time.get_ticks_msec() - t0; Store.settings.toyMode = "sweep"
+	var K := w.toy as ToyYard
+	check("5-2 is played in the yard (ToyYard), the sweep of its hundred toys alone (no team mode offered there yet, the room set to one or not): drawn and lit as the yard (RoomArt's and RoomLight's map the yard's) under a sky of its own, no rug in it (its shade is under the deck and the bench), more than 200 things in the way",
+		K != null and K.tm == null and gm.tm == null and not ToyMatch.offered(18) and RoomArt.map == "yard" and RoomLight.map == "yard" and not ToyRoom.rug_on and Phys.colliders.size() > 200 and gm.goal == 100
+		and w.dome.material_override == YardArt.sky(), ["%d ms" % build_ms, Phys.colliders.size(), K, gm.tm, RoomArt.map, RoomLight.map, ToyRoom.rug_on, gm.goal])
+	# ---- its hundred toys, the guide's mix: 48 plastic soldiers (30 troopers, 4 snipers up on the bench, 14 guarding the
+	# wind-up robots), 20 action figures, 14 wind-up robots, 18 brick figures; on every level, none near where you come down,
+	# none on the truck's track nor in the roses
+	var kinds := {}; var roles := {}; var near_start := 0; var on_track := 0; var in_roses := 0; var bands := {}
+	for e in en.list:
+		kinds[e.type] = int(kinds.get(e.type, 0)) + 1
+		if e.type == "soldier": roles[str(e.k.get("role", "?"))] = int(roles.get(str(e.k.get("role", "?")), 0)) + 1
+		if Vector2(e.pos.x, e.pos.z - 58.0).length() < 16.0: near_start += 1
+		if e.pos.y < 0.5 and K.track_d(e.pos.x, e.pos.z) < 3.0: on_track += 1
+		for r: Vector2 in ToyYard.ROSES:
+			if absf(e.pos.y - ToyYard.STONE_Y) < 0.5 and Vector2(e.pos.x - r.x, e.pos.z - r.y).length() < ToyYard.ROSE_R + 0.5: in_roses += 1
+		var band := "lawn" if e.pos.y < 1.0 else ("stone" if e.pos.y < 7.0 else ("deck" if e.pos.y < 15.0 else "bench"))
+		bands[band] = int(bands.get(band, 0)) + 1
+	check("its hundred toys (the guide's mix): 48 plastic soldiers (30 troopers, 4 snipers up on the bench, 14 guarding the wind-up robots), 20 action figures, 14 wind-up robots, 18 brick figures; on the lawn, the terrace and the bed, the deck and the shed's lid, and up on the bench, none within 16 m of where you come down, none on the truck's track nor in the roses",
+		en.list.size() == 100 and kinds == {"soldier": 48, "figure": 20, "rc": 14, "brick": 18} and roles == {"trooper": 30, "sniper": 4, "guard": 14} and near_start == 0 and on_track == 0 and in_roses == 0
+		and int(bands.get("lawn", 0)) >= 30 and int(bands.get("stone", 0)) >= 8 and int(bands.get("deck", 0)) >= 12 and int(bands.get("bench", 0)) >= 4, [en.list.size(), kinds, roles, near_start, on_track, in_roses, bands])
+	# ---- its potion boxes: on its levels, none on the truck's track, in the roses, on a toadstool or where you come down
+	var crate_bad: Array = []; var crate_lv := {}
+	for cr: Dictionary in w.crates:
+		var cp := Vector3(float(cr.x), float(cr.y), float(cr.z)); crate_lv[snappedf(cp.y, 0.1)] = int(crate_lv.get(snappedf(cp.y, 0.1), 0)) + 1
+		if Vector2(cp.x, cp.z - 58.0).length() < 9.0 or (cp.y < 0.5 and K.track_d(cp.x, cp.z) < 3.2): crate_bad.push_back(cp)
+		for r: Vector2 in ToyYard.ROSES:
+			if absf(cp.y - ToyYard.STONE_Y) < 0.5 and Vector2(cp.x - r.x, cp.z - r.y).length() < ToyYard.ROSE_R + 0.9: crate_bad.push_back(cp)
+		for p: Array in ToyYard.PADS:
+			if absf(cp.y - float(p[1])) < 0.5 and Vector2(cp.x - float(p[0]), cp.z - float(p[2])).length() < 2.6: crate_bad.push_back(cp)
+	check("its %d potion boxes, as in every other stage: on the lawn, the terrace and the bed, the deck and the shed's lid, and the bench, none on the truck's track, in the roses, on a toadstool or within 9 m of where you come down" % ToyYard.CRATES,
+		w.crates.size() == ToyYard.CRATES and crate_bad.is_empty() and crate_lv.size() >= 3, [w.crates.size(), crate_bad, crate_lv])
+	# (the potion boxes taken away from here on: they stand where the seed puts them and are broken open in play; the ways below are the yard's own)
+	for cr: Dictionary in w.crates: Phys.remove_collider(cr.b)
+	# ---- what fixed thing stands where (the potion boxes left out): its top under a place, and room to stand on it
+	var top_at := func(x: float, y: float, z: float) -> float:
+		var gy := 0.0
+		for b: Phys.Box in Phys.colliders:
+			if b.ref != null or b.step or x + 0.3 <= b.minx or x - 0.3 >= b.maxx or z + 0.3 <= b.minz or z - 0.3 >= b.maxz: continue
+			if b.maxy <= y + 0.06 and b.maxy > gy: gy = b.maxy
+		return gy
+	var free_at := func(x: float, y: float, z: float) -> bool:
+		for b: Phys.Box in Phys.colliders:
+			if b.ref != null or b.step: continue
+			if x + Player.R <= b.minx or x - Player.R >= b.maxx or z + Player.R <= b.minz or z - Player.R >= b.maxz or y + Player.HEIGHT <= b.miny or y >= b.maxy - 0.001: continue
+			return false
+		return true
+	# ---- the ways a team mode's toys would walk here (the guide's waypoints and ways, ToyMatch.YARD_NODES and YARD_EDGES), as the
+	# yard's build makes them (before the truck first moves): each waypoint on the yard at its height with room to stand, the
+	# lawn's ways clear for a wind-up robot's body both ways (adj_floor), the guide's ways down and up one way only, the bench's
+	# straight walks
+	var mt := ToyMatch.new(); mt.map_id = ToyMatch.MAP_YARD; mt.mode = ToyMode.new(); mt.build_graph()
+	var fl_bad: Array = []; var wp_bad := {}; var one_bad: Array = []; var hi_bad: Array = []
+	for e: Array in ToyMatch.YARD_EDGES:
+		var pa: Vector3 = ToyMatch.YARD_NODES[e[0]]; var pb: Vector3 = ToyMatch.YARD_NODES[e[1]]; var one: bool = e.size() > 2 and e[2]
+		var kd: String = e[3] if e.size() > 3 else ""   # (a way of its own kind: the clothesline down from the bench, the slabs up and down beside it)
+		var back: bool = (mt.adj[e[1]] as Array).any(func(ed): return ed[0] == e[0] and ed[2] == kd)
+		if one == back: one_bad.push_back([e[0], e[1], kd])
+		if pa.y < 0.5 and pb.y < 0.5:
+			for ab: Array in [[e[0], e[1]], [e[1], e[0]]]:
+				if not mt.adj_floor.has(ab[0]) or not (mt.adj_floor[ab[0]] as Array).any(func(ed): return ed[0] == ab[1]): fl_bad.push_back(ab)
+		elif not one and absf(pa.y - pb.y) < 0.5 and not mt.walkable(pa, pb): hi_bad.push_back([e[0], e[1]])
+	for n: String in ToyMatch.YARD_NODES:
+		var q: Vector3 = ToyMatch.YARD_NODES[n]; var qy: float = top_at.call(q.x, q.y + 1.2, q.z)
+		if absf(qy - q.y) > 0.01 or not free_at.call(q.x, q.y, q.z): wp_bad[n] = qy
+	var guide_one := [["north_shelf_w", "west_deck", "zip"], ["north_shelf_e", "east_shed", "zip"], ["center_low", "west_deck", "fly"], ["north_floor", "north_shelf_c", "fly"]].all(func(ab: Array) -> bool:
+		return (mt.adj[ab[0]] as Array).any(func(ed): return ed[0] == ab[1] and ed[2] == ab[2]) and not (mt.adj[ab[1]] as Array).any(func(ed): return ed[0] == ab[0] and ed[2] == ab[2]))
+	check("the ways a team mode's toys would walk here (the guide's 12 waypoints and their ways): each waypoint on the yard at its height with room to stand; the lawn's ways clear for a wind-up robot's body (%.1f m either side) both ways; the guide's four one way (the clothesline from the bench down to the deck, the hose from it down to the shed, the catapult onto the deck, the toadstools and the pot up to the bench's middle); the bench straight walks both ways" % ToyMatch.BOT_BODY,
+		ToyMatch.YARD_NODES.size() == 12 and wp_bad.is_empty() and fl_bad.is_empty() and one_bad.is_empty() and hi_bad.is_empty() and guide_one and mt.adj_floor.size() == 5 and ToyMatch.graph_of(ToyMatch.MAP_YARD)[0] == ToyMatch.YARD_NODES
+		and ToyMatch.graph_of(ToyMatch.MAP_KITCHEN)[0] == ToyMatch.KITCHEN_NODES and ToyMatch.graph_of(ToyMatch.MAP_ROOM)[0] == ToyMatch.NODES,
+		[wp_bad, fl_bad, one_bad, hi_bad, guide_one, mt.adj_floor.keys()])
+	# ---- you come down under a parachute onto the lawn before the house's back door, at (0, 58)
+	var hz := 60.0
+	var sim := func(sec: float) -> void:
+		for i in roundi(sec * hz): pl.update(1.0 / hz, null, 0.0); K.update(1.0 / hz, pl)
+	var p0 := pl.pos; var chute0 := pl.chute; sim.call(3.0); var mid_air := [snappedf(pl.pos.y, 0.1), pl.grounded, pl.chute]; sim.call(5.0)
+	check("you come down into the yard under a parachute (from 42 m up), on the lawn before the house's back door, at (0, 58)",
+		chute0 and p0.y > 40.0 and absf(p0.x) < 0.01 and absf(p0.z - 58.0) < 0.01 and float(mid_air[0]) > 8.0 and not mid_air[1] and mid_air[2] and pl.grounded and pl.pos.y < 0.05 and Vector2(pl.pos.x, pl.pos.z - 58.0).length() < 0.3, [p0, mid_air, pl.pos])
+	# ---- its places at their heights, room to stand on each
+	var S := ToyYard.SHELF_Y; var D := ToyYard.DECK_Y; var T := ToyYard.STONE_Y
+	var zones := {"the bench": [0.0, -56.0, S], "the deck": [-48.0, -6.0, D], "the shed's lid": [50.0, -14.0, D], "the terrace": [-8.0, 5.0, T],
+		"the fountain's lower bowl": [0.0, 8.0, float(ToyYard.BOWL[2])], "its upper bowl": [0.0, 6.6, float(ToyYard.BOWL_TOP[2])], "the vegetable bed": [44.0, 14.0, T],
+		"the picnic table": [-63.0, -18.0, ToyYard.TABLE_TOP], "the cushion": [-63.0, 6.0, float(ToyYard.CUSHION[4])], "the kneeling pad": [14.0, 35.0, float(ToyYard.KNEELER[4])],
+		"the sandbox's sand": [-56.0, 46.0, ToyYard.SAND_Y], "the back step": [0.0, 68.0, float(ToyYard.STOOP[4])], "the pot's top": [2.5, -43.0, D],
+		"a toadstool": [-26.0, 12.0, 0.45], "the lawn": [20.0, 10.0, 0.0]}
+	var zbad := {}
+	for zn: String in zones:
+		var z: Array = zones[zn]; var gy: float = top_at.call(z[0], float(z[2]) + 1.2, z[1])
+		if absf(gy - float(z[2])) > 0.01 or not free_at.call(z[0], gy, z[1]): zbad[zn] = gy
+	var under_d := Phys.ceil_at(-50.0, 0.0, 0.0, Player.R, Player.HEIGHT); var under_b := Phys.ceil_at(10.0, 0.0, -58.0, Player.R, Player.HEIGHT)
+	check("its places at their heights, room to stand on each: the bench along the wall at 21, the deck and the shed's lid at 10.5, the terrace and the vegetable bed at 4, the fountain's bowls (10.5 and 15), the picnic table at 18.5, the cushion and the kneeling pad, the sandbox's sand, the back step, the upturned pot's top, a toadstool, the lawn; under the deck and under the bench room to walk upright (their undersides at 10 and 20)",
+		zbad.is_empty() and absf(under_d - (D - 0.5)) < 0.01 and absf(under_b - (S - 1.0)) < 0.01, [zbad, under_d, under_b])
+	# ---- what stands in the way is drawn where it stands (as the room's: _room_faces)
+	var sv := _room_faces(K.G)
+	check("and it is drawn where it stands: every face of every fixed thing in the way has something drawn within a metre of it (no wall you cannot see), and at 92% of the places looked at on them within 0.6 m",
+		(sv[2] as Array).is_empty() and sv[0] >= 0.92 * sv[1], [sv[0], sv[1], (sv[2] as Array).slice(0, 12)])
+	# ---- its ways up, walked (turned toward each point in turn, as a player steers)
+	var walk := func(from: Vector3, pts: Array) -> Array:
+		pl.reset(from.x, from.z, 0.0); pl.pos.y = from.y; var reached := 0
+		for q: Vector3 in pts:
+			var t := 0.0
+			while t < 20.0:
+				var d := Vector2(q.x - pl.pos.x, q.z - pl.pos.z)
+				if d.length() < 0.5: break
+				pl.yaw = atan2(-d.x, -d.y); pl.in_f = 1.0; pl.update(1.0 / hz, null, 0.0); K.update(1.0 / hz, pl); t += 1.0 / hz
+			if t >= 20.0: break
+			reached += 1
+		pl.in_f = 0.0
+		return [snappedf(pl.pos.x, 0.1), snappedf(pl.pos.y, 0.01), snappedf(pl.pos.z, 0.1), reached]
+	var routes := {
+		"the deck's stairs": [Vector3(-64.0, 0.0, 40.0), [Vector3(-64.0, 0, 14.0)], D],
+		"the slabs up to the bench": [Vector3(-65.0, D, -27.0), [Vector3(-65.0, 0, -58.0)], S],
+		"along the bench": [Vector3(-62.0, S, -56.0), [Vector3(0.0, 0, -56.0), Vector3(62.0, 0, -56.0)], S],   # (by its middle: 124 m, more than the 20 s a leg has at a walk)
+		"the bridge": [Vector3(-9.0, T, 2.0), [Vector3(-35.0, 0, 2.0)], D],
+		"the terrace's steps": [Vector3(-5.5, 0.0, 22.0), [Vector3(-5.5, 0, 12.0)], T],
+		"the shed's cleated plank": [Vector3(35.0, 0.0, 2.0), [Vector3(35.0, 0, -25.0), Vector3(44.0, 0, -25.0)], D],
+		"the plank from the shed up to the bench": [Vector3(50.0, D, -28.5), [Vector3(57.0, 0, -29.5), Vector3(57.0, 0, -56.0)], S],
+		"the plant stand": [Vector3(57.0, 0.0, 36.0), [Vector3(57.0, 0, 18.0)], T],
+		"the bricks": [Vector3(43.0, T, 12.0), [Vector3(43.0, 0, -8.0)], D],
+		"the toadstool by the deck": [Vector3(-22.0, 0.0, 12.0), [Vector3(-34.0, 0, 12.0)], D],
+		"the toadstool on the terrace": [Vector3(7.5, T, 14.5), [Vector3(2.0, 0, 6.0)], float(ToyYard.BOWL[2])],
+		"the toadstools and the pot": [Vector3(-12.0, 0.0, -40.0), [Vector3(0.0, 0, -43.0), Vector3(0.0, 0, -56.0)], S],
+	}
+	var wbad := {}; var wgot := {}
+	for rn: String in routes:
+		var R: Array = routes[rn]; var got: Array = walk.call(R[0], R[1]); wgot[rn] = got
+		if int(got[3]) != (R[1] as Array).size() or absf(float(got[1]) - float(R[2])) > 0.05 or not pl.grounded: wbad[rn] = got
+	check("its ways up walked, each to its end: the deck's stairs from the lawn, the slabs from the deck up to the bench and along the bench end to end, the bridge from the terrace up to the deck, the terrace's steps, the cleated plank up the shed, the plank from its lid up to the bench, the plant stand up into the bed, the bricks from the bed up to the shed's lid; the toadstools: by the deck up onto it, on the terrace up into the fountain's bowl, before the bench up onto the upturned pot and from it up onto the bench",
+		wbad.is_empty() and wgot.size() == 12, wbad if not wbad.is_empty() else wgot)
+	# ---- the toadstool on the pot from standing still: a step forward as you go up still brings you down on the bench
+	pl.reset(0.0, -43.0, 0.0); pl.pos.y = float(ToyYard.PADS[3][1]) + 0.45; pl.yaw = 0.0
+	var up_t := 0.0
+	while up_t < 4.0 and not (pl.grounded and pl.pos.y > S - 0.1):
+		pl.in_f = 1.0 if pl.vel.y > 0.1 or not pl.grounded else 0.0; pl.update(1.0 / hz, null, 0.0); K.update(1.0 / hz, pl); up_t += 1.0 / hz
+	pl.in_f = 0.0
+	check("the toadstool on the upturned pot (%.1f up): bounced from it standing still, then forward, you come down on the bench" % float(ToyYard.PADS[3][3]),
+		pl.grounded and absf(pl.pos.y - S) < 0.05 and pl.pos.z < ToyYard.BENCH[3], [snappedf(up_t, 0.01), pl.pos, pl.grounded])
+	# ---- the catapult south of the terrace throws you west onto the deck
+	pl.reset(ToyYard.CAT_AT.x, ToyYard.CAT_AT.z, PI); pl.pos.y = 0.45; sim.call(0.3); var cat_up := pl.launched and pl.pos.y > 1.0
+	sim.call(4.0)
+	check("the catapult on the lawn by the terrace throws you up and west over the deck's edge onto the deck",
+		cat_up and pl.grounded and absf(pl.pos.y - D) < 0.05 and pl.pos.x < ToyYard.DECK[2] - 2.0 and pl.pos.z > ToyYard.DECK[1] and pl.pos.z < ToyYard.DECK[3], [cat_up, pl.pos, pl.grounded])
+	# ---- the clothesline from the bench's west end down onto the deck, the garden hose from its east end down onto the shed's lid
+	var zip := func(at: Vector3) -> Array:
+		pl.reset(at.x, at.z, 0.0); pl.pos.y = at.y; sim.call(0.3); var on: bool = K.riding != null; sim.call(4.5)
+		return [on, K.riding == null, pl.grounded, snappedf(pl.pos.x, 0.1), snappedf(pl.pos.y, 0.01), snappedf(pl.pos.z, 0.1)]
+	var zw: Array = zip.call(Vector3(-54.0, S, -52.0)); var ze: Array = zip.call(Vector3(38.0, S, -52.0))
+	var SH: Array = ToyYard.SHED
+	check("the lines carry you down, a hand over the line: the clothesline from the bench's west end onto the deck (by its post), the garden hose from its east end onto the shed's lid",
+		zw.slice(0, 3) == [true, true, true] and absf(float(zw[4]) - D) < 0.05 and absf(float(zw[3]) + 46.0) < 2.0 and float(zw[5]) > 6.0 and float(zw[5]) < 14.0
+		and ze.slice(0, 3) == [true, true, true] and absf(float(ze[4]) - D) < 0.05 and float(ze[3]) > float(SH[0]) and float(ze[3]) < float(SH[2]) and float(ze[5]) > float(SH[1]) and float(ze[5]) < float(SH[3]), [zw, ze])
+	# ---- the cushion on the deck and the kneeling pad on the lawn spring you higher; the rest of the yard does not
+	pl.reset(-63.0, 6.0, 0.0); pl.pos.y = float(ToyYard.CUSHION[4]); sim.call(0.3); var jm_c := pl.jump_mul
+	pl.reset(14.0, 35.0, 0.0); pl.pos.y = float(ToyYard.KNEELER[4]); sim.call(0.3); var jm_k := pl.jump_mul
+	pl.reset(20.0, 10.0, 0.0); pl.pos.y = 0.0; sim.call(0.3); var jm_off := pl.jump_mul
+	check("the cushion on the deck and the kneeling pad on the lawn are springy: standing on one you jump higher; on the lawn as anywhere", jm_c > 1.1 and jm_k > 1.1 and is_equal_approx(jm_off, 1.0), [jm_c, jm_k, jm_off])
+	# ---- the toy dump truck goes round the lawn: standing in its tipper's sand you go round with it
+	K.train.t = 10.0; sim.call(1.0 / hz)
+	var car: Dictionary = K.train.cars[0]; var vp0: Vector3 = car.pos; var fy: float = car.yaw; var fw := Vector3(sin(fy), 0.0, cos(fy))
+	pl.reset(vp0.x - fw.x * 1.2, vp0.z - fw.z * 1.2, 0.0); pl.pos.y = ToyYard.SAND_TOP + 0.01; sim.call(0.1); var ride0 := pl.pos; sim.call(1.5)
+	var moved := Vector2(pl.pos.x - ride0.x, pl.pos.z - ride0.z).length(); var vmoved := Vector2((car.pos as Vector3).x - vp0.x, (car.pos as Vector3).z - vp0.z).length()
+	var in_tip := false
+	for bx: Array in ToyYard.truck_boxes(car.pos, float(car.yaw)).slice(0, 1):
+		in_tip = pl.pos.x > float(bx[0]) - 0.1 and pl.pos.x < float(bx[2]) + 0.1 and pl.pos.z > float(bx[1]) - 0.1 and pl.pos.z < float(bx[3]) + 0.1
+	check("the toy dump truck goes round the lawn at %.0f m/s, easing round its corners; standing in its tipper's sand you go round with it, turned as it turns" % ToyYard.TRUCK_SPEED,
+		moved > 6.0 and vmoved > 7.0 and absf(pl.pos.y - ToyYard.SAND_TOP) < 0.15 and pl.grounded and in_tip, [moved, vmoved, ride0, pl.pos, car.pos, in_tip])
+	# ---- the roses in the bed: standing in their thorns slows you and pricks; elsewhere in the bed, or over them in the air, neither
+	var burn := func(at: Vector3) -> Array:
+		pl.reset(at.x, at.z, 0.0); pl.pos.y = at.y; pl.hp = 1000.0; sim.call(1.2); return [snappedf(pl.slow_mul, 0.01), pl.hp < 1000.0]
+	var r_on: Array = burn.call(Vector3(62.0, T, 18.0)); var r_bed: Array = burn.call(Vector3(46.0, T, 14.0))
+	pl.reset(62.0, 18.0, 0.0); pl.pos.y = T + 1.6; pl.vel.y = 3.0; pl.hp = 1000.0; sim.call(0.2); var r_air := [snappedf(pl.slow_mul, 0.01), pl.hp < 1000.0]
+	check("the roses in the vegetable bed (the room's tacks, by the guide's height test at the bed's soil, 4): standing in their thorns slows you and pricks you; elsewhere in the bed, and over them in the air, neither",
+		float(r_on[0]) < 1.0 and r_on[1] and r_bed == [1.0, false] and r_air == [1.0, false] and K.tacks.size() == 3 and K.tacks.all(func(t: Dictionary) -> bool: return float(t.y) == T), [r_on, r_bed, r_air])
+	# ---- the march's quiet verse under the deck and under the bench, as under the bunk bed in the room
+	check("the march's quiet verse plays in the shade under the deck and under the bench here, as under the bunk bed in the room (ToyRoom.hiding): under them yes; on them, out on the lawn or on the terrace, no",
+		ToyRoom.hiding(Vector3(-50, 0, 0)) and ToyRoom.hiding(Vector3(10, 0, -60)) and not ToyRoom.hiding(Vector3(-50, D, 0)) and not ToyRoom.hiding(Vector3(0, S, -60))
+		and not ToyRoom.hiding(Vector3(0, 0, 40)) and not ToyRoom.hiding(Vector3(-8, T, 5)) and not ToyRoom.hiding(Vector3(0, 0, -45)))
+	# ---- its paper map: the yard's own plan
+	var plan_y := ToyHud.plan_image("yard"); var plan_r := ToyHud.plan_image("room"); var plan_k := ToyHud.plan_image("kitchen")
+	check("its paper map is the yard's own plan (the bench, the deck and its stairs and slabs, the terrace, the pool, the bridge, the pot, the shed and its planks, the bed, the bricks, the stand, the roses, the sandbox, the house), not the room's nor the kitchen's",
+		plan_y != null and plan_y.get_width() == plan_r.get_width() and plan_y.get_data() != plan_r.get_data() and plan_y.get_data() != plan_k.get_data() and ToyYard.PLAN.size() >= 15, ToyYard.PLAN.size())
+	# ---- its light: baked from the yard as it is drawn (data/yard_light.res), its materials lit by it
+	var rly := load(RoomLight.YARD_PATH) as RoomLight; var sigy := RoomLight.signature(RoomLight.faces()); var txy: Array = RoomLight.textures()
+	var lit_y := txy.size() == 2
+	for nm in ["grass", "paver", "bricks", "terracotta", "wood"]:
+		var sm := RoomArt.mat(nm) as ShaderMaterial
+		lit_y = lit_y and sm != null and float(sm.get_shader_parameter("ao_amt")) == 1.0 and sm.get_shader_parameter("ao_p") == txy[0]
+	check("the yard's light (1.88.0): its baked shade (data/yard_light.res) was worked out from the yard as it is drawn now (if not, bake it again: godot --path godot res://tests/room_light_bake.tscn -- --yard), two pictures of its own, and the yard's materials have it",
+		rly != null and rly.sig == sigy and lit_y and RoomLight.path_of("yard") == RoomLight.YARD_PATH and RoomLight.path_of("kitchen") == RoomLight.KITCHEN_PATH and RoomLight.path_of("room") == RoomLight.PATH,
+		[rly.sig if rly != null else "none", sigy, txy.size(), lit_y])
+	# ---- the yard's team-mode records apart from the kitchen's and the room's (for when it has modes of its own)
+	var keys18 := []
+	for k: String in ["rush", "escort", "freeze"]:
+		var mk := ToyMatch.create(k, ToyMatch.MAP_YARD); mk.game = gm; keys18.push_back(mk.mode.record_key())
+	# ---- and the kitchen (5-1) and the room (stage 5) as they were, begun after the yard
+	gm.begin(17); var K17 := w.toy as ToyKitchen
+	var rl17 := load(RoomLight.KITCHEN_PATH) as RoomLight; var sig17 := RoomLight.signature(RoomLight.faces()); var dome17: Material = w.dome.material_override
+	var keys17 := []
+	for k: String in ["rush", "escort", "freeze"]:
+		var mk := ToyMatch.create(k, ToyMatch.MAP_KITCHEN); mk.game = gm; keys17.push_back(mk.mode.record_key())
+	var en17 := en.list.size()
+	gm.begin(9); var R9 := w.toy as ToyRoom
+	var rl9 := load(RoomLight.PATH) as RoomLight; var sig9 := RoomLight.signature(RoomLight.faces())
+	var keys9 := []
+	for k: String in ["rush", "escort", "freeze"]:
+		var mk := ToyMatch.create(k); mk.game = gm; keys9.push_back(mk.mode.record_key())
+	check("the kitchen (5-1) and the room (stage 5) begun after the yard are as they were: built, drawn and lit as themselves (each its own baked light still its own, the yard's sky gone), the room's rug back, a hundred toys in each; the yard's team-mode records t18r, t18e and t18f apart from the kitchen's t17r, t17e, t17f and the room's t9r, t9e, t9f",
+		K17 != null and rl17 != null and rl17.sig == sig17 and dome17 != YardArt.sky() and en17 == 100 and R9 != null and RoomArt.map == "room" and RoomLight.map == "room" and ToyRoom.rug_on and rl9 != null and rl9.sig == sig9 and en.list.size() == 100
+		and keys18 == ["t18r", "t18e", "t18f"] and keys17 == ["t17r", "t17e", "t17f"] and keys9 == ["t9r", "t9e", "t9f"] and ToyMatch.create("rush").map_id == ToyMatch.MAP_ROOM,
+		[K17, rl17.sig if rl17 != null else "none", sig17, en17, R9, RoomArt.map, RoomLight.map, ToyRoom.rug_on, rl9.sig if rl9 != null else "none", sig9, en.list.size(), keys18, keys17, keys9])
+	# ---- the 작전 board: 5-2 under 5-1, 6-A a row lower under it, at the five sizes it is laid out for; no track runs under
+	# another stage's box (6-2's to 6-A bent down the gap between their columns)
+	var keep_b: Dictionary = Store.save.duplicate(true); var keep_s: Dictionary = Store.settings.duplicate(true)
+	Store.save = Store.save0(); Store.fix_save(); Store.settings.dev = false
+	var mu := _ui(); mu.on_settings = func() -> void: pass
+	add_child(mu); mu._build_menu(); mu.size = Vector2(915, 412); mu._layout_menu(); mu.show_screen("menu")
+	var grid_bad: Array = []; var rows_h := {}; var bent := 0
+	for z: Array in [[Vector2(915, 412), 1.0, 3], [Vector2(780, 360), 1.0, 3], [Vector2(740, 320), 1.0, 3], [Vector2(915, 572), 1.4, 3], [Vector2(1280, 720), 1.0, 6]]:
+		mu.size = z[0]; mu.zoom = z[1]; mu._layout_menu(); mu.set_page(0)
+		var G: Dictionary = mu.geo; rows_h[str(z[0])] = [snappedf(float(G.row_h), 0.1), G.h, G.lines]
+		if int(G.per) != int(z[2]) or int(G.pages) != 6 / int(z[2]): grid_bad.push_back(["grid", z[0], G.per, G.pages]); continue
+		var seen := {}
+		for p in int(G.pages):
+			mu.set_page(p)
+			var shown: Array = Store.STAGE_ORDER.filter(func(s9): return (mu.stage_btns[s9] as Button).visible)
+			for s9 in shown: seen[s9] = true
+			for i in shown.size():
+				var b: Button = mu.stage_btns[shown[i]]; var r := Rect2(b.position, b.size)
+				if r.position.x < -0.5 or r.end.x > mu.board.size.x + 0.5 or r.position.y < float(G.head) - 0.5 or r.end.y > mu.board.size.y - float(G.foot) + 0.5: grid_bad.push_back(["out", z[0], shown[i], r])
+				if r.size.x < 44.0 or r.size.y < 44.0: grid_bad.push_back(["small", z[0], shown[i], r.size])
+				for j in range(i + 1, shown.size()):
+					var o: Button = mu.stage_btns[shown[j]]
+					if r.intersection(Rect2(o.position, o.size)).get_area() > 1.0: grid_bad.push_back(["over", z[0], shown[i], shown[j]])
+				var fit: Array = mu._fit_text(str(Game.STAGES[shown[i]].name), mu.f_title, [int(G.nfs), 11], float(G.w) - 8.0, int(G.lines))
+				if int(G.lines) == 2 and "".join(fit[1]).contains("…"): grid_bad.push_back(["name", z[0], shown[i], fit])
+			# each track on this page as it is drawn (Ui.track_pts), looked along a point at a time: under no stage's box but its two ends'
+			for t: Array in Ui.TRACKS:
+				if not shown.has(t[0]) or not shown.has(t[1]): continue
+				var pts := Ui.track_pts(mu._node_pos(t[0]), mu._node_pos(t[1]))
+				if pts.size() > 2: bent += 1
+				for s9 in shown:
+					if s9 == t[0] or s9 == t[1]: continue
+					var ob: Button = mu.stage_btns[s9]; var orr := Rect2(ob.position, ob.size).grow(-1.0); var under := false
+					for k in pts.size() - 1:
+						var a: Vector2 = pts[k]; var c: Vector2 = pts[k + 1]; var steps := maxi(1, ceili(a.distance_to(c)))
+						for m in steps + 1:
+							if orr.has_point(a.lerp(c, float(m) / steps)): under = true; break
+						if under: break
+					if under: grid_bad.push_back(["under", z[0], t, s9])
+		if seen.size() != Store.STAGE_ORDER.size(): grid_bad.push_back(["missing", z[0], seen.size()])
+	mu.zoom = 1.0; mu.queue_free(); Store.save = keep_b; Store.settings = keep_s
+	check("the 작전 board with 5-2 under 5-1 (1.88.0): still four rows (6-A a row lower, under 5-2; 6-B to its left, under 4-3), three columns at a time on two pages on a phone's and a tablet's enlarged, all six on a computer's; at each size every stage on a page, inside the board, none over another, each 44 points or more, the names whole where two lines fit; and no track under another stage's box (6-2's to 6-A bent along its row, down the gap between the columns and along 6-A's row)",
+		grid_bad.is_empty() and bent >= 5, grid_bad if not grid_bad.is_empty() else [rows_h, bent])
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()

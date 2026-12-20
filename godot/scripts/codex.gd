@@ -6,7 +6,7 @@ extends RefCounted
 ## demons are the party's foes: they pay the whole party shards, not you money). The book and every card in it are open from the
 ## start (1.37.0, the owner's: until then the book opened with your first clear, and an enemy's card once a stage it is in was cleared).
 
-const CHIPS := [["all", "전체"], ["1", "1"], ["1-1", "1-1"], ["1-2", "1-2"], ["2", "2"], ["3", "3"], ["3-1", "3-1"], ["3-2", "3-2"], ["4-1", "4-1"], ["4-2", "4-2"], ["4-3", "4-3"], ["5", "5"], ["5-1", "5-1"], ["6-1", "6-1"], ["6-A", "6-A"], ["6-B", "6-B"]]
+const CHIPS := [["all", "전체"], ["1", "1"], ["1-1", "1-1"], ["1-2", "1-2"], ["2", "2"], ["3", "3"], ["3-1", "3-1"], ["3-2", "3-2"], ["4-1", "4-1"], ["4-2", "4-2"], ["4-3", "4-3"], ["5", "5"], ["5-1", "5-1"], ["5-2", "5-2"], ["6-1", "6-1"], ["6-A", "6-A"], ["6-B", "6-B"]]
 const INFO_GUN := "DPS는 탄창을 쏘는 동안의 초당 데미지, 재장전 포함은 탄창 하나를 쏘고 다시 넣기까지 평균입니다. 막대는 무기끼리 비교한 값입니다."
 const INFO_FOE := "동물 데미지는 절반, 체력은 3분의 2로 줄어든 실제 값입니다 (보스 고릴라와 졸개는 둘 다 그대로, 3-1의 로랜드고릴라는 체력만 그대로). 탈것 위에서는 동물의 공격을 탈것이 대신 맞습니다. 처치 보상은 기본값이고, 머리로 잡으면 1.5배, 이미 깬 스테이지는 0원입니다. 6-A는 일반 난이도에서 네 종족 파티가 받는 수치이고, 처치하면 돈 대신 파티 모두에게 마력 파편을 줍니다. 6-B의 화상은 꺼질 때까지 0.5초마다 탑니다 (초당 8, 최대 6초, 냉각 수조에 들어가면 꺼짐)."
 
@@ -92,7 +92,7 @@ static func foes() -> Array:
 	var HOT := "화상 (초당 " + num(Game.BURN.dps) + ")"   # (6-B: what burns on you, till it goes out or you wade through a quench trough)
 	var SHARD := func(k: int) -> String: return "마력 파편 +" + str(k) + " (파티 모두)"
 	var toy := func(t: String, o: Dictionary) -> Dictionary:
-		var e := {"st": ["5", "5-1"], "name": TY[t].name, "hp": n(TY[t].hp), "speed": ms(TY[t].speed), "pay": TY[t].money}; e.merge(o, true); return e
+		var e := {"st": ["5", "5-1", "5-2"], "name": TY[t].name, "hp": n(TY[t].hp), "speed": ms(TY[t].speed), "pay": TY[t].money}; e.merge(o, true); return e
 	var elf := func(t: String, o: Dictionary) -> Dictionary:
 		var e := {"st": ["6-1"], "name": FK[t].name, "hp": n(FK[t].hp), "speed": ms(FK[t].speed), "pay": FK[t].money}; e.merge(o, true); return e
 	var fiend := func(t: String, o: Dictionary) -> Dictionary:

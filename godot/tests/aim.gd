@@ -90,8 +90,8 @@ func _ready() -> void:
 	if only == "input": await _input_check()
 	if only == "" or only == "shop": await _shop_check()
 	if only == "" or only == "skill": await _skill_check()
-	if only == "fplus": await _fplus_check(); await _kitchen_glare_check()   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0)
-	if only == "toy": await _toy_glare_check(); await _gatling_check(); await _water_check(); await _ruler_check(); await _kitchen_glare_check()   # (as the full run has them, the ruler's after the water gun's; 5-1's kitchen last, 1.87.0)
+	if only == "fplus": await _fplus_check(); await _kitchen_glare_check(); await _yard_glare_check()   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, and 5-2's yard's, 1.88.0)
+	if only == "toy": await _toy_glare_check(); await _gatling_check(); await _water_check(); await _ruler_check(); await _kitchen_glare_check(); await _yard_glare_check()   # (as the full run has them, the ruler's after the water gun's; 5-1's kitchen, 1.87.0, and 5-2's yard, 1.88.0, last)
 	if only != "":   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: the 초기화면's, the input's, the shop's, 1.74.0's or stage 5's)
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		_end(); return
@@ -121,6 +121,7 @@ func _ready() -> void:
 	final_check("whatever names no font of its own (a drop-down's list, a tooltip) is drawn in the game's body font, which has the Korean (on the web, with no system fonts behind Godot's own, it came out as boxes)",
 		ThemeDB.fallback_font == main.f_body and main.f_body.has_char("총".unicode_at(0)) and main.f_body.has_char("탄".unicode_at(0)))
 	await _kitchen_glare_check()   # (1.87.0: last of all, so no check before it sees anything else)
+	await _yard_glare_check()   # (1.88.0: after the kitchen's)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -479,6 +480,33 @@ func _kitchen_glare_check() -> void:
 	main.enemies.visible = true; main.hud.visible = true; main.view.visible = true   # (what hudoff hid)
 	var how := "Forward+ (the computer's)" if RenderingServer.get_current_rendering_method() == "forward_plus" else "the compatibility renderer (the web's)"
 	check("5-1's kitchen is not dazzling either, drawn by %s: from where you come down, on the island, the stove's counter, the fridge's top, the table, the sink's counter and the floor under 3%% of the screen near white, and still a bright kitchen (%% near white, mean brightness)" % how, ok, out)
+	main.to_menu(); await _frames(2)
+
+## 5-2's yard (1.88.0) by the same rule: out under its own sky, the sun on its pale stone, the house's white trim, the
+## cushion and the lettuces, from where you come down, on the terrace, the deck, the shed's lid, the bench, in the sandbox
+## and in the vegetable bed (looking out over the yard: looking down into it is its dark soil), its toys hidden (the yard's
+## light and paint are what is judged). Outdoors, its lawn, its stained fences, the shed's felt lid and the shade under the
+## deck and the bench make it a darker picture than the room's cream walls: its mean brightness is judged against MEAN_YARD
+## (0.34 to 0.54 when it was made, where the room is 0.5 to 0.71). By the renderer it is run with, as the kitchen's; run after it
+const MEAN_YARD := 0.3
+func _yard_glare_check() -> void:
+	Store.settings.toyMode = "sweep"; main.command("start 18"); await _frames(3)
+	if main.state == "cutscene": main.command("skip"); await _frames(3)
+	await _wait(2.0); main.player.invuln = 1e9; main.command("hudoff"); main.enemies.visible = false
+	var out := {}; var ok := true
+	for v: Array in [["start", "0 1.7 58 0 0"], ["terrace", "0 5.7 14 0 -0.05"], ["deck", "-50 12.2 0 -1.5 -0.1"], ["shed lid", "50 12.2 -16 1.5 -0.15"],
+			["bench", "-30 22.7 -60 3.0 -0.3"], ["sandbox", "-50 2.0 50 1.2 -0.1"], ["bed", "48 5.7 16 1.2 -0.05"]]:
+		main.command("cam " + str(v[1])); await _frames(20)
+		var img := get_viewport().get_texture().get_image(); var n := 0; var white := 0; var sum := 0.0
+		for y in range(0, img.get_height(), 4):
+			for x in range(0, img.get_width(), 4):
+				var c := img.get_pixel(x, y); var l := 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; n += 1; sum += l
+				if l > 0.92: white += 1
+		var wf := float(white) / n; var mean := sum / n
+		out[v[0]] = [snappedf(wf * 100.0, 0.1), snappedf(mean, 0.001)]; ok = ok and wf < 0.03 and mean > MEAN_YARD and mean < 0.9
+	main.enemies.visible = true; main.hud.visible = true; main.view.visible = true   # (what hudoff hid)
+	var how := "Forward+ (the computer's)" if RenderingServer.get_current_rendering_method() == "forward_plus" else "the compatibility renderer (the web's)"
+	check("5-2's yard is not dazzling either, drawn by %s: from where you come down, on the terrace, the deck, the shed's lid, the bench, in the sandbox and in the vegetable bed under 3%% of the screen near white, and still a sunny yard (%% near white, mean brightness)" % how, ok, out)
 	main.to_menu(); await _frames(2)
 
 ## stage 5's rubber-band gatling (1.55.0) in the whole game: its band sets off from where the top barrel's tip is drawn; held

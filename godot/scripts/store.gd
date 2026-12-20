@@ -9,7 +9,8 @@ const ST_TOY := 9     # the inner number of stage 5 (the toy room)
 const ST_TOY_KITCHEN := 17
 const ST_TOY_YARD := 18
 const ST_TOY_BATH := 19
-## the toys' world: which place each of its stages is played in (ToyRoom for the room, ToyKitchen for the kitchen)
+## the toys' world: which place each of its stages is played in (ToyRoom for the room, ToyKitchen for the kitchen, ToyYard for
+## the yard, 1.88.0)
 const TOY_MAP := {9: "room", 17: "kitchen", 18: "yard", 19: "bathroom"}
 static func toy_map(n: int) -> String: return str(TOY_MAP.get(n, ""))
 static func is_toy(n: int) -> bool: return TOY_MAP.has(n)
@@ -17,8 +18,8 @@ const ST_ELF := 10    # the inner number of stage 6-1 (the elves' Silverwood); 6
 const ST_PLAIN := 11  # the inner number of stage 6-2 (the plain of the four banners)
 const ST_ROAD := 13   # the inner number of stage 6-A (the road to the fallen tower, the demons': alone, to their lord)
 const ST_ALTAR := 16  # the inner number of stage 6-B (the obsidian altar of the abyss, the demons' caldera: alone, or a battle)
-const STAGE_ORDER := [1, 6, 5, 2, 3, 7, 8, 4, 14, 15, 9, 17, 10, 11, 12, 13, 16]   # 4, 14, 15 are stage 4 (4-1 to 4-3); 9 is stage 5, the toy room, and 17 its kitchen (5-1, 1.87.0); 10 to 13 and 16 are stage 6 (6-1, 6-2, 6-3, 6-A, 6-B)
-# (5-2 and 5-3, 18 and 19, join it as they are made: until then they are not on the stage board at all, the owner's guide)
+const STAGE_ORDER := [1, 6, 5, 2, 3, 7, 8, 4, 14, 15, 9, 17, 18, 10, 11, 12, 13, 16]   # 4, 14, 15 are stage 4 (4-1 to 4-3); 9 is stage 5, the toy room, 17 its kitchen (5-1, 1.87.0) and 18 its yard (5-2, 1.88.0); 10 to 13 and 16 are stage 6 (6-1, 6-2, 6-3, 6-A, 6-B)
+# (5-3, 19, joins it once it is made: until then it is not on the stage board at all, the owner's guide)
 const STAGE_TAG := {1: "1", 6: "1-1", 5: "1-2", 2: "2", 3: "3", 7: "3-1", 8: "3-2", 4: "4-1", 14: "4-2", 15: "4-3", 9: "5", 17: "5-1", 18: "5-2", 19: "5-3", 10: "6-1", 11: "6-2", 12: "6-3", 13: "6-A", 16: "6-B"}
 const NEXT := {1: [2, 6], 6: [5], 5: [2], 2: [3], 3: [4, 7], 7: [8], 8: [4], 4: [14], 14: [15], 15: [9], 9: [10, 17], 17: [18], 18: [19], 19: [], 10: [11], 11: [13, 12], 12: [], 13: [16], 16: []}
 ## stage 4 is the ship, played in three parts on the one ship: 4-1 the airlock, the passage and the long corridor (cleared when
@@ -32,7 +33,7 @@ static func map_of(n: int) -> int: return 4 if SHIP.has(n) else n
 ## (6-3, to come) and the demons' two (6-A the road up to their lord's altar, 6-B their caldera, where the battles are fought
 ## too). "Stage 6" means all of them. No crate there holds a health potion
 const REALM := {10: "elf", 11: "plain", 12: "orc", 13: "demon", 16: "demon"}
-const SOON := [12, 18, 19]   # named, not made yet (their maps are to come): 6-3 on the stage board; 5-2 and 5-3 kept off it until made (1.87.0)
+const SOON := [12, 19]   # named, not made yet (their maps are to come): 6-3 on the stage board; 5-3 kept off it until made (1.87.0; 5-2 made, 1.88.0)
 static func realm(n: int) -> String: return str(REALM.get(n, ""))
 ## the stages there are to play (those only named so far are left out)
 static func playable() -> Array: return STAGE_ORDER.filter(func(s): return not SOON.has(s))
@@ -522,7 +523,7 @@ func won_any() -> bool: return not (save.get("cleared", []) as Array).is_empty()
 ## cleared: 1-1 after 1, 1-2 after 1-1, 3-1 after 3, 3-2 after 3-1. New side stages follow the same rule. Developer mode opens
 ## them all, and a stage once cleared stays open (every stage used to be open from the start). NEXT only says which stages follow
 ## on the stage tree
-const NEEDS := {6: 1, 5: 6, 7: 3, 8: 7, 14: 4, 15: 14, 11: 10, 12: 11, 13: 11, 16: 13, 17: 9, 18: 17, 19: 18}   # (stages 4 and 6: the first part open as a main stage is, each of the rest after the one before; 5-1 after the room, 1.87.0)
+const NEEDS := {6: 1, 5: 6, 7: 3, 8: 7, 14: 4, 15: 14, 11: 10, 12: 11, 13: 11, 16: 13, 17: 9, 18: 17, 19: 18}   # (stages 4 and 6: the first part open as a main stage is, each of the rest after the one before; 5-1 after the room, 1.87.0; 5-2 after 5-1, 1.88.0)
 const PAY := 2   # every way of earning pays twice what the browser game pays (kills, bosses, ivory, stage 5's team modes): the owner's rule
 func stage_open(n: int) -> bool:
 	if not STAGE_TAG.has(n) or SOON.has(n): return false

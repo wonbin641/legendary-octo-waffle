@@ -17,6 +17,7 @@ const THEME := {
 	# stage 5 is the Godot version's own: a wooden floor, the furniture lighter the higher its top
 	9: {"bg": "2e261f", "grid": [255, 235, 205, 0.06], "block": "6f5d49", "blockHi": "9b8466", "wall": "c9b48f", "label": "장난감 방"},
 	17: {"bg": "262a2e", "grid": [225, 240, 255, 0.06], "block": "5f6872", "blockHi": "8d98a4", "wall": "c4ccd4", "label": "주방"},
+	18: {"bg": "1f2a1c", "grid": [225, 245, 205, 0.06], "block": "6a6452", "blockHi": "9a8d6c", "wall": "cbbf9f", "label": "마당"},   # (1.88.0: the lawn, the stone and the wood)
 	# stage 6-1, the elves' wood: moss, pale marble and silver bark (drawn as two bands, see _draw_strip)
 	10: {"bg": "16211f", "grid": [200, 255, 240, 0.06], "block": "6f7f7a", "blockHi": "a9b6b2", "wall": "cfd8d4", "label": "은빛 경계림"},
 	# stage 6-2, the plain of the four banners: grass, its stones and walls, the cliffs about it
@@ -38,6 +39,7 @@ const KINDS := {
 	7: [["cat", "ff7a3a", "치타 · 호랑이 · 숫사자"], ["big", "ffc061", "물소 · 하마 · 코뿔소 · 기린 · 코끼리"], ["prey", "f0ede4", "얼룩말"], ["gorilla", "c58bff", "로랜드고릴라"], ["tame", "5ed6b0", "길들인 동물"]],
 	9: [["soldier", "7fc96b", "플라스틱 군인"], ["figure", "ff7a3a", "액션 피규어"], ["rc", "4f8cff", "태엽·RC 유닛"], ["brick", "ffd23a", "조립 블록 피규어"]],
 	17: [["soldier", "7fc96b", "플라스틱 군인"], ["figure", "ff7a3a", "액션 피규어"], ["rc", "4f8cff", "태엽·RC 유닛"], ["brick", "ffd23a", "조립 블록 피규어"]],
+	18: [["soldier", "7fc96b", "플라스틱 군인"], ["figure", "ff7a3a", "액션 피규어"], ["rc", "4f8cff", "태엽·RC 유닛"], ["brick", "ffd23a", "조립 블록 피규어"]],
 	10: [["elf_ranger", "ff5260", "석궁병"], ["elf_blade", "ff9a3a", "바람검사"], ["elf_sniper", "ffd23a", "저격수 · 나무 위"], ["elf_mage", "ff7ad9", "비전술사"]],
 	11: [],   # (6-2 has no foes of the old kinds: its legend is the battle's)
 	13: [],   # (6-A: the party and the demons, its legend is the raid's)
@@ -96,6 +98,7 @@ const DOOR_SHUT := Color("ff8a3a"); const DOOR_OPEN := Color(94 / 255.0, 214 / 2
 const RAIL := Color("d9dee6"); const SLEEPER := Color("b48a5c"); const TRAIN_CARS := ["e63946", "3d7dca", "5fbf8f"]
 ## 5-1's robot vacuum (1.87.0): its round as a dashed line, the vacuum a charcoal disc with a light rim
 const VACUUM := Color("3a3f47"); const VACUUM_PATH := Color(0.85, 0.88, 0.92, 0.55)
+const TRUCK := Color("f2b822")   # (5-2's toy dump truck, 1.88.0: its yellow)
 
 static func enemy_color(e: Enemies.Foe) -> Color:
 	var C := _colors()
@@ -166,7 +169,11 @@ func draw(ci, size: Vector2) -> void:
 		_text(ci, f_mono, "%dm" % roundi(Ship.PYR_BOTTOM), X.call(cx), Z.call(cz - w.ship.pyr_bz + 2.0), fs, pc)
 	# what stands in the way. crates, cage walls, the watchtower and doors are drawn live; ceilings and lintels are overhead
 	var toy := Store.is_toy(stage); var list: Array = Phys.colliders if live else []
-	var track := toy_track(); var cars: Array = (w.toy.train.cars as Array).map(func(c: Dictionary) -> Variant: return c.b) if not track.is_empty() else []
+	var track := toy_track(); var cars: Array = []   # (what moves round its track: the train's cars, 5-1's vacuum, 5-2's truck, its cab a box of its own, 1.88.0)
+	if not track.is_empty():
+		for c: Dictionary in w.toy.train.cars:
+			cars.push_back(c.b)
+			if c.has("b2"): cars.push_back(c.b2)
 	if toy:   # the toy room: the floor and the room's walls left out, the furniture in the order of its height so the tops show
 		list = list.filter(func(b: Phys.Box) -> bool: return b.maxy > 0.05 and b.maxy - b.miny <= 30.0 and not cars.has(b))   # (the train's cars: on their track, below)
 		list.sort_custom(func(a: Phys.Box, b: Phys.Box) -> bool: return a.maxy < b.maxy)
@@ -196,6 +203,15 @@ func draw(ci, size: Vector2) -> void:
 			if cb == null: continue
 			var vc := Vector2(X.call((cb.minx + cb.maxx) / 2.0), Z.call((cb.minz + cb.maxz) / 2.0))
 			ci.draw_circle(vc, ToyKitchen.VAC_R * k, VACUUM); ci.draw_arc(vc, ToyKitchen.VAC_R * k, 0, TAU, 20, Color(0.9, 0.92, 0.95, 0.9), maxf(1.0, 1.2 * u))
+	elif not track.is_empty() and stage == Store.ST_TOY_YARD:   # 5-2's toy truck (1.88.0): its road round the lawn as a dashed line, the truck yellow on it
+		var rp := PackedVector2Array()
+		for q: Vector3 in track: rp.push_back(Vector2(X.call(q.x), Z.call(q.z)))
+		rp.push_back(rp[0])
+		for i in rp.size() - 1: ci.draw_dashed_line(rp[i], rp[i + 1], VACUUM_PATH, maxf(1.2, 1.6 * u), 6.0 * u)
+		for cb: Phys.Box in cars:
+			if cb == null: continue
+			var cr := Rect2(X.call(cb.minx), Z.call(cb.minz), (cb.maxx - cb.minx) * k, (cb.maxz - cb.minz) * k)
+			ci.draw_rect(cr, TRUCK); ci.draw_rect(cr, Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.9), false, maxf(1.0, 1.2 * u))
 	elif not track.is_empty():   # the toy train's track as a ladder (1.50.0), over the furniture it runs under, and the train on it
 		var tp := PackedVector2Array()
 		for q: Vector3 in track: tp.push_back(Vector2(X.call(q.x), Z.call(q.z)))
@@ -206,8 +222,8 @@ func draw(ci, size: Vector2) -> void:
 			if cb == null: continue
 			var cr := Rect2(X.call(cb.minx), Z.call(cb.minz), (cb.maxx - cb.minx) * k, (cb.maxz - cb.minz) * k)
 			ci.draw_rect(cr, Color(str(TRAIN_CARS[i % TRAIN_CARS.size()]))); ci.draw_rect(cr, Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.9), false, maxf(1.0, 1.2 * u))
-	if toy:   # the furniture's names (ToyRoom.NAMES; 5-1's kitchen its own, ToyKitchen.NAMES), under everything that moves
-		for nm: Array in (ToyKitchen.NAMES if stage == Store.ST_TOY_KITCHEN else ToyRoom.NAMES): _text(ci, f_bold, str(nm[0]), X.call(float(nm[1])), Z.call(float(nm[2])), roundi(19.0 * u), INKC, "center", 4.5 * u, Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.9))
+	if toy:   # the furniture's names (ToyRoom.NAMES; 5-1's kitchen its own, ToyKitchen.NAMES; 5-2's yard, ToyYard.NAMES), under everything that moves
+		for nm: Array in (ToyKitchen.NAMES if stage == Store.ST_TOY_KITCHEN else (ToyYard.NAMES if stage == Store.ST_TOY_YARD else ToyRoom.NAMES)): _text(ci, f_bold, str(nm[0]), X.call(float(nm[1])), Z.call(float(nm[2])), roundi(19.0 * u), INKC, "center", 4.5 * u, Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.9))
 	if live and stage == 2 and w.village != null:
 		for q: Array in w.village.pines: ci.draw_circle(Vector2(X.call(q[0]), Z.call(q[1])), float(q[3]) * k, Color(58 / 255.0, 74 / 255.0, 34 / 255.0, 0.85))
 		for q: Array in w.village.fires:
@@ -770,6 +786,7 @@ func legend(live: bool) -> Array:
 		return out
 	for kd: Array in _kinds(): out.push_back(["en", kd[2], Color(str(kd[1])), ""])
 	if not toy_track().is_empty() and stage == Store.ST_TOY_KITCHEN: out.push_back(["en", "로봇 청소기 · 올라타면 함께 돎", VACUUM, ""])
+	elif not toy_track().is_empty() and stage == Store.ST_TOY_YARD: out.push_back(["en", "장난감 트럭 · 올라타면 함께 돎", TRUCK, ""])
 	elif not toy_track().is_empty(): out.push_back(["rail", "장난감 기차 · 선로", RAIL, ""])
 	if stage == 7: out.push_back(["tw", "감시탑 · 체력", Color("8a6440"), ""])
 	elif not Store.is_toy(stage) and part != "corr" and part != "bridge": out.push_back(["bo", "보스 · 대마법사" if stage == Store.ST_ELF else "보스", Color("ff2d3d"), ""])

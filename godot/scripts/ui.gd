@@ -9,6 +9,7 @@ const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵�
 	2: "불타는 오두막 마을 · 좀비 100마리 · 체력 없이 감염과 중독만 · 해독약 상자는 오두막 안에만", 7: "넓은 사파리 · 5분 뒤 동물 93마리가 가운데 감시탑으로 습격 · 탑 체력 10,000", 8: "우리를 하나씩 · 앞 우리 동물을 다 잡아야 원숭이 박사가 다음 우리를 엶 · 모든 우리 방탄유리",
 	9: "아이 방 전체가 싸움터 · 장난감 100개 · 플라스틱 군인, 액션 피규어, 태엽·RC 유닛, 조립 블록 피규어",
 	17: "부엌 전체가 싸움터 · 장난감 100개 · 가스레인지 불판, 냉장고 꼭대기, 아일랜드 식탁 밑 굴, 싱크대 · 바닥을 도는 로봇 청소기 · 토스터 발사대",
+	18: "마당 전체가 싸움터 · 장난감 100개 · 담장 화분 선반의 저격수, 원목 데크와 그 밑, 가운데 분수, 텃밭의 장미 가시 · 잔디를 도는 장난감 트럭 · 데크로 던지는 투석기",
 	3: "우리 10개가 차례로 열리는 연구소 · 얼룩말·기린·코끼리를 타고 싸움 · 보스 고릴라는 방탄유리 우리에",
 	4: "우주선 에어록과 ┌자로 꺾인 복도 · 로봇 100대: CCTV 포탑, 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자·회복 물약 없음 · 복도 끝 운전실 문 앞까지 가면 클리어(경비 로봇 넷이 지킴), 로봇을 모두 처치해도 클리어 · 문 너머가 운전실(4-2)",
 	14: "복도 끝 2층 운전실 · 여왕벌드론과 호위 드론 15대 (드론 A 10대가 여왕벌 둘레에서 떼 지어 지킴) · 창 돌진 · 수컷벌 소환 · 꿀 · 쓰러뜨리면 메인홀 열쇠와 함께 클리어, 운전실 왼쪽 계단 아래 문이 열려 메인홀 가는 길이 열림",
@@ -20,11 +21,13 @@ const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵�
 # (six columns: the main stages along the top, 1, 2, 3, 4-1, 5 and 6-1; each stage's later parts hang under it, 1-1 and 1-2 under 1,
 # 3-1 and 3-2 under 3, 4-2 and 4-3 under 4-1, 6-2 and 6-3 under 6-1; from 6-2 back to the left, 6-A, and 6-B under it. Each its
 # [column, row] on the board's grid since 1.66.0, laid out from the board's room: _geom. 1.87.0: 5-1 (the kitchen) under 5, and so
-# a fourth row: 6-2 and 6-3 a row lower, 6-A and 6-B with them; 5-2 and 5-3 wait off the board until they are built)
+# a fourth row: 6-2 and 6-3 a row lower, 6-A and 6-B with them; 5-3 waits off the board until it is built. 1.88.0: 5-2 (the yard)
+# under 5-1, and so 6-A a row lower again, under it (its track from 6-2 bent down the gap between their columns: track_pts), 6-B
+# back to its left, under 4-3: still four rows)
 const NODE_AT := {1: [0, 0], 2: [1, 0], 3: [2, 0], 4: [3, 0], 9: [4, 0], 10: [5, 0],
-	6: [0, 1], 5: [0, 2], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 11: [5, 2], 12: [5, 3], 13: [4, 2], 16: [4, 3]}
-const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [3, 7], [7, 8], [4, 14], [14, 15], [9, 17], [10, 11], [11, 12], [11, 13], [13, 16]]
-const BUILT := [1, 6, 5, 2, 3, 7, 8, 4, 14, 15, 9, 17, 10, 11, 13, 16]   # stages the Godot version can play so far
+	6: [0, 1], 5: [0, 2], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 18: [4, 2], 11: [5, 2], 12: [5, 3], 13: [4, 3], 16: [3, 3]}
+const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [3, 7], [7, 8], [4, 14], [14, 15], [9, 17], [17, 18], [10, 11], [11, 12], [11, 13], [13, 16]]
+const BUILT := [1, 6, 5, 2, 3, 7, 8, 4, 14, 15, 9, 17, 18, 10, 11, 13, 16]   # stages the Godot version can play so far
 static var _rows := 0
 ## the board's rows: as many as NODE_AT uses (four since 1.87.0)
 static func board_rows() -> int:
@@ -958,6 +961,15 @@ func _draw_board() -> void:
 			_legend_mark(Vector2(x + 6.0, y + 14.0), str(it[0]))
 			board.draw_string(f_mono, Vector2(x + 18.0, _base(f_mono, 11, y, 28.0)), str(it[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL); x += 18.0 + _tw(f_mono, str(it[1]), 11) + 14.0
 
+## a track's way between two dots on the same page of the board (1.88.0): straight along a row or down a column; between two
+## rows and two columns (6-2 to 6-A, once 5-2 took 6-A's old place beside 6-2) along the first one's row to the gap between the
+## columns, down the gap and along the second one's row, so it never runs under another stage's box (a straight line there
+## came out from under 5-2's box, as if 6-A came after 5-2)
+static func track_pts(A: Vector2, B: Vector2) -> PackedVector2Array:
+	if absf(A.x - B.x) < 0.5 or absf(A.y - B.y) < 0.5: return PackedVector2Array([A, B])
+	var mx := roundf((A.x + B.x) / 2.0)
+	return PackedVector2Array([A, Vector2(mx, A.y), Vector2(mx, B.y), B])
+
 ## the board's tracks and stages on the page shown
 func _draw_view() -> void:
 	var G := geo
@@ -972,8 +984,10 @@ func _draw_view() -> void:
 			if on_a: B = Vector2(ex, inside.y)
 			else: A = Vector2(ex, inside.y)
 			var sg := signf(ex - inside.x); head = PackedVector2Array([Vector2(ex, inside.y), Vector2(ex - sg * 8.0, inside.y - 6.0), Vector2(ex - sg * 8.0, inside.y + 6.0)])
-		if Store.stage_open(b): view.draw_line(A, B, ink, 4.0 if pc else 3.0)   # (open: the console's ink, as the amber was until 1.66.0)
-		else: view.draw_dashed_line(A, B, Color(INK, 0.3), 3.0 if pc else 2.0, 6.0)
+		var pts := track_pts(A, B) if on_a and on_b else PackedVector2Array([A, B])
+		if Store.stage_open(b): view.draw_polyline(pts, ink, 4.0 if pc else 3.0)   # (open: the console's ink, as the amber was until 1.66.0)
+		else:
+			for i in pts.size() - 1: view.draw_dashed_line(pts[i], pts[i + 1], Color(INK, 0.3), 3.0 if pc else 2.0, 6.0)
 		if not head.is_empty(): view.draw_colored_polygon(head, ink)
 	for s in Store.STAGE_ORDER:
 		if _page_of(s) != page: continue

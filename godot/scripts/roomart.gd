@@ -40,12 +40,12 @@ static var _mats := {}
 ## (1.81.0) the names StandardMaterial3D still draws: the rope (a catapult copies it and stretches its picture), the lit
 ## glass and glows, the ceiling, the view and the sheer curtains. Every other one is the room's own shader (LIT) with what
 ## StandardMaterial3D gave it, and the room's light (RoomLight) on it.
-const PLAIN := ["rope", "bulb", "glow", "ceil", "view", "sheer"]
+const PLAIN := ["rope", "bulb", "glow", "ceil", "view", "sheer", "water", "fall"]   # (1.88.0: 5-2's water and its falls, see-through)
 static func mat(name: String) -> Material:
 	if _mats.has(name): return _mats[name]
 	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.roughness = 0.8
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	match name:
+	match name.trim_prefix("far_"):   # (1.88.0: 5-2's backdrop past its walls, "far_" its materials: the same, the room's light off them)
 		"wood": m.albedo_texture = RoomTex.wood(); m.uv1_scale = Vector3(1.0 / 8.0, 1.0 / 2.0, 1.0); m.roughness = 0.55
 		"floor": m.albedo_texture = RoomTex.wood(); m.uv1_scale = Vector3(1.0 / 14.0, 1.0 / 3.0, 1.0); m.roughness = 0.45
 		"plastic": m.roughness = 0.3
@@ -79,6 +79,23 @@ static func mat(name: String) -> Material:
 		"ceramic": m.roughness = 0.14
 		"bread": m.albedo_texture = KitchenTex.bread(); m.uv1_scale = Vector3(1.0 / 3.0, 1.0 / 3.0, 1.0); m.roughness = 0.95
 		"sponge": m.albedo_texture = KitchenTex.pores(); m.uv1_scale = Vector3(0.5, 0.5, 1.0); m.roughness = 1.0
+		# (1.88.0) the yard's (YardArt, YardTex): the lawn, the beds' soil, the terrace's paving, the wall's bricks, the house's
+		# siding, the sandbox's sand, the truck's ruts, bark, the leaves, terracotta pots, stone, the shed's roofing felt, and the water
+		"grass": m.albedo_texture = YardTex.grass(); m.uv1_scale = Vector3(1.0 / 9.0, 1.0 / 9.0, 1.0); m.roughness = 0.95
+		"soil": m.albedo_texture = YardTex.soil(); m.uv1_scale = Vector3(1.0 / 6.0, 1.0 / 6.0, 1.0); m.roughness = 1.0
+		"paver": m.albedo_texture = YardTex.paver(); m.uv1_scale = Vector3(1.0 / 12.0, 1.0 / 12.0, 1.0); m.roughness = 0.82
+		"bricks": m.albedo_texture = YardTex.bricks(); m.uv1_scale = Vector3(1.0 / 7.2, 1.0 / 2.42, 1.0); m.roughness = 0.9
+		"siding": m.albedo_texture = YardTex.siding(); m.uv1_scale = Vector3(1.0 / 8.0, 1.0 / 4.0, 1.0); m.roughness = 0.7
+		"sand": m.albedo_texture = YardTex.sand(); m.uv1_scale = Vector3(1.0 / 5.0, 1.0 / 5.0, 1.0); m.roughness = 1.0
+		"rut": m.albedo_texture = YardTex.rut(); m.uv1_scale = Vector3(1.0, 1.0 / 2.0, 1.0); m.roughness = 1.0   # (across a rut 0..1, along it in metres)
+		"bark": m.albedo_texture = YardTex.bark(); m.uv1_scale = Vector3(1.0 / 3.0, 1.0 / 6.0, 1.0); m.roughness = 0.95
+		"leaf": m.roughness = 0.8
+		"foliage": m.albedo_texture = YardTex.foliage(); m.uv1_scale = Vector3(1.0 / 3.0, 1.0 / 3.0, 1.0); m.roughness = 0.85   # (the trees' and the bushes' leaves, close together)
+		"terracotta": m.albedo_texture = YardTex.terracotta(); m.uv1_scale = Vector3(1.0 / 4.0, 1.0 / 4.0, 1.0); m.roughness = 0.85
+		"stone": m.albedo_texture = YardTex.stone(); m.uv1_scale = Vector3(1.0 / 5.0, 1.0 / 5.0, 1.0); m.roughness = 0.78
+		"felt": m.albedo_texture = YardTex.felt(); m.uv1_scale = Vector3(1.0 / 4.0, 1.0 / 4.0, 1.0); m.roughness = 0.95
+		"water": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.06; m.albedo_texture = YardTex.ripples(); m.uv1_scale = Vector3(1.0 / 3.0, 1.0 / 3.0, 1.0)   # (its light runs: YardArt.flow)
+		"fall": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.1; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.albedo_texture = YardTex.falls(); m.uv1_scale = Vector3(1.0 / 2.0, 1.0 / 4.0, 1.0)
 		"glow", "ceil": m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		"view": m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_texture = RoomTex.view(); m.albedo_color = Color(0.85, 0.85, 0.85)   # (1.81.0: under the room's fuller colours the garden came out near white, the owner's glare rule)
 		"sheer": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.roughness = 1.0; m.albedo_color = Color(1, 1, 1, 0.62)
@@ -93,7 +110,9 @@ static func mat(name: String) -> Material:
 			s.set_shader_parameter("pile_lean", Vector2(lean / (float(R[2]) - float(R[0])), lean / (float(R[3]) - float(R[1]))))
 		if m.albedo_texture: s.set_shader_parameter("tex", m.albedo_texture)
 		s.set_shader_parameter("uv_scale", Vector2(m.uv1_scale.x, m.uv1_scale.y)); s.set_shader_parameter("rough", m.roughness); s.set_shader_parameter("metal", m.metallic)
-		RoomLight.apply(s); _mats[name] = s; return s
+		RoomLight.apply(s)
+		if name.begins_with("far_"): s.set_shader_parameter("ao_amt", 0.0)   # (out past the yard's walls: no light of the yard's to read there)
+		_mats[name] = s; return s
 	_mats[name] = m; return m
 ## (1.81.0) what StandardMaterial3D drew for the room (its vertex colours as sRGB, a picture over them, roughness, metallic;
 ## lit as Gfx.three_like makes every StandardMaterial3D of a stage: Lambert's diffuse and no fog of its own), and the room's light (RoomLight.shader_code): the light from all round kept off where the room shuts it out (AO), and a
@@ -199,7 +218,7 @@ func _init() -> void: keep = _kept.is_empty()
 func live() -> bool: return keep or vol
 ## (for a test: the shared meshes made again by the next room; every map's, 1.87.0)
 static func forget() -> void: _kept.clear(); _other.clear()
-## (1.87.0) which map's shared meshes and materials are kept: "room" (stage 5's bedroom) or "kitchen" (5-1's, KitchenArt).
+## (1.87.0) which map's shared meshes and materials are kept: "room" (stage 5's bedroom), "kitchen" (5-1's, KitchenArt) or "yard" (5-2's, YardArt; 1.88.0).
 ## Each map keeps its own, made once, each material with its own light (RoomLight); a map built again takes back what it
 ## made before
 static var map := "room"
@@ -214,11 +233,13 @@ static func use(m: String) -> void:
 
 func k(m: String, det := false) -> RoomKit:
 	var reg := "kitchen" if map == "kitchen" and not det and region in KitchenArt.ONE else region   # (1.87.0: the kitchen's furniture one mesh a material, KitchenArt.ONE)
+	if map == "yard" and not det and region in YardArt.ONE: reg = "yard"   # (1.88.0: the yard's the same, YardArt.ONE)
 	var key := ("v:" if vol else "") + reg + ("~" if det else "") + "|" + m
 	var kit: RoomKit = kits.get(key)
 	if kit == null:
 		kit = RoomKit.new(); kits[key] = kit
 		if map == "kitchen" and m in KitchenArt.CAPPED: kit.cap = KitchenArt.WHITE_CAP   # (1.87.0: the glare rule)
+		elif map == "yard" and m in YardArt.CAPPED: kit.cap = YardArt.WHITE_CAP   # (1.88.0: the same in the sun)
 	if kit.xf != xf: kit.set_xf(xf)
 	return kit
 
@@ -236,8 +257,8 @@ func flush(G: Node3D) -> void:
 		var v := key.begins_with("v:"); var rest := key.substr(2) if v else key
 		var bar := rest.find("|"); var reg := rest.substr(0, bar); var m := rest.substr(bar + 1)
 		var det := reg.ends_with("~"); reg = reg.trim_suffix("~")
-		if not (reg in ["floor", "ceil", "walls", "train"] or m in ["rug", "glow", "view", "sheer", "ceil"]): _low_shade(kit)
-		var e := {"key": key, "mesh": kit.mesh(), "mat": m, "det": det, "shadow": not (reg in ["floor", "ceil"] or m in ["rug", "glow", "view", "sheer", "ceil"]), "two": reg == "walls"}
+		if not (reg in ["floor", "ceil", "walls", "train", "far"] or m in ["rug", "glow", "view", "sheer", "ceil", "water", "fall"]): _low_shade(kit)
+		var e := {"key": key, "mesh": kit.mesh(), "mat": m, "det": det, "shadow": not (reg in ["floor", "ceil", "far"] or m in ["rug", "glow", "view", "sheer", "ceil", "water", "fall"]), "two": reg == "walls"}
 		if v: made.push_back(e)
 		elif keep: _kept.push_back(e)
 	for e: Dictionary in _kept + made:
