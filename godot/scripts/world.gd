@@ -45,6 +45,13 @@ const STAGE_STYLE := {
 	# pale things (the stone, the pavers, the house's paint) are a matte paint's at most (YardArt.WHITE_CAP)
 	18: {"toy": true, "fog": [0.62, 0.72, 0.84], "density": 0.004, "zenith": [0.24, 0.42, 0.72], "glow": [0.05, 0.04, 0.02], "hemi": ["e4ecf4", "e4ecf4", 0.5], "moon": ["fff0d6", 0.3], "fplusSun": 3.0, "lamp": ["ffffff", 0.0], "seed": 181, "crates": 24, "sunOff": [38, 88, 24], "exposure": 0.95,
 		"fill": ["dbe6ff", 0.16], "fillOff": [-0.5, 1.0, -0.6], "shadowFar": 260.0, "grade3d": [1.12, 1.05]},
+	# 5-3, the bathroom (1.89.0): the toys' world indoors again, by day, lit as the kitchen is: the sun from the east through the
+	# frosted window over the bath (its glass casts no shadow: the sun's patch on the bath and the floor by it), the room's light
+	# from all round (kept off under the vanity, in the shower and behind the toilet's wall: RoomLight), a soft cool fill. By the
+	# glare rule (aim.tscn: under 3% of the screen near white) its white things, the porcelain, the enamel, the tiles and the
+	# towels, are a matte paint's at most (BathArt.WHITE_CAP)
+	19: {"toy": true, "fog": [0.6, 0.66, 0.7], "density": 0.004, "zenith": [0.6, 0.66, 0.7], "glow": [0.0, 0.0, 0.0], "hemi": ["e8e6de", "e8e6de", 0.44], "moon": ["fff0da", 0.15], "fplusSun": 5.4, "lamp": ["ffffff", 0.0], "seed": 191, "crates": 24, "sunOff": [44, 60, -2], "exposure": 0.9,
+		"fill": ["e6eeff", 0.15], "fillOff": [-1.0, 0.5, 0.3], "shadowFar": 220.0, "grade3d": [1.1, 1.05]},
 	# 1-2 and 1-1 (1.85.0, B-73, the owner's "1-1,1-2는 푸른새벽,비온뒤 밤에서 '일반'으로 바꿔"): their own yards as before
 	# (seeds 11 and 19, laid out as the browser game's), drawn as the owner's file draws the docks in its plain mood, "원본 밤"
 	# (the original night, "Moods (original night + …)" in the file): a dark, clear night with no weather of its own, the
@@ -155,7 +162,7 @@ var spawns: Array = []
 var _lamp_t := 0.0
 var on_crate: Callable = Callable()   # called with the crate when one breaks
 var fx: Fx = null
-var toy = null   # stage 5's place: ToyRoom (the room, 9), ToyKitchen (the kitchen, 5-1, 1.87.0) or ToyYard (the yard, 5-2, 1.88.0); each has the same build, update, train and gimmicks
+var toy = null   # stage 5's place: ToyRoom (the room, 9), ToyKitchen (the kitchen, 5-1, 1.87.0), ToyYard (the yard, 5-2, 1.88.0) or ToyBathroom (the bathroom, 5-3, 1.89.0); each has the same build, update, train and gimmicks
 var toy_tm = null   # stage 5's team mode (ToyMatch) to build into the room, or null for the sweep
 var wood: ElfWood = null   # stage 6-1: the elves' Silverwood and the Archmage's tower
 var plain: BannerPlain = null   # stage 6-2: the plain of the four banners
@@ -614,9 +621,10 @@ func build_stage(stage: int) -> void:
 		fill.light_color = Color(S.fill[0]); fill.light_energy = S.fill[1]; fill.light_specular = 0.0; fill.look_at_from_position(Vector3(fo[0], fo[1], fo[2]), Vector3.ZERO, Vector3.UP)
 		env.adjustment_saturation = S.grade3d[0]; env.adjustment_contrast = S.grade3d[1]; env.adjustment_brightness = 1.0
 		moon.shadow_enabled = true; moon.shadow_caster_mask = 0xFFFFFFFF; shadow_layer.visible = false; moon_shadow.render_target_update_mode = SubViewport.UPDATE_DISABLED; set_ao(false)
-		match Store.toy_map(stage):   # (5-1: the kitchen, 1.87.0; 5-2: the yard, 1.88.0, under its own sky)
+		match Store.toy_map(stage):   # (5-1: the kitchen, 1.87.0; 5-2: the yard, 1.88.0, under its own sky; 5-3: the bathroom, 1.89.0)
 			"kitchen": toy = ToyKitchen.new()
 			"yard": toy = ToyYard.new(); dome.material_override = YardArt.sky()
+			"bathroom": toy = ToyBathroom.new()
 			_: toy = ToyRoom.new()
 		toy.tm = toy_tm; toy.build(self, G)
 		if not Gfx.fplus: RenderingServer.directional_shadow_atlas_set_size(mini(int(GFX_LEVELS[gfx_level].shadow), shadow_map_size), true)   # (as set_shadow_size, for the room just made)

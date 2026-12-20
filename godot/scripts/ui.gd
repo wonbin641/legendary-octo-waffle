@@ -10,6 +10,7 @@ const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵�
 	9: "아이 방 전체가 싸움터 · 장난감 100개 · 플라스틱 군인, 액션 피규어, 태엽·RC 유닛, 조립 블록 피규어",
 	17: "부엌 전체가 싸움터 · 장난감 100개 · 가스레인지 불판, 냉장고 꼭대기, 아일랜드 식탁 밑 굴, 싱크대 · 바닥을 도는 로봇 청소기 · 토스터 발사대",
 	18: "마당 전체가 싸움터 · 장난감 100개 · 담장 화분 선반의 저격수, 원목 데크와 그 밑, 가운데 분수, 텃밭의 장미 가시 · 잔디를 도는 장난감 트럭 · 데크로 던지는 투석기",
+	19: "욕실 전체가 싸움터 · 장난감 100개 · 거울 선반의 저격수, 세면대 밑 굴, 샤워 부스와 타일 벤치, 김 오르는 욕조 · 욕조를 도는 고무 오리 보트 · 비누 펌프와 배수구 물줄기 발판",
 	3: "우리 10개가 차례로 열리는 연구소 · 얼룩말·기린·코끼리를 타고 싸움 · 보스 고릴라는 방탄유리 우리에",
 	4: "우주선 에어록과 ┌자로 꺾인 복도 · 로봇 100대: CCTV 포탑, 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자·회복 물약 없음 · 복도 끝 운전실 문 앞까지 가면 클리어(경비 로봇 넷이 지킴), 로봇을 모두 처치해도 클리어 · 문 너머가 운전실(4-2)",
 	14: "복도 끝 2층 운전실 · 여왕벌드론과 호위 드론 15대 (드론 A 10대가 여왕벌 둘레에서 떼 지어 지킴) · 창 돌진 · 수컷벌 소환 · 꿀 · 쓰러뜨리면 메인홀 열쇠와 함께 클리어, 운전실 왼쪽 계단 아래 문이 열려 메인홀 가는 길이 열림",
@@ -23,13 +24,14 @@ const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵�
 # [column, row] on the board's grid since 1.66.0, laid out from the board's room: _geom. 1.87.0: 5-1 (the kitchen) under 5, and so
 # a fourth row: 6-2 and 6-3 a row lower, 6-A and 6-B with them; 5-3 waits off the board until it is built. 1.88.0: 5-2 (the yard)
 # under 5-1, and so 6-A a row lower again, under it (its track from 6-2 bent down the gap between their columns: track_pts), 6-B
-# back to its left, under 4-3: still four rows)
+# back to its left, under 4-3: still four rows. 1.89.0: 5-3 (the bathroom) under 5-2, and so a fifth row: 6-A under 5-3 (its
+# track from 6-2 down the same gap, a row further), 6-B to its left again, under 4-3's column)
 const NODE_AT := {1: [0, 0], 2: [1, 0], 3: [2, 0], 4: [3, 0], 9: [4, 0], 10: [5, 0],
-	6: [0, 1], 5: [0, 2], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 18: [4, 2], 11: [5, 2], 12: [5, 3], 13: [4, 3], 16: [3, 3]}
-const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [3, 7], [7, 8], [4, 14], [14, 15], [9, 17], [17, 18], [10, 11], [11, 12], [11, 13], [13, 16]]
-const BUILT := [1, 6, 5, 2, 3, 7, 8, 4, 14, 15, 9, 17, 18, 10, 11, 13, 16]   # stages the Godot version can play so far
+	6: [0, 1], 5: [0, 2], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 18: [4, 2], 19: [4, 3], 11: [5, 2], 12: [5, 3], 13: [4, 4], 16: [3, 4]}
+const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [3, 7], [7, 8], [4, 14], [14, 15], [9, 17], [17, 18], [18, 19], [10, 11], [11, 12], [11, 13], [13, 16]]
+const BUILT := [1, 6, 5, 2, 3, 7, 8, 4, 14, 15, 9, 17, 18, 19, 10, 11, 13, 16]   # stages the Godot version can play so far
 static var _rows := 0
-## the board's rows: as many as NODE_AT uses (four since 1.87.0)
+## the board's rows: as many as NODE_AT uses (four since 1.87.0, five since 1.89.0)
 static func board_rows() -> int:
 	if _rows == 0:
 		for s in NODE_AT: _rows = maxi(_rows, int(NODE_AT[s][1]) + 1)
@@ -839,7 +841,7 @@ func _layout_menu() -> void:
 	_place_nodes(); board.queue_redraw(); view.queue_redraw(); brand.queue_redraw(); detail.queue_redraw(); _fit_detail()
 
 ## the board's grid for its size (1.66.0): six columns where every stage's name fits two lines in one, or else three at a time on
-## two pages (a phone's); three rows (four since 1.87.0: board_rows); the label box two lines of name and the state under them, or one of name on a low screen
+## two pages (a phone's); three rows (four since 1.87.0, five since 1.89.0: board_rows); the label box two lines of name and the state under them, or one of name on a low screen
 func _geom() -> Dictionary:
 	var pc := _mode() == "pc"; var bw := board.size.x; var bh := board.size.y
 	var head := 44.0; var foot := 48.0 if pc else 0.0; var pad_x := 12.0 if pc else 6.0; var nfs := 14 if pc else 12; var lh := 17.0 if pc else 14.0
@@ -848,10 +850,13 @@ func _geom() -> Dictionary:
 	need = ceilf(need) + 8.0
 	var per := 6 if (bw - 2.0 * pad_x) / 6.0 - 8.0 >= need else 3
 	var pitch := (bw - 2.0 * pad_x) / per; var w := floorf(minf(pitch - 8.0, 150.0 if pc else 128.0))
-	var rs := 20.0 if pc else 14.0; var dot_h := 2.0 * rs + 2.0; var row_h := (bh - head - foot - 4.0) / float(board_rows())
+	var rs := 20.0 if pc else 14.0; var row_h := (bh - head - foot - 4.0) / float(board_rows())
+	var room := maxf(44.0, row_h - 2.0)   # (a stage's cell: 44 points at least, and off the next row's)
+	if not pc and 2.0 * rs + 2.0 + 8.0 + lh > room: rs = (room - 10.0 - lh) / 2.0   # (1.89.0: five rows on a low phone's, 740 × 320: a smaller slot for the dot (and the dot as much smaller, _dot_r), so the cell keeps off the next row's and its label a line's room, 4 + lh: it had 14 points for 18)
+	var dot_h := 2.0 * rs + 2.0
 	var lines := 2; var box_h := 4.0 + 2.0 * lh + 2.0 + 14.0 + 5.0
 	if dot_h + 4.0 + box_h > row_h - 2.0: lines = 1; box_h -= lh
-	var h := minf(dot_h + 4.0 + box_h, maxf(dot_h + 18.0, row_h - 2.0)); box_h = h - dot_h - 4.0   # (never over the next row's: a press there picks the stage under it, 1.65.0)
+	var h := minf(dot_h + 4.0 + box_h, maxf(dot_h + 18.0, room)); box_h = h - dot_h - 4.0   # (never over the next row's: a press there picks the stage under it, 1.65.0)
 	return {"pc": pc, "head": head, "foot": foot, "pad_x": pad_x, "per": per, "pages": 6 / per, "pitch": pitch, "w": w, "h": h, "row_h": row_h,
 		"rs": rs, "dot_h": dot_h, "box_h": box_h, "nfs": nfs, "lh": lh, "lines": lines}
 
@@ -875,7 +880,7 @@ func _node_pos(s: int) -> Vector2:
 
 ## a stage's dot on the board, its radius as drawn: bigger for the one picked, smaller off a computer's screen
 func _dot_r(s: int) -> float:
-	return (20.0 if s == sel else 15.0) * (1.0 if _mode() == "pc" else 0.7)
+	return (20.0 if s == sel else 15.0) * (1.0 if _mode() == "pc" else 0.7 * minf(1.0, float(geo.get("rs", 14.0)) / 14.0))   # (a low phone's smaller slot for it, 1.89.0: as much smaller)
 ## whether a point on a stage's button (in its own coordinates) is on its dot: above the label box, within a finger's width of it
 func _on_dot(s: int, at: Vector2) -> bool:
 	var b: Button = stage_btns[s]; var c := _node_pos(s) - b.position; var r := _dot_r(s)

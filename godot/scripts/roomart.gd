@@ -40,7 +40,7 @@ static var _mats := {}
 ## (1.81.0) the names StandardMaterial3D still draws: the rope (a catapult copies it and stretches its picture), the lit
 ## glass and glows, the ceiling, the view and the sheer curtains. Every other one is the room's own shader (LIT) with what
 ## StandardMaterial3D gave it, and the room's light (RoomLight) on it.
-const PLAIN := ["rope", "bulb", "glow", "ceil", "view", "sheer", "water", "fall"]   # (1.88.0: 5-2's water and its falls, see-through)
+const PLAIN := ["rope", "bulb", "glow", "ceil", "view", "sheer", "water", "fall", "mirror", "frost", "screen", "clear", "bathwater", "suds", "steam"]   # (1.88.0: 5-2's water and its falls, see-through; 1.89.0: 5-3's mirror and frosted window, lit as they are, and its glass, water, suds and steam)
 static func mat(name: String) -> Material:
 	if _mats.has(name): return _mats[name]
 	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.roughness = 0.8
@@ -96,6 +96,23 @@ static func mat(name: String) -> Material:
 		"felt": m.albedo_texture = YardTex.felt(); m.uv1_scale = Vector3(1.0 / 4.0, 1.0 / 4.0, 1.0); m.roughness = 0.95
 		"water": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.06; m.albedo_texture = YardTex.ripples(); m.uv1_scale = Vector3(1.0 / 3.0, 1.0 / 3.0, 1.0)   # (its light runs: YardArt.flow)
 		"fall": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.1; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.albedo_texture = YardTex.falls(); m.uv1_scale = Vector3(1.0 / 2.0, 1.0 / 4.0, 1.0)
+		# (1.89.0) the bathroom's (BathArt, BathTex): the floor's big tiles (5 m), the walls' glazed ones, the mosaic, terry
+		# towels, bamboo, wicker; the mirror and the frosted window, lit as they are (their light in their pictures, under the
+		# glare rule); the shower's screen and clear glass, the bath's water, its suds and its steam, see-through (the suds over
+		# the water, the steam over both)
+		"floor_tile": m.albedo_texture = BathTex.floor_tile(); m.uv1_scale = Vector3(1.0 / 20.0, 1.0 / 20.0, 1.0); m.roughness = 0.35
+		"wall_tile": m.albedo_texture = BathTex.wall_tile(); m.uv1_scale = Vector3(0.1, 0.1, 1.0); m.roughness = 0.12
+		"mosaic": m.albedo_texture = BathTex.mosaic(); m.uv1_scale = Vector3(1.0 / 4.8, 1.0 / 4.8, 1.0); m.roughness = 0.2
+		"towel": m.albedo_texture = BathTex.terry(); m.uv1_scale = Vector3(1.0 / 1.2, 1.0 / 1.2, 1.0); m.roughness = 1.0
+		"bamboo": m.albedo_texture = BathTex.bamboo(); m.uv1_scale = Vector3(1.0 / 6.0, 1.0 / 1.5, 1.0); m.roughness = 0.45
+		"wicker": m.albedo_texture = BathTex.wicker(); m.uv1_scale = Vector3(1.0 / 2.0, 1.0 / 2.0, 1.0); m.roughness = 0.9
+		"mirror": m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_texture = BathTex.mirror(); m.albedo_color = Color(0.8, 0.8, 0.8)
+		"frost": m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_texture = BathTex.frost(); m.albedo_color = Color(0.82, 0.82, 0.82)
+		"screen": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.roughness = 0.05; m.albedo_texture = BathTex.screen()
+		"clear": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.05
+		"bathwater": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.08; m.albedo_texture = BathTex.bathwater(); m.uv1_scale = Vector3(1.0 / 5.0, 1.0 / 5.0, 1.0)   # (its light runs: BathArt.flow)
+		"suds": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.6; m.albedo_texture = BathTex.suds(); m.uv1_scale = Vector3(1.0 / 6.0, 1.0 / 6.0, 1.0); m.render_priority = 1
+		"steam": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.albedo_texture = BathTex.steam(); m.render_priority = 2
 		"glow", "ceil": m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		"view": m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_texture = RoomTex.view(); m.albedo_color = Color(0.85, 0.85, 0.85)   # (1.81.0: under the room's fuller colours the garden came out near white, the owner's glare rule)
 		"sheer": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.roughness = 1.0; m.albedo_color = Color(1, 1, 1, 0.62)
@@ -218,7 +235,7 @@ func _init() -> void: keep = _kept.is_empty()
 func live() -> bool: return keep or vol
 ## (for a test: the shared meshes made again by the next room; every map's, 1.87.0)
 static func forget() -> void: _kept.clear(); _other.clear()
-## (1.87.0) which map's shared meshes and materials are kept: "room" (stage 5's bedroom), "kitchen" (5-1's, KitchenArt) or "yard" (5-2's, YardArt; 1.88.0).
+## (1.87.0) which map's shared meshes and materials are kept: "room" (stage 5's bedroom), "kitchen" (5-1's, KitchenArt), "yard" (5-2's, YardArt; 1.88.0) or "bathroom" (5-3's, BathArt; 1.89.0).
 ## Each map keeps its own, made once, each material with its own light (RoomLight); a map built again takes back what it
 ## made before
 static var map := "room"
@@ -234,12 +251,14 @@ static func use(m: String) -> void:
 func k(m: String, det := false) -> RoomKit:
 	var reg := "kitchen" if map == "kitchen" and not det and region in KitchenArt.ONE else region   # (1.87.0: the kitchen's furniture one mesh a material, KitchenArt.ONE)
 	if map == "yard" and not det and region in YardArt.ONE: reg = "yard"   # (1.88.0: the yard's the same, YardArt.ONE)
+	if map == "bathroom" and not det and region in BathArt.ONE: reg = "bathroom"   # (1.89.0: and the bathroom's, BathArt.ONE)
 	var key := ("v:" if vol else "") + reg + ("~" if det else "") + "|" + m
 	var kit: RoomKit = kits.get(key)
 	if kit == null:
 		kit = RoomKit.new(); kits[key] = kit
 		if map == "kitchen" and m in KitchenArt.CAPPED: kit.cap = KitchenArt.WHITE_CAP   # (1.87.0: the glare rule)
 		elif map == "yard" and m in YardArt.CAPPED: kit.cap = YardArt.WHITE_CAP   # (1.88.0: the same in the sun)
+		elif map == "bathroom" and m in BathArt.CAPPED: kit.cap = BathArt.WHITE_CAP   # (1.89.0: white porcelain, enamel and towels under its lights)
 	if kit.xf != xf: kit.set_xf(xf)
 	return kit
 
@@ -248,6 +267,9 @@ static func toward(d: Vector3, at: Vector3) -> Transform3D:
 	var y := d.normalized(); var x := (Vector3.UP if absf(y.y) < 0.95 else Vector3.RIGHT).cross(y).normalized(); var z := x.cross(y)
 	return Transform3D(Basis(x, y, z), at)
 
+## (1.89.0) the materials left as they are drawn (no darkening toward their foot) and casting no shadow: the rug, the lights,
+## the views out and what you see through
+const SEE_THROUGH := ["rug", "glow", "view", "sheer", "ceil", "water", "fall", "mirror", "frost", "screen", "clear", "bathwater", "suds", "steam"]
 ## the meshes into the room's group: the shared ones (made now if they were not), and this time's team mode's
 func flush(G: Node3D) -> void:
 	var made: Array = []
@@ -257,8 +279,8 @@ func flush(G: Node3D) -> void:
 		var v := key.begins_with("v:"); var rest := key.substr(2) if v else key
 		var bar := rest.find("|"); var reg := rest.substr(0, bar); var m := rest.substr(bar + 1)
 		var det := reg.ends_with("~"); reg = reg.trim_suffix("~")
-		if not (reg in ["floor", "ceil", "walls", "train", "far"] or m in ["rug", "glow", "view", "sheer", "ceil", "water", "fall"]): _low_shade(kit)
-		var e := {"key": key, "mesh": kit.mesh(), "mat": m, "det": det, "shadow": not (reg in ["floor", "ceil", "far"] or m in ["rug", "glow", "view", "sheer", "ceil", "water", "fall"]), "two": reg == "walls"}
+		if not (reg in ["floor", "ceil", "walls", "train", "far"] or m in SEE_THROUGH): _low_shade(kit)
+		var e := {"key": key, "mesh": kit.mesh(), "mat": m, "det": det, "shadow": not (reg in ["floor", "ceil", "far"] or m in SEE_THROUGH), "two": reg == "walls"}
 		if v: made.push_back(e)
 		elif keep: _kept.push_back(e)
 	for e: Dictionary in _kept + made:

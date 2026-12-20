@@ -25,7 +25,7 @@ static func spec(stage: int) -> Dictionary:
 		7, 8: return {"all": _all_but(["pistol"]), "any": []}
 		4, 14: return {"all": _all_but(["pistol", "jet", "shotgun"]), "any": []}   # (the ship's first two parts alike)
 		15: return {"all": _all_but(["pistol", "shotgun"]), "any": []}   # (4-3 as they were, and the jetpack: MUST, 1.57.0)
-		9, 17, 18: return {"all": [], "any": []}   # (5-1's kitchen and 5-2's yard as the room: its own toy guns, 1.87.0, 1.88.0)
+		9, 17, 18, 19: return {"all": [], "any": []}   # (5-1's kitchen, 5-2's yard and 5-3's bathroom as the room: its own toy guns, 1.87.0, 1.88.0, 1.89.0)
 		# (stage 6, 6-1 too since its swap mode, 1.30.0: no gun won from a boss and no helmet, vest or jetpack is wanted there)
 	return {"all": [], "any": []}
 

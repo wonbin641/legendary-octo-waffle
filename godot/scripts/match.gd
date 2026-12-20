@@ -156,10 +156,35 @@ const YARD_EDGES := [
 	["east_garden", "east_shed", false, "high"], ["west_deck", "north_shelf_w", false, "high"], ["east_shed", "north_shelf_e", false, "high"],
 	["north_shelf_w", "north_shelf_c", false, "high"], ["north_shelf_c", "north_shelf_e", false, "high"],
 ]
+## (1.89.0, the owner's guide for 5-3) the bathroom's waypoints (ToyBathroom), the guide's twelve: the floor south of the toilet's
+## wall and its two corners, the floor by the drain, the upturned basin; the shower's bench and the linen cupboard's top over
+## the shower; the bath's west rim and its north rim; the top of the toilet's wall, the vanity and the glass shelf under the
+## mirror. Three stand where the guide's would be in the air or in the water: the cupboard's top at z -27.5 (the guide's -26 is
+## its edge), the bath's west rim at x 29.5 (the guide's 34 is in the bath) and its north rim at z -32.5 (the guide's -24); and
+## the drain's on its grate, a step up from the floor (DRAIN_TOP)
+const BATH_NODES := {
+	"south_mid": Vector3(0, 0, 58), "south_west": Vector3(-36, 0, 44), "south_east": Vector3(36, 0, 44), "center_drain": Vector3(0, 0.3, 2), "basin_step": Vector3(0, 4.5, -16),
+	"shower_mid": Vector3(-48, 14, 12), "shower_top": Vector3(-48, 22, -27.5), "tub_rim": Vector3(29.5, 8, -4), "tub_north": Vector3(46, 8, -32.5),
+	"toilet_top": Vector3(-18, 14, 42), "sink_mid": Vector3(0, 14, -44), "mirror_top": Vector3(0, 22, -58),
+}
+## its ways ([from, to, one way, kind]): on the floor (a robot's, straight and clear 0.8 m either side); one way, the guide's
+## three (the shower's hose from the cupboard's top down to the bench and the clothesline from the mirror's shelf down over the
+## bath: "zip"; the soap pump from the basin up onto the vanity: "fly") and the drain's water up onto the basin, the catapult by
+## the drain onto the bench ("fly"), down off the basin and off the toilet's wall; up and down both ways, the towel stairs from
+## the vanity to the shelf, along the shelf onto the cupboard, along the bath's rim, the ledge's stairs from its north rim up to
+## the vanity's level, the tiled steps from the floor to its west rim, the bamboo caddy from the bench to the toilet's wall
+const BATH_EDGES := [
+	["south_mid", "south_west"], ["south_mid", "south_east"], ["south_mid", "center_drain"],
+	["center_drain", "basin_step", true, "fly"], ["basin_step", "center_drain", true, "high"], ["basin_step", "sink_mid", true, "fly"],
+	["shower_top", "shower_mid", true, "zip"], ["mirror_top", "tub_rim", true, "zip"], ["toilet_top", "south_west", true, "high"], ["center_drain", "shower_mid", true, "fly"],
+	["sink_mid", "mirror_top", false, "high"], ["mirror_top", "shower_top", false, "high"], ["tub_rim", "tub_north", false, "high"], ["tub_north", "sink_mid", false, "high"],
+	["south_east", "tub_rim", false, "high"], ["shower_mid", "toilet_top", false, "high"],
+]
 static func graph_of(mid: String) -> Array:
 	match mid:
 		MAP_KITCHEN: return [KITCHEN_NODES, KITCHEN_EDGES]
 		MAP_YARD: return [YARD_NODES, YARD_EDGES]
+		MAP_BATHROOM: return [BATH_NODES, BATH_EDGES]
 	return [NODES, EDGES]
 
 func build_graph() -> void:

@@ -503,7 +503,7 @@ const PLAN_PX := 200
 ## the train's track in pencil on it: the pencil's grey, and the ladder's width a share of the map's (3.9 pixels on a computer's
 ## map of 150; a phone's, 46 to 74 across, has no room for one and gets a line)
 const PENCIL := Color(0.35, 0.37, 0.45, 0.75); const PENCIL_GAUGE := 0.026
-static var _plans := {}   # each map's plan, made once: "room" (PLAN), "kitchen" (5-1's, ToyKitchen.PLAN; 1.87.0) and "yard" (5-2's, ToyYard.PLAN; 1.88.0)
+static var _plans := {}   # each map's plan, made once: "room" (PLAN), "kitchen" (5-1's, ToyKitchen.PLAN; 1.87.0), "yard" (5-2's, ToyYard.PLAN; 1.88.0) and "bathroom" (5-3's, ToyBathroom.PLAN; 1.89.0)
 
 ## the plan's picture, made once: squared paper, each piece of furniture hatched in crayon with its edge pressed harder
 static func plan_image(which := "room") -> Image:
@@ -512,7 +512,7 @@ static func plan_image(which := "room") -> Image:
 		var gc := Color("a9cbe6") if i % 40 == 0 else Color("d3e4f1")
 		img.fill_rect(Rect2i(i, 0, 1, n), gc); img.fill_rect(Rect2i(0, i, n, 1), gc)
 	var H := ToyRoom.HALF + 2.0; var k := n / (2.0 * H); var R := RandomNumberGenerator.new(); R.seed = 9
-	for S: Array in (ToyKitchen.PLAN if which == "kitchen" else (ToyYard.PLAN if which == "yard" else PLAN)):
+	for S: Array in _plan_of(which):
 		var x0 := int(roundf((float(S[1]) + H) * k)); var z0 := int(roundf((float(S[2]) + H) * k)); var x1 := int(roundf((float(S[3]) + H) * k)); var z1 := int(roundf((float(S[4]) + H) * k))
 		var col := Color(str(S[5])); var ph := R.randf() * 6.0; var edge := col.darkened(0.3)
 		for y in range(z0, z1):
@@ -523,13 +523,24 @@ static func plan_image(which := "room") -> Image:
 				img.set_pixel(x, y, img.get_pixel(x, y).lerp(edge if e <= 1 else col, a))
 	return img
 
+## each map's list of pieces for its plan
+static func _plan_of(which: String) -> Array:
+	match which:
+		"kitchen": return ToyKitchen.PLAN
+		"yard": return ToyYard.PLAN
+		"bathroom": return ToyBathroom.PLAN
+	return PLAN
+
 static func plan_tex(which := "room") -> ImageTexture:
 	if not _plans.has(which): _plans[which] = ImageTexture.create_from_image(plan_image(which))
 	return _plans[which]
-## which map's plan the stage being played draws: 5-1's kitchen its own
+## which map's plan the stage being played draws: 5-1's kitchen, 5-2's yard and 5-3's bathroom their own
 func _which() -> String:
 	if m == null or m.world == null: return "room"
-	return "kitchen" if m.world.toy is ToyKitchen else ("yard" if m.world.toy is ToyYard else "room")
+	if m.world.toy is ToyKitchen: return "kitchen"
+	if m.world.toy is ToyYard: return "yard"
+	if m.world.toy is ToyBathroom: return "bathroom"
+	return "room"
 
 ## the paper map about its middle, S across: the plan, the mode's own marks, the toys as pins, you as an arrow
 func draw_map(ci, S: float, touch: bool) -> void:
@@ -554,6 +565,15 @@ func draw_map(ci, S: float, touch: bool) -> void:
 					if cb == null: continue
 					var bb: Phys.Box = cb
 					K.solid(ci, Rect2(X.call(bb.minx), Z.call(bb.minz), maxf(2.0, (bb.maxx - bb.minx) * k), maxf(2.0, (bb.maxz - bb.minz) * k)), Color(0.95, 0.72, 0.13, 0.9))
+		elif w.toy is ToyBathroom:   # (5-3's rubber duck, 1.89.0: its round in the bath dashed in pencil, the duck a yellow crayon box, its head the beak's orange)
+			for i in tp.size(): ci.draw_dashed_line(tp[i], tp[(i + 1) % tp.size()], PENCIL, maxf(1.0, 1.2 * u), maxf(3.0, 4.0 * u))
+			for c: Dictionary in w.toy.train.cars:
+				var cols := [Color(0.96, 0.78, 0.14, 0.92), Color(0.94, 0.48, 0.11, 0.92)]
+				var parts := [c.b, c.get("b2")]
+				for j in parts.size():
+					if parts[j] == null: continue
+					var bb: Phys.Box = parts[j]
+					K.solid(ci, Rect2(X.call(bb.minx), Z.call(bb.minz), maxf(2.0, (bb.maxx - bb.minx) * k), maxf(2.0, (bb.maxz - bb.minz) * k)), cols[j])
 		elif gauge >= 2.8:
 			var L := TacMap.ladder(tp, true, gauge, gauge * 1.3, gauge * 1.6); var ties: PackedVector2Array = L.ties
 			for i in range(0, ties.size(), 2): K.line(ci, ties[i], ties[i + 1], Color(PENCIL, 0.55), 0.35)

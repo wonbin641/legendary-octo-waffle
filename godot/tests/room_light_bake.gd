@@ -6,6 +6,8 @@ extends Node
 ##   godot --headless --path godot res://tests/room_light_bake.tscn -- --kitchen
 ## and 5-2's yard (1.88.0) into res://data/yard_light.res:
 ##   godot --headless --path godot res://tests/room_light_bake.tscn -- --yard
+## and 5-3's bathroom (1.89.0) into res://data/bath_light.res:
+##   godot --headless --path godot res://tests/room_light_bake.tscn -- --bathroom
 ## About a minute on four cores. Each cell of the grid looks out in DIRS directions (a Fibonacci sphere turned a little
 ## for each cell, from its own seed, so the same room always gives the same light), each direction as open as far as it
 ## gets before it meets a face, up to RoomLight.REACH (all of it past that). Cells inside something (more than two thirds of
@@ -26,7 +28,7 @@ func _ready() -> void:
 	for i in 3: await get_tree().process_frame
 	Store.save = Store.save0(); Store.settings.toyMode = "sweep"
 	var args := OS.get_cmdline_user_args()
-	main.command("start %d" % (Store.ST_TOY_KITCHEN if args.has("--kitchen") else (Store.ST_TOY_YARD if args.has("--yard") else Store.ST_TOY)))
+	main.command("start %d" % (Store.ST_TOY_KITCHEN if args.has("--kitchen") else (Store.ST_TOY_YARD if args.has("--yard") else (Store.ST_TOY_BATH if args.has("--bathroom") else Store.ST_TOY))))
 	F = RoomLight.faces(); var sig := RoomLight.signature(F)
 	T.create_from_faces(F)
 	print("room light: %d faces, signature %s" % [F.size() / 3, sig])

@@ -20,12 +20,14 @@ const REACH := 16.0
 const PATH := "res://data/room_light.res"
 const KITCHEN_PATH := "res://data/kitchen_light.res"   # (1.87.0: 5-1's kitchen, on the same grid)
 const YARD_PATH := "res://data/yard_light.res"         # (1.88.0: 5-2's yard, on the same grid: under the open sky)
-## the map whose light is read (RoomArt.use sets it): "room", "kitchen" or "yard"
+const BATH_PATH := "res://data/bath_light.res"         # (1.89.0: 5-3's bathroom, on the same grid)
+## the map whose light is read (RoomArt.use sets it): "room", "kitchen", "yard" or "bathroom"
 static var map := "room"
 static func path_of(m: String) -> String:
 	match m:
 		"kitchen": return KITCHEN_PATH
 		"yard": return YARD_PATH
+		"bathroom": return BATH_PATH
 	return PATH
 
 ## the cells' openness, 0 to 255: a cell at x, y, z (counted from LO) at (y * N.z + z) * N.x + x, three bytes each (+x, +y, +z;

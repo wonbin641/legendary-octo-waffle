@@ -90,8 +90,8 @@ func _ready() -> void:
 	if only == "input": await _input_check()
 	if only == "" or only == "shop": await _shop_check()
 	if only == "" or only == "skill": await _skill_check()
-	if only == "fplus": await _fplus_check(); await _kitchen_glare_check(); await _yard_glare_check()   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, and 5-2's yard's, 1.88.0)
-	if only == "toy": await _toy_glare_check(); await _gatling_check(); await _water_check(); await _ruler_check(); await _kitchen_glare_check(); await _yard_glare_check()   # (as the full run has them, the ruler's after the water gun's; 5-1's kitchen, 1.87.0, and 5-2's yard, 1.88.0, last)
+	if only == "fplus": await _fplus_check(); await _kitchen_glare_check(); await _yard_glare_check(); await _bath_glare_check()   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's yard's, 1.88.0, and 5-3's bathroom's, 1.89.0)
+	if only == "toy": await _toy_glare_check(); await _gatling_check(); await _water_check(); await _ruler_check(); await _kitchen_glare_check(); await _yard_glare_check(); await _bath_glare_check()   # (as the full run has them, the ruler's after the water gun's; 5-1's kitchen, 1.87.0, 5-2's yard, 1.88.0, and 5-3's bathroom, 1.89.0, last)
 	if only != "":   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: the 초기화면's, the input's, the shop's, 1.74.0's or stage 5's)
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		_end(); return
@@ -122,6 +122,7 @@ func _ready() -> void:
 		ThemeDB.fallback_font == main.f_body and main.f_body.has_char("총".unicode_at(0)) and main.f_body.has_char("탄".unicode_at(0)))
 	await _kitchen_glare_check()   # (1.87.0: last of all, so no check before it sees anything else)
 	await _yard_glare_check()   # (1.88.0: after the kitchen's)
+	await _bath_glare_check()   # (1.89.0: after the yard's)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -507,6 +508,32 @@ func _yard_glare_check() -> void:
 	main.enemies.visible = true; main.hud.visible = true; main.view.visible = true   # (what hudoff hid)
 	var how := "Forward+ (the computer's)" if RenderingServer.get_current_rendering_method() == "forward_plus" else "the compatibility renderer (the web's)"
 	check("5-2's yard is not dazzling either, drawn by %s: from where you come down, on the terrace, the deck, the shed's lid, the bench, in the sandbox and in the vegetable bed under 3%% of the screen near white, and still a sunny yard (%% near white, mean brightness)" % how, ok, out)
+	main.to_menu(); await _frames(2)
+
+## 5-3's bathroom (1.89.0) by the same rule: its white porcelain, marble and tiles under the window's light (BathArt.WHITE_CAP
+## and "marble" among the capped, as the kitchen's paint), from where you come down, on the vanity before the mirror, on the
+## glass shelf, on the bath's rim over its water, on the shower bench, on the ledge and on the floor, its toys hidden (its light
+## and paint are what is judged). It is judged against MEAN_BATH (its views were 0.58 to 0.71 on either renderer when it was
+## made, near white on 0.6% at most: as bright as the kitchen). By the renderer it is run with, as the kitchen's; run after the yard's
+const MEAN_BATH := 0.4
+func _bath_glare_check() -> void:
+	Store.settings.toyMode = "sweep"; main.command("start 19"); await _frames(3)
+	if main.state == "cutscene": main.command("skip"); await _frames(3)
+	await _wait(2.0); main.player.invuln = 1e9; main.command("hudoff"); main.enemies.visible = false
+	var out := {}; var ok := true
+	for v: Array in [["start", "0 1.7 58 0 0"], ["vanity", "0 16.7 -40 0 -0.15"], ["shelf", "-4 24.7 -58 3.1416 -0.3"], ["bath rim", "29.5 10.7 -4 -1.5 -0.15"],
+			["bench", "-56 16.7 16 -1.3 -0.18"], ["ledge", "52 16.7 -50 2.6 -0.25"], ["floor", "30 1.7 30 0.6 0.05"]]:
+		main.command("cam " + str(v[1])); await _frames(20)
+		var img := get_viewport().get_texture().get_image(); var n := 0; var white := 0; var sum := 0.0
+		for y in range(0, img.get_height(), 4):
+			for x in range(0, img.get_width(), 4):
+				var c := img.get_pixel(x, y); var l := 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; n += 1; sum += l
+				if l > 0.92: white += 1
+		var wf := float(white) / n; var mean := sum / n
+		out[v[0]] = [snappedf(wf * 100.0, 0.1), snappedf(mean, 0.001)]; ok = ok and wf < 0.03 and mean > MEAN_BATH and mean < 0.9
+	main.enemies.visible = true; main.hud.visible = true; main.view.visible = true   # (what hudoff hid)
+	var how := "Forward+ (the computer's)" if RenderingServer.get_current_rendering_method() == "forward_plus" else "the compatibility renderer (the web's)"
+	check("5-3's bathroom is not dazzling either, drawn by %s: from where you come down, on the vanity, the glass shelf, the bath's rim, the shower bench, the ledge and the floor under 3%% of the screen near white, and still a bright bathroom (%% near white, mean brightness)" % how, ok, out)
 	main.to_menu(); await _frames(2)
 
 ## stage 5's rubber-band gatling (1.55.0) in the whole game: its band sets off from where the top barrel's tip is drawn; held
