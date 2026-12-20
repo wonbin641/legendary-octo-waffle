@@ -503,7 +503,7 @@ const PLAN_PX := 200
 ## the train's track in pencil on it: the pencil's grey, and the ladder's width a share of the map's (3.9 pixels on a computer's
 ## map of 150; a phone's, 46 to 74 across, has no room for one and gets a line)
 const PENCIL := Color(0.35, 0.37, 0.45, 0.75); const PENCIL_GAUGE := 0.026
-static var _plans := {}   # each map's plan, made once: "room" (PLAN), "kitchen" (5-1's, ToyKitchen.PLAN; 1.87.0), "yard" (5-2's, ToyYard.PLAN; 1.88.0) and "bathroom" (5-3's, ToyBathroom.PLAN; 1.89.0)
+static var _plans := {}   # each map's plan, made once: "room" (PLAN), "kitchen" (5-1's, ToyKitchen.PLAN; 1.87.0), "yard" (5-2's, ToyYard.PLAN; 1.88.0), "bathroom" (5-3's, ToyBathroom.PLAN; 1.89.0) and "living" (5-4's, ToyLiving.PLAN; 1.90.0)
 
 ## the plan's picture, made once: squared paper, each piece of furniture hatched in crayon with its edge pressed harder
 static func plan_image(which := "room") -> Image:
@@ -529,6 +529,7 @@ static func _plan_of(which: String) -> Array:
 		"kitchen": return ToyKitchen.PLAN
 		"yard": return ToyYard.PLAN
 		"bathroom": return ToyBathroom.PLAN
+		"living": return ToyLiving.PLAN
 	return PLAN
 
 static func plan_tex(which := "room") -> ImageTexture:
@@ -540,6 +541,7 @@ func _which() -> String:
 	if m.world.toy is ToyKitchen: return "kitchen"
 	if m.world.toy is ToyYard: return "yard"
 	if m.world.toy is ToyBathroom: return "bathroom"
+	if m.world.toy is ToyLiving: return "living"
 	return "room"
 
 ## the paper map about its middle, S across: the plan, the mode's own marks, the toys as pins, you as an arrow

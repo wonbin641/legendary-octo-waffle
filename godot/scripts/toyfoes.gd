@@ -171,6 +171,7 @@ func populate(put: Callable, SR: World.Rng) -> void:
 	if world.toy is ToyKitchen: populate_kitchen(put, SR); return
 	if world.toy is ToyYard: populate_yard(put, SR); return
 	if world.toy is ToyBathroom: populate_bathroom(put, SR); return
+	if world.toy is ToyLiving: populate_living(put, SR); return
 	var at := _spots(SR, [])
 	var B := ToyRoom.BED_Y; var D := ToyRoom.DESK_Y; var U := ToyRoom.BUNK_Y; var S := ToyRoom.SHELF_Y; var W := ToyRoom.WARD_Y
 	var n := 0
@@ -357,6 +358,10 @@ func populate_bathroom(put: Callable, SR: World.Rng) -> void:
 		if p == null: p = pick.call(vanity[n % 3], K, 2.0)
 		if p == null: break
 		put.call("soldier", p, {"role": "trooper", "tint": n % 2}); n += 1
+
+## (1.90.0) the living room's hundred: its nine kinds of its own (LivingFoes, the owner's guide §6); the old four never come here
+func populate_living(_put: Callable, _SR: World.Rng) -> void:
+	pass   # (LivingFoes.populate: P4)
 
 # ---------------- shared ----------------
 func _turn(e: Enemies.Foe, yaw: float, rate: float, dt: float) -> void: en._turn_toward(e, yaw, rate, dt)

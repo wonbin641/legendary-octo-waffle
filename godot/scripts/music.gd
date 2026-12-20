@@ -109,6 +109,10 @@ var y_on := false            # the song is the music heard (or fading out)
 var y_fade := 0.0
 var _y_song: AudioStreamPlayer
 
+# stage 5-4's waltz (1.90.0, the owner's guide §7): the living room's set (WaltzClock reads its place)
+var l_on := false            # the living set is the music heard
+var l_time := 0.0            # where it is: seconds into its loop (WaltzClock.now)
+
 func _ready() -> void:
 	for k in LAYERS: _n[k] = _player("m_" + k, true)
 	for k in LAYERS + ["alarm"]: _o[k] = _player("o_" + k, true)

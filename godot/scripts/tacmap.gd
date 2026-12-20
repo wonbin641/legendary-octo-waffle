@@ -19,6 +19,7 @@ const THEME := {
 	17: {"bg": "262a2e", "grid": [225, 240, 255, 0.06], "block": "5f6872", "blockHi": "8d98a4", "wall": "c4ccd4", "label": "주방"},
 	18: {"bg": "1f2a1c", "grid": [225, 245, 205, 0.06], "block": "6a6452", "blockHi": "9a8d6c", "wall": "cbbf9f", "label": "마당"},   # (1.88.0: the lawn, the stone and the wood)
 	19: {"bg": "1f282c", "grid": [215, 240, 250, 0.06], "block": "5a6b72", "blockHi": "8aa3ab", "wall": "cdd8da", "label": "욕실"},   # (1.89.0: the tiles, the grout and the porcelain)
+	20: {"bg": "2a2220", "grid": [250, 230, 205, 0.06], "block": "6b5240", "blockHi": "a07a58", "wall": "d8c3a0", "label": "거실"},   # (1.90.0: the walnut, the oak and the plaster at dusk)
 	# stage 6-1, the elves' wood: moss, pale marble and silver bark (drawn as two bands, see _draw_strip)
 	10: {"bg": "16211f", "grid": [200, 255, 240, 0.06], "block": "6f7f7a", "blockHi": "a9b6b2", "wall": "cfd8d4", "label": "은빛 경계림"},
 	# stage 6-2, the plain of the four banners: grass, its stones and walls, the cliffs about it
@@ -42,6 +43,9 @@ const KINDS := {
 	17: [["soldier", "7fc96b", "플라스틱 군인"], ["figure", "ff7a3a", "액션 피규어"], ["rc", "4f8cff", "태엽·RC 유닛"], ["brick", "ffd23a", "조립 블록 피규어"]],
 	18: [["soldier", "7fc96b", "플라스틱 군인"], ["figure", "ff7a3a", "액션 피규어"], ["rc", "4f8cff", "태엽·RC 유닛"], ["brick", "ffd23a", "조립 블록 피규어"]],
 	19: [["soldier", "7fc96b", "플라스틱 군인"], ["figure", "ff7a3a", "액션 피규어"], ["rc", "4f8cff", "태엽·RC 유닛"], ["brick", "ffd23a", "조립 블록 피규어"]],
+	# (1.90.0) the living room's nine, none of the four above: their body colours from the guide, a little lighter on the dark map
+	20: [["tumbler", "f07a1e", "오뚝이"], ["jackbox", "f2c230", "깜짝 상자"], ["spintop", "3ec7c0", "배틀 팽이"], ["origami", "9fd3f0", "종이학"], ["nutcracker", "4f7ff0", "호두까기 인형"],
+		["marionette", "c08a5a", "꼭두각시 곡예사"], ["ballerina", "f3a6c0", "오르골 발레리나"], ["bubblefrog", "a6e22e", "비눗방울 개구리"], ["matryoshka", "ff5260", "마트료시카 대모"]],
 	10: [["elf_ranger", "ff5260", "석궁병"], ["elf_blade", "ff9a3a", "바람검사"], ["elf_sniper", "ffd23a", "저격수 · 나무 위"], ["elf_mage", "ff7ad9", "비전술사"]],
 	11: [],   # (6-2 has no foes of the old kinds: its legend is the battle's)
 	13: [],   # (6-A: the party and the demons, its legend is the raid's)
@@ -385,12 +389,13 @@ static func draw_ladder(ci, L: Dictionary, rail: Color, sleeper: Color, width: f
 	for r: PackedVector2Array in L.rails:
 		if r.size() >= 2: ci.draw_polyline(r, rail, width, true)
 
-## the names on a toy stage's map: each room its own (the toy room's, 5-1's kitchen, 5-2's yard, 5-3's bathroom)
+## the names on a toy stage's map: each room its own (the toy room's, 5-1's kitchen, 5-2's yard, 5-3's bathroom, 5-4's living room)
 static func names_of(st: int) -> Array:
 	match st:
 		Store.ST_TOY_KITCHEN: return ToyKitchen.NAMES
 		Store.ST_TOY_YARD: return ToyYard.NAMES
 		Store.ST_TOY_BATH: return ToyBathroom.NAMES
+		Store.ST_TOY_LIVING: return ToyLiving.NAMES
 	return ToyRoom.NAMES
 
 ## the toy room's own train while it runs (not the escort's: that mode lays a track of its own): the corners of its track,
