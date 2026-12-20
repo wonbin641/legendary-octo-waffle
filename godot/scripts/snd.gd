@@ -277,9 +277,10 @@ func toy(name: String, gain := 1.0, at = null, pitch := 1.0) -> void:
 	if at != null: gain *= clampf(1.6 / (1.0 + (at as Vector3).distance_to(listener) * 0.09), 0.04, 1.0)
 	p.bus = "Master"; p.volume_db = linear_to_db(maxf(0.0001, gain * volume * sfx / SCALE)); p.pitch_scale = pitch; p.play()
 
-## a sound that keeps going (the helicopter's rotor, the jetpack): started at a level, held there while it is called again, stopped at 0
+## a sound that keeps going (the helicopter's rotor, the jetpack): started at a level (and a pitch), held there while it is called
+## again, stopped at 0
 var _loops := {}
-func loop(name: String, gain: float) -> void:
+func loop(name: String, gain: float, pitch := 1.0) -> void:
 	var p: AudioStreamPlayer = _loops.get(name)
 	if gain <= 0.0 or volume <= 0.0 or sfx <= 0.0:
 		if p != null and p.playing: p.stop()
@@ -290,7 +291,7 @@ func loop(name: String, gain: float) -> void:
 		var w := (load(path) as AudioStreamWAV).duplicate() as AudioStreamWAV
 		w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_begin = 0; w.loop_end = roundi(w.get_length() * w.mix_rate)   # all of it (in frames, whatever it is stored as: QOA here)
 		p = AudioStreamPlayer.new(); p.stream = w; p.bus = "Mix"; add_child(p); _loops[name] = p
-	p.volume_db = linear_to_db(maxf(0.0001, gain * volume * sfx / SCALE))
+	p.volume_db = linear_to_db(maxf(0.0001, gain * volume * sfx / SCALE)); p.pitch_scale = clampf(pitch, 0.25, 4.0)   # (its pitch: a spinning top's whine rising with its spin, 1.90.0)
 	if not p.playing:
 		if _web != null: _web.ready()   # (through the browser game's compressor on the web too, even before any other sound)
 		p.play()

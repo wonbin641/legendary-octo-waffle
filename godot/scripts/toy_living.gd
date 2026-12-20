@@ -52,6 +52,8 @@ const CROWN_Y := 32.0
 const PICTURE_RAIL_Y := 37.0
 const ROD_Y := 40.0
 const BEAM_Y := 43.4                             # the ceiling beams' undersides (to the ceiling at WALL_H)
+const BEAM_RAIL_Y := 43.1                        # the brass track under each beam (its web up to the beam): the marionettes' rail
+const RAIL_R := 0.09                             # the beams' tracks and the chandelier's hoop (the curtain rods are thicker: LivingArt)
 const STEP_RISE := 0.5                           # never more for a step you climb (walked up)
 const CLEAR := 1.8
 
@@ -178,7 +180,7 @@ const CHANDELIER_R := 9.0
 static func rails() -> Dictionary:
 	var ring := []
 	for i in 24: var t := TAU * i / 24.0; ring.push_back(CHANDELIER + Vector3(cos(t), 0.0, sin(t)) * CHANDELIER_R)
-	return {"beam_w": [Vector3(-22, 44, -40), Vector3(-22, 44, 30)], "beam_e": [Vector3(26, 44, -40), Vector3(26, 44, 30)],
+	return {"beam_w": [Vector3(-22, BEAM_RAIL_Y, -40), Vector3(-22, BEAM_RAIL_Y, 30)], "beam_e": [Vector3(26, BEAM_RAIL_Y, -40), Vector3(26, BEAM_RAIL_Y, 30)],
 		"rod_a": [Vector3(LivingArt.ROD_X, ROD_Y, -46), Vector3(LivingArt.ROD_X, ROD_Y, -14)], "rod_b": [Vector3(LivingArt.ROD_X, ROD_Y, 2), Vector3(LivingArt.ROD_X, ROD_Y, 34)], "chandelier": ring}
 
 ## under the media console or the coffee table, in their shade: the march's quiet verse there (ToyRoom.hiding), as under the

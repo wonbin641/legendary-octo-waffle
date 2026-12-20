@@ -30,8 +30,21 @@ const TOYS := {
 	"figure": {"name": "액션 피규어", "hp": 140, "speed": 5.2, "r": 0.35, "h": 1.8, "money": 1500, "sight": 36.0},
 	"rc": {"name": "태엽·RC 유닛", "hp": 90, "speed": 3.0, "r": 0.6, "h": 2.05, "money": 800, "sight": 26.0},
 	"brick": {"name": "조립 블록 피규어", "hp": 160, "speed": 3.0, "r": 0.35, "h": 1.8, "money": 1200, "sight": 30.0},
+	# (1.90.0, the owner's guide §6.2) 5-4's living room's nine, nowhere else: LivingFoes and its kinds (scripts/living/)
+	"tumbler": {"name": "오뚝이", "hp": 520, "speed": 0.9, "r": 1.5, "h": 3.2, "money": 1600, "sight": 22.0, "mass": 4.0},
+	"jackbox": {"name": "깜짝 상자", "hp": 240, "speed": 0.0, "r": 1.25, "h": 2.4, "money": 1300, "sight": 26.0},
+	"spintop": {"name": "배틀 팽이", "hp": 130, "speed": 9.0, "r": 0.8, "h": 1.2, "money": 900, "sight": 28.0},
+	"origami": {"name": "종이학", "hp": 28, "speed": 7.5, "r": 0.9, "h": 0.8, "money": 300, "sight": 34.0, "fly": true},
+	"nutcracker": {"name": "호두까기 인형", "hp": 150, "speed": 2.4, "r": 0.55, "h": 3.4, "money": 1200, "sight": 30.0, "mass": 2.0},   # (its health by its role: KsNutcracker.ROLES)
+	"marionette": {"name": "꼭두각시 곡예사", "hp": 170, "speed": 4.0, "r": 0.6, "h": 3.0, "money": 1300, "sight": 30.0, "fly": true},
+	"ballerina": {"name": "오르골 발레리나", "hp": 280, "speed": 0.0, "r": 1.4, "h": 4.2, "money": 2000, "sight": 24.0},
+	"bubblefrog": {"name": "비눗방울 개구리", "hp": 200, "speed": 3.0, "r": 1.0, "h": 1.6, "money": 1200, "sight": 26.0},
+	"matryoshka": {"name": "마트료시카 대모", "hp": 4900, "speed": 1.6, "r": 3.2, "h": 9.0, "money": 2000, "sight": 40.0, "mid": true, "mass": 20.0},
 }
-const FEET := {"soldier": [-0.4, 0.4, -0.2, 0.52], "figure": [-0.42, 0.42, -0.3, 0.52], "rc": [-0.56, 0.56, -0.66, 0.66], "brick": [-0.42, 0.42, -0.22, 0.5]}
+const FEET := {"soldier": [-0.4, 0.4, -0.2, 0.52], "figure": [-0.42, 0.42, -0.3, 0.52], "rc": [-0.56, 0.56, -0.66, 0.66], "brick": [-0.42, 0.42, -0.22, 0.5],
+	"tumbler": [-1.1, 1.1, -1.1, 1.1], "jackbox": [-1.2, 1.2, -1.2, 1.2], "spintop": [-0.3, 0.3, -0.3, 0.3], "origami": [-0.2, 0.2, -0.2, 0.2],
+	"nutcracker": [-0.55, 0.55, -0.4, 0.6], "marionette": [-0.3, 0.3, -0.3, 0.3], "ballerina": [-1.4, 1.4, -1.0, 1.0],
+	"bubblefrog": [-0.8, 0.8, -1.1, 1.1], "matryoshka": [-3.0, 3.0, -3.0, 3.0]}
 const CAMO_AFTER := 2.0      # seconds a soldier must keep still before it fades
 const CAMO_ALPHA := 0.0       # ...out of sight for a second, back for a second, while it keeps still
 const CAMO_BLINK := 1.0
@@ -106,6 +119,7 @@ func clear() -> void:
 	for c in walls:
 		if is_instance_valid(c.node): (c.node as Node3D).queue_free()
 	bricks.clear(); walls.clear(); brk.clear(); arng.seed = 1044; brng.seed = 1064
+	LivingFoes.clear()   # (1.90.0: the living room's shots, flocks, squads and traps)
 
 # ---- the parts a hit can knock off: each body is made with or without them (a mesh for each, made once) ----
 # (a plastic soldier is ToyArt's: scripts/toyart.gd)
@@ -130,6 +144,7 @@ static func side_of(opts: Dictionary) -> Dictionary:
 	return THEIRS if s == "them" else (OURS if s == "us" else {})
 
 func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
+	if LivingFoes.owns(type): LivingFoes.build(self, e, type, opts); return   # (1.90.0: the living room's nine)
 	e.toy = true; e.g = Node3D.new(); e.g.rotation_order = EULER_ORDER_YXZ; en.add_child(e.g)
 	var role: String = opts.get("role", "")
 	e.k = {"role": role, "still": 0.0, "reveal": 0.0, "post": Vector3.ZERO, "move_t": 0.0, "jumps": 0, "glide": false, "v": 0.0, "heading": 0.0, "quiet": 9.0, "shed": 0, "wall_cd": rnd(4, 9), "climb": false, "back_t": 0.0}
@@ -360,8 +375,8 @@ func populate_bathroom(put: Callable, SR: World.Rng) -> void:
 		put.call("soldier", p, {"role": "trooper", "tint": n % 2}); n += 1
 
 ## (1.90.0) the living room's hundred: its nine kinds of its own (LivingFoes, the owner's guide §6); the old four never come here
-func populate_living(_put: Callable, _SR: World.Rng) -> void:
-	pass   # (LivingFoes.populate: P4)
+func populate_living(put: Callable, SR: World.Rng) -> void:
+	LivingFoes.populate(self, put, SR)
 
 # ---------------- shared ----------------
 func _turn(e: Enemies.Foe, yaw: float, rate: float, dt: float) -> void: en._turn_toward(e, yaw, rate, dt)
@@ -400,6 +415,7 @@ func _burst(e: Enemies.Foe, dt: float, a: int, b: int, gap: float, p0: float, p1
 	return false
 
 func _walk(e: Enemies.Foe, sp: float, dt: float, aim: bool, at = null) -> void:
+	if LivingFoes.owns(e.type): LivingFoes.walk(self, e, sp, dt, aim, at); return
 	if e.k.has("rig"): _pose(e, sp, dt, aim, at); return
 	if e.k.has("fig"): _fig_pose(e, sp, dt, aim, at); return
 	if e.k.has("blk"): _blk_pose(e, sp, dt, aim, at); return
@@ -411,6 +427,7 @@ func _walk(e: Enemies.Foe, sp: float, dt: float, aim: bool, at = null) -> void:
 	e.flinch = maxf(0.0, e.flinch - dt * 5.0); e.upper.rotation.x = -e.flinch * 0.25
 
 func update(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
+	if LivingFoes.owns(e.type): LivingFoes.update(self, e, dt, dist, to, face_yaw); return
 	var T := e.T; var k := e.k
 	k.reveal = maxf(0.0, float(k.reveal) - dt); k.quiet = float(k.quiet) + dt
 	k.share_t = float(k.get("share_t", 0.0)) - dt
@@ -577,6 +594,7 @@ const FAR := 28.0; const FAR_PHONE := 18.0
 
 ## looked at a few times a second (Enemies.update's own look at each enemy; the match's at ours)
 func lod(e: Enemies.Foe, phone: bool, esh: float) -> void:
+	if LivingFoes.owns(e.type): LivingFoes.lod(self, e, phone, esh); return
 	var far := e.far != null and e.alive and not e.k.has("dead") and e.dist > (FAR_PHONE if phone else FAR)
 	if far != e.is_far:
 		e.is_far = far
@@ -609,6 +627,7 @@ func near(e: Enemies.Foe) -> void:
 
 ## what is on a toy has changed (a helmet shot off, a hat back on): the far mesh made again
 func rebake(e: Enemies.Foe) -> void:
+	if LivingFoes.owns(e.type): LivingFoes.rebake(self, e); return
 	if e.far == null or not e.alive: return
 	if e.k.has("rig"): e.k.far_key = ""; _far_pose(e, _far_key(e)); return   # (a soldier: his far mesh for what he has on him now)
 	if e.k.has("bot") or e.k.has("fig") or e.k.has("blk"): return   # (a robot's far meshes are its poses', and nothing comes off it; nor off a figure, nor a brick figure, until it bursts)
@@ -974,6 +993,7 @@ func warm() -> void:
 			for lod in 3: ToyArt.part(nm, lod)
 			ToyArt.corners(nm); RaceArt.arrays(ToyArt.part(nm, 1))
 		for nm: String in ["helmet", "canteen"]: ToyArt.part(nm, 0); ToyArt.part(nm, 1)   # (as they fly off him)
+	LivingFoes.warm(self)   # (1.90.0: the living room's nine, every kind's meshes and shaders made now, behind the loading card)
 
 ## far off: its upper body's one mesh for what it is doing now (ToyBot.pose_of's names), turned on its waist as the rig's is
 func _bot_far(e: Enemies.Foe) -> void:
@@ -1255,6 +1275,7 @@ func _build_wall(e: Enemies.Foe, f: Vector2) -> void:
 
 ## hurt: at every quarter of its health gone a brick drops off and lies where it fell
 func on_hurt(e: Enemies.Foe) -> void:
+	if LivingFoes.owns(e.type): LivingFoes.on_hurt(self, e); return
 	e.k.quiet = 0.0; e.k.reveal = maxf(float(e.k.reveal), 1.0)
 	if e.type == "soldier": e.k.still = 0.0
 	if e.type != "brick" or not e.alive or e.hp <= 0.0: return
@@ -1269,6 +1290,7 @@ func on_hurt(e: Enemies.Foe) -> void:
 ## things lying about: you tread on a shed brick and it is gone (nobody snaps it back on)
 func tick(dt: float) -> void:
 	brk.tick(dt)
+	if world.toy is ToyLiving: LivingFoes.tick(self, dt)   # (1.90.0: its flocks, its squads, its shots, its traps)
 	for i in range(bricks.size() - 1, -1, -1):
 		var b: Dictionary = bricks[i]; b.t += dt
 		if (b.pos as Vector3).distance_to(player.pos) < 0.9 or b.t > 40.0: (b.n as Node3D).queue_free(); bricks.remove_at(i)

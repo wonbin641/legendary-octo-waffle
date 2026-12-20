@@ -61,6 +61,7 @@ var _fx_r := RandomNumberGenerator.new()
 
 func build(group: Node3D, toy) -> void:
 	G = group; room = toy; _fx_r.seed = 2042; _r.seed = 2043; t = 0.0; seven = 0.0; struck = false; _bar = -1
+	cur = self; _tels.clear(); _tel_pool.clear(); _tel_id = 0   # (the warnings: telegraph() reaches this room's)
 	flash_less = bool(Store.settings.get("flashLess", false)); calm = bool(Store.settings.get("motionLess", false))
 	var S: Dictionary = World.STAGE_STYLE[20]
 	var w: World = toy.world
@@ -456,7 +457,217 @@ func update(dt: float, toy, _p) -> void:
 	shaft.set_shader_parameter("strength", SHAFT_K * (1.0 - 0.6 * seven)); shaft.set_shader_parameter("sway", 0.0 if calm else 0.15 * sin(t * 0.4))
 	var w: World = toy.world
 	if w != null and w.moon != null and _sun_e > 0.0: w.moon.light_energy = _sun_e * (1.0 - 0.15 * seven)
+	_tel_tick(dt)
 
-## a sound of the room's (Snd.toy: its takes, quieter with distance), its pitch a hair off each time
-static func sfx(name: String, gain := 1.0, at = null, pitch := 1.0) -> void:
-	Snd.toy(name, gain, at, pitch * _r.randf_range(0.97, 1.03))
+## every sound of this room goes through here (the owner's guide 8.4), never Snd.play: that draws its take and pitch from the
+## game's random numbers, so a new sound would move every fight after it. Its take (name, name__1, name__2: Snd.takes) and a
+## pitch 4% either way come from LivingFoes.fx_rng (looks only); the tuned ones (TUNED: in the waltz's key) never wander. No
+## more than Snd.PER_FRAME of one sound, its takes counted together, start in one frame (Snd.toy counts each file apart)
+const TUNED := ["toy_lv_warn_tick", "toy_lv_key", "toy_jack_tine", "toy_bal_rundown", "toy_tumb_bell"]
+static var _sfx_frame := -1
+static var _sfx_count := {}
+static func sfx(name: String, gain := 1.0, at = null, pitch := -1.0) -> void:
+	var n := Snd.takes(name).size()
+	if n == 0: return
+	var f := Engine.get_process_frames()
+	if f != _sfx_frame: _sfx_frame = f; _sfx_count.clear()
+	_sfx_count[name] = int(_sfx_count.get(name, 0)) + 1
+	if int(_sfx_count[name]) > Snd.PER_FRAME: return
+	var k := LivingFoes.fx_rng.randi() % n
+	var p := pitch if pitch > 0.0 else (1.0 if TUNED.has(name) else LivingFoes.fx_rng.randf_range(0.96, 1.04))
+	Snd.toy(name if k == 0 else "%s__%d" % [name, k], gain, at, p)
+## ...from a toy of the room's: not past ToyBreak.HEAR, and the same sound not again within `gap` s (its voice limit)
+static var _sfx_at := {}
+static func sfx_near(name: String, at: Vector3, gain := 1.0, gap := 0.05, pitch := -1.0) -> bool:
+	if at.distance_to(Snd.listener) > ToyBreak.HEAR: return false
+	var now := WaltzClock.game_t
+	if now - float(_sfx_at.get(name, -9.0)) < gap and now >= float(_sfx_at.get(name, -9.0)): return false
+	_sfx_at[name] = now; sfx(name, gain, at, pitch); return true
+
+# ---------------- the warnings (the owner's guide 6.1.4): one look for every danger in this room ----------------
+## A gold ring on the floor (a strike that lands round a place), a gold dashed line with an arrowhead (a path: a dash, a roll, a
+## dive, drawn in the air for a dive), a gold fan (a punch, a lunge), or a gold star growing on the toy itself (a glare, a
+## volley's muzzles). Its dashes are the beats left to the strike: each goes out on its beat with a tick (toy_lv_warn_tick,
+## a D6: it sits in the waltz), so the warning is read by its count and heard, never by its colour alone. At the strike it
+## flashes once and is gone. Never shorter than 0.75 bar (LivingFoes.start). A pool of quads: none made in a fight
+const TEL := """shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled;
+uniform int kind = 0;            // 0 ring, 1 line, 2 cone, 3 glint
+uniform float dashes = 3.0;      // the beats left: this many dashes lit...
+uniform float slots = 3.0;       // ...of this many
+uniform float flash = 0.0;       // the strike: 1 at once, down to 0 over 0.18 s
+uniform float fill = 0.0;        // 0 at the warning's start, 1 at its strike: the faint fill inside grows
+uniform float half_ang = 0.87;   // a fan's half angle (radians)
+uniform float k = 1.0;           // how strong (번쩍임 줄이기: less)
+uniform vec3 col = vec3(0.82, 0.55, 0.19);   // GOLD_WARN, linear
+varying vec2 q;
+void vertex() { q = UV * 2.0 - 1.0; }
+float dash(float x, float n, float lit) {   // x 0..1 along: n pieces with gaps between, those before `lit` bright
+	float s = x * n; float f = fract(s); float g = smoothstep(0.0, 0.08, f) * (1.0 - smoothstep(0.86, 0.94, f));
+	return g * mix(0.18, 1.0, step(floor(s), lit - 0.5));
+}
+void fragment() {
+	float a = 0.0; float r = length(q);
+	if (kind == 0) {
+		float band = smoothstep(0.84, 0.88, r) * (1.0 - smoothstep(0.96, 1.0, r));
+		float ang = atan(q.x, q.y) / 6.2831853 + 0.5;
+		a = band * dash(ang, slots, dashes) + (1.0 - smoothstep(0.82, 0.88, r)) * (0.04 + 0.12 * fill * fill);
+		a += (1.0 - smoothstep(0.0, 0.12, abs(r - fill * 0.86))) * 0.25 * step(0.02, fill);   // the closing ripple
+	} else if (kind == 1) {
+		float along = q.y * 0.5 + 0.5; float w = abs(q.x);
+		float body = (1.0 - smoothstep(0.28, 0.36, w)) * step(along, 0.86);
+		a = body * dash(along / 0.86, slots, dashes);
+		float head = (1.0 - smoothstep(0.0, 0.04, w - (1.0 - along) / 0.14 * 0.9)) * step(0.86, along);   // the arrowhead
+		a += head * 0.9 + (1.0 - smoothstep(0.0, 0.5, w)) * 0.05 * fill * step(along, 0.86);
+	} else if (kind == 2) {
+		float ang = atan(q.x, q.y);
+		float inside = (1.0 - smoothstep(half_ang - 0.05, half_ang, abs(ang))) * (1.0 - smoothstep(0.96, 1.0, r));
+		float rim = smoothstep(0.86, 0.9, r) * (1.0 - smoothstep(0.96, 1.0, r));
+		float edge = 1.0 - smoothstep(0.0, 0.06, abs(abs(ang) - half_ang + 0.03) * r);
+		a = inside * (rim * dash(ang / (2.0 * half_ang) + 0.5, slots, dashes) + 0.05 + 0.12 * fill * fill) + inside * edge * 0.5;
+	} else {
+		float st = pow(max(0.0, 1.0 - abs(q.x) * 6.0), 2.0) * (1.0 - smoothstep(0.0, 1.0, abs(q.y))) + pow(max(0.0, 1.0 - abs(q.y) * 6.0), 2.0) * (1.0 - smoothstep(0.0, 1.0, abs(q.x)));
+		a = (st + (1.0 - smoothstep(0.0, 0.45, r)) * 0.6) * (0.25 + 0.75 * fill);
+	}
+	ALBEDO = col * a * k * (1.0 + 2.5 * flash);
+}
+"""
+const TEL_KINDS := {"ring": 0, "line": 1, "cone": 2, "glint": 3}
+const TEL_FLASH := 0.18
+const TEL_Y := 0.07                    # (a ring, a line, a fan: this far over what it lies on)
+static var cur: LivingFx = null        # (the room's: telegraph() reaches it from the toys' static code)
+static var _tel_quad: ArrayMesh = null
+var _tels: Array = []                  # each {id, kind, at, r, to, strike (game_t), shown (dashes lit), n, m, t, air}
+var _tel_pool: Array = []
+var _tel_id := 0
+
+## the room's sounds that keep going (a top's whine, the matryoshka's spin, the turntable, the airship's propeller): all stopped
+## (out of the fight, paused, the room cleared). Whoever keeps one going sets it again each frame it plays
+const LOOPS := ["toy_top_whine", "toy_mat_spin", "toy_lv_turntable", "toy_lv_airship_prop"]
+static func hush() -> void:
+	for n: String in LOOPS: Snd.loop(n, 0.0)
+
+## a warning: kind ring (at, reaching r), line (from at to `to`, r wide; in the air when either end is off the floor), cone
+## (at, facing `to`, reaching r) or glint (on the toy at `at`, r across). It strikes strike_in seconds from now. Its id
+## (cancel, tel_move), or -1 outside the living room
+static func telegraph(at: Vector3, r: float, strike_in: float, kind := "ring", to := Vector3.ZERO) -> int:
+	if cur == null or not is_instance_valid(cur.G): return -1
+	return cur._tel_add(at, r, strike_in, kind, to)
+## a warning called off (its toy was broken, knocked over, jammed): gone at once, no flash
+static func cancel(id: int) -> void:
+	if cur == null or id < 0: return
+	for i in range(cur._tels.size() - 1, -1, -1):
+		var w: Dictionary = cur._tels[i]
+		if int(w.id) == id: cur._tel_free(i); return
+## a warning that follows its toy (a top's dash, the matryoshka's roll)
+static func tel_move(id: int, at: Vector3, to := Vector3.ZERO) -> void:
+	if cur == null or id < 0: return
+	for w: Dictionary in cur._tels:
+		if int(w.id) == id: w.at = at; w.to = to; cur._tel_place(w); return
+## how many warnings show now (the checks)
+static func tel_count() -> int: return cur._tels.size() if cur != null else 0
+## the shader and a few quads made ahead (behind the loading card)
+static func warm_tel() -> void:
+	if cur == null: return
+	var made: Array = []
+	for i in 8: made.push_back(cur._tel_node())
+	for n: MeshInstance3D in made: n.visible = false; cur._tel_pool.push_back(n)
+	film_mat()
+
+static func _quad() -> ArrayMesh:
+	if _tel_quad == null:
+		var arr := []; arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, 1)])
+		arr[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+		arr[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
+		arr[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+		_tel_quad = ArrayMesh.new(); _tel_quad.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		_tel_quad.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2))
+	return _tel_quad
+func _tel_node() -> MeshInstance3D:
+	var mi := MeshInstance3D.new(); mi.mesh = _quad(); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := _shader(TEL); var c: Color = LivingArt.GOLD_WARN.srgb_to_linear(); m.set_shader_parameter("col", Vector3(c.r, c.g, c.b))
+	mi.material_override = m; G.add_child(mi); return mi
+func _tel_add(at: Vector3, r: float, strike_in: float, kind: String, to: Vector3) -> int:
+	_tel_id += 1
+	var n: MeshInstance3D = _tel_pool.pop_back() if not _tel_pool.is_empty() else _tel_node()
+	var beats := clampi(ceili(strike_in / WaltzClock.BEAT - 0.02), 1, 6)
+	var w := {"id": _tel_id, "kind": kind, "at": at, "r": maxf(r, 0.3), "to": to, "strike": WaltzClock.game_t + strike_in, "span": maxf(strike_in, 0.05),
+		"shown": beats, "slots": beats, "n": n, "m": n.material_override, "t": -1.0}
+	var m: ShaderMaterial = w.m
+	m.set_shader_parameter("kind", int(TEL_KINDS.get(kind, 0))); m.set_shader_parameter("slots", float(beats)); m.set_shader_parameter("dashes", float(beats))
+	m.set_shader_parameter("flash", 0.0); m.set_shader_parameter("fill", 0.0); m.set_shader_parameter("k", 0.6 if flash_less else 1.0)
+	n.visible = true; _tels.push_back(w); _tel_place(w)
+	return _tel_id
+func _tel_free(i: int) -> void:
+	var w: Dictionary = _tels[i]; var n: MeshInstance3D = w.n
+	if is_instance_valid(n): n.visible = false; _tel_pool.push_back(n)
+	_tels.remove_at(i)
+## where its quad lies: a ring flat round `at`; a line along the floor (or standing in the air, turned to your eye); a fan
+## from `at` toward `to`; a glint facing you
+func _tel_place(w: Dictionary) -> void:
+	var n: MeshInstance3D = w.n; var at: Vector3 = w.at; var r := float(w.r); var to: Vector3 = w.to
+	var cam: Camera3D = G.get_viewport().get_camera_3d() if G.is_inside_tree() else null
+	var eye: Vector3 = cam.global_position if cam != null else at + Vector3(0, 2, 4)
+	match str(w.kind):
+		"ring": n.transform = Transform3D(Basis.from_scale(Vector3(r, 1.0, r)), at + Vector3(0.0, TEL_Y, 0.0))
+		"line", "cone":
+			var line := str(w.kind) == "line"; var a := at + Vector3(0.0, TEL_Y, 0.0); var b := to + Vector3(0.0, TEL_Y, 0.0)
+			var d := b - a; var air := absf(d.y) > 0.6 or at.y > 1.5
+			if not air: d.y = 0.0
+			var l := maxf(d.length(), 0.01); var z := d / l
+			var side := z.cross(Vector3.UP)
+			if air: side = z.cross((eye - (a + b) * 0.5).normalized())   # (in the air: its face turned to your eye)
+			if side.length() < 0.01: side = Vector3.RIGHT
+			side = side.normalized(); var up := side.cross(z).normalized()
+			if line: n.transform = Transform3D(Basis(side * r * 0.5, up, z * l * 0.5), (a + b) * 0.5)
+			else: n.transform = Transform3D(Basis(side * r, up, z * r), a)
+		"glint":
+			var f := (eye - at); f = f.normalized() if f.length() > 0.01 else Vector3.BACK
+			var x := Vector3.UP.cross(f); x = x.normalized() if x.length() > 0.01 else Vector3.RIGHT
+			var y := f.cross(x)
+			n.transform = Transform3D(Basis(x * r, f, y * r), at)
+## each frame: the beats counting down (a dash out and a tick on each), the strike's flash, gone
+func _tel_tick(dt: float) -> void:
+	var now := WaltzClock.game_t
+	for i in range(_tels.size() - 1, -1, -1):
+		var w: Dictionary = _tels[i]; var m: ShaderMaterial = w.m
+		if float(w.t) >= 0.0:   # struck: the flash
+			w.t = float(w.t) + dt; m.set_shader_parameter("flash", maxf(0.0, 1.0 - float(w.t) / TEL_FLASH) * (0.5 if flash_less else 1.0))
+			if float(w.t) >= TEL_FLASH: _tel_free(i)
+			continue
+		var left := float(w.strike) - now
+		if left <= 0.0:
+			w.t = 0.0; m.set_shader_parameter("dashes", 0.0); m.set_shader_parameter("fill", 1.0); continue
+		var shown := clampi(ceili(left / WaltzClock.BEAT - 0.02), 0, int(w.slots))
+		if shown < int(w.shown):
+			w.shown = shown; m.set_shader_parameter("dashes", float(shown))
+			sfx("toy_lv_warn_tick", 0.55, w.at)
+		m.set_shader_parameter("fill", clampf(1.0 - left / float(w.span), 0.0, 1.0))
+		if str(w.kind) == "glint" or (str(w.kind) == "line" and (absf((w.to as Vector3).y - (w.at as Vector3).y) > 0.6 or (w.at as Vector3).y > 1.5)): _tel_place(w)
+func _tel_clear() -> void:
+	for i in range(_tels.size() - 1, -1, -1): _tel_free(i)
+
+# ---------------- the bubbles' film (6.10) ----------------
+## the thin film of a soap bubble: bright and rainbow-coloured at its rim, clear in its middle (the small bubbles, the giant
+## one, and the one round you seen from inside)
+const FILM := """shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+uniform float thick = 1.0;
+uniform float alpha_k = 0.55;
+void fragment() {
+	float f = 1.0 - abs(dot(NORMAL, VIEW));
+	float ph = (f * 3.0 + thick + TIME * 0.15) * 6.2832;
+	vec3 iri = 0.5 + 0.5 * cos(vec3(ph, ph + 2.094, ph + 4.188));
+	ALBEDO = iri * pow(f, 2.2) * alpha_k + vec3(0.02);
+}
+"""
+static var _film: ShaderMaterial = null
+static var _film_in: ShaderMaterial = null
+static func film_mat() -> ShaderMaterial:
+	if _film == null: _film = _shader(FILM)
+	return _film
+## ...the bubble round you, from inside: fainter (you see out through it)
+static func film_inside() -> ShaderMaterial:
+	if _film_in == null: _film_in = _shader(FILM); _film_in.set_shader_parameter("alpha_k", 0.3)
+	return _film_in

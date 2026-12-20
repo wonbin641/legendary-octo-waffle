@@ -1434,7 +1434,7 @@
 "run|the gun in your hands marks its pixels (MoonShadow.HAND), and the occlusion passes them by from the mark alone (no # m cut, so a wall you stand against keeps its occlusion)": [80, 0, "1.77.0"],
 "run|the gun's card: the toy's name # times as large as it was (# for #, a phone's # for #; a long name on gc_two lines there), what is in the gun and what you carry as numbers, and no pictures of the rounds (nothing drawn for each, nothing flying off at a shot); a shot jolts the card; each toy keeps its round for its capsule and its own crosshair": [124, 1, "1.86.0"],
 "run|the guns' parts share one set of materials; the machine gun's metal heats to the browser game's red (its paint towards #x#a#d# by #, a glow of #, #, #, in their linear numbers) and cools back, no other gun with it": [80, 0, "1.77.0"],
-"run|the hand (Jua, cut down to the game's own letters by tools/make_toy_font.py) has every Korean letter the scripts use; what it has not (the middle dot) the body font draws": [157, 20, "1.88.0"],
+"run|the hand (Jua, cut down to the game's own letters by tools/make_toy_font.py) has every Korean letter the scripts use; what it has not (the middle dot) the body font draws": [168, 31, "1.89.0"],
 "run|the hand comes down and picks you up": [80, 0, "1.77.0"],
 "run|the harder you land on it, the deeper it gives at first (dropped from # m up: # m at its deepest; from # m: # m), never more than #% past how far it gives standing": [64, 1, "1.88.0"],
 "run|the heat bar keeps clear of what else lies low in the middle: lifted over a long row of carried things' chips, a phone's alchemist's bomb, and the riding pills one over the other; otherwise where it was": [81, 0, "1.77.0"],

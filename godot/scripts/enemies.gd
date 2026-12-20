@@ -74,6 +74,7 @@ class Foe:
 	var body_meshes: Array = []; var body_known := false   # the meshes of its body (a hit's glow goes on them), found once
 	var far: MeshInstance3D = null; var is_far := false; var no_far := false; var casts := -1   # far away: one baked mesh (see bake_far); the moon's shadow (-1 not yet set)
 	var hold_t := 0.0; var hold0 := 0.0; var held_big := false   # a coin's burst (1.80.0): thrown back reeling, or (a boss) held still, this long more (of hold0)
+	var hit_part := {}; var hit_at := -1   # (1.90.0) the part the last ray met, and in which frame ({} or another frame's: the body, as a splash's, a fire's, a bleed's): LivingFoes.took reads it, damage() clears it
 	var zb = null   # stage 2's zombie: its sculpted body (ZombieArt.Rig, 1.84.0); its five pivots above are empty then, posed as ever, and the body follows them
 
 var list: Array[Foe] = []
@@ -237,7 +238,7 @@ func spawn(type: String, x: float, z: float, opts := {}) -> Foe:
 		e.foot_r = Vector2(maxf(-e.foot.x0, e.foot.x1), maxf(-e.foot.z0, e.foot.z1)).length(); e.mass = (2.0 if e.boss else 1.0) * (sc if sc > 1.05 else 1.0)
 	if tk:
 		var TF: Array = ToyFoes.FEET[type]; e.foot = {"x0": TF[0] * sc, "x1": TF[1] * sc, "z0": TF[2] * sc, "z1": TF[3] * sc}
-		e.foot_r = Vector2(maxf(-e.foot.x0, e.foot.x1), maxf(-e.foot.z0, e.foot.z1)).length(); e.mass = 1.5 if type == "rc" else 1.0
+		e.foot_r = Vector2(maxf(-e.foot.x0, e.foot.x1), maxf(-e.foot.z0, e.foot.z1)).length(); e.mass = 1.5 if type == "rc" else float(e.T.get("mass", 1.0))
 	if beast:   # the outline measured from the browser game's model
 		var F: Array = Animals.FEET[type]; e.foot = {"x0": F[0] * sc, "x1": F[1] * sc, "z0": F[2] * sc, "z1": F[3] * sc}
 		e.foot_r = Vector2(maxf(-e.foot.x0, e.foot.x1), maxf(-e.foot.z0, e.foot.z1)).length()
@@ -262,22 +263,48 @@ func spawn(type: String, x: float, z: float, opts := {}) -> Foe:
 func part_centre(e: Foe, p: Dictionary) -> Vector3:
 	var cy := cos(e.yaw); var sy := sin(e.yaw); var o: Vector3 = p.o
 	return Vector3(e.pos.x + (o.x * cy + o.z * sy) * e.scale, e.pos.y + o.y * e.scale, e.pos.z + (-o.x * sy + o.z * cy) * e.scale)
+## (1.90.0) a capsule part's other end ({"o", "o2", "r"}: a marionette's string, a jack-in-the-box's spring), as part_centre
+func part_end(e: Foe, p: Dictionary) -> Vector3:
+	var cy := cos(e.yaw); var sy := sin(e.yaw); var o: Vector3 = p.o2
+	return Vector3(e.pos.x + (o.x * cy + o.z * sy) * e.scale, e.pos.y + o.y * e.scale, e.pos.z + (-o.x * sy + o.z * cy) * e.scale)
 
-## the first enemy a ray meets before max_t: null, or {enemy, t, weak, mult, bomb}
+## (1.90.0, the owner's guide 6.1.2) where a ray (d a unit vector) first meets a capsule from a to b of radius r: -1 if it misses
+static func ray_capsule(o: Vector3, d: Vector3, a: Vector3, b: Vector3, r: float) -> float:
+	var ab := b - a; var w0 := o - a
+	var bd := d.dot(ab); var cc := ab.dot(ab); var dd := d.dot(w0); var ee := ab.dot(w0)
+	var den := cc - bd * bd
+	var s := clampf((ee - bd * dd) / den, 0.0, 1.0) if den > 1e-8 else 0.0   # the closest point of the segment to the ray
+	var oc := o - (a + ab * s)
+	var bb := oc.dot(d); var disc := bb * bb - (oc.length_squared() - r * r)
+	if disc < 0.0: return -1.0
+	var t := -bb - sqrt(disc)
+	return t if t >= 0.0 else -bb + sqrt(disc)
+
+## the first enemy a ray meets before max_t: null, or {enemy, t, weak, mult, bomb, part}. A part may be a capsule (its "o2":
+## 1.90.0) and may be off for now ("off": a closed jack-in-the-box's jester, a tumbler's base that does not show); the part
+## met stays on the foe (hit_part) for damage() to read
 func raycast(o: Vector3, d: Vector3, max_t: float):
-	var best := max_t; var hit: Foe = null; var r_mult := 1.0; var r_weak := false; var r_bomb := false
+	var best := max_t; var hit: Foe = null; var r_mult := 1.0; var r_weak := false; var r_bomb := false; var r_part := {}
 	for e in list:
 		if not e.alive or e.ridden: continue   # (your own mount: shots go past it, as the browser game's; its head was in the way of a shot 2.5-5 m ahead, 1.76.1, the bug notes' 3)
-		if (e.pos.x - o.x) * d.x + (e.pos.z - o.z) * d.z < -2.0 * e.scale: continue
+		var reach: float = e.k.get("reach", 0.0) if e.toy else 0.0   # (a living-room toy whose parts reach far from it: a marionette's strings, a bubble it blew)
+		if (e.pos.x - o.x) * d.x + (e.pos.z - o.z) * d.z < -2.0 * e.scale - reach: continue
 		for p in (e.down_parts if e.downed else e.parts):
-			var c := part_centre(e, p); var oc := o - c; var pr: float = p.r * e.scale
-			var b := oc.dot(d); var cc := oc.length_squared() - pr * pr; var disc := b * b - cc
-			if disc < 0.0: continue
-			var t := -b - sqrt(disc)
-			if t < 0.0: t = -b + sqrt(disc)
-			if t > 0.0 and (t < best - 0.02 or (t < best + 0.02 and p.weak and hit == e and not r_weak)): best = t; hit = e; r_mult = p.mult; r_weak = p.weak; r_bomb = p.bomb
+			if p.get("off", false): continue
+			var pr: float = p.r * e.scale; var t := 0.0
+			if p.has("o2"):
+				t = ray_capsule(o, d, part_centre(e, p), part_end(e, p), pr)
+				if t < 0.0: continue
+			else:
+				var c := part_centre(e, p); var oc := o - c
+				var b := oc.dot(d); var cc := oc.length_squared() - pr * pr; var disc := b * b - cc
+				if disc < 0.0: continue
+				t = -b - sqrt(disc)
+				if t < 0.0: t = -b + sqrt(disc)
+			if t > 0.0 and (t < best - 0.02 or (t < best + 0.02 and p.weak and hit == e and not r_weak)): best = t; hit = e; r_mult = p.mult; r_weak = p.weak; r_bomb = p.get("bomb", false); r_part = p
 	if hit == null: return null
-	return {"enemy": hit, "t": best, "mult": r_mult, "weak": r_weak, "bomb": r_bomb}
+	hit.hit_part = r_part; hit.hit_at = Engine.get_process_frames()
+	return {"enemy": hit, "t": best, "mult": r_mult, "weak": r_weak, "bomb": r_bomb, "part": r_part}
 
 ## touch aim help: the direction to the body part closest to the line of fire (within max_ang), or null
 func assist(o: Vector3, d: Vector3, max_ang: float, max_dist: float):
@@ -328,6 +355,10 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 		if fx: fx.puff(_at, 6, 0.9 if e.zb == null else 0.32, 0.6); fx.sparks(_at, 10, [0.55, 0.85, 0.4] if e.zb == null else [0.85, 0.3, 0.12], 3.0)   # (1.84.0: a dark spray, red sparks)
 		if e.zb != null: e.zb.burst(_at, dir, fx)   # (and it bursts: blood, bits of it and its rags)
 		Snd.play("squelch", 1.0, e.pos); e.vanish = true; kill(e, weak, dir); return true
+	if e.toy and LivingFoes.owns(e.type):   # (1.90.0) the living room's toys: where it struck and when (LivingFoes.took: a cut string, a parry, a shell)
+		dmg = LivingFoes.took(self, e, dmg, _at, dir, weak, e.hit_part if e.hit_at == Engine.get_process_frames() else {}); e.hit_part = {}
+		if dmg < 0.0: return false   # (taken up whole, its own sound and sparks made: a sabre's parry, a string cut)
+		if not e.alive: return true
 	e.hp -= dmg
 	if quiet:   # bleeding: no flinch, no shove
 		if e.hp <= 0.0: kill(e, false, dir); return true
@@ -341,6 +372,7 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 		fx.puff(_at, 1, 0.25 if e.type == "zombie" else 0.4, 0.25)
 	if e.zb != null: e.zb.hit(_at, dir, weak, dmg, fx)   # (where it went in: the wound, its twitch, the blood, a grunt)
 	var shove := 0.18 if e.type == "soldier" else 0.9   # one piece of plastic: blasts barely move it
+	if e.toy and e.mass > 1.0: shove /= e.mass   # (1.90.0: the living room's heavy toys, its tumbler 4, its nutcrackers 2, the matryoshka 20)
 	if not e.boss and not e.ridden: e.vel.x += dir.x * shove; e.vel.z += dir.z * shove
 	if e.toy: toys.brk.struck(e, _at, dir, weak, dmg)   # (stage 5: what the hit leaves on the toy)
 	if e.toy and e.hp > 0.0: toys.on_hurt(e)

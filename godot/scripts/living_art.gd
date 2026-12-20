@@ -171,6 +171,11 @@ func _lceiling() -> void:
 			kw.box(Vector3(x - 0.9, ToyLiving.BEAM_Y - 1.6, z - (0.0 if s > 0.0 else 1.8)), Vector3(x + 0.9, ToyLiving.BEAM_Y, z + (1.8 if s > 0.0 else 0.0)), bc.darkened(0.08), 1, 0.1)
 		for z: float in [-40.0, -5.0, 30.0]:   # (an iron strap round it here and there)
 			k("iron").box(Vector3(x - 1.16, ToyLiving.BEAM_Y - 0.05, z - 0.25), Vector3(x + 1.16, TOP, z + 0.25), IRON_C, 0, 0.03)
+		# the marionettes' track under it (ToyLiving.rails: their rings ride it), on a thin web up to the beam, a ball at each end
+		var ty := ToyLiving.BEAM_RAIL_Y
+		_rod("brass", [Vector3(x, ty, -41.0), Vector3(x, ty, 31.0)], ToyLiving.RAIL_R, BRASS_C, 10)
+		k("brass").box(Vector3(x - 0.015, ty, -41.0), Vector3(x + 0.015, ToyLiving.BEAM_Y, 31.0), BRASS_C.darkened(0.15), 0, 0.0)
+		for z: float in [-41.0, 31.0]: k("brass").ball(Vector3(x, ty, z), Vector3.ONE * 0.16, BRASS_C, 10, 6)
 	# the crown and the picture rail along the walls
 	_trim(CROWN, [0, 1, 2, 3])
 	region = "middle"; _chandelier()
@@ -211,6 +216,17 @@ func _chandelier() -> void:
 			kb.tube(PackedVector3Array([p + Vector3(0, 0.3, 0), p + Vector3(0, 0.06, 0)]), 0.02, BRASS_C, 4)
 			kc.lathe(p + Vector3(0, -0.5, 0), PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.12, 0.2), Vector2(0.17, 0.38), Vector2(0.09, 0.5), Vector2(0.0, 0.56)]), Color("dfe6ea"), 6, false)
 	kb.lathe(Vector3(C.x, top - 3.9, C.z), PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.2, 0.2), Vector2(0.12, 0.5), Vector2(0.26, 0.7), Vector2(0.14, 1.0)]), BRASS_C, 16)
+	# the marionettes' hoop round it (ToyLiving.rails: their rings ride it), on six spokes from a collar on the stem, between
+	# the arms
+	var hc := ToyLiving.CHANDELIER; var hr := ToyLiving.CHANDELIER_R; var hoop := PackedVector3Array()
+	for i in 73: var a := TAU * i / 72.0; hoop.push_back(hc + Vector3(cos(a), 0.0, sin(a)) * hr)
+	kb.tube(hoop, ToyLiving.RAIL_R, BRASS_C, 8)
+	var col := Vector3(C.x, top - 0.25, C.z)
+	kb.lathe(col, PackedVector2Array([Vector2(0.0, -0.18), Vector2(0.3, -0.16), Vector2(0.36, 0.0), Vector2(0.3, 0.16), Vector2(0.0, 0.18)]), BRASS_C, 16)
+	for i in 6:
+		var a := TAU * i / 6.0; var d := Vector3(cos(a), 0.0, sin(a))
+		kb.tube(_curve([col + d * 0.3, hc + d * 4.5 + Vector3(0, 0.9, 0), hc + d * (hr - 0.06) + Vector3(0, 0.04, 0)], 4), 0.05, BRASS_C, 6, true)
+		kb.ball(hc + d * (hr - 0.06), Vector3.ONE * 0.11, BRASS_C, 8, 5)
 
 ## the walls: the skirting, the teal panelling to the dado and its rail, the plaster over it (holes for the windows and the
 ## arch), the picture rail
