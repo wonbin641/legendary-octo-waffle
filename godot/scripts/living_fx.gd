@@ -445,7 +445,9 @@ func update(dt: float, toy, _p) -> void:
 	if _ember != null: var e := 0.62 + 0.38 * (k - 0.78) / 0.22; _ember.albedo_color = Color(e, e, e)
 	var burst := 0
 	if bar != _bar:
-		if _bar >= 0 and posmod(bar, 4) == 0: burst = 8; sfx("toy_lv_crack", 0.45, ToyLiving.FIRE + Vector3(0.0, 3.0, 0.0))   # (the logs crack each phrase's downbeat)
+		if _bar >= 0 and posmod(bar, 4) == 0:   # (the logs spark each four bars' downbeat; crack, heard, each 8-bar phrase's: the guide's 8.5, a room's one-off more than 4 s apart, 0.25 to 0.4)
+			burst = 8
+			if posmod(bar, 8) == 0: sfx("toy_lv_crack", 0.35, ToyLiving.FIRE + Vector3(0.0, 3.0, 0.0))
 		_bar = bar
 	_sparks_step(dt, burst)
 	dusk = clampf(float(toy.play_t) / SUNSET, 0.0, 1.0)
