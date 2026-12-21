@@ -511,7 +511,7 @@ func _ready() -> void:
 	en.on_bite = gm.bitten; en.on_poison = gm.poison; en.on_stun = gm.stun
 	en.on_kill = gm.on_kill; w.on_crate = gm.on_crate; lt.take = gm.take_loot; lt.open_chest = gm.open_chest; g.auto_reload = true
 	var shown := []; gm.on_result = func(kind: String) -> void: shown.push_back(kind)
-	gm.begin(1)
+	seed(5160); gm.begin(1)   # (the men's draws as they come, their speed and their first shot's wait, and the fight below: the same every run, 1.90.0)
 	final_check("stage 1 holds 100 enemies, one of them the boss", en.list.size() == 100 and int(ref.goal) == gm.goal and gm.boss != null and gm.boss.max_hp == 1600.0 and gm.boss.dmg_mul == 1.6)
 	bad = 0; first = ""
 	for i in mini(en.list.size(), ref.enemies.size()):
@@ -523,12 +523,15 @@ func _ready() -> void:
 	var near = en.list[5]; pl.reset(near.pos.x + 9.0, near.pos.z, 0.0); pl.update(0.0, cam, 0.0); en.noise(pl.pos, 30.0)
 	var sim := func(sec: float) -> void:
 		for i in roundi(sec * 30): g.update(1.0 / 30.0); pl.update(1.0 / 30.0, cam, 0.0); en.update(1.0 / 30.0, 0.0); pr.update(1.0 / 30.0); lt.update(1.0 / 30.0); gm.update(1.0 / 30.0)
+	# (1.90.0: back from the final test, where it failed once in 82 runs: the fight drew from whatever random numbers the run had
+	# drawn before it. Over 317 seeds it ended outside the browser game's range in 3 (about 1 %), so it is one seed's fight now)
+	pl.invuln = 0.0; pl.hp = 100000.0   # (plenty of health, to watch the whole fight)
+	var tr := []
+	for q9 in 5: sim.call(2.0); tr.push_back(maxi(1, int(pl.hp - 99000.0)))
+	randomize()   # (what comes after draws as it did)
+	# the browser game, same spot, three runs: [1000,703,514,289,91], [964,694,433,190,1], [1000,730,379,172,0]
+	check("standing still near a group: they close in and shoot you down as fast as in the browser game", tr[1] < 900 and tr[1] > 500 and tr[2] < 650 and tr[2] > 250 and tr[4] < 200, str(tr))
 	if final_mode:
-		pl.invuln = 0.0; pl.hp = 100000.0   # (plenty of health, to watch the whole fight)
-		var tr := []
-		for q9 in 5: sim.call(2.0); tr.push_back(maxi(1, int(pl.hp - 99000.0)))
-		# the browser game, same spot, three runs: [1000,703,514,289,91], [964,694,433,190,1], [1000,730,379,172,0]
-		final_check("standing still near a group: they close in and shoot you down as fast as in the browser game", tr[1] < 900 and tr[1] > 500 and tr[2] < 650 and tr[2] > 250 and tr[4] < 200, str(tr))
 		Store.save = Store.save0(); Store.money_lock = null; Store.own_lock = null; Store.ivory_lock = null; gm.begin(1)
 		var fb = gm.boss; var ft = en.list[1] if en.list[0].boss else en.list[0]
 		final_check("a person's and the boss's footprints match the browser game", absf(ft.foot.x1 - ref.foot.thug.x1) < 1e-6 and absf(ft.foot.z0 - ref.foot.thug.z0) < 1e-6 and absf(ft.foot.z1 - ref.foot.thug.z1) < 1e-6 and absf(ft.foot_r - ref.foot.thug.R) < 1e-6 \
@@ -800,16 +803,20 @@ func _ready() -> void:
 	final_check("developer mode's invincibility is shown on the screen while it is on", dv_chips.size() > 0 and dv_chips[0][0] == "무적 · 개발자 모드" and not dv_off.any(func(c): return c[0] == "무적 · 개발자 모드"), [dv_chips, dv_off])
 	Store.save.cleared = dv_cl
 	Store.settings.dev = false
-	if final_mode:
-		# rentals go back when a stage you went into ends; a briefing left, or the app started again, keeps them for the next (as the browser game's)
-		Store.save.loadout = ["pistol", "gl", null, null, null, null, null]; gm.begin(1); gm.return_rentals()
-		var rt_brief: bool = Store.save.rented == ["gl"]
-		var rt_app := Game.new(); rt_app.return_rentals(); var rt_start: bool = Store.save.rented == ["gl"]   # (a fresh game, as when the app starts)
-		final_check("a rental is kept when you leave the briefing (or the back button) and when the app starts again: it is for the next stage you go into", rt_brief and rt_start and not gm.deployed, Store.save.rented)
-		gm.deployed = true   # (출동: into the stage)
-		final_check("a rented gun is in your hands for the stage", g.slots == ["pistol", "gl"])
-		pl.invuln = 0.0; pl.hp = 1.0; pl.hurt(50, Vector3.ZERO); sim.call(1.2)
-		final_check("and goes back when the stage ends", Store.save.rented.is_empty() and gm.layout() == ["pistol", null, null, null, null, null, null])
+	# rentals go back when a stage you went into ends; a briefing left, or the app started again, keeps them for the next (as the browser game's)
+	Store.save.loadout = ["pistol", "gl", null, null, null, null, null]; gm.begin(1); gm.return_rentals()
+	var rt_brief: bool = Store.save.rented == ["gl"]
+	var rt_app := Game.new(); rt_app.return_rentals(); var rt_start: bool = Store.save.rented == ["gl"]   # (a fresh game, as when the app starts)
+	final_check("a rental is kept when you leave the briefing (or the back button) and when the app starts again: it is for the next stage you go into", rt_brief and rt_start and not gm.deployed, Store.save.rented)
+	gm.deployed = true   # (출동: into the stage)
+	final_check("a rented gun is in your hands for the stage", g.slots == ["pistol", "gl"])
+	# (1.90.0: back from the final test, which had not run since 1.80.0: a fall on your own is held over the continue screen
+	# (the owner's coins), a coin may carry the stage on, and the rental with it; given up (or its count run out) the stage is over)
+	var rt_had: Array = Store.save.rented.duplicate()
+	pl.invuln = 0.0; pl.hp = 1.0; pl.hurt(50, Vector3.ZERO); sim.call(1.2); var rt_held := [gm.cont_on, Store.save.rented == rt_had]
+	gm.give_up(); sim.call(1.2)
+	check("and goes back when the stage ends", rt_had.has("gl") and rt_held == [true, true] and Store.save.rented.is_empty() and gm.layout() == ["pistol", null, null, null, null, null, null],
+		[rt_had, rt_held, Store.save.rented, gm.layout()])
 	# an elephant's ivory, as the browser game's: one for each elephant killed for pay (a first clear), none on a replay
 	var iv_cl: Array = Store.save.cleared.duplicate(); Store.save.cleared = []; Store.save.items.ivory = 0; gm.begin(7)
 	var iv_el: Array = en.list.filter(func(e): return e.alive and e.type == "elephant")
@@ -5096,15 +5103,15 @@ func _ready() -> void:
 			if not v_c.has("node") and ((w.crate_xf[v_c.idx] as Transform3D).origin - Vector3(v_c.x, v_c.y + 0.6, v_c.z)).length() > 0.001: v_ok = false
 	final_check("each crate's place in the picture is its own, in the village too (where the ghost crates outside are counted but not drawn)", v_ok and w.crates.size() > 0)
 	gm.begin(3); var f_tile: ImageTexture = Lab.tiles_tex(); gm.begin(3); var f_kept: bool = Lab.tiles_tex() == f_tile and Lab._tx.size() > 5
-	gm.begin(2); var f_v: bool = Gfx._tex_cache.has("dirt") and Lab._tx.is_empty() and Gfx._tex_cache.keys().filter(func(k: String): return k.begins_with("side:")).is_empty()
-	gm.begin(1); var f_sides: Array = Gfx._tex_cache.keys().filter(func(k: String): return k.begins_with("side:"))
-	if final_mode:
-		var f_side0: ImageTexture = Gfx._tex_cache[f_sides[0]] if not f_sides.is_empty() else null; gm.begin(1)
-		var f_same: bool = f_side0 != null and Gfx._tex_cache.get(f_sides[0]) == f_side0 and Gfx._tex_cache.has("asphalt") and Gfx._tex_cache.has("crate")
-		final_check("a place keeps the textures it paints while it is played again (the containers' sides too), and lets them go once a stage of another kind is built",
-			f_kept and f_v and f_same and f_sides.size() >= 4 and Lab._tx.is_empty() and Ship._tx.is_empty() and Safari._tx.is_empty() and not Gfx._tex_cache.has("dirt")
-			and World.stage_kind(4) == "ship" and World.stage_kind(7) == "safari" and World.stage_kind(8) == "lab" and World.stage_kind(5) == "docks" and World.stage_kind(9) == "toy",
-			[f_kept, f_v, f_same, f_sides.size(), Lab._tx.size(), Ship._tx.size(), Safari._tx.size()])
+	gm.begin(2); var f_v: bool = Gfx._tex_cache.has("dirt") and Lab._tx.is_empty() and Gfx._tex_cache.keys().filter(func(k: String): return k.begins_with("side:")).is_empty() and YardUltra._tx.is_empty()
+	# (1.90.0: back from the final test, which had not run since 1.81.0: since 1.82.0 the docks are drawn as the owner's file draws them,
+	# with its pictures and the normal maps made from them (YardUltra._tx), no longer the containers' sides painted here)
+	gm.begin(1); var f_ux: Dictionary = YardUltra._tx.duplicate(); gm.begin(1)
+	var f_same: bool = f_ux.keys().all(func(k: String): return is_same(YardUltra._tx.get(k), f_ux[k])) and YardUltra._tx.size() == f_ux.size()
+	check("a place keeps the pictures it draws with while it is played again (the docks' from the owner's file, 1.82.0), and lets them go once a stage of another kind is built",
+		f_kept and f_v and f_same and f_ux.size() >= 4 and Lab._tx.is_empty() and Ship._tx.is_empty() and Safari._tx.is_empty() and not Gfx._tex_cache.has("dirt")
+		and World.stage_kind(4) == "ship" and World.stage_kind(7) == "safari" and World.stage_kind(8) == "lab" and World.stage_kind(5) == "docks" and World.stage_kind(9) == "toy",
+		[f_kept, f_v, f_same, f_ux.size(), Lab._tx.size(), Ship._tx.size(), Safari._tx.size()])
 	# (1-2 as the browser game drew it: since 1.82.0 stage 1, and since 1.83.0 1-1 and 1-2, are drawn as the owner's file draws
 	# them, checked in _ultra; the browser game's docks are built for these checks alone: World.BROWSER_DOCKS)
 	World.browser_docks = true; gm.begin(5)
@@ -5940,7 +5947,7 @@ func _team_modes(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World,
 		and not em_leg.any(func(it): return str(it[1]) == "장난감 기차 · 선로"), [em_ties.size(), em_bad.slice(0, 4), em_blue.size()])
 	var em_rc0 := MapRec.new(); em_map.draw(em_rc0, Vector2(600, 600))   # (at the start: the wagon on the station's point)
 	var em_short: Array = em_rc0.polylines.filter(func(q): return (q[0] as PackedVector2Array).size() < 2).map(func(q): return [(q[0] as PackedVector2Array).size(), q[1]])
-	check("train escort: at the start, the wagon still on the station's point, the map has no blue rails yet (no way come) and draws no polyline of fewer than two points (the engine's error; "
+	final_check("train escort: at the start, the wagon still on the station's point, the map has no blue rails yet (no way come) and draws no polyline of fewer than two points (the engine's error; "
 		+ "1.74.0: the web page's log showed it as the briefing's map was drawn again fading out over the fight)",
 		em_short.is_empty() and not em_rc0.polylines.any(func(q): return (q[1] as Color).is_equal_approx(Color("5f9cff"))) and em_rc0.polylines.size() >= 2, [em_short, em_rc0.polylines.size()])
 	var em_pp := MapRec.new(); E.tac(em_pp, func(x: float) -> float: return x + 72.0, func(z: float) -> float: return z + 72.0, 1.04, 0.63, true)   # (the paper map: a computer's)
@@ -10298,7 +10305,7 @@ func _room_look(gm: Game, w: World) -> void:
 		if e.det: fade_ok = fade_ok and is_equal_approx(mi.visibility_range_end, 64.0) and mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif e.two: fade_ok = fade_ok and mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	gm.begin(9); var again: bool = RoomArt._kept.size() == kept.size() and RoomArt._kept.all(func(e): return kept.has(e.mesh))
-	final_check("the room's look is made once and kept: begun again, the room draws the same meshes; one for each part of the room (floor, ceiling, walls, the view and the curtains at the window, the bunk bed, the desk, the bridge, the bookcase and wardrobe, the rug and toy bins) and each material, %d triangles in all (under 150,000); the small things on them (bolts, studs) fade out past 64 m and throw no shadow, the walls throw theirs from both sides" % tris,
+	check("the room's look is made once and kept: begun again, the room draws the same meshes; one for each part of the room (floor, ceiling, walls, the view and the curtains at the window, the bunk bed, the desk, the bridge, the bookcase and wardrobe, the rug and toy bins) and each material, %d triangles in all (under 150,000); the small things on them (bolts, studs) fade out past 64 m and throw no shadow, the walls throw theirs from both sides" % tris,
 		again and shown == kept.size() and ["floor", "ceil", "walls", "view", "sheer", "bed", "desk", "bridge", "north", "south"].all(func(r): return regs.has(r)) and tris < 150000 and fade_ok, [kept.size(), shown, regs.keys(), tris, fade_ok])
 	# (1.81.0, B-66: the second of the owner's steps) the room's baked shade (RoomLight) was worked out from the room as it is
 	# drawn: draw it anew and bake it anew (tests/room_light_bake.tscn), or its corners' shade lies where nothing stands
@@ -10933,18 +10940,18 @@ func _toyorder() -> void:
 	# ---- the save: the order of its own, and a save of before keeping the order it played with
 	var old := Store.save0(); old.loadout = ["sniper", null, "rifle", null, null, null, null]; old.toy_order = ["pistol", "shotgun", "smg", "rifle", "sniper", "gl", "lmg", "rocket", "flame"]
 	Store.save = Store.save0(); Store.save.merge(old.duplicate(true), true); Store.fix_save(); var mig = Store.save.get("toys"); var mig_gone := not Store.save.has("toy_order")
-	check("a save of 1.75.0 or before keeps the order its toy guns had (the weapon layout's toys first, then its toy_order), now an order of their own; the old toy_order goes (1.76.0)",
+	final_check("a save of 1.75.0 or before keeps the order its toy guns had (the weapon layout's toys first, then its toy_order), now an order of their own; the old toy_order goes (1.76.0)",
 		mig == ["sniper", "rifle", "pistol", "shotgun", "smg", "gl", "lmg", "rocket", "flame"] and mig_gone and Store.toys() == mig, [mig, mig_gone])
 	var both := Store.save0(); both.toys = ["flame", "lmg", "smg", "pistol", "shotgun", "rifle", "sniper", "gl", "rocket"]; both.toy_order = Toys.ORDER.duplicate()
 	Store.save = Store.save0(); Store.save.merge(both.duplicate(true), true); Store.fix_save(); var kept = Store.save.get("toys"); var kept_gone := not Store.save.has("toy_order")
 	var bad := Store.save0(); bad.toys = ["flame", "flame", "pistol"]; bad.toy_order = 7
 	Store.save = Store.save0(); Store.save.merge(bad, true); Store.fix_save(); var mended = Store.save.get("toys")
-	check("...one with both (an older game has had a hand in it since) keeps its own order; one whose order is not the nine toys each once, nor its old one, gets a new player's (1.76.0)",
+	final_check("...one with both (an older game has had a hand in it since) keeps its own order; one whose order is not the nine toys each once, nor its old one, gets a new player's (1.76.0)",
 		kept == both.toys and kept_gone and mended == Toys.ORDER and Store.save0().has("toys") == false, [kept, kept_gone, mended])
 	var raw := {"v": 4, "money": 50, "loadout": ["sniper", null, "rifle", null, null, null, null], "toy_order": Toys.ORDER.duplicate(), "top": "easy", "mode": "easy", "mode_t": 1,
 		"stash": {"hard": {"loadout": ["lmg", null, null, null, null, null, null], "toy_order": ["rocket", "pistol", "shotgun", "rifle", "smg", "sniper", "gl", "lmg", "flame"]}}}
 	var bm: Dictionary = Store.by_mode(raw); Store.save = Store.save0(); Store.save.merge(raw.duplicate(true), true); Store.fix_save(); var migrated: Dictionary = Store.save.duplicate(true)
-	check("...each mode's: the other mode's progress, put aside, keeps its own order too; and to the account the save is the same progress before it is brought over and after (Cloud.same: no question which to keep) (1.76.0)",
+	final_check("...each mode's: the other mode's progress, put aside, keeps its own order too; and to the account the save is the same progress before it is brought over and after (Cloud.same: no question which to keep) (1.76.0)",
 		bm.easy.get("toys") == ["sniper", "rifle", "pistol", "shotgun", "smg", "gl", "lmg", "rocket", "flame"] and bm.hard.get("toys") == ["lmg", "rocket", "pistol", "shotgun", "rifle", "smg", "sniper", "gl", "flame"]
 		and not bm.hard.has("toy_order") and not bm.easy.has("toy_order") and Cloud.same(raw, migrated), [bm.easy.get("toys"), bm.hard.get("toys"), Cloud.same(raw, migrated)])
 	# ---- the game: stage 5's keys 1-9 are that order, whatever the weapon layout holds; the first is the toy you start with
@@ -10953,7 +10960,7 @@ func _toyorder() -> void:
 	var mv := [Meta.move_toy("lmg", -1), Meta.move_toy("lmg", -1), Meta.move_toy("pistol", -1), Meta.can_move_toy("flame", 1), Meta.can_move_toy("flame", -1), Meta.can_move_toy("ruler", 1)]
 	var lay1: Array = gm.layout(); for i in 4: Meta.move_toy("lmg", -1)
 	var gg := Guns.new(); gg.reset(gm.layout())
-	check("stage 5's keys 1-9 are the toys' own order, not the weapon layout's (a new player's: the dart pistol first, as ever); any toy moves a place either way, not off either end; one moved onto key 1 (the gatling here) is the toy you start with; the weapon layout stays as it was (1.76.0)",
+	final_check("stage 5's keys 1-9 are the toys' own order, not the weapon layout's (a new player's: the dart pistol first, as ever); any toy moves a place either way, not off either end; one moved onto key 1 (the gatling here) is the toy you start with; the weapon layout stays as it was (1.76.0)",
 		lay0 == Toys.ORDER and mv == [true, true, false, false, true, false] and lay1 == ["pistol", "shotgun", "rifle", "smg", "lmg", "sniper", "gl", "rocket", "flame"] and gg.cur == "lmg" and gg.slots.size() == 9
 		and Store.save.loadout == ["sniper", null, "rifle", null, "lmg", null, null], [lay0, mv, lay1, gg.cur, Store.save.loadout])
 	# ---- the 메인메뉴: no 상점 beside 무기 편성 with the toy room picked
@@ -10963,7 +10970,7 @@ func _toyorder() -> void:
 	var shop_b: Button = ui.detail.get_meta("shop"); var lo_b: Button = shop_b.get_parent().get_children().filter(func(c): return c is Button and (c as Button).text == "무기 편성")[0]
 	ui.sel = Store.ST_TOY; ui.refresh_menu(); var off9 := [shop_b.visible, lo_b.visible]
 	ui.sel = 1; ui.refresh_menu(); var on1 := [shop_b.visible, lo_b.visible]
-	check("the 메인메뉴 with the toy room picked: no 상점 beside 무기 편성 (it hands you its toys: nothing there is rented or bought); with another stage picked 상점 is back (1.76.0)",
+	final_check("the 메인메뉴 with the toy room picked: no 상점 beside 무기 편성 (it hands you its toys: nothing there is rented or bought); with another stage picked 상점 is back (1.76.0)",
 		off9 == [false, true] and on1 == [true, true], [off9, on1])
 	# ---- 무기 편성's two pages: the guns' (1-7) and the toy room's (1-9), the one opened for where it is opened from
 	var tabs: Control = ui.screens.loadout.get_meta("tabs"); var tab := func(t: String) -> Button: return tabs.get_children().filter(func(c): return str(c.get_meta("tab")) == t)[0]
@@ -10973,7 +10980,7 @@ func _toyorder() -> void:
 	ui.cur = "menu"; ui.sel = Store.ST_TOY; ui.open_sub("loadout"); var on_toy: Array = lo_state.call(); ui.close_sub()
 	ui.sel = 1; ui.open_sub("loadout"); var on_gun: Array = lo_state.call()
 	tab.call("toy").pressed.emit(); var turned: Array = lo_state.call(); tab.call("gun").pressed.emit(); var back: Array = lo_state.call(); tab.call("toy").pressed.emit()
-	check("무기 편성 has two pages, the guns' (1-7) and the toy room's (1-9): opened with the toy room picked on the 메인메뉴, on the toy room's (its tab in amber, its title, no 무기 대여 nor 총기 커스텀, no gun boxes); with another stage, on the guns' (their seven boxes); a tab turns the page (1.76.0)",
+	final_check("무기 편성 has two pages, the guns' (1-7) and the toy room's (1-9): opened with the toy room picked on the 메인메뉴, on the toy room's (its tab in amber, its title, no 무기 대여 nor 총기 커스텀, no gun boxes); with another stage, on the guns' (their seven boxes); a tab turns the page (1.76.0)",
 		on_toy == ["toy", true, false, true, "무기 편성 · 장난감 방 1-9번", false, false, 0] and on_gun == ["gun", true, true, false, "무기 편성 · 1-7번 키에 놓을 총", true, true, 7]
 		and turned == ["toy", true, false, true, "무기 편성 · 장난감 방 1-9번", false, false, 0] and back == on_gun, [on_toy, on_gun, turned, back])
 	# ---- the toy room's shelf: a press picks a toy up, a press on another changes the two over; the arrows a place at a time
@@ -10984,19 +10991,19 @@ func _toyorder() -> void:
 	var shelf0: Array = parts.call("pack").map(func(b): return str(b.get_meta("toy"))); var flows: int = ui.lo_list.get_children().filter(func(c): return c is HFlowContainer).size()
 	var ends := [arrow.call("pistol", "back").disabled, arrow.call("pistol", "on").disabled, arrow.call("sniper", "back").disabled, arrow.call("sniper", "on").disabled, arrow.call("flame", "back").disabled, arrow.call("flame", "on").disabled]
 	var big: bool = parts.call("pack").all(func(b): return (b as Control).custom_minimum_size.x >= 44.0 and (b as Control).custom_minimum_size.y >= 44.0)
-	check("the toy room's page: its nine toys on one shelf in key order, each its package and a button a finger can press; the arrows under each move it a place either way, shut only at the two ends (1.76.0)",
+	final_check("the toy room's page: its nine toys on one shelf in key order, each its package and a button a finger can press; the arrows under each move it a place either way, shut only at the two ends (1.76.0)",
 		shelf0 == Toys.ORDER and flows == 1 and ends == [true, false, false, false, false, true] and big, [shelf0, flows, ends, big])
 	pk.call("smg").pressed.emit(); var picked := [ui.toy_pick, Store.toys() == Toys.ORDER]
 	var hint: Array = ui.lo_list.find_children("*", "Label", true, false).filter(func(l): return (l as Label).text.begins_with("고른 장난감 · 연발 딱총"))
 	var hint_amber: bool = hint.size() == 1 and (hint[0] as Label).get_theme_color("font_color") == Ui.SODIUM
 	pk.call("lmg").pressed.emit(); var swapped: Array = Store.toys(); var flash := [pk.call("smg").modulate.r > 1.5, pk.call("lmg").modulate.r > 1.5, is_equal_approx(pk.call("rifle").modulate.r, 1.0)]
 	var clicks: int = Snd.played.count("reload0")
-	check("a press picks a toy up (the line over the shelf says which, in amber), a press on another changes the two over (the cap gun to the gatling's key 7, the gatling to key 4): both flash, with the arrows' click; nothing is held after (1.76.0)",
+	final_check("a press picks a toy up (the line over the shelf says which, in amber), a press on another changes the two over (the cap gun to the gatling's key 7, the gatling to key 4): both flash, with the arrows' click; nothing is held after (1.76.0)",
 		picked == ["smg", true] and hint_amber and swapped == ["pistol", "shotgun", "rifle", "lmg", "sniper", "gl", "smg", "rocket", "flame"] and flash == [true, true, true] and clicks == 1 and ui.toy_pick == "",
 		[picked, hint_amber, swapped, flash, clicks, ui.toy_pick])
 	pk.call("rifle").pressed.emit(); var held: String = ui.toy_pick; pk.call("rifle").pressed.emit(); var put_back := [held, ui.toy_pick, Store.toys() == swapped]
 	arrow.call("pistol", "on").pressed.emit(); var stepped: Array = Store.toys()
-	check("...a press on the toy picked puts it back (nothing changes); an arrow moves one a place (the dart pistol off key 1: the first key is anyone's); the weapon layout stays as it was (1.76.0)",
+	final_check("...a press on the toy picked puts it back (nothing changes); an arrow moves one a place (the dart pistol off key 1: the first key is anyone's); the weapon layout stays as it was (1.76.0)",
 		put_back == ["rifle", "", true] and stepped == ["shotgun", "pistol", "rifle", "lmg", "sniper", "gl", "smg", "rocket", "flame"] and Store.save.loadout == ["sniper", null, "rifle", null, "lmg", null, null],
 		[put_back, stepped, Store.save.loadout])
 	ui.close_sub()
@@ -11008,7 +11015,7 @@ func _toyorder() -> void:
 	var p_dis := [(row_arr.call(0)[0] as Button).disabled, (row_arr.call(0)[1] as Button).disabled, (row_arr.call(1)[0] as Button).disabled, (row_arr.call(8)[1] as Button).disabled]
 	(row_arr.call(1)[0] as Button).pressed.emit()   # (the dart pistol, on key 2, back to key 1)
 	var note: bool = vb.find_children("*", "Label", true, false).any(func(l): return (l as Label).text.contains("무기 편성 순서를 따릅니다"))
-	check("stage 5's pause: its 무기 순서 lists the nine toys in key order, each moving a place either way, shut only at the two ends (until 1.75.0 the weapon layout's toys kept the front, a note under them said so); the keys follow at once (1.76.0)",
+	final_check("stage 5's pause: its 무기 순서 lists the nine toys in key order, each moving a place either way, shut only at the two ends (until 1.75.0 the weapon layout's toys kept the front, a note under them said so); the keys follow at once (1.76.0)",
 		rows.size() == 9 and p_dis == [true, false, false, true] and Store.toys()[0] == "pistol" and ui.guns.loadout[0] == "pistol" and again[0] == 1 and not note, [rows.size(), p_dis, Store.toys(), ui.guns.loadout, again, note])
 	ui.in_stage = false; ui.game = null; ui.queue_free(); Snd.keep_log = log0; Snd.played.clear(); reset_test_state()
 
@@ -11116,7 +11123,7 @@ func _pal() -> void:
 	Store.save.mite = "killed"; var j_killed := MitePal.joins(1); Store.save.mite = ""; var j_none := MitePal.joins(1)
 	var want_in := [1, 6, 5, 2, 3, 7, 8, 4, 14]; var tbl_ok := tbl.keys().all(func(st): return bool(tbl[st]) == want_in.has(st))
 	gm.begin(1); var none_made := en.pal == null
-	check("1.77.0 (the owner's): 응애, spared in 4-3, fights beside you in stages 1 to 4 (1, 1-1, 1-2, 2, 3, 3-1, 3-2, 4-1 and 4-2): not in 4-3 (it is the boss there), stage 5 or stage 6; nowhere when it was finished in 4-3 the last time, or not met yet",
+	final_check("1.77.0 (the owner's): 응애, spared in 4-3, fights beside you in stages 1 to 4 (1, 1-1, 1-2, 2, 3, 3-1, 3-2, 4-1 and 4-2): not in 4-3 (it is the boss there), stage 5 or stage 6; nowhere when it was finished in 4-3 the last time, or not met yet",
 		tbl_ok and not j_killed and not j_none and none_made, [tbl, j_killed, j_none, none_made])
 	# ---- at your side on the docks: on the ground by you, walking after you (1.85.0, the owner's: "응애는 지상으로 걸어다니고")
 	Store.save.mite = "spared"; Store.settings.palAi = "coop"; gm.begin(1); pl.invuln = 1e9
@@ -13429,10 +13436,15 @@ func _living() -> void:
 	var K := w.toy as ToyLiving
 	var lights: Array = K.G.find_children("*", "Light3D", true, false) if K != null else []
 	var so: Array = World.STAGE_STYLE[20].sunOff; var sun_deg := rad_to_deg(atan2(float(so[1]), Vector2(float(so[0]), float(so[2])).length()))
-	check("5-4 is played in the living room (ToyLiving), the sweep of its hundred toys alone (no team mode offered there): drawn and lit as the living room (RoomArt's and RoomLight's map), indoors (no yard's sky), no toy room's rug in it; the low sun %.1f° over the floor (the guide's 13°), three lights of its own (the fire, the television, the arc lamp), more than 300 things in the way; its six parts named on the maps" % sun_deg,
+	# (the TV's light, RoomArt.TV_F: in more than 40 of the room's materials, each knowing where it stands and how wide it reaches, and
+	#  lit with its colour once the fight is on; no light of its own)
+	var tv_in := [RoomArt.tv_mats.size() > 40, RoomArt.tv_mats.all(func(m: ShaderMaterial) -> bool: return (m.get_shader_parameter("tv_at") as Vector3).is_equal_approx(LivingFx.TV_LIGHT.at)),
+		RoomArt.tv_mats.all(func(m: ShaderMaterial) -> bool: return absf(float((m.get_shader_parameter("tv_k") as Vector2).y) - cos(deg_to_rad(float(LivingFx.TV_LIGHT.angle)))) < 1e-4),
+		not RoomArt.tv_mats.is_empty() and (RoomArt.tv_mats[0].get_shader_parameter("tv_col") as Vector3).length() > 0.001]
+	check("5-4 is played in the living room (ToyLiving), the sweep of its hundred toys alone (no team mode offered there): drawn and lit as the living room (RoomArt's and RoomLight's map), indoors (no yard's sky), no toy room's rug in it; the low sun %.1f° over the floor (the guide's 13°), two lights of its own (the fire, the arc lamp) and the television's in the room's own materials (the guide's 10.3 sixth step: where it stands, how far and wide it reaches, its colour lit), more than 300 things in the way; its six parts named on the maps" % sun_deg,
 		K != null and K.tm == null and gm.tm == null and not ToyMatch.offered(20) and RoomArt.map == "living" and RoomLight.map == "living" and not ToyRoom.rug_on and gm.goal == 100
-		and w.dome.material_override != YardArt.sky() and absf(sun_deg - 13.0) < 0.6 and lights.size() == 3 and Phys.colliders.size() > 300 and ToyLiving.NAMES.size() == 6,
-		["%d ms" % build_ms, Phys.colliders.size(), lights.size(), sun_deg, RoomArt.map, RoomLight.map, ToyRoom.rug_on, gm.goal])
+		and w.dome.material_override != YardArt.sky() and absf(sun_deg - 13.0) < 0.6 and lights.size() == 2 and tv_in.size() == 4 and bool(tv_in[0]) and bool(tv_in[1]) and bool(tv_in[2]) and bool(tv_in[3]) and Phys.colliders.size() > 300 and ToyLiving.NAMES.size() == 6,
+		["%d ms" % build_ms, Phys.colliders.size(), lights.size(), RoomArt.tv_mats.size(), tv_in, sun_deg, RoomArt.map, RoomLight.map, ToyRoom.rug_on, gm.goal])
 	if K == null:
 		for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 		reset_test_state(); return
@@ -13827,6 +13839,7 @@ func _living_foes() -> void:
 	if K != null:
 		var C := {"K": K, "T": en.toys, "en": en, "pl": pl, "pr": pr, "g": g, "gm": gm, "cam": cam, "w": w}
 		Snd.keep_log = true
+		_lf_meshes(C)   # (first: every toy as the room made it)
 		_lf_warnings(C)
 		_lf_tumbler(C)
 		_lf_jackbox(C)
@@ -13844,6 +13857,52 @@ func _living_foes() -> void:
 	Music.l_on = keep[0]; Music.l_time = keep[1]; Snd.listener = keep[2]; Snd.keep_log = keep[3]
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
+
+## the toys' fineness (the guide's 5.2; LivingFoes.lod, KeepsakeArt): one of each kind as the room made it, set as if you stood
+## near it (half its NEAR: lod 0), out to FAR (lod 1), well past it (its far mesh; for one with none, the marionette, the
+## matryoshka and the paper crane, lod 2) and near again. Out to FAR its parts that show come together to at most MID_TRIS triangles (the
+## matryoshka BIG times it) or as few as they go (each at its last step: three halvings at most, one painted in its corners'
+## colours once, never under 64); past it its far mesh is one mesh of at most FAR_TRIS (the ballerina's at most FAR_BAL:
+## meshoptimizer's chain of halvings ends above FAR_TRIS on her music box and her many small parts), drawn alone; never more
+## at each step out (a paper crane is 32 at all three); near again, its parts all as they were
+const FAR_BAL := 2000
+func _lf_meshes(C: Dictionary) -> void:
+	var T: ToyFoes = C.T; var en: Enemies = C.en
+	var tris := func(m: Mesh) -> int: return (m as ArrayMesh).surface_get_array_index_len(0) / 3 if m is ArrayMesh and m.get_surface_count() > 0 else 0
+	var showing := func(e: Enemies.Foe) -> int:   # (its parts drawn as it stands)
+		var n := 0
+		for it: Array in e.k.lparts:
+			if KeepsakeArt._shows(e, it[0]): n += int(tris.call((it[0] as MeshInstance3D).mesh))
+		return n
+	var got := {}; var ok := true
+	for e: Enemies.Foe in en.list:
+		if got.has(e.type) or not e.alive or not e.k.has("lparts"): continue
+		var keep := [e.dist, int(e.k.get("lod", 0)), e.is_far, e.casts]
+		var near := LivingFoes.NEAR if e.H < 6.0 else e.H * 2.5; var past := maxf(LivingFoes.FAR, near * 2.0)
+		var r := {}; var last := true
+		for step: Array in [["near", near * 0.5], ["mid", (near + past) * 0.5], ["far", past + 20.0], ["back", near * 0.5]]:
+			e.dist = float(step[1]); LivingFoes.lod(T, e, false, 0.0)
+			var far_mi := e.far as MeshInstance3D
+			r[step[0]] = [int(e.k.lod), e.is_far, int(showing.call(e)), int(tris.call(far_mi.mesh)) if far_mi != null else -1, far_mi != null and far_mi.is_visible_in_tree()]
+			if step[0] == "mid":
+				var pl := KeepsakeArt.plan(e)
+				for it: Array in e.k.lparts:
+					if KeepsakeArt._shows(e, it[0]) and int(pl.get(str(it[1]), 0)) < (KeepsakeArt.steps(str(it[1]), it[2]) as Array).size() - 1: last = false
+		var n0: Array = r.near; var n1: Array = r.mid; var n2: Array = r.far; var nb: Array = r.back
+		var cap := float(KeepsakeArt.MID_TRIS) * (KeepsakeArt.BIG if e.type == "matryoshka" else 1.0)
+		var k_ok: bool = int(n0[0]) == 0 and not n0[1] and int(n0[2]) > 0 and not n0[4] \
+			and int(n1[0]) == 1 and not n1[1] and int(n1[2]) <= int(n0[2]) and (float(n1[2]) <= cap or last) \
+			and int(nb[0]) == 0 and not nb[1] and int(nb[2]) == int(n0[2]) and not nb[4]
+		if int(n2[3]) >= 0:   # (one mesh far off)
+			k_ok = k_ok and n2[1] and n2[4] and int(n2[2]) == 0 and int(n2[3]) < int(n1[2]) and int(n2[3]) <= (FAR_BAL if e.type == "ballerina" else KeepsakeArt.FAR_TRIS)
+		else: k_ok = k_ok and int(n2[0]) == 2 and not n2[1] and int(n2[2]) <= int(n1[2])
+		got[e.type] = [n0[2], n1[2], n2[3] if int(n2[3]) >= 0 else n2[2], last] if k_ok else r
+		ok = ok and k_ok
+		e.dist = float(keep[0]); KeepsakeArt.set_lod(e, int(keep[1]))
+		if e.is_far != bool(keep[2]): e.is_far = bool(keep[2]); T.show(e)
+		if e.casts != int(keep[3]): T.cast(e, int(keep[3]) == 1)
+	check("the toys' fineness (the guide's 5.2): one of each of the nine kinds near (lod 0), out to FAR (lod 1: its parts showing at most MID_TRIS triangles together, the matryoshka BIG times it, or each at its last step), past it (its far mesh alone, at most FAR_TRIS, the ballerina's FAR_BAL; the marionette, the matryoshka and the crane, with none, at lod 2), never more each step out, and near again as they were",
+		ok and got.size() == 9, got)
 
 ## the n-th toy of a kind in the fight (in the order they were placed)
 func _lf_of(en: Enemies, type: String, n := 0) -> Enemies.Foe:

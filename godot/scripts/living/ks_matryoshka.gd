@@ -1478,14 +1478,15 @@ static func _burst(t: ToyFoes, h: Dictionary) -> void:
 	var b: ToyBreak = t.brk
 	if b != null:   # (petals the size of the half they came from: a 9 m doll's are as big as your hand, the baby's small)
 		var rn := LivingFoes.fx_rng; var s0 := clampf(0.045 * H, 0.08, 0.4); var sp := sqrt(H / 4.0); var hh := 0.6 * H if bool(h.top) else H
-		for i in 20:
+		var f := clampf(H / 9.0, 0.0, 1.0)   # (fewer from the smaller halves: 36 from the 9 m doll's down to 24 from the 4 m one's, the eight at her end 238 together, not 288: the guide's 400 at once with the fire's sparks and the dust, its 10.2)
+		for i in 8 + roundi(12.0 * f):
 			var c := col if i % 3 != 0 else Color(GOLD)
 			b.bit(at + Vector3(rn.randf_range(-0.3, 0.3) * H, rn.randf_range(0.1, 0.9) * hh, rn.randf_range(-0.3, 0.3) * H), Color(c, 1.0), rn.randf_range(1.4, 2.4),
 				Vector3(rn.randf_range(-2.5, 2.5) * sp, rn.randf_range(1.0, 4.0) * sp, rn.randf_range(-2.5, 2.5) * sp), s0, s0 * 0.5, 3.0, false, 1.0)
-		for i in 10:   # (and sparks of the gold she was lit with)
+		for i in 4 + roundi(6.0 * f):   # (and sparks of the gold she was lit with)
 			b.bit(at + Vector3(rn.randf_range(-0.2, 0.2) * H, rn.randf_range(0.2, 0.8) * hh, rn.randf_range(-0.2, 0.2) * H), Color(1.0, 0.85, 0.5, 1.0), rn.randf_range(0.5, 0.9),
 				Vector3(rn.randf_range(-4.0, 4.0) * sp, rn.randf_range(2.0, 5.0) * sp, rn.randf_range(-4.0, 4.0) * sp), s0 * 0.6, s0 * 0.15, 5.0, true, 1.5)
-		for i in 6: _dust(at + Vector3(rn.randf_range(-0.25, 0.25) * H, rn.randf_range(0.1, 0.5) * hh, rn.randf_range(-0.25, 0.25) * H), Vector3(rn.randf_range(-0.8, 0.8), rn.randf_range(0.2, 1.0), rn.randf_range(-0.8, 0.8)), 1.2, s0 * 1.5, s0 * 3.0)
+		for i in 3 + roundi(3.0 * f): _dust(at + Vector3(rn.randf_range(-0.25, 0.25) * H, rn.randf_range(0.1, 0.5) * hh, rn.randf_range(-0.25, 0.25) * H), Vector3(rn.randf_range(-0.8, 0.8), rn.randf_range(0.2, 1.0), rn.randf_range(-0.8, 0.8)), 1.2, s0 * 1.5, s0 * 3.0)
 	LivingFx.sfx_near("toy_puff", at + Vector3(0.0, 1.0, 0.0), 0.7, 0.04, 1.2)
 	if is_instance_valid(n): n.queue_free()
 

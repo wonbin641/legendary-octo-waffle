@@ -343,7 +343,7 @@ func _lwindows() -> void:
 ## its folds from its rings, narrowed at its tie-back, flaring to the floor and pooled there (never past 'limit' under its
 ## tie-back: the sill and the seat are there)
 func _lcurtain(za: float, zb: float, limit: float, x: float, ry: float, ph: float) -> void:
-	var kv := k("drape"); var folds := 12; var m := folds * 2; var rows := []   # (velvet whose fall breathes: RoomArt.DRAPE_SWAY)
+	var kv := k("drape"); var folds := 8; var m := folds * 2; var rows := []   # (velvet whose fall breathes: RoomArt.DRAPE_SWAY)
 	var ys := [ry - 0.3, ry - 3.0, ry - 8.0, ry - 14.0, 21.5, 20.0, 18.4, 14.0, 9.0, 4.0, 1.2, 0.35, 0.05]
 	var side := signf(zb - za); var w_top := absf(zb - za); var w_most := absf(limit - za)
 	for y: float in ys:
@@ -355,12 +355,12 @@ func _lcurtain(za: float, zb: float, limit: float, x: float, ry: float, ph: floa
 		var row := PackedVector3Array()
 		for i in m + 1:
 			var u := float(i) / m; var z := za + side * u * w
-			var fx := depth * sin(u * folds * TAU + ph * 2.3) * (0.4 + 0.6 * sin(u * PI))
+			var fx := depth * cos(u * folds * TAU + ph * 2.3) * (0.4 + 0.6 * sin(u * PI))   # (cos: its columns on the folds' crests and troughs; a sine had the first curtain flat)
 			var pool := 1.4 * (1.0 - y / 0.6) if y < 0.6 else 0.0
 			row.push_back(Vector3(x + fx + pool, y, z))
 		rows.push_back(row)
 	kv.grid(rows, func(r: int, c: int) -> Color:
-		var u := float(c) / m; var lit := 0.5 + 0.5 * sin(u * folds * TAU + ph * 2.3 + 1.2)
+		var u := float(c) / m; var lit := 0.5 + 0.5 * cos(u * folds * TAU + ph * 2.3 + 1.2)
 		return WINE_C.darkened(0.18 * (1.0 - lit) + 0.06 * float(r) / ys.size()), [], true)
 	for i in 9: _torus("brass", Vector3(x, ry, za + side * (0.2 + i * (w_top - 0.4) / 8.0)), Vector3(0, 0, 1), 0.42, 0.06, BRASS_C, 10)   # (its rings on the rod)
 	# its tie-back: a gold rope round its waist to a hook on the wall, a tassel from it
@@ -2111,7 +2111,7 @@ func _seam(kt: RoomKit, lo: Vector3, hi: Vector3, col: Color, edge: float, r := 
 ## a cushion's face tufted (the sofa's back): a sheet over w (aw, its half width) by h (ah, its half height) about c, standing out
 ## along t (its full thickness at its middle, none at its seam round its edge, square but for its rounded border), its buttons
 ## (in -1 .. 1 of w and h) sunk 'dent' of it in, a velvet button in each, its seam piped (aw x ah must point back against t)
-func _tufted(kt: RoomKit, c: Vector3, aw: Vector3, ah: Vector3, t: Vector3, col: Color, buttons: Array, dent: float, NU := 30, NV := 20) -> void:
+func _tufted(kt: RoomKit, c: Vector3, aw: Vector3, ah: Vector3, t: Vector3, col: Color, buttons: Array, dent: float, NU := 24, NV := 16) -> void:
 	var wl := aw.length(); var hl := ah.length(); var rows := []; var dims := []
 	var F := func(s: float) -> float: return pow(maxf(1.0 - pow(absf(s), 6.0), 0.0), 0.3)
 	for j in NV + 1:
@@ -2692,7 +2692,7 @@ const CRANE_CS := [Color("9fd3f0"), Color("f6b3c8"), Color("e7c35a"), Color("f4f
 ## threaded one under another, shading from colour to colour down it, a gold tassel at its foot
 func crane_strands() -> void:
 	if not live(): return
-	var A := ToyLiving.WINDOW_A; var x := -69.25; var top := ToyLiving.GLASS_TOP + 0.4; var kp := k("paper")
+	var A := ToyLiving.WINDOW_A; var x := -69.25; var top := ToyLiving.GLASS_TOP + 0.4; var kp := k("paper", true)   # (near only: the guide's 10.3 second step)
 	for j in 9:
 		var z := lerpf(float(A[1]) + 4.0, float(A[3]) - 4.0, j / 8.0) + (_h(j, 3.0) - 0.5) * 0.5
 		var n := 17 + int(_h(j, 5.0) * 4.0); var bot := top - 0.62 - 0.72 * (n - 1) - 0.5

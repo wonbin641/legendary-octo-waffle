@@ -5,8 +5,9 @@ extends RefCounted
 ## armchair; the dusk outside the west windows, drawn on a card past the wall as a sky is drawn (by the way you look, so it
 ## never slides as you walk: the guide's card picture would), its light through the panes and the dust in it; the fairy
 ## lights' 180 bulbs breathing with the waltz's bars, the lamps', the chandelier's and the candles' halos, the candles'
-## flames; the radiator's heat rising off it. At most three lights besides the sun and the fill, none casting shadows (the
-## compatibility renderer draws each light per object again). Its sounds go through sfx (Snd.toy: a take of its own each
+## flames; the radiator's heat rising off it. Two lights besides the sun and the fill (the fire's, the arc lamp's), none casting
+## shadows (the compatibility renderer draws each light per object again: the TV's is in the room's own materials, RoomArt.TV_F,
+## the guide's 10.3 sixth step). Its sounds go through sfx (Snd.toy: a take of its own each
 ## time, its pitch a hair off, quieter with distance)
 
 ## (the guide's energies 1.6, 0.6 and 1.2 at attenuation 1.6 lit almost nothing: Godot's lights fall off as d^-attenuation, so
@@ -19,7 +20,7 @@ const SUNSET := 300.0                # (ToyLiving.SEVEN_AT) the sun sinks over t
 const SKY_X := -100.0                # the card the dusk is drawn on, past the west wall (seen only through the windows)
 const SHAFT_L := 70.0                # the light's shafts from each pane, this long
 const SHAFT_K := 0.08                # their strength (the glare test's cap: 0.1)
-const MOTES := 160                   # the dust in them
+const MOTES := 80                    # the dust in them (160 in the guide's 4.4: halved, its 10.3 first step)
 const SPARKS := 40                   # the fire's sparks at most
 
 static var _r := RandomNumberGenerator.new()   # (the sounds' pitch: nothing drawn from the game's own random numbers)
@@ -27,7 +28,7 @@ static var _r := RandomNumberGenerator.new()   # (the sounds' pitch: nothing dra
 var G: Node3D
 var room                             # (ToyLiving)
 var fire_l: OmniLight3D
-var tv_l: SpotLight3D
+var _tv_set := Color(-1.0, -1.0, -1.0)   # (the TV's light as last put into the room's materials: RoomArt.TV_F)
 var arc_l: SpotLight3D
 var sky: ShaderMaterial
 var tvm: ShaderMaterial
@@ -72,11 +73,17 @@ func build(group: Node3D, toy) -> void:
 	_lights(); _sky(-way); _shafts(way); _fire(); _tv(); _bulbs(toy.art.bulbs); _halos(toy.art); _heat()
 	_ember = RoomArt.mat("ember") as StandardMaterial3D
 
-# ---------------- the three lights ----------------
+# ---------------- the lights: the fire's and the arc lamp's (the TV's is in the room's shaders, RoomArt.TV_F) ----------------
 func _lights() -> void:
 	fire_l = OmniLight3D.new(); fire_l.position = FIRE_LIGHT.at; fire_l.light_color = Color(FIRE_LIGHT.color); fire_l.omni_range = FIRE_LIGHT.range
 	fire_l.omni_attenuation = FIRE_LIGHT.atten; fire_l.light_energy = float(FIRE_LIGHT.energy); fire_l.shadow_enabled = false; G.add_child(fire_l)
-	tv_l = _spot(TV_LIGHT); arc_l = _spot(ARC_LIGHT)
+	arc_l = _spot(ARC_LIGHT); _tv_set = Color(-1.0, -1.0, -1.0); _tv_glow()   # (the TV's light is in the room's shaders: RoomArt.TV_F)
+## the TV's light (TV_LIGHT: where it is, how far and wide it reaches, how strong) in the room's materials (RoomArt.tv_mats),
+## its colour tv_col: put in again only when it has moved
+func _tv_glow() -> void:
+	if absf(tv_col.r - _tv_set.r) + absf(tv_col.g - _tv_set.g) + absf(tv_col.b - _tv_set.b) < 0.004: return
+	_tv_set = tv_col; var c := tv_col.srgb_to_linear() * (float(TV_LIGHT.energy) * PI)   # (π: Compat's lights carry it; the spot it was gave 2.4 to 3.8 times the light without it)
+	for m: ShaderMaterial in RoomArt.tv_mats: m.set_shader_parameter("tv_col", Vector3(c.r, c.g, c.b))
 func _spot(d: Dictionary) -> SpotLight3D:
 	var l := SpotLight3D.new(); var at: Vector3 = d.at; var dir: Vector3 = (d.dir as Vector3).normalized()
 	l.light_color = Color(d.color); l.light_energy = float(d.energy); l.spot_range = d.range; l.spot_angle = d.angle; l.shadow_enabled = false
@@ -195,10 +202,10 @@ static func panes(A: Array) -> Array:
 const GLASS_X := -70.95                # (LivingArt._lwindows: the glass, X - D + 0.45)
 func _shafts(way: Vector3) -> void:
 	shaft = _shader(SHAFT); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var L := way * SHAFT_L
-	for A: Array in [ToyLiving.WINDOW_A, ToyLiving.WINDOW_B]:
-		for p: Array in panes(A):
-			var a := Vector3(GLASS_X, p[2], p[0]); var b := Vector3(GLASS_X, p[2], p[1]); var c := Vector3(GLASS_X, p[3], p[1]); var d := Vector3(GLASS_X, p[3], p[0])
-			for e: Array in [[a, b], [b, c], [c, d], [d, a]]: _shaft_face(st, e[0], e[1], L)
+	for A: Array in [ToyLiving.WINDOW_A, ToyLiving.WINDOW_B]:   # (one prism a window round all its six panes: the guide's 10.3 fifth step; a prism a pane was 48 faces)
+		var ps := panes(A); var p: Array = [ps[0][0], ps[ps.size() - 1][1], ps[0][2], ps[ps.size() - 1][3]]
+		var a := Vector3(GLASS_X, p[2], p[0]); var b := Vector3(GLASS_X, p[2], p[1]); var c := Vector3(GLASS_X, p[3], p[1]); var d := Vector3(GLASS_X, p[3], p[0])
+		for e: Array in [[a, b], [b, c], [c, d], [d, a]]: _shaft_face(st, e[0], e[1], L)
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = shaft; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(mi)
 	# the dust: each speck somewhere in a shaft (it floats about; out of the light it is not drawn)
 	dust = _shader(DUST); dust.set_shader_parameter("way", way); dust.set_shader_parameter("gx", GLASS_X); dust.set_shader_parameter("drift", 0.0 if calm else 1.0)
@@ -455,7 +462,7 @@ func update(dt: float, toy, _p) -> void:
 	sky.set_shader_parameter("sink", 0.11 * dusk + 0.16 * seven); sky.set_shader_parameter("dim", dusk); sky.set_shader_parameter("lamps", 0.28 + 0.14 * dusk + 0.42 * seven)
 	tvm.set_shader_parameter("bars", now / WaltzClock.BAR); tvm.set_shader_parameter("dusk", dusk)
 	if snow > 0.0 or _snow_on: snow = maxf(0.0, snow - dt); _snow_on = snow > 0.0; tvm.set_shader_parameter("snow_k", clampf(snow / 0.5, 0.0, 1.0) * 0.85)
-	tv_col = tv_col.lerp(tv_mean(now / WaltzClock.BAR, dusk), 1.0 - exp(-8.0 * dt)); tv_l.light_color = tv_col
+	tv_col = tv_col.lerp(tv_mean(now / WaltzClock.BAR, dusk), 1.0 - exp(-8.0 * dt)); _tv_glow()
 	_chime_t = maxf(_chime_t - dt, 0.0)
 	pulse = 0.85 if flash_less else (1.0 if _chime_t > 0.0 else 1.0 - 0.3 * minf(ph * 1.5, 1.0))
 	if bulb != null: bulb.set_shader_parameter("k", pulse); bulb_halo.set_shader_parameter("k", pulse)

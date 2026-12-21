@@ -8,6 +8,11 @@ extends RefCounted
 ## picture to load, sharp at any distance
 
 const DETAIL := [1.0, 0.55, 0.35]   # how finely round things are cut: near, out to FAR, far
+const FAR_TRIS := 1200              # a toy's far mesh at most this many triangles (the guide's 5.2: one mesh, one material)
+const MID_TRIS := 4000              # ...and its parts together a little coarser (lod 1, out to FAR) at most this many (the guide's
+                                    # 5.2; the matryoshka BIG times it, as the guide gives her near 20,000 against the others' 9,000)
+const BIG := 2.2
+const PAINTED := 6                  # a part with more colours than this in its vertices is painted (thinned at most once)
 # the palette (the guide's)
 const LACQUER := "f07a1e"      # the tumbler's glossy orange
 const CREAM := "f4e3c8"        # faces, porcelain
@@ -33,6 +38,10 @@ static var _mat: ShaderMaterial = null
 static var _two: ShaderMaterial = null
 static var _skins := {}
 static var _far := {}
+static var _chains := {}  # a part's mesh at lod 1 thinned: key -> [its arrays (made afresh), its chain of index arrays, each about half the one before]
+static var _lvl := {}     # "key#k" -> the part at lod 1 thinned k times (an ArrayMesh)
+static var _plan := {}    # a toy's parts (its kind and their keys) -> {key: k}: how often each is thinned at lod 1
+static var _steps := {}   # key -> its part's triangles at lod 1 as built and at each step it may be thinned to (steps)
 
 ## the art's material, one for all the room's toys (their colours are their meshes')
 static func mat() -> ShaderMaterial:
@@ -70,6 +79,80 @@ static func dress(e: Enemies.Foe, fl: bool, wet: bool, goo: String, ch: int) -> 
 static func mesh(key: String, make: Callable, lod: int) -> ArrayMesh:
 	return RaceArt.built("ks_%s@%d" % [key, lod], make, DETAIL[clampi(lod, 0, 2)])
 
+## a part at lod 1 thinned k times (each about half: the chain fewer() picks from), made once and kept; 0: as built
+static func thinned(key: String, make: Callable, k: int) -> ArrayMesh:
+	if k <= 0: return mesh(key, make, 1)
+	var c := _chain(key, make); var ch: Array = c[1]
+	if ch.is_empty(): return mesh(key, make, 1)
+	k = mini(k, ch.size()); var id := "%s#%d" % [key, k]
+	if not _lvl.has(id):
+		var out := _kept(c[0], ch[k - 1]); var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+		m.set_meta("built", true); m.set_meta("arrays", out)   # (RaceArt.arrays reads these, not the card)
+		_lvl[id] = m
+	return _lvl[id]
+
+static func _chain(key: String, make: Callable) -> Array:
+	if not _chains.has(key):
+		var a := ArtKit.new(); a.detail = DETAIL[1]; make.call(a)   # (its arrays made afresh: reading the card's back stalls it)
+		var arr := []; arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = a.vs; arr[Mesh.ARRAY_NORMAL] = a.ns; arr[Mesh.ARRAY_COLOR] = a.cs; arr[Mesh.ARRAY_TEX_UV] = a.u1; arr[Mesh.ARRAY_TEX_UV2] = a.u2; arr[Mesh.ARRAY_INDEX] = a.idx
+		var ch: Array = []
+		if a.idx.size() > 48 * 3:
+			var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr); im.generate_lods(60.0, 60.0, [])
+			for l in im.get_surface_lod_count(0): ch.push_back(im.get_surface_lod_indices(0, l))
+		_chains[key] = [arr, ch]
+	return _chains[key]
+
+## how often each of a toy's parts is thinned at lod 1 so that those showing as it stands are together under MID_TRIS (the
+## matryoshka BIG times it): one step at a time, the step that saves the most first (so the big round parts give way and
+## the small ones, a face's eyes and buttons, stay as they are), each at most three times (an eighth; never under 64
+## triangles), a part painted in its vertices' colours (more than PAINTED of them: the music box's scrolls and medallion) at
+## most once, as its paint goes with its corners; worked out once for a kind's set of parts (LivingFoes.warm, at rest). A
+## part hidden then (inside a box, inside a doll) stays as built
+static func plan(e: Enemies.Foe) -> Dictionary:
+	var sig := e.type
+	for it: Array in e.k.lparts: sig += "|" + str(it[1])
+	if _plan.has(sig): return _plan[sig]
+	var counts := {}; var uses := {}; var ks := {}; var tot := 0
+	for it: Array in e.k.lparts:
+		if not _shows(e, it[0]): continue
+		var key := str(it[1]); uses[key] = int(uses.get(key, 0)) + 1
+		if not counts.has(key): counts[key] = steps(key, it[2]); ks[key] = 0
+		tot += int(counts[key][0])
+	var cap := float(MID_TRIS) * (BIG if e.type == "matryoshka" else 1.0)
+	while tot > cap:
+		var best := ""; var most := 0
+		for key: String in ks:
+			var k: int = ks[key]; var cs: Array = counts[key]
+			if k + 1 >= cs.size(): continue
+			var w := (int(cs[k]) - int(cs[k + 1])) * int(uses[key])
+			if w > most: most = w; best = key
+		if best == "": break
+		tot -= most; ks[best] = int(ks[best]) + 1
+	_plan[sig] = ks
+	return ks
+
+## a part's triangles at lod 1 as built, then thinned once, twice, ... as far as it may be (plan): at most three times (an
+## eighth), one painted in its vertices' colours (more than PAINTED of them) at most once, never under 64 triangles. Once a key
+static func steps(key: String, make: Callable) -> Array:
+	if not _steps.has(key):
+		var c := _chain(key, make); var cs: Array = [(c[0][Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3]
+		for li: PackedInt32Array in c[1]: cs.push_back(li.size() / 3)
+		var cols := {}
+		for col: Color in (c[0][Mesh.ARRAY_COLOR] as PackedColorArray): cols[col] = true
+		cs.resize(mini(cs.size(), 2 if cols.size() > PAINTED else 4))   # (at most once painted, else three times: an eighth)
+		while cs.size() > 1 and int(cs[cs.size() - 1]) < 64: cs.resize(cs.size() - 1)   # (and never under 64 triangles)
+		_steps[key] = cs
+	return _steps[key]
+
+static func _shows(e: Enemies.Foe, mi: MeshInstance3D) -> bool:
+	if not is_instance_valid(mi) or mi.has_meta("far_only"): return false
+	var a: Node = mi
+	while a != null and a != e.g:
+		if not (a as Node3D).visible: return false
+		a = a.get_parent()
+	return true
+
 ## a part of a toy: its mesh at its finest under `parent`, placed at `at`, listed on the toy (its fineness changes with
 ## distance: set_lod; its skin with what is on it: dress). two: paper or film, seen from both sides. m: a material of its own
 static func part(e: Enemies.Foe, parent: Node3D, key: String, make: Callable, at := Transform3D.IDENTITY, two_sided := false, m: Material = null) -> MeshInstance3D:
@@ -83,12 +166,24 @@ static func part(e: Enemies.Foe, parent: Node3D, key: String, make: Callable, at
 static func joint(parent: Node3D, p: Vector3, r := Vector3.ZERO) -> Node3D:
 	var n := Node3D.new(); n.position = p; n.rotation = r; parent.add_child(n); return n
 
-## its fineness: 0 near (a computer), 1 a little coarser (out to FAR, and a phone throughout)
+## its fineness: 0 near (a computer), 1 a little coarser (out to FAR, and a phone throughout), 2 the coarsest (past FAR, for
+## those with no far mesh)
 static func set_lod(e: Enemies.Foe, lod: int) -> void:
 	if int(e.k.lod) == lod: return
-	e.k.lod = lod
+	e.k.lod = lod; var pl: Dictionary = plan(e) if lod == 1 else {}
 	for it: Array in e.k.lparts:
-		if is_instance_valid(it[0]): (it[0] as MeshInstance3D).mesh = mesh(str(it[1]), it[2], lod)
+		if is_instance_valid(it[0]): (it[0] as MeshInstance3D).mesh = pick(str(it[1]), it[2], lod, int(pl.get(str(it[1]), 0)))
+
+## a part's mesh at a fineness: 0 as built, finest; 1 built a little coarser and thinned k times (its toy's plan); 2 the
+## coarsest: built at DETAIL[2] or thinned as far as it may be (steps), whichever has fewer triangles (a big round part thinned
+## has fewer than its coarsest build: the matryoshka's shells), so a toy never has more past FAR than out to it
+static func pick(key: String, make: Callable, lod: int, k := 0) -> ArrayMesh:
+	if lod <= 0: return mesh(key, make, 0)
+	if lod == 1: return thinned(key, make, k)
+	var a := mesh(key, make, 2); var b := thinned(key, make, steps(key, make).size() - 1)
+	return a if _tris(a) <= _tris(b) else b
+
+static func _tris(m: ArrayMesh) -> int: return m.surface_get_array_index_len(0) / 3 if m != null and m.get_surface_count() > 0 else 0
 
 ## its far mesh: its parts merged as they stand now (built with it: at rest), at the coarsest; made once a key (a kind and
 ## its look) and shared. key "": none (it is small or it is never far in one piece: the cranes, the marionettes)
@@ -118,8 +213,37 @@ static func merge(e: Enemies.Foe) -> ArrayMesh:
 	var out := []; out.resize(Mesh.ARRAY_MAX)
 	out[Mesh.ARRAY_VERTEX] = vs; out[Mesh.ARRAY_NORMAL] = ns; out[Mesh.ARRAY_COLOR] = cs; out[Mesh.ARRAY_TEX_UV] = uv; out[Mesh.ARRAY_TEX_UV2] = uv2; out[Mesh.ARRAY_INDEX] = idx
 	var am := ArrayMesh.new()
-	if not vs.is_empty(): am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+	if not vs.is_empty(): am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, fewer(out, FAR_TRIS) if idx.size() > FAR_TRIS * 3 else out)
 	return am
+
+## the same surface with at most n triangles, or as few as it goes (meshoptimizer through the importer's chain of LODs, each
+## about half the one before, its edges collapsed where the shape and its normals change least; the colours stay the
+## vertices' own): the first in the chain at or under n, its vertices only those still used. Some 10 to 40 ms a far mesh,
+## once (they are made while the stage is being built)
+static func fewer(arr: Array, n: int) -> Array:
+	var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr)
+	im.generate_lods(60.0, 60.0, [])
+	var li: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	for l in im.get_surface_lod_count(0):
+		li = im.get_surface_lod_indices(0, l)
+		if li.size() <= n * 3: break
+	return _kept(arr, li)
+
+## the arrays with these triangles (li) only, and of the vertices only those they use
+static func _kept(arr: Array, li: PackedInt32Array) -> Array:
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var cs: PackedColorArray = arr[Mesh.ARRAY_COLOR]; var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]; var uv2: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]
+	var to := PackedInt32Array(); to.resize(vs.size()); to.fill(-1)
+	var v2 := PackedVector3Array(); var n2 := PackedVector3Array(); var c2 := PackedColorArray(); var u2 := PackedVector2Array(); var w2 := PackedVector2Array()
+	var i2 := PackedInt32Array(); i2.resize(li.size())
+	for i in li.size():
+		var v := li[i]
+		if to[v] < 0:
+			to[v] = v2.size(); v2.push_back(vs[v]); n2.push_back(ns[v]); c2.push_back(cs[v]); u2.push_back(uv[v]); w2.push_back(uv2[v])
+		i2[i] = to[v]
+	var out := []; out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = v2; out[Mesh.ARRAY_NORMAL] = n2; out[Mesh.ARRAY_COLOR] = c2; out[Mesh.ARRAY_TEX_UV] = u2; out[Mesh.ARRAY_TEX_UV2] = w2; out[Mesh.ARRAY_INDEX] = i2
+	return out
 
 ## the shared skins made ahead (a hit's flash, wet; behind the loading card), so a first hit makes no shader
 static func warm() -> void:

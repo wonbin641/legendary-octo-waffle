@@ -6,15 +6,28 @@ extends Node
 ## xvfb-run -a -s "-screen 0 2400x1080x24" godot --rendering-driver opengl3 --resolution 2400x1080 --path godot res://tests/touch.tscn
 ## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/touch.tscn -- --only=title; 1.74.0's,
 ## the skill game-detail-bar's on the phone: -- --only=skill, after the 초기화면's)
+## Its final checks (run 50 times or more and never failed: final_check, 1.90.0) are told only by the final test, which runs only when
+## the owner says "최종 테스트 돌려" or with the full tests of a version whose middle number is a multiple of 30: the same command with res://tests/final/final_touch.tscn (final/README.md)
 
 const K := 2.625
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
 var main
+## the final test's (final/final_touch.gd sets it, 1.90.0): then the final checks are told and the everyday ones not. An everyday
+## run leaves the final checks out (written final_check(...) here) but does their work all the same, so every other check
+## sees what it always saw
+var final_mode := false
 
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("touch")
 func check(name: String, ok: bool, info = "") -> void:
+	if not final_mode: _tell(name, ok, info)
+
+## a final check (it ran 50 times or more and never failed): told in the final test only
+func final_check(name: String, ok: bool, info = "") -> void:
+	if final_mode: _tell(name, ok, info)
+
+func _tell(name: String, ok: bool, info) -> void:
 	print(("ok   " if ok else "FAIL ") + name + ((" " + str(info)) if str(info) != "" else ""))
 	told += 1
 	if not ok: fails += 1
@@ -36,8 +49,8 @@ func _limit() -> void:
 ## the end of a run: the run's own checks, the ledger written, and the verdict
 func _end() -> void:
 	for v: Array in watch.verdicts(told): _harness(v[0], v[1], v[2])
-	print("%d checks told" % told)
-	ledger.save(); print("ALL OK" if fails == 0 else "%d FAILED" % fails)
+	print("%d %s checks told" % [told, "final" if final_mode else "everyday"])
+	ledger.save(final_mode); print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
 
 func _frames(n := 2) -> void:
@@ -79,14 +92,14 @@ func _layout_checks(where: String) -> void:
 	var sc := _list(); var row: Control = sc.get_child(0).get_child(2)
 	var on_box: Array = await _scrolls((row.get_child(1) as Control).get_global_rect().get_center())
 	var on_num: Array = await _scrolls((row.get_child(0) as Control).get_global_rect().get_center())
-	check(where + ": a finger dragged up scrolls the weapon layout, from a gun box (which stays shut) or from a slot's number",
+	final_check(where + ": a finger dragged up scrolls the weapon layout, from a gun box (which stays shut) or from a slot's number",
 		_room(sc) > 40 and on_box[0] > 40 and not on_box[1] and on_num[0] > 40, [_room(sc), on_box, on_num])
 	sc.scroll_vertical = 0; await _frames()
 	var ob: OptionButton = sc.get_child(0).get_child(1).get_child(1); var c := ob.get_global_rect().get_center()
 	await _press(c); var on_press := ob.get_popup().visible; await _lift(c); var pop := ob.get_popup(); var open := pop.visible
 	var was = Store.save.loadout[1]
 	if open: await _tap(Vector2(pop.position.x + pop.size.x * 0.5, pop.position.y + pop.size.y * 1.5 / pop.item_count))
-	check(where + ": a tap on slot 2's gun box opens it as the finger lifts (not as it lands), and a tap on its first gun puts that gun in slot 2",
+	final_check(where + ": a tap on slot 2's gun box opens it as the finger lifts (not as it lands), and a tap on its first gun puts that gun in slot 2",
 		not on_press and open and was == null and Store.save.loadout[1] == "pistol", [on_press, open, was, Store.save.loadout[1]])
 
 func _ready() -> void:
@@ -193,37 +206,37 @@ func _ready() -> void:
 	var s0 := sc.scroll_vertical; var m0: int = Store.save.money
 	await _drag(rent.get_global_rect().get_center(), Vector2(0, -80)); await get_tree().create_timer(0.5).timeout
 	var s1 := sc.scroll_vertical; var m1: int = Store.save.money; var r1: Array = (Store.save.rented as Array).duplicate()
-	check("the shop: a finger dragged up scrolls it from a row's words and from a rent button, and the drag rents nothing",
+	final_check("the shop: a finger dragged up scrolls it from a row's words and from a rent button, and the drag rents nothing",
 		on_words[0] > 40 and s1 - s0 > 40 and m1 == m0 and r1.is_empty(), [_room(sc), on_words[0], s0, s1, m0, m1, r1])
 	for b in sc.find_children("*", "Button", true, false):
 		if (b as Button).text == "대여" and not (b as Button).disabled: rent = b; break
 	sc.ensure_control_visible(rent); await _frames(); var s_tap := sc.scroll_vertical; await _tap(rent.get_global_rect().get_center()); await _frames(3)
 	var s_after := sc.scroll_vertical
-	check("the shop: drawn again after the rent, the list stays where it was scrolled to (not sent back to the top)", s_tap > 40 and s_after == s_tap, [s_tap, s_after])
-	check("the shop: a tap on a rent button rents that gun once", (Store.save.rented as Array).size() == 1 and Store.save.money == m0 - Weapons.rent(Store.save.rented[0]), [Store.save.rented, Store.save.money])
+	final_check("the shop: drawn again after the rent, the list stays where it was scrolled to (not sent back to the top)", s_tap > 40 and s_after == s_tap, [s_tap, s_after])
+	final_check("the shop: a tap on a rent button rents that gun once", (Store.save.rented as Array).size() == 1 and Store.save.money == m0 - Weapons.rent(Store.save.rented[0]), [Store.save.rented, Store.save.money])
 	ui.close_sub(); await _frames()
 	# the codex and the settings
 	ui.open_sub("codex"); await _frames(); var cr := _list().get_global_rect()
 	var cx: Array = await _scrolls(Vector2(cr.get_center().x, cr.position.y + cr.size.y * 0.7)); ui.close_sub(); await _frames()
 	ui.open_sub("settings"); await _frames(); var sr := _list().get_global_rect()
 	var sx: Array = await _scrolls(Vector2(sr.position.x + 30, sr.position.y + sr.size.y * 0.7))
-	check("the codex and the settings scroll under a finger", cx[0] > 40 and sx[0] > 40, [cx, sx])
+	final_check("the codex and the settings scroll under a finger", cx[0] > 40 and sx[0] > 40, [cx, sx])
 	# the tower's alchemy workshop (6-A's spoils) on a phone: its cards and buttons on the screen, big enough, apart, and the list scrolls
 	_list().scroll_vertical = 0; ui.close_sub(); await _frames()
 	Store.save.raid = RaidLoot.blank(); Store.save.raid.mat = {"heart": 12, "shard": 20, "sulfur": 30}; Store.save.raid.coins = 2000; Store.save.raid.relics = ["rl_ward"]; Store.save.raid.boxes = 1
 	ui.open_sub("workshop"); await _frames(3); var ws_issues: Array = ui.audit(); var wr := _list().get_global_rect()
 	var wx: Array = await _scrolls(Vector2(wr.get_center().x, wr.position.y + wr.size.y * 0.7))
-	check("the tower's alchemy workshop on a phone: nothing off the screen, squeezed, on top of another or smaller than a finger, and its list scrolls under a finger", ws_issues.is_empty() and wx[0] > 40, [ws_issues.slice(0, 6), wx])
+	final_check("the tower's alchemy workshop on a phone: nothing off the screen, squeezed, on top of another or smaller than a finger, and its list scrolls under a finger", ws_issues.is_empty() and wx[0] > 40, [ws_issues.slice(0, 6), wx])
 	_list().scroll_vertical = 0; await _frames(); Store.save.raid = RaidLoot.blank()
 	ui.close_sub(); await _frames(); ui.open_sub("settings"); await _frames()
 	_list().scroll_vertical = 0; await _frames()
 	var sl: HSlider = (ui.screens.settings as Control).find_children("*", "HSlider", true, false)[0]; var g := sl.get_global_rect()
 	var v_to := sl.min_value + (sl.max_value - sl.min_value) * 0.8
 	await _drag(Vector2(g.position.x + g.size.x * 0.3, g.get_center().y), Vector2(g.size.x * 0.5, 0))
-	check("a settings slider follows a finger along it, and the list stays put", absf(sl.value - v_to) < (sl.max_value - sl.min_value) * 0.08 and _list().scroll_vertical == 0, [sl.value, v_to])
+	final_check("a settings slider follows a finger along it, and the list stays put", absf(sl.value - v_to) < (sl.max_value - sl.min_value) * 0.08 and _list().scroll_vertical == 0, [sl.value, v_to])
 	ui.close_sub(); await _frames()
 	ui.open_dialog("load"); await _frames(); ui.dlg_in.release_focus(); await _frames(); await _tap(ui.dlg_in.get_global_rect().get_center())
-	check("the save-code box takes a finger's tap (and so the phone's keyboard)", ui.dlg_in.has_focus()); ui.close_sub(); await _frames()
+	final_check("the save-code box takes a finger's tap (and so the phone's keyboard)", ui.dlg_in.has_focus()); ui.close_sub(); await _frames()
 	# the account's screens under a finger (with a stand-in server that answers nothing: no request leaves this machine)
 	Cloud.store_key = "account_check"; Cloud.base = "http://check"; Cloud.transport = func(_m: String, _p: String, _b, _t: String) -> Dictionary: return {"status": 0, "json": {}}
 	var named := func(t: String) -> Button:
@@ -250,7 +263,7 @@ func _ready() -> void:
 	Cloud.ask = {"data": Store.save0(), "rev": 3, "updated": 1795000000}; ui.render_account(); await _frames(); ac_issues["ask"] = ui.audit()
 	main._back(); await _frames(); var ask_shut: bool = ui.cur == "settings"
 	Cloud.mute(); Cloud.store_key = "account"; ui.back(); await _frames()
-	check("the account's screens on the phone: the way in from the settings by a tap; in every one of them nothing off the screen, squeezed, overlapping or too small to press; a tapped box takes the finger (and so the phone's keyboard), goes to the top of the list clear of it, and takes what is typed; the recovery code is not put away by the back button, the question of which progress is",
+	final_check("the account's screens on the phone: the way in from the settings by a tap; in every one of them nothing off the screen, squeezed, overlapping or too small to press; a tapped box takes the finger (and so the phone's keyboard), goes to the top of the list clear of it, and takes what is typed; the recovery code is not put away by the back button, the question of which progress is",
 		ac_open and ac_issues.values().all(func(a): return (a as Array).is_empty()) and box_on and box_top < 12.0 and typed == "ab1" and up_open and code_stays and ask_shut and ui.cur == "menu", [ac_open, ac_issues, box_on, box_top, typed, up_open, code_stays, ask_shut, ui.cur])
 	# a fight: the finger works the touch controls, and its mouse copy neither aims, fires nor grabs the pointer
 	Store.save.rented = []; Store.save.loadout = ["pistol", null, null, null, null, null, null]
@@ -258,7 +271,7 @@ func _ready() -> void:
 	await _tap(Vector2(450, 200)); await get_tree().create_timer(0.2).timeout
 	var fire: Vector2 = main._touch_buttons().fire[0]; var sh0: int = main.guns.shots
 	await _press(fire); await get_tree().create_timer(0.4).timeout; var held: bool = main.guns.trigger; var lit: bool = main.btn_down.has("fire"); await _lift(fire); await get_tree().create_timer(0.2).timeout
-	check("in a fight a tap turns the touch controls on and the fire button fires while held, the mouse left free",
+	final_check("in a fight a tap turns the touch controls on and the fire button fires while held, the mouse left free",
 		main.look_mode == "touch" and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and held and not main.guns.trigger and main.guns.shots - sh0 >= 1, [main.look_mode, held, main.guns.shots - sh0])
 	var rl: Vector2 = main._touch_buttons().reload[0]; await _press(rl); var rl_lit: bool = main.btn_down.has("reload"); await _lift(rl)
 	check("every round button is drawn pressed while a finger is on it (before 1.65.0 the fire and aim buttons only), and let go as the finger lifts",
@@ -286,7 +299,7 @@ func _ready() -> void:
 		main.pause_game(); await _frames(); await _lift(bp); main.resume_game(); await _frames()
 		still.push_back([on, main.player.in_up or main.player.in_down])
 	main.player.jet_end()
-	check("a finger on the jump or the down button as the pause comes is let go with it: neither stays held when the fight goes on", still == [[true, false], [true, false]], still)
+	final_check("a finger on the jump or the down button as the pause comes is let go with it: neither stays held when the fight goes on", still == [[true, false], [true, false]], still)
 	# the pause of a stage: no shop in a fight (1.76.0, the owner's: "게임 중간에 상점에 들어가서 살 수 없게해. 무기, 아이템, 총알 모두")
 	main.pause_game(); await get_tree().create_timer(0.4).timeout
 	var p_shop: bool = _named(ui.screens.pause, "상점") != null; var p_issues: Array = ui.audit(); main.command("screen shop"); await _frames(); var p_stay: String = ui.cur
@@ -300,7 +313,7 @@ func _ready() -> void:
 	main._back(); await _frames(); var by_back: String = ui.cur
 	await _esc(); var by_esc: String = ui.cur
 	Store.save.loadout = lo_keep; await _esc()
-	check("in a fight the emptied weapon layout stays open by the phone's back button and by Esc (as by 완료); with a gun put back, Esc shuts it",
+	final_check("in a fight the emptied weapon layout stays open by the phone's back button and by Esc (as by 완료); with a gun put back, Esc shuts it",
 		by_back == "loadout" and by_esc == "loadout" and ui.cur == "pause", [by_back, by_esc, ui.cur])
 	# the toy room on the phone: its modes are packages on a shelf (a tap tears one open), and in the fight the paper map is the map button
 	main.to_menu(); await _frames(); Store.settings.toyMode = "sweep"; ui.open_brief(9); await _frames(4)
@@ -308,7 +321,7 @@ func _ready() -> void:
 	for c in packs: shelf_rows[roundi((c as Control).global_position.y)] = true; in_sight = in_sight and view.encloses((c as Control).get_global_rect())
 	Snd.keep_log = true; Snd.played.clear(); var rush_pack: Control = packs.filter(func(c): return c.get_meta("mode") == "rush")[0]
 	await _tap(rush_pack.get_global_rect().get_center()); await _frames(4); Snd.keep_log = false
-	check("stage 5's briefing on the phone: the four modes are packages on one shelf, all in sight; a tap on one tears it open (the rip) and the room is built for that mode",
+	final_check("stage 5's briefing on the phone: the four modes are packages on one shelf, all in sight; a tap on one tears it open (the rip) and the room is built for that mode",
 		packs.size() == 4 and shelf_rows.size() == 1 and in_sight and Store.settings.toyMode == "rush" and main.game.tm != null and main.game.tm.key == "rush" and Snd.played.has("toy_rip") and ui.br_title.text.contains("배터리 쟁탈전"),
 		[packs.size(), shelf_rows.size(), in_sight, Store.settings.toyMode, ui.br_title.text])
 	main.command("start 9"); await get_tree().create_timer(0.8).timeout; await _tap(Vector2(450, 200)); await get_tree().create_timer(0.2).timeout
@@ -320,7 +333,7 @@ func _ready() -> void:
 		for piece in ["battery", "tray", "map"]:
 			if (lay[piece] as Rect2).intersects(ctl_r): under.push_back([piece, k])
 	await _tap(paper.get_center()); await _frames(4); var map_open: bool = ui.cur == "map"
-	check("in the toy room's fight the paper map at the top right is the map button (a tap on it opens the tactical map), and the battery, the tray and the map lie under none of the touch controls",
+	final_check("in the toy room's fight the paper map at the top right is the map button (a tap on it opens the tactical map), and the battery, the tray and the map lie under none of the touch controls",
 		paper == lay.map and paper.size.x > 46.0 and map_open and under.is_empty(), [paper, ui.cur, under])
 	if map_open: main.close_map(); await _frames()
 	# stage 5's things to throw on the phone (1.61.0): three round buttons of their own, each saying how many are left; a tap throws one
@@ -344,7 +357,7 @@ func _ready() -> void:
 	await _tap(f_rect.get_center()); await get_tree().create_timer(0.2).timeout
 	var f_after := str(main._touch_pills().get("flask", [null, ""])[1]); var f_thrown: int = main.game.flasks; var f_cd: float = main.game.flask_cd
 	await _tap(f_rect.get_center()); await _frames(4)
-	check("on stage 6-B on your own (with your guns) the alchemist's bomb is a button low in the middle of the phone's screen, under none of the other controls: a tap throws one, then it counts the seconds to the next and a tap does nothing",
+	final_check("on stage 6-B on your own (with your guns) the alchemist's bomb is a button low in the middle of the phone's screen, under none of the other controls: a tap throws one, then it counts the seconds to the next and a tap does nothing",
 		f_has and f_word == "연금술 폭탄" and f_clear and f_rect.size.y >= 44.0 and f_thrown == 1 and f_cd > 11.0 and f_after == "연금술 폭탄 12초" and main.game.flasks == 1, [f_rect, f_word, f_clear, f_thrown, f_cd, f_after])
 	# the machine gun's heat bar on the phone (1.34.0): while it is warm in your hands, low in the middle (here lifted over the
 	# alchemist's bomb's pill), its words with it, under none of the touch controls
@@ -358,7 +371,7 @@ func _ready() -> void:
 		if (hb_tr[k] as Rect2).intersects(hb_foot): hb_under.push_back(k)
 	for k in hb_tb:
 		if Rect2(hb_tb[k][0] - Vector2.ONE * float(hb_tb[k][1]), Vector2.ONE * float(hb_tb[k][1]) * 2.0).intersects(hb_foot): hb_under.push_back(k)
-	check("the machine gun's heat bar on the phone: shown while it is warm in your hands, a third of the screen wide low in the middle (here over the alchemist's bomb's pill), under none of the touch controls",
+	final_check("the machine gun's heat bar on the phone: shown while it is warm in your hands, a third of the screen wide low in the middle (here over the alchemist's bomb's pill), under none of the touch controls",
 		main.hudd.heat_a > 0.9 and absf(hb_r.size.x - hb_s.x / 3.0) < 0.01 and absf(hb_r.get_center().x - hb_s.x / 2.0) < 0.01 and hb_r.position.y > hb_s.y * 0.6 and hb_under.is_empty() and hb_p.has("flask"),
 		[hb_r, hb_under, main.hudd.heat_a, hb_p.keys()])
 	hb_g.wstate.lmg.heat = 0.0; hb_g.wstate.lmg.cool_t = 0.0; hb_g.cur = hb_cur
@@ -376,7 +389,7 @@ func _ready() -> void:
 			if k != "switch" and sp1.distance_to(sw_b[k][0]) < sr1 + float(sw_b[k][1]) + 2.0: sw_clash.push_back(k)
 		await _tap(sp1); await _frames(4)
 	var sw_race1: String = sw_rm.me.race if sw_rm != null and sw_rm.me != null else ""
-	check("6-1's swap mode on the phone: no alchemist's bomb pill (your people's bomb is a round button); the round '교대' button, on the screen and clear of the others, makes you the next people (the elf, then the dwarf)",
+	final_check("6-1's swap mode on the phone: no alchemist's bomb pill (your people's bomb is a round button); the round '교대' button, on the screen and clear of the others, makes you the next people (the elf, then the dwarf)",
 		sw_rm != null and sw_rm.mode is ModeSwap and not sw_p.has("flask") and sw_b.has("switch") and str(sw_b.switch[2]) == "교대" and sw_b.has("bomb") and sw_race0 == "elf" and sw_race1 == "dwarf" and sw_clash.is_empty(),
 		[sw_p.keys(), sw_b.keys(), sw_race0, sw_race1, sw_clash])
 	# stage 6-1's team battles on the phone: the altar is a button while the round is made ready; the round buttons are the
@@ -407,7 +420,7 @@ func _ready() -> void:
 	await _press(rb.ads[0]); await _frames(3); var t_alt: bool = rme.alt_cd > 0.0; await _lift(rb.ads[0])
 	await _press(rb.fire[0]); await get_tree().create_timer(0.5).timeout; var t_swing: int = noted.call("swing"); await _lift(rb.fire[0])
 	rme.gauge = 1000.0; await _frames(2); var ult_word := str(main._touch_buttons().ult[2]); await _tap(rb.ult[0]); await _frames(2); var t_ult: int = noted.call("ult")
-	check("stage 6-1's team battle on the phone: while the round is made ready a button opens the rune altar; then the round buttons are the people's own (attack, special, Shift, bomb, ultimate, dagger, parry, jump, load), all on the screen and clear of one another and of the arrows, and each does what it says",
+	final_check("stage 6-1's team battle on the phone: while the round is made ready a button opens the rune altar; then the round buttons are the people's own (attack, special, Shift, bomb, ultimate, dagger, parry, jump, load), all on the screen and clear of one another and of the arrows, and each does what it says",
 		a_has and alt_open and names.size() == 9 and clash.is_empty() and labels == ["공격", "특수", "단검", "튕기기"] and t_skill == 1 and t_bomb == 1 and t_cut and t_parry and t_alt and t_swing >= 1 and ult_word.begins_with("비기") and t_ult == 1,
 		[a_has, alt_open, names, clash, labels, t_skill, t_bomb, t_cut, t_parry, t_alt, t_swing, ult_word, t_ult])
 	# stage 6-2 on the phone: the same round buttons; the rune altar's button while you get ready, and in the fight only by
@@ -421,7 +434,7 @@ func _ready() -> void:
 	main.player.pos = Vector3(0.0, 0.0, -30.0); pme.pos = main.player.pos; await _frames(2)
 	var p_away: bool = main._touch_pills().has("altar")
 	var pb: Dictionary = main._touch_buttons()
-	check("stage 6-2 on the phone: the same nine round buttons as the team battles; the rune altar's button while you get ready, and in the fight only by your own landmark",
+	final_check("stage 6-2 on the phone: the same nine round buttons as the team battles; the rune altar's button while you get ready, and in the fight only by your own landmark",
 		p_prep and p_home and not p_away and pb.size() == 9, [p_prep, p_home, p_away, pb.keys()])
 	# stage 6-A on the phone: the same round buttons and a tenth, 교대, clear of the rest: a tap puts you into the next of the
 	# party; the rune altar's button by the camp's altar only
@@ -442,7 +455,7 @@ func _ready() -> void:
 	var q_altar: bool = main._touch_pills().has("altar")
 	main.player.pos = DemonRoad.CHECK[1]; qm.me.pos = main.player.pos; await _frames(2)
 	var q_road: bool = main._touch_pills().has("altar")
-	check("stage 6-A on the phone: the same round buttons and a tenth, 교대, all on the screen and clear of one another and of the arrows; a tap on it puts you into the next of the party; the rune altar's button by the camp's altar, not out on the road",
+	final_check("stage 6-A on the phone: the same round buttons and a tenth, 교대, all on the screen and clear of one another and of the arrows; a tap on it puts you into the next of the party; the rune altar's button by the camp's altar, not out on the road",
 		qb.size() == 10 and qb.has("switch") and str(qb.switch[2]) == "교대" and q_clash.is_empty() and q_switched and q_altar and not q_road, [q_names, q_clash, q_switched, q_altar, q_road])
 	# 6-1's siege on the phone, struck down (1.43.2): while the card of how you fell is up, the controls only the living use
 	# step aside, as they go when you fall elsewhere: the round buttons and the arrows take no finger, the map button still
@@ -462,7 +475,7 @@ func _ready() -> void:
 	sge.back_t = 0.05; await get_tree().create_timer(0.3).timeout; var sg_back: bool = sge.alive and not main.down_card()
 	await _press(sgb.fire[0]); var sg_fire2: bool = main.guns.trigger; await _lift(sgb.fire[0])
 	await _press(sg_pad); var sg_joy2: Vector2 = main.joy; await _lift(sg_pad)
-	check("6-1's siege on the phone, struck down: while the card of how you fell is up the round buttons and the arrows take no finger (as the controls go when you fall elsewhere), the map button still opens the map; back on your feet they answer again",
+	final_check("6-1's siege on the phone, struck down: while the card of how you fell is up the round buttons and the arrows take no finger (as the controls go when you fall elsewhere), the map button still opens the map; back on your feet they answer again",
 		not sg_up0 and sg_up and not sg_fire and not sg_alt and sg_joy == Vector2.ZERO and sg_map and sg_back and sg_fire2 and sg_joy2 != Vector2.ZERO,
 		[sg_up0, sg_up, sg_fire, sg_alt, sg_joy, sg_map, sg_back, sg_fire2, sg_joy2])
 	Store.settings.realmMode = "solo"

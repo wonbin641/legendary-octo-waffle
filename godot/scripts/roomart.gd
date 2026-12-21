@@ -155,7 +155,12 @@ static func mat(name: String) -> Material:
 		elif name == "velvet": sh = _velvet
 		elif name == "drape": sh = _drape_sh
 		elif name == "frond": sh = _frond_sh
+		if map == "living": sh = _lv_of(sh)   # (1.90.0: the TV's light in it, TV_F)
 		var s := ShaderMaterial.new(); s.shader = sh
+		if map == "living":
+			var T: Dictionary = LivingFx.TV_LIGHT
+			s.set_shader_parameter("tv_at", T.at); s.set_shader_parameter("tv_dir", (T.dir as Vector3).normalized())
+			s.set_shader_parameter("tv_k", Vector2(1.0 / float(T.range), cos(deg_to_rad(float(T.angle))))); tv_mats.push_back(s)
 		if name == "frond": s.set_shader_parameter("stem", ToyLiving.MONSTERA)
 		if name == "rug":
 			var R: Array = ToyRoom.RUG; var lean := 0.09   # (metres: the fibres carry the picture up to this far, the picture's pixel 5 cm)
@@ -227,6 +232,37 @@ const FROND_SWAY := """	vec2 o = VERTEX.xz - stem.xz; float lift = clamp((VERTEX
 	VERTEX.y += lift * length(o) * (0.03 * sin(TIME * 1.1 + ph * 3.0) + 0.02 * sin(TIME * 1.9 + ph * 5.0 + 0.7));
 """
 static var _frond_sh: Shader
+## (1.90.0) the living room's television, its light baked into the room's own shaders (the guide's 10.3 sixth step: its spot
+## light drew every mesh in its reach a second time, as Compat draws each light): Godot's spot light done in the fragment (its
+## reach, its cone, Lambert's diffuse and the Schlick-GGX sheen at half, as a light's specular 0.5), no shadow as the light had
+## none; its strength and colour LivingFx's (tv_col: linear, its energy in it), where it stands and how wide it reaches set
+## once (TV_LIGHT); kept off where the room's light is (lv_ao, as AO_LIGHT_AFFECT keeps a light off)
+const TV_U := """uniform vec3 tv_col = vec3(0.0);
+uniform vec3 tv_at = vec3(0.0);
+uniform vec3 tv_dir = vec3(0.0, 0.0, 1.0);
+uniform vec2 tv_k = vec2(0.02, 0.5);
+"""
+const TV_F := """
+	vec3 tv_v = tv_at - wp; float tv_d = max(length(tv_v), 0.0001); tv_v /= tv_d;
+	float tv_a = tv_d * tv_k.x; tv_a *= tv_a; tv_a = max(1.0 - tv_a * tv_a, 0.0);
+	float tv_c = max(dot(-tv_v, tv_dir), tv_k.y);
+	float tv_l = tv_a * tv_a / tv_d * (1.0 - max(0.0001, (1.0 - tv_c) / (1.0 - tv_k.y))) * mix(1.0, lv_ao, ao_light);
+	if (tv_l > 0.0) {
+		vec3 tv_n = normalize(wn); vec3 tv_e = normalize(CAMERA_POSITION_WORLD - wp); vec3 tv_h = normalize(tv_v + tv_e);
+		float tv_nl = max(dot(tv_n, tv_v), 0.0); float tv_nv = max(dot(tv_n, tv_e), 0.0001); float tv_nh = max(dot(tv_n, tv_h), 0.0);
+		float tv_r = max(rough * rough, 0.002); float tv_r2 = tv_r * tv_r; float tv_q = tv_nh * tv_r; float tv_s = tv_r / (1.0 - tv_nh * tv_nh + tv_q * tv_q);
+		float tv_g = 0.5 / (tv_nl * sqrt(tv_nv * tv_nv * (1.0 - tv_r2) + tv_r2) + tv_nv * sqrt(tv_nl * tv_nl * (1.0 - tv_r2) + tv_r2) + 0.00001);
+		vec3 tv_f0 = mix(vec3(0.04), ALBEDO, metal); vec3 tv_fr = tv_f0 + (clamp(dot(tv_f0, vec3(16.5)), metal, 1.0) - tv_f0) * pow(1.0 - max(dot(tv_v, tv_h), 0.0), 5.0);
+		EMISSION += tv_col * tv_l * tv_nl * (ALBEDO * (1.0 - metal) + 0.5 * tv_s * tv_s * tv_g * tv_fr);
+	}"""
+const AO_LINE := "AO = room_ao(wp, normalize(wn));"
+static var _lv := {}                       # the shaders above as the living room has them: the TV's light in them
+static var tv_mats: Array[ShaderMaterial] = []   # the living room's materials with it (LivingFx sets their tv_col)
+static func _lv_of(sh: Shader) -> Shader:
+	if not _lv.has(sh):
+		var c := sh.code.replace(AO_LINE, "float lv_ao = room_ao(wp, normalize(wn));\n\tAO = lv_ao;").replace(LIT_END, LIT_END + TV_F).replace("uniform float metal = 0.0;\n", "uniform float metal = 0.0;\n" + TV_U)
+		var n := Shader.new(); n.code = c; _lv[sh] = n
+	return _lv[sh]
 ## (1.73.1) a pillow's cloth as "cloth" draws it, with a dent pressed into it where you stand on it: its middle 'at' (x, z),
 ## 'sink' deep there (metres), a round bowl 'r' wide, less the lower down the pillow a point is (none at its seam, 'base_y',
 ## all of it at its top, 'top_y': the bowl's floor under your feet, its seam and its underside where they were); the bowl's
@@ -338,7 +374,7 @@ func flush(G: Node3D) -> void:
 		var bar := rest.find("|"); var reg := rest.substr(0, bar); var m := rest.substr(bar + 1)
 		var det := reg.ends_with("~"); reg = reg.trim_suffix("~")
 		if not (reg in ["floor", "ceil", "walls", "train", "far"] or m in SEE_THROUGH): _low_shade(kit)
-		var e := {"key": key, "mesh": kit.mesh(), "mat": m, "det": det, "shadow": not (reg in ["floor", "far"] or (reg == "ceil" and not ceil_shadow) or m in SEE_THROUGH), "two": reg == "walls" or reg == "ceil"}
+		var e := {"key": key, "mesh": kit.mesh(), "mat": m, "det": det, "shadow": not (reg in ["floor", "far"] or (reg == "ceil" and not ceil_shadow) or m in SEE_THROUGH), "two": reg == "walls" or (reg == "ceil" and ceil_shadow)}
 		if v: made.push_back(e)
 		elif keep: _kept.push_back(e)
 	for e: Dictionary in _kept + made:

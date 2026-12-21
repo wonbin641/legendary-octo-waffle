@@ -9,7 +9,7 @@ extends RefCounted
 ## the finer and coarser meshes, the squads and the flocks, the bubble that holds you, and the seeded draws (R7)
 
 const KINDS := ["tumbler", "jackbox", "spintop", "origami", "nutcracker", "marionette", "ballerina", "bubblefrog", "matryoshka"]
-const FAR := 28.0; const FAR_PHONE := 18.0   # past this a toy is one mesh (as the other rooms' toys)
+const FAR := 20.0; const FAR_PHONE := 18.0   # past this a toy is one mesh (28 as the other rooms' toys at first: 20, the guide's 10.3 third step)
 const NEAR := 8.0                 # nearer than this it is drawn at its finest (a computer); out to FAR a little coarser
 const SEE_NEAR := 6.0             # nearer than this it knows you are there, seen or not
 const CALL_R := 14.0              # one that wakes wakes the toys this near it
@@ -106,8 +106,10 @@ static func warm(t: ToyFoes) -> void:
 			e.k = {"lv": true, "ks": K, "id": -1, "lod": 0, "lparts": [], "opts": opts, "warm": true}
 			e.g = Node3D.new(); root.add_child(e.g)
 			K.rig(t, e, opts); KeepsakeArt.far_of(e, K.far_key(e))
+			var pl := KeepsakeArt.plan(e)
 			for it: Array in e.k.lparts:
 				for l in 3: KeepsakeArt.mesh(str(it[1]), it[2], l)
+				KeepsakeArt.pick(str(it[1]), it[2], 1, int(pl.get(str(it[1]), 0))); KeepsakeArt.pick(str(it[1]), it[2], 2)
 		K.extras()
 	root.queue_free()
 	KeepsakeArt.warm(); LivingShots.warm(); LivingFx.warm_tel()
@@ -141,7 +143,8 @@ static func lod(t: ToyFoes, e: Enemies.Foe, phone: bool, esh: float) -> void:
 	var far := e.far != null and e.alive and not e.k.has("dead") and e.dist > (FAR_PHONE if phone else FAR)
 	if far != e.is_far: e.is_far = far; t.show(e)
 	var near := NEAR if e.H < 6.0 else e.H * 2.5   # (the matryoshka's big dolls: finest out to 2.5 times their height)
-	if not far and e.alive: KeepsakeArt.set_lod(e, 1 if (phone or e.dist > near) else 0)
+	var coarse := e.far == null and e.dist > maxf(FAR_PHONE if phone else FAR, near * 2.0)   # (one with no far mesh, the marionette and the matryoshka: its coarsest parts out there)
+	if not far and e.alive: KeepsakeArt.set_lod(e, 2 if coarse else (1 if (phone or e.dist > near) else 0))
 	var sh := not phone and e.dist < esh
 	if e.casts != (1 if sh else 0): t.cast(e, sh)
 
