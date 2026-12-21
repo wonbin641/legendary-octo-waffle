@@ -6,7 +6,9 @@
 // Then the music (scripts/music.gd): stage 1's theme (an ordinary song since 1.51.0: one sample looped by the browser from its
 // opening's end, the music's filter open, neither a blast nor your health moving it); stage 5's (its bus, its layers looped by
 // the browser itself and started together, the overtime's set taking over, the low-pass under the bed, the tape's sag after a
-// blast). The sounds' own checks are made in stage 1 with its theme off ('music off').
+// blast); stage 5-4's waltz (1.90.0: its six layers begun together and looped by the browser, heard where the room's clock
+// says; paused, kept going at 0.4 rather than held, and why). The sounds' own checks are made in stage 1 with its theme off
+// ('music off').
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const DIR = path.resolve(__dirname, '..', '..', 'build', 'godot-web');
@@ -164,6 +166,80 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   await y('menu'); await until('the music to stop at the menu', async () => (await music()).length === 0, 20000);
   check('back at the menu: no music', (await music()).length === 0, await music());
   noErrors('back at the menu');
+  // stage 5-4's waltz (1.90.0, the owner's guide 7.5 and 11.5: W-01, W-02): its six layers begun at the one moment and looped by
+  // the browser itself, heard where the room's clock says they are (Music's l_time: the beat its toys keep, WaltzClock.now());
+  // paused, the web's way (7.5's web rule): the set goes on at 0.4 of its level and is never held. Why: held with
+  // stream_paused and let go, Godot's web runtime starts each layer again from where it began plus all the time since its
+  // first start, and the next time from a whole hold further on still (measured last)
+  await y('toymode sweep'); await y('dev 1 1'); await y('start 20');
+  let ls = null;
+  await until('stage 5-4\'s waltz under way, past its first seconds (walking about)', async () => { ls = await y('music'); return ls.what === 'living' && ls.l_on && ls.l_state === 'explore'; }, 120000);
+  const waltz = (ids) => p.evaluate((ids) => {   // the waltz's six (l_*) as the browser plays them, each source marked once
+    const A = window.__yarrSnd.A, name = new Map(Object.entries(ids).map(([k, v]) => [v, k])), out = [];
+    for (const n of A.sampleNodes.values()) {
+      const k = name.get(String(n.streamObjectId)), s = n._source;
+      if (!k || !k.startsWith('l_') || !s) continue;
+      if (!s.__yid) { window.__yids = (window.__yids || 0) + 1; s.__yid = window.__yids; }
+      out.push({ k, dur: s.buffer ? s.buffer.duration : 0, loop: s.loop, from: s.loopStart, to: s.loopEnd, at: n._sourceStartTime, off: n.offset, rate: s.playbackRate.value,
+        paused: n.isPaused, src: s.__yid, st: s.__yst || null, bus: [...n._sampleNodeBuses.keys()].map((b) => A.buses.indexOf(b)) });
+    }
+    return out.sort((a, b) => (a.k < b.k ? -1 : 1));
+  }, ids);
+  // where a layer is heard at the audio clock's c: from the moment it was given (Snd's togetherMusic), or, started again, from
+  // where it was started again (an offset past a looping buffer's end as this browser takes it: rule, measured below)
+  let rule = null;
+  const heard = (n, c) => {
+    if (!n.st) return ((n.off + (c - n.at) * n.rate) % n.dur + n.dur) % n.dur;
+    const from = n.st.off < n.dur ? n.st.off : (rule.wraps ? n.st.off % n.dur : rule.v * n.dur);
+    return ((from + (c - Math.max(n.st.when, n.st.now)) * n.rate) % n.dur + n.dur) % n.dur;
+  };
+  const circ = (d, len) => { const m = ((d % len) + len) % len; return m > len / 2 ? m - len : m; };
+  const apart = (ws, s) => ws.map((n) => +circ(heard(n, s.clock) - s.l_time, n.dur).toFixed(4));   // (each layer from the room's clock, in seconds)
+  const w1 = await waltz(ls.l_ids), g3 = await group(), e1 = apart(w1, ls);
+  check('stage 5-4 (1.90.0, the owner\'s guide): W-01 its waltz\'s six layers begin at the one moment (one group with the needle\'s lead-in, 0.05 s ahead on the browser\'s audio clock) and each goes round all its 32 s by the browser itself, on the music\'s bus; heard where the room\'s clock says they are (Music\'s l_time, the beat its toys keep: within 5 ms)',
+    w1.length === 6 && w1.every((n) => n.loop && n.from === 0 && n.to === 0 && Math.abs(n.dur - 32) < 0.01 && n.bus[0] === mbus && n.at === g3.at && !n.st && !n.paused) && g3.n === 7
+    && Math.abs(g3.at - g3.asked - 0.05) < 1e-9 && e1.every((e) => Math.abs(e) < 0.005), { n: w1.length, keys: w1.map((n) => n.k), at: w1.map((n) => n.at), g3, apart: e1 });
+  await p.waitForTimeout(1500);   // (its walking-about mix eased in)
+  const b0 = await y('music'), w0 = await waltz(b0.l_ids);
+  await y('pause');
+  let pz = null; await until('the paused set at 0.4', async () => { pz = await y('music'); return Math.abs(pz.l_hold - 0.4) < 1e-6; }, 10000);
+  await p.waitForTimeout(1200); pz = await y('music'); const wp = await waltz(pz.l_ids), ep = apart(wp, pz);
+  await y('resume');
+  let rz = null; await until('the set back up after the pause', async () => { rz = await y('music'); return rz.l_hold === 1; }, 10000);
+  await p.waitForTimeout(300); rz = await y('music'); const wr = await waltz(rz.l_ids), er = apart(wr, rz);
+  const tk = (s) => (s.l_level.tick > 0 ? Math.pow(10, s.l_db / 20) / s.l_level.tick : 0);   // (the tick's player's level for its level in the mix)
+  const same = (a, b) => a.length === b.length && a.every((n, i) => n.k === b[i].k && n.src === b[i].src && !b[i].st);
+  check('stage 5-4 (1.90.0, the owner\'s guide): W-02 paused on the web (7.5\'s web rule): the set is never held (the same six sources going on, none paused or started again) but goes on at 0.4 of its level, heard where the room\'s clock says (within 5 ms); let go, back up, the same six, still with the clock',
+    w0.length === 6 && !pz.l_held && pz.l_can_hold === false && Math.abs(pz.l_hold - 0.4) < 1e-6 && tk(b0) > 0 && Math.abs(tk(pz) / tk(b0) - 0.4) < 0.01 && same(w0, wp) && wp.every((n) => !n.paused)
+    && ep.every((e) => Math.abs(e) < 0.005) && !rz.l_held && rz.l_hold === 1 && same(w0, wr) && wr.every((n) => !n.paused) && er.every((e) => Math.abs(e) < 0.005),
+    { held: pz.l_held, can: pz.l_can_hold, hold: pz.l_hold, level: tk(b0) > 0 ? +(tk(pz) / tk(b0)).toFixed(4) : null, paused: ep, back: er, src: [w0, wp, wr].map((w) => w.map((n) => n.src)) });
+  // the reason, measured: held with stream_paused as the desktop holds it ('music hold 1') and let go, twice
+  rule = await p.evaluate(async () => {   // (this browser's way with an offset past a looping buffer's end: a ramp of its own, 1 s, started 1.25 s in)
+    const sr = 8000, oc = new OfflineAudioContext(1, 256, sr), b = oc.createBuffer(1, sr, sr), d = b.getChannelData(0);
+    for (let i = 0; i < sr; i++) d[i] = i / sr;
+    const s = oc.createBufferSource(); s.buffer = b; s.loop = true; s.connect(oc.destination); s.start(0, 1.25);
+    const v = (await oc.startRendering()).getChannelData(0)[0]; return { v: +v.toFixed(4), wraps: Math.abs(v - 0.25) < 0.01 };
+  });
+  await p.evaluate(() => {   // (each source started from here on keeps when and from where it was asked to begin)
+    const P = AudioBufferSourceNode.prototype; if (P.__yarrSt) return;
+    const st = P.start; P.start = function (when = 0, off = 0, ...more) { this.__yst = { when, off, now: this.context.currentTime }; return st.call(this, when, off, ...more); }; P.__yarrSt = true;
+  });
+  await y('music hold 1');
+  const cycle = async () => {
+    await y('pause'); let h = null; await until('the set held (stream_paused)', async () => { h = await y('music'); return h.l_held; }, 10000);
+    await p.waitForTimeout(1200); await y('resume');
+    let r = null; await until('the held set let go and back up', async () => { r = await y('music'); return !r.l_held && r.l_hold === 1; }, 10000);
+    await p.waitForTimeout(300); r = await y('music'); const w = await waltz(r.l_ids);
+    return { again: w.filter((n) => n.st).length, from: w.map((n) => (n.st ? +n.st.off.toFixed(3) : null)), held_at: +h.l_time.toFixed(3), apart: apart(w, r) };
+  };
+  const c1 = await cycle(), c2 = await cycle(); await y('music hold 0');
+  const off = (c) => c.apart.length === 0 || c.apart.some((e) => Math.abs(e) >= 0.005);
+  check('stage 5-4 (1.90.0, the owner\'s guide): W-02 why the web never holds its set: held with stream_paused as the desktop holds it and let go, twice, Godot\'s web runtime starts each layer again from where it began plus all the time since its first start (past its 32 s, the browser\'s way with that: rule), the second time a whole hold further on: no longer where the room\'s clock is (were this ever to fail, the web could hold its set as the desktop does: Music.l_can_hold)',
+    w0.length === 6 && (off(c1) || off(c2)), { rule, c1, c2 });
+  noErrors('in stage 5-4\'s waltz');
+  await y('menu'); await until('the waltz to stop at the menu', async () => (await music()).length === 0, 20000);
+  check('stage 5-4 (1.90.0, the owner\'s guide): back at the menu from the living room: none of its music', (await music()).length === 0, await music());
+  noErrors('back at the menu from the living room');
   await b.close(); server.close();
   ledger.save(); console.log(fails ? fails + ' FAILED' : 'ALL OK'); process.exitCode = fails ? 1 : 0;
 })();

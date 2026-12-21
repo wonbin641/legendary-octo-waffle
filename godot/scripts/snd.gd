@@ -132,9 +132,9 @@ const WEB_MIX := """window.__yarrSnd = (function (A) {
 				if (!o.musicAt) {   // the first of this frame's: the moment for them all (the frame's starts done, the next ones name a new one)
 					o.musicAt = now + o.lead; o.group = { at: o.musicAt, asked: now, n: 0, late: 0 };
 					queueMicrotask(() => { o.musicAt = 0; });
-				}
-				const buf = this._source.buffer;
-				const s = o.musicStart(now, o.musicAt, this.offset, this._source.playbackRate.value, buf ? buf.duration : 0);
+				} else if (o.named) { o.named = false; queueMicrotask(() => { o.musicAt = 0; }); }   // (the game named it: the same, once this frame's starts are done)
+				const buf = this._source.buffer;   // (one that does not loop is not gone round: begun after its end, nothing is left of it)
+				const s = o.musicStart(now, o.musicAt, this.offset, this._source.playbackRate.value, buf && this._source.loop ? buf.duration : 0);
 				o.group.n++; if (s[2]) o.group.late++;
 				this._sourceStartTime = o.musicAt;   // (where it is counts from the moment, for one begun late too: it began further on)
 				this._source.start(s[0], s[1]);
@@ -143,6 +143,18 @@ const WEB_MIX := """window.__yarrSnd = (function (A) {
 			P._pause = function () { pause.call(this); if (this.pauseTime < 0) this.pauseTime = 0; };   // (paused before its moment came)
 			P.__yarrTogether = true;
 		}
+		return true;
+	};
+	// (1.90.0) the moment this frame's starts begin at, named by the game: its audio clock as the frame began, and the lead. Godot's
+	// web runtime gets to them only once the frame is done (each start waits a turn of the page's promises), and after a long
+	// frame (a room's first) "now" and the lead would be well after where the game's music counts them from: begun after it,
+	// they begin as far on as they would have got (musicStart), so where the music is heard is where the game says it is. The
+	// first of them lets it go once the frame's starts are done; if none comes, it goes before the next frame
+	o.named = false;
+	o.musicMoment = (t) => {
+		if (o.musicAt === t) return true;   // (named already this frame)
+		o.musicAt = t; o.named = true; o.group = { at: t, asked: t - o.lead, n: 0, late: 0 };
+		setTimeout(() => { if (o.named && o.musicAt === t) { o.musicAt = 0; o.named = false; } }, 0);
 		return true;
 	};
 	o.mixLow = (hz) => {   // the sounds' own low-pass, after the mix's compressor (1.90.0: shut in a frog's bubble)
@@ -188,6 +200,11 @@ func music_together(streams: Array) -> float:
 	var ids := PackedStringArray()
 	for st: AudioStream in streams: ids.push_back(str(st.get_instance_id()))
 	return MUSIC_LEAD if _web.togetherMusic(",".join(ids), MUSIC_LEAD) else 0.0
+
+## the moment this frame's music layers begin at on the web (WEB_MIX's musicMoment): the audio clock the game's music read
+## as the frame began, and its lead (1.90.0: stage 5-4's waltz, whose clock the room's toys keep)
+func music_moment(at: float) -> void:
+	if _web != null: _web.musicMoment(at)
 
 ## the music's low-pass (under the toy room's bed): Godot's filter on the bus, the browser's own on the web (where the bus
 ## carries none). res: its resonance, Godot's (the filter's Q; the browser's filter takes the same Q in dB); -1 the bed's as it

@@ -1327,7 +1327,7 @@ func _cut_step(dt: float) -> void:
 
 ## the music (scripts/music.gd): stage 5's (the briefing's and the results' music box, the match's march and what it should
 ## follow: waiting to come back, under the bed, enemies about you, your shots and hurts, the last 30 seconds of the clock),
-## stage 6's battles', stage 1's theme (your shots, your health, the enemies left)
+## stage 6's battles', stage 1's theme (your shots, your health, the enemies left), stage 5-4's waltz (living_for)
 var _near_t := 0.0; var _near := 0
 func music_ctx(dt: float) -> Dictionary:
 	var st := "paused" if state == "cont" else state   # (the continue screen: the music held low as paused, the fight not over yet, 1.80.0)
@@ -1338,6 +1338,8 @@ func music_ctx(dt: float) -> Dictionary:
 	if st == "brief" and ui.sel == Store.ST_ELF: return {"warm": "rt" if Realm.picked() == "siege" else "rf"}   # (its stems made ready on the web; the swap mode plays the wood's set too)
 	if st == "brief" and ui.sel == Store.ST_ALTAR and Realm.picked_altar() != "solo": return {"warm": "rt"}   # (6-B's team battles: the tower's set)
 	if st == "brief" and ui.sel == Store.ST_PLAIN and game.rm != null: return {"warm": game.rm.mode.music_set()}
+	var lc = living_for(state, ui.sel, game.stage, game.ended, game.result == "clear", _living_music())
+	if lc != null: return lc
 	var yc = yard_for(st, ui.sel, game.stage, world.toy != null, game.ended and not game.cont_on)
 	if yc != null: return yc
 	if world.toy == null or (st != "playing" and st != "paused"): return music_for(st, world.toy != null, null, false, Vector3.ZERO, false, 0, 0, 0.0)
@@ -1355,6 +1357,27 @@ static func yard_for(st: String, sel: int, stage: int, toy: bool, ended: bool):
 	if stage != 1 or toy or not (st == "playing" or st == "paused" or st == "down" or st == "cutscene"): return null
 	if ended: return {}
 	return {"what": "yard", "paused": st == "paused"}
+
+## stage 5-4's waltz (scripts/music.gd's living set, 1.90.0, the owner's guide §7.5): the briefing's music box (l_lobby; the
+## sets made ready on the web), the set itself in play (held while paused and on the continue screen; running down once the
+## room is cleared), the music box again on the results (the clock's seven strokes first, won before seven) and once the fall
+## stands. l: the room's word (ToyLiving.music, with your shots and health). null: not stage 5-4's to say
+static func living_for(st: String, sel: int, stage: int, ended: bool, won: bool, l: Dictionary):
+	if st == "brief": return {"what": "lobby", "lobby": "l_lobby", "warm": "living"} if sel == Store.ST_TOY_LIVING else null
+	if stage != Store.ST_TOY_LIVING: return null
+	if st == "gameover": return {"what": "lobby", "lobby": "l_lobby", "strike": won and not bool(l.get("seven", false))}
+	if not (st == "playing" or st == "paused" or st == "down" or st == "cutscene" or st == "cont"): return {}
+	if ended and not won and st != "cont": return {"what": "lobby", "lobby": "l_lobby"}   # (the fall stands: the music box, on into the results)
+	var c := {"what": "living", "hold": st == "paused" or st == "cont", "clear": ended and won}
+	c.merge(l)
+	return c
+
+## what the living room tells its music (ToyLiving.music), and your shots and health (the march's heat): {} elsewhere
+func _living_music() -> Dictionary:
+	if not (world.toy is ToyLiving): return {}
+	var l: Dictionary = (world.toy as ToyLiving).music(player, enemies.list)
+	l.shots = guns.shots; l.hp = player.hp
+	return l
 
 static func music_for(st: String, toy: bool, tm, ended: bool, pos: Vector3, out: bool, near: int, shots: int, hp: float) -> Dictionary:
 	if not toy: return {}
@@ -1646,9 +1669,11 @@ func command(line: String) -> Dictionary:
 		"wall":   # stage 5: the brick figure in the lineup puts up a wall
 			var bl: Array = enemies.list.filter(func(e): return e.type == "brick")
 			enemies.toys._build_wall(bl[0], Vector2(0, 1))
-		"music":   # the music: how it stands ('music blast': a blast right by you; 'music off', 'music on': none at all, to hear the sounds alone)
+		"music":   # the music: how it stands ('music blast': a blast right by you; 'music off', 'music on': none at all, to hear the sounds alone;
+			# 'music hold 1': stage 5-4's set held while paused here too, as the desktop holds it, 'music hold 0' as the web keeps it going: the browser checks' W-02)
 			if a.size() > 1 and a[1] == "blast": Music.blast(Snd.listener)
 			if a.size() > 1 and (a[1] == "off" or a[1] == "on"): Music.off = a[1] == "off"
+			if a.size() > 2 and a[1] == "hold": Music.l_can_hold = a[2] == "1"
 			return Music.status()
 		"hurt": player.invuln = 0.0; player.hurt(float(a[1]), Vector3.ZERO)
 		"loop": Snd.loop(a[1], float(a[2]))   # a sound that keeps going (rotor, jet_lo, jet_hi) at this level, stopped at 0

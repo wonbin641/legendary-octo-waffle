@@ -121,6 +121,7 @@ const GRAMOPHONE := [-66.0, 46.0, -54.0, 58.0]   # the gramophone's cabinet, GRA
 const TURNTABLE := Vector3(-60.0, GRAMO_Y + 0.6, 52.0)
 const TURN_R := 3.8
 const REV_S := 0.12                              # (turns a second: about 33 the minute's real 33 1/3 at a toy's size)
+const TURN_HUM := 24.0                           # its rumble heard this far off (Snd.loop, louder as you near it)
 const RUG := Vector3(-2.0, 0.0, -12.0)           # the round rug, RUG_TOP high
 const RUG_R := 28.0
 const COFFEE := [-16.0, -22.0, 6.0, -12.0]       # the coffee table, its top SEAT_Y - 1 .. SEAT_Y on turned legs (open under it)
@@ -161,6 +162,7 @@ const AIRSHIP := [Vector3(60.3, DECK_Y, -58.0), Vector3(60.3, DECK_Y, -34.0), Ve
 ## wide, so the envelope's tail comes round clear of their crowns
 const SHIP_TURNS := [20.0, 8.0, 8.0, 8.0, 8.0, 20.0, 8.0, 8.0, 8.0, 8.0, 8.0]
 const SHIP_SPEED := 4.5
+const SHIP_HUM := 30.0                          # its propeller heard this far off (Snd.loop, louder as it nears)
 ## the boxes it is (where it is turned): [along it, half its length, half its width, y from, y to]: its gondola's deck
 ## (GONDOLA_L x GONDOLA_W, its top DECK_Y), its envelope's body over it, its ridge's walkway on top (RIDGE_Y)
 const GONDOLA_L := 6.0
@@ -255,7 +257,6 @@ var struck := 0                  # the strokes of seven the clock has struck
 var _press: Array = []
 var _tack_t := 0.0
 var _time := 0.0
-var _hum_t := 0.0
 var _vy := 0.0
 var _turn := 0.0                 # how far the record has turned
 var _prng := RandomNumberGenerator.new()   # (sounds' takes and pitches: nothing drawn from the game's own random numbers)
@@ -784,6 +785,21 @@ func _crates() -> void:
 				if p.distance_to(Vector3(x, y, z)) < 4.0: return false
 			placed.push_back(Vector3(x, y, z)); return true, true)
 
+# ---------- its music ----------
+## what the room tells its waltz (Music's living set, by main.gd's living_for; the owner's guide 7.5): the toys after you within
+## 20 m (near, as the march counts them), under the console or the coffee table (cover), the nearest ballerina still standing
+## and how many stand (box_d, box_n: her music box), the clock past seven (seven), and the matryoshka (KsMatryoshka.boss_ctx:
+## boss, wake_in, retry, shell, skip, doll)
+func music(p: Player, foes: Array) -> Dictionary:
+	var near := 0; var box_d := INF; var box_n := 0
+	for e: Enemies.Foe in foes:
+		if not e.alive: continue
+		if e.type == "ballerina": box_n += 1; box_d = minf(box_d, e.pos.distance_to(p.pos))
+		if e.alert and Vector2(e.pos.x - p.pos.x, e.pos.z - p.pos.z).length() < 20.0: near += 1
+	var c := {"near": near, "cover": under_cover(p.pos), "box_d": box_d, "box_n": box_n, "seven": play_t >= SEVEN_AT}
+	c.merge(KsMatryoshka.boss_ctx())
+	return c
+
 # ---------- each frame ----------
 ## what the living room does each frame: the clock keeps the waltz's time, the airship goes round, the fire and the room's light
 ## live (LivingFx), the catapults throw you, the lines carry you, the vent and the bellows throw you, the cushions spring and
@@ -809,7 +825,7 @@ func update(dt: float, p: Player) -> void:
 		return
 	for L in ziplines:
 		if Vector3(p.pos.x, p.pos.y + 1.0, p.pos.z).distance_to(L.a) < 2.2 and p.since_zip > 1.0:
-			riding = {"line": L, "t": 0.0}; p.since_zip = 0.0; LivingFx.sfx("toy_lv_zip", 0.7, L.a); _vy = 0.0; return
+			riding = {"line": L, "t": 0.0}; p.since_zip = 0.0; _vy = 0.0; return   # (no sound of its own: none in the guide's list for the lights)
 	p.since_zip += dt
 	if p.grounded:
 		for i in pads.size():
@@ -818,11 +834,11 @@ func update(dt: float, p: Player) -> void:
 				if s.kind == "bellows" and _ship_near(Vector3(58.5, DECK_Y, -10.0), 8.0): continue   # (the gondola over the hearth: they wait)
 				var at := Vector3(s.x, s.y, s.z); p.pos.y = s.y; p.launch(s.vel); _press[i] = 1.0
 				if s.kind == "bellows": LivingFx.sfx("toy_lv_bellows", 0.9, at)
-				else: LivingFx.sfx("toy_lv_vent", 0.9, at)
+				else: LivingFx.sfx("toy_puff", 0.9, at)   # (the vent's warm air: the room's puff of air, none of its own)
 		for c in catapults:
 			if ToyRoom.in_catapult(c, p.pos):
 				var l: Vector3 = (c.inv as Transform3D) * p.pos
-				p.pos = (c.B as Transform3D) * Vector3(0.0, maxf(l.y, float(c.y)), clampf(l.z, -0.9, 1.2)); p.launch(c.vel); Snd.play("swing"); CatArt.fire(c)
+				p.pos = (c.B as Transform3D) * Vector3(0.0, maxf(l.y, float(c.y)), clampf(l.z, -0.9, 1.2)); p.launch(c.vel); LivingFx.sfx("swing"); CatArt.fire(c)   # (LivingFx: nothing drawn from the game's random numbers)
 	p.jump_mul = 1.0
 	for b in beds:
 		if absf(p.pos.y - b[4]) < 0.3 and p.pos.x > b[0] and p.pos.x < b[2] and p.pos.z > b[1] and p.pos.z < b[3]: p.jump_mul = 1.18
@@ -835,9 +851,9 @@ func update(dt: float, p: Player) -> void:
 			if _tack_t <= 0.0:
 				var at := Vector3(t.x, float(t.get("y", 0.0)), t.z); _tack_t = 0.5; p.hurt(20.0, at, "fire")
 				match str(t.kind):
-					"fire": LivingFx.sfx("toy_lv_fire_hurt", 0.7, at)
-					"hot": Snd.toy("toy_can_hiss", 0.6, at, 0.75)
-					_: Snd.toy("toy_tack", 0.8, at, 1.1)
+					"fire": LivingFx.sfx("toy_lv_crack", 0.7, at)   # (the logs crack under you)
+					"hot": LivingFx.sfx("toy_can_hiss", 0.6, at, 0.75)
+					_: LivingFx.sfx("toy_tack", 0.8, at, 1.1)
 	_vy = p.vel.y
 
 ## is the airship's gondola within r (along the floor) of 'at'
@@ -877,10 +893,8 @@ func _airship(dt: float, p: Player) -> void:
 	var n3: Node3D = c.n; n3.position = Vector3(np.x, np.y + 0.12 * sin(_time * 0.9), np.z); n3.rotation = Vector3(0.02 * sin(_time * 0.7), ny, float(c.roll))
 	(c.prop as Node3D).rotation.z = _time * TAU * 3.0
 	(c.flag as Node3D).rotation.y = 0.25 * sin(_time * 5.3) + 0.1 * sin(_time * 8.9)
-	_hum_t -= dt
-	if _hum_t <= 0.0:
-		_hum_t = 2.4
-		if np.distance_to(p.pos) < 30.0 and not train_hold: LivingFx.sfx("toy_lv_airship", 0.4, np)
+	# its propeller's hum (the guide's 8.4: a loop, as loud as it is near: 0.4 at it, none 30 m off; still, none)
+	Snd.loop("toy_lv_airship_prop", 0.0 if train_hold else 0.4 * clampf(1.0 - np.distance_to(p.pos) / SHIP_HUM, 0.0, 1.0))
 
 ## the clock: its pendulum swings a bar each way (tick at one end, tock at the other), its second hand jumps each beat, its
 ## minute and hour hands go with the play's time (6:55 when you came down); at seven it strikes seven, a stroke a bar
@@ -892,12 +906,10 @@ func _clock_tick() -> void:
 	(clock.minute as Node3D).rotation.z = -TAU * fposmod(s / 3600.0, 1.0)
 	(clock.hour as Node3D).rotation.z = -TAU * fposmod(s / 43200.0, 1.0)
 	(clock.second as Node3D).rotation.z = -TAU * float(posmod(floori(now / WaltzClock.BEAT), 60)) / 60.0
-	if bar != int(clock.bar):
+	if bar != int(clock.bar):   # (its tick and tock are the waltz's own clock layer, its chime and strokes the waltz's too: Music)
 		clock.bar = bar
-		var at := Vector3((CLOCK[0] + CLOCK[2]) / 2.0, LivingArt.PEND_PIVOT - 8.0, CLOCK[3])
-		LivingFx.sfx("toy_lv_clock_tick" if bar % 2 == 1 else "toy_lv_clock_tock", 0.55, at)
 		if play_t >= SEVEN_AT and struck < 7:
-			struck += 1; LivingFx.sfx("toy_lv_chime", 1.0, Vector3(at.x, LivingArt.DIAL_Y, at.z))
+			struck += 1
 			if fx != null: fx.on_chime(struck)
 
 ## the record on the gramophone: it turns, and carries round whoever stands on it
@@ -905,6 +917,8 @@ func _record(dt: float, p: Player) -> void:
 	if turntable == null: return
 	var w := REV_S * TAU * dt; _turn += w; turntable.rotation.y = -_turn
 	var d := Vector2(p.pos.x - TURNTABLE.x, p.pos.z - TURNTABLE.z)
+	# its rumble and its motor's hum (the guide's 8.4: a loop, as loud as you are near: 0.3 by it, none TURN_HUM off)
+	Snd.loop("toy_lv_turntable", 0.3 * clampf(1.0 - p.pos.distance_to(TURNTABLE) / TURN_HUM, 0.0, 1.0))
 	if p.grounded and absf(p.pos.y - TURNTABLE.y) < 0.15 and d.length() < TURN_R:
 		var r := d.rotated(w); p.pos.x = TURNTABLE.x + r.x; p.pos.z = TURNTABLE.z + r.y
 

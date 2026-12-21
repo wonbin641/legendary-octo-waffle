@@ -186,7 +186,8 @@ func _only(names: String) -> void:
 			"kitchen": _kitchen()
 			"yard": _yard()
 			"bath": _bath()
-			"living": _living()
+			"living":
+				_living(); _living_music()
 	_finish()
 
 ## the hand's letters: Jua cut down to the game's own (tools/make_toy_font.py), so a new word on the screen can want a letter
@@ -5618,6 +5619,7 @@ func _ready() -> void:
 	_yard()   # (1.88.0: stage 5-2, the yard, in a world of its own; then the kitchen and the room as they were)
 	_bath()   # (1.89.0: stage 5-3, the bathroom, in a world of its own; then the yard, the kitchen and the room as they were)
 	_living()   # (1.90.0: stage 5-4, the living room, in a world of its own; then the bathroom, the yard, the kitchen and the room as they were)
+	_living_music()   # (1.90.0: stage 5-4's waltz, M-01 to M-12; the room's word to it and its own sounds, in a living room of its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -13526,4 +13528,391 @@ func _living() -> void:
 		rll != null and rll.sig == sigl and lit_l and RoomLight.path_of("living") == RoomLight.LIVING_PATH and RoomLight.path_of("bathroom") == RoomLight.BATH_PATH and RoomLight.path_of("room") == RoomLight.PATH,
 		[rll.sig if rll != null else "none", sigl, txl.size(), lit_l])
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
+	reset_test_state()
+
+# ---------------- stage 5-4's waltz (1.90.0, the owner's guide 7.4 to 7.6, 8.2 to 8.5, 11.5: M-01 to M-12) ----------------
+## the living room's music (scripts/music.gd's living set, made by tools/make_living_music.py): its files; the set fed by hand
+## with the audio's time (Music.update's dt) as Main feeds it a frame at a time, read from Music.status() and the room's clock
+## (a run without a screen hears nothing: as the yard's music checks); Main's word to it (living_for) and the room's
+## (ToyLiving.music); the room's own sounds, every one a file. "living" runs it after the room's own checks
+func _living_music() -> void:
+	reset_test_state()
+	var M := Music
+	var keep: Array = [M.volume, Snd.volume, Snd.listener, M.keep_log, Snd.keep_log, M.l_can_hold]
+	M.keep_log = true; M.log.clear(); M.volume = 0.6; Snd.volume = 0.7; Snd.listener = Vector3.ZERO; M.l_can_hold = true
+	var dt := 0.05
+	var run := func(ctx: Dictionary, sec: float) -> void:
+		for i in roundi(sec / dt): M.update(dt, ctx, dt)
+	var until := func(ctx: Dictionary, cond: Callable, most: float) -> float:   # (frames till cond holds: the seconds they took)
+		var t := 0.0
+		while not bool(cond.call()) and t < most - 1e-6: M.update(dt, ctx, dt); t += dt
+		return t
+	var mix_is := func(want: Dictionary, tol: float) -> bool:   # (the layers' levels as they are, not as status() rounds them)
+		return Music.L_LAYERS.all(func(k: String) -> bool: return absf(float(M.l_level[k]) - float(want.get(k, 0.0))) <= tol)
+	var near_bar := func(t: float, step: float) -> float:   # (how far t is from the nearest whole step: a bar 1, a beat 1/3)
+		var f := fposmod(t, step); return minf(f, step - f)
+	var lp_sec := Music.L_LEADIN + 6.0   # (bar 1, and the first seconds' mix gone: walking about)
+	# ---- the files (7.7, 7.8)
+	var bad := []
+	for s: String in ["l", "lb"]:
+		for k: String in Music.L_LAYERS:
+			var p: AudioStreamPlayer = M._l[s][k]; var st: AudioStream = p.stream
+			if st == null or not (st is AudioStreamOggVorbis) or absf(st.get_length() - Music.L_LOOP) > 0.01 or not (st as AudioStreamOggVorbis).loop or p.bus != &"Music": bad.push_back("%s_%s" % [s, k])
+	var ones := {}
+	for n: String in ["l_lobby", "l_leadin", "l_chime", "l_strike", "l_end"]:
+		var st: AudioStream = M._stream(n, n == "l_lobby")
+		ones[n] = [snappedf(st.get_length(), 0.01), (st as AudioStreamOggVorbis).loop] if st is AudioStreamOggVorbis else null
+	check("stage 5-4 (1.90.0, the owner's guide): its waltz's files (tools/make_living_music.py): the waltz's six layers and the matryoshka's six (l_*, lb_*) each 32 bars at 180 in three (32 s), looping whole, on the music's bus; the briefing's music box (l_lobby) looping; the needle's lead-in (three bars and its ring), the chime, a stroke and the end once; her lullaby's 3D player (8 m, 60 m)",
+		bad.is_empty() and ones.values().all(func(v) -> bool: return v != null) and ones.l_lobby[1] and not ones.l_leadin[1] and not ones.l_chime[1] and not ones.l_strike[1] and not ones.l_end[1]
+		and float(ones.l_leadin[0]) >= Music.L_LEADIN and M._l_lead.bus == &"Music" and M._l_hum.bus == &"Music" and is_equal_approx(M._l_hum.unit_size, 8.0) and is_equal_approx(M._l_hum.max_distance, 60.0),
+		[bad, ones])
+	# ---- M-03: its mixes, read from the tool that made it
+	var py := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../tools/make_living_music.py"))
+	var parse_py := func(head: String, close: String) -> Variant:
+		var i := py.find(head); var j := py.find("\n" + close + "\n", i) if i >= 0 else -1
+		if i < 0 or j < 0: return null
+		var lines := PackedStringArray()
+		for ln: String in py.substr(i + head.length() - 1, j - i - head.length() + 3).split("\n"): lines.push_back(ln.get_slice("#", 0))
+		return JSON.parse_string(RegEx.create_from_string(",(\\s*[}\\]])").sub("\n".join(lines).replace("'", "\""), "$1", true))
+	var same_mix := func(a: Dictionary, b: Dictionary) -> bool:
+		if a.size() != b.size(): return false
+		for k in a:
+			if not b.has(k) or absf(float(a[k]) - float(b[k])) > 1e-9: return false
+		return true
+	var py_l = parse_py.call("L_MIX = {", "}"); var py_lb = parse_py.call("LB_MIX = [", "]")
+	var l_same: bool = py_l is Dictionary and (py_l as Dictionary).size() == Music.L_MIX.size() and Music.L_MIX.keys().all(func(k) -> bool: return (py_l as Dictionary).has(k) and same_mix.call(Music.L_MIX[k], py_l[k]))
+	var lb_same: bool = py_lb is Array and (py_lb as Array).size() == Music.LB_MIX.size() and range(Music.LB_MIX.size()).all(func(i: int) -> bool: return py_lb[i] is Dictionary and same_mix.call(Music.LB_MIX[i], py_lb[i]))
+	check("stage 5-4 (1.90.0, the owner's guide): M-03 its mixes (7.4): L_MIX (the first seconds, walking about, under cover, a fight) and LB_MIX (her five shells) are tools/make_living_music.py's, number for number (read from the tool itself)",
+		l_same and lb_same and Music.L_MIX.size() == 4 and Music.LB_MIX.size() == 5, [py_l, py_lb])
+	# ---- M-01, M-02: the two clocks; going in
+	run.call({}, 2.5); M.log.clear()
+	var liv := {"what": "living", "hold": false, "clear": false, "near": 0, "cover": false, "box_d": INF, "box_n": 5, "seven": false, "boss": "", "shots": 0, "hp": 1000.0}
+	M.update(dt, liv, dt); var s0: Dictionary = M.status(); var now0 := WaltzClock.now()
+	var l_all: bool = Music.L_LAYERS.all(func(k: String) -> bool: return M._l.l[k].playing); var lb_off: bool = Music.L_LAYERS.all(func(k: String) -> bool: return not M._l.lb[k].playing)
+	check("stage 5-4 (1.90.0, the owner's guide): M-02 going in: the needle's lead-in, and with it in the one frame the waltz's six layers, silent, three bars before bar 1 (29 s into their 32: where the room's clock stands that frame, the frame's time before them not theirs); the matryoshka's six not yet",
+		s0.what == "living" and s0.l_on and l_all and lb_off and M._l_lead.playing and absf(float(s0.l_time) - (Music.L_LOOP - Music.L_LEADIN)) < 1e-9 and M.log.count("living") == 1
+		and Music.L_LAYERS.all(func(k: String) -> bool: return float(s0.l_level[k]) == 0.0) and M._l.l.war.volume_db < -80.0 and s0.l_set == "l" and s0.l_state == "spawn" and int(s0.l_shell) == 0,
+		s0)
+	# ---- M-06: the clock where the loop goes round (32 s to 0): here, at the lead-in's last bar
+	run.call(liv, 2.8); var at_end := M.l_time
+	var gt0 := WaltzClock.game_t; var sa := WaltzClock.strike_at(0, 0.05)
+	var ub := [WaltzClock.until_beat_from(31.8, 0, 0.05), WaltzClock.until_beat_from(31.8, 1, 0.05), WaltzClock.until_beat_from(31.9, -1, 0.05), WaltzClock.until_beat_from(31.0, 0, 0.0),
+		WaltzClock.until_beat_from(31.0, 0, 0.05), WaltzClock.until_beat_from(31.0001, 0, 0.0), WaltzClock.until_beat_from(31.95, 0, 0.25), WaltzClock.until_beat_from(0.05, 0, 0.05)]
+	var ub_want := [0.2, 0.2 + 1.0 / 3.0, 0.1, 0.0, 1.0, 0.9999, 1.05, 0.95]
+	for i in 4: M.update(dt, liv, dt); WaltzClock.tick(dt)
+	var struck_at := [WaltzClock.game_t - sa, near_bar.call(WaltzClock.now(), WaltzClock.BAR)]
+	check("stage 5-4 (1.90.0, the owner's guide): M-06 the clock where the music goes round (32 s to 0): the next beat from just before it, from on a beat and just after one, and the one over it (bar 1's again); an attack set for the next downbeat 0.2 s before it goes round (strike_at: play time) strikes as it goes round, on its downbeat",
+		absf(at_end - 31.8) < 1e-4 and range(ub.size()).all(func(i: int) -> bool: return absf(float(ub[i]) - float(ub_want[i])) < 1e-3)
+		and absf(sa - (gt0 + 0.2)) < 1e-3 and absf(float(struck_at[0])) < 1e-3 and float(struck_at[1]) < 1e-3, [at_end, ub, sa - gt0, struck_at])
+	var s1: Dictionary = M.status()
+	check("stage 5-4 (1.90.0, the owner's guide): M-02 three bars on (the lead-in's tick and tock): bar 1, the layers at once at the first seconds' mix (the music box saying hello: L_MIX.spawn); those silent in it (the tune, the war band) go round at nothing, not stopped",
+		M.log.has("living bar 1") and float(near_bar.call(float(s1.l_time), Music.L_BAR)) < 1e-3 and mix_is.call(Music.L_MIX.spawn, 1e-6) and M._l.l.melody.playing and M._l.l.war.playing
+		and M._l.l.melody.volume_db < -80.0 and M._l.l.box.volume_db > -30.0, s1)
+	check("stage 5-4 (1.90.0, the owner's guide): M-01 the waltz's bar, beat and loop are the room's clock's (1 s, 1/3 s, 32 s: 180 in three, 32 bars); while the set plays the room's clock reads where it is (WaltzClock.now() is l_time)",
+		Music.L_BAR == WaltzClock.BAR and is_equal_approx(Music.L_BEAT, WaltzClock.BEAT) and Music.L_LOOP == WaltzClock.LOOP and is_equal_approx(WaltzClock.BAR, 1.0) and WaltzClock.LOOP == 32.0
+		and now0 == float(s0.l_time) and WaltzClock.now() == M.l_time, [now0, s0.l_time, WaltzClock.now(), M.l_time])
+	# ---- M-04: its states (7.4)
+	run.call(liv, 4.0); var st_spawn: String = M.l_state; run.call(liv, 1.5); var st_ex: String = M.l_state
+	run.call(liv, 4.0); var ex_mix: bool = mix_is.call(Music.L_MIX.explore, 0.01)
+	var cov := liv.duplicate(); cov.cover = true; run.call(cov, 3.0); var s_hide: Dictionary = M.status(); var hide_mix: bool = mix_is.call(Music.L_MIX.hide, 0.02)
+	var mb := AudioServer.get_bus_index("Music"); var mlp := AudioServer.get_bus_effect(mb, 0) as AudioEffectLowPassFilter
+	var hide_lp := [s_hide.l_state, snappedf(float(s_hide.lp), 0.1), AudioServer.is_bus_effect_enabled(mb, 0), snappedf(mlp.cutoff_hz, 0.1)]
+	run.call(liv, 3.0); var open_lp := [M.l_state, M.lp, AudioServer.is_bus_effect_enabled(mb, 0)]
+	var fight := liv.duplicate(); fight.near = 3; run.call(fight, 2.0); var b1 := [M.l_state, float(M.l_level.war)]
+	fight.near = 0; run.call(fight, 1.0); var b2: String = M.l_state; run.call(fight, 8.0); var b3: String = M.l_state
+	var shoot := liv.duplicate(); var sh := 0
+	for i in 20: sh += 1; shoot.shots = sh; M.update(dt, shoot, dt)
+	var b4: String = M.l_state; run.call(shoot, 10.0)
+	var hurt := shoot.duplicate()
+	for i in 3: hurt.hp = 1000.0 - 100.0 * (i + 1); run.call(hurt, 0.3)
+	var b5: String = M.l_state
+	var both := hurt.duplicate(); both.cover = true; both.near = 3; run.call(both, 1.0); var b6 := [M.l_state, M.lp]
+	run.call(hurt, 10.0)
+	check("stage 5-4 (1.90.0, the owner's guide): M-04 its states (7.4): the first 5 s after bar 1 the music box's hello (spawn), then the tune (explore); under the console or the coffee table the clock and the strings, the music's bus through 900 Hz (hide), open again out from under; three toys after you within 20 m, 20 shots in a second, three hurts: the whole band (battle: the march's heat, on at 0.6 and off under 0.3), held a moment after, and before cover",
+		st_spawn == "spawn" and st_ex == "explore" and ex_mix and hide_lp[0] == "hide" and hide_mix and absf(float(hide_lp[1]) - Music.LP_BED) < 5.0 and hide_lp[2] and absf(float(hide_lp[3]) / float(hide_lp[1]) - 1.0) < 0.02
+		and open_lp[0] == "explore" and float(open_lp[1]) > 18000.0 and not open_lp[2] and b1[0] == "battle" and float(b1[1]) > 0.9 and b2 == "battle" and b3 == "explore" and b4 == "battle" and b5 == "battle"
+		and b6[0] == "battle" and float(b6[1]) > 18000.0 and M.l_state == "explore",
+		[st_spawn, st_ex, ex_mix, hide_lp, hide_mix, open_lp, b1, b2, b3, b4, b5, b6, M.l_state])
+	# ---- M-05: a ballerina's music box (7.4, 6.9)
+	var curve := [3.0, 6.0, 12.0, 18.0, 24.0, 30.0, 40.0].map(func(d: float) -> float: return float(M._l_want(d).box))
+	var curve_want := [1.0, 1.0, 0.75, 0.5, 0.25, 0.0, 0.0]
+	var bal := liv.duplicate(); bal.box_d = 4.0; run.call(bal, 4.0); var box_near := float(M.l_level.box)
+	bal.box_d = 18.0; run.call(bal, 6.0); var box_mid := float(M.l_level.box)
+	bal.box_n = 0; bal.box_d = INF; M.update(dt, bal, dt); var gone0 := M.l_box_gone
+	run.call(bal, 4.0); var box_after := float(M.l_level.box); var g_want := float(M._l_want(2.0).box)
+	var keep_st := M.l_state; M.l_state = "spawn"; var sp_box := float(M._l_want(INF).box); M.l_state = keep_st
+	# ---- M-07: paused, the continue screen (the set held), let go
+	var hold := bal.duplicate(); hold.hold = true
+	var going: Array = (M._l.l.values() + M._l.lb.values() + [M._l_lead] + Array(M._l_one) + [M._l_hum]).filter(func(p: Node) -> bool: return p.playing)
+	run.call(hold, 0.1); var h1 := [float(M.status().l_hold), M.status().l_held]
+	run.call(hold, 0.05); var s_h: Dictionary = M.status(); var lt_h := M.l_time; var now_h := WaltzClock.now()
+	var paused_all: bool = going.size() >= 7 and going.all(func(p: Node) -> bool: return p.stream_paused and not p.playing) and Music.L_LAYERS.all(func(k: String) -> bool: return going.has(M._l.l[k])) and going.has(M._l_lead)
+	run.call(hold, 2.0); var s_h2: Dictionary = M.status(); var lob_db := M._lobby.volume_db; var lob_on := M._lobby.playing; var now_h2 := WaltzClock.now()
+	var want_lob := linear_to_db(Music.L_LOBBY * Music.L_GAIN * 0.6 * 0.7 * 0.4)
+	M.update(dt, bal, dt); var lt_r := M.l_time
+	var unpaused: bool = going.all(func(p: Node) -> bool: return p.playing and not p.stream_paused)
+	run.call(bal, 0.2); var hk := float(M.status().l_hold); run.call(bal, 0.35); var lob_after := M._lobby.playing; var lt_go := M.l_time
+	var gone_after_hold := M.l_box_gone
+	check("stage 5-4 (1.90.0, the owner's guide): M-07 paused (and on the continue screen): the set fades out in 0.15 s and is held there, every player in the one frame (stream_paused); meanwhile the briefing's music box (l_lobby) alone, 0.4 of its level; where the music is stands still, and the room's clock with it; let go, they go on from where they stood, in the one frame, back up in 0.15 s, the music box gone in 0.3 s",
+		absf(float(h1[0]) - 1.0 / 3.0) < 1e-3 and not h1[1] and s_h.l_held and paused_all and float(s_h.l_hold) == 0.0 and s_h2.l_held and lob_on and s_h2.lobby_box == "l_lobby" and absf(lob_db - want_lob) < 0.06
+		and absf(float(s_h2.l_time) - lt_h) < 1e-9 and now_h2 == now_h and absf(lt_r - lt_h) < 1e-9 and unpaused and hk == 1.0 and not lob_after and absf(fposmod(lt_go - lt_h, 32.0) - 0.55) < 1e-3,
+		[h1, s_h.l_held, paused_all, going.size(), s_h.l_hold, s_h2.l_held, lob_on, s_h2.lobby_box, lob_db, want_lob, lt_h, s_h2.l_time, now_h, now_h2, lt_r, unpaused, hk, lob_after, lt_go])
+	M.l_can_hold = false   # (the web's way, W-02: its pause would start each layer over out of step)
+	var lt_w0 := M.l_time; run.call(hold, 1.0); var s_w: Dictionary = M.status(); var w_db: float = M._l.l.tick.volume_db
+	var w_want := linear_to_db(float(M.l_level.tick) * Music.L_GAIN * 0.6 * 0.7 * 0.4); var w_lob := M._lobby.playing
+	run.call(bal, 0.3); var s_w2: Dictionary = M.status()
+	M.l_can_hold = true
+	check("stage 5-4 (1.90.0, the owner's guide): M-07 on the web (where held layers would start again out of step, W-02): paused, the set goes on at 0.4 of its level, never held; let go, back up",
+		not s_w.l_held and absf(float(s_w.l_hold) - 0.4) < 1e-6 and absf(fposmod(float(s_w.l_time) - lt_w0, 32.0) - 1.0) < 1e-3 and absf(w_db - w_want) < 0.06 and not w_lob and float(s_w2.l_hold) == 1.0 and not s_w2.l_held,
+		[s_w.l_held, s_w.l_hold, s_w.l_time, lt_w0, w_db, w_want, w_lob, s_w2.l_hold])
+	run.call({}, 0.5); var stopped := [M.l_on, WaltzClock.now() == WaltzClock.game_t]
+	M.update(dt, liv, dt); var reset_gone := M.l_box_gone
+	check("stage 5-4 (1.90.0, the owner's guide): M-05 a ballerina's music box (7.4, 6.9): all of it within 6 m of the nearest standing, none beyond 30, straight between, over the state's own; the last of them down it is gone for good (after a hold, and in the first seconds' mix too) till the stage starts again",
+		range(7).all(func(i: int) -> bool: return absf(float(curve[i]) - float(curve_want[i])) < 1e-6) and box_near > 0.99 and absf(box_mid - 0.5) < 0.01 and gone0 and M.log.has("box gone")
+		and box_after < 0.01 and g_want == 0.0 and sp_box == 0.0 and gone_after_hold and not reset_gone,
+		[curve, box_near, box_mid, gone0, box_after, g_want, sp_box, gone_after_hold, reset_gone])
+	check("stage 5-4 (1.90.0, the owner's guide): M-01 the set stopped (out of the room), the room's clock reads play time again (WaltzClock.game_t)", not stopped[0] and stopped[1], stopped)
+	# ---- M-08: the matryoshka wakes (6.11's ENTRANCE, 7.6)
+	run.call({}, 0.5); M.log.clear(); run.call(liv, lp_sec)
+	var wk := liv.duplicate(); wk.boss = "wake"; wk.retry = false; wk.wake_in = WaltzClock.until_beat_from(M.l_time, 0, 0.25)
+	M.update(dt, wk, dt); var steps0: Array = M.status().l_steps; var lt_wake := M.l_time
+	var b0: float = float(steps0[0].left) if steps0.size() > 0 else -9.0
+	var t_tick: float = until.call(wk, func() -> bool: return M._l_tick_only, 3.0); var on_b0: float = near_bar.call(M.l_time, Music.L_BAR)
+	run.call(wk, 0.15); var t_only: bool = mix_is.call({"tick": float(M.l_level.tick), "box": 0.0}, 1e-6) and float(M.l_level.tick) > 0.7
+	var t_chime: float = t_tick + 0.15 + float(until.call(wk, func() -> bool: return M.log.has("shot l_chime"), 3.0))
+	var t_cue: float = t_chime + float(until.call(wk, func() -> bool: return not M._l_cue.is_empty(), 3.0))
+	var cue: Dictionary = M.status().l_cue; var lb_on: bool = Music.L_LAYERS.all(func(k: String) -> bool: return M._l.lb[k].playing and M._l.lb[k].volume_db < -80.0)
+	var t_sw: float = t_cue + float(until.call(wk, func() -> bool: return M.l_set == "lb", 2.0)); var s_sw: Dictionary = M.status(); var sw_mix: bool = mix_is.call(Music.LB_MIX[0], 1e-6)
+	var fb := liv.duplicate(); fb.boss = "1"; fb.shell = 0; fb.skip = 0; fb.doll = Vector3(54.0, 0.0, -46.0)
+	run.call(fb, 0.1); var waltz_off: bool = Music.L_LAYERS.all(func(k: String) -> bool: return not M._l.l[k].playing) and M.w_boss == 1.0
+	var woke_want := fposmod(roundf(lt_wake + b0) + 4.0, Music.L_LOOP)
+	check("stage 5-4 (1.90.0, the owner's guide): M-08 the matryoshka wakes (6.11's ENTRANCE): from the downbeat the stage picked (B0: its wake_in, her eyelids counting the same bars) the clock alone, the rest out in 0.1 s; at B0+2 the chime; at B0+3.5 her set started, silent, where it will be at the bar line; at B0+4 her set from its first bar, her first shell's layers whole, the two crossed in 0.06 s and the waltz stopped; the waltz's bar there kept for her fall",
+		steps0.size() == 3 and str(steps0[0].do) == "tick_only" and str(steps0[1].do) == "chime" and str(steps0[2].do) == "cue_boss" and absf(b0 - (float(wk.wake_in) - dt)) < 1e-6
+		and absf(float(steps0[1].left) - b0 - 2.0) < 1e-6 and absf(float(steps0[2].left) - b0 - 3.5) < 1e-6 and float(near_bar.call(lt_wake + b0, Music.L_BAR)) < 1e-6
+		and absf(t_tick - b0) <= 0.5 * dt + 1e-6 and on_b0 <= 0.5 * dt + 1e-6 and t_only and absf(t_chime - (b0 + 2.0)) <= 0.5 * dt + 1e-6 and absf(t_cue - (b0 + 3.5)) <= 0.5 * dt + 1e-6
+		and str(cue.get("to", "")) == "lb" and float(cue.get("t", -1.0)) == 0.0 and lb_on and absf(t_sw - (b0 + 4.0)) <= 0.5 * dt + 1e-6 and float(near_bar.call(float(s_sw.l_time), Music.L_LOOP)) <= 0.5 * dt + 1e-6
+		and int(s_sw.l_shell) == 1 and sw_mix and not s_sw.l_tick_only and absf(float(s_sw.l_woke) - woke_want) < 1e-6 and waltz_off,
+		[steps0, b0, t_tick, on_b0, t_only, t_chime, t_cue, cue, lb_on, t_sw, s_sw.l_time, s_sw.l_shell, sw_mix, s_sw.l_woke, woke_want, waltz_off])
+	# ---- M-09: her shells broken: the needle skips; the shell game's lullaby from the real doll
+	fb.boss = "2"; fb.shell = 1; run.call(fb, 0.5); var held_shell := M.l_shell
+	LivingFx._sfx_frame = -1; Snd.keep_log = true; Snd.played.clear(); fb.skip = 1
+	var pre := 0.0; var post := 0.0; var t_sk := 0.0
+	while not M.log.has("skip, shell 2") and t_sk < 2.0: pre = M.l_time; M.update(dt, fb, dt); post = M.l_time; t_sk += dt
+	var jump := fposmod(post - pre - dt, Music.L_LOOP); var sk_mix: bool = mix_is.call(Music.LB_MIX[1], 1e-6)
+	var skip_snd: bool = Snd.played.any(func(n) -> bool: return str(n).begins_with("toy_lv_skip"))
+	fb.boss = "3"; fb.shell = 2; run.call(fb, 0.3); var sh3_before := M.l_shell; fb.skip = 2; run.call(fb, 0.6); var sh3 := M.l_shell
+	fb.boss = "4"; fb.shell = 3; fb.doll = Vector3(12.0, 0.0, -20.0); run.call(fb, 0.3); var hum_before := M._l_hum.playing; fb.skip = 3; run.call(fb, 0.6)
+	var s4: Dictionary = M.status(); var hum_at := M._l_hum.position; var hum_db := M._l_hum.volume_db; var hum_want := linear_to_db(float(Music.LB_MIX[3].box) * Music.L_GAIN * 0.6 * 0.7)
+	fb.doll = Vector3(-6.0, 0.0, 14.0); M.update(dt, fb, dt); var hum_at2 := M._l_hum.position
+	fb.boss = "5"; fb.shell = 4; run.call(fb, 0.3); fb.skip = 4; run.call(fb, 0.6); var s5: Dictionary = M.status(); var mix5: bool = mix_is.call(Music.LB_MIX[4], 0.05)
+	check("stage 5-4 (1.90.0, the owner's guide): M-09 a shell broken: her set's needle skips a bar on the next beat (the beats where they were), toy_lv_skip with it, her next shell's layers from then (not before: her next doll still climbing out); in the shell game (her fourth) the lullaby from the real doll where she stands (3D), none of it from the set; her fifth: none",
+		held_shell == 1 and t_sk <= 1.0 / 3.0 + 0.05 + dt + 1e-6 and absf(jump - 1.0) < 1e-6 and float(near_bar.call(post, Music.L_BEAT)) <= 0.5 * dt + 1e-6 and int(M.l_shell) >= 2 and sk_mix and skip_snd
+		and sh3_before == 2 and sh3 == 3 and not hum_before and int(s4.l_shell) == 4 and s4.playing.has("l_hum") and float(s4.l_level.box) == 0.0 and hum_at == Vector3(12.0, 0.0, -20.0)
+		and absf(hum_db - hum_want) < 0.06 and hum_at2 == Vector3(-6.0, 0.0, 14.0) and int(s5.l_shell) == 5 and not s5.playing.has("l_hum") and mix5,
+		[held_shell, t_sk, jump, post, skip_snd, sh3_before, sh3, hum_before, s4.l_shell, s4.playing, s4.l_level, hum_at, hum_db, hum_want, hum_at2, s5.l_shell, s5.playing, mix5])
+	# ---- M-10: she falls: the waltz again from where it was when she woke
+	var woke := M._l_woke; var dead := liv.duplicate(); dead.boss = "dead"
+	M.update(dt, dead, dt); var steps_d: Array = M.status().l_steps
+	var t_back: float = until.call(dead, func() -> bool: return M.l_set == "l", 3.0); var s_back: Dictionary = M.status(); var back_mix: bool = mix_is.call(Music.L_MIX.explore, 1e-6)
+	check("stage 5-4 (1.90.0, the owner's guide): M-10 her gold baby broken: a bar of the clock alone from the next bar line, then the waltz from the bar it was at when she woke (_l_woke), the room's state's mix at once",
+		steps_d.size() == 2 and str(steps_d[0].do) == "tick_only" and str(steps_d[1].do) == "cue_back" and float(steps_d[0].left) >= 0.25 - 1e-6
+		and t_back <= float(steps_d[0].left) + 1.0 + dt and s_back.l_set == "l" and int(s_back.l_shell) == 0 and float(near_bar.call(float(s_back.l_time) - woke, Music.L_LOOP)) <= 0.5 * dt + 1e-6
+		and not s_back.l_tick_only and back_mix and s_back.l_state == "explore",
+		[steps_d, t_back, s_back.l_set, s_back.l_time, woke, s_back.l_tick_only, back_mix, s_back.l_state])
+	# ---- M-11: seven o'clock with her fallen: the clock alone, the chime, seven strokes over its tick, the waltz at the next phrase
+	run.call(dead, 1.0); M.log.clear()
+	var sv := dead.duplicate(); sv.seven = true; M.update(dt, sv, dt); var steps_s: Array = M.status().l_steps
+	var t7: float = dt + float(until.call(sv, func() -> bool: return M._l_tick_only, 2.0)); run.call(sv, 5.0); t7 += 5.0; var mid_only: bool = mix_is.call({"tick": 1.0}, 0.01)
+	t7 += float(until.call(sv, func() -> bool: return not M._l_tick_only, 20.0)); var ph_bar := roundi(M.l_time); var ph_mix: bool = mix_is.call(Music.L_MIX.explore, 1e-6)
+	check("stage 5-4 (1.90.0, the owner's guide): M-11 seven o'clock, her already fallen (7.6): a bar of the clock alone, two of the chime, seven strokes a bar apart over the tick alone, then the waltz's layers back at the first bar of the next 8-bar phrase (bars 1, 9, 17, 25)",
+		steps_s.size() == 10 and str(steps_s[0].do) == "tick_only" and str(steps_s[1].do) == "chime" and steps_s.filter(func(s: Dictionary) -> bool: return str(s.do) == "strike").size() == 7 and str(steps_s[9].do) == "phrase"
+		and mid_only and M.log.count("shot l_chime") == 1 and M.log.count("shot l_strike") == 7 and posmod(ph_bar, 8) == 0 and t7 >= 10.0 and t7 <= 19.0 + dt and ph_mix and M.l_set == "l",
+		[steps_s, mid_only, M.log.count("shot l_chime"), M.log.count("shot l_strike"), ph_bar, t7, ph_mix])
+	# ---- M-08 again (a retry in the same session: one bar of the clock), and M-11 while fighting her
+	run.call({}, 0.5); M.log.clear(); run.call(liv, lp_sec)
+	var rt := liv.duplicate(); rt.boss = "wake"; rt.retry = true; rt.wake_in = WaltzClock.until_beat_from(M.l_time, 0, 0.25)
+	M.update(dt, rt, dt); var steps_r: Array = M.status().l_steps; var b0r: float = float(steps_r[0].left) if steps_r.size() > 0 else -9.0
+	var t_swr: float = until.call(rt, func() -> bool: return M.l_set == "lb", 3.0)
+	check("stage 5-4 (1.90.0, the owner's guide): M-08 her retry (the same session, KsMatryoshka's retry): one bar of the clock alone from B0, then her set from its first bar; no chime",
+		steps_r.size() == 2 and str(steps_r[0].do) == "tick_only" and str(steps_r[1].do) == "cue_boss" and absf(float(steps_r[1].left) - b0r - 0.5) < 1e-6 and absf(t_swr - (b0r + 1.0)) <= 0.5 * dt + 1e-6
+		and not M.log.has("shot l_chime") and M.l_shell == 1, [steps_r, b0r, t_swr, M.l_shell])
+	var fr := liv.duplicate(); fr.boss = "2"; fr.shell = 1; fr.skip = 1; fr.doll = Vector3(54.0, 0.0, -46.0); run.call(fr, 1.0)
+	M.log.clear(); fr.seven = true; M.update(dt, fr, dt); var steps_f: Array = M.status().l_steps
+	var t_dk: float = until.call(fr, func() -> bool: return M._l_ducked, 2.0); run.call(fr, 0.2); var duck_lv := M._l_duck
+	var t_ud: float = until.call(fr, func() -> bool: return not M._l_ducked, 9.0); run.call(fr, 0.3)
+	check("stage 5-4 (1.90.0, the owner's guide): M-11 seven o'clock while you fight her (7.6): seven strokes from the next downbeat, a bar apart, her set at 0.6 meanwhile and back after; no chime",
+		steps_f.size() == 9 and steps_f.filter(func(s: Dictionary) -> bool: return str(s.do) == "duck_boss").size() == 1 and str(steps_f[8].do) == "unduck_boss" and steps_f.filter(func(s: Dictionary) -> bool: return str(s.do) == "strike").size() == 7
+		and t_dk <= 1.0 + dt and absf(duck_lv - Music.L_DUCK) < 1e-6 and absf(t_ud - 6.8) <= dt + 1e-6 and M.log.count("shot l_strike") == 7 and not M.log.has("shot l_chime") and M._l_duck == 1.0 and M.l_set == "lb",
+		[steps_f, t_dk, duck_lv, t_ud, M.log.count("shot l_strike"), M._l_duck])
+	# ---- M-11 with her asleep: seven wakes her (the stage's, the same frame): her entrance is the clock's chime, no strokes
+	run.call({}, 0.5); M.log.clear(); run.call(liv, lp_sec)
+	var zz := liv.duplicate(); zz.seven = true; zz.boss = "wake"; zz.retry = false; zz.wake_in = WaltzClock.until_beat_from(M.l_time, 0, 0.25)
+	M.update(dt, zz, dt); var steps_z: Array = M.status().l_steps
+	var t_z: float = until.call(zz, func() -> bool: return M.l_set == "lb", 6.0); zz.boss = "1"; zz.shell = 0; zz.skip = 0; run.call(zz, 3.0)
+	check("stage 5-4 (1.90.0, the owner's guide): M-11 seven o'clock with her asleep (7.6): she wakes, and her entrance (the clock alone, the chime, her set) is seven's chime; no strokes after it",
+		M.log.has("seven o'clock") and steps_z.size() == 3 and str(steps_z[1].do) == "chime" and not steps_z.any(func(s: Dictionary) -> bool: return str(s.do) == "strike") and M.l_set == "lb"
+		and M.log.count("shot l_chime") == 1 and M.log.count("shot l_strike") == 0 and t_z <= 5.0 + dt, [steps_z, t_z, M.log.count("shot l_chime"), M.log.count("shot l_strike")])
+	# ---- M-12: the end. Won before seven: the record runs down on into the results, the needle lifts, the clock strikes there
+	run.call({}, 0.5); M.log.clear(); run.call(liv, lp_sec)
+	var clr := liv.duplicate(); clr.clear = true
+	run.call(clr, 0.9); var p_half := [M._l_pitch, M._l.l.waltz.pitch_scale, M.l_on]
+	run.call(clr, 0.8)   # (1.7 s: the results screen comes)
+	var res := {"what": "lobby", "lobby": "l_lobby", "strike": true}; var tl := 1.7; var at := {}; var box_early := false
+	var e_len := M._stream("l_end", false).get_length()
+	while tl < 1.8 + e_len + 12.0:
+		M.update(dt, res, dt); tl += dt
+		for key: String in ["living ends", "shot l_end", "shot l_chime"]:
+			if not at.has(key) and M.log.has(key): at[key] = snappedf(tl, 0.001)
+		if M._lobby.playing and not at.has("box"): at["box"] = snappedf(tl, 0.001)
+		var n_st := M.log.count("shot l_strike")
+		if n_st >= 1 and not at.has("strike1"): at["strike1"] = snappedf(tl, 0.001)
+		if n_st >= 7 and not at.has("strike7"): at["strike7"] = snappedf(tl, 0.001)
+		if at.has("shot l_end") and not at.has("shot l_chime") and M._lobby.playing: box_early = true
+	var e0 := float(at.get("shot l_end", -99.0)); var c0 := float(at.get("shot l_chime", -99.0))
+	var won_ok: bool = (absf(float(p_half[0]) - lerpf(1.0, Music.L_SLOW_TO, 0.5)) < 1e-3 and absf(float(p_half[1]) - float(p_half[0])) < 1e-6 and p_half[2]
+		and absf(e0 - Music.L_SLOW) <= dt + 1e-6 and at.get("living ends", -1.0) == at.get("shot l_end", -2.0) and absf(c0 - (e0 + e_len)) <= 3.0 * dt
+		and absf(float(at.get("strike1", -99.0)) - (c0 + 2.0)) <= 2.0 * dt and absf(float(at.get("strike7", -99.0)) - (c0 + 8.0)) <= 2.0 * dt and absf(float(at.get("box", -99.0)) - (c0 + 9.0)) <= 2.0 * dt
+		and not box_early and M.log.count("shot l_strike") == 7 and not M.l_on and Music.L_LAYERS.all(func(k: String) -> bool: return not M._l.l[k].playing and M._l.l[k].pitch_scale == 1.0) and M.status().lobby_box == "l_lobby")
+	# won after seven: the music box once the needle is up; lost: the music box at once
+	run.call({}, 0.5); M.log.clear(); run.call(liv, lp_sec); run.call(clr, 1.7)
+	var res7 := {"what": "lobby", "lobby": "l_lobby", "strike": false}; var tl7 := 1.7; var box7 := -1.0
+	while tl7 < 1.8 + e_len + 3.0 and box7 < 0.0:
+		M.update(dt, res7, dt); tl7 += dt
+		if M._lobby.playing: box7 = tl7
+	var after7: bool = absf(box7 - (Music.L_SLOW + e_len)) <= 3.0 * dt and not M.log.has("shot l_strike") and not M.log.has("shot l_chime")
+	run.call({}, 0.5); M.log.clear(); run.call(liv, lp_sec)
+	var lost := {"what": "lobby", "lobby": "l_lobby"}; M.update(dt, lost, dt); var s_lost: Dictionary = M.status(); run.call(lost, 0.5)
+	var lost_ok: bool = not s_lost.l_on and M._lobby.playing and M.status().lobby_box == "l_lobby" and not M.log.has("shot l_end") and not M.log.has("living slows") and float(s_lost.l_slow) < 0.0
+	check("stage 5-4 (1.90.0, the owner's guide): M-12 cleared: the record runs down (its pitch straight from 1 to 0.25 over 1.8 s, on into the results screen), the needle lifts (l_end) and the set is done; won before seven, once l_end has rung, the clock's chime and its seven strokes a bar apart, then the music box; won after seven, the music box once l_end has rung; lost, the music box at once",
+		won_ok and after7 and lost_ok, [p_half, at, e_len, box_early, M.log.count("shot l_strike"), box7, after7, s_lost.l_on, lost_ok])
+	# ---- Main's word to it (main.gd's living_for, 7.5)
+	var mn = load("res://scripts/main.gd")
+	var lw := [mn.living_for("brief", 20, 1, false, false, {}), mn.living_for("brief", 19, 20, false, false, {}), mn.living_for("playing", 0, 19, false, false, {}),
+		mn.living_for("playing", 0, 20, false, false, {"near": 2, "boss": ""}), mn.living_for("paused", 0, 20, false, false, {}), mn.living_for("cont", 0, 20, true, false, {}),
+		mn.living_for("cutscene", 0, 20, false, false, {}), mn.living_for("down", 0, 20, true, false, {}), mn.living_for("playing", 0, 20, true, true, {}),
+		mn.living_for("gameover", 0, 20, true, true, {"seven": false}), mn.living_for("gameover", 0, 20, true, true, {"seven": true}), mn.living_for("gameover", 0, 20, true, false, {"seven": false}),
+		mn.living_for("menu", 0, 20, false, false, {})]
+	var lw_want := [{"what": "lobby", "lobby": "l_lobby", "warm": "living"}, null, null,
+		{"what": "living", "hold": false, "clear": false, "near": 2, "boss": ""}, {"what": "living", "hold": true, "clear": false}, {"what": "living", "hold": true, "clear": false},
+		{"what": "living", "hold": false, "clear": false}, {"what": "lobby", "lobby": "l_lobby"}, {"what": "living", "hold": false, "clear": true},
+		{"what": "lobby", "lobby": "l_lobby", "strike": true}, {"what": "lobby", "lobby": "l_lobby", "strike": false}, {"what": "lobby", "lobby": "l_lobby", "strike": false}, {}]
+	check("stage 5-4 (1.90.0, the owner's guide): Main's word to its music (living_for): its briefing the music box (l_lobby) and its sets made ready; in the room the set with the room's word, held while paused and on the continue screen, on through the matryoshka's card, running down once cleared; the fall standing, the music box; its results the music box, the clock's strokes first if won before seven; not another stage's; nothing on the menu",
+		range(lw.size()).all(func(i: int) -> bool: return lw[i] == lw_want[i]), lw)
+	# ---- every sound of this room a file (8.2: 58 names, 89 files), and every name the room's code asks LivingFx for (8.4)
+	var list58 := {"toy_lv_warn_tick": 1, "toy_lv_skip": 1, "toy_lv_crack": 2, "toy_lv_bellows": 1, "toy_lv_key": 1, "toy_lv_turntable": 1, "toy_lv_airship_prop": 1,
+		"toy_lv_hit_wood": 3, "toy_lv_hit_paper": 3, "toy_lv_hit_tin": 3, "toy_lv_hit_lacquer": 3, "toy_lv_hit_porcelain": 3, "toy_tumb_bell": 2, "toy_tumb_knock": 2,
+		"toy_tumb_slam": 1, "toy_tumb_crack": 1, "toy_tumb_roll": 1, "toy_jack_tine": 1, "toy_jack_pop": 1, "toy_jack_boing": 1, "toy_jack_punch": 2, "toy_jack_shut": 1,
+		"toy_jack_jam": 1, "toy_top_whine": 1, "toy_top_ting": 3, "toy_top_clash": 2, "toy_top_euler": 1, "toy_crane_rustle": 2, "toy_crane_dive": 1, "toy_crane_unfold": 1,
+		"toy_crane_burn": 1, "toy_crane_soak": 1, "toy_nut_cork_pop": 3, "toy_nut_stamp": 2, "toy_nut_drum_roll": 1, "toy_nut_string_yank": 1, "toy_nut_clang": 2,
+		"toy_nut_chomp": 1, "toy_nut_split": 1, "toy_mar_snap": 3, "toy_mar_clack": 3, "toy_mar_whirl": 1, "toy_mar_juggle": 2, "toy_bal_shimmer": 1, "toy_bal_glint": 1,
+		"toy_bal_lid": 1, "toy_bal_rundown": 1, "toy_frog_hop": 2, "toy_frog_tongue": 1, "toy_bub_blow": 1, "toy_bub_pop": 3, "toy_bub_giant": 1, "toy_bub_trap": 1,
+		"toy_mat_clunk": 1, "toy_mat_split": 1, "toy_mat_roll": 1, "toy_mat_flower": 2, "toy_mat_spin": 1}
+	var off58 := []; var files := 0
+	for n: String in list58:
+		var t: Array = Snd.takes(n); files += t.size()
+		if t.size() != int(list58[n]) or not t.all(func(s) -> bool: return s is AudioStreamWAV and (s as AudioStreamWAV).mix_rate == 22050 and not (s as AudioStreamWAV).stereo): off58.push_back([n, t.size()])
+	check("stage 5-4 (1.90.0, the owner's guide): every sound of the living room's list is there (8.2): 58 names, 89 files with their takes, each mono at 22,050 Hz",
+		list58.size() == 58 and files == 89 and off58.is_empty(), [list58.size(), files, off58])
+	var srcs := ["res://scripts/toy_living.gd", "res://scripts/music.gd"]
+	for f: String in DirAccess.get_files_at("res://scripts"):
+		if f.begins_with("living_") and f.ends_with(".gd"): srcs.push_back("res://scripts/" + f)
+	for f: String in DirAccess.get_files_at("res://scripts/living"):
+		if f.ends_with(".gd"): srcs.push_back("res://scripts/living/" + f)
+	var asked := {}; var computed := []
+	var re_lit := RegEx.create_from_string("\\bsfx(?:_near)?\\(\\s*\"([a-z0-9_]+)\"\\s*[,)]")
+	var re_pre := RegEx.create_from_string("\\bsfx(?:_near)?\\(\\s*\"([a-z0-9_]+)\"\\s*\\+")
+	var re_any := RegEx.create_from_string("\\bsfx(?:_near)?\\(\\s*([^\"\\s][^,)]*)")
+	var re_off := RegEx.create_from_string("_off\\([^\\n]*\"(toy_[a-z0-9_]+)\"\\)")
+	var re_snd := RegEx.create_from_string("Snd\\.(?:loop|toy|play)\\(\\s*\"([a-z0-9_]+)\"")
+	for path: String in srcs:
+		var src := FileAccess.get_file_as_string(path)
+		for m: RegExMatch in re_lit.search_all(src): asked[m.get_string(1)] = path.get_file()
+		for m: RegExMatch in re_pre.search_all(src):
+			for stuff: String in LivingBreak.CHIPS: asked[m.get_string(1) + stuff] = path.get_file()
+		for m: RegExMatch in re_off.search_all(src): asked[m.get_string(1)] = path.get_file()
+		for m: RegExMatch in re_snd.search_all(src): asked[m.get_string(1)] = path.get_file()
+		for m: RegExMatch in re_any.search_all(src):
+			var a := m.get_string(1).strip_edges()
+			if not a.begins_with("name:") and a != "name": computed.push_back([path.get_file(), a])
+	for n: String in LivingFx.LOOPS: asked[n] = "living_fx.gd"
+	var none := asked.keys().filter(func(n) -> bool: return Snd.takes(str(n)).is_empty())
+	check("stage 5-4 (1.90.0, the owner's guide): every name the living room's code asks for a sound by (LivingFx.sfx and sfx_near, its loops, Snd.toy: the room, its fire and light, its toys, their breaking, the waltz's skip) is a file of the game's (8.4: none silent for want of one)",
+		asked.size() > 50 and none.is_empty() and computed.all(func(c: Array) -> bool: return str(c[1]).begins_with("str(pc.snd")), [asked.size(), none, computed])
+	# ---- the room's word to its music (ToyLiving.music) and its own sounds (8.4, 8.5), in a living room of its own
+	run.call({}, 2.5)
+	var w := World.new(); add_child(w); w.build_stage(1)
+	var cam := Camera3D.new(); add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr
+	pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
+	gm.begin(20); var K := w.toy as ToyLiving
+	if K == null:
+		check("stage 5-4 (1.90.0, the owner's guide): the room's word to its music and its own sounds: the living room built for them", false)
+	else:
+		var foes: Array = en.list
+		pl.reset(0.0, 40.0, 0.0); pl.pos.y = 0.0
+		var bals := foes.filter(func(e: Enemies.Foe) -> bool: return e.alive and e.type == "ballerina")
+		var bd := INF
+		for e: Enemies.Foe in bals: bd = minf(bd, e.pos.distance_to(pl.pos))
+		var q0: Dictionary = K.music(pl, foes)
+		var others := foes.filter(func(e: Enemies.Foe) -> bool: return e.alive and e.type != "ballerina" and e.type != "matryoshka")
+		var moved := []
+		for i in 3:
+			var e: Enemies.Foe = others[i]; moved.push_back([e, e.pos, e.alert]); e.alert = true
+			e.pos = pl.pos + (Vector3(5.0 + i, 0.0, 0.0) if i < 2 else Vector3(25.0, 0.0, 0.0))
+		var q1: Dictionary = K.music(pl, foes)
+		pl.pos = Vector3(-5.0, 0.0, -17.0); var q2: Dictionary = K.music(pl, foes)
+		var keep_t := K.play_t; K.play_t = ToyLiving.SEVEN_AT; var q3: Dictionary = K.music(pl, foes); K.play_t = keep_t
+		for e: Enemies.Foe in bals: e.alive = false
+		var q4: Dictionary = K.music(pl, foes)
+		for e: Enemies.Foe in bals: e.alive = true
+		for mv: Array in moved: var e: Enemies.Foe = mv[0]; e.pos = mv[1]; e.alert = mv[2]
+		check("stage 5-4 (1.90.0, the owner's guide): the room's word to its music (ToyLiving.music): the toys after you within 20 m (as the march counts them), under the coffee table or the console, the nearest ballerina standing and how many stand, the clock past seven, the matryoshka (asleep: none of hers yet)",
+			int(q0.near) == 0 and not q0.cover and int(q0.box_n) == 5 and absf(float(q0.box_d) - bd) < 1e-4 and not q0.seven and str(q0.get("boss", "x")) == "" and int(q1.near) == 2 and not q1.cover
+			and q2.cover and q3.seven and int(q4.box_n) == 0 and float(q4.box_d) == INF, [q0, q1.near, q2.cover, q3.seven, q4.box_n, q4.box_d, bd])
+		# its sounds through LivingFx.sfx (nothing drawn from the game's random numbers), the room's loops as loud as you are near
+		Snd.keep_log = true; Snd.listener = pl.pos; pl.invuln = 1e9
+		var heard := func(name: String) -> int: return Snd.played.filter(func(n) -> bool: return str(n) == name or str(n).begins_with(name + "__")).size()
+		var vent: Dictionary = K.pads.filter(func(s: Dictionary) -> bool: return str(s.kind) == "vent")[0]
+		Snd.played.clear(); LivingFx._sfx_frame = -1
+		pl.reset(float(vent.x), float(vent.z), 0.0); pl.pos.y = float(vent.y); pl.grounded = true; K.update(1.0 / 60.0, pl); var h_vent := [heard.call("toy_puff"), pl.launched]
+		var cc: Dictionary = K.catapults[0]
+		Snd.played.clear(); LivingFx._sfx_frame = -1
+		pl.reset(float(cc.x), float(cc.z), 0.0); pl.pos.y = float(cc.y); pl.grounded = true
+		seed(9090); var r_want := randi(); seed(9090)
+		K.update(1.0 / 60.0, pl); var h_cat := [heard.call("swing"), randi() == r_want, pl.launched]
+		var h_t := []
+		for kind: String in ["fire", "hot", "spine"]:
+			var tk: Dictionary = K.tacks.filter(func(t: Dictionary) -> bool: return str(t.kind) == kind)[0]
+			Snd.played.clear(); LivingFx._sfx_frame = -1; K._tack_t = 0.0
+			pl.reset(float(tk.x), float(tk.z), 0.0); pl.pos.y = float(tk.get("y", 0.0)); pl.grounded = true; pl.vel = Vector3.ZERO; K.update(1.0 / 60.0, pl)
+			h_t.push_back([heard.call("toy_lv_crack"), heard.call("toy_can_hiss"), heard.call("toy_tack")])
+		var lpd := func(name: String) -> float:
+			var p: AudioStreamPlayer = Snd._loops.get(name)
+			return p.volume_db if p != null and p.playing else -INF
+		var lvl := func(g0: float) -> float: return linear_to_db(g0 * Snd.volume * Snd.sfx / Snd.SCALE)
+		pl.reset(ToyLiving.TURNTABLE.x + 2.0, ToyLiving.TURNTABLE.z, 0.0); pl.pos.y = ToyLiving.TURNTABLE.y; pl.grounded = true
+		K._record(1.0 / 60.0, pl); var tt := [lpd.call("toy_lv_turntable"), lvl.call(0.3 * (1.0 - 2.0 / ToyLiving.TURN_HUM))]
+		pl.reset(40.0, -40.0, 0.0); pl.pos.y = 0.0; K._record(1.0 / 60.0, pl); var tt_far: float = lpd.call("toy_lv_turntable")
+		var car: Dictionary = K.train.cars[0]
+		pl.reset(float(car.pos.x), float(car.pos.z), 0.0); pl.pos.y = float(car.pos.y) - 8.0; pl.grounded = false
+		K._airship(1.0 / 60.0, pl); var ds: float = (car.pos as Vector3).distance_to(pl.pos); var sh_db := [lpd.call("toy_lv_airship_prop"), lvl.call(0.4 * (1.0 - ds / ToyLiving.SHIP_HUM))]
+		K.train_hold = true; K._airship(1.0 / 60.0, pl); var sh_still: float = lpd.call("toy_lv_airship_prop"); K.train_hold = false
+		K._airship(1.0 / 60.0, pl); var sh_again: float = lpd.call("toy_lv_airship_prop"); LivingFx.hush()
+		var hushed: bool = LivingFx.LOOPS.all(func(n: String) -> bool: return lpd.call(n) == -INF)
+		check("stage 5-4 (1.90.0, the owner's guide): the room's own sounds (8.4, 8.5): the vent's warm air a puff, a catapult's arm its swing (through LivingFx.sfx: nothing drawn from the game's random numbers), the fire's logs cracking under you, the radiator's hiss, a cactus's tack; the record's rumble and the airship's propeller loops, as loud as you are near (0.3 by the record, 0.4 by the airship), none far off or with the airship held, all hushed out of the fight",
+			int(h_vent[0]) == 1 and h_vent[1] and int(h_cat[0]) == 1 and h_cat[1] and h_cat[2] and int(h_t[0][0]) >= 1 and int(h_t[1][1]) == 1 and int(h_t[2][2]) == 1
+			and absf(float(tt[0]) - float(tt[1])) < 0.06 and tt_far == -INF and ds < 30.0 and absf(float(sh_db[0]) - float(sh_db[1])) < 0.06 and sh_still == -INF and sh_again > -INF and hushed,
+			[h_vent, h_cat, h_t, tt, tt_far, ds, sh_db, sh_still, sh_again, hushed])
+		pl.invuln = 0.0
+	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
+	# ---- out of the room: the set stopped, the room's clock on play time again
+	run.call({}, 2.5)
+	check("stage 5-4 (1.90.0, the owner's guide): and out of the living room nothing of its music plays (the twelve layers, the lead-in, the hum), the room's clock on play time again",
+		not M.l_on and M.what == "" and WaltzClock.now() == WaltzClock.game_t and Music.L_LAYERS.all(func(k: String) -> bool: return not M._l.l[k].playing and not M._l.lb[k].playing) and not M._l_lead.playing and not M._l_hum.playing,
+		[M.l_on, M.what, M.status().playing])
+	M.volume = keep[0]; Snd.volume = keep[1]; Snd.listener = keep[2]; M.keep_log = keep[3]; Snd.keep_log = keep[4]; M.l_can_hold = keep[5]
+	Snd.played.clear(); M.log.clear()
 	reset_test_state()
