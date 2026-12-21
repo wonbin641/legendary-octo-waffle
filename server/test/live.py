@@ -60,6 +60,15 @@ try:
     tok3 = j.get('token'); s2, _, _ = call('GET', '/save', token=tok)
     check('the recovery code sets a new password: a new code, the old sign-ins ended, the save kept', s == 200 and bool(tok3) and j.get('recovery') not in (None, code) and (j.get('save') or {}).get('rev') == 2 and s2 == 401, [s, s2])
     tok = tok3 or tok
+    s, j, _ = call('GET', '/shop/orders', token=tok); s2, _, _ = call('GET', '/shop/orders')
+    check("1.91.0: the coin history's purchases (GET /shop/orders): a new account has none; with no token none are asked for", s == 200 and j.get('orders') == [] and s2 == 401, [s, j, s2])
+    s, j, _ = call('GET', '/save', token=tok); rev = (j.get('save') or {}).get('rev', 0)
+    coin = {'d0': 20803, 'use': {'aa': 1}, 't0': 1797382807, 'log': [[1797382900000, 9, 'fe']]}
+    s1, _, _ = call('PUT', '/save', {'data': {'v': 4, 'money': 5000, 'coin': coin}, 'base': rev}, tok)
+    s2, _, _ = call('PUT', '/save', {'data': {'v': 4, 'money': 5000, 'coin': {'d0': 20803, 'use': {'aa': 1}}}, 'base': rev + 1}, tok)   # (a game before 1.91.0: no log, no t0)
+    s3, j3, _ = call('GET', '/save', token=tok); kept = ((j3.get('save') or {}).get('data') or {}).get('coin') or {}
+    check("1.91.0: a save from a game before 1.91.0 (no coin history in it) keeps the account's: when and where each coin was used (log), when the coins began (t0)",
+          s1 == 200 and s2 == 200 and s3 == 200 and kept.get('log') == coin['log'] and kept.get('t0') == coin['t0'], [s1, s2, kept])
     s, j, h = call('OPTIONS', '/login', origin=PAGE); pre = s == 204 and h.get('access-control-allow-origin') == PAGE
     s, j, h = call('POST', '/login', {'id': i, 'key': k}, origin=PAGE); ok_page = s == 200 and h.get('access-control-allow-origin') == PAGE
     tok = j.get('token') or tok

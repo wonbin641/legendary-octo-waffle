@@ -140,6 +140,8 @@ export async function shopChecks({ check, startServer, keyOf }) {
   const asked = c1.length === 1 && c1[0].auth === "Basic " + Buffer.from(SK + ":").toString("base64") && c1[0].idem.startsWith("confirm-" + o1 + "-")
     && JSON.stringify(c1[0].body) === JSON.stringify({ paymentKey: "pk_ok_000001", orderId: o1, amount: 1500 });
   check("a payment is confirmed with Toss from the server, with the secret key, for the order's own amount", r.status === 200 && r.text.includes("결제가 끝났어요") && asked, [r.status, c1]);
+  const p1 = await db.prepare("SELECT paid, updated FROM orders WHERE id = ?1").bind(o1).first();
+  check("1.91.0: the server keeps when an order was paid, to the second (the coin history's purchases)", Number.isInteger(p1.paid) && p1.paid === p1.updated && Math.abs(p1.paid - now()) <= 5, p1);
   r = await call("GET", "/shop/order/" + o1, undefined, tok);
   const state = r.j.state === "paid" && r.j.tbuy && r.j.tbuy[o1] === 3 && Object.keys(r.j.buy).length === 0;
   await call("PUT", "/save", { data: { money: 5, coin: { d0: 20803, use: {}, spent: {}, tspent: {} } }, base: 0 }, tok);
@@ -207,7 +209,9 @@ export async function shopChecks({ check, startServer, keyOf }) {
   r = await call("GET", `/pay/fail?code=${encodeURIComponent('<img src=x onerror="alert(2)">')}&orderId=${o7}`);
   check("the fail page says why in its own words, never what the address says", own && !r.text.includes("<img") && !r.text.includes("alert(2)") && r.text.includes("돈은 나가지 않았어요"), own);
 
-  // the webhook
+  // the webhook (o1's payment set 100 seconds back first: its refund's own time told apart from it)
+  const tb = now();
+  await db.prepare("UPDATE orders SET paid = ?2, updated = ?2 WHERE id = ?1").bind(o1, tb - 100).run();
   const hook = (o, status) => call("POST", "/shop/hook", { eventType: "PAYMENT_STATUS_CHANGED", createdAt: "2026-12-19T10:00:00", data: { orderId: o, status } });
   await hook(o2, "DONE");   // (o2 was never paid: a forged hook)
   const st2b = (await db.prepare("SELECT state, kept FROM orders WHERE id = ?1").bind(o2).first());
@@ -224,8 +228,27 @@ export async function shopChecks({ check, startServer, keyOf }) {
     st2b.state === "new" && st2b.kept === 0 && st5b.state === "paid" && st5b.kept === 30 && st1.state === "refunded" && st1.kept === 0
       && st3c.state === "refunded" && st3c.kept === 5 && !(o1 in r.j.tbuy) && r.j.tbuy[o3] === 5, [st2b, st5b, st1, st3c]);
 
+  // the coin history's purchases (1.91.0, the owner's B-86: "언제 몇시 몇분 몇초에 코인을 샀고")
+  const r1 = await db.prepare("SELECT paid, updated FROM orders WHERE id = ?1").bind(o1).first();
+  await db.prepare("UPDATE orders SET paid = ?2 WHERE id = ?1").bind(o5, tb - 10).run();
+  await db.prepare("UPDATE orders SET paid = ?2 WHERE id = ?1").bind(o4, tb - 20).run();
+  await db.prepare("UPDATE orders SET paid = ?2 WHERE id = ?1").bind(o3, tb - 30).run();
+  const noAuth = (await call("GET", "/shop/orders")).status;
+  const otherList = (await call("GET", "/shop/orders", undefined, tokOther)).j;
+  r = await call("GET", "/shop/orders", undefined, tok);
+  const L = r.j && r.j.orders, byId = Object.fromEntries((L || []).map((x) => [x.o, x]));
+  check("1.91.0: a refund keeps when the order was paid, and has its own time", r1.paid === tb - 100 && r1.updated >= tb - 5, [r1, tb]);
+  check("1.91.0: the coin history's purchases, for a signed-in account alone: the orders ever paid, the newest first, each with when it was paid and refunded, the coins it was and still holds, its money and whether it was a test (never one not paid, nor another account's)",
+    noAuth === 401 && Array.isArray(otherList.orders) && otherList.orders.length === 0 && r.status === 200 && Array.isArray(L)
+      && L.map((x) => x.o).join() === [o5, o4, o3, o1].join()
+      && JSON.stringify(byId[o5]) === JSON.stringify({ o: o5, n: 30, kept: 30, cur: "KRW", amount: "15000", test: true, state: "paid", method: "카드", paid: tb - 10, back: null })
+      && byId[o3].kept === 5 && byId[o3].n === 10 && byId[o3].state === "refunded" && byId[o3].paid === tb - 30 && Number.isInteger(byId[o3].back)
+      && byId[o1].kept === 0 && byId[o1].state === "refunded" && byId[o1].paid === tb - 100 && byId[o1].back === r1.updated
+      && byId[o4].n === 1 && byId[o4].back === null && !(o2 in byId) && !(o6 in byId) && !(o7 in byId) && !(oUsd in byId),
+    [noAuth, otherList, r.status, L]);
+
   // an earlier game
-  await call("PUT", "/save", { data: { money: 7, coin: { d0: 20803, use: { a: 1 }, spent: { a: 2 }, tspent: { a: 4 } } }, base: 2 }, tok);
+  await call("PUT", "/save", { data: { money: 7, coin: { d0: 20803, use: { a: 1 }, spent: { a: 2 }, tspent: { a: 4 }, log: [[1766300000, 20, "fe"], [1766300100, 2, "bh"]], t0: 1766200000 } }, base: 2 }, tok);
   await call("PUT", "/save", { data: { money: 8, coin: { d0: 20803, use: { a: 1 } } }, base: 3 }, tok);
   r = await call("GET", "/save", undefined, tok);
   const c = r.j.save.data.coin;
@@ -235,6 +258,9 @@ export async function shopChecks({ check, startServer, keyOf }) {
   const c2 = r.j.save.data.coin || {};
   check("a game that knows nothing of bought coins (the app 1.81.0) loses neither them nor the count of those used",
     keptUsed && c2.tspent && c2.tspent.a === 4 && c2.tbuy && c2.tbuy[o5] === 30, [c, c2]);
+  check("1.91.0: nor the coin history's own, when and where coins were used (log) and when the coins began (t0)",
+    JSON.stringify(c.log) === JSON.stringify([[1766300000, 20, "fe"], [1766300100, 2, "bh"]]) && c.t0 === 1766200000
+      && JSON.stringify(c2.log) === JSON.stringify(c.log) && c2.t0 === 1766200000, [c.log, c.t0, c2.log, c2.t0]);
 
   // too many, too old
   let made2 = 0, last = 0;
@@ -295,6 +321,9 @@ export async function shopChecks({ check, startServer, keyOf }) {
     r = await callL("GET", "/save", undefined, tl);
     const g = r.j.save.data.coin;
     check("once live, coins bought in a test go, and only coins bought with money count", JSON.stringify(w.buy) === JSON.stringify({ [oM]: 3 }) && !("tbuy" in w) && JSON.stringify(g.buy) === JSON.stringify({ [oM]: 3 }) && !("tbuy" in g), [w, g]);
+    const hl = (await callL("GET", "/shop/orders", undefined, tl)).j.orders;
+    check("1.91.0: once live the coin history lists no test purchase, and an order paid before 1.91.0 (no time of payment kept) at its last change",
+      hl.length === 1 && hl[0].o === oM && hl[0].paid === tt && hl[0].test === false && hl[0].n === 3, hl);
     const many = [];
     for (let i = 0; i < 70; i++) many.push(live.db.prepare("INSERT INTO orders (id, user, coins, kept, cur, amount, mode, state, created, updated) VALUES (?1, 'live_one', 1, 1, 'KRW', '500', 'live', 'paid', ?2, ?2)").bind(newOrder(), tt + 1 + i));
     await live.db.batch(many);

@@ -562,6 +562,28 @@ func order_state(o: String) -> Dictionary:
 			else: c[k] = r.json[k]
 		_coin_merge({"coin": c}, n)
 	return {"ok": true, "state": str(r.json.get("state", "")), "n": int(r.json.get("n", 0))}
+## the coins bought, order by order, for the coin history (1.91.0, Ui.render_coinlog; the server's GET /shop/orders): {ok, orders},
+## newest first, each {o, n (coins), kept (of them, still the account's), cur ("KRW" or "USD"), amount (as the server keeps it),
+## test (bought in a test), state ("paid" or "refunded"), method (as Toss Payments named it), paid (when, seconds since 1970),
+## back (when it was refunded, or -1)}; {ok: false, status} when they could not be had
+func orders() -> Dictionary:
+	if not enabled(): return {"ok": false, "status": 0}
+	if not signed_in(): return {"ok": false, "status": 401}
+	var tok := token
+	var r := await _call("GET", "/shop/orders", null, tok)
+	if token != tok: return {"ok": false, "status": 401}
+	if int(r.status) == 401: _lose(); return {"ok": false, "status": 401}
+	if int(r.status) != 200 or not (r.json.get("orders") is Array): return {"ok": false, "status": int(r.status)}
+	var out: Array = []
+	for x in r.json.orders:
+		if not (x is Dictionary) or not (x.get("o") is String) or not (x.get("n") is float or x.get("n") is int) or not (x.get("paid") is float or x.get("paid") is int): continue
+		var n := int(x.n); var cur := str(x.get("cur", ""))
+		if n <= 0 or not ["KRW", "USD"].has(cur) or not is_finite(float(x.paid)): continue
+		var back = x.get("back")
+		out.push_back({"o": str(x.o).left(40), "n": n, "kept": clampi(int(x.get("kept", n)) if (x.get("kept") is float or x.get("kept") is int) else n, 0, n), "cur": cur,
+			"amount": str(x.get("amount", "")).left(16), "test": bool(x.get("test", false)), "state": "refunded" if str(x.get("state", "")) == "refunded" else "paid",
+			"method": str(x.get("method", "")).left(24), "paid": int(x.paid), "back": int(back) if ((back is float or back is int) and is_finite(float(back))) else -1})
+	return {"ok": true, "orders": out}
 
 ## where things stand, in a line
 func status_text() -> String:

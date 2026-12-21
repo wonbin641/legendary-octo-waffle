@@ -200,6 +200,7 @@ func show_screen(key: String) -> void:
 		"settings": render_settings()
 		"account": render_account()
 		"coins": render_coins()
+		"coinlog": render_coinlog()
 		"pause": render_pause()
 		"brief": _brief_gear()   # (back from the layout or the shop: the guns to deploy with, the kit, whether 출동 can be pressed)
 		"over": _over_money()    # (back from the shop: the bag as it is now)
@@ -311,7 +312,7 @@ func _input(e: InputEvent) -> void:
 func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE   # (already in the tree: the offsets must be set too)
 	tac = TacMap.new(); tac.game = game; tac.f_mono = f_mono; tac.f_bold = f_bold
-	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_coins(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask(); _build_cont(); _build_error(); _build_notice()
+	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_coins(); _build_coinlog(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask(); _build_cont(); _build_error(); _build_notice()
 	resized.connect(layout); layout()
 
 # ================= the 초기화면 (1.68.0, the owner's): the screen the game opens on =================
@@ -2117,6 +2118,7 @@ var cs_t := 0.0; var cs_poll := 0.0; var cs_state := ""; var cs_looking := false
 func _build_coins() -> void:
 	var s := sheet("coins", "코인 상점", "YRD-COIN", CS_W); cs_body = s[1]; cs_msg = s[3]
 	var close := btn("닫기", "ghost", back); close.set_meta("first", true); s[2].add_child(close); s[2].move_child(close, 0)
+	var log_b := btn("코인 내역", "ghost", open_coinlog); log_b.set_meta("coinlog", true); s[2].add_child(log_b); s[2].move_child(log_b, 1)   # (1.91.0: every coin that came and went, and when)
 
 ## the packs side by side, as many to a line as fit (all five on a phone's 915 x 412: none scrolled away), else 3 + 2, 2 + 2 + 1
 const CS_W := 700.0     # the shop's window at its widest
@@ -2300,6 +2302,181 @@ func _coins_roll(from: int, to: int) -> void:
 func _coins_stop(why: String) -> void:
 	cs_order = ""; cs_state = ""; cs_msg.text = why
 	if cur == "coins": render_coins()
+
+# ================= the coin history (1.91.0) =================
+## The owner's B-86: "코인 내역 볼수있는곳 만들어. 언제 몇시 몇분 몇초에 코인을 샀고 어디스테이지에서 몇시에 코인 몇개를 썼고
+## 언제 코인이 매일 들어오는 것때문에 몇시에 들어왔는지." Opened from the coin shop's foot (코인 내역): every coin that came and went,
+## newest first under its day, to the second in Korea's time (the coins' days are Korea's, whatever the device's clock says of
+## where it is): the five at first, each day's free one at midnight, each used (where: the stage; in which mode; a free one or
+## one bought), each bought and each refunded (the server's word, signed in: Cloud.orders). Store.coin_history makes the lines;
+## here they are drawn CL_PAGE at a time (더 보기 for more), as the tabs pick (전체, 받은 코인, 산 코인, 쓴 코인), a day's
+## heading with what came and went that day. The rows take the focus (a keyboard's arrows, a pad's), the list following it;
+## its ring only for a key's or a pad's move (title_keyed), never a finger's or the mouse's
+const CL_PAGE := 60
+const CL_TABS := [["all", "전체"], ["got", "받은 코인"], ["buy", "산 코인"], ["use", "쓴 코인"]]
+const CL_KINDS := {"got": ["start", "day"], "buy": ["buy", "back"], "use": ["use", "old"]}
+const WEEKDAYS := ["일", "월", "화", "수", "목", "금", "토"]
+var cl_body: VBoxContainer; var cl_msg: Label
+var cl_tab := "all"; var cl_show := CL_PAGE
+var cl_orders := {}; var cl_asking := false   # the coins bought as the server has them (Cloud.orders), for whom (who); on its way
+
+func _build_coinlog() -> void:
+	var s := sheet("coinlog", "코인 내역", "YRD-LOG", CS_W); cl_body = s[1]; cl_msg = s[3]
+	(cl_body.get_parent() as ScrollContainer).follow_focus = true   # (a row given the focus by the arrows or a pad: scrolled into sight)
+	var close := btn("닫기", "ghost", back); close.set_meta("first", true); s[2].add_child(close); s[2].move_child(close, 0)
+
+func open_coinlog() -> void:
+	if in_stage: return
+	cl_tab = "all"; cl_show = CL_PAGE; cl_orders = {}; cl_msg.text = ""   # (asked afresh as it opens: a coin bought since)
+	open_sub("coinlog")
+
+func _coinlog_ask() -> void:
+	if cl_asking or not cl_orders.is_empty() or not Cloud.signed_in(): return
+	cl_asking = true; var who := Cloud.id
+	var got := await Cloud.orders()
+	cl_asking = false; got["who"] = who; cl_orders = got
+	if cur == "coinlog": render_coinlog()
+
+## a moment in Korea's time: [its day, "2026년 12월 21일 (월)", and its time, "22:15:07"]
+static func kst_text(t: float) -> Array:
+	var d := Time.get_datetime_dict_from_unix_time(int(floor(t)) + 9 * 3600)
+	return ["%d년 %d월 %d일 (%s)" % [int(d.year), int(d.month), int(d.day), WEEKDAYS[int(d.weekday) % 7]], "%02d:%02d:%02d" % [int(d.hour), int(d.minute), int(d.second)]]
+## a line of the history in words: [what, more of it, its time ("" none known)]
+static func coinlog_words(l: Dictionary) -> Array:
+	var t := str(kst_text(float(l.t))[1]) if bool(l.get("sure", false)) else ""
+	match str(l.k):
+		"start": return ["처음 받은 무료 코인", "코인을 처음 받은 때" if t != "" else "받은 날만 남아 있어요 (1.91.0 전에 받음)", t]
+		"day":
+			if int(l.n) > 1: return ["매일 무료 코인 %d일치" % int(l.n), "오래된 것은 한 줄로 모았어요", ""]
+			return ["매일 무료 코인", "한국 시각 자정마다 1개", t]
+		"use":
+			var st := int(l.get("st", 0))
+			var where := ("%s %s" % [Store.STAGE_TAG[st], Game.STAGES[st].name]) if (Store.STAGE_TAG.has(st) and Game.STAGES.has(st)) else "스테이지 모름"
+			var kind := str({"f": "무료 코인", "t": "시험으로 산 코인", "b": "산 코인"}.get(str(l.get("p", "")), "코인"))
+			return ["코인 사용 · " + where, "%s · %s" % ["하드모드" if str(l.get("m", "")) == "h" else "이지모드", kind], t]
+		"old": return ["시각이 남지 않은 사용", "1.91.0 전에 썼거나, 최근 %d번보다 오래된 사용" % Store.LOG_KEEP, ""]
+		"buy", "back":
+			var usd := str(l.get("cur", "")) == "USD"
+			var price := ("$" + str(l.get("amount", ""))) if usd else Store.won(int(str(l.get("amount", "0")).to_int()))
+			var how := "PayPal" if usd else str(l.get("method", ""))
+			var more := price + (" · " + how if how != "" else "") + (" · 시험 결제" if bool(l.get("test", false)) else "")
+			if str(l.k) == "back": return ["환불 · 코인 %d개" % -int(l.n), "결제가 취소되어 빠졌어요 · " + more, t]
+			return ["코인 %d개 구매" % int(l.n), more, t]
+	return [str(l.k), "", t]
+## a line's day, for its heading: Korea's day number; -1, none known (the coins used of which no time is kept)
+static func coinlog_day(l: Dictionary) -> int: return -1 if float(l.t) <= Store.OLD_T else Store.kst_day(float(l.t))
+
+func render_coinlog() -> void:
+	if cl_body == null: return
+	var fo := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	var keep := str(fo.get_meta("cl")) if (fo != null and cl_body.is_ancestor_of(fo) and fo.has_meta("cl")) else ""   # (drawn again: the focus stays where it was)
+	_hold_scroll(cl_body); clear(cl_body)
+	if not cl_orders.is_empty() and str(cl_orders.get("who", "")) != Cloud.id: cl_orders = {}   # (signed in or out since: asked again)
+	if Cloud.enabled() and Cloud.signed_in() and cl_orders.is_empty() and not cl_asking: _coinlog_ask.call_deferred()
+	var day := Store.today(); var c := Store.coin_fix(Store.save.get("coin"), day)
+	var lines := Store.coin_history(c, day, cl_orders.orders if bool(cl_orders.get("ok", false)) else [])
+	# the coins in hand, and how they came and went
+	var have := hbox(12); cl_body.add_child(have)
+	var icon := Control.new(); icon.custom_minimum_size = Vector2(44, 44); icon.mouse_filter = Control.MOUSE_FILTER_IGNORE; have.add_child(icon)
+	icon.draw.connect(func() -> void: coin_draw(icon, icon.size / 2.0, 18.0))
+	var hv := vbox(2); hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hv.alignment = BoxContainer.ALIGNMENT_CENTER; have.add_child(hv)
+	var big := lbl("지금 코인 %d개" % Store.coins(), f_title, 24, INK); hv.add_child(big); cl_body.set_meta("count", big)
+	var got_free := Store.COIN_START + maxi(0, day - int(c.d0)); var bought := Store._sum(c.get("buy")) + Store._sum(c.get("tbuy"))
+	var used := Store.coin_used(c) + Store._sum(c.get("spent")) + Store._sum(c.get("tspent"))
+	var sums := lbl("받은 무료 코인 %d개 · 산 코인 %d개 · 쓴 코인 %d개" % [got_free, bought, used], f_body, 13, INK, true); hv.add_child(sums); cl_body.set_meta("sums", sums)
+	var next := kst_text(float(day + 1) * 86400.0 - 9.0 * 3600.0)
+	cl_body.add_child(lbl("시각은 모두 한국 시각이에요 · 다음 무료 코인은 %s %s" % [next[0], next[1]], f_body, 12, STEEL, true))
+	# what to show: all, or what came free, what was bought, what was used
+	var tabs := HFlowContainer.new(); tabs.add_theme_constant_override("h_separation", 6); tabs.add_theme_constant_override("v_separation", 6); cl_body.add_child(tabs)
+	for t: Array in CL_TABS:
+		var b := btn(str(t[1]), "ghost", _coinlog_tab.bind(str(t[0]))); b.custom_minimum_size = Vector2(88, 44); b.set_meta("cl", "tab_" + str(t[0])); _tab_look(b, cl_tab == t[0]); tabs.add_child(b)
+	_coinlog_buys()
+	var shown: Array = lines if cl_tab == "all" else lines.filter(func(l): return (CL_KINDS[cl_tab] as Array).has(l.k))
+	if shown.is_empty():
+		var none := "아직 산 코인이 없어요." if cl_tab == "buy" else ("아직 쓴 코인이 없어요. 쓰러졌을 때 10초 안에 코인을 쓰면 그 자리에서 다시 일어나요." if cl_tab == "use" else "")
+		if none != "": cl_body.add_child(lbl(none, f_body, 13, STEEL, true))
+	# each day's heading: what came and went that day (of what is shown)
+	var per_day := {}
+	for l: Dictionary in shown:
+		var dk := coinlog_day(l); var pm: Array = per_day.get(dk, [0, 0])
+		if int(l.n) > 0: pm[0] = int(pm[0]) + int(l.n)
+		else: pm[1] = int(pm[1]) - int(l.n)
+		per_day[dk] = pm
+	var list := vbox(0); list.set_meta("rows", true); cl_body.add_child(list)
+	var at_day := -2
+	for i in mini(cl_show, shown.size()):
+		var l: Dictionary = shown[i]; var dk := coinlog_day(l)
+		if dk != at_day: at_day = dk; list.add_child(_coinlog_head(dk, per_day[dk]))
+		list.add_child(_coinlog_row(l, i))
+	if shown.size() > cl_show:
+		var more := btn("더 보기 · %d줄 남음" % (shown.size() - cl_show), "ghost", _coinlog_more); more.set_meta("cl", "more"); cl_body.add_child(more)
+	if keep != "": _coinlog_refocus.call_deferred(keep)
+
+## the purchases' line: not signed in (they are the account's), on their way, not had (try again)
+func _coinlog_buys() -> void:
+	if not Cloud.enabled() or (cl_tab != "all" and cl_tab != "buy"): return
+	var line := ""; var col := STEEL; var act: Array = []
+	if not Cloud.signed_in(): line = "산 코인은 계정에 들어가요. 로그인하면 산 기록도 볼 수 있어요."; act = [["로그인", open_account]]
+	elif cl_orders.is_empty(): line = "산 코인 기록을 불러오는 중…"
+	elif not bool(cl_orders.get("ok", false)):
+		line = "산 코인 기록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요."; col = ALARM
+		act = [["다시 시도", func() -> void: cl_orders = {}; render_coinlog()]]
+	if line == "": return
+	var row := HFlowContainer.new(); row.add_theme_constant_override("h_separation", 8); row.add_theme_constant_override("v_separation", 8); row.set_meta("buys", true); cl_body.add_child(row)
+	var l := lbl(line, f_body, 13, col, true); l.custom_minimum_size.x = 240.0; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(l)
+	for a: Array in act:
+		var b := btn(str(a[0]), "small", a[1]); b.set_meta("cl", "act_" + str(a[0])); row.add_child(b)
+
+## a day's heading: the day, and what came (+) and went (-) that day
+func _coinlog_head(dk: int, pm: Array) -> Control:
+	var h := hbox(8); h.custom_minimum_size.y = 34.0; h.set_meta("day", dk)
+	var name_l := lbl("시각 모름" if dk < 0 else str(kst_text(float(dk) * 86400.0)[0]), f_bold, 13, STEEL); name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; name_l.size_flags_vertical = Control.SIZE_FILL; h.add_child(name_l)
+	var parts: Array = []
+	if int(pm[0]) > 0: parts.push_back("+%d" % int(pm[0]))
+	if int(pm[1]) > 0: parts.push_back("−%d" % int(pm[1]))
+	var sum_l := lbl("  ".join(parts), f_mono, 12, STEEL); sum_l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; sum_l.size_flags_vertical = Control.SIZE_FILL; h.add_child(sum_l)
+	return h
+
+## a line: its time, what it was (and more of it), how many came (+, the vital green) or went (-, the ink); a coin for those
+## that came. It takes the focus (the arrows, a pad), its ring only for a key's move
+func _coinlog_row(l: Dictionary, i: int) -> Control:
+	var w := coinlog_words(l); var n := int(l.n)
+	var row := PanelContainer.new(); row.focus_mode = Control.FOCUS_ALL; row.set_meta("cl", "row_%d" % i); row.set_meta("line", l)
+	var plain := StyleBoxFlat.new(); plain.bg_color = Color(INK, 0.03 if i % 2 == 0 else 0.0); plain.border_color = LINE; plain.border_width_bottom = 1
+	plain.content_margin_left = 10; plain.content_margin_right = 12; plain.content_margin_top = 7; plain.content_margin_bottom = 7
+	var ring := plain.duplicate(); ring.border_color = SODIUM; ring.set_border_width_all(2); ring.bg_color = Color(SODIUM, 0.08)
+	row.add_theme_stylebox_override("panel", plain)
+	row.focus_entered.connect(func() -> void: if title_keyed: row.add_theme_stylebox_override("panel", ring))
+	row.focus_exited.connect(func() -> void: row.add_theme_stylebox_override("panel", plain))
+	var h := hbox(10); row.add_child(h)
+	var time_l := lbl(str(w[2]) if str(w[2]) != "" else "시각 모름", f_mono if str(w[2]) != "" else f_body, 13, INK if str(w[2]) != "" else STEEL); time_l.custom_minimum_size.x = 78.0; h.add_child(time_l)
+	time_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; time_l.size_flags_vertical = Control.SIZE_FILL
+	var v := vbox(1); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(v)
+	var what := lbl(str(w[0]), f_bold, 14, INK); what.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; what.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_child(what)
+	var sub := lbl(str(w[1]), f_body, 12, STEEL); sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_child(sub)
+	if n > 0:
+		var ic := Control.new(); ic.custom_minimum_size = Vector2(20, 20); ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER; ic.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(ic)
+		ic.draw.connect(func() -> void: coin_draw(ic, ic.size / 2.0, 8.0))
+	var amt := lbl(("+%d" % n) if n > 0 else ("−%d" % -n), f_mono, 17, VITAL if n > 0 else INK); amt.custom_minimum_size.x = 52.0; amt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	amt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; amt.size_flags_vertical = Control.SIZE_FILL; h.add_child(amt)
+	return row
+
+func _coinlog_tab(t: String) -> void:
+	if cl_tab == t: return
+	cl_tab = t; cl_show = CL_PAGE; _opening = true; render_coinlog(); _opening = false   # (another list: from its top)
+	var sc := cl_body.get_parent() as ScrollContainer
+	if sc != null: sc.scroll_vertical = 0
+
+func _coinlog_more() -> void:
+	var was := cl_show; cl_show += CL_PAGE; render_coinlog()
+	_coinlog_refocus.call_deferred("row_%d" % was)   # (on from the first line it brought, where 더 보기 was)
+
+func _coinlog_refocus(key: String) -> void:
+	if cur != "coinlog" or (is_touch and not key_mode): return   # (a finger has no use for the focus: 1.65.0)
+	for n in cl_body.find_children("*", "Control", true, false):
+		if n.has_meta("cl") and str(n.get_meta("cl")) == key and (n as Control).is_visible_in_tree():
+			(n as Control).grab_focus(); return
 
 func _build_account() -> void:
 	var s := sheet("account", "계정", "YRD-ID", 560.0); ac_body = s[1]; ac_msg = s[3]; ac_head = s[0].get_meta("title")
@@ -2498,6 +2675,7 @@ func _account_changed(what: String) -> void:
 		if what == "ask" and not in_stage: open_account()
 	elif cur == "settings": render_settings()
 	elif cur == "coins" and what != "busy": render_coins()   # (signed in or out, the coins come down: 1.86.0)
+	elif cur == "coinlog" and what != "busy": render_coinlog()   # (the same for the coin history: 1.91.0)
 	elif cur == "account" and not Cloud.busy:
 		if what == "sync" and ac_mode != "ask":
 			if ac_state != null: ac_state.text = Cloud.status_text()
