@@ -15150,6 +15150,7 @@ func _lf_breaks(C: Dictionary) -> void:
 func _lf_seeds(C: Dictionary) -> void:
 	var en: Enemies = C.en; var pl: Player = C.pl; var gm: Game = C.gm; var w: World = C.w; var cam: Camera3D = C.cam; var pr: Proj = C.pr
 	var fills: Array = []; var runs: Array = []; var seeds: Array = []; var info: Array = []
+	var tels := {}; var verbs: Array = []; var strikes := {}   # (the warnings shown and the moves begun in the first fight: L-18 over the room's own fight)
 	var keep_shown := KsMatryoshka._shown
 	for pass_i in 2:
 		seed(7203)
@@ -15183,6 +15184,13 @@ func _lf_seeds(C: Dictionary) -> void:
 			if gm.loot != null: gm.loot.update(LF_DT)
 			gm.update(LF_DT)
 			if pl.hp < hp0: hits.push_back([f, hp0 - pl.hp]); hp0 = pl.hp
+			if pass_i == 0 and LivingFx.cur != null:
+				for wd: Dictionary in LivingFx.cur._tels:
+					if not tels.has(int(wd.id)): tels[int(wd.id)] = [str(wd.kind), float(wd.span), float(wd.strike)]
+				for e: Enemies.Foe in en.list:
+					var sk := float(e.k.get("strike", -1.0))
+					if sk > 0.0 and absf(sk - float(strikes.get(e.sid, -1.0))) > 0.000001:
+						strikes[e.sid] = sk; verbs.push_back([e.type, str(e.k.get("verb", "")), WaltzClock.game_t, sk])
 		var out: Array = []; var moved := 0; var hurt := 0
 		var fell := fill.size() - en.list.size()   # (the fallen ones' frames as they come apart are looks: when each is done and goes is not compared, who fell is, by who is left)
 		for e: Enemies.Foe in en.list:
@@ -15201,6 +15209,18 @@ func _lf_seeds(C: Dictionary) -> void:
 		if first == "": first = "sizes %d / %d" % [a.size(), b.size()]
 	check("the living room filled twice from the same seeds: every toy in the same place, facing the same way, as strong (L-33: LivingFoes.rng 7170, fx_rng 7171)",
 		(fills[0] as Array).size() == 100 and fills[0] == fills[1] and seeds == [[7170, 7171], [7170, 7171]], [seeds, (fills[0] as Array).size()])
+	var tel_bad: Array = []; var tel_kinds := {}
+	for id: int in tels:
+		var q: Array = tels[id]; tel_kinds[q[0]] = true
+		var off := absf(float(q[2]) / WaltzClock.BEAT - roundf(float(q[2]) / WaltzClock.BEAT))
+		if float(q[1]) < 0.75 * WaltzClock.BAR - 0.0001 or off > 0.0001: tel_bad.push_back(q)
+	var verb_bad: Array = []; var verb_of := {}
+	for v: Array in verbs:
+		verb_of["%s %s" % [v[0], v[1]]] = int(verb_of.get("%s %s" % [v[0], v[1]], 0)) + 1
+		var off := absf(float(v[3]) / WaltzClock.BEAT - roundf(float(v[3]) / WaltzClock.BEAT))
+		if float(v[3]) - float(v[2]) < 0.75 * WaltzClock.BAR - LF_DT - 0.0001 or off > 0.0001: verb_bad.push_back(v)
+	check("the warnings in the room's own fight (L-18): every warning the toys showed in its first 600 frames (every toy called, you in the room's middle) at least 0.75 bar from its showing to its strike, the strike on a beat; every move they began struck at least 0.75 bar after, on a beat (the clock on play time: no music in the checks)",
+		tels.size() >= 6 and tel_bad.is_empty() and verbs.size() >= 6 and verb_bad.is_empty(), [tels.size(), tel_kinds.keys(), verbs.size(), verb_of, tel_bad.slice(0, 4), verb_bad.slice(0, 4)])
 	check("the looks' numbers from another seed (fx_rng) change nothing of the fight: 600 frames of it (every toy called, you standing in the room's middle and shooting the nearest), every toy where it was, its health and its state, every blow on you the same (L-33)",
 		runs[0] == runs[1] and int(info[0].hits) > 0 and int(info[0].moved) > 0 and int(info[0].hurt) > 0, [info, first])
 
