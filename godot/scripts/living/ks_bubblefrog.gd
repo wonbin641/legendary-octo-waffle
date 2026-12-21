@@ -426,7 +426,9 @@ static func reset() -> void:
 static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, _to: Vector2, _face_yaw: float) -> void:
 	var k := e.k
 	if not e.alive: return
-	var nb := LivingFoes.new_bar(e)   # (every frame, so the bar it sees is always this one)
+	# (every frame, so the bar it sees is always this one; woken, or come near again, in the middle of a bar it waits for the
+	# next downbeat: it decides, and hops, only in a bar's first quarter)
+	var nb := LivingFoes.new_bar(e) and fposmod(WaltzClock.now(), WaltzClock.BAR) < 0.25 * WaltzClock.BAR
 	if bool(k.air): _flight(e, dt); _parts(e); return
 	LivingFoes.ground(e, 0.0, 0.0, dt)
 	var p := t.player; var verb := str(k.verb)

@@ -198,6 +198,7 @@ static func stuff(_e: Enemies.Foe, part: Dictionary) -> Array:
 ## a note of the motif, as the box's own music plays it (an octave up); jammed: a semitone flat
 static func _note(e: Enemies.Foe, i: int, flat := false, slow := 1.0) -> void:
 	var midi: int = MOTIF[clampi(i, 0, 4)][2]
+	e.k.midi = midi - (1 if flat else 0)   # (the note it played last: the checks)
 	LivingFx.sfx_near("toy_jack_tine", e.pos + Vector3(0.0, 1.5, 0.0), 0.75, 0.02, pow(2.0, (midi + 12 - 74 - (1 if flat else 0)) / 12.0) * slow)
 
 static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, _to: Vector2, _face_yaw: float) -> void:
@@ -266,7 +267,7 @@ static func _springs(e: Enemies.Foe, dt: float) -> void:
 	k.bump_v = float(k.bump_v) + ba * dt; k.bump = float(k.bump) + float(k.bump_v) * dt
 	var sv: Vector2 = k.sway_v; var sw: Vector2 = k.sway
 	sv += (-30.0 * sw - 0.9 * sv) * dt
-	if bool(k.out) and LivingFoes.new_beat(e): sv += Vector2(LivingFoes.fx_rng.randf_range(-0.5, 0.5), LivingFoes.fx_rng.randf_range(-0.3, 0.3))
+	if bool(k.out) and LivingFoes.new_beat(e): sv += Vector2(LivingFoes.rng.randf_range(-0.5, 0.5), LivingFoes.rng.randf_range(-0.3, 0.3))   # (the head, its weak spot, sways with it: the game's numbers, L-33)
 	k.sway_v = sv; k.sway = (sw + sv * dt).limit_length(0.5)
 	var ext_to := (1.0 if float(k.vt) < 0.35 else 0.12) if (bool(k.out) and str(k.verb) == "out") else 0.0
 	k.ext = move_toward(float(k.ext), ext_to, dt * (1.0 / POP_TIME if ext_to > float(k.ext) else 1.6))
@@ -310,7 +311,7 @@ static func took(_t: ToyFoes, e: Enemies.Foe, dmg: float, _at: Vector3, _dir: Ve
 		if int(k.crank_hits) >= JAM_HITS:
 			_note(e, int(k.note), true); LivingFx.sfx_near("toy_jack_jam", e.pos, 1.0, 0.05)
 			LivingFoes.cancel(e); k.jam_t = JAM_BARS * WaltzClock.BAR; (e.parts[0] as Dictionary).mult = JAM_MULT; k.bump_v = 2.5
-	if str(part.get("id", "")) == "head": k.sway_v = (k.sway_v as Vector2) + Vector2(LivingFoes.fx_rng.randf_range(-1.5, 1.5), -1.2)
+	if str(part.get("id", "")) == "head": k.sway_v = (k.sway_v as Vector2) + Vector2(LivingFoes.rng.randf_range(-1.5, 1.5), -1.2)   # (as above)
 	return dmg
 
 # ---------------- broken ----------------

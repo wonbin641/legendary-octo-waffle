@@ -33,6 +33,7 @@ const BUTT := {"r": 3.5, "half": 0.8727, "back": 0.6283, "fwd": 0.7854, "dmg": 4
 const SLAM := {"near": 3.5, "far": 9.0, "wait": 4.0, "r": 6.0, "dmg": 25.0, "down": 1.2217}         # 4 bars at 3.5..9 m: r 6, 70°
 const SLAM_AMP := [0.2094, 0.4189, 0.6981]   # its three swings before it: 12, 24, 40 degrees
 const ROLL := {"dmg": 10.0, "kb": 4.0, "gap": 1.0}
+const SLAM_FALL := 0.12                  # its fall starts this long before the beat, so its shoulder meets the floor on it
 const HAIR := "2a1f1c"
 const INSIDE := "d9c4a0"                 # the shell's inside: bare papier-mache
 const WORN := "c79a63"
@@ -251,8 +252,8 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 		else:
 			LivingFoes.ground(e, 0.0, 0.0, dt)
 			k.idle_t = float(k.idle_t) - dt
-			if float(k.idle_t) <= 0.0:   # (a little life where it sits: a nudge now and then)
-				k.idle_t = LivingFoes.fx_rng.randf_range(2.5, 5.0); var a := LivingFoes.fx_rng.randf() * TAU
+			if float(k.idle_t) <= 0.0:   # (a little life where it sits: a nudge now and then. From the game's numbers: its lean moves its parts and bares its base, L-33)
+				k.idle_t = LivingFoes.rng.randf_range(2.5, 5.0); var a := LivingFoes.rng.randf() * TAU
 				k.tv = (k.tv as Vector2) + Vector2(cos(a), sin(a)) * 0.16
 	var L: Vector2 = (k.tilt as Vector2) + (k.drive as Vector2); k.lean = L
 	_parts(e, L); _bell_ring(e, L)
@@ -277,18 +278,19 @@ static func _butt(_t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vecto
 	if float(k.vt) > 1.0: LivingFoes.done(e, 1.2)
 
 ## three swings, bigger each bar, the bell louder each time; on the fourth bar's downbeat it falls 70 degrees toward you and
-## the floor shakes round it (r 6: only for those standing on it: jump on the beat)
+## the floor shakes round it (r 6: only for those standing on it: jump on the beat). Its fall begins SLAM_FALL before the beat,
+## so that it strikes the floor on it (the guide's L-18: a strike within a frame of its warning's beat)
 static func _slam(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 	var k := e.k; var drive: Vector2 = k.drive
 	LivingFoes.ground(e, 0.0, 0.0, dt)
-	if not LivingFoes.due(e):
+	if LivingFoes.left(e) > SLAM_FALL:
 		var n := clampi(ceili(LivingFoes.left(e) / WaltzClock.BAR - 0.001), 1, 3)
 		var amp: float = SLAM_AMP[3 - n]
 		k.drive = drive.lerp(Vector2(0.0, amp * sin(TAU * WaltzClock.bar_f())), 1.0 - exp(-14.0 * dt)); return
-	k.vt = float(k.vt) + dt
+	k.vt = float(k.vt) + dt   # (from its fall's start)
 	if float(k.vt) < 0.45: k.drive = drive.lerp(Vector2(0.0, SLAM.down), 1.0 - exp(-18.0 * dt))
 	else: k.drive = drive.lerp(Vector2.ZERO, 1.0 - exp(-3.0 * dt))
-	if not bool(k.hit_done) and float(k.vt) >= 0.12:
+	if not bool(k.hit_done) and LivingFoes.due(e):
 		k.hit_done = true; LivingFx.sfx_near("toy_tumb_slam", e.pos, 1.0, 0.1); LivingFoes.thud(e.pos, 0.28, 16.0)
 		var p := t.player
 		if LivingFoes.reaches(e.pos, SLAM.r, 1.2) and p.grounded: LivingFoes.hit_you(e, SLAM.dmg, e.pos, 2.5)

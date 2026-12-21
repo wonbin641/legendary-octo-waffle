@@ -122,8 +122,8 @@ static func fire(kind: String, from: Enemies.Foe, at: Vector3, vel: Vector3, opt
 		"ball":
 			s.key = "ball%d" % clampi(int(opts.get("col", 0)), 0, 2); s.dmg = float(opts.get("dmg", BALL.dmg)); s.bounces = 0
 		"bubble":
-			s.key = "bubble"; s.dmg = float(opts.get("dmg", BUBBLE.dmg)); s.ph = LivingFoes.fx_rng.randf_range(0.0, TAU)
-			s.life = BUBBLE.life * LivingFoes.fx_rng.randf_range(0.8, 1.15); s.sz = LivingFoes.fx_rng.randf_range(0.85, 1.2)
+			s.key = "bubble"; s.dmg = float(opts.get("dmg", BUBBLE.dmg)); s.ph = LivingFoes.rng.randf_range(0.0, TAU)   # (its wobble moves it, its life and size
+			s.life = BUBBLE.life * LivingFoes.rng.randf_range(0.8, 1.15); s.sz = LivingFoes.rng.randf_range(0.85, 1.2)   # decide whether it reaches you: the game's numbers, L-33)
 		"flower":
 			s.key = "flower"; s.dmg = float(opts.get("dmg", FLOWER.dmg)); s.curve = float(opts.get("curve", 0.6)); s.hit = false
 			s.out_t = FLOWER.out / maxf(vel.length(), 1.0); s.home = opts.get("home", at); s.spin = LivingFoes.fx_rng.randf_range(0.0, TAU)

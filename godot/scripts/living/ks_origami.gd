@@ -43,6 +43,7 @@ const VOLLEY_REST := 3.0              # bars after a flock's last strike before 
 const CEIL_Y := 41.0                  # the flight's top (the beams 43.4, the ceiling 46)
 const ROOM := 64.0                    # it keeps this far in from the walls (|x|, |z|)
 const NOSE := 0.95                    # its nose ahead of its body's middle (its neck's bend): what goes in
+const NOSE_R := 0.5                   # ...and how near you it strikes you (_touches): it goes so that this reaches you on its beat
 const SHEET := 3.0                    # broken: the square it unfolds to...
 const LEAF_T := 30.0                  # ...lying this long on the floor
 const LEAF_FALL := 1.4; const LEAF_W := 2.6; const LEAF_A := 1.2; const LEAF_TILT := 0.5   # (falling: m/s, its swing's rad/s and reach, its tilt)
@@ -272,7 +273,24 @@ static func flocks_tick(t: ToyFoes, dt: float) -> void:
 		_brain(t, f, dt, now)
 		for e: Enemies.Foe in (f.birds as Array).duplicate():
 			if e.alive: _bird(t, f, e, dt, now)
+	_apart(all)
 	_fire(t, all)
+
+## no two flying nearer each other than SEP (the guide's 6.6), flock or not: their steering keeps them apart, and this makes sure
+## of it after they have all moved (each pair pushed apart half and half, a hair past SEP, over again till none is near)
+static func _apart(all: Array) -> void:
+	var fl: Array = []
+	for e: Enemies.Foe in all:
+		if e.alive and str(e.k.cst) == "fly": fl.push_back(e)
+	for it in 8:
+		var moved := false
+		for i in fl.size():
+			var a: Enemies.Foe = fl[i]
+			for j in range(i + 1, fl.size()):
+				var b: Enemies.Foe = fl[j]; var d := a.pos - b.pos; var l := d.length()
+				if l >= SEP or l < 0.0001: continue
+				var push := d / l * (SEP + 0.002 - l) * 0.5; a.pos += push; b.pos -= push; moved = true
+		if not moved: break
 
 ## a flock's mind: sitting till woken; up off its perch and gathering; in a ring over you, a volley when its turn comes; or,
 ## with you out of sight (or under the console or the coffee table), off in a V from place to place till it sees you again
@@ -523,12 +541,14 @@ static func _aim(e: Enemies.Foe, dt: float, now: float) -> void:
 	e.yaw = lerp_angle(e.yaw, atan2(to.x, to.z), 1.0 - exp(-6.0 * dt))
 	k.tilt = lerpf(float(k.tilt), atan2(-to.y, Vector2(to.x, to.z).length()) * 0.55, 1.0 - exp(-4.0 * dt)); k.roll = float(k.roll) * exp(-5.0 * dt)
 	LivingFx.tel_move(int(k.tel), body, you)
-	if now >= float(k.strike) - maxf(to.length() - NOSE * e.scale, 0.0) / DIVE: _launch(e, body, you)
+	var go := float(k.strike) - maxf(to.length() - NOSE * e.scale - Player.R - NOSE_R, 0.0) / DIVE
+	if now >= go: _launch(e, body, you, now - go)
 
-## down it comes, straight at where you were: where it goes in if it misses is found now (the first thing on its way)
-static func _launch(e: Enemies.Foe, body: Vector3, you: Vector3) -> void:
+## down it comes, straight at where you were: where it goes in if it misses is found now (the first thing on its way). `late`:
+## how long after its time to go this frame is (under a frame): its first step makes that up, so its nose is on its beat
+static func _launch(e: Enemies.Foe, body: Vector3, you: Vector3, late := 0.0) -> void:
 	var k := e.k; var d := you - body; d = d.normalized() if d.length() > 0.01 else Vector3.DOWN
-	k.cst = "dive"; k.ddir = d; k.d0 = body; k.drun = 0.0; k.dhit = false; k.fold = 1.0; k.flap = 0.0; k.trail = 0.0
+	k.cst = "dive"; k.ddir = d; k.d0 = body; k.drun = 0.0; k.dlate = DIVE * maxf(late, 0.0); k.dhit = false; k.fold = 1.0; k.flap = 0.0; k.trail = 0.0
 	var far := 90.0
 	if Phys.raycast_static(body, d, far): far = Phys.rh_t
 	k.dlen = maxf(far - NOSE * e.scale, 0.3)
@@ -537,12 +557,12 @@ static func _launch(e: Enemies.Foe, body: Vector3, you: Vector3) -> void:
 
 static func _dive(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 	var k := e.k; var d: Vector3 = k.ddir; var d0: Vector3 = k.d0; var p := t.player; e.vel = Vector3.ZERO
-	var r0 := float(k.drun); var r1 := minf(r0 + DIVE * dt, float(k.dlen))
+	var r0 := float(k.drun); var r1 := minf(r0 + DIVE * dt + float(k.get("dlate", 0.0)), float(k.dlen)); k.dlate = 0.0
 	if not bool(k.dhit) and p.hp > 0.0:   # its nose along this frame's way: you in reach of it?
 		var n := maxi(1, ceili((r1 - r0) / 0.35))
 		for i in n:
 			var r := lerpf(r0, r1, float(i + 1) / n); var nose := d0 + d * (r + NOSE * e.scale)
-			if _touches(p, nose, 0.5):
+			if _touches(p, nose, NOSE_R):
 				k.dhit = true; _set_body(e, d0 + d * r)
 				LivingFoes.hit_you(e, DIVE_HIT, nose - d * 1.5, 2.0); LivingFoes.thud(nose, 0.07, 5.0)
 				LivingFx.sfx_near("toy_lv_hit_paper", nose, 1.0, 0.03, 0.85)
@@ -602,7 +622,7 @@ static func _hop(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 	if to.length() > 0.2: e.yaw = lerp_angle(e.yaw, atan2(to.x, to.y), 1.0 - exp(-3.0 * dt))
 	var fw := Vector2(sin(e.yaw), cos(e.yaw)) * (WET_SLOW * LivingFoes.quick(e) if to.length() > 1.6 else 0.0)
 	k.hop_t = float(k.hop_t) - dt
-	if float(k.hop_t) <= 0.0 and e.vy == 0.0: k.hop_t = 0.5 + LivingFoes.fx_rng.randf() * 0.2; e.vy = 2.2; e.pos.y += 0.01
+	if float(k.hop_t) <= 0.0 and e.vy == 0.0: k.hop_t = 0.5 + LivingFoes.rng.randf() * 0.2; e.vy = 2.2; e.pos.y += 0.01   # (where it is: the game's numbers, L-33)
 	LivingFoes.ground(e, fw.x, fw.y, dt)
 	k.tilt = lerpf(float(k.tilt), -0.15 if e.vy > 0.0 else 0.1, 1.0 - exp(-8.0 * dt)); k.roll = float(k.roll) * exp(-4.0 * dt)
 	k.flap = 0.25 if e.vy != 0.0 else 0.0; k.fold = 0.0

@@ -549,6 +549,7 @@ static func squads_tick(t: ToyFoes, dt: float) -> void:
 ## woken: all six (the mantel's hold its line; the others set off toward you)
 static func _rouse(t: ToyFoes, sq: Dictionary, men: Array) -> void:
 	sq.st = "hold" if bool(sq.high) else "march"; sq.repath = 0.0; sq.next = WaltzClock.game_t + 0.5; (sq.trail as Array).clear()
+	sq.bar = LivingFoes.bar_n()   # (its first stamp on the next downbeat, not the moment it wakes)
 	for e: Enemies.Foe in men: LivingFoes.wake(t, e)
 static func _go(sq: Dictionary, st: String) -> void:
 	sq.st = st; sq.lost = 0.0; sq.wait = 0.0

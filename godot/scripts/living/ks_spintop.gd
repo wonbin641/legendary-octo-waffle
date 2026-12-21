@@ -269,7 +269,7 @@ static func _rush(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float) -> Vector2
 	if not bool(k.hit_done) and LivingFoes.reaches(e.pos, e.R, 1.2):
 		k.hit_done = true; LivingFoes.hit_you(e, DASH_HIT, e.pos - dir * 0.6, DASH_KB); LivingFoes.thud(e.pos, 0.12, 6.0)
 		LivingFx.sfx_near("toy_top_clash", e.pos, 1.0, 0.05, 0.9)
-		k.rdir = (-dir).rotated(Vector3.UP, R.randf_range(-0.5, 0.5))   # (it glances off you too)
+		k.rdir = (-dir).rotated(Vector3.UP, LivingFoes.rng.randf_range(-0.5, 0.5))   # (it glances off you too: which way, from the game's numbers, L-33)
 	if float(k.run) >= DASH_LEN or float(k.vt) > 3.0: LivingFoes.done(e, 1.5 + LivingFoes.rng.randf())
 	return Vector2(dir.x, dir.z) * DASH
 
@@ -370,8 +370,9 @@ static func took(t: ToyFoes, e: Enemies.Foe, dmg: float, at: Vector3, dir: Vecto
 		if h.length() > 0.01: e.vel += h.normalized() * 4.0
 	return out
 
-## a round glancing off its ring: straight off the ring's face (no chance in it), a streak of light and a ting; it hurts no one
-static func _glance(t: ToyFoes, e: Enemies.Foe, at: Vector3, dir: Vector3) -> void:
+## a round glancing off its ring: straight off the ring's face (no chance in it), a streak of light and a ting; it hurts no one.
+## Its way off (the checks)
+static func _glance(t: ToyFoes, e: Enemies.Foe, at: Vector3, dir: Vector3) -> Vector3:
 	var c := e.pos + Vector3(0.0, RING_Y, 0.0); var n := Vector3(at.x - c.x, 0.0, at.z - c.z)
 	n = n.normalized() if n.length() > 0.01 else -Vector3(dir.x, 0.0, dir.z).normalized()
 	n = (n + Vector3(0.0, clampf((at.y - c.y) * 3.0, -0.6, 0.6), 0.0)).normalized()   # (its bevel: a little up or down off its edge)
@@ -381,6 +382,7 @@ static func _glance(t: ToyFoes, e: Enemies.Foe, at: Vector3, dir: Vector3) -> vo
 	var R := LivingFoes.fx_rng
 	for i in 4: t.brk.bit(at, Color(1.0, 0.8, 0.4), R.randf_range(0.15, 0.3), (r + Vector3(R.randf_range(-0.4, 0.4), R.randf_range(-0.2, 0.4), R.randf_range(-0.4, 0.4))) * R.randf_range(4.0, 8.0), 0.03, 0.0, 9.0, true, 0.5)
 	LivingFx.sfx_near("toy_top_ting", at, 0.8, 0.04)
+	return r
 
 # ---------------- broken ----------------
 ## spun out or shot to pieces: its blur goes, its teal ring comes off and rolls away on its edge, and it begins to lie down

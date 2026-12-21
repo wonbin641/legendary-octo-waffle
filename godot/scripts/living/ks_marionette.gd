@@ -137,7 +137,7 @@ static func rig(_t: ToyFoes, e: Enemies.Foe, opts: Dictionary) -> void:
 	k.fy = 0.0; k.fvy = 0.0; k.hang_l = 8.0; k.bw = Vector3(0.0, 8.0, 0.0); k.rail = ""; k.rr = false; k.ra = Vector3.ZERO; k.rb = Vector3.ZERO
 	k.rlen = 1.0; k.rs = 0.0; k.rs0 = 0.0; k.rv = 0.0; k.land = Vector3.ZERO; k.slack = 0.0; k.slack_until = -1.0; k.spin_until = -1.0
 	k.jn = 0; k.jt = 0; k.shake = 0.0; k.kick = Vector3.ZERO; k.kick_v = Vector3.ZERO; k.jolt = 0.0; k.wbar = -1
-	k.dph = LivingFoes.fx_rng.randf_range(0.0, 3.0); k.pat_ph = LivingFoes.fx_rng.randf_range(0.0, TAU); k.lean = Vector3.ZERO
+	k.dph = LivingFoes.rng.randf_range(0.0, 3.0); k.pat_ph = LivingFoes.rng.randf_range(0.0, TAU); k.lean = Vector3.ZERO   # (its dance moves its head, its patrol where it is: the game's numbers, L-33)
 
 static func stuff(_e: Enemies.Foe, part: Dictionary) -> Array:
 	return ["wood", Color(FACE if str(part.get("id", "")) == "head" else PLUM)]
@@ -394,8 +394,11 @@ static func _choose(t: ToyFoes, e: Enemies.Foe) -> void:
 		k.jn = n; k.jt = 0
 		LivingFx.sfx_near("toy_mar_juggle", _hands_mid(e), 0.4, 0.2, 1.2)
 
-## how many balls it juggles: one fewer for each hand's string cut
-static func _balls(k: Dictionary) -> int: return int(JUGGLE.balls) - int(k.cut[1]) - int(k.cut[2])
+## how many balls it juggles: one fewer for a hand's string cut, none once both are (its hands hang limp: nothing throws them;
+## the guide's table: "cut the hand strings")
+static func _balls(k: Dictionary) -> int:
+	if bool(k.cut[1]) and bool(k.cut[2]): return 0
+	return int(JUGGLE.balls) - int(k.cut[1]) - int(k.cut[2])
 
 static func _start_drop(t: ToyFoes, e: Enemies.Foe) -> void:
 	var k := e.k; var p := t.player
@@ -497,7 +500,7 @@ static func _cut(t: ToyFoes, e: Enemies.Foe, i: int, at: Vector3) -> void:
 		if int(p.get("str", -1)) == i: p.off = true
 	var top := _to_room(e, _bar_pt(e, i)); k.stub[i] = clampf(top.distance_to(at), 0.6, 5.0)
 	LivingFx.sfx_near("toy_mar_snap", at, 0.9, 0.02, SNAP_P[i] * LivingFoes.fx_rng.randf_range(0.97, 1.03))
-	var kv: Vector3 = k.kick_v; k.kick_v = kv + Vector3(LivingFoes.fx_rng.randf_range(-1.2, 1.2), 0.0, LivingFoes.fx_rng.randf_range(-1.2, 1.2) - 1.5)
+	var kv: Vector3 = k.kick_v; k.kick_v = kv + Vector3(LivingFoes.rng.randf_range(-1.2, 1.2), 0.0, LivingFoes.rng.randf_range(-1.2, 1.2) - 1.5)   # (the bar kicked: its other strings with it, the game's numbers, L-33)
 	k.fvy = float(k.fvy) + 1.6   # (it bobs up as the bar lifts)
 	if t.brk != null and t.brk._made < ToyBreak.BURST:
 		for j in 4: t.brk.bit(at, Color("efe6d2"), 0.5, Vector3(LivingFoes.fx_rng.randf_range(-1.5, 1.5), LivingFoes.fx_rng.randf_range(0.5, 2.5), LivingFoes.fx_rng.randf_range(-1.5, 1.5)), 0.025, 0.012, 6.0)

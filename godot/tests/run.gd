@@ -24,7 +24,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "yard", "bath", "living"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "yard", "bath", "living", "lfoes"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -186,7 +186,9 @@ func _only(names: String) -> void:
 			"kitchen": _kitchen()
 			"yard": _yard()
 			"bath": _bath()
-			"living": _living()
+			"living":
+				_living(); _living_foes()
+			"lfoes": _living_foes()   # (the living room's toys alone)
 	_finish()
 
 ## the hand's letters: Jua cut down to the game's own (tools/make_toy_font.py), so a new word on the screen can want a letter
@@ -5618,6 +5620,7 @@ func _ready() -> void:
 	_yard()   # (1.88.0: stage 5-2, the yard, in a world of its own; then the kitchen and the room as they were)
 	_bath()   # (1.89.0: stage 5-3, the bathroom, in a world of its own; then the yard, the kitchen and the room as they were)
 	_living()   # (1.90.0: stage 5-4, the living room, in a world of its own; then the bathroom, the yard, the kitchen and the room as they were)
+	_living_foes()   # (1.90.0: its toys, each kind's rules on the beat of the waltz)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -13527,3 +13530,1398 @@ func _living() -> void:
 		[rll.sig if rll != null else "none", sigl, txl.size(), lit_l])
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
+
+# ---------------- stage 5-4's toys (1.90.0, the owner's guide 11.3: L-17 to L-33) ----------------
+const LF_DT := 1.0 / 60.0
+
+## the living room's toys (L-17 to L-33): the waltz's clock and its warnings, and each kind's own rules, measured on the toys of
+## the room itself (its fight begun as the game begins it), each driven a frame at a time by its own kind's code. Alone too
+## ("-- --only=lfoes"); "living" runs it after the room's own checks
+func _living_foes() -> void:
+	reset_test_state()
+	var keep: Array = [Music.l_on, Music.l_time, Snd.listener, Snd.keep_log]
+	Music.l_on = false   # (the clock reads play time: no music in the checks)
+	_lf_clock()
+	var w := World.new(); add_child(w); w.build_stage(1)
+	var cam := Camera3D.new(); add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr
+	pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
+	gm.begin(20); var K := w.toy as ToyLiving
+	if K != null:
+		var C := {"K": K, "T": en.toys, "en": en, "pl": pl, "pr": pr, "g": g, "gm": gm, "cam": cam, "w": w}
+		Snd.keep_log = true
+		_lf_warnings(C)
+		_lf_tumbler(C)
+		_lf_jackbox(C)
+		_lf_spintop(C)
+		_lf_origami(C)
+		_lf_nutcracker(C)
+		_lf_marionette(C)
+		_lf_ballerina(C)
+		_lf_bubblefrog(C)
+		_lf_matryoshka(C)
+		_lf_breaks(C)
+		_lf_seeds(C)   # (last: it begins the fight twice more, the room built anew)
+	else: check("the living room's toys (L-17 to L-33): the living room built for them", false)
+	Snd.played.clear()
+	Music.l_on = keep[0]; Music.l_time = keep[1]; Snd.listener = keep[2]; Snd.keep_log = keep[3]
+	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
+	reset_test_state()
+
+## the n-th toy of a kind in the fight (in the order they were placed)
+func _lf_of(en: Enemies, type: String, n := 0) -> Enemies.Foe:
+	var i := 0
+	for e: Enemies.Foe in en.list:
+		if e.type != type: continue
+		if i == n: return e
+		i += 1
+	return null
+
+## a frame of the room for the checks: its clock, its warnings and the rest of ToyLiving.update. Its sounds are counted afresh
+## (LivingFx.sfx lets three of a name start in a frame, and the checks' frames all fall in one of the engine's)
+func _lf_frame(C: Dictionary) -> void:
+	LivingFx._sfx_frame = -1
+	(C.K as ToyLiving).update(LF_DT, C.pl)
+
+## a toy's own turn, as Enemies.update gives it (where you are from it)
+func _lf_act(C: Dictionary, e: Enemies.Foe) -> void:
+	var pl: Player = C.pl; var to := Vector2(pl.pos.x - e.pos.x, pl.pos.z - e.pos.z)
+	e.dist = to.length()
+	e.k.ks.act(C.T, e, LF_DT, to.length(), to, atan2(to.x, to.y))
+
+## a warning's record (LivingFx's), or {} once it is gone
+func _lf_tel(id: int) -> Dictionary:
+	if LivingFx.cur == null or id < 0: return {}
+	for wd: Dictionary in LivingFx.cur._tels:
+		if int(wd.id) == id: return wd
+	return {}
+
+## you, standing on the floor `d` m before a toy, facing it, whole (no vest, no helmet: its blows counted as they are)
+func _lf_before(C: Dictionary, e: Enemies.Foe, d: float) -> void:
+	var pl: Player = C.pl
+	pl.reset(e.pos.x + sin(e.yaw) * d, e.pos.z + cos(e.yaw) * d, e.yaw)
+	pl.pos.y = e.pos.y; pl.held = false; Store.save.items.vest = 0; Store.save.items.helmet = 0
+	Snd.listener = pl.pos
+
+## the waltz's clock (L-17): 180 beats a minute in threes, a bar a second, the living set's 32-bar loop; the time to the next
+## beat k from a time: on a beat, just after one, across the loop's end, beat 1 or any beat, at least so far; the music's place
+## read while the set plays, play time else; play time only goes on in play (ToyLiving.update alone moves it, and Main only
+## calls that while you play: not paused, not on the continue screen); and nothing in the room's code keeps a strike as now()
+## and something (the music's place goes round and jumps)
+func _lf_clock() -> void:
+	var ub := [WaltzClock.until_beat_from(0.0, 0, 0.0), WaltzClock.until_beat_from(0.0, 0, 0.75), WaltzClock.until_beat_from(0.01, 0, 0.0),
+		WaltzClock.until_beat_from(1.0 / 3.0, 0, 0.0), WaltzClock.until_beat_from(31.9, 0, 0.0), WaltzClock.until_beat_from(31.9, 0, 0.75),
+		WaltzClock.until_beat_from(31.9, 1, 0.0), WaltzClock.until_beat_from(0.2, -1, 0.0), WaltzClock.until_beat_from(0.5, 2, 0.75)]
+	var want := [0.0, 1.0, 0.99, 2.0 / 3.0, 0.1, 1.1, 1.3 / 3.0, 0.4 / 3.0, 3.5 / 3.0]
+	var ub_ok := true
+	for i in want.size():
+		if absf(float(ub[i]) - float(want[i])) > 0.00001: ub_ok = false
+	var keep: Array = [Music.l_on, Music.l_time, WaltzClock.game_t]
+	Music.l_on = true; Music.l_time = 31.9; WaltzClock.game_t = 100.0
+	var now_music := WaltzClock.now(); var s := WaltzClock.strike_at(0, 0.75 * WaltzClock.BAR)
+	Music.l_time = 0.2; WaltzClock.tick(0.3)   # (the set has gone round: the strike stays where it was in play time)
+	var kept := absf(s - 101.1) < 0.00001 and WaltzClock.game_t < s
+	Music.l_on = false; var now_play := WaltzClock.now()   # (100.3)
+	Music.l_on = keep[0]; Music.l_time = keep[1]; WaltzClock.game_t = keep[2]
+	var ticks: Array = []; var stores: Array = []; var re := RegEx.create_from_string("now\\(\\)\\s*\\+")
+	for dir: String in ["res://scripts", "res://scripts/living"]:
+		for f in DirAccess.get_files_at(dir):
+			if not f.ends_with(".gd"): continue
+			var txt := FileAccess.get_file_as_string(dir + "/" + f)
+			if txt.contains("WaltzClock.tick("): ticks.push_back(f)
+			if (f.begins_with("ks_") or f.begins_with("living") or f == "toy_living.gd" or f == "waltz_clock.gd") and re.search(txt) != null: stores.push_back(f)
+	var main_txt := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var calls := main_txt.count("world.toy.update(")
+	var gate := main_txt.contains("if state == \"playing\" and not hold:\n\t\t\ttick(dt)")
+	check("the waltz's clock (L-17): 180 beats a minute, three a bar, a bar a second, the set's loop 32 bars; the next beat k from a time (on a beat 0, after 0.75 bar 1.0, just after one 0.99, from beat 1 2/3, across the loop's end 0.1 and 1.1, beat 1 there 0.43, any beat 0.13, beat 2 at least 0.75 bar on 1.17); the music's place read while the set plays, play time else, a strike kept in play time across the set's going round; play time moved by ToyLiving.update alone, and that only from Main's tick while you play; no strike kept as now() and something in the room's code",
+		WaltzClock.BPM == 180.0 and WaltzClock.BEATS == 3 and absf(WaltzClock.BAR - 1.0) < 0.000001 and absf(WaltzClock.LOOP - 32.0) < 0.00001 and ub_ok
+		and absf(now_music - 31.9) < 0.00001 and kept and absf(now_play - 100.3) < 0.00001 and ticks == ["toy_living.gd"] and stores.is_empty() and calls == 1 and gate,
+		[ub, now_music, s, ticks, stores, calls, gate])
+
+## the warnings (L-18): a move strikes at least 0.75 bar from its start, however short it asks, on its beat; its warning's dashes
+## are the beats left (at most six), one going out on each beat with a tick (toy_lv_warn_tick) within a frame of it, so it is
+## read by its count and heard, not by its colour alone; at the strike a flash (TEL_FLASH), and gone
+func _lf_warnings(C: Dictionary) -> void:
+	var en: Enemies = C.en; var e := _lf_of(en, "tumbler")
+	WaltzClock.game_t = 40.3   # (0.7 bar before 41's downbeat: too near; the next, 42's)
+	LivingFoes.start(e, "check", 0, 0.1)
+	var s_short := float(e.k.strike); LivingFoes.cancel(e)
+	var runs: Array = []
+	for at: Array in [[40.105, 0.75], [50.005, 3.0]]:   # (off the frames' own steps: no frame lands on a strike to the last bit)
+		WaltzClock.game_t = float(at[0]); Snd.played.clear()
+		var id := LivingFx.telegraph(e.pos, 2.0, WaltzClock.until_beat(0, float(at[1])), "ring")
+		var wd0 := _lf_tel(id); var strike := float(wd0.strike); var slots := int(wd0.slots)
+		var ticks: Array = []; var flash_at := -1.0; var gone_at := -1.0; var dash_bad: Array = []
+		for f in int((strike - WaltzClock.game_t + 0.6) / LF_DT):
+			var n0 := Snd.played.size(); _lf_frame(C)
+			for j in range(n0, Snd.played.size()):
+				if str(Snd.played[j]).begins_with("toy_lv_warn_tick"): ticks.push_back(snappedf(WaltzClock.game_t - strike, 0.0001))
+			var wd := _lf_tel(id)
+			if wd.is_empty():
+				if gone_at < 0.0: gone_at = WaltzClock.game_t
+				continue
+			if float(wd.t) >= 0.0:
+				if flash_at < 0.0: flash_at = WaltzClock.game_t
+				continue
+			var want := clampi(ceili((strike - WaltzClock.game_t) / WaltzClock.BEAT - 0.02), 0, slots)
+			if int(wd.shown) != want or absf(float((wd.m as ShaderMaterial).get_shader_parameter("dashes")) - want) > 0.01: dash_bad.push_back([snappedf(WaltzClock.game_t, 0.001), wd.shown, want])
+		var tick_ok := ticks.size() == slots - 1
+		for i in ticks.size():
+			var beat := -float(slots - 1 - i) * WaltzClock.BEAT   # (the beats before the strike: the dashes going out)
+			if absf(float(ticks[i]) - beat) > LF_DT + 0.0001: tick_ok = false
+		runs.push_back({"slots": slots, "strike": strike, "ticks": ticks, "tick_ok": tick_ok, "dash_bad": dash_bad.slice(0, 4),
+			"flash": snappedf(flash_at - strike, 0.0001), "gone": snappedf(gone_at - flash_at, 0.0001)})
+	var ok := absf(s_short - 42.0) < 0.00001
+	for r: Dictionary in runs:
+		ok = ok and bool(r.tick_ok) and (r.dash_bad as Array).is_empty() and float(r.flash) >= 0.0 and float(r.flash) <= LF_DT + 0.0001 and absf(float(r.gone) - LivingFx.TEL_FLASH) <= LF_DT
+	ok = ok and int(runs[0].slots) == 3 and absf(float(runs[0].strike) - 41.0) < 0.00001 and int(runs[1].slots) == 6 and absf(float(runs[1].strike) - 54.0) < 0.00001
+	check("the warnings (L-18): a move asked to wind up 0.1 bar at 40.3 strikes on 42's downbeat (at least 0.75 bar, on its beat); a warning 0.9 bar long shows three dashes, 4 bars six (no more); one goes out with a tick (toy_lv_warn_tick) within a frame of each beat before the strike, its dashes always the beats left (the shader's too); at the strike a flash within a frame, gone TEL_FLASH after",
+		ok, [s_short, runs])
+
+## the tumbler (L-23, L-22): it swings at its own rate (one swing a bar) and every hit pushes it, its kick the gun's own damage
+## (before its part's x0.35) times how high it struck. Ten head shots of the rifle's 42, one a bar as it swings away from you, rock
+## it past 32 degrees (BARE: its base shows); the same 420 sprayed at its head six a second for ten bars (the guide's "막 쏘아
+## 대면 한쪽으로 조금 기울 뿐": hits at any time, not with its swing) lean it under 12. A water hit (the toy shotgun) leaves it
+## rocking longer: ZETA_WET (a swing x0.88 a bar, x0.73 dry) for WET_T (4 s), then dry. Its base a weak spot only past BARE and
+## turned to you. Its headbutt (you 2.5 m before it at 60.2) leans back over beats 2 and 3 and lands on 61's downbeat within a
+## frame: 45, thrown back; its slam (begun at 70.9) swings 12, 24 and 40 degrees over bars 71, 72 and 73 and strikes the floor on
+## 74's downbeat within a frame: 25 to you standing 5 m off, nothing to you in the air
+func _lf_tumbler(C: Dictionary) -> void:
+	var T: ToyFoes = C.T; var en: Enemies = C.en; var pl: Player = C.pl
+	var e := _lf_of(en, "tumbler"); var k := e.k
+	e.yaw = 0.0; e.g.rotation.y = 0.0; k.verb = ""; k.rest = 0.0
+	var rhythm: Array = []; var stream: Array = []
+	for i in 10: rhythm.push_back([i * 60, 42.0])
+	for i in 60: stream.push_back([i * 10, 7.0])
+	var peak_r := _lf_tumb_swing(e, rhythm, 720); var peak_s := _lf_tumb_swing(e, stream, 720)
+	# water: a shotgun's hit, no push in it; its swing measured bar by bar under its own act (asleep: no nudges, no steps)
+	_lf_before(C, e, 12.0); e.alert = false; k.idle_t = 99.0
+	var ratio := []
+	for wet: bool in [true, false]:
+		k.damp_t = 0.0
+		if wet: KsTumbler.took(T, e, 0.0, e.pos, Vector3(0, 0, -1), false, e.parts[1], "shotgun")
+		var damp0 := float(k.damp_t)
+		k.tilt = Vector2.ZERO; k.tv = Vector2(0.0, 1.0); k.drive = Vector2.ZERO
+		var pk := [0.0, 0.0]
+		for f in 120:
+			_lf_frame(C); _lf_act(C, e); var bi := floori(f / 60.0); pk[bi] = maxf(float(pk[bi]), (k.tilt as Vector2).length())
+		var left := float(k.damp_t)
+		for f in 180: _lf_frame(C); _lf_act(C, e)
+		ratio.push_back([damp0, snappedf(float(pk[1]) / maxf(float(pk[0]), 0.0001), 0.001), snappedf(left, 0.01), float(k.damp_t)])
+	# its base: shown leaning back past BARE with its base to you; not leaning toward you, nor under BARE
+	_lf_before(C, e, 5.0)
+	var shown := []
+	for L: Vector2 in [Vector2(0.0, -0.7), Vector2(0.0, 0.7), Vector2(0.0, -0.4)]:
+		KsTumbler._parts(e, L); shown.push_back(not bool((e.parts[2] as Dictionary).get("off", false)))
+	KsTumbler._parts(e, Vector2.ZERO)
+	# the headbutt
+	k.tilt = Vector2.ZERO; k.tv = Vector2.ZERO; k.drive = Vector2.ZERO; k.damp_t = 0.0; k.band = 0.0; k.verb = ""; k.rest = 0.0
+	e.alert = true; e.los = true; _lf_before(C, e, 2.5); WaltzClock.game_t = 60.2
+	var hp0 := pl.hp; var butt := {"hit": -1.0, "back": 0.0, "strike": -1.0}
+	for f in 70:
+		_lf_frame(C); _lf_act(C, e)
+		if str(k.verb) == "butt": butt.strike = float(k.strike)
+		if float(butt.hit) < 0.0: butt.back = minf(float(butt.back), (k.drive as Vector2).y)
+		if float(butt.hit) < 0.0 and pl.hp < hp0: butt.hit = WaltzClock.game_t; butt.dmg = hp0 - pl.hp; butt.v = pl.vel.length()
+	# the slam: standing, then in the air
+	var slams := []
+	for air: bool in [false, true]:
+		k.tilt = Vector2.ZERO; k.tv = Vector2.ZERO; k.drive = Vector2.ZERO; k.verb = ""; k.rest = 0.0; k.band = KsTumbler.SLAM.wait
+		_lf_before(C, e, 5.0); WaltzClock.game_t = 70.9; hp0 = pl.hp
+		var sl := {"hit": -1.0, "strike": -1.0, "amp": [0.0, 0.0, 0.0], "dmg": 0.0}
+		for f in 240:
+			_lf_frame(C)
+			if air and WaltzClock.game_t > 73.8: pl.grounded = false; pl.pos.y = e.pos.y + 0.7
+			_lf_act(C, e)
+			if str(k.verb) == "slam": sl.strike = float(k.strike)
+			var b := int(floor(WaltzClock.game_t)) - 71
+			if b >= 0 and b < 3 and str(k.verb) == "slam" and LivingFoes.left(e) > KsTumbler.SLAM_FALL: sl.amp[b] = maxf(float(sl.amp[b]), rad_to_deg(absf((k.drive as Vector2).y)))
+			if float(sl.hit) < 0.0 and bool(k.get("hit_done", false)) and str(k.verb) == "slam" and LivingFoes.due(e): sl.hit = WaltzClock.game_t; sl.dmg = hp0 - pl.hp
+		pl.grounded = true; pl.pos.y = e.pos.y
+		slams.push_back(sl)
+	var amp_ok := true
+	for i in 3:
+		var a := float(slams[0].amp[i]); var want := rad_to_deg(float(KsTumbler.SLAM_AMP[i]))
+		if a < want * 0.75 or a > want * 1.05: amp_ok = false
+	var dmul := e.dmg_mul
+	check("the tumbler (L-23): ten head shots of 42 in its swing's time rock it past BARE (32°); the same 420 sprayed at its head six a second for ten bars lean it under 12°",
+		peak_r > rad_to_deg(KsTumbler.BARE) and peak_s < 12.0, [peak_r, peak_s])
+	check("the tumbler (L-23, L-22): a water hit (the toy shotgun) leaves it rocking ZETA_WET for 4 s (its swing x0.88 a bar against x0.73 dry), dry again after; its base a weak spot only leaning past BARE with its base to you; its headbutt leans back to 61's downbeat and lands within a frame of it (45, thrown back); its slam swings 12, 24, 40° over three bars and strikes the floor within a frame of the fourth's downbeat (25 standing), nothing to you in the air",
+		float(ratio[0][0]) == KsTumbler.WET_T and absf(float(ratio[0][1]) - exp(-TAU * KsTumbler.ZETA_WET)) < 0.03 and float(ratio[0][3]) == 0.0
+		and float(ratio[1][0]) == 0.0 and absf(float(ratio[1][1]) - exp(-TAU * KsTumbler.ZETA)) < 0.03
+		and shown == [true, false, false]
+		and absf(float(butt.strike) - 61.0) < 0.00001 and float(butt.hit) >= 61.0 and float(butt.hit) < 61.0 + LF_DT + 0.0001 and float(butt.back) < -0.45
+		and absf(float(butt.get("dmg", 0.0)) - roundf(KsTumbler.BUTT.dmg * dmul)) < 0.01 and float(butt.get("v", 0.0)) > 5.0
+		and absf(float(slams[0].strike) - 74.0) < 0.00001 and float(slams[0].hit) >= 74.0 and float(slams[0].hit) < 74.0 + LF_DT + 0.0001
+		and absf(float(slams[0].dmg) - roundf(KsTumbler.SLAM.dmg * dmul)) < 0.01 and amp_ok and float(slams[1].dmg) == 0.0 and absf(float(slams[1].strike) - 74.0) < 0.00001,
+		[ratio, shown, butt, slams, dmul])
+	k.verb = ""; k.rest = 0.0; e.alert = false; k.tilt = Vector2.ZERO; k.tv = Vector2.ZERO; k.drive = Vector2.ZERO
+
+## the tumbler's swing alone (its spring: KsTumbler._spring, dry) under hits [frame, damage] at its head from in front: its
+## largest lean in degrees
+func _lf_tumb_swing(e: Enemies.Foe, hits: Array, frames: int) -> float:
+	var k := e.k; k.tilt = Vector2.ZERO; k.tv = Vector2.ZERO; k.drive = Vector2.ZERO
+	var head: Dictionary = e.parts[0]; var peak := 0.0; var hi := 0
+	for f in frames:
+		while hi < hits.size() and int(hits[hi][0]) == f:
+			KsTumbler.took(LivingFoes.tf, e, float(hits[hi][1]) * float(head.mult), e.pos + Vector3(0, 2.6, 0), Vector3(0, 0, -1), false, head, "rifle"); hi += 1
+		KsTumbler._spring(e, LF_DT, KsTumbler.ZETA)
+		peak = maxf(peak, (k.tilt as Vector2).length())
+	k.tilt = Vector2.ZERO; k.tv = Vector2.ZERO
+	return rad_to_deg(peak)
+
+## the jack-in-the-box (L-24, L-22): it cranks two bars, its music box playing the waltz's first five notes on their beats (D5 B5
+## A5 G5 D5: MOTIF), and pops on the third bar's downbeat, its gloves out POP_TIME after at where you stood at its last note (40,
+## thrown back); its head a weak spot only out of the box; two hits on its crank as it turns jam it: the note it was on comes a
+## semitone flat, its warning goes, and it sits jammed 4 bars, its box taking x0.6 (x0.15 shut), then x0.15 again
+func _lf_jackbox(C: Dictionary) -> void:
+	var T: ToyFoes = C.T; var en: Enemies = C.en; var pl: Player = C.pl
+	var e := _lf_of(en, "jackbox"); var k := e.k
+	e.alert = true; e.los = true; k.rest = 0.0; k.verb = ""; _lf_before(C, e, 5.0)
+	var head: Dictionary = e.parts[2]; var only: Array[Enemies.Foe] = [e]; var all := en.list
+	var eye := pl.pos + Vector3(0.0, 1.6, 0.0)
+	en.list = only; var shut_hit = en.raycast(eye, (e.pos + Vector3(0.0, 3.6, 0.0) - eye).normalized(), 12.0); en.list = all
+	WaltzClock.game_t = 80.5
+	var notes: Array = []; var pop_t := -1.0; var hit_t := -1.0; var hp0 := pl.hp; var n0 := int(k.note); var crank_strike := -1.0; var out_hit = null; var dmg := 0.0
+	for f in 240:
+		_lf_frame(C); _lf_act(C, e)
+		if str(k.verb) == "crank": crank_strike = float(k.strike)
+		if int(k.note) != n0: n0 = int(k.note); notes.push_back([snappedf(WaltzClock.game_t, 0.001), int(k.get("midi", 0))])
+		if pop_t < 0.0 and bool(k.out): pop_t = WaltzClock.game_t
+		if hit_t < 0.0 and pl.hp < hp0: hit_t = WaltzClock.game_t; dmg = hp0 - pl.hp
+		if out_hit == null and pop_t > 0.0 and WaltzClock.game_t > pop_t + 0.4:
+			en.list = only; out_hit = en.raycast(eye, (en.part_centre(e, head) - eye).normalized(), 12.0); en.list = all
+	var note_ok := notes.size() == 5
+	for i in mini(notes.size(), 5):
+		var m: Array = KsJackbox.MOTIF[i]; var at := 81.0 + float(m[0]) + float(m[1]) / 3.0
+		if absf(float(notes[i][0]) - at) > LF_DT + 0.0001 or int(notes[i][1]) != int(m[2]): note_ok = false
+	# the jam: two hits on its crank after its second note
+	k.verb = ""; k.rest = 0.0; k.out = false; _lf_before(C, e, 5.0); WaltzClock.game_t = 90.5
+	var jam := {"midi": -1, "tel_gone": false, "mult": 0.0, "popped": false, "after": 0.0}
+	var tel_id := -1
+	for f in 360:
+		_lf_frame(C); _lf_act(C, e)
+		if str(k.verb) == "crank": tel_id = int(k.tel)
+		if int(k.note) == 2 and float(jam.mult) == 0.0:
+			var crank: Dictionary = e.parts[1]
+			for i in 2: KsJackbox.took(T, e, 10.0, en.part_centre(e, crank), Vector3(0, 0, -1), false, crank, "rifle")
+			jam.midi = int(k.midi); jam.tel_gone = _lf_tel(tel_id).is_empty() and str(k.verb) == ""; jam.mult = float((e.parts[0] as Dictionary).mult); jam.jam_t = float(k.jam_t)
+		if bool(k.out): jam.popped = true
+		if WaltzClock.game_t > 95.6 and float(jam.after) == 0.0: jam.after = float((e.parts[0] as Dictionary).mult)
+	var dmul := e.dmg_mul
+	check("the jack-in-the-box (L-24, L-22): it cranks two bars, five notes on their beats at the waltz's own pitches (D5 B5 A5 G5 D5), pops within a frame of the third bar's downbeat, its gloves out POP_TIME after (40, at where you stood); its head a weak spot only out of the box; two hits on its crank as it turns: that note a semitone flat, its warning gone, jammed 4 bars with its box at x0.6, no pop, then x0.15 again",
+		note_ok and absf(crank_strike - 83.0) < 0.00001 and pop_t >= 83.0 and pop_t < 83.0 + LF_DT + 0.0001 and hit_t - pop_t >= KsJackbox.POP_TIME - 0.0001 and hit_t - pop_t < KsJackbox.POP_TIME + 2.0 * LF_DT
+		and absf(dmg - roundf(KsJackbox.PUNCH * dmul)) < 0.01 and (shut_hit == null or str((shut_hit.part as Dictionary).get("id", "")) != "head") and out_hit != null and str((out_hit.part as Dictionary).get("id", "")) == "head"
+		and int(jam.midi) == int(KsJackbox.MOTIF[2][2]) - 1 and bool(jam.tel_gone) and float(jam.mult) == KsJackbox.JAM_MULT and absf(float(jam.get("jam_t", 0.0)) - KsJackbox.JAM_BARS) < 0.0001 and not bool(jam.popped) and float(jam.after) == KsJackbox.BOX_MULT,
+		[notes, crank_strike, pop_t, hit_t, dmg, shut_hit.part.id if shut_hit != null else "", out_hit.part.id if out_hit != null else "", jam])
+	k.verb = ""; k.rest = 0.0; e.alert = false; k.jam_t = 0.0; (e.parts[0] as Dictionary).mult = KsJackbox.BOX_MULT
+
+## the battle top (L-25, L-22): its spin S runs down 1.2 a second in the fight, and below 35 it goes to the stadium's bowl (over
+## its rim) and spins up 12 a second there, till 95; at 35 or more a round on its ring glances off (x0.15) straight off the
+## ring's face, the same way for the same shot whatever the effects' dice (a mirror's: no chance in it); from above its sticker
+## takes x2 (from the side it is the ring's edge); under 35 anything takes x1.6; each point taken costs it S (a water hit 8
+## more); its dash comes on a downbeat after its gold line (0.75 bar at least), 30 to you; two tops meeting both lose 10 and fly
+## apart, once
+func _lf_spintop(C: Dictionary) -> void:
+	var T: ToyFoes = C.T; var en: Enemies = C.en; var pl: Player = C.pl
+	var e := _lf_of(en, "spintop"); var e2 := _lf_of(en, "spintop", 1); var k := e.k
+	var home := e.pos; var home2 := e2.pos
+	# running down in the fight (resting: no dash, no bowl)
+	e.alert = true; e.los = false; k.verb = ""; k.rest = 1e9; k.spin = 100.0; _lf_before(C, e, 20.0)
+	for f in 300: _lf_frame(C); _lf_act(C, e)
+	var decay := 100.0 - float(k.spin)
+	# below S_GUARD beside the stadium: to its bowl, over the rim, round in it spinning up, and off at S_FULL
+	e.pos = KsSpintop.STADIUM + Vector3(KsSpintop.BOWL_R + 2.5, 0.0, 0.0); e.vel = Vector3.ZERO; e.vy = 0.0; e.yaw = PI * 0.5
+	k.spin = 30.0; k.rest = 0.0; k.verb = ""; _lf_before(C, e, 20.0)
+	var bowl := {"verb": "", "in_t": -1.0, "gain": 0.0, "full_s": -1.0}; var in_f := -1; var s_in := 0.0
+	for f in 1500:
+		_lf_frame(C); _lf_act(C, e)
+		if f == 0: bowl.verb = str(k.verb)
+		var r := Vector2(e.pos.x - KsSpintop.STADIUM.x, e.pos.z - KsSpintop.STADIUM.z).length()
+		if in_f < 0 and str(k.verb) == "fuel" and r < KsSpintop.BOWL_R - 0.9: in_f = f; s_in = float(k.spin); bowl.in_t = snappedf(f * LF_DT, 0.01)
+		if in_f >= 0 and f == in_f + 60: bowl.gain = snappedf(float(k.spin) - s_in, 0.0001)
+		if f > 0 and str(k.verb) != "fuel": bowl.full_s = snappedf(float(k.spin), 0.0001); bowl.end_t = snappedf(f * LF_DT, 0.01); break
+	# its hits, as Enemies.damage hands them on (a weak spot's at its own x2)
+	e.pos = home; e.vel = Vector3.ZERO; e.vy = 0.0; k.verb = ""; k.rest = 1e9
+	var ring: Dictionary = e.parts[0]; var stk: Dictionary = e.parts[1]
+	var side := Vector3(0.0, 0.0, -1.0); var above := Vector3(0.0, -0.9, -0.3).normalized()
+	var at_ring := e.pos + Vector3(0.0, KsSpintop.RING_Y, 0.8); var at_stk := e.pos + Vector3(0.0, 1.15, 0.0)
+	var hits: Array = []
+	for h: Array in [[80.0, ring, 10.0, false, side, at_ring, "rifle"], [80.0, stk, 20.0, true, above, at_stk, "rifle"], [80.0, stk, 20.0, true, side, at_stk, "rifle"],
+			[30.0, ring, 10.0, false, side, at_ring, "rifle"], [30.0, stk, 20.0, true, above, at_stk, "rifle"], [80.0, ring, 10.0, false, side, at_ring, "shotgun"]]:
+		k.spin = float(h[0])
+		var out := KsSpintop.took(T, e, float(h[2]), h[5], h[4], bool(h[3]), h[1], str(h[6]))
+		hits.push_back([snappedf(out, 0.0001), snappedf(float(h[0]) - float(k.spin), 0.0001)])
+	var want_hits := [[1.5, 0.09], [20.0, 1.2], [1.5, 0.09], [16.0, 0.96], [20.0, 1.2], [1.5, 8.09]]
+	var hits_ok := hits.size() == want_hits.size()
+	for i in mini(hits.size(), want_hits.size()):
+		for j in 2:
+			if absf(float(hits[i][j]) - float(want_hits[i][j])) > 0.0002: hits_ok = false
+	# what a round meets: its ring from the side, its sticker from above
+	var only: Array[Enemies.Foe] = [e]; var all := en.list
+	en.list = only
+	var from_side = en.raycast(e.pos + Vector3(0.0, KsSpintop.RING_Y, 6.0), side, 12.0)
+	var top_eye := e.pos + Vector3(0.0, 6.0, 1.5); var from_above = en.raycast(top_eye, (en.part_centre(e, stk) - top_eye).normalized(), 12.0)
+	en.list = all
+	var parts_hit := [str(from_side.part.id) if from_side != null else "", str(from_above.part.id) if from_above != null else ""]
+	# its glance: a mirror's off the ring's face, whatever the effects' dice
+	k.spin = 80.0
+	var keep_fx := LivingFoes.fx_rng.state; var gl: Array = []
+	for sd: int in [1, 999]:
+		LivingFoes.fx_rng.seed = sd
+		gl.push_back(KsSpintop._glance(T, e, e.pos + Vector3(0.0, KsSpintop.RING_Y, 0.8), side))
+		gl.push_back(KsSpintop._glance(T, e, e.pos + Vector3(0.6, KsSpintop.RING_Y, 0.6), side))
+	LivingFoes.fx_rng.state = keep_fx
+	var gl_ok: bool = (gl[0] as Vector3).is_equal_approx(Vector3(0.0, 0.0, 1.0)) and (gl[1] as Vector3).is_equal_approx(Vector3(1.0, 0.0, 0.0)) and gl[2] == gl[0] and gl[3] == gl[1]
+	# its dash
+	e.pos = home; e.vel = Vector3.ZERO; e.vy = 0.0; k.spin = 80.0; k.verb = ""; k.rest = 0.0; e.alert = true; e.los = true
+	_lf_before(C, e, 8.0); WaltzClock.game_t = 110.4
+	var dash := {"start": -1.0, "strike": -1.0, "span": 0.0, "kind": "", "go": -1.0, "hit": -1.0, "dmg": 0.0}; var hp0 := pl.hp
+	for f in 240:
+		_lf_frame(C); _lf_act(C, e)
+		if str(k.verb) == "rush" and float(dash.strike) < 0.0:
+			var wd := _lf_tel(int(k.tel)); dash.start = WaltzClock.game_t; dash.strike = float(k.strike); dash.span = float(wd.get("span", 0.0)); dash.kind = str(wd.get("kind", ""))
+		if float(dash.go) < 0.0 and float(k.get("vt", 0.0)) > 0.0: dash.go = WaltzClock.game_t
+		if pl.hp < hp0: dash.hit = WaltzClock.game_t; dash.dmg = hp0 - pl.hp; break
+	var st := float(dash.strike)
+	var dash_ok := st > 0.0 and absf(st - roundf(st)) < 0.00001 and float(dash.span) >= 0.75 * WaltzClock.BAR - 0.0001 and str(dash.kind) == "line"
+	dash_ok = dash_ok and float(dash.go) >= st and float(dash.go) < st + LF_DT + 0.0001 and float(dash.hit) > st and float(dash.hit) < st + 1.2
+	dash_ok = dash_ok and absf(float(dash.dmg) - roundf(KsSpintop.DASH_HIT * e.dmg_mul)) < 0.01
+	# two meeting
+	e.pos = home; e2.pos = home + Vector3(e.R + e2.R - 0.2, 0.0, 0.0)
+	for x: Enemies.Foe in [e, e2]: x.k.spin = 60.0; x.k.clash_t = 0.0; x.vel = Vector3.ZERO; x.k.verb = ""
+	KsSpintop.tops_tick(T, LF_DT)
+	var cl := [float(e.k.spin), float(e2.k.spin), float(e.k.clash_t), e.vel.x < -1.0 and e2.vel.x > 1.0]
+	KsSpintop.tops_tick(T, LF_DT)
+	cl.push_back(float(e.k.spin)); cl.push_back(float(e2.k.spin))
+	check("the battle top (L-25, L-22): S runs down 1.2 a second in the fight; below 35 it goes to the stadium's bowl, over the rim, and spins up there 12 a second (10.8 with the fight's 1.2) till 95; on its ring at S 35 or more a round takes x0.15 and glances off a mirror's way, the same for the same shot whatever the effects' dice; from above its sticker x2, from the side its ring's edge; under 35 x1.6; each point costs S (a water hit 8 more); its dash on a downbeat after its gold line (0.75 bar at least), off within a frame of it, 30 to you; two meeting both lose 10 and fly apart, once",
+		absf(decay - 6.0) < 0.001 and str(bowl.verb) == "fuel" and float(bowl.in_t) >= 0.0 and float(bowl.in_t) < 6.0 and absf(float(bowl.gain) - 10.8) < 0.001
+		and float(bowl.full_s) >= KsSpintop.S_FULL and float(bowl.full_s) < KsSpintop.S_FULL + 0.2
+		and hits_ok and parts_hit == ["ring", "sticker"] and gl_ok and dash_ok
+		and float(cl[0]) == 50.0 and float(cl[1]) == 50.0 and float(cl[2]) == KsSpintop.CLASH_GAP and bool(cl[3]) and float(cl[4]) == 50.0 and float(cl[5]) == 50.0,
+		[decay, bowl, hits, parts_hit, gl, dash, cl])
+	for x: Enemies.Foe in [e, e2]:
+		x.k.spin = KsSpintop.S_MAX; x.k.verb = ""; x.k.rest = 0.0; x.k.clash_t = 0.0; x.vel = Vector3.ZERO; x.vy = 0.0; x.alert = false; x.los = false
+	e.pos = home; e2.pos = home2
+
+## the flock on the TV, as flocks_tick flies it (you seen; on open floor, not under the console or the coffee table)
+func _lf_flock(C: Dictionary, f: Dictionary) -> void:
+	_lf_frame(C)
+	for b: Enemies.Foe in f.birds: b.los = true
+	(C.T as ToyFoes).brk.tick(LF_DT)   # (as ToyFoes.tick: the water dries, then the flocks fly)
+	KsOrigami.flocks_tick(C.T, LF_DT)
+
+## the paper cranes (L-26, L-22): one shot downs one (a flame x4, a splash as it comes, the water gun x0.05: it soaks rather than
+## tears); a flock of six never nearer each other than SEP (2 m) as they fly; a volley: three gold lines, each at least 0.75 bar
+## (the first a bar), the three strikes on the bar's three beats, each nose to you within a frame of its beat (14 each); a miss
+## leaves its beak in the floor 2 bars; soaked, it drops and hops after you at 1.5 m/s till its wet is down to DRY_AT (6 s on),
+## then flies again
+func _lf_origami(C: Dictionary) -> void:
+	var T: ToyFoes = C.T; var en: Enemies = C.en; var pl: Player = C.pl
+	var f: Dictionary = {}
+	for g: Dictionary in LivingFoes.flocks:
+		if str(g.anchor) == "tv": f = g
+	if f.is_empty() or (f.birds as Array).size() < KsOrigami.FLOCK:
+		check("the paper cranes (L-26, L-22): the flock on the TV, six of them", false, [LivingFoes.flocks.size()]); return
+	var b0: Enemies.Foe = f.birds[0]; var body: Dictionary = b0.parts[0]
+	var shots := [KsOrigami.took(T, b0, 5.0, b0.pos, Vector3.DOWN, false, body, "pistol"), KsOrigami.took(T, b0, 5.0, b0.pos, Vector3.DOWN, false, {}, "pistol"),
+		KsOrigami.took(T, b0, 5.0, b0.pos, Vector3.DOWN, false, body, "flame"), KsOrigami.took(T, b0, 5.0, b0.pos, Vector3.DOWN, false, body, "shotgun")]
+	# up, round over you, and a volley
+	pl.reset(0.0, -40.0, PI); pl.held = false; Store.save.items.vest = 0; Store.save.items.helmet = 0; Snd.listener = pl.pos
+	WaltzClock.game_t = 120.37
+	KsOrigami._rouse(T, f)
+	var minsep := 99.0; var armed: Array = []; var strikes: Array = []; var spans: Array = []; var hits: Array = []; var hp0 := pl.hp; var arm_t := -1.0
+	for fr in 1200:
+		_lf_flock(C, f)
+		var fl: Array = []
+		for b: Enemies.Foe in f.birds:
+			if b.alive and str(b.k.cst) == "fly": fl.push_back(b)
+		for i in fl.size():
+			for j in range(i + 1, fl.size()): minsep = minf(minsep, (fl[i] as Enemies.Foe).pos.distance_to((fl[j] as Enemies.Foe).pos))
+		for b: Enemies.Foe in f.birds:
+			if str(b.k.cst) == "aim" and not armed.has(b):
+				armed.push_back(b); strikes.push_back(float(b.k.strike)); spans.push_back(snappedf(float(_lf_tel(int(b.k.tel)).get("span", 0.0)), 0.0001))
+				if arm_t < 0.0: arm_t = WaltzClock.game_t
+		if pl.hp < hp0: hits.push_back([WaltzClock.game_t, hp0 - pl.hp]); hp0 = pl.hp
+		if armed.size() >= 3 and hits.size() >= 3: break
+	var order: Array = []   # (armed in the flock's order: its strikes by time)
+	for i in armed.size(): order.push_back([float(strikes[i]), float(spans[i]), (armed[i] as Enemies.Foe).dmg_mul])
+	order.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var vol_ok := order.size() == 3 and hits.size() == 3
+	if vol_ok:
+		var s0 := float(order[0][0])
+		vol_ok = absf(s0 - roundf(s0)) < 0.00001 and s0 - arm_t >= WaltzClock.BAR - 0.0001
+		for i in 3:
+			if absf(float(order[i][0]) - (s0 + i * WaltzClock.BEAT)) > 0.00001 or float(order[i][1]) < 0.75 * WaltzClock.BAR - 0.0001: vol_ok = false
+			if absf(float(hits[i][0]) - float(order[i][0])) > LF_DT + 0.0001: vol_ok = false
+			if absf(float(hits[i][1]) - roundf(KsOrigami.DIVE_HIT * float(order[i][2]))) > 0.01: vol_ok = false
+	var hit_at: Array = []
+	for i in hits.size(): hit_at.push_back(snappedf(float(hits[i][0]) - (float(order[i][0]) if i < order.size() else 0.0), 0.0001))
+	# a miss: the next volley's first, you a step aside as it goes
+	f.next = WaltzClock.game_t; KsOrigami._busy = WaltzClock.game_t
+	var miss := {"dive": -1.0, "stuck": -1.0, "unstick": -1.0, "fly": -1.0}; var mb: Enemies.Foe = null; var p_keep := pl.pos
+	for fr in 900:
+		_lf_flock(C, f)
+		if mb == null:
+			for b: Enemies.Foe in f.birds:
+				if str(b.k.cst) == "dive": mb = b; break
+			if mb != null: miss.dive = WaltzClock.game_t; pl.pos += Vector3(7.0, 0.0, 0.0)
+			continue
+		if float(miss.stuck) < 0.0 and str(mb.k.cst) == "stuck": miss.stuck = WaltzClock.game_t; miss.unstick = float(mb.k.unstick)
+		if float(miss.stuck) >= 0.0 and str(mb.k.cst) == "fly": miss.fly = WaltzClock.game_t; break
+	pl.pos = p_keep
+	var miss_ok := mb != null and float(miss.stuck) > float(miss.dive) and absf(float(miss.unstick) - float(miss.stuck) - KsOrigami.STUCK_BARS * WaltzClock.BAR) < 0.0001
+	miss_ok = miss_ok and float(miss.fly) >= float(miss.unstick) and float(miss.fly) < float(miss.unstick) + LF_DT + 0.0001
+	# soaked: down, hopping after you, up again when dry
+	var wb: Enemies.Foe = null
+	for b: Enemies.Foe in f.birds:
+		if b.alive and str(b.k.cst) == "fly": wb = b; break
+	var wet := {"t0": WaltzClock.game_t, "hop": -1.0, "fly": -1.0, "speed": 0.0}
+	if wb != null:
+		T.brk.wet(wb)
+		var hop_f := -1; var path := 0.0
+		for fr in 600:
+			var was := Vector2(wb.pos.x, wb.pos.z)
+			_lf_flock(C, f)
+			if float(wet.hop) < 0.0 and str(wb.k.cst) == "hop":
+				wet.hop = WaltzClock.game_t; hop_f = fr
+				var away := Vector2(wb.pos.x - pl.pos.x, wb.pos.z - pl.pos.z).normalized()
+				pl.pos = Vector3(wb.pos.x - away.x * 14.0, pl.pos.y, wb.pos.z - away.y * 14.0)   # (you 14 m off: it hops on all the second)
+			if hop_f >= 0 and fr > hop_f + 30 and fr <= hop_f + 90: path += Vector2(wb.pos.x, wb.pos.z).distance_to(was)
+			if hop_f >= 0 and fr == hop_f + 90: wet.speed = snappedf(path, 0.001)
+			if float(wet.hop) >= 0.0 and str(wb.k.cst) == "fly": wet.fly = WaltzClock.game_t; break
+	pl.pos = p_keep
+	var wet_ok := wb != null and float(wet.hop) > float(wet.t0) and float(wet.hop) - float(wet.t0) < 3.0
+	wet_ok = wet_ok and absf(float(wet.speed) - KsOrigami.WET_SLOW * LivingFoes.quick(wb)) < 0.15
+	var dry_in := float(wet.fly) - float(wet.t0) - (ToyBreak.WET_T - KsOrigami.DRY_AT)
+	wet_ok = wet_ok and dry_in > -0.0001 and dry_in < LF_DT + 0.0001
+	# one shot, as a round lands: down
+	var kb: Enemies.Foe = null
+	for b: Enemies.Foe in f.birds:
+		if b.alive and b != wb: kb = b; break
+	var keep_cause := en.cause; en.cause = "pistol"
+	kb.hit_part = kb.parts[0]; kb.hit_at = Engine.get_process_frames()
+	en.damage(kb, 5.0, KsOrigami._body(kb), Vector3.DOWN, false)
+	en.cause = keep_cause
+	check("the paper cranes (L-26, L-22): one shot downs one (a flame x4, a splash as it comes, the water gun x0.05); six flying never nearer each other than SEP; a volley's three gold lines each 0.75 bar or more (the first a bar), its three on the bar's three beats, each nose to you within a frame of its beat (14 each); a miss leaves its beak in the floor 2 bars, then it flies; soaked it drops and hops after you at 1.5 m/s, up again when its wet is down to DRY_AT",
+		float(shots[0]) > b0.hp and float(shots[1]) == 5.0 and float(shots[2]) == 20.0 and absf(float(shots[3]) - 0.25) < 0.0001 and not kb.alive
+		and minsep >= KsOrigami.SEP - 0.0001 and vol_ok and miss_ok and wet_ok,
+		[shots, snappedf(minsep, 0.001), strikes, spans, hit_at, miss, wet, kb.alive])
+
+## a nutcracker squad's frame: the room, its shots, its drums and volleys (LivingFoes.tick's), then each man's own turn
+func _lf_squad(C: Dictionary, sq: Dictionary) -> void:
+	_lf_frame(C)
+	LivingShots.tick(C.T, LF_DT)
+	KsNutcracker.squads_tick(C.T, LF_DT)
+	for e: Enemies.Foe in KsNutcracker._men(sq): _lf_act(C, e)
+
+## the sounds of a name heard this frame on (Snd.played from n0): their times
+func _lf_heard(n0: int, name: String, into: Array) -> void:
+	for j in range(n0, Snd.played.size()):
+		if str(Snd.played[j]).begins_with(name): into.push_back(snappedf(WaltzClock.game_t, 0.0001))
+
+## the nutcrackers (L-27): marching, a stamp on each downbeat; in line, the drum rolls a bar and the three muskets fire together
+## on the next downbeat (a gold glint the while, a bar at least), a volley every two bars; a cork flies out its 18 m and its
+## string yanks it home; the guards' sabres turn a shot from the front (within 60°) on beats 1 and 2, not on beat 3, from behind,
+## at the lever, nor while asleep or lunging; the drummer broken, the squad loses the beat: no roll, each musket on its own
+## beat, its aim 1.6 times wider
+func _lf_nutcracker(C: Dictionary) -> void:
+	var T: ToyFoes = C.T; var en: Enemies = C.en; var pl: Player = C.pl
+	var sq: Dictionary = {}
+	for s: Dictionary in LivingFoes.squads:
+		if str(s.anchor) == "rug_mid": sq = s
+	if sq.is_empty() or KsNutcracker._men(sq).size() < 6:
+		check("the nutcrackers (L-27): the squad on the rug, six of them", false, [LivingFoes.squads.size()]); return
+	var men: Array = KsNutcracker._men(sq); var c0: Vector3 = sq.c
+	Store.save.items.vest = 0; Store.save.items.helmet = 0; LivingShots.clear()
+	# marching: woken, you far up the rug (out of its sight), a stamp on each downbeat
+	pl.reset(-2.0, -36.0, 0.0); pl.pos.y = 0.25; WaltzClock.game_t = 150.2
+	for e: Enemies.Foe in men: e.los = false
+	KsNutcracker._rouse(T, sq, men)
+	for e: Enemies.Foe in men: e.los = false
+	var stamps: Array = []
+	for f in 200:
+		Snd.listener = (sq.c as Vector3) + Vector3(0.0, 1.0, 0.0); var n0 := Snd.played.size()
+		_lf_squad(C, sq); _lf_heard(n0, "toy_nut_stamp", stamps)
+	var stamp_ok := stamps.size() == 3 and str(sq.st) == "march"
+	for i in stamps.size():
+		if absf(float(stamps[i]) - (151.0 + i)) > LF_DT + 0.0001 or float(stamps[i]) < 151.0 + i: stamp_ok = false
+	# in line before you, 8 m off: the drum's bar, the volley on the downbeat after it, the next two bars on
+	sq.c = c0; sq.head = 0.0; (sq.trail as Array).clear()
+	for e: Enemies.Foe in men: e.pos = e.k.home; e.yaw = 0.0; e.vel = Vector3.ZERO; e.k.verb = ""; e.k.rest = 0.0; e.alert = true; e.los = true
+	pl.reset(c0.x, c0.z + 8.0, PI); pl.pos.y = c0.y; Snd.listener = pl.pos
+	WaltzClock.game_t = 160.4; KsNutcracker._go(sq, "hold"); sq.fire_at = -1.0; sq.next = 0.0; LivingShots.clear()
+	var rolls: Array = []; var pops: Array = []; var aims: Array = []; var hp0 := pl.hp; var hits: Array = []; var corks: Array = []; var cork_ids := {}
+	for f in 270:
+		var n0 := Snd.played.size()
+		_lf_squad(C, sq)
+		for e: Enemies.Foe in men: e.los = true
+		_lf_heard(n0, "toy_nut_drum_roll", rolls); _lf_heard(n0, "toy_nut_cork_pop", pops)
+		for s: Dictionary in LivingShots.list:
+			if str(s.k) == "cork" and s.from != null and not cork_ids.has(int(s.id)):
+				cork_ids[int(s.id)] = true; corks.push_back([int((s.from as Enemies.Foe).k.slot), snappedf(WaltzClock.game_t, 0.0001)])
+		for e: Enemies.Foe in men:
+			if str(e.k.verb) == "aim" and not aims.any(func(a: Array) -> bool: return int(a[0]) == int(e.k.slot) and absf(float(a[1]) - float(e.k.strike)) < 0.001):
+				aims.push_back([int(e.k.slot), float(e.k.strike), snappedf(float(_lf_tel(int(e.k.tel)).get("span", 0.0)), 0.0001), str(_lf_tel(int(e.k.tel)).get("kind", ""))])
+		if pl.hp < hp0: hits.push_back(snappedf(hp0 - pl.hp, 0.01)); hp0 = pl.hp
+	var F := float(aims[0][1]) if not aims.is_empty() else -1.0
+	# (its three pops in one frame are one sound: LivingFx.sfx_near's voice limit; each volley heard, nothing between)
+	var vol_ok := aims.size() == 6 and absf(F - roundf(F)) < 0.00001 and rolls.size() == 2 and corks.size() == 6 and not pops.is_empty()
+	if vol_ok:
+		for i in 6:
+			var want := F + (0.0 if i < 3 else 2.0 * WaltzClock.BAR)
+			if absf(float(aims[i][1]) - want) > 0.00001 or float(aims[i][2]) < WaltzClock.BAR - 0.0001 or str(aims[i][3]) != "glint": vol_ok = false
+			if float(corks[i][1]) < want or float(corks[i][1]) > want + LF_DT + 0.0001: vol_ok = false
+		for v: float in [F, F + 2.0 * WaltzClock.BAR]:
+			if not pops.any(func(t: float) -> bool: return t >= v and t <= v + LF_DT + 0.0001): vol_ok = false
+		for t: float in pops:
+			if not (t >= F and t <= F + LF_DT + 0.0001) and not (t >= F + 2.0 and t <= F + 2.0 + LF_DT + 0.0001): vol_ok = false
+		var slots := {}
+		for c: Array in corks: slots[int(c[0])] = int(slots.get(int(c[0]), 0)) + 1
+		if slots != {3: 2, 4: 2, 5: 2}: vol_ok = false
+		for i in 2:
+			var want := F - WaltzClock.BAR + i * 2.0 * WaltzClock.BAR
+			if float(rolls[i]) < want or float(rolls[i]) > want + LF_DT + 0.0001: vol_ok = false
+	var hit_ok := not hits.is_empty(); var unit := roundf(KsNutcracker.CORK.dmg * (men[0] as Enemies.Foe).dmg_mul)
+	for h in hits:   # (two corks of a volley may land in one frame)
+		if absf(float(h) / unit - roundf(float(h) / unit)) > 0.001 or float(h) < unit - 0.01: hit_ok = false
+	# a cork out its length and home on its string (up over the room: nothing in its way)
+	var mk := KsNutcracker._man(sq, 4); LivingShots.clear(); pl.reset(c0.x + 30.0, c0.z - 30.0, 0.0); pl.pos.y = c0.y
+	var mz := LivingFoes.world_of(mk, mk.muzzle); var cd := Vector3(0.0, 0.6, 0.8)
+	for d: Vector3 in [Vector3(0.0, 0.6, 0.8), Vector3(0.8, 0.6, 0.0), Vector3(-0.8, 0.6, 0.0), Vector3(0.0, 0.6, -0.8), Vector3(0.6, 0.8, 0.0), Vector3(0.0, 0.8, 0.6)]:
+		if not LivingShots._wall(mz, mz + d * (float(KsNutcracker.CORK.range) + 1.0), LivingShots.CORK.r): cd = d; break
+	var cs := LivingShots.fire("cork", mk, mz, cd * float(KsNutcracker.CORK.speed), {"dmg": 18.0, "range": float(KsNutcracker.CORK.range)})
+	var far := 0.0; var home_t := -1.0
+	for f in 120:
+		LivingShots.tick(T, LF_DT)
+		if not LivingShots.list.has(cs): home_t = (f + 1) * LF_DT; break
+		far = maxf(far, (cs.p as Vector3).distance_to(mz))
+	var cork_ok := far >= float(KsNutcracker.CORK.range) and far < float(KsNutcracker.CORK.range) + float(KsNutcracker.CORK.speed) * LF_DT + 0.01
+	var home_at := float(KsNutcracker.CORK.range) / float(KsNutcracker.CORK.speed) + float(LivingShots.CORK.back)
+	cork_ok = cork_ok and home_t >= home_at - LF_DT and home_t < home_at + 3.0 * LF_DT
+	# the guards' sabres
+	var g := KsNutcracker._man(sq, 1); var mus := KsNutcracker._man(sq, 3); g.yaw = 0.0; mus.yaw = 0.0
+	var body: Dictionary = g.parts[3]; var lever: Dictionary = g.parts[2]; var at := g.pos + Vector3(0.0, 1.55, 0.6)
+	var front := Vector3(0.0, 0.0, -1.0)
+	var off_by := func(deg: float) -> Vector3: return -Vector3(sin(deg_to_rad(deg)), 0.0, cos(deg_to_rad(deg)))
+	var par: Array = []
+	for c: Array in [[160.1, g, body, front, ""], [160.4, g, body, front, ""], [160.75, g, body, front, ""], [160.1, g, body, -front, ""], [160.1, g, lever, front, ""],
+			[160.1, g, body, off_by.call(50.0), ""], [160.1, g, body, off_by.call(70.0), ""], [160.1, mus, mus.parts[3], front, ""], [160.1, g, body, front, "post"], [160.1, g, body, front, "lunge"]]:
+		WaltzClock.game_t = float(c[0]); var who: Enemies.Foe = c[1]
+		var keep_st := str(sq.st); var keep_v := str(who.k.verb)
+		if str(c[4]) == "post": sq.st = "post"
+		if str(c[4]) == "lunge": who.k.verb = "lunge"
+		par.push_back(KsNutcracker.took(T, who, 10.0, at, c[3], false, c[2], "rifle"))
+		sq.st = keep_st; who.k.verb = keep_v
+	var par_ok := par == [-1.0, -1.0, 10.0, 10.0, 10.0, -1.0, 10.0, 10.0, 10.0, 10.0]
+	# its aim out of step: the same draws, 1.6 times as wide
+	var keep_rng := LivingFoes.rng.state; var ratios: Array = []
+	for sd: int in [3, 17, 29]:
+		var ang: Array = []
+		for ragged: bool in [false, true]:
+			LivingShots.clear(); LivingFoes.rng.seed = sd
+			KsNutcracker._fire(mus, sq, ragged)
+			var s0: Dictionary = LivingShots.list.back() if not LivingShots.list.is_empty() else {}
+			var aim_d := (LivingFoes.you() - LivingFoes.world_of(mus, mus.muzzle)).normalized()
+			ang.push_back((s0.get("v", aim_d) as Vector3).normalized().angle_to(aim_d))
+		ratios.push_back(snappedf(float(ang[1]) / maxf(float(ang[0]), 1e-9), 0.0001))
+	LivingFoes.rng.state = keep_rng; LivingShots.clear()
+	var ratio_ok := true
+	for r in ratios:
+		if absf(float(r) - KsNutcracker.RAGGED) > 0.01: ratio_ok = false
+	# the drummer broken: out of step, each musket on its own
+	WaltzClock.game_t = 170.2; sq.next = 0.0; sq.fire_at = -1.0; sq.head = 0.0; sq.c = c0; LivingShots.clear()
+	pl.reset(c0.x, c0.z + 8.0, PI); pl.pos.y = c0.y; Snd.listener = pl.pos
+	for e: Enemies.Foe in men: e.pos = e.k.home; e.yaw = 0.0; e.vel = Vector3.ZERO; e.k.verb = ""; e.k.rest = 0.0; e.alert = true; e.los = true
+	var drum: Enemies.Foe = sq.drum; var keep_cause := en.cause; en.cause = "rifle"
+	drum.hit_part = drum.parts[3]; drum.hit_at = Engine.get_process_frames(); en.damage(drum, 999.0, drum.pos + Vector3(0.0, 1.5, 0.0), front, false)
+	en.cause = keep_cause
+	var shots: Array = []; var rolls2: Array = []; var seen_ids := {}
+	for f in 480:
+		var n0 := Snd.played.size()
+		_lf_squad(C, sq)
+		for e: Enemies.Foe in KsNutcracker._men(sq): e.los = true
+		_lf_heard(n0, "toy_nut_drum_roll", rolls2)
+		for s: Dictionary in LivingShots.list:
+			if str(s.k) == "cork" and not seen_ids.has(int(s.id)) and s.from != null: seen_ids[int(s.id)] = true; shots.push_back([(s.from as Enemies.Foe).k.slot, snappedf(WaltzClock.game_t, 0.0001)])
+	var who_shot := {}; var times := {}; var beats := {}
+	for s: Array in shots:
+		who_shot[int(s[0])] = true; times[snappedf(float(s[1]), 0.001)] = true
+		beats[posmod(roundi((float(s[1]) - LF_DT * 0.5) / WaltzClock.BEAT), 3)] = true
+	var rag_ok := not drum.alive and bool(sq.ragged) and sq.drum == null and rolls2.is_empty() and who_shot.size() == 3 and shots.size() >= 4
+	rag_ok = rag_ok and times.size() * 3 > shots.size() and (beats.has(1) or beats.has(2))
+	check("the nutcrackers (L-27): marching, a stamp within a frame of each downbeat; in line, the drum rolls a bar and the three muskets fire together within a frame of the next downbeat (their gold glint a bar at least), again two bars on, a cork 18 each; a cork flies out its 18 m and its string yanks it home; the guards turn a shot from the front within 60° on beats 1 and 2 (not beat 3, from behind, the lever, asleep or lunging, nor a musket); the drummer broken: no roll, each musket on its own, its aim 1.6 times as wide",
+		stamp_ok and vol_ok and hit_ok and cork_ok and par_ok and ratio_ok and rag_ok,
+		[stamps, F, aims, rolls, pops, corks, hits, cd, snappedf(far, 0.01), snappedf(home_t, 0.001), par, ratios, shots, beats.keys(), rolls2.size()])
+	LivingShots.clear()
+
+## the marionettes (L-28, L-22): each string goes to one shot (a hit on it 0.12 wide, never its health), and with it what it held:
+## a hand's, a ball (both: no juggling); its head's, its lobs land three times as wide; a knee's, its drop lands 1.5 m off (each);
+## all five, it falls; its body and head x0.6
+func _lf_marionette(C: Dictionary) -> void:
+	var T: ToyFoes = C.T; var en: Enemies = C.en; var pl: Player = C.pl
+	var e := _lf_of(en, "marionette"); var e2 := _lf_of(en, "marionette", 1); var k := e.k
+	KsMarionette.pose(T, e, 0.0); KsMarionette.pose(T, e2, 0.0)
+	var only: Array[Enemies.Foe] = [e]; var all := en.list; en.list = only
+	# a string's reach (0.12) and its body's x0.6, each part alone
+	var sp: Dictionary = e.parts[3]; var a := en.part_centre(e, sp); var b := en.part_end(e, sp)
+	var ax := (b - a).normalized(); var side := ax.cross(Vector3.RIGHT if absf(ax.x) < 0.9 else Vector3.FORWARD).normalized()
+	var across := side.cross(ax).normalized(); var m := (a + b) * 0.5; var reach: Array = []
+	for p: Dictionary in e.parts: p.off2 = p.get("off", false); p.off = not is_same(p, sp)
+	for off: float in [0.10, 0.14]:
+		var r = en.raycast(m + across * off * e.scale - side * 6.0, side, 12.0)
+		reach.push_back(r != null and is_same(r.part, sp))
+	var mults: Array = []
+	for i in 2:
+		var bp: Dictionary = e.parts[i]
+		for p: Dictionary in e.parts: p.off = not is_same(p, bp)
+		var c := en.part_centre(e, bp); var r = en.raycast(c + Vector3(0.0, 0.0, 5.0), Vector3(0.0, 0.0, -1.0), 10.0)
+		mults.push_back(float(r.mult) if r != null else 0.0)
+	for p: Dictionary in e.parts: p.off = bool(p.off2); p.erase("off2")
+	en.list = all
+	var strings: Array = []
+	for p: Dictionary in e.parts:
+		if p.has("str"): strings.push_back(p)
+	var hp0 := e.hp; var cuts: Array = []
+	# its head's string: its lobs three times as wide (the same draws)
+	pl.reset(e.pos.x + 6.0, e.pos.z, 0.0); pl.pos.y = e.pos.y - 5.0; pl.vel = Vector3.ZERO; e.los = true; e.alert = true
+	var keep_rng := LivingFoes.rng.state; var offs: Array = []
+	for cut_head: bool in [false, true]:
+		if cut_head: cuts.push_back(KsMarionette.took(T, e, 10.0, en.part_centre(e, strings[0]), Vector3.DOWN, false, strings[0], "rifle"))
+		LivingShots.clear(); LivingFoes.rng.seed = 11
+		KsMarionette._throw(T, e, 0)
+		var v: Vector3 = (LivingShots.list.back() as Dictionary).v
+		var from: Vector3 = KsMarionette._hands(e)[0]; var g := float(LivingShots.BALL.g); var tgt := pl.pos + Vector3(0.0, 0.9, 0.0)
+		var dh := Vector2(tgt.x - from.x, tgt.z - from.z).length(); var up := maxf(maxf(1.2, 0.25 * dh), tgt.y - from.y + 1.0)
+		var t_up := sqrt(2.0 * up / g); var TT := t_up + sqrt(2.0 * maxf(from.y + up - tgt.y, 0.05) / g)
+		offs.push_back(Vector2(v.x - (tgt.x - from.x) / TT, v.z - (tgt.z - from.z) / TT) * TT)
+	LivingFoes.rng.state = keep_rng; LivingShots.clear()
+	var lob_ok := (offs[0] as Vector2).length() > 0.01 and (offs[0] as Vector2).length() <= KsMarionette.AIM_ERR + 0.001 and ((offs[1] as Vector2) - (offs[0] as Vector2) * 3.0).length() < 0.001
+	# its hands' strings: a ball fewer each, then none to throw
+	k.verb = ""; k.rest = 0.0; KsMarionette._choose(T, e); var juggled := str(k.verb) == "juggle"; LivingFoes.cancel(e)
+	var balls: Array = []
+	for i in [1, 2]:
+		cuts.push_back(KsMarionette.took(T, e, 10.0, en.part_centre(e, strings[i]), Vector3.DOWN, false, strings[i], "rifle")); balls.push_back(KsMarionette._balls(k))
+	k.verb = ""; k.rest = 0.0; KsMarionette._choose(T, e); var no_juggle := str(k.verb) == ""; LivingFoes.cancel(e)
+	# a knee's: its drop off by 1.5 m (the other marionette: both, 3 m)
+	pl.reset(0.0, 0.0, 0.0); var drops: Array = []
+	cuts.push_back(KsMarionette.took(T, e, 10.0, en.part_centre(e, strings[3]), Vector3.DOWN, false, strings[3], "rifle"))
+	KsMarionette._start_drop(T, e); drops.push_back(snappedf(Vector2((k.land as Vector3).x - pl.pos.x, (k.land as Vector3).z - pl.pos.z).length(), 0.001))
+	LivingFoes.cancel(e); k.mst = "hunt"
+	var again := KsMarionette.took(T, e, 10.0, en.part_centre(e, strings[3]), Vector3.DOWN, false, strings[3], "rifle")
+	var alive4 := e.alive and is_equal_approx(e.hp, hp0) and int(k.ncut) == 4
+	for i in [3, 4]: KsMarionette.took(T, e2, 10.0, en.part_centre(e2, e2.parts[2 + i]), Vector3.DOWN, false, e2.parts[2 + i], "rifle")
+	KsMarionette._start_drop(T, e2); drops.push_back(snappedf(Vector2((e2.k.land as Vector3).x - pl.pos.x, (e2.k.land as Vector3).z - pl.pos.z).length(), 0.001))
+	LivingFoes.cancel(e2); e2.k.mst = "hunt"
+	# the last: it falls
+	cuts.push_back(KsMarionette.took(T, e, 10.0, en.part_centre(e, strings[4]), Vector3.DOWN, false, strings[4], "rifle"))
+	var offs_r: Array = []
+	for o: Vector2 in offs: offs_r.push_back([snappedf(o.x, 0.0001), snappedf(o.y, 0.0001)])
+	check("the marionettes (L-28, L-22): a shot within 0.12 of a string cuts it (0.14 misses), one shot each and never its health; a hand's string a ball fewer (both: no juggling); its head's, its lobs land three times as wide; a knee's, its drop 1.5 m off (both, 3 m); all five cut, it falls; its body and head x0.6",
+		reach == [true, false] and mults == [0.6, 0.6] and cuts == [-1.0, -1.0, -1.0, -1.0, 0.0] and again == -1.0 and alive4 and lob_ok and juggled and balls == [2, 0] and no_juggle
+		and absf(float(drops[0]) - KsMarionette.FOOT_OFF) < 0.01 and absf(float(drops[1]) - 2.0 * KsMarionette.FOOT_OFF) < 0.01 and not e.alive and e2.alive,
+		[reach, mults, cuts, again, offs_r, juggled, balls, no_juggle, drops, e.alive])
+
+## a ballerina's frame: the room, her turn, her pose
+func _lf_bal(C: Dictionary, b: Enemies.Foe) -> void:
+	_lf_frame(C); b.los = true; _lf_act(C, b); KsBallerina.pose(C.T, b, LF_DT)
+
+## you looking at a point, turned `off` degrees to the side of it
+func _lf_look(pl: Player, at: Vector3, off: float) -> void:
+	var d := (at - (pl.pos + Vector3(0.0, Player.EYE, 0.0))).normalized()
+	pl.yaw = atan2(-d.x, -d.z) + deg_to_rad(off); pl.pitch = asin(clampf(d.y, -1.0, 1.0))
+
+## the ballerina (L-29): the toys within 14 m of her (on the floor plan) quicker x1.25 and resting a fifth less, their warnings
+## still 0.75 bar at least; 60 within a second shuts her lid till a downbeat 2 bars on (59, or 60 over more than a second, not;
+## shut, her dancer out of reach and her box x0.1, no glint; it opens within a frame of that downbeat); three hits on her key
+## wind her down 4 bars (her music off, no glint, x2), then she winds up again; her mirror flashes on a downbeat after its
+## gold glint, dazzling you only looking within 40 degrees of her (30 yes, 50 no), never two within 3 s, a glint 2 bars apart
+## at least
+func _lf_ballerina(C: Dictionary) -> void:
+	var T: ToyFoes = C.T; var en: Enemies = C.en; var pl: Player = C.pl
+	var b := _lf_of(en, "ballerina"); var k := b.k
+	b.hp = b.max_hp; b.alert = true; b.los = true; LivingFoes.cancel(b); k.rest = 0.0
+	k.shut_until = 0.0; k.wound_until = 0.0; k.hit_log = []; k.key_hits = 0
+	var box: Dictionary = b.parts[1]; var key: Dictionary = b.parts[3]; var dancer: Dictionary = b.parts[0]
+	# her music
+	KsBallerina.music_tick(T, LF_DT)
+	var A := _lf_of(en, "jackbox", 2); var B := _lf_of(en, "jackbox", 3); var keep := [A.pos, B.pos, A.k.buff, B.k.buff]
+	var far_at := Vector3.INF
+	for i in 16:
+		var a := TAU * i / 16.0; var q := b.pos + Vector3(cos(a), 0.0, sin(a)) * 17.0
+		if absf(q.x) < ToyLiving.HALF - 2.0 and absf(q.z) < ToyLiving.HALF - 2.0 and not KsBallerina.in_music(T, q): far_at = q; break
+	var near_at := Vector3(b.pos.x + 9.0, A.pos.y, b.pos.z - 6.0)
+	A.pos = near_at
+	if far_at != Vector3.INF: B.pos = Vector3(far_at.x, B.pos.y, far_at.z)
+	A.k.buff_t = 0.0; B.k.buff_t = 0.0; LivingFoes.tick(T, LF_DT)
+	var buffs := [float(A.k.buff), float(B.k.buff), LivingFoes.quick(A)]
+	WaltzClock.game_t = 200.2
+	LivingFoes.done(A, 1.0); LivingFoes.done(B, 1.0)
+	var rests := [snappedf(float(A.k.rest) - 200.2, 0.0001), snappedf(float(B.k.rest) - 200.2, 0.0001)]
+	LivingFoes.start(A, "probe", 0, 0.1, "ring", A.pos, 1.0)
+	var probe := [snappedf(float(A.k.strike) - 200.2, 0.0001), snappedf(float(_lf_tel(int(A.k.tel)).get("span", 0.0)), 0.0001)]
+	LivingFoes.cancel(A); A.k.rest = 0.0; B.k.rest = 0.0
+	A.pos = keep[0]; B.pos = keep[1]; A.k.buff = keep[2]; B.k.buff = keep[3]; A.k.buff_t = 0.5; B.k.buff_t = 0.5
+	var aura_ok := far_at != Vector3.INF and buffs == [LivingFoes.AURA, 1.0, LivingFoes.AURA] and rests == [0.8, 1.0]
+	aura_ok = aura_ok and float(probe[0]) >= 0.75 * WaltzClock.BAR - 0.0001 and float(probe[1]) >= 0.75 * WaltzClock.BAR - 0.0001
+	# her lid: 60 within a second (not 59, nor 60 over more than a second)
+	pl.reset(b.pos.x, b.pos.z - 10.0, 0.0); pl.pos.y = b.pos.y; pl.held = false; Snd.listener = pl.pos
+	var at := b.pos + Vector3(0.0, 1.0, 0.0); var dir := Vector3(0.0, 0.0, 1.0); var lid: Array = []
+	for h: Array in [[210.1, 20.0], [210.4, 20.0], [210.75, 19.0], [211.5, 25.0], [211.6, 25.0]]:
+		WaltzClock.game_t = float(h[0]); KsBallerina.took(T, b, float(h[1]), at, dir, false, box, "rifle"); lid.push_back(KsBallerina._shut(b))
+	var shut_at := float(k.shut_until); var mid: Array = []; var glint_shut := false; var open_t := -1.0
+	for f in 170:
+		_lf_bal(C, b)
+		if str(k.verb) == "glint" and KsBallerina._shut(b): glint_shut = true
+		if mid.is_empty() and WaltzClock.game_t >= 213.0: mid = [bool(dancer.get("off", false)), float(box.mult)]
+		if open_t < 0.0 and not KsBallerina._shut(b): open_t = WaltzClock.game_t
+	var lid_ok := lid == [false, false, false, false, true] and absf(shut_at - 214.0) < 0.000001 and mid == [true, KsBallerina.SHUT_MULT]
+	lid_ok = lid_ok and not glint_shut and open_t >= 214.0 and open_t <= 214.0 + LF_DT + 0.0001
+	# her key: three hits wind her down
+	LivingFoes.cancel(b); k.rest = 0.0; k.hit_log = []; k.key_hits = 0
+	for t0: float in [220.2, 220.5, 220.8]:
+		WaltzClock.game_t = t0; KsBallerina.took(T, b, 10.0, at, dir, true, key, "rifle")
+	var wound_until := float(k.wound_until)
+	var x2 := KsBallerina.took(T, b, 10.0, at, dir, false, box, "rifle")
+	KsBallerina.music_tick(T, LF_DT); var aura_off := not KsBallerina.in_music(T, near_at)
+	var glint_wound := false; var up_t := -1.0
+	for f in 300:
+		_lf_bal(C, b)
+		if str(k.verb) == "glint" and float(k.wound_until) > 0.0: glint_wound = true
+		if up_t < 0.0 and float(k.wound_until) <= 0.0: up_t = WaltzClock.game_t
+	var key_ok := absf(wound_until - (220.8 + float(KsBallerina.WOUND.bars) * WaltzClock.BAR)) < 0.000001 and x2 == 20.0 and aura_off and not glint_wound
+	key_ok = key_ok and up_t >= wound_until and up_t <= wound_until + LF_DT + 0.0001 and KsBallerina._playing(b)
+	# her mirror
+	LivingFoes.cancel(b); k.rest = 0.0; LivingFoes.blind = 0.0; LivingFoes.blind_at = -99.0
+	WaltzClock.game_t = 230.05
+	var gl: Array = []; var daz: Array = []; var last_at := LivingFoes.blind_at
+	for ph: Array in [[0.0, 900], [50.0, 420], [30.0, 420]]:
+		if float(ph[0]) > 0.0: LivingFoes.blind_at = -99.0; last_at = -99.0
+		for f in int(ph[1]):
+			_lf_look(pl, KsBallerina.mirror_at(b), float(ph[0]))
+			var v0 := str(k.verb)
+			_lf_bal(C, b)
+			if v0 != "glint" and str(k.verb) == "glint":
+				var tw := _lf_tel(int(k.tel)); gl.push_back([float(ph[0]), float(k.strike), snappedf(float(tw.get("span", 0.0)), 0.0001), str(tw.get("kind", ""))])
+			if LivingFoes.blind_at != last_at: last_at = LivingFoes.blind_at; daz.push_back([float(ph[0]), snappedf(last_at, 0.0001)])
+	var gl_ok := gl.size() >= 5
+	for i in gl.size():
+		var s := float(gl[i][1])
+		if absf(s - roundf(s)) > 0.000001 or float(gl[i][2]) < 0.75 * WaltzClock.BAR - 0.0001 or str(gl[i][3]) != "glint": gl_ok = false
+		if i > 0 and s - float(gl[i - 1][1]) < 2.0 * WaltzClock.BAR - 0.0001: gl_ok = false
+	var n_by := {0.0: 0, 50.0: 0, 30.0: 0}; var g_by := {0.0: 0, 50.0: 0, 30.0: 0}
+	for g: Array in gl: g_by[float(g[0])] = int(g_by[float(g[0])]) + 1
+	for d: Array in daz:
+		n_by[float(d[0])] = int(n_by[float(d[0])]) + 1
+		if not gl.any(func(g: Array) -> bool: return float(d[1]) >= float(g[1]) and float(d[1]) <= float(g[1]) + LF_DT + 0.0001): gl_ok = false
+	for i in range(1, daz.size()):
+		if float(daz[i][0]) == float(daz[i - 1][0]) and float(daz[i][1]) - float(daz[i - 1][1]) < LivingFoes.BLIND_GAP - 0.0001: gl_ok = false
+	gl_ok = gl_ok and int(n_by[0.0]) >= 2 and int(n_by[50.0]) == 0 and int(g_by[50.0]) >= 1 and int(n_by[30.0]) >= 1
+	if not gl.is_empty() and not daz.is_empty(): gl_ok = gl_ok and absf(float(daz[0][1]) - float(gl[0][1])) <= LF_DT + 0.0001
+	# never two within 3 s
+	LivingFoes.blind_at = -99.0; WaltzClock.game_t = 260.0
+	var gap := [LivingFoes.dazzle(1.2)]; WaltzClock.game_t = 262.9; gap.push_back(LivingFoes.dazzle(1.2)); WaltzClock.game_t = 263.0; gap.push_back(LivingFoes.dazzle(1.2))
+	LivingFoes.blind = 0.0; LivingFoes.blind_at = -99.0; LivingFoes.cancel(b)
+	check("the ballerina (L-29): a toy 10.8 m from her (on the floor plan) x1.25 and resting a fifth less, one 17 m from every one of them not, its warnings still 0.75 bar at least; 60 within a second shuts her lid till a downbeat 2 bars on (59 does not, nor 60 over more than a second), shut her dancer out of reach, her box x0.1, no glint, open within a frame of that downbeat; three hits on her key wind her down 4 bars (her music off, no glint, x2), then she winds up again; her mirror on a downbeat after its gold glint (0.75 bar at least, glints 2 bars apart at least) dazzles you looking within 40 degrees of her (30 yes, 50 no), never two within 3 s",
+		aura_ok and lid_ok and key_ok and gl_ok and gap == [true, false, true],
+		[buffs, rests, probe, lid, shut_at, mid, snappedf(open_t, 0.0001), snappedf(wound_until, 0.0001), x2, aura_off, snappedf(up_t, 0.0001), gl, daz, gap])
+
+## a bubble frog's frame: the room, the shots and the bubbles (LivingFoes.tick's), its turn, its pose
+func _lf_frog(C: Dictionary, f: Enemies.Foe) -> void:
+	_lf_frame(C); LivingShots.tick(C.T, LF_DT); KsBubblefrog.trap_tick(C.T, LF_DT); f.los = true; _lf_act(C, f); KsBubblefrog.pose(C.T, f, LF_DT)
+
+## you standing at `at` (on its floor), whole (no vest, no helmet: its blows counted as they are), not held, still
+func _lf_stand(pl: Player, at: Vector3) -> void:
+	pl.reset(at.x, at.z, pl.yaw); pl.pos.y = at.y; pl.held = false; Store.save.items.vest = 0; Store.save.items.helmet = 0
+	Snd.listener = pl.pos
+
+## the bubble frog (L-30): it hops on a downbeat (woken mid-bar, on the next); its fan 9 bubbles of 6 across 50 degrees on a
+## downbeat after its gold cone; its throat swells on beats 2 and 3 (only then its sac a target) and its giant bubble comes on
+## the downbeat; in it you rise 2 m a second for 2.5 s at most, or till 3 of your shots; its tank burst at 60, its tongue alone
+## (20 to you, on a downbeat after its cone)
+func _lf_bubblefrog(C: Dictionary) -> void:
+	var T: ToyFoes = C.T; var en: Enemies = C.en; var pl: Player = C.pl; var g: Guns = C.g
+	var f := _lf_of(en, "bubblefrog"); var k := f.k; var p0 := f.pos
+	f.hp = f.max_hp; f.alert = true; f.los = true; LivingFoes.cancel(f); k.rest = 0.0; k.hops = 0; k.air = false; k.sac_at = 9999.0
+	LivingShots.clear()
+	# you 7 m from it, on its floor, nothing over you for 9 m
+	var spot := Vector3.INF
+	for i in 24:
+		var a := TAU * i / 24.0; var q := Vector3(p0.x + sin(a) * 7.0, p0.y, p0.z + cos(a) * 7.0)
+		if absf(q.x) > ToyLiving.HALF - 3.0 or absf(q.z) > ToyLiving.HALF - 3.0: continue
+		if absf(Phys.ground_at(q.x, p0.y + 1.0, q.z, Player.R) - p0.y) < 0.05 and Phys.ceil_at(q.x, p0.y, q.z, Player.R, Player.HEIGHT) > p0.y + 9.0 \
+				and Phys.line_of_sight(p0 + Vector3(0.0, 1.0, 0.0), q + Vector3(0.0, 1.0, 0.0)):
+			spot = q; break
+	if spot == Vector3.INF:
+		check("the bubble frog (L-30): open floor 7 m from it", false, [p0]); return
+	_lf_stand(pl, spot)
+	# a hop: woken mid-bar, on the next downbeat
+	k.hops = 1; k.bar = -1; WaltzClock.game_t = 240.4; var hop_t := -1.0; var land_t := -1.0
+	for i in 150:
+		_lf_frog(C, f)
+		if hop_t < 0.0 and bool(k.air): hop_t = WaltzClock.game_t
+		if hop_t >= 0.0 and not bool(k.air): land_t = WaltzClock.game_t; break
+	var hop_ok := hop_t >= 241.0 and hop_t <= 241.0 + LF_DT + 0.0001 and land_t > hop_t
+	# its fan
+	f.pos = p0; f.vy = 0.0; k.air = false; k.hops = 0; k.rest = 0.0; LivingFoes.cancel(f); LivingShots.clear()
+	var fan := {}
+	for i in 200:
+		var v0 := str(k.verb)
+		_lf_frog(C, f)
+		if v0 != "fan" and str(k.verb) == "fan":
+			var tw := _lf_tel(int(k.tel)); fan = {"start": snappedf(WaltzClock.game_t, 0.0001), "strike": float(k.strike), "span": snappedf(float(tw.get("span", 0.0)), 0.0001), "kind": str(tw.get("kind", ""))}
+		if fan.has("strike") and LivingShots.out(f, "bubble") > 0:
+			var angs: Array = []; var dmgs := {}
+			for s: Dictionary in LivingShots.list:
+				if is_same(s.from, f) and str(s.k) == "bubble": angs.push_back(atan2((s.v as Vector3).x, (s.v as Vector3).z)); dmgs[float(s.dmg)] = true
+			var a0 := float(angs[0]); var lo := 0.0; var hi := 0.0
+			for a: float in angs: var da := angle_difference(a0, a); lo = minf(lo, da); hi = maxf(hi, da)
+			fan.at = snappedf(WaltzClock.game_t, 0.0001); fan.n = angs.size(); fan.dmg = dmgs.keys(); fan.spread = snappedf(rad_to_deg(hi - lo), 0.01); break
+	var fan_ok := fan.has("at") and absf(float(fan.strike) - roundf(float(fan.strike))) < 0.000001 and float(fan.span) >= 0.75 * WaltzClock.BAR - 0.0001 and str(fan.kind) == "cone"
+	fan_ok = fan_ok and float(fan.at) >= float(fan.strike) and float(fan.at) <= float(fan.strike) + LF_DT + 0.0001 and int(fan.n) == 9 and fan.dmg == [6.0] and absf(float(fan.spread) - 50.0) < 0.5
+	# its giant bubble, and you in it
+	f.pos = p0; k.air = false; k.hops = 0; k.rest = 0.0; LivingFoes.cancel(f); LivingShots.clear(); _lf_stand(pl, spot); k.sac_at = WaltzClock.game_t
+	var sac := {}; var sac_off := [true, true]; var trap := {}; var y_at: Array = []
+	for i in 600:
+		var v0 := str(k.verb); var sw0 := bool(k.swelled); var gi0 := KsBubblefrog._has_giant(f); var held0 := pl.held
+		_lf_frog(C, f)
+		if v0 != "sac" and str(k.verb) == "sac":
+			var tw := _lf_tel(int(k.tel)); sac = {"strike": float(k.strike), "span": snappedf(float(tw.get("span", 0.0)), 0.0001), "kind": str(tw.get("kind", ""))}
+			sac_off[0] = bool((f.parts[1] as Dictionary).get("off", false))
+		if not sw0 and bool(k.swelled) and sac.has("strike"): sac.swell = WaltzClock.game_t - float(sac.strike)
+		if sac.has("strike") and str(k.verb) == "sac" and WaltzClock.game_t >= float(sac.strike) - 0.2: sac_off[1] = bool((f.parts[1] as Dictionary).get("off", false))
+		if not gi0 and KsBubblefrog._has_giant(f) and sac.has("strike"): sac.giant = snappedf(WaltzClock.game_t - float(sac.strike), 0.0001)
+		if not held0 and pl.held: trap.caught = WaltzClock.game_t; trap.y0 = pl.pos.y
+		if trap.has("caught") and not trap.has("y1") and WaltzClock.game_t >= float(trap.caught) + 1.0 - 0.0001: trap.y1 = snappedf(pl.pos.y - float(trap.y0), 0.001)
+		if held0 and not pl.held: trap.out = snappedf(WaltzClock.game_t - float(trap.caught), 0.0001); break
+	var sac_ok := sac.has("giant") and absf(float(sac.strike) - roundf(float(sac.strike))) < 0.000001 and float(sac.span) >= 0.75 * WaltzClock.BAR - 0.0001 and str(sac.kind) == "line"
+	sac_ok = sac_ok and sac.has("swell") and float(sac.swell) >= -2.0 * WaltzClock.BEAT - 0.000001 and float(sac.swell) <= -2.0 * WaltzClock.BEAT + LF_DT + 0.000001
+	sac_ok = sac_ok and float(sac.giant) >= 0.0 and float(sac.giant) <= LF_DT + 0.0001 and sac_off == [true, false]
+	var rise_ok := trap.has("out") and absf(float(trap.get("y1", 0.0)) - float(KsBubblefrog.TRAP.rise)) < 0.05 and absf(float(trap.out) - float(KsBubblefrog.TRAP.max)) <= LF_DT + 0.0001
+	# three of your shots
+	_lf_stand(pl, spot); var game_ok: bool = T.game != null and T.game.guns == g
+	KsBubblefrog._catch(T, {"e": f, "n": KsBubblefrog._giant_node()}); var shot_out := -1
+	for i in 60:
+		if i in [10, 20, 30]: g.shots += 1
+		_lf_frog(C, f)
+		if shot_out < 0 and not pl.held: shot_out = i
+	var shots_ok := game_ok and shot_out == 30 and LivingFoes.trap.is_empty()
+	# its tank: 60 and it bursts; its tongue alone after
+	_lf_stand(pl, spot); f.pos = p0; k.air = false; f.hp = f.max_hp; k.hops = 0; k.rest = 0.0; LivingFoes.cancel(f); LivingShots.clear(); k.sac_at = WaltzClock.game_t
+	var tank: Dictionary = f.parts[2]; var tat := LivingFoes.world_of(f, Vector3(0.0, 1.45, -0.4))
+	var tk := [KsBubblefrog.took(T, f, 30.0, tat, Vector3(0.0, 0.0, 1.0), false, tank, "rifle"), bool(k.burst)]
+	tk += [KsBubblefrog.took(T, f, 30.0, tat, Vector3(0.0, 0.0, 1.0), false, tank, "rifle"), bool(k.burst), bool(tank.get("off", false))]
+	var verbs := {}; var d0 := Vector2(pl.pos.x - f.pos.x, pl.pos.z - f.pos.z).length()
+	for i in 360:
+		_lf_frog(C, f); verbs[str(k.verb)] = true
+		if not bool(k.air) and Vector2(pl.pos.x - f.pos.x, pl.pos.z - f.pos.z).length() < 3.2: break
+	var d1 := Vector2(pl.pos.x - f.pos.x, pl.pos.z - f.pos.z).length()
+	LivingFoes.cancel(f); k.rest = 0.0; LivingShots.clear()
+	_lf_stand(pl, Vector3(f.pos.x + sin(f.yaw) * 2.0, f.pos.y, f.pos.z + cos(f.yaw) * 2.0))
+	var hp0 := pl.hp; var tg := {}
+	for i in 200:
+		var v0 := str(k.verb)
+		_lf_frog(C, f)
+		if v0 != "tongue" and str(k.verb) == "tongue": var tw := _lf_tel(int(k.tel)); tg = {"strike": float(k.strike), "span": snappedf(float(tw.get("span", 0.0)), 0.0001), "kind": str(tw.get("kind", ""))}
+		if pl.hp < hp0 and not tg.has("hit"): tg.hit = snappedf(WaltzClock.game_t, 0.0001); tg.dmg = hp0 - pl.hp; break
+	var tank_ok := tk == [30.0, false, 30.0, true, true] and not verbs.has("fan") and not verbs.has("sac") and d1 < d0 - 2.0
+	tank_ok = tank_ok and tg.has("hit") and absf(float(tg.strike) - roundf(float(tg.strike))) < 0.000001 and float(tg.span) >= 0.75 * WaltzClock.BAR - 0.0001 and str(tg.kind) == "cone"
+	tank_ok = tank_ok and float(tg.hit) >= float(tg.strike) and float(tg.hit) <= float(tg.strike) + LF_DT + 0.0001 and absf(float(tg.dmg) - maxf(1.0, roundf(float(KsBubblefrog.TONGUE.dmg) * f.dmg_mul))) < 0.01
+	# (put back: no bubble round you, none in the air)
+	if not LivingFoes.trap.is_empty(): KsBubblefrog._release(T)
+	for gb: Dictionary in KsBubblefrog._giants: KsBubblefrog._giant_back(gb.n)
+	KsBubblefrog._giants.clear(); KsBubblefrog._part_off(f); LivingShots.clear(); pl.held = false; LivingFoes.cancel(f)
+	check("the bubble frog (L-30): woken mid-bar it hops on the next downbeat; its fan 9 bubbles of 6 across 50 degrees within a frame of a downbeat after its cone warning (0.75 bar at least); its throat swells two beats before the downbeat its giant bubble comes on (its sac a target only then); in it you rise 2 m a second, out after 2.5 s, or on your third shot; its tank bursts at 60, then no fan, no giant: it comes for you, and its tongue (on a downbeat after its cone) 20",
+		hop_ok and fan_ok and sac_ok and rise_ok and shots_ok and tank_ok,
+		[snappedf(hop_t, 0.0001), snappedf(land_t, 0.0001), fan, sac, sac_off, trap, shot_out, game_ok, tk, verbs.keys(), snappedf(d0, 0.01), snappedf(d1, 0.01), tg])
+
+## on a bar's downbeat (play time t), within the clock's own tolerance
+func _lf_down(t: float) -> bool: return t >= 0.0 and absf(t - roundf(t / WaltzClock.BAR) * WaltzClock.BAR) < 0.0001
+## the first frame to reach a time: at it, or less than a frame after it
+func _lf_at(t: float, want: float) -> bool: return t >= want - 0.000001 and t <= want + LF_DT + 0.000001
+
+## the matryoshka's frame (L-31): the room, the shots in the air (her flowers), a coin's hold counted down as Enemies.update
+## does, then her turn (LivingFoes.tick runs her watch, asleep or awake)
+func _lf_mat(C: Dictionary, m: Enemies.Foe) -> void:
+	_lf_frame(C); LivingShots.tick(C.T, LF_DT)
+	if m.hold_t > 0.0: (C.en as Enemies)._held(m, LF_DT)
+	m.los = true; KsMatryoshka.watch(C.T, LF_DT)
+
+## her asleep again where she stands: no hits counted, her lid shut, nothing begun
+func _lf_mat_sleep(m: Enemies.Foe) -> void:
+	var k := m.k; LivingFoes.cancel(m)
+	k.st = "sleep"; k.mv = ""; k.hits = 0; k.woke_by = ""; k.split_due = false; k.lid = 0.0; k.up = 0.0; k.rest = 0.0; k.clunk = false
+	m.hold_t = 0.0; m.sealed = true; m.alert = false
+
+## a spot d m from her on the floor she stands on (her way first, then round her 15 degrees at a time): in the room, free, in
+## her sight; with `roll` her roll's way to it clear as well. Vector3.INF if there is none
+func _lf_mat_spot(m: Enemies.Foe, d: float, roll := false) -> Vector3:
+	for i in 24:
+		var a := m.yaw + deg_to_rad(15.0) * float((i + 1) >> 1) * (1.0 if i % 2 == 1 else -1.0)
+		var q := Vector3(m.pos.x + sin(a) * d, m.pos.y, m.pos.z + cos(a) * d)
+		if absf(q.x) > Phys.HALF - 2.0 or absf(q.z) > Phys.HALF - 2.0: continue
+		var gy := Phys.ground_at(q.x, m.pos.y + 0.5, q.z, Player.R)
+		if absf(gy - m.pos.y) > 0.05: continue
+		if Phys.collide_at(q.x, gy + 0.46, q.z, Player.R, 1.2) != null: continue
+		if not Phys.line_of_sight(Vector3(q.x, gy + 1.5, q.z), m.pos + Vector3(0.0, 1.2, 0.0)): continue
+		if roll and not KsMatryoshka._roll_clear(m, q): continue
+		return Vector3(q.x, gy, q.z)
+	return Vector3.INF
+## ...or, there being none, the one straight before her (kept in the room)
+func _lf_mat_near(m: Enemies.Foe, d: float) -> Vector3:
+	var q := _lf_mat_spot(m, d)
+	if q != Vector3.INF: return q
+	var lim := Phys.HALF - 2.0
+	return Vector3(clampf(m.pos.x + sin(m.yaw) * d, -lim, lim), m.pos.y, clampf(m.pos.z + cos(m.yaw) * d, -lim, lim))
+
+## a shot of dmg on her body (Enemies.damage, a splash: no part): what came off her health
+func _lf_mat_hit(en: Enemies, m: Enemies.Foe, dmg: float) -> float:
+	var h := m.hp; en.damage(m, dmg, m.pos + Vector3(0.0, m.H * 0.5, 0.0), Vector3(0.0, 0.0, -1.0), false)
+	return h - m.hp
+
+## her share gone (a shot of 5,000: never more than the share comes off): she parts at her seam when what she is doing ends, the
+## next doll climbs out on the downbeat after; shots on her the while (100 when she parts and when she climbs out) and what
+## they took; the cat and the shell game's others as she parts
+func _lf_mat_part(C: Dictionary, m: Enemies.Foe) -> Dictionary:
+	var en: Enemies = C.en; var k := m.k
+	var r := {"s": int(k.s), "hp": 0.0, "due": false, "split": -1.0, "em_at": -1.0, "emerge": -1.0, "fight": -1.0, "took": [], "cat": false,
+		"fakes": -1, "halves": KsMatryoshka._halves.size(), "skips": KsMatryoshka.skips}
+	en.damage(m, 5000.0, m.pos + Vector3(0.0, m.H * 0.5, 0.0), Vector3(0.0, 0.0, -1.0), false)
+	r.hp = m.hp; r.due = bool(k.split_due)
+	for i in 480:
+		var st0 := str(k.st); _lf_mat(C, m); var now := WaltzClock.game_t
+		if st0 == "fight" and str(k.st) == "split":
+			r.split = now; r.em_at = float(k.em_at); r.cat = not KsMatryoshka._cat.is_empty(); r.fakes = KsMatryoshka._fakes.size()
+			(r.took as Array).push_back(_lf_mat_hit(en, m, 100.0))
+		if st0 == "split" and str(k.st) == "emerge": r.emerge = now; (r.took as Array).push_back(_lf_mat_hit(en, m, 100.0))
+		if st0 == "emerge" and str(k.st) == "fight": r.fight = now; break
+	r.halves = KsMatryoshka._halves.size() - int(r.halves); r.skips = KsMatryoshka.skips - int(r.skips)
+	return r
+## whether her parting went as it should: from shell s to s+1, health at the floor, nothing taken while she parts and climbs
+## out, the next doll out on a downbeat half a bar on at least and fighting a bar after, two halves left, the record skipping
+func _lf_mat_parted(r: Dictionary, m: Enemies.Foe, floor_hp: float) -> bool:
+	var BAR := WaltzClock.BAR
+	return absf(float(r.hp) - floor_hp) < 0.01 and bool(r.due) and r.took == [0.0, 0.0] and int(m.k.s) == int(r.s) + 1 \
+		and absf(m.H - float(KsMatryoshka.SIZE[int(r.s) + 1])) < 0.0001 and _lf_down(float(r.em_at)) and float(r.em_at) >= float(r.split) + 0.5 * BAR - 0.000001 \
+		and _lf_at(float(r.emerge), float(r.em_at)) and _lf_at(float(r.fight), float(r.emerge) + BAR) and int(r.halves) == 2 and int(r.skips) == 1
+
+## the newest shot in the air (LivingShots), or {}
+func _lf_last_shot() -> Dictionary:
+	for s: Dictionary in LivingShots.list:
+		if int(s.id) == LivingShots._ids: return s
+	return {}
+
+## the matryoshka (L-31): the fight's middle boss (game.mid) and the room's one doll, 4,900 in five shells; she wakes on each of
+## the four alone (50 of the room's toys broken, three hits, you within 12 m, seven o'clock), the dust off her on B0, her eyes
+## open from B0+2, her top's clunk at B0+3.667, the fight at B0+4 (a retry in the same session: a bar); the first shell's slam
+## on a downbeat after its gold ring (30 to you from its ring, once), a coin's burst holding her 0.5 s (her wind-up called
+## off, her clocks waiting), her roll on a downbeat after its line (40, once); each share gone she parts (nothing taken while
+## she parts and climbs out, the next doll out on a downbeat and fighting a bar after, the record skipping) and her halves stand
+## in the room as boxes; the second's three flowers on the downbeat after its cone and the two beats after; the third's spin
+## (a tenth taken) for four bars and its dizziness (half again) for two; the fourth's shell game (three others without her cat,
+## the music's hum where she is, a cracked one sending them back to shuffle on the next downbeat, her found when hit); the
+## fifth hiding under the furniture farther from you, off to the other when you come within 9 m; broken, game.mid let go and
+## her halves glowing and gone with their boxes
+func _lf_matryoshka(C: Dictionary) -> void:
+	var T: ToyFoes = C.T; var en: Enemies = C.en; var pl: Player = C.pl; var gm: Game = C.gm; var K: ToyLiving = C.K
+	var m := _lf_of(en, "matryoshka")
+	if m == null:
+		check("the matryoshka (L-31): she is in the room", false); return
+	var BAR := WaltzClock.BAR; var BEAT := WaltzClock.BEAT
+	LivingFoes.tf = T
+	var k := m.k; var home := m.pos; var keep: Array = [LivingFoes.kills, K.play_t]
+	var room := Vector3(-6.0 - home.x, 0.0, -home.z).normalized()
+	m.hp = m.max_hp; KsMatryoshka._shown = false
+	# hers: the middle boss, one doll, the five shares
+	var sum := 0.0; var fl_ok := true; var left := 4900.0
+	for i in 5:
+		sum += float(KsMatryoshka.SHELLS[i]); left -= float(KsMatryoshka.SHELLS[i])
+		if absf(float(KsMatryoshka.FLOOR[i]) - left) > 0.001: fl_ok = false
+	var one := _lf_of(en, "matryoshka", 1) == null
+	check("the matryoshka (L-31): the fight's middle boss (game.mid) and the room's one doll; her 4,900 (ToyFoes) the five shells' shares (1,800 1,300 900 600 300), each shell's floor what is left after it",
+		is_same(gm.mid, m) and is_same(KsMatryoshka._me, m) and one and absf(sum - 4900.0) < 0.001 and int(ToyFoes.TOYS.matryoshka.hp) == 4900 and fl_ok,
+		[gm.mid != null, KsMatryoshka._me != null, one, sum, fl_ok])
+	# waking: none of the four just short of it, then each of them alone
+	var woke: Array = []; var hits3 := 0
+	for c: String in ["none", "kills", "hits", "near", "seven"]:
+		_lf_mat_sleep(m); m.pos = home; m.hp = m.max_hp
+		LivingFoes.kills = int(KsMatryoshka.WAKE.kills) - 1; K.play_t = ToyLiving.SEVEN_AT - 1.0
+		_lf_stand(pl, home + room * (float(KsMatryoshka.WAKE.near) + 0.5)); k.hits = 2 if c == "none" else 0
+		match c:
+			"kills": LivingFoes.kills = int(KsMatryoshka.WAKE.kills)
+			"hits":
+				for i in 3: en.damage(m, 1.0, m.pos + Vector3(0.0, 4.0, 0.0), -room, false)
+				hits3 = int(k.hits)
+			"near": _lf_stand(pl, home + room * (float(KsMatryoshka.WAKE.near) - 0.5))
+			"seven": K.play_t = ToyLiving.SEVEN_AT - 0.5 * LF_DT
+		_lf_mat(C, m)
+		woke.push_back(str(k.woke_by) if str(k.st) == "enter" else str(k.st))
+	check("the matryoshka (L-31): asleep with 49 of the room's toys broken, two hits on her, you 12.5 m off and the clock short of seven; she wakes on each alone: 50 broken, a third hit (three shots on her, counted), you within 12 m, seven o'clock",
+		woke == ["sleep", "kills", "hits", "near", "seven"] and hits3 == 3, [woke, hits3])
+	# her entrance: you come near at 300.6 (mid-bar); B0 the next downbeat at least a quarter bar off
+	m.hp = m.max_hp; _lf_mat_sleep(m); m.pos = home; LivingFoes.kills = 0; K.play_t = 0.0
+	_lf_stand(pl, home + room * 11.0); WaltzClock.game_t = 300.6
+	_lf_mat(C, m)
+	var woke_t := WaltzClock.game_t; var b0 := float(k.b0); var ctx0 := KsMatryoshka.boss_ctx()
+	var ent := {"dust": -1.0, "lid": -1.0, "clunk": -1.0, "go": -1.0, "up": 0.0}
+	for i in 330:
+		var d0 := int(k.dusts); var lid0 := float(k.lid); var cl0 := bool(k.clunk)
+		_lf_mat(C, m); var now := WaltzClock.game_t
+		if int(k.dusts) > d0 and float(ent.dust) < 0.0: ent.dust = now
+		if float(k.lid) > 0.0 and lid0 <= 0.0 and float(ent.lid) < 0.0: ent.lid = now
+		if bool(k.clunk) and not cl0 and float(ent.clunk) < 0.0: ent.clunk = now
+		ent.up = maxf(float(ent.up), float(k.up))
+		if str(k.st) == "fight": ent.go = now; break
+	var awake := not m.sealed and m.alert and KsMatryoshka._shown
+	# ...and again (the same session): a bar
+	_lf_mat_sleep(m); WaltzClock.game_t = 310.2
+	_lf_mat(C, m)
+	var b1 := float(k.b0); var retry := bool(k.retry); var rt := {"clunk": -1.0, "go": -1.0}
+	for i in 120:
+		var cl0 := bool(k.clunk); _lf_mat(C, m)
+		if bool(k.clunk) and not cl0 and float(rt.clunk) < 0.0: rt.clunk = WaltzClock.game_t
+		if str(k.st) == "fight": rt.go = WaltzClock.game_t; break
+	check("the matryoshka (L-31): woken mid-bar (300.6) her entrance's B0 is the next downbeat at least a quarter bar on (301); the dust sifts off her from B0, her eyes open from B0+2, her top lifted (0.9 m) drops back clunk at B0+3.667 and she fights from B0+4, each within a frame; the music told how long to her first bar; awake she is no longer sealed, alarmed, her name shown; woken again (the same session) a bar: clunk at 0.75, the fight at 1",
+		_lf_down(b0) and b0 >= woke_t + 0.25 * BAR - 0.000001 and b0 < woke_t + 1.25 * BAR and _lf_at(float(ent.dust), b0) and _lf_at(float(ent.lid), b0 + 2.0 * BAR)
+		and _lf_at(float(ent.clunk), b0 + 3.667 * BAR) and _lf_at(float(ent.go), b0 + 4.0 * BAR) and absf(float(ent.up) - KsMatryoshka.UP_M) < 0.05
+		and str(ctx0.get("boss", "")) == "wake" and absf(float(ctx0.get("wake_in", -1.0)) - (b0 - woke_t)) < 0.000001 and not bool(ctx0.get("retry", true)) and awake
+		and retry and _lf_down(b1) and _lf_at(float(rt.clunk), b1 + 0.75 * BAR) and _lf_at(float(rt.go), b1 + BAR),
+		[woke_t, b0, ent, ctx0, awake, retry, b1, rt])
+	# the first shell's slam: you 8 m off
+	var want30 := maxf(1.0, roundf(float(KsMatryoshka.SLAM.dmg) * m.dmg_mul)); var want40 := maxf(1.0, roundf(float(KsMatryoshka.ROLL.dmg) * m.dmg_mul))
+	_lf_stand(pl, _lf_mat_near(m, 8.0)); var hp0 := pl.hp; LivingFoes.done(m, 0.0)
+	var sl := {"start": -1.0, "strike": -1.0, "span": 0.0, "kind": "", "air": -1.0, "land": -1.0, "dmg": 0.0}
+	for i in 300:
+		var mv0 := str(k.mv); _lf_mat(C, m); var now := WaltzClock.game_t
+		if mv0 == "" and str(k.mv) == "wind" and float(sl.start) < 0.0:
+			var tw := _lf_tel(int(k.tel)); sl.start = now; sl.strike = float(k.strike); sl.span = float(tw.get("span", 0.0)); sl.kind = str(tw.get("kind", ""))
+		if mv0 == "wind" and str(k.mv) == "air": sl.air = now
+		if mv0 == "air" and str(k.mv) != "air" and float(sl.land) < 0.0: sl.land = now
+		if float(sl.land) > 0.0 and now >= float(sl.land) + 0.8: break
+	sl.dmg = hp0 - pl.hp
+	check("the matryoshka (L-31): her first shell's slam (you 8 m off): its gold ring a bar at least, up off the floor two beats before the downbeat it strikes on and down within a frame of it; its ring out along the floor 30 to you (her multiplier's), once",
+		str(sl.kind) == "ring" and _lf_down(float(sl.strike)) and float(sl.span) >= 0.75 * BAR - 0.000001 and _lf_at(float(sl.air), float(sl.strike) - 2.0 * BEAT)
+		and _lf_at(float(sl.land), float(sl.strike)) and absf(float(sl.dmg) - want30) < 0.001, [sl, want30])
+	# a coin's burst as she winds up the next: held 0.5 s, her wind-up called off, her clocks waiting
+	_lf_stand(pl, _lf_mat_near(m, 8.0)); hp0 = pl.hp
+	for i in 240:
+		_lf_mat(C, m)
+		if str(k.mv) == "wind" and LivingFoes.left(m) < float(k.span) - 0.1: break
+	var tel1 := int(k.tel); var p_at := m.pos; var rest0 := float(k.rest); var mv_was := str(k.mv)
+	var co := {"push": en.coin_push(pl.pos, Game.CONT_PUSH, Game.CONT_REEL, Game.CONT_STUN), "hold": 0.0, "big": false, "mv": "?", "tel_gone": false,
+		"held": 0, "moved": 0.0, "rest": 0.0, "again": -1.0, "strike": -1.0, "hurt": 0.0}
+	co.hold = m.hold_t; co.big = m.held_big
+	for i in 60:
+		_lf_mat(C, m)
+		if i == 0: co.mv = str(k.mv); co.tel_gone = _lf_tel(tel1).is_empty()
+		if bool(k.hold_on): co.held = int(co.held) + 1
+		co.moved = maxf(float(co.moved), Vector2(m.pos.x - p_at.x, m.pos.z - p_at.z).length())
+		if m.hold_t <= 0.0: break
+	co.rest = float(k.rest) - rest0
+	for i in 30:
+		if str(k.mv) == "wind": break
+		_lf_mat(C, m)
+	var after_t := WaltzClock.game_t
+	if str(k.mv) == "wind": co.again = after_t; co.strike = float(k.strike)
+	co.hurt = hp0 - pl.hp
+	check("the matryoshka (L-31): a coin's burst (Game.revive's) as she winds up her slam: held 0.5 s where she stands (Enemies.coin_push: the middle boss), her wind-up and its ring called off at once, her clocks waiting as long; let go, a new slam on a downbeat a bar on; nothing to you the while",
+		mv_was == "wind" and int((co.push as Array)[1]) >= 1 and absf(float(co.hold) - Game.CONT_STUN) < 0.000001 and bool(co.big) and str(co.mv) == "" and bool(co.tel_gone)
+		and absf(float(co.held) * LF_DT - Game.CONT_STUN) <= LF_DT + 0.000001 and float(co.moved) < 0.001 and absf(float(co.rest) - float(co.held) * LF_DT) < 0.00001
+		and float(co.again) >= 0.0 and _lf_down(float(co.strike)) and float(co.strike) >= float(co.again) + 0.75 * BAR - 0.000001 and float(co.hurt) == 0.0, [mv_was, co])
+	# her roll: you 14.5 m off, the floor clear
+	LivingFoes.cancel(m); k.mv = ""; k.sqz_to = 0.0; LivingFoes.done(m, 0.0); k.roll_ok = 0
+	var s14 := _lf_mat_spot(m, 14.5, true)
+	var ro := {"spot": s14 != Vector3.INF, "start": -1.0, "strike": -1.0, "kind": "", "span": 0.0, "roll": -1.0, "hit": -1.0, "dmg": 0.0, "all": 0.0, "rise": -1.0, "up": -1.0}
+	if s14 != Vector3.INF:
+		_lf_stand(pl, s14); hp0 = pl.hp
+		for i in 400:
+			var mv0 := str(k.mv); _lf_mat(C, m); var now := WaltzClock.game_t
+			if mv0 == "" and str(k.mv) == "lean" and float(ro.start) < 0.0:
+				var tw := _lf_tel(int(k.tel)); ro.start = now; ro.strike = float(k.strike); ro.kind = str(tw.get("kind", "")); ro.span = float(tw.get("span", 0.0))
+			if mv0 == "lean" and str(k.mv) == "roll": ro.roll = now
+			if float(ro.hit) < 0.0 and pl.hp < hp0: ro.hit = now; ro.dmg = hp0 - pl.hp
+			if mv0 == "roll" and str(k.mv) == "rise": ro.rise = now
+			if mv0 == "rise" and str(k.mv) == "": ro.up = now; break
+		ro.all = hp0 - pl.hp
+	check("the matryoshka (L-31): her roll (you 14.5 m off, the floor to you clear): its gold line a bar at least, rolling from the downbeat it strikes on (within a frame), 40 to you (her multiplier's) once as she rolls over you, up again a bar after she stops (two bars at most)",
+		bool(ro.spot) and str(ro.kind) == "line" and _lf_down(float(ro.strike)) and float(ro.span) >= 0.75 * BAR - 0.000001 and _lf_at(float(ro.roll), float(ro.strike))
+		and float(ro.hit) > float(ro.roll) and absf(float(ro.dmg) - want40) < 0.001 and absf(float(ro.all) - want40) < 0.001
+		and float(ro.rise) > float(ro.roll) and float(ro.rise) <= float(ro.roll) + 2.0 * BAR + LF_DT + 0.000001 and _lf_at(float(ro.up), float(ro.rise) + BAR), [ro, want40])
+	# her first share gone: she parts
+	_lf_stand(pl, _lf_mat_near(m, 12.0)); LivingFoes.cancel(m); k.mv = ""; LivingFoes.done(m, 0.0)
+	var p1 := _lf_mat_part(C, m)
+	var hv: Array = KsMatryoshka._halves.slice(KsMatryoshka._halves.size() - 2)
+	# the second shell: three flowers on the downbeat after its cone and the two beats after; meanwhile her halves become boxes
+	_lf_stand(pl, pl.pos)
+	var fw := {"start": -1.0, "strike": -1.0, "kind": "", "span": 0.0, "at": [], "new": [], "boxed": -1.0}
+	for i in 480:
+		var mv0 := str(k.mv); var th0 := int(k.get("thrown", 0)); var id0 := LivingShots._ids
+		_lf_mat(C, m); var now := WaltzClock.game_t
+		if mv0 == "" and str(k.mv) == "throw" and float(fw.start) < 0.0:
+			var tw := _lf_tel(int(k.tel)); fw.start = now; fw.strike = float(k.strike); fw.kind = str(tw.get("kind", "")); fw.span = float(tw.get("span", 0.0))
+		if float(fw.start) >= 0.0 and (fw.at as Array).size() < 3 and int(k.get("thrown", 0)) > th0:
+			var s := _lf_last_shot()
+			(fw.at as Array).push_back(now); (fw.new as Array).push_back([LivingShots._ids - id0, str(s.get("k", "")), is_same(s.get("from"), m)])
+		if float(fw.boxed) < 0.0 and not ((hv[0] as Dictionary).boxes as Array).is_empty() and not ((hv[1] as Dictionary).boxes as Array).is_empty(): fw.boxed = now
+		if (fw.at as Array).size() >= 3 and float(fw.boxed) >= 0.0: break
+	var nbox: Array = []; var in_phys := true
+	for h: Dictionary in hv:
+		nbox.push_back([bool(h.top), (h.boxes as Array).size()])
+		for b in (h.boxes as Array):
+			if not Phys.colliders.has(b): in_phys = false
+	var fl_at := true
+	for i in (fw.at as Array).size():
+		if not _lf_at(float(fw.at[i]), float(fw.strike) + float(i) * BEAT): fl_at = false
+	check("the matryoshka (L-31): her first share gone (a shot of 5,000 takes her to 3,100), she parts: nothing taken as she parts or climbs out, the second doll out on a downbeat half a bar on at least and fighting a bar after, two halves left, the record skipping; her halves stand as boxes once no one is where they go (the bottom's three, the top's two tiers of three), in the room's",
+		_lf_mat_parted(p1, m, m.max_hp * 3100.0 / 4900.0) and float(fw.boxed) >= 0.0 and nbox == [[false, 3], [true, 6]] and in_phys, [p1, nbox, in_phys, fw.boxed])
+	check("the matryoshka (L-31): the second shell's flowers: a gold cone a bar at least, then three flowers (20 each) thrown on the downbeat it strikes on and the two beats after, each within a frame",
+		str(fw.kind) == "cone" and _lf_down(float(fw.strike)) and float(fw.span) >= 0.75 * BAR - 0.000001 and (fw.at as Array).size() == 3 and fl_at
+		and fw.new == [[1, "flower", true], [1, "flower", true], [1, "flower", true]], [fw])
+	# the third shell: the spin (a tenth taken) for four bars, dizzy (half again) for two
+	var p2 := _lf_mat_part(C, m)
+	_lf_stand(pl, _lf_mat_near(m, 10.0))
+	var spn := {"start": -1.0, "strike": -1.0, "kind": "", "spin": -1.0, "dizzy": -1.0, "end": -1.0, "in_spin": 0.0, "in_dizzy": 0.0}
+	for i in 720:
+		var mv0 := str(k.mv); _lf_mat(C, m); var now := WaltzClock.game_t
+		if mv0 == "" and str(k.mv) == "spinup" and float(spn.start) < 0.0:
+			var tw := _lf_tel(int(k.tel)); spn.start = now; spn.strike = float(k.strike); spn.kind = str(tw.get("kind", ""))
+		if mv0 == "spinup" and str(k.mv) == "spin": spn.spin = now; spn.in_spin = KsMatryoshka.took(T, m, 100.0, m.pos + Vector3(0.0, 2.0, 0.0), Vector3(0.0, 0.0, -1.0), false, {}, "")
+		if mv0 == "spin" and str(k.mv) == "dizzy": spn.dizzy = now; spn.in_dizzy = KsMatryoshka.took(T, m, 100.0, m.pos + Vector3(0.0, 2.0, 0.0), Vector3(0.0, 0.0, -1.0), false, {}, "")
+		if mv0 == "dizzy" and str(k.mv) == "": spn.end = now; break
+	check("the matryoshka (L-31): her second share gone (to 1,800) the third doll; its spin: a gold ring a bar at least, spinning from the downbeat it strikes on for four bars (a shot then a tenth of itself), dizzy two bars after (a shot then half again)",
+		_lf_mat_parted(p2, m, m.max_hp * 1800.0 / 4900.0) and str(spn.kind) == "ring" and _lf_down(float(spn.strike)) and _lf_at(float(spn.spin), float(spn.strike))
+		and _lf_at(float(spn.dizzy), float(spn.spin) + 4.0 * BAR) and _lf_at(float(spn.end), float(spn.dizzy) + 2.0 * BAR)
+		and absf(float(spn.in_spin) - 10.0) < 0.001 and absf(float(spn.in_dizzy) - 150.0) < 0.001, [p2, spn])
+	# the fourth shell: the shell game
+	var p3 := _lf_mat_part(C, m)
+	_lf_stand(pl, _lf_mat_near(m, 12.0))
+	var sg := {"g0": -1.0, "out": -1.0, "fakes": 0, "meshes": [], "cat": false, "still": -1.0, "ctx": {}, "doll": false, "on": 0, "crack": 0.0, "cracked": false,
+		"then": "", "g1": -1.0, "again": -1.0, "real": 0.0, "found": false, "ctx2": {}}
+	for i in 720:
+		var mv0 := str(k.mv); _lf_mat(C, m); var now := WaltzClock.game_t
+		if str(k.mv) == "wait" and float(sg.g0) < 0.0: sg.g0 = float(k.g0)
+		if mv0 == "wait" and str(k.mv) == "out":
+			sg.out = now; sg.fakes = KsMatryoshka._fakes.size()
+			for f: Dictionary in KsMatryoshka._fakes: (sg.meshes as Array).push_back((f.meshes as Array).size())
+			var cn: Node3D = k.cat_n; var sh3: Node3D = (k.shells as Array)[3]
+			sg.cat = is_instance_valid(cn) and cn.visible and sh3.visible and sh3.is_ancestor_of(cn)
+		if mv0 == "shuffle" and str(k.mv) == "still" and float(sg.still) < 0.0:
+			sg.still = now; sg.ctx = KsMatryoshka.boss_ctx(); sg.doll = ((sg.ctx as Dictionary).get("doll", Vector3.INF) as Vector3).distance_to(m.pos) < 0.0001
+			var on := 0
+			for j in 3:
+				if not bool((m.parts[2 + j] as Dictionary).get("off", false)): on += 1
+			sg.on = on
+			var f0: Dictionary = KsMatryoshka._fakes[0]
+			sg.crack = KsMatryoshka.took(T, m, 50.0, (f0.at as Vector3) + Vector3(0.0, 2.0, 0.0), Vector3(0.0, 0.0, -1.0), false, m.parts[2], "")
+			sg.cracked = bool(f0.cracked); sg.then = str(k.mv); sg.g1 = float(k.g0)
+		if mv0 == "regroup" and str(k.mv) == "shuffle": sg.again = now; break
+	sg.real = KsMatryoshka.took(T, m, 50.0, m.pos + Vector3(0.0, 2.0, 0.0), Vector3(0.0, 0.0, -1.0), false, m.parts[0], "")
+	sg.found = bool(k.found); sg.ctx2 = KsMatryoshka.boss_ctx()
+	check("the matryoshka (L-31): her third share gone (to 900) the fourth doll; its shell game from the next downbeat: three others out (each the doll's halves alone, no cat), her cat in her arms; still after the shuffle, the music's hum where she is (boss_ctx: shell 4, her place, not found), the three others shootable; one shot cracks open empty (nothing off her) and the rest shuffle again from the next downbeat; a shot on her finds her",
+		_lf_mat_parted(p3, m, m.max_hp * 900.0 / 4900.0) and _lf_down(float(sg.g0)) and _lf_at(float(sg.out), float(sg.g0)) and int(sg.fakes) == 3 and sg.meshes == [2, 2, 2]
+		and bool(sg.cat) and str((sg.ctx as Dictionary).get("boss", "")) == "4" and int((sg.ctx as Dictionary).get("shell", -1)) == 3 and bool(sg.doll)
+		and not bool((sg.ctx as Dictionary).get("found", true)) and int(sg.on) == 3 and float(sg.crack) < 0.0 and bool(sg.cracked) and str(sg.then) == "regroup"
+		and _lf_down(float(sg.g1)) and _lf_at(float(sg.again), float(sg.g1)) and absf(float(sg.real) - 50.0) < 0.001 and bool(sg.found)
+		and bool((sg.ctx2 as Dictionary).get("found", false)), [p3, sg])
+	# the fifth: the baby runs to the hiding place farther from you; you come near, off to the other
+	var p4 := _lf_mat_part(C, m)
+	var ba := {"far": KsMatryoshka._far_spot(pl.pos), "first": -1, "hide": -1.0, "spot": -1, "off": 99.0, "roof": INF, "back": -1, "run": ""}
+	for i in 1800:
+		_lf_mat(C, m)
+		if int(ba.first) < 0 and str(k.mv) == "run": ba.first = int(k.hide_i)
+		if str(k.mv) == "hide":
+			ba.hide = WaltzClock.game_t; ba.spot = int(k.hide_i); var hs: Vector3 = KsMatryoshka.HIDE[int(k.hide_i)]
+			ba.off = Vector2(m.pos.x - hs.x, m.pos.z - hs.z).length(); ba.roof = Phys.ceil_at(m.pos.x, m.pos.y, m.pos.z, 0.3, m.H) - m.pos.y
+			break
+	var spot0 := int(k.hide_i)
+	_lf_stand(pl, Vector3(m.pos.x + 5.0, m.pos.y, m.pos.z))
+	_lf_mat(C, m)
+	ba.back = int(k.hide_i); ba.run = str(k.mv)
+	check("the matryoshka (L-31): her fourth share gone (to 300) the baby: the cat leaps out of the fourth doll's arms and the others crack as she parts; she runs to the hiding place farther from you and hides under the furniture there (within 1 m, its underside over her); you come within 9 m, off to the other",
+		_lf_mat_parted(p4, m, m.max_hp * 300.0 / 4900.0) and bool(p4.cat) and int(p4.fakes) == 0 and int(ba.first) == int(ba.far) and float(ba.hide) > 0.0
+		and int(ba.spot) == int(ba.first) and float(ba.off) < 1.0 and float(ba.roof) < 8.0 and int(ba.back) == 1 - spot0 and str(ba.run) == "run", [p4, ba])
+	# broken: game.mid let go, her halves glow and go with their boxes
+	var boxes: Array = []
+	for h: Dictionary in KsMatryoshka._halves: boxes.append_array(h.boxes as Array)
+	var nh := KsMatryoshka._halves.size()
+	en.damage(m, 1000.0, m.pos + Vector3(0.0, 0.5, 0.0), Vector3(0.0, 0.0, -1.0), false)
+	var dead := [not m.alive, gm.mid == null, str(KsMatryoshka.boss_ctx().get("boss", ""))]
+	var glow_t := -1.0
+	for i in 150:
+		_lf_mat(C, m)
+		if glow_t < 0.0 and KsMatryoshka._halves.size() < nh: glow_t = WaltzClock.game_t - KsMatryoshka._end_t
+	var left_boxes := 0
+	for b in boxes:
+		if Phys.colliders.has(b): left_boxes += 1
+	check("the matryoshka (L-31): the baby broken (the last of her): game.mid let go, the music told (dead); the eight halves she left glow 1.2 s and burst one a frame, their boxes gone from the room",
+		dead == [true, true, "dead"] and nh == 8 and boxes.size() > 0 and glow_t >= 1.2 - 0.000001 and glow_t <= 1.2 + 2.0 * LF_DT and KsMatryoshka._halves.is_empty() and left_boxes == 0,
+		[dead, nh, boxes.size(), glow_t, KsMatryoshka._halves.size(), left_boxes])
+	KsMatryoshka.reset()
+	LivingFoes.kills = int(keep[0]); K.play_t = float(keep[1])
+
+## L-32: how each kind of the living room's toys comes apart (LivingBreak.fell: its k.dead; KsX.dying: its frames)
+const LF_BREAK := {"tumbler": "split", "jackbox": "slump", "spintop": "topple", "origami": "leaf", "nutcracker": "split", "marionette": "heap", "ballerina": "topple", "bubblefrog": "flip"}
+
+## the last of a kind still standing and untouched (the checks before used the first ones)
+func _lf_last(en: Enemies, type: String) -> Enemies.Foe:
+	var out: Enemies.Foe = null
+	for e: Enemies.Foe in en.list:
+		if e.type == type and e.alive and str(e.k.get("dead", "")) == "" and e.burn_t <= 0.0 and float(e.k.get("char", 0.0)) <= 0.0: out = e
+	return out
+
+## what is left of a toy once its frames are over: its parts made one mesh (LivingBreak.rest) on its own node, lying there
+func _lf_merged(e: Enemies.Foe) -> bool:
+	if e.g == null or not is_instance_valid(e.g) or e.g.is_queued_for_deletion() or not e.g.is_inside_tree() or not e.g.visible: return false
+	if not (e.k.get("lparts", []) as Array).is_empty(): return false
+	var root = e.k.get("root")
+	if root != null and is_instance_valid(root) and not (root as Node).is_queued_for_deletion(): return false
+	for c: Node in e.g.get_children():
+		var mi := c as MeshInstance3D
+		if mi != null and not mi.is_queued_for_deletion() and mi.mesh != null and mi.mesh.get_surface_count() > 0 and mi.material_override == KeepsakeArt.mat(): return true
+	return false
+
+## L-32: one of each kind (the room's own, as it stands) broken a frame apart and its frames run as the fight runs them
+## (ToyBreak.tick, Enemies.update_dying), till each is done and every piece thrown off has gone
+func _lf_breaks(C: Dictionary) -> void:
+	var T: ToyFoes = C.T; var en: Enemies = C.en; var pl: Player = C.pl
+	var b := T.brk
+	b.clear()   # (what the checks before left lying: with eight pieces lying or more the claw or the broom would come)
+	var keep_kills := LivingFoes.kills; var sweeps0 := int(b.stats.get("sweeps", 0))
+	var kinds: Array = LF_BREAK.keys()
+	var vs: Array = []    # [kind, foe, its state as it fell, the frame it fell, the frame its frames ended (-1), taken then, merged then]
+	var ps: Array = []    # [piece, kind, its life, the frame it was made, its age when it first lay still (-1), its age when it went (-1)]
+	var miss: Array = []
+	var leaf := {"lay": -1.0, "at30": -1.0, "at305": -1.0, "since": -1.0, "freed": false}
+	var f := 0; var CAP := 60 * 50
+	while f < CAP:
+		if f < kinds.size():
+			var kind: String = kinds[f]; var e := _lf_last(en, kind)
+			if e == null: miss.push_back(kind)
+			else:
+				e.burn_t = 0.0; e.g.visible = true
+				var before: Array = b.pieces.duplicate()
+				var to := Vector3(e.pos.x - pl.pos.x, 0.0, e.pos.z - pl.pos.z)
+				en.kill(e, false, to.normalized() if to.length() > 0.01 else Vector3(0.0, 0.0, -1.0))
+				vs.push_back([kind, e, str(e.k.get("dead", "")), f, -1, false, false])
+				for p: ToyBreak.Piece in b.pieces:
+					if not before.has(p): ps.push_back([p, kind, p.life, f, -1.0, -1.0])
+		_lf_frame(C); b.tick(LF_DT); en.update_dying(LF_DT)
+		var busy := f < kinds.size()
+		for v: Array in vs:
+			if int(v[4]) >= 0: continue
+			var e: Enemies.Foe = v[1]
+			if v[0] == "origami":
+				var k := e.k
+				if float(k.get("lay", -1.0)) >= 0.0:
+					var since := float(k.dt) - float(k.lay)
+					if float(leaf.lay) < 0.0: leaf.lay = float(k.lay)
+					if since <= KsOrigami.LEAF_T: leaf.at30 = e.g.transform.basis.get_scale().x / e.scale
+					elif float(leaf.at305) < 0.0 and since >= KsOrigami.LEAF_T + 0.5: leaf.at305 = e.g.transform.basis.get_scale().x / e.scale
+			if not en.dying.has(e):
+				v[4] = f; v[5] = bool(e.k.get("g_taken", false))
+				v[6] = _lf_merged(e) if v[0] != "tumbler" and v[0] != "origami" else (is_instance_valid(e.g) and not e.g.is_queued_for_deletion() and e.g.visible)
+				if v[0] == "origami": leaf.since = float(e.k.dt) - float(e.k.get("lay", 0.0)); leaf.freed = is_instance_valid(e.g) and e.g.is_queued_for_deletion()
+			else: busy = true
+		for pc: Array in ps:
+			if float(pc[5]) >= 0.0: continue
+			var p: ToyBreak.Piece = pc[0]; var age := (f - int(pc[3]) + 1) * LF_DT
+			if not b.pieces.has(p): pc[5] = age; continue
+			busy = true
+			if float(pc[4]) < 0.0 and p.state == ToyBreak.REST: pc[4] = age
+		f += 1
+		if not busy: break
+	# its own way, each, and what is left of it
+	var st_ok := miss.is_empty() and vs.size() == kinds.size(); var left_ok := true; var info: Array = []
+	for v: Array in vs:
+		var done_t := (int(v[4]) - int(v[3]) + 1) * LF_DT if int(v[4]) >= 0 else -1.0
+		info.push_back([v[0], v[2], snappedf(done_t, 0.01), v[5], v[6]])
+		if v[2] != LF_BREAK[v[0]]: st_ok = false
+		if v[0] == "origami": continue
+		if done_t < 0.0 or done_t > 8.0 + 2.0 * LF_DT or not bool(v[5]) or not bool(v[6]): left_ok = false
+	check("the living room's toys each come apart their own way (L-32): the tumbler splits, the jack-in-the-box slumps, the top topples, the crane unfolds, the nutcracker splits, the marionette falls in a heap, the ballerina topples, the frog flips; within 8 s their frames are over and what is left lies there as one mesh (the tumbler's bowl as it rocked to a stop)",
+		st_ok and left_ok, [miss, info])
+	# the bell: rolled out, lying still, gone at 20 s
+	var bell: Array = []
+	for v: Array in vs:
+		if v[0] != "tumbler": continue
+		var bp = (v[1] as Enemies.Foe).k.get("bell")
+		for pc: Array in ps:
+			if bp != null and is_same(pc[0], bp): bell = pc
+	var bell_ok := not bell.is_empty() and absf(float(bell[2]) - 20.0) < 0.001 and absf((bell[0] as ToyBreak.Piece).roll - 0.3) < 0.001 \
+		and float(bell[4]) >= 0.0 and float(bell[4]) < 20.0 and float(bell[5]) >= 20.25 - 0.000001 and float(bell[5]) <= 20.25 + 3.0 * LF_DT
+	check("the tumbler's brass bell rolls out as it splits, lies still and goes 20 s after (L-32: the bell's 20 s)", bell_ok,
+		[] if bell.is_empty() else [bell[2], snappedf(float(bell[4]), 0.01), snappedf(float(bell[5]), 0.001)])
+	# the crane's paper: lying flat where it landed, whole till 30 s, half its size half a second after, gone at 31
+	var leaf_ok := float(leaf.lay) >= 0.0 and float(leaf.at30) > 0.99 and float(leaf.at305) >= 0.45 and float(leaf.at305) <= 0.55 \
+		and float(leaf.since) > KsOrigami.LEAF_T + 1.0 and float(leaf.since) <= KsOrigami.LEAF_T + 1.0 + 2.0 * LF_DT and bool(leaf.freed)
+	check("the crane's square of paper falls like a leaf, lies where it lands and shrinks away after 30 s, then is gone (L-32: the paper's 30 s)", leaf_ok,
+		[snappedf(float(leaf.lay), 0.01), snappedf(float(leaf.at30), 0.001), snappedf(float(leaf.at305), 0.001), snappedf(float(leaf.since), 0.001), leaf.freed])
+	# every piece thrown off: it settles, and goes when its time is up (none swept, none sooner)
+	var pc_ok := ps.size() == 3 and int(b.stats.get("sweeps", 0)) == sweeps0; var pinfo: Array = []   # (the frog flips onto its tank: it flies off only when the tank itself is shot through, KsBubblefrog._burst)
+	for pc: Array in ps:
+		var life := float(pc[2]); var rest_a := float(pc[4]); var gone_a := float(pc[5])
+		pinfo.push_back([pc[1], life, snappedf(rest_a, 0.01), snappedf(gone_a, 0.001)])
+		if rest_a < 0.0 or rest_a >= life or gone_a < life + 0.25 - 0.000001 or gone_a > life + 0.25 + 3.0 * LF_DT: pc_ok = false
+	check("the pieces the toys throw off as they break (the tumbler's top half and its bell, the top's ring) settle, and each goes when its time is up, none sooner and none swept (L-32)",
+		pc_ok, [ps.size(), f, pinfo])
+	LivingFoes.kills = keep_kills
+
+## L-33: the same seeds, the same room. Filled twice (the fight begun twice, as the game begins it) every toy is where it was,
+## as it was; and with the looks' numbers (LivingFoes.fx_rng) drawn from another seed, ten seconds of the fight go as they
+## went: every toy where it was, its health and its state, every blow on you. The engine's own numbers (Enemies.update's
+## look-again timer, shared by every stage) start the same in both: a check of the room's own two generators, not of those
+func _lf_seeds(C: Dictionary) -> void:
+	var en: Enemies = C.en; var pl: Player = C.pl; var gm: Game = C.gm; var w: World = C.w; var cam: Camera3D = C.cam; var pr: Proj = C.pr
+	var fills: Array = []; var runs: Array = []; var seeds: Array = []; var info: Array = []
+	for pass_i in 2:
+		seed(7203)
+		gm.begin(20)
+		var K := w.toy as ToyLiving
+		if K == null:
+			check("the same seeds, the same living room (L-33): the room built again", false); return
+		seeds.push_back([LivingFoes.rng.seed, LivingFoes.fx_rng.seed])
+		var fill: Array = []
+		for e: Enemies.Foe in en.list: fill.push_back([e.sid, e.type, e.pos, e.yaw, e.hp, e.max_hp, e.scale])
+		fills.push_back(fill)
+		if pass_i == 1: LivingFoes.fx_rng.seed = 90210   # (the looks' numbers from another seed)
+		_lf_stand(pl, Vector3(-4.0, Phys.ground_at(-4.0, 2.0, 2.0, Player.R), 2.0))   # (on the rug in the room's middle: tops, tumblers and the coffee table's two near)
+		pl.hp = 100000.0; pl.invuln = 0.0
+		for e: Enemies.Foe in en.list: en.alarm(e)
+		var hits: Array = []; var hp0 := pl.hp; var shots := 0
+		for f in 600:
+			if f % 15 == 0:   # (you shoot the nearest within 30 m, four times a second)
+				var best: Enemies.Foe = null; var bd := 30.0
+				for e: Enemies.Foe in en.list:
+					if not e.alive: continue
+					var d := e.pos.distance_to(pl.pos)
+					if d < bd: bd = d; best = e
+				if best != null:
+					en.damage(best, 30.0, best.pos + Vector3(0.0, best.H * 0.5, 0.0), (best.pos - pl.pos).normalized(), false); shots += 1
+			LivingFx._sfx_frame = -1
+			var t := f * LF_DT
+			pl.update(LF_DT, cam, t); K.update(LF_DT, pl); en.update(LF_DT, t); pr.update(LF_DT)
+			if gm.loot != null: gm.loot.update(LF_DT)
+			gm.update(LF_DT)
+			if pl.hp < hp0: hits.push_back([f, hp0 - pl.hp]); hp0 = pl.hp
+		var out: Array = []; var moved := 0; var hurt := 0
+		var fell := fill.size() - en.list.size()   # (the fallen ones' frames as they come apart are looks: when each is done and goes is not compared, who fell is, by who is left)
+		for e: Enemies.Foe in en.list:
+			out.push_back([e.sid, e.type, e.alive, e.pos, e.hp, e.yaw, e.state])
+			if e.hp < e.max_hp: hurt += 1
+			for q: Array in fill:
+				if int(q[0]) == e.sid and (q[2] as Vector3).distance_to(e.pos) > 0.5: moved += 1
+		out.push_back([pl.hp, pl.pos, hits])
+		runs.push_back(out); info.push_back({"shots": shots, "hits": hits.size(), "taken": snappedf(100000.0 - pl.hp, 0.01), "moved": moved, "hurt": hurt, "fell": fell})
+	var first := ""
+	if runs[0] != runs[1]:
+		var a: Array = runs[0]; var b: Array = runs[1]
+		for i in mini(a.size(), b.size()):
+			if a[i] != b[i]: first = "#%d %s / %s" % [i, str(a[i]).left(300), str(b[i]).left(300)]; break
+		if first == "": first = "sizes %d / %d" % [a.size(), b.size()]
+	check("the living room filled twice from the same seeds: every toy in the same place, facing the same way, as strong (L-33: LivingFoes.rng 7170, fx_rng 7171)",
+		(fills[0] as Array).size() == 100 and fills[0] == fills[1] and seeds == [[7170, 7171], [7170, 7171]], [seeds, (fills[0] as Array).size()])
+	check("the looks' numbers from another seed (fx_rng) change nothing of the fight: 600 frames of it (every toy called, you standing in the room's middle and shooting the nearest), every toy where it was, its health and its state, every blow on you the same (L-33)",
+		runs[0] == runs[1] and int(info[0].hits) > 0 and int(info[0].moved) > 0 and int(info[0].hurt) > 0, [info, first])
