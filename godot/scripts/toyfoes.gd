@@ -584,6 +584,9 @@ func _fade(e: Enemies.Foe, want: float, dt: float) -> void:
 	show(e)
 ## out of sight right now (blinked out): its health bar stays hidden too
 func gone(e: Enemies.Foe) -> bool: return e.type == "soldier" and bool(e.k.get("gone", false))
+## no health bar over it: a soldier gone in its blink, and 5-4's matryoshka (1.90.0: her health is the HUD's, as a middle boss;
+## a bar over the real doll would give her shell game away)
+func barless(e: Enemies.Foe) -> bool: return gone(e) or e.type == "matryoshka"
 
 # ---------------- far off, and the sun's shadow ----------------
 ## Far off a toy is drawn as one mesh, its parts merged as they stood (made with the toy, and again when what is on it

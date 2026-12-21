@@ -1032,7 +1032,7 @@ func update(dt: float, _time: float) -> void:
 			if e.g.position != e.pos: e.g.position = e.pos   # (a toy standing still is not moved again to where it is: every part of it would be placed anew)
 			if absf(e.g.rotation.y - e.yaw) > 0.00001: e.g.rotation.y = e.yaw
 			if e.hp < e.max_hp:   # a soldier gone still shows its bar from half as far
-				e.bar.visible = e.g.visible and not toys.gone(e) and (not toys.camo(e) or e.dist < vis * 0.5); e.bar.position = Vector3(e.pos.x, e.pos.y + e.H + 0.4 * e.scale, e.pos.z)
+				e.bar.visible = e.g.visible and not toys.barless(e) and (not toys.camo(e) or e.dist < vis * 0.5); e.bar.position = Vector3(e.pos.x, e.pos.y + e.H + 0.4 * e.scale, e.pos.z)
 				e.bar.set_frac(e.hp / e.max_hp)
 			else:
 				e.bar.visible = false

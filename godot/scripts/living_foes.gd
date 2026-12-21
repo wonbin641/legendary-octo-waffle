@@ -53,7 +53,7 @@ static func ks(type: String):
 
 ## a new fight (ToyFoes.clear): no shots in the air, no squads, no flocks, nobody held in a bubble
 static func clear() -> void:
-	LivingShots.clear(); KsMarionette.reset(); KsBallerina.reset(); KsBubblefrog.reset(); squads.clear(); flocks.clear(); trap = {}; kills = 0; blind = 0.0; blind_at = -99.0; _ids = 0; LivingFx.hush()
+	LivingShots.clear(); KsMarionette.reset(); KsBallerina.reset(); KsBubblefrog.reset(); KsMatryoshka.reset(); squads.clear(); flocks.clear(); trap = {}; kills = 0; blind = 0.0; blind_at = -99.0; _ids = 0; LivingFx.hush()
 	rng.seed = 7170; fx_rng.seed = 7171
 
 # ---------------- made ----------------
@@ -114,7 +114,8 @@ static func walk(_t: ToyFoes, _e: Enemies.Foe, _sp: float, _dt: float, _aim: boo
 static func lod(t: ToyFoes, e: Enemies.Foe, phone: bool, esh: float) -> void:
 	var far := e.far != null and e.alive and not e.k.has("dead") and e.dist > (FAR_PHONE if phone else FAR)
 	if far != e.is_far: e.is_far = far; t.show(e)
-	if not far and e.alive: KeepsakeArt.set_lod(e, 1 if (phone or e.dist > NEAR) else 0)
+	var near := NEAR if e.H < 6.0 else e.H * 2.5   # (the matryoshka's big dolls: finest out to 2.5 times their height)
+	if not far and e.alive: KeepsakeArt.set_lod(e, 1 if (phone or e.dist > near) else 0)
 	var sh := not phone and e.dist < esh
 	if e.casts != (1 if sh else 0): t.cast(e, sh)
 

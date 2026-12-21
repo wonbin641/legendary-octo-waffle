@@ -553,6 +553,9 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 			world.ship.on_down(e)
 		if e.folk: enemies.folk.boss_down(e)
 		if Store.ship(stage) == "hall" or world.wood != null: finish()   # 4-3 is won with 응애, the Silverwood with its Archmage: open the chest and you are out
+	elif e.T.get("mid", false) and world.toy is ToyLiving:   # (5-4's matryoshka: the baby broken, the last of her five, 1.90.0)
+		_say(feed, [e.name + " 처치", pay, true])
+		_say(banner, [e.name + " 처치" + (" · +" + Store.won(pay) if pay > 0 else ""), "다섯 껍데기를 모두 깨뜨렸습니다", 2.6]); mid = null
 	elif e.T.get("mid", false):
 		_say(feed, [e.name + " 처치", pay, true])
 		_say(banner, [e.name + " 처치" + (" · +" + Store.won(pay) if pay > 0 else ""), "운전실을 장악했습니다 · 메인홀 열쇠 획득", 2.4]); mid = null

@@ -411,9 +411,11 @@ static func music_tick(t: ToyFoes, dt: float) -> void:
 	for e in t.en.list:
 		if e.type != "ballerina" or not e.toy or not e.k.has("lv") or e.g == null: continue
 		var id := int(e.k.id)
-		if not _rings.has(id): _rings[id] = _ring(G, e)
-		var R: Array = _rings[id]
-		var want := 1.0 if _playing(e) else 0.0
+		if not _rings.has(id):
+			var R0 := _ring(G, e); R0.push_back(e); _rings[id] = R0
+	for id in _rings:   # (by the rings, not the list: a broken one has left the list, and her ring fades out all the same)
+		var R: Array = _rings[id]; var b: Enemies.Foe = R[3]
+		var want := 1.0 if _playing(b) else 0.0
 		var lv := float(R[2]) + (want - float(R[2])) * (1.0 - exp(-dt * (3.0 if want > float(R[2]) else 1.2))); R[2] = lv
 		var mi: MeshInstance3D = R[0]
 		if is_instance_valid(mi): mi.visible = lv > 0.01; (R[1] as ShaderMaterial).set_shader_parameter("k", lv)
@@ -445,7 +447,7 @@ static func _ring(G: Node3D, e: Enemies.Foe) -> Array:
 	var mi := MeshInstance3D.new(); mi.mesh = pm; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var gy := Phys.ground_at(e.pos.x, 0.8, e.pos.z, 0.3)
 	mi.position = Vector3(e.pos.x, maxf(gy, 0.0) + 0.08, e.pos.z); mi.visible = false; G.add_child(mi)
-	return [mi, m, 0.0]
+	return [mi, m, 0.0]   # (music_tick puts the ballerina herself after these)
 
 ## the materials made ahead (behind the loading card): the ring's shader and the sparkles'
 static func extras() -> void:

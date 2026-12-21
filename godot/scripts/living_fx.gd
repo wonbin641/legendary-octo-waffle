@@ -31,6 +31,8 @@ var tv_l: SpotLight3D
 var arc_l: SpotLight3D
 var sky: ShaderMaterial
 var tvm: ShaderMaterial
+var snow := 0.0                      # the TV's snow: seconds left (a matryoshka doll climbing out: the record skips)
+var _snow_on := false
 var shaft: ShaderMaterial
 var flame: ShaderMaterial
 var bulb: ShaderMaterial
@@ -450,6 +452,7 @@ func update(dt: float, toy, _p) -> void:
 	if struck: seven = minf(seven + dt / 8.0, 1.0)
 	sky.set_shader_parameter("sink", 0.11 * dusk + 0.16 * seven); sky.set_shader_parameter("dim", dusk); sky.set_shader_parameter("lamps", 0.28 + 0.14 * dusk + 0.42 * seven)
 	tvm.set_shader_parameter("bars", now / WaltzClock.BAR); tvm.set_shader_parameter("dusk", dusk)
+	if snow > 0.0 or _snow_on: snow = maxf(0.0, snow - dt); _snow_on = snow > 0.0; tvm.set_shader_parameter("snow_k", clampf(snow / 0.5, 0.0, 1.0) * 0.85)
 	tv_col = tv_col.lerp(tv_mean(now / WaltzClock.BAR, dusk), 1.0 - exp(-8.0 * dt)); tv_l.light_color = tv_col
 	_chime_t = maxf(_chime_t - dt, 0.0)
 	pulse = 0.85 if flash_less else (1.0 if _chime_t > 0.0 else 1.0 - 0.3 * minf(ph * 1.5, 1.0))
@@ -535,6 +538,10 @@ void fragment() {
 const TEL_KINDS := {"ring": 0, "line": 1, "cone": 2, "glint": 3}
 const TEL_FLASH := 0.18
 const TEL_Y := 0.07                    # (a ring, a line, a fan: this far over what it lies on)
+## the TV goes to snow for `sec` s (KsMatryoshka: a doll climbing out of the bigger one, the music skipping as she does)
+static func tv_snow(sec: float) -> void:
+	if cur != null: cur.snow = maxf(cur.snow, sec)
+
 static var cur: LivingFx = null        # (the room's: telegraph() reaches it from the toys' static code)
 static var _tel_quad: ArrayMesh = null
 var _tels: Array = []                  # each {id, kind, at, r, to, strike (game_t), shown (dashes lit), n, m, t, air}
