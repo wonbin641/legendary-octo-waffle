@@ -199,7 +199,7 @@ static func flock(_t: ToyFoes, put: Callable, anchor: String, col: String) -> vo
 				var x := -7.5 + 3.0 * i; var s := LivingFoes.spot(Vector3(x, float(ToyLiving.TV[5]), -69.6), 0.3)
 				spots.push_back([Vector3(x, float(s.y), -69.6), R.randf_range(-0.35, 0.35), false])
 		_:
-			for z: float in [-56.0, -52.0, -48.0, -40.0, -36.0, -32.0]:
+			for z: float in [-57.0, -50.0, -46.0, -40.0, -36.0, -32.0]:   # (clear of the crown's notch over the last flight, z -55.2 .. -51.6)
 				var s := LivingFoes.spot(Vector3(66.6, ToyLiving.CROWN_Y, z), 0.3)
 				spots.push_back([Vector3(66.6, float(s.y), z), -PI * 0.5 + R.randf_range(-0.35, 0.35), false])
 	var birds: Array = []

@@ -186,14 +186,20 @@ const BATH_EDGES := [
 ## floor's 14 (the south by where you come down, the hall's arch, the piano's and the gramophone's feet, both ends of the sofa,
 ## the rug's middle and its north, the window's floor, the toy basket, the console's floor, the clock's foot, the hearth, the
 ## south shelf's foot) and up on things (the coffee table, the sofa's seat, the mantel, the two sills, the north shelf's crown,
-## the console's top)
+## the console's top). Five stand off the guide's own places, where the room as built has something in the way (the test's L-11):
+## the piano's foot (the guide's (38, 0, 44) inside the song books' stair, which runs from z 39 up to the bench: by the bench's
+## west end, every way from it clear of the stair, the bench's legs and the piano's), the south shelf's foot (south to the bench's
+## line, its way to the piano's foot under the bench between its legs), the sofa's west end (the guide's (-38, 0, 20) behind the
+## chaise, its way to the rug's middle through the chaise and its cushions' stair: north of them, by the rug's west edge), the
+## hearth (the guide's (50, 0.8, 0) on the floor before it: up on its slate, west of the bellows) and the window seat (its
+## cushion's top, 15)
 const LIVING_NODES := {
-	"south_mid": Vector3(0, 0, 58), "hall": Vector3(-32, 0, 60), "piano_foot": Vector3(38, 0, 44), "gramo_foot": Vector3(-48, 0, 54),
-	"sofa_west": Vector3(-38, 0, 20), "sofa_east": Vector3(34, 0, 22), "rug_mid": Vector3(-2, 0.25, 0), "rug_north": Vector3(-2, 0.25, -36),
+	"south_mid": Vector3(0, 0, 58), "hall": Vector3(-32, 0, 60), "piano_foot": Vector3(28, 0, 51), "gramo_foot": Vector3(-48, 0, 54),
+	"sofa_west": Vector3(-36, 0, -10), "sofa_east": Vector3(34, 0, 22), "rug_mid": Vector3(-2, 0.25, 0), "rug_north": Vector3(-2, 0.25, -36),
 	"window_floor": Vector3(-56, 0, -14), "basket": Vector3(-40, 0, -56), "console_floor": Vector3(0, 0, -56), "clock_foot": Vector3(46, 0, -50),
-	"hearth": Vector3(50, 0.8, 0), "shelf_s_foot": Vector3(56, 0, 40),
+	"hearth": Vector3(54.6, 0.8, -4), "shelf_s_foot": Vector3(54, 0, 51),
 	"coffee_top": Vector3(-4, 7, -17), "sofa_seat": Vector3(-2, 7, 32), "mantel": Vector3(60.5, 19.2, 0), "sill_a": Vector3(-68, 14.4, -30),
-	"sill_b": Vector3(-68, 14.4, 18), "shelf_n_top": Vector3(67, 32, -44), "console_top": Vector3(0, 8, -66),
+	"sill_b": Vector3(-68, 15.0, 18), "shelf_n_top": Vector3(67, 32, -44), "console_top": Vector3(0, 8, -66),
 }
 ## its ways ([from, to, one way, kind]): the floor's (straight and clear a robot's body either side), up onto the tops of things
 ## ("high", both ways), the pads and the catapult up one way ("fly"), the fairy lights down one way ("zip")

@@ -268,7 +268,7 @@ const PLACE := [
 	["tumbler", Vector3(-6, 0, 51)], ["tumbler", Vector3(22, 0, 50)], ["tumbler", Vector3(30, 0, 44)], ["tumbler", Vector3(-24, 0, 56)],
 	["jackbox", Vector3(-40, 0, 62)], ["jackbox", Vector3(20, 0, 64)],
 	["bubblefrog", Vector3(-30, 0, 64)], ["bubblefrog", Vector3(-18, 0, 66)],
-	["ballerina", Vector3(38, 19.2, 64)],            # on the piano's top
+	["ballerina", Vector3(34.5, 19.2, 67.5)],        # on the piano's top, at its back (clear of the airship going over its front)
 	# --- west: windows, armchair, the vent
 	["tumbler", Vector3(-58, 0, 6)],
 	["jackbox", Vector3(-46, 0, -20)],
@@ -282,7 +282,7 @@ const PLACE := [
 	["spintop", Vector3(-10, 0.25, -2)], ["spintop", Vector3(8, 0.25, -30)], ["spintop", Vector3(-20, 0.25, -6)], ["spintop", Vector3(16, 0.25, -4)],
 	["spintop", Vector3(-12, 7, -18)], ["spintop", Vector3(0, 7, -16)],     # on the coffee table
 	["tumbler", Vector3(-4, 0.25, 8)], ["tumbler", Vector3(20, 0.25, -24)], ["tumbler", Vector3(-26, 0.25, -14)],
-	["bubblefrog", Vector3(-20, 7, 18)], ["bubblefrog", Vector3(10, 7, 32)], ["bubblefrog", Vector3(-22, 7, 32)],
+	["bubblefrog", Vector3(-20, 7, 18)], ["bubblefrog", Vector3(10, 7, 32)], ["bubblefrog", Vector3(-17, 7, 31)],   # (the last beside the blanket's folds)
 	["ballerina", Vector3(-6, 7, -15)],              # on the coffee table, among the tea set
 	["nutcracker_squad", "rug_mid"],
 	["marionette", "chandelier", 0.0], ["marionette", "chandelier", 0.5],
@@ -298,7 +298,7 @@ const PLACE := [
 	["tumbler", Vector3(44, 0, -30)], ["tumbler", Vector3(46, 0, 20)],
 	["jackbox", Vector3(48, 0, -12)], ["jackbox", Vector3(50, 0, 30)],
 	["bubblefrog", Vector3(40, 0, -4)],
-	["ballerina", Vector3(67, 16.8, -40)],           # on shelf N's third board
+	["ballerina", Vector3(64.95, 16.8, -40)],        # on shelf N's third board, on its walkway (books behind her)
 	["nutcracker_squad", "mantel"],                  # a firing line at x 61.4 on the mantel (19.2), scale 0.85 (2.9 m)
 	["origami_flock", "shelf_n", "f4f1e8"],
 	["marionette", "beam_e", 0.3], ["marionette", "beam_e", 0.8],
@@ -319,7 +319,7 @@ static func populate(t: ToyFoes, put: Callable, _SR: World.Rng) -> void:
 			"spintop":
 				if row[1] is String:
 					for i in int(row[2]):
-						var a := TAU * (i + rng.randf_range(-0.15, 0.15)) / float(row[2]); var r := rng.randf_range(2.2, 3.2)
+						var a := TAU * (i + rng.randf_range(-0.08, 0.08)) / float(row[2]); var r := rng.randf_range(2.9, 3.4)   # (no two nearer than GAP)
 						var p := ToyLiving.STADIUM + Vector3(cos(a) * r, 0.0, sin(a) * r)
 						put.call("spintop", spot(p, 0.8), {"yaw": rng.randf_range(0.0, TAU), "home": ToyLiving.STADIUM})
 				else: put.call("spintop", spot(row[1], 0.8), {"yaw": rng.randf_range(0.0, TAU)})

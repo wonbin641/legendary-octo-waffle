@@ -81,9 +81,11 @@ const PLINTH := 0.5
 const WALK := [64.0, 65.9]                       # along their front, a walkway (x from, to) on every board
 const LANE := [65.9, 68.5]                       # behind it the lane the north one's flights climb in (books where they don't)
 ## the north bookshelf's flights of books, board to board: [its foot's y, its top's y, the way it climbs (-1 north, +1
-## south), where its first step starts (z)]; each comes up through a notch in the board it reaches
-const FLIGHTS := [[PLINTH, 5.6, -1.0, -28.6], [5.6, 11.2, 1.0, -57.4], [11.2, 16.8, -1.0, -28.6], [16.8, 22.4, 1.0, -57.4],
-	[22.4, 28.0, -1.0, -28.6], [28.0, CROWN_Y, 1.0, -57.4]]
+## south), where its first step starts (z)]; each comes up through a notch in the board it reaches. Each starts a metre in
+## from the end panel: a landing of bare board at its foot, where you turn off the walkway into the lane (a body 0.72 wide
+## can't step sideways onto a first step only FLIGHT_RUN deep against the panel: it would stand on the second too)
+const FLIGHTS := [[PLINTH, 5.6, -1.0, -29.6], [5.6, 11.2, 1.0, -56.4], [11.2, 16.8, -1.0, -29.6], [16.8, 22.4, 1.0, -56.4],
+	[22.4, 28.0, -1.0, -29.6], [28.0, CROWN_Y, 1.0, -56.4]]
 const FLIGHT_RUN := 0.6
 const CHIMNEY := [62.0, -22.0, 70.0, 22.0]       # the chimney breast, to the ceiling
 const FIREBOX := [-9.0, 9.0, HEARTH_Y, 12.8, 68.0]   # its opening: z from, to, y from, to, its back (x)
@@ -93,6 +95,7 @@ const PILASTERS := [[60.0, -20.0, 62.0, -16.0], [60.0, 16.0, 62.0, 20.0]]   # it
 const FENDER := [60.6, -9.0, 61.0, 9.0, 1.6]     # the fire's fender on the hearth: x from, z from, x to, z to, its top
 const FIRE := Vector3(65.5, HEARTH_Y, 0.0)       # where the fire burns (a tack: it slows you and hurts)
 const FIRE_R := 4.2
+const LOG_BASKET := Vector3(50.0, 0.0, 24.0)       # the wicker basket of logs on the floor south of the hearth
 const BELLOWS := Vector3(56.0, HEARTH_Y, -10.0)  # the bellows on the hearth (their top BELLOWS_TOP: a step up): they throw you up
 const BELLOWS_TOP := 1.25                        # onto the mantel (2.08 s: over its edge at 20.4, down on it at about
 const BELLOWS_VEL := Vector3(1.6, 28.4, -0.8)    # (59.3, 19.2, -11.7)), unless the airship's gondola is over the hearth
@@ -111,6 +114,7 @@ const ARMCHAIR := [-54.0, 32.0, -38.0, 46.0]     # the armchair: its back along 
 const ARM_BACK := 15.0
 const SIDE_W := [-36.0, 40.0, -30.0, 46.0]       # the side table by it, SIDE_Y
 const MAGS := [-30.5, 37.0, 14]                  # the magazines stacked up to the armchair's seat from the east: x from, z, how many
+const MAGS_FIRST := 1.2                          # the first pile this deep: the sofa's arm is at its foot, so you step onto it from its side
 const ARC_LAMP := Vector3(-62.0, 0.0, 42.0)      # the arc lamp's marble foot; its arc over the armchair to its shade at ARC_SHADE
 const ARC_SHADE := Vector3(-50.0, 28.0, 40.0)
 const GRAMOPHONE := [-66.0, 46.0, -54.0, 58.0]   # the gramophone's cabinet, GRAMO_Y; its turntable TURNTABLE (you ride it round)
@@ -145,13 +149,17 @@ const NOTE_GAP := 0.333                          # (at most three notes a second
 const CLOCK_START := 6.0 * 3600.0 + 55.0 * 60.0
 const SEVEN_AT := 300.0
 
-## the toy airship's round (the room's train: its corners in the order it goes, at the deck's height; it turns them on
-## arcs TURN up to SHIP_TURN round, loop()): along the north bookshelf, past the chimney, along the south bookshelf, west
-## past its end over the piano, round over the sofa and the windows, back along the north side
-const AIRSHIP := [Vector3(60.3, DECK_Y, -52.0), Vector3(60.3, DECK_Y, -26.0), Vector3(58.5, DECK_Y, -22.0), Vector3(58.5, DECK_Y, 22.0),
-	Vector3(60.3, DECK_Y, 26.0), Vector3(60.3, DECK_Y, 62.0), Vector3(20.0, DECK_Y, 62.0), Vector3(-38.0, DECK_Y, 50.0),
+## the toy airship's round (the room's train: its corners in the order it goes, at the deck's height; it turns each on an
+## arc SHIP_TURNS round, loop()): along the north bookshelf, past the chimney, along the south bookshelf, west past its end
+## over the piano, round over the sofa and the windows, back along the north side. (Its sweep keeps 1.2 m from every
+## collider, L-12: by the bookshelves at x 60.3 and over the mantel at x 58.5, and the steps between the two long, so the
+## envelope's ends never swing into the crowns' boards or the chimney's corners as it turns.)
+const AIRSHIP := [Vector3(60.3, DECK_Y, -58.0), Vector3(60.3, DECK_Y, -34.0), Vector3(58.5, DECK_Y, -24.0), Vector3(58.5, DECK_Y, 26.0),
+	Vector3(60.3, DECK_Y, 38.0), Vector3(60.3, DECK_Y, 62.0), Vector3(20.0, DECK_Y, 62.0), Vector3(-38.0, DECK_Y, 50.0),
 	Vector3(-50.0, DECK_Y, 4.0), Vector3(-40.0, DECK_Y, -46.0), Vector3(0.0, DECK_Y, -52.0)]
-const SHIP_TURN := 8.0
+## how round it turns each corner (the arc's radius, as far as its sides leave room): the two at the bookshelves' far ends
+## wide, so the envelope's tail comes round clear of their crowns
+const SHIP_TURNS := [20.0, 8.0, 8.0, 8.0, 8.0, 20.0, 8.0, 8.0, 8.0, 8.0, 8.0]
 const SHIP_SPEED := 4.5
 ## the boxes it is (where it is turned): [along it, half its length, half its width, y from, y to]: its gondola's deck
 ## (GONDOLA_L x GONDOLA_W, its top DECK_Y), its envelope's body over it, its ridge's walkway on top (RIDGE_Y)
@@ -164,8 +172,9 @@ const SHIP_PARTS := [[-2.0, 1.0, 1.2, 21.0, DECK_Y], [0.0, 1.0, 1.2, 21.0, DECK_
 	[-3.33, 1.67, 1.74, 24.9, 28.4], [0.0, 1.67, 1.74, 24.9, 28.4], [3.33, 1.67, 1.74, 24.9, 28.4],
 	[-2.0, 2.0, 0.7, 28.4, RIDGE_Y], [2.0, 2.0, 0.7, 28.4, RIDGE_Y]]
 ## the two strings of fairy lights you slide down: from over the south bookshelf's crown down to the sofa's back; from over
-## the north one's down to the coffee table
-const ZIPS := [[Vector3(66.0, CROWN_Y + 2.0, 44.0), Vector3(0.0, 15.6, 40.0)], [Vector3(66.0, CROWN_Y + 2.0, -44.0), Vector3(-2.0, 9.0, -17.0)]]
+## the north one's down to the coffee table (from its south half, where the airship's round under it runs straight by the
+## shelf: so a rider's feet pass 1.25 m and more over its ridge, L-12)
+const ZIPS := [[Vector3(66.0, CROWN_Y + 2.0, 44.0), Vector3(0.0, 15.6, 40.0)], [Vector3(64.6, CROWN_Y + 2.0, -37.0), Vector3(-2.0, 9.0, -17.0)]]
 ## the catapults: on the floor by the stadium, throwing west onto the first window's sill; by the piano's bench, throwing
 ## east onto the south bookshelf's crown (each solved for gravity 19, over the edge it clears: _cat_vel)
 const CATS := [[Vector3(-40.0, 0.0, -28.0), Vector3(-68.0, SILL_Y, -28.0), 2.0], [Vector3(46.0, 0.0, 40.0), Vector3(67.0, CROWN_Y, 52.0), 3.5]]
@@ -174,7 +183,7 @@ const CATS := [[Vector3(-40.0, 0.0, -28.0), Vector3(-68.0, SILL_Y, -28.0), 2.0],
 ## rails (the two ceiling beams, the curtain rods, the chandelier's ring)
 const FLIGHT := {"garland": Vector3(-64, 34, -30), "chandelier": Vector3(0, 36, -8), "rod_b": Vector3(-64, 38, 18), "shelf_n": Vector3(66, 35, -44),
 	"shelf_s": Vector3(66, 35, 44), "clock": Vector3(58, 35, -63), "tv": Vector3(0, 29.5, -67), "high_mid": Vector3(0, 40, 20),
-	"high_east": Vector3(40, 40, -20), "high_west": Vector3(-40, 40, -10), "piano": Vector3(38, 23, 66)}
+	"high_east": Vector3(40, 40, -20), "high_west": Vector3(-40, 40, -10), "piano": Vector3(34.5, 23.5, 66.9)}
 const CHANDELIER := Vector3(0.0, 38.0, -8.0)
 const CHANDELIER_R := 9.0
 static func rails() -> Dictionary:
@@ -188,19 +197,25 @@ static func rails() -> Dictionary:
 static func under_cover(p: Vector3) -> bool:
 	return p.y < CLEAR and ((absf(p.x) < 21.5 and p.z > -69.5 and p.z < -63.5) or (p.x > -15.5 and p.x < 5.5 and p.z > -21.5 and p.z < -12.5))
 
-## the airship's round: AIRSHIP's corners turned on arcs (each 7 points), each as wide as its two sides leave room for
+## the airship's round: AIRSHIP's corners turned on arcs SHIP_TURNS round (a point every 4 degrees of the turn, 7 at
+## least), the two arcs on one side both narrowed where together they would take more than 95% of it
 static func loop() -> Array:
-	var out := []; var n := AIRSHIP.size()
+	var out := []; var n := AIRSHIP.size(); var ths: Array[float] = []; var ts: Array[float] = []
 	for i in n:
 		var c: Vector3 = AIRSHIP[i]; var a: Vector3 = AIRSHIP[(i - 1 + n) % n]; var b: Vector3 = AIRSHIP[(i + 1) % n]
-		var din := Vector2(c.x - a.x, c.z - a.z).normalized(); var dout := Vector2(b.x - c.x, b.z - c.z).normalized()
-		var th := din.angle_to(dout)
+		var th := Vector2(c.x - a.x, c.z - a.z).normalized().angle_to(Vector2(b.x - c.x, b.z - c.z).normalized())
+		ths.push_back(th); ts.push_back(float(SHIP_TURNS[i]) * tan(absf(th) / 2.0) if absf(th) >= 0.02 else 0.0)
+	for i in n:
+		var j := (i + 1) % n; var side := (AIRSHIP[i] as Vector3).distance_to(AIRSHIP[j])
+		if ts[i] + ts[j] > 0.95 * side: var k := 0.95 * side / (ts[i] + ts[j]); ts[i] *= k; ts[j] *= k
+	for i in n:
+		var c: Vector3 = AIRSHIP[i]; var a: Vector3 = AIRSHIP[(i - 1 + n) % n]; var th := ths[i]
 		if absf(th) < 0.02: out.push_back(c); continue
-		var t := minf(SHIP_TURN * tan(absf(th) / 2.0), 0.45 * minf(c.distance_to(a), c.distance_to(b))); var r := t / tan(absf(th) / 2.0)
-		var p0 := Vector2(c.x, c.z) - din * t; var nrm := Vector2(-din.y, din.x) * signf(th); var cen := p0 + nrm * r
-		var a0 := (p0 - cen).angle()
-		for k in 7:
-			var q := cen + Vector2.from_angle(a0 + th * k / 6.0) * r
+		var din := Vector2(c.x - a.x, c.z - a.z).normalized(); var r := ts[i] / tan(absf(th) / 2.0)
+		var p0 := Vector2(c.x, c.z) - din * ts[i]; var cen := p0 + Vector2(-din.y, din.x) * signf(th) * r
+		var a0 := (p0 - cen).angle(); var m := maxi(7, ceili(absf(th) / deg_to_rad(4.0)) + 1)
+		for k in m:
+			var q := cen + Vector2.from_angle(a0 + th * k / float(m - 1)) * r
 			out.push_back(Vector3(q.x, c.y, q.y))
 	return out
 
@@ -253,14 +268,50 @@ func solid(x0: float, y0: float, z0: float, x1: float, y1: float, z1: float, kin
 ## a round thing's collider, r round, its foot at 'at', h high: three boxes crossed (a + and a square turned), none past its
 ## round by more than a hair (ToyRoom's _round, one square 0.9 of its radius, stood out 0.27 r at its corners)
 func _disc(at: Vector3, r: float, h: float, kind := "wood") -> void:
-	for hs: Vector2 in [Vector2(0.92, 0.39), Vector2(0.39, 0.92), Vector2(0.705, 0.705)]:
-		Phys.add_collider(at.x - r * hs.x, at.y, at.z - r * hs.y, at.x + r * hs.x, at.y + h, at.z + r * hs.y, kind)
+	# boxes whose corners stand on its round, more of them the wider it is (2 sqrt(r)): each side of their outline within
+	# 0.6 m of the round wherever it shows (the "drawn where it stands" test: as three, a 4.9 m round's diagonal box stood a
+	# metre in from it)
+	var n := maxi(3, ceili(2.0 * sqrt(r)))
+	for i in n:
+		var a := (i + 0.5) * PI * 0.5 / n; var hx := r * cos(a); var hz := r * sin(a)
+		Phys.add_collider(at.x - hx, at.y, at.z - hz, at.x + hx, at.y + h, at.z + hz, kind)
+## a ring (r0 .. r1 out from 'at', h high): n boxes round it, each the bounds of its arc (they overlap: no gap between them)
+func _ring(at: Vector3, r0: float, r1: float, h: float, kind: String, n: int) -> void:
+	for i in n:
+		var lo := Vector2(INF, INF); var hi := Vector2(-INF, -INF)
+		for q in 9:
+			var a := TAU * (i - 0.5 + q / 8.0) / n
+			for r: float in [r0, r1]:
+				var p := Vector2(at.x + cos(a) * r, at.z + sin(a) * r); lo = lo.min(p); hi = hi.max(p)
+		Phys.add_collider(lo.x, at.y, lo.y, hi.x, at.y + h, hi.y, kind)
 ## a round thing in tiers as it narrows or widens: rings [Vector2(y over its foot, radius), ...] from its foot up, each tier
 ## between two rings as round as the narrower of them
 func _tiers(at: Vector3, rings: Array, kind := "wood") -> void:
 	for i in rings.size() - 1:
 		var a: Vector2 = rings[i]; var b: Vector2 = rings[i + 1]
 		_disc(at + Vector3(0.0, a.x, 0.0), minf(a.y, b.y), b.x - a.x, kind)
+## a turned thing's colliders from its drawn outline (LivingArt.outline: [PackedVector2Array of (radius, height), ...] up its outer
+## side): bands up it, each round (_disc) as wide as the outline through it, the outline in each within half again of its
+## narrowest and 0.6 m of it (a neck its own band: the drawn thing within 0.6 m of each band's every side, L-08)
+func _turned(at: Vector3, outline: Array, kind: String) -> void:
+	var y_top := 0.0
+	for pl: PackedVector2Array in outline:
+		for q: Vector2 in pl: y_top = maxf(y_top, q.y)
+	var n := clampi(ceili(y_top / 0.06), 6, 90); var dy := y_top / n; var rs := PackedFloat32Array()
+	for i in n:
+		var y := (i + 0.5) * dy; var r := 0.0
+		for pl: PackedVector2Array in outline:
+			for j in pl.size() - 1:
+				var a := pl[j]; var b := pl[j + 1]
+				if absf(b.y - a.y) > 1e-6 and (a.y - y) * (b.y - y) <= 0.0: r = maxf(r, lerpf(a.x, b.x, (y - a.y) / (b.y - a.y)))
+		rs.push_back(r)
+	var i0 := 0
+	while i0 < n:
+		var lo := rs[i0]; var hi := rs[i0]; var i1 := i0 + 1
+		while i1 < n and maxf(hi, rs[i1]) <= 1.5 * minf(lo, rs[i1]) and maxf(hi, rs[i1]) - minf(lo, rs[i1]) <= 0.6:
+			lo = minf(lo, rs[i1]); hi = maxf(hi, rs[i1]); i1 += 1
+		if hi >= 0.04: _disc(at + Vector3(0.0, i0 * dy, 0.0), hi - 0.25 * (hi - lo), (i1 - i0) * dy, kind)
+		i0 = i1
 ## steps climbing along x or z (as ToyRoom._steps): n steps of 'rise', each 'run' deep and 'width' wide, from (x, y, z), each
 ## solid down to y
 func _steps(x: float, y: float, z: float, dir: String, n: int, rise: float, run: float, width: float, kind := "wood") -> void:
@@ -329,7 +380,7 @@ func _north() -> void:
 	_tiers(BOWL, [Vector2(0.0, BOWL_R * 0.55), Vector2(0.7, BOWL_R)], "wood"); art.walnut_bowl(BOWL, BOWL_R)
 	art.shells(SHELLS)
 	tacks.push_back({"x": SHELLS.x, "z": SHELLS.z, "r": 1.6, "y": top, "kind": "shell"})
-	var vz := Vector3(19.5, top, -67.5); _tiers(vz, [Vector2(0.0, 0.9), Vector2(2.6, 1.3), Vector2(4.2, 0.6)], "ceramic"); art.vase(vz, 1.3, 4.2)
+	var vz := Vector3(19.5, top, -67.5); _turned(vz, LivingArt.outline("vase"), "ceramic"); art.vase(vz, 1.3, 4.2)
 	art.under_console(C[0], C[1], C[2], C[3], CONSOLE_FOOT)
 	# the LP crates stacked up to its top from the south (records' spines along them): 16 steps of 0.5
 	var L := LP; var n: int = L[3]
@@ -364,15 +415,18 @@ func _east() -> void:
 	var Fe := FENDER; solid(Fe[0], HEARTH_Y, Fe[1], Fe[2], Fe[4], Fe[3], "metal"); art.fender(Fe[0], Fe[1], Fe[2], Fe[3], HEARTH_Y, Fe[4])
 	tacks.push_back({"x": FIRE.x, "z": FIRE.z, "r": FIRE_R, "y": HEARTH_Y, "kind": "fire"})
 	art.logs(FIRE)
-	# on the mantel: two brass candlesticks at its ends, photographs, a carriage clock's place kept clear for the bellows' throw
-	for z: float in [-17.5, 17.5]: _disc(Vector3(60.5, MANTEL_Y, z), 0.6, 4.6, "metal"); art.candlestick(Vector3(60.5, MANTEL_Y, z))
-	for ph in [[Vector3(61.4, MANTEL_Y, -4.0), 0], [Vector3(61.4, MANTEL_Y, 5.0), 1], [Vector3(61.6, MANTEL_Y, 11.0), 2]]:
-		solid(ph[0].x - 0.6, MANTEL_Y, ph[0].z - 1.4, ph[0].x + 0.6, MANTEL_Y + 3.0, ph[0].z + 1.4, "wood"); art.photo(ph[0], ph[1])
+	# on the mantel: two brass candlesticks at its ends, photographs, a carriage clock's place kept clear for the bellows' throw;
+	# all at its back, 1.2 m clear of the airship's gondola going over its front (L-12: the photographs' fronts at x 61)
+	var cs := LivingArt.CANDLE_S
+	for z: float in [-17.5, 17.5]: _turned(Vector3(61.5, MANTEL_Y, z), LivingArt.outline("candle"), "metal"); art.candlestick(Vector3(61.5, MANTEL_Y, z))
+	for ph in [[Vector3(61.62, MANTEL_Y, -4.0), 0], [Vector3(61.62, MANTEL_Y, 5.0), 1], [Vector3(61.62, MANTEL_Y, 11.0), 2]]:
+		_photo(ph[0], ph[1])
 	art.mirror_over(Vector3(Ch[0], 22.5, 0.0), 13.0, 15.0)
 	# the tools' stand by the hearth: poker, brush, shovel and tongs on their brass stand
-	var ts := Vector3(56.5, HEARTH_Y, 11.5); _disc(ts, 0.9, 0.4, "metal"); solid(ts.x - 0.2, HEARTH_Y, ts.z - 0.2, ts.x + 0.2, HEARTH_Y + 7.0, ts.z + 0.2, "metal"); art.fire_tools(ts)
-	art.log_basket(Vector3(50.0, 0.0, -18.0)); solid(48.7, 3.6, -19.3, 51.3, 4.6, -16.7)   # (the logs standing up out of it)
-	_tiers(Vector3(50.0, 0.0, -18.0), [Vector2(0.0, 2.4), Vector2(3.6, 2.8)], "cloth")
+	var ts := Vector3(56.5, HEARTH_Y, 11.5); _turned(ts, LivingArt.outline("tools"), "metal"); art.fire_tools(ts)
+	# the log basket south of the hearth (off the march's ways: from the clock's foot, the rug and the south shelf onto the hearth)
+	var lb := LOG_BASKET; art.log_basket(lb); solid(lb.x - 1.3, 3.6, lb.z - 1.3, lb.x + 1.3, 4.6, lb.z + 1.3)   # (the logs standing up out of it)
+	_tiers(lb, [Vector2(0.0, 2.4), Vector2(3.6, 2.8)], "cloth")
 
 ## a bookshelf at S (its crown CROWN_Y): its ends, its plinth, its boards, its crown, the books on them; the north one's flights
 ## of books up its lane from board to board (each through a notch in the board it reaches), the south one's books on all of it
@@ -389,8 +443,9 @@ func _shelf(S: Array, flights: bool, seed_: int) -> void:
 			var n := ceili((y1 - y0) / STEP_RISE - 0.001); var rise := (y1 - y0) / n
 			var under := y1 - (0.6 if fi == FLIGHTS.size() - 1 else BOARD)   # (the underside of what it reaches... and climbs through)
 			var first := n
-			for i in n:   # (the first step whose stander's head would meet that underside, one before it for its width)
-				if y0 + (i + 1) * rise + Player.HEIGHT > under - 0.05: first = maxi(i - 1, 0); break
+			for i in n:   # (the first step whose stander's head would meet that underside, two before it: a stander is 0.72 m
+				# across, more than a step's run, and steps up onto it with its back still over the one before that)
+				if y0 + (i + 1) * rise + Player.HEIGHT > under - 0.05: first = maxi(i - 2, 0); break
 			var za := zs + d * first * FLIGHT_RUN; var zb := zs + d * n * FLIGHT_RUN
 			notches[fi + 1] = [minf(za, zb), maxf(za, zb)]
 			_steps((LANE[0] + LANE[1]) / 2.0, y0, zs, "+z" if d > 0.0 else "-z", n, rise, FLIGHT_RUN, LANE[1] - LANE[0], "paper")
@@ -462,20 +517,24 @@ func _west() -> void:
 		_disc(Vector3(p.x, 0.0, p.y), 0.45, SOFA_LEGS)
 	beds.push_back([ax, Ac[1] + 2.5, Ac[2], Ac[3] - 2.5, SEAT_Y])
 	art.armchair(Ac[0], Ac[1], Ac[2], Ac[3], SOFA_LEGS, SEAT_Y, ARM_Y + 0.5, ARM_BACK)
-	var mg := MAGS; var mn: int = mg[2]; var mrun: float = (float(mg[0]) - Ac[2]) / mn
-	_steps(mg[0], 0.0, mg[1], "-x", mn, SEAT_Y / mn, mrun, 4.0, "paper"); art.magazine_steps(mg[0], Ac[2], mg[1], mn, SEAT_Y)
+	# the magazines up to its seat from the east, their first pile a landing (a body 0.72 wide can't step sideways onto a pile
+	# half a metre deep: it would stand on the next too), the rest each 0.5 higher
+	var mg := MAGS; var mn: int = mg[2]; var mx: float = mg[0]; var mr := SEAT_Y / mn; var mrun: float = (mx - MAGS_FIRST - Ac[2]) / (mn - 1)
+	solid(mx - MAGS_FIRST, 0.0, mg[1] - 2.0, mx, mr, mg[1] + 2.0, "paper")
+	for i in range(1, mn): solid(mx - MAGS_FIRST - i * mrun, 0.0, mg[1] - 2.0, mx - MAGS_FIRST - (i - 1) * mrun, (i + 1) * mr, mg[1] + 2.0, "paper")
+	art.magazine_steps(mx, Ac[2], mg[1], mn, SEAT_Y, MAGS_FIRST)
 	_steps(-44.0, SEAT_Y, 39.0, "-x", 16, (ARM_BACK - SEAT_Y) / 16.0, (ax - (-44.0)) / -16.0, 5.0, "cloth")
 	art.throw_folds(-44.0, ax, 39.0, 16, SEAT_Y, ARM_BACK)
 	_pillow(Vector3(ax + 0.1, SEAT_Y, Ac[1] + 2.6), Vector3(ax + 4.4, SEAT_Y + 2.8, Ac[1] + 4.0), 3)
 	var Sw := SIDE_W; solid(Sw[0], 0.0, Sw[1], Sw[2], SIDE_Y, Sw[3]); art.side_table(Sw[0], Sw[1], Sw[2], Sw[3], SIDE_Y)
 	var lamp := Vector3((Sw[0] + Sw[2]) / 2.0, SIDE_Y, (Sw[1] + Sw[3]) / 2.0)
-	_tiers(lamp, [Vector2(0.0, 1.1), Vector2(3.6, 1.4), Vector2(4.6, 0.35)], "ceramic"); art.table_lamp(lamp)
+	_turned(lamp, LivingArt.outline("lamp"), "ceramic"); art.table_lamp(lamp)
 	# the arc lamp: its marble foot (a step), its brass arc over the chair, its shade (lit)
 	_disc(ARC_LAMP, 2.5, 1.2, "stone"); _disc(ARC_LAMP + Vector3(0, 1.2, 0), 0.4, 14.0, "metal"); art.arc_lamp(ARC_LAMP, ARC_SHADE)
 	# the gramophone: its cabinet, its turntable (its record turning: LivingArt.record, _moving), its horn over it (no collider)
 	var Gr := GRAMOPHONE; solid(Gr[0], 0.0, Gr[1], Gr[2], GRAMO_Y, Gr[3]); art.gramophone(Gr[0], Gr[1], Gr[2], Gr[3], GRAMO_Y, TURNTABLE, TURN_R)
 	_disc(Vector3(TURNTABLE.x, GRAMO_Y, TURNTABLE.z), TURN_R, TURNTABLE.y - GRAMO_Y, "wood")
-	solid(-65.5, GRAMO_Y, 55.0, -62.5, GRAMO_Y + 1.6, 57.6, "metal")   # (the horn's elbow and the tonearm's post at its back corner)
+	_turned(Vector3(-64.0, GRAMO_Y, 56.3), LivingArt.outline("arm_post"), "metal")   # (the tonearm's post at its back corner, the horn out of it)
 	# the floor vent (its grille a step; its warm air throws you up onto the window seat)
 	solid(VENT.x - 2.0, 0.0, VENT.z - 1.3, VENT.x + 2.0, 0.12, VENT.z + 1.3, "metal"); art.vent(VENT)
 
@@ -483,11 +542,8 @@ func _west() -> void:
 ## chaise, the console table behind it
 func _middle() -> void:
 	art.region = "middle"
-	# the rug: strips inside its round (each as wide as the round is at its narrower end), RUG_TOP high
-	var n := 16; var z0 := RUG.z - RUG_R; var dz := 2.0 * RUG_R / n
-	for i in n:
-		var za := z0 + i * dz; var zb := za + dz; var e := maxf(absf(za - RUG.z), absf(zb - RUG.z)); var hw := sqrt(maxf(RUG_R * RUG_R - e * e, 0.0))
-		if hw > 0.5: Phys.add_collider(RUG.x - hw, 0.0, za, RUG.x + hw, RUG_TOP, zb, "cloth")
+	# the rug: a round RUG_TOP high (boxes with their corners on its edge, as _disc's)
+	_disc(RUG, RUG_R, RUG_TOP, "cloth")
 	art.round_rug(RUG, RUG_R, RUG_TOP)
 	# the coffee table on its turned legs (open under it: hiding), a tea set, a half-done puzzle, tulips in a jug
 	var C := COFFEE; var ct := SEAT_Y
@@ -495,11 +551,11 @@ func _middle() -> void:
 	for p: Vector2 in [Vector2(C[0] + 1.2, C[1] + 1.2), Vector2(C[2] - 1.2, C[1] + 1.2), Vector2(C[0] + 1.2, C[3] - 1.2), Vector2(C[2] - 1.2, C[3] - 1.2)]:
 		_disc(Vector3(p.x, RUG_TOP, p.y), 0.7, ct - 1.0 - RUG_TOP)
 	art.coffee_table(C[0], C[1], C[2], C[3], ct, RUG_TOP)
-	var tp := Vector3(-11.0, ct, -15.5); _tiers(tp, [Vector2(0.0, 1.1), Vector2(1.6, 1.5), Vector2(2.6, 0.5)], "ceramic"); art.tea_set(tp)
-	for cp: Vector3 in LivingArt.CUPS: _tiers(cp + Vector3(0.0, ct, 0.0), [Vector2(0.0, 1.08), Vector2(0.27, 1.08), Vector2(1.16, 0.76)], "ceramic")   # (the cups on their saucers)
-	_tiers(LivingArt.SUGAR + Vector3(0.0, ct, 0.0), [Vector2(0.0, 0.78), Vector2(1.3, 0.78)], "ceramic")
+	var tp := Vector3(-11.0, ct, -15.5); _turned(tp, LivingArt.outline("teapot"), "ceramic"); art.tea_set(tp)
+	for cp: Vector3 in LivingArt.CUPS: _turned(cp + Vector3(0.0, ct, 0.0), LivingArt.outline("cup"), "ceramic")   # (the cups on their saucers)
+	_turned(LivingArt.SUGAR + Vector3(0.0, ct, 0.0), LivingArt.outline("sugar"), "ceramic")
 	art.puzzle(Vector3(1.5, ct, -16.0))
-	var jug := Vector3(-12.5, ct, -19.5); _tiers(jug, [Vector2(0.0, 0.8), Vector2(2.4, 0.9)], "ceramic"); art.tulips(jug)
+	var jug := Vector3(-12.5, ct, -19.5); _turned(jug, LivingArt.outline("jug"), "ceramic"); art.tulips(jug)
 	# the pouf (springy) up its picture books from the south
 	_disc(POUF, POUF_R, POUF_Y, "cloth"); art.pouf(POUF, POUF_R, POUF_Y)
 	beds.push_back([POUF.x - POUF_R, POUF.z - POUF_R, POUF.x + POUF_R, POUF.z + POUF_R, POUF_Y])
@@ -507,10 +563,8 @@ func _middle() -> void:
 	_steps((Bu[0] + Bu[1]) / 2.0, 0.0, Bu[2] + bn * 0.75, "-z", bn, POUF_Y / bn, 0.75, Bu[1] - Bu[0], "paper")
 	art.picture_steps(Bu[0], Bu[1], Bu[2], Bu[2] + bn * 0.75, bn, POUF_Y)
 	# the spinning tops' stadium (its dish a step, its rim another)
-	_disc(STADIUM, STADIUM_R - 0.6, STADIUM_FLOOR, "plastic")
-	for i in 24:   # (its lip a step: 24 small boxes round it, none into its dish)
-		var a := TAU * i / 24.0; var c := STADIUM + Vector3(cos(a), 0.0, sin(a)) * (STADIUM_R - 0.45)
-		Phys.add_collider(c.x - 0.42, 0.0, c.z - 0.42, c.x + 0.42, STADIUM_RIM, c.z + 0.42, "plastic")
+	_disc(STADIUM, STADIUM_R - 0.9, STADIUM_FLOOR, "plastic")   # (its dish to the foot of its lip's slope, as drawn)
+	_ring(STADIUM, STADIUM_R - 0.9, STADIUM_R + 0.04, STADIUM_RIM, "plastic", 48)   # (its lip a step all round, its slope to its wall)
 	art.stadium(STADIUM, STADIUM_R, STADIUM_FLOOR, STADIUM_RIM)
 	# the sofa on its legs: its seat's three cushions (beds), its back, its arms; the chaise; floor cushions heaped up to the
 	# chaise from the rug; the knitted blanket's folds up its back; cushions against its back (you sink into them)
@@ -537,10 +591,15 @@ func _middle() -> void:
 	for x: float in [T[0] + 0.8, T[2] - 0.8]:
 		for z: float in [T[1] + 0.8, T[3] - 0.8]: _disc(Vector3(x, 0.0, z), 0.4, TABLE_Y - 1.0)
 	art.console_table(T[0], T[1], T[2], T[3], TABLE_Y)
-	var tl := Vector3(-16.0, TABLE_Y, 47.0); _tiers(tl, [Vector2(0.0, 1.0), Vector2(3.2, 1.3), Vector2(4.4, 0.3)], "ceramic"); art.table_lamp(tl, 0.92)
+	var tl := Vector3(-16.0, TABLE_Y, 47.0); _turned(tl, LivingArt.outline("lamp", 0.92), "ceramic"); art.table_lamp(tl, 0.92)
 	solid(-4.0, TABLE_Y, 45.6, 0.0, TABLE_Y + 1.2, 48.4, "paper"); art.lv_books(Vector3(-4.0, TABLE_Y, 45.6), Vector3(0.0, TABLE_Y + 1.2, 48.4), 2, 23)
-	_tiers(Vector3(8.0, TABLE_Y, 47.0), [Vector2(0.0, 0.7), Vector2(0.6, 1.5), Vector2(2.0, 1.5)], "ceramic"); art.fruit_bowl(Vector3(8.0, TABLE_Y, 47.0))
-	solid(13.2, TABLE_Y, 46.8, 14.8, TABLE_Y + 2.2, 47.9, "wood"); art.photo(Vector3(14.0, TABLE_Y, 47.3), 3)
+	_turned(Vector3(8.0, TABLE_Y, 47.0), LivingArt.outline("fruit"), "ceramic"); art.fruit_bowl(Vector3(8.0, TABLE_Y, 47.0))
+	_photo(Vector3(14.0, TABLE_Y, 47.3), 3)
+
+## a photograph in its frame (LivingArt.photo), its foot's middle at 'at': its collider the frame as it leans back
+func _photo(at: Vector3, i: int) -> void:
+	var q := LivingArt.photo_box(at, i); solid(q[0].x, q[0].y, q[0].z, q[1].x, q[1].y, q[1].z, "wood")
+	art.photo(at, i)
 
 ## a cushion you sink into (ToyRoom's pillows): its collider a bed, its own mesh (LivingArt.cushion) drawn with the dent in it
 func _pillow(lo: Vector3, hi: Vector3, i: int) -> void:
@@ -562,9 +621,10 @@ func _south() -> void:
 	for x: float in [P[0] + 1.0, P[2] - 1.0]: _disc(Vector3(x, 0.0, 56.6), 0.9, 9.2)
 	art.piano(P[0], P[1], P[2], P[3], Kk, KEYS_Y, MANTEL_Y)
 	# on its top: a metronome, a vase of roses, framed photographs; its candle sconces on its front (LivingArt.piano)
-	var mt := Vector3(30.0, MANTEL_Y, 65.0); solid(mt.x - 1.2, MANTEL_Y, mt.z - 1.0, mt.x + 1.2, MANTEL_Y + 3.4, mt.z + 1.0, "wood"); art.metronome(mt)
-	var rv := Vector3(46.0, MANTEL_Y, 66.0); _tiers(rv, [Vector2(0.0, 0.9), Vector2(3.0, 1.2)], "ceramic"); art.roses(rv)
-	solid(38.0, MANTEL_Y, 66.6, 41.0, MANTEL_Y + 2.6, 67.6, "wood"); art.photo(Vector3(39.5, MANTEL_Y, 67.1), 4)
+	var mt := Vector3(30.0, MANTEL_Y, 66.4); art.metronome(mt)
+	for q: Array in LivingArt.metronome_boxes(mt): solid(q[0].x, q[0].y, q[0].z, q[1].x, q[1].y, q[1].z, "wood")
+	var rv := Vector3(46.0, MANTEL_Y, 66.0); _turned(rv, LivingArt.outline("roses"), "ceramic"); art.roses(rv)
+	_photo(Vector3(39.5, MANTEL_Y, 67.1), 4)
 	# the bench, its song books up to it from the north, the sheet music stacked up from it toward the keys
 	var B := BENCH
 	solid(B[0], BENCH_Y - 1.6, B[1], B[2], BENCH_Y, B[3])
@@ -613,17 +673,17 @@ func _gimmicks() -> void:
 func _moving() -> void:
 	var Kk := KEYS; var ww: float = (Kk[2] - Kk[0]) / WHITE_KEYS
 	var wm := MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = LivingArt.white_key(ww, Kk[3] - Kk[1]); mm.instance_count = WHITE_KEYS
-	for i in WHITE_KEYS: mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(Kk[0] + (i + 0.5) * ww, KEYS_Y, Kk[1])))
 	wm.multimesh = mm; wm.material_override = RoomArt.mat("ivory"); G.add_child(wm)
 	var bm := MultiMeshInstance3D.new(); var mb := MultiMesh.new(); mb.transform_format = MultiMesh.TRANSFORM_3D; mb.mesh = LivingArt.black_key(ww, Kk[3] - Kk[1])
 	var blacks := []
 	for i in WHITE_KEYS - 1:
 		if (i % 7) in [0, 2, 3, 5, 6]: blacks.push_back(i)   # (a piano's 52 from its bottom A: between A-B, C-D, D-E, F-G, G-A; 36 of them)
 	mb.instance_count = blacks.size()
-	for j in blacks.size(): mb.set_instance_transform(j, Transform3D(Basis.IDENTITY, Vector3(Kk[0] + (blacks[j] + 1.0) * ww, KEYS_Y, Kk[1])))
 	bm.multimesh = mb; bm.material_override = RoomArt.mat("lacquer"); G.add_child(bm)
 	var dip := []; dip.resize(WHITE_KEYS); dip.fill(0.0)
 	keys = {"white": wm, "black": bm, "blacks": blacks, "dip": dip, "last": -1, "gap": 0.0, "ww": ww}
+	for i in WHITE_KEYS: mm.set_instance_transform(i, key_xform(i))
+	for j in blacks.size(): mb.set_instance_transform(j, key_xform(j, true))
 	turntable = Node3D.new(); turntable.position = TURNTABLE; G.add_child(turntable)
 	var rec := MeshInstance3D.new(); rec.mesh = LivingArt.record(TURN_R); turntable.add_child(rec)
 	var hub := Node3D.new(); hub.position = Vector3((CLOCK[0] + CLOCK[2]) / 2.0, 0.0, CLOCK[3]); G.add_child(hub)
@@ -702,13 +762,13 @@ func _crates() -> void:
 			if x > BOOKS_UP[0] - 3.0 and x < BOOKS_UP[1] + 3.0 and z > BOOKS_UP[2] and z < BOOKS_UP[2] + BOOKS_UP[3] * 0.75 + 3.0: return true
 			if x > -26.0 and x < -18.0 and z > -6.0 and z < 4.0: return true   # the floor cushions' foot
 			if x > 35.0 and x < 41.0 and z > 35.0 and z < 48.0: return true   # the song books' foot
-			if x > MAGS[0] - 9.0 and x < MAGS[0] + 3.0 and z > MAGS[1] - 4.0 and z < MAGS[1] + 4.0: return true   # the magazines' foot
+			if x > MAGS[0] - 9.0 and x < MAGS[0] + 3.0 and z > MAGS[1] - 7.0 and z < MAGS[1] + 4.0: return true   # the magazines and the way onto their first pile
 			if x > 52.0 and z > -24.0 and z < 24.0: return true   # the hearth and the fire
 			if x > 60.0 and absf(z) > 24.0: return true   # the bookshelves' walkways at the floor
 			return false
 		elif y == SEAT_Y: return near.call(-2.0, -17.0, 4.0)   # where the coffee table's line brings you down
 		elif y == MANTEL_Y: return near.call(59.3, -11.7, 3.5)   # where the bellows bring you
-		elif y == CROWN_Y: return (z > 40.0 and z < 56.0 and x > 64.0) or (x > 64.0 and z < -50.0)   # where the catapult and the flights bring you
+		elif y == CROWN_Y: return (z > 40.0 and z < 56.0 and x > 64.0) or (x > 64.0 and z < -49.0)   # where the catapult and the flights bring you
 		return false
 	world._place_crates(G, CRATES, func() -> Array:
 			var k := R.next(); var L: Array = levels[levels.size() - 1]
@@ -848,6 +908,18 @@ func _record(dt: float, p: Player) -> void:
 	if p.grounded and absf(p.pos.y - TURNTABLE.y) < 0.15 and d.length() < TURN_R:
 		var r := d.rotated(w); p.pos.x = TURNTABLE.x + r.x; p.pos.z = TURNTABLE.z + r.y
 
+## the note (midi) of the i-th white key from the left: the eleven of SCALE spread along the 52 (G3 .. G5, all in G major), so
+## whatever you step on goes with the waltz; toy_lv_key is made at G4 (67) and pitched from there
+static func key_note(i: int) -> int:
+	return int(SCALE[clampi(i, 0, WHITE_KEYS - 1) * SCALE.size() / WHITE_KEYS])
+
+## where key i stands (white key i, or black key i of keys.blacks), as it is dipped now: the piano's keys are drawn many at once,
+## and a run without a screen keeps none of their places, so what reads them (the tests) asks here
+func key_xform(i: int, black := false) -> Transform3D:
+	var ww: float = keys.ww
+	if black: return Transform3D(Basis.IDENTITY, Vector3(KEYS[0] + (float(keys.blacks[i]) + 1.0) * ww, KEYS_Y, KEYS[1]))
+	return Transform3D(Basis.IDENTITY, Vector3(KEYS[0] + (i + 0.5) * ww, KEYS_Y - float(keys.dip[i]), KEYS[1]))
+
 ## the piano: the key under you goes down and sounds its note (at most three a second); the keys spring back
 func _piano(dt: float, p: Player) -> void:
 	if keys.is_empty(): return
@@ -859,10 +931,9 @@ func _piano(dt: float, p: Player) -> void:
 	for i in WHITE_KEYS:
 		var want := 0.25 if i == under else 0.0; var d0: float = dip[i]
 		var d := move_toward(d0, want, dt * (6.0 if want > d0 else 2.5))
-		if d != d0: dip[i] = d; mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(Kk[0] + (i + 0.5) * ww, KEYS_Y - d, Kk[1])))
+		if d != d0: dip[i] = d; mm.set_instance_transform(i, key_xform(i))
 	if under >= 0 and under != int(keys.last) and float(keys.gap) <= 0.0:
-		var note: int = SCALE[under % SCALE.size()] + 12 * (under / SCALE.size()) - 12
-		LivingFx.sfx("toy_lv_piano", 0.75, Vector3(p.pos.x, KEYS_Y, p.pos.z), pow(2.0, (note - 60) / 12.0)); keys.gap = NOTE_GAP
+		LivingFx.sfx("toy_lv_key", 0.75, Vector3(p.pos.x, KEYS_Y, p.pos.z), pow(2.0, (key_note(under) - 67) / 12.0)); keys.gap = NOTE_GAP
 	keys.last = under
 
 ## a cushion giving under you (ToyRoom's _give, the same spring)

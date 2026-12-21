@@ -584,10 +584,14 @@ func shells(at: Vector3) -> void:
 		_olathe("cork", base, dir, PackedVector2Array([Vector2(0.0, -r * 0.7), Vector2(r * 0.6, -r * 0.6), Vector2(r * 0.95, -r * 0.25), Vector2(r, 0.0), Vector2(r * 0.85, 0.02), Vector2(r * 0.8, -r * 0.22), Vector2(r * 0.5, -r * 0.5), Vector2(0.0, -r * 0.56)]), Color("ad8352"), 10)
 		if i % 3 == 0: k("cork").ball(p + Vector3(0.35, 0.09, 0.2), Vector3(0.12, 0.09, 0.1), Color("c9a878"), 6, 4)
 ## a stoneware vase of dried pampas on the console (its body inside its collider's tiers)
+## the grass vase's outline (radius, height) up its side and back down into its mouth
+static func vase_prof(r: float, h: float) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.84, 0.0), Vector2(0.9, 0.08), Vector2(1.12, 0.7), Vector2(r * 0.98, 1.7), Vector2(r * 0.96, 2.5), Vector2(1.02, 3.15),
+		Vector2(0.64, 3.68), Vector2(0.56, 4.0), Vector2(0.62, h - 0.04), Vector2(0.58, h), Vector2(0.48, h - 0.1), Vector2(0.4, 3.6)])
 func vase(at: Vector3, r: float, h: float) -> void:
 	if not live(): return
-	k("ceramic").lathe(at, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.84, 0.0), Vector2(0.9, 0.08), Vector2(1.12, 0.7), Vector2(r * 0.98, 1.7), Vector2(r * 0.96, 2.5), Vector2(1.02, 3.15),
-		Vector2(0.64, 3.68), Vector2(0.56, 4.0), Vector2(0.62, h - 0.04), Vector2(0.58, h), Vector2(0.48, h - 0.1), Vector2(0.4, 3.6)]), Color("b59a78"), segs(r))
+	k("ceramic").lathe(at, vase_prof(r, h), Color("b59a78"), segs(r))
+	k("soil").disc(at + Vector3(0, 3.66, 0), 0.42, Color(0.16, 0.12, 0.09), 16)   # (its throat, dark, the grasses' stems down into it)
 	for i in 9:   # (its grasses: stems curving out, a plume at each one's top)
 		var a := TAU * i / 9.0 + 0.3 * _h(i, 61.0); var lean := 0.6 + 1.8 * _h(i, 62.0); var tall := 5.0 + 3.0 * _h(i, 63.0)
 		var d := Vector3(cos(a), 0, sin(a)); var b := at + Vector3(0, h - 0.6, 0)
@@ -732,7 +736,7 @@ func book_flight(l0: float, l1: float, zs: float, d: float, n: int, rise: float,
 			var piece := minf(left, 2.6 + 1.4 * _h(fi * 31 + i, b))
 			if left - piece < 0.9: piece = left
 			var zb := z + d * piece
-			_book_lying(l0 + 0.02 + 0.08 * _h(i + fi, b), l1 - 0.05 - 0.2 * _h(i, b + fi), minf(z, zb), maxf(z, zb), y, y + rise - 0.005, fi * 97 + i * 7 + b * 3)
+			_book_lying(l0 + 0.02 + 0.08 * _h(i + fi, b), l1 - 0.05 - 0.2 * _h(i, b + fi), minf(z, zb), maxf(z, zb), y - 0.003, y + rise - 0.001, fi * 97 + i * 7 + b * 3)
 			z = zb; left -= piece; b += 1
 
 ## a built-in bookshelf: its two ends, its plinth, its boards (the north one's notched where its flights climb through them),
@@ -756,8 +760,13 @@ func built_in(x0: float, z0: float, x1: float, z1: float, levels: Array, notches
 			if float(nz[0]) > zi0: parts.push_back([lane[0], lane[1], zi0, nz[0]])
 			if float(nz[1]) < zi1: parts.push_back([lane[0], lane[1], nz[1], zi1])
 		else: parts.push_back([lane[0], lane[1], zi0, zi1])
+		var bc := TEAL_C.lightened(0.04) if bi < levels.size() - 1 else TRIM_C.darkened(0.03)
 		for pt: Array in parts:   # (its top teal, its front cream)
-			kt.box(Vector3(pt[0], y - th, pt[2]), Vector3(pt[1], y, pt[3]), TEAL_C.lightened(0.04) if bi < levels.size() - 1 else TRIM_C.darkened(0.03), 2, 0.0, Vector2.ZERO, 1 | 2)
+			kt.box(Vector3(pt[0], y - th, pt[2]), Vector3(pt[1], y, pt[3]), bc, 2, 0.0, Vector2.ZERO, 1 | 2)
+		if notches.has(bi):   # (the notch's sides: the boards' cut edges along it, seen from the flight climbing through)
+			var za := maxf(float(notches[bi][0]), zi0); var zb := minf(float(notches[bi][1]), zi1); var ec := bc.darkened(0.12)
+			kt.quad(Vector3(lane[0], y - th, za), Vector3(lane[0], y - th, zb), Vector3(lane[0], y, zb), Vector3(lane[0], y, za), Vector3.RIGHT, ec)
+			kt.quad(Vector3(lane[1], y - th, za), Vector3(lane[1], y - th, zb), Vector3(lane[1], y, zb), Vector3(lane[1], y, za), Vector3.LEFT, ec)
 		kp.box(Vector3(x0, y - th, zi0), Vector3(x0 + 0.16, y, zi1), TRIM_C, 2, 0.05)
 	# the cornice over its front and its outer ends; its plinth's kick in shadow
 	for c: Array in [[x0 - 0.35, top - 0.3, top], [x0 - 0.18, top - 0.7, top - 0.3]]:
@@ -795,7 +804,7 @@ func _book_row(x0: float, x1: float, za: float, zb: float, y0: float, h: float, 
 		else:
 			var t := 0.22 + 0.36 * _h(sd, j + 100) * _h(sd, j + 200) + 0.12 * _h(sd, j + 300)
 			if z + t > zb: break
-			var hh := h * (0.62 + 0.38 * _h(sd, j + 400))
+			var hh := h * (0.86 + 0.14 * _h(sd, j + 400))   # (near the board over them, as books are shelved by height)
 			var lean := 0.0
 			if _h(sd, j + 500) < 0.05 and z + t + 1.0 < zb: lean = 0.16 + 0.1 * _h(sd, j + 600)
 			_book_up(x0 + 0.06 * _h(sd, j + 700), x1 - 0.12 * _h(sd, j + 800), z, z + t, y0, y0 + hh * cos(lean), idx, lean)
@@ -1166,30 +1175,106 @@ func logs(at: Vector3) -> void:
 		if i % 3 == 2: ks.ball(p, Vector3(r * 1.3, r * 0.5, r * 1.1), Color("8a8580").darkened(0.3 * _h(i, 4.0)), 8, 4)
 		else: ke.ball(p, Vector3(r, r * 0.7, r * 1.1), Color("c8321a").lerp(Color("ff9a3a"), _h(i, 5.0)), 8, 5)
 
-## a brass candlestick on the mantel (ToyLiving's collider round it: 0.6 round, 4.6 high): its foot, its knopped stem, its drip
-## pan, an ivory candle with a run of wax down it, its wick; its flame's place kept for LivingFx
+## a brass candlestick on the mantel, CANDLE_S of the size it was drawn at (ToyLiving's collider round it: 0.6 * CANDLE_S round,
+## 4.6 * CANDLE_S high): its foot, its knopped stem, its drip pan, an ivory candle with a run of wax down it, its wick; its
+## flame's place kept for LivingFx. (1.90.0: at 0.85 and at the mantel's back, clear of the airship over its front: L-12)
+const CANDLE_S := 0.85
+# ---------------- the turned things' outlines (radius, height up them): drawn from these, ToyLiving's colliders stood round them ----------------
+const CANDLE_PROF := [Vector2(0.6, 0.0), Vector2(0.6, 0.06), Vector2(0.54, 0.12), Vector2(0.36, 0.2), Vector2(0.2, 0.3), Vector2(0.14, 0.4),
+	Vector2(0.12, 0.8), Vector2(0.2, 0.9), Vector2(0.22, 1.0), Vector2(0.14, 1.1), Vector2(0.1, 1.8), Vector2(0.12, 2.3), Vector2(0.18, 2.4), Vector2(0.12, 2.5),
+	Vector2(0.1, 3.0), Vector2(0.16, 3.2), Vector2(0.42, 3.35), Vector2(0.44, 3.42), Vector2(0.28, 3.44), Vector2(0.24, 3.6), Vector2(0.0, 3.62)]
+const TEA_BODY := [Vector2(0.0, 0.0), Vector2(0.62, 0.0), Vector2(0.68, 0.05), Vector2(0.66, 0.12), Vector2(0.8, 0.24), Vector2(0.98, 0.46), Vector2(1.1, 0.72)]
+const TEA_BAND := [Vector2(1.1, 0.72), Vector2(1.16, 0.92), Vector2(1.16, 1.1)]
+const TEA_SHOULDER := [Vector2(1.16, 1.1), Vector2(1.1, 1.3), Vector2(0.96, 1.5), Vector2(0.78, 1.64), Vector2(0.7, 1.68), Vector2(0.66, 1.66)]
+const TEA_LID := [Vector2(0.72, 0.0), Vector2(0.74, 0.04), Vector2(0.66, 0.12), Vector2(0.48, 0.24), Vector2(0.26, 0.3), Vector2(0.16, 0.32)]
+const TEA_KNOB := [Vector2(0.14, 0.0), Vector2(0.1, 0.08), Vector2(0.18, 0.18), Vector2(0.2, 0.3), Vector2(0.14, 0.4), Vector2(0.0, 0.44)]
+const CUP_SAUCER := [Vector2(0.0, 0.0), Vector2(0.48, 0.0), Vector2(0.52, 0.05), Vector2(0.48, 0.09), Vector2(0.74, 0.13), Vector2(1.02, 0.2), Vector2(1.08, 0.24),
+	Vector2(1.04, 0.27), Vector2(0.92, 0.24), Vector2(0.6, 0.17), Vector2(0.0, 0.16)]
+const CUP_BODY := [Vector2(0.0, 0.0), Vector2(0.3, 0.0), Vector2(0.33, 0.06), Vector2(0.3, 0.12), Vector2(0.44, 0.2), Vector2(0.6, 0.42), Vector2(0.68, 0.62)]
+const CUP_BAND := [Vector2(0.68, 0.62), Vector2(0.71, 0.74), Vector2(0.72, 0.8)]
+const CUP_RIM := [Vector2(0.72, 0.8), Vector2(0.74, 0.92), Vector2(0.76, 0.98), Vector2(0.72, 0.99), Vector2(0.69, 0.93), Vector2(0.64, 0.7),
+	Vector2(0.54, 0.44), Vector2(0.36, 0.26), Vector2(0.0, 0.22)]
+const SUGAR_BODY := [Vector2(0.0, 0.0), Vector2(0.42, 0.0), Vector2(0.46, 0.05), Vector2(0.42, 0.1), Vector2(0.62, 0.24), Vector2(0.74, 0.44)]
+const SUGAR_BAND := [Vector2(0.74, 0.44), Vector2(0.78, 0.58), Vector2(0.78, 0.68)]
+const SUGAR_TOP := [Vector2(0.78, 0.68), Vector2(0.74, 0.82), Vector2(0.68, 0.86)]
+const SUGAR_LID := [Vector2(0.72, 0.0), Vector2(0.73, 0.04), Vector2(0.6, 0.12), Vector2(0.34, 0.2), Vector2(0.16, 0.22),
+	Vector2(0.12, 0.26), Vector2(0.18, 0.34), Vector2(0.16, 0.42), Vector2(0.0, 0.46)]
+const ROSES_VASE := [Vector2(0.0, 0.0), Vector2(0.62, 0.0), Vector2(0.66, 0.08), Vector2(0.58, 0.16), Vector2(0.46, 0.28), Vector2(0.42, 0.42),
+	Vector2(0.56, 0.7), Vector2(0.78, 1.1), Vector2(0.9, 1.6), Vector2(0.88, 2.0), Vector2(0.76, 2.4), Vector2(0.56, 2.72), Vector2(0.5, 2.86), Vector2(0.58, 2.96),
+	Vector2(0.62, 3.02), Vector2(0.56, 3.04), Vector2(0.46, 2.92), Vector2(0.42, 2.7), Vector2(0.0, 2.6)]
+const LAMP_BASE := [Vector2(0.0, 0.0), Vector2(0.78, 0.0), Vector2(0.84, 0.08), Vector2(0.8, 0.22), Vector2(0.98, 0.6), Vector2(1.08, 1.2), Vector2(1.1, 1.8),
+	Vector2(1.04, 2.5), Vector2(0.9, 3.0), Vector2(0.6, 3.3), Vector2(0.48, 3.42), Vector2(0.0, 3.46)]
+const LAMP_NECK := [Vector2(0.0, 0.0), Vector2(0.52, 0.0), Vector2(0.55, 0.08), Vector2(0.4, 0.2), Vector2(0.3, 0.3), Vector2(0.3, 0.75),
+	Vector2(0.4, 0.85), Vector2(0.34, 1.0), Vector2(0.12, 1.06), Vector2(0.12, 1.6), Vector2(0.0, 1.62)]
+const FRUIT_BOWL := [Vector2(0.0, 0.0), Vector2(0.62, 0.0), Vector2(0.66, 0.06), Vector2(0.5, 0.16), Vector2(0.3, 0.34), Vector2(0.28, 0.5),
+	Vector2(0.5, 0.62), Vector2(0.95, 0.78), Vector2(1.3, 1.02), Vector2(1.46, 1.26), Vector2(1.5, 1.34), Vector2(1.44, 1.36), Vector2(1.36, 1.24), Vector2(1.18, 1.0),
+	Vector2(0.8, 0.82), Vector2(0.0, 0.74)]
+const JUG := [Vector2(0.0, 0.0), Vector2(0.56, 0.0), Vector2(0.66, 0.08), Vector2(0.78, 0.5), Vector2(0.8, 0.9), Vector2(0.7, 1.4), Vector2(0.48, 1.86),
+	Vector2(0.42, 2.12), Vector2(0.5, 2.34), Vector2(0.56, 2.42), Vector2(0.52, 2.43), Vector2(0.45, 2.34), Vector2(0.36, 2.12), Vector2(0.42, 1.86), Vector2(0.64, 1.4),
+	Vector2(0.73, 0.9), Vector2(0.71, 0.5), Vector2(0.6, 0.14), Vector2(0.0, 0.12)]
+const TOOLS_FOOT := [Vector2(0.9, 0.0), Vector2(0.9, 0.08), Vector2(0.78, 0.16), Vector2(0.5, 0.3), Vector2(0.24, 0.38), Vector2(0.14, 0.42)]
+const TOOLS_TOP := [Vector2(0.09, 0.0), Vector2(0.18, 0.08), Vector2(0.22, 0.2), Vector2(0.16, 0.32), Vector2(0.06, 0.4), Vector2(0.1, 0.5), Vector2(0.0, 0.62)]
+const ARM_POST := [Vector2(0.0, 0.0), Vector2(0.9, 0.0), Vector2(0.9, 0.12), Vector2(0.55, 0.25), Vector2(0.42, 0.4), Vector2(0.42, 1.2), Vector2(0.55, 1.3), Vector2(0.55, 1.6), Vector2(0.0, 1.62)]
+## a turned thing's outline as ToyLiving stands its colliders round it (_turned): [PackedVector2Array of (radius, height), ...],
+## each lifted to where it is drawn on the thing, scaled as drawn
+static func outline(what: String, s := 1.0) -> Array:
+	var out: Array = []
+	var add := func(pts: Array, y: float, k_: float) -> void:
+		var p := PackedVector2Array()
+		for q: Vector2 in pts: p.push_back(Vector2(q.x * k_, (q.y + y) * k_))
+		out.push_back(p)
+	match what:
+		"candle":
+			add.call(CANDLE_PROF, 0.0, CANDLE_S); add.call([Vector2(0.2, 3.6), Vector2(0.19, 4.6)], 0.0, CANDLE_S)
+		"teapot":
+			add.call(TEA_BODY, 0.0, 1.0); add.call(TEA_BAND, 0.0, 1.0); add.call(TEA_SHOULDER, 0.0, 1.0); add.call(TEA_LID, 1.62, 1.0); add.call(TEA_KNOB, 1.92, 1.0)
+		"cup":
+			add.call(CUP_SAUCER, 0.0, 1.0); add.call(CUP_BODY, 0.16, 1.0); add.call(CUP_BAND, 0.16, 1.0); add.call(CUP_RIM, 0.16, 1.0)
+		"sugar":
+			add.call(SUGAR_BODY, 0.0, 1.0); add.call(SUGAR_BAND, 0.0, 1.0); add.call(SUGAR_TOP, 0.0, 1.0); add.call(SUGAR_LID, 0.84, 1.0)
+		"roses": add.call(ROSES_VASE, 0.0, 1.0)
+		"lamp":
+			add.call(LAMP_BASE, 0.0, s); add.call(LAMP_NECK, 3.38, s)
+		"fruit": add.call(FRUIT_BOWL, 0.0, 1.0)
+		"jug": add.call(JUG, 0.0, 1.0)
+		"tools":
+			add.call(TOOLS_FOOT, 0.0, 1.0); add.call([Vector2(0.11, 0.4), Vector2(0.09, 6.6)], 0.0, 1.0); add.call(TOOLS_TOP, 6.6, 1.0)
+		"arm_post": add.call(ARM_POST, 0.0, 1.0)
+		"vase": add.call(Array(vase_prof(1.3, 4.2)), 0.0, 1.0)
+	return out
+
 func candlestick(at: Vector3) -> void:
 	if not live(): return
-	k("brass").lathe(at, PackedVector2Array([Vector2(0.6, 0.0), Vector2(0.6, 0.06), Vector2(0.54, 0.12), Vector2(0.36, 0.2), Vector2(0.2, 0.3), Vector2(0.14, 0.4),
-		Vector2(0.12, 0.8), Vector2(0.2, 0.9), Vector2(0.22, 1.0), Vector2(0.14, 1.1), Vector2(0.1, 1.8), Vector2(0.12, 2.3), Vector2(0.18, 2.4), Vector2(0.12, 2.5),
-		Vector2(0.1, 3.0), Vector2(0.16, 3.2), Vector2(0.42, 3.35), Vector2(0.44, 3.42), Vector2(0.28, 3.44), Vector2(0.24, 3.6), Vector2(0.0, 3.62)]), BRASS_C, 24)
+	var s := CANDLE_S
+	var prof := PackedVector2Array(CANDLE_PROF)
+	for i in prof.size(): prof[i] = prof[i] * s
+	k("brass").lathe(at, prof, BRASS_C, 24)
 	var ki := k("ivory")
-	ki.cyl(at + Vector3(0, 3.6, 0), 0.2, 0.19, 1.0, IVORY_C, 16)
+	ki.cyl(at + Vector3(0, 3.6 * s, 0), 0.2 * s, 0.19 * s, 1.0 * s, IVORY_C, 16)
 	for j in 3:   # (the wax run down its side)
 		var a := 1.3 + 0.9 * j; var d := Vector3(cos(a), 0, sin(a))
-		ki.ball(at + d * 0.19 + Vector3(0, 4.45 - 0.22 * j - 0.15 * _h(j, at.z), 0), Vector3(0.06, 0.2 + 0.1 * _h(j, 3.0), 0.06), IVORY_C.darkened(0.04), 8, 5)
-	k("lacquer").cyl(at + Vector3(0, 4.6, 0), 0.016, 0.01, 0.14, LACQUER_C, 4)
-	flames.push_back(at + Vector3(0, 4.88, 0))
+		ki.ball(at + d * 0.19 * s + Vector3(0, (4.45 - 0.22 * j - 0.15 * _h(j, at.z)) * s, 0), Vector3(0.06, 0.2 + 0.1 * _h(j, 3.0), 0.06) * s, IVORY_C.darkened(0.04), 8, 5)
+	k("lacquer").cyl(at + Vector3(0, 4.6 * s, 0), 0.016, 0.01, 0.14 * s, LACQUER_C, 4)
+	flames.push_back(at + Vector3(0, 4.88 * s, 0))
 
 ## a photograph in its frame standing on its strut (LivingTex.PICS[2 + i]): on the mantel (0..2, facing the room: -x), on the
 ## console table (3, facing the piano: +z), on the piano (4, facing the room: -z); each frame its own
 const PHOTO := [[2.8, 3.0, Vector3(-1, 0, 0), "chrome"], [2.4, 2.9, Vector3(-1, 0, 0), "brass"], [2.2, 2.6, Vector3(-1, 0, 0), "lacquer"],
 	[1.6, 2.2, Vector3(0, 0, 1), "walnut"], [3.0, 2.5, Vector3(0, 0, -1), "brass"]]
+const PHOTO_TILT := 0.1    # (how far back they lean, radians)
+const PHOTO_BACK := 0.06   # (their backing boards' depth behind the frames' faces)
+## photograph i's collider (ToyLiving), its foot's middle at 'at' (as photo()): its frame as it leans back, from the back of its
+## backing board at its top to the face of its frame's moulding at its foot (not its strut); [lo, hi]
+static func photo_box(at: Vector3, i: int) -> Array:
+	var w: float = PHOTO[i][0]; var h: float = PHOTO[i][1]; var f: Vector3 = PHOTO[i][2]; var side := Vector3.UP.cross(f).normalized()
+	var p0 := at + f * (0.5 - h * sin(PHOTO_TILT) - PHOTO_BACK - 0.006) + side * (w * 0.5)
+	var p1 := at + f * 0.62 - side * (w * 0.5) + Vector3.UP * (h * cos(PHOTO_TILT) + 0.02)
+	return [Vector3(minf(p0.x, p1.x), minf(p0.y, p1.y), minf(p0.z, p1.z)), Vector3(maxf(p0.x, p1.x), maxf(p0.y, p1.y), maxf(p0.z, p1.z))]
 const PHOTO_FRAME := [Vector2(0.0, 0.0), Vector2(0.0, 0.1), Vector2(0.05, 0.16), Vector2(0.14, 0.18), Vector2(0.24, 0.15), Vector2(0.3, 0.1), Vector2(0.34, 0.05)]
 func photo(at: Vector3, i: int) -> void:
 	if not live(): return
 	var w: float = PHOTO[i][0]; var h: float = PHOTO[i][1]; var f: Vector3 = PHOTO[i][2]; var fm: String = PHOTO[i][3]
-	var side := Vector3.UP.cross(f).normalized(); var tilt := 0.1
+	var side := Vector3.UP.cross(f).normalized(); var tilt := PHOTO_TILT
 	var up := Vector3.UP * cos(tilt) - f * sin(tilt); var out := f * cos(tilt) + Vector3.UP * sin(tilt)
 	var foot := at + f * 0.5
 	var c0 := foot - side * (w * 0.5); var c1 := foot + side * (w * 0.5); var c2 := c1 + up * h; var c3 := c0 + up * h
@@ -1198,8 +1283,9 @@ func photo(at: Vector3, i: int) -> void:
 	var p: Rect2 = LivingTex.PICS[2 + i]; var e := 0.32; var o := out * 0.04
 	k("canvas").quad(c0 + side * e + up * e + o, c1 - side * e + up * e + o, c2 - side * e - up * e + o, c3 + side * e - up * e + o, out, Color(0.9, 0.9, 0.9),
 		Vector2(p.position.x, p.end.y), Vector2(p.end.x, p.end.y), Vector2(p.end.x, p.position.y), Vector2(p.position.x, p.position.y))
-	k("walnut").quad(c0 - out * 0.02, c1 - out * 0.02, c2 - out * 0.02, c3 - out * 0.02, -out, WALNUT_C.darkened(0.45))
-	var sa := foot + up * (h * 0.55) - out * 0.04; var sb := foot - f * 1.0
+	# its backing board, PHOTO_BACK deep behind the frame's face, a little in from its edge; the strut from it to the shelf
+	_obox("walnut", (c0 + c2) * 0.5 - out * (PHOTO_BACK * 0.5 + 0.003), side, up, Vector3(w * 0.5 - 0.03, h * 0.5 - 0.03, PHOTO_BACK * 0.5 - 0.003), WALNUT_C.darkened(0.45))
+	var sa := foot + up * (h * 0.55) - out * (PHOTO_BACK + 0.02); var sb := foot - f * 1.0
 	_obox("walnut", (sa + sb) * 0.5, side, sb - sa, Vector3(0.16, (sb - sa).length() * 0.5, 0.03), WALNUT_C.darkened(0.4))
 
 ## a gilt frame's section (in from its outer edge, out from the wall): the paintings' and the mirror's
@@ -1228,9 +1314,9 @@ func mirror_over(at: Vector3, w: float, h: float) -> void:
 func fire_tools(at: Vector3) -> void:
 	if not live(): return
 	var kb := k("brass"); var B := BRASS_C
-	kb.lathe(at, PackedVector2Array([Vector2(0.9, 0.0), Vector2(0.9, 0.08), Vector2(0.78, 0.16), Vector2(0.5, 0.3), Vector2(0.24, 0.38), Vector2(0.14, 0.42)]), B.darkened(0.06), 24)
+	kb.lathe(at, PackedVector2Array(TOOLS_FOOT), B.darkened(0.06), 24)
 	kb.cyl(at + Vector3(0, 0.4, 0), 0.11, 0.09, 6.2, B, 12, false)
-	kb.lathe(at + Vector3(0, 6.6, 0), PackedVector2Array([Vector2(0.09, 0.0), Vector2(0.18, 0.08), Vector2(0.22, 0.2), Vector2(0.16, 0.32), Vector2(0.06, 0.4), Vector2(0.1, 0.5), Vector2(0.0, 0.62)]), B, 16)
+	kb.lathe(at + Vector3(0, 6.6, 0), PackedVector2Array(TOOLS_TOP), B, 16)
 	for i in 4:
 		var a := TAU * i / 4.0 + 0.4; var d := Vector3(cos(a), 0, sin(a))
 		k("brass").tube(PackedVector3Array([at + Vector3(0, 6.5, 0), at + d * 0.5 + Vector3(0, 6.5, 0), at + d * 0.6 + Vector3(0, 6.68, 0)]), 0.04, B, 6, true)
@@ -1575,9 +1661,10 @@ func throw_folds(x0: float, x1: float, z: float, n: int, y0: float, y1: float) -
 		for j in NZ + 1:
 			var u := float(j) / NZ; var zz := z - hw - 0.05 + u * (2.0 * hw + 0.1); var edge := pow(absf(u - 0.5) * 2.0, 6.0)
 			row.push_back(Vector3(q.x, q.y - 0.3 * edge + 0.03 * sin(pi * 1.3 + u * 9.0), zz))
+		row = _fold_sides(row, q.x >= x1 - 0.02, y0)
 		rows.push_back(row)
 	var tc := Color("c4b496")
-	k("knit").grid(rows, func(r: int, c: int) -> Color: return tc.darkened(0.08 * float(r % 3 == 0) + 0.06 * absf(float(c) / NZ - 0.5)), [], true)
+	k("knit").grid(rows, func(r: int, c: int) -> Color: return tc.darkened(0.08 * float(r % 3 == 0) + 0.06 * absf(float(clampi(c - 1, 0, NZ)) / NZ - 0.5) + (0.1 if c == 0 or c == NZ + 2 else 0.0)), [], true)
 	var last: Vector2 = prof[prof.size() - 1]
 	for j in 12:   # (its fringe)
 		var zz := z - hw + 0.2 + j * (2.0 * hw - 0.4) / 11.0
@@ -1585,11 +1672,15 @@ func throw_folds(x0: float, x1: float, z: float, n: int, y0: float, y1: float) -
 
 ## the magazines stacked up to the armchair's seat (ToyLiving's steps under them: n from x0 toward x1, 'top' high, 4 wide about z):
 ## each step a stack (its pages' edges and its covers' colours: "mags"), its top two lying a little askew in their glossy covers
-func magazine_steps(x0: float, x1: float, z: float, n: int, top: float) -> void:
+func magazine_steps(x0: float, x1: float, z: float, n: int, top: float, first := 0.0) -> void:
 	if not live(): return
-	var run := (x0 - x1) / n; var rise := top / n; var km := k("mags")
+	var rise := top / n; var km := k("mags")
+	var edge := PackedFloat32Array([x0])   # (each pile's east edge, then the last's west: the first 'first' deep if given, the rest even)
+	var xr := x0 - first; var nr := n - 1 if first > 0.0 else n
+	if first > 0.0: edge.push_back(xr)
+	for i in range(1, nr + 1): edge.push_back(xr - i * (xr - x1) / nr)
 	for i in n:
-		var xa := x0 - (i + 1) * run; var xb := x0 - i * run; var yt := (i + 1) * rise
+		var xa := edge[i + 1]; var xb := edge[i]; var run := xb - xa; var yt := (i + 1) * rise
 		km.box(Vector3(xa, 0.0, z - 1.95), Vector3(xb - 0.03, yt - 0.2, z + 1.95), Color(0.92, 0.92, 0.92), 2, 0.0, Vector2(0.0, _h(i, 4.0) * 3.2))
 		for j in 2:
 			var c: Color = CLOTH_CS[(i * 2 + j) % CLOTH_CS.size()]; var tw := (_h(i, j) - 0.5) * 0.06; var dz := (_h(i + 7, j) - 0.5) * 0.12
@@ -1629,10 +1720,8 @@ func side_table(x0: float, z0: float, x1: float, z1: float, top: float) -> void:
 ## glaze, its brass collar and neck, its harp, its linen drum shade lit from inside (its bulb's glow), its finial
 func table_lamp(at: Vector3, s := 1.0) -> void:
 	if not live(): return
-	k("ceramic").lathe(at, _sc([Vector2(0.0, 0.0), Vector2(0.78, 0.0), Vector2(0.84, 0.08), Vector2(0.8, 0.22), Vector2(0.98, 0.6), Vector2(1.08, 1.2), Vector2(1.1, 1.8),
-		Vector2(1.04, 2.5), Vector2(0.9, 3.0), Vector2(0.6, 3.3), Vector2(0.48, 3.42), Vector2(0.0, 3.46)], s), Color("2f6f6a"), 32)
-	k("brass").lathe(at + Vector3(0, 3.38 * s, 0), _sc([Vector2(0.0, 0.0), Vector2(0.52, 0.0), Vector2(0.55, 0.08), Vector2(0.4, 0.2), Vector2(0.3, 0.3), Vector2(0.3, 0.75),
-		Vector2(0.4, 0.85), Vector2(0.34, 1.0), Vector2(0.12, 1.06), Vector2(0.12, 1.6), Vector2(0.0, 1.62)], s), BRASS_C, 16)
+	k("ceramic").lathe(at, _sc(LAMP_BASE, s), Color("2f6f6a"), 32)
+	k("brass").lathe(at + Vector3(0, 3.38 * s, 0), _sc(LAMP_NECK, s), BRASS_C, 16)
 	var sy := at.y + 4.6 * s; var h := 2.8 * s; var rb := 2.4 * s; var rt := 2.1 * s
 	var ksh := k("shade")
 	ksh.lathe(Vector3(at.x, sy, at.z), PackedVector2Array([Vector2(rb, 0.0), Vector2(rt, h)]), Color("d9b98a"), 32, true)
@@ -1696,7 +1785,7 @@ func gramophone(x0: float, z0: float, x1: float, z1: float, top: float, tt: Vect
 	k("brass").lathe(Vector3(tt.x, tt.y - 0.05, tt.z), PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.08, 0.0), Vector2(0.08, 0.5), Vector2(0.05, 0.6), Vector2(0.0, 0.62)]), BRASS_C.lightened(0.1), 10)
 	# the tonearm's post at the back corner, the arm over the record to its soundbox, its needle on the record
 	var post := Vector3(-64.0, top, 56.3); var kb := k("brass")
-	kb.lathe(post, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.9, 0.0), Vector2(0.9, 0.12), Vector2(0.55, 0.25), Vector2(0.42, 0.4), Vector2(0.42, 1.2), Vector2(0.55, 1.3), Vector2(0.55, 1.6), Vector2(0.0, 1.62)]), BRASS_C, 20)
+	kb.lathe(post, PackedVector2Array(ARM_POST), BRASS_C, 20)
 	var sb := Vector3(tt.x + 1.5, tt.y + 0.75, tt.z + 2.2)
 	kb.tube(_curve([post + Vector3(0, 1.35, 0), post + Vector3(0.8, 1.38, -0.5), sb + Vector3(-0.9, 0.05, 1.0), sb + Vector3(-0.25, 0.0, 0.3)], 6), 0.17, BRASS_C, 10)
 	var sd := (sb - Vector3(post.x, sb.y, post.z)).normalized()
@@ -1799,13 +1888,13 @@ const SUGAR := Vector3(-14.0, 0.0, -14.2)
 func tea_set(at: Vector3) -> void:
 	if not live(): return
 	var kc := k("ceramic"); var wh := Color("f1ece3"); var cob := Color("2b4a8a"); var gold := GILT_C
-	kc.lathe(at, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.62, 0.0), Vector2(0.68, 0.05), Vector2(0.66, 0.12), Vector2(0.8, 0.24), Vector2(0.98, 0.46), Vector2(1.1, 0.72)]), wh, 32)
-	kc.lathe(at, PackedVector2Array([Vector2(1.1, 0.72), Vector2(1.16, 0.92), Vector2(1.16, 1.1)]), cob, 32)
-	kc.lathe(at, PackedVector2Array([Vector2(1.16, 1.1), Vector2(1.1, 1.3), Vector2(0.96, 1.5), Vector2(0.78, 1.64), Vector2(0.7, 1.68), Vector2(0.66, 1.66)]), wh, 32)
+	kc.lathe(at, PackedVector2Array(TEA_BODY), wh, 32)
+	kc.lathe(at, PackedVector2Array(TEA_BAND), cob, 32)
+	kc.lathe(at, PackedVector2Array(TEA_SHOULDER), wh, 32)
 	for g: Vector2 in [Vector2(0.72, 1.105), Vector2(1.1, 1.165)]: _torus("brass", at + Vector3(0, g.x, 0), Vector3.UP, g.y, 0.022, gold, 32)
 	var ly := at.y + 1.62
-	kc.lathe(Vector3(at.x, ly, at.z), PackedVector2Array([Vector2(0.72, 0.0), Vector2(0.74, 0.04), Vector2(0.66, 0.12), Vector2(0.48, 0.24), Vector2(0.26, 0.3), Vector2(0.16, 0.32)]), wh, 32)
-	kc.lathe(Vector3(at.x, ly + 0.3, at.z), PackedVector2Array([Vector2(0.14, 0.0), Vector2(0.1, 0.08), Vector2(0.18, 0.18), Vector2(0.2, 0.3), Vector2(0.14, 0.4), Vector2(0.0, 0.44)]), wh, 16)
+	kc.lathe(Vector3(at.x, ly, at.z), PackedVector2Array(TEA_LID), wh, 32)
+	kc.lathe(Vector3(at.x, ly + 0.3, at.z), PackedVector2Array(TEA_KNOB), wh, 16)
 	_torus("brass", Vector3(at.x, ly + 0.05, at.z), Vector3.UP, 0.72, 0.018, gold, 32)
 	var d := Vector3(1.0, 0.0, 0.18).normalized(); var up := Vector3.UP
 	var spout := _curve([at + d * 0.8 + up * 0.45, at + d * 1.28 + up * 0.72, at + d * 1.6 + up * 1.16, at + d * 1.84 + up * 1.6, at + d * 1.98 + up * 1.72], 5)
@@ -1815,14 +1904,12 @@ func tea_set(at: Vector3) -> void:
 	kc.tube(_curve([at - d * 1.0 + up * 1.36, at - d * 1.55 + up * 1.44, at - d * 1.9 + up * 1.1, at - d * 1.76 + up * 0.68, at - d * 1.34 + up * 0.44, at - d * 0.96 + up * 0.5], 5), 0.1, wh, 10, true)
 	for i in 2:
 		var cp: Vector3 = CUPS[i] + Vector3(0.0, at.y, 0.0); var hd := Vector3(cos(0.6 + i * 2.2), 0.0, sin(0.6 + i * 2.2))
-		kc.lathe(cp, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.48, 0.0), Vector2(0.52, 0.05), Vector2(0.48, 0.09), Vector2(0.74, 0.13), Vector2(1.02, 0.2), Vector2(1.08, 0.24),
-			Vector2(1.04, 0.27), Vector2(0.92, 0.24), Vector2(0.6, 0.17), Vector2(0.0, 0.16)]), wh, 32)   # (its saucer)
+		kc.lathe(cp, PackedVector2Array(CUP_SAUCER), wh, 32)   # (its saucer)
 		_torus("brass", cp + Vector3(0, 0.255, 0), Vector3.UP, 1.062, 0.014, gold, 32)
 		var cy := cp + Vector3(0, 0.16, 0)
-		kc.lathe(cy, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.3, 0.0), Vector2(0.33, 0.06), Vector2(0.3, 0.12), Vector2(0.44, 0.2), Vector2(0.6, 0.42), Vector2(0.68, 0.62)]), wh, 32)
-		kc.lathe(cy, PackedVector2Array([Vector2(0.68, 0.62), Vector2(0.71, 0.74), Vector2(0.72, 0.8)]), cob, 32)
-		kc.lathe(cy, PackedVector2Array([Vector2(0.72, 0.8), Vector2(0.74, 0.92), Vector2(0.76, 0.98), Vector2(0.72, 0.99), Vector2(0.69, 0.93), Vector2(0.64, 0.7),
-			Vector2(0.54, 0.44), Vector2(0.36, 0.26), Vector2(0.0, 0.22)]), wh, 32)
+		kc.lathe(cy, PackedVector2Array(CUP_BODY), wh, 32)
+		kc.lathe(cy, PackedVector2Array(CUP_BAND), cob, 32)
+		kc.lathe(cy, PackedVector2Array(CUP_RIM), wh, 32)
 		_torus("brass", cy + Vector3(0, 0.982, 0), Vector3.UP, 0.742, 0.012, gold, 32)
 		k("glass").disc(cy + Vector3(0, 0.74, 0), 0.655, Color("6e3814"), 32)
 		kc.tube(_curve([cy + hd * 0.66 + up * 0.78, cy + hd * 1.0 + up * 0.82, cy + hd * 1.14 + up * 0.56, cy + hd * 0.94 + up * 0.34, cy + hd * 0.56 + up * 0.36], 5), 0.07, wh, 8, true)
@@ -1830,11 +1917,10 @@ func tea_set(at: Vector3) -> void:
 		k("chrome").tube(PackedVector3Array([sp - ss * 0.5, sp + ss * 0.3]), 0.032, Color("c9ccd1"), 6, true)
 		k("chrome").ball(sp + ss * 0.48, Vector3(0.15, 0.04, 0.12), Color("c9ccd1"), 10, 4)
 	var sb: Vector3 = SUGAR + Vector3(0.0, at.y, 0.0)
-	kc.lathe(sb, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.42, 0.0), Vector2(0.46, 0.05), Vector2(0.42, 0.1), Vector2(0.62, 0.24), Vector2(0.74, 0.44)]), wh, 32)
-	kc.lathe(sb, PackedVector2Array([Vector2(0.74, 0.44), Vector2(0.78, 0.58), Vector2(0.78, 0.68)]), cob, 32)
-	kc.lathe(sb, PackedVector2Array([Vector2(0.78, 0.68), Vector2(0.74, 0.82), Vector2(0.68, 0.86)]), wh, 32)
-	kc.lathe(sb + Vector3(0, 0.84, 0), PackedVector2Array([Vector2(0.72, 0.0), Vector2(0.73, 0.04), Vector2(0.6, 0.12), Vector2(0.34, 0.2), Vector2(0.16, 0.22),
-		Vector2(0.12, 0.26), Vector2(0.18, 0.34), Vector2(0.16, 0.42), Vector2(0.0, 0.46)]), wh, 24)
+	kc.lathe(sb, PackedVector2Array(SUGAR_BODY), wh, 32)
+	kc.lathe(sb, PackedVector2Array(SUGAR_BAND), cob, 32)
+	kc.lathe(sb, PackedVector2Array(SUGAR_TOP), wh, 32)
+	kc.lathe(sb + Vector3(0, 0.84, 0), PackedVector2Array(SUGAR_LID), wh, 24)
 	for e: float in [-1.0, 1.0]:
 		kc.tube(_curve([sb + Vector3(e * 0.7, 0.72, 0.0), sb + Vector3(e * 0.98, 0.76, 0.0), sb + Vector3(e * 1.0, 0.56, 0.0), sb + Vector3(e * 0.74, 0.46, 0.0)], 4), 0.06, wh, 8, true)
 	k("paper").box(sb + Vector3(0.95, 0.0, 0.7), sb + Vector3(1.23, 0.28, 0.98), Color("e8e3d6"), 0, 0.03)
@@ -1911,9 +1997,7 @@ const TULIP_CS := [Color("d1343c"), Color("e7829f"), Color("efbf34"), Color("e87
 func tulips(at: Vector3) -> void:
 	if not live(): return
 	var kg := k("clear")
-	kg.lathe(at, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.56, 0.0), Vector2(0.66, 0.08), Vector2(0.78, 0.5), Vector2(0.8, 0.9), Vector2(0.7, 1.4), Vector2(0.48, 1.86),
-		Vector2(0.42, 2.12), Vector2(0.5, 2.34), Vector2(0.56, 2.42), Vector2(0.52, 2.43), Vector2(0.45, 2.34), Vector2(0.36, 2.12), Vector2(0.42, 1.86), Vector2(0.64, 1.4),
-		Vector2(0.73, 0.9), Vector2(0.71, 0.5), Vector2(0.6, 0.14), Vector2(0.0, 0.12)]), Color(0.82, 0.92, 0.9, 0.22), 32)
+	kg.lathe(at, PackedVector2Array(JUG), Color(0.82, 0.92, 0.9, 0.22), 32)
 	kg.lathe(at + Vector3(0, 0.13, 0), PackedVector2Array([Vector2(0.58, 0.02), Vector2(0.7, 0.4), Vector2(0.72, 0.78), Vector2(0.66, 1.2), Vector2(0.0, 1.2)]), Color(0.7, 0.85, 0.82, 0.18), 32)
 	for f in 5:
 		var a := TAU * f / 5.0 + 0.4; var dir := Vector3(cos(a), 0.0, sin(a)); var reach := 1.1 + 0.5 * _h(f, 21.0); var hgt := 4.2 + 1.3 * _h(f, 22.0)
@@ -1974,11 +2058,11 @@ func picture_steps(x0: float, x1: float, zn: float, zs: float, n: int, top: floa
 		for q in parts:
 			var za := s - L * (q + 1) / parts; var zb := s - L * q / parts
 			var inset := 0.06 + 0.12 * _h(b, q + 3); var sh := (_h(b, q + 5) - 0.5) * 0.14; var col: Color = PB_CS[(b * 2 + q * 5) % PB_CS.size()]
-			_book_flat(Vector3(x0 + inset + sh, y0 + 0.004, za + 0.02), Vector3(x1 - inset + sh, y0 + rise - 0.004, zb - 0.02), col, 3 if (b + q) % 2 == 0 else 2)
+			_book_flat(Vector3(x0 + inset + sh, y0 - 0.003, za + 0.02), Vector3(x1 - inset + sh, y0 + rise - 0.001, zb - 0.02), col, 3 if (b + q) % 2 == 0 else 2)
 			if q == 0:   # (its title band across its cover, where the next one up leaves it showing)
-				var band: Color = PB_CS[(b * 2 + 7) % PB_CS.size()].lightened(0.35)
-				k("cloth").quad(Vector3(x0 + inset + sh + 0.5, y0 + rise - 0.001, zb - 0.62), Vector3(x1 - inset + sh - 0.5, y0 + rise - 0.001, zb - 0.62),
-					Vector3(x1 - inset + sh - 0.5, y0 + rise - 0.001, zb - 0.3), Vector3(x0 + inset + sh + 0.5, y0 + rise - 0.001, zb - 0.3), Vector3.UP, band)
+				var band: Color = PB_CS[(b * 2 + 7) % PB_CS.size()].lightened(0.35); var yb := y0 + rise + 0.002
+				k("cloth").quad(Vector3(x0 + inset + sh + 0.5, yb, zb - 0.62), Vector3(x1 - inset + sh - 0.5, yb, zb - 0.62),
+					Vector3(x1 - inset + sh - 0.5, yb, zb - 0.3), Vector3(x0 + inset + sh + 0.5, yb, zb - 0.3), Vector3.UP, band)
 
 ## the battle tops' stadium (ToyLiving's dish r - 0.6 round, 'floor_y' high; its lip a ring of steps 'rim' high): a shallow bowl of
 ## blue plastic, its floor dished to its middle (rings printed on it, a star in its middle), its lip rolled round in yellow, its
@@ -2106,6 +2190,13 @@ func sofa(x0: float, z0: float, x1: float, z1: float, back_z: float, Ch: Array, 
 		k("walnut").cyl(Vector3(p.x, 0.16, p.y), 0.3, 0.42, legs - 0.11, WALNUT_C, 16, false)
 		k("brass").cyl(Vector3(p.x, 0.0, p.y), 0.31, 0.31, 0.18, BRASS_C, 16, true)
 
+## a folded throw's sides: its row across it (its first and last point its edges) given a point under each edge on 'floor_y'
+## (the folds stacked on what they lie on, seen from the side), or none (a point on each edge again) where it hangs free
+func _fold_sides(row: PackedVector3Array, stacked: bool, floor_y: float) -> PackedVector3Array:
+	var a := row[0]; var b := row[row.size() - 1]
+	if stacked: a.y = floor_y + 0.004; b.y = floor_y + 0.004
+	var out := PackedVector3Array([a]); out.append_array(row); out.push_back(b); return out
+
 ## the floor cushions heaped up to the chaise from the rug (ToyLiving's steps under them: n from z0 to z1, 'top' high, 6 wide
 ## about x): each step a velvet floor cushion on the one under it, each running on under the ones over it (and a little under the
 ## chaise), their colours the room's
@@ -2139,9 +2230,10 @@ func blanket_folds(x: float, z0: float, z1: float, n: int, y0: float, y1: float)
 		for j in NX + 1:
 			var u := float(j) / NX; var xx := x - hw - 0.05 + u * (2.0 * hw + 0.1); var edge := pow(absf(u - 0.5) * 2.0, 6.0)
 			row.push_back(Vector3(xx, q.y - 0.32 * edge + 0.03 * sin(pi_ * 1.3 + u * 9.0), q.x))
+		row = _fold_sides(row, q.x <= z1 + 0.02, y0)
 		rows.push_back(row)
 	var bc := Color("c99a3c")
-	k("knit").grid(rows, func(r: int, c: int) -> Color: return bc.darkened(0.08 * float(r % 3 == 0) + 0.06 * absf(float(c) / NX - 0.5)), [], true)
+	k("knit").grid(rows, func(r: int, c: int) -> Color: return bc.darkened(0.08 * float(r % 3 == 0) + 0.06 * absf(float(clampi(c - 1, 0, NX)) / NX - 0.5) + (0.1 if c == 0 or c == NX + 2 else 0.0)), [], true)
 	var last: Vector2 = prof[prof.size() - 1]
 	for j in 14:
 		var xx := x - hw + 0.2 + j * (2.0 * hw - 0.4) / 13.0
@@ -2171,9 +2263,7 @@ func console_table(x0: float, z0: float, x1: float, z1: float, top: float) -> vo
 ## green), two oranges, a pear, grapes hanging over its rim, a banana over the top
 func fruit_bowl(at: Vector3) -> void:
 	if not live(): return
-	k("ceramic").lathe(at, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.62, 0.0), Vector2(0.66, 0.06), Vector2(0.5, 0.16), Vector2(0.3, 0.34), Vector2(0.28, 0.5),
-		Vector2(0.5, 0.62), Vector2(0.95, 0.78), Vector2(1.3, 1.02), Vector2(1.46, 1.26), Vector2(1.5, 1.34), Vector2(1.44, 1.36), Vector2(1.36, 1.24), Vector2(1.18, 1.0),
-		Vector2(0.8, 0.82), Vector2(0.0, 0.74)]), Color("5f7f5a"), 32)
+	k("ceramic").lathe(at, PackedVector2Array(FRUIT_BOWL), Color("5f7f5a"), 32)
 	var c := at + Vector3(0, 0.74, 0); var ks := k("satin")
 	var APPLE := [Vector2(0.0, 0.1), Vector2(0.3, 0.02), Vector2(0.6, 0.08), Vector2(0.85, 0.3), Vector2(0.98, 0.62), Vector2(0.98, 0.95), Vector2(0.88, 1.25),
 		Vector2(0.66, 1.45), Vector2(0.38, 1.5), Vector2(0.16, 1.44), Vector2(0.0, 1.36)]
@@ -2343,10 +2433,24 @@ func _black_key(ww: float, depth: float) -> void:
 
 ## the metronome on the piano (ToyLiving's box round it; it faces the room, -z): a walnut pyramid on its plinth, the slot in its
 ## front with the scale in it and the pendulum's steel rod and its brass weight before it, its winding key on its side, its cap
+const METRO_FOOT := Vector3(1.18, 0.28, 0.98)                 # (its foot: half its width, its height, half its depth)
+const METRO_Y := Vector2(0.28, 3.3)                            # (its body from, to)
+const METRO_B := [Vector2(1.08, 0.88), Vector2(0.3, 0.25)]     # (its body's half width and depth at its foot, at its top)
+## the metronome's collider (ToyLiving): its foot, its body as three boxes (each as wide as the body halfway up it), its cap and
+## finial; each [lo, hi]
+static func metronome_boxes(at: Vector3) -> Array:
+	var out: Array = [[at - Vector3(METRO_FOOT.x, 0.0, METRO_FOOT.z), at + METRO_FOOT]]
+	for i in 3:
+		var t := (i + 0.5) / 3.0; var hw: Vector2 = (METRO_B[0] as Vector2).lerp(METRO_B[1], t)
+		var ya := lerpf(METRO_Y.x, METRO_Y.y, i / 3.0); var yb := lerpf(METRO_Y.x, METRO_Y.y, (i + 1) / 3.0)
+		out.push_back([at + Vector3(-hw.x, ya, -hw.y), at + Vector3(hw.x, yb, hw.y)])
+	var b1: Vector2 = METRO_B[1]
+	out.push_back([at + Vector3(-b1.x - 0.04, METRO_Y.y, -b1.y - 0.04), at + Vector3(b1.x + 0.04, METRO_Y.y + 0.28, b1.y + 0.04)])
+	return out
 func metronome(at: Vector3) -> void:
 	if not live(): return
-	var W := WALNUT_C; var kw := k("walnut"); var y0 := 0.28; var y1 := 3.3; var b0 := Vector2(1.08, 0.88); var b1 := Vector2(0.3, 0.25)
-	kw.box(at + Vector3(-1.18, 0.0, -0.98), at + Vector3(1.18, y0, 0.98), W.darkened(0.08), 0, 0.06)
+	var W := WALNUT_C; var kw := k("walnut"); var y0 := METRO_Y.x; var y1 := METRO_Y.y; var b0: Vector2 = METRO_B[0]; var b1: Vector2 = METRO_B[1]
+	kw.box(at + Vector3(-METRO_FOOT.x, 0.0, -METRO_FOOT.z), at + METRO_FOOT, W.darkened(0.08), 0, 0.06)
 	var cn := func(y: float, sx: float, sz: float) -> Vector3:
 		var t := (y - y0) / (y1 - y0); return at + Vector3(sx * lerpf(b0.x, b1.x, t), y, sz * lerpf(b0.y, b1.y, t))
 	var sides := [[Vector2(-1, -1), Vector2(1, -1)], [Vector2(1, -1), Vector2(1, 1)], [Vector2(1, 1), Vector2(-1, 1)], [Vector2(-1, 1), Vector2(-1, -1)]]
@@ -2422,9 +2526,7 @@ func _rose_leaf(p: Vector3, fd: Vector3, nd: Vector3, L: float) -> void:
 func roses(at: Vector3) -> void:
 	if not live(): return
 	var kc := k("ceramic"); var cc := Color("e8dfcd")
-	kc.lathe(at, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.62, 0.0), Vector2(0.66, 0.08), Vector2(0.58, 0.16), Vector2(0.46, 0.28), Vector2(0.42, 0.42),
-		Vector2(0.56, 0.7), Vector2(0.78, 1.1), Vector2(0.9, 1.6), Vector2(0.88, 2.0), Vector2(0.76, 2.4), Vector2(0.56, 2.72), Vector2(0.5, 2.86), Vector2(0.58, 2.96),
-		Vector2(0.62, 3.02), Vector2(0.56, 3.04), Vector2(0.46, 2.92), Vector2(0.42, 2.7), Vector2(0.0, 2.6)]), cc, 32)
+	kc.lathe(at, PackedVector2Array(ROSES_VASE), cc, 32)
 	for b: Array in [[0.12, 0.6], [2.86, 0.5], [1.6, 0.9]]:
 		_torus("brass", at + Vector3(0, b[0], 0), Vector3.UP, float(b[1]) + 0.012, 0.022, GILT_C, 32)
 	var heads := [[Vector3(0.0, 6.3, 0.2), 1.0, 1.0], [Vector3(1.1, 5.7, -0.3), 0.95, 0.9], [Vector3(-1.05, 5.8, 0.15), 0.95, 0.95], [Vector3(0.55, 5.2, 1.05), 0.9, 0.85],
@@ -2472,12 +2574,12 @@ func song_steps(x0: float, x1: float, z0: float, z1: float, n: int, top: float) 
 			var side := 2 if (b + q) % 2 == 0 else 3
 			if two and q == 0:
 				var ym := y0 + rise * 0.5
-				_book_flat(Vector3(x0 + inset + sh, y0 + 0.004, za + 0.02), Vector3(x1 - inset + sh, ym, zb - 0.02), col, side)
-				_book_flat(Vector3(x0 + inset - sh, ym + 0.002, za + 0.07), Vector3(x1 - inset - sh, y0 + rise - 0.004, zb - 0.02), SB_CS[(b * 3 + 7) % SB_CS.size()], 5 - side)
-			else:
-				_book_flat(Vector3(x0 + inset + sh, y0 + 0.004, za + 0.02), Vector3(x1 - inset + sh, y0 + rise - 0.004, zb - 0.02), col, side)
+				_book_flat(Vector3(x0 + inset + sh, y0 - 0.003, za + 0.02), Vector3(x1 - inset + sh, ym, zb - 0.02), col, side)
+				_book_flat(Vector3(x0 + inset - sh, ym - 0.003, za + 0.07), Vector3(x1 - inset - sh, y0 + rise - 0.001, zb - 0.02), SB_CS[(b * 3 + 7) % SB_CS.size()], 5 - side)
+			else:   # (each a little into the one under it: no slit of light between them)
+				_book_flat(Vector3(x0 + inset + sh, y0 - 0.003, za + 0.02), Vector3(x1 - inset + sh, y0 + rise - 0.001, zb - 0.02), col, side)
 			if q == 0:
-				var band: Color = SB_CS[(b * 3 + 4) % SB_CS.size()].lightened(0.3); var yb := y0 + rise - 0.001
+				var band: Color = SB_CS[(b * 3 + 4) % SB_CS.size()].lightened(0.3); var yb := y0 + rise + 0.002
 				k("cloth").quad(Vector3(x0 + inset + 0.6, yb, za + 0.12), Vector3(x1 - inset - 0.6, yb, za + 0.12), Vector3(x1 - inset - 0.6, yb, za + 0.4),
 					Vector3(x0 + inset + 0.6, yb, za + 0.4), Vector3.UP, band)
 
@@ -2491,7 +2593,7 @@ func sheet_steps(x0: float, x1: float, z0: float, z1: float, n: int, y0: float, 
 		var s := z0 + b * run; var ya := y0 + b * rise
 		for j in 3:   # (three piles of sheets in the stack, each a little off the others)
 			var dx := (_h(b, j + 21) - 0.5) * 0.16; var dz := _h(b, j + 23) * 0.06; var c := PAGES_C.lightened(0.04 * _h(b, j + 25)).darkened(0.03 * j)
-			kp.box(Vector3(x0 + 0.12 + dx, ya + rise * j / 3.0, s + dz), Vector3(x1 - 0.12 + dx, ya + rise * (j + 1) / 3.0 - 0.003, z1 - 0.02), c, 0, 0.0, Vector2.ZERO, 16)
+			kp.box(Vector3(x0 + 0.12 + dx, ya + rise * j / 3.0 - 0.003, s + dz), Vector3(x1 - 0.12 + dx, ya + rise * (j + 1) / 3.0 - 0.001, z1 - 0.02), c, 0, 0.0, Vector2.ZERO)
 		var tw := (_h(b, 27.0) - 0.5) * 0.06; var cxs := (x0 + x1) * 0.5 + (_h(b, 29.0) - 0.5) * 0.2; var hw := (x1 - x0) * 0.5 - 0.02; var yt := ya + rise + 0.004
 		var dirx := Vector3(cos(tw), 0, sin(tw)); var dirz := Vector3(-sin(tw), 0, cos(tw)); var o := Vector3(cxs, yt, s - 0.1)
 		var deep := 3.6

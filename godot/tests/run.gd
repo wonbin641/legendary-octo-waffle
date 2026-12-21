@@ -24,7 +24,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "yard", "bath"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "yard", "bath", "living"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -186,6 +186,7 @@ func _only(names: String) -> void:
 			"kitchen": _kitchen()
 			"yard": _yard()
 			"bath": _bath()
+			"living": _living()
 	_finish()
 
 ## the hand's letters: Jua cut down to the game's own (tools/make_toy_font.py), so a new word on the screen can want a letter
@@ -567,14 +568,14 @@ func _ready() -> void:
 	Store.save.cleared = [13]; ul_6.push_back(Store.stage_open(16)); ul_6n.push_back(Store.next_stages(13)); Store.save.cleared = []
 	Store.save.cleared = [4]; var ul_4 := [Store.stage_open(14), Store.stage_open(15)]; Store.save.cleared = [4, 14]; ul_4.push_back(Store.stage_open(15)); var ul_4n := [Store.next_stages(4), Store.next_stages(14), Store.next_stages(15)]; Store.save.cleared = []
 	final_check("the five main stages (1 to 5) and stage 6's first place (6-1) are open from the start; a side stage opens when the one before it is cleared (1-1 after 1, 1-2 after 1-1, 3-1 after 3, 3-2 after 3-1), and a stage once cleared stays open",
-		Store.STAGE_ORDER.size() == 19 and Store.playable().size() == 18 and ul_open == [1, 2, 3, 4, 9, 10] and ul_1 == [true, false, true] and ul_3 == [true, false, true] and ul_kept == [true, true, false, false] and not Store.stage_open(17), [ul_open, ul_1, ul_3, ul_kept])
+		Store.STAGE_ORDER.size() == 20 and Store.playable().size() == 19 and ul_open == [1, 2, 3, 4, 9, 10] and ul_1 == [true, false, true] and ul_3 == [true, false, true] and ul_kept == [true, true, false, false] and not Store.stage_open(17), [ul_open, ul_1, ul_3, ul_kept])
 	final_check("stage 4 is three parts on the one ship (4-1 the corridor, 4-2 the bridge, 4-3 the main hall): 4-1 is open as a main stage is (it keeps stage 4's own number: a stage 4 cleared before is 4-1's), 4-2 opens once 4-1 is cleared, 4-3 once 4-2 is; after 4-3 comes stage 5",
 		[4, 14, 15].map(func(s4): return Store.STAGE_TAG[s4]) == ["4-1", "4-2", "4-3"] and [4, 14, 15].map(func(s4): return Store.ship(s4)) == ["corr", "bridge", "hall"] and [4, 14, 15].all(func(s4): return Store.map_of(s4) == 4)
 		and Store.map_of(9) == 9 and Store.ship(9) == "" and not Store.NEEDS.has(4) and Store.NEEDS[14] == 4 and Store.NEEDS[15] == 14 and ul_4 == [true, false, true] and ul_4n == [[14], [15], [9]]
 		and Store.STAGE_ORDER.slice(7, 10) == [4, 14, 15] and Game.STAGES[14].enemy == "robot" and Game.STAGES[15].enemy == "robot" and Game.BOSS.has(15) and not Game.BOSS.has(4) and not Game.BOSS.has(14), [ul_4, ul_4n])
 	final_check("stage 6 is the peoples' places (6-1 the elves' wood, 6-2 the plain where all four peoples meet, 6-3 the orcs', and the demons' two: 6-A the road to the fallen tower, 6-B the obsidian altar): 6-2 opens once 6-1 is cleared, 6-A once 6-2 is, 6-B once 6-A is; 6-3, not made yet, is named on the board and does not open",
 		[10, 11, 12, 13, 16].map(func(s6): return Store.STAGE_TAG[s6]) == ["6-1", "6-2", "6-3", "6-A", "6-B"] and [10, 11, 12, 13, 16].map(func(s6): return Store.realm(s6)) == ["elf", "plain", "orc", "demon", "demon"] and Store.realm(9) == ""
-		and Store.ST_ROAD == 13 and Store.ST_ALTAR == 16 and Store.STAGE_ORDER.slice(14) == [10, 11, 12, 13, 16]
+		and Store.ST_ROAD == 13 and Store.ST_ALTAR == 16 and Store.STAGE_ORDER.slice(15) == [10, 11, 12, 13, 16]
 		and not Store.NEEDS.has(10) and Store.NEEDS[11] == 10 and Store.NEEDS[12] == 11 and Store.NEEDS[13] == 11 and Store.NEEDS[16] == 13 and Store.SOON == [12]
 		and ul_6 == [true, true, false, false, false, true, false, true] and ul_6n == [[10], [11], [13], [16]]
 		and Game.STAGES[10].enemy == "elf" and Game.STAGES[11].enemy == "realm" and Game.STAGES[12].enemy == "orc" and Game.STAGES[13].enemy == "demon" and Game.STAGES[16].enemy == "demon", [ul_6, ul_6n])
@@ -5616,6 +5617,7 @@ func _ready() -> void:
 	_kitchen()   # (1.87.0: stage 5-1, the kitchen, in a world of its own; then the room as it was)
 	_yard()   # (1.88.0: stage 5-2, the yard, in a world of its own; then the kitchen and the room as they were)
 	_bath()   # (1.89.0: stage 5-3, the bathroom, in a world of its own; then the yard, the kitchen and the room as they were)
+	_living()   # (1.90.0: stage 5-4, the living room, in a world of its own; then the bathroom, the yard, the kitchen and the room as they were)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -10308,8 +10310,10 @@ func _roomlook() -> void:
 ## what stands in the way, drawn where it stands: each face of every fixed collider looked at from nine places just outside
 ## it (not those against another thing in the way, nor outside the room), a metre each way: [places with a drawn face within
 ## 0.6 m, places, faces with nothing drawn near at all]
-func _room_faces(G: Node3D) -> Array:
-	var tri := PackedVector3Array(); var stack: Array = [G]
+## 'extra': more of what is drawn, as triangles in the world (the living room's piano keys: many of one mesh drawn at once, their
+## places kept on the screen's server, which a run without a screen has not)
+func _room_faces(G: Node3D, extra := PackedVector3Array()) -> Array:
+	var tri := extra.duplicate(); var stack: Array = [G]
 	while not stack.is_empty():
 		var nd: Node = stack.pop_back(); stack.append_array(nd.get_children())
 		var mi := nd as MeshInstance3D
@@ -12841,9 +12845,9 @@ func _bath() -> void:
 	Store.save.cleared = [19]; st_open.push_back(Store.stage_open(19)); var nx18: Array = Store.next_stages(18); var nx19: Array = Store.next_stages(19)
 	Store.settings.dev = true; var dev_open := Store.stage_open(19); Store.settings.dev = false
 	Store.save = keep_save; Store.settings.dev = keep_dev
-	check("stage 5-3 (1.89.0, the owner's guide): the bathroom, stage 19, of the toys' world as the room, the kitchen and the yard are; next after the yard in the order, its tag 5-3; it opens once the yard is cleared and stays open once cleared itself, nothing after it; on the 작전 board under 5-2, a fifth row (6-A and 6-B a row lower again: 6-A under it, 6-B to 6-A's left), its notes and its track, nothing to win but the stage (Meta); 6-3 alone still named, not made",
+	check("stage 5-3 (1.89.0, the owner's guide): the bathroom, stage 19, of the toys' world as the room, the kitchen and the yard are; next after the yard in the order, its tag 5-3; it opens once the yard is cleared and stays open once cleared itself, 5-4 after it (1.90.0); on the 작전 board under 5-2, a fifth row (6-A and 6-B a row lower again: 6-A under it, 6-B to 6-A's left), its notes and its track, nothing to win but the stage (Meta); 6-3 alone still named, not made",
 		Store.ST_TOY_BATH == 19 and Store.is_toy(19) and Store.toy_map(19) == "bathroom" and Store.STAGE_ORDER.find(19) == Store.STAGE_ORDER.find(18) + 1 and Store.STAGE_TAG[19] == "5-3"
-		and st_open == [false, false, true, true] and nx18 == [19] and nx19 == [] and dev_open and Store.playable().has(19) and Store.SOON == [12] and int(Store.NEEDS[19]) == 18
+		and st_open == [false, false, true, true] and nx18 == [19] and nx19 == [20] and dev_open and Store.playable().has(19) and Store.SOON == [12] and int(Store.NEEDS[19]) == 18
 		and int(Game.STAGES[19].goal) == 100 and Ui.BUILT.has(19) and Ui.NODE_AT[19] == [4, 3] and Ui.NODE_AT[13] == [4, 4] and Ui.NODE_AT[16] == [3, 4] and Ui.TRACKS.has([18, 19]) and Ui.board_rows() == 5 and Ui.NOTE.has(19)
 		and Meta.spec(19) == {"all": [], "any": []}, [st_open, nx18, nx19, dev_open])
 	# ---- the bathroom built for it: the sweep, whatever the room is set to (no team mode is offered there yet)
@@ -13115,5 +13119,411 @@ func _bath() -> void:
 	mu.zoom = 1.0; mu.queue_free(); Store.save = keep_b; Store.settings = keep_s
 	check("the 작전 board with 5-3 under 5-2 (1.89.0): five rows (6-A a row lower again, under 5-3; 6-B to its left), three columns at a time on two pages on a phone's and a tablet's enlarged, all six on a computer's; at each size every stage on a page, inside the board, none over another, each 44 points or more, a line of its name whole in its label (on a low phone's too: it had 14 points for 18), the names whole where two lines fit; and no track under another stage's box (6-2's to 6-A bent along its row, down the gap between the columns and along 6-A's row)",
 		grid_bad.is_empty() and bent >= 5, grid_bad if not grid_bad.is_empty() else [rows_h, bent])
+	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
+	reset_test_state()
+
+## stage 5-4 (1.90.0, B-85: the owner's guide "장난감 세계 거실(스테이지 5-4) 제작 지시서", download/stage5-4-living-room-guide.md,
+## its tests in §11): the living room at dusk, the nine kinds of toys never seen before, the waltz's clock; in a world of its
+## own; then the bathroom, the yard, the kitchen and the room as they were
+func _living() -> void:
+	reset_test_state()
+	var keep_save: Dictionary = Store.save; var keep_dev: bool = Store.settings.dev
+	# ---- where it stands (L-01): next after the bathroom, opened by it; the toys' world's last place, nothing after it
+	Store.save = Store.save0(); Store.settings.dev = false
+	var st_open := [Store.stage_open(20)]; Store.save.cleared = [9, 17, 18]; st_open.push_back(Store.stage_open(20)); Store.save.cleared = [9, 17, 18, 19]; st_open.push_back(Store.stage_open(20))
+	Store.save.cleared = [20]; st_open.push_back(Store.stage_open(20)); var nx19: Array = Store.next_stages(19); var nx20: Array = Store.next_stages(20)
+	Store.settings.dev = true; var dev_open := Store.stage_open(20); Store.settings.dev = false
+	Store.save = keep_save; Store.settings.dev = keep_dev
+	check("stage 5-4 (1.90.0, the owner's guide): the living room, stage 20, of the toys' world as the room, the kitchen, the yard and the bathroom are; next after the bathroom in the order, its tag 5-4; it opens once the bathroom is cleared and stays open once cleared itself, nothing after it; on the 작전 board in the fifth row beside 5-3, its notes and its track from 5-3; nothing to win but the stage (Meta), no boss stage; its light baked to a file of its own, its names, colours and kinds on the tactical map",
+		Store.ST_TOY_LIVING == 20 and Store.is_toy(20) and Store.toy_map(20) == "living" and Store.TOY_MAP[20] == "living" and Store.STAGE_ORDER.find(20) == Store.STAGE_ORDER.find(19) + 1 and Store.STAGE_TAG[20] == "5-4"
+		and st_open == [false, false, true, true] and nx19 == [20] and nx20.is_empty() and dev_open and Store.playable().has(20) and int(Store.NEEDS[20]) == 19 and Store.SOON == [12]
+		and int(Game.STAGES[20].goal) == 100 and not Game.BOSS.has(20) and Ui.BUILT.has(20) and Ui.NODE_AT[20] == [3, 3] and Ui.NODE_AT[19] == [4, 3] and Ui.TRACKS.has([19, 20]) and Ui.board_rows() == 5 and Ui.NOTE.has(20)
+		and Meta.spec(20) == {"all": [], "any": []} and RoomLight.path_of("living") == RoomLight.LIVING_PATH and TacMap.names_of(20) == ToyLiving.NAMES and TacMap.THEME.has(20) and TacMap.KINDS.has(20),
+		[st_open, nx19, nx20, dev_open])
+	# ---- the living room built for it (L-02)
+	var w := World.new(); add_child(w); w.build_stage(1)
+	var cam := Camera3D.new(); add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr
+	pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
+	var t0 := Time.get_ticks_msec(); gm.begin(20); var build_ms := Time.get_ticks_msec() - t0
+	var K := w.toy as ToyLiving
+	var lights: Array = K.G.find_children("*", "Light3D", true, false) if K != null else []
+	var so: Array = World.STAGE_STYLE[20].sunOff; var sun_deg := rad_to_deg(atan2(float(so[1]), Vector2(float(so[0]), float(so[2])).length()))
+	check("5-4 is played in the living room (ToyLiving), the sweep of its hundred toys alone (no team mode offered there): drawn and lit as the living room (RoomArt's and RoomLight's map), indoors (no yard's sky), no toy room's rug in it; the low sun %.1f° over the floor (the guide's 13°), three lights of its own (the fire, the television, the arc lamp), more than 300 things in the way; its six parts named on the maps" % sun_deg,
+		K != null and K.tm == null and gm.tm == null and not ToyMatch.offered(20) and RoomArt.map == "living" and RoomLight.map == "living" and not ToyRoom.rug_on and gm.goal == 100
+		and w.dome.material_override != YardArt.sky() and absf(sun_deg - 13.0) < 0.6 and lights.size() == 3 and Phys.colliders.size() > 300 and ToyLiving.NAMES.size() == 6,
+		["%d ms" % build_ms, Phys.colliders.size(), lights.size(), sun_deg, RoomArt.map, RoomLight.map, ToyRoom.rug_on, gm.goal])
+	if K == null:
+		for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
+		reset_test_state(); return
+	# ---- its hundred toys (L-20, L-21): the guide's nine kinds and none of the old four; as many of each as it says; no two
+	# nearer than 2.4 m, none inside a thing in the way nor where the airship goes round, none but the first tumbler within 18 m
+	# of where you come down (9.2 m off: the first thing you meet, alone)
+	var kinds := {}; var near: Array = []; var inside: Array = []; var on_ship: Array = []; var pairs: Array = []; var old_n := 0; var at0: Array = []
+	for e: Enemies.Foe in en.list:
+		kinds[e.type] = int(kinds.get(e.type, 0)) + 1
+		if e.type in ["soldier", "figure", "rc", "brick"]: old_n += 1
+		var d0 := Vector2(e.pos.x, e.pos.z - 58.0).length()
+		if d0 < 18.0: near.push_back([e.type, snappedf(d0, 0.1)])
+		if not bool(e.T.get("fly", false)) and Phys.collide_at(e.pos.x, e.pos.y + 0.1, e.pos.z, 0.3, 0.8) != null: inside.push_back([e.type, e.pos.snapped(Vector3.ONE * 0.1)])
+		if e.pos.y + float(e.T.h) > 20.0 and e.pos.y < 30.5 and K.track_d(e.pos.x, e.pos.z) < 2.0 + float(e.T.r): on_ship.push_back([e.type, e.pos.snapped(Vector3.ONE * 0.1)])
+		at0.push_back([e.type, e.pos])
+	for i in at0.size():
+		for j in range(i + 1, at0.size()):
+			var dd := (at0[i][1] as Vector3).distance_to(at0[j][1])
+			if dd < LivingFoes.GAP - 0.01: pairs.push_back([at0[i][0], at0[j][0], snappedf(dd, 0.01), (at0[i][1] as Vector3).snapped(Vector3.ONE * 0.1)])
+	check("its hundred toys (the guide's 6.12): the nine kinds and none of the old four (no soldier, action figure, wind-up robot or brick figure here), 10 tumblers, 8 jack-in-the-boxes, 14 battle tops, 24 paper cranes, 18 nutcrackers, 8 marionettes, 5 ballerinas, 12 bubble frogs and the matryoshka; no two nearer than 2.4 m, none inside a thing in the way, none where the airship goes round; within 18 m of where you come down only the first tumbler (9.2 m off)",
+		en.list.size() == 100 and kinds == LivingFoes.COUNTS and old_n == 0 and pairs.is_empty() and inside.is_empty() and on_ship.is_empty() and near.size() == 1 and near[0][0] == "tumbler" and absf(float(near[0][1]) - 9.2) < 0.15,
+		[en.list.size(), kinds, old_n, pairs.slice(0, 8), inside, on_ship, near])
+	# ---- its potion boxes (L-10): 24, none in the airship's way, on the fire, the radiator, the cacti or the shells, on a way up
+	# or down, nor where you come down
+	var crate_bad: Array = []; var crate_lv := {}
+	var sweep: Array = []   # (the airship's boxes all the way round, every half metre: its own, as it is turned along its round)
+	var lp: Array = K.train.loop; var lap := 0.0
+	for i in lp.size(): lap += (lp[(i + 1) % lp.size()] - lp[i]).length()
+	for k in int(lap / 0.5):
+		var la: Array = K._loop_at(k * 0.5); sweep.append_array(ToyLiving.ship_boxes(la[0], la[1]))
+	for cr: Dictionary in w.crates:
+		var cp := Vector3(float(cr.x), float(cr.y), float(cr.z)); crate_lv[snappedf(cp.y, 0.1)] = int(crate_lv.get(snappedf(cp.y, 0.1), 0)) + 1
+		if Vector2(cp.x, cp.z - 58.0).length() < 9.0: crate_bad.push_back(["start", cp])
+		for sb: Array in sweep:
+			if cp.x + 0.7 > float(sb[0]) - 0.3 and cp.x - 0.7 < float(sb[3]) + 0.3 and cp.z + 0.7 > float(sb[2]) - 0.3 and cp.z - 0.7 < float(sb[5]) + 0.3 and cp.y + 1.25 > float(sb[1]) - 0.3 and cp.y < float(sb[4]) + 0.3:
+				crate_bad.push_back(["ship", cp]); break
+		for t: Dictionary in K.tacks:
+			if absf(cp.y - float(t.y)) < 1.0 and Vector2(cp.x - float(t.x), cp.z - float(t.z)).length() < float(t.r) + 0.9: crate_bad.push_back(["tack", cp])
+		for p: Dictionary in K.pads:
+			if absf(cp.y - float(p.y)) < 1.5 and Vector2(cp.x - float(p.x), cp.z - float(p.z)).length() < float(p.r) + 1.6: crate_bad.push_back(["pad", cp])
+		for c: Dictionary in K.catapults:
+			if cp.y < 0.5 and Vector2(cp.x - float(c.x), cp.z - float(c.z)).length() < 4.0: crate_bad.push_back(["catapult", cp])
+	check("its %d potion boxes, as in every other stage: on the floor and the rug, the coffee table and the chaise, the console, the table behind the sofa, the window's sill, the mantel, the bookshelves' crowns and the clock's top; none where the airship goes round, on the fire, the radiator, the cacti or the walnut shells, on the vent, the bellows or a catapult, nor within 9 m of where you come down" % ToyLiving.CRATES,
+		w.crates.size() == ToyLiving.CRATES and crate_bad.is_empty() and crate_lv.size() >= 4, [w.crates.size(), crate_bad, crate_lv])
+	for cr: Dictionary in w.crates: Phys.remove_collider(cr.b)
+	# ---- you come down under a parachute onto the floor before the hall's arch, at (0, 58), facing the room (L-03)
+	var hz := 60.0
+	var sim := func(sec: float) -> void:
+		for i in roundi(sec * hz): pl.update(1.0 / hz, null, 0.0); K.update(1.0 / hz, pl)
+	var p0 := pl.pos; var yaw0 := pl.yaw; var chute0 := pl.chute; sim.call(3.0); var mid_air := [snappedf(pl.pos.y, 0.1), pl.grounded, pl.chute]; sim.call(5.0)
+	check("you come down into the living room under a parachute (from up by its ceiling), on the floor before the hall's arch, at (0, 58), facing the room",
+		chute0 and p0.y > 30.0 and p0.y < ToyLiving.WALL_H and absf(p0.x) < 0.01 and absf(p0.z - 58.0) < 0.01 and absf(yaw0) < 0.01 and float(mid_air[0]) > 8.0 and not mid_air[1] and mid_air[2]
+		and pl.grounded and pl.pos.y < 0.05 and Vector2(pl.pos.x, pl.pos.z - 58.0).length() < 0.3, [p0, yaw0, mid_air, pl.pos])
+	# ---- what fixed thing stands where (the potion boxes taken away, the airship left out: it moves): its top under a place, and room to stand there
+	var top_at := func(x: float, y: float, z: float) -> float:
+		var gy := 0.0
+		for b: Phys.Box in Phys.colliders:
+			if b.ref != null or b.step or x + 0.3 <= b.minx or x - 0.3 >= b.maxx or z + 0.3 <= b.minz or z - 0.3 >= b.maxz: continue
+			if b.maxy <= y + 0.06 and b.maxy > gy: gy = b.maxy
+		return gy
+	var free_at := func(x: float, y: float, z: float) -> bool:
+		for b: Phys.Box in Phys.colliders:
+			if b.ref != null or b.step: continue
+			if x + Player.R <= b.minx or x - Player.R >= b.maxx or z + Player.R <= b.minz or z - Player.R >= b.maxz or y + Player.HEIGHT <= b.miny or y >= b.maxy - 0.001: continue
+			return false
+		return true
+	# ---- its places at their heights, room to stand on each (L-04: the guide's 3.1)
+	var zones := {"the floor": [24.0, 20.0, 0.0], "the rug": [-2.0, 0.0, ToyLiving.RUG_TOP], "the hearth": [56.0, 4.0, ToyLiving.HEARTH_Y], "the pouf": [11.0, -17.0, ToyLiving.POUF_Y],
+		"the coffee table": [-4.0, -17.0, ToyLiving.SEAT_Y], "the chaise": [-22.0, 15.0, ToyLiving.SEAT_Y], "the sofa's seat": [-2.0, 31.0, ToyLiving.SEAT_Y], "the armchair's seat": [-40.5, 42.0, ToyLiving.SEAT_Y],
+		"the console's top": [-12.0, -65.5, ToyLiving.CONSOLE_Y], "the piano's bench": [32.0, 51.0, ToyLiving.BENCH_Y], "the side table": [-31.0, 45.0, ToyLiving.SIDE_Y],
+		"the armchair's arm": [-45.0, 33.2, ToyLiving.ARM_Y + 0.5], "the piano's keys": [44.0, 57.6, ToyLiving.KEYS_Y], "the console table": [4.0, 47.0, ToyLiving.TABLE_Y],
+		"the gramophone's cabinet": [-56.0, 47.5, ToyLiving.GRAMO_Y], "the sofa's back": [-14.0, 40.0, ToyLiving.BACK_Y], "the first window's sill": [-68.0, -30.0, ToyLiving.SILL_Y],
+		"the window seat's cushion": [-67.6, 18.0, ToyLiving.SEAT_CUSHION], "the armchair's back": [-52.8, 39.0, ToyLiving.ARM_BACK], "the speaker": [-29.0, -66.0, ToyLiving.SPEAKER_Y],
+		"the mantel": [59.3, -11.7, ToyLiving.MANTEL_Y], "the piano's top": [30.0, 62.0, ToyLiving.MANTEL_Y], "the north shelf's fourth board": [64.9, -40.0, ToyLiving.DECK_Y],
+		"the north shelf's crown": [66.0, -44.0, ToyLiving.CROWN_Y], "the south shelf's crown": [66.0, 44.0, ToyLiving.CROWN_Y], "the clock's top": [58.0, -63.0, ToyLiving.CROWN_Y],
+		"the stadium's dish": [-30.0, -34.0, ToyLiving.STADIUM_FLOOR], "the record": [-60.0, 52.0, ToyLiving.TURNTABLE.y]}
+	var zbad := {}
+	for zn: String in zones:
+		var z: Array = zones[zn]; var gy: float = top_at.call(z[0], float(z[2]) + 1.2, z[1])
+		if absf(gy - float(z[2])) > 0.01 or not free_at.call(z[0], gy, z[1]): zbad[zn] = gy
+	var under_c := Phys.ceil_at(0.0, 0.0, -66.5, Player.R, Player.HEIGHT); var under_t := Phys.ceil_at(-5.0, ToyLiving.RUG_TOP, -17.0, Player.R, Player.HEIGHT)
+	var gaps := [under_c - 0.0, under_t - ToyLiving.RUG_TOP, (ToyLiving.SHELF_Y[0] - ToyLiving.BOARD) - ToyLiving.PLINTH, ToyLiving.BEAM_Y - ToyLiving.CROWN_Y]
+	check("its places at their heights, room to stand on each (the guide's 3.1): the floor, the rug, the hearth; the pouf, the coffee table, the chaise, the sofa's seat and back, the armchair's seat, arm and back, the side table; the console's top, the speakers, the console table; the piano's bench, keys and top, the gramophone's cabinet and its record, the stadium's dish; the sill and the window seat; the mantel, the bookshelves' boards and crowns, the clock's top; the room ±70 m, 46 m high; under the console and the coffee table, between the bookshelves' boards and over their crowns room to walk upright (at least %.1f m: the guide's CLEAR)" % ToyLiving.CLEAR,
+		zbad.is_empty() and ToyLiving.HALF == 70.0 and ToyLiving.WALL_H == 46.0 and gaps.all(func(v: float) -> bool: return v >= ToyLiving.CLEAR) and absf(under_c - ToyLiving.CONSOLE_FOOT) < 0.01,
+		[zbad, gaps])
+	# ---- what stands in the way is drawn where it stands (L-08: as the other rooms', _room_faces; the piano's keys added as they
+	# stand, ToyLiving.key_xform: drawn many at once, a run without a screen keeps none of their places)
+	var kf := PackedVector3Array()
+	for part: String in ["white", "black"]:
+		var kmi: MultiMeshInstance3D = K.keys[part]; var kmf := kmi.multimesh.mesh.get_faces()
+		for j in kmi.multimesh.instance_count:
+			var kxf := kmi.global_transform * K.key_xform(j, part == "black")
+			for q in kmf.size(): kf.push_back(kxf * kmf[q])
+	var sv := _room_faces(K.G, kf)
+	check("and it is drawn where it stands (the guide's L-08): every face of every fixed thing in the way has something drawn within a metre of it (no wall you cannot see), and at 92% of the places looked at on them within 0.6 m",
+		(sv[2] as Array).is_empty() and sv[0] >= 0.92 * sv[1], [sv[0], sv[1], (sv[2] as Array).slice(0, 12)])
+	# ---- its ways up walked (L-09: the guide's ROUTES as they are built), turned toward each point in turn as a player steers,
+	# hopping where a hop is the way; a way where you stand stuck 4 s is named; the airship held still out of the way
+	var P := ToyLiving
+	K.train_hold = true
+	var walk := func(from: Vector3, pts: Array, hops: Dictionary, run: bool) -> Array:
+		pl.reset(from.x, from.z, 0.0); pl.pos.y = from.y; pl.vel = Vector3.ZERO; pl.in_run = run; pl.since_zip = 0.0
+		var reached := 0; var stuck := -1; var hopped := {}
+		for li in pts.size():
+			var q: Vector3 = pts[li]; var t := 0.0; var best := INF; var since := 0.0
+			while true:
+				var d := Vector2(q.x - pl.pos.x, q.z - pl.pos.z); var dl := d.length()
+				if dl < 0.5: break
+				if dl < best - 0.05: best = dl; since = 0.0
+				else: since += 1.0 / hz
+				if since > 4.0 or t > 40.0: stuck = li; break
+				if hops.has(li) and not hopped.has(li) and pl.grounded and (hops[li] as Callable).call(pl.pos): pl.jump_buf = 0.2; hopped[li] = true
+				pl.yaw = atan2(-d.x, -d.y); pl.in_f = 1.0; pl.update(1.0 / hz, null, 0.0); K.update(1.0 / hz, pl); t += 1.0 / hz
+			if stuck >= 0: break
+			reached += 1
+		pl.in_f = 0.0; pl.in_run = false; sim.call(0.3)
+		var settle := 0.0   # (a way that ends off an edge: down before where it came to is read)
+		while not pl.grounded and settle < 2.0: sim.call(0.1); settle += 0.1
+		return [snappedf(pl.pos.x, 0.1), snappedf(pl.pos.y, 0.01), snappedf(pl.pos.z, 0.1), reached, stuck, pl.grounded]
+	var shelf_pts: Array = []; var lane_x := (float(P.LANE[0]) + float(P.LANE[1])) / 2.0
+	for fi in P.FLIGHTS.size():   # (along the walkway to each flight's landing, into the lane, up it; out onto the walkway past its top)
+		var f: Array = P.FLIGHTS[fi]; var dz: float = f[2]; var zs: float = f[3]
+		var fn := ceili((float(f[1]) - float(f[0])) / P.STEP_RISE - 0.001); var ze := zs + dz * fn * P.FLIGHT_RUN
+		shelf_pts.append_array([Vector3(65.0, 0, zs - dz * 0.5), Vector3(lane_x, 0, zs - dz * 0.5), Vector3(lane_x, 0, ze + dz * 0.4)])
+		if fi < P.FLIGHTS.size() - 1: shelf_pts.push_back(Vector3(65.0, 0, ze + dz * 0.4))
+	var routes := {
+		"the picture books up onto the pouf": [Vector3(11.0, P.RUG_TOP, -1.0), [Vector3(11.0, 0, -17.0)], P.POUF_Y, {}, false],
+		"a hop from the pouf onto the coffee table": [Vector3(10.0, P.POUF_Y, -17.0), [Vector3(-2.0, 0, -17.0)], P.SEAT_Y, {0: func(q: Vector3) -> bool: return q.x < 7.4}, false],
+		"the floor cushions up onto the chaise": [Vector3(-22.0, P.RUG_TOP, -6.0), [Vector3(-22.0, 0, 10.0)], P.SEAT_Y, {}, false],
+		"the blanket's folds up onto the sofa's back": [Vector3(-23.0, P.SEAT_Y, 28.0), [Vector3(-23.0, 0, 39.5)], P.BACK_Y, {}, false],
+		"the LP crates up onto the console": [Vector3(-20.0, 0.0, -50.0), [Vector3(-20.0, 0, -66.0)], P.CONSOLE_Y, {}, false],
+		"onto the magazines' first pile from its side, up them onto the armchair's seat": [Vector3(-31.1, 0.0, 30.0), [Vector3(-31.1, 0, 37.0), Vector3(-40.5, 0, 37.0)], P.SEAT_Y, {}, false],
+		"the throw's folds up onto the armchair's back": [Vector3(-40.5, P.SEAT_Y, 39.0), [Vector3(-52.8, 0, 39.0)], P.ARM_BACK, {}, false],
+		"the song books, the sheet music and a hop onto the piano's keys": [Vector3(38.0, 0.0, 36.0), [Vector3(38.0, 0, 48.8), Vector3(38.0, 0, 53.6), Vector3(38.0, 0, 58.0)], P.KEYS_Y,
+			{2: func(q: Vector3) -> bool: return q.y > P.KEYS_Y - 0.05}, false],
+		"the north bookshelf's six flights of books, board by board, to its crown": [Vector3(60.0, 0.0, -29.1), shelf_pts, P.CROWN_Y, {}, false],
+		"a running jump across the corner from the north shelf's crown onto the clock's hood": [Vector3(65.4, P.CROWN_Y, -55.0), [Vector3(61.3, 0, -62.5), Vector3(58.0, 0, -63.0)], P.CROWN_Y,
+			{0: func(q: Vector3) -> bool: return q.x < 64.2}, true],
+	}
+	var wbad := {}; var wgot := {}
+	for rn: String in routes:
+		var R: Array = routes[rn]; var got: Array = walk.call(R[0], R[1], R[3], R[4]); wgot[rn] = got
+		if int(got[3]) != (R[1] as Array).size() or absf(float(got[1]) - float(R[2])) > 0.05 or not got[5]: wbad[rn] = got
+	check("its ways up walked, each to its end (the guide's L-09; a way stuck 4 s named with the leg it stuck on): the picture books up onto the pouf and a hop on onto the coffee table; the floor cushions onto the chaise; the blanket's folds from the sofa's seat onto its back; the LP crates onto the console; onto the magazines' first pile from its side (their foot is at the sofa's arm) and up them onto the armchair's seat, the throw on up onto its back; the song books onto the piano's bench, the sheet music on it and a hop onto the keys; the north bookshelf's six flights, landing by landing, board by board, through each notch to its crown; and a running jump across the corner from that crown onto the clock's hood",
+		wbad.is_empty() and wgot.size() == routes.size(), wbad if not wbad.is_empty() else wgot)
+	# ---- the airship's round: where it is nearest a place, and held there (its heading set at once, not eased round to)
+	var lap_n := int(lap / 0.25)
+	var hold_ship := func(p: Vector3) -> void:
+		var best := 0.0; var bd := INF
+		for k in lap_n:
+			var la: Array = K._loop_at(k * 0.25); var dd := Vector2((la[0] as Vector3).x - p.x, (la[0] as Vector3).z - p.z).length()
+			if dd < bd: bd = dd; best = k * 0.25
+		K.train_hold = true; K.train.t = best; K.train.cars[0].yaw = float(K._loop_at(best)[1]); pl.reset(0.0, 20.0, 0.0); sim.call(1.0 / hz)
+	# ---- onto it and off it (the guide's r_deck and r_down): a running hop from the north shelf's fourth board over the gap
+	# onto its deck as the gondola goes by; off the deck over the mantel's edge down onto the mantel, off its south side
+	# down onto the piano's top
+	hold_ship.call(Vector3(60.3, 0.0, -40.0)); var bx_deck: Array = ToyLiving.ship_boxes(K.train.cars[0].pos, float(K.train.cars[0].yaw))[1]
+	var on_deck: Array = walk.call(Vector3(65.0, P.DECK_Y, -40.0), [Vector3(59.9, 0, -40.0)], {0: func(q: Vector3) -> bool: return q.x < 64.3}, false)
+	var deck_ok: bool = int(on_deck[3]) == 1 and absf(float(on_deck[1]) - P.DECK_Y) < 0.05 and on_deck[5] and float(on_deck[0]) > float(bx_deck[0]) - 0.3 and float(on_deck[0]) < float(bx_deck[3]) + 0.3
+	hold_ship.call(Vector3(58.5, 0.0, 0.0)); var off_m: Array = walk.call(Vector3(58.5, P.DECK_Y, 0.0), [Vector3(60.9, 0, 0.0)], {}, false)
+	hold_ship.call(Vector3(40.0, 0.0, 62.0)); var off_p: Array = walk.call(Vector3(40.0, P.DECK_Y, 62.0), [Vector3(40.0, 0, 65.4)], {}, false)
+	check("onto the airship and off it (the guide's r_deck, r_down): a running hop from the north shelf's fourth board (22.4) over the 2.5 m gap onto the gondola's deck going by; off the deck over the mantel's front down onto it (19.2); off its south side down onto the piano's top (19.2)",
+		deck_ok and int(off_m[3]) == 1 and absf(float(off_m[1]) - P.MANTEL_Y) < 0.05 and off_m[5] and float(off_m[0]) > float(P.MANTEL[0]) and float(off_m[0]) < 62.0
+		and int(off_p[3]) == 1 and absf(float(off_p[1]) - P.MANTEL_Y) < 0.05 and off_p[5] and float(off_p[2]) > float(P.PIANO[1]) and float(off_p[2]) < float(P.PIANO[3]), [on_deck, bx_deck, off_m, off_p])
+	# ---- the airship goes round (L-12): its round closes, its deck is the shelves' fourth board; standing on its deck you go round
+	# with it, turned as it turns
+	K.train_hold = false; K.train.t = 30.0; K.train.cars[0].yaw = float(K._loop_at(30.0)[1]); pl.reset(0.0, 20.0, 0.0); sim.call(1.0 / hz)
+	var car: Dictionary = K.train.cars[0]; var sp0: Vector3 = car.pos
+	pl.reset(sp0.x, sp0.z, 0.0); pl.pos.y = P.DECK_Y + 0.01; sim.call(0.1); var ride0 := pl.pos; sim.call(2.0)
+	var smoved := Vector2(pl.pos.x - ride0.x, pl.pos.z - ride0.z).length(); var sb1: Array = ToyLiving.ship_boxes(car.pos, float(car.yaw))[1]
+	var on_ship_now: bool = pl.pos.x > float(sb1[0]) - 0.4 and pl.pos.x < float(sb1[3]) + 0.4 and pl.pos.z > float(sb1[2]) - 1.4 and pl.pos.z < float(sb1[5]) + 1.4
+	# (closed: going round its points and back to the first it turns once round, 360 degrees, and none of its steps, the last
+	# back to the first among them, is longer than the longest side of its corners')
+	var lp_turn := 0.0; var lp_step := 0.0; var side_max := 0.0
+	for i in lp.size():
+		var a: Vector3 = lp[i]; var b: Vector3 = lp[(i + 1) % lp.size()]; var c: Vector3 = lp[(i + 2) % lp.size()]
+		lp_turn += Vector2(b.x - a.x, b.z - a.z).angle_to(Vector2(c.x - b.x, c.z - b.z)); lp_step = maxf(lp_step, a.distance_to(b))
+	for i in ToyLiving.AIRSHIP.size(): side_max = maxf(side_max, (ToyLiving.AIRSHIP[i] as Vector3).distance_to(ToyLiving.AIRSHIP[(i + 1) % ToyLiving.AIRSHIP.size()]))
+	check("the airship goes round its round (%.0f m, closed) at %.1f m/s, its deck at the bookshelves' fourth board (%.1f); standing on its deck you go round with it" % [lap, ToyLiving.SHIP_SPEED, ToyLiving.DECK_Y],
+		smoved > 7.0 and absf(pl.pos.y - P.DECK_Y) < 0.15 and pl.grounded and on_ship_now and P.DECK_Y == float(P.SHELF_Y[3]) and lp.size() > 11 and absf(absf(lp_turn) - TAU) < 0.01 and lp_step <= side_max + 0.01 and lap > 300.0,
+		[smoved, ride0, pl.pos, car.pos, on_ship_now, lap, pl.grounded, lp.size(), snappedf(rad_to_deg(lp_turn), 0.1), snappedf(lp_step, 0.1), snappedf(side_max, 0.1), P.SHELF_Y[3]])
+	# ---- (L-12) all the way round, 1.2 m clear of everything in the way, and 0.3 m clear of everything drawn
+	var near_b: Array = []
+	for b: Phys.Box in Phys.colliders:
+		if b.ref != null or b.step or b.maxy < 19.8 or b.miny > 30.4: continue
+		for sbx: Array in sweep:
+			if b.maxx > float(sbx[0]) - 1.2 and b.minx < float(sbx[3]) + 1.2 and b.maxz > float(sbx[2]) - 1.2 and b.minz < float(sbx[5]) + 1.2 and b.maxy > float(sbx[1]) - 1.2 and b.miny < float(sbx[4]) + 1.2:
+				near_b.push_back("%.1f,%.1f,%.1f %.1f,%.1f,%.1f" % [b.minx, b.miny, b.minz, b.maxx, b.maxy, b.maxz]); break
+	var cells := {}   # (the 2 m squares the swept boxes, grown 0.3, touch: which boxes)
+	for si in sweep.size():
+		var sbx: Array = sweep[si]
+		for cx in range(floori((float(sbx[0]) - 0.3) / 2.0), floori((float(sbx[3]) + 0.3) / 2.0) + 1):
+			for cz in range(floori((float(sbx[2]) - 0.3) / 2.0), floori((float(sbx[5]) + 0.3) / 2.0) + 1):
+				var key := Vector2i(cx, cz)
+				if not cells.has(key): cells[key] = []
+				(cells[key] as Array).push_back(si)
+	var hit_pt := func(v: Vector3) -> bool:
+		if v.y < 20.7 or v.y > 29.5: return false
+		for si: int in cells.get(Vector2i(floori(v.x / 2.0), floori(v.z / 2.0)), []):
+			var sbx: Array = sweep[si]
+			if v.x > float(sbx[0]) - 0.3 and v.x < float(sbx[3]) + 0.3 and v.z > float(sbx[2]) - 0.3 and v.z < float(sbx[5]) + 0.3 and v.y > float(sbx[1]) - 0.3 and v.y < float(sbx[4]) + 0.3: return true
+		return false
+	var fz := RoomLight.faces(); var drawn_near: Array = []; var looked := 0
+	for i in range(0, fz.size(), 3):
+		var a := fz[i]; var b := fz[i + 1]; var c := fz[i + 2]
+		if maxf(a.y, maxf(b.y, c.y)) < 20.7 or minf(a.y, minf(b.y, c.y)) > 29.5: continue
+		var mn := Vector2(minf(a.x, minf(b.x, c.x)), minf(a.z, minf(b.z, c.z))); var mx := Vector2(maxf(a.x, maxf(b.x, c.x)), maxf(a.z, maxf(b.z, c.z)))
+		var touch := false
+		for cx in range(floori(mn.x / 2.0), floori(mx.x / 2.0) + 1):
+			for cz in range(floori(mn.y / 2.0), floori(mx.y / 2.0) + 1):
+				if cells.has(Vector2i(cx, cz)): touch = true; break
+			if touch: break
+		if not touch: continue
+		looked += 1
+		var pts: Array = [a, b, c, (a + b + c) / 3.0, (a + b) * 0.5, (b + c) * 0.5, (c + a) * 0.5]   # (its corners and middles; a big one every 0.4 m)
+		var ext := maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a)))
+		if ext > 0.8:
+			var m := ceili(ext / 0.4)
+			for u in m + 1:
+				for v2 in m + 1 - u: pts.push_back(a + (b - a) * (float(u) / m) + (c - a) * (float(v2) / m))
+		for q: Vector3 in pts:
+			if hit_pt.call(q): drawn_near.push_back(q.snapped(Vector3.ONE * 0.1)); break
+		if drawn_near.size() >= 12: break
+	check("and all the way round the airship comes no nearer than 1.2 m to anything in the way (the mantel's candlesticks and photographs at its back, the piano's metronome at its back), nor 0.3 m to anything drawn (%d drawn faces near its round looked at)" % looked,
+		near_b.is_empty() and drawn_near.is_empty() and looked > 50, [near_b.slice(0, 10), drawn_near])
+	# ---- the fairy lights carry you down (L-12's lines): from over the south shelf's crown onto the sofa's back, from over the north
+	# one's onto the coffee table; where each crosses over the airship's round, your feet are 1.25 m and more over its ridge
+	hold_ship.call(Vector3(-40.0, 0.0, -46.0))
+	var zride := func(at: Vector3) -> Array:
+		pl.reset(at.x, at.z, 0.0); pl.pos.y = at.y; pl.since_zip = 5.0; sim.call(0.2); var on: bool = K.riding != null; sim.call(4.6)
+		return [on, K.riding == null, pl.grounded, snappedf(pl.pos.x, 0.1), snappedf(pl.pos.y, 0.01), snappedf(pl.pos.z, 0.1)]
+	var za: Array = zride.call(Vector3(66.0, P.CROWN_Y, 44.0)); var zb: Array = zride.call(Vector3(65.0, P.CROWN_Y, -37.0))
+	var cross: Array = []
+	for zl: Array in P.ZIPS:
+		var A: Vector3 = zl[0]; var B: Vector3 = zl[1]
+		for i in lp.size():
+			var q0: Vector3 = lp[i]; var q1: Vector3 = lp[(i + 1) % lp.size()]
+			var hit = Geometry2D.segment_intersects_segment(Vector2(A.x, A.z), Vector2(B.x, B.z), Vector2(q0.x, q0.z), Vector2(q1.x, q1.z))
+			if hit != null:
+				var tt := (hit as Vector2).distance_to(Vector2(A.x, A.z)) / Vector2(B.x - A.x, B.z - A.z).length()
+				cross.push_back(snappedf(lerpf(A.y, B.y, tt) - 1.9 - P.RIDGE_Y, 0.01))
+	var SB: Array = P.SOFA_BACK; var CT: Array = P.COFFEE
+	check("the fairy lights carry you down, a hand over the line: from over the south shelf's crown onto the sofa's back (13.6), from over the north one's onto the coffee table (7); each crosses the airship's round once, your feet %s m over its ridge there (1.25 at least)" % str(cross),
+		za.slice(0, 3) == [true, true, true] and absf(float(za[4]) - P.BACK_Y) < 0.05 and float(za[3]) > float(SB[0]) and float(za[3]) < float(SB[2]) and float(za[5]) > float(SB[1]) and float(za[5]) < float(SB[3])
+		and zb.slice(0, 3) == [true, true, true] and absf(float(zb[4]) - P.SEAT_Y) < 0.05 and float(zb[3]) > float(CT[0]) and float(zb[3]) < float(CT[2]) and float(zb[5]) > float(CT[1]) and float(zb[5]) < float(CT[3])
+		and cross.size() == 2 and cross.all(func(v: float) -> bool: return v >= 1.25), [za, zb, cross])
+	# ---- the bellows throw you from the hearth up onto the mantel (they wait while the gondola is over the hearth); the floor
+	# vent up onto the window seat's cushion; the catapults: by the stadium west onto the first window's sill, by the piano's
+	# bench east onto the south shelf's crown
+	var throw := func(at: Vector3, sec: float) -> Array:
+		pl.reset(at.x, at.z, PI); pl.pos.y = at.y; sim.call(0.3); var up: bool = pl.launched and pl.pos.y > at.y + 1.0; sim.call(sec)
+		return [up, pl.grounded, snappedf(pl.pos.x, 0.1), snappedf(pl.pos.y, 0.01), snappedf(pl.pos.z, 0.1)]
+	var Bl: Vector3 = P.BELLOWS; var Vt: Vector3 = P.VENT
+	var t_bel: Array = throw.call(Vector3(Bl.x, P.BELLOWS_TOP, Bl.z), 3.5); var t_vent: Array = throw.call(Vector3(Vt.x, 0.0, Vt.z), 3.5)
+	hold_ship.call(Vector3(58.5, 0.0, -10.0)); var t_wait: Array = throw.call(Vector3(Bl.x, P.BELLOWS_TOP, Bl.z), 0.5)
+	hold_ship.call(Vector3(-40.0, 0.0, -46.0))
+	var cats: Array = []
+	for ci in P.CATS.size():
+		var cc: Dictionary = K.catapults[ci]; var r: Array = throw.call(Vector3(float(cc.x), 0.45, float(cc.z)), 4.5)
+		var to: Vector3 = P.CATS[ci][1]; cats.push_back([r[0], r[1], snappedf(Vector2(float(r[2]) - to.x, float(r[4]) - to.z).length(), 0.1), absf(float(r[3]) - to.y) < 0.05])
+	var MT: Array = P.MANTEL
+	check("the bellows on the hearth throw you up onto the mantel (19.2) and wait while the gondola is over the hearth; the floor vent throws you up onto the window seat's cushion (15); the catapult by the stadium throws you west onto the first window's sill (14.4), the one by the piano's bench east onto the south shelf's crown (32), each within 1.5 m of its mark",
+		t_bel[0] and t_bel[1] and absf(float(t_bel[3]) - P.MANTEL_Y) < 0.05 and float(t_bel[2]) > float(MT[0]) and float(t_bel[2]) < 62.0
+		and t_vent[0] and t_vent[1] and absf(float(t_vent[3]) - P.SEAT_CUSHION) < 0.05 and not t_wait[0] and absf(float(t_wait[3]) - P.BELLOWS_TOP) < 0.05
+		and cats.size() == 2 and cats.all(func(c: Array) -> bool: return c[0] and c[1] and float(c[2]) < 1.5 and c[3]), [t_bel, t_vent, t_wait, cats])
+	K.train_hold = false
+	# ---- where the march goes quiet (ToyRoom.hiding, L-10): under the media console and under the coffee table, room to crouch
+	# there; not on them, not out on the floor before them
+	var hide := [ToyRoom.hiding(Vector3(0.0, 0.0, -66.5)), ToyRoom.hiding(Vector3(-4.0, P.RUG_TOP, -17.0)), ToyRoom.hiding(Vector3(0.0, P.CONSOLE_Y, -66.5)),
+		ToyRoom.hiding(Vector3(-4.0, P.SEAT_Y, -17.0)), ToyRoom.hiding(Vector3(0.0, 0.0, -56.0)), ToyRoom.hiding(Vector3(24.0, 0.0, 20.0))]
+	var hide_room := [free_at.call(0.0, 0.0, -66.5), free_at.call(-4.0, P.RUG_TOP, -17.0)]
+	check("where the march goes quiet (as under the bunk bed): under the media console and under the coffee table (room to stand there), not on top of them nor out on the floor before them",
+		hide == [true, true, false, false, false, false] and hide_room == [true, true], [hide, hide_room])
+	# ---- the ways the nutcrackers march (L-11: the guide's 21 waypoints and their ways, ToyMatch.LIVING_NODES and LIVING_EDGES):
+	# each waypoint at its height with room to stand, the floor's ways clear for a body 0.8 either side both ways (the march's own
+	# copy of them too), the pads, the catapult and the fairy lights one way, the floor all one piece
+	var mt := ToyMatch.new(); mt.map_id = ToyMatch.MAP_LIVING; mt.mode = ToyMode.new(); mt.build_graph()
+	var fl_bad: Array = []; var wp_bad := {}; var one_bad: Array = []
+	for e: Array in ToyMatch.LIVING_EDGES:
+		var pa: Vector3 = ToyMatch.LIVING_NODES[e[0]]; var pb: Vector3 = ToyMatch.LIVING_NODES[e[1]]; var one: bool = e.size() > 2 and e[2]
+		var kd: String = e[3] if e.size() > 3 else ""
+		var back: bool = (mt.adj[e[1]] as Array).any(func(ed): return ed[0] == e[0] and ed[2] == kd)
+		if one == back: one_bad.push_back([e[0], e[1], kd])
+		if e.size() <= 2:
+			if not mt.clear_for(pa, pb, ToyMatch.BOT_BODY) or not mt.clear_for(pb, pa, ToyMatch.BOT_BODY): fl_bad.push_back([e[0], e[1]])
+	for n: String in ToyMatch.LIVING_NODES:
+		var q: Vector3 = ToyMatch.LIVING_NODES[n]; var qy: float = top_at.call(q.x, q.y + 1.2, q.z)
+		if absf(qy - q.y) > 0.01 or not free_at.call(q.x, q.y, q.z): wp_bad[n] = snappedf(qy, 0.01)
+	var floor_n: Array = ToyMatch.LIVING_NODES.keys().filter(func(n: String) -> bool: return (ToyMatch.LIVING_NODES[n] as Vector3).y < 1.0)
+	var seen := {floor_n[0]: true}; var todo: Array = [floor_n[0]]
+	while not todo.is_empty():
+		var u: String = todo.pop_back()
+		for e: Array in ToyMatch.LIVING_EDGES:
+			if e.size() > 2: continue
+			for ab: Array in [[e[0], e[1]], [e[1], e[0]]]:
+				if ab[0] == u and not seen.has(ab[1]): seen[ab[1]] = true; todo.push_back(ab[1])
+	var guide_one := [["hearth", "mantel", "fly"], ["window_floor", "sill_b", "fly"], ["rug_north", "sill_a", "fly"], ["shelf_n_top", "coffee_top", "zip"]].all(func(ab: Array) -> bool:
+		return (mt.adj[ab[0]] as Array).any(func(ed): return ed[0] == ab[1] and ed[2] == ab[2]) and not (mt.adj[ab[1]] as Array).any(func(ed): return ed[0] == ab[0] and ed[2] == ab[2]))
+	check("the ways the nutcrackers march (the guide's %d waypoints and their ways): each waypoint at its height with room to stand; the floor's %d ways clear for a body %.1f m either side both ways, the floor's waypoints all one piece by them; the bellows, the vent, the catapult and the fairy lights one way, the ways up onto the coffee table, the sofa, the console and the north shelf both" % [ToyMatch.LIVING_NODES.size(), ToyMatch.LIVING_EDGES.filter(func(e: Array) -> bool: return e.size() <= 2).size(), ToyMatch.BOT_BODY],
+		ToyMatch.LIVING_NODES.size() == 21 and wp_bad.is_empty() and fl_bad.is_empty() and one_bad.is_empty() and guide_one and seen.size() == floor_n.size() and floor_n.size() == 14
+		and ToyMatch.graph_of(ToyMatch.MAP_LIVING)[0] == ToyMatch.LIVING_NODES and ToyMatch.graph_of(ToyMatch.MAP_BATHROOM)[0] == ToyMatch.BATH_NODES,
+		[wp_bad, fl_bad, one_bad, guide_one, seen.size(), floor_n.size()])
+	# ---- the marionettes' and the cranes' air (FLIGHT) 3 m clear of everything in the way; the beams, the curtain rods and the
+	# chandelier's ring the marionettes hang from under the ceiling
+	var fl_near: Array = []
+	for fk: String in P.FLIGHT:
+		var fp: Vector3 = P.FLIGHT[fk]
+		for b: Phys.Box in Phys.colliders:
+			if b.ref != null or b.step: continue
+			var cq := Vector3(clampf(fp.x, b.minx, b.maxx), clampf(fp.y, b.miny, b.maxy), clampf(fp.z, b.minz, b.maxz))
+			if cq.distance_to(fp) < 3.0: fl_near.push_back([fk, "%.1f,%.1f,%.1f %.1f,%.1f,%.1f" % [b.minx, b.miny, b.minz, b.maxx, b.maxy, b.maxz]]); break
+	var rl: Dictionary = P.rails(); var rl_bad: Array = []
+	for rk: String in rl:
+		for rq: Vector3 in rl[rk]:
+			if rq.y >= P.WALL_H - 0.5 or absf(rq.x) > P.HALF or absf(rq.z) > P.HALF: rl_bad.push_back([rk, rq])
+	check("the marionettes' and the paper cranes' air (%d places) 3 m clear of everything in the way; the beams, the curtain rods and the chandelier's ring the marionettes hang from (%d) under the ceiling and inside the room" % [P.FLIGHT.size(), rl.size()],
+		fl_near.is_empty() and rl_bad.is_empty() and rl.size() == 5, [fl_near, rl_bad])
+	# ---- the map's names (L-13): each over what it names (that piece nearer its own name than any other's), inside the room and
+	# well apart; the paper map is the living room's own plan
+	var nm_of := {"TV와 수납장": [Vector2(0.0, -66.5), Vector2(0.0, -69.6)], "괘종시계와 책장": [Vector2(58.0, -63.0), Vector2(67.0, -43.0)], "벽난로": [Vector2(66.0, 0.0), Vector2(58.0, 0.0)],
+		"창가": [Vector2(-68.0, -30.0), Vector2(-67.6, 18.0)], "둥근 러그": [Vector2(-2.0, -12.0), Vector2(-4.0, -17.0)], "소파와 피아노": [Vector2(-2.0, 34.0), Vector2(38.0, 65.0)]}
+	var nm_bad: Array = []
+	for nm: Array in P.NAMES:
+		if not nm_of.has(nm[0]) or absf(float(nm[1])) > P.HALF - 4.0 or absf(float(nm[2])) > P.HALF - 4.0: nm_bad.push_back(nm[0]); continue
+		for at: Vector2 in nm_of[nm[0]]:
+			var best := ""; var bd := INF
+			for nn: Array in P.NAMES:
+				var dd := at.distance_to(Vector2(float(nn[1]), float(nn[2])))
+				if dd < bd: bd = dd; best = nn[0]
+			if best != nm[0]: nm_bad.push_back([nm[0], at, best])
+		for nn: Array in P.NAMES:
+			if nn[0] != nm[0] and Vector2(float(nn[1]) - float(nm[1]), float(nn[2]) - float(nm[2])).length() < 20.0: nm_bad.push_back([nm[0], nn[0]])
+	var plan_l := ToyHud.plan_image("living"); var plan_bt := ToyHud.plan_image("bathroom"); var plan_r := ToyHud.plan_image("room"); var plan_k := ToyHud.plan_image("kitchen"); var plan_y := ToyHud.plan_image("yard")
+	check("the map's six names, each over what it names (the TV and its console, the clock and the shelf, the fireplace, the windows, the round rug, the sofa and the piano: each nearer its own name than any other), 20 m and more apart; the paper map is the living room's own plan (%d pieces), not the room's, the kitchen's, the yard's nor the bathroom's" % P.PLAN.size(),
+		nm_bad.is_empty() and P.NAMES.size() == 6 and plan_l != null and plan_l.get_width() == plan_r.get_width() and plan_l.get_data() != plan_r.get_data() and plan_l.get_data() != plan_k.get_data()
+		and plan_l.get_data() != plan_y.get_data() and plan_l.get_data() != plan_bt.get_data() and P.PLAN.size() >= 20, nm_bad)
+	# ---- the piano (L-14): its 52 white keys from G3 at the west end to G5 at the east, all in G major; a key goes down 0.25 under
+	# you and springs back; walked across, three notes a second at most. The record turns you with it, 0.12 turns a second
+	var notes: Array = []
+	for i in P.WHITE_KEYS: notes.push_back(P.key_note(i))
+	var in_g := notes.all(func(n: int) -> bool: return [7, 9, 11, 0, 2, 4, 6].has(n % 12)) and notes.all(func(n: int) -> bool: return P.SCALE.has(n))
+	var rising := true
+	for i in range(1, notes.size()): rising = rising and int(notes[i]) >= int(notes[i - 1])
+	var Kk: Array = P.KEYS; var kx := (float(Kk[0]) + float(Kk[2])) / 2.0; var kz := (float(Kk[1]) + float(Kk[3])) / 2.0
+	pl.reset(kx, kz, 0.0); pl.pos.y = P.KEYS_Y; sim.call(0.5)
+	var ki := clampi(int((kx - float(Kk[0])) / float(K.keys.ww)), 0, P.WHITE_KEYS - 1)
+	var dip_on := P.KEYS_Y - K.key_xform(ki).origin.y; var dip_by := P.KEYS_Y - K.key_xform(ki + 4).origin.y
+	pl.reset(float(Kk[0]) + 0.6, kz, -PI / 2.0); pl.pos.y = P.KEYS_Y; sim.call(0.05); var n_notes := 0; var gap0: float = K.keys.gap
+	pl.in_f = 1.0
+	for f in int(2.0 * hz):
+		pl.yaw = -PI / 2.0; pl.update(1.0 / hz, null, 0.0); K.update(1.0 / hz, pl)
+		if float(K.keys.gap) > gap0 + 0.01: n_notes += 1
+		gap0 = K.keys.gap
+	pl.in_f = 0.0; var walked := pl.pos.x - (float(Kk[0]) + 0.6); pl.reset(0.0, 20.0, 0.0); sim.call(1.0); var dip_back := P.KEYS_Y - K.key_xform(ki).origin.y
+	pl.reset(P.TURNTABLE.x + 2.0, P.TURNTABLE.z, 0.0); pl.pos.y = P.TURNTABLE.y; sim.call(0.05)
+	var a0 := Vector2(pl.pos.x - P.TURNTABLE.x, pl.pos.z - P.TURNTABLE.z); sim.call(2.0); var a1 := Vector2(pl.pos.x - P.TURNTABLE.x, pl.pos.z - P.TURNTABLE.z)
+	var turned := absf(a0.angle_to(a1)); var want_turn := P.REV_S * 2.0 * TAU
+	check("the piano: its %d white keys from G3 at the west end to G5 at the east (the guide's SCALE spread along them: %s), all in G major, rising; the key under you goes down %.2f m (the next ones not) and springs back; walked across them (%.1f m in 2 s), %d notes (three a second at most); the record turns you with it %.2f turns in 2 s (0.12 a second)" % [P.WHITE_KEYS, str(notes.slice(0, 1) + notes.slice(51)), dip_on, walked, n_notes, turned / TAU],
+		P.WHITE_KEYS == 52 and int(notes[0]) == 55 and int(notes[51]) == 79 and in_g and rising and absf(dip_on - 0.25) < 0.01 and dip_by < 0.01 and dip_back < 0.01
+		and walked > 9.0 and n_notes >= 5 and n_notes <= 7 and absf(turned - want_turn) < 0.05 and absf(a1.length() - 2.0) < 0.05, [notes, dip_on, dip_by, dip_back, walked, n_notes, turned, want_turn])
+	# ---- its light (L-16): baked from the living room as it is drawn (data/living_light.res), its materials lit by it
+	var rll := load(RoomLight.LIVING_PATH) as RoomLight; var sigl := RoomLight.signature(RoomLight.faces()); var txl: Array = RoomLight.textures()
+	var lit_l := txl.size() == 2
+	for nm in ["parquet", "plaster", "walnut", "velvet", "wool"]:
+		var sm := RoomArt.mat(nm) as ShaderMaterial
+		lit_l = lit_l and sm != null and float(sm.get_shader_parameter("ao_amt")) == 1.0 and sm.get_shader_parameter("ao_p") == txl[0]
+	check("the living room's light (1.90.0): its baked shade (data/living_light.res) was worked out from the living room as it is drawn now (if not, bake it again: godot --path godot res://tests/room_light_bake.tscn -- --living), two pictures of its own, and the living room's materials have it",
+		rll != null and rll.sig == sigl and lit_l and RoomLight.path_of("living") == RoomLight.LIVING_PATH and RoomLight.path_of("bathroom") == RoomLight.BATH_PATH and RoomLight.path_of("room") == RoomLight.PATH,
+		[rll.sig if rll != null else "none", sigl, txl.size(), lit_l])
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
