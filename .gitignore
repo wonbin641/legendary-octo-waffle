@@ -18,3 +18,5 @@ android/app/*.jks
 /shots/
 # the ledger of test runs: a write that broke off (godot/tests/ledger.gd)
 godot/tests/final/*.tmp
+# Python's bytecode caches, written when one of the tools imports another (tools/__pycache__/)
+__pycache__/
