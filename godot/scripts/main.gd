@@ -833,11 +833,19 @@ const FIRST_MET := {
 	"bat": "야구방망이 · 머리 높이로 휘둘러 밀쳐냅니다",
 	"helmet": "헬멧 · 첫 헤드샷을 한 번 막고 벗겨집니다",
 }
+var _met_t := -1.0   # (the fight's clock when a first meeting was last told)
 func _first_met(e: Enemies.Foe) -> void:
+	if met_waits(_met_t, game.stats.time, hudd.hint_text if hudd.hint_t > 0.0 else ""): return
 	var t := first_met_line(e, game.rm != null or game.tm != null)
-	if t != "": hint(t, 5.0)
+	if t != "": hint(t, 5.0); _met_t = game.stats.time
+## one first meeting told at a time, as the hint shows one line (1.90.0, the guide's 9.3): another kind met in the same tick
+## of the fight waits, not marked seen, for the next of its kind to see you
+static func met_waits(told_at: float, now: float, showing: String) -> bool: return told_at == now and showing.begins_with("처음 보는 적 · ")
 ## the line for a man met (marked as told), or "" (told before, nothing to tell of his kind, or in a team match)
 static func first_met_line(e: Enemies.Foe, team: bool) -> String:
+	if LivingFoes.owns(e.type):   # 1.90.0: the living room's nine, from their own table (seen "foe_" + its type)
+		if team or not LivingFoes.FIRST_MET.has(e.type) or seen("foe_" + e.type): return ""
+		mark_seen("foe_" + e.type); return "처음 보는 적 · " + str(LivingFoes.FIRST_MET[e.type])
 	var key: String = "helmet" if e.helmet else e.kit
 	if not FIRST_MET.has(key) or team or seen("foe_" + key): return ""
 	mark_seen("foe_" + key); return "처음 보는 적 · " + str(FIRST_MET[key])

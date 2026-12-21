@@ -2626,14 +2626,30 @@ func _flow() -> HFlowContainer:
 	var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 14); f.add_theme_constant_override("v_separation", 6); f.alignment = FlowContainer.ALIGNMENT_CENTER
 	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL; return f
 
-## what each mark on the map means: a row of items under the map, or a column beside it on a short screen
+## what each mark on the map means: a row of items under the map, or a column beside it on a short screen; a column taller
+## than the map beside it (5-4's nine kinds, its airship and the rest: thirteen lines and more, 1.90.0, the guide's 9.4) in two,
+## worked out from the count (legend_cols: the skill's 9b)
+const LEG_GAP := 6.0; const LEG_COLS_GAP := 18
 func _legend(h: HFlowContainer, v: VBoxContainer, live: bool) -> void:
-	clear(h); clear(v)
-	for it: Array in tac.legend(live):
-		for box: Container in [h, v]:
+	clear(h); clear(v); v.set_meta("live", live)
+	var items: Array = tac.legend(live); var m: Control = mp_map if v == mp_leg_v else br_map
+	var cols := legend_cols(items.size(), m.custom_minimum_size.y if m != null else 0.0, leg_row())
+	var per := ceili(items.size() / float(cols)); var outs: Array = [v]
+	if cols > 1:
+		var two := hbox(LEG_COLS_GAP); v.add_child(two); outs.clear()
+		for i in cols:
+			var cv := vbox(int(LEG_GAP)); cv.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; two.add_child(cv); outs.push_back(cv)
+	for n in items.size():
+		var it: Array = items[n]
+		for box: Container in [h, outs[mini(n / per, outs.size() - 1)]]:
 			var row := hbox(6); var ic := Control.new(); ic.custom_minimum_size = Vector2(18, 18); ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			ic.draw.connect(func() -> void: tac.legend_icon(ic, it)); row.add_child(ic); row.add_child(lbl(str(it[1]), f_body, 12, Color("cfd5e0"))); box.add_child(row)
 	h.visible = not map_short; v.visible = map_short
+## a legend line's height: its icon's 18, or its words' line if taller
+func leg_row() -> float: return maxf(18.0, f_body.get_height(12) if f_body != null else 18.0)
+## how many columns the legend beside a short screen's map takes: one while its lines fit the map's height, else two
+static func legend_cols(n: int, room: float, row: float) -> int:
+	return 1 if room <= 0.0 or n * (row + LEG_GAP) - LEG_GAP <= room else 2
 
 func _build_map() -> void:
 	var s := sheet("map", "작전 지도", "처치 0 / 100", 760.0); var body: VBoxContainer = s[1]; mp_code = s[0].get_meta("code"); mp_hint = s[3]
@@ -2815,6 +2831,9 @@ func _layout_maps() -> void:
 		var bx: BoxContainer = q[0]; var m: Control = q[1]
 		bx.vertical = not short; m.custom_minimum_size = Vector2(q[2], q[2]); m.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if short else Control.SIZE_SHRINK_CENTER
 		(q[3] as Control).visible = not short; (q[4] as Control).visible = short; m.queue_redraw()
+	# (the legend open now beside a map of another size: its lines in one column or two again, 1.90.0)
+	if cur == "map" and mp_leg_v.get_child_count() > 0: _legend(mp_leg_h, mp_leg_v, bool(mp_leg_v.get_meta("live", true)))
+	elif cur == "brief" and br_leg_v.get_child_count() > 0: _legend(br_leg_h, br_leg_v, false)
 	var want: Node = br_side if short else br_body
 	if br_title.get_parent() != want: br_title.reparent(want); want.move_child(br_title, 0)
 	if br_modes.get_parent() != want: br_modes.reparent(want)   # (stage 5's shelf: under the title, over the map)
