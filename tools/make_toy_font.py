@@ -4,7 +4,7 @@
     python3 tools/make_toy_font.py        (fonttools가 필요합니다: pip install fonttools)
 
 - 원본: tools/fonts/Jua-Regular.ttf (https://github.com/google/fonts 의 ofl/jua, 2.1 MB, 한글 2,350자)
-- 결과: godot/fonts/jua_Jua-Regular.ttf (godot/scripts/*.gd 에 나오는 글자와 ASCII만, 0.6 MB쯤)
+- 결과: godot/fonts/jua_Jua-Regular.ttf (godot/scripts 와 그 아래 폴더(1.90.0부터: living/)의 .gd 에 나오는 글자와 ASCII만, 0.6 MB쯤)
 - godot/scripts 의 글에 새 한글 글자가 생기면 다시 돌립니다. tests/run.gd 가 빠진 글자를 알려 줍니다
   (빠진 글자는 본문 글꼴로 대신 그려지므로 게임이 깨지지는 않습니다).
 """
@@ -17,7 +17,7 @@ OUT = os.path.join(ROOT, 'godot', 'fonts', 'jua_Jua-Regular.ttf')
 
 def used_chars():
     chars = set(chr(c) for c in range(0x20, 0x7f))
-    for path in sorted(glob.glob(os.path.join(ROOT, 'godot', 'scripts', '*.gd'))):
+    for path in sorted(glob.glob(os.path.join(ROOT, 'godot', 'scripts', '**', '*.gd'), recursive=True)):   # (1.90.0: scripts/living/ too)
         chars |= set(ch for ch in open(path, encoding='utf-8').read() if ord(ch) > 0x7f)
     return chars
 

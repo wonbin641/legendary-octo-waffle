@@ -153,6 +153,24 @@ func _glow(ci, key: String, a: float) -> void:
 	if a <= 0.004: return
 	ci.draw_texture_rect(_radial_tex(key), Rect2(Vector2.ZERO, ci.size), false, Color(1, 1, 1, clampf(a, 0.0, 1.0)))
 
+## 5-4 (1.90.0, the owner's guide 6.9): a ballerina's mirror has caught your eyes (LivingFoes.dazzle): a sheet of the low
+## sun's white over the view at BLIND_A, fading over her glint's time (1.2 s); with 번쩍임 줄이기 no white at all, a dark
+## vignette at BLIND_DARK instead. Under the crosshair and the pieces on the glass, which stay to be read
+const BLIND_A := 0.7
+const BLIND_DARK := 0.6
+const BLIND_WHITE := Color("fff6e4")
+const BLIND_STOPS := [[0.0, Color(0, 0, 0, 0.3)], [0.55, Color(0, 0, 0, 0.62)], [1.0, Color(0.02, 0.02, 0.04, 1.0)]]   # (not a glow of GLOW_STOPS: a picture of its own)
+func _blind(ci, s: Vector2) -> void:
+	var f := clampf(LivingFoes.blind / maxf(LivingFoes.blind0, 0.01), 0.0, 1.0)
+	if f <= 0.004: return
+	if flash_k < 1.0: ci.draw_texture_rect(blind_tex(), Rect2(Vector2.ZERO, s), false, Color(1, 1, 1, BLIND_DARK * f))
+	else: ci.draw_rect(Rect2(Vector2.ZERO, s), Color(BLIND_WHITE, BLIND_A * f))
+func blind_tex() -> GradientTexture2D:
+	if _tex.has("blind"): return _tex.blind
+	var gr := Gradient.new(); gr.offsets = PackedFloat32Array(BLIND_STOPS.map(func(q: Array) -> float: return float(q[0]))); gr.colors = PackedColorArray(BLIND_STOPS.map(func(q: Array) -> Color: return q[1]))
+	var tx := GradientTexture2D.new(); tx.gradient = gr; tx.fill = GradientTexture2D.FILL_RADIAL; tx.fill_from = Vector2(0.5, 0.5); tx.fill_to = Vector2(0.5 + 0.7071, 0.5); tx.width = 256; tx.height = 256
+	_tex.blind = tx; return tx
+
 func _w(font: Font, text: String, fs: int) -> float: return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 
 ## text with its top at y (the browser places boxes by their top), left/centre/right of x
@@ -184,6 +202,7 @@ func draw(ci) -> void:
 	if g.burn_t > 0.0: _glow(ci, "burn", 0.5 + sin(t * 8.0) * 0.18)   # (6-B: set alight: the edges of the view flicker orange)
 	if g.tm != null and pl.out: _glow(ci, "down", 1.0)   # down: the view darkens
 	if g.tm != null and g.tm.key == "freeze" and str(g.tm.mode.phase) in ["open", "look"]: _glow(ci, "watch", 0.6 + 0.4 * sin(t * 5.0))
+	if g.stage == Store.ST_TOY_LIVING and LivingFoes.blind > 0.0: _blind(ci, s)   # (5-4: a ballerina's mirror in your eyes)
 	_scope_and_cross(ci, s, c, W, guns, pl)
 	_dmgdir(ci, c, pl)
 	if g.tm != null: _friends(ci, g)
@@ -216,7 +235,7 @@ func draw(ci) -> void:
 	var stt := _status(pl, g, touch)
 	if stt != "" and toy_on:
 		if g.tm != null and (pl.out or stt == "움직이지 마세요!"): toy.words(ci, stt, c.x, s.y * 0.36, int(clampf(s.x * 0.05, 24, 40)), ToyKit.RED if stt == "움직이지 마세요!" else ToyKit.INK)
-		else: toy.words(ci, stt, c.x, s.y * 0.23, int(clampf(s.x * 0.036, 15, 20)), ToyKit.INK)
+		else: toy.words(ci, stt, c.x, status_y(s, touch), int(clampf(s.x * 0.036, 15, 20)), ToyKit.INK)
 	elif stt != "":
 		if pl.stun_t > 0.0: _t(ci, f_title, stt, c.x, s.y * 0.23, int(clampf(s.x * 0.08, 30, 52)), Color.WHITE, "center")
 		elif g.tm != null and (pl.out or stt == "움직이지 마세요!"): _t(ci, f_title, stt, c.x, s.y * 0.36, int(clampf(s.x * 0.05, 24, 40)), ALARM if stt == "움직이지 마세요!" else INK, "center")
@@ -532,10 +551,22 @@ func _items(touch: bool, g: Game = null) -> Array:
 ## 응애's forms, as the boss's line names them (4-3, 1.39.0)
 const MITE_FORM := {"robot": "1페이즈 거대 로봇", "saucer": "2페이즈 비행접시", "mite": "맨몸"}
 
+## 5-4: held in a bubble frog's giant bubble (KsBubblefrog: its film round your view, the room's sound muffled), how many of
+## your shots still pop it
+const TRAP_LINE := "비눗방울 안 · %d발 더 쏘면 터짐"
+## the toy room's status line: a little under the top, and (5-4) under the matryoshka's bar while it shows
+func status_y(s: Vector2, touch: bool) -> float:
+	var y := s.y * 0.23
+	if toy.boss_v > 0.0: y = maxf(y, (ToyHud.layout(s, touch, m.safe_in if touch else ToyHud.NONE).boss as Rect2).end.y + 6.0)
+	return y
+
 func _status(pl: Player, g: Game, touch: bool) -> String:
 	if g.tm != null and pl.out and not g.ended: return g.tm.mode.status() if pl.held else ("장난감 상자 안 · %d초 뒤 다시 출동" % ceili(g.tm.down_t) if g.tm.down_why == "box" else "쓰러짐 · %d초 뒤 다시 출동" % ceili(g.tm.down_t))
 	if pl.stun_t > 0.0: return "기절 %.1f" % pl.stun_t
 	if pl.fear_t > 0.0: return "공포 %.1f" % pl.fear_t
+	if g.stage == Store.ST_TOY_LIVING and pl.held and not LivingFoes.trap.is_empty():   # (5-4: in a bubble frog's giant bubble, 1.90.0)
+		var tl: Dictionary = KsBubblefrog.trap_left(LivingFoes.tf)
+		if not tl.is_empty(): return TRAP_LINE % int(tl.shots)
 	if pl.toss_on: return "공중으로 날아가는 중"
 	if g.inject_on: return "해독약 주사 중"
 	if pl.jet_on and pl.zero_g: return "제트백팩 · 무중력 비행 · " + Player.jet_zg_hint(touch) + " · %.1f m/s" % pl.vel.length()   # (1.57.0: no fuel burnt there)

@@ -90,8 +90,8 @@ func _ready() -> void:
 	if only == "input": await _input_check()
 	if only == "" or only == "shop": await _shop_check()
 	if only == "" or only == "skill": await _skill_check()
-	if only == "fplus": await _fplus_check(); await _kitchen_glare_check(); await _yard_glare_check(); await _bath_glare_check(); await _living_glare_check()   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's yard's, 1.88.0, 5-3's bathroom's, 1.89.0, and 5-4's living room's, 1.90.0)
-	if only == "toy": await _toy_glare_check(); await _gatling_check(); await _water_check(); await _ruler_check(); await _kitchen_glare_check(); await _yard_glare_check(); await _bath_glare_check(); await _living_glare_check()   # (as the full run has them, the ruler's after the water gun's; 5-1's kitchen, 1.87.0, 5-2's yard, 1.88.0, 5-3's bathroom, 1.89.0, and 5-4's living room, 1.90.0, last)
+	if only == "fplus": await _fplus_check(); await _kitchen_glare_check(); await _yard_glare_check(); await _bath_glare_check(); await _living_glare_check(); await _living_tv_check()   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's yard's, 1.88.0, 5-3's bathroom's, 1.89.0, and 5-4's living room's and its television's light, 1.90.0)
+	if only == "toy": await _toy_glare_check(); await _gatling_check(); await _water_check(); await _ruler_check(); await _kitchen_glare_check(); await _yard_glare_check(); await _bath_glare_check(); await _living_glare_check(); await _living_tv_check()   # (as the full run has them, the ruler's after the water gun's; 5-1's kitchen, 1.87.0, 5-2's yard, 1.88.0, 5-3's bathroom, 1.89.0, and 5-4's living room and its television's light, 1.90.0, last)
 	if only != "":   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: the 초기화면's, the input's, the shop's, 1.74.0's or stage 5's)
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		_end(); return
@@ -124,6 +124,7 @@ func _ready() -> void:
 	await _yard_glare_check()   # (1.88.0: after the kitchen's)
 	await _bath_glare_check()   # (1.89.0: after the yard's)
 	await _living_glare_check()   # (1.90.0: after the bathroom's)
+	await _living_tv_check()   # (1.90.0: its television's light, L-15)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -564,6 +565,39 @@ func _living_glare_check() -> void:
 	var how := "Forward+ (the computer's)" if RenderingServer.get_current_rendering_method() == "forward_plus" else "the compatibility renderer (the web's)"
 	check("5-4's living room is not dazzling either, drawn by %s: coming down over the sofa, by the west windows into the low sun, before the fireplace, before the television, on the mantel, on the bookshelf and under the media console under 3%% of the screen near white, and still light enough to play in at dusk (%% near white, mean brightness)" % how, ok, out)
 	main.to_menu(); await _frames(2)
+
+## 5-4's television (1.90.0, the owner's guide 4.6, L-15): the light it throws is its cartoon's mean colour, worked out from how
+## much of it its sea, its sky and its boat are (LivingFx.tv_mean), not drawn again on the CPU. Its shader drawn by itself, the
+## picture filling a view of its own at the screen's 18.4 x 10, at 0, 12 and 24 bars of the waltz (the dusk the stage has
+## then): its pixels taken back to the shader's own values (those tv_mean adds up; a grey of 0.5 drawn first tells how this
+## renderer keeps them: the compatibility renderer's view as they are, Forward+'s as sRGB), averaged, and scaled as tv_mean is
+## (its brightest channel 1: the light's colour, its energy apart) come within 0.05 of it on each of red, green and blue
+func _living_tv_check() -> void:
+	var S: Array = LivingArt.TV_SCREEN; var tw := float(S[1]) - float(S[0]); var th := float(S[3]) - float(S[2])
+	var sv := SubViewport.new(); sv.size = Vector2i(roundi(tw * 20.0), roundi(th * 20.0)); sv.own_world_3d = true; sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(sv)
+	var cam := Camera3D.new(); cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.keep_aspect = Camera3D.KEEP_HEIGHT; cam.size = th; cam.position = Vector3(0.0, 0.0, 5.0); sv.add_child(cam); cam.current = true
+	var sh := Shader.new(); sh.code = LivingFx.TV; var mat := ShaderMaterial.new(); mat.shader = sh
+	var q := QuadMesh.new(); q.size = Vector2(tw, th); var mi := MeshInstance3D.new(); mi.mesh = q; sv.add_child(mi)
+	var gsh := Shader.new(); gsh.code = "shader_type spatial;\nrender_mode unshaded, shadows_disabled, fog_disabled;\nvoid fragment() { ALBEDO = vec3(0.5); }\n"
+	var gmat := ShaderMaterial.new(); gmat.shader = gsh; mi.material_override = gmat; await _frames(4)
+	var g0 := sv.get_texture().get_image().get_pixel(sv.size.x / 2, sv.size.y / 2).r; var srgb := absf(g0 - 0.7354) < absf(g0 - 0.5)
+	mi.material_override = mat
+	var out := {"grey 0.5 comes back as": snappedf(g0, 0.001)}; var ok := absf(g0 - (0.7354 if srgb else 0.5)) < 0.02
+	for bars: float in [0.0, 12.0, 24.0]:
+		var dk := clampf(bars * WaltzClock.BAR / LivingFx.SUNSET, 0.0, 1.0)
+		mat.set_shader_parameter("bars", bars); mat.set_shader_parameter("dusk", dk); mat.set_shader_parameter("snow_k", 0.0); await _frames(4)
+		var img := sv.get_texture().get_image(); var sum := Vector3.ZERO; var n := 0
+		for y in img.get_height():
+			for x in img.get_width():
+				var c := img.get_pixel(x, y)
+				if srgb: c = c.srgb_to_linear()
+				sum += Vector3(c.r, c.g, c.b); n += 1
+		var mean := sum / float(maxi(n, 1)); var mx := maxf(mean.x, maxf(mean.y, mean.z)); var pic := mean / maxf(mx, 1e-6)
+		var want := LivingFx.tv_mean(bars, dk); var off := maxf(absf(pic.x - want.r), maxf(absf(pic.y - want.g), absf(pic.z - want.b)))
+		out[int(bars)] = ["picture", pic.snappedf(0.001), "tv_mean", Vector3(want.r, want.g, want.b).snappedf(0.001), "off", snappedf(off, 0.001), "bright", snappedf(mx, 0.001)]
+		ok = ok and off <= 0.05 and mx > 0.05
+	sv.queue_free()
+	check("5-4's television (L-15): the colour of the light it throws (LivingFx.tv_mean, from its sea's, sky's and boat's shares) is its cartoon's: the shader drawn by itself at 0, 12 and 24 bars of the waltz, its mean in the shader's own values within 0.05 on each channel (both scaled to their brightest)", ok, out)
 
 ## stage 5's rubber-band gatling (1.55.0) in the whole game: its band sets off from where the top barrel's tip is drawn; held
 ## down at the floor its bands come to lie there, and they are seen (a band's strip is a few millimetres: Bands draws it no

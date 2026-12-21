@@ -15,8 +15,8 @@ extends Node
 ## ultra: stage 1, 1-1 and 1-2 as the owner's file draws them (1.82.0, 1.83.0, 1.85.0); zombie: stage 2's zombies (1.84.0); replay: a replay's
 ## result sheet without a word of money (1.85.0); steps: your boot prints in stage 1's snow (1.85.0); kitchen: stage 5-1's kitchen,
 ## its places, ways up, gimmicks, hundred toys and light, and the 작전 board's fourth row (1.87.0), half a minute or so; yard and
-## bath: stage 5-2's yard and 5-3's bathroom the same way (1.88.0, 1.89.0); living: stage 5-4's living room, then its waltz
-## (lmusic alone) and its toys on the waltz's clock (lfoes alone, several minutes) (1.90.0))
+## bath: stage 5-2's yard and 5-3's bathroom the same way (1.88.0, 1.89.0); living: stage 5-4's living room, then its screens
+## (lscreens alone), its waltz (lmusic alone) and its toys on the waltz's clock (lfoes alone, several minutes) (1.90.0))
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -26,7 +26,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "yard", "bath", "living", "lmusic", "lfoes"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "yard", "bath", "living", "lscreens", "lmusic", "lfoes"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -49,7 +49,8 @@ class MapRec:
 	func draw_polyline(p: PackedVector2Array, c: Color, w := -1.0, _aa := false) -> void: polylines.push_back([p, c, w])
 	func draw_multiline(p: PackedVector2Array, c: Color, w := -1.0, _aa := false) -> void: multis.push_back([p, c, w])
 	func draw_polygon(_p: PackedVector2Array, _c: PackedColorArray, _uv := PackedVector2Array(), _t = null) -> void: pass
-	func draw_colored_polygon(_p: PackedVector2Array, _c: Color, _uv := PackedVector2Array(), _t = null) -> void: pass
+	var fills: Array = []       # [points, colour] (1.90.0: 5-4's pins)
+	func draw_colored_polygon(p: PackedVector2Array, c: Color, _uv := PackedVector2Array(), _t = null) -> void: fills.push_back([p, c])
 	func draw_string(_f: Font, _p: Vector2, t: String, _a := 0, _w := -1.0, _s := 16, _m := Color.WHITE) -> void: texts.push_back(t)
 	func draw_string_outline(_f: Font, _p: Vector2, _t: String, _a := 0, _w := -1.0, _s := 16, _o := 1, _m := Color.WHITE) -> void: pass
 	## the enemy marks at a 600-pixel map: dots of 3.2, 4.2 and 5.5, the boss's 7
@@ -115,7 +116,7 @@ class DrawRec:
 ## stands in for Main where the fight's screen asks it things: the game's parts, the fonts, the look mode, the phone's edges
 class HudMain:
 	var game: Game; var player: Player; var guns: Guns; var enemies: Enemies; var world: World; var loot; var proj; var cam: Camera3D; var hud = null
-	var state := "playing"; var time := 0.0; var look_mode := "mouse"; var safe_in := [0.0, 0.0, 0.0, 0.0]
+	var state := "playing"; var time := 0.0; var look_mode := "mouse"; var safe_in := [0.0, 0.0, 0.0, 0.0]; var calm_ui := false
 	var f_title: Font; var f_body: Font; var f_bold: Font; var f_mono: Font
 	func key_hint() -> String: return ""
 	func get_process_delta_time() -> float: return 1.0 / 60.0
@@ -189,7 +190,10 @@ func _only(names: String) -> void:
 			"yard": _yard()
 			"bath": _bath()
 			"living":
-				_living(); _living_music(); _living_foes()
+				_living()
+				await _living_screens()   # (1.90.0: its screens, U-01 to U-06)
+				_living_music(); _living_foes()
+			"lscreens": await _living_screens()   # (the living room's screens alone)
 			"lmusic": _living_music()   # (the living room's waltz alone)
 			"lfoes": _living_foes()   # (the living room's toys alone)
 	_finish()
@@ -199,9 +203,14 @@ func _only(names: String) -> void:
 ## went without two letters, its checks skipped)
 func _hand_font(hand: Font) -> void:
 	var ff := FontFile.new(); ff.data = FileAccess.get_file_as_bytes("res://fonts/jua_Jua-Regular.ttf"); var missing := {}   # (the file by itself: no other font behind it)
-	for f in DirAccess.get_files_at("res://scripts"):
-		if not f.ends_with(".gd"): continue
-		var txt := FileAccess.get_file_as_string("res://scripts/" + f)
+	var dirs: Array[String] = ["res://scripts"]; var files: Array[String] = []   # (its folders too: 1.90.0's scripts/living/, the nine's banners)
+	while not dirs.is_empty():
+		var d: String = dirs.pop_back()
+		for sub in DirAccess.get_directories_at(d): dirs.push_back(d + "/" + sub)
+		for f in DirAccess.get_files_at(d):
+			if f.ends_with(".gd"): files.push_back(d + "/" + f)
+	for path: String in files:
+		var txt := FileAccess.get_file_as_string(path)
 		for i in txt.length():
 			var ch := txt.unicode_at(i)
 			if ch >= 0xAC00 and ch <= 0xD7A3 and not ff.has_char(ch): missing[String.chr(ch)] = true
@@ -4954,7 +4963,7 @@ func _ready() -> void:
 	var cx_all := Codex.foes(); var cx_by := {}
 	for e in cx_all: cx_by[e.name] = e
 	var cx_fields := cx_all.all(func(e): return e.has("st") and e.has("hp") and e.has("speed") and e.has("arms") and e.has("dmg") and e.has("trait") and e.has("skill"))
-	final_check("the enemy book: every enemy of the stages, 58 cards (the browser game's eight stages' 35 and 4-2's drone bees since 1.29.0, then stage 5's toys, 6-1's elves, 6-A's and 6-B's demons), each with health, speed, arms, damage, traits and skills", cx_all.size() == 58 and cx_fields, cx_all.size())
+	final_check("the enemy book: every enemy of the stages, 67 cards (the browser game's eight stages' 35 and 4-2's drone bees since 1.29.0, then stage 5's toys, 6-1's elves, 6-A's and 6-B's demons), each with health, speed, arms, damage, traits and skills", cx_all.size() == 67 and cx_fields, cx_all.size())
 	var cx_of := func(tag: String) -> Array: return cx_all.filter(func(e): return (e.st as Array).has(tag))
 	var cx_one6 := func(tag: String, nm: String) -> Dictionary:
 		for e in cx_of.call(tag):
@@ -5623,6 +5632,7 @@ func _ready() -> void:
 	_yard()   # (1.88.0: stage 5-2, the yard, in a world of its own; then the kitchen and the room as they were)
 	_bath()   # (1.89.0: stage 5-3, the bathroom, in a world of its own; then the yard, the kitchen and the room as they were)
 	_living()   # (1.90.0: stage 5-4, the living room, in a world of its own; then the bathroom, the yard, the kitchen and the room as they were)
+	await _living_screens()   # (1.90.0: stage 5-4's screens: the 작전 board, the enemy book, the first-met lines, the tactical map, the bar and the pendulum, U-01 to U-06)
 	_living_music()   # (1.90.0: stage 5-4's waltz, M-01 to M-12; the room's word to it and its own sounds, in a living room of its own)
 	_living_foes()   # (1.90.0: its toys, each kind's rules on the beat of the waltz)
 	_finish()
@@ -13128,6 +13138,266 @@ func _bath() -> void:
 		grid_bad.is_empty() and bent >= 5, grid_bad if not grid_bad.is_empty() else [rows_h, bent])
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
+
+## stage 5-4's screens (1.90.0, B-85: the owner's guide §9, its checks U-01 to U-06 in §11.6): its place on the 작전 board, the
+## enemy book's nine cards, the first-met lines, the tactical map (each kind its own pin, the airship's round and gondola, the
+## legend at five sizes), the matryoshka's bar and the beat pendulum on the glass, the ballerina's glare and the frog's bubble
+## on the screen. After _living, in a world of its own
+func _living_screens() -> void:
+	reset_test_state()
+	var keep_save: Dictionary = Store.save; var keep_set: Dictionary = Store.settings.duplicate(true); var mn = load("res://scripts/main.gd")
+	# (a phone's, a Galaxy's, a low phone's, a tablet's enlarged (in the units it is laid out in), a computer's: [size, zoom, touch])
+	var sizes := [[Vector2(915, 412), 1.0, true], [Vector2(780, 360), 1.0, true], [Vector2(740, 320), 1.0, true], [Vector2(915, 572), 1.4, true], [Vector2(1280, 720), 1.0, false]]
+	# ---- U-01: the 작전 board
+	var cells := {}; var shared: Array = []
+	for s9: int in Ui.NODE_AT:
+		var key := str(Ui.NODE_AT[s9])
+		if cells.has(key): shared.push_back([cells[key], s9])
+		cells[key] = s9
+	Store.save = Store.save0(); Store.fix_save(); Store.settings.dev = false
+	var mu := _ui(); mu.on_settings = func() -> void: pass
+	add_child(mu); mu._build_menu(); mu.size = Vector2(915, 412); mu._layout_menu(); mu.show_screen("menu")
+	var box_bad: Array = []; var box_at := {}
+	for z: Array in sizes:
+		mu.size = z[0]; mu.zoom = z[1]; mu._layout_menu(); var G: Dictionary = mu.geo; var on_page := false
+		for p in int(G.pages):
+			mu.set_page(p); var b: Button = mu.stage_btns[20]
+			if not b.visible: continue
+			on_page = true; var r := Rect2(b.position, b.size); box_at[str(z[0])] = r.size
+			if r.size.x < 44.0 or r.size.y < 44.0: box_bad.push_back(["small", z[0], r.size])
+			if r.position.x < -0.5 or r.end.x > mu.board.size.x + 0.5 or r.position.y < float(G.head) - 0.5 or r.end.y > mu.board.size.y - float(G.foot) + 0.5: box_bad.push_back(["out", z[0], r])
+		if not on_page: box_bad.push_back(["on no page", z[0]])
+	mu.zoom = 1.0; mu.queue_free()
+	check("stage 5-4 (1.90.0, the owner's guide): U-01, its place on the 작전 board: [3, 3] beside 5-3, its track from 5-3, among the stages built, the board five rows, no two stages on one cell, 6-A and 6-B where they were ([4, 4], [3, 4]); at the five sizes (a phone's, a Galaxy's, a low phone's, a tablet's enlarged, a computer's) its box on a page, inside the board, 44 points or more each way",
+		Ui.NODE_AT[20] == [3, 3] and Ui.TRACKS.has([19, 20]) and Ui.BUILT.has(20) and Ui.board_rows() == 5 and shared.is_empty() and Ui.NODE_AT[13] == [4, 4] and Ui.NODE_AT[16] == [3, 4] and box_bad.is_empty(),
+		box_bad if not box_bad.is_empty() else [shared, box_at])
+	# ---- U-02: the enemy book: the nine cards, each from the kinds' tables; the "5-4" chip at the five sizes
+	var kinds: Array = TacMap.KINDS[20].map(func(kd): return str(kd[0]))
+	var cards: Array = Codex.foes().filter(func(e): return (e.st as Array).has("5-4")); var cd_bad: Array = []
+	for t: String in kinds:
+		var nm := str(ToyFoes.TOYS[t].name); var mine: Array = cards.filter(func(e): return str(e.name) == nm)
+		if mine.size() != 1: cd_bad.push_back([t, "cards", mine.size()]); continue
+		var cd: Dictionary = mine[0]; var hp := str(cd.get("hp", ""))
+		for f: String in ["arms", "dmg", "trait", "skill"]:
+			if str(cd.get(f, "")).strip_edges() == "": cd_bad.push_back([t, f, "empty"])
+		if t == "nutcracker":
+			var R: Dictionary = KsNutcracker.ROLES
+			if hp != "북 %s · 근위병 %s · 총병 %s" % [Codex.n(R.drum.hp), Codex.n(R.guard.hp), Codex.n(R.musket.hp)] or float(ToyFoes.TOYS.nutcracker.hp) != float(R.drum.hp): cd_bad.push_back([t, hp])
+		elif t == "matryoshka":
+			if not hp.begins_with(Codex.n(ToyFoes.TOYS[t].hp) + " (") or int(cd.get("boss", 0)) != 2: cd_bad.push_back([t, hp, cd.get("boss", 0)])
+		elif hp != Codex.n(ToyFoes.TOYS[t].hp): cd_bad.push_back([t, hp])
+		if int(cd.get("pay", -1)) != int(ToyFoes.TOYS[t].money): cd_bad.push_back([t, "pay", cd.get("pay", -1)])
+		if t != "matryoshka" and int(cd.get("boss", 0)) != 0: cd_bad.push_back([t, "boss", cd.get("boss", 0)])
+	var shells := 0.0
+	for v: float in KsMatryoshka.SHELLS: shells += v
+	var cxu := _ui(); add_child(cxu); cxu._build_codex(); cxu.cx_tab = "enemy"; cxu.cx_st = "5-4"; var chip_bad: Array = []; var chip_at := {}
+	for z: Array in sizes:
+		cxu.size = z[0]; cxu.render_codex()
+		var chips: Array = cxu.cx_list.find_children("*", "Button", true, false).filter(func(b): return (b as Button).text == "스테이지 5-4")
+		var words: Array = cxu.cx_list.find_children("*", "Label", true, false).map(func(l): return (l as Label).text)
+		var on_it: int = kinds.filter(func(t): return words.has(str(ToyFoes.TOYS[t].name))).size()
+		if chips.size() != 1: chip_bad.push_back([z[0], "chips", chips.size()]); continue
+		var cm: Vector2 = (chips[0] as Button).get_combined_minimum_size(); chip_at[str(z[0])] = cm
+		if cm.x < 44.0 or cm.y < 44.0: chip_bad.push_back([z[0], cm])
+		if on_it != 9: chip_bad.push_back([z[0], "cards on its page", on_it])
+	cxu.queue_free()
+	check("stage 5-4 (1.90.0, the owner's guide): U-02, the enemy book: nine cards of 5-4, one for each kind, none with its arms, damage, traits or skills empty; each one's health the kinds' table's (TOYS; the nutcracker's by his roles, the drummer's the table's; the matryoshka's her 4,900 and her five shells, which make it up), its pay the table's, she the middle boss (boss 2) and none of the rest a boss; the book's \"5-4\" chip 44 points or more and the nine on its page at the five sizes",
+		cards.size() == 9 and cd_bad.is_empty() and is_equal_approx(shells, float(ToyFoes.TOYS.matryoshka.hp)) and chip_bad.is_empty(), [cd_bad, chip_bad, cards.size(), shells] if not (cd_bad.is_empty() and chip_bad.is_empty()) else chip_at)
+	# ---- U-03: the first-met lines: the living room's own table, once each, never in a team match
+	Store.settings = Store.settings0(false); var fm_bad: Array = []; var fm_e := Enemies.Foe.new()
+	for t: String in kinds:
+		var line := str(LivingFoes.FIRST_MET.get(t, "")); fm_e.type = t
+		if line == "" or line.length() > 40: fm_bad.push_back([t, line.length()])
+		var in_team: String = mn.first_met_line(fm_e, true); var once: String = mn.first_met_line(fm_e, false); var twice: String = mn.first_met_line(fm_e, false)
+		if in_team != "" or once != "처음 보는 적 · " + line or twice != "" or not mn.seen("foe_" + t): fm_bad.push_back([t, in_team, once, twice])
+	# (one at a time, as Main._first_met tells them: a second kind met in the tick the first was told in waits, not marked seen,
+	# and is told when the next of its kind sees you)
+	Store.settings = Store.settings0(false); var met_t9 := -1.0; var met_shown := ""; var met_said: Array = []
+	for q: Array in [["tumbler", 3.0], ["jackbox", 3.0], ["jackbox", 3.0 + 1.0 / 30.0]]:
+		fm_e.type = str(q[0])
+		if mn.met_waits(met_t9, float(q[1]), met_shown): met_said.push_back([q[0], "waits", mn.seen("foe_" + str(q[0]))]); continue
+		var ln: String = mn.first_met_line(fm_e, false)
+		if ln != "": met_shown = ln; met_t9 = float(q[1])
+		met_said.push_back([q[0], ln != ""])
+	var one_ok: bool = met_said == [["tumbler", true], ["jackbox", "waits", false], ["jackbox", true]] and not mn.met_waits(3.0, 3.0, "") and not mn.met_waits(3.0, 3.0, "장전 중")
+	check("stage 5-4 (1.90.0, the owner's guide): U-03, the first-met lines: the living room's nine each its own line (LivingFoes.FIRST_MET), 40 letters at most; told once (\"처음 보는 적 · \" and its line, then nothing), marked seen as \"foe_\" and its kind, never in a team match; one at a time (a second kind met in the same tick waits, not marked seen, and is told the next time one of its kind sees you); the men's table (Main.FIRST_MET) still its nine",
+		LivingFoes.FIRST_MET.size() == 9 and LivingFoes.FIRST_MET.keys().all(func(t): return kinds.has(t)) and fm_bad.is_empty() and one_ok and (mn.FIRST_MET as Dictionary).size() == 9, [fm_bad, met_said])
+	# ---- the living room built, for the map and the glass
+	Store.settings = Store.settings0(false); Store.settings.toyMode = "sweep"
+	var w := World.new(); add_child(w); w.build_stage(1)
+	var cam := Camera3D.new(); add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr
+	pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
+	gm.begin(20)
+	if not (w.toy is ToyLiving):
+		check("stage 5-4 (1.90.0, the owner's guide): its screens' checks have the living room to look at", false, w.toy)
+		for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
+		Store.save = keep_save; Store.settings = keep_set; reset_test_state(); return
+	pl.chute = false; w.toy.update(0.016, pl)   # (the airship where it is now)
+	# ---- U-04: the tactical map: the nine in their colours, each its own pin (her a big crown), the airship's round dotted and its
+	# gondola where it is, the legend with each kind's pin and the airship, not overflowing at the five sizes
+	var tm := TacMap.new(); tm.game = gm; tm.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf"); tm.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); tm.setup(20)
+	var rc := MapRec.new(); tm.draw(rc, Vector2(600, 600)); var mk := 600.0 / (2.0 * (tm.H + TacMap.PAD)); var mo := tm.H + TacMap.PAD
+	var foes: Array = en.list.filter(func(e): return e.alive and not e.ridden); var col_bad: Array = []
+	for kd: Array in TacMap.KINDS[20]:
+		var of_kind: Array = foes.filter(func(e): return e.type == str(kd[0]))
+		if of_kind.is_empty() or not TacMap.enemy_color(of_kind[0]).is_equal_approx(Color(str(kd[1]))): col_bad.push_back(kd[0])
+	var wall := Color(str(TacMap.THEME[20].wall)); var dsh: Array = rc.multis.filter(func(q): return (q[1] as Color).is_equal_approx(wall))
+	var lp := PackedVector2Array()
+	for q: Vector3 in w.toy.train.loop: lp.push_back(Vector2((q.x - tm.CX + mo) * mk, (q.z - tm.CZ + mo) * mk))
+	var lp_len := 0.0; var d_on := 0.0; var d_max := 0.0; var d_off := 0.0
+	for i in lp.size(): lp_len += lp[i].distance_to(lp[(i + 1) % lp.size()])
+	var dp: PackedVector2Array = dsh[0][0] if dsh.size() == 1 else PackedVector2Array()
+	for i in range(0, dp.size() - 1, 2):
+		var dl := dp[i].distance_to(dp[i + 1]); d_on += dl; d_max = maxf(d_max, dl)
+		for q: Vector2 in [dp[i], dp[i + 1]]:
+			var near := INF
+			for j in lp.size(): near = minf(near, q.distance_to(Geometry2D.get_closest_point_to_segment(q, lp[j], lp[(j + 1) % lp.size()])))
+			d_off = maxf(d_off, near)
+	var edge: Array = rc.polylines.filter(func(q): return (q[1] as Color).is_equal_approx(TacMap.AIRSHIP_EDGE)); var gc := Vector2.ZERO
+	if edge.size() == 1:
+		var ep: PackedVector2Array = edge[0][0]
+		for i in ep.size() - 1: gc += ep[i]
+		gc /= float(maxi(ep.size() - 1, 1))
+	var ap: Vector3 = w.toy.train.cars[0].pos; var a_map := Vector2((ap.x - tm.CX + mo) * mk, (ap.z - tm.CZ + mo) * mk)
+	var sigs := {}; var crown := false
+	for kd: Array in TacMap.KINDS[20]:
+		var t := str(kd[0]); var r9 := 5.5 if t == "matryoshka" else 3.2; var p9 := MapRec.new(); TacMap.living_pin(p9, t, Vector2(50, 50), r9, Color(str(kd[1])), 1.0)
+		var bb := Rect2(Vector2(50, 50), Vector2.ZERO); var n_pts: Array = []
+		for f: Array in p9.fills:
+			n_pts.push_back((f[0] as PackedVector2Array).size())
+			for q: Vector2 in f[0]: bb = bb.expand(q)
+		for l: Array in p9.lines: bb = bb.expand(l[0]); bb = bb.expand(l[1])
+		sigs[str([n_pts, p9.lines.size(), snappedf(bb.size.x / r9, 0.1), snappedf(bb.size.y / r9, 0.1)])] = t
+		if t == "matryoshka": crown = p9.fills.any(func(f): return (f[1] as Color).is_equal_approx(TacMap.CROWN) and (f[0] as PackedVector2Array).size() >= 7 and Array(f[0]).all(func(q): return q.y < 50.0 - 0.5 * r9))
+	var leg: Array = tm.legend(true); var leg_pins: Array = leg.filter(func(it): return str(it[0]) == "pin")
+	var leg_ok: bool = leg_pins.map(func(it): return str(it[3])) == kinds and leg_pins.map(func(it): return str(it[1])) == TacMap.KINDS[20].map(func(kd): return str(kd[2])) \
+		and leg.any(func(it): return str(it[0]) == "ship" and str(it[1]) == "장난감 비행선 · 올라타면 함께 돎") and not leg.any(func(it): return str(it[0]) == "rail" or str(it[1]).begins_with("보스"))
+	var lu := _ui(); lu.game = gm; lu.on_settings = func() -> void: pass
+	add_child(lu); lu._build_brief(); lu._build_map(); lu.tac = tm; var leg_bad: Array = []; var leg_at := {}
+	for z: Array in sizes:
+		lu.size = z[0]; lu._layout_maps(); lu._size_panel(lu.screens.map); (lu.screens.map as Control).visible = true; lu.cur = "map"; lu._legend(lu.mp_leg_h, lu.mp_leg_v, true)
+		for i in 3: await get_tree().process_frame
+		var sc: ScrollContainer = lu.mp_box.get_parent().get_parent(); var room := sc.get_global_rect()
+		var box: Control = lu.mp_leg_v if lu.map_short else lu.mp_leg_h; var lr := box.get_global_rect()
+		var cols: int = lu.mp_leg_v.get_child(0).get_child_count() if (lu.map_short and lu.mp_leg_v.get_child_count() == 1 and lu.mp_leg_v.get_child(0) is HBoxContainer) else 1
+		leg_at[str(z[0])] = ["beside" if lu.map_short else "under", cols, lr.size.round(), room.size.round()]
+		if not box.visible or lr.end.y > room.end.y + 0.5 or lr.end.x > room.end.x + 0.5 or lr.position.x < room.position.x - 0.5: leg_bad.push_back([z[0], lr, room])
+	lu.queue_free()
+	check("stage 5-4 (1.90.0, the owner's guide): U-04, the tactical map: the living room's names, its colours and its nine kinds (TacMap.KINDS[20]), each in its own colour on the map and one dot a toy (%d), each kind a pin of its own shape round its dot (nine shapes; the matryoshka's dot the big one and a gold crown over it); the airship's round dotted in the wall's colour (dashes 6 long with gaps as long, along its round) and its gondola an ellipse where it is; the legend each kind with its pin and name, the airship, no train and no boss; on the map's screen at the five sizes the legend inside the sheet, two columns beside a short screen's map" % foes.size(),
+		TacMap.names_of(20) == ToyLiving.NAMES and TacMap.THEME.has(20) and TacMap.KINDS[20].size() == 9 and col_bad.is_empty() and rc.dots() == foes.size() and sigs.size() == 9 and crown
+		and dsh.size() == 1 and d_max <= TacMap.AIRSHIP_DASH + 1e-3 and absf(d_on / maxf(lp_len, 1.0) - 0.5) < 0.05 and d_off < 0.01 and edge.size() == 1 and gc.distance_to(a_map) < 0.5 and leg_ok and leg_bad.is_empty(),
+		[col_bad, rc.dots(), foes.size(), sigs.values(), crown, dsh.size(), snappedf(d_max, 0.01), snappedf(d_on / maxf(lp_len, 1.0), 0.001), snappedf(d_off, 0.001), edge.size(), gc.distance_to(a_map), leg_ok, leg_bad, leg_at])
+	# ---- U-05, U-06: the matryoshka's bar and the beat pendulum: their places at the five sizes and with a camera hole
+	var holes := [[0.0, 0.0, 0.0, 0.0], [32.0, 0.0, 24.0, 0.0]]; var at_bad := {"boss": [], "beat": []}; var at_seen := {}
+	var said5 := "%s · 껍데기 %d/%d" % [str(ToyFoes.TOYS.matryoshka.name), KsMatryoshka.SHELLS.size(), KsMatryoshka.SHELLS.size()]
+	for z: Array in sizes:
+		var sz: Vector2 = z[0]; var touch: bool = z[2]
+		for ins: Array in (holes if touch else [ToyHud.NONE]):
+			var L := ToyHud.layout(sz, touch, ins); var mine := {"boss": L.boss, "beat": L.beat}; var theirs := {"map": L.map, "battery": L.battery, "tray": L.tray}
+			if touch:
+				var tr: Dictionary = mn.touch_rects_for(sz, ins, true); theirs["pad"] = tr.pad; theirs["pause"] = (tr.pause as Rect2).grow(4.0)
+				for jet: bool in [false, true]:
+					var tb: Dictionary = mn.touch_buttons_for(sz, ins, jet, false, false, true)
+					for kb in tb: theirs[str(kb) + (" (the jetpack's)" if jet else "")] = Rect2((tb[kb][0] as Vector2) - Vector2.ONE * float(tb[kb][1]), Vector2.ONE * float(tb[kb][1]) * 2.0)
+			var holed := float(ins[2]) > 0.0; at_seen["%dx%d%s" % [int(sz.x), int(sz.y), " hole" if holed else ""]] = [L.boss, L.beat, L.boss_w]
+			for a: String in mine:
+				var r: Rect2 = mine[a]
+				if not Rect2(Vector2.ZERO, sz).encloses(r): at_bad[a].push_back([sz, ins, "off the screen", r])
+				if r.grow(40.0).has_point(sz / 2.0): at_bad[a].push_back([sz, ins, "within 40 of the crosshair", r])
+				for b: String in theirs:
+					if r.intersects(theirs[b]): at_bad[a].push_back([sz, ins, b])
+			if (L.boss as Rect2).intersects(L.beat): at_bad.beat.push_back([sz, ins, "over the bar"])
+			var fs9 := ToyHud.boss_fs(float(L.top_k)); var bw9 := float(L.boss_w)
+			if float(fs9) * float(L.top_k) < 11.0: at_bad.boss.push_back([sz, "its words", fs9, L.top_k])
+			if ToyHud.cut_to(said5, fs9, bw9 - 16.0) != said5: at_bad.boss.push_back([sz, ins, "its words cut", bw9])
+			# (the guide's 300 wherever there is room: narrower only where a low phone's third column of round buttons comes in)
+			if (bw9 != ToyHud.BOSS_W) != (touch and sz.y <= 340.0 and holed) or bw9 < ToyHud.BOSS_MIN_W: at_bad.boss.push_back([sz, ins, "its width", bw9])
+	var segs := ToyHud.boss_segs(); var seg_w := 0.0; var seg_ok := segs.size() == KsMatryoshka.SHELLS.size()
+	for sr: Rect2 in segs: seg_w += sr.size.x
+	for i in mini(segs.size(), KsMatryoshka.SHELLS.size()): seg_ok = seg_ok and absf((segs[i] as Rect2).size.x / seg_w - float(KsMatryoshka.SHELLS[i]) / shells) < 1e-4
+	# ...and in play: none while she sleeps; once she fights it comes in (its five segments lit one by one), hides while a banner shows;
+	# her shell's share drains, the chunk lost held white then drained; her name and which shell over it, 11 points or more
+	var HM := HudMain.new(); HM.game = gm; HM.player = pl; HM.guns = g; HM.enemies = en; HM.world = w; HM.cam = cam; HM.loot = lt; HM.proj = pr
+	HM.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); HM.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
+	HM.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); HM.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf")
+	var H := Hud.new(); H.m = HM; HM.hud = H; var T: ToyHud = H.toy; T.m = HM; H.reset(); H.banner_a = 0.0
+	var her: Enemies.Foe = null
+	for e: Enemies.Foe in en.list:
+		if e.type == "matryoshka": her = e
+	var tick := func(sec: float) -> void:
+		for i in roundi(sec / 0.02): T.update(0.02)
+	tick.call(0.5); var asleep := [T.boss_v, T.boss_now()]
+	var play := []
+	if her != null:
+		her.k.st = "fight"; her.k.s = 0; her.k.found = false; her.hp = her.max_hp
+		H.banner_a = 1.0; tick.call(0.5); play.push_back(T.boss_v)   # (her name's banner: not yet)
+		H.banner_a = 0.0; tick.call(0.3); play.push_back(T.boss_lit); tick.call(0.3); play.push_back([T.boss_v, T.boss_lit, T.boss_shell, roundi(T.boss_hp * 1000.0)])   # (in by 0.25 s, then a segment each 0.03 s)
+		her.hp = her.max_hp * (float(KsMatryoshka.FLOOR[0]) + 0.8 * float(KsMatryoshka.SHELLS[0])) / float(ToyFoes.TOYS.matryoshka.hp)
+		tick.call(0.2); play.push_back([roundi(T.boss_hp * 1000.0), roundi(T.boss_ghost * 1000.0)]); tick.call(1.0); play.push_back([roundi(T.boss_hp * 1000.0), roundi(T.boss_ghost * 1000.0)])
+		H.banner_a = 1.0; tick.call(0.5); play.push_back(T.boss_v); H.banner_a = 0.0; tick.call(0.5); play.push_back(T.boss_v)
+	var rb := DrawRec.new(); T.boss(rb, Vector2(1280, 720), false); var rbt := DrawRec.new(); T.boss(rbt, Vector2(915, 412), true)
+	var said := "%s · 껍데기 1/5" % str(ToyFoes.TOYS.matryoshka.name)
+	var words_at: Array = [rb.texts.filter(func(q): return q[0] == said).map(func(q): return q[2]), rbt.texts.filter(func(q): return q[0] == said).map(func(q): return q[2])]
+	check("stage 5-4 (1.90.0, the owner's guide): U-05, the matryoshka's bar: at the five sizes and with a camera hole (left 32, right 24) on the screen, clear of the arrows, the pause, every round button (the jetpack's down too), the paper map, the battery and the tray, more than 40 points from the crosshair, its words 11 points or more on the screen and whole; the guide's 300 across (240 x 24 on a phone) but on a low phone with a hole on the right, where it narrows to keep clear of the round buttons' third column; its five segments as wide as her five shells' shares of her health; none while she sleeps; once she fights it comes in (after the banner of her name: never while one shows), its segments lit one by one, her shell's share draining, the chunk lost held then drained; her name and which shell over it (13 on a computer, 14 x 0.8 on a phone)",
+		(at_bad.boss as Array).is_empty() and seg_ok and asleep[0] == 0.0 and her != null and play.size() == 7 and play[0] == 0.0 and int(play[1]) > 0 and int(play[1]) < 5 and play[2] == [1.0, 5, 0, 1000]
+		and play[3] == [800, 1000] and play[4] == [800, 800] and play[5] == 0.0 and play[6] == 1.0 and words_at == [[13], [14]],
+		at_bad.boss if not (at_bad.boss as Array).is_empty() else [seg_ok, asleep, play, words_at, at_seen])
+	# ---- U-06: the beat pendulum follows the waltz's clock (left on the music's odd bars' downbeats, as the grandfather clock's
+	# pendulum: the same sign), its lit dot the beat now; still with 움직임 줄이기
+	var sw_bad: Array = []
+	for now: float in [0.0, 0.2, 0.5, 1.0, 1.4, 2.0, 7.25]:
+		var want := ToyHud.BEAT_A * cos(PI * now / WaltzClock.BAR)
+		if absf(ToyHud.beat_swing(now, false) - want) > 1e-6 or ToyHud.beat_swing(now, true) != 0.0 or (absf(want) > 1e-3 and signf(ToyHud.beat_swing(now, false)) != signf(0.16 * cos(PI * now / WaltzClock.BAR))): sw_bad.push_back(now)
+	var keep_t := WaltzClock.game_t; var lit_bad: Array = []; var bobs := {}
+	for q: Array in [[0.1, 0], [0.45, 1], [0.8, 2], [1.1, 0]]:
+		WaltzClock.game_t = float(q[0]); var rq := DrawRec.new(); T.draw_beat(rq)
+		var gold: Array = rq.blits.filter(func(b): return (b[2] as Color).is_equal_approx(ToyHud.GILT) and absf((b[0] as Rect2).get_center().y - ToyHud.BEAT_Y) < 0.01)
+		if gold.size() != 1 or absf((gold[0][0] as Rect2).get_center().x - float(ToyHud.BEAT_X[int(q[1])])) > 0.01 or WaltzClock.beat_in_bar() != int(q[1]): lit_bad.push_back(q)
+	for calm_on: bool in [false, true]:
+		HM.calm_ui = calm_on; var at2 := []
+		for t9: float in [0.1, 0.6]:
+			WaltzClock.game_t = t9; var rq := DrawRec.new(); T.draw_beat(rq)
+			at2.push_back(rq.blits.filter(func(b): return (b[2] as Color).is_equal_approx(ToyHud.BRASS)).map(func(b): return (b[0] as Rect2).get_center().round()))
+		bobs[calm_on] = at2[0] == at2[1]
+	HM.calm_ui = false; WaltzClock.game_t = keep_t
+	# (the top group's own pieces in its own measure, as the sweep draws them (ToyHud.draw_top, _board): the kill board and its
+	# tape hanging under it, the clock, the time's sticker with an hour's figures, the bag's tag; the pendulum and the bar clear
+	# of them all, at the kill board's two widths)
+	var TM := ToyHud.top_model(T.cells()); var us: Dictionary = TM.us; var top_bad: Array = []
+	var lab := str(us.label) + ((" " + str(us.tail)) if str(us.tail) != "" else ""); var lw2 := ToyKit.width(lab, 11) + 14.0
+	var tw2 := maxf(54.0, ToyKit.width("59:59", 15) + 20.0); var bag := Rect2(56.0, 24.0, ToyKit.width("가방 " + str(TM.money), 11) + 30.0, 22.0)
+	for dg: int in [2, 3]:
+		var bw2 := dg * 23.0 + 9.0
+		var pieces := {"the kill board": Rect2(-44.0 - bw2, 18.0, bw2, 48.0), "its tape": Rect2(-44.0 - bw2 / 2.0 - lw2 / 2.0, 69.0, lw2, 16.0).grow(1.5), "the clock": Rect2(-27.0, 10.0, 54.0, 68.0),
+			"the time's sticker": Rect2(-tw2 / 2.0, 80.0, tw2, 22.0), "the bag's tag": bag}
+		for pc: String in pieces:
+			if ToyHud.BEAT_BOX.intersects(pieces[pc]): top_bad.push_back([dg, "the pendulum", pc])
+			if Rect2(-ToyHud.BOSS_W / 2.0, ToyHud.BOSS_Y, ToyHud.BOSS_W, ToyHud.BOSS_H).intersects(pieces[pc]): top_bad.push_back([dg, "the bar", pc])
+	check("stage 5-4 (1.90.0, the owner's guide): U-06, the beat pendulum: in the same place's rules as the bar (on the screen at the five sizes and with a camera hole, clear of every button and piece, more than 40 points from the crosshair, never over the bar), and it and the bar clear of the top group's own pieces (the kill board and its tape, the clock, the time's sticker, the bag's tag); it swings with the waltz's clock (WaltzClock: left on the music's odd bars' downbeats, right on the even ones', as the grandfather clock's pendulum), its one gold dot the beat now; with 움직임 줄이기 it does not swing",
+		(at_bad.beat as Array).is_empty() and top_bad.is_empty() and Music.l_on == false and sw_bad.is_empty() and lit_bad.is_empty() and bobs[false] == false and bobs[true] == true, [at_bad.beat, top_bad, sw_bad, lit_bad, bobs])
+	# ---- the ballerina's mirror in your eyes; the frog's giant bubble
+	var keep_fk: float = H.flash_k; H.flash_k = 1.0; LivingFoes.blind0 = 1.2; var veil := []
+	for q: Array in [[1.2, 1.0], [0.6, 1.0], [1.2, 0.45], [0.0, 1.0]]:
+		LivingFoes.blind = float(q[0]); H.flash_k = float(q[1]); var rv := DrawRec.new(); H._blind(rv, rv.size)
+		veil.push_back([rv.rects.filter(func(x): return (x[0] as Rect2) == Rect2(Vector2.ZERO, rv.size)).map(func(x): return roundi((x[1] as Color).a * 1000.0)),
+			rv.blits.filter(func(x): return x[3] == H.blind_tex()).map(func(x): return roundi((x[2] as Color).a * 1000.0))])
+	LivingFoes.blind = 0.0; H.flash_k = keep_fk
+	var vg: Gradient = H.blind_tex().gradient; var vg_ok := vg.colors[0].a < 0.5 and vg.colors[vg.colors.size() - 1].a == 1.0 and vg.colors[vg.colors.size() - 1].v < 0.1
+	var keep_tf: ToyFoes = LivingFoes.tf; LivingFoes.tf = en.toys; g.shots = 10; LivingFoes.trap = {"t": 0.0, "shots0": 10, "melee": false, "by": null}; pl.held = true
+	var st1: String = H._status(pl, gm, false); g.shots = 12; var st2: String = H._status(pl, gm, false)
+	LivingFoes.trap = {}; pl.held = false; var st3: String = H._status(pl, gm, false); LivingFoes.tf = keep_tf
+	T.boss_v = 1.0; var sy1: float = H.status_y(Vector2(915, 412), true); var band_end: float = (ToyHud.layout(Vector2(915, 412), true, HM.safe_in).boss as Rect2).end.y
+	T.boss_v = 0.0; var sy0: float = H.status_y(Vector2(915, 412), true)
+	check("stage 5-4 (1.90.0, the owner's guide): a ballerina's mirror in your eyes lays the low sun's white over the view at 0.7, fading with what is left of it (0.35 at half), with 번쩍임 줄이기 none of it white, a dark vignette at 0.6 instead; nothing once it is gone. In a bubble frog's giant bubble the status line says how many more shots pop it (%d of them), gone once you are out; while the matryoshka's bar shows, the toy room's status line sits under it" % int(KsBubblefrog.TRAP.shots),
+		veil == [[[700], []], [[350], []], [[], [600]], [[], []]] and vg_ok and st1 == "비눗방울 안 · %d발 더 쏘면 터짐" % int(KsBubblefrog.TRAP.shots) and st2 == "비눗방울 안 · %d발 더 쏘면 터짐" % (int(KsBubblefrog.TRAP.shots) - 2)
+		and not st3.begins_with("비눗방울") and sy1 >= band_end + 6.0 - 1e-3 and absf(sy0 - 412.0 * 0.23) < 1e-3, [veil, vg_ok, st1, st2, st3, sy1, band_end, sy0])
+	LivingFoes.blind = 0.0; LivingFoes.trap = {}; pl.held = false; WaltzClock.reset()
+	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
+	Store.save = keep_save; Store.settings = keep_set; reset_test_state()
 
 ## stage 5-4 (1.90.0, B-85: the owner's guide "장난감 세계 거실(스테이지 5-4) 제작 지시서", download/stage5-4-living-room-guide.md,
 ## its tests in §11): the living room at dusk, the nine kinds of toys never seen before, the waltz's clock; in a world of its

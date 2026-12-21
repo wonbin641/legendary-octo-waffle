@@ -66,7 +66,7 @@ var H := 68.0; var CX := 0.0; var CZ := 0.0
 
 static func _colors() -> Dictionary:
 	if COLOR.is_empty():
-		for st in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 16]:
+		for st in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 16, 20]:   # (20: the living room's nine, 1.90.0)
 			for k: Array in KINDS[st]: COLOR[k[0]] = Color(str(k[1]))
 	return COLOR
 
@@ -106,6 +106,12 @@ const RAIL := Color("d9dee6"); const SLEEPER := Color("b48a5c"); const TRAIN_CAR
 const VACUUM := Color("3a3f47"); const VACUUM_PATH := Color(0.85, 0.88, 0.92, 0.55)
 const TRUCK := Color("f2b822")   # (5-2's toy dump truck, 1.88.0: its yellow)
 const DUCK := Color("f6c623"); const DUCK_BEAK := Color("f07a1c")   # (5-3's rubber duck boat, 1.89.0: its yellow, its beak)
+## 5-4's toy airship (1.90.0, the guide's 9.4): its round a dotted loop (dashes 6 long, gaps as long) in the room's wall
+## colour on a dark line, its gondola a small ellipse where it is now, cream as its envelope's gores seen from above, edged
+## in the wine of the narrow ones between them (LivingArt.WINE_C)
+const AIRSHIP_C := Color("eadfc6"); const AIRSHIP_EDGE := Color("6b2335"); const AIRSHIP_DASH := 6.0
+const CROWN := Color("e0b040")   # (the matryoshka's pin: her crown's gold)
+const PIN_INK := Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.9)
 
 static func enemy_color(e: Enemies.Foe) -> Color:
 	var C := _colors()
@@ -181,6 +187,7 @@ func draw(ci, size: Vector2) -> void:
 		for c: Dictionary in w.toy.train.cars:
 			cars.push_back(c.b)
 			if c.has("b2"): cars.push_back(c.b2)
+			if stage == Store.ST_TOY_LIVING: cars.append_array(c.get("boxes", []))   # (5-4's airship, all of it: its ellipse below, not its eight boxes as furniture)
 	if toy:   # the toy room: the floor and the room's walls left out, the furniture in the order of its height so the tops show
 		list = list.filter(func(b: Phys.Box) -> bool: return b.maxy > 0.05 and b.maxy - b.miny <= 30.0 and not cars.has(b))   # (the train's cars: on their track, below)
 		list.sort_custom(func(a: Phys.Box, b: Phys.Box) -> bool: return a.maxy < b.maxy)
@@ -229,6 +236,11 @@ func draw(ci, size: Vector2) -> void:
 			if cb == null: continue
 			var cr := Rect2(X.call(cb.minx), Z.call(cb.minz), (cb.maxx - cb.minx) * k, (cb.maxz - cb.minz) * k)
 			ci.draw_rect(cr, DUCK if i % 2 == 0 else DUCK_BEAK); ci.draw_rect(cr, Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.9), false, maxf(1.0, 1.2 * u))
+	elif not track.is_empty() and stage == Store.ST_TOY_LIVING:   # 5-4's toy airship (1.90.0, the guide's 9.4): its round dotted in the wall's colour on a dark line (its gondola after the names: it moves)
+		var ap := PackedVector2Array()
+		for q: Vector3 in track: ap.push_back(Vector2(X.call(q.x), Z.call(q.z)))
+		var dl := dash_pairs(ap, AIRSHIP_DASH * u); var aw := maxf(1.2, 1.6 * u)
+		ci.draw_multiline(dl, Color(PIN_INK, 0.85), aw + 2.0 * u); ci.draw_multiline(dl, Color(str(T.wall)), aw)
 	elif not track.is_empty():   # the toy train's track as a ladder (1.50.0), over the furniture it runs under, and the train on it
 		var tp := PackedVector2Array()
 		for q: Vector3 in track: tp.push_back(Vector2(X.call(q.x), Z.call(q.z)))
@@ -241,6 +253,10 @@ func draw(ci, size: Vector2) -> void:
 			ci.draw_rect(cr, Color(str(TRAIN_CARS[i % TRAIN_CARS.size()]))); ci.draw_rect(cr, Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.9), false, maxf(1.0, 1.2 * u))
 	if toy:   # the furniture's names (ToyRoom.NAMES; 5-1's kitchen its own, ToyKitchen.NAMES; 5-2's yard, ToyYard.NAMES; 5-3's bathroom, ToyBathroom.NAMES), under everything that moves
 		for nm: Array in names_of(stage): _text(ci, f_bold, str(nm[0]), X.call(float(nm[1])), Z.call(float(nm[2])), roundi(19.0 * u), INKC, "center", 4.5 * u, Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.9))
+	if not track.is_empty() and stage == Store.ST_TOY_LIVING:   # (5-4: the airship's gondola, a small ellipse where it is now, over the names)
+		var sc: Dictionary = w.toy.train.cars[0]; var at: Array = [sc.pos, float(sc.yaw)]
+		if sc.pos == Vector3.ZERO and w.toy.has_method("_loop_at"): at = w.toy._loop_at(float(w.toy.train.t))   # (not gone round yet, as on the briefing's map: where it starts)
+		draw_gondola(ci, Vector2(X.call((at[0] as Vector3).x), Z.call((at[0] as Vector3).z)), float(at[1]), k, u)
 	if live and stage == 2 and w.village != null:
 		for q: Array in w.village.pines: ci.draw_circle(Vector2(X.call(q[0]), Z.call(q[1])), float(q[3]) * k, Color(58 / 255.0, 74 / 255.0, 34 / 255.0, 0.85))
 		for q: Array in w.village.fires:
@@ -316,6 +332,7 @@ func draw(ci, size: Vector2) -> void:
 			var rr := (5.5 if e.T.get("mid", false) else (4.2 if (e.animal and e.R > 0.9) or (e.type == "rc" and e.k.has("team")) else 3.2)) * u
 			var col := enemy_color(e)
 			if e.toy and game.enemies.toys != null and game.enemies.toys.camo(e): col.a = 0.45   # a soldier gone still: fainter
+			if e.toy and stage == Store.ST_TOY_LIVING and LivingFoes.owns(e.type): living_pin(ci, e.type, ep, rr, col, u)   # (5-4's nine, 1.90.0: each a pin of its own shape round its dot)
 			ci.draw_circle(ep, rr, col)
 			if e.alert or e.angry: ci.draw_arc(ep, rr + 2.0 * u, 0, TAU, 24, Color.WHITE, 1.2 * u)
 	if Store.is_toy(stage) and game.tm != null:   # stage 5's team modes: the mode's own marks, and our blue soldiers
@@ -408,6 +425,61 @@ func toy_track() -> Array:
 static func _dashed_rect(ci, r: Rect2, color: Color, width: float, dash: float) -> void:
 	var a := r.position; var b := a + Vector2(r.size.x, 0); var c := r.end; var d := a + Vector2(0, r.size.y)
 	for seg in [[a, b], [b, c], [c, d], [d, a]]: ci.draw_dashed_line(seg[0], seg[1], color, width, dash)
+
+## a path as dashes 'dash' long with gaps as long between them, the pattern running on round its corners (where one segment
+## after another would start each afresh: the round's arcs, a point every 4 degrees, drawn whole): the dashes' two ends one
+## after another, for one draw_multiline (5-4's airship round, 1.90.0)
+static func dash_pairs(pts: PackedVector2Array, dash: float, closed := true) -> PackedVector2Array:
+	var out := PackedVector2Array(); var t := 0.0   # (how far into the cycle of a dash and a gap)
+	if pts.size() < 2 or dash <= 0.0: return out
+	for i in (pts.size() if closed else pts.size() - 1):
+		var a := pts[i]; var b := pts[(i + 1) % pts.size()]; var L := a.distance_to(b); var s := 0.0
+		while s < L:
+			var on := t < dash; var take := minf((dash - t) if on else (2.0 * dash - t), L - s)
+			if on: out.push_back(a.lerp(b, s / L)); out.push_back(a.lerp(b, (s + take) / L))
+			s += take; t = fmod(t + take, 2.0 * dash)
+	return out
+
+## an ellipse's points round p, its long half-axis a along f (a unit vector), its short one b across it
+static func oval(p: Vector2, f: Vector2, a: float, b: float, n := 16) -> PackedVector2Array:
+	var s := Vector2(-f.y, f.x); var out := PackedVector2Array()
+	for i in n:
+		var t := TAU * i / n; out.push_back(p + f * (a * cos(t)) + s * (b * sin(t)))
+	return out
+
+## 5-4's airship (1.90.0): its gondola (ToyLiving.GONDOLA_L x GONDOLA_W) a small ellipse at p turned the way it heads (yaw: its
+## bow +z turned about the up axis, as ToyLiving.ship_boxes), never smaller than 10 x 5 units of the 600-pixel map
+static func draw_gondola(ci, p: Vector2, yaw: float, k: float, u: float) -> void:
+	var pts := oval(p, Vector2(sin(yaw), cos(yaw)), maxf(ToyLiving.GONDOLA_L * 0.5 * k, 5.0 * u), maxf(ToyLiving.GONDOLA_W * 0.5 * k, 2.4 * u), 18)
+	ci.draw_colored_polygon(pts, AIRSHIP_C); pts.push_back(pts[0]); ci.draw_polyline(pts, AIRSHIP_EDGE, maxf(1.0, 1.2 * u))
+
+## stage 5-4's nine each a pin of its own shape (1.90.0, the guide's 9.4: never told apart by colour alone), drawn under the
+## dot every foe is on a map (that dot as on every map, so the dots still count the foes): the roly-poly's small head on its
+## round body, the jack-in-the-box a box, the battle top a diamond, the paper crane its spread wings, the nutcracker a tall
+## soldier with his hat's brim, the marionette its control bar and two strings, the ballerina her tutu, the frog its two eyes,
+## the matryoshka (her dot the middle boss's big one) a gold crown. 'r' the dot's radius
+static func living_pin(ci, type: String, p: Vector2, r: float, col: Color, u: float) -> void:
+	var ink := Color(PIN_INK, PIN_INK.a * col.a); var w := maxf(1.0, 1.0 * u); var polys: Array = []; var fill := col
+	match type:
+		"tumbler": polys = [oval(p + Vector2(0.0, -1.25 * r), Vector2(1, 0), 0.6 * r, 0.6 * r, 12)]
+		"jackbox": polys = [PackedVector2Array([p + Vector2(-1.05, -1.05) * r, p + Vector2(1.05, -1.05) * r, p + Vector2(1.05, 1.05) * r, p + Vector2(-1.05, 1.05) * r])]
+		"spintop": polys = [PackedVector2Array([p + Vector2(0.0, -1.5) * r, p + Vector2(1.5, 0.0) * r, p + Vector2(0.0, 1.5) * r, p + Vector2(-1.5, 0.0) * r])]
+		"origami": polys = [PackedVector2Array([p + Vector2(-2.2, -0.2) * r, p + Vector2(0.0, -0.8) * r, p + Vector2(2.2, -0.2) * r, p + Vector2(0.0, 0.7) * r])]
+		"nutcracker": polys = [PackedVector2Array([p + Vector2(-1.0, -1.95) * r, p + Vector2(1.0, -1.95) * r, p + Vector2(1.0, 1.0) * r, p + Vector2(-1.0, 1.0) * r])]
+		"ballerina": polys = [oval(p + Vector2(0.0, 0.2 * r), Vector2(1, 0), 1.9 * r, 0.6 * r, 16)]
+		"bubblefrog": polys = [oval(p + Vector2(-0.62, -0.82) * r, Vector2(1, 0), 0.46 * r, 0.46 * r, 10), oval(p + Vector2(0.62, -0.82) * r, Vector2(1, 0), 0.46 * r, 0.46 * r, 10)]
+		"matryoshka":
+			fill = Color(CROWN, col.a)
+			polys = [PackedVector2Array([p + Vector2(-0.9, -0.55) * r, p + Vector2(-1.05, -1.8) * r, p + Vector2(-0.5, -1.2) * r, p + Vector2(0.0, -2.0) * r,
+				p + Vector2(0.5, -1.2) * r, p + Vector2(1.05, -1.8) * r, p + Vector2(0.9, -0.55) * r])]
+		"marionette":   # (lines, no shape: the bar across over its head, a string down from each end)
+			var bar := [p + Vector2(-1.6, -2.0) * r, p + Vector2(1.6, -2.0) * r]
+			ci.draw_line(bar[0], bar[1], ink, w + 2.0 * u); ci.draw_line(bar[0], bar[1], col, w + 0.6 * u)
+			for sx: float in [-1.0, 1.0]: ci.draw_line(p + Vector2(1.6 * sx, -2.0) * r, p + Vector2(0.7 * sx, -0.7) * r, col, w)
+			return
+	for q: PackedVector2Array in polys:
+		ci.draw_colored_polygon(q, fill); var e := q.duplicate(); e.push_back(q[0]); ci.draw_polyline(e, ink, w)
+	if type == "nutcracker": ci.draw_line(p + Vector2(-1.0, -1.0) * r, p + Vector2(1.0, -1.0) * r, ink, w)   # (his hat's brim)
 
 ## a round glow: rings of colour from the middle out, as the canvas's radial gradient
 static func _radial(ci, c: Vector2, r: float, stops: Array) -> void:
@@ -810,8 +882,10 @@ func legend(live: bool) -> Array:
 		if not toy_track().is_empty(): out.push_back(["rail", "장난감 기차 · 선로", RAIL, ""])
 		out.push_back(["cr", "나무 상자", Color("a7804e"), ""])
 		return out
-	for kd: Array in _kinds(): out.push_back(["en", kd[2], Color(str(kd[1])), ""])
-	if not toy_track().is_empty() and stage == Store.ST_TOY_KITCHEN: out.push_back(["en", "로봇 청소기 · 올라타면 함께 돎", VACUUM, ""])
+	var pins := stage == Store.ST_TOY_LIVING   # (5-4's nine: each its own pin, as on the map, 1.90.0)
+	for kd: Array in _kinds(): out.push_back(["pin" if pins else "en", kd[2], Color(str(kd[1])), str(kd[0]) if pins else ""])
+	if not toy_track().is_empty() and stage == Store.ST_TOY_LIVING: out.push_back(["ship", "장난감 비행선 · 올라타면 함께 돎", Color(str(THEME[stage].wall)), ""])
+	elif not toy_track().is_empty() and stage == Store.ST_TOY_KITCHEN: out.push_back(["en", "로봇 청소기 · 올라타면 함께 돎", VACUUM, ""])
 	elif not toy_track().is_empty() and stage == Store.ST_TOY_YARD: out.push_back(["en", "장난감 트럭 · 올라타면 함께 돎", TRUCK, ""])
 	elif not toy_track().is_empty() and stage == Store.ST_TOY_BATH: out.push_back(["en", "고무 오리 보트 · 올라타면 함께 돎", DUCK, ""])
 	elif not toy_track().is_empty(): out.push_back(["rail", "장난감 기차 · 선로", RAIL, ""])
@@ -836,6 +910,13 @@ func legend_icon(ci, item: Array) -> void:
 			ci.draw_rect(Rect2(1.5, 1.5, 15, 15), col, false, 2.0)
 			if str(item[3]) != "": _text(ci, f_mono, str(item[3]), 9.0, 9.0, 10, col)
 		"en": ci.draw_circle(c, 5.0, col)
+		"pin":   # 5-4's kinds (1.90.0): the pin of the map, a little bigger, its dot over it; the whole of it inside the 18 x 18
+			var pr := 4.2 if str(item[3]) == "matryoshka" else 3.4; var pc := c + Vector2(0.0, 0.45 * pr)
+			living_pin(ci, str(item[3]), pc, pr, col, 1.0); ci.draw_circle(pc, pr, col)
+		"ship":   # 5-4's airship: a piece of its dotted round, its gondola on it
+			ci.draw_multiline(dash_pairs(PackedVector2Array([Vector2(0.0, 9.0), Vector2(18.0, 9.0)]), 3.0, false), Color(PIN_INK, 0.85), 4.0)
+			ci.draw_multiline(dash_pairs(PackedVector2Array([Vector2(0.0, 9.0), Vector2(18.0, 9.0)]), 3.0, false), col, 2.0)
+			draw_gondola(ci, c, PI / 2.0, 1.0, 1.0)
 		"al": ci.draw_arc(c, 5.0, 0, TAU, 20, col, 2.0)
 		"bo": ci.draw_circle(c, 6.5, col); ci.draw_arc(c, 5.5, 0, TAU, 24, Color.WHITE, 2.0)
 		"cr": ci.draw_rect(Rect2(4, 4, 10, 10), col)

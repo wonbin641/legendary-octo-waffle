@@ -93,6 +93,8 @@ static func foes() -> Array:
 	var SHARD := func(k: int) -> String: return "마력 파편 +" + str(k) + " (파티 모두)"
 	var toy := func(t: String, o: Dictionary) -> Dictionary:
 		var e := {"st": ["5", "5-1", "5-2", "5-3"], "name": TY[t].name, "hp": n(TY[t].hp), "speed": ms(TY[t].speed), "pay": TY[t].money}; e.merge(o, true); return e
+	var pm := func(t: String, id: String) -> String: return "×" + num(LivingFoes.part_mult(t, id))   # (5-4: a part's multiplier, as the kind has it)
+	var LC: Dictionary = LivingFoes.COUNTS; var TB: Dictionary = KsTumbler.BUTT; var TS: Dictionary = KsTumbler.SLAM; var NR: Dictionary = KsNutcracker.ROLES; var SQ: Array = KsNutcracker.SQUAD
 	var elf := func(t: String, o: Dictionary) -> Dictionary:
 		var e := {"st": ["6-1"], "name": FK[t].name, "hp": n(FK[t].hp), "speed": ms(FK[t].speed), "pay": FK[t].money}; e.merge(o, true); return e
 	var fiend := func(t: String, o: Dictionary) -> Dictionary:
@@ -152,6 +154,46 @@ static func foes() -> Array:
 			"skill": "가까이에서 보이면 달려와 들이받고, 아니면 쉬지 않고 아무 데로나 달림 (빠를수록 크게 돌고 미끄러짐) · 나를 보면 허리를 돌려 " + num(ToyFoes.GUN_R) + " m 안에서 블래스터를 쏨 (초록 광선) · " + num(ToyFoes.POD_NEAR) + "~" + num(ToyFoes.POD_FAR) + " m 안이면 " + num(ToyFoes.POD_GAP.x) + "~" + num(ToyFoes.POD_GAP.y) + "초마다 등에서 미사일 2발 (높이 솟았다가 휘어 내려와 내 양옆에 떨어짐, 내가 움직이면 조금 따라옴) · " + num(ToyFoes.BOMB_NEAR) + "~" + num(ToyFoes.BOMB_FAR) + " m 안이면 " + num(ToyFoes.BOMB_GAP.x) + "~" + num(ToyFoes.BOMB_GAP.y) + "초마다 은색 폭탄을 던짐 · 나를 보기 전에는 달리다 이따금 경례 · 배터리 나눔: " + num(ToyFoes.SHARE_R) + " m 안의 장난감은 " + num(ToyFoes.SHARE_MUL) + "배 빨리 쏨"}),
 		toy.call("brick", {"arms": "권총", "dmg": "한 발 9 · 2~3발씩, 40 m 안에서 1.2~2.0초마다", "trait": "24명 · 블록 다리 위아래, 카펫의 블록 사이, 장난감 통 곁 · 체력이 1/4 줄 때마다 블록이 하나씩 떨어짐 · 체력이 2/3, 1/3 아래로 내려가면 몸통에 금이 감",
 			"skill": "나를 보기 전에는 서서 이따금 손을 흔들고, 고개를 돌려 둘러보거나 끄덕임 · 벽을 곧장 타고 오름 (10 m까지) · 떨어진 블록을 주우면 1/4 회복, 맞지 않고 나를 못 보는 채로 5초가 지나면 다 회복 · 9~14초마다 앞에 블록 벽을 쌓음 (체력 60, 방 전체 " + str(ToyFoes.WALL_MAX) + "개까지)"}),
+		# stage 5-4: the living room's nine (1.90.0, the owner's guide 9.2): every number read from the kinds' own tables, the
+		# multipliers from their parts (LivingFoes.part_mult), how many of each from where they stand (LivingFoes.COUNTS)
+		toy.call("tumbler", {"st": ["5-4"], "arms": "박치기 · 내려찍기 · 구르는 몸",
+			"dmg": "박치기 " + num(TB.dmg) + " + 밀쳐냄 · 내려찍기 " + num(TS.dmg) + " (반경 " + num(TS.r) + " m, 뛰면 피함) · 구르는 몸에 닿으면 " + num(KsTumbler.ROLL.dmg),
+			"trait": str(LC.tumbler) + "개 · 쓰러지지 않음: 몸통과 머리 " + pm.call("tumbler", "body") + " · 밑동 " + pm.call("tumbler", "base") + " (" + str(roundi(rad_to_deg(KsTumbler.BARE))) + "° 넘게 기울어 나를 볼 때만)",
+			"skill": "총알이 몸을 밀어 흔듦 · 흔들리는 박자에 맞춰 쏘면 공명해 크게 기욺 · " + num(TB.r) + " m 안이면 두 박 젖혔다가 첫 박에 박치기 · 멀리서 " + num(float(TS.wait) / WaltzClock.BAR) + "마디 머물면 세 번 흔들어 내려찍기 · 물에 맞으면 더 오래 흔들림"}),
+		toy.call("jackbox", {"st": ["5-4"], "speed": "제자리", "arms": "가위 팔 끝의 권투 장갑",
+			"dmg": "장갑 " + num(KsJackbox.PUNCH) + " + 밀쳐냄 (" + num(KsJackbox.POP_REACH) + " m까지)",
+			"trait": str(LC.jackbox) + "개 · 닫힌 상자 " + pm.call("jackbox", "box") + " · 튀어나온 광대 머리 " + pm.call("jackbox", "head"),
+			"skill": "보이면 손잡이를 " + num(KsJackbox.CRANK_BARS) + "마디 돌리며 왈츠 첫 다섯 음을 연주하고, 다음 첫 박에 튀어나옴 · 돌리는 동안 손잡이를 " + num(KsJackbox.JAM_HITS) + "번 맞히면 음이 틀리며 " + num(KsJackbox.JAM_BARS) + "마디 걸림 (그동안 상자 ×" + num(KsJackbox.JAM_MULT) + ")"}),
+		toy.call("spintop", {"st": ["5-4"], "arms": "몸통 박치기",
+			"dmg": "돌진 " + num(KsSpintop.DASH_HIT) + " + 밀쳐냄 (" + ms(KsSpintop.DASH) + ")",
+			"trait": str(LC.spintop) + "개 · 회전이 방패: " + num(KsSpintop.S_GUARD) + " 이상이면 고리에 맞은 총알이 튕김 · 위에서 쏘면 스티커 " + pm.call("spintop", "sticker") + " · 비틀거리면 어디든 ×" + num(KsSpintop.WOBBLE_MULT),
+			"skill": "회전은 저절로 줄고 경기장 그릇 안에서 다시 참 · 팽이끼리 부딪히면 둘 다 " + num(KsSpintop.CLASH) + "씩 잃고 튕겨남 · 물에 맞으면 크게 느려짐"}),
+		toy.call("origami", {"st": ["5-4"], "speed": ms(KsOrigami.CRUISE) + " · 내리꽂기 " + ms(KsOrigami.DIVE), "arms": "부리",
+			"dmg": "내리꽂기 " + num(KsOrigami.DIVE_HIT),
+			"trait": str(LC.origami) + "마리, " + str(KsOrigami.FLOCK) + "마리씩 무리 · 한 발이면 펼쳐져 떨어짐 · 창가의 천 마리 학 줄 사이에 숨어 있음",
+			"skill": "V자로 날다가 금빛 선을 긋고 박자에 맞춰 내리꽂음 · 빗나가면 부리가 " + str(KsOrigami.STUCK_BARS) + "마디 박혀 퍼덕임 · 불에 " + num(KsOrigami.FIRE_MULT) + "배, 물에 젖으면 날지 못함"}),
+		toy.call("nutcracker", {"st": ["5-4"], "hp": "북 " + n(NR.drum.hp) + " · 근위병 " + n(NR.guard.hp) + " · 총병 " + n(NR.musket.hp),
+			"speed": ms(KsNutcracker.MARCH) + " (박마다 한 걸음 · 첫 박에 발 구름)", "arms": "줄 달린 코르크 총 · 긴 칼 · 턱",
+			"dmg": "코르크 " + num(KsNutcracker.CORK.dmg) + " (" + num(KsNutcracker.CORK.range) + " m) · 찌르기 " + num(KsNutcracker.LUNGE.dmg) + " · 물기 " + num(KsNutcracker.CHOMP.dmg),
+			"trait": str(LC.nutcracker) + "명, 여섯이 한 분대 (북 " + str(SQ.count("drum")) + " · 근위병 " + str(SQ.count("guard")) + " · 총병 " + str(SQ.count("musket")) + ") · 한 분대는 벽난로 선반 위 · 근위병의 칼은 1·2박에 앞을 막음",
+			"skill": "발을 맞춰 행진 · 북이 한 마디를 울리면 다음 첫 박에 총병이 한꺼번에 쏨 · 북 치는 병사가 쓰러지면 분대가 박자를 잃음 (따로 쏘고 조준이 흐트러짐)"}),
+		toy.call("marionette", {"st": ["5-4"], "arms": "떨어지기 · 팔 돌리기 · 나무 공",
+			"dmg": "떨어지기 " + num(KsMarionette.DROP.dmg) + " · 팔 돌리기 박마다 " + num(KsMarionette.WHIRL.dmg) + " · 공 " + num(KsMarionette.JUGGLE.dmg),
+			"trait": str(LC.marionette) + "개 · 천장 레일의 조종대에 줄 " + str(KsMarionette.STRINGS.size()) + "개로 매달림 · 줄은 한 발에 끊김 · 몸통 " + pm.call("marionette", "body"),
+			"skill": "줄을 한꺼번에 풀어 내 위로 떨어짐 · 끊긴 줄마다 할 수 있는 것이 줄어듦 (손: 공 하나씩, 머리: 조준이 빗나감, 발: 떨어질 자리가 흔들림) · 다섯을 다 끊으면 무너짐"}),
+		toy.call("ballerina", {"st": ["5-4"], "speed": "제자리 (오르골 상자 위)", "arms": "거울 번쩍임",
+			"dmg": "없음 · 거울에 비친 해가 " + num(KsBallerina.GLINT.blind) + "초 동안 눈을 가림 (" + num(KsBallerina.GLINT.cone) + "° 안에서 볼 때만)",
+			"trait": str(LC.ballerina) + "개 · 그녀가 곧 음악: 가장 가까운 발레리나와의 거리로 오르골 소리가 커짐 · 마지막 하나가 쓰러지면 오르골 소리가 그 판 내내 사라짐",
+			"skill": num(KsBallerina.AURA_R) + " m 안의 적을 빠르게 함 · 짧은 사이에 많이 맞으면 뚜껑을 닫음 · 태엽 열쇠를 " + str(KsBallerina.KEY_HITS) + "번 맞히면 " + num(KsBallerina.WOUND.bars) + "마디 동안 멈추고 " + num(KsBallerina.WOUND.mult) + "배로 아픔"}),
+		toy.call("bubblefrog", {"st": ["5-4"], "speed": "한 마디에 한 번 뜀", "arms": "비눗방울 · 큰 방울 · 혀",
+			"dmg": "방울 " + num(KsBubblefrog.FAN.dmg) + " × " + str(KsBubblefrog.FAN.n) + " · 큰 방울에 갇히면 떠오름 (총 " + str(KsBubblefrog.TRAP.shots) + "발로 터뜨림) · 통이 터지면 혀 " + num(KsBubblefrog.TONGUE.dmg),
+			"trait": str(LC.bubblefrog) + "개 · 울음주머니 " + pm.call("bubblefrog", "sac") + " (부풀 때) · 등의 비눗물 통은 " + num(KsBubblefrog.TANK_HP) + " 맞으면 터짐",
+			"skill": "첫 박에 뛰고 작은 방울을 부채꼴로 · 목이 두 박 부푼 뒤 첫 박에 큰 방울 · 갇혀 떠오른 사람은 떨어질 때 다침"}),
+		toy.call("matryoshka", {"st": ["5-4"], "boss": 2, "hp": n(TY.matryoshka.hp) + " (껍데기 다섯: " + ", ".join(KsMatryoshka.SHELLS.map(func(v: float) -> String: return n(v))) + ")",
+			"arms": "내려찍기 · 구르기 · 꽃 부메랑 · 회전 · 야바위 · 도망",
+			"dmg": "내려찍기 " + num(KsMatryoshka.SLAM.dmg) + " (반경 " + num(KsMatryoshka.SLAM.r) + " m, 뛰면 피함) · 구르기 " + num(KsMatryoshka.ROLL.dmg) + " · 꽃 " + num(KsMatryoshka.FLOWERS.dmg) + " × " + str(KsMatryoshka.FLOWERS.n),
+			"trait": "중간보스 · 괘종시계 곁에서 잠듦 · 적 " + str(KsMatryoshka.WAKE.kills) + "개를 쓰러뜨리거나, 그녀를 " + str(KsMatryoshka.WAKE.hits) + "번 맞히거나, " + num(KsMatryoshka.WAKE.near) + " m 안에 들어가거나, 일곱 시 종이 울리면 깨어남 · 깨진 껍데기는 방에 남아 엄폐물이 됨",
+			"skill": "껍데기마다 싸우는 법이 다름: 1 뛰어 내려찍기와 구르기 · 2 꽃 부메랑 · 3 팽이처럼 돌며 총알 튕기기, 그다음 어지러움 · 4 넷으로 나뉘어 섞임 (진짜는 고양이를 안고 자장가를 흥얼거림) · 5 금빛 아기가 가구 밑으로 도망"}),
 		# stage 6-1: the elves of the Silverwood border, and the Archmage
 		elf.call("elf_ranger", {"arms": "연발 석궁", "dmg": "볼트 " + num(Folk.BOLT.dmg) + " · 세 발씩, 2.2~3.2초마다 · 튕긴 볼트 " + num(Folk.TRICK.dmg), "trait": "32명 · 엄폐물 뒤에서 쏨 · 46 m까지 봄", "skill": "나를 볼 수 없으면 거울 껍질 은백양 줄기에 튕겨 모퉁이 너머로 쏨 (4~6.5초마다, " + num(Folk.TRICK.warn) + "초 전에 들어가고 나가는 길이 빛줄로 보임)"}),
 		elf.call("elf_blade", {"arms": "쌍검", "dmg": "베기 " + num(Folk.CUT.dmg) + " (" + num(Folk.CUT.reach) + " m)", "trait": "13명 · 웅크려 매복하다 13 m 안에서 내가 보이면 덤빔 (먼 총소리에는 안 나옴)", "skill": "좌우로 대시하며 다가옴 · 길을 막는 것은 뛰어넘음 · 높은 곳(데크, 탑 갤러리)의 나에게 바람 걸음으로 한 번에 뛰어오름 (" + num(Folk.STEP_UP.min) + "~" + num(Folk.STEP_UP.max) + " m)"}),

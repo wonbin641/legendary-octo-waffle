@@ -37,6 +37,32 @@ static var _ks := {}
 
 static func owns(type: String) -> bool: return type in KINDS
 
+## the first time you meet each kind (1.90.0, the guide's 9.3): its name and the one thing to know, under the crosshair, once
+## per player (seen "foe_" + its type: Main.first_met_line). Apart from Main.FIRST_MET, the men's nine (a final check keeps
+## that table at nine); in the game's own 합니다 tone, at most 40 characters each
+const FIRST_MET := {
+	"tumbler": "오뚝이 · 몸통은 거의 안 아픕니다 · 기울어 드러난 밑동을 쏘세요",
+	"jackbox": "깜짝 상자 · 다섯 음을 다 연주하면 튀어나옵니다",
+	"spintop": "배틀 팽이 · 빨리 돌면 총알이 튕깁니다 · 위에서 쏘세요",
+	"origami": "종이학 · 금빛 선을 따라 내리꽂습니다 · 옆으로 비키세요",
+	"nutcracker": "호두까기 인형 · 북 치는 병사부터 쓰러뜨리세요",
+	"marionette": "꼭두각시 곡예사 · 줄 다섯을 끊으면 무너집니다",
+	"ballerina": "오르골 발레리나 · 오르골 소리를 따라가세요 · 태엽 열쇠가 약점",
+	"bubblefrog": "비눗방울 개구리 · 목이 부풀 때 울음주머니를 쏘세요",
+	"matryoshka": "마트료시카 대모 · 껍데기 다섯 · 진짜는 자장가를 흥얼거립니다",
+}
+
+## what a hit on one of a kind's parts is multiplied by (its PARTS row's "mult"; the marionette's body and head are
+## PARTS_BODY), for the book's cards (Codex.foes): a card never types a multiplier the kind already has. The matryoshka's
+## parts are made with her (KsMatryoshka.rig): her body and head take a hit as it comes on every shell
+static func part_mult(type: String, id: String) -> float:
+	var rows: Array = []
+	if type == "marionette": rows = KsMarionette.PARTS_BODY
+	elif type != "matryoshka" and owns(type): rows = ks(type).PARTS
+	for p: Dictionary in rows:
+		if str(p.id) == id: return float(p.mult)
+	return 1.0
+
 ## the kind's own file: its class (KsTumbler and the rest), each a set of static functions
 static func ks(type: String):
 	match type:
