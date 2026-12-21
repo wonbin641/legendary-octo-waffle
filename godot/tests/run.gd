@@ -15150,11 +15150,14 @@ func _lf_breaks(C: Dictionary) -> void:
 func _lf_seeds(C: Dictionary) -> void:
 	var en: Enemies = C.en; var pl: Player = C.pl; var gm: Game = C.gm; var w: World = C.w; var cam: Camera3D = C.cam; var pr: Proj = C.pr
 	var fills: Array = []; var runs: Array = []; var seeds: Array = []; var info: Array = []
+	var keep_shown := KsMatryoshka._shown
 	for pass_i in 2:
 		seed(7203)
+		KsMatryoshka._shown = false   # (each the session's first meeting with her: in a session's second she wakes as a retry, quicker, as she should)
 		gm.begin(20)
 		var K := w.toy as ToyLiving
 		if K == null:
+			KsMatryoshka._shown = keep_shown
 			check("the same seeds, the same living room (L-33): the room built again", false); return
 		seeds.push_back([LivingFoes.rng.seed, LivingFoes.fx_rng.seed])
 		var fill: Array = []
@@ -15189,6 +15192,7 @@ func _lf_seeds(C: Dictionary) -> void:
 				if int(q[0]) == e.sid and (q[2] as Vector3).distance_to(e.pos) > 0.5: moved += 1
 		out.push_back([pl.hp, pl.pos, hits])
 		runs.push_back(out); info.push_back({"shots": shots, "hits": hits.size(), "taken": snappedf(100000.0 - pl.hp, 0.01), "moved": moved, "hurt": hurt, "fell": fell})
+	KsMatryoshka._shown = keep_shown
 	var first := ""
 	if runs[0] != runs[1]:
 		var a: Array = runs[0]; var b: Array = runs[1]
