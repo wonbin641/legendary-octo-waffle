@@ -115,6 +115,7 @@ const MAP_ROOM := "room"
 const MAP_KITCHEN := "kitchen"
 const MAP_YARD := "yard"
 const MAP_BATHROOM := "bathroom"
+const MAP_LIVING := "living"   # (1.90.0: 5-4's living room; no team mode there, but its graph is the nutcrackers' march: LivingFoes)
 ## the kitchen's waypoints (ToyKitchen): the floor south of the dining table and round it, under the island and north of it;
 ## the dining table, the island's top, the west counter by the fridge, the sink's counter and the stove's; the fridge's top, and
 ## the shelf over the stove (the hood's ledge) and its east end
@@ -180,11 +181,43 @@ const BATH_EDGES := [
 	["sink_mid", "mirror_top", false, "high"], ["mirror_top", "shower_top", false, "high"], ["tub_rim", "tub_north", false, "high"], ["tub_north", "sink_mid", false, "high"],
 	["south_east", "tub_rim", false, "high"], ["shower_mid", "toilet_top", false, "high"],
 ]
+## (1.90.0, the owner's guide for 5-4) the living room's waypoints (ToyLiving): no team mode is offered there (offered() stays
+## stage 9's), but the nutcracker squads march along its floor ways (KsNutcracker), and a team mode would find it ready: the
+## floor's 14 (the south by where you come down, the hall's arch, the piano's and the gramophone's feet, both ends of the sofa,
+## the rug's middle and its north, the window's floor, the toy basket, the console's floor, the clock's foot, the hearth, the
+## south shelf's foot) and up on things (the coffee table, the sofa's seat, the mantel, the two sills, the north shelf's crown,
+## the console's top). Five stand off the guide's own places, where the room as built has something in the way (the test's L-11):
+## the piano's foot (the guide's (38, 0, 44) inside the song books' stair, which runs from z 39 up to the bench: by the bench's
+## west end, every way from it clear of the stair, the bench's legs and the piano's), the south shelf's foot (south to the bench's
+## line, its way to the piano's foot under the bench between its legs), the sofa's west end (the guide's (-38, 0, 20) behind the
+## chaise, its way to the rug's middle through the chaise and its cushions' stair: north of them, by the rug's west edge), the
+## hearth (the guide's (50, 0.8, 0) on the floor before it: up on its slate, west of the bellows) and the window seat (its
+## cushion's top, 15)
+const LIVING_NODES := {
+	"south_mid": Vector3(0, 0, 58), "hall": Vector3(-32, 0, 60), "piano_foot": Vector3(28, 0, 51), "gramo_foot": Vector3(-48, 0, 54),
+	"sofa_west": Vector3(-36, 0, -10), "sofa_east": Vector3(34, 0, 22), "rug_mid": Vector3(-2, 0.25, 0), "rug_north": Vector3(-2, 0.25, -36),
+	"window_floor": Vector3(-56, 0, -14), "basket": Vector3(-40, 0, -56), "console_floor": Vector3(0, 0, -56), "clock_foot": Vector3(46, 0, -50),
+	"hearth": Vector3(54.6, 0.8, -4), "shelf_s_foot": Vector3(54, 0, 51),
+	"coffee_top": Vector3(-4, 7, -17), "sofa_seat": Vector3(-2, 7, 32), "mantel": Vector3(60.5, 19.2, 0), "sill_a": Vector3(-68, 14.4, -30),
+	"sill_b": Vector3(-68, 15.0, 18), "shelf_n_top": Vector3(67, 32, -44), "console_top": Vector3(0, 8, -66),
+}
+## its ways ([from, to, one way, kind]): the floor's (straight and clear a robot's body either side), up onto the tops of things
+## ("high", both ways), the pads and the catapult up one way ("fly"), the fairy lights down one way ("zip")
+const LIVING_EDGES := [
+	["south_mid", "hall"], ["south_mid", "piano_foot"], ["hall", "gramo_foot"], ["gramo_foot", "sofa_west"], ["piano_foot", "sofa_east"],
+	["piano_foot", "shelf_s_foot"], ["shelf_s_foot", "hearth"], ["sofa_west", "rug_mid"], ["sofa_east", "rug_mid"], ["sofa_west", "window_floor"],
+	["rug_mid", "rug_north"], ["rug_mid", "hearth"], ["rug_north", "console_floor"], ["rug_north", "basket"], ["window_floor", "basket"],
+	["console_floor", "clock_foot"], ["clock_foot", "hearth"],
+	["rug_mid", "coffee_top", false, "high"], ["sofa_west", "sofa_seat", false, "high"], ["console_floor", "console_top", false, "high"],
+	["hearth", "mantel", true, "fly"], ["window_floor", "sill_b", true, "fly"], ["rug_north", "sill_a", true, "fly"],
+	["clock_foot", "shelf_n_top", false, "high"], ["shelf_n_top", "coffee_top", true, "zip"],
+]
 static func graph_of(mid: String) -> Array:
 	match mid:
 		MAP_KITCHEN: return [KITCHEN_NODES, KITCHEN_EDGES]
 		MAP_YARD: return [YARD_NODES, YARD_EDGES]
 		MAP_BATHROOM: return [BATH_NODES, BATH_EDGES]
+		MAP_LIVING: return [LIVING_NODES, LIVING_EDGES]
 	return [NODES, EDGES]
 
 func build_graph() -> void:

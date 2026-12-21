@@ -1030,6 +1030,412 @@ SOUNDS = {
     'toy_pillow__1': lambda: pillow_flump(5630, 0.9, 0.9),
 }
 SOUNDS.update(UI)   # (after all the rest: their noise their own, the others' as it was)
+# ---- stage 5-4, the living room (seeds 8200-8399: each sound's noise its own, the others' untouched) ----
+# a clamped-free steel tine (a music box's comb): its bending modes at 1, 6.27, 17.55 and 34.39 times the first
+TINE = [(1.0, 1.0, 0.55), (6.267, 0.22, 0.09), (17.547, 0.06, 0.025), (34.39, 0.02, 0.01)]
+def tine(seed, m, g, d=0.0):
+    """a music box's tine plucked by a pin of the drum: the pin's tick, the steel ringing (the box's wood under it)"""
+    f = NOTE(m)
+    return [NO(seed, 0.003, 'highpass', 6500, 5000, 0.8, 0.35 * g, d), struck(f, TINE, 0.9, 0.5 * g, d, 0.0006),
+            struck(1.0, [(f * 0.5, 0.25, 0.06), (380.0, 0.2, 0.03)], 0.12, 0.25 * g, d, 0.002)]
+def euler(seed, dur=1.6, f0=18.0, f1=90.0, g=1.0):
+    """a top settling (Euler's disk): its rim rolling round faster and faster as it lies down (f0 -> f1 a second), each turn a
+    tick of the rim on the floor and the steel ringing, louder then gone at once as it comes to rest"""
+    out = []; t = 0.0; ph = 0.0; k = 0
+    while t < dur:
+        f = f0 * (f1 / f0) ** (t / dur); ph += f / 1000.0; t += 0.001
+        if ph >= 1.0:
+            ph -= 1.0; a = g * (0.25 + 0.75 * t / dur)
+            out.append(NO(seed + k % 6, 0.003, 'bandpass', 3200, 2600, 1.5, 0.4 * a, t)); k += 1
+    out.append(struck(1240.0, [(1.0, 1.0, 0.5), (2.32, 0.4, 0.25), (4.25, 0.15, 0.1)], dur + 0.4, 0.06 * g, 0.0, 0.3))
+    out.append(NO(seed + 6, 0.02, 'lowpass', 900, 200, 0.8, 0.5 * g, dur))   # (the last slap as it lies flat)
+    return out
+def rundown(seed, g=1.0):
+    """a music box running down (the ballerina felled, 6.9): the drum turning slower and slower, so the notes come further
+    apart; the tines are steel, so each keeps its pitch; at the end a pin stops against a tine and only half plucks it"""
+    out = []; d = 0.0
+    for k, (m, gap) in enumerate([(86, 0.36), (95, 0.42), (93, 0.5), (91, 0.62), (86, 0.8), (88, 1.05)]):
+        out += tine(seed + k, m, g * (1.0 - 0.07 * k), d); d += gap
+    f = NOTE(96)   # (the last: C7, half plucked, the pin resting on the tine buzzes a moment and stops it)
+    out += [NO(seed + 7, 0.003, 'highpass', 6000, 4500, 0.8, 0.2 * g, d), struck(f, [(1.0, 1.0, 0.09), (6.267, 0.2, 0.02)], 0.25, 0.2 * g, d, 0.0006),
+            T('square', f * 0.5, f * 0.5, 0.05, 0.03 * g, d + 0.01)]
+    return out
+# ...the rest of 8.2's table, made the same way (each its own noise; the steady loops go round without a seam)
+def drone(parts, seconds, am=None):
+    """a steady sound for a loop (Snd.loop plays the whole file round and round): each partial (Hz, loudness) moved to a whole
+    number of turns in `seconds`, so the file meets itself without a seam; am(t): its loudness over the loop (whole turns too)"""
+    n = int(round(seconds * SR)); w = [(2 * math.pi * max(1, round(f * seconds)) / n, a) for f, a in parts]
+    return 0.0, [(am(i / SR) if am else 1.0) * sum(a * math.sin(k * i) for k, a in w) for i in range(n)]
+def seamless(seconds, layer, xf=0.06):
+    """a steady noise for a loop, made xf longer than the loop (it starts xf early): that first xf laid under the loop's last xf,
+    the one fading in as the other fades out (at equal power: two noises), so the loop meets itself without a seam. What its
+    loudness and filter do (swept's amp and fc) must go round in whole turns of the loop too"""
+    d, s = layer; n = int(round(seconds * SR)); m = int(round(xf * SR)); out = s[m:m + n]
+    assert len(out) == n, (len(s), n, m)
+    for i in range(m):
+        a = 0.5 * math.pi * (i + 0.5) / m
+        out[n - m + i] = out[n - m + i] * math.cos(a) + s[i] * math.sin(a)
+    return 0.0, out
+def creak(f0, f1, dur, gain, d=0.0, body=((900.0, 1.0, 0.0016), (2300.0, 0.45, 0.0009))):
+    """wood or leather rubbing under load (stick-slip): it catches and slips f0 -> f1 times a second, each slip a tick of the
+    thing's own ring (body: Hz, loudness, how long it rings), the catches a little uneven (a fixed wobble: no random numbers)"""
+    out = []; t = 0.0; k = 0
+    while t < dur:
+        u = t / dur; a = gain * math.sin(math.pi * u) ** 0.5 * (0.8 + 0.2 * math.sin(k * 2.3))
+        out.append(struck(1.0, body, 0.04, a, d + t, 0.0002)); k += 1
+        t += (1.0 + 0.15 * math.sin(k * 1.7) * math.sin(k * 0.61)) / (f0 * (f1 / f0) ** u)
+    return out
+def wobble(f0, f1, dur, gain, rate, depth, d=0.0, fm=0.0, rise=0.05, fall=0.1):
+    """a soft tone that trembles (a soap film stretching, a big bubble's skin): a sine sliding f0 -> f1, its loudness shaken
+    `depth` deep `rate` times a second and its pitch by `fm` (a fraction) with it, swelling in over rise, let go over fall"""
+    n = int(dur * SR); out = [0.0] * n; ph = 0.0
+    for i in range(n):
+        t = i / SR; s = math.sin(2 * math.pi * rate * t)
+        ph += f0 * (f1 / f0) ** (i / n) * (1.0 + fm * s) / SR
+        out[i] = gain * (1.0 - depth * (0.5 - 0.5 * s)) * min(1.0, t / rise, (dur - t) / fall) * math.sin(2 * math.pi * ph)
+    return d, out
+def log_crack(seed, g, hi=1.0, at=(0.0, 0.021, 0.047)):
+    """a dry log splitting in the fire (4.5: on a downbeat, eight sparks thrown): the crack runs through it in three jumps, each
+    a dry click of the wood's own ring (1.5 to 4 kHz, gone in a few milliseconds), the log's body knocked under the first, and
+    the sparks crackling after it (their noise the take's one noise: the clicks are the wood ringing)"""
+    out = [T('sine', 190 * hi, 120 * hi, 0.05, 0.22 * g)]
+    for k, d in enumerate(at):
+        f = (3600.0, 2400.0, 1550.0)[k] * hi; a = (1.0, 0.75, 0.55)[k] * g
+        out.append(struck(1.0, [(f, 1.0, 0.0022), (f * 1.47, 0.6, 0.0015), (f * 0.58, 0.45, 0.004), (f * 2.21, 0.3, 0.001)], 0.04, 0.5 * a, d, 0.00015))
+    return out + crackle(seed, 0.3, 30.0, 0.2 * g, 0.04, 3600.0)
+def piano_key(seed, m, g=1.0):
+    """a key of the toy piano stepped on (3.5; LivingFx.sfx pitches it from G4 to each note of PIANO.scale, so it is never
+    jittered): the felt hammer's dull tap, the short stiff string's partials stretched sharp as a piano's are (the n-th at
+    n x 1.0007^(n*n - 1) of the first, which stays on the note), and the soundboard's wooden body under them"""
+    f = NOTE(m)
+    parts = [(n * 1.0007 ** (n * n - 1), a, tau) for n, a, tau in [(1, 1.0, 0.42), (2, 0.5, 0.26), (3, 0.28, 0.16), (4, 0.15, 0.1)]]
+    return [NO(seed, 0.02, 'lowpass', 1500, 400, 0.8, 0.4 * g), struck(f, parts, 0.9, 0.42 * g, 0.0, 0.0015),
+            struck(1.0, [(170.0, 1.0, 0.05), (305.0, 0.6, 0.035), (540.0, 0.3, 0.02)], 0.25, 0.28 * g, 0.0, 0.002)]
+def turntable(seed, rev=1.8):
+    """the gramophone's turntable going round (Snd.loop): one turn at 33 1/3 rpm is the file (1.8 s: it goes round with the
+    record), its bearing's rumble swelling once a turn (an old warped record), the motor's hum at 120 Hz (the mains, twice)
+    and its overtones, and a scratch on the record ticking under the needle once a turn"""
+    am = lambda t: 0.75 + 0.25 * math.cos(2 * math.pi * t / rev)
+    return [seamless(rev, swept(seed, rev + 0.061, 'lowpass', 0.9, lambda t: 150.0, lambda t: 1.6 * am(t))),
+            drone([(120.0, 0.11), (240.0, 0.05), (360.0, 0.025), (480.0, 0.01)], rev),
+            struck(1.0, [(2600.0, 1.0, 0.0018), (4100.0, 0.5, 0.0012), (1500.0, 0.4, 0.003)], 0.03, 0.2, rev * 0.5, 0.0002)]
+def airship(seed):
+    """the airship's paper propeller and its little motor (Snd.loop, louder as it comes near): three paper blades at 14 turns a
+    second, so 42 soft whups of air a second (the blades not quite alike: the pattern goes round 14 times a second) and their
+    buzz, the motor's whine (504 Hz: its commutator) and its brushes' hiss. 1 s: whole turns of all of it"""
+    def blade(t):   # each pass of a blade, a smooth pulse; the three blades a little different
+        x = t * 42.0; u = x - math.floor(x)
+        return (1.0, 0.8, 0.9)[int(x) % 3] * (0.5 - 0.5 * math.cos(2 * math.pi * u)) ** 2
+    return [seamless(1.0, swept(seed, 1.061, 'bandpass', 0.9, lambda t: 480 + 260 * blade(t), lambda t: 0.6 * (0.25 + 0.75 * blade(t)))),
+            drone([(42.0, 0.05), (84.0, 0.06), (126.0, 0.04), (168.0, 0.025)], 1.0),
+            drone([(504.0, 0.035), (1008.0, 0.015), (1512.0, 0.008)], 1.0, lambda t: 0.85 + 0.15 * math.sin(2 * math.pi * 14.0 * t)),
+            seamless(1.0, swept(seed + 1, 1.061, 'highpass', 0.7, lambda t: 5200.0, lambda t: 0.05 * (0.7 + 0.3 * math.sin(2 * math.pi * 504.0 * t) ** 2)))]
+def hollow_wood(seed, g, hi=1.0):
+    """a shot on a hollow wooden foe (the tumbler, the nutcrackers, the marionettes, the matryoshka): the board's partials
+    (300, 820 and 1,650 Hz: a hollow wooden shell's) and the click of the strike"""
+    return [NO(seed, 0.006, 'bandpass', 3000 * hi, 2000 * hi, 1.2, 0.38 * g),
+            struck(1.0, [(300 * hi, 1.0, 0.035), (820 * hi, 0.6, 0.02), (1650 * hi, 0.35, 0.01)], 0.18, 0.38 * g, 0.0, 0.001)]
+def paper_hit(seed, g, ticks):
+    """a shot through a paper crane: the sheet tearing, a band of noise (2 to 6 kHz) that comes in short crackles as the fibres
+    part one after another (ticks: when, how loud), and the sheet's flap"""
+    def amp(t): return g * (0.2 * math.exp(-t / 0.04) + sum(a * math.exp(-((t - d) / 0.002) ** 2) for d, a in ticks)) * min(1.0, (0.15 - t) / 0.03)
+    return [swept(seed, 0.15, 'bandpass', 0.7, lambda t: 4200 - 1200 * t / 0.15, amp), T('sine', 900, 520, 0.03, 0.12 * g)]
+def tin_hit(seed, g, f):
+    """a shot on thin tinplate (the jack-in-the-box, the spinning tops): its four modes, out of tune with each other as a
+    plate's are, and the high click of the strike"""
+    return [NO(seed, 0.005, 'highpass', 6000, 4200, 0.8, 0.44 * g),
+            struck(1.0, [(f, 1.0, 0.07), (f * 1.62, 0.7, 0.05), (f * 2.37, 0.5, 0.032), (f * 3.31, 0.35, 0.02)], 0.25, 0.26 * g, 0.0, 0.0006)]
+def lacquer_hit(seed, g, hi=1.0):
+    """a shot on lacquered wood (the matryoshka's shells, a nutcracker's shako): the hard glossy skin's bright tock, the wood's
+    low body under it"""
+    return [NO(seed, 0.005, 'bandpass', 4200 * hi, 3200 * hi, 1.5, 0.38 * g),
+            struck(1.0, [(2100 * hi, 1.0, 0.008), (3400 * hi, 0.5, 0.005)], 0.05, 0.22 * g, 0.0, 0.0004),
+            struck(1.0, [(240 * hi, 1.0, 0.04), (610 * hi, 0.55, 0.022), (1180 * hi, 0.25, 0.012)], 0.2, 0.34 * g, 0.001, 0.0012)]
+def tumb_knock(seed, g, m):
+    """a shot on the roly-poly's body (the wrong place, x0.35: 6.3): a hollow egg of thick painted wood, the air in it booming
+    low under its wall's two partials, and the bell inside answering a little (m: G5 or B5, as its rocking rings)"""
+    return [NO(seed, 0.008, 'bandpass', 1500, 900, 1.0, 0.4 * g),
+            struck(1.0, [(165.0, 1.0, 0.05), (430.0, 0.6, 0.03), (980.0, 0.3, 0.014)], 0.2, 0.4 * g, 0.0, 0.0015),
+            struck(NOTE(m), SMALL_BELL, 0.2, 0.09 * g, 0.004, 0.002)]
+def bell_roll(s0, s1, s2):
+    """the roly-poly's brass bell rolling out of its broken shell (6.3): it drops and bounces, each bounce a short ring of the
+    bell (G5) and a tap of the floor, closer and closer together and smaller (as a dropped ball's), then it rolls away over
+    the boards (a low rumble, its pellet rattling inside) and stops"""
+    out = [NO(s1, 0.02, 'bandpass', 2200, 1300, 1.2, 0.45)]; d = 0.0; gap = 0.2; a = 1.0
+    while gap > 0.012:
+        out += [struck(NOTE(79), [(1.0, 1.0, 0.09), (2.0, 0.12, 0.05), (2.76, 0.07, 0.03), (5.4, 0.03, 0.012)], 0.3, 0.3 * a, d, 0.0015),
+                struck(1.0, [(820.0, 1.0, 0.008), (1900.0, 0.4, 0.004)], 0.03, 0.2 * a, d, 0.0004)]
+        d += gap; gap *= 0.72; a *= 0.78
+    return out + [swept(s0, 0.6, 'lowpass', 0.8, lambda t: 380.0, lambda t: 0.55 * math.sin(math.pi * t / 0.6) ** 0.7 * math.exp(-t / 0.5), d - 0.1)] + crackle(s2, 0.55, 22.0, 0.08, d - 0.05, 3000.0)
+def glove(seed, g, hi=1.0):
+    """the jester's boxing glove (6.4: 7 m out in 0.12 s on its scissor arm): the arm's joints clicking as it shoots out, the
+    air the glove pushes ahead of it (a short rush rising as it comes), then the stuffed glove's dull thump (cloth and leather:
+    no click, a low knock and its body)"""
+    out = [swept(seed, 0.14, 'bandpass', 0.8, lambda t: (700 + 1900 * min(1.0, t / 0.1)) * hi, lambda t: 0.5 * g * min(1.0, t / 0.1) ** 2 * math.exp(-max(0.0, t - 0.1) / 0.008))]
+    out += [struck(1.0, [(3100 * hi, 1.0, 0.004), (4700 * hi, 0.5, 0.003)], 0.03, 0.1 * g, d, 0.0003) for d in (0.012, 0.035, 0.058, 0.08)]
+    return out + [T('sine', 170 * hi, 72, 0.12, 0.6 * g, 0.1), struck(1.0, [(240 * hi, 1.0, 0.025), (560 * hi, 0.45, 0.012)], 0.1, 0.4 * g, 0.1, 0.002)]
+def top_whine(seed, rps=60.0):
+    """a battle top spinning (Snd.loop, as loud as its spin): its steel tip hissing on the floor (a high band of noise, the
+    tip's contact rising and falling once a turn) over the body's low hum at its turns a second (60: 3,600 rpm) and overtones"""
+    return [seamless(1.0, swept(seed, 1.061, 'bandpass', 0.9, lambda t: 5200.0, lambda t: 0.25 * (0.8 + 0.2 * math.sin(2 * math.pi * rps * t)))),
+            drone([(rps, 0.16), (2 * rps, 0.12), (3 * rps, 0.07), (4 * rps, 0.04), (5 * rps, 0.02)], 1.0)]
+RING_MODES = [(1.0, 1.0, 0.09), (2.828, 0.5, 0.05), (5.423, 0.25, 0.025), (8.771, 0.12, 0.012)]   # a free ring's bending modes
+def ting(seed, f, g=1.0):
+    """a shot glancing off a top's steel ring (6.5: the ricochet, a sign not a trap): the ring's high ping in its bending modes
+    (n(n*n - 1)/sqrt(n*n + 1) for n = 2..5, over the first's), and the bullet's grazing swish going off"""
+    return [struck(f, [p for p in RING_MODES if f * p[0] < SR * 0.45], 0.25, 0.24 * g, 0.0, 0.0003),
+            swept(seed, 0.12, 'highpass', 0.8, lambda t: 6500 - 20000 * t, lambda t: 0.28 * g * math.exp(-t / 0.03) * min(1.0, (0.12 - t) / 0.02), 0.002)]
+DISC_MODES = [(1.0, 1.0, 0.12), (1.73, 0.55, 0.08), (2.33, 0.45, 0.06), (3.91, 0.25, 0.035), (4.11, 0.2, 0.03)]   # a free disc's: (2,0) (0,1) (3,0) (1,1) (4,0)
+def clash(seed, f1, f2, g=1.0):
+    """two tops meeting (6.5: both lose spin and bounce apart): both steel discs ringing at once in a free disc's modes, a
+    smaller knock as they touch again, and the swish of them flying apart (one noise: the knocks' crack, then the rush)"""
+    def amp(t): return g * (0.9 * math.exp(-t / 0.003) + (0.5 * math.exp(-(t - 0.055) / 0.003) if t >= 0.055 else 0.0) + 0.12 * math.sin(math.pi * t / 0.4) ** 2)
+    return [struck(f1, [p for p in DISC_MODES if f1 * p[0] < SR * 0.45], 0.4, 0.25 * g, 0.0, 0.0003),
+            struck(f2, [p for p in DISC_MODES if f2 * p[0] < SR * 0.45], 0.4, 0.22 * g, 0.0, 0.0003),
+            struck(f1 * 1.04, DISC_MODES[:3], 0.3, 0.1 * g, 0.055, 0.0003), swept(seed, 0.4, 'highpass', 0.7, lambda t: 5000 - 6000 * t, amp)]
+def stamp(seed, g, offs):
+    """the nutcrackers stamping in step (6.7: one stamp a bar, on the downbeat): each wooden boot's clack on the boards, the
+    squad's feet a few milliseconds apart (offs: 2 to 6 ms between them), the floor's thud and ring under them all"""
+    out = [NO(seed, 0.06, 'lowpass', 600, 140, 0.8, 0.55 * g), T('sine', 95, 58, 0.15, 0.4 * g),
+           struck(1.0, [(118.0, 1.0, 0.06), (262.0, 0.5, 0.04)], 0.25, 0.25 * g, 0.0, 0.002)]
+    for k, d in enumerate(offs):
+        h = 1.0 + 0.06 * math.sin(k * 2.1)
+        out.append(struck(1.0, [(720 * h, 1.0, 0.012), (1650 * h, 0.5, 0.006), (330 * h, 0.6, 0.02)], 0.1, 0.2 * g * (1.0 - 0.08 * k), d, 0.0004))
+    return out
+def drum_roll(seed):
+    """the drummer's roll (6.7: the whole bar before the volley): a toy snare's strokes coming faster and louder over the first
+    two beats, then one hard stroke on the third (the muskets fire on the next downbeat). One noise, the snares, shaped stroke
+    by stroke; under each stroke the tin shell's partials (830, 1,420, 2,210 Hz) and the head's thump"""
+    hits = []; t = 0.0
+    while t < 0.6:
+        hits.append((t, 0.28 + 0.42 * (t / 0.6) ** 1.4)); t += 1.0 / (14.0 + 10.0 * t / 0.6)
+    hits.append((2.0 / 3.0, 1.0))
+    def amp(t): return 0.9 * sum(a * math.exp(-(t - d) / 0.03) for d, a in hits if d <= t) * min(1.0, (1.0 - t) / 0.05)
+    out = [swept(seed, 1.0, 'bandpass', 0.6, lambda t: 4200.0, amp)]
+    for d, a in hits:
+        out += [struck(1.0, [(830.0, 1.0, 0.05), (1420.0, 0.6, 0.04), (2210.0, 0.4, 0.03)], 0.2, 0.18 * a, d, 0.0004), T('sine', 205, 150, 0.06, 0.25 * a, d)]
+    return out
+BAR_MODES = [(1.0, 1.0, 0.12), (2.756, 0.6, 0.07), (5.404, 0.35, 0.04), (8.933, 0.2, 0.025)]   # a free bar's bending modes (v_chime's rods)
+def clang(seed, f, g=1.0):
+    """thin steel struck (6.7: a guard's sabre turning a bullet on beats 1 and 2, a shot on the tin trimmings): the blade's
+    partials ringing as a free bar's, and the strike's click"""
+    return [NO(seed, 0.006, 'highpass', 5500, 3800, 0.8, 0.47 * g), struck(f, [p for p in BAR_MODES if f * p[0] < SR * 0.45], 0.3, 0.25 * g, 0.0, 0.0004)]
+def string_snap(seed, f, g=1.0):
+    """a marionette's string cut by a shot (6.8): the taut string's sharp crack and its 'ting', falling as the tension goes
+    (f: each string its own pitch)"""
+    return [NO(seed, 0.004, 'highpass', 6000, 4000, 0.8, 0.75 * g), T('triangle', f, f * 0.55, 0.12, 0.42 * g), T('sine', f * 2.01, f * 1.1, 0.08, 0.16 * g),
+            T('sine', f * 3.02, f * 1.65, 0.05, 0.05 * g)]
+def clack(seed, g, hits):
+    """a marionette's wooden limbs knocking together (6.8): two or three small blocks' dry clacks (hits: when, pitch, how
+    loud), the first one's strike in the noise"""
+    return [NO(seed, 0.006, 'bandpass', 3000, 2200, 1.3, 0.45 * g)] + [struck(1.0, [(f, 1.0, 0.01), (f * 2.41, 0.45, 0.005), (f * 0.55, 0.35, 0.014)], 0.06, 0.4 * a * g, d, 0.0003) for d, f, a in hits]
+def juggle(seed, g, f):
+    """a marionette's wooden ball thrown up or caught (6.8): a small solid ball's high tock on the wooden hand"""
+    return [NO(seed, 0.004, 'bandpass', 3800, 2800, 1.5, 0.35 * g), struck(1.0, [(f, 1.0, 0.012), (f * 2.7, 0.35, 0.005), (f * 0.62, 0.3, 0.02)], 0.15, 0.4 * g, 0.0, 0.0004)]
+def hop(seed, g, hi=1.0):
+    """the bubble frog hopping (6.10: one hop a bar, on the downbeat): its springy rubber body's 'pong' as it leaves the floor
+    (rising), and its tin feet landing"""
+    return [T('sine', 300 * hi, 620 * hi, 0.07, 0.4 * g), T('sine', 600 * hi, 1240 * hi, 0.04, 0.08 * g), NO(seed, 0.02, 'bandpass', 1900 * hi, 1100 * hi, 1.0, 0.45 * g, 0.11),
+            struck(1.0, [(1050 * hi, 1.0, 0.025), (1700 * hi, 0.6, 0.018), (2480 * hi, 0.35, 0.012)], 0.09, 0.3 * g, 0.11, 0.0006)]
+def bub_pop(seed, f, g=1.0):
+    """a bubble bursting (6.10): the film's tiny snap, a short 'pop' (f: three sizes, three pitches), a droplet's plip rising"""
+    return [NO(seed, 0.004, 'highpass', 5000, 3500, 0.8, 0.5 * g), T('sine', f, f * 0.6, 0.03, 0.35 * g), T('sine', f * 1.6, f * 2.4, 0.03, 0.1 * g, 0.035)]
+def flower(seed, g, rps):
+    """a painted wooden flower thrown like a boomerang (6.11, shell 2: on beats 1-2-3): its three petals beating the air (rps
+    turns a second: 3 x rps whirrs a second), coming in and going past (louder and a little higher, then lower)"""
+    def amp(t): return g * math.sin(math.pi * t / 0.3) ** 1.5 * (0.35 + 0.65 * (0.5 + 0.5 * math.cos(2 * math.pi * 3 * rps * t)) ** 2)
+    return [swept(seed, 0.3, 'bandpass', 1.2, lambda t: 760 + 320 * math.sin(math.pi * t / 0.3) - 160 * t / 0.3, amp)]
+def mat_spin(seed):
+    """the matryoshka's third shell spinning like a top (6.11, Snd.loop): the big wooden body's hum swelling 4 times a second as
+    her painted bulk turns, and the floor's friction under her rim"""
+    am = lambda t: 0.8 + 0.2 * math.sin(2 * math.pi * 4.0 * t)
+    return [drone([(58.0, 0.22), (116.0, 0.14), (174.0, 0.07), (232.0, 0.03)], 1.0, am),
+            seamless(1.0, swept(seed, 1.061, 'bandpass', 0.8, lambda t: 900 + 200 * math.sin(2 * math.pi * 4.0 * t), lambda t: 0.5 * am(t)))]
+LIVING = {
+    # the beat a warning counts down (LivingFx.telegraph): the clock's escapement and a small bell at D6, in the waltz's key
+    'toy_lv_warn_tick': lambda: [NO(8200, 0.004, 'highpass', 5200, 3800, 0.8, 0.5), struck(NOTE(86), [(1.0, 1.0, 0.05), (2.76, 0.25, 0.02)], 0.12, 0.18, 0.0, 0.0008),
+                                 NO(8201, 0.012, 'bandpass', 2400, 1600, 2.0, 0.25, 0.002)],
+    # the record skipping (the matryoshka's shell broken: the boss set jumps a bar, 7.6): the stylus kicked across the groove,
+    # the tone arm's thump, the groove's dust
+    'toy_lv_skip': lambda: [swept(8202, 0.09, 'bandpass', 1.2, lambda t: 5200 - 40000 * t, lambda t: 0.5 * math.exp(-t / 0.03)),
+                            NO(8203, 0.05, 'lowpass', 400, 90, 0.8, 0.6, 0.015)] + crackle(8204, 0.4, 40, 0.18, 0.02, 3800),
+    # the roly-poly's chime ball (it rings each time it rocks), two takes a third apart (G5, B5)
+    'toy_tumb_bell': lambda: [struck(NOTE(79), SMALL_BELL, 1.1, 0.45, 0.0, 0.002), NO(8210, 0.008, 'bandpass', 3000, 2200, 1.5, 0.2),
+                              struck(1.0, [(290.0, 1.0, 0.04), (760.0, 0.4, 0.02)], 0.1, 0.25, 0.004, 0.002)],
+    'toy_tumb_bell__1': lambda: [struck(NOTE(83), SMALL_BELL, 1.1, 0.42, 0.0, 0.002), NO(8211, 0.008, 'bandpass', 3200, 2300, 1.5, 0.2),
+                                 struck(1.0, [(300.0, 1.0, 0.04), (790.0, 0.4, 0.02)], 0.1, 0.25, 0.004, 0.002)],
+    # the jack-in-the-box's tune, a tine at D5 (LivingFx.sfx pitches it to each note of the motif: 7.3 / 6.4)
+    'toy_jack_tine': lambda: tine(8220, 74, 1.0),
+    # the lid flying open: the latch's snap and the lid's knock on its hinge (the spring is toy_jack_boing, at the same moment)
+    'toy_jack_pop': lambda: [NO(8221, 0.005, 'highpass', 5000, 3500, 0.8, 0.7), struck(1.0, [(520.0, 1.0, 0.03), (1340.0, 0.5, 0.015)], 0.08, 0.5, 0.002, 0.001),
+                             NO(8222, 0.03, 'lowpass', 900, 250, 0.8, 0.35, 0.004)],
+    # the jack on his spring: a coil spring's boing, its pitch sliding down as it settles, a buzz of the coils touching
+    'toy_jack_boing': lambda: [T('sine', 420, 150, 0.45, 0.35), T('sine', 840, 310, 0.3, 0.08), T('triangle', 210, 95, 0.5, 0.18, 0.005),
+                               swept(8223, 0.3, 'bandpass', 3.0, lambda t: 2300 - 2500 * t, lambda t: 0.06 * math.exp(-t / 0.08) * (1.0 + math.sin(t * 2 * math.pi * 38.0)))],
+    # the spinning top lying down at last (it falls on its side: then it can be shot apart, 6.5)
+    'toy_top_euler': lambda: euler(8232, 1.6, 18.0, 90.0, 2.5),
+    # paper wings: a flock of folded cranes taking off (a dry rustle, crinkles)
+    'toy_crane_rustle': lambda: [swept(8240, 0.5, 'bandpass', 0.8, lambda t: 2600 + 900 * math.sin(t * 31.0), lambda t: 0.22 * min(1.0, t / 0.05) * math.exp(-t / 0.22))]
+                                + crackle(8241, 0.45, 70, 0.3, 0.0, 3000),
+    # the nutcracker's cork gun: the cork's pop (a low thup falling), the air after it, the string snapping it back
+    'toy_nut_cork_pop': lambda: [T('sine', 380, 120, 0.06, 0.7), NO(8250, 0.01, 'bandpass', 1400, 700, 1.2, 0.8), NO(8251, 0.12, 'highpass', 3500, 2500, 0.7, 0.15, 0.008),
+                                 struck(1.0, [(1900.0, 1.0, 0.01)], 0.03, 0.15, 0.09, 0.001)],
+    # the ballerina's box running down (6.9)
+    'toy_bal_rundown': lambda: rundown(8282, 1.0),
+    # the matryoshka's halves meeting (her entrance, 6.11): two big lacquered wooden shells, hollow, the air in them thumping
+    'toy_mat_clunk': lambda: [NO(8310, 0.01, 'bandpass', 1800, 1100, 1.0, 0.6), struck(1.0, [(180.0, 1.0, 0.09), (410.0, 0.6, 0.05), (770.0, 0.35, 0.025), (1250.0, 0.2, 0.012)], 0.3, 0.6, 0.0, 0.0015),
+                              T('sine', 110, 72, 0.22, 0.45), NO(8311, 0.08, 'lowpass', 600, 150, 0.8, 0.35, 0.006)],
+    # a porcelain figure struck (the ballerina, the shells' painted faces): a bright clink, its high partials far apart
+    'toy_lv_hit_porcelain': lambda: [NO(8334, 0.004, 'highpass', 7000, 5000, 0.8, 0.5), struck(1.0, [(2900.0, 1.0, 0.06), (5230.0, 0.5, 0.035), (7650.0, 0.25, 0.02)], 0.2, 0.35, 0.0, 0.0005)],
+    # ---- the rest of 8.2's table, made the same way ----
+    # the takes the recipes above leave to make: two more porcelain clinks (struck elsewhere: other modes), a second flock
+    # taking off, two more corks (each musket's bore a little different). (8352-8357: seeds of the spare 8352-8379)
+    'toy_lv_hit_porcelain__1': lambda: [NO(8333, 0.004, 'highpass', 6500, 4700, 0.8, 0.5), struck(1.0, [(2650.0, 1.0, 0.065), (4980.0, 0.55, 0.04), (7300.0, 0.2, 0.022)], 0.2, 0.35, 0.0, 0.0005)],
+    'toy_lv_hit_porcelain__2': lambda: [NO(8335, 0.004, 'highpass', 7400, 5300, 0.8, 0.5), struck(1.0, [(3200.0, 1.0, 0.05), (5450.0, 0.45, 0.03), (8400.0, 0.3, 0.017)], 0.2, 0.35, 0.0, 0.0005)],
+    'toy_crane_rustle__1': lambda: [swept(8352, 0.5, 'bandpass', 0.8, lambda t: 2900 + 1100 * math.sin(t * 27.0 + 1.0), lambda t: 0.2 * min(1.0, t / 0.04) * math.exp(-t / 0.24))]
+                                   + crackle(8353, 0.45, 80, 0.28, 0.0, 3400),
+    'toy_nut_cork_pop__1': lambda: [T('sine', 350, 112, 0.06, 0.7), NO(8354, 0.01, 'bandpass', 1300, 650, 1.2, 0.8), NO(8355, 0.12, 'highpass', 3300, 2400, 0.7, 0.15, 0.008),
+                                    struck(1.0, [(1750.0, 1.0, 0.01)], 0.03, 0.15, 0.1, 0.001)],
+    'toy_nut_cork_pop__2': lambda: [T('sine', 410, 128, 0.055, 0.7), NO(8356, 0.01, 'bandpass', 1500, 760, 1.2, 0.8), NO(8357, 0.12, 'highpass', 3700, 2600, 0.7, 0.15, 0.008),
+                                    struck(1.0, [(2050.0, 1.0, 0.01)], 0.03, 0.15, 0.085, 0.001)],
+    # the room: the fireplace's log cracking on a downbeat (two takes), the bellows' puff, a piano key, the gramophone, the airship
+    'toy_lv_crack': lambda: log_crack(8205, 1.0),
+    'toy_lv_crack__1': lambda: log_crack(8206, 0.9, 0.88, (0.0, 0.016, 0.052)),
+    # the bellows puffing you onto the mantel (3.5): its leather folds creaking as it squeezes, the air rushing out of its nozzle
+    # (rising 400 -> 1,500 Hz as it squeezes, falling as it empties), its boards knocking together at the end
+    'toy_lv_bellows': lambda: [swept(8207, 1.2, 'bandpass', 1.1, lambda t: 400 + 1100 * min(1.0, t / 0.3) ** 0.8 - 400 * max(0.0, t - 0.3) / 0.9,
+                                     lambda t: 0.7 * min(1.0, t / 0.05) * math.exp(-max(0.0, t - 0.3) / 0.22) * min(1.0, (1.2 - t) / 0.1))]
+                              + creak(70.0, 140.0, 0.3, 0.12, 0.0, ((620.0, 1.0, 0.003), (1450.0, 0.5, 0.0018), (2600.0, 0.2, 0.001)))
+                              + [struck(1.0, [(260.0, 1.0, 0.03), (690.0, 0.5, 0.015), (1340.0, 0.25, 0.008)], 0.15, 0.35, 0.31, 0.001), T('sine', 120, 70, 0.1, 0.3, 0.31)],
+    'toy_lv_key': lambda: piano_key(8208, 67, 0.8),
+    'toy_lv_turntable': lambda: turntable(8209),
+    'toy_lv_airship_prop': lambda: airship(8350),
+    # shots on the foes' stuff (LivingFx.sfx at 0.6, three takes each): hollow wood, paper, tin, lacquer
+    'toy_lv_hit_wood': lambda: hollow_wood(8330, 1.0),
+    'toy_lv_hit_wood__1': lambda: hollow_wood(8331, 0.95, 0.93),
+    'toy_lv_hit_wood__2': lambda: hollow_wood(8332, 0.95, 1.08),
+    'toy_lv_hit_paper': lambda: paper_hit(8336, 0.5, [(0.002, 1.0), (0.011, 0.7), (0.019, 0.85), (0.031, 0.5), (0.043, 0.6), (0.06, 0.35), (0.082, 0.25)]),
+    'toy_lv_hit_paper__1': lambda: paper_hit(8337, 0.5, [(0.002, 1.0), (0.008, 0.6), (0.022, 0.8), (0.027, 0.45), (0.05, 0.55), (0.071, 0.3)]),
+    'toy_lv_hit_paper__2': lambda: paper_hit(8338, 0.55, [(0.002, 0.9), (0.014, 0.9), (0.025, 0.5), (0.037, 0.7), (0.049, 0.4), (0.066, 0.45), (0.09, 0.2)]),
+    'toy_lv_hit_tin': lambda: tin_hit(8339, 1.0, 1180.0),
+    'toy_lv_hit_tin__1': lambda: tin_hit(8340, 0.95, 1090.0),
+    'toy_lv_hit_tin__2': lambda: tin_hit(8341, 0.95, 1290.0),
+    'toy_lv_hit_lacquer': lambda: lacquer_hit(8342, 1.0),
+    'toy_lv_hit_lacquer__1': lambda: lacquer_hit(8343, 0.95, 0.92),
+    'toy_lv_hit_lacquer__2': lambda: lacquer_hit(8344, 0.95, 1.09),
+    # the roly-poly (6.3): a shot on its body, its slam, its shell cracking open, its bell rolling out
+    'toy_tumb_knock': lambda: tumb_knock(8212, 1.0, 79),
+    'toy_tumb_knock__1': lambda: tumb_knock(8213, 0.95, 83),
+    # ...its slam on the fourth downbeat: the heavy egg's thump on the floor (about 60 Hz), the boards ringing, its bell
+    'toy_tumb_slam': lambda: [T('sine', 75, 52, 0.4, 0.65), NO(8214, 0.12, 'lowpass', 700, 120, 0.7, 0.6),
+                              struck(1.0, [(118.0, 1.0, 0.12), (262.0, 0.5, 0.07), (470.0, 0.3, 0.04), (890.0, 0.15, 0.02)], 0.5, 0.45, 0.004, 0.002),
+                              struck(NOTE(79), SMALL_BELL, 0.6, 0.26, 0.01, 0.002), struck(NOTE(83), SMALL_BELL, 0.6, 0.14, 0.03, 0.002)],
+    # ...felled: the thick paint and wood splitting at the seam (a sharp crack, the shell's knock), flakes and splinters after
+    'toy_tumb_crack': lambda: [NO(8215, 0.012, 'highpass', 5200, 2500, 0.7, 0.9), struck(1.0, [(1900.0, 1.0, 0.004), (2900.0, 0.6, 0.003), (1150.0, 0.5, 0.006)], 0.04, 0.45, 0.0, 0.0002),
+                               struck(1.0, [(210.0, 1.0, 0.06), (540.0, 0.55, 0.035), (1120.0, 0.25, 0.015)], 0.3, 0.45, 0.002, 0.0015)]
+                              + [struck(1.0, [(f, 1.0, 0.012), (f * 2.3, 0.4, 0.006)], 0.06, a, d, 0.0005) for f, a, d in ((1700.0, 0.3, 0.16), (1250.0, 0.25, 0.23), (2100.0, 0.18, 0.31), (1500.0, 0.12, 0.4))]
+                              + crackle(8216, 0.35, 28.0, 0.25, 0.05, 2600.0),
+    'toy_tumb_roll': lambda: bell_roll(8217, 8218, 8219),
+    # the jack-in-the-box (6.4): the glove, the lid shut, the crank jammed
+    'toy_jack_punch': lambda: glove(8224, 1.0),
+    'toy_jack_punch__1': lambda: glove(8225, 0.95, 0.9),
+    # ...the jester pushed down and shut in: his spring squeezed (its coils' boing rising as it shortens), the tin lid's clack, the latch
+    'toy_jack_shut': lambda: [T('sine', 160, 330, 0.16, 0.2), T('triangle', 320, 660, 0.12, 0.05), NO(8226, 0.03, 'bandpass', 1500, 800, 1.0, 0.42, 0.15),
+                              struck(1.0, [(430.0, 1.0, 0.03), (1120.0, 0.6, 0.015), (2300.0, 0.3, 0.008)], 0.12, 0.34, 0.15, 0.001),
+                              struck(1.0, [(3300.0, 1.0, 0.004), (5100.0, 0.5, 0.003)], 0.03, 0.19, 0.21, 0.0002)],
+    # ...its crank hit twice: the brass gear's teeth catching (a clunk), skidding, and catching again
+    'toy_jack_jam': lambda: [NO(8227, 0.025, 'bandpass', 1800, 900, 1.2, 0.6), struck(1.0, [(620.0, 1.0, 0.03), (1490.0, 0.6, 0.018), (2650.0, 0.35, 0.01)], 0.15, 0.4, 0.0, 0.0008),
+                             swept(8228, 0.14, 'bandpass', 2.5, lambda t: 2400 - 900 * t / 0.14, lambda t: 0.25 * abs(math.sin(t * 2 * math.pi * 55.0)) * math.exp(-t / 0.06) * min(1.0, (0.14 - t) / 0.02), 0.04),
+                             NO(8229, 0.03, 'bandpass', 1500, 700, 1.2, 0.64, 0.3), struck(1.0, [(560.0, 1.0, 0.035), (1350.0, 0.6, 0.02), (2400.0, 0.35, 0.012)], 0.18, 0.38, 0.3, 0.0008)],
+    # the battle tops (6.5): spinning, a bullet glancing off the ring, two tops meeting
+    'toy_top_whine': lambda: top_whine(8230),
+    'toy_top_ting': lambda: ting(8231, 1650.0),
+    'toy_top_ting__1': lambda: ting(8380, 1520.0, 0.95),
+    'toy_top_ting__2': lambda: ting(8381, 1790.0, 0.95),
+    'toy_top_clash': lambda: clash(8239, 880.0, 1010.0),
+    'toy_top_clash__1': lambda: clash(8382, 940.0, 1090.0, 0.95),
+    # the paper cranes (6.6): the dive's whistle (rising, the paper's edge fluttering), unfolding, burning, soaked
+    'toy_crane_dive': lambda: [swept(8242, 0.5, 'bandpass', 4.0, lambda t: 900 + 1900 * (t / 0.5) ** 1.5,
+                                     lambda t: 1.2 * (t / 0.5) ** 1.2 * min(1.0, (0.5 - t) / 0.04) * (0.8 + 0.2 * math.sin(t * 2 * math.pi * 34.0)))],
+    'toy_crane_unfold': lambda: [swept(8243, 0.4, 'bandpass', 0.8, lambda t: 2400 + 1400 * math.sin(t * 23.0) ** 2,
+                                       lambda t: sum(a * math.exp(-((t - d) / 0.022) ** 2) for d, a in ((0.03, 0.5), (0.14, 0.38), (0.27, 0.3)))
+                                       * (0.45 + 0.55 * (math.sin(t * 2 * math.pi * 137.0) * math.sin(t * 2 * math.pi * 61.0)) ** 2) * min(1.0, (0.4 - t) / 0.04))],
+    'toy_crane_burn': lambda: [swept(8244, 0.9, 'bandpass', 0.7, lambda t: 300 + 1400 * min(1.0, t / 0.06) * math.exp(-t / 0.35),
+                                     lambda t: 0.9 * min(1.0, t / 0.03) * math.exp(-t / 0.25) * min(1.0, (0.9 - t) / 0.1)), T('sine', 105, 52, 0.3, 0.5)]
+                              + crackle(8245, 0.9, 26.0, 0.3, 0.05, 2800.0),
+    'toy_crane_soak': lambda: [NO(8246, 0.07, 'bandpass', 1100, 480, 0.9, 0.9), T('sine', 260, 120, 0.08, 0.35),
+                               T('sine', 1500, 2300, 0.025, 0.08, 0.1), T('sine', 1900, 2800, 0.02, 0.05, 0.19), T('sine', 1300, 2000, 0.03, 0.06, 0.3)],
+    # the nutcrackers (6.7): stamping in step, the drum roll, the cork's string, the sabre's clang, the jaw, splitting
+    'toy_nut_stamp': lambda: stamp(8252, 1.0, (0.0, 0.003, 0.007, 0.01, 0.016, 0.02)),
+    'toy_nut_stamp__1': lambda: stamp(8253, 0.95, (0.0, 0.004, 0.006, 0.011, 0.014, 0.019)),
+    'toy_nut_drum_roll': lambda: drum_roll(8254),
+    # ...the cork's string snapping taut and pulling it home: the string's twang, slackening; the cork knocking into the muzzle
+    'toy_nut_string_yank': lambda: [T('triangle', 260, 235, 0.14, 0.3), T('sine', 520, 470, 0.1, 0.12), T('sine', 780, 705, 0.06, 0.06),
+                                    NO(8255, 0.006, 'bandpass', 2600, 1900, 1.5, 0.45, 0.12), struck(1.0, [(1350.0, 1.0, 0.008), (2900.0, 0.4, 0.004)], 0.05, 0.3, 0.12, 0.0005)],
+    'toy_nut_clang': lambda: clang(8256, 1420.0),
+    'toy_nut_clang__1': lambda: clang(8257, 1610.0, 0.95),
+    # ...its jaw snapping shut: the wooden jaws' hard clack and the head's knock, the hinge pin rattling after
+    'toy_nut_chomp': lambda: [NO(8258, 0.008, 'bandpass', 2600, 1700, 1.2, 0.8), struck(1.0, [(880.0, 1.0, 0.018), (1960.0, 0.6, 0.01), (3300.0, 0.3, 0.005), (410.0, 0.5, 0.03)], 0.25, 0.5, 0.0, 0.0003),
+                              T('sine', 150, 90, 0.08, 0.35), struck(1.0, [(3900.0, 1.0, 0.006), (5600.0, 0.5, 0.004)], 0.04, 0.15, 0.012, 0.0003), struck(1.0, [(3700.0, 1.0, 0.005)], 0.03, 0.08, 0.03, 0.0003)],
+    # ...felled: the first crack and the body's knock, the grain tearing fibre by fibre down its length, three pieces down
+    # (the jaw, the shako, a half) and the splinters
+    'toy_nut_split': lambda: [NO(8260, 0.01, 'highpass', 4800, 2500, 0.7, 0.8), struck(1.0, [(240.0, 1.0, 0.05), (610.0, 0.55, 0.03), (1300.0, 0.3, 0.015)], 0.3, 0.45, 0.0, 0.001),
+                              swept(8259, 0.2, 'bandpass', 1.0, lambda t: 1800 - 3000 * t,
+                                    lambda t: 0.5 * (0.45 + 0.55 * (math.sin(t * 2 * math.pi * 83.0) * math.sin(t * 2 * math.pi * 31.0)) ** 2) * min(1.0, t / 0.005, (0.2 - t) / 0.03) * math.exp(-t / 0.07), 0.006)]
+                             + [struck(1.0, [(f, 1.0, 0.02), (f * 2.3, 0.4, 0.01), (f * 0.52, 0.5, 0.03)], 0.12, a, d, 0.0006) for f, a, d in ((900.0, 0.3, 0.2), (1250.0, 0.25, 0.28), (700.0, 0.3, 0.37))]
+                             + crackle(8261, 0.3, 22.0, 0.18, 0.12, 2400.0),
+    # the marionettes (6.8): a string cut (each string its own pitch), wooden limbs, the whirl, the juggling balls
+    'toy_mar_snap': lambda: string_snap(8270, 980.0),
+    'toy_mar_snap__1': lambda: string_snap(8271, 1240.0),
+    'toy_mar_snap__2': lambda: string_snap(8272, 1530.0),
+    'toy_mar_clack': lambda: clack(8273, 1.0, [(0.0, 1450.0, 1.0), (0.055, 1700.0, 0.7), (0.12, 1300.0, 0.45)]),
+    'toy_mar_clack__1': lambda: clack(8274, 1.0, [(0.0, 1600.0, 1.0), (0.07, 1350.0, 0.6)]),
+    'toy_mar_clack__2': lambda: clack(8275, 1.0, [(0.0, 1300.0, 1.0), (0.04, 1550.0, 0.8), (0.1, 1800.0, 0.4)]),
+    # ...arms out, spinning (one turn a beat, two arms: six rushes of air a second, rising and falling with them)
+    'toy_mar_whirl': lambda: [swept(8276, 0.8, 'bandpass', 1.0, lambda t: 500 + 1300 * abs(math.sin(t * math.pi * 6.0)),
+                                    lambda t: 0.6 * abs(math.sin(t * math.pi * 6.0)) ** 2 * min(1.0, t / 0.1, (0.8 - t) / 0.1))],
+    'toy_mar_juggle': lambda: juggle(8277, 1.0, 1250.0),
+    'toy_mar_juggle__1': lambda: juggle(8278, 0.9, 1420.0),
+    # the music-box ballerina (6.9): the mirror finding you (five glassy notes coming in one after another over 0.75 s, up the
+    # G major chord, a hiss rising with them), its flash, the lid shut
+    'toy_bal_shimmer': lambda: [struck(NOTE(m), [(1.0, 1.0, 0.6), (2.0, 0.12, 0.25)], 0.75 - d, 0.06 + 0.03 * k, d, 0.08) for k, (m, d) in enumerate(((86, 0.0), (91, 0.13), (95, 0.26), (98, 0.39), (103, 0.52)))]
+                               + [swept(8280, 0.75, 'highpass', 0.7, lambda t: 5000 + 3500 * t / 0.75, lambda t: 0.12 * (t / 0.75) ** 2 * min(1.0, (0.75 - t) / 0.03))],
+    'toy_bal_glint': lambda: [struck(NOTE(98), [(1.0, 1.0, 0.08), (2.76, 0.4, 0.04)], 0.3, 0.3, 0.0, 0.0004), struck(NOTE(103), [(1.0, 1.0, 0.06), (2.0, 0.3, 0.03)], 0.25, 0.18, 0.004, 0.0004),
+                              swept(8281, 0.3, 'highpass', 0.7, lambda t: 7500 - 3000 * t / 0.3, lambda t: 0.4 * math.exp(-t / 0.07) * min(1.0, t / 0.004, (0.3 - t) / 0.04))],
+    # ...its lid shut (60 damage in a second): the little brass hinge, the lid down on the velvet (a soft tap)
+    'toy_bal_lid': lambda: [T('sawtooth', 2100, 1700, 0.07, 0.035), T('sine', 4200, 3500, 0.05, 0.025),
+                            NO(8288, 0.05, 'lowpass', 900, 250, 0.8, 0.55, 0.08), T('sine', 210, 120, 0.12, 0.35, 0.08), struck(1.0, [(520.0, 1.0, 0.02), (1250.0, 0.4, 0.01)], 0.2, 0.18, 0.08, 0.002)],
+    # the bubble frog (6.10): the hop, the tongue's slap (a rubber band out and back, wet), blowing, a bubble's pop, the giant
+    # bubble's wobbling skin, caught in one (the room's sound closing to a murmur)
+    'toy_frog_hop': lambda: hop(8290, 1.0),
+    'toy_frog_hop__1': lambda: hop(8291, 0.95, 0.9),
+    'toy_frog_tongue': lambda: [T('triangle', 520, 190, 0.22, 0.28), T('sine', 1040, 380, 0.1, 0.08), NO(8292, 0.05, 'bandpass', 1400, 600, 1.1, 0.8, 0.06), T('sine', 320, 160, 0.05, 0.3, 0.06)],
+    'toy_bub_blow': lambda: [swept(8293, 0.8, 'bandpass', 5.0, lambda t: (900 + 500 * t / 0.8) * (1.0 + 0.03 * math.sin(t * 2 * math.pi * 7.0)), lambda t: 1.4 * min(1.0, t / 0.12) * min(1.0, (0.8 - t) / 0.15)),
+                             wobble(150, 230, 0.8, 0.15, 11.0, 0.6, 0.0, 0.02, 0.2, 0.15)],
+    'toy_bub_pop': lambda: bub_pop(8294, 900.0),
+    'toy_bub_pop__1': lambda: bub_pop(8295, 1250.0),
+    'toy_bub_pop__2': lambda: bub_pop(8296, 1650.0),
+    'toy_bub_giant': lambda: [wobble(85, 70, 1.2, 0.4, 3.0, 0.5, 0.0, 0.04, 0.25, 0.25), wobble(170, 140, 1.2, 0.12, 2.3, 0.6, 0.0, 0.03, 0.25, 0.25),
+                              swept(8297, 1.2, 'lowpass', 0.8, lambda t: 350 + 120 * math.sin(t * 2 * math.pi * 3.2),
+                                    lambda t: 0.6 * min(1.0, t / 0.2) * min(1.0, (1.2 - t) / 0.2) * (0.7 + 0.3 * math.sin(t * 2 * math.pi * 2.6)))],
+    'toy_bub_trap': lambda: [swept(8298, 0.6, 'lowpass', 0.7, lambda t: 7000 * (400 / 7000) ** min(1.0, t / 0.35), lambda t: 0.7 * min(1.0, t / 0.03) * math.exp(-t / 0.3) * min(1.0, (0.6 - t) / 0.1)),
+                             T('sine', 120, 70, 0.4, 0.35, 0.05), wobble(240, 200, 0.5, 0.06, 4.0, 0.5, 0.05)],
+    # the matryoshka (6.11): a shell opening at the waist (the two halves' wooden lips dragging as they twist, then the hollow
+    # doll's 'pop' as the top lifts off), rolling at you, her painted flowers, her spinning shell
+    'toy_mat_split': lambda: creak(45.0, 95.0, 0.32, 0.12, 0.0, ((420.0, 1.0, 0.004), (980.0, 0.5, 0.0022), (2100.0, 0.25, 0.0012)))
+                             + [swept(8312, 0.32, 'bandpass', 1.2, lambda t: 2600.0, lambda t: 0.06 * math.sin(math.pi * t / 0.32)),
+                                T('sine', 180, 92, 0.16, 0.6, 0.36), NO(8313, 0.03, 'bandpass', 1200, 500, 1.0, 0.5, 0.36),
+                                struck(1.0, [(150.0, 1.0, 0.07), (390.0, 0.5, 0.04), (760.0, 0.25, 0.02)], 0.22, 0.4, 0.36, 0.002)],
+    # ...rolling at you: the great shell rumbling over the boards, her rim knocking once a turn, the boards' grit under her
+    'toy_mat_roll': lambda: [swept(8314, 2.0, 'lowpass', 0.8, lambda t: 260 + 80 * math.sin(t * 2 * math.pi * 2.0),
+                                   lambda t: 1.5 * min(1.0, t / 0.25) * min(1.0, (2.0 - t) / 0.3) * (0.75 + 0.25 * math.sin(t * 2 * math.pi * 2.0 - 1.0)))]
+                            + [x for d in (0.05, 0.55, 1.05, 1.55) for x in (T('sine', 80, 52, 0.25, 0.7, d), struck(1.0, [(150.0, 1.0, 0.08), (380.0, 0.5, 0.045), (760.0, 0.25, 0.022)], 0.3, 0.5, d, 0.002))]
+                            + crackle(8315, 1.9, 18.0, 0.09, 0.05, 1800.0, False),
+    'toy_mat_flower': lambda: flower(8316, 1.2, 13.0),
+    'toy_mat_flower__1': lambda: flower(8317, 1.15, 15.0),
+    'toy_mat_spin': lambda: mat_spin(8318),
+}
+SOUNDS.update(LIVING)
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]
 for name in only:

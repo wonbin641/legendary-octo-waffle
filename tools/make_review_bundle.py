@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """다른 AI(또는 사람)에게 코드 리뷰를 맡길 묶음을 build/review/ 에 만듭니다. 파이썬 표준 라이브러리만 씁니다.
   00_REVIEW.md                    안내 (godot/REVIEW.md: 세 버전이 한 코드라는 것, 버전마다 다른 곳, 읽는 법, 부탁할 점)
-  part00_....md ~ part17_....md   분야별 코드 묶음 (파일마다 경로와 코드 블록; AI에게 하나씩 올리기 좋은 크기)
+  part00_....md ~ part19_....md   분야별 코드 묶음 (파일마다 경로와 코드 블록; AI에게 하나씩 올리기 좋은 크기)
                                   CAP보다 큰 묶음은 함수의 경계에서 잘라 part16_tests_1of4.md처럼 나눕니다
   yarr07-code-review.zip          위의 것들과 소스 트리 (godot/의 코드·장면·설정·시험, tools/의 빌드·소리 도구; 소리·음악·글꼴 같은 바이너리는 뺌)
                                   download/에도 같은 것을 씁니다: GitHub Pages에서 내려받는 주소(README.md)
@@ -37,6 +37,14 @@ PARTS = [
     ('stage5_toy_foes', '스테이지 5: 장난감 적',
      '장난감 적 네 종류의 움직임과 기술(toyfoes.gd)과 모습: 플라스틱 군인(toyart.gd), 태엽 로봇(toybot.gd), 조립 블록 피규어(brickart.gd), 액션 피규어(figureart.gd). 그리고 피 대신 부서지는 것(toybreak.gd: 맞은 자국, 물·탄산음료·불이 남기는 것, 쓰러지고 조각나는 모습).',
      [S + 'toyfoes.gd', S + 'toyart.gd', S + 'toybot.gd', S + 'brickart.gd', S + 'figureart.gd', S + 'toybreak.gd']),
+    ('stage5_living_room', '스테이지 5-4: 거실',
+     '그 집의 거실인 스테이지 5-4(안쪽 번호 20, 1.90.0; 해 질 녘). 부딪치는 것·장치(괘종시계, 축음기, 벽난로, 피아노, TV)·길·숨는 곳·상자는 toy_living.gd, 모습은 living_art.gd(roomart.gd를 이어받음)와 그 그림 living_tex.gd, 빛줄기·먼지·TV 빛·벽난로 불처럼 움직이는 것은 living_fx.gd.',
+     [S + 'toy_living.gd', S + 'living_art.gd', S + 'living_tex.gd', S + 'living_fx.gd']),
+    ('stage5_living_foes', '스테이지 5-4: 거실의 적과 왈츠',
+     '거실에서 처음 나오는 장난감 적 아홉(오뚝이, 깜짝 상자, 배틀 팽이, 종이학, 호두까기 인형, 꼭두각시 곡예사, 오르골 발레리나, 비눗방울 개구리, 마트료시카 대모)이 괘종시계의 3/4박자(waltz_clock.gd)에 맞춰 예고하고 치는 것: 아홉의 공통 틀·맞은 부위·멀리 갈수록 줄이는 메시(living_foes.gd), 모습의 바탕(living/keepsake_art.gd, living/ks_base.gd)과 종류마다의 모델·움직임(living/ks_*.gd), 부서짐(living/living_break.gd)과 쏘는 것(living/living_shots.gd). 균형을 보는 봇 셋(tests/living_bots.gd: 잘하는·보통·서툰 플레이어)도 함께.',
+     [S + 'living_foes.gd', S + 'waltz_clock.gd', S + 'living/keepsake_art.gd', S + 'living/ks_base.gd', S + 'living/ks_tumbler.gd', S + 'living/ks_jackbox.gd',
+      S + 'living/ks_spintop.gd', S + 'living/ks_origami.gd', S + 'living/ks_nutcracker.gd', S + 'living/ks_marionette.gd', S + 'living/ks_ballerina.gd',
+      S + 'living/ks_bubblefrog.gd', S + 'living/ks_matryoshka.gd', S + 'living/living_break.gd', S + 'living/living_shots.gd', 'godot/tests/living_bots.gd']),
     ('stage5_toy_guns', '스테이지 5: 장난감 총과 던질 것',
      '장난감 총의 규칙(toys.gd: 같은 여덟 자루를 장난감으로, 그리고 이 스테이지에만 있는 화염방사기)과 방 안을 날아가는 것: 너프 다트(darts.gd), 다트 권총의 다트(pistoldarts.gd), 압정(tacks.gd), 물줄기(squirts.gd), 고무줄(bands.gd). 그리고 근접 공격의 30 cm 자(rulerart.gd)와 던질 것 셋(throws.gd: 콩알탄·탄산음료 캔 폭탄·분필 지우개, 모습은 throwart.gd).',
      [S + 'toys.gd', S + 'darts.gd', S + 'pistoldarts.gd', S + 'tacks.gd', S + 'squirts.gd', S + 'bands.gd', S + 'rulerart.gd', S + 'throws.gd', S + 'throwart.gd']),
@@ -69,16 +77,16 @@ PARTS = [
      [S + 'gunmodels.gd', S + 'pistolart.gd', S + 'sgart.gd', S + 'm4art.gd', S + 'smgart.gd', S + 'sniperart.gd', S + 'glart.gd', S + 'lmgart.gd', S + 'rocketart.gd', S + 'gunsmoke.gd', S + 'muzzleflash.gd']),
     ('tests', '시험',
      '자동 시험(run.gd, 브라우저판에서 뽑은 기준 자료와 비교하는 것 포함; 50번 넘게 돌고 한 번도 실패하지 않은 검사는 주인이 부탁할 때만 도는 최종 시험(final/final.gd와 run.gd의 final_check, 조준 시험은 final/final_aim.gd와 aim.gd의 final_check)으로 옮김; 모든 시험이 검사마다 돈 횟수와 실패를 final/ledger.json에 적고(ledger.gd·ledger.js), tools/final_tests.py가 옮길 것을 알려 줌; 1.76.1부터 watch.gd가 엔진의 기록을 들어, 검사가 알리지 않은 스크립트·엔진 오류나 검사를 하나도 알리지 않은 실행을 실패로 함), 스테이지마다 봇이 싸우는 자동 플레이(fight.gd), 휴대폰 크기 창에서 손가락으로 메뉴를 써 보는 시험(touch.gd), 정조준한 총이 조준점을 가리지 않는지 보는 시험(aim.gd), 게임의 계정 코드를 서버에 붙여 보는 것(cloud.gd), 빌드된 웹판의 소리·음악(web_sound.js), 마이작 묶음(web_myzak.js), 터치 판단(web_touch.js) 시험, 계정 서버의 시험(server/test/). run.gd가 커서 이 묶음은 여러 파일로 나뉩니다.',
-     ['godot/tests/run.gd', 'godot/tests/final/final.gd', 'tools/final_tests.py', 'godot/tests/ledger.gd', 'godot/tests/ledger.js', 'godot/tests/watch.gd', 'godot/tests/fight.gd', 'godot/tests/touch.gd', 'godot/tests/aim.gd', 'godot/tests/final/final_aim.gd', 'godot/tests/cloud.gd', 'godot/tests/web_sound.js', 'godot/tests/web_myzak.js', 'godot/tests/web_touch.js',
+     ['godot/tests/run.gd', 'godot/tests/final/final.gd', 'tools/final_tests.py', 'godot/tests/ledger.gd', 'godot/tests/ledger.js', 'godot/tests/watch.gd', 'godot/tests/fight.gd', 'godot/tests/touch.gd', 'godot/tests/aim.gd', 'godot/tests/final/final_aim.gd', 'godot/tests/final/final_touch.gd', 'godot/tests/cloud.gd', 'godot/tests/web_sound.js', 'godot/tests/web_myzak.js', 'godot/tests/web_touch.js',
       'server/test/server.test.mjs', 'server/test/shop.test.mjs', 'server/test/game.test.mjs', 'server/test/web.test.mjs', 'server/test/live.py']),
     ('audio_font_tools', '소리·음악·글꼴을 만드는 도구',
-     '배경 음악을 만드는 도구 셋(make_music.py: 스테이지 5의 행진곡, make_yard_music.py: 스테이지 1의 테마곡, make_realm_music.py: 종족 전투와 6-2의 음악), 효과음(make_sounds.py: 장난감·종족·화면의 소리, render_sounds.js: 브라우저판 Sound 코드로 굽기, make_zombie_sounds.py: 스테이지 2 좀비의 신음·끙 소리·총알이 박히는 소리), 스테이지 5의 손글씨 글꼴을 쓰는 글자만 남기는 도구(make_toy_font.py). 소리를 만드는 법과 화면 소리의 목록은 압축 파일의 godot/AUDIO.md에 있습니다.',
-     ['tools/make_music.py', 'tools/make_yard_music.py', 'tools/make_realm_music.py', 'tools/make_sounds.py', 'tools/render_sounds.js', 'tools/make_zombie_sounds.py', 'tools/make_toy_font.py']),
+     '배경 음악을 만드는 도구 넷(make_music.py: 스테이지 5의 행진곡, make_yard_music.py: 스테이지 1의 테마곡, make_realm_music.py: 종족 전투와 6-2의 음악, make_living_music.py: 5-4 거실의 「괘종시계 왈츠」와 대모의 단조 세트; 1.90.0)과 그 왈츠를 소리 파일 그대로 검사하는 check_living_music.py, 효과음(make_sounds.py: 장난감·종족·화면의 소리, render_sounds.js: 브라우저판 Sound 코드로 굽기, make_zombie_sounds.py: 스테이지 2 좀비의 신음·끙 소리·총알이 박히는 소리), 스테이지 5의 손글씨 글꼴을 쓰는 글자만 남기는 도구(make_toy_font.py). 소리를 만드는 법과 화면 소리의 목록은 압축 파일의 godot/AUDIO.md에 있습니다.',
+     ['tools/make_music.py', 'tools/make_yard_music.py', 'tools/make_realm_music.py', 'tools/make_living_music.py', 'tools/check_living_music.py', 'tools/make_sounds.py', 'tools/render_sounds.js', 'tools/make_zombie_sounds.py', 'tools/make_toy_font.py']),
 ]
 EXTRA = ['godot/README.md', 'godot/REVIEW.md', 'godot/BUGS.md', 'godot/AUDIO.md', 'godot/tests/run.tscn', 'godot/tests/fight.tscn', 'godot/tests/touch.tscn', 'godot/tests/aim.tscn', 'godot/tests/cloud.tscn',
-         'godot/tests/final/final.tscn', 'godot/tests/final/final_aim.tscn', 'godot/tests/room_light_bake.tscn', 'godot/tests/final/README.md', 'godot/tests/final/ledger.json',
+         'godot/tests/final/final.tscn', 'godot/tests/final/final_aim.tscn', 'godot/tests/final/final_touch.tscn', 'godot/tests/living_bots.tscn', 'godot/tests/room_light_bake.tscn', 'godot/tests/final/README.md', 'godot/tests/final/ledger.json',
          'godot/tests/reference_stage1.json', 'godot/tests/balance_overrides.json', 'server/README.md', 'server/package.json']   # in the zip only
-WATCH = ['godot/scripts/*.gd', 'godot/tests/*', 'godot/tests/final/*', 'tools/*', 'server/src/*', 'server/test/*']   # every file here is in PARTS, EXTRA or SKIP
+WATCH = ['godot/scripts/*.gd', 'godot/scripts/living/*.gd', 'godot/tests/*', 'godot/tests/final/*', 'tools/*', 'server/src/*', 'server/test/*']   # every file here is in PARTS, EXTRA or SKIP
 SKIP = ['tools/make_review_bundle.py', 'tools/chat_list.py', 'tools/build.sh', 'tools/build_app.sh', 'tools/build_site.sh', 'tools/subset_fonts.py']   # this script; the session's list of the owner's messages (no game in it, 1.78.1); the browser game's (src/): its build, its old app (android/) and that app's font cutter, its Pages site
 LANG = {'.gd': 'gdscript', '.py': 'python', '.js': 'javascript', '.mjs': 'javascript', '.sql': 'sql', '.toml': 'toml', '.sh': 'bash', '.nsi': 'nsis', '.cfg': 'ini', '.godot': 'ini', '.tscn': 'ini', '.md': 'markdown', '.json': 'json', '.html': 'html'}
 DECL = re.compile(r'(static func|func|class) ')

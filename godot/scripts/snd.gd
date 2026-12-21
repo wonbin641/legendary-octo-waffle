@@ -19,6 +19,9 @@ var music_bus := -1
 var _music_lp: AudioEffectLowPassFilter
 var _lp_hz := -1.0
 var _lp_res := -1.0
+var _mix_bus := -1
+var _mix_lp: AudioEffectLowPassFilter   # the sounds' own low-pass (1.90.0: shut in a frog's giant bubble, the room muffled)
+var _mlp_hz := -1.0
 var _next := 0
 var volume := 0.7
 var sfx := 1.0   # 효과음 (1.74.0): the sounds' own level under 음량 (volume); the music has 음악 (Music.volume) instead
@@ -38,6 +41,8 @@ func _ready() -> void:
 	# the browser game's master compressor (threshold -14 dB, ratio 6, Web Audio's soft knee), fitted to what it measures
 	var comp := AudioEffectCompressor.new(); comp.threshold = -5.6; comp.ratio = 1.3; comp.gain = 0.74; comp.attack_us = 3000.0; comp.release_ms = 250.0
 	AudioServer.add_bus_effect(mix, comp)
+	_mix_bus = mix; _mix_lp = AudioEffectLowPassFilter.new(); _mix_lp.cutoff_hz = 20000.0; _mix_lp.resonance = 0.5
+	AudioServer.add_bus_effect(mix, _mix_lp); AudioServer.set_bus_effect_enabled(mix, 1, false)
 	for i in 12:
 		var b := mix + 1 + i; AudioServer.set_bus_name(b, "Voice%d" % i); AudioServer.set_bus_send(b, "Mix")
 		var pn := AudioEffectPanner.new(); AudioServer.add_bus_effect(b, pn); _panners.push_back(pn); _voice_bus.push_back(b)
@@ -127,9 +132,9 @@ const WEB_MIX := """window.__yarrSnd = (function (A) {
 				if (!o.musicAt) {   // the first of this frame's: the moment for them all (the frame's starts done, the next ones name a new one)
 					o.musicAt = now + o.lead; o.group = { at: o.musicAt, asked: now, n: 0, late: 0 };
 					queueMicrotask(() => { o.musicAt = 0; });
-				}
-				const buf = this._source.buffer;
-				const s = o.musicStart(now, o.musicAt, this.offset, this._source.playbackRate.value, buf ? buf.duration : 0);
+				} else if (o.named) { o.named = false; queueMicrotask(() => { o.musicAt = 0; }); }   // (the game named it: the same, once this frame's starts are done)
+				const buf = this._source.buffer;   // (one that does not loop is not gone round: begun after its end, nothing is left of it)
+				const s = o.musicStart(now, o.musicAt, this.offset, this._source.playbackRate.value, buf && this._source.loop ? buf.duration : 0);
 				o.group.n++; if (s[2]) o.group.late++;
 				this._sourceStartTime = o.musicAt;   // (where it is counts from the moment, for one begun late too: it began further on)
 				this._source.start(s[0], s[1]);
@@ -138,6 +143,25 @@ const WEB_MIX := """window.__yarrSnd = (function (A) {
 			P._pause = function () { pause.call(this); if (this.pauseTime < 0) this.pauseTime = 0; };   // (paused before its moment came)
 			P.__yarrTogether = true;
 		}
+		return true;
+	};
+	// (1.90.0) the moment this frame's starts begin at, named by the game: its audio clock as the frame began, and the lead. Godot's
+	// web runtime gets to them only once the frame is done (each start waits a turn of the page's promises), and after a long
+	// frame (a room's first) "now" and the lead would be well after where the game's music counts them from: begun after it,
+	// they begin as far on as they would have got (musicStart), so where the music is heard is where the game says it is. The
+	// first of them lets it go once the frame's starts are done; if none comes, it goes before the next frame
+	o.named = false;
+	o.musicMoment = (t) => {
+		if (o.musicAt === t) return true;   // (named already this frame)
+		o.musicAt = t; o.named = true; o.group = { at: t, asked: t - o.lead, n: 0, late: 0 };
+		setTimeout(() => { if (o.named && o.musicAt === t) { o.musicAt = 0; o.named = false; } }, 0);
+		return true;
+	};
+	o.mixLow = (hz) => {   // the sounds' own low-pass, after the mix's compressor (1.90.0: shut in a frog's bubble)
+		if (!o.ready()) return false;
+		const m = A.buses[o.mix]; let f = m.__low;
+		if (!f) { f = A.ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.7; f.frequency.value = 20000; const c = m.__yarr; c.disconnect(); c.connect(f); f.connect(m._soloNode); m.__low = f; }
+		f.frequency.setTargetAtTime(Math.min(hz, 20000), A.ctx.currentTime, 0.05);
 		return true;
 	};
 	o.lowpass = (bus, hz, q) => {   // the music's bus: a low-pass, gliding to its new frequency; q its resonance (in dB, as Web Audio takes it)
@@ -177,6 +201,11 @@ func music_together(streams: Array) -> float:
 	for st: AudioStream in streams: ids.push_back(str(st.get_instance_id()))
 	return MUSIC_LEAD if _web.togetherMusic(",".join(ids), MUSIC_LEAD) else 0.0
 
+## the moment this frame's music layers begin at on the web (WEB_MIX's musicMoment): the audio clock the game's music read
+## as the frame began, and its lead (1.90.0: stage 5-4's waltz, whose clock the room's toys keep)
+func music_moment(at: float) -> void:
+	if _web != null: _web.musicMoment(at)
+
 ## the music's low-pass (under the toy room's bed): Godot's filter on the bus, the browser's own on the web (where the bus
 ## carries none). res: its resonance, Godot's (the filter's Q; the browser's filter takes the same Q in dB); -1 the bed's as it
 ## has always been (0.5 here, 0.7 dB there). (Stage 1's theme had one of its own, with its resonance, until 1.51.0)
@@ -188,6 +217,17 @@ func music_lowpass(hz: float, res := -1.0) -> void:
 		return
 	_music_lp.resonance = 0.5 if res < 0.0 else res
 	_music_lp.cutoff_hz = hz; AudioServer.set_bus_effect_enabled(music_bus, 0, hz < 18000.0)
+
+## the sounds' own low-pass (not the music's: music_lowpass), 20000 for none: Godot's filter after the mix's compressor, the
+## browser's own on the web (1.90.0: inside a frog's giant bubble the room is muffled)
+func sfx_lowpass(hz: float) -> void:
+	if absf(hz - _mlp_hz) < maxf(1.0, _mlp_hz * 0.01): return
+	_mlp_hz = hz
+	if _web != null:
+		if not _web.mixLow(hz): _mlp_hz = -1.0   # (the browser's audio not up yet: again next time)
+		return
+	if _mix_lp == null or _mix_bus < 0: return
+	_mix_lp.cutoff_hz = minf(hz, 20000.0); AudioServer.set_bus_effect_enabled(_mix_bus, 1, hz < 18000.0)
 
 ## a sound's takes: name.wav and name__1..3.wav
 func takes(name: String) -> Array:
@@ -277,9 +317,10 @@ func toy(name: String, gain := 1.0, at = null, pitch := 1.0) -> void:
 	if at != null: gain *= clampf(1.6 / (1.0 + (at as Vector3).distance_to(listener) * 0.09), 0.04, 1.0)
 	p.bus = "Master"; p.volume_db = linear_to_db(maxf(0.0001, gain * volume * sfx / SCALE)); p.pitch_scale = pitch; p.play()
 
-## a sound that keeps going (the helicopter's rotor, the jetpack): started at a level, held there while it is called again, stopped at 0
+## a sound that keeps going (the helicopter's rotor, the jetpack): started at a level (and a pitch), held there while it is called
+## again, stopped at 0
 var _loops := {}
-func loop(name: String, gain: float) -> void:
+func loop(name: String, gain: float, pitch := 1.0) -> void:
 	var p: AudioStreamPlayer = _loops.get(name)
 	if gain <= 0.0 or volume <= 0.0 or sfx <= 0.0:
 		if p != null and p.playing: p.stop()
@@ -290,7 +331,7 @@ func loop(name: String, gain: float) -> void:
 		var w := (load(path) as AudioStreamWAV).duplicate() as AudioStreamWAV
 		w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_begin = 0; w.loop_end = roundi(w.get_length() * w.mix_rate)   # all of it (in frames, whatever it is stored as: QOA here)
 		p = AudioStreamPlayer.new(); p.stream = w; p.bus = "Mix"; add_child(p); _loops[name] = p
-	p.volume_db = linear_to_db(maxf(0.0001, gain * volume * sfx / SCALE))
+	p.volume_db = linear_to_db(maxf(0.0001, gain * volume * sfx / SCALE)); p.pitch_scale = clampf(pitch, 0.25, 4.0)   # (its pitch: a spinning top's whine rising with its spin, 1.90.0)
 	if not p.playing:
 		if _web != null: _web.ready()   # (through the browser game's compressor on the web too, even before any other sound)
 		p.play()

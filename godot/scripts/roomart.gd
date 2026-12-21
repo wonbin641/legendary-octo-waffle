@@ -40,7 +40,7 @@ static var _mats := {}
 ## (1.81.0) the names StandardMaterial3D still draws: the rope (a catapult copies it and stretches its picture), the lit
 ## glass and glows, the ceiling, the view and the sheer curtains. Every other one is the room's own shader (LIT) with what
 ## StandardMaterial3D gave it, and the room's light (RoomLight) on it.
-const PLAIN := ["rope", "bulb", "glow", "ceil", "view", "sheer", "water", "fall", "mirror", "frost", "screen", "clear", "bathwater", "suds", "steam"]   # (1.88.0: 5-2's water and its falls, see-through; 1.89.0: 5-3's mirror and frosted window, lit as they are, and its glass, water, suds and steam)
+const PLAIN := ["rope", "bulb", "glow", "ceil", "view", "sheer", "water", "fall", "mirror", "frost", "screen", "clear", "bathwater", "suds", "steam", "glass_l", "shade", "ember"]   # (1.88.0: 5-2's water and its falls, see-through; 1.89.0: 5-3's mirror and frosted window, lit as they are, and its glass, water, suds and steam; 1.90.0: 5-4's thin glass, its lamps' lit shades and its embers)
 static func mat(name: String) -> Material:
 	if _mats.has(name): return _mats[name]
 	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.roughness = 0.8
@@ -89,7 +89,7 @@ static func mat(name: String) -> Material:
 		"sand": m.albedo_texture = YardTex.sand(); m.uv1_scale = Vector3(1.0 / 5.0, 1.0 / 5.0, 1.0); m.roughness = 1.0
 		"rut": m.albedo_texture = YardTex.rut(); m.uv1_scale = Vector3(1.0, 1.0 / 2.0, 1.0); m.roughness = 1.0   # (across a rut 0..1, along it in metres)
 		"bark": m.albedo_texture = YardTex.bark(); m.uv1_scale = Vector3(1.0 / 3.0, 1.0 / 6.0, 1.0); m.roughness = 0.95
-		"leaf": m.roughness = 0.8
+		"leaf", "frond": m.roughness = 0.8
 		"foliage": m.albedo_texture = YardTex.foliage(); m.uv1_scale = Vector3(1.0 / 3.0, 1.0 / 3.0, 1.0); m.roughness = 0.85   # (the trees' and the bushes' leaves, close together)
 		"terracotta": m.albedo_texture = YardTex.terracotta(); m.uv1_scale = Vector3(1.0 / 4.0, 1.0 / 4.0, 1.0); m.roughness = 0.85
 		"stone": m.albedo_texture = YardTex.stone(); m.uv1_scale = Vector3(1.0 / 5.0, 1.0 / 5.0, 1.0); m.roughness = 0.78
@@ -113,18 +113,62 @@ static func mat(name: String) -> Material:
 		"bathwater": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.08; m.albedo_texture = BathTex.bathwater(); m.uv1_scale = Vector3(1.0 / 5.0, 1.0 / 5.0, 1.0)   # (its light runs: BathArt.flow)
 		"suds": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.6; m.albedo_texture = BathTex.suds(); m.uv1_scale = Vector3(1.0 / 6.0, 1.0 / 6.0, 1.0); m.render_priority = 1
 		"steam": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.albedo_texture = BathTex.steam(); m.render_priority = 2
+		# (1.90.0) the living room's (LivingArt, LivingTex): the herringbone parquet (its repeat 9.6 m), the plaster's faint damask
+		# (8 m), the panelling's satin teal, crushed velvet (its sheen at the edges as velvet's: VELVET_RIM), the piano's black
+		# lacquer, walnut's grain (6 m along it), the keys' ivory, cast iron, the books' spines, the clock's dial, the sheet music, a
+		# record's grooves, sleeves and magazines in stacks (3.2 m up them), the paintings and photographs, the round wool rug (its
+		# pile as the play rug's), the hearth's slate; the lamps' lit shades and the embers lit as they are; the thin glass
+		# see-through, as its corners' alpha says
+		"parquet": m.albedo_texture = LivingTex.parquet(); m.uv1_scale = Vector3(1.0 / 9.6, 1.0 / 9.6, 1.0); m.roughness = 0.36
+		"plaster": m.albedo_texture = LivingTex.damask(); m.uv1_scale = Vector3(1.0 / 8.0, 1.0 / 8.0, 1.0); m.roughness = 0.9
+		"wainscot": m.roughness = 0.5
+		"velvet", "drape": m.albedo_texture = LivingTex.velvet(); m.uv1_scale = Vector3(1.0 / 3.0, 1.0 / 3.0, 1.0); m.roughness = 0.92
+		"lacquer": m.roughness = 0.12
+		"walnut": m.albedo_texture = LivingTex.walnut(); m.uv1_scale = Vector3(1.0 / 6.0, 1.0 / 1.5, 1.0); m.roughness = 0.45
+		"ivory": m.roughness = 0.3
+		"iron": m.roughness = 0.55; m.metallic = 0.35
+		"spines": m.albedo_texture = LivingTex.spines(); m.roughness = 0.72
+		"dial": m.albedo_texture = LivingTex.dial(); m.roughness = 0.3
+		"sheet": m.albedo_texture = LivingTex.sheet_music(); m.roughness = 0.9
+		"record": m.albedo_texture = LivingTex.record(); m.roughness = 0.3
+		"sleeves", "mags": m.albedo_texture = LivingTex.sleeves(); m.uv1_scale = Vector3(1.0 / 4.0, 1.0 / 3.2, 1.0); m.roughness = 0.55 if name == "mags" else 0.8
+		"canvas": m.albedo_texture = LivingTex.pictures(); m.roughness = 0.6
+		"wool": m.albedo_texture = LivingTex.rug_round(); m.roughness = 1.0
+		"slate": m.roughness = 0.58
+		"glass_l": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.04
+		"shade", "ember": m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		"glow", "ceil": m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		"view": m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_texture = RoomTex.view(); m.albedo_color = Color(0.85, 0.85, 0.85)   # (1.81.0: under the room's fuller colours the garden came out near white, the owner's glare rule)
 		"sheer": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.roughness = 1.0; m.albedo_color = Color(1, 1, 1, 0.62)
 	if map == "kitchen" and name == "steel": m.metallic = 0.42; m.roughness = 0.26   # (1.87.0: the kitchen's sink, hob, oven and hood, steel the size of a car: as the bedroom's 0.7 they read near black)
+	if map == "living" and name == "paint": m.roughness = 0.55   # (1.90.0: the casings', the doors' and the bookcases' satin enamel)
+	if map == "living" and name == "mirror": m.albedo_texture = LivingTex.mirror(); m.albedo_color = Color(0.8, 0.8, 0.8)   # (1.90.0: the room at dusk in the mirror over the mantel)
 	if not (name in PLAIN):
 		if _lit == null: _lit = Shader.new(); _lit.code = LIT.replace("//AO\n", RoomLight.shader_code())
-		if name == "rug" and _rug == null: _rug = Shader.new(); _rug.code = LIT.replace(LIT_TEX, RUG_TEX).replace("//AO\n", RoomLight.shader_code() + RUG_PILE)
-		var s := ShaderMaterial.new(); s.shader = _rug if name == "rug" else _lit
+		var piled := name == "rug" or name == "wool"
+		if piled and _rug == null: _rug = Shader.new(); _rug.code = LIT.replace(LIT_TEX, RUG_TEX).replace("//AO\n", RoomLight.shader_code() + RUG_PILE)
+		if name == "velvet" and _velvet == null: _velvet = Shader.new(); _velvet.code = LIT.replace(LIT_END, LIT_END + VELVET_RIM).replace("//AO\n", RoomLight.shader_code())
+		if name == "drape" and _drape_sh == null: _drape_sh = Shader.new(); _drape_sh.code = LIT.replace(LIT_END, LIT_END + VELVET_RIM).replace("void vertex() {\n", "void vertex() {\n" + DRAPE_SWAY).replace("//AO\n", RoomLight.shader_code())
+		if name == "frond" and _frond_sh == null: _frond_sh = Shader.new(); _frond_sh.code = LIT.replace("void vertex() {\n", "void vertex() {\n" + FROND_SWAY).replace("//AO\n", RoomLight.shader_code() + "uniform vec3 stem = vec3(0.0);\n")
+		var sh: Shader = _lit
+		if piled: sh = _rug
+		elif name == "velvet": sh = _velvet
+		elif name == "drape": sh = _drape_sh
+		elif name == "frond": sh = _frond_sh
+		if map == "living": sh = _lv_of(sh)   # (1.90.0: the TV's light in it, TV_F)
+		var s := ShaderMaterial.new(); s.shader = sh
+		if map == "living":
+			var T: Dictionary = LivingFx.TV_LIGHT
+			s.set_shader_parameter("tv_at", T.at); s.set_shader_parameter("tv_dir", (T.dir as Vector3).normalized())
+			s.set_shader_parameter("tv_k", Vector2(1.0 / float(T.range), cos(deg_to_rad(float(T.angle))))); tv_mats.push_back(s)
+		if name == "frond": s.set_shader_parameter("stem", ToyLiving.MONSTERA)
 		if name == "rug":
 			var R: Array = ToyRoom.RUG; var lean := 0.09   # (metres: the fibres carry the picture up to this far, the picture's pixel 5 cm)
 			s.set_shader_parameter("pile", RoomTex.pile()); s.set_shader_parameter("pile_m", RoomTex.PILE_M)
 			s.set_shader_parameter("pile_lean", Vector2(lean / (float(R[2]) - float(R[0])), lean / (float(R[3]) - float(R[1]))))
+		elif name == "wool":   # (1.90.0: the living room's round rug, its picture 2 RUG_R across)
+			var lw := 0.09 / (2.0 * ToyLiving.RUG_R)
+			s.set_shader_parameter("pile", RoomTex.pile()); s.set_shader_parameter("pile_m", RoomTex.PILE_M); s.set_shader_parameter("pile_lean", Vector2(lw, lw))
 		if m.albedo_texture: s.set_shader_parameter("tex", m.albedo_texture)
 		s.set_shader_parameter("uv_scale", Vector2(m.uv1_scale.x, m.uv1_scale.y)); s.set_shader_parameter("rough", m.roughness); s.set_shader_parameter("metal", m.metallic)
 		RoomLight.apply(s)
@@ -172,6 +216,53 @@ uniform float pile_m = 0.8;
 uniform vec2 pile_lean = vec2(0.0);
 """
 static var _rug: Shader
+## (1.90.0) crushed velvet: LIT with a sheen where it turns from you (its pile catching the light edge-on, as velvet's does)
+const LIT_END := "AO_LIGHT_AFFECT = ao_light;"
+const VELVET_RIM := "\n\tRIM = 0.55;\n\tRIM_TINT = 0.65;"
+static var _velvet: Shader
+## (1.90.0) the living room's curtains: velvet, and under their tie-backs (y 20) their fall breathes in and out from the wall,
+## two slow sines along them (as much as 0.6 a hand's breadth above their pool, none at the tie-back or in the pool on the floor)
+const DRAPE_SWAY := """	float fall = clamp((20.0 - VERTEX.y) / 17.0, 0.0, 1.0) * smoothstep(0.4, 2.6, VERTEX.y);
+	VERTEX.x += fall * (0.38 * sin(TIME * 0.55 + VERTEX.z * 0.21) + 0.22 * sin(TIME * 0.93 + VERTEX.z * 0.47 + 1.3));
+"""
+static var _drape_sh: Shader
+## (1.90.0) the monstera's leaves (by the radiator): each nods on its own in the warm air rising from it, the more the further out
+## it reaches from the plant's middle ('stem'), its stems and its pot still (none under 7 over its foot)
+const FROND_SWAY := """	vec2 o = VERTEX.xz - stem.xz; float lift = clamp((VERTEX.y - stem.y - 7.0) / 4.0, 0.0, 1.0); float ph = atan(o.y, o.x);
+	VERTEX.y += lift * length(o) * (0.03 * sin(TIME * 1.1 + ph * 3.0) + 0.02 * sin(TIME * 1.9 + ph * 5.0 + 0.7));
+"""
+static var _frond_sh: Shader
+## (1.90.0) the living room's television, its light baked into the room's own shaders (the guide's 10.3 sixth step: its spot
+## light drew every mesh in its reach a second time, as Compat draws each light): Godot's spot light done in the fragment (its
+## reach, its cone, Lambert's diffuse and the Schlick-GGX sheen at half, as a light's specular 0.5), no shadow as the light had
+## none; its strength and colour LivingFx's (tv_col: linear, its energy in it), where it stands and how wide it reaches set
+## once (TV_LIGHT); kept off where the room's light is (lv_ao, as AO_LIGHT_AFFECT keeps a light off)
+const TV_U := """uniform vec3 tv_col = vec3(0.0);
+uniform vec3 tv_at = vec3(0.0);
+uniform vec3 tv_dir = vec3(0.0, 0.0, 1.0);
+uniform vec2 tv_k = vec2(0.02, 0.5);
+"""
+const TV_F := """
+	vec3 tv_v = tv_at - wp; float tv_d = max(length(tv_v), 0.0001); tv_v /= tv_d;
+	float tv_a = tv_d * tv_k.x; tv_a *= tv_a; tv_a = max(1.0 - tv_a * tv_a, 0.0);
+	float tv_c = max(dot(-tv_v, tv_dir), tv_k.y);
+	float tv_l = tv_a * tv_a / tv_d * (1.0 - max(0.0001, (1.0 - tv_c) / (1.0 - tv_k.y))) * mix(1.0, lv_ao, ao_light);
+	if (tv_l > 0.0) {
+		vec3 tv_n = normalize(wn); vec3 tv_e = normalize(CAMERA_POSITION_WORLD - wp); vec3 tv_h = normalize(tv_v + tv_e);
+		float tv_nl = max(dot(tv_n, tv_v), 0.0); float tv_nv = max(dot(tv_n, tv_e), 0.0001); float tv_nh = max(dot(tv_n, tv_h), 0.0);
+		float tv_r = max(rough * rough, 0.002); float tv_r2 = tv_r * tv_r; float tv_q = tv_nh * tv_r; float tv_s = tv_r / (1.0 - tv_nh * tv_nh + tv_q * tv_q);
+		float tv_g = 0.5 / (tv_nl * sqrt(tv_nv * tv_nv * (1.0 - tv_r2) + tv_r2) + tv_nv * sqrt(tv_nl * tv_nl * (1.0 - tv_r2) + tv_r2) + 0.00001);
+		vec3 tv_f0 = mix(vec3(0.04), ALBEDO, metal); vec3 tv_fr = tv_f0 + (clamp(dot(tv_f0, vec3(16.5)), metal, 1.0) - tv_f0) * pow(1.0 - max(dot(tv_v, tv_h), 0.0), 5.0);
+		EMISSION += tv_col * tv_l * tv_nl * (ALBEDO * (1.0 - metal) + 0.5 * tv_s * tv_s * tv_g * tv_fr);
+	}"""
+const AO_LINE := "AO = room_ao(wp, normalize(wn));"
+static var _lv := {}                       # the shaders above as the living room has them: the TV's light in them
+static var tv_mats: Array[ShaderMaterial] = []   # the living room's materials with it (LivingFx sets their tv_col)
+static func _lv_of(sh: Shader) -> Shader:
+	if not _lv.has(sh):
+		var c := sh.code.replace(AO_LINE, "float lv_ao = room_ao(wp, normalize(wn));\n\tAO = lv_ao;").replace(LIT_END, LIT_END + TV_F).replace("uniform float metal = 0.0;\n", "uniform float metal = 0.0;\n" + TV_U)
+		var n := Shader.new(); n.code = c; _lv[sh] = n
+	return _lv[sh]
 ## (1.73.1) a pillow's cloth as "cloth" draws it, with a dent pressed into it where you stand on it: its middle 'at' (x, z),
 ## 'sink' deep there (metres), a round bowl 'r' wide, less the lower down the pillow a point is (none at its seam, 'base_y',
 ## all of it at its top, 'top_y': the bowl's floor under your feet, its seam and its underside where they were); the bowl's
@@ -227,6 +318,7 @@ static var _kept: Array = []         # the shared meshes, once made: {mesh, mat,
 var keep := true                     # (false: the shared ones are made already; only the team mode's part is drawn now)
 var vol := false                     # drawing the team mode's part (never kept)
 var region := "room"                 # a mesh for each part of the room and each material (each culled on its own)
+var ceil_shadow := false             # (1.90.0) the ceiling casts the sun's shadow (5-4's low sun: else it comes in over the walls)
 var xf := Transform3D.IDENTITY
 var kits := {}
 var drawn := {}                      # (each mesh flush() put in the room, by its key: "region|material")
@@ -235,7 +327,7 @@ func _init() -> void: keep = _kept.is_empty()
 func live() -> bool: return keep or vol
 ## (for a test: the shared meshes made again by the next room; every map's, 1.87.0)
 static func forget() -> void: _kept.clear(); _other.clear()
-## (1.87.0) which map's shared meshes and materials are kept: "room" (stage 5's bedroom), "kitchen" (5-1's, KitchenArt), "yard" (5-2's, YardArt; 1.88.0) or "bathroom" (5-3's, BathArt; 1.89.0).
+## (1.87.0) which map's shared meshes and materials are kept: "room" (stage 5's bedroom), "kitchen" (5-1's, KitchenArt), "yard" (5-2's, YardArt; 1.88.0) "bathroom" (5-3's, BathArt; 1.89.0) or "living" (5-4's, LivingArt; 1.90.0).
 ## Each map keeps its own, made once, each material with its own light (RoomLight); a map built again takes back what it
 ## made before
 static var map := "room"
@@ -252,6 +344,7 @@ func k(m: String, det := false) -> RoomKit:
 	var reg := "kitchen" if map == "kitchen" and not det and region in KitchenArt.ONE else region   # (1.87.0: the kitchen's furniture one mesh a material, KitchenArt.ONE)
 	if map == "yard" and not det and region in YardArt.ONE: reg = "yard"   # (1.88.0: the yard's the same, YardArt.ONE)
 	if map == "bathroom" and not det and region in BathArt.ONE: reg = "bathroom"   # (1.89.0: and the bathroom's, BathArt.ONE)
+	if map == "living" and not det and region in LivingArt.ONE: reg = "living"   # (1.90.0: and the living room's, LivingArt.ONE)
 	var key := ("v:" if vol else "") + reg + ("~" if det else "") + "|" + m
 	var kit: RoomKit = kits.get(key)
 	if kit == null:
@@ -259,6 +352,7 @@ func k(m: String, det := false) -> RoomKit:
 		if map == "kitchen" and m in KitchenArt.CAPPED: kit.cap = KitchenArt.WHITE_CAP   # (1.87.0: the glare rule)
 		elif map == "yard" and m in YardArt.CAPPED: kit.cap = YardArt.WHITE_CAP   # (1.88.0: the same in the sun)
 		elif map == "bathroom" and m in BathArt.CAPPED: kit.cap = BathArt.WHITE_CAP   # (1.89.0: white porcelain, enamel and towels under its lights)
+		elif map == "living" and m in LivingArt.CAPPED: kit.cap = LivingArt.WHITE_CAP   # (1.90.0: the cream plaster, the keys' ivory, the lamps' shades)
 	if kit.xf != xf: kit.set_xf(xf)
 	return kit
 
@@ -269,7 +363,7 @@ static func toward(d: Vector3, at: Vector3) -> Transform3D:
 
 ## (1.89.0) the materials left as they are drawn (no darkening toward their foot) and casting no shadow: the rug, the lights,
 ## the views out and what you see through
-const SEE_THROUGH := ["rug", "glow", "view", "sheer", "ceil", "water", "fall", "mirror", "frost", "screen", "clear", "bathwater", "suds", "steam"]
+const SEE_THROUGH := ["rug", "glow", "view", "sheer", "ceil", "water", "fall", "mirror", "frost", "screen", "clear", "bathwater", "suds", "steam", "wool", "glass_l", "ember"]   # (1.90.0: 5-4's round rug, its thin glass, its embers)
 ## the meshes into the room's group: the shared ones (made now if they were not), and this time's team mode's
 func flush(G: Node3D) -> void:
 	var made: Array = []
@@ -280,7 +374,7 @@ func flush(G: Node3D) -> void:
 		var bar := rest.find("|"); var reg := rest.substr(0, bar); var m := rest.substr(bar + 1)
 		var det := reg.ends_with("~"); reg = reg.trim_suffix("~")
 		if not (reg in ["floor", "ceil", "walls", "train", "far"] or m in SEE_THROUGH): _low_shade(kit)
-		var e := {"key": key, "mesh": kit.mesh(), "mat": m, "det": det, "shadow": not (reg in ["floor", "ceil", "far"] or m in SEE_THROUGH), "two": reg == "walls"}
+		var e := {"key": key, "mesh": kit.mesh(), "mat": m, "det": det, "shadow": not (reg in ["floor", "far"] or (reg == "ceil" and not ceil_shadow) or m in SEE_THROUGH), "two": reg == "walls" or (reg == "ceil" and ceil_shadow)}
 		if v: made.push_back(e)
 		elif keep: _kept.push_back(e)
 	for e: Dictionary in _kept + made:

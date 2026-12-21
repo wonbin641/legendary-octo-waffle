@@ -144,7 +144,7 @@ func _ready() -> void:
 
 ## a check of a built copy of the game (... --headless -- --smoke): every stage started and played two seconds, then out
 func _smoke() -> void:
-	for st in ["1", "6", "5", "2", "3", "8", "7", "4", "14", "15", "9", "17", "18", "19", "10", "16"]:   # (16: 6-B, the caldera alone with your guns; 17: 5-1, the kitchen; 18: 5-2, the yard; 19: 5-3, the bathroom)
+	for st in ["1", "6", "5", "2", "3", "8", "7", "4", "14", "15", "9", "17", "18", "19", "20", "10", "16"]:   # (16: 6-B, the caldera alone with your guns; 17: 5-1, the kitchen; 18: 5-2, the yard; 19: 5-3, the bathroom; 20: 5-4, the living room)
 		command("start " + st); command("sim 2")
 		print("smoke: stage %s %s, %d enemies" % [Store.STAGE_TAG.get(int(st), st), state, enemies.list.size()])
 	var was := ToyMatch.picked()
@@ -720,7 +720,7 @@ func _reload_face(c: Vector2, r: float, name: String) -> void:
 # ---------------- states ----------------
 func _set_state(s: String) -> void:
 	state = s
-	if s != "playing": _pad_let_go()   # (out of the fight: nothing the pad held stays held, 1.71.0)
+	if s != "playing": _pad_let_go(); LivingFx.hush()   # (out of the fight: nothing the pad held stays held, 1.71.0; the living room's humming toys quiet, 1.90.0)
 	hud.visible = s == "playing" or s == "down" or s == "ask"; touch_ui.visible = s == "playing" and look_mode == "touch"   # (fallen: the screen as it was, the touch controls gone, as there. The continue's count: the HUD stepped back, the count alone over the dimmed world, and slid in again with a coin, 1.80.0)
 	if s != "playing" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	joy = Vector2.ZERO; joy_id = -1; look_id = -1; fire_id = -1; pad_sprint = false
@@ -833,11 +833,19 @@ const FIRST_MET := {
 	"bat": "야구방망이 · 머리 높이로 휘둘러 밀쳐냅니다",
 	"helmet": "헬멧 · 첫 헤드샷을 한 번 막고 벗겨집니다",
 }
+var _met_t := -1.0   # (the fight's clock when a first meeting was last told)
 func _first_met(e: Enemies.Foe) -> void:
+	if met_waits(_met_t, game.stats.time, hudd.hint_text if hudd.hint_t > 0.0 else ""): return
 	var t := first_met_line(e, game.rm != null or game.tm != null)
-	if t != "": hint(t, 5.0)
+	if t != "": hint(t, 5.0); _met_t = game.stats.time
+## one first meeting told at a time, as the hint shows one line (1.90.0, the guide's 9.3): another kind met in the same tick
+## of the fight waits, not marked seen, for the next of its kind to see you
+static func met_waits(told_at: float, now: float, showing: String) -> bool: return told_at == now and showing.begins_with("처음 보는 적 · ")
 ## the line for a man met (marked as told), or "" (told before, nothing to tell of his kind, or in a team match)
 static func first_met_line(e: Enemies.Foe, team: bool) -> String:
+	if LivingFoes.owns(e.type):   # 1.90.0: the living room's nine, from their own table (seen "foe_" + its type)
+		if team or not LivingFoes.FIRST_MET.has(e.type) or seen("foe_" + e.type): return ""
+		mark_seen("foe_" + e.type); return "처음 보는 적 · " + str(LivingFoes.FIRST_MET[e.type])
 	var key: String = "helmet" if e.helmet else e.kit
 	if not FIRST_MET.has(key) or team or seen("foe_" + key): return ""
 	mark_seen("foe_" + key); return "처음 보는 적 · " + str(FIRST_MET[key])
@@ -1327,7 +1335,7 @@ func _cut_step(dt: float) -> void:
 
 ## the music (scripts/music.gd): stage 5's (the briefing's and the results' music box, the match's march and what it should
 ## follow: waiting to come back, under the bed, enemies about you, your shots and hurts, the last 30 seconds of the clock),
-## stage 6's battles', stage 1's theme (your shots, your health, the enemies left)
+## stage 6's battles', stage 1's theme (your shots, your health, the enemies left), stage 5-4's waltz (living_for)
 var _near_t := 0.0; var _near := 0
 func music_ctx(dt: float) -> Dictionary:
 	var st := "paused" if state == "cont" else state   # (the continue screen: the music held low as paused, the fight not over yet, 1.80.0)
@@ -1338,6 +1346,8 @@ func music_ctx(dt: float) -> Dictionary:
 	if st == "brief" and ui.sel == Store.ST_ELF: return {"warm": "rt" if Realm.picked() == "siege" else "rf"}   # (its stems made ready on the web; the swap mode plays the wood's set too)
 	if st == "brief" and ui.sel == Store.ST_ALTAR and Realm.picked_altar() != "solo": return {"warm": "rt"}   # (6-B's team battles: the tower's set)
 	if st == "brief" and ui.sel == Store.ST_PLAIN and game.rm != null: return {"warm": game.rm.mode.music_set()}
+	var lc = living_for(state, ui.sel, game.stage, game.ended, game.result == "clear", _living_music())
+	if lc != null: return lc
 	var yc = yard_for(st, ui.sel, game.stage, world.toy != null, game.ended and not game.cont_on)
 	if yc != null: return yc
 	if world.toy == null or (st != "playing" and st != "paused"): return music_for(st, world.toy != null, null, false, Vector3.ZERO, false, 0, 0, 0.0)
@@ -1355,6 +1365,27 @@ static func yard_for(st: String, sel: int, stage: int, toy: bool, ended: bool):
 	if stage != 1 or toy or not (st == "playing" or st == "paused" or st == "down" or st == "cutscene"): return null
 	if ended: return {}
 	return {"what": "yard", "paused": st == "paused"}
+
+## stage 5-4's waltz (scripts/music.gd's living set, 1.90.0, the owner's guide §7.5): the briefing's music box (l_lobby; the
+## sets made ready on the web), the set itself in play (held while paused and on the continue screen; running down once the
+## room is cleared), the music box again on the results (the clock's seven strokes first, won before seven) and once the fall
+## stands. l: the room's word (ToyLiving.music, with your shots and health). null: not stage 5-4's to say
+static func living_for(st: String, sel: int, stage: int, ended: bool, won: bool, l: Dictionary):
+	if st == "brief": return {"what": "lobby", "lobby": "l_lobby", "warm": "living"} if sel == Store.ST_TOY_LIVING else null
+	if stage != Store.ST_TOY_LIVING: return null
+	if st == "gameover": return {"what": "lobby", "lobby": "l_lobby", "strike": won and not bool(l.get("seven", false))}
+	if not (st == "playing" or st == "paused" or st == "down" or st == "cutscene" or st == "cont"): return {}
+	if ended and not won and st != "cont": return {"what": "lobby", "lobby": "l_lobby"}   # (the fall stands: the music box, on into the results)
+	var c := {"what": "living", "hold": st == "paused" or st == "cont", "clear": ended and won}
+	c.merge(l)
+	return c
+
+## what the living room tells its music (ToyLiving.music), and your shots and health (the march's heat): {} elsewhere
+func _living_music() -> Dictionary:
+	if not (world.toy is ToyLiving): return {}
+	var l: Dictionary = (world.toy as ToyLiving).music(player, enemies.list)
+	l.shots = guns.shots; l.hp = player.hp
+	return l
 
 static func music_for(st: String, toy: bool, tm, ended: bool, pos: Vector3, out: bool, near: int, shots: int, hp: float) -> Dictionary:
 	if not toy: return {}
@@ -1646,9 +1677,11 @@ func command(line: String) -> Dictionary:
 		"wall":   # stage 5: the brick figure in the lineup puts up a wall
 			var bl: Array = enemies.list.filter(func(e): return e.type == "brick")
 			enemies.toys._build_wall(bl[0], Vector2(0, 1))
-		"music":   # the music: how it stands ('music blast': a blast right by you; 'music off', 'music on': none at all, to hear the sounds alone)
+		"music":   # the music: how it stands ('music blast': a blast right by you; 'music off', 'music on': none at all, to hear the sounds alone;
+			# 'music hold 1': stage 5-4's set held while paused here too, as the desktop holds it, 'music hold 0' as the web keeps it going: the browser checks' W-02)
 			if a.size() > 1 and a[1] == "blast": Music.blast(Snd.listener)
 			if a.size() > 1 and (a[1] == "off" or a[1] == "on"): Music.off = a[1] == "off"
+			if a.size() > 2 and a[1] == "hold": Music.l_can_hold = a[2] == "1"
 			return Music.status()
 		"hurt": player.invuln = 0.0; player.hurt(float(a[1]), Vector3.ZERO)
 		"loop": Snd.loop(a[1], float(a[2]))   # a sound that keeps going (rotor, jet_lo, jet_hi) at this level, stopped at 0

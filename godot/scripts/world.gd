@@ -52,6 +52,16 @@ const STAGE_STYLE := {
 	# towels, are a matte paint's at most (BathArt.WHITE_CAP)
 	19: {"toy": true, "fog": [0.6, 0.66, 0.7], "density": 0.004, "zenith": [0.6, 0.66, 0.7], "glow": [0.0, 0.0, 0.0], "hemi": ["e8e6de", "e8e6de", 0.44], "moon": ["fff0da", 0.15], "fplusSun": 5.4, "lamp": ["ffffff", 0.0], "seed": 191, "crates": 24, "sunOff": [44, 60, -2], "exposure": 0.9,
 		"fill": ["e6eeff", 0.15], "fillOff": [-1.0, 0.5, 0.3], "shadowFar": 220.0, "grade3d": [1.1, 1.05]},
+	# 5-4, the living room (1.90.0, the owner's guide): the toys' world at dusk, the only one not by day: the sun low in the west
+	# (12.6 degrees up) through the two west windows, its patches lying long across the floor to the hearth; a warm haze, an
+	# apricot sky light over a violet one, a cool bounce from the TV's side. Its fire, its TV and its arc lamp are lights of their
+	# own (LivingFx, none casting shadows), and the ceiling casts the sun's shadow (RoomArt.ceil_shadow: a sun this low came in
+	# over the walls through it). The guide's sky light 0.40 and exposure 0.92 left the glare test's views at a mean of 0.16 to
+	# 0.31 against its floor of 0.30 (the room's walnut, velvet and green panelling are dark): 1.2 and 1.08, its darkest view
+	# (on the mantel) 0.32, 1% of a view near white at most. More exposure than that and the sun's patches and the lamps'
+	# shades went white first (2.6% at 1.25) (1.90.0)
+	20: {"toy": true, "fog": [0.56, 0.47, 0.44], "density": 0.0045, "zenith": [0.36, 0.33, 0.45], "glow": [0.09, 0.05, 0.01], "hemi": ["f3c79b", "8a7c8e", 1.2], "moon": ["ffab5e", 0.42], "fplusSun": 3.4, "lamp": ["ffffff", 0.0], "seed": 201, "crates": 24, "sunOff": [-84, 19.4, 21], "exposure": 1.08,
+		"fill": ["b9c6ff", 0.12], "fillOff": [1.0, 0.4, -0.2], "shadowFar": 240.0, "grade3d": [1.12, 1.04]},
 	# 1-2 and 1-1 (1.85.0, B-73, the owner's "1-1,1-2는 푸른새벽,비온뒤 밤에서 '일반'으로 바꿔"): their own yards as before
 	# (seeds 11 and 19, laid out as the browser game's), drawn as the owner's file draws the docks in its plain mood, "원본 밤"
 	# (the original night, "Moods (original night + …)" in the file): a dark, clear night with no weather of its own, the
@@ -162,7 +172,7 @@ var spawns: Array = []
 var _lamp_t := 0.0
 var on_crate: Callable = Callable()   # called with the crate when one breaks
 var fx: Fx = null
-var toy = null   # stage 5's place: ToyRoom (the room, 9), ToyKitchen (the kitchen, 5-1, 1.87.0), ToyYard (the yard, 5-2, 1.88.0) or ToyBathroom (the bathroom, 5-3, 1.89.0); each has the same build, update, train and gimmicks
+var toy = null   # stage 5's place: ToyRoom (the room, 9), ToyKitchen (the kitchen, 5-1, 1.87.0), ToyYard (the yard, 5-2, 1.88.0), ToyBathroom (the bathroom, 5-3, 1.89.0) or ToyLiving (the living room, 5-4, 1.90.0); each has the same build, update, train and gimmicks
 var toy_tm = null   # stage 5's team mode (ToyMatch) to build into the room, or null for the sweep
 var wood: ElfWood = null   # stage 6-1: the elves' Silverwood and the Archmage's tower
 var plain: BannerPlain = null   # stage 6-2: the plain of the four banners
@@ -525,7 +535,7 @@ static func forget_textures(keep: String) -> void:
 
 func dispose() -> void:
 	if group: group.queue_free(); group = null
-	Phys.clear(); crates.clear(); lamps.clear(); _air.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; wood = null; plain = null; road = null; altar = null; village = null; lab = null; safari = null; ship = null; fire_mats.clear()
+	Phys.clear(); crates.clear(); lamps.clear(); _air.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; LivingFx.cur = null; wood = null; plain = null; road = null; altar = null; village = null; lab = null; safari = null; ship = null; fire_mats.clear()
 
 ## the stage's fog, its colour as shown (`fogc`) and its density: the fog layer over everything solid, Godot's own for what is
 ## see-through, and the globals Forward+'s see-through layers read
@@ -621,10 +631,11 @@ func build_stage(stage: int) -> void:
 		fill.light_color = Color(S.fill[0]); fill.light_energy = S.fill[1]; fill.light_specular = 0.0; fill.look_at_from_position(Vector3(fo[0], fo[1], fo[2]), Vector3.ZERO, Vector3.UP)
 		env.adjustment_saturation = S.grade3d[0]; env.adjustment_contrast = S.grade3d[1]; env.adjustment_brightness = 1.0
 		moon.shadow_enabled = true; moon.shadow_caster_mask = 0xFFFFFFFF; shadow_layer.visible = false; moon_shadow.render_target_update_mode = SubViewport.UPDATE_DISABLED; set_ao(false)
-		match Store.toy_map(stage):   # (5-1: the kitchen, 1.87.0; 5-2: the yard, 1.88.0, under its own sky; 5-3: the bathroom, 1.89.0)
+		match Store.toy_map(stage):   # (5-1: the kitchen, 1.87.0; 5-2: the yard, 1.88.0, under its own sky; 5-3: the bathroom, 1.89.0; 5-4: the living room, 1.90.0)
 			"kitchen": toy = ToyKitchen.new()
 			"yard": toy = ToyYard.new(); dome.material_override = YardArt.sky()
 			"bathroom": toy = ToyBathroom.new()
+			"living": toy = ToyLiving.new()
 			_: toy = ToyRoom.new()
 		toy.tm = toy_tm; toy.build(self, G)
 		if not Gfx.fplus: RenderingServer.directional_shadow_atlas_set_size(mini(int(GFX_LEVELS[gfx_level].shadow), shadow_map_size), true)   # (as set_shadow_size, for the room just made)

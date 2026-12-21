@@ -32,6 +32,19 @@ var _rng := RandomNumberGenerator.new()   # (its own: the stickers' scatter take
 var drops: Array = []      # water on the glass (a toy's water gun has hit you): {p: where, as a part of the screen, r, age, life, v}
 var wet_t := 0.0           # ...and how long your shoes squeak for it
 
+# stage 5-4 (1.90.0, the owner's guide 9.5 and 9.6): the matryoshka's bar and the beat pendulum, under the top group
+var boss_v := 0.0          # her bar shown: 0 hidden (up behind the top group), 1 in its place
+var boss_up := false       # ...coming in (with its small overshoot) rather than going
+var boss_t := 0.0          # seconds since it first came in this fight (its segments lit one by one)
+var boss_lit := 0          # ...how many are lit so far
+var boss_woke := false     # (it comes in once a fight: a banner sends it up and back, it is not lit again)
+var boss_shell := -1       # her shell as last seen (0 to 4; 5 once she is broken)
+var boss_hp := 1.0         # what is left of that shell's share (0 to 1)...
+var boss_ghost := 1.0      # ...and the chunk just lost: it flashes, holds GHOST_HOLD, then drains to it in GHOST_DRAIN
+var boss_hold := 0.0; var boss_from := 1.0
+var boss_found := false    # the fourth shell: the real one hit once
+var boss_crack := 0.0      # a shell just broken: its gold flash, fading
+
 const CELLS := 10
 const LOW := 20.0          # per cent: from here down the cells are red and blink, and the sticker is on
 const RING_AT := 30.0      # seconds left: from here the clock rings
@@ -41,6 +54,7 @@ const DROPS := 26          # drops on the glass at once
 
 func reset() -> void:
 	boards.clear(); stickers.clear(); sigs.clear(); tray_gun = ""; tray_mag = -1; tray_kick = 0.0; dial_full = 0.0; ringing = false; _rang = false; drops.clear(); wet_t = 0.0
+	boss_v = 0.0; boss_up = false; boss_t = 0.0; boss_lit = 0; boss_woke = false; boss_shell = -1; boss_hp = 1.0; boss_ghost = 1.0; boss_hold = 0.0; boss_from = 1.0; boss_found = false; boss_crack = 0.0
 	if hud != null and hud.is_toy(): K.sheet(); plan_tex(_which())   # (the toy room is starting: its pictures made now, not in the fight)
 
 # ---------------- what there is to show ----------------
@@ -106,16 +120,24 @@ static func touch_map(s: Vector2, ins: Array) -> Rect2:
 	return Rect2(s.x - 14.0 - d - float(ins[2]), 10.0 + float(ins[1]), d, d)
 
 ## where the pieces lie on a screen of this size and how big they are drawn: the battery, the tray, the top group's
-## anchor, the little map, where the kill lines start
+## anchor, the little map, where the kill lines start; and (5-4) the matryoshka's bar and the beat pendulum, in the top
+## group's own measure under its clock (so they grow and shrink with it)
 static func layout(s: Vector2, touch: bool, ins: Array = NONE) -> Dictionary:
+	var L: Dictionary
 	if touch:
 		var k := 0.8; var tk := 0.9 if s.y <= 340.0 else 1.0   # (a very short screen's round buttons sit closer in: the tray a little smaller in its corner)
-		return {"k": k, "tray_k": tk, "battery": Rect2(16.0 + float(ins[0]), s.y - 12.0 - float(ins[3]) - 62.0 * k, 216.0 * k, 62.0 * k),
+		L = {"k": k, "tray_k": tk, "battery": Rect2(16.0 + float(ins[0]), s.y - 12.0 - float(ins[3]) - 62.0 * k, 216.0 * k, 62.0 * k),
 			"tray": Rect2(s.x - 14.0 - float(ins[2]) - 108.0 * tk, s.y - 10.0 - float(ins[3]) - 98.0 * tk, 108.0 * tk, 98.0 * tk),
 			"top": Vector2(s.x / 2.0, 6.0 + float(ins[1])), "top_k": 0.8, "map": touch_map(s, ins), "feed": Vector2(70.0 + float(ins[0]), 14.0 + float(ins[1]))}
-	var k2 := 1.0 if s.x >= 900.0 else 0.85
-	return {"k": k2, "tray_k": k2, "battery": Rect2(18.0, s.y - 18.0 - 62.0 * k2, 216.0 * k2, 62.0 * k2), "tray": Rect2(s.x - 18.0 - 264.0 * k2, s.y - 18.0 - 112.0 * k2, 264.0 * k2, 112.0 * k2),
-		"top": Vector2(s.x / 2.0, 8.0), "top_k": k2, "map": Rect2(18.0, 16.0, 150.0 * k2, 150.0 * k2), "feed": Vector2(s.x - 16.0, 14.0)}
+	else:
+		var k2 := 1.0 if s.x >= 900.0 else 0.85
+		L = {"k": k2, "tray_k": k2, "battery": Rect2(18.0, s.y - 18.0 - 62.0 * k2, 216.0 * k2, 62.0 * k2), "tray": Rect2(s.x - 18.0 - 264.0 * k2, s.y - 18.0 - 112.0 * k2, 264.0 * k2, 112.0 * k2),
+			"top": Vector2(s.x / 2.0, 8.0), "top_k": k2, "map": Rect2(18.0, 16.0, 150.0 * k2, 150.0 * k2), "feed": Vector2(s.x - 16.0, 14.0)}
+	var o: Vector2 = L.top; var q := float(L.top_k); var bw := BOSS_W
+	if touch and s.y <= 340.0: bw = clampf(2.0 * (s.x - float(ins[2]) - LOW_COLUMN - BOSS_CLEAR - o.x) / q, BOSS_MIN_W, BOSS_W)   # (a low phone's third column of round buttons)
+	L.boss_w = bw; L.boss = Rect2(o + Vector2(-bw / 2.0, BOSS_Y) * q, Vector2(bw, BOSS_H) * q)
+	L.beat = Rect2(o + BEAT_BOX.position * q, BEAT_BOX.size * q)
+	return L
 
 func _layout() -> Dictionary: return layout(_size, _touch, m.safe_in if _touch else NONE)
 
@@ -163,6 +185,7 @@ func update(dt: float) -> void:
 	var tl := time_left(); dial_full = maxf(dial_full, tl)
 	ringing = m.game.tm != null and not m.game.ended and ((tl > 0.0 and tl <= RING_AT) or overtime())
 	if ringing and not _rang: _rang = true; Snd.play("toy_alarm", 0.8)
+	_boss_tick(dt)
 	if not nodes.is_empty(): _sync()
 
 # ---------------- the pieces as controls of their own ----------------
@@ -181,10 +204,21 @@ func attach(parent: Control) -> void:
 	_node("tray", parent, func(n: Control) -> void: draw_tray(n, _touch))
 	_node("over", parent, func(n: Control) -> void: draw_over(n))
 
-## shown only in the toy room
+## shown only in the toy room (5-4's bar and pendulum only in the living room: _sync)
 func show(on: bool) -> void:
 	for k in ["glass", "map", "top", "feed", "battery", "tray", "over"]:
 		if nodes.has(k) and (nodes[k] as Control).visible != on: (nodes[k] as Control).visible = on
+	if not on:
+		for k in ["boss", "beat"]:
+			if nodes.has(k): (nodes[k] as Control).visible = false
+
+## 5-4's two pieces, made the first time the living room is played (not before: the other rooms' screens are as they were):
+## her bar under the top group (it slides up behind it), the pendulum
+func _living_nodes() -> void:
+	if nodes.has("boss"): return
+	var top: Control = nodes.top; var parent := top.get_parent()
+	_node("boss", parent, func(n: Control) -> void: draw_boss(n)); parent.move_child(nodes.boss, top.get_index())
+	_node("beat", parent, func(n: Control) -> void: draw_beat(n))
 
 ## a piece is drawn again when what it shows is no longer what it showed
 func _mark(name: String, sig) -> void:
@@ -222,10 +256,19 @@ func _sync() -> void:
 	var fsig := []
 	for q: Array in hud.feed:
 		var age := float(q[2]); fsig.push_back([q[0], q[1], q[3], int(age * 60.0) if age < 0.16 else (int(age * 30.0) if age > 2.4 else 0)])
-	_mark("feed", [fsig, _touch, _size])
+	_mark("feed", [fsig, _touch, _size, boss_v > 0.0])
 	_mark("over", int(t * 120.0) if not hud.pops.is_empty() else 0)
 	var vl: float = guns.throws.veil_now
 	_mark("glass", [int(t * 120.0) if not drops.is_empty() else 0, int(vl * 60.0)])
+	# (5-4) her bar, sliding with the top group's measure; the pendulum, swung by the waltz's clock
+	var lv := _which() == "living"
+	if lv: _living_nodes()
+	if nodes.has("boss"):
+		var bn2: Control = nodes.boss; var tk := float(L.top_k); bn2.visible = lv and boss_v > 0.0
+		bn2.position = L.top + Vector2(0.0, boss_slide()) * tk; bn2.scale = Vector2.ONE * tk; bn2.modulate.a = boss_alpha()
+		if bn2.visible: _mark("boss", boss_sig())
+		var en2: Control = nodes.beat; en2.visible = lv and not g.ended; en2.position = L.top; en2.scale = Vector2.ONE * tk
+		if en2.visible: _mark("beat", [roundi(beat_swing(WaltzClock.now(), calm()) * 120.0), WaltzClock.beat_in_bar()])
 
 # ---------------- drawing ----------------
 ## the sway of a piece stuck on the glass: a fraction of a degree, each piece in its own time
@@ -491,6 +534,173 @@ func top(ci, s: Vector2, touch: bool) -> void:
 	K.at(ci, K._xf * Transform2D(sin(t * 47.0) * 0.1 if ringing else 0.0, Vector2(sin(t * 61.0) * 1.6 if ringing else 0.0, 46.0))); draw_clock(ci)
 	K.at(ci, Transform2D.IDENTITY)
 
+# ---- 5-4: the matryoshka's bar and the beat pendulum, under the top group's clock (the owner's guide 9.5, 9.6) ----
+## her bar, in the top group's own measure (it grows and shrinks with it: 240 x 24 on a phone), under the time's sticker
+const BOSS_W := 300.0
+const BOSS_H := 30.0
+const BOSS_Y := 112.0
+const GHOST_HOLD := 0.3       # the lost chunk flashes, holds 0.3 s, then drains (ghost)
+const GHOST_DRAIN := 0.45     # s for the ghost to drain to the new value
+const IN_TIME := 0.25         # it slides down from under the top group with a small overshoot when she wakes
+## a low phone's round buttons (Main.touch_buttons_for on a screen 340 high or less) sit higher: their third column (stage
+## 5's things to throw, 180 in from the right edge and 50 across) reaches the bar's height, so there the bar narrows about
+## its middle to end BOSS_CLEAR left of it (only with a camera hole on the right, which brings the column in: 270 of its
+## 300 on a 740 x 320 phone with one 24 across); never under BOSS_MIN_W (layout's "boss_w")
+const LOW_COLUMN := 230.0
+const BOSS_CLEAR := 8.0
+const BOSS_MIN_W := 160.0
+const FILL_GAP := 0.03        # come in, its segments light one by one this far apart, each with a tick
+const HIDE_UP := 76.0         # up this far it is behind the top group (its bottom at the boards' bottom)
+const CRIMSON := Color("c0242c"); const GILT := Color("e0b040"); const BRASS := Color("c8a050")
+## the pendulum: hung right of the time's sticker (the guide has it on the left, where the kill board's tape hangs down to
+## its height: on the right nothing is there in the living room's sweep), its rod and bob BEAT_LEN long, swinging BEAT_A
+## each way (+ to the left) once a bar; the bar's three beats in dots under it, the downbeat's 7 across and the other two 5
+const BEAT_PIVOT := Vector2(46.0, 82.0)
+const BEAT_LEN := 18.0
+const BEAT_A := 0.35
+const BEAT_X := [37.0, 46.0, 55.0]
+const BEAT_Y := 106.0
+const BEAT_BOX := Rect2(32.0, 79.5, 27.0, 31.5)   # (all of it: layout's "beat")
+
+## her state for the bar (KsMatryoshka.boss_ctx): {shell: 0 to 4, share: what is left of it (0 to 1), found: the fourth
+## shell's real one hit once}; {dead} once she is broken; {} with no bar to show (another room, asleep, waking)
+func boss_now() -> Dictionary:
+	if m == null or m.game == null or int(m.game.stage) != Store.ST_TOY_LIVING: return {}
+	var c: Dictionary = KsMatryoshka.boss_ctx(); var b := str(c.get("boss", ""))
+	if b == "dead": return {"dead": true}
+	if not b.is_valid_int(): return {}
+	var s := clampi(int(c.shell), 0, KsMatryoshka.SHELLS.size() - 1); var hp := float(c.hp) * float(ToyFoes.TOYS.matryoshka.hp)   # (her own measure: a harder fight's health keeps the shares' ratios)
+	return {"shell": s, "share": clampf((hp - float(KsMatryoshka.FLOOR[s])) / float(KsMatryoshka.SHELLS[s]), 0.0, 1.0), "found": bool(c.found)}
+
+## each frame: it comes in once she is up and fighting (after her name's card, never while a banner shows: it slides up
+## behind the top group and back), its segments lit one by one the first time; what her shell has left, the chunk just
+## lost (white, held GHOST_HOLD, then drained), a shell broken (a gold flash on the world's own break sound: none of its own)
+func _boss_tick(dt: float) -> void:
+	var B := boss_now(); var g: Game = m.game
+	if B.has("dead") and boss_shell >= 0 and boss_shell < KsMatryoshka.SHELLS.size(): boss_shell = KsMatryoshka.SHELLS.size(); boss_crack = 1.0   # (broken: all of it cracked as it goes up)
+	boss_up = B.has("shell") and not g.ended and hud.banner_a <= 0.0
+	if boss_up and not boss_woke: boss_woke = true; boss_t = 0.0; boss_lit = 0
+	boss_v = move_toward(boss_v, 1.0 if boss_up else 0.0, dt / IN_TIME)
+	if boss_woke and boss_v >= 1.0:
+		boss_t += dt
+		while boss_lit < KsMatryoshka.SHELLS.size() and boss_t >= boss_lit * FILL_GAP:
+			boss_lit += 1; Snd.play("coin_tick", 0.3, null, true)
+	boss_crack = maxf(0.0, boss_crack - dt / 0.6)
+	if not B.has("shell"): return
+	var s := int(B.shell); var sh := float(B.share); boss_found = bool(B.found)
+	if s != boss_shell:
+		if boss_shell >= 0 and s > boss_shell: boss_crack = 1.0
+		boss_shell = s; boss_hp = sh; boss_ghost = sh; boss_hold = 0.0; return
+	if sh < boss_hp - 0.0001: boss_hold = GHOST_HOLD
+	boss_hp = sh; boss_ghost = maxf(boss_ghost, sh)
+	if boss_hold > 0.0: boss_hold = maxf(0.0, boss_hold - dt); boss_from = boss_ghost
+	elif boss_ghost > sh: boss_ghost = maxf(sh, boss_ghost - maxf(boss_from - sh, 0.01) / GHOST_DRAIN * dt)
+
+## 움직임 줄이기 (motionLess): no swing, no pulse, no overshoot
+func calm() -> bool: return m != null and m.get("calm_ui") == true
+
+## where her bar is against its place, in the top group's measure: up behind the top group when hidden, a little past its
+## place as it comes in; with motionLess it stays where it is and only fades
+func boss_slide() -> float:
+	if calm(): return 0.0
+	var v := clampf(boss_v, 0.0, 1.0)
+	var k := (1.0 - pow(1.0 - v, 3.0) + 0.06 * sin(PI * v)) if boss_up else v * v * (3.0 - 2.0 * v)
+	return -(1.0 - k) * HIDE_UP
+func boss_alpha() -> float: return clampf(boss_v * (1.0 if calm() else 1.6), 0.0, 1.0)
+## the fifth shell's segment pulsing slowly as the baby runs (once a bar; never with motionLess)
+func boss_pulse() -> float: return 0.0 if (boss_shell != KsMatryoshka.SHELLS.size() - 1 or calm()) else 0.5 + 0.5 * cos(TAU * WaltzClock.bar_f())
+## what her bar shows, so it is drawn again only when that changes
+func boss_sig() -> Array:
+	var L := _layout()
+	return [boss_lit, boss_shell, roundi(boss_hp * 400.0), roundi(boss_ghost * 400.0), roundi(boss_hold * 30.0), roundi(boss_crack * 20.0), boss_found, roundi(boss_pulse() * 16.0), float(L.top_k), float(L.boss_w)]
+## the words over it: her name and which shell
+func boss_text() -> String:
+	var n := KsMatryoshka.SHELLS.size()
+	return str(ToyFoes.TOYS.matryoshka.name) + " · 껍데기 %d/%d" % [clampi(boss_shell + 1, 1, n), n]
+## its words' size in the top group's measure: 13, and never under 11 on the screen
+static func boss_fs(top_k: float) -> int: return maxi(13, ceili(11.0 / top_k - 0.001))
+
+## the five segments in the top group's measure on a bar `bw` across, each as wide as its shell's share of her health
+## (1,800, 1,300, 900, 600 and 300 of 4,900)
+static func boss_segs(bw := BOSS_W) -> Array:
+	var gap := 3.0; var room := bw - 12.0 - gap * float(KsMatryoshka.SHELLS.size() - 1); var total := 0.0
+	for v: float in KsMatryoshka.SHELLS: total += v
+	var out := []; var cx := -bw / 2.0 + 6.0
+	for v: float in KsMatryoshka.SHELLS:
+		var w := room * v / total; out.push_back(Rect2(cx, BOSS_Y + 6.0, w, BOSS_H - 12.0)); cx += w + gap
+	return out
+
+## words cut to fit `room`, ending in … (the touch rules' 6)
+static func cut_to(s: String, fs: int, room: float) -> String:
+	if K.width(s, fs) <= room: return s
+	var c := s
+	while c.length() > 1 and K.width(c + "…", fs) > room: c = c.substr(0, c.length() - 1)
+	return c.strip_edges() + "…"
+
+## a dashed line round r (a segment still to come)
+func _dashes(ci, r: Rect2, col: Color) -> void:
+	var d := 4.0; var sk := 3.0; var x := r.position.x; var y := r.position.y
+	while x < r.end.x:
+		var e := minf(x + d, r.end.x); K.solid(ci, Rect2(x, r.position.y, e - x, 1.5), col); K.solid(ci, Rect2(x, r.end.y - 1.5, e - x, 1.5), col); x += d + sk
+	while y < r.end.y:
+		var e2 := minf(y + d, r.end.y); K.solid(ci, Rect2(r.position.x, y, 1.5, e2 - y), col); K.solid(ci, Rect2(r.end.x - 1.5, y, 1.5, e2 - y), col); y += d + sk
+
+## her bar from the top group's middle: a dark plate in a white edge; five segments, those broken grey and cracked across,
+## hers now crimson in a gold rim draining with its share (the chunk just lost white, then gold, then gone), those to come
+## empty in a dashed line; her name and which shell over them, outlined; a "?" on the fourth till the real one is hit; the
+## fifth pulsing as the baby runs. Never by colour alone: cracked, rimmed, dashed
+func draw_boss(ci, a := 1.0) -> void:
+	var L := _layout(); var tk := float(L.top_k); var bw := float(L.boss_w); var fk: float = hud.flash_k if hud != null else 1.0
+	K.rbox(ci, Rect2(-bw / 2.0 + 2.0, BOSS_Y + 2.0, bw - 4.0, BOSS_H - 4.0), Color(0.12, 0.09, 0.1, 0.86 * a), 6.0, Color(1, 1, 1, 0.92 * a), 2.0, true)
+	var segs := boss_segs(bw); var crack_ink := Color(0.16, 0.13, 0.14, a)
+	for i in segs.size():
+		if i >= boss_lit: break
+		var r: Rect2 = segs[i]; var w := r.size.x; var h := r.size.y
+		if i < boss_shell:   # broken: grey, cracked across in two short lines
+			K.solid(ci, r, Color(0.56, 0.54, 0.53, 0.92 * a)); var c := r.get_center()
+			K.line(ci, c + Vector2(-w * 0.16, -h * 0.5), c + Vector2(w * 0.07, h * 0.04), crack_ink, 1.6)
+			K.line(ci, c + Vector2(w * 0.07, h * 0.04), c + Vector2(-w * 0.05, h * 0.5), crack_ink, 1.6)
+			if boss_crack > 0.0 and i == boss_shell - 1: K.rbox(ci, r.grow(2.0), Color(GILT.lightened(0.25), 0.85 * boss_crack * fk * a), 4.0)   # (just broken: its gold flash)
+		elif i == boss_shell:   # hers now: crimson in a gold rim, draining with its share
+			K.solid(ci, r.grow(1.5), Color(GILT, a)); K.solid(ci, r, Color(0.22, 0.05, 0.07, a))
+			K.solid(ci, Rect2(r.position, Vector2(w * boss_hp, h)), Color(CRIMSON.lerp(Color("ff6a5a"), 0.55 * boss_pulse()), a))
+			if boss_ghost > boss_hp + 0.0005:
+				var f := clampf(boss_hold / GHOST_HOLD, 0.0, 1.0)
+				K.solid(ci, Rect2(r.position.x + w * boss_hp, r.position.y, w * (boss_ghost - boss_hp), h), Color(GILT.lerp(Color.WHITE, f * fk), 0.9 * a))
+			K.solid(ci, Rect2(r.position, Vector2(w * boss_hp, h * 0.3)), Color(1, 1, 1, 0.16 * a))   # (the lacquer's shine)
+		else: _dashes(ci, r, Color(1, 1, 1, 0.55 * a))   # to come
+	var fs := boss_fs(tk); var ty := BOSS_Y + BOSS_H / 2.0 - fs * 0.62
+	K.text(ci, cut_to(boss_text(), fs, bw - 16.0), 0.0, ty, fs, Color(1, 1, 1, a), "center", 3, Color(K.INK, a))
+	if boss_shell == 3 and not boss_found and boss_lit > 3:   # the fourth: four of her, and the bar does not say which
+		K.text(ci, "?", (segs[3] as Rect2).get_center().x, ty - 1.0, fs + 2, Color(GILT.lightened(0.35), a), "center", 3, Color(K.INK, a))
+
+## the pendulum's swing at the waltz's time `now` (radians, + to the left): left on the downbeats of the music's odd bars (its
+## first: now 0), right on the even ones', as the grandfather clock's (ToyLiving); still with motionLess
+static func beat_swing(now: float, still: bool) -> float: return 0.0 if still else BEAT_A * cos(PI * now / WaltzClock.BAR)
+
+## the beat pendulum: the bar's three beats as dots, the one now lit gold (one at a time: it never flashes), a brass
+## pendulum over them swinging with the waltz's clock, the same the toys strike on (so what you see is what hits you)
+func draw_beat(ci, a := 1.0) -> void:
+	var th := beat_swing(WaltzClock.now(), calm()); var lit := WaltzClock.beat_in_bar()
+	for i in BEAT_X.size():
+		var c := Vector2(float(BEAT_X[i]), BEAT_Y); var r := 3.5 if i == 0 else 2.5
+		K.disc(ci, c, r + 1.2, Color(K.INK, 0.85 * a)); K.disc(ci, c, r, Color(GILT, a) if i == lit else Color(1, 1, 1, 0.55 * a))
+	var bob := BEAT_PIVOT + Vector2(-sin(th), cos(th)) * (BEAT_LEN - 3.5)
+	K.line(ci, BEAT_PIVOT, bob, Color(K.INK, 0.85 * a), 3.4); K.line(ci, BEAT_PIVOT, bob, Color(BRASS, a), 1.6)
+	K.disc(ci, bob, 4.7, Color(K.INK, 0.85 * a)); K.disc(ci, bob, 3.5, Color(BRASS, a)); K.disc(ci, bob + Vector2(-1.1, -1.1), 1.1, Color(1, 1, 1, 0.75 * a))
+	K.disc(ci, BEAT_PIVOT, 2.2, Color(K.INK, a)); K.disc(ci, BEAT_PIVOT, 1.1, Color(GILT, a))
+
+## (no controls to hold them: the checks) her bar and the pendulum drawn in one go, in the living room only
+func boss(ci, s: Vector2, touch: bool) -> void:
+	_size = s; _touch = touch
+	if boss_v <= 0.0 or _which() != "living": return
+	var L := _layout(); var tk := float(L.top_k)
+	_at(ci, L.top + Vector2(0.0, boss_slide()) * tk, 0.0, tk); K.hold = true; draw_boss(ci, boss_alpha()); K.flush(ci); K.at(ci, Transform2D.IDENTITY)
+func beat(ci, s: Vector2, touch: bool) -> void:
+	_size = s; _touch = touch
+	if _which() != "living" or m.game.ended: return
+	var L := _layout(); _at(ci, L.top, 0.0, float(L.top_k)); K.hold = true; draw_beat(ci); K.flush(ci); K.at(ci, Transform2D.IDENTITY)
+
 # ---- the little map, top left ----
 ## the room as a child would draw it: [what, min x, min z, max x, max z, crayon]. The bed blue, the desk brown.
 const PLAN := [
@@ -503,7 +713,7 @@ const PLAN_PX := 200
 ## the train's track in pencil on it: the pencil's grey, and the ladder's width a share of the map's (3.9 pixels on a computer's
 ## map of 150; a phone's, 46 to 74 across, has no room for one and gets a line)
 const PENCIL := Color(0.35, 0.37, 0.45, 0.75); const PENCIL_GAUGE := 0.026
-static var _plans := {}   # each map's plan, made once: "room" (PLAN), "kitchen" (5-1's, ToyKitchen.PLAN; 1.87.0), "yard" (5-2's, ToyYard.PLAN; 1.88.0) and "bathroom" (5-3's, ToyBathroom.PLAN; 1.89.0)
+static var _plans := {}   # each map's plan, made once: "room" (PLAN), "kitchen" (5-1's, ToyKitchen.PLAN; 1.87.0), "yard" (5-2's, ToyYard.PLAN; 1.88.0), "bathroom" (5-3's, ToyBathroom.PLAN; 1.89.0) and "living" (5-4's, ToyLiving.PLAN; 1.90.0)
 
 ## the plan's picture, made once: squared paper, each piece of furniture hatched in crayon with its edge pressed harder
 static func plan_image(which := "room") -> Image:
@@ -529,6 +739,7 @@ static func _plan_of(which: String) -> Array:
 		"kitchen": return ToyKitchen.PLAN
 		"yard": return ToyYard.PLAN
 		"bathroom": return ToyBathroom.PLAN
+		"living": return ToyLiving.PLAN
 	return PLAN
 
 static func plan_tex(which := "room") -> ImageTexture:
@@ -540,6 +751,7 @@ func _which() -> String:
 	if m.world.toy is ToyKitchen: return "kitchen"
 	if m.world.toy is ToyYard: return "yard"
 	if m.world.toy is ToyBathroom: return "bathroom"
+	if m.world.toy is ToyLiving: return "living"
 	return "room"
 
 ## the paper map about its middle, S across: the plan, the mode's own marks, the toys as pins, you as an arrow
@@ -663,7 +875,8 @@ func reload_bar(ci, c: Vector2, f: float) -> void:
 
 # ---- the kill lines, top right ----
 func draw_feed(ci) -> void:
-	var touch := _touch; var at: Vector2 = _layout().feed; var y := at.y; var fs := 12 if touch else 13; var h := fs + 11.0
+	var touch := _touch; var LF := _layout(); var at: Vector2 = LF.feed; var y := at.y; var fs := 12 if touch else 13; var h := fs + 11.0
+	var bar: Rect2 = (LF.boss as Rect2).grow(4.0) if boss_v > 0.0 else Rect2()   # (5-4: the oldest lines give way to her bar)
 	for i in hud.feed.size():
 		var Ln: Array = hud.feed[i]; var text := str(Ln[0]); var pay := int(Ln[1]); var age := float(Ln[2]); var red: bool = Ln[3]
 		var a := 1.0 - clampf((age - 2.4) / 0.45, 0.0, 1.0); var stamp := clampf(age / 0.14, 0.0, 1.0)
@@ -672,6 +885,7 @@ func draw_feed(ci) -> void:
 		var tw := (K.width(who, fs) + gap + K.width(whom, fs)) if who != "" else K.width(text, fs)
 		var pt := "+" + Store.won(pay); var pw := (K.width(pt, fs - 1) + 14.0) if pay > 0 else 0.0; var sw := 16.0 if (who != "" and bool(P[2])) else 0.0
 		var w := tw + pw + sw + 24.0; var x := at.x if touch else at.x - w; var hsh := absi(hash(text))
+		if bar.has_area() and bar.intersects(Rect2(x, y, w, h)): break
 		_at(ci, Vector2(x + w / 2.0, y + h / 2.0), (float(hsh % 7) - 3.0) * 0.006, lerpf(1.45, 1.0, stamp))   # pressed on like a stamp
 		var x0 := -w / 2.0; var y0 := -h / 2.0
 		K.tape(ci, Rect2(x0, y0, w, h), Color("f7a8b8") if red else K.tape_col(hsh % 5), 0.95 * a * stamp); var tx := x0 + 12.0
@@ -715,4 +929,4 @@ func over(ci, s: Vector2, touch: bool) -> void:
 
 ## the whole screen in one go, where no controls hold the pieces (the checks)
 func draw_all(ci, s: Vector2, touch: bool) -> void:
-	glass(ci, s, touch); top(ci, s, touch); feed(ci, s, touch); minimap(ci, s, touch); battery(ci, s, touch, hud._items(touch)); tray(ci, s, touch); over(ci, s, touch)
+	glass(ci, s, touch); boss(ci, s, touch); top(ci, s, touch); feed(ci, s, touch); minimap(ci, s, touch); battery(ci, s, touch, hud._items(touch)); tray(ci, s, touch); over(ci, s, touch); beat(ci, s, touch)
