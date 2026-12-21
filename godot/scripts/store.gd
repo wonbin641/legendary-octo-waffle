@@ -244,7 +244,9 @@ func fix_save() -> void:
 		for m in save.stash:
 			if m is String and MODES.has(m) and m != save.top and save.stash[m] is Dictionary: st[m] = save.stash[m]
 	save.stash = st
+	var c_new: bool = not (save.get("coin") is Dictionary and (save.coin.get("d0") is float or save.coin.get("d0") is int))
 	save.coin = coin_fix(save.get("coin"), today())   # (the coins: 1.80.0; a save from before has none, and its player gets COIN_START today)
+	if c_new: save.coin["t0"] = int(floor(now_unix()))   # (when they began, to the second: the coin history's, 1.91.0)
 	save.v = 4
 
 ## the toy room's nine toy guns in key order (1-9), as you put them in 무기 편성 (1.76.0, the owner's: "무기 편성에서 직접
@@ -391,6 +393,9 @@ static func coin_fix(c, day: int) -> Dictionary:
 	for k in USED:
 		var m := _by_dev(c.get(k) if c is Dictionary else null)
 		if not m.is_empty(): out[k] = m
+	if c is Dictionary and (c.get("t0") is float or c.get("t0") is int) and is_finite(float(c.t0)) and kst_day(float(c.t0)) == int(out.d0): out["t0"] = int(c.t0)   # (1.91.0)
+	var lg := _log_fix(c.get("log") if c is Dictionary else null)
+	if not lg.is_empty(): out["log"] = lg
 	return out
 ## coins by devices' names (use, spent, tspent), brought into shape
 static func _by_dev(m) -> Dictionary:
@@ -429,6 +434,28 @@ static func _sum(m) -> int:
 	if m is Dictionary:
 		for k in m: n += int(m[k])
 	return n
+## The coin history (1.91.0, the owner's B-86: "코인 내역 볼수있는곳 만들어. 언제 몇시 몇분 몇초에 코인을 샀고 어디스테이지에서 몇시에
+## 코인 몇개를 썼고 언제 코인이 매일 들어오는 것때문에 몇시에 들어왔는지"; Ui.render_coinlog): beside how many, when. t0, the second the
+## coins began (a record made from 1.91.0 on; one begun before has its day alone, d0), kept only while it falls on d0. log, the coins
+## used: each [when (milliseconds since 1970: two used in one second are two), where (the stage's inner number, 0 not known), its kind and mode ("f" free, "t" bought in a
+## test, "b" bought; "e" 이지모드, "h" 하드모드)], oldest first, the LOG_KEEP latest kept; two records joined, all of both's, each
+## once. A free coin of a day comes at that day's midnight in Korea (no time to keep), and the coins bought are the server's to
+## tell, when too (Cloud.orders). An earlier game drops both as it rewrites the record: the server keeps them (server/src/shop.js)
+const LOG_KEEP := 100
+static func _log_fix(m) -> Array:
+	var seen := {}; var out: Array = []
+	if not (m is Array): return out
+	for e in m:
+		if not (e is Array) or (e as Array).size() != 3: continue
+		var t = e[0]; var st = e[1]; var km = e[2]
+		if not ((t is float or t is int) and is_finite(float(t)) and float(t) > 0.0 and float(t) < 1e14): continue
+		if not ((st is float or st is int) and is_finite(float(st)) and int(st) >= 0 and int(st) < 1000): continue
+		if not (km is String and (km as String).length() >= 1 and (km as String).length() <= 4 and (km as String).to_lower() == km and (km as String).is_valid_identifier()): continue
+		var one := [int(t), int(st), str(km)]; var key := "%d|%d|%s" % one
+		if seen.has(key): continue
+		seen[key] = true; out.push_back(one)
+	out.sort_custom(func(x, y): return x[0] < y[0] or (x[0] == y[0] and (x[1] < y[1] or (x[1] == y[1] and str(x[2]) < str(y[2])))))
+	return out.slice(maxi(0, out.size() - LOG_KEEP))
 static func coin_used(c: Dictionary) -> int: return _sum(c.use)
 ## the free coins a record holds on a day (five at first and one a day, less those used)
 static func coin_free(c: Dictionary, day: int) -> int: return maxi(0, COIN_START + maxi(0, day - int(c.d0)) - coin_used(c))
@@ -445,6 +472,13 @@ static func coin_merge(a: Dictionary, b: Dictionary, b_paid := false) -> Diction
 	for k in PAID:
 		if b.get(k) is Dictionary: out[k] = (b[k] as Dictionary).duplicate()
 	for k in USED: out[k] = (b.get(k, {}) as Dictionary).duplicate() if b_paid else _most(a.get(k, {}), b.get(k, {}))
+	# (1.91.0, the coin history) when they began: the earlier of the two that fall on the start kept; the coins used, all of both's,
+	# each once (b_paid: of the bought ones used, b's alone, as their counts)
+	var t0s: Array = [a.get("t0"), b.get("t0")].filter(func(t): return (t is int or t is float) and kst_day(float(t)) == int(out.d0))
+	if not t0s.is_empty(): out["t0"] = int(t0s.min())
+	var la: Array = a.get("log", []) if a.get("log") is Array else []
+	if b_paid: la = la.filter(func(e): return e is Array and e.size() == 3 and str(e[2]).begins_with("f"))
+	out["log"] = la + (b.get("log", []) if b.get("log") is Array else [])
 	return coin_fix(out, maxi(int(a.d0), int(b.d0)))
 static func _most(x: Dictionary, y: Dictionary) -> Dictionary:
 	var o := x.duplicate()
@@ -454,6 +488,9 @@ static func _most(x: Dictionary, y: Dictionary) -> Dictionary:
 static func coin_own(c: Dictionary) -> Dictionary:
 	var o := c.duplicate(true)
 	for k in PAID + USED: o.erase(k)
+	if o.get("log") is Array:   # (1.91.0: of the coins used, the free ones' alone)
+		o["log"] = (o.log as Array).filter(func(e): return e is Array and e.size() == 3 and str(e[2]).begins_with("f"))
+		if (o.log as Array).is_empty(): o.erase("log")
 	return o
 ## what of a record is the device's own word (all but the coins bought, which are the server's): two records the same in this
 ## have nothing of the device's for the account (Cloud._push)
@@ -473,16 +510,50 @@ func coin_dev() -> String:
 	if d == "": d = Crypto.new().generate_random_bytes(6).hex_encode(); settings.coinDev = d; persist_settings()
 	return d
 ## a coin used (the continue screen's): a free one while there is one, then one bought in a test, then one bought. false with
-## none in hand
-func use_coin() -> bool:
+## none in hand. stage: where (its inner number: Game.stage; 0 not known), for the coin history (1.91.0: log)
+func use_coin(stage := 0) -> bool:
 	var day := today(); var c := coin_fix(save.get("coin"), day); var k := "use"
 	if coin_free(c, day) <= 0:
 		if coin_paid(c, "tbuy") > 0: k = "tspent"
 		elif coin_paid(c, "buy") > 0: k = "spent"
 		else: return false
 	var d := coin_dev(); var m: Dictionary = c.get(k, {})
-	m[d] = int(m.get(d, 0)) + 1; c[k] = m; save.coin = c; persist()
+	m[d] = int(m.get(d, 0)) + 1; c[k] = m
+	var lg: Array = c.get("log", []); lg.push_back([int(floor(now_unix() * 1000.0)), maxi(0, stage), {"use": "f", "tspent": "t", "spent": "b"}[k] + ("h" if mode() == "hard" else "e")]); c["log"] = lg
+	save.coin = coin_fix(c, day); persist()
 	return true
+## The coin history's lines (1.91.0, Ui.render_coinlog), newest first: each {t (when: seconds since 1970), k (what), n (how many:
+## more than none came, fewer went), sure (false: t not known to the second, only its day; or not at all, t = OLD_T)}, by k:
+## "start", the COIN_START at first (when the record began: t0, else that day's midnight in Korea, not sure); "day", a day's free
+## coin, at its midnight in Korea, d0's next day to today (the latest DAY_LINES, the rest as one, not sure); "use", one used
+## (from the log: st, the stage's inner number; m "e" 이지모드 or "h" 하드모드; p "f" free, "t" bought in a test, "b" bought);
+## "old", the coins used of which no time is kept (used before 1.91.0, or past LOG_KEEP: t OLD_T); "buy", an order paid, and
+## "back", one refunded (its coins less those it still holds), from orders (Cloud.orders': o, cur, amount, method, test)
+const DAY_LINES := 3660
+const OLD_T := -1.0e15
+const _K_RANK := {"back": 0, "use": 1, "old": 1, "buy": 2, "day": 3, "start": 4}
+static func coin_history(c: Dictionary, day: int, orders: Array = []) -> Array:
+	var out: Array = []; var d0 := int(c.d0)
+	var t0 = c.get("t0")
+	var t0_sure: bool = (t0 is int or t0 is float) and kst_day(float(t0)) == d0
+	out.push_back({"t": float(t0) if t0_sure else float(d0) * 86400.0 - 9.0 * 3600.0, "k": "start", "n": COIN_START, "sure": t0_sure})
+	var first := maxi(d0 + 1, day - DAY_LINES + 1)
+	if first > d0 + 1: out.push_back({"t": float(d0 + 1) * 86400.0 - 9.0 * 3600.0, "k": "day", "n": first - (d0 + 1), "sure": false})
+	for d in range(first, day + 1): out.push_back({"t": float(d) * 86400.0 - 9.0 * 3600.0, "k": "day", "n": 1, "sure": true})
+	var lg := _log_fix(c.get("log"))
+	for e: Array in lg:
+		var km := str(e[2])
+		out.push_back({"t": float(e[0]) / 1000.0, "k": "use", "n": -1, "sure": true, "st": int(e[1]), "m": km.substr(1, 1), "p": km.substr(0, 1)})
+	var old := coin_used(c) + _sum(c.get("spent")) + _sum(c.get("tspent")) - lg.size()
+	if old > 0: out.push_back({"t": OLD_T, "k": "old", "n": -old, "sure": false})
+	for r in orders:
+		if not (r is Dictionary) or not (r.get("paid") is int or r.get("paid") is float): continue
+		var o := {"o": str(r.get("o", "")), "cur": str(r.get("cur", "")), "amount": str(r.get("amount", "")), "method": str(r.get("method", "")), "test": bool(r.get("test", false))}
+		var n := int(r.get("n", 0)); var gone := n - clampi(int(r.get("kept", n)), 0, n)
+		out.push_back(o.merged({"t": float(r.paid), "k": "buy", "n": n, "sure": true}))
+		if str(r.get("state", "")) == "refunded" and gone > 0 and float(r.get("back", -1)) >= 0.0: out.push_back(o.merged({"t": float(r.back), "k": "back", "n": -gone, "sure": true}))
+	out.sort_custom(func(a, b): return float(a.t) > float(b.t) or (float(a.t) == float(b.t) and int(_K_RANK[a.k]) < int(_K_RANK[b.k])))
+	return out
 ## seconds till the next free coin: the next midnight in Korea
 func coin_wait() -> int: return maxi(1, (today() + 1) * 86400 - 9 * 3600 - int(floor(now_unix())))
 

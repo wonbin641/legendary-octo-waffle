@@ -29,13 +29,14 @@
 | `GET /shop` | 상점이 열렸는지(`open`), 시험 결제인지(`test`), 닫힌 까닭(`why`: `soon` 준비 중, `sign` 로그인 필요), 묶음과 값(`packs`). 토큰은 있어도 없어도 됨 |
 | `POST /shop/order {o, n, cur}` | 주문. `o`는 게임이 만든 새 이름, `n`은 묶음(1·3·10·30·100), `cur`는 `KRW`나 `USD`. 201과 결제 페이지 주소. 닫혔으면 403, 같은 이름이 있으면 409, 한 시간에 20번을 넘으면 429 |
 | `GET /shop/order/<o>` | 그 주문의 상태(`new`, `paying`, `paid`, `failed`, `refunded`, `expired`, `check`)와 계정이 산 코인 전부(`buy`, `tbuy`). 자기 계정의 주문만 |
+| `GET /shop/orders` | 게임의 코인 내역(1.91.0)에 보일 산 코인: 계정의 결제된 주문과 환불된 주문, 결제한 때의 최근 것부터 500개까지. 주문마다 이름(`o`), 코인 수(`n`), 아직 계정에 있는 수(`kept`), 돈(`cur`, `amount`), 시험 결제인지(`test`), 상태(`paid`, `refunded`), 결제 수단(`method`), 결제를 확인한 때(`paid`, 유닉스 초), 환불된 때(`back`, 없으면 `null`). 시험 결제는 시험 키인 동안만 |
 | `GET /pay?o=<o>` | 결제 페이지: 무엇을 얼마에 사는지, 파는 사람(사업자 정보), 토스페이먼츠 결제창. 게임이 기기의 브라우저로 엶 |
 | `GET /pay/done`, `GET /pay/fail` | 결제창이 돌아오는 곳. `done`은 이 서버가 비밀 키로 결제를 승인한 뒤 어떻게 됐는지 보여 줌 |
 | `POST /shop/hook` | 토스페이먼츠의 웹훅(결제 상태가 바뀜). 받은 내용은 믿지 않고 어느 주문인지만 보고 토스페이먼츠에 다시 물음 |
 
-`/save`, `/logout`, `/delete`, `/shop/order`는 `Authorization: Bearer <토큰>`이 필요합니다.
+`/save`, `/logout`, `/delete`, `/shop/order`, `/shop/orders`는 `Authorization: Bearer <토큰>`이 필요합니다.
 
-1.86.0부터 서버가 주는 진행 상황(로그인, 복구, `GET /save`, 충돌 때의 409)과 저장하는 진행 상황에는 늘 계정이 산 코인이 들어 있습니다(`coin.buy`, 시험 결제는 `coin.tbuy`; 주문 이름마다 코인 수). 게임이 보낸 것은 쓰지 않고 주문 표에서 다시 넣으므로, 저장을 고쳐서 산 코인을 늘릴 수 없습니다. 게임이 세는 "산 코인 가운데 쓴 수"(`coin.spent`, `coin.tspent`, 기기마다)는 게임이 보낸 대로 두되, 그것을 모르는 옛 게임(1.81.0 앱, 1.85의 컴퓨터판)이 그 칸 없이 보내면 전에 있던 것을 그대로 둡니다. 그래서 `PUT /save`는 `{rev, updated, coin}`으로 서버가 둔 코인 기록을 돌려줍니다.
+1.86.0부터 서버가 주는 진행 상황(로그인, 복구, `GET /save`, 충돌 때의 409)과 저장하는 진행 상황에는 늘 계정이 산 코인이 들어 있습니다(`coin.buy`, 시험 결제는 `coin.tbuy`; 주문 이름마다 코인 수). 게임이 보낸 것은 쓰지 않고 주문 표에서 다시 넣으므로, 저장을 고쳐서 산 코인을 늘릴 수 없습니다. 게임이 세는 "산 코인 가운데 쓴 수"(`coin.spent`, `coin.tspent`, 기기마다)는 게임이 보낸 대로 두되, 그것을 모르는 옛 게임(1.81.0 앱, 1.85의 컴퓨터판)이 그 칸 없이 보내면 전에 있던 것을 그대로 둡니다. 1.91.0부터는 코인 내역의 두 칸도 그렇게 지킵니다: 코인을 쓴 기록(`coin.log`, 언제·어느 스테이지에서·어떤 코인)과 처음 코인이 생긴 초(`coin.t0`). 그래서 `PUT /save`는 `{rev, updated, coin}`으로 서버가 둔 코인 기록을 돌려줍니다.
 
 틀린 시도 제한: 로그인은 아이디마다 15분에 10번·주소마다 40번, 복구 코드는 아이디마다 1시간에 5번·주소마다 20번, 가입은 주소마다 1시간에 20번. 1.76.1부터 시도는 확인하기 전에 먼저 셉니다(세면서 그 수를 돌려받는 한 문장). 그래서 한꺼번에 보낸 요청도 그 수를 넘어 확인되지 않습니다(그전에는 한꺼번에 보낸 틀린 비밀번호 60개 가운데 15 ~ 60개가 확인되고, 가입 40개가 모두 통과했음). 막힌 시도와 맞은 비밀번호·복구 코드는 센 것을 되돌려서, 예전처럼 틀린 것만 셉니다. 넘으면 429와 기다릴 시간(초)을 돌려줍니다.
 
@@ -71,6 +72,7 @@
   - **시험 결제**(시험 키): `SHOP_TESTERS`의 아이디에게만 열리고, 게임과 결제 페이지에 "시험 결제예요. 실제로 돈이 나가지 않아요"가 보입니다. 시험으로 산 코인(`tbuy`)은 시험 키인 동안만 셉니다: 실제 키로 바꾸면 사라집니다.
   - **실제 결제**(실제 키와 `SELLER_INFO`): 로그인한 모든 플레이어에게 열립니다.
   - 웹훅: 토스페이먼츠 개발자센터의 웹훅에 `https://accounts.yarr07.workers.dev/shop/hook`을 "결제 상태 변경(PAYMENT_STATUS_CHANGED)"으로 등록합니다. 없어도 결제는 되지만, 환불을 코인에 반영하는 것은 웹훅이 합니다.
+- **코인 내역**(1.91.0, B-86: "코인 내역 볼수있는곳 만들어. 언제 몇시 몇분 몇초에 코인을 샀고 …"): 주문 표에 결제를 확인한 때(`paid`)를 둡니다(`updated`는 환불되면 바뀌므로 따로). 게임의 코인 내역은 열 때마다 `GET /shop/orders`로 받아 "코인 10개 구매 · 5,000원 · 카드"처럼 한국 시각으로 초까지 보여 주고, 환불된 주문은 산 줄과 환불 줄 둘로 보여 줍니다. 1.91.0 전에 결제된 주문은 이 칸이 비어 있어 결제된 것은 마지막으로 바뀐 때(`updated`), 환불된 것은 주문한 때(`created`)를 씁니다(올릴 때 결제된 것은 `updated`로 채움; 그때 주문은 없었음).
 - **게스트**: 산 코인은 계정의 것이라 로그인하지 않으면 살 수 없고, 로그아웃하거나 계정을 지우면 그 기기에 남지 않습니다(`godot/README.md`의 "코인과 이어하기").
 - **주인이 열기 전에 할 일**(법과 계약이라 코드로 할 수 없음): 사업자 등록과 통신판매업 신고, 토스페이먼츠 가입과 심사(게임 아이템 판매), 위 값 넣기, 웹훅 등록, 시험 키로 `SHOP_TESTERS`의 계정에서 한 번 사 보기.
 
@@ -79,10 +81,10 @@
 ```bash
 cd server
 npm install
-npm test                                        # 서버만: Cloudflare 런타임(workerd)과 진짜 D1로 65가지 (1.86.0부터 상점 28가지 포함: 토스페이먼츠는 이 컴퓨터의 흉내 서버)
+npm test                                        # 서버만: Cloudflare 런타임(workerd)과 진짜 D1로 70가지 (1.86.0부터 상점 28가지, 1.91.0에 코인 내역의 주문 목록·결제 시각·쓴 기록 지키기 5가지 포함: 토스페이먼츠는 이 컴퓨터의 흉내 서버)
 GODOT=/path/to/godot node test/game.test.mjs    # 게임(godot/tests/cloud.tscn)이 이 서버에 실제 HTTP로 붙어서 가입·저장·로그인·충돌·복구·삭제
 node test/web.test.mjs                          # 웹판을 Chromium에서 띄워 같은 서버에 붙임, 1.86.0부터 코인 상점(결제 창·주문·코인 들어옴)까지 12가지 (먼저 tools/build_godot.sh)
-python3 test/live.py https://accounts.yarr07.workers.dev   # 실제로 돌고 있는 서버를 밖에서: 쓰고 버리는 계정 하나로 가입·저장·충돌·복구·CORS·삭제 (남기는 것 없음)
+python3 test/live.py https://accounts.yarr07.workers.dev   # 실제로 돌고 있는 서버를 밖에서: 쓰고 버리는 계정 하나로 가입·저장·충돌·복구·CORS·삭제, 1.91.0부터 주문 목록과 옛 게임의 저장에서 코인 기록 지키기 (12가지, 남기는 것 없음)
 ```
 
 ## 올리기
@@ -100,8 +102,15 @@ npx wrangler deploy                                         # 코드를 고친 �
 npx wrangler d1 execute yarr07-accounts --remote --command "$(sed -n '/^CREATE TABLE IF NOT EXISTS orders/,$p' schema.sql | sed 's/--.*$//')"
 ```
 
+있는 표에 칸이 늘면(`CREATE TABLE IF NOT EXISTS`는 있는 표를 바꾸지 않음) `schema.sql`의 주석에 적어 둔 `ALTER TABLE`을 올리기 전에 한 번 넣습니다. 1.91.0의 결제 시각 칸:
+
+```bash
+npx wrangler d1 execute yarr07-accounts --remote --command "ALTER TABLE orders ADD COLUMN paid INTEGER; UPDATE orders SET paid = updated WHERE paid IS NULL AND state = 'paid';"
+```
+
 올린 기록(최근 것부터):
 
+- 2026-12-21, 게임 1.91.0: 코인 내역(B-86, 위 "코인 내역"). 먼저 실제 데이터베이스의 주문 표를 보고(주문 0개, `paid` 칸 없음) 결제 시각 칸(`paid`)을 넣었습니다(위의 `ALTER TABLE`; 채울 주문은 없었음). 올리기 전에 `npm test` 70가지와 게임이 붙는 `test/game.test.mjs` 13가지가 모두 통과했고, 올린 뒤 `GET /`가 `{"ok":true,"name":"yarr07-accounts","v":1}`, `GET /shop`이 `{"open":false,"test":false,"why":"soon",…}`, 토큰 없는 `GET /shop/orders`가 401로 답했고(올리고 곧바로 한 번은 아직 옛 버전이 404로 답했음), `test/live.py`가 새 두 가지(새 계정의 주문 목록은 비어 있음, 옛 게임이 코인 기록 없이 올린 저장에서 계정의 `log`·`t0`가 남음)까지 12가지 모두 통과했습니다. Cloudflare의 버전 ID는 `607cc465-4fea-46ec-9312-c65229134200`이고, 되돌릴 때 쓸 바로 전 버전은 `a10f69ff-7966-4ec3-9082-b54f806b4a5d`입니다(`npx wrangler rollback a10f69ff-7966-4ec3-9082-b54f806b4a5d`; 더한 `paid` 칸은 옛 코드가 쓰지 않아 그대로 둬도 됨). 상점은 그대로 닫혀 있고 비밀값도 그대로(`PEPPER`뿐)입니다.
 - 2026-12-19, 게임 1.86.0: 코인 상점(B-76, 위 "코인 상점"). 먼저 실제 데이터베이스에 주문 표(`orders`)와 색인 둘을 넣고(비어 있음을 확인), 상점을 닫은 채(토스페이먼츠 키 없음) 올렸습니다. 올리기 전에 `npm test` 65가지와 게임이 붙는 `test/game.test.mjs` 13가지가 모두 통과했고, 올린 뒤 `GET /`가 `{"ok":true,"name":"yarr07-accounts","v":1}`, `GET /shop`이 `{"open":false,"test":false,"why":"soon",…}`(묶음 다섯과 값)으로 답했고, `test/live.py`(쓰고 버리는 계정으로 가입·저장·충돌·복구·CORS·삭제)가 모두 통과했습니다(저장의 답에 `coin` 칸이 새로 있음). Cloudflare의 버전 ID는 `a10f69ff-7966-4ec3-9082-b54f806b4a5d`이고, 되돌릴 때 쓸 바로 전 버전은 `7cb98c67-ebd0-48c1-9650-dbaa0246bb97`입니다(`npx wrangler rollback 7cb98c67-ebd0-48c1-9650-dbaa0246bb97`; 주문 표는 남아도 옛 코드가 쓰지 않아 그대로 둬도 됨). 비밀값은 그대로(`PEPPER`뿐)입니다. `wrangler.toml`의 `keep_vars = true`는 이 뒤에 더해서 다음에 올릴 때부터 듣습니다(지금은 대시보드에 넣은 값이 없어 같음).
 
 - 2026-12-15, 게임 1.77.0 무렵: 12월 코드 리뷰의 B-2 고침(한꺼번에 보낸 요청이 아이디별 실패 한도 10번과 주소별 가입 한도를 넘던 것: 시도를 검사하기 전에 한 문장으로 셈, `src/index.js`)을 이 판의 주인이 "b2올리고"라고 해서 올렸습니다. 올리기 전에 `npm test` 37가지가 모두 통과했고, 올린 뒤 서버의 `GET /`가 `{"ok":true,"name":"yarr07-accounts","v":1}`로 답했습니다. Cloudflare의 버전 ID는 `7cb98c67-ebd0-48c1-9650-dbaa0246bb97`이고, 되돌릴 때 쓸 바로 전 버전은 `6dc8f380-ee7f-44ea-9369-905fc7ff3c98`입니다(`npx wrangler rollback 6dc8f380-ee7f-44ea-9369-905fc7ff3c98`). 데이터베이스와 비밀값은 그대로입니다.

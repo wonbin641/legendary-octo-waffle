@@ -742,7 +742,7 @@ func give_up() -> void:
 
 ## a coin used on the continue screen (Store.use_coin): up again (revive). false, and nothing done, with none in hand
 func use_coin() -> bool:
-	if not cont_on or not Store.use_coin(): return false
+	if not cont_on or not Store.use_coin(stage): return false   # (where: the coin history's, 1.91.0)
 	revive(); return true
 
 ## up again where you fell: health full; every gun's magazine and reserve full (Guns.refill) and stage 5's things to throw;

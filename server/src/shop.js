@@ -10,6 +10,8 @@
 //   GET  /shop                                -> 200 {open, test, why, packs}   (the token optional: a tester's shop opens in test mode)
 //   POST /shop/order {o, n, cur}              -> 201 {o, url}   403 shut   409 taken   429 wait   400 bad   (signed in; o: the game's new id)
 //   GET  /shop/order/<o>                      -> 200 {state, n, buy, tbuy}   404   (signed in, the order's own account)
+//   GET  /shop/orders                         -> 200 {orders: [{o, n, kept, cur, amount, test, state, paid, back}]}   (signed in: the coin
+//                                                history's purchases, 1.91.0, the newest first)
 //   GET  /pay?o=<o>                           -> the payment page: what is bought, for how much, who sells, and Toss's window
 //   GET  /pay/done?paymentKey&orderId&amount  -> confirmed here; the page says how it went
 //   GET  /pay/fail?code&message&orderId       -> the page says why
@@ -31,6 +33,7 @@ export const ORDER_RE = /^y7[0-9a-f]{24}$/;   // the game makes it: y7 and 12 ra
 const PKEY_RE = /^[A-Za-z0-9_-]{8,200}$/;
 const ORDER_TTL = 3600;            // an order is paid within an hour of being made, or not at all
 const BUY_KEEP = 64;               // orders a save lists one by one; the older ones added up under "_"
+const ORDERS_SHOWN = 500;          // orders the coin history is sent (1.91.0), the newest
 const ORDER_LIMIT = [20, 3600];    // orders an account makes in an hour
 const TOSS = "https://api.tosspayments.com";
 const SDK = "https://js.tosspayments.com/v2/standard";
@@ -106,7 +109,7 @@ function fold(rows) {
   return out;
 }
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-const PAID = ["buy", "tbuy"], USED = ["spent", "tspent"];
+const PAID = ["buy", "tbuy"], USED = ["spent", "tspent"], KEEP = [...USED, "log", "t0"];
 // a save as it goes to a device: the account's bought coins in its coin record. With none bought the save stays as it was
 // (a "buy" the game sent is taken out: only the server says what was bought)
 export function putBuy(data, paid) {
@@ -122,21 +125,23 @@ export function putBuy(data, paid) {
   return data;
 }
 // a save as it is written: the bought coins the server's (whatever the game sent), and the bought coins used kept from the save
-// before when the game sent none (an earlier game, which drops what it does not know)
+// before when the game sent none (an earlier game, which drops what it does not know); so too the coin history's own (1.91.0): log,
+// when coins were used and where, and t0, when the coins began
 export function withPaid(data, before, paid) {
-  if (paid === null || !isObj(data)) return data;
-  putBuy(data, paid);
-  for (const k of USED) {
-    const old = before && isObj(before.coin) && isObj(before.coin[k]) ? before.coin[k] : null;
-    if (!(isObj(data.coin) && k in data.coin) && old && Object.keys(old).length > 0) {
+  if (!isObj(data)) return data;
+  if (paid !== null) putBuy(data, paid);
+  for (const k of KEEP) {
+    const old = before && isObj(before.coin) && (isObj(before.coin[k]) || (Array.isArray(before.coin[k]) && k === "log") || (k === "t0" && Number.isFinite(before.coin[k]))) ? before.coin[k] : null;
+    if (!(isObj(data.coin) && k in data.coin) && old !== null && (typeof old !== "object" || Object.keys(old).length > 0)) {
       if (!isObj(data.coin)) data.coin = {};
       data.coin[k] = old;
     }
   }
   return data;
 }
-// whether a save as the game sent it says how many bought coins were used (a game of 1.86.0 on), or the save before is needed
-export const saysUsed = (data) => isObj(data.coin) && USED.every((k) => k in data.coin);
+// whether a save as the game sent it says how many bought coins were used (a game of 1.86.0 on) and when coins were used (the
+// coin history's log, 1.91.0), or the save before is needed
+export const saysUsed = (data) => isObj(data.coin) && [...USED, "log"].every((k) => k in data.coin);
 
 // ---------- the requests ----------
 // tools: {who, take} from the accounts' own code (index.js). Returns a Response, or null for a path that is not the shop's
@@ -145,6 +150,10 @@ export async function shopRoute(req, env, m, path, url, body, t, tools) {
   if (m === "POST" && path === "/shop/order") {
     const me = await tools.who(req, env, t);
     return me ? makeOrder(req, env, me, body, t, tools) : json(401, { error: "auth" });
+  }
+  if (m === "GET" && path === "/shop/orders") {
+    const me = await tools.who(req, env, t);
+    return me ? orderList(env, me) : json(401, { error: "auth" });
   }
   if (m === "GET" && path.startsWith("/shop/order/")) {
     const me = await tools.who(req, env, t);
@@ -185,6 +194,21 @@ async function orderState(env, me, o, t) {
   return json(200, { state: r.state, n: r.coins, buy: paid && paid.buy, tbuy: paid && paid.tbuy });
 }
 
+// the coin history's purchases (1.91.0, the owner's B-86: "언제 몇시 몇분 몇초에 코인을 샀고"): the account's orders ever paid, the
+// newest first, as many as ORDERS_SHOWN; those bought in a test only while the keys are test keys (as paidMap counts them). paid:
+// when it was paid (an order paid before 1.91.0 has only updated, its time then unless refunded since: then when it was made);
+// back: when it was refunded, kept the coins it still holds
+async function orderList(env, me) {
+  const test = shopMode(env) === "test";
+  const rows = (await env.DB.prepare("SELECT id, coins, kept, cur, amount, mode, state, method, created, updated, paid FROM orders WHERE user = ?1 AND state IN ('paid', 'refunded') ORDER BY COALESCE(paid, updated) DESC, id LIMIT ?2")
+    .bind(me.id, ORDERS_SHOWN).all()).results;
+  const orders = rows.filter((r) => r.mode === "live" || test).map((r) => ({
+    o: r.id, n: r.coins, kept: r.kept, cur: r.cur, amount: r.amount, test: r.mode === "test", state: r.state, method: r.method || "",
+    paid: Number.isInteger(r.paid) ? r.paid : (r.state === "paid" ? r.updated : r.created), back: r.state === "refunded" ? r.updated : null,
+  }));
+  return json(200, { orders });
+}
+
 // ---------- the payment and its answer ----------
 // confirmed with Toss: the order taken first (two pages at once cannot both confirm it), the amount Toss is asked for the order's own
 async function confirm(env, r, pk, t) {
@@ -204,7 +228,7 @@ async function finish(env, r, p, t) {
     return (await env.DB.prepare("UPDATE orders SET state = 'check', note = 'amount', updated = ?2 WHERE id = ?1 RETURNING *").bind(r.id, t).first()) || r;
   }
   const method = typeof p.method === "string" ? p.method.slice(0, 40) : null;
-  return (await env.DB.prepare("UPDATE orders SET state = 'paid', kept = coins, pkey = ?2, method = ?3, note = NULL, updated = ?4 WHERE id = ?1 AND state IN ('new', 'paying', 'failed') RETURNING *")
+  return (await env.DB.prepare("UPDATE orders SET state = 'paid', kept = coins, pkey = ?2, method = ?3, note = NULL, updated = ?4, paid = COALESCE(paid, ?4) WHERE id = ?1 AND state IN ('new', 'paying', 'failed') RETURNING *")
     .bind(r.id, typeof p.paymentKey === "string" ? p.paymentKey : r.pkey, method, t).first()) || (await one(env, r.id)) || r;
 }
 // cancelled at Toss (the owner refunds there): the coins go with it, or the part of them still paid for after a partial refund

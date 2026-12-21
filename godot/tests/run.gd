@@ -26,7 +26,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "yard", "bath", "living", "lscreens", "lmusic", "lfoes"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "yard", "bath", "living", "lscreens", "lmusic", "lfoes"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -181,6 +181,7 @@ func _only(names: String) -> void:
 			"pal": _pal()
 			"coin": await _coin()
 			"coinshop": await _coinshop()
+			"coinlog": await _coinlog()
 			"roomlook": _roomlook()
 			"ultra": _ultra()
 			"zombie": _zombie184()
@@ -5631,6 +5632,7 @@ func _ready() -> void:
 	_pal()   # (1.77.0: 응애 at your side, on the docks and in the ship's hall of its own)
 	await _coin()   # (1.80.0: the coins; the continue screen, a coin used, on the docks of its own)
 	await _coinshop()   # (1.86.0: the coin shop; its prices, the coins bought, the account's word for them, its screen)
+	await _coinlog()   # (1.91.0: the coin history; the coins used kept with when and where, the lines, its screen)
 	_ultra()   # (1.82.0: stage 1 as the owner's file draws it, in a world of its own)
 	_zombie184()   # (1.84.0: stage 2's zombies as the owner's pictures draw them, in a stage 2 of its own)
 	_replay_line()   # (1.85.0: a replay's result sheet says nothing of money)
@@ -7312,14 +7314,18 @@ class Accounts:
 		if c is Dictionary and before is Dictionary and before.get("coin") is Dictionary:   # (an older game's save, without the coins it used of those bought: the account's kept)
 			for k in ["spent", "tspent"]:
 				if not c.has(k) and before.coin.get(k) is Dictionary and not (before.coin[k] as Dictionary).is_empty(): c[k] = before.coin[k]
+			if not c.has("log") and before.coin.get("log") is Array and not (before.coin.log as Array).is_empty(): c.log = before.coin.log   # (1.91.0: the coin history, too)
+			if not c.has("t0") and (before.coin.get("t0") is float or before.coin.get("t0") is int): c.t0 = before.coin.t0
 		return data
 	## an account's save as the server reads it out (readSave: at signing in, a recovery, GET /save, a conflict), the coins bought as they stand
 	func _save_of(me: String) -> Variant:
 		var sv = _j(users[me].save)
 		if sv is Dictionary: sv.data = _with_paid(me, sv.data, null)
 		return sv
-	func pay(o: String) -> void: orders[o].state = "paid"; orders[o].kept = orders[o].n
-	func refund(o: String, kept := 0) -> void: orders[o].state = "refunded"; orders[o].kept = kept
+	## (1.91.0, the coin history) at: when it was paid, or refunded, by the server's clock (seconds since 1970; -1: clock_t)
+	var clock_t := 1797300000
+	func pay(o: String, at := -1) -> void: orders[o].state = "paid"; orders[o].kept = orders[o].n; orders[o].paid = clock_t if at < 0 else at
+	func refund(o: String, kept := 0, at := -1) -> void: orders[o].state = "refunded"; orders[o].kept = kept; orders[o].back = clock_t if at < 0 else at
 	func _open(id: String) -> String:
 		n += 1; var t := "t%042d" % n; sessions[t] = id; return t
 	func _end(id: String) -> void:
@@ -7348,6 +7354,16 @@ class Accounts:
 			return {"status": 200, "json": {"open": open, "test": open and shop == "test", "why": "" if open else ("sign" if shop == "live" else "soon"), "packs": _j(PACKS)}}
 		if not sessions.has(tok): return {"status": 401, "json": {"error": "auth"}}
 		var me: String = sessions[tok]
+		if method == "GET" and path == "/shop/orders":   # (orderList, 1.91.0: the coins bought, newest first; the test ones only while the keys are test keys)
+			var out: Array = []
+			for o: String in orders:
+				var r: Dictionary = orders[o]
+				if r.user != me or not (str(r.state) in ["paid", "refunded"]) or (r.mode != "live" and shop != "test"): continue
+				var pk: Dictionary = PACKS.filter(func(p): return int(p.n) == int(r.n))[0]
+				out.push_back({"o": o, "n": r.n, "kept": r.kept, "cur": r.cur, "amount": str(pk.krw) if r.cur == "KRW" else str(pk.usd), "test": r.mode != "live", "state": r.state,
+					"method": "카드" if r.cur == "KRW" else "해외간편결제", "paid": int(r.get("paid", 0)), "back": int(r.back) if r.state == "refunded" and r.has("back") else null})
+			out.sort_custom(func(x, y): return int(x.paid) > int(y.paid) or (int(x.paid) == int(y.paid) and str(x.o) < str(y.o)))
+			return {"status": 200, "json": _j({"orders": out})}
 		if method == "GET" and path.begins_with("/shop/order/"):
 			var o := path.trim_prefix("/shop/order/")
 			if not orders.has(o) or orders[o].user != me: return {"status": 404, "json": {"error": "nope"}}
@@ -7679,6 +7695,7 @@ func _accounts() -> void:
 	if C.dirty: C._process(9.0)
 	var cd0 := Store.COIN_EPOCH + 10; Store.clock = func() -> float: return float(cd0) * 86400.0 - 9.0 * 3600.0 + 10.0 * 3600.0
 	var me_dev := Store.coin_dev(); var other_dev := "abcdef012345"
+	if oh.call().data.get("coin") is Dictionary: (oh.call().data.coin as Dictionary).erase("t0")   # (1.91.0: the record made as the account was, by the real clock, has the second it began; the days here are made up, and so is the record: one from before 1.91.0, without it, whatever the day the checks run)
 	Store.save.coin = {"d0": cd0 - 3, "use": {me_dev: 2}}; Store.persist(); C._process(9.0)
 	var went: Dictionary = Store.coin_fix(oh.call().data.get("coin"), cd0)
 	var d_c: Dictionary = (oh.call().data as Dictionary).duplicate(true); d_c.coin = {"d0": cd0 - 5, "use": {me_dev: 1, other_dev: 3}}; srv.put("old_hand", d_c, int(oh.call().rev))
@@ -7686,11 +7703,13 @@ func _accounts() -> void:
 	var joined: Dictionary = Store.coin_fix(Store.save.get("coin"), cd0); var srv_c: Dictionary = Store.coin_fix(oh.call().data.get("coin"), cd0); var n_join := Store.coins()
 	await C.refresh(); C._process(9.0)
 	var again_same: bool = Store.coin_fix(Store.save.get("coin"), cd0) == joined and Store.coin_fix(oh.call().data.get("coin"), cd0) == joined
+	var km := "f" + ("h" if Store.mode() == "hard" else "e")   # (1.91.0: the coin used, in the coin history: when, where (no stage: 0), a free one, in which mode)
 	Store.use_coin(); C._process(9.0); var after_use: Dictionary = Store.coin_fix(oh.call().data.get("coin"), cd0)
+	var used_at := int((float(cd0) * 86400.0 - 9.0 * 3600.0 + 10.0 * 3600.0) * 1000.0)
 	Store.clock = Callable()
 	check("1.80.0: the coins are the player's on every device of one account: this device's go up with the save; another device's come down and are joined to them, nobody asked (the earlier start; on each device the more used); looked at again, nothing changes and nothing is counted twice; a coin used here goes up",
 		went == {"d0": cd0 - 3, "use": {me_dev: 2}} and joined == {"d0": cd0 - 5, "use": {me_dev: 2, other_dev: 3}} and srv_c == joined and n_join == 5 and events.has("coin") and not C.asking() and again_same
-		and after_use == {"d0": cd0 - 5, "use": {me_dev: 3, other_dev: 3}}, [went, joined, srv_c, n_join, events, C.asking(), again_same, after_use])
+		and after_use == {"d0": cd0 - 5, "use": {me_dev: 3, other_dev: 3}, "log": [[used_at, 0, km]]}, [went, joined, srv_c, n_join, events, C.asking(), again_same, after_use, used_at, km])
 	await _accounts_guest(au, srv, events, progress)
 	_title_look(au)
 	au.free()
@@ -11447,6 +11466,10 @@ func _coin() -> void:
 		and not gm.infected and gm.poison_t == 0.0 and gm.burn_t == 0.0 and pl.stun_t == 0.0 and pl.fear_t == 0.0 and pl.jet_on and Store.coins() == coins0 - 1
 		and lines.has("코인 사용 · 남은 코인 %d개" % (coins0 - 1)) and ups[0] == 1 and gm.conts == 1 and int(Store.save.money) == earned2 and Store.money_lock == lock2,
 		[fell, used, gm.cont_on, gm.ended, pl.hp, pl.invuln, gm.safe_t, full, g.reload_t, g.throws.left, gm.infected, gm.poison_t, gm.burn_t, pl.jet_on, Store.coins(), coins0, lines, ups[0], gm.conts])
+	var logged: Array = Store.coin_fix(Store.save.coin, Store.today()).get("log", [])
+	var log_want := [int(floor(Store.now_unix() * 1000.0)), 1, "f" + ("h" if Store.mode() == "hard" else "e")]
+	check("1.91.0 (the owner's B-86: \"어디스테이지에서 몇시에 코인 몇개를 썼고\"): the coin used on the continue screen goes into the coin history with the second (to the millisecond) it was used, the stage it was used in (1, 컨테이너 부두), the mode and that it was a free one",
+		used and not logged.is_empty() and logged.back() == log_want, [logged, log_want])
 	check("응애 at your side, fallen before you, stays fallen as you get up (the owner's: \"코인을 썼다고 응애는 살아나지 않아\")", pal_fell and not P.up, [pal_fell, P.up])
 	var bf = en.list[1] if en.list[0].boss else en.list[0]
 	gm.bitten(bf); gm.poison(bf); pl.hurt(200.0, pl.pos + Vector3(0, 0, -2)); var safe_now := [gm.infected, gm.poison_t, pl.hp == pl.max_hp]
@@ -11647,7 +11670,8 @@ func _coinshop() -> void:
 	var back_n := [Store.coins(), Store.coins_bought()]; var back_c := Store.coin_fix(Store.save.coin, D)
 	check("coins used: the five free first, then one bought (counted by this device's name), and that goes up to the account (9 left); signed out, the device keeps nothing bought nor its count of those used (the free ones used stay used: none left); signed in again, the account's come back as they were (9, all bought)",
 		used_here.get("use") == {"cc": 5} and used_here.get("spent") == {"cc": 1} and acct_used.get("spent") == {"cc": 1} and n_used == 9
-		and out_c.keys() == ["d0", "use"] and out_c.use == {"cc": 5} and out_n == [0, 0] and back_in.ok and back_n == [9, 9] and back_c.get("buy") == {o1: 10} and back_c.get("spent") == {"cc": 1}, [used_here, acct_used, n_used, out_c, out_n, back_n, back_c])
+		and out_c.keys() == ["d0", "use", "t0", "log"] and out_c.use == {"cc": 5} and (out_c.log as Array).all(func(e): return str(e[2]).begins_with("f")) and (used_here.log as Array).any(func(e): return str(e[2]).begins_with("b"))   # (1.91.0: the coin history goes with the free coins, the bought one's line left behind)
+		and out_n == [0, 0] and back_in.ok and back_n == [9, 9] and back_c.get("buy") == {o1: 10} and back_c.get("spent") == {"cc": 1}, [used_here, acct_used, n_used, out_c, out_n, back_n, back_c])
 	# ---- answers overtaken on their way (Cloud._asked): an older one never takes back coins a later one brought
 	var had := Store.coin_fix(Store.save.coin, D); var n_old: int = C._asked(); var n_new: int = C._asked()
 	var newer: Dictionary = had.duplicate(true); newer.buy = {o1: 10, o3: 30}
@@ -11664,7 +11688,7 @@ func _coinshop() -> void:
 	await C.sign_out()
 	var left_c := Store.coin_fix(Store.save.coin, D)
 	check("signing in where the device and the account both have progress: the account's coins bought come down at once (9) while the player is asked which progress; signed out unanswered, the device's own progress stays (as since 1.85.0) but nothing the account bought",
-		asked == [true, 9] and int(Store.save.money) == 300 and left_c.keys() == ["d0", "use"] and Store.coins_bought() == 0, [asked, Store.save.money, left_c])
+		asked == [true, 9] and int(Store.save.money) == 300 and left_c.keys() == ["d0", "use", "t0", "log"] and (left_c.log as Array).all(func(e): return str(e[2]).begins_with("f")) and Store.coins_bought() == 0, [asked, Store.save.money, left_c])
 	# ---- coins bought with the test keys: the testers' alone, kept apart (tbuy), gone when the shop goes live
 	await C.sign_in("coin_buyer", "pass word 1"); await C.choose("account")
 	srv.shop = "test"
@@ -11770,7 +11794,7 @@ func _coinshop() -> void:
 	var del: Dictionary = await C.delete_account("pass word 1")
 	var del_c := Store.coin_fix(Store.save.coin, D)
 	check("deleting an account that bought coins: its screen says first that they go with it, never to come back (19); deleted, the device keeps nothing bought (its free coins as they were), and the server keeps the orders for the books under a name nobody can have",
-		u.ac_mode == "del" and del_words.has(warn) and warn.contains("19개") and del.ok and not C.signed_in() and del_c.keys() == ["d0", "use"] and Store.coins_bought() == 0
+		u.ac_mode == "del" and del_words.has(warn) and warn.contains("19개") and del.ok and not C.signed_in() and del_c.keys() == ["d0", "use", "t0", "log"] and (del_c.log as Array).all(func(e): return str(e[2]).begins_with("f")) and Store.coins_bought() == 0
 		and not srv.users.has("coin_buyer") and srv.orders.values().all(func(r): return r.user == "-coin_buyer-"), [del_words, warn, del, del_c, srv.orders.values().map(func(r): return r.user)])
 	# ---- signed out: the shop says to sign in; with no account to have (a page away from the official ones), where coins are sold
 	u.show_screen("menu"); u.open_coins(); await get_tree().process_frame; await get_tree().process_frame
@@ -11817,10 +11841,10 @@ func _cs_packs(u: Ui) -> Array:
 	return out
 ## the coin shop's screen as it stands at a size: what is off it, squeezed or small (Ui._audit_walk), buttons on each other, and a
 ## button in a phone's cut-outs (sf: as Ui.safe)
-func _cs_look(u: Ui, vp: Vector2, sf: Array) -> Array:
+func _cs_look(u: Ui, vp: Vector2, sf: Array, key := "coins") -> Array:   # (key: another sheet, the coin history's, 1.91.0)
 	u.settle_motion()
 	var out: Array = []; var presses: Array = []
-	u._audit_walk(u.screens["coins"], vp, out, presses, false, Rect2(Vector2.ZERO, vp))
+	u._audit_walk(u.screens[key], vp, out, presses, false, Rect2(Vector2.ZERO, vp))
 	var room := Rect2(sf[0], sf[1], vp.x - sf[0] - sf[2], vp.y - sf[1] - sf[3]).grow(0.5)
 	for i in presses.size():
 		var a: Control = presses[i][0]
@@ -11830,6 +11854,211 @@ func _cs_look(u: Ui, vp: Vector2, sf: Array) -> Array:
 			if a.is_ancestor_of(b) or b.is_ancestor_of(a): continue
 			var r := (presses[i][1] as Rect2).intersection(presses[j][1])
 			if r.size.x > 2.0 and r.size.y > 2.0: out.push_back("overlap %s / %s" % [u._who(a), u._who(b)])
+	return out
+
+## the coin history (1.91.0, B-86: the owner's "코인 내역 볼수있는곳 만들어. 언제 몇시 몇분 몇초에 코인을 샀고 어디스테이지에서
+## 몇시에 코인 몇개를 썼고 언제 코인이 매일 들어오는 것때문에 몇시에 들어왔는지."): the coins used kept in the coin record with when
+## (to the millisecond), where (the stage), the mode and which coin (Store: log; t0, the second the coins began), joined as the
+## counts are and never with another's coins bought; the history's lines (Store.coin_history: the five at first, each day's free
+## coin at its midnight in Korea, each used, each bought and refunded, the server's word: Cloud.orders); its screen
+## (Ui.render_coinlog: from the coin shop's foot, its days and rows, its tabs, 더 보기, the focus, the purchases' line, at every
+## size the touch rules name). Alone too ("-- --only=coinlog")
+func _coinlog() -> void:
+	reset_test_state(); seed(1910)
+	var MID := 1797346800.0   # (2026-12-16 00:00 in Korea: COIN_EPOCH's first second)
+	var now := [MID + 10.0 * 3600.0]; Store.clock = func() -> float: return float(now[0])
+	var D := Store.COIN_EPOCH; var T0 := int(MID) + 36000
+	var o1 := "y7" + "a".repeat(24); var o2 := "y7" + "b".repeat(24); var o3 := "y7" + "c".repeat(24)
+	Store.settings.coinDev = "cc"
+	# ---- the second the coins began (t0)
+	Store.save = Store.save0(); Store.fix_save()
+	var fresh := Store.coin_fix(Store.save.coin, D)
+	var before := Store.coin_fix({"d0": D, "use": {"aa": 1}}, D)
+	var off_day := Store.coin_fix({"d0": D, "use": {}, "t0": T0 + 86400}, D + 1)
+	var kept_on := Store.coin_fix({"d0": D, "use": {}, "t0": float(T0)}, D + 4)
+	check("1.91.0: a new player's coins keep the second they began (t0: 10:00:00 in Korea on their first day); a record from before 1.91.0 has none, and stays as 1.80.0 wrote it; a t0 kept only while it falls on the coins' first day",
+		fresh == {"d0": D, "use": {}, "t0": T0} and before == {"d0": D, "use": {"aa": 1}} and off_day == {"d0": D, "use": {}} and kept_on == {"d0": D, "use": {}, "t0": T0}, [fresh, before, off_day, kept_on])
+	# ---- a coin used: when, where, in which mode, which coin
+	Store.save.coin = {"d0": D, "use": {}, "buy": {o1: 2}, "tbuy": {o2: 1}, "t0": T0}
+	var stages := [20, 17, 9, 1, 4, 16, 15, 2, 3]; var want_log: Array = []; var oks: Array = []
+	Store.set_mode("easy")
+	for i in 9:
+		if i == 5: Store.set_mode("hard")
+		now[0] = MID + 36000.0 + 61.25 * (i + 1)
+		oks.push_back(Store.use_coin(stages[i]))
+		if i < 8: want_log.push_back([int(floor(float(now[0]) * 1000.0)), stages[i], ["fe", "fe", "fe", "fe", "fe", "th", "bh", "bh"][i]])
+	var rec := Store.coin_fix(Store.save.coin, D)
+	check("1.91.0 (the owner's: \"어디스테이지에서 몇시에 코인 몇개를 썼고\"): each coin used goes into the coin history with the millisecond it was used, the stage (its inner number) and a word for its kind and mode (f free, t bought in a test, b bought; e 이지모드, h 하드모드), oldest first; none in hand, nothing used and nothing written",
+		oks == [true, true, true, true, true, true, true, true, false] and rec.get("log") == want_log and rec.use == {"cc": 5} and rec.get("tspent") == {"cc": 1} and rec.get("spent") == {"cc": 2}, [oks, rec.get("log"), want_log])
+	# ---- the history kept in shape: what a player could write into a save, the latest 100, each once
+	var junk := Store._log_fix([[1797382800000, 20, "fe"], [1797382800000, 20, "fe"], [-5, 1, "fe"], [1797382801000, 1000, "fe"], [1797382802000, 3, "FE"], [1797382803000, 3, "fe", 1],
+		"x", [1797382804000, 3.0, "bh"], [1e16, 3, "fe"], [1797382799000, 0, "tex"], [NAN, 1, "fe"], [1797382805000, 2, "f-e"], [1797382806000, 2, "fhxyz"]])
+	var lots: Array = []
+	for i in 130: lots.push_back([1797382800000 + i * 1000, 9, "fe"])
+	lots.shuffle()
+	var capped := Store._log_fix(lots)
+	check("the coins used, kept in shape (a player can edit the save): each [a time after 1970 and before the year 5000 in ms, a stage 0 to 999, 1 to 4 lower-case letters], each once, oldest first; whatever else goes; of 130 the latest 100 kept (Store.LOG_KEEP)",
+		junk == [[1797382799000, 0, "tex"], [1797382800000, 20, "fe"], [1797382804000, 3, "bh"]] and capped.size() == Store.LOG_KEEP and capped[0] == [1797382830000, 9, "fe"] and capped.back() == [1797382929000, 9, "fe"], [junk, capped.size(), capped.slice(0, 2)])
+	# ---- two records as one: all of both's coins used, each once, in any order; another's bought ones never come along
+	var a := {"d0": D + 1, "use": {"aa": 2}, "buy": {o1: 10}, "spent": {"aa": 1}, "t0": T0 + 86400 + 60, "log": [[1797469300000, 20, "fe"], [1797469400000, 17, "fe"], [1797469500000, 9, "be"]]}
+	var b := {"d0": D, "use": {"bb": 1}, "buy": {o1: 10}, "t0": T0 + 5, "log": [[1797469400000, 17, "fe"], [1797383000000, 4, "fh"]]}
+	var ab := Store.coin_merge(a, b); var ba := Store.coin_merge(b, a); var abab := Store.coin_merge(ab, ab); var paid_b := Store.coin_merge(a, b, true)
+	var own := Store.coin_own(ab); var own_none := Store.coin_own({"d0": D, "use": {}, "log": [[1797469500000, 9, "be"]]})
+	check("two records of one player's coins as one: the coins used, all of both's and each once (4), the earlier start and its second (the other's t0 falls on another day: gone), the same whichever is first and however often; another account's progress laid in this one's place (b_paid): its bought coins used alone (a's bought one goes), the free ones of both; a guest's record: the free ones' lines alone (none left: no log at all)",
+		ab.get("log") == [[1797383000000, 4, "fh"], [1797469300000, 20, "fe"], [1797469400000, 17, "fe"], [1797469500000, 9, "be"]] and ab.get("t0") == T0 + 5 and ab.d0 == D
+		and ba.get("log") == ab.get("log") and ba.get("t0") == ab.get("t0") and abab == ab
+		and paid_b.get("log") == [[1797383000000, 4, "fh"], [1797469300000, 20, "fe"], [1797469400000, 17, "fe"]]
+		and own.get("log") == [[1797383000000, 4, "fh"], [1797469300000, 20, "fe"], [1797469400000, 17, "fe"]] and not own.has("spent") and not own.has("buy") and not own_none.has("log"), [ab, ba, paid_b, own, own_none])
+	# ---- the history's lines (Store.coin_history), newest first
+	var hc := {"d0": D, "use": {"cc": 2, "dd": 1}, "buy": {o1: 10}, "t0": T0, "log": [[int(MID * 1000.0) + 86400000 + 76507000, 20, "fe"], [int(MID * 1000.0) + 3 * 86400000 + 49530250, 9, "fh"]]}
+	var orders := [{"o": o2, "n": 3, "kept": 0, "cur": "USD", "amount": "1.00", "test": false, "state": "refunded", "method": "해외간편결제", "paid": int(MID) + 2 * 86400 + 30600, "back": int(MID) + 2 * 86400 + 32400},
+		{"o": o1, "n": 10, "kept": 10, "cur": "KRW", "amount": "5000", "test": false, "state": "paid", "method": "카드", "paid": T0 + 125, "back": -1}]
+	var lines := Store.coin_history(hc, D + 3, orders)
+	var brief := lines.map(func(l): return [l.k, int(l.n), float(l.t) - MID, l.sure])
+	check("the coin history's lines, newest first: a coin used in 5 장난감 방 (13:45:30.25 on the fourth day) and that day's free coin at midnight; the 3 bought in dollars refunded (09:00) and bought (08:30); a free coin at midnight; one used in 5-4 거실 (21:15:07); a free coin; the 10 bought in won (10:02:05) and the five at first, the second the coins began (10:00:00); one used of which no time is kept (3 used, 2 written)",
+		brief == [["use", -1, 3 * 86400.0 + 49530.25, true], ["day", 1, 3 * 86400.0, true], ["back", -3, 2 * 86400.0 + 32400.0, true], ["buy", 3, 2 * 86400.0 + 30600.0, true], ["day", 1, 2 * 86400.0, true],
+			["use", -1, 86400.0 + 76507.0, true], ["day", 1, 86400.0, true], ["buy", 10, 36125.0, true], ["start", 5, 36000.0, true], ["old", -1, Store.OLD_T - MID, false]]
+		and lines[0].st == 9 and lines[0].m == "h" and lines[0].p == "f" and lines[2].o == o2 and lines[2].cur == "USD", brief)
+	var no_t0 := Store.coin_history({"d0": D, "use": {}}, D)
+	var long := Store.coin_history({"d0": D, "use": {}}, D + 3700)
+	check("the coins' start with no second kept (a record from before 1.91.0): at its day's midnight, not sure (시각 모름); a free coin a day for 3,700 days: the latest 3,660 a line each, the 40 before them as one line, not sure",
+		no_t0.size() == 1 and no_t0[0].k == "start" and float(no_t0[0].t) == MID and not no_t0[0].sure
+		and long.size() == Store.DAY_LINES + 2 and long[Store.DAY_LINES].k == "day" and int(long[Store.DAY_LINES].n) == 40 and not long[Store.DAY_LINES].sure and float(long[Store.DAY_LINES].t) == MID + 86400.0
+		and float(long[0].t) == MID + 3700.0 * 86400.0 and long.slice(0, Store.DAY_LINES).all(func(l): return l.k == "day" and int(l.n) == 1 and l.sure), [no_t0, long.size(), long[Store.DAY_LINES]])
+	var words := [Ui.kst_text(MID + 36000.0 + 7.9), Ui.coinlog_words(lines[0]), Ui.coinlog_words(lines[2]), Ui.coinlog_words(lines[3]), Ui.coinlog_words(lines[7]), Ui.coinlog_words(lines[8]), Ui.coinlog_words(lines[9]), Ui.coinlog_words(no_t0[0]), Ui.coinlog_words(long[Store.DAY_LINES])]
+	check("the history in words, to the second in Korea's time (2026년 12월 16일 (수) 10:00:07): where (5 장난감 방), the mode, which coin; what was bought, its price and how it was paid (PayPal for dollars, Toss's word for won), refunded; the five at first; what has no time (시각 모름)",
+		words == [["2026년 12월 16일 (수)", "10:00:07"], ["코인 사용 · 5 장난감 방", "하드모드 · 무료 코인", "13:45:30"], ["환불 · 코인 3개", "결제가 취소되어 빠졌어요 · $1.00 · PayPal", "09:00:00"], ["코인 3개 구매", "$1.00 · PayPal", "08:30:00"],
+			["코인 10개 구매", "5,000원 · 카드", "10:02:05"], ["처음 받은 무료 코인", "코인을 처음 받은 때", "10:00:00"], ["시각이 남지 않은 사용", "1.91.0 전에 썼거나, 최근 100번보다 오래된 사용", ""],
+			["처음 받은 무료 코인", "받은 날만 남아 있어요 (1.91.0 전에 받음)", ""], ["매일 무료 코인 40일치", "오래된 것은 한 줄로 모았어요", ""]], words)
+	# ---- the coins bought, as the server has them (Cloud.orders): an account's own, paid or refunded, newest first
+	var C = Cloud
+	var srv := Accounts.new()
+	C.store_key = "account_check"; C.base = "http://check"; C.transport = srv.handle; C.rounds = 300; C.idle = Callable(); C._forget()
+	now[0] = MID + 36000.0; Store.save = Store.save0(); Store.fix_save(); Store.persist()
+	var out_ask: Dictionary = await C.orders(); var calls_out := srv.calls.size()
+	srv.shop = "live"
+	var up: Dictionary = await C.sign_up("coin_logger", "pass word 1")
+	await C.order(o1, 10, "KRW"); srv.pay(o1, T0 + 125); await C.order_state(o1)
+	await C.order(o2, 3, "USD"); srv.pay(o2, int(MID) + 2 * 86400 + 30600); srv.refund(o2, 0, int(MID) + 2 * 86400 + 32400)
+	await C.order(o3, 30, "KRW")   # (never paid: not in the history)
+	var got: Dictionary = await C.orders()
+	check("the coins bought as the server has them (Cloud.orders, GET /shop/orders): signed out none asked for (401, nothing sent); signed in, the account's orders paid or refunded, newest first, each its coins, what it still holds, its money and price, how it was paid, when paid and when refunded (-1: not); one never paid, not there",
+		out_ask == {"ok": false, "status": 401} and calls_out == 0 and up.ok and got == {"ok": true, "orders": orders}, [out_ask, calls_out, got])
+	# ---- the screen, from the coin shop's foot: the coins now, how they came and went, each day's lines
+	Store.set_mode("easy"); now[0] = MID + 86400.0 + 76507.0; Store.use_coin(20)
+	Store.set_mode("hard"); now[0] = MID + 3.0 * 86400.0 + 49530.25; Store.use_coin(9); C._process(9.0)
+	var u := _ui(); u.on_settings = func() -> void: pass
+	add_child(u); u._build_menu(); u._build_settings(); u._build_dialog(); u._build_account(); u._build_coins(); u._build_coinlog(); u._build_notice()
+	u.resized.connect(u.layout)
+	var links: Array = []; u.opener = func(url: String) -> void: links.push_back(url)
+	u.size = Vector2(1280, 720); u.safe = [0.0, 0.0, 0.0, 0.0]; u.is_touch = false
+	u.show_screen("menu"); u.open_coins(); await get_tree().process_frame; await get_tree().process_frame
+	var log_b: Button = u.screens["coins"].find_children("*", "Button", true, false).filter(func(x): return x.has_meta("coinlog"))[0]
+	log_b.pressed.emit(); await get_tree().process_frame; await get_tree().process_frame; await get_tree().process_frame
+	var opened := [u.cur, u.screens["coinlog"].get_meta("title").text, u.screens["coinlog"].get_meta("code").text]
+	var top: Array = u.cl_body.find_children("*", "Label", true, false).slice(0, 3).map(func(l): return (l as Label).text)
+	var rows := _cl_rows(u)
+	check("1.91.0: the coin shop's foot has 코인 내역 beside 닫기, and it opens the coin history (코인 내역, YRD-LOG): the coins now (16), how many came free (5 and one a day: 8), were bought (10) and used (2), that the times are Korea's and when the next free one comes",
+		log_b.text == "코인 내역" and opened == ["coinlog", "코인 내역", "YRD-LOG"]
+		and top == ["지금 코인 16개", "받은 무료 코인 8개 · 산 코인 10개 · 쓴 코인 2개", "시각은 모두 한국 시각이에요 · 다음 무료 코인은 2026년 12월 20일 (일) 00:00:00"], [log_b.text, opened, top])
+	check("the coin history's lines under their days, newest first, each day's heading with what came and went that day: to the second (13:45:30), where (5 장난감 방, 5-4 거실), the mode and which coin; each day's free coin at midnight; bought (+10, 5,000원 · 카드; +3, $1.00 · PayPal) and refunded (−3); the five at first",
+		rows == ["# 2026년 12월 19일 (토) | +1  −1", "13:45:30 | 코인 사용 · 5 장난감 방 | 하드모드 · 무료 코인 | −1", "00:00:00 | 매일 무료 코인 | 한국 시각 자정마다 1개 | +1",
+			"# 2026년 12월 18일 (금) | +4  −3", "09:00:00 | 환불 · 코인 3개 | 결제가 취소되어 빠졌어요 · $1.00 · PayPal | −3", "08:30:00 | 코인 3개 구매 | $1.00 · PayPal | +3", "00:00:00 | 매일 무료 코인 | 한국 시각 자정마다 1개 | +1",
+			"# 2026년 12월 17일 (목) | +1  −1", "21:15:07 | 코인 사용 · 5-4 거실 | 이지모드 · 무료 코인 | −1", "00:00:00 | 매일 무료 코인 | 한국 시각 자정마다 1개 | +1",
+			"# 2026년 12월 16일 (수) | +15", "10:02:05 | 코인 10개 구매 | 5,000원 · 카드 | +10", "10:00:00 | 처음 받은 무료 코인 | 코인을 처음 받은 때 | +5"], rows)
+	# ---- the tabs: what came free, what was bought, what was used
+	var tab := func(k: String) -> Button: return u.cl_body.find_children("*", "Button", true, false).filter(func(x): return str(x.get_meta("cl", "")) == "tab_" + k)[0]
+	(tab.call("use") as Button).pressed.emit(); var r_use := _cl_rows(u)
+	(tab.call("buy") as Button).pressed.emit(); var r_buy := _cl_rows(u)
+	(tab.call("got") as Button).pressed.emit(); var r_got := _cl_rows(u); var got_on: bool = (tab.call("got") as Button).get_theme_stylebox("normal").bg_color == Ui.SODIUM
+	(tab.call("all") as Button).pressed.emit(); var r_all := _cl_rows(u)
+	check("the history's tabs: 쓴 코인 the coins used alone, 산 코인 those bought and refunded alone, 받은 코인 the free ones alone (the tab chosen in the amber), 전체 all again",
+		r_use == ["# 2026년 12월 19일 (토) | −1", rows[1], "# 2026년 12월 17일 (목) | −1", rows[8]] and r_buy == ["# 2026년 12월 18일 (금) | +3  −3", rows[4], rows[5], "# 2026년 12월 16일 (수) | +10", rows[11]]
+		and r_got == ["# 2026년 12월 19일 (토) | +1", rows[2], "# 2026년 12월 18일 (금) | +1", rows[6], "# 2026년 12월 17일 (목) | +1", rows[9], "# 2026년 12월 16일 (수) | +5", rows[12]] and got_on and r_all == rows, [r_use, r_buy, r_got, r_all])
+	# ---- the rows take the focus, the list follows it; its ring only for a key's or a pad's move
+	var row0: Control = u.cl_body.find_children("*", "PanelContainer", true, false).filter(func(x): return str(x.get_meta("cl", "")) == "row_0")[0]
+	u.title_keyed = false; row0.grab_focus(); var ring_mouse: bool = (row0.get_theme_stylebox("panel") as StyleBoxFlat).border_color == Ui.SODIUM
+	u.title_keyed = true; row0.release_focus(); row0.grab_focus(); var ring_key: bool = (row0.get_theme_stylebox("panel") as StyleBoxFlat).border_color == Ui.SODIUM
+	row0.release_focus(); var ring_gone: bool = (row0.get_theme_stylebox("panel") as StyleBoxFlat).border_color == Ui.SODIUM; u.title_keyed = false
+	check("the history's rows take the focus (a keyboard's arrows, a pad), the list following it to keep it in sight; its amber ring only for a key's or a pad's move, never a click's or a finger's, gone as the focus goes",
+		row0.focus_mode == Control.FOCUS_ALL and (u.cl_body.get_parent() as ScrollContainer).follow_focus and not ring_mouse and ring_key and not ring_gone, [ring_mouse, ring_key, ring_gone])
+	# ---- 더 보기: 60 lines at a time
+	now[0] = MID + 100.0 * 86400.0 + 3600.0; u.cl_orders = {}; u.render_coinlog(); await get_tree().process_frame; await get_tree().process_frame
+	var n_lines := Store.coin_history(Store.coin_fix(Store.save.coin, Store.today()), Store.today(), u.cl_orders.get("orders", [])).size()
+	var page1 := _cl_rows(u).filter(func(r): return not r.begins_with("# ")).size()
+	var more_b: Button = u.cl_body.find_children("*", "Button", true, false).filter(func(x): return str(x.get_meta("cl", "")) == "more")[0]
+	var more_said := more_b.text
+	more_b.pressed.emit(); var page2 := _cl_rows(u).filter(func(r): return not r.begins_with("# ")).size()
+	var more_left: bool = u.cl_body.find_children("*", "Button", true, false).any(func(x): return str(x.get_meta("cl", "")) == "more")
+	check("a long history drawn 60 lines at a time: 더 보기 says how many lines are left and brings the next 60 (106 lines: 60, then all; no 더 보기 left)",
+		n_lines == 106 and page1 == Ui.CL_PAGE and more_said == "더 보기 · 46줄 남음" and page2 == 106 and not more_left, [n_lines, page1, more_said, page2, more_left])
+	now[0] = MID + 3.0 * 86400.0 + 50000.0; u.cl_show = Ui.CL_PAGE
+	# ---- the purchases' line: the server not reached (다시 시도), signed out (로그인), no account to have (none)
+	srv.down = true; u.cl_orders = {}; u.render_coinlog(); await get_tree().process_frame; await get_tree().process_frame
+	var w_down := _cl_said(u); var r_down := _cl_rows(u)
+	srv.down = false
+	var retry: Button = u.cl_body.find_children("*", "Button", true, false).filter(func(x): return (x as Button).text == "다시 시도")[0]
+	retry.pressed.emit(); await get_tree().process_frame; await get_tree().process_frame
+	var r_back := _cl_rows(u)
+	check("the server not reached: the history says the coins bought could not be had, with 다시 시도 (the rest of it there all the same, nothing bought among it); tried again, they are",
+		w_down.has("산 코인 기록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.") and w_down.has("[다시 시도]") and not r_down.any(func(r): return r.contains("구매") or r.contains("환불")) and r_down.has(rows[1]) and r_back == rows, [w_down, r_down, r_back])
+	# ---- at every size the touch rules name: as it stands, the server not reached, signed out
+	var sizes := [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0], true], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0], true], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0], true],
+		[Vector2(915, 572), [0.0, 0.0, 0.0, 0.0], true], [Vector2(1280, 720), [0.0, 0.0, 0.0, 0.0], false], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0], true]]
+	var bad: Array = []; var small: Array = []
+	for sz: Array in sizes:
+		u.size = sz[0]; u.safe = sz[1]; u.is_touch = sz[2]
+		u.cl_orders = {}; u.render_coinlog(); await get_tree().process_frame; await get_tree().process_frame
+		var a1 := _cs_look(u, sz[0], sz[1], "coinlog")
+		srv.down = true; u.cl_orders = {}; u.render_coinlog(); await get_tree().process_frame; await get_tree().process_frame
+		var a2 := _cs_look(u, sz[0], sz[1], "coinlog"); srv.down = false
+		if not (a1.is_empty() and a2.is_empty()): bad.push_back([sz[0], sz[1], a1, a2])
+		for n in u.screens["coinlog"].find_children("*", "", true, false):
+			if (n is Label or n is Button) and (n as Control).is_visible_in_tree() and (n as Control).get_theme_font_size("font_size") < 11: small.push_back([sz[0], u._who(n)])
+	check("the coin history at every size the touch rules name (a phone 915 x 412, a Galaxy 780 x 360, a low phone 740 x 320, a tablet zoomed 915 x 572, a computer 1280 x 720, a camera hole 32 left and 24 right), as it stands and with the server not reached: nothing off the screen, squeezed, under 44 px or on another, nothing in the cut-outs, no letters under 11 px",
+		bad.is_empty() and small.is_empty(), [bad, small])
+	u.size = Vector2(1280, 720); u.safe = [0.0, 0.0, 0.0, 0.0]; u.is_touch = false
+	await C.sign_out(); u.cl_orders = {}; u.render_coinlog(); await get_tree().process_frame; await get_tree().process_frame
+	var w_out := _cl_said(u); var r_out := _cl_rows(u)
+	var login_b: Button = u.cl_body.find_children("*", "Button", true, false).filter(func(x): return (x as Button).text == "로그인")[0]
+	var bad_out := []
+	for sz: Array in sizes:
+		u.size = sz[0]; u.safe = sz[1]; u.is_touch = sz[2]; u.render_coinlog(); await get_tree().process_frame
+		var a_out := _cs_look(u, sz[0], sz[1], "coinlog")
+		if not a_out.is_empty(): bad_out.push_back([sz[0], sz[1], a_out])
+	u.size = Vector2(1280, 720); u.safe = [0.0, 0.0, 0.0, 0.0]; u.is_touch = false
+	login_b = u.cl_body.find_children("*", "Button", true, false).filter(func(x): return (x as Button).text == "로그인")[0]
+	login_b.pressed.emit(); var to_login := [u.cur, u.ac_mode]
+	u.back(); var back_log := u.cur
+	C.base = ""; u.render_coinlog(); var w_none := _cl_said(u); C.base = "http://check"
+	u.back(); var backed := u.cur
+	check("signed out: the history keeps the free coins' lines (the coins used as well: 5 장난감 방, 5-4 거실), never the account's bought ones, and says the coins bought are the account's, with 로그인 (the account's screen, and back); with no account to have, no word of it; nothing off the screen at any size; 닫기 back to the coin shop",
+		w_out.has("산 코인은 계정에 들어가요. 로그인하면 산 기록도 볼 수 있어요.") and w_out.has("[로그인]") and r_out.has(rows[1]) and r_out.has(rows[8]) and not r_out.any(func(r): return r.contains("구매") or r.contains("환불"))
+		and bad_out.is_empty() and to_login == ["account", "in"] and back_log == "coinlog" and not w_none.any(func(w): return str(w).contains("로그인")) and backed == "coins", [w_out, r_out, bad_out, to_login, back_log, w_none, backed])
+	await get_tree().process_frame; await get_tree().process_frame
+	u.free()
+	C._forget()
+	for f in ["account_check", "account_check_before", "account_check_guest", "account_check_left"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://%s.json" % f))
+	C.store_key = "account"; C.rounds = Cloud.ROUNDS; C.idle = Callable(); C.mute()   # (nothing goes to a server for the rest of the checks)
+	Store.clock = Callable(); reset_test_state()
+
+## the coin history's list as drawn: a day's heading "# day | sums", a line "time | what | more | how many"
+func _cl_rows(u: Ui) -> Array:
+	var out: Array = []
+	var lists: Array = u.cl_body.find_children("*", "VBoxContainer", true, false).filter(func(n): return n.has_meta("rows"))
+	if lists.is_empty(): return out
+	for ch: Node in (lists[0] as Node).get_children():
+		var ls: Array = ch.find_children("*", "Label", true, false).map(func(l): return (l as Label).text)
+		out.push_back(("# " if ch.has_meta("day") else "") + " | ".join(ls))
+	return out
+## what the coin history says above its list, in order; a button as [its words]
+func _cl_said(u: Ui) -> Array:
+	var out: Array = []
+	var lists: Array = u.cl_body.find_children("*", "VBoxContainer", true, false).filter(func(n): return n.has_meta("rows"))
+	for n in u.cl_body.find_children("*", "", true, false):
+		if not lists.is_empty() and (lists[0] as Node).is_ancestor_of(n): continue
+		if n is Button: out.push_back("[%s]" % (n as Button).text)
+		elif n is Label: out.push_back((n as Label).text)
 	return out
 
 ## stage 1 as the owner's file draws it (1.82.0, B-69: the owner's "스테이지1맵 이 첨부파일대로 해. 최고화질로 해." with the

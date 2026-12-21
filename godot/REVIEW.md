@@ -102,11 +102,15 @@
   결제됐는지 묻기만 합니다(`Cloud.order_state`, `Ui.coins_tick`·`coins_wake`). 산 코인은 저장의 `coin.buy`(시험 결제는 `tbuy`)에
   서버가 넣고(`putBuy`·`withPaid`: 게임이 보낸 것은 쓰지 않음), 기기는 그 가운데 쓴 수(`spent`·`tspent`)만 셉니다(`Store.coin_paid`·
   `use_coin`: 무료 코인부터). 게스트에게는 남지 않습니다(`Store.coin_own`, `Cloud._guest_coins`). 키를 넣기 전까지 상점은 닫혀 있습니다.
+- 코인 내역(1.91.0, 주인이 정함): 코인 상점 아래의 "코인 내역"(`Ui.open_coinlog`·`render_coinlog`). 줄은 `Store.coin_history`가
+  만듭니다: 처음 5개(저장의 `coin.t0`), 날마다의 무료 코인(한국 시각 자정), 쓴 코인(저장의 `coin.log`: 시각·스테이지·종류, 최근
+  100번, `Store.use_coin(stage)`가 쓰고 `_log_fix`·`coin_merge`가 다듬고 합침), 산 코인과 환불(서버가 `GET /shop/orders`로 줌,
+  `Cloud.orders`). 옛 게임이 `log`·`t0` 없이 올려도 서버의 `withPaid`가 그전 것을 지킵니다.
 - 시험: 모든 시험(대규모 시험)은 가운데 숫자가 10의 배수인 버전에서만(바로 전 버전이 돌렸으면 그 버전도 관련 시험만), 그 밖에는 바꾼 것에 관련된 시험만 돌립니다(1.78.1 뒤; 저장소 맨 위 `CLAUDE.md`의 "시험").
   최종 시험(`tests/final/`, 1.74.0 뒤)은 주인이 "최종 테스트 돌려"라고 할 때와 가운데 숫자가 30의 배수인 버전의 대규모 시험에서 돌립니다. 50번 넘게 돌고 한 번도 실패하지 않은 검사는 그때마다
   최종 시험으로 옮깁니다(앞으로도 계속 적용하는 규칙; 모든 시험이 `tests/final/ledger.json`에 횟수를 적고, `python3 tools/final_tests.py move`·`back`). `run.gd`·`aim.gd`·`touch.gd`(1.90.0)의 `final_check(...)`와 `run.gd`의 `if final_mode:` 아래는
   최종 시험의 것입니다: 평소 시험은 그 검사를 알리지 않고 그 준비를 건너뛰며, 최종 시험은 `_ready`를 그대로 다 돌립니다(`tests/final/README.md`).
-  묶음만 돌리는 선택지는 `run.tscn -- --only=accounts`(그 밖에 `font`, `ladder`, `toyroom`, `skill`, `toyorder`, `noshop`, `steady`, `pal`, `coin`, `roomlook`, `ultra`, `zombie`, `replay`, `steps`, `kitchen`, `yard`, `bath`, `living`·`lscreens`·`lmusic`·`lfoes`), `aim.tscn`·`touch.tscn`의 `-- --only=title`(1.74.0의 것은 `--only=skill`), `fight.tscn`의 `-- --one=...`입니다.
+  묶음만 돌리는 선택지는 `run.tscn -- --only=accounts`(그 밖에 `font`, `ladder`, `toyroom`, `skill`, `toyorder`, `noshop`, `steady`, `pal`, `coin`, `coinshop`, `coinlog`, `roomlook`, `ultra`, `zombie`, `replay`, `steps`, `kitchen`, `yard`, `bath`, `living`·`lscreens`·`lmusic`·`lfoes`), `aim.tscn`·`touch.tscn`의 `-- --only=title`(1.74.0의 것은 `--only=skill`), `fight.tscn`의 `-- --one=...`입니다.
 - 1.74.0(스킬 `game-detail-bar` 적용): 설정은 저장과 따로 두고 읽을 때 `Store.fix_settings`가 종류와 범위를 확인합니다. 저장은 옆 파일에 쓰고 옮기며(`Store._put`), 바꾸기 전 것을 `save.bak`로 남기고, 못 읽으면 `Store.load_save`가 백업을 읽습니다. 스크립트 오류는 `ErrorWatch`(엔진의 기록을 지켜보는 Logger)가 잡아 `main`이 게임을 멈추고 오류 카드(`Ui.show_error`)를 띄웁니다. 화면 흔들림·시선 밀림·줌 펀치는 `Player`(`shake_k`, `hit_kick`, `punch`; 흔들림과 밀림은 한 단계가 끝난 뒤 그림에만 얹는 `feel_view`), 위험 알림은 `Tele`와 `Hud._dangers`·`Hud._noticed`입니다.
 - 단위는 미터와 초, y가 위입니다. 스테이지는 안쪽 번호(1, 6 = 1-1, 5 = 1-2, 2, 3, 7 = 3-1, 8 = 3-2, 4 = 4-1, 14 = 4-2, 15 = 4-3,
   9 = 5, 17 = 5-1, 18 = 5-2, 19 = 5-3, 20 = 5-4, 10 = 6-1, 11 = 6-2, 12 = 6-3(아직 없음), 13 = 6-A, 16 = 6-B)로 다루고 화면에는 `Store.STAGE_TAG`로 나옵니다.

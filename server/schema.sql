@@ -56,7 +56,11 @@ CREATE TABLE IF NOT EXISTS orders (
   method TEXT,                       -- how it was paid, as Toss names it
   note TEXT,                         -- why it did not go through (Toss's code)
   created INTEGER NOT NULL,
-  updated INTEGER NOT NULL
+  updated INTEGER NOT NULL,
+  paid INTEGER                       -- when it was paid (1.91.0, the coin history: kept through a refund, which sets updated)
 ) STRICT;
+-- (a database made before 1.91.0 has no paid: put it in once, before the server of 1.91.0 goes up:
+--  ALTER TABLE orders ADD COLUMN paid INTEGER;
+--  UPDATE orders SET paid = updated WHERE paid IS NULL AND state = 'paid';)
 CREATE INDEX IF NOT EXISTS orders_user ON orders (user, created);
 CREATE INDEX IF NOT EXISTS orders_state ON orders (state, updated);
