@@ -91,6 +91,14 @@ const WEB_MIX := """window.__yarrSnd = (function (A) {
 			if (!e) continue;                         // song with an opening would play the opening again). "id@30": round from 30 s
 			const [id, at] = e.split('@'); o.musicIds.set(id, +at || 0);
 		}
+		// (1.96.0) Godot's web runtime gives every playing of a sample a copy of all its data, made as it starts: a minute of music in
+		// layers was some 80 MB copied at each start, and held twice over with two sets of them. A music loop's playings share the one
+		const S = A.Sample && A.Sample.prototype;
+		if (S && !S.__yarrShare && typeof S.getAudioBuffer === 'function') {
+			const copy = S.getAudioBuffer;
+			S.getAudioBuffer = function () { return o.musicIds.has(String(this.id)) && this._audioBuffer ? this._audioBuffer : copy.call(this); };
+			S.__yarrShare = true;
+		}
 		const P = A.SampleNode && A.SampleNode.prototype;
 		if (!P) return false;
 		if (!P.__yarrLoop) {
@@ -106,6 +114,12 @@ const WEB_MIX := """window.__yarrSnd = (function (A) {
 			P.__yarrLoop = true;
 		}
 		return true;
+	};
+	o.letGo = (ids) => {   // (1.96.0) samples forgotten, but for one still heard (it asks for its sample as it goes); asked for again, one is made again
+		const heard = new Set(); for (const n of A.sampleNodes ? A.sampleNodes.values() : []) heard.add(String(n.streamObjectId));
+		let n = 0;
+		for (const id of String(ids).split(',')) { const s = id && !heard.has(id) && A.Sample ? A.Sample.getSampleOrNull(id) : null; if (s) { s.clear(); n++; } }
+		return n;
 	};
 	// the music's layers that go round together begin at one moment of the audio's clock. Godot's web runtime starts each sample
 	// "now", one after another as the frame ends: on a busy page the clock ticks between two of them, and those layers go round
@@ -200,6 +214,15 @@ func music_together(streams: Array) -> float:
 	var ids := PackedStringArray()
 	for st: AudioStream in streams: ids.push_back(str(st.get_instance_id()))
 	return MUSIC_LEAD if _web.togetherMusic(",".join(ids), MUSIC_LEAD) else 0.0
+
+## music the page need not hold decoded any more (1.96.0): the web's samples of these streams forgotten; how many there were.
+## (Godot can make a stream a sample, not forget it: AudioServer has no such call)
+func music_let_go(streams: Array) -> int:
+	if _web == null: return 0
+	var ids := PackedStringArray()
+	for st: AudioStream in streams:
+		if st != null: ids.push_back(str(st.get_instance_id()))
+	return int(_web.letGo(",".join(ids)))
 
 ## the moment this frame's music layers begin at on the web (WEB_MIX's musicMoment): the audio clock the game's music read
 ## as the frame began, and its lead (1.90.0: stage 5-3's waltz, whose clock the room's toys keep)

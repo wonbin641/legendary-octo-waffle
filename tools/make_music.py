@@ -388,7 +388,7 @@ def write(name, y, loop_len=None):
     with wave.open(wav, 'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm.tobytes())
     ogg = os.path.join(OUT, name + '.ogg')
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-c:a', 'libvorbis', '-q:a', '3', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-map_metadata', '-1', ogg], check=True)
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-c:a', 'libvorbis', '-q:a', '3', '-page_duration', '100000', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-map_metadata', '-1', ogg], check=True)
     print('%-14s %6.2f s  peak %.2f  %6.1f KB' % (name, len(y) / SR, np.max(np.abs(y)), os.path.getsize(ogg) / 1024.0))
 
 def main():

@@ -482,7 +482,7 @@ def together(S, names=FULL, lv=None):
 def write(name, y, d):
     os.makedirs(TMP, exist_ok=True); os.makedirs(d, exist_ok=True); wav = os.path.join(TMP, name + '.wav'); ogg = os.path.join(d, name + '.ogg')
     write24(wav, y[:, :1] if name in MONO else y)
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-c:a', 'libvorbis', '-q:a', '7', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-map_metadata', '-1', ogg], check=True)
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-c:a', 'libvorbis', '-q:a', '7', '-page_duration', '100000', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-map_metadata', '-1', ogg], check=True)
     print('%-11s %7.3f s  %6.1f LUFS  peak %5.1f dBTP  %7.1f KB' % (name, len(y) / SR, lufs(y, name != 'z_screech'), true_peak(y), os.path.getsize(ogg) / 1024.0))
 def write24(path, y):
     q = np.clip(np.round(y * 8388607.0), -8388608, 8388607).astype('<i4'); b = q.reshape(-1, 1).view(np.uint8).reshape(-1, 4)[:, :3]

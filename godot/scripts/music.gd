@@ -43,6 +43,19 @@ extends Node
 ## blow rings, the strings die away and the heart, slower, calms down over three seconds. A shot of yours: all of it down to
 ## 0.65 and back at once (the guide's numbers: 1 to 2 dB under a held trigger).
 ##
+## Stage 3 and its two (the animals: the lab, the safari, the lab in turns; 1.96.0, after the owner's guide) have "the savanna's
+## reluctant tamer" (tools/make_savanna_music.py): one song of 24 bars at 122 BPM, F major and D minor, in four files that go
+## round together: the band (djembe, shaker, kalimba, string bass), the choir and its horns, the flute (in the bridge a whistle), and
+## the fight's own band (dunduns, hands, low strings, the men's cries). The song is written as the guide has it: the dawn (bars 1
+## to 4), the song (5 to 12), the fight (13 to 20), the tamer's whistle (21 to 24). The stage takes it where it is needed:
+##   calm    nobody after you: the dawn, the song, the whistle, round and round (the fight's bars passed over); the flute and the
+##           choir louder the nearer you are to an animal you could ride, or riding one
+##   fight   an animal after you: from the next half bar (0.98 s at the most) the fight's bars, then the song over the fight's
+##           band, and again, louder the more of them; with one or two only, now and then the whistle for a breath
+##   tamed   one has let you on its back: a call on the last beat, the whistle's four bars from the next bar line, and the song
+## Over, the whistle calms it down; won, the whistle plays over the last scene. Your shots do not move it. To go to another place
+## the same files are started there on a second deck, silent, where they will be at the line, as the overtime's set is.
+##
 ## Stage 5-3 (the living room at dusk, 1.90.0, the owner's guide §7) has its own: "the grandfather clock's waltz"
 ## (tools/make_living_music.py), G major in three at 180 beats a minute (a bar a second), 32 bars. Its six layers (the music
 ## box, the waltz's oom-pah-pah, the clock's tick, the tune, the strings, the war band) go round together as the march's do,
@@ -127,7 +140,6 @@ var r_break_in := -1.0       # music-seconds to the bar line a break begins at (
 var r_break := 0.0           # seconds of the break left
 var r_duck := 1.0
 var r_semis := 0; var r_pitch := 1.0
-var _warmed := {}
 
 # stage 1's theme
 const Y_OPEN := 30.0         # the opening (20 bars at 160 BPM), once: the song goes round from its end
@@ -167,6 +179,42 @@ var _z_from := {"z": 0, "zh": 0}      # the four bars each set begins with the n
 var _z_breach := false; var _z_breach_t := 0.0; var _z_quiet := 0.0   # a breach on, since when; since when nothing makes it one
 var _z_stings := false; var _z_sting_t := INF   # the screech waits for its beat; since the last one
 var _z_hit := 1.0; var _z_fresh := false
+
+# stage 3's music (1.96.0, the owner's guide): the savanna's reluctant tamer, one song in four files that go round together
+const S_STEMS := ["band", "choir", "flute", "war"]
+const S_LOOP := 2266230.0 / 48000.0   # 24 bars at 122 BPM, to the sample (47.213 s)
+const S_BAR := S_LOOP / 24.0; const S_BEAT := S_LOOP / 96.0
+const S_PARTS := {"dawn": [0, 4], "song": [4, 12], "fight": [12, 20], "whistle": [20, 24]}   # (bars; make_savanna_music.py's)
+const S_MIX := {   # each state's level for each stem, at the least of it and at the most; make_savanna_music.py's, number for number
+	"calm": {"band": [0.8, 0.9], "choir": [0.55, 0.8], "flute": [0.6, 1.0]},                      # x: how near an animal you could ride is
+	"fight": {"band": [1.0, 1.0], "choir": [0.85, 1.0], "flute": [1.0, 1.0], "war": [0.55, 1.0]}, # x: how many are after you
+}
+const S_GAIN := 0.38         # the calm as loud as stage 2's, a fight with many as stage 1's song (음량 and 음악 on top)
+const S_UP := 0.6; const S_DOWN := 0.35      # a stem's level comes up, goes down this much a second
+const S_LET := 3.5           # a fight lasts this long after the last animal that was after you
+const S_MANY := 6.0          # this many of them within 12 m: the most of it
+const S_FAR := 30.0; const S_NEAR := 8.0     # an animal you could ride: this far, the least of the calm; this near, the most
+const S_OPEN := 0.04; const S_SHUT := 0.045  # another place let in this long before its line (its blow whole), the one left out within this
+const S_CALL_PRE := 0.06     # the silence before the call's first note (make_savanna_music.py's CALL_PRE)
+const S_TELL := 0.35         # the web: the call is handed to the browser this long before it begins
+const S_AGAIN := 20.0        # tamed again sooner than this after the last whistle for one: the call alone
+const S_BREATH := 40.0; const S_FEW := 0.35  # a fight goes through the whistle this long after the last, with x under this
+var s_on := false            # it is the music heard (or fading out)
+var s_time := 0.0            # seconds into the song, the heard deck's
+var s_part := "dawn"; var s_state := "calm"; var s_x := 0.0; var s_fade := 0.0; var s_deck := 0
+var _s := [{}, {}]           # deck -> stem -> its player
+var _s_call: AudioStreamPlayer
+var _s_lv := [{}, {}]        # deck -> stem -> its level now
+var _s_w := [[0.0, 0.0, 0.0, 0.01], [0.0, 0.0, 0.0, 0.01]]   # deck -> how much of it is heard: [now, going to, after so long, over so long]
+var _s_cue := {}             # on its way to another place: {"to" (the bar), "left" (music-seconds to the line), "open", "from" (where the deck was started)}
+var _s_rush := false         # a fight has just begun: into its bars at the next half bar
+var _s_tame_in := INF        # one tamed: music-seconds to the bar line the whistle begins at; the call's begin (INF: none to come)
+var _s_ring := INF
+var _s_ride := false         # the whistle heard was for one tamed (or for the stage won): the song after it, not the dawn
+var _s_quiet := INF; var _s_since := INF; var _s_breath := INF   # since the last animal after you, the last whistle for one tamed, the last whistle
+var _s_count := -1; var _s_won := false; var _s_wait := false    # how many the stage has as tamed; won; one tamed as the song turns (heard after it)
+var _s_fresh := false
+var _s_near := 0.0           # just turned: music-seconds yet to its line
 
 # stage 5-3's waltz (1.90.0, the owner's guide §7): the living room's set (WaltzClock reads its place)
 const L_LAYERS := ["box", "waltz", "tick", "melody", "strings", "war"]
@@ -237,6 +285,9 @@ func _ready() -> void:
 	for s: String in Z_SETS:
 		for k: String in Z_SETS[s]: _z[s][k] = _player("%s_%s" % [s, k], true); _z_w[s][k] = [0.0, 0.0, 0.0, 0.01]
 	_z_wind = _player("z_cabin", true); _z_sting = _player("z_screech", false)
+	for d in 2:   # (two decks of the one song: both of a stem's players are on the one stream, on the web decoded once)
+		for k: String in S_STEMS: _s[d][k] = _player("s_" + k, true)
+	_s_call = _player("s_call", false)
 	for i in 2:
 		var p := AudioStreamPlayer.new(); p.bus = "Music"; add_child(p); _shot.push_back(p)
 	for k in LAYERS: level[k] = 0.0
@@ -254,12 +305,13 @@ func _ready() -> void:
 	var realm: Array = []
 	for s: String in R_SETS: realm.append_array(_r[s])
 	var village: Array = _z.z.values() + _z.zh.values() + [_z_wind]
-	for p: AudioStreamPlayer in _n.values() + _o.values() + [_lobby] + realm + [_y_song] + living + village:
+	var savanna: Array = _s[0].values()
+	for p: AudioStreamPlayer in _n.values() + _o.values() + [_lobby] + realm + [_y_song] + living + village + savanna:
 		if p.stream != null: loops.push_back(p.stream)
 	if _stream("l_lobby", true) != null: loops.push_back(_stream("l_lobby", true))   # (the living room's briefing: the same player, its own box)
 	Snd.music_loops(loops)
 	var together := []
-	for p: AudioStreamPlayer in _n.values() + _o.values() + [_leadin] + realm + living + [_l_lead] + village:
+	for p: AudioStreamPlayer in _n.values() + _o.values() + [_leadin] + realm + living + [_l_lead] + village + savanna + [_s_call]:
 		if p.stream != null: together.push_back(p.stream)
 	lead = Snd.music_together(together)
 
@@ -282,6 +334,19 @@ func _vol(p: AudioStreamPlayer, lin: float) -> void:
 func _say(s: String) -> void:
 	if keep_log: log.push_back(s)
 
+## a set's layers begun together (1.96.0): {player: from where}. A computer's mixer takes in what has been started at its next step,
+## every 10 ms or so, and a step that came between two of a frame's starts left the later layers that far behind the others for
+## good (more than half of the marches and waltzes began so): it is held for the few thousandths of a second the starts take, and
+## takes them all in at the one step. there: from as far on as they will be by then. -> how far off that step is
+## (The web's layers begin at the one moment they are given: Snd.music_together)
+var exact := true   # (the tests, whose frames take no real time: off, a step at once)
+func _begin(starts: Dictionary, there := false) -> float:
+	AudioServer.lock()
+	var off := clampf(AudioServer.get_time_to_next_mix(), -0.1, 0.1) if exact and lead <= 0.0 else 0.0
+	for p: AudioStreamPlayer in starts: p.play(maxf(0.0, float(starts[p]) + (off if there else 0.0)))
+	AudioServer.unlock()
+	return off
+
 ## the web build plays everything as the browser's own samples, each made from its file the first time it plays: made one by
 ## one beforehand instead (in the briefing, early in a match), so no frame has to wait for six at once
 func _warm(list: Array) -> void:   # players, or the names of one-offs
@@ -294,6 +359,30 @@ func _warm_step() -> void:
 	if _pending.is_empty(): return
 	var s: AudioStream = _pending.pop_front()
 	if not AudioServer.is_stream_registered_as_sample(s): AudioServer.register_stream_as_sample(s)
+
+## a stage's set made ready while its briefing is open, a file a frame; the sets of the stages played before it let go of
+## first (1.96.0): decoded, one is 40 to 150 MB of the page's memory, and they were all kept until the page was closed
+const WARM := ["rf", "rt", "rp", "yard", "village", "savanna", "living", "march"]
+var _warm_is := ""; var _letting: Array = []
+func _set_of(wm: String) -> Array:
+	match wm:
+		"yard": return [_y_song]
+		"village": return _z.z.values() + [_z_wind] + _z.zh.values() + [_z_sting]
+		"savanna": return _s[0].values() + [_s_call]
+		"living": return _l.l.values() + _l.lb.values() + [_l_lead, "l_chime", "l_strike", "l_end"]
+		"march": return [_leadin] + _n.values() + _o.values()
+	return _r.get(wm, [])
+func _warm_set(wm: String, list := []) -> void:   # (list: only these of it, for now)
+	if _warm_is != wm:
+		_warm_is = wm; _pending = []; _warm(_set_of(wm) if list.is_empty() else list); _letting = WARM.filter(func(k: String) -> bool: return k != wm)
+	_let_go(); _warm_step()
+func _let_go() -> void:
+	if not OS.has_feature("web"): _letting = []; return
+	while not _letting.is_empty():
+		var set_ := _set_of(str(_letting.back()))
+		if (set_ + (_s[1].values() if _letting.back() == "savanna" else [])).any(func(x) -> bool: return x is AudioStreamPlayer and x.playing): return   # (its last notes are still dying away)
+		_letting.pop_back()
+		if Snd.music_let_go(set_.map(func(x) -> AudioStream: return (x as AudioStreamPlayer).stream if x is AudioStreamPlayer else _stream(str(x), false))) > 0: return   # (a set a frame)
 
 ## seconds of audio since the last frame: the browser's own audio clock on the web (it stands still while the page's audio
 ## is put to sleep), the wall clock elsewhere. All of it: the players went on through a long frame, so where the music is
@@ -309,7 +398,8 @@ func _elapsed() -> float:
 ## to come back), bed (under the bed), near (enemies about you), shots and hp (yours, to feel a fight), ot (the overtime is
 ## on), teams (a team mode: the trumpets); or stage 5-3's waltz's: what = "living" (main.gd's living_for: see _living), and
 ## on its briefing and results "lobby" names its own music box (l_lobby), "strike" its clock's seven strokes there. dt, when
-## given, stands in for the audio's clock (the tests). Stage 2's: what = "village" (main.gd's _village_music: see _village)
+## given, stands in for the audio's clock (the tests). Stage 2's: what = "village" (main.gd's _village_music: see _village);
+## stage 3's: what = "savanna" (main.gd's _savanna_music: see _savanna). "warm": the set a briefing makes ready (WARM)
 func update(_frame_dt: float, ctx: Dictionary, dt := -1.0) -> void:
 	if dt < 0.0: dt = _elapsed()
 	var env_dt := minf(dt, 1.0)   # (levels, fades, the filter, the tape: at most a second at once; where the music is: all of dt)
@@ -319,6 +409,7 @@ func update(_frame_dt: float, ctx: Dictionary, dt := -1.0) -> void:
 	elif want == "realm" and (what != "realm" or r_set != str(ctx.get("set", "rf"))): _start_realm(str(ctx.get("set", "rf")))
 	elif want == "yard" and what != "yard": _start_yard()
 	elif want == "village" and what != "village": _start_village()
+	elif want == "savanna" and what != "savanna": _start_savanna()
 	elif want == "living" and what != "living": _start_living()
 	elif want == "" and what != "": _say("stop"); what = ""
 	if what == "lobby": _lobby_to(str(ctx.get("lobby", "lobby")))
@@ -332,7 +423,7 @@ func update(_frame_dt: float, ctx: Dictionary, dt := -1.0) -> void:
 	var lob_k := L_LOBBY * L_GAIN * volume * Snd.volume if _lobby.stream != null and _lobby.stream == _streams.get("l_lobby") else LOBBY * master
 	_vol(_lobby, lob_k * lobby_fade)
 	if lobby_fade <= 0.0 and _lobby.playing: _lobby.stop()
-	if what == "lobby" or what == "leadin": _warm_step()
+	if what == "lobby" or what == "leadin": _let_go(); _warm_step()
 	# the march: silent under the drum, heard from its first bar. Where it is moves at the pitch the players played at since the
 	# last frame (_pitch_set: what they were given at the end of it), so a tape stretch adds nothing up wrong
 	if what == "leadin":
@@ -348,20 +439,9 @@ func update(_frame_dt: float, ctx: Dictionary, dt := -1.0) -> void:
 	elif _l_slow >= 0.0 and what == "lobby": _l_finish(dt)
 	elif l_on or _l_slow >= 0.0: _stop_living()
 	var paused: bool = ctx.get("paused", false)
-	# stage 6's battles: the set's four stems (made ready on the web while the briefing is open)
 	var wm: String = ctx.get("warm", "")
-	if wm != "" and _r.has(wm):
-		if not _warmed.has(wm): _warmed[wm] = true; _warm(_r[wm])
-		_warm_step()
-	if wm == "yard":   # (stage 1's theme, made ready on the web while the briefing is open)
-		if not _warmed.has(wm): _warmed[wm] = true; _warm([_y_song])
-		_warm_step()
-	if wm == "village":   # (stage 2's: its two sets, the wind and the screech, made ready on the web while the briefing is open)
-		if not _warmed.has(wm): _warmed[wm] = true; _warm(_z.z.values() + [_z_wind] + _z.zh.values() + [_z_sting])
-		_warm_step()
-	if wm == "living":   # (stage 5-3's waltz: its twelve layers, the lead-in and its one-offs, made ready on the web in the briefing)
-		if not _warmed.has(wm): _warmed[wm] = true; _warm(_l.l.values() + _l.lb.values() + [_l_lead, "l_chime", "l_strike", "l_end"])
-		_warm_step()
+	if wm in WARM: _warm_set(wm)   # (the stage's set, made ready on the web while its briefing is open)
+	# stage 6's battles: the set's four stems
 	if what == "realm": _realm(dt, env_dt, ctx)
 	else:
 		r_fade = move_toward(r_fade, 0.0, env_dt / 1.5)
@@ -381,6 +461,12 @@ func update(_frame_dt: float, ctx: Dictionary, dt := -1.0) -> void:
 		z_fade = move_toward(z_fade, 0.0, env_dt / 2.0)
 		if z_fade <= 0.0: _stop_village()
 	if z_on: _z_mix(Z_GAIN * volume * Snd.volume * z_fade * z_duck * (0.4 if paused else 1.0))
+	# stage 3's: the same way
+	if what == "savanna": _savanna(dt, env_dt, ctx)
+	elif s_on:
+		s_fade = move_toward(s_fade, 0.0, env_dt / 2.0)
+		if s_fade <= 0.0: _stop_savanna()
+	if s_on: _s_mix(S_GAIN * volume * Snd.volume * s_fade * (0.4 if paused else 1.0))
 	var m2 := master * fade * (0.4 if paused else 1.0)
 	_tape(env_dt)
 	for k in LAYERS:
@@ -401,7 +487,7 @@ func _all() -> Array:
 func _start_lobby(ctx := {}) -> void:
 	_say("lobby"); what = "lobby"
 	var box := str(ctx.get("lobby", "lobby")); _lobby_to(box)   # (update plays it: on the results of stage 5-3 once its end is done)
-	if box == "lobby": _warm([_leadin] + _n.values())   # (the march's, under stage 5's briefing; stage 5-3's are its own: "warm")
+	if box == "lobby": _warm_set("march", [_leadin] + _n.values())   # (the march's, under stage 5's briefing; stage 5-3's are its own: "warm")
 
 ## the briefing's and the results' music box: stage 5's (lobby), or stage 5-3's own (l_lobby, 1.90.0), on the one player
 func _lobby_to(box: String) -> void:
@@ -420,8 +506,9 @@ func _start_match() -> void:
 	_stop_march(); _leadin.stop()
 	_db.clear(); _vol(_leadin, 0.0)
 	for k in LAYERS: _vol(_n[k], 0.0)
-	_leadin.play(); t = LOOP - LEADIN
-	for k in LAYERS: _n[k].play(t)   # (all in the one frame: they go round together, and with the drum)
+	t = LOOP - LEADIN; var starts := {_leadin: 0.0}
+	for k in LAYERS: starts[_n[k]] = t
+	_begin(starts)                   # (all in the one frame: they go round together, and with the drum)
 	t -= lead                        # (the web: the drum and they begin that much later)
 	_warm(_n.values() + ["ot_bell", "trumpet_us", "trumpet_them"])   # (the one-offs too, under the drum: none waits when it comes)
 
@@ -485,8 +572,9 @@ func _prepare(to_ot: bool) -> void:
 	var nb := BAR if ot else OT_BAR; var nl := LOOP if ot else OT_LOOP
 	t_next = b % BARS * nb
 	started = fposmod(t_next - switch_in + lead * _pitch_set, nl)   # (the web: it begins lead later, so from that much further on)
-	var to: Dictionary = _n if ot else _o
-	for k in to: _vol(to[k], 0.0); to[k].play(started)
+	var to: Dictionary = _n if ot else _o; var starts := {}
+	for k in to: _vol(to[k], 0.0); starts[to[k]] = started
+	_begin(starts)
 	switching = true; _say("prepare " + ("overtime" if to_ot else "march"))
 
 func _switch() -> void:
@@ -506,8 +594,9 @@ func _start_realm(s: String) -> void:
 	if not _r.has(s): s = "rf"
 	_stop_realm(); _say("realm " + s)
 	what = "realm"; r_set = s; r_fade = 1.0; r_breaks = 0; r_break_in = -1.0; r_break = 0.0; r_duck = 1.0; r_semis = 0; r_pitch = 1.0; r_level = [0.0, 0.0, 0.0, 0.0]
-	for p: AudioStreamPlayer in _r[s]: p.pitch_scale = 1.0; _vol(p, 0.0); p.play(0.0)
-	r_t = -lead   # (the web: they begin that much later)
+	var starts := {}
+	for p: AudioStreamPlayer in _r[s]: p.pitch_scale = 1.0; _vol(p, 0.0); starts[p] = 0.0
+	_begin(starts); r_t = -lead   # (the web: they begin that much later)
 
 func _stop_realm() -> void:
 	for s: String in _r:
@@ -567,8 +656,9 @@ func _start_village() -> void:
 	z_level = {"drone": 0.75, "cabin": 0.8, "pulse": 0.0, "perc": 0.0, "strings": 0.0}
 	for s: String in _z_w:
 		for k: String in _z_w[s]: _z_w[s][k] = [1.0, 1.0, 0.0, 0.01] if s == "z" else [0.0, 0.0, 0.0, 0.01]
-	_l_moment()
-	for p: AudioStreamPlayer in _z.z.values() + [_z_wind]: p.pitch_scale = 1.0; _vol(p, 0.0); p.play(0.0)
+	_l_moment(); var starts := {}
+	for p: AudioStreamPlayer in _z.z.values() + [_z_wind]: p.pitch_scale = 1.0; _vol(p, 0.0); starts[p] = 0.0
+	_begin(starts)
 	z_time = -lead   # (the web: they begin that much later)
 
 func _stop_village() -> void:
@@ -662,10 +752,11 @@ func _z_cue_set(to: String, into: float) -> void:
 			return
 	var bar4 := 16.0 * float(Z_BEAT[to]); var at := int(_z_from[to]) * bar4
 	_l_moment()
-	var from := fposmod(at - into + lead, 4.0 * bar4)   # (the web: they begin `lead` later, so from that much further on)
+	var from := fposmod(at - into + lead, 4.0 * bar4); var starts := {}   # (the web: they begin `lead` later, so from that much further on)
 	for k: String in Z_SETS[to]:
 		var p: AudioStreamPlayer = _z[to][k]
-		_z_w[to][k] = [0.0, 0.0, 0.0, 0.01]; p.pitch_scale = 1.0; _vol(p, 0.0); p.play(from)
+		_z_w[to][k] = [0.0, 0.0, 0.0, 0.01]; p.pitch_scale = 1.0; _vol(p, 0.0); starts[p] = from
+	_begin(starts)
 	_z_cue = {"to": to, "t": at, "left": into, "open": false, "from": from}; _say("cue %s bar %d" % [to, int(_z_from[to]) * 4 + 1])
 
 ## just before the line: what strikes on it let in whole, and the other set's kick out of its way
@@ -703,6 +794,171 @@ func _z_mix(m: float) -> void:
 		for k: String in _z[s]: _vol(_z[s][k], float(z_level[k]) * float(_z_w[s][k][0]) * m)
 	_vol(_z_wind, float(z_level.cabin) * m); _vol(_z_sting, m)
 
+# ---------------- stage 3's savanna ----------------
+## from the first bar: the dawn, as you come down (or in)
+func _start_savanna() -> void:
+	_stop_savanna(); _say("savanna")
+	what = "savanna"; s_on = true; s_deck = 0; s_part = "dawn"; s_state = "calm"; s_x = 0.0; s_fade = 1.0; _s_fresh = true
+	_s_rush = false; _s_tame_in = INF; _s_ring = INF; _s_ride = false; _s_won = false; _s_wait = false; _s_count = -1
+	_s_quiet = INF; _s_since = INF; _s_breath = 0.0; _s_near = 0.0
+	for d in 2:
+		for k: String in S_STEMS: _s_lv[d][k] = _s_want(k)
+	_s_w = [[1.0, 1.0, 0.0, 0.01], [0.0, 0.0, 0.0, 0.01]]
+	s_time = -lead - _s_play(0, 0.0, false)   # (it begins that much later: the web's moment, a computer's next mixer step)
+
+func _stop_savanna() -> void:
+	for p: AudioStreamPlayer in _s[0].values() + _s[1].values() + [_s_call]:
+		if p.playing: p.stop()
+	s_on = false; _s_cue = {}; _s_ring = INF; _s_tame_in = INF
+
+func _s_play(d: int, from: float, there := true) -> float:
+	var starts := {}
+	for p: AudioStreamPlayer in _s[d].values(): p.pitch_scale = 1.0; _vol(p, 0.0); starts[p] = from
+	_l_moment(); return _begin(starts, there)
+
+## a stem's level as things stand
+func _s_want(k: String) -> float:
+	var r: Array = (S_MIX[s_state] as Dictionary).get(k, [0.0, 0.0]); return lerpf(float(r[0]), float(r[1]), s_x)
+
+## the part of the song a time is in
+static func s_part_at(at: float) -> String:
+	var bar := fposmod(at, S_LOOP) / S_BAR + 0.0001
+	for n: String in S_PARTS:
+		if bar >= S_PARTS[n][0] and bar < S_PARTS[n][1]: return n
+	return "dawn"
+
+## music-seconds to the next line at least `ahead` away, one every `beats`
+func _s_line(beats: float, ahead: float) -> float:
+	var u := beats * S_BEAT; var b := floorf(s_time / u + 0.0001) + 1.0
+	while b * u - s_time < ahead: b += 1.0
+	return b * u - s_time
+
+## where the song leaves its own way next: [music-seconds to the line it goes at, the bar it goes on from]; [] on as it is written
+func _s_plan() -> Array:
+	if _s_tame_in < INF: return [_s_tame_in, 20]
+	var ahead := 0.05 + lead if _s_cue.is_empty() else 0.0   # (one on its way keeps its line to the end)
+	var fight := s_state == "fight"; var bar := s_time / S_BAR
+	if _s_rush and s_part != "fight" and not (_s_ride and bar < 22.0): return [_s_line(2.0, ahead), 12]   # (a whistle for one tamed: two bars of it at least)
+	match s_part:
+		"song": return [] if fight else [12.0 * S_BAR - s_time, 20]
+		"fight":
+			if not fight: return [_s_line(4.0, ahead), 20]
+			return [] if s_x < S_FEW and _s_breath > S_BREATH else [20.0 * S_BAR - s_time, 4]
+		"whistle": return [S_LOOP - s_time, 4] if fight or _s_ride else []
+	return []
+
+## a frame of it. ctx: paused, threat (an animal is after you), close (how many of those are within 12 m), boss (the great one is
+## awake and near), siege (the safari's stampede), gentle (metres to the nearest you could ride; INF: none), riding, tamed (how many
+## so far), won (the stage's last scene). adt: all the audio since the last frame; dt: at most a second of it. Paused (and on the
+## continue screen) it goes on as it stood, low
+func _savanna(adt: float, dt: float, ctx: Dictionary) -> void:
+	if _s_fresh: _s_fresh = false; adt = 0.0   # (begun this frame, where s_time says: the time since the last frame was before it)
+	s_time += adt
+	if s_time >= S_LOOP: s_time = fposmod(s_time, S_LOOP)
+	if not _s_cue.is_empty(): _s_cue.left = float(_s_cue.left) - adt
+	if _s_tame_in < INF: _s_tame_in -= adt
+	if _s_ring < INF: _s_ring -= adt
+	# a turn that is due: let in just before its line, whatever has come since (a long frame may have gone right over it)
+	var turned := false
+	if not _s_cue.is_empty():
+		if not bool(_s_cue.open) and float(_s_cue.left) <= S_OPEN + 0.5 * adt: _s_open()
+		if float(_s_cue.left) <= 0.5 * adt: _s_switch(); turned = true
+	if _s_tame_in < 0.04 + lead and _s_cue.is_empty(): _s_tame_in = _s_line(4.0, 0.05 + lead)   # (its line gone by before it was made ready: the next one)
+	_s_since += dt; _s_breath += dt; s_fade = move_toward(s_fade, 1.0, dt / 1.0)
+	if not turned: _s_near -= adt
+	if not turned and _s_near <= 0.0 and (_s_cue.is_empty() or not bool(_s_cue.open)): _s_enter(s_part_at(maxf(s_time, 0.0)))   # (turning: it is in the part it goes to, _s_switch)
+	if not bool(ctx.get("paused", false)): _s_look(dt, ctx)
+	# another place: made ready only as its line comes (what was wanted may have changed by then)
+	var plan := _s_plan()
+	if not plan.is_empty() and absf(wrapf(s_time + float(plan[0]) - float(plan[1]) * S_BAR, -0.5 * S_LOOP, 0.5 * S_LOOP)) < 0.02: plan = []   # (it comes there by itself)
+	if not _s_cue.is_empty() and not bool(_s_cue.open) and (plan.is_empty() or int(plan[1]) != int(_s_cue.to) or absf(float(plan[0]) - float(_s_cue.left)) > 0.1):
+		_s_cue = {}; _s_quiet_deck(1 - s_deck); _say("savanna cue off")
+	var cued := _s_cue.is_empty() and not plan.is_empty() and float(plan[0]) <= 0.7 and float(plan[0]) >= 0.04 + lead
+	if cued: _s_cue_to(int(plan[1]), float(plan[0]))
+	# the call, on its beat to the sample's ear: begun up to its silence late, it begins that much further on. The web is told a little
+	# before when it is to begin (never in a frame that starts a deck: a frame's starts have the one moment between them)
+	if lead > 0.0 and _clock >= 0.0 and _s_ring <= S_TELL and not cued:
+		_vol(_s_call, 0.0); Snd.music_moment(_clock + _s_ring); _s_call.play(); _s_ring = INF; _say("savanna call")
+	elif _s_ring <= 0.0: _vol(_s_call, 0.0); _s_call.play(minf(-_s_ring, S_CALL_PRE)); _s_ring = INF; _say("savanna call")
+	for k: String in S_STEMS:
+		var now: float = _s_lv[s_deck][k]; var want := _s_want(k); _s_lv[s_deck][k] = move_toward(now, want, dt * (S_UP if want > now else S_DOWN))
+	for d in 2:
+		var w: Array = _s_w[d]
+		if float(w[2]) > 0.0: w[2] = float(w[2]) - dt
+		else: w[0] = move_toward(float(w[0]), float(w[1]), dt / float(w[3]))
+		if d != s_deck and _s_cue.is_empty() and float(w[0]) <= 0.0: _s_quiet_deck(d)
+
+## how it stands: what is after you, and what could be ridden
+func _s_look(dt: float, ctx: Dictionary) -> void:
+	var won := bool(ctx.get("won", false)); var threat := bool(ctx.get("threat", false)) and not won
+	_s_quiet = 0.0 if threat else _s_quiet + dt
+	var st := "fight" if threat or (s_state == "fight" and _s_quiet < S_LET and not won) else "calm"
+	var x := clampf((S_FAR - float(ctx.get("gentle", INF))) / (S_FAR - S_NEAR), 0.0, 1.0)
+	if st == "fight": x = 1.0 if bool(ctx.get("siege", false)) else maxf(clampf(float(ctx.get("close", 0)) / S_MANY, 0.0, 1.0), 0.8 if bool(ctx.get("boss", false)) else 0.0)
+	elif won or bool(ctx.get("riding", false)): x = 1.0
+	if st != s_state:
+		s_state = st; _say("savanna " + st)
+		if st == "fight": s_x = x
+		_s_rush = st == "fight" and s_part != "fight"
+	s_x += (x - s_x) * (1.0 - exp(-dt / 1.0))
+	var n := int(ctx.get("tamed", 0))
+	if (_s_count >= 0 and n > _s_count) or _s_wait: _s_tamed()
+	_s_count = n
+	if won and not _s_won: _s_won = true; _s_since = INF; _s_tamed()
+
+## one has let you on its back (or the stage is won): the call on the last beat before the next bar line that leaves room for it,
+## the whistle from that line. Whistled for a moment ago, or whistling now: the call alone, on the next beat
+func _s_tamed() -> void:
+	_s_wait = not _s_cue.is_empty() and bool(_s_cue.open)   # (the song is just turning: once it has)
+	if _s_wait or _s_tame_in < INF: return
+	_say("savanna tamed")
+	if s_part == "whistle" or _s_since < S_AGAIN:
+		_s_ring = _s_line(1.0, S_CALL_PRE + 0.02) - S_CALL_PRE; _s_ride = _s_ride or s_part == "whistle"; return
+	_s_tame_in = _s_line(4.0, S_BEAT + S_CALL_PRE + 0.05); _s_ring = _s_tame_in - S_BEAT - S_CALL_PRE
+
+## into another part of the song
+func _s_enter(part: String) -> void:
+	if part == s_part: return
+	s_part = part; _say("savanna: " + part)
+	if part == "fight":
+		if _s_rush: _s_lv[s_deck].war = _s_want("war")   # (come to by itself: its band whole on the first blow all the same)
+		_s_rush = false
+	_s_ride = part == "whistle" and _s_tame_in < INF
+	if part == "whistle": _s_breath = 0.0
+	if _s_ride: _s_since = 0.0
+	if part == "whistle": _s_tame_in = INF
+
+## the other deck made ready: silent, started now where it will be as the line comes (`into` music-seconds away)
+func _s_cue_to(to: int, into: float) -> void:
+	var d := 1 - s_deck
+	if float(_s_w[d][0]) > 0.0: return   # (still going out: asked again)
+	var from := fposmod(to * S_BAR - into + lead, S_LOOP)   # (the web: it begins `lead` later, so from that much further on)
+	_s_w[d] = [0.0, 0.0, 0.0, 0.01]; _s_play(d, from)
+	_s_cue = {"to": to, "left": into, "open": false, "from": from}; _say("savanna cue bar %d" % (to + 1))
+
+## just before the line: the other place let in, at the levels things stand at; the one left out of its way. The fight over, its
+## band's heart calms down under the whistle
+func _s_open() -> void:
+	var d := 1 - s_deck; _s_cue.open = true
+	for k: String in S_STEMS: _s_lv[d][k] = _s_want(k)
+	if s_state == "calm": _s_lv[d].war = minf(0.8, float(_s_lv[s_deck].war))
+	_s_w[d] = [1.0, 1.0, 0.0, 0.01]; _s_w[s_deck] = [_s_w[s_deck][0], 0.0, 0.0, S_SHUT]
+
+## at the line: the song goes on from there (the deck has been going round, silent, since the cue)
+func _s_switch() -> void:
+	s_deck = 1 - s_deck; s_time = int(_s_cue.to) * S_BAR - float(_s_cue.left); _s_near = maxf(float(_s_cue.left), 0.0)
+	_s_cue = {}; _say("savanna bar %d" % (floori(s_time / S_BAR + 0.5) + 1))
+	_s_enter(s_part_at(s_time + _s_near + 0.02))   # (up to half a frame before the line: a slow page's is long)
+
+func _s_quiet_deck(d: int) -> void:
+	for p: AudioStreamPlayer in _s[d].values():
+		if p.playing: p.stop()
+
+func _s_mix(m: float) -> void:
+	for d in 2:
+		for k: String in S_STEMS: _vol(_s[d][k], float(_s_lv[d][k]) * float(_s_w[d][0]) * m)
+	_vol(_s_call, m)
+
 # ---------------- stage 5-3's waltz ----------------
 ## the lead-in, and with it (silent) the waltz's six layers three bars before bar 1: they reach it as the lead-in's tock ends
 ## (as _start_match starts the march's under its drum)
@@ -715,9 +971,10 @@ func _start_living() -> void:
 	_l_woke = 0.0; _l_res = []; _l_res_asked = false; _l_box_wait = false; _l_end_left = 0.0
 	heat = 0.0; battle = false; _shots = -1; _hp = -1.0
 	for k: String in L_LAYERS: l_level[k] = 0.0; _vol(_l.l[k], 0.0); _l.l[k].pitch_scale = 1.0
-	_l_moment(); _vol(_l_lead, 0.0); _l_lead.play()
-	l_time = L_LOOP - L_LEADIN
-	for k: String in L_LAYERS: _l.l[k].play(l_time)   # (all in the one frame: they go round together, and with the lead-in)
+	_l_moment(); _vol(_l_lead, 0.0)
+	l_time = L_LOOP - L_LEADIN; var starts := {_l_lead: 0.0}
+	for k: String in L_LAYERS: starts[_l.l[k]] = l_time
+	_begin(starts)                            # (all in the one frame: they go round together, and with the lead-in)
 	l_time -= lead                            # (the web: they begin that much later)
 	_warm(_l.lb.values() + ["l_chime", "l_strike", "l_end"])   # (the web: her set and the one-offs made ready under the lead-in)
 
@@ -748,10 +1005,11 @@ func _l_next_bar(ahead := 0.05) -> float:
 func _l_cue_set(to: String, bar: float) -> void:
 	var into := _l_next_bar()
 	var from := fposmod(bar * L_BAR - into + lead, L_LOOP)   # (the web: it begins `lead` later, so from that much further on)
-	_l_moment()
+	_l_moment(); var starts := {}
 	for k: String in L_LAYERS:
 		var p: AudioStreamPlayer = _l[to][k]
-		_vol(p, 0.0); p.pitch_scale = 1.0; p.stream_paused = false; p.play(from)
+		_vol(p, 0.0); p.pitch_scale = 1.0; p.stream_paused = false; starts[p] = from
+	_begin(starts)
 	_l_cue = {"to": to, "t": bar * L_BAR, "left": into, "untick": false}; _say("cue %s bar %d" % [to, int(bar) + 1])
 
 ## a frame of the living set. ctx (main.gd's living_for): hold (paused, the continue screen), clear (the room cleared), near,
@@ -835,8 +1093,10 @@ func _living(adt: float, dt: float, ctx: Dictionary) -> void:
 func _l_pause(on: bool) -> void:
 	_l_held = on; _say("living held" if on else "living goes on")
 	if on: _lobby_to("l_lobby")
+	AudioServer.lock()   # (all in the mixer's one step, as _begin does: a step between two of them would part the layers for good)
 	for p: AudioStreamPlayer in _l.l.values() + _l.lb.values() + [_l_lead] + _l_one: p.stream_paused = on
 	_l_hum.stream_paused = on
+	AudioServer.unlock()
 
 ## what each layer should be at now: the state's mix (L_MIX) and the ballerinas' box, or her shell's (LB_MIX; the shell game's
 ## lullaby comes from the real doll instead, _l_hum); a step's "the clock alone": the tick and nothing else
@@ -933,8 +1193,9 @@ func _l_quiet_other() -> void:
 ## bar is three beats); her next shell's layers with it
 func _l_skip() -> void:
 	var from := fposmod(l_time + L_BAR + lead, L_LOOP)   # (the web: they begin `lead` later, so from that much further on)
-	_l_moment()
-	for k: String in L_LAYERS: _l.lb[k].play(from)
+	_l_moment(); var starts := {}
+	for k: String in L_LAYERS: starts[_l.lb[k]] = from
+	_begin(starts)
 	l_time = fposmod(l_time + L_BAR, L_LOOP)
 	LivingFx.sfx("toy_lv_skip", 0.9)
 	if _l_shell_to != l_shell: l_shell = _l_shell_to; _l_snap = true
@@ -1034,7 +1295,12 @@ func status() -> Dictionary:
 			var p: AudioStreamPlayer = _z[s][k]
 			if p.playing: on.push_back("%s_%s" % [s, k])
 			if p.stream != null: ids["%s_%s" % [s, k]] = str(p.stream.get_instance_id())
-	for q: Array in [["z_cabin", _z_wind], ["z_screech", _z_sting]]:
+	for d in 2:
+		for k: String in S_STEMS:
+			var p: AudioStreamPlayer = _s[d][k]
+			if p.playing and not on.has("s_" + k): on.push_back("s_" + k)
+			if d == 0: ids["s_" + k] = str(p.stream.get_instance_id())
+	for q: Array in [["z_cabin", _z_wind], ["z_screech", _z_sting], ["s_call", _s_call]]:
 		if q[1].playing: on.push_back(q[0])
 		if q[1].stream != null: ids[q[0]] = str(q[1].stream.get_instance_id())
 	if _l_lead.playing: on.push_back("l_leadin")
@@ -1049,11 +1315,15 @@ func status() -> Dictionary:
 	for k in z_level: zlv[k] = snappedf(z_level[k], 0.001)
 	for s: String in _z_w:
 		for k: String in _z_w[s]: zw["%s_%s" % [s, k]] = snappedf(float(_z_w[s][k][0]), 0.001)
+	var slv := {}
+	for k: String in S_STEMS: slv[k] = snappedf(float(_s_lv[s_deck].get(k, 0.0)), 0.001)
 	return {"what": what, "state": state, "ot": ot, "w_ot": w_ot, "heat": heat, "battle": battle, "pitch": pitch, "lp": lp, "t": t, "fade": fade, "level": lv,
 		"playing": on, "bus": Snd.music_bus, "log": log.slice(-12),
 		"y_on": y_on, "y_fade": y_fade, "y_db": _y_song.volume_db, "y_at": _y_song.get_playback_position() if _y_song.playing else -1.0,
 		"r_set": r_set, "r_level": r_level.map(func(v): return snappedf(v, 0.001)), "r_t": r_t, "r_break": r_break, "r_break_in": r_break_in, "r_duck": r_duck, "r_pitch": r_pitch, "r_fade": r_fade,
 		"z_on": z_on, "z_set": z_set, "z_time": z_time, "z_state": z_state, "z_x": z_x, "z_level": zlv, "z_w": zw, "z_fade": z_fade, "z_duck": z_duck, "z_cue": _z_cue.duplicate(), "z_from": _z_from.duplicate(),
+		"s_on": s_on, "s_time": s_time, "s_part": s_part, "s_state": s_state, "s_x": s_x, "s_level": slv, "s_deck": s_deck, "s_w": [_s_w[0][0], _s_w[1][0]], "s_fade": s_fade, "s_cue": _s_cue.duplicate(),
+		"s_ride": _s_ride, "s_tame_in": _s_tame_in, "s_decks": [_s[0].band.playing, _s[1].band.playing],
 		"l_on": l_on, "l_time": l_time, "l_set": l_set, "l_state": l_state, "l_level": llv, "l_shell": l_shell, "l_box_gone": l_box_gone, "l_held": _l_held,
 		"l_cue": _l_cue.duplicate(), "l_steps": _l_steps.duplicate(true), "w_boss": w_boss, "l_tick_only": _l_tick_only, "l_hold": _l_hold_k, "l_can_hold": l_can_hold,
 		"l_pitch": _l_pitch, "l_slow": _l_slow, "l_end_left": _l_end_left, "l_res": _l_res.size(), "l_box_wait": _l_box_wait, "l_woke": _l_woke,

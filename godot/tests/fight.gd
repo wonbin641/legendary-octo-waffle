@@ -178,6 +178,7 @@ func _fight(st: int, third := false) -> void:
 	var side := KEY_A; var side_t := 0.0; var ticks := 0; var aim_err := 0.0; var aim_n := 0; var gave_up := ""; var moments := {}
 	var ledges := st == Store.ST_ALTAR   # (6-B: tiers over lava; a person does not walk off their edges, nor jump a lip with nothing past it)
 	var heard := []; var quiet_t := 0.0   # (stage 2's music, 1.94.0: its states as they came, and how long the night was before them)
+	var into := []; var into_t := -1.0; var warned := 0.0   # (the animals' music, 1.96.0: how long each fight took to its bars; how long something was after you)
 	for i in int(SECONDS.get(st, SECONDS_ELSE) / DT):
 		if main.state == "cutscene" and main.cut.kind() == "card": main.cut.skip(); moments["card"] = true   # (6-B: the Inquisitor's name as he wakes, skipped as a player would)
 		if g.ended or main.state != "playing": break
@@ -221,6 +222,14 @@ func _fight(st: int, third := false) -> void:
 			Music.update(DT, main.music_ctx(DT), DT); var is_so := "%s %s" % [Music.z_state, Music.z_set]
 			if heard.is_empty() or heard.back() != is_so: heard.push_back(is_so)
 			if heard.size() == 1: quiet_t += DT
+		if st in main.SAVANNA:   # (the animals' music: its state and the part of the song, as they came)
+			var c: Dictionary = main.music_ctx(DT); var was: String = Music.s_state; Music.update(DT, c, DT); var is_so := "%s: %s" % [Music.s_state, Music.s_part]
+			if heard.is_empty() or heard.back() != is_so: heard.push_back(is_so)
+			if c.get("threat", false): warned += DT
+			if Music.s_state == "fight" and was != "fight": into_t = 0.0
+			if into_t >= 0.0:
+				if Music.s_part == "fight": into.push_back(snappedf(into_t, 0.01)); into_t = -1.0
+				else: into_t += DT
 		if pl.hp < hp0 - 0.5 or g.infected or g.poison_t > 0.0 or (g.ended and g.result != "clear"): hurt = true   # (a stage cleared is not being hurt)
 		_note_moments(st, moments)
 	_let_go()
@@ -241,6 +250,11 @@ func _fight(st: int, third := false) -> void:
 		for i in 75: Music.update(DT, main.music_ctx(DT), DT)
 		check("stage 2: its music follows the fight as the village stands (1.94.0, the owner's guide): the night's set as you come in, the horde's once they are after you, at the worst when you are bitten; fallen, it goes on low under the continue screen; gone in the menu",
 			heard.size() >= 3 and heard[0] == "idle z" and heard.has("hunt zh") and heard.has("breach zh") and fell == ["cont", "village", true] and not Music.z_on and Music.what == "", [heard, snappedf(quiet_t, 0.1), fell, Music.what])
+	elif st in main.SAVANNA:
+		var war: float = Music.status().s_level.war; var then: String = main.music_ctx(DT).get("what", ""); main.command("menu")
+		for i in 75: Music.update(DT, main.music_ctx(DT), DT)
+		check("stage %s: the animals' music follows the fight as the stage stands (1.96.0, the owner's guide): %sthe fight's bars within a second of an animal coming after you, and never the dawn while one is; it plays on to the end of it; gone in the menu" % [tag, "in the stampede " if st == 7 else "the dawn as you come in, "],
+			(heard[0] == "calm: dawn" or st == 7) and heard.any(func(q: String) -> bool: return q == "fight: fight") and not into.is_empty() and into.max() <= 1.1 and heard.count("fight: dawn") <= 1 and warned > 5.0 and then == "savanna" and not Music.s_on and Music.what == "", [heard, into, snappedf(warned, 0.1), snappedf(war, 0.01), then, Music.what])
 	else: main.command("menu")
 
 ## stage 6-1's team battles. A match plays itself for a while, your fighter too (by the minds the others have): both sides

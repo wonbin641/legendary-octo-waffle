@@ -1369,7 +1369,7 @@ func _cut_step(dt: float) -> void:
 ## the music (scripts/music.gd): stage 5's (the briefing's and the results' music box, the match's march and what it should
 ## follow: waiting to come back, under the bed, enemies about you, your shots and hurts, the last 30 seconds of the clock),
 ## stage 6's battles', stage 1's theme (your shots, your health, the enemies left), stage 5-3's waltz (living_for), stage 2's
-## cabins and the horde (village_for, 1.94.0)
+## cabins and the horde (village_for, 1.94.0), stage 3's savanna (savanna_for, 1.96.0)
 var _near_t := 0.0; var _near := 0
 func music_ctx(dt: float) -> Dictionary:
 	var st := "paused" if state == "cont" else state   # (the continue screen: the music held low as paused, the fight not over yet, 1.80.0)
@@ -1388,6 +1388,10 @@ func music_ctx(dt: float) -> Dictionary:
 	if vc != null:
 		if vc.get("what", "") == "village": vc.merge(_village_music(dt))
 		return vc
+	var sc = savanna_for(st, ui.sel, game.stage, world.toy != null, game.ended and not game.cont_on, game.result == "clear")
+	if sc != null:
+		if sc.get("what", "") == "savanna": sc.merge(_savanna_music(dt))
+		return sc
 	if world.toy == null or (st != "playing" and st != "paused"): return music_for(st, world.toy != null, null, false, Vector3.ZERO, false, 0, 0, 0.0)
 	_near_t -= dt
 	if _near_t <= 0.0:
@@ -1441,6 +1445,39 @@ static func village_now(list: Array, at: Vector3, huts: Array, boss) -> Dictiona
 static func _in_hut(h: Dictionary, p: Vector3) -> bool:
 	var dx: float = p.x - float(h.x); var dz: float = p.z - float(h.z); var c := cos(float(h.yaw)); var s := sin(float(h.yaw))
 	return absf(dx * c - dz * s) < float(h.W) * 0.5 and absf(dx * s + dz * c) < float(h.D) * 0.5
+
+## the savanna's song (scripts/music.gd's savanna, 1.96.0, the owner's guide) in the three stages with the animals: 3 (the lab), 3-1
+## (the safari) and 3-2 (the lab in turns): made ready in the briefing; all through the stage, told what is after you and what you
+## could ride (_savanna_music); won, on over the last scene; lost or left, gone. null: not theirs to say
+const SAVANNA := [3, 7, 8]
+static func savanna_for(st: String, sel: int, stage: int, toy: bool, ended: bool, won: bool):
+	if st == "brief": return {"warm": "savanna"} if sel in SAVANNA else null
+	if not (stage in SAVANNA) or toy or not (st == "playing" or st == "paused" or st == "down" or st == "cutscene"): return null
+	if ended and not won: return {}
+	return {"what": "savanna", "paused": st == "paused", "won": ended and won}
+
+## what the animals tell their music, looked over five times a second (savanna_now), with the stampede, the one under you and how
+## many have let you on their backs
+var _sav_t := 0.0; var _sav := {}
+func _savanna_music(dt: float) -> Dictionary:
+	_sav_t -= dt
+	if _sav_t <= 0.0 or _sav.is_empty(): _sav_t = 0.2; _sav = savanna_now(enemies.list, player.pos, bool(_sav.get("threat", false)), game.boss, enemies.animals.ride_ok)
+	return {"threat": _sav.threat, "close": _sav.close, "boss": _sav.boss, "gentle": _sav.gentle, "siege": world.safari != null and world.safari.stampede, "riding": enemies.animals.m != null, "tamed": game.calm}
+
+## the animals about you. threat: one is after you within 22 m (28 while one already was: on), or at a charge within 40; close: how many
+## of them are within 12 m; boss: the great gorilla awake within 45 m; gentle: metres to the nearest you could get onto (can: Animals.ride_ok;
+## INF: none). A zebra is nobody's danger, nor one you have ridden
+static func savanna_now(list: Array, at: Vector3, on: bool, boss, can: Callable) -> Dictionary:
+	var close := 0; var threat := false; var gentle := INF; var reach := 28.0 if on else 22.0
+	for e in list:
+		if not e.alive or e.downed or not e.animal: continue
+		var d := Vector2(e.pos.x - at.x, e.pos.z - at.z).length()
+		if can.call(e): gentle = minf(gentle, d)
+		if e.caged or e.release_t > 0.0 or e.type == "zebra" or e.tamed or e.ridden or not (e.angry or e.fury): continue
+		if d < 12.0: close += 1
+		if d < reach or (d < 40.0 and (e.state == "charge" or e.bs in ["aim", "rush", "run"])): threat = true
+	var great: bool = boss != null and boss.alive and boss.animal and not boss.caged and boss.angry and Vector2(boss.pos.x - at.x, boss.pos.z - at.z).length() < 45.0
+	return {"threat": threat or great, "close": close, "boss": great, "gentle": gentle}
 
 ## stage 5-3's waltz (scripts/music.gd's living set, 1.90.0, the owner's guide §7.5): the briefing's music box (l_lobby; the
 ## sets made ready on the web), the set itself in play (held while paused and on the continue screen; running down once the

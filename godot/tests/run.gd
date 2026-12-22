@@ -17,7 +17,8 @@ extends Node
 ## its places, ways up, gimmicks, hundred toys and light, and the 작전 board's fourth row (1.87.0), half a minute or so; bath:
 ## stage 5-2's bathroom the same way (1.89.0; 5-3 till the yard went, 1.92.0); living: stage 5-3's living room (5-4 till 1.92.0), then its screens
 ## (lscreens alone), its waltz (lmusic alone) and its toys on the waltz's clock (lfoes alone, several minutes) (1.90.0);
-## zmusic: stage 2's music, the cabins at night and the horde, and what the village tells it (1.94.0), a few seconds)
+## zmusic: stage 2's music, the cabins at night and the horde, and what the village tells it (1.94.0), a few seconds;
+## smusic: stage 3's music, the savanna's song, and what the animals tell it (1.96.0); every set's layers begun in step), a few seconds)
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -27,7 +28,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "view3"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -206,6 +207,7 @@ func _only(names: String) -> void:
 			"lfoes": _living_foes()   # (the living room's toys alone)
 			"records": await _records()
 			"zmusic": _village_music()   # (stage 2's music)
+			"smusic": _savanna_music()   # (stage 3's music)
 			"view3": await _view3()   # (3인칭 and the hero)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
@@ -5656,6 +5658,7 @@ func _ready() -> void:
 	_living_foes()   # (1.90.0: its toys, each kind's rules on the beat of the waltz)
 	await _records()   # (1.93.0: the records, the fewest coins first, of as many the fastest; on the docks of its own, last so the checks before keep their same draws)
 	_village_music()   # (1.94.0: stage 2's music, the cabins at night and the horde; what the village tells it, in a stage 2 of its own)
+	_savanna_music()   # (1.96.0: stage 3's music, the savanna's song; what the animals tell it, in a stage 3 of its own; every set's layers in step)
 	await _view3()   # (1.95.0: 3인칭 and the hero, the parts on their own; the whole game seen from behind is fight.tscn's)
 	_finish()
 
@@ -11127,12 +11130,12 @@ func _steady() -> void:
 		every[id] = row
 	pl.invuln = 0.0
 	var none_steady := (Weapons.LIST.values() + Weapons.EXTRA.values()).all(func(x): return not x.has("steady"))
-	check("1.77.1 (the owner's): every gun fires as often as its rate says at 144, 60, 30 and 20 frames a second, the trigger held or pressed as fast as it will take: over 40 of its waits it is never a frame behind (the pistol, the shotgun, the rifle, the submachine gun, the sniper rifle, the grenade launcher, the machine gun, the rocket launcher, 응애's laser rifle, the flamethrower)",
+	final_check("1.77.1 (the owner's): every gun fires as often as its rate says at 144, 60, 30 and 20 frames a second, the trigger held or pressed as fast as it will take: over 40 of its waits it is never a frame behind (the pistol, the shotgun, the rifle, the submachine gun, the sniper rifle, the grenade launcher, the machine gun, the rocket launcher, 응애's laser rifle, the flamethrower)",
 		all_ok and ids.size() == 10 and none_steady, [late, every])
 	# no time carried from before the trigger was pulled: one shot fired by hand waits its whole rate, every gun alike
 	g.reset(["rifle"]); g.trigger = true; g.update(1.0 / 60.0); g.trigger = false; var rf_cd := g.cooldown
 	g.reset(["smg"]); g.trigger = true; g.update(1.0 / 60.0); g.trigger = false; var sm_cd := g.cooldown
-	check("a gun's first shot waits its whole rate before the next (no time carried from before the trigger was pulled), the rifle as the submachine gun (1.77.1: every gun alike; till then only the two machine guns and the laser rifle carried time)",
+	final_check("a gun's first shot waits its whole rate before the next (no time carried from before the trigger was pulled), the rifle as the submachine gun (1.77.1: every gun alike; till then only the two machine guns and the laser rifle carried time)",
 		is_equal_approx(sm_cd, 1.0 / 15.0) and is_equal_approx(rf_cd, float(Weapons.LIST.rifle.rate)), [sm_cd, rf_cd])
 	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); reset_test_state()
 
@@ -16050,6 +16053,242 @@ func _village_told(mn, H: String) -> void:
 	check(H + "the worst too with a woken one in the cabin you are in (each of the %d cabins; not through its wall, nor one that has not noticed you), and while you are infected or poisoned; the zombies looked over five times a second, your shots told each frame" % huts.size(),
 		huts.size() >= 8 and wrong.is_empty() and t0 == {"close": 0, "dist": INF, "breach": false, "shots": 7} and t1.breach and t2.breach and t3 == {"close": 0, "dist": INF, "breach": false, "shots": 8} and t4 == {"close": 1, "dist": 5.0, "breach": false, "shots": 8}, [huts.size(), wrong, t0, t1, t2, t3, t4])
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
+
+# ---------------- stage 3's music (1.96.0) ----------------
+## The owner's guide (C-4: "스테이지3 bgm 이걸 참고해서 만들어"): the savanna's reluctant tamer, in stage 3 and its two. The files and
+## the tool that made them, the engine (scripts/music.gd's savanna) frame by frame on a clock of its own, and what the animals of a
+## stage 3 tell it. How the music itself is (its notes and chords, its loudness, the room it leaves the guns and the animals) is
+## measured by tools/check_savanna_music.py. Alone too ("-- --only=smusic")
+func _savanna_music() -> void:
+	reset_test_state()
+	var M := Music; var H := "stage 3's music (1.96.0, the owner's guide): "
+	var keep: Array = [M.volume, Snd.volume, M.keep_log, M.lead, M.exact]
+	M.keep_log = true; M.log.clear(); M.volume = 0.6; Snd.volume = 0.7; M.lead = 0.0; M.exact = false
+	var dt := 0.02; var BAR := Music.S_BAR; var BEAT := Music.S_BEAT
+	var calm := {"what": "savanna", "paused": false, "threat": false, "close": 0, "boss": false, "siege": false, "gentle": INF, "riding": false, "tamed": 0, "won": false}
+	var at := func(d: Dictionary) -> Dictionary: var c := calm.duplicate(); c.merge(d, true); return c
+	var run := func(c: Dictionary, sec: float) -> void:
+		for i in roundi(sec / dt): M.update(dt, c, dt)
+	var until := func(c: Dictionary, cond: Callable, most: float) -> float:   # (frames till cond holds: the seconds they took)
+		var t := 0.0
+		while not bool(cond.call()) and t < most - 1e-6: M.update(dt, c, dt); t += dt
+		return t
+	var fresh := func(sec := 0.0) -> void:   # (from the first bar again, sec seconds of nobody about)
+		M.update(dt, {}, dt); M._stop_savanna(); M.log.clear(); M.update(dt, calm, dt); run.call(calm, sec)
+	var off_grid := func(t: float, step: float) -> float: var f := fposmod(t, step); return minf(f, step - f)   # (how far t is from the nearest whole step)
+	var heard := func(d: int, k: String) -> float: return db_to_linear(M._s[d][k].volume_db) / (Music.S_GAIN * 0.6 * 0.7)   # (its level, of the most it has)
+	var mix_is := func(state: String, x: float) -> bool:   # (the levels heard are the state's, at x)
+		return Music.S_STEMS.all(func(k: String) -> bool:
+			var r: Array = (Music.S_MIX[state] as Dictionary).get(k, [0.0, 0.0]); return absf(float(heard.call(M.s_deck, k)) - lerpf(float(r[0]), float(r[1]), x)) < 0.015)
+	var on := func() -> Array: return (M.status().playing as Array).filter(func(n: String) -> bool: return n != "s_call")   # (the call rings on by the wall's clock, not by these frames')
+	var part := func(n: String) -> Callable: return func() -> bool: return M.s_part == n
+	var hold := func(c: Dictionary, sec: float) -> void: run.call(c, sec); until.call(c, func() -> bool: return M._s_cue.is_empty() and float(M._s_w[M.s_deck][0]) == 1.0, 1.0)   # (and on past a turn it is in the middle of)
+	# ---- the files
+	var bad := []
+	for d in 2:
+		for k: String in Music.S_STEMS:
+			var p: AudioStreamPlayer = M._s[d][k]; var st: AudioStream = p.stream
+			if not (st is AudioStreamOggVorbis) or absf(st.get_length() - 96.0 * 60.0 / 122.0) > 1e-4 or not (st as AudioStreamOggVorbis).loop or p.bus != &"Music" or st != M._s[0][k].stream: bad.push_back([d, k])
+	var cl: AudioStream = M._s_call.stream; var whole: Array = Music.S_PARTS.values()
+	check(H + "its files (tools/make_savanna_music.py): the band, the choir, the flute and the fight's band, 24 bars at 122 beats a minute each to the sample, going round whole on the music's bus, the two decks on the same four; the tamed one's call once, under 4 s; the song's four parts (the dawn, the song, the fight, the whistle) are the guide's, bars 1, 5, 13 and 21 on, all 24 of them",
+		bad.is_empty() and Music.S_STEMS == ["band", "choir", "flute", "war"] and absf(Music.S_LOOP - 96.0 * 60.0 / 122.0) < 1e-4 and cl is AudioStreamOggVorbis and not (cl as AudioStreamOggVorbis).loop and cl.get_length() < 4.0 and M._s_call.bus == &"Music"
+		and whole == [[0, 4], [4, 12], [12, 20], [20, 24]] and Music.S_PARTS.keys() == ["dawn", "song", "fight", "whistle"], [bad, cl.get_length() if cl != null else -1.0, Music.S_PARTS])
+	# ---- its numbers, read from the tool that made it
+	var py := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../tools/make_savanna_music.py"))
+	var table := func(name: String) -> Dictionary:   # (a Python table of the tool's, as it stands there)
+		var i0 := py.find("\n%s = {" % name); var j0 := py.find("}\n", i0) if name == "PARTS" or i0 < 0 else py.find("\n}\n", i0) + 1
+		if name == "PARTS" and i0 >= 0: j0 = py.find("}", i0)
+		if i0 < 0 or j0 <= i0: return {}
+		var lines := PackedStringArray()
+		for ln: String in py.substr(i0 + name.length() + 4, j0 - i0 - name.length() - 3).split("\n"): lines.push_back(ln.get_slice("#", 0))
+		var txt := "\n".join(lines).replace("'", "\"").replace("(", "[").replace(")", "]")
+		txt = RegEx.create_from_string("(^|[^0-9])\\.([0-9])").sub(txt, "${1}0.$2", true)
+		var got = JSON.parse_string(RegEx.create_from_string(",(\\s*[}\\]])").sub(txt, "$1", true)); return got if got is Dictionary else {}
+	var number := func(name: String) -> float: var m := RegEx.create_from_string("(?m)^%s = ([0-9.]+)" % name).search(py); return float("0" + m.get_string(1)) if m != null else NAN
+	var py_mix: Dictionary = table.call("S_MIX"); var py_parts: Dictionary = table.call("PARTS"); var same: bool = py_mix.size() == Music.S_MIX.size() and py_parts.size() == Music.S_PARTS.size()
+	for st: String in Music.S_MIX:
+		var a: Dictionary = Music.S_MIX[st]; var b: Dictionary = py_mix.get(st, {})
+		if a.size() != b.size() or not a.keys().all(func(k: String) -> bool: return b.has(k) and absf(float(a[k][0]) - float(b[k][0])) < 1e-9 and absf(float(a[k][1]) - float(b[k][1])) < 1e-9): same = false
+	for n: String in Music.S_PARTS:
+		if not py_parts.has(n) or float(py_parts[n][0]) != Music.S_PARTS[n][0] or float(py_parts[n][1]) != Music.S_PARTS[n][1]: same = false
+	check(H + "the two states' mix, the parts' bars, its loudness in the game and the silence before the call are tools/make_savanna_music.py's, number for number (read from the tool itself: so what it and tools/check_savanna_music.py measure is the game's)",
+		same and Music.S_MIX.keys() == ["calm", "fight"] and number.call("S_GAIN") == Music.S_GAIN and number.call("CALL_PRE") == Music.S_CALL_PRE, [py_mix, py_parts, number.call("S_GAIN"), number.call("CALL_PRE")])
+	# ---- going in
+	run.call({}, 2.5); M.log.clear(); M.update(dt, calm, dt); var s0: Dictionary = M.status(); var first: Array = Music.S_STEMS.map(func(k: String) -> float: return snappedf(heard.call(0, k), 0.01))
+	check(H + "going in (the lab's lift, the helicopter over the savanna): the song from its first bar, the dawn, whole on its first beat: the band at 0.8, the choir at 0.55, the flute at 0.6, the fight's band going round at nothing; the second deck not playing",
+		s0.what == "savanna" and s0.s_on and s0.s_part == "dawn" and s0.s_state == "calm" and absf(float(s0.s_time)) < 1e-6 and s0.playing == ["s_band", "s_choir", "s_flute", "s_war"] and s0.s_decks == [true, false] and first == [0.8, 0.55, 0.6, 0.0], [s0, first])
+	# ---- nobody after you: the dawn, the song, the whistle, round and round
+	var seen := []; var t := 0.0; var both := 0.0; var sins := []; var jumps := []
+	for i in roundi(100.0 / dt):
+		var was := M.s_time; var deck := M.s_deck; var p0 := M.s_part; var cue := M._s_cue.duplicate(); M.update(dt, calm, dt); t += dt
+		if M.s_part != p0: seen.push_back(M.s_part); if absf(t - BAR * [4.0, 12.0, 16.0, 20.0, 28.0, 32.0, 36.0, 44.0, 48.0][mini(seen.size() - 1, 8)]) > 1.5 * dt: sins.push_back([M.s_part, t])
+		if M.s_deck != deck: jumps.push_back([snappedf(was + dt - (M.s_time - 20.0 * BAR), 0.001), int(cue.get("to", -1)), absf(float(cue.from) - fposmod(20.0 * BAR - 0.7, Music.S_LOOP)) <= dt + 1e-6])
+		if M.s_part == "fight" or M.s_state != "calm": sins.push_back("a fight")
+		if M._s[0].band.playing and M._s[1].band.playing:
+			both += dt
+			if not M._s_cue.is_empty() and not bool(M._s_cue.open) and Music.S_STEMS.any(func(k: String) -> bool: return M._s[1 - M.s_deck][k].volume_db > -70.0): sins.push_back("heard before its line")
+	check(H + "with nobody after you: the dawn (4 bars), the song (8), the whistle (4) and round again, each at its bar line; the fight's eight passed over: at the end of bar 12 the song goes on in bar 21, from the second deck, started 0.7 s before at the place that brings it there and unheard till the line, the two together for no longer than that",
+		sins.is_empty() and seen == ["song", "whistle", "dawn", "song", "whistle", "dawn", "song", "whistle", "dawn"] and jumps.size() == 3 and jumps.all(func(q: Array) -> bool: return absf(float(q[0]) - 12.0 * BAR) < 0.002 and q[1] == 20 and q[2]) and both > 1.8 and both < 2.5, [sins, seen, jumps, both])
+	# ---- one you could ride: the flute and the choir nearer
+	var near := []
+	for q: Array in [[INF, false, 0.0], [30.0, false, 0.0], [19.0, false, 0.5], [8.0, false, 1.0], [3.0, false, 1.0], [INF, true, 1.0], [40.0, false, 0.0]]:
+		hold.call(at.call({"gentle": q[0], "riding": q[1]}), 6.0); near.push_back([M.s_state, mix_is.call("calm", q[2]), snappedf(heard.call(M.s_deck, "flute"), 0.01), snappedf(heard.call(M.s_deck, "choir"), 0.01)])
+	check(H + "an animal you could get onto, the nearer the louder the flute (0.6 to 1) and the choir (0.55 to 0.8), from 30 m to 8; riding one, all of it; far off again, as before", near.all(func(q: Array) -> bool: return q[0] == "calm" and q[1]) and near[2][2] == 0.8 and near[5][2] == 1.0, near)
+	# ---- one after you: into the fight's bars
+	var slow := []; var waits := []; var loud := 1.0
+	for i in 33:
+		fresh.call(1.13 * i); var was := 0.0; var w := 0.0; var deck: int = M.s_deck; var one: Dictionary = at.call({"threat": true, "close": 1})
+		while M.s_part != "fight" and w < 3.0: was = M.s_time; M.update(dt, one, dt); w += dt
+		var line: float = was + dt - (M.s_time - 12.0 * BAR); waits.push_back(w); loud = minf(loud, heard.call(M.s_deck, "war"))
+		if M.s_part != "fight" or w > 2.0 * BEAT + 0.05 + 2.0 * dt or float(off_grid.call(line, 2.0 * BEAT)) > 0.002 or absf(M.s_time - 12.0 * BAR) > dt or (M.s_deck == deck and absf(line - 12.0 * BAR) > 0.002): slow.push_back([i, w, line, M.s_time, M.s_deck])
+	check(H + "an animal after you, whenever it comes (33 moments through the song): the fight's first bar, its band whole on the first blow, at the song's next half bar: 0.98 s at the most, half of that as a rule", slow.is_empty() and waits.size() == 33 and loud > 0.54 and absf(waits.reduce(func(a, b): return a + b) / 33.0 - BEAT) < 0.1, [slow, waits.max(), waits.reduce(func(a, b): return a + b) / 33.0, loud])
+	fresh.call(12.0 * BAR - 0.4); var on_way: Dictionary = M._s_cue.duplicate(); var dk: int = M.s_deck; var by_itself: float = until.call(at.call({"threat": true, "close": 2}), part.call("fight"), 3.0)
+	check(H + "one that comes as the song is about to pass the fight's bars over: the turn on its way is called off, and the song goes on into them by itself", int(on_way.get("to", -1)) == 20 and by_itself < 0.4 + 2.0 * dt and M.s_deck == dk and M.log.has("savanna cue off") and M.s_time < 12.0 * BAR + 0.03 and M.s_time >= 12.0 * BAR - 0.001, [on_way, by_itself, M.s_time, M.log])
+	# ---- the fight going on
+	fresh.call(2.0); var many: Dictionary = at.call({"threat": true, "close": 6}); until.call(many, part.call("fight"), 3.0); run.call(many, 6.0); var lap := []; var t0 := 0.0; var low := 9.0
+	for i in roundi(70.0 / dt):
+		var p0 := M.s_part; M.update(dt, many, dt); t0 += dt; low = minf(low, maxf(heard.call(0, "war"), heard.call(1, "war")))
+		if M.s_part != p0: lap.push_back([M.s_part, snappedf(t0, 0.1)])
+	var few: Dictionary = at.call({"threat": true, "close": 1}); fresh.call(2.0); until.call(few, part.call("fight"), 3.0); var breaths := []
+	for i in roundi(150.0 / dt):
+		var p0 := M.s_part; M.update(dt, few, dt)
+		if M.s_part != p0: breaths.push_back(M.s_part)
+	check(H + "a fight that goes on: its eight bars and the song's eight over the fight's band, in turn, that band never leaving, no dawn and no whistle in it with many about you; with only one or two, now and then the whistle's four bars for a breath (once in some 70 s)",
+		lap.size() == 4 and [lap[0][0], lap[1][0], lap[2][0], lap[3][0]] == ["song", "fight", "song", "fight"] and absf(float(lap[1][1]) - float(lap[0][1]) - 8.0 * BAR) < 0.15 and absf(float(lap[2][1]) - float(lap[1][1]) - 8.0 * BAR) < 0.15 and low > 0.98
+		and breaths == ["song", "fight", "whistle", "song", "fight", "song", "fight", "whistle", "song", "fight"], [lap, low, breaths])
+	var lv := []
+	for q: Array in [[{"close": 0}, 0.0], [{"close": 3}, 0.5], [{"close": 6}, 1.0], [{"close": 11}, 1.0], [{"close": 0, "boss": true}, 0.8], [{"close": 6, "boss": true}, 1.0], [{"close": 0, "siege": true}, 1.0], [{"close": 0}, 0.0]]:
+		var c: Dictionary = at.call({"threat": true}); c.merge(q[0], true); hold.call(c, 7.0); lv.push_back([M.s_state, mix_is.call("fight", q[1]), snappedf(heard.call(M.s_deck, "war"), 0.01)])
+	check(H + "how loud the fight's band is: 0.55 to 1 by how many are within 12 m (all of it at six); at least 0.91 with the great gorilla awake about you; all of it in the stampede", lv.all(func(q: Array) -> bool: return q[0] == "fight" and q[1]) and lv[0][2] == 0.55 and lv[4][2] == 0.91, lv)
+	# ---- out of it
+	fresh.call(2.0); until.call(many, part.call("fight"), 3.0); run.call(many, 5.0); run.call(calm, 3.0); var still := M.s_state; run.call(many, 1.0); M.log.clear()
+	var t_let: float = until.call(calm, func() -> bool: return M.s_state == "calm", 9.0); var was2 := 0.0; var t_out := 0.0; var war_c: float = heard.call(M.s_deck, "war")
+	while M.s_part != "whistle" and t_out < 4.0: was2 = M.s_time; M.update(dt, calm, dt); t_out += dt
+	var line2: float = was2 + dt - (M.s_time - 20.0 * BAR); var war0: float = heard.call(M.s_deck, "war"); run.call(calm, 1.8); var war2: float = heard.call(M.s_deck, "war"); var then: float = until.call(calm, func() -> bool: return M.s_part != "whistle", 9.0)
+	check(H + "nothing after you any more: the fight three and a half seconds longer (one that comes back within them finds it going on, its band sinking as they are gone), then at the next bar line the whistle, the last of its heart dying away under it, and the dawn",
+		still == "fight" and absf(t_let - Music.S_LET) <= 2.0 * dt and t_out <= BAR + 0.05 + 2.0 * dt and float(off_grid.call(line2, BAR)) < 0.002 and war_c > 0.54 and war_c < 0.65 and absf(war0 - maxf(0.0, war_c - Music.S_DOWN * t_out)) < 0.03 and war2 < 0.01 and M.s_part == "dawn" and absf(then - 4.0 * BAR + 1.8) < 3.0 * dt, [still, t_let, t_out, line2, war_c, war0, war2, M.s_part, then])
+	fresh.call(2.0); until.call(many, part.call("fight"), 3.0); until.call(many, part.call("song"), 20.0); run.call(many, 0.5); dk = M.s_deck; until.call(calm, func() -> bool: return M.s_state == "calm", 9.0); M.log.clear(); run.call(calm, 3.0); var in_song := [M.s_part, M.s_deck == dk, snappedf(heard.call(M.s_deck, "war"), 0.01), M.log.duplicate()]; until.call(calm, func() -> bool: return M.s_part != "song", 20.0)
+	check(H + "over while the song is on: it goes on as it was, the fight's band alone gone from under it, and then the whistle in its turn", in_song == ["song", true, 0.0, []] and M.s_part == "whistle", [in_song, M.s_part])
+	# ---- one tamed
+	fresh.call(10.0); var one_t: Dictionary = at.call({"tamed": 1, "riding": true, "gentle": 9.0}); M.log.clear(); var tc: float = until.call(one_t, func() -> bool: return M.log.has("savanna call"), 5.0); var called := M._s_call.playing; var tw := 0.0; var was3 := 0.0
+	while M.s_part != "whistle" and tw < 3.0: was3 = M.s_time; M.update(dt, one_t, dt); tw += dt
+	var line3: float = was3 + dt - (M.s_time - 20.0 * BAR); var t_w: float = until.call(one_t, func() -> bool: return M.s_part != "whistle", 9.0); var after := M.s_part
+	M.log.clear(); var two_t: Dictionary = one_t.duplicate(); two_t.tamed = 2; var tc2: float = until.call(two_t, func() -> bool: return M.log.has("savanna call"), 5.0); var beat2: float = off_grid.call(M.s_time + Music.S_CALL_PRE, BEAT); run.call(two_t, 3.0); var again := [M.s_part, M.log.filter(func(l: String) -> bool: return l.begins_with("savanna cue"))]
+	check(H + "one lets you on its back: the call (a run up the kalimba and a whistle) on the last beat before a bar line, the whistle's four bars from that line (within 2.6 s), and then the song, not the dawn; another within twenty seconds: the call alone, on the next beat, the song going on",
+		called and tc + tw <= BAR + BEAT + Music.S_CALL_PRE + 0.05 + 3.0 * dt and absf(tw - BEAT - Music.S_CALL_PRE) <= 1.5 * dt and float(off_grid.call(line3, BAR)) < 0.002 and absf(t_w - 4.0 * BAR) <= 2.0 * dt and after == "song"
+		and tc2 <= BEAT + Music.S_CALL_PRE + 0.02 + 2.0 * dt and beat2 <= dt and again == ["song", []], [called, tc, tw, line3, t_w, after, tc2, beat2, again])
+	fresh.call(0.0); until.call(calm, part.call("whistle"), 30.0); run.call(calm, 2.0); M.log.clear(); run.call(one_t, 2.0); var in_it := [M.s_part, M.log.duplicate()]; until.call(one_t, func() -> bool: return M.s_part != "whistle", 9.0); var after2 := M.s_part
+	fresh.call(10.0); until.call(one_t, part.call("whistle"), 4.0); var t_two: float = until.call(at.call({"threat": true, "close": 2, "tamed": 1}), part.call("fight"), 9.0)
+	fresh.call(0.0); until.call(calm, part.call("whistle"), 30.0); var t_any: float = until.call(at.call({"threat": true, "close": 2}), part.call("fight"), 9.0)
+	check(H + "one tamed while the whistle is on: the call alone, and the song after it; and another after you while the whistle for a tamed one is heard: two of its bars first, then the fight (any other whistle gives way at the next half bar)",
+		in_it == ["whistle", ["savanna tamed", "savanna call"]] and after2 == "song" and t_two >= 2.0 * BAR - dt and t_two <= 2.5 * BAR + 0.1 and t_any <= 2.0 * BEAT + 0.05 + 2.0 * dt, [in_it, after2, t_two, t_any])
+	# ---- won, lost, paused
+	fresh.call(2.0); until.call(many, part.call("fight"), 3.0); run.call(many, 3.0); M.log.clear(); var won: Dictionary = at.call({"won": true, "threat": true, "close": 4}); M.update(dt, won, dt); var w_st := M.s_state; until.call(won, part.call("whistle"), 4.0); var w_call := M.log.has("savanna call"); hold.call(won, 5.0); var w_mix: bool = mix_is.call("calm", 1.0)
+	run.call({}, 1.0); var f_mid := M.s_fade; var f_on: Array = on.call(); run.call({}, 1.1); var s_end: Dictionary = M.status()
+	fresh.call(2.0); until.call(many, part.call("fight"), 3.0); run.call({}, 1.9); var l_on := M.s_on; run.call({}, 0.2); var lost := [l_on, M.s_on, M.status().playing.filter(func(n: String) -> bool: return n != "s_call")]
+	check(H + "won: the call and the whistle over the last scene, all of the calm's levels, whatever is still after you; on the results it fades over two seconds and stops; lost or left, the same from where it was; nothing of it anywhere else",
+		w_st == "calm" and w_call and w_mix and absf(f_mid - 0.5) < 0.02 and f_on == ["s_band", "s_choir", "s_flute", "s_war"] and s_end.what == "" and not s_end.s_on and s_end.playing.is_empty() and lost == [true, false, []], [w_st, w_call, w_mix, f_mid, f_on, s_end.what, s_end.playing, lost])
+	fresh.call(2.0); until.call(many, part.call("fight"), 3.0); run.call(many, 6.0); var p0b: float = heard.call(M.s_deck, "war"); var p_t := M.s_time; var stop: Dictionary = at.call({"paused": true}); run.call(stop, 6.0); var p1b: float = heard.call(M.s_deck, "war"); var p_st := [M.s_state, M.s_part, absf(M.s_time - p_t - 6.0) < 1e-3]; run.call(many, 0.1); var p2b: float = heard.call(M.s_deck, "war")
+	check(H + "paused (and on the continue screen): all of it at 0.4 as the rest of the music is, going on as it stood; let go, as before", absf(p1b / p0b - 0.4) < 0.01 and absf(p2b / p0b - 1.0) < 0.01 and p_st == ["fight", "fight", true], [p0b, p1b, p2b, p_st])
+	# ---- a long frame (a stage's first, a hitch): where the music is, is where the players have got to
+	fresh.call(12.0 * BAR - 0.4); M.update(3.0, calm, 3.0); var hop := [M.s_part, absf(M.s_time - (20.0 * BAR + 2.6)) < 0.021]; run.call(calm, 0.2); hop.push_back(M.status().s_decks.count(true))
+	fresh.call(12.0 * BAR - 1.5); M.update(3.0, calm, 3.0); var t_back: float = until.call(calm, part.call("whistle"), 5.0); fresh.call(4.5 * BAR); M.update(dt, one_t, dt); var due: float = M._s_tame_in; M.update(due + 0.3, one_t, due + 0.3); var t_late: float = until.call(one_t, part.call("whistle"), 5.0)
+	check(H + "a frame of three seconds over the line it turns at: it is where it would have been without it, one deck playing; over a line it had not made ready for yet: the turn at the next bar line instead (a tamed one's whistle too)",
+		hop == ["whistle", true, 1] and t_back <= BAR + 0.05 + 2.0 * dt and due > 0.6 and t_late <= BAR + 0.05 + 2.0 * dt, [hop, t_back, due, t_late])
+	# ---- a slow page: three to ten frames a second, as a browser that draws without a graphics card
+	var rs := RandomNumberGenerator.new(); rs.seed = 1961; var ways := {}; var odd := []; var turns := 0
+	for q: Array in [["calm", calm, 96.0], ["fight", many, 60.0], ["tamed", one_t, 8.0]]:
+		fresh.call(10.0 if q[0] == "tamed" else 2.0); var went := []; var tt := 0.0
+		while tt < float(q[2]):
+			var f := rs.randf_range(0.1, 0.35); var was5 := M.s_time; var p5 := M.s_part; var d5: int = M.s_deck; M.update(minf(f, 0.1), q[1], f); tt += f
+			if M.s_part != p5: went.push_back(M.s_part)
+			if M.s_deck != d5:
+				turns += 1
+				if float(off_grid.call(was5 + f - M.s_time, BEAT)) > 0.002: odd.push_back([q[0], snappedf(tt, 0.1), was5 + f - M.s_time])
+		ways[q[0]] = went
+	check(H + "a slow page (three to ten frames a second): the same parts in the same order, each turn on its line all the same, and never, even for a frame, the name of a part it is not in",
+		ways == {"calm": ["song", "whistle", "dawn", "song", "whistle", "dawn", "song", "whistle", "dawn"], "fight": ["fight", "song", "fight", "song"], "tamed": ["whistle"]} and odd.is_empty() and turns >= 6, [ways, odd, turns])
+	# ---- the web's lead: there the layers of one frame begin a moment later, all at the one moment. A long lead (0.3 s), to tell it from a frame
+	M.lead = 0.3; fresh.call(0.0); var ld0 := M.s_time; run.call(calm, 2.0); var ld1 := M.s_time; var ld_dawn: bool = M.s_part == "dawn" and M.log == ["savanna"]; var c_l := {}; var t_l := 0.0; var was4 := 0.0
+	while M.s_part != "fight" and t_l < 3.0:
+		if not M._s_cue.is_empty() and c_l.is_empty(): c_l = M._s_cue.duplicate()
+		was4 = M.s_time; M.update(dt, many, dt); t_l += dt
+	var ld_line: float = was4 + dt - (M.s_time - 12.0 * BAR); M.lead = 0.0
+	check(H + "the web's lead (there what starts in one frame begins a moment after, all at the one moment): the first bar comes that much later; the second deck is started from that much further on, for a line no nearer than the lead, so it still falls on it",
+		absf(ld0 + 0.3) < 1e-6 and absf(ld1 - 1.7) < 1e-4 and ld_dawn and not c_l.is_empty() and float(c_l.left) > 0.3 and absf(float(c_l.from) - fposmod(12.0 * BAR - float(c_l.left) + 0.3, Music.S_LOOP)) < dt + 1e-6 and float(off_grid.call(ld_line, 2.0 * BEAT)) < 0.002, [ld0, ld1, c_l, ld_line])
+	run.call({}, 2.5)
+	# ---- Main's word to it, and what the animals tell it
+	var mn = load("res://scripts/main.gd"); var sf := []
+	for st: int in [3, 7, 8]: sf.push_back([mn.savanna_for("brief", st, 1, false, false, false), mn.savanna_for("cutscene", 0, st, false, false, false), mn.savanna_for("playing", 0, st, false, false, false), mn.savanna_for("paused", 0, st, false, false, false), mn.savanna_for("down", 0, st, false, false, false),
+		mn.savanna_for("cutscene", 0, st, false, true, true), mn.savanna_for("playing", 0, st, false, true, false), mn.savanna_for("menu", 0, st, false, false, false), mn.savanna_for("gameover", 0, st, false, true, false)])
+	var others := [1, 2, 4, 5, 6, 9, 10, 11, 13, 14, 15, 16, 17, 19, 20].filter(func(st: int) -> bool: return mn.savanna_for("brief", st, 3, false, false, false) != null or mn.savanna_for("playing", 0, st, false, false, false) != null)
+	var play := {"what": "savanna", "paused": false, "won": false}
+	check(H + "Main's word to it: the briefings of stage 3, 3-1 and 3-2 make it ready; there it plays from the first scene on, paused or not, and over the last scene of one that is won; gone once lost; no other stage's, nor the menu's",
+		sf.all(func(q: Array) -> bool: return q == [{"warm": "savanna"}, play, play, {"what": "savanna", "paused": true, "won": false}, play, {"what": "savanna", "paused": false, "won": true}, {}, null, null]) and others.is_empty(), [sf, others])
+	_savanna_told(mn, H)
+	M.volume = keep[0]; Snd.volume = keep[1]; M.keep_log = keep[2]; M.lead = keep[3]; M.exact = keep[4]; M.log.clear()
+	_music_in_step()
+	reset_test_state()
+
+## ...and what the lab's own animals make of it, in a stage 3 as it is played: which of them are after you, how many are close,
+## how near the nearest you could ride is
+func _savanna_told(mn, H: String) -> void:
+	seed(1960)
+	var w := World.new(); add_child(w)
+	var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false
+	pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
+	gm.begin(3); var start: Dictionary = mn.savanna_now(en.list, pl.pos, false, gm.boss, en.animals.ride_ok)
+	var beasts: Array = en.list.filter(func(e) -> bool: return e.animal and not e.boss and e.type != "zebra"); var zebras: Array = en.list.filter(func(e) -> bool: return e.type == "zebra"); var great = gm.boss
+	var me := Vector3(300.0, 0.0, 300.0)
+	var clear := func() -> void:
+		for e in en.list: e.pos = Vector3(-300.0, 0.0, -300.0); e.alive = true; e.downed = false; e.caged = false; e.release_t = 0.0; e.angry = false; e.fury = false; e.tamed = false; e.ridden = false; e.state = "wander"; e.bs = ""
+	var put := func(i: int, d: float, set_ := {}) -> void:
+		beasts[i].pos = me + Vector3(d, 0.0, 0.0)
+		for k: String in set_: beasts[i].set(k, set_[k])
+	var now := func(on := false) -> Array: var q: Dictionary = mn.savanna_now(en.list, me, on, great, func(e) -> bool: return e == zebras[0]); return [q.threat, q.close, q.boss, snappedf(q.gentle, 0.01)]
+	clear.call(); var none: Array = now.call(); put.call(0, 21.0, {"angry": true}); var far: Array = now.call(); put.call(0, 23.0); var further: Array = [now.call(), now.call(true)]; put.call(0, 29.0); further.push_back(now.call(true))
+	put.call(0, 39.0, {"state": "charge"}); var charge: Array = [now.call()]; put.call(0, 39.0, {"state": "wander", "bs": "rush"}); charge.push_back(now.call()); put.call(0, 41.0); charge.push_back(now.call())
+	clear.call(); put.call(0, 5.0, {"angry": true}); put.call(1, 11.0, {"fury": true}); put.call(2, 13.0, {"angry": true}); put.call(3, 6.0); var three: Array = now.call()
+	var calmed := []
+	for q: Dictionary in [{"tamed": true}, {"ridden": true}, {"caged": true}, {"release_t": 1.0}, {"downed": true}, {"alive": false}]:
+		clear.call(); put.call(0, 5.0, {"angry": true, "fury": true, "state": "charge"}); put.call(0, 5.0, q); calmed.push_back(now.call())
+	clear.call(); zebras[0].pos = me + Vector3(0.0, 0.0, 7.0); zebras[0].angry = true; var zeb: Array = now.call()
+	clear.call(); great.pos = me + Vector3(44.0, 0.0, 0.0); great.angry = true; var gr: Array = [now.call()]; great.pos = me + Vector3(46.0, 0.0, 0.0); gr.push_back(now.call()); great.pos = me + Vector3(44.0, 0.0, 0.0); great.caged = true; gr.push_back(now.call())
+	check(H + "what the animals tell it: one is after you within 22 m (28 while one already was), or at a charge within 40; how many of them are within 12 m; one you have ridden, one still in its cage or just let out, a fallen one and a zebra are nobody's danger; the great gorilla awake within 45 m; how far the nearest you could ride is; and nothing as the stage begins",
+		start.threat == false and start.close == 0 and not start.boss and none.slice(0, 3) == [false, 0, false] and none[3] > 500.0 and far.slice(0, 2) == [true, 0] and further.map(func(q: Array) -> bool: return q[0]) == [false, true, false] and charge.map(func(q: Array) -> bool: return q[0]) == [true, true, false]
+		and three.slice(0, 2) == [true, 2] and calmed.all(func(q: Array) -> bool: return q[0] == false and q[1] == 0) and zeb == [false, 0, false, 7.0] and gr.map(func(q: Array) -> Array: return [q[0], q[2]]) == [[true, true], [false, false], [false, false]],
+		[start, none, far, further, charge, three, calmed, zeb, gr])
+	# looked over five times a second; the one under you, the stampede and the tamed told each frame
+	clear.call(); var m = mn.new(); m.player.pos = me; pl.pos = me; m.enemies = en; m.world = w; m.game = gm; m.guns = g; gm.calm = 0
+	var t0: Dictionary = m._savanna_music(0.2); put.call(0, 5.0, {"angry": true}); gm.calm = 1; en.animals.m = beasts[1]; var t1: Dictionary = m._savanna_music(0.05); var t2: Dictionary = m._savanna_music(0.2); en.animals.m = null; put.call(0, 25.0); var t3: Dictionary = m._savanna_music(0.2); m.player = null; m.free()
+	check(H + "they are looked over five times a second, and the one under you and how many have let you on told each frame; one already after you is after you till it is 28 m off",
+		[t0.threat, t0.riding, t0.tamed, t0.siege] == [false, false, 0, false] and [t1.threat, t1.riding, t1.tamed] == [false, true, 1] and [t2.threat, t2.close] == [true, 1] and t3.threat == true and t3.riding == false, [t0, t1, t2, t3])
+	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
+
+## Every set's layers in one step of the mixer (1.96.0): a computer's mixer takes in what is started every 10 ms or so, and starting
+## six layers took longer than that, so half of the marches and waltzes had some of their layers a step behind the rest for good.
+## Here with the dummy sound card's own mixer (its step is 93 ms), on the real clock: each set started again and again
+func _music_in_step() -> void:
+	var M := Music; var sets := {}; var from := {}; var went := 0
+	var many := {"march": M._n.values() + [M._leadin], "overtime": M._o.values(), "realm": M._r.rf, "night": M._z.z.values() + [M._z_wind], "horde": M._z.zh.values(), "waltz": M._l.l.values(), "her waltz": M._l.lb.values(), "savanna": M._s[0].values(), "its second deck": M._s[1].values()}
+	for i in 10:
+		for n: String in many:
+			var starts := {}; var at := 3.0 + 0.9 * i
+			for p: AudioStreamPlayer in many[n]: p.volume_db = -80.0; p.stream_paused = false; p.pitch_scale = 1.0; starts[p] = at if p != M._leadin else 0.0
+			from[n] = at; M._begin(starts)
+		OS.delay_msec(130)
+		for n: String in many:
+			AudioServer.lock(); var pos: Array = many[n].map(func(p: AudioStreamPlayer) -> float: return p.get_playback_position() + (float(from[n]) if p == M._leadin else 0.0)); AudioServer.unlock()
+			var gone: Array = pos.map(func(x: float) -> float: return x - float(from[n])); went += 1 if gone.max() > 0.01 else 0
+			if float(pos.max()) - float(pos.min()) > 0.003: sets[n] = int(sets.get(n, 0)) + 1
+	for n: String in many:
+		for p: AudioStreamPlayer in many[n]: p.stop()
+	M._db.clear()
+	check("1.96.0: the layers of every set of the music begin in the one step of the mixer (nine sets, ten times each, on the sound card's own clock): none of them behind the others", sets.is_empty() and went == 90, [sets, went])
 
 # ---------------- 3인칭 and the hero (1.95.0) ----------------
 ## The owner's (C-3): "지금 게임이 1인칭인데 3인칭으로도 바꿀수있게하고, 주인공 … 3d 모델도 남자,여자 2개 …". The parts on their

@@ -6,6 +6,8 @@
 // Then the music (scripts/music.gd): stage 1's theme (an ordinary song since 1.51.0: one sample looped by the browser from its
 // opening's end, the music's filter open, neither a blast nor your health moving it); stage 2's (1.94.0: the night's set and the
 // horde's, each begun at the one moment and looped by the browser, the one giving way to the other on its beat, one wind through both);
+// stage 3's (1.96.0: one song in four files, its other bars reached on a second deck of the same four, on the beat; each file's data held
+// once, one stage's music at a time);
 // stage 5's (its bus, its layers looped by
 // the browser itself and started together, the overtime's set taking over, the low-pass under the bed, the tape's sag after a
 // blast); stage 5-3's waltz (1.90.0, 5-4's till the yard went in 1.92.0: its six layers begun together and looped by the browser, heard where the room's clock
@@ -183,6 +185,54 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   noErrors('in stage 2\'s music'); await y('hold 0');
   await y('menu'); await until('stage 2\'s music to stop at the menu', async () => (await music()).length === 0, 20000);
   check('back at the menu from stage 2: none of its music', (await music()).length === 0, await music());
+  // stage 3's music (1.96.0, the owner's guide), "the savanna's reluctant tamer": one song in four files (24 bars at 122 beats a minute).
+  // To go to other bars of it the same four are begun there on a second deck. decksTo: what the game plays till cond holds, a deck at a time
+  const LS = 96 * 60 / 122, beat = LS / 96; let ss = null;
+  const song3 = async () => (await sources(ss.l_ids, 's_')).filter((n) => n.k !== 's_call');
+  const goneS = (ws) => ws.map((n) => { const d = mod(placed(n, ss.clock) - ss.s_time, n.dur); return +(d > n.dur / 2 ? d - n.dur : d).toFixed(4); });
+  const decksTo = async (what, cond, ms = 30000) => {
+    const decks = [], calls = [];
+    await until(what, async () => {
+      ss = await y('music'); const all = await sources(ss.l_ids, 's_');
+      for (const n of all) if (n.k === 's_call' && !calls.some((c) => c.src === n.src)) calls.push(n);
+      for (const n of all) if (n.k !== 's_call') { let d = decks.find((q) => q.at === n.at); if (!d) decks.push(d = { at: n.at, ws: [] }); if (!d.ws.some((w) => w.src === n.src)) d.ws.push(n); }
+      return cond(ss) && ss.s_decks.filter(Boolean).length === 1;
+    }, ms);
+    decks.sort((a, b) => a.at - b.at); return { decks, calls };
+  };
+  // the audio clock's time at which a deck comes to a bar's line (0-based), and how far the deck before it was from a line of its own (every
+  // `beats`) at that moment: 0, the song goes on in step
+  const lineOf = (d, bar) => d.ws[0].at + mod(bar * 4 * beat - d.ws[0].off, LS), offLine = (a, b, bar, beats) => toLine(placed(a.ws[0], lineOf(b, bar)), beats * beat);
+  const whole = (d) => d.ws.length === 4 && d.ws.map((n) => n.k).sort().join() === 's_band,s_choir,s_flute,s_war' && d.ws.every((n) => n.loop && n.from === 0 && n.to === 0 && Math.abs(n.dur - LS) < 1e-3 && n.off === d.ws[0].off && n.bus[0] === mbus);
+  const oneCopy = () => p.evaluate(() => { const S = window.__yarrSnd, A = S.A; let own = 0, more = 0; for (const n of A.sampleNodes.values()) if (S.musicIds.has(String(n.streamObjectId)) && n._source) (n._source.buffer === A.samples.get(n.streamObjectId)._audioBuffer ? own++ : more++); return [own, more]; });
+  const held = () => p.evaluate(() => [...window.__yarrSnd.A.samples.values()].map((s) => +(s._audioBuffer ? s._audioBuffer.duration : 0).toFixed(2)));
+  const many = (r, d) => r.filter((x) => x === d).length;
+  await y('dev 1 1'); await y('brief 3');
+  await until('stage 3\'s five samples to be ready in its briefing', async () => { ready = await held(); return many(ready, 47.21) === 4 && many(ready, 3.56) === 1 && many(ready, 43.64) === 0; }, 60000);
+  check('stage 3\'s briefing (1.96.0) makes its music ready, nothing of it heard yet: the song\'s four files and the call; and the page holds stage 2\'s decoded no more', many(ready, 47.21) === 4 && many(ready, 3.56) === 1 && many(ready, 43.64) + many(ready, 30.97) + many(ready, 3.9) === 0 && (await y('music')).s_on === false, ready);
+  await y('start 3'); await y('hold 1');   // (the game's clock stands still: nobody comes of themselves)
+  await until('stage 3\'s song to be up', async () => { ss = await y('music'); return ss.s_on && ss.s_fade === 1; }, 60000);
+  const s1 = { ws: await song3() }, g6 = await moment(), sLoud = await loudness(); ss = await y('music'); const e6 = goneS(await song3()), c6 = await oneCopy();
+  check('stage 3 (1.96.0, the owner\'s guide): the song\'s four files begin at the one moment (0.05 s ahead on the browser\'s audio clock) and go round all their 24 bars at 122 by the browser itself, on the music\'s bus; heard where the music reckons they are (within 5 ms); each played from the one copy of its data',
+    whole(s1) && s1.ws.every((n) => n.at === g6.at && !n.paused) && g6.n === 4 && Math.abs(g6.at - g6.asked - 0.05) < 1e-9 && e6.every((e) => Math.abs(e) < 0.005) && ss.s_state === 'calm' && sLoud > 0 && c6[0] >= 4 && c6[1] === 0, { at: s1.ws.map((n) => n.at), g6, apart: e6, state: ss.s_state, sLoud, c6 });
+  await y('at 0 49.5 0'); await y('bring tiger 6'); await y('sim 0.4'); const f1 = await decksTo('the fight\'s bars', (s) => s.s_state === 'fight' && s.s_part === 'fight'); const fd = f1.decks.at(-1), fp = f1.decks.at(-2), e7 = goneS(await song3()), c7 = await oneCopy();
+  check('stage 3: an animal after you: the same four begun again at one moment of their own, silent, as far on as brings them to the fight\'s first bar on the song\'s next half bar (within 5 ms on the browser\'s clock); the first four stopped then; still the one copy of each file\'s data',
+    f1.decks.length >= 2 && whole(fd) && whole(fp) && offLine(fp, fd, 12, 2) < 0.005 && e7.length === 4 && e7.every((e) => Math.abs(e) < 0.005) && ss.s_level.war > 0.5 && c7[0] === 4 && c7[1] === 0, { decks: f1.decks.length, off: fd.ws.map((n) => n.off), onHalf: f1.decks.length > 1 ? offLine(fp, fd, 12, 2) : null, apart: e7, level: ss.s_level, c7 });
+  const b7 = await song3(); await y('pause'); await p.waitForTimeout(1200); ss = await y('music'); const p7 = await song3(), e8 = goneS(p7); await y('resume');
+  check('stage 3: paused: the same four go on as they were, still where the music reckons they are', ss.s_deck === (await y('music')).s_deck && p7.length === 4 && p7.every((n) => !n.paused && b7.some((q) => q.src === n.src)) && e8.every((e) => Math.abs(e) < 0.005) && ss.s_state === 'fight', { src: [b7, p7].map((w) => w.map((n) => n.src)), apart: e8 });
+  await y('at 0 -45 0'); await y('sim 0.1'); const f2 = await decksTo('the whistle, nothing after you any more', (s) => s.s_state === 'calm' && s.s_part === 'whistle'); const wd = f2.decks.at(-1), wq = f2.decks.at(-2);
+  check('stage 3: nothing after you any more: the whistle\'s bars, from the song\'s next bar line (within 5 ms on the browser\'s clock)', f2.decks.length >= 2 && whole(wd) && offLine(wq, wd, 20, 4) < 0.005 && f2.calls.length === 0, { decks: f2.decks.length, onBar: f2.decks.length > 1 ? offLine(wq, wd, 20, 4) : null, calls: f2.calls.length });
+  await decksTo('the dawn after it', (s) => s.s_part === 'dawn');
+  await y('bring zebra 0.5'); await y('ride'); await y('sim 0.1'); const f3 = await decksTo('the whistle for a tamed one', (s) => s.s_part === 'whistle' && s.s_ride); const td = f3.decks.at(-1), tp = f3.decks.at(-2), cl = f3.calls[0];
+  const note1 = cl ? lineOf(td, 20) - (cl.at + (0.06 - cl.off) / cl.rate) : 0;   // (its first note, 0.06 s into the file, before the whistle's line)
+  check('stage 3: one lets you on its back: the call begun by the browser at its own moment, its first note on the last beat before a bar line, the whistle\'s bars from that line (each within 5 ms on the browser\'s clock)',
+    f3.decks.length >= 2 && whole(td) && offLine(tp, td, 20, 4) < 0.005 && f3.calls.length === 1 && !cl.loop && Math.abs(cl.dur - 3.56) < 0.01 && Math.abs(note1 - beat) < 0.005, { onBar: f3.decks.length > 1 ? offLine(tp, td, 20, 4) : null, call: cl, note1, beat });
+  noErrors('in stage 3\'s music'); await y('hold 0');
+  await y('menu'); await until('stage 3\'s music to stop at the menu', async () => (await music()).length === 0, 20000);
+  await y('brief 2'); await until('stage 2\'s samples to be ready again', async () => { ready = await held(); return many(ready, 43.64) === 3 && many(ready, 30.97) === 4 && many(ready, 3.9) === 1 && many(ready, 47.21) === 0; }, 60000);
+  await y('start 2'); await until('stage 2\'s night to be up again', async () => { zs = await y('music'); return zs.z_on && zs.z_fade === 1; }, 20000); const zb = await sources(zs.l_ids, 'z'), zb1 = await loudness();
+  check('back at the menu from stage 3: none of its music; stage 2\'s, let go of before, made ready again in its briefing and heard as the first time', many(ready, 47.21) + many(ready, 3.56) === 0 && many(ready, 43.64) === 3 && keys(zb) === 'z_cabin,z_drone,z_pulse' && zb.every((n) => n.loop && n.at === zb[0].at) && zb1 > 0, { ready, keys: keys(zb), zb1 });
+  await y('menu'); await until('stage 2\'s music to stop at the menu again', async () => (await music()).length === 0, 20000);
   // stage 5's music
   await y('brief 9'); await until('the briefing\'s music box to play', async () => (await music()).some((n) => n.dur === 24)); const lob = await music(); const lobLoud = await loudness();
   check('stage 5\'s briefing: its music box plays on the music\'s bus, looped by the browser itself', lob.length === 1 && lob[0].loop && lob[0].dur === 24 && lob[0].bus[0] === mbus && lobLoud > 0, { lob, lobLoud });

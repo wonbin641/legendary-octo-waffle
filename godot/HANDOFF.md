@@ -1,4 +1,4 @@
-# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.95.1 (세션 C) 에서 고친 줄에는 그 번호를 적음
+# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.96.0 (세션 C) 에서 고친 줄에는 그 번호를 적음
 
 <!-- 기계용 인계 요약. 주인: "인간의 언어를 쓰지 않아도 좋아" (B-88).
      우선순위: CLAUDE.md > 이 파일 > README·AUDIO·REVIEW. 숫자와 이름은 1.92.0 코드에서 확인한 것.
@@ -7,7 +7,7 @@
 ## 0 · meta
 
 ```yaml
-version: 1.95.1                  # godot/export_presets.cfg (version/name, file_version, product_version "1.95.1.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
+version: 1.96.0                  # godot/export_presets.cfg (version/name, file_version, product_version "1.96.0.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
 head: "main == demon-maps (ebb2a71 다음의 이 파일 커밋)"
 session_from:
@@ -28,7 +28,7 @@ live:
     title: "Yarr 07 Godot"
     slug: 91540e1a-2863-4929-bd3d-66d61eaccad8
     read: public                 # 올릴 때 shared_live=public, artifact_title="Yarr 07 Godot"
-    version_at_handoff: 1797960636-e68d   # 1.95.1 (1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
+    version_at_handoff: 1797966784-d6d2   # 1.96.0 (1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
     url: https://claude.ai/artifact/JwrYiMwk3xpzqHehckcnXq
   apk: "1.81.0 에서 멈춤 (PC 전용 정책; 지우지 않음)"
 ```
@@ -167,7 +167,7 @@ match.gd: "ToyMatch.<MAP>_NODES / _EDGES"
 tacmap.gd: "작전 지도 이름·움직이는 것"
 toyhud.gd: "ToyHud: 스테이지 5 싸움 화면 (아이 책상 물건 모양의 HUD), 종이 지도"
 codex.gd: "CHIPS (… 5-1, 5-2, 5-3), 카드의 st 태그"
-main.gd: ["_smoke() (--smoke: 모든 스테이지 2초씩)", "music_ctx → living_for | yard_for | music_for"]
+main.gd: ["_smoke() (--smoke: 모든 스테이지 2초씩)", "music_ctx → living_for | yard_for | village_for | savanna_for | music_for"]
 tests: ["run.gd --only 묶음", "fight.gd MIN_KILLS / PIECES", "aim.gd 눈부심 MEAN_*", "room_light_bake.gd 플래그", "web_sound.js"]
 docs: ["README 스테이지 절 + '만들기와 시험'", REVIEW.md, AUDIO.md, "CLAUDE.md 의 관련 시험 목록"]
 commits: {kitchen: b193808, yard_add: 6fec675, bath: ec3ab0b, living: 6bd6786, living_music_wiring: 4477d1e, yard_remove: e21a765}
@@ -176,8 +176,8 @@ commits: {kitchen: b193808, yard_add: 6fec675, bath: ec3ab0b, living: 6bd6786, l
 ## 4 · music (BGM)
 
 ```yaml
-route: "main.gd music_ctx(dt) (1374줄): game.rm (6 전투) → 6 브리핑 warm → living_for (20) → yard_for (스테이지 1) → village_for (스테이지 2, 1.94.0) → music_for (장난감 맵이면 'march', 브리핑·결과 'lobby')"
-engine: "music.gd update(frame_dt, ctx, dt) 가 ctx.what 으로 나눔: 행진곡 _start_match / _begin_march / _march(adt, dt, ctx) / _stop_march, 왈츠 _start_living / _living / _stop_living, 6 _start_realm / _realm, 1 _start_yard, 2 _start_village / _village / _stop_village (1.94.0); 미리 데우기 _warm(list); 상태 status() (시험이 읽음)"
+route: "main.gd music_ctx(dt) (1374줄): game.rm (6 전투) → 6 브리핑 warm → living_for (20) → yard_for (스테이지 1) → village_for (스테이지 2, 1.94.0) → savanna_for (3·7·8, 1.96.0) → music_for (장난감 맵이면 'march', 브리핑·결과 'lobby')"
+engine: "music.gd update(frame_dt, ctx, dt) 가 ctx.what 으로 나눔: 행진곡 _start_match / _begin_march / _march(adt, dt, ctx) / _stop_march, 왈츠 _start_living / _living / _stop_living, 6 _start_realm / _realm, 1 _start_yard, 2 _start_village / _village / _stop_village (1.94.0), 3 _start_savanna / _savanna / _stop_savanna (1.96.0); 미리 데우기 WARM / _warm_set (브리핑의 스테이지 한 벌, 한 프레임에 한 파일), 웹에서 다른 스테이지 것 놓아주기 _let_go → Snd.music_let_go (1.96.0); 상태 status() (시험이 읽음)"
 sets:
   y_song:                         # 스테이지 1
     tool: tools/make_yard_music.py
@@ -191,6 +191,14 @@ sets:
     states: {idle: 조용함, near: "깨어난 좀비 28 m 안", hunt: "heat ≥ 0.6 (행진곡 규칙)", breach: "감염·중독, 오두막 안의 좀비, 8 m 안에 8, 성난 거대 좀비 25 m"}   # Music.Z_MIX, Music._z_next; 마을이 알려 줌: Main.village_now
     change: "싸움으로는 다음 박 (≤ 0.68 s), 돌아올 때는 두 마디 경계 (≤ 3.9 s); 넘어갈 벌을 미리 소리 없이 틀어 둠 (_z_cue_set → _z_open → _z_switch)"
     gain: 0.5
+  savanna:                        # 스테이지 3, 3-1, 3-2 (1.96.0, C-4: 주인이 준 설계서를 참고함)
+    tool: tools/make_savanna_music.py   # 45 s; --out, --preview
+    check: "python3 tools/check_savanna_music.py   # 24가지: 길이, 이음매, 크기, 설계서의 화음과 선율 75음, 총소리 자리, 동물 울음이 묻히지 않는지"
+    form: "F장조·D단조 122 BPM 4/4, 24마디 (47.2 s) 한 곡: 여명 1~4 · 웅장함 5~12 · 교전 13~20 · 휘파람 21~24"
+    layers: {s_band: 젬베·칼림바·베이스, s_choir: 합창, s_flute: 플루트·휘파람, s_war: "싸움 (둔둔·손뼉·낮은 현·외침)", s_call: "길들였을 때 한 번 (3.56 s)"}   # S_MIX
+    states: {calm: "여명 → 웅장함 → 휘파람 (교전은 건너뜀); 탈 수 있는 동물이 가까울수록 플루트·합창", fight: "덤비는 동물 22 m (이미 싸움이면 28 m, 돌진 40 m, 거대 고릴라 45 m)"}   # Main.savanna_now
+    change: "곡의 다른 마디로 건너뜀: 싸움은 다음 반 마디 (≤ 0.98 s), 끝난 뒤 3.5 s 와 길들임은 다음 마디; 같은 네 층의 다른 한 벌을 0.7 s 전에 소리 없이 틀어 둠 (_s_plan → _s_cue_to → _s_open → _s_switch)"
+    gain: 0.38
   march:                          # 스테이지 5, 5-1, 5-2 (공유)
     tool: tools/make_music.py
     form: "F장조 120 BPM 4/4, 16마디 = 32 s"
@@ -210,7 +218,8 @@ sets:
   realm:                          # 스테이지 6
     tool: tools/make_realm_music.py
     form: "rf / rt / rp, 벌마다 4 스템, 90 BPM 16마디"
-files: "godot/music/*.ogg 56개, 13.6 MB (1.94.0)"
+files: "godot/music/*.ogg 61개, 17.8 MB (1.96.0; ffmpeg -page_duration 100000: 가운데에서 틀 때 0.1 s 만 읽음)"
+start_rule: "같이 도는 층은 Music._begin 으로만 시작 (AudioServer.lock: 섞개의 한 걸음에 모두 들어감, 1.96.0); 웹은 Snd.music_together (한 순간) / Snd.music_moment (정한 순간)"
 gen: "python3 tools/make_<x>_music.py → godot/music/*.ogg → godot --headless --path godot --import"
 loop_rule: "층 길이 = 고리 길이 (±1 ms), 끝이 처음으로 매끈하게; 같이 도는 층은 길이가 같음"
 web_rules:                        # Godot 웹 = 브라우저 WebAudio 의 샘플로 재생, 버스 효과 없음
@@ -250,13 +259,14 @@ version_rule:                     # CLAUDE.md '어떤 시험을 돌릴지'
   "1.100.0": "대규모 (평소 시험 모두, 웹·계정까지) — 바로 전 판이 대규모였으면 관련만"
   "1.120.0": "대규모 + 최종 (final.tscn, final_aim.tscn, final_touch.tscn)"
   owner_says: "'최종 테스트 돌려' 이면 언제든"
-  last_large: 1.90.0                # 1.91.0 ~ 1.95.1 은 관련 시험만
-recommend_final: "1.92.0 이 최종 검사 둘의 기대값을 바꿈 (run.gd:600 스테이지 19 / 할 수 있는 18, :607 STAGE_ORDER.slice(14) == [10,11,12,13,16]); 최종 시험에서는 아직 안 돌림 (1.93.0 ~ 1.95.0 도 관련 시험만). 1.93.0 의 6줄과 1.95.0 의 31줄은 최종 시험으로 옮긴 뒤 아직 거기서 안 돌았음"
+  last_large: 1.90.0                # 1.91.0 ~ 1.96.0 은 관련 시험만
+recommend_final: "1.92.0 이 최종 검사 둘의 기대값을 바꿈 (run.gd:600 스테이지 19 / 할 수 있는 18, :607 STAGE_ORDER.slice(14) == [10,11,12,13,16]); 최종 시험에서는 아직 안 돌림 (1.93.0 ~ 1.96.0 도 관련 시험만). 1.93.0 의 6줄, 1.95.0 의 31줄, 1.96.0 의 2줄은 최종 시험으로 옮긴 뒤 아직 거기서 안 돌았음"
 counts_1_92_0: {run: 366, aim: 42, aim_fplus: 5, touch: 15, web_sound: 33, final_run: 1296, final_aim: 9, final_touch: 24}
 counts_1_93_0: {run: 375, aim: 44, touch: 17, final_run: 1302}   # 기록과 순위 run 15 · aim 2 · touch 2 더함, run 6 을 최종으로
 counts_1_94_0: {run: 391, web_sound: 40, final_run: 1302}   # 스테이지 2 음악 run 16 · fight 2 에 1 · web_sound 7 더함; run 은 통째로 돌림 (391, 159 s)
 counts_1_95_0: {run: 377, aim: 47, touch: 19, final_run: 1333}   # 시점과 주인공 run 17 · aim 3 · touch 2 · fight 의 view3 넷과 third 넷 더함, run 31 을 최종으로; run·aim·touch 를 통째로 돌림
 counts_1_95_1: {run: 378, aim: 47, touch: 19, final_run: 1333}   # 창 끝의 단추가 커질 때 테두리가 잘리던 것 (ui.gd SHEET_ROOM) 을 고치고 run 의 view3 에 1 더함
+counts_1_96_0: {run: 398, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 스테이지 3 음악 run 22 · fight 3·7·8 에 하나씩 · web_sound 8 더함, run 2 (1.77.1 의 총 쏘는 빠르기) 를 최종으로; run 과 web_sound 는 통째로, fight 는 음악이 있는 판을 돌림
 ledger: "godot/tests/final/ledger.json: 시험이 바꾸면 그 작업 커밋에 넣음; python3 tools/final_tests.py (50번+ 무실패면 move)"
 by_area:
   kitchen: ["run.tscn -- --only=kitchen (20)", 'fight.tscn -- --one="fight 17" (봇 4+)', "aim.tscn -- --only=toy (compat), --only=fplus (vulkan)", "모양 바꾸면 빛 굽기 --kitchen"]
@@ -264,15 +274,16 @@ by_area:
   living: ["run.tscn -- --only=living (82; lscreens / lmusic / lfoes)", 'fight 20 (3+)', "living_bots.tscn (~3 min; 적 수치·배치)", "aim toy / fplus", "모양 바꾸면 --living",
            "음악: python3 tools/check_living_music.py + node godot/tests/web_sound.js"]
   village_music: ["run.tscn -- --only=zmusic (16, 12 s; 1.94.0)", 'fight 2', "node godot/tests/web_sound.js", "음악을 다시 만들면 python3 tools/check_village_music.py"]
+  savanna_music: ["run.tscn -- --only=smusic (22, 14 s; 1.96.0; 모든 음악의 층이 함께 시작하는지도)", 'fight 3', 'fight 7', 'fight 8', "node godot/tests/web_sound.js", "음악을 다시 만들면 python3 tools/check_savanna_music.py", "music.gd 의 _begin·_warm_set·_let_go 를 바꾸면 --only=smusic,zmusic,lmusic"]
   view3: ["run.tscn -- --only=view3 (18; 1.95.1)", 'fight.tscn --one="view3 camera" / "view3 hands" / "view3 keys" / "view3 places" / "third 1" "third 2" "third 4" "third 9"', "aim.tscn -- --only=view3 (3)", "touch.tscn -- --only=view3 (2)",
           "총·장난감 총의 모양이나 재장전을 바꾸면 'view3 hands' (손이 총에 붙어 있는지)"]
   room5_look: "run.tscn -- --only=roomlook,toyroom; aim --only=toy"
   march_music: "검사는 run.gd _music() (6403줄부터, Main.music_for 와 Music 상태) — 전용 --only 묶음 없음 → run.tscn 전체 (3 min) 또는 _only 에 묶음을 새로; node godot/tests/web_sound.js 도"
   screen_text: "run.tscn -- --only=font; 스테이지 5 손글씨 글꼴에 없는 글자면 tools/make_toy_font.py"
   always: "build/linux/Yarr07.x86_64 --headless -- --smoke → 'smoke: ok' (스테이지마다 2초씩; 내놓는 판을 export 한 뒤)"
-only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, records, roomlook, ultra, zombie, replay, steps, kitchen, bath, living, lscreens, lmusic, lfoes, zmusic, view3]   # noshop 은 1.93.0 부터 최종 시험에만: final.tscn -- --only=noshop; records 와 view3 는 run·touch·aim 에 (1.93.0, 1.95.0)
+only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, records, roomlook, ultra, zombie, replay, steps, kitchen, bath, living, lscreens, lmusic, lfoes, zmusic, smusic, view3]   # noshop 은 1.93.0 부터 최종 시험에만: final.tscn -- --only=noshop; records 와 view3 는 run·touch·aim 에 (1.93.0, 1.95.0)
 glare_rule: "거의 흰 픽셀 (밝기 > 0.92) 화면 3% 미만, 두 렌더러 모두; 평균 밝기 하한 MEAN_*; 칠·플라스틱은 *Art.WHITE_CAP / RoomKit.cap"
-times_min: {run_full: 3, final: 4, touch_full: 7, web_sound: 5, living_bots: 3}
+times_min: {run_full: 3, final: 4, touch_full: 7, web_sound: 6, living_bots: 3}
 ```
 
 ## 7 · release (CLAUDE.md '브랜치와 내놓기' 순서)

@@ -48,7 +48,7 @@
 0. **플랫폼·빌드·저장·소리**: `project.godot`, `export_presets.cfg`, `main.tscn`, 빌드 스크립트 넷(`tools/build_godot.sh`,
    `build_windows.sh`, `windows_installer.nsi`, `build_android.sh`)과 마이작 페이지의 틀 `tools/myzak.html`, 계정 서버(`server/src/index.js`, 코인 상점 `server/src/shop.js`(1.86.0), `schema.sql`, `wrangler.toml`), `store.gd`(설정·저장), `cloud.gd`(계정),
    `savecode.gd`(저장 코드), `meta.gd`(상점·대여·권장 스펙), `weapons.gd`, `custom.gd`(총 꾸미기), `snd.gd`(효과음과 버스),
-   `music.gd`(배경 음악: 스테이지 1의 테마곡, 스테이지 2의 「문 두드리는 밤」(1.94.0), 스테이지 5의 행진곡과 5-3 거실의 왈츠, 종족 전투와 6-2의 음악)
+   `music.gd`(배경 음악: 스테이지 1의 테마곡, 스테이지 2의 「문 두드리는 밤」(1.94.0), 스테이지 3·3-1·3-2의 「사바나의 난감한 조련사」(1.96.0), 스테이지 5의 행진곡과 5-3 거실의 왈츠, 종족 전투와 6-2의 음악)
 1. **게임 루프와 전투**: `main.gd`(화면 상태, 입력, 터치, 프레임), `pad.gd`(게임패드: 버튼이 대신하는 키의 표, 스틱 데드존, 버튼 이름, 1.71.0), `game.gd`(스테이지 진행, 처치·돈·결과), `player.gd`,
    `guns.gd`, `proj.gd`(유탄·로켓·적의 탄), `loot.gd`, `phys.gd`(충돌 상자·길 찾기 격자·광선), `picture.gd`(3D를 따로 그리는 뷰포트), `reward.gd`(보스 상자에서 나온 새 총과 6-A 전리품을 크게 보여 주는 카드), `errorwatch.gd`(스크립트 오류를 지켜봐 오류 카드를 띄움, 1.74.0)
 2. **맵과 스테이지 1~4**: `world.gd`(스테이지 짓기, 조명, 품질; 스테이지 1·1-1·1-2의 부두), `yard_ultra.gd`(1.82.0: 스테이지 1을, 1.83.0: 1-1·1-2도 주인의 파일대로(분위기: 스테이지 1은 눈 오는 밤, 1-1·1-2는 1.85.0부터 원본 밤; 1.84.0까지 푸른 새벽, 비 온 뒤 밤): 그림 `art/stage1/`, 밤·바다·배, 가로등 빛 10개, 빛기둥, 눈과 안개 알갱이; 그림 굽기 `tools/stage1_ultra/`), `bootprints.gd`(스테이지 1 눈 위의 내 발자국, 1.85.0), `village.gd`(2), `lab.gd`(3, 3-2), `safari.gd`(3-1), `ship.gd`(4-1·4-2·4-3의 한 척의 배), `cutscene.gd`(들어갈 때와 나올 때의 컷신)
@@ -76,7 +76,7 @@
 18. **3인칭과 주인공**(1.95.0): `view3.gd`(등 뒤의 카메라, 조준선 아래로 눈을 돌리기, 무기를 주인공의 손에), `hero.gd`(몸짓: 발·손·쓰러지기를 계산으로), `heroart.gd`(남자와 여자 모델; 주인의 사진이 올 때까지의 임시 모델), `herostage.gd`(메인메뉴의 주인공 화면에 서는 그림)
 19. **시험**: `tests/run.gd`(자동 시험), `tests/final/final.gd`(최종 시험: 50번 넘게 돌고 한 번도 실패하지 않은 검사, 1.74.0 뒤)와 `tests/final/final_aim.gd`(조준 시험의 최종 시험)·`tests/final/final_touch.gd`(터치 시험의 것, 1.90.0), `tests/ledger.gd`·`tests/ledger.js`와 `tools/final_tests.py`(검사마다 돈 횟수와 실패를 `tests/final/ledger.json`에 적는 기록 장치와, 그것으로 최종 시험에 옮기고 되돌리는 도구), `tests/watch.gd`(엔진의 기록을 듣고, 검사가 알리지 않은 스크립트·엔진 오류나 검사를 하나도 알리지 않은 실행을 실패로 함, 1.76.1), `tests/fight.gd`(스테이지마다 봇이 싸우는 자동 플레이), `tests/touch.gd`(휴대폰 크기 창의 손가락), `tests/aim.gd`(정조준),
     `tests/cloud.gd`(게임의 계정 코드), `tests/web_sound.js`·`web_myzak.js`·`web_touch.js`(빌드된 웹판), `server/test/`(계정 서버). 커서 여러 파일로 나뉩니다.
-20. **소리·음악·글꼴을 만드는 도구**: `tools/make_music.py`(스테이지 5), `tools/make_yard_music.py`(스테이지 1), `tools/make_realm_music.py`(종족 전투와 6-2), `tools/make_living_music.py`·`check_living_music.py`(5-3 거실의 「괘종시계 왈츠」를 만들고 소리 파일 그대로 검사, 1.90.0), `tools/make_village_music.py`·`check_village_music.py`(스테이지 2의 「문 두드리는 밤」, 1.94.0), `tools/make_sounds.py`,
+20. **소리·음악·글꼴을 만드는 도구**: `tools/make_music.py`(스테이지 5), `tools/make_yard_music.py`(스테이지 1), `tools/make_realm_music.py`(종족 전투와 6-2), `tools/make_living_music.py`·`check_living_music.py`(5-3 거실의 「괘종시계 왈츠」를 만들고 소리 파일 그대로 검사, 1.90.0), `tools/make_village_music.py`·`check_village_music.py`(스테이지 2의 「문 두드리는 밤」, 1.94.0), `tools/make_savanna_music.py`·`check_savanna_music.py`(스테이지 3의 「사바나의 난감한 조련사」, 1.96.0), `tools/make_sounds.py`,
     `tools/render_sounds.js`, `tools/make_zombie_sounds.py`(스테이지 2 좀비의 신음·끙 소리·총알이 박히는 소리, 1.84.0), `tools/make_toy_font.py`(스테이지 5의 손글씨 글꼴) (소리를 만드는 법과 화면 소리의 목록은 `godot/AUDIO.md`, 1.74.0)
 
 ## 읽을 때 알아 둘 것
@@ -113,6 +113,11 @@
 - 스테이지 2의 음악(1.94.0, 주인이 준 설계서대로): `music.gd`의 `z` 세트. 돌아다닐 때 88 BPM(`z`), 싸울 때 124 BPM(`zh`)의 두 벌이고
   바람(`z_cabin`)은 한 벌이 두 벌 위로 이어집니다. 네 상태(`idle`·`near`·`hunt`·`breach`)는 `_z_next`가, 다음 박에 들어가고 두 마디마다의
   경계에서 나오는 일은 `_z_cue_set`·`_z_open`·`_z_switch`가 합니다. 마을이 알려 주는 것(가까운 좀비, 뚫림)은 `main.gd`의 `village_now`입니다.
+- 스테이지 3·3-1·3-2의 음악(1.96.0, 주인이 준 설계서를 참고함): `music.gd`의 `s` 세트. 24마디 한 곡(네 층)이고, 상황에 맞는 마디로 건너뜁니다. 어디로 언제
+  갈지는 `_s_plan`(다음 반 마디나 마디 줄), 다른 한 벌을 그 자리에 미리 틀어 두고 바꾸는 일은 `_s_cue_to`·`_s_open`·`_s_switch`, 구간은 `S_PARTS`·`s_part_at`·
+  `_s_enter`, 층의 크기는 `_s_mix`가 합니다. 동물이 알려 주는 것(덤비는 동물, 탈 수 있는 동물, 길들임)은 `main.gd`의 `savanna_now`입니다.
+- 음악의 층이 함께 시작하기(1.96.0): 한 벌은 `Music._begin`이 소리 섞개를 붙잡고(`AudioServer.lock`) 모두 튼 뒤에 놓습니다. 새 세트를 만들면 층을 하나씩 `play`하지 말고
+  이것을 씁니다. 웹판은 `Snd.music_together`(한 순간), `Snd.music_moment`(정한 순간)를 쓰고, 다른 스테이지의 준비된 음악은 `_let_go`가 놓아줍니다.
 - 3인칭(1.95.0, 주인이 정함): 카메라가 둘입니다. `main.cam`은 내 눈이고 싸움(총알, 적이 보는 것, 소리의 귀)은 모두 이것으로 합니다. `main.vcam`은 그림을 그리는
   카메라이고 1인칭이면 `cam`, 3인칭이면 `v3.cam`(등 뒤)입니다. 화면에 자리를 맞추는 것(체력 막대, 표시, 카메라를 보는 판)은 `vcam`을 씁니다. `main.tick`은
   `player.update` 다음, 총보다 먼저 `v3.look`을 불러 눈을 조준선 아래에 있는 것으로 돌립니다. 그림만의 일(무기 자리, 주인공의 몸)은 싸움 뒤의 `main._pose_you`에서 합니다.
@@ -121,7 +126,7 @@
   최종 시험(`tests/final/`, 1.74.0 뒤)은 주인이 "최종 테스트 돌려"라고 할 때와 가운데 숫자가 30의 배수인 버전의 대규모 시험에서 돌립니다. 50번 넘게 돌고 한 번도 실패하지 않은 검사는 그때마다
   최종 시험으로 옮깁니다(앞으로도 계속 적용하는 규칙; 모든 시험이 `tests/final/ledger.json`에 횟수를 적고, `python3 tools/final_tests.py move`·`back`). `run.gd`·`aim.gd`·`touch.gd`(1.90.0)의 `final_check(...)`와 `run.gd`의 `if final_mode:` 아래는
   최종 시험의 것입니다: 평소 시험은 그 검사를 알리지 않고 그 준비를 건너뛰며, 최종 시험은 `_ready`를 그대로 다 돌립니다(`tests/final/README.md`).
-  묶음만 돌리는 선택지는 `run.tscn -- --only=accounts`(그 밖에 `font`, `ladder`, `toyroom`, `skill`, `toyorder`, `noshop`, `steady`, `pal`, `coin`, `coinshop`, `coinlog`, `records`(1.93.0), `roomlook`, `ultra`, `zombie`, `replay`, `steps`, `kitchen`, `bath`, `living`·`lscreens`·`lmusic`·`lfoes`, `zmusic`(1.94.0), `view3`(1.95.0)), `aim.tscn`·`touch.tscn`의 `-- --only=title`(1.74.0의 것은 `--only=skill`), `fight.tscn`의 `-- --one=...`입니다.
+  묶음만 돌리는 선택지는 `run.tscn -- --only=accounts`(그 밖에 `font`, `ladder`, `toyroom`, `skill`, `toyorder`, `noshop`, `steady`, `pal`, `coin`, `coinshop`, `coinlog`, `records`(1.93.0), `roomlook`, `ultra`, `zombie`, `replay`, `steps`, `kitchen`, `bath`, `living`·`lscreens`·`lmusic`·`lfoes`, `zmusic`(1.94.0), `smusic`(1.96.0), `view3`(1.95.0)), `aim.tscn`·`touch.tscn`의 `-- --only=title`(1.74.0의 것은 `--only=skill`), `fight.tscn`의 `-- --one=...`입니다.
 - 1.74.0(스킬 `game-detail-bar` 적용): 설정은 저장과 따로 두고 읽을 때 `Store.fix_settings`가 종류와 범위를 확인합니다. 저장은 옆 파일에 쓰고 옮기며(`Store._put`), 바꾸기 전 것을 `save.bak`로 남기고, 못 읽으면 `Store.load_save`가 백업을 읽습니다. 스크립트 오류는 `ErrorWatch`(엔진의 기록을 지켜보는 Logger)가 잡아 `main`이 게임을 멈추고 오류 카드(`Ui.show_error`)를 띄웁니다. 화면 흔들림·시선 밀림·줌 펀치는 `Player`(`shake_k`, `hit_kick`, `punch`; 흔들림과 밀림은 한 단계가 끝난 뒤 그림에만 얹는 `feel_view`), 위험 알림은 `Tele`와 `Hud._dangers`·`Hud._noticed`입니다.
 - 단위는 미터와 초, y가 위입니다. 스테이지는 안쪽 번호(1, 6 = 1-1, 5 = 1-2, 2, 3, 7 = 3-1, 8 = 3-2, 4 = 4-1, 14 = 4-2, 15 = 4-3,
   9 = 5, 17 = 5-1, 19 = 5-2, 20 = 5-3(1.92.0부터; 18은 지운 마당), 10 = 6-1, 11 = 6-2, 12 = 6-3(아직 없음), 13 = 6-A, 16 = 6-B)로 다루고 화면에는 `Store.STAGE_TAG`로 나옵니다.
