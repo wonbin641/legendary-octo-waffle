@@ -16,7 +16,7 @@
 - 세션 B가 넘긴 인계 요약은 `godot/HANDOFF.md`(1.92.0, 12월 22일, 주인의 말 B-88)입니다. 스테이지 5 방들, 음악·효과음을 만드는 길, 시험과 내놓기, 남은 일이 기계용 형식으로 있습니다. 스테이지 다듬기나 BGM 작업 전에 읽고, 코드와 다르면 코드를 믿고 그 파일을 고칩니다.
 - 계정 서버는 `server/`(Cloudflare Workers + D1). 비밀값과 서명 키는 저장소에 없고 환경 변수로만 건넵니다.
 
-## 용어 (이 판의 주인이 정함, 1.68.0; 1.70.0과 1.76.0과 1.80.0과 1.86.0과 1.91.0에 더함)
+## 용어 (이 판의 주인이 정함, 1.68.0; 1.70.0과 1.76.0과 1.80.0과 1.86.0과 1.91.0과 1.93.0에 더함)
 
 - **이지 버전**(이지모드): 안드로이드 앱에 있던 **자동 사격**과 **좀비 시체 자동 사격**을 켠 판. 하드모드는 둘 다 끈 판입니다. 휴대폰·PC·웹 어디서든 고를 수 있습니다.
   - 웹판·윈도우판(안드로이드 앱과 태블릿이 아닌 곳): 이지모드의 자동 사격은 끌 수 없고 좀비 시체 자동 사격은 끌 수 있습니다. 하드모드에서는 둘 다 절대 쓸 수 없습니다(1.70.0).
@@ -31,6 +31,8 @@
   - 산 코인은 계정의 것이라 서버만 씁니다(저장의 `coin.buy`, 서버의 `orders`). 로그인해야 살 수 있고, 로그아웃하거나 계정을 지우면 기기에 남지 않습니다. 쓸 때는 무료 코인부터 씁니다.
   - 주인이 사업자 등록·통신판매업 신고·토스페이먼츠 계약을 마치고 키를 Cloudflare에 넣기 전까지 상점은 닫혀 있습니다("코인 판매를 준비하고 있어요"). 키와 비밀값은 저장소와 채팅에 적지 않습니다. 자세한 것은 `server/README.md`의 "코인 상점".
   - **코인 내역**(1.91.0, 주인의 말 "코인 내역 볼수있는곳 만들어. 언제 몇시 몇분 몇초에 코인을 샀고 어디스테이지에서 몇시에 코인 몇개를 썼고 언제 코인이 매일 들어오는 것때문에 몇시에 들어왔는지."): 코인 상점 맨 아래의 "코인 내역"에서 처음 받은 5개, 매일 무료 코인(한국 시각 자정), 쓴 코인(스테이지·모드·어떤 코인), 산 코인과 환불을 날짜마다 최근 것부터 한국 시각으로 초까지 봅니다. 쓴 기록은 저장의 `coin.log`(최근 100번)와 `coin.t0`(처음 시각), 산 시각은 서버의 `orders.paid`(`GET /shop/orders`)입니다. 옛 게임이 이 두 칸 없이 올려도 서버가 지킵니다. 자세한 것은 `godot/README.md`의 "코인과 이어하기".
+- **기록**(순위) (이 판의 주인이 정함, 1.93.0): 주인의 말 "스테이지 깨면 기록에 가장 적게 쓴 코인으로 하고 코인이 같으면 빨리깬 순으로 적어놔." 스테이지(와 모드, 종족, 난이도)마다 그 판에서 쓴 코인이 적은 순, 코인이 같으면 빨리 깬 순으로 다섯까지 남깁니다. 1위가 최고 기록입니다. 깼을 때의 결과 화면과 메인메뉴의 "최고 기록" 칸(누르면 순위)에서 봅니다. 코인을 쓸 수 없는 팀 모드와 종족 전투는 빠른 순입니다.
+  - 저장의 `rec`이고, `best`는 늘 1위의 시간입니다. 1.93.0 전의 기록은 코인을 몰라 "—"일 수 있고, 저장 코드는 1위의 시간만 담습니다. 자세한 것은 `godot/README.md`의 "기록과 순위".
 
 ## 건드리지 않는 것
 
@@ -56,7 +58,7 @@
 - 사용자가 요청한 동작으로 바뀐 경우에만 기대값을 고칠 수 있습니다. 그때는 보고서에 적습니다.
 - 새 기능에는 시험을 더합니다(보통 `godot/tests/run.gd`).
 - **최종 시험 (이 판의 주인이 정함, 1.74.0 뒤; 앞으로도 계속 적용하는 규칙)**: 50번 넘게 돌고 한 번도 실패하지 않은 시험은 `godot/tests/final/`의 최종 시험으로 옮깁니다. 한 번 옮기고 끝나는 것이 아니라 시험이 50번을 채울 때마다 옮깁니다. 최종 시험은 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전에서 대규모 시험을 돌릴 때(아래 "어떤 시험을 돌릴지") 돌리고, 그 밖에는 돌리지 않습니다.
-  - 돌리기: `godot --headless --path godot res://tests/final/final.tscn` (1,296개, 4분쯤), 조준 시험의 최종 시험 `xvfb-run ... res://tests/final/final_aim.tscn` (9개, 진짜 창 필요), 손가락 시험의 최종 시험 `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 2400 × 1080 창; 1.90.0). 무엇을 옮겼고 어떻게 셌는지는 `godot/tests/final/README.md`.
+  - 돌리기: `godot --headless --path godot res://tests/final/final.tscn` (1,302개, 4분쯤), 조준 시험의 최종 시험 `xvfb-run ... res://tests/final/final_aim.tscn` (9개, 진짜 창 필요), 손가락 시험의 최종 시험 `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 2400 × 1080 창; 1.90.0). 무엇을 옮겼고 어떻게 셌는지는 `godot/tests/final/README.md`.
   - 세기: 모든 시험이 끝날 때 검사마다 돈 횟수와 실패를 `godot/tests/final/ledger.json`에 적습니다(`tests/ledger.gd`, `tests/ledger.js`). 시험을 돌려 바뀐 이 파일은 그 작업의 커밋에 함께 넣습니다.
   - 옮기기: 평소 시험 끝에 `N checks have run 50 times or more and never failed`가 나오면 `python3 tools/final_tests.py`로 보고, `python3 tools/final_tests.py move`로 옮기고, 평소 시험을 다시 돌려 통과를 확인한 뒤 보고서에 적습니다. 최종 시험에서 실패한 최종 검사는 규칙대로 평소 시험으로 되돌립니다(`back`). `run` 말고 다른 시험에서 처음으로 옮길 검사가 생기면 그 시험에도 최종 모드를 만듭니다(`godot/tests/final/README.md`의 "옮기기"). 지금 최종 모드가 있는 시험은 `run`, `aim`, `touch`(1.90.0)입니다.
   - 아래의 "대규모 시험"(모든 시험)과 주요 명령은 평소 시험입니다. `run.tscn`은 평소 검사(`check`)만 알리고, 최종 검사(`final_check`)와 그것에만 필요한 준비(`if final_mode:` 아래, `final.gd`의 함수)는 건너뜁니다. `aim.tscn`과 `touch.tscn`도 최종 검사는 알리지 않습니다(그 일은 평소에도 함).
@@ -75,6 +77,7 @@
   - 관련 시험 고르기:
     - 초기화면·계정·저장: `run.tscn -- --only=accounts`, `touch.tscn -- --only=title`, `aim.tscn -- --only=title`. 서버를 바꾸면 `(cd server && npm test)`.
     - 코인·이어하기·코인 상점·코인 내역: `run.tscn -- --only=coin,coinshop,coinlog,accounts`(1.91.0). 계정 코드(`cloud.gd`)나 서버를 바꾸면 `(cd server && npm test)`와 `GODOT=... node test/game.test.mjs`, 실제 서버에 올린 뒤에는 `python3 server/test/live.py https://accounts.yarr07.workers.dev`.
+    - 기록·순위(결과 화면, 메인메뉴의 "최고 기록" 칸): `run.tscn -- --only=records,replay`, `touch.tscn -- --only=records`, `aim.tscn -- --only=records`(1.93.0). 저장의 모양을 바꾸면 `accounts`와 `(cd server && GODOT=... node test/game.test.mjs)`도.
     - 화면의 글: `run.tscn -- --only=font`.
     - 스테이지·적·싸움: 그 판만 `fight.tscn -- --one="fight 5"`처럼.
     - 스테이지 5 방의 모습(빛·재질·모양): `run.tscn -- --only=roomlook,toyroom`, `aim.tscn -- --only=toy`(눈부심 기준 포함; 1.81.0).
@@ -87,11 +90,11 @@
     - 관련된 묶음에 선택지가 없으면 그 시험을 통째로 돌리거나 선택지를 더합니다.
   - 돌린 시험과 건너뛴 시험, 그리고 그렇게 고른 까닭(중간 숫자, 바로 전 버전이 대규모 시험을 돌렸는지)을 보고서의 "확인한 것"에 적습니다.
 - 주요 명령(자세한 목록은 `godot/README.md`의 "만들기와 시험"):
-  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 366개, 3분쯤)
+  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 375개, 3분쯤)
   - `godot --headless --path godot res://tests/fight.tscn` (자동 플레이; 한 판만은 `-- --one="fight 5"`)
   - `xvfb-run ... res://tests/touch.tscn`, `res://tests/aim.tscn` (진짜 창 필요)
   - `node godot/tests/web_sound.js`, `(cd server && npm test)`
-  - 최종 시험 `godot --headless --path godot res://tests/final/final.tscn` (1,296개, 4분쯤), `xvfb-run ... res://tests/final/final_aim.tscn` (9개), `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 1.90.0): 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전의 대규모 시험에서만
+  - 최종 시험 `godot --headless --path godot res://tests/final/final.tscn` (1,302개, 4분쯤), `xvfb-run ... res://tests/final/final_aim.tscn` (9개), `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 1.90.0): 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전의 대규모 시험에서만
 
 ## 스킬과 터치 UI 규칙 (이 판의 주인이 정함, 1.71.0; 1.74.0 뒤에 더함)
 
@@ -121,7 +124,8 @@
     | 글자 | 세션 제목 | 세션 id | 때 |
     | --- | --- | --- | --- |
     | A | 솔로 슈팅 게임 FPS | session_01Kp9ZNfHKKobtXCs89apwEj | 2026년 11월 7일 ~ 12월 6일 |
-    | B | 스테이지5 기차 경로 변경 | session_01Kp9ZNhnbGpidhnYuQazbVY | 12월 6일부터 |
+    | B | 스테이지5 기차 경로 변경 | session_01Kp9ZNhnbGpidhnYuQazbVY | 12월 6일 ~ 12월 22일 |
+    | C | 야르07 세번째 세션(완성도 높이기) | session_01Kp9ZNga79SaHbShc4kcPTK | 12월 22일부터 |
 
   - 새 세션은 첫 답을 쓰기 전에 다음 글자를 받아 이 표에 자기 줄을 더합니다(제목과 id는 `get_session`으로 봄; 그 세션의 첫 커밋에 넣음).
   - 지금 말의 라벨은 `python3 tools/chat_list.py --label B --count`로 봅니다(B 대신 그 세션의 글자).

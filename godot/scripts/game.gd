@@ -648,12 +648,19 @@ func finish(why := "") -> void:
 	ended = true; player.invuln = 1e9; infected = false; infect_t = 0.0; poison_t = 0.0; Store.money_lock = null; Store.ivory_lock = null; Store.own_lock = null
 	if not Store.save.cleared.has(stage): Store.save.cleared.push_back(stage); Store.save.cleared.sort()
 	return_rentals()
-	var key := "t%d" % stage; var t := int(stats.time)
-	stats.record = not Store.no_record() and Store.save.best.has(key) and t < int(Store.save.best[key])   # (the result sheet's new record: a time beaten, 1.74.0)
-	if not Store.no_record() and (not Store.save.best.has(key) or t < int(Store.save.best[key])): Store.save.best[key] = t   # (invincible on a replay: no record, 1.51.0)
+	_keep_record("t%d" % stage)
 	Store.persist(); Snd.play("clear")
 	_say(banner, ["스테이지 " + Store.STAGE_TAG[stage] + " 클리어", _way_out(why) + (("다시 하기라 보상 없음" + (" · 무적을 켠 판이라 기록 없음" if Store.no_record() else "")) if replay else "가방 " + Store.won(Store.save.money)), 2.5])
 	result = "clear"; _result_kind = "clear"; _result_t = 1.7
+
+## this clear put among its stage's records (or its mode's), in the owner's order (1.93.0: Store.rec_add; the fewest coins, and with
+## as many the fastest; the shortest time alone until then), and what the result sheet says of it: stats.rec, whose records;
+## stats.coins, the coins used in it; stats.rank, its place (0 the best; -1 none of those kept, or no record: 무적 on a replay,
+## 1.51.0); stats.record, a record beaten (1.74.0: none on a first clear)
+func _keep_record(key: String) -> void:
+	var had: bool = Store.save.best.has(key)
+	stats.rec = key; stats.coins = conts; stats.rank = -1 if Store.no_record() else Store.rec_add(key, conts, int(stats.time))
+	stats.record = had and int(stats.rank) == 0
 
 ## the clear banner's line before the bag: how you leave, as the ending then shows it (the browser game's: the lab's door, the
 ## ship's airlock, else the helicopter). Until 1.78.0 the lab and the ship's three parts said the helicopter's
@@ -675,12 +682,11 @@ func win_match() -> void:
 	if ended: return
 	ended = true; player.invuln = 1e9; Store.money_lock = null; Store.ivory_lock = null; Store.own_lock = null
 	var md = tm.mode if tm != null else rm.mode
-	var key: String = md.record_key(); var first: bool = not Store.save.best.has(key); var t := int(stats.time)
+	var key: String = md.record_key(); var first: bool = not Store.save.best.has(key)
 	var extra: int = md.bonus() if first else 0
 	if md is RealmMode and (md as RealmMode).clears() and not Store.save.cleared.has(stage): Store.save.cleared.push_back(stage); Store.save.cleared.sort()   # (6-2: the stage cleared, and the next opens)
 	Store.save.money += extra; stats.earned += extra
-	stats.record = not Store.no_record() and not first and t < int(Store.save.best[key])   # (1.74.0: the result sheet's new record)
-	if not Store.no_record() and (first or t < int(Store.save.best[key])): Store.save.best[key] = t   # (invincible on a replay: no record, 1.51.0)
+	_keep_record(key)
 	return_rentals(); Store.persist(); Snd.play("clear"); player.jet_end()
 	_say(banner, [md.win_title(), ("첫 승리 보너스 +" + Store.won(extra) if extra > 0 else (("무적을 켠 판이라 등급 기록과 토벌 보상 없음" if Store.no_record() else "토벌 보상은 연금술 공방에") if md is ModeRaid else ("다시 하기라 보상 없음" + (" · 무적을 켠 판이라 기록 없음" if Store.no_record() else "")))) + " · 가방 " + Store.won(Store.save.money), 2.6])
 	result = "clear"; _result_kind = "clear"; _result_t = 2.2

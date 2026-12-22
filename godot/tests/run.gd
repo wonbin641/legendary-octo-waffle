@@ -26,7 +26,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -196,6 +196,8 @@ func _only(names: String) -> void:
 			"lscreens": await _living_screens()   # (the living room's screens alone)
 			"lmusic": _living_music()   # (the living room's waltz alone)
 			"lfoes": _living_foes()   # (the living room's toys alone)
+			"records": await _records()
+	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
 ## the hand's letters: Jua cut down to the game's own (tools/make_toy_font.py), so a new word on the screen can want a letter
@@ -2552,19 +2554,19 @@ func _ready() -> void:
 	Store.save = Store.save0(); gm.begin(9); var toy: ToyRoom = w.toy
 	final_check("the toy room: a hundred toys in it, every toy gun in hand", toy != null and en.list.size() == 100 and g.loadout == Toys.ORDER and Store.stage_open(9))
 	var to_moved := Meta.move_gun("rocket", -1, true); var to_lay: Array = gm.layout(); var to_first := Meta.move_gun("pistol", -1, true); var to_last := Meta.move_gun("flame", 1, true)
-	check("the toy room's nine toy guns change order (keys 1-9) a place at a time, not past either end, and the save keeps it as an order of their own (1.76.0)",
+	final_check("the toy room's nine toy guns change order (keys 1-9) a place at a time, not past either end, and the save keeps it as an order of their own (1.76.0)",
 		to_moved and not to_first and not to_last and to_lay[6] == "rocket" and to_lay[7] == "lmg" and to_lay.size() == 9 and Store.save.get("toys") == to_lay, to_lay)
 	Store.save.toys = Toys.ORDER.duplicate(); g.reset(gm.layout())
 	# 1.76.0 (the owner's): the toy room no longer follows the weapon layout (무기 편성). Until 1.75.0 its guns' toys came first,
 	# so the free pistol in the layout's first slot kept the dart pistol on key 1; now any toy goes on any key
 	var lo_keep: Array = (Store.save.loadout as Array).duplicate(); Store.save.loadout = ["sniper", null, "rifle", null, "lmg", null, null]
 	gm.begin(9); var lo_toys: Array = g.loadout.duplicate(); var lo_cur := g.cur
-	check("stage 5 does not follow the weapon layout: the guns put in it change nothing there; its nine toys stand in their own order, and you start with the first (1.76.0)",
+	final_check("stage 5 does not follow the weapon layout: the guns put in it change nothing there; its nine toys stand in their own order, and you start with the first (1.76.0)",
 		lo_toys == Toys.ORDER and lo_cur == "pistol", [lo_toys, lo_cur])
 	for i in 3: Meta.move_gun("smg", -1, true)   # (the cap gun, 연발 딱총, from key 4 to key 1)
 	var lo_back := Meta.move_gun("smg", -1, true); var lo_sw := Meta.swap_toys("lmg", "pistol"); var lo_same := Meta.swap_toys("rifle", "rifle")
 	gm.begin(9); var lo_toys2: Array = g.loadout.duplicate(); var lo_cur2 := g.cur; g.switch_slot(1)
-	check("any toy goes on key 1: the cap gun moved there is the gun you start stage 5 with (the dart pistol no longer kept on 1); two toys change places (the rubber-band gatling and the dart pistol here); the weapon layout stays as it was (1.76.0)",
+	final_check("any toy goes on key 1: the cap gun moved there is the gun you start stage 5 with (the dart pistol no longer kept on 1); two toys change places (the rubber-band gatling and the dart pistol here); the weapon layout stays as it was (1.76.0)",
 		not lo_back and lo_sw and not lo_same and lo_toys2 == ["smg", "lmg", "shotgun", "rifle", "sniper", "gl", "pistol", "rocket", "flame"] and lo_cur2 == "smg" and g.pending == "lmg"
 		and Store.save.loadout == ["sniper", null, "rifle", null, "lmg", null, null], [lo_toys2, lo_cur2, g.pending, Store.save.loadout])
 	Store.save.loadout = lo_keep; Store.save.toys = Toys.ORDER.duplicate(); gm.begin(9); toy = w.toy
@@ -2806,7 +2808,7 @@ func _ready() -> void:
 	final_check("a toy the burning finishes is your kill", not fl_t.alive and gm.kills == fl_k0 + 1, [fl_t.alive, gm.kills - fl_k0])
 	var bu := _ui(); bu.game = gm; add_child(bu); bu._build_brief(); var bu_keep: Array = Store.toys()
 	Store.save.toys = ["flame", "shotgun", "rifle", "smg", "sniper", "gl", "pistol", "lmg", "rocket"]; bu.sel = 9; bu.br_gear.text = ""; bu.br_go.disabled = true; bu._brief_gear()
-	check("stage 5's briefing with the flamethrower (no gun of the shop's) moved onto key 1: its toy guns as ever, the one you start with named, and 출동 open (1.76.0)",
+	final_check("stage 5's briefing with the flamethrower (no gun of the shop's) moved onto key 1: its toy guns as ever, the one you start with named, and 출동 open (1.76.0)",
 		bu.br_gear.text.begins_with("장난감 무기 9종") and bu.br_gear.text.contains("1번 장난감 화염방사기") and not bu.br_go.disabled, bu.br_gear.text)
 	Store.save.toys = bu_keep; bu.free()
 	for id in ["rifle", "shotgun", "sniper", "smg", "rocket", "pistol"]:
@@ -5642,6 +5644,7 @@ func _ready() -> void:
 	await _living_screens()   # (1.90.0: stage 5-3's screens: the 작전 board, the enemy book, the first-met lines, the tactical map, the bar and the pendulum, U-01 to U-06)
 	_living_music()   # (1.90.0: stage 5-3's waltz, M-01 to M-12; the room's word to it and its own sounds, in a living room of its own)
 	_living_foes()   # (1.90.0: its toys, each kind's rules on the beat of the waltz)
+	await _records()   # (1.93.0: the records, the fewest coins first, of as many the fastest; on the docks of its own, last so the checks before keep their same draws)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -11046,7 +11049,7 @@ func _noshop() -> void:
 	add_child(ui); ui._build_menu(); ui._build_loadout(); ui._build_shop(); ui._build_pause(); ui.size = Vector2(1280, 720)
 	var foot: Array = ui.screens.pause.find_children("*", "Button", true, false).map(func(b): return (b as Button).text)
 	var four := ["계속하기", "지도", "무기 편성", "작전 포기"]
-	check("the pause has no 상점 (1.76.0, the owner's: nothing rented, bought or filled up in a fight): 계속하기, 지도, 무기 편성, 작전 포기, in that order",
+	final_check("the pause has no 상점 (1.76.0, the owner's: nothing rented, bought or filled up in a fight): 계속하기, 지도, 무기 편성, 작전 포기, in that order",
 		not foot.has("상점") and foot.filter(func(t): return four.has(t)) == four, foot)
 	var gm := Game.new(); gm.stage = 1; ui.game = gm; ui.guns = Guns.new(); ui.guns.reset(gm.layout()); ui.shop_ctx = 1
 	ui.in_stage = true; ui.cur = "pause"; ui.back_stack = []
@@ -11056,7 +11059,7 @@ func _noshop() -> void:
 	var opened := []
 	for from: String in ["menu", "brief", "over"]:
 		ui.cur = from; ui.back_stack = []; ui.screens.shop.visible = false; ui.open_sub("shop"); opened.push_back([ui.cur, ui.back_stack.duplicate(), ui.screens.shop.visible])
-	check("in a fight the shop does not open, whatever asks for it (nothing changes: the pause stays), and 무기 편성 has no 무기 대여; out of a fight it opens from the 메인메뉴, the briefing and the result, 무기 대여 back (1.76.0)",
+	final_check("in a fight the shop does not open, whatever asks for it (nothing changes: the pause stays), and 무기 편성 has no 무기 대여; out of a fight it opens from the 메인메뉴, the briefing and the result, 무기 대여 back (1.76.0)",
 		mid == ["pause", 0, false] and not rent_mid and rent_out and opened == [["shop", ["menu"], true], ["shop", ["brief"], true], ["shop", ["over"], true]], [mid, rent_mid, rent_out, opened])
 	ui.game = null; ui.queue_free(); reset_test_state()
 
@@ -12066,6 +12069,212 @@ func _cl_said(u: Ui) -> Array:
 		if n is Button: out.push_back("[%s]" % (n as Button).text)
 		elif n is Label: out.push_back((n as Label).text)
 	return out
+
+# ---------------- the records (1.93.0, the owner's C-1: "스테이지 깨면 기록에 가장 적게 쓴 코인으로 하고 코인이 같으면 빨리깬
+# 순으로 적어놔") ----------------
+## a stage's clears kept with the fewest coins first and, of as many, the fastest (Store.rec_add: the five best; best[key] the first
+## one's time), from the game's own clears and the coins used in them (Game._keep_record); saves from before them, an older game on
+## the same account, save codes, two devices; and where they are read: a clear's result sheet, the 메인메뉴's cell and the sheet it
+## opens. Alone too ("-- --only=records")
+func _records() -> void:
+	reset_test_state(); seed(1930)
+	var E := Store.COIN_EPOCH; var now := [float(E + 6) * 86400.0 + 3600.0]; Store.clock = func() -> float: return float(now[0])   # (2026-12-22, ten in the morning in Korea)
+	Store.settings.coinDev = "cc"
+	var text := func(key: String) -> String: return str((Store.save.rec as Dictionary).get(key, ""))
+	var best := func(key: String) -> int: return int((Store.save.best as Dictionary).get(key, -1))
+	# ---- the order: fewer coins, then faster, then the first to do it; the five best; best[key] the first one's time
+	Store.save = Store.save0(); Store.fix_save(); var steps: Array = []
+	for q: Array in [[2, 300], [0, 500], [0, 400], [1, 100], [0, 400], [3, 50], [1, 90]]:
+		steps.push_back([Store.rec_add("t1", q[0], q[1]), best.call("t1"), text.call("t1")])
+	check("1.93.0 (the owner's: \"가장 적게 쓴 코인으로 하고 코인이 같으면 빨리깬 순으로\"): a stage's records stand by the fewest coins used, and of as many by the fastest: a clear without a coin goes over a faster one with two, the fastest of all with three coins is none of the five kept; as good as one there already, it goes after it; best[key], what the rest of the game asks, is always the first one's time",
+		steps == [[0, 300, "2,300,6"], [0, 500, "0,500,6;2,300,6"], [0, 400, "0,400,6;0,500,6;2,300,6"], [2, 400, "0,400,6;0,500,6;1,100,6;2,300,6"], [1, 400, "0,400,6;0,400,6;0,500,6;1,100,6;2,300,6"],
+			[-1, 400, "0,400,6;0,400,6;0,500,6;1,100,6;2,300,6"], [3, 400, "0,400,6;0,400,6;0,500,6;1,90,6;1,100,6"]] and Store.REC_KEEP == 5, steps)
+	var was: String = text.call("t1"); var again: Dictionary = Store.save0(); again.merge(JSON.parse_string(JSON.stringify(Store.save)), true); Store.save = again; Store.fix_save(); Store.fix_save(); var back_same: Dictionary = (Store.save.rec as Dictionary).duplicate()
+	var junk := Store.rec_read("x;1;1,2,3,4;-1,5;2,1e3;0,12345678;?,70;1,60,4;1,61,-2;,;1,80,999999999"); var none := [Store.rec_read(5), Store.rec_read(null), Store.rec_read({}), Store.rec_read("")]
+	Store.save.rec = "gone"; Store.fix_save(); var mended: String = text.call("t1")
+	check("the records come back from the save as they were written, however often it is brought into shape; whatever else a player writes there goes (each a count or ?, seconds and a day, seven figures at most), and without them the best time alone stands",
+		was == "0,400,6;0,400,6;0,500,6;1,90,6;1,100,6" and back_same == {"t1": was} and junk == [{"c": -1, "t": 70, "d": 0}, {"c": 1, "t": 60, "d": E + 4}] and none == [[], [], [], []] and mended == "0,400", [was, back_same, junk, none, mended])
+	# ---- the game's own clears, on the docks of stage 1 (as _coin's): the coins used in the run, its time; 무적 on a replay keeps none
+	reset_test_state(); seed(1931); Store.settings.coinDev = "cc"; Store.save.coin = {"d0": E, "use": {}}; Store.fix_save()
+	var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; add_child(cam)
+	var w := World.new(); add_child(w); w.build_stage(1)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
+	var run := func(falls: int, secs: float) -> Array:   # (so many falls, each got up from with a coin, then the stage cleared)
+		gm.begin(1)
+		for i in falls:
+			pl.hp = 1.0; pl.invuln = 0.0; pl.hurt(50.0, pl.pos + Vector3(0, 0, -3)); gm.update(1.0 / 60.0); gm.use_coin()
+		gm.stats.time = secs; gm.finish()
+		return [gm.stats.coins, gm.stats.rank, gm.stats.record, best.call("t1"), text.call("t1")]
+	var runs: Array = [run.call(2, 250.0), run.call(0, 400.9), run.call(0, 300.0), run.call(1, 100.0)]
+	Store.settings.god = true; runs.push_back(run.call(0, 50.0)); var god_none: bool = Store.no_record(); Store.settings.god = false; runs.push_back(run.call(0, 300.0))
+	check("the game's own clears go in with the coins used in them and their whole seconds: the first (two coins, 4:10) is first and no record beaten; one without a coin, slower (6:40), beats it; faster still (5:00), too; the fastest of all with a coin (1:40) comes third and is no record; with 무적 on (a replay) none is kept; the same time again beats nothing",
+		runs == [[2, 0, false, 250, "2,250,6"], [0, 0, true, 400, "0,400,6;2,250,6"], [0, 0, true, 300, "0,300,6;0,400,6;2,250,6"], [1, 2, false, 300, "0,300,6;0,400,6;1,100,6;2,250,6"],
+			[0, -1, false, 300, "0,300,6;0,400,6;1,100,6;2,250,6"], [0, 1, false, 300, "0,300,6;0,300,6;0,400,6;1,100,6;2,250,6"]] and god_none and Store.save.cleared == [1], runs)
+	# (a team mode won: its own records, the time alone)
+	gm.stage = Store.ST_TOY; var wins: Array = []
+	for secs: float in [411.0, 380.0, 500.0]:
+		gm.tm = ToyMatch.create("rush"); gm.tm.game = gm; gm.ended = false; gm.conts = 0; gm.stats = {"shots": 0, "hits": 0, "kills": 0, "heads": 0, "earned": 0, "time": secs}; gm.replay = Store.save.best.has("t9r"); gm.win_match()
+		wins.push_back([gm.stats.rec, gm.stats.rank, gm.stats.record, best.call("t9r"), text.call("t9r")])
+	gm.tm = null; gm.stage = 1
+	check("a team mode won goes among its own records, the fastest first (no coin can be used in one)",
+		wins == [["t9r", 0, false, 411, "0,411,6"], ["t9r", 0, true, 380, "0,380,6;0,411,6"], ["t9r", 2, false, 380, "0,380,6;0,411,6;0,500,6"]], wins)
+	# ---- a save from before the records: its best times go in, their coins none where that is sure, else not known
+	var old := {"t1": 201, "t5": 90, "t9r": 300, "t10": 640, "r13": 3, "t18": 50}
+	var from := func(coin: Dictionary, m := "hard", rec = null, b: Dictionary = old) -> Array:
+		Store.save = Store.save0(); Store.save.mode = m; Store.save.best = b.duplicate(); Store.save.coin = {"d0": E, "use": {}}.merged(coin, true)
+		if rec == null: Store.save.erase("rec")
+		else: Store.save.rec = (rec as Dictionary).duplicate()
+		Store.fix_save(); return [Store.save.rec, Store.save.best]
+	var T := 1797346800000 + 5000; var logged := {"use": {"aa": 2}, "log": [[T, 1, "fh"], [T + 9000, 2, "fe"]]}
+	var o_none: Array = from.call({}); var o_dark: Array = from.call({"use": {"aa": 1}}); var o_log: Array = from.call(logged); var o_easy: Array = from.call(logged, "easy"); var o_paid: Array = from.call({"buy": {"y7" + "a".repeat(24): 3}, "spent": {"aa": 1}})
+	check("a save from before 1.93.0 keeps its best times as each stage's first record: without a coin where none was ever used, or where the coin history (1.91.0) has every one of them and none there in that mode; else not known (?); where no coin can be used (a team mode, 6-1's swap mode) none; best as it was, ranks and a stage that is no more (5-2 the yard) left alone",
+		o_none == [{"t1": "0,201", "t5": "0,90", "t9r": "0,300", "t10": "0,640"}, old] and o_dark == [{"t1": "?,201", "t5": "?,90", "t9r": "0,300", "t10": "0,640"}, old]
+		and o_log == [{"t1": "?,201", "t5": "0,90", "t9r": "0,300", "t10": "0,640"}, old] and o_easy == [{"t1": "0,201", "t5": "0,90", "t9r": "0,300", "t10": "0,640"}, old] and o_paid[0].t1 == "?,201", [o_none, o_dark, o_log, o_easy, o_paid])
+	# ---- an older game on the same account (the 1.81.0 phone app; it keeps rec as it is and lowers best by the time alone)
+	var kept := {"t1": "0,300,2;1,200,3"}; var used := {"use": {"aa": 1}}
+	var a_same: Array = from.call(used, "hard", kept, {"t1": 300}); var a_fast: Array = from.call(used, "hard", kept, {"t1": 250}); var a_tie: Array = from.call(used, "hard", kept, {"t1": 200})
+	var a_sure: Array = from.call({}, "hard", {"t1": "0,300,2"}, {"t1": 250}); var a_slow: Array = from.call({}, "hard", {"t1": "0,300,2;0,310,2"}, {"t1": 400}); var a_gone: Array = from.call({}, "hard", kept, {})
+	check("an older game on the same account lowers the best time alone: a time none of the records has goes in among them (its coins not known: after those without a coin, before those with one), and the first record is the best again; one of them already: nothing new; surely without a coin: first; a best time slower than them all, as no game leaves it, stands alone; nothing won, no records",
+		a_same == [kept, {"t1": 300}] and a_fast == [{"t1": "0,300,2;?,250;1,200,3"}, {"t1": 300}] and a_tie == [kept, {"t1": 300}] and a_sure == [{"t1": "0,250;0,300,2"}, {"t1": 250}] and a_slow == [{"t1": "0,400"}, {"t1": 400}] and a_gone == [{}, {}], [a_same, a_fast, a_tie, a_sure, a_slow, a_gone])
+	# ---- a save code: the best times alone; the other mode's records stay
+	from.call({}, "hard", {"t1": "0,300,2;1,200,3", "t9r": "0,99,2"}, {"t1": 300, "t9r": 99, "t2": 77}); var code: String = SaveCode.encode(Store.save)
+	Store.set_mode("easy"); Store.rec_add("t1", 0, 60); Store.replace_save(SaveCode.decode(code)); var c_in: Dictionary = (Store.save.rec as Dictionary).duplicate(); var c_best := int(Store.save.best.t1); Store.rec_add("t1", 1, 10); var c_one: String = text.call("t1")
+	Store.set_mode("hard"); var c_hard: Dictionary = (Store.save.rec as Dictionary).duplicate(); Store.replace_save(); var c_wiped := [Store.save.rec, Store.save.best]
+	check("a save code brings the best times alone, the coins they took not known; the other mode's records stay its own; the progress wiped, no records",
+		c_in == {"t1": "?,300", "t2": "?,77"} and c_best == 300 and c_one == "?,300;1,10,6" and c_hard == {"t1": "0,300,2;1,200,3", "t9r": "0,99,2", "t2": "0,77"} and c_wiped == [{}, {}], [c_in, c_best, c_one, c_hard, c_wiped])
+	# ---- the account: two devices that made different things of an old time's coins are not asked which to keep; a new record is new progress
+	var dev := func(coin: Dictionary, rec = null, b: Dictionary = {"t1": 201}) -> Dictionary: from.call(coin, "hard", rec, b); return Store.save.duplicate(true)
+	var d_sure: Dictionary = dev.call({}); var d_dark: Dictionary = dev.call(used); var d_new: Dictionary = dev.call({}, {"t1": "0,201;0,250,6"}); var d_old: Dictionary = d_sure.duplicate(true); d_old.erase("rec")
+	var d_far: Dictionary = dev.call({}, {"t1": "0,201;1,150,6"}, {"t1": 201}); var d_far2: Dictionary = dev.call(used, {"t1": "?,201;1,150,6"}, {"t1": 201})
+	check("two devices on one account that made different things of an old time's coins (one knows no coin was ever used) hold the same progress, as does the save as 1.92.0 wrote it: nothing to ask the player; a clear more is new progress",
+		Cloud.same(d_sure, d_dark) and Cloud.same(d_old, d_dark) and Cloud.same(d_far, d_far2) and not Cloud.same(d_sure, d_new) and not Cloud.same(d_sure, d_far), [Store.by_mode(d_sure).hard.rec, Store.by_mode(d_dark).hard.rec, Store.by_mode(d_new).hard.rec])
+	# ---- the names: every mode's own key is in its stage's list, under its name; coins where the game lets you go on with one
+	var keys_bad: Array = []; var all_keys: Array = []; var with_coins: Array = []
+	for s: int in Store.playable():
+		for k: Array in Ui.rec_keys(s):
+			if all_keys.has(k[0]) or not Store._rec_key(k[0]): keys_bad.push_back(k)
+			all_keys.push_back(k[0])
+			if Store.rec_coins(k[0]): with_coins.push_back(k[0])
+	var named := func(s: int, key: String, name_: String) -> void:
+		if not Ui.rec_keys(s).has([key, name_]): keys_bad.push_back([s, key, name_, Ui.rec_keys(s)])
+	for k: String in ["rush", "escort", "freeze"]: named.call(Store.ST_TOY, ToyMatch.create(k).mode.record_key(), str(ToyMatch.NAMES[k]))
+	for k: String in Realm.MODES: named.call(Store.ST_ELF, Realm.create(k).mode.record_key(), str(Realm.NAMES[k]))
+	for k: String in ["sanctum", "siege"]: named.call(Store.ST_ALTAR, Realm.create(k, true).mode.record_key(), str(Realm.NAMES[k]))
+	for r: String in Races.ORDER:
+		var pm: ModePlain = Realm.create("plain").mode; pm.mine = r; named.call(Store.ST_PLAIN, pm.record_key(), str(Races.R[r].name))
+		var pc: ModePlain = Realm.create("plain", true).mode; pc.mine = r; named.call(Store.ST_ALTAR, pc.record_key(), "건물 소환전 · " + str(Races.R[r].name))
+	for k: String in RaidLoot.DIFF_ORDER:
+		var rd: ModeRaid = Realm.create("raid").mode; rd.diff = k; named.call(Store.ST_ROAD, rd.record_key(), str(RaidLoot.DIFF[k].name))
+	check("every way to clear a stage has its records under its own name: stage 5's and 6-1's modes, 6-2's four peoples, 6-A's three difficulties, 6-B's battles (34 lists); coins in them only on the stages you clear on your own (15: not 6-1's swap mode, its four peoples are its lives)",
+		keys_bad.is_empty() and all_keys.size() == 34 and with_coins == ["t1", "t6", "t5", "t2", "t3", "t7", "t8", "t4", "t14", "t15", "t9", "t17", "t19", "t20", "t16"], [keys_bad, all_keys.size(), with_coins])
+	# ---- the server takes 16 KB of a save: both modes' progress full, every list of records full and the coins' record as full as it gets
+	var guns: Array = Weapons.LIST.keys().filter(func(id): return id != "pistol")
+	var big: Dictionary = Store.save0(); big.money = 999999999; big.cleared = Array(Store.STAGE_ORDER).duplicate(); big.owned = guns.duplicate(); big.rented = guns.duplicate(); big.loadout = ["pistol"] + guns.slice(0, 6); big.items = {"helmet": 1, "vest": 10, "jet": 1, "ivory": 63}; big.mite = "spared"
+	for id in Weapons.LIST: big.custom[id] = {"sight": Custom.PARTS.sight.list[-1].id, "muzzle": Custom.PARTS.muzzle.list[-1].id, "under": Custom.PARTS.under.list[-1].id, "paint": Custom.PAINTS[-1].id}
+	big.raid = {"mat": {"heart": 99999, "shard": 99999, "sulfur": 99999}, "coins": 9999999, "relics": RaidLoot.RELICS.keys(), "looks": RaidLoot.LOOKS.keys(), "wear": RaidLoot.LOOKS.keys(), "boxes": 99,
+		"titles": RaidLoot.TITLES.keys(), "title": RaidLoot.TITLES.keys()[0], "cleared": RaidLoot.DIFF.keys(), "feats": RaidLoot.FEATS.keys() + RaidLoot.TITLES.keys(), "runs": 99999, "ward": "dwarf"}
+	for k: String in all_keys: big.rec[k] = ";".join(PackedStringArray(range(5).map(func(i): return "%d,%d,%d" % [10 + i, 5990 + i, 3650 + i]))); big.best[k] = 5990   # (ten coins and more, over an hour and a half, ten years on)
+	for k: String in RaidLoot.DIFF_ORDER: big.best[RaidLoot.rank_key(k)] = 4
+	Store.save = Store.save0(); Store.replace_save(big.duplicate(true)); Store.set_mode("easy" if Store.mode() == "hard" else "hard"); Store.replace_save(big.duplicate(true))
+	var cn := {"d0": E, "use": {}, "spent": {}, "buy": {}, "log": [], "t0": 0}
+	for i in 100: (cn.log as Array).push_back([1797346800000 + i * 1000, 15, "bh"])
+	for i in 16: cn.use["%012x" % (i + 0xabcdef000)] = 999; cn.spent["%012x" % (i + 0xabcdef000)] = 99
+	for i in 64: cn.buy["y7%024x" % (i + 0xabcdef)] = 100
+	Store.save.coin = cn; Store.fix_save(); var big_rec: int = JSON.stringify(Store.save.rec).length(); var big_n: int = JSON.stringify(Store.stored()).to_utf8_buffer().size()
+	check("…and all of it goes in the 16 KB the account's server takes of a save: both modes with every stage, gun, part and spoil, five records in each of their 34 lists, 100 coins used, 16 devices and 64 orders",
+		big_n < 16384 and (Store.save.rec as Dictionary).size() == 34 and str(Store.save.rec.t16pelf).count(";") == 4 and (Store.save.coin.log as Array).size() == 100, "%d bytes, a mode's records %d" % [big_n, big_rec])
+	await _records_screens(gm)
+	cam.queue_free(); w.queue_free(); en.queue_free(); pr.queue_free(); fxn.queue_free(); lt.queue_free()
+	Store.clock = Callable(); reset_test_state()
+
+## a list of records as drawn: each row its words, "*" after this clear's
+func _rec_said(box: Node) -> Array:
+	return box.find_children("*", "PanelContainer", true, false).map(func(r: Node) -> String:
+		return " | ".join(r.find_children("*", "Label", true, false).map(func(l): return (l as Label).text)) + (" *" if r.get_meta("now") else ""))
+
+## where the records are read, at every size the touch rules name: a clear's result sheet, the 메인메뉴's cell, the sheet it opens
+func _records_screens(gm: Game) -> void:
+	var E := Store.COIN_EPOCH; Store.save = Store.save0(); Store.save.money = 123000; Store.save.cleared = Array(Store.playable()); Store.save.coin = {"d0": E, "use": {"aa": 9}}
+	var put := func(key: String, t: String) -> void: Store.save.rec[key] = t; Store.save.best[key] = int(Store.rec_read(t)[0].t)
+	var full := "0,212,5;0,245,3;?,201;1,188,2;12,3725,6"; put.call("t1", full)
+	put.call("t9r", "0,411,5"); put.call("t13", "0,712,1"); Store.save.best["r13"] = 3; put.call("t16", "2,1300,1;3,1210,0"); put.call("t16sa", "0,800,4")
+	for r: String in Races.ORDER: put.call("t16p" + r, "0,900,1;0,950,2;0,1000,3;0,1001,3;0,1002,3"); put.call("t11" + r, "0,%d,4" % (1100 - 10 * Races.ORDER.find(r)))
+	Store.fix_save()
+	var u := _ui(); u.game = gm; u.guns = gm.guns
+	u.on_settings = func() -> void: pass
+	add_child(u); u.build()
+	u.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT); u.size = Vector2(1280, 720); u.safe = [0.0, 0.0, 0.0, 0.0]; u.is_touch = false
+	# ---- the 메인메뉴: the best record in its cell, and the way to the stage's records
+	var cell := func(s: int) -> Array: u.sel = s; u.refresh_menu(); return [u.d_best.text, u.d_rec.disabled, u.d_rec_more.visible]
+	u.show_screen("menu"); var cells := [cell.call(1), cell.call(9), cell.call(11), cell.call(13), cell.call(16), cell.call(2)]
+	u.sel = 1; u.refresh_menu(); u.d_rec.pressed.emit(); var o_cur: String = u.cur; var o_rows := _rec_said(u.rc_body); var o_words: Array = u.rc_body.find_children("*", "Label", true, false).slice(0, 4).map(func(l): return (l as Label).text)
+	u.back(); var o_back: String = u.cur; u.sel = 9; u.refresh_menu(); u.d_rec.pressed.emit(); var o_toy := _rec_said(u.rc_body); u.back(); u.sel = 16; u.refresh_menu(); u.d_rec.pressed.emit()
+	var o_heads: Array = u.rc_body.get_children().filter(func(n): return n.has_meta("rec")).map(func(n): return [(n.get_child(0).get_child(0) as Label).text, (n.get_child(0).get_child(1) as Label).text, n.get_child_count() - 1]); u.back()
+	check("the 메인메뉴's 최고 기록 (최단 기록 until 1.93.0): the picked stage's first record, its coins and its time (the time alone where none can be used; 6-2's the fastest of its peoples'), pressed, the stage's records: 기록, each with its place, its coins (— not known), its time and its day in Korea; stage 5's and 6-B's by their modes; closed, back to the 메인메뉴; a stage without one has nothing to press",
+		cells == [["코인 0개 · 3:32", false, true], ["—", false, true], ["17:50", false, true], ["11:52", false, true], ["코인 2개 · 21:40", false, true], ["—", true, false]] and o_cur == "records" and o_back == "menu"
+		and o_words == ["스테이지 1  ·  하드모드", "컨테이너 부두", "순위", Ui.REC_RULE] and o_rows == ["1위 | 0개 | 3:32 | 12월 21일", "2위 | 0개 | 4:05 | 12월 19일", "3위 | — | 3:21 | 예전 기록", "4위 | 1개 | 3:08 | 12월 18일", "5위 | 12개 | 62:05 | 12월 22일"]
+		and o_toy == ["1위 | 6:51 | 12월 21일"] and o_heads == [["총을 든 나 혼자", Ui.REC_RULE, 2], ["성소 각인전", Ui.REC_RULE_T, 1], ["건물 소환전 · 엘프", Ui.REC_RULE_T, 5], ["건물 소환전 · 드워프", Ui.REC_RULE_T, 5], ["건물 소환전 · 오크", Ui.REC_RULE_T, 5], ["건물 소환전 · 악마", Ui.REC_RULE_T, 5]],
+		[cells, o_cur, o_words, o_rows, o_back, o_toy, o_heads])
+	# ---- the result sheet: this clear marked in its place
+	var clear_ := func(key: String, coins: int, secs: float, stage := 1) -> void:
+		put.call("t1", full); gm.stage = stage; gm.conts = coins; gm.replay = true; gm.stats = {"shots": 300, "hits": 191, "kills": 100, "heads": 41, "earned": 240000, "time": secs}; gm._keep_record(key); u.show_result("clear")
+	clear_.call("t1", 0, 199.0); var r_new := _rec_said(u.ov.recs); var r_due: bool = u._record_due > 0.0
+	clear_.call("t1", 1, 180.0); var r_mid := _rec_said(u.ov.recs); var r_not: bool = u._record_due < 0.0
+	clear_.call("t1", 14, 300.0); var r_out := _rec_said(u.ov.recs)
+	Store.god_run = true; clear_.call("t1", 0, 100.0); var r_god := _rec_said(u.ov.recs); Store.god_run = false
+	u.show_result("dead"); var r_fell: bool = (u.ov.recs as Control).visible
+	check("a clear's result sheet has the stage's records in the owner's order, that clear marked 이번 in its place (a record beaten: 이번 · 새 기록, with its sound as before); one that is none of the five has a row of its own under them (5위 밖), as has a replay with 무적 on, which is not kept; a fall has none",
+		r_new == ["1위 | 0개 | 3:19 | 이번 · 새 기록 *", "2위 | 0개 | 3:32 | 12월 21일", "3위 | 0개 | 4:05 | 12월 19일", "4위 | — | 3:21 | 예전 기록", "5위 | 1개 | 3:08 | 12월 18일"] and r_due
+		and r_mid == ["1위 | 0개 | 3:32 | 12월 21일", "2위 | 0개 | 4:05 | 12월 19일", "3위 | — | 3:21 | 예전 기록", "4위 | 1개 | 3:00 | 이번 *", "5위 | 1개 | 3:08 | 12월 18일"] and r_not
+		and r_out.size() == 6 and r_out[4] == "5위 | 12개 | 62:05 | 12월 22일" and r_out[5] == "— | 14개 | 5:00 | 이번 · 5위 밖 *" and r_god.size() == 6 and r_god[0] == "1위 | 0개 | 3:32 | 12월 21일" and r_god[5] == "— | 0개 | 1:40 | 이번 · 무적이라 기록 안 함 *" and not r_fell, [r_new, r_mid, r_out, r_god, r_fell])
+	# (a row comes in after another; the look over the screen, and 움직임 줄이기, have them there at once)
+	clear_.call("t1", 0, 199.0); var in_rows: Array = (u.ov.recs as Node).find_children("*", "PanelContainer", true, false); var in_was: bool = in_rows.all(func(r): return (r as Control).modulate.a == 0.0)
+	u.settle_motion(); var in_now: bool = in_rows.all(func(r): return (r as Control).modulate.a == 1.0)
+	u.calm = true; clear_.call("t1", 0, 199.0); var in_calm: bool = (u.ov.recs as Node).find_children("*", "PanelContainer", true, false).all(func(r): return (r as Control).modulate.a == 1.0); u.calm = false
+	check("the records come in one after another as the sheet opens; with 움직임 줄이기 on they are there at once; three on a very low screen, this clear always among them (rec_pick)",
+		in_was and in_now and in_calm and Ui.rec_pick(5, 3, 3) == [0, 2, 3] and Ui.rec_pick(5, 1, 3) == [0, 1, 2] and Ui.rec_pick(2, 1, 3) == [0, 1] and Ui.rec_pick(5, 4, 4) == [0, 1, 3, 4] and Ui.rec_pick(5, -1, 4) == [0, 1, 2, 3], [in_was, in_now, in_calm])
+	# ---- at every size the touch rules name: nothing off the screen, squeezed, cut short or too small; the whole list in sight on the result sheet
+	var sizes := [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0], true, 1.0],
+		[Vector2(915, 572), [0.0, 0.0, 0.0, 0.0], true, 1.4], [Vector2(1280, 720), [0.0, 0.0, 0.0, 0.0], false, 1.0], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0], true, 1.0]]
+	var bad: Array = []; var seen := [0]; var cards_bad: Array = []; var cards: Array = []
+	var look := func(z: Array, key: String, what: String) -> void:
+		var a := _cs_look(u, z[0], z[1], key)
+		for n in u.screens[key].find_children("*", "Label", true, false):
+			var l := n as Label
+			if not l.is_visible_in_tree() or l.text == "": continue
+			var fs := l.get_theme_font_size("font_size")
+			if fs < 11: a.push_back("small " + u._who(l))
+			if l.autowrap_mode == TextServer.AUTOWRAP_OFF and u._tw(l.get_theme_font("font"), l.text, fs) > l.size.x + 1.0 and not str(u._who(l)).contains("관제"): a.push_back("cut " + u._who(l) + " %d > %d" % [u._tw(l.get_theme_font("font"), l.text, fs), l.size.x])
+		if key == "over":
+			var sc := (u.ov.cols as Control).get_parent() as Control
+			for r: Control in (u.ov.recs as Node).find_children("*", "PanelContainer", true, false):
+				if not sc.get_global_rect().grow(0.5).encloses(r.get_global_rect()): a.push_back("out of sight %s" % u._rs(r.get_global_rect()))
+				else: seen[0] += 1
+		if not a.is_empty(): bad.push_back([z[0], z[1], what, a])
+	for z: Array in sizes:
+		u.size = z[0]; u.safe = z[1]; u.is_touch = z[2]; u.zoom = z[3]; u.layout()
+		u.show_screen("menu")
+		for line: String in Store.STAGE_ORDER.map(func(s: int) -> String: return str(u._status(s)[1])) + ["잠김 · 4-2 클리어 후", "클리어 · 종족 1/4", "클리어 62:05", "도전 가능", "준비 중"]:   # (the board's cards)
+			var said_ := u.card_line(line, float(u.geo.w))
+			if u._tw(u.f_mono, said_, 11) > float(u.geo.w) - 6.0: cards_bad.push_back([z[0], u.geo.w, said_])
+			if line == "클리어 · 종족 4/4": cards.push_back([roundi(float(u.geo.w)), said_])
+		for s: int in [1, 16, 11, 9]:
+			u.sel = s; u.refresh_menu(); await get_tree().process_frame
+			var room := u.d_best.size.x; var need := u._tw(u.f_bold, u.d_best.text, u.d_best.get_theme_font_size("font_size"))
+			if need > room + 1.0 or u.d_rec.size.y < 44.0 or u.d_rec.size.x < 44.0 or u.d_best.get_theme_font_size("font_size") < 11 or not u.detail.get_global_rect().encloses(u.d_rec.get_global_rect()): bad.push_back([z[0], "cell", s, need, room, u.d_rec.size])
+		for s: int in [1, 16]:
+			u.show_screen("menu"); u.sel = s; u.open_records(); await get_tree().process_frame; await get_tree().process_frame; look.call(z, "records", "records %d" % s); u.back()
+		for q: Array in [["t1", 0, 199.0], ["t1", 1, 180.0], ["t1", 14, 300.0]]:
+			clear_.call(q[0], q[1], q[2]); await get_tree().process_frame; await get_tree().process_frame; look.call(z, "over", "over %s" % str(q))
+		Store.god_run = true; clear_.call("t1", 0, 100.0); await get_tree().process_frame; await get_tree().process_frame; look.call(z, "over", "over 무적"); Store.god_run = false
+	check("the records at every size the touch rules name (a phone 915 x 412, a Galaxy 780 x 360, a low phone 740 x 320, a tablet zoomed 915 x 572, a computer 1280 x 720, a camera hole 32 left and 24 right): the 메인메뉴's cell a finger's size and its line whole in it; the records' sheet and the result sheet with nothing off the screen, squeezed, cut short, under 44 px to press or in letters under 11; on the result sheet every row in sight without scrolling",
+		bad.is_empty() and seen[0] >= 6 * 4 * 4, [seen[0], bad])
+	check("a stage's card on the 작전 경로 board says its state whole at every size: 6-2's, taken by all four peoples, 종족 4/4 where 클리어 · 종족 4/4 has no room (its end was cut off until 1.93.0), a locked one's 4-2 후 for 잠김 · 4-2 클리어 후",
+		cards_bad.is_empty() and cards.size() == 6 and cards.any(func(c): return c[1] == "종족 4/4") and u.card_line("클리어 · 종족 4/4", 200.0) == "클리어 · 종족 4/4" and u.card_line("잠김 · 4-2 클리어 후", 60.0) == "4-2 후", [cards_bad, cards])
+	u.free(); gm.stage = 1; await get_tree().process_frame
 
 ## stage 1 as the owner's file draws it (1.82.0, B-69: the owner's "스테이지1맵 이 첨부파일대로 해. 최고화질로 해." with the
 ## file Stage1_Map_Ultra.md; YardUltra): its night built once and shown there alone, its ten lamp lights, its pictures and

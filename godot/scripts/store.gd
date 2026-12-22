@@ -54,7 +54,7 @@ var own_lock = null
 
 static func save0() -> Dictionary:
 	return {"v": 4, "money": 0, "cleared": [], "best": {}, "loadout": ["pistol", null, null, null, null, null, null], "rented": [], "owned": [], "items": {"helmet": 0, "vest": 0, "jet": 0, "ivory": 0}, "custom": {},
-		"raid": RaidLoot.blank(), "mite": ""}   # (6-A's spoils: the materials, coins, relics, looks and titles; and how 4-3's 응애 was left, "spared"
+		"rec": {}, "raid": RaidLoot.blank(), "mite": ""}   # (rec: the records in their order, 1.93.0: rec_add; 6-A's spoils: the materials, coins, relics, looks and titles; and how 4-3's 응애 was left, "spared"
 		# or "killed", for it to come back elsewhere one day: neither in the save code. The toy room's order, toys, is not
 		# here: fix_save puts it in, from what a save of 1.75.0 or before held if it is one, so a save laid over this keeps it)
 
@@ -248,6 +248,7 @@ func fix_save() -> void:
 	var c_new: bool = not (save.get("coin") is Dictionary and (save.coin.get("d0") is float or save.coin.get("d0") is int))
 	save.coin = coin_fix(save.get("coin"), today())   # (the coins: 1.80.0; a save from before has none, and its player gets COIN_START today)
 	if c_new: save.coin["t0"] = int(floor(now_unix()))   # (when they began, to the second: the coin history's, 1.91.0)
+	_rec_fix()   # (the records, 1.93.0: once whose progress this is and the coins used are known)
 	save.v = 4
 
 ## the toy room's nine toy guns in key order (1-9), as you put them in 무기 편성 (1.76.0, the owner's: "무기 편성에서 직접
@@ -323,7 +324,13 @@ func replace_save(d := {}) -> void:
 		if save.has(k): keep[k] = save[k]
 	save = save0(); save.merge(d, true)
 	for k in SHARED: save.erase(k)
-	save.merge(keep, true); fix_save(); persist()
+	save.merge(keep, true)
+	if not (d.get("rec") is Dictionary):   # (a save code keeps the times alone: the coins they took are not known, 1.93.0)
+		save.rec = {}
+		if save.best is Dictionary:
+			for k in save.best:
+				if _rec_key(k) and (save.best[k] is int or save.best[k] is float) and is_finite(float(save.best[k])): save.rec[k] = rec_text([{"c": -1 if rec_coins(k) else 0, "t": int(save.best[k]), "d": 0}])
+	fix_save(); persist()
 ## a save's progress mode by mode, each as the game holds it once loaded: {"easy": {...}, "hard": {...}} (Cloud compares these:
 ## the mode chosen, and which mode's is at the top, are not progress)
 func by_mode(d: Dictionary) -> Dictionary:
@@ -340,7 +347,7 @@ func by_mode(d: Dictionary) -> Dictionary:
 		fix_save(); got[m] = progress()
 	save = keep
 	var out := {}
-	for m in MODES: out[m] = got[m]
+	for m in MODES: _rec_alike(got[m]); out[m] = got[m]
 	return out
 ## the mode in play's progress: everything in the save but what the modes share (SHARED)
 func progress() -> Dictionary:
@@ -557,6 +564,91 @@ static func coin_history(c: Dictionary, day: int, orders: Array = []) -> Array:
 	return out
 ## seconds till the next free coin: the next midnight in Korea
 func coin_wait() -> int: return maxi(1, (today() + 1) * 86400 - 9 * 3600 - int(floor(now_unix())))
+
+# ---------------- 기록 (1.93.0, the owner's) ----------------
+## The owner's C-1: "스테이지 깨면 기록에 가장 적게 쓴 코인으로 하고 코인이 같으면 빨리깬 순으로". A stage's records are its
+## clears in that order: the fewest coins used in it first (Game.conts), and of those with as many, the fastest. Until then the
+## record was the shortest time alone, which a few coins could buy. rec keeps the REC_KEEP best of each stage, and of each mode
+## won, by its record's key ("t1"; a team mode's "t9r"; 6-A's 악몽 "t13n"), the best first; 이지모드 and 하드모드 each their own, as
+## all progress. Where no coin can be used (the battles: rec_coins) that is the fastest first, as it was.
+## best[key] stays, the first record's time: the whole game asks it whether a thing was won before, and an older game (the 1.81.0
+## phone app on the same account) reads it and lowers it. A time in it that none of the records has (an older game's, one from
+## before 1.93.0) goes in among them, its coins 0 where surely none was used (_no_coin_in), else not known.
+## A record is text, "coins,seconds,day" (the day counted from COIN_EPOCH, in Korea), ";" between them: small, for the account's
+## server takes 16 KB of a save, and written alike by every device. "?" for coins not known: such a clear stands after those with
+## none and before those with one; no day, a clear from before the days were kept
+const REC_KEEP := 5
+static func rec_read(v) -> Array:
+	var out: Array = []
+	if not (v is String): return out
+	var num := func(t: String) -> bool: return t.length() <= 7 and t.is_valid_int() and int(t) >= 0
+	for one: String in (v as String).split(";", false):
+		var p := one.split(",")
+		if p.size() < 2 or p.size() > 3 or not (p[0] == "?" or num.call(p[0])) or not num.call(p[1]) or (p.size() == 3 and not num.call(p[2])): continue
+		out.push_back({"c": -1 if p[0] == "?" else int(p[0]), "t": int(p[1]), "d": COIN_EPOCH + int(p[2]) if p.size() == 3 else 0})
+	out.sort_custom(rec_before)
+	return out.slice(0, REC_KEEP)
+static func rec_text(L: Array) -> String:
+	return ";".join(PackedStringArray(L.map(func(e: Dictionary) -> String:
+		return ("?" if int(e.c) < 0 else str(int(e.c))) + "," + str(int(e.t)) + ("," + str(int(e.d) - COIN_EPOCH) if int(e.d) >= COIN_EPOCH else ""))))
+## whether a clear stands before another in the records: fewer coins, or as many and faster, or as fast and earlier
+static func rec_before(a: Dictionary, b: Dictionary) -> bool:
+	var ca := 1 if int(a.c) < 0 else int(a.c) * 2; var cb := 1 if int(b.c) < 0 else int(b.c) * 2   # (not known: between none and one)
+	if ca != cb: return ca < cb
+	return int(a.t) < int(b.t) or (int(a.t) == int(b.t) and int(a.d) < int(b.d))
+## a time's key in best (not a rank's, "r13"), of a stage there is
+static func _rec_key(k) -> bool: return k is String and (k as String).begins_with("t") and STAGE_TAG.has((k as String).substr(1).to_int())
+## whether coins can be used where a record of this key is made (Game.can_continue): on a stage on your own, not in stage 5's team
+## modes, 6-1's swap mode nor the battles
+static func rec_coins(key: String) -> bool:
+	var n := key.substr(1)
+	return n.is_valid_int() and STAGE_TAG.has(int(n)) and (realm(int(n)) == "" or int(n) == ST_ALTAR)
+## the records of a stage or a mode, the best first: each {c: the coins used in it (-1 not known), t: its seconds, d: its day in
+## Korea (kst_day; 0 not known)}; none where it was never won
+func records(key: String) -> Array:
+	var b = (save.best as Dictionary).get(key) if save.get("best") is Dictionary else null
+	if not ((b is int or b is float) and is_finite(float(b)) and float(b) >= 0.0): return []
+	var rc = save.get("rec"); var L := rec_read((rc as Dictionary).get(key) if rc is Dictionary else null); var t := int(b)
+	if L.any(func(e: Dictionary) -> bool: return int(e.t) == t): return L
+	if not L.is_empty() and t > int(L[0].t): L = []   # (slower than the first of them, as no game leaves it: they are not this save's)
+	L.push_back({"c": 0 if _no_coin_in(key) else -1, "t": t, "d": 0}); L.sort_custom(rec_before)
+	return L.slice(0, REC_KEEP)
+## a stage cleared or a mode won now, with so many coins used in it and in so many seconds, put in its place among the records: its
+## place, 0 the best; -1, none of those kept. (As good as one there already, it goes after it: the first to do it stands)
+func rec_add(key: String, used: int, secs: int) -> int:
+	var L := records(key); var one := {"c": maxi(0, used), "t": maxi(0, secs), "d": today()}; var at := 0
+	while at < L.size() and not rec_before(one, L[at]): at += 1
+	if at >= REC_KEEP: return -1
+	L.insert(at, one); _rec_put(key, L.slice(0, REC_KEEP))
+	return at
+func _rec_put(key: String, L: Array) -> void:
+	if not (save.get("rec") is Dictionary): save.rec = {}
+	save.rec[key] = rec_text(L); save.best[key] = int(L[0].t)
+## the records brought into shape with the save (fix_save): those of what was won, and best in step with them
+func _rec_fix() -> void:
+	var out := {}
+	for k in save.best.keys():
+		if not _rec_key(k): continue
+		var L := records(k)
+		if not L.is_empty(): out[k] = rec_text(L); save.best[k] = int(L[0].t)
+	save.rec = out
+## whether the clears of a stage so far, in the mode in play, surely took no coin: none used at all, or every one used is in the
+## history (1.91.0) and none of them there. (Coins used before 1.91.0 have no place kept: with one of those, nobody knows)
+func _no_coin_in(key: String) -> bool:
+	if not rec_coins(key): return true
+	var c := coin_fix(save.get("coin"), today()); var lg: Array = c.get("log", [])
+	if coin_used(c) + _sum(c.get("spent")) + _sum(c.get("tspent")) > lg.size(): return false
+	var st := key.substr(1).to_int(); var m := "h" if mode() == "hard" else "e"
+	return not lg.any(func(e: Array) -> bool: return (int(e[1]) == st or int(e[1]) == 0) and str(e[2]).ends_with(m))
+## a mode's progress as it is compared (by_mode): the coins of a clear from before the records kept them as not known, for two
+## devices on one account can have made different things of it (_no_coin_in, by what each knew of the coins then), and that alone
+## is nothing to ask the player about (Cloud.same)
+static func _rec_alike(p: Dictionary) -> void:
+	for k in p.rec:
+		var L := rec_read(p.rec[k])
+		for e: Dictionary in L:
+			if int(e.d) == 0: e.c = -1
+		L.sort_custom(rec_before); p.rec[k] = rec_text(L); p.best[k] = int(L[0].t)
 
 ## the save as it is kept (inside a stage: with what you came in with, not what you have picked up there)
 func stored() -> Dictionary:

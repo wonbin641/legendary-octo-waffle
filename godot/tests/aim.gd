@@ -6,7 +6,7 @@ extends Node
 ## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --path godot res://tests/aim.tscn
 ## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/aim.tscn -- --only=title; the input's,
 ## a computer's touch screen and the game pad: -- --only=input; the shop's on a computer's screen: -- --only=shop; 1.74.0's,
-## the skill game-detail-bar's in the whole game: -- --only=skill; stage 5's room and the toys in your hands, its glare, the
+## the skill game-detail-bar's in the whole game: -- --only=skill; 1.93.0's records: -- --only=records; stage 5's room and the toys in your hands, its glare, the
 ## rubber bands, the water and the ruler's wobble, and 5-1's kitchen's glare: -- --only=toy, 1.81.0; the kitchen, 1.87.0). The computer's renderer, Forward+, alone (1.78.0: the smoke
 ## over a wall the muzzle lights; 1.87.0: 5-1's kitchen's glare): ... godot --rendering-driver vulkan ... res://tests/aim.tscn -- --only=fplus (lavapipe will do)
 ## Its final checks (run 50 times or more and never failed: final_check) are told only by the final test, which runs only when
@@ -39,7 +39,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1 and G-3): an error no check
 ## expected fails the run, as does a run that told no check (an --only that names no block of it) or one that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "input", "shop", "skill", "fplus", "toy"]
+const ONLY := ["title", "input", "shop", "skill", "fplus", "toy", "records"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): told in both modes, not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -90,6 +90,7 @@ func _ready() -> void:
 	if only == "input": await _input_check()
 	if only == "" or only == "shop": await _shop_check()
 	if only == "" or only == "skill": await _skill_check()
+	if only == "records": await _records_check()
 	if only == "fplus": await _fplus_check(); await _kitchen_glare_check(); await _bath_glare_check(); await _living_glare_check(); await _living_tv_check()   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's bathroom's, 1.89.0, and 5-3's living room's and its television's light, 1.90.0)
 	if only == "toy": await _toy_glare_check(); await _gatling_check(); await _water_check(); await _ruler_check(); await _kitchen_glare_check(); await _bath_glare_check(); await _living_glare_check(); await _living_tv_check()   # (as the full run has them, the ruler's after the water gun's; 5-1's kitchen, 1.87.0, 5-2's bathroom, 1.89.0, and 5-3's living room and its television's light, 1.90.0, last)
 	if only != "":   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: the 초기화면's, the input's, the shop's, 1.74.0's or stage 5's)
@@ -124,6 +125,7 @@ func _ready() -> void:
 	await _bath_glare_check()   # (1.89.0: after the kitchen's; the yard's between them, 1.88.0, went in 1.92.0)
 	await _living_glare_check()   # (1.90.0: after the bathroom's)
 	await _living_tv_check()   # (1.90.0: its television's light, L-15)
+	await _records_check()   # (1.93.0: a clear in the whole game and its records; after them all)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -1045,3 +1047,44 @@ func _bluer(a: Image, b: Image) -> Array:
 			if bb == 255 and bb - maxi(br, bg) > 10: lamp += 1; continue
 			if ab - maxi(ar, ag) > maxi(bb - maxi(br, bg), 3) + 20: n += 1
 	return [n, ch, lamp]
+
+## 1.93.0 (the owner's C-1: "기록에 가장 적게 쓴 코인으로 하고 코인이 같으면 빨리깬 순으로") in the whole game on a computer: stage 1 cleared three
+## times over, each clear the game's own (its helicopter scene skipped with a key, then the result sheet): with a coin used, without
+## one but slower, and without one and faster: each goes in its place, that clear marked. 메인 메뉴 clicked; the stage's 최고 기록
+## clicked opens its records, Esc closes them; a long list (6-B's battles) is walked by the Down key, the list following it
+func _records_check() -> void:
+	var ui = main.ui; var keep: Dictionary = Store.save.duplicate(true); var dev = Store.settings.dev; var god = Store.settings.god
+	Store.settings.dev = false; Store.settings.god = false; Store.save.rec = {}; Store.save.best = {}; Store.save.cleared = []; Store.save.coin = {"d0": Store.COIN_EPOCH, "use": {}}; Store.fix_save()
+	var said := func(box: Node) -> Array: return box.find_children("*", "PanelContainer", true, false).map(func(r): return " ".join(r.find_children("*", "Label", true, false).map(func(l): return (l as Label).text)))
+	var runs: Array = []; var bad: Array = []
+	for q: Array in [[1, 180.6], [0, 300.2], [0, 240.0]]:
+		main.command("start 1"); await _frames(2); main.player.invuln = 1e9
+		main.game.conts = q[0]; main.game.stats.time = q[1]; main.game.finish(); main.game._result_t = 0.05   # (its 1.7 s take many times that here, drawn by the processor)
+		for i in 400:
+			if main.state == "cutscene": break
+			await _frames(1)
+		var flown: bool = main.state == "cutscene"; await _frames(4)
+		for i in 60:
+			if main.state == "gameover": break
+			await _key(KEY_SPACE)
+		await _wait(1.3)
+		runs.push_back([flown, main.state, ui.cur, said.call(ui.ov.recs)]); bad.append_array(ui.audit())
+		if not (ui.ov.recs as Node).find_children("*", "PanelContainer", true, false).all(func(r): return (r as Control).modulate.a > 0.99): bad.push_back("rows not in")
+	var day: String = ui._rec_day(Store.today())
+	check("1.93.0 (the owner's: a stage's records by the fewest coins, and of as many by the fastest), in the whole game: stage 1 cleared with a coin in 3:00, then without one in 5:00, then without one in 4:00, each clear the game's own with its helicopter scene and its result sheet: each in its place (the slower one without a coin over the faster one with it), marked 이번, a record beaten 이번 · 새 기록; the rows all there a moment later, nothing off the screen, squeezed or on another",
+		runs == [[true, "gameover", "over", ["1위 1개 3:00 이번"]], [true, "gameover", "over", ["1위 0개 5:00 이번 · 새 기록", "2위 1개 3:00 " + day]], [true, "gameover", "over", ["1위 0개 4:00 이번 · 새 기록", "2위 0개 5:00 " + day, "3위 1개 3:00 " + day]]] and bad.is_empty(), [runs, bad])
+	await _click(_named(ui.screens.over, "메인 메뉴")); await _wait(0.4)
+	var menu_ := [ui.cur, ui.sel, ui.d_best.text]
+	await _click(ui.d_rec); await _wait(0.5); var opened := [ui.cur, said.call(ui.rc_body)]; var issues: Array = ui.audit()
+	await _esc(); await _wait(0.3); var closed: String = ui.cur
+	for r: String in Races.ORDER: Store.save.rec["t16p" + r] = "0,900,1;0,950,2;0,1000,3;0,1001,3;0,1002,3"; Store.save.best["t16p" + r] = 900
+	Store.save.cleared = Array(Store.playable()); Store.fix_save(); ui.sel = 16; ui.show_screen("menu"); await _wait(0.3)
+	await _click(ui.d_rec); await _wait(0.4)
+	var sc := (ui.rc_body as Control).get_parent() as ScrollContainer; var at0 := sc.scroll_vertical
+	for i in 24: await _key(KEY_TAB)
+	await _frames(2); var who := get_viewport().gui_get_focus_owner(); var last: Array = ui.rc_body.find_children("*", "PanelContainer", true, false)
+	var walked: Array = [who != null and last.has(who), sc.scroll_vertical > at0 + 100, who != null and sc.get_global_rect().grow(1.0).encloses(who.get_global_rect())]
+	await _esc(); await _wait(0.3)
+	check("1.93.0: 메인 메뉴 clicked on the result sheet, the stage's 최고 기록 (코인 0개 · 4:00) clicked there opens its records in the same order, nothing off the screen, squeezed or on another, Esc closes them; a long list of them walked with the keyboard, the list following to keep the row in sight",
+		menu_ == ["menu", 1, "코인 0개 · 4:00"] and opened == ["records", ["1위 0개 4:00 " + day, "2위 0개 5:00 " + day, "3위 1개 3:00 " + day]] and issues.is_empty() and closed == "menu" and walked == [true, true, true] and ui.cur == "menu", [menu_, opened, issues, closed, walked, ui.cur])
+	Store.save = keep; Store.settings.dev = dev; Store.settings.god = god; Store.persist(); ui.sel = 1; ui.refresh_menu(); await _frames(2)

@@ -5,7 +5,7 @@ extends Node
 ## box, and on the fire button in a fight. It needs a real window (a phone's size cannot be had headless):
 ## xvfb-run -a -s "-screen 0 2400x1080x24" godot --rendering-driver opengl3 --resolution 2400x1080 --path godot res://tests/touch.tscn
 ## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/touch.tscn -- --only=title; 1.74.0's,
-## the skill game-detail-bar's on the phone: -- --only=skill, after the 초기화면's)
+## the skill game-detail-bar's on the phone: -- --only=skill, after the 초기화면's; 1.93.0's records: -- --only=records, after them too)
 ## Its final checks (run 50 times or more and never failed: final_check, 1.90.0) are told only by the final test, which runs only when
 ## the owner says "최종 테스트 돌려" or with the full tests of a version whose middle number is a multiple of 30: the same command with res://tests/final/final_touch.tscn (final/README.md)
 
@@ -36,7 +36,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): an error no check expected
 ## fails the run, as does a run that told no check, an --only that names no block of it, or a run that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "skill"]
+const ONLY := ["title", "skill", "records"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -174,8 +174,9 @@ func _ready() -> void:
 		oo_q == ["dlg", "old_out"] and oo_issues.is_empty() and oo_btns.all(func(r): return (r as Rect2).size.x >= 44.0 and (r as Rect2).size.y >= 44.0) and oo_kept == ["menu", 500, false],
 		[oo_q, oo_issues, oo_btns, oo_kept])
 	Store.save = oo_keep; Store.persist()
-	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args():   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: here the 초기화면's, or 1.74.0's after them)
+	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args() or "--only=records" in OS.get_cmdline_user_args():   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: here the 초기화면's, or 1.74.0's or 1.93.0's after them)
 		if "--only=skill" in OS.get_cmdline_user_args(): await _skill_check()
+		if "--only=records" in OS.get_cmdline_user_args(): await _records_check()
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		_end(); return
 	# the weapon layout from the menu
@@ -518,6 +519,7 @@ func _ready() -> void:
 		bs_issues.values().all(func(v): return (v as Array).is_empty()), bs_issues)
 	ui.sel = 2; ui.refresh_menu()
 	await _skill_check()
+	await _records_check()   # (1.93.0: last, so no check before it sees anything else)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -567,3 +569,40 @@ func _skill_check() -> void:
 	main.to_menu(); await _frames(2)
 	if seen0 is Dictionary: Store.settings.seen = seen0
 	else: Store.settings.erase("seen")
+
+## 1.93.0 (the owner's C-1: a stage's records by the fewest coins, and of as many by the fastest) on the phone: the 메인메뉴's 최고 기록
+## tapped opens the stage's records; a long list of them (6-B's battles) goes with a finger drawn up from one of its rows, and the
+## phone's back button closes it; a clear's result sheet has them beside its numbers, that clear marked in its place, every row in
+## sight, its 메인 메뉴 tapped. Nothing off the screen, squeezed, smaller than a finger or on another
+func _records_check() -> void:
+	var ui = main.ui; main.to_menu(); await _frames(2)
+	var keep: Dictionary = Store.save.duplicate(true); var d := Store.today() - Store.COIN_EPOCH
+	Store.save.cleared = Array(Store.playable()); Store.save.rec = {}; Store.save.best = {}
+	var put := func(key: String, text: String) -> void: Store.save.rec[key] = text; Store.save.best[key] = int(Store.rec_read(text)[0].t)
+	put.call("t1", "0,212,%d;0,245,%d;2,188,%d" % [d - 1, d - 3, d - 2]); put.call("t16", "2,1300,%d;3,1210,%d" % [d - 5, d - 4])
+	for r: String in Races.ORDER: put.call("t16p" + r, "0,900,%d;0,950,%d;0,1000,%d" % [d - 3, d - 2, d - 1])
+	Store.fix_save(); ui.sel = 1; ui.show_screen("menu"); await get_tree().create_timer(0.4).timeout
+	var said := [ui.d_best.text, ui.d_rec_more.visible]
+	await _tap(ui.d_rec.get_global_rect().get_center()); await get_tree().create_timer(0.6).timeout
+	var rows: Array = ui.rc_body.find_children("*", "PanelContainer", true, false)
+	var opened := [ui.cur, rows.size(), rows.all(func(r): return (r as Control).modulate.a > 0.99)]; var o_issues: Array = ui.audit()
+	var shut_b := _named(ui.screens.records, "닫기")
+	if shut_b != null: await _tap(shut_b.get_global_rect().get_center())
+	await get_tree().create_timer(0.4).timeout; var closed: String = ui.cur
+	ui.sel = 16; ui.refresh_menu(); await _frames()
+	await _tap(ui.d_rec.get_global_rect().get_center()); await get_tree().create_timer(0.6).timeout
+	var moved: Array = await _scrolls((ui.rc_body.find_children("*", "PanelContainer", true, false)[1] as Control).get_global_rect().get_center())
+	var long_: Array = [ui.cur, _room(_list()), moved[0]]; main._back(); await get_tree().create_timer(0.4).timeout; var backed: String = ui.cur
+	check("1.93.0 (the owner's: a stage's records by the fewest coins, and of as many by the fastest) on the phone: the 메인메뉴's 최고 기록 (코인 0개 · 3:32) tapped opens the stage's records, all there a moment later, 닫기 tapped closes them; a long list of them goes with a finger drawn up from one of its rows, and the phone's back button closes it; nothing off the screen, squeezed, too small for a finger or on another",
+		said == ["코인 0개 · 3:32", true] and opened == ["records", 3, true] and o_issues.is_empty() and closed == "menu" and long_[0] == "records" and long_[1] > 40 and long_[2] > 40 and backed == "menu", [said, opened, o_issues, closed, long_, backed])
+	main.command("touch"); main.command("start 1"); await _frames(2); main.player.invuln = 1e9
+	main.game.stats.time = 180.4; main.game.conts = 1; main.game.finish(); main.command("result clear"); await get_tree().create_timer(1.4).timeout
+	var clear_: Array = ui.ov.recs.find_children("*", "PanelContainer", true, false)
+	var r_said: Array = clear_.map(func(r): return " ".join(r.find_children("*", "Label", true, false).map(func(l): return (l as Label).text)))
+	var r_seen: bool = clear_.all(func(r): return (r as Control).modulate.a > 0.99 and ((ui.ov.cols as Control).get_parent() as Control).get_global_rect().grow(0.5).encloses((r as Control).get_global_rect()))
+	var r_issues: Array = ui.audit(); var home_b := _named(ui.screens.over, "메인 메뉴")
+	if home_b != null: await _tap(home_b.get_global_rect().get_center())
+	await get_tree().create_timer(0.4).timeout
+	check("1.93.0 on the phone: a clear's result sheet has the stage's records beside its numbers, this clear (a coin used, 3:00) marked 이번 in its place under those without a coin, every row there and in sight without scrolling; nothing off the screen, squeezed, too small for a finger or on another; 메인 메뉴 tapped goes there",
+		r_said.size() == 4 and r_said[0].begins_with("1위 0개 3:32 ") and r_said[1].begins_with("2위 0개 4:05 ") and r_said[2] == "3위 1개 3:00 이번" and r_said[3].begins_with("4위 2개 3:08 ") and r_seen and r_issues.is_empty() and ui.cur == "menu", [r_said, r_seen, r_issues, ui.cur])
+	Store.save = keep; Store.persist(); ui.sel = 1; ui.refresh_menu(); await _frames(2)
