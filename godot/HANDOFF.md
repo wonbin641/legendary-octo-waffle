@@ -1,4 +1,4 @@
-# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.95.0 (세션 C) 에서 고친 줄에는 그 번호를 적음
+# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.95.1 (세션 C) 에서 고친 줄에는 그 번호를 적음
 
 <!-- 기계용 인계 요약. 주인: "인간의 언어를 쓰지 않아도 좋아" (B-88).
      우선순위: CLAUDE.md > 이 파일 > README·AUDIO·REVIEW. 숫자와 이름은 1.92.0 코드에서 확인한 것.
@@ -7,7 +7,7 @@
 ## 0 · meta
 
 ```yaml
-version: 1.95.0                  # godot/export_presets.cfg (version/name, file_version, product_version "1.95.0.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
+version: 1.95.1                  # godot/export_presets.cfg (version/name, file_version, product_version "1.95.1.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
 head: "main == demon-maps (ebb2a71 다음의 이 파일 커밋)"
 session_from:
@@ -28,7 +28,7 @@ live:
     title: "Yarr 07 Godot"
     slug: 91540e1a-2863-4929-bd3d-66d61eaccad8
     read: public                 # 올릴 때 shared_live=public, artifact_title="Yarr 07 Godot"
-    version_at_handoff: 1797958895-a323   # 1.95.0 (1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
+    version_at_handoff: 1797960636-e68d   # 1.95.1 (1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
     url: https://claude.ai/artifact/JwrYiMwk3xpzqHehckcnXq
   apk: "1.81.0 에서 멈춤 (PC 전용 정책; 지우지 않음)"
 ```
@@ -250,12 +250,13 @@ version_rule:                     # CLAUDE.md '어떤 시험을 돌릴지'
   "1.100.0": "대규모 (평소 시험 모두, 웹·계정까지) — 바로 전 판이 대규모였으면 관련만"
   "1.120.0": "대규모 + 최종 (final.tscn, final_aim.tscn, final_touch.tscn)"
   owner_says: "'최종 테스트 돌려' 이면 언제든"
-  last_large: 1.90.0                # 1.91.0 ~ 1.95.0 은 관련 시험만
+  last_large: 1.90.0                # 1.91.0 ~ 1.95.1 은 관련 시험만
 recommend_final: "1.92.0 이 최종 검사 둘의 기대값을 바꿈 (run.gd:600 스테이지 19 / 할 수 있는 18, :607 STAGE_ORDER.slice(14) == [10,11,12,13,16]); 최종 시험에서는 아직 안 돌림 (1.93.0 ~ 1.95.0 도 관련 시험만). 1.93.0 의 6줄과 1.95.0 의 31줄은 최종 시험으로 옮긴 뒤 아직 거기서 안 돌았음"
 counts_1_92_0: {run: 366, aim: 42, aim_fplus: 5, touch: 15, web_sound: 33, final_run: 1296, final_aim: 9, final_touch: 24}
 counts_1_93_0: {run: 375, aim: 44, touch: 17, final_run: 1302}   # 기록과 순위 run 15 · aim 2 · touch 2 더함, run 6 을 최종으로
 counts_1_94_0: {run: 391, web_sound: 40, final_run: 1302}   # 스테이지 2 음악 run 16 · fight 2 에 1 · web_sound 7 더함; run 은 통째로 돌림 (391, 159 s)
 counts_1_95_0: {run: 377, aim: 47, touch: 19, final_run: 1333}   # 시점과 주인공 run 17 · aim 3 · touch 2 · fight 의 view3 넷과 third 넷 더함, run 31 을 최종으로; run·aim·touch 를 통째로 돌림
+counts_1_95_1: {run: 378, aim: 47, touch: 19, final_run: 1333}   # 창 끝의 단추가 커질 때 테두리가 잘리던 것 (ui.gd SHEET_ROOM) 을 고치고 run 의 view3 에 1 더함
 ledger: "godot/tests/final/ledger.json: 시험이 바꾸면 그 작업 커밋에 넣음; python3 tools/final_tests.py (50번+ 무실패면 move)"
 by_area:
   kitchen: ["run.tscn -- --only=kitchen (20)", 'fight.tscn -- --one="fight 17" (봇 4+)', "aim.tscn -- --only=toy (compat), --only=fplus (vulkan)", "모양 바꾸면 빛 굽기 --kitchen"]
@@ -263,7 +264,7 @@ by_area:
   living: ["run.tscn -- --only=living (82; lscreens / lmusic / lfoes)", 'fight 20 (3+)', "living_bots.tscn (~3 min; 적 수치·배치)", "aim toy / fplus", "모양 바꾸면 --living",
            "음악: python3 tools/check_living_music.py + node godot/tests/web_sound.js"]
   village_music: ["run.tscn -- --only=zmusic (16, 12 s; 1.94.0)", 'fight 2', "node godot/tests/web_sound.js", "음악을 다시 만들면 python3 tools/check_village_music.py"]
-  view3: ["run.tscn -- --only=view3 (17; 1.95.0)", 'fight.tscn --one="view3 camera" / "view3 hands" / "view3 keys" / "view3 places" / "third 1" "third 2" "third 4" "third 9"', "aim.tscn -- --only=view3 (3)", "touch.tscn -- --only=view3 (2)",
+  view3: ["run.tscn -- --only=view3 (18; 1.95.1)", 'fight.tscn --one="view3 camera" / "view3 hands" / "view3 keys" / "view3 places" / "third 1" "third 2" "third 4" "third 9"', "aim.tscn -- --only=view3 (3)", "touch.tscn -- --only=view3 (2)",
           "총·장난감 총의 모양이나 재장전을 바꾸면 'view3 hands' (손이 총에 붙어 있는지)"]
   room5_look: "run.tscn -- --only=roomlook,toyroom; aim --only=toy"
   march_music: "검사는 run.gd _music() (6403줄부터, Main.music_for 와 Music 상태) — 전용 --only 묶음 없음 → run.tscn 전체 (3 min) 또는 _only 에 묶음을 새로; node godot/tests/web_sound.js 도"

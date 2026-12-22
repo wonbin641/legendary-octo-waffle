@@ -150,6 +150,10 @@ func vbox(sep := 8) -> VBoxContainer:
 func clear(n: Node) -> void:
 	for c in n.get_children(): n.remove_child(c); c.queue_free()
 
+## room round a sheet's list inside its scroller (at its sides, over and under it), so that a button at the end of a row lifts under
+## the mouse (LIFT) with its edge whole (1.95.1: the scroller, just as wide as the list, cut it off). The list is where it was: the
+## scroller is that much larger, out into the sheet's own margin
+const SHEET_ROOM := Vector2i(6, 2)
 ## a document sheet over the dimmed scene: [root, body (inside a scroller), footer row, message label]
 func sheet(key: String, title: String, code: String, max_w := 760.0) -> Array:
 	var root := Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.visible = false; add_child(root); screens[key] = root
@@ -160,7 +164,9 @@ func sheet(key: String, title: String, code: String, max_w := 760.0) -> Array:
 	var head := hbox(); v.add_child(head)
 	var t := lbl(title, f_mono, 12, STEEL); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.clip_text = true; head.add_child(t); var c := lbl(code, f_mono, 12, SODIUM); head.add_child(c)
 	root.set_meta("title", t); root.set_meta("code", c)
-	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.scroll_deadzone = TOUCH_SLOP; v.add_child(sc)
+	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.scroll_deadzone = TOUCH_SLOP
+	var out := MarginContainer.new(); out.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.add_child(out); out.add_child(sc); var room := StyleBoxEmpty.new(); sc.add_theme_stylebox_override("panel", room)
+	for m: Array in [["left", SHEET_ROOM.x], ["right", SHEET_ROOM.x], ["top", SHEET_ROOM.y], ["bottom", SHEET_ROOM.y]]: out.add_theme_constant_override("margin_" + m[0], -m[1]); room.set("content_margin_" + m[0], m[1])
 	var body := vbox(10); sc.add_child(body)
 	# the buttons along the bottom go on to a second line when they do not fit (the browser game's .actions wrap)
 	var foot := HFlowContainer.new(); foot.add_theme_constant_override("h_separation", 8); foot.add_theme_constant_override("v_separation", 8); v.add_child(foot)

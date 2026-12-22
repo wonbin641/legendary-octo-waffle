@@ -16282,6 +16282,28 @@ func _v3_screens(gm: Game) -> void:
 	u.in_stage = true; u.show_screen("pause"); await get_tree().process_frame; var in_pause := _v3_rows(u.screens["pause"]); var said_pc: String = u.view_note(); u.is_touch = true; var said_touch: String = u.view_note(); u.is_touch = false; u.in_stage = false
 	check("the settings and a fight's pause menu have the same two rows, as things stand; the words under them tell of the H key on a computer and not on a touch screen",
 		in_set == [["시점", ["1인칭", "3인칭*"]], ["주인공", ["남자*", "여자"]]] and set_now == [false, "woman"] and in_pause == [["시점", ["1인칭*", "3인칭"]], ["주인공", ["남자", "여자*"]]] and said_pc.contains("H 키") and not said_touch.contains("H 키") and said_touch.contains("3인칭"), [in_set, set_now, in_pause, said_pc, said_touch])
+	# ---- (1.95.1) a button lifts under the mouse (Ui.LIFT) with its edge whole: the scroller of a sheet has room round its list, and
+	# the list is where it was: at the corner of its place in the sheet's column and as wide (less the scroll bar, when there is one)
+	var cut: Array = []; var lifts := 0; var moved: Array = []; var real: Array = []
+	for key: String in ["loadout", "codex", "settings", "hero", "coins", "coinlog", "account", "pause"]:
+		u.show_screen("menu")
+		if key == "pause": u.in_stage = true; u.show_screen("pause")
+		elif key == "coins": u.open_coins()
+		else: u.open_sub(key)
+		await get_tree().process_frame; await get_tree().process_frame; u._win_settle(key)   # (the window full size: it opens with a small swell)
+		var sc: ScrollContainer = u.screens[key].find_children("*", "ScrollContainer", true, false)[0]; var R := sc.get_global_rect(); var bar := sc.get_v_scroll_bar()
+		var li := (sc.get_child(0) as Control).get_global_rect(); var pl := (sc.get_parent() as Control).get_global_rect(); var hd := ((u.screens[key].get_meta("title") as Control).get_parent() as Control).get_global_rect()
+		if not li.position.is_equal_approx(pl.position) or not is_equal_approx(li.end.x, pl.end.x - (bar.size.x if bar.visible else 0.0)) or not is_equal_approx(pl.position.x, hd.position.x) or not is_equal_approx(pl.end.x, hd.end.x): moved.push_back([key, li, pl, hd])
+		for b: BaseButton in sc.find_children("*", "BaseButton", true, false):
+			if not b.is_visible_in_tree() or b.disabled: continue
+			var by := b.size * (Ui.LIFT - 1.0) * 0.5; var q := b.get_global_rect().grow_individual(by.x, by.y, by.x, by.y); lifts += 1
+			if q.position.x < R.position.x or q.end.x > R.end.x or q.position.y < R.position.y: cut.push_back([key, u._who(b), q, R])
+		if key == "hero":   # (the real thing on the widest of them: the mouse comes onto 여자, at the end of her row)
+			var b := _v3_btn(u.hero_two, "여자"); b.mouse_entered.emit(); await get_tree().create_timer(0.3).timeout; var now := b.get_global_transform() * Rect2(Vector2.ZERO, b.size)
+			real = [snappedf(b.scale.x, 0.001), now.end.x > li.end.x + 3.0, R.encloses(now)]; b.mouse_exited.emit(); await get_tree().create_timer(0.3).timeout; real.push_back(snappedf(b.scale.x, 0.001))
+		u.in_stage = false
+	check("a button at the end of a row lifts under the mouse with its edge whole on every sheet (주인공, 설정, the pause menu, 무기 편성, 도감, the coin shop and its history, the account): its scroller has room for it all round, and the list in it keeps its place, from side to side of the sheet",
+		cut.is_empty() and moved.is_empty() and lifts >= 30 and real == [Ui.LIFT, true, true, 1.0], [lifts, cut, moved, real])
 	# ---- at every size the touch rules name, and a phone held upright: nothing off the screen, squeezed, cut short or too small
 	var sizes := [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(412, 915), [0.0, 0.0, 0.0, 0.0], true, 1.0],
 		[Vector2(915, 572), [0.0, 0.0, 0.0, 0.0], true, 1.4], [Vector2(1280, 720), [0.0, 0.0, 0.0, 0.0], false, 1.0], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0], true, 1.0]]
