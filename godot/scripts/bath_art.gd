@@ -1,7 +1,7 @@
 class_name BathArt
 extends RoomArt
-## Stage 5-3's bathroom as it looks (1.89.0, B-83: the owner's guide, and "스테이지5-3 욕실이야. 최고화질 3d 모델링과 최고화질
-## 그래픽으로만들어."), made the room's way, the kitchen's and the yard's (RoomArt, RoomKit) with the bathroom's own pieces and
+## Stage 5-2's bathroom (5-3 until the yard went, 1.92.0) as it looks (1.89.0, B-83: the owner's guide, and "스테이지5-3 욕실이야. 최고화질 3d 모델링과 최고화질
+## 그래픽으로만들어."), made the room's way and the kitchen's (RoomArt, RoomKit) with the bathroom's own pieces and
 ## pictures (BathTex): a family bathroom seen by a toy, about a sixteenth of a real one (a real wall tile's 15 cm is 2.5 m here):
 ##  round it: the porcelain floor tiles, the walls tiled in sea green up to a band of glass mosaic (to the ceiling's height in
 ##    the shower) and painted over it, the crown under the ceiling, the round ceiling light, its downlights and the extractor's
@@ -27,10 +27,10 @@ extends RoomArt
 
 ## the glare rule (stage 5 is not to dazzle, the owner's since 1.34.1; aim.tscn measures it): a bathroom is white porcelain,
 ## enamel, paint and towels; none is whiter than a matte white paint is (its corners' colours capped at this luminance,
-## RoomKit.cap), as in the kitchen and the yard
+## RoomKit.cap), as in the kitchen
 const WHITE_CAP := 0.78
 const CAPPED := ["plastic", "metal", "paint", "cloth", "towel", "ceramic", "enamel", "satin", "glass", "chrome", "paper", "steel", "marble"]
-## the parts of the bathroom drawn as one mesh a material (RoomArt.k), as the kitchen's and the yard's: its small things (det)
+## the parts of the bathroom drawn as one mesh a material (RoomArt.k), as the kitchen's: its small things (det)
 ## keep a mesh to a part, faded out a way off
 const ONE := ["north", "west", "middle", "east", "south", "gimmicks"]
 
@@ -62,7 +62,7 @@ const WIN_B := [-14.0, 10.0, 21.0, 39.0]
 const NICHE := [-22.0, -15.0, 9.0, 14.0]
 
 # ---------------- small things everything is made of ----------------
-## (each kit keeps the turn it was last asked for with, RoomArt.k: all of them back to none, as YardArt's)
+## (each kit keeps the turn it was last asked for with, RoomArt.k: all of them back to none)
 func _un() -> void:
 	xf = Transform3D.IDENTITY
 	for kit: RoomKit in kits.values():
@@ -132,8 +132,8 @@ static func _slab(kit: RoomKit, poly: PackedVector2Array, y0: float, y1: float, 
 	else: loops.push_back([poly, y1])
 	_loops(kit, loops, col)
 	var last: PackedVector2Array = (loops[loops.size() - 1] as Array)[0]
-	YardArt._flat(kit, last, y1, col if top_c.a == 0.0 else top_c)
-	if under: YardArt._flat(kit, poly, y0, col, false)
+	flat_poly(kit, last, y1, col if top_c.a == 0.0 else top_c)
+	if under: flat_poly(kit, poly, y0, col, false)
 ## a rounded rectangular slab: _slab of _rr
 static func _plate(kit: RoomKit, c: Vector3, hx: float, hz: float, r: float, y0: float, y1: float, col: Color, bev := 0.0, under := false, top_c := Color(0, 0, 0, 0)) -> void:
 	_slab(kit, _rr(Vector2(c.x, c.z), hx, hz, r), y0, y1, col, bev, 2, under, top_c)
@@ -143,9 +143,9 @@ static func _rect(kit: RoomKit, axis: int, at: float, a0: float, a1: float, y0: 
 	if a1 - a0 < 0.001 or y1 - y0 < 0.001: return
 	var ct := col if top_c.a == 0.0 else top_c
 	if axis == 0:
-		YardArt._q4(kit, Vector3(at, y0, a0), Vector3(at, y0, a1), Vector3(at, y1, a1), Vector3(at, y1, a0), Vector3(s, 0, 0), col, col, ct, ct, Vector2(a0, -y0), Vector2(a1, -y0), Vector2(a1, -y1), Vector2(a0, -y1))
+		quad4(kit, Vector3(at, y0, a0), Vector3(at, y0, a1), Vector3(at, y1, a1), Vector3(at, y1, a0), Vector3(s, 0, 0), col, col, ct, ct, Vector2(a0, -y0), Vector2(a1, -y0), Vector2(a1, -y1), Vector2(a0, -y1))
 	else:
-		YardArt._q4(kit, Vector3(a0, y0, at), Vector3(a1, y0, at), Vector3(a1, y1, at), Vector3(a0, y1, at), Vector3(0, 0, s), col, col, ct, ct, Vector2(a0, -y0), Vector2(a1, -y0), Vector2(a1, -y1), Vector2(a0, -y1))
+		quad4(kit, Vector3(a0, y0, at), Vector3(a1, y0, at), Vector3(a1, y1, at), Vector3(a0, y1, at), Vector3(0, 0, s), col, col, ct, ct, Vector2(a0, -y0), Vector2(a1, -y0), Vector2(a1, -y1), Vector2(a0, -y1))
 ## a flat rectangle facing up at y, its picture in metres as it lies
 static func _top(kit: RoomKit, x0: float, z0: float, x1: float, z1: float, y: float, col: Color) -> void:
 	kit.quad(Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1), Vector3.UP, col, Vector2(x0, z0), Vector2(x1, z0), Vector2(x1, z1), Vector2(x0, z1))
@@ -340,11 +340,11 @@ func vessel(c: Vector3, r: float, rim: float, floor_: float, hot: bool) -> void:
 	for q: Array in [[2.9, 0.5, 0.0], [3.5, 0.55, 0.12], [3.82, 0.6, 0.38], [3.95, 0.62, 0.62], [4.0, 0.65, rim - 0.06], [3.95, 0.62, rim], [3.78, 0.5, rim], [3.7, 0.45, rim - 0.08], [3.45, 0.42, rim * 0.62], [3.0, 0.38, floor_ + 0.12], [2.2, 0.3, floor_ + 0.02]]:   # [half its width, its corners' round, its height] from its foot out and up over its lip, then in and down its hollow
 		loops.push_back([_rr(o, float(q[0]) * f, float(q[0]) * f, float(q[1]) * f), c.y + float(q[2])])
 	_loops(kc, loops, WHITE)
-	YardArt._flat(kc, _rr(o, 2.2 * f, 2.2 * f, 0.3 * f), c.y + floor_ + 0.02, WHITE)
+	flat_poly(kc, _rr(o, 2.2 * f, 2.2 * f, 0.3 * f), c.y + floor_ + 0.02, WHITE)
 	k("chrome", true).lathe(c + Vector3(0, floor_, 0), PackedVector2Array([Vector2(0.55, 0.0), Vector2(0.55, 0.04), Vector2(0.45, 0.08), Vector2(0.0, 0.09)]), CHROME, 16)
 	if hot:
 		var w := c.y + floor_ + 0.4   # (its water a little under its rim: you stand in it, BOWL_FLOOR)
-		YardArt._flat(k("bathwater"), _rr(o, 3.56 * f, 3.56 * f, 0.43 * f), w, Color(0.8, 0.88, 0.88, 0.75))
+		flat_poly(k("bathwater"), _rr(o, 3.56 * f, 3.56 * f, 0.43 * f), w, Color(0.8, 0.88, 0.88, 0.75))
 		_steam_at(Vector3(c.x, w, c.z), r * 0.6, 5.0)
 ## steam rising off hot water at c: three sheets crossed, r either way, h high, faint at their foot and gone at their top (its
 ## picture rises: flow())
@@ -563,7 +563,7 @@ func shelf_thing(at: Vector3, r: float, h: float, kind: String) -> void:
 			var kb := k("cloth")
 			for q in 6:
 				var a := q * 2.3; var f := r * 0.45 * float(q % 3) / 2.0; var p := at + Vector3(cos(a) * f, 0.45 + 0.55 * floorf(q / 3.0) + 0.12 * _h(q, at.x), sin(a) * f)
-				YardArt._blob(kb, p, Vector3(0.48, 0.42, 0.48), WHITE.darkened(0.03), q + at.x, 8, 6, 0.18, 0.75)
+				blob(kb, p, Vector3(0.48, 0.42, 0.48), WHITE.darkened(0.03), q + at.x, 8, 6, 0.18, 0.75)
 			k("chrome").lathe(at + Vector3(0, h * 0.84, 0), PackedVector2Array([Vector2(r * 0.86, 0.0), Vector2(r * 0.88, h * 0.1), Vector2(r * 0.6, h * 0.16), Vector2(0.0, h * 0.16)]), CHROME, 20)
 		"perfume":
 			k("glass").lathe(at, PackedVector2Array([Vector2(r * 0.9, 0.0), Vector2(r, 0.15), Vector2(r, h * 0.55), Vector2(r * 0.85, h * 0.62), Vector2(r * 0.3, h * 0.66), Vector2(0.0, h * 0.66)]), Color("e7a6b6"), 8, false)
@@ -577,14 +577,14 @@ func shelf_thing(at: Vector3, r: float, h: float, kind: String) -> void:
 				for q in 11:
 					var a := q * 2.39996; var f := 0.35 + 0.55 * _h(q, at.x); var base := at + Vector3(cos(a) * r * 0.35 * f, ph - 0.3, sin(a) * r * 0.35 * f)
 					var lean := Vector3(cos(a) * 0.18, 1.0, sin(a) * 0.18).normalized(); var L := (h - ph) * (0.6 + 0.4 * _h(at.z, q))
-					YardArt._leaf(kl, base, lean, Vector3(-sin(a), 0, cos(a)), L, Color("3f7a3a").lerp(Color("5c8f3e"), _h(q, 2.0)), YardArt.BLADE, true, 0.05, 0.55)
+					leaf_of(kl, base, lean, Vector3(-sin(a), 0, cos(a)), L, Color("3f7a3a").lerp(Color("5c8f3e"), _h(q, 2.0)), LEAF_BLADE, true, 0.05, 0.55)
 			else:   # (a little fern: fronds arching out)
 				for q in 9:
 					var a := q * 2.39996; var dir := Vector3(cos(a), 0.0, sin(a))
-					YardArt._leaf(kl, at + Vector3(0, ph - 0.3, 0) + dir * 0.2, (dir * 0.8 + Vector3.UP * (0.8 + 0.4 * _h(q, at.x))).normalized(), Vector3.UP, (h - ph) * 1.05, Color("4f8d3a").lerp(Color("7aa84a"), _h(q, 1.0)), YardArt.OVAL, true, 0.08, 0.45)
+					leaf_of(kl, at + Vector3(0, ph - 0.3, 0) + dir * 0.2, (dir * 0.8 + Vector3.UP * (0.8 + 0.4 * _h(q, at.x))).normalized(), Vector3.UP, (h - ph) * 1.05, Color("4f8d3a").lerp(Color("7aa84a"), _h(q, 1.0)), LEAF_OVAL, true, 0.08, 0.45)
 		"salts":
 			k("clear").lathe(at, PackedVector2Array([Vector2(r * 0.95, 0.0), Vector2(r, 0.1), Vector2(r, h * 0.8), Vector2(r * 0.7, h * 0.88)]), Color(0.86, 0.96, 0.94, 0.3), 20)
-			YardArt._blob(k("satin"), at + Vector3(0, h * 0.36, 0), Vector3(r * 0.92, h * 0.36, r * 0.92), Color("f2a7c0"), at.x, 14, 6, 0.08, 0.85)
+			blob(k("satin"), at + Vector3(0, h * 0.36, 0), Vector3(r * 0.92, h * 0.36, r * 0.92), Color("f2a7c0"), at.x, 14, 6, 0.08, 0.85)
 			k("cork").lathe(at + Vector3(0, h * 0.8, 0), PackedVector2Array([Vector2(r * 0.66, 0.0), Vector2(r * 0.74, h * 0.2), Vector2(0.0, h * 0.2)]), Color("c79a63"), 16)
 		"candle":
 			var wax := Color("efe3c6"); var ks := k("satin")
@@ -837,7 +837,7 @@ func bench(x0: float, z0: float, x1: float, z1: float, top: float) -> void:
 func loofah(at: Vector3, r: float) -> void:
 	if not live(): return
 	var c := Color("f29bb7") if _h(at.x, at.z) < 0.5 else Color("c7a3e3"); var ry := r * 0.82
-	YardArt._blob(k("sponge"), at + Vector3(0, ry, 0), Vector3(r, ry, r * 0.92), c, at.x + at.z, 16, 11, 0.22, 0.8)
+	blob(k("sponge"), at + Vector3(0, ry, 0), Vector3(r, ry, r * 0.92), c, at.x + at.z, 16, 11, 0.22, 0.8)
 	var top := at + Vector3(0, ry * 2.0 - 0.2, 0); var loop := []
 	for q in 7:
 		var a := PI * q / 6.0; loop.push_back(top + Vector3(cos(a) * 0.55, sin(a) * 0.8, 0.1 * sin(a * 2.0)))
@@ -894,7 +894,7 @@ func basin(c: Vector3, r0: float, r1: float, h: float) -> void:
 		[_rr(o, r1 - 0.36, r1 - 0.36, 1.8), h], [_rr(o, r1 - 1.0, r1 - 1.0, 1.4), h], [_rr(o, r1 - 1.1, r1 - 1.1, 1.35), h - 0.1],
 		[_rr(o, r1 - 1.6, r1 - 1.6, 1.1), h - 0.1], [_rr(o, r1 - 1.7, r1 - 1.7, 1.05), h]]
 	_loops(kp, L, func(r: int, _c: int) -> Color: return col.darkened(0.12) if r <= 3 else (col.darkened(0.05) if r >= 9 and r <= 10 else col))
-	YardArt._flat(kp, (L[L.size() - 1] as Array)[0], h, col)
+	flat_poly(kp, (L[L.size() - 1] as Array)[0], h, col)
 
 ## the soap bars stacked as steps from the floor up to the basin, x0..x1 and z0..z1, n steps up to 'top': two bars a layer
 ## in each step's column, pastel, a little askew, a stamped oval on each step's top bars
@@ -911,8 +911,8 @@ func soap_steps(x0: float, x1: float, z0: float, z1: float, n: int, top: float) 
 				ks.box(lo, hi, c, 0, 0.16)
 				if j == i:
 					var oc := Vector2((lo.x + hi.x) * 0.5, (lo.z + hi.z) * 0.5)
-					YardArt._flat(ks, _rr(oc, (hi.x - lo.x) * 0.36, (hi.z - lo.z) * 0.34, 0.5), hi.y + 0.01, c.darkened(0.12))
-					YardArt._flat(ks, _rr(oc, (hi.x - lo.x) * 0.3, (hi.z - lo.z) * 0.28, 0.4), hi.y + 0.02, c.lightened(0.04))
+					flat_poly(ks, _rr(oc, (hi.x - lo.x) * 0.36, (hi.z - lo.z) * 0.34, 0.5), hi.y + 0.01, c.darkened(0.12))
+					flat_poly(ks, _rr(oc, (hi.x - lo.x) * 0.3, (hi.z - lo.z) * 0.28, 0.4), hi.y + 0.02, c.lightened(0.04))
 
 ## the soap pump's bottle at c (its foot), r round, its shoulder at h: pink, its label, the collar its head's stem slides in
 ## (its head moves: pump_head)
@@ -947,8 +947,8 @@ func boat(at: Vector3) -> void:
 	_loops(kp, [[_sc(hull, o, 0.5, 0.92), 0.05], [_sc(hull, o, 0.85, 0.97), 0.42], [_sc(hull, o, 1.0, 1.0), 0.85]], Color("d8433a"))
 	_loops(kp, [[_sc(hull, o, 1.0, 1.0), 0.85], [_sc(hull, o, 1.0, 1.0), 1.0]], Color("2f6fc0"))
 	_loops(kp, [[_sc(hull, o, 1.0, 1.0), 1.0], [_sc(hull, o, 1.02, 1.01), 1.6], [_sc(hull, o, 0.92, 0.95), 1.6], [_sc(hull, o, 0.92, 0.95), 1.48]], WHITE)
-	YardArt._flat(kp, _sc(hull, o, 0.5, 0.92), 0.05, Color("b8322c"), false)
-	YardArt._flat(k("wood"), _sc(hull, o, 0.92, 0.95), 1.48, Color("c9a06a"))
+	flat_poly(kp, _sc(hull, o, 0.5, 0.92), 0.05, Color("b8322c"), false)
+	flat_poly(k("wood"), _sc(hull, o, 0.92, 0.95), 1.48, Color("c9a06a"))
 	kp.box(Vector3(at.x - 0.8, 1.48, at.z - 2.5), Vector3(at.x + 0.8, 2.3, at.z - 0.7), WHITE, 0, 0.15)
 	var kd := k("metal", true)
 	for s: float in [-1.0, 1.0]:
@@ -1021,7 +1021,7 @@ func scales(lo: Vector3, hi: Vector3) -> void:
 	_plate(k("plastic"), Vector3(c.x, 0.0, c.z), hx, hz, 0.8, 0.06, hi.y - 0.12, WHITE, 0.08)
 	_plate(k("glass"), Vector3(c.x, 0.0, c.z), hx - 0.18, hz - 0.18, 0.7, hi.y - 0.12, hi.y, Color("3a4248"), 0.05)
 	for sd: float in [-1.0, 1.0]:
-		YardArt._flat(k("glass", true), _rr(Vector2(c.x + 1.05 * sd, c.z + 0.5), 0.62, 1.55, 0.58), hi.y + 0.01, Color("56616a"))
+		flat_poly(k("glass", true), _rr(Vector2(c.x + 1.05 * sd, c.z + 0.5), 0.62, 1.55, 0.58), hi.y + 0.01, Color("56616a"))
 	k("glow").quad(Vector3(c.x - 0.9, hi.y + 0.012, lo.z + 0.6), Vector3(c.x + 0.9, hi.y + 0.012, lo.z + 0.6), Vector3(c.x + 0.9, hi.y + 0.012, lo.z + 1.3), Vector3(c.x - 0.9, hi.y + 0.012, lo.z + 1.3), Vector3.UP, Color("7fbfae"))
 	for q in 4:
 		var p := Vector3(c.x + (hx - 0.6) * (1.0 if q % 2 == 0 else -1.0), 0.0, c.z + (hz - 0.6) * (1.0 if q < 2 else -1.0))
@@ -1048,7 +1048,7 @@ func slick(at: Vector3) -> void:
 	for i in m:
 		var t := TAU * i / m; var rr := 3.6 * (1.0 + 0.22 * sin(3.0 * t + 0.7) + 0.12 * sin(5.0 * t + 2.1))
 		poly.push_back(Vector2(at.x + cos(t) * rr * 1.3, at.z + sin(t) * rr))
-	YardArt._flat(k("suds"), poly, 0.02, Color(1, 1, 1, 0.7))
+	flat_poly(k("suds"), poly, 0.02, Color(1, 1, 1, 0.7))
 	var kc := k("clear", true)
 	for q in 6:
 		var a := q * 2.4; var rr := 0.18 + 0.2 * _h(q, at.x); var d := 1.0 + 2.2 * _h(at.z, q)
@@ -1068,11 +1068,11 @@ func tub(x0: float, z0: float, x1: float, z1: float, I: Array, top: float, floor
 	_loops(ke, [[O, 0.42], [O, top - 0.7], [_mix(O, In, 0.05), top - 0.3], [_mix(O, In, 0.14), top - 0.06], [_mix(O, In, 0.24), top],
 		[_mix(O, In, 0.8), top], [_mix(O, In, 0.9), top - 0.08], [_mix(O, In, 0.97), top - 0.36], [In, top - 0.7], [_grow(In, -0.5), floor_ - 1.2],
 		[_grow(In, -1.2), floor_ - 1.9]], func(r: int, _c: int) -> Color: return [lo, w, w, w, w, w, w, w, w.darkened(0.05), w.darkened(0.15), w.darkened(0.2)][r])
-	YardArt._flat(ke, _grow(In, -1.2), floor_ - 1.9, w.darkened(0.2))
+	flat_poly(ke, _grow(In, -1.2), floor_ - 1.9, w.darkened(0.2))
 	# the bath: one sheet out to where its level meets the enamel (between the rim's loops at 0.8 and 0.9, top and top - 0.08:
 	# its edge the waterline, a hair into the enamel), the bubbles round its edge, drifts of them
 	var wl := _mix(O, In, 0.8 + 0.1 * (top - water) / 0.08 - 0.008)
-	YardArt._flat(k("bathwater"), wl, water, Color(1, 1, 1, 0.93))
+	flat_poly(k("bathwater"), wl, water, Color(1, 1, 1, 0.93))
 	var kb := k("suds")
 	_loops(kb, [[wl, water + 0.02], [_grow(In, -1.3), water + 0.02]], func(r: int, _c: int) -> Color: return Color(1, 1, 1, 0.92 if r == 0 else 0.0))
 	for d: Array in [[Vector2(46.0, -24.0), 6.5, 4.0, 1.0], [Vector2(37.0, 15.0), 4.5, 3.2, 2.0], [Vector2(58.0, 10.0), 3.2, 2.2, 3.0]]:
@@ -1080,7 +1080,7 @@ func tub(x0: float, z0: float, x1: float, z1: float, I: Array, top: float, floor
 		for i in 26:
 			var t := TAU * i / 26.0; var rr := 1.0 + 0.2 * sin(3.0 * t + sd) + 0.1 * sin(7.0 * t + sd * 2.0)
 			poly.push_back(c + Vector2(cos(t) * rx, sin(t) * rz) * rr)
-		YardArt._flat(kb, poly, water + 0.03, Color(1, 1, 1, 0.95))
+		flat_poly(kb, poly, water + 0.03, Color(1, 1, 1, 0.95))
 		var kc := k("clear", true)
 		for q in 5:
 			var a := q * 2.39 + sd; var rr := 0.25 + 0.3 * _h(q, sd); var p := c + Vector2(cos(a) * rx * 0.5, sin(a) * rz * 0.5)
@@ -1113,7 +1113,7 @@ func sponge(lo: Vector3, hi: Vector3, floating: bool) -> void:
 	k("sponge").cushion(a, hi, c, 0.22, 0.35, 0.06, 8)
 	if floating:
 		var poly := _grow(_rr(Vector2((lo.x + hi.x) * 0.5, (lo.z + hi.z) * 0.5), (hi.x - lo.x) * 0.5, (hi.z - lo.z) * 0.5, 0.9), 0.6)
-		YardArt._flat(k("suds"), poly, ToyBathroom.WATER_Y + 0.025, Color(1, 1, 1, 0.55))
+		flat_poly(k("suds"), poly, ToyBathroom.WATER_Y + 0.025, Color(1, 1, 1, 0.55))
 
 ## the clothesline's hook on the east wall at 'at': its round plate, its hook out of the wall, the line's loop over it
 func cord_hook(at: Vector3) -> void:
@@ -1149,7 +1149,7 @@ func toilet(x0: float, z0: float, x1: float, z1: float, foot: float, top: float)
 	var c := Vector2((x0 + x1) * 0.5, (z0 + z1) * 0.5); var E := _egg(c, (x1 - x0) * 0.5, (z1 - z0) * 0.5, 1.0, 0.35, 32, 0.12)
 	var o := Vector2(x0, c.y); var rim := top - 0.7; var kc := k("ceramic")
 	_loops(kc, [[_sc(E, o, 0.6, 0.52), foot], [_sc(E, o, 0.78, 0.7), foot + 0.35], [_sc(E, o, 0.93, 0.88), foot + 1.3], [_sc(E, o, 1.0, 1.0), rim - 0.55], [_sc(E, o, 1.0, 1.0), rim]], func(r: int, _c: int) -> Color: return WHITE.darkened(0.14) if r == 0 else WHITE)
-	YardArt._flat(kc, _sc(E, o, 0.6, 0.52), foot, WHITE.darkened(0.25), false)
+	flat_poly(kc, _sc(E, o, 0.6, 0.52), foot, WHITE.darkened(0.25), false)
 	var kp := k("plastic")
 	_slab(kp, _sc(E, o, 0.99, 0.98), rim, rim + 0.33, WHITE, 0.1, 2, true)
 	_slab(kp, _sc(E, o, 0.97, 0.95), rim + 0.33, top, WHITE, 0.18)
@@ -1184,7 +1184,7 @@ func washer(x0: float, z0: float, x1: float, z1: float, top: float) -> void:
 	var cw: Array = [TOWEL_CS[0], TOWEL_CS[2], TOWEL_CS[4]]
 	for q in 3:
 		var a := q * 2.1 + 0.5
-		YardArt._blob(k("cloth"), c + Vector3(cos(a) * 1.1, sin(a) * 1.0 - 0.4, -0.3), Vector3(1.15, 0.85, 0.25), cw[q], q * 1.7, 10, 6, 0.25, 0.7)
+		blob(k("cloth"), c + Vector3(cos(a) * 1.1, sin(a) * 1.0 - 0.4, -0.3), Vector3(1.15, 0.85, 0.25), cw[q], q * 1.7, 10, 6, 0.25, 0.7)
 	_olathe("plastic", c, Vector3.FORWARD, PackedVector2Array([Vector2(3.6, 0.0), Vector2(3.6, 0.22), Vector2(3.35, 0.45), Vector2(2.75, 0.52), Vector2(2.6, 0.42), Vector2(2.56, 0.2)]), Color("d9dad6"), 40)
 	_olathe("chrome", c, Vector3.FORWARD, PackedVector2Array([Vector2(2.95, 0.5), Vector2(2.82, 0.58), Vector2(2.66, 0.52)]), CHROME, 40)
 	_olathe("clear", c, Vector3.FORWARD, PackedVector2Array([Vector2(2.58, 0.3), Vector2(1.9, 0.62), Vector2(0.0, 0.74)]), Color(0.86, 0.95, 0.96, 0.3), 32)
@@ -1222,7 +1222,7 @@ func laundry(c: Vector3, r: float, h: float) -> void:
 	var cs := [Color("7fb4c9"), Color("e8a0a8"), Color("efe6d2"), Color("9cc49a"), Color("c9b6e4"), Color("e9c46a")]
 	for q in 6:
 		var a := q * 2.39996; var d := (r - 1.6) * (0.25 + 0.6 * _h(q, 3.0)); var ry := 0.55 + 0.3 * _h(q, 5.0)   # (its top under h)
-		YardArt._blob(kc, c + Vector3(cos(a) * d, h - 0.95 - 0.3 * _h(q, 1.0), sin(a) * d), Vector3(1.6, ry, 1.3), cs[q], q * 1.3, 12, 7, 0.28, 0.7)
+		blob(kc, c + Vector3(cos(a) * d, h - 0.95 - 0.3 * _h(q, 1.0), sin(a) * d), Vector3(1.6, ry, 1.3), cs[q], q * 1.3, 12, 7, 0.28, 0.7)
 	kc.tube(_curve([c + Vector3(0.4, h - 0.6, r - 1.6), c + Vector3(0.5, h + 0.35, r - 0.35), c + Vector3(0.45, h + 0.1, r + 0.45), c + Vector3(0.35, h - 1.6, r + 0.5), c + Vector3(0.3, h - 3.0, r + 0.25)], 3), 0.42, Color("7fb4c9"), 10)
 ## an oval flat on a face looking d at 'at', a across (level) and b up, its colour
 func _odisc(m: String, at: Vector3, d: Vector3, a: float, b: float, col: Color, det := false) -> void:
@@ -1357,7 +1357,7 @@ func _peg(p: Vector3, d: Vector3, col: Color) -> void:
 # ---------------- the moving parts (each its own mesh, made once) ----------------
 static var _meshes := {}
 ## a moving part's mesh (a surface a material), drawn once by 'draw' (a BathArt method) and kept: its own frame (the materials
-## the bathroom's, so made while it is in use), as YardArt's
+## the bathroom's, so made while it is in use)
 static func _part(key: String, draw: StringName) -> ArrayMesh:
 	if _meshes.has(key): return _meshes[key]
 	var A := BathArt.new(); A.keep = true; A.region = "part"; A.call(draw)

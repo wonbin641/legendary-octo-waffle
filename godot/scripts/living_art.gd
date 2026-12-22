@@ -1,14 +1,14 @@
 class_name LivingArt
 extends RoomArt
-## Stage 5-4's living room as it looks (1.90.0, B-85: the owner's guide "장난감 세계 거실(스테이지 5-4) 제작 지시서" and "이대로
-## 스테이지5-4 만들어. 최고화질 3d 모델링과 최고화질 그래픽으로."), made the room's way, the kitchen's, the yard's and the
+## Stage 5-3's living room (5-4 until the yard went, 1.92.0) as it looks (1.90.0, B-85: the owner's guide "장난감 세계 거실(스테이지 5-4) 제작 지시서" and "이대로
+## 스테이지5-4 만들어. 최고화질 3d 모델링과 최고화질 그래픽으로."), made the room's way, the kitchen's and the
 ## bathroom's (RoomArt, RoomKit) with the living room's own pieces and pictures (LivingTex): a family living room at dusk seen by
 ## a toy, about a sixteenth of a real one (a real centimetre 0.16 m):
 ##  round it: the oak parquet in herringbone, the walls' teal panelling to the dado rail and the cream plaster over it with its
 ##    faint gold damask, the picture rail, the crown under the ceiling and the skirting along the floor; the ceiling, its two
 ##    beams, its rose and the brass chandelier; the two west windows (their reveals, their frames of two panes by three, their
 ##    glass) and their wine velvet curtains on brass rods; the arch to the hall in the south wall, the hall past it (dim, the
-##    stairs' foot, three photographs, the bathroom's door ajar at its end: stage 5-3's tiles' light), the baby gate across it;
+##    stairs' foot, three photographs, the bathroom's door ajar at its end: stage 5-2's tiles' light), the baby gate across it;
 ##  north: the walnut media console on its tapered legs, what is on it (the soundbar, books, the walnut bowl and the shells by
 ##    it, a vase of dried grasses) and under it (a game console, its pads, boxed games, DVDs), the television on the wall, the
 ##    tower speakers, the LP crates stepped up to it, the toy basket in the corner, two paintings from the picture rail;
@@ -117,13 +117,13 @@ func _molding(m: String, a: Vector3, b: Vector3, out: Vector3, shape: Array, col
 	for q: Vector2 in shape: ra.push_back(a + (out + ea) * q.x + Vector3.UP * (y0 + q.y)); rb.push_back(b + (out + eb) * q.x + Vector3.UP * (y0 + q.y))
 	var along := b - a; var o2 := out.cross(Vector3.UP)
 	k(m).grid([ra, rb] if o2.dot(along) < 0.0 else [rb, ra], col)
-## a flat outline (x, z) at y, its face up or down (YardArt's)
-static func _flat(kit: RoomKit, poly: PackedVector2Array, y: float, col: Color, up := true) -> void: YardArt._flat(kit, poly, y, col, up)
+## a flat outline (x, z) at y, its face up or down (RoomArt.flat_poly)
+static func _flat(kit: RoomKit, poly: PackedVector2Array, y: float, col: Color, up := true) -> void: flat_poly(kit, poly, y, col, up)
 ## a vertical quad from a to b (on the floor's plane), y0 to y1, facing n, its picture in metres along it and up
 static func _wall_q(kit: RoomKit, a: Vector3, b: Vector3, y0: float, y1: float, n: Vector3, c0: Color, c1 := Color(0, 0, 0, 0)) -> void:
 	var u := (b - a).length(); var ct := c0 if c1.a == 0.0 else c1
 	var da := Vector2(a.x, a.z).dot(Vector2(b.x - a.x, b.z - a.z).normalized())
-	YardArt._q4(kit, Vector3(a.x, y0, a.z), Vector3(b.x, y0, b.z), Vector3(b.x, y1, b.z), Vector3(a.x, y1, a.z), n, c0, c0, ct, ct, Vector2(da, -y0), Vector2(da + u, -y0), Vector2(da + u, -y1), Vector2(da, -y1))
+	quad4(kit, Vector3(a.x, y0, a.z), Vector3(b.x, y0, b.z), Vector3(b.x, y1, b.z), Vector3(a.x, y1, a.z), n, c0, c0, ct, ct, Vector2(da, -y0), Vector2(da + u, -y0), Vector2(da + u, -y1), Vector2(da, -y1))
 
 # ---------------- the walls round the room: what runs along each, where ----------------
 ## each wall: [its start, its end, its face (into the room)]; 0 north, 1 east, 2 south, 3 west
@@ -293,10 +293,10 @@ func _panels(a: Vector3, b: Vector3, out: Vector3) -> void:
 		var u0 := st + i * (pw + st); var u1 := u0 + pw; var bv := 0.5
 		var A0 := a + d * u0 + f; var A1 := a + d * u1 + f; var B0 := a + d * (u0 + bv) + out * 0.24; var B1 := a + d * (u1 - bv) + out * 0.24
 		var lit := fc.lightened(0.06); var dk := fc.darkened(0.12)
-		YardArt._q4(kw, Vector3(A0.x, r0, A0.z), Vector3(A1.x, r0, A1.z), Vector3(B1.x, r0 + bv, B1.z), Vector3(B0.x, r0 + bv, B0.z), (out + Vector3.DOWN * 0.0 + Vector3.UP * 0.8).normalized(), lit, lit, lit, lit)
-		YardArt._q4(kw, Vector3(B0.x, r1 - bv, B0.z), Vector3(B1.x, r1 - bv, B1.z), Vector3(A1.x, r1, A1.z), Vector3(A0.x, r1, A0.z), (out + Vector3.DOWN * 0.8).normalized(), dk, dk, dk, dk)
-		YardArt._q4(kw, Vector3(A0.x, r0, A0.z), Vector3(B0.x, r0 + bv, B0.z), Vector3(B0.x, r1 - bv, B0.z), Vector3(A0.x, r1, A0.z), (out + d * 0.8).normalized(), fc, fc, fc, fc)
-		YardArt._q4(kw, Vector3(B1.x, r0 + bv, B1.z), Vector3(A1.x, r0, A1.z), Vector3(A1.x, r1, A1.z), Vector3(B1.x, r1 - bv, B1.z), (out - d * 0.8).normalized(), dk, dk, dk, dk)
+		quad4(kw, Vector3(A0.x, r0, A0.z), Vector3(A1.x, r0, A1.z), Vector3(B1.x, r0 + bv, B1.z), Vector3(B0.x, r0 + bv, B0.z), (out + Vector3.DOWN * 0.0 + Vector3.UP * 0.8).normalized(), lit, lit, lit, lit)
+		quad4(kw, Vector3(B0.x, r1 - bv, B0.z), Vector3(B1.x, r1 - bv, B1.z), Vector3(A1.x, r1, A1.z), Vector3(A0.x, r1, A0.z), (out + Vector3.DOWN * 0.8).normalized(), dk, dk, dk, dk)
+		quad4(kw, Vector3(A0.x, r0, A0.z), Vector3(B0.x, r0 + bv, B0.z), Vector3(B0.x, r1 - bv, B0.z), Vector3(A0.x, r1, A0.z), (out + d * 0.8).normalized(), fc, fc, fc, fc)
+		quad4(kw, Vector3(B1.x, r0 + bv, B1.z), Vector3(A1.x, r0, A1.z), Vector3(A1.x, r1, A1.z), Vector3(B1.x, r1 - bv, B1.z), (out - d * 0.8).normalized(), dk, dk, dk, dk)
 		_wall_q(kw, B0, B1, r0 + bv, r1 - bv, out, fd, fc.lightened(0.03))
 
 ## the two windows in the west wall: their reveals, their frames and glazing bars (two panes across, three up: the sun's pattern
@@ -375,7 +375,7 @@ func _torus(m: String, c: Vector3, ax: Vector3, R: float, r: float, col: Color, 
 	k(m).tube(path, r, col, sides)
 
 ## the hall past the arch (dim: out of the evening's light), its floor, its walls and ceiling, the foot of the stairs, three
-## photographs on its wall, and at its end the bathroom's door ajar, the tiles' light from it on the floor (stage 5-3)
+## photographs on its wall, and at its end the bathroom's door ajar, the tiles' light from it on the floor (stage 5-2)
 func _lhall() -> void:
 	if not keep: return
 	region = "far"; var H := HALL; var x0: float = H[0]; var z0: float = H[1]; var x1: float = H[2]; var z1: float = H[3]
@@ -425,8 +425,8 @@ func hall_arch(x0: float, x1: float, top: float, gate_h: float) -> void:
 		var t := PI * (1.0 - float(i) / n); arc.push_back(Vector2(xm + cos(t) * hw, ARCH_SPRING + sin(t) * (top - ARCH_SPRING)))
 	for i in n:   # (the wall's plaster over the curve, either face; the curve's soffit)
 		var a: Vector2 = arc[i]; var b: Vector2 = arc[i + 1]
-		YardArt._q4(kq, Vector3(a.x, a.y, Z), Vector3(b.x, b.y, Z), Vector3(b.x, top, Z), Vector3(a.x, top, Z), Vector3(0, 0, -1), CREAM_C.darkened(0.1), CREAM_C.darkened(0.1), CREAM_C.darkened(0.08), CREAM_C.darkened(0.08))
-		YardArt._q4(kq, Vector3(a.x, a.y, Z), Vector3(b.x, b.y, Z), Vector3(b.x, b.y, Z + D), Vector3(a.x, a.y, Z + D), Vector3(0, -1, 0), CREAM_C.darkened(0.3), CREAM_C.darkened(0.3), CREAM_C.darkened(0.4), CREAM_C.darkened(0.4))
+		quad4(kq, Vector3(a.x, a.y, Z), Vector3(b.x, b.y, Z), Vector3(b.x, top, Z), Vector3(a.x, top, Z), Vector3(0, 0, -1), CREAM_C.darkened(0.1), CREAM_C.darkened(0.1), CREAM_C.darkened(0.08), CREAM_C.darkened(0.08))
+		quad4(kq, Vector3(a.x, a.y, Z), Vector3(b.x, b.y, Z), Vector3(b.x, b.y, Z + D), Vector3(a.x, a.y, Z + D), Vector3(0, -1, 0), CREAM_C.darkened(0.3), CREAM_C.darkened(0.3), CREAM_C.darkened(0.4), CREAM_C.darkened(0.4))
 	for x: float in [x0, x1]:   # (its jambs' reveals)
 		var s := 1.0 if x == x0 else -1.0
 		_wall_q(kq, Vector3(x, 0, Z + (D if s > 0.0 else 0.0)), Vector3(x, 0, Z + (0.0 if s > 0.0 else D)), 0.0, ARCH_SPRING, Vector3(s, 0, 0), CREAM_C.darkened(0.3), CREAM_C.darkened(0.25))
@@ -1074,13 +1074,13 @@ func fireplace(Ch: Array, F: Array, H: Array, M: Array, P: Array) -> void:
 		_lcap("walnut", Vector3(63.0, 0, e[0]), Vector3(-1, 0, 0), e[1], SHELF, WALNUT_C.darkened(0.08), my0)
 	# the firebox: its back, its sides and its top, the soot heavier up them and toward the back; its floor of ash
 	var kb := k("bricks"); var soot := Color("3a302b"); var brick := Color("8a5f4a")
-	YardArt._q4(kb, Vector3(bx, oy0, oz0), Vector3(bx, oy0, oz1), Vector3(bx, oy1, oz1), Vector3(bx, oy1, oz0), Vector3.LEFT, brick.darkened(0.15), brick.darkened(0.15), soot, soot,
+	quad4(kb, Vector3(bx, oy0, oz0), Vector3(bx, oy0, oz1), Vector3(bx, oy1, oz1), Vector3(bx, oy1, oz0), Vector3.LEFT, brick.darkened(0.15), brick.darkened(0.15), soot, soot,
 		Vector2(oz0, -oy0), Vector2(oz1, -oy0), Vector2(oz1, -oy1), Vector2(oz0, -oy1))
 	for s: Array in [[oz0, Vector3(0, 0, 1)], [oz1, Vector3(0, 0, -1)]]:
 		var zz: float = s[0]
-		YardArt._q4(kb, Vector3(fx, oy0, zz), Vector3(bx, oy0, zz), Vector3(bx, oy1, zz), Vector3(fx, oy1, zz), s[1], brick, brick.darkened(0.15), soot, soot.lightened(0.08),
+		quad4(kb, Vector3(fx, oy0, zz), Vector3(bx, oy0, zz), Vector3(bx, oy1, zz), Vector3(fx, oy1, zz), s[1], brick, brick.darkened(0.15), soot, soot.lightened(0.08),
 			Vector2(fx, -oy0), Vector2(bx, -oy0), Vector2(bx, -oy1), Vector2(fx, -oy1))
-	YardArt._q4(kb, Vector3(fx, oy1, oz0), Vector3(bx, oy1, oz0), Vector3(bx, oy1, oz1), Vector3(fx, oy1, oz1), Vector3.DOWN, soot, soot, soot, soot, Vector2(oz0, fx), Vector2(oz0, bx), Vector2(oz1, bx), Vector2(oz1, fx))
+	quad4(kb, Vector3(fx, oy1, oz0), Vector3(bx, oy1, oz0), Vector3(bx, oy1, oz1), Vector3(fx, oy1, oz1), Vector3.DOWN, soot, soot, soot, soot, Vector2(oz0, fx), Vector2(oz0, bx), Vector2(oz1, bx), Vector2(oz1, fx))
 	var ks := k("stone")
 	ks.quad(Vector3(fx, oy0 + 0.01, oz0), Vector3(bx, oy0 + 0.01, oz0), Vector3(bx, oy0 + 0.01, oz1), Vector3(fx, oy0 + 0.01, oz1), Vector3.UP, Color("3a3532"))
 	for i in 16:   # (the ash: soft grey drifts on it)

@@ -40,12 +40,12 @@ static var _mats := {}
 ## (1.81.0) the names StandardMaterial3D still draws: the rope (a catapult copies it and stretches its picture), the lit
 ## glass and glows, the ceiling, the view and the sheer curtains. Every other one is the room's own shader (LIT) with what
 ## StandardMaterial3D gave it, and the room's light (RoomLight) on it.
-const PLAIN := ["rope", "bulb", "glow", "ceil", "view", "sheer", "water", "fall", "mirror", "frost", "screen", "clear", "bathwater", "suds", "steam", "glass_l", "shade", "ember"]   # (1.88.0: 5-2's water and its falls, see-through; 1.89.0: 5-3's mirror and frosted window, lit as they are, and its glass, water, suds and steam; 1.90.0: 5-4's thin glass, its lamps' lit shades and its embers)
+const PLAIN := ["rope", "bulb", "glow", "ceil", "view", "sheer", "fall", "mirror", "frost", "screen", "clear", "bathwater", "suds", "steam", "glass_l", "shade", "ember"]   # (1.88.0: falling water, see-through; 1.89.0: 5-3's mirror and frosted window, lit as they are, and its glass, water, suds and steam; 1.90.0: 5-3's thin glass, its lamps' lit shades and its embers)
 static func mat(name: String) -> Material:
 	if _mats.has(name): return _mats[name]
 	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.roughness = 0.8
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	match name.trim_prefix("far_"):   # (1.88.0: 5-2's backdrop past its walls, "far_" its materials: the same, the room's light off them)
+	match name.trim_prefix("far_"):   # (1.88.0: a backdrop past the walls, "far_" its materials: the same, the room's light off them; the living room's hall since 1.90.0)
 		"wood": m.albedo_texture = RoomTex.wood(); m.uv1_scale = Vector3(1.0 / 8.0, 1.0 / 2.0, 1.0); m.roughness = 0.55
 		"floor": m.albedo_texture = RoomTex.wood(); m.uv1_scale = Vector3(1.0 / 14.0, 1.0 / 3.0, 1.0); m.roughness = 0.45
 		"plastic": m.roughness = 0.3
@@ -79,23 +79,17 @@ static func mat(name: String) -> Material:
 		"ceramic": m.roughness = 0.14
 		"bread": m.albedo_texture = KitchenTex.bread(); m.uv1_scale = Vector3(1.0 / 3.0, 1.0 / 3.0, 1.0); m.roughness = 0.95
 		"sponge": m.albedo_texture = KitchenTex.pores(); m.uv1_scale = Vector3(0.5, 0.5, 1.0); m.roughness = 1.0
-		# (1.88.0) the yard's (YardArt, YardTex): the lawn, the beds' soil, the terrace's paving, the wall's bricks, the house's
-		# siding, the sandbox's sand, the truck's ruts, bark, the leaves, terracotta pots, stone, the shed's roofing felt, and the water
-		"grass": m.albedo_texture = YardTex.grass(); m.uv1_scale = Vector3(1.0 / 9.0, 1.0 / 9.0, 1.0); m.roughness = 0.95
-		"soil": m.albedo_texture = YardTex.soil(); m.uv1_scale = Vector3(1.0 / 6.0, 1.0 / 6.0, 1.0); m.roughness = 1.0
-		"paver": m.albedo_texture = YardTex.paver(); m.uv1_scale = Vector3(1.0 / 12.0, 1.0 / 12.0, 1.0); m.roughness = 0.82
-		"bricks": m.albedo_texture = YardTex.bricks(); m.uv1_scale = Vector3(1.0 / 7.2, 1.0 / 2.42, 1.0); m.roughness = 0.9
-		"siding": m.albedo_texture = YardTex.siding(); m.uv1_scale = Vector3(1.0 / 8.0, 1.0 / 4.0, 1.0); m.roughness = 0.7
-		"sand": m.albedo_texture = YardTex.sand(); m.uv1_scale = Vector3(1.0 / 5.0, 1.0 / 5.0, 1.0); m.roughness = 1.0
-		"rut": m.albedo_texture = YardTex.rut(); m.uv1_scale = Vector3(1.0, 1.0 / 2.0, 1.0); m.roughness = 1.0   # (across a rut 0..1, along it in metres)
-		"bark": m.albedo_texture = YardTex.bark(); m.uv1_scale = Vector3(1.0 / 3.0, 1.0 / 6.0, 1.0); m.roughness = 0.95
+		# (1.88.0) earth, stone, brick, clay, felt, leaves and falling water (RoomTex: the yard's, YardTex's, until it went in
+		# 1.92.0): the pots' soil, the living room's fieldstone, its fireplace's bricks, its logs' bark, terracotta, the gramophone's
+		# and the piano's felt, the plants' leaves and the monstera's fronds, the bathroom's running water
+		"soil": m.albedo_texture = RoomTex.soil(); m.uv1_scale = Vector3(1.0 / 6.0, 1.0 / 6.0, 1.0); m.roughness = 1.0
+		"bricks": m.albedo_texture = RoomTex.bricks(); m.uv1_scale = Vector3(1.0 / 7.2, 1.0 / 2.42, 1.0); m.roughness = 0.9
+		"bark": m.albedo_texture = RoomTex.bark(); m.uv1_scale = Vector3(1.0 / 3.0, 1.0 / 6.0, 1.0); m.roughness = 0.95
 		"leaf", "frond": m.roughness = 0.8
-		"foliage": m.albedo_texture = YardTex.foliage(); m.uv1_scale = Vector3(1.0 / 3.0, 1.0 / 3.0, 1.0); m.roughness = 0.85   # (the trees' and the bushes' leaves, close together)
-		"terracotta": m.albedo_texture = YardTex.terracotta(); m.uv1_scale = Vector3(1.0 / 4.0, 1.0 / 4.0, 1.0); m.roughness = 0.85
-		"stone": m.albedo_texture = YardTex.stone(); m.uv1_scale = Vector3(1.0 / 5.0, 1.0 / 5.0, 1.0); m.roughness = 0.78
-		"felt": m.albedo_texture = YardTex.felt(); m.uv1_scale = Vector3(1.0 / 4.0, 1.0 / 4.0, 1.0); m.roughness = 0.95
-		"water": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.06; m.albedo_texture = YardTex.ripples(); m.uv1_scale = Vector3(1.0 / 3.0, 1.0 / 3.0, 1.0)   # (its light runs: YardArt.flow)
-		"fall": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.1; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.albedo_texture = YardTex.falls(); m.uv1_scale = Vector3(1.0 / 2.0, 1.0 / 4.0, 1.0)
+		"terracotta": m.albedo_texture = RoomTex.terracotta(); m.uv1_scale = Vector3(1.0 / 4.0, 1.0 / 4.0, 1.0); m.roughness = 0.85
+		"stone": m.albedo_texture = RoomTex.stone(); m.uv1_scale = Vector3(1.0 / 5.0, 1.0 / 5.0, 1.0); m.roughness = 0.78
+		"felt": m.albedo_texture = RoomTex.felt(); m.uv1_scale = Vector3(1.0 / 4.0, 1.0 / 4.0, 1.0); m.roughness = 0.95
+		"fall": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.1; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.albedo_texture = RoomTex.falls(); m.uv1_scale = Vector3(1.0 / 2.0, 1.0 / 4.0, 1.0)
 		# (1.89.0) the bathroom's (BathArt, BathTex): the floor's big tiles (5 m), the walls' glazed ones, the mosaic, terry
 		# towels, bamboo, wicker; the mirror and the frosted window, lit as they are (their light in their pictures, under the
 		# glare rule); the shower's screen and clear glass, the bath's water, its suds and its steam, see-through (the suds over
@@ -172,7 +166,7 @@ static func mat(name: String) -> Material:
 		if m.albedo_texture: s.set_shader_parameter("tex", m.albedo_texture)
 		s.set_shader_parameter("uv_scale", Vector2(m.uv1_scale.x, m.uv1_scale.y)); s.set_shader_parameter("rough", m.roughness); s.set_shader_parameter("metal", m.metallic)
 		RoomLight.apply(s)
-		if name.begins_with("far_"): s.set_shader_parameter("ao_amt", 0.0)   # (out past the yard's walls: no light of the yard's to read there)
+		if name.begins_with("far_"): s.set_shader_parameter("ao_amt", 0.0)   # (out past the room's walls: no light of the room's to read there)
 		_mats[name] = s; return s
 	_mats[name] = m; return m
 ## (1.81.0) what StandardMaterial3D drew for the room (its vertex colours as sRGB, a picture over them, roughness, metallic;
@@ -318,7 +312,7 @@ static var _kept: Array = []         # the shared meshes, once made: {mesh, mat,
 var keep := true                     # (false: the shared ones are made already; only the team mode's part is drawn now)
 var vol := false                     # drawing the team mode's part (never kept)
 var region := "room"                 # a mesh for each part of the room and each material (each culled on its own)
-var ceil_shadow := false             # (1.90.0) the ceiling casts the sun's shadow (5-4's low sun: else it comes in over the walls)
+var ceil_shadow := false             # (1.90.0) the ceiling casts the sun's shadow (5-3's low sun: else it comes in over the walls)
 var xf := Transform3D.IDENTITY
 var kits := {}
 var drawn := {}                      # (each mesh flush() put in the room, by its key: "region|material")
@@ -327,7 +321,7 @@ func _init() -> void: keep = _kept.is_empty()
 func live() -> bool: return keep or vol
 ## (for a test: the shared meshes made again by the next room; every map's, 1.87.0)
 static func forget() -> void: _kept.clear(); _other.clear()
-## (1.87.0) which map's shared meshes and materials are kept: "room" (stage 5's bedroom), "kitchen" (5-1's, KitchenArt), "yard" (5-2's, YardArt; 1.88.0) "bathroom" (5-3's, BathArt; 1.89.0) or "living" (5-4's, LivingArt; 1.90.0).
+## (1.87.0) which map's shared meshes and materials are kept: "room" (stage 5's bedroom), "kitchen" (5-1's, KitchenArt), "bathroom" (5-2's, BathArt; 1.89.0) or "living" (5-3's, LivingArt; 1.90.0); "yard" (YardArt) from 1.88.0 till it went in 1.92.0.
 ## Each map keeps its own, made once, each material with its own light (RoomLight); a map built again takes back what it
 ## made before
 static var map := "room"
@@ -342,7 +336,6 @@ static func use(m: String) -> void:
 
 func k(m: String, det := false) -> RoomKit:
 	var reg := "kitchen" if map == "kitchen" and not det and region in KitchenArt.ONE else region   # (1.87.0: the kitchen's furniture one mesh a material, KitchenArt.ONE)
-	if map == "yard" and not det and region in YardArt.ONE: reg = "yard"   # (1.88.0: the yard's the same, YardArt.ONE)
 	if map == "bathroom" and not det and region in BathArt.ONE: reg = "bathroom"   # (1.89.0: and the bathroom's, BathArt.ONE)
 	if map == "living" and not det and region in LivingArt.ONE: reg = "living"   # (1.90.0: and the living room's, LivingArt.ONE)
 	var key := ("v:" if vol else "") + reg + ("~" if det else "") + "|" + m
@@ -350,7 +343,6 @@ func k(m: String, det := false) -> RoomKit:
 	if kit == null:
 		kit = RoomKit.new(); kits[key] = kit
 		if map == "kitchen" and m in KitchenArt.CAPPED: kit.cap = KitchenArt.WHITE_CAP   # (1.87.0: the glare rule)
-		elif map == "yard" and m in YardArt.CAPPED: kit.cap = YardArt.WHITE_CAP   # (1.88.0: the same in the sun)
 		elif map == "bathroom" and m in BathArt.CAPPED: kit.cap = BathArt.WHITE_CAP   # (1.89.0: white porcelain, enamel and towels under its lights)
 		elif map == "living" and m in LivingArt.CAPPED: kit.cap = LivingArt.WHITE_CAP   # (1.90.0: the cream plaster, the keys' ivory, the lamps' shades)
 	if kit.xf != xf: kit.set_xf(xf)
@@ -361,9 +353,59 @@ static func toward(d: Vector3, at: Vector3) -> Transform3D:
 	var y := d.normalized(); var x := (Vector3.UP if absf(y.y) < 0.95 else Vector3.RIGHT).cross(y).normalized(); var z := x.cross(y)
 	return Transform3D(Basis(x, y, z), at)
 
+# ---------------- shapes the rooms share (the yard's, YardArt's, until it went in 1.92.0: the bathroom and the living room
+# are made with them too, kept here as they were) ----------------
+## a quad and a triangle with a colour at each corner (RoomKit's take one): n their normal
+static func quad4(kit: RoomKit, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, ca: Color, cb: Color, cc: Color, cd: Color, ta := Vector2.ZERO, tb := Vector2.ZERO, tc := Vector2.ZERO, td := Vector2.ZERO) -> void:
+	var o := kit._v(a, n, ca, ta); kit._v(b, n, cb, tb); kit._v(c, n, cc, tc); kit._v(d, n, cd, td)
+	kit._tri(o, o + 1, o + 2); kit._tri(o, o + 2, o + 3)
+static func tri3(kit: RoomKit, a: Vector3, b: Vector3, c: Vector3, n: Vector3, ca: Color, cb: Color, cc: Color) -> void:
+	var o := kit._v(a, n, ca, Vector2(a.x + a.y, a.z)); kit._v(b, n, cb, Vector2(b.x + b.y, b.z)); kit._v(c, n, cc, Vector2(c.x + c.y, c.z)); kit._tri(o, o + 1, o + 2)
+## a flat outline (x, z) at height y, its face up (or down), its picture in metres as it lies
+static func flat_poly(kit: RoomKit, poly: PackedVector2Array, y: float, col: Color, up := true) -> void:
+	var ti := Geometry2D.triangulate_polygon(poly); var n := Vector3.UP if up else Vector3.DOWN
+	for i in range(0, ti.size(), 3):
+		var a := poly[ti[i]]; var b := poly[ti[i + 1]]; var c := poly[ti[i + 2]]
+		kit.tri(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(c.x, y, c.y), n, col, a, b, c)
+## a lumpy round mass (cotton wool in a jar, bath salts, a loofah, the washing; the yard's bushes until 1.92.0): an egg of radii r about c, its skin pushed in and out a
+## little ('lump', sd: how), lighter on top and darker underneath ('under': its foot's share of the light it keeps from
+## itself), its picture in metres
+static func blob(kit: RoomKit, c: Vector3, r: Vector3, col: Color, sd: float, n := 10, rings := 7, lump := 0.14, under := 0.55) -> void:
+	var base := kit.vs.size()
+	for j in rings + 1:
+		var v := float(j) / rings; var ph := PI * v; var sp := sin(ph); var cp := cos(ph)
+		for i in n + 1:
+			var u := float(i) / n; var t := TAU * u
+			var d := Vector3(cos(t) * sp, cp, sin(t) * sp)
+			var bump := 1.0 + lump * sp * (sin(t * 3.0 + sd) * sin(ph * 2.0 + sd * 1.7) + 0.5 * sin(t * 5.0 - sd * 2.3) * cos(ph * 3.0 + sd))
+			var nn := Vector3(d.x / r.x, d.y / r.y, d.z / r.z).normalized(); var s := lerpf(under, 1.0, 0.5 + 0.5 * d.y)
+			kit._v(c + d * r * bump, nn, Color(col.r * s, col.g * s, col.b * s, col.a), Vector2(u * TAU * maxf(r.x, r.z), v * PI * r.y))
+	for j in rings:
+		for i in n:
+			var a := base + j * (n + 1) + i; var b := a + 1; var cc := a + n + 1; var d2 := cc + 1
+			if j != 0: kit._tri(a, cc, b)
+			if j != rings - 1: kit._tri(b, cc, d2)
+## the shapes of a leaf (its stalk at 0, along y to 1 at its tip, across x): an oval one and a long blade
+const LEAF_OVAL := [Vector2(0, 0), Vector2(-0.2, 0.12), Vector2(-0.3, 0.4), Vector2(-0.24, 0.7), Vector2(0, 1.0), Vector2(0.24, 0.7), Vector2(0.3, 0.4), Vector2(0.2, 0.12)]
+const LEAF_BLADE := [Vector2(0, 0), Vector2(-0.5, 0.1), Vector2(-0.3, 0.6), Vector2(0, 1.0), Vector2(0.3, 0.6), Vector2(0.5, 0.1)]
+## a flat leaf or petal of 'shape' (an outline: its stalk at 0, along y to its tip, across x), s long, from 'at' along 'along',
+## its face toward n, its edges raised by 'cup'; both its faces if 'two' (its back a little darker)
+static func leaf_of(kit: RoomKit, at: Vector3, along: Vector3, n: Vector3, s: float, col: Color, shape: Array, two := true, cup := 0.0, w := 1.0) -> void:
+	var y := along.normalized(); var x := y.cross(n).normalized()
+	if x.length_squared() < 0.5: x = y.cross(Vector3.RIGHT if absf(y.x) < 0.9 else Vector3.FORWARD).normalized()
+	var nn := x.cross(y).normalized()
+	if nn.dot(n) < 0.0: nn = -nn; x = -x
+	var mid := at + y * s * 0.45; var c0 := col.darkened(0.14); var c1 := col.lightened(0.05); var m := shape.size()
+	for i in m:
+		var p0: Vector2 = shape[i]; var p1: Vector2 = shape[(i + 1) % m]
+		var a := at + (x * p0.x * w + y * p0.y) * s + nn * cup * s * p0.x * p0.x * 4.0
+		var b := at + (x * p1.x * w + y * p1.y) * s + nn * cup * s * p1.x * p1.x * 4.0
+		tri3(kit, mid, a, b, nn, col, c0.lerp(c1, p0.y), c0.lerp(c1, p1.y))
+		if two: tri3(kit, mid, b, a, -nn, col.darkened(0.12), c0.darkened(0.12).lerp(c1, p1.y * 0.6), c0.darkened(0.12).lerp(c1, p0.y * 0.6))
+
 ## (1.89.0) the materials left as they are drawn (no darkening toward their foot) and casting no shadow: the rug, the lights,
 ## the views out and what you see through
-const SEE_THROUGH := ["rug", "glow", "view", "sheer", "ceil", "water", "fall", "mirror", "frost", "screen", "clear", "bathwater", "suds", "steam", "wool", "glass_l", "ember"]   # (1.90.0: 5-4's round rug, its thin glass, its embers)
+const SEE_THROUGH := ["rug", "glow", "view", "sheer", "ceil", "fall", "mirror", "frost", "screen", "clear", "bathwater", "suds", "steam", "wool", "glass_l", "ember"]   # (1.90.0: 5-3's round rug, its thin glass, its embers)
 ## the meshes into the room's group: the shared ones (made now if they were not), and this time's team mode's
 func flush(G: Node3D) -> void:
 	var made: Array = []

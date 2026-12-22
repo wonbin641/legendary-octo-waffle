@@ -1,7 +1,7 @@
 class_name LivingTex
 extends RefCounted
-## The pictures stage 5-4's living room is painted with (1.90.0, LivingArt; the owner's guide §5.4), made when first wanted and
-## kept, as the room's, the kitchen's, the yard's and the bathroom's are (RoomTex, KitchenTex, YardTex, BathTex): the
+## The pictures stage 5-3's living room (5-4 until 1.92.0) is painted with (1.90.0, LivingArt; the owner's guide §5.4), made when
+## first wanted and kept, as the room's, the kitchen's and the bathroom's are (RoomTex, KitchenTex, BathTex): the
 ## herringbone parquet, the plaster's faint gold damask, the round wool rug, walnut's grain, crushed velvet's nap, the books'
 ## spines, the grandfather clock's dial, the sheet music on the piano (the waltz's own first eight bars, readable) and a record's
 ## grooves. Drawn with the engine's own image calls (rows filled, rectangles blended, noise stretched): no picture files.

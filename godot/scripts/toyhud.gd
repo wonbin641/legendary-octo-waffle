@@ -32,7 +32,7 @@ var _rng := RandomNumberGenerator.new()   # (its own: the stickers' scatter take
 var drops: Array = []      # water on the glass (a toy's water gun has hit you): {p: where, as a part of the screen, r, age, life, v}
 var wet_t := 0.0           # ...and how long your shoes squeak for it
 
-# stage 5-4 (1.90.0, the owner's guide 9.5 and 9.6): the matryoshka's bar and the beat pendulum, under the top group
+# stage 5-3 (1.90.0, the owner's guide 9.5 and 9.6): the matryoshka's bar and the beat pendulum, under the top group
 var boss_v := 0.0          # her bar shown: 0 hidden (up behind the top group), 1 in its place
 var boss_up := false       # ...coming in (with its small overshoot) rather than going
 var boss_t := 0.0          # seconds since it first came in this fight (its segments lit one by one)
@@ -120,7 +120,7 @@ static func touch_map(s: Vector2, ins: Array) -> Rect2:
 	return Rect2(s.x - 14.0 - d - float(ins[2]), 10.0 + float(ins[1]), d, d)
 
 ## where the pieces lie on a screen of this size and how big they are drawn: the battery, the tray, the top group's
-## anchor, the little map, where the kill lines start; and (5-4) the matryoshka's bar and the beat pendulum, in the top
+## anchor, the little map, where the kill lines start; and (5-3) the matryoshka's bar and the beat pendulum, in the top
 ## group's own measure under its clock (so they grow and shrink with it)
 static func layout(s: Vector2, touch: bool, ins: Array = NONE) -> Dictionary:
 	var L: Dictionary
@@ -204,7 +204,7 @@ func attach(parent: Control) -> void:
 	_node("tray", parent, func(n: Control) -> void: draw_tray(n, _touch))
 	_node("over", parent, func(n: Control) -> void: draw_over(n))
 
-## shown only in the toy room (5-4's bar and pendulum only in the living room: _sync)
+## shown only in the toy room (5-3's bar and pendulum only in the living room: _sync)
 func show(on: bool) -> void:
 	for k in ["glass", "map", "top", "feed", "battery", "tray", "over"]:
 		if nodes.has(k) and (nodes[k] as Control).visible != on: (nodes[k] as Control).visible = on
@@ -212,7 +212,7 @@ func show(on: bool) -> void:
 		for k in ["boss", "beat"]:
 			if nodes.has(k): (nodes[k] as Control).visible = false
 
-## 5-4's two pieces, made the first time the living room is played (not before: the other rooms' screens are as they were):
+## 5-3's two pieces, made the first time the living room is played (not before: the other rooms' screens are as they were):
 ## her bar under the top group (it slides up behind it), the pendulum
 func _living_nodes() -> void:
 	if nodes.has("boss"): return
@@ -260,7 +260,7 @@ func _sync() -> void:
 	_mark("over", int(t * 120.0) if not hud.pops.is_empty() else 0)
 	var vl: float = guns.throws.veil_now
 	_mark("glass", [int(t * 120.0) if not drops.is_empty() else 0, int(vl * 60.0)])
-	# (5-4) her bar, sliding with the top group's measure; the pendulum, swung by the waltz's clock
+	# (5-3) her bar, sliding with the top group's measure; the pendulum, swung by the waltz's clock
 	var lv := _which() == "living"
 	if lv: _living_nodes()
 	if nodes.has("boss"):
@@ -534,7 +534,7 @@ func top(ci, s: Vector2, touch: bool) -> void:
 	K.at(ci, K._xf * Transform2D(sin(t * 47.0) * 0.1 if ringing else 0.0, Vector2(sin(t * 61.0) * 1.6 if ringing else 0.0, 46.0))); draw_clock(ci)
 	K.at(ci, Transform2D.IDENTITY)
 
-# ---- 5-4: the matryoshka's bar and the beat pendulum, under the top group's clock (the owner's guide 9.5, 9.6) ----
+# ---- 5-3: the matryoshka's bar and the beat pendulum, under the top group's clock (the owner's guide 9.5, 9.6) ----
 ## her bar, in the top group's own measure (it grows and shrinks with it: 240 x 24 on a phone), under the time's sticker
 const BOSS_W := 300.0
 const BOSS_H := 30.0
@@ -713,7 +713,7 @@ const PLAN_PX := 200
 ## the train's track in pencil on it: the pencil's grey, and the ladder's width a share of the map's (3.9 pixels on a computer's
 ## map of 150; a phone's, 46 to 74 across, has no room for one and gets a line)
 const PENCIL := Color(0.35, 0.37, 0.45, 0.75); const PENCIL_GAUGE := 0.026
-static var _plans := {}   # each map's plan, made once: "room" (PLAN), "kitchen" (5-1's, ToyKitchen.PLAN; 1.87.0), "yard" (5-2's, ToyYard.PLAN; 1.88.0), "bathroom" (5-3's, ToyBathroom.PLAN; 1.89.0) and "living" (5-4's, ToyLiving.PLAN; 1.90.0)
+static var _plans := {}   # each map's plan, made once: "room" (PLAN), "kitchen" (5-1's, ToyKitchen.PLAN; 1.87.0), "bathroom" (5-2's, ToyBathroom.PLAN; 1.89.0) and "living" (5-3's, ToyLiving.PLAN; 1.90.0)
 
 ## the plan's picture, made once: squared paper, each piece of furniture hatched in crayon with its edge pressed harder
 static func plan_image(which := "room") -> Image:
@@ -737,7 +737,6 @@ static func plan_image(which := "room") -> Image:
 static func _plan_of(which: String) -> Array:
 	match which:
 		"kitchen": return ToyKitchen.PLAN
-		"yard": return ToyYard.PLAN
 		"bathroom": return ToyBathroom.PLAN
 		"living": return ToyLiving.PLAN
 	return PLAN
@@ -745,11 +744,10 @@ static func _plan_of(which: String) -> Array:
 static func plan_tex(which := "room") -> ImageTexture:
 	if not _plans.has(which): _plans[which] = ImageTexture.create_from_image(plan_image(which))
 	return _plans[which]
-## which map's plan the stage being played draws: 5-1's kitchen, 5-2's yard and 5-3's bathroom their own
+## which map's plan the stage being played draws: 5-1's kitchen, 5-2's bathroom and 5-3's living room their own
 func _which() -> String:
 	if m == null or m.world == null: return "room"
 	if m.world.toy is ToyKitchen: return "kitchen"
-	if m.world.toy is ToyYard: return "yard"
 	if m.world.toy is ToyBathroom: return "bathroom"
 	if m.world.toy is ToyLiving: return "living"
 	return "room"
@@ -770,14 +768,7 @@ func draw_map(ci, S: float, touch: bool) -> void:
 			for c: Dictionary in w.toy.train.cars:
 				var cb: Phys.Box = c.b
 				if cb != null: K.disc(ci, Vector2(X.call((cb.minx + cb.maxx) / 2.0), Z.call((cb.minz + cb.maxz) / 2.0)), maxf(2.0, ToyKitchen.VAC_R * k), Color(0.25, 0.27, 0.3, 0.85))
-		elif w.toy is ToyYard:   # (5-2's toy truck, 1.88.0: its road round the lawn dashed in pencil, the truck a yellow crayon box on it)
-			for i in tp.size(): ci.draw_dashed_line(tp[i], tp[(i + 1) % tp.size()], PENCIL, maxf(1.0, 1.2 * u), maxf(3.0, 4.0 * u))
-			for c: Dictionary in w.toy.train.cars:
-				for cb in [c.b, c.get("b2")]:
-					if cb == null: continue
-					var bb: Phys.Box = cb
-					K.solid(ci, Rect2(X.call(bb.minx), Z.call(bb.minz), maxf(2.0, (bb.maxx - bb.minx) * k), maxf(2.0, (bb.maxz - bb.minz) * k)), Color(0.95, 0.72, 0.13, 0.9))
-		elif w.toy is ToyBathroom:   # (5-3's rubber duck, 1.89.0: its round in the bath dashed in pencil, the duck a yellow crayon box, its head the beak's orange)
+		elif w.toy is ToyBathroom:   # (5-2's rubber duck (5-3's till 1.92.0), 1.89.0: its round in the bath dashed in pencil, the duck a yellow crayon box, its head the beak's orange)
 			for i in tp.size(): ci.draw_dashed_line(tp[i], tp[(i + 1) % tp.size()], PENCIL, maxf(1.0, 1.2 * u), maxf(3.0, 4.0 * u))
 			for c: Dictionary in w.toy.train.cars:
 				var cols := [Color(0.96, 0.78, 0.14, 0.92), Color(0.94, 0.48, 0.11, 0.92)]
@@ -876,7 +867,7 @@ func reload_bar(ci, c: Vector2, f: float) -> void:
 # ---- the kill lines, top right ----
 func draw_feed(ci) -> void:
 	var touch := _touch; var LF := _layout(); var at: Vector2 = LF.feed; var y := at.y; var fs := 12 if touch else 13; var h := fs + 11.0
-	var bar: Rect2 = (LF.boss as Rect2).grow(4.0) if boss_v > 0.0 else Rect2()   # (5-4: the oldest lines give way to her bar)
+	var bar: Rect2 = (LF.boss as Rect2).grow(4.0) if boss_v > 0.0 else Rect2()   # (5-3: the oldest lines give way to her bar)
 	for i in hud.feed.size():
 		var Ln: Array = hud.feed[i]; var text := str(Ln[0]); var pay := int(Ln[1]); var age := float(Ln[2]); var red: bool = Ln[3]
 		var a := 1.0 - clampf((age - 2.4) / 0.45, 0.0, 1.0); var stamp := clampf(age / 0.14, 0.0, 1.0)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""스테이지 5-4(장난감 거실)의 배경 음악 「괘종시계 왈츠」를 만듭니다. 필요한 것: python3, numpy, ffmpeg(libvorbis).
+"""스테이지 5-3(장난감 거실, 1.92.0까지 5-4)의 배경 음악 「괘종시계 왈츠」를 만듭니다. 필요한 것: python3, numpy, ffmpeg(libvorbis).
 
 G장조 3/4, 180 BPM(한 마디 = 1초), 32마디(A 16 + B 16 = 32초)를 함께 도는 여섯 층(l_*)과, 마트료시카 대모의 싸움을 위한
 G단조의 여섯 층(lb_*), 로비의 오르골(l_lobby), 시작(l_leadin), 일곱 시 종(l_chime, l_strike), 끝(l_end)입니다.

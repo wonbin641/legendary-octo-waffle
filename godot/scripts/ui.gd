@@ -9,7 +9,6 @@ const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵�
 	2: "불타는 오두막 마을 · 좀비 100마리 · 체력 없이 감염과 중독만 · 해독약 상자는 오두막 안에만", 7: "넓은 사파리 · 5분 뒤 동물 93마리가 가운데 감시탑으로 습격 · 탑 체력 10,000", 8: "우리를 하나씩 · 앞 우리 동물을 다 잡아야 원숭이 박사가 다음 우리를 엶 · 모든 우리 방탄유리",
 	9: "아이 방 전체가 싸움터 · 장난감 100개 · 플라스틱 군인, 액션 피규어, 태엽·RC 유닛, 조립 블록 피규어",
 	17: "부엌 전체가 싸움터 · 장난감 100개 · 가스레인지 불판, 냉장고 꼭대기, 아일랜드 식탁 밑 굴, 싱크대 · 바닥을 도는 로봇 청소기 · 토스터 발사대",
-	18: "마당 전체가 싸움터 · 장난감 100개 · 담장 화분 선반의 저격수, 원목 데크와 그 밑, 가운데 분수, 텃밭의 장미 가시 · 잔디를 도는 장난감 트럭 · 데크로 던지는 투석기",
 	19: "욕실 전체가 싸움터 · 장난감 100개 · 거울 선반의 저격수, 세면대 밑 굴, 샤워 부스와 타일 벤치, 김 오르는 욕조 · 욕조를 도는 고무 오리 보트 · 비누 펌프와 배수구 물줄기 발판",
 	20: "거실 전체가 싸움터 · 장난감 100개 · 처음 보는 적 아홉 · 벽난로와 괘종시계, 책장의 책 계단, 소파 뒤 · 샹들리에를 도는 장난감 비행선 · 꼬마전구 줄과 풀무 발판 · 모든 공격은 왈츠의 박자에 떨어집니다",
 	3: "우리 10개가 차례로 열리는 연구소 · 얼룩말·기린·코끼리를 타고 싸움 · 보스 고릴라는 방탄유리 우리에",
@@ -26,12 +25,14 @@ const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵�
 # a fourth row: 6-2 and 6-3 a row lower, 6-A and 6-B with them; 5-3 waits off the board until it is built. 1.88.0: 5-2 (the yard)
 # under 5-1, and so 6-A a row lower again, under it (its track from 6-2 bent down the gap between their columns: track_pts), 6-B
 # back to its left, under 4-3: still four rows. 1.89.0: 5-3 (the bathroom) under 5-2, and so a fifth row: 6-A under 5-3 (its
-# track from 6-2 down the same gap, a row further), 6-B to its left again, under 4-3's column. 1.90.0: 5-4 (the living room) left
-# of 5-3, under 4-3 in its column (no track between them): still five rows, 6-A and 6-B where they were)
+# track from 6-2 down the same gap, a row further), 6-B to its left again, under 4-3's column. 1.90.0: 5-3 (the living room) left
+# of 5-3, under 4-3 in its column (no track between them): still five rows, 6-A and 6-B where they were. 1.92.0: the yard gone,
+# 5-2 (the bathroom) and 5-3 (the living room) under 5-1 in its column, as 5-1 to 5-3 were in 1.89.0: still five rows, 6-A
+# under 5-3 and 6-B to its left where they were; under 4-3 empty again)
 const NODE_AT := {1: [0, 0], 2: [1, 0], 3: [2, 0], 4: [3, 0], 9: [4, 0], 10: [5, 0],
-	6: [0, 1], 5: [0, 2], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 18: [4, 2], 19: [4, 3], 20: [3, 3], 11: [5, 2], 12: [5, 3], 13: [4, 4], 16: [3, 4]}
-const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [3, 7], [7, 8], [4, 14], [14, 15], [9, 17], [17, 18], [18, 19], [19, 20], [10, 11], [11, 12], [11, 13], [13, 16]]
-const BUILT := [1, 6, 5, 2, 3, 7, 8, 4, 14, 15, 9, 17, 18, 19, 20, 10, 11, 13, 16]   # stages the Godot version can play so far
+	6: [0, 1], 5: [0, 2], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 19: [4, 2], 20: [4, 3], 11: [5, 2], 12: [5, 3], 13: [4, 4], 16: [3, 4]}
+const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [3, 7], [7, 8], [4, 14], [14, 15], [9, 17], [17, 19], [19, 20], [10, 11], [11, 12], [11, 13], [13, 16]]
+const BUILT := [1, 6, 5, 2, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 13, 16]   # stages the Godot version can play so far
 static var _rows := 0
 ## the board's rows: as many as NODE_AT uses (four since 1.87.0, five since 1.89.0)
 static func board_rows() -> int:
@@ -970,7 +971,7 @@ func _draw_board() -> void:
 			board.draw_string(f_mono, Vector2(x + 18.0, _base(f_mono, 11, y, 28.0)), str(it[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL); x += 18.0 + _tw(f_mono, str(it[1]), 11) + 14.0
 
 ## a track's way between two dots on the same page of the board (1.88.0): straight along a row or down a column; between two
-## rows and two columns (6-2 to 6-A, once 5-2 took 6-A's old place beside 6-2) along the first one's row to the gap between the
+## rows and two columns (6-2 to 6-A, once 5-2 took 6-A's old place beside 6-2: the yard then, the bathroom since 1.92.0) along the first one's row to the gap between the
 ## columns, down the gap and along the second one's row, so it never runs under another stage's box (a straight line there
 ## came out from under 5-2's box, as if 6-A came after 5-2)
 static func track_pts(A: Vector2, B: Vector2) -> PackedVector2Array:
@@ -2805,7 +2806,7 @@ func _flow() -> HFlowContainer:
 	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL; return f
 
 ## what each mark on the map means: a row of items under the map, or a column beside it on a short screen; a column taller
-## than the map beside it (5-4's nine kinds, its airship and the rest: thirteen lines and more, 1.90.0, the guide's 9.4) in two,
+## than the map beside it (5-3's nine kinds, its airship and the rest: thirteen lines and more, 1.90.0, the guide's 9.4) in two,
 ## worked out from the count (legend_cols: the skill's 9b)
 const LEG_GAP := 6.0; const LEG_COLS_GAP := 18
 func _legend(h: HFlowContainer, v: VBoxContainer, live: bool) -> void:

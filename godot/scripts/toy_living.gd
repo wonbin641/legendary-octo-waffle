@@ -1,8 +1,8 @@
 class_name ToyLiving
 extends RefCounted
-## Stage 5-4's place, the living room at dusk (1.90.0, B-85: the guide "장난감 세계 거실(스테이지 5-4) 제작 지시서"
+## Stage 5-3's place (5-4's till the yard went, 1.92.0), the living room at dusk (1.90.0, B-85: the guide "장난감 세계 거실(스테이지 5-4) 제작 지시서"
 ## (download/stage5-4-living-room-guide.md) and "이대로 스테이지5-4 만들어. 최고화질 3d 모델링과 최고화질 그래픽으로."): a family
-## living room at a toy's size (1/16: a real centimetre 0.16 m), made the room's way, the kitchen's, the yard's and the
+## living room at a toy's size (1/16: a real centimetre 0.16 m), made the room's way, the kitchen's and the
 ## bathroom's: what stands in the way, the gimmicks, the toy airship and the crates here, every piece drawn by LivingArt where
 ## it stands. The room's clock is the grandfather clock: everything that strikes falls on a bar's first beat of its waltz
 ## (WaltzClock). Five parts, as the guide lays them out:
@@ -20,7 +20,7 @@ extends RefCounted
 ##    (a baby gate across it), where you come down.
 ## The toy airship goes round the room at the height of the bookshelf's fourth board (DECK_Y): its gondola a platform you
 ## ride, its envelope's ridge another; two strings of fairy lights run from the bookshelves' crowns down to the sofa's back
-## and the coffee table (lines you slide down). Where these differ from the guide (each said in the README's 5-4 section):
+## and the coffee table (lines you slide down). Where these differ from the guide (each said in the README's 5-3 section):
 ## every step climbed is 0.5 at most (walked up, as the bathroom's; the guide's 0.9 asked for a jump on every one); the
 ## bookshelf's flights run in a lane of their own behind a walkway; the airship's round turns west past the south bookshelf's
 ## end (its stern swung through the shelf at the guide's corner); the walnut bowl, the catapults and the bellows moved so that
