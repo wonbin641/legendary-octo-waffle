@@ -1335,7 +1335,8 @@ func _cut_step(dt: float) -> void:
 
 ## the music (scripts/music.gd): stage 5's (the briefing's and the results' music box, the match's march and what it should
 ## follow: waiting to come back, under the bed, enemies about you, your shots and hurts, the last 30 seconds of the clock),
-## stage 6's battles', stage 1's theme (your shots, your health, the enemies left), stage 5-3's waltz (living_for)
+## stage 6's battles', stage 1's theme (your shots, your health, the enemies left), stage 5-3's waltz (living_for), stage 2's
+## cabins and the horde (village_for, 1.94.0)
 var _near_t := 0.0; var _near := 0
 func music_ctx(dt: float) -> Dictionary:
 	var st := "paused" if state == "cont" else state   # (the continue screen: the music held low as paused, the fight not over yet, 1.80.0)
@@ -1350,6 +1351,10 @@ func music_ctx(dt: float) -> Dictionary:
 	if lc != null: return lc
 	var yc = yard_for(st, ui.sel, game.stage, world.toy != null, game.ended and not game.cont_on)
 	if yc != null: return yc
+	var vc = village_for(st, ui.sel, game.stage, world.toy != null, game.ended and not game.cont_on)
+	if vc != null:
+		if vc.get("what", "") == "village": vc.merge(_village_music(dt))
+		return vc
 	if world.toy == null or (st != "playing" and st != "paused"): return music_for(st, world.toy != null, null, false, Vector3.ZERO, false, 0, 0, 0.0)
 	_near_t -= dt
 	if _near_t <= 0.0:
@@ -1365,6 +1370,44 @@ static func yard_for(st: String, sel: int, stage: int, toy: bool, ended: bool):
 	if stage != 1 or toy or not (st == "playing" or st == "paused" or st == "down" or st == "cutscene"): return null
 	if ended: return {}
 	return {"what": "yard", "paused": st == "paused"}
+
+## stage 2's music (scripts/music.gd's village set, 1.94.0, the owner's guide): made ready in the briefing; the cabins' night and
+## the horde while you play, told how near they are (_village_music); gone as the stage is won or lost. null: not stage 2's to say
+static func village_for(st: String, sel: int, stage: int, toy: bool, ended: bool):
+	if st == "brief": return {"warm": "village"} if sel == 2 else null
+	if stage != 2 or toy or not (st == "playing" or st == "paused" or st == "down" or st == "cutscene"): return null
+	if ended: return {}
+	return {"what": "village", "paused": st == "paused"}
+
+## what the village tells its music, looked over five times a second: how many woken ones are within 12 m, how far the nearest
+## that counts is, your shots, and whether it has come to the worst (the guide's broken barricade): you are infected or
+## poisoned, or village_now says so
+var _vil_t := 0.0; var _vil := {}
+func _village_music(dt: float) -> Dictionary:
+	_vil_t -= dt
+	if _vil_t <= 0.0 or _vil.is_empty(): _vil_t = 0.2; _vil = village_now(enemies.list, player.pos, world.village.huts if world.village != null else [], game.boss)
+	return {"close": _vil.close, "dist": _vil.dist, "breach": bool(_vil.worst) or game.infected or game.poison_t > 0.0, "shots": guns.shots}
+
+## the zombies about you. close: the woken within 12 m; dist: to the nearest one woken, or unaware but within 12 m (INF: none);
+## worst: eight woken within 8 m, a woken one in the cabin you are in, or the giant raging within 25 m
+static func village_now(list: Array, at: Vector3, huts: Array, boss) -> Dictionary:
+	var hut = null; var close := 0; var tight := 0; var near := INF; var inside := false
+	for h: Dictionary in huts:
+		if _in_hut(h, at): hut = h; break
+	for e in list:
+		if not e.alive or e.downed: continue
+		var d := Vector2(e.pos.x - at.x, e.pos.z - at.z).length()
+		if e.alert or d < 12.0: near = minf(near, d)
+		if not e.alert: continue
+		if d < 12.0: close += 1
+		if d < 8.0: tight += 1
+		if hut != null and d < 12.0 and not inside: inside = _in_hut(hut, e.pos)
+	var giant: bool = boss != null and boss.alive and boss.alert and boss.rage and Vector2(boss.pos.x - at.x, boss.pos.z - at.z).length() < 25.0
+	return {"close": close, "dist": near, "worst": tight >= 8 or inside or giant}
+
+static func _in_hut(h: Dictionary, p: Vector3) -> bool:
+	var dx: float = p.x - float(h.x); var dz: float = p.z - float(h.z); var c := cos(float(h.yaw)); var s := sin(float(h.yaw))
+	return absf(dx * c - dz * s) < float(h.W) * 0.5 and absf(dx * s + dz * c) < float(h.D) * 0.5
 
 ## stage 5-3's waltz (scripts/music.gd's living set, 1.90.0, the owner's guide §7.5): the briefing's music box (l_lobby; the
 ## sets made ready on the web), the set itself in play (held while paused and on the continue screen; running down once the

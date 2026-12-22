@@ -4,7 +4,9 @@
 // listens to both ears at Godot's master output: a sound on the right is heard on the right as the browser game's
 // StereoPanner pans it, a sound without a place is heard alike in both, and the master compressor is the browser game's.
 // Then the music (scripts/music.gd): stage 1's theme (an ordinary song since 1.51.0: one sample looped by the browser from its
-// opening's end, the music's filter open, neither a blast nor your health moving it); stage 5's (its bus, its layers looped by
+// opening's end, the music's filter open, neither a blast nor your health moving it); stage 2's (1.94.0: the night's set and the
+// horde's, each begun at the one moment and looped by the browser, the one giving way to the other on its beat, one wind through both);
+// stage 5's (its bus, its layers looped by
 // the browser itself and started together, the overtime's set taking over, the low-pass under the bed, the tape's sag after a
 // blast); stage 5-3's waltz (1.90.0, 5-4's till the yard went in 1.92.0: its six layers begun together and looped by the browser, heard where the room's clock
 // says; paused, kept going at 0.4 rather than held, and why). The sounds' own checks are made in stage 1 with its theme off
@@ -126,6 +128,61 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   check('your health at 20%: the music\'s filter stays open and the song as loud as before', yq2 !== null && yq2.hz > 19000 && Math.abs(yh.y_db - y0.y_db) < 0.01 && yh.playing.includes('y_song'), { yq2, y_db: yh.y_db });
   noErrors('in stage 1\'s theme');
   await y('menu'); await until('the theme to stop at the menu', async () => (await music()).length === 0, 20000);
+  // stage 2's music (1.94.0, the owner's guide), "the night they knock": the night's set (88 beats a minute) and the wind; bitten, the
+  // horde's (124). Every sample by its player's name, each of its sources marked once
+  const sources = (ids, pre) => p.evaluate(([ids, pre]) => {
+    const A = window.__yarrSnd.A, name = new Map(Object.entries(ids).map(([k, v]) => [v, k])), out = [];
+    for (const n of A.sampleNodes.values()) {
+      const k = name.get(String(n.streamObjectId)), s = n._source;
+      if (!k || !k.startsWith(pre) || !s) continue;
+      if (!s.__yid) { window.__yids = (window.__yids || 0) + 1; s.__yid = window.__yids; }
+      out.push({ k, dur: s.buffer ? s.buffer.duration : 0, loop: s.loop, from: s.loopStart, to: s.loopEnd, at: n._sourceStartTime, off: n.offset, rate: s.playbackRate.value,
+        paused: n.isPaused, src: s.__yid, st: s.__yst || null, bus: [...n._sampleNodeBuses.keys()].map((b) => A.buses.indexOf(b)) });
+    }
+    return out.sort((a, b) => (a.k < b.k ? -1 : 1));
+  }, [ids, pre]);
+  const mod = (x, m) => ((x % m) + m) % m, toLine = (x, m) => Math.min(mod(x, m), m - mod(x, m));
+  const placed = (n, c) => mod(n.off + (c - n.at) * n.rate, n.dur);   // (where a sample is heard at the audio clock's c)
+  const gone = (ws, s) => ws.map((n) => { const d = mod(placed(n, s.clock) - s.z_time, n.dur); return +(d > n.dur / 2 ? d - n.dur : d).toFixed(4); });   // (from where the music reckons it, in seconds)
+  const keys = (ws) => ws.map((n) => n.k).join(), ofSet = (ws, pre) => ws.filter((n) => n.k.startsWith(pre) && n.k !== 'z_cabin' && n.k !== 'z_screech');
+  const nZ = 64 * 60 / 88, nH = 64 * 60 / 124; let g0 = null;
+  const moment = () => p.evaluate(() => { const g = window.__yarrSnd.group; return { at: g.at, asked: g.asked, n: g.n, late: g.late }; });
+  await y('dev 1 0'); await y('brief 2');
+  let ready = []; await until('stage 2\'s eight samples to be ready in its briefing', async () => {
+    ready = await p.evaluate(() => [...window.__yarrSnd.A.samples.values()].map((s) => +(s._audioBuffer ? s._audioBuffer.duration : 0).toFixed(2)));
+    return ready.filter((d) => d === 43.64).length === 3 && ready.filter((d) => d === 30.97).length === 4 && ready.filter((d) => d === 3.9).length === 1; }, 60000);
+  check('stage 2\'s briefing makes its music ready, nothing of it heard yet: the night\'s two, the wind, the horde\'s four and the metal\'s screech', ready.includes(3.9) && (await y('music')).z_on === false, ready);
+  await y('start 2'); await y('hold 1');   // (the game\'s clock stands still: nobody comes of themselves)
+  await until('stage 2\'s night to be up', async () => { const m = await y('music'); return m.z_on && m.z_fade === 1; }, 20000);
+  let zs = await y('music'); let zw = await sources(zs.l_ids, 'z'); g0 = await moment(); const zLoud = await loudness(); const e0 = gone(zw, zs);
+  check('stage 2 (1.94.0, the owner\'s guide): the night: its drone, its heartbeat and the wind begin at the one moment (0.05 s ahead on the browser\'s audio clock) and go round all their 16 bars at 88 by the browser itself, on the music\'s bus; heard where the music reckons they are (within 5 ms)',
+    keys(zw) === 'z_cabin,z_drone,z_pulse' && zw.every((n) => n.loop && n.from === 0 && n.to === 0 && Math.abs(n.dur - nZ) < 1e-3 && n.bus[0] === mbus && n.at === g0.at && !n.paused) && g0.n === 3 && Math.abs(g0.at - g0.asked - 0.05) < 1e-9
+    && e0.every((e) => Math.abs(e) < 0.005) && zs.z_set === 'z' && zs.z_state === 'idle' && zLoud > 0, { keys: keys(zw), at: zw.map((n) => n.at), g0, apart: e0, state: zs.z_state, zLoud });
+  const wind = zw.find((n) => n.k === 'z_cabin'), night = zw.find((n) => n.k === 'z_drone');
+  await y('bite'); await until('the horde\'s set', async () => { zs = await y('music'); return zs.z_set === 'zh'; }, 10000);
+  let zq = await sources(zs.l_ids, 'z'); const horde = ofSet(zq, 'zh_'), g4 = await moment(), e2 = gone(horde, zs);
+  // the clock's time at which the horde's set was at its first bar, and where the night's was then
+  const h0 = horde.length ? horde[0].at + mod(-horde[0].off, nH) : 0, onBeat = night ? toLine(placed(night, h0), 60 / 88) : 9;
+  let scream = null; await until('the screech', async () => { scream = (await sources(zs.l_ids, 'z_screech'))[0] || null; return scream !== null; }, 5000);
+  check('stage 2: bitten: the horde\'s four begin at one moment of their own, silent, as far on as brings them to their first bar on the night\'s next beat (within 5 ms on the browser\'s clock), each going round its 16 bars at 124; with it the metal\'s screech, once',
+    keys(horde) === 'zh_drone,zh_perc,zh_pulse,zh_strings' && horde.every((n) => n.loop && Math.abs(n.dur - nH) < 1e-3 && n.bus[0] === mbus && n.at === g4.at && n.off === horde[0].off) && g4.n === 4 && g4.at > g0.at && onBeat < 0.005 && e2.every((e) => Math.abs(e) < 0.005)
+    && zs.z_state === 'breach' && scream !== null && !scream.loop && Math.abs(scream.dur - 3.9) < 0.01, { keys: keys(horde), at: horde.map((n) => n.at), off: horde.map((n) => n.off), g4, onBeat, apart: e2, state: zs.z_state, scream });
+  await until('the night\'s two to stop', async () => { zq = await sources(zs.l_ids, 'z'); return ofSet(zq, 'z_').length === 0; }, 5000);
+  const wind2 = zq.find((n) => n.k === 'z_cabin');
+  await y('pause'); await p.waitForTimeout(1200); const zp = await y('music'), zpw = await sources(zp.l_ids, 'z'), e3 = gone(ofSet(zpw, 'zh_'), zp); await y('resume');
+  check('stage 2: the night\'s two stopped, the wind the same source as before; paused, the horde\'s four and the wind go on as they were (the same sources, still where the music reckons they are)',
+    wind && wind2 && wind2.src === wind.src && keys(ofSet(zpw, 'zh_')) === keys(horde) && ofSet(zpw, 'zh_').every((n, i) => n.src === horde[i].src && !n.paused) && zpw.some((n) => n.src === wind.src) && e3.every((e) => Math.abs(e) < 0.005) && zp.z_set === 'zh', { wind, wind2, apart: e3, set: zp.z_set });
+  await y('dev 1 1'); await y('sim 5.5'); await y('killall');   // (무적: the bite, run out, leaves nothing; and nobody after you)
+  await until('the night\'s set again', async () => { zs = await y('music'); return zs.z_set === 'z'; }, 20000);
+  zq = await sources(zs.l_ids, 'z'); const back = ofSet(zq, 'z_'), g5 = await moment(), e4 = gone(back, zs), four = 16 * 60 / 88;
+  // the clock's time at which the night's set came to its four bars, and where the horde's was then
+  const n1 = back.length ? back[0].at + (Math.ceil(back[0].off / four - 1e-6) * four - back[0].off) : 0, onBar = horde.length ? toLine(placed(horde[0], n1), 8 * 60 / 124) : 9;
+  check('stage 2: the fight over: the night\'s two begin at one moment of their own and are heard from the horde\'s even bar line (within 5 ms on the browser\'s clock), not from their first bar again but the next four; still the one wind',
+    keys(back) === 'z_drone,z_pulse' && back.every((n) => n.at === g5.at) && g5.n === 2 && g5.at > g4.at && onBar < 0.005 && e4.every((e) => Math.abs(e) < 0.005) && zs.z_time > four - 0.5 && zq.some((n) => n.src === wind.src), { keys: keys(back), g5, onBar, apart: e4, z_time: zs.z_time });
+  await until('the horde\'s four to stop', async () => ofSet(await sources(zs.l_ids, 'z'), 'zh_').length === 0, 5000);
+  noErrors('in stage 2\'s music'); await y('hold 0');
+  await y('menu'); await until('stage 2\'s music to stop at the menu', async () => (await music()).length === 0, 20000);
+  check('back at the menu from stage 2: none of its music', (await music()).length === 0, await music());
   // stage 5's music
   await y('brief 9'); await until('the briefing\'s music box to play', async () => (await music()).some((n) => n.dur === 24)); const lob = await music(); const lobLoud = await loudness();
   check('stage 5\'s briefing: its music box plays on the music\'s bus, looped by the browser itself', lob.length === 1 && lob[0].loop && lob[0].dur === 24 && lob[0].bus[0] === mbus && lobLoud > 0, { lob, lobLoud });
@@ -174,17 +231,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   await y('toymode sweep'); await y('dev 1 1'); await y('start 20');
   let ls = null;
   await until('stage 5-3\'s waltz under way, past its first seconds (walking about)', async () => { ls = await y('music'); return ls.what === 'living' && ls.l_on && ls.l_state === 'explore'; }, 120000);
-  const waltz = (ids) => p.evaluate((ids) => {   // the waltz's six (l_*) as the browser plays them, each source marked once
-    const A = window.__yarrSnd.A, name = new Map(Object.entries(ids).map(([k, v]) => [v, k])), out = [];
-    for (const n of A.sampleNodes.values()) {
-      const k = name.get(String(n.streamObjectId)), s = n._source;
-      if (!k || !k.startsWith('l_') || !s) continue;
-      if (!s.__yid) { window.__yids = (window.__yids || 0) + 1; s.__yid = window.__yids; }
-      out.push({ k, dur: s.buffer ? s.buffer.duration : 0, loop: s.loop, from: s.loopStart, to: s.loopEnd, at: n._sourceStartTime, off: n.offset, rate: s.playbackRate.value,
-        paused: n.isPaused, src: s.__yid, st: s.__yst || null, bus: [...n._sampleNodeBuses.keys()].map((b) => A.buses.indexOf(b)) });
-    }
-    return out.sort((a, b) => (a.k < b.k ? -1 : 1));
-  }, ids);
+  const waltz = (ids) => sources(ids, 'l_');   // the waltz's six (l_*) as the browser plays them, each source marked once
   // where a layer is heard at the audio clock's c: from the moment it was given (Snd's togetherMusic), or, started again, from
   // where it was started again (an offset past a looping buffer's end as this browser takes it: rule, measured below)
   let rule = null;

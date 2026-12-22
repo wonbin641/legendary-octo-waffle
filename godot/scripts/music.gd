@@ -29,6 +29,20 @@ extends Node
 ## your health, the enemies left and the blasts about you do not move it (before 1.51.0 they did: the loop's stems went and
 ## came back with the fight, a filter followed your health and the enemies left, a hurt or a blast ducked it).
 ##
+## Stage 2 (the burning village, 1.94.0, after the owner's guide) has "the night they knock" (tools/make_village_music.py), D
+## Phrygian with the tritone D-Ab. The guide asks for 88 beats a minute walking about and 124 in a fight: two sets of 16 bars,
+## z (a sub drone, a heartbeat on a muted kick and a palm-muted bass) and zh (the drone, the heartbeat, rusted iron, bowed
+## strings), and one wind (z_cabin: gusts, boards, far crows), which has no beat and blows on through both. Four states:
+##   idle    nobody after you: the drone and the wind
+##   near    a woken one within 28 m, or one that has not noticed you within 12: the heartbeat too, louder the nearer it is
+##   hunt    a fight (your shots, the woken ones within 12 m): zh, the iron and the strings louder the more of them there are
+##   breach  the guide's broken barricade, in a village without one: infected or poisoned, one of them in the cabin with you,
+##           eight within 8 m, or the giant raging near: every stem at its most, and the metal's screech as it begins
+## Into the fight at the next beat (0.68 s at the most), out of it at the next even bar line: the other set is started silent
+## where it will be there, as the overtime's is, and goes on from the four bars after those it left. Out of it the iron's last
+## blow rings, the strings die away and the heart, slower, calms down over three seconds. A shot of yours: all of it down to
+## 0.65 and back at once (the guide's numbers: 1 to 2 dB under a held trigger).
+##
 ## Stage 5-3 (the living room at dusk, 1.90.0, the owner's guide §7) has its own: "the grandfather clock's waltz"
 ## (tools/make_living_music.py), G major in three at 180 beats a minute (a bar a second), 32 bars. Its six layers (the music
 ## box, the waltz's oom-pah-pah, the clock's tick, the tune, the strings, the war band) go round together as the march's do,
@@ -123,6 +137,37 @@ var y_on := false            # the song is the music heard (or fading out)
 var y_fade := 0.0
 var _y_song: AudioStreamPlayer
 
+# stage 2's music (1.94.0, the owner's guide): the cabins at night (z, 88 BPM) and the horde (zh, 124 BPM)
+const Z_SETS := {"z": ["drone", "pulse"], "zh": ["drone", "pulse", "perc", "strings"]}   # (and the wind, z_cabin: no beat, one for both)
+const Z_BEAT := {"z": 60.0 / 88.0, "zh": 60.0 / 124.0}; const Z_BEATS := 64.0   # a loop: 16 bars
+const Z_MIX := {   # each state's level for each stem, at the least threat in it and at the most; make_village_music.py's, number for number
+	"idle": {"drone": [0.75, 0.75], "cabin": [0.8, 0.8]},
+	"near": {"drone": [0.75, 0.75], "cabin": [0.8, 0.5], "pulse": [0.35, 0.85]},
+	"hunt": {"drone": [0.75, 0.75], "pulse": [0.85, 0.85], "perc": [0.6, 0.9], "strings": [0.5, 0.75]},
+	"breach": {"drone": [0.85, 0.85], "cabin": [0.25, 0.25], "pulse": [1.0, 1.0], "perc": [1.0, 1.0], "strings": [1.0, 1.0]},
+}
+const Z_GAIN := 0.5          # the cabins' night as loud as stage 1's opening, the whole band as its song (음량 and 음악 on top)
+const Z_UP := {"drone": 2.0, "cabin": 0.6, "pulse": 2.0, "perc": 2.0, "strings": 0.6}   # a stem's level comes up this much a second (2: the guide's fadeSpeed; the wind and the strings swell)
+const Z_DOWN := 1.0; const Z_CALM := 0.25   # it goes this much a second; the heartbeat, the fight over, so much
+const Z_DUCK := 0.65; const Z_BACK := 4.0   # a shot of yours: all of it to this, and back this much a second (the guide's)
+const Z_FAR := 28.0; const Z_NEAR := 8.0; const Z_MANY := 10.0   # the threat in a state: how near the nearest is (none of it at Z_FAR, all at Z_NEAR), how many are close (the guide's zombies / 10)
+const Z_HOLD := 4.0; const Z_LET := 2.5     # a breach lasts this long at least, and this long after the last of what made it one
+const Z_STING := 25.0        # the screech: no sooner than this after the last
+const Z_OPEN := 0.04         # the horde's drums let in this long before their beat (its blow whole)
+var z_on := false            # stage 2's music is the one heard (or fading out)
+var z_set := "z"; var z_time := 0.0   # the set heard; seconds into its loop
+var z_state := "idle"; var z_x := 0.0 # the state, and the threat in it (0..1, eased)
+var z_level := {}            # stem -> its level now (cabin: the wind)
+var z_fade := 0.0; var z_duck := 1.0
+var _z := {"z": {}, "zh": {}}         # set -> stem -> its player
+var _z_wind: AudioStreamPlayer; var _z_sting: AudioStreamPlayer
+var _z_w := {"z": {}, "zh": {}}       # set -> stem -> how much of it is heard: [now, going to, after so long, over so long]
+var _z_cue := {}             # a change of set on its way: {"to", "t" (where it will be), "left" (music-seconds to the line), "open", "from" (where it was started)}
+var _z_from := {"z": 0, "zh": 0}      # the four bars each set begins with the next time (0..3)
+var _z_breach := false; var _z_breach_t := 0.0; var _z_quiet := 0.0   # a breach on, since when; since when nothing makes it one
+var _z_stings := false; var _z_sting_t := INF   # the screech waits for its beat; since the last one
+var _z_hit := 1.0; var _z_fresh := false
+
 # stage 5-3's waltz (1.90.0, the owner's guide §7): the living room's set (WaltzClock reads its place)
 const L_LAYERS := ["box", "waltz", "tick", "melody", "strings", "war"]
 const L_BAR := 1.0; const L_BEAT := 1.0 / 3.0; const L_LOOP := 32.0   # = WaltzClock.BAR, BEAT, LOOP (180 BPM in three, 32 bars)
@@ -189,6 +234,9 @@ func _ready() -> void:
 		for i in 4: (_r[s] as Array).push_back(_player("%s_%d" % [s, i + 1], true))
 	_y_song = _player("y_song", true)
 	if _y_song.stream is AudioStreamOggVorbis: (_y_song.stream as AudioStreamOggVorbis).loop_offset = Y_OPEN   # (round from the opening's end)
+	for s: String in Z_SETS:
+		for k: String in Z_SETS[s]: _z[s][k] = _player("%s_%s" % [s, k], true); _z_w[s][k] = [0.0, 0.0, 0.0, 0.01]
+	_z_wind = _player("z_cabin", true); _z_sting = _player("z_screech", false)
 	for i in 2:
 		var p := AudioStreamPlayer.new(); p.bus = "Music"; add_child(p); _shot.push_back(p)
 	for k in LAYERS: level[k] = 0.0
@@ -205,12 +253,13 @@ func _ready() -> void:
 	var loops := []
 	var realm: Array = []
 	for s: String in R_SETS: realm.append_array(_r[s])
-	for p: AudioStreamPlayer in _n.values() + _o.values() + [_lobby] + realm + [_y_song] + living:
+	var village: Array = _z.z.values() + _z.zh.values() + [_z_wind]
+	for p: AudioStreamPlayer in _n.values() + _o.values() + [_lobby] + realm + [_y_song] + living + village:
 		if p.stream != null: loops.push_back(p.stream)
 	if _stream("l_lobby", true) != null: loops.push_back(_stream("l_lobby", true))   # (the living room's briefing: the same player, its own box)
 	Snd.music_loops(loops)
 	var together := []
-	for p: AudioStreamPlayer in _n.values() + _o.values() + [_leadin] + realm + living + [_l_lead]:
+	for p: AudioStreamPlayer in _n.values() + _o.values() + [_leadin] + realm + living + [_l_lead] + village:
 		if p.stream != null: together.push_back(p.stream)
 	lead = Snd.music_together(together)
 
@@ -260,7 +309,7 @@ func _elapsed() -> float:
 ## to come back), bed (under the bed), near (enemies about you), shots and hp (yours, to feel a fight), ot (the overtime is
 ## on), teams (a team mode: the trumpets); or stage 5-3's waltz's: what = "living" (main.gd's living_for: see _living), and
 ## on its briefing and results "lobby" names its own music box (l_lobby), "strike" its clock's seven strokes there. dt, when
-## given, stands in for the audio's clock (the tests)
+## given, stands in for the audio's clock (the tests). Stage 2's: what = "village" (main.gd's _village_music: see _village)
 func update(_frame_dt: float, ctx: Dictionary, dt := -1.0) -> void:
 	if dt < 0.0: dt = _elapsed()
 	var env_dt := minf(dt, 1.0)   # (levels, fades, the filter, the tape: at most a second at once; where the music is: all of dt)
@@ -269,6 +318,7 @@ func update(_frame_dt: float, ctx: Dictionary, dt := -1.0) -> void:
 	elif want == "lobby" and what != "lobby": _start_lobby(ctx)
 	elif want == "realm" and (what != "realm" or r_set != str(ctx.get("set", "rf"))): _start_realm(str(ctx.get("set", "rf")))
 	elif want == "yard" and what != "yard": _start_yard()
+	elif want == "village" and what != "village": _start_village()
 	elif want == "living" and what != "living": _start_living()
 	elif want == "" and what != "": _say("stop"); what = ""
 	if what == "lobby": _lobby_to(str(ctx.get("lobby", "lobby")))
@@ -306,6 +356,9 @@ func update(_frame_dt: float, ctx: Dictionary, dt := -1.0) -> void:
 	if wm == "yard":   # (stage 1's theme, made ready on the web while the briefing is open)
 		if not _warmed.has(wm): _warmed[wm] = true; _warm([_y_song])
 		_warm_step()
+	if wm == "village":   # (stage 2's: its two sets, the wind and the screech, made ready on the web while the briefing is open)
+		if not _warmed.has(wm): _warmed[wm] = true; _warm(_z.z.values() + [_z_wind] + _z.zh.values() + [_z_sting])
+		_warm_step()
 	if wm == "living":   # (stage 5-3's waltz: its twelve layers, the lead-in and its one-offs, made ready on the web in the briefing)
 		if not _warmed.has(wm): _warmed[wm] = true; _warm(_l.l.values() + _l.lb.values() + [_l_lead, "l_chime", "l_strike", "l_end"])
 		_warm_step()
@@ -322,6 +375,12 @@ func update(_frame_dt: float, ctx: Dictionary, dt := -1.0) -> void:
 		y_fade = move_toward(y_fade, 0.0, env_dt / 2.0)
 		if y_fade <= 0.0 and y_on: _stop_yard()
 	_vol(_y_song, Y_GAIN * volume * Snd.volume * y_fade * (0.4 if paused else 1.0))
+	# stage 2's: its frame; anywhere else (won, fallen, left) gone over two seconds
+	if what == "village": _village(dt, env_dt, ctx)
+	elif z_on:
+		z_fade = move_toward(z_fade, 0.0, env_dt / 2.0)
+		if z_fade <= 0.0: _stop_village()
+	if z_on: _z_mix(Z_GAIN * volume * Snd.volume * z_fade * z_duck * (0.4 if paused else 1.0))
 	var m2 := master * fade * (0.4 if paused else 1.0)
 	_tape(env_dt)
 	for k in LAYERS:
@@ -497,6 +556,152 @@ func _start_yard() -> void:
 func _stop_yard() -> void:
 	if _y_song.playing: _y_song.stop()
 	y_on = false
+
+# ---------------- stage 2's cabins and the horde ----------------
+## the night's set and the wind from their start, heard over two and a half seconds
+func _start_village() -> void:
+	_stop_village(); _say("village")
+	what = "village"; z_on = true; z_set = "z"; z_state = "idle"; z_x = 0.0; z_fade = 0.0; z_duck = 1.0; _z_hit = 1.0; _z_fresh = true
+	_z_cue = {}; _z_from = {"z": 0, "zh": 0}; _z_breach = false; _z_breach_t = 0.0; _z_quiet = 0.0; _z_stings = false; _z_sting_t = INF
+	heat = 0.0; battle = false; _shots = -1
+	z_level = {"drone": 0.75, "cabin": 0.8, "pulse": 0.0, "perc": 0.0, "strings": 0.0}
+	for s: String in _z_w:
+		for k: String in _z_w[s]: _z_w[s][k] = [1.0, 1.0, 0.0, 0.01] if s == "z" else [0.0, 0.0, 0.0, 0.01]
+	_l_moment()
+	for p: AudioStreamPlayer in _z.z.values() + [_z_wind]: p.pitch_scale = 1.0; _vol(p, 0.0); p.play(0.0)
+	z_time = -lead   # (the web: they begin that much later)
+
+func _stop_village() -> void:
+	for p: AudioStreamPlayer in _z.z.values() + _z.zh.values() + [_z_wind, _z_sting]:
+		if p.playing: p.stop()
+	z_on = false; _z_cue = {}; _z_stings = false
+
+## music-seconds to the next line at least `ahead` away, one every `beats` of the set heard
+func _z_line(beats: int, ahead := 0.05) -> float:
+	var u := beats * float(Z_BEAT[z_set]); var b := floorf(z_time / u + 0.0001) + 1.0
+	while b * u - z_time < ahead + lead: b += 1.0
+	return b * u - z_time
+
+## how it stands, from what the village tells (main.gd's _village_music)
+func _z_next(dt: float, ctx: Dictionary) -> String:
+	var close := int(ctx.get("close", 0))
+	heat = minf(1.5, maxf(heat, 0.25 * close)) * exp(-dt / HEAT_T)   # (the march's heat, your shots in it already)
+	battle = heat >= HEAT_ON or (battle and heat > HEAT_OFF)
+	var now := bool(ctx.get("breach", false))
+	_z_quiet = 0.0 if now else _z_quiet + dt; _z_breach_t += dt
+	if now and not _z_breach: _z_breach = true; _z_breach_t = 0.0
+	elif _z_breach and _z_breach_t >= Z_HOLD and _z_quiet >= Z_LET: _z_breach = false
+	if _z_breach: return "breach"
+	if battle: return "hunt"
+	return "near" if float(ctx.get("dist", INF)) < Z_FAR or close > 0 else "idle"
+
+## a frame of it. ctx: paused, close (the woken ones within 12 m), dist (metres to the nearest that counts: one woken, or one
+## within 12 m that has not noticed you; INF: none), breach, shots (yours). adt: all the audio since the last frame (where the
+## music is); dt: at most a second of it. Paused (and on the continue screen) it goes on as it stood, low
+func _village(adt: float, dt: float, ctx: Dictionary) -> void:
+	if _z_fresh: _z_fresh = false; adt = 0.0   # (begun this frame, where z_time says: the time since the last frame was before it)
+	var beat: float = Z_BEAT[z_set]
+	z_time += adt
+	if z_time >= Z_BEATS * beat: z_time = fposmod(z_time, Z_BEATS * beat)
+	if not _z_cue.is_empty(): _z_cue.left = float(_z_cue.left) - adt
+	z_fade = move_toward(z_fade, 1.0, dt / 2.5); _z_sting_t += dt
+	# your shots: the fight's heat, and the music out of their way (the guide's: down at once, the level after it)
+	var shots: int = ctx.get("shots", 0)
+	if _shots >= 0 and shots > _shots and shots - _shots < 60: heat += 0.06 * (shots - _shots); _z_hit = Z_DUCK
+	else: _z_hit = move_toward(_z_hit, 1.0, dt * Z_BACK)
+	_shots = shots; z_duck = move_toward(z_duck, _z_hit, dt * 2.0)
+	if not bool(ctx.get("paused", false)):
+		var st := _z_next(dt, ctx)
+		if st != z_state:
+			_say("village " + st)
+			if st == "breach" and _z_sting_t >= Z_STING: _z_stings = true
+			z_state = st
+		var x := clampf(float(ctx.get("close", 0)) / Z_MANY, 0.0, 1.0)
+		if st == "near": x = maxf(x, clampf((Z_FAR - float(ctx.get("dist", INF))) / (Z_FAR - Z_NEAR), 0.0, 1.0))
+		z_x += (x - z_x) * (1.0 - exp(-dt / 1.0))
+	# the set: into the horde's at the next beat; back at the next even bar line, made ready only as it comes (a fight that
+	# flares up again before it goes on as it was)
+	var to := "zh" if z_state == "hunt" or z_state == "breach" else "z"
+	if not _z_cue.is_empty() and to == z_set and not bool(_z_cue.open): _z_cue = {}; _say("cue off")
+	if _z_cue.is_empty() and to != z_set:
+		var into := _z_line(1 if to == "zh" else 8)
+		if into <= 0.7: _z_cue_set(to, into)
+	var turned := false
+	if not _z_cue.is_empty():
+		if not bool(_z_cue.open) and float(_z_cue.left) <= Z_OPEN + 0.5 * adt: _z_open()
+		if float(_z_cue.left) <= 0.5 * adt: _z_switch(); turned = true
+	# the levels: the state's, as far as the set heard can play them (the other's not here yet: the most of a zombie near, or the
+	# least of a hunt); the iron and the strings of a fight just left stay as they were, going out by their own way (_z_w)
+	var ms := z_state; var mx := z_x
+	if z_set == "z" and to == "zh": ms = "near"; mx = 1.0
+	elif z_set == "zh" and to == "z": ms = "hunt"; mx = 0.0
+	for k: String in z_level:
+		if z_set == "z" and (k == "perc" or k == "strings"): continue
+		if z_set == "zh" and k == "pulse" and bool(_z_cue.get("open", false)): continue   # (the slower heart's by now, _z_open)
+		var r: Array = (Z_MIX[ms] as Dictionary).get(k, [0.0, 0.0]); var want := lerpf(float(r[0]), float(r[1]), mx); var now: float = z_level[k]
+		if turned and z_set == "zh" and (k == "perc" or k == "pulse"): z_level[k] = want; continue   # (the horde's drums: whole from their first beat)
+		var v: float = (2.0 if ms == "breach" else float(Z_UP[k])) if want > now else (Z_CALM if k == "pulse" and z_set == "z" else Z_DOWN)
+		z_level[k] = move_toward(now, want, dt * v)
+	for s: String in _z_w:
+		for k: String in _z_w[s]:
+			var w: Array = _z_w[s][k]
+			if float(w[2]) > 0.0: w[2] = float(w[2]) - dt
+			else: w[0] = move_toward(float(w[0]), float(w[1]), dt / float(w[3]))
+	if _z_cue.is_empty(): _z_quiet_other()
+	# the screech: on a beat of the horde's (the first, when the breach is what brings them)
+	if _z_stings and z_set == "zh" and (turned or fposmod(z_time + 0.5 * adt, beat) < adt):
+		_z_stings = false; _z_sting_t = 0.0; _vol(_z_sting, 0.0); _z_sting.play(); _say("screech")
+
+## the other set made ready: silent, started now where it will be at the line (`into` music-seconds away), at the head of its
+## next four bars. Its last notes still dying away from a moment ago: hushed first, and this asked again
+func _z_cue_set(to: String, into: float) -> void:
+	for k: String in Z_SETS[to]:
+		var w: Array = _z_w[to][k]
+		if float(w[0]) > 0.0:
+			for j: String in Z_SETS[to]: _z_w[to][j] = [_z_w[to][j][0], 0.0, 0.0, 0.04]
+			return
+	var bar4 := 16.0 * float(Z_BEAT[to]); var at := int(_z_from[to]) * bar4
+	_l_moment()
+	var from := fposmod(at - into + lead, 4.0 * bar4)   # (the web: they begin `lead` later, so from that much further on)
+	for k: String in Z_SETS[to]:
+		var p: AudioStreamPlayer = _z[to][k]
+		_z_w[to][k] = [0.0, 0.0, 0.0, 0.01]; p.pitch_scale = 1.0; _vol(p, 0.0); p.play(from)
+	_z_cue = {"to": to, "t": at, "left": into, "open": false, "from": from}; _say("cue %s bar %d" % [to, int(_z_from[to]) * 4 + 1])
+
+## just before the line: what strikes on it let in whole, and the other set's kick out of its way
+func _z_open() -> void:
+	_z_cue.open = true
+	for k: String in (["pulse", "perc"] if _z_cue.to == "zh" else ["pulse"]): _z_w[_z_cue.to][k] = [1.0, 1.0, 0.0, 0.01]
+	_z_w[z_set].pulse = [_z_w[z_set].pulse[0], 0.0, 0.0, 0.03]
+	if _z_cue.to == "zh": z_level.perc = float(Z_MIX.hunt.perc[0])
+	else: z_level.pulse = minf(float(z_level.pulse), 0.7)   # (the heart, slower, calming down from here)
+
+## at the line: the other set is heard from here (it has been going round, silent, since the cue)
+func _z_switch() -> void:
+	var to := str(_z_cue.to); var left := float(_z_cue.left)
+	_z_from[z_set] = int(ceilf((z_time + left) / (16.0 * float(Z_BEAT[z_set])) - 0.01)) % 4   # (the four bars after those it leaves in the middle of)
+	if to == "zh":
+		z_level.strings = 0.0
+		_z_w.zh.strings = [1.0, 1.0, 0.0, 0.01]; _z_w.zh.drone = [0.0, 1.0, 0.0, 0.5]
+		_z_w.z.drone = [_z_w.z.drone[0], 0.0, 0.0, 0.8]
+	else:
+		_z_w.z.drone = [0.0, 1.0, 0.0, 0.8]; _z_w.zh.drone = [_z_w.zh.drone[0], 0.0, 0.0, 0.8]
+		_z_w.zh.perc = [1.0, 0.0, 0.25, 0.45]; _z_w.zh.strings = [1.0, 0.0, 0.0, 1.4]   # (the last blow rings; the bows lift)
+	z_set = to; z_time = fposmod(float(_z_cue.t) - left, Z_BEATS * float(Z_BEAT[to])); _z_cue = {}
+	_say("village set " + to)
+
+## the set not heard stops once its last notes are gone
+func _z_quiet_other() -> void:
+	var other := "z" if z_set == "zh" else "zh"
+	for k: String in Z_SETS[other]:
+		if float(_z_w[other][k][0]) > 0.0 or float(_z_w[other][k][1]) > 0.0: return
+	for p: AudioStreamPlayer in _z[other].values():
+		if p.playing: p.stop()
+
+func _z_mix(m: float) -> void:
+	for s: String in _z:
+		for k: String in _z[s]: _vol(_z[s][k], float(z_level[k]) * float(_z_w[s][k][0]) * m)
+	_vol(_z_wind, float(z_level.cabin) * m); _vol(_z_sting, m)
 
 # ---------------- stage 5-3's waltz ----------------
 ## the lead-in, and with it (silent) the waltz's six layers three bars before bar 1: they reach it as the lead-in's tock ends
@@ -818,12 +1023,20 @@ func status() -> Dictionary:
 	for s: String in _r:
 		for i in 4:
 			if _r[s][i].playing: on.push_back("%s_%d" % [s, i + 1])
-	var ids := {}   # (stage 5-3's: each layer's stream as the web's samples know it, for the browser checks)
+	var ids := {}   # (stage 5-3's and stage 2's: each layer's stream as the web's samples know it, for the browser checks)
 	for s: String in _l:
 		for k: String in L_LAYERS:
 			var p: AudioStreamPlayer = _l[s][k]
 			if p.playing: on.push_back("%s_%s" % [s, k])
 			if p.stream != null: ids["%s_%s" % [s, k]] = str(p.stream.get_instance_id())
+	for s: String in _z:
+		for k: String in _z[s]:
+			var p: AudioStreamPlayer = _z[s][k]
+			if p.playing: on.push_back("%s_%s" % [s, k])
+			if p.stream != null: ids["%s_%s" % [s, k]] = str(p.stream.get_instance_id())
+	for q: Array in [["z_cabin", _z_wind], ["z_screech", _z_sting]]:
+		if q[1].playing: on.push_back(q[0])
+		if q[1].stream != null: ids[q[0]] = str(q[1].stream.get_instance_id())
 	if _l_lead.playing: on.push_back("l_leadin")
 	if _l_hum.playing: on.push_back("l_hum")
 	for p: AudioStreamPlayer in _l_one:
@@ -832,10 +1045,15 @@ func status() -> Dictionary:
 	for k in level: lv[k] = snappedf(level[k], 0.001)
 	var llv := {}
 	for k in l_level: llv[k] = snappedf(l_level[k], 0.001)
+	var zlv := {}; var zw := {}
+	for k in z_level: zlv[k] = snappedf(z_level[k], 0.001)
+	for s: String in _z_w:
+		for k: String in _z_w[s]: zw["%s_%s" % [s, k]] = snappedf(float(_z_w[s][k][0]), 0.001)
 	return {"what": what, "state": state, "ot": ot, "w_ot": w_ot, "heat": heat, "battle": battle, "pitch": pitch, "lp": lp, "t": t, "fade": fade, "level": lv,
 		"playing": on, "bus": Snd.music_bus, "log": log.slice(-12),
 		"y_on": y_on, "y_fade": y_fade, "y_db": _y_song.volume_db, "y_at": _y_song.get_playback_position() if _y_song.playing else -1.0,
 		"r_set": r_set, "r_level": r_level.map(func(v): return snappedf(v, 0.001)), "r_t": r_t, "r_break": r_break, "r_break_in": r_break_in, "r_duck": r_duck, "r_pitch": r_pitch, "r_fade": r_fade,
+		"z_on": z_on, "z_set": z_set, "z_time": z_time, "z_state": z_state, "z_x": z_x, "z_level": zlv, "z_w": zw, "z_fade": z_fade, "z_duck": z_duck, "z_cue": _z_cue.duplicate(), "z_from": _z_from.duplicate(),
 		"l_on": l_on, "l_time": l_time, "l_set": l_set, "l_state": l_state, "l_level": llv, "l_shell": l_shell, "l_box_gone": l_box_gone, "l_held": _l_held,
 		"l_cue": _l_cue.duplicate(), "l_steps": _l_steps.duplicate(true), "w_boss": w_boss, "l_tick_only": _l_tick_only, "l_hold": _l_hold_k, "l_can_hold": l_can_hold,
 		"l_pitch": _l_pitch, "l_slow": _l_slow, "l_end_left": _l_end_left, "l_res": _l_res.size(), "l_box_wait": _l_box_wait, "l_woke": _l_woke,

@@ -1,4 +1,4 @@
-# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 (세션 C) 에서 고친 줄에는 "1.93.0" 을 적음
+# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 과 1.94.0 (세션 C) 에서 고친 줄에는 그 번호를 적음
 
 <!-- 기계용 인계 요약. 주인: "인간의 언어를 쓰지 않아도 좋아" (B-88).
      우선순위: CLAUDE.md > 이 파일 > README·AUDIO·REVIEW. 숫자와 이름은 1.92.0 코드에서 확인한 것.
@@ -7,7 +7,7 @@
 ## 0 · meta
 
 ```yaml
-version: 1.93.0                  # godot/export_presets.cfg (version/name, file_version, product_version "1.93.0.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
+version: 1.94.0                  # godot/export_presets.cfg (version/name, file_version, product_version "1.94.0.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
 head: "main == demon-maps (ebb2a71 다음의 이 파일 커밋)"
 session_from:
@@ -28,7 +28,7 @@ live:
     title: "Yarr 07 Godot"
     slug: 91540e1a-2863-4929-bd3d-66d61eaccad8
     read: public                 # 올릴 때 shared_live=public, artifact_title="Yarr 07 Godot"
-    version_at_handoff: 1797937718-b18f   # 1.93.0 (B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
+    version_at_handoff: 1797942702-9f19   # 1.94.0 (1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
     url: https://claude.ai/artifact/JwrYiMwk3xpzqHehckcnXq
   apk: "1.81.0 에서 멈춤 (PC 전용 정책; 지우지 않음)"
 ```
@@ -176,13 +176,21 @@ commits: {kitchen: b193808, yard_add: 6fec675, bath: ec3ab0b, living: 6bd6786, l
 ## 4 · music (BGM)
 
 ```yaml
-route: "main.gd music_ctx(dt) (1340줄): game.rm (6 전투) → 6 브리핑 warm → living_for (20) → yard_for (스테이지 1) → music_for (장난감 맵이면 'march', 브리핑·결과 'lobby')"
-engine: "music.gd update(frame_dt, ctx, dt) 가 ctx.what 으로 나눔: 행진곡 _start_match / _begin_march / _march(adt, dt, ctx) / _stop_march, 왈츠 _start_living / _living / _stop_living, 6 _start_realm / _realm, 1 _start_yard; 미리 데우기 _warm(list); 상태 status() (시험이 읽음)"
+route: "main.gd music_ctx(dt) (1341줄): game.rm (6 전투) → 6 브리핑 warm → living_for (20) → yard_for (스테이지 1) → village_for (스테이지 2, 1.94.0) → music_for (장난감 맵이면 'march', 브리핑·결과 'lobby')"
+engine: "music.gd update(frame_dt, ctx, dt) 가 ctx.what 으로 나눔: 행진곡 _start_match / _begin_march / _march(adt, dt, ctx) / _stop_march, 왈츠 _start_living / _living / _stop_living, 6 _start_realm / _realm, 1 _start_yard, 2 _start_village / _village / _stop_village (1.94.0); 미리 데우기 _warm(list); 상태 status() (시험이 읽음)"
 sets:
   y_song:                         # 스테이지 1
     tool: tools/make_yard_music.py
     form: "160 BPM, 처음 30 s 한 번 + 48마디(72 s) 고리"
     reacts: false                 # 1.51.0 주인: 보통 노래
+  village:                        # 스테이지 2 (1.94.0, C-2: 주인이 준 설계서대로)
+    tool: tools/make_village_music.py
+    check: "python3 tools/check_village_music.py   # 29가지: 길이, 이음매, 크기, 박, 신음·심장 소리가 묻히지 않는지"
+    form: "D 프리지아 4/4 16마디; 두 벌: z 88 BPM (돌아다님) · zh 124 BPM (싸움); 바람 z_cabin 은 한 벌이 둘 위로"
+    layers: {z: [drone, pulse], zh: [drone, pulse, perc, strings], both: cabin, stinger: z_screech}
+    states: {idle: 조용함, near: "깨어난 좀비 28 m 안", hunt: "heat ≥ 0.6 (행진곡 규칙)", breach: "감염·중독, 오두막 안의 좀비, 8 m 안에 8, 성난 거대 좀비 25 m"}   # Music.Z_MIX, Music._z_next; 마을이 알려 줌: Main.village_now
+    change: "싸움으로는 다음 박 (≤ 0.68 s), 돌아올 때는 두 마디 경계 (≤ 3.9 s); 넘어갈 벌을 미리 소리 없이 틀어 둠 (_z_cue_set → _z_open → _z_switch)"
+    gain: 0.5
   march:                          # 스테이지 5, 5-1, 5-2 (공유)
     tool: tools/make_music.py
     form: "F장조 120 BPM 4/4, 16마디 = 32 s"
@@ -202,7 +210,7 @@ sets:
   realm:                          # 스테이지 6
     tool: tools/make_realm_music.py
     form: "rf / rt / rp, 벌마다 4 스템, 90 BPM 16마디"
-files: "godot/music/*.ogg 48개, 11 MB"
+files: "godot/music/*.ogg 56개, 13.6 MB (1.94.0)"
 gen: "python3 tools/make_<x>_music.py → godot/music/*.ogg → godot --headless --path godot --import"
 loop_rule: "층 길이 = 고리 길이 (±1 ms), 끝이 처음으로 매끈하게; 같이 도는 층은 길이가 같음"
 web_rules:                        # Godot 웹 = 브라우저 WebAudio 의 샘플로 재생, 버스 효과 없음
@@ -243,20 +251,22 @@ version_rule:                     # CLAUDE.md '어떤 시험을 돌릴지'
   "1.120.0": "대규모 + 최종 (final.tscn, final_aim.tscn, final_touch.tscn)"
   owner_says: "'최종 테스트 돌려' 이면 언제든"
   last_large: 1.90.0
-recommend_final: "1.92.0 이 최종 검사 둘의 기대값을 바꿈 (run.gd:590 스테이지 19 / 할 수 있는 18, :597 STAGE_ORDER.slice(14) == [10,11,12,13,16]); 최종 시험에서는 아직 안 돌림 (1.93.0 도 관련 시험만)"
+recommend_final: "1.92.0 이 최종 검사 둘의 기대값을 바꿈 (run.gd:592 스테이지 19 / 할 수 있는 18, :599 STAGE_ORDER.slice(14) == [10,11,12,13,16]); 최종 시험에서는 아직 안 돌림 (1.93.0, 1.94.0 도 관련 시험만)"
 counts_1_92_0: {run: 366, aim: 42, aim_fplus: 5, touch: 15, web_sound: 33, final_run: 1296, final_aim: 9, final_touch: 24}
 counts_1_93_0: {run: 375, aim: 44, touch: 17, final_run: 1302}   # 기록과 순위 run 15 · aim 2 · touch 2 더함, run 6 을 최종으로
+counts_1_94_0: {run: 391, web_sound: 40, final_run: 1302}   # 스테이지 2 음악 run 16 · fight 2 에 1 · web_sound 7 더함; run 은 통째로 돌림 (391, 159 s)
 ledger: "godot/tests/final/ledger.json: 시험이 바꾸면 그 작업 커밋에 넣음; python3 tools/final_tests.py (50번+ 무실패면 move)"
 by_area:
   kitchen: ["run.tscn -- --only=kitchen (20)", 'fight.tscn -- --one="fight 17" (봇 4+)', "aim.tscn -- --only=toy (compat), --only=fplus (vulkan)", "모양 바꾸면 빛 굽기 --kitchen"]
   bath: ["run.tscn -- --only=bath (20)", 'fight 19 (3+)', "aim toy / fplus", "모양 바꾸면 --bathroom", "작전 판 칸 바꾸면 --only=bath,kitchen"]
   living: ["run.tscn -- --only=living (82; lscreens / lmusic / lfoes)", 'fight 20 (3+)', "living_bots.tscn (~3 min; 적 수치·배치)", "aim toy / fplus", "모양 바꾸면 --living",
            "음악: python3 tools/check_living_music.py + node godot/tests/web_sound.js"]
+  village_music: ["run.tscn -- --only=zmusic (16, 12 s; 1.94.0)", 'fight 2', "node godot/tests/web_sound.js", "음악을 다시 만들면 python3 tools/check_village_music.py"]
   room5_look: "run.tscn -- --only=roomlook,toyroom; aim --only=toy"
   march_music: "검사는 run.gd _music() (6380줄 근처, Main.music_for 와 Music 상태) — 전용 --only 묶음 없음 → run.tscn 전체 (3 min) 또는 _only 에 묶음을 새로; node godot/tests/web_sound.js 도"
   screen_text: "run.tscn -- --only=font; 스테이지 5 손글씨 글꼴에 없는 글자면 tools/make_toy_font.py"
   always: "build/linux/Yarr07.x86_64 --headless -- --smoke → 'smoke: ok' (스테이지마다 2초씩; 내놓는 판을 export 한 뒤)"
-only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, records, roomlook, ultra, zombie, replay, steps, kitchen, bath, living, lscreens, lmusic, lfoes]   # noshop 은 1.93.0 부터 최종 시험에만: final.tscn -- --only=noshop; records 는 run·touch·aim 에 (1.93.0)
+only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, records, roomlook, ultra, zombie, replay, steps, kitchen, bath, living, lscreens, lmusic, lfoes, zmusic]   # noshop 은 1.93.0 부터 최종 시험에만: final.tscn -- --only=noshop; records 는 run·touch·aim 에 (1.93.0)
 glare_rule: "거의 흰 픽셀 (밝기 > 0.92) 화면 3% 미만, 두 렌더러 모두; 평균 밝기 하한 MEAN_*; 칠·플라스틱은 *Art.WHITE_CAP / RoomKit.cap"
 times_min: {run_full: 3, final: 4, touch_full: 7, web_sound: 5, living_bots: 3}
 ```
@@ -305,6 +315,9 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
 - id: records_1_93_0
   what: "C-1 로 한 일: 스테이지 기록 = 코인 적은 순, 같으면 빠른 순, 다섯까지 (README '기록과 순위')"
   state: done
+- id: village_music_1_94_0
+  what: "C-2 로 한 일: 스테이지 2 의 음악 「문 두드리는 밤」 (AUDIO.md '1.94.0 스테이지 2의 음악')"
+  state: done
 - id: readme_phase_wording
   what: "README:73 '주방처럼 2단계(BathArt, 모습 100%)까지 했습니다' 와 :65 / :80 '2단계의 방법' ↔ B-87 답 '넷 다 1단계'"
   state: "주인에게 고칠지 물었음 (B-87 끝), 답 없음 → 답이 오면 고침"
@@ -336,7 +349,7 @@ check  → tools/check_<room>_music.py (check_living_music.py 처럼: 길이 ±1
 engine → music.gd: 새 set (L_LAYERS·L_MIX·L_GAIN·L_LOBBY·L_LEADIN 처럼 접두 붙인 상수), _start_<x> / _stop_<x> / _<x>(adt, dt, ctx) 를 update() 에 연결, status() 에 상태; §4 web_rules 지킴
 route  → main.gd music_ctx: Store.TOY_MAP 으로 고름 (living_for 를 일반화하거나 <room>_for 추가); 브리핑에서 'warm'
 feed   → To<Room>.music(player, foes) (ToyLiving.music 처럼: 숨는 곳 = ToyRoom.hiding, 가까운 적, 싸움 열기)
-tests  → run.gd _only 에 새 묶음 (예: kmusic, bmusic; 본보기 _living_music 15448줄); kitchen / bath 묶음의 "the march's quiet verse plays under …" 검사 (12961, 13227줄) 는 ToyRoom.hiding 을 봄 → 새 곡도 숨는 곳을 쓰면 그대로, 행진곡이 아니게 되면 그 글만 고치고 보고서에 적음; _music() 의 행진곡 검사는 방 (9) 에 그대로; web_sound.js 에 층 동시 시작·멈춤 검사
+tests  → run.gd _only 에 새 묶음 (예: kmusic, bmusic; 본보기 _living_music 15451줄, 두 벌을 넘나드는 곡은 _village_music 15837줄 (1.94.0)); kitchen / bath 묶음의 "the march's quiet verse plays under …" 검사 (12964, 13230줄) 는 ToyRoom.hiding 을 봄 → 새 곡도 숨는 곳을 쓰면 그대로, 행진곡이 아니게 되면 그 글만 고치고 보고서에 적음; _music() 의 행진곡 검사는 방 (9) 에 그대로; web_sound.js 에 층 동시 시작·멈춤 검사
 docs   → AUDIO.md 새 절 (파일·바이트), README 그 방 절과 음악 절, CLAUDE.md 관련 시험 줄
 size   → pck 가 커지면 조각은 자동; 마이작 한도 확인
 ```

@@ -16,7 +16,8 @@ extends Node
 ## result sheet without a word of money (1.85.0); steps: your boot prints in stage 1's snow (1.85.0); kitchen: stage 5-1's kitchen,
 ## its places, ways up, gimmicks, hundred toys and light, and the 작전 board's fourth row (1.87.0), half a minute or so; bath:
 ## stage 5-2's bathroom the same way (1.89.0; 5-3 till the yard went, 1.92.0); living: stage 5-3's living room (5-4 till 1.92.0), then its screens
-## (lscreens alone), its waltz (lmusic alone) and its toys on the waltz's clock (lfoes alone, several minutes) (1.90.0))
+## (lscreens alone), its waltz (lmusic alone) and its toys on the waltz's clock (lfoes alone, several minutes) (1.90.0);
+## zmusic: stage 2's music, the cabins at night and the horde, and what the village tells it (1.94.0), a few seconds)
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -26,7 +27,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -197,6 +198,7 @@ func _only(names: String) -> void:
 			"lmusic": _living_music()   # (the living room's waltz alone)
 			"lfoes": _living_foes()   # (the living room's toys alone)
 			"records": await _records()
+			"zmusic": _village_music()   # (stage 2's music)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -5645,6 +5647,7 @@ func _ready() -> void:
 	_living_music()   # (1.90.0: stage 5-3's waltz, M-01 to M-12; the room's word to it and its own sounds, in a living room of its own)
 	_living_foes()   # (1.90.0: its toys, each kind's rules on the beat of the waltz)
 	await _records()   # (1.93.0: the records, the fewest coins first, of as many the fastest; on the docks of its own, last so the checks before keep their same draws)
+	_village_music()   # (1.94.0: stage 2's music, the cabins at night and the horde; what the village tells it, in a stage 2 of its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -15826,3 +15829,215 @@ func _living_music() -> void:
 	M.volume = keep[0]; Snd.volume = keep[1]; Snd.listener = keep[2]; M.keep_log = keep[3]; Snd.keep_log = keep[4]; M.l_can_hold = keep[5]
 	Snd.played.clear(); M.log.clear()
 	reset_test_state()
+
+## stage 2's music (1.94.0, the owner's guide), "the night they knock": its files and its mix; the night's set and the horde's,
+## and how the one gives way to the other; the four states' levels; the screech; your shots; paused; the web's lead; and what the
+## village tells it (Main.village_for, village_now). Driven with the audio's time (Music.update's dt) as Main feeds it a frame at
+## a time, read from Music.status()
+func _village_music() -> void:
+	reset_test_state()
+	var M := Music; var H := "stage 2's music (1.94.0, the owner's guide): "
+	var keep: Array = [M.volume, Snd.volume, Snd.listener, M.keep_log, M.lead]
+	M.keep_log = true; M.log.clear(); M.volume = 0.6; Snd.volume = 0.7; Snd.listener = Vector3.ZERO; M.lead = 0.0
+	var dt := 0.02; var Z := 60.0 / 88.0; var ZH := 60.0 / 124.0   # (the guide's two tempos: a beat)
+	var run := func(c: Dictionary, sec: float) -> void:
+		for i in roundi(sec / dt): M.update(dt, c, dt)
+	var until := func(c: Dictionary, cond: Callable, most: float) -> float:   # (frames till cond holds: the seconds they took)
+		var t := 0.0
+		while not bool(cond.call()) and t < most - 1e-6: M.update(dt, c, dt); t += dt
+		return t
+	var off_grid := func(t: float, step: float) -> float:   # (how far t is from the nearest whole step)
+		var f := fposmod(t, step); return minf(f, step - f)
+	var heard := func(p: AudioStreamPlayer) -> float: return db_to_linear(p.volume_db) / (Music.Z_GAIN * 0.6 * 0.7)   # (its level, of the most it has)
+	var mix_is := func(state: String, x: float) -> bool:   # (the levels are the state's, at the threat x)
+		return Music.Z_SETS[M.z_set].all(func(k: String) -> bool:
+			var r: Array = (Music.Z_MIX[state] as Dictionary).get(k, [0.0, 0.0]); return absf(float(M.z_level[k]) - lerpf(float(r[0]), float(r[1]), x)) < 0.012)
+	var sh := [0]   # (your shots so far)
+	var at := func(close: int, dist: float, worst := false) -> Dictionary: return {"what": "village", "paused": false, "close": close, "dist": dist, "breach": worst, "shots": sh[0]}
+	var fire := func(close: int, dist: float, sec: float, rate: float) -> void:   # (the trigger held: rate shots a second)
+		var t := 0.0
+		for i in roundi(sec / dt):
+			t += dt * rate
+			if t >= 1.0: t -= 1.0; sh[0] += 1
+			M.update(dt, at.call(close, dist), dt)
+	var on := func() -> Array: return (M.status().playing as Array).filter(func(n: String) -> bool: return n != "z_screech")   # (the screech rings on by the wall's clock, not by these frames')
+	var just := func(t: float, beat: float) -> float: return wrapf(t, -32.0 * beat, 32.0 * beat)   # (a set's time just before its first bar, or just after: 16 bars round)
+	var set_z := ["z_drone", "z_pulse", "z_cabin"]; var set_zh := ["zh_drone", "zh_pulse", "zh_perc", "zh_strings", "z_cabin"]
+	# ---- the files
+	var bad := []
+	for s: String in Music.Z_SETS:
+		for k: String in Music.Z_SETS[s]:
+			var p: AudioStreamPlayer = M._z[s][k]; var st: AudioStream = p.stream
+			if not (st is AudioStreamOggVorbis) or absf(st.get_length() - 64.0 * (Z if s == "z" else ZH)) > 1e-4 or not (st as AudioStreamOggVorbis).loop or p.bus != &"Music": bad.push_back("%s_%s" % [s, k])
+	var wd: AudioStream = M._z_wind.stream; var sc: AudioStream = M._z_sting.stream
+	check(H + "its files (tools/make_village_music.py): the night's set at 88 beats a minute (a drone, a heartbeat) and the horde's at 124 (drone, heartbeat, iron, strings), 16 bars each to the sample, going round whole on the music's bus; one wind for both, as long as the night's; the metal's screech once, under 4 s",
+		bad.is_empty() and Music.Z_SETS == {"z": ["drone", "pulse"], "zh": ["drone", "pulse", "perc", "strings"]} and wd is AudioStreamOggVorbis and (wd as AudioStreamOggVorbis).loop and absf(wd.get_length() - 64.0 * Z) < 1e-4
+		and sc is AudioStreamOggVorbis and not (sc as AudioStreamOggVorbis).loop and sc.get_length() < 4.0 and M._z_wind.bus == &"Music" and M._z_sting.bus == &"Music", [bad, wd.get_length() if wd != null else -1.0, sc.get_length() if sc != null else -1.0])
+	# ---- its mix, read from the tool that made it
+	var py := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../tools/make_village_music.py"))
+	var i0 := py.find("Z_MIX = {"); var j0 := py.find("\n}\n", i0) if i0 >= 0 else -1; var py_mix = null
+	if j0 > i0:
+		var lines := PackedStringArray()
+		for ln: String in py.substr(i0 + 8, j0 - i0 - 6).split("\n"): lines.push_back(ln.get_slice("#", 0))
+		var txt := "\n".join(lines).replace("'", "\"").replace("(", "[").replace(")", "]")
+		txt = RegEx.create_from_string("(^|[^0-9])\\.([0-9])").sub(txt, "${1}0.$2", true)
+		py_mix = JSON.parse_string(RegEx.create_from_string(",(\\s*[}\\]])").sub(txt, "$1", true))
+	var same: bool = py_mix is Dictionary and (py_mix as Dictionary).size() == Music.Z_MIX.size()
+	if same:
+		for st: String in Music.Z_MIX:
+			var a: Dictionary = Music.Z_MIX[st]; var b: Dictionary = (py_mix as Dictionary).get(st, {})
+			if a.size() != b.size() or not a.keys().all(func(k: String) -> bool: return b.has(k) and absf(float(a[k][0]) - float(b[k][0])) < 1e-9 and absf(float(a[k][1]) - float(b[k][1])) < 1e-9): same = false
+	check(H + "the four states' mix is tools/make_village_music.py's, number for number (read from the tool itself: so the loudness it and tools/check_village_music.py measure is the game's)", same and Music.Z_MIX.keys() == ["idle", "near", "hunt", "breach"], py_mix)
+	# ---- going in
+	run.call({}, 2.5); M.log.clear(); M.update(dt, at.call(0, INF), dt); var s0: Dictionary = M.status()
+	var first: Array = [M._z.z.drone.volume_db, M._z_wind.volume_db]; var wind_pb := M._z_wind.get_stream_playback()
+	run.call(at.call(0, INF), 1.24); var half := M.z_fade; run.call(at.call(0, INF), 1.6); var s1: Dictionary = M.status()
+	check(H + "going in: the night's two and the wind from their start in the one frame, coming up from nothing over two and a half seconds; with nobody after you the drone and the wind only (the heartbeat going round at nothing); the horde's set not playing",
+		s0.what == "village" and s0.z_on and s0.z_set == "z" and s0.playing == set_z and absf(float(s0.z_time)) < 1e-6 and first.all(func(v) -> bool: return float(v) < -40.0) and absf(half - 0.5) < 0.02 and s1.z_fade == 1.0 and s1.z_state == "idle"
+		and s1.playing == set_z and M._z.z.pulse.volume_db < -70.0 and absf(float(heard.call(M._z.z.drone)) - 0.75) < 0.01 and absf(float(heard.call(M._z_wind)) - 0.8) < 0.01, [s0, first, half, s1])
+	# ---- one of them near: the heartbeat
+	var pul := []; var win := []
+	for d: float in [27.9, 23.0, 18.0, 13.0, 8.0]: run.call(at.call(0, d), 6.0); pul.push_back(snappedf(M.z_level.pulse, 0.001)); win.push_back(snappedf(M.z_level.cabin, 0.001))
+	var near_st := M.z_state; run.call(at.call(0, 28.1), 0.1); var far_st := M.z_state; run.call(at.call(1, 5.0), 6.0); var one_st := M.z_state
+	var up := true
+	for i in 4: up = up and float(pul[i + 1]) > float(pul[i]) + 0.05 and float(win[i + 1]) < float(win[i]) - 0.03
+	check(H + "one of them within 28 m: the heartbeat, louder the nearer it is (0.35 at 28 m to 0.85 at 8), and the wind stepping back (0.8 to 0.5); none that near, only the night again; one beside you is not a fight yet",
+		near_st == "near" and far_st == "idle" and one_st == "near" and up and absf(float(pul[0]) - 0.35) < 0.012 and absf(float(pul[4]) - 0.85) < 0.012 and absf(float(win[4]) - 0.5) < 0.012 and M.z_set == "z", [pul, win, near_st, far_st, one_st])
+	# ---- into a fight
+	run.call(at.call(0, 20.0), 6.0); M.log.clear(); var t_hunt := 0.0
+	while M.z_state != "hunt" and t_hunt < 5.0: fire.call(0, 20.0, 0.1, 10.0); t_hunt += 0.1
+	var cue := {}; var started := []; var silent := false; var t_in := 0.0; var was := 0.0
+	while M.z_set != "zh" and t_in < 3.0:
+		was = M.z_time
+		if not M._z_cue.is_empty() and cue.is_empty(): cue = M._z_cue.duplicate(); started = on.call(); silent = Music.Z_SETS.zh.all(func(k: String) -> bool: return M._z.zh[k].volume_db < -70.0)
+		M.update(dt, at.call(3, 9.0), dt); t_in += dt
+	var into: float = just.call(M.z_time, ZH); var line_z: float = was + dt - into   # (where the night's set was as the horde's began)
+	var drums: Array = [M.z_level.pulse, M.z_level.perc, M._z_w.zh.pulse[0], M._z_w.zh.perc[0]]; run.call(at.call(3, 9.0), 1.0); var went: Array = on.call()
+	check(H + "a fight (some ten of your shots, or three of them close about you): the horde's four started in the one frame, unheard, and heard from the night's next beat (0.68 s at the most) from their first bar, the drums whole on its first blow; the night's drone and heartbeat gone within the second and stopped; the wind blows on, never begun again",
+		t_hunt > 0.5 and t_hunt < 1.8 and str(cue.get("to", "")) == "zh" and float(cue.get("t", -1.0)) == 0.0 and silent and started == ["z_drone", "z_pulse", "zh_drone", "zh_pulse", "zh_perc", "zh_strings", "z_cabin"]
+		and t_in <= Z + 0.05 + 2.0 * dt and absf(into) <= 0.5 * dt + 1e-6 and float(off_grid.call(line_z, Z)) < 1e-4 and drums[0] == 0.85 and float(drums[1]) >= 0.6 and drums[2] == 1.0 and drums[3] == 1.0
+		and went == set_zh and M._z_wind.get_stream_playback() == wind_pb and M.log.has("cue zh bar 1") and M.log.has("village set zh"), [t_hunt, cue, silent, started, t_in, into, line_z, drums, went, M.log])
+	# ---- the levels of a fight and of the worst; the screech
+	var h_mix := []
+	for q: Array in [[3, 0.3], [6, 0.6], [10, 1.0], [14, 1.0]]: run.call(at.call(q[0], 5.0), 6.0); h_mix.push_back([M.z_state, mix_is.call("hunt", q[1]), snappedf(M.z_level.perc, 0.001), snappedf(M.z_level.strings, 0.001)])
+	fire.call(0, 20.0, 8.0, 10.0); h_mix.push_back([M.z_state, mix_is.call("hunt", 0.0), snappedf(M.z_level.perc, 0.001), snappedf(M.z_level.strings, 0.001)])
+	check(H + "in a fight the iron and the strings are louder the more of them are close (0.6 to 0.9, 0.5 to 0.75, all of it at ten), and with none close but your gun going, at their least",
+		h_mix.all(func(q: Array) -> bool: return q[0] == "hunt" and q[1]) and float(h_mix[0][2]) < float(h_mix[1][2]) and float(h_mix[1][3]) < float(h_mix[2][3]) and h_mix[4][2] == 0.6 and h_mix[4][3] == 0.5, h_mix)
+	M.log.clear(); var t_top: float = until.call(at.call(5, 4.0, true), func() -> bool: return mix_is.call("breach", 0.0), 3.0); var br_st := M.z_state
+	var t_sc: float = t_top + float(until.call(at.call(5, 4.0, true), func() -> bool: return M.log.has("screech"), 2.0)); var sc_at: float = off_grid.call(M.z_time, ZH); var sc_on := M._z_sting.playing
+	var t_hold: float = t_sc + float(until.call(at.call(3, 9.0), func() -> bool: return M.z_state != "breach", 12.0)); var br_after := M.z_state
+	run.call(at.call(5, 4.0, true), 6.0); var t_let: float = until.call(at.call(3, 9.0), func() -> bool: return M.z_state != "breach", 12.0); var once := M.log.count("screech")
+	run.call(at.call(3, 9.0), 14.0); run.call(at.call(5, 4.0, true), 1.0); var twice := M.log.count("screech")
+	check(H + "at the worst (the guide's broken barricade): every stem at its most in half a second, and the metal's screech on the horde's next beat; it lasts four seconds at the least and two and a half after the last of it, then the fight's levels again; the screech no sooner than 25 s after the last",
+		br_st == "breach" and t_top <= 0.52 and t_sc <= maxf(t_top, ZH) + 2.0 * dt and sc_at <= 0.5 * dt + 1e-6 and sc_on and absf(t_hold - 4.0) <= 2.0 * dt and br_after == "hunt" and absf(t_let - 2.5) <= 2.0 * dt and once == 1 and twice == 2, [br_st, t_top, t_sc, sc_at, sc_on, t_hold, br_after, t_let, once, twice])
+	# ---- out of it, and into the next one
+	run.call(at.call(3, 9.0), 3.0); M.log.clear(); var t_cool: float = until.call(at.call(0, 40.0), func() -> bool: return M.z_state == "idle", 12.0)
+	var back := {}; var t_out := 0.0; var left_in := 0
+	while M.z_set != "z" and t_out < 6.0:
+		if not M._z_cue.is_empty() and back.is_empty(): back = M._z_cue.duplicate()
+		was = M.z_time; M.update(dt, at.call(0, 40.0), dt); t_out += dt
+	var off_z: float = just.call(M.z_time - float(back.get("t", 0.0)), Z); var line_zh: float = was + dt - off_z; left_in = int(line_zh / (16.0 * ZH) - 0.01)
+	var calm: Array = [snappedf(M.z_level.pulse, 0.001)]; var iron: Array = [M._z_w.zh.perc[0], M._z_w.zh.strings[0]]
+	run.call(at.call(0, 40.0), 0.2); iron.push_back(M._z_w.zh.perc[0]); run.call(at.call(0, 40.0), 0.6); iron.append_array([M._z_w.zh.perc[0], snappedf(M._z_w.zh.strings[0], 0.01)])
+	run.call(at.call(0, 40.0), 0.8); calm.push_back(snappedf(M.z_level.pulse, 0.001)); var out_on: Array = on.call(); run.call(at.call(0, 40.0), 1.6); calm.push_back(snappedf(M.z_level.pulse, 0.001))
+	var bar_z := int(roundf(float(back.get("t", -99.0)) / (16.0 * Z)))
+	check(H + "the fight over: at the horde's next even bar line (3.9 s at the most) the night's set again, from the four bars after those it was left in; the iron's last blow rings, then it and the strings die away and stop; the heart, slower, calms down over three seconds; still the one wind",
+		t_cool > 1.0 and t_cool < 4.0 and str(back.get("to", "")) == "z" and t_out <= 8.0 * ZH + 2.0 * dt and float(off_grid.call(line_zh, 8.0 * ZH)) < 1e-4 and absf(off_z) <= 0.5 * dt + 1e-6 and bar_z == (int(line_z / (16.0 * Z) - 0.01) + 1) % 4
+		and calm[0] <= 0.7 and calm[0] > 0.6 and absf(float(calm[0]) - float(calm[1]) - 0.4) < 0.02 and calm[2] == 0.0 and iron[0] == 1.0 and iron[1] > 0.95 and iron[2] == 1.0 and iron[3] == 0.0 and absf(float(iron[4]) - 0.43) < 0.03 and out_on == set_z
+		and M._z_wind.get_stream_playback() == wind_pb, [t_cool, back, t_out, line_zh, off_z, line_z, bar_z, calm, iron, out_on])
+	M.log.clear(); run.call(at.call(4, 6.0), 1.5); var next_cue := M.log.filter(func(l: String) -> bool: return l.begins_with("cue "))
+	var flares := []; M.log.clear()
+	for waits: bool in [false, true, true]:   # (it dies down, and flares up again: at once; twice with the night's set on its way, a third of a second from the line)
+		until.call(at.call(0, 40.0), func() -> bool: return M.z_state != "hunt", 12.0)
+		if waits: until.call(at.call(0, 40.0), func() -> bool: return float(M._z_cue.get("left", 9.0)) < 0.33, 6.0)
+		var n_off := M.log.count("cue off"); var z_t := M.z_time; var called: bool = not M._z_cue.is_empty(); run.call(at.call(4, 6.0), 3.0)
+		flares.push_back([called, M.log.count("cue off") - n_off, M.z_set, M.z_state, on.call() == set_zh, float(off_grid.call(M.z_time - z_t - 3.0, 64.0 * ZH)) < 1e-3])
+	check(H + "the next fight goes on from the horde's next four bars, not from the first again; one that flares up before the line has come goes on as it was, the horde's set never left: the change on its way (made ready only in the last 0.7 s) called off",
+		next_cue == ["cue zh bar %d" % (((left_in + 1) % 4) * 4 + 1)] and flares.slice(1) == [[true, 1, "zh", "hunt", true, true], [true, 1, "zh", "hunt", true, true]] and flares[0][2] == "zh" and flares[0][3] == "hunt" and flares[0][5] and not M.log.has("village set z"),
+		[next_cue, left_in, flares, M.log])
+	# ---- your shots
+	run.call(at.call(4, 6.0), 2.0); sh[0] += 1; var one := []
+	for i in 10: M.update(0.01, at.call(4, 6.0), 0.01); one.push_back(M.z_duck)
+	run.call(at.call(4, 6.0), 0.1); var one_back := M.z_duck; var held := []
+	for rate: float in [10.0, 15.0]:
+		run.call(at.call(4, 6.0), 0.5); var sum := 0.0; var n := 0; var t := 0.0; var low := 1.0
+		for i in 300:
+			t += 0.01 * rate
+			if t >= 1.0: t -= 1.0; sh[0] += 1
+			M.update(0.01, at.call(4, 6.0), 0.01); low = minf(low, M.z_duck)
+			if i >= 100: sum += M.z_duck; n += 1
+		held.push_back([snappedf(linear_to_db(sum / n), 0.01), snappedf(low, 0.001)])
+	check(H + "a shot of yours: the music out of its way for a tenth of a second (down at once by the guide's 0.65, back at its 4 a second: 1 dB under one shot), and under a held trigger 1 dB at 10 shots a second, 2 at 15: never a hole in it",
+		one.min() < 0.9 and one.min() > 0.85 and one_back == 1.0 and absf(float(held[0][0]) + 1.0) < 0.25 and absf(float(held[1][0]) + 2.0) < 0.25 and held.all(func(q: Array) -> bool: return float(q[1]) > 0.65), [one, one_back, held])
+	# ---- paused, and out of the village
+	run.call(at.call(4, 6.0), 3.0); var p0: float = heard.call(M._z.zh.pulse); var p_t := M.z_time; var stop: Dictionary = at.call(0, INF); stop.paused = true
+	run.call(stop, 6.0); var p1: float = heard.call(M._z.zh.pulse); var p_st := [M.z_state, M.z_set, on.call() == set_zh, float(off_grid.call(M.z_time - p_t - 6.0, 64.0 * ZH)) < 1e-3]; run.call(at.call(4, 6.0), 0.1); var p2: float = heard.call(M._z.zh.pulse)
+	check(H + "paused (and on the continue screen): all of it at 0.4 as the rest of the music is, going on as it stood; let go, as before", absf(p1 / p0 - 0.4) < 0.01 and absf(p2 / p0 - 1.0) < 0.01 and p_st == ["hunt", "zh", true, true], [p0, p1, p2, p_st])
+	run.call({}, 1.0); var f_mid := M.z_fade; var f_on: Array = on.call(); run.call({}, 1.1); var s_end: Dictionary = M.status()
+	check(H + "won, lost or left: it fades over two seconds and stops, the horde and the wind with it; nothing of it anywhere else", absf(f_mid - 0.5) < 0.02 and f_on == set_zh and s_end.what == "" and not s_end.z_on and s_end.playing.is_empty(), [f_mid, f_on, s_end.what, s_end.playing])
+	# ---- the web's lead: there the layers of one frame begin a moment later, all at the one moment. A long lead (0.3 s), to tell it from a frame
+	M.lead = 0.3; M.log.clear(); M.update(dt, at.call(0, INF), dt); var ld0 := M.z_time; run.call(at.call(0, INF), 2.0); var ld1 := M.z_time
+	run.call(at.call(4, 6.0), dt); var c_l := {}; var t_l := 0.0
+	while M.z_set != "zh" and t_l < 3.0:
+		if not M._z_cue.is_empty() and c_l.is_empty(): c_l = M._z_cue.duplicate(); c_l.now = M.z_time
+		was = M.z_time; M.update(dt, at.call(4, 6.0), dt); t_l += dt
+	var ld_line: float = was + dt - float(just.call(M.z_time, ZH)); M.lead = 0.0
+	check(H + "the web's lead (there what starts in one frame begins a moment after, all at the one moment): the night's first bar comes that much later; the horde's set is started from that much further on, for a beat no nearer than the lead, so it still falls on it",
+		absf(ld0 + 0.3) < 1e-6 and absf(ld1 - 1.7) < 1e-4 and not c_l.is_empty() and float(c_l.left) > 0.3 and absf(float(c_l.from) - fposmod(0.3 - float(c_l.left), 64.0 * ZH)) < 1e-6 and float(off_grid.call(ld_line, Z)) < 1e-4, [ld0, ld1, c_l, ld_line])
+	run.call({}, 2.5)
+	# ---- what Main tells it
+	var mn = load("res://scripts/main.gd")
+	var vf := [mn.village_for("brief", 2, 1, false, false), mn.village_for("brief", 3, 2, false, false), mn.village_for("playing", 0, 2, false, false), mn.village_for("paused", 0, 2, false, false), mn.village_for("down", 0, 2, false, false),
+		mn.village_for("cutscene", 0, 2, false, false), mn.village_for("playing", 0, 2, false, true), mn.village_for("playing", 0, 3, false, false), mn.village_for("menu", 0, 2, false, false), mn.village_for("gameover", 0, 2, false, true)]
+	check(H + "Main's word to it: stage 2's briefing makes it ready; in stage 2 it plays, paused or not; gone once it is won or lost; no other stage's, nor the menu's",
+		vf == [{"warm": "village"}, null, {"what": "village", "paused": false}, {"what": "village", "paused": true}, {"what": "village", "paused": false}, {"what": "village", "paused": false}, {}, null, null, null], vf)
+	_village_told(mn, H)
+	M.volume = keep[0]; Snd.volume = keep[1]; Snd.listener = keep[2]; M.keep_log = keep[3]; M.lead = keep[4]; M.log.clear()
+	reset_test_state()
+
+## ...and what the village's own zombies make of it, in a stage 2 as it is played: how many woken ones are close, how near the
+## nearest is, and when it has come to the worst
+func _village_told(mn, H: String) -> void:
+	seed(1940)
+	var w := World.new(); add_child(w)
+	var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false
+	pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
+	gm.begin(2); var huts: Array = w.village.huts; var zs: Array = en.list.filter(func(e) -> bool: return not e.boss); var giant = gm.boss
+	var start: Dictionary = mn.village_now(en.list, pl.pos, huts, giant); var asleep: bool = en.list.all(func(e) -> bool: return not e.alert)
+	# out in the open, far from the huts' own: the rest put away beyond hearing
+	var me := Vector3(300.0, 0.0, 300.0)
+	var clear := func() -> void:
+		for e in en.list: e.pos = Vector3(-300.0, 0.0, -300.0); e.alert = false; e.alive = true; e.downed = false; e.rage = false
+	var put := func(i: int, d: float, awake := true) -> void: zs[i].pos = me + Vector3(d, 0.0, 0.0); zs[i].alert = awake
+	var now := func() -> Array: var q: Dictionary = mn.village_now(en.list, me, huts, giant); return [q.close, snappedf(q.dist, 0.01), q.worst]
+	clear.call(); var none: Array = now.call(); put.call(0, 20.0); var woken_far: Array = now.call(); put.call(0, 20.0, false); var asleep_far: Array = now.call(); put.call(0, 9.0, false); var asleep_near: Array = now.call()
+	put.call(1, 11.0); put.call(2, 6.0); put.call(3, 13.0); var three: Array = now.call(); zs[2].downed = true; zs[1].alive = false; var fallen: Array = now.call()
+	clear.call()
+	for i in 7: put.call(i, 7.9)
+	var seven: Array = now.call(); put.call(7, 8.1); var eighth_out: Array = now.call(); put.call(7, 7.9); var eight: Array = now.call()
+	clear.call(); giant.pos = me + Vector3(24.0, 0.0, 0.0); giant.alert = true; var g_calm: Array = now.call(); giant.rage = true; var g_rage: Array = now.call(); giant.pos = me + Vector3(26.0, 0.0, 0.0); var g_far: Array = now.call()
+	check(H + "what the village tells it: how many woken ones are within 12 m and how far the nearest is, woken or within 12 m unaware (one that has not noticed you further off is not told, nor the fallen); the worst with eight of them within 8 m, or the giant raging within 25",
+		start.close == 0 and not start.worst and asleep and none == [0, INF, false] and woken_far == [0, 20.0, false] and asleep_far == [0, INF, false] and asleep_near == [0, 9.0, false] and three == [2, 6.0, false] and fallen == [0, 9.0, false]
+		and seven == [7, 7.9, false] and eighth_out == [8, 7.9, false] and eight == [8, 7.9, true] and g_calm == [0, 24.0, false] and g_rage == [0, 24.0, true] and g_far == [0, 26.0, false],
+		[start, asleep, none, woken_far, asleep_far, asleep_near, three, fallen, seven, eighth_out, eight, g_calm, g_rage, g_far])
+	# in every one of the cabins: a woken one inside with you; not one through the wall, nor one unaware
+	var wrong := []
+	for h: Dictionary in huts:
+		var c := cos(float(h.yaw)); var s := sin(float(h.yaw)); var tw := func(x: float, z: float) -> Vector3: return Vector3(h.x + x * c + z * s, 0.0, h.z - x * s + z * c)   # (as Village._hut puts its logs)
+		clear.call(); var x0: float = float(h.W) * 0.5; var z0: float = float(h.D) * 0.5; var in_it: Vector3 = tw.call(-x0 + 0.6, -z0 + 0.6)
+		zs[0].alert = true; zs[0].pos = tw.call(x0 - 0.6, z0 - 0.6); var a: bool = mn.village_now(en.list, in_it, huts, giant).worst
+		zs[0].alert = false; var b: bool = mn.village_now(en.list, in_it, huts, giant).worst; zs[0].alert = true
+		zs[0].pos = tw.call(x0 + 0.5, 0.0); var o: bool = mn.village_now(en.list, in_it, huts, giant).worst; zs[0].pos = tw.call(0.0, z0 + 0.5); o = o or mn.village_now(en.list, in_it, huts, giant).worst
+		zs[0].pos = tw.call(0.0, 0.0); var from_out: bool = mn.village_now(en.list, tw.call(0.0, z0 + 1.0), huts, giant).worst
+		if not a or b or o or from_out: wrong.push_back([h.kind, a, b, o, from_out])
+	# bitten or poisoned, and looked over five times a second (your shots each frame)
+	clear.call(); var m = mn.new(); m.player.pos = me; pl.pos = me; m.enemies = en; m.world = w; m.game = gm; m.guns = g; g.shots = 7
+	var t0: Dictionary = m._village_music(0.2); gm.infected = true; var t1: Dictionary = m._village_music(0.01); gm.infected = false; gm.poison_t = 3.0; var t2: Dictionary = m._village_music(0.01); gm.poison_t = 0.0
+	put.call(0, 5.0); g.shots = 8; var t3: Dictionary = m._village_music(0.05); var t4: Dictionary = m._village_music(0.2); m.player = null; m.free()
+	check(H + "the worst too with a woken one in the cabin you are in (each of the %d cabins; not through its wall, nor one that has not noticed you), and while you are infected or poisoned; the zombies looked over five times a second, your shots told each frame" % huts.size(),
+		huts.size() >= 8 and wrong.is_empty() and t0 == {"close": 0, "dist": INF, "breach": false, "shots": 7} and t1.breach and t2.breach and t3 == {"close": 0, "dist": INF, "breach": false, "shots": 8} and t4 == {"close": 1, "dist": 5.0, "breach": false, "shots": 8}, [huts.size(), wrong, t0, t1, t2, t3, t4])
+	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
