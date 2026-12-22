@@ -354,3 +354,106 @@ static func _ticks() -> ImageTexture:
 		img.fill_rect(Rect2i(i, 0, 2, l), Color(0.08, 0.08, 0.08)); img.fill_rect(Rect2i(i, H - l, 2, l), Color(0.08, 0.08, 0.08))
 	img.convert(Image.FORMAT_RGB8)
 	return tex(img)
+
+# ---------------- (1.88.0) earth, stone, brick, clay, felt and falling water ----------------
+## (the yard's pictures until it went in 1.92.0: these seven the bathroom and the living room are painted with too, kept
+## here as they were, each the same picture)
+## a colour laid over the picture where a grey picture is light: its opacity rising from nothing at grey 'lo' to 'k' at 'hi'
+## (patches of another colour, as noise lays them)
+static func mix(img: Image, grey: Image, c: Color, lo: float, hi: float, k: float) -> void:
+	grey.convert(Image.FORMAT_RGBA8); var d := grey.get_data(); var r := c.r8; var g := c.g8; var b := c.b8
+	var l0 := lo * 255.0; var s := k / maxf((hi - lo) * 255.0, 1.0)
+	for i in range(0, d.size(), 4):
+		var a := clampf((d[i] - l0) * s, 0.0, 1.0)
+		d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = int(a * 255.0)
+	img.blend_rect(Image.create_from_data(grey.get_width(), grey.get_height(), false, Image.FORMAT_RGBA8, d), Rect2i(0, 0, grey.get_width(), grey.get_height()), Vector2i.ZERO)
+## a rectangle filled on the picture, wrapped round its edges (the picture repeats)
+static func wrap_rect(img: Image, x: int, y: int, w: int, h: int, c: Color) -> void:
+	var W := img.get_width(); var H := img.get_height()
+	for ox in [-W, 0, W]:
+		for oy in [-H, 0, H]:
+			var r := Rect2i(x + ox, y + oy, w, h).intersection(Rect2i(0, 0, W, H))
+			if r.size.x > 0 and r.size.y > 0: img.fill_rect(r, c)
+## the picture without its alpha, kept
+static func opaque(img: Image) -> ImageTexture:
+	img.convert(Image.FORMAT_RGB8); return tex(img)
+
+static func soil() -> ImageTexture: return _keep("soil", func() -> ImageTexture: return _soil())
+## potting soil, 6 m across (the pots' in the bathroom and the living room; the yard's beds until 1.92.0): dark and crumbly, lighter where it has dried, pebbles, a few white grains of perlite
+static func _soil() -> ImageTexture:
+	var n := 256; var img := Image.create(n, n, false, Image.FORMAT_RGBA8); img.fill(Color("3f2c1f"))
+	mix(img, noise(n, n, 1.0, 61, 0.03, 3), Color("5e4430"), 0.45, 0.8, 0.8)
+	mix(img, noise(n, n, 1.0, 62, 0.16, 2), Color("261a12"), 0.55, 0.85, 0.75)
+	var R := RandomNumberGenerator.new(); R.seed = 63
+	for i in 900:   # crumbs
+		var c := Color("4d3727") if i % 3 else Color("2a1d14")
+		wrap_rect(img, R.randi() % n, R.randi() % n, R.randi_range(1, 3), R.randi_range(1, 2), c)
+	for i in 46:   # pebbles
+		var x := R.randf_range(4, n - 4); var y := R.randf_range(4, n - 4); var r := R.randf_range(1.2, 3.4); var c := [Color("6e6253"), Color("857563"), Color("5a4c3e")][i % 3] as Color
+		disc(img, x, y, r, r * R.randf_range(0.6, 1.0), c); disc(img, x - r * 0.3, y - r * 0.3, r * 0.4, r * 0.3, c.lightened(0.2))
+	for i in 40: wrap_rect(img, R.randi() % n, R.randi() % n, 1, 1, Color("c9c4b8"))
+	return opaque(img)
+
+static func bark() -> ImageTexture: return _keep("bark", func() -> ImageTexture: return _bark())
+## bark (the living room's logs, the monstera's stake, stalks; the yard's trees and stakes until 1.92.0): long furrows up it, ridges lighter between them, grey about 0.75 (its colour
+## is its mesh's)
+static func _bark() -> ImageTexture:
+	var n := 128; var img := Image.create(n, n, false, Image.FORMAT_RGBA8); img.fill(Color(0.72, 0.72, 0.72))
+	mix(img, noise(n, n, 0.18, 81, 0.05, 3, 8.0), Color(0.42, 0.42, 0.42), 0.45, 0.7, 0.9)
+	mix(img, noise(n, n, 0.3, 82, 0.09, 2), Color(0.9, 0.9, 0.9), 0.6, 0.85, 0.6)
+	return opaque(img)
+
+static func bricks() -> ImageTexture: return _keep("bricks", func() -> ImageTexture: return _bricks())
+## bricks (the living room's fireplace; the yard's wall until 1.92.0), 7.2 m by 2.4 m (two bricks across, two courses up: a real brick's 21.5 by 6.5 cm and its mortar), laid
+## in a running bond: each brick a red or brown of its own, rough, its top a little lighter and its foot a little darker, the
+## mortar a warm grey sunk between them
+static func _bricks() -> ImageTexture:
+	var W := 256; var H := 86; var bw := 128; var bh := 43; var img := Image.create(W, H, false, Image.FORMAT_RGBA8); img.fill(Color("a39885"))
+	var cols := [Color("8a3a2b"), Color("97452f"), Color("7c3326"), Color("9f5038"), Color("833d2e"), Color("a1563f")]
+	var R := RandomNumberGenerator.new(); R.seed = 101
+	for row in 2:
+		for k in 3:
+			var x := k * bw - (bw / 2 if row % 2 else 0); var y := row * bh; var c: Color = cols[R.randi() % cols.size()]
+			wrap_rect(img, x + 2, y + 2, bw - 4, bh - 4, c)
+			wrap_rect(img, x + 2, y + 2, bw - 4, 2, c.lightened(0.1)); wrap_rect(img, x + 2, y + bh - 4, bw - 4, 2, c.darkened(0.18))
+	mix(img, noise(W, H, 1.0, 102, 0.09, 3), Color("b46a4c"), 0.58, 0.88, 0.45)
+	mix(img, noise(W, H, 1.0, 103, 0.22, 2), Color("4e2219"), 0.6, 0.9, 0.5)
+	for i in 160: wrap_rect(img, R.randi() % W, R.randi() % H, R.randi_range(1, 2), 1, Color("5c2a20") if i % 2 else Color("b97a5e"))
+	return opaque(img)
+
+static func terracotta() -> ImageTexture: return _keep("terracotta", func() -> ImageTexture: return _terracotta())
+## a clay pot's terracotta, 4 m across: orange-brown, a little uneven, a faint pale bloom where the water has dried out of it
+static func _terracotta() -> ImageTexture:
+	var n := 128; var img := Image.create(n, n, false, Image.FORMAT_RGBA8); img.fill(Color("a85a35"))
+	mix(img, noise(n, n, 1.0, 111, 0.05, 3), Color("bc6b40"), 0.45, 0.8, 0.7)
+	mix(img, noise(n, n, 1.0, 112, 0.025, 3, 12.0), Color("c08e70"), 0.7, 0.92, 0.32)
+	mix(img, noise(n, n, 1.0, 113, 0.2, 2), Color("7e3f24"), 0.6, 0.9, 0.4)
+	return opaque(img)
+
+static func stone() -> ImageTexture: return _keep("stone", func() -> ImageTexture: return _stone())
+## cast stone (the living room's fieldstone fireplace, pebbles; the yard's fountain until 1.92.0), 5 m across: a warm light grey, speckled dark and light, a little weathered
+static func _stone() -> ImageTexture:
+	var n := 128; var img := Image.create(n, n, false, Image.FORMAT_RGBA8); img.fill(Color("a29f97"))
+	mix(img, noise(n, n, 1.0, 121, 0.04, 3), Color("b4b0a6"), 0.45, 0.8, 0.7)
+	mix(img, noise(n, n, 1.0, 122, 0.03, 3, 10.0), Color("7d7f73"), 0.62, 0.86, 0.45)
+	var R := RandomNumberGenerator.new(); R.seed = 123
+	for i in 520: wrap_rect(img, R.randi() % n, R.randi() % n, 1, 1, Color("6e6b64") if i % 2 else Color("c2beb3"))
+	return opaque(img)
+
+static func felt() -> ImageTexture: return _keep("felt", func() -> ImageTexture: return _felt())
+## felt (the gramophone's turntable, the piano's key strip; the yard's shed roof until 1.92.0), 4 m across: dark grey granules, the strips' overlaps as lighter lines across it
+static func _felt() -> ImageTexture:
+	var n := 128; var img := Image.create(n, n, false, Image.FORMAT_RGBA8); img.fill(Color("3d3f42"))
+	mix(img, noise(n, n, 1.0, 131, 0.08, 2), Color("55575a"), 0.5, 0.85, 0.6)
+	var R := RandomNumberGenerator.new(); R.seed = 132
+	for i in 1400: wrap_rect(img, R.randi() % n, R.randi() % n, 1, 1, [Color("5e6063"), Color("2b2c2e"), Color("4a4b4e")][i % 3])
+	for y in [0, 64]: img.fill_rect(Rect2i(0, y, n, 2), Color("4c4e52")); img.fill_rect(Rect2i(0, y + 2, n, 1), Color("2a2b2d"))
+	return opaque(img)
+
+static func falls() -> ImageTexture: return _keep("falls", func() -> ImageTexture: return _falls())
+## falling water (the bathroom's taps and jets; the yard's fountain until 1.92.0): long streaks down it, lighter and darker (it runs: BathArt.flow)
+static func _falls() -> ImageTexture:
+	var n := 64; var img := Image.create(n, n * 2, false, Image.FORMAT_RGBA8); img.fill(Color(0.74, 0.8, 0.84))
+	mix(img, noise(n, n * 2, 0.08, 161, 0.08, 2), Color(0.97, 0.98, 0.98), 0.5, 0.85, 0.85)
+	mix(img, noise(n, n * 2, 0.1, 162, 0.12, 2), Color(0.55, 0.66, 0.72), 0.6, 0.9, 0.6)
+	return opaque(img)

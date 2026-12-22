@@ -1,6 +1,6 @@
 class_name LivingFoes
 extends RefCounted
-## Stage 5-4's living room's nine kinds of toys (1.90.0, the owner's guide §6): a tumbler, a jack-in-the-box, a battle top,
+## Stage 5-3's living room's nine kinds of toys (1.90.0, the owner's guide §6): a tumbler, a jack-in-the-box, a battle top,
 ## paper cranes in flocks, nutcrackers in squads, a marionette, a music box's ballerina, a bubble frog and the matryoshka.
 ## None of the old four ever comes here and none of these goes anywhere else. ToyFoes and ToyBreak hand each of them over
 ## at the top of their functions (one line each: the guide's guards); this only dispatches to each kind's own file

@@ -78,16 +78,15 @@
     - 스테이지·적·싸움: 그 판만 `fight.tscn -- --one="fight 5"`처럼.
     - 스테이지 5 방의 모습(빛·재질·모양): `run.tscn -- --only=roomlook,toyroom`, `aim.tscn -- --only=toy`(눈부심 기준 포함; 1.81.0).
     - 스테이지 5-1 주방: `run.tscn -- --only=kitchen`, `fight.tscn -- --one="fight 17"`, `aim.tscn -- --only=toy`와 `--only=fplus`(둘 다 주방의 눈부심; 1.87.0). 주방의 모양을 바꾸면 빛을 다시 굽습니다(`room_light_bake.tscn -- --kitchen`).
-    - 스테이지 5-2 마당: `run.tscn -- --only=yard`, `fight.tscn -- --one="fight 18"`, `aim.tscn -- --only=toy`와 `--only=fplus`(둘 다 마당의 눈부심; 1.88.0). 마당의 모양을 바꾸면 빛을 다시 굽습니다(`room_light_bake.tscn -- --yard`; 색만 바꾸면 굽지 않아도 됨).
-    - 스테이지 5-3 욕실: `run.tscn -- --only=bath`, `fight.tscn -- --one="fight 19"`, `aim.tscn -- --only=toy`와 `--only=fplus`(둘 다 욕실의 눈부심; 1.89.0). 욕실의 모양을 바꾸면 빛을 다시 굽습니다(`room_light_bake.tscn -- --bathroom`; 색만 바꾸면 굽지 않아도 됨). 작전 판의 칸을 바꾸면 `--only=bath,yard,kitchen`(다섯 줄의 판을 다섯 크기로 봄).
-    - 스테이지 5-4 거실: `run.tscn -- --only=living`(곳·적·화면·음악 모두; 화면만 `--only=lscreens`, 음악만 `--only=lmusic`, 적만 `--only=lfoes`), `fight.tscn -- --one="fight 20"`, 균형 봇 셋 `living_bots.tscn`(3분쯤; 적의 수치·배치를 바꾸면), `aim.tscn -- --only=toy`와 `--only=fplus`(둘 다 거실의 눈부심; 1.90.0). 거실의 모양을 바꾸면 빛을 다시 굽습니다(`room_light_bake.tscn -- --living`; 색만 바꾸면 굽지 않아도 됨). 음악을 바꾸면 `python3 tools/check_living_music.py`와 `node godot/tests/web_sound.js`.
+    - 스테이지 5-2 욕실(1.92.0까지 5-3; 5-2였던 마당은 1.92.0에 지움): `run.tscn -- --only=bath`, `fight.tscn -- --one="fight 19"`, `aim.tscn -- --only=toy`와 `--only=fplus`(둘 다 욕실의 눈부심; 1.89.0). 욕실의 모양을 바꾸면 빛을 다시 굽습니다(`room_light_bake.tscn -- --bathroom`; 색만 바꾸면 굽지 않아도 됨). 작전 판의 칸을 바꾸면 `--only=bath,kitchen`(다섯 줄의 판을 다섯 크기로 봄).
+    - 스테이지 5-3 거실(1.92.0까지 5-4): `run.tscn -- --only=living`(곳·적·화면·음악 모두; 화면만 `--only=lscreens`, 음악만 `--only=lmusic`, 적만 `--only=lfoes`), `fight.tscn -- --one="fight 20"`, 균형 봇 셋 `living_bots.tscn`(3분쯤; 적의 수치·배치를 바꾸면), `aim.tscn -- --only=toy`와 `--only=fplus`(둘 다 거실의 눈부심; 1.90.0). 거실의 모양을 바꾸면 빛을 다시 굽습니다(`room_light_bake.tscn -- --living`; 색만 바꾸면 굽지 않아도 됨). 음악을 바꾸면 `python3 tools/check_living_music.py`와 `node godot/tests/web_sound.js`.
     - 스테이지 1·1-1·1-2의 모습과 발자국: `run.tscn -- --only=ultra,steps`(1.85.0). 동료 응애: `run.tscn -- --only=pal`. 결과 화면의 작은 줄: `--only=replay`.
     - 총·조준·사격·게임패드: `aim.tscn`. 터치 화면: `touch.tscn`.
     - 웹 페이지·마이작 묶음: `node godot/tests/web_sound.js`, `node godot/tests/web_myzak.js`.
     - 관련된 묶음에 선택지가 없으면 그 시험을 통째로 돌리거나 선택지를 더합니다.
   - 돌린 시험과 건너뛴 시험, 그리고 그렇게 고른 까닭(중간 숫자, 바로 전 버전이 대규모 시험을 돌렸는지)을 보고서의 "확인한 것"에 적습니다.
 - 주요 명령(자세한 목록은 `godot/README.md`의 "만들기와 시험"):
-  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 385개, 3분쯤)
+  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 366개, 3분쯤)
   - `godot --headless --path godot res://tests/fight.tscn` (자동 플레이; 한 판만은 `-- --one="fight 5"`)
   - `xvfb-run ... res://tests/touch.tscn`, `res://tests/aim.tscn` (진짜 창 필요)
   - `node godot/tests/web_sound.js`, `(cd server && npm test)`

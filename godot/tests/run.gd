@@ -14,8 +14,8 @@ extends Node
 ## coin: the coins and the continue screen (1.80.0); roomlook: stage 5's room as it stands and is drawn in its four ways of playing, and its baked light (1.81.0), a minute or so;
 ## ultra: stage 1, 1-1 and 1-2 as the owner's file draws them (1.82.0, 1.83.0, 1.85.0); zombie: stage 2's zombies (1.84.0); replay: a replay's
 ## result sheet without a word of money (1.85.0); steps: your boot prints in stage 1's snow (1.85.0); kitchen: stage 5-1's kitchen,
-## its places, ways up, gimmicks, hundred toys and light, and the 작전 board's fourth row (1.87.0), half a minute or so; yard and
-## bath: stage 5-2's yard and 5-3's bathroom the same way (1.88.0, 1.89.0); living: stage 5-4's living room, then its screens
+## its places, ways up, gimmicks, hundred toys and light, and the 작전 board's fourth row (1.87.0), half a minute or so; bath:
+## stage 5-2's bathroom the same way (1.89.0; 5-3 till the yard went, 1.92.0); living: stage 5-3's living room (5-4 till 1.92.0), then its screens
 ## (lscreens alone), its waltz (lmusic alone) and its toys on the waltz's clock (lfoes alone, several minutes) (1.90.0))
 
 var fails := 0
@@ -26,7 +26,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "yard", "bath", "living", "lscreens", "lmusic", "lfoes"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -49,7 +49,7 @@ class MapRec:
 	func draw_polyline(p: PackedVector2Array, c: Color, w := -1.0, _aa := false) -> void: polylines.push_back([p, c, w])
 	func draw_multiline(p: PackedVector2Array, c: Color, w := -1.0, _aa := false) -> void: multis.push_back([p, c, w])
 	func draw_polygon(_p: PackedVector2Array, _c: PackedColorArray, _uv := PackedVector2Array(), _t = null) -> void: pass
-	var fills: Array = []       # [points, colour] (1.90.0: 5-4's pins)
+	var fills: Array = []       # [points, colour] (1.90.0: 5-3's pins)
 	func draw_colored_polygon(p: PackedVector2Array, c: Color, _uv := PackedVector2Array(), _t = null) -> void: fills.push_back([p, c])
 	func draw_string(_f: Font, _p: Vector2, t: String, _a := 0, _w := -1.0, _s := 16, _m := Color.WHITE) -> void: texts.push_back(t)
 	func draw_string_outline(_f: Font, _p: Vector2, _t: String, _a := 0, _w := -1.0, _s := 16, _o := 1, _m := Color.WHITE) -> void: pass
@@ -188,7 +188,6 @@ func _only(names: String) -> void:
 			"replay": _replay_line()
 			"steps": _steps()
 			"kitchen": _kitchen()
-			"yard": _yard()
 			"bath": _bath()
 			"living":
 				_living()
@@ -586,14 +585,14 @@ func _ready() -> void:
 	Store.save.cleared = [13]; ul_6.push_back(Store.stage_open(16)); ul_6n.push_back(Store.next_stages(13)); Store.save.cleared = []
 	Store.save.cleared = [4]; var ul_4 := [Store.stage_open(14), Store.stage_open(15)]; Store.save.cleared = [4, 14]; ul_4.push_back(Store.stage_open(15)); var ul_4n := [Store.next_stages(4), Store.next_stages(14), Store.next_stages(15)]; Store.save.cleared = []
 	final_check("the five main stages (1 to 5) and stage 6's first place (6-1) are open from the start; a side stage opens when the one before it is cleared (1-1 after 1, 1-2 after 1-1, 3-1 after 3, 3-2 after 3-1), and a stage once cleared stays open",
-		Store.STAGE_ORDER.size() == 20 and Store.playable().size() == 19 and ul_open == [1, 2, 3, 4, 9, 10] and ul_1 == [true, false, true] and ul_3 == [true, false, true] and ul_kept == [true, true, false, false] and not Store.stage_open(17), [ul_open, ul_1, ul_3, ul_kept])
+		Store.STAGE_ORDER.size() == 19 and Store.playable().size() == 18 and ul_open == [1, 2, 3, 4, 9, 10] and ul_1 == [true, false, true] and ul_3 == [true, false, true] and ul_kept == [true, true, false, false] and not Store.stage_open(17), [ul_open, ul_1, ul_3, ul_kept])
 	final_check("stage 4 is three parts on the one ship (4-1 the corridor, 4-2 the bridge, 4-3 the main hall): 4-1 is open as a main stage is (it keeps stage 4's own number: a stage 4 cleared before is 4-1's), 4-2 opens once 4-1 is cleared, 4-3 once 4-2 is; after 4-3 comes stage 5",
 		[4, 14, 15].map(func(s4): return Store.STAGE_TAG[s4]) == ["4-1", "4-2", "4-3"] and [4, 14, 15].map(func(s4): return Store.ship(s4)) == ["corr", "bridge", "hall"] and [4, 14, 15].all(func(s4): return Store.map_of(s4) == 4)
 		and Store.map_of(9) == 9 and Store.ship(9) == "" and not Store.NEEDS.has(4) and Store.NEEDS[14] == 4 and Store.NEEDS[15] == 14 and ul_4 == [true, false, true] and ul_4n == [[14], [15], [9]]
 		and Store.STAGE_ORDER.slice(7, 10) == [4, 14, 15] and Game.STAGES[14].enemy == "robot" and Game.STAGES[15].enemy == "robot" and Game.BOSS.has(15) and not Game.BOSS.has(4) and not Game.BOSS.has(14), [ul_4, ul_4n])
 	final_check("stage 6 is the peoples' places (6-1 the elves' wood, 6-2 the plain where all four peoples meet, 6-3 the orcs', and the demons' two: 6-A the road to the fallen tower, 6-B the obsidian altar): 6-2 opens once 6-1 is cleared, 6-A once 6-2 is, 6-B once 6-A is; 6-3, not made yet, is named on the board and does not open",
 		[10, 11, 12, 13, 16].map(func(s6): return Store.STAGE_TAG[s6]) == ["6-1", "6-2", "6-3", "6-A", "6-B"] and [10, 11, 12, 13, 16].map(func(s6): return Store.realm(s6)) == ["elf", "plain", "orc", "demon", "demon"] and Store.realm(9) == ""
-		and Store.ST_ROAD == 13 and Store.ST_ALTAR == 16 and Store.STAGE_ORDER.slice(15) == [10, 11, 12, 13, 16]
+		and Store.ST_ROAD == 13 and Store.ST_ALTAR == 16 and Store.STAGE_ORDER.slice(14) == [10, 11, 12, 13, 16]
 		and not Store.NEEDS.has(10) and Store.NEEDS[11] == 10 and Store.NEEDS[12] == 11 and Store.NEEDS[13] == 11 and Store.NEEDS[16] == 13 and Store.SOON == [12]
 		and ul_6 == [true, true, false, false, false, true, false, true] and ul_6n == [[10], [11], [13], [16]]
 		and Game.STAGES[10].enemy == "elf" and Game.STAGES[11].enemy == "realm" and Game.STAGES[12].enemy == "orc" and Game.STAGES[13].enemy == "demon" and Game.STAGES[16].enemy == "demon", [ul_6, ul_6n])
@@ -5638,11 +5637,10 @@ func _ready() -> void:
 	_replay_line()   # (1.85.0: a replay's result sheet says nothing of money)
 	_steps()   # (1.85.0: your boot prints in stage 1's snow, in a world of its own)
 	_kitchen()   # (1.87.0: stage 5-1, the kitchen, in a world of its own; then the room as it was)
-	_yard()   # (1.88.0: stage 5-2, the yard, in a world of its own; then the kitchen and the room as they were)
-	_bath()   # (1.89.0: stage 5-3, the bathroom, in a world of its own; then the yard, the kitchen and the room as they were)
-	_living()   # (1.90.0: stage 5-4, the living room, in a world of its own; then the bathroom, the yard, the kitchen and the room as they were)
-	await _living_screens()   # (1.90.0: stage 5-4's screens: the 작전 board, the enemy book, the first-met lines, the tactical map, the bar and the pendulum, U-01 to U-06)
-	_living_music()   # (1.90.0: stage 5-4's waltz, M-01 to M-12; the room's word to it and its own sounds, in a living room of its own)
+	_bath()   # (1.89.0: stage 5-2 (5-3 till the yard went, 1.92.0), the bathroom, in a world of its own; then the kitchen and the room as they were)
+	_living()   # (1.90.0: stage 5-3 (5-4 till 1.92.0), the living room, in a world of its own)
+	await _living_screens()   # (1.90.0: stage 5-3's screens: the 작전 board, the enemy book, the first-met lines, the tactical map, the bar and the pendulum, U-01 to U-06)
+	_living_music()   # (1.90.0: stage 5-3's waltz, M-01 to M-12; the room's word to it and its own sounds, in a living room of its own)
 	_living_foes()   # (1.90.0: its toys, each kind's rules on the beat of the waltz)
 	_finish()
 
@@ -11915,10 +11913,18 @@ func _coinlog() -> void:
 		{"o": o1, "n": 10, "kept": 10, "cur": "KRW", "amount": "5000", "test": false, "state": "paid", "method": "카드", "paid": T0 + 125, "back": -1}]
 	var lines := Store.coin_history(hc, D + 3, orders)
 	var brief := lines.map(func(l): return [l.k, int(l.n), float(l.t) - MID, l.sure])
-	check("the coin history's lines, newest first: a coin used in 5 장난감 방 (13:45:30.25 on the fourth day) and that day's free coin at midnight; the 3 bought in dollars refunded (09:00) and bought (08:30); a free coin at midnight; one used in 5-4 거실 (21:15:07); a free coin; the 10 bought in won (10:02:05) and the five at first, the second the coins began (10:00:00); one used of which no time is kept (3 used, 2 written)",
+	check("the coin history's lines, newest first: a coin used in 5 장난감 방 (13:45:30.25 on the fourth day) and that day's free coin at midnight; the 3 bought in dollars refunded (09:00) and bought (08:30); a free coin at midnight; one used in 5-3 거실 (21:15:07); a free coin; the 10 bought in won (10:02:05) and the five at first, the second the coins began (10:00:00); one used of which no time is kept (3 used, 2 written)",
 		brief == [["use", -1, 3 * 86400.0 + 49530.25, true], ["day", 1, 3 * 86400.0, true], ["back", -3, 2 * 86400.0 + 32400.0, true], ["buy", 3, 2 * 86400.0 + 30600.0, true], ["day", 1, 2 * 86400.0, true],
 			["use", -1, 86400.0 + 76507.0, true], ["day", 1, 86400.0, true], ["buy", 10, 36125.0, true], ["start", 5, 36000.0, true], ["old", -1, Store.OLD_T - MID, false]]
 		and lines[0].st == 9 and lines[0].m == "h" and lines[0].p == "f" and lines[2].o == o2 and lines[2].cur == "USD", brief)
+	# (1.92.0: a coin used in the yard, stage 18, 5-2 from 1.88.0 till it went: the log keeps it as it was and the history counts it,
+	# its place no longer known)
+	var gone_c := {"d0": D, "use": {"aa": 1}, "t0": T0, "log": Store._log_fix([[int(MID * 1000.0) + 39600000, 18, "fe"]])}
+	var gone_l: Array = Store.coin_history(gone_c, D).filter(func(l): return str(l.k) == "use")
+	var gone_w: Array = Ui.coinlog_words(gone_l[0]) if gone_l.size() == 1 else []
+	check("1.92.0: a coin used in the yard (stage 18, gone in 1.92.0) stays in the coin log and the history counts it, its line 코인 사용 · 스테이지 모름 with its mode, its coin and its time",
+		(gone_c.log as Array).size() == 1 and gone_l.size() == 1 and int(gone_l[0].st) == 18 and bool(gone_l[0].sure) and gone_w == ["코인 사용 · 스테이지 모름", "이지모드 · 무료 코인", "11:00:00"]
+		and Store.coin_used(gone_c) == 1, [gone_c.log, gone_l, gone_w])
 	var no_t0 := Store.coin_history({"d0": D, "use": {}}, D)
 	var long := Store.coin_history({"d0": D, "use": {}}, D + 3700)
 	check("the coins' start with no second kept (a record from before 1.91.0): at its day's midnight, not sure (시각 모름); a free coin a day for 3,700 days: the latest 3,660 a line each, the 40 before them as one line, not sure",
@@ -11961,10 +11967,10 @@ func _coinlog() -> void:
 	check("1.91.0: the coin shop's foot has 코인 내역 beside 닫기, and it opens the coin history (코인 내역, YRD-LOG): the coins now (16), how many came free (5 and one a day: 8), were bought (10) and used (2), that the times are Korea's and when the next free one comes",
 		log_b.text == "코인 내역" and opened == ["coinlog", "코인 내역", "YRD-LOG"]
 		and top == ["지금 코인 16개", "받은 무료 코인 8개 · 산 코인 10개 · 쓴 코인 2개", "시각은 모두 한국 시각이에요 · 다음 무료 코인은 2026년 12월 20일 (일) 00:00:00"], [log_b.text, opened, top])
-	check("the coin history's lines under their days, newest first, each day's heading with what came and went that day: to the second (13:45:30), where (5 장난감 방, 5-4 거실), the mode and which coin; each day's free coin at midnight; bought (+10, 5,000원 · 카드; +3, $1.00 · PayPal) and refunded (−3); the five at first",
+	check("the coin history's lines under their days, newest first, each day's heading with what came and went that day: to the second (13:45:30), where (5 장난감 방, 5-3 거실), the mode and which coin; each day's free coin at midnight; bought (+10, 5,000원 · 카드; +3, $1.00 · PayPal) and refunded (−3); the five at first",
 		rows == ["# 2026년 12월 19일 (토) | +1  −1", "13:45:30 | 코인 사용 · 5 장난감 방 | 하드모드 · 무료 코인 | −1", "00:00:00 | 매일 무료 코인 | 한국 시각 자정마다 1개 | +1",
 			"# 2026년 12월 18일 (금) | +4  −3", "09:00:00 | 환불 · 코인 3개 | 결제가 취소되어 빠졌어요 · $1.00 · PayPal | −3", "08:30:00 | 코인 3개 구매 | $1.00 · PayPal | +3", "00:00:00 | 매일 무료 코인 | 한국 시각 자정마다 1개 | +1",
-			"# 2026년 12월 17일 (목) | +1  −1", "21:15:07 | 코인 사용 · 5-4 거실 | 이지모드 · 무료 코인 | −1", "00:00:00 | 매일 무료 코인 | 한국 시각 자정마다 1개 | +1",
+			"# 2026년 12월 17일 (목) | +1  −1", "21:15:07 | 코인 사용 · 5-3 거실 | 이지모드 · 무료 코인 | −1", "00:00:00 | 매일 무료 코인 | 한국 시각 자정마다 1개 | +1",
 			"# 2026년 12월 16일 (수) | +15", "10:02:05 | 코인 10개 구매 | 5,000원 · 카드 | +10", "10:00:00 | 처음 받은 무료 코인 | 코인을 처음 받은 때 | +5"], rows)
 	# ---- the tabs: what came free, what was bought, what was used
 	var tab := func(k: String) -> Button: return u.cl_body.find_children("*", "Button", true, false).filter(func(x): return str(x.get_meta("cl", "")) == "tab_" + k)[0]
@@ -12032,7 +12038,7 @@ func _coinlog() -> void:
 	u.back(); var back_log := u.cur
 	C.base = ""; u.render_coinlog(); var w_none := _cl_said(u); C.base = "http://check"
 	u.back(); var backed := u.cur
-	check("signed out: the history keeps the free coins' lines (the coins used as well: 5 장난감 방, 5-4 거실), never the account's bought ones, and says the coins bought are the account's, with 로그인 (the account's screen, and back); with no account to have, no word of it; nothing off the screen at any size; 닫기 back to the coin shop",
+	check("signed out: the history keeps the free coins' lines (the coins used as well: 5 장난감 방, 5-3 거실), never the account's bought ones, and says the coins bought are the account's, with 로그인 (the account's screen, and back); with no account to have, no word of it; nothing off the screen at any size; 닫기 back to the coin shop",
 		w_out.has("산 코인은 계정에 들어가요. 로그인하면 산 기록도 볼 수 있어요.") and w_out.has("[로그인]") and r_out.has(rows[1]) and r_out.has(rows[8]) and not r_out.any(func(r): return r.contains("구매") or r.contains("환불"))
 		and bad_out.is_empty() and to_login == ["account", "in"] and back_log == "coinlog" and not w_none.any(func(w): return str(w).contains("로그인")) and backed == "coins", [w_out, r_out, bad_out, to_login, back_log, w_none, backed])
 	await get_tree().process_frame; await get_tree().process_frame
@@ -12562,16 +12568,17 @@ func _steps_walk(w: World, bp: BootPrints, run: bool, ticks: int) -> Array:
 func _kitchen() -> void:
 	reset_test_state()
 	var keep_save: Dictionary = Store.save; var keep_dev: bool = Store.settings.dev
-	# ---- where it stands: next after the room, opened by it; 5-2 after it (made in 1.88.0: _yard), 5-3 after that (made in 1.89.0: _bath)
+	# ---- where it stands: next after the room, opened by it; 5-2 (the bathroom: _bath) after it, 5-3 (the living room: _living) after
+	# that (1.92.0: the yard, stage 18, 5-2 from 1.88.0, gone; nothing opens it, developer mode neither)
 	Store.save = Store.save0(); Store.settings.dev = false
 	var st_open := [Store.stage_open(17)]; Store.save.cleared = [9]; st_open.push_back(Store.stage_open(17)); var nx9: Array = Store.next_stages(9)
 	Store.save.cleared = [17]; st_open.push_back(Store.stage_open(17)); var nx17: Array = Store.next_stages(17)
-	Store.settings.dev = true; var dev_open := [Store.stage_open(17), Store.stage_open(18), Store.stage_open(19)]; Store.settings.dev = false
+	Store.settings.dev = true; var dev_open := [Store.stage_open(17), Store.stage_open(19), Store.stage_open(20), Store.stage_open(18)]; Store.settings.dev = false
 	Store.save = keep_save; Store.settings.dev = keep_dev
-	check("stage 5-1 (1.87.0, the owner's guide): the kitchen, stage 17, of the toys' world as the room is; next after the room in the order, its tag 5-1; it opens once the room is cleared and stays open once cleared itself; after it 5-2 (the yard, made in 1.88.0, the owner's guide: it opens once the kitchen is cleared), after that 5-3 (the bathroom, made in 1.89.0, the owner's guide: it opens once the yard is cleared); on the 작전 board under 5 (five rows since 1.89.0)",
+	check("stage 5-1 (1.87.0, the owner's guide): the kitchen, stage 17, of the toys' world as the room is; next after the room in the order, its tag 5-1; it opens once the room is cleared and stays open once cleared itself; after it 5-2 (the bathroom, made in 1.89.0, the owner's guide: it opens once the kitchen is cleared since the yard, 5-2 till then, went in 1.92.0), after that 5-3 (the living room, 1.90.0); no stage 18 left, not even in developer mode; on the 작전 board under 5 (five rows since 1.89.0)",
 		Store.ST_TOY_KITCHEN == 17 and Store.is_toy(17) and Store.toy_map(17) == "kitchen" and Store.toy_map(9) == "room" and not Store.is_toy(10)
-		and Store.STAGE_ORDER.find(17) == Store.STAGE_ORDER.find(9) + 1 and Store.STAGE_TAG[17] == "5-1" and Store.STAGE_TAG[18] == "5-2" and Store.STAGE_TAG[19] == "5-3"
-		and st_open == [false, true, true] and nx9 == [10, 17] and nx17 == [18] and dev_open == [true, true, true] and Store.playable().has(17) and Store.STAGE_ORDER.find(18) == Store.STAGE_ORDER.find(17) + 1 and Store.STAGE_ORDER.find(19) == Store.STAGE_ORDER.find(18) + 1
+		and Store.STAGE_ORDER.find(17) == Store.STAGE_ORDER.find(9) + 1 and Store.STAGE_TAG[17] == "5-1" and Store.STAGE_TAG[19] == "5-2" and Store.STAGE_TAG[20] == "5-3" and not Store.STAGE_TAG.has(18)
+		and st_open == [false, true, true] and nx9 == [10, 17] and nx17 == [19] and dev_open == [true, true, true, false] and Store.playable().has(17) and Store.STAGE_ORDER.find(19) == Store.STAGE_ORDER.find(17) + 1 and Store.STAGE_ORDER.find(20) == Store.STAGE_ORDER.find(19) + 1 and not Store.STAGE_ORDER.has(18)
 		and int(Game.STAGES[17].goal) == 100 and Ui.BUILT.has(17) and Ui.NODE_AT[17] == [4, 1] and Ui.TRACKS.has([9, 17]) and Ui.board_rows() == 5 and Ui.NOTE.has(17), [st_open, nx9, nx17, dev_open])
 	# ---- the kitchen built for it: the sweep, whatever the room is set to (no team mode is offered there yet)
 	var w := World.new(); add_child(w); w.build_stage(1)
@@ -12769,7 +12776,7 @@ func _kitchen() -> void:
 	check("the room (stage 5) begun after the kitchen is the room as it was: built as the room (ToyRoom), drawn and lit as the room (its own baked light still its own), its rug back, its hundred toys; its team modes' records t9r, t9e and t9f, the kitchen's t17r, t17e and t17f apart from them",
 		R9 != null and RoomArt.map == "room" and RoomLight.map == "room" and ToyRoom.rug_on and rl9 != null and rl9.sig == sig9 and en.list.size() == 100 and keys9 == ["t9r", "t9e", "t9f"] and keys17 == ["t17r", "t17e", "t17f"] and ToyMatch.create("rush").map_id == ToyMatch.MAP_ROOM,
 		[R9, RoomArt.map, RoomLight.map, ToyRoom.rug_on, rl9.sig if rl9 != null else "none", sig9, en.list.size(), keys9, keys17])
-	# ---- the 작전 board: 5-1 under 5, and so a fourth row (6-2 and 6-3, 6-A and 6-B a row lower; a fifth since 1.89.0, for 5-3), at the five sizes it is laid out for
+	# ---- the 작전 board: 5-1 under 5, and so a fourth row (6-2 and 6-3, 6-A and 6-B a row lower; a fifth since 1.89.0, for the bathroom, 5-3 till the yard went in 1.92.0), at the five sizes it is laid out for
 	var keep_b: Dictionary = Store.save.duplicate(true); var keep_s: Dictionary = Store.settings.duplicate(true)
 	Store.save = Store.save0(); Store.fix_save(); Store.settings.dev = false
 	var mu := _ui(); mu.on_settings = func() -> void: pass
@@ -12800,309 +12807,26 @@ func _kitchen() -> void:
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
 
-## stage 5-2, the yard (1.88.0, B-81 and B-82: the owner's guide, "야르 07 — 장난감 세계 마당(1단계) 제작 지시서", "스테이지5-2야.
-## 최고화질 3d 모델링과 최고화질 그래픽으로만들어."): where it stands on the board and in the order, the yard built for it (ToyYard
-## and YardArt), its hundred toys, its potion boxes, its ways (walked as a player steers), its gimmicks, its light; then the
-## kitchen and the room begun after it as they were, their records apart from its. Alone too ("-- --only=yard"): it sets up all
-## it uses, on a world of its own
-func _yard() -> void:
-	reset_test_state()
-	var keep_save: Dictionary = Store.save; var keep_dev: bool = Store.settings.dev
-	# ---- where it stands: next after the kitchen, opened by it; 5-3 (the bathroom) after it (made in 1.89.0: _bath), opened by it
-	Store.save = Store.save0(); Store.settings.dev = false
-	var st_open := [Store.stage_open(18)]; Store.save.cleared = [9]; st_open.push_back(Store.stage_open(18)); Store.save.cleared = [9, 17]; st_open.push_back(Store.stage_open(18))
-	Store.save.cleared = [18]; st_open.push_back(Store.stage_open(18)); var nx17: Array = Store.next_stages(17); var nx18: Array = Store.next_stages(18)
-	Store.settings.dev = true; var dev_open := [Store.stage_open(18), Store.stage_open(19)]; Store.settings.dev = false
-	Store.save = keep_save; Store.settings.dev = keep_dev
-	check("stage 5-2 (1.88.0, the owner's guide): the yard, stage 18, of the toys' world as the room and the kitchen are; next after the kitchen in the order, its tag 5-2; it opens once the kitchen is cleared and stays open once cleared itself; 5-3 (the bathroom, made in 1.89.0) after it, opened by it; on the 작전 board under 5-1 (5-3 under it since 1.89.0, 6-A a row lower again, under 5-3; 6-B to 6-A's left), its notes and its tracks, nothing to win but the stage (Meta)",
-		Store.ST_TOY_YARD == 18 and Store.is_toy(18) and Store.toy_map(18) == "yard" and Store.toy_map(17) == "kitchen" and Store.STAGE_ORDER.find(18) == Store.STAGE_ORDER.find(17) + 1 and Store.STAGE_TAG[18] == "5-2"
-		and st_open == [false, false, true, true] and nx17 == [18] and nx18 == [19] and dev_open == [true, true] and Store.playable().has(18) and Store.SOON == [12] and int(Store.NEEDS[18]) == 17
-		and int(Game.STAGES[18].goal) == 100 and Ui.BUILT.has(18) and Ui.NODE_AT[18] == [4, 2] and Ui.NODE_AT[13] == [4, 4] and Ui.NODE_AT[16] == [3, 4] and Ui.TRACKS.has([17, 18]) and Ui.board_rows() == 5 and Ui.NOTE.has(18)
-		and Meta.spec(18) == {"all": [], "any": []}, [st_open, nx17, nx18, dev_open])
-	# ---- the yard built for it: the sweep, whatever the room is set to (no team mode is offered there yet)
-	var w := World.new(); add_child(w); w.build_stage(1)
-	var cam := Camera3D.new(); add_child(cam)
-	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
-	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr
-	pr.player = pl; pr.world = w; pr.enemies = en
-	var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl
-	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
-	Store.settings.toyMode = "rush"; var t0 := Time.get_ticks_msec(); gm.begin(18); var build_ms := Time.get_ticks_msec() - t0; Store.settings.toyMode = "sweep"
-	var K := w.toy as ToyYard
-	check("5-2 is played in the yard (ToyYard), the sweep of its hundred toys alone (no team mode offered there yet, the room set to one or not): drawn and lit as the yard (RoomArt's and RoomLight's map the yard's) under a sky of its own, no rug in it (its shade is under the deck and the bench), more than 200 things in the way",
-		K != null and K.tm == null and gm.tm == null and not ToyMatch.offered(18) and RoomArt.map == "yard" and RoomLight.map == "yard" and not ToyRoom.rug_on and Phys.colliders.size() > 200 and gm.goal == 100
-		and w.dome.material_override == YardArt.sky(), ["%d ms" % build_ms, Phys.colliders.size(), K, gm.tm, RoomArt.map, RoomLight.map, ToyRoom.rug_on, gm.goal])
-	# ---- its hundred toys, the guide's mix: 48 plastic soldiers (30 troopers, 4 snipers up on the bench, 14 guarding the
-	# wind-up robots), 20 action figures, 14 wind-up robots, 18 brick figures; on every level, none near where you come down,
-	# none on the truck's track nor in the roses
-	var kinds := {}; var roles := {}; var near_start := 0; var on_track := 0; var in_roses := 0; var bands := {}
-	for e in en.list:
-		kinds[e.type] = int(kinds.get(e.type, 0)) + 1
-		if e.type == "soldier": roles[str(e.k.get("role", "?"))] = int(roles.get(str(e.k.get("role", "?")), 0)) + 1
-		if Vector2(e.pos.x, e.pos.z - 58.0).length() < 16.0: near_start += 1
-		if e.pos.y < 0.5 and K.track_d(e.pos.x, e.pos.z) < 3.0: on_track += 1
-		for r: Vector2 in ToyYard.ROSES:
-			if absf(e.pos.y - ToyYard.STONE_Y) < 0.5 and Vector2(e.pos.x - r.x, e.pos.z - r.y).length() < ToyYard.ROSE_R + 0.5: in_roses += 1
-		var band := "lawn" if e.pos.y < 1.0 else ("stone" if e.pos.y < 7.0 else ("deck" if e.pos.y < 15.0 else "bench"))
-		bands[band] = int(bands.get(band, 0)) + 1
-	check("its hundred toys (the guide's mix): 48 plastic soldiers (30 troopers, 4 snipers up on the bench, 14 guarding the wind-up robots), 20 action figures, 14 wind-up robots, 18 brick figures; on the lawn, the terrace and the bed, the deck and the shed's lid, and up on the bench, none within 16 m of where you come down, none on the truck's track nor in the roses",
-		en.list.size() == 100 and kinds == {"soldier": 48, "figure": 20, "rc": 14, "brick": 18} and roles == {"trooper": 30, "sniper": 4, "guard": 14} and near_start == 0 and on_track == 0 and in_roses == 0
-		and int(bands.get("lawn", 0)) >= 30 and int(bands.get("stone", 0)) >= 8 and int(bands.get("deck", 0)) >= 12 and int(bands.get("bench", 0)) >= 4, [en.list.size(), kinds, roles, near_start, on_track, in_roses, bands])
-	# ---- its potion boxes: on its levels, none on the truck's track, in the roses, on a toadstool or where you come down
-	var crate_bad: Array = []; var crate_lv := {}
-	for cr: Dictionary in w.crates:
-		var cp := Vector3(float(cr.x), float(cr.y), float(cr.z)); crate_lv[snappedf(cp.y, 0.1)] = int(crate_lv.get(snappedf(cp.y, 0.1), 0)) + 1
-		if Vector2(cp.x, cp.z - 58.0).length() < 9.0 or (cp.y < 0.5 and K.track_d(cp.x, cp.z) < 3.2): crate_bad.push_back(cp)
-		for r: Vector2 in ToyYard.ROSES:
-			if absf(cp.y - ToyYard.STONE_Y) < 0.5 and Vector2(cp.x - r.x, cp.z - r.y).length() < ToyYard.ROSE_R + 0.9: crate_bad.push_back(cp)
-		for p: Array in ToyYard.PADS:
-			if absf(cp.y - float(p[1])) < 0.5 and Vector2(cp.x - float(p[0]), cp.z - float(p[2])).length() < 2.6: crate_bad.push_back(cp)
-	check("its %d potion boxes, as in every other stage: on the lawn, the terrace and the bed, the deck and the shed's lid, and the bench, none on the truck's track, in the roses, on a toadstool or within 9 m of where you come down" % ToyYard.CRATES,
-		w.crates.size() == ToyYard.CRATES and crate_bad.is_empty() and crate_lv.size() >= 3, [w.crates.size(), crate_bad, crate_lv])
-	# (the potion boxes taken away from here on: they stand where the seed puts them and are broken open in play; the ways below are the yard's own)
-	for cr: Dictionary in w.crates: Phys.remove_collider(cr.b)
-	# ---- what fixed thing stands where (the potion boxes left out): its top under a place, and room to stand on it
-	var top_at := func(x: float, y: float, z: float) -> float:
-		var gy := 0.0
-		for b: Phys.Box in Phys.colliders:
-			if b.ref != null or b.step or x + 0.3 <= b.minx or x - 0.3 >= b.maxx or z + 0.3 <= b.minz or z - 0.3 >= b.maxz: continue
-			if b.maxy <= y + 0.06 and b.maxy > gy: gy = b.maxy
-		return gy
-	var free_at := func(x: float, y: float, z: float) -> bool:
-		for b: Phys.Box in Phys.colliders:
-			if b.ref != null or b.step: continue
-			if x + Player.R <= b.minx or x - Player.R >= b.maxx or z + Player.R <= b.minz or z - Player.R >= b.maxz or y + Player.HEIGHT <= b.miny or y >= b.maxy - 0.001: continue
-			return false
-		return true
-	# ---- the ways a team mode's toys would walk here (the guide's waypoints and ways, ToyMatch.YARD_NODES and YARD_EDGES), as the
-	# yard's build makes them (before the truck first moves): each waypoint on the yard at its height with room to stand, the
-	# lawn's ways clear for a wind-up robot's body both ways (adj_floor), the guide's ways down and up one way only, the bench's
-	# straight walks
-	var mt := ToyMatch.new(); mt.map_id = ToyMatch.MAP_YARD; mt.mode = ToyMode.new(); mt.build_graph()
-	var fl_bad: Array = []; var wp_bad := {}; var one_bad: Array = []; var hi_bad: Array = []
-	for e: Array in ToyMatch.YARD_EDGES:
-		var pa: Vector3 = ToyMatch.YARD_NODES[e[0]]; var pb: Vector3 = ToyMatch.YARD_NODES[e[1]]; var one: bool = e.size() > 2 and e[2]
-		var kd: String = e[3] if e.size() > 3 else ""   # (a way of its own kind: the clothesline down from the bench, the slabs up and down beside it)
-		var back: bool = (mt.adj[e[1]] as Array).any(func(ed): return ed[0] == e[0] and ed[2] == kd)
-		if one == back: one_bad.push_back([e[0], e[1], kd])
-		if pa.y < 0.5 and pb.y < 0.5:
-			for ab: Array in [[e[0], e[1]], [e[1], e[0]]]:
-				if not mt.adj_floor.has(ab[0]) or not (mt.adj_floor[ab[0]] as Array).any(func(ed): return ed[0] == ab[1]): fl_bad.push_back(ab)
-		elif not one and absf(pa.y - pb.y) < 0.5 and not mt.walkable(pa, pb): hi_bad.push_back([e[0], e[1]])
-	for n: String in ToyMatch.YARD_NODES:
-		var q: Vector3 = ToyMatch.YARD_NODES[n]; var qy: float = top_at.call(q.x, q.y + 1.2, q.z)
-		if absf(qy - q.y) > 0.01 or not free_at.call(q.x, q.y, q.z): wp_bad[n] = qy
-	var guide_one := [["north_shelf_w", "west_deck", "zip"], ["north_shelf_e", "east_shed", "zip"], ["center_low", "west_deck", "fly"], ["north_floor", "north_shelf_c", "fly"]].all(func(ab: Array) -> bool:
-		return (mt.adj[ab[0]] as Array).any(func(ed): return ed[0] == ab[1] and ed[2] == ab[2]) and not (mt.adj[ab[1]] as Array).any(func(ed): return ed[0] == ab[0] and ed[2] == ab[2]))
-	check("the ways a team mode's toys would walk here (the guide's 12 waypoints and their ways): each waypoint on the yard at its height with room to stand; the lawn's ways clear for a wind-up robot's body (%.1f m either side) both ways; the guide's four one way (the clothesline from the bench down to the deck, the hose from it down to the shed, the catapult onto the deck, the toadstools and the pot up to the bench's middle); the bench straight walks both ways" % ToyMatch.BOT_BODY,
-		ToyMatch.YARD_NODES.size() == 12 and wp_bad.is_empty() and fl_bad.is_empty() and one_bad.is_empty() and hi_bad.is_empty() and guide_one and mt.adj_floor.size() == 5 and ToyMatch.graph_of(ToyMatch.MAP_YARD)[0] == ToyMatch.YARD_NODES
-		and ToyMatch.graph_of(ToyMatch.MAP_KITCHEN)[0] == ToyMatch.KITCHEN_NODES and ToyMatch.graph_of(ToyMatch.MAP_ROOM)[0] == ToyMatch.NODES,
-		[wp_bad, fl_bad, one_bad, hi_bad, guide_one, mt.adj_floor.keys()])
-	# ---- you come down under a parachute onto the lawn before the house's back door, at (0, 58)
-	var hz := 60.0
-	var sim := func(sec: float) -> void:
-		for i in roundi(sec * hz): pl.update(1.0 / hz, null, 0.0); K.update(1.0 / hz, pl)
-	var p0 := pl.pos; var chute0 := pl.chute; sim.call(3.0); var mid_air := [snappedf(pl.pos.y, 0.1), pl.grounded, pl.chute]; sim.call(5.0)
-	check("you come down into the yard under a parachute (from 42 m up), on the lawn before the house's back door, at (0, 58)",
-		chute0 and p0.y > 40.0 and absf(p0.x) < 0.01 and absf(p0.z - 58.0) < 0.01 and float(mid_air[0]) > 8.0 and not mid_air[1] and mid_air[2] and pl.grounded and pl.pos.y < 0.05 and Vector2(pl.pos.x, pl.pos.z - 58.0).length() < 0.3, [p0, mid_air, pl.pos])
-	# ---- its places at their heights, room to stand on each
-	var S := ToyYard.SHELF_Y; var D := ToyYard.DECK_Y; var T := ToyYard.STONE_Y
-	var zones := {"the bench": [0.0, -56.0, S], "the deck": [-48.0, -6.0, D], "the shed's lid": [50.0, -14.0, D], "the terrace": [-8.0, 5.0, T],
-		"the fountain's lower bowl": [0.0, 8.0, float(ToyYard.BOWL[2])], "its upper bowl": [0.0, 6.6, float(ToyYard.BOWL_TOP[2])], "the vegetable bed": [44.0, 14.0, T],
-		"the picnic table": [-63.0, -18.0, ToyYard.TABLE_TOP], "the cushion": [-63.0, 6.0, float(ToyYard.CUSHION[4])], "the kneeling pad": [14.0, 35.0, float(ToyYard.KNEELER[4])],
-		"the sandbox's sand": [-56.0, 46.0, ToyYard.SAND_Y], "the back step": [0.0, 68.0, float(ToyYard.STOOP[4])], "the pot's top": [2.5, -43.0, D],
-		"a toadstool": [-26.0, 12.0, 0.45], "the lawn": [20.0, 10.0, 0.0]}
-	var zbad := {}
-	for zn: String in zones:
-		var z: Array = zones[zn]; var gy: float = top_at.call(z[0], float(z[2]) + 1.2, z[1])
-		if absf(gy - float(z[2])) > 0.01 or not free_at.call(z[0], gy, z[1]): zbad[zn] = gy
-	var under_d := Phys.ceil_at(-50.0, 0.0, 0.0, Player.R, Player.HEIGHT); var under_b := Phys.ceil_at(10.0, 0.0, -58.0, Player.R, Player.HEIGHT)
-	check("its places at their heights, room to stand on each: the bench along the wall at 21, the deck and the shed's lid at 10.5, the terrace and the vegetable bed at 4, the fountain's bowls (10.5 and 15), the picnic table at 18.5, the cushion and the kneeling pad, the sandbox's sand, the back step, the upturned pot's top, a toadstool, the lawn; under the deck and under the bench room to walk upright (their undersides at 10 and 20)",
-		zbad.is_empty() and absf(under_d - (D - 0.5)) < 0.01 and absf(under_b - (S - 1.0)) < 0.01, [zbad, under_d, under_b])
-	# ---- what stands in the way is drawn where it stands (as the room's: _room_faces)
-	var sv := _room_faces(K.G)
-	check("and it is drawn where it stands: every face of every fixed thing in the way has something drawn within a metre of it (no wall you cannot see), and at 92% of the places looked at on them within 0.6 m",
-		(sv[2] as Array).is_empty() and sv[0] >= 0.92 * sv[1], [sv[0], sv[1], (sv[2] as Array).slice(0, 12)])
-	# ---- its ways up, walked (turned toward each point in turn, as a player steers)
-	var walk := func(from: Vector3, pts: Array) -> Array:
-		pl.reset(from.x, from.z, 0.0); pl.pos.y = from.y; var reached := 0
-		for q: Vector3 in pts:
-			var t := 0.0
-			while t < 20.0:
-				var d := Vector2(q.x - pl.pos.x, q.z - pl.pos.z)
-				if d.length() < 0.5: break
-				pl.yaw = atan2(-d.x, -d.y); pl.in_f = 1.0; pl.update(1.0 / hz, null, 0.0); K.update(1.0 / hz, pl); t += 1.0 / hz
-			if t >= 20.0: break
-			reached += 1
-		pl.in_f = 0.0
-		return [snappedf(pl.pos.x, 0.1), snappedf(pl.pos.y, 0.01), snappedf(pl.pos.z, 0.1), reached]
-	var routes := {
-		"the deck's stairs": [Vector3(-64.0, 0.0, 40.0), [Vector3(-64.0, 0, 14.0)], D],
-		"the slabs up to the bench": [Vector3(-65.0, D, -27.0), [Vector3(-65.0, 0, -58.0)], S],
-		"along the bench": [Vector3(-62.0, S, -56.0), [Vector3(0.0, 0, -56.0), Vector3(62.0, 0, -56.0)], S],   # (by its middle: 124 m, more than the 20 s a leg has at a walk)
-		"the bridge": [Vector3(-9.0, T, 2.0), [Vector3(-35.0, 0, 2.0)], D],
-		"the terrace's steps": [Vector3(-5.5, 0.0, 22.0), [Vector3(-5.5, 0, 12.0)], T],
-		"the shed's cleated plank": [Vector3(35.0, 0.0, 2.0), [Vector3(35.0, 0, -25.0), Vector3(44.0, 0, -25.0)], D],
-		"the plank from the shed up to the bench": [Vector3(50.0, D, -28.5), [Vector3(57.0, 0, -29.5), Vector3(57.0, 0, -56.0)], S],
-		"the plant stand": [Vector3(57.0, 0.0, 36.0), [Vector3(57.0, 0, 18.0)], T],
-		"the bricks": [Vector3(43.0, T, 12.0), [Vector3(43.0, 0, -8.0)], D],
-		"the toadstool by the deck": [Vector3(-22.0, 0.0, 12.0), [Vector3(-34.0, 0, 12.0)], D],
-		"the toadstool on the terrace": [Vector3(7.5, T, 14.5), [Vector3(2.0, 0, 6.0)], float(ToyYard.BOWL[2])],
-		"the toadstools and the pot": [Vector3(-12.0, 0.0, -40.0), [Vector3(0.0, 0, -43.0), Vector3(0.0, 0, -56.0)], S],
-	}
-	var wbad := {}; var wgot := {}
-	for rn: String in routes:
-		var R: Array = routes[rn]; var got: Array = walk.call(R[0], R[1]); wgot[rn] = got
-		if int(got[3]) != (R[1] as Array).size() or absf(float(got[1]) - float(R[2])) > 0.05 or not pl.grounded: wbad[rn] = got
-	check("its ways up walked, each to its end: the deck's stairs from the lawn, the slabs from the deck up to the bench and along the bench end to end, the bridge from the terrace up to the deck, the terrace's steps, the cleated plank up the shed, the plank from its lid up to the bench, the plant stand up into the bed, the bricks from the bed up to the shed's lid; the toadstools: by the deck up onto it, on the terrace up into the fountain's bowl, before the bench up onto the upturned pot and from it up onto the bench",
-		wbad.is_empty() and wgot.size() == 12, wbad if not wbad.is_empty() else wgot)
-	# ---- the toadstool on the pot from standing still: a step forward as you go up still brings you down on the bench
-	pl.reset(0.0, -43.0, 0.0); pl.pos.y = float(ToyYard.PADS[3][1]) + 0.45; pl.yaw = 0.0
-	var up_t := 0.0
-	while up_t < 4.0 and not (pl.grounded and pl.pos.y > S - 0.1):
-		pl.in_f = 1.0 if pl.vel.y > 0.1 or not pl.grounded else 0.0; pl.update(1.0 / hz, null, 0.0); K.update(1.0 / hz, pl); up_t += 1.0 / hz
-	pl.in_f = 0.0
-	check("the toadstool on the upturned pot (%.1f up): bounced from it standing still, then forward, you come down on the bench" % float(ToyYard.PADS[3][3]),
-		pl.grounded and absf(pl.pos.y - S) < 0.05 and pl.pos.z < ToyYard.BENCH[3], [snappedf(up_t, 0.01), pl.pos, pl.grounded])
-	# ---- the catapult south of the terrace throws you west onto the deck
-	pl.reset(ToyYard.CAT_AT.x, ToyYard.CAT_AT.z, PI); pl.pos.y = 0.45; sim.call(0.3); var cat_up := pl.launched and pl.pos.y > 1.0
-	sim.call(4.0)
-	check("the catapult on the lawn by the terrace throws you up and west over the deck's edge onto the deck",
-		cat_up and pl.grounded and absf(pl.pos.y - D) < 0.05 and pl.pos.x < ToyYard.DECK[2] - 2.0 and pl.pos.z > ToyYard.DECK[1] and pl.pos.z < ToyYard.DECK[3], [cat_up, pl.pos, pl.grounded])
-	# ---- the clothesline from the bench's west end down onto the deck, the garden hose from its east end down onto the shed's lid
-	var zip := func(at: Vector3) -> Array:
-		pl.reset(at.x, at.z, 0.0); pl.pos.y = at.y; sim.call(0.3); var on: bool = K.riding != null; sim.call(4.5)
-		return [on, K.riding == null, pl.grounded, snappedf(pl.pos.x, 0.1), snappedf(pl.pos.y, 0.01), snappedf(pl.pos.z, 0.1)]
-	var zw: Array = zip.call(Vector3(-54.0, S, -52.0)); var ze: Array = zip.call(Vector3(38.0, S, -52.0))
-	var SH: Array = ToyYard.SHED
-	check("the lines carry you down, a hand over the line: the clothesline from the bench's west end onto the deck (by its post), the garden hose from its east end onto the shed's lid",
-		zw.slice(0, 3) == [true, true, true] and absf(float(zw[4]) - D) < 0.05 and absf(float(zw[3]) + 46.0) < 2.0 and float(zw[5]) > 6.0 and float(zw[5]) < 14.0
-		and ze.slice(0, 3) == [true, true, true] and absf(float(ze[4]) - D) < 0.05 and float(ze[3]) > float(SH[0]) and float(ze[3]) < float(SH[2]) and float(ze[5]) > float(SH[1]) and float(ze[5]) < float(SH[3]), [zw, ze])
-	# ---- the cushion on the deck and the kneeling pad on the lawn spring you higher; the rest of the yard does not
-	pl.reset(-63.0, 6.0, 0.0); pl.pos.y = float(ToyYard.CUSHION[4]); sim.call(0.3); var jm_c := pl.jump_mul
-	pl.reset(14.0, 35.0, 0.0); pl.pos.y = float(ToyYard.KNEELER[4]); sim.call(0.3); var jm_k := pl.jump_mul
-	pl.reset(20.0, 10.0, 0.0); pl.pos.y = 0.0; sim.call(0.3); var jm_off := pl.jump_mul
-	check("the cushion on the deck and the kneeling pad on the lawn are springy: standing on one you jump higher; on the lawn as anywhere", jm_c > 1.1 and jm_k > 1.1 and is_equal_approx(jm_off, 1.0), [jm_c, jm_k, jm_off])
-	# ---- the toy dump truck goes round the lawn: standing in its tipper's sand you go round with it
-	K.train.t = 10.0; sim.call(1.0 / hz)
-	var car: Dictionary = K.train.cars[0]; var vp0: Vector3 = car.pos; var fy: float = car.yaw; var fw := Vector3(sin(fy), 0.0, cos(fy))
-	pl.reset(vp0.x - fw.x * 1.2, vp0.z - fw.z * 1.2, 0.0); pl.pos.y = ToyYard.SAND_TOP + 0.01; sim.call(0.1); var ride0 := pl.pos; sim.call(1.5)
-	var moved := Vector2(pl.pos.x - ride0.x, pl.pos.z - ride0.z).length(); var vmoved := Vector2((car.pos as Vector3).x - vp0.x, (car.pos as Vector3).z - vp0.z).length()
-	var in_tip := false
-	for bx: Array in ToyYard.truck_boxes(car.pos, float(car.yaw)).slice(0, 1):
-		in_tip = pl.pos.x > float(bx[0]) - 0.1 and pl.pos.x < float(bx[2]) + 0.1 and pl.pos.z > float(bx[1]) - 0.1 and pl.pos.z < float(bx[3]) + 0.1
-	check("the toy dump truck goes round the lawn at %.0f m/s, easing round its corners; standing in its tipper's sand you go round with it, turned as it turns" % ToyYard.TRUCK_SPEED,
-		moved > 6.0 and vmoved > 7.0 and absf(pl.pos.y - ToyYard.SAND_TOP) < 0.15 and pl.grounded and in_tip, [moved, vmoved, ride0, pl.pos, car.pos, in_tip])
-	# ---- the roses in the bed: standing in their thorns slows you and pricks; elsewhere in the bed, or over them in the air, neither
-	var burn := func(at: Vector3) -> Array:
-		pl.reset(at.x, at.z, 0.0); pl.pos.y = at.y; pl.hp = 1000.0; sim.call(1.2); return [snappedf(pl.slow_mul, 0.01), pl.hp < 1000.0]
-	var r_on: Array = burn.call(Vector3(62.0, T, 18.0)); var r_bed: Array = burn.call(Vector3(46.0, T, 14.0))
-	pl.reset(62.0, 18.0, 0.0); pl.pos.y = T + 1.6; pl.vel.y = 3.0; pl.hp = 1000.0; sim.call(0.2); var r_air := [snappedf(pl.slow_mul, 0.01), pl.hp < 1000.0]
-	check("the roses in the vegetable bed (the room's tacks, by the guide's height test at the bed's soil, 4): standing in their thorns slows you and pricks you; elsewhere in the bed, and over them in the air, neither",
-		float(r_on[0]) < 1.0 and r_on[1] and r_bed == [1.0, false] and r_air == [1.0, false] and K.tacks.size() == 3 and K.tacks.all(func(t: Dictionary) -> bool: return float(t.y) == T), [r_on, r_bed, r_air])
-	# ---- the march's quiet verse under the deck and under the bench, as under the bunk bed in the room
-	check("the march's quiet verse plays in the shade under the deck and under the bench here, as under the bunk bed in the room (ToyRoom.hiding): under them yes; on them, out on the lawn or on the terrace, no",
-		ToyRoom.hiding(Vector3(-50, 0, 0)) and ToyRoom.hiding(Vector3(10, 0, -60)) and not ToyRoom.hiding(Vector3(-50, D, 0)) and not ToyRoom.hiding(Vector3(0, S, -60))
-		and not ToyRoom.hiding(Vector3(0, 0, 40)) and not ToyRoom.hiding(Vector3(-8, T, 5)) and not ToyRoom.hiding(Vector3(0, 0, -45)))
-	# ---- its paper map: the yard's own plan
-	var plan_y := ToyHud.plan_image("yard"); var plan_r := ToyHud.plan_image("room"); var plan_k := ToyHud.plan_image("kitchen")
-	check("its paper map is the yard's own plan (the bench, the deck and its stairs and slabs, the terrace, the pool, the bridge, the pot, the shed and its planks, the bed, the bricks, the stand, the roses, the sandbox, the house), not the room's nor the kitchen's",
-		plan_y != null and plan_y.get_width() == plan_r.get_width() and plan_y.get_data() != plan_r.get_data() and plan_y.get_data() != plan_k.get_data() and ToyYard.PLAN.size() >= 15, ToyYard.PLAN.size())
-	# ---- its light: baked from the yard as it is drawn (data/yard_light.res), its materials lit by it
-	var rly := load(RoomLight.YARD_PATH) as RoomLight; var sigy := RoomLight.signature(RoomLight.faces()); var txy: Array = RoomLight.textures()
-	var lit_y := txy.size() == 2
-	for nm in ["grass", "paver", "bricks", "terracotta", "wood"]:
-		var sm := RoomArt.mat(nm) as ShaderMaterial
-		lit_y = lit_y and sm != null and float(sm.get_shader_parameter("ao_amt")) == 1.0 and sm.get_shader_parameter("ao_p") == txy[0]
-	check("the yard's light (1.88.0): its baked shade (data/yard_light.res) was worked out from the yard as it is drawn now (if not, bake it again: godot --path godot res://tests/room_light_bake.tscn -- --yard), two pictures of its own, and the yard's materials have it",
-		rly != null and rly.sig == sigy and lit_y and RoomLight.path_of("yard") == RoomLight.YARD_PATH and RoomLight.path_of("kitchen") == RoomLight.KITCHEN_PATH and RoomLight.path_of("room") == RoomLight.PATH,
-		[rly.sig if rly != null else "none", sigy, txy.size(), lit_y])
-	# ---- the yard's team-mode records apart from the kitchen's and the room's (for when it has modes of its own)
-	var keys18 := []
-	for k: String in ["rush", "escort", "freeze"]:
-		var mk := ToyMatch.create(k, ToyMatch.MAP_YARD); mk.game = gm; keys18.push_back(mk.mode.record_key())
-	# ---- and the kitchen (5-1) and the room (stage 5) as they were, begun after the yard
-	gm.begin(17); var K17 := w.toy as ToyKitchen
-	var rl17 := load(RoomLight.KITCHEN_PATH) as RoomLight; var sig17 := RoomLight.signature(RoomLight.faces()); var dome17: Material = w.dome.material_override
-	var keys17 := []
-	for k: String in ["rush", "escort", "freeze"]:
-		var mk := ToyMatch.create(k, ToyMatch.MAP_KITCHEN); mk.game = gm; keys17.push_back(mk.mode.record_key())
-	var en17 := en.list.size()
-	gm.begin(9); var R9 := w.toy as ToyRoom
-	var rl9 := load(RoomLight.PATH) as RoomLight; var sig9 := RoomLight.signature(RoomLight.faces())
-	var keys9 := []
-	for k: String in ["rush", "escort", "freeze"]:
-		var mk := ToyMatch.create(k); mk.game = gm; keys9.push_back(mk.mode.record_key())
-	check("the kitchen (5-1) and the room (stage 5) begun after the yard are as they were: built, drawn and lit as themselves (each its own baked light still its own, the yard's sky gone), the room's rug back, a hundred toys in each; the yard's team-mode records t18r, t18e and t18f apart from the kitchen's t17r, t17e, t17f and the room's t9r, t9e, t9f",
-		K17 != null and rl17 != null and rl17.sig == sig17 and dome17 != YardArt.sky() and en17 == 100 and R9 != null and RoomArt.map == "room" and RoomLight.map == "room" and ToyRoom.rug_on and rl9 != null and rl9.sig == sig9 and en.list.size() == 100
-		and keys18 == ["t18r", "t18e", "t18f"] and keys17 == ["t17r", "t17e", "t17f"] and keys9 == ["t9r", "t9e", "t9f"] and ToyMatch.create("rush").map_id == ToyMatch.MAP_ROOM,
-		[K17, rl17.sig if rl17 != null else "none", sig17, en17, R9, RoomArt.map, RoomLight.map, ToyRoom.rug_on, rl9.sig if rl9 != null else "none", sig9, en.list.size(), keys18, keys17, keys9])
-	# ---- the 작전 board: 5-2 under 5-1, 6-A a row lower under it (two since 1.89.0: 5-3 between them), at the five sizes it is laid out for; no track runs under
-	# another stage's box (6-2's to 6-A bent down the gap between their columns)
-	var keep_b: Dictionary = Store.save.duplicate(true); var keep_s: Dictionary = Store.settings.duplicate(true)
-	Store.save = Store.save0(); Store.fix_save(); Store.settings.dev = false
-	var mu := _ui(); mu.on_settings = func() -> void: pass
-	add_child(mu); mu._build_menu(); mu.size = Vector2(915, 412); mu._layout_menu(); mu.show_screen("menu")
-	var grid_bad: Array = []; var rows_h := {}; var bent := 0
-	for z: Array in [[Vector2(915, 412), 1.0, 3], [Vector2(780, 360), 1.0, 3], [Vector2(740, 320), 1.0, 3], [Vector2(915, 572), 1.4, 3], [Vector2(1280, 720), 1.0, 6]]:
-		mu.size = z[0]; mu.zoom = z[1]; mu._layout_menu(); mu.set_page(0)
-		var G: Dictionary = mu.geo; rows_h[str(z[0])] = [snappedf(float(G.row_h), 0.1), G.h, G.lines]
-		if int(G.per) != int(z[2]) or int(G.pages) != 6 / int(z[2]): grid_bad.push_back(["grid", z[0], G.per, G.pages]); continue
-		var seen := {}
-		for p in int(G.pages):
-			mu.set_page(p)
-			var shown: Array = Store.STAGE_ORDER.filter(func(s9): return (mu.stage_btns[s9] as Button).visible)
-			for s9 in shown: seen[s9] = true
-			for i in shown.size():
-				var b: Button = mu.stage_btns[shown[i]]; var r := Rect2(b.position, b.size)
-				if r.position.x < -0.5 or r.end.x > mu.board.size.x + 0.5 or r.position.y < float(G.head) - 0.5 or r.end.y > mu.board.size.y - float(G.foot) + 0.5: grid_bad.push_back(["out", z[0], shown[i], r])
-				if r.size.x < 44.0 or r.size.y < 44.0: grid_bad.push_back(["small", z[0], shown[i], r.size])
-				for j in range(i + 1, shown.size()):
-					var o: Button = mu.stage_btns[shown[j]]
-					if r.intersection(Rect2(o.position, o.size)).get_area() > 1.0: grid_bad.push_back(["over", z[0], shown[i], shown[j]])
-				var fit: Array = mu._fit_text(str(Game.STAGES[shown[i]].name), mu.f_title, [int(G.nfs), 11], float(G.w) - 8.0, int(G.lines))
-				if int(G.lines) == 2 and "".join(fit[1]).contains("…"): grid_bad.push_back(["name", z[0], shown[i], fit])
-			# each track on this page as it is drawn (Ui.track_pts), looked along a point at a time: under no stage's box but its two ends'
-			for t: Array in Ui.TRACKS:
-				if not shown.has(t[0]) or not shown.has(t[1]): continue
-				var pts := Ui.track_pts(mu._node_pos(t[0]), mu._node_pos(t[1]))
-				if pts.size() > 2: bent += 1
-				for s9 in shown:
-					if s9 == t[0] or s9 == t[1]: continue
-					var ob: Button = mu.stage_btns[s9]; var orr := Rect2(ob.position, ob.size).grow(-1.0); var under := false
-					for k in pts.size() - 1:
-						var a: Vector2 = pts[k]; var c: Vector2 = pts[k + 1]; var steps := maxi(1, ceili(a.distance_to(c)))
-						for m in steps + 1:
-							if orr.has_point(a.lerp(c, float(m) / steps)): under = true; break
-						if under: break
-					if under: grid_bad.push_back(["under", z[0], t, s9])
-		if seen.size() != Store.STAGE_ORDER.size(): grid_bad.push_back(["missing", z[0], seen.size()])
-	mu.zoom = 1.0; mu.queue_free(); Store.save = keep_b; Store.settings = keep_s
-	check("the 작전 board with 5-2 under 5-1 (1.88.0): four rows then (6-A a row lower, under 5-2; 6-B to its left, under 4-3; since 1.89.0 five, 5-3 under 5-2 and they a row lower again), three columns at a time on two pages on a phone's and a tablet's enlarged, all six on a computer's; at each size every stage on a page, inside the board, none over another, each 44 points or more, the names whole where two lines fit; and no track under another stage's box (6-2's to 6-A bent along its row, down the gap between the columns and along 6-A's row)",
-		grid_bad.is_empty() and bent >= 5, grid_bad if not grid_bad.is_empty() else [rows_h, bent])
-	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
-	reset_test_state()
-
-## stage 5-3, the bathroom (1.89.0, B-83: the owner's guide, "야르 07 — 장난감 세계 욕실(1단계) 제작 지시서", "스테이지5-3
+## stage 5-2 (5-3 till the yard went, 1.92.0), the bathroom (1.89.0, B-83: the owner's guide, "야르 07 — 장난감 세계 욕실(1단계) 제작 지시서", "스테이지5-3
 ## 욕실이야. 최고화질 3d 모델링과 최고화질 그래픽으로만들어."): where it stands on the board and in the order, the bathroom built
 ## for it (ToyBathroom and BathArt), its hundred toys, its potion boxes, its ways (walked as a player steers), its gimmicks (the
 ## drain's water and the soap pump, the catapult, the shower hose and the clothesline, the rubber duck boat, the hot water and
-## the bristles, the sponges), its light; then the yard, the kitchen and the room begun after it as they were, their records
-## apart from its. Alone too ("-- --only=bath"): it sets up all it uses, on a world of its own
+## the bristles, the sponges), its light; then the kitchen and the room begun after it as they were, their records apart from
+## its. Alone too ("-- --only=bath"): it sets up all it uses, on a world of its own
 func _bath() -> void:
 	reset_test_state()
 	var keep_save: Dictionary = Store.save; var keep_dev: bool = Store.settings.dev
-	# ---- where it stands: next after the yard, opened by it; the toys' world's last place, nothing after it
+	# ---- where it stands: next after the kitchen, opened by it (the yard between them till 1.92.0); 5-3, the living room, after it
 	Store.save = Store.save0(); Store.settings.dev = false
-	var st_open := [Store.stage_open(19)]; Store.save.cleared = [9, 17]; st_open.push_back(Store.stage_open(19)); Store.save.cleared = [9, 17, 18]; st_open.push_back(Store.stage_open(19))
-	Store.save.cleared = [19]; st_open.push_back(Store.stage_open(19)); var nx18: Array = Store.next_stages(18); var nx19: Array = Store.next_stages(19)
+	var st_open := [Store.stage_open(19)]; Store.save.cleared = [9]; st_open.push_back(Store.stage_open(19)); Store.save.cleared = [9, 17]; st_open.push_back(Store.stage_open(19))
+	Store.save.cleared = [19]; st_open.push_back(Store.stage_open(19)); var nx17: Array = Store.next_stages(17); var nx19: Array = Store.next_stages(19)
 	Store.settings.dev = true; var dev_open := Store.stage_open(19); Store.settings.dev = false
 	Store.save = keep_save; Store.settings.dev = keep_dev
-	check("stage 5-3 (1.89.0, the owner's guide): the bathroom, stage 19, of the toys' world as the room, the kitchen and the yard are; next after the yard in the order, its tag 5-3; it opens once the yard is cleared and stays open once cleared itself, 5-4 after it (1.90.0); on the 작전 board under 5-2, a fifth row (6-A and 6-B a row lower again: 6-A under it, 6-B to 6-A's left), its notes and its track, nothing to win but the stage (Meta); 6-3 alone still named, not made",
-		Store.ST_TOY_BATH == 19 and Store.is_toy(19) and Store.toy_map(19) == "bathroom" and Store.STAGE_ORDER.find(19) == Store.STAGE_ORDER.find(18) + 1 and Store.STAGE_TAG[19] == "5-3"
-		and st_open == [false, false, true, true] and nx18 == [19] and nx19 == [20] and dev_open and Store.playable().has(19) and Store.SOON == [12] and int(Store.NEEDS[19]) == 18
-		and int(Game.STAGES[19].goal) == 100 and Ui.BUILT.has(19) and Ui.NODE_AT[19] == [4, 3] and Ui.NODE_AT[13] == [4, 4] and Ui.NODE_AT[16] == [3, 4] and Ui.TRACKS.has([18, 19]) and Ui.board_rows() == 5 and Ui.NOTE.has(19)
-		and Meta.spec(19) == {"all": [], "any": []}, [st_open, nx18, nx19, dev_open])
+	check("stage 5-2 (1.89.0, the owner's guide; 5-3 till the yard went, 1.92.0): the bathroom, stage 19, of the toys' world as the room and the kitchen are; next after the kitchen in the order, its tag 5-2; it opens once the kitchen is cleared and stays open once cleared itself, 5-3 (the living room) after it; on the 작전 board under 5-1 where the yard was, no stage 18 there (6-A and 6-B where they were: 6-A under 5-3, 6-B to 6-A's left), its notes and its track, nothing to win but the stage (Meta); 6-3 alone still named, not made",
+		Store.ST_TOY_BATH == 19 and Store.is_toy(19) and Store.toy_map(19) == "bathroom" and Store.STAGE_ORDER.find(19) == Store.STAGE_ORDER.find(17) + 1 and Store.STAGE_TAG[19] == "5-2"
+		and st_open == [false, false, true, true] and nx17 == [19] and nx19 == [20] and dev_open and Store.playable().has(19) and Store.SOON == [12] and int(Store.NEEDS[19]) == 17
+		and int(Game.STAGES[19].goal) == 100 and Ui.BUILT.has(19) and Ui.NODE_AT[19] == [4, 2] and Ui.NODE_AT[13] == [4, 4] and Ui.NODE_AT[16] == [3, 4] and Ui.TRACKS.has([17, 19]) and not Ui.NODE_AT.has(18) and not Ui.TRACKS.any(func(t: Array) -> bool: return t.has(18)) and not Ui.BUILT.has(18) and Ui.board_rows() == 5 and Ui.NOTE.has(19)
+		and Meta.spec(19) == {"all": [], "any": []}, [st_open, nx17, nx19, dev_open])
 	# ---- the bathroom built for it: the sweep, whatever the room is set to (no team mode is offered there yet)
 	var w := World.new(); add_child(w); w.build_stage(1)
 	var cam := Camera3D.new(); add_child(cam)
@@ -13113,9 +12837,9 @@ func _bath() -> void:
 	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
 	Store.settings.toyMode = "rush"; var t0 := Time.get_ticks_msec(); gm.begin(19); var build_ms := Time.get_ticks_msec() - t0; Store.settings.toyMode = "sweep"
 	var K := w.toy as ToyBathroom
-	check("5-3 is played in the bathroom (ToyBathroom), the sweep of its hundred toys alone (no team mode offered there yet, the room set to one or not): drawn and lit as the bathroom (RoomArt's and RoomLight's map the bathroom's), indoors again (no sky of the yard's), no rug in it (its shade is under the vanity), more than 200 things in the way; its five parts named on the maps (the guide's)",
+	check("5-2 is played in the bathroom (ToyBathroom), the sweep of its hundred toys alone (no team mode offered there yet, the room set to one or not): drawn and lit as the bathroom (RoomArt's and RoomLight's map the bathroom's), indoors (the dome only the plain sky), no rug in it (its shade is under the vanity), more than 200 things in the way; its five parts named on the maps (the guide's)",
 		K != null and K.tm == null and gm.tm == null and not ToyMatch.offered(19) and RoomArt.map == "bathroom" and RoomLight.map == "bathroom" and not ToyRoom.rug_on and Phys.colliders.size() > 200 and gm.goal == 100
-		and w.dome.material_override != YardArt.sky() and ToyBathroom.NAMES.size() == 5 and TacMap.names_of(19) == ToyBathroom.NAMES and TacMap.THEME.has(19) and TacMap.KINDS.has(19),
+		and w.dome.material_override == w.sky_mat and ToyBathroom.NAMES.size() == 5 and TacMap.names_of(19) == ToyBathroom.NAMES and TacMap.THEME.has(19) and TacMap.KINDS.has(19),
 		["%d ms" % build_ms, Phys.colliders.size(), K, gm.tm, RoomArt.map, RoomLight.map, ToyRoom.rug_on, gm.goal])
 	# ---- its hundred toys (the guide's four kinds, more action figures than anywhere else: close quarters): 44 plastic soldiers
 	# (21 troopers, 7 snipers up on the glass shelf and the cupboard, 16 guarding the wind-up robots), 26 action figures, 16
@@ -13181,7 +12905,7 @@ func _bath() -> void:
 	var ways_clear: bool = ToyBathroom.FLOOR_WAYS.all(func(fw: Array) -> bool: return mt.clear_for(Vector3((fw[0] as Vector2).x, 0.0, (fw[0] as Vector2).y), Vector3((fw[1] as Vector2).x, 0.0, (fw[1] as Vector2).y), ToyMatch.BOT_BODY))
 	check("the ways a team mode's toys would walk here (the guide's 12 waypoints and their ways): each waypoint on the bathroom at its height with room to stand; the floor's three ways (from where you come down to its two corners and to the drain) clear for a wind-up robot's body (%.1f m either side) both ways; the guide's three one way (the shower hose from the cupboard down to the bench, the clothesline from the shelf down over the bath, the soap pump up onto the vanity) and the drain's water and the catapult up, the ways down off the basin and the toilet's wall; the ways along the tops of things straight both ways" % ToyMatch.BOT_BODY,
 		ToyMatch.BATH_NODES.size() == 12 and wp_bad.is_empty() and fl_bad.is_empty() and one_bad.is_empty() and hi_bad.is_empty() and guide_one and ways_clear and mt.adj_floor.size() == 4
-		and ToyMatch.graph_of(ToyMatch.MAP_BATHROOM)[0] == ToyMatch.BATH_NODES and ToyMatch.graph_of(ToyMatch.MAP_YARD)[0] == ToyMatch.YARD_NODES and ToyMatch.graph_of(ToyMatch.MAP_ROOM)[0] == ToyMatch.NODES,
+		and ToyMatch.graph_of(ToyMatch.MAP_BATHROOM)[0] == ToyMatch.BATH_NODES and ToyMatch.graph_of(ToyMatch.MAP_ROOM)[0] == ToyMatch.NODES,
 		[wp_bad, fl_bad, one_bad, hi_bad, guide_one, ways_clear, mt.adj_floor.keys()])
 	# ---- you come down under a parachute onto the bath mat before the door, at (0, 58)
 	var hz := 60.0
@@ -13295,9 +13019,9 @@ func _bath() -> void:
 		ToyRoom.hiding(Vector3(0, 0, -50)) and ToyRoom.hiding(Vector3(20, 0, -60)) and not ToyRoom.hiding(Vector3(0, S, -50)) and not ToyRoom.hiding(Vector3(0, 0, -30))
 		and not ToyRoom.hiding(Vector3(0, 0, 40)) and not ToyRoom.hiding(Vector3(46, ToyBathroom.TUB_FLOOR, -12)))
 	# ---- its paper map: the bathroom's own plan
-	var plan_b := ToyHud.plan_image("bathroom"); var plan_r := ToyHud.plan_image("room"); var plan_k := ToyHud.plan_image("kitchen"); var plan_y := ToyHud.plan_image("yard")
-	check("its paper map is the bathroom's own plan (the vanity, the shelf, the towels, the ledge, the cupboard, the shower and its bench, the caddy, the basin and its soap bars, the bath and its water, the steps, the toilet, the washing machine and its ladder, the basket, the mat), not the room's, the kitchen's nor the yard's",
-		plan_b != null and plan_b.get_width() == plan_r.get_width() and plan_b.get_data() != plan_r.get_data() and plan_b.get_data() != plan_k.get_data() and plan_b.get_data() != plan_y.get_data() and ToyBathroom.PLAN.size() >= 15, ToyBathroom.PLAN.size())
+	var plan_b := ToyHud.plan_image("bathroom"); var plan_r := ToyHud.plan_image("room"); var plan_k := ToyHud.plan_image("kitchen")
+	check("its paper map is the bathroom's own plan (the vanity, the shelf, the towels, the ledge, the cupboard, the shower and its bench, the caddy, the basin and its soap bars, the bath and its water, the steps, the toilet, the washing machine and its ladder, the basket, the mat), not the room's nor the kitchen's",
+		plan_b != null and plan_b.get_width() == plan_r.get_width() and plan_b.get_data() != plan_r.get_data() and plan_b.get_data() != plan_k.get_data() and ToyBathroom.PLAN.size() >= 15, ToyBathroom.PLAN.size())
 	# ---- its light: baked from the bathroom as it is drawn (data/bath_light.res), its materials lit by it
 	var rlb := load(RoomLight.BATH_PATH) as RoomLight; var sigb := RoomLight.signature(RoomLight.faces()); var txb: Array = RoomLight.textures()
 	var lit_b := txb.size() == 2
@@ -13305,18 +13029,13 @@ func _bath() -> void:
 		var sm := RoomArt.mat(nm) as ShaderMaterial
 		lit_b = lit_b and sm != null and float(sm.get_shader_parameter("ao_amt")) == 1.0 and sm.get_shader_parameter("ao_p") == txb[0]
 	check("the bathroom's light (1.89.0): its baked shade (data/bath_light.res) was worked out from the bathroom as it is drawn now (if not, bake it again: godot --path godot res://tests/room_light_bake.tscn -- --bathroom), two pictures of its own, and the bathroom's materials have it",
-		rlb != null and rlb.sig == sigb and lit_b and RoomLight.path_of("bathroom") == RoomLight.BATH_PATH and RoomLight.path_of("yard") == RoomLight.YARD_PATH and RoomLight.path_of("kitchen") == RoomLight.KITCHEN_PATH and RoomLight.path_of("room") == RoomLight.PATH,
+		rlb != null and rlb.sig == sigb and lit_b and RoomLight.path_of("bathroom") == RoomLight.BATH_PATH and RoomLight.path_of("kitchen") == RoomLight.KITCHEN_PATH and RoomLight.path_of("room") == RoomLight.PATH,
 		[rlb.sig if rlb != null else "none", sigb, txb.size(), lit_b])
 	# ---- the bathroom's team-mode records apart from the others' (for when it has modes of its own)
 	var keys19 := []
 	for k: String in ["rush", "escort", "freeze"]:
 		var mk := ToyMatch.create(k, ToyMatch.MAP_BATHROOM); mk.game = gm; keys19.push_back(mk.mode.record_key())
-	# ---- and the yard (5-2), the kitchen (5-1) and the room (stage 5) as they were, begun after the bathroom
-	gm.begin(18); var K18 := w.toy as ToyYard
-	var rl18 := load(RoomLight.YARD_PATH) as RoomLight; var sig18 := RoomLight.signature(RoomLight.faces()); var dome18: Material = w.dome.material_override; var en18 := en.list.size()
-	var keys18 := []
-	for k: String in ["rush", "escort", "freeze"]:
-		var mk := ToyMatch.create(k, ToyMatch.MAP_YARD); mk.game = gm; keys18.push_back(mk.mode.record_key())
+	# ---- and the kitchen (5-1) and the room (stage 5) as they were, begun after the bathroom
 	gm.begin(17); var K17 := w.toy as ToyKitchen
 	var rl17 := load(RoomLight.KITCHEN_PATH) as RoomLight; var sig17 := RoomLight.signature(RoomLight.faces()); var en17 := en.list.size()
 	gm.begin(9); var R9 := w.toy as ToyRoom
@@ -13324,11 +13043,11 @@ func _bath() -> void:
 	var keys9 := []
 	for k: String in ["rush", "escort", "freeze"]:
 		var mk := ToyMatch.create(k); mk.game = gm; keys9.push_back(mk.mode.record_key())
-	check("the yard (5-2), the kitchen (5-1) and the room (stage 5) begun after the bathroom are as they were: built, drawn and lit as themselves (each its own baked light still its own, the yard under its sky again), the room's rug back, a hundred toys in each; the bathroom's team-mode records t19r, t19e and t19f apart from the yard's t18r, t18e, t18f and the room's t9r, t9e, t9f",
-		K18 != null and rl18 != null and rl18.sig == sig18 and dome18 == YardArt.sky() and en18 == 100 and K17 != null and rl17 != null and rl17.sig == sig17 and en17 == 100
+	check("the kitchen (5-1) and the room (stage 5) begun after the bathroom are as they were: built, drawn and lit as themselves (each its own baked light still its own), the room's rug back, a hundred toys in each; the bathroom's team-mode records t19r, t19e and t19f apart from the room's t9r, t9e, t9f",
+		K17 != null and rl17 != null and rl17.sig == sig17 and en17 == 100
 		and R9 != null and RoomArt.map == "room" and RoomLight.map == "room" and ToyRoom.rug_on and rl9 != null and rl9.sig == sig9 and en.list.size() == 100
-		and keys19 == ["t19r", "t19e", "t19f"] and keys18 == ["t18r", "t18e", "t18f"] and keys9 == ["t9r", "t9e", "t9f"] and ToyMatch.create("rush").map_id == ToyMatch.MAP_ROOM,
-		[K18, rl18.sig if rl18 != null else "none", sig18, en18, K17, en17, R9, RoomArt.map, RoomLight.map, ToyRoom.rug_on, en.list.size(), keys19, keys18, keys9])
+		and keys19 == ["t19r", "t19e", "t19f"] and keys9 == ["t9r", "t9e", "t9f"] and ToyMatch.create("rush").map_id == ToyMatch.MAP_ROOM,
+		[K17, en17, R9, RoomArt.map, RoomLight.map, ToyRoom.rug_on, en.list.size(), keys19, keys9])
 	# ---- the 작전 board: 5-3 under 5-2, 6-A and 6-B a row lower again (a fifth row), at the five sizes it is laid out for; no
 	# track runs under another stage's box
 	var keep_b: Dictionary = Store.save.duplicate(true); var keep_s: Dictionary = Store.settings.duplicate(true)
@@ -13375,7 +13094,7 @@ func _bath() -> void:
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
 
-## stage 5-4's screens (1.90.0, B-85: the owner's guide §9, its checks U-01 to U-06 in §11.6): its place on the 작전 board, the
+## stage 5-3's screens (5-4's till the yard went, 1.92.0; 1.90.0, B-85: the owner's guide §9, its checks U-01 to U-06 in §11.6): its place on the 작전 board, the
 ## enemy book's nine cards, the first-met lines, the tactical map (each kind its own pin, the airship's round and gondola, the
 ## legend at five sizes), the matryoshka's bar and the beat pendulum on the glass, the ballerina's glare and the frog's bubble
 ## on the screen. After _living, in a world of its own
@@ -13404,12 +13123,12 @@ func _living_screens() -> void:
 			if r.position.x < -0.5 or r.end.x > mu.board.size.x + 0.5 or r.position.y < float(G.head) - 0.5 or r.end.y > mu.board.size.y - float(G.foot) + 0.5: box_bad.push_back(["out", z[0], r])
 		if not on_page: box_bad.push_back(["on no page", z[0]])
 	mu.zoom = 1.0; mu.queue_free()
-	check("stage 5-4 (1.90.0, the owner's guide): U-01, its place on the 작전 board: [3, 3] beside 5-3, its track from 5-3, among the stages built, the board five rows, no two stages on one cell, 6-A and 6-B where they were ([4, 4], [3, 4]); at the five sizes (a phone's, a Galaxy's, a low phone's, a tablet's enlarged, a computer's) its box on a page, inside the board, 44 points or more each way",
-		Ui.NODE_AT[20] == [3, 3] and Ui.TRACKS.has([19, 20]) and Ui.BUILT.has(20) and Ui.board_rows() == 5 and shared.is_empty() and Ui.NODE_AT[13] == [4, 4] and Ui.NODE_AT[16] == [3, 4] and box_bad.is_empty(),
+	check("stage 5-3 (1.90.0, the owner's guide; 5-4 till 1.92.0): U-01, its place on the 작전 board: [4, 3] under 5-2 (beside it till the yard went), its track from 5-2, among the stages built, the board five rows, no two stages on one cell, 6-A and 6-B where they were ([4, 4], [3, 4]); at the five sizes (a phone's, a Galaxy's, a low phone's, a tablet's enlarged, a computer's) its box on a page, inside the board, 44 points or more each way",
+		Ui.NODE_AT[20] == [4, 3] and Ui.TRACKS.has([19, 20]) and Ui.BUILT.has(20) and Ui.board_rows() == 5 and shared.is_empty() and Ui.NODE_AT[13] == [4, 4] and Ui.NODE_AT[16] == [3, 4] and box_bad.is_empty(),
 		box_bad if not box_bad.is_empty() else [shared, box_at])
-	# ---- U-02: the enemy book: the nine cards, each from the kinds' tables; the "5-4" chip at the five sizes
+	# ---- U-02: the enemy book: the nine cards, each from the kinds' tables; the "5-3" chip (5-4's till 1.92.0) at the five sizes
 	var kinds: Array = TacMap.KINDS[20].map(func(kd): return str(kd[0]))
-	var cards: Array = Codex.foes().filter(func(e): return (e.st as Array).has("5-4")); var cd_bad: Array = []
+	var cards: Array = Codex.foes().filter(func(e): return (e.st as Array).has("5-3")); var cd_bad: Array = []
 	for t: String in kinds:
 		var nm := str(ToyFoes.TOYS[t].name); var mine: Array = cards.filter(func(e): return str(e.name) == nm)
 		if mine.size() != 1: cd_bad.push_back([t, "cards", mine.size()]); continue
@@ -13426,10 +13145,10 @@ func _living_screens() -> void:
 		if t != "matryoshka" and int(cd.get("boss", 0)) != 0: cd_bad.push_back([t, "boss", cd.get("boss", 0)])
 	var shells := 0.0
 	for v: float in KsMatryoshka.SHELLS: shells += v
-	var cxu := _ui(); add_child(cxu); cxu._build_codex(); cxu.cx_tab = "enemy"; cxu.cx_st = "5-4"; var chip_bad: Array = []; var chip_at := {}
+	var cxu := _ui(); add_child(cxu); cxu._build_codex(); cxu.cx_tab = "enemy"; cxu.cx_st = "5-3"; var chip_bad: Array = []; var chip_at := {}
 	for z: Array in sizes:
 		cxu.size = z[0]; cxu.render_codex()
-		var chips: Array = cxu.cx_list.find_children("*", "Button", true, false).filter(func(b): return (b as Button).text == "스테이지 5-4")
+		var chips: Array = cxu.cx_list.find_children("*", "Button", true, false).filter(func(b): return (b as Button).text == "스테이지 5-3")
 		var words: Array = cxu.cx_list.find_children("*", "Label", true, false).map(func(l): return (l as Label).text)
 		var on_it: int = kinds.filter(func(t): return words.has(str(ToyFoes.TOYS[t].name))).size()
 		if chips.size() != 1: chip_bad.push_back([z[0], "chips", chips.size()]); continue
@@ -13437,7 +13156,7 @@ func _living_screens() -> void:
 		if cm.x < 44.0 or cm.y < 44.0: chip_bad.push_back([z[0], cm])
 		if on_it != 9: chip_bad.push_back([z[0], "cards on its page", on_it])
 	cxu.queue_free()
-	check("stage 5-4 (1.90.0, the owner's guide): U-02, the enemy book: nine cards of 5-4, one for each kind, none with its arms, damage, traits or skills empty; each one's health the kinds' table's (TOYS; the nutcracker's by his roles, the drummer's the table's; the matryoshka's her 4,900 and her five shells, which make it up), its pay the table's, she the middle boss (boss 2) and none of the rest a boss; the book's \"5-4\" chip 44 points or more and the nine on its page at the five sizes",
+	check("stage 5-3 (1.90.0, the owner's guide): U-02, the enemy book: nine cards of 5-3, one for each kind, none with its arms, damage, traits or skills empty; each one's health the kinds' table's (TOYS; the nutcracker's by his roles, the drummer's the table's; the matryoshka's her 4,900 and her five shells, which make it up), its pay the table's, she the middle boss (boss 2) and none of the rest a boss; the book's \"5-3\" chip 44 points or more and the nine on its page at the five sizes",
 		cards.size() == 9 and cd_bad.is_empty() and is_equal_approx(shells, float(ToyFoes.TOYS.matryoshka.hp)) and chip_bad.is_empty(), [cd_bad, chip_bad, cards.size(), shells] if not (cd_bad.is_empty() and chip_bad.is_empty()) else chip_at)
 	# ---- U-03: the first-met lines: the living room's own table, once each, never in a team match
 	Store.settings = Store.settings0(false); var fm_bad: Array = []; var fm_e := Enemies.Foe.new()
@@ -13456,7 +13175,7 @@ func _living_screens() -> void:
 		if ln != "": met_shown = ln; met_t9 = float(q[1])
 		met_said.push_back([q[0], ln != ""])
 	var one_ok: bool = met_said == [["tumbler", true], ["jackbox", "waits", false], ["jackbox", true]] and not mn.met_waits(3.0, 3.0, "") and not mn.met_waits(3.0, 3.0, "장전 중")
-	check("stage 5-4 (1.90.0, the owner's guide): U-03, the first-met lines: the living room's nine each its own line (LivingFoes.FIRST_MET), 40 letters at most; told once (\"처음 보는 적 · \" and its line, then nothing), marked seen as \"foe_\" and its kind, never in a team match; one at a time (a second kind met in the same tick waits, not marked seen, and is told the next time one of its kind sees you); the men's table (Main.FIRST_MET) still its nine",
+	check("stage 5-3 (1.90.0, the owner's guide): U-03, the first-met lines: the living room's nine each its own line (LivingFoes.FIRST_MET), 40 letters at most; told once (\"처음 보는 적 · \" and its line, then nothing), marked seen as \"foe_\" and its kind, never in a team match; one at a time (a second kind met in the same tick waits, not marked seen, and is told the next time one of its kind sees you); the men's table (Main.FIRST_MET) still its nine",
 		LivingFoes.FIRST_MET.size() == 9 and LivingFoes.FIRST_MET.keys().all(func(t): return kinds.has(t)) and fm_bad.is_empty() and one_ok and (mn.FIRST_MET as Dictionary).size() == 9, [fm_bad, met_said])
 	# ---- the living room built, for the map and the glass
 	Store.settings = Store.settings0(false); Store.settings.toyMode = "sweep"
@@ -13469,7 +13188,7 @@ func _living_screens() -> void:
 	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
 	gm.begin(20)
 	if not (w.toy is ToyLiving):
-		check("stage 5-4 (1.90.0, the owner's guide): its screens' checks have the living room to look at", false, w.toy)
+		check("stage 5-3 (1.90.0, the owner's guide): its screens' checks have the living room to look at", false, w.toy)
 		for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 		Store.save = keep_save; Store.settings = keep_set; reset_test_state(); return
 	pl.chute = false; w.toy.update(0.016, pl)   # (the airship where it is now)
@@ -13523,7 +13242,7 @@ func _living_screens() -> void:
 		leg_at[str(z[0])] = ["beside" if lu.map_short else "under", cols, lr.size.round(), room.size.round()]
 		if not box.visible or lr.end.y > room.end.y + 0.5 or lr.end.x > room.end.x + 0.5 or lr.position.x < room.position.x - 0.5: leg_bad.push_back([z[0], lr, room])
 	lu.queue_free()
-	check("stage 5-4 (1.90.0, the owner's guide): U-04, the tactical map: the living room's names, its colours and its nine kinds (TacMap.KINDS[20]), each in its own colour on the map and one dot a toy (%d), each kind a pin of its own shape round its dot (nine shapes; the matryoshka's dot the big one and a gold crown over it); the airship's round dotted in the wall's colour (dashes 6 long with gaps as long, along its round) and its gondola an ellipse where it is; the legend each kind with its pin and name, the airship, no train and no boss; on the map's screen at the five sizes the legend inside the sheet, two columns beside a short screen's map" % foes.size(),
+	check("stage 5-3 (1.90.0, the owner's guide): U-04, the tactical map: the living room's names, its colours and its nine kinds (TacMap.KINDS[20]), each in its own colour on the map and one dot a toy (%d), each kind a pin of its own shape round its dot (nine shapes; the matryoshka's dot the big one and a gold crown over it); the airship's round dotted in the wall's colour (dashes 6 long with gaps as long, along its round) and its gondola an ellipse where it is; the legend each kind with its pin and name, the airship, no train and no boss; on the map's screen at the five sizes the legend inside the sheet, two columns beside a short screen's map" % foes.size(),
 		TacMap.names_of(20) == ToyLiving.NAMES and TacMap.THEME.has(20) and TacMap.KINDS[20].size() == 9 and col_bad.is_empty() and rc.dots() == foes.size() and sigs.size() == 9 and crown
 		and dsh.size() == 1 and d_max <= TacMap.AIRSHIP_DASH + 1e-3 and absf(d_on / maxf(lp_len, 1.0) - 0.5) < 0.05 and d_off < 0.01 and edge.size() == 1 and gc.distance_to(a_map) < 0.5 and leg_ok and leg_bad.is_empty(),
 		[col_bad, rc.dots(), foes.size(), sigs.values(), crown, dsh.size(), snappedf(d_max, 0.01), snappedf(d_on / maxf(lp_len, 1.0), 0.001), snappedf(d_off, 0.001), edge.size(), gc.distance_to(a_map), leg_ok, leg_bad, leg_at])
@@ -13578,7 +13297,7 @@ func _living_screens() -> void:
 	var rb := DrawRec.new(); T.boss(rb, Vector2(1280, 720), false); var rbt := DrawRec.new(); T.boss(rbt, Vector2(915, 412), true)
 	var said := "%s · 껍데기 1/5" % str(ToyFoes.TOYS.matryoshka.name)
 	var words_at: Array = [rb.texts.filter(func(q): return q[0] == said).map(func(q): return q[2]), rbt.texts.filter(func(q): return q[0] == said).map(func(q): return q[2])]
-	check("stage 5-4 (1.90.0, the owner's guide): U-05, the matryoshka's bar: at the five sizes and with a camera hole (left 32, right 24) on the screen, clear of the arrows, the pause, every round button (the jetpack's down too), the paper map, the battery and the tray, more than 40 points from the crosshair, its words 11 points or more on the screen and whole; the guide's 300 across (240 x 24 on a phone) but on a low phone with a hole on the right, where it narrows to keep clear of the round buttons' third column; its five segments as wide as her five shells' shares of her health; none while she sleeps; once she fights it comes in (after the banner of her name: never while one shows), its segments lit one by one, her shell's share draining, the chunk lost held then drained; her name and which shell over it (13 on a computer, 14 x 0.8 on a phone)",
+	check("stage 5-3 (1.90.0, the owner's guide): U-05, the matryoshka's bar: at the five sizes and with a camera hole (left 32, right 24) on the screen, clear of the arrows, the pause, every round button (the jetpack's down too), the paper map, the battery and the tray, more than 40 points from the crosshair, its words 11 points or more on the screen and whole; the guide's 300 across (240 x 24 on a phone) but on a low phone with a hole on the right, where it narrows to keep clear of the round buttons' third column; its five segments as wide as her five shells' shares of her health; none while she sleeps; once she fights it comes in (after the banner of her name: never while one shows), its segments lit one by one, her shell's share draining, the chunk lost held then drained; her name and which shell over it (13 on a computer, 14 x 0.8 on a phone)",
 		(at_bad.boss as Array).is_empty() and seg_ok and asleep[0] == 0.0 and her != null and play.size() == 7 and play[0] == 0.0 and int(play[1]) > 0 and int(play[1]) < 5 and play[2] == [1.0, 5, 0, 1000]
 		and play[3] == [800, 1000] and play[4] == [800, 800] and play[5] == 0.0 and play[6] == 1.0 and words_at == [[13], [14]],
 		at_bad.boss if not (at_bad.boss as Array).is_empty() else [seg_ok, asleep, play, words_at, at_seen])
@@ -13613,7 +13332,7 @@ func _living_screens() -> void:
 		for pc: String in pieces:
 			if ToyHud.BEAT_BOX.intersects(pieces[pc]): top_bad.push_back([dg, "the pendulum", pc])
 			if Rect2(-ToyHud.BOSS_W / 2.0, ToyHud.BOSS_Y, ToyHud.BOSS_W, ToyHud.BOSS_H).intersects(pieces[pc]): top_bad.push_back([dg, "the bar", pc])
-	check("stage 5-4 (1.90.0, the owner's guide): U-06, the beat pendulum: in the same place's rules as the bar (on the screen at the five sizes and with a camera hole, clear of every button and piece, more than 40 points from the crosshair, never over the bar), and it and the bar clear of the top group's own pieces (the kill board and its tape, the clock, the time's sticker, the bag's tag); it swings with the waltz's clock (WaltzClock: left on the music's odd bars' downbeats, right on the even ones', as the grandfather clock's pendulum), its one gold dot the beat now; with 움직임 줄이기 it does not swing",
+	check("stage 5-3 (1.90.0, the owner's guide): U-06, the beat pendulum: in the same place's rules as the bar (on the screen at the five sizes and with a camera hole, clear of every button and piece, more than 40 points from the crosshair, never over the bar), and it and the bar clear of the top group's own pieces (the kill board and its tape, the clock, the time's sticker, the bag's tag); it swings with the waltz's clock (WaltzClock: left on the music's odd bars' downbeats, right on the even ones', as the grandfather clock's pendulum), its one gold dot the beat now; with 움직임 줄이기 it does not swing",
 		(at_bad.beat as Array).is_empty() and top_bad.is_empty() and Music.l_on == false and sw_bad.is_empty() and lit_bad.is_empty() and bobs[false] == false and bobs[true] == true, [at_bad.beat, top_bad, sw_bad, lit_bad, bobs])
 	# ---- the ballerina's mirror in your eyes; the frog's giant bubble
 	var keep_fk: float = H.flash_k; H.flash_k = 1.0; LivingFoes.blind0 = 1.2; var veil := []
@@ -13628,29 +13347,29 @@ func _living_screens() -> void:
 	LivingFoes.trap = {}; pl.held = false; var st3: String = H._status(pl, gm, false); LivingFoes.tf = keep_tf
 	T.boss_v = 1.0; var sy1: float = H.status_y(Vector2(915, 412), true); var band_end: float = (ToyHud.layout(Vector2(915, 412), true, HM.safe_in).boss as Rect2).end.y
 	T.boss_v = 0.0; var sy0: float = H.status_y(Vector2(915, 412), true)
-	check("stage 5-4 (1.90.0, the owner's guide): a ballerina's mirror in your eyes lays the low sun's white over the view at 0.7, fading with what is left of it (0.35 at half), with 번쩍임 줄이기 none of it white, a dark vignette at 0.6 instead; nothing once it is gone. In a bubble frog's giant bubble the status line says how many more shots pop it (%d of them), gone once you are out; while the matryoshka's bar shows, the toy room's status line sits under it" % int(KsBubblefrog.TRAP.shots),
+	check("stage 5-3 (1.90.0, the owner's guide): a ballerina's mirror in your eyes lays the low sun's white over the view at 0.7, fading with what is left of it (0.35 at half), with 번쩍임 줄이기 none of it white, a dark vignette at 0.6 instead; nothing once it is gone. In a bubble frog's giant bubble the status line says how many more shots pop it (%d of them), gone once you are out; while the matryoshka's bar shows, the toy room's status line sits under it" % int(KsBubblefrog.TRAP.shots),
 		veil == [[[700], []], [[350], []], [[], [600]], [[], []]] and vg_ok and st1 == "비눗방울 안 · %d발 더 쏘면 터짐" % int(KsBubblefrog.TRAP.shots) and st2 == "비눗방울 안 · %d발 더 쏘면 터짐" % (int(KsBubblefrog.TRAP.shots) - 2)
 		and not st3.begins_with("비눗방울") and sy1 >= band_end + 6.0 - 1e-3 and absf(sy0 - 412.0 * 0.23) < 1e-3, [veil, vg_ok, st1, st2, st3, sy1, band_end, sy0])
 	LivingFoes.blind = 0.0; LivingFoes.trap = {}; pl.held = false; WaltzClock.reset()
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	Store.save = keep_save; Store.settings = keep_set; reset_test_state()
 
-## stage 5-4 (1.90.0, B-85: the owner's guide "장난감 세계 거실(스테이지 5-4) 제작 지시서", download/stage5-4-living-room-guide.md,
-## its tests in §11): the living room at dusk, the nine kinds of toys never seen before, the waltz's clock; in a world of its
-## own; then the bathroom, the yard, the kitchen and the room as they were
+## stage 5-3 (5-4 till the yard went, 1.92.0; 1.90.0, B-85: the owner's guide "장난감 세계 거실(스테이지 5-4) 제작 지시서",
+## download/stage5-4-living-room-guide.md, its tests in §11): the living room at dusk, the nine kinds of toys never seen before,
+## the waltz's clock; in a world of its own
 func _living() -> void:
 	reset_test_state()
 	var keep_save: Dictionary = Store.save; var keep_dev: bool = Store.settings.dev
 	# ---- where it stands (L-01): next after the bathroom, opened by it; the toys' world's last place, nothing after it
 	Store.save = Store.save0(); Store.settings.dev = false
-	var st_open := [Store.stage_open(20)]; Store.save.cleared = [9, 17, 18]; st_open.push_back(Store.stage_open(20)); Store.save.cleared = [9, 17, 18, 19]; st_open.push_back(Store.stage_open(20))
+	var st_open := [Store.stage_open(20)]; Store.save.cleared = [9, 17]; st_open.push_back(Store.stage_open(20)); Store.save.cleared = [9, 17, 19]; st_open.push_back(Store.stage_open(20))
 	Store.save.cleared = [20]; st_open.push_back(Store.stage_open(20)); var nx19: Array = Store.next_stages(19); var nx20: Array = Store.next_stages(20)
 	Store.settings.dev = true; var dev_open := Store.stage_open(20); Store.settings.dev = false
 	Store.save = keep_save; Store.settings.dev = keep_dev
-	check("stage 5-4 (1.90.0, the owner's guide): the living room, stage 20, of the toys' world as the room, the kitchen, the yard and the bathroom are; next after the bathroom in the order, its tag 5-4; it opens once the bathroom is cleared and stays open once cleared itself, nothing after it; on the 작전 board in the fifth row beside 5-3, its notes and its track from 5-3; nothing to win but the stage (Meta), no boss stage; its light baked to a file of its own, its names, colours and kinds on the tactical map",
-		Store.ST_TOY_LIVING == 20 and Store.is_toy(20) and Store.toy_map(20) == "living" and Store.TOY_MAP[20] == "living" and Store.STAGE_ORDER.find(20) == Store.STAGE_ORDER.find(19) + 1 and Store.STAGE_TAG[20] == "5-4"
+	check("stage 5-3 (1.90.0, the owner's guide; 5-4 till the yard went, 1.92.0): the living room, stage 20, of the toys' world as the room, the kitchen and the bathroom are; next after the bathroom in the order, its tag 5-3; it opens once the bathroom is cleared and stays open once cleared itself, nothing after it; on the 작전 board in the fourth row under 5-2, its notes and its track from 5-2; nothing to win but the stage (Meta), no boss stage; its light baked to a file of its own, its names, colours and kinds on the tactical map",
+		Store.ST_TOY_LIVING == 20 and Store.is_toy(20) and Store.toy_map(20) == "living" and Store.TOY_MAP[20] == "living" and Store.STAGE_ORDER.find(20) == Store.STAGE_ORDER.find(19) + 1 and Store.STAGE_TAG[20] == "5-3"
 		and st_open == [false, false, true, true] and nx19 == [20] and nx20.is_empty() and dev_open and Store.playable().has(20) and int(Store.NEEDS[20]) == 19 and Store.SOON == [12]
-		and int(Game.STAGES[20].goal) == 100 and not Game.BOSS.has(20) and Ui.BUILT.has(20) and Ui.NODE_AT[20] == [3, 3] and Ui.NODE_AT[19] == [4, 3] and Ui.TRACKS.has([19, 20]) and Ui.board_rows() == 5 and Ui.NOTE.has(20)
+		and int(Game.STAGES[20].goal) == 100 and not Game.BOSS.has(20) and Ui.BUILT.has(20) and Ui.NODE_AT[20] == [4, 3] and Ui.NODE_AT[19] == [4, 2] and Ui.TRACKS.has([19, 20]) and Ui.board_rows() == 5 and Ui.NOTE.has(20)
 		and Meta.spec(20) == {"all": [], "any": []} and RoomLight.path_of("living") == RoomLight.LIVING_PATH and TacMap.names_of(20) == ToyLiving.NAMES and TacMap.THEME.has(20) and TacMap.KINDS.has(20),
 		[st_open, nx19, nx20, dev_open])
 	# ---- the living room built for it (L-02)
@@ -13670,9 +13389,9 @@ func _living() -> void:
 	var tv_in := [RoomArt.tv_mats.size() > 40, RoomArt.tv_mats.all(func(m: ShaderMaterial) -> bool: return (m.get_shader_parameter("tv_at") as Vector3).is_equal_approx(LivingFx.TV_LIGHT.at)),
 		RoomArt.tv_mats.all(func(m: ShaderMaterial) -> bool: return absf(float((m.get_shader_parameter("tv_k") as Vector2).y) - cos(deg_to_rad(float(LivingFx.TV_LIGHT.angle)))) < 1e-4),
 		not RoomArt.tv_mats.is_empty() and (RoomArt.tv_mats[0].get_shader_parameter("tv_col") as Vector3).length() > 0.001]
-	check("5-4 is played in the living room (ToyLiving), the sweep of its hundred toys alone (no team mode offered there): drawn and lit as the living room (RoomArt's and RoomLight's map), indoors (no yard's sky), no toy room's rug in it; the low sun %.1f° over the floor (the guide's 13°), two lights of its own (the fire, the arc lamp) and the television's in the room's own materials (the guide's 10.3 sixth step: where it stands, how far and wide it reaches, its colour lit), more than 300 things in the way; its six parts named on the maps" % sun_deg,
+	check("5-3 is played in the living room (ToyLiving), the sweep of its hundred toys alone (no team mode offered there): drawn and lit as the living room (RoomArt's and RoomLight's map), indoors (the dome only the plain sky), no toy room's rug in it; the low sun %.1f° over the floor (the guide's 13°), two lights of its own (the fire, the arc lamp) and the television's in the room's own materials (the guide's 10.3 sixth step: where it stands, how far and wide it reaches, its colour lit), more than 300 things in the way; its six parts named on the maps" % sun_deg,
 		K != null and K.tm == null and gm.tm == null and not ToyMatch.offered(20) and RoomArt.map == "living" and RoomLight.map == "living" and not ToyRoom.rug_on and gm.goal == 100
-		and w.dome.material_override != YardArt.sky() and absf(sun_deg - 13.0) < 0.6 and lights.size() == 2 and tv_in.size() == 4 and bool(tv_in[0]) and bool(tv_in[1]) and bool(tv_in[2]) and bool(tv_in[3]) and Phys.colliders.size() > 300 and ToyLiving.NAMES.size() == 6,
+		and w.dome.material_override == w.sky_mat and absf(sun_deg - 13.0) < 0.6 and lights.size() == 2 and tv_in.size() == 4 and bool(tv_in[0]) and bool(tv_in[1]) and bool(tv_in[2]) and bool(tv_in[3]) and Phys.colliders.size() > 300 and ToyLiving.NAMES.size() == 6,
 		["%d ms" % build_ms, Phys.colliders.size(), lights.size(), RoomArt.tv_mats.size(), tv_in, sun_deg, RoomArt.map, RoomLight.map, ToyRoom.rug_on, gm.goal])
 	if K == null:
 		for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
@@ -14006,10 +13725,10 @@ func _living() -> void:
 			if best != nm[0]: nm_bad.push_back([nm[0], at, best])
 		for nn: Array in P.NAMES:
 			if nn[0] != nm[0] and Vector2(float(nn[1]) - float(nm[1]), float(nn[2]) - float(nm[2])).length() < 20.0: nm_bad.push_back([nm[0], nn[0]])
-	var plan_l := ToyHud.plan_image("living"); var plan_bt := ToyHud.plan_image("bathroom"); var plan_r := ToyHud.plan_image("room"); var plan_k := ToyHud.plan_image("kitchen"); var plan_y := ToyHud.plan_image("yard")
-	check("the map's six names, each over what it names (the TV and its console, the clock and the shelf, the fireplace, the windows, the round rug, the sofa and the piano: each nearer its own name than any other), 20 m and more apart; the paper map is the living room's own plan (%d pieces), not the room's, the kitchen's, the yard's nor the bathroom's" % P.PLAN.size(),
+	var plan_l := ToyHud.plan_image("living"); var plan_bt := ToyHud.plan_image("bathroom"); var plan_r := ToyHud.plan_image("room"); var plan_k := ToyHud.plan_image("kitchen")
+	check("the map's six names, each over what it names (the TV and its console, the clock and the shelf, the fireplace, the windows, the round rug, the sofa and the piano: each nearer its own name than any other), 20 m and more apart; the paper map is the living room's own plan (%d pieces), not the room's, the kitchen's nor the bathroom's" % P.PLAN.size(),
 		nm_bad.is_empty() and P.NAMES.size() == 6 and plan_l != null and plan_l.get_width() == plan_r.get_width() and plan_l.get_data() != plan_r.get_data() and plan_l.get_data() != plan_k.get_data()
-		and plan_l.get_data() != plan_y.get_data() and plan_l.get_data() != plan_bt.get_data() and P.PLAN.size() >= 20, nm_bad)
+		and plan_l.get_data() != plan_bt.get_data() and P.PLAN.size() >= 20, nm_bad)
 	# ---- the piano (L-14): its 52 white keys from G3 at the west end to G5 at the east, all in G major; a key goes down 0.25 under
 	# you and springs back; walked across, three notes a second at most. The record turns you with it, 0.12 turns a second
 	var notes: Array = []
@@ -14046,7 +13765,7 @@ func _living() -> void:
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
 
-# ---------------- stage 5-4's toys (1.90.0, the owner's guide 11.3: L-17 to L-33) ----------------
+# ---------------- stage 5-3's toys (1.90.0, the owner's guide 11.3: L-17 to L-33) ----------------
 const LF_DT := 1.0 / 60.0
 
 ## the living room's toys (L-17 to L-33): the waltz's clock and its warnings, and each kind's own rules, measured on the toys of
@@ -15512,7 +15231,7 @@ func _lf_seeds(C: Dictionary) -> void:
 	check("the looks' numbers from another seed (fx_rng) change nothing of the fight: 600 frames of it (every toy called, you standing in the room's middle and shooting the nearest), every toy where it was, its health and its state, every blow on you the same (L-33)",
 		runs[0] == runs[1] and int(info[0].hits) > 0 and int(info[0].moved) > 0 and int(info[0].hurt) > 0, [info, first])
 
-# ---------------- stage 5-4's waltz (1.90.0, the owner's guide 7.4 to 7.6, 8.2 to 8.5, 11.5: M-01 to M-12) ----------------
+# ---------------- stage 5-3's waltz (1.90.0, the owner's guide 7.4 to 7.6, 8.2 to 8.5, 11.5: M-01 to M-12) ----------------
 ## the living room's music (scripts/music.gd's living set, made by tools/make_living_music.py): its files; the set fed by hand
 ## with the audio's time (Music.update's dt) as Main feeds it a frame at a time, read from Music.status() and the room's clock
 ## (a run without a screen hears nothing: as the yard's music checks); Main's word to it (living_for) and the room's
@@ -15544,7 +15263,7 @@ func _living_music() -> void:
 	for n: String in ["l_lobby", "l_leadin", "l_chime", "l_strike", "l_end"]:
 		var st: AudioStream = M._stream(n, n == "l_lobby")
 		ones[n] = [snappedf(st.get_length(), 0.01), (st as AudioStreamOggVorbis).loop] if st is AudioStreamOggVorbis else null
-	check("stage 5-4 (1.90.0, the owner's guide): its waltz's files (tools/make_living_music.py): the waltz's six layers and the matryoshka's six (l_*, lb_*) each 32 bars at 180 in three (32 s), looping whole, on the music's bus; the briefing's music box (l_lobby) looping; the needle's lead-in (three bars and its ring), the chime, a stroke and the end once; her lullaby's 3D player (8 m, 60 m)",
+	check("stage 5-3 (1.90.0, the owner's guide): its waltz's files (tools/make_living_music.py): the waltz's six layers and the matryoshka's six (l_*, lb_*) each 32 bars at 180 in three (32 s), looping whole, on the music's bus; the briefing's music box (l_lobby) looping; the needle's lead-in (three bars and its ring), the chime, a stroke and the end once; her lullaby's 3D player (8 m, 60 m)",
 		bad.is_empty() and ones.values().all(func(v) -> bool: return v != null) and ones.l_lobby[1] and not ones.l_leadin[1] and not ones.l_chime[1] and not ones.l_strike[1] and not ones.l_end[1]
 		and float(ones.l_leadin[0]) >= Music.L_LEADIN and M._l_lead.bus == &"Music" and M._l_hum.bus == &"Music" and is_equal_approx(M._l_hum.unit_size, 8.0) and is_equal_approx(M._l_hum.max_distance, 60.0),
 		[bad, ones])
@@ -15564,14 +15283,14 @@ func _living_music() -> void:
 	var py_l = parse_py.call("L_MIX = {", "}"); var py_lb = parse_py.call("LB_MIX = [", "]")
 	var l_same: bool = py_l is Dictionary and (py_l as Dictionary).size() == Music.L_MIX.size() and Music.L_MIX.keys().all(func(k) -> bool: return (py_l as Dictionary).has(k) and same_mix.call(Music.L_MIX[k], py_l[k]))
 	var lb_same: bool = py_lb is Array and (py_lb as Array).size() == Music.LB_MIX.size() and range(Music.LB_MIX.size()).all(func(i: int) -> bool: return py_lb[i] is Dictionary and same_mix.call(Music.LB_MIX[i], py_lb[i]))
-	check("stage 5-4 (1.90.0, the owner's guide): M-03 its mixes (7.4): L_MIX (the first seconds, walking about, under cover, a fight) and LB_MIX (her five shells) are tools/make_living_music.py's, number for number (read from the tool itself)",
+	check("stage 5-3 (1.90.0, the owner's guide): M-03 its mixes (7.4): L_MIX (the first seconds, walking about, under cover, a fight) and LB_MIX (her five shells) are tools/make_living_music.py's, number for number (read from the tool itself)",
 		l_same and lb_same and Music.L_MIX.size() == 4 and Music.LB_MIX.size() == 5, [py_l, py_lb])
 	# ---- M-01, M-02: the two clocks; going in
 	run.call({}, 2.5); M.log.clear()
 	var liv := {"what": "living", "hold": false, "clear": false, "near": 0, "cover": false, "box_d": INF, "box_n": 5, "seven": false, "boss": "", "shots": 0, "hp": 1000.0}
 	M.update(dt, liv, dt); var s0: Dictionary = M.status(); var now0 := WaltzClock.now()
 	var l_all: bool = Music.L_LAYERS.all(func(k: String) -> bool: return M._l.l[k].playing); var lb_off: bool = Music.L_LAYERS.all(func(k: String) -> bool: return not M._l.lb[k].playing)
-	check("stage 5-4 (1.90.0, the owner's guide): M-02 going in: the needle's lead-in, and with it in the one frame the waltz's six layers, silent, three bars before bar 1 (29 s into their 32: where the room's clock stands that frame, the frame's time before them not theirs); the matryoshka's six not yet",
+	check("stage 5-3 (1.90.0, the owner's guide): M-02 going in: the needle's lead-in, and with it in the one frame the waltz's six layers, silent, three bars before bar 1 (29 s into their 32: where the room's clock stands that frame, the frame's time before them not theirs); the matryoshka's six not yet",
 		s0.what == "living" and s0.l_on and l_all and lb_off and M._l_lead.playing and absf(float(s0.l_time) - (Music.L_LOOP - Music.L_LEADIN)) < 1e-9 and M.log.count("living") == 1
 		and Music.L_LAYERS.all(func(k: String) -> bool: return float(s0.l_level[k]) == 0.0) and M._l.l.war.volume_db < -80.0 and s0.l_set == "l" and s0.l_state == "spawn" and int(s0.l_shell) == 0,
 		s0)
@@ -15583,14 +15302,14 @@ func _living_music() -> void:
 	var ub_want := [0.2, 0.2 + 1.0 / 3.0, 0.1, 0.0, 1.0, 0.9999, 1.05, 0.95]
 	for i in 4: M.update(dt, liv, dt); WaltzClock.tick(dt)
 	var struck_at := [WaltzClock.game_t - sa, near_bar.call(WaltzClock.now(), WaltzClock.BAR)]
-	check("stage 5-4 (1.90.0, the owner's guide): M-06 the clock where the music goes round (32 s to 0): the next beat from just before it, from on a beat and just after one, and the one over it (bar 1's again); an attack set for the next downbeat 0.2 s before it goes round (strike_at: play time) strikes as it goes round, on its downbeat",
+	check("stage 5-3 (1.90.0, the owner's guide): M-06 the clock where the music goes round (32 s to 0): the next beat from just before it, from on a beat and just after one, and the one over it (bar 1's again); an attack set for the next downbeat 0.2 s before it goes round (strike_at: play time) strikes as it goes round, on its downbeat",
 		absf(at_end - 31.8) < 1e-4 and range(ub.size()).all(func(i: int) -> bool: return absf(float(ub[i]) - float(ub_want[i])) < 1e-3)
 		and absf(sa - (gt0 + 0.2)) < 1e-3 and absf(float(struck_at[0])) < 1e-3 and float(struck_at[1]) < 1e-3, [at_end, ub, sa - gt0, struck_at])
 	var s1: Dictionary = M.status()
-	check("stage 5-4 (1.90.0, the owner's guide): M-02 three bars on (the lead-in's tick and tock): bar 1, the layers at once at the first seconds' mix (the music box saying hello: L_MIX.spawn); those silent in it (the tune, the war band) go round at nothing, not stopped",
+	check("stage 5-3 (1.90.0, the owner's guide): M-02 three bars on (the lead-in's tick and tock): bar 1, the layers at once at the first seconds' mix (the music box saying hello: L_MIX.spawn); those silent in it (the tune, the war band) go round at nothing, not stopped",
 		M.log.has("living bar 1") and float(near_bar.call(float(s1.l_time), Music.L_BAR)) < 1e-3 and mix_is.call(Music.L_MIX.spawn, 1e-6) and M._l.l.melody.playing and M._l.l.war.playing
 		and M._l.l.melody.volume_db < -80.0 and M._l.l.box.volume_db > -30.0, s1)
-	check("stage 5-4 (1.90.0, the owner's guide): M-01 the waltz's bar, beat and loop are the room's clock's (1 s, 1/3 s, 32 s: 180 in three, 32 bars); while the set plays the room's clock reads where it is (WaltzClock.now() is l_time)",
+	check("stage 5-3 (1.90.0, the owner's guide): M-01 the waltz's bar, beat and loop are the room's clock's (1 s, 1/3 s, 32 s: 180 in three, 32 bars); while the set plays the room's clock reads where it is (WaltzClock.now() is l_time)",
 		Music.L_BAR == WaltzClock.BAR and is_equal_approx(Music.L_BEAT, WaltzClock.BEAT) and Music.L_LOOP == WaltzClock.LOOP and is_equal_approx(WaltzClock.BAR, 1.0) and WaltzClock.LOOP == 32.0
 		and now0 == float(s0.l_time) and WaltzClock.now() == M.l_time, [now0, s0.l_time, WaltzClock.now(), M.l_time])
 	# ---- M-04: its states (7.4)
@@ -15610,7 +15329,7 @@ func _living_music() -> void:
 	var b5: String = M.l_state
 	var both := hurt.duplicate(); both.cover = true; both.near = 3; run.call(both, 1.0); var b6 := [M.l_state, M.lp]
 	run.call(hurt, 10.0)
-	check("stage 5-4 (1.90.0, the owner's guide): M-04 its states (7.4): the first 5 s after bar 1 the music box's hello (spawn), then the tune (explore); under the console or the coffee table the clock and the strings, the music's bus through 900 Hz (hide), open again out from under; three toys after you within 20 m, 20 shots in a second, three hurts: the whole band (battle: the march's heat, on at 0.6 and off under 0.3), held a moment after, and before cover",
+	check("stage 5-3 (1.90.0, the owner's guide): M-04 its states (7.4): the first 5 s after bar 1 the music box's hello (spawn), then the tune (explore); under the console or the coffee table the clock and the strings, the music's bus through 900 Hz (hide), open again out from under; three toys after you within 20 m, 20 shots in a second, three hurts: the whole band (battle: the march's heat, on at 0.6 and off under 0.3), held a moment after, and before cover",
 		st_spawn == "spawn" and st_ex == "explore" and ex_mix and hide_lp[0] == "hide" and hide_mix and absf(float(hide_lp[1]) - Music.LP_BED) < 5.0 and hide_lp[2] and absf(float(hide_lp[3]) / float(hide_lp[1]) - 1.0) < 0.02
 		and open_lp[0] == "explore" and float(open_lp[1]) > 18000.0 and not open_lp[2] and b1[0] == "battle" and float(b1[1]) > 0.9 and b2 == "battle" and b3 == "explore" and b4 == "battle" and b5 == "battle"
 		and b6[0] == "battle" and float(b6[1]) > 18000.0 and M.l_state == "explore",
@@ -15635,7 +15354,7 @@ func _living_music() -> void:
 	var unpaused: bool = going.all(func(p: Node) -> bool: return p.playing and not p.stream_paused)
 	run.call(bal, 0.2); var hk := float(M.status().l_hold); run.call(bal, 0.35); var lob_after := M._lobby.playing; var lt_go := M.l_time
 	var gone_after_hold := M.l_box_gone
-	check("stage 5-4 (1.90.0, the owner's guide): M-07 paused (and on the continue screen): the set fades out in 0.15 s and is held there, every player in the one frame (stream_paused); meanwhile the briefing's music box (l_lobby) alone, 0.4 of its level; where the music is stands still, and the room's clock with it; let go, they go on from where they stood, in the one frame, back up in 0.15 s, the music box gone in 0.3 s",
+	check("stage 5-3 (1.90.0, the owner's guide): M-07 paused (and on the continue screen): the set fades out in 0.15 s and is held there, every player in the one frame (stream_paused); meanwhile the briefing's music box (l_lobby) alone, 0.4 of its level; where the music is stands still, and the room's clock with it; let go, they go on from where they stood, in the one frame, back up in 0.15 s, the music box gone in 0.3 s",
 		absf(float(h1[0]) - 1.0 / 3.0) < 1e-3 and not h1[1] and s_h.l_held and paused_all and float(s_h.l_hold) == 0.0 and s_h2.l_held and lob_on and s_h2.lobby_box == "l_lobby" and absf(lob_db - want_lob) < 0.06
 		and absf(float(s_h2.l_time) - lt_h) < 1e-9 and now_h2 == now_h and absf(lt_r - lt_h) < 1e-9 and unpaused and hk == 1.0 and not lob_after and absf(fposmod(lt_go - lt_h, 32.0) - 0.55) < 1e-3,
 		[h1, s_h.l_held, paused_all, going.size(), s_h.l_hold, s_h2.l_held, lob_on, s_h2.lobby_box, lob_db, want_lob, lt_h, s_h2.l_time, now_h, now_h2, lt_r, unpaused, hk, lob_after, lt_go])
@@ -15644,16 +15363,16 @@ func _living_music() -> void:
 	var w_want := linear_to_db(float(M.l_level.tick) * Music.L_GAIN * 0.6 * 0.7 * 0.4); var w_lob := M._lobby.playing
 	run.call(bal, 0.3); var s_w2: Dictionary = M.status()
 	M.l_can_hold = true
-	check("stage 5-4 (1.90.0, the owner's guide): M-07 on the web (where held layers would start again out of step, W-02): paused, the set goes on at 0.4 of its level, never held; let go, back up",
+	check("stage 5-3 (1.90.0, the owner's guide): M-07 on the web (where held layers would start again out of step, W-02): paused, the set goes on at 0.4 of its level, never held; let go, back up",
 		not s_w.l_held and absf(float(s_w.l_hold) - 0.4) < 1e-6 and absf(fposmod(float(s_w.l_time) - lt_w0, 32.0) - 1.0) < 1e-3 and absf(w_db - w_want) < 0.06 and not w_lob and float(s_w2.l_hold) == 1.0 and not s_w2.l_held,
 		[s_w.l_held, s_w.l_hold, s_w.l_time, lt_w0, w_db, w_want, w_lob, s_w2.l_hold])
 	run.call({}, 0.5); var stopped := [M.l_on, WaltzClock.now() == WaltzClock.game_t]
 	M.update(dt, liv, dt); var reset_gone := M.l_box_gone
-	check("stage 5-4 (1.90.0, the owner's guide): M-05 a ballerina's music box (7.4, 6.9): all of it within 6 m of the nearest standing, none beyond 30, straight between, over the state's own; the last of them down it is gone for good (after a hold, and in the first seconds' mix too) till the stage starts again",
+	check("stage 5-3 (1.90.0, the owner's guide): M-05 a ballerina's music box (7.4, 6.9): all of it within 6 m of the nearest standing, none beyond 30, straight between, over the state's own; the last of them down it is gone for good (after a hold, and in the first seconds' mix too) till the stage starts again",
 		range(7).all(func(i: int) -> bool: return absf(float(curve[i]) - float(curve_want[i])) < 1e-6) and box_near > 0.99 and absf(box_mid - 0.5) < 0.01 and gone0 and M.log.has("box gone")
 		and box_after < 0.01 and g_want == 0.0 and sp_box == 0.0 and gone_after_hold and not reset_gone,
 		[curve, box_near, box_mid, gone0, box_after, g_want, sp_box, gone_after_hold, reset_gone])
-	check("stage 5-4 (1.90.0, the owner's guide): M-01 the set stopped (out of the room), the room's clock reads play time again (WaltzClock.game_t)", not stopped[0] and stopped[1], stopped)
+	check("stage 5-3 (1.90.0, the owner's guide): M-01 the set stopped (out of the room), the room's clock reads play time again (WaltzClock.game_t)", not stopped[0] and stopped[1], stopped)
 	# ---- M-08: the matryoshka wakes (6.11's ENTRANCE, 7.6)
 	run.call({}, 0.5); M.log.clear(); run.call(liv, lp_sec)
 	var wk := liv.duplicate(); wk.boss = "wake"; wk.retry = false; wk.wake_in = WaltzClock.until_beat_from(M.l_time, 0, 0.25)
@@ -15668,7 +15387,7 @@ func _living_music() -> void:
 	var fb := liv.duplicate(); fb.boss = "1"; fb.shell = 0; fb.skip = 0; fb.doll = Vector3(54.0, 0.0, -46.0)
 	run.call(fb, 0.1); var waltz_off: bool = Music.L_LAYERS.all(func(k: String) -> bool: return not M._l.l[k].playing) and M.w_boss == 1.0
 	var woke_want := fposmod(roundf(lt_wake + b0) + 4.0, Music.L_LOOP)
-	check("stage 5-4 (1.90.0, the owner's guide): M-08 the matryoshka wakes (6.11's ENTRANCE): from the downbeat the stage picked (B0: its wake_in, her eyelids counting the same bars) the clock alone, the rest out in 0.1 s; at B0+2 the chime; at B0+3.5 her set started, silent, where it will be at the bar line; at B0+4 her set from its first bar, her first shell's layers whole, the two crossed in 0.06 s and the waltz stopped; the waltz's bar there kept for her fall",
+	check("stage 5-3 (1.90.0, the owner's guide): M-08 the matryoshka wakes (6.11's ENTRANCE): from the downbeat the stage picked (B0: its wake_in, her eyelids counting the same bars) the clock alone, the rest out in 0.1 s; at B0+2 the chime; at B0+3.5 her set started, silent, where it will be at the bar line; at B0+4 her set from its first bar, her first shell's layers whole, the two crossed in 0.06 s and the waltz stopped; the waltz's bar there kept for her fall",
 		steps0.size() == 3 and str(steps0[0].do) == "tick_only" and str(steps0[1].do) == "chime" and str(steps0[2].do) == "cue_boss" and absf(b0 - (float(wk.wake_in) - dt)) < 1e-6
 		and absf(float(steps0[1].left) - b0 - 2.0) < 1e-6 and absf(float(steps0[2].left) - b0 - 3.5) < 1e-6 and float(near_bar.call(lt_wake + b0, Music.L_BAR)) < 1e-6
 		and absf(t_tick - b0) <= 0.5 * dt + 1e-6 and on_b0 <= 0.5 * dt + 1e-6 and t_only and absf(t_chime - (b0 + 2.0)) <= 0.5 * dt + 1e-6 and absf(t_cue - (b0 + 3.5)) <= 0.5 * dt + 1e-6
@@ -15687,7 +15406,7 @@ func _living_music() -> void:
 	var s4: Dictionary = M.status(); var hum_at := M._l_hum.position; var hum_db := M._l_hum.volume_db; var hum_want := linear_to_db(float(Music.LB_MIX[3].box) * Music.L_GAIN * 0.6 * 0.7)
 	fb.doll = Vector3(-6.0, 0.0, 14.0); M.update(dt, fb, dt); var hum_at2 := M._l_hum.position
 	fb.boss = "5"; fb.shell = 4; run.call(fb, 0.3); fb.skip = 4; run.call(fb, 0.6); var s5: Dictionary = M.status(); var mix5: bool = mix_is.call(Music.LB_MIX[4], 0.05)
-	check("stage 5-4 (1.90.0, the owner's guide): M-09 a shell broken: her set's needle skips a bar on the next beat (the beats where they were), toy_lv_skip with it, her next shell's layers from then (not before: her next doll still climbing out); in the shell game (her fourth) the lullaby from the real doll where she stands (3D), none of it from the set; her fifth: none",
+	check("stage 5-3 (1.90.0, the owner's guide): M-09 a shell broken: her set's needle skips a bar on the next beat (the beats where they were), toy_lv_skip with it, her next shell's layers from then (not before: her next doll still climbing out); in the shell game (her fourth) the lullaby from the real doll where she stands (3D), none of it from the set; her fifth: none",
 		held_shell == 1 and t_sk <= 1.0 / 3.0 + 0.05 + dt + 1e-6 and absf(jump - 1.0) < 1e-6 and float(near_bar.call(post, Music.L_BEAT)) <= 0.5 * dt + 1e-6 and int(M.l_shell) >= 2 and sk_mix and skip_snd
 		and sh3_before == 2 and sh3 == 3 and not hum_before and int(s4.l_shell) == 4 and s4.playing.has("l_hum") and float(s4.l_level.box) == 0.0 and hum_at == Vector3(12.0, 0.0, -20.0)
 		and absf(hum_db - hum_want) < 0.06 and hum_at2 == Vector3(-6.0, 0.0, 14.0) and int(s5.l_shell) == 5 and not s5.playing.has("l_hum") and mix5,
@@ -15696,7 +15415,7 @@ func _living_music() -> void:
 	var woke := M._l_woke; var dead := liv.duplicate(); dead.boss = "dead"
 	M.update(dt, dead, dt); var steps_d: Array = M.status().l_steps
 	var t_back: float = until.call(dead, func() -> bool: return M.l_set == "l", 3.0); var s_back: Dictionary = M.status(); var back_mix: bool = mix_is.call(Music.L_MIX.explore, 1e-6)
-	check("stage 5-4 (1.90.0, the owner's guide): M-10 her gold baby broken: a bar of the clock alone from the next bar line, then the waltz from the bar it was at when she woke (_l_woke), the room's state's mix at once",
+	check("stage 5-3 (1.90.0, the owner's guide): M-10 her gold baby broken: a bar of the clock alone from the next bar line, then the waltz from the bar it was at when she woke (_l_woke), the room's state's mix at once",
 		steps_d.size() == 2 and str(steps_d[0].do) == "tick_only" and str(steps_d[1].do) == "cue_back" and float(steps_d[0].left) >= 0.25 - 1e-6
 		and t_back <= float(steps_d[0].left) + 1.0 + dt and s_back.l_set == "l" and int(s_back.l_shell) == 0 and float(near_bar.call(float(s_back.l_time) - woke, Music.L_LOOP)) <= 0.5 * dt + 1e-6
 		and not s_back.l_tick_only and back_mix and s_back.l_state == "explore",
@@ -15706,7 +15425,7 @@ func _living_music() -> void:
 	var sv := dead.duplicate(); sv.seven = true; M.update(dt, sv, dt); var steps_s: Array = M.status().l_steps
 	var t7: float = dt + float(until.call(sv, func() -> bool: return M._l_tick_only, 2.0)); run.call(sv, 5.0); t7 += 5.0; var mid_only: bool = mix_is.call({"tick": 1.0}, 0.01)
 	t7 += float(until.call(sv, func() -> bool: return not M._l_tick_only, 20.0)); var ph_bar := roundi(M.l_time); var ph_mix: bool = mix_is.call(Music.L_MIX.explore, 1e-6)
-	check("stage 5-4 (1.90.0, the owner's guide): M-11 seven o'clock, her already fallen (7.6): a bar of the clock alone, two of the chime, seven strokes a bar apart over the tick alone, then the waltz's layers back at the first bar of the next 8-bar phrase (bars 1, 9, 17, 25)",
+	check("stage 5-3 (1.90.0, the owner's guide): M-11 seven o'clock, her already fallen (7.6): a bar of the clock alone, two of the chime, seven strokes a bar apart over the tick alone, then the waltz's layers back at the first bar of the next 8-bar phrase (bars 1, 9, 17, 25)",
 		steps_s.size() == 10 and str(steps_s[0].do) == "tick_only" and str(steps_s[1].do) == "chime" and steps_s.filter(func(s: Dictionary) -> bool: return str(s.do) == "strike").size() == 7 and str(steps_s[9].do) == "phrase"
 		and mid_only and M.log.count("shot l_chime") == 1 and M.log.count("shot l_strike") == 7 and posmod(ph_bar, 8) == 0 and t7 >= 10.0 and t7 <= 19.0 + dt and ph_mix and M.l_set == "l",
 		[steps_s, mid_only, M.log.count("shot l_chime"), M.log.count("shot l_strike"), ph_bar, t7, ph_mix])
@@ -15715,14 +15434,14 @@ func _living_music() -> void:
 	var rt := liv.duplicate(); rt.boss = "wake"; rt.retry = true; rt.wake_in = WaltzClock.until_beat_from(M.l_time, 0, 0.25)
 	M.update(dt, rt, dt); var steps_r: Array = M.status().l_steps; var b0r: float = float(steps_r[0].left) if steps_r.size() > 0 else -9.0
 	var t_swr: float = until.call(rt, func() -> bool: return M.l_set == "lb", 3.0)
-	check("stage 5-4 (1.90.0, the owner's guide): M-08 her retry (the same session, KsMatryoshka's retry): one bar of the clock alone from B0, then her set from its first bar; no chime",
+	check("stage 5-3 (1.90.0, the owner's guide): M-08 her retry (the same session, KsMatryoshka's retry): one bar of the clock alone from B0, then her set from its first bar; no chime",
 		steps_r.size() == 2 and str(steps_r[0].do) == "tick_only" and str(steps_r[1].do) == "cue_boss" and absf(float(steps_r[1].left) - b0r - 0.5) < 1e-6 and absf(t_swr - (b0r + 1.0)) <= 0.5 * dt + 1e-6
 		and not M.log.has("shot l_chime") and M.l_shell == 1, [steps_r, b0r, t_swr, M.l_shell])
 	var fr := liv.duplicate(); fr.boss = "2"; fr.shell = 1; fr.skip = 1; fr.doll = Vector3(54.0, 0.0, -46.0); run.call(fr, 1.0)
 	M.log.clear(); fr.seven = true; M.update(dt, fr, dt); var steps_f: Array = M.status().l_steps
 	var t_dk: float = until.call(fr, func() -> bool: return M._l_ducked, 2.0); run.call(fr, 0.2); var duck_lv := M._l_duck
 	var t_ud: float = until.call(fr, func() -> bool: return not M._l_ducked, 9.0); run.call(fr, 0.3)
-	check("stage 5-4 (1.90.0, the owner's guide): M-11 seven o'clock while you fight her (7.6): seven strokes from the next downbeat, a bar apart, her set at 0.6 meanwhile and back after; no chime",
+	check("stage 5-3 (1.90.0, the owner's guide): M-11 seven o'clock while you fight her (7.6): seven strokes from the next downbeat, a bar apart, her set at 0.6 meanwhile and back after; no chime",
 		steps_f.size() == 9 and steps_f.filter(func(s: Dictionary) -> bool: return str(s.do) == "duck_boss").size() == 1 and str(steps_f[8].do) == "unduck_boss" and steps_f.filter(func(s: Dictionary) -> bool: return str(s.do) == "strike").size() == 7
 		and t_dk <= 1.0 + dt and absf(duck_lv - Music.L_DUCK) < 1e-6 and absf(t_ud - 6.8) <= dt + 1e-6 and M.log.count("shot l_strike") == 7 and not M.log.has("shot l_chime") and M._l_duck == 1.0 and M.l_set == "lb",
 		[steps_f, t_dk, duck_lv, t_ud, M.log.count("shot l_strike"), M._l_duck])
@@ -15731,7 +15450,7 @@ func _living_music() -> void:
 	var zz := liv.duplicate(); zz.seven = true; zz.boss = "wake"; zz.retry = false; zz.wake_in = WaltzClock.until_beat_from(M.l_time, 0, 0.25)
 	M.update(dt, zz, dt); var steps_z: Array = M.status().l_steps
 	var t_z: float = until.call(zz, func() -> bool: return M.l_set == "lb", 6.0); zz.boss = "1"; zz.shell = 0; zz.skip = 0; run.call(zz, 3.0)
-	check("stage 5-4 (1.90.0, the owner's guide): M-11 seven o'clock with her asleep (7.6): she wakes, and her entrance (the clock alone, the chime, her set) is seven's chime; no strokes after it",
+	check("stage 5-3 (1.90.0, the owner's guide): M-11 seven o'clock with her asleep (7.6): she wakes, and her entrance (the clock alone, the chime, her set) is seven's chime; no strokes after it",
 		M.log.has("seven o'clock") and steps_z.size() == 3 and str(steps_z[1].do) == "chime" and not steps_z.any(func(s: Dictionary) -> bool: return str(s.do) == "strike") and M.l_set == "lb"
 		and M.log.count("shot l_chime") == 1 and M.log.count("shot l_strike") == 0 and t_z <= 5.0 + dt, [steps_z, t_z, M.log.count("shot l_chime"), M.log.count("shot l_strike")])
 	# ---- M-12: the end. Won before seven: the record runs down on into the results, the needle lifts, the clock strikes there
@@ -15765,7 +15484,7 @@ func _living_music() -> void:
 	run.call({}, 0.5); M.log.clear(); run.call(liv, lp_sec)
 	var lost := {"what": "lobby", "lobby": "l_lobby"}; M.update(dt, lost, dt); var s_lost: Dictionary = M.status(); run.call(lost, 0.5)
 	var lost_ok: bool = not s_lost.l_on and M._lobby.playing and M.status().lobby_box == "l_lobby" and not M.log.has("shot l_end") and not M.log.has("living slows") and float(s_lost.l_slow) < 0.0
-	check("stage 5-4 (1.90.0, the owner's guide): M-12 cleared: the record runs down (its pitch straight from 1 to 0.25 over 1.8 s, on into the results screen), the needle lifts (l_end) and the set is done; won before seven, once l_end has rung, the clock's chime and its seven strokes a bar apart, then the music box; won after seven, the music box once l_end has rung; lost, the music box at once",
+	check("stage 5-3 (1.90.0, the owner's guide): M-12 cleared: the record runs down (its pitch straight from 1 to 0.25 over 1.8 s, on into the results screen), the needle lifts (l_end) and the set is done; won before seven, once l_end has rung, the clock's chime and its seven strokes a bar apart, then the music box; won after seven, the music box once l_end has rung; lost, the music box at once",
 		won_ok and after7 and lost_ok, [p_half, at, e_len, box_early, M.log.count("shot l_strike"), box7, after7, s_lost.l_on, lost_ok])
 	# ---- Main's word to it (main.gd's living_for, 7.5)
 	var mn = load("res://scripts/main.gd")
@@ -15778,7 +15497,7 @@ func _living_music() -> void:
 		{"what": "living", "hold": false, "clear": false, "near": 2, "boss": ""}, {"what": "living", "hold": true, "clear": false}, {"what": "living", "hold": true, "clear": false},
 		{"what": "living", "hold": false, "clear": false}, {"what": "lobby", "lobby": "l_lobby"}, {"what": "living", "hold": false, "clear": true},
 		{"what": "lobby", "lobby": "l_lobby", "strike": true}, {"what": "lobby", "lobby": "l_lobby", "strike": false}, {"what": "lobby", "lobby": "l_lobby", "strike": false}, {}]
-	check("stage 5-4 (1.90.0, the owner's guide): Main's word to its music (living_for): its briefing the music box (l_lobby) and its sets made ready; in the room the set with the room's word, held while paused and on the continue screen, on through the matryoshka's card, running down once cleared; the fall standing, the music box; its results the music box, the clock's strokes first if won before seven; not another stage's; nothing on the menu",
+	check("stage 5-3 (1.90.0, the owner's guide): Main's word to its music (living_for): its briefing the music box (l_lobby) and its sets made ready; in the room the set with the room's word, held while paused and on the continue screen, on through the matryoshka's card, running down once cleared; the fall standing, the music box; its results the music box, the clock's strokes first if won before seven; not another stage's; nothing on the menu",
 		range(lw.size()).all(func(i: int) -> bool: return lw[i] == lw_want[i]), lw)
 	# ---- every sound of this room a file (8.2: 58 names, 89 files), and every name the room's code asks LivingFx for (8.4)
 	var list58 := {"toy_lv_warn_tick": 1, "toy_lv_skip": 1, "toy_lv_crack": 2, "toy_lv_bellows": 1, "toy_lv_key": 1, "toy_lv_turntable": 1, "toy_lv_airship_prop": 1,
@@ -15793,7 +15512,7 @@ func _living_music() -> void:
 	for n: String in list58:
 		var t: Array = Snd.takes(n); files += t.size()
 		if t.size() != int(list58[n]) or not t.all(func(s) -> bool: return s is AudioStreamWAV and (s as AudioStreamWAV).mix_rate == 22050 and not (s as AudioStreamWAV).stereo): off58.push_back([n, t.size()])
-	check("stage 5-4 (1.90.0, the owner's guide): every sound of the living room's list is there (8.2): 58 names, 89 files with their takes, each mono at 22,050 Hz",
+	check("stage 5-3 (1.90.0, the owner's guide): every sound of the living room's list is there (8.2): 58 names, 89 files with their takes, each mono at 22,050 Hz",
 		list58.size() == 58 and files == 89 and off58.is_empty(), [list58.size(), files, off58])
 	var srcs := ["res://scripts/toy_living.gd", "res://scripts/music.gd"]
 	for f: String in DirAccess.get_files_at("res://scripts"):
@@ -15818,7 +15537,7 @@ func _living_music() -> void:
 			if not a.begins_with("name:") and a != "name": computed.push_back([path.get_file(), a])
 	for n: String in LivingFx.LOOPS: asked[n] = "living_fx.gd"
 	var none := asked.keys().filter(func(n) -> bool: return Snd.takes(str(n)).is_empty())
-	check("stage 5-4 (1.90.0, the owner's guide): every name the living room's code asks for a sound by (LivingFx.sfx and sfx_near, its loops, Snd.toy: the room, its fire and light, its toys, their breaking, the waltz's skip) is a file of the game's (8.4: none silent for want of one)",
+	check("stage 5-3 (1.90.0, the owner's guide): every name the living room's code asks for a sound by (LivingFx.sfx and sfx_near, its loops, Snd.toy: the room, its fire and light, its toys, their breaking, the waltz's skip) is a file of the game's (8.4: none silent for want of one)",
 		asked.size() > 50 and none.is_empty() and computed.all(func(c: Array) -> bool: return str(c[1]).begins_with("str(pc.snd")), [asked.size(), none, computed])
 	# ---- the room's word to its music (ToyLiving.music) and its own sounds (8.4, 8.5), in a living room of its own
 	run.call({}, 2.5)
@@ -15831,7 +15550,7 @@ func _living_music() -> void:
 	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
 	gm.begin(20); var K := w.toy as ToyLiving
 	if K == null:
-		check("stage 5-4 (1.90.0, the owner's guide): the room's word to its music and its own sounds: the living room built for them", false)
+		check("stage 5-3 (1.90.0, the owner's guide): the room's word to its music and its own sounds: the living room built for them", false)
 	else:
 		var foes: Array = en.list
 		pl.reset(0.0, 40.0, 0.0); pl.pos.y = 0.0
@@ -15851,7 +15570,7 @@ func _living_music() -> void:
 		var q4: Dictionary = K.music(pl, foes)
 		for e: Enemies.Foe in bals: e.alive = true
 		for mv: Array in moved: var e: Enemies.Foe = mv[0]; e.pos = mv[1]; e.alert = mv[2]
-		check("stage 5-4 (1.90.0, the owner's guide): the room's word to its music (ToyLiving.music): the toys after you within 20 m (as the march counts them), under the coffee table or the console, the nearest ballerina standing and how many stand, the clock past seven, the matryoshka (asleep: none of hers yet)",
+		check("stage 5-3 (1.90.0, the owner's guide): the room's word to its music (ToyLiving.music): the toys after you within 20 m (as the march counts them), under the coffee table or the console, the nearest ballerina standing and how many stand, the clock past seven, the matryoshka (asleep: none of hers yet)",
 			int(q0.near) == 0 and not q0.cover and int(q0.box_n) == 5 and absf(float(q0.box_d) - bd) < 1e-4 and not q0.seven and str(q0.get("boss", "x")) == "" and int(q1.near) == 2 and not q1.cover
 			and q2.cover and q3.seven and int(q4.box_n) == 0 and float(q4.box_d) == INF, [q0, q1.near, q2.cover, q3.seven, q4.box_n, q4.box_d, bd])
 		# its sounds through LivingFx.sfx (nothing drawn from the game's random numbers), the room's loops as loud as you are near
@@ -15884,7 +15603,7 @@ func _living_music() -> void:
 		K.train_hold = true; K._airship(1.0 / 60.0, pl); var sh_still: float = lpd.call("toy_lv_airship_prop"); K.train_hold = false
 		K._airship(1.0 / 60.0, pl); var sh_again: float = lpd.call("toy_lv_airship_prop"); LivingFx.hush()
 		var hushed: bool = LivingFx.LOOPS.all(func(n: String) -> bool: return lpd.call(n) == -INF)
-		check("stage 5-4 (1.90.0, the owner's guide): the room's own sounds (8.4, 8.5): the vent's warm air a puff, a catapult's arm its swing (through LivingFx.sfx: nothing drawn from the game's random numbers), the fire's logs cracking under you, the radiator's hiss, a cactus's tack; the record's rumble and the airship's propeller loops, as loud as you are near (0.3 by the record, 0.4 by the airship), none far off or with the airship held, all hushed out of the fight",
+		check("stage 5-3 (1.90.0, the owner's guide): the room's own sounds (8.4, 8.5): the vent's warm air a puff, a catapult's arm its swing (through LivingFx.sfx: nothing drawn from the game's random numbers), the fire's logs cracking under you, the radiator's hiss, a cactus's tack; the record's rumble and the airship's propeller loops, as loud as you are near (0.3 by the record, 0.4 by the airship), none far off or with the airship held, all hushed out of the fight",
 			int(h_vent[0]) == 1 and h_vent[1] and int(h_cat[0]) == 1 and h_cat[1] and h_cat[2] and int(h_t[0][0]) >= 1 and int(h_t[1][1]) == 1 and int(h_t[2][2]) == 1
 			and absf(float(tt[0]) - float(tt[1])) < 0.06 and tt_far == -INF and ds < 30.0 and absf(float(sh_db[0]) - float(sh_db[1])) < 0.06 and sh_still == -INF and sh_again > -INF and hushed,
 			[h_vent, h_cat, h_t, tt, tt_far, ds, sh_db, sh_still, sh_again, hushed])
@@ -15892,7 +15611,7 @@ func _living_music() -> void:
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	# ---- out of the room: the set stopped, the room's clock on play time again
 	run.call({}, 2.5)
-	check("stage 5-4 (1.90.0, the owner's guide): and out of the living room nothing of its music plays (the twelve layers, the lead-in, the hum), the room's clock on play time again",
+	check("stage 5-3 (1.90.0, the owner's guide): and out of the living room nothing of its music plays (the twelve layers, the lead-in, the hum), the room's clock on play time again",
 		not M.l_on and M.what == "" and WaltzClock.now() == WaltzClock.game_t and Music.L_LAYERS.all(func(k: String) -> bool: return not M._l.l[k].playing and not M._l.lb[k].playing) and not M._l_lead.playing and not M._l_hum.playing,
 		[M.l_on, M.what, M.status().playing])
 	M.volume = keep[0]; Snd.volume = keep[1]; Snd.listener = keep[2]; M.keep_log = keep[3]; Snd.keep_log = keep[4]; M.l_can_hold = keep[5]

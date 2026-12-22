@@ -14,9 +14,8 @@ const STAGES := {
 	10: {"name": "은빛 경계림", "enemy": "elf", "goal": 61, "unit": "명", "label": "엘프", "intro": "서쪽 숲 경계에서 동쪽 끝 대마법사의 나선형 탑까지 · 지하 수로, 뿌리 길, 수관 다리 세 층 · 회복은 달샘에서 · 탑 꼭대기의 대마법사를 쓰러뜨리면 끝"},
 	11: {"name": "네 깃발 평원", "enemy": "realm", "goal": 0, "unit": "명", "label": "종족", "intro": "정사각형 평원의 네 모서리에 엘프·드워프·오크·악마의 상징 건물 · 고른 종족의 건물은 아군을, 나머지 셋은 적을 소환합니다 · 적 건물 셋과 남은 적을 모두 쓰러뜨리면 끝"},
 	17: {"name": "주방", "enemy": "toy", "goal": 100, "unit": "개", "label": "장난감", "intro": "부엌 전체가 싸움터 · 가스레인지 불판, 냉장고 꼭대기, 아일랜드 식탁 밑 굴, 싱크대 · 로봇 청소기가 바닥을 돎 · 플라스틱 군인 50, 액션 피규어 20, 태엽·RC 유닛 10, 조립 블록 피규어 20"},   # (5-1, 1.87.0: the owner's guide)
-	18: {"name": "마당", "enemy": "toy", "goal": 100, "unit": "개", "label": "장난감", "intro": "마당 전체가 싸움터 · 담장 화분 선반, 원목 데크와 그 밑, 가운데 분수, 텃밭과 창고 · 장난감 트럭이 잔디를 돎 · 플라스틱 군인 48, 액션 피규어 20, 태엽·RC 유닛 14, 조립 블록 피규어 18"},   # (5-2, 1.88.0: the owner's guide)
 	19: {"name": "욕실", "enemy": "toy", "goal": 100, "unit": "개", "label": "장난감", "intro": "욕실 전체가 싸움터 · 세면대와 거울 선반, 샤워 부스와 타일 벤치, 김 오르는 욕조, 변기 벽과 세탁기 · 고무 오리 보트가 욕조를 돎 · 플라스틱 군인 44, 액션 피규어 26, 태엽·RC 유닛 16, 조립 블록 피규어 14"},   # (5-3, 1.89.0: the owner's guide)
-	20: {"name": "거실", "enemy": "toy", "goal": 100, "unit": "개", "label": "장난감", "intro": "거실 전체가 싸움터 · 해 질 녘, 괘종시계의 왈츠에 맞춰 집안의 추억이 깨어납니다 · 오뚝이 10, 깜짝 상자 8, 배틀 팽이 14, 종이학 24, 호두까기 인형 18, 꼭두각시 곡예사 8, 오르골 발레리나 5, 비눗방울 개구리 12, 그리고 일곱 시에 깨어나는 마트료시카 대모"},   # (5-4, 1.90.0: the owner's guide)
+	20: {"name": "거실", "enemy": "toy", "goal": 100, "unit": "개", "label": "장난감", "intro": "거실 전체가 싸움터 · 해 질 녘, 괘종시계의 왈츠에 맞춰 집안의 추억이 깨어납니다 · 오뚝이 10, 깜짝 상자 8, 배틀 팽이 14, 종이학 24, 호두까기 인형 18, 꼭두각시 곡예사 8, 오르골 발레리나 5, 비눗방울 개구리 12, 그리고 일곱 시에 깨어나는 마트료시카 대모"},   # (5-3, 1.90.0: the owner's guide)
 	12: {"name": "오크", "enemy": "orc", "goal": 0, "unit": "명", "label": "오크", "intro": "준비 중"},
 	13: {"name": "타락한 마탑의 진격로", "enemy": "demon", "goal": 0, "unit": "명", "label": "악마", "intro": "숲속 캠프 → 무너진 외성문의 경비병 → 용암 칼데라 위 사슬 다리의 정예병 → 탑 안 나선 계단의 중간 수호자 → 꼭대기 심연의 제단 · 심연의 대군주 바알을 쓰러뜨리면 끝"},
 	16: {"name": "심연의 흑요석 제단", "enemy": "demon", "goal": 0, "unit": "명", "label": "악마", "intro": "끓는 용암 위 세 층의 칼데라 · 위는 고문관의 감시 회랑, 가운데는 쇠사슬에 매달린 혈월의 심연 제단, 아래는 유황 균열 협곡의 징검다리 · 혈약의 차원문이 층을 잇습니다 · 악마를 모두 쓰러뜨리면 끝"},
@@ -553,7 +552,7 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 			world.ship.on_down(e)
 		if e.folk: enemies.folk.boss_down(e)
 		if Store.ship(stage) == "hall" or world.wood != null: finish()   # 4-3 is won with 응애, the Silverwood with its Archmage: open the chest and you are out
-	elif e.T.get("mid", false) and world.toy is ToyLiving:   # (5-4's matryoshka: the baby broken, the last of her five, 1.90.0)
+	elif e.T.get("mid", false) and world.toy is ToyLiving:   # (5-3's matryoshka: the baby broken, the last of her five, 1.90.0)
 		_say(feed, [e.name + " 처치", pay, true])
 		_say(banner, [e.name + " 처치" + (" · +" + Store.won(pay) if pay > 0 else ""), "다섯 껍데기를 모두 깨뜨렸습니다", 2.6]); mid = null
 	elif e.T.get("mid", false):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""스테이지 5-4의 음악을 소리 파일 그대로 검사합니다(make_living_music.py가 만든 godot/music/의 l_*, lb_*). 필요한 것: numpy, ffmpeg.
+"""스테이지 5-3 거실(1.92.0까지 5-4)의 음악을 소리 파일 그대로 검사합니다(make_living_music.py가 만든 godot/music/의 l_*, lb_*). 필요한 것: numpy, ffmpeg.
   python3 tools/check_living_music.py            # godot/music/
   python3 tools/check_living_music.py DIR        # 다른 곳 (make_living_music.py --out DIR로 만든 것)
 보는 것(54가지):

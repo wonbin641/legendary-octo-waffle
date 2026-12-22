@@ -1,8 +1,8 @@
 class_name ToyBathroom
 extends RefCounted
-## Stage 5-3's place, the bathroom (1.89.0, B-83: the owner's guide, "야르 07 — 장난감 세계 신규 맵(욕실 1단계) 제작 지시서", and
+## Stage 5-2's place (5-3's till the yard went, 1.92.0), the bathroom (1.89.0, B-83: the owner's guide, "야르 07 — 장난감 세계 신규 맵(욕실 1단계) 제작 지시서", and
 ## "스테이지5-3 욕실이야. 최고화질 3d 모델링과 최고화질 그래픽으로만들어."): a family bathroom at a toy's size, made the room's
-## way (ToyRoom), the kitchen's (ToyKitchen) and the yard's (ToyYard): what stands in the way, the gimmicks, the rubber duck
+## way (ToyRoom) and the kitchen's (ToyKitchen): what stands in the way, the gimmicks, the rubber duck
 ## boat and the crates here, every piece drawn by BathArt where it stands. Five parts, as the guide lays them out:
 ##  north: the double vanity along the wall, its top at SINK_Y (14), open underneath (dark: the march's hiding place, as under
 ##    the bunk bed): two vessel basins on it (the west one full of hot water: it scalds, a tack), their taps, cups, a soap
@@ -173,7 +173,7 @@ var _hum_t := 0.0
 
 func _skip(what: String) -> bool: return tm != null and tm.mode.skips(what)
 
-# ---------- building helpers (as ToyYard's) ----------
+# ---------- building helpers (as ToyKitchen's) ----------
 func solid(x0: float, y0: float, z0: float, x1: float, y1: float, z1: float, kind := "concrete") -> Phys.Box:
 	return Phys.add_collider(x0, y0, z0, x1, y1, z1, kind)
 ## a round thing's collider, as ToyRoom's cyl() makes it: its foot at 'at', r round, h high

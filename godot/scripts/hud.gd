@@ -153,7 +153,7 @@ func _glow(ci, key: String, a: float) -> void:
 	if a <= 0.004: return
 	ci.draw_texture_rect(_radial_tex(key), Rect2(Vector2.ZERO, ci.size), false, Color(1, 1, 1, clampf(a, 0.0, 1.0)))
 
-## 5-4 (1.90.0, the owner's guide 6.9): a ballerina's mirror has caught your eyes (LivingFoes.dazzle): a sheet of the low
+## 5-3 (1.90.0, the owner's guide 6.9): a ballerina's mirror has caught your eyes (LivingFoes.dazzle): a sheet of the low
 ## sun's white over the view at BLIND_A, fading over her glint's time (1.2 s); with 번쩍임 줄이기 no white at all, a dark
 ## vignette at BLIND_DARK instead. Under the crosshair and the pieces on the glass, which stay to be read
 const BLIND_A := 0.7
@@ -202,7 +202,7 @@ func draw(ci) -> void:
 	if g.burn_t > 0.0: _glow(ci, "burn", 0.5 + sin(t * 8.0) * 0.18)   # (6-B: set alight: the edges of the view flicker orange)
 	if g.tm != null and pl.out: _glow(ci, "down", 1.0)   # down: the view darkens
 	if g.tm != null and g.tm.key == "freeze" and str(g.tm.mode.phase) in ["open", "look"]: _glow(ci, "watch", 0.6 + 0.4 * sin(t * 5.0))
-	if g.stage == Store.ST_TOY_LIVING and LivingFoes.blind > 0.0: _blind(ci, s)   # (5-4: a ballerina's mirror in your eyes)
+	if g.stage == Store.ST_TOY_LIVING and LivingFoes.blind > 0.0: _blind(ci, s)   # (5-3: a ballerina's mirror in your eyes)
 	_scope_and_cross(ci, s, c, W, guns, pl)
 	_dmgdir(ci, c, pl)
 	if g.tm != null: _friends(ci, g)
@@ -551,10 +551,10 @@ func _items(touch: bool, g: Game = null) -> Array:
 ## 응애's forms, as the boss's line names them (4-3, 1.39.0)
 const MITE_FORM := {"robot": "1페이즈 거대 로봇", "saucer": "2페이즈 비행접시", "mite": "맨몸"}
 
-## 5-4: held in a bubble frog's giant bubble (KsBubblefrog: its film round your view, the room's sound muffled), how many of
+## 5-3: held in a bubble frog's giant bubble (KsBubblefrog: its film round your view, the room's sound muffled), how many of
 ## your shots still pop it
 const TRAP_LINE := "비눗방울 안 · %d발 더 쏘면 터짐"
-## the toy room's status line: a little under the top, and (5-4) under the matryoshka's bar while it shows
+## the toy room's status line: a little under the top, and (5-3) under the matryoshka's bar while it shows
 func status_y(s: Vector2, touch: bool) -> float:
 	var y := s.y * 0.23
 	if toy.boss_v > 0.0: y = maxf(y, (ToyHud.layout(s, touch, m.safe_in if touch else ToyHud.NONE).boss as Rect2).end.y + 6.0)
@@ -564,7 +564,7 @@ func _status(pl: Player, g: Game, touch: bool) -> String:
 	if g.tm != null and pl.out and not g.ended: return g.tm.mode.status() if pl.held else ("장난감 상자 안 · %d초 뒤 다시 출동" % ceili(g.tm.down_t) if g.tm.down_why == "box" else "쓰러짐 · %d초 뒤 다시 출동" % ceili(g.tm.down_t))
 	if pl.stun_t > 0.0: return "기절 %.1f" % pl.stun_t
 	if pl.fear_t > 0.0: return "공포 %.1f" % pl.fear_t
-	if g.stage == Store.ST_TOY_LIVING and pl.held and not LivingFoes.trap.is_empty():   # (5-4: in a bubble frog's giant bubble, 1.90.0)
+	if g.stage == Store.ST_TOY_LIVING and pl.held and not LivingFoes.trap.is_empty():   # (5-3: in a bubble frog's giant bubble, 1.90.0)
 		var tl: Dictionary = KsBubblefrog.trap_left(LivingFoes.tf)
 		if not tl.is_empty(): return TRAP_LINE % int(tl.shots)
 	if pl.toss_on: return "공중으로 날아가는 중"

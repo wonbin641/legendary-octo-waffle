@@ -19,15 +19,13 @@ const N := Vector3i(70, 46, 70)
 const REACH := 16.0
 const PATH := "res://data/room_light.res"
 const KITCHEN_PATH := "res://data/kitchen_light.res"   # (1.87.0: 5-1's kitchen, on the same grid)
-const YARD_PATH := "res://data/yard_light.res"         # (1.88.0: 5-2's yard, on the same grid: under the open sky)
-const BATH_PATH := "res://data/bath_light.res"         # (1.89.0: 5-3's bathroom, on the same grid)
-const LIVING_PATH := "res://data/living_light.res"     # (1.90.0: 5-4's living room, on the same grid)
-## the map whose light is read (RoomArt.use sets it): "room", "kitchen", "yard", "bathroom" or "living"
+const BATH_PATH := "res://data/bath_light.res"         # (1.89.0: 5-2's bathroom, 5-3's till 1.92.0, on the same grid)
+const LIVING_PATH := "res://data/living_light.res"     # (1.90.0: 5-3's living room, on the same grid)
+## the map whose light is read (RoomArt.use sets it): "room", "kitchen", "bathroom" or "living" ("yard" too from 1.88.0 till it went, 1.92.0)
 static var map := "room"
 static func path_of(m: String) -> String:
 	match m:
 		"kitchen": return KITCHEN_PATH
-		"yard": return YARD_PATH
 		"bathroom": return BATH_PATH
 		"living": return LIVING_PATH
 	return PATH

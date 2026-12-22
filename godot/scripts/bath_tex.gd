@@ -1,7 +1,7 @@
 class_name BathTex
 extends RefCounted
-## The pictures stage 5-3's bathroom is painted with (1.89.0, BathArt), made when first wanted and kept, as the room's, the
-## kitchen's and the yard's are (RoomTex, KitchenTex, YardTex): the porcelain floor tiles, the glazed wall tiles, the glass
+## The pictures stage 5-2's bathroom (5-3 until 1.92.0) is painted with (1.89.0, BathArt), made when first wanted and kept, as
+## the room's and the kitchen's are (RoomTex, KitchenTex): the porcelain floor tiles, the glazed wall tiles, the glass
 ## mosaic, the towels' terry, bamboo, wicker, the bath's milky water and the suds on it, the steam over it, the shower's glass
 ## screen, the frosted window and the mirror. Drawn with the engine's own image calls and a few small loops (a few hundredths of
 ## a second each). By the glare rule (stage 5 is not to dazzle: aim.tscn) none of the opaque ones is near white.
@@ -26,7 +26,7 @@ static func _floor_tile() -> ImageTexture:
 		for b in 4: img.fill_rect(Rect2i(a * t, b * t, t, t), base.lerp(Color("948f84") if R.randf() < 0.5 else Color("b5b0a4"), R.randf_range(0.0, 0.5)))
 	KitchenTex._over(img, RoomTex.noise(n, n, 1.0, 192, 0.028, 4), 34)
 	KitchenTex._over(img, RoomTex.noise(n, n, 1.0, 193, 0.16, 2), 18)
-	YardTex._mix(img, RoomTex.noise(n, n, 3.0, 194, 0.05, 3, 20.0), Color("c4beb1"), 0.6, 0.85, 0.35)   # (its veins, faint)
+	RoomTex.mix(img, RoomTex.noise(n, n, 3.0, 194, 0.05, 3, 20.0), Color("c4beb1"), 0.6, 0.85, 0.35)   # (its veins, faint)
 	for i in 900:   # (its grains)
 		var x := R.randi() % n; var y := R.randi() % n; var c := img.get_pixel(x, y)
 		img.set_pixel(x, y, c.darkened(R.randf_range(0.08, 0.22)) if i % 3 != 0 else c.lightened(0.08))
@@ -148,8 +148,8 @@ static func _bathwater() -> ImageTexture:
 	nz.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB; nz.domain_warp_enabled = true; nz.domain_warp_amplitude = 8.0
 	var g := nz.get_seamless_image(n, n, false, false, 0.1, true); g.convert(Image.FORMAT_RGBA8)
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8); img.fill(Color("6fb1b4"))
-	YardTex._mix(img, RoomTex.noise(n, n, 1.0, 205, 0.03, 3), Color("9ccdcb"), 0.45, 0.8, 0.6)   # (milky clouds)
-	YardTex._mix(img, g, Color("c4e1dd"), 0.6, 0.95, 0.7)
+	RoomTex.mix(img, RoomTex.noise(n, n, 1.0, 205, 0.03, 3), Color("9ccdcb"), 0.45, 0.8, 0.6)   # (milky clouds)
+	RoomTex.mix(img, g, Color("c4e1dd"), 0.6, 0.95, 0.7)
 	return _done(img)
 
 static func suds() -> ImageTexture: return RoomTex._keep("b_suds", func() -> ImageTexture: return _suds())

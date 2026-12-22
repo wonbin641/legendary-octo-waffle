@@ -202,7 +202,7 @@ func music_together(streams: Array) -> float:
 	return MUSIC_LEAD if _web.togetherMusic(",".join(ids), MUSIC_LEAD) else 0.0
 
 ## the moment this frame's music layers begin at on the web (WEB_MIX's musicMoment): the audio clock the game's music read
-## as the frame began, and its lead (1.90.0: stage 5-4's waltz, whose clock the room's toys keep)
+## as the frame began, and its lead (1.90.0: stage 5-3's waltz, whose clock the room's toys keep)
 func music_moment(at: float) -> void:
 	if _web != null: _web.musicMoment(at)
 

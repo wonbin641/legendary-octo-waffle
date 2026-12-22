@@ -1,5 +1,5 @@
 extends Node
-## Stage 5-4's balance (1.90.0; the owner's guide for the living room, 6.13 and 11.3: L-34 to L-36). Three bots play the
+## Stage 5-3's balance (1.90.0, 5-4's till 1.92.0; the owner's guide for the living room, 6.13 and 11.3: L-34 to L-36). Three bots play the
 ## living room in the real game, each on three seeds, every run in a game of its own (this scene again, with
 ## "-- --one=<bot> <seed>"; a few at once, as tests/fight.gd's pieces):
 ##   skilled   0.5° of wobble in the hands, 0.25 s to react, shoots the weak parts when they are open (a tumbler's base at its

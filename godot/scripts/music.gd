@@ -29,7 +29,7 @@ extends Node
 ## your health, the enemies left and the blasts about you do not move it (before 1.51.0 they did: the loop's stems went and
 ## came back with the fight, a filter followed your health and the enemies left, a hurt or a blast ducked it).
 ##
-## Stage 5-4 (the living room at dusk, 1.90.0, the owner's guide §7) has its own: "the grandfather clock's waltz"
+## Stage 5-3 (the living room at dusk, 1.90.0, the owner's guide §7) has its own: "the grandfather clock's waltz"
 ## (tools/make_living_music.py), G major in three at 180 beats a minute (a bar a second), 32 bars. Its six layers (the music
 ## box, the waltz's oom-pah-pah, the clock's tick, the tune, the strings, the war band) go round together as the march's do,
 ## their levels set by the state (L_MIX: the first seconds, walking about, under cover, a fight) and by the nearest ballerina
@@ -123,7 +123,7 @@ var y_on := false            # the song is the music heard (or fading out)
 var y_fade := 0.0
 var _y_song: AudioStreamPlayer
 
-# stage 5-4's waltz (1.90.0, the owner's guide §7): the living room's set (WaltzClock reads its place)
+# stage 5-3's waltz (1.90.0, the owner's guide §7): the living room's set (WaltzClock reads its place)
 const L_LAYERS := ["box", "waltz", "tick", "melody", "strings", "war"]
 const L_BAR := 1.0; const L_BEAT := 1.0 / 3.0; const L_LOOP := 32.0   # = WaltzClock.BAR, BEAT, LOOP (180 BPM in three, 32 bars)
 const L_MIX := {   # the waltz: each state's level for each layer (a layer not named: 0); make_living_music.py's, number for number
@@ -192,7 +192,7 @@ func _ready() -> void:
 	for i in 2:
 		var p := AudioStreamPlayer.new(); p.bus = "Music"; add_child(p); _shot.push_back(p)
 	for k in LAYERS: level[k] = 0.0
-	# stage 5-4's waltz: its two sets' twelve layers, its lead-in, four for its one-offs, the doll's hum (her set's music box)
+	# stage 5-3's waltz: its two sets' twelve layers, its lead-in, four for its one-offs, the doll's hum (her set's music box)
 	for s: String in _l:
 		for k: String in L_LAYERS: _l[s][k] = _player("%s_%s" % [s, k], true)
 	_l_lead = _player("l_leadin", false)
@@ -258,7 +258,7 @@ func _elapsed() -> float:
 # ---------------- what to play ----------------
 ## once a frame. ctx (from Main): {} for silence; {"what": "lobby"}; or the march's: what = "march", paused, spawn (waiting
 ## to come back), bed (under the bed), near (enemies about you), shots and hp (yours, to feel a fight), ot (the overtime is
-## on), teams (a team mode: the trumpets); or stage 5-4's waltz's: what = "living" (main.gd's living_for: see _living), and
+## on), teams (a team mode: the trumpets); or stage 5-3's waltz's: what = "living" (main.gd's living_for: see _living), and
 ## on its briefing and results "lobby" names its own music box (l_lobby), "strike" its clock's seven strokes there. dt, when
 ## given, stands in for the audio's clock (the tests)
 func update(_frame_dt: float, ctx: Dictionary, dt := -1.0) -> void:
@@ -274,7 +274,7 @@ func update(_frame_dt: float, ctx: Dictionary, dt := -1.0) -> void:
 	if what == "lobby": _lobby_to(str(ctx.get("lobby", "lobby")))
 	_l_after(dt, ctx)
 	var master := GAIN * volume * Snd.volume
-	# the lobby's music box (stage 5-4's own, low, while its set is held; on its results once the record's end and the clock's
+	# the lobby's music box (stage 5-3's own, low, while its set is held; on its results once the record's end and the clock's
 	# strokes are done)
 	var lob := (what == "lobby" and not _l_box_wait) or (what == "living" and _l_held)
 	lobby_fade = move_toward(lobby_fade, (0.4 if what == "living" else 1.0) if lob else 0.0, env_dt / (1.0 if lob else (0.75 if what == "living" else 0.4)))   # (let go: out in 0.3 s)
@@ -293,7 +293,7 @@ func update(_frame_dt: float, ctx: Dictionary, dt := -1.0) -> void:
 		if what != "living": lp = LP_OPEN   # (the waltz keeps its own: under cover, _living)
 		fade = move_toward(fade, 0.0, env_dt / 2.0)
 		if fade <= 0.0: _stop_march()
-	# stage 5-4's waltz: its frame; cleared, the record running down on into the results; anywhere else, gone
+	# stage 5-3's waltz: its frame; cleared, the record running down on into the results; anywhere else, gone
 	if what == "living": _living(dt, env_dt, ctx)
 	elif _l_slow >= 0.0 and what == "lobby": _l_finish(dt)
 	elif l_on or _l_slow >= 0.0: _stop_living()
@@ -306,7 +306,7 @@ func update(_frame_dt: float, ctx: Dictionary, dt := -1.0) -> void:
 	if wm == "yard":   # (stage 1's theme, made ready on the web while the briefing is open)
 		if not _warmed.has(wm): _warmed[wm] = true; _warm([_y_song])
 		_warm_step()
-	if wm == "living":   # (stage 5-4's waltz: its twelve layers, the lead-in and its one-offs, made ready on the web in the briefing)
+	if wm == "living":   # (stage 5-3's waltz: its twelve layers, the lead-in and its one-offs, made ready on the web in the briefing)
 		if not _warmed.has(wm): _warmed[wm] = true; _warm(_l.l.values() + _l.lb.values() + [_l_lead, "l_chime", "l_strike", "l_end"])
 		_warm_step()
 	if what == "realm": _realm(dt, env_dt, ctx)
@@ -341,10 +341,10 @@ func _all() -> Array:
 
 func _start_lobby(ctx := {}) -> void:
 	_say("lobby"); what = "lobby"
-	var box := str(ctx.get("lobby", "lobby")); _lobby_to(box)   # (update plays it: on the results of stage 5-4 once its end is done)
-	if box == "lobby": _warm([_leadin] + _n.values())   # (the march's, under stage 5's briefing; stage 5-4's are its own: "warm")
+	var box := str(ctx.get("lobby", "lobby")); _lobby_to(box)   # (update plays it: on the results of stage 5-3 once its end is done)
+	if box == "lobby": _warm([_leadin] + _n.values())   # (the march's, under stage 5's briefing; stage 5-3's are its own: "warm")
 
-## the briefing's and the results' music box: stage 5's (lobby), or stage 5-4's own (l_lobby, 1.90.0), on the one player
+## the briefing's and the results' music box: stage 5's (lobby), or stage 5-3's own (l_lobby, 1.90.0), on the one player
 func _lobby_to(box: String) -> void:
 	var s := _stream(box, true)
 	if s == null or _lobby.stream == s: return
@@ -498,7 +498,7 @@ func _stop_yard() -> void:
 	if _y_song.playing: _y_song.stop()
 	y_on = false
 
-# ---------------- stage 5-4's waltz ----------------
+# ---------------- stage 5-3's waltz ----------------
 ## the lead-in, and with it (silent) the waltz's six layers three bars before bar 1: they reach it as the lead-in's tock ends
 ## (as _start_match starts the march's under its drum)
 func _start_living() -> void:
@@ -818,7 +818,7 @@ func status() -> Dictionary:
 	for s: String in _r:
 		for i in 4:
 			if _r[s][i].playing: on.push_back("%s_%d" % [s, i + 1])
-	var ids := {}   # (stage 5-4's: each layer's stream as the web's samples know it, for the browser checks)
+	var ids := {}   # (stage 5-3's: each layer's stream as the web's samples know it, for the browser checks)
 	for s: String in _l:
 		for k: String in L_LAYERS:
 			var p: AudioStreamPlayer = _l[s][k]

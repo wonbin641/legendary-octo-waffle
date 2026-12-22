@@ -1,6 +1,6 @@
 class_name WaltzClock
 extends RefCounted
-## Stage 5-4's clock (1.90.0, the owner's guide §6.1.3): the living room's waltz, three beats a bar at 180 beats a minute (a bar
+## Stage 5-3's clock (1.90.0, the owner's guide §6.1.3): the living room's waltz, three beats a bar at 180 beats a minute (a bar
 ## a second, so "bars" and "seconds" read the same here). Every attack in the room falls on a beat of it, most on a bar's first
 ## (its downbeat): the music sets where the beats are (Music.l_time while the living set plays: the room hears what it sees),
 ## play time how long things take (game_t). Store an attack's time as strike_at() and compare it with game_t, never now() plus

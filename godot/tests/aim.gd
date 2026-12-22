@@ -90,8 +90,8 @@ func _ready() -> void:
 	if only == "input": await _input_check()
 	if only == "" or only == "shop": await _shop_check()
 	if only == "" or only == "skill": await _skill_check()
-	if only == "fplus": await _fplus_check(); await _kitchen_glare_check(); await _yard_glare_check(); await _bath_glare_check(); await _living_glare_check(); await _living_tv_check()   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's yard's, 1.88.0, 5-3's bathroom's, 1.89.0, and 5-4's living room's and its television's light, 1.90.0)
-	if only == "toy": await _toy_glare_check(); await _gatling_check(); await _water_check(); await _ruler_check(); await _kitchen_glare_check(); await _yard_glare_check(); await _bath_glare_check(); await _living_glare_check(); await _living_tv_check()   # (as the full run has them, the ruler's after the water gun's; 5-1's kitchen, 1.87.0, 5-2's yard, 1.88.0, 5-3's bathroom, 1.89.0, and 5-4's living room and its television's light, 1.90.0, last)
+	if only == "fplus": await _fplus_check(); await _kitchen_glare_check(); await _bath_glare_check(); await _living_glare_check(); await _living_tv_check()   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's bathroom's, 1.89.0, and 5-3's living room's and its television's light, 1.90.0)
+	if only == "toy": await _toy_glare_check(); await _gatling_check(); await _water_check(); await _ruler_check(); await _kitchen_glare_check(); await _bath_glare_check(); await _living_glare_check(); await _living_tv_check()   # (as the full run has them, the ruler's after the water gun's; 5-1's kitchen, 1.87.0, 5-2's bathroom, 1.89.0, and 5-3's living room and its television's light, 1.90.0, last)
 	if only != "":   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: the 초기화면's, the input's, the shop's, 1.74.0's or stage 5's)
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		_end(); return
@@ -121,8 +121,7 @@ func _ready() -> void:
 	final_check("whatever names no font of its own (a drop-down's list, a tooltip) is drawn in the game's body font, which has the Korean (on the web, with no system fonts behind Godot's own, it came out as boxes)",
 		ThemeDB.fallback_font == main.f_body and main.f_body.has_char("총".unicode_at(0)) and main.f_body.has_char("탄".unicode_at(0)))
 	await _kitchen_glare_check()   # (1.87.0: last of all, so no check before it sees anything else)
-	await _yard_glare_check()   # (1.88.0: after the kitchen's)
-	await _bath_glare_check()   # (1.89.0: after the yard's)
+	await _bath_glare_check()   # (1.89.0: after the kitchen's; the yard's between them, 1.88.0, went in 1.92.0)
 	await _living_glare_check()   # (1.90.0: after the bathroom's)
 	await _living_tv_check()   # (1.90.0: its television's light, L-15)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
@@ -485,38 +484,11 @@ func _kitchen_glare_check() -> void:
 	check("5-1's kitchen is not dazzling either, drawn by %s: from where you come down, on the island, the stove's counter, the fridge's top, the table, the sink's counter and the floor under 3%% of the screen near white, and still a bright kitchen (%% near white, mean brightness)" % how, ok, out)
 	main.to_menu(); await _frames(2)
 
-## 5-2's yard (1.88.0) by the same rule: out under its own sky, the sun on its pale stone, the house's white trim, the
-## cushion and the lettuces, from where you come down, on the terrace, the deck, the shed's lid, the bench, in the sandbox
-## and in the vegetable bed (looking out over the yard: looking down into it is its dark soil), its toys hidden (the yard's
-## light and paint are what is judged). Outdoors, its lawn, its stained fences, the shed's felt lid and the shade under the
-## deck and the bench make it a darker picture than the room's cream walls: its mean brightness is judged against MEAN_YARD
-## (0.34 to 0.54 when it was made, where the room is 0.5 to 0.71). By the renderer it is run with, as the kitchen's; run after it
-const MEAN_YARD := 0.3
-func _yard_glare_check() -> void:
-	Store.settings.toyMode = "sweep"; main.command("start 18"); await _frames(3)
-	if main.state == "cutscene": main.command("skip"); await _frames(3)
-	await _wait(2.0); main.player.invuln = 1e9; main.command("hudoff"); main.enemies.visible = false
-	var out := {}; var ok := true
-	for v: Array in [["start", "0 1.7 58 0 0"], ["terrace", "0 5.7 14 0 -0.05"], ["deck", "-50 12.2 0 -1.5 -0.1"], ["shed lid", "50 12.2 -16 1.5 -0.15"],
-			["bench", "-30 22.7 -60 3.0 -0.3"], ["sandbox", "-50 2.0 50 1.2 -0.1"], ["bed", "48 5.7 16 1.2 -0.05"]]:
-		main.command("cam " + str(v[1])); await _frames(20)
-		var img := get_viewport().get_texture().get_image(); var n := 0; var white := 0; var sum := 0.0
-		for y in range(0, img.get_height(), 4):
-			for x in range(0, img.get_width(), 4):
-				var c := img.get_pixel(x, y); var l := 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; n += 1; sum += l
-				if l > 0.92: white += 1
-		var wf := float(white) / n; var mean := sum / n
-		out[v[0]] = [snappedf(wf * 100.0, 0.1), snappedf(mean, 0.001)]; ok = ok and wf < 0.03 and mean > MEAN_YARD and mean < 0.9
-	main.enemies.visible = true; main.hud.visible = true; main.view.visible = true   # (what hudoff hid)
-	var how := "Forward+ (the computer's)" if RenderingServer.get_current_rendering_method() == "forward_plus" else "the compatibility renderer (the web's)"
-	check("5-2's yard is not dazzling either, drawn by %s: from where you come down, on the terrace, the deck, the shed's lid, the bench, in the sandbox and in the vegetable bed under 3%% of the screen near white, and still a sunny yard (%% near white, mean brightness)" % how, ok, out)
-	main.to_menu(); await _frames(2)
-
-## 5-3's bathroom (1.89.0) by the same rule: its white porcelain, marble and tiles under the window's light (BathArt.WHITE_CAP
+## 5-2's bathroom (1.89.0; 5-3's till 1.92.0) by the same rule: its white porcelain, marble and tiles under the window's light (BathArt.WHITE_CAP
 ## and "marble" among the capped, as the kitchen's paint), from where you come down, on the vanity before the mirror, on the
 ## glass shelf, on the bath's rim over its water, on the shower bench, on the ledge and on the floor, its toys hidden (its light
 ## and paint are what is judged). It is judged against MEAN_BATH (its views were 0.58 to 0.71 on either renderer when it was
-## made, near white on 0.6% at most: as bright as the kitchen). By the renderer it is run with, as the kitchen's; run after the yard's
+## made, near white on 0.6% at most: as bright as the kitchen). By the renderer it is run with, as the kitchen's; run after it
 const MEAN_BATH := 0.4
 func _bath_glare_check() -> void:
 	Store.settings.toyMode = "sweep"; main.command("start 19"); await _frames(3)
@@ -535,10 +507,10 @@ func _bath_glare_check() -> void:
 		out[v[0]] = [snappedf(wf * 100.0, 0.1), snappedf(mean, 0.001)]; ok = ok and wf < 0.03 and mean > MEAN_BATH and mean < 0.9
 	main.enemies.visible = true; main.hud.visible = true; main.view.visible = true   # (what hudoff hid)
 	var how := "Forward+ (the computer's)" if RenderingServer.get_current_rendering_method() == "forward_plus" else "the compatibility renderer (the web's)"
-	check("5-3's bathroom is not dazzling either, drawn by %s: from where you come down, on the vanity, the glass shelf, the bath's rim, the shower bench, the ledge and the floor under 3%% of the screen near white, and still a bright bathroom (%% near white, mean brightness)" % how, ok, out)
+	check("5-2's bathroom is not dazzling either, drawn by %s: from where you come down, on the vanity, the glass shelf, the bath's rim, the shower bench, the ledge and the floor under 3%% of the screen near white, and still a bright bathroom (%% near white, mean brightness)" % how, ok, out)
 	main.to_menu(); await _frames(2)
 
-## 5-4's living room (1.90.0) by the same rule, from the seven places of the guide (download/stage5-4-living-room-guide.md 4.9:
+## 5-3's living room (1.90.0; 5-4's till 1.92.0) by the same rule, from the seven places of the guide (download/stage5-4-living-room-guide.md 4.9:
 ## its LIVING_VIEWS), its toys hidden: a room at dusk, its sun low through the west windows and its walnut, velvet and green
 ## panelling dark, so judged against MEAN_LIVING, lower than the bathroom's (the guide's own floor). Its "start" is the view
 ## coming down on the parachute (30 up over where you land, looking over the sofa): the guide's 1.7 up there is the sofa's back
@@ -563,10 +535,10 @@ func _living_glare_check() -> void:
 		out[v[0]] = [snappedf(wf * 100.0, 0.1), snappedf(mean, 0.001)]; ok = ok and wf < 0.03 and mean > MEAN_LIVING and mean < 0.9
 	main.enemies.visible = true; main.hud.visible = true; main.view.visible = true   # (what hudoff hid)
 	var how := "Forward+ (the computer's)" if RenderingServer.get_current_rendering_method() == "forward_plus" else "the compatibility renderer (the web's)"
-	check("5-4's living room is not dazzling either, drawn by %s: coming down over the sofa, by the west windows into the low sun, before the fireplace, before the television, on the mantel, on the bookshelf and under the media console under 3%% of the screen near white, and still light enough to play in at dusk (%% near white, mean brightness)" % how, ok, out)
+	check("5-3's living room is not dazzling either, drawn by %s: coming down over the sofa, by the west windows into the low sun, before the fireplace, before the television, on the mantel, on the bookshelf and under the media console under 3%% of the screen near white, and still light enough to play in at dusk (%% near white, mean brightness)" % how, ok, out)
 	main.to_menu(); await _frames(2)
 
-## 5-4's television (1.90.0, the owner's guide 4.6, L-15): the light it throws is its cartoon's mean colour, worked out from how
+## 5-3's television (1.90.0, 5-4's till 1.92.0; the owner's guide 4.6, L-15): the light it throws is its cartoon's mean colour, worked out from how
 ## much of it its sea, its sky and its boat are (LivingFx.tv_mean), not drawn again on the CPU. Its shader drawn by itself, the
 ## picture filling a view of its own at the screen's 18.4 x 10, at 0, 12 and 24 bars of the waltz (the dusk the stage has
 ## then): its pixels taken back to the shader's own values (those tv_mean adds up; a grey of 0.5 drawn first tells how this
@@ -597,7 +569,7 @@ func _living_tv_check() -> void:
 		out[int(bars)] = ["picture", pic.snappedf(0.001), "tv_mean", Vector3(want.r, want.g, want.b).snappedf(0.001), "off", snappedf(off, 0.001), "bright", snappedf(mx, 0.001)]
 		ok = ok and off <= 0.05 and mx > 0.05
 	sv.queue_free()
-	check("5-4's television (L-15): the colour of the light it throws (LivingFx.tv_mean, from its sea's, sky's and boat's shares) is its cartoon's: the shader drawn by itself at 0, 12 and 24 bars of the waltz, its mean in the shader's own values within 0.05 on each channel (both scaled to their brightest)", ok, out)
+	check("5-3's television (L-15): the colour of the light it throws (LivingFx.tv_mean, from its sea's, sky's and boat's shares) is its cartoon's: the shader drawn by itself at 0, 12 and 24 bars of the waltz, its mean in the shader's own values within 0.05 on each channel (both scaled to their brightest)", ok, out)
 
 ## stage 5's rubber-band gatling (1.55.0) in the whole game: its band sets off from where the top barrel's tip is drawn; held
 ## down at the floor its bands come to lie there, and they are seen (a band's strip is a few millimetres: Bands draws it no

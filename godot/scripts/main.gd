@@ -144,7 +144,7 @@ func _ready() -> void:
 
 ## a check of a built copy of the game (... --headless -- --smoke): every stage started and played two seconds, then out
 func _smoke() -> void:
-	for st in ["1", "6", "5", "2", "3", "8", "7", "4", "14", "15", "9", "17", "18", "19", "20", "10", "16"]:   # (16: 6-B, the caldera alone with your guns; 17: 5-1, the kitchen; 18: 5-2, the yard; 19: 5-3, the bathroom; 20: 5-4, the living room)
+	for st in ["1", "6", "5", "2", "3", "8", "7", "4", "14", "15", "9", "17", "19", "20", "10", "16"]:   # (16: 6-B, the caldera alone with your guns; 17: 5-1, the kitchen; 19: 5-2, the bathroom; 20: 5-3, the living room; 1.92.0: the yard, 18, gone)
 		command("start " + st); command("sim 2")
 		print("smoke: stage %s %s, %d enemies" % [Store.STAGE_TAG.get(int(st), st), state, enemies.list.size()])
 	var was := ToyMatch.picked()
@@ -1335,7 +1335,7 @@ func _cut_step(dt: float) -> void:
 
 ## the music (scripts/music.gd): stage 5's (the briefing's and the results' music box, the match's march and what it should
 ## follow: waiting to come back, under the bed, enemies about you, your shots and hurts, the last 30 seconds of the clock),
-## stage 6's battles', stage 1's theme (your shots, your health, the enemies left), stage 5-4's waltz (living_for)
+## stage 6's battles', stage 1's theme (your shots, your health, the enemies left), stage 5-3's waltz (living_for)
 var _near_t := 0.0; var _near := 0
 func music_ctx(dt: float) -> Dictionary:
 	var st := "paused" if state == "cont" else state   # (the continue screen: the music held low as paused, the fight not over yet, 1.80.0)
@@ -1366,10 +1366,10 @@ static func yard_for(st: String, sel: int, stage: int, toy: bool, ended: bool):
 	if ended: return {}
 	return {"what": "yard", "paused": st == "paused"}
 
-## stage 5-4's waltz (scripts/music.gd's living set, 1.90.0, the owner's guide §7.5): the briefing's music box (l_lobby; the
+## stage 5-3's waltz (scripts/music.gd's living set, 1.90.0, the owner's guide §7.5): the briefing's music box (l_lobby; the
 ## sets made ready on the web), the set itself in play (held while paused and on the continue screen; running down once the
 ## room is cleared), the music box again on the results (the clock's seven strokes first, won before seven) and once the fall
-## stands. l: the room's word (ToyLiving.music, with your shots and health). null: not stage 5-4's to say
+## stands. l: the room's word (ToyLiving.music, with your shots and health). null: not stage 5-3's to say
 static func living_for(st: String, sel: int, stage: int, ended: bool, won: bool, l: Dictionary):
 	if st == "brief": return {"what": "lobby", "lobby": "l_lobby", "warm": "living"} if sel == Store.ST_TOY_LIVING else null
 	if stage != Store.ST_TOY_LIVING: return null
@@ -1678,7 +1678,7 @@ func command(line: String) -> Dictionary:
 			var bl: Array = enemies.list.filter(func(e): return e.type == "brick")
 			enemies.toys._build_wall(bl[0], Vector2(0, 1))
 		"music":   # the music: how it stands ('music blast': a blast right by you; 'music off', 'music on': none at all, to hear the sounds alone;
-			# 'music hold 1': stage 5-4's set held while paused here too, as the desktop holds it, 'music hold 0' as the web keeps it going: the browser checks' W-02)
+			# 'music hold 1': stage 5-3's set held while paused here too, as the desktop holds it, 'music hold 0' as the web keeps it going: the browser checks' W-02)
 			if a.size() > 1 and a[1] == "blast": Music.blast(Snd.listener)
 			if a.size() > 1 and (a[1] == "off" or a[1] == "on"): Music.off = a[1] == "off"
 			if a.size() > 2 and a[1] == "hold": Music.l_can_hold = a[2] == "1"

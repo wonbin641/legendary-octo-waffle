@@ -1030,7 +1030,7 @@ SOUNDS = {
     'toy_pillow__1': lambda: pillow_flump(5630, 0.9, 0.9),
 }
 SOUNDS.update(UI)   # (after all the rest: their noise their own, the others' as it was)
-# ---- stage 5-4, the living room (seeds 8200-8399: each sound's noise its own, the others' untouched) ----
+# ---- stage 5-3, the living room (5-4 till 1.92.0; seeds 8200-8399: each sound's noise its own, the others' untouched) ----
 # a clamped-free steel tine (a music box's comb): its bending modes at 1, 6.27, 17.55 and 34.39 times the first
 TINE = [(1.0, 1.0, 0.55), (6.267, 0.22, 0.09), (17.547, 0.06, 0.025), (34.39, 0.02, 0.01)]
 def tine(seed, m, g, d=0.0):

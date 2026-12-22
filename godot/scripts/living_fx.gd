@@ -1,6 +1,6 @@
 class_name LivingFx
 extends RefCounted
-## Stage 5-4's living room's light and life (1.90.0, the owner's guide §4.2 to §4.7): the fire's light, its flames, its coals'
+## Stage 5-3's living room's light and life (1.90.0, the owner's guide §4.2 to §4.7): the fire's light, its flames, its coals'
 ## glow and its sparks; the television's cartoon (a paper boat rocking to the waltz) and its light; the arc lamp's pool on the
 ## armchair; the dusk outside the west windows, drawn on a card past the wall as a sky is drawn (by the way you look, so it
 ## never slides as you walk: the guide's card picture would), its light through the panes and the dust in it; the fairy
