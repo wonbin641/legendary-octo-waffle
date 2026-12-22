@@ -509,6 +509,24 @@ func _heat(dt: float) -> void:
 func music() -> Dictionary:
 	return {"what": "realm", "set": mode.music_set(), "stage": mode.music_stage(), "fight": fight_t < 2.0, "breaks": music_break, "duck": duck_t > 0.0, "semis": mode.music_semis()}
 
+## how far along a line from o the first of theirs is, or something they made (3인칭, 1.95.0: what is under the crosshair,
+## View3.look; walls are the asker's)
+func sight(o: Vector3, d: Vector3, far: float) -> float:
+	if me == null: return far
+	for f: Fighter in all:
+		if not f.alive or f.me or f.team == me.team: continue
+		var t := RealmKit.ray_cyl(o, d, far, f.pos, f.R, f.H)
+		if t >= 0.0: far = minf(far, t)
+	for th: Dictionary in kit.things:
+		if th.team == me.team or float(th.hp) <= 0.0: continue
+		var t := RealmKit.ray_cyl(o, d, far, th.pos, float(th.r), float(th.h))
+		if t >= 0.0: far = minf(far, t)
+	for dc: Dictionary in kit.decoys:
+		if dc.team == me.team: continue
+		var t := RealmKit.ray_cyl(o, d, far, dc.pos, float(dc.R), float(dc.H))
+		if t >= 0.0: far = minf(far, t)
+	return far
+
 ## you: where the player is, into your fighter
 func _you_in() -> void:
 	if me == null or player == null: return

@@ -866,7 +866,7 @@ func _draw_stars() -> void:
 		_star_mm = MultiMeshInstance3D.new(); _star_mm.material_override = MiteArt.star_mat(); _star_mm.custom_aabb = AABB(Vector3(-200, -40, -300), Vector3(400, 120, 400)); _star_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; R.en.add_child(_star_mm)
 		var q := QuadMesh.new(); q.size = Vector2.ONE * float(STAR.size); _star_mm.set_meta("quad", q)
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = _star_mm.get_meta("quad"); mm.instance_count = stars.size()
-	var cam: Camera3D = R.en.cam; var cb := cam.global_basis if cam != null else Basis.IDENTITY; var spin := Time.get_ticks_msec() / 1000.0 * 4.0
+	var cam: Camera3D = R.en.seer(); var cb := cam.global_basis if cam != null else Basis.IDENTITY; var spin := Time.get_ticks_msec() / 1000.0 * 4.0
 	for i in stars.size():
 		var t: Dictionary = stars[i]
 		mm.set_instance_transform(i, Transform3D(cb * Basis(Vector3.BACK, spin + i * 0.7), t.p)); mm.set_instance_color(i, t.c)

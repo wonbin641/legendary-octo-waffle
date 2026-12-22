@@ -171,6 +171,7 @@ func throw_start(k: String) -> bool:
 ## goes back to where it was. In the order they fell; not one behind a wall, out of the gun's reach, or more than 70 degrees
 ## off where you look; not with the grenade launcher or the rocket; while you reload or change guns it waits, as long as the
 ## body lies there
+var aim_at := Callable()   # (a place) -> the yaw and pitch that put the crosshair on it, or Vector2.INF: from your eye (View3.aim_from)
 var _cs = null; var _cs_phase := ""; var _cs_t := 0.0; var _cs_from := Vector2.ZERO; var _cs_home := Vector2.ZERO   # (yaw, pitch)
 const CS_TURN := 0.16; const CS_BACK := 0.18
 func _corpse_shot(dt: float) -> void:
@@ -216,6 +217,9 @@ func _cs_sees(e) -> bool:
 	return v.length() <= float(w().range) and v.normalized().dot(-cam.global_basis.z) > cos(deg_to_rad(70.0)) and Phys.line_of_sight(o, c)
 ## the yaw and pitch that look at the body
 func _cs_aim(e) -> Vector2:
+	if aim_at.is_valid():   # (3인칭, 1.95.0: the camera behind you turned so that its crosshair comes onto the body)
+		var q: Vector2 = aim_at.call(_cs_point(e))
+		if q.is_finite(): return q
 	var v := _cs_point(e) - cam.global_position; var l := maxf(v.length(), 0.001)
 	return Vector2(atan2(-v.x, -v.z), clampf(asin(clampf(v.y / l, -1.0, 1.0)), -1.5, 1.5))
 

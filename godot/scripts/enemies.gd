@@ -306,6 +306,26 @@ func raycast(o: Vector3, d: Vector3, max_t: float):
 	hit.hit_part = r_part; hit.hit_at = Engine.get_process_frames()
 	return {"enemy": hit, "t": best, "mult": r_mult, "weak": r_weak, "bomb": r_bomb, "part": r_part}
 
+## how far along a ray the first living body is (max_t: none nearer): raycast's own answer, but nobody marked as hit by it, and
+## those it goes by far to the side of, or finds behind one nearer, not looked at (3인칭, every frame: View3.look, 1.95.0)
+func sight(o: Vector3, d: Vector3, max_t: float) -> float:
+	var best := max_t; var dl := sqrt(d.x * d.x + d.z * d.z)
+	for e in list:
+		if not e.alive or e.ridden: continue
+		var rc: float = float(e.k.get("reach", 0.0)) if e.toy else 0.0; var w: float = maxf(2.6 * e.scale, e.R + (3.0 if e.toy else 2.0)) + rc; var ex: float = e.pos.x - o.x; var ez: float = e.pos.z - o.z   # (w: farther out than any part of it, however it moves: the great mite's legs 5.9 m, a tumbler's swing 3.9)
+		if ex * d.x + ez * d.z < -2.0 * e.scale - rc or absf(ex * d.z - ez * d.x) > w * dl or ex * ex + ez * ez > (best + w) * (best + w): continue
+		for p in (e.down_parts if e.downed else e.parts):
+			if p.get("off", false): continue
+			var pr: float = p.r * e.scale; var t := 0.0
+			if p.has("o2"): t = ray_capsule(o, d, part_centre(e, p), part_end(e, p), pr)
+			else:
+				var oc := o - part_centre(e, p); var b := oc.dot(d); var disc := b * b - oc.length_squared() + pr * pr
+				if disc < 0.0: continue
+				t = -b - sqrt(disc)
+				if t < 0.0: t = -b + sqrt(disc)
+			if t > 0.0 and t < best: best = t
+	return best
+
 ## touch aim help: the direction to the body part closest to the line of fire (within max_ang), or null
 func assist(o: Vector3, d: Vector3, max_ang: float, max_dist: float):
 	var best_score := INF; var best = null
@@ -1131,6 +1151,10 @@ func update(dt: float, _time: float) -> void:
 	for e in list:   # stage 2's zombies: their bones to the pose just set (ZombieArt: near every frame, further off less often)
 		if e.zb != null and e.g.visible: e.zb.sync(dt, cxf)
 	update_dying(dt)
+
+## the camera the picture is drawn from: your eye, or in 3인칭 the one behind you (View3.pick, 1.95.0)
+var vcam: Camera3D = null
+func seer() -> Camera3D: return vcam if vcam != null and is_instance_valid(vcam) else cam
 
 ## where you look from: a zombie turns its head to it, and its bones wait while it is behind you
 func _cam_xf() -> Transform3D:

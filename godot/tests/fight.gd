@@ -58,7 +58,7 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, 6-1's swap keys, the toy flamethrower, the toy slingshot's
 # shot, the ruler's swing, falling, the coins' continue screen
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
-	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "swapkeys", "flame", "sling", "ruler", "death", "coin"]
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "swapkeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin"]
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
 # each in a game of its own (1.11.0), most fights pass on all ten (1-2: 7, stage 2: 8, 3-1: 9, 6-2's dwarf: 8), the toy
@@ -87,6 +87,7 @@ func _ready() -> void:
 	var w := one.split(" "); off = int(SEED_SHIFT.get(one, 0))
 	match w[0]:
 		"fight": _fight(int(w[1]))
+		"third": _fight(int(w[1]), true)
 		"realm": _realm(w[1], w[2], float(w[3]))
 		"caldera": _caldera(w[1], w[2], float(w[3]))
 		"plain": _plain(w[1], float(w[2]), w[3] == "end")
@@ -100,6 +101,7 @@ func _ready() -> void:
 		"ruler": _toy_ruler()
 		"death": _death_stops()
 		"coin": _coin_flow()
+		"view3": _view3(w[1])
 		_: check("a piece called " + one, false)
 	var v: Array = watch.verdicts(told)
 	_harness("the piece \"%s\" heard no script error and no engine error that a check did not expect, and told its checks" % one, v[0][1] and v[1][1], "%s; %d checks told" % [watch.said(), told])
@@ -164,10 +166,12 @@ func _let_go() -> void:
 	_fire(false)
 
 # ---- one stage ----
-func _fight(st: int) -> void:
+## (third: the same seen from behind, 3인칭, 1.95.0: the bot brings what it shoots at under the crosshair, as a player would)
+func _fight(st: int, third := false) -> void:
 	seed(7000 + st + off)   # the same fight every run, on every computer: the walking grid's search done whole each time, not a few milliseconds a frame
+	if third: _third(true)
 	main.command("start %d" % st); cur = null; main.game.flow_budget = -1
-	var pl = main.player; var g = main.game; var en = main.enemies
+	var pl = main.player; var g = main.game; var en = main.enemies; var v = main.v3; var seen3 := {"behind": 0, "walls": 0, "red": 0, "hands": 0.0, "under": 0.0, "slid": 0.0}; var foot := [null, null]
 	if st == 7: main.command("stampede")   # 3-1: the siege, the fight that stage is for
 	var hp0: float = pl.hp; var kills0: int = g.kills; var shots0: int = 0; var hits0: int = 0   # the stage starts its counts from nothing
 	var hurt := false; var walked := 0.0; var last := Vector3(pl.pos); var stuck_t := 0.0; var path_t := 0.0; var path := Vector2.ZERO
@@ -186,6 +190,7 @@ func _fight(st: int) -> void:
 		if t != null:
 			var to: Vector3 = _aim_at(t) - eye
 			var want_yaw := atan2(-to.x, -to.z); var want_pitch := asin(clampf(to.y / maxf(to.length(), 0.001), -1.0, 1.0))
+			if third and v.aim_from(eye + to).is_finite(): var q: Vector2 = v.aim_from(eye + to); want_yaw = q.x; want_pitch = q.y
 			var dy: float = wrapf(want_yaw - pl.yaw, -PI, PI); var dp: float = want_pitch - pl.pitch
 			_turn(pl, dy, dp)
 			var err := Vector2(dy, dp).length(); aim_err += err; aim_n += 1
@@ -211,6 +216,7 @@ func _fight(st: int) -> void:
 			if not (ledges and _drop_ahead(pl, 0.0)): _tap(KEY_SPACE)
 		walked += Vector2(pl.pos.x - last.x, pl.pos.z - last.z).length(); last = Vector3(pl.pos)
 		main.tick(DT)
+		if third: main._pose_you(DT); _seen_from_behind(seen3, foot)
 		if st == 2:   # (as the frame after it would)
 			Music.update(DT, main.music_ctx(DT), DT); var is_so := "%s %s" % [Music.z_state, Music.z_set]
 			if heard.is_empty() or heard.back() != is_so: heard.push_back(is_so)
@@ -220,6 +226,11 @@ func _fight(st: int) -> void:
 	_let_go()
 	var kills: int = g.kills - kills0; var shots: int = g.stats.shots - shots0; var hits: int = g.stats.hits - hits0
 	var tag: String = Store.STAGE_TAG[st]
+	if third:
+		check("stage %s in 3인칭: the same bot, aiming by the crosshair of the camera behind it, walks, hits and kills as many as it must in 1인칭 (%d at least), and is hurt; all the while the camera is in no wall, each foot the hero puts down stays where it stands, none of its joints goes under the floor, and its hands stay on the gun (3 cm, but for the moment a hit jerks it)" % [tag, MIN_KILLS[st]],
+			walked > 1.0 and shots > 0 and hits > 0 and kills >= int(MIN_KILLS[st]) and hurt and seen3.behind > ticks * 0.7 and seen3.walls == 0 and seen3.slid < 0.001 and seen3.under > -0.03 and seen3.hands < 0.03,
+			{"seconds": snappedf(ticks * DT, 0.1), "walked": snappedf(walked, 0.1), "shots": shots, "hits": hits, "kills": kills, "hurt": hurt, "hp": snappedf(pl.hp, 1.0), "aim_error": snappedf(aim_err / maxi(aim_n, 1), 0.001), "ticks": ticks, "seen": seen3})
+		main.command("menu"); return
 	var want: Array = MOMENTS.get(st, [])
 	check("stage %s: the bot walks, aims, fires and kills (%d at least) through the game's own input, the enemies hurt it: its health, a bite or poison got through, which no invincibility lets (1.76.1, the bug notes' 51: it had looked again at the switch the test turned off)%s" % [tag, int(MIN_KILLS[st]), (", and " + " · ".join(want)) if not want.is_empty() else ""],
 		walked > 1.0 and shots > 0 and hits > 0 and kills >= int(MIN_KILLS[st]) and hurt and want.all(func(k): return moments.has(k)),
@@ -426,6 +437,21 @@ func _realm_keys() -> void:
 	check("stage 6-1's battle keys through the game's own input: B opens the rune altar in the preparation and B shuts it; the left button fires (the dwarf's cannon), R loads, the right button throws the grenade, Shift dashes, Q (or G) throws a bomb, V and the mouse's back button cut with the dagger, F holds it up, X calls the ultimate",
 		opened and shut and blasted and loading and grenade and dashed and threw and cut and cut2 and parried and ult, [opened, shut, blasted, loading, grenade, dashed, threw, cut, cut2, parried, ult])
 	_let_go(); Store.settings.realmMode = "solo"; main.command("menu")
+
+## what the camera behind you has seen, a step at a time: how often it was there, how often in a wall, how often something it saw
+## past stood in a shot's way; how far a hand was ever off the gun, a joint of the hero's under the floor, a foot put down off its place
+func _seen_from_behind(q: Dictionary, foot: Array) -> void:
+	var v = main.v3; var h: Hero = v.hero
+	if not v.up_now: foot[0] = null; foot[1] = null; return
+	q.behind += 1; q.walls += 1 if _cam_in_wall(v.cam) else 0; q.red += 1 if v.miss.is_finite() else 0
+	for i in 2:
+		if h.grips[i] != null and float(h._swap[i]) <= 0.0 and main.guns.reload_t <= 0.0 and main.guns.throws.kind == "" and not main.game.inject_on and main.player.since_hurt > 0.4: q.hands = maxf(q.hands, h.palm(i).origin.distance_to(h.grips[i][0]))
+		var f: Hero.Foot = h.ft[i]
+		if not f.on: foot[i] = null; continue
+		if foot[i] != null and h.how == "feet": q.slid = maxf(q.slid, f.p.distance_to(foot[i]))
+		foot[i] = f.p
+	if h.how == "feet":
+		for b in HeroArt.NB: q.under = minf(q.under, h.P[b].y)
 
 ## the moments each stage is built round, as they come (kept once seen): a cage opening, the siege, a door of the ship
 ## sliding open, an antidote going in, the toy room's match under way
@@ -644,3 +670,236 @@ func _path_to_nearest(en, pl) -> Vector2:
 	Phys.update_flow(pl.pos.x, pl.pos.z)
 	if f == Vector2.ZERO: f = Vector2(best.pos.x - pl.pos.x, best.pos.z - pl.pos.z).normalized()
 	return f
+
+# ---- 3인칭 (1.95.0, the owner's C-3: "3인칭으로도 바꿀수있게하고"): the whole game seen from behind you ----
+## the game's own frames, as a screen would have it run them
+func _frames(n: int, dt := DT) -> void:
+	for i in n: main._process(dt)
+
+## nobody about: every enemy far off, and you out of harm's way
+func _alone() -> void:
+	Store.settings.dev = true; Store.settings.god = true
+	for e in main.enemies.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
+
+func _third(on: bool, kind := "man") -> void:
+	Store.settings.view3 = on; Store.settings.hero = kind; main.v3.choose(on, kind); main.v3.begin()
+
+func _stand(at: Vector3, yaw: float, pitch: float) -> void:
+	var pl = main.player; pl.pos = at; pl.vel = Vector3.ZERO; pl.yaw = yaw; pl.pitch = pitch; pl.grounded = true; main.v3.begin()
+
+## places you can walk to from where the stage starts, picked over its walking grid
+func _spots(rng: RandomNumberGenerator, n: int) -> Array:
+	var pl = main.player; Phys.update_flow(pl.pos.x, pl.pos.z); var y0: float = pl.pos.y; var out: Array = []; var free: Array = []
+	for j in Phys.nav_n:
+		for i in Phys.nav_n:
+			if Phys.nav_dist[(j + 1) * Phys._np + i + 1] >= 0: free.push_back(Vector2((i + 0.5) * Phys.nav_cs - Phys.nav_off, (j + 0.5) * Phys.nav_cs - Phys.nav_off))
+	for t in n * 30:
+		if out.size() >= n: break
+		var c: Vector2 = free[rng.randi() % free.size()] + Vector2(rng.randf_range(-0.45, 0.45), rng.randf_range(-0.45, 0.45)) * Phys.nav_cs; var y := Phys.ground_at(c.x, y0 + 0.4, c.y, 0.34)
+		if absf(y - y0) < 0.6 and Phys.collide_at(c.x, y + 0.02, c.y, 0.35, 1.7) == null: out.push_back(Vector3(c.x, y, c.y))
+	return out
+
+func _view3(what: String) -> void:
+	match what:
+		"camera": _v3_camera()
+		"hands": _v3_hands()
+		"keys": _v3_keys()
+		"places": _v3_places()
+
+## down on the ground (stage 5's rooms let you in under a parachute)
+func _landed() -> void:
+	for i in 260:
+		if main.player.grounded and not main.player.chute and i > 3: break
+		_frames(1)
+	_frames(10)
+
+func _in_wall(p: Vector3) -> bool: return Phys.box_at(p.x, p.z, 0.002, p.y - 0.002, p.y + 0.002)
+## the camera itself, or a corner of the picture just before it, in a wall or under the floor
+func _cam_in_wall(c: Camera3D) -> bool:
+	var h := c.near * tan(deg_to_rad(c.fov * 0.5)); var w := h * 1.78
+	for q: Vector3 in [Vector3.ZERO, Vector3(w, h, -c.near), Vector3(-w, h, -c.near), Vector3(w, -h, -c.near), Vector3(-w, -h, -c.near)]:
+		if _in_wall(c.transform * q): return true
+	return Phys.ground_at(c.position.x, c.position.y, c.position.z, 0.02) > c.position.y - 0.05
+
+## the camera behind you at places picked at random in ten stages, looking anywhere: out of the walls, and the shot where the
+## crosshair is; with your back to a wall there is no room for it, and the picture is your own eye's
+func _v3_camera() -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = 1950; var said: Array = []; var n := 0; var walls: Array = []; var wrong: Array = []; var off := 0.0; var past := 0; var tights := 0; var tight_bad: Array = []; var few: Array = []
+	for st: int in [1, 2, 3, 4, 9, 14, 15, 17, 19, 20]:
+		main.command("start %d" % st); _alone(); _third(true); _landed(); var v = main.v3; var pl = main.player; var spots := _spots(rng, 60); var tight := 0
+		if spots.size() < 60: few.push_back([st, spots.size()])
+		for at: Vector3 in spots:
+			_stand(at, rng.randf_range(-PI, PI), rng.randf_range(-0.75, 0.6)); _alone(); _frames(5); n += 1; var where := [st, at.snapped(Vector3(0.1, 0.1, 0.1)), snappedf(pl.yaw, 0.01), snappedf(pl.pitch, 0.01)]
+			# how much room there is behind the shoulder it looks over
+			var B := View3.turn(pl.yaw, pl.pitch); var S: Vector3 = v.top + B.x * v._ofs.x + B.y * v._ofs.y
+			if not v.up_now:
+				tight += 1; S = pl.pos + Vector3(0, pl.eye, 0)
+				if not [0.0, 0.2, 0.54].any(func(x: float) -> bool: return Phys.raycast_static(S + B.x * x, B.z, 1.1)): tight_bad.push_back(where)
+				continue
+			var c: Vector3 = v.cam.position; var f: Vector3 = -v.cam.basis.z; var eye: Vector3 = main.cam.position; var d: Vector3 = -main.cam.basis.z
+			if _cam_in_wall(v.cam): walls.push_back(where)
+			off = maxf(off, maxf(f.angle_to(v.aim - c), d.angle_to(v.aim - eye)))
+			# the shot's own way, from the eye: to what the crosshair lies on, or stopped before it by something the camera sees past
+			var l := eye.distance_to(v.aim); var t := 200.0
+			if Phys.raycast_static(eye, d, 200.0): t = Phys.rh_t
+			if S.distance_to(v.aim) < 0.91: continue   # (the crosshair on a wall within arm's reach: a shot goes into that wall)
+			var short := t < l - 0.35
+			if short: past += 1
+			if absf(t - (l - 0.35)) > 0.03 and (short != v.miss.is_finite() or (short and v.miss.distance_to(eye + d * t) > 0.02)): wrong.push_back(where)
+		said.push_back([st, tight]); tights += tight
+	check("3인칭: at 60 places picked at random in each of ten stages, looking any way: the camera behind you (its near corners too) is in no wall, between no cage's bars and under no floor; where there is too little room behind you the picture is your own eye's, and nowhere else",
+		n == 600 and few.is_empty() and walls.is_empty() and tight_bad.is_empty() and tights < 60, [walls.slice(0, 4), tight_bad.slice(0, 4), said, few])
+	check("3인칭: what is under the crosshair there is what your eye is turned to and a shot goes to (within a hundredth of a degree); where something close by stops the shot that the camera sees past, that is known, for the red cross",
+		off < 0.00018 and wrong.is_empty() and past > 0, [snappedf(rad_to_deg(off), 0.00001), wrong.slice(0, 4), past])
+	# your back to a wall, and a step away from it
+	main.command("start 1"); _alone(); _third(true); _landed(); var v = main.v3; var pl = main.player; var back := 0; var out := 0; var tried := 0
+	for at0: Vector3 in _spots(rng, 600):
+		if tried >= 12: break
+		for a in 8:
+			var yaw := a * PI / 4.0; var B := View3.turn(yaw, 0.0); var E := at0 + Vector3(0, pl.eye, 0)
+			if not Phys.raycast_static(E, B.z, 1.2): continue
+			var at := at0 + B.z * (Phys.rh_t - 0.37); E = at + Vector3(0, pl.eye, 0)   # (right back against it; not the yard's outer fence, which you do not come nearer to than a metre)
+			if maxf(absf(at.x), absf(at.z)) > Phys.HALF - 0.4 or Phys.collide_at(at.x, at.y + 0.02, at.z, 0.35, 1.7) != null or not Phys.raycast_static(E + B.x * 0.54 + B.y * 0.16, B.z, 0.42) or Phys.raycast_static(E, B.x, 1.2) or Phys.raycast_static(E, -B.z, 3.0) or Phys.collide_at(at.x - B.z.x * 1.6, at.y + 0.02, at.z - B.z.z * 1.6, 0.35, 1.7) != null: continue
+			tried += 1; _stand(at, yaw, 0.0); _frames(14); back += 1 if not v.up_now and v.k == 0.0 and main.vcam == main.cam else 0
+			pl.pos = at - B.z * 1.6; _frames(24); out += 1 if v.up_now and v.k == 1.0 and main.vcam == v.cam else 0
+			break
+	check("3인칭: with your back to a wall the picture goes to your own eye's, and out again behind you a step away from it", tried >= 6 and back == tried and out == tried, [tried, back, out])
+	main.command("menu")
+
+## the weapon in the hero's hands: every gun (stage 1) and every toy (stage 5), him and her: standing, aiming, looking up and
+## down, firing, through a whole reload
+func _v3_hands() -> void:
+	var bad: Array = []; var said := {}; var n := 0
+	for q: Array in [[1, "man"], [1, "woman"], [9, "man"], [9, "woman"]]:
+		main.command("start %d" % q[0]); _alone(); _third(true, q[1]); _landed(); var v = main.v3; var g = main.guns; var pl = main.player; var at := Vector3(pl.pos)
+		for id: String in (Weapons.ORDER + Weapons.PRIZE if q[0] == 1 else Toys.ORDER):
+			if g.slots.find(id) < 0: main.command("gun " + id)
+			else: g.switch_slot(g.slots.find(id))
+			_stand(at, 0.4, 0.0); _alone(); _frames(26); n += 1; var worst := [0.0, 0.0, 0.0]   # (at rest, loading, loading the launcher's muzzle)
+			for part: Array in [["still", 8, 0.0], ["aimed", 16, 0.0], ["up", 14, 0.55], ["down", 14, -0.7], ["shot", 12, 0.0], ["loading", 230, 0.0]]:
+				g.ads_held = part[0] == "aimed"; pl.pitch = part[2]
+				if part[0] == "loading": g.st().mag = 0; g.want_reload()
+				for i in int(part[1]):
+					if part[0] == "shot" and i % 4 == 0: g.cooldown = 0.0; g.fire()
+					if part[0] == "loading" and i > 5 and g.reload_t <= 0.0: break
+					_frames(1)
+					if not v.up_now or (part[0] in ["up", "down", "aimed"] and i < 10): continue   # (a scope is looked through with your own eye; the weapon drawn in as the view turns: a third of a second)
+					if v._hands_on or (v.hero.grips[1] == null and part[0] != "loading"): bad.push_back([q, id, part[0], "nothing in the right hand, or the first person's hands seen"])
+					for h in 2:
+						if v.hero.grips[h] == null or float(v.hero._swap[h]) > 0.0: continue   # (from one hold to the next: 0.16 s)
+						var o: float = v.hero.palm(h).origin.distance_to(v.hero.grips[h][0]); var w := 0 if part[0] != "loading" else 2 if id == "rocket" and q[0] == 1 else 1
+						worst[w] = maxf(worst[w], o)
+			g.ads_held = false; said["%s %s %s" % [q[0], q[1], id]] = worst.map(func(o: float) -> float: return snappedf(o, 0.001))
+			if worst[0] > 0.03 or worst[1] > 0.08 or worst[2] > 0.3: bad.push_back([q, id, worst])
+	check("3인칭: each of the hero's palms is on the weapon where it is held (3 cm at most out), him and her, with all nine guns and all nine toys: standing, aiming, looking up and down, firing; through every reload it goes with the hand that loads (8 cm; the launcher's rocket, pushed in at the muzzle, 30), and the first person's hands are not seen",
+		n == 36 and bad.is_empty(), [bad.slice(0, 6), said])
+	main.command("menu")
+
+## how the hero stands in the picture: [across, up] from the middle, 1 the edge of a screen of 16 to 9; null behind the camera
+func _seen_at(p: Vector3):
+	var c: Camera3D = main.v3.cam; var q := c.global_transform.affine_inverse() * p; var t := tan(deg_to_rad(c.fov * 0.5))
+	return null if q.z > -0.05 else Vector2(q.x / -q.z / (t * 16.0 / 9.0), q.y / -q.z / t)
+
+## a place and a way from it with nothing before you for 18 m, nor to the right of that way
+func _open_way() -> Array:
+	var rng := RandomNumberGenerator.new(); rng.seed = 7
+	for at: Vector3 in _spots(rng, 200):
+		for a in 8:
+			var B := View3.turn(a * PI / 4.0, 0.0); var free := true
+			for h: float in [0.25, 1.0]:
+				for q: Vector3 in [Vector3(-0.5, h, 0), Vector3(0.5, h, 0), Vector3(3.0, h, -8.0), Vector3(6.0, h, -8.0)]: free = free and not Phys.raycast_static(at + B * q, -B.z, 18.0 if q.z == 0.0 else 9.0)
+				free = free and not Phys.raycast_static(at + B * Vector3(0, h, -9.0), B.x, 7.0)
+			if free: return [at, a * PI / 4.0]
+	return [Vector3(0, 0, 60), 0.0]
+
+func _v3_keys() -> void:
+	main.command("start 1"); _alone(); var v = main.v3; var pl = main.player; var g = main.guns; var h: Hero = v.hero
+	_stand(Vector3(0, 0, 60), 0.0, -0.05); _frames(4)
+	# ---- H ----
+	var hit := func() -> Vector3:
+		var o: Vector3 = main.vcam.position; var d: Vector3 = -main.vcam.basis.z
+		return o + d * Phys.rh_t if Phys.raycast_static(o, d, 200.0) else o + d * 200.0
+	var how_ := func() -> Array: return [Store.settings.view3, v.up_now, main.vcam == v.cam, main.picture.follow == main.vcam, h.visible, v._hands_on, v.k]
+	var first: Array = how_.call(); var p0: Vector3 = hit.call(); _tap(KEY_H); var said_3: String = main.hudd.hint_text; var half := 0; var drift := 0.0
+	for i in 10:
+		_frames(1)
+		if v.k > 0.0 and v.k < 1.0: half += 1
+		drift = maxf(drift, (hit.call() as Vector3 - pl.pos).angle_to(p0 - pl.pos))
+	var third: Array = how_.call(); var where = _seen_at(pl.pos + Vector3(0, 1.0, 0))
+	main.pause_game(); _tap(KEY_H); var in_pause := [main.state, Store.settings.view3]; main.resume_game(); main.look_mode = "drag"; g.look_mode = "drag"
+	_tap(KEY_H); var said_1: String = main.hudd.hint_text; _frames(10); var back: Array = how_.call(); drift = maxf(drift, (hit.call() as Vector3 - pl.pos).angle_to(p0 - pl.pos))
+	check("H in a fight goes from 1인칭 to 3인칭 and back (kept in the settings; a word of it on the screen; not while paused): the picture from the camera behind you, the hero in it to the left of the crosshair with the weapon, the first person's hands gone, in a quarter of a second, and what is under the crosshair stays under it (0.3 degrees at most)",
+		first == [false, false, false, true, false, true, 0.0] and third == [true, true, true, true, true, false, 1.0] and back == first and half >= 5 and said_3.begins_with("3인칭") and said_1.begins_with("1인칭") and in_pause == ["paused", true] and where != null and where.x < -0.08 and where.x > -0.6 and absf(where.y) < 0.8 and drift < 0.0053,
+		[first, third, back, half, said_3, said_1, in_pause, where, snappedf(rad_to_deg(drift), 0.001)])
+	# ---- the same steps carry you as far; the hero's own feet sound and print them ----
+	var gone: Array = []; var steps: Array = []; var prints: Array = []; Snd.keep_log = true; var way := _open_way()
+	for on: bool in [false, true]:
+		_third(on); _stand(way[0], way[1], 0.0); _frames(20); var lands: Array = []; var real: Callable = h.on_land
+		h.on_land = func(i: int, at: Vector3, y: float) -> void: lands.push_back(at); real.call(i, at, y)
+		Snd.played.clear(); var made0: int = main.world.prints.made; _key(KEY_W, true); _frames(60); _key(KEY_D, true); _frames(30); _key(KEY_D, false); _key(KEY_W, false); h.on_land = real
+		gone.push_back(Vector3(pl.pos)); steps.push_back([Snd.played.count("step"), lands.size()]); prints.push_back([main.world.prints.made - made0, 0.0 if lands.is_empty() else snappedf(Vector2(main.world.prints.marks.back()[0].x - lands.back().x, main.world.prints.marks.back()[0].z - lands.back().z).length(), 0.001)])
+	Snd.keep_log = false
+	check("3인칭 changes nothing of how you move: the same keys for three seconds bring you to the same place (1 mm); each foot the hero puts down sounds once and leaves its print in stage 1's snow, just where it stands (in 1인칭 your steps sound and print as ever)",
+		gone[0].distance_to(gone[1]) < 0.001 and gone[0].distance_to(way[0]) > 11.0 and int(steps[0][0]) >= 4 and int(steps[0][1]) == 0 and int(steps[1][0]) == int(steps[1][1]) and int(steps[1][1]) >= 6 and int(prints[0][0]) >= 4 and int(prints[1][0]) == int(steps[1][1]) and float(prints[1][1]) < 0.02,
+		[way, gone, steps, prints])
+	# ---- a wall in the way; a scope ----
+	_stand(Vector3(0, 0, 60), 0.0, 0.0); _key(KEY_W, true); var still := 0; var last := Vector3(pl.pos)
+	for i in 300:
+		_frames(1); still = still + 1 if pl.pos.distance_to(last) < 0.001 else 0; last = Vector3(pl.pos)
+		if still > 30: break
+	var against := [still > 30, snappedf(h.vel.length(), 0.01), h.ft[0].on, h.ft[1].on, snappedf(h.sprint, 0.01)]; _key(KEY_W, false)
+	_stand(Vector3(0, 0, 60), 0.0, 0.0); main.command("gun sniper"); _frames(20); var before: bool = v.up_now; g.ads_held = true; _frames(24); var scoped := [v.up_now, main.vcam == main.cam, v.k]; g.ads_held = false; _frames(30); var after: bool = v.up_now
+	main.command("gun rifle"); _frames(20); g.ads_held = true; _frames(24); var near_in := [v.up_now, snappedf(v.dist, 0.01)]; g.ads_held = false; _frames(30)
+	check("walked against a wall the hero stands before it, both feet down, and does not run on the spot; the sniper rifle's scope is looked through with your own eye, let go you are behind the hero again; any other gun aims from nearer over the shoulder",
+		against == [true, 0.0, true, true, 0.0] and before and scoped == [false, true, 0.0] and after and near_in[0] and float(near_in[1]) < View3.HIP.z - 0.8 and v.dist > View3.HIP.z - 0.05, [against, before, scoped, after, near_in, snappedf(v.dist, 0.01)])
+	# ---- somebody between the camera and you ----
+	var e = main.enemies.list[2]; var B: Basis = v.cam.basis; e.pos = pl.pos + Vector3(B.z.x, 0, B.z.z).normalized() * 1.1 + Vector3(B.x.x, 0, B.x.z).normalized() * 0.15; e.g.position = e.pos; _frames(1)
+	var ns: Array = e.g.find_children("*", "VisualInstance3D", true, false); var gone_ := [v._hid.has(e.g), ns.filter(func(x) -> bool: return x.get_layer_mask_value(1)).size(), ns.size() > 3]
+	var o: Vector3 = e.pos + Vector3(0, 1.0, 0) + B.x * 3.0; var r = main.enemies.raycast(o, (e.pos + Vector3(0, 1.0, 0) - o).normalized(), 10.0); var hit_: bool = r != null and r.enemy == e
+	e.pos = pl.pos - Vector3(B.z.x, 0, B.z.z).normalized() * 6.0; e.g.position = e.pos; _frames(1); var there := [v._hid.is_empty(), ns.any(func(x) -> bool: return x.get_layer_mask_value(1))]
+	check("somebody between the camera and you is left out of the picture as long as it stands there, though it is hit as ever; in the picture again once it does not", gone_ == [true, 0, true] and hit_ and there == [true, true], [gone_, hit_, there])
+	# ---- fallen, up again with a coin, fallen for good ----
+	_alone(); Store.settings.god = false; Store.settings.dev = false; Store.save.coin = {"d0": Store.today(), "use": {}}; Store.fix_save(); _stand(Vector3(0, 0, 60), 0.0, 0.0); _frames(20); var stood: float = v.cam.position.y - pl.pos.y
+	pl.hp = 0.0; _frames(1); var st0: String = main.state; var low := 9.0
+	for i in 45:
+		_frames(1)
+		if _cam_in_wall(v.cam): low = -1.0
+		for b in HeroArt.NB: low = minf(low, h.P[b].y)
+	var lies = _seen_at(h.global_transform * h.P[HeroArt.CHEST]); var down := [h.how, h.fall, v.up_now, h.visible, h.P[HeroArt.HIPS].y < 0.2, v._low]; var over: float = v.cam.position.y - pl.pos.y
+	_tap(KEY_SPACE); var up_st: String = main.state; _frames(24); var up := [h.how, h.fall, v.up_now, v._low, v.dist > 2.2, absf(v.cam.position.y - pl.pos.y - stood) < 0.1]
+	_frames(20); pl.hp = 0.0; _frames(20); _tap(KEY_ESCAPE); _frames(60); var dead := [main.state, v.up_now, h.how, h.fall]
+	check("3인칭: fallen, the hero falls and lies on the ground, the camera drawn back over it, the hero to the left of the count and its buttons; a coin and it is on its feet again with the camera behind it; given up, it lies there behind the result",
+		st0 == "cont" and down == ["down", 1.0, true, true, true, 1.0] and lies != null and lies.x < -0.2 and lies.x > -0.95 and lies.y > -0.95 and lies.y < 0.3 and over > 1.0 and low > 0.02 and up_st == "playing" and up == ["feet", 0.0, true, 0.0, true, true] and dead == ["gameover", true, "down", 1.0],
+		[st0, down, lies, snappedf(over, 0.01), snappedf(low, 0.001), up_st, up, dead])
+	main.command("menu"); _frames(2); var menu := [v.up_now, main.vcam == main.cam, main.picture.follow == main.cam, h.visible, v._hands_on]
+	check("the menu after a fight in 3인칭 is seen as ever: the eye's own picture, no hero in it, the first person's hands theirs again", menu == [false, true, true, false, true], menu)
+
+## what else you do in the stages, from behind: on a zebra, a giraffe, an elephant (3-1); under the parachute (5); one of stage
+## 6's peoples, whose own body is seen
+func _v3_places() -> void:
+	main.command("start 7"); _alone(); _third(true); _landed(); var v = main.v3; var pl = main.player; var h: Hero = v.hero; var an = main.enemies.animals; var rode: Array = []; var ok := true
+	for kind: String in ["zebra", "giraffe", "elephant"]:
+		var got = null
+		for e in main.enemies.list:
+			if e.type == kind and e.alive and got == null: got = e
+		if got == null: rode.push_back([kind, "none"]); ok = false; continue
+		got.pos = pl.pos + Vector3(-sin(pl.yaw), 0, -cos(pl.yaw)) * (got.R + 0.9); got.kneel_t = 9.0; pl.grounded = true; _frames(2); an.ride_on(got); _frames(45)
+		var on := [kind, an.m == got, h.how, v.up_now, snappedf(v._stand.distance_to(View3.RIDE[kind]), 0.01), snappedf(h.global_position.y + h.P[HeroArt.HIPS].y - h.saddle.y, 0.01), not _cam_in_wall(v.cam)]
+		an.ride_off(true); got.pos = Vector3(500, 0, 500); _frames(45); on.push_back(h.how); rode.push_back(on)
+		ok = ok and on[1] and on[2] == "ride" and on[3] and float(on[4]) < 0.05 and absf(float(on[5])) < 0.25 and on[6] and on[7] == "feet"
+	check("3인칭: on a zebra's, a giraffe's, an elephant's back the hero sits in the saddle, the camera as much farther back as each is big; down again on its own feet", ok, rode)
+	main.command("start 9"); _alone(); _third(true, "woman"); var fell: Array = []
+	for i in 200:
+		_frames(1)
+		if fell.is_empty() and i == 12: fell = [v.gliding(), h.how, h.canopy != null and h.canopy.visible, h.kind, v.up_now]
+		if pl.grounded and not pl.chute: break
+	_frames(20); var down := [h.how, h.canopy.visible, h.ft[0].on and h.ft[1].on]
+	check("3인칭: into stage 5's rooms the hero comes down hanging under the parachute, and stands on the floor without it", fell == [true, "chute", true, "woman", true] and down == ["feet", false, true], [fell, down])
+	var peoples: Array = []; var ok6 := true; Store.settings.realmMode = "sanctum"
+	for race: String in Races.ORDER:
+		Store.settings.realmRace = race; Store.settings.view3 = false; main.command("start 10"); main.game.rm.ai_off = true; v.choose(false, "man"); v.begin(); _frames(6); var rm = main.game.rm; var look = rm.look
+		var a := [look.third, look.view.visible]; _tap(KEY_H); _frames(12); var b := [look.third, look.view.visible, rm.me.body.has("g") and rm.me.body.g.visible, h.visible, v.up_now]; _tap(KEY_H); _frames(12); var c := [look.third, look.view.visible, v.up_now]
+		peoples.push_back([race, a, b, c]); ok6 = ok6 and a == [0.0, true] and b == [1.0, false, true, false, true] and c == [0.0, true, false]
+	Store.settings.realmMode = "solo"
+	check("H in stage 6: each people's own body is seen from behind (not the hero's), its first person's hands and weapon gone; and back", ok6 and peoples.size() == 4, peoples)
+	main.command("menu")

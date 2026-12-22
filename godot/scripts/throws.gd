@@ -613,7 +613,7 @@ static func blind(tt: float) -> float:
 	return clampf(1.0 - (tt - GROW - HOLD) / (FADE * 0.5), 0.0, 1.0)
 
 func _clouds(dt: float) -> void:
-	var cb := cam.global_basis if cam != null else Basis.IDENTITY
+	var cb := Basis.IDENTITY if cam == null else enemies.seer().global_basis if enemies != null else cam.global_basis
 	for i in range(clouds.size() - 1, -1, -1):
 		var q: Dictionary = clouds[i]; q.t = float(q.t) + dt
 		if float(q.t) >= GROW + HOLD + FADE: (q.mi as Node3D).queue_free(); clouds.remove_at(i); continue

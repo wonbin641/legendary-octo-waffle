@@ -151,11 +151,12 @@ func ceil_at(x: float, y: float, z: float, r: float, h: float) -> float:
 				if b.miny >= lim and b.miny < c: c = b.miny
 	return c
 
-# ray vs static boxes and the ground; the result is left in these
+# ray vs static boxes and the ground; the result is left in these. A cage's bars let it through, as they do a shot, but for a
+# camera that must not go in between them (bars: 3인칭's, 1.95.0)
 var rh_t := 0.0
 var rh_n := Vector3.ZERO
 var rh_box: Box = null
-func raycast_static(o: Vector3, d: Vector3, max_t: float) -> bool:
+func raycast_static(o: Vector3, d: Vector3, max_t: float, bars := false) -> bool:
 	var best := max_t; var hit := false
 	if d.y < -1e-6:
 		var fy := 0.0
@@ -170,7 +171,7 @@ func raycast_static(o: Vector3, d: Vector3, max_t: float) -> bool:
 	var near := query_near(minf(o.x, ex), minf(o.z, ez), maxf(o.x, ex), maxf(o.z, ez))
 	if not trims.is_empty(): near.append_array(trims)   # (the few a shot meets but nothing walks into: _near is made again by the next query)
 	for b in near:
-		if b.grate and not b.glass: continue
+		if b.grate and not b.glass and not bars: continue
 		var t0 := 0.0; var t1 := best; var ax := -1; var sg := 0.0
 		if absf(dx) < 1e-9:
 			if ox < b.minx or ox > b.maxx: continue

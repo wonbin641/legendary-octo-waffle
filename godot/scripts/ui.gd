@@ -170,7 +170,7 @@ func sheet(key: String, title: String, code: String, max_w := 760.0) -> Array:
 func layout() -> void:
 	_layout_maps(); _layout_ask(); _layout_cont()
 	if cur == "over" and ov.has("recs") and ov_most != _over_most(): _over_recs(false)   # (the screen turned or the window sized: as many of the records as it has room for, 1.93.0)
-	_layout_over()
+	_layout_over(); _layout_hero()
 	for key in screens: _size_panel(screens[key])
 	_layout_menu(); _layout_title(); _place_note()
 	if shop_list != null and cur == "shop" and _shop_cols_drawn != shop_cols(): render_shop()   # (the window widened or narrowed past SHOP_WIDE: its rows one or two to a line again)
@@ -205,6 +205,7 @@ func show_screen(key: String) -> void:
 		"coins": render_coins()
 		"coinlog": render_coinlog()
 		"records": render_records()
+		"hero": render_hero()
 		"pause": render_pause()
 		"brief": _brief_gear()   # (back from the layout or the shop: the guns to deploy with, the kit, whether 출동 can be pressed)
 		"over": _over_money()    # (back from the shop: the bag as it is now)
@@ -316,7 +317,7 @@ func _input(e: InputEvent) -> void:
 func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE   # (already in the tree: the offsets must be set too)
 	tac = TacMap.new(); tac.game = game; tac.f_mono = f_mono; tac.f_bold = f_bold
-	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_coins(); _build_coinlog(); _build_records(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask(); _build_cont(); _build_error(); _build_notice()
+	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_coins(); _build_coinlog(); _build_records(); _build_hero(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask(); _build_cont(); _build_error(); _build_notice()
 	resized.connect(layout); layout()
 
 # ================= the 초기화면 (1.68.0, the owner's): the screen the game opens on =================
@@ -728,7 +729,7 @@ func _build_menu() -> void:
 	brand = Control.new(); brand.custom_minimum_size = Vector2(0, 150); rv.add_child(brand); brand.draw.connect(_draw_brand)
 	var items := [["작전", func() -> void: show_screen("menu")], ["상점", func() -> void: shop_ctx = sel; open_sub("shop")], ["무기 편성", func() -> void: open_sub("loadout")],
 		["총기 커스텀", func() -> void: open_sub("custom")], ["도감", func() -> void: open_sub("codex")], ["설정 · 저장", func() -> void: open_sub("settings")], ["연금술 공방", func() -> void: open_sub("workshop")],
-		["코인 상점", open_coins]]   # (1.86.0: the eighth, last so that the rows before keep their places)
+		["코인 상점", open_coins], ["주인공", func() -> void: open_sub("hero")]]   # (1.86.0: the eighth, 1.95.0: the ninth, last so that the rows before keep their places)
 	# (its rows a finger's size, 44 points and up: on a low screen they scroll, 1.66.0)
 	var rs := ScrollContainer.new(); rs.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; rs.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	rs.size_flags_vertical = Control.SIZE_EXPAND_FILL; rs.scroll_deadzone = int(TOUCH_SLOP); rv.add_child(rs); rail.set_meta("scroll", rs)
@@ -810,7 +811,7 @@ func _layout_menu() -> void:
 	var ssb := strip.get_theme_stylebox("panel") as StyleBoxFlat; ssb.content_margin_left = 12.0 + sl; ssb.content_margin_right = 2.0 + sr; ssb.content_margin_top = st
 	strip.position = Vector2.ZERO; strip.size = Vector2(W, top)
 	for lb: Button in strip_links: lb.text = str(lb.get_meta("long" if m == "pc" else "short"))   # (shorter on a phone)
-	mode_chip.text = _mode_chip_text(m == "pc")
+	mode_chip.text = _mode_chip_text(m == "pc"); strip_r.text = _strip_text(); strip.get_child(0).add_theme_constant_override("separation", 8 if m == "portrait" else 14)
 	var small := m != "pc"
 	brand.custom_minimum_size.y = 150.0 if m == "pc" else (44.0 if m == "portrait" else 0.0); brand.visible = m != "phone"; strip_brand.visible = m == "phone"   # (a phone: the name in the top line, 1.65.0)
 	# the rail's rows: 46 on a computer's, 44 to 48 on a phone's (they scroll where seven do not fit, 1.66.0)
@@ -1182,10 +1183,15 @@ func _fit_text(text: String, font: Font, sizes: Array, max_w: float, max_lines: 
 	out[max_lines - 1] = _cut(" ".join(all.slice(max_lines - 1)), font, fmin, max_w)
 	return [fmin, out]
 
+## the bag, the coins (1.80.0) and the stages cleared, at the top line's right end; on a screen held upright the first two alone
+## (1.95.0: with every stage cleared the line ran 18 points off a phone's edge)
+func _strip_text() -> String:
+	if _mode() == "portrait": return "%s  코인 %d" % [Store.won(Store.save.money), Store.coins()]
+	return "가방 %s    코인 %d    클리어 %d / %d" % [Store.won(Store.save.money), Store.coins(), Store.save.cleared.size(), Store.playable().size()]
+
 func refresh_menu() -> void:
 	if strip == null: return
-	var n_clear: int = Store.save.cleared.size()
-	strip_r.text = "가방 %s    코인 %d    클리어 %d / %d" % [Store.won(Store.save.money), Store.coins(), n_clear, Store.playable().size()]   # (the coins: 1.80.0)
+	strip_r.text = _strip_text()
 	var chip := _mode_chip_text(_mode() == "pc")
 	if mode_chip.text != chip: mode_chip.text = chip
 	strip_l.text = "● 7번 야드 관제" + ("  ·  개발자 모드 켜짐" if Store.settings.dev else "") + ("  ·  " + account_badge() if Cloud.enabled() else "")
@@ -1882,7 +1888,7 @@ func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 		if Store.mode() == "easy": var cr0 := hbox(16); cr0.set_meta("easy_row", true); into.add_child(cr0); cr0.add_child(_check("좀비 시체 자동 사격", "easyCorpse", true))
 		into.add_child(lbl("이지모드: 자동 사격(조준선에 적이나 12 m 안의 나무 상자가 오면 저절로 쏨)은 늘 켜져 있고, 좀비 시체 자동 사격(스테이지 2: 서 있는 좀비를 쓰러뜨리면 조준이 저절로 그 시신으로 가서 한 발 쏘고 원래 보던 곳으로 돌아옴)은 끌 수 있습니다. 하드모드: 둘 다 쓸 수 없습니다. 진행 상황(기록, 클리어, 가방의 돈, 무기)은 모드마다 따로입니다."
 			+ ("" if not in_stage else " 모드는 초기화면에서 바꿉니다."), f_body, 12, STEEL, true))
-	_pal_row(into)
+	_pal_row(into); _view_rows(into)
 	if not is_touch:
 		var gr := hbox(10); into.add_child(gr); var gl := lbl("그래픽", f_body, 14, INK); gl.custom_minimum_size = Vector2(96, 0); gr.add_child(gl)
 		var gi := 0
@@ -1928,6 +1934,72 @@ func _pal_row(into: VBoxContainer) -> void:
 	var how := "" if is_touch else (" · 싸우는 중에 " + (Pad.label(JOY_BUTTON_DPAD_LEFT, pad_ps) + "으로" if pad else "T 키로") + "도 바꿈")
 	into.add_child(lbl("협동: 곁에서 따라오며 나를 노리는 적만 쏩니다(내가 맞힌 적부터) · 자율: 혼자 다니며 눈에 띄는 적을 먼저 쏩니다" + how, f_body, 12, STEEL, true))
 
+## 시점 and 주인공 (1.95.0, the owner's: "3인칭으로도 바꿀수있게하고, 주인공 … 3d 모델도 남자,여자 2개"): two buttons each, the
+## one that is on in the amber (_seg_look); in the settings, the pause menu and on the 주인공 screen (render_hero)
+const VIEWS := [[false, "1인칭"], [true, "3인칭"]]
+const HEROES := [["man", "남자"], ["woman", "여자"]]
+func _view_rows(into: VBoxContainer) -> void:
+	_two_row(into, "시점", VIEWS, bool(Store.settings.get("view3", false)), func(v) -> void: set_view(bool(v)))
+	_two_row(into, "주인공", HEROES, str(Store.settings.get("hero", "man")), func(v) -> void: set_hero(str(v)))
+	into.add_child(lbl(view_note(), f_body, 12, STEEL, true))
+func view_note() -> String:
+	return "3인칭: 주인공을 어깨 뒤에서 보며 싸웁니다. 총알은 1인칭과 똑같이 조준선에 맞습니다" + ("" if is_touch else " · 싸우는 중에 H 키로도 바꿈")
+func set_view(third: bool) -> void:
+	Store.settings.view3 = third
+	if Store.settings.get("seen") is Dictionary: Store.settings.seen["view"] = true   # (the once-said word about H is not needed any more: Main._go_play)
+	Store.persist_settings(); on_settings.call()
+func set_hero(kd: String) -> void:
+	Store.settings.hero = kd; Store.persist_settings(); on_settings.call()
+	if hero_pic != null: hero_pic.choose(kd)
+
+## a row of two buttons under one name: `now` is on. Pressed, that one is
+func _two_row(into: Container, name: String, items: Array, now, cb: Callable) -> Control:
+	var r := hbox(8); r.set_meta("two", name); into.add_child(r); var l := lbl(name, f_body, 14, INK); l.custom_minimum_size = Vector2(96, 0); r.add_child(l); var bs: Array = []
+	for it: Array in items:
+		var b := btn(str(it[1]), "ghost"); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.set_meta("is", it[0]); r.add_child(b); bs.push_back(b); _seg_look(b, it[0] == now)
+		b.pressed.connect(func() -> void:
+			cb.call(it[0])
+			for o: Button in bs: _seg_look(o, o == b))
+	return r
+## one of two: on, an amber frame and word over a breath of amber (the window's one filled button stays the way out of it)
+func _seg_look(b: Button, on: bool) -> void:
+	b.set_meta("on", on)
+	for st in ["normal", "hover", "pressed"]:
+		var sb := _box(Color(SODIUM, 0.16 if st == "normal" else 0.26) if on else Color(INK, 0.03 if st == "normal" else 0.12), SODIUM if on else Color(STEEL, 0.45), 2 if on else 1, 8); b.add_theme_stylebox_override(st, sb)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(c, SODIUM if on else INK)
+
+# ================= 주인공 (1.95.0, the owner's): the man and the woman, to look at and to choose from =================
+var hero_cols: BoxContainer; var hero_pic: HeroStage = null; var hero_two: Control
+func _build_hero() -> void:
+	var s := sheet("hero", "주인공 · 남자와 여자", "YRD-07", HERO_W); hero_cols = BoxContainer.new(); hero_cols.vertical = true; hero_cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s[1].add_child(hero_cols)
+	hero_pic = HeroStage.new(); hero_pic.set_meta("font", f_title); hero_pic.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hero_cols.add_child(hero_pic)
+	hero_pic.picked.connect(func(kd: String) -> void:
+		if kd == str(Store.settings.hero): return
+		Snd.play("ui_press"); set_hero(kd); _hero_mark())
+	hero_two = vbox(10); hero_two.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hero_cols.add_child(hero_two)
+	(s[0] as Control).visibility_changed.connect(func() -> void: if not (s[0] as Control).visible: hero_pic.close())
+	var b := btn("완료", "primary", close_sub); b.set_meta("first", true); s[2].add_child(b); s[2].move_child(b, 0); (s[3] as Control).visible = false
+## which of the two buttons is on (one picked in the picture itself)
+func _hero_mark() -> void:
+	for r in hero_two.get_children():
+		if str(r.get_meta("two", "")) != "주인공": continue
+		for b in r.get_children():
+			if b is Button: _seg_look(b, str(b.get_meta("is")) == str(Store.settings.hero))
+func render_hero() -> void:
+	clear(hero_two); hero_pic.calm = calm; _layout_hero()
+	_two_row(hero_two, "주인공", HEROES, str(Store.settings.get("hero", "man")), func(v) -> void: set_hero(str(v)))
+	_two_row(hero_two, "시점", VIEWS, bool(Store.settings.get("view3", false)), func(v) -> void: set_view(bool(v)))
+	hero_two.add_child(lbl(view_note() + " · 그림을 옆으로 끌면 돌려 볼 수 있습니다", f_body, 12, STEEL, true))
+	hero_pic.open(str(Store.settings.get("hero", "man")))
+## their picture over the buttons, as tall as those leave; on a low screen (a phone's) beside them, in a wider window
+const HERO_W := 720.0; const HERO_W2 := 860.0
+func _layout_hero() -> void:
+	if hero_cols == null: return
+	var two: bool = size.y < 520.0 and size.x >= 640.0; hero_cols.vertical = not two; hero_cols.add_theme_constant_override("separation", 18 if two else 10)
+	((screens["hero"] as Control).get_meta("panel") as Control).set_meta("max_w", HERO_W2 if two else HERO_W)
+	hero_pic.custom_minimum_size = Vector2(0, clampf(size.y - 138.0, 150.0, 420.0) if two else clampf(minf(size.y - 296.0, size.x * 1.1), 170.0, 620.0)); hero_pic.size_flags_stretch_ratio = 1.15 if two else 1.0
+	_size_panel(screens["hero"])
+
 ## 1.74.0 (the skill game-detail-bar's 9d and 10): how much the view shakes, the flashes and the motion toned down, and on a computer
 ## the right button and Shift as switches and the whole screen. Kept with the settings (never the save), as the rest
 func _ease_rows(into: VBoxContainer) -> void:
@@ -1972,7 +2044,7 @@ func render_settings() -> void:
 		else: open_dialog("dev")))
 	set_body.add_child(_head("조작법"))
 	set_body.add_child(lbl("왼쪽 방향 패드 이동 (▲ 두 번 눌러 달리기) · 화면을 밀어 조준 · 발사 · 조준 · 장전 · 근접 · 던지기(스테이지 5) · 무기 · 점프" if is_touch else
-		"WASD 이동 · Shift 달리기 · Space 점프 · 마우스 조준 · 좌클릭 발사 · 우클릭 조준 · R 재장전 · V 근접 · G·T·Z 던지기(스테이지 5) · 1-7 무기 · 휠 무기 바꾸기 · Esc 일시정지 · 상점 · F3 FPS 표시", f_body, 13, INK, true))
+		"WASD 이동 · Shift 달리기 · Space 점프 · 마우스 조준 · 좌클릭 발사 · 우클릭 조준 · R 재장전 · V 근접 · G·T·Z 던지기(스테이지 5) · 1-7 무기 · 휠 무기 바꾸기 · H 시점(1인칭·3인칭) · Esc 일시정지 · 상점 · F3 FPS 표시", f_body, 13, INK, true))
 	set_body.add_child(lbl(pad_help(pad_ps), f_body, 13, INK, true))
 	set_body.add_child(_head("링크"))
 	var lk := HFlowContainer.new(); lk.add_theme_constant_override("h_separation", 8); lk.add_theme_constant_override("v_separation", 8); set_body.add_child(lk)

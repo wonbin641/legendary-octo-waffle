@@ -57,7 +57,7 @@ func veil_off() -> void:
 
 ## your side over their heads, the foes shown to you through whatever stands between, what the match is about
 func _marks(ci, rm: Realm, f: Realm.Fighter) -> void:
-	var cam: Camera3D = h.m.cam
+	var cam: Camera3D = h.m.vcam
 	if cam == null: return
 	var room := Rect2(Vector2(-200, -200), ci.size + Vector2(400, 400)); var fm: Font = h.m.f_mono
 	for o: Realm.Fighter in rm.all:

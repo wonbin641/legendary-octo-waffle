@@ -499,7 +499,7 @@ func lmg(id: String, since_shot: float, shots: int, k: float, dt: float, aim: fl
 	# the carrier, the drum, your left hand
 	var hand: Node3D = M.hands[2]; var arm: Node3D = M.hands[3]; var drum: Node3D = M.mag[0]; var hd: Node3D = M.hand_drum
 	var p0: Vector3 = hand.get_meta("p0"); var a0: Vector3 = arm.get_meta("p0")
-	var off_gun := p0 if bool(M.get("fore", false)) else p0 + LMG_AWAY   # (as it fires: on the fore grip, or down out of sight)
+	var off_gun := p0 if bool(M.get("fore", false)) or bool(M.get("third", false)) else p0 + LMG_AWAY   # (as it fires: on the fore grip, or down out of sight; seen from behind, 1.95.0, on the gun)
 	var slide := LmgArt.cycle(since_shot); var hp := off_gun; var mv_p := Vector3.ZERO; var mv_r := Vector3.ZERO
 	drum.transform = Transform3D.IDENTITY; drum.visible = true; hd.visible = false
 	if k >= 0.0:

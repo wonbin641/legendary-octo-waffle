@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """다른 AI(또는 사람)에게 코드 리뷰를 맡길 묶음을 build/review/ 에 만듭니다. 파이썬 표준 라이브러리만 씁니다.
   00_REVIEW.md                    안내 (godot/REVIEW.md: 세 버전이 한 코드라는 것, 버전마다 다른 곳, 읽는 법, 부탁할 점)
-  part00_....md ~ part19_....md   분야별 코드 묶음 (파일마다 경로와 코드 블록; AI에게 하나씩 올리기 좋은 크기)
+  part00_....md ~ part20_....md   분야별 코드 묶음 (파일마다 경로와 코드 블록; AI에게 하나씩 올리기 좋은 크기)
                                   CAP보다 큰 묶음은 함수의 경계에서 잘라 part16_tests_1of4.md처럼 나눕니다
   yarr07-code-review.zip          위의 것들과 소스 트리 (godot/의 코드·장면·설정·시험, tools/의 빌드·소리 도구; 소리·음악·글꼴 같은 바이너리는 뺌)
                                   download/에도 같은 것을 씁니다: GitHub Pages에서 내려받는 주소(README.md)
@@ -75,6 +75,9 @@ PARTS = [
     ('gun_models', '손에 든 총 모델: 스테이지 1~4',
      '손에 든 총 여덟 자루와 부품(gunmodels.gd: 브라우저판의 상자 모델)과 참고 사진대로 다시 만든 모델: 권총(pistolart.gd), 산탄총(sgart.gd), 돌격소총(m4art.gd), 기관단총(smgart.gd), 저격총(sniperart.gd), 유탄 발사기(glart.gd), 기관총(lmgart.gd), 로켓 발사기(rocketart.gd). 그리고 총 둘레의 연기(gunsmoke.gd)와 총구 불꽃(muzzleflash.gd).',
      [S + 'gunmodels.gd', S + 'pistolart.gd', S + 'sgart.gd', S + 'm4art.gd', S + 'smgart.gd', S + 'sniperart.gd', S + 'glart.gd', S + 'lmgart.gd', S + 'rocketart.gd', S + 'gunsmoke.gd', S + 'muzzleflash.gd']),
+    ('third_person_hero', '3인칭과 주인공',
+     '1.95.0에 더한 3인칭 시점과 남녀 주인공. 등 뒤의 카메라, 조준선 아래로 눈을 돌려 1인칭과 똑같은 싸움이 되게 하는 것, 1인칭의 무기를 주인공의 손에 들려 주는 것(view3.gd), 발·손·쓰러지기를 녹화 없이 계산하는 몸짓(hero.gd), 두 모델(heroart.gd: 이 판의 주인이 사진을 주기 전까지의 임시 모델, 뼈 23개), 메인메뉴의 주인공 화면에 서는 그림(herostage.gd).',
+     [S + 'view3.gd', S + 'hero.gd', S + 'heroart.gd', S + 'herostage.gd']),
     ('tests', '시험',
      '자동 시험(run.gd, 브라우저판에서 뽑은 기준 자료와 비교하는 것 포함; 50번 넘게 돌고 한 번도 실패하지 않은 검사는 주인이 부탁할 때만 도는 최종 시험(final/final.gd와 run.gd의 final_check, 조준 시험은 final/final_aim.gd와 aim.gd의 final_check)으로 옮김; 모든 시험이 검사마다 돈 횟수와 실패를 final/ledger.json에 적고(ledger.gd·ledger.js), tools/final_tests.py가 옮길 것을 알려 줌; 1.76.1부터 watch.gd가 엔진의 기록을 들어, 검사가 알리지 않은 스크립트·엔진 오류나 검사를 하나도 알리지 않은 실행을 실패로 함), 스테이지마다 봇이 싸우는 자동 플레이(fight.gd), 휴대폰 크기 창에서 손가락으로 메뉴를 써 보는 시험(touch.gd), 정조준한 총이 조준점을 가리지 않는지 보는 시험(aim.gd), 게임의 계정 코드를 서버에 붙여 보는 것(cloud.gd), 빌드된 웹판의 소리·음악(web_sound.js), 마이작 묶음(web_myzak.js), 터치 판단(web_touch.js) 시험, 계정 서버의 시험(server/test/). run.gd가 커서 이 묶음은 여러 파일로 나뉩니다.',
      ['godot/tests/run.gd', 'godot/tests/final/final.gd', 'tools/final_tests.py', 'godot/tests/ledger.gd', 'godot/tests/ledger.js', 'godot/tests/watch.gd', 'godot/tests/fight.gd', 'godot/tests/touch.gd', 'godot/tests/aim.gd', 'godot/tests/final/final_aim.gd', 'godot/tests/final/final_touch.gd', 'godot/tests/cloud.gd', 'godot/tests/web_sound.js', 'godot/tests/web_myzak.js', 'godot/tests/web_touch.js',

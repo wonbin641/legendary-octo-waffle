@@ -5,7 +5,7 @@ extends Node
 ## box, and on the fire button in a fight. It needs a real window (a phone's size cannot be had headless):
 ## xvfb-run -a -s "-screen 0 2400x1080x24" godot --rendering-driver opengl3 --resolution 2400x1080 --path godot res://tests/touch.tscn
 ## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/touch.tscn -- --only=title; 1.74.0's,
-## the skill game-detail-bar's on the phone: -- --only=skill, after the 초기화면's; 1.93.0's records: -- --only=records, after them too)
+## the skill game-detail-bar's on the phone: -- --only=skill, after the 초기화면's; 1.93.0's records: -- --only=records, after them too; 1.95.0's 3인칭 and the hero: -- --only=view3, the same)
 ## Its final checks (run 50 times or more and never failed: final_check, 1.90.0) are told only by the final test, which runs only when
 ## the owner says "최종 테스트 돌려" or with the full tests of a version whose middle number is a multiple of 30: the same command with res://tests/final/final_touch.tscn (final/README.md)
 
@@ -36,7 +36,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): an error no check expected
 ## fails the run, as does a run that told no check, an --only that names no block of it, or a run that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "skill", "records"]
+const ONLY := ["title", "skill", "records", "view3"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -174,9 +174,10 @@ func _ready() -> void:
 		oo_q == ["dlg", "old_out"] and oo_issues.is_empty() and oo_btns.all(func(r): return (r as Rect2).size.x >= 44.0 and (r as Rect2).size.y >= 44.0) and oo_kept == ["menu", 500, false],
 		[oo_q, oo_issues, oo_btns, oo_kept])
 	Store.save = oo_keep; Store.persist()
-	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args() or "--only=records" in OS.get_cmdline_user_args():   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: here the 초기화면's, or 1.74.0's or 1.93.0's after them)
+	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args() or "--only=records" in OS.get_cmdline_user_args() or "--only=view3" in OS.get_cmdline_user_args():   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: here the 초기화면's, or 1.74.0's or 1.93.0's after them)
 		if "--only=skill" in OS.get_cmdline_user_args(): await _skill_check()
 		if "--only=records" in OS.get_cmdline_user_args(): await _records_check()
+		if "--only=view3" in OS.get_cmdline_user_args(): await _view3_check()
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		_end(); return
 	# the weapon layout from the menu
@@ -520,6 +521,7 @@ func _ready() -> void:
 	ui.sel = 2; ui.refresh_menu()
 	await _skill_check()
 	await _records_check()   # (1.93.0: last, so no check before it sees anything else)
+	await _view3_check()   # (1.95.0: 3인칭 and the hero, after them all)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -606,3 +608,53 @@ func _records_check() -> void:
 	check("1.93.0 on the phone: a clear's result sheet has the stage's records beside its numbers, this clear (a coin used, 3:00) marked 이번 in its place under those without a coin, every row there and in sight without scrolling; nothing off the screen, squeezed, too small for a finger or on another; 메인 메뉴 tapped goes there",
 		r_said.size() == 4 and r_said[0].begins_with("1위 0개 3:32 ") and r_said[1].begins_with("2위 0개 4:05 ") and r_said[2] == "3위 1개 3:00 이번" and r_said[3].begins_with("4위 2개 3:08 ") and r_seen and r_issues.is_empty() and ui.cur == "menu", [r_said, r_seen, r_issues, ui.cur])
 	Store.save = keep; Store.persist(); ui.sel = 1; ui.refresh_menu(); await _frames(2)
+
+## a list drawn up (or down) by the finger until a control of it is in sight; how far it had to be drawn
+func _bring(c: Control) -> int:
+	var sc: ScrollContainer = null; var n: Node = c.get_parent()
+	while n != null and sc == null: sc = n as ScrollContainer; n = n.get_parent()
+	if sc == null: return 0
+	for i in 16:
+		var r := sc.get_global_rect(); var at := c.get_global_rect()
+		if r.grow(1.0).encloses(at): break
+		await _drag(Vector2(r.position.x + 30.0, r.get_center().y), Vector2(0, -90.0 if at.end.y > r.end.y else 90.0)); await get_tree().create_timer(0.5).timeout
+	return sc.scroll_vertical
+
+## 1.95.0 (the owner's: "지금 게임이 1인칭인데 3인칭으로도 바꿀수있게하고, 주인공 캐릭터 3d 모델도 남자,여자 2개") on the phone, all by the
+## finger: 주인공, the last of the 메인메뉴's rail; the two of them beside the buttons; a tap on her picks her, a finger drawn
+## sideways turns them as far as it goes and picks nobody; 3인칭 and 완료. In a fight then the picture is from behind her;
+## the pause's 시점 to 1인칭 and back; the fire button fires and a finger drawn over the screen turns the view, from behind too
+func _view3_check() -> void:
+	var ui = main.ui; var v: View3 = main.v3; var wait := func(t: float) -> void: await get_tree().create_timer(t).timeout
+	main.to_menu(); await _frames(2); var keep: Dictionary = Store.save.duplicate(true); var set_: Dictionary = Store.settings.duplicate(true)
+	Store.settings.view3 = false; Store.settings.hero = "man"; main.apply_settings(); ui.sel = 1; ui.show_screen("menu"); await wait.call(0.4)
+	var row: Button = ui.rail_btns[8]; var drawn: int = await _bring(row); var big: Vector2 = row.get_global_rect().size; await _tap(row.get_global_rect().get_center())
+	for i in 300:
+		if ui.cur == "hero" and ui.hero_pic.men.size() == 2: break
+		await _frames(1)
+	await wait.call(0.6); var P: HeroStage = ui.hero_pic; var r := P.get_global_rect(); var opened: Array = [str(row.get_meta("label")), ui.cur, P.kind, ui.hero_cols.vertical]; var issues: Array = ui.audit()
+	await _tap(r.position + r.size * Vector2(0.72, 0.55)); await _frames(3); var her: Array = [str(Store.settings.hero), P.kind]
+	var from := r.position + r.size * Vector2(0.2, 0.6); await _press(from)
+	for i in 10:
+		var m := InputEventScreenDrag.new(); m.position = (from + Vector2(15.0 * (i + 1), 0)) * K; m.relative = Vector2(15.0, 0) * K; Input.parse_input_event(m); await _frames(1)
+	var turned := P.turn; await _lift(from + Vector2(150.0, 0)); await _frames(3); var after: Array = [str(Store.settings.hero), P.kind]
+	await _tap(_named(ui.screens.hero, "3인칭").get_global_rect().get_center()); await _frames(3); var third: Array = [bool(Store.settings.view3), v.on]
+	await _tap(_named(ui.screens.hero, "완료").get_global_rect().get_center()); await wait.call(0.4)
+	check("1.95.0 (the owner's: 3인칭 as well, and two heroes, a man and a woman) on the phone: 주인공, the last of the 메인메뉴's rail, tapped shows the two beside the buttons, nothing off the screen, squeezed, smaller than a finger or on another; a tap on her picks her; a finger drawn sideways turns them round just as far as it goes and picks nobody; 3인칭 tapped is what is chosen; 완료 back to the 메인메뉴",
+		opened == ["주인공", "hero", "man", false] and big.y >= 44.0 and issues.is_empty() and her == ["woman", "woman"] and absf(turned - 150.0 * HeroStage.DRAG) < 0.12 and after == ["woman", "woman"] and third == [true, true] and ui.cur == "menu",
+		[drawn, big, opened, issues, her, turned, after, third, ui.cur])
+	Store.save.loadout = ["pistol", null, null, null, null, null, null]; main.command("touch"); main.command("start 1"); main.player.invuln = 1e9; await wait.call(0.8)
+	var p_at: Vector2 = main._touch_rects().pause.get_center(); var in_fight: Array = [[v.up_now, v.k >= 1.0, v.hero.visible, v.hero.kind]]; var p_issues: Array = []
+	for word: String in ["1인칭", "3인칭"]:
+		await _tap(p_at); await wait.call(0.4); var b := _named(ui.screens.pause, word); var was: String = main.state
+		if b != null: await _bring(b); p_issues.append_array(ui.audit()); await _tap(b.get_global_rect().get_center())
+		await _frames(2); var go := _named(ui.screens.pause, "계속하기"); await _tap(go.get_global_rect().get_center())
+		for i in 200:
+			if main.state == "playing" and (v.k >= 1.0 if word == "3인칭" else v.k <= 0.0): break
+			await _frames(1)
+		await _frames(2); in_fight.push_back([was, main.state, v.up_now, main.vcam == (v.cam if word == "3인칭" else main.cam), v.hero.visible])
+	var fire: Vector2 = main._touch_buttons().fire[0]; var sh0: int = main.guns.shots; await _press(fire); await wait.call(0.4); await _lift(fire); var shot: int = main.guns.shots - sh0
+	var yaw0: float = main.player.yaw; await _drag(Vector2(ui.size.x * 0.62, ui.size.y * 0.35), Vector2(90, 0)); await _frames(3); var round_ := wrapf(main.player.yaw - yaw0, -PI, PI)
+	check("1.95.0 on the phone: the fight then is seen from behind her; the pause's 시점 (its list drawn up by the finger; nothing off the screen, squeezed, small or on another) to 1인칭 and back to 3인칭; from behind too the fire button fires while held and a finger drawn over the screen turns the view",
+		in_fight == [[true, true, true, "woman"], ["paused", "playing", false, true, false], ["paused", "playing", true, true, true]] and p_issues.is_empty() and shot >= 1 and round_ < -0.05, [in_fight, p_issues, shot, round_])
+	main.to_menu(); Store.save = keep; Store.settings = set_; Store.persist(); Store.persist_settings(); main.apply_settings(); ui.sel = 1; ui.refresh_menu(); await _frames(2)

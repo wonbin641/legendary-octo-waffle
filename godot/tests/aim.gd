@@ -6,7 +6,7 @@ extends Node
 ## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --path godot res://tests/aim.tscn
 ## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/aim.tscn -- --only=title; the input's,
 ## a computer's touch screen and the game pad: -- --only=input; the shop's on a computer's screen: -- --only=shop; 1.74.0's,
-## the skill game-detail-bar's in the whole game: -- --only=skill; 1.93.0's records: -- --only=records; stage 5's room and the toys in your hands, its glare, the
+## the skill game-detail-bar's in the whole game: -- --only=skill; 1.93.0's records: -- --only=records; 1.95.0's 3인칭 and the hero: -- --only=view3; stage 5's room and the toys in your hands, its glare, the
 ## rubber bands, the water and the ruler's wobble, and 5-1's kitchen's glare: -- --only=toy, 1.81.0; the kitchen, 1.87.0). The computer's renderer, Forward+, alone (1.78.0: the smoke
 ## over a wall the muzzle lights; 1.87.0: 5-1's kitchen's glare): ... godot --rendering-driver vulkan ... res://tests/aim.tscn -- --only=fplus (lavapipe will do)
 ## Its final checks (run 50 times or more and never failed: final_check) are told only by the final test, which runs only when
@@ -39,7 +39,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1 and G-3): an error no check
 ## expected fails the run, as does a run that told no check (an --only that names no block of it) or one that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "input", "shop", "skill", "fplus", "toy", "records"]
+const ONLY := ["title", "input", "shop", "skill", "fplus", "toy", "records", "view3"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): told in both modes, not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -91,6 +91,7 @@ func _ready() -> void:
 	if only == "" or only == "shop": await _shop_check()
 	if only == "" or only == "skill": await _skill_check()
 	if only == "records": await _records_check()
+	if only == "view3": await _view3_check()
 	if only == "fplus": await _fplus_check(); await _kitchen_glare_check(); await _bath_glare_check(); await _living_glare_check(); await _living_tv_check()   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's bathroom's, 1.89.0, and 5-3's living room's and its television's light, 1.90.0)
 	if only == "toy": await _toy_glare_check(); await _gatling_check(); await _water_check(); await _ruler_check(); await _kitchen_glare_check(); await _bath_glare_check(); await _living_glare_check(); await _living_tv_check()   # (as the full run has them, the ruler's after the water gun's; 5-1's kitchen, 1.87.0, 5-2's bathroom, 1.89.0, and 5-3's living room and its television's light, 1.90.0, last)
 	if only != "":   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: the 초기화면's, the input's, the shop's, 1.74.0's or stage 5's)
@@ -126,6 +127,7 @@ func _ready() -> void:
 	await _living_glare_check()   # (1.90.0: after the bathroom's)
 	await _living_tv_check()   # (1.90.0: its television's light, L-15)
 	await _records_check()   # (1.93.0: a clear in the whole game and its records; after them all)
+	await _view3_check()   # (1.95.0: 3인칭 and the hero, last)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -1088,3 +1090,75 @@ func _records_check() -> void:
 	check("1.93.0: 메인 메뉴 clicked on the result sheet, the stage's 최고 기록 (코인 0개 · 4:00) clicked there opens its records in the same order, nothing off the screen, squeezed or on another, Esc closes them; a long list of them walked with the keyboard, the list following to keep the row in sight",
 		menu_ == ["menu", 1, "코인 0개 · 4:00"] and opened == ["records", ["1위 0개 4:00 " + day, "2위 0개 5:00 " + day, "3위 1개 3:00 " + day]] and issues.is_empty() and closed == "menu" and walked == [true, true, true] and ui.cur == "menu", [menu_, opened, issues, closed, walked, ui.cur])
 	Store.save = keep; Store.settings.dev = dev; Store.settings.god = god; Store.persist(); ui.sel = 1; ui.refresh_menu(); await _frames(2)
+
+## the share of a part of the screen (0 .. 1 each way) that differs between two pictures
+func _apart(a: Image, b: Image, part: Rect2) -> float:
+	var W := a.get_width(); var H := a.get_height(); var n := 0; var hit := 0
+	for y in range(int(part.position.y * H), int(part.end.y * H), 3):
+		for x in range(int(part.position.x * W), int(part.end.x * W), 3):
+			n += 1; var p := a.get_pixel(x, y); var q := b.get_pixel(x, y)
+			if absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b) > 0.08: hit += 1
+	return snappedf(float(hit) / maxf(1.0, n), 0.0001)
+func _picture() -> Image: return get_viewport().get_texture().get_image()
+## a click at a point of the screen
+func _click_at(at: Vector2) -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down; e.position = at; e.global_position = at
+		get_viewport().push_input(e, true); await _frames()
+
+## 1.95.0 (the owner's: "지금 게임이 1인칭인데 3인칭으로도 바꿀수있게하고, 주인공 캐릭터 3d 모델도 남자,여자 2개"), in the whole game on
+## a computer's screen. H on the keyboard in stage 1: the picture is the camera's behind you, him and then her in it to the left
+## of the crosshair with the gun in hand, and nothing of either on what you aim at, held at the hip or aimed; H again: your own
+## eye's picture, with no hero. The 메인메뉴's 주인공 by the mouse: the two standing side by side, a click on her picks her (she
+## steps forward), a drag turns them and picks nobody, the buttons under them pick him and 3인칭, 완료 closes. Stage 5 cleared
+## in 3인칭: the hero seen from the front in the room beside the result sheet
+func _view3_check() -> void:
+	var ui = main.ui; var v: View3 = main.v3; var keep: Dictionary = Store.save.duplicate(true); var set_: Dictionary = Store.settings.duplicate(true); var pl = main.player
+	Store.settings.dev = true; Store.settings.god = true; Store.save.loadout = ["rifle", "pistol", null, null, null, null, null]; Store.settings.view3 = false; Store.settings.hero = "man"; main.apply_settings()
+	main.command("start 1"); await _wait(0.6); pl.invuln = 1e9; pl.pos = Vector3(0, 0, 60); pl.vel = Vector3.ZERO; pl.yaw = 0.0; pl.pitch = 0.03; main.guns.switch_to("rifle"); await _wait(0.5)
+	var seen: Array = []; var free: Array = []; var none: Array = [main.vcam == main.cam, v.hero != null and not v.hero.visible]
+	for kd: String in HeroArt.KINDS:
+		Store.settings.hero = kd; main.apply_settings()
+		if not v.on: await _key(KEY_H)
+		await _until(func() -> bool: return v.k >= 1.0, 6.0); await _wait(0.4)
+		for aimed: bool in [false, true]:
+			main.guns.ads_held = aimed; await _wait(0.9); pl.yaw = 0.0; pl.pitch = 0.03; await _frames(3); main.hold = true; await _frames(3)
+			var a := _picture(); v.hero.visible = false; main.view.visible = false; await _frames(3); var b := _picture(); v.hero.visible = true; main.view.visible = true; main.hold = false
+			free.push_back(snappedf(_differs(a, b), 0.001)); seen.push_back([main.vcam == v.cam, v.hero.kind, _apart(a, b, Rect2(0.2, 0.1, 0.29, 0.9)), _apart(a, b, Rect2(0.6, 0.0, 0.4, 0.75))])
+		main.guns.ads_held = false; await _wait(0.4)
+	await _key(KEY_H); await _until(func() -> bool: return v.k <= 0.0, 6.0); await _frames(3); var back: Array = [Store.settings.view3, main.vcam == main.cam, v.hero.visible]
+	check("1.95.0 (the owner's: 3인칭 as well): H on the keyboard in stage 1 and the picture is from behind you, him and her in it to the left of the crosshair with the rifle, on nothing you aim at (the middle of the screen the same with the hero as without, at the hip and aimed) and nowhere on the right of the screen above the ground; H again, your own eye's picture with no hero in it",
+		none == [true, true] and seen.size() == 4 and seen[0][1] == "man" and seen[2][1] == "woman" and seen.all(func(q): return q[0] and float(q[2]) > 0.08 and float(q[3]) < 0.002) and free.all(func(q): return q <= 0.01) and back == [false, true, false], [none, seen, free, back])
+	Store.settings.hero = "man"; main.apply_settings()
+	main.to_menu(); ui.sel = 1; ui.refresh_menu(); await _wait(0.4); await _click(ui.rail_btns[8]); await _until(func() -> bool: return ui.cur == "hero" and ui.hero_pic.men.size() == 2, 6.0); await _wait(0.8)
+	var P: HeroStage = ui.hero_pic; var r := P.get_global_rect(); var W: Vector2 = ui.size; var part := func(x0: float, x1: float) -> Rect2: return Rect2((r.position.x + r.size.x * x0) / W.x, r.position.y / W.y, r.size.x * (x1 - x0) / W.x, r.size.y / W.y)
+	var on := func() -> Array: return ui.hero_two.find_children("*", "Button", true, false).filter(func(b): return bool(b.get_meta("on", false))).map(func(b): return (b as Button).text)
+	var first: Array = [ui.cur, P.kind, on.call()]; var issues: Array = ui.audit(); var a1 := _picture()
+	for kd: String in P.men: (P.men[kd] as Hero).visible = false
+	await _frames(3); var b1 := _picture()
+	for kd: String in P.men: (P.men[kd] as Hero).visible = true
+	var both: Array = [_apart(a1, b1, part.call(0.1, 0.5)), _apart(a1, b1, part.call(0.5, 0.9))]
+	await _click_at(r.position + r.size * Vector2(0.72, 0.55)); await _until(func() -> bool: return absf((P.men.woman as Hero).at.z - HeroStage.FRONT) < 0.02 and absf((P.men.man as Hero).at.z - HeroStage.BACK) < 0.02, 12.0)
+	var her: Array = [str(Store.settings.hero), P.kind, on.call(), absf((P.men.woman as Hero).at.z - HeroStage.FRONT) < 0.02, absf((P.men.man as Hero).at.z - HeroStage.BACK) < 0.02]
+	var from := r.position + r.size * Vector2(0.3, 0.6); var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = true; e.position = from; e.global_position = from; get_viewport().push_input(e, true); await _frames()
+	for i in 10:
+		var mo := InputEventMouseMotion.new(); mo.button_mask = MOUSE_BUTTON_MASK_LEFT; mo.position = from + Vector2(18.0 * (i + 1), 0); mo.global_position = mo.position; mo.relative = Vector2(18.0, 0); get_viewport().push_input(mo, true); await _frames(1)
+	var turned := P.turn; var up_ := InputEventMouseButton.new(); up_.button_index = MOUSE_BUTTON_LEFT; up_.pressed = false; up_.position = from + Vector2(180, 0); up_.global_position = up_.position; get_viewport().push_input(up_, true); await _frames(3)
+	var after: String = P.kind
+	await _click(_named(ui.screens.hero, "남자")); await _click(_named(ui.screens.hero, "3인칭")); await _wait(0.3); var by_btn: Array = [str(Store.settings.hero), P.kind, bool(Store.settings.view3), v.on, on.call()]
+	await _click(_named(ui.screens.hero, "완료")); await _wait(0.3)
+	check("1.95.0 (the owner's: \"주인공 캐릭터 3d 모델도 남자,여자 2개\"): the 메인메뉴's 주인공 by the mouse shows the two side by side, nothing off the screen, squeezed or on another; a click on her picks her, she a step forward and he back; a drag turns them round and picks nobody; 남자 and 3인칭 under them clicked are what is chosen; 완료 back to the 메인메뉴",
+		first == ["hero", "man", ["남자", "1인칭"]] and issues.is_empty() and float(both[0]) > 0.08 and float(both[1]) > 0.08 and her == ["woman", "woman", ["여자", "1인칭"], true, true] and turned > 1.5 and after == "woman" and by_btn == ["man", "man", true, true, ["남자", "3인칭"]] and ui.cur == "menu",
+		[first, issues, both, her, turned, after, by_btn, ui.cur])
+	var beside: Array = []
+	for kd: String in HeroArt.KINDS:
+		Store.settings.hero = kd; Store.settings.view3 = true; main.apply_settings()
+		main.command("start 9"); await _frames(4); pl.invuln = 1e9; await _until(func() -> bool: return pl.grounded and not pl.chute, 20.0); await _wait(0.5); main.game.stats.time = 200.0; main.game.finish(); main.game._result_t = 0.05
+		await _until(func() -> bool: return main.state == "gameover", 12.0); await _wait(2.4)
+		var sheet: Rect2 = (ui.screens.over.get_meta("panel") as Control).get_global_rect(); var h: Hero = v.hero; var is_: Array = [main.state, main.game.result, main.vcam == v.cam, h.kind]
+		var head := v.cam.unproject_position(h.at + Vector3(0, 1.8, 0)); var feet := v.cam.unproject_position(h.at); main.set_process(false); await _frames(2)
+		var a2 := _picture(); h.visible = false; await _frames(3); var b2 := _picture(); h.visible = true; main.set_process(true)
+		beside.push_back([is_, snappedf(head.x / W.x, 0.001), snappedf(sheet.position.x / W.x, 0.001), snappedf(head.y / W.y, 0.001), snappedf(feet.y / W.y, 0.001), _apart(a2, b2, Rect2(0, 0, sheet.position.x / W.x, 1))])
+		main.to_menu(); await _wait(0.2)
+	check("1.95.0: stage 5 cleared in 3인칭 (no helicopter comes there), the hero stands behind the result sheet, him or her, whole and big in the room to its left, seen from the front", [0, 1].all(func(i): return beside[i][0] == ["gameover", "clear", true, HeroArt.KINDS[i]] and beside[i][1] > 0.0 and beside[i][1] < beside[i][2] and beside[i][3] > 0.0 and beside[i][4] < 1.0 and beside[i][4] - beside[i][3] > 0.4 and beside[i][5] > 0.15), beside)
+	Store.save = keep; Store.settings = set_; Store.persist(); Store.persist_settings(); main.apply_settings(); ui.sel = 1; ui.refresh_menu(); await _frames(2)

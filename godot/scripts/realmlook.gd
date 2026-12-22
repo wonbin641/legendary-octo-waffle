@@ -21,6 +21,8 @@ var orbit: Node3D = null      # the obsidian staff's shards, round its top above
 var charm: Node3D = null      # Karnok's miniature mace, hung from the weapon in your hands
 var kick := 0.0; var swing_t := 0.0; var swing_len := 0.0; var swing_kind := ""; var swing_i := 0
 var hip := 1.0               # (a narrow screen: the weapon comes in from the side less far; Main sets it)
+var third := 0.0              # 3인칭 (1.95.0; View3 sets it): from half on your own body is seen, as everyone else's is, and not your hands
+var _mouths := {}            # a people's right arm (its mesh) -> where its weapon's mouth is, in the arm's own space
 var shield_nodes: Array = []
 var _mats := {}
 var _meshes := {}
@@ -129,6 +131,28 @@ func _place(f: Realm.Fighter, dt: float) -> void:
 		bar.position = f.pos + Vector3(0, f.H + 0.32, 0)
 		bar.set_frac(f.hp / f.max_hp); bar.set_extra((f.shield + f.over) / 125.0)
 
+## your own body, seen from behind you (3인칭, 1.95.0): made when it is first seen so, moved as the others' are, the
+## weapon's kick in its arm. No bar over it (yours is on the screen)
+func _mine(f: Realm.Fighter, dt: float) -> void:
+	var on := third > 0.5
+	if on and (f.body.is_empty() or not is_instance_valid(f.body.g) or str(f.body.get("race", "")) != f.race): build(f); f.body.race = f.race
+	if f.body.is_empty() or not is_instance_valid(f.body.g): return
+	if on: _place(f, dt); (f.body.arm_r as Node3D).rotation.x -= kick * 0.16; (f.body.upper as Node3D).rotation.x -= kick * 0.05
+	else: (f.body.g as Node3D).visible = false
+	(f.body.bar as Node3D).visible = false
+
+## where the weapon in your body's right hand ends: the farthest point of that arm's mesh the way it points when raised
+func _mouth(f: Realm.Fighter) -> Vector3:
+	var arm: Node3D = f.body.arm_r; var mesh: Mesh = (arm.get_child(0) as MeshInstance3D).mesh
+	if not _mouths.has(mesh):
+		var B := Basis(Vector3.RIGHT, -1.35); var best := Vector3.ZERO; var far := -INF
+		for i in mesh.get_surface_count():
+			for v: Vector3 in mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				var z := (B * v).z
+				if z > far: far = z; best = v
+		_mouths[mesh] = best
+	return arm.global_transform * (_mouths[mesh] as Vector3)
+
 # ---------------- your own hands ----------------
 func _view() -> void:
 	if view != null and is_instance_valid(view): return
@@ -152,6 +176,7 @@ func _hands(dt: float) -> void:
 	_view()
 	if view == null: return
 	var f := rm.me; var on: bool = f != null and f.alive and rm.player != null and not rm.player.out and not (rm.game != null and bool(rm.game.ended))
+	view.visible = third <= 0.5
 	for r: String in models: (models[r] as Node3D).visible = on and r == f.race
 	kick = maxf(0.0, kick - dt * 6.0)
 	if swing_t > 0.0 and rm.stop_t <= 0.0: swing_t = maxf(0.0, swing_t - dt)
@@ -402,6 +427,7 @@ func _demon(rig: Dictionary, f: Realm.Fighter, dt: float, t: float, mv: float, b
 
 ## where your weapon's mouth is seen (what you fire is drawn coming out of it); anyone else's: where his shots start
 func view_muzzle(f: Realm.Fighter) -> Vector3:
+	if f.me and third > 0.5 and f.body.has("g") and is_instance_valid(f.body.g): return _mouth(f)
 	if f.me and models.has(f.race) and is_instance_valid(models[f.race]) and (models[f.race] as Node3D).is_visible_in_tree():
 		if rigs[f.race].has("tip_node"): return (rigs[f.race].tip_node as Node3D).global_position
 		return (models[f.race] as Node3D).global_transform * (rigs[f.race].tip as Vector3)
@@ -835,7 +861,8 @@ func resonance(at: Vector3, r: float) -> void:
 # ---------------- the frame ----------------
 func update(dt: float) -> void:
 	for f: Realm.Fighter in rm.all:
-		if not f.me and not rm.mode.place(f, dt): _place(f, dt)   # (6-A's demons: the mode draws its own)
+		if f.me: _mine(f, dt)
+		elif not rm.mode.place(f, dt): _place(f, dt)   # (6-A's demons: the mode draws its own)
 	_shots(dt); _fields(dt); _hands(dt)
 	for i in range(_ghosts.size() - 1, -1, -1):
 		var q: Dictionary = _ghosts[i]; q.t = float(q.t) - dt

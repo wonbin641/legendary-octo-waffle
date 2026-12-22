@@ -132,17 +132,22 @@ func step(p: Vector3, yaw: float) -> bool:
 	if not on: return false
 	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw)); var right := Vector3(-fwd.z, 0.0, fwd.x)
 	var left := _left; _left = not _left
-	var at := p + right * (-SIDE if left else SIDE)
+	var turn := (-TOE_OUT if left else TOE_OUT) + (_hash(made, 1) - 0.5) * 0.12
+	return _press(p + right * (-SIDE if left else SIDE), p.y, fwd.rotated(Vector3.UP, -turn), left)
+
+## (1.95.0) a print just where a foot is seen to come down, the way it points: the hero's own, from behind (View3)
+func press(at: Vector3, yaw: float, left: bool) -> bool:
+	return on and _press(at, at.y, Vector3(-sin(yaw), 0.0, -cos(yaw)), left)
+
+func _press(at: Vector3, py: float, f: Vector3, left: bool) -> bool:
 	for i in range(marks.size() - 1, maxi(-1, marks.size() - 3), -1):   # the last print of this foot, if it is where this one would be
 		var mk: Array = marks[i]
 		if mk[2] == left and (mk[0] as Vector3).distance_to(at) < 0.35: return false
-	if Phys.ceil_at(at.x, p.y, at.z, 0.0, 1.0) < p.y + ROOF: return false
-	var turn := (-TOE_OUT if left else TOE_OUT) + (_hash(made, 1) - 0.5) * 0.12
-	var f := fwd.rotated(Vector3.UP, -turn)
+	if Phys.ceil_at(at.x, py, at.z, 0.0, 1.0) < py + ROOF: return false
 	for k: float in [-0.13, 0.13]:   # its toe and heel on the same ground as its middle
 		var q := at + f * k
-		if absf(Phys.ground_at(q.x, p.y + 0.3, q.z, 0.0) - p.y) > 0.04: return false
-	var mk2 := [Vector3(at.x, p.y + 0.015, at.z), f, left, clock, 0.85 + _hash(made, 2) * 0.15]
+		if absf(Phys.ground_at(q.x, py + 0.3, q.z, 0.0) - py) > 0.04: return false
+	var mk2 := [Vector3(at.x, py + 0.015, at.z), f, left, clock, 0.85 + _hash(made, 2) * 0.15]
 	if marks.size() >= MAX: marks.remove_at(0)
 	marks.push_back(mk2); made += 1
 	_build()

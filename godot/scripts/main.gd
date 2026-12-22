@@ -6,7 +6,9 @@ const NIGHT := Color("0d1220"); const INK := Color("ece6d8"); const STEEL := Col
 const BASE_FOV := 74.0
 
 var world: World; var fx: Fx; var proj: Proj; var enemies: Enemies; var loot: Loot; var guns: Guns; var game: Game; var ui: Ui
-var cam: Camera3D
+var cam: Camera3D               # your eye: what the fight goes by, whichever view is drawn
+var vcam: Camera3D              # the camera the picture is drawn from: the eye, or in 3인칭 the one behind you (View3)
+var v3: View3                   # 3인칭 and the hero (1.95.0)
 var grade: Grade
 var picture: Picture
 var player := Player.new()
@@ -27,6 +29,7 @@ var ui_k := 1.0   # a tablet's touch screen: how much its UI is enlarged over th
 var base_fov := BASE_FOV
 var toy_models := {}; var ruler: Node3D; var throw_models := {}; var inspect := false; var laser: MeshInstance3D; var laser_body: MeshInstance3D; var laser_dot: MeshInstance3D; var beam_dot: MeshInstance3D
 var carry_view: Node3D = null   # stage 5's battery rush: the battery in your arms
+var carry_rest := Transform3D() # ...where it is held
 var needle: Node3D; var needle_arm: Node3D; var needle_syr: Node3D; var needle_juice: MeshInstance3D
 var gm_models: GunModels
 var jet_puff_t := 0.0
@@ -85,7 +88,7 @@ func _ready() -> void:
 	get_viewport().disable_3d = true
 	grade = Grade.new(); add_child(grade); grade.attach(picture.scene_vp); world.grade = grade
 	cam = Camera3D.new(); cam.near = 0.05; cam.far = 460.0; cam.fov = BASE_FOV; cam.rotation_order = EULER_ORDER_YXZ; add_child(cam); cam.make_current()
-	picture.follow = cam
+	picture.follow = cam; vcam = cam
 	cam.set_cull_mask_value(MoonShadow.ENCODE, false); cam.set_cull_mask_value(AoView.LAYER, false)   # those quads are for their own cameras only
 	cam.set_cull_mask_value(Gfx.STAND_IN, false)   # (and the zombies' stand-ins for the moon's shadow picture: ZombieArt)
 	world.use_ao = not is_touch   # the browser game's occlusion: computers at its top quality levels, never phones
@@ -114,14 +117,13 @@ func _ready() -> void:
 	enemies.on_kill = game.on_kill; world.on_crate = game.on_crate; loot.take = game.take_loot; loot.open_chest = game.open_chest
 	player.on_hurt = func(dmg: float, from: Vector3) -> void: hudd.hurt(dmg, from); Snd.play("hurt"); player.hit_kick(from, dmg)   # (the view pushed away from the blow, 1.74.0)
 	player.on_step = func() -> void:
-		Snd.play("step")
-		if hudd.toy.wet_t > 0.0 and Store.is_toy(game.stage): Snd.toy("toy_squeak", 0.5, null, 0.9 + fmod(time * 7.3, 0.25))   # (soaked by a toy's water gun: your steps squeak)
+		if not v3.steps(): step_sound()   # (from behind, each of the hero's own feet sounds as it comes down: View3, 1.95.0)
 	player.on_print = func() -> void:   # (1.85.0, the owner's: your boot prints in stage 1's snow, BootPrints)
-		if world.prints != null: world.prints.step(player.pos, player.yaw)
+		if world.prints != null and not v3.steps(): world.prints.step(player.pos, player.yaw)
 	proj.on_wet = func() -> void: hudd.toy.splash()
 	player.say = func(t: String) -> void: feed(t, 0)
 	world.build_stage(1)
-	_build_guns(); _build_hud()
+	_build_guns(); v3 = View3.new(); add_child(v3); v3.setup(self); _build_hud()
 	cut = Cut.new(); add_child(cut); world.caster_roots.push_back(cut); cut.cam = cam; cut.player = player; cut.game = game; cut.world = world; cut.enemies = enemies; cut.fx = fx
 	cut.build_overlay(hud.get_parent(), f_title, f_mono)
 	ui = Ui.new(); ui.f_title = f_title; ui.f_body = f_body; ui.f_bold = f_bold; ui.f_mono = f_mono; ui.game = game; ui.guns = guns; ui.is_touch = is_touch; ui.zoom = ui_k
@@ -194,6 +196,7 @@ func apply_settings() -> void:
 	guns.corpse_shot = easy and bool(Store.settings.get("easyCorpse", true))
 	guns.auto_jab = look_mode == "touch"; guns.calm = easy and look_mode != "touch"
 	for id in Weapons.ORDER: gm_models.apply_look(id, Custom.setup(id))   # parts and paint
+	v3.choose(bool(Store.settings.get("view3", false)), str(Store.settings.get("hero", "man")))   # (시점 and 주인공, 1.95.0)
 	if ui and ui.cur == "menu": ui.refresh_menu()
 
 ## a tablet (a touch screen bigger than the phone the touch screen was laid out on, TOUCH_BASE in a page's units): its touch
@@ -247,7 +250,7 @@ func _build_guns() -> void:
 	var lzg := LaserArt.build(); view.add_child(lzg); lzg.visible = false; gun_models["laser"] = lzg
 	toy_off["laser"] = GunModels.clear_offset(lzg, TOY_ADS, GunModels.CLEAR, TOY_TURNS)
 	# stage 5's battery rush: the AA cell you carry, held low on the left of the view
-	carry_view = ModeRush.battery_node(); carry_view.scale = Vector3.ONE * 0.22; carry_view.position = Vector3(-0.3, -0.42, -0.62); carry_view.rotation = Vector3(0.35, 0.25, 1.25); carry_view.visible = false; cam.add_child(carry_view)
+	carry_view = ModeRush.battery_node(); carry_view.scale = Vector3.ONE * 0.22; carry_view.position = Vector3(-0.3, -0.42, -0.62); carry_view.rotation = Vector3(0.35, 0.25, 1.25); carry_view.visible = false; cam.add_child(carry_view); carry_rest = carry_view.transform
 	# the laser pointer rifle's pointer (1.53.0; 응애's since 1.54.0): its green beam, turned to face you: its green body laid
 	# over what is behind it (so it is green on bright walls too), a glow and a bright core added onto it; and its dot where
 	# it falls, as the film's; on whenever the rifle is in your hands (_pointer)
@@ -288,7 +291,7 @@ const BEAM_W := [Vector3(0.0085, 0.0060, 2.6), Vector3(0.026, 0.020, 5.0), Vecto
 const BEAM_COL := [Color(0.12, 0.88, 0.30, 0.88), Color(0.18, 1.0, 0.34, 0.30), Color(0.55, 1.0, 0.62, 0.6)]
 ## the laser pointer rifle's beam this frame, from where it leaves the rifle (from) to where it falls (to)
 func _pointer(from: Vector3, to: Vector3) -> void:
-	var eye := cam.global_position; var along := to - from
+	var eye := vcam.global_position; var along := to - from
 	for li: MeshInstance3D in [laser_body, laser]: (li.mesh as ImmediateMesh).clear_surfaces()
 	if along.length() < 0.05: return
 	var sa := along.cross(eye - from); var sb := along.cross(eye - to)
@@ -351,14 +354,16 @@ func _pose_gun(dt: float) -> void:
 	var t_off: Vector2 = toy_off.get(guns.cur, Vector2.ZERO)
 	var pos := (Vector3(0.17 * lerpf(hip_scale, 1.0, a), -0.16, -0.3) + (Toys.HIP.get(guns.cur, Vector3.ZERO) as Vector3)).lerp((toy_ads(guns.cur) if toy else TOY_ADS) + Vector3(t_off.x, t_off.y, 0), a)
 	if not art: pos = GunModels.hip(guns.cur).lerp(gm_models.ads(guns.cur), a); pos.x *= lerpf(hip_scale, 1.0, a)
-	var bob := clampf(player.speed_xz / 6.0, 0.0, 1.4) * (1.0 if player.grounded else 0.2) * (1.0 - a * 0.85); var ph := player.step_phase; var sprint := player.sprint_blend
+	var fp := 1.0 - v3.k   # (1.95.0: from behind the weapon is in the hero's hands, View3: held there, its walk the hero's own)
+	if fp < 1.0: pos = v3.base(pos, guns.cur, toy, a); hip_scale = lerpf(1.0, hip_scale, fp)
+	var bob := clampf(player.speed_xz / 6.0, 0.0, 1.4) * (1.0 if player.grounded else 0.2) * (1.0 - a * 0.85) * fp; var ph := player.step_phase; var sprint := player.sprint_blend
 	var kk: Vector2 = Toys.KICK.get(guns.cur, Vector2.ONE) if toy else GunModels.KICK.get(guns.cur, Vector2.ONE)   # (how much of the shot's kick the gun's view takes: the machine gun's less, its own jolts on top)
-	pos.x += sin(ph) * 0.012 * bob + sprint * 0.04; pos.y += -absf(cos(ph)) * 0.012 * bob - sprint * 0.05 + player.land_dip * 0.4; pos.z += guns.kick_z * kk.x * (1.0 - a * 0.5)
+	pos.x += sin(ph) * 0.012 * bob + sprint * 0.04; pos.y += -absf(cos(ph)) * 0.012 * bob - sprint * 0.05 + player.land_dip * 0.4 * fp; pos.z += guns.kick_z * kk.x * (1.0 - a * 0.5)
 	var rot := Vector3(guns.kick_rot * kk.y * (1.0 - a * 0.5) - sprint * 0.35, sprint * 0.55, sin(ph) * 0.01 * bob)
 	_sway_step(dt); var sw_k := (1.0 - a) * (0.0 if calm_ui else 1.0)   # (the gun lagging behind your look: the muzzle left behind and the gun a hair the other way)
 	rot.y += sway.x * sw_k; rot.x += sway.y * sw_k; rot.z += sway.x * 0.6 * sw_k; pos.x -= sway.x * 0.12 * sw_k; pos.y += sway.y * 0.08 * sw_k
-	if not art: rot.y += float(GunModels.HIP_YAW.get(guns.cur, 0.0)) * (1.0 - a)   # (the launcher turned in a little at the hip)
-	elif toy: rot.y += float(Toys.HIP_YAW.get(guns.cur, 0.0)) * (1.0 - a)   # (the gatling too)
+	if not art: rot.y += float(GunModels.HIP_YAW.get(guns.cur, 0.0)) * (1.0 - a) * fp   # (the launcher turned in a little at the hip)
+	elif toy: rot.y += float(Toys.HIP_YAW.get(guns.cur, 0.0)) * (1.0 - a) * fp   # (the gatling too)
 	if guns.reload_t > 0.0:
 		var c := sin((1.0 - guns.reload_t / W.reload) * PI)
 		if toy and guns.cur == "gl": pos += SlingArt.tip(1.0 - guns.reload_t / W.reload) * SlingArt.TIP_POS   # (the slingshot pushed out and up; it turns on your wrist itself, SlingArt.pose, to bring its grip's foot where you see it)
@@ -387,7 +392,7 @@ func _pose_gun(dt: float) -> void:
 		var c4 := _smooth(0.0, 1.0, guns.throws.back / Throws.AFTER); pos.y -= c4 * 0.3; rot.x -= c4 * 0.6
 	elif guns.melee_on:  # the jab: the gun thrusts forward and turns on its side, then comes back
 		var u := guns.melee_t / Weapons.MELEE_T; var k := u / 0.28 if u < 0.28 else maxf(0.0, 1.0 - (u - 0.28) / 0.72); var j := k * k * (3.0 - 2.0 * k)
-		pos += Vector3(-j * 0.12, j * 0.03, -j * 0.3); rot += Vector3(j * 0.15, j * 0.9, j * 0.35)
+		pos += Vector3(-j * 0.12, j * 0.03, -j * 0.3) * lerpf(0.55, 1.0, fp); rot += Vector3(j * 0.15, j * 0.9, j * 0.35)   # (from behind no farther than the arms reach)
 	# the antidote: the gun goes down, the left forearm comes up across the view and the needle goes in
 	if game.inject_on:
 		var it := game.inject_t; var D := Game.INJECT_DUR
@@ -408,12 +413,13 @@ func _pose_gun(dt: float) -> void:
 		gm_models.revolver(guns.cur, guns.since_shot, guns.st().mag, int(minf(float(guns.st().reserve), 99.0)), (1.0 - guns.reload_t / W.reload) if guns.reload_t > 0.0 else -1.0)
 	if not toy and guns.shot_by != guns.cur and not GM.is_empty(): gm_models.seen_shots(guns.cur, guns.shots)   # (the shots another gun fired are not this one's to answer, 1.74.0)
 	if not toy and GunModels.CASES.has(guns.cur): gm_models.cases(guns.cur, guns.shots, dt)   # the rifle's, the SMG's and the shotgun's empty cases (1.74.0)
+	if not toy and GM.has("hand_drum"): GM["third"] = fp < 0.5
 	if not toy and GM.has("hand_drum"):   # the machine gun: its carrier, its cases, its bipod's legs and its drum (changed as you reload), its jolt and climb as it fires
 		var lm: Array = gm_models.lmg(guns.cur, guns.since_shot, guns.shots, (1.0 - guns.reload_t / W.reload) if guns.reload_t > 0.0 else -1.0, dt, a)
 		pos += lm[0]; rot += lm[1]
 	if game.rm != null: pos = Vector3.ZERO; rot = Vector3.ZERO; game.rm.look.hip = hip_scale   # (a realm battle: your people's weapon is posed by RealmLook)
 	view.position = pos; view.rotation = rot
-	if not toy and GM.has("flash_art"): (GM.flash_art as MuzzleFlash).show_k(guns.flash_t / 0.045, guns.flash_t > 0.0 and guns.ads < 0.5 and shown)   # its own flash, shaped by its muzzle
+	if not toy and GM.has("flash_art"): (GM.flash_art as MuzzleFlash).show_k(guns.flash_t / 0.045, guns.flash_t > 0.0 and (guns.ads < 0.5 or fp < 0.5) and shown)   # its own flash, shaped by its muzzle
 	if not toy and GM.has("hand_drum") and shown: gm_models.lmg_smoke(guns.cur, gun_smoke, view.transform, float(guns.wstate.lmg.smoke_t) > 0.0, float(guns.wstate.lmg.heat), dt, a)   # its smoke
 	var bottle: bool = toy and guns.cur == "rocket" and shown and not guns.melee_on   # stage 5's bottle launcher: the smoke off its fuse, its bottle and its muzzle
 	if bottle: BottleArt.smoke(toy_models.rocket, guns.since_shot if guns.shot_by == "rocket" else 9.0, dt, gun_smoke, view.transform)
@@ -425,11 +431,11 @@ func _pose_gun(dt: float) -> void:
 	if dgun: DartGunArt.smoke(toy_models.pistol, guns.since_shot if guns.shot_by == "pistol" else 9.0, dt, gun_smoke, view.transform)
 	if toy and guns.cur == "pistol" and toy_pose.has("col"): guns.dart_col = int(toy_pose.col)
 	gun_smoke.step(dt)
-	flash.visible = guns.flash_t > 0.0 and guns.ads < 0.5 and not art and not GM.has("flash_art"); flash.position = Vector3(0, 0, -d[0] - 0.05) if art else Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z)
+	flash.visible = guns.flash_t > 0.0 and (guns.ads < 0.5 or fp < 0.5) and not art and not GM.has("flash_art"); flash.position = Vector3(0, 0, -d[0] - 0.05) if art else Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z)
 	var fe: float = float(W.get("flash", 3.0)) * flash_k   # (each gun's own, as the browser game's: the pistol's 2.2 to the shotgun's 3.6, 1.74.0; 3.0 for all till then. Read off the gun in hand, the toy room's own flamethrower too: looked up in the eight's list it was an error each frame that stopped the posing here, so its fire went off from where the last gun's had and lit nothing, 1.76.1)
 	flash_light.light_energy = ((fe * (GM.flash_art as MuzzleFlash).light() if GM.has("flash_art") else fe) if not art else 0.0) if guns.flash_t > 0.0 else flash_light.light_energy * exp(-dt * 30)
 	if guns.flash_t > 0.0 and not art: flash_light.light_color = Color(1, 0.8, 0.5)   # (a gun's own flash: warm)
-	var own_muz: bool = not art and GM.has("flash_art") and game.rm == null   # (the machine gun: its flash lights what is ahead of its muzzle, not the gun from your eye; its tracers start at its muzzle)
+	var own_muz: bool = not art and (GM.has("flash_art") or (fp < 0.5 and not GM.is_empty())) and game.rm == null   # (the machine gun: its flash lights what is ahead of its muzzle, not the gun from your eye; its tracers start at its muzzle. From behind every gun's do)
 	flash_light.position = view_lens.transform * (view.transform * Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z - 0.12)) if own_muz else Vector3.ZERO
 	guns.muzzle_at = cam.global_transform * (view_lens.transform * (view.transform * Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z))) if own_muz else Vector3.INF
 	if toy and guns.cur == "gl" and shown and not guns.melee_on: guns.muzzle_at = SlingArt.shot_from(cam.global_position, (toy_models.gl as Node3D).global_transform)   # (the slingshot's ball is seen to go off between its fork's heads)
@@ -444,7 +450,11 @@ func _pose_gun(dt: float) -> void:
 		guns.muzzle_at = WaterArt.shot_from(cam.global_position, (toy_models.shotgun as Node3D).global_transform); guns.squirts.follow(guns.muzzle_at)
 	var lz: bool = lzg and shown and not guns.melee_on   # 응애's laser pointer rifle: its bolt out of its muzzle, its smoke
 	if lz: guns.muzzle_at = LaserArt.shot_from(cam.global_position, am.global_transform); LaserArt.smoke(am, guns.since_shot if guns.shot_by == "laser" else 9.0, dt, gun_smoke, view.transform)
-	fx.bolt_eye = cam.global_transform.affine_inverse() * guns.muzzle_at if lz else Vector3.INF   # (its bolt's start kept at the muzzle as the kick lifts your view)
+	if fp < 0.5 and shown and guns.muzzle_at.is_finite():   # (from behind: out of the muzzle itself, as far as no wall stands before it)
+		if am != null: guns.muzzle_at = am.global_transform * View3.exit_of(guns.cur, toy)
+		guns.muzzle_at = v3.muzzle(guns.muzzle_at)
+		if toy and guns.cur == "shotgun": guns.squirts.follow(guns.muzzle_at)
+	fx.bolt_eye = vcam.global_transform.affine_inverse() * guns.muzzle_at if lz else Vector3.INF   # (its bolt's start kept at the muzzle as the kick lifts your view)
 	# ...and its pointer's beam, always on (on as it reloads too, as the film's): out to whatever is where the crosshair is (a
 	# toy soldier in the way, else a wall or the floor), its dot there; only the dot while you look through the scope
 	var beam: bool = lzg and not guns.none and not player.out and not guns.melee_on and guns.switch_t <= 0.0 and state == "playing" and game.rm == null
@@ -455,7 +465,7 @@ func _pose_gun(dt: float) -> void:
 		var eh = enemies.raycast(o, f, bt) if enemies != null else null
 		if eh != null: bt = eh.t
 		var end := o + f * bt; beam_dot.position = end - f * 0.04; beam_dot.scale = Vector3.ONE * clampf(0.07 + bt * 0.006, 0.07, 1.2)
-		if shown: _pointer(LaserArt.beam_from(o, am.global_transform), end)
+		if shown: _pointer(am.global_transform * LaserArt.BEAM_AT if fp < 0.5 else LaserArt.beam_from(o, am.global_transform), end)
 	var lit: float = float(toy_pose.get("light", 0.0)) if bottle or torch or cap or lz else 0.0   # the flint's sparks, the fuse, the motor's fire, the flamethrower's, the cap's: an orange light where it is (the laser rifle's burst: green)
 	# (its own colour as it dies away too, until a gun's flash: the laser rifle's light went orange as it faded, between its shots)
 	if lit > 0.0: flash_light.light_color = TorchArt.LIGHT_COL if torch else CapArt.LIGHT_COL if cap else LaserArt.LIGHT_COL if lz else BottleArt.LIGHT_COL
@@ -762,6 +772,7 @@ func title_view(T: Vector3) -> Transform3D:
 	return Transform3D(Basis.from_euler(Vector3(p, 0.0, 0.0)), pos)
 
 func enter_play(intro := false) -> void:
+	v3.ready_body(); v3.begin()
 	for gid in Weapons.ORDER: gm_models.show_hands(gid, true)
 	if cu_light != null: cu_light.visible = false
 	guns.look_mode = look_mode; apply_settings(); hudd.reset(); reward.stop(); ui.in_stage = true
@@ -781,6 +792,14 @@ func _go_play() -> void:
 	if world.lab != null: hint(start_hint(world.lab.seq), 3.5)
 	elif look_mode == "drag": hint("마우스 이동으로 조준 · Q/E로 회전 · M 키로 지도", 3.5)
 	elif not seen("map"): map_tip()   # (the map's hint until you have opened it once, 1.74.0: every stage's start till then)
+	elif not seen("view") and look_mode == "lock" and not pad_on: mark_seen("view"); hint("H 키로 3인칭 시점으로 바꿀 수 있습니다", 4.0)   # (said once, 1.95.0)
+
+## 1인칭 and 3인칭 changed over (1.95.0, the owner's: "3인칭으로도 바꿀수있게하고"): H in a fight; the settings, the pause menu and
+## the 주인공 screen have it as well
+func toggle_view() -> void:
+	Store.settings.view3 = not bool(Store.settings.get("view3", false)); Store.persist_settings(); mark_seen("view")
+	v3.choose(bool(Store.settings.view3), str(Store.settings.hero)); Snd.play("ui_press")
+	hint("3인칭 시점 · H 키로 1인칭" if v3.on else "1인칭 시점 · H 키로 3인칭", 1.6)
 
 ## the lab's word as you come in: 3's first cage opens 10 s in and its bars let shots through; 3-2's opens 5 s in and every one of its
 ## cages is bulletproof glass (1.76.1, the review's E-10: 3-2 said 3's, ten seconds and shots between the bars, which do nothing there)
@@ -870,7 +889,7 @@ func _answer(spare: bool) -> void:
 func _ask_step(dt: float) -> void:
 	time += dt; fx.update(dt); world.update_world(dt, time, player.pos.x, player.pos.z)
 	if world.ship != null: world.ship.update(dt, time)
-	enemies.robots._mite().idle(dt, _asked)
+	enemies.robots._mite().idle(dt, _asked); v3.body(dt)
 
 ## stage 6: a lord waking (Game.boss_card): a short look at him from between you and him, his name big, the fight holding still
 ## meanwhile. The look comes from your side of him, nearer your eyes till nothing stands between (nor round the camera)
@@ -939,7 +958,7 @@ func _revived() -> void:
 ## fallen, and behind the result sheet after: as there, what is dying finishes falling, the world's lights and specks go
 ## on, and the view sinks to the floor and tips over
 func _fallen_step(dt: float) -> void:
-	time += dt; fx.update(dt); enemies.update_dying(dt); world.update_world(dt, time, player.pos.x, player.pos.z)
+	time += dt; fx.update(dt); enemies.update_dying(dt); world.update_world(dt, time, player.pos.x, player.pos.z); v3.fallen(dt)
 	var k := 1.0 - exp(-dt * 3.0)
 	cam.position.y = lerpf(cam.position.y, player.pos.y + 0.4, k); cam.rotation.z = lerpf(cam.rotation.z, 0.5, k)
 
@@ -1126,6 +1145,7 @@ func press_key(k: int) -> void:
 	elif state == "playing":
 		if k == KEY_SPACE: player.jump_buf = 0.15; player.jet_tap(Time.get_ticks_msec() / 1000.0)
 		if k == KEY_SHIFT and bool(Store.settings.get("runToggle", false)): run_on = not run_on   # (달리기 전환: Shift once runs, again walks)
+		if k == KEY_H: toggle_view()   # (1인칭 or 3인칭, 1.95.0)
 		if game.rm != null and realm_key(k): return   # (a realm battle has its own keys)
 		if k == KEY_R: guns.want_reload()
 		if k == KEY_V: guns.melee_start()
@@ -1269,11 +1289,23 @@ func _read_keys(dt := 0.0) -> void:
 	_pad_up = pu; _pad_down = pd
 
 # ---------------- the frame ----------------
+## what you see of yourself after a step: the weapon posed, and from behind (View3) the hero moved to it, the weapon's place first
+func _pose_you(dt: float) -> void:
+	if state == "gameover" and game.result == "clear": return   # (won in this very step: View3.won takes it from here)
+	v3.pick()
+	if v3.k > 0.0: _gun_lens()
+	_pose_gun(dt); v3.body(dt)
+
+## a step's sound: yours by how far you have gone (Player.on_step), from behind each of the hero's own feet's
+func step_sound() -> void:
+	Snd.play("step")
+	if hudd.toy.wet_t > 0.0 and Store.is_toy(game.stage): Snd.toy("toy_squeak", 0.5, null, 0.9 + fmod(time * 7.3, 0.25))   # (soaked by a toy's water gun: your steps squeak)
+
 var tick_ms := 0.0   # the frame's own work (not the drawing), averaged, for the performance figures
 func tick(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_tick(dt)
-	player.feel_view(cam)   # (the view's shake and kick on the picture only, now that the step is done: Player.feel_view)
+	player.feel_view(v3.cam if v3.up_now else cam)   # (the view's shake and kick on the picture only, now that the step is done: Player.feel_view)
 	if _rise_t > 0.0:   # (up again with a coin: the view from where it lay back up to your eyes, 1.80.0)
 		_rise_t = maxf(0.0, _rise_t - dt); var rk := smoothstep(0.0, 1.0, _rise_t / RISE_T)
 		cam.position.y = lerpf(cam.position.y, _rise_from.x, rk); cam.rotation.z = lerpf(cam.rotation.z, _rise_from.y, rk)
@@ -1284,7 +1316,7 @@ func tick(dt: float) -> void:
 func _tick(dt: float) -> void:
 	time += dt
 	if game.rm != null and game.rm.cam == null: game.rm.cam = cam
-	_read_keys(dt); player.update(dt, cam, time)
+	_read_keys(dt); player.update(dt, cam, time); v3.look(dt)   # (3인칭, 1.95.0: the camera put behind you, and your eye turned to what is under its crosshair)
 	if world.toy: world.toy.update(dt, player)
 	if world.wood: world.wood.update(dt, player)   # (stage 6-1: the wind path, the moonwell, the portals and the rest)
 	if world.plain: world.plain.update(dt)   # (6-2: the landmarks' fires, smoke, turning crystals and falls)
@@ -1297,8 +1329,9 @@ func _tick(dt: float) -> void:
 	if player.jet_on:
 		jet_puff_t -= dt
 		if jet_puff_t <= 0.0:
-			jet_puff_t = 0.05; fx.puff(Vector3(player.pos.x + sin(player.yaw) * 0.35, player.pos.y + 0.6, player.pos.z + cos(player.yaw) * 0.35), 1, 0.35, 0.35)
-			fx.glow(Vector3(player.pos.x + sin(player.yaw) * 0.3, player.pos.y + 0.7, player.pos.z + cos(player.yaw) * 0.3), Vector3(0, -4, 0), 0.25, 0.25, 0.05, Color(1, 0.6, 0.25, 0.8), 0.0, 1.0)
+			var jy := 0.42 if v3.up_now else 0.0   # (from behind: out of the pack on the hero's back)
+			jet_puff_t = 0.05; fx.puff(Vector3(player.pos.x + sin(player.yaw) * 0.35, player.pos.y + 0.6 + jy, player.pos.z + cos(player.yaw) * 0.35), 1, 0.35, 0.35)
+			fx.glow(Vector3(player.pos.x + sin(player.yaw) * 0.3, player.pos.y + 0.7 + jy, player.pos.z + cos(player.yaw) * 0.3), Vector3(0, -4, 0), 0.25, 0.25, 0.05, Color(1, 0.6, 0.25, 0.8), 0.0, 1.0)
 	var an := enemies.animals; an.find_t -= dt   # what you could get on (E or the touch button), looked for a few times a second
 	if an.find_t <= 0.0: an.find_t = 0.15; an.target = an.ride_find() if world.style.get("ride", false) else null
 
@@ -1459,7 +1492,7 @@ func _process(delta: float) -> void:
 					else: pause_game("마우스 잠금을 다시 켜지 못했습니다. 잠시 후 계속하기를 눌러 주세요.")
 			elif ever_locked and lock_wait < 0.0: pause_game()  # Esc let the pointer go
 		if state == "playing" and not hold:
-			tick(dt); _pose_gun(dt); Snd.listener = cam.global_position; Snd.listener_yaw = cam.rotation.y
+			tick(dt); _pose_you(dt); Snd.listener = cam.global_position; Snd.listener_yaw = vcam.rotation.y
 			hudd.update(dt); reward.update(dt); hud.queue_redraw()
 			if touch_ui.visible: touch_ui.queue_redraw()   # the pills come and go with what is happening
 	elif state == "cutscene":
@@ -1505,17 +1538,16 @@ func _process(delta: float) -> void:
 			var bas := Basis(Vector3.UP, cu_ang); var mid := Vector3(0, 0, GunModels.MUZZLE[ui.cu_gun][0] / 2.0 + 0.12)
 			view.rotation = Vector3(0, cu_ang, 0); view.position = Vector3(-hw * (0.5 + 310.0 / hud.size.x), 0.02, -dist) - bas * mid
 			cu_light.position = Vector3(-hw * (0.5 + 310.0 / hud.size.x) + 0.3, 0.5, -dist + 0.7)
-	_gun_lens()
-	HpBar.face_all(get_tree(), cam, 0.0 if state == "paused" or hold else dt)   # (the health bars turned to you, once everything has moved)
+	if state == "gameover" and game.result == "clear": v3.won(dt, hud.size, (ui.screens["over"].get_meta("panel") as Control).size.x)
+	v3.pick(); if v3.k <= 0.0 or state in ["down", "cont", "gameover"]: _gun_lens()   # (from behind it was set before the hands were: _pose_you)
+	HpBar.face_all(get_tree(), vcam, 0.0 if state == "paused" or hold else dt)   # (the health bars turned to you, once everything has moved)
 	cut.tick_fade(dt)
 	_perf_frame(delta, (Time.get_ticks_usec() - cpu0) / 1000.0)
 
 ## the gun is drawn as if through a lens of its own at the hip's angle of view, as the browser game draws it with a camera of
 ## its own: the world zooms when you aim, the gun in your hands does not, so it covers no more of the target than at the hip.
 ## A squeeze across the view (not along it) does that: what the zoom makes bigger is made as much smaller again
-func _gun_lens() -> void:
-	var s := tan(deg_to_rad(cam.fov) * 0.5) / tan(deg_to_rad(base_fov) * 0.5)
-	view_lens.scale = Vector3(s, s, 1.0)
+func _gun_lens() -> void: v3.lens(tan(deg_to_rad(cam.fov) * 0.5) / tan(deg_to_rad(base_fov) * 0.5))   # (from behind it is in the hero's hands: View3)
 
 ## the game gone to the background (another window in front, the phone's home button): the fight paused (and what is held let
 ## go, _set_state), every sound and the music silent until it is back (1.74.0, the skill: the web's hidden tab has the browser's
@@ -1698,7 +1730,9 @@ func command(line: String) -> Dictionary:
 		"at": player.pos = Vector3(float(a[1]), 0, float(a[2])); player.vel = Vector3.ZERO; player.yaw = float(a[3]); player.pitch = float(a[4]) if a.size() > 4 else 0.0
 		"sim":
 			for i in roundi(float(a[1]) * 30):
-				if state == "playing": tick(1.0 / 30.0)
+				if state == "playing":
+					tick(1.0 / 30.0)
+					if v3.k > 0.0: _pose_you(1.0 / 30.0)   # (from behind: the hero walks along)
 				elif state == "cutscene": _cut_step(1.0 / 30.0); cut.tick_fade(1.0 / 30.0)
 		"killall":   # every enemy but the boss (or the boss too with 'boss')
 			for e in enemies.list.duplicate():

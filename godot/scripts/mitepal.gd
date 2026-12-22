@@ -250,7 +250,7 @@ func _walk(dt: float) -> void:
 
 ## whether you can see it now (in your view, nothing in between)
 func seen() -> bool:
-	var cam: Camera3D = en.cam
+	var cam: Camera3D = en.seer()
 	if cam == null or not cam.is_inside_tree(): return false
 	return cam.is_position_in_frustum(pos) and Phys.line_of_sight(cam.global_position, pos)
 
@@ -265,7 +265,7 @@ func _home() -> void:
 		var c := Vector3(at.x, gy + FOOT, at.z)
 		if not Phys.line_of_sight(eye, c): continue
 		best = Vector3(at.x, gy, at.z)
-		if en.cam == null or not en.cam.is_inside_tree() or not en.cam.is_position_in_frustum(c): break   # (out of your view: there)
+		if en.cam == null or not en.cam.is_inside_tree() or not en.seer().is_position_in_frustum(c): break   # (out of your view: there)
 	if not best.is_finite(): best = Vector3(P.x, Phys.ground_at(P.x, P.y + 0.5, P.z, R), P.z) - f * 0.6
 	foot = best; vel = Vector3.ZERO; _stuck = 0.0; _away = 0.0; _roam = Vector3.INF; homes += 1
 

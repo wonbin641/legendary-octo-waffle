@@ -223,8 +223,9 @@ func draw(ci) -> void:
 	if ht != "" and hint_at == "map" and touch and not toy_on: _map_tip(ci, s, ht); ht = ""
 	if ht == "" and int(st.mag) == 0 and float(st.reserve) > 0.0 and guns.reload_t <= 0.0: ht = "장전 버튼을 누르세요" if touch else m.press_by("reload") + " 재장전"
 	if ht == "" and not touch: ht = m.key_hint()
-	if ht != "" and toy_on: toy.words(ci, ht, c.x, c.y + 58, 13)
-	elif ht != "": _t(ci, f_mono, ht, c.x, c.y + 58, 12, SODIUM, "center")
+	var hx: float = c.x + (_w(f_mono, ht, 13) * 0.5 + 10.0 if ht != "" and m.v3.up_now else 0.0)   # (3인칭, 1.95.0: to the right of the crosshair, off the hero)
+	if ht != "" and toy_on: toy.words(ci, ht, hx, c.y + 58, 13)
+	elif ht != "": _t(ci, f_mono, ht, hx, c.y + 58, 12, SODIUM, "center")
 	# the banner a quarter of the way down; the status line over it; infection's countdown under it
 	if banner_a > 0.0 and banner_big != "":
 		var bf := int(clampf(s.x * 0.09, 40, 92)); var bc := INK; bc.a = banner_a; var sc2 := SODIUM; sc2.a = banner_a
@@ -617,8 +618,8 @@ func _targets(ci, c: Vector2, g: Game, pl: Player) -> void:
 ## to come (Tele, 1.74.0: a man's first shot came out of nowhere). Not over the far away (past 45 m) nor behind the lens
 const NOTICE_FAR := 45.0
 func _noticed(ci) -> void:
-	if m.enemies == null or m.cam == null: return
-	var cam: Camera3D = m.cam; var room := Rect2(Vector2.ZERO, ci.size)
+	if m.enemies == null or m.vcam == null: return
+	var cam: Camera3D = m.vcam; var room := Rect2(Vector2.ZERO, ci.size)
 	for e: Enemies.Foe in m.enemies.list:
 		if not e.alive or e.seen_t <= 0.0 or e.dist > NOTICE_FAR or not e.g.visible: continue
 		var top: Vector3 = e.pos + Vector3(0, e.H + 0.8 * e.scale, 0)
@@ -656,7 +657,7 @@ func calm() -> bool: return m != null and m.get("calm_ui") == true
 ## till it acts, whether it sees you, how long it has not
 var foe_view := false
 func _foe_view(ci) -> void:
-	var cam: Camera3D = m.cam; var room := Rect2(Vector2.ZERO, ci.size); var f_mono: Font = m.f_mono
+	var cam: Camera3D = m.vcam; var room := Rect2(Vector2.ZERO, ci.size); var f_mono: Font = m.f_mono
 	for e: Enemies.Foe in m.enemies.list:
 		if not e.alive or e.dist > 40.0: continue
 		var top: Vector3 = e.pos + Vector3(0, e.H + 0.3 * e.scale, 0)
@@ -671,8 +672,8 @@ func _foe_view(ci) -> void:
 ## way its ring on the ground does (Tele, 1.74.0: only its beeps told of it till then). In sight, its ring says it
 const DANGER_NEAR := 9.0
 func _dangers(ci, c: Vector2, pl: Player) -> void:
-	if m.proj == null or m.cam == null: return
-	var cam: Camera3D = m.cam; var sy := sin(pl.yaw); var cy := cos(pl.yaw); var view := Rect2(Vector2.ZERO, ci.size).grow(-40.0).abs()   # (abs: a window under 80 px, the headless one of 64, left a size below 0, the engine's error each frame; 1.76.1)
+	if m.proj == null or m.vcam == null: return
+	var cam: Camera3D = m.vcam; var sy := sin(pl.yaw); var cy := cos(pl.yaw); var view := Rect2(Vector2.ZERO, ci.size).grow(-40.0).abs()   # (abs: a window under 80 px, the headless one of 64, left a size below 0, the engine's error each frame; 1.76.1)
 	for p: Dictionary in m.proj.list:
 		if not p.has("ring"): continue
 		var q: Vector3 = p.pos
@@ -693,7 +694,7 @@ func _dangers(ci, c: Vector2, pl: Player) -> void:
 ## stage 5's team modes: a little blue mark over each of our soldiers in view (a battery over one carrying), a red battery over
 ## theirs that carry one
 func _friends(ci, g: Game) -> void:
-	var cam: Camera3D = m.cam; var T: ToyMatch = g.tm
+	var cam: Camera3D = m.vcam; var T: ToyMatch = g.tm
 	var room := Rect2(Vector2(-200, -200), ci.size + Vector2(400, 400))   # (a mark right by the lens projects to nowhere: none drawn there)
 	for a in T.allies:
 		if not a.alive or bool(a.k.get("gone", false)): continue
@@ -717,7 +718,7 @@ func _lock(ci, s: Vector2, W: Dictionary, guns: Guns, st: Dictionary) -> void:
 	lock_t -= m.get_process_delta_time()
 	if lock_t <= 0.0: lock_t = 0.1; lock_e = guns.rocket_lock()
 	if lock_e == null or not lock_e.alive: return
-	var cam: Camera3D = m.cam; var at: Vector3 = m.proj.rocket_centre(lock_e)
+	var cam: Camera3D = m.vcam; var at: Vector3 = m.proj.rocket_centre(lock_e)
 	if cam.is_position_behind(at): return
 	var p := cam.unproject_position(at)
 	if p.x < -0.05 * s.x or p.x > 1.05 * s.x or p.y < -0.05 * s.y or p.y > 1.05 * s.y: return
@@ -736,6 +737,10 @@ func _scope_and_cross(ci, s: Vector2, c: Vector2, W: Dictionary, guns: Guns, pl:
 		if guns.cur == "laser": _laser_scope(ci, s, c, r); return   # (응애's laser pointer rifle: its own scope, as the film's)
 		ci.draw_line(c - Vector2(r, 0), c + Vector2(r, 0), Color(aim, 0.9), 1.0); ci.draw_line(c - Vector2(0, r), c + Vector2(0, r), Color(aim, 0.9), 1.0); return
 	if guns.none: return
+	if m.v3.miss.is_finite() and not m.vcam.is_position_behind(m.v3.miss):   # (3인칭, 1.95.0: something close by stands in the shot's way that the camera sees past: a cross where the shot would stop)
+		var q: Vector2 = m.vcam.unproject_position(m.v3.miss)
+		if q.distance_to(c) > 16.0:
+			for w: Array in [[4.0, Color(NIGHT, 0.7)], [2.0, ALARM]]: ci.draw_line(q - Vector2(5, 5), q + Vector2(5, 5), w[1], w[0]); ci.draw_line(q + Vector2(-5, 5), q + Vector2(5, -5), w[1], w[0])
 	# the gap: the spread itself, as it falls on the screen
 	var fov_r := deg_to_rad(m.cam.fov) / 2.0; var gap := roundf(tan(guns.current_spread()) / tan(fov_r) * s.y / 2.0 + 4.0)
 	var co := (1.0 - guns.ads) * (1.0 - pl.sprint_blend); ink.a *= co
