@@ -1,0 +1,361 @@
+# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST)
+
+<!-- 기계용 인계 요약. 주인: "인간의 언어를 쓰지 않아도 좋아" (B-88).
+     우선순위: CLAUDE.md > 이 파일 > README·AUDIO·REVIEW. 숫자와 이름은 1.92.0 코드에서 확인한 것.
+     코드와 다르면 코드를 믿고 이 파일을 고칠 것. 다음 일: "스테이지를 좀더 다듬고 Bgm등을 추가하고 등등" (B-88). -->
+
+## 0 · meta
+
+```yaml
+version: 1.92.0                  # godot/export_presets.cfg (version/name, file_version, product_version "1.92.0.0"), godot/project.godot (config/version)
+bump: {feature: minor, fix: patch}
+head: "main == demon-maps (ebb2a71 다음의 이 파일 커밋)"
+session_from:
+  letter: B
+  id: session_01Kp9ZNhnbGpidhnYuQazbVY
+  title: "스테이지5 기차 경로 변경"
+  last_label: B-88
+session_next:
+  letter: C                      # 라벨 C-1, C-2 … 주인의 말에 답할 때 첫 글의 첫 줄에 한 번만, 굵게
+  first_commit: "CLAUDE.md 세션 표에 C 줄 (제목·id 는 get_session)"
+  chapter: "C-1 은 MarkChapter 안 함. C-2 부터 답마다 하나: 'C-n · 짧은 내용' (40자 아래)"
+  label_tool: "python3 tools/chat_list.py --label C --count"
+  label_tool_caveat: "컨테이너가 새로 뜨면 그 뒤 기록만 셈 (B-88 에서 'B-7' 이 나옴) → 대화 요약의 마지막 라벨 + 1 을 믿음"
+live:
+  web: https://wonbin641.github.io/legendary-octo-waffle/godot-web/
+  windows: https://wonbin641.github.io/legendary-octo-waffle/download/Yarr07-Setup.exe
+  artifact:
+    title: "Yarr 07 Godot"
+    slug: 91540e1a-2863-4929-bd3d-66d61eaccad8
+    read: public                 # 올릴 때 shared_live=public, artifact_title="Yarr 07 Godot"
+    version_at_handoff: 1797913328-8f05   # 1.92.0; 올리기 전 list_files 로 지금 판 확인
+    url: https://claude.ai/artifact/JwrYiMwk3xpzqHehckcnXq
+  apk: "1.81.0 에서 멈춤 (PC 전용 정책; 지우지 않음)"
+```
+
+## 1 · boot
+
+```yaml
+read_order:
+  - CLAUDE.md                    # 새 세션이 자동으로 읽음
+  - godot/HANDOFF.md             # 이것
+  - godot/REVIEW.md              # 구조 (짧음)
+  - godot/README.md              # 270 KB+: 통째로 읽지 말고 grep·줄 범위. 스테이지 5 방들은 55~115줄 근처
+  - godot/AUDIO.md               # 소리·음악 (절: 1.87.0 주방, 1.89.0 욕실, 1.90.0 거실 소리·왈츠)
+  - godot/BUGS.md
+spec_model: download/stage5-4-living-room-guide.md   # 방 하나의 전체 설계서 (맵·빛·적·§7 BGM 코드 악보·화면·성능). 새 BGM·방 설계서의 본보기
+env:
+  godot: "godot (4.7, PATH 에 있음)"
+  headless: "godot --headless --path godot <scene or -s script>"
+  window_compat: 'xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --path godot <scene>'
+  window_fplus: "같은 것에 --rendering-driver vulkan (Forward+)"
+  touch_window: 'xvfb-run -a -s "-screen 0 2400x1080x24" godot --rendering-driver opengl3 --resolution 2400x1080 --path godot res://tests/touch.tscn'
+  audio_tools: ["python3", "numpy 2.x", "ffmpeg 6.1 (libvorbis)"]   # 이 컨테이너에 있었음
+  browser: "playwright + chromium 미리 설치됨 (다시 설치하지 않음)"
+  reimport: "새 파일(소리·음악·class_name 스크립트)을 더하거나 지우면: godot --headless --path godot --import"
+  scenetree_script: "extends SceneTree; _initialize(); await process_frame; root.get_node('Store')  # autoload 이름은 컴파일 때 못 씀"
+  long_runs: "Bash 앞쪽 120 s 제한 → (cmd > log 2>&1; echo exit $? >> log) & 그다음 sleep·grep"
+  fail_signals: "grep -E 'SCRIPT ERROR|Parse Error|FAIL' <log>  # 끝 줄 'ALL OK' 또는 'N FAILED' 도 봄"
+  stop_only_own: "내가 띄운 PID 만 멈춤"
+```
+
+## 2 · stage 5 family (장난감 세계)
+
+```yaml
+flow: "9(5) → 17(5-1) → 19(5-2) → 20(5-3)"   # Store.NEXT {9:[10,17], 17:[19], 19:[20], 20:[]}, NEEDS {17:9, 19:17, 20:19}
+board:                                       # Ui.NODE_AT [열, 줄]; TRACKS [9,17] [17,19] [19,20]; Ui.BUILT 에도 있음
+  "5": [4, 0]
+  "5-1": [4, 1]
+  "5-2": [4, 2]
+  "5-3": [4, 3]
+  "6-A": [4, 4]
+  "6-B": [3, 4]
+  "[3,3]": empty
+removed:
+  id: 18
+  name: 마당 (1.88.0~1.91.0)
+  when: 1.92.0 (B-87)
+  reverse_wiring_list: "git show e21a765 --stat  # 마당이 닿아 있던 곳 모두"
+  left_on_purpose: ["저장의 t18 기록 키 (안 씀)", "코인 내역에서 마당에서 쓴 코인 = '코인 사용 · 스테이지 모름'"]
+  not_the_yard: "yard_for · Y_* · y_song · tools/make_yard_music.py · YardUltra 는 스테이지 1 (컨테이너 부두) 의 것. 지운 장난감 마당과 무관 → 지우지 않음"
+phases:                                      # 주인이 정함 (README:579)
+  "1": "그래픽 50%"
+  "2": "부분 사진·영상으로 그래픽 100%"
+  "3": "물건·배경과 주인공의 상호작용 결정"
+phase_status:                                # B-87 답
+  "5 (방)": "2단계 (1.81.0, 사진·영상)"
+  "5-1, 5-2": "1단계 (주인 지시서 1단계 + RoomArt 방식의 '최고화질' 모습, 사진 대조 없음)"
+  "5-3": "1단계 (내 설계서, 사진 없음)"
+  "이미 있던 피규어·블록·로봇": "판정에서 뺌 (B-87 질문대로; 액션 피규어 1.62.0·블록 피규어 1.64.0 은 사진·영상대로 만든 것)"
+  "2단계에 필요한 것": "주인의 방 사진·영상"
+
+rooms:
+  - tag: "5"
+    id: 9
+    name: 장난감 방 (아이 침실)
+    code: [toyroom.gd ToyRoom, roomart.gd RoomArt, roomkit.gd RoomKit, roomtex.gd RoomTex, lampart.gd, catart.gd CatArt]
+    light: data/room_light.res
+    music: march
+    modes: [소탕 작전, 건전지 쟁탈전, 기차 호위전, 얼음땡]   # 팀 모드 셋은 이 방에서만; 5-1~5-3 은 소탕 작전 하나
+    cover: "침대 밑 (ToyRoom.under_bed) → 행진곡 'bed'"
+
+  - tag: "5-1"
+    id: 17
+    name: 주방 (1.87.0)
+    code: [toy_kitchen.gd ToyKitchen, kitchen_art.gd KitchenArt, kitchen_tex.gd]
+    light: {res: data/kitchen_light.res, faces: 120149, bake: "godot --headless --path godot res://tests/room_light_bake.tscn -- --kitchen", secs: 30}
+    music: "march (방과 같음; 자기 BGM 없음)"
+    sfx: "새것 0, 다시 쓴 것만 (AUDIO.md '1.87.0'); Snd.loop 0 = 바탕 소리 없음"
+    foes_100: {soldier: "50 (보병 30, 저격 10, 보초 10)", action_figure: 20, rc: 10, block_figure: 20}
+    drop: "(0, 58) 식탁 남쪽, 낙하산"
+    cover: "아일랜드 밑 13.8 m (ToyKitchen.under_island) → 행진곡 'bed'"
+    devices: [투석기, 토스터, "노끈 짚라인 ×2", "스펀지 ×2 (점프 1.18배)", "로봇 청소기 (5 m/s, 올라타면 같이 감)", "가스레인지 화구 (느려짐·데임)"]
+    heights: {조리대·아일랜드: 15, 식탁: 9.5, "냉장고 위·선반·후드": 23, 싱크대: 12}
+    glare: {sun: 0.15, fplus_mult: 5.4, exposure: 0.9, cap: "KitchenArt.WHITE_CAP 0.8"}
+    not_done: ["팀 모드 (길 ToyMatch.KITCHEN_NODES 13곳 + KITCHEN_EDGES 는 있음)", "수전 아치·트랙 밑 비탈 블록 = 그림만, 안 부딪침", "과일이 그릇 상자보다 ~1 m 위"]
+    perf: {meshes: 63, tris: 136121, draws: "218~248"}   # llvmpipe, compat, 1280×720, 장난감 100 싸움 중
+
+  - tag: "5-2"
+    id: 19
+    name: 욕실 (1.89.0; 1.92.0 전 5-3)
+    code: [toy_bathroom.gd ToyBathroom, bath_art.gd BathArt, bath_tex.gd BathTex]
+    light: {res: data/bath_light.res, faces: 87482, bake: "… room_light_bake.tscn -- --bathroom", secs: 19}
+    music: "march (자기 BGM 없음)"
+    sfx: "새것 0 (AUDIO.md '1.89.0'); 물·환풍기 바탕 소리, 오리 소리 없음 (1.89.0 약점)"
+    foes_100: {soldier: "44 (보병 21, 저격 7, 그 밖 16)", action_figure: 26, windup_robot: 16, block_figure: 14}
+    drop: "(0, 58) 문 앞 욕실 매트, 낙하산"
+    heights: {바닥: 0, 대야: 4.5, 욕조: 8, 세면대: 14, 거울 선반: 22}
+    cover: "세면대 밑 그늘 (ToyBathroom.under_cover, VANITY) → 행진곡 'bed'"
+    devices: [배수구 물줄기, 비누 펌프, 투석기, "짚라인 (샤워 호스, 빨랫줄)", 스펀지, "뜨거운 물", "칫솔·머리빗", "고무 오리 보트"]
+    glare: {cap: "BathArt.WHITE_CAP 0.78", mean_floor: "aim.gd MEAN_BATH 0.4"}
+    phase3_placeholders: ["ToyBathroom.STREAM (샤워 물줄기: 시야·넉백)", "SLICK (비눗물: 미끄러짐)", "STEAM (김: 적 시야)", "문 안 열림", "팀 모드 (길 BATH_NODES 12곳 + BATH_EDGES 있음)"]
+    balance_note: "마당 다음 판으로 지었는데 1.92.0부터 주방 바로 다음; 수치 그대로, 다시 재지 않음"
+    perf: {meshes: 78, tris: 104478, draws: "189~216"}
+
+  - tag: "5-3"
+    id: 20
+    name: 거실 해 질 녘 (1.90.0; 1.92.0 전 5-4)
+    code: [toy_living.gd ToyLiving, living_art.gd LivingArt, living_tex.gd, living_fx.gd, living_foes.gd LivingFoes,
+           "living/ks_base.gd + ks_*.gd ×9", living/keepsake_art.gd KeepsakeArt, living/living_break.gd, living/living_shots.gd,
+           waltz_clock.gd WaltzClock]
+    light: {res: data/living_light.res, faces: 315755, bake: "… room_light_bake.tscn -- --living", secs: 40}
+    music: "waltz (자기 것; §4)"
+    sfx: "새것 58 (AUDIO.md '1.90.0의 거실 소리'; 파일 toy_lv_* 46 · toy_nut_* 22 · toy_mar_* 18 … 소리마다 테이크 여럿)"
+    foes_100: {오뚝이: 10, 깜짝상자: 8, 배틀팽이: 14, 종이학: 24, 호두까기인형: 18, 꼭두각시: 8, 발레리나: 5, 비눗방울개구리: 12, 마트료시카대모: "1 (HP 4900, 중간 보스)"}
+    rule: "모든 공격이 왈츠 박에 떨어짐 (WaltzClock 이 Music.l_time 을 읽음); 예고 ≥ 0.75마디"
+    glare: {cap: "LivingArt.WHITE_CAP 0.74", mean_floor: "aim.gd MEAN_LIVING 0.30", ceil_shadow: "RoomArt.ceil_shadow (낮은 해가 벽 위로 들어오지 않게; 거실만)"}
+    loops: ["toy_lv_turntable", "toy_lv_airship_prop", "toy_top_whine (팽이)", "toy_mat_spin (대모)"]   # 이 게임에서 Snd.loop 바탕 소리는 거실뿐 (그 밖엔 컷신 rotor)
+    not_done: ["팀 모드 (LIVING_NODES/EDGES 는 호두까기 행진에 씀)", "아기 문 너머 현관은 그림만"]
+    perf: {meshes: 91, tris: 315755}
+```
+
+## 3 · wiring (장난감 맵 하나가 닿는 곳)
+
+```yaml
+store.gd: ["ST_TOY_KITCHEN 17, ST_TOY_BATH 19, ST_TOY_LIVING 20", "TOY_MAP {9 room, 17 kitchen, 19 bathroom, 20 living}",
+           STAGE_ORDER, STAGE_TAG, NEXT, NEEDS, "fix_save (순서에 없는 id 를 클리어에서 버림)", "기록 키 t<id>…"]
+game.gd: "STAGES {id: name, enemy, goal, intro …}"
+ui.gd: [NODE_AT, TRACKS, BUILT, "Ui._geom / _dot_r (메인메뉴 판의 칸 크기; 다섯 줄을 다섯 크기로 보는 검사 --only=bath,kitchen)"]
+world.gd: "스테이지별 하늘·안개·해·노출 (17, 19, 20: toy true; fplusSun = Forward+ 배율)"
+roomart.gd: ["RoomArt.map (지금 맵)", "공유 메시·재질, 모양 quad4/tri3/flat_poly/blob/잎", "ceil_shadow (거실만)"]
+roomtex.gd: "공유 그림: soil bark bricks terracotta stone felt falls mix wrap_rect opaque … (1.92.0 에 마당에서 옮김)"
+roomkit.gd: "메시 짓기, cap (밝기 한계)"
+roomlight.gd: "구운 그늘 읽기·굽기"
+toyroom.gd: "ToyRoom.hiding(p) → 맵마다 숨는 곳 (행진곡 'bed')"
+toyfoes.gd: "populate_kitchen / populate_bathroom / populate_living (장난감 100)"
+match.gd: "ToyMatch.<MAP>_NODES / _EDGES"
+tacmap.gd: "작전 지도 이름·움직이는 것"
+toyhud.gd: "ToyHud: 스테이지 5 싸움 화면 (아이 책상 물건 모양의 HUD), 종이 지도"
+codex.gd: "CHIPS (… 5-1, 5-2, 5-3), 카드의 st 태그"
+main.gd: ["_smoke() (--smoke: 모든 스테이지 2초씩)", "music_ctx → living_for | yard_for | music_for"]
+tests: ["run.gd --only 묶음", "fight.gd MIN_KILLS / PIECES", "aim.gd 눈부심 MEAN_*", "room_light_bake.gd 플래그", "web_sound.js"]
+docs: ["README 스테이지 절 + '만들기와 시험'", REVIEW.md, AUDIO.md, "CLAUDE.md 의 관련 시험 목록"]
+commits: {kitchen: b193808, yard_add: 6fec675, bath: ec3ab0b, living: 6bd6786, living_music_wiring: 4477d1e, yard_remove: e21a765}
+```
+
+## 4 · music (BGM)
+
+```yaml
+route: "main.gd music_ctx(dt) (1340줄): game.rm (6 전투) → 6 브리핑 warm → living_for (20) → yard_for (스테이지 1) → music_for (장난감 맵이면 'march', 브리핑·결과 'lobby')"
+engine: "music.gd update(frame_dt, ctx, dt) 가 ctx.what 으로 나눔: 행진곡 _start_match / _begin_march / _march(adt, dt, ctx) / _stop_march, 왈츠 _start_living / _living / _stop_living, 6 _start_realm / _realm, 1 _start_yard; 미리 데우기 _warm(list); 상태 status() (시험이 읽음)"
+sets:
+  y_song:                         # 스테이지 1
+    tool: tools/make_yard_music.py
+    form: "160 BPM, 처음 30 s 한 번 + 48마디(72 s) 고리"
+    reacts: false                 # 1.51.0 주인: 보통 노래
+  march:                          # 스테이지 5, 5-1, 5-2 (공유)
+    tool: tools/make_music.py
+    form: "F장조 120 BPM 4/4, 16마디 = 32 s"
+    layers: {box: 오르골·나무 블록, xylo: 실로폰·피치카토, beat: 나무 블록·캐스터네츠, bass: 봄웨커, tick: 시계, war: 카주·리코더·양철북·토이 피아노}   # m_*.ogg
+    states: {spawn: 기지·대기, explore: 이동, bed: "숨는 곳 (저역 통과 900 Hz)", battle: 난전}   # Music.MIX
+    extras: ["lobby (오르골; 브리핑·결과)", "leadin (양철북 2마디) → KICKOFF 4마디", "overtime o_* (150 BPM, +1반음, 자명종 o_alarm; 시간 모드 마지막 30 s)",
+             "trumpet_us / trumpet_them (팀 모드)", "ot_bell", "가까운 폭발 → 테이프 늘어짐 1.5 s (TAPE, TAPE_LOW 0.62)"]
+    gain: 0.25
+  living:                         # 5-3
+    tool: tools/make_living_music.py
+    check: "python3 tools/check_living_music.py   # 54가지: 길이 32 s ±1 ms, 이음매, 크기 …"
+    form: "G장조 3/4, 180 BPM (한 마디 = 1 s), 32마디"
+    layers: [box, waltz, tick, melody, strings, war]   # l_*.ogg; L_MIX 상태별 + 가까운 발레리나가 box
+    boss: "lb_*.ogg, LB_MIX 껍데기별; 껍데기가 깨지면 다음 박에 한 마디 건너뜀; 숨바꼭질에서 진짜가 자장가(3D)"
+    extras: [l_lobby, "l_leadin (3마디)", "l_chime / l_strike (일곱 시)", "l_end (클리어: 1.8 s 동안 1/4 속도로)"]
+    gain: 0.28
+  realm:                          # 스테이지 6
+    tool: tools/make_realm_music.py
+    form: "rf / rt / rp, 벌마다 4 스템, 90 BPM 16마디"
+files: "godot/music/*.ogg 48개, 11 MB"
+gen: "python3 tools/make_<x>_music.py → godot/music/*.ogg → godot --headless --path godot --import"
+loop_rule: "층 길이 = 고리 길이 (±1 ms), 끝이 처음으로 매끈하게; 같이 도는 층은 길이가 같음"
+web_rules:                        # Godot 웹 = 브라우저 WebAudio 의 샘플로 재생, 버스 효과 없음
+  - "Snd.WEB_MIX: 브라우저 노드로 믹스 (팬·컴프레서·저역 Snd.music_lowpass)"
+  - "한 프레임에 시작한 층은 한 순간에 시작 (Snd.music_together → lead); 박 자리는 Snd.music_moment"
+  - "stream_paused 로 멈췄다 놓으면 웹에서 어긋남 (W-02) → 웹은 멈추지 않고 0.4 로 계속 (Music.l_can_hold)"
+  - "샘플 등록은 하나씩 → 브리핑에서 미리 데움 (music_ctx 의 'warm' 키, Music._warm)"
+  - "시간은 오디오 시계 (Snd.audio_clock), 프레임 dt 아님"
+gaps: ["5-1 주방: 자기 BGM 없음", "5-2 욕실: 자기 BGM 없음", "행진곡 전용 --only 시험 묶음 없음 (§6)"]
+```
+
+## 5 · sfx (효과음)
+
+```yaml
+policy: "소리는 모두 코드로 만듦; 녹음해 받은 소리 없음 (AUDIO.md '소리를 만드는 방법')"
+files: "godot/sounds/*.wav 727개, 모두 모노 16비트 (22,050 Hz 413 · 44,100 Hz 314), 반 크기로 저장 (Snd.SCALE 0.5)"
+gen:
+  make_sounds.py: "Godot판만의 소리 (toy_*, ui_*, elf_*, rm_*); 시드 7; python3 tools/make_sounds.py <이름…>  # 이름만 주면 그것만"
+  render_sounds.js: "브라우저판 소리 (src/03_core.js 를 헤드리스 크로미엄으로; src/ 는 고치지 않음)"
+  make_zombie_sounds.py: "스테이지 2 좀비"
+api:
+  play: "Snd.play(name, gain, at, own)"
+  toy: "Snd.toy(name, gain, at, pitch)"
+  loop: "Snd.loop(name, gain, pitch)"
+  variants: "Snd.takes(name)"
+  limits: "목소리 한도 _free_voice, 같은 소리 간격 _crowded, 음 흔들림 _pitch"
+doc_rule: "AUDIO.md 에 판마다 절 (새것 / 다시 쓴 것, 만든 방법, 크기)"
+recorded_option: "스킬 game-asset-pipeline (sfx-guide.md, music-guide.md). 녹음 소리를 들이면 지금 방침과 다름 → AUDIO.md 에 제목·작가·ID·라이선스·바이트, 보고서에 밝힘"
+gaps: ["주방·욕실 장치 소리는 모두 다시 쓴 것", "주방·욕실 바탕 소리 (Snd.loop) 없음", "욕실: 물·환풍기·오리"]
+```
+
+## 6 · tests
+
+```yaml
+version_rule:                     # CLAUDE.md '어떤 시험을 돌릴지'
+  "1.93.0 ~ 1.99.x": 관련 시험만
+  "1.100.0": "대규모 (평소 시험 모두, 웹·계정까지) — 바로 전 판이 대규모였으면 관련만"
+  "1.120.0": "대규모 + 최종 (final.tscn, final_aim.tscn, final_touch.tscn)"
+  owner_says: "'최종 테스트 돌려' 이면 언제든"
+  last_large: 1.90.0
+recommend_final: "1.92.0 이 최종 검사 둘의 기대값을 바꿈 (run.gd:588 스테이지 19 / 할 수 있는 18, :595 STAGE_ORDER.slice(14) == [10,11,12,13,16]); 최종 시험에서는 아직 안 돌림"
+counts_1_92_0: {run: 366, aim: 42, aim_fplus: 5, touch: 15, web_sound: 33, final_run: 1296, final_aim: 9, final_touch: 24}
+ledger: "godot/tests/final/ledger.json: 시험이 바꾸면 그 작업 커밋에 넣음; python3 tools/final_tests.py (50번+ 무실패면 move)"
+by_area:
+  kitchen: ["run.tscn -- --only=kitchen (20)", 'fight.tscn -- --one="fight 17" (봇 4+)', "aim.tscn -- --only=toy (compat), --only=fplus (vulkan)", "모양 바꾸면 빛 굽기 --kitchen"]
+  bath: ["run.tscn -- --only=bath (20)", 'fight 19 (3+)', "aim toy / fplus", "모양 바꾸면 --bathroom", "작전 판 칸 바꾸면 --only=bath,kitchen"]
+  living: ["run.tscn -- --only=living (82; lscreens / lmusic / lfoes)", 'fight 20 (3+)', "living_bots.tscn (~3 min; 적 수치·배치)", "aim toy / fplus", "모양 바꾸면 --living",
+           "음악: python3 tools/check_living_music.py + node godot/tests/web_sound.js"]
+  room5_look: "run.tscn -- --only=roomlook,toyroom; aim --only=toy"
+  march_music: "검사는 run.gd _music() (6380줄 근처, Main.music_for 와 Music 상태) — 전용 --only 묶음 없음 → run.tscn 전체 (3 min) 또는 _only 에 묶음을 새로; node godot/tests/web_sound.js 도"
+  screen_text: "run.tscn -- --only=font; 스테이지 5 손글씨 글꼴에 없는 글자면 tools/make_toy_font.py"
+  always: "build/linux/Yarr07.x86_64 --headless -- --smoke → 'smoke: ok' (스테이지마다 2초씩; 내놓는 판을 export 한 뒤)"
+only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, roomlook, ultra, zombie, replay, steps, kitchen, bath, living, lscreens, lmusic, lfoes]
+glare_rule: "거의 흰 픽셀 (밝기 > 0.92) 화면 3% 미만, 두 렌더러 모두; 평균 밝기 하한 MEAN_*; 칠·플라스틱은 *Art.WHITE_CAP / RoomKit.cap"
+times_min: {run_full: 3, final: 4, touch_full: 7, web_sound: 5, living_bots: 3}
+```
+
+## 7 · release (CLAUDE.md '브랜치와 내놓기' 순서)
+
+```sh
+# 1 버전: godot/export_presets.cfg (version/name, file_version, product_version "x.y.z.0") + godot/project.godot (config/version)
+GODOT=$(which godot) ./tools/build_godot.sh          # godot-web/, build/godot-artifact/ (12 MB 조각 자동), download/Yarr07-myzak.zip (한도: ZIP 100 MB, 풀어서 300 MB, 파일 2,000)
+./tools/build_windows.sh                             # GODOT 없으면 PATH 의 godot; NSIS 필요; 길면 백그라운드
+cp build/windows/Yarr07-Setup.exe download/Yarr07-Setup.exe
+godot --headless --path godot --export-release "Linux" "$PWD/build/linux/Yarr07.x86_64"
+build/linux/Yarr07.x86_64 --headless -- --smoke      # smoke: ok
+# 아티팩트: list_files → publish_files (build/godot-artifact 의 파일 모두, base_version = 지금 판, shared_live=public, artifact_title="Yarr 07 Godot", label=x.y.z)
+python3 tools/make_review_bundle.py                  # 스크립트가 바뀌었으면 download/yarr07-code-review.zip 다시
+git commit -F feature.txt                            # "Stage 5-1: … (x.y.z)" 영어, 본문에 무엇·왜; ledger.json·리뷰 묶음 포함
+git add download/Yarr07-Setup.exe download/Yarr07-myzak.zip godot-web/index.html godot-web/index.pck
+git commit -m "Release x.y.z: web and Windows installer"
+git push origin demon-maps:main && git push origin demon-maps   # Setup.exe 50 MB 넘는다는 GitHub 경고는 평소
+# 세션 브랜치: 그 세션 시스템 프롬프트가 정한 이름. 강제 push 없이:
+#   M=$(git commit-tree 'demon-maps^{tree}' -p origin/<session-branch> -p demon-maps -m "Merge …"); git push origin $M:refs/heads/<session-branch>
+gh api "repos/wonbin641/legendary-octo-waffle/actions/runs?per_page=1" --jq '.workflow_runs[] | [.head_sha[0:7], .status, .conclusion]'
+curl -sI https://wonbin641.github.io/legendary-octo-waffle/godot-web/index.pck   # content-length == godot-web/index.pck 크기
+# 커밋 꼬리줄은 그 세션의 지시대로. 그다음 한국어 보고서 (CLAUDE.md '보고서 형식')
+```
+
+## 8 · rules digest (원본은 CLAUDE.md)
+
+```yaml
+speech: "한국어 해요체; 라벨은 답의 첫 글 첫 줄에 한 번; 상태 줄·보고서에는 다시 안 씀"
+pc_only: "Android 앱 만들지 않음, 지우지 않음; 휴대폰 브라우저 막지 않음; 1.81.0 앱이 같은 클라우드 저장을 읽고 다시 올려도 진행이 사라지지 않게"
+no_touch: ["src/", "맨 위 index.html, game.js", "android/"]
+tests: "돌린 시험은 모두 통과; 지우거나 느슨하게 하지 않음; 기대값은 요청된 동작일 때만 바꾸고 보고서에 적음; 새 기능엔 새 검사"
+secrets: "키·비밀값은 저장소·채팅에 적지 않음 (환경 변수로만)"
+pr: "요청이 있을 때만"
+release: "끝난 일은 묻지 말고 바로 내놓기"
+report: ["첫머리 2~3문장", "링크 (웹·Windows·아티팩트+판)", "알고 있는 약점 (맨 앞)", "내용 절", "그대로 둔 것", "하다가 고친 것", "확인한 것 (시험 수·고른 까닭)", "성능"]
+pictures: "절마다 1~2장; 사람 손으로 못 해 봤음을 밝힘"
+touch_ui: "CLAUDE.md 터치 UI 규칙 1~8 (44 px, 11 px 글자, 주황은 누를 것, 5 크기 + 카메라 구멍)"
+skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
+```
+
+## 9 · open items (B 가 끝날 때)
+
+```yaml
+- id: readme_phase_wording
+  what: "README:73 '주방처럼 2단계(BathArt, 모습 100%)까지 했습니다' 와 :65 / :80 '2단계의 방법' ↔ B-87 답 '넷 다 1단계'"
+  state: "주인에게 고칠지 물었음 (B-87 끝), 답 없음 → 답이 오면 고침"
+- id: final_test
+  what: "최종 시험 한 번 권함 (§6 recommend_final)"
+- id: kitchen_bath_audio
+  what: "자기 BGM, 새 장치 소리, 바탕 소리 (다음 일의 1순위 후보)"
+- id: phase3
+  what: "욕실 STREAM / SLICK / STEAM, 문; 주방·욕실·거실 팀 모드 (길은 있음)"
+  owner_decides: true
+- id: phase2
+  what: "5-1~5-3 사진 대조"
+  needs: "주인의 사진·영상"
+- id: bath_balance
+  what: "욕실이 주방 바로 다음이 된 뒤의 난이도 (fight 19: 봇 6~11개 잡고 16~34 s 에 쓰러짐)"
+- id: bugs
+  what: "BUGS.md '한눈에': 진짜 문제 남은 21건, 리뷰 밖 2건, 확인 못 한 14건 (스테이지 5 방들에 걸린 열린 항목은 없음)"
+```
+
+## 10 · recipes
+
+### R1 · 방에 자기 BGM (예: 5-1 주방, 5-2 욕실)
+
+```text
+spec   → 주인 지시서가 오면 그대로. 없으면: 조성·템포·박자·층 4~6·상태 (spawn / explore / cover / battle)·스팅어 (입장·클리어·위기)
+         본보기: tools/make_living_music.py, download/stage5-4-living-room-guide.md §7, tools/make_music.py
+make   → tools/make_<room>_music.py: numpy 합성 → ffmpeg libvorbis → godot/music/<p>_*.ogg (층 길이 = 고리 길이, 이음매 매끈)
+check  → tools/check_<room>_music.py (check_living_music.py 처럼: 길이 ±1 ms, 이음매, 크기, 층 합)
+engine → music.gd: 새 set (L_LAYERS·L_MIX·L_GAIN·L_LOBBY·L_LEADIN 처럼 접두 붙인 상수), _start_<x> / _stop_<x> / _<x>(adt, dt, ctx) 를 update() 에 연결, status() 에 상태; §4 web_rules 지킴
+route  → main.gd music_ctx: Store.TOY_MAP 으로 고름 (living_for 를 일반화하거나 <room>_for 추가); 브리핑에서 'warm'
+feed   → To<Room>.music(player, foes) (ToyLiving.music 처럼: 숨는 곳 = ToyRoom.hiding, 가까운 적, 싸움 열기)
+tests  → run.gd _only 에 새 묶음 (예: kmusic, bmusic; 본보기 _living_music 15239줄); kitchen / bath 묶음의 "the march's quiet verse plays under …" 검사 (12752, 13018줄) 는 ToyRoom.hiding 을 봄 → 새 곡도 숨는 곳을 쓰면 그대로, 행진곡이 아니게 되면 그 글만 고치고 보고서에 적음; _music() 의 행진곡 검사는 방 (9) 에 그대로; web_sound.js 에 층 동시 시작·멈춤 검사
+docs   → AUDIO.md 새 절 (파일·바이트), README 그 방 절과 음악 절, CLAUDE.md 관련 시험 줄
+size   → pck 가 커지면 조각은 자동; 마이작 한도 확인
+```
+
+### R2 · 효과음·바탕 소리 (예: 욕실 물방울, 환풍기)
+
+```text
+tools/make_sounds.py 에 만드는 함수 (접두 예: toy_b_*, toy_k_*) → python3 tools/make_sounds.py <이름…> → godot --import
+코드: 장치·자리에서 Snd.toy(name, gain, at, pitch) (자리·거리는 Snd 가 함) / 바탕은 Snd.loop(name, gain, pitch) (자리 없음 → 거리는 gain 으로; 본보기 toy_living.gd 897·921줄)
+AUDIO.md 기록; run.gd 에 '그 일에 그 소리가 울린다' 검사
+```
+
+### R3 · 방 모습 다듬기
+
+```text
+<room>_art.gd / <room>_tex.gd → 모양이 바뀌면 빛 다시 굽기 (room_light_bake.tscn -- --<map>)
+→ 눈부심 두 렌더러 (aim --only=toy, --only=fplus) → '그린 것이 상자를 채움' 검사 (--only=<map>)
+→ 성능 잼 (llvmpipe, compat, 1280×720, 장난감 100 싸움 중: 메시·삼각형·그리기 호출·프레임 중앙값 / 99%)
+→ 바꾼 화면은 그림을 찍어 봄 (작전 판은 다섯 크기). 2단계는 주인 사진·영상이 있어야 함
+```
+
+### R4 · 3단계 상호작용
+
+```text
+주인이 정함. 자리: ToyBathroom.STREAM / SLICK / STEAM; 팀 모드 길은 ToyMatch.<MAP>_NODES / _EDGES 에 있음
+```
