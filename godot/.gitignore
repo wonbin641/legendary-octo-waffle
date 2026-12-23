@@ -4,6 +4,9 @@
 # importer, YardUltra.normal) and its colour pictures go in as lossy WebP; a fresh clone would take them in as plain
 # textures, and stage 1 would not build (tools/stage1_ultra/pack.py)
 !art/stage1/*.import
+# (1.100.1) the music's: Godot gives each of these a random number as it takes it in, and GitHub's machine has to make the very
+# files that were tested (tools/release/release.sh)
+!music/*.import
 # (1.98.0) the rhino's two pictures likewise: lossy, with mipmaps
 !art/rhino/*.import
 # (1.99.0) and the zebra's three
