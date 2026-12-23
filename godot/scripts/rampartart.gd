@@ -155,7 +155,7 @@ static func ground() -> ShaderMaterial:
 	_ground.set_shader_parameter("soak", Vector4.ZERO)
 	return _ground
 
-## an overcast sky: grey cloud in layers, thin and bright toward the sun
+## an overcast sky: grey cloud in layers, thin and bright toward the sun; behind everything, as every sky is (Gfx.SKY_BACK)
 const SKY := """
 shader_type spatial;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
@@ -167,7 +167,9 @@ uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform vec3 horizon; uniform vec3 zenith; uniform vec3 glow; uniform vec3 sun_dir = vec3(0.3, 0.7, 0.6);
 varying vec3 dir;
 %s
-void vertex() { dir = VERTEX; }
+void vertex() {
+	dir = VERTEX;
+%s}
 void fragment() {
 	vec3 d = normalize(dir); float h = max(d.y, 0.0);
 	vec3 c = mix(horizon, zenith, smoothstep(0.0, 0.5, h));
@@ -186,7 +188,7 @@ void fragment() {
 """
 static func sky(S: Dictionary) -> ShaderMaterial:
 	if _sky == null:
-		var sh := Shader.new(); sh.code = SKY % Gfx.ALBEDO_GLSL
+		var sh := Shader.new(); sh.code = SKY % [Gfx.ALBEDO_GLSL, Gfx.SKY_BACK]
 		_sky = ShaderMaterial.new(); _sky.shader = sh; _sky.render_priority = Gfx.PRIO_SKY; _sky.set_shader_parameter("noise_tex", RaceArt.noise_tex())
 	for k: String in ["zenith", "glow"]: _sky.set_shader_parameter(k, Vector3(S[k][0], S[k][1], S[k][2]))
 	var H: Array = S.get("horizon", S.fog); _sky.set_shader_parameter("horizon", Vector3(H[0], H[1], H[2]))

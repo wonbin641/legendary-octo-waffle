@@ -79,7 +79,7 @@
 - 사용자가 요청한 동작으로 바뀐 경우에만 기대값을 고칠 수 있습니다. 그때는 보고서에 적습니다.
 - 새 기능에는 시험을 더합니다(보통 `godot/tests/run.gd`).
 - **최종 시험 (이 판의 주인이 정함, 1.74.0 뒤; 앞으로도 계속 적용하는 규칙)**: 50번 넘게 돌고 한 번도 실패하지 않은 시험은 `godot/tests/final/`의 최종 시험으로 옮깁니다. 한 번 옮기고 끝나는 것이 아니라 시험이 50번을 채울 때마다 옮깁니다. 최종 시험은 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전에서 대규모 시험을 돌릴 때(아래 "어떤 시험을 돌릴지") 돌리고, 그 밖에는 돌리지 않습니다.
-  - 돌리기: `godot --headless --path godot res://tests/final/final.tscn` (1,335개, 4분쯤), 조준 시험의 최종 시험 `xvfb-run ... res://tests/final/final_aim.tscn` (9개, 진짜 창 필요), 손가락 시험의 최종 시험 `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 2400 × 1080 창; 1.90.0). 무엇을 옮겼고 어떻게 셌는지는 `godot/tests/final/README.md`.
+  - 돌리기: `godot --headless --path godot res://tests/final/final.tscn` (1,366개, 4분쯤), 조준 시험의 최종 시험 `xvfb-run ... res://tests/final/final_aim.tscn` (9개, 진짜 창 필요), 손가락 시험의 최종 시험 `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 2400 × 1080 창; 1.90.0). 무엇을 옮겼고 어떻게 셌는지는 `godot/tests/final/README.md`.
   - 세기: 모든 시험이 끝날 때 검사마다 돈 횟수와 실패를 `godot/tests/final/ledger.json`에 적습니다(`tests/ledger.gd`, `tests/ledger.js`). 시험을 돌려 바뀐 이 파일은 그 작업의 커밋에 함께 넣습니다(메인 세션만).
   - 옮기기: 평소 시험 끝에 `N checks have run 50 times or more and never failed`가 나오면 `python3 tools/final_tests.py`로 보고, `python3 tools/final_tests.py move`로 옮기고, 평소 시험을 다시 돌려 통과를 확인한 뒤 보고서에 적습니다. 최종 시험에서 실패한 최종 검사는 규칙대로 평소 시험으로 되돌립니다(`back`). `run` 말고 다른 시험에서 처음으로 옮길 검사가 생기면 그 시험에도 최종 모드를 만듭니다(`godot/tests/final/README.md`의 "옮기기"). 지금 최종 모드가 있는 시험은 `run`, `aim`, `touch`(1.90.0)입니다.
   - 아래의 "대규모 시험"(모든 시험)과 주요 명령은 평소 시험입니다. `run.tscn`은 평소 검사(`check`)만 알리고, 최종 검사(`final_check`)와 그것에만 필요한 준비(`if final_mode:` 아래, `final.gd`의 함수)는 건너뜁니다. `aim.tscn`과 `touch.tscn`도 최종 검사는 알리지 않습니다(그 일은 평소에도 함).
@@ -109,9 +109,11 @@
     - 스테이지 2의 음악(1.94.0): `run.tscn -- --only=zmusic`, `fight.tscn -- --one="fight 2"`, `node godot/tests/web_sound.js`. 음악을 다시 만들면 `python3 tools/check_village_music.py`도.
     - 스테이지 3·3-1·3-2의 음악(1.96.0): `run.tscn -- --only=smusic`, `fight.tscn`의 `-- --one="fight 3"`·`"fight 7"`·`"fight 8"`, `node godot/tests/web_sound.js`. 음악을 다시 만들면 `python3 tools/check_savanna_music.py`도. 여러 음악이 함께 쓰는 것(`music.gd`의 `_begin`, 웹의 준비와 놓아주기)을 바꾸면 `--only=smusic,zmusic,lmusic`(1.96.0).
     - 스테이지 3·3-1·3-2의 코뿔소(1.98.0; 모습·몸짓·먼지·소리·맞는 공, `rhinoart.gd`): `run.tscn -- --only=rhino`, `fight.tscn`의 `-- --one="fight 3"`·`"fight 7"`·`"fight 8"`. 소리를 바꾸면 `node godot/tests/web_sound.js`도. 모양이나 피부를 바꾸면 `tools/rhino/build.sh`로 다시 만듭니다(주인의 사진 다섯 장이 있어야 함, `tools/rhino/README.md`).
+    - 스테이지 3·3-1·3-2의 얼룩말(1.99.0; 모습·걸음·몸짓·안장·소리·맞는 공, `zebraart.gd`): `run.tscn -- --only=zebra`, `fight.tscn`의 `-- --one="fight 3"`·`"fight 7"`·`"fight 8"`, 타는 모습을 바꾸면 `"view3 places"`도. 코뿔소와 함께 쓰는 것(`RhinoArt`의 셰이더 조각, 그늘, `tiny`)을 바꾸면 `--only=rhino,zebra,blood`. 모양이나 줄무늬를 바꾸면 `tools/zebra/build.sh`로 다시 만듭니다(주인의 영상 둘이 있어야 함, `tools/zebra/README.md`).
+    - 동물의 피(1.99.0; `blood.gd`, `fx.gd`의 `blood`): `run.tscn -- --only=blood`, 위의 스테이지 3 싸움 셋. 소리를 바꾸면 `node godot/tests/web_sound.js`도.
     - 스테이지 2 좀비의 머리가 터지는 연출((다음 버전); `Enemies._behead`, `ZombieArt.Rig.pop`, `headpop.gd`): `run.tscn -- --only=headpop,zombie`, `fight.tscn -- --one="fight 2"`.
     - 스테이지 2-1 방벽((다음 버전); `rampart.gd`, `rampartart.gd`, `horde.gd`): `run.tscn -- --only=rampart`(30초쯤), `fight.tscn -- --one="fight 21"`. 좀비의 수·체력·떼의 시각(`Horde.WAVES`, `HP`, `BREACH`)을 바꾸면 브리핑과 도감의 숫자(`ui.gd`의 `NOTE[21]`, `codex.gd`)도 고칩니다(시험이 견줌). 소리를 바꾸면 `node godot/tests/web_sound.js`도.
-    - 하늘(돔의 크기와 자리, `world.gd`의 `SKY_K`): `run.tscn -- --only=sky`(1.98.0).
+    - 하늘(돔의 크기와 자리, `world.gd`의 `SKY_K`; 1.98.0)과 안개·그늘·반투명한 것의 셰이더(`gfx.gd`의 `FOG_SHADER`·`SHOWN_GLSL`·`SKY_BACK`, `aoview.gd`), 카메라가 보는 거리(`World.FAR`): `run.tscn -- --only=sky`와 `aim.tscn -- --only=sky`를 두 렌더러로(`opengl3`, `vulkan`; 1.99.1). 대규모 시험에서도 `vulkan`의 `--only=sky`를 `--only=fplus`와 따로 돌립니다. Forward+의 연기만 볼 때는 `--only=fplus --room=smoke`(1.99.1).
     - 3인칭과 주인공(카메라, 두 모델과 몸짓, 손에 든 무기의 자리, 주인공 화면): `run.tscn -- --only=view3`, `fight.tscn`의 `-- --one="view3 camera"`·`"view3 hands"`·`"view3 keys"`·`"view3 places"`와 봇이 3인칭으로 싸우는 `"third 1"`·`"third 2"`·`"third 4"`·`"third 9"`, `aim.tscn -- --only=view3`, `touch.tscn -- --only=view3`(1.95.0). 총이나 장난감 총의 모양·재장전을 바꾸면 `"view3 hands"`(손이 총에 붙어 있는지)도 돌립니다.
     - 스테이지 1·1-1·1-2의 모습과 발자국: `run.tscn -- --only=ultra,steps`(1.85.0). 동료 응애: `run.tscn -- --only=pal`. 결과 화면의 작은 줄: `--only=replay`.
     - 총·조준·사격·게임패드: `aim.tscn`. 터치 화면: `touch.tscn`.
@@ -119,11 +121,11 @@
     - 관련된 묶음에 선택지가 없으면 그 시험을 통째로 돌리거나 선택지를 더합니다.
   - 돌린 시험과 건너뛴 시험, 그리고 그렇게 고른 까닭(중간 숫자, 바로 전 버전이 대규모 시험을 돌렸는지)을 보고서의 "확인한 것"에 적습니다.
 - 주요 명령(자세한 목록은 `godot/README.md`의 "만들기와 시험"):
-  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 448개, 4분쯤)
+  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 442개, 4분쯤)
   - `godot --headless --path godot res://tests/fight.tscn` (자동 플레이; 한 판만은 `-- --one="fight 5"`)
   - `xvfb-run ... res://tests/touch.tscn`, `res://tests/aim.tscn` (진짜 창 필요)
   - `node godot/tests/web_sound.js`, `(cd server && npm test)`
-  - 최종 시험 `godot --headless --path godot res://tests/final/final.tscn` (1,335개, 4분쯤), `xvfb-run ... res://tests/final/final_aim.tscn` (9개), `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 1.90.0): 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전의 대규모 시험에서만
+  - 최종 시험 `godot --headless --path godot res://tests/final/final.tscn` (1,366개, 4분쯤), `xvfb-run ... res://tests/final/final_aim.tscn` (9개), `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 1.90.0): 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전의 대규모 시험에서만
 
 ## 스킬과 터치 UI 규칙 (이 판의 주인이 정함, 1.71.0; 1.74.0 뒤에 더함)
 

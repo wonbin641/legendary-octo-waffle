@@ -211,8 +211,9 @@ func _ready() -> void:
 	env.glow_enabled = false   # glow moves tone mapping into a pass after the fog layer has blended; the browser game's bloom is Grade's
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	# the sky dome, drawn after the fog layer (it takes none). The browser game's is a sphere 380 m round the middle of the map;
-	# here it goes with the eye (_process) and is as big as the camera sees (460 m): from the edge of a wide map its far side was
-	# out of sight, and a black hole stood over the hills there (3-1's, found in 1.98.0)
+	# here it goes with the eye (_process) and is a little bigger (SKY_K): from the edge of a wide map its far side was out of
+	# sight, and a black hole stood over the hills there (3-1's, found in 1.98.0). Its shaders draw it behind everything whatever
+	# its size (Gfx.SKY_BACK, 1.99.1)
 	sky_mat = ShaderMaterial.new(); sky_mat.shader = Gfx.sky_shader(); sky_mat.render_priority = Gfx.PRIO_SKY
 	var sm := SphereMesh.new(); sm.radius = 380.0; sm.height = 760.0; sm.radial_segments = 32; sm.rings = 16
 	dome = MeshInstance3D.new(); dome.name = "Sky"; dome.mesh = sm; dome.material_override = sky_mat; dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -258,6 +259,9 @@ func _ready() -> void:
 	_build_backdrop()
 
 const SKY_K := 1.18   # the sky dome's size, of the browser game's 380 m
+## how far the camera sees: the browser game's 460 m until 1.99.1, when 3-1's hills (their tops 366 m from its middle at most,
+## and one can stand 250 m out the other way) were cut off by it, or hidden by the sky, from the far side of the savanna
+const FAR := 640.0
 func _process(_dt: float) -> void:
 	var eye := get_viewport().get_camera_3d()
 	if eye: dome.position = Vector3(eye.global_position.x, 0.0, eye.global_position.z)

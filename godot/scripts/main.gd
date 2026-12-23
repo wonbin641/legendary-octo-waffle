@@ -87,7 +87,7 @@ func _ready() -> void:
 	picture.share = minf(1.0, (1.25 if is_touch else 1.6) / dpr); picture.set_msaa(Viewport.MSAA_DISABLED if is_touch else Viewport.MSAA_4X)
 	get_viewport().disable_3d = true
 	grade = Grade.new(); add_child(grade); grade.attach(picture.scene_vp); world.grade = grade
-	cam = Camera3D.new(); cam.near = 0.05; cam.far = 460.0; cam.fov = BASE_FOV; cam.rotation_order = EULER_ORDER_YXZ; add_child(cam); cam.make_current()
+	cam = Camera3D.new(); cam.near = 0.05; cam.far = World.FAR; cam.fov = BASE_FOV; cam.rotation_order = EULER_ORDER_YXZ; add_child(cam); cam.make_current()
 	picture.follow = cam; vcam = cam
 	cam.set_cull_mask_value(MoonShadow.ENCODE, false); cam.set_cull_mask_value(AoView.LAYER, false)   # those quads are for their own cameras only
 	cam.set_cull_mask_value(Gfx.STAND_IN, false)   # (and the zombies' stand-ins for the moon's shadow picture: ZombieArt)

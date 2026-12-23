@@ -405,7 +405,8 @@ func body(dt: float) -> void:
 	var mt = pl.rider.m if pl.rider != null else null; var fallen_: bool = st in ["down", "cont", "gameover"] or pl.out
 	h.how = "down" if fallen_ else "ride" if mt != null else "held" if pl.held else "chute" if gliding() else "float" if (pl.zero_g or pl.chute or (pl.jet_on and not pl.grounded)) else "feet"
 	if mt != null:
-		h.saddle = pl.pos + Vector3(0, 0.79, 0); h.saddle_yaw = float(mt.yaw) + PI; h.saddle_w = float({"zebra": 0.27, "giraffe": 0.33, "elephant": 0.62}.get(mt.type, 0.35)); h.ground = true
+		h.saddle = pl.pos + Vector3(0, 0.79, 0); h.saddle_yaw = float(mt.yaw) + PI; h.saddle_w = float({"zebra": 0.27, "giraffe": 0.33, "elephant": 0.62}.get(mt.type, 0.35)); h.ground = true; h.irons.clear()
+		if mt.art != null: h.saddle = mt.art.rider(ZebraArt.SIT); h.irons.append_array([mt.art.rider(ZebraArt.STIRRUP), mt.art.rider(ZebraArt.STIRRUP * Vector3(-1, 1, 1))])   # (in its saddle, a foot in each stirrup)
 		h.vel = Vector3(pl.rider.rvx, 0.0, pl.rider.rvz)
 	var gr := grips(); h.grips = gr; var both: bool = gr[0] != null and gr[1] != null; var back: Vector3 = (m.view_lens as Node3D).global_transform.basis.z.normalized(); var need := 0.0
 	for i in 2:

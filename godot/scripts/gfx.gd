@@ -581,16 +581,28 @@ float ndc_z(float d) {
 }
 """
 
-## the browser game's sky dome (a sphere 380 m round the middle, no fog), in scene colours like the original's shader.
-## On Forward+ it is solid, drawn with the world, so the picture the see-through layers read (SHOWN_GLSL) has the sky in it;
-## the fog layer knows it by its distance from the middle (SKY_R) and leaves it be
-const SKY_R := 370.0
+## the browser game's sky dome (a sphere 380 m, no fog), in scene colours like the original's shader. On Forward+ it is solid,
+## drawn with the world, so the picture the see-through layers read (SHOWN_GLSL) has the sky in it.
+## It stands behind everything, all but at the depth where nothing is (SKY_BACK, the end of its vertex function; stage 1's sky,
+## YardUltra, the same), so what reads the depth (the fog, the shade, the shadows, SHOWN_GLSL: up to 0.000001, which nothing
+## of the world nearer than 630 m has) leaves it be as it does an empty pixel. Until 1.99.1 they told it by its distance from
+## the map's middle (370 m and more): when 1.98.0 had it go with the eye, a part of it came nearer the middle than that for
+## whoever stood 80 m out, and Forward+ laid the fog over that part, a great dark round in the sky of 3-1, 6-2 and 6-A.
+## (Not at 0 itself on Forward+: with a fog in the environment Godot lays the background's colour over all that is at 0)
+const SKY_BACK := """	vec4 at = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	at.z = -at.w;
+#else
+	at.z = at.w * 0.0000001;
+#endif
+	POSITION = at;   // (depth is reversed: 0 is behind everything)
+"""
 static func sky_shader() -> Shader:
 	var sh := Shader.new()
 	sh.code = "shader_type spatial;\n#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\nrender_mode unshaded, fog_disabled, cull_front, depth_draw_never, shadows_disabled;\n" \
 		+ "#else\nrender_mode unshaded, fog_disabled, cull_front, shadows_disabled;\n#endif\n" \
 		+ "uniform vec3 horizon; uniform vec3 zenith; uniform vec3 glow;\nvarying vec3 dir;\n" + ALBEDO_GLSL \
-		+ "void vertex() { dir = VERTEX; }\nvoid fragment() {\n\tfloat h = normalize(dir).y; vec3 c = mix(horizon, zenith, smoothstep(0.0, 0.6, h));\n" \
+		+ "void vertex() {\n\tdir = VERTEX;\n" + SKY_BACK + "}\nvoid fragment() {\n\tfloat h = normalize(dir).y; vec3 c = mix(horizon, zenith, smoothstep(0.0, 0.6, h));\n" \
 		+ "\tc += glow * exp(-max(h, 0.0) * 12.0) * smoothstep(-0.08, 0.0, h);\n\tALBEDO = albedo_of(c);\n#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\n\tALPHA = 1.0;\n#endif\n}\n"
 	return sh
 
@@ -626,11 +638,10 @@ void fragment() {
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0);
 #endif
 	float z = -v.z / v.w;
-	float f = d <= 0.000001 ? 0.0 : 1.0 - exp(-density * density * z * z);   // (depth is reversed: 0 is nothing drawn)
+	float f = d <= 0.000001 ? 0.0 : 1.0 - exp(-density * density * z * z);   // (depth is reversed: 0 is nothing drawn, and the sky is next to it)
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	ALBEDO = col; ALPHA = f;
 #else
-	if (length((INV_VIEW_MATRIX * vec4(v.xyz / v.w, 1.0)).xyz) > 370.0) f = 0.0;   // the sky dome, solid here (Gfx.SKY_R): no fog
 	if (f <= 0.0) discard;
 	ALBEDO = unshow(mix(show(texture(screen_tex, SCREEN_UV).rgb), disp, f)); ALPHA = 1.0;
 #endif
@@ -690,24 +701,22 @@ vec3 sh_show_fog(vec3 l, float far_m, float depth_m) {
 	return sh_show(sh_fog(l, far_m));
 }
 // what the screen shows under this pixel when the see-through things come: the solid world and the sky, and the fog layer's
-// fog over the world (not the sky dome, past Gfx.SKY_R from the middle)
+// fog over the world (not over the sky, behind everything: Gfx.SKY_BACK)
 vec3 sh_under(vec2 suv, mat4 ipm, mat4 iv) {
 	vec3 b = sh_show(texture(sh_screen, suv).rgb);
 	float d = texture(sh_depth, suv).r;
 	if (d > 0.000001) {
-		vec4 v = ipm * vec4(suv * 2.0 - 1.0, d, 1.0); vec3 p = v.xyz / v.w;
-		if (length((iv * vec4(p, 1.0)).xyz) < 370.0) b = mix(b, yard_fog_disp, 1.0 - exp(-yard_fog_density * yard_fog_density * p.z * p.z));
+		vec4 v = ipm * vec4(suv * 2.0 - 1.0, d, 1.0); float z = v.z / v.w;
+		b = mix(b, yard_fog_disp, 1.0 - exp(-yard_fog_density * yard_fog_density * z * z));
 	}
 	return b;
 }
 // (1.82.0) the AO layer's m under this pixel, for a see-through thing of stage 1's own while that layer multiplies what
-// shows (1 for everything else, and where it leaves the picture alone: nothing drawn, the sky dome, too faint to matter)
+// shows (1 for everything else, and where it leaves the picture alone: nothing drawn, the sky, too faint to matter)
 float sh_ao_m(vec2 suv, mat4 ipm, mat4 iv) {
 	if (sh_ao < 0.5 || yard_ao_mul <= 0.0) return 1.0;
 	float d = texture(sh_depth, suv).r;
 	if (d <= 0.000001) return 1.0;
-	vec4 v = ipm * vec4(suv * 2.0 - 1.0, d, 1.0);
-	if (length((iv * vec4(v.xyz / v.w, 1.0)).xyz) > 370.0) return 1.0;
 	float m = mix(1.0, texture(yard_ao_tex, suv).r, yard_ao_mul);
 	return m >= 0.999 ? 1.0 : m;
 }
