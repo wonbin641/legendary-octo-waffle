@@ -19435,7 +19435,7 @@ func _queen_bee() -> void:
 	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
 	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill; pl.invuln = 1e9
 	_qb_model(); _qb_files(); _qb_who(gm, en, fxn); Snd.keep_log = true
-	_qb_draws(gm, en, cam); _qb_charge(gm, en, cam); _qb_honey(gm, en, cam); _qb_call(gm, en, cam); _qb_music(gm, en, cam); _qb_aim(gm, en, cam); _qb_down(gm, en, cam); _qb_gone(gm, en, cam)
+	_qb_draws(gm, en, cam); _qb_charge(gm, en, cam); _qb_honey(gm, en, cam); _qb_call(gm, en, cam); _qb_music(gm, en, cam); _qb_aim(gm, en, cam); _qb_down(gm, en, cam); _qb_gone(gm, en, cam); _qb_after(gm, en)
 	Snd.keep_log = false; Snd.played.clear()
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
@@ -19752,3 +19752,20 @@ func _qb_gone(gm: Game, en: Enemies, cam: Camera3D) -> void:
 		var left := fx.get_children().filter(func(n: Node3D) -> bool: return n.visible).map(func(n: Node3D) -> String: return n.name)
 		if not up or not left.is_empty() or Music.queen.heard() != [] or ref.get_ref() != null or art.get_ref() != null: bad.push_back([way, up, left, Music.queen.heard(), ref.get_ref() != null, art.get_ref() != null])
 	check(QUEEN_BEE + "a new stage begun as she charges, as she drinks or as she falls: nothing of her left, not her light, her honey or her music, nor herself in memory", bad.is_empty(), bad)
+
+## a charge that ended at something, a bug found in the first film of her made in the game: her way in the air after it began with a leap
+func _qb_after(gm: Game, en: Enemies) -> void:
+	var e := _qb_new(gm, en); var pl := en.player; var Rm: Array = Ship.ROOMS[0]; var D: Dictionary = Ship.DOORS[0]; var ends := 0; var beside := 0; var most := 0.0; var bad := []
+	for s: Vector3 in [Vector3(64, 2.6, -80), Vector3(64, 2.6, -57), Vector3(83, 2.6, -80), Vector3(83, 2.6, -56), Vector3(75, 2.6, -79), Vector3(70, 2.6, -52)]:
+		for a in 8:
+			var v := Vector3(sin(a * TAU / 8.0 + 0.1), -0.03, cos(a * TAU / 8.0 + 0.1)).normalized(); e.pos = s; e.k.buff_t = 0.0; e.k.mode = "go"; e.k.t = 0.0; e.k.dash = {"mode": "go", "at": s + v * 20.0, "hit": false, "v": v}; pl.pos = Vector3(s.x - v.x * 6.0, 0.0, s.z - v.z * 6.0)
+			var leap := 0.0; var out := false
+			for i in 420:
+				var was := e.pos; var m := str(e.k.mode); var t := float(e.k.t); var to := Vector2(pl.pos.x - e.pos.x, pl.pos.z - e.pos.z); en.robots.bees.queen(e, 1.0 / 60.0, to.length(), to, atan2(to.x, to.y)); e.k.skillT = 1e9
+				if m == "go" and str(e.k.mode) == "rest" and t < float(Bees.QUEEN.go_t) - 0.05: ends += 1; beside += 1 if e.pos.x < float(Rm[0]) + 2.2 and (e.pos.z < float(D.z0) or e.pos.z > float(D.z1)) else 0
+				if m != "go": leap = maxf(leap, Vector2(e.pos.x - was.x, e.pos.z - was.z).length())
+				var at := Ship.room_at(e.pos.x, e.pos.z); out = out or at.is_empty() or (at[5] != "bridge" and (e.pos.z < float(D.z0) or e.pos.z > float(D.z1)))
+			most = maxf(most, leap); var kept: bool = (e.pos.x >= float(Rm[0]) + 2.19 or (e.pos.z > float(D.z0) and e.pos.z < float(D.z1))) and e.pos.x <= float(Rm[2]) - 2.19 and e.pos.z >= float(Rm[1]) + 2.19 and e.pos.z <= float(Rm[3]) - 2.19
+			if leap > 0.3 or out or not kept: bad.push_back([s, a, snappedf(leap, 0.1), out, e.pos.snappedf(0.1)])
+	check(QUEEN_BEE + "a charge that ended at a wall, a console, a crate or the stairs (%d of 48, %d of them at the wall beside the door): she flies on from there, never more than her own way in a frame, in the room all the while, and is soon as far from its walls as she keeps (until then she was at the far side of what she had struck in a single frame, 134 times in 141, through the wall into the corridor or as much as 44 m along it)" % [ends, beside],
+		ends >= 30 and beside >= 4 and bad.is_empty(), [ends, beside, snappedf(most, 0.01), bad.slice(0, 5), bad.size()])

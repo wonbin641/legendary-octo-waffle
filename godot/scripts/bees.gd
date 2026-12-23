@@ -105,7 +105,7 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 			return
 		"go":
 			var sp: float = float(QUEEN.dash_speed) * (float(QUEEN.buff) if buff else 1.0); var v: Vector3 = k.dash.v
-			var res := Phys.move_xz(e.pos, v.x * sp * dt, v.z * sp * dt, e.R * 0.8, 1.0, 0.0); e.pos = res[0]
+			var res := Phys.move_xz(e.pos, v.x * sp * dt, v.z * sp * dt, _room(e, e.R * 0.8), 1.0, 0.0); e.pos = res[0]
 			var gy := clampf(e.pos.y + v.y * sp * dt, 1.6, Ship.ceil_at(e.pos.x, e.pos.z) - 1.4); e.pos.y = _fly_y(e, gy)
 			if absf(e.pos.y - gy) > 1e-4: res[1] = true   # (down onto the gallery's floor, or up under it: as into a wall)
 			var pdx := player.pos.x - e.pos.x; var pdz := player.pos.z - e.pos.z; var py := clampf(e.pos.y, player.pos.y + 0.3, player.pos.y + Player.HEIGHT - 0.2)
@@ -137,15 +137,18 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 	e.strafe_t -= dt
 	if e.strafe_t <= 0.0: e.strafe *= -1.0; e.strafe_t = randf_range(1.6, 3.2)
 	var f := to / dist; var fwd := 0.6 if not e.los else (0.8 if dist > 16.0 else (-0.8 if dist < 9.0 else 0.0)); var sp2: float = e.T.speed * (float(QUEEN.buff) if buff else 1.0)
-	var was_out: bool = e.pos.x < Rm[0] + 2.2   # (in the doorway to the corridor, or out in its mouth)
-	e.pos = Phys.move_xz(e.pos, (f.x * fwd - f.y * e.strafe * 0.9) * sp2 * dt, (f.y * fwd + f.x * e.strafe * 0.9) * sp2 * dt, e.R, 1.0, 0.0)[0]
+	var D: Dictionary = Ship.DOORS[0]; var was := e.pos; var off := 2.5 * dt
+	var was_out: bool = e.pos.x < Rm[0] or (e.pos.x < Rm[0] + 2.2 and e.pos.z > float(D.z0) and e.pos.z < float(D.z1))   # (in the doorway to the corridor, or out in its mouth; not by the wall beside it, where a charge may end)
+	e.pos = Phys.move_xz(e.pos, (f.x * fwd - f.y * e.strafe * 0.9) * sp2 * dt, (f.y * fwd + f.x * e.strafe * 0.9) * sp2 * dt, _room(e, e.R), 1.0, 0.0)[0]
 	# kept in the control room, but for out through its door (in its west wall, by the stairs' feet) into the corridor's mouth, not
 	# through its walls. (Until 1.57.0 these were the bounds of the room before it was turned round to face its door in 1.37.0, the
-	# door then at its east end: by the window wall she was put out at z -11..-4, far outside the ship, and was lost to the fight)
-	var D: Dictionary = Ship.DOORS[0]; var mz0: float = float(D.z0) + 1.5; var mz1: float = float(D.z1) - 1.5
-	if was_out: e.pos.z = clampf(e.pos.z, mz0, mz1)
-	else: e.pos.z = clampf(e.pos.z, Rm[1] + 2.2, Rm[3] - 2.2)
-	e.pos.x = clampf(e.pos.x, (Rm[0] - 5.0) if (e.pos.z >= mz0 and e.pos.z <= mz1) else (Rm[0] + 2.2), Rm[2] - 2.2)
+	# door then at its east end: by the window wall she was put out at z -11..-4, far outside the ship, and was lost to the fight.)
+	# From nearer a wall than these, where a charge ended, she comes away at her own pace (off)
+	var mz0: float = float(D.z0) + 1.5; var mz1: float = float(D.z1) - 1.5
+	var lo_z: float = mz0 if was_out else Rm[1] + 2.2; var hi_z: float = mz1 if was_out else Rm[3] - 2.2
+	e.pos.z = clampf(e.pos.z, minf(lo_z, was.z + off), maxf(hi_z, was.z - off))
+	var lo_x: float = Rm[0] - 5.0 if was_out or (e.pos.z >= mz0 and e.pos.z <= mz1) else Rm[0] + 2.2
+	e.pos.x = clampf(e.pos.x, minf(lo_x, was.x + off), maxf(Rm[2] - 2.2, was.x - off))
 	var ty := clampf(player.pos.y + 3.2 + sin(float(k.spin) * 0.9) * 0.6, 2.8, (float(D.h) if e.pos.x < Rm[0] + 1.0 else float(Rm[4])) - 2.0)
 	e.pos.y = _fly_y(e, e.pos.y + (ty - e.pos.y) * (1.0 - exp(-dt * 1.5))); R._turn(e, face_yaw, 3.0, dt)
 	# her next way
@@ -160,6 +163,15 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 		k.last = "call"; k.mode = "call"; k.t = 0.0; k.left = int(QUEEN.call_n); k.next = 0.0; Snd.play("rd_wake", 0.8, e.pos)
 	elif e.los and dist > 4.0:
 		k.last = "dash"; k.mode = "wind"; k.t = -float(QUEEN.gather); k.dash = {"mode": "wind", "at": Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), "hit": false, "v": Vector3.ZERO}; _drew(2)
+
+## how wide she can be taken to be where she is: `most`, or less where something is nearer than that. A charge ends nearer a wall, a
+## console or a crate than she keeps when she flies about, and moved as wider than there is room for Phys.move_xz puts her out at the
+## far side of it: through the wall beside the door into the corridor, or from one end of a wall to the other (bug, put right in
+## (다음 버전): nearly every charge that ended at something was followed by such a leap, of as much as 44 m)
+func _room(e: Enemies.Foe, most: float) -> float:
+	var r := most
+	while r > 0.3 and Phys.collide_at(e.pos.x, e.pos.y, e.pos.z, r, 1.0) != null: r -= 0.2
+	return r
 
 ## a height for her kept out of what is over and under her (the gallery's floor, a console): she rises or sinks only as far as the
 ## nearest, and goes round its edge (bug, 1.57.0: sunk into the gallery's floor, Phys.move_xz put her out at its edge the next frame,
