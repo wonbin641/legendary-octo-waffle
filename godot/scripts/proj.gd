@@ -56,14 +56,18 @@ const ROLL := 7.0                                     # (...and how fast it turn
 ## (one of our soldiers': it hits the room's toys, and a trap on the train's track)
 var _bullet_box: BoxMesh = null
 ## gun: what fired it, where that shows on whom it hits ("shotgun": stage 5's pump water gun soaks them)
-func bullet(from: Vector3, target: Vector3, speed: float, dmg: float, spread_r: float, team := "them", gun := "") -> void:
+## seen_at: where its flash and its streak are seen to leave, if not where it sets off from (stage 1's old man (1.100.0): the
+## end of the pistol in his hands); the streak is on the round's own way SEEN_ON metres on. Only what is seen: where the round is, and what it hits, stay its own
+const SEEN_ON := 9.0
+func bullet(from: Vector3, target: Vector3, speed: float, dmg: float, spread_r: float, team := "them", gun := "", seen_at = null) -> void:
 	var v := Vector3(target.x + randf_range(-1, 1) * spread_r - from.x, target.y + randf_range(-0.7, 0.7) * spread_r - from.y, target.z + randf_range(-1, 1) * spread_r - from.z).normalized() * speed
 	if _bullet_box == null: _bullet_box = BoxMesh.new(); _bullet_box.size = Vector3(0.03, 0.03, 0.55)   # (one mesh for every bullet)
 	var m := MeshInstance3D.new(); m.mesh = _bullet_box; m.material_override = _ally_mat() if team == "us" else _bullet_mat(); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
 	if gun == "blaster": m.mesh = _bolt_mesh(); m.material_override = _bolt_mat(team == "us")   # (a wind-up robot's: a green bolt of light, the film's; one of ours, blue)
 	m.look_at_from_position(from, from + v, Vector3.UP if absf(v.normalized().y) < 0.99 else Vector3.RIGHT)
 	list.push_back({"kind": "bullet", "pos": from, "src": from, "vel": v, "dmg": dmg, "life": 2.0, "whiz": false, "m": m, "team": team, "gun": gun})
-	if fx and not Store.is_toy(stage): fx.glow(from, Vector3.ZERO, 0.08, 0.45, 0.1, Color(1, 0.8, 0.5, 0.9))   # the flash at his muzzle
+	if seen_at != null: list[-1].off = (seen_at as Vector3) - from; m.position = seen_at
+	if fx and not Store.is_toy(stage): fx.glow(from if seen_at == null else seen_at, Vector3.ZERO, 0.08, 0.45, 0.1, Color(1, 0.8, 0.5, 0.9))   # the flash at his muzzle
 
 ## a wind-up robot's blaster bolt (stage 5, the film's): longer and thicker than a round, bright green, through what is in front
 var _bolt_box: BoxMesh = null
@@ -334,7 +338,9 @@ func update(dt: float) -> void:
 					if wall != null and wall.ref is Dictionary and (wall.ref as Dictionary).has("struck"): (wall.ref.struck as Callable).call(p.dmg, p.pos, str(p.team), false)   # (the rush's robots and fortresses: the other side's)
 					if fx: fx.sparks(p.pos, 3, [0.5, 0.75, 1.0] if mine else [1.0, 0.8, 0.5], 2.0)
 					dead = true; break
-			if not dead: (p.m as MeshInstance3D).position = p.pos
+			if not dead:
+				(p.m as MeshInstance3D).position = p.pos
+				if p.has("off"): (p.m as MeshInstance3D).position += (p.off as Vector3) * maxf(0.0, 1.0 - (p.pos as Vector3).distance_to(p.src) / SEEN_ON)
 		else:
 			var flat: bool = p.has("flat"); var steps := 3 if not flat else maxi(3, ceili(STRAIGHT * dt / 0.3))
 			if not flat: p.vel.y -= 9.8 * dt
