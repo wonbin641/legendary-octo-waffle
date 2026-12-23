@@ -777,10 +777,10 @@ func enter_play(intro := false) -> void:
 	if cu_light != null: cu_light.visible = false
 	guns.look_mode = look_mode; apply_settings(); hudd.reset(); reward.stop(); ui.in_stage = true
 	if world.ship != null: world.ship.on_cut = _boss_cut
-	if intro and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null:   # (the toy room has its own way in: you come down under a parachute; stage 6 begins where you stand)
+	if intro and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null and world.rampart == null:   # (the toy room has its own way in: you come down under a parachute; stage 6 begins where you stand)
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_intro(game.stage, _go_play)
-	elif intro and (world.road != null or (world.altar != null and game.rm == null)):   # (6-A, and 6-B alone: a look over the place first)
-		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_tour(game.stage, cut.road_shots() if world.road != null else cut.caldera_shots(), _go_play)
+	elif intro and (world.road != null or (world.altar != null and game.rm == null) or world.rampart != null):   # (6-A, 6-B alone and 2-1's wall: a look over the place first)
+		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_tour(game.stage, cut.road_shots() if world.road != null else (cut.wall_shots() if world.rampart != null else cut.caldera_shots()), _go_play)
 	else: _go_play()
 
 ## the fight starts (after the opening scene, or at once)

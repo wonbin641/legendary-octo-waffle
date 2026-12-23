@@ -12,8 +12,8 @@ extends RefCounted
 ## No engine physics, nothing but arrays: with all two hundred out it takes about a millisecond a frame here.
 
 const COUNT := 200
-const HP := 100.0          # (stage 2's have 180: here they are many, and one rifle round to the head is enough)
-const BREACH := 20         # so many of them over the wall and alive at once, and it has fallen...
+const HP := 84.0           # (stage 2's have 180: here they are many, and one round to the head is enough, the pistol's too, or two of the rifle's to the chest)
+const BREACH := 15         # so many of them over the wall and alive at once, and it has fallen...
 const MORE := 10           # ...and so many more than are in by then, once a coin has you up again
 enum { WAIT, RUN, HOLD, STEP, GRAB, HAUL, LAND, FALL, LIE, GONE }
 
@@ -24,10 +24,12 @@ const LV := 0.78           # how much higher one stands for each body under it
 const UP := 1.08           # how high a step up it climbs at once
 const GRAB_Y := 2.86       # its feet so high at the wall, its hands reach the edge
 const HANG_Y := 3.02       # where its feet are as it hangs there
+const IN_Z := Rampart.THICK + 0.38   # where it stands once over: clear of the wall by a body's half (one still in it by a hair, and the first sideways step throws it to the wall's far end: Phys.move_xz)
 const DX := [0, -1, 1, -1, 1]; const DR := [1, 1, 1, 0, 0]
 ## the waves: when (s; or as soon as fewer than EARLY of those before it are left), how many, and to which places along the wall
-const WAVES := [[0.0, 50, [1, 2]], [27.0, 50, [0, 2, 1, 3]], [56.0, 50, [3, 1, 0, 2]], [86.0, 50, [1, 2, 0, 3]]]
+const WAVES := [[0.0, 50, [1, 2]], [32.0, 50, [0, 2, 1, 3]], [68.0, 50, [3, 1, 0, 2]], [106.0, 50, [1, 2, 0, 3]]]
 const EARLY := 9
+const SUPPLY := 1.0 / 3.0; const SUPPLY_AT := 50   # for every so many of them killed: so much of every gun's full reserve (two hundred are many for what one carries)
 const GATES := [-43.0, -18.5, 9.0, 34.5]   # the gaps in the low wall across the far side (Rampart._field)
 
 class Mob:
@@ -38,8 +40,9 @@ class Mob:
 	var ax := 0.0; var az := 0.0   # the others' push, as it runs
 	var hx := 0.0; var hz := 0.0; var jx := 0.0; var jy := 0.0; var jz := 0.0   # its own place in its cell, a little off the middle
 	var pace := 1.0; var pitch := 0.0; var roll := 0.0; var fr := 1.0; var ph := 0.0; var yaw := 0.0
+	var back := 0.0   # (s: so long it goes out again from where it got nowhere: _again)
 	var rock := -1; var edge := -1; var claw := 0.0; var hand := 0; var lunge := 0.0; var loose := false; var rest := 0.0; var touch := false; var chain := 0
-	var parts0: Array = []; var twist := 0.0
+	var parts0: Array = []; var twist := 0.0; var tell := false   # (tell: the bar over it counts down to its getting up: _bars)
 
 var wall: Rampart; var en: Enemies; var player: Player; var fx: Fx; var game = null
 var R := RandomNumberGenerator.new()
@@ -48,7 +51,10 @@ var stack: Array = []; var mound := PackedFloat32Array(); var tops := PackedFloa
 var edge := PackedByteArray()      # where along the top one hangs
 var zx := PackedFloat32Array(); var zn := PackedInt32Array(); var high := PackedFloat32Array()   # each heap's middle, how many are at it, how high it stands
 var hang := PackedInt32Array()     # ...and how many hang from the wall there
-var clock := 0.0; var wave := 0; var blood := Vector4.ZERO; var crossed := 0; var boost := 0.0
+var clock := 0.0; var wave := 0; var blood := Vector4.ZERO; var crossed := 0
+var still := PackedFloat32Array(); var peak := PackedFloat32Array(); var drive := PackedFloat32Array()   # how long each heap has got no higher, the height it had got to, and how hard they press on for it (0 to 1: _heaps)
+var lost := false   # (too few are left to reach the edge: they mill about before the wall, where you can see them)
+var given := 0   # (how often ammunition has come: _supply)
 var limit := BREACH; var warned := 0; var _came := 0; var _told := 0.0   # how many inside it stands (a coin: forgive); what has been said of those who are
 var dead: Corpses
 var _odd := false; var _voice := 0.0; var _slam := 0.0; var _bed := 0.0; var _bed_to := 0.0; var _rocks: Array = []; var _grid := {}; var _zt := 0.0
@@ -57,7 +63,7 @@ func setup(w: Rampart, enemies: Enemies, p: Player, fx_: Fx, g) -> void:
 	wall = w; en = enemies; player = p; fx = fx_; game = g; _rocks = w.rocks; R.seed = randi()
 	stack.resize(NX * NR)
 	for i in NX * NR: stack[i] = []
-	mound.resize(NX * NR); tops.resize(NX * NR); edge.resize(NX); zx.resize(4); zn.resize(4); high.resize(4); hang.resize(4)
+	mound.resize(NX * NR); tops.resize(NX * NR); edge.resize(NX); zx.resize(4); zn.resize(4); high.resize(4); hang.resize(4); still.resize(4); peak.resize(4); drive.resize(4)
 	for i in 4: zx[i] = Rampart.ZONES[i]
 	dead = Corpses.new(); dead.setup(w.G)
 
@@ -134,8 +140,8 @@ func tick(dt: float) -> void:
 		var k := 0.0
 		for m in mobs:
 			if m.e.alive and m.st != WAIT: k += 1.0 / (1.0 + m.e.dist * 0.09)
-		_bed_to = clampf(k * 0.075, 0.0, 1.1)
-		if game != null and not game.ended: _within(0.4)
+		_bed_to = clampf(k * 0.075, 0.0, 1.1); _bars()
+		if game != null and not game.ended: _within(0.4); _supply()
 	if _odd: _apart()
 	var i := 0
 	while i < mobs.size():
@@ -177,7 +183,11 @@ func let_go(w: int) -> void:
 		if m.wave == w and m.st == WAIT: _go(m)
 	if w > 0:
 		Snd.play("horde_roar", 1.6, Vector3(GATES[int(WAVES[w][2][0])] * 0.5, 1.5, -40.0), true)
-		if en.banner.is_valid(): en.banner.call("좀비 떼가 더 몰려옵니다", "%d / %d · 죽은 좀비 위로 더 쉽게 올라옵니다" % [w + 1, WAVES.size()], 2.6)
+		if en.banner.is_valid(): en.banner.call("좀비 떼가 더 몰려옵니다", "%d / %d" % [w + 1, WAVES.size()], 2.6)
+
+## before the fight, in the opening: they stand and sway where they wait, seen from the camera (Cutscene._tour)
+func sway(dt: float, cam: Transform3D) -> void:
+	for m in mobs: m.e.g.visible = true; m.e.zb.sync(dt, cam)
 
 func _go(m: Mob) -> void: m.st = RUN; m.think = m.delay; m.e.alert = true; m.e.awake = true; m.e.state = "move"
 ## one of those who wait behind the low wall, shot at: it and those about it come at once, the rest of its wave in their time
@@ -185,20 +195,41 @@ func _rouse(m: Mob) -> void:
 	for o in mobs:
 		if o.st == WAIT and absf(o.e.pos.x - m.e.pos.x) < 9.0 and absf(o.e.pos.z - m.e.pos.z) < 9.0: _go(o)
 
-## how it stands inside: each one over the wall told of, the alarm at 10 and at 15, and at BREACH the wall has fallen
+## of those shot down and about to get up again, the bars that count it down: over the nearest TELL only (a blast fells twenty,
+## and twenty bars hide the heap)
+const TELL := 5
+func _bars() -> void:
+	var d: Array[Mob] = []
+	for m in mobs:
+		m.tell = false
+		if m.e.alive and m.e.downed: d.push_back(m)
+	if d.size() > TELL: d.sort_custom(func(a: Mob, b: Mob) -> bool: return a.e.dist < b.e.dist)
+	for i in mini(TELL, d.size()): d[i].tell = true
+
+## how it stands inside: each one over the wall told of, the alarm at ten and at five short of the limit, and at that the wall has fallen
 func _within(dt: float) -> void:
 	var k := inside(); _told -= dt
 	if _came > 0 and _told <= 0.0:
 		_told = 2.4; game.say_red("좀비%s 벽을 넘었습니다 · 벽 안 %d / %d" % [" %d마리가" % _came if _came > 1 else "가", k, limit]); _came = 0
-	if k < BREACH / 2 - 2: warned = 0
+	if k <= limit - 13: warned = 0
 	elif warned < 2 and k >= limit - [10, 5][warned]:
 		warned += 1; Snd.play("wall_siren", 1.0, null, true)
 		if en.banner.is_valid(): en.banner.call("벽 안에 좀비 %d마리" % k, "%d마리가 되면 방벽이 무너집니다 · 들어온 좀비부터 잡으세요" % limit, 2.6)
 	if k >= limit: game.over("breach")
+## for every SUPPLY_AT of them you have killed: ammunition for all your guns
+func _supply() -> void:
+	if game.guns == null or game.kills < (given + 1) * SUPPLY_AT or game.kills >= COUNT: return
+	given += 1; game.guns.supply(SUPPLY); Snd.play("pickup_ammo", 1.0, null, true)
+	if en.banner.is_valid(): en.banner.call("탄약 보급", "좀비 %d마리 처치 · 모든 총의 예비탄 1/3" % (given * SUPPLY_AT), 2.4)
 ## a coin has you up again after the wall fell (Game.revive): it holds till MORE than are in now are
 func forgive() -> void: limit = maxi(limit, inside() + MORE); warned = 0
 
-## every now and then: where each heap's middle is, how many are at it, how high it stands; the last of them draw together
+## every now and then: where each heap's middle is, how many are at it, how high it stands. A heap that grows no higher does not
+## stay as it is: the longer it has not, the harder they press on (drive), standing steeper on each other's shoulders, until one
+## reaches the edge; once one has, they ease off a little and build up again. Too few of them to reach it, or the last forty
+## odd of all, go to another heap: so there is always one on its way up
+const FEW := 4
+const PATIENCE := 5.0; const PRESS := 16.0; const EASE := 4.0   # (s: so long no higher before they press on; so long again till they do all they can; and what one at the edge takes off it)
 func _heaps() -> void:
 	for i in 4:
 		zx[i] = Rampart.ZONES[i] + 1.7 * sin(clock * 0.045 * (1.0 + i * 0.23) + i * 2.1); zn[i] = 0; hang[i] = 0; high[i] = 0.0
@@ -210,14 +241,20 @@ func _heaps() -> void:
 		if m.st == WAIT: free += 1; continue
 		n += 1; zn[m.zone] += 1
 		if m.st == GRAB or m.st == HAUL: hang[m.zone] += 1; high[m.zone] = 5.0
-	boost = 0.75 if free == 0 and n <= 12 else 0.0
-	if free > 0 or n > 46: return
 	var best := 0; var s := -1.0
 	for i in 4:
+		if high[i] > peak[i] + 0.3: peak[i] = high[i]; still[i] = 0.0
+		elif zn[i] == 0 or high[i] < 0.3: peak[i] = high[i]; still[i] = 0.0
+		else: still[i] = minf(still[i] + 0.4, PATIENCE + PRESS)
+		peak[i] = maxf(high[i], peak[i] - 0.02)   # (shot down, it has that to win back first)
+		drive[i] = maxf(clampf((still[i] - PATIENCE) / PRESS, 0.0, 1.0), 0.75 if free == 0 and n <= 12 else 0.0)
 		var k := zn[i] + high[i] * 5.0
 		if k > s: s = k; best = i
+	var last := free == 0 and n <= 46; lost = free == 0 and n <= FEW
 	for m in mobs:
-		if m.zone == best or not m.e.alive or (n > 24 and zn[m.zone] > 14): continue
+		if m.zone == best or not m.e.alive: continue
+		var go: bool = (n <= 24 or zn[m.zone] <= 14) if last else (zn[m.zone] <= 9 and still[m.zone] >= PATIENCE and zn[best] >= 14)
+		if not go: continue
 		if m.st == RUN: m.zone = best
 		elif m.st == HOLD and m.lv == 0 and (stack[m.c] as Array).size() == 1: m.zone = best; _leave(m); m.st = RUN; m.think = R.randf() * 1.5
 
@@ -247,14 +284,16 @@ func _run(m: Mob, dt: float) -> void:
 	var e := m.e; var p := e.pos
 	if m.think > 0.0: m.think -= dt; _place(m); return
 	m.slow = maxf(0.0, m.slow - dt * 1.6)
-	var ax: float; var az: float; var tx := zx[m.zone] + m.ox
+	var ax: float; var az: float; var tx := zx[m.zone] + m.ox * (1.0 - 0.7 * drive[m.zone])   # (pressing on, they gather at its middle)
 	if p.z < -95.0:   # out through the gap in the low wall
-		ax = m.gate + m.ox - p.x; az = maxf(0.4, -94.5 - p.z)
+		ax = m.gate + clampf(m.ox, -2.6, 2.6) - p.x; az = maxf(0.4, -94.5 - p.z)   # (no wider than the gap)
 		if absf(ax) > 2.6: az = minf(az, 0.5)
 	else:
 		ax = tx - p.x; az = -Z0 - p.z
 		if absf(ax) > 3.4 and p.z > -8.0: az = -8.4 - p.z   # (along the wall to another heap: out round the bodies)
 		elif az > 14.0: ax *= 0.55   # (they come on a broad front, and close in)
+		if m.back > 0.0: m.back -= dt; az = -2.0; ax = clampf(ax, -2.0, 2.0)
+		elif lost: _mill(m, dt); ax = m.hx - p.x; az = m.hz - p.z
 	var l := sqrt(ax * ax + az * az)
 	if l > 0.001: ax /= l; az /= l
 	# round what stands in the way: the nearest thing before it, passed on the side it is already on
@@ -270,7 +309,7 @@ func _run(m: Mob, dt: float) -> void:
 	var gx := p.x + (m.v.x + m.ax) * dt; var gz := p.z + (m.v.z + m.az) * dt
 	# among the heap's cells: on until the next is taken, or the wall
 	var r := row(p.z)
-	if r < NR and r >= 0 and absf(tx - p.x) < 4.2:
+	if r < NR and r >= 0 and m.back <= 0.0 and not lost and absf(tx - p.x) < 4.2:
 		var r2 := row(gz); var c := col(p.x)
 		if r == 0 and gz > -Z0: gz = -Z0; _join(m, c, 0); return
 		if r2 < r and r2 >= 0 and _taken(r2 * NX + c, p.y): _join(m, c, r); return
@@ -281,6 +320,12 @@ func _run(m: Mob, dt: float) -> void:
 	if sv > 0.4: m.yaw = lerp_angle(m.yaw, atan2(m.v.x, m.v.z), 1.0 - exp(-dt * 7.0))
 	m.pitch = lerpf(m.pitch, 0.05, 1.0 - exp(-dt * 6.0)); m.roll = lerpf(m.roll, 0.0, 1.0 - exp(-dt * 6.0))
 	_act(m, ZombieArt.RUN, 0.3); _place(m)
+
+## the last few, who cannot get up there any more: to and fro before the wall, from one place to another
+func _mill(m: Mob, dt: float) -> void:
+	m.t -= dt
+	if m.t > 0.0 and absf(m.hx - m.e.pos.x) + absf(m.hz - m.e.pos.z) > 0.8: return
+	m.t = R.randf_range(2.0, 4.5); m.hx = clampf(m.e.pos.x + R.randf_range(-7.0, 7.0), -34.0, 34.0); m.hz = R.randf_range(-11.0, -4.0)
 
 func _nearest(p: Vector3, ax: float, az: float) -> int:
 	var best := -2; var bd := 7.0
@@ -304,7 +349,7 @@ func _join(m: Mob, x: int, r: int) -> void:
 	var c := r * NX + x
 	if m.e.dist < 45.0 and m.v.x * m.v.x + m.v.z * m.v.z > 9.0 and _slam <= 0.0: _slam = R.randf_range(0.12, 0.3); Snd.play("horde_slam", 0.8, m.e.pos, true)   # (at a run into the wall, or those before it)
 	if (stack[c] as Array).is_empty(): _enter(m, c); _stand(m); return
-	if tops[c] - m.e.pos.y <= UP and _fits(c, tops[c]): _step(m, c); return
+	if tops[c] - m.e.pos.y <= UP + drive[m.zone] * 0.6 and _fits(c, tops[c], drive[m.zone]): _step(m, c); return
 	m.ox += CW * (1.0 if R.randf() < 0.5 else -1.0) * R.randi_range(1, 2); m.think = R.randf_range(0.1, 0.35); _act(m, ZombieArt.PUSH, 0.3); m.v = Vector3.ZERO
 	m.e.pos.z = minf(m.e.pos.z, -(Z0 + (r + 0.8) * CD))
 	_place(m)
@@ -321,13 +366,14 @@ func _leave(m: Mob) -> void:
 	tops[m.c] = mound[m.c] + s.size() * LV; m.c = -1
 func _stand(m: Mob) -> void: m.st = HOLD; m.t = 0.0; m.think = R.randf_range(0.1, 0.45); m.v = Vector3.ZERO; m.grip = minf(1.0, m.grip + 0.3)
 
-## whether one more may stand on that cell, its feet at y: what is out before it and to either side holds the heap up
-func _fits(c: int, y: float) -> bool:
+## whether one more may stand on that cell, its feet at y: what is out before it and to either side holds the heap up (d: how
+## hard they press on; steeper then)
+func _fits(c: int, y: float, d: float) -> bool:
 	var r := c / NX; var x := c - r * NX
 	if x < 1 or x >= NX - 1: return false
 	if y > 1.2 and Rampart.NESTS.any(func(n: float) -> bool: return absf(colx(x) - n) < 2.5): return false   # (not under the nests' floors)
 	if edge[x] != 0 and r == 0 and y > HANG_Y - LV: return false   # (one hangs over it)
-	var b := boost * 1.4
+	var b := d * 1.4
 	if y > (tops[c + NX] if r + 1 < NR else 0.0) + (LV * 2.15 if r == 0 else LV * 1.05) + b: return false
 	var p := tops[c - 1]; var q := tops[c + 1]
 	return y <= maxf(p, q) + LV * 1.2 + b and y <= minf(p, q) + LV * 2.15 + b
@@ -348,13 +394,17 @@ func _hold(m: Mob, dt: float) -> void:
 	m.pitch = lerpf(m.pitch, want + 0.05 * j, k); m.roll = lerpf(m.roll, 0.07 * sin(clock * m.fr * 0.7 + m.ph * 2.0) + (m.twist * 0.35 if m.lv > 0 else 0.0), k); m.yaw = lerp_angle(m.yaw, clampf((zx[m.zone] - p.x) * 0.12, -0.5, 0.5) + m.twist * (1.0 if top else 2.2), k * 0.5)
 	e.yaw = m.yaw; e.g.position = Vector3(p.x + 0.03 * j, p.y + 0.02 * absf(j), p.z); e.g.rotation = Vector3(m.pitch, m.yaw, m.roll)
 	m.think -= dt
-	if m.think <= 0.0 and top: m.think = R.randf_range(0.18, 0.55); _choose(m, c, r, y)
+	if m.think > 0.0 or not top: return
+	m.think = R.randf_range(0.18, 0.55)
+	if lost: _again(m, c, r); m.t = 0.0
+	else: _choose(m, c, r, y)
 
 ## the top one of a stack looks for a higher place, nearer the wall, nearer the heap's middle; at the wall, high enough, for its edge
 func _choose(m: Mob, c: int, r: int, y: float) -> void:
 	var x := c - r * NX
-	if r == 0 and y >= GRAB_Y - boost * 0.6 and edge[x] == 0: _grab(m, x); return
-	var mid := zx[m.zone]; var here := absf(colx(x) - mid); var best := -1; var bs := 0.22; var up := UP + boost
+	var d := drive[m.zone]
+	if r == 0 and y >= GRAB_Y - d * 0.6 and edge[x] == 0: _grab(m, x); return
+	var mid := zx[m.zone]; var here := absf(colx(x) - mid); var best := -1; var bs := 0.22; var up := UP + d * 0.75
 	for k in 5:
 		var x2: int = x + DX[k]; var r2: int = r - DR[k]
 		if r2 < 0: continue
@@ -363,11 +413,21 @@ func _choose(m: Mob, c: int, r: int, y: float) -> void:
 		var h := tops[c2]
 		if h - y > up or h < y - 0.35: continue
 		var s := (h - y) + (0.5 if DR[k] == 1 else 0.0) + (here - absf(colx(x2) - mid)) * 0.3 + R.randf() * 0.25
-		if s > bs and _fits(c2, h): bs = s; best = c2
+		if s > bs and _fits(c2, h, d): bs = s; best = c2
 	if best >= 0: _step(m, best); return
 	# nowhere up: if it stands too steep over what is before it, it slides back down
-	if m.lv > 0 and r + 1 < NR and y > tops[c + NX] + LV * 2.6 and y > 1.0: tumble(m, Vector3(R.randf_range(-0.6, 0.6), 0.2, -1.4)); return
+	if m.lv > 0 and r + 1 < NR and y > tops[c + NX] + LV * 2.6 + d * 1.4 and y > 1.0: tumble(m, Vector3(R.randf_range(-0.6, 0.6), 0.2, -1.4)); return
+	# nor for a while now: it gives up here, and has another go nearer the middle
+	if d > 0.0 and R.randf() < d * 0.14 and _again(m, c, r): return
 	if y < 0.5 and r > 1 and R.randf() < 0.05: m.zone = clampi(m.zone + (1 if colx(x) > mid else -1), 0, 3) if absf(colx(x) - mid) > 3.2 else m.zone
+
+## down from where it gets nowhere (a heap comes to rest as so many towers of three, each a step apart: none can climb the other)
+## and at it again where most of them are; not while it is shut in from behind
+func _again(m: Mob, c: int, r: int) -> bool:
+	if m.lv == 0 and r + 1 < NR and not (stack[c + NX] as Array).is_empty(): return false
+	m.ox = R.randfn(0.0, 0.9)
+	if m.lv > 0: tumble(m, Vector3(R.randf_range(-0.8, 0.8), 0.3, -R.randf_range(1.0, 2.0))); return true
+	_leave(m); m.st = RUN; m.think = 0.0; m.back = R.randf_range(0.5, 0.9); return true
 
 func _step(m: Mob, c: int) -> void:
 	var e := m.e; m.p0 = e.pos; _leave(m); _enter(m, c); m.p1 = Vector3(m.hx, mound[c] + m.lv * LV + m.jy, m.hz)
@@ -386,6 +446,7 @@ func _stepping(m: Mob, dt: float) -> void:
 
 # ---------------- over the wall ----------------
 func _grab(m: Mob, x: int) -> void:
+	still[m.zone] = maxf(0.0, still[m.zone] - EASE)
 	var e := m.e; _leave(m); m.edge = x; edge[x] = 1; m.st = GRAB; m.t = 0.0; m.grip = 1.0; m.claw = R.randf_range(0.2, 0.5); m.lunge = 0.0; e.attack_cd = R.randf_range(0.2, 0.6)
 	m.hx = colx(x) + m.jx * 0.6; m.d = 0.9 + 1.5 * wall.wire_left(m.hx) + R.randf_range(0.0, 0.7); _act(m, ZombieArt.HANG, 0.3); _holds(m, 0.0)
 	Snd.play("wire", 1.0, Vector3(m.hx, 5.2, 0.0), true)
@@ -414,7 +475,7 @@ func _hanging(m: Mob, dt: float) -> void:
 	if m.t >= m.d: m.st = HAUL; m.t = 0.0; m.p0 = e.pos; _act(m, ZombieArt.HAUL, 0.2)
 
 ## its hips' way over the edge: up it, onto its belly across the wire, and down head first onto the step
-const OVER := [[0.0, 0.93, -0.47, 0.03], [0.3, 4.98, -0.38, 0.35], [0.55, 5.4, -0.03, 1.12], [0.78, 5.24, 0.7, 1.72], [1.0, 4.7, 1.55, 1.5]]
+const OVER := [[0.0, 0.93, -0.47, 0.03], [0.3, 4.98, -0.38, 0.35], [0.55, 5.4, -0.03, 1.12], [0.78, 5.24, 0.76, 1.72], [1.0, 4.7, 1.68, 1.5]]
 func _hauling(m: Mob, dt: float) -> void:
 	var e := m.e; var was := m.t; m.t += dt / (1.35 * m.pace); var k := minf(1.0, m.t); var i := 0
 	while i < OVER.size() - 2 and k > float(OVER[i + 1][0]): i += 1
@@ -440,7 +501,7 @@ func _free(m: Mob) -> void:
 	var e := m.e; _leave(m)
 	if m.edge >= 0: edge[m.edge] = 0; m.edge = -1
 	if not over.has(e): _count(m)
-	m.st = GONE; e.mob = null; e.parts = m.parts0; e.pos.y = maxf(e.pos.y, Rampart.DECK); e.vy = 0.0; e.vel = Vector3.ZERO; e.alert = true; e.awake = true; e.state = "move"; e.speed = R.randf_range(2.1, 3.0); e.los_t = 0.0
+	m.st = GONE; e.mob = null; e.parts = m.parts0; e.pos.y = maxf(e.pos.y, Rampart.DECK); e.pos.z = maxf(e.pos.z, IN_Z); e.vy = 0.0; e.vel = Vector3.ZERO; e.alert = true; e.awake = true; e.state = "move"; e.speed = R.randf_range(2.1, 3.0); e.los_t = 0.0
 	e.zb.from = e.zb.rot.duplicate(); e.zb.from_hip = e.zb.hip; e.zb.mix = 1.0; e.zb.mix_t = 0.35; e.zb.lod = -1
 	e.g.rotation = Vector3(0, e.yaw, 0)
 
@@ -486,6 +547,7 @@ func _lying(m: Mob, dt: float) -> void:
 		_act(m, ZombieArt.LIE, 0.3)
 		if e.down_t > Enemies.REVIVE: _act(m, ZombieArt.IDLE, 0.7)
 		var y := e.g.position.y; en._update_downed(e, dt); e.g.position = Vector3(e.pos.x, move_toward(y, e.pos.y, dt), e.pos.z)
+		if not m.tell: e.bar.visible = false
 		if not e.downed: _up(m)
 		return
 	var k := clampf((m.t - m.d) / 0.6, 0.0, 1.0); k = k * k * (3.0 - 2.0 * k)
@@ -526,7 +588,7 @@ func _drop(m: Mob, dir) -> void:
 	var e := m.e; var d: Vector3 = dir if dir != null else Vector3(0, 0, -1)
 	if m.st == LIE or m.st == FALL: _act(m, ZombieArt.LIE, 0.25); return
 	if m.st == LAND or (m.st == HAUL and m.t > 0.55):   # already over: it drops on the step, and is stage 2's from here
-		_free(m); e.pos = Vector3(e.pos.x, Rampart.DECK, maxf(e.pos.z, 0.62)); e.fall_dir = 1.0; e.down_t = 0.45; e.dead_t = maxf(e.dead_t, 0.45); return
+		_free(m); e.pos.y = Rampart.DECK; e.fall_dir = 1.0; e.down_t = 0.45; e.dead_t = maxf(e.dead_t, 0.45); return
 	if e.pos.y < 0.4 and m.edge < 0 and m.st != RUN:   # among the feet of the others: it goes down where it is
 		_leave(m); m.st = LIE; m.t = 0.0; m.yaw = e.yaw; m.pitch = 0.0; e.pos.y = bed(e.pos.x, e.pos.z); e.fall_dir = -1.0; _act(m, ZombieArt.LIE, 0.4); return
 	tumble(m, Vector3(d.x * 1.6, 1.0 if m.st != RUN else 0.8, d.z * 1.6 - (1.3 if m.st != RUN else 0.0)) + (Vector3(m.v.x, 0.0, m.v.z) * 0.55 if m.st == RUN else Vector3.ZERO)); _act(m, ZombieArt.LIE, 0.35)
@@ -599,7 +661,7 @@ class Corpses:
 			var mi := MultiMeshInstance3D.new(); mi.name = "Dead%d" % v; G.add_child(mi); mi.visible = false; mi.custom_aabb = AABB(Vector3(-120, -1, -120), Vector3(240, 9, 160)); sets.push_back([mi, [], []])
 			if v < n: mi.material_override = ZombieArt.dead_mat(v >= n / 2); MoonShadow.caster(mi)
 			else:
-				var m := ShaderMaterial.new(); m.shader = ZombieArt.pool_shader(); m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); m.set_shader_parameter("seed", Vector3(0.3, 0.7, 0.0)); m.set_shader_parameter("size", 1.0)
+				var m := ShaderMaterial.new(); m.shader = ZombieArt.pool_shader(); m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); m.set_shader_parameter("seed", Vector3(0.3, 0.7, 0.0)); m.set_shader_parameter("size", 1.0); m.set_shader_parameter("soak", 1.0)
 				mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	func add(e: Enemies.Foe) -> void:

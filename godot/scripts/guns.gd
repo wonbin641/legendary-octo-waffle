@@ -112,6 +112,12 @@ func refill() -> void:
 		wstate[id].heat = 0.0; wstate[id].hot = false; wstate[id].hot_t = 0.0; wstate[id].cool_t = 0.0
 	busy = 0.0; reload_t = 0.0; _reload_buf = 0.0; _auto_reload_t = -1.0; _reload_f = 0.0
 
+## every gun's reserve filled by this part of it, never past full (2-1's supply for every fifty killed: Horde._supply, (다음 버전))
+func supply(part: float) -> void:
+	for id in Weapons.all_ids():
+		var full := float(Custom.weapon(id).reserve)
+		if is_finite(full): wstate[id].reserve = int(minf(full, float(wstate[id].reserve) + ceilf(full * part)))
+
 ## where a shot's tracer and smoke start: the gun in your hands' own muzzle, where its view knows it (the machine gun's,
 ## turned in at the hip: main sets muzzle_at), else a point ahead of you, out to the right as the browser game's
 var muzzle_at := Vector3.INF

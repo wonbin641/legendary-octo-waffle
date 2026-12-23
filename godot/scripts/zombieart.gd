@@ -996,6 +996,7 @@ const POOL_SHADER := """
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx, fog_disabled;
 uniform float size = 1.0;
+uniform float soak = 0.0;   // on dry earth by day (2-1): its edge broken up where it soaks away, duller, browner
 uniform vec3 seed = vec3(0.0);
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 %s
@@ -1004,10 +1005,13 @@ void fragment() {
 	float n = textureLod(noise_tex, UV * 0.3 + seed.xy, 3.5).b; float n2 = textureLod(noise_tex, UV * 0.85 + seed.yx * 1.7, 2.0).b;   // (the noise blurred: soft lobes, no specks)
 	float d = length(q * vec2(1.0, 1.15)) + (n - 0.5) * 0.34 + (n2 - 0.5) * 0.05;   // (a round pool, its edge in slow lobes)
 	float r = 0.42 * size;
+	float crumb = 0.0;
+	if (soak > 0.0) { crumb = textureLod(noise_tex, UV * 2.3 + seed.yx, 0.0).b - 0.5; d += crumb * 0.2 * soak; }
 	ALPHA = 1.0 - smoothstep(r - 0.006, r + 0.006, d);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	float rim = smoothstep(r - 0.05, r, d);   // (its thin edge: darker and duller where it soaks into the earth)
 	ALBEDO = albedo_of(mix(vec3(0.09, 0.004, 0.003), vec3(0.035, 0.002, 0.001), rim) * (0.85 + 0.3 * n2));
+	if (soak > 0.0) { rim = mix(rim, smoothstep(r - 0.2, r, d), soak); ALBEDO = mix(ALBEDO, albedo_of(vec3(0.085, 0.018, 0.009) * (0.9 + 0.8 * crumb)), rim * soak); }
 	ROUGHNESS = 0.1; SPECULAR = 0.5 * (1.0 - rim);   // (wet and smooth all over, its edge soaking in: one roughness, or a band of middling roughness catches the fire in a bright ring)
 }
 """
@@ -1477,10 +1481,11 @@ class Rig:
 			pool = MeshInstance3D.new(); pool.top_level = true; pool.mesh = ZombieArt.pool_mesh(); pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			pool_mat = ShaderMaterial.new(); pool_mat.shader = ZombieArt.pool_shader(); pool_mat.set_shader_parameter("noise_tex", RaceArt.noise_tex())
 			pool_mat.set_shader_parameter("seed", Vector3(rng.randf(), rng.randf(), 0.0)); pool.material_override = pool_mat; mi.add_child(pool)
+			if e.mob != null: pool_mat.set_shader_parameter("soak", 1.0)
 		pool.visible = true
 		if pool.get_layer_mask_value(MoonShadow.CASTER): pool.set_layer_mask_value(MoonShadow.CASTER, false)   # (flat on the earth, it casts no moon shadow, whatever the body it hangs from does)
 		if lying:   # (spreading out round the head and the shoulders, wider than they are, as the picture has it; once it is up, the pool stays where it was)
-			var sz := (0.3 + 1.5 * pool_k * (2.0 - pool_k)) * float(e.scale)
+			var sz := (0.3 + 1.5 * pool_k * (2.0 - pool_k)) * float(e.scale) * (0.66 if e.mob != null else 1.0)   # (2-1's, many together on dry earth: smaller, soaking in, (다음 버전))
 			pool.global_transform = Transform3D(Basis(Vector3.UP, float(e.yaw)).scaled(Vector3(sz, 1.0, sz)), pool_at)
 		pool_mat.set_shader_parameter("size", pool_a)
 

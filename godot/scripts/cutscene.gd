@@ -415,6 +415,7 @@ func _tour(_dt: float, t: float) -> void:
 		C.i = i
 	var k := ease_(clampf((t - t0) / float(s.dur), 0, 1))
 	_look_from((s.from0 as Vector3).lerp(s.from1, k), (s.at0 as Vector3).lerp(s.at1, k))
+	if world.rampart != null: world.rampart.horde.sway(_dt, cam.global_transform)   # (2-1: those who wait, seen from where the camera is)
 	if t >= C.dur: finish()
 
 ## the last shot of a tour: from behind you and above, down to your eyes, looking the way you face. Where that would come
@@ -445,6 +446,14 @@ func caldera_shots() -> Array:
 		{"dur": 3.2, "from0": Caldera.at_deg(50.0, 40.0, 25.0), "from1": Caldera.at_deg(95.0, 38.0, 23.0), "at0": Vector3(0.0, 5.0, 0.0), "at1": Vector3(0.0, 7.0, -8.0), "sub": "끓는 용암 위 세 층의 칼데라 · 가운데에 쇠사슬에 매달린 혈월의 심연 제단"},
 		{"dur": 2.8, "from0": b + Vector3(-5.0, 3.2, 13.0), "from1": b + Vector3(-2.5, 2.4, 9.0), "at0": b + Vector3(0.0, 1.8, 0.0), "at1": b + Vector3(0.0, 1.6, 0.0), "sub": "북쪽 감시 회랑에서 심연의 고문관이 내려다봅니다"},
 		_home(2.4, 8.0, 5.0, "악마를 모두 쓰러뜨리세요")]
+
+## 2-1 ((다음 버전)): over the heads of those who wait across the field, to the wall; along the wall's foot, how high it is; and
+## down to where you stand on it
+func wall_shots() -> Array:
+	return [
+		{"dur": 3.4, "from0": Vector3(-15.0, 6.4, -119.0), "from1": Vector3(-8.0, 4.6, -113.5), "at0": Vector3(-6.0, 1.2, -96.0), "at1": Vector3(2.0, 3.6, -40.0), "sub": "들판 건너편에 좀비 %d마리" % Horde.COUNT},
+		{"dur": 3.0, "from0": Vector3(-35.0, 1.5, -8.5), "from1": Vector3(-25.0, 1.9, -7.0), "at0": Vector3(-8.0, 3.4, -0.4), "at1": Vector3(4.0, 3.8, -0.2), "sub": "높이 5m 콘크리트 방벽 · 서로를 밟고 쌓아 올라옵니다"},
+		_home(2.6, 9.0, 4.0, "벽 위에서 막으세요 · 벽 안에 %d마리가 들어오면 방벽이 무너집니다" % Horde.BREACH)]
 
 ## a lord of stage 6 waking: a short look at him from between you and him, his name big at the bottom right; the fight holds
 ## still meanwhile, as at the ship's sealed doors
