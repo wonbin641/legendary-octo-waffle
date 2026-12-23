@@ -8,6 +8,7 @@ const STAGES := {
 	5: {"name": "무장 부두", "enemy": "thug", "goal": 100, "unit": "명", "label": "조직원", "intro": "단검 20 · 파란 광선검 10 · 쌍광선검 5 · 야구방망이 15 · 자폭맨 10 · 저격 5 · 보스는 기관총"},
 	2: {"name": "불타는 마을", "enemy": "zombie", "goal": 100, "unit": "마리", "label": "좀비", "intro": "좀비 100마리 · 체력은 없고 감염과 중독뿐 · 해독약은 오두막 안의 나무 상자에서 · 좀비는 총소리를 멀리서도 듣습니다"},
 	21: {"name": "최후의 방벽", "enemy": "zombie", "goal": 200, "unit": "마리", "label": "좀비", "intro": "좀비 200마리가 5m 방벽으로 몰려와 서로를 밟고 쌓아 올라옵니다 · 벽 위에서 막아 내세요 · 체력은 없고 감염과 중독뿐 · 아래에 깔린 좀비를 쏘면 위에 있던 좀비들이 무너집니다"},   # (2-1, (다음 버전))
+	22: {"name": "폐허 도시", "enemy": "zombie", "goal": 1, "unit": "마리", "label": "좀비", "intro": "수백 구의 시체가 뭉쳐 된 16m 거인 · 체력 1,000에 감염과 중독까지"},   # (2-2, (다음 버전))
 	3: {"name": "동물 연구소", "enemy": "animal", "goal": 48, "unit": "마리", "label": "동물", "intro": "우리 10개 · 10초 뒤 첫 우리가 열리고 15초마다 하나씩 · 얼룩말 → 기린 → 코끼리 순서로 올라탈 수 있음 · 보스 고릴라는 방탄유리 우리에"},
 	7: {"name": "사파리 감시탑", "enemy": "animal", "goal": 93, "unit": "마리", "label": "동물", "intro": "넓은 사파리의 동물 93마리 · 5분 뒤 모두 가운데 감시탑으로 습격 · 탑 체력 10,000 · 기린은 긴 목으로 탑 위까지 칩니다"},
 	8: {"name": "차례 연구소", "enemy": "animal", "goal": 84, "unit": "마리", "label": "동물", "intro": "우리 10개를 하나씩 · 앞 우리의 동물을 다 잡아야 원숭이 박사가 다음 우리를 엽니다 · 모든 우리가 방탄유리 · 마지막은 거대 고릴라"},
@@ -184,7 +185,7 @@ func begin(stage_: int) -> void:
 	player.reset(world.start.x, world.start.z, world.start.yaw); player.invuln = 1.5
 	if Store.is_toy(stage): player.pos.y = 42.0; player.grounded = false; player.chute = true   # you come down into the room (or the kitchen) under a parachute
 	if world.start.has("y"): player.pos.y = float(world.start.y)   # (a start that is not on the ground: 6-1's terrace)
-	infected = false; infect_t = 0.0; poison_t = 0.0; burn_t = 0.0; _heal_due = false; antidotes = 1 if Store.undead(stage) else 0; inject_on = false; inject_t = 0.0; player.stun_t = 0.0; player.no_hp = Store.undead(stage)
+	infected = false; infect_t = 0.0; poison_t = 0.0; burn_t = 0.0; _heal_due = false; antidotes = 1 if Store.undead(stage) else 0; inject_on = false; inject_t = 0.0; player.stun_t = 0.0; player.no_hp = Store.bodiless(stage)
 	kills = 0; ended = false; result = ""; _result_t = -1.0; _chest_wait = false; deployed = false; party_t = 0.0
 	cont_on = false; cont_why = ""; conts = 0; safe_t = 0.0; _jet_was = false   # (1.80.0)
 	flask_cd = 0.0; flasks = 0
