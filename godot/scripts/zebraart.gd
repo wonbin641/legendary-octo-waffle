@@ -302,7 +302,7 @@ class Rig:
 	var last := Vector3.ZERO; var last_yaw := 0.0; var pace := 0.0; var fwd := 0.0; var push := 0.0; var turn := 0.0; var ph := 0.0
 	var print_at: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]; var print_yaw := PackedFloat32Array([0, 0, 0, 0]); var down := PackedFloat32Array([0, 0, 0, 0])   # (each foot's print, and how long it has stood, of a stride)
 	var air := PackedFloat32Array([0, 0, 0, 0]); var air0 := PackedFloat32Array([1, 1, 1, 1]); var from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]   # (what is left of its swing, of a stride; where it left the ground)
-	var foot: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]   # (each fetlock)
+	var foot: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]; var gap := PackedFloat32Array([0, 0, 0, 0])   # (each fetlock; how far its leg is short of it)
 	var heel := PackedFloat32Array([0, 0, 0, 0]); var give_ := PackedFloat32Array([0, 0, 0, 0]); var fold := PackedFloat32Array([0, 0, 0, 0]); var hang := PackedFloat32Array([0, 0, 0, 0])   # (the hoof's heel up; the pastern's lean; the knee's fold; hanging in the air)
 	var stance := PackedFloat32Array([0, 0, 0, 0]); var stance_t := 0.0   # (standing: each foot a little before or behind its place)
 	# what it is at
@@ -437,9 +437,11 @@ class Rig:
 			if air[i] <= 0.0:
 				var own := _to_own(print_at[i]); down[i] += dph
 				var off := Vector2(own.x - u.x, own.z - u.y); var pr := fposmod(ph - lerpf(A[3 + i], B[3 + i], t), 1.0)
-				var due := pr >= share and pr < 0.97 and down[i] > share * 0.45 and (moving or off.length() > 0.055)
-				if due or off.length() > reach * 0.68:
-					air[i] = clampf(1.0 - pr, 0.12, 1.0) if due else maxf(0.12, (1.0 - share) * 0.7); air0[i] = air[i]; from[i] = foot[i]
+				if not moving: down[i] = maxf(down[i], 0.5)   # (stood a while: it may go as soon as its turn comes)
+				var due := pr >= share and pr < 0.97 and (down[i] > share * 0.45 or pr > 0.8 and down[i] > share * 0.15) and (moving or off.length() > 0.055)
+				var short := moving and gap[i] > 0.03 and own.z < u.y - 0.2   # (left so far behind that its leg does not reach it: it comes up)
+				if due or short or off.length() > reach * 0.68:   # (in the air till it is its turn to come down; much too early for that, a quick step, and the next one finds its turn)
+					air[i] = clampf(1.0 - pr, 0.12, 1.0) if due or 1.0 - pr < (1.0 - share) * 1.6 else maxf(0.12, (1.0 - share) * 0.7); air0[i] = air[i]; from[i] = foot[i]
 				else:   # standing: over its flat sole, the pastern giving under its weight, then up over the toe as the leg goes behind
 					var st := clampf(down[i] / maxf(share, 0.05), 0.0, 1.0) if moving else 0.0
 					var a := smoothstep(0.58, 1.0, st) * lerpf(0.75, 1.15, gal) * clampf((u.y - own.z) / (reach * 0.4), 0.0, 1.0)
@@ -669,7 +671,7 @@ class Rig:
 		# the foot: its hoof flat on the ground as it stands (rolling up over its toe), pastern and hoof folded back in the air
 		var bb := g[low].basis; var lean := atan2(-bb.z.y, bb.z.z); var turned := clampf(wrapf(print_yaw[i] - last_yaw, -PI, PI), -0.5, 0.5) if air[i] <= 0.0 else 0.0
 		var ha := hang[i]; var run := clampf(pace / 8.0, 0.0, 1.0); var kn: float = 0.0 if hind else cur[KNEEL]
-		rot[pas] = Vector3(lerpf(wrapf(give_[i] - lean, -PI, PI), lerpf(0.45 + 0.35 * run, 0.34, kn), ha), turned, 0.0); _b(pas)
+		rot[pas] = Vector3(lerpf(wrapf(give_[i] - lean, -PI, PI), lerpf(0.45 + 0.35 * run, 0.34, kn), ha), turned, 0.0); _b(pas); gap[i] = g[pas].origin.distance_to(F)
 		rot[hoof] = Vector3(lerpf(heel[i] - give_[i], lerpf(0.32 + 0.2 * run, 0.12, kn), ha), 0.0, 0.0); _b(hoof)
 
 	## the bones' matrices out to the shaders, and the bullets' ball for its head to where the head is

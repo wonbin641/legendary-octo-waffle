@@ -51,6 +51,7 @@ const PACE := [
 	[19.0, 1.17, 0.155, 0.52, 1.24, 0.14, 1.0]]
 ## a foot's two ends from its fetlock (the toe it rolls over, how high the fetlock stands), and where it lands beside the middle
 const TOE := [0.2, 0.165]; const ANKLE := 0.12
+const GLIDE := 0.05                                                 # (m) how far a shoulder blade or a hip goes after a foot its leg is a little short of (1.99.0)
 const SWING_H := [[0.09, 0.19, 0.34], [0.07, 0.13, 0.27]]          # how high the fetlock goes in the air: walking, trotting, galloping (fore, hind)
 const FOLD := [[0.75, 1.2, 1.85], [0.35, 0.6, 0.95]]               # how far the knee and the hock fold then
 
@@ -289,6 +290,7 @@ class Rig:
 	var last := Vector3.ZERO; var last_yaw := 0.0; var pace := 0.0; var fwd := 0.0; var push := 0.0; var turn := 0.0; var ph := 0.0
 	var print_at: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]; var print_yaw := PackedFloat32Array([0, 0, 0, 0]); var down := PackedFloat32Array([0, 0, 0, 0])   # (each foot's print, and how long it has stood, of a stride)
 	var air := PackedFloat32Array([0, 0, 0, 0]); var air0 := PackedFloat32Array([1, 1, 1, 1]); var from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]   # (what is left of its swing, of a stride; where it left the ground)
+	var gap := PackedFloat32Array([0, 0, 0, 0])   # (how far each leg is short of its foot)
 	var foot: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]; var heel := PackedFloat32Array([0, 0, 0, 0]); var fold := PackedFloat32Array([0, 0, 0, 0]); var hang := PackedFloat32Array([0, 0, 0, 0])
 	# what it is at
 	var cur := PackedFloat32Array(); var tmp := PackedFloat32Array(); var mode := "stand"; var was_bs := ""; var was_st := ""; var was_wind := 0.0
@@ -416,9 +418,11 @@ class Rig:
 			if air[i] <= 0.0:
 				var own := _to_own(print_at[i]); down[i] += dph
 				var off := Vector2(own.x - u.x, own.z - u.y); var pr := fposmod(ph - lerpf(A[3 + i], B[3 + i], t), 1.0)
-				var due := pr >= share and pr < 0.97 and down[i] > share * 0.45 and (moving or off.length() > 0.05)
-				if due or off.length() > reach * 0.72:
-					air[i] = clampf(1.0 - pr, 0.12, 1.0) if due else maxf(0.12, (1.0 - share) * 0.7); air0[i] = air[i]; from[i] = foot[i]
+				if not moving: down[i] = maxf(down[i], 0.5)   # (stood a while: it may go as soon as its turn comes)
+				var due := pr >= share and pr < 0.97 and (down[i] > share * 0.45 or pr > 0.8 and down[i] > share * 0.15) and (moving or off.length() > 0.05)
+				var short := moving and gap[i] > 0.03 and own.z < u.y - 0.2   # (left so far behind that its leg does not reach it: it comes up, 1.99.0)
+				if due or short or off.length() > reach * 0.72:   # (in the air till it is its turn to come down; much too early for that, a quick step, and the next one finds its turn: before 1.99.0 some never did)
+					air[i] = clampf(1.0 - pr, 0.12, 1.0) if due or 1.0 - pr < (1.0 - share) * 1.6 else maxf(0.12, (1.0 - share) * 0.7); air0[i] = air[i]; from[i] = foot[i]
 				else:   # standing: over its flat sole, then up over the toe as the leg goes behind
 					var st := clampf(down[i] / maxf(share, 0.05), 0.0, 1.0) if moving else 0.0
 					var a := smoothstep(0.55, 1.0, st) * lerpf(0.5, 0.95, gal) * clampf((u.y - own.z) / (reach * 0.4), 0.0, 1.0)
@@ -637,7 +641,7 @@ class Rig:
 	func _leg(i: int) -> void:
 		var hind := i >= 2; var o := RIGHT * (i % 2); var F := foot[i]; var k := fold[i]
 		var top: int; var mid: int; var low: int; var ft: int; var h1: int; var h2: int; var base: Transform3D
-		if hind: top = THIGH + o; mid = SHANK + o; low = META + o; ft = HFOOT + o; h1 = STIF + o; h2 = HOCK + o; base = g[PELVIS]
+		if hind: top = THIGH + o; mid = SHANK + o; low = META + o; ft = HFOOT + o; h1 = STIF + o; h2 = HOCK + o; base = g[PELVIS]; mov[top] = Vector3.ZERO
 		else:
 			top = HUM + o; mid = FORE + o; low = CAN + o; ft = FFOOT + o; h1 = ELB + o; h2 = CAR + o
 			var sc := SCAP + o; var z := F.z - 0.515   # the shoulder blade swings with the leg, and rides up over a foot that stands
@@ -647,7 +651,12 @@ class Rig:
 		var rx := A.x + B.x + C.x; var dx := d.x - rx; var y := -sqrt(d.y * d.y + dx * dx); var z2 := d.z
 		if hind: k = -k
 		var ck := cos(k); var sk := sin(k); var by := B.y + C.y * ck - C.z * sk; var bz := B.z + C.y * sk + C.z * ck
-		var l1 := sqrt(A.y * A.y + A.z * A.z); var l2 := sqrt(by * by + bz * bz); var t := clampf(sqrt(y * y + z2 * z2), absf(l1 - l2) + 0.02, (l1 + l2) * 0.998)
+		var l1 := sqrt(A.y * A.y + A.z * A.z); var l2 := sqrt(by * by + bz * bz); var short := sqrt(y * y + z2 * z2) - (l1 + l2) * 0.998
+		if short > 0.0 and cur[KNEEL] < 0.03:   # (a leg a little short of its foot: the shoulder blade, or the hip, goes after it, 1.99.0)
+			var jo := top if hind else SCAP + o; mov[jo] += (g[PELVIS if hind else CHEST].basis.inverse() * (F - base * lp[top])).normalized() * minf(short, GLIDE)
+			if not hind: _b(jo); base = g[jo]
+			d = base.affine_inverse() * F - lp[top] - mov[top]; dx = d.x - rx; y = -sqrt(d.y * d.y + dx * dx); z2 = d.z
+		var t := clampf(sqrt(y * y + z2 * z2), absf(l1 - l2) + 0.02, (l1 + l2) * 0.998)
 		var gam := acos(clampf((t * t - l1 * l1 - l2 * l2) / (2.0 * l1 * l2), -1.0, 1.0)) * (1.0 if hind else -1.0)
 		var up_a := atan2(A.z, A.y); var th2 := wrapf(up_a + gam - atan2(bz, by), -PI, PI)
 		var c2 := cos(th2); var s2 := sin(th2); var ey := A.y + by * c2 - bz * s2; var ez := A.z + by * s2 + bz * c2
@@ -657,7 +666,7 @@ class Rig:
 		# the foot: flat on the ground as it stands (rolling up over its toe), hanging back from the leg in the air
 		var bb := g[low].basis; var lean := atan2(-bb.z.y, bb.z.z); var turned := clampf(wrapf(print_yaw[i] - last_yaw, -PI, PI), -0.5, 0.5) if air[i] <= 0.0 else 0.0
 		var droop := 0.42 - 0.25 * k if hind else lerpf(0.42 + 0.25 * k, wrapf(2.6 - lean, -PI, PI), cur[KNEEL])   # (knelt: the foot laid back on its front, the sole up)
-		rot[ft] = Vector3(lerpf(wrapf(heel[i] - lean, -PI, PI), droop, hang[i]), turned, 0.0); _b(ft)
+		rot[ft] = Vector3(lerpf(wrapf(heel[i] - lean, -PI, PI), droop, hang[i]), turned, 0.0); _b(ft); gap[i] = g[ft].origin.distance_to(F)
 
 	## the bones' matrices out to the shader, and the bullets' ball for its head to where the head is
 	func _skin() -> void:

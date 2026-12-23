@@ -16426,7 +16426,7 @@ func _rhino198() -> void:
 	# (from here in 3-1, out in the open: one rhino taken about by hand)
 	for e in en.list.duplicate(): en.list.erase(e); e.g.queue_free(); e.bar.queue_free()
 	pl.invuln = 1e9; pl.pos = Vector3(0, 0, 60.0); Snd.keep_log = true
-	_rhino_steps(en); _rhino_hook(en); _rhino_ground(en, fxn); _rhino_far(en, w); _rhino_heard(en); _rhino_fight(en, pl); _rhino_dies(en, fxn)
+	_rhino_steps(en); RhinoArt._made = 0; _rhino_hook(en); _rhino_ground(en, fxn); _rhino_far(en, w); _rhino_heard(en); _rhino_fight(en, pl); _rhino_dies(en, fxn)
 	Snd.keep_log = false; Snd.played.clear()
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
@@ -16437,6 +16437,36 @@ func _rhino_new(en: Enemies, at := Vector3(0, 0, 0), yaw := 0.0) -> Enemies.Foe:
 	e.art.last = at; e.art._afresh(); return e
 func _rhino_eye(e: Enemies.Foe) -> Transform3D:   # (where you look from: before it and to one side, so it is never "behind you")
 	var at: Vector3 = e.pos + Vector3(sin(e.yaw + 0.5), 0, cos(e.yaw + 0.5)) * 6.0 + Vector3(0, 1.62, 0); return Transform3D(Basis.looking_at(e.pos + Vector3(0, 1, 0) - at), at)
+## how one of them sets off goes by its own random numbers (one for each made): these are some that before 1.99.0 never fell into step
+const STARTS := [0, 1, 2, 6, 12, 18, 21, 24]
+## whether feet came down in this turn, round and round
+func _in_turn(land: Array, want: Array) -> bool:
+	if land.size() < 5: return false
+	for i in range(1, land.size()):
+		if land[i] != want[(want.find(land[i - 1]) + 1) % 4]: return false
+	return true
+## a zebra, or a rhino, through what a fight has it do, by each of STARTS: the most (m) a leg was short of its foot on the
+## ground, the share of the time one was by more than 3 cm, and what it was at then
+func _beast_ways(en: Enemies, zebra: bool) -> Array:
+	var top := 15.0 if zebra else 13.5; var mid := 3.5 if zebra else 4.0; var most := 0.0; var where := ""; var over := 0; var all := 0
+	var ways := [["setting off at a walk", 1.3, 0.0, 1.2], ["bolting", top, 0.0, 1.4], ["down to a trot", mid, 0.0, 1.0], ["turning at a trot", mid, 1.6, 1.2], ["stopping", 0.0, 0.0, 0.8], ["turning on the spot", 0.0, 2.4, 0.7],
+		["bolting from a stand", top, 0.0, 1.2], ["turning at a gallop", top, 1.2, 1.2], ["down to a walk", 1.3, 0.0, 1.4], ["stopping again", 0.0, 0.0, 0.8]]
+	for n: int in STARTS:
+		if zebra: ZebraArt._made = n
+		else: RhinoArt._made = n
+		var e := _zebra_new(en) if zebra else _rhino_new(en, Vector3(-30.0, 0, -60.0), 0.25); var r = e.art; var v := 0.0
+		var ends: Array = [ZebraArt.PAST, ZebraArt.PAST + ZebraArt.RIGHT, ZebraArt.HPAST, ZebraArt.HPAST + ZebraArt.RIGHT] if zebra else [RhinoArt.FFOOT, RhinoArt.FFOOT + RhinoArt.RIGHT, RhinoArt.HFOOT, RhinoArt.HFOOT + RhinoArt.RIGHT]
+		for l: Array in ways:
+			e.bs = ("flee" if float(l[1]) > 5.0 else "graze") if zebra else ("rush" if float(l[1]) > 6.0 else "seek")
+			for i in roundi(float(l[3]) * 60.0):
+				v = move_toward(v, float(l[1]), 0.6); e.yaw += float(l[2]) / 60.0; _rhino_run(e, v, 1.0 / 60.0, func(_t: float) -> void: pass)
+				for f in 4:
+					if r.air[f] > 0.0: continue
+					var short: float = (r.g[ends[f]] as Transform3D).origin.distance_to(r.foot[f]); all += 1
+					if short > 0.03: over += 1
+					if short > most: most = short; where = "%s, start %d" % [l[0], n]
+		_rhino_gone(en, e)
+	return [snappedf(most, 0.001), snappedf(float(over) / all, 0.0001), where]
 ## taken straight on at v m/s for sec seconds, its body posed each frame, each told of
 func _rhino_run(e: Enemies.Foe, v: float, sec: float, each: Callable) -> void:
 	for i in roundi(sec * 60.0):
@@ -16484,40 +16514,42 @@ func _rhino_mesh() -> void:
 
 ## its feet, from a walk to the charge: each stands where it came down, the legs reach them, and they fall in the films' order
 func _rhino_steps(en: Enemies) -> void:
-	var said := []; var bad := []; var RA := RhinoArt; var far: Array = RA.meshes()[2].surface_get_arrays(0); var order := []; var fly := []
+	var said := []; var bad := []; var RA := RhinoArt; var far: Array = RA.meshes()[2].surface_get_arrays(0); var lost := []; var fly := []
 	for v: float in [1.4, 4.0, 8.0, 13.5]:
-		var e := _rhino_new(en, Vector3(-30.0, 0, -60.0), 0.25); e.bs = "seek" if v < 6.0 else "rush"; var r = e.art; var S := {"slip": 0.0, "gap": 0.0, "reach": 0.0, "lo": 9.0, "air": 0, "n": 0, "odd": 0, "land": []}; var held: Array = [null, null, null, null]; var up := [0.0, 0.0, 0.0, 0.0]; var i0 := [0]
-		_rhino_run(e, v, 1.2, func(_t: float) -> void: pass)   # (into its stride)
-		var each := func(_t: float) -> void:
-			S.n += 1; i0[0] += 1; var n_air := 0
-			for i in 4:
-				var ft: int = (RA.FFOOT if i < 2 else RA.HFOOT) + RA.RIGHT * (i % 2); var rest: Vector3 = RA.REST[ft]
-				var short: float = (r.g[ft] as Transform3D).origin.distance_to(r.foot[i]); var k_s := "gap" if r.air[i] <= 0.0 else "reach"
-				S[k_s] = maxf(S[k_s], short)
-				if r.air[i] > 0.0: n_air += 1; held[i] = null; up[i] = r.air[i]; continue
-				if float(up[i]) > 0.0: S.land.push_back(i); up[i] = 0.0
-				var toe: Vector3 = r._to_world(_rhino_at(r, ft, Vector3(rest.x, 0.0, rest.z + RA.TOE[0 if i < 2 else 1])))   # (the toe it stands on and rolls over)
-				if held[i] == null: held[i] = toe
-				S.slip = maxf(S.slip, Vector2(toe.x - held[i].x, toe.z - held[i].z).length())
-			if n_air == 4: S.air += 1
-			for b in RA.NB:
-				var x: Transform3D = r.g[b]
-				if not x.origin.is_finite() or absf(x.basis.determinant() - 1.0) > 0.002: S.odd += 1
-			if i0[0] % 6 == 0: S.lo = minf(S.lo, _rhino_span(r, far).x)
-		_rhino_run(e, v, 2.4, each)
-		if S.slip > 0.03 or S.gap > 0.05 or S.reach > 0.09 or S.lo < -0.035 or S.lo > 0.03 or S.odd > 0: bad.push_back(v)
-		said.push_back([v, "slip %.1f cm, short %.1f cm (%.1f in the air), lowest %.1f cm" % [S.slip * 100.0, S.gap * 100.0, S.reach * 100.0, S.lo * 100.0], S.odd]); order.push_back(S.land); fly.push_back(float(S.air) / S.n)
-		_rhino_gone(en, e)
-	# (a walk: the hind foot, then the fore one of the same side; the gallop: the right hind, the left, the right fore, the left fore, then all four in the air)
-	var turns := func(land: Array, want: Array) -> bool:
-		if land.size() < 5: return false
-		for i in range(1, land.size()):
-			if land[i] != want[(want.find(land[i - 1]) + 1) % 4]: return false
-		return true
+		for n: int in STARTS:
+			RA._made = n; var e := _rhino_new(en, Vector3(-30.0, 0, -60.0), 0.25); e.bs = "seek" if v < 6.0 else "rush"; var r = e.art; var S := {"slip": 0.0, "gap": 0.0, "reach": 0.0, "lo": 0.0, "air": 0, "n": 0, "odd": 0, "land": []}; var held: Array = [null, null, null, null]; var up := [0.0, 0.0, 0.0, 0.0]; var i0 := [0]; var first := n == STARTS[0]
+			_rhino_run(e, v, 1.2, func(_t: float) -> void: pass)   # (into its stride)
+			if first: S.lo = 9.0
+			var each := func(_t: float) -> void:
+				S.n += 1; i0[0] += 1; var n_air := 0
+				for i in 4:
+					var ft: int = (RA.FFOOT if i < 2 else RA.HFOOT) + RA.RIGHT * (i % 2); var rest: Vector3 = RA.REST[ft]
+					var short: float = (r.g[ft] as Transform3D).origin.distance_to(r.foot[i]); var k_s := "gap" if r.air[i] <= 0.0 else "reach"
+					S[k_s] = maxf(S[k_s], short)
+					if r.air[i] > 0.0: n_air += 1; held[i] = null; up[i] = r.air[i]; continue
+					if float(up[i]) > 0.0: S.land.push_back(i); up[i] = 0.0
+					var toe: Vector3 = r._to_world(_rhino_at(r, ft, Vector3(rest.x, 0.0, rest.z + RA.TOE[0 if i < 2 else 1])))   # (the toe it stands on and rolls over)
+					if held[i] == null: held[i] = toe
+					S.slip = maxf(S.slip, Vector2(toe.x - held[i].x, toe.z - held[i].z).length())
+				if n_air == 4: S.air += 1
+				for b in RA.NB:
+					var x: Transform3D = r.g[b]
+					if not x.origin.is_finite() or absf(x.basis.determinant() - 1.0) > 0.002: S.odd += 1
+				if first and i0[0] % 6 == 0: S.lo = minf(S.lo, _rhino_span(r, far).x)
+			_rhino_run(e, v, 2.4, each)
+			var told := "slip %.1f cm, short %.1f cm (%.1f in the air), lowest %.1f cm" % [S.slip * 100.0, S.gap * 100.0, S.reach * 100.0, S.lo * 100.0]; var air := snappedf(float(S.air) / S.n, 0.01)
+			if S.slip > 0.03 or S.gap > 0.05 or S.reach > 0.09 or S.lo < -0.035 or S.lo > 0.03 or S.odd > 0: bad.push_back([v, n, told, S.odd])
+			# (a walk: the hind foot, then the fore one of the same side; the gallop: the right hind, the left, the right fore, the left fore, then all four in the air)
+			if v < 2.0 and not (_in_turn(S.land, [2, 0, 3, 1]) and air == 0.0) or v > 13.0 and not (_in_turn(S.land, [3, 2, 1, 0]) and air > 0.2 and air < 0.45): lost.push_back([v, n, S.land, air])
+			if first: said.push_back([v, told]); fly.push_back(air)
+			_rhino_gone(en, e)
 	check(RHINO + "running: its feet stand where they come down (each toe within 3 cm of its print till the foot lifts), the legs reach them (within 5 cm, the hind ones at the end of a stride too), and no part of it is in the ground, from a walk of 1.4 m/s to the charge's 13.5",
 		bad.is_empty(), [bad, said])
 	check(RHINO + "its feet fall as they do in the films: walking, the hind foot and then the fore foot of one side, then the other's, never all in the air; at the charge a gallop, the right hind, the left hind, the right fore, the left fore, then all four in the air (a fifth of its stride or more)",
-		turns.call(order[0], [2, 0, 3, 1]) and turns.call(order[3], [3, 2, 1, 0]) and fly[0] == 0.0 and fly[3] > 0.2 and fly[3] < 0.45, [order, fly])
+		lost.is_empty(), [lost, fly])
+	var w := _beast_ways(en, false)
+	check(RHINO + "through a fight's changes of pace (1.99.0: setting off, charging, slowing, turning, pulling up; by eight different starts) no foot on the ground is left more than 9 cm short of by its leg, nor more than 3 cm for more than a hundredth of the time (before, up to 20 cm: a foot lifted out of its turn came down out of its turn again, and one left behind waited)",
+		float(w[0]) < 0.09 and float(w[1]) < 0.01, w)
 
 ## the horn: down as it brakes, thrown up as the blow lands, its forehand after it, and down on its feet again
 func _rhino_hook(en: Enemies) -> void:
@@ -16552,13 +16584,14 @@ func _rhino_ground(en: Enemies, fxn: Fx) -> void:
 		e.bs = "stun" if k == "stun" else "seek"; e.kneel_t = 9.0 if k == "kneel" else 0.0; e.fury = k != "graze"; e.release_t = 9.0 if k == "low" else 0.0; e.graze = 9.0 if k == "graze" else 0.0
 		if k == "low": e.fury = false
 		if not e.fury: e.state = "wander"; e.angry = false; e.windup = 0.0
-		var lo := 9.0; var odd := 0
+		var lo := 9.0; var odd := 0; var high := 0.0
 		for i in 150:
-			r.sync(1.0 / 60.0, _rhino_eye(e))
+			r.sync(1.0 / 60.0, _rhino_eye(e)); high = maxf(high, _rhino_at(r, RhinoArt.HEAD, RhinoArt.NOSE[1]).y)
 			if i % 10 == 9: lo = minf(lo, _rhino_span(r, far).x)
 			for b in RhinoArt.NB:
 				if not (r.g[b] as Transform3D).origin.is_finite(): odd += 1
-		nose[k] = snappedf(_rhino_at(r, RhinoArt.HEAD, RhinoArt.NOSE[1]).y, 0.01); said[k] = snappedf(lo, 0.001)
+		nose[k] = snappedf(high if k == "stand" else _rhino_at(r, RhinoArt.HEAD, RhinoArt.NOSE[1]).y, 0.01)   # (standing, its highest: now and then it rakes the ground meanwhile, its nose down)
+		said[k] = snappedf(lo, 0.001)
 		if lo < -0.05 or lo > 0.03 or odd > 0 or r.mode != k: bad.push_back([k, r.mode, lo, odd])
 	r.hit(e.pos + Vector3(0, 1.0, 1.4), Vector3(0, 0, -1), true, 90.0, fxn); r.hit(e.pos + Vector3(0.5, 1.0, 0), Vector3(-1, 0, 0), false, 30.0, fxn)
 	_rhino_run(e, 12.0, 1.0, func(_t: float) -> void: pass); var now := randi()
@@ -16978,7 +17011,7 @@ func _zebra199() -> void:
 	# (from here in 3-1, out in the open: one zebra led about by hand)
 	for e in en.list.duplicate(): en.list.erase(e); e.g.queue_free(); e.bar.queue_free()
 	pl.invuln = 1e9; pl.pos = Vector3(0, 0, 60.0); Snd.keep_log = true
-	_zebra_steps(en); _zebra_ground(en, fxn); _zebra_far(en); _zebra_rides(en, pl); _zebra_heard(en); _zebra_dies(en)
+	_zebra_steps(en); ZebraArt._made = 0; _zebra_ground(en, fxn); _zebra_far(en); _zebra_rides(en, pl); _zebra_heard(en); _zebra_dies(en)
 	Snd.keep_log = false; Snd.played.clear(); _beast_free(S)
 
 ## a zebra of its own to be led about by hand: out in the open, 5 m off
@@ -17016,40 +17049,46 @@ func _zebra_mesh() -> void:
 
 ## its feet, from the film's walk to the gallop it bolts at: each stands where it came down, the legs reach them, in a horse's order
 func _zebra_steps(en: Enemies) -> void:
-	var said := []; var bad := []; var ZA := ZebraArt; var far: Array = ZA.meshes()[2].surface_get_arrays(0); var order := []; var fly := []; var two := []
+	var said := []; var bad := []; var ZA := ZebraArt; var far: Array = ZA.meshes()[2].surface_get_arrays(0); var lost := []; var fly := []
 	for v: float in [1.3, 3.5, 6.0, 12.5, 15.0]:
-		var e := _zebra_new(en); e.bs = "graze" if v < 5.0 else "flee"; var r = e.art; var S := {"slip": 0.0, "gap": 0.0, "reach": 0.0, "lo": 9.0, "air": 0, "pair": 0, "n": 0, "odd": 0, "land": []}; var held: Array = [null, null, null, null]; var up := [0.0, 0.0, 0.0, 0.0]; var i0 := [0]
-		_rhino_run(e, v, 1.5, func(_t: float) -> void: pass)   # (into its stride)
-		var each := func(_t: float) -> void:
-			S.n += 1; i0[0] += 1; var n_air := 0
-			for i in 4:
-				var o: int = ZA.RIGHT * (i % 2); var ft: int = (ZA.HOOF if i < 2 else ZA.HHOOF) + o; var pas: int = (ZA.PAST if i < 2 else ZA.HPAST) + o; var rest: Vector3 = ZA.REST[ft]
-				var short: float = (r.g[pas] as Transform3D).origin.distance_to(r.foot[i]); var k_s := "gap" if r.air[i] <= 0.0 else "reach"
-				S[k_s] = maxf(S[k_s], short)
-				if r.air[i] > 0.0: n_air += 1; held[i] = null; up[i] = r.air[i]; continue
-				if float(up[i]) > 0.0: S.land.push_back(i); up[i] = 0.0
-				var toe: Vector3 = r._to_world(r.g[ft] * (Vector3(rest.x, 0.0, rest.z + ZA.TOE[0 if i < 2 else 1]) - rest))   # (the toe it stands on and rolls over)
-				if held[i] == null: held[i] = toe
-				S.slip = maxf(S.slip, Vector2(toe.x - held[i].x, toe.z - held[i].z).length())
-			if n_air == 4: S.air += 1
-			if (r.air[0] > 0.0) == (r.air[3] > 0.0) and (r.air[1] > 0.0) == (r.air[2] > 0.0): S.pair += 1   # (the two feet across from each other up and down together)
-			for b in ZA.NB:
-				var x: Transform3D = r.g[b]
-				if not x.origin.is_finite() or absf(x.basis.determinant() - 1.0) > 0.002: S.odd += 1
-			if i0[0] % 6 == 0: S.lo = minf(S.lo, _rhino_span(r, far).x)
-		_rhino_run(e, v, 3.4 if v < 2.0 else 2.4, each)
-		if S.slip > 0.03 or S.gap > 0.03 or S.reach > 0.09 or S.lo < -0.035 or S.lo > 0.03 or S.odd > 0: bad.push_back(v)
-		said.push_back([v, "slip %.1f cm, short %.1f cm (%.1f in the air), lowest %.1f cm" % [S.slip * 100.0, S.gap * 100.0, S.reach * 100.0, S.lo * 100.0], S.odd]); order.push_back(S.land); fly.push_back(snappedf(float(S.air) / S.n, 0.01)); two.push_back(snappedf(float(S.pair) / S.n, 0.01))
-		_rhino_gone(en, e)
-	var turns := func(land: Array, want: Array) -> bool:
-		if land.size() < 5: return false
-		for i in range(1, land.size()):
-			if land[i] != want[(want.find(land[i - 1]) + 1) % 4]: return false
-		return true
+		for n: int in STARTS:
+			ZA._made = n; var e := _zebra_new(en); e.bs = "graze" if v < 5.0 else "flee"; var r = e.art; var S := {"slip": 0.0, "gap": 0.0, "reach": 0.0, "lo": 0.0, "air": 0, "pair": 0, "n": 0, "odd": 0, "land": []}; var held: Array = [null, null, null, null]; var up := [0.0, 0.0, 0.0, 0.0]; var i0 := [0]; var first := n == STARTS[0]
+			_rhino_run(e, v, 1.5, func(_t: float) -> void: pass)   # (into its stride)
+			if first: S.lo = 9.0
+			var each := func(_t: float) -> void:
+				S.n += 1; i0[0] += 1; var n_air := 0
+				for i in 4:
+					var o: int = ZA.RIGHT * (i % 2); var ft: int = (ZA.HOOF if i < 2 else ZA.HHOOF) + o; var pas: int = (ZA.PAST if i < 2 else ZA.HPAST) + o; var rest: Vector3 = ZA.REST[ft]
+					var short: float = (r.g[pas] as Transform3D).origin.distance_to(r.foot[i]); var k_s := "gap" if r.air[i] <= 0.0 else "reach"
+					S[k_s] = maxf(S[k_s], short)
+					if r.air[i] > 0.0: n_air += 1; held[i] = null; up[i] = r.air[i]; continue
+					if float(up[i]) > 0.0: S.land.push_back(i); up[i] = 0.0
+					var toe: Vector3 = r._to_world(r.g[ft] * (Vector3(rest.x, 0.0, rest.z + ZA.TOE[0 if i < 2 else 1]) - rest))   # (the toe it stands on and rolls over)
+					if held[i] == null: held[i] = toe
+					S.slip = maxf(S.slip, Vector2(toe.x - held[i].x, toe.z - held[i].z).length())
+				if n_air == 4: S.air += 1
+				if (r.air[0] > 0.0) == (r.air[3] > 0.0) and (r.air[1] > 0.0) == (r.air[2] > 0.0): S.pair += 1   # (the two feet across from each other up and down together)
+				for b in ZA.NB:
+					var x: Transform3D = r.g[b]
+					if not x.origin.is_finite() or absf(x.basis.determinant() - 1.0) > 0.002: S.odd += 1
+				if first and i0[0] % 6 == 0: S.lo = minf(S.lo, _rhino_span(r, far).x)
+			_rhino_run(e, v, 3.4 if v < 2.0 else 2.4, each)
+			var told := "slip %.1f cm, short %.1f cm (%.1f in the air), lowest %.1f cm" % [S.slip * 100.0, S.gap * 100.0, S.reach * 100.0, S.lo * 100.0]; var air := snappedf(float(S.air) / S.n, 0.01); var two := snappedf(float(S.pair) / S.n, 0.01)
+			if S.slip > 0.03 or S.gap > 0.03 or S.reach > 0.09 or S.lo < -0.035 or S.lo > 0.03 or S.odd > 0: bad.push_back([v, n, told, S.odd])
+			var right := true
+			if v < 2.0: right = _in_turn(S.land, [2, 0, 3, 1]) and air == 0.0 and two < 0.6
+			elif v < 4.0: right = two > 0.8 and air > 0.02 and air < 0.3
+			elif v > 12.0: right = _in_turn(S.land, [3, 2, 1, 0]) and air > 0.15 and air < 0.5
+			if not right: lost.push_back([v, n, S.land, air, two])
+			if first: said.push_back([v, told]); fly.push_back([air, two])
+			_rhino_gone(en, e)
 	check(ZEBRA + "going: its hoofs stand where they come down (each toe within 3 cm of its print till the foot lifts), the legs reach them, and no part of it is in the ground, from a walk of 1.3 m/s through the trot to the gallop's 15",
 		bad.is_empty(), [bad, said])
 	check(ZEBRA + "its feet fall as a zebra's do: walking as in the owner's film, the left hind, the left fore, the right hind, the right fore, never all in the air; trotting, the two across from each other together, with a moment in the air between; at the gallop the two hind feet, the two fore ones, then all four in the air",
-		turns.call(order[0], [2, 0, 3, 1]) and fly[0] == 0.0 and two[0] < 0.6 and two[1] > 0.8 and fly[1] > 0.02 and fly[1] < 0.3 and turns.call(order[3], [3, 2, 1, 0]) and turns.call(order[4], [3, 2, 1, 0]) and fly[3] > 0.15 and fly[3] < 0.5, [order, fly, two])
+		lost.is_empty(), [lost, fly])
+	var w := _beast_ways(en, true)
+	check(ZEBRA + "through a fight's changes of pace (setting off, bolting, slowing, turning, pulling up; by eight different starts) no foot on the ground is left more than 8 cm short of by its leg, nor more than 3 cm for more than a hundredth of the time",
+		float(w[0]) < 0.08 and float(w[1]) < 0.01, w)
 
 ## standing about, its head up, grazing, half asleep, down on its knees, thrown back: nothing of it in the ground and its bones
 ## whole; the ball for its head goes where the head is, a wound stays on the hide it went into; nothing from the fights' numbers
