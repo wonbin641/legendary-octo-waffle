@@ -9,17 +9,19 @@ _s = open(place.ELDER + 'build.py', encoding='utf8').read().split('def pack(ch, 
 def _r(a, b):
     global _s; assert _s.count(a) == 1, a; _s = _s.replace(a, b)
 _r("[:, :, 1].min(1) < .600)", "[:, :, 1].min(1) < .668)"); _r("for a in ('P', 'P0', 'B', 'uv', 'W', 'src', 'mh', 'tw', 'local', 'bone', 'at'):", "for a in ATT:")
+_r("for _ in range(2): on =", "for _ in range(11 if p['name'] == 'head' else 2): on =")      # (the neck goes on well under the collar: one looks down into it)
+_r("esc[f:f + m] > (0.012 if p['kind'] in ('skin', 'hair', 'boot') else -1); f += m", "(esc[f:f + m] > (0.012 if p['kind'] in ('skin', 'hair', 'boot') else -1)) | ((p['mh'][p['F']][:, :, 1].max(1) < gear.INSIDE) if p['name'] == 'head' else False); f += m")      # (and the inside of his mouth, which opens)
 exec(compile(_s, place.ELDER + 'build.py', 'exec'))      # (cull_ao, weld_normals, islands, _fit: the old man's)
 ATT = ('P', 'B', 'B0', 'uv', 'W', 'N', 'mh', 'sp', 'at', 'N0', 'ao0', 'ao')
 # how finely each look is painted (texels for a metre, before all is made to fit)
-FINE = {'face': 2.10, 'skin': 1.10, 'hair': .95, 'swatch': 1.5, 'linen': 1.0, 'eye': 2.6, 'boot': 1.0, 'sole': .7, 'sheet': 1.0, 'sleeve': 1.0, 'band': 1.2, 'sash': 1.3, 'shorts': .75}
+FINE = {'face': 2.10, 'skin': 1.10, 'hair': .95, 'swatch': 1.5, 'linen': 1.0, 'eye': 2.6, 'teeth': 1.3, 'tongue': .7, 'boot': 1.0, 'sole': .7, 'sheet': 1.0, 'sleeve': 1.0, 'band': 1.2, 'sash': 1.3, 'shorts': .75}
 def parts():
     o = gear.all_() + cloth.hanten() + cloth.band() + cloth.belt() + cloth.shorts()
     x, y = np.meshgrid(np.linspace(0, .30, 9), np.linspace(0, .20, 9)); V = np.stack([x.ravel() - .15, y.ravel() + 2.6, 0 * x.ravel()], 1); o.append(part('linen', V, V, quads(9, 9), np.stack([x.ravel(), y.ravel()], 1), gear.one('hips', 81), 'cloth', look='linen'))      # (a piece of plain cloth for the insides)
     for p in o:
         if p['look'] in ('lock', 'swatch'): p['kind'] = 'lock'
         if p['name'] == 'band': p['look'] = 'band'
-        if p['name'] == 'head' or p['look'] in ('eye', 'hair', 'lock'):   # (B0: where it was before that, for what is painted by its place)
+        if p['name'] == 'head' or p['look'] in ('eye', 'hair', 'lock', 'teeth', 'tongue'):   # (B0: where it was before that, for what is painted by its place)
             p['B0'] = p['B'].copy(); p['P'], p['B'] = K.lower(p['P']), K.lower(p['B'])
     return o
 def pack(ch, scale, cell=4, pad=1):
@@ -82,6 +84,12 @@ def texels(o):
     return pid, tid, bc
 if __name__ == '__main__':
     t = time.time(); o = parts(); print(len(o), 'parts', sum(len(p['F']) for p in o), 'triangles, %.0f s' % (time.time() - t), flush=True); o = cull_ao(o); print('left', sum(len(p['F']) for p in o), '%.0f s' % (time.time() - t), flush=True); o = weld_normals(o)
+    for p in o:
+        if p['look'] in ('sheet', 'sleeve') and not p.get('dark'):   # (the coat under his arms: dark only while the arm hangs down on it, which it hardly ever does)
+            q = np.abs(p['B'][:, 0]) - .165, p['B'][:, 1] - 1.265; k = np.exp(-(q[0] ** 2 + q[1] ** 2) / (2 * .095 ** 2)); p['ao'] = 1 - (1 - p['ao']) * (1 - .85 * k)
+    for p in o:      # (his mouth as it is when it is open: the farther in the darker)
+        m = p['mh'][:, 1] < gear.INSIDE if p['name'] == 'head' else np.full(len(p['P']), p['kind'] == 'wet')
+        if m.any(): p['ao'][m] = .10 + (.80 if p['kind'] == 'wet' else .62) * np.exp(-(.127 - p['B0'][m, 2]).clip(0) / .024)
     for p in o:
         if 'N0' in p: p['N'] = p['N0']; p['ao'] = np.clip(p['ao'] * .45 + .55, 0, 1) * p['ao0']
     o = chart(o); pid, tid, bc = texels(o); print('texels used %.0f%%, %.0f s' % ((pid >= 0).mean() * 100, time.time() - t))

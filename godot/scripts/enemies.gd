@@ -78,7 +78,7 @@ class Foe:
 	var zb = null   # stage 2's zombie: its sculpted body (ZombieArt.Rig, 1.84.0); its five pivots above are empty then, posed as ever, and the body follows them
 	var art = null  # stage 3's rhino: its sculpted body (RhinoArt.Rig, 1.98.0), and its zebra (ZebraArt.Rig, 1.99.0); the old pivots above are empty then, turned as ever
 	var was := Vector3.INF; var go := Vector3.ZERO   # an animal: where it was a frame ago, how fast it goes (its blood goes with it: Blood, 1.99.0)
-	var elder := false; var el = null   # stage 1's old man ((다음 버전)): whether he is one of the 24, and his sculpted body (ElderArt.Rig); his old pivots above are empty then, turned as ever
+	var elder := false; var el = null   # stage 1's old man ((다음 버전)): whether he is one of the 24, and his sculpted body (ElderArt.Rig), or a light-saber man's of 1-2 (SaberArt.Rig); the old pivots above are empty then, turned as ever
 
 var list: Array[Foe] = []
 var dying: Array[Foe] = []
@@ -172,18 +172,11 @@ func _build(e: Foe) -> void:
 	if zombie: up.append_array([[0.035, 0.025, 0.01, -0.05, 0.82, 0.13, "fff0a0"], [0.035, 0.025, 0.01, 0.05, 0.82, 0.13, "fff0a0"]])   # pale eyes
 	e.upper = _part(e.g, Vector3(0, 0.92, 0), "up" + body + skin + e.kit, up)
 	var arm := [[0.12, 0.62, 0.13, 0, -0.29, 0, body], [0.1, 0.1, 0.1, 0, -0.62, 0, skin]]
-	e.arm_l = _part(e.upper, Vector3(-0.29, 0.6, 0), "arm" + body + skin + ("2" if K.get("dual", false) else ""), arm + ([[0.05, 0.2, 0.05, 0, -0.7, 0.03, "bfc4cc"]] if K.get("dual", false) else []))
+	e.arm_l = _part(e.upper, Vector3(-0.29, 0.6, 0), "arm" + body + skin, arm)
 	var gold: bool = K.get("gold", false)
 	e.arm_r = _part(e.upper, Vector3(0.29, 0.6, 0), "armg" + body + skin + e.kit, arm + ([] if zombie or gold else K.gun))
 	if gold:   # the gold desert eagle: gold-plated metal that gleams, not a yellow tint (the browser game's goldGunMat)
 		var gm := MeshInstance3D.new(); gm.mesh = _box_mesh("goldgun", K.gun); gm.material_override = _gold_gun_mat(); e.arm_r.add_child(gm)
-	if K.get("blade", false):   # a glowing blade on the hilt with a soft halo round it; two red ones for the dual wielders
-		var dual: bool = K.get("dual", false)
-		for a in ([e.arm_r, e.arm_l] if dual else [e.arm_r]):
-			var bl := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.035, 1.15, 0.035); bl.mesh = bm; bl.position = Vector3(0, -1.38, 0.03)
-			bl.material_override = _saber_mat(dual, false); a.add_child(bl)
-			var halo := MeshInstance3D.new(); var hb := BoxMesh.new(); hb.size = Vector3(0.09, 1.22, 0.09); halo.mesh = hb; halo.position = bl.position
-			halo.material_override = _saber_mat(dual, true); halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; a.add_child(halo)
 	if K.get("vest", false):
 		var vl := MeshInstance3D.new(); var vb := BoxMesh.new(); vb.size = Vector3(0.05, 0.05, 0.03); vl.mesh = vb; vl.material_override = Gfx.unlit(World.lin("ff2a1a"), false); vl.position = Vector3(0.11, 1.45, 0.215); e.g.add_child(vl); e.vest_light = vl
 	e.parts = [{"o": Vector3(0, 1.72, 0.01), "r": 0.15, "mult": 1.0, "weak": true, "bomb": false}, {"o": Vector3(0, 1.3, 0), "r": 0.3, "mult": 1.0, "weak": false, "bomb": false},
@@ -205,19 +198,6 @@ func _gold_gun_mat() -> StandardMaterial3D:
 	if _gold_mat == null:
 		_gold_mat = Gfx.std(World.lin("e2b23c"), 0.22, 0.9); _gold_mat.emission_enabled = true; _gold_mat.emission = World.lin("4a3300"); _gold_mat.emission_energy_multiplier = 0.55
 	return _gold_mat
-
-## the sabers: the blade a flat light (a8d4ff, or ff8a8a for the dual wielders), the halo added light at 42% (38%) round it
-var _sabers := {}
-func _saber_mat(dual: bool, halo: bool) -> Material:
-	var k := "%s%s" % [dual, halo]
-	if not _sabers.has(k):
-		var m: StandardMaterial3D
-		if halo:
-			m = Gfx.unlit(World.lin("ff2a3a" if dual else "2a62ff"), true); m.albedo_color.a = 0.38 if dual else 0.42
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-		else: m = Gfx.unlit(World.lin("ff8a8a" if dual else "a8d4ff"), true)
-		_sabers[k] = Gfx.see_through(m) if halo else m
-	return _sabers[k]
 
 func spawn(type: String, x: float, z: float, opts := {}) -> Foe:
 	var beast: bool = Animals.ANIMALS.has(type)

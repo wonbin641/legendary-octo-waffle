@@ -5,27 +5,45 @@ import bones as K, fit, gear, hilt, rast_e as R
 from place import W as WD
 from build import SW, SH
 _s = open(place.ELDER + 'lods.py', encoding='utf8').read(); exec(compile(_s[:_s.index('LOOKS = {')] + _s[_s.index('def tangents(p):'):_s.index('def main():')], place.ELDER + 'lods.py', 'exec'))      # (tangents, simp: the old man's)
-LOOKS = {'cloth': .0, 'boot': .2, 'skin': .4, 'hair': .6, 'lock': .6, 'eye': 1.0}
+LOOKS = {'cloth': .0, 'boot': .2, 'skin': .4, 'hair': .6, 'lock': .6, 'wet': .9, 'eye': 1.0}
 def group(p):
     n = p['name']
-    for k in ('head', 'eye', 'hair', 'locks0', 'locks1', 'armL', 'armR', 'band', 'belt', 'shorts', 'leg', 'boot', 'sole'):
+    for k in ('head', 'eye', 'teeth', 'tongue', 'hair', 'locks0', 'locks1', 'armL', 'armR', 'band', 'belt', 'shorts', 'leg', 'boot', 'sole'):
         if n.startswith(k): return 'lining' if n == 'band in' or n.startswith('shorts in') else k
     return 'lining' if p['look'] == 'lining' and not n.startswith('lip') and 'edge' not in n else 'coat'
-WANT = {'head': (8200, 2600, 760, 230), 'eye': (900, 180, 60, 0), 'hair': (2600, 800, 420, 170), 'locks0': (99999, 0, 0, 0), 'locks1': (0, 99999, 0, 0), 'armL': (4200, 1150, 300, 90), 'armR': (4200, 1150, 300, 90), 'coat': (13500, 4400, 1500, 560), 'lining': (2600, 800, 260, 80), 'band': (1900, 640, 240, 100), 'belt': (3200, 900, 240, 80), 'shorts': (1700, 520, 210, 90), 'leg': (2000, 560, 220, 90), 'boot': (5200, 1400, 440, 170), 'sole': (900, 320, 140, 60)}
+WANT = {'head': (8800, 2800, 900, 420), 'eye': (900, 180, 99, 99), 'teeth': (1500, 260, 0, 0), 'tongue': (224, 80, 0, 0), 'hair': (2600, 800, 420, 170), 'locks0': (99999, 0, 0, 0), 'locks1': (0, 99999, 0, 0), 'armL': (4200, 1150, 300, 90), 'armR': (4200, 1150, 300, 90), 'coat': (13500, 4400, 1500, 560), 'lining': (3300, 1000, 330, 100), 'band': (1900, 640, 240, 100), 'belt': (3200, 900, 240, 80), 'shorts': (1700, 520, 210, 90), 'leg': (2000, 560, 220, 90), 'boot': (5200, 1400, 440, 170), 'sole': (900, 320, 140, 60)}
 OUTW = {'band': (0, .0008, .0022, .005), 'belt': (0, .0006, .0018, .004), 'hair': (0, .0006, .0045, .006)}      # (what lies over something else a little farther out when both are coarser; far off the cap alone is all his hair)
 SOFT = ('coat', 'head', 'armL', 'armR', 'leg')
+HOLE = {}
+def give(p, o):
+    """how it gives way (SaberArt's shader): .6 to 1 for all that an arm in its sleeve may lie against (the coat's body and what goes with it; less and less towards the armhole's seam), .2 to .4 for the sleeve, kept out of the arm in it (.2 its lining, up to .4 its outside; from the armhole on more and more), .5 for that arm as far as the sleeve reaches"""
+    from scipy.spatial import cKDTree; n = p['name']; B = p['B']; k = np.zeros(len(B))
+    if not HOLE: q = [a for a in o if a['name'] in ('sleeveL', 'sleeveR')]; r = np.concatenate([a['B'][a['sp'][:, 0] < .01] for a in q]); HOLE['t'] = cKDTree(r); HOLE['low'] = cKDTree(r[r[:, 1] < 1.305])
+    if n.startswith(('front', 'back', 'band', 'belt', 'shorts')): k = .6 + .4 * K.ss(.010, .085, HOLE['t'].query(B)[0]) if p['look'] == 'sheet' or p['look'] == 'lining' else np.ones(len(B))
+    elif n == 'head': k[p['W'][:, [K.ID[b] for b in ('chest', 'spine', 'clavL', 'clavR', 'shoL', 'shoR', 'pitL', 'pitR')]].sum(1) > .5] = 1
+    elif n.startswith(('sleeve', 'lip')): k = np.where(p.get('dark') == 2, .2, .4) * K.ss(.02, .14, HOLE['t'].query(B)[0])
+    elif n[:3] == 'arm': m = [1 if n[3] == 'L' else -1, 1, 1]; e, w = fit.ELB_B * m, fit.WRI_B * m; k = .5 * (1 - K.ss(.50, .66, ((B - e) @ (w - e)) / ((w - e) @ (w - e)))); k[k < .42] = 0
+    return k
+def under(p):
+    """how much of the cloth right under his arm a point is of (the lowest part of the armhole and 5 cm round it): drawn in between arm and side when the arm hangs down"""
+    return np.clip(1 - (HOLE['low'].query(p['B'])[0] / .055) ** 2, 0, 1) ** 2 if p['name'].startswith(('front', 'back', 'sleeve')) else np.zeros(len(p['B']))
+def eye_far(p):
+    """an eye for far off: a few of its own points, its iris and pupil where they were -> triangles"""
+    d = p['B'] - p['at'][0]; d = d / np.linalg.norm(d, axis=1, keepdims=True); t = np.linspace(0, 2 * np.pi, 7); q = lambda a, t: np.argmax(d @ [np.sin(a) * np.cos(t), np.sin(a) * np.sin(t), np.cos(a)]); r = [[q(a, x) for x in t[:-1]] for a in (.47, 1.35)]; o = q(0, 0); f = []
+    for i in range(6): j = (i + 1) % 6; f += [[o, r[0][i], r[0][j]], [r[0][i], r[1][i], r[1][j]], [r[0][i], r[1][j], r[0][j]]]
+    f = np.array(f); n = np.cross(p['B'][f[:, 1]] - p['B'][f[:, 0]], p['B'][f[:, 2]] - p['B'][f[:, 0]]); bad = (n * d[f[:, 0]]).sum(1) < 0; f[bad] = f[bad][:, ::-1]; return f
 def main():
     t = time.time(); o = pickle.load(open(WD + 'dense.pkl', 'rb')); G = {}
     for p in o:
         if p['look'] in ('swatch', 'linen'): continue
-        T, w = tangents(p); W = p['W'].copy(); top = np.argsort(-W, axis=1)[:, :4]; q = np.take_along_axis(W, top, 1); q /= q.sum(1, keepdims=True); by = np.floor(q * 255 + .5).astype(int); by[:, 0] += 255 - by.sum(1); ao = np.clip(p['ao'], 0, 1) * (.50 if p.get('dark') == 2 else .62 if p.get('dark') else 1); c = np.zeros((len(W), 4)); c[:, 0] = ao; c[:, 1] = LOOKS[p['kind']]; c[:, 3] = 1; G.setdefault(group(p), []).append(dict(V=p['B'], N=p['N'], T=T, w=w, U=p['tex'] / [SW, SH], C=c, b=top, q=by, W=W, F=p['F']))
+        T, w = tangents(p); W = p['W'].copy(); top = np.argsort(-W, axis=1)[:, :4]; q = np.take_along_axis(W, top, 1); q /= q.sum(1, keepdims=True); by = np.floor(q * 255 + .5).astype(int); by[:, 0] += 255 - by.sum(1); ao = np.clip(p['ao'], 0, 1) * (.50 if p.get('dark') == 2 else .62 if p.get('dark') else 1); c = np.zeros((len(W), 4)); c[:, 0] = ao; c[:, 1] = LOOKS[p['kind']]; c[:, 2] = give(p, o); c[:, 3] = 1 - under(p); G.setdefault(group(p), []).append(dict(at=p.get('at'), V=p['B'], N=p['N'], T=T, w=w, U=p['tex'] / [SW, SH], C=c, b=top, q=by, W=W, F=p['F'], m=(p['mh'][:, 1] < gear.INSIDE) if p['name'] == 'head' else np.full(len(W), p['name'].endswith('upper in'))))
     out = []
     for lv in range(4):
         A = {k: [] for k in 'VNTwUCbq'}; Fs = []; n = 0; rep = []
         for g, ps in G.items():
             want = WANT[g][lv]
             if want == 0: continue
-            M = {k: np.concatenate([p[k] for p in ps]) for k in ('V', 'N', 'T', 'w', 'U', 'C', 'b', 'q', 'W')}; k = np.cumsum([0] + [len(p['V']) for p in ps]); F = np.concatenate([p['F'] + k[i] for i, p in enumerate(ps)]); use = np.flatnonzero(M['W'].max(0) > .05)
+            M = {k: np.concatenate([p[k] for p in ps]) for k in ('V', 'N', 'T', 'w', 'U', 'C', 'b', 'q', 'W')}; k = np.cumsum([0] + [len(p['V']) for p in ps]); F = np.concatenate([(eye_far(dict(B=p['V'], at=p['at'])) if g == 'eye' and lv > 1 else p['F']) + k[i] for i, p in enumerate(ps)]); use = np.flatnonzero(M['W'].max(0) > .05); ins = np.concatenate([p['m'] for p in ps]); F = F[~ins[F].all(1)] if lv > 1 else F      # (far off his mouth stays shut, and one cannot look down his neck: nothing in them)
             # (points that lie together must be the same to the simplifier to be taken for a seam)
             V = np.round(M['V'] / 1e-5) * 1e-5; at = np.c_[M['N'], M['W'][:, use], M['U'] * [2, 1]]; aw = np.r_[np.full(3, .030 if g in SOFT else .016), np.full(len(use), .02), np.full(2, .35)]; f, e = simp(V, F, at, aw, want, opt=(1 << 3) if lv and g in ('hair', 'boot', 'sole') else 0) if len(F) > want else (F, 0)
             a = np.linalg.norm(np.cross(V[f[:, 1]] - V[f[:, 0]], V[f[:, 2]] - V[f[:, 0]]), axis=1); f = f[a > 1e-10]; u, inv = np.unique(f, return_inverse=True); rep.append('%s %d%s' % (g, len(f), '' if e < .004 else ' (%.1f mm)' % (e * 1e3))); M['V'] = M['V'] + M['N'] * OUTW.get(g, (0, 0, 0, 0))[lv]

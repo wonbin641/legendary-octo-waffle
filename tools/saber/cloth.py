@@ -5,7 +5,7 @@
 import place, numpy as np
 exec(open(place.ELDER + 'cloth.py', encoding='utf8').read().split("if __name__ ==")[0])
 @lru_cache(None)
-def sheet():
+def sheet(learnt=True):
     """the coat's one sheet, k = 3: (grid, where it fell, where it is in the pictures, weights, how far along each sleeve, where round it, which)"""
     g = G.grid(3); d = np.load(WD + 'coat_3.npz'); P, V0 = d['P'].copy(), g['V']; F = g['F']; T = R.tri(F); ix = g['idx']; k = 3
     if P.shape != V0.shape: raise SystemExit('drape.py 3 first')
@@ -27,7 +27,7 @@ def sheet():
         A[:, ID['ua' + s]] = ua * (1 - .8 * low); A[:, ID['uah' + s]] = ua * .8 * low; A[:, ID['fa' + s]] = fa * (1 - .92 * low); A[:, ID['slv' + s]] = fa * .92 * low * (1 - far); A[:, ID['cuf' + s]] = fa * .92 * low * far
         f = ss(.0, .24, t)[:, None]; base = np.zeros((m.sum(), NB)); hh = ss(1.24, 1.42, V0[m, 1]); pp = .72 * (1 - hh); base[:, ID['pit' + s]] = pp; base[:, ID['sho' + s]] = .45 * (.3 + .7 * hh); base[:, ID['clav' + s]] = .60 * (.15 + .85 * hh); r = 1 - base.sum(1); base[:, ID['chest']] = r.clip(0, 1); X[m] = base * (1 - f) + A / A.sum(1, keepdims=True) * f
     X = np.maximum(X, 0); X /= X.sum(1, keepdims=True); X = smooth(X, T, np.maximum(np.clip(1 - ds / .09, 0, 1) * .9, .2), 20); X /= X.sum(1, keepdims=True); f = WD + 'coat_weights.npy'      # (learn.py's, if they are there)
-    if os.path.exists(f): w = np.load(f); X = w if w.shape == X.shape else X
+    if learnt and os.path.exists(f): w = np.load(f); X = w if w.shape == X.shape else X
     return g, P, V0, X, S, psi, arm
 import os
 def hanten():
@@ -46,6 +46,7 @@ def hanten():
     for nm, at in (('front', fr), ('back', bk)):
         c = range(half, half + nf + 1); cut(nm, at, nt + 1, m, flip=nm == 'back', look='sheet', view=nm); A, u2, v2 = arcs(P, at, nt + nr + 1, m); cut(nm + ' upper', at, nt + nr + 1, m, uvs=(A, u2, v2), flip=nm == 'back', rows=range(nt, nt + nr + 1), cols=c, look='sheet', view=nm)
         cut(nm + ' in', at, nt + 1, m, flip=nm != 'back', off=-.0035, rows=range(0, nt // 2, 3), cols=range(0, m, 3), look='lining', dark=1); cut(nm + ' edge', at, nt + 1, m, flip=nm != 'back', off=lambda r, c: np.array([0, -.0035]), rows=[0, 0], cols=range(0, m), look='lining')      # (its hem's thickness, and inside up to the sash)
+        cut(nm + ' upper in', at, nt + nr + 1, m, uvs=(A, u2, v2), flip=nm != 'back', off=-.0035, rows=range(nt + nr % 2, nt + nr + 1, 2), cols=range(half, half + nf + 1, 2), look='lining', dark=1)      # (and round the neck, where one looks down into it)
     # the sleeves, opened along their lowest line; both on the same place of the picture
     c0 = ring // 2
     for sx, s in ((1, 'L'), (-1, 'R')):

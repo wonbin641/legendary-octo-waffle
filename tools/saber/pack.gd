@@ -22,10 +22,11 @@ func save(a: Array, name_: String, flags := 0) -> void:
 	print(p, " ", error_string(ResourceSaver.save(m, p, ResourceSaver.FLAG_COMPRESS)), " points ", (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), " triangles ", (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3, " box ", m.get_aabb())
 
 ## how he moves: a plain resource that carries one long row of numbers ("d") and where in it each move is ("t": from which number,
-## how many frames; a cut: when it begins, seconds from the blow; a run: how far one round of it goes, how much of it a foot is down)
+## how many frames; a cut: when it begins, seconds from the blow; a run: how far one round of it goes, how much of it a foot is down); and how his coat's helper bones
+## go with his arms ("h", learn.py's hang.bin: 60 rows of 32)
 func moves(p: String) -> void:
 	if not FileAccess.file_exists(p): print("no moves"); return
-	var r := Resource.new(); r.set_meta("d", FileAccess.get_file_as_bytes(p).to_float32_array()); r.set_meta("t", JSON.parse_string(FileAccess.get_file_as_string(p.replace(".bin", ".json"))))
+	var r := Resource.new(); r.set_meta("d", FileAccess.get_file_as_bytes(p).to_float32_array()); r.set_meta("t", JSON.parse_string(FileAccess.get_file_as_string(p.replace(".bin", ".json")))); r.set_meta("h", FileAccess.get_file_as_bytes(p.replace("moves.bin", "hang.bin")).to_float32_array())
 	print("res://art/saber/moves.res ", error_string(ResourceSaver.save(r, "res://art/saber/moves.res", ResourceSaver.FLAG_COMPRESS)), " ", (r.get_meta("d") as PackedFloat32Array).size(), " numbers ", r.get_meta("t"))
 
 func colours(b: PackedByteArray) -> PackedColorArray:

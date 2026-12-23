@@ -26,7 +26,8 @@ def waist(P, N):
     for v, m in (('front', f), ('side', s), ('back', b)):
         m = m & inside
         if m.any(): o[m] = at(v, P[m]) * seen(v, P[m])
-    w = .0022 * np.sin(a / 7.3) + .0016 * np.sin(a / 2.9 + 1); lo = ss(.8145, .8155, y + w * .3) * ss(.848, .8465, y - w); hid = (a < -76) & (a > -122); hi0 = 1.048; hi1 = np.interp(np.abs(a), [0, 40, 80, 120, 180], [1.104, 1.098, 1.086, 1.084, 1.087]); up = ss(hi0 - .0006, hi0 + .0006, y) * ss(hi1 + .0006, hi1 - .0006, y)
+    w = .0022 * np.sin(a / 7.3) + .0016 * np.sin(a / 2.9 + 1); lo = ss(.8145, .8155, y + w * .3) * ss(.848, .8465, y - w); hid = (a < -76) & (a > -122); m = b & (y > 1.043) & inside; hi0 = np.interp(np.abs(a), [0, 120, 150, 166, 180], [1.048, 1.048, 1.052, 1.063, 1.071]); hi1 = np.interp(np.abs(a), [0, 40, 80, 120, 180], [1.104, 1.098, 1.086, 1.0845, 1.0895]); up = ss(hi0 - .0006, hi0 + .0006, y) * ss(hi1 + .0006, hi1 - .0006, y)
+    o[m] = up[m]      # (behind, the picture has it torn by the folds and the shade over the sash)
     return np.maximum(o, np.where(hid, np.maximum(lo, up), 0)) * inside
 def hooks(p, q, e):
     """the sleeve's square seen by its own two sides (each -1..1): two hooks, back to back, either side of a slit; e: how soft its edge"""

@@ -37,10 +37,17 @@ def smooth_(V, F, n, w=None):
     import scipy.sparse as sp; e = np.r_[F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]; e = np.r_[e, e[:, ::-1]]; a = sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (len(V), len(V))).tocsr(); a.data[:] = 1; a = sp.diags(1 / np.maximum(np.asarray(a.sum(1)).ravel(), 1)) @ a; w = (np.abs(V[:, 0]) > .12)[:, None] * .5 * (1 if w is None else np.asarray(w)[:, None])
     for _ in range(n): V = V + (a @ V - V) * w
     return V
-def run(k=2, arms=None, start=None, frames=36, slack=.004, mass=.2, bend=14.0, quality=6, selfc=True, tens=20., grav=1.0, damp=1.5):
-    """arms: (left, right) as fit.arm gives them, or None: the pose he is made in; start: the cloth there, roughly"""
+def yields(V, arms, r=.066, far=.13):
+    """the form where an arm lies against him: pressed in as far as the arm, for the coat is wide there and gives way"""
+    u = V * [-1, 0, -1] + [0, 0, -.03]; u /= np.maximum(np.linalg.norm(u, axis=1, keepdims=True), 1e-9); s = np.linspace(0, far, 45); X = V[:, None] + u[:, None] * s[None, :, None]; hit = np.zeros(X.shape[:2], bool)
+    for (S, E, Q, *_), f in zip(arms, (1, -1)):
+        for a, b in ((S, E), (E, Q)):
+            a, b = np.asarray(a) * [f, 1, 1], np.asarray(b) * [f, 1, 1]; t = np.clip(((X - a) @ (b - a)) / ((b - a) @ (b - a)), .25 if a is S else 0, 1); hit |= np.linalg.norm(X - a - (b - a) * t[..., None], axis=2) < r
+    i = np.where(hit.any(1), len(s) - 1 - hit[:, ::-1].argmax(1), 0); return V + u * s[i][:, None]
+def run(k=2, arms=None, start=None, frames=36, slack=.004, mass=.2, bend=14.0, quality=6, selfc=True, tens=20., grav=1.0, damp=1.5, free=False, down=(0, -1, 0)):
+    """arms: (left, right) as fit.arm gives them, or None: the pose he is made in; start: the cloth there, roughly; free: his arms may lie against him, and nothing holds the cuffs (learn.py); down: the way things fall"""
     arms = arms or (fit.arm(fit.UA_D, fit.FA_D),) * 2; G.REST = .90; g = G.grid(k, False); G.REST = 1.0; V, F, part, ix = g['V'], g['F'], g['part'], g['idx']; y = V[:, 1]; body = np.zeros(len(V), bool); body[np.unique(F[part < 2])] = True; S0 = carried(g, arms) if start is None else (G.grid(k, True)['V'] if isinstance(start, str) else start)
-    bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; s.frame_start = 1; s.frame_end = frames; s.gravity = (0, 0, -9.81 * grav); T = R.tri(F)
+    bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; s.frame_start = 1; s.frame_end = frames; s.gravity = tuple(float(q) * 9.81 * grav for q in bl(np.array([down], float))[0]); T = R.tri(F)
     seam = np.array([ix[('s', sx, i, 0)] for sx in (1, -1) for i in range(g['ring'])]); ds = cKDTree(V[seam]).query(V)[0]; B = him(arms); np.savez(W + 'start_%d.npz' % k, P=S0, F=F, him=B, himF=_B['F']); S0 = out_of(S0, B, _B['F'], only=ds < .3); o = obj('coat', S0, F); o.shape_key_add(name='as put on'); q = o.shape_key_add(name='as cut'); q.data.foreach_set('co', bl(V).ravel())
     # what holds it: the sash; the collar round the neck and down the front
     pin = np.zeros(len(V)); yb = y + G.droop(V[:, 0], V[:, 2]); pin[body & (np.abs(yb - G.BELT) < .026)] = 1.0; nf, nr = G.NF * k, G.NR * k
@@ -51,13 +58,14 @@ def run(k=2, arms=None, start=None, frames=36, slack=.004, mass=.2, bend=14.0, q
                 if abs(V[v, 0]) < G.VT + .004: pin[v] = max(pin[v], 1.0 if q_ == 'f' or j == 0 else .7)
     low = body & (y < .97); pin[low] = np.maximum(pin[low], .05)
     fr = np.zeros(len(V), bool); fr[np.unique(F[part == 0])] = True; c = np.abs(V[:, 0]); e = np.interp(y, [G.VB[1], G.YS(G.VT)], [0, G.VT]); near = fr & (c < .16) & (y > 1.05) & (V[:, 2] > -.02); pin[near] = np.maximum(pin[near], (.95 * K_ss(.075, .045, c - e) * K_ss(1.12, 1.24, y))[near])   # (the collar's band, sewn on it)
-    for sx in (1, -1):   # (the cuffs, turned up and stiff, keep about open)
+    for sx in (1, -1) if not free else ():   # (the cuffs, turned up and stiff, keep about open)
         for j in range((G.NS - 2) * k, G.NS * k + 1): pin[[ix[('s', sx, i, j)] for i in range(g['ring'])]] = .16
     p = o.vertex_groups.new(name='pin')
     for w in np.unique(np.round(pin[pin > .01], 2)): p.add(np.flatnonzero(np.abs(np.round(pin, 2) - w) < 1e-3).tolist(), float(w), 'REPLACE')
     # the form inside: the cut itself a centimetre in, but for what hangs free (the sleeves) and what the arms move (by the armholes)
     n = R.normals(V, T); d = .010 * np.clip((1.55 - y) / .1, .3, 1); form = V - n * d[:, None]; f1 = F[(part < 2) & (ds[F].min(1) > .055 + .035 * K_ss(1.30, 1.42, y[F].mean(1)))]; u, inv = np.unique(f1, return_inverse=True)
-    for c in (obj('form', form[u], inv.reshape(f1.shape)), obj('him', B, _B['F'])): c.modifiers.new('c', 'COLLISION'); c.collision.thickness_outer = .002; c.collision.thickness_inner = .03; c.collision.cloth_friction = 4; c.collision.damping = .2
+    hm = obj('him', B, _B['F']); fm = obj('form', yields(form[u], arms) if free else form[u], inv.reshape(f1.shape))
+    for c in (fm, hm): c.modifiers.new('c', 'COLLISION'); c.collision.thickness_outer = .002; c.collision.thickness_inner = .03; c.collision.cloth_friction = 4; c.collision.damping = .2
     m_ = o.modifiers.new('k', 'CLOTH'); c = m_.settings; c.rest_shape_key = q; c.quality = quality; c.mass = mass; c.air_damping = damp; c.tension_stiffness = tens; c.compression_stiffness = tens; c.shear_stiffness = 6; c.bending_stiffness = bend; c.tension_damping = 10; c.compression_damping = 10; c.shear_damping = 5; c.bending_damping = 2; c.vertex_group_mass = 'pin'; c.pin_stiffness = 1.0
     q = o.vertex_groups.new(name='loose'); lw = np.round(np.clip((y - 1.0) / .06, 0, 1) * body + ~body, 1)
     for w in np.unique(lw[lw > 0]): q.add(np.flatnonzero(lw == w).tolist(), float(w), 'REPLACE')

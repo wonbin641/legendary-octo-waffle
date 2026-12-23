@@ -30,6 +30,7 @@ static var _len := PackedFloat32Array()      # and how long the two are
 static var _hilt0: Array[Transform3D] = []   # a hilt in the right hand, in the left one, at rest, from that hand's joint
 static var _slv0: Array[Basis] = []          # how the sleeves lie at rest (undone): the upper arm's, the forearm's, left then right
 static var _d := PackedFloat32Array(); static var _t := {}      # the moves: their numbers, and where each is
+static var _hang: Array[Projection] = []     # how the coat's helper bones go with an arm (tools/saber/learn.py: hang.bin): for each of five, for each row of its matrix, eight pieces of four features
 static var _st := {}                         # the stances, read once: [hips, right wrist, elbow, left wrist, elbow], [hips, chest, right collar, hand, left collar, hand]
 
 static func meshes() -> Array:
@@ -60,7 +61,12 @@ static func _ready_made() -> void:
 	for i in 2:
 		var sg := 1.0 if i == 0 else -1.0
 		for k in 2: var d: Vector3 = ARM_L[k]; d.x *= sg; _slv0.push_back(hang(d, sg).transposed())
-	var r: Resource = load("res://art/saber/moves.res"); _d = r.get_meta("d")
+	var r: Resource = load("res://art/saber/moves.res"); _d = r.get_meta("d"); var h := r.get_meta("h") as PackedFloat32Array
+	for o in 15:      # (60 rows of 32: the outputs four by four, the features four by four)
+		for k in 8:
+			var c: Array[Vector4] = []
+			for i in 4: c.push_back(Vector4(h[(o * 4) * 32 + k * 4 + i], h[(o * 4 + 1) * 32 + k * 4 + i], h[(o * 4 + 2) * 32 + k * 4 + i], h[(o * 4 + 3) * 32 + k * 4 + i]))
+			_hang.push_back(Projection(c[0], c[1], c[2], c[3]))
 	for k: String in r.get_meta("t"): var q: Array = r.get_meta("t")[k]; _t[k] = [int(q[0]), int(q[1])] + q.slice(2)
 	for k: String in ["idle1", "guard1", "run1", "idle2", "guard2", "run2"]: var o: int = _t[k][0]; _st[k] = [[v3(_d, o), v3(_d, o + 15), v3(_d, o + 22), v3(_d, o + 29), v3(_d, o + 36)], [qt(_d, o + 3), qt(_d, o + 7), qt(_d, o + 11), qt(_d, o + 18), qt(_d, o + 25), qt(_d, o + 32)]]
 static func v3(d: PackedFloat32Array, i: int) -> Vector3: return Vector3(d[i], d[i + 1], d[i + 2])
@@ -113,8 +119,13 @@ uniform vec3 tint = vec3(1.0);
 uniform float flash = 0.0;         // a hit's warm glow
 uniform vec4 seg[4];               // his blades, one after the other: where each begins (w: how bright), where it ends (his own space)
 uniform vec3 light = vec3(0.0);    // the colour of their light
+uniform vec3 arms[6];              // his shoulder, elbow and wrist now, the left ones and then the right (his own space)
+uniform vec3 ups[4];               // the upper side of what hangs on each upper arm and forearm
+uniform vec3 pits[2];              // how far the cloth under each arm is drawn in between it and his side
 varying flat vec4 a0; varying flat vec4 b0; varying flat vec4 a1; varying flat vec4 b1;
 %s
+// how far p is from an arm's part from a to b in its sleeve, which hangs a hand's length under it
+float off_arm(vec3 p, vec3 a, vec3 b) { vec3 ab = b - a; vec3 d = p - a - ab * clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-5), 0.0, 1.0); d.y = d.y > 0.0 ? d.y : min(d.y + 0.12, 0.0); return length(d); }
 vec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), s)); }
 void vertex() {
 	float bw = dot(cross(NORMAL, TANGENT), BINORMAL) < 0.0 ? -1.0 : 1.0;
@@ -128,6 +139,20 @@ void vertex() {
 	NORMAL = normalize(vec3(dot(cross(r1.xyz, r2.xyz), n), dot(cross(r2.xyz, r0.xyz), n), dot(cross(r0.xyz, r1.xyz), n)));   // (right for cloth that is squeezed too)
 	TANGENT = normalize(vec3(dot(r0.xyz, t), dot(r1.xyz, t), dot(r2.xyz, t)));
 	BINORMAL = cross(NORMAL, TANGENT) * bw;
+	VERTEX += pits[v.x > 0.0 ? 0 : 1] * (1.0 - COLOR.a); float give = COLOR.b;
+	if (give > 0.1 && give < 0.42) {   // the sleeve: nowhere in the arm that is in it (its lining close round the arm, its outside round that), pushed out from a line a little under the middle of the arm, so that its upper side lies on the arm
+		int o = v.x > 0.0 ? 0 : 3; int q = v.x > 0.0 ? 0 : 2;
+		for (int i = 0; i < 2; i++) {
+			vec3 a = arms[o + i]; vec3 ab = arms[o + i + 1] - a; float t = clamp(dot(VERTEX - a, ab) / max(dot(ab, ab), 1e-5), 0.0, 1.0); vec3 d = VERTEX - a - ab * t + ups[q + i] * 0.014; float l = max(length(d), 1e-4);
+			float r = i == 0 ? 0.052 * smoothstep(0.3, 0.8, t) : mix(0.052, 0.058, smoothstep(0.0, 0.3, t)) - 0.013 * smoothstep(0.4, 0.9, t); r += give > 0.3 ? 0.006 : 0.001;
+			float by = 0.5 * (r - l + sqrt((l - r) * (l - r) + 6e-5)); VERTEX += d / l * by; NORMAL = normalize(mix(NORMAL, d / l * (dot(NORMAL, d) < 0.0 ? -1.0 : 1.0), clamp(by * 30.0 - 0.1, 0.0, 0.6)));
+		}
+	}
+	if (give > 0.42 && PROJECTION_MATRIX[3][3] < 0.5) {   // what an arm in its sleeve is pressed into gives way to it, and the arm to the sleeve: each a little farther from the eye, at the same place of the picture, so that the sleeve is what one sees
+		float far = 0.012;
+		if (give > 0.58) { float d = min(min(off_arm(VERTEX, arms[0], arms[1]), off_arm(VERTEX, arms[1], arms[2])), min(off_arm(VERTEX, arms[3], arms[4]), off_arm(VERTEX, arms[4], arms[5]))); far = 0.055 * (1.0 - smoothstep(0.06, 0.18, d)) * clamp(give * 2.5 - 1.5, 0.0, 1.0); }
+		vec3 eye = transpose(mat3(MODEL_MATRIX)) * (CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz) / dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz); VERTEX += normalize(VERTEX - eye) * far;
+	}
 	a0 = vec4((MODELVIEW_MATRIX * vec4(seg[0].xyz, 1.0)).xyz, seg[0].w); b0 = MODELVIEW_MATRIX * vec4(seg[1].xyz, 1.0);
 	a1 = vec4((MODELVIEW_MATRIX * vec4(seg[2].xyz, 1.0)).xyz, seg[2].w); b1 = MODELVIEW_MATRIX * vec4(seg[3].xyz, 1.0);
 }
@@ -138,8 +163,9 @@ void fragment() {
 	float shade = clamp(k.b * 1.18, 0.0, 1.0); float wet = 0.0;
 	if (kind < 0.1) base *= tint;                                             // cloth
 	else if (kind < 0.3) { rough = 0.82; spec = 0.3; }                        // the boots
-	else if (kind < 0.5) { rough = 0.5; spec = 0.42; wet = 0.16; BACKLIGHT = vec3(0.05, 0.014, 0.008); }   // skin
+	else if (kind < 0.5) { rough = 0.5; spec = 0.40; wet = 0.08; BACKLIGHT = vec3(0.05, 0.014, 0.008); }   // skin
 	else if (kind < 0.8) { rough = 0.5; spec = 0.4; wet = 0.22; }             // hair
+	else if (kind < 0.95) { rough = 0.26; spec = 0.5; wet = 0.35; }           // his teeth, his tongue
 	else { rough = 0.07; spec = 0.6; wet = 0.9; }                             // the eyes, wet
 	base *= mix(1.0, 0.6 + 0.4 * shade, 0.85);
 	float e = 0.0;
@@ -150,8 +176,8 @@ void fragment() {
 		vec3 r = reflect(normalize(VERTEX), NORMAL); vec3 ab = b0.xyz - a0.xyz; vec3 l0 = a0.xyz - VERTEX; float rl = dot(r, ab); float q = clamp((dot(r, l0) * rl - dot(l0, ab)) / max(dot(ab, ab) - rl * rl, 1e-4), 0.0, 1.0);
 		vec3 l = normalize(l0 + ab * q); glint = mix(light, vec3(1.0), 0.3) * (a0.w * wet * pow(max(dot(r, l), 0.0), mix(60.0, 10.0, rough)) * smoothstep(-0.1, 0.3, dot(NORMAL, l)));
 	}
-	ALBEDO = albedo_of(base); ROUGHNESS = rough; SPECULAR = spec; METALLIC = 0.0; AO = COLOR.r * shade; AO_LIGHT_AFFECT = 0.42;
-	EMISSION = albedo_of(vec3(0.6, 0.35, 0.2) * flash + (base * light * e + glint) * (0.35 + 0.65 * COLOR.r) * shade);   // (a hit lights him as brightly as it does every other man: Enemies._glow)
+	float open = COLOR.r * COLOR.r; ALBEDO = albedo_of(base); ROUGHNESS = rough; SPECULAR = spec * (0.12 + 0.88 * open); METALLIC = 0.0; AO = COLOR.r * shade; AO_LIGHT_AFFECT = 0.42;
+	EMISSION = albedo_of(vec3(0.6, 0.35, 0.2) * flash + (base * light * e * (0.25 + 0.75 * COLOR.r) + glint * open) * shade);   // (a hit lights him as brightly as it does every other man: Enemies._glow)
 }
 """
 
@@ -297,9 +323,10 @@ static func fast(s: float) -> float: return smoothstep(2.9, 4.4, s)
 const FROM_R := ["kesa", "kesa", "flatL", "chop"]; const FROM_L := ["gyaku", "flatR"]
 const BLOW := 0.28; const WIND := 0.34      # (Enemies: a swing is so long before it lands; and so long before that he raises it)
 
-# ---- springs (each a twitch that settles): the chest back (rad), its turn, its roll; the head's nod and turn; the skirt; the sash ----
-const SK := [150.0, 130.0, 130.0, 210.0, 190.0, 110.0, 120.0]; const SD := [13.0, 12.0, 12.0, 15.0, 14.0, 9.0, 6.0]
-const S_BACK := 0; const S_TURN := 1; const S_ROLL := 2; const S_NOD := 3; const S_HTURN := 4; const S_SKIRT := 5; const S_SASH := 6
+# ---- springs (each a twitch that settles): the chest back (rad), its turn, its roll; the head's nod and turn; the skirt; the sash;
+# ---- his hands jerked in to him; the tips of his blades up and aside (rad); his knees giving (m) ----
+const SK := [150.0, 130.0, 130.0, 210.0, 190.0, 110.0, 120.0, 150.0, 120.0, 110.0, 130.0]; const SD := [13.0, 12.0, 12.0, 15.0, 14.0, 9.0, 6.0, 14.0, 11.0, 10.0, 15.0]
+const S_BACK := 0; const S_TURN := 1; const S_ROLL := 2; const S_NOD := 3; const S_HTURN := 4; const S_SKIRT := 5; const S_SASH := 6; const S_HANDS := 7; const S_TIPX := 8; const S_TIPZ := 9; const S_KNEES := 10
 
 ## one cut he makes: which recording, and where in it he is (c: seconds from the blow, before it less than 0)
 class Swing:
@@ -323,9 +350,9 @@ class Rig:
 	var sV := PackedVector3Array(); var sQ: Array[Quaternion] = []; var V := PackedVector3Array(); var Q: Array[Quaternion] = []
 	var oV := PackedVector3Array(); var dV := PackedVector3Array(); var oQ := PackedVector3Array(); var dQ := PackedVector3Array(); var vV := PackedVector3Array(); var vQ := PackedVector3Array(); var dy := PackedFloat32Array([12, 12, 12])
 	# where he looks, his face
-	var look := 0.0; var nod := 0.0; var gaze := 0.0; var gaze_t := 0.0; var blink := 9.0; var blink_t := 2.0; var shout := 0.0
+	var look := 0.0; var nod := 0.0; var gaze := 0.0; var gaze_t := 0.0; var blink := 9.0; var blink_t := 2.0; var shout := 0.0; var ouch := 0.0   # (ouch: how much of a hit still shows in his face)
 	# the sleeves (upper arm, forearm; left, then right), and the twist of each arm's parts
-	var sz := PackedVector3Array(); var sw := PackedFloat32Array(); var smid := PackedVector3Array(); var sgo := PackedVector3Array(); var tws := PackedFloat32Array([0, 0]); var flat := 0.0
+	var sz := PackedVector3Array(); var sw := PackedFloat32Array(); var smid := PackedVector3Array(); var sgo := PackedVector3Array(); var tws := PackedFloat32Array([0, 0]); var flat := 0.0; var hg := PackedVector4Array(); var hn := 0; var pits := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])   # (hg: the helper bones as learnt, fifteen rows an arm; flat: how far the sleeves lie spread on the ground)
 	# the blades
 	var seg := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]); var lit := 1.0; var out := 1.0   # (how bright, how much of it is out)
 	var hm: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]; var ht: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]; var hs: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array()]; var hw := PackedFloat32Array(); var tip0: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
@@ -583,7 +610,7 @@ class Rig:
 		P[B_HIPS] = hp; G[B_HIPS] = hb; P[B_SPINE] = hp + hb * _off[B_SPINE]; G[B_SPINE] = Basis(hb.get_rotation_quaternion().slerp(ch.get_rotation_quaternion(), 0.5)); P[B_CHEST] = P[B_SPINE] + G[B_SPINE] * _off[B_CHEST]; G[B_CHEST] = ch
 		_head(dt, eye, aimed)
 		# his head stays where the bullets meet it: whatever the rest of him does goes round it
-		var o := P[B_HEAD] + G[B_HEAD] * (HEAD - (REST[B_HEAD] as Vector3)) - HEAD; var sh := o - Vector3(_soft(o.x, 0.05, 0.05), _soft(o.y, 0.09, 0.03), _soft(o.z, 0.11, 0.13)); hp -= sh
+		var o := P[B_HEAD] + G[B_HEAD] * (HEAD - (REST[B_HEAD] as Vector3)) - HEAD; var sh := o - Vector3(_soft(o.x, 0.05, 0.05), _soft(o.y, 0.09, 0.03), _soft(o.z, 0.11, 0.13)); hp -= sh; hp.y -= clampf(sx[S_KNEES], 0.0, 0.14)
 		# down as far as a planted leg asks
 		var ank: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]; var need := 0.0
 		for i in 2:
@@ -617,7 +644,8 @@ class Rig:
 	func _arms(dt: float) -> void:
 		var C := G[B_CHEST]; var c := P[B_CHEST]; var go := run_k; var jolt := Vector3(0.0, 0.020 * sin(2.0 * TAU * ph + 0.9), 0.012 * sin(2.0 * TAU * ph)) * go * (1.0 - cw); var sway := cos(TAU * (ph - 0.06)) * go * (1.0 - cw) * (0.0 if back else 1.0)
 		_on(B_CLAVR, Basis(Q[2])); _on(B_CLAVL, Basis(Q[4])); P[B_UAL] = P[B_CLAVL] + G[B_CLAVL] * _off[B_UAL]; P[B_UAR] = P[B_CLAVR] + G[B_CLAVR] * _off[B_UAR]
-		var wr := c + C * (V[1] + jolt + Vector3(0.0, 0.02, 0.085 if two else 0.02) * -sway); var wl := c + C * (V[3] + jolt + Vector3(0.0, 0.02, 0.085) * sway); var HR := C * Basis(Q[3]); var HL := C * Basis(Q[5]); var hold := 0.0 if two else smoothstep(0.30, 0.90, maxf(al, go))
+		var hurt := 1.0 - 0.7 * cw; var jerk := Vector3(0.0, 0.10, -0.30) * clampf(sx[S_HANDS], -0.1, 0.4) * hurt; var tip := Basis.from_euler(Vector3(-sx[S_TIPX], 0.0, sx[S_TIPZ]) * hurt); jolt += jerk   # (a shot that has struck him goes through his arms to the tips of his blades)
+		var wr := c + C * (V[1] + jolt + Vector3(0.0, 0.02, 0.085 if two else 0.02) * -sway); var wl := c + C * (V[3] + jolt + Vector3(0.0, 0.02, 0.085) * sway); var HR := C * tip * Basis(Q[3]); var HL := C * (tip.transposed() if two else tip) * Basis(Q[5]); var hold := 0.0 if two else smoothstep(0.30, 0.90, maxf(al, go))
 		if hold > 0.0:
 			var T := HR * _hilt0[0].basis; var y := T.y; var ly := (HL * _hilt0[1].basis).y; var on_ := Basis(Quaternion(ly, y)) * HL if ly.dot(y) > -0.95 else HL; var grip := wr + HR * _hilt0[0].origin + y * LOW; var lw := grip - on_ * _hilt0[1].origin
 			var far := lw - P[B_UAL]; var most := _len[0] + _len[1] - 0.006   # (out of the left hand's reach: both of them nearer)
@@ -634,6 +662,7 @@ class Rig:
 	## what goes with an arm: its shoulder's cap half way, the forearm's twist, and the sleeve, whose under side hangs from it as a
 	## weight does (a pendulum round the arm), left behind as the arm goes
 	func _sleeves(dt: float) -> void:
+		hn += 1
 		var yw: float = e.yaw; var me := Vector3(vel.x * cos(yw) - vel.z * sin(yw), 0.0, vel.x * sin(yw) + vel.z * cos(yw)) / float(e.scale); var n := int(ceil(dt / 0.017)); var h := dt / n; var ds := PackedVector3Array([Vector3.ZERO, Vector3.ZERO]); var zs := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 		for i in 2:
 			var sg := 1.0 if i == 0 else -1.0; var L: Array = LIMBS[i]; var c := B_CLAVL if i == 0 else B_CLAVR; var add := 0 if i == 0 else B_CLAVR - B_CLAVL
@@ -647,21 +676,38 @@ class Rig:
 				var p := pole - d * pole.dot(d); var pl := minf(p.length(), 1.4); var w := sw[j]
 				for m in n: w += (130.0 * pl * clampf(atan2(z.cross(p).dot(d), z.dot(p)), -1.2, 1.2) - 13.0 * w) * h; w = clampf(w, -22.0, 22.0); z = z.rotated(d, w * h)
 				sz[j] = z; sw[j] = w; ds[k] = d; zs[k] = z
-			# the sleeve turns from the shoulder to the elbow little by little, not all of it in the bend; and a wide one falls flat under an arm that is raised or bent
-			var bend := ds[0].dot(ds[1])
-			if bend > -0.98: var zt := Quaternion(ds[1], ds[0]) * zs[1]; var t := atan2(zs[0].cross(zt).dot(ds[0]), zs[0].dot(zt)); zs[0] = zs[0].rotated(ds[0], t * 0.55 * (1.0 - smoothstep(2.2, 3.1, absf(t))))
-			var thin := lerpf(1.0, 0.46, smoothstep(0.10, 0.62, maxf(1.0 - bend, 1.0 + ds[0].y) * (1.0 - flat)))
+			# what lies on the arm turns from the shoulder to the elbow little by little, not all of it in the bend
+			var hz := zs[0]; var C := G[B_CHEST]; _learnt(i, sg, C, ds[0], ds[1], dt); pits[i] = C * Vector3(-0.045 * sg, 0.02, 0.0) * smoothstep(0.25, 0.75, -C.y.dot(ds[0])) * (1.0 - flat)
+			if ds[0].dot(ds[1]) > -0.98: var zt := Quaternion(ds[1], ds[0]) * zs[1]; var t := atan2(hz.cross(zt).dot(ds[0]), hz.dot(zt)); zs[0] = hz.rotated(ds[0], t * 0.55 * (1.0 - smoothstep(2.2, 3.1, absf(t))))
 			for k in 2:
-				var b: int = L[k]; var j := i * 2 + k; var a := P[b]; var d := ds[k]; var z := zs[k]; var x0 := ((REST[L[k + 1]] as Vector3) - (REST[b] as Vector3)).normalized(); var F := G[b]
-				var H0 := Basis(d, z.cross(d), z) * _slv0[j]; var H := Basis(d, z.cross(d) * thin, z) * _slv0[j]; var tw := _twist(H0, F, x0, 0.0); G[b] = H0 * Basis(x0, tw * 0.25)
+				var b: int = L[k]; var j := i * 2 + k; var a := P[b]; var d := ds[k]; var x0 := ((REST[L[k + 1]] as Vector3) - (REST[b] as Vector3)).normalized(); var F := G[b]
+				var H0 := Basis(d, zs[k].cross(d), zs[k]) * _slv0[j]; var tw := _twist(H0, F, x0, 0.0); G[b] = H0 * Basis(x0, tw * 0.25)
 				if k == 0:
-					var u := G[c] * x0; var sq := Quaternion(u, d) if u.dot(d) > -0.98 else Quaternion.IDENTITY
-					P[B_SHOL + add] = a; G[B_SHOL + add] = Basis(Quaternion.IDENTITY.slerp(sq, 0.5)) * G[c]; P[B_UATL + add] = a + F * _off[B_UATL + add]; G[B_UATL + add] = F
-					P[B_UAHL + add] = a + F * _off[B_UAHL + add]; G[B_UAHL + add] = H
-					var pit := B_PITL + add; var C := G[B_CHEST]; var was := x0; var now := C.transposed() * d; P[pit] = P[B_CHEST] + C * (_off[pit] + (now - was) * Vector3(0.020, 0.045, 0.030)); G[pit] = Basis(Quaternion.IDENTITY.slerp(sq, 0.22)) * C
+					P[B_UATL + add] = a + F * _off[B_UATL + add]; G[B_UATL + add] = F
+					_helper(B_SHOL + add, 0, i, sg, G[c], a, Vector3.ZERO); _helper(B_PITL + add, 1, i, sg, C, P[B_CHEST] + C * _off[B_PITL + add], Vector3.ZERO); _helper(B_UAHL + add, 2, i, sg, Basis(d, hz.cross(d), hz) * _slv0[j], a, _off[B_UAHL + add])
 				else:
 					tws[i] = _twist(F, G[L[2]], x0, tws[i]); P[B_FATL + add] = a + F * _off[B_FATL + add]; G[B_FATL + add] = F * Basis(x0, tws[i] * 0.5)
-					P[B_SLVL + add] = a; G[B_SLVL + add] = H; P[B_CUFL + add] = a + F * _off[B_CUFL + add]; G[B_CUFL + add] = Basis(d, clampf(-sw[j] * 0.03, -0.4, 0.4)) * H
+					_helper(B_SLVL + add, 3, i, sg, H0, a, Vector3.ZERO); _helper(B_CUFL + add, 4, i, sg, Basis(d, clampf(-sw[j] * 0.03, -0.4, 0.4)) * H0, a, _off[B_CUFL + add])
+
+	## the coat's helper bones as the cloth itself lay with an arm like this (learn.py; a right arm as a left one in a mirror): u, f:
+	## the ways the upper arm and the forearm go. A little behind the arm, as cloth is; lying on the ground each is as it was cut
+	func _learnt(i: int, sg: float, C: Basis, u: Vector3, f: Vector3, dt: float) -> void:
+		var new := hg.is_empty()
+		if new: hg.resize(30)
+		elif band() > 1 and (hn + i) % 3 > 0: return
+		var T := C.transposed(); var m := Vector3(sg, 1, 1); u = (T * u) * m; f = (T * f) * m; var g := (T * Vector3.DOWN) * m; var o := i * 15; var by := 1.0 if new else 1.0 - exp(-dt * (24.0 if band() < 2 else 60.0))
+		var q := [Vector4(1, u.x, u.y, u.z), Vector4(f.x, f.y, f.z, g.x), Vector4(g.y, g.z, u.x * f.x, u.x * f.y), Vector4(u.x * f.z, u.y * f.x, u.y * f.y, u.y * f.z), Vector4(u.z * f.x, u.z * f.y, u.z * f.z, u.x * u.x), Vector4(u.y * u.y, u.x * u.y, u.x * u.z, u.y * u.z), Vector4(f.x * f.x, f.y * f.y, f.x * f.y, f.x * f.z), Vector4(f.y * f.z, u.dot(g), f.dot(g), u.cross(f).dot(g))]
+		var M := SaberArt._hang
+		for r in 15:
+			var v := Vector4.ZERO; var k := r * 8
+			for a: Vector4 in q: v += M[k] * a; k += 1
+			if flat > 0.0: var c := Vector4.ZERO; c[r % 3] = 1.0; v = v.lerp(c, flat)
+			hg[o + r] = hg[o + r].lerp(v, by)
+	## one of them (n) put where it is: turned as H, about at; its own joint from there at rest: off
+	func _helper(b: int, n: int, i: int, sg: float, H: Basis, at_: Vector3, off: Vector3) -> void:
+		var o := i * 15 + n * 3; var x := hg[o]; var y := hg[o + 1]; var z := hg[o + 2]
+		if sg < 0.0: x = Vector4(x.x, -x.y, -x.z, -x.w); y.x = -y.x; z.x = -z.x
+		var A := Basis(Vector3(x.x, y.x, z.x), Vector3(x.y, y.y, z.y), Vector3(x.z, y.z, z.z)); P[b] = at_ + H * (Vector3(x.w, y.w, z.w) + A * off); G[b] = H * A
 
 	func _legs(ank: Array[Vector3]) -> void:
 		for i in 2:
@@ -682,12 +728,14 @@ class Rig:
 		_on(B_BOWO, Basis.from_euler(Vector3(-s * 0.4, 0.0, 0.0))); _on(B_BOWI, Basis.from_euler(Vector3(-s * 0.4, 0.0, 0.0)))
 		_on(B_ENDO, Basis.from_euler(Vector3(clampf(minf(lean - s, 0.02) + fa_ * 0.7, -1.2, 0.05), 0.0, clampf(-side + s * 0.25, -0.5, 0.5)))); _on(B_ENDI, Basis.from_euler(Vector3(clampf(minf(lean * 0.9 - s * 1.2, 0.02) + fa_ * 0.75, -1.2, 0.05), 0.0, clampf(-side * 0.8 - s * 0.2, -0.5, 0.5))))
 
+	const LIDS := 0.66   # (how far his lids turn to shut his eyes)
 	## his face: his eyes on you, a blink now and then, his brow down and his teeth bared as he strikes
 	func _face(dt: float) -> void:
 		blink_t -= dt; blink += dt
 		if blink_t <= 0.0: blink_t = rng.randf_range(1.6, 5.5); blink = 0.0
-		var bl := smoothstep(0.0, 0.06, blink) * (1.0 - smoothstep(0.09, 0.19, blink)); var on_ := maxf(1.0 - absf(cut[0].c + 0.02) / 0.2 if cut[0].on else 0.0, 1.0 - absf(cut[1].c + 0.02) / 0.2 if cut[1].on else 0.0); shout = lerpf(shout, clampf(on_, 0.0, 1.0), 1.0 - exp(-dt * 22.0))
-		_on(B_JAW, Basis(Vector3.RIGHT, 0.17 * shout)); _on(B_LIDS, Basis(Vector3.RIGHT, 0.50 * bl)); _on(B_BROW, Basis.IDENTITY); P[B_BROW] += G[B_HEAD] * Vector3(0.0, -0.0035 * maxf(shout, al * 0.5), 0.0)
+		var bl := smoothstep(0.0, 0.06, blink) * (1.0 - smoothstep(0.09, 0.19, blink)); var on_ := maxf(1.0 - absf(cut[0].c + 0.02) / 0.2 if cut[0].on else 0.0, 1.0 - absf(cut[1].c + 0.02) / 0.2 if cut[1].on else 0.0); shout = lerpf(shout, clampf(maxf(on_, ouch * 0.8), 0.0, 1.0), 1.0 - exp(-dt * 22.0)); ouch = maxf(0.0, ouch - dt * 3.2)
+		bl = maxf(bl, smoothstep(0.25, 0.9, ouch) * 0.85)   # (his eyes screwed up as a shot strikes him)
+		_on(B_JAW, Basis(Vector3.RIGHT, 0.19 * shout - 0.022 if band() < 2 else 0.0)); _on(B_LIDS, Basis(Vector3.RIGHT, LIDS * bl)); _on(B_BROW, Basis.IDENTITY); P[B_BROW] += G[B_HEAD] * Vector3(0.0, -0.0035 * maxf(shout, al * 0.5), 0.0)
 		_on(B_EYEL, Basis.IDENTITY); _on(B_EYER, Basis.IDENTITY)
 
 	# ---- out to the screen ----
@@ -695,7 +743,7 @@ class Rig:
 		for b in NB:
 			var bs := G[b]; var X := bs.x; var Y := bs.y; var Z := bs.z; var o := P[b] - bs * (REST[b] as Vector3); var k := b * 3
 			rows[k] = Vector4(X.x, Y.x, Z.x, o.x); rows[k + 1] = Vector4(X.y, Y.y, Z.y, o.y); rows[k + 2] = Vector4(X.z, Y.z, Z.z, o.z)
-		mat.set_shader_parameter("bones", rows); _blades(dt)
+		mat.set_shader_parameter("bones", rows); mat.set_shader_parameter("arms", PackedVector3Array([P[B_UAL], P[B_FAL], P[B_HANDL], P[B_UAR], P[B_FAR], P[B_HANDR]])); mat.set_shader_parameter("ups", sz); mat.set_shader_parameter("pits", pits); _blades(dt)
 
 	## the hilts in his hands (or where they fell), the blades from them, and the fan of where they have just been
 	func _blades(dt: float) -> void:
@@ -736,9 +784,11 @@ class Rig:
 	## a shot has struck him (Enemies.damage): he starts away from it, his head thrown back if it was that
 	func hit(p: Vector3, dir: Vector3, weak: bool, dmg: float, _fx) -> void:
 		var k := clampf(dmg / 45.0, 0.35, 1.3); var y: float = e.yaw; var dl := dir.x * cos(y) - dir.z * sin(y); var df := dir.x * sin(y) + dir.z * cos(y); var o := _own(p); struck = Vector3(dl, 0.0, df)
-		sv[S_BACK] -= df * 3.4 * k; sv[S_ROLL] -= dl * 2.2 * k; sv[S_TURN] += (dl * signf(o.z + 0.01) * 1.6 + df * -clampf(o.x / 0.2, -1.0, 1.0) * 2.6) * k
-		if weak: sv[S_NOD] += df * 5.5 * k; sv[S_HTURN] += dl * 5.0 * k
-		else: sv[S_NOD] -= df * 1.6 * k
+		sv[S_BACK] -= df * 5.2 * k; sv[S_ROLL] -= dl * 3.4 * k; sv[S_TURN] += (dl * signf(o.z + 0.01) * 2.4 + df * -clampf(o.x / 0.2, -1.0, 1.0) * 4.4) * k
+		if weak: sv[S_NOD] += df * 8.5 * k; sv[S_HTURN] += dl * 7.0 * k
+		else: sv[S_NOD] -= df * 2.6 * k
+		sv[S_HANDS] += 5.0 * k; sv[S_TIPX] += (rng.randf_range(1.5, 4.5) if df < 0.0 else -3.0) * k; sv[S_TIPZ] += rng.randf_range(-4.0, 4.0) * k; sv[S_KNEES] += (0.75 if o.y > 1.1 else 1.15) * k; ouch = minf(1.0, ouch + 0.5 + 0.5 * k)
+		for i in sv.size(): sv[i] = clampf(sv[i], -11.0, 11.0)
 
 	# ---- his death ----
 	const FOOT := [Vector3(0, -0.092, -0.062), Vector3(0, -0.092, 0.180), Vector3(0, -0.050, 0.197), Vector3(0, 0.016, 0.05)]   # (a boot's corners from its ankle)
@@ -799,7 +849,7 @@ class Rig:
 
 	## his eyes close as he comes to rest
 	func _face_down(k: float) -> void:
-		_on(B_JAW, Basis(Vector3.RIGHT, 0.17 * shout + 0.05 * k)); _on(B_LIDS, Basis(Vector3.RIGHT, 0.42 * k)); _on(B_BROW, Basis.IDENTITY); _on(B_EYEL, Basis.IDENTITY); _on(B_EYER, Basis.IDENTITY)
+		_on(B_JAW, Basis(Vector3.RIGHT, 0.17 * shout + 0.07 * k - 0.022 if band() < 2 else 0.0)); _on(B_LIDS, Basis(Vector3.RIGHT, LIDS * k)); _on(B_BROW, Basis.IDENTITY); _on(B_EYEL, Basis.IDENTITY); _on(B_EYER, Basis.IDENTITY)
 
 	## the hilts out of his hands: a little way through the air, turning, down on the ground, where they roll to a stop
 	func _drop_hilts(dt: float) -> void:

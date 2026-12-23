@@ -1,7 +1,7 @@
 """The rest of him: his skin (MakeHuman's, where it shows, rounded once more), his eyes, the split-toed boots and his
    short hair. Each part as in cloth.py; those without a cloth's own places get uv by xatlas. What the old man has as
    well (tools/elder/gear.py) is his."""
-import place, numpy as np
+import place, re, numpy as np
 _s = open(place.ELDER + 'gear.py', encoding='utf8').read().split("# the cloth round his head")[0]
 def _r(a, b):
     global _s; assert _s.count(a) == 1, a; _s = _s.replace(a, b)
@@ -25,12 +25,12 @@ def skin():
         fa = g(W, 'fa' + s, 'fat' + s) > .5; arm = g(W, 'sho' + s, 'ua' + s, 'uat' + s, 'fa' + s, 'fat' + s) > .5
         for U, E, Q in ((V, fit.ELB_B, fit.WRI_B), (P, fit.ELB, fit.WRI)):
             E, Q, S = E * [sx, 1, 1], Q * [sx, 1, 1], fit.SHO * [sx, 1, 1]
-            for a, b, m in ((E, Q, arm & fa), (S, E, arm & ~fa)): t = np.clip(((U[m] - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1); c = a + (b - a) * t[:, None]; k = 1 - .16 * ss(.42, .10, t) if m is not None and b is Q else np.full(len(t), .80); U[m] = c + (U[m] - c) * k[:, None]
+            for a, b, m in ((E, Q, arm & fa), (S, E, arm & ~fa)): t = np.clip(((U[m] - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1); c = a + (b - a) * t[:, None]; k = 1 - .28 * ss(.44, .06, t) if b is Q else np.full(len(t), .72); U[m] = c + (U[m] - c) * k[:, None]
     for U in (V, P):   # the shin inside the boot likewise, and the thigh inside the shorts
         for sx, s in ((1, 'L'), (-1, 'R')):
             m = (U[:, 0] * sx > 0) & (g(W, 'sh' + s, 'ft' + s, 'knee' + s, 'th' + s, 'hip' + s) > .5) & (np.arange(len(U)) < 13380); a = fit.ANK * [sx, 0, 1] + [0, 0, .004]; k = 1 - .20 * ss(.195, .160, U[m][:, 1]); U[m] = np.c_[a[0] + (U[m][:, 0] - a[0]) * k, U[m][:, 1], a[2] + (U[m][:, 2] - a[2]) * k]
             k = 1 - .07 * ss(.605, .66, U[m][:, 1]); a = np.array([.112 * sx, 0, -.004]); U[m] = np.c_[a[0] + (U[m][:, 0] - a[0]) * k, U[m][:, 1], a[2] + (U[m][:, 2] - a[2]) * k]
-    c = P[q].mean(1); w = W[q].mean(1); head = (g(w, 'head', 'neck', 'jaw', 'lids', 'brow', 'eyeL', 'eyeR') > .35) | ((np.abs(c[:, 0]) < .125) & (c[:, 1] > 1.25) & (c[:, 2] > .0)) | ((np.abs(c[:, 0]) < .11) & (c[:, 1] > 1.49)); arm = lambda s: g(w, 'uat' + s, 'fa' + s, 'fat' + s, 'hand' + s, 'f1' + s, 'f2' + s, 'thb' + s) > .6
+    c = P[q].mean(1); w = W[q].mean(1); head = (g(w, 'head', 'neck', 'jaw', 'lids', 'brow', 'eyeL', 'eyeR') > .35) | ((np.abs(c[:, 0]) < .125) & (c[:, 1] > 1.25) & (c[:, 2] > .0)) | ((np.abs(c[:, 0]) < .11) & (c[:, 1] > 1.49)); cb = V[q].mean(1); down = lambda s: ((cb - fit.SHO * [s, 1, 1]) @ ((fit.ELB_B - fit.SHO) * [s, 1, 1])) / ((fit.ELB_B - fit.SHO) @ (fit.ELB_B - fit.SHO)); arm = lambda s: (g(w, 'uat' + s, 'fa' + s, 'fat' + s, 'hand' + s, 'f1' + s, 'f2' + s, 'thb' + s) > .6) & (down(1 if s == 'L' else -1) > .84)      # (from just above the elbow: the rest is never seen, and came through the coat)
     for name, m, r in (('head', head, 1), ('armL', arm('L'), 1), ('armR', arm('R'), 1), ('legL', (c[:, 0] > 0) & (c[:, 1] < .69) & (c[:, 1] > .125) & (g(w, 'hipL', 'thL', 'kneeL', 'shL', 'ftL') > .5), 1)):
         u, inv = np.unique(q[m], return_inverse=True); q1 = inv.reshape(-1, 4); ut, it = np.unique(qt[m], return_inverse=True); t1 = it.reshape(-1, 4); A = np.c_[P[u], V[u], W[u]]; T1 = T[ut]
         for _ in range(r): q1, t1, A, T1 = refine(q1, t1, A, T1)
@@ -45,6 +45,35 @@ def eyes():
         e = K.EYE(V, n[7]); r = np.linalg.norm(V[np.unique(F[H.group(n)])] - e, axis=1).max(); a = np.r_[np.linspace(0, .52, 7), np.linspace(.52, 1.62, 8)[1:]]; t = np.linspace(0, 2 * np.pi, 29); R_ = r * (1 + .050 * np.clip(1 - (a / .50) ** 2, 0, 1) ** .8); d = np.stack([np.sin(a)[:, None] * np.cos(t), np.sin(a)[:, None] * np.sin(t), np.broadcast_to(np.cos(a)[:, None], (len(a), len(t)))], -1); v = (e + d * R_[:, None, None]).reshape(-1, 3); f = quads(len(a), len(t))
         if (R.normals(v, f) * (v - e)).sum(1).mean() < 0: f = f[:, ::-1]
         uv = np.stack([a[:, None] * np.cos(t), a[:, None] * np.sin(t)], -1).reshape(-1, 2) * r; o.append(part('eye' + s, v, v, f, uv, one('eye' + s, len(v)), 'eye', look='eye', at=np.repeat(e[None], len(v), 0)))
+    return o
+INSIDE = .1425      # (MakeHuman's picture: below this the head's skin is the inside of his mouth)
+def _laid(name, V):
+    """a thing MakeHuman gives with a body (its .obj and .mhclo), laid on V as it says there -> points, quads, places on its picture, the body's point each is laid by"""
+    v, t, f, ft = [], [], [], []
+    for l in open(place.MX + name + '.obj', encoding='utf8', errors='ignore'):
+        a = l.split()
+        if not a: continue
+        if a[0] == 'vt': t.append([float(x) for x in a[1:3]])
+        elif a[0] == 'v': v.append(0)
+        elif a[0] == 'f': q = [x.split('/') for x in a[1:]]; q = q + q[2:3] * (4 - len(q)); f.append([int(x[0]) - 1 for x in q]); ft.append([int(x[1]) - 1 for x in q])
+    k = np.ones(3); P = []; by = []; on = False
+    for l in open(place.MX + name + '.mhclo', encoding='utf8', errors='ignore'):
+        a = l.split()
+        if not a or a[0][0] == '#': continue
+        if a[0][1:] == '_scale': i = 'xyz'.index(a[0][0]); k[i] = abs(V[int(a[1]), i] - V[int(a[2]), i]) / float(a[3])
+        elif a[0] == 'verts': on = True
+        elif on and re.match(r'-?[0-9]', a[0]) and len(P) < len(v):
+            i = [int(x) for x in a[:3]] if len(a) > 3 else [int(a[0])] * 3; w = [float(x) for x in a[3:6]] if len(a) > 3 else [1, 0, 0]; d = np.array([float(x) for x in a[6:9]] if len(a) > 8 else [0, 0, 0]); P.append(sum(V[j] * x for j, x in zip(i, w)) + d * k); by.append(i[0])
+        elif on: break
+    return np.array(P), np.array(f), np.array(t), np.array(ft), np.array(by)
+def mouth():
+    """his teeth in their gums, the upper ones going with his head and the lower ones with his jaw, and his tongue"""
+    V, *_ = K.body(); F = H.read()[2]; low = np.unique(F[H.group('helper-lower-teeth')]); o = []
+    for n, f in (('teeth', 'teeth/teeth_base/teeth_base'), ('tongue', 'tongue/tongue01/tongue01')):
+        P, q, T, qt, by = _laid(f, V); P = P - np.where((n == 'teeth') & ~np.isin(by, low), .0030, 0)[:, None] * [0, 1, 0];      # (the upper ones a little lower: seen as he bares them)
+        v, t, tr = split(q, qt); uv = T[t]; p = P[v]; a3 = np.linalg.norm(np.cross(p[tr[:, 1]] - p[tr[:, 0]], p[tr[:, 2]] - p[tr[:, 0]]), axis=1).sum(); e1, e2 = uv[tr[:, 1]] - uv[tr[:, 0]], uv[tr[:, 2]] - uv[tr[:, 0]]; a2 = np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]).sum(); W = one('head', len(v)); W[(np.isin(by, low) if n == 'teeth' else by >= 0)[v]] = one('jaw', 1); m = p[tr].mean(1); nn = np.cross(p[tr[:, 1]] - p[tr[:, 0]], p[tr[:, 2]] - p[tr[:, 0]]); nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-12)
+        if n == 'teeth': tr = tr[(nn * (m - [0, 1.606, .062]) * [1, .25, 1]).sum(1) > -.004]      # (the backs of them are never seen)
+        u, i = np.unique(tr, return_inverse=True); o.append(part(n, p[u], p[u], i.reshape(-1, 3), uv[u] * np.sqrt(a3 / a2) * [1, -1], W[u], 'wet', look=n, mh=uv[u]))
     return o
 # ---- his hair: a short crop, black, its sides cut away to the skin, the top combed forward and to his left from the crown
 CROWN = np.array([-.004, 1.800, -.066])
@@ -83,7 +112,7 @@ def hair():
         nv = np.repeat(nr[:, :-1], 2, 1) + (np.array([-.6, .6])[None, None, :, None] * S[:, :-1, None]).reshape(N, -1, 3); nv = np.concatenate([nv, nr[:, -1:]], 1); nv = nv * .5 + m[:, None] * .8; nv /= np.linalg.norm(nv, axis=2, keepdims=True); u0 = g.uniform(.002, .038 - wd, N); x = np.r_[np.tile([0, 1], seg), .5]; y = np.r_[np.repeat(s[:-1], 2), 1]; uv = np.stack([u0[:, None] + x[None] * wd, .003 + y[None] * .034 * np.ones((N, 1))], -1).reshape(-1, 2); root = np.tile(.34 + .66 * ss(0, .7, y), N) * np.repeat(.80 + .20 * g.random(N), per)
         o.append(part('locks%d' % lv, VV, VV, F_, uv, one('head', len(VV)), 'hair', look='lock', N0=nv.reshape(-1, 3), ao0=root))
     x, y = np.meshgrid(np.linspace(0, .040, 5), np.linspace(0, .040, 5)); V = np.stack([x.ravel() - .02, y.ravel() + 2.4, 0 * x.ravel()], 1); o.append(part('swatch', V, V, quads(5, 5), np.stack([x.ravel(), y.ravel()], 1), one('head', 25), 'hair', look='swatch')); return o      # (what the locks are painted with: a piece of the picture only)
-def all_(): return skin() + eyes() + boots() + hair()
+def all_(): return skin() + eyes() + mouth() + boots() + hair()
 if __name__ == '__main__':
     import view as VW, cv2, cloth, time, sys; from place import O; t = time.time(); o = all_(); print({p['name']: len(p['F']) for p in o}, round(time.time() - t, 1)); v = scalp()[0]; print('scalp top %.4f back %.4f side %.4f' % (v[:, 1].max(), v[:, 2].min(), np.abs(v[v[:, 1] > 1.72][:, 0]).max())); C = {'skin': (.52, .33, .24), 'boot': (.72, .72, .70), 'hair': (.030, .028, .028), 'eye': (.75, .73, .70)}; L = {'sash': (.72, .36, .42), 'shorts': (.55, .55, .53), 'lining': (.45, .45, .43), 'sole': (.5, .32, .16)}; VW.start(12)
     for p in o + cloth.hanten() + cloth.band() + cloth.belt() + cloth.shorts():

@@ -36,11 +36,11 @@ def skin_at(mh, target, mean):
 def dark(p, s=1.0):
     """how much of the skin the cut hair hides there: from none at its edge to nearly all"""
     t = gear.thick(p); n = noise(p, 95, 16, 2) * .06 + noise(p, 1, 17, 2, (900, 240, 900)) * .11; return ss(.02, 1.04, t + n * ss(.0, .25, t) * (1 - ss(.7, 1, t))) * .95
-def face(P, B, N, mh, mean, eyes):
+def face(P, B, N, mh, mean, eyes, ao):
     x, y, z = B.T; ax = np.abs(x); c, det = skin_at(mh, FACE, mean); h = np.clip(det - 1, -.3, .3) * .0011; fr = ss(.0, .35, N[:, 2]) * (z > .02); n1, n2, n3 = noise(B, 55, 1), noise(B, 190, 2), noise(B, 620, 4, 2); c = c * (1 + .022 * n1 + .014 * n2 + .016 * n3)[:, None]; h = h + n2 * .00005 + n3 * .00007
     # a man past forty: a little red in the cheeks, the nose and the ears, a little brown under the eyes
     lum = c.mean(1, keepdims=True); c = c * .45 + .55 * FACE * lum / FACE.mean(); red = .30 * np.exp(-(((ax - .045) / .018) ** 2 + ((y - 1.655) / .016) ** 2)) * fr + .35 * np.exp(-((ax / .015) ** 2 + ((y - 1.645) / .013) ** 2)) * fr + .45 * ss(.080, .092, ax) * ss(1.61, 1.63, y); c = c * (1 + red[:, None] * np.array([.02, -.08, -.09]))
-    lip = np.exp(-(np.maximum(0, np.abs(y - 1.6015 + .0004 * (ax / .03) ** 2) - .0052 * (1 - (ax / .034) ** 2).clip(0)) / .0022) ** 2) * ss(.0345, .029, ax) * fr; c = c * (1 - .72 * lip[:, None]) + .72 * lip[:, None] * hexs(176, 108, 92) * (1 + .05 * n3)[:, None]; mid = np.exp(-((y - 1.6018 - .0002 * (ax / .03) ** 2) / .0010) ** 2) * ss(.0350, .031, ax) * fr; c = c * (1 - .55 * mid)[:, None]
+    lip = np.exp(-(np.maximum(0, np.abs(y - 1.6015 + .0004 * (ax / .03) ** 2) - np.where(y < 1.6015, .0078, .0052) * (1 - (ax / .034) ** 2).clip(0)) / .0022) ** 2) * ss(.0345, .029, ax) * fr; c = c * (1 - .80 * lip[:, None]) + .80 * lip[:, None] * hexs(166, 90, 80) * (1 + .05 * n3)[:, None]; mid = np.exp(-((y - 1.6018 - .0002 * (ax / .03) ** 2) / .0010) ** 2) * ss(.0350, .031, ax) * fr; c = c * (1 - .55 * mid)[:, None]
     nos = np.exp(-(((ax - .0098) / .0043) ** 2 + ((z - .1275) / .0055) ** 2) ** 1.5) * ss(-.10, -.45, N[:, 1]) * ss(1.6460, 1.6410, y) * ss(1.6210, 1.6250, y); c = c * (1 - .78 * nos[:, None]) + .78 * nos[:, None] * hexs(66, 34, 27)
     ey = eyes['L'][1]; bag = np.exp(-(((ax - .036) / .017) ** 2 + ((y - (ey - .013)) / .0065) ** 2)) * fr; c = c * (1 - bag[:, None] * np.array([.07, .11, .10]))
     # the forehead's lines, the fold over the eyes, the one between the brows
@@ -56,8 +56,15 @@ def face(P, B, N, mh, mean, eyes):
     for e, r in ((eyes['L'], eyes['r']), (eyes['R'], eyes['r'])):
         d = np.linalg.norm(B - e, axis=1) - r; m = (np.abs(x - e[0]) < .021) & (np.abs(y - e[1]) < .013) & (z > e[2] - .002); up = y > e[1] - .0002; k = np.where(m, ss(.00155, .00055, d) * np.where(up, .88, .42), 0); c = c * (1 - k[:, None]) + k[:, None] * hexs(38, 27, 25)
     # shaved this morning
-    b = ss(1.640, 1.628, y) * ss(1.535, 1.565, y) * ss(.078, .055, ax) * (z > .015) + ss(1.665, 1.64, y) * ss(1.565, 1.59, y) * ss(.052, .068, ax) * ss(-.005, .02, z) * .6; b = np.clip(b * (1 - np.clip(lip, 0, 1)), 0, 1) * (.20 + .11 * noise(B, 1300, 15, 1)); c = c * (1 - b[:, None] * .8) + b[:, None] * .8 * hexs(106, 88, 80)
-    k = dark(B) * (y > 1.58); c = c * (1 - k[:, None]) + k[:, None] * HAIR * (1 + .3 * n3)[:, None]; return np.clip(c, 0, 1), h
+    b = ss(1.640, 1.628, y) * ss(1.535, 1.565, y) * ss(.078, .055, ax) * ss(.000, .038, z) + ss(1.665, 1.64, y) * ss(1.565, 1.59, y) * ss(.052, .068, ax) * ss(-.005, .02, z) * .6; b = np.clip(b * (1 - np.clip(lip, 0, 1)), 0, 1) * (.20 + .11 * noise(B, 1300, 15, 1)); c = c * (1 - b[:, None] * .8) + b[:, None] * .8 * hexs(106, 88, 80)
+    k = dark(B) * (y > 1.58); c = c * (1 - k[:, None]) + k[:, None] * HAIR * (1 + .3 * n3)[:, None]
+    c = c * (.76 + .24 * ss(.12, .75, ao))[:, None]      # (down in his ears, his nostrils and under his lids no lamp shines as brightly)
+    k = mh[:, 1] < gear.INSIDE; q = ss(.1285, .112, z[k])[:, None]; w = ss(.112, .060, z[k])[:, None]; c[k] = ((hexs(158, 86, 78) * (1 - q) + hexs(122, 46, 46) * q) * (1 - w) + hexs(52, 16, 18) * w) * (1 + .10 * n1 + .05 * n2)[k][:, None]; h[k] = n2[k] * .0001; return np.clip(c, 0, 1), h      # (the inside of his mouth)
+_wt = {}
+def wet(mh, look):
+    """his teeth in their gums, and his tongue: MakeHuman's pictures of them, a little warmer"""
+    if look not in _wt: im = cv2.imread(place.MX + {'teeth': 'teeth/teeth_base/teeth.png', 'tongue': 'tongue/tongue01/tongue01_diffuse.png'}[look])[..., 2::-1].astype(np.float32) / 255; _wt[look] = im
+    im = _wt[look]; c = R.samp(im, np.stack([mh[:, 0] * im.shape[1] - .5, (1 - mh[:, 1]) * im.shape[0] - .5], 1)); return np.clip(c * (np.array([1.22, 1.13, 1.00]) if look == 'teeth' else np.array([.80, .70, .70])), 0, 1), c[:, 0] * 0
 def limb(P, B, N, mh, mean, target, leg):
     c, det = skin_at(mh, target, mean); h = np.clip(det - 1, -.3, .3) * .0011; n1, n2, n3 = noise(B, 40, 1), noise(B, 170, 2), noise(B, 560, 4, 2); c = c * (1 + .03 * n1 + .015 * n2 + .016 * n3)[:, None]; h = h + n2 * .00006 + n3 * .00007
     if leg:   # the hair on his shins, thin
@@ -102,7 +109,7 @@ def coat(p, P, B, N, uv, sp, info):
 def main():
     t0 = time.time(); o = pickle.load(open(WD + 'dense.pkl', 'rb')); q = np.load(WD + 'texel.npz'); pid, tid, bc = q['pid'], q['tid'], q['bc']; V, F, k = [], [], 0; by = {p['name']: p for p in o}
     for p in o:
-        if p['look'] in ('lock', 'swatch', 'linen', 'lining', 'eye'): continue
+        if p['look'] in ('lock', 'swatch', 'linen', 'lining', 'eye', 'teeth', 'tongue'): continue
         V.append(p['P']); F.append(p['F'] + k); k += len(p['P'])
     PR.SOLID['all'] = (np.concatenate(V), np.concatenate(F)); hd = by['head']; hd['B0'] = hd.get('B0', hd['B']); m = (np.abs(hd['B'][:, 0]) < .055) & (hd['B'][:, 1] > 1.63) & (hd['B'][:, 1] < 1.765) & (hd['B'][:, 2] > .05); fmean = skin_at(hd['mh'][m], np.ones(3), np.ones(3))[0].mean(0); lm = skin_at(by['legL']['mh'], np.ones(3), np.ones(3))[0].mean(0); m = by['armL']['W'][:, [K.ID['faL'], K.ID['fatL']]].sum(1) > .6; am = skin_at(by['armL']['mh'][m], np.ones(3), np.ones(3))[0].mean(0); print('the skin picture: face', np.round(fmean * 255), 'leg', np.round(lm * 255), 'arm', np.round(am * 255))
     EV = K.body()[0]; eyes = {'L': K.EYE(EV, 'l'), 'R': K.EYE(EV, 'r')}; eyes['r'] = np.linalg.norm(EV[np.unique(H.read()[2][H.group('helper-l-eye')])] - eyes['L'], axis=1).max()
@@ -116,11 +123,12 @@ def main():
         if not m.any(): continue
         f = p['F'][tid[m]]; b = np.c_[bc[m], 1 - bc[m].sum(1)][..., None].astype(np.float32); at = lambda a: (np.asarray(a, np.float32)[f] * b).sum(1); P, B, uv = at(p['P']), at(p['B']), at(p['uv']); N = at(p['N']); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9); lk = p['look']; mpt[m] = p['mpt']
         if lk in ('face', 'hair', 'eye'): B = at(p['B0'])
-        if lk == 'face': c, h = face(P, B, N, at(p['mh']), fmean, eyes)
+        if lk == 'face': c, h = face(P, B, N, at(p['mh']), fmean, eyes, at(np.asarray(p['ao'])[:, None])[:, 0])
         elif lk == 'skin': leg = p['name'].startswith('leg'); c, h = limb(P, B, N, at(p['mh']), lm if leg else am, LEG if leg else ARM, leg)
         elif lk == 'hair': c, h = hair(B, uv)
         elif lk == 'swatch': c, h = swatch(uv)
         elif lk == 'eye': c, h = eye(B, p['at'][0])
+        elif lk in ('teeth', 'tongue'): c, h = wet(at(p['mh']), lk)
         elif lk == 'boot': c, h = boot(P, N)
         elif lk == 'sole': c, h = sole(P, N)
         elif lk == 'linen': w, h = linen(*uv.T, 1); c = LINEN * .93 * w[:, None]
