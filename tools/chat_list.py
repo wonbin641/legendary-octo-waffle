@@ -16,7 +16,8 @@ public one, and is not printed in a public place either.
 
 What is counted: what the owner typed or pasted (with its pictures, uploads and the messages sent while Claude was working).
 What is not: Claude's answers, tool results, system notices, task notifications, slash commands (/model, /autocompact) and the
-"interrupted" marks (a message sent after one says so). An app's own button texts (go on after the usage limit, try again) are
+"interrupted" marks (a message sent after one says so); nor a message the owner took back in the app and what followed it (a
+rewind, after 1.100.0): the message sent in its place takes its number, as in the chat they see. An app's own button texts (go on after the usage limit, try again) are
 counted, as they come in as messages, and marked. A long pasted guide about the signing keys or other secrets is cut to its first
 line. The releases after a message are this repository's "Release x.y.z: web..." and "...: Android..." commits made before the
 next message.
@@ -55,12 +56,14 @@ def _text(c) -> tuple:
 
 def events(path: str) -> list:
 	"""the transcript's messages from the owner, and the notices and commands between them, in time order"""
-	ev = []
+	ev = []; at = {}   # (at: how many of them came before each line, by the line's uuid, for a rewind to go back to)
 	with open(path, encoding='utf-8') as f:
 		for line in f:
 			try: d = json.loads(line)
 			except ValueError: continue
 			t = d.get('type')
+			if d.get('uuid'): at[d['uuid']] = len(ev)
+			if d.get('rewound') and d.get('cutUuid') in at: del ev[at[d['cutUuid']]:]; continue
 			if t == 'user':
 				if d.get('isMeta') or d.get('isCompactSummary') or d.get('isSidechain'): continue
 				c = (d.get('message') or {}).get('content')
