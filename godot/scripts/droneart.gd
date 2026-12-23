@@ -228,7 +228,7 @@ static func make(e, parent: Node3D, crew_) -> Rig:
 	r.mat = ShaderMaterial.new(); r.mat.shader = shader(); var m := r.mat
 	m.set_shader_parameter("col_tex", load("res://art/drone/drone_col.webp")); m.set_shader_parameter("nrm_tex", load("res://art/drone/drone_nrm.webp")); m.set_shader_parameter("mat_tex", load("res://art/drone/drone_mat.webp")); m.set_shader_parameter("noise_tex", RaceArt.noise_tex())
 	m.set_shader_parameter("seed", r.rng.randf() * 7.0); r.mi.material_override = m; r.tilt.add_child(r.mi)
-	r.disc = MeshInstance3D.new(); r.disc.name = "Blur"; r.disc.mesh = discs(); r.dmat = ShaderMaterial.new(); r.dmat.shader = blur_shader(); r.disc.material_override = r.dmat; r.disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.tilt.add_child(r.disc)
+	r.disc = MeshInstance3D.new(); r.disc.name = "Blur"; r.disc.mesh = discs(); r.dmat = ShaderMaterial.new(); r.dmat.shader = blur_shader(); r.disc.material_override = r.dmat; r.disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.disc.layers = 1 << (Gfx.MAIN_ONLY - 1); r.tilt.add_child(r.disc)
 	# its shadow is cast from a light mesh, moved by the same numbers (as ZombieArt's and RhinoArt's)
 	r.stand = MeshInstance3D.new(); r.stand.name = "DroneShade"; r.stand.mesh = meshes()[3]; r.stand.material_override = m; r.stand.visible = false; r.tilt.add_child(r.stand)
 	if Gfx.fplus: r.mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.stand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
@@ -358,6 +358,7 @@ class Rig:
 	var root := PackedInt32Array(); var kids := {}; var pp: Array[Vector3] = []; var pv: Array[Vector3] = []; var pb: Array[Basis] = []; var pw: Array[Vector3] = []; var k2 := PackedFloat32Array(); var far := PackedFloat32Array(); var rest := PackedFloat32Array(); var burn := PackedFloat32Array()
 	var rows := PackedVector4Array(); var ya := 0.0; var yw := 0.0; var tip := 0.0; var yaw0 := 0.0; var room: Array = []; var floor_y := 0.0; var top_y := 30.0; var puff_t := 0.0; var zap_t := 0.0; var clinks := 0; var moving := true; var b0 := Basis.IDENTITY
 	var left := {}   # (where each piece last let its smoke go)
+	var solid: Array[AABB] = []; var solid_at := Vector3.ZERO; var slack := PackedFloat32Array(); var atop := false   # what stands within reach (walls, the ceiling, barricades, desks), how far each piece may go before there is any of it to strike, and whether the one in hand is just over some of it
 
 	func hit(at: Vector3, _dir, _weak: bool, _dmg: float, _fx) -> void:
 		var d := at - (e.pos as Vector3); var c := cos(e.yaw); var s := sin(e.yaw); hit_l = Vector3(d.x * c - d.z * s, d.y, d.x * s + d.z * c); hit_f = Engine.get_process_frames(); hit_big = crew != null and crew.en != null and crew.en.blast
@@ -378,6 +379,7 @@ class Rig:
 		if room.is_empty(): room = [at0.x - 40.0, at0.z - 40.0, at0.x + 40.0, at0.z + 40.0, 30.0, ""]
 		top_y = Ship.ceil_at(at0.x, at0.z) - 0.08; root.resize(NB); root.fill(FRAME); k2.resize(NB); far.resize(NB); rest.resize(NB); rest.fill(0.0); burn.resize(NB); burn.fill(-1.0); rows.resize(NB * 3)
 		for a: Array in [pp, pv, pw]: a.resize(NB); a.fill(Vector3.ZERO)
+		slack.resize(NB); _about(at0)
 		pb.resize(NB); pb.fill(b0); var c := cos(yaw0); var s := sin(yaw0); var v := Vector3(vel.x * c + vel.z * s, vel.y, -vel.x * s + vel.z * c).limit_length(7.0)
 		pp[FRAME] = at0 + b0 * (MID[FRAME] + b0.inverse() * Basis(Vector3.UP, e.yaw) * tilt.position); pv[FRAME] = v + push * 1.3; yw = 0.0; ya = 0.0; tip = 0.0; bend = Transform3D.IDENTITY; clinks = 0; moving = true; _family()
 		e.g.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * e.scale), at0); tilt.transform = Transform3D.IDENTITY; mi.custom_aabb = AABB(Vector3.ONE * -8.0, Vector3.ONE * 16.0); stand.custom_aabb = mi.custom_aabb; disc.custom_aabb = mi.custom_aabb
@@ -418,7 +420,7 @@ class Rig:
 	func _burst(low: bool) -> void:
 		how = "gone"; gone_t = age; var o := _at(Vector3(0, 0.02, 0)); var B := pb[FRAME]; var v := pv[FRAME]; var bm := crew.boom()
 		if shot == null or shot.stamp != stamp: shot = bm.take(o, floor_y, room); stamp = shot.stamp
-		floor_y = Phys.ground_at(o.x, o.y + 0.1, o.z, 0.2); shot.floor_y = floor_y
+		floor_y = Phys.ground_at(o.x, o.y + 0.1, o.z, 0.2); shot.floor_y = floor_y; _about(o)
 		bm.burst(shot, o, v, push * (0.4 if low else 1.0), low, rng.randf_range(0.92, 1.12)); Snd.play("drone_boom", 1.0, o, true)
 		# what tears off, and what stays with the frame: its battery is what went up, so nothing is left of that
 		root[BATT] = BATT; rest[BATT] = -1.0; var stay := {ARM: 0.34, ARM + 1: 0.34, ARM + 2: 0.34, ARM + 3: 0.34, POD: 0.22, SKID: 0.45, SKID + 1: 0.45, YOKE: 0.5, WHIP: 0.4, BOX: 0.5, ESC: 0.5, ESC + 1: 0.5}
@@ -472,9 +474,11 @@ class Rig:
 					v.y -= 9.8 * h; v.x *= exp(-0.3 * h); v.z *= exp(-0.3 * h); _turn(F, h)
 			else:   # it stutters where it is
 				v *= exp(-3.0 * h); v.y -= 3.0 * h; var j := 0.05 + 0.12 * age / maxf(go_t, 0.01); pb[F] = b0 * Basis.from_euler(Vector3(sin(age * 71.0) * j, sin(age * 43.0) * j * 0.6, sin(age * 57.0 + 1.0) * j))
-			pv[F] = v; pp[F] += v * h; var p := pp[F]; var fl := Phys.ground_at(p.x, p.y, p.z, 0.12); var side := p.x < float(room[0]) + 0.34 or p.x > float(room[2]) - 0.34 or p.z < float(room[1]) + 0.34 or p.z > float(room[3]) - 0.34
+			pv[F] = v; pp[F] += v * h; var p := pp[F]; var fl := Phys.ground_at(p.x, p.y, p.z, 0.12); var side := Vector3.ZERO; slack[F] -= v.length() * h
+			if p.distance_squared_to(solid_at) > 9.0: _about(p)
+			if slack[F] <= 0.0 and how != "short": side = _beside(p)
 			if p.y < fl + 0.17: pp[F].y = fl + 0.17; _burst(true)
-			elif side and how != "short": push = Vector3(clampf((float(room[0]) + float(room[2])) * 0.5 - p.x, -1, 1), 0.2, clampf((float(room[1]) + float(room[3])) * 0.5 - p.z, -1, 1)) * 0.5; pv[F] *= 0.2; _burst(false)
+			elif side != Vector3.ZERO: push = side * 0.5; pv[F] *= 0.2; _burst(false)
 			elif age >= go_t: _burst(false)
 		for r: int in kids:
 			if rest[r] < 0.0 or (r == F and how != "gone"): continue
@@ -491,20 +495,17 @@ class Rig:
 		if prop: var u := pb[r].y; v -= u * u.dot(v) * minf(1.0, 3.4 * h); v += Vector3(u.x, absf(u.y), u.z) * absf(w.dot(u)) * 0.10 * h   # (a blade's flat side holds the air; still turning, it sails)
 		v *= exp(-a * h); w *= exp(-(0.5 + a * 0.5) * h); pv[r] = v; pw[r] = w; pp[r] += v * h; _turn(r, h)
 		var c := pp[r]
-		if v.y > 0.0 and c.y > top_y: v.y *= -0.3; c.y = top_y; pv[r] = v; pp[r] = c   # (the ceiling)
-		if absf(v.x) + absf(v.z) > 0.25:   # the walls
-			for ax in [0, 2]:
-				var lo := float(room[0 if ax == 0 else 1]) + 0.06; var hi := float(room[2 if ax == 0 else 3]) - 0.06
-				if (c[ax] < lo and v[ax] < 0.0) or (c[ax] > hi and v[ax] > 0.0): v[ax] *= -0.35; c[ax] = clampf(c[ax], lo, hi); w *= 0.7
-			pv[r] = v; pp[r] = c; pw[r] = w
-		if c.y - far[r] > 0.35 + floor_y and v.y > -2.0: return   # (well clear of the floor)
+		if v.y > 0.0 and c.y > top_y: v.y *= -0.3; c.y = top_y; pv[r] = v; pp[r] = c   # (the ceiling, where there is no more of it than its height)
+		slack[r] -= v.length() * h; atop = false; var held := slack[r] <= 0.0 and _against(r)
+		if held: v = pv[r]; w = pw[r]; c = pp[r]
+		if c.y - far[r] > 0.35 + floor_y and v.y > -2.0 and not atop: return   # (well clear of the floor)
 		var B := pb[r]; var up := Vector3(B.x.y, B.y.y, B.z.y); var m: Vector3 = MID[r]; var low := INF; var at := m; var big := r == FRAME
 		for i: int in kids[r]:   # its lowest point
 			for q: Vector3 in DroneArt._hull[i]:
 				var y := up.dot(q)
 				if y < low: low = y; at = q
 		low = up.dot(at - m)
-		var fl := Phys.ground_at(c.x, c.y + low + 0.25, c.z, 0.03); var gap := c.y + low - fl
+		var fl := Phys.ground_at(c.x, maxf(c.y + low + 0.25, c.y - 0.06), c.z, 0.0); var gap := c.y + low - fl   # (what is under its middle, no higher than that)
 		if gap > 0.0: return
 		# where it stands: of all that touches (within 6 mm) the point nearest under its middle. Under it, it stands; beside it, it tips over
 		var on := PackedVector2Array(); var lim := low + up.dot(m) + 0.006
@@ -519,21 +520,73 @@ class Rig:
 				if d < sd: sd = d; s = q
 			if p.length_squared() - sd < 1e-6: break
 			var d := s - p; p += d * clampf(-p.dot(d) / d.length_squared(), 0.0, 1.0)
-		at = Vector3(p.x, low, p.y)
-		pp[r].y -= gap; var vc := v + w.cross(at); var hard := -vc.y
-		if vc.y < 0.0:
-			var K := k2[r]; var rn := at.cross(Vector3.UP); var j := hard * (1.0 + (0.34 if hard > 0.9 else 0.0)) / (1.0 + rn.length_squared() / K); v.y += j; w += rn * (j / K)
-			var sl := Vector3(vc.x, 0, vc.z); var sp := sl.length()
-			if sp > 0.001: var t := sl / sp; var rt := at.cross(t); var jt := minf(0.45 * j, sp / (1.0 + rt.length_squared() / K)); v -= t * jt; w -= rt * (jt / K)
-			w = w.limit_length(34.0)
-			if hard > 1.7 and clinks < 4 and (big or HALF[r].length() > 0.09): clinks += 1; _clink(c, minf(1.0, hard * 0.16) * (1.0 if big else 0.7))
-			if hard > 2.6 and shot.stamp == stamp and age - gone_t < 1.6: crew.boom().spurt(shot, c + at, 3, Vector3.UP, 2.8)
+		pp[r].y -= gap if gap > -0.15 else -0.05; _strike(r, Vector3(p.x, low, p.y), Vector3.UP); v = pv[r]; w = pw[r]   # (tipped over onto the top of something it stood against, it is lifted onto it, not all at once)
 		# on the floor: it slides and rolls to a stop. Slow, and standing on what is under its middle, it only rocks (within those 6 mm):
 		# held harder then, and still after a seventh of a second of it, all told; tipping over it is let go its own way
 		var sits := p.length_squared() < 2e-4 and v.length_squared() < 0.16 and w.length_squared() < 4.0
 		w *= exp(-(26.0 if sits else 4.0) * h); v.x *= exp(-3.5 * h); v.z *= exp(-3.5 * h); pv[r] = v; pw[r] = w
-		rest[r] = rest[r] + h if sits else maxf(0.0, rest[r] - h * 0.4)
+		rest[r] = rest[r] + h if sits and not held else maxf(0.0, rest[r] - h * 0.4)
 		if rest[r] > 0.14: rest[r] = -1.0
+
+	## a piece strikes something with one of its corners (at: from its middle), a face that looks along n: it is turned back there, a
+	## little of it springing, and the face rubs along it
+	func _strike(r: int, at: Vector3, n: Vector3) -> void:
+		var v := pv[r]; var w := pw[r]; var vc := v + w.cross(at); var hard := -vc.dot(n)
+		if hard <= 0.0: return
+		var K := k2[r]; var rn := at.cross(n); var j := hard * (1.0 + (0.34 if hard > 0.9 else 0.0)) / (1.0 + rn.length_squared() / K); v += n * j; w += rn * (j / K)
+		var sl := vc + n * hard; var sp := sl.length()
+		if sp > 0.001: var t := sl / sp; var rt := at.cross(t); var jt := minf(0.45 * j, sp / (1.0 + rt.length_squared() / K)); v -= t * jt; w -= rt * (jt / K)
+		pv[r] = v; pw[r] = w.limit_length(34.0); var c := pp[r]; var big := r == FRAME
+		if hard > 1.7 and clinks < 4 and (big or HALF[r].length() > 0.09): clinks += 1; _clink(c, minf(1.0, hard * 0.16) * (1.0 if big else 0.7))
+		if hard > 2.6 and shot.stamp == stamp and age - gone_t < 1.6: crew.boom().spurt(shot, c + at, 3, n, 2.8)
+
+	## what stands within reach of a place
+	func _about(p: Vector3) -> void:
+		solid.clear(); solid_at = p; slack.fill(0.0); var f := Phys.floor_y(p.x, p.z) + 0.1
+		for b in Phys.query_near(p.x - 9.0, p.z - 9.0, p.x + 9.0, p.z + 9.0):
+			if b.maxy > f: var y := b.miny if b.miny > f else b.miny - 2.0; solid.push_back(AABB(Vector3(b.minx, y, b.minz), Vector3(b.maxx - b.minx, b.maxy - y, b.maxz - b.minz)))   # (what stands on the floor goes on down through it: a piece a moment under the floor beside it has not come from below)
+
+	## the drone, still whole, by the side of something: the way off it (zero: nothing there; then how far it is to the nearest is kept)
+	func _beside(p: Vector3) -> Vector3:
+		var to := 3.0
+		for b in solid:
+			var d := (b.position - p).max(p - b.end); var o := d.max(Vector3.ZERO); to = minf(to, o.length() - 0.34)
+			if d.y < 0.0 and o.length_squared() < 0.1156: return (Vector3(signf(p.x - b.get_center().x) if d.x > d.z else 0.0, 0.2, signf(p.z - b.get_center().z) if d.z >= d.x else 0.0))
+		slack[FRAME] = to; return Vector3.ZERO
+
+	## a piece against what stands about it: the corner of it that is furthest in comes out by the shortest of the ways it can have
+	## gone in, and is turned back there. True while any of it is in. In the open it only finds how far it is to the nearest thing,
+	## and is not asked again until it has gone as far
+	func _against(r: int) -> bool:
+		var to := 3.0; var held := false; var m: Vector3 = MID[r]
+		for b in solid:
+			var c := pp[r]; var lo := b.position; var hi := b.end; var gap := (lo - c).max(c - hi).max(Vector3.ZERO).length() - far[r]
+			if gap > 0.0: to = minf(to, gap); continue
+			to = 0.0; var o := c if not b.has_point(c) else solid_at   # (its middle in it already: it came from where the drone was)
+			if o.y >= hi.y and o.x > lo.x and o.x < hi.x and o.z > lo.z and o.z < hi.z: atop = true; continue   # (over it: it is the floor there, _fly's)
+			var B := pb[r]; var deep := 0.0; var n := Vector3.ZERO; var at := Vector3.ZERO; var mid := 0.0
+			for k in 4:   # its furthest point each way it can have come (and its middle, 3: a piece astride a corner has no point of its own in)
+				var x := Vector3.ZERO
+				if k < 3:
+					var s := 1.0 if o[k] > hi[k] else (-1.0 if o[k] < lo[k] else 0.0)
+					if s == 0.0: continue
+					var l := Vector3(B.x[k], B.y[k], B.z[k]) * s; var low := INF; var q0 := m
+					for i: int in kids[r]:
+						for q: Vector3 in DroneArt._hull[i]:
+							var y := l.dot(q)
+							if y < low: low = y; q0 = q
+					x = B * (q0 - m)
+				var w := c + x
+				if not b.has_point(w): continue
+				var d := INF; var nn := Vector3.ZERO
+				for j in 3:
+					var dj := hi[j] - w[j] if o[j] > hi[j] else (w[j] - lo[j] if o[j] < lo[j] else INF)
+					if dj < d: d = dj; nn = Vector3.ZERO; nn[j] = 1.0 if o[j] > hi[j] else -1.0
+				if k == 3: mid = d + 0.01
+				if d < INF and d > deep: deep = d; n = nn; at = x
+			if deep <= 0.0: continue
+			pp[r] = c + n * maxf(minf(deep, 0.03), mid); _strike(r, at, n); held = held or deep > 0.004   # (its middle comes out at once, the rest of it in a step or two)
+		slack[r] = to; return held
 
 	func _clink(at: Vector3, k: float) -> void:
 		if e.dist < 30.0 and Snd.spare() > 4: Snd.play("drone_bits", k, at, true)

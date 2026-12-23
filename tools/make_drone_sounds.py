@@ -11,7 +11,8 @@
 - drone_bits(.wav, __1~3): 조각이 쇠바닥에 떨어져 튀는 소리.
 난수는 소리마다 정해진 시드라 돌릴 때마다 같은 소리가 나옵니다. 44.1 kHz 모노 16비트, render_sounds.js와 같이 절반
 크기(SCALE)로 적습니다. 고리는 모든 소리의 높이와 흔들림을 고리 길이의 정수배로 맞추고 바람 소리도 한 바퀴로 이어지게
-만들어 이음매가 없습니다.
+만들어 이음매가 없습니다. 게임에 들어갈 때의 압축(QOA)은 고리를 되감는 자리의 표본 한둘을 틀리게 이으므로, 고리마다 가장
+조용한 자리에서 시작하도록 돌려 놓습니다(quiet_seam). 큰 값에서 시작하면 한 바퀴마다 작게 틱 하고 튑니다.
   python3 tools/make_drone_sounds.py              # 모두
   python3 tools/make_drone_sounds.py drone_boom   # 이름(앞부분)을 주면 그것만
 numpy와 scipy가 필요합니다."""
@@ -85,6 +86,12 @@ def finish(x, fade=0.02, fade_in=0.0):
     if fade_in > 0: j = int(fade_in * SR); x[:j] *= np.linspace(0, 1, j)
     return x
 
+def quiet_seam(x):
+    """the same loop begun where it is quietest: the engine gets a sample or two wrong as it goes round (its packing starts afresh
+    there), and what is all but nothing cannot be heard wrong"""
+    p = np.abs(x); near = np.max([np.roll(p, k) for k in range(-6, 7)], axis=0); after = np.sqrt(np.mean([np.roll(x, -k) ** 2 for k in range(20)], axis=0))   # (six samples either side, and the first twenty: the packing's first step)
+    return np.roll(x, -int(np.argmin(near + 0.5 * after)))
+
 def level(x, want, top=0.80):
     """as loud at its loudest as want (dB, stored), its peaks rounded off under top"""
     for _ in range(6):
@@ -110,7 +117,7 @@ def hum(seed):
     air = ring_noise(rng, n, [(40, -30), (120, -14), (300, -7), (700, -1), (1500, 1.5), (3000, 0.5), (5000, -5), (8000, -7), (12000, -11), (20000, -23)])
     chop = np.clip(1.0 + 0.55 * beat / np.abs(beat).max() * 2.0, 0.15, None); chop /= rms(chop)   # (the air comes in gusts, a blade at a time)
     x = x + 0.36 * air * chop
-    return x * db(-26.0) / rms(x)
+    return quiet_seam(x * db(-26.0) / rms(x))
 
 def wail():
     rng = np.random.default_rng(4107); T = 2.0; n = int(T * SR); x = np.zeros(n); t = np.arange(n) / SR
@@ -127,7 +134,7 @@ def wail():
     y = y[:n] + y[n:]; y /= rms(y)
     air = ring_noise(rng, n, [(60, -20), (300, -6), (1200, 0), (3500, -1), (8000, -5), (20000, -20)]) * np.clip(1 + 0.6 * np.sin(TAU * round_ * t / T), 0.2, None)
     x = np.tanh(0.8 * (x + 0.42 * y + 0.40 * air))
-    return x * db(-24.0) / rms(x)
+    return quiet_seam(x * db(-24.0) / rms(x))
 
 # ---------------------------------------------------------------------------------------------------------- it is struck
 def hit(seed):

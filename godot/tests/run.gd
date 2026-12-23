@@ -17004,7 +17004,7 @@ func _da_wav(name: String) -> PackedFloat32Array:
 		o += 8 + n + (n & 1)
 	return out
 func _da_files() -> void:
-	var want := {"drone_hum": [2, 4.0], "drone_wail": [1, 2.0], "drone_hit": [3, 0.42], "drone_zap": [2, 0.46], "drone_boom": [4, 2.0], "drone_bits": [4, 0.62]}; var bad := []; var said := {}
+	var want := {"drone_hum": [2, 4.0], "drone_wail": [1, 2.0], "drone_hit": [3, 0.42], "drone_zap": [2, 0.46], "drone_boom": [4, 2.0], "drone_bits": [4, 0.62]}; var bad := []; var said := {}; var ticks := []
 	for n: String in want:
 		var T := Snd.takes(n); var pk := 0.0; var heads := {}
 		if T.size() != want[n][0]: bad.push_back([n, "takes", T.size()])
@@ -17015,11 +17015,16 @@ func _da_files() -> void:
 			if absf(w.get_length() - float(want[n][1])) > 0.01 or w.stereo or w.mix_rate != 44100 or top > 0.85 or rms < 0.01: bad.push_back([n, i, w.get_length(), w.mix_rate, top, rms])
 			if n in ["drone_hum", "drone_wail"]:   # (round and round: the end runs into the start as any sample into the next)
 				if absf(x[0] - x[x.size() - 1]) > step: bad.push_back([n, i, "its seam", x[0] - x[x.size() - 1], step])
+				var pb := (Snd._round(n)[i] as AudioStreamWAV).instantiate_playback(); pb.start(w.get_length() - 0.2); var hz := AudioServer.get_mix_rate(); var y := pb.mix_audio(1.0, roundi(0.4 * hz)); var c := roundi(0.2 * hz); var bend := func(j: int) -> float: return absf(y[j].x - 0.5 * (y[j - 1].x + y[j + 1].x))
+				var at := func(j: int) -> float: return x[posmod(j, x.size())]
+				var tick_: float = range(c - 12, c + 12).map(bend).max(); var usual: float = range(400, c - 400).map(bend).max(); var own: float = range(-14, 15).map(func(j: int) -> float: return absf(at.call(j) - 0.5 * (at.call(j - 1) + at.call(j + 1)))).max(); ticks.push_back([tick_, own, usual].map(func(v: float) -> float: return snappedf(v, 0.0001)))
+				if tick_ > own + usual * 0.2: bad.push_back([n, i, "a tick as it comes round", tick_, own, usual])   # (and as the engine goes round it from its packed copy: no one sample out of place)
+				if range(-2, 3).map(func(j: int) -> float: return absf(at.call(j))).max() > step * 0.25: bad.push_back([n, i, "it begins loud", x[0]])   # (the browser's copy starts two samples late: at the loop's quietest place that is nothing)
 			elif absf(x[x.size() - 1]) > 0.002 or absf(x[0]) > 0.002 or absf(x[1]) > 0.02: bad.push_back([n, i, "its ends", x[0], x[x.size() - 1]])
 		if heads.size() != T.size(): bad.push_back([n, "two takes alike"])
 		said[n] = snappedf(pk, 0.01)
-	check(DRONE + "\"윙윙거리는 소리와 … 사운드\": sounds of its own (two hums and an over-revving wail that go round without a seam, a hit, a crackle, a blast in four takes, the pieces' clatter in four), one channel at 44.1 kHz, each from silence to silence, no louder than the game's own blasts (0.85), no two takes alike",
-		bad.is_empty(), [bad, said])
+	check(DRONE + "\"윙윙거리는 소리와 … 사운드\": sounds of its own (two hums and an over-revving wail that go round without a seam or a tick, a hit, a crackle, a blast in four takes, the pieces' clatter in four), one channel at 44.1 kHz, each from silence to silence, no louder than the game's own blasts (0.85), no two takes alike",
+		bad.is_empty(), [bad, said, ticks])
 
 ## in 4-1 and 4-2 and nowhere else; as strong, as fast and as big as it was; made ready as its stage begins
 func _da_crew(gm: Game, en: Enemies, fxn: Fx) -> void:
@@ -17040,6 +17045,14 @@ func _da_crew(gm: Game, en: Enemies, fxn: Fx) -> void:
 		who == {"4-1": 36, "4-2": 10, "4-3": 0} and odd.is_empty() and T.hp == 1 and T.speed == 5.5 and T.money == 800 and T.sight == 36.0 and T.range == 40.0 and T.shot == [2, 3, 0.16, 5.0, 1.1, 1.9], [who, odd])
 	check(DRONE + "made ready as its stage begins, so the game does not stop at the first sight of one or at the first blast: its four meshes, its shadow's and the propellers' blur drawn too small to see for the first three frames, lit and unlit, with a burst's fire, sparks, light and scorch; its four voices there; then all gone (a phone: only what it draws); not in a stage without drones",
 		bare and ready_ == [true, true, [true, true, true, true, false, false], [true, true, true, false, false, false], DroneBoom.POOL, true], [bare, ready_])
+	# (the game marks all that is put under its enemies as casting the moon's shadow; in that picture, taken from a hundred metres up, "no
+	# smaller than a few points of the screen" made each spark thirty metres wide, and ten bursts at once took three times as long to draw)
+	gm.begin(4); var w: World = gm.world; var roots := w.caster_roots; w.caster_roots = [en]; var bm := en.robots.boom(); bm.mark(Vector3(-41.75, 0, 0), 0.6); var e0: Enemies.Foe = en.list.filter(func(e): return e.type == "droneA")[0]
+	var quads := bm.find_children("*", "MeshInstance3D", true, false); en.cast_shadow(e0, true)
+	for n: Node in quads + [e0.art.disc]: w._on_node_added(n)
+	w._flush_fresh(); w.caster_roots = roots; e0.art.sync(1.0 / 60.0, Transform3D(Basis.IDENTITY, e0.pos + Vector3(0, 0, 3))); quads.push_back(e0.art.disc); var eyes := 1 << (Gfx.MAIN_ONLY - 1)
+	check(DRONE + "a burst's fire, smoke, sparks and scorch and the propellers' blur are drawn for your eyes alone, not over again in the moon's shadow picture (where each spark was thirty metres wide) or the occlusion's",
+		quads.size() == DroneBoom.POOL * 2 + 2 and quads.all(func(n: MeshInstance3D) -> bool: return n.layers == eyes), quads.map(func(n: MeshInstance3D) -> int: return n.layers))
 func _da_ready(en: Enemies, fxn: Fx) -> Array:
 	var M := DroneArt.meshes(); var one: DroneArt.Rig = en.list.filter(func(e): return e.type == "droneA")[0].art; var like := func(l: Array) -> Array: return l.map(func(m: MeshInstance3D): return [M.find(m.mesh) if m.mesh != DroneArt.discs() else 9, m.scale.x < 0.0011, m.extra_cull_margin > 0.0])
 	var full := []; var small := []
@@ -17118,7 +17131,10 @@ func _da_flies(en: Enemies, cam: Camera3D) -> void:
 	for at: Vector3 in [Vector3(-41.75, 1.62, 5.0), Vector3(-39.0, 1.62, 3.0), Vector3(-44.5, 1.62, 1.5)]:
 		var c := Transform3D(Basis.IDENTITY, at); _da_fly(e, Vector3.ZERO, 1.2, c); var L: Vector4 = r.mat.get_shader_parameter("look"); var p := L.y + DroneArt.LOOK_DOWN; var see := r.tilt.global_transform.basis * Vector3(sin(L.x) * cos(p), -sin(p), cos(L.x) * cos(p))
 		off.push_back(rad_to_deg(see.angle_to(at - r.tilt.global_transform * DroneArt.BALL_AT)))
-	var calm_eye: float = r.eye; r.fired(); _da_fly(e, Vector3.ZERO, 0.02, you); var lit: float = r.eye; var back: float = r.tilt.position.z; _da_fly(e, Vector3.ZERO, 0.07, you); var nose: float = (up.call() as Vector3).z; _da_fly(e, Vector3.ZERO, 0.6, you); var after: float = r.eye
+	var e2 := _da_new(en, e.pos, 0.0); var twin: DroneArt.Rig = e2.art   # (the same drone at the same moment that does not shoot: what is left between them is the shot's, not its swaying as it hovers)
+	for q: String in ["nth", "clock", "tick", "acc", "last", "vel", "lean", "lean_v"]: twin.set(q, r.get(q))
+	var calm_eye: float = r.eye; r.fired(); _da_fly(e, Vector3.ZERO, 0.02, you); var lit: float = r.eye; var back: float = r.tilt.position.z; _da_fly(e, Vector3.ZERO, 0.07, you); _da_fly(e2, Vector3.ZERO, 0.02, you); _da_fly(e2, Vector3.ZERO, 0.07, you)
+	var nose: float = (up.call() as Vector3).z - twin.tilt.basis.y.z; _da_gone(en, e2); _da_fly(e, Vector3.ZERO, 0.6, you); var after: float = r.eye
 	check(DRONE + "the camera ball under its nose turns to look at you wherever you are (within %.1f degrees); as it lets a bolt go its red lens blinks bright and it rocks back" % off.max(),
 		off.max() < 4.0 and calm_eye > 0.3 and calm_eye < 0.8 and lit > 2.0 and back < -0.015 and nose < -0.015 and after < 0.8, [off, calm_eye, lit, back, nose, after])
 	# its mesh by how big it looks
@@ -17141,7 +17157,7 @@ func _da_low(r: DroneArt.Rig, root: int) -> float:
 	var low := INF; var B := r.pb[root]; var up := Vector3(B.x.y, B.y.y, B.z.y)
 	for i: int in r.kids[root]:
 		for q: Vector3 in _da_pts[i]: low = minf(low, up.dot(q - (DroneArt.MID[root] as Vector3)))
-	var c := r.pp[root]; return c.y + low - Phys.ground_at(c.x, c.y + low + 0.2, c.z, 0.03)
+	var c := r.pp[root]; return c.y + low - Phys.ground_at(c.x, c.y + low + 0.2, c.z, 0.0)
 ## one shot down and followed to its end: how it went, and what was wrong with it
 func _da_down(gm: Game, en: Enemies, e: Enemies.Foe, way: String, arm := 1) -> Dictionary:
 	var r: DroneArt.Rig = e.art; var bm := en.robots.boom(); var b0 := bm.bursts; var k0 := gm.kills; var s := {"bad": []}; Snd.played.clear(); var room := Ship.room_at(e.pos.x, e.pos.z)
@@ -17169,6 +17185,7 @@ func _da_falls(gm: Game, en: Enemies, pl: Player) -> void:
 			if not fine or not s.bad.is_empty(): bad.push_back([way, k, s])
 	check(DRONE + "\"폭파되는 모션\": hit in its camera or by a blast it bursts there and then; in the body it stutters and sparks for a moment first, or loses an arm; in an arm that arm's two propellers fly off and it goes round and down, smoking, to burst where it strikes; its queen dead its motors run down and it drops. Forty of them, by the walls, under the ceiling and low: the kill counts at the shot, each goes up once and is heard once, its pieces lie on the floor four seconds on (by the model's own points, to 2 cm; no more than two of a drone's still rolling), none through a wall or the ceiling, and are gone at 4.8",
 		bad.is_empty() and n == 40 and rolling * 25 < pieces and (said.body as Array).any(func(q): return q[0] == "short"), [bad.slice(0, 3), said, rolling, pieces])
+	_da_sides(en)
 	check(DRONE + "nobody is hurt or pushed by any of it: you a step and a half away, another drone and a patrol beside them", pl.hp == Player.MAX_HP and pl.vel == Vector3.ZERO and [other.hp, bot.hp] == hp0 and other.alive and bot.alive, [pl.hp, pl.vel, other.hp, bot.hp])
 	# ---- nothing of it left: not in memory, nor on the floor of the next stage
 	var e3 := _da_new(en); var ref: WeakRef = weakref(e3); var ref_art: WeakRef = weakref(e3.art); var bm := en.robots.boom(); _da_shoot(en, e3, "arm"); for i in 60: en.update_dying(1.0 / 60.0); en.robots.tick(1.0 / 60.0)
@@ -17176,6 +17193,33 @@ func _da_falls(gm: Game, en: Enemies, pl: Player) -> void:
 	var clean := not bm.shots.any(func(q): return q.boom_t >= 0.0 and q.on) and en.robots._hum_of.is_empty() and ref.get_ref() == null and ref_art.get_ref() == null
 	check(DRONE + "a new stage begun with one still falling: nothing of it left, not its smoke, its scorch or its hum, nor itself in memory; those that burst on the floor had left scorches there (%d)" % marks, seen_ and clean and marks > 4 and bm.sc_until < 0.0, [seen_, clean, marks, ref.get_ref() == null, ref_art.get_ref() == null, bm.sc_until])
 	en.clear(); pl.pos = Vector3(-41.75, 0, 20.0); pl.invuln = 1e9
+
+## how far a piece is into anything that stands there, by the model's own points (the shortest way out of it); 9: its middle is in it
+func _da_in(r: DroneArt.Rig, root: int) -> float:
+	var c := r.pp[root]; var deep := 0.0
+	for b in Phys.query_near(c.x - 0.5, c.z - 0.5, c.x + 0.5, c.z + 0.5):
+		var box := AABB(Vector3(b.minx, b.miny, b.minz), Vector3(b.maxx - b.minx, b.maxy - b.miny, b.maxz - b.minz))
+		if box.grow(-0.03).has_point(c): return 9.0
+		for i: int in r.kids[root]:
+			for q: Vector3 in _da_pts[i]:
+				var x: Vector3 = c + r.pb[root] * (q - (DroneArt.MID[root] as Vector3)); var a := x - box.position; var z := box.end - x
+				if box.has_point(x): deep = maxf(deep, minf(minf(minf(a.x, z.x), minf(a.z, z.z)), z.y))
+	return deep
+## their pieces against what stands in the way: barricades and walls turn them back, an open corner does not
+func _da_sides(en: Enemies) -> void:
+	var into := []; var n := 0; var struck := 0; var over := 0
+	for k in 16:
+		var b: Array = Ship.BARS_41[k % 6]; var at := Vector3(float(b[0]) + (0.95 if k % 2 == 0 else -0.95), 1.0 + 0.12 * (k % 8), float(b[1]) - 1.0 + 0.25 * (k % 8)) if k < 12 else Vector3(-38.2, 2.2, -63.5 - (k - 12))
+		var e := _da_new(en, at, 0.7 * k); var r: DroneArt.Rig = e.art; r.rng.seed = 7000 + k; r.vel = Vector3.ZERO; _da_shoot(en, e, "camera"); r.pv[DroneArt.FRAME] += Vector3(-0.8 if k % 2 == 0 else 0.8, 0, 0)
+		for i in 250:
+			en.update_dying(1.0 / 60.0)
+			for q: int in r.kids: struck += 1 if r.slack[q] <= 0.0 and r.rest[q] >= 0.0 else 0
+		for q: int in r.kids:
+			if q == DroneArt.BATT: continue
+			n += 1; var d := _da_in(r, q); over += 1 if k >= 12 and r.pp[q].x > -36.9 else 0
+			if d > 0.1: into.push_back([k, q, snappedf(d, 0.01), r.pp[q].snappedf(0.01)])
+		en.clear()
+	check(DRONE + "a burst beside a barricade or a wall: its pieces strike the side of it with their corners and are turned back; none ends up inside, nor stands with more than a hand's breadth in it (of %d); where the corridor turns, open, they fly on round the corner" % n, into.is_empty() and n > 200 and struck > 100 and over > 0, [into.slice(0, 5), struck, over])
 
 ## 4-2: the queen's ten fall with her
 func _da_queen(gm: Game, en: Enemies) -> void:

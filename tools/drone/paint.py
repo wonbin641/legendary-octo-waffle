@@ -152,7 +152,7 @@ def paint(A):
     Q = Paint(A); P, N, W = A.P, A.N, A.W; M = A.mat[A.own]; ang = lambda i: np.arctan2(P[i, 0], P[i, 1] - POD_Y)
     def of(m): return np.nonzero(M == m)[0]
     base(Q, of(OLIVE), (92, 91, 80), 0.50, 0, 0.055, 0.000014, 1); base(Q, of(DARK), (66, 65, 58), 0.47, 0.12, 0.06, 0.000012, 2); base(Q, of(ANOD), (42, 43, 46), 0.40, 0.45, 0.06, 0.000010, 3); base(Q, of(BLUE), (76, 81, 93), 0.46, 0, 0.05, 0.000010, 4)
-    base(Q, of(LIGHT), (176, 177, 178), 0.47, 0, 0.022, 0.000008, 5); base(Q, of(RUBBER), (30, 31, 33), 0.60, 0, 0.07, 0.000014, 6); base(Q, of(BRONZE), (112, 103, 86), 0.42, 0.62, 0.07, 0.000012, 7); base(Q, of(STEEL), (150, 149, 146), 0.36, 1.0, 0.05, 0.000006, 8)
+    base(Q, of(LIGHT), (158, 159, 161), 0.47, 0, 0.022, 0.000008, 5); base(Q, of(RUBBER), (30, 31, 33), 0.60, 0, 0.07, 0.000014, 6); base(Q, of(BRONZE), (112, 103, 86), 0.42, 0.62, 0.07, 0.000012, 7); base(Q, of(STEEL), (150, 149, 146), 0.36, 1.0, 0.05, 0.000006, 8)
     base(Q, of(COPPER), (168, 92, 54), 0.40, 0.85, 0.10, 0.00001, 9); base(Q, of(BLADE), (62, 64, 67), 0.50, 0, 0.05, 0.000012, 10, 22.0); base(Q, of(WEB), (34, 35, 37), 0.88, 0, 0.06, 0.00002, 11); base(Q, of(RED), (150, 24, 20), 0.40, 0, 0.06, 0.00001, 12)
     base(Q, of(BOARD), (30, 40, 34), 0.55, 0, 0.08, 0.00001, 13); base(Q, of(CASE), (50, 51, 54), 0.55, 0, 0.05, 0.000030, 14); base(Q, of(BRASS), (190, 152, 84), 0.32, 1.0, 0.07, 0.000006, 15); base(Q, of(GLASS), (9, 8, 13), 0.05, 0, 0, 0, 16)
     Q.wear_k[of(RUBBER)] = 0.25; Q.wear_k[of(WEB)] = 0.0; Q.wear_k[of(GLASS)] = 0.0; Q.wear_k[of(CASE)] = 0.35; Q.wear_k[of(COPPER)] = 0.2; Q.wear_k[of(LIGHT)] = 0.35; Q.wear_k[of(RED)] = 0.1; Q.wear_k[of(BLADE)] = 0.45; Q.wear_k[of(BOARD)] = 0.2

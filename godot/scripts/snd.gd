@@ -384,7 +384,7 @@ func hum_ready() -> void:
 		h.p = AudioStreamPlayer.new(); h.p.bus = "Hum%d" % i; add_child(h.p); _hums.push_back(h)
 func _round(name: String) -> Array:
 	if not _rounds.has(name):
-		_rounds[name] = takes(name).map(func(s: AudioStreamWAV) -> AudioStreamWAV: var w := s.duplicate() as AudioStreamWAV; w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_begin = 0; w.loop_end = roundi(w.get_length() * w.mix_rate); return w)
+		_rounds[name] = takes(name).map(func(s: AudioStreamWAV) -> AudioStreamWAV: var w := s.duplicate() as AudioStreamWAV; w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_begin = 0; w.loop_end = roundi(w.get_length() * w.mix_rate) - 1; return w)   # (less one: the engine plays the sample at loop_end too, in place of the first, and past the end of a packed file that is one from elsewhere in it: a tick each time round)
 		music_loops(_rounds[name])   # (the browser goes round them itself, without a gap)
 	return _rounds[name]
 ## voice i: name at this level (gain: with how far off it is already in it), from there, at this pitch

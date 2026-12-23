@@ -24,7 +24,7 @@ var clock := 0.0; var warm_n := 0; var lights := LIGHTS
 var bursts := 0; var scorches := 0    # (counted, for the checks)
 
 func _init() -> void:
-	name = "DroneBoom"; rng.seed = 90721
+	name = "DroneBoom"; rng.seed = 90721; set_meta("shadow", false)   # (what is put under the enemies casts the moon's shadow unless it says so: World._flush_fresh)
 
 class Shot:
 	var mix: MeshInstance3D; var add: MeshInstance3D; var mm: ShaderMaterial; var am: ShaderMaterial; var light: OmniLight3D
@@ -57,6 +57,7 @@ func _make() -> Shot:
 	return s
 func _quads(n: int, m: ShaderMaterial, box: AABB, sort: float) -> MeshInstance3D:
 	var q := MeshInstance3D.new(); q.mesh = FxLayer._mesh(n, 1); q.material_override = m; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.custom_aabb = box; q.sorting_offset = sort; q.visible = false
+	q.layers = 1 << (Gfx.MAIN_ONLY - 1)   # (for your eyes alone: not in the occlusion's picture, nor the moon's, where "no smaller than a few points" made every spark 30 m wide)
 	m.set_shader_parameter("noise", RaceArt.noise_tex()); add_child(q); return q
 
 # ---- what is written into them ----
