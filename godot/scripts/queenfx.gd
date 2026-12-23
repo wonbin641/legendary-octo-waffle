@@ -9,6 +9,7 @@ extends Node3D
 ## out; a ribbon or a lightning is a row too (LINE_SHADER draws it from where it begins and ends, how it winds and how jagged it
 ## is), so next to nothing is moved from here. What shows when goes by her own clock (QueenArt.Rig.T), so it keeps to how she moves.
 ## All of it only shows, and draws on numbers of its own (rng), never the fights'.
+## What is heard of her ways goes by the same clock (HEARD), and so does their music (QueenMusic).
 
 const SPARKS := 480; const PUFFS := 120; const LINES := 14; const SEG := 80; const LAMPS := 10; const PETALS := 44; const RUNS := 5
 # the colours of light, as they have to be for the game's tone curve to show them so (measured on the film): gold, the hottest gold, blue, green, amber
@@ -74,6 +75,22 @@ func _r(a: float, b: float) -> float: return rng.randf_range(a, b)
 func _due(what: String, rate: float, h: float) -> int: var n: float = float(owed.get(what, 0.0)) + rate * h * (0.5 if few else 1.0); owed[what] = n - floorf(n); return mini(int(n), 24)
 func _n(n: int) -> int: return ceili(n * 0.5) if few else n
 
+# ---- what is heard ----
+## of her ways, where the films have it on her clock: [when, what, how loud] (tools/make_queen_sounds.py; the shout is the loudest of
+## her, everything else by it as in the films). The honey's drops are heard as they let go (_honey), her wings and the fire she flies
+## on all along (QueenArt.Rig.voice), her fall as it happens (Rig.die, _drop)
+const HEARD := {
+	"charge": [[0.0, "queen_shimmer", 1.0], [0.88, "queen_roar", 1.0], [1.35, "queen_star", 1.0], [1.56, "queen_swing", 1.0], [2.20, "queen_ha", 1.0], [2.42, "queen_yell", 1.0], [2.45, "queen_burst", 0.8], [3.0, "queen_dash", 1.0]],
+	"call": [[0.72, "queen_pop", 0.9], [2.50, "queen_lid", 0.9]],
+	"honey": [[0.05, "queen_twirl", 1.0], [0.92, "queen_pop", 1.0], [0.95, "queen_ooze", 1.0], [1.60, "queen_gasp", 1.0], [1.98, "queen_sip", 1.0], [2.30, "queen_sip", 1.0], [2.64, "queen_sip", 1.0], [2.98, "queen_sip", 1.0], [4.45, "queen_hum", 1.0], [4.62, "queen_heal", 1.0], [5.30, "queen_lid", 1.0]]}
+var song := ""; var song_t := 0.0   # her music: which, and where in it (on past the end of the way it is of)
+func _hear(dt: float, r: QueenArt.Rig) -> void:
+	for q: Array in HEARD.get(r.act, []):
+		if _at(r, float(q[0])): Snd.play(q[1], q[2], r.spear_at(0.86) if q[1] == "queen_star" else X.origin, true)
+	if QueenMusic.SONGS.has(r.act): song = r.act; song_t = r.T
+	elif song != "": song_t += dt; song = song if song_t < float(QueenMusic.LONG[song]) else ""
+	if song != "": Music.queen.hold(song, song_t)
+
 # =====================================================================================================================
 ## each frame she is drawn (QueenArt.Rig.sync, fall)
 func step(dt: float, r: QueenArt.Rig) -> void:
@@ -90,7 +107,7 @@ func step(dt: float, r: QueenArt.Rig) -> void:
 			"spent": _spent(h, r)
 			"call": _call(h, r)
 			"honey": _honey(h, r)
-		var g: float = r.look[QueenArt.FG]
+		_hear(dt, r); var g: float = r.look[QueenArt.FG]
 		if g > 0.02: for i in 2: lamp(EYES + i, X * (r.g[QueenArt.HEAD] * (QueenArt.eye_c[i] - QueenArt.rest[QueenArt.HEAD] + QueenArt.eye_b[i].z * 0.12)), 0.24 + 0.02 * sin(now * 31.0 + i), GOLD * 0.40 * g)
 		aura = clampf(float(e.k.get("buff_t", 0.0)), 0.0, 1.0) * (smoothstep(2.0, 4.4, r.T) if r.act == "honey" else 1.0)
 		if aura > 0.0: _strong(h, r, aura)
@@ -266,7 +283,7 @@ func _strong(h: float, r: QueenArt.Rig, k: float) -> void:
 	for j in _due("green", 26.0 * k, h): var q := rng.randf() * TAU; var w := _r(0.30, 0.62); spark(1, X * Vector3(cos(q) * w, _r(-1.1, 0.7), sin(q) * w), Vector3(0, _r(0.5, 1.3), 0) + _dir() * 0.15, _r(0.6, 1.3), _r(0.008, 0.016), 0.0, 0.8, -0.5, (GREEN if j % 3 < 2 else GOLD) * _r(0.7, 1.3))
 
 # ---- shot down ----
-func stop() -> void: ln = 0; dome.visible = false; pot.visible = false; thread.visible = false; petals.visible = false; pet_t = 9.0; lq.visible = false; gq.visible = false; tip_was = Vector3.INF
+func stop() -> void: song = ""; ln = 0; dome.visible = false; pot.visible = false; thread.visible = false; petals.visible = false; pet_t = 9.0; lq.visible = false; gq.visible = false; tip_was = Vector3.INF
 func fell(r: QueenArt.Rig) -> void:
 	var p := r.body.global_position; sc = r.e.scale; spark(2, p, Vector3.ZERO, 0.16, 1.8 * sc, 2.8 * sc, 1.0, 0.0, WHITE); spark(3, p, Vector3.ZERO, 0.14, 2.2 * sc, 3.4 * sc, 1.0, 0.0, WHITE * 1.1); spark(4, p, Vector3.ZERO, 0.36, 0.6 * sc, 4.6 * sc, 1.0, 0.0, GOLD * 2.0)
 	for i in _n(60): var d := _dir(); d.y = absf(d.y) * 0.8 + 0.1 if i % 3 > 0 else d.y; spark(0, p + d * 0.3, d * _r(2.0, 10.0), _r(0.3, 1.0), _r(0.005, 0.010), 0.0, 1.8, 8.0, (WHITE if i % 4 == 0 else GOLD) * _r(0.9, 1.6))
@@ -293,7 +310,7 @@ func clear() -> void:
 	for i in 3: drop[i].visible = false; fall_v[i] = 0.0
 ## everything drawn for the stage's first frames with next to nothing in it, its shaders ready before her first way (as DroneBoom.warm)
 func warm(p: Vector3) -> void:
-	clear(); warm_n = Fx.WARM_FRAMES; sc = 0.001
+	clear(); warm_n = Fx.WARM_FRAMES; sc = 0.001; Music.queen.warm()
 	for m: ShaderMaterial in [sm, pm]: m.set_shader_parameter("floor_y", p.y - 1.0)
 	spark(1, p, Vector3.ZERO, 0.5, 0.001, 0.0, 1.0, 0.0, Vector3.ZERO); puff(p, Vector3.ZERO, 0.5, 0.001, 0.001, 0.0, 1.0, 0.0, 0.01, 0.0); ln = 0; bolt(p, p + Vector3(0, 0.002, 0), GOLD, 0.005, 0.0, 0.0); lamp(0, p, 0.001, Vector3.ONE * 0.001); _put()
 	for q: MeshInstance3D in [dome, pot, drop[0]]: q.visible = true; q.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.001), p)

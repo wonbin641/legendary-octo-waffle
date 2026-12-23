@@ -65,6 +65,10 @@ func build_drone(e: Enemies.Foe) -> void:
 	e.parts = [R._part(BeeArt.D_HELM, 0.28, true), R._part(Vector3.ZERO, 0.28), R._part(BeeArt.D_ABD, 0.37)]
 
 # ---------------- the queen ----------------
+## her ways are heard on her rig's clock since (다음 버전) (QueenFx.HEARD). The sounds they had here before each drew its take from the
+## fight's random numbers: drawn still, so that all that follows them comes as it did
+func _drew(n: int) -> void:
+	for i in n: randi()
 ## her open hive's mouth where it is now, and the way out of it
 func hole(e: Enemies.Foe) -> Array: return e.art.hole()
 
@@ -97,7 +101,7 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 				if e.los: k.dash.at = Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z)
 				return
 			e.pos.x += randf_range(-1, 1) * 0.04; e.pos.y = _fly_y(e, e.pos.y + randf_range(-1, 1) * 0.03); R._turn(e, atan2(k.dash.at.x - e.pos.x, k.dash.at.z - e.pos.z), 6.0, dt)
-			if float(k.t) >= float(QUEEN.wind): k.mode = "go"; k.dash.mode = "go"; k.t = 0.0; k.dash.v = (k.dash.at - e.pos).normalized()
+			if float(k.t) >= float(QUEEN.wind): k.mode = "go"; k.dash.mode = "go"; k.t = 0.0; k.dash.v = (k.dash.at - e.pos).normalized(); _drew(1)
 			return
 		"go":
 			var sp: float = float(QUEEN.dash_speed) * (float(QUEEN.buff) if buff else 1.0); var v: Vector3 = k.dash.v
@@ -151,9 +155,9 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 	var can_call: bool = bees + int(QUEEN.call_n) <= int(QUEEN.cap)
 	var want := "dash" if (last == "call" or not can_call) else ("call" if last == "dash" else ("call" if randf() < 0.5 else "dash"))
 	if want == "call" and can_call:
-		k.last = "call"; k.mode = "call"; k.t = 0.0; k.left = int(QUEEN.call_n); k.next = 0.0
+		k.last = "call"; k.mode = "call"; k.t = 0.0; k.left = int(QUEEN.call_n); k.next = 0.0; Snd.play("rd_wake", 0.8, e.pos)
 	elif e.los and dist > 4.0:
-		k.last = "dash"; k.mode = "wind"; k.t = -float(QUEEN.gather); k.dash = {"mode": "wind", "at": Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), "hit": false, "v": Vector3.ZERO}
+		k.last = "dash"; k.mode = "wind"; k.t = -float(QUEEN.gather); k.dash = {"mode": "wind", "at": Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), "hit": false, "v": Vector3.ZERO}; _drew(2)
 
 ## a height for her kept out of what is over and under her (the gallery's floor, a console): she rises or sinks only as far as the
 ## nearest, and goes round its edge (bug, 1.57.0: sunk into the gallery's floor, Phys.move_xz put her out at its edge the next frame,
@@ -179,7 +183,7 @@ func _grow(b: Enemies.Foe, k: float) -> void:
 
 ## the honey: drunk at once, its health over five seconds, its speed for fifteen
 func _honey(e: Enemies.Foe) -> void:
-	var k := e.k; k.mode = "honey"; k.t = 0.0; k.honey_cd = float(QUEEN.honey_cd); k.heal_t = float(QUEEN.heal_t); k.buff_t = float(QUEEN.buff_t)
+	var k := e.k; k.mode = "honey"; k.t = 0.0; k.honey_cd = float(QUEEN.honey_cd); k.heal_t = float(QUEEN.heal_t); k.buff_t = float(QUEEN.buff_t); _drew(2)
 	R.game.say_feed("%s이 꿀을 마셨습니다 · 5초 동안 체력 회복, 15초 동안 30%% 빨라짐" % e.name)
 
 # ---------------- the drone bees ----------------

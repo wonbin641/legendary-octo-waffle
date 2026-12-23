@@ -720,8 +720,13 @@ class Rig:
 		lean_v += Vector2(l.z * 46.0 * high, -l.x * 40.0 * high) * k; tail_v += Vector2(-l.z * 60.0, l.x * 40.0) * k * (0.4 if high > 0.0 else 1.0); swing_v += Vector2(l.z, -l.x) * 1.6 * k; feel_v += Vector2(rng.randf_range(-90, 90), rng.randf_range(-60, 60)) * (2.0 if weak else 1.0)
 		return at
 	func fired() -> void: pass
-	## her wings' hum (Robots._hum): the sound, how loud, how high; none once she is shot down
-	func voice() -> Array: return [] if how != "" else ["queen_wings", 1.0, 1.0]
+	## what is heard of her as she flies (Robots._hum): the sound, how loud, how high. Her wings, in step with how fast they beat; away
+	## with her spear the fire she flies on, which dies down as she is stopped; nothing once she is shot down
+	func voice() -> Array:
+		if how != "": return []
+		if act == "charge" and T >= GO: return ["queen_jet", 1.6, 0.95 + 0.08 * minf(T - GO, 1.0)]
+		if act == "spent" and T < 0.35: return ["queen_jet", 1.6 * (1.0 - T / 0.35), 0.98 - 0.8 * T]
+		return ["queen_wings", (0.75 * (1.0 - smoothstep(GO - 0.12, GO, T)) if act == "charge" else (0.65 if act == "honey" else 1.1)), beat_k]   # (under her music as she does what it is for)
 	func where() -> Vector3: return e.pos
 
 	## a point of hers (a bone's own frame, by where it lies at rest) out in the world; the spearhead; the hive's mouth and the way out of it; her lips
