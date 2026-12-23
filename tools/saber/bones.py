@@ -43,6 +43,9 @@ def hold(s='L'):
     for n in (2, 3, 4, 5):
         a, b, d, e = jo['finger%d-1' % n + m][0], jo['finger%d-2' % n + m][0], jo['finger%d-3' % n + m][0], jo['finger%d-3' % n + m][1]; u = b - a; v = e - a; k = np.cross(u, v); k /= np.linalg.norm(k); x = u / np.linalg.norm(u); y = np.cross(k, x); P = np.array([[(q - a) @ x, (q - a) @ y] for q in (a, b, d, e)]); A = np.c_[2 * P, np.ones(4)]; o = np.linalg.lstsq(A, (P ** 2).sum(1), rcond=None)[0]; c.append(a + x * o[0] + y * o[1])   # (the middle of the round through its joints)
     c = np.array(c); mid = c.mean(0); d = np.linalg.svd(c - mid)[2][0]; d *= np.sign(d @ (c[0] - c[3])); return mid, d
+def lower(v):
+    """the head as it stands in the pictures: they are taken from the height of his belt, so that a face near the camera seems a centimetre higher than it is"""
+    v = np.array(v, float); v[..., 1] -= .0105 * ss(1.44, 1.56, v[..., 1]); return v
 EYE = lambda V, n: (lambda e: (e.max(0) + e.min(0)) / 2)(V[np.unique(H.read()[2][H.group('helper-%s-eye' % n)])])
 @lru_cache(None)
 def rest():
@@ -53,7 +56,7 @@ def rest():
         r.update({'clav' + s: np.array([.028, 1.440, .005]) * q, 'sho' + s: fit.SHO * q, 'ua' + s: fit.SHO * q, 'uat' + s: (fit.SHO + fit.ELB_B) / 2 * q, 'uah' + s: (fit.SHO * .6 + fit.ELB_B * .4) * q, 'fa' + s: fit.ELB_B * q, 'slv' + s: fit.ELB_B * q, 'fat' + s: (fit.ELB_B + fit.WRI_B) / 2 * q, 'cuf' + s: (fit.ELB_B * .55 + fit.WRI_B * .45) * q, 'hand' + s: fit.WRI_B * q, 'f1' + s: kn(1), 'f2' + s: kn(2), 'thb' + s: jo['finger1-2' + m][0], 'pit' + s: np.array([.175, 1.265, -.02]) * q})
         r.update({'hip' + s: fit.HIP * q, 'th' + s: fit.HIP * q, 'knee' + s: fit.KNE * q, 'sh' + s: fit.KNE * q, 'ft' + s: fit.ANK * q}); b = jo['foot' + m][1]; a = fit.ANK * q; d = np.array([b[0] - a[0], 0, b[2] - a[2]]); d *= .118 / np.linalg.norm(d); r['toe' + s] = np.array([a[0] + d[0], .022, a[2] + d[2]])   # (the ball of the foot)
     for n, x, z in (('skFL', .10, .10), ('skFR', -.10, .10), ('skSL', .19, .0), ('skSR', -.19, .0), ('skBL', .10, -.11), ('skBR', -.10, -.11)): r[n] = np.array([x, .985, z])
-    r.update({'bowO': np.array([.092, .980, .165]), 'bowI': np.array([.064, .980, .170]), 'endO': np.array([.090, .968, .168]), 'endI': np.array([.066, .968, .170])}); return {k: np.asarray(v, float) for k, v in r.items()}
+    r.update({'bowO': np.array([.092, .980, .165]), 'bowI': np.array([.064, .980, .170]), 'endO': np.array([.090, .968, .168]), 'endI': np.array([.066, .968, .170])}); return {k: lower(v) if k in ('neck', 'head', 'jaw', 'eyeL', 'eyeR', 'lids', 'brow') else np.asarray(v, float) for k, v in r.items()}
 def ss(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 @lru_cache(None)
 def skin():
