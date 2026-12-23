@@ -30,7 +30,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -216,6 +216,7 @@ func _only(names: String) -> void:
 			"zebra": _zebra199()   # (stage 3's zebra)
 			"blood": _blood199()   # (what the animals bleed)
 			"drone": await _drone_a()   # (stage 4's 드론 A)
+			"elder": await _elder()   # (stage 1's old man)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -5666,6 +5667,7 @@ func _ready() -> void:
 	_blood199()   # (1.99.0: what the animals bleed when they are hit)
 	_sky_back()   # (1.99.1: the sky behind everything, and 3-1's hills)
 	await _drone_a()   # ((다음 버전): stage 4's 드론 A, in stages 4-1 and 4-2 of its own)
+	await _elder()   # ((다음 버전): stage 1's old man, 24 of the hundred, in a stage 1 of its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -16411,7 +16413,7 @@ func _rhino198() -> void:
 	_rhino_mesh()
 	# ---- in all three stages of the kind, and only the rhinos; as strong, as fast and as big as they were
 	var who := {}; var odd := []
-	gm.begin(1); var bare: bool = fxn._unseen == null
+	gm.begin(1); var bare := _bare(fxn)
 	for st: int in [3, 8, 7]:
 		gm.begin(st); var rs: Array = en.list.filter(func(e): return e.type == "rhino"); who[Store.STAGE_TAG[st]] = rs.size()
 		for e in en.list:
@@ -16620,6 +16622,8 @@ func _rhino_far(en: Enemies, _w: World) -> void:
 		got == [[0, true, true, true], [1, true, true, true], [2, true, true, false]] and sh == [true, 1, 1, false] and gl == [1.0, 0.0] and r.mi.material_overlay == null and ph == [true, 1, true, 0], [got, sh, gl, ph])
 	_rhino_gone(en, e)
 
+## stage 1 has no animals: nothing is made ready there but its old man's own things (ElderArt.warm, (다음 버전); before him, nothing at all)
+func _bare(fxn: Fx) -> bool: return fxn._unseen == null or fxn._unseen.get_children().all(func(m: MeshInstance3D) -> bool: return ElderArt.meshes().has(m.mesh) or m.mesh == ElderArt._lens)
 ## made ready as the stage begins (un: what Fx draws unseen just after Game.begin; bare: nothing of it in a stage without rhinos)
 func _rhino_ready(fxn: Fx, un: Array, bare: bool, one: RhinoArt.Rig) -> void:
 	var M := RhinoArt.meshes(); var got := un.map(func(m: MeshInstance3D): return [M.find(m.mesh), (m.material_override as ShaderMaterial).shader == RhinoArt.shader(), m.layers, m.position.y, m.extra_cull_margin])
@@ -17023,7 +17027,7 @@ func _zebra199() -> void:
 	_zebra_mesh()
 	# ---- in all three stages of the kind; as strong, as fast and as big as they were
 	var who := {}; var odd := []
-	gm.begin(1); var bare: bool = fxn._unseen == null
+	gm.begin(1); var bare := _bare(fxn)
 	for st: int in [3, 8, 7]:
 		gm.begin(st); var zs: Array = en.list.filter(func(e): return e.type == "zebra"); who[Store.STAGE_TAG[st]] = zs.size()
 		for e in en.list:
@@ -17743,3 +17747,237 @@ func _da_heard(gm: Game, en: Enemies) -> void:
 	check(DRONE + "its hum is duller through a wall (%.2f to %.2f), higher as it comes at you and lower as it goes (%s); shot in an arm it wails till it bursts, then the next nearest is heard" % [open_, walled, pit],
 		walled < open_ * 0.5 and walled > open_ * 0.3 and pit[0] > pit[1] + 0.03 and wail == "drone_wail" and heard.has("drone_hit") and next_.has(4) and not next_.has(1) and spare_ == 4, [open_, walled, pit, wail, heard, next_, spare_])
 	check(DRONE + "the hums stop in a moment once the fight does (nothing has to stop them), with the sound turned off, and with a new stage; and are there again when it goes on", hush == [false, false, false, false] and again == [true, true, true, true] and mute == [false, false, false, false] and back == [true, true, true, true] and none_ and on.call() == [false, false, false, false], [hush, again, mute, back, none_, on.call()])
+
+# ---------------- (다음 버전): stage 1's old man, 24 of the yard's hundred men, from the owner's pictures and film (ElderArt) ----------------
+const ELDER := "stage 1's old man ((다음 버전)): "
+func _elder() -> void:
+	reset_test_state(); seed(2400)
+	var w := World.new(); add_child(w); var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
+	_elder_mesh()
+	var others := {}
+	for st: int in [2, 6, 5]: gm.begin(st); others[Store.STAGE_TAG[st]] = en.list.filter(func(e): return e.el != null or e.elder).size()
+	gm.begin(1); _elder_who(en, others); _elder_warm(fxn, en.list.filter(func(e): return e.el != null)[0].el)
+	# (from here one of him taken about by hand, out in the open)
+	for e in en.list.duplicate(): en.list.erase(e); e.g.queue_free(); e.bar.queue_free()
+	pl.invuln = 1e9; pl.pos = Vector3(0, 0, 60.0); _elder_same(en, pr, pl, fxn); _elder_steps(en); _elder_hands(en); _elder_shot(en, fxn); _elder_far(en, w, cam); _elder_dies(en, fxn, gm)
+	await _elder_gone(gm, en)
+	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
+	reset_test_state()
+
+## one of him of its own, facing +z, awake, to be led about by hand
+func _elder_new(en: Enemies, at := Vector3.ZERO, yaw := 0.0) -> Enemies.Foe:
+	var e: Enemies.Foe = en.spawn("thug", at.x, at.z, {"yaw": yaw, "elder": true}); e.pos = at; e.g.position = at; e.dist = 6.0; return e
+func _elder_eye(e: Enemies.Foe, off := 0.0, far := 6.0) -> Transform3D:   # (where you look from: before him, `off` round to his left)
+	var at: Vector3 = e.pos + Vector3(sin(e.yaw + off), 0, cos(e.yaw + off)) * far + Vector3(0, 1.62, 0); return Transform3D(Basis.looking_at(e.pos + Vector3(0, 1.62, 0) - at), at)
+func _elder_run(e: Enemies.Foe, v: float, way: float, sec: float, each := Callable()) -> void:
+	for i in roundi(sec * 60.0):
+		e.pos += Vector3(sin(e.yaw + way), 0, cos(e.yaw + way)) * v / 60.0; (e.g.get_parent() as Enemies)._animate(e, v, 1.0 / 60.0, e.state == "engage"); e.el.sync(1.0 / 60.0, _elder_eye(e))
+		if each.is_valid(): each.call()
+func _elder_off(en: Enemies, e: Enemies.Foe) -> void: en.list.erase(e); en.dying.erase(e); e.g.queue_free(); e.bar.queue_free()
+## a point of a bone's, given where it is at rest, as it is now (his own frame)
+func _elder_at(r, b: int, p: Vector3) -> Vector3: return (r.P[b] as Vector3) + (r.G[b] as Basis) * (p - (ElderArt.REST[b] as Vector3))
+## the lowest and the highest of him as he is now (the plainest mesh, its corners moved by the bones as the shader does)
+func _elder_span(r) -> Vector2:
+	var a: Array = ElderArt.meshes()[2].surface_get_arrays(0); var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var bn: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var wt: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]; var lo := INF; var hi := -INF; var R: PackedVector4Array = r.rows
+	for i in vs.size():
+		var v := vs[i]; var y := 0.0
+		for j in 4:
+			var q := wt[i * 4 + j]
+			if q > 0.0: var m := R[int(bn[i * 4 + j]) * 3 + 1]; y += q * (m.x * v.x + m.y * v.y + m.z * v.z + m.w)
+		lo = minf(lo, y); hi = maxf(hi, y)
+	return Vector2(lo, hi)
+
+## the three meshes and the two pictures (tools/elder makes them)
+func _elder_mesh() -> void:
+	var M := ElderArt.meshes(); var said := []; var bad := []; var P: Array = ElderArt.PARENT
+	if P.size() != ElderArt.NB or ElderArt.REST.size() != ElderArt.NB or range(ElderArt.NB).any(func(b: int) -> bool: return int(P[b]) >= b): bad.push_back("a bone before the one it hangs from")
+	for k in M.size():
+		var m: ArrayMesh = M[k]; var a := m.surface_get_arrays(0); var f: int = m.surface_get_format(0); var c0: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var c1: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]; var n: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(); var off := 0; var has := {}; var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		for i in n:
+			var s := 0.0
+			for j in 4:
+				var b := c0[i * 4 + j]; var q := c1[i * 4 + j]; s += q
+				if b != roundf(b) or b < 0.0 or b >= ElderArt.NB or q < 0.0: off += 1
+				elif q > 0.0: has[int(b)] = true
+			if absf(s - 1.0) > 1e-3 or uv[i].x < -0.001 or uv[i].x > 1.001 or uv[i].y < -0.001 or uv[i].y > 1.001: off += 1
+		var float_v: bool = (f >> Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK == Mesh.ARRAY_CUSTOM_RGBA_FLOAT and (f >> Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK == Mesh.ARRAY_CUSTOM_RGBA_FLOAT
+		var box := m.get_aabb()
+		if off > 0 or not float_v or m.get_surface_count() != 1 or (k == 0 and has.size() != ElderArt.NB): bad.push_back([k, off, float_v, has.size()])
+		if absf(box.position.y) > 0.012 or box.end.y < 1.80 or box.end.y > 1.90: bad.push_back([k, "his height", box.position.y, box.end.y])
+		said.push_back([(a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3, n, snappedf(box.end.y, 0.01)])
+	var pics := []
+	for q: String in ["skin", "bump"]:
+		var t: Texture2D = load("res://art/elder/elder_%s.webp" % q); pics.push_back([t.get_width(), t.get_height(), t.get_image().has_mipmaps()])
+	check(ELDER + "his three meshes by distance: the near one of some 23,000 triangles, the next a third of it, the last under half of that, all on the same 43 bones (every corner on bones that are there, its weights 1 in all, kept as floats, which the web's renderer reads right), one surface each (one call a man), standing on the ground at a person's height; two pictures of 2048 across; the shader takes three rows a bone",
+		bad.is_empty() and M.size() == 3 and int(said[0][0]) > 20000 and int(said[0][0]) < 24000 and int(said[1][0]) * 3 < int(said[0][0]) and int(said[2][0]) * 2 < int(said[1][0]) and pics == [[2048, 2048, true], [2048, 2048, true]] and ElderArt.BODY_SHADER.contains("uniform vec4 bones[%d];" % (ElderArt.NB * 3)), [bad, said, pics])
+
+## who he is: 24 of the hundred, in stage 1 alone, and as strong, as fast and as big as the rest
+func _elder_who(en: Enemies, others: Dictionary) -> void:
+	var him: Array = en.list.filter(func(e): return e.el != null); var rest: Array = en.list.filter(func(e): return e.el == null and not e.boss); var quarters := [0, 0, 0, 0]; var odd := []; var boss: Array = en.list.filter(func(e): return e.boss)
+	var same := func(e) -> Array: return [e.type, e.name, e.kit, e.max_hp, e.hp, e.R, e.H, e.scale, e.mass, e.foot, e.foot_r, e.muzzle, e.parts, e.dmg_mul, e.T, e.K, e.helmet]
+	var like: Array = same.call(rest[0]); var posts := {}
+	for e in him:
+		quarters[(e.sid - 1) / 25] += 1
+		if same.call(e) != like: odd.push_back([e.sid, "his numbers"])
+		if not ElderArt.is_him(e.sid) or not e.elder or e.el.mi.get_parent() != e.g or e.el.mi.material_override != e.el.mat or e.el.mat.shader != ElderArt.shader() or not e.no_far or e.far != null: odd.push_back([e.sid, "his body"])
+		for piv: Node3D in [e.upper, e.leg_l, e.leg_r, e.arm_l, e.arm_r]:
+			if not piv.find_children("*", "MeshInstance3D", true, false).is_empty(): odd.push_back([e.sid, "some of the old body"]); break
+		for o in him:
+			if o != e and (o.pos as Vector3).distance_to(e.pos) < 5.0: odd.push_back([e.sid, "two of him together"])
+	for e in rest:
+		if ElderArt.is_him(e.sid) or e.elder or same.call(e) != like or e.upper.find_children("*", "MeshInstance3D", true, false).is_empty(): odd.push_back([e.sid, "another man"])
+	check(ELDER + "the owner's \"백명의 야쿠자중 24명을 이 할아버지모습으로 만들어.\": 24 of stage 1's hundred men are him, the same ones each time, six or so in every 25, never two of him together, never the boss; one sculpted body each (ElderArt), nothing of the old one under its pivots; health, speed, size, weight, pistol, what the bullets meet and where his own set off from are the others'; none of him in stages 2, 1-1 and 1-2",
+		en.list.size() == 100 and him.size() == ElderArt.HOW_MANY and him.size() == 24 and rest.size() == 75 and quarters.min() >= 5 and quarters.max() <= 7 and boss.size() == 1 and boss[0].el == null and odd.is_empty() and others == {"2": 0, "1-1": 0, "1-2": 0}, [him.size(), quarters, odd, others])
+
+## made ready as the stage begins
+func _elder_warm(fxn: Fx, one) -> void:
+	var M := ElderArt.meshes(); var un: Array = fxn._unseen.get_children() if fxn._unseen != null else []; var shade := 1 << (Gfx.STAND_IN - 1); var want := []
+	var got := un.map(func(m: MeshInstance3D): return [M.find(m.mesh), m.layers, m.position.y])
+	for y in [0.0, -600.0]:
+		for q in [[0, 1], [1, 1], [2, 1], [2, shade], [-1, 1]]: want.push_back(q + [y])
+	one.phone = true; var few := ElderArt.warm(one); var ph := few.map(func(m: MeshInstance3D): return [M.find(m.mesh), m.layers]); one.phone = false
+	for m: Node in few: m.free()
+	check(ELDER + "made ready as the stage begins, so the game does not stop at the first sight of him: his three meshes, his shadow's and his glasses' lenses drawn too small to see for the first frames, by the lamps and away from them (a phone: only what it draws)",
+		got == want and un.all(func(m: MeshInstance3D): return m.scale.x < 0.0011) and ph == [[1, 1], [2, 1], [-1, 1], [1, 1], [2, 1], [-1, 1]], [got, ph])
+
+## the same fight as before he came: the draws, the shots
+func _elder_same(en: Enemies, pr: Proj, pl: Player, fxn: Fx) -> void:
+	var made := []; var shot := []; var seen := []
+	for him: bool in [false, true]:
+		seed(77); var e: Enemies.Foe = en.spawn("thug", 3.0, -4.0, {"elder": him}); made.push_back([e.speed, e.yaw, e.lod, e.los_t, e.fire_t, e.strafe, e.strafe_t, e.walk, randi()])
+		e.pos = Vector3(3.0, 0.0, -4.0); e.yaw = 0.7; e.alert = true; e.state = "engage"; e.burst = 1; e.burst_t = 0.0; pl.pos = Vector3(12.0, 0.0, 7.0); e.dist = 14.0
+		if him: _elder_run(e, 0.0, 0.0, 0.8)
+		seed(78); pr.clear(); en._fight(e, 1.0 / 60.0, 14.0); var b: Dictionary = pr.list[-1]; shot.push_back([b.pos, b.src, b.vel, b.dmg, b.life, b.team, e.burst, e.burst_t, randi()])
+		var ends := []; var from: Vector3 = b.src
+		if him: ends.push_back(snappedf((b.m as MeshInstance3D).position.distance_to(e.el.muzzle()), 0.001)); ends.push_back(snappedf((e.el.muzzle() as Vector3).distance_to(from), 0.01))
+		pl.pos = Vector3(0, 0, 200.0)
+		for i in 9:   # (0.13 s: some eleven metres)
+			if pr.list.is_empty(): break
+			pr.update(1.0 / 70.0)
+			if not pr.list.is_empty(): ends.push_back([snappedf((b.pos as Vector3).distance_to(from), 0.1), snappedf((b.m as MeshInstance3D).position.distance_to(b.pos), 0.001)])
+		seen.push_back(ends)
+		if him:   # (all he does: a shot, a hit, a stride, a fall)
+			var r = e.el; seed(4242); var r0 := randi(); seed(4242); r.shot(); r.hit(e.pos + Vector3(0, 1.3, 0.2), Vector3(0, 0, -1), false, 34.0, fxn); r.hit(e.pos + Vector3(0, 1.72, 0.1), Vector3(0, 0, -1), true, 85.0, fxn); _elder_run(e, 3.0, 0.0, 0.7); e.fall_dir = -1.0
+			for i in 90: r.fall(1.0 / 60.0)
+			made.push_back(r0 == randi())
+		_elder_off(en, e)
+	pr.clear(); var own: Array = seen[0]; var his: Array = seen[1]
+	check(ELDER + "the fight is the one it was: an ordinary man and he put down on the same draws come out the same (speed, waits, which way they step) and leave the same draw after them, a shot of his is theirs (from where, how fast, how hard, how wide), and nothing he does, shooting, struck, jogging or falling, draws on the fight's random numbers",
+		made[0] == made[1] and made[2] == true and shot[0] == shot[1], [made, shot])
+	check(ELDER + "his shot is seen to leave the pistol in his hands (its flash and its streak, %.2f m from where every man's round sets off), and the streak is on the round's own way nine metres on; another man's flies as it did" % float(his[1]),
+		his[0] < 0.002 and his[1] < 0.5 and his[2][1] > 0.05 and his[-1][0] > 9.0 and his[-1][1] == 0.0 and own.all(func(q): return q[1] == 0.0), [own, his])
+
+## his feet: where they come down they stay, whichever way he goes, and the legs reach them
+func _elder_steps(en: Enemies) -> void:
+	var said := []; var bad := []; var EA := ElderArt
+	for q: Array in [[1.2, 0.0, false], [2.4, 0.0, false], [3.6, 0.0, false], [4.0, 0.0, false], [1.6, PI * 0.5, true], [1.6, PI, true], [2.2, -2.3, true]]:
+		var e := _elder_new(en, Vector3(-6.0, 0, -6.0), 0.3); var r = e.el; e.alert = q[2]; e.state = "engage" if q[2] else "move"; var S := {"slip": 0.0, "high": 0.0, "lo": 9.0, "odd": 0, "air": 0, "n": 0, "steps": 0}; var held: Array = [null, null]
+		_elder_run(e, q[0], q[1], 1.2)
+		_elder_run(e, q[0], q[1], 2.0, func() -> void:
+			S.n += 1; var up := 0
+			for i in 2:
+				var toe: int = EA.B_TOEL if i == 0 else EA.B_TOER
+				if not r.on[i]: held[i] = null; up += 1; continue
+				var at: Vector3 = r._world(r.P[toe])   # (the ball of the foot, what it stands on and rolls over)
+				if held[i] == null: S.steps += 1; held[i] = at
+				if r.tilt[i] < -0.02: held[i] = at   # (still on its heel)
+				S.slip = maxf(S.slip, Vector2(at.x - held[i].x, at.z - held[i].z).length()); S.high = maxf(S.high, absf((r.P[toe] as Vector3).y - (EA.REST[toe] as Vector3).y) if r.tilt[i] >= 0.0 else 0.0)
+			if up == 2: S.air += 1
+			for b in EA.NB:
+				if not (r.P[b] as Vector3).is_finite() or absf((r.G[b] as Basis).determinant() - 1.0) > 0.002: S.odd += 1
+			if S.n % 8 == 0: S.lo = minf(S.lo, _elder_span(r).x))
+		if S.slip > 0.02 or S.high > 0.02 or S.lo < -0.03 or S.lo > 0.03 or S.odd > 0 or S.steps < 4: bad.push_back(q)
+		said.push_back("%.1f m/s, %d round: %d steps, slip %.1f cm, off the ground %.1f cm, lowest %.1f cm" % [q[0], roundi(rad_to_deg(q[1])), S.steps, S.slip * 100.0, S.high * 100.0, S.lo * 100.0]); _elder_off(en, e)
+	check(ELDER + "his feet stand where they come down (the ball of each within 2 cm of its print till it lifts) and the legs reach them (on the ground within 2 cm), nothing of him in the ground, jogging at up to 4 m/s, and stepping sideways, backwards and slantwise as he aims", bad.is_empty(), [bad, said])
+	# standing: his feet stay as he turns a little, and step round when he turns far
+	var e := _elder_new(en, Vector3(-6.0, 0, -6.0), 0.0); var r = e.el; e.alert = false; _elder_run(e, 0.0, 0.0, 0.6); var a0: Vector3 = r._world(r.P[EA.B_TOEL]); var turned := []
+	for i in 30: e.yaw += 0.012; e.el.sync(1.0 / 60.0, _elder_eye(e))
+	turned.push_back(r._world(r.P[EA.B_TOEL]).distance_to(a0) < 0.012)
+	for i in 60: e.yaw += 0.02; e.el.sync(1.0 / 60.0, _elder_eye(e))
+	_elder_run(e, 0.0, 0.0, 1.0); var d0: float = absf(wrapf(r.turned[0] - e.yaw, -PI, PI)); turned.push_back(d0 < 0.6 and r.on[0] and r.on[1])
+	check(ELDER + "standing, his feet stay where they are as he turns a little, and step round after him when he turns far", turned == [true, true], [turned, d0]); _elder_off(en, e)
+
+## the pistol: by his thigh, up into both hands and at you before he can fire, and down again
+func _elder_hands(en: Enemies) -> void:
+	var EA := ElderArt; var e := _elder_new(en, Vector3(-6.0, 0, -6.0), 0.4); var r = e.el; e.alert = false; e.state = "move"; _elder_run(e, 0.0, 0.0, 1.2); var hang := [snappedf(r.bore().y, 0.01), snappedf(r._own(r.muzzle()).y, 0.01), snappedf(r._own(r.muzzle()).x, 0.01)]
+	e.alert = true; e.state = "engage"; var at := {}
+	for i in 60:
+		_elder_run(e, 0.0, 0.0, 1.0 / 60.0); var m: Vector3 = r.muzzle(); var eye := _elder_eye(e).origin - Vector3(0, 0.35, 0); at[i + 1] = [snappedf(rad_to_deg((r.bore() as Vector3).angle_to(eye - m)), 0.1), snappedf(r._own(m).y, 0.01), snappedf(r._own(m).z, 0.01)]
+	var grip: Vector3 = _elder_at(r, EA.B_GUN, EA.GRIP); var palm: Vector3 = _elder_at(r, EA.B_HANDL, (EA.REST[EA.B_HANDL] as Vector3) + (EA.HAND_L[0] as Vector3) * EA.PALM + (EA.HAND_L[1] as Vector3) * EA.PALM_IN); var hold := grip.distance_to(palm)
+	var arms := []
+	for i in 2: var L: Array = EA.LIMBS[i]; arms.push_back(snappedf((r.P[L[0]] as Vector3).distance_to(r.P[L[2]]) / (float(r._len[i * 2]) + float(r._len[i * 2 + 1])), 0.01))
+	e.state = "move"; e.alert = false; _elder_run(e, 0.0, 0.0, 0.9); var down := [snappedf(r.bore().y, 0.01), snappedf(r._own(r.muzzle()).y, 0.01)]; _elder_off(en, e)
+	check(ELDER + "his pistol, as the film has it: hanging by his right thigh, its muzzle down; seeing you he brings it up into both hands and pushes it out, on you within 5 degrees by 0.45 s (a man fires his first shot 0.29 s after he turns to you at the very soonest, most often after 0.45 s), the barrel at his mouth's height, both arms out and a little bent, the left hand round the grip; then down again",
+		hang[0] < -0.75 and hang[1] < 0.75 and hang[2] < -0.12 and at[27][0] < 5.0 and at[60][0] < 3.0 and at[60][1] > 1.5 and at[60][1] < 1.72 and at[60][2] > 0.65 and hold < 0.045 and arms.min() > 0.75 and arms.max() < 0.96 and down[0] < -0.75 and down[1] < 0.75, [hang, at[17], at[27], at[60], snappedf(hold, 0.001), arms, down])
+
+## how much of his face the smoke hides from you, 6 m before him (0: none, 1: all of it): what is left through every puff in the way
+func _elder_veil(e: Enemies.Foe, fxn: Fx) -> float:
+	var eye := _elder_eye(e).origin; var face: Vector3 = e.pos + Basis(Vector3.UP, e.yaw) * (e.el.P[ElderArt.B_HEAD] + Vector3(0, 0.06, 0)); var w := (face - eye).normalized(); var left := 1.0
+	for s: Array in fxn._dust.p:
+		var o: Vector3 = s[2] - eye; var k: float = 1.0 - s[0] / s[1]; var z: float = lerpf(s[4], s[5], 1.0 - (1.0 - k) * (1.0 - k))
+		if o.dot(w) > 0.0 and (o - w * o.dot(w)).length() < z * 0.33: left *= 1.0 - (s[6] as Color).a * (1.0 - k * k)
+	return 1.0 - left
+## a shot: the slide, the kick, the fire and smoke, the case; and struck himself
+func _elder_shot(en: Enemies, fxn: Fx) -> void:
+	var e := _elder_new(en, Vector3(-6.0, 0, -6.0), 0.4); var r = e.el; e.alert = true; e.state = "engage"; _elder_run(e, 0.0, 0.0, 1.2); fxn.clear(); var up0: float = r.bore().y; var n0: int = fxn.live(); var d0: int = fxn.dust_live(); r.shot(); var fire: int = fxn.live() - n0; var smoke: int = fxn.dust_live() - d0; var after := 0; var veil := []; var back := 0.0; var kick := 0.0; var lit := 0.0; var shut := -1.0
+	for i in 30:   # (the smoke: puffs in the air, and how much of his face they take from you, straight before him)
+		_elder_run(e, 0.0, 0.0, 1.0 / 60.0); fxn.update(1.0 / 60.0); after = maxi(after, fxn.dust_live() - d0)
+		if i < 12: back = minf(back, r.slide); kick = maxf(kick, r.bore().y - up0); lit = maxf(lit, (r.mat.get_shader_parameter("fire") as Vector4).w)
+		if i == 12: shut = r.slide
+		if i in [9, 29]: veil.push_back(_elder_veil(e, fxn))
+	var cases: int = r.shell.filter(func(q: Array) -> bool: return (q[0] as Node3D).visible).size(); _elder_run(e, 0.0, 0.0, 1.0); var still := absf(r.bore().y - up0); _elder_run(e, 0.0, 0.0, 1.0); var swept: bool = r.shell.all(func(q: Array) -> bool: return not (q[0] as Node3D).visible); var dark: float = (r.mat.get_shader_parameter("fire") as Vector4).w
+	e.dist = 50.0; fxn.clear(); r.shot(); var off_far: int = fxn.live(); e.dist = 6.0; r.phone = true; fxn.clear(); r.shot(); var few: int = fxn.live(); var ph_case: int = r.shell.filter(func(q: Array) -> bool: return (q[0] as Node3D).visible).size(); r.phone = false
+	check(ELDER + "his shot, as the film has it: the slide goes back 4 cm and shuts within a fifth of a second, the pistol kicks up and settles, a ball of fire with sparks that lights him, then as it goes out a ball of grey smoke that rolls on and opens, his face clear of it half a second after; the brass case out over his right side and gone from the ground after; far off none of that is made, on a phone less of it and no case",
+		back < -0.03 and shut > -0.002 and kick > 0.05 and kick < 0.5 and still < 0.02 and fire >= 15 and smoke == 0 and after >= 14 and veil[0] > 0.3 and veil[1] < 0.2 and lit > 0.5 and cases == 1 and swept and dark < 0.01 and off_far == 0 and few > 0 and few * 2 < fire and ph_case == 0, [back, shut, kick, still, fire, smoke, after, veil, lit, cases, swept, dark, off_far, few, ph_case])
+	# struck: he starts away from it, his head too if it was that; his own shader's glow
+	_elder_run(e, 0.0, 0.0, 1.5); var c0: Vector3 = r.G[ElderArt.B_CHEST].y; var h0: Vector3 = r.G[ElderArt.B_HEAD].z; var ways := []; var hp0: float = e.hp
+	for q: Array in [[Vector3(0.0, 1.3, 0.2), false], [Vector3(0.0, 1.72, 0.15), true]]:
+		var most := 0.0; var nod := 0.0; en.damage(e, 34.0, e.pos + Basis(Vector3.UP, e.yaw) * (q[0] as Vector3), Basis(Vector3.UP, e.yaw) * Vector3(0, 0, -1), q[1])
+		for i in 20: _elder_run(e, 0.0, 0.0, 1.0 / 60.0); most = maxf(most, (r.G[ElderArt.B_CHEST] as Basis).y.angle_to(c0)); nod = maxf(nod, (r.G[ElderArt.B_HEAD] as Basis).z.angle_to(h0))
+		_elder_run(e, 0.0, 0.0, 1.6); ways.push_back([snappedf(rad_to_deg(most), 0.1), snappedf(rad_to_deg(nod), 0.1), snappedf(rad_to_deg((r.G[ElderArt.B_CHEST] as Basis).y.angle_to(c0)), 0.1)])
+	en._glow(e, "flash"); var g1: float = r.mat.get_shader_parameter("flash"); en._glow(e, ""); var g0: float = r.mat.get_shader_parameter("flash")
+	check(ELDER + "struck, he starts away from it and settles (his head thrown back more by a shot to the head), and glows as every man does, in his own shader: no second material over him", hp0 - e.hp == 68.0 and ways.all(func(q: Array) -> bool: return q[0] > 8.0 and q[0] < 25.0 and q[2] < 3.0) and ways[1][1] > ways[0][1] and g1 == 1.0 and g0 == 0.0 and r.mi.material_overlay == null, [ways, g1, g0]); _elder_off(en, e)
+
+## by distance, through a scope, on a phone; and what casts his shadow
+func _elder_far(en: Enemies, w: World, cam: Camera3D) -> void:
+	var M := ElderArt.meshes(); var e := _elder_new(en, Vector3(-6.0, 0, -6.0), 0.4); var r = e.el; var lods := []; cam.make_current(); cam.fov = 74.0; ElderArt._k_frame = -1
+	for d: float in [5.0, 10.0, 18.0, 40.0]: e.dist = d; for i in 4: r.sync(1.0 / 60.0, _elder_eye(e)); if i == 3: lods.push_back([r.lod, r.mi.mesh == M[r.lod], r.lens.visible])
+	cam.fov = 16.0; ElderArt._k_frame = -1; var scope := []
+	for d: float in [40.0, 90.0, 170.0]: e.dist = d; r.sync(1.0 / 60.0, _elder_eye(e)); scope.push_back(r.lod)
+	var aside := _elder_eye(e); aside.basis = aside.basis.rotated(Vector3.UP, 1.2); e.dist = 40.0; r.sync(1.0 / 60.0, aside); scope.push_back(r.lod); cam.fov = 74.0; ElderArt._k_frame = -1
+	r.phone = true; e.dist = 5.0; r.sync(1.0 / 60.0, _elder_eye(e)); var ph := [r.lod, r.lens.visible]; r.phone = false
+	check(ELDER + "drawn by distance: the finest mesh within 11 m, the middle one to 27 m, the plainest beyond, his glasses' lenses within 8 m; whom the sniper's scope is on by how near it brings him (at 40 m the finest), nobody else; on a phone never the finest, and no lenses",
+		lods == [[0, true, true], [0, true, false], [1, true, false], [2, true, false]] and scope == [0, 1, 2, 2] and ph == [1, false], [lods, scope, ph])
+	var sh := []
+	for d: float in [5.0, 40.0]:
+		e.dist = d
+		for i in 2: r.sync(1.0 / 60.0, _elder_eye(e))
+		en.cast_shadow(e, true); sh.push_back([r.stand.visible, r.stand.layers == 1 << (Gfx.STAND_IN - 1), r.stand.mesh == M[2], r.stand.material_override == r.mat, r.mi.get_layer_mask_value(MoonShadow.CASTER), r.lens.get_layer_mask_value(MoonShadow.CASTER)])
+	en.cast_shadow(e, false); sh.push_back([r.stand.visible, r.stand.layers])
+	check(ELDER + "his moon shadow is cast by a stand-in, the plainest of his meshes on the same bones, near or far, and by nothing else of him; none when he casts none", sh == [[true, true, true, true, false, false], [true, true, true, true, false, false], [false, 0]] and w.moon_shadow.cam.cull_mask & (1 << (Gfx.STAND_IN - 1)) != 0, sh); _elder_off(en, e)
+
+## killed: over backwards, or down on his face, as he was shot; the pistol out of his hand; gone when the others go
+func _elder_dies(en: Enemies, fxn: Fx, gm: Game) -> void:
+	var said := []; var bad := []; var EA := ElderArt
+	for way: float in [-1.0, 1.0]:
+		var e := _elder_new(en, Vector3(-6.0, 0, -6.0), 0.4); var r = e.el; e.alert = true; e.state = "engage"; _elder_run(e, 0.0, 0.0, 1.0); var k0: int = gm.kills; en.damage(e, 500.0, e.pos + Vector3(0, 1.3, 0), Basis(Vector3.UP, e.yaw) * Vector3(0, 0, way), false); var lo := 9.0; var low_t := 0.0; var t := 0.0; var odd := 0
+		while en.dying.has(e) and t < 5.0:
+			en.update_dying(1.0 / 60.0); t += 1.0 / 60.0
+			if t < 1.8 and int(t * 60.0) % 4 == 0: var q := _elder_span(r); lo = minf(lo, q.x); if q.y > 0.7: low_t = t
+			for b in EA.NB:
+				if t < 1.8 and (not (r.P[b] as Vector3).is_finite() or absf((r.G[b] as Basis).determinant() - 1.0) > 0.002): odd += 1
+		var head: Vector3 = r.P[EA.B_HEAD]; var hips: Vector3 = r.P[EA.B_HIPS]; var gun: Vector3 = _elder_at(r, EA.B_GUN, EA.GRIP); var hand: Vector3 = r.P[EA.B_HANDR]; var face: Vector3 = (r.G[EA.B_CHEST] as Basis).z
+		var got := {"way": way, "gone": snappedf(t, 0.01), "down by": snappedf(low_t, 0.01), "lowest": snappedf(lo, 0.001), "head": head.snappedf(0.01), "hips": hips.snappedf(0.01), "chest looks": snappedf(face.y, 0.01), "pistol": snappedf(gun.y, 0.001), "from his hand": snappedf(gun.distance_to(hand), 0.01), "killed": gm.kills - k0, "odd": odd}; said.push_back(got)
+		if e.alive or got.killed != 1 or t < 3.35 or t > 3.5 or low_t > 0.95 or lo < -0.035 or odd > 0 or head.y > 0.35 or hips.y > 0.25 or signf(head.z - hips.z) != way or signf(face.y) != -way or gun.y > 0.09 or gun.y < 0.0 or got["from his hand"] < 0.12: bad.push_back(got)
+	check(ELDER + "killed, he goes down his own way in the others' time: shot from before, over backwards on to his back; from behind, on his knees and then his face; lying flat within a second, nothing of him through the ground, the pistol out of his hand and down on its side; he counts as one, and is gone after 3.4 s as they are", bad.is_empty(), [bad, said])
+
+## the stage begun again: the ones before are let go of (each man and his body held each other in memory)
+func _elder_gone(gm: Game, en: Enemies) -> void:
+	gm.begin(1); var refs := en.list.filter(func(e): return e.el != null).map(func(e): return [weakref(e), weakref(e.el), weakref(e.el.mat)]); gm.begin(1)
+	for i in 3: await get_tree().process_frame
+	var left: int = refs.filter(func(q: Array) -> bool: return q.any(func(x: WeakRef) -> bool: return x.get_ref() != null)).size()
+	check(ELDER + "the stage begun again, the 24 of before are gone from memory, body and all", refs.size() == 24 and left == 0, [refs.size(), left])

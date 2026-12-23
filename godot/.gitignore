@@ -10,3 +10,5 @@
 !art/zebra/*.import
 # ((다음 버전)) stage 4's drone's three pictures likewise
 !art/drone/*.import
+# ((다음 버전)) and stage 1's old man's two
+!art/elder/*.import
