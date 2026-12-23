@@ -1239,14 +1239,14 @@ func _ready() -> void:
 	# patrols, 24 drones, 16 mines). A final check till then, back here with the count it now keeps)
 	var s4_kinds := {}
 	for e in en.list: s4_kinds[e.type] = int(s4_kinds.get(e.type, 0)) + 1
-	check("4-1: from the airlock, the corridor's robots alone, the stage table's 100 (1.78.0: 20 cameras, 18 patrols, 36 drones, 26 buried mines; 70 until then), no bee and no boss",
+	final_check("4-1: from the airlock, the corridor's robots alone, the stage table's 100 (1.78.0: 20 cameras, 18 patrols, 36 drones, 26 buried mines; 70 until then), no bee and no boss",
 		s4_sh.part == "corr" and s4_kinds == {"cctv": 20, "patrol": 18, "droneA": 36, "mine": 26} and gm.goal == 100 and int(Game.STAGES[4].goal) == 100 and gm.boss == null and gm.mid == null
 		and Vector2(pl.pos.x - Ship.START.x, pl.pos.z - Ship.START.z).length() < 0.01 and not s4_sh.key_obj.visible, s4_kinds)
 	var s4_guard: Array = en.list.filter(func(e): return e.type == "patrol" and e.pos.x > 50.0)
 	var s4_cams: Array = en.list.filter(func(e): return e.type == "cctv" and e.pos.x > 45.0)
 	var s4_cam_x := {}
 	for e in s4_cams: s4_cam_x[snappedf(e.pos.x, 0.5)] = int(s4_cam_x.get(snappedf(e.pos.x, 0.5), 0)) + 1
-	check("4-1 (1.78.0): four patrols stand guard before the control room's door, no beat to walk, looking down the corridor at whoever comes; over the last stretch two pairs of cameras face each other across it",
+	final_check("4-1 (1.78.0): four patrols stand guard before the control room's door, no beat to walk, looking down the corridor at whoever comes; over the last stretch two pairs of cameras face each other across it",
 		s4_guard.size() == 4 and s4_guard.all(func(e): return not e.k.has("wp") and absf(wrapf(float(e.yaw) + PI / 2.0, -PI, PI)) < 0.05 and float(Ship.DOORS[0].x) - e.pos.x < 8.0)
 		and s4_cam_x == {46.0: 2, 55.5: 2}, [s4_guard.map(func(e): return [snappedf(e.pos.x, 0.1), snappedf(e.pos.z, 0.1), snappedf(e.yaw, 0.01), e.k.has("wp")]), s4_cam_x])
 	# the owner's 4-1 (1.27.0): a corridor bent like a ㄱ turned over to the right (┌), no crates and so no health potions; at its end
@@ -1328,7 +1328,7 @@ func _ready() -> void:
 			else: s4_hid += 1
 	var s4_open: Array = s4_mn.filter(func(m): return int(m.k.get("cover", -9)) == -1)
 	var s4_spread := [s4_open.filter(func(m): return m.pos.x < s4_V[2]).size(), s4_open.filter(func(m): return m.pos.x >= s4_V[2] and m.pos.x < Ship.OPEN_41).size(), s4_open.filter(func(m): return m.pos.x >= Ship.OPEN_41).size()]
-	check("4-1: twelve of its 26 mines lie buried behind barricades, between each and its wall, out of sight from the corridor's middle (one barricade has none); 14 out on the open floor (1.78.0; four until then): five up the west leg, five along the east, four on the last stretch to the control room's door, none within 6 m of it",
+	final_check("4-1: twelve of its 26 mines lie buried behind barricades, between each and its wall, out of sight from the corridor's middle (one barricade has none); 14 out on the open floor (1.78.0; four until then): five up the west leg, five along the east, four on the last stretch to the control room's door, none within 6 m of it",
 		s4_mn.size() == 26 and s4_mn.filter(func(m): return int(m.k.get("cover", -9)) >= 0).size() == 12 and s4_in == 12 and s4_hid >= 12 * 5 * 0.85 and s4_mn.all(func(m): return m.bs == "hidden")
 		and s4_open.size() == 14 and s4_spread == [5, 5, 4] and s4_open.all(func(m): return m.pos.x <= float(Ship.DOORS[0].x) - 6.0), [s4_in, s4_hid, s4_seen, s4_spread])
 	# one of those: you walk past it down the middle of the corridor and it stays put; come round its barricade and it springs
@@ -1360,11 +1360,11 @@ func _ready() -> void:
 	var s4_ways := {}
 	for s4_pt: String in ["corr", "bridge", "hall"]: s4_sh.part = s4_pt; s4_ways[s4_pt] = gm._way_out("")
 	s4_sh.part = "corr"; gm.banner = s4_keep_banner; gm.hint = s4_keep_hint
-	check("4-1 (1.78.0, the owner's): walk up to the control room's door with its robots still about (all 100) and the stage is cleared there: 4-2 opens, the clear's line says you reached it, the robots left go off the board neither paid for nor counted, and the door stays shut for the ending to open; 3 m short of it, not yet (until 1.77.1 it said it was 4-2's door)",
+	final_check("4-1 (1.78.0, the owner's): walk up to the control room's door with its robots still about (all 100) and the stage is cleared there: 4-2 opens, the clear's line says you reached it, the robots left go off the board neither paid for nor counted, and the door stays shut for the ending to open; 3 m short of it, not yet (until 1.77.1 it said it was 4-2's door)",
 		not s4_short and gm.ended and gm.result == "clear" and Store.save.cleared.has(4) and not Store.save.cleared.has(14) and s4_left0 == 100 and en.list.is_empty() and gm.kills == 0
 		and int(Store.save.money) == s4_money0 and s4_D.mode == "shut" and s4_hints.is_empty() and s4_said.size() == 1 and str(s4_said[0]).begins_with("스테이지 4-1 클리어 / 운전실 문 앞 도착 · "),
 		[s4_short, gm.ended, s4_left0, en.list.size(), gm.kills, s4_said, s4_hints])
-	check("the clear's line says how you leave, as the ending shows it (1.78.0; the browser game's lab and ship lines, which had become the helicopter's): the lab's emergency door, 4-1 the control room's door opening, 4-2 the door to the main hall, 4-3 out through the airlock",
+	final_check("the clear's line says how you leave, as the ending shows it (1.78.0; the browser game's lab and ship lines, which had become the helicopter's): the lab's emergency door, 4-1 the control room's door opening, 4-2 the door to the main hall, 4-3 out through the airlock",
 		s3_way == "비상 출입문이 열립니다 · " and s4_ways == {"corr": "운전실 문이 열립니다 · ", "bridge": "메인홀로 가는 문이 열립니다 · ", "hall": "에어록으로 빠져나갑니다 · "}, [s3_way, s4_ways])
 	Store.save.cleared.erase(4); gm.begin(4); s4_sh = w.ship; pl.invuln = 1e9; var s4_last = null
 	for e in en.list.duplicate():
@@ -1373,7 +1373,7 @@ func _ready() -> void:
 		en.damage(e, 1e6, e.pos, Vector3(0, 0, 1), false)
 	var s4_hold: bool = not gm.ended and gm.goal - gm.kills == 1
 	en.damage(s4_last, 1e6, s4_last.pos, Vector3(0, 0, 1), false)
-	check("4-1 is cleared too when the last of its 100 robots is down, mines and all (not before), away from the control room's door", s4_hold and gm.ended and gm.result == "clear" and Store.save.cleared.has(4) and not Store.save.cleared.has(14) and gm.goal == 100, [s4_hold, gm.kills, gm.ended])
+	final_check("4-1 is cleared too when the last of its 100 robots is down, mines and all (not before), away from the control room's door", s4_hold and gm.ended and gm.result == "clear" and Store.save.cleared.has(4) and not Store.save.cleared.has(14) and gm.goal == 100, [s4_hold, gm.kills, gm.ended])
 	gm.begin(14); s4_sh = w.ship; var bee4 = gm.mid; var s42_kinds := {}
 	for s4_e in en.list: s42_kinds[s4_e.type] = int(s42_kinds.get(s4_e.type, 0)) + 1
 	var one_fw := Vector2(-sin(pl.yaw), -cos(pl.yaw)); var one_toD: Vector2 = (Ship.door_mid(s4_sh.doors[0]) - Vector2(pl.pos.x, pl.pos.z)).normalized()
@@ -2649,7 +2649,7 @@ func _ready() -> void:
 	# (1.77.1, the owner's "모든 총 fps 상관없이 높은 dps로": at these steps' 30 frames a second its 0.05 s comes two shots to three frames, its shots at 0, 0.05 …
 	# 0.95 s, 20 in the second; till then a shot every other frame, 15 (the old bound here, 1 to 16 shots, was that))
 	var fl: Dictionary = Weapons.EXTRA.flame; var fl_n := 1 + floori(29 / 30.0 / float(fl.rate) + 1e-6)
-	check("the toy flamethrower fires 20 a second: held a second at 30 frames a second, %d shots, its can down to %d of %d (1.77.1, the owner's: every gun as often as its rate says at any frame rate; till then 15, a shot every other frame)" % [fl_n, int(fl.mag) - fl_n, int(fl.mag)],
+	final_check("the toy flamethrower fires 20 a second: held a second at 30 frames a second, %d shots, its can down to %d of %d (1.77.1, the owner's: every gun as often as its rate says at any frame rate; till then 15, a shot every other frame)" % [fl_n, int(fl.mag) - fl_n, int(fl.mag)],
 		fl_n == 20 and g.wstate.flame.mag == int(fl.mag) - fl_n, g.wstate.flame.mag)
 	# the catapults as the owner's pictures (1.72.0, CatArt): their moving parts, a throw's swing, knock and winding back, the way in
 	var cats: Array = toy.catapults; var cat0: Dictionary = cats[0]
@@ -10811,7 +10811,7 @@ func _skill174() -> void:
 	su.calm = true; su._count_from_zero([[cl, 500, to_s]]); var c_calm := cl.text; su.calm = false
 	final_check("1.74.0 (the skill's 6 and 9c): a result's numbers count up from nothing, slow at first and faster as they go (at half the time a quarter of it), on the sum at 0.6 s; with 움직임 줄이기 on it at once",
 		[c0, c_half, c_end, c_left, c_calm] == ["0", "125", "500", 0, "500"], [c0, c_half, c_end, c_left, c_calm])
-	check("a fall says what to try next: by what felled you (a bite left too long, poison, the gorilla's slam, bleeding), else by the stage; never in a team match",
+	final_check("a fall says what to try next: by what felled you (a bite left too long, poison, the gorilla's slam, bleeding), else by the stage; never in a team match",
 		Ui.fail_tip("zombie", 2, false) == Ui.FAIL_TIP.zombie and Ui.fail_tip("down", 7, false) == Ui.STAGE_TIP[7] and Ui.fail_tip("slam", 7, false) == Ui.FAIL_TIP.slam and Ui.fail_tip("zombie", 2, true) == "")
 	# ---- 1.78.1 (the owner's word): the result sheet without the three stars of 1.74.0, a time beaten still heard as the numbers land
 	var rs := _ui(); var rs_g := Game.new(); rs_g.stage = 1; rs.game = rs_g; add_child(rs); rs._build_brief(); rs._build_loadout(); rs._build_shop(); rs._build_over(); rs._build_dialog()
@@ -10823,7 +10823,7 @@ func _skill174() -> void:
 	for i in 78: rs.count_tick(1.0 / 60.0)
 	var rs_end: Array = rs_heard.call(); Snd.keep_log = false
 	var rs_body: Array = (rs.ov.grid as Control).get_parent().get_children().map(func(c): return c.get_class())
-	check("1.78.1 (the owner's word: \"별3개도 삭제해\"): a clear's result sheet has no stars, nor their row, their words or their chime (ui_star gone from the game): its stamp, title, tip, numbers, last line and spoils' line, nothing more; a time beaten still has its run up as the numbers land (0.75 s)",
+	final_check("1.78.1 (the owner's word: \"별3개도 삭제해\"): a clear's result sheet has no stars, nor their row, their words or their chime (ui_star gone from the game): its stamp, title, tip, numbers, last line and spoils' line, nothing more; a time beaten still has its run up as the numbers land (0.75 s)",
 		not rs.ov.has("stars") and rs_body == ["Label", "Label", "Label", "GridContainer", "Label", "Label"] and rs_mid.is_empty() and rs_end == ["ui_record"] and Snd.takes("ui_star").is_empty()
 		and not ("star_on" in rs) and Ui.RECORD_AT == Ui.COUNT_SEC + 0.15, [rs_body, rs_mid, rs_end, Snd.takes("ui_star").size()])
 	rs.queue_free()
@@ -10874,7 +10874,7 @@ func _skill174() -> void:
 	_snd_fresh(); seed(55); var own0 := randi(); seed(55)
 	for i in 4: Snd.play("ui_press")   # (the fourth crowded out too: still nothing drawn)
 	Snd.play("coin", 0.6, null, true); var own1 := randi(); seed(55); Snd.play("coin"); var own2 := randi()
-	check("1.74.0 (the skill's 11): the sounds that came with 1.74.0 (the screens' ui_*, and any played as its own: low health's heartbeat was, till 1.78.1) choose their take from the sounds' own generator, nothing from the game's random numbers, so the fights come out as before; a sound from before still draws its take from the game's (the browser game's order)",
+	final_check("1.74.0 (the skill's 11): the sounds that came with 1.74.0 (the screens' ui_*, and any played as its own: low health's heartbeat was, till 1.78.1) choose their take from the sounds' own generator, nothing from the game's random numbers, so the fights come out as before; a sound from before still draws its take from the game's (the browser game's order)",
 		own1 == own0 and own2 != own0, [own0, own1, own2])
 	# ---- a yard of its own
 	var w := World.new(); add_child(w); w.build_stage(1)
@@ -11427,18 +11427,18 @@ func _coin() -> void:
 	var c0 := {"d0": D, "use": {}}; var c3 := {"d0": D, "use": {"aa": 2, "bb": 1}}
 	var counts := [Store.coin_count(c0, D), Store.coin_count(c0, D + 1), Store.coin_count(c0, D + 400), Store.coin_used(c3), Store.coin_count(c3, D + 1),
 		Store.coin_count({"d0": D, "use": {"aa": 9}}, D), Store.coin_count({"d0": D + 5, "use": {}}, D), Store.coin_count({"d0": D + 5, "use": {"aa": 2}}, D + 1)]
-	check("1.80.0 (the owner's): five coins to every player at first and one more every day, with no limit to how many wait (400 days on, 405); those used come off, never below none; a clock set back to before the coins began lends none (five, less those used)",
+	final_check("1.80.0 (the owner's): five coins to every player at first and one more every day, with no limit to how many wait (400 days on, 405); those used come off, never below none; a clock set back to before the coins began lends none (five, less those used)",
 		Store.kst_day(MID) == D and Store.kst_day(MID - 1.0) == D - 1 and Store.COIN_START == 5 and counts == [5, 6, 405, 3, 3, 0, 5, 3], [Store.kst_day(MID), D, counts])
 	# ---- what a save holds, brought into shape (Store.coin_fix): a player can edit the save
 	var junk: Array = [Store.coin_fix(null, D + 3), Store.coin_fix("x", D), Store.coin_fix({"d0": "7", "use": [1]}, D + 2), Store.coin_fix({"d0": NAN}, D + 1), Store.coin_fix({"d0": INF}, D + 1), Store.coin_fix({"d0": 100}, D + 9)]
 	var bad_use := Store.coin_fix({"d0": D, "use": {"abc": 2.7, "_": 3, "xyz": 1, "../a": 1, "0123456789abcdef012345678": 1, "dd": -1, "ee": 0, "ff": NAN, "a1": "3", "b2": 1e12, 5: 2}}, D)
 	var junk_s: Array = junk.map(func(c): return cn.call(c))
-	check("a coin record brought into shape (a save edited, or broken): none, or one of the wrong kind, begins today; a start before the coins' first day is their first day; of the coins used only whole numbers over none, by a device's name (a-f and digits, 24 at most, or _), stay: cut to whole numbers, none past 2^30",
+	final_check("a coin record brought into shape (a save edited, or broken): none, or one of the wrong kind, begins today; a start before the coins' first day is their first day; of the coins used only whole numbers over none, by a device's name (a-f and digits, 24 at most, or _), stay: cut to whole numbers, none past 2^30",
 		junk_s == ["%d|" % (D + 3), "%d|" % D, "%d|" % (D + 2), "%d|" % (D + 1), "%d|" % (D + 1), "%d|" % D] and cn.call(bad_use) == "%d|_=3,abc=2,b2=%d" % [D, 1 << 30], [junk_s, cn.call(bad_use)])
 	var many := {}
 	for i in 20: many["%02x" % (0xa0 + i)] = i + 1   # (a0: 1 … b3: 20)
 	var kept := Store.coin_fix({"d0": D, "use": many}, D)
-	check("past 16 devices the fewest used are added up under one name (_): 16 names kept, the 15 that used the most under their own, and not one coin forgotten (210 used, 210 still)",
+	final_check("past 16 devices the fewest used are added up under one name (_): 16 names kept, the 15 that used the most under their own, and not one coin forgotten (210 used, 210 still)",
 		(kept.use as Dictionary).size() == Store.COIN_DEVS and Store.coin_used(kept) == 210 and int(kept.use.get("_", 0)) == 15 and int(kept.use.get("b3", 0)) == 20 and int(kept.use.get("a5", 0)) == 6 and not kept.use.has("a4"),
 		[(kept.use as Dictionary).size(), Store.coin_used(kept), kept.use])
 	# (the account's server takes 16 KB of a save; both modes' progress full to the brim came to 5.3 KB in 1.80.0, a check of the accounts)
@@ -11449,7 +11449,7 @@ func _coin() -> void:
 		(full_cf.use as Dictionary).size() == Store.COIN_DEVS and full_n < 1024, "%d names, %d bytes" % [(full_cf.use as Dictionary).size(), full_n])
 	var ma := {"d0": D + 3, "use": {"aa": 2, "bb": 1}}; var mb := {"d0": D + 1, "use": {"aa": 1, "cc": 4}}
 	var mab := Store.coin_merge(ma, mb); var mba := Store.coin_merge(mb, ma)
-	check("two records of one player's coins as one (this device's and the account's): the earlier start and, device by device, the more used; the same whichever comes first, and the same however often (nothing counted twice, nothing used forgotten)",
+	final_check("two records of one player's coins as one (this device's and the account's): the earlier start and, device by device, the more used; the same whichever comes first, and the same however often (nothing counted twice, nothing used forgotten)",
 		cn.call(mab) == "%d|aa=2,bb=1,cc=4" % (D + 1) and cn.call(mba) == cn.call(mab) and cn.call(Store.coin_merge(mab, ma)) == cn.call(mab) and cn.call(Store.coin_merge(mab, mab)) == cn.call(mab)
 		and Store.coin_count(mab, D + 4) == 1, [cn.call(mab), cn.call(mba), Store.coin_count(mab, D + 4)])
 	# ---- by the device's clock (stood in for): the day in Korea; a coin used is set down under this device's own name
@@ -11465,7 +11465,7 @@ func _coin() -> void:
 	now[0] = MID + 3.0 * 86400.0 + 5.0; var day4 := Store.coins()
 	now[0] = MID - 2.0 * 86400.0; var set_back := Store.coins()
 	now[0] = MID + 10.0 * 3600.0
-	check("a new player on the coins' first day (2026-12-16 in Korea) has five; this device names itself once (12 of a-f and digits, kept with the settings) and a coin used is set down under its name; five used, there are none more; the next free one comes at the next midnight in Korea (at 10:00, in 14 hours; at 23:59:30, in 30 s; at midnight, in a day) and one more each day; a clock set back to before the coins began lends none",
+	final_check("a new player on the coins' first day (2026-12-16 in Korea) has five; this device names itself once (12 of a-f and digits, kept with the settings) and a coin used is set down under its name; five used, there are none more; the next free one comes at the next midnight in Korea (at 10:00, in 14 hours; at 23:59:30, in 30 s; at midnight, in a day) and one more each day; a clock set back to before the coins began lends none",
 		fresh == 5 and d0_fresh == D and dev.length() == 12 and dev.is_valid_hex_number() and dev2 == dev and str(Store.settings.coinDev) == dev and used_ok and after1 == 4
 		and not none_left and at0 == 0 and int(Store.save.coin.use.get(dev, 0)) == 5 and waits == [14 * 3600, 30, 86400] and next_day == 1 and day4 == 3 and set_back == 0,
 		[fresh, d0_fresh, dev, used_ok, after1, none_left, at0, Store.save.coin, waits, next_day, day4, set_back])
@@ -11474,7 +11474,7 @@ func _coin() -> void:
 	var in_easy := Store.coins(); Store.set_mode("hard"); var in_hard := [Store.coins(), int(Store.save.money)]
 	Store.use_coin(); Store.set_mode("easy"); var back_easy := [Store.coins(), int(Store.save.money)]
 	Store.replace_save({"money": 7}); var replaced := [Store.coins(), int(Store.save.money)]
-	check("the coins are the player's, not a mode's (Store.SHARED): 하드모드 has the coins 이지모드 had and its own money, and a coin used in one is gone in the other; a save code loaded or the progress wiped (replace_save) leaves them",
+	final_check("the coins are the player's, not a mode's (Store.SHARED): 하드모드 has the coins 이지모드 had and its own money, and a coin used in one is gone in the other; a save code loaded or the progress wiped (replace_save) leaves them",
 		Store.SHARED.has("coin") and in_easy == 4 and in_hard == [4, 0] and back_easy == [3, 500] and replaced == [3, 7], [in_easy, in_hard, back_easy, replaced])
 	# ---- a fall on your own, held over the continue screen (Game.over): on the docks of stage 1, as _pal's
 	reset_test_state(); seed(1801); Store.save.coin = {"d0": D, "use": {}}
@@ -11502,13 +11502,13 @@ func _coin() -> void:
 	gm.give_up(); var gave := [gm.cont_on, int(Store.save.money), Store.money_lock]; tick.call(0.5); var shown_half := shown.duplicate(); tick.call(0.2)
 	gm.give_up()   # (again: nothing more)
 	tick.call(1.0)
-	check("1.80.0 (the owner's: \"죽으면 10초를 세고 그안에 코인을 쓰지않으면 죽는거지\"): a fall on your own holds the stage over the continue screen: over and fallen (said to main once), no result sheet however long it stands, what the stage gave still in the bag; given up (포기, or the count run out), the fall stands: the stage's money gone and the result sheet 0.6 s after, once",
+	final_check("1.80.0 (the owner's: \"죽으면 10초를 세고 그안에 코인을 쓰지않으면 죽는거지\"): a fall on your own holds the stage over the continue screen: over and fallen (said to main once), no result sheet however long it stands, what the stage gave still in the bag; given up (포기, or the count run out), the fall stands: the stage's money gone and the result sheet 0.6 s after, once",
 		lock0 == 1000 and earned == 1000 + 1000 * Store.PAY and held == [true, true, "dead", "dead", ["dead"], [], earned, 1000] and gave == [false, 1000, null] and shown_half.is_empty() and shown == ["dead"],
 		[lock0, earned, held, gave, shown_half, shown])
 	shown.clear(); downs.clear(); gm.begin(1); pl.invuln = 0.0; earn.call(); fall.call()
 	var pending := [gm.cont_on, int(Store.save.money)]
 	gm.begin(1); tick.call(1.0)
-	check("a stage begun again while a fall waits on the continue screen gives that fall up first: what that run gave is gone before the new one counts from it, and no result sheet comes in the new one",
+	final_check("a stage begun again while a fall waits on the continue screen gives that fall up first: what that run gave is gone before the new one counts from it, and no result sheet comes in the new one",
 		pending == [true, 1000 + 1000 * Store.PAY] and not gm.cont_on and not gm.ended and int(Store.save.money) == 1000 and Store.money_lock == 1000 and shown.is_empty(), [pending, gm.cont_on, gm.ended, int(Store.save.money), Store.money_lock, shown])
 	# ---- a coin used (Game.use_coin, revive): up again where you fell, everything full, everything cured, out of harm's way
 	Store.save.mite = "spared"; gm.begin(1); pl.invuln = 0.0; earn.call(); var earned2 := int(Store.save.money); var lock2 = Store.money_lock
@@ -11523,7 +11523,7 @@ func _coin() -> void:
 	var used := gm.use_coin()
 	var full := Weapons.all_ids().all(func(id): return g.wstate[id].mag == Custom.weapon(id).mag and g.wstate[id].reserve == Custom.weapon(id).reserve and g.wstate[id].heat == 0.0)
 	var thrown_all := Throws.KINDS.all(func(k): return int(g.throws.left[k]) == int(Throws.MAX[k]))
-	check("1.80.0 (the owner's: \"120/1200 … 둘다 코인쓰면 최대수치로 회복 … 중독,출혈 상태 등도 회복\"; 1.76.0's \"0.5초간 무적, 탄창 풀, 장전 풀, 체력 풀\"): a coin used, you are up where you fell: your health full, every gun's magazine and reserve full and its heat gone, a reload let go, stage 5's things to throw all in hand; a bite, poison, fire, a stun and a fright gone; half a second (0.5) out of harm's way; the jetpack lit again as it was; a coin fewer, said in the feed; the stage goes on, what it gave still in the bag",
+	final_check("1.80.0 (the owner's: \"120/1200 … 둘다 코인쓰면 최대수치로 회복 … 중독,출혈 상태 등도 회복\"; 1.76.0's \"0.5초간 무적, 탄창 풀, 장전 풀, 체력 풀\"): a coin used, you are up where you fell: your health full, every gun's magazine and reserve full and its heat gone, a reload let go, stage 5's things to throw all in hand; a bite, poison, fire, a stun and a fright gone; half a second (0.5) out of harm's way; the jetpack lit again as it was; a coin fewer, said in the feed; the stage goes on, what it gave still in the bag",
 		fell == [true, false] and used and not gm.cont_on and not gm.ended and gm.result == "" and pl.hp == pl.max_hp and pl.invuln >= 0.5 and is_equal_approx(gm.safe_t, 0.5) and full and g.reload_t == 0.0 and thrown_all
 		and not gm.infected and gm.poison_t == 0.0 and gm.burn_t == 0.0 and pl.stun_t == 0.0 and pl.fear_t == 0.0 and pl.jet_on and Store.coins() == coins0 - 1
 		and lines.has("코인 사용 · 남은 코인 %d개" % (coins0 - 1)) and ups[0] == 1 and gm.conts == 1 and int(Store.save.money) == earned2 and Store.money_lock == lock2,
@@ -11532,13 +11532,13 @@ func _coin() -> void:
 	var log_want := [int(floor(Store.now_unix() * 1000.0)), 1, "f" + ("h" if Store.mode() == "hard" else "e")]
 	check("1.91.0 (the owner's B-86: \"어디스테이지에서 몇시에 코인 몇개를 썼고\"): the coin used on the continue screen goes into the coin history with the second (to the millisecond) it was used, the stage it was used in (1, 컨테이너 부두), the mode and that it was a free one",
 		used and not logged.is_empty() and logged.back() == log_want, [logged, log_want])
-	check("응애 at your side, fallen before you, stays fallen as you get up (the owner's: \"코인을 썼다고 응애는 살아나지 않아\")", pal_fell and not P.up, [pal_fell, P.up])
+	final_check("응애 at your side, fallen before you, stays fallen as you get up (the owner's: \"코인을 썼다고 응애는 살아나지 않아\")", pal_fell and not P.up, [pal_fell, P.up])
 	var bf = en.list[1] if en.list[0].boss else en.list[0]
 	gm.bitten(bf); gm.poison(bf); pl.hurt(200.0, pl.pos + Vector3(0, 0, -2)); var safe_now := [gm.infected, gm.poison_t, pl.hp == pl.max_hp]
 	live.call(0.6)
 	gm.bitten(bf); pl.hurt(200.0, pl.pos + Vector3(0, 0, -2)); var after := [gm.infected, pl.hp < pl.max_hp, gm.safe_t]
 	gm.infected = false; gm.infect_t = 0.0; pl.hp = pl.max_hp
-	check("for half a second after it (Game.CONT_SAFE) nothing takes: no bite, no poison, no hurt; then they do again", safe_now == [false, 0.0, true] and after == [true, true, 0.0], [safe_now, after])
+	final_check("for half a second after it (Game.CONT_SAFE) nothing takes: no bite, no poison, no hurt; then they do again", safe_now == [false, 0.0, true] and after == [true, true, 0.0], [safe_now, after])
 	# ---- the burst as you get up: the enemies round you thrown back (7 m), a boss held still half a second; none through a wall or further off
 	gm.begin(1); pl.invuln = 1e9
 	var boss = gm.boss; var foes: Array = en.list.filter(func(o): return not o.boss).slice(0, 3)
@@ -11559,17 +11559,17 @@ func _coin() -> void:
 	for i in roundi((Game.CONT_STUN - Game.CONT_REEL) * 60.0) + 1: en.update(1.0 / 60.0, 0.0)
 	var boss_end := [boss.hold_t, boss.held_big]
 	var thrown := Vector2(a1.x - a0.x, a1.z - a0.z); var away := Vector2(a0.x - pl.pos.x, a0.z - pl.pos.z).normalized()
-	check("the burst as you get up (the owner's: \"주위 적들에게 약간의 넉백, 중간보스나 보스에겐 약간의 경직(0.5초정도)\"): one 3 m off is thrown straight back from you some 1.5 m, reeling 0.35 s; the boss 4 m off is held where it stands 0.5 s, then let go; one 10 m off, and one behind a wall, are left alone",
+	final_check("the burst as you get up (the owner's: \"주위 적들에게 약간의 넉백, 중간보스나 보스에겐 약간의 경직(0.5초정도)\"): one 3 m off is thrown straight back from you some 1.5 m, reeling 0.35 s; the boss 4 m off is held where it stands 0.5 s, then let go; one 10 m off, and one behind a wall, are left alone",
 		is_equal_approx(right_after[0], Game.CONT_REEL) and absf(right_after[1] - lerpf(Enemies.COIN_V.x, Enemies.COIN_V.y, 3.0 / Game.CONT_PUSH)) < 0.05 and right_after.slice(2, 6) == [0.0, 0.0, 0.0, 0.0]
 		and is_equal_approx(right_after[6], Game.CONT_STUN) and right_after[7] and right_after[8] == 0.0 and thrown.length() > 1.2 and thrown.length() < 1.9 and thrown.normalized().dot(away) > 0.95
 		and boss_mid[0] > 0.1 and boss_mid[1] < 0.01 and boss_end == [0.0, false], [right_after, thrown, thrown.length(), boss_mid, boss_end])
 	var cc := [gm.can_continue()]; gm.tm = ToyMatch.new(); cc.push_back(gm.can_continue()); gm.tm = null; gm.rm = Realm.new(); cc.push_back(gm.can_continue()); gm.rm = null
-	check("the continue screen is for a fight on your own: not in stage 5's team modes nor stage 6's battles (6-1's swap mode too: its four peoples are its lives)", cc == [true, false, false], cc)
+	final_check("the continue screen is for a fight on your own: not in stage 5's team modes nor stage 6's battles (6-1's swap mode too: its four peoples are its lives)", cc == [true, false, false], cc)
 	# ---- what it looks and sounds like: the burst of light (Fx.revive_burst) and the five sounds
 	var lights0: int = fxn._lights.size(); var specks := fxn.revive_burst(pl.pos); var lt1: Array = fxn._lights.back()
 	var dim_n := fxn.revive_burst(pl.pos, 0.45); var lt2: Array = fxn._lights.back()
 	var snd_ok := ["coin_tick", "coin_tick_hi", "coin_in", "coin_revive", "coin_out"].all(func(n): return not Snd.takes(n).is_empty())
-	check("the burst: two rings of light running out along the ground as far as it throws (48 and 32 specks, 7 m), 42 sparkles rising round you and a light of its own (7; with 번쩍임 줄이기 3.15); its five sounds are in the game (the count's two ticks, the coin going in, the rising, the giving up)",
+	final_check("the burst: two rings of light running out along the ground as far as it throws (48 and 32 specks, 7 m), 42 sparkles rising round you and a light of its own (7; with 번쩍임 줄이기 3.15); its five sounds are in the game (the count's two ticks, the coin going in, the rising, the giving up)",
 		specks == 122 and dim_n == 122 and Fx.REVIVE_R == Game.CONT_PUSH and fxn._lights.size() == lights0 + 2 and is_equal_approx(float(lt1[2]), 7.0) and is_equal_approx(float(lt2[2]), 3.15) and snd_ok,
 		[specks, dim_n, fxn._lights.size() - lights0, lt1.slice(1), lt2.slice(1), snd_ok])
 	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free()
@@ -11589,7 +11589,7 @@ func _coin() -> void:
 			var room := Rect2(sf[0], sf[1], vp.x - sf[0] - sf[2], vp.y - sf[1] - sf[3]); var box := u.cont_box.get_global_rect()
 			if not out.is_empty() or not room.encloses(box) or u.cont_num.fs < 84 or u.cont_use_btn.size.y < 44.0 or u.cont_quit_btn.size.y < 44.0:
 				bad_at.push_back([sz[0], sf, sz[2], have, out, box, u.cont_num.fs])
-	check("the continue screen at every size the touch rules name (a phone 915 x 412, a Galaxy 780 x 360, a low phone 740 x 320, a tablet zoomed 915 x 572, a computer 1280 x 720, a camera hole 32 left and 24 right), with coins and with none: all of it on the screen and clear of the cut-outs, nothing squeezed, both buttons 44 px or more, the count's figure 84 px or more",
+	final_check("the continue screen at every size the touch rules name (a phone 915 x 412, a Galaxy 780 x 360, a low phone 740 x 320, a tablet zoomed 915 x 572, a computer 1280 x 720, a camera hole 32 left and 24 right), with coins and with none: all of it on the screen and clear of the cut-outs, nothing squeezed, both buttons 44 px or more, the count's figure 84 px or more",
 		bad_at.is_empty(), bad_at)
 	u.size = Vector2(1280, 720); u.safe = [0.0, 0.0, 0.0, 0.0]; u.is_touch = false
 	u.show_cont(3, 10, func() -> void: used_cb[0] += 1, func() -> void: used_cb[1] += 1)
@@ -11600,13 +11600,13 @@ func _coin() -> void:
 	var none_txt := [u.cont_use_btn.text, u.cont_quit_btn.text, u.cont_use_btn.disabled, u.cont_wait.visible, u.cont_wait.text]
 	u.cont_denied(); var shook := u.cont_use_btn.has_meta("shaking")
 	u.hide_cont(); var hid := [u.cont_root.visible, u._cont_use_cb.is_valid(), u._cont_quit_cb.is_valid()]
-	check("its words: on a computer the keys on its buttons (코인 사용 [Space], 포기 [Esc]) and the coins in hand (× 3); its buttons call what they are for; the count red over its last three; on a phone no keys; none in hand, its button says so (코인 없음), cannot be pressed and shakes when asked, and the wait till the next free coin shows (at 10:00 in Korea, 14 hours); hidden, its calls let go",
+	final_check("its words: on a computer the keys on its buttons (코인 사용 [Space], 포기 [Esc]) and the coins in hand (× 3); its buttons call what they are for; the count red over its last three; on a phone no keys; none in hand, its button says so (코인 없음), cannot be pressed and shakes when asked, and the wait till the next free coin shows (at 10:00 in Korea, 14 hours); hidden, its calls let go",
 		keys_txt == ["코인 사용  [Space]", "포기  [Esc]", "× 3", false, false] and cbs == [1, 1] and not red4 and red3 and num3 == "3"
 		and none_txt == ["코인 없음", "포기", true, true, "다음 무료 코인까지 14시간"] and shook and hid == [false, false, false], [keys_txt, cbs, red4, red3, num3, none_txt, shook, hid])
 	var wt := [Ui.wait_text(11280), Ui.wait_text(59), Ui.wait_text(0), Ui.wait_text(3600), Ui.wait_text(86400), Ui.wait_text(61)]
-	check("the wait in words, its minutes rounded up (never 0분)", wt == ["3시간 8분", "1분", "1분", "1시간", "24시간", "2분"], wt)
+	final_check("the wait in words, its minutes rounded up (never 0분)", wt == ["3시간 8분", "1분", "1분", "1시간", "24시간", "2분"], wt)
 	u.revive_fx(1.0); var rv_on := u.rv_fx.visible; u._revive_tick(Ui.REVIVE_T + 0.01)
-	check("up again, the screen's burst (Ui.revive_fx) shows for its 0.8 s and is gone", rv_on and not u.rv_fx.visible, [rv_on, u.rv_fx.visible])
+	final_check("up again, the screen's burst (Ui.revive_fx) shows for its 0.8 s and is gone", rv_on and not u.rv_fx.visible, [rv_on, u.rv_fx.visible])
 	# ---- the coins told on the 메인메뉴 (Ui.coin_told), once a day on this device
 	Store.save.coin = {"d0": D, "use": {}}; Store.settings.coinTold = 0
 	u.coin_told(); var first := [u.note_on, u.note_lbl.text, int(Store.settings.coinTold)]
@@ -11615,7 +11615,7 @@ func _coin() -> void:
 	now[0] = MID + 4.0 * 86400.0; u.notice_off(); u.coin_told(); var later := u.note_lbl.text
 	u.notice_off(); Store.settings.coinTold = 0; u.notice("저장 공간에 쓸 수 없습니다", 6.0, true); u.coin_told(); var under_keep := [u.note_lbl.text, int(Store.settings.coinTold)]
 	u.notice_off(); now[0] = MID + 10.0 * 3600.0
-	check("the coins told on the 메인메뉴 once a day on this device: the first time what they are for and how many (5); the same day nothing more; the next day the free one that came (+1, 6 now); days later all that came meanwhile (+3, 9); never over a notice that stays (storage refusing), but told later",
+	final_check("the coins told on the 메인메뉴 once a day on this device: the first time what they are for and how many (5); the same day nothing more; the next day the free one that came (+1, 6 now); days later all that came meanwhile (+3, 9); never over a notice that stays (storage refusing), but told later",
 		first == [true, "코인 5개 · 쓰러졌을 때 10초 안에 쓰면 그 자리에서 다시 일어납니다 · 매일 1개씩 무료", D] and not again and next == [true, "무료 코인 +1 · 지금 6개"] and later == "무료 코인 +3 · 지금 9개"
 		and under_keep == ["저장 공간에 쓸 수 없습니다", 0], [first, again, next, later, under_keep])
 	# ---- a notice's box as tall as its words (1.80.0: it took the height of the last one's words, wrapped at their own width)
@@ -11623,7 +11623,7 @@ func _coin() -> void:
 	u.notice("무료 코인 +1 · 지금 6개", 5.0); var short_h := u.note_box.size.y; var short_w := u.note_box.size.x
 	u.size = Vector2(740, 320); u.notice("코인 5개 · 쓰러졌을 때 10초 안에 쓰면 그 자리에서 다시 일어납니다 · 매일 1개씩 무료", 5.0); var low_h := u.note_box.size.y; var low_r := u.note_box.get_rect()
 	u.notice_off()
-	check("a notice's box is as tall as its words: one line some 41 px (45 at most) after a long one of several lines; the first coins' notice on a low phone (740 x 320) in one line, on the screen",
+	final_check("a notice's box is as tall as its words: one line some 41 px (45 at most) after a long one of several lines; the first coins' notice on a low phone (740 x 320) in one line, on the screen",
 		long_h > 60.0 and short_h <= 45.0 and short_w < 400.0 and low_h <= 45.0 and Rect2(Vector2.ZERO, u.size).encloses(low_r), [long_h, short_h, short_w, low_h, low_r])
 	u.queue_free(); Store.clock = Callable(); reset_test_state()
 
