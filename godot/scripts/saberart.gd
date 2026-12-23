@@ -2,7 +2,7 @@ class_name SaberArt
 extends SaberBones
 ## Stage 1-2's light-saber men ((다음 버전), the owner's; their words are in the README; with three pictures of him, from the
 ## front, behind and the side, and two films of him fighting): one man with a single red blade held in both hands (the kit
-## "saber"), and the same man with a blue one in each (the kit "saber2"). A white linen festival coat (a hanten) with black lettering
+## "saber"), and the same man with a blue one in each (the kit "saber2"). A light grey linen festival coat (a hanten) with black lettering
 ## and squares, a pink sash, light shorts, bare legs, white split-toed boots. His shape and what he wears are measured from the
 ## pictures; his face is a man's of our own (tools/saber makes the four meshes, the hilts and the two pictures in art/saber).
 ## One skinned mesh a man, by distance one of four; 60 bones posed here and given to the shader in a uniform (no Skeleton3D).
@@ -171,6 +171,7 @@ void fragment() {
 	float e = 0.0;
 	if (a0.w > 0.0) e += line_light(VERTEX, NORMAL, a0, b0);
 	if (a1.w > 0.0) e += line_light(VERTEX, NORMAL, a1, b1);
+	e *= 1.1 / (1.0 + 0.24 * e);   // (a blade right before his face must not burn it away)
 	vec3 glint = vec3(0.0);
 	if (wet > 0.0 && a0.w > 0.0) {   // (the blade seen again in what is wet: the point of it nearest the way the light leaves for the eye)
 		vec3 r = reflect(normalize(VERTEX), NORMAL); vec3 ab = b0.xyz - a0.xyz; vec3 l0 = a0.xyz - VERTEX; float rl = dot(r, ab); float q = clamp((dot(r, l0) * rl - dot(l0, ab)) / max(dot(ab, ab) - rl * rl, 1e-4), 0.0, 1.0);
@@ -389,7 +390,7 @@ class Rig:
 		var cast: bool = e.casts == 1 and tick > 1
 		if mi.get_layer_mask_value(MoonShadow.CASTER):   # (MoonShadow.caster has just put all of him there: his blades, their trail and the light on the ground too)
 			for n: MeshInstance3D in [mi, blade, fan, pool] + hilts: n.set_layer_mask_value(MoonShadow.CASTER, false)
-		var want := (1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1)) if cast else 0
+		var want := (1 << (MoonShadow.CASTER - 1) if cast else 0) | (1 << (Gfx.STAND_IN - 1)) if Gfx.fplus else (1 << (Gfx.STAND_IN - 1) if cast else 0)   # (Forward+: on some layer always. With none at all the engine forgets to part it from the lamps near it, and says so at the end)
 		if stand.layers != want: stand.layers = want
 		if stand.visible != cast: stand.visible = cast
 
