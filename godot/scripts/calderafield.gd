@@ -369,7 +369,7 @@ static func _you(a: Caldera, rm, dt: float) -> void:
 	for c: Dictionary in a.chains:
 		var at: Vector3 = c.at; var top: Vector3 = c.top
 		if _xz(feet, at) > 0.95 or feet.y < Caldera.LOW_Y - 0.4 or feet.y > Caldera.MID_Y + 0.3: continue
-		a._tell("chain", "영혼 포집 쇠사슬 · 곁에서 점프를 누르고 있으면 타고 오릅니다 (오르는 동안은 룬 단검만)")
+		a._tell("chain", "영혼 포집 쇠사슬 · 곁에서 점프를 누르고 있으면 타고 오릅니다 (오르는 동안은 룬 %s만)" % ("망치" if rm.me != null and rm.me.race == "dwarf" else "단검"))
 		if not p.in_up: continue
 		a.climb_on = true; p.vel = Vector3(0.0, CLIMB, 0.0); p.grounded = false
 		if fmod(rm.clock, 0.4) < dt: Snd.play("rd_chain", 0.6)

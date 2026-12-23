@@ -627,6 +627,7 @@ func _touch_buttons_all() -> Dictionary:
 		for k: String in Throws.KINDS: b[k][2] = "%s %d" % [Throws.NAME[k], int(guns.throws.left[k])]
 	if game.rm != null and game.rm.me != null and b.has("skill"):   # (a realm battle: what is not ready shows its seconds)
 		var q: Array = hudd.realm.chips(game.rm, game.rm.me)
+		if game.rm.me.race == "dwarf": b.melee[2] = "망치"   # (his is a rune hammer, (다음 버전))
 		for it: Array in [["skill", 1, "이동기"], ["bomb", 2, "폭탄"], ["swap", 4, "튕기기"], ["ult", 5, "비기"]]:
 			if float(q[it[1]][2]) < 1.0 or it[0] == "ult": b[it[0]][2] = str(it[2]) + " " + str(q[it[1]][3])
 	return b
