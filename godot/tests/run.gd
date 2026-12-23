@@ -17396,7 +17396,7 @@ func _elder() -> void:
 	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
 	_elder_mesh()
 	var others := {}
-	for st: int in [2, 6, 5]: gm.begin(st); others[Store.STAGE_TAG[st]] = en.list.filter(func(e): return e.el != null or e.elder).size()
+	for st: int in [2, 6, 5]: gm.begin(st); others[Store.STAGE_TAG[st]] = en.list.filter(func(e): return e.el is ElderArt.Rig or e.elder).size()   # (1-2's light-saber men have a body of this kind as well: SaberArt)
 	gm.begin(1); _elder_who(en, others); _elder_warm(fxn, en.list.filter(func(e): return e.el != null)[0].el)
 	# (from here one of him taken about by hand, out in the open)
 	for e in en.list.duplicate(): en.list.erase(e); e.g.queue_free(); e.bar.queue_free()

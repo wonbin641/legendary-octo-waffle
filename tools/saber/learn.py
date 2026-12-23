@@ -64,7 +64,7 @@ def weigh(H, q, w0, w, L, on, keep, even, rounds):
     dg = np.maximum(np.asarray(L.sum(1)).ravel(), 1)[:, None]; z, y, t = w, w, 1.0; st = 1 / (np.trace(H, axis1=1, axis2=2) + keep + 2 * even)[:, None]
     for _ in range(rounds): x = simplex(y - st * (np.einsum('vbc,vc->vb', H, y) + q + keep * (y - w0) + even * (y - (L @ y) / dg)), on); t1 = (1 + np.sqrt(1 + 4 * t * t)) / 2; y = x + (t - 1) / t1 * (x - z); z, t = x, t1
     return z
-def solve(keep=1.0e-5, even=3.0e-4, stiff=(.5, .02), turns=5, save=True, table=True):
+def solve(keep=1.0e-5, even=3.0e-4, stiff=(.5, .02), turns=5, save=True):
     """keep: how dearly a point leaves the weights made by hand; even: how dearly neighbours differ (square metres); stiff: how
     dearly the helpers leave their rest, and how dearly they change with the arm"""
     import cloth, scipy.sparse as sp, os

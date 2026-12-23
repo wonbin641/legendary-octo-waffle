@@ -15,7 +15,7 @@
 | 자리(환경 변수) | 무엇 | 어디서 |
 | --- | --- | --- |
 | `SABER_MH` (기본 `build/saber/mh`) | MakeHuman의 메시·값·뼈 | `tools/elder/README.md`의 명령 그대로(a8bc2d5) |
-| `SABER_MHX` (기본 `build/saber/mhx`) | MakeHuman의 살갗·눈 그림(CC0) | `files.makehumancommunity.org`의 `makehuman_system_assets_cc0.zip`을 풂 |
+| `SABER_MHX` (기본 `build/saber/mhx`) | MakeHuman의 살갗·눈·이·혀의 그림과 모양(CC0; `skins`, `eyes`, `teeth/teeth_base`, `tongue/tongue01`) | `files.makehumancommunity.org`의 `makehuman_system_assets_cc0.zip`을 풂 |
 | `SABER_MOCAP` (기본 `build/saber/mocap`) | 움직임 기록 `02_07`, `78_06`, `35_17`의 `.bvh` | `github.com/una-dinosauria/cmu-mocap`(09a07f5)의 `data/002`, `data/078`, `data/035` |
 
 ```bash
@@ -33,11 +33,17 @@ PY=$PWD/build/saber/venv/bin/python GODOT=godot ./tools/saber/build.sh
 | 단계 | 파일 | 하는 일 |
 | --- | --- | --- |
 | drape | `fit.py` `masks.py` `garment.py` `drape.py` | 바탕 메시를 그림의 키와 살집으로 맞추고, 한텐의 옷본을 떠서 블렌더의 천 시뮬레이션으로 입힙니다 |
-| learn | `learn.py` | 게임이 정한 21가지 자세(서기, 겨눔, 달리기, 베기)로 팔을 두고 옷을 다시 떨어뜨려 본 뒤, 옷의 점마다 어느 뼈를 얼마나 따라가면 그 모양이 되는지 풉니다. 자세는 게임에서 뽑습니다(아래) |
+| learn | `poses.gd` `learn.py` | 게임 속 그의 자세 42가지(서기와 겨눔과 달리기 넷은 두 사람 다, 한 자루의 베기 다섯은 순간 여섯씩)를 뽑아, 자세마다 옷을 천 시뮬레이션으로 다시 떨어뜨려 봅니다. 거기서 한 팔에 다섯씩인 도움 뼈(어깨 덮개, 겨드랑이, 위팔·팔꿈치·아래팔에 드리운 소매)가 팔의 방향을 따라 어떻게 움직이는지(`hang.bin`, 게임이 읽는 수 120개짜리 표)와 옷의 점마다 어느 뼈를 얼마나 따라가는지를 함께 풉니다 |
 | build | `bones.py` `cloth.py` `gear.py` `build.py` | 뼈 60개의 자리와 몫, 옷깃·허리띠·반바지·지카타비·머리카락·눈. 모든 조각을 모아 펼치고 그림 한 장(4096 × 2048)에 놓습니다 |
 | paint | `prints.py` `folds.py` `bake.py` | 옷감·무늬·주름·살갗을 칠하고, 결 그림(기울기 둘과 그늘)을 냅니다 |
 | paint | `lods.py` `hilt.py` | 거리마다의 메시 넷과 칼자루 둘(`saber.bin`), 뼈의 자리(`saberbones.gd`) |
 | moves | `mocap.py` `moves.py` | 기록에서 베기 다섯과 달리기 둘을 떼어 그의 뼈로 옮기고, 영상에서 본 자세 여섯을 더합니다 |
 | game | `pictures.py` `pack.gd` | 그림을 webp로, 메시와 몸짓을 Godot의 `.res`로 |
+
+## 소매가 팔을 뚫지 않게
+
+- 자세는 `build.sh`가 없으면 스스로 뽑습니다(`$SABER_WORK/w/pose_saber.json`, `pose_saber2.json`). 몸짓을 크게 고쳤으면 두 파일을 지우고 `learn`부터 다시 합니다. 손으로 뽑기: `godot --headless --path godot ../tools/saber/poses.tscn -- <넣을 폴더> saber|saber2`
+- 배운 것이 천에서 벗어난 만큼(소매의 점의 절반 / 스물에 열아홉): 손으로 정한 몫 16.9 / 43.6 mm, 배운 몫 14.2 / 36.0 mm. 배울 때 보지 않은 자세에서는 20.0 / 51.1 mm.
+- 남는 틈은 셰이더가 메웁니다. 점의 색에 적어 둔 것(`lods.py`): 빨강은 그늘, 초록은 무엇인지(천·신·살갗·머리카락·젖은 것·눈), 파랑(`give`)은 팔에 밀려 비켜 줄 천인지 팔을 감싼 채 있을 소매인지, 투명도(`under`)는 팔을 내렸을 때 겨드랑이에 끼어 들어갈 천인지입니다.
 
 `masks.py`는 그림에서 사람을 오려 내고 관절을 재는 것이라(MediaPipe, 따로 둔 환경) 그림이 바뀔 때만 돌립니다. 옛 할아버지의 도구(`tools/elder`)와 같은 일은 거기 것을 불러 씁니다.

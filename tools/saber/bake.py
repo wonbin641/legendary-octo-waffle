@@ -8,7 +8,7 @@ from scipy import ndimage as nd
 from build import SW, SH
 ss = K.ss
 def hexs(r, g, b): return np.array([r, g, b]) / 255.
-LINEN, INK, SHORTS = hexs(199, 199, 194), hexs(36, 35, 39), hexs(190, 189, 184)
+LINEN, INK, SHORTS = hexs(184, 184, 179), hexs(36, 35, 39), hexs(177, 176, 171)      # (light grey, not white: in the owner's pictures and films the boots are the white of him)
 FACE, ARM, LEG = hexs(202, 146, 115), hexs(195, 140, 110), hexs(186, 132, 104)
 HAIR = hexs(33, 29, 29)
 SKIN = MX + 'skins/middleage_asian_male/middleage_lightskinned_male_diffuse2.png'
@@ -29,15 +29,15 @@ def creases(p, k=1.0):
     a = 1 - np.abs(noise(p, 13, 21, 2)); b = 1 - np.abs(noise(p, 31, 22, 2)); return k * (.00075 * a ** 3 + .00028 * b ** 3)
 def stitches(d, along, w=.0006, pitch=.0042): return np.exp(-(d / w) ** 2) * (.55 + .45 * np.sign(np.sin(along * 2 * np.pi / pitch)))
 _sk = None
-def skin_at(mh, target, mean):
+def skin_at(mh, target, mean, even=0.0):
     global _sk
-    if _sk is None: im = cv2.imread(SKIN)[..., :3][..., ::-1].astype(np.float32) / 255; l = im.mean(2); _sk = im, l / np.maximum(cv2.GaussianBlur(l, (0, 0), 5), .02)
-    im, det = _sk; h, w = det.shape; p = np.stack([mh[:, 0] * w - .5, (1 - mh[:, 1]) * h - .5], 1); c = R.samp(im, p); return c * (target / mean), R.samp(det[..., None], p)[:, 0]
+    if _sk is None: im = cv2.imread(SKIN)[..., :3][..., ::-1].astype(np.float32) / 255; l = im.mean(2); _sk = im, np.dstack([l / np.maximum(cv2.GaussianBlur(l, (0, 0), k), .02) for k in (5, 18)])
+    im, det = _sk; h, w = det.shape[:2]; p = np.stack([mh[:, 0] * w - .5, (1 - mh[:, 1]) * h - .5], 1); c = R.samp(im, p); d = R.samp(det, p); return c * (target / mean) / np.clip(d[:, 1:], .6, 1.5) ** even, d[:, 0]
 def dark(p, s=1.0):
     """how much of the skin the cut hair hides there: from none at its edge to nearly all"""
     t = gear.thick(p); n = noise(p, 95, 16, 2) * .06 + noise(p, 1, 17, 2, (900, 240, 900)) * .11; return ss(.02, 1.04, t + n * ss(.0, .25, t) * (1 - ss(.7, 1, t))) * .95
 def face(P, B, N, mh, mean, eyes, ao):
-    x, y, z = B.T; ax = np.abs(x); c, det = skin_at(mh, FACE, mean); h = np.clip(det - 1, -.3, .3) * .0011; fr = ss(.0, .35, N[:, 2]) * (z > .02); n1, n2, n3 = noise(B, 55, 1), noise(B, 190, 2), noise(B, 620, 4, 2); c = c * (1 + .022 * n1 + .014 * n2 + .016 * n3)[:, None]; h = h + n2 * .00005 + n3 * .00007
+    x, y, z = B.T; ax = np.abs(x); c, det = skin_at(mh, FACE, mean, .55); h = np.clip(det - 1, -.3, .3) * .0011; fr = ss(.0, .35, N[:, 2]) * (z > .02); n1, n2, n3 = noise(B, 55, 1), noise(B, 190, 2), noise(B, 620, 4, 2); c = c * (1 + .022 * n1 + .014 * n2 + .016 * n3)[:, None]; h = h + n2 * .00005 + n3 * .00007
     # a man past forty: a little red in the cheeks, the nose and the ears, a little brown under the eyes
     lum = c.mean(1, keepdims=True); c = c * .45 + .55 * FACE * lum / FACE.mean(); red = .30 * np.exp(-(((ax - .045) / .018) ** 2 + ((y - 1.655) / .016) ** 2)) * fr + .35 * np.exp(-((ax / .015) ** 2 + ((y - 1.645) / .013) ** 2)) * fr + .45 * ss(.080, .092, ax) * ss(1.61, 1.63, y); c = c * (1 + red[:, None] * np.array([.02, -.08, -.09]))
     lip = np.exp(-(np.maximum(0, np.abs(y - 1.6015 + .0004 * (ax / .03) ** 2) - np.where(y < 1.6015, .0078, .0052) * (1 - (ax / .034) ** 2).clip(0)) / .0022) ** 2) * ss(.0345, .029, ax) * fr; c = c * (1 - .80 * lip[:, None]) + .80 * lip[:, None] * hexs(166, 90, 80) * (1 + .05 * n3)[:, None]; mid = np.exp(-((y - 1.6018 - .0002 * (ax / .03) ** 2) / .0010) ** 2) * ss(.0350, .031, ax) * fr; c = c * (1 - .55 * mid)[:, None]
@@ -45,13 +45,14 @@ def face(P, B, N, mh, mean, eyes, ao):
     ey = eyes['L'][1]; bag = np.exp(-(((ax - .036) / .017) ** 2 + ((y - (ey - .013)) / .0065) ** 2)) * fr; c = c * (1 - bag[:, None] * np.array([.07, .11, .10]))
     # the forehead's lines, the fold over the eyes, the one between the brows
     wob = noise(B, 60, 3) * .0010; cr = 0; f2 = np.stack([ax, y], 1) + wob[:, None] * [.4, 1]
-    def crease(pts, w, d):   # (along a line drawn on his face, deepest in its middle)
-        pts = np.asarray(pts, float); u_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]; q = gear.Pc(u_, pts)(np.linspace(0, u_[-1], 40)); from scipy.spatial import cKDTree; dd, i = cKDTree(q).query(f2); return d * groove(dd, w) * np.sin(np.pi * np.clip(i / 39., .06, .94)) ** .6 * fr
-    fold = .60 * crease([[.0225, 1.6480], [.0285, 1.6350], [.0345, 1.6200], [.0385, 1.6030]], .0019, 1.0) + .55 * crease([[.0190, 1.6520], [.0225, 1.6450], [.0225, 1.6350], [.0195, 1.6300]], .0011, 1.0) + .75 * crease([[.0190, 1.6800], [.0270, 1.6720], [.0390, 1.6695], [.0510, 1.6760]], .0014, 1.0) + .5 * crease([[.0540, 1.6880], [.0620, 1.6900], [.0690, 1.6955]], .0009, 1.0) + .45 * crease([[.0540, 1.6850], [.0620, 1.6830], [.0690, 1.6810]], .0009, 1.0) + .8 * crease([[.0200, 1.6900], [.0290, 1.6975], [.0420, 1.6975], [.0530, 1.6910]], .0010, 1.0) + .5 * crease([[.0010, 1.5790], [.0100, 1.5800], [.0200, 1.5765]], .0018, 1.0); h = h - fold * .00042; c = c * (1 - np.clip(fold, 0, 1.3)[:, None] * np.array([.115, .16, .165]))
-    for yy, d, bend in ((1.737, .5, .9), (1.748, .8, 1.2), (1.759, .55, 1.4)): cr = cr + d * groove(y + wob - (yy - bend * ax ** 2 * 1.2), .0011) * ss(.052, .036, ax) * fr
-    cr = cr + .55 * groove(ax - .0068 - .10 * (y - 1.70) + wob, .0010) * ss(1.694, 1.702, y) * ss(1.722, 1.712, y) * fr; h = h - cr * .00033; c = c * (1 - np.clip(cr, 0, 1)[:, None] * np.array([.05, .075, .075]))
+    def crease(pts, w, d):   # (along a line drawn on his face, deepest in its middle: how deep it is, and the soft shade that lies about it)
+        pts = np.asarray(pts, float); u_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]; q = gear.Pc(u_, pts)(np.linspace(0, u_[-1], 40)); from scipy.spatial import cKDTree; dd, i = cKDTree(q).query(f2); k = d * np.sin(np.pi * np.clip(i / 39., .04, .96)) ** .9 * fr; return np.stack([k * groove(dd, w * 1.5), k * np.exp(-(dd / (w * 2.7)) ** 2)], 1)
+    fold = .62 * crease([[.0225, 1.6480], [.0285, 1.6350], [.0345, 1.6200], [.0385, 1.6050]], .0019, 1.0) + .45 * crease([[.0190, 1.6520], [.0225, 1.6450], [.0225, 1.6350], [.0195, 1.6300]], .0011, 1.0) + .55 * crease([[.0190, 1.6800], [.0270, 1.6725], [.0390, 1.6700], [.0510, 1.6760]], .0014, 1.0) + .30 * crease([[.0540, 1.6880], [.0620, 1.6900], [.0690, 1.6955]], .0009, 1.0) + .30 * crease([[.0540, 1.6850], [.0620, 1.6830], [.0690, 1.6810]], .0009, 1.0) + .70 * crease([[.0200, 1.6890], [.0290, 1.6962], [.0420, 1.6962], [.0530, 1.6900]], .0009, 1.0) + .5 * crease([[.0010, 1.5790], [.0100, 1.5800], [.0200, 1.5765]], .0018, 1.0); h = h - fold[:, 0] * .00040; c = c * (1 - np.clip(fold[:, 1], 0, 1.3)[:, None] * np.array([.075, .110, .115]))
+    cs = 0
+    for yy, d, bend in ((1.737, .35, .9), (1.748, .55, 1.2), (1.759, .35, 1.4)): q = y + wob - (yy - bend * ax ** 2 * 1.2); k = d * ss(.052, .030, ax) * fr; cr = cr + k * groove(q, .0015); cs = cs + k * np.exp(-(q / .0030) ** 2)
+    q = ax - .0068 - .10 * (y - 1.70) + wob; k = .55 * ss(1.692, 1.702, y) * ss(1.724, 1.712, y) * fr; cr = cr + k * groove(q, .0014); cs = cs + k * np.exp(-(q / .0026) ** 2); h = h - cr * .00028; c = c * (1 - np.clip(cs, 0, 1)[:, None] * np.array([.040, .062, .064]))
     # brows: thick and straight, falling off outwards
-    t = (ax - .0145) / .0485; tc = np.clip(t, 0, 1); by = 1.7020 + .0070 * np.sin(tc * 2.05) - .0072 * tc ** 3; bw = .0061 * (1 - .62 * tc ** 1.5) * (.82 + .18 * ss(0, .2, t)); s = (y - by) / bw; k = ss(1.18, .50, np.abs(s)) * ss(-.02, .10, t) * ss(1.03, .82, t) * (z > .03); st = noise(np.stack([ax * (1.0 - .35 * tc) - (y - by) * (.9 - .55 * tc), (y - by) + ax * .5, ax * 0], 1), 1, 12, 2, (1500, 260, 1)); k = np.clip(k * (.86 + .34 * st), 0, 1) * .93; c = c * (1 - k[:, None]) + k[:, None] * HAIR * 1.25; h = h + k * (.00035 + .00025 * st)
+    t = (ax - .0145) / .0485; tc = np.clip(t, 0, 1); by = 1.7002 + .0034 * np.sin(tc * 2.3) - .0056 * tc ** 3; bw = .0061 * (1 - .62 * tc ** 1.5) * (.82 + .18 * ss(0, .2, t)); s = (y - by) / bw; k = ss(1.18, .50, np.abs(s)) * ss(-.02, .10, t) * ss(1.03, .82, t) * (z > .03); st = noise(np.stack([ax * (1.0 - .35 * tc) - (y - by) * (.9 - .55 * tc), (y - by) + ax * .5, ax * 0], 1), 1, 12, 2, (1500, 260, 1)); k = np.clip(k * (.82 + .36 * st), 0, 1) * .90; c = c * (1 - k[:, None]) + k[:, None] * HAIR * 1.25; h = h + k * (.00035 + .00025 * st)
     # lashes: a dark line along the lids' edges
     for e, r in ((eyes['L'], eyes['r']), (eyes['R'], eyes['r'])):
         d = np.linalg.norm(B - e, axis=1) - r; m = (np.abs(x - e[0]) < .021) & (np.abs(y - e[1]) < .013) & (z > e[2] - .002); up = y > e[1] - .0002; k = np.where(m, ss(.00155, .00055, d) * np.where(up, .88, .42), 0); c = c * (1 - k[:, None]) + k[:, None] * hexs(38, 27, 25)

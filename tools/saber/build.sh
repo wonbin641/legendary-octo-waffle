@@ -8,7 +8,8 @@ for t in drape learn build paint moves game; do
 	echo "== $t $(date +%T)"
 	case $t in
 		drape) "$PY" drape.py 3; rm -f "$W/w/coat_weights.npy" "$W"/w/fall_*;;
-		learn) "$PY" learn.py rest; a=($("$PY" learn.py list)); p=()   # (자세마다 옷을 떨어뜨려 봄: 셋씩 나란히)
+		learn) for m in saber saber2; do [ -f "$W/w/pose_$m.json" ] || "$GODOT" --headless --path "$R/godot" ../tools/saber/poses.tscn -- "$W/w" $m; done   # (게임에서 뽑은 그의 자세들. 몸짓을 크게 고쳤으면 이 두 파일을 지우고 다시)
+			"$PY" learn.py rest; a=($("$PY" learn.py list)); p=()   # (자세마다 옷을 떨어뜨려 봄: 셋씩 나란히)
 			for i in 0 1 2; do l=(); for ((j = i; j < ${#a[@]}; j += 3)); do l+=("${a[j]}"); done; "$PY" learn.py fall "${l[@]}" & p+=($!); done
 			for q in "${p[@]}"; do wait "$q"; done; "$PY" learn.py solve;;
 		paint) "$PY" bake.py & b=$!; "$PY" lods.py; wait $b;;
