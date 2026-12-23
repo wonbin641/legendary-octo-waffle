@@ -309,7 +309,7 @@ releases:   # 1.100.1 부터 (주인의 말 C-14 '릴리스로 옮기기', C-15 
   what: "Yarr07-Setup.exe 와 Yarr07-myzak.zip 은 GitHub Releases v<버전> 에만; 저장소의 download/ 에는 그 이름의 폴더(옛 주소로 온 사람을 보내는 쪽)만"
   why_actions: "클라우드 세션은 릴리스를 만들거나 고칠 수 없음 (gh api -X POST repos/…/releases 가 403 'Creating, editing, or deleting releases is not permitted for this session type'). 보고 받는 것(GET)은 됨"
   how: "main 에 새 version/name 이 올라오면 .github/workflows/release.yml → tools/release/release.sh new·engine·build·check·publish; 시험한 파일(tools/release/sha256.txt)과 바이트까지 같을 때만 냄"
-  same_bytes: "music/*.import 61개를 저장소에 (Godot 가 넣는 uid 난수); main.tscn 의 노드에 unique_id (없으면 내보낼 때마다 난수); SOURCE_DATE_EPOCH = notes.md 첫 줄의 날짜; tools/windows_icon.ico. 새 곡은 .import 도 커밋"
+  same_bytes: "music/*.import 61개를 저장소에 (그 안의 uid 는 처음 들여온 때의 내용으로 정해지고 곡을 다시 만들어도 그대로라 폴더마다 다름); main.tscn 의 노드에 unique_id (없으면 내보낼 때마다 난수); SOURCE_DATE_EPOCH = notes.md 첫 줄의 날짜; tools/windows_icon.ico. 새 곡은 .import 도 커밋. 1.101.0 부터 fonts/*.import 8개도 저장소에 (글자를 더한 글꼴은 여기서는 옛 uid, 새 폴더에서는 새 uid 라 1.101.0 의 첫 실행이 멈췄음), 나머지 .import 와 godot/.godot 은 build_godot.sh 가 지우고 새로 들여옴 (그동안 시험을 돌리지 않음)"
   look: "tools/release/release.sh status; 안 나왔으면 gh api repos/wonbin641/legendary-octo-waffle/actions/runs/<id>/jobs 와 그 기록"
 ```
 

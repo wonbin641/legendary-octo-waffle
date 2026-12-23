@@ -62,7 +62,7 @@
   8. `main`에 올린 뒤: GitHub의 컴퓨터가 설치 파일과 마이작 ZIP을 만들어 릴리스 `v버전`에 올립니다(4분쯤). `tools/release/release.sh status`로 릴리스가 나왔는지, 올라간 파일이 시험한 것과 같은지, 받는 주소가 열리는지 봅니다. 릴리스가 나오지 않으면 받는 주소는 앞 버전을 가리키니, Actions의 기록을 보고 고쳐서 다시 올립니다
 - **설치 파일과 마이작 ZIP은 GitHub 릴리스에 있습니다** (이 판의 주인이 정함, 1.100.0 뒤(12월 24일), 1.100.1부터): 주인의 말 "릴리스로 옮기기", "GitHub이 올리게 하기". 클라우드 세션은 릴리스를 만들 수 없어서(403) `main`에 새 버전이 올라오면 `.github/workflows/release.yml`이 `tools/release/release.sh`로 만들어 올립니다.
   - 받는 주소(늘 가장 새 버전): <https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07-Setup.exe>, <https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07-myzak.zip>
-  - 시험한 파일과 바이트까지 같을 때만 올라갑니다. 그래서 `godot/music/`에 새 곡을 더하면 Godot가 만든 `.import` 파일도 함께 커밋합니다(그 안에 난수가 있음. 다른 폴더의 것은 난수가 없어서 넣지 않아도 됨).
+  - 시험한 파일과 바이트까지 같을 때만 올라갑니다. 그래서 `godot/music/`에 새 곡을 더하면 Godot가 만든 `.import` 파일도 함께 커밋합니다(그 안에 고유 번호가 있음). 글꼴(`godot/fonts/`)의 것도 저장소에 있습니다(1.101.0: 글자를 더한 글꼴의 번호가 GitHub에서 달라져 첫 릴리스가 멈췄음). 다른 폴더의 것은 넣지 않아도 됩니다: `build_godot.sh`가 만들기 전에 지우고 새로 만듭니다.
   - `download/Yarr07-Setup.exe/`와 `download/Yarr07-myzak.zip/`은 옛 주소로 온 사람을 릴리스로 보내는 쪽입니다. 지우지 않습니다.
 - 기능을 바꾸면 `godot/README.md`의 해당 부분도 함께 고칩니다(버전 번호와 "이 판의 주인이 정함" 같은 출처를 적는 기존 방식 그대로).
 
