@@ -62,6 +62,8 @@ void skin(vec4 at, vec4 by, inout vec3 p, inout vec3 n, inout vec3 t) {
 	t = normalize(vec3(dot(r0.xyz, t), dot(r1.xyz, t), dot(r2.xyz, t)));
 }
 vec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), s)); }
+// (the ship's blue light and the game's tone curve take the gold out of yellow: how much of each is put back, measured on the owner's film of her in a ship)
+const vec3 WAX_IN = vec3(1.04, 0.70, 0.31); const vec3 FUR_IN = vec3(1.08, 0.715, 0.46); const vec3 GOLD_IN = vec3(1.02, 0.77, 0.56);
 """
 
 ## her head's roundness, and her mouth on it (tools/queen/model.py's lips_at, the same sums): lips from corner to corner, their
@@ -99,6 +101,7 @@ uniform float fine = 1.0;                // (near: the grain in leather and wood
 uniform float heat = 0.0;                // the spearhead and the gems aglow
 uniform float wet = 0.0;                 // honey on her lips
 uniform float flash = 0.0;               // a hit's warm glow
+uniform float aura = 0.0;                // the honey's strength in her: green light along her edges
 uniform vec3 fill = vec3(0.10, 0.12, 0.16);   // the light of the place on her from all round, for what mirrors it
 $BONES
 $ALBEDO
@@ -132,16 +135,16 @@ vec4 round3(sampler2D s, vec3 p, vec3 n) { vec3 w = pow(abs(n), vec3(6.0)); w /=
 void fragment() {
 	vec3 base = vec3(0.5); float rough = 0.5; float metal = 0.0; float spec = 0.5; float ao = COLOR.g; vec3 emis = vec3(0.0); float mirror = 1.0; vec3 soft = vec3(0.0); vec3 vn = NORMAL;
 	if (kind == BODICE) { vec4 z = texture(noise_tex, rp.xy * 2.1); base = vec3(0.0052, 0.0050, 0.0048) * (0.9 + 0.3 * z.b); rough = 0.40 + 0.05 * z.g; }
-	else if (kind == BELT) { base = lin(vec3(0.900, 0.705, 0.140)); base = mix(base * vec3(0.72, 0.52, 0.30), base, smoothstep(0.35, 0.95, ao)); rough = 0.42; soft = vec3(0.050, 0.030, 0.002); }
+	else if (kind == BELT) { base = lin(vec3(0.900, 0.705, 0.140)) * WAX_IN; base = mix(base * vec3(0.72, 0.52, 0.30), base, smoothstep(0.35, 0.95, ao)); rough = 0.42; soft = vec3(0.052, 0.022, 0.0008); }
 	else if (kind == STING) { base = vec3(0.0075, 0.0072, 0.0085); rough = 0.24 + 0.08 * texture(noise_tex, vec2(atan(rp.z, rp.x) * 0.6, rp.y * 0.7)).r; }
 	else if (kind == GLOVE) {
 		base = lin(vec3(0.905, 0.895, 0.885)); rough = 0.62; soft = vec3(0.022, 0.020, 0.019); base *= mix(vec3(0.80, 0.77, 0.76), vec3(1.0), smoothstep(0.3, 0.9, ao));
 		if (fine > 0.5) { vec4 z = round3(noise_tex, rp * 9.0, rn); vec4 y = round3(noise_tex, rp * 3.1 + 0.4, rn); vn = bumped(NORMAL, VERTEX, (z.g * 0.00030 + z.r * 0.00016 + y.b * 0.00030) * length(MODEL_MATRIX[0].xyz)); base *= 0.95 + 0.07 * z.g; }
 	}
-	else if (kind == GOLD) { vec4 z = texture(noise_tex, vec2(lp.x * 3.0, lp.y * 0.5)); base = lin(vec3(0.905, 0.735, 0.285)); rough = 0.27 + 0.10 * z.r; metal = 0.82; soft = vec3(0.045, 0.026, 0.004); }
+	else if (kind == GOLD) { vec4 z = texture(noise_tex, vec2(lp.x * 3.0, lp.y * 0.5)); base = lin(vec3(0.905, 0.735, 0.285)) * GOLD_IN; rough = 0.27 + 0.10 * z.r; metal = 0.82; soft = vec3(0.047, 0.020, 0.0022); }
 	else if (kind == GEM) {   // cut glass: dark, deep, a light running over its faces as she turns
 		vec3 v = normalize(VIEW); float f = pow(1.0 - clamp(dot(v, NORMAL), 0.0, 1.0), 3.0); base = mix(lin(vec3(0.33, 0.29, 0.05)), lin(vec3(0.60, 0.53, 0.13)), COLOR.b) * 0.8; rough = 0.08; spec = 0.9; float s = fract(dot(reflect(-v, NORMAL), vec3(3.1, 4.3, 2.7)) + COLOR.b); emis = vec3(0.34, 0.28, 0.04) * (0.10 + 0.9 * smoothstep(0.72, 0.98, s)) * 0.30 + vec3(0.25, 0.22, 0.08) * f;
-		emis += vec3(3.4, 2.3, 0.62) * heat;
+		emis += vec3(2.4, 0.80, 0.07) * heat;
 	}
 	else if (kind == WOOD) {
 		float a = lp.x; float y = lp.y; vec4 g = texture(noise_tex, vec2(a * 0.32, y * 0.16 + 0.3)); vec4 f = texture(noise_tex, vec2(a * 1.9 + g.b * 0.25, y * 0.24)); vec4 k = texture(noise_tex, vec2(a * 0.16 + 0.5, y * 0.55));
@@ -149,9 +152,9 @@ void fragment() {
 		base = mix(lin(vec3(0.335, 0.215, 0.140)), lin(vec3(0.635, 0.465, 0.330)), line * 0.85 + 0.12 * k.g); rough = 0.62 - 0.12 * line; spec = 0.35; if (fine > 0.5) vn = bumped(NORMAL, VERTEX, line * 0.0009 * length(MODEL_MATRIX[0].xyz));
 		if (abs(rn.y) > 0.9) base = mix(lin(vec3(0.36, 0.24, 0.16)), lin(vec3(0.60, 0.44, 0.31)), 0.5 + 0.5 * sin(length(rp.xz - vec2(-1.3, 0.0)) * 900.0));
 	}
-	else if (kind == RED) { vec4 z = texture(noise_tex, rp.xy * 1.7); base = lin(vec3(0.735, 0.090, 0.095)) * (0.94 + 0.10 * z.b); rough = 0.27 + 0.08 * z.b; soft = vec3(0.030, 0.0, 0.0); emis = mix(vec3(3.6, 1.5, 0.22), vec3(4.2, 3.4, 1.9), heat) * heat * (0.25 + 0.75 * smoothstep(0.62, 1.15, lp.y)); }
-	else if (kind == HIVE) { vec4 z = round3(noise_tex, rp * 2.3, rn); base = mix(lin(vec3(0.62, 0.395, 0.06)), lin(vec3(0.925, 0.755, 0.205)), smoothstep(0.25, 0.92, ao)) * (0.95 + 0.09 * z.b); rough = 0.36 + 0.07 * z.b; soft = vec3(0.085, 0.045, 0.004); }
-	else if (kind == HANDLE) { base = lin(vec3(0.93, 0.665, 0.130)); rough = 0.34; soft = vec3(0.08, 0.035, 0.002); }
+	else if (kind == RED) { vec4 z = texture(noise_tex, rp.xy * 1.7); base = lin(vec3(0.735, 0.090, 0.095)) * (0.94 + 0.10 * z.b); rough = 0.27 + 0.08 * z.b; soft = vec3(0.030, 0.0, 0.0); emis = mix(vec3(2.4, 0.46, 0.02), vec3(4.2, 2.0, 0.24), heat) * heat * (0.25 + 0.75 * smoothstep(0.62, 1.15, lp.y)); }
+	else if (kind == HIVE) { vec4 z = round3(noise_tex, rp * 2.3, rn); base = mix(lin(vec3(0.62, 0.395, 0.06)), lin(vec3(0.925, 0.755, 0.205)), smoothstep(0.25, 0.92, ao)) * WAX_IN * (0.95 + 0.09 * z.b); rough = 0.36 + 0.07 * z.b; soft = vec3(0.088, 0.032, 0.0012); }
+	else if (kind == HANDLE) { base = lin(vec3(0.93, 0.665, 0.130)) * WAX_IN; rough = 0.34; soft = vec3(0.083, 0.025, 0.0006); }
 	else if (kind == EYE) {
 		int i = COLOR.b > 0.5 ? 0 : 1; vec3 d = normalize(rp - eye_c[i]); vn = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(dot(bones[15].xyz, d), dot(bones[16].xyz, d), dot(bones[17].xyz, d), 0.0)).xyz);   // (5: her head's three rows)
  vec3 q = vec3(dot(d, eye_b[i][0]), dot(d, eye_b[i][1]), dot(d, eye_b[i][2]));
@@ -162,9 +165,9 @@ void fragment() {
 		float el = asin(clamp(q.y / max(length(q.yz), 0.001), -1.0, 1.0)); float up = i == 0 ? eyes.z : eyes.w; float sh = mix(0.42, 1.0, smoothstep(0.0, 0.42, up - el + 0.05)); base *= sh * mix(0.6, 1.0, ao);   // (the lid's shade on it)
 		rough = 0.05; spec = 0.6; soft = white * 0.06 * sh * smoothstep(0.9, 1.1, r);
 		vec3 v = normalize(VIEW); vec3 l = normalize(vec3(-0.40, 0.52, 0.76)); float h = dot(vn, normalize(v + l)); vec3 l2 = normalize(vec3(0.55, -0.35, 0.75)); emis = vec3(1.25, 1.25, 1.3) * smoothstep(0.9920, 0.9945, h) * sh + vec3(0.05, 0.08, 0.10) * smoothstep(0.965, 1.0, dot(vn, normalize(v + l2)));
-		float k = eyes.y; if (k > 0.0) { base = mix(base, vec3(0.9, 0.8, 0.5), k); emis = mix(emis, mix(vec3(5.2, 3.0, 0.72), vec3(7.5, 6.6, 4.6), smoothstep(1.15, 0.15, r)) * (0.9 + 0.2 * z.b), k); }
+		float k = eyes.y; if (k > 0.0) { base = mix(base, vec3(0.12, 0.03, 0.0), k); soft *= 1.0 - k; mirror = 1.0 - 0.7 * k; emis = mix(emis, mix(vec3(1.25, 0.36, 0.022), vec3(3.6, 1.75, 0.16), smoothstep(1.10, 0.35, r)) * (0.82 + 0.36 * z.b) * mix(1.0, 0.62, exp(-pow((r - 0.98) / 0.07, 2.0))), k); }
 	}
-	else if (kind == LIDS) { vec3 z = texture(fur_tex, lp / 0.115).rgb; float w = lp.y / 0.1392; base = mix(lin(vec3(0.915, 0.745, 0.215)), lin(vec3(0.965, 0.850, 0.390)), 0.5 * z.r) * mix(vec3(1.0), vec3(0.84, 0.72, 0.54), smoothstep(0.24, 0.44, w) * COLOR.b) * (0.95 + 0.14 * (z.g - 0.5)); rough = 0.80; spec = 0.2; mirror = 0.25; ao = mix(1.0, ao, 0.35); soft = vec3(0.045, 0.026, 0.004); }
+	else if (kind == LIDS) { vec3 z = texture(fur_tex, lp / 0.115).rgb; float w = lp.y / 0.1392; base = mix(lin(vec3(0.915, 0.745, 0.215)), lin(vec3(0.965, 0.850, 0.390)), 0.5 * z.r) * FUR_IN * mix(vec3(1.0), vec3(0.84, 0.72, 0.54), smoothstep(0.24, 0.44, w) * COLOR.b) * (0.95 + 0.14 * (z.g - 0.5)); rough = 0.80; spec = 0.2; mirror = 0.25; ao = mix(1.0, ao, 0.35); soft = vec3(0.048, 0.019, 0.0018); }
 	else if (kind == LINER) { base = vec3(0.0045); rough = 0.42; mirror = 0.7; }
 	else if (kind == BROW) { vec4 z = round3(noise_tex, rp * 11.0, rn); base = vec3(0.0095, 0.0085, 0.0080) * (0.7 + 0.8 * z.g); rough = 0.55; if (fine > 0.5) vn = bumped(NORMAL, VERTEX, (z.g * 0.0011 + z.r * 0.0008) * length(MODEL_MATRIX[0].xyz)); }
 	else if (kind == LIP) { float s = lp.x; vec4 z = texture(noise_tex, vec2(s * 1.6, lp.y * 0.10)); base = mix(lin(vec3(0.300, 0.270, 0.050)), lin(COLOR.b > 0.5 ? vec3(0.500, 0.455, 0.125) : vec3(0.585, 0.540, 0.170)), smoothstep(0.02, 0.24, lp.y)) * (0.92 + 0.12 * z.r); rough = 0.36 + 0.08 * z.r; ao = smoothstep(0.0, 0.16, lp.y) * 0.6 + 0.4; soft = vec3(0.012, 0.010, 0.001);
@@ -181,7 +184,7 @@ void fragment() {
 	float so = clamp(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);
 	emis += (hall_at(d, wp, rough) + fill * (0.75 + 0.45 * d.y)) * (f0 * brdf.x + brdf.y) * so * mirror;
 	emis += soft * fill * 4.0 * (0.6 + 0.4 * n.y) * ao;   // (light that goes in and comes out again: her gloves, the wax, the rubber)
-	emis += vec3(0.319, 0.1, 0.033) * flash;
+	emis += vec3(0.319, 0.1, 0.033) * flash + vec3(0.05, 0.80, 0.10) * (aura * pow(1.0 - nv, 4.0) * (0.75 + 0.5 * texture(noise_tex, vec2(rp.x * 0.9 + rp.z, rp.y * 0.7 - TIME * 0.35)).r));
 	EMISSION = albedo_of(emis);
 }
 """
@@ -196,7 +199,7 @@ uniform sampler2D fur_tex : filter_linear_mipmap, repeat_enable;     // how high
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float layers = 16.0;
 uniform vec3 blow = vec3(0.0);           // which way the air lays her fur as she flies (her own frame, 0..1)
-uniform float flash = 0.0;
+uniform float flash = 0.0; uniform float aura = 0.0;
 uniform vec3 fill = vec3(0.10, 0.12, 0.16);
 uniform vec3 eye_c[2]; uniform mat3 eye_b[2]; uniform vec4 open = vec4(0.54, 0.47, -0.63, -0.63); uniform float slant = 0.0;   // (how high each upper lid stands, and each lower one: nothing of her head between them; and how far they are turned)
 $BONES
@@ -227,7 +230,7 @@ void fragment() {
 	float far = clamp(lod / 5.0, 0.0, 1.0);
 	if (t > 0.001 && (f.r < t * mix(1.0, 0.52, far) || len < 0.0015)) discard;
 	if (way == 1 && rp.z > 0.05) {   // the eyes: nothing of her head between the lids
-		int i = rp.x > 0.0 ? 0 : 1; vec3 q = rp - eye_c[i]; float zf = dot(q, eye_b[i][2]); if (zf > 0.0 && dot(q, q) < 0.0225) { float sl = i == 0 ? -slant : slant; vec3 ea = eye_b[i][0] * cos(sl) + eye_b[i][1] * sin(sl); vec3 eu = eye_b[i][1] * cos(sl) - eye_b[i][0] * sin(sl); float el = atan(dot(q, eu), zf); float ac = max(abs(dot(q, ea)) / length(q) - 0.70, 0.0) / 0.205; float k = sqrt(max(1.0 - ac * ac, 0.0)); if (el < open[i] * k - 0.02 && el > open[i + 2] * k + 0.02) discard; }   // (rounded off to the corners)
+		int i = rp.x > 0.0 ? 0 : 1; vec3 q = rp - eye_c[i]; float zf = dot(q, eye_b[i][2]); if (zf > 0.0 && dot(q, q) < 0.0225) { float sl = i == 0 ? -slant : slant; vec3 ea = eye_b[i][0] * cos(sl) + eye_b[i][1] * sin(sl); vec3 eu = eye_b[i][1] * cos(sl) - eye_b[i][0] * sin(sl); float el = atan(dot(q, eu), zf); float sd = dot(q, ea) / length(q); float ac = max(abs(sd) - ((sd > 0.0) == (i == 0) ? 0.67 : 0.70), 0.0) / 0.205; float k = sqrt(max(1.0 - ac * ac, 0.0)); if (el < open[i] * k - 0.02 && el > open[i + 2] * k + 0.02) discard; }   // (rounded off to the corners, the outer one a little sooner)
 	}
 	if (way == 1 && rp.z > 0.1) {   // the mouth: nothing of her head across it when it opens
 		vec3 q = rp - SKULL; float s = (q.x - m0.x) / (q.x > m0.x ? m0.z : m0.w);
@@ -242,14 +245,14 @@ void fragment() {
 	if (c == 1) { base = mix(vec3(0.0018, 0.0017, 0.0017), vec3(0.0150, 0.0145, 0.0140), h * h) * (1.0 + 0.9 * own); rim = vec3(0.10, 0.105, 0.11); }
 	else {
 		base = mix(lin(vec3(0.690, 0.470, 0.070)), lin(vec3(0.930, 0.755, 0.215)), smoothstep(0.0, 0.55, h)); base = mix(base, lin(vec3(0.975, 0.870, 0.440)), smoothstep(0.45, 1.0, h) * 0.75);
-		base *= 1.0 + mix(0.10, 0.34, clamp(len / 0.014, 0.0, 1.0)) * own + 0.10 * tuft + 0.08 * (z.b - 0.5); base.g *= 1.0 + 0.06 * own;
+		base *= FUR_IN * (1.0 + mix(0.10, 0.34, clamp(len / 0.014, 0.0, 1.0)) * own + 0.10 * tuft + 0.08 * (z.b - 0.5)); base.g *= 1.0 + 0.06 * own;
 		if (way == 1) { vec3 q = (rp - SKULL - vec3(0.0, -0.096, 0.335)) / vec3(0.034, 0.026, 0.05); base *= mix(vec3(1.0), vec3(0.80, 0.62, 0.42), exp(-dot(q, q)) * 0.75); }   // (her nose, browner beneath)
-		rim = vec3(0.60, 0.42, 0.10);
+		rim = vec3(0.64, 0.31, 0.046);
 	}
 	float ao = COLOR.g * mix(c == 1 ? 0.40 : 0.56, 1.0, smoothstep(0.0, 0.62, h)); float nv = clamp(dot(NORMAL, normalize(VIEW)), 0.0, 1.0);
 	ALBEDO = albedo_of(base); ROUGHNESS = 0.85; AO = ao; AO_LIGHT_AFFECT = 0.72;
 	vec3 n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; vec3 e = rim * fill * (pow(1.0 - nv, 2.0) * 1.5 * h * (0.65 + 0.35 * n.y)) * ao;   // (light caught in the fuzz along her edges)
-	EMISSION = albedo_of(e + vec3(0.319, 0.1, 0.033) * flash);
+	EMISSION = albedo_of(e + vec3(0.319, 0.1, 0.033) * flash + vec3(0.05, 0.80, 0.10) * (aura * pow(1.0 - nv, 3.8) * (c == 1 ? 1.1 : 0.75) * (0.35 + 0.65 * h)));
 }
 void light() {   // (fur: the light goes a little round it, and through its edge from behind)
 	float nl = dot(NORMAL, LIGHT); float w = clamp((nl + 0.30) / 1.30, 0.0, 1.0); float r = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0); float b = clamp(dot(-LIGHT, VIEW) * 0.5 + 0.5, 0.0, 1.0);
@@ -262,7 +265,7 @@ const WING_SHADER := """
 shader_type spatial;
 render_mode cull_disabled, depth_draw_never, diffuse_lambert_wrap, specular_schlick_ggx, shadows_disabled;
 uniform sampler2D noise_tex : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 fill = vec3(0.10, 0.12, 0.16); uniform float glow = 0.0; uniform vec4 bend = vec4(0.0);   // (how far its tip lags the beat; twisted)
+uniform vec3 fill = vec3(0.10, 0.12, 0.16); uniform float glow = 0.0; uniform float aura = 0.0; uniform vec4 bend = vec4(0.0);   // (how far its tip lags the beat; twisted)
 uniform float ghost = 0.0;
 $BONES
 $ALBEDO
@@ -276,8 +279,13 @@ void fragment() {
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); vec3 v = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz); float nv = clamp(abs(dot(n, v)), 0.0, 1.0);
 	if (kind == 0) { base = mix(lin(vec3(0.74, 0.62, 0.42)), lin(vec3(0.905, 0.880, 0.845)), smoothstep(0.02, 0.42, u)) * (0.94 + 0.10 * y.b); a = mix(0.80, 0.56, smoothstep(0.0, 0.5, u)) + 0.10 * (1.0 - COLOR.a) + 0.05 * (z.b - 0.5); a = mix(a, 0.95, pow(1.0 - nv, 3.0)); }
 	else { base = lin(kind == 1 ? vec3(0.735, 0.635, 0.480) : vec3(0.80, 0.72, 0.60)); a = 0.96; rough = 0.42; }
-	a *= 1.0 - ghost; ALBEDO = albedo_of(base); ROUGHNESS = rough; SPECULAR = 0.4; ALPHA = a; BACKLIGHT = base * 0.55;
-	vec3 e = (hall_at(reflect(-v, n), wp, rough) + fill * 0.7) * (0.035 + 0.5 * pow(1.0 - nv, 5.0)) + base * fill * 0.55; EMISSION = albedo_of(e + vec3(1.6, 1.0, 0.25) * glow * (0.2 + 0.8 * u));
+	a *= 1.0 - ghost; ALBEDO = albedo_of(base); ROUGHNESS = rough; SPECULAR = 0.4; BACKLIGHT = base * 0.55;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALPHA = a;
+#else
+	ALPHA = pow(a, 2.05);   // (Forward+ mixes light, not what is shown of it: as clear against the dark as the web's)
+#endif
+	vec3 e = (hall_at(reflect(-v, n), wp, rough) + fill * 0.7) * (0.035 + 0.5 * pow(1.0 - nv, 5.0)) + base * vec3(0.33, 0.265, 0.175) * (dot(fill, vec3(1.0)) * 2.6); EMISSION = albedo_of(e + vec3(1.6, 1.0, 0.25) * glow * (0.2 + 0.8 * u) + vec3(0.02, 0.26, 0.035) * aura * (0.15 + 0.85 * u));
 }
 """
 
@@ -404,6 +412,7 @@ static func warm(r: Rig) -> Array:
 		for w in 4: what.push_back([_wing[i][w], r.wings[w], r.wings[w].layers])
 	var l := RhinoArt.tiny(what)
 	for i in 3: l.push_back(r.tiny_fur(i))   # (her fur is drawn in layers: its own way of drawing)
+	if r.fx != null and r.e != null: r.fx.warm(r.e.pos)
 	Snd.hum_ready(); return l
 
 class Rig:
@@ -455,6 +464,12 @@ class Rig:
 		if f != flash_on:
 			flash_on = f
 			for m: ShaderMaterial in [skin, fur]: m.set_shader_parameter("flash", 1.0 if f else 0.0)
+
+	func aura(k: float) -> void:   # (the green of the honey's strength, 0..1)
+		if k == aura_k: return
+		aura_k = k
+		for m: ShaderMaterial in [skin, fur, wings[0].material_override, wings[1].material_override, wings[2].material_override, wings[3].material_override]: m.set_shader_parameter("aura", k)
+	var aura_k := 0.0
 
 	## where she is in the ship, for what shines on her (DroneArt.HALL_GLSL), and the light from all round
 	func _hall(first := false) -> void:
@@ -634,7 +649,7 @@ class Rig:
 		if act == "charge" and T > GO - 0.35: var w: Vector3 = (e.k.dash.at - p).normalized() if T < GO else e.k.dash.v; dy = -asin(clampf(w.y, -0.9, 0.9)) * smoothstep(GO - 0.35, GO, T)   # (her spear along the way she goes)
 		pit = lerpf(pit, dy, 1.0 - exp(-h * 14.0)); body.rotation = Vector3(pit, tw, 0.0)
 		put(); show_face(); _balls()
-		if fx != null: fx.step(dt, self, cam)
+		if fx != null: fx.step(dt, self)
 	const HOVER_K := [[0.0, "hover", "smirk"], [1.0, "hover", "smirk"]]
 	var pit := 0.0
 
@@ -705,6 +720,9 @@ class Rig:
 		lean_v += Vector2(l.z * 46.0 * high, -l.x * 40.0 * high) * k; tail_v += Vector2(-l.z * 60.0, l.x * 40.0) * k * (0.4 if high > 0.0 else 1.0); swing_v += Vector2(l.z, -l.x) * 1.6 * k; feel_v += Vector2(rng.randf_range(-90, 90), rng.randf_range(-60, 60)) * (2.0 if weak else 1.0)
 		return at
 	func fired() -> void: pass
+	## her wings' hum (Robots._hum): the sound, how loud, how high; none once she is shot down
+	func voice() -> Array: return [] if how != "" else ["queen_wings", 1.0, 1.0]
+	func where() -> Vector3: return e.pos
 
 	## a point of hers (a bone's own frame, by where it lies at rest) out in the world; the spearhead; the hive's mouth and the way out of it; her lips
 	func out_at(b: int, p := Vector3.ZERO) -> Vector3: return body.global_transform * (g[b] * p)
@@ -727,7 +745,7 @@ class Rig:
 		how = "down"; fell_t = 0.0; act = ""; glow(""); var push: Vector3 = (dir as Vector3) if dir != null else Vector3.ZERO; push.y = 0.0; var sc: float = e.scale; var B := body.global_transform; var R := B.basis.orthonormalized(); var c := cos(e.yaw); var s := sin(e.yaw); var v := Vector3(vel.x * c + vel.z * s, vel.y, -vel.x * s + vel.z * c).limit_length(6.0)
 		loose = 7; pieces.clear()
 		var her := Piece.new(); her.p = B.origin; her.b = R; her.v = v * 0.6 + push * 2.6 + Vector3(0, 2.3, 0); her.w = Vector3.UP.cross(push).normalized() * 2.6 + Vector3(0, rng.randf_range(-1.4, 1.4), 0) if push.length() > 0.1 else R.x * -2.4; her.k2 = 0.22 * sc * sc; her.snd = "queen_down"
-		her.pts = [[Vector3(0, 0.60, 0.05), 0.33], [Vector3(0, 0.0, 0), 0.20], [Vector3(0, -0.72, 0), 0.37], [Vector3(0.58, 0.0, 0.1), 0.06], [Vector3(-0.58, 0.0, 0.1), 0.06]]; pieces.push_back(her)
+		her.pts = [[Vector3.ZERO, 0.32], [Vector3.ZERO, 0.23], [Vector3.ZERO, 0.36], [Vector3.ZERO, 0.24], [Vector3.ZERO, 0.075], [Vector3.ZERO, 0.075]]; pieces.push_back(her); _lies()
 		for i in 3:
 			var t := B * g[[SPEAR, HIVE, CROWN][i]]; var q := Piece.new(); q.p = t.origin; q.b = t.basis.orthonormalized(); q.snd = ["queen_spear", "queen_pot", "queen_crown"][i]; q.v = v * 0.5 + push * [1.2, 1.6, 2.4][i] + Vector3(rng.randf_range(-0.8, 0.8), [2.4, 1.8, 4.2][i], rng.randf_range(-0.8, 0.8)) + R.x * [-1.5, 1.6, 0.0][i]; q.w = Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized() * [3.0, 4.0, 9.0][i]; q.k2 = [0.36, 0.030, 0.020][i] * sc * sc
 			q.pts = [[[Vector3(0, -0.92, 0), 0.03], [Vector3(0, 1.15, 0), 0.03], [Vector3(0.09, 0.80, 0), 0.02], [Vector3(-0.09, 0.80, 0), 0.02], [Vector3(0, 0.1, 0), 0.03]], [[Vector3(0, 0.0, 0), 0.235], [Vector3(0, 0.12, 0), 0.19], [Vector3(0, -0.14, 0), 0.19], [Vector3(0, 0.36, 0), 0.03]], [[Vector3(0.17, 0, 0), 0.02], [Vector3(-0.17, 0, 0), 0.02], [Vector3(0, 0, 0.17), 0.02], [Vector3(0, 0, -0.17), 0.02], [Vector3(0.12, 0.20, 0.1), 0.03], [Vector3(-0.12, 0.20, -0.1), 0.03]]][i]; pieces.push_back(q)
@@ -738,6 +756,7 @@ class Rig:
 	func fall(dt: float, cam: Transform3D) -> void:
 		if how == "": return
 		tick += 1; clock += dt; fell_t += dt; shade(); near(cam.origin.distance_to(pieces[0].p)); var h := clampf(dt, 0.0, 0.06); var sc: float = e.scale; var n := ceili(h / 0.012)
+		_lies()
 		for i in n: for q: Piece in pieces: _drop(q, h / n, sc)
 		var end := clampf((float(e.dead_t) - 4.0) / 0.7, 0.0, 1.0); end = end * end * (3.0 - 2.0 * end)   # (at the last she is gone in a glitter)
 		e.g.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * sc), pieces[0].p); var hs := maxf(0.001, 1.0 - end); body.transform = Transform3D(pieces[0].b.scaled(Vector3.ONE * hs), Vector3.ZERO); var inv := body.global_transform.affine_inverse()
@@ -749,8 +768,11 @@ class Rig:
 		beat_k *= exp(-h * 3.4); beat_t += h * 13.0 * beat_k * TAU
 		for i in 4: beat[i] = lerpf(0.45, sin(beat_t - (0.75 if i > 1 else 0.0)) * 0.4, clampf(beat_k, 0.0, 1.0)); var m: ShaderMaterial = wings[i].material_override; m.set_shader_parameter("ghost", 0.2 * beat_k); m.set_shader_parameter("bend", Vector4.ZERO)
 		see(Vector2.ZERO, Vector2.ZERO); put(); show_face()
-		if fx != null: fx.step(dt, self, cam)
+		if fx != null: fx.step(dt, self)
 	func her_speed() -> float: return (pieces[0] as Piece).v.length()
+	## what of her meets the floor, where her limbs have it now: her head, her chest, the two halves of her abdomen, her hands
+	func _lies() -> void:
+		var P: Array = (pieces[0] as Piece).pts; P[0][0] = g[HEAD] * (SKULL - QueenArt.rest[HEAD]); P[1][0] = g[TORSO].origin; P[2][0] = g[ABD1] * (Vector3(0, -0.72, 0) - QueenArt.rest[ABD1]); P[3][0] = g[ABD2] * (Vector3(0, -1.0, 0) - QueenArt.rest[ABD2]); P[4][0] = g[ARM + A_HAND] * Vector3(0.06, 0, 0); P[5][0] = g[ARM + A_N + A_HAND] * Vector3(-0.06, 0, 0)
 	## one of them falling, h seconds on: it strikes the floor where its lowest point does, and rolls or tips over from there
 	func _drop(q: Piece, h: float, sc: float) -> void:
 		if q.still > 0.35: return

@@ -63,7 +63,7 @@ func _hum(dt: float) -> void:
 	if _hum_t <= 0.0:
 		_hum_t = 0.1; var l := []
 		for e: Enemies.Foe in en.list + en.dying:
-			if e.art is DroneArt.Rig and not e.art.voice().is_empty(): l.push_back([hum_level(e.art.where().distance_to(Snd.listener)) * hum_clear(e) * (1.25 if _hum_of.has(e) else 1.0) + (1.0 if e.art.how != "" else 0.0), e])
+			if (e.art is DroneArt.Rig or e.art is QueenArt.Rig) and not e.art.voice().is_empty(): l.push_back([hum_level(e.art.where().distance_to(Snd.listener)) * hum_clear(e) * (1.25 if _hum_of.has(e) else 1.0) + (1.0 if e.art.how != "" else 0.0), e])
 		if l.is_empty() and _hum_of.is_empty(): _hum_t = 0.5; return
 		l.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0]); var loud := l.slice(0, Snd.HUM).filter(func(q: Array) -> bool: return q[0] > 0.01).map(func(q: Array): return q[1])
 		_hum_of.resize(Snd.HUM); _hum_d.resize(Snd.HUM); _hum_c.resize(Snd.HUM)
@@ -162,7 +162,7 @@ func build(e: Enemies.Foe, type: String) -> void:
 				var a := (i / 6.0) * TAU + 0.5; var lp := _grp(e.g, Vector3(cos(a) * 0.24, 0.1, sin(a) * 0.24)); lp.rotation_order = EULER_ORDER_YXZ; lp.rotation.y = -a
 				_kmesh(lp, "s_mine_leg", [[0.3, 0.04, 0.05, 0.15, 0, 0, "3a4150"], [0.04, 0.22, 0.04, 0.3, -0.1, 0, "2a2f3a"]]); e.k.cl.push_back(lp)
 			e.parts = [_part(Vector3(0, 0.12, 0), 0.3)]; e.eye_h = 0.3; e.bar_y = 0.7
-		"gdrone": _bees().build_queen(e)   # the queen bee drone: crown, spear, hive (BeeArt's model, Bees' ways)
+		"gdrone": _bees().build_queen(e)   # the queen bee drone: crown, spear, hive (QueenArt's model, Bees' ways)
 		"mbee": _bees().build_drone(e)   # her drone bees: helmeted archers
 		"mite": _mite().build(e)   # 응애's giant robot (MiteArt's model, Mite's ways)
 		"babymite": _mite().build_baby(e)

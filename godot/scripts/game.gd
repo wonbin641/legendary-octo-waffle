@@ -197,8 +197,9 @@ func begin(stage_: int) -> void:
 	var tiny: Array = []; var kinds := {}
 	for e in enemies.list:
 		if e.art == null or kinds.has(e.type): continue
-		kinds[e.type] = true   # (the rhinos' and the zebras' shaders and meshes made ready now, not at the first sight of one, 1.98.0, 1.99.0; stage 4's drones' likewise, and their bursts', (다음 버전))
+		kinds[e.type] = true   # (the rhinos' and the zebras' shaders and meshes made ready now, not at the first sight of one, 1.98.0, 1.99.0; stage 4's drones' likewise, and their bursts', and the queen bee's, (다음 버전))
 		if e.type == "droneA": tiny.append_array(DroneArt.warm(e.art)); enemies.robots.boom().warm(e.pos)
+		elif e.type == "gdrone": tiny.append_array(QueenArt.warm(e.art))
 		else: tiny.append_array(ZebraArt.warm(e.art) if e.type == "zebra" else RhinoArt.warm(e.art))
 	if enemies.list.any(func(e: Enemies.Foe) -> bool: return Blood.of(e)):   # (1.99.0: and their blood, not at the first shot)
 		var b := fx.blood_ready(enemies); b.stage(world.lab != null, Safari.WATER if world.safari != null else null); tiny.append_array(b.warm())
