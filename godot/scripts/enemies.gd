@@ -439,13 +439,16 @@ func _down(e: Foe, dir) -> void:
 	e.down_n += 1   # (each time it drops: its blood is a new pool each time, ZombieArt)
 	e.fall_dir = 1.0
 	if dir != null: e.fall_dir = 1.0 if sin(e.yaw) * dir.x + cos(e.yaw) * dir.z > 0.0 else -1.0
-	# where the body is once it lies flat, for bullets: along the fall direction, just off the ground
-	e.down_parts = e.parts.map(func(p): return {"o": Vector3(p.o.x, maxf(0.16, p.o.y * 0.12 + 0.08), e.fall_dir * p.o.y * 0.99), "r": p.r * 1.05, "mult": 1.0, "weak": p.weak, "bomb": false})
+	e.down_parts = lying(e)
 	e.bar.set_color(BAR_AMBER); e.bar.reset(); HpBar.forget(e.bar)
 	Snd.play("thud", 1.0, e.pos); Snd.play("moan", 1.0, e.pos)
 	if e.zb != null: e.zb.say(1.2)
 	if e.mob != null: horde.on_down(e, dir)
 	if not down_hint and say.is_valid(): down_hint = true; say.call("쓰러진 좀비는 3초 뒤 다시 일어납니다 · 그 안에 한 번 더 쏘거나, 머리를 맞혀 잡으면 끝")
+
+## where the body is once it lies flat, for bullets: along the fall direction, just off the ground
+func lying(e: Foe) -> Array:
+	return e.parts.map(func(p): return {"o": Vector3(p.o.x, maxf(0.16, p.o.y * 0.12 + 0.08), e.fall_dir * p.o.y * 0.99), "r": p.r * 1.05, "mult": 1.0, "weak": p.weak, "bomb": false})
 
 func _update_downed(e: Foe, dt: float) -> void:
 	e.down_t += dt; var t := e.down_t

@@ -120,6 +120,7 @@ func _say(c: Callable, a: Array) -> void:
 	if c.is_valid(): c.callv(a)
 func say_banner(title: String, sub: String, sec: float) -> void: _say(banner, [title, sub, sec])
 func say_feed(text: String) -> void: _say(feed, [text, 0])
+func say_red(text: String) -> void: _say(feed, [text, 0, true])
 func say_hint(text: String, sec: float) -> void: _say(hint, [text, sec])
 ## a lord of stage 6 waking (6-A's Karnok and Baal, 6-B's Inquisitor): his name, big, over a short look at him (h: his height)
 func boss_card(title: String, col: Color, at: Vector3, h: float) -> void: _say(on_card, [title, col, at, h])
@@ -581,7 +582,7 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 		if kills % 3 == 0: _heal_due = true   # every third of them leaves a health potion where it fell (over the lava: the next one does)
 		if _heal_due and not e.boss and Phys.ground_at(e.pos.x, e.pos.y + 0.6, e.pos.z, 0.2) > world.altar.lava_y + 0.5: _heal_due = false; loot.drop("hp", e.pos.x, e.pos.z, e.pos.y)
 	var left := goal - kills - calm; var S: Dictionary = STAGES[stage]
-	if not e.boss and (left == 50 or left == 25 or left == 10): _say(banner, ["%d%s 남음" % [left, S.unit], "화살표가 남은 적 쪽을 가리킵니다" if (left == 10 and Store.ship(stage) in ["", "corr"]) else "가방 " + Store.won(Store.save.money), 1.8])
+	if not e.boss and (left == 50 or left == 25 or left == 10): _say(banner, ["%d%s 남음" % [left, S.unit], ("화살표 쪽에 있습니다 · 벽 바로 밑은 양쪽 초소에서 보입니다" if world.rampart != null else "화살표가 남은 적 쪽을 가리킵니다") if (left == 10 and Store.ship(stage) in ["", "corr"]) else "가방 " + Store.won(Store.save.money), 1.8])
 	if kills + calm >= goal and goal > 0: finish()
 
 ## a broken crate: a health potion (10% of max health); in the zombie village, where there is no health, always an antidote instead
@@ -772,6 +773,7 @@ func revive() -> void:
 	_jet_was = false
 	var feet := player.pos
 	enemies.coin_push(feet, CONT_PUSH, CONT_REEL, CONT_STUN)
+	if cont_why == "breach" and world.rampart != null: world.rampart.horde.forgive()   # (2-1: the wall had fallen; it holds a while longer, (다음 버전))
 	fx.revive_burst(feet, 0.45 if bool(Store.settings.get("flashLess", false)) else 1.0)   # (번쩍임 줄이기: its light dimmer, as the screen's flashes are)
 	Snd.play("coin_revive", 1.0, null, true); Snd.buzz(160); player.shake = maxf(player.shake, 0.25)
 	_say(feed, ["코인 사용 · 남은 코인 %d개" % Store.coins(), 0])

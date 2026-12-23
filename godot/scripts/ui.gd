@@ -5,7 +5,7 @@ extends Control
 
 const NIGHT := Color("0d1220"); const INK := Color("ece6d8"); const STEEL := Color("8f9bb0"); const SODIUM := Color("f2a33a")
 const ALARM := Color("ff5260"); const VITAL := Color("5ed6b0"); const LINE := Color(0.56, 0.61, 0.69, 0.35)
-const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵니다", 6: "오토바이 헬멧 쓴 조직원 100명 · 헬멧은 헤드샷 한 번에 벗겨짐", 5: "단검 20 · 파란 광선검 10 · 쌍광선검 · 야구방망이 · 자폭맨 · 저격 · 보스는 기관총 · 오른쪽 아래 구석에서 시작",
+const NOTE := {21: "벌판과 5 m 방벽 · 좀비 200마리가 네 번에 나눠 몰려와 서로를 밟고 쌓아 올라옴 · 벽 위 난간과 튀어나온 초소 두 곳에서 막기 · 벽 안에 20마리가 들어오면 패배 · 체력 없이 감염과 중독만 · 벽 위 상자에 해독약", 1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵니다", 6: "오토바이 헬멧 쓴 조직원 100명 · 헬멧은 헤드샷 한 번에 벗겨짐", 5: "단검 20 · 파란 광선검 10 · 쌍광선검 · 야구방망이 · 자폭맨 · 저격 · 보스는 기관총 · 오른쪽 아래 구석에서 시작",
 	2: "불타는 오두막 마을 · 좀비 100마리 · 체력 없이 감염과 중독만 · 해독약 상자는 오두막 안에만", 7: "넓은 사파리 · 5분 뒤 동물 93마리가 가운데 감시탑으로 습격 · 탑 체력 10,000", 8: "우리를 하나씩 · 앞 우리 동물을 다 잡아야 원숭이 박사가 다음 우리를 엶 · 모든 우리 방탄유리",
 	9: "아이 방 전체가 싸움터 · 장난감 100개 · 플라스틱 군인, 액션 피규어, 태엽·RC 유닛, 조립 블록 피규어",
 	17: "부엌 전체가 싸움터 · 장난감 100개 · 가스레인지 불판, 냉장고 꼭대기, 아일랜드 식탁 밑 굴, 싱크대 · 바닥을 도는 로봇 청소기 · 토스터 발사대",
@@ -3397,11 +3397,11 @@ func _layout_over() -> void:
 
 func show_result(kind: String) -> void:
 	var clear_ := kind == "clear"; var st: Dictionary = game.stats; var tag: String = Store.STAGE_TAG[game.stage]
-	(ov.stamp as Label).text = "임무 완료" if clear_ else ("감염" if kind == "zombie" else ("중독" if kind == "poison" else ("출혈" if kind == "bleed" else "작전 실패"))); (ov.stamp as Label).add_theme_color_override("font_color", VITAL if clear_ else ALARM)
+	(ov.stamp as Label).text = "임무 완료" if clear_ else ("감염" if kind == "zombie" else ("중독" if kind == "poison" else ("출혈" if kind == "bleed" else ("방벽 붕괴" if kind == "breach" else "작전 실패")))); (ov.stamp as Label).add_theme_color_override("font_color", VITAL if clear_ else ALARM)
 	var md = game.tm.mode if game.tm != null else (game.rm.mode if game.team_rm() != null else null)   # (6-1's swap mode: the stage's own sheet)
 	if md != null:   # a team match (stage 5's modes, stage 6's battles): its own stamp and title
 		(ov.stamp as Label).text = "임무 완료" if clear_ else md.lose_stamp
-	(ov.title as Label).text = (md.win_title() if clear_ else md.lose_title) if md != null else "스테이지 %s 클리어" % tag if clear_ else ("좀비가 되었습니다" if kind == "zombie" else ("독이 퍼져 쓰러졌습니다" if kind == "poison" else ("고릴라에게 짓눌렸습니다" if kind == "slam" else ("피를 너무 많이 흘렸습니다" if kind == "bleed" else "스테이지 %s · 쓰러짐" % tag))))
+	(ov.title as Label).text = (md.win_title() if clear_ else md.lose_title) if md != null else "스테이지 %s 클리어" % tag if clear_ else ("좀비가 되었습니다" if kind == "zombie" else ("독이 퍼져 쓰러졌습니다" if kind == "poison" else ("고릴라에게 짓눌렸습니다" if kind == "slam" else ("피를 너무 많이 흘렸습니다" if kind == "bleed" else ("방벽이 뚫렸습니다" if kind == "breach" else "스테이지 %s · 쓰러짐" % tag)))))
 	(ov.kills as Label).text = ("%d · %d 대 %d" % [st.kills, game.tm.score.us, game.tm.score.them]) if game.tm != null else ("%d · %d 대 %d" % [st.kills, game.rm.score("us"), game.rm.score("them")]) if game.team_rm() != null else "%d%s / %d" % [st.kills, " + 길들임 %d" % game.calm if game.calm > 0 else "", game.goal]; (ov.earn as Label).text = Store.won(st.earned); (ov.hs as Label).text = str(st.heads)
 	if game.rm != null and game.rm.mode is ModeRaid:   # (6-A: the party's demons felled, its falls, the rank)
 		var rd: ModeRaid = game.rm.mode
@@ -3446,9 +3446,12 @@ func show_result(kind: String) -> void:
 ## (the stamp and the title say which), else for the stage; none for a team match (its own sheet says how it went)
 const FAIL_TIP := {"zombie": "좀비에게 물리면 5초 안에 해독약을 써야 합니다 · 해독약 상자는 오두막 안에만 있으니 미리 모아 두세요",
 	"poison": "달려드는 좀비에게 맞으면 중독되어 8초 안에 해독약을 써야 합니다 · 달려오는 좀비부터 쓰러뜨리세요",
+	"breach": "벽 끝에 매달린 좀비부터 떨어뜨리고, 높이 쌓인 곳은 아래에 깔린 좀비를 쏘아 무너뜨리세요",
 	"slam": "고릴라가 내려찍기 전에 바닥에 고리가 나타납니다 · 고리 밖으로 피하세요",
 	"bleed": "짐승에게 물릴 때마다 10초 동안 피를 흘리고, 겹치면 더 빨리 흘립니다 · 짐승과 거리를 두고 싸우세요"}
-const STAGE_TIP := {1: "총소리를 들으면 조직원들이 몰려옵니다 · 엄폐물 뒤에서 장전하고, 한자리에 오래 서 있지 마세요",
+const WALL_TIP := {"zombie": "벽 끝에 매달린 좀비는 팔이 닿는 사람을 뭅니다 · 매달린 곳에서 한 걸음 물러나 쏘고, 물리면 5초 안에 해독약을 쓰세요",
+	"poison": "벽을 넘어온 좀비가 달려들면 중독되어 8초 안에 해독약을 써야 합니다 · 벽 안의 좀비부터 쓰러뜨리세요"}   # (2-1, (다음 버전): there are no huts there)
+const STAGE_TIP := {21: "양쪽 초소에서는 벽 바로 밑이 보입니다 · 높이 쌓인 곳부터 아래쪽을 쏘아 무너뜨리세요", 1: "총소리를 들으면 조직원들이 몰려옵니다 · 엄폐물 뒤에서 장전하고, 한자리에 오래 서 있지 마세요",
 	6: "헬멧은 머리를 한 번 맞히면 벗겨집니다 · 벗겨진 머리를 다시 노리세요",
 	5: "자폭맨은 다가오기 전에 멀리서 쓰러뜨리고, 칼과 광선검을 든 적과는 거리를 두세요",
 	7: "5분 뒤 동물들이 가운데 감시탑으로 몰려옵니다 · 그 전에 장전해 두고 탑 가까이 자리를 잡으세요",   # (1.76.0: no ammo bought in a fight, so not "탄약을 채우고")
@@ -3465,6 +3468,7 @@ const STAGE_TIP := {1: "총소리를 들으면 조직원들이 몰려옵니다 �
 	16: "적 셋을 쓰러뜨릴 때마다 물약이 나옵니다 · 높은 곳에서 떨어지지 않게 조심하세요"}
 static func fail_tip(kind: String, stage: int, team: bool) -> String:
 	if team: return ""
+	if stage == Store.ST_WALL and WALL_TIP.has(kind): return WALL_TIP[kind]
 	return FAIL_TIP.get(kind, STAGE_TIP.get(stage, ""))
 ## the result's numbers counting up: [label, from, to, how it is written, time] each, run on real time (count_tick); faster as
 ## they go (COUNT_SEC), a tick each time one shows a new number (not more than one in 50 ms), a pop as it lands. 움직임 줄이기:

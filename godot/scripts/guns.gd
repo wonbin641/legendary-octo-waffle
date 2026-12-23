@@ -175,7 +175,7 @@ var aim_at := Callable()   # (a place) -> the yaw and pitch that put the crossha
 var _cs = null; var _cs_phase := ""; var _cs_t := 0.0; var _cs_from := Vector2.ZERO; var _cs_home := Vector2.ZERO   # (yaw, pitch)
 const CS_TURN := 0.16; const CS_BACK := 0.18
 func _corpse_shot(dt: float) -> void:
-	if not corpse_shot or stage != 2: enemies.downs.clear(); _cs_phase = ""; _cs = null; return
+	if not corpse_shot or not Store.undead(stage): enemies.downs.clear(); _cs_phase = ""; _cs = null; return
 	match _cs_phase:
 		"":
 			enemies.downs = enemies.downs.filter(func(e): return _cs_lying(e))

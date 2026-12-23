@@ -85,7 +85,7 @@ func setup(st: int) -> void:
 
 ## where you start on the ship: 4-1 in the airlock, 4-2 in the corridor by the control room's door, 4-3 in the passage by the hall's
 func _lz_letter(lab: bool) -> String: return "문" if lab else (("A" if part == "corr" else "S") if stage == 4 else "H")
-func _lz_tag(lab: bool) -> String: return "출입문" if lab else ((("에어록" if part == "corr" else "시작하는 곳")) if stage == 4 else "내리는 곳")
+func _lz_tag(lab: bool) -> String: return "방어 위치" if stage == Store.ST_WALL else "출입문" if lab else ((("에어록" if part == "corr" else "시작하는 곳")) if stage == 4 else "내리는 곳")
 ## the kinds of enemy this stage has: on the ship only those of the part played
 func _kinds() -> Array:
 	var ks: Array = KINDS[stage]
@@ -253,6 +253,7 @@ func draw(ci, size: Vector2) -> void:
 		for q: Array in w.village.fires:
 			var rr := (2.0 + float(q[3]) * 2.5) * k
 			_radial(ci, Vector2(X.call(q[0]), Z.call(q[2])), rr, [[0.0, Color(1.0, 170 / 255.0, 60 / 255.0, 0.95)], [0.4, Color(1.0, 90 / 255.0, 20 / 255.0, 0.6)], [1.0, Color(1.0, 60 / 255.0, 10 / 255.0, 0.0)]])
+	if live and w.rampart != null: _rampart(ci, w.rampart, X, Z, k, u)
 	if live and stage == 7 and w.safari != null:
 		for q: Array in w.safari.trees: ci.draw_circle(Vector2(X.call(q[0]), Z.call(q[1])), float(q[3]) * k, Color(58 / 255.0, 74 / 255.0, 34 / 255.0, 0.85))
 	ci.draw_rect(Rect2(X.call(CX - H), Z.call(CZ - H), 2.0 * H * k, 2.0 * H * k), Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.5), false, 2.0 * kb)
@@ -341,6 +342,20 @@ func draw(ci, size: Vector2) -> void:
 	var rot := func(p: Vector2) -> Vector2: return pp + p.rotated(ang) * u
 	var arrow := PackedVector2Array([rot.call(Vector2(11, 0)), rot.call(Vector2(-7, 7)), rot.call(Vector2(-3, 0)), rot.call(Vector2(-7, -7))])
 	ci.draw_colored_polygon(arrow, ME); arrow.push_back(arrow[0]); ci.draw_polyline(arrow, Color("0d1220"), 1.5 * u)
+
+## 2-1 ((다음 버전)): the deck you stand on along the wall and its two nests, the wall itself, and before it how high they have
+## heaped up: the higher at a place, the further out and the redder
+const HEAP_LOW := Color("c9b48c"); const HEAP_HIGH := Color("ff3a2e")
+func _rampart(ci, rp: Rampart, X: Callable, Z: Callable, k: float, u: float) -> void:
+	for d: Array in rp.deck_rects: ci.draw_rect(Rect2(X.call(d[0]), Z.call(d[1]), (float(d[2]) - float(d[0])) * k, (float(d[3]) - float(d[1])) * k), Color("9aa3ad"))
+	var h: Horde = rp.horde
+	if h != null and h.tops.size() == Horde.NX:
+		for i in Horde.NX:
+			var t := clampf(h.tops[i] / Rampart.TOP, 0.0, 1.0)
+			if t < 0.12: continue
+			var x := (i - Horde.NX * 0.5) * Horde.CW; var d2 := (1.0 + 6.0 * t) * k
+			ci.draw_rect(Rect2(X.call(x), Z.call(0.0) - d2, Horde.CW * k + 0.5, d2), Color(HEAP_LOW.lerp(HEAP_HIGH, smoothstep(0.35, 0.95, t)), 0.75))
+	ci.draw_line(Vector2(X.call(CX - H), Z.call(0.18)), Vector2(X.call(CX + H), Z.call(0.18)), Color("e8ecf0"), maxf(2.0, 3.4 * u))
 
 ## a label with a dark edge round it, so it reads over anything
 func _tag(ci, text: String, x: float, y: float, u: float, color: Color, align := "center") -> void:
@@ -831,7 +846,7 @@ func _draw_caldera(ci, r: Rect2) -> void:
 func legend(live: bool) -> Array:
 	var lab := stage == 3 or stage == 8; var out := []
 	out.push_back(["me", "나 · 바라보는 방향", ME, ""])
-	var lz := "출입문 · 시작하는 곳" if lab else (str(SHIP_LZ.get(part, "")) if stage == 4 else ("헬기에서 내리는 곳 · 오른쪽 아래 구석" if stage == Store.ST_ARMED else ("내리는 곳" if Store.is_toy(stage) else "헬기에서 내리는 곳")))
+	var lz := "출입문 · 시작하는 곳" if lab else (str(SHIP_LZ.get(part, "")) if stage == 4 else ("헬기에서 내리는 곳 · 오른쪽 아래 구석" if stage == Store.ST_ARMED else ("내리는 곳" if Store.is_toy(stage) else ("시작하는 곳 · 방벽 위 발판" if stage == Store.ST_WALL else "헬기에서 내리는 곳"))))
 	if stage == Store.ST_ELF: lz = "시작하는 곳 · 서쪽 끝 (위 줄 왼쪽에서 아래 줄 오른쪽으로)"
 	if stage == Store.ST_ALTAR and game != null and game.rm != null:   # 6-B's team battles: the two sides, the match's marks, what the place does
 		out.push_back(["en", "우리 편", Color("5f9cff"), ""]); out.push_back(["en", "적", Color("ff5260"), ""])
@@ -878,7 +893,8 @@ func legend(live: bool) -> Array:
 	elif not toy_track().is_empty() and stage == Store.ST_TOY_KITCHEN: out.push_back(["en", "로봇 청소기 · 올라타면 함께 돎", VACUUM, ""])
 	elif not toy_track().is_empty() and stage == Store.ST_TOY_BATH: out.push_back(["en", "고무 오리 보트 · 올라타면 함께 돎", DUCK, ""])
 	elif not toy_track().is_empty(): out.push_back(["rail", "장난감 기차 · 선로", RAIL, ""])
-	if stage == 7: out.push_back(["tw", "감시탑 · 체력", Color("8a6440"), ""])
+	if stage == Store.ST_WALL: out.push_back(["en", "벽 앞에 쌓인 높이 · 붉을수록 높음", HEAP_HIGH, ""])   # (no boss here)
+	elif stage == 7: out.push_back(["tw", "감시탑 · 체력", Color("8a6440"), ""])
 	elif not Store.is_toy(stage) and part != "corr" and part != "bridge": out.push_back(["bo", "보스 · 대마법사" if stage == Store.ST_ELF else "보스", Color("ff2d3d"), ""])
 	if stage == Store.ST_ELF:   # (no crates here: what the place does instead)
 		out.push_back(["en", "달샘 · 체력 회복", Color("8ff7ea"), ""]); out.push_back(["al", "포탈 · 점선 끝으로 이동", Color("b892ff"), ""]); out.push_back(["en", "포자 버섯 · 쏘면 상승 기류", Color("a56bff"), ""])

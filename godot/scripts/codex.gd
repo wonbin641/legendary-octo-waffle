@@ -122,6 +122,8 @@ static func foes() -> Array:
 		# stage 2: zombies (no health there: a bite infects, a dash poisons)
 		{"st": ["2"], "name": Z.name, "hp": n(Z.hp), "speed": "1.3~2.0 m/s · 돌진 8.5 m/s", "arms": "없음", "dmg": "스테이지 2는 체력 대신 · 물리면 감염 (5초 안에 해독약)", "trait": "쓰러져도 3초 안에 한 번 더 쏘지 않으면 다시 일어남 · 머리를 맞혀 잡으면 머리가 터지고 다시 일어나지 못함 · 일어나기 전에 처치하면 돈 1.5배", "skill": "체력 30% 이하에서 한 번 돌진 · 맞으면 중독 (8초 안에 해독약)", "pay": 1000},
 		{"st": ["2"], "boss": 1, "name": B2.name, "hp": n(B2.hp), "speed": "1.7 m/s · 폭주 ×1.9 · 돌진 13 m/s", "arms": "없음", "dmg": "물리면 감염 · 돌진에 맞으면 2초 기절", "trait": "보스 · 보물상자", "skill": "체력 절반에서 폭주 (빨갛게 변하고 빨라짐) · 5~8초마다 돌진", "pay": 20000},
+		# stage 2-1, the wall ((다음 버전)): the two hundred (Horde)
+		{"st": ["2-1"], "name": "몰려오는 좀비", "hp": n(Horde.HP), "speed": "달리기 4.4~6.4 m/s · 벽 안에서는 2.1~3.0 m/s · 돌진 8.5 m/s", "arms": "없음", "dmg": "물리면 감염 (5초 안에 해독약) · 벽 끝에 매달려서도 팔이 닿는 사람을 묾", "trait": str(Horde.COUNT) + "마리가 " + str(Horde.WAVES.size()) + "번에 나눠 몰려와 서로를 밟고 5 m 방벽을 올라옴 · 아래에 깔린 좀비를 쏘면 위의 좀비들이 무너져 떨어짐 · 죽은 좀비는 벽 아래에 쌓여 다음 좀비의 발판이 됨 · 몸을 맞고 쓰러지면 3초 뒤 한 번만 다시 일어남 · 벽 안에 " + str(Horde.BREACH) + "마리가 들어오면 패배", "skill": "벽을 넘은 뒤에는 스테이지 2의 좀비와 같음: 체력 30%가 되면 한 번 돌진 (중독)", "pay": 1000},
 		# stage 3, 3-1 and 3-2: animals
 		animal.call("zebra", ALL3, {"dmg": "없음", "trait": "싸우지 않음 · 맞으면 옆 얼룩말과 함께 지그재그로 달아남 · 3-1에서는 감시탑 둘레를 맴돌며 방해", "skill": "바닥에서 바로 올라탈 수 있음 (탈것 1단계)"}),
 		animal.call("buffalo", ALL3, {"dmg": "들이받기 " + beast.call("buffalo") + " + 3초 기절 + " + BLEED, "trait": "무리 지어 다님" + siege.call("buffalo"), "skill": "발을 구른 뒤 일직선 돌진 · 비스듬한 벽은 타고 미끄러짐"}),

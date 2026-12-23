@@ -125,6 +125,11 @@ static func crowd() -> ArrayMesh:
 ## what is before it, bent under those on top of it, climbing, reaching up the wall, hanging from its top, going over it,
 ## falling, lying
 const IDLE := 0; const RUN := 1; const PUSH := 2; const CRUSH := 3; const CLIMB := 4; const REACH := 5; const HANG := 6; const HAUL := 7; const FLAIL := 8; const LIE := 9
+## what the two hundred wear: most of them stage 2's brown shirt and blue trousers, the rest whatever they had on
+const SHIRTS := ["6e4824", "6e4824", "5e4a36", "68675f", "50543a", "63302a", "8a8474", "434c56"]
+const TROUSERS := ["0a3e66", "0a3e66", "2c3a48", "36373a", "5a5140", "463829"]
+static func dye(from_: Color, to: String) -> Vector3:   # (the tint that turns one colour into another)
+	var a := from_.srgb_to_linear(); var b := Color(to).srgb_to_linear(); return Vector3(b.r / a.r, b.g / a.g, b.b / a.b)
 const CROWD_R := [4.5, 12.0, 42.0]   # (the horde's own bounds for the four meshes: there are two hundred of them)
 ## the ways they lie: the first is how stage 2's have always lain (the head turned one way or the other); each bone's turn
 const LIES := [
@@ -936,7 +941,7 @@ void fragment() {
 
 ## the dead of stage 2-1 ((다음 버전), Horde.Corpses): a body baked as it lies (LIES[v]), with its head or without, for a MultiMesh:
 ## the corners moved by the bones once, here, where they lay at rest kept in CUSTOM0 and 1 for the shader's patterns
-static var _dead := {}; static var _dead_mat: ShaderMaterial = null
+static var _dead := {}; static var _dead_mat := {}
 static func dead_mesh(v: int, headless: bool) -> ArrayMesh:
 	var key := v * 2 + int(headless)
 	if _dead.has(key): return _dead[key]
@@ -967,23 +972,23 @@ static func dead_mesh(v: int, headless: bool) -> ArrayMesh:
 	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); _dead[key] = am
 	return am
 
-## their one material: the living body's shader, with no bones to move and each one's own colours from its place in the
-## MultiMesh (INSTANCE_CUSTOM: the shirt, the skin, the stains, how pale the trousers)
-static func dead_mat() -> ShaderMaterial:
-	if _dead_mat != null: return _dead_mat
+## their material (without a head: the blood run down from the neck): the living body's shader, with no bones to move and each
+## one's own colours from its place in the MultiMesh (INSTANCE_CUSTOM: the shirt, the skin, the stains, the trousers and how pale)
+static func dead_mat(headless: bool) -> ShaderMaterial:
+	if _dead_mat.has(headless): return _dead_mat[headless]
 	var c := BODY_SHADER; var tints := ""
-	for q: Array in [["skin_tint", ""], ["shirt_tint", ""], ["pants_tint", ""]]: c = c.replace("uniform vec3 %s = vec3(1.0);" % q[0], "varying flat vec3 %s;" % q[0])
-	c = c.replace("uniform vec3 seed = vec3(0.0);", "varying flat vec3 seed;").replace("uniform float popped = 0.0;", "varying flat float popped;").replace("uniform vec4 bones[54];", "")
-	for i in SHIRT_TINT.size(): var t: Vector3 = SHIRT_TINT[i]; tints += "	if (abs(INSTANCE_CUSTOM.x - %d.0) < 0.5) shirt_tint = vec3(%f, %f, %f);\n" % [i, t.x, t.y, t.z]
-	for i in SKIN_TINT.size(): var t: Vector3 = SKIN_TINT[i]; tints += "	if (abs(INSTANCE_CUSTOM.y - %d.0) < 0.5) skin_tint = vec3(%f, %f, %f);\n" % [i, t.x, t.y, t.z]
+	for q: String in ["skin_tint", "shirt_tint", "pants_tint"]: c = c.replace("uniform vec3 %s = vec3(1.0);" % q, "varying flat vec3 %s;" % q)
+	c = c.replace("uniform vec3 seed = vec3(0.0);", "varying flat vec3 seed;").replace("uniform vec4 bones[54];", "")
+	for q: Array in [["x", "shirt_tint", SHIRTS.map(func(h: String) -> Vector3: return dye(C_SHIRT, h))], ["y", "skin_tint", SKIN_TINT], ["w", "pants_tint", TROUSERS.map(func(h: String) -> Vector3: return dye(C_PANTS, h))]]:
+		for i in (q[2] as Array).size(): var t: Vector3 = q[2][i]; tints += "	if (abs(floor(INSTANCE_CUSTOM.%s + 0.01) - %d.0) < 0.5) %s = vec3(%f, %f, %f);\n" % [q[0], i, q[1], t.x, t.y, t.z]
 	var a := c.find("void vertex() {"); var b := c.find("void fragment() {")
 	c = c.substr(0, a) + """void vertex() {
 	rp = CUSTOM0.xyz; rn = CUSTOM1.xyz; reg = UV.x; grp = UV.y; ao = COLOR.a; wet = UV2.x; part = UV2.y;
-	seed = vec3(INSTANCE_CUSTOM.z, INSTANCE_CUSTOM.z * 0.7 + 1.3, INSTANCE_CUSTOM.z * 0.4 + 2.1); popped = 0.0; pants_tint = vec3(INSTANCE_CUSTOM.w); shirt_tint = vec3(1.0); skin_tint = vec3(1.0);
-""" + tints + "}\n" + c.substr(b)
+	seed = vec3(INSTANCE_CUSTOM.z, INSTANCE_CUSTOM.z * 0.7 + 1.3, INSTANCE_CUSTOM.z * 0.4 + 2.1); pants_tint = vec3(1.0); shirt_tint = vec3(1.0); skin_tint = vec3(1.0);
+""" + tints + "	pants_tint *= fract(INSTANCE_CUSTOM.w + 0.01) * 2.0;\n}\n" + c.substr(b)
 	c = c.replace("stencil_mode write, compare_always, 2;   // (people take no moon shadow: MoonShadow.UNSHADOWED, as the old body's material)", "")   # (lying still, they take the sun's shadow as the ground does)
-	_dead_mat = ShaderMaterial.new(); _dead_mat.shader = Shader.new(); _dead_mat.shader.code = c % ["", Gfx.ALBEDO_GLSL]; _dead_mat.set_shader_parameter("noise_tex", RaceArt.noise_tex())
-	return _dead_mat
+	var m := ShaderMaterial.new(); m.shader = Shader.new(); m.shader.code = c % ["", Gfx.ALBEDO_GLSL]; m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); m.set_shader_parameter("popped", 2.0 if headless else 0.0); _dead_mat[headless] = m
+	return m
 
 ## the pool of blood under a downed zombie's head: dark, wet, its edge uneven (cut out, so the fog lies over it as it lies
 ## over the ground)
@@ -1033,8 +1038,8 @@ static func make(e, parent: Node3D, rag: int, rot: int) -> Rig:
 	r.mi.custom_aabb = AABB(Vector3(-1.2, -0.4, -1.2), Vector3(2.4, 2.8, 2.4))   # (what the bones can reach, lying down too)
 	r.mat = ShaderMaterial.new(); r.mat.shader = shader()
 	r.mat.set_shader_parameter("noise_tex", RaceArt.noise_tex())
-	r.shirt = clampi(rag, 0, SHIRT_TINT.size() - 1); r.tone = clampi(rot, 0, SKIN_TINT.size() - 1); r.pants = r.rng.randf_range(0.8, 1.15)
-	r.mat.set_shader_parameter("shirt_tint", SHIRT_TINT[r.shirt]); r.mat.set_shader_parameter("pants_tint", Vector3(1.0, 1.0, 1.0) * r.pants)
+	r.shirt = clampi(rag, 0, SHIRT_TINT.size() - 1); r.tone = clampi(rot, 0, SKIN_TINT.size() - 1)
+	r.mat.set_shader_parameter("shirt_tint", SHIRT_TINT[r.shirt]); r.mat.set_shader_parameter("pants_tint", Vector3(1.0, 1.0, 1.0) * r.rng.randf_range(0.8, 1.15))
 	r.tint = SKIN_TINT[r.tone]; r.mat.set_shader_parameter("skin_tint", r.tint)
 	r.mat.set_shader_parameter("seed", Vector3(r.rng.randf() * 10.0, r.rng.randf() * 10.0, r.rng.randf() * 10.0))
 	r.mat.set_shader_parameter("holes", holes(r.rng))
@@ -1239,6 +1244,10 @@ class Rig:
 				rot[b] = rot[b].lerp(target, k2)
 			hip = hip.lerp(Vector3.ZERO, k2)
 		if mix > 0.0: _blend(dt)   # (one of the horde just over the wall: out of what it was at there)
+
+	## its clothes, one of the two hundred's ((다음 버전))
+	func dress(a: int, b: int, pale: float) -> void:
+		shirt = a; pants = b + pale * 0.5; mat.set_shader_parameter("shirt_tint", ZombieArt.dye(ZombieArt.C_SHIRT, ZombieArt.SHIRTS[a])); mat.set_shader_parameter("pants_tint", ZombieArt.dye(ZombieArt.C_PANTS, ZombieArt.TROUSERS[b]) * pale)
 
 	## what one of the horde is at now ((다음 버전)): from how it was, over t s
 	func turn(a: int, t := 0.25) -> void:

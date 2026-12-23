@@ -193,7 +193,7 @@ func draw(ci) -> void:
 	# ---- over the view ----
 	_wind(ci, s, c)
 	_glow(ci, "hurt", hurt_t * 2.2 * flash_k)
-	if g.stage != 2 and pct < 35.0 and not (g.rm != null and pl.out): _glow(ci, "low", (0.55 + sin(t * 6.0) * 0.25 * flash_k) * (1.0 - pct / 35.0) + 0.2)
+	if not Store.undead(g.stage) and pct < 35.0 and not (g.rm != null and pl.out): _glow(ci, "low", (0.55 + sin(t * 6.0) * 0.25 * flash_k) * (1.0 - pct / 35.0) + 0.2)
 	var inf := g.infected; var poi := g.poison_t > 0.0; var T := 0.0
 	if inf or poi:
 		T = minf(g.infect_t, g.poison_t) if (inf and poi) else (g.infect_t if inf else g.poison_t)
@@ -269,7 +269,7 @@ func draw(ci) -> void:
 	var bottom := 12.0 if touch else 18.0; var vw := minf(200.0, s.x * 0.4) if touch else minf(280.0, s.x * 0.42); var vx := 16.0
 	var items := _items(touch, g); var iy := s.y - bottom
 	if not items.is_empty(): iy -= 20.0
-	if g.stage == 2:   # the village has no health: the antidotes you carry
+	if Store.undead(g.stage):   # the village has no health (nor has the wall, (다음 버전)): the antidotes you carry
 		var y0 := iy - 34.0
 		var lw := _t(ci, f_mono, "해독약", vx, y0 + 18, 10, STEEL); var nw := _t(ci, f_mono, str(g.antidotes), vx + lw + 8, y0, 34, Color("9be88f")); _t(ci, f_mono, "개", vx + lw + nw + 16, y0 + 18, 10, STEEL)
 	else:
@@ -391,6 +391,8 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 			lb = "다음 우리"; txt = "%d번 · %s" % [nc.n, ("보스 " + Game.BOSS[3].name) if nc.boss else "%s %d마리" % [Animals.ANIMALS[nc.type].name, alive]]
 			sec = (("버튼을 누르는 중" if lab.reach == nc else "앞 우리 %d마리 남음" % mini(99, lab.wait_left(nc))) if nc.held else "%d초" % ceili(maxf(0.0, nc.open_at - lab.t)))
 			soon = not nc.held and nc.open_at - lab.t <= 3.0
+	var hd: Horde = m.world.rampart.horde if m.world.rampart != null and not g.ended else null
+	if hd != null: lb = "벽 안"; txt = "좀비"; sec = "%d / %d" % [hd.inside(), hd.limit]; soon = hd.inside() >= hd.limit / 2   # (2-1, (다음 버전): how many have got in, and how many it takes for the wall to fall)
 	var lines: Array = [[lb, txt, sec, soon, dial]] if lb != "" else []
 	if g.tm != null and not g.ended: lines = g.tm.mode.hud_lines()
 	for L: Array in lines:
@@ -398,6 +400,7 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 		if L.size() > 4 and float(L[4]) >= 0.0: _dial(ci, Vector2(x0 + 11.0, y + 9.0), 9.0 * pulse, float(L[4]), L[3]); dx = 26.0   # (the savanna's time to the stampede: a dial, 1.71.0)
 		var lx := _t(ci, f_mono, L[0], x0 + dx, y + 5, 10, SODIUM); var tx := _t(ci, f_bold, L[1], x0 + dx + lx + 8, y + 1, 13, INK)
 		_t(ci, f_mono, L[2], x0 + dx + lx + tx + 16, y - 2, int(18 * pulse), ALARM if L[3] else SODIUM); y += 22.0
+	if hd != null: y = _heaped(ci, x0, maxf(total, 230.0), y, hd)
 	var an: Animals = m.enemies.animals
 	if an.bleed_t > 0.0:   # bleeding: how many wounds and how long they keep going
 		y += 4.0; var bt := "출혈 ×%d" % an.bleed_n; var bw := _w(f_bold, bt, 12) + 10.0
@@ -414,6 +417,26 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 	for p: Array in pops:   # money from a kill drops out under the box and fades
 		var k: float = p[1] / 1.2; _t(ci, f_mono, p[0], x0 + total - 4, pop_y + 6 + 24.0 * k, 13, Color(SODIUM, 1.0 - k), "right")
 	return y
+
+## 2-1 ((다음 버전)): how high they stand against the wall all along it, as you would see it from behind: left to right, the wall's
+## top the line over the strip. White till they near the top, red from there on, one that hangs from the edge right up to it
+## and beating; the mark under it is where you are along the wall
+const HEAP_H := 20.0
+func _heaped(ci, x0: float, w: float, y: float, hd: Horde) -> float:
+	var lw := _t(ci, m.f_mono, "벽 앞 높이", x0, y + 8, 10, STEEL); var r := Rect2(x0 + lw + 8.0, y + 5.0, w - lw - 8.0, HEAP_H)
+	ci.draw_rect(r, Color(NIGHT, 0.72)); var a := PackedVector2Array(); var col := PackedColorArray(); var b := int((Horde.NX - 2.0 * Rampart.END / Horde.CW) * 0.5); var n := Horde.NX - b * 2
+	var beat := 0.7 + 0.3 * sin(m.time * PI / 0.25)
+	for i in n:
+		var c := i + b; var h := maxf(hd.tops[c], hd.tops[Horde.NX + c]) / Rampart.TOP; var up: bool = hd.edge[c] != 0
+		if up: h = 1.0
+		if h < 0.02: continue
+		var x := r.position.x + (i + 0.5) * r.size.x / n; a.push_back(Vector2(x, r.end.y)); a.push_back(Vector2(x, r.end.y - r.size.y * minf(h, 1.0)))
+		col.push_back(Color(ALARM, beat) if up else Color(INK, 0.8).lerp(ALARM, clampf((h - 0.5) / 0.3, 0.0, 1.0)))
+	if not a.is_empty(): ci.draw_multiline_colors(a, col, r.size.x / n + 0.3)
+	ci.draw_line(r.position, Vector2(r.end.x, r.position.y), Color(INK, 0.75), 1.5); ci.draw_line(Vector2(r.position.x, r.end.y), r.end, LINE, 1.0)
+	var px: float = r.position.x + r.size.x * clampf((m.player.pos.x + Rampart.END) / (2.0 * Rampart.END), 0.0, 1.0)
+	ci.draw_colored_polygon(PackedVector2Array([Vector2(px, r.end.y + 1.0), Vector2(px + 4.5, r.end.y + 7.0), Vector2(px - 4.5, r.end.y + 7.0)]), INK)
+	return r.end.y + 9.0
 
 ## the kill track (1.71.0, from the bar under the whole box): ten cells along the bottom of the kill cell, under its number, each a
 ## tenth of the goal and filling as you go; the cell just filled flashes white a pixel taller for SEG_FLASH (the skill's
@@ -497,7 +520,7 @@ static func vitals_rect(ins: Array) -> Rect2: return Rect2(70.0 + float(ins[0]),
 func _vitals_touch(ci, g: Game, pl: Player, pct: float) -> float:
 	var r := vitals_rect(m.safe_in); var f_mono: Font = m.f_mono; var f_bold: Font = m.f_bold; var x0 := r.position.x + 10.0
 	ci.draw_style_box(_round_box(), r)
-	if g.stage == 2:
+	if Store.undead(g.stage):
 		var nw := _t(ci, f_mono, str(g.antidotes), x0, r.position.y + 3, 20, Color("9be88f"), "left", false); _t(ci, f_mono, "해독약", x0 + nw + 6, r.position.y + 12, 11, STEEL, "left", false)
 		_t(ci, f_bold, "상자를 부수면 나옵니다" if g.antidotes == 0 else "감염되면 쓰세요", x0, r.position.y + 28, 11, STEEL, "left", false)
 	else:
