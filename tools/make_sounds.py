@@ -1654,7 +1654,7 @@ def creep(seed, g, dur, r0, r1, f0, f1):
         if t >= dur: return out
         f = f0 * (f1 / f0) ** (t / dur) * rng.uniform(0.8, 1.25); a = g * rng.uniform(0.3, 1.0) * (0.4 + 0.6 * t / dur)
         out.append(struck(f, [(1.0, 1.0, 0.006), (1.63, 0.5, 0.004)], 0.03, 0.4 * a, t, 0.0004)); k += 1
-        if k % 3 == 0: out.append(NO(seed + 20 + k, 0.004, 'highpass', 6000, 5000, 0.8, 0.5 * a, t))
+        if k % 3 == 0: out.append(NO(seed + k // 3, 0.004, 'highpass', 6000, 5000, 0.8, 0.5 * a, t))
 def warble(dur, f0, f1, rate, depth, g, d=0.0, rise=0.05, parts=((1.0, 1.0), (2.0, 0.3), (3.0, 0.1))):
     """a flying saucer's hum: a tone sliding f0 -> f1 that wavers"""
     return sung(dur, lambda t: f0 * (f1 / f0) ** (t / dur) * (1.0 + depth * math.sin(2 * math.pi * rate * t)), lambda t: g * min(1.0, t / rise, (dur - t) / 0.12), parts, d)
@@ -1759,7 +1759,7 @@ KITCHEN_FOES.update({**takes('toy_k_whoosh', rush, (9120, 0.34, 260, 1250, 1.2),
     # water on ice: it grows, creaking
     'toy_k_freeze': lambda: creep(9600, 1.1, 0.75, 45.0, 190.0, 1900.0, 5200.0) + [struck(NOTE(m), [(1.0, 1.0, 0.14), (2.76, 0.4, 0.06), (5.4, 0.15, 0.02)], 0.5, 0.17, d, 0.004) for m, d in ((88, 0.12), (91, 0.3), (95, 0.47), (100, 0.62))] + creak(30, 60, 0.35, 0.3, 0.4, ((520.0, 1.0, 0.006), (1250.0, 0.5, 0.003))),
     'toy_k_melt': lambda: steam(9640, 0.6, 0.32, 0.01, 0.16) + drops(9644, 0.5, ((0.12, 0.9, 700), (0.22, 0.7, 880), (0.31, 0.8, 620), (0.43, 0.5, 990), (0.55, 0.4, 760))) + [sung(0.45, lambda t: 2100 * math.exp(-t / 0.5), fade(0.45, 0.01, 0.15), ((1.0, 0.1), (1.5, 0.05)))],
-    **takes('toy_k_icebreak', lambda s, h: knock(s, 1.7, of('ice', 0.7 * h), (0.025, 4200.0, 2600.0, 2.0)) + knock(s + 1, 1.2, of('ice', 1.05 * h), (0.014, 5600.0, 4200.0, 1.2), 0.02) + thud(s + 2, 0.45, 190, 100, 0.08) + pieces(s + 3, 'ice', 24, 0.04, 0.75, 0.85, 0.45, 1.3) + crackle(s + 4, 0.5, 90.0, 0.5, 0.0, 5200.0), (9650, 1.0), (9656, 1.1)),
+    **takes('toy_k_icebreak', lambda s, h: knock(s, 1.7, of('ice', 0.7 * h), (0.025, 4200.0, 2600.0, 2.0)) + knock(s + 1, 1.2, of('ice', 1.05 * h), (0.014, 5600.0, 4200.0, 1.2), 0.02) + thud(s + 2, 0.45, 190, 100, 0.08) + pieces(s + 3, 'ice', 24, 0.04, 0.75, 0.85, 0.45, 1.3) + crackle(s + 4, 0.5, 90.0, 0.5, 0.0, 5200.0), (9650, 1.0), (9655, 1.1)),
     # ---- 9 the dipping birds ----
     # its beak in the glass: four swallows
     'toy_k_drink': lambda: [x for k, d in enumerate((0.0, 0.21, 0.4, 0.57)) for x in (bloop(165 + 14 * k, 340 + 34 * k, 0.12, 0.85 - 0.08 * k, d), NO(9660 + k, 0.03, 'bandpass', 900, 600, 0.9, 0.5, d), struck(1.0, [(1480.0 + 60 * k, 1.0, 0.03)], 0.15, 0.05, d + 0.02, 0.004))] + [bubbles(9665, 34, lambda r: 0.03 + 0.7 * r.random(), 1.0, 4.0, 0.16)],
