@@ -112,6 +112,7 @@
     - 스테이지 3·3-1·3-2의 얼룩말(1.99.0; 모습·걸음·몸짓·안장·소리·맞는 공, `zebraart.gd`): `run.tscn -- --only=zebra`, `fight.tscn`의 `-- --one="fight 3"`·`"fight 7"`·`"fight 8"`, 타는 모습을 바꾸면 `"view3 places"`도. 코뿔소와 함께 쓰는 것(`RhinoArt`의 셰이더 조각, 그늘, `tiny`)을 바꾸면 `--only=rhino,zebra,blood`. 모양이나 줄무늬를 바꾸면 `tools/zebra/build.sh`로 다시 만듭니다(주인의 영상 둘이 있어야 함, `tools/zebra/README.md`).
     - 동물의 피(1.99.0; `blood.gd`, `fx.gd`의 `blood`): `run.tscn -- --only=blood`, 위의 스테이지 3 싸움 셋. 소리를 바꾸면 `node godot/tests/web_sound.js`도.
     - 하늘(돔의 크기와 자리, `world.gd`의 `SKY_K`; 1.98.0)과 안개·그늘·반투명한 것의 셰이더(`gfx.gd`의 `FOG_SHADER`·`SHOWN_GLSL`·`SKY_BACK`, `aoview.gd`), 카메라가 보는 거리(`World.FAR`): `run.tscn -- --only=sky`와 `aim.tscn -- --only=sky`를 두 렌더러로(`opengl3`, `vulkan`; 1.99.1). 대규모 시험에서도 `vulkan`의 `--only=sky`를 `--only=fplus`와 따로 돌립니다. Forward+의 연기만 볼 때는 `--only=fplus --room=smoke`(1.99.1).
+    - 스테이지 4의 드론 A((다음 버전); 모습·비행 몸짓·떨어지고 터지는 모션·이펙트·소리, `droneart.gd`·`droneboom.gd`): `run.tscn -- --only=drone`, `aim.tscn -- --only=drone`(두 렌더러 다: opengl3와 vulkan), `fight.tscn -- --one="fight 4"`. 소리를 바꾸면 `node godot/tests/web_sound.js`도. 모양이나 칠을 바꾸면 `tools/drone/build.sh`로 다시 만듭니다(사진 없이도 됨, `tools/drone/README.md`).
     - 3인칭과 주인공(카메라, 두 모델과 몸짓, 손에 든 무기의 자리, 주인공 화면): `run.tscn -- --only=view3`, `fight.tscn`의 `-- --one="view3 camera"`·`"view3 hands"`·`"view3 keys"`·`"view3 places"`와 봇이 3인칭으로 싸우는 `"third 1"`·`"third 2"`·`"third 4"`·`"third 9"`, `aim.tscn -- --only=view3`, `touch.tscn -- --only=view3`(1.95.0). 총이나 장난감 총의 모양·재장전을 바꾸면 `"view3 hands"`(손이 총에 붙어 있는지)도 돌립니다.
     - 스테이지 1·1-1·1-2의 모습과 발자국: `run.tscn -- --only=ultra,steps`(1.85.0). 동료 응애: `run.tscn -- --only=pal`. 결과 화면의 작은 줄: `--only=replay`.
     - 총·조준·사격·게임패드: `aim.tscn`. 터치 화면: `touch.tscn`.
@@ -119,7 +120,7 @@
     - 관련된 묶음에 선택지가 없으면 그 시험을 통째로 돌리거나 선택지를 더합니다.
   - 돌린 시험과 건너뛴 시험, 그리고 그렇게 고른 까닭(중간 숫자, 바로 전 버전이 대규모 시험을 돌렸는지)을 보고서의 "확인한 것"에 적습니다.
 - 주요 명령(자세한 목록은 `godot/README.md`의 "만들기와 시험"):
-  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 410개, 4분쯤)
+  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 428개, 4분쯤)
   - `godot --headless --path godot res://tests/fight.tscn` (자동 플레이; 한 판만은 `-- --one="fight 5"`)
   - `xvfb-run ... res://tests/touch.tscn`, `res://tests/aim.tscn` (진짜 창 필요)
   - `node godot/tests/web_sound.js`, `(cd server && npm test)`
@@ -155,6 +156,7 @@
     | A | 솔로 슈팅 게임 FPS | session_01Kp9ZNfHKKobtXCs89apwEj | 2026년 11월 7일 ~ 12월 6일 |
     | B | 스테이지5 기차 경로 변경 | session_01Kp9ZNhnbGpidhnYuQazbVY | 12월 6일 ~ 12월 22일 |
     | C | 야르07 세번째 세션(완성도 높이기) | session_01Kp9ZNga79SaHbShc4kcPTK | 12월 22일부터 |
+    | C-ㄱ (보조) | 드론A 3D 모델 및 폭파 이펙트 | session_01Kp9ZNfsuShovsmupeKmxwa | 12월 23일부터(스테이지 4) |
     | ㄱ (메타) | GitHub 저장소 점검 | session_01Kp9ZNfzusaBeXQe3GAG6xP | 12월 2일부터(메타 세션은 12월 23일부터) |
 
   - 새 세션은 첫 답을 쓰기 전에 기호를 받아 이 표에 자기 줄을 더합니다(제목과 id는 `get_session`으로 봄; 그 세션의 첫 커밋에 넣음).
