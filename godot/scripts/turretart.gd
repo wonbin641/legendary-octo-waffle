@@ -514,3 +514,33 @@ static func make(team: String, k := 1.0, fx: Fx = null) -> Rig:
 static func _part(parent: Node3D, m: Mesh, mt: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mt; parent.add_child(mi)
 	return mi
+
+# ---------------- what goes with it, in stage 6 (RealmLook) and at the 주인공's side (HeroTower) ----------------
+## a missile's motor as it flies (v: its way): its flame, and the smoke it leaves behind it
+static func trail(fx: Fx, at: Vector3, v: Vector3) -> void:
+	if fx == null: return
+	var back := -v.normalized() * 0.28
+	fx.glow(at + back, back * 4.0, 0.12, 0.24, 0.05, Color(1.0, 0.72, 0.3, 0.9)); fx.glow(at + back * 2.0, Vector3(0, 0.25, 0), 0.7, 0.14, 0.42, Color(0.75, 0.76, 0.8, 0.3))
+## ...bursting: small, for one of them does what a rifle's shot does (k: the turret's size)
+static func burst(fx: Fx, at: Vector3, k: float) -> void:
+	if fx == null: return
+	fx.glow(at, Vector3.ZERO, 0.1, 0.9 * k, 0.3, Color(1.0, 0.82, 0.5, 0.95)); fx.sparks(at, 6, [1.0, 0.75, 0.35], 4.0); fx.puff(at, 2, 0.35, 0.45)
+	for i in 5: fx.glow(at, Vector3(randf_range(-1, 1), randf_range(-0.2, 1), randf_range(-1, 1)).normalized() * 2.6, 0.28, 0.34 * k, 0.06, Color(1.0, 0.5, 0.15, 0.85), 0.0, 3.0)
+## a stroke of the hammer on it (at) that gave it `back` of its health: sparks off the plate it struck, runes of light running
+## up all of it (foot: where it stands, k: its size)
+static func mend(fx: Fx, foot: Vector3, k: float, at: Vector3, back: float) -> void:
+	if fx == null: return
+	fx.sparks(at, 12 if back > 0.0 else 5, [1.0, 0.8, 0.4], 4.5)
+	fx.glow(at, Vector3.ZERO, 0.14, 0.7, 0.2, Color(1.0, 0.86, 0.5, 0.95))
+	if back <= 0.0: return
+	for i in 14: var a := i * TAU / 14.0; fx.glow(foot + Vector3(cos(a) * 1.55 * k, randf_range(0.2, 1.0), sin(a) * 1.55 * k), Vector3(0, randf_range(2.6, 4.4), 0), 0.7, 0.2, 0.04, Color(1.0, 0.78, 0.32, 0.9), 0.0, 0.6)
+## the steam along the rim of its wall (c: its middle, r: how far out), now and then
+static func steam(fx: Fx, c: Vector3, r: float, dt: float) -> void:
+	if fx == null or randf() >= dt * 12.0: return
+	var a := randf() * TAU; fx.glow(c + Vector3(cos(a) * r, randf_range(0.2, 2.0), sin(a) * r), Vector3(0, 0.6, 0), 0.8, 0.5, 0.8, Color(0.9, 0.97, 1.0, 0.3))
+## the wall itself: half a ball of thin steam, a metre across its middle either way (scaled to how far it reaches)
+const WALL := Color(0.72, 0.9, 1.0, 0.2)
+static func wall() -> MeshInstance3D:
+	var s := SphereMesh.new(); s.radius = 1.0; s.height = 1.0; s.is_hemisphere = true; s.radial_segments = 20; s.rings = 8
+	var m := Gfx.unlit(WALL, false); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := MeshInstance3D.new(); mi.mesh = s; mi.material_override = Gfx.see_through(m); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return mi

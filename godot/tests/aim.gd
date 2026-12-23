@@ -97,7 +97,7 @@ func _ready() -> void:
 	if only == "view3": await _view3_check()
 	if only == "sky": await _sky_check()   # (to be run with both renderers: the full run, opengl3, has it too, but the flaw it was made for was Forward+'s)
 	if only == "drone": await _drone_check()
-	if only == "law": await _law_check()
+	if only == "law": await _law_check(); await _forge_check()
 	if only == "fplus":   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's bathroom's, 1.89.0, and 5-3's living room's and its television's light, 1.90.0)
 		if room in ["", "smoke"]: await _fplus_check()   # (--room=smoke: this one alone, 1.99.1; the whole block takes 13 minutes here)
 		await _rooms_glare(room)
@@ -141,6 +141,7 @@ func _ready() -> void:
 	await _sky_check()   # (1.99.1: the sky from the edges of the wide maps)
 	await _drone_check()   # (1.100.0: stage 4's 드론 A drawn, after them all)
 	await _law_check()   # (1.101.0: the elf's scope, after them all)
+	await _forge_check()   # ((다음 버전): the dwarf's giant turret and hammer, drawn)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -1301,6 +1302,44 @@ func _law_check() -> void:
 	await _pad_tap(JOY_BUTTON_LEFT_SHOULDER); await _game(0.5); pad.push_back(FarScope.say(lens.now)); pad.push_back(G.cur); _pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0); await _game(0.7); await _pad_tap(JOY_BUTTON_RIGHT_SHOULDER); await _game(0.9); pad.append_array([lens.on, G.cur])
 	check("...let go of, the camera is as it was; a pad's LT looks through it, RB and LB turn it a notch in and out, and change guns again once LT is let go of", off == [false, true, true, true] and pad == [true, "×5.0", "×4.0", "rifle", false, "pistol"], [off, pad])
 	_draws(true); main.to_menu(); Store.save = keep; Store.persist(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
+
+## 거대 룬 포탑 and the rune hammer ((다음 버전), HeroTower; the owner's, C-ㄷ-4: "이 포탑은 거대포탑이고 사람키의 3배이다"), as this
+## renderer draws them. Stage 6 finished as the dwarf and the gauge full, X sets the turret up before you: from twelve metres
+## off it is in the picture where it stands, solid, from the ground to three people's height, your side's blue on it. V before
+## it is the hammer: in your right hand, in your view while the gun is out of it; what it strikes gets a part of its health back
+func _forge_check() -> void:
+	var G = main.guns; var P: Player = main.player; var keep: Dictionary = Store.save.duplicate(true); var gfx := str(Store.settings.gfx); main.command("gfx low"); _draws(false)
+	Store.save.law = Law.blank(); Store.save.law.won = ["dwarf"]; Store.save.loadout = ["pistol", null, null, null, null, null, null]
+	main.command("start 1"); await _game(0.9); P.invuln = 1e9
+	for e in main.enemies.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
+	P.pos = Vector3(0.0, 0.0, 6.0); P.yaw = 0.0; P.pitch = 0.0; var tw: HeroTower = main.enemies.turret; tw.gauge = HeroTower.full(); await _key(KEY_X); var B := tw.body; var tall := 0.0; var seen := []; var ham := []
+	if B != null:
+		P.pos = B.pos + Vector3(0.0, 0.0, 12.0); await _game(0.9); var c: Camera3D = main.cam; var vs := c.get_viewport().get_visible_rect().size
+		var foot := c.unproject_position(B.pos) / vs; var top := c.unproject_position(B.pos + Vector3(0.0, 3.0 * TurretArt.PERSON, 0.0)) / vs; var m := (foot.y - top.y) / (3.0 * TurretArt.PERSON)   # (how much of the picture's height a metre is, there)
+		main.view.visible = false; var two: Array = await _with_and_without(tw.rig.root); main.view.visible = true; var s: Vector2 = Vector2((two[0] as Image).get_size())
+		var part := func(l: float, r: float, y0: float, y1: float) -> Rect2: return Rect2(foot.x + l * m * s.y / s.x, foot.y - y1 * m, (r - l) * m * s.y / s.x, (y1 - y0) * m)   # (so many metres to either side of it, so many up)
+		var y := foot.y - 7.0 * m
+		while y < foot.y and _other(two, Rect2(foot.x - 2.6 * m * s.y / s.x, y, 5.2 * m * s.y / s.x, 0.012)) < 0.04: y += 0.006
+		tall = (foot.y - y) / m; var blue := func(p: Color) -> bool: return p.b > p.r + 0.3 and p.b > 0.5   # (its paint: the night sky behind it is darker)
+		seen = [_other(two, part.call(-0.6, 0.6, 0.3, 3.0)), _share(two[0], part.call(-2.2, 2.2, 0.3, 5.4), blue), _share(two[1], part.call(-2.2, 2.2, 0.3, 5.4), blue)]
+		P.pos = B.pos + Vector3(0.0, 0.0, TurretArt.HALF + 0.8); tw.hp = 1000.0; await _frames(3); _key_at(KEY_V, true); await _frames(2); _key_at(KEY_V, false)
+		G.melee_t = 0.06; main._pose_gun(0.0); ham = [G.melee_on, G.ham, (main.hammer.root as Node3D).visible, (main.gun_models.pistol as Node3D).visible]   # (just before it lands)
+		two = await _with_and_without(main.hammer.root); ham.append_array([_other(two, Rect2(0.5, 0.0, 0.5, 1.0)), _other(two, Rect2(0.0, 0.0, 0.45, 1.0))]); await _game(1.0); ham.append_array([tw.hp, (main.hammer.root as Node3D).visible, (main.gun_models.pistol as Node3D).visible])
+	check("거대 룬 포탑 as it is drawn (X, the gauge full): from twelve metres off it stands in the picture from the ground to three people's height (5.4 m), solid, blue on it; V before it is the rune hammer, in the right half of your view with the gun gone from it, and it gives the turret 300 of its health; then the gun is back",
+		B != null and B.k == 1.0 and absf(tall - 5.4) < 0.45 and seen[0] > 0.9 and seen[1] > 0.02 and seen[1] > float(seen[2]) * 3.0 and ham.slice(0, 4) == [true, true, true, false] and ham[4] > 0.03 and ham[4] > float(ham[5]) * 3.0 and ham.slice(6) == [1300.0, false, true], [snappedf(tall, 0.01), seen, ham])
+	_draws(true); main.to_menu(); Store.save = keep; Store.persist(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
+## the picture with something in it, and without (the HUD off it, the fight held still)
+func _with_and_without(n: Node3D) -> Array:
+	main.hold = true; main.hud.visible = false; _draws(true); await _frames(4); var a := _picture(); n.visible = false; await _frames(4); var b := _picture()
+	n.visible = true; _draws(false); main.hud.visible = true; main.hold = false; return [a, b]
+## the share of part of two pictures that is not the same in both
+func _other(two: Array, part: Rect2) -> float:
+	var a: Image = two[0]; var b: Image = two[1]; var W := a.get_width(); var H := a.get_height(); var n := 0; var hit := 0
+	for y in range(maxi(0, int(part.position.y * H)), mini(H, int(part.end.y * H)), 2):
+		for x in range(maxi(0, int(part.position.x * W)), mini(W, int(part.end.x * W)), 2):
+			var p := a.get_pixel(x, y); var q := b.get_pixel(x, y); n += 1
+			if absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b) > 0.045: hit += 1
+	return snappedf(float(hit) / maxf(1.0, n), 0.0001)
 
 ## whether the world is drawn (the HUD over it always is)
 func _draws(on: bool) -> void: main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED

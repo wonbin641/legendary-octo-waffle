@@ -982,18 +982,23 @@ static func hammer_body(k: ArtKit) -> void:
 		for y: float in [-0.075, -0.125]: k.dome(Vector3(sx * 0.018, y, 0), Vector3(sx, 0, 0), 0.0034)
 	k.pop()
 
-## it in your left hand: his gauntlet round it, and his forearm, which goes off to your elbow however the wrist is turned
-## (hammer_arm, each frame of a stroke)
-static func hammer() -> Dictionary:
+## it in a fist: the dwarf's left (his gauntlet round it), or with `hero` the 주인공's right, in their own glove and sleeve (what
+## stage 6 finished as the dwarf leaves them: Guns.melee_start). The forearm goes off to the elbow however the wrist is turned
+## (hammer_arm, each frame of a stroke; at: where the fist is, as you see it)
+static func hammer(hero := false) -> Dictionary:
 	var P := pal("dwarf"); var m := mat(true, {5: [Color(P.glow), 2.2]}); var root := Node3D.new(); root.name = "Hammer"
 	piece(root, "hm_view", func(k: ArtKit) -> void: hammer_body(k), m)
+	if hero:
+		var G := {"glove": CapArt.C_GLOVE, "glove2": CapArt.C_GLOVE.lightened(0.08)}
+		piece(root, "hm_hand_r", func(k: ArtKit) -> void: hand(k, G, 0.0165, 1.0, "glove", Vector3.ZERO), m, Vector3.ZERO, "hand")
+		return {"root": root, "mat": m, "arm": piece(root, "hm_arm_r", func(k: ArtKit) -> void: RulerArt.forearm(k), WaterArt.mat(), wrist(0.0165, "glove"), "arm"), "elbow": ELBOW_L * Vector3(-1, 1, 1)}
 	piece(root, "hm_hand", func(k: ArtKit) -> void: hand(k, P, 0.0165, -1.0, "gaunt", Vector3.ZERO), m)
 	var w := wrist(0.0165, "gaunt"); w.x = -w.x
 	var arm := piece(root, "hm_arm", func(k: ArtKit) -> void: forearm(k, P, "gaunt", Vector3.ZERO, Vector3.FORWARD), m, w)
-	return {"root": root, "mat": m, "arm": arm}
+	return {"root": root, "mat": m, "arm": arm, "elbow": ELBOW_L}
 const ELBOW_L := Vector3(-0.4, -0.52, 0.02)   # where your left elbow is, as you see it
-static func hammer_arm(rig: Dictionary) -> void:
-	var root: Node3D = rig.root; var arm: Node3D = rig.arm; var d := root.transform.basis.orthonormalized().inverse() * (ELBOW_L - root.transform * arm.position).normalized()
+static func hammer_arm(rig: Dictionary, at: Transform3D) -> void:
+	var arm: Node3D = rig.arm; var d := at.basis.orthonormalized().inverse() * ((rig.elbow as Vector3) - at * arm.position).normalized()
 	arm.basis = Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT)
 
 ## an alchemy bomb, to hold or to throw: "oil" (a round amber flask, black oil sloshing in it, a lit wick in its neck),

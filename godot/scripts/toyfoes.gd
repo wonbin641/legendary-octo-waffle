@@ -876,6 +876,7 @@ func rc_burst(e: Enemies.Foe) -> void:
 	if team != "them": return
 	var d := c.distance_to(Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z))
 	if d < SPARK_R and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.0, player.pos.z)): player.hurt(SPARK_DMG * (1.0 - 0.5 * d / SPARK_R), c, "body")
+	if en.tower != null and not (player is HeroTower.Stand): en.tower.blast(c, SPARK_R, SPARK_DMG, 0.0, 0.5)   # (your giant turret, (다음 버전); in the turn of one that goes for it, what was hurt just now was that)
 
 # ---------------- a wind-up robot over its treads (ToyBot: the owner's film) ----------------
 ## its body (ToyBot's rig) under its node, its hit spheres (its key's goes round with its upper body), and what it is drawn

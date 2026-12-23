@@ -27,7 +27,7 @@ var lock_wait := -1.0
 var dpr := 1.0
 var ui_k := 1.0   # a tablet's touch screen: how much its UI is enlarged over the page's units (touch_zoom)
 var base_fov := BASE_FOV
-var toy_models := {}; var ruler: Node3D; var throw_models := {}; var inspect := false; var laser: MeshInstance3D; var laser_body: MeshInstance3D; var laser_dot: MeshInstance3D; var beam_dot: MeshInstance3D
+var toy_models := {}; var ruler: Node3D; var hammer := {}; var throw_models := {}; var inspect := false; var laser: MeshInstance3D; var laser_body: MeshInstance3D; var laser_dot: MeshInstance3D; var beam_dot: MeshInstance3D
 var carry_view: Node3D = null   # stage 5's battery rush: the battery in your arms
 var carry_rest := Transform3D() # ...where it is held
 var needle: Node3D; var needle_arm: Node3D; var needle_syr: Node3D; var needle_juice: MeshInstance3D
@@ -107,6 +107,7 @@ func _ready() -> void:
 	game.world = world; game.player = player; game.enemies = enemies; game.guns = guns; game.proj = proj; game.loot = loot; game.fx = fx
 	game.banner = banner; game.feed = feed; game.on_result = _on_result; game.on_down = _on_down; game.on_revive = _revived
 	game.pal_how = func() -> String: return "일시정지 메뉴에서" if look_mode == "touch" else press_by("pal")   # (응애's mind, 1.85.0)
+	game.turret_how = func() -> String: return "포탑 버튼으로" if look_mode == "touch" else press_by("turret")   # (거대 룬 포탑, HeroTower, (다음 버전))
 	game.on_reward = func(id: String) -> void: reward.start(id, hud.size)
 	game.on_spoils = func(list: Array, rank: String, diff: String) -> void: reward.start_spoils(list, rank, diff, hud.size)
 	game.on_card = _card_cut
@@ -118,6 +119,10 @@ func _ready() -> void:
 	player.on_hurt = func(dmg: float, from: Vector3) -> void: hudd.hurt(dmg, from); Snd.play("hurt"); player.hit_kick(from, dmg)   # (the view pushed away from the blow, 1.74.0)
 	player.on_slip = func(from: Vector3) -> void:   # (바람걸음: an attack slipped)
 		if hudd.slip(from): Snd.play("elf_wind", 0.55, null, true)
+	player.on_ward = func(what: String, from: Vector3) -> void:   # (룬 갑주's shield: there again, struck, broken, (다음 버전))
+		if hudd.ward(what, from): Snd.play({"up": "wd_up", "hit": "rm_shield_hit", "gone": "wd_gone"}[what], 0.5 if what == "hit" else 0.7, null, true)
+	player.on_resist = func(what: String) -> void:   # (...and what would have taken hold of you, and does not)
+		if hudd.resist(what): Snd.play("rd_immune", 0.35, null, true)
 	player.on_step = func() -> void:
 		if not v3.steps(): step_sound()   # (from behind, each of the hero's own feet sounds as it comes down: View3, 1.95.0)
 	player.on_print = func() -> void:   # (1.85.0, the owner's: your boot prints in stage 1's snow, BootPrints)
@@ -247,6 +252,7 @@ func _build_guns() -> void:
 		var t := Toys.build(id); view.add_child(t); t.visible = false; toy_models[id] = t
 		toy_off[id] = GunModels.clear_offset(t, toy_ads(id), GunModels.CLEAR, TOY_TURNS)   # (aimed, moved just as far as it must be to leave what you aim at in sight: see GunModels.ads)
 	ruler = Toys.build("ruler"); view.add_child(ruler); ruler.visible = false
+	hammer = RaceArt.hammer(true); view.add_child(hammer.root); (hammer.root as Node3D).visible = false   # (the dwarves' rune hammer, before your own giant turret: Guns.melee_start, (다음 버전))
 	for k: String in ThrowArt.KINDS:   # stage 5's things to throw, each in your right hand (ThrowArt, 1.61.0)
 		var tg := ThrowArt.build(k); view.add_child(tg); tg.visible = false; throw_models[k] = tg
 	# 응애's laser pointer rifle (1.54.0: stage 5's toy of 1.53.0 made a gun of its own): drawn and posed by its own art, as a
@@ -344,10 +350,12 @@ func _pose_gun(dt: float) -> void:
 	var lzg: bool = not toy and guns.cur == "laser"   # 응애's laser pointer rifle (1.54.0): modelled in full by its own art and posed as the toys are
 	var art := toy or lzg; var am: Node3D = (toy_models.get(guns.cur) if toy else gun_models.get("laser")) if art else null
 	if carry_view != null: carry_view.visible = game.tm != null and game.tm.key == "rush" and game.tm.mode.carry != null and not player.out   # the battery under your arm
-	for id in gun_models: (gun_models[id] as Node3D).visible = not toy and id == guns.cur and shown
+	var ham := guns.melee_on and guns.ham and not player.out   # ((다음 버전): the rune hammer swung before your giant turret: the gun down out of sight meanwhile, in every stage)
+	for id in gun_models: (gun_models[id] as Node3D).visible = not toy and id == guns.cur and shown and not ham
 	var throwing := toy and guns.throws.kind != "" and not player.out   # (stage 5: one of your things thrown, Throws: the toy down out of sight meanwhile)
 	for id in toy_models: (toy_models[id] as Node3D).visible = toy and id == guns.cur and shown and not guns.melee_on and not throwing
-	ruler.visible = toy and guns.melee_on   # the jab swings a ruler
+	ruler.visible = toy and guns.melee_on and not guns.ham   # the jab swings a ruler
+	(hammer.root as Node3D).visible = ham
 	for k in throw_models: (throw_models[k] as Node3D).visible = throwing and k == guns.throws.kind
 	var toy_pose := {}   # (what a toy modelled in full shows: the bottle launcher's fire lights the room)
 	if art:
@@ -386,11 +394,13 @@ func _pose_gun(dt: float) -> void:
 	if throwing:   # stage 5's throws: the thing in your right hand drawn back past your ear and thrown, your hand opening as it goes (ThrowArt, 1.61.0)
 		var tu := guns.throws.u(); var tw := ThrowArt.swing(guns.throws.kind, tu)
 		pos = tw[0]; pos.x *= hip_scale; rot = tw[1]; ThrowArt.pose(throw_models[guns.throws.kind], guns.throws.kind, tu, hip_scale)
+	elif ham:   # the hammer, from over your right shoulder down onto the turret's armour (RealmLook.hammer_pose: the dwarf's own stroke, in the other hand)
+		var hq := RealmLook.hammer_pose(guns.melee_t, true); pos = hq[0]; pos.x *= hip_scale; rot = hq[1]; RaceArt.hammer_arm(hammer, Transform3D(Basis.from_euler(rot), pos))
 	elif toy and guns.melee_on:   # stage 5's jab: the toy down out of sight, the 30 cm ruler cut across the view in your fist (RulerArt, 1.58.0)
 		var ru := RulerArt.swing_t(guns.melee_t, guns.melee_landed, guns.melee_take, guns.melee_pitch, guns.melee_wall) / Weapons.MELEE_T; var sw := RulerArt.swing(ru)   # (held up a little against a wall, 1.79.0)
 		pos = sw[0]; pos.x *= hip_scale; rot = sw[1]; RulerArt.pose(ruler, ru, hip_scale)
 		RulerArt.set_flap(ruler, RulerArt.flap_at(guns.melee_t, guns.melee_landed, guns.melee_take, guns.melee_pitch, guns.melee_wall))   # (wobbling once its blow lands, in time with its sound: 1.60.0; bent against a wall first, 1.79.0)
-	elif toy and guns.melee_cd > 0.0:   # ...and the toy brought back up as the swing's last 0.2 s run out
+	elif (toy or guns.ham) and guns.melee_cd > 0.0:   # ...and the toy (after the hammer, whatever you hold) brought back up as the swing's last 0.2 s run out
 		var c3 := _smooth(0.0, 1.0, guns.melee_cd / 0.2); pos.y -= c3 * 0.3; rot.x -= c3 * 0.6
 	elif toy and guns.throws.back > 0.0:   # ...as after a throw
 		var c4 := _smooth(0.0, 1.0, guns.throws.back / Throws.AFTER); pos.y -= c4 * 0.3; rot.x -= c4 * 0.6
@@ -424,7 +434,7 @@ func _pose_gun(dt: float) -> void:
 	if game.rm != null: pos = Vector3.ZERO; rot = Vector3.ZERO; game.rm.look.hip = hip_scale   # (a realm battle: your people's weapon is posed by RealmLook)
 	view.position = pos; view.rotation = rot
 	if not toy and GM.has("flash_art"): (GM.flash_art as MuzzleFlash).show_k(guns.flash_t / 0.045, guns.flash_t > 0.0 and (guns.ads < 0.5 or fp < 0.5) and shown)   # its own flash, shaped by its muzzle
-	if not toy and GM.has("hand_drum") and shown: gm_models.lmg_smoke(guns.cur, gun_smoke, view.transform, float(guns.wstate.lmg.smoke_t) > 0.0, float(guns.wstate.lmg.heat), dt, a)   # its smoke
+	if not toy and GM.has("hand_drum") and shown and not ham: gm_models.lmg_smoke(guns.cur, gun_smoke, view.transform, float(guns.wstate.lmg.smoke_t) > 0.0, float(guns.wstate.lmg.heat), dt, a)   # its smoke
 	var bottle: bool = toy and guns.cur == "rocket" and shown and not guns.melee_on   # stage 5's bottle launcher: the smoke off its fuse, its bottle and its muzzle
 	if bottle: BottleArt.smoke(toy_models.rocket, guns.since_shot if guns.shot_by == "rocket" else 9.0, dt, gun_smoke, view.transform)
 	var torch: bool = toy and guns.cur == "flame" and shown and not guns.melee_on   # stage 5's toy flamethrower: the smoke off its burner, its fire out of the burner's mouth
@@ -570,8 +580,9 @@ func _draw_hud() -> void:
 	hudd.draw(hud)
 	if reward.on(): reward.draw(hud)   # a boss's chest's new gun: its card over everything of the fight's screen
 
-## what the keys would do now, for the hint under the crosshair: get on, change over, get off
+## what the keys would do now, for the hint under the crosshair: mend your turret, get on, change over, get off
 func key_hint() -> String:
+	if enemies.turret != null and enemies.turret.within() and enemies.turret.health() < 0.999: return press_by("melee") + " 망치질 · 포탑 체력 +%d%%" % roundi(float(Races.HAMMER.mend) * 100.0)
 	if int(guns.st().mag) <= 0 or not world.style.get("ride", false): return ""
 	var an := enemies.animals; var act := _ride_act()
 	if act == "": return ""
@@ -622,7 +633,9 @@ static func zoom_buttons_for(s: Vector2, ins: Array) -> Dictionary:   # (one ove
 	var off := clampf(sqrt(maxf(0.0, r * r - dx * dx)), 33.0, 74.0)
 	return {"zin": [Vector2(x, s.y / 2.0 - off), 24.0, "+"], "zout": [Vector2(x, s.y / 2.0 + off), 24.0, "-"]}
 func _touch_buttons_all() -> Dictionary:
-	var b := touch_buttons_for(hud.size, safe_in, player.jet_on, game.rm != null, game.rm != null and game.rm.mode is ModeRaid and (game.rm.mode as ModeRaid).watching(), guns.throws.on)
+	var tw: HeroTower = enemies.turret if game.rm == null else null
+	var b := touch_buttons_for(hud.size, safe_in, player.jet_on, game.rm != null, game.rm != null and game.rm.mode is ModeRaid and (game.rm.mode as ModeRaid).watching(), guns.throws.on, tw != null)
+	if tw != null and tw.within(): b.melee[2] = "망치"   # (before your own giant turret the jab is the rune hammer, (다음 버전))
 	if guns.throws.on:   # (stage 5's things to throw: how many of each you have)
 		for k: String in Throws.KINDS: b[k][2] = "%s %d" % [Throws.NAME[k], int(guns.throws.left[k])]
 	if game.rm != null and game.rm.me != null and b.has("skill"):   # (a realm battle: what is not ready shows its seconds)
@@ -631,7 +644,7 @@ func _touch_buttons_all() -> Dictionary:
 		for it: Array in [["skill", 1, "이동기"], ["bomb", 2, "폭탄"], ["swap", 4, "튕기기"], ["ult", 5, "비기"]]:
 			if float(q[it[1]][2]) < 1.0 or it[0] == "ult": b[it[0]][2] = str(it[2]) + " " + str(q[it[1]][3])
 	return b
-static func touch_buttons_for(s: Vector2, ins: Array, jet: bool, realm := false, party := false, throws := false) -> Dictionary:
+static func touch_buttons_for(s: Vector2, ins: Array, jet: bool, realm := false, party := false, throws := false, turret := false) -> Dictionary:
 	var short := s.y <= 340.0
 	var at := func(right: float, bottom: float, d: float) -> Vector2: return Vector2(s.x - right - ins[2] - d / 2.0, s.y - bottom - ins[3] - d / 2.0)
 	var b := {}
@@ -650,6 +663,8 @@ static func touch_buttons_for(s: Vector2, ins: Array, jet: bool, realm := false,
 	if throws:   # stage 5's things to throw (1.61.0): a column of their own beside the six, where a realm battle has its three
 		if short: b.merge({"snap": [at.call(180, 152, 50), 25.0, "콩알탄"], "soda": [at.call(180, 90, 50), 25.0, "캔폭탄"], "chalk": [at.call(180, 28, 50), 25.0, "지우개"]})
 		else: b.merge({"snap": [at.call(198, 170, 54), 27.0, "콩알탄"], "soda": [at.call(198, 100, 54), 27.0, "캔폭탄"], "chalk": [at.call(198, 30, 54), 27.0, "지우개"]})
+	if turret:   # 거대 룬 포탑, once yours ((다음 버전), HeroTower): at the top of the next column, where stage 6 has the ultimate; clear of the jetpack's way down under it
+		b["turret"] = [at.call(244 if throws else 180, 160, 50), 25.0, "포탑"] if short else [at.call(268 if throws else 198, 170, 54), 27.0, "포탑"]
 	return b
 
 ## the pill buttons low in the middle: the antidote (while infected or poisoned), getting on or the hall's key, getting off.
@@ -697,6 +712,7 @@ func _draw_touch() -> void:
 			if gun_face and k == "fire": _fire_face(b[0], rad, b[2])
 			elif gun_face and k == "reload": _reload_face(b[0], rad, b[2])
 			elif gun_face and k == "swap": _two_line(b[0], rad, Custom.weapon(guns.pending if guns.pending != null else guns.cur).short, b[2])   # (the gun in your hands over its name)
+			elif k == "turret": _turret_face(b[0], rad, b[2])
 			elif k == "zin" or k == "zout":   # (the elf's scope: ＋ and －, drawn)
 				for w: Array in [[6.0, Color(NIGHT, 0.85)], [3.0, INK]]:
 					touch_ui.draw_line(b[0] - Vector2(9, 0), b[0] + Vector2(9, 0), w[1], w[0])
@@ -740,6 +756,14 @@ func _fire_face(c: Vector2, r: float, name: String) -> void:
 		touch_ui.draw_arc(c, rr, 0, TAU, 48, Color(INK, 0.2), 4.0)
 		if n > 0: touch_ui.draw_arc(c, rr, -PI / 2.0, -PI / 2.0 + TAU * float(n) / cap, 48, full, 4.0)
 	_tlabel(c + Vector2(-r, 7), str(n), r * 2.0, 22, Hud.ALARM if low else INK); _tlabel(c + Vector2(-r, 22), name, r * 2.0, 11)
+## the giant turret's button ((다음 버전), HeroTower): its gauge as an arc round its edge and in per cent over its name; full, an
+## amber ring asks for it; while it stands, the seconds it has left
+func _turret_face(c: Vector2, r: float, name: String) -> void:
+	var tw: HeroTower = enemies.turret
+	if tw == null: return
+	var full := tw.ready(); touch_ui.draw_arc(c, r - 3.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(tw.share(), 0.0, 1.0), 40, SODIUM if full else (Hud.WARD if tw.up() else Color(INK, 0.75)), 3.0)
+	if full: touch_ui.draw_arc(c, r + 2.5, 0, TAU, 40, Color(SODIUM, 0.6 + 0.3 * sin(time * 6.0)), 2.0)
+	_two_line(c, r, "준비" if full else ("%d초" % ceili(tw.left) if tw.up() else "%d%%" % tw.pct()), name, SODIUM if full else INK, 13)
 ## the reload button's face: the rounds in reserve over its name (∞: the pistol's never run out); reloading, an arc goes round as
 ## the reload does; the magazine nearly empty with rounds to put in, an amber ring asks for it
 func _reload_face(c: Vector2, r: float, name: String) -> void:
@@ -1143,6 +1167,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				"can": if game.tm != null and game.tm.key == "freeze": game.tm.mode.throw_can()
 				"flask": game.throw_flask()
 				"snap", "soda", "chalk": guns.throw_start(hit)
+				"turret": if enemies.turret != null: enemies.turret.press()
 				"zin", "zout": guns.lens.turn(1.0 if hit == "zin" else -1.0)
 			if tb.has(hit): btn_down[hit] = e.index; btn_tap[hit] = time   # (drawn pressed while the finger is on it)
 			if hit != "": touch_ui.queue_redraw(); return
@@ -1189,6 +1214,7 @@ func press_key(k: int) -> void:
 		elif (k == KEY_E and look_mode != "drag") or k == KEY_G:
 			enemies.animals.ride_toggle()
 		if k == KEY_X and enemies.animals.m != null: enemies.animals.ride_off(false)
+		elif k == KEY_X and enemies.turret != null: enemies.turret.press()   # (stages 1 to 5: 거대 룬 포탑, once yours, (다음 버전); a pad's right stick pressed too)
 		if k == KEY_T and guns.throws.on: guns.throw_start(Throws.SODA)   # (stage 5: the soda can)
 		elif k == KEY_T and enemies.pal != null: game.pal_toggle()   # (stages 1 to 4: 응애's mind, 협동 or 자율, 1.85.0; a pad's D-pad left too)
 		if k == KEY_Z and guns.throws.on: guns.throw_start(Throws.CHALK)   # (...and the chalk eraser)
@@ -1245,6 +1271,7 @@ func _pad_input(e: InputEvent) -> void:
 					return
 				if b == JOY_BUTTON_B and (player.jet_on or player.zero_g): return   # (the way down while you fly: held)
 				if b == JOY_BUTTON_DPAD_RIGHT and enemies.animals.m != null: press_key(KEY_X); return   # (riding: get off)
+				if b == JOY_BUTTON_RIGHT_STICK and enemies.turret != null: enemies.turret.press(); return   # (거대 룬 포탑, once yours: the jab stays on B, (다음 버전))
 			var k: int = (Pad.REALM if game.rm != null else Pad.FIGHT).get(b, KEY_NONE)
 			if k != KEY_NONE: press_key(k)
 		_:
@@ -1269,8 +1296,8 @@ func _pad_let_go() -> void:
 	_pad_rt = false; _pad_lt = false; pad_run = false; _pad_up = false; _pad_down = false
 
 ## how to do it now, for the hints: "R 키로", "X 버튼으로" (the pad last used: its names), "□ 버튼으로" (a PlayStation pad)
-const PRESS_KEY := {"reload": "R", "map": "M", "ride": "E", "off": "X", "throw": "G", "pal": "T"}
-const PRESS_PAD := {"reload": JOY_BUTTON_X, "map": JOY_BUTTON_BACK, "ride": JOY_BUTTON_DPAD_UP, "off": JOY_BUTTON_DPAD_RIGHT, "throw": JOY_BUTTON_Y, "pal": JOY_BUTTON_DPAD_LEFT}
+const PRESS_KEY := {"reload": "R", "map": "M", "ride": "E", "off": "X", "throw": "G", "pal": "T", "turret": "X", "melee": "V"}
+const PRESS_PAD := {"reload": JOY_BUTTON_X, "map": JOY_BUTTON_BACK, "ride": JOY_BUTTON_DPAD_UP, "off": JOY_BUTTON_DPAD_RIGHT, "throw": JOY_BUTTON_Y, "pal": JOY_BUTTON_DPAD_LEFT, "turret": JOY_BUTTON_RIGHT_STICK, "melee": JOY_BUTTON_B}
 func press_by(act: String) -> String:
 	return Pad.label(PRESS_PAD[act], pad_ps) + "으로" if pad_on else str(PRESS_KEY[act]) + " 키로"
 
@@ -1615,7 +1642,7 @@ func _process(delta: float) -> void:
 		var cu: bool = ui.cur == "custom" and hud.size.x >= 980.0
 		for id in gun_models: (gun_models[id] as Node3D).visible = cu and id == ui.cu_gun
 		for id in toy_models: (toy_models[id] as Node3D).visible = false
-		ruler.visible = false; flash.visible = false; needle.visible = false
+		ruler.visible = false; (hammer.root as Node3D).visible = false; flash.visible = false; needle.visible = false
 		for k in throw_models: (throw_models[k] as Node3D).visible = false
 		if gun_smoke != null and not gun_smoke.p.is_empty(): gun_smoke.clear()
 		if cu_light == null: cu_light = OmniLight3D.new(); cu_light.omni_range = 4.0; cu_light.light_energy = 0.9; cu_light.light_color = Color(1.0, 0.96, 0.9); cam.add_child(cu_light)

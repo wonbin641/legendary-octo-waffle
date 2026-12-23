@@ -189,7 +189,7 @@ func draw(ci, size: Vector2) -> void:
 			if c.has("b2"): cars.push_back(c.b2)
 			if stage == Store.ST_TOY_LIVING: cars.append_array(c.get("boxes", []))   # (5-3's airship, all of it: its ellipse below, not its eight boxes as furniture)
 	if toy:   # the toy room: the floor and the room's walls left out, the furniture in the order of its height so the tops show
-		list = list.filter(func(b: Phys.Box) -> bool: return b.maxy > 0.05 and b.maxy - b.miny <= 30.0 and not cars.has(b))   # (the train's cars: on their track, below)
+		list = list.filter(func(b: Phys.Box) -> bool: return b.maxy > 0.05 and b.maxy - b.miny <= 30.0 and not cars.has(b) and not RuneTower.is_it(b))   # (the train's cars: on their track, below)
 		list.sort_custom(func(a: Phys.Box, b: Phys.Box) -> bool: return a.maxy < b.maxy)
 	for b: Phys.Box in list:
 		if b.kind == "wood" and b.ref != null: continue
@@ -678,7 +678,7 @@ func _draw_road(ci, r: Rect2) -> void:
 	# what stands in the way (the gate's ramparts and rubble, the pillars, the walls: drawn by height)
 	var list: Array = Phys.colliders if live else []
 	for b: Phys.Box in list:
-		if b.maxy <= 0.6 or b.maxy - b.miny < 0.6: continue
+		if b.maxy <= 0.6 or b.maxy - b.miny < 0.6 or RuneTower.is_it(b): continue
 		var bw := b.maxx - b.minx; var bd := b.maxz - b.minz
 		if bw > 120.0 or bd > 50.0 or bw * bd < 0.2: continue   # (the map's edges; slivers)
 		if b.minx > DemonRoad.TC.x - DemonRoad.T_OUT - 1.0 and b.maxx < DemonRoad.TC.x + DemonRoad.T_OUT + 1.0 and absf((b.minz + b.maxz) * 0.5) < DemonRoad.T_OUT + 1.0: continue   # (the tower's drawn by hand)

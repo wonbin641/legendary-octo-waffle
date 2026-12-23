@@ -56,6 +56,8 @@ static func _lane(at: Vector3, k: float, d: Vector3) -> bool:
 static func stand(at: Vector3, k: float, ref = null) -> Phys.Box:
 	var h := TurretArt.HALF * k; var b := Phys.add_collider(at.x - h, at.y - 0.2, at.z - h, at.x + h, at.y + TurretArt.H * k, at.z + h, "metal", ref)
 	b.grate = true; Phys.nav_patch_boxes([b]); return b
+## whether a box in the way is a giant turret's (the maps leave it out: it stands for 12 s)
+static func is_it(b: Phys.Box) -> bool: return b.ref is Dictionary and (b.ref as Dictionary).has("tower")
 static func gone(b: Phys.Box) -> void:
 	if b != null: Phys.remove_collider(b); Phys.nav_patch_boxes([b])
 

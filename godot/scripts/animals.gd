@@ -47,6 +47,7 @@ const BLEED_DPS := 5.0
 const KONG := {"boss": {"run": 7.6, "charge": 24.0, "chargeT": 1.15, "windup": 0.32, "recover": 0.12, "punch": 500.0, "chargeDmg": 300.0, "stun": 3.0, "swing": 0.62, "chargeCd": [2.2, 3.6], "reach": 1.9},
 	"minion": {"run": 6.0, "charge": 12.0, "chargeT": 1.4, "windup": 0.8, "recover": 1.7, "punch": 125.0, "chargeDmg": 75.0, "stun": 1.0, "swing": 0.72, "chargeCd": [5.0, 8.0], "reach": 0.75}}
 const SLAM_R := 5.5
+const KONG_TOWER := 1000.0   # what his slam does to your giant turret (HeroTower): half of what it has, under him
 const SUMMON_MAX := 4
 const MINIONS_AT := 7
 
@@ -359,7 +360,7 @@ func _spook(e: Enemies.Foe) -> void:   # shot: a zebra bolts, and so do the ones
 
 # ---------------- what they do to you ----------------
 func bleed_add() -> void:
-	if game.ended or player.invuln > 0.0: return
+	if game.ended or player.invuln > 0.0 or player.resists("출혈"): return
 	bleed_n += 1; bleed_t = 10.0
 	_feed("출혈" + (" %d중첩" % bleed_n if bleed_n > 1 else "") + " · 10초 동안 초당 %d" % int(BLEED_DPS * bleed_n))
 
@@ -399,13 +400,15 @@ func bleed_update(dt: float) -> void:
 func brave() -> bool: return m != null and tier >= 2
 
 func fear(e: Enemies.Foe) -> bool:
-	if game.ended or player.invuln > 0.0 or brave() or player.toss_on or game._god(): return false
+	if e.at_tower: return false   # (a turret has no fear)
+	if game.ended or player.invuln > 0.0 or brave() or player.toss_on or game._god() or player.resists("공포"): return false
 	var d := Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z); var l := maxf(d.length(), 0.001)
 	player.fear_x = d.x / l; player.fear_z = d.y / l; player.fear_t = 1.0; player.shake = maxf(player.shake, 0.25); Snd.buzz(80)
 	_feed("호랑이 포효 · 겁에 질려 1초 동안 도망칩니다"); return true
 
 ## a rhino's horn: straight up into the air. caught again on the way down, you go higher than the time before
 func toss(e: Enemies.Foe) -> void:
+	if en.turret != null and en.turret.took(e, e.T.dmg * e.dmg_mul * BEAST_DMG): return   # (it goes for your giant turret: here and below, its blow lands on that)
 	if game.ended or player.invuln > 0.0 or game._god(): return
 	if m != null: hurt_mount(e.T.dmg * e.dmg_mul * BEAST_DMG, e); return   # up on any animal: it takes the horn, you stay on
 	if player.slip(e.pos): return
@@ -446,6 +449,7 @@ func nose(e: Enemies.Foe) -> float: return e.foot.z1 if not e.foot.is_empty() el
 ## a blow that lands. gore: a buffalo's charge (out cold for 3 s); bite: hippo or lion; maul: cheetah or tiger in passing; neck: a giraffe.
 ## every one of them opens a bleeding wound. up on any animal, the one under you takes it instead (and bleeds)
 func hit(e: Enemies.Foe, kind: String) -> bool:
+	if en.turret != null and en.turret.took(e, e.T.dmg * e.dmg_mul * BEAST_DMG): Snd.play("bite" if kind != "gore" else "thud", 0.8, e.pos); return true
 	if game.ended or player.invuln > 0.0 or game._god(): return false
 	var dmg: float = e.T.dmg * e.dmg_mul * BEAST_DMG
 	if m != null: hurt_mount(dmg, e); return true
@@ -466,6 +470,7 @@ func hit(e: Enemies.Foe, kind: String) -> bool:
 func strike(e: Enemies.Foe, dmg: float, kx: float, kz: float, kick: float) -> void:
 	dmg *= e.dmg_mul * (1.0 if e.kong else BEAST_DMG)
 	if dmg <= 0.0: return
+	if en.turret != null and en.turret.took(e, dmg): return
 	if m != null: hurt_mount(dmg, e); return
 	if player.pos.y > e.pos.y + e.H + 0.3 or player.slip(e.pos): return
 	player.hurt(dmg, e.pos, "body", true)
@@ -1189,6 +1194,7 @@ func _kong(e: Enemies.Foe, dt: float, _time: float, dist: float, face_yaw: float
 				if fx:   # a ring of dust round the slam, and splinters
 					for i in 16: var a := i / 16.0 * TAU; fx.puff(Vector3(e.pos.x + cos(a) * SLAM_R * 0.8, 0.3, e.pos.z + sin(a) * SLAM_R * 0.8), 2, 1.2, 1.0)
 					fx.chunks(Vector3(e.pos.x, 0.3, e.pos.z), 10, 0.25, "wood")
+				if en.tower != null: en.tower.blast(e.pos, SLAM_R * 1.9, KONG_TOWER, SLAM_R, 0.2)   # (your giant turret under it, (다음 버전): you it kills outright)
 				if d4 < SLAM_R and (m != null or player.pos.y < 2.2 + Phys.ground_at(player.pos.x, player.pos.y, player.pos.z, Player.R)): game.slam(e)   # riding does not save you from this one
 				elif d4 < SLAM_R * 1.9: player.vel.x += dx4 / d4 * 10.0; player.vel.z += dz4 / d4 * 10.0; player.vel.y = 4.0; player.grounded = false
 				var p2 = _kong_free(e.pos.x, e.pos.z, e.R, e.H)

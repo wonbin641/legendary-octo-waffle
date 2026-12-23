@@ -336,9 +336,10 @@ func flow_step(budget_usec: int) -> bool:
 	return true
 
 ## the way to walk from (x, z) toward the player, or Vector2.ZERO when there is none
+var flow_off := false   # (while one of them goes for your giant turret instead of you: HeroTower.lure)
 func flow_dir(x: float, z: float) -> Vector2:
 	var P := _np
-	if P == 0: return Vector2.ZERO
+	if P == 0 or flow_off: return Vector2.ZERO
 	var c := (nav_i(z) + 1) * P + nav_i(x) + 1; var dist := nav_dist; var blk := _pblk
 	var bd: int = dist[c]
 	if bd < 0: bd = 1000000000

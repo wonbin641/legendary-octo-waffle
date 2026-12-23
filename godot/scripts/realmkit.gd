@@ -630,6 +630,7 @@ func _build(f: Realm.Fighter) -> Dictionary:
 func _down_tower(th: Dictionary) -> void:
 	if not th.has("body"): return
 	var b: RuneTower.Body = th.body; b.up = false; RuneTower.gone(b.box); b.box = null
+	if rm.en != null and rm.en.tower == b: rm.en.tower = null   # (on your own: nothing of the stage's goes for it any more)
 
 ## his side's giant turret within a dwarf's reach and before him: what his hammer would mend (none: empty)
 func mendable(f: Realm.Fighter) -> Dictionary:

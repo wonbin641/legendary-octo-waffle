@@ -186,7 +186,7 @@ func _view() -> void:
 
 ## the hammer's stroke in your left hand ((다음 버전)): from over your shoulder down onto what is before you, a jolt as it lands,
 ## and away down out of sight. Seconds from the key; it strikes at HAM_HIT (its sound's own knock is there too). Each: when,
-## your fist, its turn
+## your fist, its turn. right: the same stroke in the right hand (the 주인공's, Main._pose_gun)
 const HAM_T := 0.44; const HAM_HIT := 0.09
 const HAM_KEYS := [
 	[0.0, Vector3(-0.16, 0.0, -0.3), Vector3(0.75, 0.0, 0.18)],
@@ -195,12 +195,13 @@ const HAM_KEYS := [
 	[0.125, Vector3(-0.09, -0.135, -0.405), Vector3(-0.86, 0.05, 0.0)],
 	[0.19, Vector3(-0.095, -0.15, -0.415), Vector3(-0.98, 0.06, 0.02)],
 	[0.44, Vector3(-0.24, -0.46, -0.3), Vector3(-0.35, 0.1, 0.25)]]
-static func hammer_pose(t: float) -> Array:
+static func hammer_pose(t: float, right := false) -> Array:
 	var i := 0
 	while i < HAM_KEYS.size() - 2 and t > float(HAM_KEYS[i + 1][0]): i += 1
 	var a: Array = HAM_KEYS[i]; var b: Array = HAM_KEYS[i + 1]; var u := clampf((t - float(a[0])) / (float(b[0]) - float(a[0])), 0.0, 1.0)
 	u = u * u if i == 1 else smoothstep(0.0, 1.0, u)   # (faster and faster down, until it lands)
-	return [(a[1] as Vector3).lerp(b[1], u), (a[2] as Vector3).lerp(b[2], u)]
+	var p := (a[1] as Vector3).lerp(b[1], u); var r := (a[2] as Vector3).lerp(b[2], u)
+	return [p * Vector3(-1, 1, 1), r * Vector3(1, -1, -1)] if right else [p, r]
 
 func _hands(dt: float) -> void:
 	_view()
@@ -237,7 +238,7 @@ func _hands(dt: float) -> void:
 	var dg: Dictionary = daggers[f.race]; dagger = dg.root
 	_ham_t += dt; _ham_on = f.race == "dwarf" and _ham_t < HAM_T and f.parry_t <= 0.0   # (a dwarf strikes with his hammer; his parry is the dagger's still)
 	var hn: Node3D = hammer.root; hn.visible = _ham_on
-	if _ham_on: var hp := hammer_pose(_ham_t); hn.position = hp[0]; hn.rotation = hp[1]; hn.position.x *= lerpf(0.75, 1.0, hip); RaceArt.hammer_arm(hammer)
+	if _ham_on: var hp := hammer_pose(_ham_t); hn.position = hp[0]; hn.rotation = hp[1]; hn.position.x *= lerpf(0.75, 1.0, hip); RaceArt.hammer_arm(hammer, hn.transform)
 	var cut := f.race != "dwarf" and f.dag_t > float(Races.DAGGER.cd) - 0.25
 	dagger.visible = cut or f.parry_t > 0.0
 	var shield: Node3D = dg.shield; shield.visible = false
@@ -508,15 +509,9 @@ func _axe_mat() -> ShaderMaterial:
 
 func shot_gone(s: Dictionary) -> void:
 	if s.has("node") and is_instance_valid(s.node):
-		if s.has("tower") and rm.fx != null and float(s.life) > 0.0: _burst_small((s.node as Node3D).position, float((s.tower as Dictionary).get("k", 1.0)))
+		if s.has("tower") and float(s.life) > 0.0: TurretArt.burst(rm.fx, (s.node as Node3D).position, float((s.tower as Dictionary).get("k", 1.0)))
 		(s.node as Node).queue_free()
 	s.erase("node")
-
-## a turret's missile bursting: small, for one of them does what a rifle's shot does
-func _burst_small(at: Vector3, k: float) -> void:
-	var fx := rm.fx
-	fx.glow(at, Vector3.ZERO, 0.1, 0.9 * k, 0.3, Color(1.0, 0.82, 0.5, 0.95)); fx.sparks(at, 6, [1.0, 0.75, 0.35], 4.0); fx.puff(at, 2, 0.35, 0.45)
-	for i in 5: fx.glow(at, Vector3(randf_range(-1, 1), randf_range(-0.2, 1), randf_range(-1, 1)).normalized() * 2.6, 0.28, 0.34 * k, 0.06, Color(1.0, 0.5, 0.15, 0.85), 0.0, 3.0)
 
 func shot_turned(_s: Dictionary) -> void: pass
 
@@ -529,11 +524,7 @@ func _shots(_dt: float) -> void:
 		n.position = seen
 		if v.length() > 0.1 and absf(v.normalized().y) < 0.99: n.look_at(p + v, Vector3.UP)
 		if s.kind == "axe": n.rotate_object_local(Vector3.RIGHT, rm.clock * 18.0)
-		if s.has("tower"):   # (its motor's flame, and the smoke it leaves)
-			if rm.fx != null:
-				var back := -v.normalized() * 0.28
-				rm.fx.glow(seen + back, back * 4.0, 0.12, 0.24, 0.05, Color(1.0, 0.72, 0.3, 0.9)); rm.fx.glow(seen + back * 2.0, Vector3(0, 0.25, 0), 0.7, 0.14, 0.42, Color(0.75, 0.76, 0.8, 0.3))
-			continue
+		if s.has("tower"): TurretArt.trail(rm.fx, seen, v); continue
 		if rm.fx != null and randf() < 0.5:
 			match s.kind:
 				"big": rm.fx.glow(p, Vector3.ZERO, 0.25, 0.12, 0.02, Color(0.7, 0.55, 1.0, 0.7))
@@ -673,12 +664,7 @@ func _turrets(dt: float) -> void:
 ## a stroke of the hammer on it: sparks off the plate it struck, runes of light running up it, and the number it got back
 func mended(th: Dictionary, at: Vector3, back: float) -> void:
 	if th.has("rig") and back > 0.0: (th.rig as TurretArt.Rig).mended()
-	if rm.fx == null: return
-	rm.fx.sparks(at, 12 if back > 0.0 else 5, [1.0, 0.8, 0.4], 4.5)
-	rm.fx.glow(at, Vector3.ZERO, 0.14, 0.7, 0.2, Color(1.0, 0.86, 0.5, 0.95))
-	if back <= 0.0: return
-	var c: Vector3 = th.pos; var k := float(th.get("k", 1.0))
-	for i in 14: var a := i * TAU / 14.0; rm.fx.glow(c + Vector3(cos(a) * 1.55 * k, randf_range(0.2, 1.0), sin(a) * 1.55 * k), Vector3(0, randf_range(2.6, 4.4), 0), 0.7, 0.2, 0.04, Color(1.0, 0.78, 0.32, 0.9), 0.0, 0.6)
+	TurretArt.mend(rm.fx, th.pos, float(th.get("k", 1.0)), at, back)
 
 func thing_hit(th: Dictionary, elem: String, at: Vector3) -> void:
 	if th.has("rig"): (th.rig as TurretArt.Rig).struck(at)

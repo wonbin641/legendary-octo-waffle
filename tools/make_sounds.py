@@ -1871,7 +1871,9 @@ SOUNDS.update(LENS)
 # building itself up out of the ground (its ratchets, each part going home with a clank, steam), a missile leaving a mouth (a
 # cough of gas, the motor's hiss going away), folded away again (the ratchets back down, a hatch shut), and broken (a burst,
 # its plates coming down round it); the hammer swung (it lands 0.09 s after the key, as it is seen to), and landing on the turret
-# (iron on iron, ringing as an anvil does, and the runes running up it)
+# (iron on iron, ringing as an anvil does, and the runes running up it). And 룬 갑주's shield, what the dwarf leaves the 주인공: there
+# again (a low bronze bowl swelling, two of the runes' notes over it) and broken by a blow (its plates cracking, the light
+# gone out of it)
 ANVIL = [(1.0, 1.0, 0.34), (2.48, 0.5, 0.22), (3.51, 0.24, 0.13), (5.43, 0.12, 0.07)]
 def iron(seed, f, g, d=0.0, ring=1.0):
     """a heavy iron part struck or gone home: the knock, the weight behind it, a short ring"""
@@ -1892,6 +1894,10 @@ TOWER = {
     'tw_fold': lambda: ratchet(9480, 11, 940, 380, 0.4, 0.0, 0.034) + iron(9494, 420, 0.6, 0.3) + iron(9498, 230, 0.85, 0.46) + [swept(9502, 0.6, 'highpass', 0.7, lambda t: 5200 - 2400 * t, lambda t: 0.4 * min(1.0, t / 0.04) * math.exp(-t / 0.18) * min(1.0, (0.6 - t) / 0.12), 0.1)],
     'tw_fall': lambda: [NO(9510, 0.5, 'lowpass', 1500, 110, 0.7, 2.2), NO(9511, 0.16, 'bandpass', 900, 320, 0.7, 1.5), T('sine', 104, 27, 0.7, 1.2), NO(9512, 0.02, 'highpass', 3000, 1800, 0.7, 0.9), swept(9513, 1.4, 'lowpass', 0.7, lambda t: 420 - 200 * t, lambda t: 0.6 * min(1.0, t / 0.1) * math.exp(-t / 0.45) * min(1.0, (1.4 - t) / 0.3), 0.1)]
         + [l for i, (f, g, d) in enumerate(PLATES) for l in iron(9520 + 4 * i, f * 0.8, g * 0.75, 0.26 + d * 1.5, 1.3)] + [swept(9560, 1.1, 'highpass', 0.7, lambda t: 5200 - 1600 * t, lambda t: 0.3 * min(1.0, t / 0.1) * math.exp(-t / 0.4) * min(1.0, (1.1 - t) / 0.25), 0.35)],
+    'wd_up': lambda: [sung(0.75, lambda t: 147.0, lambda t: 0.42 * min(1.0, t / 0.16) * math.exp(-max(0.0, t - 0.2) / 0.2) * min(1.0, (0.75 - t) / 0.12), ((1.0, 1.0), (2.02, 0.45), (3.05, 0.2))),
+        swept(9570, 0.42, 'bandpass', 1.2, lambda t: 900 + 3400 * t, lambda t: 0.26 * math.sin(math.pi * min(1.0, t / 0.42)) ** 1.5), struck(NOTE(71), [(1.0, 1.0, 0.26), (2.0, 0.2, 0.12)], 0.8, 0.16, 0.2), struck(NOTE(78), [(1.0, 1.0, 0.32), (2.0, 0.16, 0.12)], 0.9, 0.14, 0.29)],
+    'wd_gone': lambda: [NO(9580, 0.03, 'bandpass', 2600, 1300, 1.0, 1.3), T('sine', 330, 92, 0.16, 0.7), NO(9581, 0.09, 'lowpass', 900, 300, 0.8, 0.9), struck(NOTE(78), [(1.0, 1.0, 0.09), (2.76, 0.5, 0.05)], 0.3, 0.2, 0.004), struck(NOTE(71) * 0.97, [(1.0, 1.0, 0.14), (2.76, 0.4, 0.06)], 0.4, 0.16, 0.05)]
+        + [NO(9584 + i, 0.012, 'highpass', 5200 - 420 * i, 3300 - 260 * i, 1.0, 0.42 - 0.05 * i, 0.02 + 0.031 * i + 0.009 * (i * 3 % 4)) for i in range(7)],
 }
 SOUNDS.update(TOWER)
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)

@@ -48,6 +48,7 @@ class Foe:
 	var seen_t := 0.0; var seen0 := 0.0   # the "!" over it as it has just seen you: how long till it acts (its react), of how long (Hud, Tele, 1.74.0)
 	var fire_t := 1.0; var burst := 0; var burst_t := 0.0; var strafe := 1.0; var strafe_t := 1.0
 	var at_pal := false   # this burst goes at 응애 at your side, not at you (MitePal.lure, 1.77.0)
+	var at_tower := false; var tower_t := 0.0   # it goes for your giant turret, not for you; till it thinks again (HeroTower.lure, (다음 버전))
 	var walk := 0.0; var flinch := 0.0; var idle_t := 0.0; var idle_yaw := 0.0; var has_idle_yaw := false
 	var dead_t := 0.0; var fall_dir := -1.0; var vanish := false; var sid := -1
 	var foot := {}; var foot_r := 0.0; var parts: Array = []; var muzzle := Vector3(0.2, 1.42, 0.62)
@@ -102,6 +103,7 @@ var cam: Camera3D
 var proj: Proj
 var pal: MitePal = null   # 응애 at your side, spared in 4-3 (1.77.0, the owner's): made by Game.begin, gone with the fight (clear)
 var tower: RuneTower.Body = null   # the giant turret of your side, while one stands ((다음 버전)): what of the enemies' strikes it
+var turret: HeroTower = null   # the 주인공's own, stages 1 to 5 ((다음 버전), Law.REWARD.dwarf): made by Game.begin, gone with the fight (clear)
 var struck: Foe = null    # the last one your own shots hurt (응애's 협동 fights him first: MitePal._pick, 1.85.0)
 var on_kill: Callable = Callable()   # (foe, weak)
 var say: Callable = Callable()       # a line for the feed
@@ -395,7 +397,9 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 	if quiet:   # bleeding: no flinch, no shove
 		if e.hp <= 0.0: kill(e, false, dir); return true
 		return false
-	if yours: HpBar.mark(e.bar, e.max_hp); struck = e
+	if yours:
+		HpBar.mark(e.bar, e.max_hp); struck = e
+		if turret != null: turret.dealt(minf(dmg, e.hp + dmg))   # (what you do to them fills your turret's gauge)
 	e.flinch = 1.0
 	if e.robot: Snd.play("metal", 1.0, _at)   # (as the browser game's damage: a robot rings of metal when it is hit)
 	if not e.robot and not e.toy: e.flash_t = 0.08   # (a beast shows it only while you ride it, as there)
@@ -706,6 +710,7 @@ func _splash(c: Vector3, radius: float, dmg: float, skip) -> void:
 		var mid := Vector3(e.pos.x, e.pos.y + e.H * 0.6, e.pos.z)
 		if not Phys.line_of_sight(c, mid): continue
 		var k := 1.0 - minf(1.0, d / (radius + e.R))
+		if mine and turret != null: turret.dealt(minf(dmg * (0.35 + 0.65 * k), e.hp))
 		damage(e, dmg * (0.35 + 0.65 * k), mid, Vector3((e.pos.x - c.x) / maxf(d, 0.001), 0, (e.pos.z - c.z) / maxf(d, 0.001)), false)
 		if mine and e.alive and k > bk: best = e; bk = k
 	yours = mine
@@ -756,7 +761,8 @@ func clear() -> void:
 	for f in flying: f[0].queue_free()
 	list.clear(); dying.clear(); flying.clear(); downs.clear()
 	if pal != null and is_instance_valid(pal): pal.queue_free()
-	pal = null; tower = null
+	if turret != null and is_instance_valid(turret): turret.leave(); turret.queue_free()
+	pal = null; tower = null; turret = null
 	struck = null
 	if animals.player != null: animals.reset()
 	robots.clear(); toys.clear(); folk.clear()
@@ -782,6 +788,7 @@ func muzzle_of(e: Foe) -> Vector3:
 
 func _ground_move(e: Foe, vx: float, vz: float, dt: float) -> bool:
 	var sl := Throws.slow_at(e.pos); vx *= sl; vz *= sl   # (stage 5: wading through a soda can's syrup, 1.61.0)
+	if turret != null and turret.up(): var w := turret.way(e, vx, vz); vx = w.x; vz = w.y   # (slower in your turret's steam, and round its foot, (다음 버전))
 	var res := Phys.move_xz(e.pos, vx * dt, vz * dt, e.R, e.H, 0.45); e.pos = res[0]
 	var gy := Phys.ground_at(e.pos.x, e.pos.y, e.pos.z, e.R)
 	if e.pos.y > gy:
@@ -905,8 +912,9 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 				var lm := Gfx.unlit(Color(1, 0.16, 0.16, 0.75), false); lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; lm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; e.laser.material_override = Gfx.see_through(lm); e.laser.visible = false; add_child(e.laser)
 			if e.aim_t > 0.0:
 				e.aim_t -= dt; var mz := muzzle_of(e); var aim := Vector3(player.pos.x + player.vel.x * dist / 400.0, player.pos.y + 1.58, player.pos.z + player.vel.z * dist / 400.0)   # snipers go for the head
-				var L := mz.distance_to(aim)
-				if L > 0.5: e.laser.look_at_from_position((mz + aim) / 2, aim, Vector3.UP); e.laser.scale = Vector3(1, 1, L); e.laser.visible = true
+				var L := mz.distance_to(aim); var shown := tower.ray(mz, (aim - mz) / L, L) if tower != null and L > 0.5 else -1.0   # (it ends at your giant turret, as his round will)
+				if shown >= 0.0: L = maxf(0.6, shown)
+				if L > 0.5: e.laser.look_at_from_position(mz + (aim - mz).normalized() * L * 0.5, aim, Vector3.UP); e.laser.scale = Vector3(1, 1, L); e.laser.visible = true
 				if e.aim_t <= 0.0: e.laser.visible = false; proj.bullet(mz, aim, 160.0, 140.0 * m, 0.05 + player.speed_xz * 0.12); Snd.play("far_sniper", 1.2, mz); e.fire_t = randf_range(2.4, 3.4)
 				return true
 			if e.fire_t <= 0.0: e.aim_t = 1.3
@@ -1052,7 +1060,9 @@ func update(dt: float, _time: float) -> void:
 	var vis := sight_r()
 	var lab: bool = World.STAGE_STYLE.get(stage, {}).get("lab", false)
 	if _rage_mat != null: Gfx.tint(_rage_mat, World.lin(Color(0.3 + sin(_time * 9.0) * 0.14, 0.02, 0.01)))
+	var tw := turret if turret != null and turret.up() else null; var lured := false
 	for e in list:
+		if lured: turret.back(); lured = false   # (the one before went for your turret: you are yourself again to the rest, HeroTower.lure)
 		if not e.alive: continue
 		if not e.animal and not e.robot and not e.toy:   # a hit's flash; the raging zombie boss's red
 			if e.flash_t > 0.0: e.flash_t -= dt; _glow(e, "flash")
@@ -1081,15 +1091,18 @@ func update(dt: float, _time: float) -> void:
 			toys.tm.unit(e, dt)
 			if e.alive: toys.tm.place(e)
 			continue
-		var eye := Vector3(e.pos.x, e.pos.y + e.eye_h * e.scale, e.pos.z)
+		var eye := Vector3(e.pos.x, e.pos.y + e.eye_h * e.scale, e.pos.z); var at_eye := eye_cam
+		if tw != null and tw.lure(e, eye, eye_cam, dt): lured = true; at_eye = tower.aim_at(eye)   # (it goes for your giant turret: for its turn that is where you are)
 		var to := Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z); var dist := maxf(to.length(), 0.001)
 		e.los_t -= dt
-		if e.los_t <= 0.0: e.los_t = 0.2 + randf() * 0.1; e.los = dist < 70.0 and Phys.line_of_sight(eye, eye_cam) and not Throws.smoked(eye, eye_cam)   # (stage 5: nobody sees through a chalk cloud, 1.61.0)
+		if e.los_t <= 0.0: e.los_t = 0.2 + randf() * 0.1; e.los = dist < 70.0 and Phys.line_of_sight(eye, at_eye) and not Throws.smoked(eye, at_eye)   # (stage 5: nobody sees through a chalk cloud, 1.61.0)
 		e.no_los = 0.0 if e.los else e.no_los + dt
 		var face_yaw := atan2(to.x, to.y); var mvx := 0.0; var mvz := 0.0
+		var from := e.pos
 		if e.toy:
 			toys.update(e, dt, dist, to, face_yaw)
 			if not e.alive: continue
+			if tw != null and e.fly: tw.drag(e, from)
 			if e.g.position != e.pos: e.g.position = e.pos   # (a toy standing still is not moved again to where it is: every part of it would be placed anew)
 			if absf(e.g.rotation.y - e.yaw) > 0.00001: e.g.rotation.y = e.yaw
 			if e.hp < e.max_hp:   # a soldier gone still shows its bar from half as far
@@ -1111,6 +1124,7 @@ func update(dt: float, _time: float) -> void:
 		if e.robot:
 			robots.update(e, dt, dist, to, face_yaw)
 			if not e.alive: continue
+			if tw != null and e.fly: tw.drag(e, from)
 			e.g.position = e.pos; e.g.rotation.y = e.yaw
 			if e.hp < e.max_hp:
 				e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + (e.bar_y * e.scale if e.bar_y > -90.0 else e.H + 0.4 * e.scale), e.pos.z)
@@ -1181,6 +1195,7 @@ func update(dt: float, _time: float) -> void:
 		if e.hp < e.max_hp:
 			e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + e.H + 0.4 * e.scale, e.pos.z)
 			e.bar.set_frac(e.hp / e.max_hp)
+	if lured: turret.back()
 	_separate()
 	for e in list:
 		if e.alive and e.awake and not e.downed and animals.m == null and e.ghost_t <= 0.0 and not e.giant: _keep_out(e)   # riding, the animal under you does the shoving

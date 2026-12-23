@@ -109,6 +109,7 @@ var cont_why := ""          # what felled you
 var conts := 0              # coins used in this run
 var safe_t := 0.0           # CONT_SAFE counting down
 var _jet_was := false       # (the jetpack was lit as you fell: lit again as you get up, what fuel it had left)
+var turret_how: Callable = Callable()   # turret_how(): how to set your giant turret up now ("X 키로", a pad's or the touch screen's button: main, (다음 버전))
 var pal_how: Callable = Callable()   # pal_how(): how to change 응애's mind now ("T 키로", a pad's button, the pause menu on a touch screen: main, 1.85.0)
 var on_revive: Callable = Callable()   # on_revive(): up again (main: back to the fight, the view rising, the burst on the screen)
 ## the realm battle as a match of sides (the team battles, 6-2, 6-A), not 6-1 or 6-B on your own, which is the stage as it
@@ -126,7 +127,7 @@ func boss_card(title: String, col: Color, at: Vector3, h: float) -> void: _say(o
 
 ## (6-B) set alight for t seconds (a burn already on you goes on as long as the longer of the two, six seconds at most)
 func set_burn(t_: float) -> void:
-	if ended or Store.god(): return
+	if ended or Store.god() or player.resists("화상"): return
 	if burn_t <= 0.0: _burn_tick = float(BURN.every)
 	burn_t = minf(float(BURN.max), maxf(burn_t, t_))
 ## (6-B) through a quench trough: the burning is out
@@ -193,6 +194,7 @@ func begin(stage_: int) -> void:
 		if d != null: world.start = d; player.reset(d.x, d.z, d.yaw); player.invuln = 1.5
 	populate()
 	if MitePal.joins(stage): enemies.pal = MitePal.make(self)   # (응애 at your side: spared in 4-3, stages 1 to 4 but 4-3, 1.77.0, the owner's)
+	if HeroTower.joins(self): enemies.turret = HeroTower.make(self)   # (your giant turret: what stage 6 finished as the dwarf left you, (다음 버전))
 	if world.toy != null: enemies.toys.warm()   # (the wind-up robots' poses and faces made now, not at the first sight of each)
 	if world.toy != null: fx.warm()   # (the bottle rockets' smoke, sparks and peonies: their layers and shaders made ready now, not at the first rocket)
 	var tiny: Array = []; var kinds := {}
@@ -418,6 +420,7 @@ func update(dt: float) -> void:
 	if world.ship != null: world.ship.update(dt, clock)
 	if world.safari != null: world.safari.update(dt)
 	if enemies.pal != null: enemies.pal.update(dt)
+	if enemies.turret != null: enemies.turret.update(dt)
 	enemies.animals.bleed_update(dt); enemies.animals.roar_cd -= dt
 	# the needle: lower the gun, in it goes, and at 0.82 s the antidote takes
 	if inject_on:
@@ -447,19 +450,23 @@ func _god() -> bool:
 	return Store.god()
 
 func bitten(e: Enemies.Foe) -> void:
+	if enemies.turret != null and enemies.turret.took(e, HeroTower.BITE): return   # (it goes for your giant turret: its blow lands on that, here and below)
 	if ended or _god() or safe_t > 0.0 or player.slip(e.pos): return   # (just up again with a coin: nothing takes, 1.80.0)
 	player.shake = maxf(player.shake, 0.35); _say(on_flash, [30.0, e.pos]); Snd.buzz(90)
 	var d := Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z); var l := maxf(d.length(), 0.001)
 	player.vel.x += d.x / l * 6.0; player.vel.z += d.y / l * 6.0
 	Snd.play("bite")
+	if player.resists("감염"): return   # (룬 갑주: the bite throws you back, and no more: Law.REWARD)
 	if infected: infect_t = maxf(0.6, infect_t - 1.0); return
 	infected = true; infect_t = 5.0
 	_say(feed, ["좀비에게 물렸습니다 · 5초", 0])
 
 ## stage 2 has no health: a zombie's dash poisons, and the poison kills in 8 seconds unless an antidote goes in, just like a bite
 func poison(e: Enemies.Foe) -> void:
+	if enemies.turret != null and enemies.turret.took(e, HeroTower.BITE): return
 	if ended or _god() or safe_t > 0.0 or player.slip(e.pos): return
 	Snd.play("bite"); Snd.buzz(120); _say(on_flash, [30.0, e.pos]); player.shake = maxf(player.shake, 0.35)
+	if player.resists("중독"): return
 	if poison_t > 0.0: poison_t = maxf(0.6, poison_t - 1.5); _say(feed, ["또 중독 · 남은 시간이 줄었습니다", 0, true]); return
 	poison_t = 8.0
 	_say(feed, ["중독 · 8초 안에 해독약을 주사하세요", 0, true])
@@ -504,14 +511,16 @@ func slam(e: Enemies.Foe) -> void:
 
 ## (false: slipped, and nothing came of it)
 func stun(e: Enemies.Foe, secs := 2.0, dmg := -1.0) -> bool:
+	if enemies.turret != null and enemies.turret.took(e, 90.0 * e.dmg_mul if dmg < 0.0 else dmg): return true
 	if ended or player.invuln > 0.0 or _god(): return true
 	if player.slip(e.pos): return false
 	player.hurt(90.0 * e.dmg_mul if dmg < 0.0 else dmg, e.pos, "body", true)
 	if ended or player.hp <= 0.0: return true
-	player.stun_t = maxf(player.stun_t, secs); guns.trigger = false; guns.ads_held = false; guns.reload_t = 0.0
 	var d := Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z); var l := maxf(d.length(), 0.001)
-	player.vel.x += d.x / l * 11.0; player.vel.z += d.y / l * 11.0
-	player.shake = maxf(player.shake, 0.6); Snd.play("ring"); Snd.buzz(220)
+	player.vel.x += d.x / l * 11.0; player.vel.z += d.y / l * 11.0; player.shake = maxf(player.shake, 0.6)
+	if player.resists("기절"): Snd.buzz(120); return true   # (룬 갑주: hurt and thrown aside, and still awake)
+	player.stun_t = maxf(player.stun_t, secs); guns.trigger = false; guns.ads_held = false; guns.reload_t = 0.0
+	Snd.play("ring"); Snd.buzz(220)
 	_say(feed, ["돌진에 맞아 기절 · %d초" % int(secs), 0, true]); return true
 
 func cure() -> void:
@@ -535,6 +544,7 @@ func take_antidote() -> bool:
 
 func on_kill(e: Enemies.Foe, weak: bool) -> void:
 	if ended or e.extra: return
+	if enemies.turret != null and not e.self_det and not e.no_pay and not e.bee_fall and not bool(e.k.get("by_ally", false)): enemies.turret.felled()   # (yours: your turret's gauge)
 	if tm != null: tm.on_kill(e, weak); return
 	kills += 1; stats.kills += 1
 	if e.tamed: calm = maxi(0, calm - 1)   # it was already counted

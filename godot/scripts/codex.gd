@@ -69,6 +69,13 @@ static func guns() -> Array:
 	out.push_back({"name": "근접 공격", "sub": "PC 전용 · V 키 또는 마우스 뒤로 버튼", "tag": "무료", "own": false,
 		"rows": [["데미지", num(Weapons.MELEE_DMG) + " · 머리 ×2"], ["공격 시간", f1(Weapons.MELEE_T) + "초"], ["사거리", num(Weapons.MELEE_REACH) + " m"], ["이동속도", "100%"]],
 		"note": "총을 든 채로 바로 휘두릅니다. 나무 상자도 부술 수 있습니다."})
+	if Law.has_active("tower"):   # (what stage 6 finished as the dwarf leaves the 주인공, (다음 버전): HeroTower)
+		var U: Dictionary = Races.ULT.dwarf; var G: Dictionary = Races.GAUGE; var K := HeroTower.K
+		out.push_back({"name": str(Law.REWARD.dwarf.active.name), "sub": "액티브 스킬 · X 키", "tag": "드워프로 완주한 보상", "own": true,
+			"rows": [["데미지", "미사일 " + num(U.bolt) + " · " + num(U.every) + "초마다 한 발"], ["DPS", n(float(U.bolt) / float(U.every)) + " · 증기 " + num(U.burn)], ["포탑 체력", n(HeroTower.most()) + " · 망치(포탑 앞에서 V 키) 한 번에 +" + n(HeroTower.most() * float(Races.HAMMER.mend))],
+				["사거리", num(U.reach) + " m"], ["서 있는 시간", num(U.t) + "초"], ["증기 방벽", "반경 " + num(U.r) + " m · 안의 적 이동 -%d%% · 밖에서 오는 피해 -%d%% · 방어막 초당 %d" % [roundi((1.0 - float(U.slow)) * 100.0), roundi((1.0 - float(U.cut)) * 100.0), roundi(float(U.shield) * K)]],
+				["게이지", "처치 하나에 %d%% · 준 피해 %s마다 1%% · 가만히 있어도 %s초마다 1%%" % [roundi(float(G.kill) / float(G.max) * 100.0), n(float(G.max) * 0.01 * K / float(G.dmg)), num(float(G.max) * 0.01 / float(G.sec))]]],
+			"note": "드워프의 궁극기를 그대로 씁니다. 스테이지 1부터 5까지 싸우면 게이지가 차고, 적은 포탑도 노립니다."})
 	return out
 
 # ---------------- enemies ----------------
