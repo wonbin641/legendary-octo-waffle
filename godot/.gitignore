@@ -10,3 +10,5 @@
 !art/zebra/*.import
 # ((다음 버전)) and stage 1's old man's two
 !art/elder/*.import
+# ((다음 버전)) and stage 1-2's light-saber men's two
+!art/saber/*.import

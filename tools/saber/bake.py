@@ -2,7 +2,7 @@
    coat's linen and its print (prints.py), the sash, the boots, his hair and eyes, all painted here.
    -> w/col.png, w/bump.png (r, g: how the surface leans; b: how much light gets into it)"""
 import place, numpy as np, cv2, pickle, time, sys
-import rast as RS, rast_e as R, bones as K, human as H, fit, gear, prints as PR
+import rast as RS, rast_e as R, bones as K, human as H, fit, gear, folds, prints as PR
 from place import W as WD, O, MX, PH
 from scipy import ndimage as nd
 from build import SW, SH
@@ -61,7 +61,7 @@ def face(P, B, N, mh, mean, eyes):
 def limb(P, B, N, mh, mean, target, leg):
     c, det = skin_at(mh, target, mean); h = np.clip(det - 1, -.3, .3) * .0011; n1, n2, n3 = noise(B, 40, 1), noise(B, 170, 2), noise(B, 560, 4, 2); c = c * (1 + .03 * n1 + .015 * n2 + .016 * n3)[:, None]; h = h + n2 * .00006 + n3 * .00007
     if leg:   # the hair on his shins, thin
-        k = ss(.17, .22, B[:, 1]) * ss(.58, .44, B[:, 1]) * ss(.30, .62, noise(np.stack([B[:, 0] * 1.0 + B[:, 1] * .18, B[:, 1], B[:, 2]], 1), 1, 18, 2, (850, 105, 850))) * .30; c = c * (1 - k[:, None]) + k[:, None] * hexs(60, 44, 38)
+        k = ss(.17, .22, B[:, 1]) * ss(.58, .44, B[:, 1]) * ss(.34, .70, noise(np.stack([B[:, 0] * 1.0 + B[:, 1] * .18, B[:, 1], B[:, 2]], 1), 1, 18, 2, (1350, 150, 1350))) * .20; c = c * (1 - k[:, None]) + k[:, None] * hexs(60, 44, 38)
     return np.clip(c, 0, 1), h
 def hair(B, uv):
     f = gear.flow(B, B - [0, 1.72, .01]); a = np.arctan2(B[:, 0] - gear.CROWN[0], B[:, 2] - gear.CROWN[2]) * .09; r = np.linalg.norm(B - gear.CROWN, axis=1); q = np.stack([a, r, a * 0], 1); s1 = noise(q, 1, 31, 3, (1100, 60, 1)); s2 = noise(q, 1, 32, 2, (2300, 110, 1)); lo = noise(q, 1, 33, 2, (260, 26, 1)); c = HAIR * (1 + .40 * s1 + .28 * s2 + .22 * lo)[:, None]; k = np.clip(dark(B) / .95, 0, 1)[:, None]; return np.clip(FACE * .96 * (1 - k) + c * k, 0, 1), (s1 * .00040 + s2 * .00026 + lo * .0004) * k[:, 0]
@@ -87,7 +87,7 @@ def sleeve():
     g, B, P, *_ = cloth_sheet(); import garment as G; ns = G.NS * 3; ring = g['ring']; ix = g['idx']; top = np.array([P[ix[('s', 1, 0, j)]] for j in range(ns + 1)]); al = np.r_[0, np.cumsum(np.linalg.norm(np.diff(top, axis=0), axis=1))]; c0 = ring // 2; Q_ = np.array([[P[ix[('s', 1, (i + c0) % ring, j)]] for i in range(ring + 1)] for j in range(ns + 1)]); u = np.c_[np.zeros(ns + 1), np.cumsum(np.linalg.norm(np.diff(Q_, axis=1), axis=2), 1)]; u = u - u[:, [ring - c0]]; rd = np.array([sum(np.linalg.norm(P[ix[('s', 1, (i + 1) % ring, j)]] - P[ix[('s', 1, i, j)]]) for i in range(ring)) for j in range(ns + 1)]); return {'S': np.linspace(0, 1, ns + 1), 'al': al, 'ring': np.convolve(np.pad(rd, 3, mode='edge'), np.ones(7) / 7, 'valid'), 'len': al[-1], 'c': u}
 def coat(p, P, B, N, uv, sp, info):
     """the coat's cloth, colour and height, with its print, its seams and stitches"""
-    u, v = uv.T; nm = p['name'].split(' upper')[0].rstrip('LR'); w, h = linen(u, v, {'front': 1, 'back': 2, 'sleeve': 3, 'band': 4}.get(nm, 5)); h = h + creases(np.stack([u, v, u * 0 + {'front': 0, 'back': .7, 'sleeve': 1.3}.get(nm, 2)], 1), .9 if nm != 'band' else .30); ink = np.zeros(len(P)); g = np.zeros(len(P)); st = np.zeros(len(P)); x, y, z = P.T
+    u, v = uv.T; nm = p['name'].split(' upper')[0].rstrip('LR'); w, h = linen(u, v, {'front': 1, 'back': 2, 'sleeve': 3, 'band': 4}.get(nm, 5)); h = h + creases(np.stack([u, v, u * 0 + {'front': 0, 'back': .7, 'sleeve': 1.3}.get(nm, 2)], 1), .35 if nm != 'band' else .30) + (folds.height(nm, u, v + (0 if nm == 'sleeve' else .690)) if nm != 'band' else 0); ink = np.zeros(len(P)); g = np.zeros(len(P)); st = np.zeros(len(P)); x, y, z = P.T
     if nm in ('front', 'back'):
         ink = PR.waist(P, N); L, s = info['shoulder']; ax = np.abs(x); m = (y > 1.36) & (ax > .085)
         if m.any():   # the squares along the shoulder: from the neck out
@@ -95,7 +95,7 @@ def coat(p, P, B, N, uv, sp, info):
         if nm == 'back': m = (np.abs(x) < .115) & (y > 1.135) & (y < 1.50); ink[m] = np.maximum(ink[m], PR.at('back', P[m])); g += groove(x, .0010) * .8; st += stitches(np.abs(x) - .0035, y)      # (the letters down his back; the seam down the middle)
         e = v - info['hem'][nm]; st += stitches(e - .0665, u) * 1.0; g += .5 * groove(e - .0680, .0010)
     elif nm == 'sleeve':
-        S_, a = sp.T; L = info['len']; al = np.interp(S_, info['S'], info['al']); round_ = np.interp(S_, info['S'], info['ring']); c = nd.map_coordinates(info['c'], [S_ * (info['c'].shape[0] - 1), a * (info['c'].shape[1] - 1)], order=1, mode='nearest'); ink = PR.squares_along(al, c, info['s_first'], info['pitch'], info['n1'], info['half'], .0005); n = int(round(info['ring'][-6] / .0540)); t = a * n; i = np.floor(t); ink = np.maximum(ink, PR.square((t - i - .5) * round_ / n, al - (L - .0425), .0262, .0005)); g += .9 * groove(al - .118, .0012) + .9 * groove(al - (L - .0790), .0012); st += stitches(al - .1225, c) + stitches(al - (L - .0835), c) + .8 * stitches(al - (L - .0050), c)
+        S_, a = sp.T; L = info['len']; al = v; round_ = np.interp(S_, info['S'], info['ring']); c = u; ink = PR.squares_along(al, c, info['s_first'], info['pitch'], info['n1'], info['half'], .0005); n = int(round(info['ring'][-6] / .0540)); t = a * n; i = np.floor(t); ink = np.maximum(ink, PR.square((t - i - .5) * round_ / n, al - (L - .0425), .0262, .0005)); g += .9 * groove(al - .118, .0012) + .9 * groove(al - (L - .0790), .0012); st += stitches(al - .1225, c) + stitches(al - (L - .0835), c) + .8 * stitches(al - (L - .0050), c)
     elif nm == 'band':
         m = (y > 1.17) & (y < 1.475) & (N[:, 2] > .15) & (sp[:, 0] < .02) | ((y > 1.17) & (y < 1.475) & (N[:, 2] > .15) & (sp[:, 0] > .98)); vis = PR.seen('front', P[m], tol=.010); ink[m] = PR.at('front', P[m]) * vis; e = np.minimum(u, .066 - u); edge = ss(.0030, .0042, e); ink = ink * edge; st += stitches(e - .0026, v, .0005) * .9
     ink = np.clip(ink * (1 - .10 * (noise(np.stack([u, v, u * 0], 1), 1, 71, 2, (700, 700, 1)) > .55)), 0, 1); c = LINEN * w[:, None]; dye = INK * (1 + (w - 1) * 2.2)[:, None]; c = c * (1 - ink[:, None]) + dye * ink[:, None]; h = h - g * .00055 - st * .00016; c = c * (1 - np.clip(g, 0, 1) * .16 - np.clip(st, 0, 1) * .055)[:, None]; return np.clip(c, 0, 1), h
@@ -126,7 +126,7 @@ def main():
         elif lk == 'linen': w, h = linen(*uv.T, 1); c = LINEN * .93 * w[:, None]
         elif lk == 'sash': sp = at(p['sp']); c, w = PR.sash(sp[:, 0], sp[:, 1]); q = np.stack([uv[:, 0], uv[:, 1], uv[:, 0] * 0], 1); t = noise(q, 1, 44, 2, (900, 900, 1)); c = np.clip(c * (1 + .05 * t)[:, None], 0, 1); h = (w - .5) * .00018 + t * .00004
         elif lk == 'shorts':
-            w, h = linen(*uv.T, 6); c = SHORTS * w[:, None]; h = h + creases(np.stack([*uv.T, uv[:, 0] * 0 + 3], 1), 1.1); a, up = at(p['sp']).T; st = stitches(up - .0225, uv[:, 0]) + .8 * stitches(np.abs(a - .25) * .62 - .0035, uv[:, 1]) + .8 * stitches(np.abs(a - .75) * .62 - .0035, uv[:, 1]); g = .8 * groove((a - .25) * .62, .0010) + .8 * groove((a - .75) * .62, .0010) + .5 * groove(up - .0238, .0010); h = h - g * .0005 - st * .00015; c = c * (1 - np.clip(g, 0, 1) * .15 - np.clip(st, 0, 1) * .05)[:, None]
+            w, h = linen(*uv.T, 6); c = SHORTS * w[:, None]; h = h + creases(np.stack([*uv.T, uv[:, 0] * 0 + 3], 1), .4) + folds.height('shorts', uv[:, 0] - .32, uv[:, 1] + .20); a, up = at(p['sp']).T; st = stitches(up - .0225, uv[:, 0]) + .8 * stitches(np.abs(a - .25) * .62 - .0035, uv[:, 1]) + .8 * stitches(np.abs(a - .75) * .62 - .0035, uv[:, 1]); g = .8 * groove((a - .25) * .62, .0010) + .8 * groove((a - .75) * .62, .0010) + .5 * groove(up - .0238, .0010); h = h - g * .0005 - st * .00015; c = c * (1 - np.clip(g, 0, 1) * .15 - np.clip(st, 0, 1) * .05)[:, None]
         else: c, h = coat(p, P, B, N, uv, at(p['sp']), info)
         col[m] = c; hgt[m] = h
     used = pid >= 0; print('painted %.0f s' % (time.time() - t0), flush=True)

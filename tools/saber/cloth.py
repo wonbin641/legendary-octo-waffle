@@ -49,7 +49,8 @@ def hanten():
     # the sleeves, opened along their lowest line; both on the same place of the picture
     c0 = ring // 2
     for sx, s in ((1, 'L'), (-1, 'R')):
-        at = lambda i, j: ix[('s', sx, (j + c0) % ring, i)]; A, u, v = arcs(P, at, ns + 1, ring + 1); um = np.repeat(np.median(u, 0)[None], ns + 1, 0); vm = np.repeat(np.median(v, 1)[:, None], ring + 1, 1); uv = (A, um, vm); f = np.array([[at(i, j) for j in range(ring + 1)] for i in range(ns + 1)]).ravel(); sn = np.sign((R.normals(B[f], quads(ns + 1, ring + 1, flip=sx < 0)) * NB_[f]).sum(1).mean())
+        at = lambda i, j: ix[('s', sx, (j + c0) % ring, i)]; A, u, v = arcs(P, at, ns + 1, ring + 1); um = u - u[:, [c0]]; vm = np.repeat(v[:, [c0]] - v[0, c0], ring + 1, 1);      # (in true lengths: round the arm from its top, along it from the armhole)
+        uv = (A, um, vm); f = np.array([[at(i, j) for j in range(ring + 1)] for i in range(ns + 1)]).ravel(); sn = np.sign((R.normals(B[f], quads(ns + 1, ring + 1, flip=sx < 0)) * NB_[f]).sum(1).mean())
         cut('sleeve' + s, at, ns + 1, ring + 1, uvs=uv, flip=sx < 0, look='sleeve', view='sleeve', side=sx, sn=sn); cut('lip' + s, at, ns + 1, ring + 1, uvs=uv, flip=sx < 0, off=lambda r, c: np.array([0, -.0042]), rows=[ns, ns], look='lining', side=sx, sn=sn)
         cut('sleeve in' + s, at, ns + 1, ring + 1, uvs=uv, flip=sx > 0, off=lambda r, c: -.0042 - .003 * ss(ns, ns - 8, r), rows=range(0, ns + 1), cols=range(0, ring + 1), look='lining', dark=2, side=sx, sn=sn)
     return o
