@@ -7,12 +7,16 @@ extends RefCounted
 ##  north: the counter along the wall with the gas hob (its burners hurt: tacks, up on the counter), the oven under it, a
 ##    shelf along the wall over it with the hood between its halves, the wall cabinets, cookbooks up to the shelf's east end;
 ##  west: the fridge with magnet steps up three of its sides (the floor, a child's step stool at 9.5, the counter's end by the
-##    wall at 15, its top at 23), the counter with the microwave, a spatula from the fridge's top to the shelf;
+##    wall at 15, its top at 23), on it the cereal box and, stacked behind it from its east side, a variety pack's little boxes
+##    as steps up onto its top at 32 (1.97.0, the owner's), the counter with the microwave, a spatula from the fridge's top to
+##    the shelf;
 ##  the middle: the island, its butcher's block top at 15 on four legs, open underneath (dark: the march's hiding place, as
 ##    under the bunk bed), two sponges on it (a springier jump), a board and a baking sheet out to the counters either side;
-##  east: the sink's counter, plates stacked in the bowl as steps out of it, a toy car track up to the counter's end;
-##  south: the tiled floor, the dining table and its chairs, the toaster on the table that throws you onto the island, and
-##    the robot vacuum going round (the room's train: a platform that moves, and runs into you).
+##  east: the sink's counter, the sink full of dish water (SinkWater, 1.97.0: whoever falls in splashes), plates stacked in it
+##    as steps out of it, a toy car track up to the counter's end;
+##  south: the tiled floor, the dining table and its chairs, the bowl of cereal on it to climb by its sugar cubes (1.97.0: it
+##    crunches underfoot), the toaster on the table that throws you onto the island, and the robot vacuum going round (the
+##    room's train: a platform that moves, and runs into you).
 ## Where these differ from the guide's numbers, so that you land where you mean to: the west twine ends at z -53 (-52, the
 ## counter's very edge); the east one starts at (24, 25, -59), over the shelf's front (from -56 it hung 2 m out over the
 ## counter, out of reach), and ends at x 52 (50: the counter's edge).
@@ -72,6 +76,18 @@ const TRACK_W := 2.3                             # ...its strip this far either 
 const TRACK_FOOT := 0.21                         # ...its top this far over the line its steps climb (through their middles)
 const BRICK_H := 0.6                             # the building bricks under it: a course this high
 const CROCK_FULL := 0.45                         # the crock on the north counter: full to this far under its rim (where you stand on it)
+## (1.97.0, C-5: the owner's "5-1 씨리얼위에 올라갈수 있게하기") the cereal box on the fridge, and the way up onto it: a variety
+## pack's little boxes stacked behind it along the fridge's edge, their tops as steps from the twine's side west, the last
+## level with its top (9 m up; till then nothing went higher than a jump there)
+const CEREAL := [-62.0, -34.0, -55.0, -30.5, 32.0]   # [minx, minz, maxx, maxz, top]
+const MINI := [-50.6, -35.95, 18, 0.6]           # the little boxes: x their foot is at, z of their outer side (the fridge's edge), how many steps, each this deep
+## ...and the cereal bowl on the dining table: a heap of cereal to stand on, sugar cubes stacked beside it as steps up (its
+## rim was 1.4 over the table, 5 cm more than you can jump)
+const BOWL := Vector3(8.0, TABLE_Y, 41.0)
+const BOWL_R := 2.2                              # ...its rim's radius,
+const BOWL_H := 1.4                              # ...its height,
+const BOWL_HEAP := 0.22                          # ...the heap's middle this much over the rim
+const SUGAR := [4.78, 40.2, 0.53, 3, 2]         # the sugar cubes: x their foot is at, z from, a cube's width, how many abreast, how many steps (a cube high each)
 
 ## the courses of bricks under the track, as they stand in the way and are drawn: [y from, y to, z from (where the track's
 ## underside comes down to its top), x to (against the counter: its toe kick, its doors, under its top its stone's edge)],
@@ -116,6 +132,11 @@ var train_hold := false          # (a team mode's: the vacuum keeps still)
 var art: KitchenArt
 var toaster := {}                # {t: how long you have stood on it, armed, down: its lever's way down 0..1, pop: the toast's 1..0, lever, toast}
 var flames: Array = []           # the burners' flames, flickering (MeshInstance3D)
+var water: SinkWater             # the sink's dish water (1.97.0)
+const HOPS := 14                 # the loose rings of cereal: each [its mesh, how fast it goes, the axis it turns about, how fast it turns, how long it has been up (under 0: not), how long it lies on the table yet]
+var hops: Array = []
+var _hop_i := 0
+var _aloft := 0.0                # (how fast you were falling: the cereal crunches as you land on it)
 var _tack_t := 0.0
 var _time := 0.0
 var _hum_t := 0.0
@@ -257,8 +278,13 @@ func _west() -> void:
 		var top := COUNTER_Y + rc * (i + 1); var lo := Vector3(-HALF, COUNTER_Y, F[1] + rn * i); var hi := Vector3(F[0], top, F[1] + rn * (i + 1))
 		solid(lo.x, lo.y, lo.z, hi.x, hi.y, hi.z, "plastic"); art.magnet(lo, hi, 35 + i, Vector3.LEFT)
 	solid(-HALF, COUNTER_Y, -16.0, F[0], UPPER_Y, F[3], "plastic"); art.magnet(Vector3(-HALF, COUNTER_Y, -16.0), Vector3(F[0], UPPER_Y, F[3]), 54, Vector3.LEFT)
-	# on its top: a cereal box (cover) and the jar the west twine is tied to
-	solid(-62.0, UPPER_Y, -34.0, -55.0, UPPER_Y + 9.0, -30.5, "paper"); art.cereal_box(Vector3(-62.0, UPPER_Y, -34.0), Vector3(-55.0, UPPER_Y + 9.0, -30.5))
+	# on its top: a cereal box (cover), the little boxes behind it up onto it (MINI), and the jar the west twine is tied to
+	var Q := CEREAL; var n: int = MINI[2]; var rm := (float(Q[4]) - UPPER_Y) / n
+	solid(Q[0], UPPER_Y, Q[1], Q[2], Q[4], Q[3], "paper"); art.cereal_box(Vector3(Q[0], UPPER_Y, Q[1]), Vector3(Q[2], Q[4], Q[3]))
+	for i in n:
+		var x1: float = float(MINI[0]) - float(MINI[3]) * i
+		solid(float(Q[0]) if i == n - 1 else x1 - float(MINI[3]), UPPER_Y, MINI[1], x1, UPPER_Y + rm * (i + 1), Q[1], "paper")
+	art.mini_boxes(MINI[0], Q[0], MINI[1], Q[1], UPPER_Y, rm, n, MINI[3], Q[2])
 	_round(Vector3(-49.6, UPPER_Y, -16.4), 1.2, 3.0); art.jar(Vector3(-49.6, UPPER_Y, -16.4), 1.2, 3.0, 8)
 	# the counter by the west wall, the wall cabinets over it and over the counter's end
 	_counter(-HALF, F[3], FRONT_W, 24.0, "+x", -INF, INF, ["+z"])
@@ -300,6 +326,7 @@ func _east() -> void:
 	solid(K[0], 0.0, FRONT_N - DOOR_IN, HALF, COUNTER_Y, K[1]); solid(K[0], 0.0, K[3], HALF, COUNTER_Y, 24.0); solid(K[2], 0.0, K[1], HALF, COUNTER_Y, K[3]); solid(K[0], 0.0, K[1], K[2], SINK_Y, K[3], "metal")
 	art.east_top(FRONT_E, FRONT_N, HALF, 24.0, K)
 	art.sink(K[0], K[1], K[2], K[3], SINK_Y, COUNTER_Y)
+	water = SinkWater.new(); water.build(G, K, COUNTER_Y)   # (1.97.0: dish water in it, nothing in the way)
 	# plates stacked as steps up out of the bowl to its south side, each smaller (a plate's round, its collider as a round's)
 	var rp := (COUNTER_Y - SINK_Y) / 7.0
 	for j in 7:
@@ -340,7 +367,18 @@ func _south() -> void:
 	var Y := TABLE_Y
 	_round(Vector3(-9.0, Y, 38.0), 2.0, 0.9); _round(Vector3(-9.0, Y + 0.9, 38.0), 3.0, 1.6); art.fruit_bowl(Vector3(-9.0, Y, 38.0), 3.0, 2.5)   # (the bowls in two tiers, as they flare)
 	solid(8.5, Y, 32.5, 11.5, Y + 5.5, 35.5, "paper"); art.milk(Vector3(8.5, Y, 32.5), Vector3(11.5, Y + 6.0, 35.5))   # (to its gable's middle: its fin over it)
-	_round(Vector3(8.0, Y, 41.0), 1.5, 0.5); _round(Vector3(8.0, Y + 0.5, 41.0), 2.2, 0.9); art.cereal_bowl(Vector3(8.0, Y, 41.0), 2.2, 1.4)
+	# the cereal bowl (1.97.0: to stand on): its foot, its body up to its rim as a round (three boxes), the heap in its middle;
+	# the sugar cubes by its west side, a step and two
+	_round(BOWL, 1.5, 0.5)
+	for q in [[0.95, 2.05], [2.05, 0.95], [1.56, 1.56]]: solid(BOWL.x - q[0], Y + 0.5, BOWL.z - q[1], BOWL.x + q[0], Y + BOWL_H, BOWL.z + q[1])
+	for q in [[0.6, 1.15], [1.15, 0.6]]: solid(BOWL.x - q[0], Y + BOWL_H, BOWL.z - q[1], BOWL.x + q[0], Y + BOWL_H + BOWL_HEAP, BOWL.z + q[1])
+	art.cereal_bowl(BOWL, BOWL_R, BOWL_H, BOWL_HEAP)
+	for i in HOPS:
+		var lm := MeshInstance3D.new(); lm.mesh = KitchenArt.loose_loop(i % 3); lm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lm.visible = false; G.add_child(lm)
+		hops.push_back([lm, Vector3.ZERO, Vector3.UP, 0.0, -1.0, 0.0])
+	var sw: float = SUGAR[2]; var sn: int = SUGAR[4]; var sh := BOWL_H / (sn + 1)
+	for i in sn: solid(float(SUGAR[0]) + sw * i, Y, SUGAR[1], float(SUGAR[0]) + sw * (i + 1), Y + sh * (i + 1), float(SUGAR[1]) + sw * int(SUGAR[3]))
+	art.sugar_cubes(SUGAR[0], SUGAR[1], Y, sw, sh, int(SUGAR[3]), sn)
 	_round(Vector3(-4.0, Y, 43.0), 0.6, 2.2); _round(Vector3(-2.5, Y, 43.0), 0.6, 2.2); art.shaker(Vector3(-4.0, Y, 43.0), true); art.shaker(Vector3(-2.5, Y, 43.0), false)
 	var D := DOCK
 	solid(D[0], 0.0, D[1], D[2], D[4], D[3], "plastic"); art.dock(Vector3(D[0], 0.0, D[1]), Vector3(D[2], D[4], D[3]))
@@ -436,7 +474,7 @@ func _crates() -> void:
 			if near.call(-16.0, -53.0, 3.5) or near.call(52.0, -16.0, 3.5) or near.call(CAT_AT.x, -55.5, 4.0) or near.call(0.0, -1.0, 4.0): return true   # the twines' ends, the catapult's landing, the toaster's
 			if near.call(66.0, -64.0, 4.0) or near.call(52.0, -11.0, 4.0) or near.call(-60.0, -38.5, 4.0) or near.call(-67.0, -37.5, 3.5): return true   # the steps' feet and tops
 			return (x < -22.0 and z > 0.0 and z < 8.0) or (x > 22.0 and z > -6.0 and z < 2.0) or (x > -44.0 and x < -36.0 and z > -60.0 and z < -52.0)   # the board and the sheet, under the spatula
-		else: return near.call(ZIP_WEST[0].x, ZIP_WEST[0].z, 4.0) or near.call(ZIP_EAST[0].x, ZIP_EAST[0].z, 4.0) or near.call(-45.0, -37.0, 3.5) or near.call(-45.0, -57.0, 3.5) or near.call(46.0, -64.0, 4.0) or near.call(-63.0, -16.0, 3.5)
+		else: return near.call(ZIP_WEST[0].x, ZIP_WEST[0].z, 4.0) or near.call(ZIP_EAST[0].x, ZIP_EAST[0].z, 4.0) or near.call(-45.0, -37.0, 3.5) or near.call(-45.0, -57.0, 3.5) or near.call(46.0, -64.0, 4.0) or near.call(-63.0, -16.0, 3.5) or near.call(float(MINI[0]) + 1.0, float(MINI[1]) + 1.0, 2.5)
 		return false
 	world._place_crates(G, CRATES, func() -> Array:
 			var k := R.next(); var L: Array = levels[3]
@@ -464,6 +502,10 @@ func update(dt: float, p: Player) -> void:
 		f.scale = Vector3(1.0, 1.0 + 0.14 * sin(_time * 23.0 + i * 1.7) + 0.07 * sin(_time * 41.0 + i * 2.9), 1.0); f.rotation.y = _time * 0.6 + i
 	_vacuum(dt, p)
 	_toast_parts(dt)
+	water.update(dt, p)
+	if p.grounded and _aloft > 2.5 and on_cereal(p.pos): _crunch(p.pos, 1.0, 8)
+	_hopping(dt)
+	_aloft = 0.0 if p.grounded else -p.vel.y
 	if riding != null:
 		var L: Dictionary = riding.line; var len_: float = (L.b - L.a).length(); riding.t += L.speed * dt / len_
 		var q: Vector3 = (L.a as Vector3).lerp(L.b, minf(riding.t, 1.0)); p.pos = q - Vector3(0, 1.9, 0); p.vel = Vector3.ZERO; p.grounded = false
@@ -488,6 +530,41 @@ func update(dt: float, p: Player) -> void:
 			p.slow_mul = 0.55
 			if _tack_t <= 0.0: _tack_t = 0.5; p.hurt(20.0, Vector3(t.x, float(t.get("y", 0.0)), t.z), "fire")
 
+## standing on the heap of cereal in the bowl on the table
+static func on_cereal(q: Vector3) -> bool:
+	return Vector2(q.x - BOWL.x, q.z - BOWL.z).length() < BOWL_R and q.y > BOWL.y + BOWL_H - 0.05 and q.y < BOWL.y + BOWL_H + BOWL_HEAP + 0.1
+## a step (main.step_sound, 1.97.0): in the sink's water and on the cereal it sounds of them; false: the floor's own
+func step(p: Player) -> bool:
+	if water.step(p): return true
+	if not on_cereal(p.pos): return false
+	_crunch(p.pos, 0.62, 3); return true
+## the cereal giving under you: n rings of it hop up round your feet (gain: how hard), and as many crumbs
+func _crunch(q: Vector3, gain: float, n: int) -> void:
+	LivingFx.sfx("toy_crunch", gain, q)
+	var R := LivingFoes.fx_rng
+	for i in n:
+		var L: Array = hops[_hop_i]; _hop_i = (_hop_i + 1) % hops.size(); var a := R.randf() * TAU; var out := R.randf_range(0.5, 1.9) * gain; var lm: MeshInstance3D = L[0]
+		lm.transform = Transform3D(Basis(Vector3(R.randf_range(-1, 1), 0.2, R.randf_range(-1, 1)).normalized(), R.randf_range(0.0, 1.0)), q + Vector3(cos(a), 0.0, sin(a)) * R.randf_range(0.3, 0.6)); lm.visible = true
+		L[1] = Vector3(cos(a) * out, R.randf_range(2.3, 4.6) * (0.5 + 0.5 * gain), sin(a) * out); L[2] = Vector3(R.randf_range(-1, 1), R.randf_range(-0.4, 0.4), R.randf_range(-1, 1)).normalized(); L[3] = R.randf_range(5.0, 13.0); L[4] = 0.0; L[5] = 0.0
+	if world.fx == null: return
+	for i in n: world.fx._bit(q + Vector3(R.randf_range(-0.3, 0.3), 0.04, R.randf_range(-0.3, 0.3)), Color("d98a2e").lerp(Color("f2c14a"), R.randf()), R.randf_range(0.35, 0.6), Vector3(R.randf_range(-1.6, 1.6), R.randf_range(1.6, 3.4), R.randf_range(-1.6, 1.6)), R.randf_range(0.035, 0.06), 0.02, 9.0, false)
+## the rings that hopped up: turning over in the air, back down into the heap; one that clears the bowl's rim lies on the table
+## a few seconds
+func _hopping(dt: float) -> void:
+	for L: Array in hops:
+		if float(L[4]) < 0.0: continue
+		var lm: MeshInstance3D = L[0]
+		if float(L[5]) > 0.0:
+			L[5] = float(L[5]) - dt
+			if float(L[5]) <= 0.0: L[4] = -1.0; lm.visible = false
+			elif float(L[5]) < 0.3: lm.scale = Vector3.ONE * maxf(float(L[5]) / 0.3, 0.02)
+			continue
+		L[4] = float(L[4]) + dt; var v: Vector3 = L[1]; v.y -= 14.0 * dt; L[1] = v; lm.position += v * dt; lm.basis = Basis(L[2] as Vector3, float(L[3]) * dt) * lm.basis
+		if v.y > 0.0: continue
+		var q := lm.position; var d := Vector2(q.x - BOWL.x, q.z - BOWL.z).length()
+		if d < BOWL_R * 0.96:
+			if q.y < BOWL.y + BOWL_H + BOWL_HEAP * (1.0 - d / BOWL_R) - 0.2: L[4] = -1.0; lm.visible = false   # (in among the others)
+		elif q.y < BOWL.y + 0.085: lm.transform = Transform3D(Basis(Vector3.UP, d * 9.0), Vector3(q.x, BOWL.y + 0.075, q.z)); L[5] = 5.0
 ## the vacuum: a platform going round (on it, you go with it), turning smoothly at its corners, its brush spinning and its
 ## light blinking; it runs into you and pushes you along, as the room's train does; a soft whirr of its brushes near it
 func _vacuum(dt: float, p: Player) -> void:

@@ -1,4 +1,4 @@
-# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.96.0 (세션 C) 에서 고친 줄에는 그 번호를 적음
+# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.97.0 (세션 C) 에서 고친 줄에는 그 번호를 적음
 
 <!-- 기계용 인계 요약. 주인: "인간의 언어를 쓰지 않아도 좋아" (B-88).
      우선순위: CLAUDE.md > 이 파일 > README·AUDIO·REVIEW. 숫자와 이름은 1.92.0 코드에서 확인한 것.
@@ -7,7 +7,7 @@
 ## 0 · meta
 
 ```yaml
-version: 1.96.0                  # godot/export_presets.cfg (version/name, file_version, product_version "1.96.0.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
+version: 1.97.0                  # godot/export_presets.cfg (version/name, file_version, product_version "1.97.0.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
 head: "main == demon-maps (ebb2a71 다음의 이 파일 커밋)"
 session_from:
@@ -28,7 +28,7 @@ live:
     title: "Yarr 07 Godot"
     slug: 91540e1a-2863-4929-bd3d-66d61eaccad8
     read: public                 # 올릴 때 shared_live=public, artifact_title="Yarr 07 Godot"
-    version_at_handoff: 1797966784-d6d2   # 1.96.0 (1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
+    version_at_handoff: 1797991535-0e0b   # 1.97.0 (1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
     url: https://claude.ai/artifact/JwrYiMwk3xpzqHehckcnXq
   apk: "1.81.0 에서 멈춤 (PC 전용 정책; 지우지 않음)"
 ```
@@ -102,14 +102,14 @@ rooms:
   - tag: "5-1"
     id: 17
     name: 주방 (1.87.0)
-    code: [toy_kitchen.gd ToyKitchen, kitchen_art.gd KitchenArt, kitchen_tex.gd]
-    light: {res: data/kitchen_light.res, faces: 120149, bake: "godot --headless --path godot res://tests/room_light_bake.tscn -- --kitchen", secs: 30}
+    code: [toy_kitchen.gd ToyKitchen, kitchen_art.gd KitchenArt, kitchen_tex.gd, "sinkwater.gd SinkWater (싱크대의 물, 1.97.0)"]
+    light: {res: data/kitchen_light.res, faces: 130413, bake: "godot --headless --path godot res://tests/room_light_bake.tscn -- --kitchen", secs: 30}
     music: "march (방과 같음; 자기 BGM 없음)"
-    sfx: "새것 0, 다시 쓴 것만 (AUDIO.md '1.87.0'); Snd.loop 0 = 바탕 소리 없음"
+    sfx: "장치는 다시 쓴 것만 (AUDIO.md '1.87.0'); 새것 12 = 싱크대·씨리얼 (toy_plunge·toy_wade·toy_plop·toy_crunch, 1.97.0); Snd.loop 0 = 바탕 소리 없음"
     foes_100: {soldier: "50 (보병 30, 저격 10, 보초 10)", action_figure: 20, rc: 10, block_figure: 20}
     drop: "(0, 58) 식탁 남쪽, 낙하산"
     cover: "아일랜드 밑 13.8 m (ToyKitchen.under_island) → 행진곡 'bed'"
-    devices: [투석기, 토스터, "노끈 짚라인 ×2", "스펀지 ×2 (점프 1.18배)", "로봇 청소기 (5 m/s, 올라타면 같이 감)", "가스레인지 화구 (느려짐·데임)"]
+    devices: [투석기, 토스터, "노끈 짚라인 ×2", "스펀지 ×2 (점프 1.18배)", "로봇 청소기 (5 m/s, 올라타면 같이 감)", "가스레인지 화구 (느려짐·데임)", "씨리얼 상자(꼭대기 32)로 오르는 작은 상자 18단 MINI · 그릇으로 오르는 각설탕 SUGAR (1.97.0)", "싱크대의 물 (서는 바닥·빠르기 그대로, 그림과 소리만; 1.97.0)"]
     heights: {조리대·아일랜드: 15, 식탁: 9.5, "냉장고 위·선반·후드": 23, 싱크대: 12}
     glare: {sun: 0.15, fplus_mult: 5.4, exposure: 0.9, cap: "KitchenArt.WHITE_CAP 0.8"}
     not_done: ["팀 모드 (길 ToyMatch.KITCHEN_NODES 13곳 + KITCHEN_EDGES 는 있음)", "수전 아치·트랙 밑 비탈 블록 = 그림만, 안 부딪침", "과일이 그릇 상자보다 ~1 m 위"]
@@ -138,7 +138,7 @@ rooms:
     code: [toy_living.gd ToyLiving, living_art.gd LivingArt, living_tex.gd, living_fx.gd, living_foes.gd LivingFoes,
            "living/ks_base.gd + ks_*.gd ×9", living/keepsake_art.gd KeepsakeArt, living/living_break.gd, living/living_shots.gd,
            waltz_clock.gd WaltzClock]
-    light: {res: data/living_light.res, faces: 315755, bake: "… room_light_bake.tscn -- --living", secs: 40}
+    light: {res: data/living_light.res, faces: 317313, bake: "… room_light_bake.tscn -- --living", secs: 40}
     music: "waltz (자기 것; §4)"
     sfx: "새것 58 (AUDIO.md '1.90.0의 거실 소리'; 파일 toy_lv_* 46 · toy_nut_* 22 · toy_mar_* 18 … 소리마다 테이크 여럿)"
     foes_100: {오뚝이: 10, 깜짝상자: 8, 배틀팽이: 14, 종이학: 24, 호두까기인형: 18, 꼭두각시: 8, 발레리나: 5, 비눗방울개구리: 12, 마트료시카대모: "1 (HP 4900, 중간 보스)"}
@@ -235,7 +235,7 @@ gaps: ["5-1 주방: 자기 BGM 없음", "5-2 욕실: 자기 BGM 없음", "행진
 
 ```yaml
 policy: "소리는 모두 코드로 만듦; 녹음해 받은 소리 없음 (AUDIO.md '소리를 만드는 방법')"
-files: "godot/sounds/*.wav 727개, 모두 모노 16비트 (22,050 Hz 413 · 44,100 Hz 314), 반 크기로 저장 (Snd.SCALE 0.5)"
+files: "godot/sounds/*.wav 739개 (1.97.0), 모두 모노 16비트 (22,050 Hz 425 · 44,100 Hz 314), 반 크기로 저장 (Snd.SCALE 0.5)"
 gen:
   make_sounds.py: "Godot판만의 소리 (toy_*, ui_*, elf_*, rm_*); 시드 7; python3 tools/make_sounds.py <이름…>  # 이름만 주면 그것만"
   render_sounds.js: "브라우저판 소리 (src/03_core.js 를 헤드리스 크로미엄으로; src/ 는 고치지 않음)"
@@ -248,7 +248,7 @@ api:
   limits: "목소리 한도 _free_voice, 같은 소리 간격 _crowded, 음 흔들림 _pitch"
 doc_rule: "AUDIO.md 에 판마다 절 (새것 / 다시 쓴 것, 만든 방법, 크기)"
 recorded_option: "스킬 game-asset-pipeline (sfx-guide.md, music-guide.md). 녹음 소리를 들이면 지금 방침과 다름 → AUDIO.md 에 제목·작가·ID·라이선스·바이트, 보고서에 밝힘"
-gaps: ["주방·욕실 장치 소리는 모두 다시 쓴 것", "주방·욕실 바탕 소리 (Snd.loop) 없음", "욕실: 물·환풍기·오리"]
+gaps: ["주방·욕실 장치 소리는 모두 다시 쓴 것 (주방의 싱크대와 씨리얼만 제 소리, 1.97.0)", "주방·욕실 바탕 소리 (Snd.loop) 없음", "욕실: 물·환풍기·오리"]
 ```
 
 ## 6 · tests
@@ -259,19 +259,20 @@ version_rule:                     # CLAUDE.md '어떤 시험을 돌릴지'
   "1.100.0": "대규모 (평소 시험 모두, 웹·계정까지) — 바로 전 판이 대규모였으면 관련만"
   "1.120.0": "대규모 + 최종 (final.tscn, final_aim.tscn, final_touch.tscn)"
   owner_says: "'최종 테스트 돌려' 이면 언제든"
-  last_large: 1.90.0                # 1.91.0 ~ 1.96.0 은 관련 시험만
-recommend_final: "1.92.0 이 최종 검사 둘의 기대값을 바꿈 (run.gd:600 스테이지 19 / 할 수 있는 18, :607 STAGE_ORDER.slice(14) == [10,11,12,13,16]); 최종 시험에서는 아직 안 돌림 (1.93.0 ~ 1.96.0 도 관련 시험만). 1.93.0 의 6줄, 1.95.0 의 31줄, 1.96.0 의 2줄은 최종 시험으로 옮긴 뒤 아직 거기서 안 돌았음"
+  last_large: 1.90.0                # 1.91.0 ~ 1.97.0 은 관련 시험만
+recommend_final: "1.92.0 이 최종 검사 둘의 기대값을 바꿈 (run.gd:600 스테이지 19 / 할 수 있는 18, :607 STAGE_ORDER.slice(14) == [10,11,12,13,16]); 최종 시험에서는 아직 안 돌림 (1.93.0 ~ 1.97.0 도 관련 시험만). 1.93.0 의 6줄, 1.95.0 의 31줄, 1.96.0 의 2줄은 최종 시험으로 옮긴 뒤 아직 거기서 안 돌았음"
 counts_1_92_0: {run: 366, aim: 42, aim_fplus: 5, touch: 15, web_sound: 33, final_run: 1296, final_aim: 9, final_touch: 24}
 counts_1_93_0: {run: 375, aim: 44, touch: 17, final_run: 1302}   # 기록과 순위 run 15 · aim 2 · touch 2 더함, run 6 을 최종으로
 counts_1_94_0: {run: 391, web_sound: 40, final_run: 1302}   # 스테이지 2 음악 run 16 · fight 2 에 1 · web_sound 7 더함; run 은 통째로 돌림 (391, 159 s)
 counts_1_95_0: {run: 377, aim: 47, touch: 19, final_run: 1333}   # 시점과 주인공 run 17 · aim 3 · touch 2 · fight 의 view3 넷과 third 넷 더함, run 31 을 최종으로; run·aim·touch 를 통째로 돌림
 counts_1_95_1: {run: 378, aim: 47, touch: 19, final_run: 1333}   # 창 끝의 단추가 커질 때 테두리가 잘리던 것 (ui.gd SHEET_ROOM) 을 고치고 run 의 view3 에 1 더함
 counts_1_96_0: {run: 398, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 스테이지 3 음악 run 22 · fight 3·7·8 에 하나씩 · web_sound 8 더함, run 2 (1.77.1 의 총 쏘는 빠르기) 를 최종으로; run 과 web_sound 는 통째로, fight 는 음악이 있는 판을 돌림
+counts_1_97_0: {run: 402, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 5-1 의 씨리얼·싱크대와 5-3 의 책·투석기 run 4 (kitchen 2, living 2) · fight 의 sink (6) 더함; 관련 묶음만 돌림 (402 는 셈으로 낸 수)
 ledger: "godot/tests/final/ledger.json: 시험이 바꾸면 그 작업 커밋에 넣음; python3 tools/final_tests.py (50번+ 무실패면 move)"
 by_area:
-  kitchen: ["run.tscn -- --only=kitchen (20)", 'fight.tscn -- --one="fight 17" (봇 4+)', "aim.tscn -- --only=toy (compat), --only=fplus (vulkan)", "모양 바꾸면 빛 굽기 --kitchen"]
+  kitchen: ["run.tscn -- --only=kitchen (22)", 'fight.tscn -- --one="fight 17" (봇 4+)', 'fight.tscn -- --one="sink" (싱크대의 물보라와 소리, 씨리얼; 1.97.0)', "aim.tscn -- --only=toy (compat), --only=fplus (vulkan)", "모양 바꾸면 빛 굽기 --kitchen"]
   bath: ["run.tscn -- --only=bath (20)", 'fight 19 (3+)', "aim toy / fplus", "모양 바꾸면 --bathroom", "작전 판 칸 바꾸면 --only=bath,kitchen"]
-  living: ["run.tscn -- --only=living (82; lscreens / lmusic / lfoes)", 'fight 20 (3+)', "living_bots.tscn (~3 min; 적 수치·배치)", "aim toy / fplus", "모양 바꾸면 --living",
+  living: ["run.tscn -- --only=living (84; lscreens / lmusic / lfoes)", 'fight 20 (3+)', "living_bots.tscn (~3 min; 적 수치·배치)", "aim toy / fplus", "모양 바꾸면 --living",
            "음악: python3 tools/check_living_music.py + node godot/tests/web_sound.js"]
   village_music: ["run.tscn -- --only=zmusic (16, 12 s; 1.94.0)", 'fight 2', "node godot/tests/web_sound.js", "음악을 다시 만들면 python3 tools/check_village_music.py"]
   savanna_music: ["run.tscn -- --only=smusic (22, 14 s; 1.96.0; 모든 음악의 층이 함께 시작하는지도)", 'fight 3', 'fight 7', 'fight 8', "node godot/tests/web_sound.js", "음악을 다시 만들면 python3 tools/check_savanna_music.py", "music.gd 의 _begin·_warm_set·_let_go 를 바꾸면 --only=smusic,zmusic,lmusic"]
@@ -282,6 +283,7 @@ by_area:
   screen_text: "run.tscn -- --only=font; 스테이지 5 손글씨 글꼴에 없는 글자면 tools/make_toy_font.py"
   always: "build/linux/Yarr07.x86_64 --headless -- --smoke → 'smoke: ok' (스테이지마다 2초씩; 내놓는 판을 export 한 뒤)"
 only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, records, roomlook, ultra, zombie, replay, steps, kitchen, bath, living, lscreens, lmusic, lfoes, zmusic, smusic, view3]   # noshop 은 1.93.0 부터 최종 시험에만: final.tscn -- --only=noshop; records 와 view3 는 run·touch·aim 에 (1.93.0, 1.95.0)
+glare_one_room: "aim.tscn -- --only=toy|fplus --room=kitchen|bath|living (1.97.0; fplus 는 방마다 2분쯤, 셋 모두면 10분 넘게)"
 glare_rule: "거의 흰 픽셀 (밝기 > 0.92) 화면 3% 미만, 두 렌더러 모두; 평균 밝기 하한 MEAN_*; 칠·플라스틱은 *Art.WHITE_CAP / RoomKit.cap"
 times_min: {run_full: 3, final: 4, touch_full: 7, web_sound: 6, living_bots: 3}
 ```

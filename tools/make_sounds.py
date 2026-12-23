@@ -1436,6 +1436,63 @@ LIVING = {
     'toy_mat_spin': lambda: mat_spin(8318),
 }
 SOUNDS.update(LIVING)
+
+# ---- the dish water in 5-1's sink and the cereal on its table (1.97.0). Water is heard as bubbles ringing: each a sine that
+# dies away and climbs a little as it does, its pitch by its size (3 m/s over its radius), thousands of them making the wash
+def bubbles(seed, n, when, small, big, g, d=0.0, climb=0.1):
+    """n bubbles between 'small' and 'big' mm, at when(rng) seconds; the big ones louder and lower"""
+    rng = random.Random(seed); parts = []; end = 0
+    for _ in range(n):
+        r = 0.001 * small * (big / small) ** rng.random(); f = 3.0 / r; dm = 0.13 / r + 0.0072 * r ** -1.5
+        parts.append((max(0.0, when(rng)), f, dm, g * (0.25 + 0.75 * rng.random() ** 2) * (r / 0.004) ** 0.55, rng.random() * 0.3)); end = max(end, parts[-1][0] + 6.0 / dm)
+    out = [0.0] * (int(end * SR) + 2)
+    for t0, f, dm, a, p0 in parts:
+        o = int(t0 * SR); ph = p0
+        for i in range(int(6.0 / dm * SR)):
+            t = i / SR; ph += min(f * (1.0 + climb * dm * t), SR * 0.42) / SR
+            out[o + i] += a * math.sin(2 * math.pi * ph) * math.exp(-dm * t) * min(1.0, t / 0.0008)
+    return d, out
+def bloop(f0, f1, dur, g, d=0.0):
+    """one big bubble let go under water: its pitch climbing as it comes up"""
+    n = int(dur * SR); out = [0.0] * n; ph = 0.0
+    for i in range(n):
+        u = i / n; ph += (f0 + (f1 - f0) * u ** 1.6) / SR; out[i] = g * math.sin(2 * math.pi * ph) * min(1.0, u / 0.08) * (1.0 - u) ** 1.4
+    return d, out
+def plunge(seed, g, hi=1.0):
+    """you fall into the sink, "철썩!": first the slap of you on the water and the thump of it under you ("철"), then the sheet
+    thrown up tearing and coming down on the water round you ("썩"), the hole closing over you with a gulp in it, its hiss
+    dying away, the last drops falling one by one"""
+    torn = random.Random(seed + 50); rag = [torn.uniform(0.5, 1.0) for _ in range(90)]
+    def ragged(t): u = t * 70.0; k = min(int(u), 88); return rag[k] + (rag[k + 1] - rag[k]) * (u - k)
+    return [NO(seed, 0.03, 'highpass', 1500 * hi, 2200 * hi, 0.7, 2.6 * g), NO(seed + 1, 0.12, 'bandpass', 2600 * hi, 1300 * hi, 0.7, 3.8 * g), NO(seed + 2, 0.17, 'bandpass', 1050 * hi, 560 * hi, 0.9, 2.3 * g),
+            T('sine', 190 * hi, 58, 0.18, 0.95 * g, 0.003), NO(seed + 7, 0.12, 'lowpass', 560, 170, 0.8, 1.0 * g, 0.004),
+            swept(seed + 3, 0.5, 'bandpass', 0.6, lambda t: 3300 * hi * math.exp(-t / 0.3) + 900, lambda t: 2.3 * g * min(1.0, t / 0.02) * math.exp(-max(0.0, t - 0.02) / 0.075) * ragged(t) * min(1.0, (0.5 - t) / 0.1), 0.078),
+            swept(seed + 4, 0.85, 'highpass', 0.7, lambda t: 3900 * hi, lambda t: 0.5 * g * min(1.0, t / 0.03) * math.exp(-t / 0.2) * ragged(t + 0.4) * min(1.0, (0.85 - t) / 0.4), 0.02),
+            bubbles(seed + 5, 240, lambda r: 0.03 + r.expovariate(1 / 0.12), 0.8, 8.0, 0.3 * g, 0.01),
+            bloop(170, 360 * hi, 0.12, 0.62 * g, 0.15), bloop(230, 560 * hi, 0.1, 0.5 * g, 0.235), bloop(330, 720 * hi, 0.07, 0.34 * g, 0.31),
+            bubbles(seed + 6, 40, lambda r: 0.36 + 0.75 * r.random() ** 1.7, 0.7, 2.4, 0.42 * g, 0.0, 0.16)]
+def wade(seed, g, hi=1.0):
+    """a leg through the water: a swish either side of it, a soft gulp behind"""
+    return [swept(seed, 0.27, 'bandpass', 0.9, lambda t: (620 + 1500 * math.sin(math.pi * min(1.0, t / 0.27))) * hi, lambda t: 0.62 * g * math.sin(math.pi * min(1.0, t / 0.27)) ** 1.5),
+            NO(seed + 1, 0.06, 'lowpass', 420, 160, 0.8, 0.8 * g), bubbles(seed + 2, 60, lambda r: 0.02 + 0.2 * r.random(), 1.0, 7.0, 0.3 * g), bloop(260 * hi, 520 * hi, 0.075, 0.42 * g, 0.12)]
+def plop(seed, g, f):
+    """something small goes in: a tick, the note of the hole it left closing, a few drops after"""
+    return [NO(seed, 0.012, 'bandpass', 3200, 1800, 0.8, 0.8 * g), NO(seed + 1, 0.07, 'bandpass', 1500, 700, 0.9, 0.6 * g), bloop(f, f * 2.1, 0.085, 1.1 * g, 0.012),
+            bubbles(seed + 2, 16, lambda r: 0.05 + 0.3 * r.random() ** 1.5, 0.8, 3.0, 0.35 * g)]
+def crunch(seed, g, n):
+    """rings of cereal giving way under a shoe: brittle cracks close together, their halves settling"""
+    rng = random.Random(seed); out = [NO(seed + 1, 0.05, 'lowpass', 380, 140, 0.8, 0.7 * g)]
+    for k in range(n):
+        d = 0.085 * (k / n) ** 1.2 + rng.uniform(0.0, 0.012); a = g * rng.uniform(0.6, 1.0) * (1.0 - 0.45 * k / n); f = rng.uniform(1100, 2300)
+        out += [NO(seed + 10 + k, rng.uniform(0.007, 0.016), 'bandpass', f * 1.9, f * 1.3, 1.1, 1.7 * a, d), struck(f, [(1.0, 1.0, 0.004), (1.83, 0.6, 0.0025)], 0.02, 0.5 * a, d, 0.0004)]
+    return out + [NO(seed + 60, 0.09, 'highpass', 3600, 3000, 0.7, 0.16 * g, 0.05)]
+KITCHEN = {
+    'toy_plunge': lambda: plunge(8400, 0.46), 'toy_plunge__1': lambda: plunge(8410, 0.46, 0.92), 'toy_plunge__2': lambda: plunge(8420, 0.44, 1.08),
+    'toy_wade': lambda: wade(8480, 0.34), 'toy_wade__1': lambda: wade(8484, 0.32, 1.12), 'toy_wade__2': lambda: wade(8488, 0.35, 0.9),
+    'toy_plop': lambda: plop(8500, 0.5, 430), 'toy_plop__1': lambda: plop(8504, 0.46, 520), 'toy_plop__2': lambda: plop(8508, 0.52, 365),
+    'toy_crunch': lambda: crunch(8520, 0.5, 7), 'toy_crunch__1': lambda: crunch(8600, 0.48, 6), 'toy_crunch__2': lambda: crunch(8680, 0.5, 8),
+}
+SOUNDS.update(KITCHEN)
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]
 for name in only:

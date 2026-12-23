@@ -8,7 +8,7 @@ extends Node
 ## a computer's touch screen and the game pad: -- --only=input; the shop's on a computer's screen: -- --only=shop; 1.74.0's,
 ## the skill game-detail-bar's in the whole game: -- --only=skill; 1.93.0's records: -- --only=records; 1.95.0's 3인칭 and the hero: -- --only=view3; stage 5's room and the toys in your hands, its glare, the
 ## rubber bands, the water and the ruler's wobble, and 5-1's kitchen's glare: -- --only=toy, 1.81.0; the kitchen, 1.87.0). The computer's renderer, Forward+, alone (1.78.0: the smoke
-## over a wall the muzzle lights; 1.87.0: 5-1's kitchen's glare): ... godot --rendering-driver vulkan ... res://tests/aim.tscn -- --only=fplus (lavapipe will do)
+## over a wall the muzzle lights; 1.87.0: 5-1's kitchen's glare): ... godot --rendering-driver vulkan ... res://tests/aim.tscn -- --only=fplus (lavapipe will do; --room=kitchen, bath or living after it, or after --only=toy: that room alone, 1.97.0)
 ## Its final checks (run 50 times or more and never failed: final_check) are told only by the final test, which runs only when
 ## the owner says "최종 테스트 돌려" or with the full tests of a version whose middle number is a multiple of 30: the same command with res://tests/final/final_aim.tscn (final/README.md)
 
@@ -82,9 +82,11 @@ func _ready() -> void:
 	var keep_save: Dictionary = Store.save.duplicate(true); var keep_settings: Dictionary = Store.settings.duplicate(true)   # (put back at the end)
 	Store.save = Store.save0(); Store.settings.dev = true; Store.settings.god = true   # (every gun to hand; nothing hurts you while you look)
 	var ids := ["pistol", "shotgun", "rifle", "smg", "gl", "lmg", "rocket"]; Store.save.loadout = ids.duplicate()
-	var only := ""
+	var only := ""; var room := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="): only = arg.trim_prefix("--only=")
+		if arg.begins_with("--room="): room = arg.trim_prefix("--room=")   # (1.97.0: with toy or fplus, one room's glare alone: the one whose look was changed)
+	if room != "": _harness("--room names a room of --only=toy and --only=fplus " + str(ROOMS), room in ROOMS and only in ["toy", "fplus"], room)
 	if only != "": _harness("--only names a block of this test " + str(ONLY), only in ONLY, only)
 	if only == "" or only == "title": await _title_check(); await _title_look_check(); await _brief_check(); await _left_on_check(); await _old_out_check()
 	if only == "input": await _input_check()
@@ -92,8 +94,12 @@ func _ready() -> void:
 	if only == "" or only == "skill": await _skill_check()
 	if only == "records": await _records_check()
 	if only == "view3": await _view3_check()
-	if only == "fplus": await _fplus_check(); await _kitchen_glare_check(); await _bath_glare_check(); await _living_glare_check(); await _living_tv_check()   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's bathroom's, 1.89.0, and 5-3's living room's and its television's light, 1.90.0)
-	if only == "toy": await _toy_glare_check(); await _gatling_check(); await _water_check(); await _ruler_check(); await _kitchen_glare_check(); await _bath_glare_check(); await _living_glare_check(); await _living_tv_check()   # (as the full run has them, the ruler's after the water gun's; 5-1's kitchen, 1.87.0, 5-2's bathroom, 1.89.0, and 5-3's living room and its television's light, 1.90.0, last)
+	if only == "fplus":   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's bathroom's, 1.89.0, and 5-3's living room's and its television's light, 1.90.0)
+		if room == "": await _fplus_check()
+		await _rooms_glare(room)
+	if only == "toy":   # (as the full run has them, the ruler's after the water gun's; 5-1's kitchen, 1.87.0, 5-2's bathroom, 1.89.0, and 5-3's living room and its television's light, 1.90.0, last)
+		if room == "": await _toy_glare_check(); await _gatling_check(); await _water_check(); await _ruler_check()
+		await _rooms_glare(room)
 	if only != "":   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: the 초기화면's, the input's, the shop's, 1.74.0's or stage 5's)
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		_end(); return
@@ -459,6 +465,13 @@ func _toy_glare_check() -> void:
 		out[v[0]] = [snappedf(wf * 100.0, 0.1), snappedf(mean, 0.001)]; ok = ok and wf < 0.03 and mean > 0.45 and mean < 0.9
 	main.hud.visible = true; main.view.visible = true   # (what hudoff hid)
 	check("stage 5 is no longer dazzling: from the start, over the lower bunk and on the upper bunk under 3% of the screen near white, and still a bright room (% near white, mean brightness)", ok, out)
+
+## stage 5's other rooms, all of them or the one named (--room=, 1.97.0)
+const ROOMS := ["kitchen", "bath", "living"]
+func _rooms_glare(room: String) -> void:
+	if room == "" or room == "kitchen": await _kitchen_glare_check()
+	if room == "" or room == "bath": await _bath_glare_check()
+	if room == "" or room == "living": await _living_glare_check(); await _living_tv_check()
 
 ## 5-1's kitchen (1.87.0) by the room's rule above: the owner's "stage 5 is not dazzling" (1.34.1) holds in its kitchen too.
 ## Its white paint, marble, tiles and the fridge's mint in the sun came out near white over a third to a half of the screen

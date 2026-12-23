@@ -761,20 +761,35 @@ func built_in(x0: float, z0: float, x1: float, z1: float, levels: Array, notches
 			if float(nz[1]) < zi1: parts.push_back([lane[0], lane[1], nz[1], zi1])
 		else: parts.push_back([lane[0], lane[1], zi0, zi1])
 		var bc := TEAL_C.lightened(0.04) if bi < levels.size() - 1 else TRIM_C.darkened(0.03)
+		var crown := bi == levels.size() - 1   # (the crown's top and its front edge are the cornice's, below)
 		for pt: Array in parts:   # (its top teal, its front cream)
-			kt.box(Vector3(pt[0], y - th, pt[2]), Vector3(pt[1], y, pt[3]), bc, 2, 0.0, Vector2.ZERO, 1 | 2)
+			kt.box(Vector3(pt[0], y - th, pt[2]), Vector3(pt[1], y, pt[3]), bc, 2, 0.0, Vector2.ZERO, 1 | 2 | (4 if crown else 0))
 		if notches.has(bi):   # (the notch's sides: the boards' cut edges along it, seen from the flight climbing through)
 			var za := maxf(float(notches[bi][0]), zi0); var zb := minf(float(notches[bi][1]), zi1); var ec := bc.darkened(0.12)
 			kt.quad(Vector3(lane[0], y - th, za), Vector3(lane[0], y - th, zb), Vector3(lane[0], y, zb), Vector3(lane[0], y, za), Vector3.RIGHT, ec)
 			kt.quad(Vector3(lane[1], y - th, za), Vector3(lane[1], y - th, zb), Vector3(lane[1], y, zb), Vector3(lane[1], y, za), Vector3.LEFT, ec)
-		kp.box(Vector3(x0, y - th, zi0), Vector3(x0 + 0.16, y, zi1), TRIM_C, 2, 0.05)
-	# the cornice over its front and its outer ends; its plinth's kick in shadow
-	for c: Array in [[x0 - 0.35, top - 0.3, top], [x0 - 0.18, top - 0.7, top - 0.3]]:
-		kp.box(Vector3(c[0], c[1], z0 - (0.35 if c[0] < x0 - 0.3 else 0.18)), Vector3(x1, c[2], z1 + (0.35 if c[0] < x0 - 0.3 else 0.18)), TRIM_C, 2, 0.12)
+		if not crown: kp.box(Vector3(x0, y - th, zi0), Vector3(x0 + 0.16, y, zi1), TRIM_C, 2, 0.05)
+	# the cornice over its front and its outer ends, its top the crown's; its plinth's kick in shadow. Its underside only where
+	# it stands out past the boards, its top open over the flight that climbs through the crown (1.97.0: it was drawn whole
+	# across the opening, a lid over the way up from below and a floor that let you fall from above)
+	var hole: Array = notches.get(levels.size() - 1, []); var be := 0.12
+	for c: Array in [[0.35, top - 0.3, top], [0.18, top - 0.7, top - 0.3]]:
+		var xf0: float = x0 - float(c[0]); var za := z0 - float(c[0]); var zb := z1 + float(c[0]); var yu: float = c[1]
+		kp.box(Vector3(xf0, yu, za), Vector3(x1, c[2], zb), TRIM_C, 2, be, Vector2.ZERO, 4 | 8)
+		for q: Array in [[xf0 + be, x0 + 0.16, za + be, zb - be], [x0 + 0.16, x1 - be, za + be, zi0], [x0 + 0.16, x1 - be, zi1, zb - be]]: _level(kp, q, yu, false, TRIM_C)
+		if c[2] < top: continue
+		var xe := x1; var tops := [[xf0 + be, xe, za + be, zb - be]]   # (to the wall: over the cut edge along it)
+		if not hole.is_empty():
+			tops = [[xf0 + be, lane[0], za + be, zb - be], [lane[1], xe, za + be, zb - be], [lane[0], lane[1], za + be, hole[0]], [lane[0], lane[1], hole[1], zb - be]]
+		for q: Array in tops: _level(kp, q, top, true, TRIM_C)
 	_rod("brass", [Vector3(x0 - 0.45, top - 1.4, zi0 + 0.8), Vector3(x0 - 0.45, top - 1.4, zi1 - 0.8)], 0.09, BRASS_C, 10)
 	for z: float in [zi0 + 0.8, (zi0 + zi1) * 0.5, zi1 - 0.8]:
 		k("brass").box(Vector3(x0 - 0.5, top - 1.5, z - 0.08), Vector3(x0, top - 1.3, z + 0.08), BRASS_C.darkened(0.1), 0, 0.03)
 const PLINTH_Y := 0.5                # (ToyLiving.PLINTH: the bookshelves' plinths)
+## a level face at y, facing up or down: q its [x from, x to, z from, z to], its picture along z
+static func _level(kit: RoomKit, q: Array, y: float, up: bool, col: Color) -> void:
+	kit.quad(Vector3(q[0], y, q[2]), Vector3(q[1], y, q[2]), Vector3(q[1], y, q[3]), Vector3(q[0], y, q[3]), Vector3.UP if up else Vector3.DOWN, col,
+		Vector2(q[2], q[0]), Vector2(q[2], q[1]), Vector2(q[3], q[1]), Vector2(q[3], q[0]))
 
 ## the books in one compartment of a bookshelf (its floor y0, 'room' high to the board over it): a row along its back, and in
 ## each free stretch of its lane a row in front of it: upright, some leaning, a few lying in little piles; three hundred and
@@ -2583,12 +2598,14 @@ func song_steps(x0: float, x1: float, z0: float, z1: float, n: int, top: float) 
 				k("cloth").quad(Vector3(x0 + inset + 0.6, yb, za + 0.12), Vector3(x1 - inset - 0.6, yb, za + 0.12), Vector3(x1 - inset - 0.6, yb, za + 0.4),
 					Vector3(x0 + inset + 0.6, yb, za + 0.4), Vector3.UP, band)
 
-## the sheet music stacked up from the bench toward the keys (ToyLiving's steps under it: n from z0 toward z1, y0 to y1, x0 .. x1):
-## each step a stack of loose sheets, a little askew one on another, running on under the ones over it; on each the sheet on top
-## printed with the waltz (LivingTex.sheet_music), its edge over the step's nose a little
-func sheet_steps(x0: float, x1: float, z0: float, z1: float, n: int, y0: float, y1: float) -> void:
+## the sheet music stacked up from the bench toward the keys (ToyLiving's steps under it: n of 'run' from z0, y0 to y1, x0 .. x1,
+## the last carried on to z1): each step a stack of loose sheets, a little askew one on another, running on under the ones over
+## it; on each the sheet on top printed with the waltz (LivingTex.sheet_music), its edge over the step's nose a little. None of
+## them runs out past the stack's end (1.97.0: the top ones hung 3 m over the gap to the keys, a way across to look at, with
+## nothing under it)
+func sheet_steps(x0: float, x1: float, z0: float, z1: float, n: int, run: float, y0: float, y1: float) -> void:
 	if not live(): return
-	var run := (z1 - z0) / n; var rise := (y1 - y0) / n; var kp := k("paper"); var ks := k("sheet")
+	var rise := (y1 - y0) / n; var kp := k("paper"); var ks := k("sheet")
 	for b in n:
 		var s := z0 + b * run; var ya := y0 + b * rise
 		for j in 3:   # (three piles of sheets in the stack, each a little off the others)
@@ -2596,9 +2613,49 @@ func sheet_steps(x0: float, x1: float, z0: float, z1: float, n: int, y0: float, 
 			kp.box(Vector3(x0 + 0.12 + dx, ya + rise * j / 3.0 - 0.003, s + dz), Vector3(x1 - 0.12 + dx, ya + rise * (j + 1) / 3.0 - 0.001, z1 - 0.02), c, 0, 0.0, Vector2.ZERO)
 		var tw := (_h(b, 27.0) - 0.5) * 0.06; var cxs := (x0 + x1) * 0.5 + (_h(b, 29.0) - 0.5) * 0.2; var hw := (x1 - x0) * 0.5 - 0.02; var yt := ya + rise + 0.004
 		var dirx := Vector3(cos(tw), 0, sin(tw)); var dirz := Vector3(-sin(tw), 0, cos(tw)); var o := Vector3(cxs, yt, s - 0.1)
-		var deep := 3.6
+		var deep := minf(3.6, (z1 - 0.03 - o.z - absf(sin(tw)) * hw) / cos(tw)); var v0 := 0.1 + 0.08 * b; var v1 := lerpf(v0, 0.82 + 0.02 * b, deep / 3.6)
 		ks.quad(o - dirx * hw, o + dirx * hw, o + dirx * hw + dirz * deep, o - dirx * hw + dirz * deep, Vector3.UP, Color(1, 1, 1),
-			Vector2(0.04, 0.1 + 0.08 * b), Vector2(0.96, 0.1 + 0.08 * b), Vector2(0.96, 0.82 + 0.02 * b), Vector2(0.04, 0.82 + 0.02 * b))
+			Vector2(0.04, v0), Vector2(0.96, v0), Vector2(0.96, v1), Vector2(0.04, v1))
+
+## the big song book laid across from the sheet music's stack onto the piano's keys (1.97.0, ToyLiving.SONGBOOK: lo .. hi, the
+## way over the gap): bound in blue cloth, whole from above and from below; read going south, so its spine is at its east side:
+## darker cloth on its spine and its cover's corners, two gilt lines round the cover, a gilt treble clef and its title's lines
+## on it, its pages' edges, a gilt line round its back too, its ribbon hanging out of its pages over the gap
+const BRIDGE_C := Color("2a5876")
+const CLEF := [Vector2(-0.35, -0.15), Vector2(0.05, 0.62), Vector2(0.72, 0.45), Vector2(0.98, -0.25), Vector2(0.45, -1.0), Vector2(-0.45, -1.0), Vector2(-1.1, -0.2),
+	Vector2(-0.85, 0.95), Vector2(0.0, 2.0), Vector2(0.62, 3.0), Vector2(0.66, 4.0), Vector2(0.3, 4.5), Vector2(-0.08, 3.8), Vector2(0.0, 2.6), Vector2(0.28, 0.5),
+	Vector2(0.5, -1.2), Vector2(0.55, -2.2), Vector2(0.2, -2.85), Vector2(-0.35, -2.7), Vector2(-0.42, -2.3)]   # (x right, y up, its G line at 0)
+func bridge_book(lo: Vector3, hi: Vector3) -> void:
+	if not live(): return
+	_book_flat(lo, hi, BRIDGE_C, 1)
+	var kc := k("cloth"); var kb := k("brass"); var kp := k("paper"); var dark := BRIDGE_C.darkened(0.32); var top := hi.y; var t := 0.056
+	kc.box(Vector3(hi.x - 0.62, top - 0.01, lo.z - 0.006), Vector3(hi.x + 0.006, top + 0.006, hi.z + 0.006), dark, 0, 0.0)   # (its spine's cloth onto the cover)
+	for z: float in [lo.z, hi.z]:   # (the cover's two free corners)
+		var iz := 0.62 if z == lo.z else -0.62; var oz := -0.006 if z == lo.z else 0.006
+		RoomArt.flat_poly(kc, PackedVector2Array([Vector2(lo.x - 0.006, z + oz), Vector2(lo.x + 0.62, z + oz), Vector2(lo.x - 0.006, z + iz)]), top + 0.005, dark)
+	for e: Array in [[0.2, 0.018], [0.32, 0.01]]:
+		var d: float = e[0]; var x1 := hi.x - 0.62
+		_gilt([Vector3(lo.x + d, top, lo.z + d), Vector3(x1 - d + 0.1, top, lo.z + d), Vector3(x1 - d + 0.1, top, hi.z - d), Vector3(lo.x + d, top, hi.z - d)], e[1])
+	_gilt([Vector3(lo.x + 0.25, lo.y, lo.z + 0.25), Vector3(hi.x - 0.25, lo.y, lo.z + 0.25), Vector3(hi.x - 0.25, lo.y, hi.z - 0.25), Vector3(lo.x + 0.25, lo.y, hi.z - 0.25)], 0.018)
+	# the clef: its stroke thin in its curl, full down its stem, laid half into the cloth (right on the cover is west, up is south)
+	var at := Vector3(hi.x - 1.72, top, (lo.z + hi.z) * 0.5 - 0.24); var sc := 0.34; var path := PackedVector3Array(); var rr := PackedFloat32Array(); var n := CLEF.size()
+	for i in n - 1:
+		for q in 5:
+			var u := q / 5.0; var c: Vector2 = (CLEF[i] as Vector2).cubic_interpolate(CLEF[i + 1], CLEF[maxi(i - 1, 0)], CLEF[mini(i + 2, n - 1)], u); var f := (i + u) / float(n - 1)
+			path.push_back(at + Vector3(-c.x * sc, 0.0, c.y * sc)); rr.push_back(lerpf(0.022, 0.05, sin(f * PI)))
+	kb.tube(path, rr, GILT_C, 6, true)
+	kb.ball(at + Vector3(0.42 * sc, 0.0, -2.42 * sc), Vector3(0.09, 0.04, 0.09), GILT_C, 10, 5)
+	for l: Array in [[0.72, 0.085, 1.35], [0.38, 0.05, 1.05], [-0.62, 0.025, 1.35], [-0.72, 0.025, 1.35]]:   # (the title's lines, no words, as on the sheets)
+		var cz: float = (lo.z + hi.z) * 0.5 + float(l[0]); var cx := lo.x + 1.28
+		kb.box(Vector3(cx - float(l[2]) * 0.5, top - 0.004, cz - float(l[1])), Vector3(cx + float(l[2]) * 0.5, top + 0.008, cz + float(l[1])), GILT_C, 0, 0.0)
+	for q in 4:   # (its pages' edges)
+		var y := lerpf(lo.y + t, hi.y - t, (q + 0.7 + 0.4 * _h(q, 61.0)) / 4.6); var pc := PAGES_C.darkened(0.2)
+		kp.box(Vector3(lo.x + 0.066, y - 0.004, lo.z + 0.066), Vector3(hi.x - 0.15, y + 0.004, hi.z - 0.066), pc, 0, 0.0)
+	# its ribbon: out from between its pages at the side, over the edge and down
+	var rz := 55.0; var ym := (lo.y + hi.y) * 0.5; var rows := []
+	for q: Array in [[0.3, 0.0, 0.0], [0.0, 0.0, 0.0], [-0.09, -0.05, 0.01], [-0.12, -0.22, 0.03], [-0.1, -0.6, 0.02], [-0.13, -1.0, -0.03], [-0.1, -1.42, -0.01]]:
+		rows.push_back(PackedVector3Array([Vector3(lo.x + float(q[0]), ym + float(q[1]), rz - 0.09 + float(q[2])), Vector3(lo.x + float(q[0]), ym + float(q[1]), rz + 0.09 + float(q[2]))]))
+	k("satin").grid(rows, Color("a8322d"), [], true)
 
 # ---------------- the gimmicks: the lights you ride, the garland on the mantel, the cranes in the window ----------------
 const WIRE_C := Color("2c4228")     # the fairy lights' wire and their sockets: dark green

@@ -575,7 +575,9 @@ func stool(x0: float, z0: float, x1: float, z1: float, top: float) -> void:
 	for cc in [[x0 + 0.3, z0 + 0.3], [x1 - 1.3, z0 + 0.3], [x0 + 0.3, z1 - 1.3], [x1 - 1.3, z1 - 1.3]]:
 		kp.box(Vector3(cc[0], 0.25, cc[1]), Vector3(float(cc[0]) + 1.0, top - 0.6, float(cc[1]) + 1.0), c.darkened(0.06), 1, 0.16)
 		k("paint").box(Vector3(float(cc[0]) - 0.05, 0.0, float(cc[1]) - 0.05), Vector3(float(cc[0]) + 1.05, 0.25, float(cc[1]) + 1.05), Color("26282b"), 0, 0.06)
-## a cereal box: yellow card, a red panel on its front and side with a bowl of rings on it, its name in a band
+## a cereal box: yellow card, a red panel on its front and side with a bowl of rings on it, its name in a band; (1.97.0, now
+## that you stand on it) its top's flaps shut, the tab in its slit, its name on them; what is in it in lines down its other
+## side; a maze on its back, by the way up
 func cereal_box(lo: Vector3, hi: Vector3) -> void:
 	if not live(): return
 	var kp := k("paper"); var e := 0.012
@@ -590,6 +592,82 @@ func cereal_box(lo: Vector3, hi: Vector3) -> void:
 	for i in 7: _disc("paper", Vector3(cx - 1.2 + (i % 4) * 0.8, lo.y + 2.6 + (i / 4) * 0.55, fz + 3.0 * e), 0.3, Vector3.BACK, Color("f08a24") if i % 2 == 0 else Color("f4c430"), 12, false)
 	var sx := hi.x + e; kp = k("paper")   # (_disc left the kit in the last disc's frame)
 	kp.quad(Vector3(sx, lo.y + 0.4, hi.z - 0.3), Vector3(sx, lo.y + 0.4, lo.z + 0.3), Vector3(sx, hi.y - 0.5, lo.z + 0.3), Vector3(sx, hi.y - 0.5, hi.z - 0.3), Vector3.RIGHT, red)
+	# its top: the back flap under, the front one over it, its tab in the slit; its name again on it
+	var zf := lo.z + (hi.z - lo.z) * 0.42; var y := hi.y + 0.03; var card := Color("f0c04a"); var cream := Color("fff6e0"); var ink := Color("2b2f45")
+	kp.box(Vector3(lo.x + 0.07, hi.y - 0.02, zf), Vector3(hi.x - 0.07, y, hi.z - 0.05), card, 0, 0.012)
+	kp.box(Vector3(cx - 0.95, hi.y - 0.02, zf - 0.5), Vector3(cx + 0.95, y, zf + 0.01), card, 0, 0.012)
+	var kd := k("paper", true)
+	kd.quad(Vector3(cx - 1.25, hi.y + 0.004, zf - 0.6), Vector3(cx + 1.25, hi.y + 0.004, zf - 0.6), Vector3(cx + 1.25, hi.y + 0.004, zf - 0.5), Vector3(cx - 1.25, hi.y + 0.004, zf - 0.5), Vector3.UP, Color("6b4a10"))
+	kd.quad(Vector3(cx - 2.6, y + 0.004, zf + 0.45), Vector3(cx + 2.6, y + 0.004, zf + 0.45), Vector3(cx + 2.6, y + 0.004, hi.z - 0.45), Vector3(cx - 2.6, y + 0.004, hi.z - 0.45), Vector3.UP, cream)
+	for i in 5: kd.quad(Vector3(cx - 2.25 + i * 0.95, y + 0.008, zf + 0.65), Vector3(cx - 1.55 + i * 0.95, y + 0.008, zf + 0.65), Vector3(cx - 1.55 + i * 0.95, y + 0.008, hi.z - 0.65), Vector3(cx - 2.25 + i * 0.95, y + 0.008, hi.z - 0.65), Vector3.UP, MAG[i])
+	# what is in it, down its west side
+	var wx := lo.x - e
+	kd.quad(Vector3(wx, lo.y + 0.5, lo.z + 0.35), Vector3(wx, lo.y + 0.5, hi.z - 0.35), Vector3(wx, hi.y - 0.6, hi.z - 0.35), Vector3(wx, hi.y - 0.6, lo.z + 0.35), Vector3.LEFT, cream)
+	for i in 15:
+		var ly := hi.y - 1.0 - i * 0.5; var lw: float = (hi.z - lo.z - 1.1) * float([1.0, 0.72, 0.9, 0.55, 0.8][i % 5]); var th := 0.16 if i == 0 or i == 8 else 0.07
+		kd.quad(Vector3(wx - e, ly - th, lo.z + 0.55), Vector3(wx - e, ly - th, lo.z + 0.55 + lw), Vector3(wx - e, ly + th, lo.z + 0.55 + lw), Vector3(wx - e, ly + th, lo.z + 0.55), Vector3.LEFT, ink)
+	# the maze on its back, over the little boxes' last steps: a way through it from the ring to the bowl
+	_maze(Vector3(hi.x - 0.45, hi.y - 0.4, lo.z - e), 10, 4, 0.32, cream, ink)
+## a maze printed on a face looking -z, 'at' its corner up at +x, nx by ny squares of s: a ring at its way in, a bowl at its
+## way out (the same one each time)
+func _maze(at: Vector3, nx: int, ny: int, s: float, paper: Color, ink: Color) -> void:
+	var kd := k("paper", true); var R := RandomNumberGenerator.new(); R.seed = 97; var e := 0.012; var t := 0.028
+	var q := func(xa: float, ya: float, xb: float, yb: float, d: float, c: Color) -> void:   # (from its corner: x along to -x, y down)
+		kd.quad(Vector3(at.x - xa, at.y - ya, at.z - d), Vector3(at.x - xb, at.y - ya, at.z - d), Vector3(at.x - xb, at.y - yb, at.z - d), Vector3(at.x - xa, at.y - yb, at.z - d), Vector3.FORWARD, c)
+	q.call(-0.12, -0.12, nx * s + 0.12, ny * s + 0.12, 0.0, paper)
+	var seen := {Vector2i(0, 0): true}; var way: Array[Vector2i] = [Vector2i(0, 0)]; var open := {}
+	while not way.is_empty():
+		var c: Vector2i = way.back(); var to: Array[Vector2i] = []
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var g := c + d
+			if g.x >= 0 and g.y >= 0 and g.x < nx and g.y < ny and not seen.has(g): to.push_back(g)
+		if to.is_empty(): way.pop_back(); continue
+		var g2 := to[R.randi() % to.size()]; seen[g2] = true; way.push_back(g2)
+		open[[mini(c.x, g2.x), mini(c.y, g2.y), c.x != g2.x]] = true
+	for i in nx:
+		for j in ny:
+			if i < nx - 1 and not open.has([i, j, true]): q.call((i + 1) * s - t, j * s - t, (i + 1) * s + t, (j + 1) * s + t, e, ink)
+			if j < ny - 1 and not open.has([i, j, false]): q.call(i * s - t, (j + 1) * s - t, (i + 1) * s + t, (j + 1) * s + t, e, ink)
+	q.call(-t, -t, nx * s + t, t, e, ink); q.call(-t, ny * s - t, nx * s + t, ny * s + t, e, ink)
+	q.call(-t, s, t, ny * s, e, ink); q.call(nx * s - t, 0.0, nx * s + t, (ny - 1) * s, e, ink)
+	_disc("paper", at + Vector3(-s * 0.5, -s * 0.5, -2.0 * e), s * 0.3, Vector3.FORWARD, Color("f08a24"), 12); _disc("paper", at + Vector3(-s * 0.5, -s * 0.5, -3.0 * e), s * 0.12, Vector3.FORWARD, paper, 8)
+	_disc("paper", at + Vector3(-(nx - 0.5) * s, -(ny - 0.5) * s, -2.0 * e), s * 0.32, Vector3.FORWARD, Color("2f6db5"), 12); _disc("paper", at + Vector3(-(nx - 0.5) * s, -(ny - 0.5) * s, -3.0 * e), s * 0.22, Vector3.FORWARD, Color("f4c430"), 10)
+## the little cereal boxes of a variety pack, stacked behind the big one as steps up onto it (1.97.0): n courses 'rise' high,
+## each 'run' further west than the one under it at its foot (x0) and all of them to xw, between z0 (the fridge's edge) and z1
+## (the big one's back, from xb west: nothing drawn against it). Each box its own colour, a band with its name round it
+const PACK := [Color("d63a2f"), Color("2f6db5"), Color("f08a24"), Color("3f9d57"), Color("8a56b8"), Color("e3b02c"), Color("dd5f8c"), Color("2a9c9a")]
+func mini_boxes(x0: float, xw: float, z0: float, z1: float, y0: float, rise: float, n: int, run: float, xb: float) -> void:
+	if not live(): return
+	var R := RandomNumberGenerator.new(); R.seed = 517; var cream := Color("fff1d6"); var e := 0.012; var under: Array = []
+	for j in n:
+		var hx := x0 - run * j; var y := y0 + rise * j; var first := true; var row: Array = []; var was := -1
+		while hx > xw + 0.01:
+			var lx := maxf(hx - R.randf_range(2.1, 3.3), xw)
+			if lx - xw < 1.0: lx = xw
+			var i := R.randi() % PACK.size(); var tries := 0   # (its colour: not its neighbour's, nor those it lies on)
+			while tries < 12 and (i == was or under.any(func(u: Array) -> bool: return u[2] == i and u[0] < hx and u[1] > lx)): i = (i + 3) % PACK.size(); tries += 1
+			was = i; row.push_back([lx, hx, i]); var c: Color = PACK[i]
+			var a := Vector3(lx + 0.01, y - (0.12 if j == 0 else 0.0), z0 + R.randf_range(0.0, 0.05)); var b := Vector3(hx - 0.01, y + rise, z1 - R.randf_range(0.01, 0.05))
+			if first: b.x = hx
+			k("paper").box(a, b, c, 0, 0.035, Vector2.ZERO, 8 | (0 if first else 5) | (2 if lx > xw + 0.01 else 0) | (16 if hx <= xb + 0.01 else 0))
+			var kd := k("paper", true); var m := y + rise * 0.5; var bw := rise * 0.27
+			for sd in [-1.0, 1.0]:   # its name in a band along its sides, a ring at its end
+				if sd > 0.0 and lx < xb - 0.5: continue
+				var z: float = (a.z - e) if sd < 0.0 else (b.z + e); var nn := Vector3(0, 0, sd)
+				kd.quad(Vector3(a.x + 0.16, m - bw, z), Vector3(b.x - 0.62, m - bw, z), Vector3(b.x - 0.62, m + bw, z), Vector3(a.x + 0.16, m + bw, z), nn, cream)
+				var x := a.x + 0.3
+				while x < b.x - 0.95:
+					var w := R.randf_range(0.14, 0.26); kd.quad(Vector3(x, m - bw * 0.55, z + sd * e), Vector3(x + w, m - bw * 0.55, z + sd * e), Vector3(x + w, m + bw * 0.55, z + sd * e), Vector3(x, m + bw * 0.55, z + sd * e), nn, c.darkened(0.25)); x += w + 0.08
+				_disc("paper", Vector3(b.x - 0.34, m, z), rise * 0.33, nn, cream, 12); _disc("paper", Vector3(b.x - 0.34, m, z + sd * e), rise * 0.14, nn, c, 8); kd = k("paper", true)
+			if first:   # its end toward you: the flap's edge, a ring on it; its front print on the step
+				kd.quad(Vector3(b.x + e, y + 0.09, a.z + 0.12), Vector3(b.x + e, y + 0.09, b.z - 0.12), Vector3(b.x + e, y + rise - 0.09, b.z - 0.12), Vector3(b.x + e, y + rise - 0.09, a.z + 0.12), Vector3.RIGHT, c.darkened(0.16))
+				_disc("paper", Vector3(b.x + 2.0 * e, m, (a.z + b.z) / 2.0), rise * 0.3, Vector3.RIGHT, cream, 12); _disc("paper", Vector3(b.x + 3.0 * e, m, (a.z + b.z) / 2.0), rise * 0.13, Vector3.RIGHT, c, 8)
+				kd = k("paper", true); var ty := y + rise + 0.006
+				kd.quad(Vector3(b.x - run + 0.14, ty, a.z + 0.2), Vector3(b.x - 0.12, ty, a.z + 0.2), Vector3(b.x - 0.12, ty, b.z - 0.2), Vector3(b.x - run + 0.14, ty, b.z - 0.2), Vector3.UP, cream)
+				for g in 5:
+					var gz := a.z + 0.34 + g * 0.26; kd.quad(Vector3(b.x - run + 0.2, ty + 0.004, gz), Vector3(b.x - 0.18, ty + 0.004, gz), Vector3(b.x - 0.18, ty + 0.004, gz + 0.18), Vector3(b.x - run + 0.2, ty + 0.004, gz + 0.18), Vector3.UP, PACK[(i + 1 + g) % PACK.size()])
+			first = false; hx = lx
+		under = row
 ## the spatula laid from the fridge's top to the shelf: its blade (black nylon, slotted) on the shelf's end, its oak handle,
 ## riveted, on the fridge
 func spatula(lo: Vector3, hi: Vector3) -> void:
@@ -1016,20 +1094,50 @@ func milk(lo: Vector3, hi: Vector3) -> void:
 	kp.tri(Vector3(hi.x, gb, hi.z), Vector3(hi.x, gb, lo.z), Vector3(hi.x, ry, mz), Vector3.RIGHT, w.darkened(0.05))
 	kp.box(Vector3(lo.x, ry - 0.05, mz - 0.06), Vector3(hi.x, hi.y, mz + 0.06), w, 0, 0.02)
 	k("plastic").cyl(Vector3((lo.x + hi.x) / 2.0, gb + 0.3, hi.z - 0.75), 0.36, 0.34, 0.32, Color("d63a2f"), 14)
-## a cereal bowl of milk with rings of cereal in it and a spoon
-func cereal_bowl(at: Vector3, r: float, h: float) -> void:
+## a ring of cereal at 'at', turned by b: R from its middle to its round, r that round's own; the faces under it left out
+static func _loop_bit(kit: RoomKit, at: Vector3, b: Basis, R: float, r: float, col: Color, n := 10, m := 6) -> void:
+	var o := kit.vs.size()
+	for i in n:
+		var a := TAU * i / n; var d := Vector3(cos(a), 0.0, sin(a))
+		for j in m:
+			var ph := -0.7 + (PI + 1.4) * j / (m - 1); var nn := d * cos(ph) + Vector3(0, sin(ph), 0)
+			kit._v(at + b * (d * (R + r * cos(ph)) + Vector3(0, r * sin(ph), 0)), b * nn, col, Vector2(a * R, ph * r))
+	for i in n:
+		for j in m - 1:
+			var p := o + i * m + j; var q := o + ((i + 1) % n) * m + j
+			kit._tri(p, q, q + 1); kit._tri(p, q + 1, p + 1)
+## a cereal bowl: blue outside, cream inside, milk up round its edge and a heap of cereal rings over it to stand on, 'heap' over
+## its rim in its middle (1.97.0; till then a dozen floated on the milk); a spoon's handle over its rim
+func cereal_bowl(at: Vector3, r: float, h: float, heap: float) -> void:
 	if not live(): return
 	var kc := k("ceramic")
-	kc.lathe(at, PackedVector2Array([Vector2(0.0, 0.0), Vector2(r * 0.5, 0.0), Vector2(r * 0.55, 0.15), Vector2(r * 0.92, h * 0.6), Vector2(r, h)]), Color("5a86c0"), 28)
-	kc.lathe(at, PackedVector2Array([Vector2(r, h), Vector2(r * 0.92, h), Vector2(r * 0.8, h * 0.6), Vector2(r * 0.4, 0.25), Vector2(0.0, 0.22)]), Color("f3efe6"), 28)
-	kc.disc(at + Vector3(0, h * 0.72, 0), r * 0.86, Color("f8f6ef"), 24)
-	var R := RandomNumberGenerator.new(); R.seed = 33
-	for i in 12:
-		var a := R.randf() * TAU; var d := sqrt(R.randf()) * r * 0.7
-		k("plastic", true).ball(at + Vector3(cos(a) * d, h * 0.74, sin(a) * d), Vector3(0.24, 0.1, 0.24), Color("f08a24") if i % 3 else Color("f4c430"), 8, 4)
+	kc.lathe(at, PackedVector2Array([Vector2(0.0, 0.0), Vector2(r * 0.62, 0.0), Vector2(r * 0.66, 0.16), Vector2(r * 0.86, h * 0.45), Vector2(r * 0.97, h * 0.82), Vector2(r, h - 0.03), Vector2(r * 0.985, h)]), Color("4f7fbd"), 36)
+	kc.lathe(at, PackedVector2Array([Vector2(r * 0.985, h), Vector2(r * 0.945, h), Vector2(r * 0.93, h - 0.04), Vector2(r * 0.88, h * 0.7)]), Color("f3efe6"), 36)
+	kc.cyl(at + Vector3(0, h * 0.8, 0), r * 0.992, r * 1.004, h * 0.09, Color("f3efe6"), 36, false)   # (a cream line round it under its rim)
+	kc.disc(at + Vector3(0, h * 0.87, 0), r * 0.93, Color("f6f3ea"), 30, r * 0.5)
+	var y := func(d: float) -> float: return h + heap - 0.085 - (heap + 0.03) * (d / (r * 0.78)) * (d / (r * 0.78))   # (the heap's rings' middles, d from its own)
+	var kb := k("bread"); var prof := PackedVector2Array()
+	for i in 7: var d := r * 0.8 * (1.0 - i / 6.0); prof.push_back(Vector2(d, float(y.call(d)) - 0.1))
+	kb.lathe(at, prof, Color("a85f1c"), 24)   # (what lies under them, in their shade)
+	var R := RandomNumberGenerator.new(); R.seed = 33; var put: Array[Vector2] = []; var tones := [Color("f08a24"), Color("f4c430"), Color("e0702a"), Color("f2a23a")]
+	for i in 900:
+		var a := R.randf() * TAU; var d := sqrt(R.randf()) * r * 0.86; var p := Vector2(cos(a), sin(a)) * d
+		var gap := 0.33 if d < r * 0.68 else 0.44   # (closer over the heap, the milk between them round its edge)
+		if put.any(func(o: Vector2) -> bool: return o.distance_to(p) < gap): continue
+		put.push_back(p); var tl := Vector3(R.randf_range(-1, 1), 0, R.randf_range(-1, 1)); var tilt := R.randf_range(0.05, 0.42) if d < r * 0.68 else R.randf_range(0.0, 0.14)
+		_loop_bit(kb, at + Vector3(p.x, maxf(float(y.call(d)), h * 0.87 + 0.02) + R.randf_range(-0.02, 0.02), p.y), Basis(tl.normalized(), tilt), 0.185, 0.085, (tones[R.randi() % 4] as Color).darkened(R.randf_range(0.0, 0.1)))
 	var kk := k("chrome")
-	kk.tube(PackedVector3Array([at + Vector3(r * 0.4, h * 0.78, 0.0), at + Vector3(r * 1.35, h + 1.0, 0.3)]), PackedFloat32Array([0.09, 0.12]), CHROME_C, 6)
-	kk.ball(at + Vector3(r * 0.25, h * 0.76, -0.05), Vector3(0.38, 0.1, 0.28), CHROME_C, 10, 5)
+	kk.tube(PackedVector3Array([at + Vector3(r * 0.5, h * 0.98, -0.15), at + Vector3(r * 0.96, h + 0.16, 0.05), at + Vector3(r * 1.6, h + 0.42, 0.35)]), PackedFloat32Array([0.09, 0.1, 0.15]), CHROME_C, 8, true)
+## sugar cubes stacked as steps ('across' of them side by side along z from z0, each w wide and h high, n steps going up
+## toward +x from x0): white, their corners worn, each a hair out of line with the next
+func sugar_cubes(x0: float, z0: float, y: float, w: float, h: float, across: int, n: int) -> void:
+	if not live(): return
+	var ks := k("paper"); var R := RandomNumberGenerator.new(); R.seed = 61
+	for i in n:
+		for l in i + 1:
+			for q in across:
+				var o := Vector3(R.randf_range(0.0, 0.025), 0.0, R.randf_range(0.0, 0.025)); var c := Color("f4f0e6").darkened(R.randf_range(0.0, 0.05))
+				ks.box(Vector3(x0 + w * i, y + h * l, z0 + w * q) + o, Vector3(x0 + w * (i + 1) - 0.02, y + h * (l + 1), z0 + w * (q + 1) - 0.02) + Vector3(0, 0, o.z * 0.5), c, 0, 0.055)
 ## a salt (white) or pepper (dark) shaker: its glass, its chrome cap with holes
 func shaker(at: Vector3, salt: bool) -> void:
 	if not live(): return
@@ -1123,6 +1231,13 @@ func _toast() -> void:
 	xf = Transform3D(Basis.IDENTITY, Vector3(0, 0, -t / 2.0)); k("bread").extrude(out, t, Color("a8642c"))
 	xf = Transform3D(Basis.IDENTITY, Vector3(0, 0, -t / 2.0 - 0.006)); k("bread").extrude(inn, t + 0.012, Color("dcab62"), true, true, false)
 	xf = Transform3D.IDENTITY
+## a loose ring of the cereal, one of three colours (its middle at 0): what hops up under your feet in the bowl (1.97.0)
+static func loose_loop(i: int) -> ArrayMesh: return _part("loop%d" % i, [&"_loose0", &"_loose1", &"_loose2"][i])
+func _loose0() -> void: _loose(Color("f08a24"))
+func _loose1() -> void: _loose(Color("f4c430"))
+func _loose2() -> void: _loose(Color("e0702a"))
+func _loose(col: Color) -> void:   # (its under side too: the bowl's rings have none, nobody sees it there)
+	for b: Basis in [Basis.IDENTITY, Basis(Vector3.RIGHT, PI)]: _loop_bit(k("bread"), Vector3.ZERO, b, 0.185, 0.085, col, 14, 7)
 ## a burner's ring of blue flame (its middle at 0): tongues leaning out round it, lit by adding light (a muzzle flame's
 ## material: no shader of its own)
 static func flame_ring() -> ArrayMesh:

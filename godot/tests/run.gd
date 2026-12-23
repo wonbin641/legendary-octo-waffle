@@ -10398,6 +10398,50 @@ func _room_faces(G: Node3D, extra := PackedVector3Array()) -> Array:
 			if near == 0: holes.push_back("%.1f,%.1f,%.1f %.1f,%.1f,%.1f %s" % [b.minx, b.miny, b.minz, b.maxx, b.maxy, b.maxz, d])
 	return [ok, n, holes]
 
+## (1.97.0) what looks like something to stand on and is not: places (0.2 m apart) between lo and hi where a level top is drawn
+## and the first thing that would hold you there (a body is 0.36 m to its side: an edge drawn up to 0.2 m out over it is no
+## hole) is more than 0.35 m under it
+func _over_air(G: Node3D, lo: Vector3, hi: Vector3) -> Array:
+	var bad: Array = []; var seen := 0; var stack: Array = [G]
+	while not stack.is_empty():
+		var nd: Node = stack.pop_back(); stack.append_array(nd.get_children()); var mi := nd as MeshInstance3D
+		if mi == null or mi.mesh == null or not mi.is_visible_in_tree(): continue
+		var gx := mi.global_transform; var f := mi.mesh.get_faces()
+		for i in range(0, f.size(), 3):
+			var a := gx * f[i]; var b := gx * f[i + 1]; var c := gx * f[i + 2]
+			if maxf(a.y, maxf(b.y, c.y)) < lo.y or minf(a.y, minf(b.y, c.y)) > hi.y or maxf(a.x, maxf(b.x, c.x)) < lo.x or minf(a.x, minf(b.x, c.x)) > hi.x or maxf(a.z, maxf(b.z, c.z)) < lo.z or minf(a.z, minf(b.z, c.z)) > hi.z: continue
+			var n := (c - a).cross(b - a)
+			if n.length_squared() < 1e-9 or n.normalized().y < 0.94: continue
+			for ix in range(ceili(maxf(lo.x, minf(a.x, minf(b.x, c.x))) / 0.2), floori(minf(hi.x, maxf(a.x, maxf(b.x, c.x))) / 0.2) + 1):
+				for iz in range(ceili(maxf(lo.z, minf(a.z, minf(b.z, c.z))) / 0.2), floori(minf(hi.z, maxf(a.z, maxf(b.z, c.z))) / 0.2) + 1):
+					var q := Vector2(ix, iz) * 0.2
+					if not Geometry2D.point_is_inside_triangle(q, Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z)): continue
+					var y := a.y - (n.x * (q.x - a.x) + n.z * (q.y - a.z)) / n.y
+					if y < lo.y or y > hi.y or Phys.collide_at(q.x, y + 0.02, q.y, 0.02, 0.3) != null: continue   # (and none of those inside something: a pile's lower tops)
+					seen += 1
+					if y - Phys.ground_at(q.x, y + 0.2, q.y, 0.2) > 0.35: bad.push_back(Vector3(q.x, snappedf(y, 0.01), q.y))
+	return [seen, bad]
+
+## (1.97.0) catapult ci walked into from its front, straight and a little aslant, up to 0.3 m off its middle: how many of the
+## fifteen walks it threw, and how far from 'to' the furthest of them came down (its height right too)
+func _cat_walks(K, pl: Player, ci: int, to: Vector3) -> Array:
+	var c: Dictionary = K.catapults[ci]; var B: Transform3D = c.B; var thrown := 0; var far := 0.0; var level := true
+	for off: float in [-0.3, -0.15, 0.0, 0.15, 0.3]:
+		for tilt: float in [-10.0, 0.0, 10.0]:
+			var dir := (B.basis * Vector3(sin(deg_to_rad(tilt)), 0.0, -cos(deg_to_rad(tilt)))).normalized(); var p0: Vector3 = B * Vector3(off, 0.0, 1.85) - dir * 2.0
+			pl.reset(p0.x, p0.z, 0.0); pl.pos.y = 0.0; pl.yaw = atan2(-dir.x, -dir.z); var up := false
+			for i in 120:
+				pl.in_f = 1.0; pl.update(1.0 / 60.0, null, 0.0); K.update(1.0 / 60.0, pl)
+				if pl.launched: up = true; break
+			pl.in_f = 0.0
+			if not up: continue
+			thrown += 1
+			for i in 300:
+				pl.update(1.0 / 60.0, null, 0.0); K.update(1.0 / 60.0, pl)
+				if pl.grounded: break
+			far = maxf(far, Vector2(pl.pos.x - to.x, pl.pos.z - to.z).length()); level = level and pl.grounded and absf(pl.pos.y - to.y) < 0.05
+	return [thrown, snappedf(far, 0.1), level]
+
 # ---------------- the computer's quality ladder of 1.71.1 (the owner's: the lag notes' 4.7), on made-up computers ----------------
 
 ## seconds of play on a made-up computer, each step's frame time fixed (stalls: a frame's number → its long time), the ladder
@@ -12929,6 +12973,39 @@ func _kitchen() -> void:
 		if int(got[3]) != (R[1] as Array).size() or absf(float(got[1]) - float(R[2])) > 0.05 or not pl.grounded: wbad[rn] = got
 	check("its ways up walked, each to its end: the magnets up three sides of the fridge (the step stool in its corner) to its top, the spatula from there over to the shelf, the cookbooks from the counter's east end up to the shelf, the plates stacked as steps out of the sink, the tablecloth pulled down as a slope onto the table, the toy car track up to the east counter's end, the bread board and the baking sheet from the island over to the counters either side",
 		wbad.is_empty() and wgot.size() == 8, wbad if not wbad.is_empty() else wgot)
+	# ---- 1.97.0 (C-5, the owner's "5-1 씨리얼위에 올라갈수 있게하기"): up onto the cereal, both of it: the box on the fridge up a variety
+	# pack's little boxes stacked behind it, the bowl on the dining table up sugar cubes; and down again
+	var cer: Array = ToyKitchen.CEREAL; var top := float(cer[4]); var B := ToyKitchen.BOWL; var heap := B.y + ToyKitchen.BOWL_H + ToyKitchen.BOWL_HEAP
+	var ups: Array = [walk.call(Vector3(-48.4, U, -31.0), [Vector3(-49.6, 0, -35.0), Vector3(-61.1, 0, -35.0), Vector3(-60.0, 0, -32.3), Vector3(-57.0, 0, -32.3)]), walk.call(Vector3(-57.0, top, -32.3), [Vector3(-61.0, 0, -32.6), Vector3(-61.1, 0, -35.0), Vector3(-49.0, 0, -35.0)]),
+		walk.call(Vector3(2.6, TY, 42.4), [Vector3(4.2, 0, 41.0), Vector3(6.6, 0, 41.0), Vector3(8.0, 0, 41.2)]), walk.call(Vector3(8.0, heap, 41.0), [Vector3(6.6, 0, 41.0), Vector3(2.4, 0, 41.0)])]
+	var on_way := func(q: Vector3) -> bool:   # (on the little boxes, on the box's top, or by the bowl)
+		if q.y > U - 0.1 and q.x < float(ToyKitchen.MINI[0]) + 0.8 and q.z > float(ToyKitchen.MINI[1]) - 0.8 and q.z < float(cer[1]) + 0.6: return true
+		if q.y > top - 0.1 and q.x < float(cer[2]) + 0.6 and q.z < float(cer[3]) + 0.6: return true
+		return Vector2(q.x - B.x, q.z - B.z).length() < ToyKitchen.BOWL_R + 1.2 and absf(q.y - TY) < 3.0
+	var cr_on := w.crates.filter(func(cr: Dictionary) -> bool: return on_way.call(Vector3(float(cr.x), float(cr.y), float(cr.z))))
+	var air_k := _over_air(K.G, Vector3(-62.0, U + 0.2, -36.0), Vector3(-50.4, top + 0.3, -30.4))
+	check("5-1 (1.97.0, the owner's): up onto the cereal: from the fridge's top up the little boxes stacked behind the big one onto its top (32), from the dining table up the sugar cubes onto the heap in the bowl; walked without a hop, and down again; no potion box in the way, nothing drawn on them to stand on that is not, and on them it is the cereal you stand on (on_cereal: it crunches)",
+		int(ups[0][3]) == 4 and absf(float(ups[0][1]) - top) < 0.02 and int(ups[1][3]) == 3 and absf(float(ups[1][1]) - U) < 0.02 and int(ups[2][3]) == 3 and absf(float(ups[2][1]) - heap) < 0.02 and int(ups[3][3]) == 2 and absf(float(ups[3][1]) - TY) < 0.02
+		and cr_on.is_empty() and top == 32.0 and int(air_k[0]) > 300 and (air_k[1] as Array).is_empty() and ToyKitchen.on_cereal(Vector3(8.0, heap, 41.0)) and not ToyKitchen.on_cereal(Vector3(3.8, TY, 41.0)) and not ToyKitchen.on_cereal(Vector3(-57.0, top, -32.3)), [ups, cr_on, air_k[0], (air_k[1] as Array).slice(0, 6)])
+	# ---- 1.97.0 (C-5, the owner's "싱크대 안에 떨어졌을때 물이 튀면서 철썩! 하는 소리 나게 하기"): dish water in the sink, a metre deep over its floor
+	# and in nobody's way: into it off the counter at 30, 60 and 144 frames a second (one splash, as strong each time), jumped in
+	# (harder), and down the plates (a step's). (What is heard and seen of it: fight.tscn's "sink")
+	var W := K.water; var plunged: Array = []; var S := ToyKitchen.SINK
+	for rate: float in [30.0, 60.0, 144.0]:
+		for jump: bool in [false, true]:
+			var f0 := W.falls; pl.reset(53.2, -27.0, -PI / 2.0); pl.pos.y = C; var t := 0.0; var fell := -1.0; var most := 0; var gone := 99.0
+			while t < 5.0 and (fell < 0.0 or t < fell + 2.5):
+				pl.in_f = 1.0 if pl.pos.x < 60.0 else 0.0
+				if jump and pl.pos.x > 54.6 and pl.grounded and pl.pos.y > C - 0.1: pl.jump_buf = 0.12
+				pl.update(1.0 / rate, null, 0.0); K.update(1.0 / rate, pl); t += 1.0 / rate; most = maxi(most, W.drops.size())
+				if fell < 0.0 and W.falls > f0: fell = t
+				if fell > 0.0 and not (W.drops.is_empty() and W.crowns.is_empty()): gone = snappedf(t - fell, 0.01)
+			plunged.push_back([W.falls - f0, snappedf(W.last_k, 0.01), pl.grounded and absf(pl.pos.y - ToyKitchen.SINK_Y) < 0.01, gone < 2.4 and gone > 0.5, most > 60, gone])
+	pl.in_f = 0.0; var f1 := W.falls; var slow: Array = walk.call(Vector3(60.5, C, -15.4), [Vector3(60.5, 0, -27.0)]); var small := [W.falls - f1, W.last_k < SinkWater.BIG, W.last_k > 0.0]
+	var deep := SinkWater.Y - ToyKitchen.SINK_Y; var kids := K.G.find_children("*", "CollisionObject3D", true, false).size()
+	check("5-1 (1.97.0, the owner's): the sink is full of dish water, a metre deep, under the counter round it: off the counter into it one splash, 0.8 of the strongest or more and the same at 30, 60 and 144 frames a second, the strongest when you jump in, more than sixty drops of it in the air and all of them down again within two and a half seconds; down the plates one a step's size; it holds nobody up (you stand on the bowl's floor as before)",
+		absf(deep - 1.0) < 0.01 and SinkWater.Y < C - 1.5 and plunged.all(func(q: Array) -> bool: return q[0] == 1 and float(q[1]) >= 0.8 and q[2] and q[3] and q[4]) and [1, 3, 5].all(func(i: int) -> bool: return float(plunged[i][1]) == 1.0)
+		and absf(float(plunged[0][1]) - float(plunged[4][1])) < 0.06 and small == [1, true, true] and int(slow[3]) == 1 and absf(float(slow[1]) - ToyKitchen.SINK_Y) < 0.01 and kids == 0 and W.over(60.0, -26.0) and not W.over(S[0] - 0.1, -26.0), [plunged, slow, small])
 	# ---- the catapult north of the island throws you onto the stove's counter, short of the burners
 	pl.reset(ToyKitchen.CAT_AT.x, ToyKitchen.CAT_AT.z, PI); pl.pos.y = 0.45; sim.call(0.3); var cat_up := pl.launched and pl.pos.y > 1.0
 	sim.call(4.0)
@@ -13750,8 +13827,7 @@ func _living() -> void:
 		"the LP crates up onto the console": [Vector3(-20.0, 0.0, -50.0), [Vector3(-20.0, 0, -66.0)], P.CONSOLE_Y, {}, false],
 		"onto the magazines' first pile from its side, up them onto the armchair's seat": [Vector3(-31.1, 0.0, 30.0), [Vector3(-31.1, 0, 37.0), Vector3(-40.5, 0, 37.0)], P.SEAT_Y, {}, false],
 		"the throw's folds up onto the armchair's back": [Vector3(-40.5, P.SEAT_Y, 39.0), [Vector3(-52.8, 0, 39.0)], P.ARM_BACK, {}, false],
-		"the song books, the sheet music and a hop onto the piano's keys": [Vector3(38.0, 0.0, 36.0), [Vector3(38.0, 0, 48.8), Vector3(38.0, 0, 53.6), Vector3(38.0, 0, 58.0)], P.KEYS_Y,
-			{2: func(q: Vector3) -> bool: return q.y > P.KEYS_Y - 0.05}, false],
+		"the song books, the sheet music and the big song book across onto the piano's keys": [Vector3(38.0, 0.0, 36.0), [Vector3(38.0, 0, 48.8), Vector3(38.0, 0, 53.6), Vector3(38.0, 0, 58.0)], P.KEYS_Y, {}, false],
 		"the north bookshelf's six flights of books, board by board, to its crown": [Vector3(60.0, 0.0, -29.1), shelf_pts, P.CROWN_Y, {}, false],
 		"a running jump across the corner from the north shelf's crown onto the clock's hood": [Vector3(65.4, P.CROWN_Y, -55.0), [Vector3(61.3, 0, -62.5), Vector3(58.0, 0, -63.0)], P.CROWN_Y,
 			{0: func(q: Vector3) -> bool: return q.x < 64.2}, true],
@@ -13760,8 +13836,30 @@ func _living() -> void:
 	for rn: String in routes:
 		var R: Array = routes[rn]; var got: Array = walk.call(R[0], R[1], R[3], R[4]); wgot[rn] = got
 		if int(got[3]) != (R[1] as Array).size() or absf(float(got[1]) - float(R[2])) > 0.05 or not got[5]: wbad[rn] = got
-	check("its ways up walked, each to its end (the guide's L-09; a way stuck 4 s named with the leg it stuck on): the picture books up onto the pouf and a hop on onto the coffee table; the floor cushions onto the chaise; the blanket's folds from the sofa's seat onto its back; the LP crates onto the console; onto the magazines' first pile from its side (their foot is at the sofa's arm) and up them onto the armchair's seat, the throw on up onto its back; the song books onto the piano's bench, the sheet music on it and a hop onto the keys; the north bookshelf's six flights, landing by landing, board by board, through each notch to its crown; and a running jump across the corner from that crown onto the clock's hood",
+	check("its ways up walked, each to its end (the guide's L-09; a way stuck 4 s named with the leg it stuck on): the picture books up onto the pouf and a hop on onto the coffee table; the floor cushions onto the chaise; the blanket's folds from the sofa's seat onto its back; the LP crates onto the console; onto the magazines' first pile from its side (their foot is at the sofa's arm) and up them onto the armchair's seat, the throw on up onto its back; the song books onto the piano's bench, the sheet music on it and the big song book across onto the keys (1.97.0: no hop); the north bookshelf's six flights, landing by landing, board by board, through each notch to its crown; and a running jump across the corner from that crown onto the clock's hood",
 		wbad.is_empty() and wgot.size() == routes.size(), wbad if not wbad.is_empty() else wgot)
+	# ---- 1.97.0 (C-5, the owner's "5-3 쌓아진 책 위로 피아노 건너갈때 중간에 빠지는 버그가있어. 위에서 보면 연결되있는데 아래에서 보면
+	# 연결되어있지가 않아"): the sheet music was drawn 1.6 m out over the gap to the keys with nothing there to stand on. Now a big song
+	# book lies across it: walked and run over without a hop, near either edge and in the middle, there and back
+	var over := 0; var fell_in: Array = []
+	for rate: float in [30.0, 60.0, 144.0]:
+		for run: bool in [false, true]:
+			for bx: float in [35.6, 38.0, 40.4]:
+				for back: bool in [false, true]:
+					pl.reset(bx, 58.4 if back else 49.0, 0.0 if back else PI); pl.pos.y = P.KEYS_Y if back else P.BENCH_Y; pl.in_run = run; var low := 99.0; var t := 0.0; var there := false
+					while t < 4.0 and not there:
+						pl.in_f = 1.0; pl.update(1.0 / rate, null, 0.0); K.update(1.0 / rate, pl); t += 1.0 / rate; low = minf(low, pl.pos.y); there = pl.pos.z < 49.1 if back else pl.pos.z > 58.2
+					pl.in_f = 0.0; pl.in_run = false
+					if there and low > P.BENCH_Y - 0.02: over += 1
+					else: fell_in.push_back([rate, run, bx, back, snappedf(low, 0.01), pl.pos])
+	var ground: Array = []
+	for i in 46:   # (what is under the way's middle, every 0.2 m of it: never more than a step down to the next)
+		var gz := 49.2 + i * 0.2; ground.push_back(snappedf(Phys.ground_at(38.0, 13.0, gz, 0.02), 0.01))
+	var gap := 0.0
+	for i in ground.size() - 1: gap = maxf(gap, absf(float(ground[i + 1]) - float(ground[i])))
+	var air_b := _over_air(K.G, Vector3(35.0, 8.2, float(P.SHEETS[2])), Vector3(41.0, 12.4, 57.4)); var air_c := _over_air(K.G, Vector3(65.7, 31.2, -56.0), Vector3(68.6, 32.6, -51.4))
+	check("1.97.0 (the owner's): the stacked books reach the piano: walked and run across without a hop, near either edge and in the middle, there and back, at 30, 60 and 144 frames a second (36 of 36; you fell in between them till now), a step at most between one place under your feet and the next, and nothing drawn there to stand on that is not (nor over the opening in the north bookshelf's crown, where its last flight comes up)",
+		over == 36 and gap <= 0.51 and int(air_b[0]) > 300 and (air_b[1] as Array).is_empty() and (air_c[1] as Array).is_empty(), [over, fell_in.slice(0, 4), gap, air_b[0], (air_b[1] as Array).slice(0, 6), air_c[0], (air_c[1] as Array).slice(0, 6)])
 	# ---- the airship's round: where it is nearest a place, and held there (its heading set at once, not eased round to)
 	var lap_n := int(lap / 0.25)
 	var hold_ship := func(p: Vector3) -> void:
@@ -13882,6 +13980,11 @@ func _living() -> void:
 		t_bel[0] and t_bel[1] and absf(float(t_bel[3]) - P.MANTEL_Y) < 0.05 and float(t_bel[2]) > float(MT[0]) and float(t_bel[2]) < 62.0
 		and t_vent[0] and t_vent[1] and absf(float(t_vent[3]) - P.SEAT_CUSHION) < 0.05 and not t_wait[0] and absf(float(t_wait[3]) - P.BELLOWS_TOP) < 0.05
 		and cats.size() == 2 and cats.all(func(c: Array) -> bool: return c[0] and c[1] and float(c[2]) < 1.5 and c[3]), [t_bel, t_vent, t_wait, cats])
+	# ---- 1.97.0 (C-5, the owner's "5-3 책장위로 올라가는 투석기가 작동을 안해"): turned 60 degrees from the room, its rails' boxes (square to the
+	# room, as every box here) closed its front, and walking in threw you 3 times of 87. Both stand square to the room now
+	var in_a := _cat_walks(K, pl, 0, P.CATS[0][1]); var in_b := _cat_walks(K, pl, 1, P.CATS[1][1])
+	check("1.97.0 (the owner's): both catapults throw you as you walk into them from their front, straight or a little aslant and up to 0.3 m off their middle: the one by the stadium onto the window's sill, the one by the piano's bench onto the south bookshelf's crown, every time",
+		in_a[0] == 15 and in_b[0] == 15 and float(in_a[1]) < 1.5 and float(in_b[1]) < 1.5 and in_a[2] and in_b[2], [in_a, in_b])
 	K.train_hold = false
 	# ---- where the march goes quiet (ToyRoom.hiding, L-10): under the media console and under the coffee table, room to crouch
 	# there; not on them, not out on the floor before them

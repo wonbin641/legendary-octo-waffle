@@ -400,6 +400,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 			else:
 				var at := o + d * s_t
 				if k == 0 and world.wood != null: world.wood.shot_by(o, d, s_t)   # (stage 6-1: a shot that misses sets the lanterns by its way swinging)
+				if k == 0 and world.toy is ToyKitchen: (world.toy as ToyKitchen).water.shot(o, d, s_t)   # (5-1, 1.97.0: a shot into the sink's water)
 				if k == 0 and world.altar != null: world.altar.shot_by(o, d, s_t)   # (6-B: a brazier knocked over, a cap burst, a cactus shattered)
 				if dart or tack or pdart:   # (the dart or the tack to what the shot meets: a crate, the rush's robots and forts struck as it gets there, _dart_at, _tack_at, _pdart_at)
 					var sb: Phys.Box = s_box if s_hit else null; var sh := s_hit; var sn := s_n

@@ -1298,6 +1298,7 @@ func _pose_you(dt: float) -> void:
 
 ## a step's sound: yours by how far you have gone (Player.on_step), from behind each of the hero's own feet's
 func step_sound() -> void:
+	if world.toy is ToyKitchen and (world.toy as ToyKitchen).step(player): return   # (5-1, 1.97.0: in the sink's water, on the cereal)
 	Snd.play("step")
 	if hudd.toy.wet_t > 0.0 and Store.is_toy(game.stage): Snd.toy("toy_squeak", 0.5, null, 0.9 + fmod(time * 7.3, 0.25))   # (soaked by a toy's water gun: your steps squeak)
 
@@ -1323,6 +1324,7 @@ func _tick(dt: float) -> void:
 	if world.road: world.road.update(dt, player)   # (6-A: the lava's swell, the seals)
 	if world.altar: world.altar.update(dt, player)   # (6-B: the lava and its tide, the gates, the chains, the braziers, the ash)
 	guns.update(dt); enemies.update(dt, time); proj.update(dt); loot.update(dt); game.update(dt); fx.update(dt)
+	if world.toy is ToyKitchen: _sink()
 	if state == "playing": _coach(dt)
 	world.update_world(dt, time, player.pos.x, player.pos.z)
 	if world.lab != null: world.lab.anim(dt, time)
@@ -1334,6 +1336,14 @@ func _tick(dt: float) -> void:
 			fx.glow(Vector3(player.pos.x + sin(player.yaw) * 0.3, player.pos.y + 0.7 + jy, player.pos.z + cos(player.yaw) * 0.3), Vector3(0, -4, 0), 0.25, 0.25, 0.05, Color(1, 0.6, 0.25, 0.8), 0.0, 1.0)
 	var an := enemies.animals; an.find_t -= dt   # what you could get on (E or the touch button), looked for a few times a second
 	if an.find_t <= 0.0: an.find_t = 0.15; an.target = an.ride_find() if world.style.get("ride", false) else null
+
+## 5-1's sink (SinkWater, 1.97.0): the toys and the thrown things that went into its water this step, and your own fall on the
+## glass: the more of it the harder you fell, and your shoes squeak for a while after
+func _sink() -> void:
+	var w: SinkWater = (world.toy as ToyKitchen).water; w.watch(enemies.list, proj.list)
+	if w.soak <= 0.0: return
+	for i in 1 + roundi(2.0 * w.soak): hudd.toy.splash()
+	w.soak = 0.0
 
 ## a realm battle's keys: R load, V the dagger, F the parry, Shift your people's step, Q (or G) a bomb, X the ultimate,
 ## B the rune altar while the round is being made ready. true: the key was the battle's

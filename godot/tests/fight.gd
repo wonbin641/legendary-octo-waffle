@@ -58,7 +58,7 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, 6-1's swap keys, the toy flamethrower, the toy slingshot's
 # shot, the ruler's swing, falling, the coins' continue screen
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
-	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "swapkeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin"]
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "swapkeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink"]
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
 # each in a game of its own (1.11.0), most fights pass on all ten (1-2: 7, stage 2: 8, 3-1: 9, 6-2's dwarf: 8), the toy
@@ -102,6 +102,7 @@ func _ready() -> void:
 		"death": _death_stops()
 		"coin": _coin_flow()
 		"view3": _view3(w[1])
+		"sink": _sink()
 		_: check("a piece called " + one, false)
 	var v: Array = watch.verdicts(told)
 	_harness("the piece \"%s\" heard no script error and no engine error that a check did not expect, and told its checks" % one, v[0][1] and v[1][1], "%s; %d checks told" % [watch.said(), told])
@@ -734,6 +735,62 @@ func _cam_in_wall(c: Camera3D) -> bool:
 	for q: Vector3 in [Vector3.ZERO, Vector3(w, h, -c.near), Vector3(-w, h, -c.near), Vector3(w, -h, -c.near), Vector3(-w, -h, -c.near)]:
 		if _in_wall(c.transform * q): return true
 	return Phys.ground_at(c.position.x, c.position.y, c.position.z, 0.02) > c.position.y - 0.05
+
+## 5-1's sink (1.97.0, the owner's "싱크대 안에 떨어졌을때 물이 튀면서 철썩! 하는 소리 나게 하기"), in the game itself and with its own
+## keys: walked off the counter into it, waded out up the plates, down them again, from behind the hero, shots and a ball into it
+func _sink() -> void:
+	main.command("start 17"); _alone(); _landed(); var pl = main.player; var K: ToyKitchen = main.world.toy; var W: SinkWater = K.water; var C := ToyKitchen.COUNTER_Y; var glass = main.hudd.toy
+	K.train_hold = true; Snd.keep_log = true
+	var wet := ["toy_plunge", "toy_wade", "toy_plop", "toy_squeak", "step"]
+	var heard := func() -> Dictionary:   # (which of its sounds have been heard, whichever take)
+		var o := {}
+		for n in Snd.played:
+			var b := str(n).get_slice("__", 0)
+			if wet.has(b): o[b] = int(o.get(b, 0)) + 1
+		Snd.played.clear(); LivingFx._sfx_count.clear(); return o   # (all of this runs within one frame of the engine's: its limit of one sound a frame begun again)
+	# off the counter's west edge, W held
+	var into := func(third: bool) -> Array:
+		_third(third); glass.drops.clear(); glass.wet_t = 0.0; W.crowns.clear(); W.drops.clear(); var n0 := W.falls; _stand(Vector3(52.4, C, -28.5), -PI / 2.0, -0.3); _frames(4); Snd.played.clear()
+		_key(KEY_W, true); var t := 0
+		while W.falls == n0 and t < 240: _frames(1); t += 1
+		_key(KEY_W, false); var at := [W.falls - n0, snappedf(W.last_k, 0.01), W.crowns.size(), W.drops.size() > 60, glass.drops.size() >= 8, glass.wet_t > 1.0]; var seen := false; var rings := 0
+		for i in 30: _frames(1); seen = seen or W.air.visible; rings = maxi(rings, W.rips.size())
+		var first: Dictionary = heard.call(); _frames(150)
+		return [at, first.get("toy_plunge", 0), first.get("toy_wade", 0), seen, rings >= 2, W.falls - n0, W.crowns.size() + W.drops.size(), W.air.visible, pl.grounded and absf(pl.pos.y - ToyKitchen.SINK_Y) < 0.01 and W.inside]
+	var one: Array = into.call(false); heard.call()
+	check("5-1 (1.97.0, the owner's): walked off the counter into the sink, the dish water goes up round you with a slap: one splash for the fall, near its strongest (0.8 or more), its sound (toy_plunge) heard once, a crown of water and more than sixty drops in the air, drops on the glass and wet shoes, rings running out; three seconds later none of it is left in the air, and you stand on the bowl's floor in the water",
+		one[0][0] == 1 and float(one[0][1]) >= 0.8 and one[0].slice(2) == [1, true, true, true] and one.slice(1) == [1, 0, true, true, 1, 0, false, true], one)
+	# waded to the plates and out up them: the water's sound for the steps in it, the floor's (and the wet shoes' squeak) for those out of it
+	pl.yaw = 0.0; _stand(Vector3(60.5, ToyKitchen.SINK_Y, -31.0), PI, 0.0); glass.wet_t = 5.0; heard.call(); _key(KEY_W, true); var wade := {}; var t2 := 0
+	while W.inside and t2 < 240: _frames(1); t2 += 1
+	wade = heard.call(); var n1 := W.falls
+	while pl.pos.z < -15.0 and t2 < 480: _frames(1); t2 += 1
+	_key(KEY_W, false); _frames(6); var out: Dictionary = heard.call()
+	check("waded to the plates and out up them onto the counter: each step in the water sounds of it (toy_wade), none of the floor; out of it the floor's again, the shoes squeaking wet; no splash for coming out",
+		int(wade.get("toy_wade", 0)) >= 2 and not wade.has("step") and not wade.has("toy_plunge") and int(out.get("step", 0)) >= 2 and out.has("toy_squeak") and not out.has("toy_wade") and absf(pl.pos.y - C) < 0.01 and W.falls == n1, [wade, out, pl.pos, W.falls - n1])
+	# down the plates into it: a step's splash only
+	_stand(Vector3(60.5, C, -15.4), 0.0, 0.0); glass.wet_t = 0.0; glass.drops.clear(); heard.call(); var n2 := W.falls; _key(KEY_W, true); var t3 := 0
+	while pl.pos.z > -27.0 and t3 < 300: _frames(1); t3 += 1
+	_key(KEY_W, false); _frames(4); var down: Dictionary = heard.call()
+	check("walked down the plates into it, only a small splash, a step's (under %.1f): no slap, no crown, no drops on the glass" % SinkWater.BIG,
+		W.falls == n2 + 1 and W.last_k < SinkWater.BIG and not down.has("toy_plunge") and down.has("toy_wade") and W.crowns.is_empty() and glass.drops.is_empty() and glass.wet_t == 0.0 and W.inside, [W.falls - n2, W.last_k, down, glass.drops.size()])
+	# from behind the hero the same
+	var two: Array = into.call(true); heard.call(); var how: String = main.v3.hero.how; _third(false)
+	check("3인칭: the same from behind the hero: one splash, its slap once, the drops, the rings", two[0][0] == 1 and float(two[0][1]) >= 0.8 and two[1] == 1 and two.slice(3) == [true, true, 1, 0, false, true] and how == "feet", [two, how])   # (the hero's own feet may take a step in it as it settles: two[2])
+	# a shot into it, a bouncy ball into it, a toy into it
+	_stand(Vector3(54.0, C, -26.0), -PI / 2.0, -0.45); _frames(90); heard.call(); var r0 := W.rips.size(); _fire(true); _frames(3); _fire(false); _frames(4); var shot: Dictionary = heard.call(); var spurt := W.rips.size() - r0; var thin: bool = W.crowns.size() == 1 and float(W.crowns[0][5]) < 0.3 and W.air.visible
+	_frames(240); heard.call(); main.proj.grenade(Vector3(59.0, 17.0, -24.0), Vector3(0.0, -0.4, 0.0), {"dmg": 1.0, "splash": 1.0}); _frames(14); var ball: Dictionary = heard.call(); var mid: bool = W.crowns.size() == 1 and float(W.crowns[0][5]) == 0.5
+	_frames(240); heard.call(); var f = main.enemies.list.filter(func(e) -> bool: return e.type == "soldier" and e.alive)[0]; f.pos = Vector3(63.0, 12.4, -30.0); f.vy = 0.0; var n3 := W.falls; _frames(20); var toy: Dictionary = heard.call(); f.pos = Vector3(500, 0, 500); _frames(2)
+	check("what else goes in splashes too: a shot into it a thin spurt and a plop, a bouncy ball a bigger one and a plop, a toy soldier the slap (each once; none of them on your glass)",
+		thin and mid and spurt >= 1 and int(shot.get("toy_plop", 0)) >= 1 and int(ball.get("toy_plop", 0)) == 1 and int(toy.get("toy_plunge", 0)) == 1 and W.falls == n3 and glass.drops.is_empty(), [spurt, thin, shot, ball, mid, toy, W.falls - n3])
+	# the cereal in the bowl on the table crunches underfoot
+	var crunched := func() -> int: var n := Snd.played.filter(func(q) -> bool: return str(q).begins_with("toy_crunch")).size(); Snd.played.clear(); return n
+	var B := ToyKitchen.BOWL; _stand(B + Vector3(0.0, ToyKitchen.BOWL_H + ToyKitchen.BOWL_HEAP + 0.05, 1.0), 0.0, -0.3); _frames(10); crunched.call(); _tap(KEY_SPACE); var up := 0
+	for i in 70: _frames(1); up = maxi(up, K.hops.filter(func(L: Array) -> bool: return (L[0] as Node3D).visible).size())
+	var landed: int = crunched.call(); _frames(330); var left := K.hops.filter(func(L: Array) -> bool: return (L[0] as Node3D).visible).size()
+	_key(KEY_W, true); _frames(20); _key(KEY_W, false); var walked: int = 0; pl.step_dist = 2.09; _key(KEY_S, true); _frames(6); _key(KEY_S, false); walked = crunched.call(); var stepped := Snd.played.has("step")
+	check("on the heap of cereal in the bowl on the table, landing and steps crunch (toy_crunch), in place of the floor's sound; rings of it hop up round you as you land, and none are left about after", landed == 1 and walked >= 1 and not stepped and up == 8 and left == 0, [landed, walked, stepped, up, left, pl.pos])
+	Snd.keep_log = false; main.command("menu")
 
 ## the camera behind you at places picked at random in ten stages, looking anywhere: out of the walls, and the shot where the
 ## crosshair is; with your back to a wall there is no room for it, and the picture is your own eye's

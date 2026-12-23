@@ -141,6 +141,14 @@ const PIANO := [24.0, 60.0, 52.0, 70.0]          # the upright piano, its top MA
 const KEYS := [26.0, 56.0, 50.0, 60.0]
 const WHITE_KEYS := 52
 const BENCH := [30.0, 48.0, 46.0, 54.0]          # its bench, BENCH_Y, up a stack of song books from the north; sheet music on it
+## from the bench up to the keys (1.97.0, C-5: till then the stack ended 2.3 m short of them and you fell between): the sheet
+## music's stack (x from, to, z from, its last step's end), SHEETS_N steps of SHEETS_RUN, and on it the big song book laid
+## across the gap onto the keys' fronts (x from, z from, x to, z to), SONGBOOK_H thick
+const SHEETS := [35.5, 40.5, 49.3, 53.9]
+const SHEETS_N := 7
+const SHEETS_RUN := 0.5
+const SONGBOOK := [35.6, 52.95, 40.4, 56.85]
+const SONGBOOK_H := 0.35
 const ARCH := [-46.0, -20.0, 36.0]               # the arch to the hall in the south wall: x from, to, its top; a baby gate across it
 const GATE_H := 12.0
 ## the piano's notes, white key by white key from its west end: a G major pentatonic over two octaves and more
@@ -178,8 +186,10 @@ const SHIP_PARTS := [[-2.0, 1.0, 1.2, 21.0, DECK_Y], [0.0, 1.0, 1.2, 21.0, DECK_
 ## shelf: so a rider's feet pass 1.25 m and more over its ridge, L-12)
 const ZIPS := [[Vector3(66.0, CROWN_Y + 2.0, 44.0), Vector3(0.0, 15.6, 40.0)], [Vector3(64.6, CROWN_Y + 2.0, -37.0), Vector3(-2.0, 9.0, -17.0)]]
 ## the catapults: on the floor by the stadium, throwing west onto the first window's sill; by the piano's bench, throwing
-## east onto the south bookshelf's crown (each solved for gravity 19, over the edge it clears: _cat_vel)
-const CATS := [[Vector3(-40.0, 0.0, -28.0), Vector3(-68.0, SILL_Y, -28.0), 2.0], [Vector3(46.0, 0.0, 40.0), Vector3(67.0, CROWN_Y, 52.0), 3.5]]
+## east onto the south bookshelf's crown (each solved for gravity 19, over the edge it clears: _cat_vel). Both stand square to
+## the room: colliders lie along the axes, so a turned catapult's rails swell and close the way in between them (1.97.0, C-5:
+## the second stood turned 60 degrees till then, and walking in from its front threw you 3 times of 87)
+const CATS := [[Vector3(-40.0, 0.0, -28.0), Vector3(-68.0, SILL_Y, -28.0), 2.0], [Vector3(46.0, 0.0, 40.0), Vector3(67.0, CROWN_Y, 40.0), 3.5]]
 
 ## where the enemies fly (LivingFoes): the origami cranes' and the marionettes' places in the air, and the marionettes'
 ## rails (the two ceiling beams, the curtain rods, the chandelier's ring)
@@ -633,7 +643,10 @@ func _south() -> void:
 		for z: float in [B[1] + 0.8, B[3] - 0.8]: _disc(Vector3(x, 0.0, z), 0.4, BENCH_Y - 1.6)
 	art.bench(B[0], B[1], B[2], B[3], BENCH_Y)
 	_steps(38.0, 0.0, 39.0, "+z", 16, BENCH_Y / 16.0, 0.5625, 4.0, "paper"); art.song_steps(36.0, 40.0, 39.0, 48.0, 16, BENCH_Y)
-	_steps(38.0, BENCH_Y, 49.5, "+z", 7, (KEYS_Y - BENCH_Y) / 7.0, 0.6, 5.0, "paper"); art.sheet_steps(35.5, 40.5, 49.5, 53.7, 7, BENCH_Y, KEYS_Y)
+	var Sh := SHEETS; var Sb := SONGBOOK; var ze: float = Sh[2] + SHEETS_N * SHEETS_RUN
+	_steps((Sh[0] + Sh[1]) / 2.0, BENCH_Y, Sh[2], "+z", SHEETS_N, (KEYS_Y - BENCH_Y) / SHEETS_N, SHEETS_RUN, Sh[1] - Sh[0], "paper")
+	solid(Sh[0], BENCH_Y, ze, Sh[1], KEYS_Y, Sh[3], "paper"); art.sheet_steps(Sh[0], Sh[1], Sh[2], Sh[3], SHEETS_N, SHEETS_RUN, BENCH_Y, KEYS_Y)
+	solid(Sb[0], KEYS_Y, Sb[1], Sb[2], KEYS_Y + SONGBOOK_H, Sb[3], "paper"); art.bridge_book(Vector3(Sb[0], KEYS_Y, Sb[1]), Vector3(Sb[2], KEYS_Y + SONGBOOK_H, Sb[3]))
 	# the arch to the hall (its casing; the hall past it, dim; the baby gate across it: the wall's collider keeps you in)
 	art.hall_arch(ARCH[0], ARCH[1], ARCH[2], GATE_H)
 
@@ -769,7 +782,7 @@ func _crates() -> void:
 			return false
 		elif y == SEAT_Y: return near.call(-2.0, -17.0, 4.0)   # where the coffee table's line brings you down
 		elif y == MANTEL_Y: return near.call(59.3, -11.7, 3.5)   # where the bellows bring you
-		elif y == CROWN_Y: return (z > 40.0 and z < 56.0 and x > 64.0) or (x > 64.0 and z < -49.0)   # where the catapult and the flights bring you
+		elif y == CROWN_Y: return (z > 36.0 and z < 56.0 and x > 64.0) or (x > 64.0 and z < -49.0)   # where the catapult and the flights bring you
 		return false
 	world._place_crates(G, CRATES, func() -> Array:
 			var k := R.next(); var L: Array = levels[levels.size() - 1]
