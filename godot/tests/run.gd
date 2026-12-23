@@ -29,7 +29,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -212,6 +212,8 @@ func _only(names: String) -> void:
 			"view3": await _view3()   # (3인칭 and the hero)
 			"rhino": _rhino198()   # (stage 3's rhino)
 			"sky": _sky()   # (the sky over the wide maps)
+			"zebra": _zebra199()   # (stage 3's zebra)
+			"blood": _blood199()   # (what the animals bleed)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -1086,10 +1088,7 @@ func _ready() -> void:
 		l3_untoned.size() == 1 and (l3_untoned[0].material_override as ShaderMaterial).get_shader_parameter("mul") == Vector3(1.6, 1.7, 1.8))
 	final_check("stage 3: the scientist has his wild white hair, goggles, ears and legs (the browser game's monkey)", lab._mk_head != null and lab._mk_head.get_child_count() == 2 and lab._leg_l != null and lab._leg_r != null)
 	# the animals, part for part as AnimalKit.quad
-	var zs3: Dictionary = Animals.quad_spec("zebra"); var ts3: Dictionary = Animals.quad_spec("tiger"); var hs3: Dictionary = Animals.quad_spec("hippo")
-	final_check("stage 3: a zebra is an egg-shaped striped body (a sphere scaled 0.66 x 0.84 x 1.95) on hoofed legs, stripes on its body and neck, its mane plain",
-		zs3.P[0][9] == true and zs3.P[0][8] == false and zs3.P[3][8] == true and zs3.plain and zs3.legs.size() == 4 and Animals.kit_tex("zebra") != null and zb3.legs.size() == 4
-		and ((zb3.legs[0].get_child(0) as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() == 48)
+	var ts3: Dictionary = Animals.quad_spec("tiger"); var hs3: Dictionary = Animals.quad_spec("hippo")   # (its zebra is a sculpted one since 1.99.0: _zebra199)
 	final_check("stage 3: cats open their jaws (a jaw on its own pivot), the hippo tips its head and drops its jaw",
 		ts3.subs.size() == 1 and ts3.subs[0].name == "jaw" and hs3.subs.map(func(sb): return sb.name) == ["head", "jaw"] and lab.cages[6].animals[0].jaw != null and lab.cages[2].animals[0].head != null and lab.cages[2].animals[0].jaw != null)
 	# the gorillas: KongKit's rig, the head and chest hit spheres riding on it (D7)
@@ -1141,14 +1140,10 @@ func _ready() -> void:
 		final_check("stage 3: up on a zebra the buffalo's horns hit the zebra: 25, and it bleeds", zb3.hp == hp3 - 25.0 and pl.hp == Player.MAX_HP and zb3.bleed_n == 1 and pl.stun_t == 0.0, zb3.hp)
 		# the browser game's ridden mount glows a moment when it is hit (its body's emissive 0.6, 0.35, 0.2 for the flash)
 		en.damage(zb3, 1.0, zb3.pos, Vector3(0, 0, 1), false); en.update(0.02, 0.0)
-		var fl3_on := 0; var fl3_body := 0
-		for fl3_n in (zb3.g as Node3D).find_children("*", "MeshInstance3D", true, false):
-			if fl3_n.has_meta("body"): fl3_body += 1; fl3_on += 1 if (fl3_n as MeshInstance3D).material_overlay == en._flash_mat else 0
+		var fl3 := [float(zb3.art.mat.get_shader_parameter("flash"))]   # (one body, the glow in its own shader: ZebraArt, 1.99.0)
 		for i in 5: en.update(0.02, 0.0)
-		var fl3_off := true
-		for fl3_n in (zb3.g as Node3D).find_children("*", "MeshInstance3D", true, false):
-			if fl3_n.has_meta("body") and (fl3_n as MeshInstance3D).material_overlay != null: fl3_off = false
-		final_check("stage 3: the zebra you ride glows a moment when it is hit, as there (the hit flash on its whole body, then gone)", fl3_body >= 5 and fl3_on == fl3_body and fl3_off, [fl3_body, fl3_on])
+		fl3.push_back(float(zb3.art.mat.get_shader_parameter("flash")))
+		final_check("stage 3: the zebra you ride glows a moment when it is hit, as there (the hit flash on its whole body, then gone)", fl3 == [1.0, 0.0], fl3)
 		an.ride_off(false)
 		final_check("stage 3: off again, standing beside it", an.m == null and pl.grounded and not zb3.ridden)
 		# boxed in on every side: down where it stood, on the floor, not up on a low box at its middle (the review's rule; beside it
@@ -5533,9 +5528,9 @@ func _ready() -> void:
 		final_check("D10: a helmet is in the baked mesh, and knocking it off bakes it again without (as there); the tumbling helmet casts the moon's shadow, not on a phone",
 			d10_n0 - d10_n1 == d10_hv and d10_hv == 14 * 24 and not d10_h.is_far and d10_fly.get_meta("shadow", false) == true, [d10_n0, d10_n1, d10_hv])
 		# a striped beast keeps its picture; the boss intro shows a drone whole even if it was drawn baked
-		var d10_z: Enemies.Foe = en.spawn("zebra", d10_px + 60.0, d10_pz + 60.0, {})
+		var d10_z: Enemies.Foe = en.spawn("tiger", d10_px + 60.0, d10_pz + 60.0, {})   # (a zebra till 1.99.0: it has meshes of its own by distance now)
 		var d10_za: Array = d10_z.far.mesh.surface_get_arrays(0)
-		var d10_zok: bool = d10_z.far.material_override == en.animals._kit_mats["zebra"] and (d10_za[Mesh.ARRAY_TEX_UV] as PackedVector2Array).size() == (d10_za[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var d10_zok: bool = d10_z.far.material_override == en.animals._kit_mats["tiger"] and (d10_za[Mesh.ARRAY_TEX_UV] as PackedVector2Array).size() == (d10_za[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 		en.list.erase(d10_z); d10_z.g.queue_free(); d10_z.bar.queue_free()
 		en.set_far(d10_a, true); ct.start_boss_intro({"x": 0.0, "inward": 1.0, "z0": 0.0, "z1": 1.0, "title": "", "tone": "bee"}, d10_a, Callable()); var d10_cut := not d10_a.is_far and d10_a.upper.visible and not d10_a.far.visible; ct.skip()
 		final_check("D10: a striped beast's baked mesh keeps its picture (the same material, the parts' picture coordinates); a boss intro shows the drone whole", d10_zok and d10_cut)
@@ -5665,6 +5660,8 @@ func _ready() -> void:
 	await _view3()   # (1.95.0: 3인칭 and the hero, the parts on their own; the whole game seen from behind is fight.tscn's)
 	_rhino198()   # (1.98.0: stage 3's rhino, its sculpted body and how it moves, in stages 3, 3-2 and 3-1 of its own)
 	_sky()   # (1.98.0: the sky over the wide maps)
+	_zebra199()   # (1.99.0: stage 3's zebra, its sculpted body and how it moves, in stages 3, 3-2 and 3-1 of its own)
+	_blood199()   # (1.99.0: what the animals bleed when they are hit)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -16415,7 +16412,7 @@ func _rhino198() -> void:
 		gm.begin(st); var rs: Array = en.list.filter(func(e): return e.type == "rhino"); who[Store.STAGE_TAG[st]] = rs.size()
 		for e in en.list:
 			if e.type != "rhino":
-				if e.art != null: odd.push_back([st, e.type, "a rhino's body"])
+				if e.art != null and e.type != "zebra": odd.push_back([st, e.type, "a sculpted body"])   # (the zebras' are their own since 1.99.0)
 				continue
 			var r = e.art
 			if r == null or r.mi.get_parent() != e.g or r.mi.material_override != r.mat or r.mat.shader != RhinoArt.shader() or not e.no_far or e.far != null or r.lab != (st != 7): odd.push_back([st, "its body"]); break
@@ -16424,7 +16421,8 @@ func _rhino198() -> void:
 	var T: Dictionary = Animals.ANIMALS.rhino
 	check(RHINO + "the owner's \"이 코뿔소를 최고화질 3D모델로 만들고 뿔로 받는 모션과 달리는 모션도 만들어. 스테이지3 종류 에 있는거야.\": every rhino of stages 3, 3-1 and 3-2 is one sculpted body of the owner's photographs on bones of its own (RhinoArt), none of the old boxes left and no baked mesh for far off; the other animals as they were. Only its looks: 480 health, 13.5 m/s, its 1 m round and 1.9 m tall for the walls, its outline for you and its weight all as before",
 		who == {"3": 6, "3-2": 12, "3-1": 12} and odd.is_empty() and T.speed == 2.0 and T.run == 13.5 and T.dmg == 100.0 and T.reach == 2.6, [who, odd])
-	_rhino_ready(fxn, fxn._unseen.get_children() if fxn._unseen != null else [], bare, en.list.filter(func(e): return e.art != null)[0].art)
+	var rhs := RhinoArt.meshes() + [RhinoArt._patch]   # (of what is drawn unseen, the rhinos' own: the zebras and the blood have theirs there too since 1.99.0)
+	_rhino_ready(fxn, fxn._unseen.get_children().filter(func(m: MeshInstance3D) -> bool: return rhs.has(m.mesh)) if fxn._unseen != null else [], bare, en.list.filter(func(e): return e.type == "rhino")[0].art)
 	# (from here in 3-1, out in the open: one rhino taken about by hand)
 	for e in en.list.duplicate(): en.list.erase(e); e.g.queue_free(); e.bar.queue_free()
 	pl.invuln = 1e9; pl.pos = Vector3(0, 0, 60.0); Snd.keep_log = true
@@ -16942,3 +16940,414 @@ func _v3_screens(gm: Game) -> void:
 	check("주인공, 설정, the pause menu and the 메인메뉴 with its nine rows at every size the touch rules name (a phone 915 x 412, a Galaxy 780 x 360, a low phone 740 x 320, one held upright 412 x 915, a tablet zoomed 915 x 572, a computer 1280 x 720, a camera hole 32 left and 24 right): nothing off the screen, squeezed, cut short, one on another or under 44 px to press; the picture of the two 150 px tall or more",
 		bad.is_empty() and tall.size() == 7 and tall.min() >= 150, [bad, tall])
 	u.free(); await get_tree().process_frame
+
+# ---------------- 1.99.0: stage 3's zebra, sculpted from the owner's two films (ZebraArt) ----------------
+const ZEBRA := "stage 3's zebra (1.99.0): "
+## a stage's things put together for a check of the beasts, as _rhino198 has them
+func _beast_set() -> Dictionary:
+	var w := World.new(); add_child(w); var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
+	return {"w": w, "cam": cam, "pl": pl, "en": en, "pr": pr, "g": g, "fx": fxn, "lt": lt, "gm": gm}
+func _beast_free(S: Dictionary) -> void:
+	for k: String in ["w", "cam", "en", "pr", "fx", "lt"]: S[k].queue_free()
+	reset_test_state()
+
+func _zebra199() -> void:
+	reset_test_state(); seed(1990); var S := _beast_set(); var en: Enemies = S.en; var gm: Game = S.gm; var fxn: Fx = S.fx; var pl: Player = S.pl
+	_zebra_mesh()
+	# ---- in all three stages of the kind; as strong, as fast and as big as they were
+	var who := {}; var odd := []
+	gm.begin(1); var bare: bool = fxn._unseen == null
+	for st: int in [3, 8, 7]:
+		gm.begin(st); var zs: Array = en.list.filter(func(e): return e.type == "zebra"); who[Store.STAGE_TAG[st]] = zs.size()
+		for e in en.list:
+			if e.type != "zebra":
+				if e.art != null and e.type != "rhino": odd.push_back([st, e.type, "a sculpted body"])
+				continue
+			var r = e.art
+			if not (r is ZebraArt.Rig) or r.hull.get_parent() != e.g or r.mi.material_override != r.mat or r.mat.shader != ZebraArt.shader() or not e.no_far or e.far != null or r.lab != (st != 7) or (r.tack != null and r.tack.visible): odd.push_back([st, "its body"]); break
+			if not (e.body as Node3D).find_children("*", "MeshInstance3D", true, false).is_empty() or not e.legs.is_empty(): odd.push_back([st, "some of the old body"]); break
+			if e.max_hp != 150.0 or e.R != 0.55 or e.H != 1.5 or e.foot != {"x0": -0.371726, "x1": 0.371726, "z0": -1.184722, "z1": 1.679817} or e.mass != 2.5: odd.push_back([st, "its numbers", e.max_hp, e.R, e.H, e.foot, e.mass]); break
+	var T: Dictionary = Animals.ANIMALS.zebra; var seat: Dictionary = Animals.SEAT.zebra
+	check(ZEBRA + "the owner's \"얼룩말 최고화질로 3D모델 만들어.\": every zebra of stages 3, 3-1 and 3-2 is one sculpted body of the owner's films on bones of its own (ZebraArt), none of the old boxes left and no baked mesh for far off; 150 strong, 3.5 and 15 m/s, its footprint, its weight and your seat on it as they were; no other animal but the rhino has one",
+		who == {"3": 6, "3-2": 12, "3-1": 12} and odd.is_empty() and T.speed == 3.5 and T.run == 15.0 and seat.y == 1.62 and seat.z == -0.35 and seat.walk == 6.0 and seat.run == 12.5, [who, odd])
+	_zebra_ready(fxn, fxn._unseen.get_children() if fxn._unseen != null else [], bare, en.list.filter(func(e): return e.type == "zebra")[0].art)
+	# (from here in 3-1, out in the open: one zebra led about by hand)
+	for e in en.list.duplicate(): en.list.erase(e); e.g.queue_free(); e.bar.queue_free()
+	pl.invuln = 1e9; pl.pos = Vector3(0, 0, 60.0); Snd.keep_log = true
+	_zebra_steps(en); _zebra_ground(en, fxn); _zebra_far(en); _zebra_rides(en, pl); _zebra_heard(en); _zebra_dies(en)
+	Snd.keep_log = false; Snd.played.clear(); _beast_free(S)
+
+## a zebra of its own to be led about by hand: out in the open, 5 m off
+func _zebra_new(en: Enemies, at := Vector3(-30.0, 0, -60.0), yaw := 0.25) -> Enemies.Foe:
+	var e: Enemies.Foe = en.spawn("zebra", at.x, at.z, {"yaw": yaw}); e.fury = true; e.caged = false; e.bs = "graze"; e.bt = 99.0; e.dist = 5.0; e.pos = at; e.g.position = at
+	e.art.last = at; e.art._afresh(); return e
+
+## the three meshes, the saddle's two and the three pictures (tools/zebra makes them)
+func _zebra_mesh() -> void:
+	var said := []; var bad := []; var P: Array = ZebraArt.PARENT
+	if P.size() != ZebraArt.NB or ZebraArt.REST.size() != ZebraArt.NB or range(ZebraArt.NB).any(func(b: int) -> bool: return int(P[b]) >= b): bad.push_back("a bone before the one it hangs from")
+	for k in 5:
+		var m: ArrayMesh = ZebraArt.meshes()[k] if k < 3 else ZebraArt.tacks()[k - 3]
+		var a := m.surface_get_arrays(0); var f: int = m.surface_get_format(0); var c0: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var c1: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]; var n: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var off := 0; var has := {}; var uv_off := 0; var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var col: PackedColorArray = a[Mesh.ARRAY_COLOR]
+		for i in n:
+			var s := 0.0
+			for j in 4:
+				var b := c0[i * 4 + j]; var q := c1[i * 4 + j]; s += q
+				if b != roundf(b) or b < 0.0 or b >= ZebraArt.NB or q < 0.0: off += 1
+				elif q > 0.0: has[int(b)] = true
+			if absf(s - 1.0) > 1e-3: off += 1
+			# (the hide's places in its pictures; on the hair and the eyelids it is how bright they are, never below black)
+			if k < 3 and ((uv[i].x < -0.001 or uv[i].x > 1.001 or uv[i].y < -0.001 or uv[i].y > 1.001) if col[i].r < 0.25 else 0.8 + 0.4 * uv[i].x < 0.0): uv_off += 1
+		var float_v: bool = (f >> Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK == Mesh.ARRAY_CUSTOM_RGBA_FLOAT and (f >> Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK == Mesh.ARRAY_CUSTOM_RGBA_FLOAT
+		var box := m.get_aabb(); var span := [snappedf(box.position.y, 0.001), snappedf(box.end.y, 0.01), snappedf(box.size.z, 0.01), snappedf(box.size.x, 0.01)]
+		if off > 0 or uv_off > 0 or not float_v or m.get_surface_count() != 1 or (k == 0 and has.size() != ZebraArt.NB): bad.push_back([k, off, uv_off, float_v, has.size()])
+		if k < 3 and (absf(box.position.y) > 0.006 or absf(box.end.y - 1.92) > 0.02 or absf(box.size.z - 2.84) > 0.04 or absf(box.size.x - 0.67) > 0.02 or absf(box.get_center().x) > 0.01): bad.push_back([k, "its size", span])
+		said.push_back([(a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3, n, span])
+	var pics := []
+	for q: String in ["coat", "tint", "bump"]: var t: Texture2D = load("res://art/zebra/zebra_%s.webp" % q); pics.push_back([t.get_width(), t.get_height(), t.get_image().has_mipmaps()])
+	check(ZEBRA + "its three meshes by distance: the near one of some 40,000 triangles, each next one less than a third of it, all on the same 48 bones (every corner on bones that are there, its weights 1 in all, kept as floats, which the web's renderer reads right), one surface each (one call a zebra); 1.92 m to the tips of its ears, 2.84 m from the tail to the nose, its hoofs on the ground; its saddle and rein two meshes on the same bones; its coat, its colours and how its hide leans three pictures, each with its smaller copies for far off",
+		bad.is_empty() and int(said[0][0]) > 36000 and int(said[0][0]) < 42000 and int(said[1][0]) * 3 < int(said[0][0]) and int(said[2][0]) * 3 < int(said[1][0]) and int(said[3][0]) < 14000 and int(said[4][0]) * 3 < int(said[3][0])
+		and pics == [[2048, 2048, true], [1024, 1024, true], [1024, 1024, true]] and ZebraArt.SKIN_GLSL.contains("uniform vec4 bones[%d];" % (ZebraArt.NB * 3)), [bad, said, pics])
+
+## its feet, from the film's walk to the gallop it bolts at: each stands where it came down, the legs reach them, in a horse's order
+func _zebra_steps(en: Enemies) -> void:
+	var said := []; var bad := []; var ZA := ZebraArt; var far: Array = ZA.meshes()[2].surface_get_arrays(0); var order := []; var fly := []; var two := []
+	for v: float in [1.3, 3.5, 6.0, 12.5, 15.0]:
+		var e := _zebra_new(en); e.bs = "graze" if v < 5.0 else "flee"; var r = e.art; var S := {"slip": 0.0, "gap": 0.0, "reach": 0.0, "lo": 9.0, "air": 0, "pair": 0, "n": 0, "odd": 0, "land": []}; var held: Array = [null, null, null, null]; var up := [0.0, 0.0, 0.0, 0.0]; var i0 := [0]
+		_rhino_run(e, v, 1.5, func(_t: float) -> void: pass)   # (into its stride)
+		var each := func(_t: float) -> void:
+			S.n += 1; i0[0] += 1; var n_air := 0
+			for i in 4:
+				var o: int = ZA.RIGHT * (i % 2); var ft: int = (ZA.HOOF if i < 2 else ZA.HHOOF) + o; var pas: int = (ZA.PAST if i < 2 else ZA.HPAST) + o; var rest: Vector3 = ZA.REST[ft]
+				var short: float = (r.g[pas] as Transform3D).origin.distance_to(r.foot[i]); var k_s := "gap" if r.air[i] <= 0.0 else "reach"
+				S[k_s] = maxf(S[k_s], short)
+				if r.air[i] > 0.0: n_air += 1; held[i] = null; up[i] = r.air[i]; continue
+				if float(up[i]) > 0.0: S.land.push_back(i); up[i] = 0.0
+				var toe: Vector3 = r._to_world(r.g[ft] * (Vector3(rest.x, 0.0, rest.z + ZA.TOE[0 if i < 2 else 1]) - rest))   # (the toe it stands on and rolls over)
+				if held[i] == null: held[i] = toe
+				S.slip = maxf(S.slip, Vector2(toe.x - held[i].x, toe.z - held[i].z).length())
+			if n_air == 4: S.air += 1
+			if (r.air[0] > 0.0) == (r.air[3] > 0.0) and (r.air[1] > 0.0) == (r.air[2] > 0.0): S.pair += 1   # (the two feet across from each other up and down together)
+			for b in ZA.NB:
+				var x: Transform3D = r.g[b]
+				if not x.origin.is_finite() or absf(x.basis.determinant() - 1.0) > 0.002: S.odd += 1
+			if i0[0] % 6 == 0: S.lo = minf(S.lo, _rhino_span(r, far).x)
+		_rhino_run(e, v, 3.4 if v < 2.0 else 2.4, each)
+		if S.slip > 0.03 or S.gap > 0.03 or S.reach > 0.09 or S.lo < -0.035 or S.lo > 0.03 or S.odd > 0: bad.push_back(v)
+		said.push_back([v, "slip %.1f cm, short %.1f cm (%.1f in the air), lowest %.1f cm" % [S.slip * 100.0, S.gap * 100.0, S.reach * 100.0, S.lo * 100.0], S.odd]); order.push_back(S.land); fly.push_back(snappedf(float(S.air) / S.n, 0.01)); two.push_back(snappedf(float(S.pair) / S.n, 0.01))
+		_rhino_gone(en, e)
+	var turns := func(land: Array, want: Array) -> bool:
+		if land.size() < 5: return false
+		for i in range(1, land.size()):
+			if land[i] != want[(want.find(land[i - 1]) + 1) % 4]: return false
+		return true
+	check(ZEBRA + "going: its hoofs stand where they come down (each toe within 3 cm of its print till the foot lifts), the legs reach them, and no part of it is in the ground, from a walk of 1.3 m/s through the trot to the gallop's 15",
+		bad.is_empty(), [bad, said])
+	check(ZEBRA + "its feet fall as a zebra's do: walking as in the owner's film, the left hind, the left fore, the right hind, the right fore, never all in the air; trotting, the two across from each other together, with a moment in the air between; at the gallop the two hind feet, the two fore ones, then all four in the air",
+		turns.call(order[0], [2, 0, 3, 1]) and fly[0] == 0.0 and two[0] < 0.6 and two[1] > 0.8 and fly[1] > 0.02 and fly[1] < 0.3 and turns.call(order[3], [3, 2, 1, 0]) and turns.call(order[4], [3, 2, 1, 0]) and fly[3] > 0.15 and fly[3] < 0.5, [order, fly, two])
+
+## standing about, its head up, grazing, half asleep, down on its knees, thrown back: nothing of it in the ground and its bones
+## whole; the ball for its head goes where the head is, a wound stays on the hide it went into; nothing from the fights' numbers
+func _zebra_ground(en: Enemies, fxn: Fx) -> void:
+	var far: Array = ZebraArt.meshes()[2].surface_get_arrays(0); var said := {}; var bad := []; var ZA := ZebraArt; var ball := 0.0; var at := {}; var nose := {}
+	var e := _zebra_new(en); var r = e.art; seed(4242); var want := randi(); seed(4242)
+	for k: String in ["stand", "alert", "doze", "graze", "kneel", "flinch"]:
+		e.kneel_t = 9.0 if k == "kneel" else 0.0; e.hold_t = 9.0 if k == "flinch" else 0.0; var lo := 9.0; var off := 0
+		for i in 200:
+			if k in ["stand", "alert", "doze", "graze"]: r.idle = k; r.idle_t = 9.0
+			e.dist = 9.0; r.sync(1.0 / 60.0, _rhino_eye(e)); ball = maxf(ball, (e.parts[0].o as Vector3).distance_to((r.g[ZA.HEAD] * (ZA.SKULL - (ZA.REST[ZA.HEAD] as Vector3))) * r.size + Vector3(0, 0, ZA.OFF)))
+			if i % 10 == 9: lo = minf(lo, _rhino_span(r, far).x)
+			for b in ZA.NB:
+				if not (r.g[b] as Transform3D).origin.is_finite(): off += 1
+		nose[k] = snappedf(ZA.NOSE.map(func(q: Vector3) -> float: return (r.g[ZA.HEAD] * (q - (ZA.REST[ZA.HEAD] as Vector3))).y).min(), 0.01); at[k] = snappedf((e.parts[0].o as Vector3).y, 0.01); said[k] = snappedf(lo, 0.001)
+		if lo < -0.05 or lo > 0.03 or off > 0 or r.mode != k: bad.push_back([k, r.mode, lo, off])
+	e.kneel_t = 0.0; e.hold_t = 0.0
+	for i in 200: r.idle = "graze"; r.idle_t = 9.0; r.sync(1.0 / 60.0, _rhino_eye(e))
+	# a shot into its cheek as it grazes, from its left: the wound on the cheek, wherever the head is
+	var hd: Transform3D = r.g[ZA.HEAD]; var aim: Vector3 = r._to_world(hd * (Vector3(0.0, 1.42, 1.36) - (ZA.REST[ZA.HEAD] as Vector3))); var side := Vector3(cos(e.yaw), 0, -sin(e.yaw)); var on: Vector3 = r.hit(aim + side * 0.4, -side, true, 30.0, fxn)
+	var w: Vector4 = r.wound.at[0]; var there := Vector3(w.x, w.y, w.z); var hung := aim.y
+	r.hit(e.pos + Vector3(0, 1.1, 0) + side * 0.5, -side, false, 30.0, fxn); _rhino_run(e, 12.0, 1.0, func(_t: float) -> void: pass); var now := randi()
+	check(ZEBRA + "standing, its head up at something, half asleep, grazing, down on its knees and thrown back it stands on the ground, no part of it under it; grazing its nose is down in the grass, else up; and the ball the bullets meet for its head is wherever its head is, the size it was, the body's three too",
+		bad.is_empty() and ball < 0.001 and nose.graze < 0.12 and nose.stand > 0.8 and nose.alert > nose.stand + 0.1 and at.graze < 0.7 and at.alert > 1.4 and Animals.HITS.zebra.map(func(h: Array) -> Array: return [h[3], h.size() > 4 and bool(h[4]), h[5] if h.size() > 5 else 1.0]) == [[0.25, true, 1.0], [0.45, false, 1.0], [0.45, false, 1.0], [0.4, false, 0.7]],
+		[bad, said, nose, at, ball])
+	check(ZEBRA + "a wound is where the shot's line meets its hide and stays there: one in the cheek as it grazes (%.2f m up) lies on the cheek of the head at rest, and the blood leaves it there" % hung,
+		hung < 0.6 and there.distance_to(Vector3(0.1, 1.42, 1.36)) < 0.07 and on.distance_to(aim) < 0.2 and r.wound.n == 2, [there, on.distance_to(aim), r.wound.n])
+	check(ZEBRA + "how it moves, looks about, starts at a hit, raises the dust and is heard draws nothing from the fight's random numbers: the same fight, shot for shot, as before it had them", now == want, [want, now])
+	_rhino_gone(en, e)
+
+## drawn by distance, its shadow, the shade under it, a hit's glow
+func _zebra_far(en: Enemies) -> void:
+	var e := _zebra_new(en); var r = e.art; var M := ZebraArt.meshes(); var got := []
+	for d: float in [5.0, 18.0, 40.0]:
+		e.dist = d
+		for i in 6: r.sync(1.0 / 60.0, _rhino_eye(e))
+		got.push_back([r.lod, r.mi.mesh == M[r.lod], r.stand.mesh == M[1 if r.lod == 0 else 2], r.under.visible])
+	e.dist = 5.0; en.cast_shadow(e, true); r.sync(1.0 / 60.0, _rhino_eye(e)); var sh := [r.stand.visible, r.mi.layers, r.under.layers]; en.cast_shadow(e, false); r.sync(1.0 / 60.0, _rhino_eye(e)); sh.push_back(r.stand.visible)
+	en._glow(e, "flash"); var gl := [float(r.mat.get_shader_parameter("flash"))]; en._glow(e, ""); gl.push_back(float(r.mat.get_shader_parameter("flash")))
+	r.phone = true
+	for i in 4: r.sync(1.0 / 60.0, _rhino_eye(e))
+	var ph := [r.lod, r.mi.mesh == M[1]]; r.phone = false; r.sync(1.0 / 60.0, _rhino_eye(e)); ph.push_back(r.lod)
+	check(ZEBRA + "drawn by distance: the finest mesh within 11 m, the middle one to 26 m, the plainest beyond; the shade under it only as near as it can be told; its shadow cast by a plainer mesh in the same pose (by nothing else of it), and only when the quality gives the animals shadows; a hit's glow in its own shader; on a phone never the finest",
+		got == [[0, true, true, true], [1, true, true, true], [2, true, true, false]] and sh == [true, 1, 1, false] and gl == [1.0, 0.0] and r.mi.material_overlay == null and ph == [1, true, 0], [got, sh, gl, ph])
+	_rhino_gone(en, e)
+
+## made ready as the stage begins (un: what Fx draws unseen just after Game.begin; bare: nothing of it in a stage without animals)
+func _zebra_ready(fxn: Fx, un: Array, bare: bool, one: ZebraArt.Rig) -> void:
+	var M := ZebraArt.meshes() + ZebraArt.tacks() + [ZebraArt._patch]; var names := ["near", "middle", "far", "saddle", "far saddle", "shade"]; var said := func(l: Array) -> Array:
+		var o := []
+		for m: MeshInstance3D in l:
+			if M.has(m.mesh): o.push_back([names[M.find(m.mesh)], m.layers != 1])   # (what it is; whether for the shadow)
+		return o
+	var one_set := [["near", false], ["middle", false], ["far", false], ["middle", true], ["far", true], ["shade", false], ["saddle", false], ["far saddle", false]]
+	var got: Array = said.call(un); var small: bool = un.all(func(m: MeshInstance3D): return m.scale.x < 0.0011); one.phone = true; var tn := ZebraArt.warm(one); var ph: Array = said.call(tn); one.phone = false
+	for m: MeshInstance3D in tn: m.free()
+	var wound: bool = un.any(func(m: MeshInstance3D) -> bool: return m.material_override == fxn.blood.hide_mat)
+	check(ZEBRA + "made ready as its stage begins, so the game does not stop at the first sight of one: its three meshes, what casts its shadow, the shade under it, the saddle and rein, and the wounds of the animals' blood, drawn too small to see for the first frames, lit and unlit (a phone: only what it draws); nothing in a stage without animals",
+		got == one_set + one_set and small and bare and wound and ph == [["middle", false], ["far", false], ["shade", false], ["far saddle", false], ["middle", false], ["far", false], ["shade", false], ["far saddle", false]], [got, small, bare, wound, ph])
+
+## ridden: the film's saddle and rein on it while it is yours; its back carries you where your seat always was
+func _zebra_rides(en: Enemies, pl: Player) -> void:
+	var e := _zebra_new(en); var o := _zebra_new(en, Vector3(-24.0, 0, -60.0)); var r = e.art; var an: Animals = en.animals; var eye := _rhino_eye(e); r.sync(1.0 / 60.0, eye); o.art.sync(1.0 / 60.0, eye); var before: bool = r.tack != null and r.tack.visible
+	an.ride_on(e); r.sync(1.0 / 60.0, eye); o.art.sync(1.0 / 60.0, eye)
+	var on := [r.tack != null and r.tack.visible, r.tack.mesh == ZebraArt.tacks()[0] if r.tack != null else false, r.tmat.get_shader_parameter("bones") == r.mat.get_shader_parameter("bones") if r.tack != null else false, o.art.tack != null and o.art.tack.visible]
+	# where a rider sits, from a walk to the gallop: over where the seat puts you, and never far from it
+	var far := 0.0; var high := []; var sway := 0.0
+	for v: float in [1.3, 6.0, 12.5]:
+		var ys := []
+		_rhino_run(e, v, 2.0, func(t: float) -> void:
+			if t < 1.0: return
+			var h: Vector3 = r.rider(ZebraArt.SIT); var own := Vector3((h.x - e.pos.x) * cos(e.yaw) - (h.z - e.pos.z) * sin(e.yaw), h.y - e.pos.y, (h.x - e.pos.x) * sin(e.yaw) + (h.z - e.pos.z) * cos(e.yaw)); ys.push_back(own.y)
+			far = maxf(far, Vector2(own.x, own.z - (ZebraArt.SIT.z + ZebraArt.OFF)).length()))
+		high.push_back(snappedf(float(ys.min()), 0.01)); sway = maxf(sway, float(ys.max()) - float(ys.min()))
+	an.ride_off(true); r.sync(1.0 / 60.0, _rhino_eye(e)); var after: bool = r.tack.visible; e.tamed = false; r.sync(1.0 / 60.0, _rhino_eye(e)); var wild: bool = r.tack.visible
+	check(ZEBRA + "ridden, it wears the owner's film's saddle and rein, on the same bones, and keeps them while it is yours; a wild one has none; and where you sit goes with its back, over your seat (within 12 cm of it), from the walk to the gallop",
+		not before and on == [true, true, true, false] and after and not wild and far < 0.12 and high.all(func(y: float) -> bool: return y > 1.45 and y < 1.72) and sway < 0.2, [before, on, after, wild, snappedf(far, 0.001), high, snappedf(sway, 0.001)])
+	pl.pos = Vector3(0, 0, 60.0); pl.vel = Vector3.ZERO; _rhino_gone(en, e); _rhino_gone(en, o)
+
+## heard: sounds of its own (tools/make_sounds.py), a herd's hoofs never at a shot's cost
+func _zebra_heard(en: Enemies) -> void:
+	var n := ["zebra_step", "zebra_clop", "zebra_fall", "zebra_blow", "zebra_browse", "beast_hit"].map(func(q: String) -> int: return Snd.takes(q).size())
+	var e := _zebra_new(en); var r = e.art; e.bs = "flee"; var list: Array = Snd._players; var ground := []
+	for lab: bool in [false, true]:
+		r.lab = lab; Snd.played.clear(); ZebraArt._step_at = 0.0
+		for p: AudioStreamPlayer in list: p.stop()
+		_rhino_run(e, 12.0, 0.5, func(_t: float) -> void:
+			for p: AudioStreamPlayer in list: p.stop())
+		ground.push_back([Snd.played.has("zebra_step"), Snd.played.has("zebra_clop")])
+	ZebraArt._step_at = 0.0; Snd.played.clear(); ZebraArt.tread("zebra_step", 1.0, e.pos); ZebraArt.tread("zebra_step", 1.0, e.pos); var once := Snd.played.count("zebra_step")
+	for p: AudioStreamPlayer in list: p.stop()
+	var keep: float = Snd.volume; Snd.volume = 0.0001
+	for i in 7: var p7: AudioStreamPlayer = list[i]; p7.stream = Snd.takes("roar_grunt")[0]; p7.play()   # (seven of the twelve taken)
+	ZebraArt._step_at = 0.0; ZebraArt._hum_at = 0.0; Snd.played.clear(); var left := Snd.spare(); ZebraArt.tread("zebra_step", 1.0, e.pos); ZebraArt.murmur("zebra_blow", 1.0, e.pos); var crowded := Snd.played.size()
+	for p: AudioStreamPlayer in list: p.stop()
+	Snd.volume = keep
+	check(ZEBRA + "heard: its hoofs on the savanna's earth and, another sound, on the laboratory's floor (four takes each), its snort and the grass torn off (three each), its fall; however many run, no two hoofs closer than the ear parts them, and neither a hoof nor a snort while fewer than half the voices are free, so they never cut a shot's sound short",
+		n == [4, 4, 1, 3, 3, 4] and ground == [[true, false], [false, true]] and once == 1 and left < 6 and crowded == 0, [n, ground, once, left, crowded])
+	_rhino_gone(en, e)
+
+## shot down: over on its side, away from the shot, and gone
+func _zebra_dies(en: Enemies) -> void:
+	var said := []; var bad := []; var far: Array = ZebraArt.meshes()[2].surface_get_arrays(0)
+	for q: Array in [[0.0, Vector3(1, 0, 0)], [12.0, Vector3(-1, 0, 0)], [-1.0, Vector3(1, 0, 0)]]:   # (standing, hit from its right; at the gallop, from its left; as it grazes)
+		var e := _zebra_new(en, Vector3(-30.0, 0, -60.0), 0.0); var r = e.art; e.bs = "flee" if q[0] > 0.0 else "graze"; _rhino_run(e, maxf(q[0], 0.0), 1.0 if q[0] >= 0.0 else 3.0, func(_t: float) -> void: if q[0] < 0.0: r.idle = "graze"; r.idle_t = 9.0); Snd.played.clear()
+		var z0: float = e.pos.z; en.damage(e, 9999.0, e.pos + Vector3(0, 1, 0), q[1], false); var t := 0.0; var lay := Vector2.ZERO; var up := 9.0; var way := 0.0; var low := 9.0
+		while en.dying.has(e) and t < 9.0:
+			t += 1.0 / 60.0; en.update_dying(1.0 / 60.0)
+			if t < 2.0 and int(t * 60.0) % 4 == 0: low = minf(low, _rhino_span(r, far).x)
+			if absf(t - 2.0) < 0.009: lay = _rhino_span(r, far); up = absf((r.g[ZebraArt.CHEST] as Transform3D).basis.y.y); way = (r.g[ZebraArt.CHEST] as Transform3D).basis.y.x
+		said.push_back({"gone": snappedf(t, 0.01), "low": snappedf(lay.x, 0.01), "lowest": snappedf(low, 0.01), "high": snappedf(lay.y, 0.01), "upright": snappedf(up, 0.01), "its back to": snappedf(way, 0.01), "slid": snappedf(e.pos.z - z0, 0.1)})
+		if e.alive or absf(t - 4.8) > 0.1 or up > 0.2 or lay.x < -0.05 or lay.x > 0.05 or low < -0.06 or lay.y < 0.45 or lay.y > 0.95 or signf(way) != signf((q[1] as Vector3).x) or Snd.played.count("zebra_fall") != 1: bad.push_back(q)
+	check(ZEBRA + "shot down it goes over on its side, away from the shot (at the gallop it slides on first), its fall heard once, and lies on the ground till it sinks and is gone, 4.8 s on; nothing left of it. Going down no part of it goes through the ground, its head neither when it was grazing",
+		bad.is_empty() and float(said[1].slid) > 1.5 and absf(float(said[0].slid)) < 0.3 and en.dying.is_empty(), [bad, said])
+
+# ---------------- 1.99.0: the animals bleed where they are hit (Blood) ----------------
+const BLOOD := "the animals' blood (1.99.0): "
+func _blood199() -> void:
+	reset_test_state(); seed(1991); var S := _beast_set(); var en: Enemies = S.en; var gm: Game = S.gm; var fxn: Fx = S.fx; var pl: Player = S.pl
+	# ---- who bleeds: every animal of the three stages and nobody else; made ready as such a stage begins
+	var none := []; var other := []; var all := {}; var kinds := {}
+	for st: int in [1, 2, 4, 9]: gm.begin(st); none.push_back(en.list.filter(func(e): return Blood.of(e)).size() + (0 if fxn.blood == null else 1000))
+	gm.begin(1)
+	for q: Array in [["thug", {"kit": "pistol"}], ["zombie", {}]]:
+		var o: Enemies.Foe = en.spawn(q[0], -3.0, 0.0, q[1]); var g0: int = fxn._glow.p.size(); en.damage(o, 10.0, o.pos + Vector3(0, 1, 0), Vector3(0, 0, -1), false); other.push_back([Blood.of(o), fxn._glow.p.size() - g0, fxn.blood == null])
+	for st: int in [3, 8, 7]:
+		gm.begin(st); all[Store.STAGE_TAG[st]] = en.list.size() > 0 and en.list.all(func(e): return Blood.of(e))
+		for e in en.list: kinds[e.type] = true
+	var b: Blood = fxn.blood; var was: float = b.now; fxn.update(1.0 / 60.0); var warm := [b.now > was, b.air.mi.visible and b.ground.mi.visible, b.live() == Vector2i.ZERO]
+	for i in 12: fxn.update(1.0 / 60.0)
+	warm.push_back(not b.air.mi.visible and not b.ground.mi.visible)
+	check(BLOOD + "the owner's \"동물들이 맞으면 피 튀기는것도 만들어\": every animal of stages 3, 3-1 and 3-2 (ten kinds) is one that bleeds, and no other foe of the game (people, zombies, robots, toys: their sparks as ever); its shaders made ready as such a stage begins (two draws, empty, for a few frames), and nothing of it in a stage without animals",
+		none == [0, 0, 0, 0] and other.all(func(q: Array) -> bool: return not q[0] and q[1] >= 4 and q[2]) and all == {"3": true, "3-2": true, "3-1": true} and kinds.size() == 10 and warm == [true, true, true, true], [none, other, all, kinds.keys(), warm])
+	for e in en.list.duplicate(): en.list.erase(e); e.g.queue_free(); e.bar.queue_free()
+	pl.invuln = 1e9; pl.pos = Vector3(0, 0, 60.0)
+	_blood_hits(S, b); _blood_sums(S, b); _blood_most(S); _blood_lies(S, b); _blood_after(S, b); _blood_own(S, b); _blood_heard(S); _blood_wall(S)
+	_beast_free(S)
+
+func _blood_beast(en: Enemies, kind: String, at := Vector3(-30.0, 0, -60.0), yaw := 0.0) -> Enemies.Foe:
+	var o := {"yaw": yaw}
+	if kind == "gorilla": o.merge(Safari.GORILLA)
+	var e: Enemies.Foe = en.spawn(kind, at.x, at.z, o); e.caged = false; e.pos = at; e.g.position = at; e.g.rotation.y = yaw; e.dist = 6.0; e.max_hp = 9000.0; e.hp = 9000.0
+	if e.art != null: e.art.last = at; e.art._afresh(); e.art.sync(1.0 / 60.0, _rhino_eye(e))
+	return e
+## shot from its left, through its chest's ball; you 6 m off on that side
+func _blood_shot(S: Dictionary, e: Enemies.Foe, dmg := 40.0, d := Vector3(-1, 0, 0), k := 1) -> Vector3:
+	var en: Enemies = S.en; var c := en.part_centre(e, e.parts[k]); (S.cam as Camera3D).global_position = c - d * 6.0 + Vector3(0, 0.4, 0); var at := c - d * float(e.parts[k].r) * e.scale
+	en.damage(e, dmg, at, d, bool(e.parts[k].weak)); return at
+## the rows of what is in the air: [where from, how fast, for how long, a burst, from when]
+func _blood_air(b: Blood) -> Array:
+	var l := []
+	for i in b.air.cap:
+		if b.air.gone[i] <= b.now: continue
+		var a := b.air.img.get_pixel(0, i); var v := b.air.img.get_pixel(1, i); l.push_back([Vector3(a.r, a.g, a.b), Vector3(v.r, v.g, v.b), v.a, b.air.img.get_pixel(2, i).g > 0.5, a.a])
+	return l
+## the marks that lie: [where, which face, from when, how wide, what, for how long, which row]
+func _blood_marks(b: Blood) -> Array:
+	var l := []
+	for j in b.ground.cap:
+		if b.ground.gone[j] <= b.now: continue
+		var a := b.ground.img.get_pixel(0, j); var v := b.ground.img.get_pixel(1, j); var k := b.ground.img.get_pixel(2, j); l.push_back([Vector3(a.r, a.g, a.b), roundi(v.r), a.a, v.b, roundi(k.g), v.a, j])
+	return l
+
+## a hit on each kind
+func _blood_hits(S: Dictionary, b: Blood) -> void:
+	var en: Enemies = S.en; var fxn: Fx = S.fx; var said := []; var bad := []
+	for k: String in ["zebra", "buffalo", "hippo", "rhino", "cheetah", "giraffe", "tiger", "lionM", "elephant", "gorilla"]:
+		b.clear(); var e := _blood_beast(en, k); var g0: int = fxn._glow.p.size(); var s0: int = fxn._smoke.p.size(); var at := _blood_shot(S, e); var pale: int = fxn._glow.p.size() - g0 + fxn._smoke.p.size() - s0
+		b.update(1.0 / 60.0); var air := _blood_air(b); var out: float = air[0][0].distance_to(at) if not air.is_empty() else 9.0; var beyond := air.filter(func(q: Array) -> bool: return not q[3] and (at - (q[0] as Vector3)).x > 0.5).size(); var drops := air.filter(func(q: Array) -> bool: return not q[3]).size()
+		var on := false; var n := 0
+		if e.art != null: n = e.art.wound.n; on = float((e.art.mat as ShaderMaterial).get_shader_parameter("hurt")) == 1.0
+		else:
+			var L: Array = b.skin[e][0] if b.skin.has(e) else []; n = L.size()
+			if n == 1: var mi: MeshInstance3D = L[0]; on = mi.get_parent().has_meta("body") and mi.material_override == b.hide_mat and (mi.global_transform * mi.mesh.get_aabb()).grow(0.05).has_point(air[0][0])
+		var through: bool = float(e.R) * 1.2 < 1.25
+		b.hurt.clear()   # (it would go on dripping)
+		for i in 240: b.update(1.0 / 60.0)
+		var after := b.live(); said.push_back([k, air.size(), drops, beyond, snappedf(out, 0.01), n, on, after.y])
+		if pale != 0 or air.size() != drops + (2 if through else 1) or drops < 24 or (beyond < 8) == through or out > 0.45 or n != 1 or not on or after.x != 0 or after.y < 6: bad.push_back(k)
+		_rhino_gone(en, e)
+	check(BLOOD + "each kind hit bleeds in place of the pale sparks and dust it had: a burst of it torn out where the shot went in, on the hide as it is drawn, some thirty drops the way the shot came and, off all but the hippo and the elephant, too big to be shot through, out behind it; marks on the ground once they are down; and a wound on the body where it was hit (in the sculpted ones' own shader, on the others a patch cut from the very mesh that was hit)",
+		bad.is_empty(), [bad, said])
+
+## each drop falls as a thing thrown falls, against the air, and its mark lies where it comes down, from when it does
+func _blood_sums(S: Dictionary, b: Blood) -> void:
+	var worst := 0.0; var late := 0.0
+	for q: Array in [[Vector3(0, 1.1, 0), Vector3(3.0, 1.5, -2.0)], [Vector3(0, 0.3, 0), Vector3(0.2, -1.0, 0)], [Vector3(0, 4.6, 0), Vector3(-5.5, 4.0, 1.0)], [Vector3(0, 0.9, 0), Vector3(0, 0, 0)]]:
+		var x: Vector3 = q[0]; var v: Vector3 = q[1]; var t := 0.0; var h := 0.0002
+		while x.y > 0.0: var a := -v * Blood.K + Vector3(0, -Blood.G, 0); x += v * h + a * (h * h * 0.5); v += a * h; t += h
+		worst = maxf(worst, Blood.along(q[0], q[1], t).distance_to(x)); late = maxf(late, absf(Blood.down_to(q[0], q[1], 0.0) - t))
+	b.clear(); var e := _blood_beast(S.en, "lionM"); _blood_shot(S, e); b.update(1.0 / 60.0); var air := _blood_air(b); var marks := _blood_marks(b); var lost := 0; var early := 0
+	for m: Array in marks:
+		if not air.any(func(q: Array) -> bool: return not q[3] and Blood.along(q[0], q[1], q[2]).distance_to(m[0]) < 0.002 and absf(float(q[4]) + float(q[2]) - float(m[2])) < 0.001): lost += 1
+		if float(m[2]) <= b.now: early += 1
+	var far: float = marks.map(func(m: Array) -> float: return Vector2(m[0].x - e.pos.x, m[0].z - e.pos.z).length()).max()
+	check(BLOOD + "every drop falls as a thing thrown falls, slowed by the air (its place by the clock as the same fall taken in small steps, within 2 mm), and each mark lies where one of them comes down, from the moment it does, none before; all within a few steps of it",
+		worst < 0.002 and late < 0.001 and marks.size() >= 8 and lost == 0 and early == 0 and far < 9.0, [worst, late, marks.size(), lost, early, snappedf(far, 0.1)])
+	_rhino_gone(S.en, e)
+
+## a herd under a hail of shots: never more than so much of it, on a computer and on a phone
+func _blood_most(S: Dictionary) -> void:
+	var en: Enemies = S.en; var said := []; var keep: bool = en.phone; var ok := true
+	for side: int in 2:
+		en.phone = side == 1; var q := Blood.new(en, S.fx); (S.fx as Fx).add_child(q); q.ready_made(); q.stage(false); var herd := []; var most := Vector2i.ZERO; var go := 0; var due := 0
+		for i in 6: herd.push_back(_blood_beast(en, ["lionM", "zebra", "buffalo"][i % 3], Vector3(-40.0 + 4.0 * i, 0, -60.0)))
+		(S.cam as Camera3D).global_position = Vector3(-24.0, 1.6, -60.0)
+		for i in 60:
+			for j in (70 if i == 0 else 8): var e: Enemies.Foe = herd[j % 6]; q.hit(e, en.part_centre(e, e.parts[1 + j % 2]) + Vector3(0.4, 0, 0), Vector3(-1, 0, 0), false, 60.0)
+			due = maxi(due, q.due.size()); q.update(1.0 / 60.0); go = maxi(go, q.let_go); var l := q.live(); most = Vector2i(maxi(most.x, l.x), maxi(most.y, l.y))
+		var holes: int = herd.map(func(e: Enemies.Foe) -> int: return q.skin[e][0].size() if q.skin.has(e) else 0).max(); var kids: int = (herd[0].g as Node3D).find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.material_override == q.hide_mat).size()
+		said.push_back({"in the air": most.x, "on the ground": most.y, "let go in a frame": go, "hits in a frame": due, "wounds": holes, "of it": kids})
+		var gl: int = Blood.POOLS[side] + Blood.SPLATS[side] + Blood.DRIPS[side]
+		if most.x > Blood.FLY[side] or most.x < Blood.FLY[side] * 0.8 or most.y > gl or most.y < Blood.SPLATS[side] * 0.9 or go > Blood.FRAME or due != 48 or holes != Blood.PATCHES[side] or kids != Blood.PATCHES[side]: ok = false
+		for e in herd: _rhino_gone(en, e)
+		q.queue_free()
+	en.phone = keep; var z := _blood_beast(en, "zebra"); var h: Array = []
+	for i in 9: z.art.hit(z.pos + Vector3(0.6, 1.0 + 0.02 * i, 0.1 * i - 0.6), Vector3(-1, 0, 0), false, 30.0, S.fx)
+	h = [z.art.wound.n, int((z.art.mat as ShaderMaterial).get_shader_parameter("hurt")), z.art.wound.at.size()]; _rhino_gone(en, z)
+	check(BLOOD + "however many are hit at once, never more in the air than 256 drops and bursts (a phone 96) nor on the ground than 248 marks (92), at most 72 let go in a frame, the oldest giving way to the newest; a body keeps its last five wounds (a phone three), a sculpted one six",
+		ok and Blood.FLY == [256, 96] and range(2).map(func(i: int) -> int: return Blood.POOLS[i] + Blood.SPLATS[i] + Blood.DRIPS[i]) == [248, 92] and h == [9, 6, 6], [said, h])
+
+## where it lies: not on the waterhole nor on a rock; on a crate, and gone with it
+func _blood_lies(S: Dictionary, b: Blood) -> void:
+	var en: Enemies = S.en; b.clear(); var e := _blood_beast(en, "lionM", Vector3(float(Safari.WATER.x), 0, float(Safari.WATER.z)))
+	for i in 3: _blood_shot(S, e); b.update(1.0 / 60.0)
+	b.hurt.clear()
+	var fly := b.live().x
+	for i in 200: b.update(1.0 / 60.0)
+	var wet := b.live().y; _rhino_gone(en, e)
+	var rock := []   # (one of the savanna's own, wide enough and low enough to be shot over)
+	for q: Phys.Box in Phys.colliders:
+		if q.ref == null and not q.grate and q.maxy > 0.4 and q.maxy < 2.5 and q.maxx - q.minx > 1.0 and q.maxz - q.minz > 1.0: rock = [b._under((q.minx + q.maxx) * 0.5, (q.minz + q.maxz) * 0.5, 5.0) == INF, q.maxy]; break
+	var c: Phys.Box = Phys.add_collider(-31.6, 0.0, -61.6, -28.4, 1.0, -58.4, "wood", {"a crate": 1}); var und := [b._under(-30.0, -60.0, 2.0), b._under(-30.0, -60.0, 0.5), b._under(-25.0, -60.0, 2.0)]
+	b.clear(); e = _blood_beast(en, "cheetah", Vector3(-30.0, 1.0, -60.0))
+	for i in 3: _blood_shot(S, e, 40.0, Vector3(-1, 0, 0), 1); b.update(1.0 / 60.0)
+	b.hurt.clear()
+	for i in 200: b.update(1.0 / 60.0)
+	var m := _blood_marks(b); var top: Array = m.filter(func(q: Array) -> bool: return absf(q[0].y - 1.0) < 0.001); var low: Array = m.filter(func(q: Array) -> bool: return absf(q[0].y) < 0.001)
+	var inside: bool = top.all(func(q: Array) -> bool: return q[0].x > c.minx and q[0].x < c.maxx and q[0].z > c.minz and q[0].z < c.maxz) and low.all(func(q: Array) -> bool: return q[0].x < c.minx or q[0].x > c.maxx or q[0].z < c.minz or q[0].z > c.maxz)
+	Phys.remove_collider(c); b.update(0.35); b.update(0.01); var m2 := _blood_marks(b); var left: int = m2.filter(func(q: Array) -> bool: return absf(q[0].y - 1.0) < 0.001).size(); var kept: int = m2.size()
+	check(BLOOD + "its marks lie on what is there: none on 3-1's waterhole nor hanging over a rock; on top of a crate those that come down on it, beside it on the ground the others, and none left in the air once the crate is broken from under them",
+		fly > 40 and wet == 0 and rock.size() == 2 and rock[0] and und == [1.0, 0.0, 0.0] and top.size() >= 4 and low.size() >= 2 and top.size() + low.size() == m.size() and inside and left == 0 and kept == low.size(), [fly, wet, rock, und, top.size(), low.size(), m.size(), inside, left, kept])
+	_rhino_gone(en, e)
+
+## what comes after: a trail behind one that was hit, a pool under one that has died; dried up and gone in the end
+func _blood_after(S: Dictionary, b: Blood) -> void:
+	var en: Enemies = S.en; b.clear(); var e := _blood_beast(en, "lionM"); _blood_shot(S, e); b.update(1.0 / 60.0); e.go = Vector3(0, 0, 6.0)
+	var first: int = int(Blood.POOLS[0]) + int(Blood.SPLATS[0]); var drip := func() -> Array: return _blood_marks(b).filter(func(q: Array) -> bool: return int(q[6]) >= first)
+	for i in 180: e.pos.z += 0.1; e.g.position = e.pos; b.update(1.0 / 60.0)
+	var trail: Array = drip.call(); var near: bool = trail.all(func(q: Array) -> bool: return absf(q[0].x + 30.0) < 1.2 and q[0].z < e.pos.z + 3.0 and q[4] == 1); e.go = Vector3.ZERO; var z0 := e.pos
+	for i in 95: b.update(0.1)
+	var stops := b.hurt.is_empty(); b.clear(); _blood_shot(S, e); b.update(0.02); en.damage(e, 99999.0, e.pos + Vector3(0.4, 0.9, 0), Vector3(-1, 0, 0), false); var told := b.fallen.size()
+	for i in 60: b.update(1.0 / 60.0)
+	var pool := func() -> Array: return _blood_marks(b).filter(func(q: Array) -> bool: return q[4] == 2)
+	var soon: int = pool.call().size()
+	for i in 6: b.update(1.0 / 60.0)
+	var p: Array = pool.call(); var under: bool = p.size() == 1 and Vector2(p[0][0].x - z0.x, p[0][0].z - z0.z).length() < 1.6 and p[0][0].y == 0.0 and absf(float(p[0][3]) - clampf(e.R * 1.15, 0.5, 2.4)) < 0.001 and float(p[0][5]) == Blood.POOL_T; var bled: int = drip.call().size()
+	for i in 30: b.update(1.0)
+	var mid := b.live().y; var seen: bool = b.ground.mi.visible
+	for i in 8: b.update(1.0)
+	check(BLOOD + "one that was hit goes on dripping as it runs, a drop every three quarters of a metre behind it, for twelve seconds; one that dies drips no more, and a second later a pool begins to spread under it as wide as it is big; the marks dry up and are gone in half a minute, the pool the last (36 s), and nothing is drawn any more",
+		trail.size() >= 14 and trail.size() <= 26 and near and stops and told == 1 and soon == 0 and under and bled == 0 and mid == 1 and seen and b.live() == Vector2i.ZERO and not b.ground.mi.visible and not b.air.mi.visible, [trail.size(), near, stops, told, soon, p, bled, mid, seen, b.live()])
+	while not en.dying.is_empty(): en.update_dying(0.5)
+
+## nothing of it reaches the fight: its random numbers, what a hit used of them before, what it asks of Phys
+func _blood_own(S: Dictionary, b: Blood) -> void:
+	var en: Enemies = S.en; var fxn: Fx = S.fx; var at := Vector3(-30.0, 1.0, -60.0); seed(77); var want := randi(); seed(77); b.clear()
+	var l := _blood_beast(en, "lionM"); seed(77)   # (a beast's own making draws from them, as ever)
+	for i in 5: b.hit(l, at, Vector3(-1, 0, 0), i == 2, 30.0); b.update(1.0 / 60.0)
+	b.fell(l)
+	for i in 100: b.update(1.0 / 60.0)
+	var own := randi() == want; var n := [fxn._glow.p.size(), fxn._smoke.p.size()]; seed(5); fxn.sparks(at, 8, [0.9, 0.8, 0.7], 2.5); fxn.puff(at, 1, 0.4, 0.25); var a := randi(); n.append_array([fxn._glow.p.size(), fxn._smoke.p.size()])
+	seed(5); fxn.sparks(at, 8, [0.9, 0.8, 0.7], 2.5, false); fxn.puff(at, 1, 0.4, 0.25, false); var same := randi() == a; n.append_array([fxn._glow.p.size(), fxn._smoke.p.size()])
+	# behind bulletproof glass, or bled by an old wound: nothing
+	b.clear(); l.glassed = true; l.caged = true; _blood_shot(S, l); var glass := b.due.size(); l.glassed = false; l.caged = false; en.damage(l, 3.0, at, Vector3(-1, 0, 0), false, true); var quiet := b.due.size(); _blood_shot(S, l); var hit := b.due.size(); b.update(0.01)
+	check(BLOOD + "nothing of it reaches the fight: it draws on none of the fight's random numbers, and a hit uses up as many of them as when it threw sparks and dust; behind bulletproof glass nothing bleeds, nor at each count of a wound that goes on bleeding",
+		own and same and n[2] - n[0] == 8 and n[3] - n[1] == 1 and n[4] == n[2] and n[5] == n[3] and glass == 0 and quiet == 0 and hit == 1, [own, same, n, glass, quiet, hit])
+	_rhino_gone(en, l)
+
+## heard: a bullet into a beast, once a shot; and the gun's own way there (Guns.fire) makes it bleed
+func _blood_heard(S: Dictionary) -> void:
+	var en: Enemies = S.en; var pl: Player = S.pl; var cam: Camera3D = S.cam; var g: Guns = S.g; var b: Blood = (S.fx as Fx).blood; b.clear(); Snd.keep_log = true; pl.pos = Vector3(-30.0, 0, -55.5); pl.vel = Vector3.ZERO; var said := []
+	for i in 10: pl.update(1.0 / 30.0, cam, 0.0)
+	var e := _blood_beast(en, "lionM"); var v := en.part_centre(e, e.parts[1]) - cam.global_position; pl.yaw = atan2(-v.x, -v.z); pl.pitch = atan2(v.y, Vector2(v.x, v.z).length()); pl.update(0.0, cam, 0.0)
+	for gun: String in ["shotgun", "pistol"]:
+		g.reset([gun, null, null, null, null, null, null]); Snd.played.clear(); var hp: float = e.hp; g.fire((en.part_centre(e, e.parts[1]) - cam.global_position).normalized()); said.push_back([Snd.played.count("beast_hit"), Snd.played.count("zombie_hit"), b.due.size() if gun == "pistol" else mini(b.due.size(), 2), e.hp < hp]); b.update(1.0 / 60.0)
+	var len_: Array = Snd.takes("beast_hit").map(func(s: AudioStream) -> float: return s.get_length()); Snd.keep_log = false; Snd.played.clear()
+	check(BLOOD + "heard: a bullet going into a beast (beast_hit, four takes of a quarter of a second), once a shot however many of the shotgun's nine pellets strike; and each pellet that strikes bleeds",
+		said == [[1, 0, 2, true], [1, 0, 1, true]] and len_.size() == 4 and len_.all(func(t: float) -> bool: return t > 0.2 and t < 0.3), [said, len_])
+	pl.pos = Vector3(0, 0, 60.0); _rhino_gone(en, e)
+
+## the laboratory: on its walls behind the one that was hit; what Phys last found left as it was
+func _blood_wall(S: Dictionary) -> void:
+	var gm: Game = S.gm; var en: Enemies = S.en; gm.begin(3); (S.pl as Player).invuln = 1e9; var b: Blood = (S.fx as Fx).blood; b.clear(); var none: int = b.live().y; var e := _blood_beast(en, "lionM", Vector3(53.0, 0, 7.0)); var mark := Phys.Box.new(); Phys.rh_t = 12.5; Phys.rh_n = Vector3(0.6, 0.8, 0.0); Phys.rh_box = mark
+	for i in 3: _blood_shot(S, e, 60.0, Vector3(1, 0, 0)); b.update(1.0 / 60.0)
+	var as_was: bool = Phys.rh_t == 12.5 and Phys.rh_n == Vector3(0.6, 0.8, 0.0) and Phys.rh_box == mark; var wx := b._wall.x
+	for i in 200: b.update(1.0 / 60.0)
+	var m := _blood_marks(b); var wall: Array = m.filter(func(q: Array) -> bool: return q[1] != 0); var on: bool = wall.all(func(q: Array) -> bool: return q[1] == 2 and absf(q[0].x - wx) < 0.002 and q[0].y > 0.0 and q[0].y < 3.5); var behind: int = m.filter(func(q: Array) -> bool: return q[0].x > wx + 0.01).size()
+	check(BLOOD + "in the laboratory it is thrown on the wall behind one that is shot through, on its face, and none lies beyond it; asked between two frames, and what the fight last asked of Phys is left as it was",
+		none == 0 and wx > 53.5 and wx <= Phys.HALF and wall.size() >= 5 and on and behind == 0 and as_was, [none, wx, m.size(), wall.size(), on, behind, as_was])
+	_rhino_gone(en, e)

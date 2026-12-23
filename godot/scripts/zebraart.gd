@@ -1,7 +1,7 @@
 class_name ZebraArt
 extends RefCounted
 ## Stage 3's zebra (3, 3-1, 3-2), sculpted (1.99.0, the owner's: "얼룩말 최고화질로 3D모델 만들어.", with two films to go by): a
-## Grévy's zebra 1.55 m at the withers, its shape measured from the films and its own stripes read off them, hair by hair
+## Grévy's zebra 1.57 m at the withers, its shape measured from the films and its own stripes read off them, hair by hair
 ## round the legs and over the face (tools/zebra makes the meshes and the three pictures in art/zebra). One skinned mesh a
 ## zebra, by distance one of three; 48 bones posed here every frame and given to the shader in a uniform, as the rhino's
 ## (RhinoArt). The stripes are not a picture of stripes: the picture holds how far each point of the hide is from the
@@ -59,6 +59,7 @@ const PACE := [
 const ANKLE := 0.168; const COFFIN := [Vector2(-0.088, 0.039), Vector2(-0.088, 0.042)]; const TOE := [0.08, 0.078]; const SOLE := 0.08
 const SWING_H := [[0.11, 0.20, 0.33], [0.07, 0.15, 0.27]]          # how high the fetlock goes in the air: walking, trotting, galloping (fore, hind)
 const FOLD := [0.95, 1.25, 1.75]                                   # how far the knee folds then
+const GLIDE := 0.06                                                # (m) how far the shoulder blade glides down the chest after a foot reaching out
 const HOCK_WITH := 0.97                                            # the hock folds as the stifle does (a horse's hind leg cannot do otherwise)
 
 # ---- what it is at: the trunk's nod and roll (degrees), up and forward (m), the loin, the chest, the neck's three joints, the
@@ -305,7 +306,7 @@ class Rig:
 	var heel := PackedFloat32Array([0, 0, 0, 0]); var give_ := PackedFloat32Array([0, 0, 0, 0]); var fold := PackedFloat32Array([0, 0, 0, 0]); var hang := PackedFloat32Array([0, 0, 0, 0])   # (the hoof's heel up; the pastern's lean; the knee's fold; hanging in the air)
 	var stance := PackedFloat32Array([0, 0, 0, 0]); var stance_t := 0.0   # (standing: each foot a little before or behind its place)
 	# what it is at
-	var cur := PackedFloat32Array(); var mode := "stand"; var was_bs := ""; var was_st := ""; var idle := ""; var idle_t := 0.0; var dip := 0.0; var carry := 0.0
+	var cur := PackedFloat32Array(); var mode := "stand"; var was_bs := ""; var was_st := ""; var idle := ""; var idle_t := 0.0; var dip := 0.0; var nose_free := 1.0; var carry := 0.0
 	var paw := -1.0; var paw_leg := 0; var paws := 0; var next_paw := 0.0; var knelt := false
 	var look := 0.0; var gaze := 0.0; var gaze_t := 0.0; var blink := -1.0; var next_blink := 1.0; var ear := PackedFloat32Array([0, 0]); var ear_to := PackedFloat32Array([0, 0]); var ear_t := 0.0
 	var swish := 0.0; var swish_side := 1.0; var next_swish := 2.0; var wind := 0.0; var lungs := 0.0; var chew := 0.0; var chewing := 0.0; var toss := 0.0; var next_toss := 6.0
@@ -548,7 +549,7 @@ class Rig:
 		for i in NP: cur[i] += (P[i] - cur[i]) * k
 		carry = lerpf(carry, 1.0 if e.ridden else 0.0, 1.0 - exp(-dt * 4.0))
 		# its nose at the ground: the neck gives till it is there, however the ground and its feet lie
-		if cur[GRAZE] > 0.02: dip = clampf(dip + (_nose_y() - (0.035 + 0.03 * maxf(0.0, sin(clock * 0.9)))) * cur[GRAZE] * minf(1.0, dt * 9.0) * 1.1, -0.5, 0.7)
+		if cur[GRAZE] > 0.02: dip = clampf(dip + (nose_free - (0.04 + 0.03 * maxf(0.0, sin(clock * 0.9)))) * smoothstep(0.75, 0.98, cur[GRAZE]) * minf(1.0, dt * 9.0) * 1.1, -0.5, 0.7)
 		dip *= 1.0 - (1.0 - cur[GRAZE]) * (1.0 - exp(-dt * 6.0))
 		# where it looks: at you once it minds you, else about
 		gaze_t -= dt
@@ -576,11 +577,6 @@ class Rig:
 		# its breath: slow at rest, deep and quick after a run
 		wind = lerpf(wind, clampf(pace / 10.0, 0.0, 1.0), 1.0 - exp(-dt * (1.2 if pace > 3.0 else 0.22))); lungs += dt * lerpf(1.9, 8.5, wind)
 
-	func _nose_y() -> float:
-		var y := 9.0; var h: Transform3D = g[HEAD]
-		for q: Vector3 in NOSE: y = minf(y, (h * (q - (REST[HEAD] as Vector3))).y)
-		return y
-
 	func _springs(dt: float) -> void:
 		var n := int(ceil(dt / 0.017)); var h := dt / maxf(1.0, n)
 		var push_n := clampf(-push * 0.0042, -0.085, 0.07); var lean := clampf(-turn * pace * 0.014, -0.17, 0.17)   # (setting off lifts the forehand, braking drops it; leaning into a turn)
@@ -596,10 +592,10 @@ class Rig:
 	func _put() -> void:
 		var walk := smoothstep(0.15, 0.7, pace) * (1.0 - smoothstep(1.7, 3.0, pace)); var gal := smoothstep(5.2, 7.4, pace); var trot := smoothstep(1.7, 3.0, pace) * (1.0 - gal)
 		var a := TAU * ph; var br := sin(lungs)
-		# the walk: twice up and down a stride, the hips swinging; the trot: up between its two beats; the gallop: down on its hind
+		# the walk: twice up and down a stride, its forehand lowest as a forefoot lands and its croup as a hind one does, the hips swinging; the trot: up between its two beats; the gallop: down on its hind
 		# feet with the forehand up, over onto the forefeet, and all four gathered under it in the air
-		var nod := cur[NOD] + sx[S_NOD] + gal * -0.062 * cos(a - 0.1) + trot * 0.007 * sin(2.0 * a)
-		var up := cur[UP] + sx[S_UP] + walk * 0.008 * cos(2.0 * (a - 0.95)) + trot * -0.022 * cos(2.0 * (a - 0.72)) + gal * -0.042 * cos(a - 0.35) + 0.0015 * br
+		var nod := cur[NOD] + sx[S_NOD] + walk * 0.024 * cos(2.0 * a - 3.6) + gal * -0.062 * cos(a - 0.1) + trot * 0.007 * sin(2.0 * a)
+		var up := cur[UP] + sx[S_UP] + walk * 0.008 * cos(2.0 * (a - 0.95)) + trot * (-0.02 - 0.022 * cos(2.0 * (a - 0.72))) + gal * -0.042 * cos(a - 0.35) + 0.0015 * br
 		var roll := cur[ROLL] + sx[S_ROLL] + walk * 0.02 * sin(a + 0.4) + trot * 0.01 * sin(a)
 		var yaw := sx[S_TURN] + walk * 0.026 * sin(a) + gal * 0.012 * sin(a)
 		var bend := gal * cos(a - 4.6)   # (+ gathered, the hind feet reaching in under it; - stretched out)
@@ -618,12 +614,11 @@ class Rig:
 		rot[HEAD] = Vector3(cur[P_HEAD] + deg_to_rad(CARRY[3]) * carry * calm + give * 0.12 + bob * 0.15 + sx[S_HEAD] * 0.3 - dip * 0.35 + tug, look * 0.26 * calm + sx[S_HYAW] * 0.25 + shake * 0.6, shake * 0.8 - roll * 0.7)
 		rot[JAW] = Vector3(clampf(cur[P_JAW] + chewing * 0.035 * (1.0 + sin(chew)) + 0.015 * wind * (1.0 + br), 0.0, 0.16), 0.0, chewing * 0.03 * sin(chew + 0.8))
 		for b in [NECK1, NECK2, NECK3, HEAD]: _b(b)
-		if cur[GRAZE] < 0.98:   # (its nose never into the ground: the neck gives as much as it must)
-			var under_ := 0.0; var h: Transform3D = g[HEAD]
-			for q: Vector3 in NOSE:
-				var w := h * (q - (REST[HEAD] as Vector3)); var deep := 0.025 - w.y
-				if deep > 0.0: under_ = maxf(under_, deep / maxf(0.4, w.z - g[NECK1].origin.z))
-			if under_ > 0.0: rot[NECK1].x -= under_ * 1.04; _b(NECK1); _b(NECK2); _b(NECK3); _b(HEAD)
+		var under_ := 0.0; var h: Transform3D = g[HEAD]; nose_free = 9.0   # (its nose never into the ground: the neck gives as much as it must)
+		for q: Vector3 in NOSE:
+			var w := h * (q - (REST[HEAD] as Vector3)); var deep := lerpf(0.05, 0.03, cur[GRAZE]) - w.y; nose_free = minf(nose_free, w.y)
+			if deep > 0.0: under_ = maxf(under_, deep / maxf(0.4, w.z - g[NECK1].origin.z))
+		if under_ > 0.0: rot[NECK1].x -= under_ * 1.04; _b(NECK1); _b(NECK2); _b(NECK3); _b(HEAD)
 		_b(JAW)
 		rot[BELLY] = Vector3(sx[S_BELLY] * 0.4, 0.0, clampf(-sx[S_ROLL] * 0.5, -0.08, 0.08)); mov[BELLY] = Vector3(0.0, clampf(sx[S_BELLY], -0.04, 0.04), 0.0); _b(BELLY)
 		_tail(a, walk + trot, gal); _face()
@@ -659,12 +654,14 @@ class Rig:
 			_b(top); _b(STIF + o); _b(SHANK + o); _b(HOCK + o); _b(low)
 		else:
 			low = CAN + o; pas = PAST + o; hoof = HOOF + o; var top := HUM + o; var mid := FORE + o; var k := fold[i]
-			var sc := SCAP + o; var z := F.z - 0.52   # the shoulder blade swings with the leg, and rides up over a foot that stands
-			rot[sc] = Vector3(clampf(-z * 0.52, -0.26, 0.26), 0.0, 0.0); mov[sc] = Vector3(0.0, (0.016 * (1.0 - hang[i]) - 0.01 * hang[i]) * clampf(pace, 0.0, 1.0), 0.0); _b(sc)
-			var d := g[sc].affine_inverse() * F - lp[top] - mov[top]; var A: Vector3 = lp[mid]; var Bv: Vector3 = lp[low]; var C: Vector3 = lp[pas]
-			var rx := A.x + Bv.x + C.x; var dx := d.x - rx; var y := -sqrt(d.y * d.y + dx * dx); var z2 := d.z
-			var ck := cos(k); var sk := sin(k); var by := Bv.y + C.y * ck - C.z * sk; var bz := Bv.z + C.y * sk + C.z * ck
-			var l1 := sqrt(A.y * A.y + A.z * A.z); var l2 := sqrt(by * by + bz * bz); var t := clampf(sqrt(y * y + z2 * z2), absf(l1 - l2) + 0.02, (l1 + l2) * 0.9985)
+			var sc := SCAP + o; var z := F.z - 0.52   # the shoulder blade swings with the leg, and rides up over a foot that stands under it
+			rot[sc] = Vector3(clampf(-z * (0.38 if z > 0.0 else 0.52), -0.26, 0.26), 0.0, 0.0); mov[sc] = Vector3(0.0, (0.016 * (1.0 - hang[i]) * (1.0 - smoothstep(0.04, 0.28, absf(z))) - 0.01 * hang[i]) * clampf(pace, 0.0, 1.0), 0.0); _b(sc)
+			var A: Vector3 = lp[mid]; var Bv: Vector3 = lp[low]; var C: Vector3 = lp[pas]; var ck := cos(k); var sk := sin(k); var by := Bv.y + C.y * ck - C.z * sk; var bz := Bv.z + C.y * sk + C.z * ck
+			var l1 := sqrt(A.y * A.y + A.z * A.z); var l2 := sqrt(by * by + bz * bz); var rx := A.x + Bv.x + C.x; var d := g[sc].affine_inverse() * F - lp[top] - mov[top]; var dx := d.x - rx
+			if fell < 0.0 and cur[KNEEL] < 0.03:   # (...and glides down the chest after one that reaches out further than the leg is long)
+				var short := sqrt(d.y * d.y + dx * dx + d.z * d.z) - (l1 + l2) * 0.998
+				if short > 0.0: mov[sc] += (g[CHEST].basis.inverse() * (F - g[sc] * lp[top])).normalized() * minf(short, GLIDE); _b(sc); d = g[sc].affine_inverse() * F - lp[top] - mov[top]; dx = d.x - rx
+			var y := -sqrt(d.y * d.y + dx * dx); var z2 := d.z; var t := clampf(sqrt(y * y + z2 * z2), absf(l1 - l2) + 0.02, (l1 + l2) * 0.9985)
 			var gam := -acos(clampf((t * t - l1 * l1 - l2 * l2) / (2.0 * l1 * l2), -1.0, 1.0)); var th2 := wrapf(atan2(A.z, A.y) + gam - atan2(bz, by), -PI, PI)
 			var c2 := cos(th2); var s2 := sin(th2); var ey := A.y + by * c2 - bz * s2; var ez := A.z + by * s2 + bz * c2
 			rot[top] = Vector3(wrapf(atan2(z2, y) - atan2(ez, ey), -PI, PI), 0.0, atan2(dx, -d.y)); rot[mid] = Vector3(th2, 0.0, 0.0); rot[ELB + o] = Vector3(th2 * 0.5, 0.0, 0.0); rot[low] = Vector3(k, 0.0, 0.0); rot[CAR + o] = Vector3(k * 0.5, 0.0, 0.0)
@@ -672,8 +669,8 @@ class Rig:
 		# the foot: its hoof flat on the ground as it stands (rolling up over its toe), pastern and hoof folded back in the air
 		var bb := g[low].basis; var lean := atan2(-bb.z.y, bb.z.z); var turned := clampf(wrapf(print_yaw[i] - last_yaw, -PI, PI), -0.5, 0.5) if air[i] <= 0.0 else 0.0
 		var ha := hang[i]; var run := clampf(pace / 8.0, 0.0, 1.0); var kn: float = 0.0 if hind else cur[KNEEL]
-		rot[pas] = Vector3(lerpf(wrapf(give_[i] - lean, -PI, PI), lerpf(0.45 + 0.35 * run, -0.25, kn), ha), turned, 0.0); _b(pas)
-		rot[hoof] = Vector3(lerpf(heel[i] - give_[i], 0.32 + 0.2 * run, ha), 0.0, 0.0); _b(hoof)
+		rot[pas] = Vector3(lerpf(wrapf(give_[i] - lean, -PI, PI), lerpf(0.45 + 0.35 * run, 0.34, kn), ha), turned, 0.0); _b(pas)
+		rot[hoof] = Vector3(lerpf(heel[i] - give_[i], lerpf(0.32 + 0.2 * run, 0.12, kn), ha), 0.0, 0.0); _b(hoof)
 
 	## the bones' matrices out to the shaders, and the bullets' ball for its head to where the head is
 	func _skin() -> void:
@@ -764,7 +761,29 @@ class Rig:
 			for i in 4:
 				var o := RIGHT * (i % 2); var u := lie_at[i]; fold[i] = 1.7 * give if i < 2 else 0.0; hang[i] = give; foot[i] = Vector3(u.x, lerpf(u.y, 0.1, give), u.z - (0.24 if i < 2 else -0.12) * give); _leg(i)
 				for b in (range(SCAP + o, HOOF + o + 1) if i < 2 else range(THIGH + o, HHOOF + o + 1)): rot[b] = rot[b].lerp(_lying(b), out); _b(b)
-		_skin(); _shade_ground(over)
+		_out_of_the_ground(); _skin(); _shade_ground(over)
+
+	## going down, what would go through the ground turned up out of it: each leg out to the side its feet are on, the neck and
+	## the tail up
+	func _out_of_the_ground() -> void:
+		var long := g[CHEST].basis.z; long = Vector3(long.x, 0.0, long.z).normalized() * side
+		for i in 4:
+			var o := RIGHT * (i % 2); var fore := i < 2; var L: Array = [CAN, PAST, HOOF] if fore else [META, HPAST, HHOOF]; var R: Vector3 = REST[L[2] + o]
+			_clear(range(HUM + o, HOOF + o + 1) if fore else range(THIGH + o, HHOOF + o + 1), long, [[L[0] + o, REST[L[0] + o], 0.055], [L[1] + o, REST[L[1] + o], 0.045], [L[2] + o, Vector3(R.x, 0.0, R.z + TOE[0 if fore else 1]), 0.012], [L[2] + o, Vector3(R.x, 0.03, R.z - 0.04), 0.02]])
+		var n := [NECK1, NECK2, NECK3, HEAD, JAW, EAR, LID, EAR + RIGHT, LID + RIGHT]; var h: Vector3 = g[HEAD].origin - g[NECK1].origin; h.y = 0.0
+		if h.length() > 0.05: _clear(n, h.normalized().cross(Vector3.UP), [[HEAD, NOSE[0], 0.03], [HEAD, NOSE[1], 0.03], [HEAD, NOSE[2], 0.03], [HEAD, SKULL + Vector3(0.1, 0.02, 0.0), 0.02], [HEAD, SKULL + Vector3(-0.1, 0.02, 0.0), 0.02], [HEAD, Vector3(0, 1.62, 1.16), 0.05]])
+		h = g[TAIL + 4].origin - g[TAIL].origin; h.y = 0.0
+		if h.length() > 0.05: _clear(range(TAIL, TAIL + 5), h.normalized().cross(Vector3.UP), [[TAIL + 2, REST[TAIL + 2], 0.03], [TAIL + 3, REST[TAIL + 3], 0.03], [TAIL + 4, REST[TAIL + 4], 0.035], [TAIL + 4, Vector3(0, 0.56, -1.17), 0.03]])
+	## a chain of bones turned about where it begins, round the level line a (what hangs from there swings out to UP x a), as far as
+	## it takes to have each of its points as high as it must be: [a bone, a point of it at rest, how high]
+	func _clear(chain: Array, a: Vector3, pts: Array) -> void:
+		var c := g[chain[0]].origin; var out := Vector3.UP.cross(a); var by := 0.0
+		for q: Array in pts:
+			var v := g[q[0]] * ((q[1] as Vector3) - (REST[q[0]] as Vector3)) - c; var x := v.dot(out); var r := sqrt(x * x + v.y * v.y)
+			if v.y + c.y < float(q[2]) and r > 0.02: by = maxf(by, acos(clampf((c.y - float(q[2])) / r, -1.0, 1.0)) - atan2(x, -v.y))
+		if by <= 0.0: return
+		var T := Transform3D(Basis(a, minf(by, 1.7)), c) * Transform3D(Basis.IDENTITY, -c)
+		for b: int in chain: g[b] = T * g[b]
 
 	## how each bone lies on the ground: the legs out from it, the upper pair let down toward the ground
 	func _lying(b: int) -> Vector3:
@@ -777,8 +796,7 @@ class Rig:
 			NECK3: return Vector3(0.04, 0.0, 0.0)
 			HEAD: return Vector3(-0.22, 0.0, 0.0)
 			JAW: return Vector3(0.07, 0.0, 0.0)
-			TAIL: return Vector3(0.2, 0.0, -side * 0.3)
-			9, 10, 11, 12: return Vector3(0.06, 0.0, -side * 0.16)
+			TAIL, 9, 10, 11, 12: return Vector3(0.2 if o == TAIL else 0.06, 0.0, -side * [0.35, 0.27, 0.0, -0.27, -0.35][o - TAIL])   # (down to the ground, and along it)
 			EAR: return Vector3(-0.35, s * 0.3, 0.0)
 			SCAP: return Vector3(-0.04, 0.0, -s * 0.06 if upper else 0.0)
 			HUM: return Vector3(-0.10, 0.0, -s * 0.2) if upper else Vector3(-0.3, 0.0, s * 0.02)
