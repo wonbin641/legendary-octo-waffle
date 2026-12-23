@@ -138,9 +138,7 @@ uniform float shown_mul = 0.0;   // (1.82.0) stage 1: m times what shows on the 
 %s
 float apply(vec2 suv, mat4 ipm, mat4 iv) {
 	float d0 = texture(depth_tex, suv).r;
-	if (d0 <= 0.000001) return 1.0;
-	vec4 v = ipm * vec4(suv * 2.0 - 1.0, ndc_z(d0), 1.0);
-	if (length((iv * vec4(v.xyz / v.w, 1.0)).xyz) > 370.0) return 1.0;   // the sky dome (solid on Forward+, Gfx.SKY_R)
+	if (d0 <= 0.000001) return 1.0;   // nothing drawn, or the sky (Gfx.SKY_BACK)
 	vec2 uv = vec2(suv.x, mix(suv.y, 1.0 - suv.y, flip));
 	return mix(1.0, texture(ao_tex, uv).r, strength);
 }

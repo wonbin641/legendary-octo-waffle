@@ -69,7 +69,7 @@
 14. **스테이지 6: 악마의 땅 6-A·6-B**: `demonroad.gd`·`fiends.gd`·`mode_raid.gd`·`raidloot.gd`(6-A 타락한 마탑의 진격로, 그곳의 악마, 토벌전과 전리품), `caldera.gd`·`calderafield.gd`·`hellfolk.gd`(6-B 심연의 흑요석 제단,
     그곳의 팀전, 혼자 싸울 때의 악마), `mode_plain_caldera.gd`·`mode_sanctum_caldera.gd`·`mode_siege_caldera.gd`(칼데라판 모드)
 15. **화면: 메뉴와 HUD**: `ui.gd`(초기화면·메인메뉴·상점·편성·도감·설정·브리핑·결과, 오류 카드·작전 포기 확인), `titleart.gd`(초기화면의 컨테이너 강판·표지판·꼬리표 그림과 셰이더, 1.75.0), `hud.gd`, `tele.gd`(위험 알림의 색과 고리, 1.74.0), `tacmap.gd`(작전 지도), `codex.gd`(도감 자료)
-16. **그래픽**: `gfx.gd`(메시·재질 도우미, 톤 매핑), `grade.gd`(마무리 효과), `moonshadow.gd`(달빛 그림자), `aoview.gd`(AO),
+16. **그래픽**: `gfx.gd`(메시·재질 도우미, 톤 매핑, 안개와 하늘의 셰이더: 하늘은 깊이로 알아봄, 1.99.1), `grade.gd`(마무리 효과), `moonshadow.gd`(달빛 그림자), `aoview.gd`(AO),
     `fx.gd`(효과와 입자), `fxlayer.gd`(장난감 방의 효과를 셰이더가 움직이는 층), `artkit.gd`·`meshkit.gd`(모양을 한 메시로 모으는 도구)
 17. **손에 든 총 모델: 스테이지 1~4**: `gunmodels.gd`, `pistolart.gd`, `sgart.gd`, `m4art.gd`, `smgart.gd`, `sniperart.gd`, `glart.gd`, `lmgart.gd`, `rocketart.gd`,
     `gunsmoke.gd`(총 둘레의 연기), `muzzleflash.gd`(총구 불꽃)
@@ -127,7 +127,7 @@
   최종 시험(`tests/final/`, 1.74.0 뒤)은 주인이 "최종 테스트 돌려"라고 할 때와 가운데 숫자가 30의 배수인 버전의 대규모 시험에서 돌립니다. 50번 넘게 돌고 한 번도 실패하지 않은 검사는 그때마다
   최종 시험으로 옮깁니다(앞으로도 계속 적용하는 규칙; 모든 시험이 `tests/final/ledger.json`에 횟수를 적고, `python3 tools/final_tests.py move`·`back`). `run.gd`·`aim.gd`·`touch.gd`(1.90.0)의 `final_check(...)`와 `run.gd`의 `if final_mode:` 아래는
   최종 시험의 것입니다: 평소 시험은 그 검사를 알리지 않고 그 준비를 건너뛰며, 최종 시험은 `_ready`를 그대로 다 돌립니다(`tests/final/README.md`).
-  묶음만 돌리는 선택지는 `run.tscn -- --only=accounts`(그 밖에 `font`, `ladder`, `toyroom`, `skill`, `toyorder`, `noshop`, `steady`, `pal`, `coin`, `coinshop`, `coinlog`, `records`(1.93.0), `roomlook`, `ultra`, `zombie`, `replay`, `steps`, `kitchen`·`kfoes`(주방의 적 열 종, (다음 버전)), `bath`, `living`·`lscreens`·`lmusic`·`lfoes`, `zmusic`(1.94.0), `smusic`(1.96.0), `view3`(1.95.0), `rhino`·`sky`(1.98.0), `zebra`·`blood`(1.99.0)), `aim.tscn`·`touch.tscn`의 `-- --only=title`(1.74.0의 것은 `--only=skill`), `fight.tscn`의 `-- --one=...`입니다.
+  묶음만 돌리는 선택지는 `run.tscn -- --only=accounts`(그 밖에 `font`, `ladder`, `toyroom`, `skill`, `toyorder`, `noshop`, `steady`, `pal`, `coin`, `coinshop`, `coinlog`, `records`(1.93.0), `roomlook`, `ultra`, `zombie`, `replay`, `steps`, `kitchen`·`kfoes`(주방의 적 열 종, (다음 버전)), `bath`, `living`·`lscreens`·`lmusic`·`lfoes`, `zmusic`(1.94.0), `smusic`(1.96.0), `view3`(1.95.0), `rhino`·`sky`(1.98.0), `zebra`·`blood`(1.99.0)), `aim.tscn`·`touch.tscn`의 `-- --only=title`(1.74.0의 것은 `--only=skill`; `aim.tscn`의 `--only=sky`는 넓은 지도에서 본 하늘이고 두 렌더러 모두로 돌림, 1.99.1), `fight.tscn`의 `-- --one=...`입니다.
 - 1.74.0(스킬 `game-detail-bar` 적용): 설정은 저장과 따로 두고 읽을 때 `Store.fix_settings`가 종류와 범위를 확인합니다. 저장은 옆 파일에 쓰고 옮기며(`Store._put`), 바꾸기 전 것을 `save.bak`로 남기고, 못 읽으면 `Store.load_save`가 백업을 읽습니다. 스크립트 오류는 `ErrorWatch`(엔진의 기록을 지켜보는 Logger)가 잡아 `main`이 게임을 멈추고 오류 카드(`Ui.show_error`)를 띄웁니다. 화면 흔들림·시선 밀림·줌 펀치는 `Player`(`shake_k`, `hit_kick`, `punch`; 흔들림과 밀림은 한 단계가 끝난 뒤 그림에만 얹는 `feel_view`), 위험 알림은 `Tele`와 `Hud._dangers`·`Hud._noticed`입니다.
 - 단위는 미터와 초, y가 위입니다. 스테이지는 안쪽 번호(1, 6 = 1-1, 5 = 1-2, 2, 3, 7 = 3-1, 8 = 3-2, 4 = 4-1, 14 = 4-2, 15 = 4-3,
   9 = 5, 17 = 5-1, 19 = 5-2, 20 = 5-3(1.92.0부터; 18은 지운 마당), 10 = 6-1, 11 = 6-2, 12 = 6-3(아직 없음), 13 = 6-A, 16 = 6-B)로 다루고 화면에는 `Store.STAGE_TAG`로 나옵니다.
