@@ -46,6 +46,10 @@ func hit_kick(from: Vector3, dmg: float) -> void:
 	d = d.normalized(); var right := Vector3(cos(yaw), 0.0, -sin(yaw)); var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var k := clampf(0.35 + dmg / 40.0, 0.35, 1.0) * calm_k
 	kick_v += Vector3(fwd.dot(d) * 0.3, 0.0, right.dot(d) * 0.8) * k
+## an attack slipped (바람걸음: slip): a light lean out of its way, to one side and then to the other
+var _lean_to := 1.0
+func slip_lean() -> void:
+	_lean_to = -_lean_to; kick_v.z += _lean_to * 0.42 * calm_k
 ## a zoom punch: the angle of view thrown out (k > 0, a blast) or in (k < 0, a great foe falling) and sprung back
 func punch(k: float) -> void:
 	fov_v += 55.0 * k * calm_k
@@ -151,13 +155,30 @@ var jet_last_tap := -9.0
 var in_up := false
 var in_down := false
 
-## dmg from a point; zone: 'head' (shots to the head, overhead blows), 'body' (everything else that hits you), 'fire' (flames)
-func hurt(dmg: float, from: Vector3, zone := "body") -> void:
+## (다음 버전, the owner's: "주인공이속10프로 회피율50프로") 바람걸음, what stage 6 finished as the elf leaves the 주인공 (Law.REWARD): a
+## tenth faster on their feet (update), and of what is thrown at them half is slipped: one throw of the coin to each attack
+## (a round, a cut, a bite, a charge, a blast of theirs) as it lands, and a slipped one does nothing at all: no harm, none of
+## what comes with it (a wound, a stun, a shove, a poison), the helmet and the vest unspent. Not for what is nobody's attack: a
+## fall, what burns or lies underfoot, a trap stepped on, your own blasts (hurt's zones and its `sure`). Nothing is drawn from the
+## game's random numbers unless it is yours, so every other fight goes as it always has. true: slipped
+var on_slip: Callable = Callable()   # (from): seen and heard (Main)
+func slip(from: Vector3) -> bool:
+	if realm or invuln > 0.0 or hp <= 0.0 or Store.god(): return false
+	var k := Law.dodge()
+	if k <= 0.0 or randf() >= k: return false
+	slip_lean()
+	if on_slip.is_valid(): on_slip.call(from)
+	return true
+
+## dmg from a point; zone: 'head' (shots to the head, overhead blows), 'body' (everything else that hits you), 'fire' (flames),
+## 'fall'. sure: not to be slipped (its caller has thrown for it already, or it is no attack: slip)
+func hurt(dmg: float, from: Vector3, zone := "body", sure := false) -> void:
 	if Store.god(): return   # invincibility: developer mode's, or (1.51.0) in a stage or mode won before
 	if realm:   # (Realm.hurt does its own sums; on your own: what the stage's elves or demons do to you goes to your fighter)
 		if realm_hurt.is_valid() and invuln <= 0.0 and hp > 0.0: realm_hurt.call(dmg, from, zone)
 		return
 	if invuln > 0.0 or hp <= 0.0: return
+	if not sure and zone != "fire" and zone != "fall" and slip(from): return
 	if no_hp:
 		shake = maxf(shake, 0.2)
 		if on_hurt.is_valid(): on_hurt.call(20.0, from)
@@ -241,7 +262,7 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	if m > 1.0: f /= m; sd /= m
 	sprint_lock = maxf(0.0, sprint_lock - dt)
 	sprinting = in_run and f > 0.3 and sprint_lock <= 0.0 and not no_sprint
-	var speed := (8.2 if sprinting else 5.4) * move_mul * ads_slow * slow_mul * carry_mul
+	var speed := (8.2 if sprinting else 5.4) * move_mul * ads_slow * slow_mul * carry_mul * (1.0 if realm else Law.speed_mul())   # (바람걸음: Law.REWARD)
 	var sy := sin(yaw); var cy := cos(yaw)
 	var tx := (-sy * f + cy * sd) * speed; var tz := (-cy * f - sy * sd) * speed
 	if fear_t > 0.0 and not stunned and not toss_on: tx = fear_x * 8.2; tz = fear_z * 8.2; jump_buf = 0.0

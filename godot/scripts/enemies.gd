@@ -822,7 +822,7 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 			if e.swing_t > 0.0:
 				e.swing_t -= dt; var arm := e.arm_l if e.swing_l else e.arm_r
 				arm.rotation = Vector3(-2.6 + (0.28 - e.swing_t) * 9.0, 0, 0.4 * (1.0 if e.swing_l else -1.0))
-				if e.swing_t <= 0.0 and dist < sd + 1.3 and dy < 1.8: player.hurt(300.0 * m, e.pos, "head"); Snd.play("saber_hit", 1.0, e.pos)   # an overhead chop
+				if e.swing_t <= 0.0 and dist < sd + 1.3 and dy < 1.8 and not player.slip(e.pos): player.hurt(300.0 * m, e.pos, "head", true); Snd.play("saber_hit", 1.0, e.pos)   # an overhead chop
 				return true
 			if dist < sd + 0.9 and e.swing_cd <= 0.0: e.swing_t = 0.28; e.swing_cd = 0.62 if dual else 1.25; e.swing_l = dual and not e.swing_l; Snd.play("saber_swing", 1.0, e.pos)
 			if e.fire_t <= 0.0:
@@ -836,7 +836,7 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 				e.arm_r.rotation = Vector3(-0.7 + u * 1.2 if u < 0.45 else -0.16 - (u - 0.45) / 0.55 * 1.5, 0, -0.12)
 				if not e.stabbed and u >= 0.6:
 					e.stabbed = true; Snd.play("swoosh", 1.0, e.pos)
-					if dist < sd + 1.0 and dy < 1.7: player.hurt(70.0 * m, e.pos, "body"); Snd.play("squelch", 1.0, e.pos)
+					if dist < sd + 1.0 and dy < 1.7 and not player.slip(e.pos): player.hurt(70.0 * m, e.pos, "body", true); Snd.play("squelch", 1.0, e.pos)
 				return true
 			if dist < sd + 0.8 and e.swing_cd <= 0.0: e.swing_t = 0.32; e.swing_cd = 0.55; e.stabbed = false
 			return false
@@ -848,8 +848,8 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 				else: var w2 := (u - 0.55) / 0.45; e.arm_r.rotation = Vector3(-2.7 + w2 * 1.4, 0, -0.8 + w2 * 1.6)
 				if not e.bat_hit and u >= 0.75:
 					e.bat_hit = true; Snd.play("swoosh", 1.0, e.pos)
-					if dist < sd + 1.25 and dy < 1.8:
-						player.hurt(150.0 * m, e.pos, "head"); Snd.play("bat_hit", 1.0, e.pos)   # swung at head height
+					if dist < sd + 1.25 and dy < 1.8 and not player.slip(e.pos):
+						player.hurt(150.0 * m, e.pos, "head", true); Snd.play("bat_hit", 1.0, e.pos)   # swung at head height
 						player.vel.x += (player.pos.x - e.pos.x) / maxf(dist, 0.001) * 6.0; player.vel.z += (player.pos.z - e.pos.z) / maxf(dist, 0.001) * 6.0
 				return true
 			if dist < sd + 0.9 and e.swing_cd <= 0.0: e.swing_t = 0.55; e.swing_cd = 1.4; e.bat_hit = false
@@ -871,7 +871,9 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 				var c := ((player.pos.x - e.pos.x) * fx_ + (player.pos.z - e.pos.z) * fz) / maxf(dist, 0.001)
 				if dist < 9.5 and c > 0.94 and dy < 2.2:
 					e.flame_acc += 75.0 * m * dt
-					if e.flame_acc >= 15.0: e.flame_acc -= 15.0; player.hurt(15.0, e.pos, "fire")
+					if e.flame_acc >= 15.0:
+						e.flame_acc -= 15.0
+						if not player.slip(e.pos): player.hurt(15.0, e.pos, "fire")   # (his flamethrower is an attack; burning is not)
 				e.flame_snd -= dt
 				if e.flame_snd <= 0.0: e.flame_snd = 0.18; Snd.play("flame", 1.0, mz)
 				return true

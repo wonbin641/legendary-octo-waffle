@@ -168,6 +168,15 @@ func menu_line() -> String:
 	if Law.race() == "": return "법칙 · " + ("완주 %s · " % ", ".join(w) if not w.is_empty() else "") + "출동 전에 네 종족 중 하나를 골라 그 종족으로만 스테이지 6을 끝까지 깹니다"
 	return "법칙 · " + Law.line()
 
+## the 주인공 screen's: what the finished runs left them (the passives of Law.REWARD), a row each under its own two; none, nothing
+static func gifts() -> Array: return Law.won().map(func(r): return (Law.REWARD.get(r, {}) as Dictionary).get("passive", {})).filter(func(p): return not (p as Dictionary).is_empty())
+const GIFT_ROW := 34.0   # (what a row takes of the picture's height over it)
+func gift_rows(into: Container) -> void:
+	for p: Dictionary in gifts():
+		var r := ui.hbox(8); r.set_meta("gift", str(p.name)); into.add_child(r)
+		var l := ui.lbl("패시브", ui.f_body, 14, Ui.INK); l.custom_minimum_size = Vector2(96, 0); r.add_child(l)
+		var t := ui.lbl("%s · 이동 속도 +%d%% · 회피율 %d%%" % [p.name, roundi((float(p.speed) - 1.0) * 100.0), roundi(float(p.dodge) * 100.0)], ui.f_bold, 14, GIFT, true); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(t)
+
 ## the result sheet's, a stage of 6 won under the law: a line of its own under the last of the sheet's words, and none otherwise
 var said: Label = null
 func on_result(q: Dictionary) -> void:

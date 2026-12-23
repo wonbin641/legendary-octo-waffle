@@ -116,6 +116,8 @@ func _ready() -> void:
 	game.on_pay = func(n: int) -> void: if look_mode != "touch": hudd.money_pop(n)
 	enemies.on_kill = game.on_kill; world.on_crate = game.on_crate; loot.take = game.take_loot; loot.open_chest = game.open_chest
 	player.on_hurt = func(dmg: float, from: Vector3) -> void: hudd.hurt(dmg, from); Snd.play("hurt"); player.hit_kick(from, dmg)   # (the view pushed away from the blow, 1.74.0)
+	player.on_slip = func(from: Vector3) -> void:   # (바람걸음: an attack slipped)
+		if hudd.slip(from): Snd.play("elf_wind", 0.55, null, true)
 	player.on_step = func() -> void:
 		if not v3.steps(): step_sound()   # (from behind, each of the hero's own feet sounds as it comes down: View3, 1.95.0)
 	player.on_print = func() -> void:   # (1.85.0, the owner's: your boot prints in stage 1's snow, BootPrints)

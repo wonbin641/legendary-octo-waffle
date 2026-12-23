@@ -16931,7 +16931,7 @@ func _law() -> void:
 	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; pr.player = pl; pr.world = w; pr.enemies = en
 	var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl
 	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
-	_law_fields(gm); _law_deck(gm, en); _law_lone(gm, pl, w, cam); _law_party(gm, pl, w, cam); await _law_screens(gm)
+	_law_fields(gm); _law_deck(gm, en); _law_lone(gm, pl, w, cam); _law_party(gm, pl, w, cam); _law_gift(gm, pl, en, pr, cam); await _law_screens(gm)
 	gm.begin(1)
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
@@ -17079,6 +17079,99 @@ func _law_party(gm: Game, pl: Player, w: World, cam: Camera3D) -> void:
 	step.call(ModeRaid.OVER + 0.3); var lost := [md.outcome, gm.result, Law.done()]
 	check("...what the others win with you down is the raid won, your people's run a stage further; the last of them down as well, it is lost",
 		won == ["won", "clear", false, {"race": "orc", "done": 1, "of": 4, "end": false}, [13]] and lost == ["lost", "lost", [13]], [won, lost])
+
+## what the elf's run leaves the 주인공, 바람걸음 (the owner's: "주인공이속10프로 회피율50프로"): a tenth faster on their feet, and half of the
+## attacks on them slipped, each whole or not at all
+func _law_gift(gm: Game, pl: Player, en: Enemies, pr: Proj, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false
+	var seen := []; pl.on_slip = func(from: Vector3) -> void: seen.push_back(from)
+	var F := Vector3(6, 1, 0); var pace := func(run: bool, aim := false) -> float:   # (how fast the ground goes by, walking a second and a half straight on)
+		pl.reset(0.0, 6.0, 0.0); pl.ads_slow = 0.6 if aim else 1.0; pl.in_f = 1.0; pl.in_run = run; pl.sprint_lock = 0.0; pl.no_sprint = false; pl.move_mul = 1.0
+		var top := 0.0
+		for i in 90: pl.update(1.0 / 60.0, cam, 0.0); top = maxf(top, Vector2(pl.vel.x, pl.vel.z).length())
+		pl.in_f = 0.0; pl.in_run = false; pl.ads_slow = 1.0; return top
+	gm.begin(1); var slow := [pace.call(false), pace.call(true), pace.call(false, true)]
+	seed(77); for i in 50: pl.hp = 1000.0; pl.hurt(10.0, F)
+	var drawn := randi(); seed(77); var fresh := [drawn == randi(), seen.size(), pl.hp]
+	Store.save.law.won = ["elf"]; Store.persist(); gm.begin(1); var fast := [pace.call(false), pace.call(true), pace.call(false, true)]
+	pl.realm = true; var folk_: float = pace.call(true); pl.realm = false
+	check("바람걸음, what the elf's run leaves the 주인공 (the owner's: \"주인공이속10프로\"): a tenth faster walking (5.94 m/s for 5.4), running (9.02 for 8.2) and aiming; not as one of stage 6's peoples, nor without it",
+		absf(slow[0] - 5.4) < 0.02 and absf(slow[1] - 8.2) < 0.03 and range(3).all(func(i): return absf(fast[i] / slow[i] - 1.1) < 0.002) and absf(folk_ - 8.2) < 0.03, [slow, fast, folk_])
+	seen.clear(); var hits := 0
+	for i in 4000:
+		pl.hp = 1000.0; pl.hurt(10.0, F)
+		if pl.hp < 1000.0: hits += 1
+	var rate := seen.size() / 4000.0; var both := hits + seen.size()
+	# no attack: a fall, fire on you or under you, a trap or your own blast (sure). nor in the half second after a coin, nor with 무적 on
+	seen.clear(); var plain := 0
+	for i in 60:
+		for z: Array in [["fall", false], ["fire", false], ["body", true]]:
+			pl.hp = 1000.0; pl.hurt(10.0, F, z[0], z[1])
+			if pl.hp < 1000.0: plain += 1
+	pl.invuln = 1.0; for i in 40: pl.hurt(10.0, F)
+	pl.invuln = 0.0; Store.settings.dev = true; Store.settings.god = true; for i in 40: pl.hurt(10.0, F)
+	Store.settings.god = false; Store.settings.dev = false; pl.realm = true; var went := [0]; pl.realm_hurt = func(_d, _f, _z): went[0] += 1
+	for i in 40: pl.hurt(10.0, F)
+	pl.realm = false; pl.realm_hurt = Callable()
+	check("...and half of the attacks on them slipped (\"회피율50프로\"): 4000 of them, each slipped or landed; not a fall, a fire, a trap or a blast of your own; nor safe from harm already, nor as one of the peoples; without it not a random number is drawn (every fight goes as it always has)",
+		absf(rate - 0.5) < 0.03 and both == 4000 and plain == 180 and seen.is_empty() and went[0] == 40 and fresh == [true, 0, 990.0], [rate, both, plain, seen.size(), went, fresh])
+	# with all that comes with it: a bite's infection, a dash's poison, a charge's stun, the horn's toss, a claw's wound, the slam's end
+	gm.begin(3); var an: Animals = en.animals; var by: Enemies.Foe = null
+	for e in en.list:
+		if e.alive and not e.boss: by = e; break
+	var still := func() -> bool: return pl.hp == 1000.0 and pl.vel == Vector3.ZERO and pl.stun_t == 0.0 and not pl.toss_on and not pl.launched and an.bleed_n == 0 and not gm.infected and gm.poison_t == 0.0 and not gm.ended
+	var calm_ := func() -> void:
+		pl.hp = 1000.0; pl.invuln = 0.0; pl.vel = Vector3.ZERO; pl.stun_t = 0.0; pl.toss_on = false; pl.launched = false; an.bleed_stop(); gm.infected = false; gm.infect_t = 0.0; gm.poison_t = 0.0; pl.pos = by.pos + Vector3(2.0, 0, 0)
+	var blows := {"bite": func(): gm.bitten(by), "poison": func(): gm.poison(by), "stun": func(): gm.stun(by, 2.0, 30.0), "toss": func(): an.toss(by), "gore": func(): an.hit(by, "gore"), "neck": func(): an.hit(by, "neck"), "claw": func(): an.hit(by, "bite"), "maul": func(): an.hit(by, "maul"),
+		"strike": func(): an.strike(by, 20.0, 1.0, 0.0, 9.0), "round": func(): pl.hurt(30.0, F, "head"), "toy": func(): LivingFoes.hit_you(by, 10.0, by.pos, 5.0)}
+	var tf0 := LivingFoes.tf; if LivingFoes.tf == null: LivingFoes.tf = ToyFoes.new(); LivingFoes.tf.player = pl
+	var whole := {}
+	for k: String in blows:
+		var n := [0, 0, 0]   # (slipped, landed, neither the one nor the other)
+		for i in 40:
+			calm_.call(); seen.clear(); (blows[k] as Callable).call(); var quiet: bool = still.call()
+			n[0 if seen.size() == 1 and quiet else (1 if seen.is_empty() and not quiet else 2)] += 1
+		whole[k] = n
+	calm_.call(); var ends := [0, 0, 0]
+	for i in 12:
+		seen.clear(); gm.slam(by); ends[0 if seen.size() == 1 and still.call() else (1 if seen.is_empty() and gm.ended else 2)] += 1
+		if gm.ended or gm.cont_on or pl.hp <= 0.0: gm.begin(3); by = en.list[0]; calm_.call()
+	whole["slam"] = ends
+	if tf0 == null: LivingFoes.tf = null
+	check("...with all that comes with them: a bite's infection, a zombie's poison, a charge's stun, the horn's toss, a claw's bleeding, a shove, the giant gorilla's leap: each slipped whole or landed whole", whole.size() == 12 and whole.values().all(func(n): return n[2] == 0 and n[0] > 0 and n[1] > 0), whole)
+	# a round slipped flies on past you, and is not thrown for again
+	gm.begin(1); var past := [0, 0, 0]
+	for e in en.list.duplicate(): en.vanish(e)
+	for i in 40:
+		pl.reset(0.0, 6.0, 0.0); pr.list.clear(); seen.clear(); pr.bullet(Vector3(0.0, 1.0, 2.0), Vector3(0.0, 1.0, 6.0), 40.0, 30.0, 0.0); var beyond := false
+		for j in 12:
+			pr.update(1.0 / 60.0)
+			for q in pr.list:
+				if q.kind == "bullet" and (q.pos as Vector3).z > 7.0: beyond = true
+		past[0 if seen.size() == 1 and beyond and pl.hp == 1000.0 else (1 if seen.is_empty() and not beyond and pl.hp == 970.0 else 2)] += 1
+	# ...and so do the living room's shots, which are no rounds (LivingShots): a cork on its string, a juggling ball, a bubble, a flower
+	var tf1 := LivingFoes.tf; var T1 := ToyFoes.new(); T1.player = pl; T1.en = en; LivingFoes.tf = T1; var thrower := Enemies.Foe.new(); thrower.pos = Vector3(0.0, 0.0, 2.0); var flew := {}
+	for kind: String in ["cork", "ball", "bubble", "flower"]:
+		var n := [0, 0, 0]
+		for i in 30:
+			LivingShots.clear(); pl.reset(0.0, 6.0, 0.0); pl.hp = 1000.0; seen.clear(); var shot := LivingShots.fire(kind, thrower, Vector3(0.0, 1.0, 3.0), Vector3(0.0, 0.0, 12.0), {}); var far_ := 0.0
+			for j in 36: LivingShots.tick(T1, 1.0 / 60.0); far_ = maxf(far_, (shot.p as Vector3).z)
+			n[0 if seen.size() == 1 and far_ > 7.0 and pl.hp == 1000.0 else (1 if seen.is_empty() and far_ < 6.6 and pl.hp < 1000.0 else 2)] += 1
+		flew[kind] = n
+	LivingShots.clear(); LivingFoes.tf = tf1
+	check("...a round slipped flies on past you (one throw of the coin to each), one that lands goes no further; the living room's corks, juggling balls, bubbles and flowers too",
+		past[2] == 0 and past[0] > 5 and past[1] > 5 and flew.values().all(func(n): return n[2] == 0 and n[0] > 4 and n[1] > 4), [past, flew])
+	# seen and heard: a thin arc and the word under the crosshair, clear of a phone's buttons and of the hint; the sound not for every round of a burst
+	var hu := Hud.new(); var hm := HudMain.new(); hm.game = gm; hm.player = pl; hm.guns = gm.guns; hm.enemies = en; hm.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); hu.m = hm; var rc := DrawRec.new(); pl.reset(0.0, 6.0, 0.0)
+	hu._slipped(rc, rc.size * 0.5, pl, false); var said := [rc.texts.size(), hu.slip(F), hu.slip(F)]; hu.update(0.1); said.push_back(hu.slip(F)); hu.update(0.2); said.push_back(hu.slip(F)); hu._slipped(rc, rc.size * 0.5, pl, false); said.append_array([rc.texts.size(), rc.arcs, rc.has("회피")])
+	for i in 40: hu.update(1.0 / 60.0)
+	rc = DrawRec.new(); hu._slipped(rc, rc.size * 0.5, pl, false); said.push_back(rc.texts.size()); var M = load("res://scripts/main.gd"); var on_btn := []
+	for q: Array in [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0]], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0]], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0]], [Vector2(780, 360), [32.0, 0.0, 24.0, 0.0]]]:
+		var word := Rect2((q[0] as Vector2) * 0.5 + Vector2(-20.0, 73.0), Vector2(40.0, 24.0)); var b: Dictionary = M.touch_buttons_for(q[0], q[1], false); var rr: Dictionary = M.touch_rects_for(q[0], q[1])
+		for k in b: if word.intersects(Rect2(b[k][0] - Vector2.ONE * float(b[k][1]), Vector2.ONE * float(b[k][1]) * 2.0)): on_btn.push_back([q[0], k])
+		for k in rr: if word.intersects(rr[k]): on_btn.push_back([q[0], k])
+	check("...and said so: 회피 and a thin arc towards where it came from, half a second, clear of a phone's round buttons and pad; its breath of wind once for a burst, not for each round of it", said == [0, true, false, false, true, 2, 2, true, 0] and on_btn.is_empty(), [said, on_btn])
+	pl.on_slip = Callable(); Store.save.law.won = []
 
 ## the law's screens, and what the others say of it
 func _law_screens(gm: Game) -> void:

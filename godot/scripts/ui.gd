@@ -2004,6 +2004,7 @@ func render_hero() -> void:
 	clear(hero_two); hero_pic.calm = calm; _layout_hero()
 	_two_row(hero_two, "주인공", HEROES, str(Store.settings.get("hero", "man")), func(v) -> void: set_hero(str(v)))
 	_two_row(hero_two, "시점", VIEWS, bool(Store.settings.get("view3", false)), func(v) -> void: set_view(bool(v)))
+	law_ui.gift_rows(hero_two)   # (what stage 6's law left them, (다음 버전))
 	hero_two.add_child(lbl(view_note() + " · 그림을 옆으로 끌면 돌려 볼 수 있습니다", f_body, 12, STEEL, true))
 	hero_pic.open(str(Store.settings.get("hero", "man")))
 ## their picture over the buttons, as tall as those leave; on a low screen (a phone's) beside them, in a wider window
@@ -2012,7 +2013,7 @@ func _layout_hero() -> void:
 	if hero_cols == null: return
 	var two: bool = size.y < 520.0 and size.x >= 640.0; hero_cols.vertical = not two; hero_cols.add_theme_constant_override("separation", 18 if two else 10)
 	((screens["hero"] as Control).get_meta("panel") as Control).set_meta("max_w", HERO_W2 if two else HERO_W)
-	hero_pic.custom_minimum_size = Vector2(0, clampf(size.y - 138.0, 150.0, 420.0) if two else clampf(minf(size.y - 296.0, size.x * 1.1), 170.0, 620.0)); hero_pic.size_flags_stretch_ratio = 1.15 if two else 1.0
+	hero_pic.custom_minimum_size = Vector2(0, clampf(size.y - 138.0, 150.0, 420.0) if two else clampf(minf(size.y - 296.0 - LawUi.GIFT_ROW * LawUi.gifts().size(), size.x * 1.1), 170.0, 620.0)); hero_pic.size_flags_stretch_ratio = 1.15 if two else 1.0
 	_size_panel(screens["hero"])
 
 ## 1.74.0 (the skill game-detail-bar's 9d and 10): how much the view shakes, the flashes and the motion toned down, and on a computer

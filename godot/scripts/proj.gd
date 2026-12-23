@@ -196,7 +196,7 @@ func _rocket_hit(p: Dictionary, e) -> void:
 	if tm != null and tm.mode.blast(c, p.radius, p.dmg, p.splash_dmg, "you") and hitmark.is_valid() and e == null: hitmark.call(false, false)   # (the rush's robots and fortresses)
 	# the blast does not spare you either: 35-100% of 500 inside 6 m, nothing through a wall
 	var body := Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z); var pd := c.distance_to(body); var pr: float = p.radius + Player.R
-	if pd < pr and Phys.line_of_sight(c, body): player.hurt(roundf(p.splash_dmg * (0.35 + 0.65 * (1.0 - pd / pr))), c, "body")
+	if pd < pr and Phys.line_of_sight(c, body): player.hurt(roundf(p.splash_dmg * (0.35 + 0.65 * (1.0 - pd / pr))), c, "body", true)
 
 func _explode(p: Dictionary) -> void:
 	var c: Vector3 = p.pos
@@ -216,7 +216,7 @@ func _explode(p: Dictionary) -> void:
 	_crates_near(c, p.radius)
 	if tm != null and tm.mode.blast(c, p.radius, p.dmg, p.dmg, "you") and hitmark.is_valid(): hitmark.call(false, false)   # (the rush's robots and fortresses)
 	var d := c.distance_to(Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z))
-	if d < p.radius and stage == 1: player.hurt(p.dmg * 0.35 * (1.0 - d / p.radius), c, "body")
+	if d < p.radius and stage == 1: player.hurt(p.dmg * 0.35 * (1.0 - d / p.radius), c, "body", true)
 
 func update(dt: float) -> void:
 	clock += dt
@@ -314,10 +314,12 @@ func update(dt: float) -> void:
 				p.pos += p.vel * (dt / steps)
 				if not mine:
 					var py := clampf(p.pos.y, hy0, hy1); var dd := Vector3(p.pos.x - player.pos.x, p.pos.y - py, p.pos.z - player.pos.z).length()
-					if dd < 0.4 and not player.out:
-						player.hurt(p.dmg, p.src, "head" if py - player.pos.y > 1.42 else "body"); dead = true
-						if p.gun == "shotgun" and on_wet.is_valid(): on_wet.call()
-						break
+					if dd < 0.4 and not player.out and not p.has("past"):
+						if player.slip(p.src): p["past"] = true; p.whiz = true   # (slipped: it flies on past you)
+						else:
+							player.hurt(p.dmg, p.src, "head" if py - player.pos.y > 1.42 else "body", true); dead = true
+							if p.gun == "shotgun" and on_wet.is_valid(): on_wet.call()
+							break
 					if not p.whiz and dd < 1.5: p.whiz = true; Snd.play("whiz", 1.0, p.pos)
 					if pal != null and pal.takes(p.pos): pal.hurt(p.dmg, p.src); dead = true; break
 				for u in near:

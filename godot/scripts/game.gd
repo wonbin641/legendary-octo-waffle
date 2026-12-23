@@ -438,7 +438,7 @@ func _god() -> bool:
 	return Store.god()
 
 func bitten(e: Enemies.Foe) -> void:
-	if ended or _god() or safe_t > 0.0: return   # (just up again with a coin: nothing takes, 1.80.0)
+	if ended or _god() or safe_t > 0.0 or player.slip(e.pos): return   # (just up again with a coin: nothing takes, 1.80.0)
 	player.shake = maxf(player.shake, 0.35); _say(on_flash, [30.0, e.pos]); Snd.buzz(90)
 	var d := Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z); var l := maxf(d.length(), 0.001)
 	player.vel.x += d.x / l * 6.0; player.vel.z += d.y / l * 6.0
@@ -449,7 +449,7 @@ func bitten(e: Enemies.Foe) -> void:
 
 ## stage 2 has no health: a zombie's dash poisons, and the poison kills in 8 seconds unless an antidote goes in, just like a bite
 func poison(e: Enemies.Foe) -> void:
-	if ended or _god() or safe_t > 0.0: return
+	if ended or _god() or safe_t > 0.0 or player.slip(e.pos): return
 	Snd.play("bite"); Snd.buzz(120); _say(on_flash, [30.0, e.pos]); player.shake = maxf(player.shake, 0.35)
 	if poison_t > 0.0: poison_t = maxf(0.6, poison_t - 1.5); _say(feed, ["또 중독 · 남은 시간이 줄었습니다", 0, true]); return
 	poison_t = 8.0
@@ -489,19 +489,21 @@ func spared_done() -> void:
 	finish()
 
 ## the giant gorilla's leap: coming down on you is the end
-func slam(_e: Enemies.Foe) -> void:
-	if ended or player.invuln > 0.0 or _god(): return
+func slam(e: Enemies.Foe) -> void:
+	if ended or player.invuln > 0.0 or _god() or player.slip(e.pos): return
 	player.hp = 0.0; Snd.play("hurt"); over("slam")
 
-func stun(e: Enemies.Foe, secs := 2.0, dmg := -1.0) -> void:
-	if ended or player.invuln > 0.0 or _god(): return
-	player.hurt(90.0 * e.dmg_mul if dmg < 0.0 else dmg, e.pos, "body")
-	if ended or player.hp <= 0.0: return
+## (false: slipped, and nothing came of it)
+func stun(e: Enemies.Foe, secs := 2.0, dmg := -1.0) -> bool:
+	if ended or player.invuln > 0.0 or _god(): return true
+	if player.slip(e.pos): return false
+	player.hurt(90.0 * e.dmg_mul if dmg < 0.0 else dmg, e.pos, "body", true)
+	if ended or player.hp <= 0.0: return true
 	player.stun_t = maxf(player.stun_t, secs); guns.trigger = false; guns.ads_held = false; guns.reload_t = 0.0
 	var d := Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z); var l := maxf(d.length(), 0.001)
 	player.vel.x += d.x / l * 11.0; player.vel.z += d.y / l * 11.0
 	player.shake = maxf(player.shake, 0.6); Snd.play("ring"); Snd.buzz(220)
-	_say(feed, ["돌진에 맞아 기절 · %d초" % int(secs), 0, true])
+	_say(feed, ["돌진에 맞아 기절 · %d초" % int(secs), 0, true]); return true
 
 func cure() -> void:
 	var inf := infected; var poi := poison_t > 0.0
