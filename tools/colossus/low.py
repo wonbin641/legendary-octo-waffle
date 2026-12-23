@@ -8,7 +8,7 @@ from scipy.spatial import cKDTree
 from scipy.sparse import coo_matrix, diags
 from place import WK
 FP, UP = C.POINTER(C.c_float), C.POINTER(C.c_uint); LIB.meshopt_simplifyWithAttributes.restype = C.c_size_t; LIB.meshopt_simplifyWithAttributes.argtypes = [UP, UP, C.c_size_t, FP, C.c_size_t, C.c_size_t, FP, C.c_size_t, FP, C.c_size_t, C.POINTER(C.c_ubyte), C.c_size_t, C.c_float, C.c_uint, FP]
-WANT = 96000
+WANT = 128000
 def simp(V, F, at, aw, n, lock=None, opt=0, err=.2):
     """n triangles at most of the mesh, minding what each point carries (at, by the weights aw) -> (triangles, how far off, metres)"""
     fp = lambda a: a.ctypes.data_as(FP); up = lambda a: a.ctypes.data_as(UP); I = np.ascontiguousarray(F, np.uint32).ravel().copy(); d = np.zeros(len(I), np.uint32); V = np.ascontiguousarray(V, np.float32).copy(); at = np.ascontiguousarray(at, np.float32).copy(); aw = np.ascontiguousarray(aw, np.float32).copy(); e = C.c_float(0); lk = None if lock is None else np.ascontiguousarray(lock, np.uint8).copy()
@@ -20,9 +20,11 @@ def ring(F, n):
     i = np.r_[F[:, 0], F[:, 1], F[:, 2]]; j = np.r_[F[:, 1], F[:, 2], F[:, 0]]; A = coo_matrix((np.ones(len(i) * 2, np.float32), (np.r_[i, j], np.r_[j, i])), shape=(n, n)).tocsr(); A.data[:] = 1; return diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A
 FACE = form.HC + [0, -.78, .62]
 def swell(V):
-    """his face and hands made greater than they are: what is measured on this gives them more triangles and more of the picture"""
-    V = np.asarray(V, float); d = V - FACE; r = np.linalg.norm(d, axis=1); g = np.interp(r, np.linspace(0, 3, 61), np.r_[0, np.cumsum(1 + .95 * sinew.smooth(1.7, .75, np.linspace(.025, 2.975, 60))) * .05]); o = FACE + d * (g / np.maximum(r, 1e-9))[:, None]; J = form.joints()
-    for S in 'LR': c = J['hand' + S] * .3 + J['f3b' + S] * .7; d = V - c; r = np.linalg.norm(d, axis=1); g = np.interp(r, np.linspace(0, 2, 41), np.r_[0, np.cumsum(1 + .35 * sinew.smooth(1.5, .9, np.linspace(.025, 1.975, 40))) * .05]); k = r < 2; o[k] = c + d[k] * (g / np.maximum(r, 1e-9))[k, None]
+    """his face and hands made greater than they are, everything else moved out of their way: what is measured on this gives them more
+    triangles and more of the picture"""
+    V = np.asarray(V, float); o = V.copy(); J = form.joints()
+    for c, k, r0, r1 in [(FACE, .95, .75, 1.7)] + [(J['hand' + S] * .3 + J['f3b' + S] * .7, .35, .9, 1.5) for S in 'LR']:
+        d = V - c; r = np.linalg.norm(d, axis=1); q = np.linspace(0, r1, 61); more = np.r_[0, np.cumsum(k * sinew.smooth(r1, r0, (q[1:] + q[:-1]) / 2)) * (q[1] - q[0])]; o += d * (np.interp(r, q, more) / np.maximum(r, 1e-9))[:, None]
     return o
 def hull(S, h=.026, r=.036):
     g = S.carve(h, bare=True, dense=True); D = g.a; box = ndi.find_objects((D < r).astype(np.int8))[0]; box = tuple(slice(max(0, b.start - 4), b.stop + 4) for b in box); D = D[box]; o = g.o + np.array([box[2].start, box[1].start, box[0].start]) * h

@@ -26,7 +26,7 @@ def relief(x, y, z, meat, skin, thread):
     w = noise(x * 5, y * 5, z * 5, 31) * .05; a, b, _ = cells(x * 34 + w * 9, y * 34, z * 34 - w * 9, 32); c, d, _ = cells(x * 88, y * 88, z * 88, 33); fold = 1 - abs(noise((x + w) * 13, (y - w) * 13, (z + w) * 13, 34)) * 2.2; fold = max(fold, 0.) ** 3
     h = skin * (.0030 * min(b - a, .5) + .0011 * min(d - c, .4) - .0034 * fold + .0022 * noise(x * 21, y * 21, z * 21, 35) + .0040 * vein(x, y, z))
     f = 1 - abs(noise((x + w * 2) * 30, (y + w) * 24, (z - w * 2) * 30, 36)) * 2; h += meat * (.0042 * max(f, 0.) + .0030 * noise(x * 46, y * 46, z * 46, 37)); return h
-PALE, OLIVE, ASH, OCHRE, ROSE = (.735, .665, .555), (.560, .555, .430), (.545, .565, .535), (.690, .560, .370), (.700, .470, .420); RAW, DEEP, BRUISE, BONE, DIRT, BLOOD = (.505, .140, .130), (.150, .022, .028), (.400, .265, .320), (.815, .750, .610), (.235, .185, .135), (.270, .028, .030)
+PALE, OLIVE, ASH, OCHRE, ROSE = (.705, .635, .545), (.545, .510, .420), (.560, .540, .505), (.625, .520, .390), (.640, .450, .405); RAW, DEEP, BRUISE, BONE, DIRT, BLOOD = (.430, .118, .108), (.120, .018, .022), (.375, .262, .292), (.800, .735, .620), (.225, .180, .135), (.240, .026, .028)
 C_ = np.array([PALE, OLIVE, ASH, OCHRE, ROSE, RAW, DEEP, BRUISE, BONE, DIRT, BLOOD])
 @nb.njit(parallel=True, cache=True, fastmath=True)
 def daub(Q, X, K, C, gum, col, ao_, h):
@@ -50,7 +50,7 @@ def daub(Q, X, K, C, gum, col, ao_, h):
         # his mouth: gums and tongue wet and dark
         if k == 10 or gum[i] > 0:
             u = gum[i]
-            for q in range(3): r[q] += ((.50, .125, .125)[q] * (1 + .35 * def_ + .2 * mid) - r[q]) * u * .85
+            for q in range(3): r[q] += ((.345, .070, .072)[q] * (1 + .45 * def_ + .35 * noise(x * 11, y * 11, z * 11, 65)) * (.22 + .78 * near) - r[q]) * u * .88
         if k == 11:
             w = .5 + .5 * noise(x * 9, y * 9, z * 9, 61)
             for q in range(3): r[q] = (.46, .37, .22)[q] * (.55 + .6 * w) * (1 + .3 * noise(x * 60, y * 60, z * 60, 62))

@@ -31,13 +31,13 @@ def face(Q, K, nr, fr, C, id, eyes, mouth, nose, top, col, h):
     """a head's colours: the same dead skin, sunk black round the eyes, blood round the mouth; eyes white (they shine)"""
     n = len(Q); o = id * 7.3
     for i in nb.prange(n):
-        near = nr[i]; far = fr[i]; x, y, z = float(Q[i, 0]), float(Q[i, 1]), float(Q[i, 2]); X, Y, Z = x * 1.6 + o, y * 1.6 - o, z * 1.6 + o * .5; a = st(-.25, .45, fb(X, Y, Z, 2.2, 141, 3) + (.35 if id % 3 == 0 else -.1)); b = .5 * st(.05, .6, fb(X, Y, Z, 4., 142, 3)); c = .6 * st(-.05, .55, fb(X, Y, Z, 5.2, 143, 3) + (.25 if id % 4 == 1 else 0)); d = .7 * st(.25, .7, fb(X, Y, Z, 3.4, 144, 3)); g = .75 if id in (2, 7) else 0.; df = fb(X, Y, Z, 30., 145, 3); r = np.empty(3); k = K[i]
-        for q in range(3): v = C[0, q] + (C[1, q] - C[0, q]) * a; v += (C[2, q] - v) * g; v += (C[3, q] - v) * b; v += (C[4, q] - v) * c; v += (C[7, q] - v) * d; r[q] = v * (1 + .20 * df) * 1.06
+        near = nr[i]; far = fr[i]; x, y, z = float(Q[i, 0]), float(Q[i, 1]), float(Q[i, 2]); X, Y, Z = x * 1.6 + o, y * 1.6 - o, z * 1.6 + o * .5; a = st(-.25, .45, fb(X, Y, Z, 2.2, 141, 3) + (.35 if id % 3 == 0 else -.1)); b = .5 * st(.05, .6, fb(X, Y, Z, 4., 142, 3)); c = .6 * st(-.05, .55, fb(X, Y, Z, 5.2, 143, 3) + (.25 if id % 4 == 1 else 0)); d = .7 * st(.25, .7, fb(X, Y, Z, 3.4, 144, 3)); g = .55 if id in (2, 7) else 0.; df = fb(X, Y, Z, 30., 145, 3); r = np.empty(3); k = K[i]
+        for q in range(3): v = C[0, q] + (C[1, q] - C[0, q]) * a; v += (C[2, q] - v) * g; v += (C[3, q] - v) * b; v += (C[4, q] - v) * c; v += (C[7, q] - v) * d; v += (C[8, q] - v) * (.46 - .12 * d); r[q] = v * (1 + .20 * df) * 1.04
         e = 9.
         for j in range(2): e = min(e, np.sqrt(((x - eyes[j, 0]) * .85) ** 2 + ((y - eyes[j, 1]) * 1.15) ** 2 + ((z - eyes[j, 2]) * .7) ** 2))
-        m = np.sqrt((x * .9) ** 2 + ((y - mouth[1]) * .8) ** 2 + ((z - mouth[2]) * .8) ** 2); sock = st(.036, .019, e + .006 * df); run = st(.10, .02, m + .028 * fb(X * 1.3, Y * .5, Z * 1.3, 9., 146, 2)) * st(-.25, .25, fb(X, Y * .35, Z, 9., 147, 2)); ve = vein(X * 1.2, Y * 1.2, Z * 1.2); red = st(.62, .22, near + .14 * df); dk = st(.50, .12, near * .5 + far * .5); neck = st(-.052, -.092, y - .45 * max(z, 0.) + .012 * df)
+        m = np.sqrt((x * .9) ** 2 + ((y - mouth[1]) * .8) ** 2 + ((z - mouth[2]) * .8) ** 2); sock = st(.040, .020, e + .006 * df); run = st(.10, .02, m + .028 * fb(X * 1.3, Y * .5, Z * 1.3, 9., 146, 2)) * st(-.25, .25, fb(X, Y * .35, Z, 9., 147, 2)); ve = vein(X * 1.2, Y * 1.2, Z * 1.2); red = st(.62, .22, near + .14 * df); dk = st(.50, .12, near * .5 + far * .5); neck = st(-.052, -.092, y - .45 * max(z, 0.) + .012 * df)
         scab = st(.42, .62, fb(X, Y, Z, 6.5, 148, 3)) * st(.0, .08, y)
-        for q in range(3): v = r[q]; v += (C[7, q] * .75 - v) * ve * .5; v += ((.30, .11, .10)[q] - v) * sock * .80; v += (C[5, q] * (1 + .3 * df) - v) * max(red * .85, max(run * .75, max(neck * .85, scab * .7))); v += (C[10, q] - v) * run * .55; v += (C[6, q] - v) * dk * .75; r[q] = v
+        for q in range(3): v = r[q]; v += (C[7, q] * .75 - v) * ve * .5; v += ((.115, .045, .042)[q] - v) * sock * .88; v += (C[5, q] * (1 + .3 * df) - v) * max(red * .42, max(run * .60, max(neck * .85, scab * .6))); v += (C[10, q] - v) * run * .45; v += (C[6, q] - v) * dk * .55; r[q] = v
         if k == 1:
             for q in range(3): r[q] = (.97, .95, .88)[q] - (.10, .32, .34)[q] * st(.30, .62, abs(fb(X, Y, Z, 26., 149, 2)))
         if k == 2:
@@ -55,7 +55,7 @@ def limb(Q, nr, fr, along, C, id, col, h):
     n = len(Q); o = id * 5.7 + 3
     for i in nb.prange(n):
         near = nr[i]; far = fr[i]; x, y, z = float(Q[i, 0]), float(Q[i, 1]), float(Q[i, 2]); X, Y, Z = x * 1.5 + o, y * 1.5 - o, z * 1.5 + o; df = fb(X, Y, Z, 28., 161, 3); a = st(-.2, .45, fb(X, Y, Z, 2.4, 162, 3) + (.3 if id == 1 else -.1)); c = .65 * st(-.1, .5, fb(X, Y, Z, 3.7, 163, 3) + (.3 if id == 2 else 0)); d = .6 * st(.2, .7, fb(X, Y, Z, 3.1, 164, 3)); u = along[i]; ve = vein(X * 1.3, Y * 1.3, Z * 1.3); red = st(.55, .2, near + .14 * df); raw = st(.13, .0, u + .05 * fb(X, Y, Z, 11., 165, 2)); hand = st(.68, .84, u); wound = st(.38, .55, fb(X, Y, Z, 5., 166, 3)); r = np.empty(3)
-        for q in range(3): v = C[0, q] + (C[1, q] - C[0, q]) * a; v += (C[4, q] - v) * c; v += (C[7, q] - v) * d; v *= 1 + .20 * df; v += (C[7, q] * .75 - v) * ve * .6; v += ((.36, .20, .15)[q] - v) * hand * (.42 + .3 * df); v += (C[5, q] * (1 + .3 * df) - v) * max(red * .75, max(raw * .9, wound * .8)); v += (C[10, q] - v) * hand * st(.05, .5, fb(X, Y, Z, 8., 167, 2)) * .6; r[q] = v
+        for q in range(3): v = C[0, q] + (C[1, q] - C[0, q]) * a; v += (C[4, q] - v) * c; v += (C[7, q] - v) * d; v *= 1 + .20 * df; v += (C[7, q] * .75 - v) * ve * .6; v += ((.43, .30, .23)[q] - v) * hand * (.36 + .3 * df); v += (C[5, q] * (1 + .3 * df) - v) * max(red * .75, max(raw * .9, wound * .8)); v += (C[10, q] - v) * hand * st(.15, .6, fb(X, Y, Z, 8., 167, 2)) * .5; r[q] = v
         ao = (.45 + .55 * far) * (.6 + .4 * near)
         for q in range(3): col[i, q] = min(.90, max(0., r[q] * (.5 + .5 * ao)))
         h[i] = .7 * relief(X, Y, Z, min(1., raw + wound), 1., 0.)

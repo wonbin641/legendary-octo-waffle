@@ -69,25 +69,32 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx, fog_disabled%s;
 stencil_mode write, compare_always, 2;
 uniform sampler2D skin_tex : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D bump_tex : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D grain_tex : filter_linear_mipmap_anisotropic, repeat_enable;   // pores and creases, all over him again and again
 uniform float flash = 0.0;
 uniform float heat = 1.0;           // how brightly the sores burn
+uniform vec3 trail = vec3(0.0);     // which way what hangs off him lags, for each metre of it
 varying vec2 how;
 %s%s
 void vertex() {
 	float bw = dot(cross(NORMAL, TANGENT), BINORMAL) < 0.0 ? -1.0 : 1.0;
-	vec3 n = NORMAL; vec3 t = TANGENT; vec3 p = VERTEX; float ph = COLOR.b * 6.2832;
-	// what is loose on him swings, and all of it crawls a little; as he roars it shakes
-	p += vec3(sin(clock * 1.3 + ph + p.y * 0.8), 0.25 * sin(clock * 1.9 + ph * 2.0), cos(clock * 1.1 + ph * 1.7)) * COLOR.g * (0.05 + 0.10 * roar) + n * (0.012 * sin(clock * 2.1 + ph * 3.0) + 0.014 * roar * sin(clock * 47.0 + ph * 5.0)) * (1.0 - COLOR.a);
-	vec4 r0; vec4 r1; vec4 r2; rows_of(CUSTOM0, r0, r1, r2); vec4 v = vec4(p, 1.0);
-	VERTEX = vec3(dot(r0, v), dot(r1, v), dot(r2, v));
-	NORMAL = normalize(vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)));
-	TANGENT = normalize(vec3(dot(r0.xyz, t), dot(r1.xyz, t), dot(r2.xyz, t)));
-	BINORMAL = cross(NORMAL, TANGENT) * bw; how = COLOR.ra;
+	vec3 n = NORMAL; vec3 t = TANGENT; vec3 p = VERTEX; float ph = COLOR.b * 6.2832; vec4 r0; vec4 r1; vec4 r2; rows_of(CUSTOM0, r0, r1, r2);
+	if (COLOR.a > 0.25 && COLOR.a < 0.75) {
+		// a thread: all its points lie at its root and are let down from there (CUSTOM0: two bones, its width, its length), whatever he does
+		float q = COLOR.r; float l = CUSTOM0.w * 0.01; vec4 v = vec4(p, 1.0); vec3 way = vec3(sin(clock * 1.7 + ph * 3.0 - q * 2.4), 0.0, cos(clock * 1.4 + ph * 5.0 - q * 2.0)) * (0.07 + 0.09 * roar) + trail;
+		VERTEX = vec3(dot(r0, v), dot(r1, v), dot(r2, v)) + vec3(0.0, -l * q, 0.0) + way * (l * q * q) + n * (CUSTOM0.z * 0.001 * (1.0 - 0.75 * q)); VERTEX.y = max(VERTEX.y, 0.01); how = vec2(0.0, 0.5);
+	} else {
+		// what is loose on him swings, and all of it crawls a little; as he roars it shakes
+		p += vec3(sin(clock * 1.3 + ph + p.y * 0.8), 0.25 * sin(clock * 1.9 + ph * 2.0), cos(clock * 1.1 + ph * 1.7)) * COLOR.g * (0.05 + 0.10 * roar) + n * (0.012 * sin(clock * 2.1 + ph * 3.0) + 0.014 * roar * sin(clock * 47.0 + ph * 5.0)) * (1.0 - COLOR.a); vec4 v = vec4(p, 1.0);
+		VERTEX = vec3(dot(r0, v), dot(r1, v), dot(r2, v)); how = COLOR.ra;
+		NORMAL = normalize(vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)));
+		TANGENT = normalize(vec3(dot(r0.xyz, t), dot(r1.xyz, t), dot(r2.xyz, t)));
+	}
+	BINORMAL = cross(NORMAL, TANGENT) * bw;
 }
 void fragment() {
-	vec3 k = texture(bump_tex, UV).rgb; vec2 s = k.rg * 2.0 - 1.0; float z = sqrt(max(0.0, 1.0 - dot(s, s)));
+	vec3 k = texture(bump_tex, UV).rgb; vec3 fine = texture(grain_tex, UV * 34.0).rgb; vec2 s = k.rg * 2.0 - 1.0 + (fine.rg * 2.0 - 1.0) * 0.55; s *= min(1.0, 0.97 / max(length(s), 0.001)); float z = sqrt(max(0.0, 1.0 - dot(s, s)));
 	NORMAL = normalize(NORMAL * z + TANGENT * s.x + BINORMAL * s.y);
-	vec3 base = lin(texture(skin_tex, UV).rgb); float red = clamp((base.r - base.g * 1.45) * 7.0, 0.0, 1.0); float wet = mix(red, 0.35, how.y);
+	vec3 base = lin(texture(skin_tex, UV).rgb) * (0.42 + 1.16 * fine.b); float red = clamp((base.r - base.g * 1.45) * 7.0, 0.0, 1.0); float wet = mix(red, 0.35, how.y);
 	ALBEDO = albedo_of(base); ROUGHNESS = mix(0.66, 0.30, wet); SPECULAR = mix(0.35, 0.55, wet); AO = mix(0.35, 1.0, k.b); AO_LIGHT_AFFECT = 0.5;
 	float deep = 1.0 - k.b; vec3 ember = vec3(1.0, 0.055, 0.02) * how.x * how.x * heat * (0.10 + 1.6 * red * (0.35 + deep));
 	EMISSION = albedo_of(vec3(0.6, 0.35, 0.2) * flash + ember); BACKLIGHT = vec3(0.05, 0.010, 0.006) * red;
@@ -99,6 +106,7 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx, fog_disabled%s;
 stencil_mode write, compare_always, 2;
 uniform sampler2D skin_tex : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D bump_tex : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D grain_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform highp sampler2D table : filter_nearest, repeat_disable;   // where each grows out of him (ColossusArt.table)
 uniform vec4 lib[24];                // the eight heads' (six arms') own measures (ColossusArt.library)
 uniform vec4 gone[50];               // four of them a row: how much of each is gone (0 there, 1 shot off)
@@ -135,9 +143,9 @@ void vertex() {
 	VERTEX = X * v.x + Y * v.y + Z * v.z + O; NORMAL = normalize(X * n.x + Y * n.y + Z * n.z); TANGENT = normalize(X * t.x + Y * t.y + Z * t.z); BINORMAL = cross(NORMAL, TANGENT) * bw * (dot(cross(X, Y), Z) < 0.0 ? 1.0 : 1.0);
 }
 void fragment() {
-	vec3 k = texture(bump_tex, UV).rgb; vec2 s = k.rg * 2.0 - 1.0; float z = sqrt(max(0.0, 1.0 - dot(s, s)));
+	vec3 k = texture(bump_tex, UV).rgb; vec3 fine = texture(grain_tex, UV * 13.0).rgb; vec3 base = lin(texture(skin_tex, UV).rgb); float eye = how.y * smoothstep(0.62, 0.80, base.g); vec2 s = k.rg * 2.0 - 1.0 + (fine.rg * 2.0 - 1.0) * 0.45 * (1.0 - eye); s *= min(1.0, 0.97 / max(length(s), 0.001)); float z = sqrt(max(0.0, 1.0 - dot(s, s)));
 	NORMAL = normalize(NORMAL * z + TANGENT * s.x + BINORMAL * s.y);
-	vec3 base = lin(texture(skin_tex, UV).rgb); float red = clamp((base.r - base.g * 1.45) * 7.0, 0.0, 1.0); float eye = how.y * smoothstep(0.62, 0.80, base.g);
+	float red = clamp((base.r - base.g * 1.45) * 7.0, 0.0, 1.0); base *= mix(0.42 + 1.16 * fine.b, 1.0, eye);
 	float shade = how.x; base *= mix(0.42, 1.0, shade); ALBEDO = albedo_of(base); ROUGHNESS = mix(mix(0.62, 0.32, red), 0.12, eye); SPECULAR = mix(0.35, 0.55, red); AO = mix(0.35, 1.0, k.b) * (0.3 + 0.7 * shade); AO_LIGHT_AFFECT = 0.5;
 	EMISSION = albedo_of(vec3(0.6, 0.35, 0.2) * flash + vec3(0.62, 0.60, 0.52) * eye * (0.16 + 0.5 * roar)); BACKLIGHT = vec3(0.05, 0.010, 0.006) * red;
 }
@@ -148,3 +156,53 @@ static func skin_shader() -> Shader:
 static func folk_shader(k: String) -> Shader:
 	if not _folk.has(k): var s := Shader.new(); s.code = (FOLK_SHADER % [", shadows_disabled" if Gfx.fplus else "", Gfx.ALBEDO_GLSL, BONES_GLSL]).replace("shader_type spatial;", "shader_type spatial;\n" + ("#define ARM\n" if k == "a" else "")); _folk[k] = s
 	return _folk[k]
+
+# ---------------- him, as he is drawn ----------------
+## his three meshes on a rig of bones (ColossusRig), and what casts his shadow
+class Body:
+	var g: Node3D; var rig: ColossusRig; var part := {}; var mats := {}; var stand: MeshInstance3D = null; var phone := false; var lod := -1; var tick := 0
+	var gone := {"h": PackedFloat32Array(), "a": PackedFloat32Array()}; var _gone := {"h": PackedVector4Array(), "a": PackedVector4Array()}; var _going := {"h": {}, "a": {}}; var _new := {"h": false, "a": false}
+	var flash := 0.0; var _fl := -1.0; var heat := 1.0; var heed := 1.0; var dist := 20.0; var casts := true
+	func _init(parent: Node3D, on_phone: bool) -> void:
+		phone = on_phone; g = parent; rig = ColossusRig.new(); rig.phone = phone; var box := AABB(Vector3(-10.0, -1.5, -10.0), Vector3(20.0, 17.0, 24.0))
+		for k: String in ["f", "h", "a"]:
+			var m := ShaderMaterial.new(); m.shader = ColossusArt.skin_shader() if k == "f" else ColossusArt.folk_shader(k); mats[k] = m
+			m.set_shader_parameter("skin_tex", ColossusArt.picture("skin" if k == "f" else "folk", phone)); m.set_shader_parameter("bump_tex", ColossusArt.picture("bump" if k == "f" else "folkbump", phone)); m.set_shader_parameter("grain_tex", ColossusArt.picture("grain", phone))
+			if k != "f":
+				m.set_shader_parameter("table", ColossusArt.table(k)); var l := ColossusArt.library(k); l.resize(24); m.set_shader_parameter("lib", l)
+				(gone[k] as PackedFloat32Array).resize(FOLK[k]); (_gone[k] as PackedVector4Array).resize(50); m.set_shader_parameter("gone", _gone[k])
+			var mi := MeshInstance3D.new(); mi.name = {"f": "Flesh", "h": "Heads", "a": "Arms"}[k]; mi.material_override = m; mi.custom_aabb = box; mi.set_meta("body", true); part[k] = mi; g.add_child(mi)
+			if Gfx.fplus: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		stand = MeshInstance3D.new(); stand.name = "Shade"; stand.mesh = ColossusArt.mesh("f", 2); stand.material_override = mats.f; stand.custom_aabb = box; stand.visible = false; g.add_child(stand)
+		stand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if Gfx.fplus else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_lod(1 if phone else 0); sync(0.0)
+	func _lod(l: int) -> void:
+		if l == lod: return
+		lod = l
+		for k: String in part: (part[k] as MeshInstance3D).mesh = ColossusArt.mesh(k, l)
+	## which meshes he is drawn with at d metres (as he looks through a scope)
+	func want(d: float) -> int: var n := d / rig.size; return maxi(0 if n < NEAR_R else (1 if n < MID_R else 2), 1 if phone else 0)
+	## everything the shaders ask for, once the rig has been moved on
+	func sync(dt: float) -> void:
+		tick += 1; g.position = rig.pos; g.rotation.y = rig.yaw; g.scale = Vector3.ONE * rig.size; _lod(want(dist))
+		var sh := casts and not phone and tick > 1
+		if stand.visible != sh: stand.visible = sh; stand.layers = (1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1)) if sh else 0
+		for k: String in ["f", "h", "a"]:
+			if (part[k] as MeshInstance3D).get_layer_mask_value(MoonShadow.CASTER): (part[k] as MeshInstance3D).set_layer_mask_value(MoonShadow.CASTER, false)
+		flash = maxf(0.0, flash - dt); var fl := 1.0 if flash > 0.0 else 0.0
+		for k: String in mats:
+			var m: ShaderMaterial = mats[k]; m.set_shader_parameter("bones", rig.rows); m.set_shader_parameter("roar", rig.roar * (rig.roar_k if k != "f" else 1.0)); m.set_shader_parameter("clock", rig.clock)
+			if fl != _fl: m.set_shader_parameter("flash", fl)
+			if k == "f": m.set_shader_parameter("heat", heat); continue
+			m.set_shader_parameter("you", rig.you); m.set_shader_parameter("heed", heed)
+			var go: Dictionary = _going[k]
+			for i: int in go.keys():
+				var v := minf(1.0, float(go[i]) + dt / 0.09); go[i] = v; gone[k][i] = v; _off(k, i, v)
+				if v >= 1.0: go.erase(i)
+			if _new[k]: _new[k] = false; m.set_shader_parameter("gone", _gone[k])
+		_fl = fl
+	func _off(k: String, i: int, v: float) -> void: var q: Vector4 = _gone[k][i / 4]; q[i % 4] = v; _gone[k][i / 4] = q; _new[k] = true
+	## a head or an arm of his is off
+	func lose(k: String, i: int) -> bool:
+		if float(gone[k][i]) > 0.0 or (_going[k] as Dictionary).has(i): return false
+		_going[k][i] = 0.0; return true
