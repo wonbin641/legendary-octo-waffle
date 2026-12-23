@@ -1525,6 +1525,284 @@ RHINO = {
     'rhino_fall': lambda: topple(8940, 0.55),
 }
 SOUNDS.update(RHINO)
+# ---- stage 5-1's ten kinds (다음 버전, KitchenFoes: from the Velcro fruit to the pressure cooker king; seeds 9000-9999, each sound's noise
+# its own). The kitchen's things, each by what it is made of: hard plastic, sugar, crockery, pressed steel, eggshell, jelly, ice, thin glass
+def sung(dur, f, a, parts=((1.0, 1.0),), d=0.0):
+    """a tone whose pitch f(t) and loudness a(t) follow the time, with overtones (ratio, loudness)"""
+    n = int(dur * SR); out = [0.0] * n; ph = 0.0
+    for i in range(n):
+        t = i / SR; ph += f(t) / SR; x = 2 * math.pi * ph
+        out[i] = a(t) * sum(g * math.sin(r * x) for r, g in parts)
+    return d, out
+def fade(dur, a, d, hold=0.0, end=0.03):
+    """a loudness: up in a s, held, dying away (to a third in d s), let go at the end without a click"""
+    return lambda t: min(1.0, t / a) * math.exp(-max(0.0, t - a - hold) / d) * min(1.0, max(0.0, dur - t) / end)
+def voice(dur, f, a, vowel, d=0.0, roll=0.8, top=5200.0):
+    """a toy's voice: a buzz at f(t) (its overtones falling off by roll) shaped by the mouth: vowel(t) gives the resonances (Hz, width, loudness)"""
+    n = int(dur * SR); out = [0.0] * n; ph = 0.0; w = []
+    for i in range(n):
+        t = i / SR
+        if i % 64 == 0:
+            f0 = f(t); V = vowel(t); w = []
+            for h in range(1, min(40, int(top / f0)) + 1): w.append((h, sum(g / (1.0 + ((h * f0 - F) / B) ** 2) for F, B, g in V) / h ** roll))
+        ph += f0 / SR; x = 2 * math.pi * ph; out[i] = a(t) * sum(g * math.sin(h * x) for h, g in w)
+    return d, out
+def knock(seed, g, modes, click=(0.005, 4500.0, 3000.0, 0.4), d=0.0, dur=0.0):
+    """something struck: its click (how long, from and to Hz, how loud) and its modes (Hz, loudness, ring time)"""
+    return [NO(seed, click[0], 'highpass', click[1], click[2], 0.8, click[3] * g, d), struck(1.0, [m for m in modes if m[0] < SR * 0.45], dur or min(1.6, 0.03 + 6.0 * max(m[2] for m in modes)), 0.4 * g, d, 0.0005)]
+STUFFS = {   # what each stuff rings at when it is struck (Hz, loudness, ring time)
+    'plastic': [(640.0, 1.0, 0.02), (1380.0, 0.7, 0.013), (2450.0, 0.45, 0.008), (3700.0, 0.25, 0.005)],
+    'wood': [(390.0, 1.0, 0.028), (980.0, 0.6, 0.016), (1870.0, 0.35, 0.009), (2900.0, 0.18, 0.005)],
+    'sugar': [(3300.0, 1.0, 0.009), (5100.0, 0.6, 0.006), (7400.0, 0.35, 0.004), (1150.0, 0.5, 0.01)],
+    'china': [(1750.0, 1.0, 0.05), (2900.0, 0.7, 0.034), (4650.0, 0.45, 0.02), (6300.0, 0.3, 0.012), (620.0, 0.35, 0.018)],
+    'metal': [(430.0, 0.8, 0.13), (690.0, 0.75, 0.1), (1120.0, 0.7, 0.075), (1810.0, 0.5, 0.05), (2740.0, 0.35, 0.03), (3900.0, 0.22, 0.02)],
+    'shell': [(1050.0, 1.0, 0.009), (2350.0, 0.7, 0.006), (3900.0, 0.45, 0.004), (480.0, 0.4, 0.014)],
+    'ice': [(2900.0, 1.0, 0.012), (4700.0, 0.7, 0.008), (7100.0, 0.4, 0.005), (760.0, 0.6, 0.014)],
+    'glass': [(2150.0, 1.0, 0.1), (3620.0, 0.6, 0.065), (5900.0, 0.4, 0.035), (8200.0, 0.2, 0.018)],
+    'magnet': [(760.0, 1.0, 0.018), (1690.0, 0.65, 0.011), (2980.0, 0.4, 0.007), (3600.0, 0.35, 0.02)],
+}
+def of(stuff, hi=1.0, g=1.0, ring=1.0): return [(f * hi, a * g, tau * ring) for f, a, tau in STUFFS[stuff]]
+def jolt(seed, g, stuff, hi=1.0):
+    """a shot on one of them (toy_k_hit_*): heard at every hit, so short and not loud; three takes, struck elsewhere (hi)"""
+    if stuff == 'jelly':   # (no click: it gives, and quivers)
+        return [sung(0.2, lambda t: (105 + 120 * math.exp(-t / 0.02)) * hi * (1.0 + 0.09 * math.sin(2 * math.pi * 34 * t)), fade(0.2, 0.003, 0.05), ((1.0, 0.7 * g), (2.0, 0.18 * g))),
+                NO(seed, 0.05, 'bandpass', 760 * hi, 330, 1.0, 1.0 * g), NO(seed + 1, 0.018, 'bandpass', 1900 * hi, 1200, 1.0, 0.35 * g)]
+    if stuff == 'cloth':   # (a muffled pat, the hooks and loops brushing)
+        return [NO(seed, 0.06, 'lowpass', 900 * hi, 200, 0.8, 1.3 * g), T('sine', 170 * hi, 95, 0.05, 0.4 * g), NO(seed + 1, 0.05, 'bandpass', 2600 * hi, 2000, 0.8, 0.3 * g, 0.006)] + crackle(seed + 2, 0.06, 160.0, 0.3 * g, 0.004, 3000.0)
+    out = knock(seed, g, of(stuff, hi), {'glass': (0.003, 7000.0, 5200.0, 0.3), 'metal': (0.006, 5200.0, 3600.0, 0.4), 'wood': (0.006, 2600.0, 1800.0, 0.5), 'sugar': (0.004, 6000.0, 4500.0, 0.6),
+                                           'ice': (0.007, 5600.0, 4200.0, 0.7)}.get(stuff, (0.005, 4200.0, 2900.0, 0.42)), 0.0, {'metal': 0.5, 'glass': 0.45}.get(stuff, 0.0))
+    if stuff == 'plastic': out.append(T('sine', 300 * hi, 180 * hi, 0.03, 0.2 * g))
+    elif stuff == 'sugar': out += crackle(seed + 1, 0.07, 90.0, 0.35 * g, 0.006, 5200.0)
+    elif stuff == 'shell': out += crackle(seed + 1, 0.06, 110.0, 0.4 * g, 0.003, 3300.0)
+    elif stuff == 'ice': out += crackle(seed + 1, 0.09, 90.0, 0.45 * g, 0.004, 5600.0)
+    elif stuff == 'glass': out.append(bloop(330 * hi, 560 * hi, 0.07, 0.16 * g, 0.012))   # (what is in it stirs)
+    elif stuff == 'magnet': out.append(knock(seed + 1, 0.35 * g, [(3600.0 * hi, 1.0, 0.03), (5400.0 * hi, 0.5, 0.016)], (0.003, 6000.0, 5000.0, 0.3), 0.011)[1])
+    elif stuff == 'metal': out.append(T('sine', 120 * hi, 80, 0.05, 0.25 * g))
+    return out
+def pieces(seed, stuff, n, first, last, g, lo=0.8, hi=1.5, ring=1.0, bounce=True):
+    """n bits of it coming down between first and last s, fewer and quieter as it goes, each hitting twice as it bounces"""
+    rng = random.Random(seed); out = []
+    for k in range(n):
+        d = first + (last - first) * rng.random() ** 1.5; a = g * rng.uniform(0.35, 1.0) * (1.0 - 0.65 * (d - first) / max(last - first, 0.01)); h = lo * (hi / lo) ** rng.random()
+        out.append(knock(0, a, of(stuff, h, 1.0, ring))[1]); out[-1] = (d, out[-1][1])
+        if bounce: gap = rng.uniform(0.05, 0.11); out.append((d + gap, [v * 0.42 for v in out[-1][1]]))
+    return out
+def rush(seed, dur, f0, f1, g, peak=0.45, q=0.9, d=0.0, hiss=0.25):
+    """a big thing swung or thrown: the air torn, loudest at peak (a share of dur), a hiss over it"""
+    v = lambda t: math.sin(math.pi * min(1.0, (t / dur) ** (math.log(0.5) / math.log(peak)))) ** 1.6
+    return [swept(seed, dur, 'bandpass', q, lambda t: f0 + (f1 - f0) * v(t), lambda t: g * v(t), d), swept(seed + 1, dur, 'highpass', 0.7, lambda t: 2.6 * (f0 + (f1 - f0) * v(t)), lambda t: hiss * g * v(t) ** 2, d)]
+def steam(seed, dur, g, rise=0.02, fall=0.5, f=2300.0, d=0.0, flut=0.0):
+    """steam let out: a wide hiss, its body lower, dying away (fall) and fluttering (flut a second)"""
+    e = fade(dur, rise, fall, 0.0, min(0.12, dur * 0.3)); w = (lambda t: 1.0 - 0.35 * (0.5 - 0.5 * math.cos(2 * math.pi * flut * t))) if flut else (lambda t: 1.0)
+    return [swept(seed, dur, 'bandpass', 0.55, lambda t: f * (0.75 + 0.45 * e(t)), lambda t: 1.5 * g * e(t) * w(t), d), swept(seed + 1, dur, 'highpass', 0.7, lambda t: 5200.0, lambda t: 0.55 * g * e(t) * w(t), d),
+            swept(seed + 2, dur, 'lowpass', 0.8, lambda t: 620.0, lambda t: 0.9 * g * e(t) * w(t), d)]
+def sizzle(seed, g, dur=0.45, wet=1.0):
+    """water, or an egg, on hot iron: it spits (bubbles bursting by the hundred), the hiss under them dying away"""
+    return [swept(seed, dur, 'highpass', 0.7, lambda t: 3600 + 900 * math.exp(-t / 0.1), lambda t: 0.5 * g * min(1.0, t / 0.012) * math.exp(-t / (0.35 * dur)) * min(1.0, (dur - t) / 0.06)),
+            swept(seed + 1, dur, 'bandpass', 0.9, lambda t: 1700.0, lambda t: 0.32 * g * wet * min(1.0, t / 0.01) * math.exp(-t / (0.25 * dur)) * min(1.0, (dur - t) / 0.06))] + crackle(seed + 2, dur * 0.95, 120.0, 0.42 * g, 0.0, 3000.0)
+def splat(seed, g, hi=1.0, n=26):
+    """something wet and soft thrown flat: the slap, the squelch under it, bits of it falling back"""
+    return [NO(seed, 0.028, 'bandpass', 2100 * hi, 1100 * hi, 0.8, 1.7 * g), NO(seed + 1, 0.11, 'lowpass', 900 * hi, 180, 0.8, 1.9 * g), T('sine', 210 * hi, 72, 0.09, 0.5 * g),
+            swept(seed + 2, 0.2, 'bandpass', 1.3, lambda t: (900 - 2200 * t) * hi, lambda t: 0.7 * g * math.exp(-t / 0.05) * (0.6 + 0.4 * math.sin(2 * math.pi * 46 * t)) * min(1.0, (0.2 - t) / 0.04), 0.02),
+            bubbles(seed + 3, n, lambda r: 0.03 + r.expovariate(1 / 0.05), 1.0, 4.5, 0.24 * g)]
+def drops(seed, g, at, hi=1.0):
+    """drops falling on something wet: each a tick and the bubble it lets go ringing up"""
+    out = []
+    for k, (d, a, f) in enumerate(at): out += [NO(seed + k, 0.006, 'highpass', 3800, 3000, 0.8, 0.5 * g * a, d), bloop(f * hi, f * 1.9 * hi, 0.05, 0.75 * g * a, d + 0.004)]
+    return out
+def bonk(seed, g, hi=1.0):
+    """a toy's head or belly run into you: hollow, round, no edge to it"""
+    return [T('sine', 330 * hi, 175 * hi, 0.11, 0.75 * g), struck(1.0, [(410 * hi, 1.0, 0.03), (905 * hi, 0.5, 0.016), (1650 * hi, 0.22, 0.008)], 0.16, 0.45 * g, 0.0, 0.001), NO(seed, 0.02, 'bandpass', 1500 * hi, 800, 0.9, 0.8 * g),
+            NO(seed + 1, 0.07, 'lowpass', 520, 140, 0.8, 0.8 * g)]
+def boing(seed, g, f0, f1, dur, rate=26.0):
+    """rubber let go: its note jumping up and sinking back, trembling as it settles"""
+    return [sung(dur, lambda t: (f1 + (f0 - f1) * math.exp(-t / (0.22 * dur))) * (1.0 + 0.07 * math.exp(-t / (0.5 * dur)) * math.sin(2 * math.pi * rate * t)), fade(dur, 0.004, 0.35 * dur), ((1.0, 0.55 * g), (2.0, 0.16 * g), (3.0, 0.07 * g))),
+            NO(seed, 0.015, 'bandpass', 1400, 800, 1.0, 0.5 * g)]
+def velcro(seed, dur, g, f0, f1, rate, rise=True):
+    """hooks and loops let go of each other: a tear made of hundreds of little snaps (rate a second), faster and higher as it goes"""
+    rng = random.Random(seed + 1); s = [rng.random() ** 2 for _ in range(int(dur * rate) + 3)]
+    def amp(t): x = t * rate; i = int(x); return g * (0.15 + 0.85 * s[i] * (1.0 - (x - i)) ** 1.5) * ((0.45 + 0.55 * t / dur) if rise else math.exp(-t / (0.4 * dur))) * min(1.0, t / 0.004, (dur - t) / 0.012)
+    return [swept(seed, dur, 'bandpass', 0.55, lambda t: f0 + (f1 - f0) * t / dur, lambda t: 1.6 * amp(t)), swept(seed + 2, dur, 'highpass', 0.7, lambda t: 5000.0, lambda t: 0.45 * amp(t))]
+def squawk(seed, g, f, dur, bend=0.8):
+    """a toy penguin's squeaker: a reed in a rubber beak"""
+    return [voice(dur, lambda t: f * (1.0 + 0.16 * math.exp(-t / 0.02) - (1.0 - bend) * (t / dur) ** 2) * (1.0 + 0.02 * math.sin(2 * math.pi * 38 * t)), fade(dur, 0.006, 0.6 * dur, 0.3 * dur), lambda t: [(980.0, 240.0, 1.0), (2300.0, 300.0, 0.7), (3700.0, 500.0, 0.35)], 0.0, 0.35, 7000.0),
+            NO(seed, dur * 0.7, 'bandpass', 2600, 2000, 1.2, 0.18 * g)] if g == 1.0 else [(d, [v * g for v in s]) for d, s in squawk(seed, 1.0, f, dur, bend)]
+def sneeze(seed, g):
+    """"에… 취!": the breath drawn in, up and up, and the whole of it let go"""
+    e = lambda t: [(560.0, 130.0, 1.0), (1900.0, 220.0, 0.55), (2700.0, 300.0, 0.3)]; u = lambda t: [(340.0 + 160.0 * t / 0.24, 110.0, 1.0), (2100.0 - 1000.0 * t / 0.24, 260.0, 0.45), (2900.0, 400.0, 0.2)]
+    return [voice(0.24, lambda t: 300.0 + 230.0 * (t / 0.24) ** 1.5, lambda t: 0.3 * g * min(1.0, t / 0.05) * min(1.0, (0.24 - t) / 0.03), e), swept(seed, 0.26, 'bandpass', 1.2, lambda t: 1300 + 3800 * t, lambda t: 0.3 * g * min(1.0, t / 0.12) * min(1.0, (0.26 - t) / 0.02)),
+            NO(seed + 1, 0.05, 'highpass', 3200, 2400, 0.7, 2.3 * g, 0.29), swept(seed + 2, 0.34, 'bandpass', 0.6, lambda t: 3600 * math.exp(-t / 0.12) + 700, lambda t: 1.9 * g * min(1.0, t / 0.006) * math.exp(-t / 0.075) * min(1.0, (0.34 - t) / 0.05), 0.3),
+            voice(0.26, lambda t: 500.0 * math.exp(-t / 0.2) + 90.0, lambda t: 0.5 * g * min(1.0, t / 0.01) * math.exp(-t / 0.09) * min(1.0, (0.26 - t) / 0.05), u, 0.31), T('sine', 170, 70, 0.1, 0.5 * g, 0.295)]
+def sniff(seed, g, d=0.0, dur=0.17):
+    """a nose taking it in"""
+    return [swept(seed, dur, 'bandpass', 1.6, lambda t: 1300 + 1900 * t / dur, lambda t: 1.2 * g * math.sin(math.pi * min(1.0, t / dur)) ** 0.8 * (0.8 + 0.2 * math.sin(2 * math.pi * 55 * t)), d), swept(seed + 1, dur, 'highpass', 0.8, lambda t: 4200.0, lambda t: 0.3 * g * (t / dur) * min(1.0, (dur - t) / 0.02), d)]
+def huh(seed, g, f, d, dur=0.17):
+    """one 'huh' of a big laugh out of a steel pot: the breath, the voice, the pot ringing with it"""
+    return [NO(seed, 0.05, 'bandpass', 1100, 700, 0.8, 0.9 * g, d), voice(dur, lambda t: f * (1.12 - 0.3 * t / dur), lambda t: 1.15 * g * min(1.0, t / 0.02) * math.exp(-t / 0.09) * min(1.0, (dur - t) / 0.04), lambda t: [(620.0, 130.0, 1.0), (1060.0, 170.0, 0.6), (2450.0, 300.0, 0.2)], d + 0.022, 0.7),
+            struck(1.0, [(212.0, 1.0, 0.09), (345.0, 0.6, 0.07), (690.0, 0.3, 0.05)], 0.3, 0.2 * g, d + 0.02, 0.006)]
+POT = [(168.0, 0.9, 0.34), (271.0, 0.8, 0.28), (433.0, 0.7, 0.22), (702.0, 0.55, 0.15), (1140.0, 0.4, 0.1), (1835.0, 0.3, 0.06), (2900.0, 0.2, 0.035)]   # the king: a big steel pot
+LID = [(395.0, 0.9, 0.5), (613.0, 0.7, 0.42), (988.0, 0.6, 0.32), (1494.0, 0.45, 0.22), (2230.0, 0.35, 0.14), (3310.0, 0.25, 0.08), (4700.0, 0.15, 0.05)]   # his lid: it rings longer
+PAN = [(296.0, 0.9, 0.42), (508.0, 0.75, 0.34), (871.0, 0.65, 0.25), (1333.0, 0.45, 0.17), (1985.0, 0.3, 0.1), (2890.0, 0.2, 0.06), (4100.0, 0.12, 0.035)]   # an iron frying pan
+def thud(seed, g, f0, f1, dur, low=700.0):
+    """the weight of it on the counter: felt more than heard"""
+    return [T('sine', f0, f1, dur, 0.95 * g), NO(seed, dur * 0.7, 'lowpass', low, 90, 0.8, 1.7 * g)]
+def creep(seed, g, dur, r0, r1, f0, f1):
+    """ice growing: its crackle quicker and quicker (r0 -> r1 a second), higher as it goes"""
+    rng = random.Random(seed); out = []; t = 0.0; k = 0
+    while True:
+        t += rng.expovariate(r0 * (r1 / r0) ** min(1.0, t / dur))
+        if t >= dur: return out
+        f = f0 * (f1 / f0) ** (t / dur) * rng.uniform(0.8, 1.25); a = g * rng.uniform(0.3, 1.0) * (0.4 + 0.6 * t / dur)
+        out.append(struck(f, [(1.0, 1.0, 0.006), (1.63, 0.5, 0.004)], 0.03, 0.4 * a, t, 0.0004)); k += 1
+        if k % 3 == 0: out.append(NO(seed + 20 + k, 0.004, 'highpass', 6000, 5000, 0.8, 0.5 * a, t))
+def warble(dur, f0, f1, rate, depth, g, d=0.0, rise=0.05, parts=((1.0, 1.0), (2.0, 0.3), (3.0, 0.1))):
+    """a flying saucer's hum: a tone sliding f0 -> f1 that wavers"""
+    return sung(dur, lambda t: f0 * (f1 / f0) ** (t / dur) * (1.0 + depth * math.sin(2 * math.pi * rate * t)), lambda t: g * min(1.0, t / rise, (dur - t) / 0.12), parts, d)
+def marimba(m, g, d=0.0, ring=1.0):
+    """a wooden bar with a tube under it: its note and the fourth and tenth over it"""
+    return struck(NOTE(m), [(1.0, 1.0, 0.16 * ring), (3.93, 0.3, 0.04 * ring), (9.6, 0.1, 0.012)], 0.7 * ring, 0.5 * g, d, 0.001)
+def takes(name, make, *hows):
+    """a sound in several takes: name, name__1, name__2..."""
+    return {name if k == 0 else '%s__%d' % (name, k): (lambda h=h: make(*h)) for k, h in enumerate(hows)}
+KITCHEN_FOES = {}
+for _k, _s in enumerate(['plastic', 'wood', 'sugar', 'china', 'metal', 'shell', 'jelly', 'ice', 'glass', 'magnet', 'cloth']):   # every hit: a knock of what it is made of
+    KITCHEN_FOES.update(takes('toy_k_hit_' + _s, jolt, *[(9000 + 10 * _k + 3 * _j, {'metal': 0.62, 'china': 0.8, 'glass': 0.7, 'jelly': 0.56, 'cloth': 0.62, 'sugar': 0.85, 'ice': 0.8, 'shell': 1.0}.get(_s, 0.95), _s, _h) for _j, _h in enumerate((1.0, 0.92, 1.09))]))
+KITCHEN_FOES.update({**takes('toy_k_whoosh', rush, (9120, 0.34, 260, 1250, 1.2), (9122, 0.31, 300, 1400, 1.15), (9124, 0.37, 240, 1120, 1.25)),
+    **takes('toy_k_bonk', bonk, (9130, 0.75), (9132, 0.75, 0.9), (9134, 0.72, 1.12)), **takes('toy_k_boing', boing, (9140, 0.7, 520, 190, 0.34), (9142, 0.7, 470, 175, 0.38, 22.0)),
+    **takes('toy_k_sizzle', sizzle, (9150, 0.62), (9160, 0.6, 0.5), (9170, 0.62, 0.4)), **takes('toy_k_splat', splat, (9180, 0.8), (9186, 0.78, 1.12), (9192, 0.82, 0.9)),
+    **takes('toy_k_drip', drops, (9200, 0.5, ((0.0, 1.0, 720), (0.09, 0.6, 930))), (9204, 0.5, ((0.0, 0.9, 850), (0.07, 0.7, 640), (0.16, 0.4, 1050))), (9208, 0.5, ((0.0, 1.0, 610), (0.12, 0.5, 880)))),
+    # a toy blown up from inside, or an arm drawn back: rubber stretching, air going in; tight at the end
+    'toy_k_swell': lambda: [sung(0.95, lambda t: 170 * 3.1 ** (t / 0.95) * (1.0 + 0.03 * math.sin(2 * math.pi * (9 + 14 * t) * t)), lambda t: 0.34 * (0.25 + 0.75 * t / 0.95) * min(1.0, t / 0.05, (0.95 - t) / 0.03), ((1.0, 1.0), (2.0, 0.35), (3.0, 0.15))),
+                            swept(9210, 0.95, 'bandpass', 1.0, lambda t: 700 + 1500 * t, lambda t: 0.5 * (0.2 + 0.8 * t / 0.95) * min(1.0, t / 0.06, (0.95 - t) / 0.03))] + creak(26, 95, 0.9, 0.2, 0.03, ((720.0, 1.0, 0.004), (1650.0, 0.5, 0.002))),
+    # let go of from above: its weight, and what it is made of rattling in it
+    'toy_k_drop': lambda: thud(9220, 0.6, 120, 58, 0.16) + knock(9222, 0.7, of('plastic', 0.7)) + knock(9223, 0.35, of('plastic', 0.9), d=0.1) + knock(9224, 0.2, of('plastic', 1.0), d=0.17),
+    'toy_k_achoo': lambda: sneeze(9230, 0.62), 'toy_k_sniff': lambda: sniff(9236, 0.5) + sniff(9238, 0.62, 0.22, 0.2),
+    # ---- 1 the Velcro fruit ----
+    **takes('toy_k_hop', lambda s, h: [T('sine', 250 * h, 470 * h, 0.05, 0.3), NO(s, 0.03, 'lowpass', 900, 260, 0.8, 0.8), NO(s + 1, 0.02, 'bandpass', 2300, 1700, 0.9, 0.16)], (9240, 1.0), (9242, 1.13), (9244, 0.89)),
+    # wound up to ram: a rubber toy squeezed
+    'toy_k_squeak': lambda: [voice(0.24, lambda t: 720 + 760 * math.sin(math.pi * min(1.0, t / 0.26)) ** 1.4, fade(0.24, 0.01, 0.2, 0.1, 0.05), lambda t: [(1500.0, 420.0, 0.34), (3100.0, 500.0, 0.17)], 0.0, 0.5, 8000.0), NO(9246, 0.2, 'highpass', 4200, 3600, 0.8, 0.09)],
+    'toy_k_rip': lambda: velcro(9250, 0.36, 1.0, 1700, 3900, 420.0) + [T('sine', 260, 130, 0.05, 0.4, 0.345), NO(9253, 0.02, 'bandpass', 1500, 900, 0.9, 0.9, 0.345)],
+    # its halves pressed together again: the clap of them, the hooks taking hold
+    'toy_k_stick': lambda: bonk(9256, 0.6, 1.15) + velcro(9260, 0.13, 0.75, 3600, 2200, 520.0, False),
+    **takes('toy_k_slice', lambda s, h: [swept(s, 0.1, 'highpass', 0.8, lambda t: 2200 + 42000 * t, lambda t: 1.1 * min(1.0, t / 0.02) * math.exp(-max(0.0, t - 0.05) / 0.015) * min(1.0, (0.1 - t) / 0.01)), NO(s + 1, 0.05, 'bandpass', 1700 * h, 900, 0.9, 1.4, 0.075),
+        bubbles(s + 2, 40, lambda r: 0.08 + r.expovariate(1 / 0.05), 0.8, 3.5, 0.2)] + knock(s + 3, 0.6, of('wood', 0.75 * h), d=0.2) + knock(s + 4, 0.42, of('wood', 0.86 * h), d=0.27) + [NO(s + 5, 0.05, 'lowpass', 600, 180, 0.8, 0.8, 0.2)], (9264, 1.0), (9272, 1.1)),
+    # ---- 2 the candy dispenser ----
+    **takes('toy_k_candy_load', lambda s, h: knock(s, 0.75, of('sugar', 0.8 * h)) + knock(s + 1, 0.55, of('plastic', 1.2 * h), d=0.018) + knock(s + 2, 0.25, of('sugar', 0.9 * h), d=0.06), (9280, 1.0), (9284, 1.12), (9288, 0.93)),
+    # its head tips back on its spring to fire: a ratchet of four teeth, the catch
+    'toy_k_candy_cock': lambda: [x for k in range(4) for x in knock(9292 + k, 0.45 + 0.1 * k, of('plastic', 1.25 + 0.08 * k), d=0.055 * k)] + knock(9297, 0.95, of('plastic', 0.85), d=0.25) + [T('sine', 640, 820, 0.2, 0.14, 0.26)],
+    **takes('toy_k_candy', lambda s, h: [T('sine', 720 * h, 260 * h, 0.055, 0.85), NO(s, 0.012, 'bandpass', 2600 * h, 1500, 1.0, 1.1), NO(s + 1, 0.07, 'highpass', 3600, 2600, 0.7, 0.18, 0.006), struck(1.0, [(1450.0 * h, 1.0, 0.012), (2900.0 * h, 0.4, 0.006)], 0.06, 0.22, 0.004, 0.0006)],
+        (9300, 1.0), (9302, 1.08), (9304, 0.93)),
+    # its tube splits and what was in it goes all over
+    **takes('toy_k_candy_break', lambda s, h: knock(s, 1.6, of('plastic', 0.8 * h), (0.02, 3000.0, 2000.0, 1.4)) + knock(s + 1, 1.0, of('plastic', 1.3 * h), (0.012, 4200.0, 3000.0, 0.9), 0.03) + thud(s + 2, 0.5, 150, 80, 0.12) + pieces(s + 3, 'sugar', 26, 0.08, 0.95, 0.5, 0.7, 1.15)
+        + pieces(s + 4, 'plastic', 5, 0.15, 0.6, 0.5, 0.8, 1.4), (9310, 1.0), (9316, 1.1)),
+    # ---- 3 the letters ----
+    # a magnet pulled off a steel door, and one snapping on
+    **takes('toy_k_magnet_off', lambda s, h: [NO(s, 0.006, 'highpass', 4600, 3600, 0.8, 0.6), T('sine', 300 * h, 760 * h, 0.05, 0.4, 0.004), struck(1.0, [(188.0, 0.8, 0.12), (347.0, 0.5, 0.08), (820.0, 0.3, 0.03)], 0.4, 0.3, 0.0, 0.002)], (9322, 1.0), (9324, 1.12)),
+    'toy_k_magnet_on': lambda: knock(9326, 1.15, of('magnet'), (0.006, 5000.0, 3600.0, 0.9)) + [struck(1.0, [(NOTE(67), 1.0, 0.11), (NOTE(67) * 2.76, 0.35, 0.05), (NOTE(67) * 5.4, 0.15, 0.02)], 0.5, 0.42, 0.002, 0.001), T('sine', 140, 88, 0.07, 0.35)],
+    # three of them called to make a word: three notes climbing over a hum; and what they do together, a chord (its pitch the word's: LivingFx.sfx)
+    'toy_k_word_call': lambda: [marimba(m, 0.7, d) for m, d in ((67, 0.0), (72, 0.13), (76, 0.26))] + [sung(0.75, lambda t: 98.0 * (1.0 + 0.004 * math.sin(2 * math.pi * 6 * t)), lambda t: 0.16 * min(1.0, t / 0.3) * min(1.0, (0.75 - t) / 0.25), ((1.0, 1.0), (2.0, 0.6), (3.0, 0.35), (4.0, 0.2)))],
+    'toy_k_word': lambda: [marimba(m, 0.62, 0.012 * i, 1.6) for i, m in enumerate((60, 67, 72, 76))] + [H('sawtooth', NOTE(m), NOTE(m), 0.75, 0.085, 0.0, 0.05, 0.4) for m in (48, 60, 67)] + [H('sine', NOTE(m), NOTE(m), 0.8, 0.1, 0.0, 0.04, 0.45) for m in (72, 76, 79)] + [NO(9330, 0.3, 'highpass', 5200, 4000, 0.7, 0.16)],
+    'toy_k_fireball': lambda: [swept(9332, 0.55, 'lowpass', 0.8, lambda t: 380 + 1900 * math.sin(math.pi * min(1.0, t / 0.5)) ** 0.7, lambda t: 1.5 * min(1.0, t / 0.03) * math.exp(-t / 0.17) * (0.85 + 0.15 * math.sin(2 * math.pi * 27 * t)) * min(1.0, (0.55 - t) / 0.08)), T('sine', 125, 52, 0.3, 0.75)]
+        + rush(9334, 0.45, 500, 1700, 0.5, 0.35) + crackle(9336, 0.45, 50.0, 0.25, 0.05, 2600.0),
+    # a fire hose of a word: the valve, the water under pressure for as long as it plays on you (1.35 s)
+    'toy_k_jet': lambda: [NO(9340, 0.06, 'bandpass', 1500, 2600, 0.8, 1.6), swept(9341, 1.5, 'bandpass', 0.55, lambda t: 1900 + 260 * math.sin(t * 41.0), lambda t: 1.0 * min(1.0, t / 0.05, (1.5 - t) / 0.2) * (0.85 + 0.15 * math.sin(2 * math.pi * 31 * t))),
+        swept(9342, 1.5, 'highpass', 0.7, lambda t: 4600.0, lambda t: 0.4 * min(1.0, t / 0.05, (1.5 - t) / 0.2)), swept(9343, 1.5, 'lowpass', 0.9, lambda t: 330.0, lambda t: 1.0 * min(1.0, t / 0.05, (1.5 - t) / 0.2)), bubbles(9344, 190, lambda r: 0.05 + 1.3 * r.random(), 1.2, 6.0, 0.13)],
+    # three letters as tall as you, down on the floor together
+    'toy_k_slam': lambda: thud(9350, 1.25, 84, 32, 0.55, 900.0) + knock(9352, 1.7, [(210.0, 1.0, 0.07), (486.0, 0.7, 0.045), (960.0, 0.45, 0.025), (1900.0, 0.25, 0.012)], (0.012, 2600.0, 1500.0, 1.2)) + knock(9353, 0.8, of('plastic', 0.55), d=0.045) + knock(9354, 0.55, of('plastic', 0.7), d=0.12)
+        + knock(9355, 0.35, of('plastic', 0.8), d=0.21) + pieces(9356, 'metal', 7, 0.1, 0.6, 0.13, 1.4, 2.8, 0.5),
+    'toy_k_pop': lambda: [NO(9360, 0.012, 'highpass', 1500, 900, 0.6, 3.0), NO(9361, 0.09, 'bandpass', 1700, 500, 0.7, 2.3), T('sine', 210, 58, 0.16, 1.1), swept(9362, 0.4, 'bandpass', 0.7, lambda t: 1500 - 1800 * t, lambda t: 0.6 * math.exp(-t / 0.09) * min(1.0, (0.4 - t) / 0.06), 0.02)] + crackle(9363, 0.5, 60.0, 0.3, 0.05, 4200.0),
+    # a word shot apart: the hum lets go and the letters clatter off
+    'toy_k_word_break': lambda: [sung(0.4, lambda t: 260 * math.exp(-t / 0.16) + 60, fade(0.4, 0.004, 0.14), ((1.0, 0.5), (2.0, 0.25), (3.0, 0.12)))] + knock(9366, 1.1, of('magnet', 0.8), (0.01, 3600.0, 2600.0, 0.9)) + knock(9367, 0.85, of('magnet', 1.0), d=0.06) + knock(9368, 0.8, of('magnet', 0.9), d=0.13)
+        + [marimba(m, 0.4, d, 0.6) for m, d in ((75, 0.0), (71, 0.07), (66, 0.14))],
+    # a letter snapped: thick plastic, then its round magnet dropping out, rolling round on its rim and lying down
+    **takes('toy_k_magnet_break', lambda s, h: knock(s, 1.7, of('plastic', 0.85 * h), (0.014, 3400.0, 2200.0, 1.3)) + knock(s + 1, 0.9, of('plastic', 1.25 * h), d=0.035) + [(d + 0.2, [v * 0.55 for v in w]) for d, w in euler(s + 2, 0.5, 14.0, 70.0, 1.6 * h)] + pieces(s + 9, 'plastic', 4, 0.1, 0.5, 0.45, 0.9, 1.6), (9370, 1.0), (9381, 0.92)),
+    # ---- 4 the washing-up saucers ----
+    'toy_k_ufo_up': lambda: [warble(0.7, 290, 660, 11.0, 0.05, 0.36, 0.0, 0.08), warble(0.6, 880, 1500, 13.0, 0.06, 0.07, 0.05)] + knock(9392, 0.4, of('china', 1.05, 1.0, 1.4)),
+    **takes('toy_k_pea', lambda s, h: [T('sine', 900 * h, 420 * h, 0.03, 0.6), NO(s, 0.008, 'bandpass', 2900 * h, 1900, 1.0, 0.7), NO(s + 1, 0.04, 'highpass', 4200, 3300, 0.7, 0.14, 0.004)], (9394, 1.0), (9396, 1.1), (9398, 0.92)),
+    **takes('toy_k_pea_hit', lambda s, h: [NO(s, 0.012, 'bandpass', 1900 * h, 1100, 1.0, 0.8), T('sine', 520 * h, 240, 0.03, 0.5)], (9400, 1.0), (9402, 1.15)),
+    # the light it lifts a toy with, and that light over you with the toy in it
+    'toy_k_beam': lambda: [warble(1.25, 150, 235, 8.0, 0.05, 0.3, 0.0, 0.25, ((1.0, 1.0), (2.0, 0.55), (3.0, 0.3), (4.0, 0.18))), warble(1.25, 1180, 1580, 7.0, 0.035, 0.08, 0.0, 0.3, ((1.0, 1.0), (1.5, 0.5)))],
+    'toy_k_beam_over': lambda: [warble(1.05, 940, 500, 6.0, 0.07, 0.24, 0.0, 0.06), warble(1.05, 470, 250, 6.0, 0.07, 0.16, 0.0, 0.06)],
+    # wet: it slips on the air (a wet finger round a plate, up and down), round and round faster as it comes down
+    'toy_k_slip': lambda: [voice(0.42, lambda t: 760 + 620 * math.sin(math.pi * t / 0.42), lambda t: 0.34 * min(1.0, t / 0.02, (0.42 - t) / 0.08) * (0.75 + 0.25 * math.sin(2 * math.pi * 44 * t)), lambda t: [(1700.0, 500.0, 1.0), (3300.0, 600.0, 0.5)], 0.0, 0.5, 8000.0), NO(9410, 0.16, 'bandpass', 1900, 800, 0.7, 1.4),
+        swept(9411, 1.45, 'bandpass', 1.1, lambda t: 620 + 420 * math.sin(2 * math.pi * (2.6 + 1.9 * t) * t), lambda t: 0.75 * (0.35 + 0.65 * (0.5 + 0.5 * math.sin(2 * math.pi * (2.6 + 1.9 * t) * t)) ** 2) * min(1.0, t / 0.2, (1.45 - t) / 0.15), 0.1),
+        sung(1.45, lambda t: 540 * math.exp(-t / 1.3) * (1.0 + 0.13 * math.sin(2 * math.pi * (2.6 + 1.9 * t) * t)), lambda t: 0.13 * min(1.0, t / 0.2, (1.45 - t) / 0.12), ((1.0, 1.0), (2.0, 0.3)), 0.1)],
+    # a plate and a cup, dropped
+    **takes('toy_k_crash', lambda s, h: knock(s, 1.8, of('china', 0.72 * h, 1.0, 1.2), (0.02, 4200.0, 2800.0, 1.9)) + knock(s + 1, 1.3, of('china', 1.1 * h), (0.014, 5200.0, 3800.0, 1.2), 0.028) + thud(s + 2, 0.5, 170, 90, 0.1) + pieces(s + 3, 'china', 17, 0.05, 0.8, 0.75, 0.8, 1.9)
+        + [NO(s + 4, 0.16, 'highpass', 3800, 3000, 0.7, 0.7, 0.01)], (9416, 1.0), (9422, 1.08)),
+    # ---- 5 the egg knights ----
+    **takes('toy_k_pan', lambda s, h: knock(s, 1.35, [(f * h, a, r) for f, a, r in PAN], (0.008, 3600.0, 2400.0, 0.8), 0.0, 1.5) + [T('sine', 150 * h, 95, 0.08, 0.5)], (9430, 1.0), (9432, 0.93)),
+    # a shot off the iron: it rings, and what it was goes off whining
+    **takes('toy_k_ricochet', lambda s, h: knock(s, 0.58, [(f * 1.25 * h, a, r * 0.5) for f, a, r in PAN], (0.005, 5600.0, 4000.0, 0.7), 0.0, 0.6) + [sung(0.3, lambda t: 3100 * h * math.exp(-t / 0.33), lambda t: 0.12 * math.sin(math.pi * min(1.0, t / 0.3)) ** 0.6 * math.exp(-t / 0.12), ((1.0, 1.0), (2.0, 0.25)), 0.015)], (9434, 1.0), (9436, 1.1), (9438, 0.91)),
+    **takes('toy_k_egg_crack', lambda s, h: [x for k, d in enumerate((0.0, 0.017, 0.041, 0.07)) for x in knock(s + k, (1.4, 1.0, 1.15, 0.7)[k], of('shell', (1.0, 1.2, 0.85, 1.35)[k] * h), (0.012, 3300.0, 2300.0, 1.1), d)] + crackle(s + 5, 0.2, 140.0, 0.6, 0.02, 3000.0)
+        + [(d + 0.1, w) for d, w in splat(s + 6, 0.42, 0.85, 20)], (9440, 1.0), (9450, 1.09)),
+    'toy_k_fire_hit': lambda: [swept(9460, 0.42, 'lowpass', 0.8, lambda t: 1900 * math.exp(-t / 0.13) + 260, lambda t: 1.6 * min(1.0, t / 0.008) * math.exp(-t / 0.1) * min(1.0, (0.42 - t) / 0.06)), T('sine', 150, 60, 0.16, 0.7)] + crackle(9461, 0.4, 70.0, 0.35, 0.02, 2600.0),
+    # ---- 6 the jelly bears ----
+    'toy_k_flop': lambda: thud(9470, 0.9, 118, 46, 0.3, 620.0) + [sung(0.55, lambda t: (92 + 70 * math.exp(-t / 0.05)) * (1.0 + 0.16 * math.exp(-t / 0.2) * math.sin(2 * math.pi * 13 * t)), fade(0.55, 0.004, 0.17), ((1.0, 0.6), (2.0, 0.22), (3.0, 0.1))), NO(9472, 0.05, 'bandpass', 1300, 600, 0.8, 1.8)] + [bubbles(9473, 26, lambda r: 0.05 + 0.3 * r.random(), 2.0, 7.0, 0.16)],
+    # all it had stuck in it, back out at once
+    'toy_k_spit': lambda: [T('sine', 170, 420, 0.07, 0.6), NO(9476, 0.09, 'bandpass', 1100, 2600, 0.8, 1.7)] + [x for k in range(7) for x in (T('sine', 620 + 60 * (k % 3), 240, 0.035, 0.5, 0.03 + 0.021 * k), NO(9477 + k, 0.012, 'bandpass', 2300, 1300, 1.0, 0.8, 0.03 + 0.021 * k))] + boing(9486, 0.4, 330, 150, 0.3),
+    **takes('toy_k_burst', lambda s, h: [T('sine', 330 * h, 68, 0.16, 1.0), NO(s, 0.02, 'bandpass', 1700, 1000, 0.8, 1.8)] + [(d + 0.03, w) for d, w in splat(s + 1, 0.6, 0.72 * h, 60)] + [(d + 0.16, w) for d, w in splat(s + 6, 0.28, 1.0 * h, 12)] + [(d + 0.29, w) for d, w in splat(s + 11, 0.17, 1.2 * h, 8)], (9490, 1.0), (9510, 1.1)),
+    # ---- 7 the pepper pots ----
+    'toy_k_uncap': lambda: [T('sine', 460, 930, 0.05, 0.55), NO(9530, 0.01, 'bandpass', 2300, 1500, 1.0, 0.9)] + knock(9531, 0.5, of('metal', 2.2, 1.0, 0.5), d=0.05),
+    # shaken upside down over you: the corns thrown to one end and the other, four times
+    'toy_k_shake': lambda: [x for k, (d, a) in enumerate(((0.0, 0.8), (0.135, 1.0), (0.275, 1.0), (0.41, 0.85))) for x in (NO(9534 + 2 * k, 0.07, 'bandpass', 5200, 3600, 0.8, 1.5 * a, d), knock(9535 + 2 * k, 0.5 * a, of('wood', 1.1 + 0.06 * (k % 2)), d=d + 0.012)[1])] + crackle(9544, 0.52, 260.0, 0.4, 0.0, 3800.0, False),
+    **takes('toy_k_pot_break', lambda s, h: knock(s, 1.5, of('wood', 0.8 * h), (0.02, 2600.0, 1600.0, 1.5)) + knock(s + 1, 1.0, of('china', 0.8 * h), (0.012, 3900.0, 2600.0, 0.8), 0.03) + thud(s + 2, 0.55, 150, 70, 0.13) + pieces(s + 3, 'wood', 6, 0.1, 0.6, 0.6, 0.8, 1.5) + pieces(s + 4, 'metal', 2, 0.14, 0.4, 0.5, 1.5, 2.2, 0.6)
+        + [x for k in range(3) for x in crackle(s + 5 + k, 0.7, 60.0, 0.4, 0.05 + 0.08 * k, 3000.0)], (9550, 1.0), (9560, 1.08)),
+    # pepper in the air catching fire: not a crack but a push, wide and soft, the dust burning after it
+    'toy_k_dustboom': lambda: [T('sine', 88, 27, 0.8, 1.7), NO(9570, 0.95, 'lowpass', 2300, 110, 0.8, 3.4), NO(9571, 0.35, 'bandpass', 900, 300, 0.7, 2.0, 0.01), swept(9572, 1.1, 'bandpass', 0.6, lambda t: 1500 * math.exp(-t / 0.3) + 350, lambda t: 1.1 * min(1.0, t / 0.05) * math.exp(-t / 0.27) * min(1.0, (1.1 - t) / 0.15))]
+        + crackle(9573, 0.95, 85.0, 0.42, 0.06, 2900.0),
+    # ---- 8 the ice penguins ----
+    **takes('toy_k_squawk', squawk, (9580, 0.44, 610, 0.2), (9581, 0.44, 700, 0.15, 0.7), (9582, 0.4, 560, 0.24, 0.9)),
+    **takes('toy_k_slide', lambda s, h: [swept(s, 1.15, 'bandpass', 0.8, lambda t: (1500 - 700 * t) * h, lambda t: 0.75 * min(1.0, t / 0.05) * math.exp(-t / 0.55) * (0.85 + 0.15 * math.sin(2 * math.pi * 17 * t)) * min(1.0, (1.15 - t) / 0.2)),
+        swept(s + 1, 1.15, 'highpass', 0.7, lambda t: 5600.0, lambda t: 0.2 * min(1.0, t / 0.05) * math.exp(-t / 0.4) * min(1.0, (1.15 - t) / 0.2)), sung(1.0, lambda t: 330 * h * math.exp(-t / 1.6), lambda t: 0.09 * min(1.0, t / 0.06) * math.exp(-t / 0.4) * min(1.0, (1.0 - t) / 0.2), ((1.0, 1.0), (2.1, 0.4)))], (9584, 1.0), (9586, 1.12)),
+    **takes('toy_k_iceland', lambda s, h: knock(s, 0.8, of('ice', 0.62 * h)) + knock(s + 1, 0.6, of('ice', 0.72 * h), d=0.035) + [NO(s + 2, 0.12, 'highpass', 4600, 3600, 0.7, 0.35, 0.03), T('sine', 180, 100, 0.05, 0.4)], (9588, 1.0), (9592, 1.12)),
+    # water on ice: it grows, creaking
+    'toy_k_freeze': lambda: creep(9600, 1.1, 0.75, 45.0, 190.0, 1900.0, 5200.0) + [struck(NOTE(m), [(1.0, 1.0, 0.14), (2.76, 0.4, 0.06), (5.4, 0.15, 0.02)], 0.5, 0.17, d, 0.004) for m, d in ((88, 0.12), (91, 0.3), (95, 0.47), (100, 0.62))] + creak(30, 60, 0.35, 0.3, 0.4, ((520.0, 1.0, 0.006), (1250.0, 0.5, 0.003))),
+    'toy_k_melt': lambda: steam(9640, 0.6, 0.32, 0.01, 0.16) + drops(9644, 0.5, ((0.12, 0.9, 700), (0.22, 0.7, 880), (0.31, 0.8, 620), (0.43, 0.5, 990), (0.55, 0.4, 760))) + [sung(0.45, lambda t: 2100 * math.exp(-t / 0.5), fade(0.45, 0.01, 0.15), ((1.0, 0.1), (1.5, 0.05)))],
+    **takes('toy_k_icebreak', lambda s, h: knock(s, 1.7, of('ice', 0.7 * h), (0.025, 4200.0, 2600.0, 2.0)) + knock(s + 1, 1.2, of('ice', 1.05 * h), (0.014, 5600.0, 4200.0, 1.2), 0.02) + thud(s + 2, 0.45, 190, 100, 0.08) + pieces(s + 3, 'ice', 24, 0.04, 0.75, 0.85, 0.45, 1.3) + crackle(s + 4, 0.5, 90.0, 0.5, 0.0, 5200.0), (9650, 1.0), (9656, 1.1)),
+    # ---- 9 the dipping birds ----
+    # its beak in the glass: four swallows
+    'toy_k_drink': lambda: [x for k, d in enumerate((0.0, 0.21, 0.4, 0.57)) for x in (bloop(165 + 14 * k, 340 + 34 * k, 0.12, 0.85 - 0.08 * k, d), NO(9660 + k, 0.03, 'bandpass', 900, 600, 0.9, 0.5, d), struck(1.0, [(1480.0 + 60 * k, 1.0, 0.03)], 0.15, 0.05, d + 0.02, 0.004))] + [bubbles(9665, 34, lambda r: 0.03 + 0.7 * r.random(), 1.0, 4.0, 0.16)],
+    # the red water going up its neck: the pipe's own note climbing as it fills
+    'toy_k_gurgle': lambda: [bubbles(9668, 60, lambda r: 0.02 + 0.93 * r.random() ** 0.8, 2.0, 8.0, 0.3, 0.0, 0.2), sung(1.0, lambda t: 210 + 520 * (t / 1.0) ** 2, lambda t: 0.26 * min(1.0, t / 0.1, (1.0 - t) / 0.05) * (0.55 + 0.45 * math.sin(2 * math.pi * (12 + 8 * t) * t)), ((1.0, 1.0), (3.0, 0.2)))]
+        + [bloop(190 + 45 * k, 330 + 80 * k, 0.09, 0.42, 0.1 + 0.15 * k) for k in range(6)],
+    'toy_k_peck': lambda: thud(9674, 0.85, 140, 62, 0.2, 900.0) + knock(9676, 1.7, [(310.0, 1.0, 0.04), (760.0, 0.7, 0.022), (1700.0, 0.45, 0.01), (3100.0, 0.25, 0.005)], (0.008, 3000.0, 2000.0, 1.3)) + [x for k, d in enumerate((0.05, 0.095, 0.135, 0.17, 0.2)) for x in [struck(1.0, of('glass', 1.05 + 0.02 * (k % 2), 1.0, 0.8), 0.4, 0.13 * 0.8 ** k, d, 0.001)]],
+    'toy_k_flick': lambda: rush(9680, 0.2, 700, 3000, 0.95, 0.5, 1.0) + drops(9683, 0.42, ((0.1, 0.9, 900), (0.135, 0.8, 1150), (0.17, 0.7, 780), (0.21, 0.6, 1300), (0.26, 0.5, 980))),
+    **takes('toy_k_glassbreak', lambda s, h: knock(s, 1.4, of('glass', 0.9 * h, 1.0, 0.5), (0.022, 5200.0, 3600.0, 2.0)) + pieces(s + 1, 'glass', 22, 0.01, 0.75, 0.6, 0.85, 1.8, 0.4) + [NO(s + 2, 0.22, 'highpass', 4600, 3600, 0.7, 0.8, 0.005)] + [(d + 0.05, w) for d, w in splat(s + 3, 0.34, 1.1, 40)], (9690, 1.0), (9698, 1.07)),
+    # ---- 10 the pressure cooker king ----
+    # asleep: a rattle drawn in, a whistle let out
+    'toy_k_snore': lambda: [swept(9710, 0.8, 'bandpass', 1.4, lambda t: 420 + 380 * t, lambda t: 1.0 * math.sin(math.pi * min(1.0, t / 0.8)) ** 0.8 * (0.25 + 0.75 * max(0.0, math.sin(2 * math.pi * (21 + 6 * t) * t)) ** 2)), sung(0.8, lambda t: 58 + 16 * t, lambda t: 0.2 * math.sin(math.pi * min(1.0, t / 0.8)), ((1.0, 1.0), (2.0, 0.7), (3.0, 0.5), (5.0, 0.3))),
+        swept(9711, 0.8, 'bandpass', 1.0, lambda t: 1500 - 500 * t, lambda t: 0.35 * math.sin(math.pi * min(1.0, t / 0.8)) ** 1.2, 0.95), sung(0.75, lambda t: 1180 - 260 * t + 14 * math.sin(2 * math.pi * 5.5 * t), lambda t: 0.11 * math.sin(math.pi * min(1.0, t / 0.75)) ** 1.3, ((1.0, 1.0), (2.0, 0.15)), 0.97)] + knock(9712, 0.3, [(f, a, r * 0.4) for f, a, r in LID], d=0.4),
+    # woken: the lid jumps and rattles down, he growls up out of the pot, steam out of the vent
+    'toy_k_kingup': lambda: knock(9714, 1.1, LID, (0.008, 3800.0, 2600.0, 0.7), 0.0, 1.2) + [x for k, d in enumerate((0.2, 0.33, 0.43, 0.5, 0.555)) for x in knock(9715 + k, 0.6 * 0.82 ** k, [(f * (1.0 + 0.02 * (k % 2)), a, r * 0.35) for f, a, r in LID], (0.005, 4200.0, 3000.0, 0.4), d)]
+        + [voice(0.85, lambda t: 62 + 62 * math.sin(math.pi * min(1.0, t / 0.85)) ** 1.2, lambda t: 1.0 * min(1.0, t / 0.12, (0.85 - t) / 0.2) * (0.72 + 0.28 * math.sin(2 * math.pi * 29 * t)), lambda t: [(330.0 + 380.0 * math.sin(math.pi * t / 0.85), 120.0, 1.0), (980.0, 200.0, 0.6), (2300.0, 350.0, 0.2)], 0.55, 0.6)]
+        + [(d + 0.95, w) for d, w in steam(9722, 0.6, 0.4, 0.02, 0.2)],
+    # the weight hopping on its vent: a tick of the steel and a spit of steam (faster and faster: KkCooker._rattle)
+    **takes('toy_k_rattle', lambda s, h: knock(s, 0.5, [(2150.0 * h, 1.0, 0.03), (3480.0 * h, 0.6, 0.02), (5200.0 * h, 0.35, 0.012), (960.0 * h, 0.4, 0.02)], (0.004, 5600.0, 4400.0, 0.4)) + [swept(s + 1, 0.11, 'highpass', 0.7, lambda t: 4300.0, lambda t: 0.6 * min(1.0, t / 0.006) * math.exp(-t / 0.028) * min(1.0, (0.11 - t) / 0.02), 0.006)], (9726, 1.0), (9728, 1.07), (9730, 0.94)),
+    # full: the whistle, up and up for as long as he takes to go off (1.6 s)
+    'toy_k_whistle': lambda: [sung(1.62, lambda t: 1250 + 1050 * (1.0 - math.exp(-t / 0.35)) + 170 * t + 16 * math.sin(2 * math.pi * 23 * t), lambda t: 0.33 * min(1.0, t / 0.12) * (0.45 + 0.55 * t / 1.6) * min(1.0, (1.62 - t) / 0.03), ((1.0, 1.0), (1.5, 0.34), (2.0, 0.22), (3.0, 0.08))),
+        swept(9734, 1.62, 'bandpass', 1.6, lambda t: 2400 + 900 * t, lambda t: 0.4 * min(1.0, t / 0.15) * (0.3 + 0.7 * t / 1.6) * min(1.0, (1.62 - t) / 0.03)), swept(9735, 1.62, 'lowpass', 0.9, lambda t: 260.0, lambda t: 0.9 * (t / 1.62) ** 2 * (0.6 + 0.4 * math.sin(2 * math.pi * 15 * t)) * min(1.0, (1.62 - t) / 0.03))],
+    'toy_k_blow': lambda: [T('sine', 96, 30, 0.6, 1.6), NO(9740, 0.08, 'highpass', 900, 700, 0.6, 2.4), NO(9741, 0.6, 'lowpass', 1500, 110, 0.8, 2.6)] + steam(9742, 1.75, 1.15, 0.012, 0.5, 2100.0) + [struck(1.0, POT, 1.4, 0.35, 0.0, 0.002)],
+    # his mouth: the air drawn in, then steam for as long as it lasts (1.3 s)
+    'toy_k_suck': lambda: [swept(9748, 0.95, 'bandpass', 1.3, lambda t: 380 + 1500 * (t / 0.95) ** 1.6, lambda t: 1.35 * (t / 0.95) ** 1.3 * min(1.0, (0.95 - t) / 0.03)), swept(9749, 0.95, 'highpass', 0.8, lambda t: 3600.0, lambda t: 0.25 * (t / 0.95) ** 2 * min(1.0, (0.95 - t) / 0.03)), sung(0.95, lambda t: 105 + 65 * t, lambda t: 0.22 * (t / 0.95) * min(1.0, (0.95 - t) / 0.04), ((1.0, 1.0), (2.0, 0.5), (3.0, 0.3)))],
+    'toy_k_steam': lambda: steam(9752, 1.5, 0.95, 0.03, 0.75, 1900.0, 0.0, 13.0) + [sung(1.4, lambda t: 88.0, lambda t: 0.25 * min(1.0, t / 0.05) * math.exp(-t / 0.6) * min(1.0, (1.4 - t) / 0.2), ((1.0, 1.0), (2.0, 0.6), (3.0, 0.4)))],
+    # an oven mitt as big as you, flat on the counter
+    'toy_k_smack': lambda: thud(9758, 1.15, 104, 44, 0.32, 820.0) + [NO(9760, 0.045, 'bandpass', 1050, 480, 0.8, 2.6), NO(9761, 0.14, 'bandpass', 2300, 1500, 0.7, 0.5, 0.01)] + pieces(9762, 'metal', 6, 0.08, 0.45, 0.16, 1.3, 2.6, 0.5),
+    'toy_k_stomp': lambda: thud(9766, 1.5, 76, 28, 0.6, 760.0) + [struck(1.0, POT, 1.3, 0.75, 0.0, 0.0015), NO(9768, 0.02, 'bandpass', 1700, 900, 0.8, 1.6)] + knock(9769, 0.55, [(f, a, r * 0.4) for f, a, r in LID], d=0.09) + knock(9770, 0.35, [(f * 1.02, a, r * 0.35) for f, a, r in LID], d=0.19) + pieces(9771, 'china', 6, 0.1, 0.6, 0.14, 0.8, 1.6),
+    # the paddle into the rice, and a ball of it thrown
+    'toy_k_scoop': lambda: [swept(9776, 0.4, 'bandpass', 1.4, lambda t: 700 + 900 * math.sin(math.pi * t / 0.4), lambda t: 1.1 * math.sin(math.pi * t / 0.4) ** 0.8 * (0.65 + 0.35 * math.sin(2 * math.pi * 33 * t))), bubbles(9777, 40, lambda r: 0.05 + 0.3 * r.random(), 1.5, 5.0, 0.2)] + knock(9778, 0.75, of('wood', 0.85), d=0.02) + knock(9779, 0.9, of('wood', 1.0), d=0.42),
+    **takes('toy_k_ricethrow', lambda s, h: rush(s, 0.2, 420 * h, 1500 * h, 1.1, 0.35) + [T('sine', 190 * h, 330 * h, 0.05, 0.4), NO(s + 2, 0.025, 'bandpass', 1300, 800, 0.9, 0.9)], (9784, 1.0), (9788, 1.12)),
+    # cooled: the catch goes and the lid is thrown up, ringing, on a cloud of steam; it rocks there. And down again, shut
+    'toy_k_lidopen': lambda: knock(9792, 1.4, [(520.0, 1.0, 0.03), (1340.0, 0.7, 0.018), (2700.0, 0.4, 0.01)], (0.008, 4000.0, 2600.0, 1.0)) + [struck(1.0, LID, 1.7, 0.62, 0.03, 0.002), T('sine', 180, 430, 0.18, 0.5, 0.03)] + [(d + 0.03, w) for d, w in steam(9794, 1.1, 0.8, 0.02, 0.3)]
+        + [x for k, d in enumerate((0.34, 0.52, 0.66, 0.76)) for x in knock(9797 + k, 0.4 * 0.8 ** k, [(f * 1.01, a, r * 0.3) for f, a, r in LID], (0.004, 4200.0, 3000.0, 0.3), d)],
+    'toy_k_lidshut': lambda: thud(9804, 0.8, 130, 60, 0.22, 800.0) + knock(9806, 1.5, [(f * 0.97, a, r * 0.45) for f, a, r in LID], (0.01, 3200.0, 2000.0, 1.2)) + [struck(1.0, POT, 0.8, 0.4, 0.0, 0.002)] + knock(9807, 0.9, [(610.0, 1.0, 0.025), (1500.0, 0.6, 0.014), (3000.0, 0.35, 0.008)], (0.006, 4200.0, 3000.0, 0.8), 0.13),
+    # pleased with himself (he has hit you): five of them, lower as he runs out of breath, the lid jigging
+    'toy_k_kinglaugh': lambda: [x for k in range(5) for x in huh(9812 + 2 * k, 0.75 - 0.06 * k, 118 - 6 * k, 0.185 * k)] + [x for k in range(4) for x in knock(9824 + k, 0.2, [(f * 1.6, a, r * 0.15) for f, a, r in LID], (0.003, 5000.0, 4000.0, 0.15), 0.1 + 0.185 * k)],
+    # and gone: the pot bursts, steam and rice to the ceiling; the crown and the weight come down last of all
+    'toy_k_kingboom': lambda: [T('sine', 74, 22, 1.3, 2.1), T('sine', 150, 40, 0.35, 1.2), NO(9830, 0.03, 'highpass', 900, 600, 0.6, 3.2), NO(9831, 1.3, 'lowpass', 3800, 90, 0.8, 4.4), NO(9832, 0.4, 'bandpass', 1100, 350, 0.7, 2.6, 0.01), struck(1.0, POT, 2.0, 0.9, 0.0, 0.001), struck(1.0, [(f * 0.9, a, r) for f, a, r in LID], 2.0, 0.55, 0.04, 0.001)]
+        + steam(9833, 2.0, 0.85, 0.05, 0.6) + crackle(9836, 1.7, 70.0, 0.4, 0.25, 2400.0) + pieces(9837, 'metal', 5, 0.9, 1.9, 0.75, 0.9, 1.9, 0.9) + [(d + 1.55, w) for d, w in euler(9838, 0.7, 12.0, 60.0, 1.3)],
+})
+SOUNDS.update(KITCHEN_FOES)
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]
 for name in only:

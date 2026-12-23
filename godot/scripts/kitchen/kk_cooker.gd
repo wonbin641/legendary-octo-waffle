@@ -107,7 +107,7 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 			if not KitchenFoes.due(e): KitchenFoes.turn(e, face_yaw, 2.2, dt); return
 			if not bool(k.did):
 				k.did = true; LivingFx.sfx_near("toy_k_smack", e.pos, 1.0); KitchenFoes.note("smack")
-				if dist < float(SMACK.far) + 0.4 and absf(t.player.pos.y - e.pos.y) < 2.6 and KitchenFoes.faces(e, to, float(SMACK.half) + 0.1): KitchenFoes.hit_you(e, SMACK.dmg, e.pos, SMACK.kb); KitchenFoes.note("smacked"); k.laugh = 0.9
+				if dist < float(SMACK.far) + 0.4 and absf(t.player.pos.y - e.pos.y) < 2.6 and KitchenFoes.faces(e, to, float(SMACK.half) + 0.1): KitchenFoes.hit_you(e, SMACK.dmg, e.pos, SMACK.kb); KitchenFoes.note("smacked"); _laugh(e, 0.9)
 			if now > float(k.strike) + float(SMACK.after): KitchenFoes.done(e, float(SMACK.rest) * hurry(e))
 			return
 		"breath":
@@ -166,8 +166,10 @@ static func _blow(t: ToyFoes, e: Enemies.Foe) -> void:
 	for i in 12: KitchenHaze.puff(_vent(e), Vector3(KitchenHaze._r(-2.0, 2.0), KitchenHaze._r(7.0, 14.0), KitchenHaze._r(-2.0, 2.0)), KitchenHaze._r(0.9, 1.5), 0.7, 3.4, Color(0.97, 0.98, 1.0, 0.5), -0.6, 1.6)
 	var you := KitchenFoes.you(); var o := you - c
 	if Vector2(o.x, o.z).length() < float(BLOW.r) + 0.3 and absf(o.y) < 6.0:
-		if _open_to(e.pos + Vector3(0.0, 1.0, 0.0), t.player.pos + Vector3(0.0, 0.9, 0.0)): KitchenFoes.hit_you(e, BLOW.dmg, e.pos, BLOW.kb); KitchenFoes.note("scalded"); k.laugh = 1.2
+		if _open_to(e.pos + Vector3(0.0, 1.0, 0.0), t.player.pos + Vector3(0.0, 0.9, 0.0)): KitchenFoes.hit_you(e, BLOW.dmg, e.pos, BLOW.kb); KitchenFoes.note("scalded"); _laugh(e, 1.2)
 		else: KitchenFoes.note("behind cover")
+## he has got you: he laughs, his lid jigging
+static func _laugh(e: Enemies.Foe, secs: float) -> void: e.k.laugh = secs; LivingFx.sfx_near("toy_k_kinglaugh", e.pos, 0.9, 1.2)
 static func _open_to(a: Vector3, b: Vector3) -> bool: return Phys.line_of_sight(a, b)
 ## its breath: a cone of steam out of its mouth, turning after you slowly
 static func _breathe(_t: ToyFoes, e: Enemies.Foe, dist: float, to: Vector2) -> void:
@@ -187,7 +189,7 @@ static func _air(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 	KitchenFoes.note("stomp")
 	if KitchenFoes.reaches(e.pos, STOMP.r, 1.0): KitchenFoes.hit_you(e, STOMP.dmg, e.pos, 9.0); KitchenFoes.note("stomped")
 	KitchenFoes.done(e, float(STOMP.rest) * hurry(e))
-	if t.player.hp <= 0.0: k.laugh = 1.5
+	if t.player.hp <= 0.0: _laugh(e, 1.5)
 ## rice balls off its paddle, one after the other: the first where you will be, the rest round you, each with its ring
 static func _throw(t: ToyFoes, e: Enemies.Foe) -> void:
 	var k := e.k; var now := KitchenFoes.now()
