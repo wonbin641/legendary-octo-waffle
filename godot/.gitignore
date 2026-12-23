@@ -4,11 +4,22 @@
 # importer, YardUltra.normal) and its colour pictures go in as lossy WebP; a fresh clone would take them in as plain
 # textures, and stage 1 would not build (tools/stage1_ultra/pack.py)
 !art/stage1/*.import
+# (1.100.1) the music's: the number (uid) in each of these is made from the song as it was when Godot first took it in, so a song made
+# again since has another one in a fresh clone; and GitHub's machine has to make the very files that were tested (tools/release/release.sh)
+!music/*.import
+# (1.101.0) the fonts' keep their numbers likewise: a font gets new letters now and then, and one taken in before the change keeps its
+# old number (uid) here while a fresh clone gives it a new one (1.101.0's first run on GitHub's machine made other files for that)
+!fonts/*.import
 # (1.98.0) the rhino's two pictures likewise: lossy, with mipmaps
 !art/rhino/*.import
 # (1.99.0) and the zebra's three
 !art/zebra/*.import
+# (1.100.0) stage 4's drone's three pictures likewise
+!art/drone/*.import
+# (1.100.0) and stage 1's old man's two
+!art/elder/*.import
 # (다음 버전) the Vulcan's pictures likewise
 !art/vulcan/*.import
 # (다음 버전) the AN-2's likewise: its charts must not be mixed down (no mipmaps, lossless)
 !art/an2/*.import
+# (다음 버전) and the two drones' likewise

@@ -388,8 +388,8 @@ func _rings(dt: float) -> void:
 			if not g.hit and float(g.prev) - float(STOMP.band) < d + Player.R and r > d - Player.R:
 				var gy := Phys.ground_at(P.pos.x, P.pos.y + 0.5, P.pos.z, Player.R * 0.5)
 				if P.grounded or P.pos.y - gy < float(STOMP.hop):
-					g.hit = true; P.hurt(float(g.dmg), Vector3(c.x, P.pos.y + 0.3, c.z), "body")
-					P.vel.y = maxf(P.vel.y, float(STOMP.toss)); P.grounded = false; P.shake = maxf(P.shake, 0.7)
+					g.hit = true; var by := Vector3(c.x, P.pos.y + 0.3, c.z)
+					if not P.slip(by): P.hurt(float(g.dmg), by, "body", true); P.vel.y = maxf(P.vel.y, float(STOMP.toss)); P.grounded = false; P.shake = maxf(P.shake, 0.7)
 		if R.fx and randf() < dt * (18.0 if g.big else 12.0):   # dust thrown up where it runs
 			var a := randf() * TAU; var q := Vector3(c.x + cos(a) * r, 0.0, c.z + sin(a) * r)
 			if q.x > H[0] + 0.5 and q.x < H[2] - 0.5 and q.z > H[1] + 0.5 and q.z < H[3] - 0.5: q.y = Ship.hall_floor(q.x, q.z) + 0.25; R.fx.puff(q, 1, 0.4, 0.9)
@@ -616,8 +616,8 @@ func _attack(e: Enemies.Foe, dt: float, dist: float) -> void:
 		"dash":
 			var P = R.player
 			if not k.hit and e.pos.distance_to(P.pos + Vector3(0, 0.9, 0)) < 3.6:
-				k.hit = true; P.hurt(float(FLY.bump), e.pos, "body"); var push: Vector3 = ((P.pos + Vector3(0, 0.9, 0)) - e.pos).normalized()
-				P.vel += push * 9.0; P.shake = maxf(P.shake, 0.5); Snd.play("mite_bump", 1.0, e.pos)
+				k.hit = true; var push: Vector3 = ((P.pos + Vector3(0, 0.9, 0)) - e.pos).normalized()
+				if not P.slip(e.pos): P.hurt(float(FLY.bump), e.pos, "body", true); P.vel += push * 9.0; P.shake = maxf(P.shake, 0.5); Snd.play("mite_bump", 1.0, e.pos)
 			if float(k.t) >= 1.2: k.mode = "fly"; k.cd = rnd(FLY.cd[0], FLY.cd[1]); k.v = (k.v as Vector3) * 0.3
 		_:
 			k.cd = float(k.cd) - dt
@@ -738,7 +738,8 @@ func baby(e: Enemies.Foe, dt: float, dist: float, to: Vector2) -> void:
 	(B.body as Node3D).position.y = 0.42 + absf(sin(e.walk * 2.0)) * 0.04
 	k.bite = float(k.bite) - dt
 	if dist < float(BABIES.reach) and absf(R.player.pos.y - e.pos.y) < 1.4 and float(k.bite) <= 0.0:
-		k.bite = float(BABIES.every); R.player.hurt(float(BABIES.bite) * e.dmg_mul, e.pos, "body"); Snd.play("mite_bite", 1.0, e.pos)
+		k.bite = float(BABIES.every)
+		if not R.player.slip(e.pos): R.player.hurt(float(BABIES.bite) * e.dmg_mul, e.pos, "body", true); Snd.play("mite_bite", 1.0, e.pos)
 		(B.body as Node3D).position.z = 0.15
 
 # ================= what flies, each frame (Robots.tick) =================
@@ -777,8 +778,9 @@ func tick(dt: float) -> void:
 		if t.has("w"):   # (a big spiral's: its whole wave turning about its middle line as it comes, 1.57.0)
 			var q := Quaternion(t.ax as Vector3, float(t.w) * dt); t.p = (t.o as Vector3) + q * ((t.p as Vector3) - (t.o as Vector3)); t.v = q * (t.v as Vector3)
 		var p2: Vector3 = t.p + (t.v as Vector3) * dt; t.p = p2
-		if P != null and Robots.seg_dist(p2, p2, P.pos + Vector3(0, 0.2, 0), P.pos + Vector3(0, Player.HEIGHT, 0)) < float(STAR.r) + Player.R:
-			P.hurt(float(STAR.dmg), p2, "body"); stars.remove_at(i); Snd.play("mite_star_hit", 0.8, p2); continue
+		if P != null and not t.has("past") and Robots.seg_dist(p2, p2, P.pos + Vector3(0, 0.2, 0), P.pos + Vector3(0, Player.HEIGHT, 0)) < float(STAR.r) + Player.R:
+			if P.slip(p2): t["past"] = true   # (slipped: it goes on past you)
+			else: P.hurt(float(STAR.dmg), p2, "body", true); stars.remove_at(i); Snd.play("mite_star_hit", 0.8, p2); continue
 		if float(t.life) <= 0.0 or Phys.collide_at(p2.x, p2.y - 0.15, p2.z, 0.15, 0.3) != null or p2.y < Phys.floor_y(p2.x, p2.z):
 			if R.fx and float(t.life) > 0.0: R.fx.sparks(p2, 3, [t.c.r, t.c.g, t.c.b], 2.0)
 			stars.remove_at(i)

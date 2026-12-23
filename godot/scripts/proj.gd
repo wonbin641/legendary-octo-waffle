@@ -20,9 +20,12 @@ func _mesh(scale_: Vector3, color: String) -> MeshInstance3D:
 ## the 40 mm grenade: arcs, arms after 8 m, explodes on impact. In the toy room it is the slingshot's bouncy ball: swirled
 ## pink, purple, teal and blue, spinning as it flies (no smoke behind it: a rainbow, _rainbow), and it boings off what it
 ## meets before it is armed
-func grenade(from: Vector3, dir: Vector3, W: Dictionary) -> void:
+## (straight: through the elf's scope, to what is under its cross: fast, and nothing pulls it down)
+const STRAIGHT := 180.0
+func grenade(from: Vector3, dir: Vector3, W: Dictionary, straight := false) -> void:
 	var m := _mesh(Vector3.ONE * 0.05, "3d4430")
 	var g := {"kind": "grenade", "pos": from, "src": from, "vel": dir * 40.0, "dmg": float(W.dmg), "radius": float(W.splash), "life": 6.0, "bounced": false, "m": m}
+	if straight: g.vel = dir * STRAIGHT; g.flat = true; g.life = FarScope.REACH / STRAIGHT
 	if Store.is_toy(stage):
 		m.material_override = SlingArt.ball_mat(false); (m.mesh as SphereMesh).radial_segments = 16; (m.mesh as SphereMesh).rings = 10; m.scale = Vector3.ONE * (0.05 * BALL_FROM)
 		g.trail = _rainbow(from)
@@ -36,10 +39,10 @@ func flask(from: Vector3, vel: Vector3, W: Dictionary) -> void:
 ## the guided rocket: a short straight boost, then it steers after the enemy it locked when fired (at most 3 rad a second).
 ## In the toy room it is the bottle launcher's rocket (BottleArt, the moving picture's): red paper painted with flames, a red
 ## nose, three fins, turning slowly as it flies, fire and smoke behind it (Fx.rocket_trail); it bursts into a peony
-func rocket(from: Vector3, dir: Vector3, W: Dictionary, target) -> void:
+func rocket(from: Vector3, dir: Vector3, W: Dictionary, target, far := false) -> void:   # (far: through the elf's scope: it burns on as far as there is anything to hit)
 	var m := _mesh(Vector3(0.055, 0.055, 0.32), "59603f")
 	var r := {"kind": "rocket", "pos": from, "src": from, "speed": 24.0, "vel": dir * 24.0, "dmg": float(W.dmg), "radius": float(W.splash), "splash_dmg": float(W.get("splashDmg", W.dmg * 0.5)),
-		"life": 7.0, "age": 0.0, "target": target, "m": m}
+		"life": 7.0 if not far else FarScope.REACH / 58.0, "age": 0.0, "target": target, "m": m}
 	if Store.is_toy(stage):
 		m.mesh = BottleArt.flying_mesh(); m.material_override = BottleArt.mat(false); m.scale = Vector3.ONE * BottleArt.FLY_SCALE; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		r.tail = from - dir * TAIL
@@ -53,14 +56,18 @@ const ROLL := 7.0                                     # (...and how fast it turn
 ## (one of our soldiers': it hits the room's toys, and a trap on the train's track)
 var _bullet_box: BoxMesh = null
 ## gun: what fired it, where that shows on whom it hits ("shotgun": stage 5's pump water gun soaks them)
-func bullet(from: Vector3, target: Vector3, speed: float, dmg: float, spread_r: float, team := "them", gun := "") -> void:
+## seen_at: where its flash and its streak are seen to leave, if not where it sets off from (stage 1's old man (1.100.0): the
+## end of the pistol in his hands); the streak is on the round's own way SEEN_ON metres on. Only what is seen: where the round is, and what it hits, stay its own
+const SEEN_ON := 9.0
+func bullet(from: Vector3, target: Vector3, speed: float, dmg: float, spread_r: float, team := "them", gun := "", seen_at = null) -> void:
 	var v := Vector3(target.x + randf_range(-1, 1) * spread_r - from.x, target.y + randf_range(-0.7, 0.7) * spread_r - from.y, target.z + randf_range(-1, 1) * spread_r - from.z).normalized() * speed
 	if _bullet_box == null: _bullet_box = BoxMesh.new(); _bullet_box.size = Vector3(0.03, 0.03, 0.55)   # (one mesh for every bullet)
 	var m := MeshInstance3D.new(); m.mesh = _bullet_box; m.material_override = _ally_mat() if team == "us" else _bullet_mat(); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
 	if gun == "blaster": m.mesh = _bolt_mesh(); m.material_override = _bolt_mat(team == "us")   # (a wind-up robot's: a green bolt of light, the film's; one of ours, blue)
 	m.look_at_from_position(from, from + v, Vector3.UP if absf(v.normalized().y) < 0.99 else Vector3.RIGHT)
 	list.push_back({"kind": "bullet", "pos": from, "src": from, "vel": v, "dmg": dmg, "life": 2.0, "whiz": false, "m": m, "team": team, "gun": gun})
-	if fx and not Store.is_toy(stage): fx.glow(from, Vector3.ZERO, 0.08, 0.45, 0.1, Color(1, 0.8, 0.5, 0.9))   # the flash at his muzzle
+	if seen_at != null: list[-1].off = (seen_at as Vector3) - from; m.position = seen_at
+	if fx and not Store.is_toy(stage): fx.glow(from if seen_at == null else seen_at, Vector3.ZERO, 0.08, 0.45, 0.1, Color(1, 0.8, 0.5, 0.9))   # the flash at his muzzle
 
 ## a wind-up robot's blaster bolt (stage 5, the film's): longer and thicker than a round, bright green, through what is in front
 var _bolt_box: BoxMesh = null
@@ -196,7 +203,7 @@ func _rocket_hit(p: Dictionary, e) -> void:
 	if tm != null and tm.mode.blast(c, p.radius, p.dmg, p.splash_dmg, "you") and hitmark.is_valid() and e == null: hitmark.call(false, false)   # (the rush's robots and fortresses)
 	# the blast does not spare you either: 35-100% of 500 inside 6 m, nothing through a wall
 	var body := Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z); var pd := c.distance_to(body); var pr: float = p.radius + Player.R
-	if pd < pr and Phys.line_of_sight(c, body): player.hurt(roundf(p.splash_dmg * (0.35 + 0.65 * (1.0 - pd / pr))), c, "body")
+	if pd < pr and Phys.line_of_sight(c, body): player.hurt(roundf(p.splash_dmg * (0.35 + 0.65 * (1.0 - pd / pr))), c, "body", true)
 
 func _explode(p: Dictionary) -> void:
 	var c: Vector3 = p.pos
@@ -216,7 +223,7 @@ func _explode(p: Dictionary) -> void:
 	_crates_near(c, p.radius)
 	if tm != null and tm.mode.blast(c, p.radius, p.dmg, p.dmg, "you") and hitmark.is_valid(): hitmark.call(false, false)   # (the rush's robots and fortresses)
 	var d := c.distance_to(Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z))
-	if d < p.radius and stage == 1: player.hurt(p.dmg * 0.35 * (1.0 - d / p.radius), c, "body")
+	if d < p.radius and stage == 1: player.hurt(p.dmg * 0.35 * (1.0 - d / p.radius), c, "body", true)
 
 func update(dt: float) -> void:
 	clock += dt
@@ -314,10 +321,12 @@ func update(dt: float) -> void:
 				p.pos += p.vel * (dt / steps)
 				if not mine:
 					var py := clampf(p.pos.y, hy0, hy1); var dd := Vector3(p.pos.x - player.pos.x, p.pos.y - py, p.pos.z - player.pos.z).length()
-					if dd < 0.4 and not player.out:
-						player.hurt(p.dmg, p.src, "head" if py - player.pos.y > 1.42 else "body"); dead = true
-						if p.gun == "shotgun" and on_wet.is_valid(): on_wet.call()
-						break
+					if dd < 0.4 and not player.out and not p.has("past"):
+						if player.slip(p.src): p["past"] = true; p.whiz = true   # (slipped: it flies on past you)
+						else:
+							player.hurt(p.dmg, p.src, "head" if py - player.pos.y > 1.42 else "body", true); dead = true
+							if p.gun == "shotgun" and on_wet.is_valid(): on_wet.call()
+							break
 					if not p.whiz and dd < 1.5: p.whiz = true; Snd.play("whiz", 1.0, p.pos)
 					if pal != null and pal.takes(p.pos): pal.hurt(p.dmg, p.src); dead = true; break
 				for u in near:
@@ -329,12 +338,15 @@ func update(dt: float) -> void:
 					if wall != null and wall.ref is Dictionary and (wall.ref as Dictionary).has("struck"): (wall.ref.struck as Callable).call(p.dmg, p.pos, str(p.team), false)   # (the rush's robots and fortresses: the other side's)
 					if fx: fx.sparks(p.pos, 3, [0.5, 0.75, 1.0] if mine else [1.0, 0.8, 0.5], 2.0)
 					dead = true; break
-			if not dead: (p.m as MeshInstance3D).position = p.pos
+			if not dead:
+				(p.m as MeshInstance3D).position = p.pos
+				if p.has("off"): (p.m as MeshInstance3D).position += (p.off as Vector3) * maxf(0.0, 1.0 - (p.pos as Vector3).distance_to(p.src) / SEEN_ON)
 		else:
-			p.vel.y -= 9.8 * dt
-			for s in 3:
+			var flat: bool = p.has("flat"); var steps := 3 if not flat else maxi(3, ceili(STRAIGHT * dt / 0.3))
+			if not flat: p.vel.y -= 9.8 * dt
+			for s in steps:
 				if dead: break
-				p.pos += p.vel * (dt / 3.0)
+				p.pos += p.vel * (dt / float(steps))
 				var armed: bool = (p.pos as Vector3).distance_to(p.src) > float(p.get("arm", 8.0))
 				var impact: bool = p.pos.y <= Phys.floor_y(p.pos.x, p.pos.z) + 0.05 or Phys.collide_at(p.pos.x, p.pos.y - 0.05, p.pos.z, 0.05, 0.1) != null
 				if not impact:   # an enemy's body: as the rocket finds it (its height and girth; a flier round its middle), never the one you ride

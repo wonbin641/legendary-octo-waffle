@@ -408,6 +408,7 @@ func fear(e: Enemies.Foe) -> bool:
 func toss(e: Enemies.Foe) -> void:
 	if game.ended or player.invuln > 0.0 or game._god(): return
 	if m != null: hurt_mount(e.T.dmg * e.dmg_mul * BEAST_DMG, e); return   # up on any animal: it takes the horn, you stay on
+	if player.slip(e.pos): return
 	player.jet_end(); player.fear_t = 0.0
 	toss_v = minf(toss_v + 3.6, 26.0) if player.toss_on else 13.0; toss_n = toss_n + 1 if player.toss_on else 1
 	player.toss_on = true; player.vel = Vector3(0, toss_v, 0); player.grounded = false; player.pos.y += 0.05
@@ -448,15 +449,16 @@ func hit(e: Enemies.Foe, kind: String) -> bool:
 	if game.ended or player.invuln > 0.0 or game._god(): return false
 	var dmg: float = e.T.dmg * e.dmg_mul * BEAST_DMG
 	if m != null: hurt_mount(dmg, e); return true
+	if kind != "gore" and player.slip(e.pos): return true   # (slipped: no blow, no wound)
 	if kind == "gore":
-		game.stun(e, 3.0, dmg)
+		if not game.stun(e, 3.0, dmg): e.ghost_t = 0.7; return true   # (slipped: it runs on through where you stood)
 		# thrown aside, out of its line: it runs on past you instead of carrying you along to the wall
 		var cx := e.cx if (e.cx != 0.0 or e.cz != 0.0) else sin(e.yaw); var cz := e.cz if (e.cx != 0.0 or e.cz != 0.0) else cos(e.yaw)
 		var rx := player.pos.x - e.pos.x; var rz := player.pos.z - e.pos.z; var side := signf(rx * cz - rz * cx)
 		if side == 0.0: side = 1.0 if randf() < 0.5 else -1.0
 		player.vel.x = cz * side * 12.0 + cx * 3.0; player.vel.z = -cx * side * 12.0 + cz * 3.0; e.ghost_t = 0.7
-	elif kind == "neck": player.hurt(dmg, e.pos, "body"); Snd.play("thud", 1.0, player.pos); Snd.play("bite"); player.shake = maxf(player.shake, 0.5)
-	else: player.hurt(dmg, e.pos, "body"); Snd.play("bite"); player.shake = maxf(player.shake, 0.45 if kind == "maul" else 0.3)
+	elif kind == "neck": player.hurt(dmg, e.pos, "body", true); Snd.play("thud", 1.0, player.pos); Snd.play("bite"); player.shake = maxf(player.shake, 0.5)
+	else: player.hurt(dmg, e.pos, "body", true); Snd.play("bite"); player.shake = maxf(player.shake, 0.45 if kind == "maul" else 0.3)
 	if not game.ended and not (world.safari != null and world.safari.on): bleed_add()   # up on the watchtower a blow still hurts, but opens no wound
 	return true
 
@@ -465,8 +467,8 @@ func strike(e: Enemies.Foe, dmg: float, kx: float, kz: float, kick: float) -> vo
 	dmg *= e.dmg_mul * (1.0 if e.kong else BEAST_DMG)
 	if dmg <= 0.0: return
 	if m != null: hurt_mount(dmg, e); return
-	if player.pos.y > e.pos.y + e.H + 0.3: return
-	player.hurt(dmg, e.pos, "body")
+	if player.pos.y > e.pos.y + e.H + 0.3 or player.slip(e.pos): return
+	player.hurt(dmg, e.pos, "body", true)
 	if not e.boss and not game.ended: bleed_add()
 	player.vel.x += kx * kick; player.vel.z += kz * kick
 	if kick > 8.0: player.vel.y = 5.0; player.grounded = false
@@ -1143,8 +1145,8 @@ func _kong(e: Enemies.Foe, dt: float, _time: float, dist: float, face_yaw: float
 				k.hit = true; Snd.play("swoosh", 1.0, e.pos)
 				var d := face_yaw - e.yaw; d = atan2(sin(d), cos(d))
 				if dist < reach_p + 0.5 and absf(d) < 1.3 and m != null: hurt_mount(K.punch * e.dmg_mul, e); Snd.play("thud", 1.0, player.pos)   # up on any animal: the one under you takes it
-				elif dist < reach_p + 0.5 and absf(d) < 1.3 and upright:
-					player.hurt(K.punch * e.dmg_mul, e.pos, "head"); Snd.play("thud", 1.0, player.pos)   # haymakers to the head
+				elif dist < reach_p + 0.5 and absf(d) < 1.3 and upright and not player.slip(e.pos):
+					player.hurt(K.punch * e.dmg_mul, e.pos, "head", true); Snd.play("thud", 1.0, player.pos)   # haymakers to the head
 					if not e.boss and not game.ended: bleed_add()   # a minion's blows open wounds; the boss's do not
 					var kv := 9.0 if e.boss else 5.0
 					player.vel.x += (cos(e.yaw) * -side + tx * 0.5) * kv; player.vel.z += (-sin(e.yaw) * -side + tz * 0.5) * kv; player.shake = maxf(player.shake, 0.55 if e.boss else 0.3)
@@ -1162,8 +1164,7 @@ func _kong(e: Enemies.Foe, dt: float, _time: float, dist: float, face_yaw: float
 				k.hit = true
 				if m != null: hurt_mount(K.chargeDmg * e.dmg_mul, e)
 				else:
-					game.stun(e, K.stun, K.chargeDmg * e.dmg_mul)
-					if not e.boss and not game.ended: bleed_add()
+					if game.stun(e, K.stun, K.chargeDmg * e.dmg_mul) and not e.boss and not game.ended: bleed_add()
 				set_mode.call("recover"); k.rec = K.recover
 			elif k.t >= K.chargeT: set_mode.call("recover"); k.rec = K.recover
 		"stagger":

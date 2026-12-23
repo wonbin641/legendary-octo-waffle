@@ -236,10 +236,12 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 	# but leaves their blades unshaded and lets them shade the ground only a little (0.3); here they stay out of that picture
 	# (seen by the main camera alone) and their marked pixels are left out when it is laid over
 	tum.cull_mode = BaseMaterial3D.CULL_DISABLED; tum.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE; tum.alpha_antialiasing_edge = 0.0; MoonShadow.grass(tum); tim.layers = 1 << (Gfx.MAIN_ONLY - 1); tim.name = "Tufts"; tim.material_override = tum; tim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(tim)
-	# far hills fading into the haze
+	# far hills fading into the haze. (1.99.1) Each clear of the fence: by the browser game's numbers one on a slant stood over the
+	# park's corner, 17 m of slope over the grass there, and you, in it, saw the slopes round you in place of the savanna
 	var hills := PackedVector3Array()
 	for i in 30:
 		var a := (i / 30.0) * TAU + randf_range(-0.08, 0.08); var rr := randf_range(290, 350); var hr := randf_range(50, 110); var hh := randf_range(18, 52)
+		while Vector2(maxf(absf(cos(a)) * rr - E, 0.0), maxf(absf(sin(a)) * rr - E, 0.0)).length() < hr + 2.0: rr += 2.0
 		var hx := Transform3D(Basis(Vector3.UP, randf_range(0, TAU)).scaled_local(Vector3(1, 1, randf_range(0.6, 1))), Vector3(cos(a) * rr, hh / 2 - 2, sin(a) * rr))
 		hills.append_array(hx * Gfx.cone_tris(9, hr, hh, -hh / 2))
 	var hill_mi := MeshInstance3D.new(); hill_mi.name = "Hills"; hill_mi.mesh = Gfx.bake_flat(hills, [Transform3D.IDENTITY]); hill_mi.material_override = Gfx.std(World.lin("75683f"), 1.0); G.add_child(hill_mi); MoonShadow.no_receive(hill_mi)

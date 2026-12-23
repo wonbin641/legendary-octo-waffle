@@ -348,6 +348,7 @@ func tread(at: Vector3, vel: Vector3, r: float) -> int:
 ## a toy was hit (by you, by a blast, by a toy of the other side): what shows of it. Called for every hit, the last too
 func struck(e: Enemies.Foe, at: Vector3, dir: Vector3, weak: bool, dmg: float) -> void:
 	if LivingFoes.owns(e.type): LivingBreak.struck(self, e, at, dir, weak, dmg); return   # (1.90.0: the living room's nine)
+	if KitchenFoes.owns(e.type): KitchenBreak.struck(self, e, at, dir, weak, dmg); return   # (1.101.0: the kitchen's ten)
 	if not on() or e.g == null or not e.g.visible or _made >= BURST: return   # (nor in a moment when too much is breaking already)
 	match e.type:
 		"soldier": _hit_soldier(e, at, dir, weak, dmg)
@@ -701,6 +702,7 @@ func _toys(dt: float) -> void:
 ## a toy has fallen: its kind's own way of going (seen: it was in sight; out of sight it is simply gone)
 func fell(e: Enemies.Foe, weak: bool, dir, seen := true) -> void:
 	if LivingFoes.owns(e.type): LivingBreak.fell(self, e, weak, dir, seen); return
+	if KitchenFoes.owns(e.type): KitchenBreak.fell(self, e, weak, dir, seen); return
 	if not e.toy or e.g == null: return
 	if not on(): return   # (nowhere but the toy room: it falls as anyone does)
 	var k := e.k; active.erase(e); _strands(e, false); k.dead = "gone"
@@ -726,6 +728,7 @@ func fell(e: Enemies.Foe, weak: bool, dir, seen := true) -> void:
 ## its turn while it falls (from Enemies.update_dying): true once nothing more of it is to be moved from there
 func dying(e: Enemies.Foe, dt: float) -> bool:
 	if LivingFoes.owns(e.type): return LivingBreak.dying(self, e, dt)
+	if KitchenFoes.owns(e.type): return KitchenBreak.dying(self, e, dt)
 	match str(e.k.get("dead", "")):
 		"topple": return _topple(e, dt)
 		"haywire": return _haywire(e, dt)

@@ -13,7 +13,7 @@ const STAGES := {
 	9: {"name": "장난감 방", "enemy": "toy", "goal": 100, "unit": "개", "label": "장난감", "intro": "아이 방 전체가 싸움터 · 침대, 책상, 블록 다리, 책장 꼭대기 · 플라스틱 군인 42, 액션 피규어 22, 태엽·RC 유닛 12, 조립 블록 피규어 24"},
 	10: {"name": "은빛 경계림", "enemy": "elf", "goal": 61, "unit": "명", "label": "엘프", "intro": "서쪽 숲 경계에서 동쪽 끝 대마법사의 나선형 탑까지 · 지하 수로, 뿌리 길, 수관 다리 세 층 · 회복은 달샘에서 · 탑 꼭대기의 대마법사를 쓰러뜨리면 끝"},
 	11: {"name": "네 깃발 평원", "enemy": "realm", "goal": 0, "unit": "명", "label": "종족", "intro": "정사각형 평원의 네 모서리에 엘프·드워프·오크·악마의 상징 건물 · 고른 종족의 건물은 아군을, 나머지 셋은 적을 소환합니다 · 적 건물 셋과 남은 적을 모두 쓰러뜨리면 끝"},
-	17: {"name": "주방", "enemy": "toy", "goal": 100, "unit": "개", "label": "장난감", "intro": "부엌 전체가 싸움터 · 가스레인지 불판, 냉장고 꼭대기, 아일랜드 식탁 밑 굴, 싱크대 · 로봇 청소기가 바닥을 돎 · 플라스틱 군인 50, 액션 피규어 20, 태엽·RC 유닛 10, 조립 블록 피규어 20"},   # (5-1, 1.87.0: the owner's guide)
+	17: {"name": "주방", "enemy": "toy", "goal": 100, "unit": "개", "label": "장난감", "intro": "부엌 전체가 싸움터 · 가스레인지 불판, 냉장고 꼭대기, 아일랜드 식탁 밑 굴, 싱크대 · 로봇 청소기가 바닥을 돎 · 불과 물로 싸우는 방: 찍찍이 과일 28, 사탕통 병정 16, 한글 자석 8, 설거지 비행접시 10, 달걀 기사 8, 젤리 곰 8, 후추통 8, 얼음 펭귄 10, 물 먹는 새 3, 그리고 식탁 위에서 잠든 압력밥솥 대왕"},   # (5-1, 1.87.0: the owner's guide; 1.101.0: its own ten kinds)
 	19: {"name": "욕실", "enemy": "toy", "goal": 100, "unit": "개", "label": "장난감", "intro": "욕실 전체가 싸움터 · 세면대와 거울 선반, 샤워 부스와 타일 벤치, 김 오르는 욕조, 변기 벽과 세탁기 · 고무 오리 보트가 욕조를 돎 · 플라스틱 군인 44, 액션 피규어 26, 태엽·RC 유닛 16, 조립 블록 피규어 14"},   # (5-3, 1.89.0: the owner's guide)
 	20: {"name": "거실", "enemy": "toy", "goal": 100, "unit": "개", "label": "장난감", "intro": "거실 전체가 싸움터 · 해 질 녘, 괘종시계의 왈츠에 맞춰 집안의 추억이 깨어납니다 · 오뚝이 10, 깜짝 상자 8, 배틀 팽이 14, 종이학 24, 호두까기 인형 18, 꼭두각시 곡예사 8, 오르골 발레리나 5, 비눗방울 개구리 12, 그리고 일곱 시에 깨어나는 마트료시카 대모"},   # (5-3, 1.90.0: the owner's guide)
 	12: {"name": "오크", "enemy": "orc", "goal": 0, "unit": "명", "label": "오크", "intro": "준비 중"},
@@ -57,7 +57,8 @@ var replay := false
 var boss: Enemies.Foe = null
 var boss_msg := ""
 ## stage 6's shared throwable: the alchemist's bomb. One in the hand; FLASK.cd seconds after a throw the next is ready (a rack
-## of white jade takes FLASK.rack seconds off the wait as you pass it: ElfWood.update)
+## of white jade takes FLASK.rack seconds off the wait as you pass it: ElfWood.update). For stage 6 with your guns, which nothing
+## is any more since its law (1.101.0, Law: every stage of it is fought as one of the peoples, whose own bombs those are)
 const FLASK := {"cd": 12.0, "dmg": 240.0, "splash": 5.0, "rack": 2.0, "speed": 17.0}
 var flask_cd := 0.0; var flasks := 0   # the wait left; how many you have thrown this stage
 var stats := {"shots": 0, "hits": 0, "kills": 0, "heads": 0, "earned": 0, "time": 0.0}
@@ -97,7 +98,7 @@ var rm: Realm = null                  # stage 6's team battles (the sanctum, the
 # 등도 회복되고. … 코인을 쓰면 이펙트와 함께 주위 적들에게 약간의 넉백, 중간보스나 보스에겐 약간의 경직(0.5초정도)를 줘." (and
 # 1.76.0's: "죽은 상태에서 사용하면 0.5초간 무적, 탄창 풀, 장전 풀, 체력 풀"). A fall on your own holds the stage over the continue
 # screen (main's "cont", CONT_T s): what the stage gave you stays till you give up or the count runs out. Not in a team mode (you
-# are back at your base there anyway) nor 6-1's swap mode (its four peoples are its lives): can_continue
+# are back at your base there anyway) nor 6-1 on your own (its warriors are its lives): can_continue
 const CONT_T := 10.0        # the continue screen's count
 const CONT_SAFE := 0.5      # out of harm's way once up again: no hurt, no bite, no poison
 const CONT_PUSH := 7.0      # how far round you the burst throws the enemies back (Enemies.coin_push)...
@@ -110,10 +111,10 @@ var safe_t := 0.0           # CONT_SAFE counting down
 var _jet_was := false       # (the jetpack was lit as you fell: lit again as you get up, what fuel it had left)
 var pal_how: Callable = Callable()   # pal_how(): how to change 응애's mind now ("T 키로", a pad's button, the pause menu on a touch screen: main, 1.85.0)
 var on_revive: Callable = Callable()   # on_revive(): up again (main: back to the fight, the view rising, the burst on the screen)
-## the realm battle as a match of sides (the team battles, 6-2, 6-A), not 6-1's swap mode, which is the stage on your own
-## as it always was, only fought as the four peoples (its screens are the stage's own)
-func team_rm() -> Realm: return rm if rm != null and not (rm.mode is ModeSwap) else null
-func swapping() -> bool: return rm != null and rm.mode is ModeSwap
+## the realm battle as a match of sides (the team battles, 6-2, 6-A), not 6-1 or 6-B on your own, which is the stage as it
+## always was, only fought as the people you swore to (its screens are the stage's own)
+func team_rm() -> Realm: return rm if rm != null and not (rm.mode is ModeLone) else null
+func lone() -> bool: return rm != null and rm.mode is ModeLone
 
 func _say(c: Callable, a: Array) -> void:
 	if c.is_valid(): c.callv(a)
@@ -152,11 +153,11 @@ func begin(stage_: int) -> void:
 	if ToyMatch.offered(stage) and ToyMatch.picked() != "sweep":   # a team mode in the toy room: its things are built with the room (only the room's yet: 1.87.0)
 		tm = ToyMatch.create(ToyMatch.picked(), Store.toy_map(stage)); tm.game = self; tm.world = world; tm.en = enemies; tm.toys = tf; tm.player = player; tm.guns = guns; tm.proj = proj; tm.fx = fx
 	world.toy_tm = tm; tf.tm = tm; proj.tm = tm; enemies.vis_r = 160.0 if tm != null else 0.0
-	if stage == Store.ST_ELF:   # a team battle on the Silverwood, or on your own as the four peoples in turn (the swap mode, 1.30.0)
+	if stage == Store.ST_ELF:   # a team battle on the Silverwood, or on your own as your people (1.101.0; the four in turn from 1.30.0 till then)
 		rm = Realm.create(Realm.picked()); rm.game = self; rm.world = world; rm.en = enemies; rm.player = player; rm.guns = guns; rm.fx = fx
 	elif stage == Store.ST_PLAIN:   # 6-2: you, one of the four peoples, against the other three's landmarks
 		rm = Realm.create("plain"); rm.game = self; rm.world = world; rm.en = enemies; rm.player = player; rm.guns = guns; rm.fx = fx
-	elif stage == Store.ST_ALTAR and Realm.picked_altar() != "solo":   # 6-B: a team battle on the caldera (the same rules as the wood's)
+	elif stage == Store.ST_ALTAR:   # 6-B: a team battle on the caldera (the same rules as the wood's), or on your own as your people (1.101.0: with your guns till then)
 		rm = Realm.create(Realm.picked_altar(), true); rm.game = self; rm.world = world; rm.en = enemies; rm.player = player; rm.guns = guns; rm.fx = fx
 	elif stage == Store.ST_ROAD:   # 6-A: a party of four, one of each people, up the road to the demons' lord
 		rm = Realm.create("raid"); rm.game = self; rm.world = world; rm.en = enemies; rm.player = player; rm.guns = guns; rm.fx = fx
@@ -172,7 +173,7 @@ func begin(stage_: int) -> void:
 	player.toss_ceil = Lab.CEIL if world.lab != null else INF
 	if world.lab != null: world.lab.player = player; world.lab.game = self
 	if world.safari != null: world.safari.player = player; world.safari.game = self; world.safari.enemies = enemies; world.safari.fx = fx
-	bonus_guns = []; replay = Store.save.best.has(tm.mode.record_key()) if tm != null else (Store.save.best.has(rm.mode.record_key()) if rm != null else Store.save.cleared.has(stage))   # (a team mode: once won, it pays no more)
+	bonus_guns = []; replay = Store.save.best.has(tm.mode.record_key()) if tm != null else (Store.save.best.has(rm.mode.record_key()) if rm != null and not (lone() and stage == Store.ST_ALTAR) else Store.save.cleared.has(stage))   # (a team mode: once won, it pays no more)
 	Store.replay_here = replay; Store.god_run = false   # (where 무적 works without developer mode, and whether it was on: 1.51.0)
 	guns.reset(layout()); guns.stage = stage; enemies.stage = stage; enemies.down_hint = false; proj.stage = stage; guns.toy = Store.is_toy(stage)
 	guns.throws.on = Store.is_toy(stage) and (tm == null or tm.key != "freeze"); guns.throws.tm = tm; guns.throws.phone = enemies.phone   # (stage 5's things to throw: not at bedtime, which has its own soda cans)
@@ -196,7 +197,11 @@ func begin(stage_: int) -> void:
 	if world.toy != null: fx.warm()   # (the bottle rockets' smoke, sparks and peonies: their layers and shaders made ready now, not at the first rocket)
 	var tiny: Array = []; var kinds := {}
 	for e in enemies.list:
-		if e.art != null and not kinds.has(e.type): kinds[e.type] = true; tiny.append_array(ZebraArt.warm(e.art) if e.type == "zebra" else RhinoArt.warm(e.art))   # (the rhinos' and the zebras' shaders and meshes made ready now, not at the first sight of one, 1.98.0, 1.99.0)
+		if e.el != null and not kinds.has("elder"): kinds["elder"] = true; tiny.append_array(ElderArt.warm(e.el))   # (stage 1's old man's shaders and meshes made ready now, not at the first sight of him, 1.100.0)
+		if e.art == null or kinds.has(e.type): continue
+		kinds[e.type] = true   # (the rhinos' and the zebras' shaders and meshes made ready now, not at the first sight of one, 1.98.0, 1.99.0; stage 4's drones' likewise, and their bursts', 1.100.0)
+		if e.type == "droneA": tiny.append_array(DroneArt.warm(e.art)); enemies.robots.boom().warm(e.pos)
+		else: tiny.append_array(ZebraArt.warm(e.art) if e.type == "zebra" else RhinoArt.warm(e.art))
 	if enemies.list.any(func(e: Enemies.Foe) -> bool: return Blood.of(e)):   # (1.99.0: and their blood, not at the first shot)
 		var b := fx.blood_ready(enemies); b.stage(world.lab != null, Safari.WATER if world.safari != null else null); tiny.append_array(b.warm())
 	if not tiny.is_empty(): fx.unseen(tiny)
@@ -213,12 +218,10 @@ func begin(stage_: int) -> void:
 	if team_rm() != null: boss_msg = rm.mode.brief_line() + ((" · 다시 하기라 돈은 없고, 토벌 보상은 그대로" if rm.mode is ModeRaid else " · 다시 하기라 보상은 없습니다") if replay else "")   # (6-A's spoils come with every win)
 	Phys.update_flow(player.pos.x, player.pos.z); flow_t = 0.3
 
-## stage 6 needs nothing the earlier stages gave (the owner's wish, 1.30.0): its battles are the peoples' own; 6-B alone is
-## fought with the guns you have, but needs no boss's gun or item either
+## stage 6 needs nothing the earlier stages gave (the owner's wish, 1.30.0): its battles are the peoples' own, 6-B on your
+## own too since the law (1.101.0)
 const ST6_GEAR := "스테이지 6에는 보스전에서 얻은 총이나 헬멧·방탄복·제트팩 같은 아이템이 전혀 필요 없습니다"
-static func st6_gear(stage_: int) -> String:
-	if stage_ == Store.ST_ALTAR and Realm.picked_altar() == "solo": return ST6_GEAR + " · 6-B '총을 든 나 혼자'만 가진 총으로 싸우지만, 기본 총과 빌린 총으로 충분합니다"
-	return ST6_GEAR + " · 종족의 무기와 기술로 싸웁니다"
+static func st6_gear(_stage: int) -> String: return ST6_GEAR + " · 종족의 무기와 기술로 싸웁니다"
 
 ## what the stage's boss pays: twenty times one of its kind (a man, a zombie: 1,000), and then twice that, as all pay here
 static func boss_pay(B: Dictionary) -> int:
@@ -235,7 +238,7 @@ static func bounty(st: int) -> int:
 	if Store.ship(st) == "bridge": return 0 if Store.save.cleared.has(st) else int(Robots.ROBOTS.gdrone.get("money", 1000)) * 10 * Store.PAY   # (4-2's queen bee)
 	var B: Dictionary = BOSS.get(st, {})
 	if B.is_empty() or B.type == "mite": return 0
-	if st == Store.ST_ELF: return 0 if Realm.picked() != "solo" or Store.save.best.has("t10") else boss_pay(B)   # (6-1 on your own: ModeSwap, its record t10)
+	if st == Store.ST_ELF: return 0 if Realm.picked() != "solo" or Store.save.best.has("t10") else boss_pay(B)   # (6-1 on your own: ModeLone, its record t10)
 	if st == Store.ST_ALTAR and Realm.picked_altar() != "solo": return 0   # (6-B's team battles)
 	return 0 if Store.save.cleared.has(st) else boss_pay(B)
 
@@ -287,14 +290,16 @@ func populate() -> void:
 	var put := func(type: String, p, opts: Dictionary):
 		if p != null and n[0] < cap:
 			var o := {"yaw": SR.rng(0, TAU), "y": p.get("y", 0.0)}; o.merge(opts, true)
+			if stage == 1 and ElderArt.is_him(n[0]): o.elder = true   # (1.100.0, the owner's: 24 of the yard's hundred men are the old man in his pictures)
 			var e := enemies.spawn(type, p.x, p.z, o); e.sid = n[0]; n[0] += 1; return e
 		return null
 	if world.lab != null or world.safari != null or world.ship != null or world.toy != null or world.wood != null or world.plain != null or world.road != null or world.altar != null:
-		var swap := rm != null and rm.mode is ModeSwap
-		if swap: world.wood.populate(put); rm.setup()   # (6-1's swap mode: the elves as they always were, and you as the four peoples)
+		var alone := lone()
+		if alone:   # (on your own: the elves or the demons at their posts as they always were, and you as your people)
+			if world.wood != null: world.wood.populate(put)
+			else: world.altar.populate(put)
+			rm.setup()
 		elif (world.wood != null or world.plain != null or world.road != null or world.altar != null) and rm != null: rm.setup()   # (a team battle: the two sides, not the wood's own elves; 6-2's landmarks and you)
-		elif world.wood != null: world.wood.populate(put)   # (stage 6-1: the elves at their posts, the Archmage on top of the tower)
-		elif world.altar != null: world.altar.populate(put)   # (stage 6-B: the demons at their posts, the inquisitor on the north gallery)
 		elif world.lab != null: world.lab.populate(put, SR, BOSS[stage])
 		elif world.ship != null: world.ship.populate(put, SR, BOSS.get(stage, {}))
 		elif world.toy != null and tm != null: tm.mode.populate()   # (a team mode: the two sides, not the hundred toys)
@@ -304,7 +309,7 @@ func populate() -> void:
 			for e in enemies.list:
 				e.wild = true
 				if e.type == "zebra": e.fury = true; enemies.animals.wake(e); e.bs = "graze"; e.bt = SR.rng(0.5, 4)   # zebras just live their quiet life, and never bolt here
-		goal = enemies.list.size() if (tm == null and (rm == null or swap)) else 0; boss = null; spawned = n[0]
+		goal = enemies.list.size() if (tm == null and (rm == null or alone)) else 0; boss = null; spawned = n[0]
 		for e in enemies.list:
 			if e.boss: boss = e
 			if e.T.get("mid", false): mid = e
@@ -398,7 +403,7 @@ func update(dt: float) -> void:
 		flow_t -= dt
 		if flow_t <= 0.0 and not Phys.flow_busy: flow_t = 0.3; Phys.flow_start(player.pos.x, player.pos.z)
 		if Phys.flow_busy: Phys.flow_step(flow_budget)
-	if swapping() and rm.me != null: stats.shots = rm.me.atk; stats.hits = rm.me.atk_hits   # (6-1's swap mode: your peoples' attacks, and those that struck an elf)
+	if lone() and rm.me != null: stats.shots = rm.me.atk; stats.hits = rm.me.atk_hits   # (your people's attacks, and those that struck one of theirs)
 	else: stats.shots = guns.shots; stats.hits = guns.hits
 	party_t = maxf(0.0, party_t - dt)
 	if _chest_wait and loot.pending() == null and party_t <= 0.0: _chest_wait = false; finish()   # (once what the chest gave has been seen)
@@ -442,7 +447,7 @@ func _god() -> bool:
 	return Store.god()
 
 func bitten(e: Enemies.Foe) -> void:
-	if ended or _god() or safe_t > 0.0: return   # (just up again with a coin: nothing takes, 1.80.0)
+	if ended or _god() or safe_t > 0.0 or player.slip(e.pos): return   # (just up again with a coin: nothing takes, 1.80.0)
 	player.shake = maxf(player.shake, 0.35); _say(on_flash, [30.0, e.pos]); Snd.buzz(90)
 	var d := Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z); var l := maxf(d.length(), 0.001)
 	player.vel.x += d.x / l * 6.0; player.vel.z += d.y / l * 6.0
@@ -453,7 +458,7 @@ func bitten(e: Enemies.Foe) -> void:
 
 ## stage 2 has no health: a zombie's dash poisons, and the poison kills in 8 seconds unless an antidote goes in, just like a bite
 func poison(e: Enemies.Foe) -> void:
-	if ended or _god() or safe_t > 0.0: return
+	if ended or _god() or safe_t > 0.0 or player.slip(e.pos): return
 	Snd.play("bite"); Snd.buzz(120); _say(on_flash, [30.0, e.pos]); player.shake = maxf(player.shake, 0.35)
 	if poison_t > 0.0: poison_t = maxf(0.6, poison_t - 1.5); _say(feed, ["또 중독 · 남은 시간이 줄었습니다", 0, true]); return
 	poison_t = 8.0
@@ -493,19 +498,21 @@ func spared_done() -> void:
 	finish()
 
 ## the giant gorilla's leap: coming down on you is the end
-func slam(_e: Enemies.Foe) -> void:
-	if ended or player.invuln > 0.0 or _god(): return
+func slam(e: Enemies.Foe) -> void:
+	if ended or player.invuln > 0.0 or _god() or player.slip(e.pos): return
 	player.hp = 0.0; Snd.play("hurt"); over("slam")
 
-func stun(e: Enemies.Foe, secs := 2.0, dmg := -1.0) -> void:
-	if ended or player.invuln > 0.0 or _god(): return
-	player.hurt(90.0 * e.dmg_mul if dmg < 0.0 else dmg, e.pos, "body")
-	if ended or player.hp <= 0.0: return
+## (false: slipped, and nothing came of it)
+func stun(e: Enemies.Foe, secs := 2.0, dmg := -1.0) -> bool:
+	if ended or player.invuln > 0.0 or _god(): return true
+	if player.slip(e.pos): return false
+	player.hurt(90.0 * e.dmg_mul if dmg < 0.0 else dmg, e.pos, "body", true)
+	if ended or player.hp <= 0.0: return true
 	player.stun_t = maxf(player.stun_t, secs); guns.trigger = false; guns.ads_held = false; guns.reload_t = 0.0
 	var d := Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z); var l := maxf(d.length(), 0.001)
 	player.vel.x += d.x / l * 11.0; player.vel.z += d.y / l * 11.0
 	player.shake = maxf(player.shake, 0.6); Snd.play("ring"); Snd.buzz(220)
-	_say(feed, ["돌진에 맞아 기절 · %d초" % int(secs), 0, true])
+	_say(feed, ["돌진에 맞아 기절 · %d초" % int(secs), 0, true]); return true
 
 func cure() -> void:
 	var inf := infected; var poi := poison_t > 0.0
@@ -561,6 +568,9 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 	elif e.T.get("mid", false) and world.toy is ToyLiving:   # (5-3's matryoshka: the baby broken, the last of her five, 1.90.0)
 		_say(feed, [e.name + " 처치", pay, true])
 		_say(banner, [e.name + " 처치" + (" · +" + Store.won(pay) if pay > 0 else ""), "다섯 껍데기를 모두 깨뜨렸습니다", 2.6]); mid = null
+	elif e.T.get("mid", false) and world.toy is ToyKitchen:   # (5-1's pressure cooker, 1.101.0)
+		_say(feed, [e.name + " 처치", pay, true])
+		_say(banner, [e.name + " 처치" + (" · +" + Store.won(pay) if pay > 0 else ""), "마지막 김까지 다 빠졌습니다", 2.6]); mid = null
 	elif e.T.get("mid", false):
 		_say(feed, [e.name + " 처치", pay, true])
 		_say(banner, [e.name + " 처치" + (" · +" + Store.won(pay) if pay > 0 else ""), "운전실을 장악했습니다 · 메인홀 열쇠 획득", 2.4]); mid = null
@@ -573,7 +583,7 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 	elif e.bee_fall: pass   # counted in one line above
 	elif e.self_det: _say(feed, ["스파이더 마인이 터졌습니다" if e.type == "mine" else "자폭맨이 터졌습니다", 0, true])
 	elif e.no_pay and e.animal: _say(feed, ["타고 있던 " + str(e.T.name) + ("이" if Animals.batchim(str(e.T.name)) else "가") + " 쓰러졌습니다", 0, true])
-	else: _say(feed, [(str(e.T.name) if (e.animal or e.folk) else STAGES[stage].label) + (" · 머리 명중" if weak else " 처치"), pay, weak])
+	else: _say(feed, [(str(e.T.name) if (e.animal or e.folk or (e.toy and KitchenFoes.owns(e.type))) else STAGES[stage].label) + (" · 머리 명중" if weak else " 처치"), pay, weak])
 	if world.altar != null and goal > 0:   # (6-B) the rune chains beat faster as the demons fall; at half of them down the lava rises
 		world.altar.pulse = clampf(float(kills) / float(goal), 0.0, 1.0)
 		if kills * 2 >= goal: world.altar.rise()
@@ -595,6 +605,10 @@ func on_crate(c: Dictionary) -> void:
 func take_loot(kind: String) -> bool:
 	if kind == "anti": return take_antidote()
 	if kind == "hp":
+		if lone():   # (6-B on your own: a tenth of the warrior's health)
+			var got := rm.heal(rm.me, roundf(rm.me.max_hp * 0.1)) if rm.me != null else 0.0
+			if got <= 0.0: return false
+			player.hp = maxf(0.0, rm.me.hp); Snd.play("pickup_hp"); say_feed("회복 물약 · 체력 +%d (최대 체력의 10%%)" % roundi(got)); return true
 		var an := enemies.animals
 		if player.hp >= Player.MAX_HP and an.bleed_n == 0: return false
 		var heal := minf(roundf(Player.MAX_HP * 0.1), Player.MAX_HP - player.hp); player.hp += heal
@@ -654,7 +668,7 @@ func finish(why := "") -> void:
 	ended = true; player.invuln = 1e9; infected = false; infect_t = 0.0; poison_t = 0.0; Store.money_lock = null; Store.ivory_lock = null; Store.own_lock = null
 	if not Store.save.cleared.has(stage): Store.save.cleared.push_back(stage); Store.save.cleared.sort()
 	return_rentals()
-	_keep_record("t%d" % stage)
+	_keep_record("t%d" % stage); _law_win()
 	Store.persist(); Snd.play("clear")
 	_say(banner, ["스테이지 " + Store.STAGE_TAG[stage] + " 클리어", _way_out(why) + (("다시 하기라 보상 없음" + (" · 무적을 켠 판이라 기록 없음" if Store.no_record() else "")) if replay else "가방 " + Store.won(Store.save.money)), 2.5])
 	result = "clear"; _result_kind = "clear"; _result_t = 1.7
@@ -667,6 +681,13 @@ func _keep_record(key: String) -> void:
 	var had: bool = Store.save.best.has(key)
 	stats.rec = key; stats.coins = conts; stats.rank = -1 if Store.no_record() else Store.rec_add(key, conts, int(stats.time))
 	stats.record = had and int(stats.rank) == 0
+
+## a stage of 6 won: one more of the run's, if it was won as the people sworn to (stage 6's law, 1.101.0: Law; not with 무적 on
+## without developer mode, which keeps no record either). For the result sheet, stats.law: {race, done, of, end: the run is done}
+func _law_win() -> void:
+	if rm == null or rm.me == null or Store.no_record() or Law.race() == "" or not Law.stages().has(stage): return
+	var r := rm.me.race; var end := Law.win(stage, r)
+	stats.law = {"race": r, "done": Law.stages().size() if end else Law.done().size(), "of": Law.stages().size(), "end": end}
 
 ## the clear banner's line before the bag: how you leave, as the ending then shows it (the browser game's: the lab's door, the
 ## ship's airlock, else the helicopter). Until 1.78.0 the lab and the ship's three parts said the helicopter's
@@ -693,6 +714,7 @@ func win_match() -> void:
 	if md is RealmMode and (md as RealmMode).clears() and not Store.save.cleared.has(stage): Store.save.cleared.push_back(stage); Store.save.cleared.sort()   # (6-2: the stage cleared, and the next opens)
 	Store.save.money += extra; stats.earned += extra
 	_keep_record(key)
+	if md is RealmMode and (md as RealmMode).clears(): _law_win()
 	return_rentals(); Store.persist(); Snd.play("clear"); player.jet_end()
 	_say(banner, [md.win_title(), ("첫 승리 보너스 +" + Store.won(extra) if extra > 0 else (("무적을 켠 판이라 등급 기록과 토벌 보상 없음" if Store.no_record() else "토벌 보상은 연금술 공방에") if md is ModeRaid else ("다시 하기라 보상 없음" + (" · 무적을 켠 판이라 기록 없음" if Store.no_record() else "")))) + " · 가방 " + Store.won(Store.save.money), 2.6])
 	result = "clear"; _result_kind = "clear"; _result_t = 2.2
@@ -742,8 +764,9 @@ func over(reason: String) -> void:
 	return_rentals(); _result_t = 1.0
 	_say(on_down, [reason])   # (main stops the fight there and then, as the browser game's: no walking, shooting, chest or key in that second)
 
-## whether a fall here is held over the continue screen: on your own (stages 1 to 4, stage 5's sweep, 6-B alone)
-func can_continue() -> bool: return tm == null and rm == null
+## whether a fall here is held over the continue screen: on your own (stages 1 to 4, stage 5's sweep, 6-B on your own; not
+## 6-1's, whose warriors are its lives)
+func can_continue() -> bool: return tm == null and (rm == null or (lone() and stage == Store.ST_ALTAR))
 
 ## the continue screen given up (포기, Esc), or its count run out: the fall stands. What the stage gave is gone, rented guns go
 ## back, and the result sheet follows a moment after
@@ -762,6 +785,7 @@ func use_coin() -> bool:
 ## your side, if it fell, stays fallen (the owner's: "코인을 썼다고 응애는 살아나지 않아")
 func revive() -> void:
 	cont_on = false; ended = false; result = ""; _result_kind = ""; _result_t = -1.0; conts += 1
+	if lone(): (rm.mode as ModeLone).revive(CONT_SAFE)   # (6-B on your own: the warrior whole again, its weapon full)
 	player.hp = player.max_hp; player.invuln = maxf(player.invuln, CONT_SAFE); safe_t = CONT_SAFE
 	player.stun_t = 0.0; player.fear_t = 0.0; player.vel = Vector3(0.0, minf(player.vel.y, 0.0), 0.0); player.launched = false
 	infected = false; infect_t = 0.0; poison_t = 0.0; burn_t = 0.0; inject_on = false; inject_t = 0.0

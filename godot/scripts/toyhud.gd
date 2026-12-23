@@ -44,6 +44,7 @@ var boss_ghost := 1.0      # ...and the chunk just lost: it flashes, holds GHOST
 var boss_hold := 0.0; var boss_from := 1.0
 var boss_found := false    # the fourth shell: the real one hit once
 var boss_crack := 0.0      # a shell just broken: its gold flash, fading
+var king := KingBar.new()  # 5-1's, in the same place (1.101.0): the pressure cooker's health and gauge; boss_v and boss_up are its coming and going too
 
 const CELLS := 10
 const LOW := 20.0          # per cent: from here down the cells are red and blink, and the sticker is on
@@ -54,7 +55,7 @@ const DROPS := 26          # drops on the glass at once
 
 func reset() -> void:
 	boards.clear(); stickers.clear(); sigs.clear(); tray_gun = ""; tray_mag = -1; tray_kick = 0.0; dial_full = 0.0; ringing = false; _rang = false; drops.clear(); wet_t = 0.0
-	boss_v = 0.0; boss_up = false; boss_t = 0.0; boss_lit = 0; boss_woke = false; boss_shell = -1; boss_hp = 1.0; boss_ghost = 1.0; boss_hold = 0.0; boss_from = 1.0; boss_found = false; boss_crack = 0.0
+	boss_v = 0.0; boss_up = false; boss_t = 0.0; boss_lit = 0; boss_woke = false; boss_shell = -1; boss_hp = 1.0; boss_ghost = 1.0; boss_hold = 0.0; boss_from = 1.0; boss_found = false; boss_crack = 0.0; king.reset()
 	if hud != null and hud.is_toy(): K.sheet(); plan_tex(_which())   # (the toy room is starting: its pictures made now, not in the fight)
 
 # ---------------- what there is to show ----------------
@@ -164,6 +165,10 @@ func splash() -> void:
 		drops.push_back({"p": p, "r": _rng.randf_range(9.0, 21.0), "age": 0.0, "life": _rng.randf_range(2.6, 4.6), "v": _rng.randf_range(0.004, 0.02)})
 	if drops.size() > DROPS: drops = drops.slice(drops.size() - DROPS)
 
+## the pepper pots' pepper (5-1, 1.101.0: KitchenHaze.sneeze): "에취!" jumps out over the crosshair for a moment
+func sneeze() -> void:
+	stickers.push_back({"kind": "word", "word": "에취!", "ang": -PI / 2.0 + _rng.randf_range(-0.25, 0.25), "dist": 74.0, "age": 0.0, "life": 0.9, "rot": _rng.randf_range(-0.12, 0.12), "col": K.INK, "r": 26.0})
+
 func update(dt: float) -> void:
 	t += dt; wet_t = maxf(0.0, wet_t - dt)
 	for i in range(drops.size() - 1, -1, -1):
@@ -209,7 +214,7 @@ func show(on: bool) -> void:
 	for k in ["glass", "map", "top", "feed", "battery", "tray", "over"]:
 		if nodes.has(k) and (nodes[k] as Control).visible != on: (nodes[k] as Control).visible = on
 	if not on:
-		for k in ["boss", "beat"]:
+		for k in ["boss", "beat", "king"]:
 			if nodes.has(k): (nodes[k] as Control).visible = false
 
 ## 5-3's two pieces, made the first time the living room is played (not before: the other rooms' screens are as they were):
@@ -219,6 +224,12 @@ func _living_nodes() -> void:
 	var top: Control = nodes.top; var parent := top.get_parent()
 	_node("boss", parent, func(n: Control) -> void: draw_boss(n)); parent.move_child(nodes.boss, top.get_index())
 	_node("beat", parent, func(n: Control) -> void: draw_beat(n))
+
+## 5-1's own, made the first time the kitchen is played: the king's bar, under the top group as 5-3's
+func _kitchen_nodes() -> void:
+	if nodes.has("king"): return
+	var top: Control = nodes.top; var parent := top.get_parent()
+	_node("king", parent, func(n: Control) -> void: king.draw(n, _layout(), calm(), hud.flash_k)); parent.move_child(nodes.king, top.get_index())
 
 ## a piece is drawn again when what it shows is no longer what it showed
 func _mark(name: String, sig) -> void:
@@ -269,6 +280,13 @@ func _sync() -> void:
 		if bn2.visible: _mark("boss", boss_sig())
 		var en2: Control = nodes.beat; en2.visible = lv and not g.ended; en2.position = L.top; en2.scale = Vector2.ONE * tk
 		if en2.visible: _mark("beat", [roundi(beat_swing(WaltzClock.now(), calm()) * 120.0), WaltzClock.beat_in_bar()])
+	# (5-1) the king's, the same way
+	var kt := _which() == "kitchen"
+	if kt: _kitchen_nodes()
+	if nodes.has("king"):
+		var kn: Control = nodes.king; var tk2 := float(L.top_k); kn.visible = kt and boss_v > 0.0
+		kn.position = L.top + Vector2(0.0, boss_slide()) * tk2; kn.scale = Vector2.ONE * tk2; kn.modulate.a = boss_alpha()
+		if kn.visible: _mark("king", king.sig(L, calm()))
 
 # ---------------- drawing ----------------
 ## the sway of a piece stuck on the glass: a fraction of a degree, each piece in its own time
@@ -278,6 +296,45 @@ func _at(ci, pos: Vector2, rot := 0.0, k := 1.0) -> void: K.at(ci, Transform2D(r
 ## words anywhere over the view: ink with a white edge, as cut from a sheet of stickers
 func words(ci, s: String, x: float, y: float, fs: int, col := K.INK, align := "center", a := 1.0) -> void:
 	K.text(ci, s, x, y, fs, Color(col, a), align, maxi(3, fs / 5), Color(1, 1, 1, 0.92 * a))
+
+## the line under the crosshair on a touch screen (a first meeting's, what to press): in as few rows as keep it off the arrows
+## and the round buttons, broken at its dots, else between words, and a little lower if that saves one (1.101.0: a meeting's
+## 40 letters ran under the things to throw on a small phone). behind: 3인칭, to the right of the crosshair, off the hero
+const LINE_FS := 13; const LINE_ROW := 16.0; const LINE_AT := 58.0
+var _line := []   # (worked out once for a line: [what it was worked out for, its rows])
+func line(ci, text: String, s: Vector2, behind: bool, pad: Rect2, buttons: Dictionary) -> void:
+	var key := [text, s, behind, pad, buttons.size()]
+	if _line.is_empty() or _line[0] != key: _line = [key, line_rows(text, s, behind, pad, buttons)]
+	for r: Array in _line[1]: words(ci, r[0], r[1], r[2], LINE_FS)
+## [[row, its middle, its top]]
+static func line_rows(text: String, s: Vector2, behind: bool, pad: Rect2, buttons: Dictionary) -> Array:
+	var c := s / 2.0; var best: Array = []; var top := 0.0
+	for low in range(0, 41, 4):
+		var rows: Array = []; var y := c.y + LINE_AT + low
+		for n in range(1, 9):   # (the room beside n rows: enough if it takes no more than that)
+			var left := 8.0; var right := s.x - 8.0; var foot := y + LINE_ROW * n
+			if pad.position.y < foot and pad.end.y > y: left = pad.end.x + 8.0
+			for b: Array in buttons.values():
+				var at: Vector2 = b[0]; var r := float(b[1])
+				if at.y - r < foot and at.y + r > y and at.x > c.x: right = minf(right, at.x - r - 8.0)
+			rows = broken(text, right - c.x - 10.0 if behind else 2.0 * minf(c.x - left, right - c.x))
+			if rows.size() <= n: break
+		if y + LINE_ROW * rows.size() <= s.y - 4.0 and (best.is_empty() or rows.size() < best.size()): best = rows; top = y
+	if best.is_empty() and behind: return line_rows(text, s, false, pad, buttons)   # (no room beside the hero: in the middle after all)
+	if best.is_empty(): best = [text]; top = c.y + LINE_AT
+	return range(best.size()).map(func(i: int) -> Array: return [best[i], c.x + 10.0 + K.width(best[i], LINE_FS) * 0.5 if behind else c.x, top + LINE_ROW * i])
+## a line broken into rows no wider than `room`: at its dots, and inside what stands between two of them only if it must
+static func broken(text: String, room: float) -> Array:
+	var rows := [""]
+	for part: String in text.split(" · "):
+		var more: String = part if rows[-1] == "" else str(rows[-1]) + " · " + part
+		if K.width(more, LINE_FS) <= room: rows[-1] = more; continue
+		if rows[-1] != "": rows.push_back("")
+		for w: String in part.split(" "):
+			var on: String = w if rows[-1] == "" else str(rows[-1]) + " " + w
+			if rows[-1] == "" or K.width(on, LINE_FS) <= room: rows[-1] = on
+			else: rows.push_back(w)
+	return rows
 
 # ---- health, bottom left ----
 ## the battery and what you carry above it, from its bottom left corner
@@ -576,6 +633,7 @@ func boss_now() -> Dictionary:
 ## behind the top group and back), its segments lit one by one the first time; what her shell has left, the chunk just
 ## lost (white, held GHOST_HOLD, then drained), a shell broken (a gold flash on the world's own break sound: none of its own)
 func _boss_tick(dt: float) -> void:
+	if _which() == "kitchen": _king_tick(dt); return
 	var B := boss_now(); var g: Game = m.game
 	if B.has("dead") and boss_shell >= 0 and boss_shell < KsMatryoshka.SHELLS.size(): boss_shell = KsMatryoshka.SHELLS.size(); boss_crack = 1.0   # (broken: all of it cracked as it goes up)
 	boss_up = B.has("shell") and not g.ended and hud.banner_a <= 0.0
@@ -595,6 +653,11 @@ func _boss_tick(dt: float) -> void:
 	boss_hp = sh; boss_ghost = maxf(boss_ghost, sh)
 	if boss_hold > 0.0: boss_hold = maxf(0.0, boss_hold - dt); boss_from = boss_ghost
 	elif boss_ghost > sh: boss_ghost = maxf(sh, boss_ghost - maxf(boss_from - sh, 0.01) / GHOST_DRAIN * dt)
+
+## 5-1's king: in once he is up and his name's card is gone, away while a banner shows and when he is done
+func _king_tick(dt: float) -> void:
+	king.tick(KkCooker.boss_ctx(), dt); boss_up = king.on and not m.game.ended and hud.banner_a <= 0.0
+	boss_v = move_toward(boss_v, 1.0 if boss_up else 0.0, dt / IN_TIME)
 
 ## 움직임 줄이기 (motionLess): no swing, no pulse, no overshoot
 func calm() -> bool: return m != null and m.get("calm_ui") == true
@@ -690,9 +753,10 @@ func draw_beat(ci, a := 1.0) -> void:
 	K.disc(ci, bob, 4.7, Color(K.INK, 0.85 * a)); K.disc(ci, bob, 3.5, Color(BRASS, a)); K.disc(ci, bob + Vector2(-1.1, -1.1), 1.1, Color(1, 1, 1, 0.75 * a))
 	K.disc(ci, BEAT_PIVOT, 2.2, Color(K.INK, a)); K.disc(ci, BEAT_PIVOT, 1.1, Color(GILT, a))
 
-## (no controls to hold them: the checks) her bar and the pendulum drawn in one go, in the living room only
+## (no controls to hold them: the checks) her bar and the pendulum drawn in one go, in the living room only; the king's in the kitchen
 func boss(ci, s: Vector2, touch: bool) -> void:
 	_size = s; _touch = touch
+	if boss_v > 0.0 and _which() == "kitchen": var L5 := _layout(); _at(ci, L5.top + Vector2(0.0, boss_slide()) * float(L5.top_k), 0.0, float(L5.top_k)); K.hold = true; king.draw(ci, L5, calm(), hud.flash_k if hud != null else 1.0, boss_alpha()); K.flush(ci); K.at(ci, Transform2D.IDENTITY)
 	if boss_v <= 0.0 or _which() != "living": return
 	var L := _layout(); var tk := float(L.top_k)
 	_at(ci, L.top + Vector2(0.0, boss_slide()) * tk, 0.0, tk); K.hold = true; draw_boss(ci, boss_alpha()); K.flush(ci); K.at(ci, Transform2D.IDENTITY)
@@ -855,7 +919,8 @@ func stickers_draw(ci, c: Vector2) -> void:
 	for S: Dictionary in stickers:
 		var f: float = float(S.age) / float(S.life); var pop := minf(1.0, float(S.age) / 0.07); var sc := pop * (1.0 + 0.25 * maxf(0.0, 1.0 - float(S.age) / 0.14)); var a := clampf((1.0 - f) / 0.35, 0.0, 1.0)
 		var p := c + Vector2(cos(S.ang), sin(S.ang)) * (float(S.dist) + 10.0 * f)
-		if S.kind == "ddakji": K.ddakji(ci, p, float(S.r) * sc, K.RED, K.BLUE, float(S.rot) + f * 1.2, a)
+		if S.kind == "word": _at(ci, p, float(S.rot), sc); words(ci, str(S.word), 0.0, -float(S.r) * 0.6, int(S.r), S.col, "center", a); K.at(ci, Transform2D.IDENTITY)
+		elif S.kind == "ddakji": K.ddakji(ci, p, float(S.r) * sc, K.RED, K.BLUE, float(S.rot) + f * 1.2, a)
 		else: K.star(ci, p, float(S.r) * sc, S.col, float(S.rot) + f * 0.8, a)
 
 ## the reload under the crosshair: a yellow ruler filling up

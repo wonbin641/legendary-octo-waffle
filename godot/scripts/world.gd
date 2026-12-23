@@ -206,8 +206,9 @@ func _ready() -> void:
 	env.glow_enabled = false   # glow moves tone mapping into a pass after the fog layer has blended; the browser game's bloom is Grade's
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	# the sky dome, drawn after the fog layer (it takes none). The browser game's is a sphere 380 m round the middle of the map;
-	# here it goes with the eye (_process) and is as big as the camera sees (460 m): from the edge of a wide map its far side was
-	# out of sight, and a black hole stood over the hills there (3-1's, found in 1.98.0)
+	# here it goes with the eye (_process) and is a little bigger (SKY_K): from the edge of a wide map its far side was out of
+	# sight, and a black hole stood over the hills there (3-1's, found in 1.98.0). Its shaders draw it behind everything whatever
+	# its size (Gfx.SKY_BACK, 1.99.1)
 	sky_mat = ShaderMaterial.new(); sky_mat.shader = Gfx.sky_shader(); sky_mat.render_priority = Gfx.PRIO_SKY
 	var sm := SphereMesh.new(); sm.radius = 380.0; sm.height = 760.0; sm.radial_segments = 32; sm.rings = 16
 	dome = MeshInstance3D.new(); dome.name = "Sky"; dome.mesh = sm; dome.material_override = sky_mat; dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -253,6 +254,9 @@ func _ready() -> void:
 	_build_backdrop()
 
 const SKY_K := 1.18   # the sky dome's size, of the browser game's 380 m
+## how far the camera sees: the browser game's 460 m until 1.99.1, when 3-1's hills (their tops 366 m from its middle at most,
+## and one can stand 250 m out the other way) were cut off by it, or hidden by the sky, from the far side of the savanna
+const FAR := 640.0
 func _process(_dt: float) -> void:
 	var eye := get_viewport().get_camera_3d()
 	if eye: dome.position = Vector3(eye.global_position.x, 0.0, eye.global_position.z)
@@ -556,6 +560,16 @@ func thicken_air(k: float, col: Vector3, density: float) -> void:
 	_set_fog(Vector3(style.fog[0], style.fog[1], style.fog[2]).lerp(col, k), lerpf(float(style.density), density, k))
 func air_k() -> float: return _air_k
 
+## the haze as the elf's scope shows it (1.101.0, FarScope): the stage's own, `k` as dense (1 again to the bare eye); and on
+## Forward+ the moon's shadow drawn as far out as what is looked at (`far`, metres; on the web its picture goes there: update_world)
+var _thin := 1.0
+func thin_air(k: float, far := 0.0) -> void:
+	if style.is_empty() or style.get("toy", false): return
+	if Gfx.fplus: moon.directional_shadow_max_distance = maxf(float(style.get("shadowFar", 80.0)), minf(far + 40.0, 400.0) if k < 1.0 else 0.0)
+	if absf(k - _thin) < 0.01 * _thin and k != 1.0 or k == _thin: return
+	_thin = k; _set_fog(Vector3(style.fog[0], style.fog[1], style.fog[2]), float(style.density) * k)
+	if _ultra_on and ultra: ultra.water.set_shader_parameter("fog_density", float(style.density) * k)   # (the docks' sea has its own)
+
 func build_stage(stage: int) -> void:
 	dispose(); built = stage; hooks.clear()
 	var key := Store.map_of(stage)
@@ -580,7 +594,7 @@ func build_stage(stage: int) -> void:
 	dome.material_override = ultra.sky if U else sky_mat
 	if U: ultra.tune(S)
 	var fog_scene := Gfx.scene_for(fogc, e)   # three.js mixed the fog colour into the finished picture; this scene colour tone maps to it
-	_air_k = 0.0; _set_fog(fogc, float(S.density))
+	_air_k = 0.0; _thin = 1.0; _set_fog(fogc, float(S.density))
 	var hs := Color(S.hemi[0]); var hg := Color(S.hemi[1]); var hi: float = S.hemi[2]
 	var room: bool = S.get("toy", false)
 	moon.directional_shadow_max_distance = float(S.get("shadowFar", 80.0)); hemi_up.visible = not room; hemi_dn.visible = not room
