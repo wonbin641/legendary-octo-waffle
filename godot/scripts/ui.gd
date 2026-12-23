@@ -28,11 +28,12 @@ const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵�
 # track from 6-2 down the same gap, a row further), 6-B to its left again, under 4-3's column. 1.90.0: 5-3 (the living room) left
 # of 5-3, under 4-3 in its column (no track between them): still five rows, 6-A and 6-B where they were. 1.92.0: the yard gone,
 # 5-2 (the bathroom) and 5-3 (the living room) under 5-1 in its column, as 5-1 to 5-3 were in 1.89.0: still five rows, 6-A
-# under 5-3 and 6-B to its left where they were; under 4-3 empty again)
+# under 5-3 and 6-B to its left where they were; under 4-3 empty again. (다음 버전): 2-1 (the wall) under 2, in the one column
+# that had no row under its first)
 const NODE_AT := {1: [0, 0], 2: [1, 0], 3: [2, 0], 4: [3, 0], 9: [4, 0], 10: [5, 0],
-	6: [0, 1], 5: [0, 2], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 19: [4, 2], 20: [4, 3], 11: [5, 2], 12: [5, 3], 13: [4, 4], 16: [3, 4]}
-const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [3, 7], [7, 8], [4, 14], [14, 15], [9, 17], [17, 19], [19, 20], [10, 11], [11, 12], [11, 13], [13, 16]]
-const BUILT := [1, 6, 5, 2, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 13, 16]   # stages the Godot version can play so far
+	6: [0, 1], 5: [0, 2], 21: [1, 1], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 19: [4, 2], 20: [4, 3], 11: [5, 2], 12: [5, 3], 13: [4, 4], 16: [3, 4]}
+const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [2, 21], [3, 7], [7, 8], [4, 14], [14, 15], [9, 17], [17, 19], [19, 20], [10, 11], [11, 12], [11, 13], [13, 16]]
+const BUILT := [1, 6, 5, 2, 21, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 13, 16]   # stages the Godot version can play so far
 static var _rows := 0
 ## the board's rows: as many as NODE_AT uses (four since 1.87.0, five since 1.89.0)
 static func board_rows() -> int:

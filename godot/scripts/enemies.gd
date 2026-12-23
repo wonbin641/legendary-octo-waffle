@@ -33,8 +33,8 @@ const SKIN := ["c99a7a", "a8775a", "e0b895", "7d5a44"]
 const KEEP_PAD := 0.14
 const NEAR9 := [-1025, -1024, -1023, -1, 0, 1, 1023, 1024, 1025]   # a 10 m square's key and its eight neighbours'
 const FAR_SHOT := {"deagle": "far_deagle", "smg": "far_smg", "rifle": "far_rifle", "lmg": "far_rifle", "shotgun": "far_shotgun", "sniper": "far_sniper"}
-const ACT_R := {1: 55.0, 6: 55.0, 5: 55.0, 2: 45.0, 3: 95.0, 8: 95.0, 7: 95.0, 4: 55.0, 10: 75.0}
-const VIS_R := {1: 85.0, 6: 85.0, 5: 85.0, 2: 72.0, 3: 165.0, 8: 165.0, 7: 150.0, 4: 90.0, 10: 140.0}
+const ACT_R := {1: 55.0, 6: 55.0, 5: 55.0, 2: 45.0, 3: 95.0, 8: 95.0, 7: 95.0, 4: 55.0, 10: 75.0, 21: 60.0}   # (21: stage 2-1's, once over the wall: (다음 버전))
+const VIS_R := {1: 85.0, 6: 85.0, 5: 85.0, 2: 72.0, 3: 165.0, 8: 165.0, 7: 150.0, 4: 90.0, 10: 140.0, 21: 175.0}
 
 class Foe:
 	var type := "thug"; var T: Dictionary; var K: Dictionary; var kit := "pistol"
@@ -77,6 +77,7 @@ class Foe:
 	var hold_t := 0.0; var hold0 := 0.0; var held_big := false   # a coin's burst (1.80.0): thrown back reeling, or (a boss) held still, this long more (of hold0)
 	var hit_part := {}; var hit_at := -1   # (1.90.0) the part the last ray met, and in which frame ({} or another frame's: the body, as a splash's, a fire's, a bleed's): LivingFoes.took reads it, damage() clears it
 	var zb = null   # stage 2's zombie: its sculpted body (ZombieArt.Rig, 1.84.0); its five pivots above are empty then, posed as ever, and the body follows them
+	var mob = null  # one of the horde out in front of the wall (Horde.Mob, stage 2-1, (다음 버전)): what it does is the Horde's until it is over
 	var art = null  # stage 3's rhino: its sculpted body (RhinoArt.Rig, 1.98.0); its old pivots above are empty then, turned as ever
 
 var list: Array[Foe] = []
@@ -99,6 +100,7 @@ var player: Player
 var cam: Camera3D
 var proj: Proj
 var pal: MitePal = null   # 응애 at your side, spared in 4-3 (1.77.0, the owner's): made by Game.begin, gone with the fight (clear)
+var horde: Horde = null    # stage 2-1's two hundred at the wall ((다음 버전)): made by Rampart.populate, gone with the fight (clear)
 var struck: Foe = null    # the last one your own shots hurt (응애's 협동 fights him first: MitePal._pick, 1.85.0)
 var on_kill: Callable = Callable()   # (foe, weak)
 var say: Callable = Callable()       # a line for the feed
@@ -290,7 +292,8 @@ func raycast(o: Vector3, d: Vector3, max_t: float):
 	for e in list:
 		if not e.alive or e.ridden: continue   # (your own mount: shots go past it, as the browser game's; its head was in the way of a shot 2.5-5 m ahead, 1.76.1, the bug notes' 3)
 		var reach: float = e.k.get("reach", 0.0) if e.toy else 0.0   # (a living-room toy whose parts reach far from it: a marionette's strings, a bubble it blew)
-		if (e.pos.x - o.x) * d.x + (e.pos.z - o.z) * d.z < -2.0 * e.scale - reach: continue
+		var ex: float = e.pos.x - o.x; var ez: float = e.pos.z - o.z
+		if ex * d.x + ez * d.z < -2.0 * e.scale - reach or (e.mob != null and absf(ex * d.z - ez * d.x) > 2.6): continue   # (stage 2-1's two hundred: not those far to the side of it, (다음 버전))
 		for p in (e.down_parts if e.downed else e.parts):
 			if p.get("off", false): continue
 			var pr: float = p.r * e.scale; var t := 0.0
@@ -333,6 +336,7 @@ func assist(o: Vector3, d: Vector3, max_ang: float, max_dist: float):
 	var best_score := INF; var best = null
 	for e in list:
 		if not e.alive or not e.g.visible or e.ridden or (skip_calm and calm(e)): continue   # (never your own mount, 1.76.1)
+		if e.mob != null and absf((e.pos.x - o.x) * d.z - (e.pos.z - o.z) * d.x) > 2.6 + (absf(e.pos.x - o.x) + absf(e.pos.z - o.z)) * max_ang * 1.2: continue   # (two hundred of them: only those near the line, (다음 버전))
 		var md := max_dist * (0.5 if (e.toy and toys.camo(e)) else 1.0)   # a plastic soldier gone still: aim help reaches half as far
 		for p in (e.down_parts if e.downed else e.parts):
 			if p.get("off", false): continue   # (1.90.0: a part that is not there now: a jester shut in its box, a frog's throat at rest)
@@ -379,7 +383,7 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 	if e.downed:
 		if fx: fx.puff(_at, 6, 0.9 if e.zb == null else 0.32, 0.6); fx.sparks(_at, 10, [0.55, 0.85, 0.4] if e.zb == null else [0.85, 0.3, 0.12], 3.0)   # (1.84.0: a dark spray, red sparks)
 		if e.zb != null: e.zb.burst(_at, dir, fx)   # (and it bursts: blood, bits of it and its rags)
-		Snd.play("squelch", 1.0, e.pos); e.vanish = true; kill(e, weak, dir); return true
+		Snd.play("squelch", 1.0, e.pos); e.vanish = e.mob == null; kill(e, weak, dir); return true   # (one of the horde's stays, and they heap up: (다음 버전))
 	if e.toy and LivingFoes.owns(e.type):   # (1.90.0) the living room's toys: where it struck and when (LivingFoes.took: a cut string, a parry, a shell)
 		dmg = LivingFoes.took(self, e, dmg, _at, dir, weak, e.hit_part if e.hit_at == Engine.get_process_frames() else {}); e.hit_part = {}
 		if dmg < 0.0: return false   # (taken up whole, its own sound and sparks made: a sabre's parry, a string cut)
@@ -411,8 +415,9 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 			if Vector2(o.pos.x - e.pos.x, o.pos.z - e.pos.z).length() < 18.0: alarm(o)
 	if e.hp <= 0.0:
 		if weak and e.zb != null: _behead(e, dir); return true
-		if e.type == "zombie": _down(e, dir); return false
+		if e.type == "zombie" and not (horde != null and e.revived): _down(e, dir); return false   # (stage 2-1's get up again but once: (다음 버전))
 		kill(e, weak, dir); return true
+	if e.mob != null: horde.on_hit(e, dmg, dir)
 	return false
 
 ## ((다음 버전), the owner's: "좀비를 헤드샷해서 죽이면 머리가 터지는 연출을 추가해") a shot to the head that takes the last of a zombie's
@@ -439,6 +444,7 @@ func _down(e: Foe, dir) -> void:
 	e.bar.set_color(BAR_AMBER); e.bar.reset(); HpBar.forget(e.bar)
 	Snd.play("thud", 1.0, e.pos); Snd.play("moan", 1.0, e.pos)
 	if e.zb != null: e.zb.say(1.2)
+	if e.mob != null: horde.on_down(e, dir)
 	if not down_hint and say.is_valid(): down_hint = true; say.call("쓰러진 좀비는 3초 뒤 다시 일어납니다 · 그 안에 한 번 더 쏘거나, 머리를 맞혀 잡으면 끝")
 
 func _update_downed(e: Foe, dt: float) -> void:
@@ -548,6 +554,7 @@ func kill(e: Foe, weak: bool, dir) -> void:
 		if not poof: Snd.play("boom" if e.boss else "boom_small", 1.0, Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.5), e.pos.z))
 	if dir != null: e.fall_dir = 1.0 if sin(e.yaw) * dir.x + cos(e.yaw) * dir.z > 0.0 else -1.0
 	list.erase(e); dying.push_back(e)
+	if e.mob != null: horde.on_kill(e, dir)
 	if not poof:
 		if not e.beheaded: Snd.play("thud", 1.0, e.pos)   # (a headless one's as it lands: update_dying)
 		if e.boss: Snd.play("boom_small", 1.0, e.pos)
@@ -599,7 +606,7 @@ func _separate() -> void:
 	var count := list.size(); var squares := {}; var sq_key := PackedInt32Array(); sq_key.resize(count)
 	for i in count:
 		var a := list[i]
-		if a.downed or a.fly or a.giant: sq_key[i] = -1; continue
+		if a.downed or a.fly or a.giant or a.mob != null: sq_key[i] = -1; continue
 		var k := (floori(a.pos.x * 0.1) + 512) * 1024 + floori(a.pos.z * 0.1) + 512; sq_key[i] = k
 		if squares.has(k): (squares[k] as Array).push_back(i)
 		else: squares[k] = [i]
@@ -706,6 +713,7 @@ func _splash(c: Vector3, radius: float, dmg: float, skip) -> void:
 		damage(e, dmg * (0.35 + 0.65 * k), mid, Vector3((e.pos.x - c.x) / maxf(d, 0.001), 0, (e.pos.z - c.z) / maxf(d, 0.001)), false)
 		if mine and e.alive and k > bk: best = e; bk = k
 	yours = mine
+	if horde != null: horde.blast(c, radius)   # (stage 2-1: and those near it are thrown off the heap, (다음 버전))
 	if best != null: HpBar.mark(best.bar, best.max_hp)
 
 ## a bullet in a bomber's chest bomb: it goes off there and then, and the kill is yours
@@ -753,7 +761,7 @@ func clear() -> void:
 	for f in flying: f[0].queue_free()
 	list.clear(); dying.clear(); flying.clear(); downs.clear()
 	if pal != null and is_instance_valid(pal): pal.queue_free()
-	pal = null
+	pal = null; horde = null
 	struck = null
 	if animals.player != null: animals.reset()
 	robots.clear(); toys.clear(); folk.clear()
@@ -799,6 +807,7 @@ func coin_push(at: Vector3, r: float, reel: float, stun: float) -> Array:
 		if not e.alive or e.downed or e.ridden or e.tamed or e.caged or e.airborne or e.tossed: continue
 		var d := Vector2(e.pos.x - at.x, e.pos.z - at.z); var l := d.length()
 		if l > r + e.R or absf(e.pos.y - at.y) > 6.0: continue
+		if e.mob != null: horde.shove(e, at); thrown += 1; continue   # (stage 2-1: off the wall with it, (다음 버전))
 		if not Phys.line_of_sight(eye, Vector3(e.pos.x, e.pos.y + minf(e.H, 2.0) * 0.6, e.pos.z)): continue
 		if e.boss or bool(e.T.get("mid", false)) or e.giant:
 			e.hold_t = maxf(e.hold_t, stun); e.hold0 = e.hold_t; e.held_big = true; e.vel = Vector3.ZERO; e.flinch = 1.0; held += 1; continue
@@ -1049,6 +1058,7 @@ func update(dt: float, _time: float) -> void:
 				var sh := not phone and e.dist < esh
 				if e.casts != (1 if sh else 0): cast_shadow(e, sh)
 			else: toys.lod(e, phone, esh)   # (a toy: one mesh far off and the sun's shadow only near, as they)
+		if e.mob != null: continue   # (the horde's: Horde.tick, below)
 		if e.downed: _update_downed(e, dt); e.g.position = e.pos; continue
 		if e.ridden:   # you are on it: you steer it; just the hit flash here, as the browser game's
 			if e.flash_t > 0.0: e.flash_t -= dt; _glow(e, "flash")
@@ -1161,9 +1171,10 @@ func update(dt: float, _time: float) -> void:
 		if e.hp < e.max_hp:
 			e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + e.H + 0.4 * e.scale, e.pos.z)
 			e.bar.set_frac(e.hp / e.max_hp)
+	if horde != null: horde.tick(dt)
 	_separate()
 	for e in list:
-		if e.alive and e.awake and not e.downed and animals.m == null and e.ghost_t <= 0.0 and not e.giant: _keep_out(e)   # riding, the animal under you does the shoving
+		if e.alive and e.mob == null and e.awake and not e.downed and animals.m == null and e.ghost_t <= 0.0 and not e.giant: _keep_out(e)   # riding, the animal under you does the shoving
 	if animals.m != null and animals.m.alive: animals.seat()
 	if robots.world != null: robots.tick(dt)
 	if toys.world != null: toys.tick(dt)
@@ -1192,6 +1203,11 @@ func update_dying(dt: float) -> void:
 		if f[2] > 4.0: n.queue_free(); flying.remove_at(i)
 	for i in range(dying.size() - 1, -1, -1):
 		var e := dying[i]; e.dead_t += dt
+		if e.mob != null and not e.vanish:   # stage 2-1: down the heap, to lie where it comes to rest, and stay ((다음 버전), Horde.gone)
+			var done: bool = horde == null or horde.gone(e, dt)
+			if e.zb != null and e.g.visible and not done: e.zb.sync(dt, _cam_xf())
+			if done: e.g.queue_free(); e.bar.queue_free(); dying.remove_at(i)
+			continue
 		if e.toy and e.k.has("dead"):   # stage 5: a toy falls its own way (ToyBreak), and what is left of it is a piece lying about
 			if toys.brk.dying(e, dt):
 				if not bool(e.k.get("g_taken", false)): e.g.queue_free()

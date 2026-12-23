@@ -4,6 +4,7 @@ extends Node
 
 const ST_ARMED := 5   # the inner number of stage 1-2 (the armed docks)
 const ST_TOY := 9     # the inner number of stage 5 (the toy room)
+const ST_WALL := 21   # the inner number of stage 2-1 (the wall, (다음 버전))
 ## (1.87.0, the owner's guide "장난감 세계 신규 맵": three more places of the toys' world after the room, each its own stage: 5-1 the
 ## kitchen, 5-2 the yard (1.88.0), 5-3 the bathroom (1.89.0); 1.90.0, the owner's guide for 5-4: the living room at dusk.
 ## 1.92.0 (B-87, the owner's "마당 스테이지 완전히 삭제하고 스테이지숫자 다시맞춰"): the yard (18) gone, all of it; the bathroom (19)
@@ -20,9 +21,9 @@ const ST_ELF := 10    # the inner number of stage 6-1 (the elves' Silverwood); 6
 const ST_PLAIN := 11  # the inner number of stage 6-2 (the plain of the four banners)
 const ST_ROAD := 13   # the inner number of stage 6-A (the road to the fallen tower, the demons': alone, to their lord)
 const ST_ALTAR := 16  # the inner number of stage 6-B (the obsidian altar of the abyss, the demons' caldera: alone, or a battle)
-const STAGE_ORDER := [1, 6, 5, 2, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 12, 13, 16]   # 4, 14, 15 are stage 4 (4-1 to 4-3); 9 is stage 5, the toy room, 17 its kitchen (5-1, 1.87.0), 19 its bathroom (5-2; 5-3 from 1.89.0 till the yard, 18, went in 1.92.0) and 20 its living room (5-3; 5-4 from 1.90.0 till 1.92.0); 10 to 13 and 16 are stage 6 (6-1, 6-2, 6-3, 6-A, 6-B)
-const STAGE_TAG := {1: "1", 6: "1-1", 5: "1-2", 2: "2", 3: "3", 7: "3-1", 8: "3-2", 4: "4-1", 14: "4-2", 15: "4-3", 9: "5", 17: "5-1", 19: "5-2", 20: "5-3", 10: "6-1", 11: "6-2", 12: "6-3", 13: "6-A", 16: "6-B"}
-const NEXT := {1: [2, 6], 6: [5], 5: [2], 2: [3], 3: [4, 7], 7: [8], 8: [4], 4: [14], 14: [15], 15: [9], 9: [10, 17], 17: [19], 19: [20], 20: [], 10: [11], 11: [13, 12], 12: [], 13: [16], 16: []}
+const STAGE_ORDER := [1, 6, 5, 2, 21, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 12, 13, 16]   # 4, 14, 15 are stage 4 (4-1 to 4-3); 9 is stage 5, the toy room, 17 its kitchen (5-1, 1.87.0), 19 its bathroom (5-2; 5-3 from 1.89.0 till the yard, 18, went in 1.92.0) and 20 its living room (5-3; 5-4 from 1.90.0 till 1.92.0); 10 to 13 and 16 are stage 6 (6-1, 6-2, 6-3, 6-A, 6-B)
+const STAGE_TAG := {1: "1", 6: "1-1", 5: "1-2", 2: "2", 21: "2-1", 3: "3", 7: "3-1", 8: "3-2", 4: "4-1", 14: "4-2", 15: "4-3", 9: "5", 17: "5-1", 19: "5-2", 20: "5-3", 10: "6-1", 11: "6-2", 12: "6-3", 13: "6-A", 16: "6-B"}
+const NEXT := {1: [2, 6], 6: [5], 5: [2], 2: [3, 21], 21: [3], 3: [4, 7], 7: [8], 8: [4], 4: [14], 14: [15], 15: [9], 9: [10, 17], 17: [19], 19: [20], 20: [], 10: [11], 11: [13, 12], 12: [], 13: [16], 16: []}
 ## stage 4 is the ship, played in three parts on the one ship: 4-1 the airlock, the passage and the long corridor (cleared when
 ## every robot there is down), 4-2 the bridge at its west end (the gold bee), 4-3 the main hall at its east end (the boss drone
 ## and its chest). "Stage 4" means all three; 4-1 keeps stage 4's inner number, so a stage 4 cleared before the split is 4-1's
@@ -31,7 +32,7 @@ static func ship(n: int) -> String: return str(SHIP.get(n, ""))
 ## the stage whose place (map, look, tables) a stage is played on: 4-2 and 4-3 are on 4-1's ship
 static func map_of(n: int) -> int: return 4 if SHIP.has(n) else n
 ## the stages of the zombies: no health there but a bite's infection and the antidotes for it, and the dead that get up again
-static func undead(n: int) -> bool: return n == 2
+static func undead(n: int) -> bool: return n == 2 or n == ST_WALL
 ## stage 6 is the places of the peoples' world: the elves' wood (6-1), the plain where all four peoples meet (6-2), the orcs'
 ## (6-3, to come) and the demons' two (6-A the road up to their lord's altar, 6-B their caldera, where the battles are fought
 ## too). "Stage 6" means all of them. No crate there holds a health potion
@@ -691,7 +692,7 @@ func won_any() -> bool: return not (save.get("cleared", []) as Array).is_empty()
 ## cleared: 1-1 after 1, 1-2 after 1-1, 3-1 after 3, 3-2 after 3-1. New side stages follow the same rule. Developer mode opens
 ## them all, and a stage once cleared stays open (every stage used to be open from the start). NEXT only says which stages follow
 ## on the stage tree
-const NEEDS := {6: 1, 5: 6, 7: 3, 8: 7, 14: 4, 15: 14, 11: 10, 12: 11, 13: 11, 16: 13, 17: 9, 19: 17, 20: 19}   # (stages 4 and 6: the first part open as a main stage is, each of the rest after the one before; 5-1 after the room, 1.87.0; 5-2 (the bathroom) after 5-1 and 5-3 (the living room) after 5-2, 1.92.0, when the yard went)
+const NEEDS := {6: 1, 5: 6, 21: 2, 7: 3, 8: 7, 14: 4, 15: 14, 11: 10, 12: 11, 13: 11, 16: 13, 17: 9, 19: 17, 20: 19}   # (stages 4 and 6: the first part open as a main stage is, each of the rest after the one before; 5-1 after the room, 1.87.0; 5-2 (the bathroom) after 5-1 and 5-3 (the living room) after 5-2, 1.92.0, when the yard went)
 const PAY := 2   # every way of earning pays twice what the browser game pays (kills, bosses, ivory, stage 5's team modes): the owner's rule
 func stage_open(n: int) -> bool:
 	if not STAGE_TAG.has(n) or SOON.has(n): return false
