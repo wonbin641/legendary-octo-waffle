@@ -78,6 +78,7 @@ class Foe:
 	var zb = null   # stage 2's zombie: its sculpted body (ZombieArt.Rig, 1.84.0); its five pivots above are empty then, posed as ever, and the body follows them
 	var art = null  # stage 3's rhino: its sculpted body (RhinoArt.Rig, 1.98.0), and its zebra (ZebraArt.Rig, 1.99.0); the old pivots above are empty then, turned as ever
 	var was := Vector3.INF; var go := Vector3.ZERO   # an animal: where it was a frame ago, how fast it goes (its blood goes with it: Blood, 1.99.0)
+	var elder := false; var el = null   # stage 1's old man ((다음 버전)): whether he is one of the 24, and his sculpted body (ElderArt.Rig); his old pivots above are empty then, turned as ever
 
 var list: Array[Foe] = []
 var dying: Array[Foe] = []
@@ -150,13 +151,15 @@ func _build(e: Foe) -> void:
 	var rag_i := randi() % (RAGS.size() if zombie else JACKETS.size()); var rot_i := randi() % (ROT.size() if zombie else SKIN.size())   # (the same two draws as ever, in the same order)
 	var body: String = RAGS[rag_i] if zombie else JACKETS[rag_i]; var skin: String = ROT[rot_i] if zombie else SKIN[rot_i]; var pants := "2c2c2a" if zombie else "22252b"
 	e.g = Node3D.new(); e.g.rotation_order = EULER_ORDER_YXZ; add_child(e.g)
-	if zombie:   # stage 2 (1.84.0, the owner's pictures): one sculpted body, skinned (ZombieArt); the old body's pivots kept, empty, for its moves
+	if zombie or e.elder:   # stage 2 (1.84.0, the owner's pictures) and stage 1's old man ((다음 버전), theirs too): one sculpted body, skinned (ZombieArt, ElderArt); the old body's pivots kept, empty, for its moves
 		e.leg_l = _pivot(e.g, Vector3(-0.11, 0.92, 0)); e.leg_r = _pivot(e.g, Vector3(0.11, 0.92, 0)); e.upper = _pivot(e.g, Vector3(0, 0.92, 0))
 		e.arm_l = _pivot(e.upper, Vector3(-0.29, 0.6, 0)); e.arm_r = _pivot(e.upper, Vector3(0.29, 0.6, 0))
-		e.zb = ZombieArt.make(e, e.g, rag_i, rot_i); e.no_far = true   # (its own three meshes by distance: no baked one)
+		if zombie: e.zb = ZombieArt.make(e, e.g, rag_i, rot_i)
+		else: e.el = ElderArt.make(e, e.g, fx); e.el.phone = phone
+		e.no_far = true   # (its own three meshes by distance: no baked one)
 		e.parts = [{"o": Vector3(0, 1.72, 0.01), "r": 0.15, "mult": 1.0, "weak": true, "bomb": false}, {"o": Vector3(0, 1.3, 0), "r": 0.3, "mult": 1.0, "weak": false, "bomb": false},
 			{"o": Vector3(0, 0.95, 0), "r": 0.22, "mult": 0.9, "weak": false, "bomb": false}, {"o": Vector3(0, 0.48, 0), "r": 0.24, "mult": 0.7, "weak": false, "bomb": false}]
-		add_bar(e, BAR_GREEN)
+		add_bar(e, BAR_GREEN if zombie else BAR_RED)
 		return
 	var leg := [[0.15, 0.9, 0.17, 0, -0.45, 0, pants], [0.16, 0.09, 0.27, 0, -0.88, 0.05, "161616"]]
 	e.leg_l = _part(e.g, Vector3(-0.11, 0.92, 0), "leg", leg); e.leg_r = _part(e.g, Vector3(0.11, 0.92, 0), "leg", leg)
@@ -224,7 +227,7 @@ func spawn(type: String, x: float, z: float, opts := {}) -> Foe:
 	elif bot: robots.build(e, type)
 	elif tk: toys.build(e, type, opts)
 	elif fk: folk.build(e, type, opts)
-	else: _build(e)
+	else: e.elder = opts.get("elder", false); _build(e)
 	if opts.get("helmet", false):   # a full-face motorcycle helmet: the first shot to the head knocks it off
 		e.helmet = true; e.helmet_node = _helmet(); e.upper.add_child(e.helmet_node)
 	if not tk:   # as the browser game builds them: the baked mesh for far away (helmet and all), the moon's shadow as its build sets it
@@ -398,6 +401,7 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 	var on := _at
 	if e.art != null: on = e.art.hit(_at, dir, weak, dmg, fx)   # (a rhino or a zebra starts, 1.98.0; and where on its hide it was)
 	if red and fx: fx.blood_ready(self).hit(e, on, dir, weak, dmg)
+	if e.el != null: e.el.hit(_at, dir, weak, dmg, fx)   # (and so does the old man)
 	var shove := 0.18 if e.type == "soldier" else 0.9   # one piece of plastic: blasts barely move it
 	if e.toy and e.mass > 1.0: shove /= e.mass   # (1.90.0: the living room's heavy toys, its tumbler 4, its nutcrackers 2, the matryoshka 20)
 	if not e.boss and not e.ridden: e.vel.x += dir.x * shove; e.vel.z += dir.z * shove
@@ -572,6 +576,7 @@ func _glow(e: Foe, kind: String) -> void:
 	e.glow = kind
 	if e.zb != null: e.zb.glow(kind); return   # (stage 2's zombie: the glow is its own shader's)
 	if e.art != null: e.art.glow(kind); return   # (and the rhino's, 1.98.0)
+	if e.el != null: e.el.glow(kind); return   # (and the old man's)
 	if _flash_mat == null:
 		# the browser game's emissive on the body's material: 0.6, 0.35, 0.2 for a hit; the raging boss's pulsing red
 		var fm := Gfx.unlit(World.lin(Color(0.6, 0.35, 0.2)), false); fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; _flash_mat = Gfx.see_through(fm)
@@ -677,6 +682,7 @@ func cast_shadow(e: Foe, on: bool) -> void:
 	e.casts = 1 if on else 0; e.g.set_meta("shadow", on); MoonShadow.caster(e.g, on)
 	if e.zb != null: e.zb.shade()   # (stage 2's zombie casts from a stand-in: ZombieArt.Rig.shade)
 	if e.art != null: e.art.shade()   # (as does the rhino, 1.98.0)
+	if e.el != null: e.el.shade()   # (and the old man)
 
 func splash(c: Vector3, radius: float, dmg: float, skip = null) -> void:
 	var was := blast; blast = true
@@ -908,8 +914,9 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 			if e.at_pal and pal != null and pal.up: aim = pal.pos   # (at 응애 by you, this burst: MitePal.lure)
 			if kit == "shotgun":
 				for k in 7: proj.bullet(mz, aim, 70.0, G[3] * m, 0.9 + dist * 0.05)
-			else: proj.bullet(mz, aim, 95.0 if kit == "deagle" else 80.0, G[3] * m, (0.2 if kit == "deagle" else (0.55 if kit == "smg" else 0.35)) + dist * 0.028 + player.speed_xz * 0.08 - (0.15 if e.boss else 0.0))
+			else: proj.bullet(mz, aim, 95.0 if kit == "deagle" else 80.0, G[3] * m, (0.2 if kit == "deagle" else (0.55 if kit == "smg" else 0.35)) + dist * 0.028 + player.speed_xz * 0.08 - (0.15 if e.boss else 0.0), "them", "", e.el.muzzle() if e.el != null else null)
 			Snd.play(FAR_SHOT.get(kit, "shot_far"), 1.0, mz)   # each gun its own voice at a distance (the browser game's farShot)
+			if e.el != null: e.el.shot()   # (what his pistol does as it goes off: only seen)
 		return true
 	if e.fire_t <= 0.0:
 		e.burst = 4 if (e.boss and kit == "pistol") else randi_range(G[0], G[1]); e.burst_t = 0.0; e.fire_t = randf_range(G[4], G[5]) * (0.7 if e.boss else 1.0)
@@ -1161,6 +1168,7 @@ func update(dt: float, _time: float) -> void:
 		if e.zb != null and e.g.visible: e.zb.sync(dt, cxf)
 		if e.art != null and e.g.visible: e.art.phone = phone; e.art.sync(dt, cxf)   # (and the rhinos' to where they go and what they are at, 1.98.0)
 		if e.animal: e.go = (e.pos - e.was) / dt if dt > 0.0 and e.was.distance_squared_to(e.pos) < 1.0 else Vector3.ZERO; e.was = e.pos
+		if e.el != null and e.g.visible: e.el.phone = phone; e.el.sync(dt, cxf)   # (and stage 1's old men's)
 	update_dying(dt)
 
 ## the camera the picture is drawn from: your eye, or in 3인칭 the one behind you (View3.pick, 1.95.0)
@@ -1194,6 +1202,7 @@ func update_dying(dt: float) -> void:
 			if e.dead_t > 4.8: e.g.queue_free(); e.bar.queue_free(); dying.remove_at(i)
 			continue
 		if e.vanish: e.g.scale = Vector3.ONE * maxf(0.001, 1.0 - e.dead_t / 0.45) * e.scale; e.dead_t = 99.0 if e.dead_t > 0.45 else e.dead_t
+		elif e.el != null: e.el.fall(dt)   # (stage 1's old man goes down his own way, in the others' time: ElderArt.Rig.fall)
 		else: e.g.rotation = Vector3(e.fall_dir * ease * 1.45, e.yaw, 0)
 		if e.dead_t > 2.6: e.pos.y -= dt * 0.6; e.g.position = e.pos
 		if e.zb != null and e.g.visible and e.dead_t <= 3.4: e.zb.sync(dt, _cam_xf())   # (stage 2: limp as it falls)
