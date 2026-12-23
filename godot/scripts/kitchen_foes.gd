@@ -17,7 +17,7 @@ const FAR := 22.0; const FAR_PHONE := 18.0   # past this a toy is one mesh, or i
 const NEAR := 8.0                 # nearer than this it is drawn at its finest (a computer)
 const SEE_NEAR := 7.0             # nearer than this it knows you are there, seen or not
 const CALL_R := 12.0              # one that wakes wakes the toys this near it
-## the kinds that come for you from right across the room, and how far off they make you out (the owner's "주방을 예전만큼 어렵게":
+## the kinds that come for you from right across the room, and how far off they make you out (the kitchen as hard as with the old four, the owner's yes:
 ## the old four shot from wherever they stood). Past 60 m of you an enemy sleeps (Enemies.update), so these are looked at here
 const LOOK := {"mugsaucer": 95.0, "icepenguin": 74.0, "hangul": 62.0, "candybox": 62.0}
 const FLASH_T := 0.06             # a hit: its paint 1.25 times as bright this long (as 5-3's)
@@ -31,7 +31,7 @@ static var kills := 0             # the room's toys broken in this fight
 static var stats := {}            # (for the checks: what has happened, by name)
 static var _ids := 0
 static var _next := 0             # whose turn it is to look for you (LOOK)
-## a noisy kitchen (the owner's "주방을 예전만큼 어렵게": the old four came on and on till the last of them): once the fight is on,
+## a noisy kitchen (as hard as with the old four, the owner's yes: they came on and on till the last of them): once the fight is on,
 ## whenever fewer than `n` of the kinds that get about are up and within r of you, the nearest one that is still at home wakes,
 ## and those by it, and comes; one lot every `gap` s at the soonest, the first of them `first` s after you are down
 const PRESS := {"n": 14, "r": 34.0, "gap": 2.5, "first": 6.0}
