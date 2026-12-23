@@ -6,7 +6,7 @@
 #                          .pck 형식은 받지 않습니다). 페이지가 받으면서 이어 붙이고 풀어 Godot에 넘깁니다.
 #                          페이지의 claude:search 줄은 아티팩트 서버가 바라는 짧은 설명입니다(1.100.0; 게임이 달라지면 고침)
 #   build/myzak/           마이작(Myzak)에 올리는 판: 아티팩트와 같은 파일에 마이작용 페이지(tools/myzak.html을 틀로)
-#   download/Yarr07-myzak.zip  그 폴더를 묶은 것(index.html이 맨 위). 마이작의 한도(ZIP 100 MB, 풀어서 300 MB, 파일
+#   build/Yarr07-myzak.zip  그 폴더를 묶은 것(index.html이 맨 위; 1.100.0까지는 download/에). 마이작의 한도(ZIP 100 MB, 풀어서 300 MB, 파일
 #                          2,000개, 설치 파일 안 됨)를 넘으면 멈춥니다. 같은 게임이면 바이트까지 같은 ZIP이 나옵니다.
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd); G=${GODOT:-godot}
@@ -85,9 +85,9 @@ new Engine(GODOT_CONFIG).startGame({ onProgress: (c, t) => { if (!started) st.te
 HTML
 ls -la "$ART" | awk '{print $5, $9}'
 # Myzak: the artifact's files under a page of its own, zipped with fixed dates (the same game gives the same bytes)
-MZ=$ROOT/build/myzak; rm -rf "$MZ"; mkdir -p "$MZ" "$ROOT/download"
+MZ=$ROOT/build/myzak; rm -rf "$MZ"; mkdir -p "$MZ"
 cp "$ART"/*.wasm "$ART/index.js" "$ART/index.audio.worklet.js" "$ART/index.audio.position.worklet.js" "$MZ/"
-python3 - "$ROOT/tools/myzak.html" "$MZ" "$ROOT/download/Yarr07-myzak.zip" "[$PARTS]" "$CFG" <<'PY'
+python3 - "$ROOT/tools/myzak.html" "$MZ" "$ROOT/build/Yarr07-myzak.zip" "[$PARTS]" "$CFG" <<'PY'
 import os, sys, zipfile
 tpl, out, zp, parts, cfg = sys.argv[1:6]
 page = open(tpl, encoding="utf-8").read()
