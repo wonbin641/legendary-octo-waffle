@@ -387,9 +387,8 @@ class Rig:
 	## what casts his shadow: the stand-in while he casts at all (Enemies.cast_shadow), nothing else of him (as ZombieArt.Rig.shade)
 	func shade() -> void:
 		var cast: bool = e.casts == 1 and tick > 1
-		if mi.get_layer_mask_value(MoonShadow.CASTER): mi.set_layer_mask_value(MoonShadow.CASTER, false)
-		for h in hilts:
-			if h.get_layer_mask_value(MoonShadow.CASTER): h.set_layer_mask_value(MoonShadow.CASTER, false)
+		if mi.get_layer_mask_value(MoonShadow.CASTER):   # (MoonShadow.caster has just put all of him there: his blades, their trail and the light on the ground too)
+			for n: MeshInstance3D in [mi, blade, fan, pool] + hilts: n.set_layer_mask_value(MoonShadow.CASTER, false)
 		var want := (1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1)) if cast else 0
 		if stand.layers != want: stand.layers = want
 		if stand.visible != cast: stand.visible = cast
