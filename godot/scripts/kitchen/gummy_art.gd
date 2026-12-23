@@ -9,19 +9,20 @@ const LOOKS := [{"id": "straw", "name": "딸기", "c": "f0283c"}, {"id": "orange
 	{"id": "soda", "name": "소다", "c": "22a4f0"}, {"id": "grape", "name": "포도", "c": "8a3fd8"}, {"id": "peach", "name": "복숭아", "c": "ff7fa8"}, {"id": "pine", "name": "파인애플", "c": "f4ecc8"}]
 const HOLDS := 10                 # as many shots as it takes in
 
+const DEEP := "const float DEEP = 2.0;\n"   # how deep its colour is (1.35 a milky pastel, 2.2 the colour as written, 3 like stained glass, where the shots caught in it are lost)
 const JELLY := """
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, unshaded, fog_disabled;
-uniform vec4 col : source_color = vec4(1.0, 0.2, 0.2, 0.62);
+uniform vec4 col = vec4(1.0, 0.2, 0.2, 0.62);   // (as written: given as a Vector4, for a Color is turned into light on its way here on the computer's renderer and not on the web's)
 uniform float bright = 1.0; uniform float hot = 0.0;
 %s
 varying vec3 wn;
 void vertex() { wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz); }
 void fragment() {
 	float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); float up = wn.y * 0.5 + 0.5; float edge = pow(1.0 - nv, 1.7);
-	vec3 full = pow(col.rgb, vec3(1.35)); vec3 deep = full * mix(0.42, 0.95, up); vec3 thin = mix(full, vec3(1.0), 0.05) * mix(0.8, 1.15, up);
+	vec3 full = pow(col.rgb, vec3(DEEP)); vec3 deep = full * mix(0.42, 0.95, up); vec3 thin = mix(full, vec3(1.0), 0.05) * mix(0.8, 1.15, up);
 	vec3 c = mix(deep, thin, edge);
-	c += col.rgb * 0.35 * pow(clamp(dot(wn, normalize(vec3(-0.35, -0.75, -0.3))), 0.0, 1.0), 2.0);   // (the light that went in at the top comes out below)
+	c += mix(full, col.rgb, 0.5) * 0.35 * pow(clamp(dot(wn, normalize(vec3(-0.35, -0.75, -0.3))), 0.0, 1.0), 2.0);   // (the light that went in at the top comes out below)
 	vec3 r = reflect(-VIEW, NORMAL); float hi = smoothstep(0.90, 0.965, dot(r, normalize(vec3(0.45, 0.75, 0.3)))) + 0.35 * smoothstep(0.93, 0.98, dot(r, normalize(vec3(-0.6, 0.35, 0.5))));
 	c += vec3(1.0) * hi * 0.95 + vec3(0.65, 0.72, 0.85) * (0.05 + 0.5 * pow(1.0 - nv, 5.0)) * up;
 	c = mix(c, vec3(1.0, 0.42, 0.08) * 1.3, hot * 0.45);
@@ -33,21 +34,21 @@ void fragment() {
 const WALL := """
 shader_type spatial;
 render_mode cull_front, unshaded, fog_disabled;
-uniform vec4 col : source_color = vec4(1.0, 0.2, 0.2, 1.0);
+uniform vec4 col = vec4(1.0, 0.2, 0.2, 1.0);
 uniform float bright = 1.0; uniform float hot = 0.0;
 %s
 varying vec3 wn;
 void vertex() { wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz); }
 void fragment() {
-	float low = clamp(0.5 - wn.y * 0.5, 0.0, 1.0); vec3 full = pow(col.rgb, vec3(1.35)); vec3 c = full * mix(0.36, 0.9, low * low) + full * full * 0.2;
+	float low = clamp(0.5 - wn.y * 0.5, 0.0, 1.0); vec3 full = pow(col.rgb, vec3(DEEP)); vec3 c = full * mix(0.36, 0.9, low * low) + full * full * 0.2;
 	ALBEDO = albedo_of(mix(c, vec3(1.0, 0.36, 0.05), hot * 0.4) * bright);
 }
 """
 static var _sh: Shader = null
 static var _wall: Shader = null
 static func mat(i: int) -> ShaderMaterial:
-	if _sh == null: _sh = Shader.new(); _sh.code = JELLY % Gfx.ALBEDO_GLSL; _wall = Shader.new(); _wall.code = WALL % Gfx.ALBEDO_GLSL
-	var m := ShaderMaterial.new(); m.shader = _sh; var c := Color(str(LOOKS[i].c)); m.set_shader_parameter("col", Color(c.r, c.g, c.b, 0.52)); var w := ShaderMaterial.new(); w.shader = _wall; w.set_shader_parameter("col", c); m.next_pass = w; return m
+	if _sh == null: _sh = Shader.new(); _sh.code = JELLY % (DEEP + Gfx.ALBEDO_GLSL); _wall = Shader.new(); _wall.code = WALL % (DEEP + Gfx.ALBEDO_GLSL)
+	var m := ShaderMaterial.new(); m.shader = _sh; var c := Color(str(LOOKS[i].c)); m.set_shader_parameter("col", Vector4(c.r, c.g, c.b, 0.52)); var w := ShaderMaterial.new(); w.shader = _wall; w.set_shader_parameter("col", Vector4(c.r, c.g, c.b, 1.0)); m.next_pass = w; return m
 ## how it is now: hot (melting), as bright as a hit makes it
 static func set_on(m: ShaderMaterial, key: String, v: float) -> void: m.set_shader_parameter(key, v); (m.next_pass as ShaderMaterial).set_shader_parameter(key, v)
 static var _mats := {}

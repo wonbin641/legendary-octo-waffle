@@ -158,6 +158,6 @@ static var _beam_m: Material = null
 static func beam_mat() -> Material:
 	if _beam_m == null:
 		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.disable_fog = true; m.albedo_color = Color(0.55, 0.9, 1.0, 0.55); _beam_m = Gfx.see_through(m)
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.disable_fog = true; m.albedo_color = Color(0.55, 0.9, 1.0, 0.55); _beam_m = m   # (light added as light on either renderer: Gfx.see_through took its colour from it on the computer's)
 	return _beam_m
 static func hoop(k: ArtKit) -> void: k.paint("c8fbff", 0.0, 0.4, ArtKit.PLAIN, 6, 1.0).torus(1.0, 0.03, 30, 5)

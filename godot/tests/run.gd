@@ -17692,6 +17692,13 @@ func _kf_gummy(C: Dictionary) -> void:
 		if str(e.k.verb) == "flying": C.at = KF_AT + Vector3(9.0, 0.0, 0.0)
 		return _kf_n("flop") > 0)
 	check("...near you it jumps and comes down on you on its belly (16, and it throws you back); out of the ring on the floor in time, and it misses", t > 0.5 and hit == [1, 16.0] and _kf_n("flop") == 1 and _kf_n("flop hit") == 0 and _kf_lost(C) == 0.0 and en.list.size() == 1, [t, hit, _kf_n("flop hit"), _kf_lost(C)])
+	# ...drawn alike on both renderers: a Color handed to a shader is turned into light on the computer's and not on the web's
+	# (its bears were half as bright), and a beam mixed in as shown lost its blue there: both looked at side by side, 다음 버전
+	var plain: bool = range(GummyArt.LOOKS.size()).all(func(i: int) -> bool: var jm := GummyArt.mat(i); return jm.get_shader_parameter("col") is Vector4 and (jm.next_pass as ShaderMaterial).get_shader_parameter("col") is Vector4)
+	var web := Gfx.fplus; var kept: Material = SaucerArt._beam_m; var beams := []
+	for fp: bool in [false, true]: Gfx.fplus = fp; SaucerArt._beam_m = null; var bm := SaucerArt.beam_mat() as BaseMaterial3D; beams.push_back(bm != null and bm.blend_mode == BaseMaterial3D.BLEND_MODE_ADD)
+	Gfx.fplus = web; SaucerArt._beam_m = kept
+	check("...a bear's jelly and a saucer's beam have the same colours on the web's renderer and on the computer's: the one's handed over as plain numbers, the other light added as it is", plain and beams == [true, true], [plain, beams])
 
 ## 7, the pepper pots: a cloud round you to sneeze in, that fire sets off and water washes down; three, and its own nose goes
 func _kf_pepper(C: Dictionary) -> void:
