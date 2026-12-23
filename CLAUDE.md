@@ -154,6 +154,7 @@
     | B | 스테이지5 기차 경로 변경 | session_01Kp9ZNhnbGpidhnYuQazbVY | 12월 6일 ~ 12월 22일 |
     | C | 야르07 세번째 세션(완성도 높이기) | session_01Kp9ZNga79SaHbShc4kcPTK | 12월 22일부터 |
     | ㄱ (메타) | GitHub 저장소 점검 | session_01Kp9ZNfzusaBeXQe3GAG6xP | 12월 2일부터(메타 세션은 12월 23일부터) |
+    | C-ㄹ | 스테이지 5-1 주방 적 아이디어 | session_01Kp9ZNePqTb2iDNJ8rCkhLJ | 12월 23일부터 |
 
   - 새 세션은 첫 답을 쓰기 전에 기호를 받아 이 표에 자기 줄을 더합니다(제목과 id는 `get_session`으로 봄; 그 세션의 첫 커밋에 넣음).
   - 지금 말의 라벨은 `python3 tools/chat_list.py --label B --count`로 봅니다(B 대신 그 세션의 기호: C, C-ㄱ, ㄱ).
