@@ -10,6 +10,7 @@ var _tmat: StandardMaterial3D; var _tmat_s: Material   # (the tracers' material,
 var _glow: Pool
 var _smoke: Pool
 var _gore: Pool = null   # stage 2's zombies hit: blood and bits (ZombieArt.gore), laid over as the smoke; made the first time
+var _dust: Pool = null   # what a rhino's feet throw up (RhinoArt, 1.98.0); made with the first rhino
 var _dot_t: Texture2D
 var _boom: OmniLight3D   # one light for every blast, moved to the newest (the browser game's boomLight)
 var _boom_t := 0.0
@@ -39,6 +40,7 @@ class Pool:
 	# not in flight drawn at no size), not a new surface. Where the engine lays its buffers out other than expected (a corner
 	# 12 bytes, a colour 4), it is made again each frame as before
 	static var regions := true   # (false: made again each frame, as before: for the checks to compare)
+	var whirl := false   # its specks are pictures of a puff, not round dots: each at an angle of its own (the rhino's dust, 1.98.0)
 	var _whole := false; var _astride := 0; var _coff := 0; var _attr := PackedByteArray(); var _lit := 0
 
 	func _init(n: int, add: bool, tex: Texture2D) -> void:
@@ -70,9 +72,10 @@ class Pool:
 		for v in nv: _attr.encode_float(v * _astride + uoff, _uv[v].x); _attr.encode_float(v * _astride + uoff + 4, _uv[v].y)
 		_whole = true; _lit = 0
 
-	func emit(at: Vector3, vel: Vector3, life: float, s0: float, s1: float, col: Color, grav: float, drag: float, raw := false) -> void:
+	func emit(at: Vector3, vel: Vector3, life: float, s0: float, s1: float, col: Color, grav: float, drag: float, raw := false, ang := 0.0) -> void:
 		if not raw: col = Fx.shown(col)
 		var s := [life, life, at, vel, s0, s1, col, grav, drag]
+		if whirl: s.push_back(ang)
 		if p.size() < cap: p.push_back(s)
 		else: p[cursor] = s; cursor = (cursor + 1) % cap
 
@@ -89,6 +92,8 @@ class Pool:
 			if q.y < fy + 0.02: q.y = fy + 0.02; v.y *= -0.35; v.x *= 0.6; v.z *= 0.6
 			s[2] = q; s[3] = v
 			var c: Color = s[6]; var z: float = lerpf(s[4], s[5], k); var r := rx * z; var u := uy * z; var o := n * 4
+			if whirl:   # (turned its own way, and turning slowly as it hangs: one way or the other)
+				var an: float = s[9] + (0.7 if s[9] > PI else -0.7) * k; z = lerpf(s[4], s[5], 1.0 - (1.0 - k) * (1.0 - k)); var ca := cos(an) * z; var sa := sin(an) * z; r = rx * ca + uy * sa; u = uy * ca - rx * sa
 			_vx[o] = q - r - u; _vx[o + 1] = q + r - u; _vx[o + 2] = q + r + u; _vx[o + 3] = q - r + u
 			var cc := Color(c.r, c.g, c.b, c.a * (1.0 - k * k)); _col[o] = cc; _col[o + 1] = cc; _col[o + 2] = cc; _col[o + 3] = cc
 			if _whole:   # the colour as the engine stores a vertex colour: four bytes, each channel times 255 cut down to a whole number
@@ -152,6 +157,29 @@ func glow(at: Vector3, vel: Vector3, life: float, s0: float, s1: float, col: Col
 func gore(at: Vector3, vel: Vector3, life: float, s0: float, s1: float, col: Color, grav := 9.8, drag := 0.6) -> void:
 	if _gore == null: _gore = Pool.new(420, false, _dot_t); add_child(_gore.node)
 	_gore.emit(at, vel, life, s0, s1, col, grav, drag)
+
+## a puff of the dust a running rhino throws up (RhinoArt, 1.98.0), at an angle of its own (ang, 0 to a whole turn): its own
+## pool, laid over, so it never crowds out the smoke; nothing drawn from the game's random numbers here
+func dust(at: Vector3, vel: Vector3, life: float, s0: float, s1: float, col: Color, ang: float, grav := -0.25, drag := 2.2) -> void:
+	dust_ready(); _dust.emit(at, vel, life, s0, s1, col, grav, drag, false, ang)
+
+func dust_live() -> int:
+	return _dust.p.size() if _dust != null else 0
+
+## the dust's pool and its picture made (as a rhino is built, so not at the first footfall in a fight)
+func dust_ready() -> void:
+	if _dust == null: _dust = Pool.new(360, false, _puff_tex()); _dust.whirl = true; add_child(_dust.node)
+
+## a puff of dust: soft lumps run together, its edge torn (64 pixels a side, as the dot's; the same one each time)
+static func _puff_tex() -> ImageTexture:
+	var nz := FastNoiseLite.new(); nz.seed = 1980; nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; nz.frequency = 0.042; nz.fractal_octaves = 3
+	var lumps := nz.get_image(64, 64, false, false, false); var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var n := lumps.get_pixel(x, y).r; var d := Vector2((x + 0.5) / 64.0 - 0.5, (y + 0.5) / 64.0 - 0.5).length()
+			img.set_pixel(x, y, Color(1, 1, 1, smoothstep(0.5, 0.06, d + (0.5 - n) * 0.5 * smoothstep(0.02, 0.2, d)) * clampf(0.35 + 1.1 * n, 0.0, 1.0) * smoothstep(0.5, 0.42, d)))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 ## blood and bits in flight
 func gore_live() -> int:
@@ -341,6 +369,15 @@ func warm() -> void:
 		warm_rocket.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(warm_rocket)
 	warm_rocket.mesh = BottleArt.flying_mesh(); warm_rocket.material_override = BottleArt.mat(false)   # (made now if it is not yet: kept after)
 	warm_rocket.visible = true; _warm_n = WARM_FRAMES
+
+## things drawn for a stage's first frames too small to see: their shaders and meshes are made ready then, not when the first
+## of them comes into sight (a rhino's: RhinoArt.warm, 1.98.0)
+var _unseen: Node3D = null; var _unseen_n := 0
+func unseen(things: Array) -> void:
+	_drop_unseen(); _unseen = Node3D.new(); add_child(_unseen); _unseen_n = WARM_FRAMES
+	for m: Node3D in things: _unseen.add_child(m)
+func _drop_unseen() -> void:
+	if _unseen != null: _unseen.queue_free(); _unseen = null
 
 static func _c4(v: Vector3, w: float) -> Color:
 	return Color(v.x, v.y, v.z, w)
@@ -680,11 +717,14 @@ func chunks(p: Vector3, n: int, size: float, kind: String) -> void:
 		_debris.push_back([m, Vector3(randf_range(-4, 4), randf_range(3, 8), randf_range(-4, 4)), Vector3(randf_range(-10, 10), randf_range(-10, 10), randf_range(-10, 10)), randf_range(2.5, 4.0)])
 
 ## dust or smoke (FX.puff): soft grey specks that drift up, grow and fade
-func puff(p: Vector3, n: int, shade: float, size: float) -> void:
+## (seen false: nothing drawn, only the same random numbers used up: a rhino throws up dust of its own now, 1.98.0, and its
+## fights stay as they were)
+func puff(p: Vector3, n: int, shade: float, size: float, seen := true) -> void:
 	var c := Color(shade, shade, minf(1.0, shade * 1.08), 0.5)
 	for i in n:
-		_smoke.emit(p + Vector3(randf_range(-0.1, 0.1), randf_range(-0.1, 0.1), randf_range(-0.1, 0.1)), Vector3(randf_range(-0.6, 0.6), randf_range(0.2, 1.1), randf_range(-0.6, 0.6)),
-			randf_range(0.6, 1.4), size * 0.5, size * randf_range(1.3, 2.0), c, -0.4, 1.5)
+		var at := p + Vector3(randf_range(-0.1, 0.1), randf_range(-0.1, 0.1), randf_range(-0.1, 0.1)); var v := Vector3(randf_range(-0.6, 0.6), randf_range(0.2, 1.1), randf_range(-0.6, 0.6))
+		var life := randf_range(0.6, 1.4); var s1 := size * randf_range(1.3, 2.0)
+		if seen: _smoke.emit(at, v, life, size * 0.5, s1, c, -0.4, 1.5)
 
 ## bullet holes (FX.decal): 64 dark marks on what the shots struck, the oldest reused first; drawn as one mesh, made again
 ## when a mark is added
@@ -720,10 +760,14 @@ func update(dt: float) -> void:
 	if _warm_n > 0:
 		_warm_n -= 1
 		if _warm_n == 0: warm_rocket.visible = false
+	if _unseen != null:
+		_unseen_n -= 1
+		if _unseen_n < 0: _drop_unseen()
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var cb := cam.global_transform.basis if cam != null else Basis.IDENTITY
 	_glow.step(dt, cb); _smoke.step(dt, cb)
 	if _gore != null: _gore.step(dt, cb)
+	if _dust != null: _dust.step(dt, cb)
 	if _boom_t > 0.0:
 		_boom_t -= dt; _boom.light_energy *= exp(-dt * 9.0)
 		if _boom_t <= 0.0: _boom.light_energy = 0.0; _boom.visible = false
@@ -752,12 +796,14 @@ func clear() -> void:
 	_lights.clear(); _tracers.clear()
 	_tongues.clear(); _stars.fill(null); _bolts.clear()
 	if warm_rocket != null: warm_rocket.visible = false; _warm_n = 0
+	_drop_unseen()
 	for l in [_puff_l, _spark_l, _star_l, _fire_l]:
 		if l != null: (l as FxLayer).reset()
 	if _burst_mix != null:
 		for mi: MeshInstance3D in [_burst_mix, _burst_add]: (mi.mesh as ArrayMesh).clear_surfaces(); mi.visible = false
 	_glow.reset(); _smoke.reset()
 	if _gore != null: _gore.reset()
+	if _dust != null: _dust.reset()
 	_boom_t = 0.0; _boom.light_energy = 0.0; _boom.visible = false
 	_hole_n = 0; hole_xf.clear()
 	if _holes != null: _holes.clear_surfaces()

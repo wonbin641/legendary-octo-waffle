@@ -194,6 +194,8 @@ func begin(stage_: int) -> void:
 	if MitePal.joins(stage): enemies.pal = MitePal.make(self)   # (응애 at your side: spared in 4-3, stages 1 to 4 but 4-3, 1.77.0, the owner's)
 	if world.toy != null: enemies.toys.warm()   # (the wind-up robots' poses and faces made now, not at the first sight of each)
 	if world.toy != null: fx.warm()   # (the bottle rockets' smoke, sparks and peonies: their layers and shaders made ready now, not at the first rocket)
+	for e in enemies.list:
+		if e.art != null: RhinoArt.warm(e.art, fx); break   # (the rhinos' shaders and meshes made ready now, not at the first sight of one, 1.98.0)
 	if world.village != null: world.village.drop_ghosts()   # (stage 2: the crates out in the village only kept the zombies where the browser game puts them)
 	if stage == Store.ST_ARMED:
 		var c = open_spot(Phys.HALF - 6.0, Phys.HALF - 6.0)

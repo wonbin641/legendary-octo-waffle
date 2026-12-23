@@ -1493,6 +1493,38 @@ KITCHEN = {
     'toy_crunch': lambda: crunch(8520, 0.5, 7), 'toy_crunch__1': lambda: crunch(8600, 0.48, 6), 'toy_crunch__2': lambda: crunch(8680, 0.5, 8),
 }
 SOUNDS.update(KITCHEN)
+# ---- stage 3's rhino (1.98.0, RhinoArt): two tons on soft pads. No hoof's clack: the ground takes the blow (a deep thump
+# and the dull thud over it), the wide foot spreads (a slap with no edge), dry earth grinds under it a moment after ----
+def tread(seed, g, hi=1.0):
+    """a rhino's foot coming down at a run"""
+    return [T('sine', 92 * hi, 46 * hi, 0.19, 0.75 * g), NO(seed, 0.17, 'lowpass', 900 * hi, 130, 0.8, 2.6 * g), NO(seed + 1, 0.075, 'bandpass', 620 * hi, 300, 0.9, 2.3 * g),
+            swept(seed + 2, 0.17, 'bandpass', 0.8, lambda t: (1900 - 4600 * t) * hi, lambda t: 0.5 * g * min(1.0, t / 0.03) * math.exp(-t / 0.05), 0.012), T('sine', 64 * hi, 44, 0.12, 0.2 * g, 0.075)]
+def snort(seed, g, hi=1.0, n=1):
+    """breath driven out through wide nostrils that flap as it goes: a soft burst, its hiss at the start, the nose's hollow
+    under it; n of them, each a little weaker"""
+    out = []
+    for k in range(n):
+        a = g * 0.72 ** k; d = 0.34 * k; fl = 27.0 * hi * (1.0 + 0.12 * k)
+        env = lambda t, a=a: a * min(1.0, t / 0.022) * math.exp(-t / 0.13) * min(1.0, (0.5 - t) / 0.06)
+        fr = lambda t, fl=fl: 1.0 - 0.6 * (0.5 - 0.5 * math.cos(2 * math.pi * fl * t)) * min(1.0, t / 0.05)
+        out += [swept(seed + 10 * k, 0.5, 'bandpass', 1.1, lambda t: (430 + 800 * math.exp(-t / 0.06)) * hi, lambda t, e=env, f=fr: 2.3 * e(t) * f(t), d),
+                swept(seed + 10 * k + 1, 0.5, 'lowpass', 0.9, lambda t: 330 * hi, lambda t, e=env, f=fr: 3.0 * e(t) * f(t), d),
+                swept(seed + 10 * k + 2, 0.3, 'highpass', 0.7, lambda t: 3000, lambda t, a=a: 0.13 * a * min(1.0, t / 0.01) * math.exp(-t / 0.05) * min(1.0, (0.3 - t) / 0.05), d)]
+    return out
+def topple(seed, g):
+    """a rhino going down on its side: the shoulder, then the hips and the head, the breath knocked out of it, earth and small
+    stones settling"""
+    out = [T('sine', 78, 33, 0.55, 0.85 * g), NO(seed, 0.5, 'lowpass', 700, 80, 0.8, 3.2 * g), NO(seed + 1, 0.17, 'bandpass', 560, 220, 0.8, 2.6 * g),
+           T('sine', 68, 36, 0.35, 0.5 * g, 0.17), NO(seed + 2, 0.3, 'lowpass', 620, 100, 0.8, 2.2 * g, 0.17), NO(seed + 3, 0.12, 'bandpass', 520, 240, 0.9, 1.5 * g, 0.31), T('sine', 80, 46, 0.18, 0.3 * g, 0.31),
+           swept(seed + 4, 0.8, 'bandpass', 0.8, lambda t: 560 - 260 * t, lambda t: 1.0 * g * min(1.0, t / 0.1) * math.exp(-t / 0.24) * min(1.0, (0.8 - t) / 0.1), 0.1),
+           swept(seed + 5, 0.9, 'bandpass', 0.6, lambda t: 2600 - 900 * t, lambda t: 0.28 * g * min(1.0, t / 0.12) * math.exp(-t / 0.3) * min(1.0, (0.9 - t) / 0.1), 0.05)]
+    return out + crackle(seed + 6, 0.75, 34.0, 0.22 * g, 0.22, 2300.0)
+RHINO = {
+    'rhino_step': lambda: tread(8800, 0.3), 'rhino_step__1': lambda: tread(8810, 0.29, 1.09), 'rhino_step__2': lambda: tread(8820, 0.31, 0.93), 'rhino_step__3': lambda: tread(8830, 0.3, 1.03),
+    'rhino_snort': lambda: snort(8840, 0.5), 'rhino_snort__1': lambda: snort(8870, 0.46, 1.1, 2), 'rhino_snort__2': lambda: snort(8900, 0.52, 0.92),
+    'rhino_fall': lambda: topple(8940, 0.55),
+}
+SOUNDS.update(RHINO)
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]
 for name in only:

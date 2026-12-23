@@ -1,4 +1,4 @@
-# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.97.0 (세션 C) 에서 고친 줄에는 그 번호를 적음
+# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.98.0 (세션 C) 에서 고친 줄에는 그 번호를 적음
 
 <!-- 기계용 인계 요약. 주인: "인간의 언어를 쓰지 않아도 좋아" (B-88).
      우선순위: CLAUDE.md > 이 파일 > README·AUDIO·REVIEW. 숫자와 이름은 1.92.0 코드에서 확인한 것.
@@ -7,7 +7,7 @@
 ## 0 · meta
 
 ```yaml
-version: 1.97.0                  # godot/export_presets.cfg (version/name, file_version, product_version "1.97.0.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
+version: 1.98.0                  # godot/export_presets.cfg (version/name, file_version, product_version "1.98.0.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
 head: "main == demon-maps (ebb2a71 다음의 이 파일 커밋)"
 session_from:
@@ -28,7 +28,7 @@ live:
     title: "Yarr 07 Godot"
     slug: 91540e1a-2863-4929-bd3d-66d61eaccad8
     read: public                 # 올릴 때 shared_live=public, artifact_title="Yarr 07 Godot"
-    version_at_handoff: 1797991535-0e0b   # 1.97.0 (1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
+    version_at_handoff: 1798013473-fed2   # 1.98.0 (1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
     url: https://claude.ai/artifact/JwrYiMwk3xpzqHehckcnXq
   apk: "1.81.0 에서 멈춤 (PC 전용 정책; 지우지 않음)"
 ```
@@ -235,9 +235,9 @@ gaps: ["5-1 주방: 자기 BGM 없음", "5-2 욕실: 자기 BGM 없음", "행진
 
 ```yaml
 policy: "소리는 모두 코드로 만듦; 녹음해 받은 소리 없음 (AUDIO.md '소리를 만드는 방법')"
-files: "godot/sounds/*.wav 739개 (1.97.0), 모두 모노 16비트 (22,050 Hz 425 · 44,100 Hz 314), 반 크기로 저장 (Snd.SCALE 0.5)"
+files: "godot/sounds/*.wav 747개 (1.98.0), 모두 모노 16비트 (22,050 Hz 433 · 44,100 Hz 314), 반 크기로 저장 (Snd.SCALE 0.5)"
 gen:
-  make_sounds.py: "Godot판만의 소리 (toy_*, ui_*, elf_*, rm_*); 시드 7; python3 tools/make_sounds.py <이름…>  # 이름만 주면 그것만"
+  make_sounds.py: "Godot판만의 소리 (toy_*, ui_*, elf_*, rm_*, rhino_*); 시드 7; python3 tools/make_sounds.py <이름…>  # 이름만 주면 그것만"
   render_sounds.js: "브라우저판 소리 (src/03_core.js 를 헤드리스 크로미엄으로; src/ 는 고치지 않음)"
   make_zombie_sounds.py: "스테이지 2 좀비"
 api:
@@ -259,8 +259,8 @@ version_rule:                     # CLAUDE.md '어떤 시험을 돌릴지'
   "1.100.0": "대규모 (평소 시험 모두, 웹·계정까지) — 바로 전 판이 대규모였으면 관련만"
   "1.120.0": "대규모 + 최종 (final.tscn, final_aim.tscn, final_touch.tscn)"
   owner_says: "'최종 테스트 돌려' 이면 언제든"
-  last_large: 1.90.0                # 1.91.0 ~ 1.97.0 은 관련 시험만
-recommend_final: "1.92.0 이 최종 검사 둘의 기대값을 바꿈 (run.gd:600 스테이지 19 / 할 수 있는 18, :607 STAGE_ORDER.slice(14) == [10,11,12,13,16]); 최종 시험에서는 아직 안 돌림 (1.93.0 ~ 1.97.0 도 관련 시험만). 1.93.0 의 6줄, 1.95.0 의 31줄, 1.96.0 의 2줄은 최종 시험으로 옮긴 뒤 아직 거기서 안 돌았음"
+  last_large: 1.90.0                # 1.91.0 ~ 1.98.0 은 관련 시험만
+recommend_final: "1.92.0 이 최종 검사 둘의 기대값을 바꿈 (run.gd:600 스테이지 19 / 할 수 있는 18, :607 STAGE_ORDER.slice(14) == [10,11,12,13,16]); 최종 시험에서는 아직 안 돌림 (1.93.0 ~ 1.98.0 도 관련 시험만). 1.93.0 의 6줄, 1.95.0 의 31줄, 1.96.0 의 2줄은 최종 시험으로 옮긴 뒤 아직 거기서 안 돌았음"
 counts_1_92_0: {run: 366, aim: 42, aim_fplus: 5, touch: 15, web_sound: 33, final_run: 1296, final_aim: 9, final_touch: 24}
 counts_1_93_0: {run: 375, aim: 44, touch: 17, final_run: 1302}   # 기록과 순위 run 15 · aim 2 · touch 2 더함, run 6 을 최종으로
 counts_1_94_0: {run: 391, web_sound: 40, final_run: 1302}   # 스테이지 2 음악 run 16 · fight 2 에 1 · web_sound 7 더함; run 은 통째로 돌림 (391, 159 s)
@@ -268,6 +268,7 @@ counts_1_95_0: {run: 377, aim: 47, touch: 19, final_run: 1333}   # 시점과 주
 counts_1_95_1: {run: 378, aim: 47, touch: 19, final_run: 1333}   # 창 끝의 단추가 커질 때 테두리가 잘리던 것 (ui.gd SHEET_ROOM) 을 고치고 run 의 view3 에 1 더함
 counts_1_96_0: {run: 398, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 스테이지 3 음악 run 22 · fight 3·7·8 에 하나씩 · web_sound 8 더함, run 2 (1.77.1 의 총 쏘는 빠르기) 를 최종으로; run 과 web_sound 는 통째로, fight 는 음악이 있는 판을 돌림
 counts_1_97_0: {run: 402, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 5-1 의 씨리얼·싱크대와 5-3 의 책·투석기 run 4 (kitchen 2, living 2) · fight 의 sink (6) 더함; 관련 묶음만 돌림 (402 는 셈으로 낸 수)
+counts_1_98_0: {run: 417, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 스테이지 3 의 코뿔소 run 14 (rhino) 와 하늘 run 1 (sky) 더함; 관련 묶음만 돌림 (417 은 셈으로 낸 수)
 ledger: "godot/tests/final/ledger.json: 시험이 바꾸면 그 작업 커밋에 넣음; python3 tools/final_tests.py (50번+ 무실패면 move)"
 by_area:
   kitchen: ["run.tscn -- --only=kitchen (22)", 'fight.tscn -- --one="fight 17" (봇 4+)', 'fight.tscn -- --one="sink" (싱크대의 물보라와 소리, 씨리얼; 1.97.0)', "aim.tscn -- --only=toy (compat), --only=fplus (vulkan)", "모양 바꾸면 빛 굽기 --kitchen"]
@@ -276,13 +277,15 @@ by_area:
            "음악: python3 tools/check_living_music.py + node godot/tests/web_sound.js"]
   village_music: ["run.tscn -- --only=zmusic (16, 12 s; 1.94.0)", 'fight 2', "node godot/tests/web_sound.js", "음악을 다시 만들면 python3 tools/check_village_music.py"]
   savanna_music: ["run.tscn -- --only=smusic (22, 14 s; 1.96.0; 모든 음악의 층이 함께 시작하는지도)", 'fight 3', 'fight 7', 'fight 8', "node godot/tests/web_sound.js", "음악을 다시 만들면 python3 tools/check_savanna_music.py", "music.gd 의 _begin·_warm_set·_let_go 를 바꾸면 --only=smusic,zmusic,lmusic"]
+  rhino: ["run.tscn -- --only=rhino (13, 16 s; 1.98.0)", 'fight 3', 'fight 7', 'fight 8', "소리를 바꾸면 node godot/tests/web_sound.js", "모양·피부를 바꾸면 tools/rhino/build.sh (주인의 사진 다섯 장 필요)"]
+  sky: "run.tscn -- --only=sky (1; 1.98.0; world.gd SKY_K, _process)"
   view3: ["run.tscn -- --only=view3 (18; 1.95.1)", 'fight.tscn --one="view3 camera" / "view3 hands" / "view3 keys" / "view3 places" / "third 1" "third 2" "third 4" "third 9"', "aim.tscn -- --only=view3 (3)", "touch.tscn -- --only=view3 (2)",
           "총·장난감 총의 모양이나 재장전을 바꾸면 'view3 hands' (손이 총에 붙어 있는지)"]
   room5_look: "run.tscn -- --only=roomlook,toyroom; aim --only=toy"
   march_music: "검사는 run.gd _music() (6403줄부터, Main.music_for 와 Music 상태) — 전용 --only 묶음 없음 → run.tscn 전체 (3 min) 또는 _only 에 묶음을 새로; node godot/tests/web_sound.js 도"
   screen_text: "run.tscn -- --only=font; 스테이지 5 손글씨 글꼴에 없는 글자면 tools/make_toy_font.py"
   always: "build/linux/Yarr07.x86_64 --headless -- --smoke → 'smoke: ok' (스테이지마다 2초씩; 내놓는 판을 export 한 뒤)"
-only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, records, roomlook, ultra, zombie, replay, steps, kitchen, bath, living, lscreens, lmusic, lfoes, zmusic, smusic, view3]   # noshop 은 1.93.0 부터 최종 시험에만: final.tscn -- --only=noshop; records 와 view3 는 run·touch·aim 에 (1.93.0, 1.95.0)
+only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, records, roomlook, ultra, zombie, replay, steps, kitchen, bath, living, lscreens, lmusic, lfoes, zmusic, smusic, view3, rhino, sky]   # noshop 은 1.93.0 부터 최종 시험에만: final.tscn -- --only=noshop; records 와 view3 는 run·touch·aim 에 (1.93.0, 1.95.0)
 glare_one_room: "aim.tscn -- --only=toy|fplus --room=kitchen|bath|living (1.97.0; fplus 는 방마다 2분쯤, 셋 모두면 10분 넘게)"
 glare_rule: "거의 흰 픽셀 (밝기 > 0.92) 화면 3% 미만, 두 렌더러 모두; 평균 밝기 하한 MEAN_*; 칠·플라스틱은 *Art.WHITE_CAP / RoomKit.cap"
 times_min: {run_full: 3, final: 4, touch_full: 7, web_sound: 6, living_bots: 3}
@@ -319,7 +322,8 @@ no_touch: ["src/", "맨 위 index.html, game.js", "android/"]
 tests: "돌린 시험은 모두 통과; 지우거나 느슨하게 하지 않음; 기대값은 요청된 동작일 때만 바꾸고 보고서에 적음; 새 기능엔 새 검사"
 secrets: "키·비밀값은 저장소·채팅에 적지 않음 (환경 변수로만)"
 pr: "요청이 있을 때만"
-release: "끝난 일은 묻지 말고 바로 내놓기"
+release: "끝난 일은 묻지 말고 바로 내놓기 (메인 세션만)"
+sessions: "메인 (A, B, C…; 지금 C) 만 내놓음; 보조 C-ㄱ… 과 메타 ㄱ… 은 자기 브랜치에서 시험까지; 주인이 합치라면 메인이 git merge → '(다음 버전)' 을 번호로 → 시험 → 내놓기 (CLAUDE.md '여러 세션이 함께 일할 때', 1.98.0)"
 report: ["첫머리 2~3문장", "링크 (웹·Windows·아티팩트+판)", "알고 있는 약점 (맨 앞)", "내용 절", "그대로 둔 것", "하다가 고친 것", "확인한 것 (시험 수·고른 까닭)", "성능"]
 pictures: "절마다 1~2장; 사람 손으로 못 해 봤음을 밝힘"
 touch_ui: "CLAUDE.md 터치 UI 규칙 1~8 (44 px, 11 px 글자, 주황은 누를 것, 5 크기 + 카메라 구멍)"
@@ -341,6 +345,11 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   next: "주인이 고화질 사진을 주면 두 모델을 다시 만듦: heroart.gd 의 LOOKS, 또는 뼈 23개 (HeroArt 의 HIPS ~ TO_R 차례) 에 맞춘 메시 + 사진 그림; hero.gd·view3.gd·herostage.gd 는 그대로"
   code: {camera_aim_grips: view3.gd, poses: hero.gd, models: heroart.gd, screen: herostage.gd, eye: "main.cam (싸움)", picture: "main.vcam (그림)"}
   known_weak: ["총구가 바로 앞의 벽에 들어감", "6 의 종족 몸: 단검·튕기기 방패·든 폭탄이 3인칭에서 안 보임", "패드는 싸울 때 시점 버튼이 없음 (일시정지에서)"]
+- id: rhino_1_98_0
+  what: "C-7 로 한 일: 스테이지 3·3-1·3-2 의 코뿔소를 주인의 사진·영상대로 깎은 모델로, 달리기와 뿔로 받는 모션 (README '스테이지 3의 코뿔소')"
+  state: done
+  code: {pose_and_draw: rhinoart.gd, hooks: "animals.gd _rhino_build · HITS.rhino, enemies.gd Foe.art", dust: "fx.gd dust()", make: tools/rhino/}
+  next: "다른 동물(얼룩말·물소·하마·치타·호랑이·사자·기린·코끼리·고릴라)은 예전의 상자 모습 → 코뿔소만 튐; 주인이 사진을 주면 같은 길로 (tools/rhino 의 차례, Rig 의 걸음과 자세)"
 - id: readme_phase_wording
   what: "README:73 '주방처럼 2단계(BathArt, 모습 100%)까지 했습니다' 와 :65 / :80 '2단계의 방법' ↔ B-87 답 '넷 다 1단계'"
   state: "주인에게 고칠지 물었음 (B-87 끝), 답 없음 → 답이 오면 고침"

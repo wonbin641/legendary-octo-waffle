@@ -31,7 +31,7 @@ const HITS := {
 	"giraffe": [[0, 4.6, 1.6, 0.32, true], [0, 3.55, 1.0, 0.36], [0, 2.4, 0.5, 0.55], [0, 2.35, -0.5, 0.55], [0, 1.0, 0, 0.45, false, 0.7]],
 	"buffalo": [[0, 1.15, 1.3, 0.34, true], [0, 1.25, 0.55, 0.6], [0, 1.2, -0.6, 0.58], [0, 0.45, 0, 0.45, false, 0.7]],
 	"hippo": [[0, 1.0, 1.55, 0.45, true], [0, 1.05, 0.55, 0.72], [0, 1.0, -0.6, 0.72], [0, 0.4, 0, 0.5, false, 0.7]],
-	"rhino": [[0, 1.1, 1.6, 0.38, true], [0, 1.3, 0.5, 0.7], [0, 1.25, -0.6, 0.68], [0, 0.45, 0, 0.5, false, 0.7]],
+	"rhino": [[0, 0.93, 1.48, 0.38, true], [0, 1.02, 0.5, 0.7], [0, 0.96, -0.6, 0.68], [0, 0.4, 0.62, 0.36, false, 0.7], [0, 0.4, -0.95, 0.36, false, 0.7]],   # (on the sculpted body, 1.98.0: as big as they were, the legs' one ball now two, one at each pair)
 	"elephant": [[0, 2.9, 1.9, 0.6, true], [0, 2.4, 0.7, 1.1], [0, 2.4, -0.8, 1.1], [0, 0.8, 0, 0.8, false, 0.7]],
 	"gorilla": [[0, 1.42, 0.55, 0.27, true], [0, 1.15, 0.25, 0.6], [0, 0.82, -0.12, 0.5], [0, 0.36, -0.1, 0.38, false, 0.7]],
 }
@@ -183,11 +183,6 @@ static func quad_spec(type: String, mane := false) -> Dictionary:
 				[0.14, 0.1, 0.12, -0.24, 0.36, 0.42, "4a3e44"], [0.14, 0.1, 0.12, 0.24, 0.36, 0.42, "4a3e44"], [0.1, 0.06, 0.06, -0.18, 0.18, 1.2, "3a3036"], [0.1, 0.06, 0.06, 0.18, 0.18, 1.2, "3a3036"]]})
 			subs.push_back({"name": "jaw", "at": Vector3(0, 0.86, 1.2), "P": [[0.9, 0.3, 0.98, 0, -0.1, 0.55, "6a5c60"], [0.76, 0.04, 0.8, 0, 0.06, 0.52, "c0707a"], [0.11, 0.34, 0.11, -0.32, 0.16, 0.94, "efe8d8"], [0.11, 0.34, 0.11, 0.32, 0.16, 0.94, "efe8d8"]]})
 			for q in [[0.45, 0.85], [-0.45, 0.85], [0.45, -0.85], [-0.45, -0.85]]: legs.push_back([q[0], q[1], 0.55, 0.34, "5f4f57"])
-		"rhino":   # the head, both horns on it, hangs from the neck so it can drop for the charge and flick up
-			P = [[1.2, 1.25, 2.6, 0, 1.25, 0, "7a7774", null, true]]
-			subs.push_back({"name": "head", "at": Vector3(0, 1.18, 1.05), "P": [[0.62, 0.62, 0.95, 0, -0.13, 0.45, "73716d"], [0.18, 0.55, 0.18, 0, 0.27, 0.87, "c9c2b2", [0.5, 0, 0]],
-				[0.13, 0.32, 0.13, 0, 0.22, 0.57, "c9c2b2", [0.3, 0, 0]], [0.1, 0.18, 0.08, -0.22, 0.24, 0.07, "7a7873"], [0.1, 0.18, 0.08, 0.22, 0.24, 0.07, "7a7873"]]})
-			for q in [[0.42, 0.85], [-0.42, 0.85], [0.42, -0.85], [-0.42, -0.85]]: legs.push_back([q[0], q[1], 0.75, 0.32, "7d7b77"])
 		"elephant":
 			P = [[1.9, 2.1, 3.2, 0, 2.4, 0, "77746f", null, true], [1.2, 1.25, 1.1, 0, 2.85, 1.75, "72706b", null, true],
 				[0.14, 1.3, 1.1, -0.72, 2.7, 1.45, "6a6863", [0, -0.35, 0]], [0.14, 1.3, 1.1, 0.72, 2.7, 1.45, "6a6863", [0, 0.35, 0]],
@@ -286,6 +281,7 @@ func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 	e.animal = true; e.kong = opts.get("kong", false); e.minion = opts.get("minion", false)
 	e.g = Node3D.new(); e.g.rotation_order = EULER_ORDER_YXZ; en.add_child(e.g)
 	if opts.get("kong", false): kong_build(e, opts.get("boss", false)); _bar(e); return
+	if type == "rhino": _rhino_build(e); _bar(e); return   # (sculpted: RhinoArt, 1.98.0)
 	var mane := type == "lion" and randf() < 0.55   # (some lions have a mane)
 	var spec := quad_spec(type, mane); var tex := kit_tex(type)
 	var mat: Material = en._mat
@@ -307,6 +303,15 @@ func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 	e.parts = hits.map(func(h): return {"o": Vector3(h[0], h[1], h[2]), "r": h[3], "mult": h[5] if h.size() > 5 else 1.0, "weak": h.size() > 4 and h[4], "bomb": false})
 	e.head_x = ANIMALS[type].get("headX", 0.0)
 	_bar(e)
+
+## stage 3's rhino (1.98.0, the owner's photographs and films): one sculpted body, skinned (RhinoArt), that moves by where the
+## fight takes it and what it is at; the old body's joints kept, empty, for the fight's code to turn. Its balls for the bullets
+## (HITS) sit on the new body, no bigger in all than they were: the head's goes with the head (RhinoArt.Rig.sync)
+func _rhino_build(e: Enemies.Foe) -> void:
+	e.body = en._pivot(e.g, Vector3.ZERO); e.head = en._pivot(e.body, Vector3(0, 1.16, 0.95)); e.legs.clear()
+	e.parts = HITS.rhino.map(func(h): return {"o": Vector3(h[0], h[1], h[2]), "r": h[3], "mult": h[5] if h.size() > 5 else 1.0, "weak": h.size() > 4 and h[4], "bomb": false})
+	e.head_x = ANIMALS.rhino.get("headX", 0.0)
+	e.art = RhinoArt.make(e, e.g, fx, bool(World.STAGE_STYLE.get(en.stage, {}).get("lab", false))); e.art.phone = en.phone; e.no_far = true   # (its own three meshes by distance)
 
 func _bar(e: Enemies.Foe) -> void:   # the health bar above it
 	en.add_bar(e, Enemies.BAR_AMBER); e.bar.base = 1.2   # (a beast's a little bigger, as it always was)
@@ -795,7 +800,7 @@ func _rhino(e: Enemies.Foe, dt: float, dist: float, tx: float, tz: float, face_y
 	match e.bs:
 		"rush":
 			_turn(e, face_yaw, 1.8, dt); dx = sin(e.yaw); dz = cos(e.yaw); sp = T.run * 1.05; head = 0.3
-			if fx and randf() < dt * 10.0: fx.puff(Vector3(e.pos.x - dx, 0.2, e.pos.z - dz), 1, 0.5, 0.35)
+			if fx and randf() < dt * 10.0: fx.puff(Vector3(e.pos.x - dx, 0.2, e.pos.z - dz), 1, 0.5, 0.35, false)   # (not seen: its feet throw up the dust, RhinoArt)
 			if qd < reach + 2.6: e.bs = "brake"; e.bt = 0.4; e.bt_max = 0.4; e.v0 = sp
 			elif e.bt <= 0.0: e.bs = "seek"; e.charge_cd = rnd(1, 2)
 		"brake":
@@ -946,7 +951,7 @@ func _siege(e: Enemies.Foe, dt: float, _dist: float) -> void:
 			if e.bt <= 0.0: e.bs = "sram"; e.bt = 2.0
 		elif e.bs == "sram":
 			mx = -slot.nx; mz = -slot.nz; sp = T.run * 0.7; pitch = 0.16; turn = 12.0; has_face = true; face = in_face
-			if fx and randf() < dt * 10.0: fx.puff(Vector3(e.pos.x + slot.nx, 0.2, e.pos.z + slot.nz), 1, 0.55, 0.35)
+			if fx and randf() < dt * 10.0: fx.puff(Vector3(e.pos.x + slot.nx, 0.2, e.pos.z + slot.nz), 1, 0.55, 0.35, e.art == null)
 			var gap: float = (e.pos.x - slot.x) * slot.nx + (e.pos.z - slot.z) * slot.nz - ns   # how far its nose is from the planks
 			if gap < 0.35:
 				tw.hurt(S.dmg, at); Snd.play("thud", 1.0, at); e.bs = "sgo"; e.sg_cd = rnd(S.cd[0], S.cd[1])

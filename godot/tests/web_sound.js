@@ -186,19 +186,21 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   await y('menu'); await until('stage 2\'s music to stop at the menu', async () => (await music()).length === 0, 20000);
   check('back at the menu from stage 2: none of its music', (await music()).length === 0, await music());
   // stage 3's music (1.96.0, the owner's guide), "the savanna's reluctant tamer": one song in four files (24 bars at 122 beats a minute).
-  // To go to other bars of it the same four are begun there on a second deck. decksTo: what the game plays till cond holds, a deck at a time
-  const LS = 96 * 60 / 122, beat = LS / 96; let ss = null;
+  // To go to other bars of it the same four are begun there on a second deck. decksTo: what the game plays till cond holds, a deck at a time,
+  // from the one last heard in the look before (last: where the page's frames are long, as here since the rhinos of 1.98.0, that one can have
+  // stopped before the first look)
+  const LS = 96 * 60 / 122, beat = LS / 96; let ss = null, last = null;
   const song3 = async () => (await sources(ss.l_ids, 's_')).filter((n) => n.k !== 's_call');
   const goneS = (ws) => ws.map((n) => { const d = mod(placed(n, ss.clock) - ss.s_time, n.dur); return +(d > n.dur / 2 ? d - n.dur : d).toFixed(4); });
   const decksTo = async (what, cond, ms = 30000) => {
-    const decks = [], calls = [];
+    const decks = last ? [last] : [], calls = [];
     await until(what, async () => {
       ss = await y('music'); const all = await sources(ss.l_ids, 's_');
       for (const n of all) if (n.k === 's_call' && !calls.some((c) => c.src === n.src)) calls.push(n);
       for (const n of all) if (n.k !== 's_call') { let d = decks.find((q) => q.at === n.at); if (!d) decks.push(d = { at: n.at, ws: [] }); if (!d.ws.some((w) => w.src === n.src)) d.ws.push(n); }
       return cond(ss) && ss.s_decks.filter(Boolean).length === 1;
     }, ms);
-    decks.sort((a, b) => a.at - b.at); return { decks, calls };
+    decks.sort((a, b) => a.at - b.at); last = decks.at(-1); return { decks, calls };
   };
   // the audio clock's time at which a deck comes to a bar's line (0-based), and how far the deck before it was from a line of its own (every
   // `beats`) at that moment: 0, the song goes on in step
@@ -212,7 +214,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   check('stage 3\'s briefing (1.96.0) makes its music ready, nothing of it heard yet: the song\'s four files and the call; and the page holds stage 2\'s decoded no more', many(ready, 47.21) === 4 && many(ready, 3.56) === 1 && many(ready, 43.64) + many(ready, 30.97) + many(ready, 3.9) === 0 && (await y('music')).s_on === false, ready);
   await y('start 3'); await y('hold 1');   // (the game's clock stands still: nobody comes of themselves)
   await until('stage 3\'s song to be up', async () => { ss = await y('music'); return ss.s_on && ss.s_fade === 1; }, 60000);
-  const s1 = { ws: await song3() }, g6 = await moment(), sLoud = await loudness(); ss = await y('music'); const e6 = goneS(await song3()), c6 = await oneCopy();
+  const s1 = { ws: await song3() }; last = s1.ws.length ? { at: s1.ws[0].at, ws: s1.ws } : null; const g6 = await moment(), sLoud = await loudness(); ss = await y('music'); const e6 = goneS(await song3()), c6 = await oneCopy();
   check('stage 3 (1.96.0, the owner\'s guide): the song\'s four files begin at the one moment (0.05 s ahead on the browser\'s audio clock) and go round all their 24 bars at 122 by the browser itself, on the music\'s bus; heard where the music reckons they are (within 5 ms); each played from the one copy of its data',
     whole(s1) && s1.ws.every((n) => n.at === g6.at && !n.paused) && g6.n === 4 && Math.abs(g6.at - g6.asked - 0.05) < 1e-9 && e6.every((e) => Math.abs(e) < 0.005) && ss.s_state === 'calm' && sLoud > 0 && c6[0] >= 4 && c6[1] === 0, { at: s1.ws.map((n) => n.at), g6, apart: e6, state: ss.s_state, sLoud, c6 });
   await y('at 0 49.5 0'); await y('bring tiger 6'); await y('sim 0.4'); const f1 = await decksTo('the fight\'s bars', (s) => s.s_state === 'fight' && s.s_part === 'fight'); const fd = f1.decks.at(-1), fp = f1.decks.at(-2), e7 = goneS(await song3()), c7 = await oneCopy();

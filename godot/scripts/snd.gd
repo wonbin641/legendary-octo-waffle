@@ -278,6 +278,13 @@ func _free_voice() -> int:
 	_next = (i + 1) % n
 	return i
 
+## how many voices are free (1.98.0: a herd's footfalls play only while there are plenty, so they never cut a shot's sound short)
+func spare() -> int:
+	var n := 0
+	for p in _players:
+		if not p.playing: n += 1
+	return n
+
 ## WebAudio's StereoPanner on one channel (equal power) as Godot's panner (left 1 - p, right 1 + p) and a level: [p, level]
 static func pan_as_web(pan: float) -> Vector2:
 	var x := (pan + 1.0) * 0.5; var gl := cos(x * PI * 0.5); var gr := sin(x * PI * 0.5)

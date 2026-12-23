@@ -18,7 +18,8 @@ extends Node
 ## stage 5-2's bathroom the same way (1.89.0; 5-3 till the yard went, 1.92.0); living: stage 5-3's living room (5-4 till 1.92.0), then its screens
 ## (lscreens alone), its waltz (lmusic alone) and its toys on the waltz's clock (lfoes alone, several minutes) (1.90.0);
 ## zmusic: stage 2's music, the cabins at night and the horde, and what the village tells it (1.94.0), a few seconds;
-## smusic: stage 3's music, the savanna's song, and what the animals tell it (1.96.0); every set's layers begun in step), a few seconds)
+## smusic: stage 3's music, the savanna's song, and what the animals tell it (1.96.0; every set's layers begun in step), a few seconds;
+## view3: 3인칭 and the hero (1.95.0); rhino: stage 3's rhino, its body, how it moves, its horn, its fall, and a charge in the fight (1.98.0), half a minute; sky: the sky over the wide maps (1.98.0))
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -28,7 +29,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -209,6 +210,8 @@ func _only(names: String) -> void:
 			"zmusic": _village_music()   # (stage 2's music)
 			"smusic": _savanna_music()   # (stage 3's music)
 			"view3": await _view3()   # (3인칭 and the hero)
+			"rhino": _rhino198()   # (stage 3's rhino)
+			"sky": _sky()   # (the sky over the wide maps)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -5660,6 +5663,8 @@ func _ready() -> void:
 	_village_music()   # (1.94.0: stage 2's music, the cabins at night and the horde; what the village tells it, in a stage 2 of its own)
 	_savanna_music()   # (1.96.0: stage 3's music, the savanna's song; what the animals tell it, in a stage 3 of its own; every set's layers in step)
 	await _view3()   # (1.95.0: 3인칭 and the hero, the parts on their own; the whole game seen from behind is fight.tscn's)
+	_rhino198()   # (1.98.0: stage 3's rhino, its sculpted body and how it moves, in stages 3, 3-2 and 3-1 of its own)
+	_sky()   # (1.98.0: the sky over the wide maps)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -16392,6 +16397,271 @@ func _music_in_step() -> void:
 		for p: AudioStreamPlayer in many[n]: p.stop()
 	M._db.clear()
 	check("1.96.0: the layers of every set of the music begin in the one step of the mixer (nine sets, ten times each, on the sound card's own clock): none of them behind the others", sets.is_empty() and went == 90, [sets, went])
+
+# ---------------- 1.98.0: stage 3's rhino, sculpted from the owner's photographs and films (RhinoArt) ----------------
+const RHINO := "stage 3's rhino (1.98.0): "
+func _rhino198() -> void:
+	reset_test_state(); seed(1980)
+	var w := World.new(); add_child(w); var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
+	_rhino_mesh()
+	# ---- in all three stages of the kind, and only the rhinos; as strong, as fast and as big as they were
+	var who := {}; var odd := []
+	gm.begin(1); var bare: bool = fxn._unseen == null
+	for st: int in [3, 8, 7]:
+		gm.begin(st); var rs: Array = en.list.filter(func(e): return e.type == "rhino"); who[Store.STAGE_TAG[st]] = rs.size()
+		for e in en.list:
+			if e.type != "rhino":
+				if e.art != null: odd.push_back([st, e.type, "a rhino's body"])
+				continue
+			var r = e.art
+			if r == null or r.mi.get_parent() != e.g or r.mi.material_override != r.mat or r.mat.shader != RhinoArt.shader() or not e.no_far or e.far != null or r.lab != (st != 7): odd.push_back([st, "its body"]); break
+			if not (e.body as Node3D).find_children("*", "MeshInstance3D", true, false).is_empty() or not e.legs.is_empty(): odd.push_back([st, "some of the old body"]); break
+			if e.max_hp != 480.0 or e.R != 1.0 or e.H != 1.9 or e.foot != {"x0": -0.638, "x1": 0.638, "z0": -1.255375, "z1": 2.180825} or e.mass != 7.0: odd.push_back([st, "its numbers", e.max_hp, e.R, e.H, e.foot, e.mass]); break
+	var T: Dictionary = Animals.ANIMALS.rhino
+	check(RHINO + "the owner's \"이 코뿔소를 최고화질 3D모델로 만들고 뿔로 받는 모션과 달리는 모션도 만들어. 스테이지3 종류 에 있는거야.\": every rhino of stages 3, 3-1 and 3-2 is one sculpted body of the owner's photographs on bones of its own (RhinoArt), none of the old boxes left and no baked mesh for far off; the other animals as they were. Only its looks: 480 health, 13.5 m/s, its 1 m round and 1.9 m tall for the walls, its outline for you and its weight all as before",
+		who == {"3": 6, "3-2": 12, "3-1": 12} and odd.is_empty() and T.speed == 2.0 and T.run == 13.5 and T.dmg == 100.0 and T.reach == 2.6, [who, odd])
+	_rhino_ready(fxn, fxn._unseen.get_children() if fxn._unseen != null else [], bare, en.list.filter(func(e): return e.art != null)[0].art)
+	# (from here in 3-1, out in the open: one rhino taken about by hand)
+	for e in en.list.duplicate(): en.list.erase(e); e.g.queue_free(); e.bar.queue_free()
+	pl.invuln = 1e9; pl.pos = Vector3(0, 0, 60.0); Snd.keep_log = true
+	_rhino_steps(en); _rhino_hook(en); _rhino_ground(en, fxn); _rhino_far(en, w); _rhino_heard(en); _rhino_fight(en, pl); _rhino_dies(en, fxn)
+	Snd.keep_log = false; Snd.played.clear()
+	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
+	reset_test_state()
+
+## a rhino of its own to be led about by hand: out in the open, 6 m off, woken and minding you
+func _rhino_new(en: Enemies, at := Vector3(0, 0, 0), yaw := 0.0) -> Enemies.Foe:
+	var e: Enemies.Foe = en.spawn("rhino", at.x, at.z, {"yaw": yaw}); e.fury = true; e.caged = false; e.bs = "seek"; e.charge_cd = 9.0; e.dist = 6.0; e.pos = at; e.g.position = at
+	e.art.last = at; e.art._afresh(); return e
+func _rhino_eye(e: Enemies.Foe) -> Transform3D:   # (where you look from: before it and to one side, so it is never "behind you")
+	var at: Vector3 = e.pos + Vector3(sin(e.yaw + 0.5), 0, cos(e.yaw + 0.5)) * 6.0 + Vector3(0, 1.62, 0); return Transform3D(Basis.looking_at(e.pos + Vector3(0, 1, 0) - at), at)
+## taken straight on at v m/s for sec seconds, its body posed each frame, each told of
+func _rhino_run(e: Enemies.Foe, v: float, sec: float, each: Callable) -> void:
+	for i in roundi(sec * 60.0):
+		e.pos += Vector3(sin(e.yaw), 0, cos(e.yaw)) * v / 60.0; e.art.sync(1.0 / 60.0, _rhino_eye(e)); each.call(i / 60.0)
+func _rhino_gone(en: Enemies, e: Enemies.Foe) -> void: en.list.erase(e); e.g.queue_free(); e.bar.queue_free()
+## the lowest and the highest of its skin as it stands now (the plainest mesh, its corners moved by the bones as the shader does)
+func _rhino_span(r, a: Array) -> Vector2:
+	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var bn: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var wt: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]; var lo := INF; var hi := -INF; var R: PackedVector4Array = r.rows
+	for i in vs.size():
+		var v := vs[i]; var y := 0.0
+		for j in 4:
+			var q := wt[i * 4 + j]
+			if q > 0.0: var m := R[int(bn[i * 4 + j]) * 3 + 1]; y += q * (m.x * v.x + m.y * v.y + m.z * v.z + m.w)
+		lo = minf(lo, y); hi = maxf(hi, y)
+	return Vector2(lo, hi)
+## a point of a bone's, given where it is at rest, as it stands now (in the rhino's own frame)
+func _rhino_at(r, b: int, p: Vector3) -> Vector3: return r.g[b] * (p - (RhinoArt.REST[b] as Vector3))
+const HORN_TIP := Vector3(0, 1.1, 2.178)
+
+## the three meshes and the two pictures (tools/rhino makes them)
+func _rhino_mesh() -> void:
+	var M := RhinoArt.meshes(); var said := []; var bad := []; var P: Array = RhinoArt.PARENT
+	if P.size() != RhinoArt.NB or RhinoArt.REST.size() != RhinoArt.NB or range(RhinoArt.NB).any(func(b: int) -> bool: return int(P[b]) >= b): bad.push_back("a bone before the one it hangs from")
+	for k in M.size():
+		var m: ArrayMesh = M[k]; var a := m.surface_get_arrays(0); var f: int = m.surface_get_format(0); var c0: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var c1: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]; var n: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var off := 0; var has := {}; var uv_off := 0; var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		for i in n:
+			var s := 0.0
+			for j in 4:
+				var b := c0[i * 4 + j]; var q := c1[i * 4 + j]; s += q
+				if b != roundf(b) or b < 0.0 or b >= RhinoArt.NB or q < 0.0: off += 1
+				elif q > 0.0: has[int(b)] = true
+			if absf(s - 1.0) > 1e-3: off += 1
+			if uv[i].x < -0.001 or uv[i].x > 1.001 or uv[i].y < -0.001 or uv[i].y > 1.001: uv_off += 1
+		var float_v: bool = (f >> Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK == Mesh.ARRAY_CUSTOM_RGBA_FLOAT and (f >> Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK == Mesh.ARRAY_CUSTOM_RGBA_FLOAT
+		var box := m.get_aabb(); var span := [snappedf(box.position.y, 0.001), snappedf(box.end.y, 0.01), snappedf(box.size.z, 0.01), snappedf(box.size.x, 0.01)]
+		if off > 0 or uv_off > 0 or not float_v or m.get_surface_count() != 1 or (k == 0 and has.size() != RhinoArt.NB): bad.push_back([k, off, uv_off, float_v, has.size()])
+		if absf(box.position.y) > 0.012 or absf(box.end.y - 1.75) > 0.02 or absf(box.size.z - 3.91) > 0.06 or absf(box.size.x - 1.26) > 0.03 or absf(box.get_center().x) > 0.01: bad.push_back([k, "its size", span])
+		said.push_back([(a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3, n, span])
+	var pics := []
+	for q: String in ["skin", "bump"]:
+		var t: Texture2D = load("res://art/rhino/rhino_%s.webp" % q); pics.push_back([t.get_width(), t.get_height(), t.get_image().has_mipmaps()])
+	check(RHINO + "its three meshes by distance: the near one of some 40,000 triangles, each next one a third of it or less, all on the same 42 bones (every corner on bones that are there, its weights 1 in all, kept as floats, which the web's renderer reads right), one surface each (one call a rhino); 1.75 m at the hump, 3.9 m from the tail to the horn's tip, its soles on the ground; its hide and its wrinkles two pictures of 2,048 a side, with their smaller copies for far off",
+		bad.is_empty() and M.size() == 3 and int(said[0][0]) > 36000 and int(said[0][0]) < 42000 and int(said[1][0]) * 3 < int(said[0][0]) and int(said[2][0]) * 3 < int(said[1][0]) and pics == [[2048, 2048, true], [2048, 2048, true]] and RhinoArt.BODY_SHADER.contains("uniform vec4 bones[%d];" % (RhinoArt.NB * 3)), [bad, said, pics])
+
+## its feet, from a walk to the charge: each stands where it came down, the legs reach them, and they fall in the films' order
+func _rhino_steps(en: Enemies) -> void:
+	var said := []; var bad := []; var RA := RhinoArt; var far: Array = RA.meshes()[2].surface_get_arrays(0); var order := []; var fly := []
+	for v: float in [1.4, 4.0, 8.0, 13.5]:
+		var e := _rhino_new(en, Vector3(-30.0, 0, -60.0), 0.25); e.bs = "seek" if v < 6.0 else "rush"; var r = e.art; var S := {"slip": 0.0, "gap": 0.0, "reach": 0.0, "lo": 9.0, "air": 0, "n": 0, "odd": 0, "land": []}; var held: Array = [null, null, null, null]; var up := [0.0, 0.0, 0.0, 0.0]; var i0 := [0]
+		_rhino_run(e, v, 1.2, func(_t: float) -> void: pass)   # (into its stride)
+		var each := func(_t: float) -> void:
+			S.n += 1; i0[0] += 1; var n_air := 0
+			for i in 4:
+				var ft: int = (RA.FFOOT if i < 2 else RA.HFOOT) + RA.RIGHT * (i % 2); var rest: Vector3 = RA.REST[ft]
+				var short: float = (r.g[ft] as Transform3D).origin.distance_to(r.foot[i]); var k_s := "gap" if r.air[i] <= 0.0 else "reach"
+				S[k_s] = maxf(S[k_s], short)
+				if r.air[i] > 0.0: n_air += 1; held[i] = null; up[i] = r.air[i]; continue
+				if float(up[i]) > 0.0: S.land.push_back(i); up[i] = 0.0
+				var toe: Vector3 = r._to_world(_rhino_at(r, ft, Vector3(rest.x, 0.0, rest.z + RA.TOE[0 if i < 2 else 1])))   # (the toe it stands on and rolls over)
+				if held[i] == null: held[i] = toe
+				S.slip = maxf(S.slip, Vector2(toe.x - held[i].x, toe.z - held[i].z).length())
+			if n_air == 4: S.air += 1
+			for b in RA.NB:
+				var x: Transform3D = r.g[b]
+				if not x.origin.is_finite() or absf(x.basis.determinant() - 1.0) > 0.002: S.odd += 1
+			if i0[0] % 6 == 0: S.lo = minf(S.lo, _rhino_span(r, far).x)
+		_rhino_run(e, v, 2.4, each)
+		if S.slip > 0.03 or S.gap > 0.05 or S.reach > 0.09 or S.lo < -0.035 or S.lo > 0.03 or S.odd > 0: bad.push_back(v)
+		said.push_back([v, "slip %.1f cm, short %.1f cm (%.1f in the air), lowest %.1f cm" % [S.slip * 100.0, S.gap * 100.0, S.reach * 100.0, S.lo * 100.0], S.odd]); order.push_back(S.land); fly.push_back(float(S.air) / S.n)
+		_rhino_gone(en, e)
+	# (a walk: the hind foot, then the fore one of the same side; the gallop: the right hind, the left, the right fore, the left fore, then all four in the air)
+	var turns := func(land: Array, want: Array) -> bool:
+		if land.size() < 5: return false
+		for i in range(1, land.size()):
+			if land[i] != want[(want.find(land[i - 1]) + 1) % 4]: return false
+		return true
+	check(RHINO + "running: its feet stand where they come down (each toe within 3 cm of its print till the foot lifts), the legs reach them (within 5 cm, the hind ones at the end of a stride too), and no part of it is in the ground, from a walk of 1.4 m/s to the charge's 13.5",
+		bad.is_empty(), [bad, said])
+	check(RHINO + "its feet fall as they do in the films: walking, the hind foot and then the fore foot of one side, then the other's, never all in the air; at the charge a gallop, the right hind, the left hind, the right fore, the left fore, then all four in the air (a fifth of its stride or more)",
+		turns.call(order[0], [2, 0, 3, 1]) and turns.call(order[3], [3, 2, 1, 0]) and fly[0] == 0.0 and fly[3] > 0.2 and fly[3] < 0.45, [order, fly])
+
+## the horn: down as it brakes, thrown up as the blow lands, its forehand after it, and down on its feet again
+func _rhino_hook(en: Enemies) -> void:
+	var e := _rhino_new(en, Vector3(-30.0, 0, -60.0), 0.25); var r = e.art; var RA := RhinoArt; e.bs = "rush"; var far: Array = RA.meshes()[2].surface_get_arrays(0); var v := 14.2; var low := 9.0; var level := []; var ball := 0.0; var under := 9.0
+	_rhino_run(e, v, 1.2, func(t: float) -> void:
+		if t > 0.8: var h: Transform3D = r.g[RA.HEAD]; level.push_back(rad_to_deg(asin(clampf(-h.basis.z.y, -1.0, 1.0)))))
+	e.bs = "brake"
+	for i in 24: _rhino_run(e, lerpf(v, 1.2, i / 24.0), 1.0 / 60.0, func(_t: float) -> void: pass); low = minf(low, _rhino_at(r, RA.HEAD, HORN_TIP).y); under = minf(under, _rhino_span(r, far).x)
+	var dip: float = _rhino_at(r, RA.HEAD, HORN_TIP).y; e.bs = "flick"; var tip := {}; var fore := {}; var on := {}
+	for i in 72:
+		if i == 18: e.bs = "recover"
+		_rhino_run(e, 0.0, 1.0 / 60.0, func(_t: float) -> void: pass)
+		var t := snappedf((i + 1) / 60.0, 0.001); var at := _rhino_at(r, RA.HEAD, HORN_TIP); tip[t] = at.y; on[t] = at.z; fore[t] = minf(r.foot[0].y, r.foot[1].y); ball = maxf(ball, (e.parts[0].o as Vector3).distance_to(_rhino_at(r, RA.HEAD, RA.SKULL)))
+		if i % 3 == 0: under = minf(under, _rhino_span(r, far).x)
+	var blow: float = tip[0.117]; var top := 0.0; var top_t := 0.0; var feet := 0.0
+	for t: float in tip:
+		if tip[t] > top: top = tip[t]; top_t = t
+		feet = maxf(feet, fore[t])
+	var lv := [level.min(), level.max()]
+	check(RHINO + "the horn: at the charge the head is carried steady with the horn forward; as it brakes the horn goes down, to %.2f m; when the blow lands (0.12 s into the fight's flick) it is on its way up past %.2f m, at the top %.2f m, %.2f s in, the whole forehand thrown up behind it (the forefeet %.2f m off the ground); a second on it stands on all four again, its head where it was; and nothing of it goes into the ground" % [low, blow, top, top_t, feet - RA.ANKLE],
+		dip < 1.05 and low < 1.05 and blow > dip + 0.25 and top > 2.0 and top_t > 0.13 and top_t < 0.30 and feet > RA.ANKLE + 0.18 and fore[0.6] < RA.ANKLE + 0.03 and absf(float(tip[1.2]) - 1.1) < 0.25 and lv[1] - lv[0] < 9.0 and under > -0.045, [snappedf(dip, 0.01), lv, under, fore[0.6], tip[1.2]])
+	check(RHINO + "the ball the bullets meet for its head goes with the head as it dips and is thrown up (it is where the head is drawn), the size it always was; the body's two the same, the legs' one now two that cover no more, one at each pair",
+		ball < 0.001 and Animals.HITS.rhino.map(func(h: Array) -> Array: return [h[3], h.size() > 4 and bool(h[4]), h[5] if h.size() > 5 else 1.0]) == [[0.38, true, 1.0], [0.7, false, 1.0], [0.68, false, 1.0], [0.36, false, 0.7], [0.36, false, 0.7]] and 2.0 * 0.36 * 0.36 < 0.51 * 0.51, ball)
+	_rhino_gone(en, e)
+
+## getting ready, grazing, knocked silly, down on its knees: every way it stands, nothing of it in the ground and its bones whole; and nothing of all this from the fights' random numbers
+func _rhino_ground(en: Enemies, fxn: Fx) -> void:
+	var far: Array = RhinoArt.meshes()[2].surface_get_arrays(0); var said := {}; var bad := []
+	var e := _rhino_new(en, Vector3(-30.0, 0, -60.0), 0.25); var r = e.art
+	seed(4242); var want := randi(); seed(4242); var nose := {}
+	for k: String in ["stand", "low", "stun", "kneel", "graze"]:
+		e.bs = "stun" if k == "stun" else "seek"; e.kneel_t = 9.0 if k == "kneel" else 0.0; e.fury = k != "graze"; e.release_t = 9.0 if k == "low" else 0.0; e.graze = 9.0 if k == "graze" else 0.0
+		if k == "low": e.fury = false
+		if not e.fury: e.state = "wander"; e.angry = false; e.windup = 0.0
+		var lo := 9.0; var odd := 0
+		for i in 150:
+			r.sync(1.0 / 60.0, _rhino_eye(e))
+			if i % 10 == 9: lo = minf(lo, _rhino_span(r, far).x)
+			for b in RhinoArt.NB:
+				if not (r.g[b] as Transform3D).origin.is_finite(): odd += 1
+		nose[k] = snappedf(_rhino_at(r, RhinoArt.HEAD, RhinoArt.NOSE[1]).y, 0.01); said[k] = snappedf(lo, 0.001)
+		if lo < -0.05 or lo > 0.03 or odd > 0 or r.mode != k: bad.push_back([k, r.mode, lo, odd])
+	r.hit(e.pos + Vector3(0, 1.0, 1.4), Vector3(0, 0, -1), true, 90.0, fxn); r.hit(e.pos + Vector3(0.5, 1.0, 0), Vector3(-1, 0, 0), false, 30.0, fxn)
+	_rhino_run(e, 12.0, 1.0, func(_t: float) -> void: pass); var now := randi()
+	check(RHINO + "standing, getting ready (its nose to the ground, a forefoot raking it), knocked silly, down on its knees and grazing it stands on the ground, no part of it under it; grazing and getting ready its nose is down by the grass",
+		bad.is_empty() and nose.graze < 0.2 and nose.low < 0.25 and nose.stand > 0.35, [bad, said, nose])
+	check(RHINO + "how it moves, starts at a hit, raises the dust and is heard draws nothing from the fight's random numbers: the same fight, shot for shot, as before it had them", now == want, [want, now])
+	_rhino_gone(en, e)
+
+## drawn by distance, its shadow, the shade under it, a hit's glow
+func _rhino_far(en: Enemies, _w: World) -> void:
+	var e := _rhino_new(en, Vector3(-30.0, 0, -60.0), 0.25); var r = e.art; var M := RhinoArt.meshes(); var got := []
+	for d: float in [6.0, 20.0, 45.0]:
+		e.dist = d
+		for i in 6: r.sync(1.0 / 60.0, _rhino_eye(e))
+		got.push_back([r.lod, r.mi.mesh == M[r.lod], r.stand.mesh == M[1 if r.lod == 0 else 2], r.under.visible])
+	e.dist = 6.0; en.cast_shadow(e, true); r.sync(1.0 / 60.0, _rhino_eye(e)); var sh := [r.stand.visible, r.mi.layers, r.under.layers]; en.cast_shadow(e, false); r.sync(1.0 / 60.0, _rhino_eye(e)); sh.push_back(r.stand.visible)
+	en._glow(e, "flash"); var gl := [float(r.mat.get_shader_parameter("flash"))]; en._glow(e, ""); gl.push_back(float(r.mat.get_shader_parameter("flash")))
+	r.phone = true; var ph := [true]
+	for i in 4: r.sync(1.0 / 60.0, _rhino_eye(e)); ph[0] = ph[0] and r.acc == 0.0   # (posed at every frame still)
+	ph.append_array([r.lod, r.mi.mesh == M[1]]); r.phone = false; r.sync(1.0 / 60.0, _rhino_eye(e)); ph.push_back(r.lod)
+	check(RHINO + "drawn by distance: the finest mesh within 13 m, the middle one to 30 m, the plainest beyond; the shade under it only as near as it can be told; its shadow cast by a plainer mesh in the same pose (by nothing else of it), and only when the quality gives the animals shadows; a hit's glow in its own shader; on a phone never the finest, as the toys, and its bones as often as ever",
+		got == [[0, true, true, true], [1, true, true, true], [2, true, true, false]] and sh == [true, 1, 1, false] and gl == [1.0, 0.0] and r.mi.material_overlay == null and ph == [true, 1, true, 0], [got, sh, gl, ph])
+	_rhino_gone(en, e)
+
+## made ready as the stage begins (un: what Fx draws unseen just after Game.begin; bare: nothing of it in a stage without rhinos)
+func _rhino_ready(fxn: Fx, un: Array, bare: bool, one: RhinoArt.Rig) -> void:
+	var M := RhinoArt.meshes(); var got := un.map(func(m: MeshInstance3D): return [M.find(m.mesh), (m.material_override as ShaderMaterial).shader == RhinoArt.shader(), m.layers, m.position.y, m.extra_cull_margin])
+	var small: bool = un.all(func(m: MeshInstance3D): return m.scale.x < 0.0011 and m.get_parent().get_parent() == fxn); var shade := 1 << (Gfx.STAND_IN - 1); var want := []
+	for lit in [[0.0, 16384.0], [-600.0, 0.0]]:
+		for q in [[0, true, 1], [1, true, 1], [2, true, 1], [1, true, shade], [2, true, shade], [-1, false, 1]]: want.push_back(q + lit)
+	var up := []
+	for i in 5: up.push_back(fxn._unseen != null); fxn.update(1.0 / 60.0)
+	one.phone = true; RhinoArt.warm(one, fxn); var ph := fxn._unseen.get_children().map(func(m: MeshInstance3D): return [M.find(m.mesh), m.layers]); fxn._drop_unseen(); one.phone = false
+	check(RHINO + "made ready as its stage begins, so the game does not stop at the first sight of one: its three meshes, what casts its shadow and the shade under it drawn too small to see for the first three frames, within every lamp's reach and where none reaches, then gone (a phone: only what it draws); not in a stage without rhinos",
+		got == want and small and up == [true, true, true, true, false] and bare and ph == [[1, 1], [2, 1], [-1, 1], [1, 1], [2, 1], [-1, 1]], [got, small, up, bare, ph])
+
+## heard: its own recordings-to-be (tools/make_sounds.py), a herd's feet never at a shot's cost
+func _rhino_heard(en: Enemies) -> void:
+	var n := ["rhino_step", "rhino_snort", "rhino_fall"].map(func(q: String) -> int: return Snd.takes(q).size())
+	var e := _rhino_new(en, Vector3(-30.0, 0, -60.0), 0.25); e.bs = "rush"; RhinoArt._step_at = 0.0; var list: Array = Snd._players
+	Snd.played.clear(); RhinoArt.tread("rhino_step", 1.0, e.pos); RhinoArt.tread("rhino_step", 1.0, e.pos); var once := Snd.played.count("rhino_step")
+	for p: AudioStreamPlayer in list: p.stop()
+	var free0 := Snd.spare(); var keep: float = Snd.volume; Snd.volume = 0.0001
+	for i in 7: var p7: AudioStreamPlayer = list[i]; p7.stream = Snd.takes("roar_grunt")[0]; p7.play()   # (seven of the twelve taken)
+	RhinoArt._step_at = 0.0; Snd.played.clear(); var left := Snd.spare(); RhinoArt.tread("rhino_step", 1.0, e.pos); var crowded := Snd.played.count("rhino_step")
+	for p: AudioStreamPlayer in list: p.stop()
+	Snd.volume = keep
+	check(RHINO + "heard: its footfalls (four takes), its snort (three) and its fall, sounds of its own; however many rhinos run, no two footfalls closer than the ear parts them, and none while fewer than half the voices are free, so they never cut a shot's sound short",
+		n == [4, 3, 1] and once == 1 and free0 == list.size() and left < 6 and crowded == 0, [n, once, free0, left, crowded])
+	_rhino_gone(en, e)
+
+## in the fight itself: it charges you, and the horn is where the blow says it is when you are thrown
+func _rhino_fight(en: Enemies, pl: Player) -> void:
+	var from := Vector3.INF   # (a lane of 26 m with nothing in it)
+	for q in 900:
+		var x := -87.0 + 6.0 * (q % 30); var z := -87.0 + 6.0 * floorf(q / 30.0)
+		if range(27).all(func(d: int) -> bool: return Phys.collide_at(x, 0.0, z + d, 1.6, 2.0) == null and Phys.ground_at(x, 0.5, z + d, 0.5) < 0.05): from = Vector3(x, 0, z); break
+	seed(77); var e := _rhino_new(en, from, 0.0); e.charge_cd = 0.0; e.awake = true; e.alert = true; pl.pos = from + Vector3(0, 0, 22.0); pl.vel = Vector3.ZERO; pl.toss_on = false; pl.invuln = 0.0; pl.hp = Player.MAX_HP
+	var t := 0.0; var seen := {}; var hook := -1.0; var tip := 0.0; var gone := 0.0; var fast := 0.0
+	while t < 8.0 and not pl.toss_on:
+		t += 1.0 / 60.0; en.cam.global_transform = Transform3D(Basis.looking_at(e.pos + Vector3(0, 1, 0) - pl.pos - Vector3(0, 1.62, 0)), pl.pos + Vector3(0, 1.62, 0)); en.update(1.0 / 60.0, t)
+		seen[e.bs] = true; seen["m_" + str(e.art.mode)] = true; fast = maxf(fast, e.art.pace)
+	hook = e.art.hook; tip = _rhino_at(e.art, RhinoArt.HEAD, HORN_TIP).y; gone = Vector2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z).length()
+	check(RHINO + "in the fight: it gallops at you (%.1f m/s), brakes with the horn down, and throws you up as before (13 m/s, off the ground); at that moment the horn is %.2f s into its hook and %.2f m up, %.1f m from you" % [fast, hook, tip, gone],
+		pl.toss_on and pl.vel.y > 12.5 and seen.has("rush") and seen.has("brake") and seen.has("m_rush") and seen.has("m_brace") and fast > 12.0 and hook > 0.09 and hook < 0.16 and tip > 1.2, [t, seen.keys()])
+	pl.toss_on = false; pl.vel = Vector3.ZERO; pl.pos = Vector3(0, 0, 60.0); pl.invuln = 1e9; en.animals.bleed_stop(); pl.stun_t = 0.0; _rhino_gone(en, e)
+
+## shot down: over on its side, away from the shot, and gone
+func _rhino_dies(en: Enemies, fxn: Fx) -> void:
+	var said := []; var bad := []; var far: Array = RhinoArt.meshes()[2].surface_get_arrays(0)
+	for q: Array in [[0.0, Vector3(1, 0, 0)], [12.0, Vector3(-1, 0, 0)]]:   # (standing, hit from its right; at the charge, from its left)
+		var e := _rhino_new(en, Vector3(-30.0, 0, -60.0), 0.0); var r = e.art; e.bs = "rush" if q[0] > 0.0 else "seek"; _rhino_run(e, q[0], 1.0, func(_t: float) -> void: pass); Snd.played.clear()
+		var z0: float = e.pos.z; en.damage(e, 9999.0, e.pos + Vector3(0, 1, 0), q[1], false); var t := 0.0; var lay := Vector2.ZERO; var up := 9.0; var way := 0.0
+		while en.dying.has(e) and t < 9.0:
+			t += 1.0 / 60.0; en.update_dying(1.0 / 60.0)
+			if absf(t - 2.0) < 0.009: lay = _rhino_span(r, far); up = absf((r.g[RhinoArt.CHEST] as Transform3D).basis.y.y); way = (r.g[RhinoArt.CHEST] as Transform3D).basis.y.x
+		said.push_back({"gone": snappedf(t, 0.01), "low": snappedf(lay.x, 0.01), "high": snappedf(lay.y, 0.01), "upright": snappedf(up, 0.01), "its back to": snappedf(way, 0.01), "slid": snappedf(e.pos.z - z0, 0.1)})
+		if e.alive or absf(t - 4.8) > 0.1 or up > 0.2 or lay.x < -0.12 or lay.x > 0.05 or lay.y < 0.9 or lay.y > 1.5 or signf(way) != signf((q[1] as Vector3).x) or Snd.played.count("rhino_fall") != 1: bad.push_back(q)
+	check(RHINO + "shot down it goes over on its side, away from the shot (running, it ploughs on first), its fall heard once, and lies on the ground till it sinks and is gone, 4.8 s on; nothing left of it",
+		bad.is_empty() and float(said[1].slid) > 1.5 and absf(float(said[0].slid)) < 0.3 and en.dying.is_empty(), [bad, said])
+	# its dust its own specks: the smoke's pool never short for it; the old charge's grey puff not drawn, its random numbers used up as before
+	var sm0: int = fxn._smoke.p.size(); seed(5); fxn.puff(Vector3.ZERO, 1, 0.5, 0.35); var sm1: int = fxn._smoke.p.size(); var a := randi(); seed(5); fxn.puff(Vector3.ZERO, 1, 0.5, 0.35, false); var same := randi() == a and fxn._smoke.p.size() == sm1 and sm1 == sm0 + 1
+	var e2 := _rhino_new(en, Vector3(-30.0, 0, -60.0), 0.0); fxn._dust.reset(); e2.bs = "rush"; _rhino_run(e2, 13.5, 1.5, func(_t: float) -> void: pass); var raised: int = fxn.dust_live(); _rhino_gone(en, e2)
+	fxn.clear()
+	check(RHINO + "the dust its feet throw up has specks of its own (360 of them, made with the first rhino, each a torn puff at an angle of its own), so the smoke never goes short: %d in a second and a half of the charge; the old grey puff behind it no longer drawn, the fight's numbers used up all the same; and it is gone with a new stage" % raised,
+		fxn._dust != null and fxn._dust != fxn._gore and fxn._dust.node.get_parent() == fxn and fxn._dust.cap == 360 and fxn._dust.whirl and not fxn._smoke.whirl and same and raised > 40 and raised < 200 and fxn.dust_live() == 0, [sm0, sm1, raised])
+
+# ---------------- 1.98.0: the sky over the wide maps ----------------
+## The sky dome stood round the middle of the map (380 m) and the camera sees 460 m: from the edge of a wide map its far side was
+## out of sight, a black hole over the hills (3-1; 6-A, whose road is 384 m long). It goes with the eye now
+func _sky() -> void:
+	reset_test_state(); var w := World.new(); add_child(w); var cam := Camera3D.new(); cam.near = 0.05; cam.far = 460.0; add_child(cam); cam.make_current(); var fxn := Fx.new(); add_child(fxn); w.fx = fxn
+	var bad := []; var seen := []; var r: float = (w.dome.mesh as SphereMesh).radius * w.dome.scale.x; var built := -1
+	for q: Array in [[7, Vector3(-94, 1.62, -94)], [7, Vector3(94, 1.62, 0)], [13, Vector3(0, 8.0, 186)], [10, Vector3(-150, 3, 0)], [4, Vector3(-150, 14, 0)], [2, Vector3.ZERO]]:
+		if built != q[0]: built = q[0]; w.build_stage(built)
+		cam.global_position = q[1]; w._process(1.0 / 60.0); var d := w.dome.global_position; var off := Vector2(d.x - q[1].x, d.z - q[1].z).length()
+		seen.push_back([Store.STAGE_TAG[q[0]], snappedf(off + r, 0.1)])
+		if off + r > cam.far - 5.0 or r * cos(PI / 32.0) * cos(PI / 32.0) < 440.0 or absf(d.y) > 0.01: bad.push_back(q)
+	check("1.98.0: the sky goes with the eye: from any edge of the widest maps (3-1, 6-A, 6-1, 4-1) the whole of it lies within what the camera sees (460 m), so no black hole stands over the hills; and it is no nearer than 440 m, the hills all before it", bad.is_empty(), [bad, seen])
+	for n: Node in [w, cam, fxn]: n.queue_free()
+	reset_test_state()
 
 # ---------------- 3인칭 and the hero (1.95.0) ----------------
 ## The owner's (C-3): "지금 게임이 1인칭인데 3인칭으로도 바꿀수있게하고, 주인공 … 3d 모델도 남자,여자 2개 …". The parts on their

@@ -76,6 +76,7 @@ class Foe:
 	var hold_t := 0.0; var hold0 := 0.0; var held_big := false   # a coin's burst (1.80.0): thrown back reeling, or (a boss) held still, this long more (of hold0)
 	var hit_part := {}; var hit_at := -1   # (1.90.0) the part the last ray met, and in which frame ({} or another frame's: the body, as a splash's, a fire's, a bleed's): LivingFoes.took reads it, damage() clears it
 	var zb = null   # stage 2's zombie: its sculpted body (ZombieArt.Rig, 1.84.0); its five pivots above are empty then, posed as ever, and the body follows them
+	var art = null  # stage 3's rhino: its sculpted body (RhinoArt.Rig, 1.98.0); its old pivots above are empty then, turned as ever
 
 var list: Array[Foe] = []
 var dying: Array[Foe] = []
@@ -392,6 +393,7 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 		fx.sparks(_at, 8 if weak else 4, ([1.0, 0.68, 0.28] if e.zb != null else [0.6, 0.8, 0.45]) if e.type == "zombie" else ([1.0, 0.85, 0.45] if e.robot else [0.9, 0.8, 0.7]), 4.0 if e.robot else 2.5)   # (1.84.0: a zombie's are the hit's orange star, as the owner's pictures)
 		fx.puff(_at, 1, 0.25 if e.type == "zombie" else 0.4, 0.25)
 	if e.zb != null: e.zb.hit(_at, dir, weak, dmg, fx)   # (where it went in: the wound, its twitch, the blood, a grunt)
+	if e.art != null: e.art.hit(_at, dir, weak, dmg, fx)   # (a rhino starts, 1.98.0)
 	var shove := 0.18 if e.type == "soldier" else 0.9   # one piece of plastic: blasts barely move it
 	if e.toy and e.mass > 1.0: shove /= e.mass   # (1.90.0: the living room's heavy toys, its tumbler 4, its nutcrackers 2, the matryoshka 20)
 	if not e.boss and not e.ridden: e.vel.x += dir.x * shove; e.vel.z += dir.z * shove
@@ -564,6 +566,7 @@ func _glow(e: Foe, kind: String) -> void:
 	if e.glow == kind: return
 	e.glow = kind
 	if e.zb != null: e.zb.glow(kind); return   # (stage 2's zombie: the glow is its own shader's)
+	if e.art != null: e.art.glow(kind); return   # (and the rhino's, 1.98.0)
 	if _flash_mat == null:
 		# the browser game's emissive on the body's material: 0.6, 0.35, 0.2 for a hit; the raging boss's pulsing red
 		var fm := Gfx.unlit(World.lin(Color(0.6, 0.35, 0.2)), false); fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; _flash_mat = Gfx.see_through(fm)
@@ -668,6 +671,7 @@ func set_far(e: Foe, far: bool) -> void:
 func cast_shadow(e: Foe, on: bool) -> void:
 	e.casts = 1 if on else 0; e.g.set_meta("shadow", on); MoonShadow.caster(e.g, on)
 	if e.zb != null: e.zb.shade()   # (stage 2's zombie casts from a stand-in: ZombieArt.Rig.shade)
+	if e.art != null: e.art.shade()   # (as does the rhino, 1.98.0)
 
 func splash(c: Vector3, radius: float, dmg: float, skip = null) -> void:
 	var was := blast; blast = true
@@ -1150,6 +1154,7 @@ func update(dt: float, _time: float) -> void:
 	var cxf := _cam_xf()
 	for e in list:   # stage 2's zombies: their bones to the pose just set (ZombieArt: near every frame, further off less often)
 		if e.zb != null and e.g.visible: e.zb.sync(dt, cxf)
+		if e.art != null and e.g.visible: e.art.phone = phone; e.art.sync(dt, cxf)   # (and the rhinos' to where they go and what they are at, 1.98.0)
 	update_dying(dt)
 
 ## the camera the picture is drawn from: your eye, or in 3인칭 the one behind you (View3.pick, 1.95.0)
@@ -1177,6 +1182,11 @@ func update_dying(dt: float) -> void:
 				if e.laser: e.laser.queue_free()
 			continue
 		var t := minf(1.0, e.dead_t / 0.5); var ease := t * t * (3.0 - 2.0 * t)
+		if e.art != null and not e.vanish:   # a rhino goes down on its side, its own way (RhinoArt.Rig.fall, 1.98.0), and sinks deeper: it is a big one
+			if e.dead_t > 3.2: e.pos.y -= dt * 0.95
+			e.art.fall(dt, _cam_xf())
+			if e.dead_t > 4.8: e.g.queue_free(); e.bar.queue_free(); dying.remove_at(i)
+			continue
 		if e.vanish: e.g.scale = Vector3.ONE * maxf(0.001, 1.0 - e.dead_t / 0.45) * e.scale; e.dead_t = 99.0 if e.dead_t > 0.45 else e.dead_t
 		else: e.g.rotation = Vector3(e.fall_dir * ease * 1.45, e.yaw, 0)
 		if e.dead_t > 2.6: e.pos.y -= dt * 0.6; e.g.position = e.pos
