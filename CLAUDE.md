@@ -5,7 +5,7 @@
 ## 프로젝트
 
 - 지금 만드는 것은 `godot/`의 **Godot 4.7(GDScript) 판**입니다. 브라우저판(`src/`, three.js)을 옮긴 것이고, 스테이지 5·6 등은 Godot판에만 있습니다.
-- 웹판(`godot-web/`), Windows 설치 파일(`download/Yarr07-Setup.exe`), Android 앱(`download/Yarr07.apk`, 1.81.0에서 멈춤)은 같은 코드에서 내보내기 설정(`godot/export_presets.cfg`)만 바꿔 만듭니다.
+- 웹판(`godot-web/`), Windows 설치 파일(GitHub 릴리스의 `Yarr07-Setup.exe`; 1.100.0까지는 `download/`), Android 앱(`download/Yarr07.apk`, 1.81.0에서 멈춤)은 같은 코드에서 내보내기 설정(`godot/export_presets.cfg`)만 바꿔 만듭니다.
 - **PC에서만 서비스** (이 판의 주인이 정함, 1.81.0 뒤(12월 17일)): 주인의 말 "이제 야르07은 Pc에서만 서비스할 생각이니까 모바일앱은 더이상 만들지 말고. 하지만 삭제는하지마."
   - Android 앱은 더 만들지 않습니다. 내놓을 때 4단계(Android)와 "Release x.y.z: Android app" 커밋을 건너뛰고, `download/Yarr07.apk`는 1.81.0에 멈춰 둡니다.
   - 지우지 않는 것: `download/Yarr07.apk`, `tools/build_android.sh`, `export_presets.cfg`의 "Android" 설정, 게임 안의 앱·태블릿 코드와 그 시험(`run.gd`의 `_mobile()`), 비공개 저장소 fps-의 서명 키. 주인이 다시 만들라고 하면 예전 방법 그대로 만듭니다.
@@ -46,13 +46,18 @@
 - 작업 브랜치는 `demon-maps`입니다(메인 세션만. 보조 세션과 메타 세션은 아래의 "여러 세션이 함께 일할 때"를 따름).
 - 내놓기는 `main`을 fast-forward 합니다: `git push origin demon-maps:main`.
 - 끝난 작업은 묻지 말고 바로 내놓습니다(메인 세션만):
-  1. 버전 올리기(`godot/export_presets.cfg`의 `version/name`; 기능은 마이너, 고침은 패치)
-  2. 웹판: `GODOT=... ./tools/build_godot.sh` → `godot-web/`(GitHub Pages)와 `build/godot-artifact/`, 마이작에 올리는 `download/Yarr07-myzak.zip`(시험: `node godot/tests/web_myzak.js`, 대규모 시험을 돌리는 버전이거나 웹판·마이작 묶음을 바꿨을 때)
-  3. Windows: `./tools/build_windows.sh` → `download/Yarr07-Setup.exe`
+  1. 버전 올리기(`godot/export_presets.cfg`의 `version/name`; 기능은 마이너, 고침은 패치)와 릴리스 글 `tools/release/notes.md`(첫 줄은 `# 버전 (한국 날짜)`, 그 아래에 새로워진 것 두세 줄; 빌드 전에 씀: 그 날짜가 설치 파일 속의 날짜도 됨)
+  2. 웹판: `GODOT=... ./tools/build_godot.sh` → `godot-web/`(GitHub Pages)와 `build/godot-artifact/`, 마이작에 올리는 `build/Yarr07-myzak.zip`(시험: `node godot/tests/web_myzak.js`, 대규모 시험을 돌리는 버전이거나 웹판·마이작 묶음을 바꿨을 때)
+  3. Windows: `./tools/build_windows.sh` → `build/windows/Yarr07-Setup.exe`. 그다음 `tools/release/release.sh tested`로 두 파일의 해시를 `tools/release/sha256.txt`에 적음
   4. (Android 앱은 1.81.0 뒤로 만들지 않음: 위의 "PC에서만 서비스". 다시 만들 때는 `VERSION=x.y.z ./tools/build_android.sh` → `download/Yarr07.apk`)
   5. Linux 스모크 시험: `build/linux/Yarr07.x86_64 --headless -- --smoke`
   6. claude.ai 아티팩트 "Yarr 07 Godot"을 `build/godot-artifact/`로 새 버전 올리기
-  7. 커밋은 지금까지처럼: 기능 커밋 하나("Stage 5: ... (1.48.0)", 영어, 본문에 무엇을 왜), 그다음 "Release x.y.z: web and Windows installer"(1.81.0까지는 그 뒤에 "Release x.y.z: Android app"도 있었음)
+  7. 커밋은 지금까지처럼: 기능 커밋 하나("Stage 5: ... (1.48.0)", 영어, 본문에 무엇을 왜), 그다음 "Release x.y.z: web and Windows installer"(`godot-web/`과 `tools/release/sha256.txt`; 1.81.0까지는 그 뒤에 "Release x.y.z: Android app"도 있었음)
+  8. `main`에 올린 뒤: GitHub의 컴퓨터가 설치 파일과 마이작 ZIP을 만들어 릴리스 `v버전`에 올립니다(4분쯤). `tools/release/release.sh status`로 릴리스가 나왔는지, 올라간 파일이 시험한 것과 같은지, 받는 주소가 열리는지 봅니다. 릴리스가 나오지 않으면 받는 주소는 앞 버전을 가리키니, Actions의 기록을 보고 고쳐서 다시 올립니다
+- **설치 파일과 마이작 ZIP은 GitHub 릴리스에 있습니다** (이 판의 주인이 정함, 1.100.0 뒤(12월 24일), 1.100.1부터): 주인의 말 "릴리스로 옮기기", "GitHub이 올리게 하기". 클라우드 세션은 릴리스를 만들 수 없어서(403) `main`에 새 버전이 올라오면 `.github/workflows/release.yml`이 `tools/release/release.sh`로 만들어 올립니다.
+  - 받는 주소(늘 가장 새 버전): <https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07-Setup.exe>, <https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07-myzak.zip>
+  - 시험한 파일과 바이트까지 같을 때만 올라갑니다. 그래서 `godot/music/`에 새 곡을 더하면 Godot가 만든 `.import` 파일도 함께 커밋합니다(그 안에 난수가 있음. 다른 폴더의 것은 난수가 없어서 넣지 않아도 됨).
+  - `download/Yarr07-Setup.exe/`와 `download/Yarr07-myzak.zip/`은 옛 주소로 온 사람을 릴리스로 보내는 쪽입니다. 지우지 않습니다.
 - 기능을 바꾸면 `godot/README.md`의 해당 부분도 함께 고칩니다(버전 번호와 "이 판의 주인이 정함" 같은 출처를 적는 기존 방식 그대로).
 
 ### 여러 세션이 함께 일할 때 (이 판의 주인이 정함, 1.97.0 뒤(12월 23일))
@@ -63,14 +68,14 @@
   - **메타 세션** (ㄱ, ㄴ, ㄷ…): 프로젝트의 세션들을 총괄합니다(규칙 정리, 세션들의 상태 보기, 세션 사이에 전할 말 만들기). 내놓지 않습니다.
 - **지금 메인 세션: C.** 메인 세션만 내놓습니다(주인의 말 "현재는세션C만 내놓게하자"). 메인은 주인만 바꾸고, 바뀌면 이 줄을 고칩니다. C가 끝난 것 같아도 다른 세션이 스스로 내놓지 말고 누가 내놓을지 주인에게 묻습니다.
 - 새 세션의 종류와 기호는 주인이 첫 말에서 정해 줍니다. 말이 없으면 보조 세션으로 보고, 아래 "답의 맨 앞에 라벨 한 번"의 표에서 다음 기호를 고릅니다(동시에 연 세션과 겹치지 않게 다른 브랜치의 표도 봄).
-- 메인 세션만 하는 일: `main`과 `demon-maps`에 push, 버전 올리기(`export_presets.cfg`, `project.godot`), 웹판·Windows·마이작·리뷰 묶음 만들기(`godot-web/`, `download/`), 아티팩트 "Yarr 07 Godot" 올리기, 계정 서버 배포, `godot/tests/final/ledger.json`과 `godot/HANDOFF.md` 고치기.
+- 메인 세션만 하는 일: `main`과 `demon-maps`에 push, 버전 올리기(`export_presets.cfg`, `project.godot`), 웹판·Windows·마이작·리뷰 묶음 만들기(`godot-web/`, `download/`)와 릴리스 글·해시(`tools/release/`), 아티팩트 "Yarr 07 Godot" 올리기, 계정 서버 배포, `godot/tests/final/ledger.json`과 `godot/HANDOFF.md` 고치기.
 - **보조 세션과 메타 세션**은 자기 브랜치에서 고치고 시험까지만 합니다.
   - 최신 `main`에서 브랜치를 만들고(예: `stage1`, 클라우드가 정해 준 `claude/…`도 됨) 커밋은 그 브랜치에만 올립니다.
   - 관련 시험만 돌립니다. 대규모 시험과 최종 시험은 메인 세션이 버전 번호에 따라 돌립니다. 시험이 바꾼 장부는 커밋하지 않고 되돌립니다: `git checkout -- godot/tests/final/ledger.json`.
   - 버전은 내놓을 때 정하므로 커밋 제목에는 적지 않고, 문서·코드 주석·시험 이름의 버전 자리에는 `(다음 버전)`이라고 적습니다.
   - 새 시험 묶음은 `run.gd` 맨 끝(`_finish()` 바로 앞)에서 부릅니다. 앞에 넣으면 그 뒤 시험들의 난수 차례가 바뀝니다(`BUGS.md` 10번).
   - 보고서에는 내놓은 링크 대신 브랜치와 커밋을 적고, 아직 내놓지 않았다고 밝힙니다.
-- **메인 세션**은 주인이 합치라고 한 브랜치를 하나씩 합칩니다(`git fetch` 뒤 `git merge origin/<브랜치>`). 라벨 표의 줄이 부딪치면 둘 다 남깁니다. `git grep -nF "(다음 버전)"`으로 찾아 번호로 바꾸고(이 절의 설명은 그대로 둠), 합친 코드로 시험을 돌린 뒤 위의 차례대로 내놓습니다. `godot-web/`과 `download/`는 합치지 않고 새로 만듭니다.
+- **메인 세션**은 주인이 합치라고 한 브랜치를 하나씩 합칩니다(`git fetch` 뒤 `git merge origin/<브랜치>`). 라벨 표의 줄이 부딪치면 둘 다 남깁니다. `git grep -nF "(다음 버전)"`으로 찾아 번호로 바꾸고(이 절의 설명은 그대로 둠), 합친 코드로 시험을 돌린 뒤 위의 차례대로 내놓습니다. `godot-web/`과 `download/`, `tools/release/sha256.txt`는 합치지 않고 새로 만듭니다.
 - 한 파일에 몰린 일은 두 세션이 함께 하지 않습니다: 배경음악(`music.gd`), 메뉴와 화면(`ui.gd`), 총(`guns.gd`). 맡은 일이 겹치는 것을 알면 먼저 주인에게 알립니다.
 
 ## 시험
@@ -79,7 +84,7 @@
 - 사용자가 요청한 동작으로 바뀐 경우에만 기대값을 고칠 수 있습니다. 그때는 보고서에 적습니다.
 - 새 기능에는 시험을 더합니다(보통 `godot/tests/run.gd`).
 - **최종 시험 (이 판의 주인이 정함, 1.74.0 뒤; 앞으로도 계속 적용하는 규칙)**: 50번 넘게 돌고 한 번도 실패하지 않은 시험은 `godot/tests/final/`의 최종 시험으로 옮깁니다. 한 번 옮기고 끝나는 것이 아니라 시험이 50번을 채울 때마다 옮깁니다. 최종 시험은 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전에서 대규모 시험을 돌릴 때(아래 "어떤 시험을 돌릴지") 돌리고, 그 밖에는 돌리지 않습니다.
-  - 돌리기: `godot --headless --path godot res://tests/final/final.tscn` (1,366개, 4분쯤), 조준 시험의 최종 시험 `xvfb-run ... res://tests/final/final_aim.tscn` (9개, 진짜 창 필요), 손가락 시험의 최종 시험 `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 2400 × 1080 창; 1.90.0). 무엇을 옮겼고 어떻게 셌는지는 `godot/tests/final/README.md`.
+  - 돌리기: `godot --headless --path godot res://tests/final/final.tscn` (1,409개, 4분쯤), 조준 시험의 최종 시험 `xvfb-run ... res://tests/final/final_aim.tscn` (9개, 진짜 창 필요), 손가락 시험의 최종 시험 `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 2400 × 1080 창; 1.90.0). 무엇을 옮겼고 어떻게 셌는지는 `godot/tests/final/README.md`.
   - 세기: 모든 시험이 끝날 때 검사마다 돈 횟수와 실패를 `godot/tests/final/ledger.json`에 적습니다(`tests/ledger.gd`, `tests/ledger.js`). 시험을 돌려 바뀐 이 파일은 그 작업의 커밋에 함께 넣습니다(메인 세션만).
   - 옮기기: 평소 시험 끝에 `N checks have run 50 times or more and never failed`가 나오면 `python3 tools/final_tests.py`로 보고, `python3 tools/final_tests.py move`로 옮기고, 평소 시험을 다시 돌려 통과를 확인한 뒤 보고서에 적습니다. 최종 시험에서 실패한 최종 검사는 규칙대로 평소 시험으로 되돌립니다(`back`). `run` 말고 다른 시험에서 처음으로 옮길 검사가 생기면 그 시험에도 최종 모드를 만듭니다(`godot/tests/final/README.md`의 "옮기기"). 지금 최종 모드가 있는 시험은 `run`, `aim`, `touch`(1.90.0)입니다.
   - 아래의 "대규모 시험"(모든 시험)과 주요 명령은 평소 시험입니다. `run.tscn`은 평소 검사(`check`)만 알리고, 최종 검사(`final_check`)와 그것에만 필요한 준비(`if final_mode:` 아래, `final.gd`의 함수)는 건너뜁니다. `aim.tscn`과 `touch.tscn`도 최종 검사는 알리지 않습니다(그 일은 평소에도 함).
@@ -108,23 +113,25 @@
     - 스테이지 5-3 거실(1.92.0까지 5-4): `run.tscn -- --only=living`(곳·적·화면·음악 모두; 화면만 `--only=lscreens`, 음악만 `--only=lmusic`, 적만 `--only=lfoes`), `fight.tscn -- --one="fight 20"`, 균형 봇 셋 `living_bots.tscn`(3분쯤; 적의 수치·배치를 바꾸면), `aim.tscn -- --only=toy`와 `--only=fplus`(둘 다 거실의 눈부심; 1.90.0). 거실의 모양을 바꾸면 빛을 다시 굽습니다(`room_light_bake.tscn -- --living`; 색만 바꾸면 굽지 않아도 됨). 음악을 바꾸면 `python3 tools/check_living_music.py`와 `node godot/tests/web_sound.js`.
     - 스테이지 2의 음악(1.94.0): `run.tscn -- --only=zmusic`, `fight.tscn -- --one="fight 2"`, `node godot/tests/web_sound.js`. 음악을 다시 만들면 `python3 tools/check_village_music.py`도.
     - 스테이지 3·3-1·3-2의 음악(1.96.0): `run.tscn -- --only=smusic`, `fight.tscn`의 `-- --one="fight 3"`·`"fight 7"`·`"fight 8"`, `node godot/tests/web_sound.js`. 음악을 다시 만들면 `python3 tools/check_savanna_music.py`도. 여러 음악이 함께 쓰는 것(`music.gd`의 `_begin`, 웹의 준비와 놓아주기)을 바꾸면 `--only=smusic,zmusic,lmusic`(1.96.0).
+    - 스테이지 1의 할아버지 조직원 24명(1.100.0; 모습·몸짓·쏘기·쓰러지기, `elderart.gd`): `run.tscn -- --only=elder`, `fight.tscn`의 `-- --one="fight 1"`·`"third 1"`. 모양이나 칠을 바꾸면 `tools/elder/build.sh`로 다시 만듭니다(주인의 그림 셋과 MakeHuman의 자료가 있어야 함, `tools/elder/README.md`).
     - 스테이지 3·3-1·3-2의 코뿔소(1.98.0; 모습·몸짓·먼지·소리·맞는 공, `rhinoart.gd`): `run.tscn -- --only=rhino`, `fight.tscn`의 `-- --one="fight 3"`·`"fight 7"`·`"fight 8"`. 소리를 바꾸면 `node godot/tests/web_sound.js`도. 모양이나 피부를 바꾸면 `tools/rhino/build.sh`로 다시 만듭니다(주인의 사진 다섯 장이 있어야 함, `tools/rhino/README.md`).
     - 스테이지 3·3-1·3-2의 얼룩말(1.99.0; 모습·걸음·몸짓·안장·소리·맞는 공, `zebraart.gd`): `run.tscn -- --only=zebra`, `fight.tscn`의 `-- --one="fight 3"`·`"fight 7"`·`"fight 8"`, 타는 모습을 바꾸면 `"view3 places"`도. 코뿔소와 함께 쓰는 것(`RhinoArt`의 셰이더 조각, 그늘, `tiny`)을 바꾸면 `--only=rhino,zebra,blood`. 모양이나 줄무늬를 바꾸면 `tools/zebra/build.sh`로 다시 만듭니다(주인의 영상 둘이 있어야 함, `tools/zebra/README.md`).
     - 동물의 피(1.99.0; `blood.gd`, `fx.gd`의 `blood`): `run.tscn -- --only=blood`, 위의 스테이지 3 싸움 셋. 소리를 바꾸면 `node godot/tests/web_sound.js`도.
     - 하늘(돔의 크기와 자리, `world.gd`의 `SKY_K`; 1.98.0)과 안개·그늘·반투명한 것의 셰이더(`gfx.gd`의 `FOG_SHADER`·`SHOWN_GLSL`·`SKY_BACK`, `aoview.gd`), 카메라가 보는 거리(`World.FAR`): `run.tscn -- --only=sky`와 `aim.tscn -- --only=sky`를 두 렌더러로(`opengl3`, `vulkan`; 1.99.1). 대규모 시험에서도 `vulkan`의 `--only=sky`를 `--only=fplus`와 따로 돌립니다. Forward+의 연기만 볼 때는 `--only=fplus --room=smoke`(1.99.1).
-    - 스테이지 4의 드론 A((다음 버전); 모습·비행 몸짓·떨어지고 터지는 모션·이펙트·소리, `droneart.gd`·`droneboom.gd`): `run.tscn -- --only=drone`, `aim.tscn -- --only=drone`(두 렌더러 다: opengl3와 vulkan), `fight.tscn -- --one="fight 4"`. 소리를 바꾸면 `node godot/tests/web_sound.js`도. 모양이나 칠을 바꾸면 `tools/drone/build.sh`로 다시 만듭니다(사진 없이도 됨, `tools/drone/README.md`).
+    - 스테이지 4의 드론 A(1.100.0; 모습·비행 몸짓·떨어지고 터지는 모션·이펙트·소리, `droneart.gd`·`droneboom.gd`): `run.tscn -- --only=drone`, `aim.tscn -- --only=drone`(두 렌더러 다: opengl3와 vulkan), `fight.tscn -- --one="fight 4"`. 소리를 바꾸면 `node godot/tests/web_sound.js`도. 모양이나 칠을 바꾸면 `tools/drone/build.sh`로 다시 만듭니다(사진 없이도 됨, `tools/drone/README.md`).
     - 3인칭과 주인공(카메라, 두 모델과 몸짓, 손에 든 무기의 자리, 주인공 화면): `run.tscn -- --only=view3`, `fight.tscn`의 `-- --one="view3 camera"`·`"view3 hands"`·`"view3 keys"`·`"view3 places"`와 봇이 3인칭으로 싸우는 `"third 1"`·`"third 2"`·`"third 4"`·`"third 9"`, `aim.tscn -- --only=view3`, `touch.tscn -- --only=view3`(1.95.0). 총이나 장난감 총의 모양·재장전을 바꾸면 `"view3 hands"`(손이 총에 붙어 있는지)도 돌립니다.
     - 스테이지 1·1-1·1-2의 모습과 발자국: `run.tscn -- --only=ultra,steps`(1.85.0). 동료 응애: `run.tscn -- --only=pal`. 결과 화면의 작은 줄: `--only=replay`.
     - 총·조준·사격·게임패드: `aim.tscn`. 터치 화면: `touch.tscn`.
     - 웹 페이지·마이작 묶음: `node godot/tests/web_sound.js`, `node godot/tests/web_myzak.js`.
+    - 설치 파일과 마이작 ZIP을 받는 주소(메뉴의 링크, 옛 주소의 쪽): `run.tscn -- --only=release`(1.100.1). 만드는 스크립트를 바꾸면 새 폴더에서도 같은 파일이 나오는지 봅니다(`godot/README.md`의 "릴리스").
     - 관련된 묶음에 선택지가 없으면 그 시험을 통째로 돌리거나 선택지를 더합니다.
   - 돌린 시험과 건너뛴 시험, 그리고 그렇게 고른 까닭(중간 숫자, 바로 전 버전이 대규모 시험을 돌렸는지)을 보고서의 "확인한 것"에 적습니다.
 - 주요 명령(자세한 목록은 `godot/README.md`의 "만들기와 시험"):
-  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 428개, 4분쯤)
+  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 400개, 5분쯤)
   - `godot --headless --path godot res://tests/fight.tscn` (자동 플레이; 한 판만은 `-- --one="fight 5"`)
   - `xvfb-run ... res://tests/touch.tscn`, `res://tests/aim.tscn` (진짜 창 필요)
   - `node godot/tests/web_sound.js`, `(cd server && npm test)`
-  - 최종 시험 `godot --headless --path godot res://tests/final/final.tscn` (1,366개, 4분쯤), `xvfb-run ... res://tests/final/final_aim.tscn` (9개), `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 1.90.0): 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전의 대규모 시험에서만
+  - 최종 시험 `godot --headless --path godot res://tests/final/final.tscn` (1,409개, 4분쯤), `xvfb-run ... res://tests/final/final_aim.tscn` (9개), `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 1.90.0): 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전의 대규모 시험에서만
 
 ## 스킬과 터치 UI 규칙 (이 판의 주인이 정함, 1.71.0; 1.74.0 뒤에 더함)
 
@@ -157,6 +164,7 @@
     | B | 스테이지5 기차 경로 변경 | session_01Kp9ZNhnbGpidhnYuQazbVY | 12월 6일 ~ 12월 22일 |
     | C | 야르07 세번째 세션(완성도 높이기) | session_01Kp9ZNga79SaHbShc4kcPTK | 12월 22일부터 |
     | C-ㄱ (보조) | 드론A 3D 모델 및 폭파 이펙트 | session_01Kp9ZNfsuShovsmupeKmxwa | 12월 23일부터(스테이지 4) |
+    | C-ㅁ | 스테이지 1 야쿠자 할아버지화 | session_01Kp9ZNdHf74jDLKMj9L6gSf | 12월 23일부터 |
     | ㄱ (메타) | GitHub 저장소 점검 | session_01Kp9ZNfzusaBeXQe3GAG6xP | 12월 2일부터(메타 세션은 12월 23일부터) |
 
   - 새 세션은 첫 답을 쓰기 전에 기호를 받아 이 표에 자기 줄을 더합니다(제목과 id는 `get_session`으로 봄; 그 세션의 첫 커밋에 넣음).
@@ -172,7 +180,7 @@
 내놓은 뒤 한국어 보고서를 그림과 함께 남깁니다.
 
 1. 첫머리: 무엇을 했는지 두세 문장
-2. 링크: 웹판, Windows 설치 파일, 아티팩트(버전 번호 포함). Android APK는 1.81.0에 멈춰 있어 넣지 않습니다
+2. 링크: 웹판, Windows 설치 파일(릴리스의 주소), 아티팩트(버전 번호 포함). Android APK는 1.81.0에 멈춰 있어 넣지 않습니다
 3. 내용에 맞는 절. 예:
    - **모양** / **쏠 때** / **재장전** / **진열대 그림** (총·장난감 작업일 때)
    - **그대로 둔 것** (일부러 안 바꾼 것과 이유)

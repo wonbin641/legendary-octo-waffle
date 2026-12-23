@@ -6,7 +6,7 @@ extends Node
 ## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --path godot res://tests/aim.tscn
 ## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/aim.tscn -- --only=title; the input's,
 ## a computer's touch screen and the game pad: -- --only=input; the shop's on a computer's screen: -- --only=shop; 1.74.0's,
-## the skill game-detail-bar's in the whole game: -- --only=skill; 1.93.0's records: -- --only=records; 1.95.0's 3인칭 and the hero: -- --only=view3; stage 4's 드론 A and how it goes up, (다음 버전): -- --only=drone (with --rendering-driver vulkan as the computer draws it); stage 5's room and the toys in your hands, its glare, the
+## the skill game-detail-bar's in the whole game: -- --only=skill; 1.93.0's records: -- --only=records; 1.95.0's 3인칭 and the hero: -- --only=view3; stage 4's 드론 A and how it goes up, 1.100.0: -- --only=drone (with --rendering-driver vulkan as the computer draws it); stage 5's room and the toys in your hands, its glare, the
 ## rubber bands, the water and the ruler's wobble, and 5-1's kitchen's glare: -- --only=toy, 1.81.0; the kitchen, 1.87.0; the sky
 ## from the edges of the wide maps: -- --only=sky, 1.99.1, with this driver and with vulkan). The computer's renderer, Forward+, alone (1.78.0: the smoke
 ## over a wall the muzzle lights; 1.87.0: 5-1's kitchen's glare): ... godot --rendering-driver vulkan ... res://tests/aim.tscn -- --only=fplus (lavapipe will do; --room=kitchen, bath or living after it, or after --only=toy: that room alone, 1.97.0; --room=smoke after it: the smoke alone, 1.99.1)
@@ -137,8 +137,8 @@ func _ready() -> void:
 	await _living_tv_check()   # (1.90.0: its television's light, L-15)
 	await _records_check()   # (1.93.0: a clear in the whole game and its records; after them all)
 	await _view3_check()   # (1.95.0: 3인칭 and the hero)
-	await _sky_check()   # (1.99.1: the sky from the edges of the wide maps, last)
-	await _drone_check()   # ((다음 버전): stage 4's 드론 A drawn, after them all)
+	await _sky_check()   # (1.99.1: the sky from the edges of the wide maps)
+	await _drone_check()   # (1.100.0: stage 4's 드론 A drawn, after them all)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -1228,7 +1228,7 @@ func _view3_check() -> void:
 	check("1.95.0: stage 5 cleared in 3인칭 (no helicopter comes there), the hero stands behind the result sheet, him or her, whole and big in the room to its left, seen from the front", [0, 1].all(func(i): return beside[i][0] == ["gameover", "clear", true, HeroArt.KINDS[i]] and beside[i][1] > 0.0 and beside[i][1] < beside[i][2] and beside[i][3] > 0.0 and beside[i][4] < 1.0 and beside[i][4] - beside[i][3] > 0.4 and beside[i][5] > 0.15), beside)
 	Store.save = keep; Store.settings = set_; Store.persist(); Store.persist_settings(); main.apply_settings(); ui.sel = 1; ui.refresh_menu(); await _frames(2)
 
-## ((다음 버전)) stage 4's 드론 A drawn for real (DroneArt, DroneBoom), on whichever renderer this runs with: one of them hung before you
+## (1.100.0) stage 4's 드론 A drawn for real (DroneArt, DroneBoom), on whichever renderer this runs with: one of them hung before you
 ## in 4-1's corridor, the clock held; its body, the blur of its blades, its red lens; then shot in the camera and looked at as it goes up
 func _drone_check() -> void:
 	main.command("start 4"); await _frames(4); main.set_process(false); main.view.visible = false; main.ui.visible = false; var en = main.enemies; var cam: Camera3D = main.cam; var d = null; var DT := 1.0 / 60.0
@@ -1248,7 +1248,7 @@ func _drone_check() -> void:
 	var hot := func(c: Color) -> bool: return c.r > 0.75 and c.r > c.b * 1.15 and c.r >= c.g
 	var wall := Rect2(0.02, 0.5, 0.1, 0.4)   # (the wall to the left, out of the fire's reach: what its light does)
 	var fire := [_share(pics[0.05], mid, func(c: Color) -> bool: return c.r + c.g + c.b > 2.5), _share(pics[0.35], mid, hot), _share(pics[1.3], mid, hot)]; var lit := _mean(pics[0.05], none, wall); var left := [_apart(pics[1.3], none, all), _apart(pics[5.2], none, all)]
-	check("stage 4's drone ((다음 버전)) as it is drawn (%s): its body stands before you, the blades' blur over it, the lens in its nose red" % RenderingServer.get_current_rendering_method(), float(look[0]) > 0.05 and float(look[1]) > 0.0004 and float(look[2]) > 0.01, look)
+	check("stage 4's drone (1.100.0) as it is drawn (%s): its body stands before you, the blades' blur over it, the lens in its nose red" % RenderingServer.get_current_rendering_method(), float(look[0]) > 0.05 and float(look[1]) > 0.0004 and float(look[2]) > 0.01, look)
 	check("...and as it goes up: a white flash and its light on the walls, a third of a second on a ball of fire, a second later smoke and pieces; five seconds on nothing of it is left in the air", float(fire[0]) > 0.1 and float(fire[1]) > 0.12 and float(fire[2]) < 0.01 and lit.x > 0.03 and float(left[0]) > 0.01 and float(left[1]) < 0.002, [fire, lit, left])
 	main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
 ## how much brighter part of picture a is than b, on the whole (each colour)

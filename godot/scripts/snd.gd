@@ -368,7 +368,7 @@ func loop(name: String, gain: float, pitch := 1.0) -> void:
 		p.play()
 		if keep_log: played.push_back(name)
 
-## ((다음 버전)) what hums as it flies (stage 4's drones: Robots asks for the nearest of them, DroneArt.Rig.voice): HUM voices of their
+## (1.100.0) what hums as it flies (stage 4's drones: Robots asks for the nearest of them, DroneArt.Rig.voice): HUM voices of their
 ## own, so that the twelve of play are never taken, each with a bus and a panner after all the rest (made as the stage begins:
 ## hum_ready). A voice keeps going round at a level, a pitch and a place for as long as it is asked for each frame, and is gone in
 ## a tenth of a second once it is not: a pause, the fight's end or a drone's needs nothing to stop it

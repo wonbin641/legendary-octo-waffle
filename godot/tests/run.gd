@@ -20,7 +20,7 @@ extends Node
 ## zmusic: stage 2's music, the cabins at night and the horde, and what the village tells it (1.94.0), a few seconds;
 ## smusic: stage 3's music, the savanna's song, and what the animals tell it (1.96.0; every set's layers begun in step), a few seconds;
 ## view3: 3인칭 and the hero (1.95.0); rhino: stage 3's rhino, its body, how it moves, its horn, its fall, and a charge in the fight (1.98.0), half a minute; sky: the sky over the wide maps (1.98.0);
-## drone: stage 4's 드론 A, its model, how it flies, how it comes down, its bursts and its sounds ((다음 버전)), half a minute)
+## drone: stage 4's 드론 A, its model, how it flies, how it comes down, its bursts and its sounds (1.100.0), half a minute)
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -30,7 +30,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -216,6 +216,8 @@ func _only(names: String) -> void:
 			"zebra": _zebra199()   # (stage 3's zebra)
 			"blood": _blood199()   # (what the animals bleed)
 			"drone": await _drone_a()   # (stage 4's 드론 A)
+			"elder": await _elder()   # (stage 1's old man)
+			"release": _release_links()   # (where the installer and the myzak ZIP are)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -4597,7 +4599,7 @@ func _ready() -> void:
 	# the way it bends: back against the swing (its 0 end held while it goes on), as the blow lands (u 0.26)
 	var ww_tip := func(u: float) -> Vector3: return Transform3D(RulerArt.swing_basis(u), RulerArt.swing(u)[0]) * RulerArt.at(RulerArt.L0, 0.0)
 	var ww_go: Vector3 = (ww_tip.call(0.265) - ww_tip.call(0.255)).normalized(); var ww_bend: Vector3 = RulerArt.swing_basis(0.26) * (RulerArt.blade_xf().basis * Vector3(0.0, 0.0, 1.0))
-	check("1.79.0 (the owner's: \"30cm 자가 벽에맞으면 휘게해\"): a jab at a wall (%s, 1.2 m ahead) lands as its blow does and is heard on it (the swing, then the ruler on it: %s); its 0 end held back %.0f cm toward its printed face (the way it lags: the swing takes it the other way, %.2f) till it is let go at the top of the swing sound's flutter (%.3f s), then through true at the take's rate (%.1f Hz) and dying away; your fist slowed to a quarter as it presses; a jab past the same wall 0.5 m beside you (its far side rays reaching it) does not land" % [ww_kind, ww_heard, RulerArt.WALL_BEND * 100.0, ww_go.dot(ww_bend), ww_let, ww_rate],
+	final_check("1.79.0 (the owner's: \"30cm 자가 벽에맞으면 휘게해\"): a jab at a wall (%s, 1.2 m ahead) lands as its blow does and is heard on it (the swing, then the ruler on it: %s); its 0 end held back %.0f cm toward its printed face (the way it lags: the swing takes it the other way, %.2f) till it is let go at the top of the swing sound's flutter (%.3f s), then through true at the take's rate (%.1f Hz) and dying away; your fist slowed to a quarter as it presses; a jab past the same wall 0.5 m beside you (its far side rays reaching it) does not land" % [ww_kind, ww_heard, RulerArt.WALL_BEND * 100.0, ww_go.dot(ww_bend), ww_let, ww_rate],
 		ww_way >= 0 and float(ww_jab[0]) >= 0.11 and float(ww_jab[0]) < 0.11 + 1.0 / 60.0 + 1e-6 and ww_wall and ww_heard == ["toy_rswing", "toy_rslap_tin" if ww_kind == "metal" else "toy_ruler"] and float(ww_jab[4]) == 0.0
 		and ww_held and absf(ww_max - RulerArt.WALL_BEND) < 1e-6 and ww_max > wob_peak * 1.8 and ww_late < RulerArt.WALL_BEND * 0.3 and ww_jump < 1e-4
 		and absf(ww_rate - float(RulerArt.SWING_TAKES[0][0])) < 0.2 and ww_go.dot(ww_bend) < -0.2 and ww_let >= 0.11 + RulerArt.WALL_HOLD and ww_let < 0.11 + RulerArt.WALL_HOLD + 1.0 / 14.0 + 1e-6
@@ -5665,7 +5667,9 @@ func _ready() -> void:
 	_zebra199()   # (1.99.0: stage 3's zebra, its sculpted body and how it moves, in stages 3, 3-2 and 3-1 of its own)
 	_blood199()   # (1.99.0: what the animals bleed when they are hit)
 	_sky_back()   # (1.99.1: the sky behind everything, and 3-1's hills)
-	await _drone_a()   # ((다음 버전): stage 4's 드론 A, in stages 4-1 and 4-2 of its own)
+	await _drone_a()   # (1.100.0: stage 4's 드론 A, in stages 4-1 and 4-2 of its own)
+	await _elder()   # (1.100.0: stage 1's old man, 24 of the hundred, in a stage 1 of its own)
+	_release_links()   # (1.100.1: the installer and the myzak ZIP on GitHub's releases)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -6874,7 +6878,7 @@ func _menu_links() -> void:
 	var opened := []; au.opener = func(u: String) -> void: opened.push_back(u)
 	var web: Array = Ui.menu_links(true); var app: Array = Ui.menu_links(false)
 	var lists_ok: bool = web.size() == 2 and str(web[0][2]) == Ui.LINK_WINDOWS and str(web[1][2]) == Ui.LINK_POST and app.size() == 1 and str(app[0][2]) == Ui.LINK_POST
-	var addr_ok := Ui.LINK_POST == "https://www.fmkorea.com/10589972531" and Ui.LINK_WINDOWS == "https://wonbin641.github.io/legendary-octo-waffle/download/Yarr07-Setup.exe"
+	var addr_ok := Ui.LINK_POST == "https://www.fmkorea.com/10589972531" and Ui.LINK_WINDOWS == "https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07-Setup.exe"   # (1.100.1, the owner's word: the installer went from the repository to GitHub's releases)
 	au.show_screen("menu"); au.size = Vector2(1280, 720); au._layout_menu()
 	var top: Array = au.strip_links
 	var top_ok: bool = top.size() == 1 and str((top[0] as Button).get_meta("url")) == Ui.LINK_POST and (top[0] as Button).is_visible_in_tree() and (top[0] as Button).text.contains("에펨코리아")
@@ -12354,7 +12358,7 @@ func _ultra() -> void:
 	var u_style: bool = S.get("ultra", false) and S.mood == "snow" and S.exposure == 1.18 and S.density == 0.0152 \
 		and S.ao == [0.92, 1.4, 48.0, 50.0, 0.85] and S.post == {"threshold": 0.68, "knee": 0.18, "strength": 0.62, "vig": 0.52, "sat": 1.12, "split": 1.0, "curve": 0.18}
 	var gr := Grade.new(); add_child(gr); gr.tune(S); var gr1: Dictionary = gr._tuned.duplicate(); gr.tune(World.BROWSER_DOCKS[5]); var gr5: Dictionary = gr._tuned.duplicate(); gr.queue_free()
-	check("stage 1's style is the owner's file's snowy night (its fog, exposure 1.18, occlusion and finishing pass with its split toning and curve); the browser game's docks have its own night's finishing pass",
+	final_check("stage 1's style is the owner's file's snowy night (its fog, exposure 1.18, occlusion and finishing pass with its split toning and curve); the browser game's docks have its own night's finishing pass",
 		u_style and gr1 == S.post and gr5 == {"threshold": 0.76, "knee": 0.14, "strength": 0.55, "vig": 0.6, "sat": 1.07}, [gr1, gr5])
 	# (1.83.0) the three docks' moods, number for number as the owner's file has them (read from the file itself)
 	var fm := _file_moods(); var S6: Dictionary = World.STAGE_STYLE[6]; var S5: Dictionary = World.STAGE_STYLE[5]
@@ -12378,7 +12382,7 @@ func _ultra() -> void:
 	for d: float in [6.0, 8.0, 10.0, 12.0, 15.0, 20.0, 25.0, 30.0, 34.0]:
 		var nd := pow(d / YardUltra.LAMP[1], 4.0); var e := absf(YardUltra.LAMP[0] * pow(maxf(1.0 - nd, 0.0), 2.0) * pow(d, -YardUltra.LAMP[2]) - pow(1.0 - d / 34.0, 1.85))
 		lw = maxf(lw, e); lw8 = lw8 if d < 8.0 or d > 30.0 else maxf(lw8, e)
-	check("stage 1's lamps fall off as the file's three.js point lights, (1 - d/34)^1.85: within 0.046 from 6 to 34 m and 0.021 from 8 to 30", lw < 0.046 and lw8 < 0.021, [snappedf(lw, 0.0001), snappedf(lw8, 0.0001)])
+	final_check("stage 1's lamps fall off as the file's three.js point lights, (1 - d/34)^1.85: within 0.046 from 6 to 34 m and 0.021 from 8 to 30", lw < 0.046 and lw8 < 0.021, [snappedf(lw, 0.0001), snappedf(lw8, 0.0001)])
 	var w := World.new(); add_child(w); var cam := Camera3D.new(); add_child(cam); cam.current = true
 	var pc := Picture.new(); add_child(pc); pc.follow = cam; pc.share = 2.0; pc._sync(); w.picture = pc
 	var win := Vector2i(get_viewport().size)
@@ -12397,7 +12401,7 @@ func _ultra() -> void:
 			elif c is MeshInstance3D and (c as MeshInstance3D).mesh is ArrayMesh:
 				var am: ArrayMesh = (c as MeshInstance3D).mesh
 				(pts if am.surface_get_primitive_type(0) == Mesh.PRIMITIVE_POINTS else tris).push_back(am.surface_get_array_len(0))
-	check("stage 1's night is the file's, from its own generator (mulberry32 from 20261217, each part starting where the file's did and ending where its next began): the city's 43 blocks (336 and 696 corners), 110 warm and 49 cool windows, 1,100 stars in three colours (367, 490, 243), 360 containers on the ship, 95 lit windows on its bridge",
+	final_check("stage 1's night is the file's, from its own generator (mulberry32 from 20261217, each part starting where the file's did and ending where its next began): the city's 43 blocks (336 and 696 corners), 110 warm and 49 cool windows, 1,100 stars in three colours (367, 490, 243), 360 containers on the ship, 95 lit windows on its bridge",
 		u != null and u.fx_ok == {"city": true, "deck": true, "bridge": true} and pts == [110, 49, 367, 490, 243, 95] and tris.slice(0, 2) == [336, 696] and deck == 360, [u.fx_ok if u else null, pts, tris, deck])
 	# what stage 1 is made of
 	var grp := func(f: Callable) -> Array: return w.group.get_children().filter(f)
@@ -12421,12 +12425,12 @@ func _ultra() -> void:
 		grp.call(func(n: Node): return n is MultiMeshInstance3D and n.material_override is ShaderMaterial and (n.material_override as ShaderMaterial).shader.code == YardUltra.JERSEY_SHADER).size(),
 		w._air.size(), w.group.find_child("UltraCones", false, false) != null]
 	World.browser_docks = false; w.build_stage(1); var again := w.ultra == u and u.root.visible and w._ultra_on
-	check("stage 1 draws as the owner's file, built the first time it is played and kept: its own night (the browser game's hidden) and sky, ten lamp lights with the file's falloff, the occlusion multiplied into what shows; the browser game's docks (1-2 as it drew them) have its night, sky and six lamps back",
+	final_check("stage 1 draws as the owner's file, built the first time it is played and kept: its own night (the browser game's hidden) and sky, ten lamp lights with the file's falloff, the occlusion multiplied into what shows; the browser game's docks (1-2 as it drew them) have its night, sky and six lamps back",
 		seen1 == [true, true, false, true, 1.0] and lit1 == [YardUltra.LIGHTS, YardUltra.LIGHTS, true] and seen5 == [false, false, true, true, 0.0] and lit5 == [6, true] and again, [seen1, lit1, seen5, lit5, again])
-	check("stage 1's occlusion is the file's (radius 0.92, intensity 1.4, reach 48 m and 50 px, strength 0.85), worked out at half the window's size even where the picture is drawn at twice it (the file's pixel ratio is the screen's at most); elsewhere at half the picture's own",
+	final_check("stage 1's occlusion is the file's (radius 0.92, intensity 1.4, reach 48 m and 50 px, strength 0.85), worked out at half the window's size even where the picture is drawn at twice it (the file's pixel ratio is the screen's at most); elsewhere at half the picture's own",
 		ao_t == [0.92, 1.4, 48.0, 50.0, 0.85] and ao1 == win and ao5 == pc.render_size() and pc.render_size() == win * 2, [ao_t, ao1, ao5, win, pc.render_size()])
-	check("stage 1's see-through things are told the occlusion's strength while it is on (0 when off, and 0 on the browser game's docks)", is_equal_approx(am_on, 0.85) and am_off == 0.0 and am5 == 0.0, [am_on, am_off, am5])
-	check("stage 1 is made of the file's things: the snowy ground with its bump, barriers of the file's own concrete material, container sides with bump and roughness maps, the stenciled 07, two layers of snow (1,100 and 1,500 flakes), cones and pools of lamplight; the browser game's docks keep its own",
+	final_check("stage 1's see-through things are told the occlusion's strength while it is on (0 when off, and 0 on the browser game's docks)", is_equal_approx(am_on, 0.85) and am_off == 0.0 and am5 == 0.0, [am_on, am_off, am5])
+	final_check("stage 1 is made of the file's things: the snowy ground with its bump, barriers of the file's own concrete material, container sides with bump and roughness maps, the stenciled 07, two layers of snow (1,100 and 1,500 flakes), cones and pools of lamplight; the browser game's docks keep its own",
 		made1 == [true, 1, true, true, [1100, 1500], true, true] and made5 == [true, 0, 0, false], [made1, made5])
 	# the barrier as the file's: its concrete picture held at its edges (only its bump repeats), its texture coordinates as
 	# three.js's ExtrudeGeometry gives them and three.js reads a picture (turned upside down as it takes it in)
@@ -12435,7 +12439,7 @@ func _ultra() -> void:
 	for i in jv.size():
 		if absf(jn[i].z) > 0.999: j_caps += 1; j_bad += 0 if ju[i].is_equal_approx(Vector2(jv[i].x, 1.0 - jv[i].y)) else 1
 		elif not (absf(ju[i].y - (jv[i].z + 1.5)) < 1e-5 and (absf(ju[i].x - jv[i].x) < 1e-5 or absf(ju[i].x - jv[i].y) < 1e-5)): j_bad += 1
-	check("the barriers as the file's: the concrete picture held at its edges (its bump repeated), the ends textured (x, 1 - y) and the sides (across, along) in metres, as three.js reads them; as many corners as its ExtrudeGeometry makes (five rings of the eight sides, 240, and two ends of six triangles, 36)",
+	final_check("the barriers as the file's: the concrete picture held at its edges (its bump repeated), the ends textured (x, 1 - y) and the sides (across, along) in metres, as three.js reads them; as many corners as its ExtrudeGeometry makes (five rings of the eight sides, 240, and two ends of six triangles, 36)",
 		YardUltra.JERSEY_SHADER.contains("uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;") and YardUltra.JERSEY_SHADER.contains("uniform sampler2D bump : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;")
 		and j_caps == 2 * 6 * 3 and j_bad == 0 and jv.size() == 5 * 8 * 6 + 2 * 6 * 3, [jv.size(), j_caps, j_bad])
 	# on Forward+: the see-through things of stage 1's own write for the occlusion's multiply; others not
@@ -12445,14 +12449,14 @@ func _ultra() -> void:
 	var aw_ok: bool = aw.all(func(m: Material): return m is ShaderMaterial and (m as ShaderMaterial).get_shader_parameter("sh_ao") == 1.0 and (m as ShaderMaterial).shader.code.contains("uniform float sh_ao"))
 	var plain := StandardMaterial3D.new(); plain.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; var other := Gfx.see_through(plain)
 	var st_fp := YardUltra.stencil(true); Gfx.fplus = false; var st_gl := YardUltra.stencil(true); Gfx.fplus = fp_was
-	check("on Forward+ stage 1's pools, glows, cones and snow write for the occlusion's multiply of what shows (the file multiplies its picture by it after them); other see-through things do not; the 07 is the stencil's shader there and a plain material on the web",
+	final_check("on Forward+ stage 1's pools, glows, cones and snow write for the occlusion's multiply of what shows (the file multiplies its picture by it after them); other see-through things do not; the 07 is the stencil's shader there and a plain material on the web",
 		aw_ok and other is ShaderMaterial and (other as ShaderMaterial).get_shader_parameter("sh_ao") != 1.0 and st_fp is ShaderMaterial and st_gl is StandardMaterial3D
 		and Gfx.SHOWN_GLSL.contains("global uniform float yard_ao_mul;") and Gfx.SHOWN_GLSL.contains("global uniform sampler2D yard_ao_tex") and AoView.APPLY_SHADER.contains("sh_ao_r(")
 		and ProjectSettings.get_setting("shader_globals/yard_ao_tex", {}).get("type", "") == "sampler2D" and ProjectSettings.has_setting("shader_globals/yard_ao_mul") and ProjectSettings.has_setting("shader_globals/yard_fog_shown"),
 		[aw.map(func(m: Material): return (m as ShaderMaterial).get_shader_parameter("sh_ao") if m is ShaderMaterial else m)])
 	# the snow's flakes from numbers of their own: the game's draws (and so its fights) untouched
 	seed(4242); var r0 := randf(); seed(4242); var s1 := YardUltra.snow(30, 0.3, 1.0, 2.0, 0.5, 0.9, 70.0, 30.0); var r1 := randf(); var s2 := YardUltra.snow(30, 0.3, 1.0, 2.0, 0.5, 0.9, 70.0, 30.0)
-	check("stage 1's snow falls from numbers of its own: the same flakes each time, the game's own random numbers untouched", r0 == r1 and (s1.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] == (s2.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX], [r0, r1])
+	final_check("stage 1's snow falls from numbers of its own: the same flakes each time, the game's own random numbers untouched", r0 == r1 and (s1.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] == (s2.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX], [r0, r1])
 	s1.free(); s2.free(); aw_snow.free()
 	# ---- (1.83.0, B-70) 1-1 and 1-2 in the owner's file's other moods ----
 	# their yards as before: built in the browser game's look and in the file's, the same boxes to the last
@@ -12462,7 +12466,7 @@ func _ultra() -> void:
 	for st: int in [6, 5]:
 		World.browser_docks = true; w.build_stage(st); var was: Array = lay.call(); World.browser_docks = false; w.build_stage(st)
 		lay_same.push_back([st, was[0].size(), was[1].size(), was == lay.call()])
-	check("1-1 and 1-2 are laid out as before (1.83.0): the same colliders, crates, spawn points, navigation and start in the owner's file's moods as in the browser game's look",
+	final_check("1-1 and 1-2 are laid out as before (1.83.0): the same colliders, crates, spawn points, navigation and start in the owner's file's moods as in the browser game's look",
 		lay_same.all(func(x: Array): return x[1] > 100 and x[2] == 40 and x[3]), lay_same)
 	# 1-1 and 1-2 on the plain night (1.85.0; at dawn and after the rain from 1.83.0): drawn as stage 1 is, in their mood
 	var look := {}
@@ -12517,7 +12521,7 @@ func _ultra() -> void:
 	mo.free()
 	# the 07 over the ground it lies on
 	var fp_s := Gfx.fplus; Gfx.fplus = true; var st_snow := YardUltra.stencil(true) as ShaderMaterial; var st_wet := YardUltra.stencil(false) as ShaderMaterial; Gfx.fplus = fp_s
-	check("the 07's paint is mixed over the ground it lies on, as that ground's own picture there (1.83.0): the snow's, 16 times across, on stage 1; the wet asphalt's, 22 times, on 1-1 and 1-2",
+	final_check("the 07's paint is mixed over the ground it lies on, as that ground's own picture there (1.83.0): the snow's, 16 times across, on stage 1; the wet asphalt's, 22 times, on 1-1 and 1-2",
 		st_snow != null and st_wet != null and st_snow.get_shader_parameter("ground") == YardUltra.tex("snow_color.webp") and st_snow.get_shader_parameter("ground_rep") == 16.0
 		and st_wet.get_shader_parameter("ground") == YardUltra.tex("asphalt_color.webp") and st_wet.get_shader_parameter("ground_rep") == 22.0)
 	World.browser_docks = false; w.queue_free(); pc.queue_free(); cam.queue_free()
@@ -13742,7 +13746,7 @@ func _living() -> void:
 			if absf(cp.y - float(p.y)) < 1.5 and Vector2(cp.x - float(p.x), cp.z - float(p.z)).length() < float(p.r) + 1.6: crate_bad.push_back(["pad", cp])
 		for c: Dictionary in K.catapults:
 			if cp.y < 0.5 and Vector2(cp.x - float(c.x), cp.z - float(c.z)).length() < 4.0: crate_bad.push_back(["catapult", cp])
-	check("its %d potion boxes, as in every other stage: on the floor and the rug, the coffee table and the chaise, the console, the table behind the sofa, the window's sill, the mantel, the bookshelves' crowns and the clock's top; none where the airship goes round, on the fire, the radiator, the cacti or the walnut shells, on the vent, the bellows or a catapult, nor within 9 m of where you come down" % ToyLiving.CRATES,
+	final_check("its %d potion boxes, as in every other stage: on the floor and the rug, the coffee table and the chaise, the console, the table behind the sofa, the window's sill, the mantel, the bookshelves' crowns and the clock's top; none where the airship goes round, on the fire, the radiator, the cacti or the walnut shells, on the vent, the bellows or a catapult, nor within 9 m of where you come down" % ToyLiving.CRATES,
 		w.crates.size() == ToyLiving.CRATES and crate_bad.is_empty() and crate_lv.size() >= 4, [w.crates.size(), crate_bad, crate_lv])
 	for cr: Dictionary in w.crates: Phys.remove_collider(cr.b)
 	# ---- you come down under a parachute onto the floor before the hall's arch, at (0, 58), facing the room (L-03)
@@ -13750,7 +13754,7 @@ func _living() -> void:
 	var sim := func(sec: float) -> void:
 		for i in roundi(sec * hz): pl.update(1.0 / hz, null, 0.0); K.update(1.0 / hz, pl)
 	var p0 := pl.pos; var yaw0 := pl.yaw; var chute0 := pl.chute; sim.call(3.0); var mid_air := [snappedf(pl.pos.y, 0.1), pl.grounded, pl.chute]; sim.call(5.0)
-	check("you come down into the living room under a parachute (from up by its ceiling), on the floor before the hall's arch, at (0, 58), facing the room",
+	final_check("you come down into the living room under a parachute (from up by its ceiling), on the floor before the hall's arch, at (0, 58), facing the room",
 		chute0 and p0.y > 30.0 and p0.y < ToyLiving.WALL_H and absf(p0.x) < 0.01 and absf(p0.z - 58.0) < 0.01 and absf(yaw0) < 0.01 and float(mid_air[0]) > 8.0 and not mid_air[1] and mid_air[2]
 		and pl.grounded and pl.pos.y < 0.05 and Vector2(pl.pos.x, pl.pos.z - 58.0).length() < 0.3, [p0, yaw0, mid_air, pl.pos])
 	# ---- what fixed thing stands where (the potion boxes taken away, the airship left out: it moves): its top under a place, and room to stand there
@@ -13782,7 +13786,7 @@ func _living() -> void:
 		if absf(gy - float(z[2])) > 0.01 or not free_at.call(z[0], gy, z[1]): zbad[zn] = gy
 	var under_c := Phys.ceil_at(0.0, 0.0, -66.5, Player.R, Player.HEIGHT); var under_t := Phys.ceil_at(-5.0, ToyLiving.RUG_TOP, -17.0, Player.R, Player.HEIGHT)
 	var gaps := [under_c - 0.0, under_t - ToyLiving.RUG_TOP, (ToyLiving.SHELF_Y[0] - ToyLiving.BOARD) - ToyLiving.PLINTH, ToyLiving.BEAM_Y - ToyLiving.CROWN_Y]
-	check("its places at their heights, room to stand on each (the guide's 3.1): the floor, the rug, the hearth; the pouf, the coffee table, the chaise, the sofa's seat and back, the armchair's seat, arm and back, the side table; the console's top, the speakers, the console table; the piano's bench, keys and top, the gramophone's cabinet and its record, the stadium's dish; the sill and the window seat; the mantel, the bookshelves' boards and crowns, the clock's top; the room ±70 m, 46 m high; under the console and the coffee table, between the bookshelves' boards and over their crowns room to walk upright (at least %.1f m: the guide's CLEAR)" % ToyLiving.CLEAR,
+	final_check("its places at their heights, room to stand on each (the guide's 3.1): the floor, the rug, the hearth; the pouf, the coffee table, the chaise, the sofa's seat and back, the armchair's seat, arm and back, the side table; the console's top, the speakers, the console table; the piano's bench, keys and top, the gramophone's cabinet and its record, the stadium's dish; the sill and the window seat; the mantel, the bookshelves' boards and crowns, the clock's top; the room ±70 m, 46 m high; under the console and the coffee table, between the bookshelves' boards and over their crowns room to walk upright (at least %.1f m: the guide's CLEAR)" % ToyLiving.CLEAR,
 		zbad.is_empty() and ToyLiving.HALF == 70.0 and ToyLiving.WALL_H == 46.0 and gaps.all(func(v: float) -> bool: return v >= ToyLiving.CLEAR) and absf(under_c - ToyLiving.CONSOLE_FOOT) < 0.01,
 		[zbad, gaps])
 	# ---- what stands in the way is drawn where it stands (L-08: as the other rooms', _room_faces; the piano's keys added as they
@@ -13982,7 +13986,7 @@ func _living() -> void:
 		var cc: Dictionary = K.catapults[ci]; var r: Array = throw.call(Vector3(float(cc.x), 0.45, float(cc.z)), 4.5)
 		var to: Vector3 = P.CATS[ci][1]; cats.push_back([r[0], r[1], snappedf(Vector2(float(r[2]) - to.x, float(r[4]) - to.z).length(), 0.1), absf(float(r[3]) - to.y) < 0.05])
 	var MT: Array = P.MANTEL
-	check("the bellows on the hearth throw you up onto the mantel (19.2) and wait while the gondola is over the hearth; the floor vent throws you up onto the window seat's cushion (15); the catapult by the stadium throws you west onto the first window's sill (14.4), the one by the piano's bench east onto the south shelf's crown (32), each within 1.5 m of its mark",
+	final_check("the bellows on the hearth throw you up onto the mantel (19.2) and wait while the gondola is over the hearth; the floor vent throws you up onto the window seat's cushion (15); the catapult by the stadium throws you west onto the first window's sill (14.4), the one by the piano's bench east onto the south shelf's crown (32), each within 1.5 m of its mark",
 		t_bel[0] and t_bel[1] and absf(float(t_bel[3]) - P.MANTEL_Y) < 0.05 and float(t_bel[2]) > float(MT[0]) and float(t_bel[2]) < 62.0
 		and t_vent[0] and t_vent[1] and absf(float(t_vent[3]) - P.SEAT_CUSHION) < 0.05 and not t_wait[0] and absf(float(t_wait[3]) - P.BELLOWS_TOP) < 0.05
 		and cats.size() == 2 and cats.all(func(c: Array) -> bool: return c[0] and c[1] and float(c[2]) < 1.5 and c[3]), [t_bel, t_vent, t_wait, cats])
@@ -13997,7 +14001,7 @@ func _living() -> void:
 	var hide := [ToyRoom.hiding(Vector3(0.0, 0.0, -66.5)), ToyRoom.hiding(Vector3(-4.0, P.RUG_TOP, -17.0)), ToyRoom.hiding(Vector3(0.0, P.CONSOLE_Y, -66.5)),
 		ToyRoom.hiding(Vector3(-4.0, P.SEAT_Y, -17.0)), ToyRoom.hiding(Vector3(0.0, 0.0, -56.0)), ToyRoom.hiding(Vector3(24.0, 0.0, 20.0))]
 	var hide_room := [free_at.call(0.0, 0.0, -66.5), free_at.call(-4.0, P.RUG_TOP, -17.0)]
-	check("where the march goes quiet (as under the bunk bed): under the media console and under the coffee table (room to stand there), not on top of them nor out on the floor before them",
+	final_check("where the march goes quiet (as under the bunk bed): under the media console and under the coffee table (room to stand there), not on top of them nor out on the floor before them",
 		hide == [true, true, false, false, false, false] and hide_room == [true, true], [hide, hide_room])
 	# ---- the ways the nutcrackers march (L-11: the guide's 21 waypoints and their ways, ToyMatch.LIVING_NODES and LIVING_EDGES):
 	# each waypoint at its height with room to stand, the floor's ways clear for a body 0.8 either side both ways (the march's own
@@ -14250,7 +14254,7 @@ func _lf_clock() -> void:
 	var main_txt := FileAccess.get_file_as_string("res://scripts/main.gd")
 	var calls := main_txt.count("world.toy.update(")
 	var gate := main_txt.contains("if state == \"playing\" and not hold:\n\t\t\ttick(dt)")
-	check("the waltz's clock (L-17): 180 beats a minute, three a bar, a bar a second, the set's loop 32 bars; the next beat k from a time (on a beat 0, after 0.75 bar 1.0, just after one 0.99, from beat 1 2/3, across the loop's end 0.1 and 1.1, beat 1 there 0.43, any beat 0.13, beat 2 at least 0.75 bar on 1.17); the music's place read while the set plays, play time else, a strike kept in play time across the set's going round; play time moved by ToyLiving.update alone, and that only from Main's tick while you play; no strike kept as now() and something in the room's code",
+	final_check("the waltz's clock (L-17): 180 beats a minute, three a bar, a bar a second, the set's loop 32 bars; the next beat k from a time (on a beat 0, after 0.75 bar 1.0, just after one 0.99, from beat 1 2/3, across the loop's end 0.1 and 1.1, beat 1 there 0.43, any beat 0.13, beat 2 at least 0.75 bar on 1.17); the music's place read while the set plays, play time else, a strike kept in play time across the set's going round; play time moved by ToyLiving.update alone, and that only from Main's tick while you play; no strike kept as now() and something in the room's code",
 		WaltzClock.BPM == 180.0 and WaltzClock.BEATS == 3 and absf(WaltzClock.BAR - 1.0) < 0.000001 and absf(WaltzClock.LOOP - 32.0) < 0.00001 and ub_ok
 		and absf(now_music - 31.9) < 0.00001 and kept and absf(now_play - 100.3) < 0.00001 and ticks == ["toy_living.gd"] and stores.is_empty() and calls == 1 and gate,
 		[ub, now_music, s, ticks, stores, calls, gate])
@@ -14292,7 +14296,7 @@ func _lf_warnings(C: Dictionary) -> void:
 	for r: Dictionary in runs:
 		ok = ok and bool(r.tick_ok) and (r.dash_bad as Array).is_empty() and float(r.flash) >= 0.0 and float(r.flash) <= LF_DT + 0.0001 and absf(float(r.gone) - LivingFx.TEL_FLASH) <= LF_DT
 	ok = ok and int(runs[0].slots) == 3 and absf(float(runs[0].strike) - 41.0) < 0.00001 and int(runs[1].slots) == 6 and absf(float(runs[1].strike) - 54.0) < 0.00001
-	check("the warnings (L-18): a move asked to wind up 0.1 bar at 40.3 strikes on 42's downbeat (at least 0.75 bar, on its beat); a warning 0.9 bar long shows three dashes, 4 bars six (no more); one goes out with a tick (toy_lv_warn_tick) within a frame of each beat before the strike, its dashes always the beats left (the shader's too); at the strike a flash within a frame, gone TEL_FLASH after",
+	final_check("the warnings (L-18): a move asked to wind up 0.1 bar at 40.3 strikes on 42's downbeat (at least 0.75 bar, on its beat); a warning 0.9 bar long shows three dashes, 4 bars six (no more); one goes out with a tick (toy_lv_warn_tick) within a frame of each beat before the strike, its dashes always the beats left (the shader's too); at the strike a flash within a frame, gone TEL_FLASH after",
 		ok, [s_short, runs])
 
 ## the tumbler (L-23, L-22): it swings at its own rate (one swing a bar) and every hit pushes it, its kick the gun's own damage
@@ -14361,9 +14365,9 @@ func _lf_tumbler(C: Dictionary) -> void:
 		var a := float(slams[0].amp[i]); var want := rad_to_deg(float(KsTumbler.SLAM_AMP[i]))
 		if a < want * 0.75 or a > want * 1.05: amp_ok = false
 	var dmul := e.dmg_mul
-	check("the tumbler (L-23): ten head shots of 42 in its swing's time rock it past BARE (32°); the same 420 sprayed at its head six a second for ten bars lean it under 12°",
+	final_check("the tumbler (L-23): ten head shots of 42 in its swing's time rock it past BARE (32°); the same 420 sprayed at its head six a second for ten bars lean it under 12°",
 		peak_r > rad_to_deg(KsTumbler.BARE) and peak_s < 12.0, [peak_r, peak_s])
-	check("the tumbler (L-23, L-22): a water hit (the toy shotgun) leaves it rocking ZETA_WET for 4 s (its swing x0.88 a bar against x0.73 dry), dry again after; its base a weak spot only leaning past BARE with its base to you; its headbutt leans back to 61's downbeat and lands within a frame of it (45, thrown back); its slam swings 12, 24, 40° over three bars and strikes the floor within a frame of the fourth's downbeat (25 standing), nothing to you in the air",
+	final_check("the tumbler (L-23, L-22): a water hit (the toy shotgun) leaves it rocking ZETA_WET for 4 s (its swing x0.88 a bar against x0.73 dry), dry again after; its base a weak spot only leaning past BARE with its base to you; its headbutt leans back to 61's downbeat and lands within a frame of it (45, thrown back); its slam swings 12, 24, 40° over three bars and strikes the floor within a frame of the fourth's downbeat (25 standing), nothing to you in the air",
 		float(ratio[0][0]) == KsTumbler.WET_T and absf(float(ratio[0][1]) - exp(-TAU * KsTumbler.ZETA_WET)) < 0.03 and float(ratio[0][3]) == 0.0
 		and float(ratio[1][0]) == 0.0 and absf(float(ratio[1][1]) - exp(-TAU * KsTumbler.ZETA)) < 0.03
 		and shown == [true, false, false]
@@ -14426,7 +14430,7 @@ func _lf_jackbox(C: Dictionary) -> void:
 		if bool(k.out): jam.popped = true
 		if WaltzClock.game_t > 95.6 and float(jam.after) == 0.0: jam.after = float((e.parts[0] as Dictionary).mult)
 	var dmul := e.dmg_mul
-	check("the jack-in-the-box (L-24, L-22): it cranks two bars, five notes on their beats at the waltz's own pitches (D5 B5 A5 G5 D5), pops within a frame of the third bar's downbeat, its gloves out POP_TIME after (40, at where you stood); its head a weak spot only out of the box; two hits on its crank as it turns: that note a semitone flat, its warning gone, jammed 4 bars with its box at x0.6, no pop, then x0.15 again",
+	final_check("the jack-in-the-box (L-24, L-22): it cranks two bars, five notes on their beats at the waltz's own pitches (D5 B5 A5 G5 D5), pops within a frame of the third bar's downbeat, its gloves out POP_TIME after (40, at where you stood); its head a weak spot only out of the box; two hits on its crank as it turns: that note a semitone flat, its warning gone, jammed 4 bars with its box at x0.6, no pop, then x0.15 again",
 		note_ok and absf(crank_strike - 83.0) < 0.00001 and pop_t >= 83.0 and pop_t < 83.0 + LF_DT + 0.0001 and hit_t - pop_t >= KsJackbox.POP_TIME - 0.0001 and hit_t - pop_t < KsJackbox.POP_TIME + 2.0 * LF_DT
 		and absf(dmg - roundf(KsJackbox.PUNCH * dmul)) < 0.01 and (shut_hit == null or str((shut_hit.part as Dictionary).get("id", "")) != "head") and out_hit != null and str((out_hit.part as Dictionary).get("id", "")) == "head"
 		and int(jam.midi) == int(KsJackbox.MOTIF[2][2]) - 1 and bool(jam.tel_gone) and float(jam.mult) == KsJackbox.JAM_MULT and absf(float(jam.get("jam_t", 0.0)) - KsJackbox.JAM_BARS) < 0.0001 and not bool(jam.popped) and float(jam.after) == KsJackbox.BOX_MULT,
@@ -14511,7 +14515,7 @@ func _lf_spintop(C: Dictionary) -> void:
 	var cl := [float(e.k.spin), float(e2.k.spin), float(e.k.clash_t), e.vel.x < -1.0 and e2.vel.x > 1.0]
 	KsSpintop.tops_tick(T, LF_DT)
 	cl.push_back(float(e.k.spin)); cl.push_back(float(e2.k.spin))
-	check("the battle top (L-25, L-22): S runs down 1.2 a second in the fight; below 35 it goes to the stadium's bowl, over the rim, and spins up there 12 a second (10.8 with the fight's 1.2) till 95; on its ring at S 35 or more a round takes x0.15 and glances off a mirror's way, the same for the same shot whatever the effects' dice; from above its sticker x2, from the side its ring's edge; under 35 x1.6; each point costs S (a water hit 8 more); its dash on a downbeat after its gold line (0.75 bar at least), off within a frame of it, 30 to you; two meeting both lose 10 and fly apart, once",
+	final_check("the battle top (L-25, L-22): S runs down 1.2 a second in the fight; below 35 it goes to the stadium's bowl, over the rim, and spins up there 12 a second (10.8 with the fight's 1.2) till 95; on its ring at S 35 or more a round takes x0.15 and glances off a mirror's way, the same for the same shot whatever the effects' dice; from above its sticker x2, from the side its ring's edge; under 35 x1.6; each point costs S (a water hit 8 more); its dash on a downbeat after its gold line (0.75 bar at least), off within a frame of it, 30 to you; two meeting both lose 10 and fly apart, once",
 		absf(decay - 6.0) < 0.001 and str(bowl.verb) == "fuel" and float(bowl.in_t) >= 0.0 and float(bowl.in_t) < 6.0 and absf(float(bowl.gain) - 10.8) < 0.001
 		and float(bowl.full_s) >= KsSpintop.S_FULL and float(bowl.full_s) < KsSpintop.S_FULL + 0.2
 		and hits_ok and parts_hit == ["ring", "sticker"] and gl_ok and dash_ok
@@ -15596,7 +15600,7 @@ func _living_music() -> void:
 	for n: String in ["l_lobby", "l_leadin", "l_chime", "l_strike", "l_end"]:
 		var st: AudioStream = M._stream(n, n == "l_lobby")
 		ones[n] = [snappedf(st.get_length(), 0.01), (st as AudioStreamOggVorbis).loop] if st is AudioStreamOggVorbis else null
-	check("stage 5-3 (1.90.0, the owner's guide): its waltz's files (tools/make_living_music.py): the waltz's six layers and the matryoshka's six (l_*, lb_*) each 32 bars at 180 in three (32 s), looping whole, on the music's bus; the briefing's music box (l_lobby) looping; the needle's lead-in (three bars and its ring), the chime, a stroke and the end once; her lullaby's 3D player (8 m, 60 m)",
+	final_check("stage 5-3 (1.90.0, the owner's guide): its waltz's files (tools/make_living_music.py): the waltz's six layers and the matryoshka's six (l_*, lb_*) each 32 bars at 180 in three (32 s), looping whole, on the music's bus; the briefing's music box (l_lobby) looping; the needle's lead-in (three bars and its ring), the chime, a stroke and the end once; her lullaby's 3D player (8 m, 60 m)",
 		bad.is_empty() and ones.values().all(func(v) -> bool: return v != null) and ones.l_lobby[1] and not ones.l_leadin[1] and not ones.l_chime[1] and not ones.l_strike[1] and not ones.l_end[1]
 		and float(ones.l_leadin[0]) >= Music.L_LEADIN and M._l_lead.bus == &"Music" and M._l_hum.bus == &"Music" and is_equal_approx(M._l_hum.unit_size, 8.0) and is_equal_approx(M._l_hum.max_distance, 60.0),
 		[bad, ones])
@@ -15616,7 +15620,7 @@ func _living_music() -> void:
 	var py_l = parse_py.call("L_MIX = {", "}"); var py_lb = parse_py.call("LB_MIX = [", "]")
 	var l_same: bool = py_l is Dictionary and (py_l as Dictionary).size() == Music.L_MIX.size() and Music.L_MIX.keys().all(func(k) -> bool: return (py_l as Dictionary).has(k) and same_mix.call(Music.L_MIX[k], py_l[k]))
 	var lb_same: bool = py_lb is Array and (py_lb as Array).size() == Music.LB_MIX.size() and range(Music.LB_MIX.size()).all(func(i: int) -> bool: return py_lb[i] is Dictionary and same_mix.call(Music.LB_MIX[i], py_lb[i]))
-	check("stage 5-3 (1.90.0, the owner's guide): M-03 its mixes (7.4): L_MIX (the first seconds, walking about, under cover, a fight) and LB_MIX (her five shells) are tools/make_living_music.py's, number for number (read from the tool itself)",
+	final_check("stage 5-3 (1.90.0, the owner's guide): M-03 its mixes (7.4): L_MIX (the first seconds, walking about, under cover, a fight) and LB_MIX (her five shells) are tools/make_living_music.py's, number for number (read from the tool itself)",
 		l_same and lb_same and Music.L_MIX.size() == 4 and Music.LB_MIX.size() == 5, [py_l, py_lb])
 	# ---- M-01, M-02: the two clocks; going in
 	run.call({}, 2.5); M.log.clear()
@@ -15642,7 +15646,7 @@ func _living_music() -> void:
 	check("stage 5-3 (1.90.0, the owner's guide): M-02 three bars on (the lead-in's tick and tock): bar 1, the layers at once at the first seconds' mix (the music box saying hello: L_MIX.spawn); those silent in it (the tune, the war band) go round at nothing, not stopped",
 		M.log.has("living bar 1") and float(near_bar.call(float(s1.l_time), Music.L_BAR)) < 1e-3 and mix_is.call(Music.L_MIX.spawn, 1e-6) and M._l.l.melody.playing and M._l.l.war.playing
 		and M._l.l.melody.volume_db < -80.0 and M._l.l.box.volume_db > -30.0, s1)
-	check("stage 5-3 (1.90.0, the owner's guide): M-01 the waltz's bar, beat and loop are the room's clock's (1 s, 1/3 s, 32 s: 180 in three, 32 bars); while the set plays the room's clock reads where it is (WaltzClock.now() is l_time)",
+	final_check("stage 5-3 (1.90.0, the owner's guide): M-01 the waltz's bar, beat and loop are the room's clock's (1 s, 1/3 s, 32 s: 180 in three, 32 bars); while the set plays the room's clock reads where it is (WaltzClock.now() is l_time)",
 		Music.L_BAR == WaltzClock.BAR and is_equal_approx(Music.L_BEAT, WaltzClock.BEAT) and Music.L_LOOP == WaltzClock.LOOP and is_equal_approx(WaltzClock.BAR, 1.0) and WaltzClock.LOOP == 32.0
 		and now0 == float(s0.l_time) and WaltzClock.now() == M.l_time, [now0, s0.l_time, WaltzClock.now(), M.l_time])
 	# ---- M-04: its states (7.4)
@@ -15662,7 +15666,7 @@ func _living_music() -> void:
 	var b5: String = M.l_state
 	var both := hurt.duplicate(); both.cover = true; both.near = 3; run.call(both, 1.0); var b6 := [M.l_state, M.lp]
 	run.call(hurt, 10.0)
-	check("stage 5-3 (1.90.0, the owner's guide): M-04 its states (7.4): the first 5 s after bar 1 the music box's hello (spawn), then the tune (explore); under the console or the coffee table the clock and the strings, the music's bus through 900 Hz (hide), open again out from under; three toys after you within 20 m, 20 shots in a second, three hurts: the whole band (battle: the march's heat, on at 0.6 and off under 0.3), held a moment after, and before cover",
+	final_check("stage 5-3 (1.90.0, the owner's guide): M-04 its states (7.4): the first 5 s after bar 1 the music box's hello (spawn), then the tune (explore); under the console or the coffee table the clock and the strings, the music's bus through 900 Hz (hide), open again out from under; three toys after you within 20 m, 20 shots in a second, three hurts: the whole band (battle: the march's heat, on at 0.6 and off under 0.3), held a moment after, and before cover",
 		st_spawn == "spawn" and st_ex == "explore" and ex_mix and hide_lp[0] == "hide" and hide_mix and absf(float(hide_lp[1]) - Music.LP_BED) < 5.0 and hide_lp[2] and absf(float(hide_lp[3]) / float(hide_lp[1]) - 1.0) < 0.02
 		and open_lp[0] == "explore" and float(open_lp[1]) > 18000.0 and not open_lp[2] and b1[0] == "battle" and float(b1[1]) > 0.9 and b2 == "battle" and b3 == "explore" and b4 == "battle" and b5 == "battle"
 		and b6[0] == "battle" and float(b6[1]) > 18000.0 and M.l_state == "explore",
@@ -15696,16 +15700,16 @@ func _living_music() -> void:
 	var w_want := linear_to_db(float(M.l_level.tick) * Music.L_GAIN * 0.6 * 0.7 * 0.4); var w_lob := M._lobby.playing
 	run.call(bal, 0.3); var s_w2: Dictionary = M.status()
 	M.l_can_hold = true
-	check("stage 5-3 (1.90.0, the owner's guide): M-07 on the web (where held layers would start again out of step, W-02): paused, the set goes on at 0.4 of its level, never held; let go, back up",
+	final_check("stage 5-3 (1.90.0, the owner's guide): M-07 on the web (where held layers would start again out of step, W-02): paused, the set goes on at 0.4 of its level, never held; let go, back up",
 		not s_w.l_held and absf(float(s_w.l_hold) - 0.4) < 1e-6 and absf(fposmod(float(s_w.l_time) - lt_w0, 32.0) - 1.0) < 1e-3 and absf(w_db - w_want) < 0.06 and not w_lob and float(s_w2.l_hold) == 1.0 and not s_w2.l_held,
 		[s_w.l_held, s_w.l_hold, s_w.l_time, lt_w0, w_db, w_want, w_lob, s_w2.l_hold])
 	run.call({}, 0.5); var stopped := [M.l_on, WaltzClock.now() == WaltzClock.game_t]
 	M.update(dt, liv, dt); var reset_gone := M.l_box_gone
-	check("stage 5-3 (1.90.0, the owner's guide): M-05 a ballerina's music box (7.4, 6.9): all of it within 6 m of the nearest standing, none beyond 30, straight between, over the state's own; the last of them down it is gone for good (after a hold, and in the first seconds' mix too) till the stage starts again",
+	final_check("stage 5-3 (1.90.0, the owner's guide): M-05 a ballerina's music box (7.4, 6.9): all of it within 6 m of the nearest standing, none beyond 30, straight between, over the state's own; the last of them down it is gone for good (after a hold, and in the first seconds' mix too) till the stage starts again",
 		range(7).all(func(i: int) -> bool: return absf(float(curve[i]) - float(curve_want[i])) < 1e-6) and box_near > 0.99 and absf(box_mid - 0.5) < 0.01 and gone0 and M.log.has("box gone")
 		and box_after < 0.01 and g_want == 0.0 and sp_box == 0.0 and gone_after_hold and not reset_gone,
 		[curve, box_near, box_mid, gone0, box_after, g_want, sp_box, gone_after_hold, reset_gone])
-	check("stage 5-3 (1.90.0, the owner's guide): M-01 the set stopped (out of the room), the room's clock reads play time again (WaltzClock.game_t)", not stopped[0] and stopped[1], stopped)
+	final_check("stage 5-3 (1.90.0, the owner's guide): M-01 the set stopped (out of the room), the room's clock reads play time again (WaltzClock.game_t)", not stopped[0] and stopped[1], stopped)
 	# ---- M-08: the matryoshka wakes (6.11's ENTRANCE, 7.6)
 	run.call({}, 0.5); M.log.clear(); run.call(liv, lp_sec)
 	var wk := liv.duplicate(); wk.boss = "wake"; wk.retry = false; wk.wake_in = WaltzClock.until_beat_from(M.l_time, 0, 0.25)
@@ -15748,7 +15752,7 @@ func _living_music() -> void:
 	var woke := M._l_woke; var dead := liv.duplicate(); dead.boss = "dead"
 	M.update(dt, dead, dt); var steps_d: Array = M.status().l_steps
 	var t_back: float = until.call(dead, func() -> bool: return M.l_set == "l", 3.0); var s_back: Dictionary = M.status(); var back_mix: bool = mix_is.call(Music.L_MIX.explore, 1e-6)
-	check("stage 5-3 (1.90.0, the owner's guide): M-10 her gold baby broken: a bar of the clock alone from the next bar line, then the waltz from the bar it was at when she woke (_l_woke), the room's state's mix at once",
+	final_check("stage 5-3 (1.90.0, the owner's guide): M-10 her gold baby broken: a bar of the clock alone from the next bar line, then the waltz from the bar it was at when she woke (_l_woke), the room's state's mix at once",
 		steps_d.size() == 2 and str(steps_d[0].do) == "tick_only" and str(steps_d[1].do) == "cue_back" and float(steps_d[0].left) >= 0.25 - 1e-6
 		and t_back <= float(steps_d[0].left) + 1.0 + dt and s_back.l_set == "l" and int(s_back.l_shell) == 0 and float(near_bar.call(float(s_back.l_time) - woke, Music.L_LOOP)) <= 0.5 * dt + 1e-6
 		and not s_back.l_tick_only and back_mix and s_back.l_state == "explore",
@@ -15758,7 +15762,7 @@ func _living_music() -> void:
 	var sv := dead.duplicate(); sv.seven = true; M.update(dt, sv, dt); var steps_s: Array = M.status().l_steps
 	var t7: float = dt + float(until.call(sv, func() -> bool: return M._l_tick_only, 2.0)); run.call(sv, 5.0); t7 += 5.0; var mid_only: bool = mix_is.call({"tick": 1.0}, 0.01)
 	t7 += float(until.call(sv, func() -> bool: return not M._l_tick_only, 20.0)); var ph_bar := roundi(M.l_time); var ph_mix: bool = mix_is.call(Music.L_MIX.explore, 1e-6)
-	check("stage 5-3 (1.90.0, the owner's guide): M-11 seven o'clock, her already fallen (7.6): a bar of the clock alone, two of the chime, seven strokes a bar apart over the tick alone, then the waltz's layers back at the first bar of the next 8-bar phrase (bars 1, 9, 17, 25)",
+	final_check("stage 5-3 (1.90.0, the owner's guide): M-11 seven o'clock, her already fallen (7.6): a bar of the clock alone, two of the chime, seven strokes a bar apart over the tick alone, then the waltz's layers back at the first bar of the next 8-bar phrase (bars 1, 9, 17, 25)",
 		steps_s.size() == 10 and str(steps_s[0].do) == "tick_only" and str(steps_s[1].do) == "chime" and steps_s.filter(func(s: Dictionary) -> bool: return str(s.do) == "strike").size() == 7 and str(steps_s[9].do) == "phrase"
 		and mid_only and M.log.count("shot l_chime") == 1 and M.log.count("shot l_strike") == 7 and posmod(ph_bar, 8) == 0 and t7 >= 10.0 and t7 <= 19.0 + dt and ph_mix and M.l_set == "l",
 		[steps_s, mid_only, M.log.count("shot l_chime"), M.log.count("shot l_strike"), ph_bar, t7, ph_mix])
@@ -15767,14 +15771,14 @@ func _living_music() -> void:
 	var rt := liv.duplicate(); rt.boss = "wake"; rt.retry = true; rt.wake_in = WaltzClock.until_beat_from(M.l_time, 0, 0.25)
 	M.update(dt, rt, dt); var steps_r: Array = M.status().l_steps; var b0r: float = float(steps_r[0].left) if steps_r.size() > 0 else -9.0
 	var t_swr: float = until.call(rt, func() -> bool: return M.l_set == "lb", 3.0)
-	check("stage 5-3 (1.90.0, the owner's guide): M-08 her retry (the same session, KsMatryoshka's retry): one bar of the clock alone from B0, then her set from its first bar; no chime",
+	final_check("stage 5-3 (1.90.0, the owner's guide): M-08 her retry (the same session, KsMatryoshka's retry): one bar of the clock alone from B0, then her set from its first bar; no chime",
 		steps_r.size() == 2 and str(steps_r[0].do) == "tick_only" and str(steps_r[1].do) == "cue_boss" and absf(float(steps_r[1].left) - b0r - 0.5) < 1e-6 and absf(t_swr - (b0r + 1.0)) <= 0.5 * dt + 1e-6
 		and not M.log.has("shot l_chime") and M.l_shell == 1, [steps_r, b0r, t_swr, M.l_shell])
 	var fr := liv.duplicate(); fr.boss = "2"; fr.shell = 1; fr.skip = 1; fr.doll = Vector3(54.0, 0.0, -46.0); run.call(fr, 1.0)
 	M.log.clear(); fr.seven = true; M.update(dt, fr, dt); var steps_f: Array = M.status().l_steps
 	var t_dk: float = until.call(fr, func() -> bool: return M._l_ducked, 2.0); run.call(fr, 0.2); var duck_lv := M._l_duck
 	var t_ud: float = until.call(fr, func() -> bool: return not M._l_ducked, 9.0); run.call(fr, 0.3)
-	check("stage 5-3 (1.90.0, the owner's guide): M-11 seven o'clock while you fight her (7.6): seven strokes from the next downbeat, a bar apart, her set at 0.6 meanwhile and back after; no chime",
+	final_check("stage 5-3 (1.90.0, the owner's guide): M-11 seven o'clock while you fight her (7.6): seven strokes from the next downbeat, a bar apart, her set at 0.6 meanwhile and back after; no chime",
 		steps_f.size() == 9 and steps_f.filter(func(s: Dictionary) -> bool: return str(s.do) == "duck_boss").size() == 1 and str(steps_f[8].do) == "unduck_boss" and steps_f.filter(func(s: Dictionary) -> bool: return str(s.do) == "strike").size() == 7
 		and t_dk <= 1.0 + dt and absf(duck_lv - Music.L_DUCK) < 1e-6 and absf(t_ud - 6.8) <= dt + 1e-6 and M.log.count("shot l_strike") == 7 and not M.log.has("shot l_chime") and M._l_duck == 1.0 and M.l_set == "lb",
 		[steps_f, t_dk, duck_lv, t_ud, M.log.count("shot l_strike"), M._l_duck])
@@ -15783,7 +15787,7 @@ func _living_music() -> void:
 	var zz := liv.duplicate(); zz.seven = true; zz.boss = "wake"; zz.retry = false; zz.wake_in = WaltzClock.until_beat_from(M.l_time, 0, 0.25)
 	M.update(dt, zz, dt); var steps_z: Array = M.status().l_steps
 	var t_z: float = until.call(zz, func() -> bool: return M.l_set == "lb", 6.0); zz.boss = "1"; zz.shell = 0; zz.skip = 0; run.call(zz, 3.0)
-	check("stage 5-3 (1.90.0, the owner's guide): M-11 seven o'clock with her asleep (7.6): she wakes, and her entrance (the clock alone, the chime, her set) is seven's chime; no strokes after it",
+	final_check("stage 5-3 (1.90.0, the owner's guide): M-11 seven o'clock with her asleep (7.6): she wakes, and her entrance (the clock alone, the chime, her set) is seven's chime; no strokes after it",
 		M.log.has("seven o'clock") and steps_z.size() == 3 and str(steps_z[1].do) == "chime" and not steps_z.any(func(s: Dictionary) -> bool: return str(s.do) == "strike") and M.l_set == "lb"
 		and M.log.count("shot l_chime") == 1 and M.log.count("shot l_strike") == 0 and t_z <= 5.0 + dt, [steps_z, t_z, M.log.count("shot l_chime"), M.log.count("shot l_strike")])
 	# ---- M-12: the end. Won before seven: the record runs down on into the results, the needle lifts, the clock strikes there
@@ -15817,7 +15821,7 @@ func _living_music() -> void:
 	run.call({}, 0.5); M.log.clear(); run.call(liv, lp_sec)
 	var lost := {"what": "lobby", "lobby": "l_lobby"}; M.update(dt, lost, dt); var s_lost: Dictionary = M.status(); run.call(lost, 0.5)
 	var lost_ok: bool = not s_lost.l_on and M._lobby.playing and M.status().lobby_box == "l_lobby" and not M.log.has("shot l_end") and not M.log.has("living slows") and float(s_lost.l_slow) < 0.0
-	check("stage 5-3 (1.90.0, the owner's guide): M-12 cleared: the record runs down (its pitch straight from 1 to 0.25 over 1.8 s, on into the results screen), the needle lifts (l_end) and the set is done; won before seven, once l_end has rung, the clock's chime and its seven strokes a bar apart, then the music box; won after seven, the music box once l_end has rung; lost, the music box at once",
+	final_check("stage 5-3 (1.90.0, the owner's guide): M-12 cleared: the record runs down (its pitch straight from 1 to 0.25 over 1.8 s, on into the results screen), the needle lifts (l_end) and the set is done; won before seven, once l_end has rung, the clock's chime and its seven strokes a bar apart, then the music box; won after seven, the music box once l_end has rung; lost, the music box at once",
 		won_ok and after7 and lost_ok, [p_half, at, e_len, box_early, M.log.count("shot l_strike"), box7, after7, s_lost.l_on, lost_ok])
 	# ---- Main's word to it (main.gd's living_for, 7.5)
 	var mn = load("res://scripts/main.gd")
@@ -15830,7 +15834,7 @@ func _living_music() -> void:
 		{"what": "living", "hold": false, "clear": false, "near": 2, "boss": ""}, {"what": "living", "hold": true, "clear": false}, {"what": "living", "hold": true, "clear": false},
 		{"what": "living", "hold": false, "clear": false}, {"what": "lobby", "lobby": "l_lobby"}, {"what": "living", "hold": false, "clear": true},
 		{"what": "lobby", "lobby": "l_lobby", "strike": true}, {"what": "lobby", "lobby": "l_lobby", "strike": false}, {"what": "lobby", "lobby": "l_lobby", "strike": false}, {}]
-	check("stage 5-3 (1.90.0, the owner's guide): Main's word to its music (living_for): its briefing the music box (l_lobby) and its sets made ready; in the room the set with the room's word, held while paused and on the continue screen, on through the matryoshka's card, running down once cleared; the fall standing, the music box; its results the music box, the clock's strokes first if won before seven; not another stage's; nothing on the menu",
+	final_check("stage 5-3 (1.90.0, the owner's guide): Main's word to its music (living_for): its briefing the music box (l_lobby) and its sets made ready; in the room the set with the room's word, held while paused and on the continue screen, on through the matryoshka's card, running down once cleared; the fall standing, the music box; its results the music box, the clock's strokes first if won before seven; not another stage's; nothing on the menu",
 		range(lw.size()).all(func(i: int) -> bool: return lw[i] == lw_want[i]), lw)
 	# ---- every sound of this room a file (8.2: 58 names, 89 files), and every name the room's code asks LivingFx for (8.4)
 	var list58 := {"toy_lv_warn_tick": 1, "toy_lv_skip": 1, "toy_lv_crack": 2, "toy_lv_bellows": 1, "toy_lv_key": 1, "toy_lv_turntable": 1, "toy_lv_airship_prop": 1,
@@ -15845,7 +15849,7 @@ func _living_music() -> void:
 	for n: String in list58:
 		var t: Array = Snd.takes(n); files += t.size()
 		if t.size() != int(list58[n]) or not t.all(func(s) -> bool: return s is AudioStreamWAV and (s as AudioStreamWAV).mix_rate == 22050 and not (s as AudioStreamWAV).stereo): off58.push_back([n, t.size()])
-	check("stage 5-3 (1.90.0, the owner's guide): every sound of the living room's list is there (8.2): 58 names, 89 files with their takes, each mono at 22,050 Hz",
+	final_check("stage 5-3 (1.90.0, the owner's guide): every sound of the living room's list is there (8.2): 58 names, 89 files with their takes, each mono at 22,050 Hz",
 		list58.size() == 58 and files == 89 and off58.is_empty(), [list58.size(), files, off58])
 	var srcs := ["res://scripts/toy_living.gd", "res://scripts/music.gd"]
 	for f: String in DirAccess.get_files_at("res://scripts"):
@@ -15870,7 +15874,7 @@ func _living_music() -> void:
 			if not a.begins_with("name:") and a != "name": computed.push_back([path.get_file(), a])
 	for n: String in LivingFx.LOOPS: asked[n] = "living_fx.gd"
 	var none := asked.keys().filter(func(n) -> bool: return Snd.takes(str(n)).is_empty())
-	check("stage 5-3 (1.90.0, the owner's guide): every name the living room's code asks for a sound by (LivingFx.sfx and sfx_near, its loops, Snd.toy: the room, its fire and light, its toys, their breaking, the waltz's skip) is a file of the game's (8.4: none silent for want of one)",
+	final_check("stage 5-3 (1.90.0, the owner's guide): every name the living room's code asks for a sound by (LivingFx.sfx and sfx_near, its loops, Snd.toy: the room, its fire and light, its toys, their breaking, the waltz's skip) is a file of the game's (8.4: none silent for want of one)",
 		asked.size() > 50 and none.is_empty() and computed.all(func(c: Array) -> bool: return str(c[1]).begins_with("str(pc.snd")), [asked.size(), none, computed])
 	# ---- the room's word to its music (ToyLiving.music) and its own sounds (8.4, 8.5), in a living room of its own
 	run.call({}, 2.5)
@@ -15903,7 +15907,7 @@ func _living_music() -> void:
 		var q4: Dictionary = K.music(pl, foes)
 		for e: Enemies.Foe in bals: e.alive = true
 		for mv: Array in moved: var e: Enemies.Foe = mv[0]; e.pos = mv[1]; e.alert = mv[2]
-		check("stage 5-3 (1.90.0, the owner's guide): the room's word to its music (ToyLiving.music): the toys after you within 20 m (as the march counts them), under the coffee table or the console, the nearest ballerina standing and how many stand, the clock past seven, the matryoshka (asleep: none of hers yet)",
+		final_check("stage 5-3 (1.90.0, the owner's guide): the room's word to its music (ToyLiving.music): the toys after you within 20 m (as the march counts them), under the coffee table or the console, the nearest ballerina standing and how many stand, the clock past seven, the matryoshka (asleep: none of hers yet)",
 			int(q0.near) == 0 and not q0.cover and int(q0.box_n) == 5 and absf(float(q0.box_d) - bd) < 1e-4 and not q0.seven and str(q0.get("boss", "x")) == "" and int(q1.near) == 2 and not q1.cover
 			and q2.cover and q3.seven and int(q4.box_n) == 0 and float(q4.box_d) == INF, [q0, q1.near, q2.cover, q3.seven, q4.box_n, q4.box_d, bd])
 		# its sounds through LivingFx.sfx (nothing drawn from the game's random numbers), the room's loops as loud as you are near
@@ -15936,7 +15940,7 @@ func _living_music() -> void:
 		K.train_hold = true; K._airship(1.0 / 60.0, pl); var sh_still: float = lpd.call("toy_lv_airship_prop"); K.train_hold = false
 		K._airship(1.0 / 60.0, pl); var sh_again: float = lpd.call("toy_lv_airship_prop"); LivingFx.hush()
 		var hushed: bool = LivingFx.LOOPS.all(func(n: String) -> bool: return lpd.call(n) == -INF)
-		check("stage 5-3 (1.90.0, the owner's guide): the room's own sounds (8.4, 8.5): the vent's warm air a puff, a catapult's arm its swing (through LivingFx.sfx: nothing drawn from the game's random numbers), the fire's logs cracking under you, the radiator's hiss, a cactus's tack; the record's rumble and the airship's propeller loops, as loud as you are near (0.3 by the record, 0.4 by the airship), none far off or with the airship held, all hushed out of the fight",
+		final_check("stage 5-3 (1.90.0, the owner's guide): the room's own sounds (8.4, 8.5): the vent's warm air a puff, a catapult's arm its swing (through LivingFx.sfx: nothing drawn from the game's random numbers), the fire's logs cracking under you, the radiator's hiss, a cactus's tack; the record's rumble and the airship's propeller loops, as loud as you are near (0.3 by the record, 0.4 by the airship), none far off or with the airship held, all hushed out of the fight",
 			int(h_vent[0]) == 1 and h_vent[1] and int(h_cat[0]) == 1 and h_cat[1] and h_cat[2] and int(h_t[0][0]) >= 1 and int(h_t[1][1]) == 1 and int(h_t[2][2]) == 1
 			and absf(float(tt[0]) - float(tt[1])) < 0.06 and tt_far == -INF and ds < 30.0 and absf(float(sh_db[0]) - float(sh_db[1])) < 0.06 and sh_still == -INF and sh_again > -INF and hushed,
 			[h_vent, h_cat, h_t, tt, tt_far, ds, sh_db, sh_still, sh_again, hushed])
@@ -15944,7 +15948,7 @@ func _living_music() -> void:
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	# ---- out of the room: the set stopped, the room's clock on play time again
 	run.call({}, 2.5)
-	check("stage 5-3 (1.90.0, the owner's guide): and out of the living room nothing of its music plays (the twelve layers, the lead-in, the hum), the room's clock on play time again",
+	final_check("stage 5-3 (1.90.0, the owner's guide): and out of the living room nothing of its music plays (the twelve layers, the lead-in, the hum), the room's clock on play time again",
 		not M.l_on and M.what == "" and WaltzClock.now() == WaltzClock.game_t and Music.L_LAYERS.all(func(k: String) -> bool: return not M._l.l[k].playing and not M._l.lb[k].playing) and not M._l_lead.playing and not M._l_hum.playing,
 		[M.l_on, M.what, M.status().playing])
 	M.volume = keep[0]; Snd.volume = keep[1]; Snd.listener = keep[2]; M.keep_log = keep[3]; Snd.keep_log = keep[4]; M.l_can_hold = keep[5]
@@ -16411,7 +16415,7 @@ func _rhino198() -> void:
 	_rhino_mesh()
 	# ---- in all three stages of the kind, and only the rhinos; as strong, as fast and as big as they were
 	var who := {}; var odd := []
-	gm.begin(1); var bare: bool = fxn._unseen == null
+	gm.begin(1); var bare := _bare(fxn)
 	for st: int in [3, 8, 7]:
 		gm.begin(st); var rs: Array = en.list.filter(func(e): return e.type == "rhino"); who[Store.STAGE_TAG[st]] = rs.size()
 		for e in en.list:
@@ -16620,6 +16624,8 @@ func _rhino_far(en: Enemies, _w: World) -> void:
 		got == [[0, true, true, true], [1, true, true, true], [2, true, true, false]] and sh == [true, 1, 1, false] and gl == [1.0, 0.0] and r.mi.material_overlay == null and ph == [true, 1, true, 0], [got, sh, gl, ph])
 	_rhino_gone(en, e)
 
+## stage 1 has no animals: nothing is made ready there but its old man's own things (ElderArt.warm, 1.100.0; before him, nothing at all)
+func _bare(fxn: Fx) -> bool: return fxn._unseen == null or fxn._unseen.get_children().all(func(m: MeshInstance3D) -> bool: return ElderArt.meshes().has(m.mesh) or m.mesh == ElderArt._lens)
 ## made ready as the stage begins (un: what Fx draws unseen just after Game.begin; bare: nothing of it in a stage without rhinos)
 func _rhino_ready(fxn: Fx, un: Array, bare: bool, one: RhinoArt.Rig) -> void:
 	var M := RhinoArt.meshes(); var got := un.map(func(m: MeshInstance3D): return [M.find(m.mesh), (m.material_override as ShaderMaterial).shader == RhinoArt.shader(), m.layers, m.position.y, m.extra_cull_margin])
@@ -17023,7 +17029,7 @@ func _zebra199() -> void:
 	_zebra_mesh()
 	# ---- in all three stages of the kind; as strong, as fast and as big as they were
 	var who := {}; var odd := []
-	gm.begin(1); var bare: bool = fxn._unseen == null
+	gm.begin(1); var bare := _bare(fxn)
 	for st: int in [3, 8, 7]:
 		gm.begin(st); var zs: Array = en.list.filter(func(e): return e.type == "zebra"); who[Store.STAGE_TAG[st]] = zs.size()
 		for e in en.list:
@@ -17421,12 +17427,12 @@ func _blood_wall(S: Dictionary) -> void:
 		none == 0 and wx > 53.5 and wx <= Phys.HALF and wall.size() >= 5 and on and behind == 0 and as_was, [none, wx, m.size(), wall.size(), on, behind, as_was])
 	_rhino_gone(en, e)
 
-# ---------------- (다음 버전): stage 4's 드론 A, modelled from the owner's pictures and film (DroneArt, DroneBoom) ----------------
+# ---------------- 1.100.0: stage 4's 드론 A, modelled from the owner's pictures and film (DroneArt, DroneBoom) ----------------
 ## The owner's (C-ㄱ-1): "이 드론A의 3D모델링을 만들어. 최고화질로. 윙윙거리는 소리와 폭파되는 모션과 사운드, 이펙트도 만들어." Its files,
 ## where it flies, that only its looks and its sounds changed (what it is hit by, what it shoots, the fights' random numbers), how it
 ## leans and looks, how it comes down each way it can be shot, the queen's ten at once, and what is heard of it. Drawn for real it is
 ## aim.tscn's (-- --only=drone). Alone too ("-- --only=drone")
-const DRONE := "stage 4's drone ((다음 버전)): "
+const DRONE := "stage 4's drone (1.100.0): "
 func _drone_a() -> void:
 	reset_test_state(); seed(4040)
 	var w := World.new(); add_child(w); var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; cam.fov = 74.0; add_child(cam)
@@ -17503,7 +17509,7 @@ func _da_files() -> void:
 
 ## in 4-1 and 4-2 and nowhere else; as strong, as fast and as big as it was; made ready as its stage begins
 func _da_crew(gm: Game, en: Enemies, fxn: Fx) -> void:
-	gm.begin(1); var bare: bool = fxn._unseen == null and en.robots._boom == null; var who := {}; var odd := []; var ready_ := []
+	gm.begin(1); var bare: bool = _bare(fxn) and en.robots._boom == null; var who := {}; var odd := []; var ready_ := []
 	for st: int in [4, 14, 15]:
 		gm.begin(st); who[Store.STAGE_TAG[st]] = en.list.filter(func(e): return e.type == "droneA").size()
 		if st == 4: ready_ = _da_ready(en, fxn)
@@ -17743,3 +17749,249 @@ func _da_heard(gm: Game, en: Enemies) -> void:
 	check(DRONE + "its hum is duller through a wall (%.2f to %.2f), higher as it comes at you and lower as it goes (%s); shot in an arm it wails till it bursts, then the next nearest is heard" % [open_, walled, pit],
 		walled < open_ * 0.5 and walled > open_ * 0.3 and pit[0] > pit[1] + 0.03 and wail == "drone_wail" and heard.has("drone_hit") and next_.has(4) and not next_.has(1) and spare_ == 4, [open_, walled, pit, wail, heard, next_, spare_])
 	check(DRONE + "the hums stop in a moment once the fight does (nothing has to stop them), with the sound turned off, and with a new stage; and are there again when it goes on", hush == [false, false, false, false] and again == [true, true, true, true] and mute == [false, false, false, false] and back == [true, true, true, true] and none_ and on.call() == [false, false, false, false], [hush, again, mute, back, none_, on.call()])
+
+# ---------------- 1.100.0: stage 1's old man, 24 of the yard's hundred men, from the owner's pictures and film (ElderArt) ----------------
+const ELDER := "stage 1's old man (1.100.0): "
+func _elder() -> void:
+	reset_test_state(); seed(2400)
+	var w := World.new(); add_child(w); var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
+	_elder_mesh()
+	var others := {}
+	for st: int in [2, 6, 5]: gm.begin(st); others[Store.STAGE_TAG[st]] = en.list.filter(func(e): return e.el != null or e.elder).size()
+	gm.begin(1); _elder_who(en, others); _elder_warm(fxn, en.list.filter(func(e): return e.el != null)[0].el)
+	# (from here one of him taken about by hand, out in the open)
+	for e in en.list.duplicate(): en.list.erase(e); e.g.queue_free(); e.bar.queue_free()
+	pl.invuln = 1e9; pl.pos = Vector3(0, 0, 60.0); _elder_same(en, pr, pl, fxn); _elder_steps(en); _elder_hands(en); _elder_shot(en, fxn); _elder_far(en, w, cam); _elder_dies(en, fxn, gm)
+	await _elder_gone(gm, en)
+	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
+	reset_test_state()
+
+## one of him of its own, facing +z, awake, to be led about by hand
+func _elder_new(en: Enemies, at := Vector3.ZERO, yaw := 0.0) -> Enemies.Foe:
+	var e: Enemies.Foe = en.spawn("thug", at.x, at.z, {"yaw": yaw, "elder": true}); e.pos = at; e.g.position = at; e.dist = 6.0; return e
+func _elder_eye(e: Enemies.Foe, off := 0.0, far := 6.0) -> Transform3D:   # (where you look from: before him, `off` round to his left)
+	var at: Vector3 = e.pos + Vector3(sin(e.yaw + off), 0, cos(e.yaw + off)) * far + Vector3(0, 1.62, 0); return Transform3D(Basis.looking_at(e.pos + Vector3(0, 1.62, 0) - at), at)
+func _elder_run(e: Enemies.Foe, v: float, way: float, sec: float, each := Callable()) -> void:
+	for i in roundi(sec * 60.0):
+		e.pos += Vector3(sin(e.yaw + way), 0, cos(e.yaw + way)) * v / 60.0; (e.g.get_parent() as Enemies)._animate(e, v, 1.0 / 60.0, e.state == "engage"); e.el.sync(1.0 / 60.0, _elder_eye(e))
+		if each.is_valid(): each.call()
+func _elder_off(en: Enemies, e: Enemies.Foe) -> void: en.list.erase(e); en.dying.erase(e); e.g.queue_free(); e.bar.queue_free()
+## a point of a bone's, given where it is at rest, as it is now (his own frame)
+func _elder_at(r, b: int, p: Vector3) -> Vector3: return (r.P[b] as Vector3) + (r.G[b] as Basis) * (p - (ElderArt.REST[b] as Vector3))
+## the lowest and the highest of him as he is now (the plainest mesh, its corners moved by the bones as the shader does)
+func _elder_span(r) -> Vector2:
+	var a: Array = ElderArt.meshes()[2].surface_get_arrays(0); var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var bn: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var wt: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]; var lo := INF; var hi := -INF; var R: PackedVector4Array = r.rows
+	for i in vs.size():
+		var v := vs[i]; var y := 0.0
+		for j in 4:
+			var q := wt[i * 4 + j]
+			if q > 0.0: var m := R[int(bn[i * 4 + j]) * 3 + 1]; y += q * (m.x * v.x + m.y * v.y + m.z * v.z + m.w)
+		lo = minf(lo, y); hi = maxf(hi, y)
+	return Vector2(lo, hi)
+
+## the three meshes and the two pictures (tools/elder makes them)
+func _elder_mesh() -> void:
+	var M := ElderArt.meshes(); var said := []; var bad := []; var P: Array = ElderArt.PARENT
+	if P.size() != ElderArt.NB or ElderArt.REST.size() != ElderArt.NB or range(ElderArt.NB).any(func(b: int) -> bool: return int(P[b]) >= b): bad.push_back("a bone before the one it hangs from")
+	for k in M.size():
+		var m: ArrayMesh = M[k]; var a := m.surface_get_arrays(0); var f: int = m.surface_get_format(0); var c0: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var c1: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]; var n: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(); var off := 0; var has := {}; var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		for i in n:
+			var s := 0.0
+			for j in 4:
+				var b := c0[i * 4 + j]; var q := c1[i * 4 + j]; s += q
+				if b != roundf(b) or b < 0.0 or b >= ElderArt.NB or q < 0.0: off += 1
+				elif q > 0.0: has[int(b)] = true
+			if absf(s - 1.0) > 1e-3 or uv[i].x < -0.001 or uv[i].x > 1.001 or uv[i].y < -0.001 or uv[i].y > 1.001: off += 1
+		var float_v: bool = (f >> Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK == Mesh.ARRAY_CUSTOM_RGBA_FLOAT and (f >> Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK == Mesh.ARRAY_CUSTOM_RGBA_FLOAT
+		var box := m.get_aabb()
+		if off > 0 or not float_v or m.get_surface_count() != 1 or (k == 0 and has.size() != ElderArt.NB): bad.push_back([k, off, float_v, has.size()])
+		if absf(box.position.y) > 0.012 or box.end.y < 1.80 or box.end.y > 1.90: bad.push_back([k, "his height", box.position.y, box.end.y])
+		said.push_back([(a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3, n, snappedf(box.end.y, 0.01)])
+	var pics := []
+	for q: String in ["skin", "bump"]:
+		var t: Texture2D = load("res://art/elder/elder_%s.webp" % q); pics.push_back([t.get_width(), t.get_height(), t.get_image().has_mipmaps()])
+	check(ELDER + "his three meshes by distance: the near one of some 23,000 triangles, the next a third of it, the last under half of that, all on the same 43 bones (every corner on bones that are there, its weights 1 in all, kept as floats, which the web's renderer reads right), one surface each (one call a man), standing on the ground at a person's height; two pictures of 2048 across; the shader takes three rows a bone",
+		bad.is_empty() and M.size() == 3 and int(said[0][0]) > 20000 and int(said[0][0]) < 24000 and int(said[1][0]) * 3 < int(said[0][0]) and int(said[2][0]) * 2 < int(said[1][0]) and pics == [[2048, 2048, true], [2048, 2048, true]] and ElderArt.BODY_SHADER.contains("uniform vec4 bones[%d];" % (ElderArt.NB * 3)), [bad, said, pics])
+
+## who he is: 24 of the hundred, in stage 1 alone, and as strong, as fast and as big as the rest
+func _elder_who(en: Enemies, others: Dictionary) -> void:
+	var him: Array = en.list.filter(func(e): return e.el != null); var rest: Array = en.list.filter(func(e): return e.el == null and not e.boss); var quarters := [0, 0, 0, 0]; var odd := []; var boss: Array = en.list.filter(func(e): return e.boss)
+	var same := func(e) -> Array: return [e.type, e.name, e.kit, e.max_hp, e.hp, e.R, e.H, e.scale, e.mass, e.foot, e.foot_r, e.muzzle, e.parts, e.dmg_mul, e.T, e.K, e.helmet]
+	var like: Array = same.call(rest[0]); var posts := {}
+	for e in him:
+		quarters[(e.sid - 1) / 25] += 1
+		if same.call(e) != like: odd.push_back([e.sid, "his numbers"])
+		if not ElderArt.is_him(e.sid) or not e.elder or e.el.mi.get_parent() != e.g or e.el.mi.material_override != e.el.mat or e.el.mat.shader != ElderArt.shader() or not e.no_far or e.far != null: odd.push_back([e.sid, "his body"])
+		for piv: Node3D in [e.upper, e.leg_l, e.leg_r, e.arm_l, e.arm_r]:
+			if not piv.find_children("*", "MeshInstance3D", true, false).is_empty(): odd.push_back([e.sid, "some of the old body"]); break
+		for o in him:
+			if o != e and (o.pos as Vector3).distance_to(e.pos) < 5.0: odd.push_back([e.sid, "two of him together"])
+	for e in rest:
+		if ElderArt.is_him(e.sid) or e.elder or same.call(e) != like or e.upper.find_children("*", "MeshInstance3D", true, false).is_empty(): odd.push_back([e.sid, "another man"])
+	check(ELDER + "the owner's \"백명의 야쿠자중 24명을 이 할아버지모습으로 만들어.\": 24 of stage 1's hundred men are him, the same ones each time, six or so in every 25, never two of him together, never the boss; one sculpted body each (ElderArt), nothing of the old one under its pivots; health, speed, size, weight, pistol, what the bullets meet and where his own set off from are the others'; none of him in stages 2, 1-1 and 1-2",
+		en.list.size() == 100 and him.size() == ElderArt.HOW_MANY and him.size() == 24 and rest.size() == 75 and quarters.min() >= 5 and quarters.max() <= 7 and boss.size() == 1 and boss[0].el == null and odd.is_empty() and others == {"2": 0, "1-1": 0, "1-2": 0}, [him.size(), quarters, odd, others])
+
+## made ready as the stage begins
+func _elder_warm(fxn: Fx, one) -> void:
+	var M := ElderArt.meshes(); var un: Array = fxn._unseen.get_children() if fxn._unseen != null else []; var shade := 1 << (Gfx.STAND_IN - 1); var want := []
+	var got := un.map(func(m: MeshInstance3D): return [M.find(m.mesh), m.layers, m.position.y])
+	for y in [0.0, -600.0]:
+		for q in [[0, 1], [1, 1], [2, 1], [2, shade], [-1, 1]]: want.push_back(q + [y])
+	one.phone = true; var few := ElderArt.warm(one); var ph := few.map(func(m: MeshInstance3D): return [M.find(m.mesh), m.layers]); one.phone = false
+	for m: Node in few: m.free()
+	check(ELDER + "made ready as the stage begins, so the game does not stop at the first sight of him: his three meshes, his shadow's and his glasses' lenses drawn too small to see for the first frames, by the lamps and away from them (a phone: only what it draws)",
+		got == want and un.all(func(m: MeshInstance3D): return m.scale.x < 0.0011) and ph == [[1, 1], [2, 1], [-1, 1], [1, 1], [2, 1], [-1, 1]], [got, ph])
+
+## the same fight as before he came: the draws, the shots
+func _elder_same(en: Enemies, pr: Proj, pl: Player, fxn: Fx) -> void:
+	var made := []; var shot := []; var seen := []
+	for him: bool in [false, true]:
+		seed(77); var e: Enemies.Foe = en.spawn("thug", 3.0, -4.0, {"elder": him}); made.push_back([e.speed, e.yaw, e.lod, e.los_t, e.fire_t, e.strafe, e.strafe_t, e.walk, randi()])
+		e.pos = Vector3(3.0, 0.0, -4.0); e.yaw = 0.7; e.alert = true; e.state = "engage"; e.burst = 1; e.burst_t = 0.0; pl.pos = Vector3(12.0, 0.0, 7.0); e.dist = 14.0
+		if him: _elder_run(e, 0.0, 0.0, 0.8)
+		seed(78); pr.clear(); en._fight(e, 1.0 / 60.0, 14.0); var b: Dictionary = pr.list[-1]; shot.push_back([b.pos, b.src, b.vel, b.dmg, b.life, b.team, e.burst, e.burst_t, randi()])
+		var ends := []; var from: Vector3 = b.src
+		if him: ends.push_back(snappedf((b.m as MeshInstance3D).position.distance_to(e.el.muzzle()), 0.001)); ends.push_back(snappedf((e.el.muzzle() as Vector3).distance_to(from), 0.01))
+		pl.pos = Vector3(0, 0, 200.0)
+		for i in 9:   # (0.13 s: some eleven metres)
+			if pr.list.is_empty(): break
+			pr.update(1.0 / 70.0)
+			if not pr.list.is_empty(): ends.push_back([snappedf((b.pos as Vector3).distance_to(from), 0.1), snappedf((b.m as MeshInstance3D).position.distance_to(b.pos), 0.001)])
+		seen.push_back(ends)
+		if him:   # (all he does: a shot, a hit, a stride, a fall)
+			var r = e.el; seed(4242); var r0 := randi(); seed(4242); r.shot(); r.hit(e.pos + Vector3(0, 1.3, 0.2), Vector3(0, 0, -1), false, 34.0, fxn); r.hit(e.pos + Vector3(0, 1.72, 0.1), Vector3(0, 0, -1), true, 85.0, fxn); _elder_run(e, 3.0, 0.0, 0.7); e.fall_dir = -1.0
+			for i in 90: r.fall(1.0 / 60.0)
+			made.push_back(r0 == randi())
+		_elder_off(en, e)
+	pr.clear(); var own: Array = seen[0]; var his: Array = seen[1]
+	check(ELDER + "the fight is the one it was: an ordinary man and he put down on the same draws come out the same (speed, waits, which way they step) and leave the same draw after them, a shot of his is theirs (from where, how fast, how hard, how wide), and nothing he does, shooting, struck, jogging or falling, draws on the fight's random numbers",
+		made[0] == made[1] and made[2] == true and shot[0] == shot[1], [made, shot])
+	check(ELDER + "his shot is seen to leave the pistol in his hands (its flash and its streak, %.2f m from where every man's round sets off), and the streak is on the round's own way nine metres on; another man's flies as it did" % float(his[1]),
+		his[0] < 0.002 and his[1] < 0.5 and his[2][1] > 0.05 and his[-1][0] > 9.0 and his[-1][1] == 0.0 and own.all(func(q): return q[1] == 0.0), [own, his])
+
+## his feet: where they come down they stay, whichever way he goes, and the legs reach them
+func _elder_steps(en: Enemies) -> void:
+	var said := []; var bad := []; var EA := ElderArt
+	for q: Array in [[1.2, 0.0, false], [2.4, 0.0, false], [3.6, 0.0, false], [4.0, 0.0, false], [1.6, PI * 0.5, true], [1.6, PI, true], [2.2, -2.3, true]]:
+		var e := _elder_new(en, Vector3(-6.0, 0, -6.0), 0.3); var r = e.el; e.alert = q[2]; e.state = "engage" if q[2] else "move"; var S := {"slip": 0.0, "high": 0.0, "lo": 9.0, "odd": 0, "air": 0, "n": 0, "steps": 0}; var held: Array = [null, null]
+		_elder_run(e, q[0], q[1], 1.2)
+		_elder_run(e, q[0], q[1], 2.0, func() -> void:
+			S.n += 1; var up := 0
+			for i in 2:
+				var toe: int = EA.B_TOEL if i == 0 else EA.B_TOER
+				if not r.on[i]: held[i] = null; up += 1; continue
+				var at: Vector3 = r._world(r.P[toe])   # (the ball of the foot, what it stands on and rolls over)
+				if held[i] == null: S.steps += 1; held[i] = at
+				if r.tilt[i] < -0.02: held[i] = at   # (still on its heel)
+				S.slip = maxf(S.slip, Vector2(at.x - held[i].x, at.z - held[i].z).length()); S.high = maxf(S.high, absf((r.P[toe] as Vector3).y - (EA.REST[toe] as Vector3).y) if r.tilt[i] >= 0.0 else 0.0)
+			if up == 2: S.air += 1
+			for b in EA.NB:
+				if not (r.P[b] as Vector3).is_finite() or absf((r.G[b] as Basis).determinant() - 1.0) > 0.002: S.odd += 1
+			if S.n % 8 == 0: S.lo = minf(S.lo, _elder_span(r).x))
+		if S.slip > 0.02 or S.high > 0.02 or S.lo < -0.03 or S.lo > 0.03 or S.odd > 0 or S.steps < 4: bad.push_back(q)
+		said.push_back("%.1f m/s, %d round: %d steps, slip %.1f cm, off the ground %.1f cm, lowest %.1f cm" % [q[0], roundi(rad_to_deg(q[1])), S.steps, S.slip * 100.0, S.high * 100.0, S.lo * 100.0]); _elder_off(en, e)
+	check(ELDER + "his feet stand where they come down (the ball of each within 2 cm of its print till it lifts) and the legs reach them (on the ground within 2 cm), nothing of him in the ground, jogging at up to 4 m/s, and stepping sideways, backwards and slantwise as he aims", bad.is_empty(), [bad, said])
+	# standing: his feet stay as he turns a little, and step round when he turns far
+	var e := _elder_new(en, Vector3(-6.0, 0, -6.0), 0.0); var r = e.el; e.alert = false; _elder_run(e, 0.0, 0.0, 0.6); var a0: Vector3 = r._world(r.P[EA.B_TOEL]); var turned := []
+	for i in 30: e.yaw += 0.012; e.el.sync(1.0 / 60.0, _elder_eye(e))
+	turned.push_back(r._world(r.P[EA.B_TOEL]).distance_to(a0) < 0.012)
+	for i in 60: e.yaw += 0.02; e.el.sync(1.0 / 60.0, _elder_eye(e))
+	_elder_run(e, 0.0, 0.0, 1.0); var d0: float = absf(wrapf(r.turned[0] - e.yaw, -PI, PI)); turned.push_back(d0 < 0.6 and r.on[0] and r.on[1])
+	check(ELDER + "standing, his feet stay where they are as he turns a little, and step round after him when he turns far", turned == [true, true], [turned, d0]); _elder_off(en, e)
+
+## the pistol: by his thigh, up into both hands and at you before he can fire, and down again
+func _elder_hands(en: Enemies) -> void:
+	var EA := ElderArt; var e := _elder_new(en, Vector3(-6.0, 0, -6.0), 0.4); var r = e.el; e.alert = false; e.state = "move"; _elder_run(e, 0.0, 0.0, 1.2); var hang := [snappedf(r.bore().y, 0.01), snappedf(r._own(r.muzzle()).y, 0.01), snappedf(r._own(r.muzzle()).x, 0.01)]
+	e.alert = true; e.state = "engage"; var at := {}
+	for i in 60:
+		_elder_run(e, 0.0, 0.0, 1.0 / 60.0); var m: Vector3 = r.muzzle(); var eye := _elder_eye(e).origin - Vector3(0, 0.35, 0); at[i + 1] = [snappedf(rad_to_deg((r.bore() as Vector3).angle_to(eye - m)), 0.1), snappedf(r._own(m).y, 0.01), snappedf(r._own(m).z, 0.01)]
+	var grip: Vector3 = _elder_at(r, EA.B_GUN, EA.GRIP); var palm: Vector3 = _elder_at(r, EA.B_HANDL, (EA.REST[EA.B_HANDL] as Vector3) + (EA.HAND_L[0] as Vector3) * EA.PALM + (EA.HAND_L[1] as Vector3) * EA.PALM_IN); var hold := grip.distance_to(palm)
+	var arms := []
+	for i in 2: var L: Array = EA.LIMBS[i]; arms.push_back(snappedf((r.P[L[0]] as Vector3).distance_to(r.P[L[2]]) / (float(r._len[i * 2]) + float(r._len[i * 2 + 1])), 0.01))
+	e.state = "move"; e.alert = false; _elder_run(e, 0.0, 0.0, 0.9); var down := [snappedf(r.bore().y, 0.01), snappedf(r._own(r.muzzle()).y, 0.01)]; _elder_off(en, e)
+	check(ELDER + "his pistol, as the film has it: hanging by his right thigh, its muzzle down; seeing you he brings it up into both hands and pushes it out, on you within 5 degrees by 0.45 s (a man fires his first shot 0.29 s after he turns to you at the very soonest, most often after 0.45 s), the barrel at his mouth's height, both arms out and a little bent, the left hand round the grip; then down again",
+		hang[0] < -0.75 and hang[1] < 0.75 and hang[2] < -0.12 and at[27][0] < 5.0 and at[60][0] < 3.0 and at[60][1] > 1.5 and at[60][1] < 1.72 and at[60][2] > 0.65 and hold < 0.045 and arms.min() > 0.75 and arms.max() < 0.96 and down[0] < -0.75 and down[1] < 0.75, [hang, at[17], at[27], at[60], snappedf(hold, 0.001), arms, down])
+
+## how much of his face the smoke hides from you, 6 m before him (0: none, 1: all of it): what is left through every puff in the way
+func _elder_veil(e: Enemies.Foe, fxn: Fx) -> float:
+	var eye := _elder_eye(e).origin; var face: Vector3 = e.pos + Basis(Vector3.UP, e.yaw) * (e.el.P[ElderArt.B_HEAD] + Vector3(0, 0.06, 0)); var w := (face - eye).normalized(); var left := 1.0
+	for s: Array in fxn._dust.p:
+		var o: Vector3 = s[2] - eye; var k: float = 1.0 - s[0] / s[1]; var z: float = lerpf(s[4], s[5], 1.0 - (1.0 - k) * (1.0 - k))
+		if o.dot(w) > 0.0 and (o - w * o.dot(w)).length() < z * 0.33: left *= 1.0 - (s[6] as Color).a * (1.0 - k * k)
+	return 1.0 - left
+## a shot: the slide, the kick, the fire and smoke, the case; and struck himself
+func _elder_shot(en: Enemies, fxn: Fx) -> void:
+	var e := _elder_new(en, Vector3(-6.0, 0, -6.0), 0.4); var r = e.el; e.alert = true; e.state = "engage"; _elder_run(e, 0.0, 0.0, 1.2); fxn.clear(); var up0: float = r.bore().y; var n0: int = fxn.live(); var d0: int = fxn.dust_live(); r.shot(); var fire: int = fxn.live() - n0; var smoke: int = fxn.dust_live() - d0; var after := 0; var veil := []; var back := 0.0; var kick := 0.0; var lit := 0.0; var shut := -1.0
+	for i in 30:   # (the smoke: puffs in the air, and how much of his face they take from you, straight before him)
+		_elder_run(e, 0.0, 0.0, 1.0 / 60.0); fxn.update(1.0 / 60.0); after = maxi(after, fxn.dust_live() - d0)
+		if i < 12: back = minf(back, r.slide); kick = maxf(kick, r.bore().y - up0); lit = maxf(lit, (r.mat.get_shader_parameter("fire") as Vector4).w)
+		if i == 12: shut = r.slide
+		if i in [9, 29]: veil.push_back(_elder_veil(e, fxn))
+	var cases: int = r.shell.filter(func(q: Array) -> bool: return (q[0] as Node3D).visible).size(); _elder_run(e, 0.0, 0.0, 1.0); var still := absf(r.bore().y - up0); _elder_run(e, 0.0, 0.0, 1.0); var swept: bool = r.shell.all(func(q: Array) -> bool: return not (q[0] as Node3D).visible); var dark: float = (r.mat.get_shader_parameter("fire") as Vector4).w
+	e.dist = 50.0; fxn.clear(); r.shot(); var off_far: int = fxn.live(); e.dist = 6.0; r.phone = true; fxn.clear(); r.shot(); var few: int = fxn.live(); var ph_case: int = r.shell.filter(func(q: Array) -> bool: return (q[0] as Node3D).visible).size(); r.phone = false
+	check(ELDER + "his shot, as the film has it: the slide goes back 4 cm and shuts within a fifth of a second, the pistol kicks up and settles, a ball of fire with sparks that lights him, then as it goes out a ball of grey smoke that rolls on and opens, his face clear of it half a second after; the brass case out over his right side and gone from the ground after; far off none of that is made, on a phone less of it and no case",
+		back < -0.03 and shut > -0.002 and kick > 0.05 and kick < 0.5 and still < 0.02 and fire >= 15 and smoke == 0 and after >= 14 and veil[0] > 0.3 and veil[1] < 0.2 and lit > 0.5 and cases == 1 and swept and dark < 0.01 and off_far == 0 and few > 0 and few * 2 < fire and ph_case == 0, [back, shut, kick, still, fire, smoke, after, veil, lit, cases, swept, dark, off_far, few, ph_case])
+	# struck: he starts away from it, his head too if it was that; his own shader's glow
+	_elder_run(e, 0.0, 0.0, 1.5); var c0: Vector3 = r.G[ElderArt.B_CHEST].y; var h0: Vector3 = r.G[ElderArt.B_HEAD].z; var ways := []; var hp0: float = e.hp
+	for q: Array in [[Vector3(0.0, 1.3, 0.2), false], [Vector3(0.0, 1.72, 0.15), true]]:
+		var most := 0.0; var nod := 0.0; en.damage(e, 34.0, e.pos + Basis(Vector3.UP, e.yaw) * (q[0] as Vector3), Basis(Vector3.UP, e.yaw) * Vector3(0, 0, -1), q[1])
+		for i in 20: _elder_run(e, 0.0, 0.0, 1.0 / 60.0); most = maxf(most, (r.G[ElderArt.B_CHEST] as Basis).y.angle_to(c0)); nod = maxf(nod, (r.G[ElderArt.B_HEAD] as Basis).z.angle_to(h0))
+		_elder_run(e, 0.0, 0.0, 1.6); ways.push_back([snappedf(rad_to_deg(most), 0.1), snappedf(rad_to_deg(nod), 0.1), snappedf(rad_to_deg((r.G[ElderArt.B_CHEST] as Basis).y.angle_to(c0)), 0.1)])
+	en._glow(e, "flash"); var g1: float = r.mat.get_shader_parameter("flash"); en._glow(e, ""); var g0: float = r.mat.get_shader_parameter("flash")
+	check(ELDER + "struck, he starts away from it and settles (his head thrown back more by a shot to the head), and glows as every man does, in his own shader: no second material over him", hp0 - e.hp == 68.0 and ways.all(func(q: Array) -> bool: return q[0] > 8.0 and q[0] < 25.0 and q[2] < 3.0) and ways[1][1] > ways[0][1] and g1 == 1.0 and g0 == 0.0 and r.mi.material_overlay == null, [ways, g1, g0]); _elder_off(en, e)
+
+## by distance, through a scope, on a phone; and what casts his shadow
+func _elder_far(en: Enemies, w: World, cam: Camera3D) -> void:
+	var M := ElderArt.meshes(); var e := _elder_new(en, Vector3(-6.0, 0, -6.0), 0.4); var r = e.el; var lods := []; cam.make_current(); cam.fov = 74.0; ElderArt._k_frame = -1
+	for d: float in [5.0, 10.0, 18.0, 40.0]: e.dist = d; for i in 4: r.sync(1.0 / 60.0, _elder_eye(e)); if i == 3: lods.push_back([r.lod, r.mi.mesh == M[r.lod], r.lens.visible])
+	cam.fov = 16.0; ElderArt._k_frame = -1; var scope := []
+	for d: float in [40.0, 90.0, 170.0]: e.dist = d; r.sync(1.0 / 60.0, _elder_eye(e)); scope.push_back(r.lod)
+	var aside := _elder_eye(e); aside.basis = aside.basis.rotated(Vector3.UP, 1.2); e.dist = 40.0; r.sync(1.0 / 60.0, aside); scope.push_back(r.lod); cam.fov = 74.0; ElderArt._k_frame = -1
+	r.phone = true; e.dist = 5.0; r.sync(1.0 / 60.0, _elder_eye(e)); var ph := [r.lod, r.lens.visible]; r.phone = false
+	check(ELDER + "drawn by distance: the finest mesh within 11 m, the middle one to 27 m, the plainest beyond, his glasses' lenses within 8 m; whom the sniper's scope is on by how near it brings him (at 40 m the finest), nobody else; on a phone never the finest, and no lenses",
+		lods == [[0, true, true], [0, true, false], [1, true, false], [2, true, false]] and scope == [0, 1, 2, 2] and ph == [1, false], [lods, scope, ph])
+	var sh := []
+	for d: float in [5.0, 40.0]:
+		e.dist = d
+		for i in 2: r.sync(1.0 / 60.0, _elder_eye(e))
+		en.cast_shadow(e, true); sh.push_back([r.stand.visible, r.stand.layers == 1 << (Gfx.STAND_IN - 1), r.stand.mesh == M[2], r.stand.material_override == r.mat, r.mi.get_layer_mask_value(MoonShadow.CASTER), r.lens.get_layer_mask_value(MoonShadow.CASTER)])
+	en.cast_shadow(e, false); sh.push_back([r.stand.visible, r.stand.layers])
+	check(ELDER + "his moon shadow is cast by a stand-in, the plainest of his meshes on the same bones, near or far, and by nothing else of him; none when he casts none", sh == [[true, true, true, true, false, false], [true, true, true, true, false, false], [false, 0]] and w.moon_shadow.cam.cull_mask & (1 << (Gfx.STAND_IN - 1)) != 0, sh); _elder_off(en, e)
+
+## killed: over backwards, or down on his face, as he was shot; the pistol out of his hand; gone when the others go
+func _elder_dies(en: Enemies, fxn: Fx, gm: Game) -> void:
+	var said := []; var bad := []; var EA := ElderArt
+	for way: float in [-1.0, 1.0]:
+		var e := _elder_new(en, Vector3(-6.0, 0, -6.0), 0.4); var r = e.el; e.alert = true; e.state = "engage"; _elder_run(e, 0.0, 0.0, 1.0); var k0: int = gm.kills; en.damage(e, 500.0, e.pos + Vector3(0, 1.3, 0), Basis(Vector3.UP, e.yaw) * Vector3(0, 0, way), false); var lo := 9.0; var low_t := 0.0; var t := 0.0; var odd := 0
+		while en.dying.has(e) and t < 5.0:
+			en.update_dying(1.0 / 60.0); t += 1.0 / 60.0
+			if t < 1.8 and int(t * 60.0) % 4 == 0: var q := _elder_span(r); lo = minf(lo, q.x); if q.y > 0.7: low_t = t
+			for b in EA.NB:
+				if t < 1.8 and (not (r.P[b] as Vector3).is_finite() or absf((r.G[b] as Basis).determinant() - 1.0) > 0.002): odd += 1
+		var head: Vector3 = r.P[EA.B_HEAD]; var hips: Vector3 = r.P[EA.B_HIPS]; var gun: Vector3 = _elder_at(r, EA.B_GUN, EA.GRIP); var hand: Vector3 = r.P[EA.B_HANDR]; var face: Vector3 = (r.G[EA.B_CHEST] as Basis).z
+		var got := {"way": way, "gone": snappedf(t, 0.01), "down by": snappedf(low_t, 0.01), "lowest": snappedf(lo, 0.001), "head": head.snappedf(0.01), "hips": hips.snappedf(0.01), "chest looks": snappedf(face.y, 0.01), "pistol": snappedf(gun.y, 0.001), "from his hand": snappedf(gun.distance_to(hand), 0.01), "killed": gm.kills - k0, "odd": odd}; said.push_back(got)
+		if e.alive or got.killed != 1 or t < 3.35 or t > 3.5 or low_t > 0.95 or lo < -0.035 or odd > 0 or head.y > 0.35 or hips.y > 0.25 or signf(head.z - hips.z) != way or signf(face.y) != -way or gun.y > 0.09 or gun.y < 0.0 or got["from his hand"] < 0.12: bad.push_back(got)
+	check(ELDER + "killed, he goes down his own way in the others' time: shot from before, over backwards on to his back; from behind, on his knees and then his face; lying flat within a second, nothing of him through the ground, the pistol out of his hand and down on its side; he counts as one, and is gone after 3.4 s as they are", bad.is_empty(), [bad, said])
+
+## the stage begun again: the ones before are let go of (each man and his body held each other in memory)
+func _elder_gone(gm: Game, en: Enemies) -> void:
+	gm.begin(1); var refs := en.list.filter(func(e): return e.el != null).map(func(e): return [weakref(e), weakref(e.el), weakref(e.el.mat)]); gm.begin(1)
+	for i in 3: await get_tree().process_frame
+	var left: int = refs.filter(func(q: Array) -> bool: return q.any(func(x: WeakRef) -> bool: return x.get_ref() != null)).size()
+	check(ELDER + "the stage begun again, the 24 of before are gone from memory, body and all", refs.size() == 24 and left == 0, [refs.size(), left])
+
+# ---------------- the installer and the myzak ZIP on GitHub's releases (1.100.1) ----------------
+## The owner's word after 1.100.0: the two files go to GitHub's releases in place of the repository. The menu's link and the pages at
+## the two old addresses (the menus of older copies and old posts still call those) lead to the newest release's own files
+func _release_links() -> void:
+	const NEW := "https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/"
+	var root: String = ProjectSettings.globalize_path("res://").path_join("..").simplify_path(); var said := {}
+	for f: String in ["Yarr07-Setup.exe", "Yarr07-myzak.zip"]:
+		var page: String = FileAccess.get_file_as_string(root.path_join("download/%s/index.html" % f)); var u: String = NEW + f
+		said[f] = [page.contains("http-equiv=\"refresh\" content=\"0; url=%s\"" % u), page.contains("<a class=\"main\" href=\"%s\">" % u), page.contains("href=\"../../godot-web/\""), page.count("https://") == page.count(u)]
+	check("the Windows installer and the myzak ZIP are on GitHub's releases: the menu's link asks for the newest one, and the pages at the two old addresses lead on there by themselves, with a button for it and the web version beside it",
+		Ui.LINK_WINDOWS == NEW + "Yarr07-Setup.exe" and said.values().all(func(a): return (a as Array).all(func(b): return b)), [Ui.LINK_WINDOWS, said])

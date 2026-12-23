@@ -44,14 +44,14 @@ func _mite() -> Mite:
 	if mite == null: mite = Mite.new(self)
 	return mite
 
-## where the drones' bursts are drawn (DroneBoom, (다음 버전)), made when the first is needed
+## where the drones' bursts are drawn (DroneBoom, 1.100.0), made when the first is needed
 var _boom: DroneBoom = null
 var near := 1.0   # (how much nearer than it is a drone looks through the sight you hold: under 1 zoomed in)
 func boom() -> DroneBoom:
 	if _boom == null or not is_instance_valid(_boom): _boom = DroneBoom.new(); _boom.lights = 1 if en.phone else DroneBoom.LIGHTS; en.add_child(_boom)
 	return _boom
 
-## what is heard of the drones ((다음 버전)): the Snd.HUM loudest where you stand, each on a voice of its own for as long as it is one
+## what is heard of the drones (1.100.0): the Snd.HUM loudest where you stand, each on a voice of its own for as long as it is one
 ## of them (who they are, ten times a second), the ones coming down before the rest
 const HUM_R := 34.0   # how far off one is heard
 var _hum_of: Array = []; var _hum_d := PackedFloat32Array(); var _hum_c := PackedFloat32Array(); var _hum_t := 0.0   # (which drone each voice is, how far off it was last, how clear the way to it)
@@ -147,7 +147,7 @@ func build(e: Enemies.Foe, type: String) -> void:
 			_add(e.arm_r, BotLook.cyl(0.085, 0.085, 0.72, 8), _mats.baton_glow, Vector3(0, -1.14, 0.03))
 			e.parts = [_part(Vector3(0, 1.81, 0), 0.17, true), _part(Vector3(0, 1.33, 0), 0.33), {"o": Vector3(0, 0.98, 0), "r": 0.25, "mult": 0.9, "weak": false, "bomb": false}, {"o": Vector3(0, 0.5, 0), "r": 0.26, "mult": 0.7, "weak": false, "bomb": false}]
 			e.eye_h = 1.82
-		"droneA":   # a quadcopter with two propellers on each arm ((다음 버전), the owner's pictures and film): its body, how it leans, its blades and how it
+		"droneA":   # a quadcopter with two propellers on each arm (1.100.0, the owner's pictures and film): its body, how it leans, its blades and how it
 			# comes down are DroneArt's; the four pivots the old propellers hung on are kept, empty, and turned as ever
 			e.k.rotors = []
 			for q in DroneArt.HUB: e.k.rotors.push_back(_grp(e.g, q))
@@ -191,7 +191,7 @@ func fire(e: Enemies.Foe, dt: float, dist: float) -> bool:
 			var aim := Vector3(player.pos.x + player.vel.x * dist / 110.0, player.pos.y + 1.25, player.pos.z + player.vel.z * dist / 110.0)
 			if e.at_pal and en.pal != null and en.pal.up: aim = en.pal.pos   # (at 응애 by you, this burst: MitePal.lure, 1.77.0)
 			proj.bullet(mz, aim, 62.0, S[3] * e.dmg_mul, 0.3 + dist * 0.024 + player.speed_xz * 0.07 - (0.12 if e.boss else 0.0)); Snd.play("zap", 1.0, mz)
-			if e.art != null: e.art.fired()   # ((다음 버전): a drone rocks back, its lens blinks)
+			if e.art != null: e.art.fired()   # (1.100.0: a drone rocks back, its lens blinks)
 		return true
 	if e.fire_t <= 0.0: e.burst = randi_range(S[0], S[1]); e.burst_t = 0.0; e.fire_t = rnd(S[4], S[5]); e.at_pal = en.pal != null and en.pal.lure(e)
 	return false

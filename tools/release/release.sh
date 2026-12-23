@@ -1,0 +1,95 @@
+#!/bin/bash
+# GitHub 릴리스: Windows 설치 파일(Yarr07-Setup.exe)과 마이작에 올리는 ZIP(Yarr07-myzak.zip)은 저장소가 아니라 릴리스에 있습니다
+# (이 판의 주인이 정함, 1.100.0 뒤(12월 24일), 주인의 말 "릴리스로 옮기기"와 "GitHub이 올리게 하기"). 클라우드 세션은 릴리스를
+# 만들 수 없어서, 새 버전이 main에 올라오면 GitHub의 컴퓨터가 만들어 올립니다(.github/workflows/release.yml).
+#
+# GitHub의 컴퓨터가 차례로 부르는 것:
+#   new       이 버전(godot/export_presets.cfg의 version/name)의 릴리스가 아직 없는지. 있으면 뒤의 단계를 건너뜀
+#   engine    Godot 4.7과 내보내기 템플릿(시험할 때 쓴 것과 같은 파일인지 해시로 봄), NSIS
+#   build     웹판(마이작 ZIP의 재료)과 Windows판
+#   check     두 파일이 시험한 것과 바이트까지 같은지(sha256.txt), 게임이 켜지는지(Linux 스모크 시험). 다르면 올리지 않음
+#   publish   릴리스 v<버전>을 만들고 두 파일을 올림 (DRY=1 이면 무엇을 할지만 적음)
+# 메인 세션이 부르는 것:
+#   tested    두 빌드를 만들고 시험한 뒤: 두 파일의 해시를 sha256.txt에 적음 (내놓는 커밋에 함께 넣음)
+#   status    main에 올린 뒤: 릴리스가 나왔는지, 올라간 파일이 시험한 것과 같은지, 받는 주소가 열리는지
+# 릴리스 글은 notes.md: 첫 줄이 "# 버전 (날짜)"이고, 그 날짜가 설치 파일 속의 날짜도 됩니다(그래야 어디서 만들어도 같은 파일).
+set -euo pipefail
+ROOT=$(cd "$(dirname "$0")/../.." && pwd); HERE=$ROOT/tools/release; cd "$ROOT"
+REPO=${GITHUB_REPOSITORY:-wonbin641/legendary-octo-waffle}
+V=$(sed -n 's/^version\/name="\(.*\)"$/\1/p' godot/export_presets.cfg | head -1)
+FILES=(build/windows/Yarr07-Setup.exe build/Yarr07-myzak.zip)
+G=${GODOT:-godot}
+
+new() {
+	if gh release view "v$V" --repo "$REPO" > /dev/null 2>&1; then echo "v$V is out already: nothing to do"
+	else echo "v$V is not out yet"; echo "yes=1" >> "${GITHUB_OUTPUT:-/dev/null}"; fi
+}
+
+engine() {
+	local w=${RUNNER_TEMP:-/tmp}/engine t=$HOME/.local/share/godot/export_templates/4.7.stable u=https://github.com/godotengine/godot/releases/download/4.7-stable a b
+	mkdir -p "$w" "$t"
+	curl -fsSL --retry 5 -o "$w/godot.zip" "$u/Godot_v4.7-stable_linux.x86_64.zip" & a=$!
+	curl -fsSL --retry 5 -o "$w/templates.tpz" "$u/Godot_v4.7-stable_export_templates.tpz" & b=$!
+	sudo apt-get update -qq; sudo apt-get install -y -qq nsis > /dev/null
+	wait $a; wait $b
+	unzip -q -o "$w/godot.zip" -d "$w"
+	unzip -q -o -j "$w/templates.tpz" templates/version.txt templates/web_nothreads_release.zip templates/windows_release_x86_64.exe templates/linux_release.x86_64 -d "$t"
+	rm "$w/godot.zip" "$w/templates.tpz"
+	sha256sum -c - <<-S
+		f85bbc6b15e22416c7d797cd60b63286dd67b9cb13498847056c18520ae55a75  $w/Godot_v4.7-stable_linux.x86_64
+		6e1d01e7d8995a2dfec8b33dc530f02c034906267ec441288c2a3318d49e00b9  $t/web_nothreads_release.zip
+		c42eb5d17f683eb8bcd52c19a9f36ebf811b1788623878d5276a7d9ffc09f95c  $t/windows_release_x86_64.exe
+		3154bb4465f616e24b811dd576e9230022872cd80f8d5ab854efed2716b926d4  $t/linux_release.x86_64
+	S
+	sudo install -m 755 "$w/Godot_v4.7-stable_linux.x86_64" /usr/local/bin/godot
+	godot --version; echo "NSIS $(makensis -VERSION)"
+}
+
+build() { GODOT=$G ./tools/build_godot.sh; GODOT=$G ./tools/build_windows.sh; }
+
+tested() {
+	grep -q "^# ${V//./\\.} ([0-9]\{4\}-[0-9][0-9]-[0-9][0-9])$" "$HERE/notes.md" || { echo "notes.md is not of $V: write its first line \"# $V (the day in Korea)\" and what is new, then make the installer again"; exit 1; }
+	{ echo "# $V"; sha256sum "${FILES[@]}"; } > "$HERE/sha256.txt"; cat "$HERE/sha256.txt"
+}
+
+check() {
+	[ "$(head -1 "$HERE/sha256.txt" 2> /dev/null)" = "# $V" ] || { echo "sha256.txt is not of $V: run tools/release/release.sh tested after the builds"; exit 1; }
+	git diff --quiet HEAD -- godot-web && echo "the web version: as it is in the repository" || echo "the web version differs from the repository's godot-web/"
+	tail -n +2 "$HERE/sha256.txt" | sha256sum -c - || { echo "not the files that were tested: no release"; exit 1; }
+	mkdir -p build/linux
+	"$G" --headless --path godot --export-release Linux "$ROOT/build/linux/Yarr07.x86_64" > build/godot-linux-export.log 2>&1
+	build/linux/Yarr07.x86_64 --headless -- --smoke > build/smoke.log 2>&1 || true
+	tail -3 build/smoke.log; grep -q "^smoke: ok" build/smoke.log && ! grep "SCRIPT ERROR" build/smoke.log || { echo "the game did not start as it should: no release"; exit 1; }
+}
+
+notes() {
+	tail -n +2 "$HERE/notes.md" | sed '/./,$!d'; echo
+	cat <<-T
+		**Windows** (10·11, 64비트): 아래에서 \`Yarr07-Setup.exe\`를 받아 실행하세요. 서명하지 않은 프로그램이라 처음에 Windows가 막으면 "추가 정보 → 실행"을 누르세요.
+
+		**웹**: 받지 않고 [바로 하기](https://wonbin641.github.io/legendary-octo-waffle/godot-web/)
+
+		\`Yarr07-myzak.zip\`은 마이작에 올리는 묶음이에요.
+	T
+}
+
+publish() {
+	if [ -n "${DRY:-}" ]; then echo "would make v$V of $(git rev-parse --short HEAD) with ${FILES[*]}:"; echo; notes; return; fi
+	notes | gh release create "v$V" "${FILES[@]}" --repo "$REPO" --target "${GITHUB_SHA:-$(git rev-parse HEAD)}" --title "야르 07 $V" --notes-file - --latest
+}
+
+status() {
+	local r n h ok=0
+	r=$(gh api "repos/$REPO/releases/tags/v$V" 2> /dev/null) || {
+		echo "v$V is not out yet; the newest run on GitHub's machine:"
+		gh api "repos/$REPO/actions/workflows/release.yml/runs?per_page=1" --jq '.workflow_runs[] | [.status, .conclusion, .head_sha[0:7], .created_at, .html_url] | @tsv'; return 2; }
+	echo "$r" | jq -r '"\(.tag_name) of \(.target_commitish[0:7]), out since \(.published_at)"'
+	while read -r h n; do
+		n=$(basename "$n")
+		if [ "$(echo "$r" | jq -r --arg n "$n" '.assets[] | select(.name == $n) | .digest')" = "sha256:$h" ]; then echo "same as tested: $n"; else echo "NOT the tested file: $n"; ok=1; fi
+		echo "  $(curl -sSL -r 0-99 -o /dev/null -w '%{http_code}' --max-time 20 "https://github.com/$REPO/releases/latest/download/$n") https://github.com/$REPO/releases/latest/download/$n"
+	done < <(tail -n +2 "$HERE/sha256.txt")
+	return $ok
+}
+
+case "${1:-}" in new|engine|build|check|publish|tested|status) "$1" ;; *) sed -n '2,20p' "$0"; exit 1 ;; esac
