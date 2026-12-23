@@ -1,8 +1,10 @@
 extends SceneTree
 ## turns tools/rhino's meshes (final.py's rhino.bin) into Godot's own mesh resources:
 ## godot --headless --path godot -s ../tools/rhino/pack.gd -- <rhino.bin> (writes res://art/rhino/rhino_0.res, _1, _2)
+## (tools/zebra's too, 1.99.0: -- <zebra.bin> res://art/zebra/zebra)
 func _init() -> void:
-	var f := FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.READ)
+	var args := OS.get_cmdline_user_args(); var pre: String = args[1] if args.size() > 1 else "res://art/rhino/rhino"
+	var f := FileAccess.open(args[0], FileAccess.READ)
 	assert(f.get_buffer(4).get_string_from_ascii() == "RHN1")
 	var count := f.get_32()
 	for lv in count:
@@ -14,7 +16,7 @@ func _init() -> void:
 		a[Mesh.ARRAY_COLOR] = cs; a[Mesh.ARRAY_CUSTOM0] = floats(f.get_buffer(n * 4), 1.0); a[Mesh.ARRAY_CUSTOM1] = floats(f.get_buffer(n * 4), 255.0); a[Mesh.ARRAY_INDEX] = f.get_buffer(ni * 4).to_int32_array()
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
-		var p := "res://art/rhino/rhino_%d.res" % lv
+		var p := pre + "_%d.res" % lv
 		print(p, " ", error_string(ResourceSaver.save(m, p, ResourceSaver.FLAG_COMPRESS)), " points ", n, " triangles ", ni / 3, " box ", m.get_aabb())
 	quit()
 

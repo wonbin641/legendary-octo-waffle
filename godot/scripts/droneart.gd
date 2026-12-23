@@ -246,18 +246,12 @@ static func spend(fx_) -> void:
 	if Snd.volume > 0.0: randi()
 
 ## the shaders and meshes made ready as the stage begins, not at the first sight of one (as RhinoArt.warm)
-static func warm(r: Rig, fx_) -> void:
-	var l: Array = []; var shade := 1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1); var M := meshes()
+static func warm(r: Rig) -> Array:
+	var shade := 1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1); var M := meshes()
 	var what := [[M[0], r.mi, r.mi.layers], [M[1], r.mi, r.mi.layers], [M[2], r.mi, r.mi.layers], [M[3], r.mi, r.mi.layers], [M[3], r.stand, shade], [discs(), r.disc, r.disc.layers]]
 	Snd.hum_ready()
 	if r.phone: what = what.filter(func(q: Array) -> bool: return q[0] != M[0] and q[1] != r.stand)   # (a phone draws neither the finest nor a shadow)
-	for lit: bool in [true, false]:
-		for q: Array in what:
-			var like: MeshInstance3D = q[1]; var m := MeshInstance3D.new(); m.mesh = q[0]; m.material_override = like.material_override; m.layers = q[2]; m.cast_shadow = like.cast_shadow; m.scale = Vector3.ONE * 0.001
-			if lit: m.extra_cull_margin = 16384.0
-			else: m.position.y = -600.0; RenderingServer.instance_set_ignore_culling(m.get_instance(), true)
-			l.push_back(m)
-	fx_.unseen(l)
+	return RhinoArt.tiny(what)
 
 class Rig:
 	var _ew: WeakRef = null   # (its Enemies.Foe holds it: a weak way back, so the two never keep each other alive, as Bees._rw)
@@ -360,8 +354,9 @@ class Rig:
 	var left := {}   # (where each piece last let its smoke go)
 	var solid: Array[AABB] = []; var solid_at := Vector3.ZERO; var slack := PackedFloat32Array(); var atop := false   # what stands within reach (walls, the ceiling, barricades, desks), how far each piece may go before there is any of it to strike, and whether the one in hand is just over some of it
 
-	func hit(at: Vector3, _dir, _weak: bool, _dmg: float, _fx) -> void:
+	func hit(at: Vector3, _dir, _weak: bool, _dmg: float, _fx) -> Vector3:   # (gives back where on it that was, as the rhino's and the zebra's)
 		var d := at - (e.pos as Vector3); var c := cos(e.yaw); var s := sin(e.yaw); hit_l = Vector3(d.x * c - d.z * s, d.y, d.x * s + d.z * c); hit_f = Engine.get_process_frames(); hit_big = crew != null and crew.en != null and crew.en.blast
+		return at
 
 	## it has been shot down (Enemies.kill). What the burst of the boxes it takes the place of drew from the fights' random numbers is
 	## drawn all the same; the rest draws on its own. weak: its camera hit; dir: the way the shot went
