@@ -16593,7 +16593,7 @@ func _rhino_ready(fxn: Fx, un: Array, bare: bool, one: RhinoArt.Rig) -> void:
 		for q in [[0, true, 1], [1, true, 1], [2, true, 1], [1, true, shade], [2, true, shade], [-1, false, 1]]: want.push_back(q + lit)
 	var up := []
 	for i in 5: up.push_back(fxn._unseen != null); fxn.update(1.0 / 60.0)
-	one.phone = true; RhinoArt.warm(one, fxn); var ph := fxn._unseen.get_children().map(func(m: MeshInstance3D): return [M.find(m.mesh), m.layers]); fxn._drop_unseen(); one.phone = false
+	one.phone = true; fxn.unseen(RhinoArt.warm(one)); var ph := fxn._unseen.get_children().map(func(m: MeshInstance3D): return [M.find(m.mesh), m.layers]); fxn._drop_unseen(); one.phone = false
 	check(RHINO + "made ready as its stage begins, so the game does not stop at the first sight of one: its three meshes, what casts its shadow and the shade under it drawn too small to see for the first three frames, within every lamp's reach and where none reaches, then gone (a phone: only what it draws); not in a stage without rhinos",
 		got == want and small and up == [true, true, true, true, false] and bare and ph == [[1, 1], [2, 1], [-1, 1], [1, 1], [2, 1], [-1, 1]], [got, small, up, bare, ph])
 

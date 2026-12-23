@@ -85,6 +85,11 @@ const TOSS := [
 	[0.82, 0.5, 0, -0.02, 0, 0, 0, 4, 3, 0, 1, 0.7, 0.3, 0, 0, 0],
 	[1.20, 0, 0, -0.01, 0, 0, 0, 3, 2, 0, 0, 0.6, 0.1, 0, 0, 0]]
 const RAKE_T := 0.95   # one rake of the forefoot
+## its flesh, for a shot's line to meet (Blood.meet, 1.99.0): each bone's at rest, from, to, how thick; the left's of a pair
+const FLESH := [[PELVIS, Vector3(0, 1.18, -1.05), Vector3(0, 1.18, -0.8), 0.46], [LOIN, Vector3(0, 1.2, -0.62), Vector3(0, 1.18, -0.2), 0.5], [CHEST, Vector3(0, 1.12, 0.1), Vector3(0, 1.12, 0.66), 0.49],
+	[NECK1, Vector3(0, 1.2, 0.8), Vector3(0, 1.2, 0.95), 0.41], [NECK2, Vector3(0, 1.2, 0.98), Vector3(0, 1.2, 1.12), 0.34], [HEAD, Vector3(0, 1.14, 1.3), Vector3(0, 0.68, 1.78), 0.2],
+	[HUM, Vector3(0.4, 0.95, 0.5), Vector3(0.38, 0.7, 0.55), 0.16], [FORE, Vector3(0.29, 0.62, 0.45), Vector3(0.24, 0.42, 0.47), 0.12], [CAN, Vector3(0.23, 0.36, 0.5), Vector3(0.24, 0.1, 0.54), 0.095],
+	[THIGH, Vector3(0.3, 1.0, -0.95), Vector3(0.33, 0.72, -0.92), 0.22], [SHANK, Vector3(0.25, 0.68, -1.0), Vector3(0.18, 0.36, -1.17), 0.12], [META, Vector3(0.17, 0.34, -1.2), Vector3(0.19, 0.1, -1.13), 0.095]]
 ## springs (each a push that settles): the trunk's nod, roll, up, on and turn; the head's nod and turn; the belly; the ears; the tail's side and lift
 const SK := [90.0, 80.0, 170.0, 130.0, 90.0, 150.0, 120.0, 260.0, 190.0, 34.0, 40.0]
 const SD := [11.0, 9.0, 14.0, 14.0, 11.0, 12.0, 10.0, 8.5, 9.0, 3.4, 4.4]
@@ -133,7 +138,7 @@ static func toss_at(t: float, out: PackedFloat32Array) -> void:
 # =====================================================================================================================
 static func shader() -> Shader:
 	if _shader == null:
-		_shader = Shader.new(); _shader.code = BODY_SHADER % Gfx.ALBEDO_GLSL
+		_shader = Shader.new(); _shader.code = BODY_SHADER % [Gfx.ALBEDO_GLSL, Blood.WOUND_GLSL]
 	return _shader
 
 const BODY_SHADER := """
@@ -150,10 +155,12 @@ uniform float mud = 0.5;
 uniform float breath = 0.0;        // its ribs, out (m)
 uniform float flash = 0.0;         // a hit's warm glow
 varying vec3 rp;
+varying vec3 rn;
+%s
 %s
 vec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), s)); }
 void vertex() {
-	rp = VERTEX;
+	rp = VERTEX; rn = NORMAL;
 	float bw = dot(cross(NORMAL, TANGENT), BINORMAL) < 0.0 ? -1.0 : 1.0;
 	vec3 n = NORMAL; vec3 t = TANGENT;
 	float rib = smoothstep(0.62, 0.9, VERTEX.y) * smoothstep(1.62, 1.3, VERTEX.y) * smoothstep(-0.85, -0.35, VERTEX.z) * smoothstep(0.55, 0.05, VERTEX.z);
@@ -182,6 +189,7 @@ void fragment() {
 		base *= mix(vec3(1.0), vec3(0.42, 0.36, 0.34), wet);   // (wet: darker; the photographs' own glints on it go with it)
 		rough = mix(0.88 - lum * 0.35, 0.46, horn); rough = mix(rough, 0.42, wet); spec = mix(0.3, 0.5, max(horn, wet));
 		BACKLIGHT = vec3(0.07, 0.026, 0.016) * COLOR.a;   // (the ears let the sun through)
+		wounds(rp, rn, 0.0, nz, base, rough, spec);   // (1.99.0: where the shots went in)
 	} else if (COLOR.r < 0.75) {   // hair: the ears' fringe, the lashes, the tail's tuft
 		base = lin(mix(vec3(0.13, 0.1, 0.075), vec3(0.5, 0.4, 0.29), COLOR.g)) * (0.75 + 0.5 * COLOR.b); rough = 0.62; spec = 0.35; BACKLIGHT = base * 0.4;
 	} else {   // the eyes: a wide dark pupil, a brown iris darker at its rim, the wet over it
@@ -249,17 +257,21 @@ static func make(e, parent: Node3D, fx_, lab: bool) -> Rig:
 ## as a stage with rhinos in it begins: each thing a rhino is drawn with, too small to see, for the first frames (Fx.unseen),
 ## once within every lamp's reach and once where none reaches (the engine makes a shader for each). Without it the frame in
 ## which the first of them came into sight took 0.9 s more on the desktop's renderer here
-static func warm(r: Rig, fx_) -> void:
-	var l: Array = []; var shade := 1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1); var M := meshes()
+static func warm(r: Rig) -> Array:
+	var shade := 1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1); var M := meshes()
 	var what := [[M[0], r.mi, r.mi.layers], [M[1], r.mi, r.mi.layers], [M[2], r.mi, r.mi.layers], [M[1], r.stand, shade], [M[2], r.stand, shade], [_patch, r.under, r.under.layers]]
 	if r.phone: what = what.filter(func(q: Array) -> bool: return q[0] != M[0] and q[1] != r.stand)   # (a phone draws neither the finest nor a shadow)
+	return tiny(what)
+## [mesh, like what it is drawn, its layers] each, too small to see (the zebra's too: ZebraArt.warm, 1.99.0)
+static func tiny(what: Array) -> Array:
+	var l: Array = []
 	for lit: bool in [true, false]:
 		for q: Array in what:
 			var like: MeshInstance3D = q[1]; var m := MeshInstance3D.new(); m.mesh = q[0]; m.material_override = like.material_override; m.layers = q[2]; m.cast_shadow = like.cast_shadow; m.scale = Vector3.ONE * 0.001
 			if lit: m.extra_cull_margin = 16384.0
 			else: m.position.y = -600.0; RenderingServer.instance_set_ignore_culling(m.get_instance(), true)
 			l.push_back(m)
-	fx_.unseen(l)
+	return l
 
 class Rig:
 	var e = null   # (its Enemies.Foe)
@@ -272,6 +284,7 @@ class Rig:
 	# the bones
 	var lp := RhinoArt._lp   # (each joint from its parent's, at rest)
 	var rot := PackedVector3Array(); var mov := PackedVector3Array(); var g: Array[Transform3D] = []; var rows := PackedVector4Array()
+	var wound := Blood.Wounds.new()   # where the shots went in (1.99.0)
 	# how it goes
 	var last := Vector3.ZERO; var last_yaw := 0.0; var pace := 0.0; var fwd := 0.0; var push := 0.0; var turn := 0.0; var ph := 0.0
 	var print_at: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]; var print_yaw := PackedFloat32Array([0, 0, 0, 0]); var down := PackedFloat32Array([0, 0, 0, 0])   # (each foot's print, and how long it has stood, of a stride)
@@ -327,7 +340,7 @@ class Rig:
 		if to.dot(-cam.basis.z) < -5.0 and not fresh: return   # (behind you: it waits)
 		fresh = false
 		var real := acc; acc = 0.0; var st := minf(real, 0.1)
-		_go(st, real); _mind(st, cam.origin); _springs(st); _put(st); _skin(); _shade_ground(0.0)
+		_go(st, real); _mind(st, cam.origin); _springs(st); _put(st); _skin(); _shade_ground(0.0); wound.age(mat, st)
 
 	# ---- how it goes: the prints of its feet, and the feet in the air ----
 	## where a foot stands beside the middle at this pace: nearer the middle line the faster it goes, and the hind feet under
@@ -668,18 +681,26 @@ class Rig:
 		umat.set_shader_parameter("at", spots); umat.set_shader_parameter("dark", 1.0 - smoothstep(MID_R * 0.72, MID_R, far))
 
 	## a shot has struck it (Enemies.damage): it starts, its head jerks away, the skin shivers
-	func hit(at: Vector3, dir: Vector3, weak: bool, dmg: float, _fx) -> void:
+	## (1.99.0: and the wound where the shot's line meets its hide; gives back where that is, in the world: the blood leaves it there)
+	func hit(at: Vector3, dir: Vector3, weak: bool, dmg: float, _fx) -> Vector3:
 		var k := clampf(dmg / 60.0, 0.25, 1.0); var own := _to_own(at); var c := cos(last_yaw); var s := sin(last_yaw); var dl := dir.x * c - dir.z * s; var df := dir.x * s + dir.z * c
 		struck = Vector3(dl, 0.0, df)
 		sv[S_ROLL] += -dl * 0.5 * k; sv[S_TURN] += dl * signf(own.z) * 0.45 * k; sv[S_ON] += df * 0.3 * k; sv[S_BELLY] += rng.randf_range(-0.7, 0.7) * k; sv[S_EAR] += rng.randf_range(-3.0, 3.0) * k
 		if weak or own.z > 1.0: sv[S_HEAD] -= 2.6 * k; sv[S_HYAW] += dl * 3.4 * k; blink = 0.0
 		else: sv[S_HEAD] -= 0.9 * k
+		var way := Vector3(dl, dir.y, df)
+		if way.length_squared() < 0.5: return at
+		var q := Blood.meet(FLESH, EAR, RIGHT, REST, g, own - way * 1.6, way)
+		if q.is_empty(): return at
+		var b: int = q[0]; var inv: Transform3D = g[b].affine_inverse()
+		wound.add(mat, inv * (q[1] as Vector3) + (REST[b] as Vector3), (inv.basis * way).normalized(), clampf(0.026 + 0.0004 * dmg, 0.03, 0.058))
+		return _to_world(q[1])
 
 	# ---- its death ----
 	## it goes down on its side (Enemies.update_dying, each frame): its forelegs give, it ploughs on if it was running, rolls
 	## over away from the shot, its head last; and lies there till it sinks
 	func fall(dt: float, cam: Transform3D) -> void:
-		clock += dt; tick += 1; shade()
+		clock += dt; tick += 1; shade(); wound.age(mat, dt)
 		if fell < 0.0:
 			fell = 0.0; rake = -1.0; hook = -1.0; thud = false
 			side = -signf(struck.x) if absf(struck.x) > 0.25 else (1.0 if rng.randf() < 0.5 else -1.0)   # (+: down on its right side, its left up)

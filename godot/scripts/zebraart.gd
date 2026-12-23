@@ -1,0 +1,812 @@
+class_name ZebraArt
+extends RefCounted
+## Stage 3's zebra (3, 3-1, 3-2), sculpted (1.99.0, the owner's: "얼룩말 최고화질로 3D모델 만들어.", with two films to go by): a
+## Grévy's zebra 1.55 m at the withers, its shape measured from the films and its own stripes read off them, hair by hair
+## round the legs and over the face (tools/zebra makes the meshes and the three pictures in art/zebra). One skinned mesh a
+## zebra, by distance one of three; 48 bones posed here every frame and given to the shader in a uniform, as the rhino's
+## (RhinoArt). The stripes are not a picture of stripes: the picture holds how far each point of the hide is from the
+## nearest stripe's edge, and the shader draws the edge from that, sharp however near you come, and a little wider or
+## narrower on each zebra.
+## Riding it, it wears the films' saddle and rein (a second mesh on the same bones).
+## How it moves: its feet stand where they stand (each print kept in the world until that foot lifts), in the order and time
+## of its own speed: the films' walk, a trot, a canter, the gallop. On top of that what it is at: grazing with its nose to the
+## ground, looking about, its ears and tail never still, bolting, carrying you, falling on its side.
+## All of it only shows: where it goes and how fast stay with Animals, and nothing here draws on the fights' random numbers.
+## (One thing follows the picture: the ball the bullets meet for its head goes with the head as it grazes and looks up.)
+
+# ---- the bones: where each joint is at rest, in the zebra's own frame (+z its front, +x its left), each after its parent ----
+const NB := 48
+const PELVIS := 0; const LOIN := 1; const CHEST := 2; const NECK1 := 3; const NECK2 := 4; const NECK3 := 5; const HEAD := 6; const JAW := 7
+const TAIL := 8; const BELLY := 13   # (the tail's five: 8 to 12)
+const EAR := 14; const LID := 15; const SCAP := 16; const HUM := 17; const ELB := 18; const FORE := 19; const CAR := 20; const CAN := 21; const PAST := 22; const HOOF := 23
+const THIGH := 24; const STIF := 25; const SHANK := 26; const HOCK := 27; const META := 28; const HPAST := 29; const HHOOF := 30   # (these seventeen the left's...)
+const RIGHT := 17   # (...and the right's seventeen on)
+const PARENT := [-1, 0, 1, 2, 3, 4, 5, 6, 0, 8, 9, 10, 11, 1, 6, 6, 2, 16, 17, 17, 19, 19, 21, 22, 0, 24, 24, 26, 26, 28, 29, 6, 6, 2, 33, 34, 34, 36, 36, 38, 39, 0, 41, 41, 43, 43, 45, 46]
+const REST := [Vector3(0, 1.16, -0.74), Vector3(0, 1.24, -0.4), Vector3(0, 1.22, 0.02), Vector3(0, 1.17, 0.545), Vector3(0, 1.345, 0.785), Vector3(0, 1.49, 0.985),
+	Vector3(0, 1.6, 1.165), Vector3(0, 1.475, 1.255), Vector3(0, 1.35, -0.94), Vector3(0, 1.258, -1.018), Vector3(0, 1.118, -1.073), Vector3(0, 0.958, -1.116),
+	Vector3(0, 0.812, -1.144), Vector3(0, 0.9, -0.16), Vector3(0.06, 1.695, 1.206), Vector3(0.0743, 1.5103, 1.3627), Vector3(0.115, 1.36, 0.36), Vector3(0.165, 1.0, 0.655),
+	Vector3(0.145, 0.845, 0.585), Vector3(0.145, 0.845, 0.585), Vector3(0.1285, 0.45, 0.592), Vector3(0.1285, 0.45, 0.592), Vector3(0.126, 0.168, 0.583), Vector3(0.126, 0.08, 0.622),
+	Vector3(0.14, 1.13, -0.8), Vector3(0.165, 0.85, -0.655), Vector3(0.165, 0.85, -0.655), Vector3(0.131, 0.548, -0.862), Vector3(0.131, 0.548, -0.862), Vector3(0.131, 0.168, -0.88),
+	Vector3(0.131, 0.08, -0.838), Vector3(-0.06, 1.695, 1.206), Vector3(-0.0743, 1.5103, 1.3627), Vector3(-0.115, 1.36, 0.36), Vector3(-0.165, 1.0, 0.655), Vector3(-0.145, 0.845, 0.585),
+	Vector3(-0.145, 0.845, 0.585), Vector3(-0.1285, 0.45, 0.592), Vector3(-0.1285, 0.45, 0.592), Vector3(-0.126, 0.168, 0.583), Vector3(-0.126, 0.08, 0.622), Vector3(-0.14, 1.13, -0.8),
+	Vector3(-0.165, 0.85, -0.655), Vector3(-0.165, 0.85, -0.655), Vector3(-0.131, 0.548, -0.862), Vector3(-0.131, 0.548, -0.862), Vector3(-0.131, 0.168, -0.88), Vector3(-0.131, 0.08, -0.838)]
+## the two upper lids' axis (from the eye's front corner to its back one): turned about it a lid comes down over its eye
+const LID_AX := Vector3(0, 0.10452846, -0.9945219)
+const LID_SHUT := 1.08
+const MIDDLE := Vector3(0, 1.1, -0.1)     # what the whole trunk turns about
+const SKULL := Vector3(0, 1.45, 1.33)     # the middle of the head (the bullets' ball)
+const NOSE := [Vector3(0, 1.052, 1.507), Vector3(0, 1.091, 1.588), Vector3(0, 1.161, 1.618)]   # the head's lowest points as it goes down: the chin, the lip, the nose
+const OFF := -0.12                        # its middle lies this far behind the fight's: the saddle comes under the rider's seat (Animals.SEAT, as ever)
+const SIT := Vector3(0, 1.645, -0.085)    # a rider's hips (third person), and where each foot is in its stirrup
+const STIRRUP := Vector3(0.315, 0.893, -0.005)
+const NEAR_R := 11.0; const MID_R := 26.0
+
+# ---- its paces: at each speed (m/s) how far a foot goes over the ground while it is down, the share of the stride it is
+# down, and when in the stride each foot lands: the left and right fore, the left and right hind. The walk is the film's
+# (a stride of 1.87 s: the left hind, the left fore, the right hind, the right fore) ----
+const PACE := [
+	[0.0, 0.50, 0.73, 0.27, 0.80, 0.0, 0.54],
+	[0.5, 0.57, 0.70, 0.27, 0.80, 0.0, 0.54],
+	[1.5, 0.76, 0.62, 0.28, 0.80, -0.01, 0.52],
+	[2.6, 0.78, 0.48, 0.40, 0.90, -0.06, 0.45],
+	[3.5, 0.80, 0.42, 0.43, 0.93, -0.07, 0.43],
+	[5.0, 0.84, 0.36, 0.44, 0.95, -0.06, 0.44],
+	[6.6, 0.88, 0.31, 0.37, 1.10, 0.03, 0.80],
+	[9.0, 0.94, 0.25, 0.36, 1.16, -0.02, 0.82],
+	[12.5, 0.98, 0.205, 0.37, 1.20, -0.05, 0.83],
+	[16.0, 1.00, 0.175, 0.37, 1.20, -0.05, 0.83]]
+## a foot: how high the fetlock stands, the hoof's joint from it, and from that joint the toe it rolls over (fore, hind)
+const ANKLE := 0.168; const COFFIN := [Vector2(-0.088, 0.039), Vector2(-0.088, 0.042)]; const TOE := [0.08, 0.078]; const SOLE := 0.08
+const SWING_H := [[0.11, 0.20, 0.33], [0.07, 0.15, 0.27]]          # how high the fetlock goes in the air: walking, trotting, galloping (fore, hind)
+const FOLD := [0.95, 1.25, 1.75]                                   # how far the knee folds then
+const HOCK_WITH := 0.97                                            # the hock folds as the stifle does (a horse's hind leg cannot do otherwise)
+
+# ---- what it is at: the trunk's nod and roll (degrees), up and forward (m), the loin, the chest, the neck's three joints, the
+# head, the jaw (degrees; + nose down, the jaw open), the tail up (0..1), the ears back (-1 pricked .. 1), the lids shut, down
+# on its knees, its nose held to the ground (0..1) ----
+const NOD := 0; const ROLL := 1; const UP := 2; const ON := 3; const P_LOIN := 4; const P_CHEST := 5; const P_N1 := 6; const P_N2 := 7; const P_N3 := 8; const P_HEAD := 9; const P_JAW := 10
+const P_TAIL := 11; const P_EAR := 12; const P_LID := 13; const KNEEL := 14; const GRAZE := 15; const NP := 16
+const POSES := {
+	"stand": [0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0.0, -0.15, 0.0, 0, 0],
+	"doze": [0.3, 0, -0.004, 0, 0, 0, 9, 6, 3, 0, 0, 0.0, 0.35, 0.35, 0, 0],
+	"alert": [-0.6, 0, 0.004, 0, 0, -1, -9, -5, -2, 9, 0, 0.12, -1.0, 0.0, 0, 0],
+	"walk": [0, 0, -0.004, 0, 0, 0, 5, 3, 1, -2, 0, 0.0, 0.05, 0.0, 0, 0],
+	"trot": [-0.4, 0, -0.016, 0, 0, 0, -3, -2, 0, 5, 0, 0.3, 0.0, 0.0, 0, 0],
+	"run": [0, 0, -0.05, 0, 0, 0, 5, 2, 0, -9, 0.5, 0.75, 0.35, 0.0, 0, 0],
+	"bolt": [0, 0, -0.055, 0, 0, 0, 3, 1, 0, -13, 1.5, 1.0, 0.95, 0.0, 0, 0],
+	"graze": [2.0, 0, -0.035, 0, 0, 7, 46, 22, 4, -52, 0, 0.0, 0.1, 0.15, 0, 1],
+	"flinch": [-1.5, 0, -0.03, -0.03, 3, 0, -8, -4, 0, 12, 2, 0.5, 0.9, 0.3, 0, 0],
+	"kneel": [8, 0, -0.22, 0, 0, 2, 6, 2, 0, -2, 0, 0.0, 0.5, 0.4, 1, 0]}
+## carrying you: over its pose, its neck a little up and its nose in, an ear back to you
+const CARRY := [-4.0, -2.0, 0.0, 6.0]
+## springs (each a push that settles): the trunk's nod, roll, up, on and turn; the head's nod and turn; the belly; the ears; the tail's side and lift
+const SK := [120.0, 110.0, 210.0, 120.0, 110.0, 170.0, 140.0, 300.0, 210.0, 30.0, 40.0]
+const SD := [12.0, 10.5, 15.0, 13.0, 12.0, 13.0, 11.0, 10.0, 10.0, 3.0, 4.4]
+const S_NOD := 0; const S_ROLL := 1; const S_UP := 2; const S_ON := 3; const S_TURN := 4; const S_HEAD := 5; const S_HYAW := 6; const S_BELLY := 7; const S_EAR := 8; const S_TAIL := 9; const S_LIFT := 10
+
+## its flesh, for a shot's line to meet (Animals' balls are the fight's; this only says where on the hide the wound shows and the
+## blood leaves it): the bone, the two ends at rest and how thick
+const FLESH := [[PELVIS, Vector3(0, 1.24, -0.92), Vector3(0, 1.22, -0.6), 0.27], [LOIN, Vector3(0, 1.2, -0.5), Vector3(0, 1.16, -0.18), 0.31], [CHEST, Vector3(0, 1.15, -0.05), Vector3(0, 1.16, 0.42), 0.29],
+	[NECK1, Vector3(0, 1.22, 0.56), Vector3(0, 1.4, 0.78), 0.18], [NECK2, Vector3(0, 1.42, 0.82), Vector3(0, 1.53, 1.0), 0.14], [NECK3, Vector3(0, 1.53, 1.02), Vector3(0, 1.58, 1.16), 0.13],
+	[HEAD, Vector3(0, 1.52, 1.3), Vector3(0, 1.2, 1.53), 0.1], [HUM, Vector3(0.17, 1.02, 0.62), Vector3(0.15, 0.85, 0.56), 0.11], [FORE, Vector3(0.14, 0.8, 0.585), Vector3(0.13, 0.48, 0.592), 0.055], [CAN, Vector3(0.128, 0.44, 0.592), Vector3(0.126, 0.18, 0.583), 0.036],
+	[THIGH, Vector3(0.14, 1.08, -0.82), Vector3(0.165, 0.86, -0.7), 0.15], [SHANK, Vector3(0.16, 0.82, -0.68), Vector3(0.135, 0.57, -0.84), 0.075], [META, Vector3(0.131, 0.53, -0.862), Vector3(0.131, 0.18, -0.88), 0.04]]
+
+static var _meshes: Array = []; static var _tack: Array = []
+static var _shader: Shader = null; static var _leather: Shader = null; static var _ground: Shader = null; static var _patch: PlaneMesh = null
+static var _made := 0
+static var _lp := PackedVector3Array()        # each joint from its parent's, at rest
+static var _pose := {}                        # POSES in radians
+static var _hind := PackedFloat32Array()      # the hind leg's length, hip to fetlock, by how far its stifle and hock fold (HIND_LO on, by HIND_BY)
+const HIND_LO := -0.62; const HIND_BY := 0.05; const HIND_N := 52
+static var _step_at := 0.0                    # when a hoof was last heard
+static var _hum_at := 0.0                     # ...and one at rest: blowing, tearing grass
+
+## the three meshes, near to far; and the saddle's two
+static func meshes() -> Array:
+	if _meshes.is_empty():
+		for i in 3: _meshes.push_back(load("res://art/zebra/zebra_%d.res" % i))
+	return _meshes
+static func tacks() -> Array:
+	if _tack.is_empty():
+		for i in 2: _tack.push_back(load("res://art/zebra/tack_%d.res" % i))
+	return _tack
+
+static func _ready_made() -> void:
+	if not _lp.is_empty(): return
+	for b in NB: _lp.push_back(REST[b] if PARENT[b] < 0 else (REST[b] as Vector3) - (REST[PARENT[b]] as Vector3))
+	for k: String in POSES: _pose[k] = _rad(POSES[k])
+	for i in HIND_N: var v := hind_at(HIND_LO + HIND_BY * i); _hind.push_back(sqrt(v.x * v.x + v.y * v.y))
+static func _rad(q: Array) -> PackedFloat32Array:
+	var o := PackedFloat32Array(); o.resize(NP)
+	for i in NP: o[i] = deg_to_rad(float(q[i])) if i in [NOD, ROLL, P_LOIN, P_CHEST, P_N1, P_N2, P_N3, P_HEAD, P_JAW] else float(q[i])
+	return o
+
+## the hind fetlock from the hip (y, z), the stifle folded by a and the hock by as much the other way
+static func hind_at(a: float) -> Vector2:
+	var A: Vector3 = _lp[SHANK]; var B: Vector3 = _lp[META]; var C: Vector3 = _lp[HPAST]; var c := cos(a); var s := sin(a); var h := a * (1.0 - HOCK_WITH); var c2 := cos(h); var s2 := sin(h)
+	return Vector2(A.y + B.y * c - B.z * s + C.y * c2 - C.z * s2, A.z + B.y * s + B.z * c + C.y * s2 + C.z * c2)
+## how far the stifle folds for a hind leg this long (from the table, straight between its rows)
+static func hind_fold(l: float) -> float:
+	var i := 3   # (as straight as it goes, on to well folded, each a little shorter than the last)
+	if l >= _hind[i]: return HIND_LO + HIND_BY * i
+	while i < HIND_N - 2 and _hind[i + 1] > l: i += 1
+	return HIND_LO + HIND_BY * (i + clampf((_hind[i] - l) / maxf(1e-5, _hind[i] - _hind[i + 1]), 0.0, 1.0))
+
+# =====================================================================================================================
+# the shaders
+# =====================================================================================================================
+static func shader() -> Shader:
+	if _shader == null: _shader = Shader.new(); _shader.code = BODY_SHADER % [SKIN_GLSL, Gfx.ALBEDO_GLSL, Blood.WOUND_GLSL]
+	return _shader
+static func leather() -> Shader:
+	if _leather == null: _leather = Shader.new(); _leather.code = TACK_SHADER % [SKIN_GLSL, Gfx.ALBEDO_GLSL]
+	return _leather
+
+## the bones' moves, four to a corner (as the rhino's)
+const SKIN_GLSL := """
+uniform vec4 bones[144];       // each bone's move from where it lies at rest, three rows of a matrix each
+void skin(vec4 at, vec4 by, inout vec3 p, inout vec3 n, inout vec3 t) {
+	ivec4 b = ivec4(at + 0.5) * 3; vec4 v = vec4(p, 1.0);
+	vec4 r0 = bones[b.x] * by.x; vec4 r1 = bones[b.x + 1] * by.x; vec4 r2 = bones[b.x + 2] * by.x;
+	if (by.y > 0.0) { r0 += bones[b.y] * by.y; r1 += bones[b.y + 1] * by.y; r2 += bones[b.y + 2] * by.y; }
+	if (by.z > 0.0) { r0 += bones[b.z] * by.z; r1 += bones[b.z + 1] * by.z; r2 += bones[b.z + 2] * by.z; }
+	if (by.w > 0.0) { r0 += bones[b.w] * by.w; r1 += bones[b.w + 1] * by.w; r2 += bones[b.w + 2] * by.w; }
+	p = vec3(dot(r0, v), dot(r1, v), dot(r2, v));
+	n = normalize(vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)));
+	t = normalize(vec3(dot(r0.xyz, t), dot(r1.xyz, t), dot(r2.xyz, t)));
+}
+"""
+
+const BODY_SHADER := """
+shader_type spatial;
+render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+uniform sampler2D coat_tex : filter_linear_mipmap_anisotropic, repeat_disable;   // brightness: the hairs; blue: how far the nearest stripe's edge is; red: the shade between its limbs
+uniform sampler2D tint_tex : filter_linear_mipmap_anisotropic, repeat_disable;   // the pale hair's colour (and the nose's, the muzzle's, the hooves')
+uniform sampler2D bump_tex : filter_linear_mipmap_anisotropic, repeat_disable;   // how the hide leans (r, g); wet above the middle, a dark stripe gone brown below it (b)
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform vec3 tint = vec3(1.0);
+uniform vec3 seed = vec3(0.0);     // (its own dust)
+uniform float wide = 0.0;          // its dark stripes wider (+) or narrower (-), in mm to each side
+uniform float dust = 0.3;
+uniform float breath = 0.0;        // its ribs, out (m)
+uniform vec4 blow = vec4(0.0);     // what stirs the mane: how far aside, how far back (m), when, how quick
+uniform float flash = 0.0;         // a hit's warm glow
+varying vec3 rp;
+varying vec3 rn;
+%s
+%s
+%s
+vec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), s)); }
+void vertex() {
+	rp = VERTEX; rn = NORMAL;
+	float bw = dot(cross(NORMAL, TANGENT), BINORMAL) < 0.0 ? -1.0 : 1.0;
+	vec3 p = VERTEX; vec3 n = NORMAL; vec3 t = TANGENT;
+	if (COLOR.r < 0.25) p += n * (breath * smoothstep(0.7, 0.95, p.y) * smoothstep(1.52, 1.25, p.y) * smoothstep(-0.7, -0.3, p.z) * smoothstep(0.45, 0.05, p.z));
+	else if (COLOR.r < 0.75 && COLOR.a < 0.5) {   // the mane's tips (the tail has its own bones)
+		float h = COLOR.b * COLOR.b * smoothstep(0.1, 0.35, p.z);
+		p += vec3(blow.x * sin(blow.z + p.z * 7.0) + blow.w * sin(blow.z * 2.3 + p.z * 19.0), -0.4 * blow.y, -blow.y) * h;
+	}
+	skin(CUSTOM0, CUSTOM1, p, n, t);
+	VERTEX = p; NORMAL = n; TANGENT = t; BINORMAL = cross(n, t) * bw;
+}
+void fragment() {
+	vec3 base; float rough = 0.8; float spec = 0.3; float shade = 1.0; vec3 emis = vec3(0.0);
+	if (COLOR.r < 0.25) {   // the hide, the ears, the hooves
+		vec3 k = texture(bump_tex, UV).rgb; vec2 s = k.rg * 2.0 - 1.0; s /= sqrt(max(1.0 - dot(s, s), 0.06));
+		NORMAL = normalize(NORMAL - TANGENT * s.x - BINORMAL * s.y);
+		vec3 c = texture(coat_tex, UV, -0.5).rgb; float y = dot(c, vec3(0.299, 0.587, 0.114));
+		float hair = (y - 0.50196) * 14.1667; float edge = (c.b - y) * 19.62; float ao = clamp((c.r - y) * 2.392 + 0.5, 0.0, 1.0);   // (the hairs, -1..1; mm to the stripe's edge; 0..1)
+		float px = max(length(dFdx(rp)), length(dFdy(rp))) * 1000.0; float wd = min(max(px * 0.7, 0.35) + 0.25, 4.2);   // (a pixel here, in mm: the edge as wide as it, till the picture's own smaller copies blur it as much)
+		float pale = smoothstep(-wd, wd, edge - wide + hair * 0.45);
+		float wet = clamp(k.b * 2.0 - 1.0, 0.0, 1.0); float gone = clamp(1.0 - k.b * 2.0, 0.0, 1.0); float hoof = COLOR.g;
+		vec4 nz = texture(noise_tex, vec2(rp.z + rp.x * 0.6, rp.y - rp.x * 0.45) * 0.5 + seed.xy);
+		vec3 dark = mix(vec3(0.0273, 0.0152, 0.0123), vec3(0.107, 0.0612, 0.0423), gone); vec3 light = lin(texture(tint_tex, UV).rgb) * tint;
+		base = mix(dark, light, pale) * (1.0 + 0.13 * hair);
+		float d = (smoothstep(0.75, 0.05, rp.y + (nz.g - 0.5) * 0.5) * 0.55 + smoothstep(0.5, 0.8, nz.b) * 0.3) * dust * (1.0 - wet);   // the ground's dust: up its legs, and where it has rolled
+		base = mix(base, vec3(0.34, 0.24, 0.145) * (0.55 + 0.5 * dot(base, vec3(0.3, 0.59, 0.11))), d);
+		shade = ao; base *= 0.55 + 0.45 * ao;
+		rough = mix(mix(0.72, 0.82, pale), 0.5, hoof); rough = mix(rough, 0.34, wet); spec = mix(0.28, 0.5, max(wet, hoof * 0.6));
+		BACKLIGHT = vec3(0.1, 0.045, 0.03) * COLOR.a;   // (the ears let the sun through)
+		wounds(rp, rn, hair, nz, base, rough, spec);
+	} else if (COLOR.r < 0.75) {   // hair: the mane, the tail, the ears' fringe, the lashes, the lids
+		float st = smoothstep(0.3, 0.7, COLOR.g); float h = COLOR.b; float rust = UV.y * smoothstep(0.35, 0.95, h);
+		base = mix(vec3(0.0273, 0.0152, 0.0123), vec3(0.687, 0.604, 0.479) * tint, st) * (0.62 + 0.45 * h) * (0.8 + 0.4 * UV.x);
+		base = mix(base, vec3(0.216, 0.0762, 0.0319) * (0.55 + 0.45 * st + 0.3 * UV.x), rust);
+		rough = 0.68; spec = 0.3; BACKLIGHT = base * 0.45 * (1.0 - COLOR.a);
+	} else {   // the eyes: a wide pupil lying level, a dark brown iris, darker at its rim, the wet over it
+		vec2 e = COLOR.gb * 2.0 - 1.0; float ir = length(e); float pu = length(e * vec2(0.75, 1.5)); float ray = texture(noise_tex, vec2(atan(e.y, e.x) * 0.9, ir * 0.25)).r;
+		base = mix(vec3(0.0146, 0.0072, 0.0042) * (0.6 + 0.9 * ray), vec3(0.0044, 0.003, 0.0027), smoothstep(0.45, 0.7, ir)); base = mix(vec3(0.0012), base, smoothstep(0.22, 0.3, pu));
+		rough = 0.06; spec = 0.6;
+		vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz; vec3 rf = reflect(-VIEW, NORMAL);
+		emis = vec3(0.5, 0.6, 0.72) * (0.02 + 0.4 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0)) * smoothstep(0.25, 0.8, dot(rf, up));   // (the light above it, in the wet)
+	}
+	emis += vec3(0.319, 0.1, 0.033) * flash;
+	ALBEDO = albedo_of(base); ROUGHNESS = rough; SPECULAR = spec; AO = shade; AO_LIGHT_AFFECT = 0.35; EMISSION = albedo_of(emis);
+}
+"""
+
+## the saddle, its straps and rings and the rein: each corner its own colour, and how it shines (a)
+const TACK_SHADER := """
+shader_type spatial;
+render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform float flash = 0.0;
+%s
+%s
+vec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), s)); }
+void vertex() {
+	vec3 p = VERTEX; vec3 n = NORMAL; vec3 t = TANGENT; skin(CUSTOM0, CUSTOM1, p, n, t); VERTEX = p; NORMAL = n; TANGENT = t; BINORMAL = cross(n, t);
+}
+void fragment() {
+	float metal = smoothstep(0.75, 0.9, COLOR.a); vec4 nz = texture(noise_tex, UV * 1.7); vec4 fine = texture(noise_tex, UV * 7.0);
+	vec3 base = lin(COLOR.rgb) * mix(0.82 + 0.36 * nz.g + 0.16 * (fine.r - 0.5), 1.0, metal);   // (worn leather: lighter where it is rubbed)
+	ALBEDO = albedo_of(base); METALLIC = 0.75 * metal; ROUGHNESS = mix(mix(0.72, 0.42, COLOR.a) + 0.14 * (nz.b - 0.5), 0.3, metal); SPECULAR = 0.4;
+	EMISSION = albedo_of(vec3(0.319, 0.1, 0.033) * flash);
+}
+"""
+
+# =====================================================================================================================
+# one zebra
+# =====================================================================================================================
+## the body for a zebra just built (Animals.build). lab: it stands on a clean floor (3, 3-2), not on the savanna's dust
+static func make(e, parent: Node3D, fx_, lab: bool) -> Rig:
+	_ready_made()
+	if fx_ != null: fx_.dust_ready()
+	var r := Rig.new(); r.e = e; r.fx = fx_; r.lab = lab; _made += 1; r.rng.seed = 52009 + _made * 7919
+	var rg := r.rng; r.size = rg.randf_range(0.97, 1.03)
+	r.hull = Node3D.new(); r.hull.name = "Zebra"; r.hull.position = Vector3(0, 0, OFF); r.hull.scale = Vector3.ONE * r.size; parent.add_child(r.hull)
+	var room := AABB(Vector3(-2.3, -1.0, -2.3), Vector3(4.6, 3.6, 4.6))   # (what the bones can reach, lying on its side too)
+	r.mi = MeshInstance3D.new(); r.mi.name = "ZebraBody"; r.mi.mesh = meshes()[2]; r.mi.set_meta("body", true); r.mi.custom_aabb = room
+	r.mat = ShaderMaterial.new(); r.mat.shader = shader(); var m := r.mat
+	for n: String in ["coat", "tint", "bump"]: m.set_shader_parameter(n + "_tex", load("res://art/zebra/zebra_%s.webp" % n))
+	m.set_shader_parameter("noise_tex", RaceArt.noise_tex())
+	var tone := rg.randf_range(0.8, 0.9) if lab else rg.randf_range(0.92, 1.04); var warm_ := rg.randf_range(-0.02, 0.05)   # (each a little paler or creamier; the laboratory's lamps are bright)
+	m.set_shader_parameter("tint", Vector3(tone * (1.0 + warm_ * 0.5), tone, tone * (1.0 - warm_ * 1.6)))
+	m.set_shader_parameter("seed", Vector3(rg.randf() * 10.0, rg.randf() * 10.0, rg.randf() * 10.0)); m.set_shader_parameter("wide", rg.randf_range(-1.7, 1.5))
+	m.set_shader_parameter("dust", rg.randf_range(0.0, 0.12) if lab else rg.randf_range(0.2, 0.75))
+	r.mi.material_override = m; r.hull.add_child(r.mi)
+	# its shadow is cast from the middle mesh, posed by the same bones (as the rhino's)
+	r.stand = MeshInstance3D.new(); r.stand.name = "ZebraShade"; r.stand.mesh = meshes()[2]; r.stand.custom_aabb = room
+	r.stand.material_override = m; r.stand.visible = false; r.hull.add_child(r.stand)
+	if Gfx.fplus:
+		r.mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.stand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	else: r.stand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _ground == null:
+		_ground = Shader.new(); _ground.code = RhinoArt.GROUND_SHADER.replace("0.52 + 0.3 * at[0].w, 1.3", "0.36 + 0.42 * at[0].w, 1.02").replace("vec2(0.2, 0.235)", "vec2(0.095, 0.115)"); _patch = PlaneMesh.new(); _patch.size = Vector2(3.4, 5.4)
+	r.under = MeshInstance3D.new(); r.under.name = "ZebraGround"; r.under.mesh = _patch; r.under.position = Vector3(0, 0.02, 0); r.under.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	r.umat = ShaderMaterial.new(); r.umat.shader = _ground; r.umat.render_priority = -1; r.under.material_override = r.umat; r.under.visible = false; r.hull.add_child(r.under)
+	r.setup()
+	return r
+
+## each thing a zebra is drawn with, too small to see, for a stage's first frames (Game's start, Fx.unseen, as RhinoArt.warm)
+static func warm(r: Rig) -> Array:
+	var shade := 1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1); var M := meshes(); r.saddle_up(); var seen: int = r.mi.layers
+	var what := [[M[0], r.mi, seen], [M[1], r.mi, seen], [M[2], r.mi, seen], [M[1], r.stand, shade], [M[2], r.stand, shade], [_patch, r.under, seen], [tacks()[0], r.tack, seen], [tacks()[1], r.tack, seen]]
+	if r.phone: what = what.filter(func(q: Array) -> bool: return q[0] != M[0] and q[0] != tacks()[0] and q[1] != r.stand)   # (a phone draws neither the finest nor a shadow)
+	return RhinoArt.tiny(what)
+
+class Rig:
+	var e = null   # (its Enemies.Foe)
+	var fx = null; var lab := false; var size := 1.0
+	var hull: Node3D; var mi: MeshInstance3D; var mat: ShaderMaterial; var stand: MeshInstance3D = null   # (stand: what casts its shadow)
+	var tack: MeshInstance3D = null; var tmat: ShaderMaterial = null   # the saddle and rein, from when you first get on it
+	var under: MeshInstance3D = null; var umat: ShaderMaterial = null; var spots := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])   # (the shade on the ground)
+	var rng := RandomNumberGenerator.new()   # its own: how it looks never draws on the fights' numbers
+	var lod := -1; var tick := 0; var acc := 0.0; var clock := 0.0; var fresh := true
+	var phone := false   # (drawn on a phone: Enemies.phone)
+	# the bones
+	var lp := ZebraArt._lp   # (each joint from its parent's, at rest)
+	var rot := PackedVector3Array(); var mov := PackedVector3Array(); var g: Array[Transform3D] = []; var rows := PackedVector4Array()
+	# how it goes
+	var last := Vector3.ZERO; var last_yaw := 0.0; var pace := 0.0; var fwd := 0.0; var push := 0.0; var turn := 0.0; var ph := 0.0
+	var print_at: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]; var print_yaw := PackedFloat32Array([0, 0, 0, 0]); var down := PackedFloat32Array([0, 0, 0, 0])   # (each foot's print, and how long it has stood, of a stride)
+	var air := PackedFloat32Array([0, 0, 0, 0]); var air0 := PackedFloat32Array([1, 1, 1, 1]); var from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]   # (what is left of its swing, of a stride; where it left the ground)
+	var foot: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]   # (each fetlock)
+	var heel := PackedFloat32Array([0, 0, 0, 0]); var give_ := PackedFloat32Array([0, 0, 0, 0]); var fold := PackedFloat32Array([0, 0, 0, 0]); var hang := PackedFloat32Array([0, 0, 0, 0])   # (the hoof's heel up; the pastern's lean; the knee's fold; hanging in the air)
+	var stance := PackedFloat32Array([0, 0, 0, 0]); var stance_t := 0.0   # (standing: each foot a little before or behind its place)
+	# what it is at
+	var cur := PackedFloat32Array(); var mode := "stand"; var was_bs := ""; var was_st := ""; var idle := ""; var idle_t := 0.0; var dip := 0.0; var carry := 0.0
+	var paw := -1.0; var paw_leg := 0; var paws := 0; var next_paw := 0.0; var knelt := false
+	var look := 0.0; var gaze := 0.0; var gaze_t := 0.0; var blink := -1.0; var next_blink := 1.0; var ear := PackedFloat32Array([0, 0]); var ear_to := PackedFloat32Array([0, 0]); var ear_t := 0.0
+	var swish := 0.0; var swish_side := 1.0; var next_swish := 2.0; var wind := 0.0; var lungs := 0.0; var chew := 0.0; var chewing := 0.0; var toss := 0.0; var next_toss := 6.0
+	var sx := PackedFloat32Array(); var sv := PackedFloat32Array()
+	# its wounds
+	var wound := Blood.Wounds.new()
+	# falling dead
+	var fell := -1.0; var side := 1.0; var slide := Vector3.ZERO; var slid := 0.0; var thud := false; var struck := Vector3.ZERO; var lie: Array[Vector3] = []; var lie_at: Array[Vector3] = []
+	var flash_on := false
+
+	func setup() -> void:
+		rot.resize(NB); mov.resize(NB); rows.resize(NB * 3);
+		for b in NB: g.push_back(Transform3D.IDENTITY)
+		sx.resize(SK.size()); sv.resize(SK.size()); cur = (ZebraArt._pose.stand as PackedFloat32Array).duplicate()
+		clock = rng.randf() * 20.0; ph = rng.randf(); next_blink = rng.randf_range(0.5, 4.0); next_swish = rng.randf_range(0.5, 5.0); next_paw = rng.randf_range(2.0, 7.0); next_toss = rng.randf_range(3.0, 12.0); chew = rng.randf() * TAU
+		last = e.pos; last_yaw = e.yaw; _shuffle(0.05)
+		_afresh(); _put(); _skin()
+
+	## how far off it is: 0 close, 1, 2 far; and how finely it is drawn there (a phone never its finest mesh, as the rhino's)
+	func band() -> int:
+		var s: float = e.scale
+		return 0 if e.dist < NEAR_R * s else (1 if e.dist < MID_R * s else 2)
+	func want_lod() -> int: return maxi(band(), 1 if phone else 0)
+	func _meshed() -> void:
+		var lw := want_lod()
+		if lw != lod: lod = lw; mi.mesh = ZebraArt.meshes()[lod]; stand.mesh = ZebraArt.meshes()[1 if lod == 0 else 2]
+		var on: bool = e.ridden or e.tamed
+		if on and tack == null: saddle_up()
+		if tack != null:
+			if tack.visible != on: tack.visible = on
+			if on: tack.mesh = ZebraArt.tacks()[0 if lod == 0 else 1]
+
+	## the saddle and the rein put on it (the first time you get on; it keeps them while it is yours)
+	func saddle_up() -> void:
+		if tack != null: return
+		tack = MeshInstance3D.new(); tack.name = "ZebraTack"; tack.mesh = ZebraArt.tacks()[1]; tack.custom_aabb = mi.custom_aabb; tack.layers = mi.layers; tack.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tmat = ShaderMaterial.new(); tmat.shader = ZebraArt.leather(); tmat.set_shader_parameter("noise_tex", RaceArt.noise_tex()); tack.material_override = tmat; tack.visible = false; hull.add_child(tack)
+		tmat.set_shader_parameter("bones", rows)
+
+	## what casts its shadow: the stand-in while it casts at all (Enemies.cast_shadow), its own body never (as the rhino's)
+	func shade() -> void:
+		var on: bool = e.casts == 1 and tick > 1
+		for q: MeshInstance3D in [mi, under, tack]:
+			if q != null and q.get_layer_mask_value(MoonShadow.CASTER): q.set_layer_mask_value(MoonShadow.CASTER, false)
+		var want := (1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1)) if on else 0
+		if stand.layers != want: stand.layers = want
+		if stand.visible != on: stand.visible = on
+
+	func glow(kind: String) -> void:
+		var f := kind == "flash"
+		if f != flash_on:
+			flash_on = f; mat.set_shader_parameter("flash", 1.0 if f else 0.0)
+			if tmat != null: tmat.set_shader_parameter("flash", 1.0 if f else 0.0)
+
+	## each frame it is drawn (Enemies.update): its mesh by distance, and its bones (every frame up close, every other further
+	## off, every third far off; not while it is well behind you)
+	func sync(dt: float, cam: Transform3D) -> void:
+		tick += 1; acc += dt; clock += dt
+		shade(); _meshed()
+		if tick % (band() + 1) != 0: return
+		var to: Vector3 = (e.pos as Vector3) - cam.origin
+		if to.dot(-cam.basis.z) < -4.0 and not fresh: return   # (behind you: it waits)
+		fresh = false
+		var real := acc; acc = 0.0; var st := minf(real, 0.1)
+		_go(st, real); _mind(st, cam.origin); _springs(st); _put(); _skin(); _shade_ground(0.0); wound.age(mat, st)
+
+	# ---- how it goes: the prints of its feet, and the feet in the air ----
+	## where a foot stands beside the middle at this pace: nearer the middle line the faster it goes; standing, a little out of line
+	func _under(i: int) -> Vector2:
+		var k := smoothstep(4.5, 9.5, pace); var mv := smoothstep(0.15, 1.2, pace); var s := 1.0 if i % 2 == 0 else -1.0
+		if i < 2: return Vector2(s * lerpf(0.126 - 0.014 * mv, 0.07, k), lerpf(0.583 + stance[i], 0.485, mv))
+		return Vector2(s * lerpf(0.131 - 0.014 * mv, 0.08, k), lerpf(-0.88 + stance[i], -0.86, mv))
+
+	## a new stance: which feet stand before the others, k metres
+	func _shuffle(k: float) -> void:
+		var s := 1.0 if stance[0] < stance[1] else -1.0
+		stance[0] = s * k * rng.randf_range(0.7, 1.1); stance[1] = -s * k * rng.randf_range(0.6, 1.0)
+		var h := minf(k, 0.09) * rng.randf_range(0.5, 1.0) * (1.0 if rng.randf() < 0.5 else -1.0); stance[2] = h; stance[3] = -h
+
+	func _to_world(p: Vector3) -> Vector3:
+		var es: float = e.scale; var c := cos(last_yaw); var s := sin(last_yaw); var x := p.x * size * es; var z := (p.z * size + OFF) * es
+		return Vector3(last.x + x * c + z * s, last.y + p.y * size * es, last.z - x * s + z * c)
+	func _to_own(p: Vector3) -> Vector3:
+		var es: float = e.scale; var c := cos(last_yaw); var s := sin(last_yaw); var d := (p - last) / es
+		return Vector3(d.x * c - d.z * s, d.y, d.x * s + d.z * c - OFF) / size
+	func _way_own(d: Vector3) -> Vector3:
+		var c := cos(last_yaw); var s := sin(last_yaw); return Vector3(d.x * c - d.z * s, d.y, d.x * s + d.z * c)
+
+	## all four feet put down where it stands (just made, moved in one go, or not seen for a while)
+	func _afresh() -> void:
+		for i in 4:
+			var u := _under(i); print_at[i] = _to_world(Vector3(u.x, 0.0, u.y)); print_yaw[i] = last_yaw; air[i] = 0.0; down[i] = 0.0
+			foot[i] = Vector3(u.x, ANKLE, u.y); heel[i] = 0.0; give_[i] = 0.0; fold[i] = 0.0; hang[i] = 0.0
+
+	func _go(dt: float, real: float) -> void:
+		var p: Vector3 = e.pos; var yaw: float = float(e.yaw) + float(e.yaw_off); var sc: float = float(e.scale) * size
+		var d := p - last; var dy := wrapf(yaw - last_yaw, -PI, PI); last = p; last_yaw = yaw
+		var c := cos(yaw); var s := sin(yaw); var r := maxf(real, 0.001) * sc
+		var vf := (d.x * s + d.z * c) / r; var vl := (d.x * c - d.z * s) / r; var sp := sqrt(vf * vf + vl * vl); var w := dy / maxf(real, 0.001)
+		if real > 0.4 or d.length_squared() > 9.0 or sp > 40.0:   # (moved in one go, or unseen a while)
+			pace = 0.0 if sp > 40.0 else sp; fwd = 0.0 if sp > 40.0 else vf; push = 0.0; turn = 0.0; _afresh(); return
+		pace = lerpf(pace, sp, 1.0 - exp(-dt * (16.0 if sp > pace else 9.0)))
+		if fwd > 5.0 and vf < fwd * 0.4: _pull_up(clampf((fwd - vf) / 13.0, 0.0, 1.0))   # (stopped in its tracks)
+		var f0 := fwd; fwd = lerpf(fwd, vf, 1.0 - exp(-dt * 16.0)); push = lerpf(push, (fwd - f0) / maxf(dt, 0.001), 1.0 - exp(-dt * 14.0)); turn = lerpf(turn, w, 1.0 - exp(-dt * 8.0))
+		# its pace: the row of PACE it is at
+		var k := 0
+		while k < PACE.size() - 2 and float(PACE[k + 1][0]) < pace: k += 1
+		var A: Array = PACE[k]; var B: Array = PACE[k + 1]; var t := clampf((pace - float(A[0])) / (float(B[0]) - float(A[0])), 0.0, 1.0)
+		var reach := lerpf(A[1], B[1], t); var share := lerpf(A[2], B[2], t); var stride := reach / share
+		var go := sp + absf(w) * 0.75; var moving := go > 0.1; var dph := go * dt / stride if moving else 0.0
+		if not moving:   # standing: a foot left out of its place steps back under it
+			for i in 4:
+				if air[i] > 0.0: dph = dt / 1.35; break
+				var u := _under(i); var q := _to_own(print_at[i])
+				if Vector2(q.x - u.x, q.z - u.y).length() > 0.07: dph = dt / 1.35; break
+		ph = fposmod(ph + dph, 1.0)
+		var walk := 1.0 - smoothstep(1.7, 3.0, pace); var gal := smoothstep(5.2, 7.4, pace); var trot := 1.0 - walk - gal
+		var lead := reach / (2.0 * maxf(go, 0.3))   # (half of how long a foot stands: it lands so far ahead)
+		for i in 4:
+			var hind := i > 1; var kind := 1 if hind else 0; var u := _under(i); var co: Vector2 = COFFIN[kind]; var toe: float = TOE[kind]
+			var land := Vector3(u.x + (vl + w * u.y) * lead, 0.0, u.y + (vf - w * u.x) * lead)
+			if cur[KNEEL] > 0.03 and not hind:   # down on its knees: the forefeet folded back under it
+				var kn := smoothstep(0.0, 0.85, cur[KNEEL]); var at := Vector3(u.x, ANKLE, u.y).lerp(Vector3(u.x * 0.98, 0.075, u.y - 0.36), kn); at.y += 0.1 * sin(PI * kn)
+				foot[i] = foot[i].lerp(at, 1.0 - exp(-dt * 26.0)); fold[i] = 1.75 * kn; hang[i] = kn; heel[i] = 0.0; give_[i] = 0.0; air[i] = 0.0; down[i] = 0.0; print_at[i] = _to_world(Vector3(foot[i].x, 0.0, foot[i].z)); print_yaw[i] = yaw
+				if kn > 0.9 and not knelt: knelt = true; _tread(i, 0.6)
+				continue
+			if not hind: knelt = false
+			if air[i] <= 0.0:
+				var own := _to_own(print_at[i]); down[i] += dph
+				var off := Vector2(own.x - u.x, own.z - u.y); var pr := fposmod(ph - lerpf(A[3 + i], B[3 + i], t), 1.0)
+				var due := pr >= share and pr < 0.97 and down[i] > share * 0.45 and (moving or off.length() > 0.055)
+				if due or off.length() > reach * 0.68:
+					air[i] = clampf(1.0 - pr, 0.12, 1.0) if due else maxf(0.12, (1.0 - share) * 0.7); air0[i] = air[i]; from[i] = foot[i]
+				else:   # standing: over its flat sole, the pastern giving under its weight, then up over the toe as the leg goes behind
+					var st := clampf(down[i] / maxf(share, 0.05), 0.0, 1.0) if moving else 0.0
+					var a := smoothstep(0.58, 1.0, st) * lerpf(0.75, 1.15, gal) * clampf((u.y - own.z) / (reach * 0.4), 0.0, 1.0)
+					a -= (1.0 - smoothstep(0.0, 0.12, st)) * 0.08 * clampf(pace / 3.0, 0.0, 1.0) if moving else 0.0
+					var load_ := pow(maxf(0.0, sin(PI * clampf(st * 1.15, 0.0, 1.0))), 0.8) * (0.1 * walk + 0.32 * trot + 0.52 * gal) if moving else 0.0
+					_stand(i, own, a, -load_ + a * 0.8 + 0.18 * smoothstep(0.7, 1.0, st) * clampf(pace, 0.0, 1.0), co, toe); fold[i] = 0.0; hang[i] = 0.0
+					continue
+			# in the air: on from where it left the ground, forward under the body, reaching out, and back to meet the ground
+			air[i] -= maxf(dph, dt * 0.7)
+			var q := clampf(1.0 - air[i] / air0[i], 0.0, 1.0)
+			var h: float = SWING_H[kind][0] * walk + SWING_H[kind][1] * trot + SWING_H[kind][2] * gal; var fo: float = FOLD[0] * walk + FOLD[1] * trot + FOLD[2] * gal
+			if not moving: h *= 0.55; fo *= 0.6
+			var back := minf(sp * air0[i] * stride / maxf(go, 0.3), 2.4) * signf(vf) if moving else 0.0
+			var q2 := q * q; var q3 := q2 * q
+			var h1 := 3.0 * q2 - 2.0 * q3; var m0 := (q3 - 2.0 * q2 + q) * -back * 0.42; var m1 := (q3 - q2) * -back * 0.5
+			var lift := sin(PI * pow(q, 0.8))
+			foot[i] = Vector3(lerpf(from[i].x, land.x, h1), lerpf(from[i].y, ANKLE + 0.008, h1) + h * lift, lerpf(from[i].z, land.z, h1) + m0 + m1)
+			fold[i] = fo * pow(maxf(0.0, sin(PI * pow(q, 0.72))), 1.25)
+			hang[i] = smoothstep(0.0, 0.16, q) * (1.0 - smoothstep(0.7, 1.0, q)); heel[i] = lerpf(heel[i], -0.08, smoothstep(0.5, 1.0, q)) if q > 0.5 else heel[i]; give_[i] = lerpf(give_[i], 0.0, smoothstep(0.4, 1.0, q))
+			if air[i] <= 0.0:   # down
+				air[i] = 0.0; down[i] = 0.0; print_at[i] = _to_world(Vector3(foot[i].x, 0.0, foot[i].z)); print_yaw[i] = yaw
+				_tread(i, clampf(pace / 10.0, 0.0, 1.0))
+		if paw >= 0.0: _paw(dt)
+
+	## a foot on the ground at own: the hoof's heel a up over its toe, the pastern leaning by b; and so where its fetlock is
+	func _stand(i: int, own: Vector3, a: float, b: float, co: Vector2, toe: float) -> void:
+		var ca := cos(a); var sa := sin(a); var jy := SOLE; var jz := own.z + co.y
+		if a > 0.0: jy = SOLE * ca + toe * sa; jz = own.z + co.y + toe + SOLE * sa - toe * ca
+		var cb := cos(b); var sb := sin(b)
+		foot[i] = Vector3(own.x, maxf(0.0, own.y) + jy - co.x * cb + co.y * sb, jz - co.x * sb - co.y * cb); heel[i] = a; give_[i] = b
+
+	## stopped dead out of a run: its hindquarters come under it, its head goes up and its weight on past its feet
+	func _pull_up(k: float) -> void:
+		sv[S_ON] += 1.5 * k; sv[S_NOD] += 1.1 * k; sv[S_HEAD] -= 3.6 * k; sv[S_EAR] -= 3.0 * k; sv[S_LIFT] += 5.0 * k; fwd *= 0.3
+		if fx != null and k > 0.5 and e.dist < 40.0:
+			for j in 6: _dust(_to_world(Vector3(rng.randf_range(-0.25, 0.25), 0.05, rng.randf_range(-0.9, 0.9))), Vector3(rng.randf_range(-0.7, 0.7), rng.randf_range(0.4, 1.1), rng.randf_range(1.0, 3.4)), 0.8)
+
+	## a forefoot striking at the ground, impatient: up and forward, down, back along it, and home
+	func _paw(dt: float) -> void:
+		paw += dt / 0.62; var i := paw_leg; var u := _under(i)
+		if air[i] > 0.0 or pace > 1.0 or mode in ["run", "bolt", "flinch", "graze"]: paw = -1.0; return
+		if paw >= 1.0:
+			paw = -1.0; heel[i] = 0.0; hang[i] = 0.0; fold[i] = 0.0; give_[i] = 0.0; paws -= 1
+			if paws > 0: paw = 0.0
+			return
+		var t := paw; var z := 0.0; var y := 0.0; var fo := 0.0; var ha := 0.0
+		if t < 0.42: var a := smoothstep(0.0, 0.42, t); z = 0.2 * a; y = 0.2 * sin(PI * a * 0.62); fo = 1.25 * sin(PI * a * 0.66); ha = sin(PI * a * 0.8)
+		elif t < 0.72:
+			var c := (t - 0.42) / 0.3; z = lerpf(0.2, -0.2, c * c); y = 0.186 * (1.0 - smoothstep(0.0, 0.3, c)); fo = 1.1 * (1.0 - smoothstep(0.0, 0.3, c)); ha = 0.5 * (1.0 - smoothstep(0.0, 0.3, c))
+			if c > 0.3 and fx != null and rng.randf() < dt * 14.0: _dust(_to_world(Vector3(u.x, 0.03, u.y + z + 0.05)), Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(0.3, 0.9), -rng.randf_range(0.8, 1.8)), 0.5)
+		else: var h := (t - 0.72) / 0.28; z = lerpf(-0.2, 0.0, smoothstep(0.0, 1.0, h)); y = 0.09 * sin(PI * h); fo = 0.6 * sin(PI * h); ha = sin(PI * h)
+		_stand(i, Vector3(u.x, 0.0, u.y + z), 0.0, 0.0, COFFIN[0], TOE[0]); foot[i].y += y; fold[i] = fo; hang[i] = ha
+
+	## a foot come down: its dust, and the sound of it
+	func _tread(i: int, k: float) -> void:
+		sv[S_UP] -= 0.07 * k; sv[S_BELLY] -= 0.5 * k; sv[S_EAR] -= 1.3 * k
+		if e.dist > (34.0 if k > 0.5 else 20.0): return
+		var at := _to_world(Vector3(foot[i].x, 0.03, foot[i].z + 0.05))
+		if fx != null and k > 0.3:
+			var drawn := 0.36 * maxf(fwd, 0.0); var herd := 1.0 if fx.dust_live() < 170 else 0.4   # (many at once: each throws up less)
+			for j in maxi(1, int((0.6 + 3.2 * k) * herd * (1.0 if lod == 0 else 0.6))): _dust(at + Vector3(rng.randf_range(-0.06, 0.06), 0.0, rng.randf_range(-0.06, 0.06)), Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(0.3, 1.0) * k, rng.randf_range(-0.8, 0.4) + rng.randf() * drawn), 0.62 * k)
+		ZebraArt.tread("zebra_clop" if lab else "zebra_step", clampf(0.16 + 0.84 * k, 0.0, 1.0) * (0.75 if e.ridden else 1.0), at)
+
+	## a puff of the ground thrown up (as the rhino's, less of it)
+	func _dust(at: Vector3, own_v: Vector3, k: float) -> void:
+		var c := cos(last_yaw); var s := sin(last_yaw); var v := Vector3(own_v.x * c + own_v.z * s, own_v.y, -own_v.x * s + own_v.z * c); var a := rng.randf_range(0.86, 1.0)
+		if lab: fx.dust(at, v * 0.6, rng.randf_range(0.35, 0.7), 0.1, rng.randf_range(0.35, 0.6) * k, Color(0.72 * a, 0.72 * a, 0.7 * a, 0.13), rng.randf() * TAU)
+		else: fx.dust(at, v, rng.randf_range(0.8, 1.5), 0.2, rng.randf_range(1.1, 2.0) * minf(k, 1.2), Color(0.8 * a, 0.67 * a, 0.48 * a, 0.32), rng.randf() * TAU, -0.12)
+
+	# ---- what it is at ----
+	## what the fight has it doing, as a pose to go to and how quickly
+	func _mind(dt: float, eye: Vector3) -> void:
+		var bs: String = e.bs; var st: String = e.state; var near: float = e.dist; var see := 0.0; var rate := 5.0
+		var by := "run" if pace > 5.6 else ("trot" if pace > 2.3 else ("walk" if pace > 0.35 else "stand")); var m := by; var still := by == "stand"; var left := 9.0   # (left: how much longer it stays at it)
+		if e.caged: see = 1.0 if near < 16.0 else 0.0
+		elif e.release_t > 0.0: m = "alert"; see = 0.8; rate = 7.0
+		elif e.ridden: see = 0.0
+		elif e.fury or e.tamed:
+			if bs == "flee": m = "bolt" if pace > 3.0 else "alert"; rate = 9.0
+			elif bs in ["graze", "mgraze"]: left = e.bt
+			see = 0.5 if near < 7.0 else 0.0
+		else:
+			if st == "flee": m = "bolt" if pace > 3.0 else "alert"; rate = 9.0
+			else: left = e.graze if e.graze > 0.0 else 1.0; see = 0.7 if near < 13.0 else 0.0
+		# standing about: head down to graze, looking up, half asleep; its feet shifted now and then
+		idle_t -= dt
+		if still and m == "stand":
+			if was_bs != bs or was_st != st or idle == "" or idle_t <= 0.0:
+				var r := rng.randf(); var calm: bool = not e.caged and not e.ridden and see < 0.6
+				idle = ("graze" if r < 0.72 else ("stand" if r < 0.92 else "alert")) if calm and left > 1.3 else ("stand" if r < 0.6 else ("alert" if r < 0.85 or near < 12.0 else "doze"))
+				idle_t = rng.randf_range(4.5, 11.0) if idle == "graze" else rng.randf_range(2.0, 5.5)
+			m = idle
+			if m == "graze" and left < 0.55: m = "stand"   # (its head up again before it goes)
+			if see > 0.6 and m in ["stand", "doze"]: m = "alert"
+			rate = 3.4 if m == "graze" or cur[GRAZE] > 0.3 else 4.5
+			stance_t -= dt
+			if stance_t <= 0.0: stance_t = rng.randf_range(2.6, 6.5); _shuffle(0.15 if m == "graze" else 0.05)
+		elif not still: idle = ""; stance_t = minf(stance_t, 0.2)
+		if e.kneel_t > 0.0: m = "kneel"; rate = 11.0
+		if e.hold_t > 0.0: m = "flinch"; rate = 11.0
+		if was_bs != "flee" and bs == "flee" or was_st != "flee" and st == "flee": sv[S_NOD] -= 1.2; sv[S_UP] -= 0.5; sv[S_LIFT] += 6.0; sv[S_EAR] += 4.0   # (it gathers itself and goes)
+		was_bs = bs; was_st = st; mode = m
+		if m in ["stand", "alert"] and paw < 0.0 and pace < 0.2 and (e.caged or e.release_t > 0.0 or e.ridden):
+			next_paw -= dt * (4.0 if e.release_t > 0.0 else 1.0)
+			if next_paw <= 0.0: next_paw = rng.randf_range(5.0, 14.0); paw = 0.0; paw_leg = rng.randi() % 2; paws = rng.randi_range(1, 3)
+		var P: PackedFloat32Array = ZebraArt._pose[m]; var k := 1.0 - exp(-dt * rate)
+		for i in NP: cur[i] += (P[i] - cur[i]) * k
+		carry = lerpf(carry, 1.0 if e.ridden else 0.0, 1.0 - exp(-dt * 4.0))
+		# its nose at the ground: the neck gives till it is there, however the ground and its feet lie
+		if cur[GRAZE] > 0.02: dip = clampf(dip + (_nose_y() - (0.035 + 0.03 * maxf(0.0, sin(clock * 0.9)))) * cur[GRAZE] * minf(1.0, dt * 9.0) * 1.1, -0.5, 0.7)
+		dip *= 1.0 - (1.0 - cur[GRAZE]) * (1.0 - exp(-dt * 6.0))
+		# where it looks: at you once it minds you, else about
+		gaze_t -= dt
+		if gaze_t <= 0.0: gaze_t = rng.randf_range(1.4, 4.5); gaze = rng.randf_range(-0.75, 0.75) if m in ["stand", "alert"] else rng.randf_range(-0.12, 0.12)
+		var to := eye - last; var want := gaze
+		if see > 0.0: want = lerpf(gaze, clampf(wrapf(atan2(to.x, to.z) - last_yaw, -PI, PI), -1.15, 1.15), see)
+		if m in ["run", "bolt", "trot", "kneel"] or e.ridden: want = clampf(turn * 0.16, -0.4, 0.4) + (0.0 if pace > 0.4 else gaze * 0.4)
+		if m == "graze": want = 0.24 * sin(clock * 0.43)
+		look = lerpf(look, want, 1.0 - exp(-dt * (2.6 if m != "alert" else 4.0)))
+		# chewing; blinking; the ears turning about; the tail at the flies; now and then the head shaken
+		if m == "graze" and e.dist < 11.0 and cur[GRAZE] > 0.8 and fmod(chew, TAU * 4.0) + dt * 8.2 >= TAU * 4.0: ZebraArt.murmur("zebra_browse", 0.75, _to_world(g[HEAD].origin))   # (every other pull at the grass)
+		chew += dt * 8.2; chewing = lerpf(chewing, 1.0 if m == "graze" or (m in ["stand", "doze"] and sin(clock * 0.31) > 0.1) else 0.0, 1.0 - exp(-dt * 3.0))
+		next_blink -= dt
+		if next_blink <= 0.0: next_blink = rng.randf_range(1.4, 5.0); blink = 0.0
+		if blink >= 0.0: blink += dt / 0.19; blink = -1.0 if blink >= 1.0 else blink
+		ear_t -= dt
+		if ear_t <= 0.0: ear_t = rng.randf_range(0.3, 1.9); var j := rng.randi() % 2; ear_to[j] = rng.randf_range(-0.8, 0.5); ear_to[1 - j] = lerpf(ear_to[1 - j], ear_to[j], 0.3)
+		for j in 2: ear[j] = lerpf(ear[j], ear_to[j] * (1.0 - 0.8 * absf(cur[P_EAR])) - (0.7 * carry if (int(clock * 0.27) + j) % 3 == 0 else 0.0), 1.0 - exp(-dt * 11.0))
+		next_swish -= dt
+		if next_swish <= 0.0: next_swish = rng.randf_range(0.9, 3.6) if rng.randf() < 0.75 else rng.randf_range(4.0, 9.0); swish = 1.0; swish_side = -swish_side
+		swish = maxf(0.0, swish - dt * 1.25)
+		next_toss -= dt
+		if next_toss <= 0.0: next_toss = rng.randf_range(7.0, 20.0); toss = 1.0 if m in ["stand", "alert", "doze"] else 0.0; if toss > 0.0 and e.dist < 16.0: ZebraArt.murmur("zebra_blow", 0.8, _to_world(g[HEAD].origin))
+		toss = maxf(0.0, toss - dt * 1.5)
+		# its breath: slow at rest, deep and quick after a run
+		wind = lerpf(wind, clampf(pace / 10.0, 0.0, 1.0), 1.0 - exp(-dt * (1.2 if pace > 3.0 else 0.22))); lungs += dt * lerpf(1.9, 8.5, wind)
+
+	func _nose_y() -> float:
+		var y := 9.0; var h: Transform3D = g[HEAD]
+		for q: Vector3 in NOSE: y = minf(y, (h * (q - (REST[HEAD] as Vector3))).y)
+		return y
+
+	func _springs(dt: float) -> void:
+		var n := int(ceil(dt / 0.017)); var h := dt / maxf(1.0, n)
+		var push_n := clampf(-push * 0.0042, -0.085, 0.07); var lean := clampf(-turn * pace * 0.014, -0.17, 0.17)   # (setting off lifts the forehand, braking drops it; leaning into a turn)
+		for k in n:
+			for i in SK.size():
+				var to := push_n if i == S_NOD else (lean if i == S_ROLL else 0.0)
+				sv[i] += (SK[i] * (to - sx[i]) - SD[i] * sv[i]) * h; sx[i] += sv[i] * h
+
+	# ---- the bones ----
+	func _b(b: int) -> void:
+		g[b] = g[PARENT[b]] * Transform3D(Basis.from_euler(rot[b], EULER_ORDER_ZYX), lp[b] + mov[b])
+
+	func _put() -> void:
+		var walk := smoothstep(0.15, 0.7, pace) * (1.0 - smoothstep(1.7, 3.0, pace)); var gal := smoothstep(5.2, 7.4, pace); var trot := smoothstep(1.7, 3.0, pace) * (1.0 - gal)
+		var a := TAU * ph; var br := sin(lungs)
+		# the walk: twice up and down a stride, the hips swinging; the trot: up between its two beats; the gallop: down on its hind
+		# feet with the forehand up, over onto the forefeet, and all four gathered under it in the air
+		var nod := cur[NOD] + sx[S_NOD] + gal * -0.062 * cos(a - 0.1) + trot * 0.007 * sin(2.0 * a)
+		var up := cur[UP] + sx[S_UP] + walk * 0.008 * cos(2.0 * (a - 0.95)) + trot * -0.022 * cos(2.0 * (a - 0.72)) + gal * -0.042 * cos(a - 0.35) + 0.0015 * br
+		var roll := cur[ROLL] + sx[S_ROLL] + walk * 0.02 * sin(a + 0.4) + trot * 0.01 * sin(a)
+		var yaw := sx[S_TURN] + walk * 0.026 * sin(a) + gal * 0.012 * sin(a)
+		var bend := gal * cos(a - 4.6)   # (+ gathered, the hind feet reaching in under it; - stretched out)
+		if mode == "flinch": roll += 0.02 * sin(clock * 21.0)
+		var B := Basis.from_euler(Vector3(nod, yaw, roll), EULER_ORDER_YXZ)
+		var root := Transform3D(B, MIDDLE + Vector3(walk * 0.012 * sin(a + 0.4), up, cur[ON] + sx[S_ON]) - B * MIDDLE)
+		g[PELVIS] = root * Transform3D(Basis(Vector3.RIGHT, -0.10 * bend), REST[PELVIS])
+		rot[LOIN] = Vector3(cur[P_LOIN] + 0.12 * bend, walk * -0.026 * sin(a), walk * -0.03 * sin(a + 0.4)); rot[CHEST] = Vector3(cur[P_CHEST] + 0.07 * bend, walk * -0.022 * sin(a), walk * -0.008 * sin(a + 0.4)); _b(LOIN); _b(CHEST)
+		# the neck and head: what the trunk does is mostly taken back, so the head goes on level, but for the nod of each pace
+		var give := (nod + rot[LOIN].x + rot[CHEST].x - 0.1 * bend - cur[NOD] - cur[P_LOIN] - cur[P_CHEST]) * -0.75
+		var bob := walk * 0.05 * cos(2.0 * (a - 1.1)) + trot * 0.018 * cos(2.0 * (a - 0.9)) + gal * 0.075 * cos(a - 2.6)
+		var shake := toss * toss * sin(clock * 24.0) * 0.16; var tug := chewing * cur[GRAZE] * 0.02 * sin(chew * 0.5); var calm := 1.0 - cur[GRAZE]
+		rot[NECK1] = Vector3(cur[P_N1] + deg_to_rad(CARRY[0]) * carry * calm + give * 0.42 + bob * 0.45 + sx[S_HEAD] * 0.3 + 0.004 * br + dip * 0.5, look * 0.24 + sx[S_HYAW] * 0.25 - yaw * 0.5, 0.0)
+		rot[NECK2] = Vector3(cur[P_N2] + deg_to_rad(CARRY[1]) * carry * calm + give * 0.28 + bob * 0.25 + sx[S_HEAD] * 0.25 + dip * 0.3, look * 0.24 + sx[S_HYAW] * 0.25, shake * 0.2)
+		rot[NECK3] = Vector3(cur[P_N3] + give * 0.18 + bob * 0.15 + sx[S_HEAD] * 0.2 + dip * 0.2, look * 0.26 + sx[S_HYAW] * 0.25 + shake * 0.3, shake * 0.4)
+		rot[HEAD] = Vector3(cur[P_HEAD] + deg_to_rad(CARRY[3]) * carry * calm + give * 0.12 + bob * 0.15 + sx[S_HEAD] * 0.3 - dip * 0.35 + tug, look * 0.26 * calm + sx[S_HYAW] * 0.25 + shake * 0.6, shake * 0.8 - roll * 0.7)
+		rot[JAW] = Vector3(clampf(cur[P_JAW] + chewing * 0.035 * (1.0 + sin(chew)) + 0.015 * wind * (1.0 + br), 0.0, 0.16), 0.0, chewing * 0.03 * sin(chew + 0.8))
+		for b in [NECK1, NECK2, NECK3, HEAD]: _b(b)
+		if cur[GRAZE] < 0.98:   # (its nose never into the ground: the neck gives as much as it must)
+			var under_ := 0.0; var h: Transform3D = g[HEAD]
+			for q: Vector3 in NOSE:
+				var w := h * (q - (REST[HEAD] as Vector3)); var deep := 0.025 - w.y
+				if deep > 0.0: under_ = maxf(under_, deep / maxf(0.4, w.z - g[NECK1].origin.z))
+			if under_ > 0.0: rot[NECK1].x -= under_ * 1.04; _b(NECK1); _b(NECK2); _b(NECK3); _b(HEAD)
+		_b(JAW)
+		rot[BELLY] = Vector3(sx[S_BELLY] * 0.4, 0.0, clampf(-sx[S_ROLL] * 0.5, -0.08, 0.08)); mov[BELLY] = Vector3(0.0, clampf(sx[S_BELLY], -0.04, 0.04), 0.0); _b(BELLY)
+		_tail(a, walk + trot, gal); _face()
+		for i in 4: _leg(i)
+
+	func _tail(a: float, trot: float, gal: float) -> void:
+		var up := cur[P_TAIL]; var fl := swish * swish * (3.0 - 2.0 * swish); var lift := sx[S_LIFT]
+		var sw := sx[S_TAIL] + 0.05 * sin(clock * 1.25) + trot * 0.09 * sin(a) + gal * 0.12 * sin(a)
+		for j in 5:   # (hanging, it follows the rump and swings at the flies, each length of it after the one above; at a run it streams out behind)
+			var late := float(j) * 0.55; var w := fl * swish_side * sin((1.0 - swish) * 8.6 - late) * lerpf(0.34, 0.5, j / 4.0); var hangs := 1.0 - 0.6 * up
+			rot[TAIL + j] = Vector3([0.62, 0.42, 0.22, 0.04, -0.12][j] * up + lift * 0.12 + gal * 0.09 * cos(a - 0.6 - late * 1.2) + absf(w) * 0.12, (sw * 0.25 + w * 0.35) * up, (sw * 0.32 + w) * hangs); _b(TAIL + j)
+
+	func _face() -> void:
+		var bk := maxf(cur[P_EAR], 0.0); var fw := maxf(-cur[P_EAR], 0.0); var shut := cur[P_LID]
+		if blink >= 0.0: shut = maxf(shut, sin(PI * blink))
+		for j in 2:
+			var s := 1.0 if j == 0 else -1.0; var b := EAR + RIGHT * j
+			# (pricked: turned to the front; back: laid along the neck, its mouth turned out)
+			rot[b] = Vector3(-0.95 * bk + 0.12 * fw + sx[S_EAR] * 0.1, s * (0.75 * bk - 0.28 * fw - ear[j] * 1.1), s * (-0.1 * fw + 0.12 * bk + sx[S_EAR] * 0.05)); _b(b)
+			var l := LID + RIGHT * j
+			g[l] = g[HEAD] * Transform3D(Basis(LID_AX * Vector3(1.0, s, s), LID_SHUT * shut), lp[l])
+
+	## one leg: from its top joint to where its fetlock is (foot[i], in the body's frame). The foreleg's elbow bends as the
+	## distance asks and its knee is folded by the step; the hind leg's stifle and hock fold together, as far as the distance asks
+	func _leg(i: int) -> void:
+		var hind := i >= 2; var o := RIGHT * (i % 2); var F := foot[i]; var low: int; var pas: int; var hoof: int
+		if hind:
+			low = META + o; pas = HPAST + o; hoof = HHOOF + o; var top := THIGH + o
+			var d := g[PELVIS].affine_inverse() * F - lp[top]; var rx := lp[SHANK + o].x + lp[low].x + lp[pas].x; var dx := d.x - rx; var y := -sqrt(d.y * d.y + dx * dx)
+			var fo := ZebraArt.hind_fold(sqrt(y * y + d.z * d.z)); var v := ZebraArt.hind_at(fo)
+			rot[top] = Vector3(wrapf(atan2(d.z, y) - atan2(v.y, v.x), -PI, PI), 0.0, atan2(dx, -d.y)); rot[SHANK + o] = Vector3(fo, 0.0, 0.0); rot[STIF + o] = Vector3(fo * 0.5, 0.0, 0.0)
+			rot[low] = Vector3(-fo * HOCK_WITH, 0.0, 0.0); rot[HOCK + o] = Vector3(-fo * HOCK_WITH * 0.5, 0.0, 0.0)
+			_b(top); _b(STIF + o); _b(SHANK + o); _b(HOCK + o); _b(low)
+		else:
+			low = CAN + o; pas = PAST + o; hoof = HOOF + o; var top := HUM + o; var mid := FORE + o; var k := fold[i]
+			var sc := SCAP + o; var z := F.z - 0.52   # the shoulder blade swings with the leg, and rides up over a foot that stands
+			rot[sc] = Vector3(clampf(-z * 0.52, -0.26, 0.26), 0.0, 0.0); mov[sc] = Vector3(0.0, (0.016 * (1.0 - hang[i]) - 0.01 * hang[i]) * clampf(pace, 0.0, 1.0), 0.0); _b(sc)
+			var d := g[sc].affine_inverse() * F - lp[top] - mov[top]; var A: Vector3 = lp[mid]; var Bv: Vector3 = lp[low]; var C: Vector3 = lp[pas]
+			var rx := A.x + Bv.x + C.x; var dx := d.x - rx; var y := -sqrt(d.y * d.y + dx * dx); var z2 := d.z
+			var ck := cos(k); var sk := sin(k); var by := Bv.y + C.y * ck - C.z * sk; var bz := Bv.z + C.y * sk + C.z * ck
+			var l1 := sqrt(A.y * A.y + A.z * A.z); var l2 := sqrt(by * by + bz * bz); var t := clampf(sqrt(y * y + z2 * z2), absf(l1 - l2) + 0.02, (l1 + l2) * 0.9985)
+			var gam := -acos(clampf((t * t - l1 * l1 - l2 * l2) / (2.0 * l1 * l2), -1.0, 1.0)); var th2 := wrapf(atan2(A.z, A.y) + gam - atan2(bz, by), -PI, PI)
+			var c2 := cos(th2); var s2 := sin(th2); var ey := A.y + by * c2 - bz * s2; var ez := A.z + by * s2 + bz * c2
+			rot[top] = Vector3(wrapf(atan2(z2, y) - atan2(ez, ey), -PI, PI), 0.0, atan2(dx, -d.y)); rot[mid] = Vector3(th2, 0.0, 0.0); rot[ELB + o] = Vector3(th2 * 0.5, 0.0, 0.0); rot[low] = Vector3(k, 0.0, 0.0); rot[CAR + o] = Vector3(k * 0.5, 0.0, 0.0)
+			_b(top); _b(ELB + o); _b(mid); _b(CAR + o); _b(low)
+		# the foot: its hoof flat on the ground as it stands (rolling up over its toe), pastern and hoof folded back in the air
+		var bb := g[low].basis; var lean := atan2(-bb.z.y, bb.z.z); var turned := clampf(wrapf(print_yaw[i] - last_yaw, -PI, PI), -0.5, 0.5) if air[i] <= 0.0 else 0.0
+		var ha := hang[i]; var run := clampf(pace / 8.0, 0.0, 1.0); var kn: float = 0.0 if hind else cur[KNEEL]
+		rot[pas] = Vector3(lerpf(wrapf(give_[i] - lean, -PI, PI), lerpf(0.45 + 0.35 * run, -0.25, kn), ha), turned, 0.0); _b(pas)
+		rot[hoof] = Vector3(lerpf(heel[i] - give_[i], 0.32 + 0.2 * run, ha), 0.0, 0.0); _b(hoof)
+
+	## the bones' matrices out to the shaders, and the bullets' ball for its head to where the head is
+	func _skin() -> void:
+		for b in NB:
+			var q: Transform3D = g[b]; var bs := q.basis; var X := bs.x; var Y := bs.y; var Z := bs.z; var o := q.origin - bs * (REST[b] as Vector3); var k := b * 3
+			rows[k] = Vector4(X.x, Y.x, Z.x, o.x); rows[k + 1] = Vector4(X.y, Y.y, Z.y, o.y); rows[k + 2] = Vector4(X.z, Y.z, Z.z, o.z)
+		mat.set_shader_parameter("bones", rows)
+		if tack != null and tack.visible: tmat.set_shader_parameter("bones", rows)
+		mat.set_shader_parameter("breath", lerpf(0.005, 0.013, wind) * (0.5 + 0.5 * sin(lungs)) if fell < 0.0 else 0.0)
+		var fast := clampf(pace / 12.0, 0.0, 1.0); mat.set_shader_parameter("blow", Vector4(0.006 + 0.02 * fast, 0.05 * fast, clock * lerpf(2.2, 15.0, fast), 0.01 * fast))
+		if fell < 0.0 and not (e.parts as Array).is_empty(): e.parts[0].o = (g[HEAD] * (SKULL - (REST[HEAD] as Vector3))) * size + Vector3(0, 0, OFF)
+
+	## where a rider's hips go, and each foot (third person: View3), in the world: they ride with its back
+	func rider(p: Vector3) -> Vector3:
+		return _to_world(g[LOIN].interpolate_with(g[CHEST], 0.5) * (p - ((REST[LOIN] as Vector3) + (REST[CHEST] as Vector3)) * 0.5))
+
+	## the shade on the ground under its trunk and its feet (over: how far it lies on its side, 0..1)
+	func _shade_ground(over: float) -> void:
+		var far: float = float(e.dist) / float(e.scale); var on: bool = far < MID_R and tick > 1
+		if under.visible != on: under.visible = on
+		if not on: return
+		var a: Vector3 = g[PELVIS].origin; var b: Vector3 = g[CHEST].origin; var m := (a + b) * 0.5
+		spots[0] = Vector4(m.x, m.z + 0.1, (0.4 if lab else 0.34) * clampf(1.75 - 0.7 * m.y, 0.6, 1.3), over)
+		for i in 4:
+			var ft: Vector3 = g[(HOOF if i < 2 else HHOOF) + RIGHT * (i % 2)].origin
+			spots[i + 1] = Vector4(ft.x, ft.z + 0.02, 0.6 * clampf(1.0 - (ft.y - SOLE - 0.01) / 0.18, 0.0, 1.0) * (1.0 - over), 0.0)
+		umat.set_shader_parameter("at", spots); umat.set_shader_parameter("dark", 1.0 - smoothstep(MID_R * 0.72, MID_R, far))
+
+	## a shot has struck it (Enemies.damage): it starts, its head jerks away, the skin shivers; the wound shows where the shot's
+	## line meets its hide. Gives back where that is, in the world (the blood leaves it there: Blood.hit)
+	func hit(at: Vector3, dir: Vector3, weak: bool, dmg: float, _fx) -> Vector3:
+		var k := clampf(dmg / 45.0, 0.3, 1.2); var own := _to_own(at); var dl := _way_own(dir)
+		struck = Vector3(dl.x, 0.0, dl.z)
+		sv[S_ROLL] += -dl.x * 0.9 * k; sv[S_TURN] += dl.x * signf(own.z) * 0.7 * k; sv[S_ON] += dl.z * 0.45 * k; sv[S_UP] -= 0.35 * k; sv[S_BELLY] += rng.randf_range(-0.7, 0.7) * k; sv[S_EAR] += rng.randf_range(2.0, 5.0) * k; sv[S_LIFT] += 2.5 * k; toss = 0.0
+		if weak or own.z > 0.9: sv[S_HEAD] -= 4.2 * k; sv[S_HYAW] += dl.x * 5.0 * k; blink = 0.0
+		else: sv[S_HEAD] -= 2.0 * k; sv[S_HYAW] -= dl.x * 1.4 * k
+		if dl.length_squared() < 0.5: return at
+		var q := Blood.meet(FLESH, EAR, RIGHT, REST, g, own - dl * 1.2, dl)
+		if q.is_empty(): return at
+		var b: int = q[0]; var inv: Transform3D = g[b].affine_inverse(); var rest: Vector3 = inv * (q[1] as Vector3) + (REST[b] as Vector3); var rd := (inv.basis * dl).normalized()
+		wound.add(mat, rest, rd, clampf(0.022 + 0.0004 * dmg, 0.026, 0.052) * (0.7 if b >= SCAP and b != THIGH and b != THIGH + RIGHT else 1.0))
+		return _to_world(q[1])
+
+	# ---- its death ----
+	## it goes down on its side (Enemies.update_dying, each frame): its forelegs give, it slides on if it was running, rolls over
+	## away from the shot, its neck and head last; and lies there till it sinks
+	func fall(dt: float, _cam: Transform3D) -> void:
+		clock += dt; tick += 1; shade(); _meshed(); wound.age(mat, dt)
+		if fell < 0.0:
+			fell = 0.0; paw = -1.0; thud = false
+			side = -signf(struck.x) if absf(struck.x) > 0.25 else (1.0 if rng.randf() < 0.5 else -1.0)   # (+: down on its right side, its left up)
+			var c := cos(last_yaw); var s := sin(last_yaw); var v := clampf(fwd, -2.0, 11.0) * 0.8; slide = Vector3(s * v, 0.0, c * v); slid = v
+			lie.clear(); lie_at.assign(foot)
+			for b in NB: lie.push_back(rot[b])
+		fell += dt
+		if slide.length_squared() > 0.01:   # sliding on, the walls and crates in its way as ever
+			var sp := slide.length(); var on := maxf(0.0, sp - (7.0 if fell < 0.35 else 15.0) * dt); slide *= on / sp
+			e.pos = Phys.move_xz(e.pos, slide.x * dt, slide.z * dt, float(e.R) * 0.8, e.H, 0.0)[0]
+			if fx != null and rng.randf() < dt * 26.0 and fell > 0.15: last = e.pos; _dust(_to_world(Vector3(rng.randf_range(-0.4, 0.4), 0.05, rng.randf_range(-0.2, 1.1))), Vector3(rng.randf_range(-1.2, 1.2), rng.randf_range(0.5, 1.4), rng.randf_range(-0.4, 1.4)), 0.85)
+		last = e.pos; e.g.position = e.pos; e.g.rotation = Vector3(0, last_yaw, 0)
+		if fell > 1.9:   # (it lies still, till it sinks)
+			if fell > 2.6 and under.visible: umat.set_shader_parameter("dark", 1.0 - smoothstep(2.6, 3.15, fell)); under.visible = fell < 3.15
+			return
+		var give := smoothstep(0.0, 0.28, fell); var t := clampf((fell - 0.12) / 0.5, 0.0, 1.0); var over := t * t
+		if t >= 1.0: over = 1.0 - 0.045 * sin(clampf((fell - 0.62) / 0.22, 0.0, 1.0) * PI)
+		if t >= 1.0 and not thud:   # the ground meets it
+			thud = true; ZebraArt.tread("zebra_fall", 1.0, e.pos); sv[S_BELLY] += 0.9
+			if fx != null:
+				for j in 9: _dust(_to_world(Vector3(-side * rng.randf_range(0.4, 0.8), 0.05, rng.randf_range(-1.0, 1.1))), Vector3(-side * rng.randf_range(0.4, 1.8), rng.randf_range(0.3, 0.9), rng.randf_range(-0.6, 0.6)), 0.9)
+		_springs(dt)
+		var nod := 0.2 * give * (1.0 - over) + 0.05 * clampf(slid / 9.0, 0.0, 1.0) * give * (1.0 - over)
+		var B := Basis.from_euler(Vector3(nod, 0.12 * side * over, side * 1.52 * over), EULER_ORDER_YXZ)
+		var mid := MIDDLE + Vector3(-side * 0.5 * over, lerpf(-0.42 * give, 0.315 - MIDDLE.y, over) + absf(sx[S_BELLY]) * 0.08, 0.0)
+		g[PELVIS] = Transform3D(B, mid - B * MIDDLE) * Transform3D(Basis.IDENTITY, REST[PELVIS])
+		var k := smoothstep(0.0, 0.6, fell); var late := smoothstep(0.35, 1.05, fell); var flop := smoothstep(0.45, 0.98, fell)
+		for b in NB:
+			if b == PELVIS: continue
+			rot[b] = lie[b].lerp(_lying(b), late); mov[b] = mov[b] * (1.0 - k)
+		# the neck and head come down last: from over the shoulder to the ground, and a last small bounce
+		var bounce := 0.05 * sin(clampf((fell - 0.98) / 0.25, 0.0, 1.0) * PI) * side
+		for b in [NECK1, NECK2, NECK3, HEAD]: rot[b] += Vector3(0.0, -side * [0.10, 0.09, 0.07, 0.05][b - NECK1] * flop + side * 0.16 * (1.0 - flop) * over + bounce, 0.0)
+		mov[BELLY] = Vector3(-side * clampf(0.02 * over + sx[S_BELLY] * 0.4, -0.03, 0.04), 0.0, 0.0)
+		for b in range(1, NB):
+			if b == LID or b == LID + RIGHT: var sg := 1.0 if b == LID else -1.0; g[b] = g[HEAD] * Transform3D(Basis(LID_AX * Vector3(1.0, sg, sg), LID_SHUT * 0.8 * smoothstep(0.5, 1.4, fell)), lp[b])
+			else: _b(b)
+		if t < 1.0:   # its legs give under it, knees first, before they go out from under it
+			var out := smoothstep(0.12, 0.8, t)
+			for i in 4:
+				var o := RIGHT * (i % 2); var u := lie_at[i]; fold[i] = 1.7 * give if i < 2 else 0.0; hang[i] = give; foot[i] = Vector3(u.x, lerpf(u.y, 0.1, give), u.z - (0.24 if i < 2 else -0.12) * give); _leg(i)
+				for b in (range(SCAP + o, HOOF + o + 1) if i < 2 else range(THIGH + o, HHOOF + o + 1)): rot[b] = rot[b].lerp(_lying(b), out); _b(b)
+		_skin(); _shade_ground(over)
+
+	## how each bone lies on the ground: the legs out from it, the upper pair let down toward the ground
+	func _lying(b: int) -> Vector3:
+		var o := b - RIGHT if b >= EAR + RIGHT else b; var s := 1.0 if b < EAR + RIGHT else -1.0; var upper := s * side > 0.0
+		match o:
+			LOIN: return Vector3(0.03, 0.0, 0.0)
+			CHEST: return Vector3(0.05, 0.0, 0.0)
+			NECK1: return Vector3(0.10, 0.0, 0.0)
+			NECK2: return Vector3(0.08, 0.0, 0.0)
+			NECK3: return Vector3(0.04, 0.0, 0.0)
+			HEAD: return Vector3(-0.22, 0.0, 0.0)
+			JAW: return Vector3(0.07, 0.0, 0.0)
+			TAIL: return Vector3(0.2, 0.0, -side * 0.3)
+			9, 10, 11, 12: return Vector3(0.06, 0.0, -side * 0.16)
+			EAR: return Vector3(-0.35, s * 0.3, 0.0)
+			SCAP: return Vector3(-0.04, 0.0, -s * 0.06 if upper else 0.0)
+			HUM: return Vector3(-0.10, 0.0, -s * 0.2) if upper else Vector3(-0.3, 0.0, s * 0.02)
+			ELB: return Vector3(-0.12, 0.0, 0.0) if upper else Vector3(-0.05, 0.0, 0.0)
+			FORE: return Vector3(-0.24, 0.0, 0.0) if upper else Vector3(-0.1, 0.0, 0.0)
+			CAR: return Vector3(0.26, 0.0, 0.0) if upper else Vector3(0.1, 0.0, 0.0)
+			CAN: return Vector3(0.52, 0.0, 0.0) if upper else Vector3(0.2, 0.0, 0.0)
+			PAST: return Vector3(0.35, 0.0, 0.0)
+			HOOF: return Vector3(0.2, 0.0, 0.0)
+			THIGH: return Vector3(-0.08, 0.0, -s * 0.2) if upper else Vector3(0.16, 0.0, s * 0.02)
+			STIF: return Vector3(0.1, 0.0, 0.0)
+			SHANK: return Vector3(0.2, 0.0, 0.0)
+			HOCK: return Vector3(-0.1, 0.0, 0.0)
+			META: return Vector3(-0.2, 0.0, 0.0)
+			HPAST: return Vector3(0.3, 0.0, 0.0)
+			HHOOF: return Vector3(0.2, 0.0, 0.0)
+		return Vector3.ZERO
+
+## what it is heard at when it is at rest, blowing, tearing grass: now and then, and only while most of the voices are free
+static func murmur(name: String, gain: float, at: Vector3) -> void:
+	var now := Time.get_ticks_msec() * 0.001
+	if now - _hum_at < 0.7 or Snd.spare() < 8: return
+	_hum_at = now; Snd.play(name, gain, at, true)
+## a hoof's fall, the fall of the whole of it: played with their own takes (nothing from the fights' random numbers); hoofs no
+## closer together than the ear parts them however many run, and only while half the voices are free: never at a shot's cost
+static func tread(name: String, gain: float, at: Vector3) -> void:
+	if name != "zebra_fall":
+		var now := Time.get_ticks_msec() * 0.001
+		if now - _step_at < 0.045 or Snd.spare() < 6: return
+		_step_at = now
+	Snd.play(name, gain, at, true)
