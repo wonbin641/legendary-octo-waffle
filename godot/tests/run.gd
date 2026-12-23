@@ -212,7 +212,7 @@ func _only(names: String) -> void:
 			"smusic": _savanna_music()   # (stage 3's music)
 			"view3": await _view3()   # (3인칭 and the hero)
 			"rhino": _rhino198()   # (stage 3's rhino)
-			"sky": _sky()   # (the sky over the wide maps)
+			"sky": _sky(); _sky_back()   # (the sky over the wide maps; 1.99.1: behind everything, and 3-1's hills)
 			"zebra": _zebra199()   # (stage 3's zebra)
 			"blood": _blood199()   # (what the animals bleed)
 			"drone": await _drone_a()   # (stage 4's 드론 A)
@@ -5664,6 +5664,7 @@ func _ready() -> void:
 	_sky()   # (1.98.0: the sky over the wide maps)
 	_zebra199()   # (1.99.0: stage 3's zebra, its sculpted body and how it moves, in stages 3, 3-2 and 3-1 of its own)
 	_blood199()   # (1.99.0: what the animals bleed when they are hit)
+	_sky_back()   # (1.99.1: the sky behind everything, and 3-1's hills)
 	await _drone_a()   # ((다음 버전): stage 4's 드론 A, in stages 4-1 and 4-2 of its own)
 	_finish()
 
@@ -10354,7 +10355,7 @@ func _room_look(gm: Game, w: World) -> void:
 	for nm in ["wood", "floor", "gingham", "rug", "paper", "cork"]:
 		var sm := RoomArt.mat(nm) as ShaderMaterial
 		lit_ok = lit_ok and sm != null and float(sm.get_shader_parameter("ao_amt")) == 1.0 and sm.get_shader_parameter("ao_p") == tx[0]
-	check("stage 5's room's light (1.81.0): its baked shade (data/room_light.res) was worked out from the room as it is drawn now (its faces' signature %s; if not, bake it again: godot --path godot res://tests/room_light_bake.tscn), two %d x %d pictures, and the room's own materials have it" % [sig, RoomLight.N.x * RoomLight.TILES.x, RoomLight.N.z * RoomLight.TILES.y],
+	final_check("stage 5's room's light (1.81.0): its baked shade (data/room_light.res) was worked out from the room as it is drawn now (its faces' signature %s; if not, bake it again: godot --path godot res://tests/room_light_bake.tscn), two %d x %d pictures, and the room's own materials have it" % [sig, RoomLight.N.x * RoomLight.TILES.x, RoomLight.N.z * RoomLight.TILES.y],
 		rl != null and rl.sig == sig and tx.size() == 2 and (tx[0] as Texture2D).get_width() == RoomLight.N.x * RoomLight.TILES.x and (tx[1] as Texture2D).get_height() == RoomLight.N.z * RoomLight.TILES.y and lit_ok, [rl.sig if rl != null else "none", sig, tx.size(), lit_ok])
 	Store.settings.toyMode = mode0
 
@@ -11448,7 +11449,7 @@ func _coin() -> void:
 	var full_c := {}
 	for i in 30: full_c["%024x" % (0xabcdef000000 + i)] = 1 << 31   # (more devices than are kept, names as long as may be, each past what is kept)
 	var full_cf := Store.coin_fix({"d0": D, "use": full_c}, D); var full_n: int = JSON.stringify(full_cf).to_utf8_buffer().size()
-	check("the coins' record at its fullest (16 names, 24 letters long, each at the most kept, 2^30) is under 1 KB: the save stays well under the 16 KB the account's server takes",
+	final_check("the coins' record at its fullest (16 names, 24 letters long, each at the most kept, 2^30) is under 1 KB: the save stays well under the 16 KB the account's server takes",
 		(full_cf.use as Dictionary).size() == Store.COIN_DEVS and full_n < 1024, "%d names, %d bytes" % [(full_cf.use as Dictionary).size(), full_n])
 	var ma := {"d0": D + 3, "use": {"aa": 2, "bb": 1}}; var mb := {"d0": D + 1, "use": {"aa": 1, "cc": 4}}
 	var mab := Store.coin_merge(ma, mb); var mba := Store.coin_merge(mb, ma)
@@ -16696,6 +16697,32 @@ func _sky() -> void:
 	check("1.98.0: the sky goes with the eye: from any edge of the widest maps (3-1, 6-A, 6-1, 4-1) the whole of it lies within what the camera sees (460 m), so no black hole stands over the hills; and it is no nearer than 440 m, the hills all before it", bad.is_empty(), [bad, seen])
 	for n: Node in [w, cam, fxn]: n.queue_free()
 	reset_test_state()
+
+## 1.99.1: 1.98.0's sky, going with the eye, came nearer the map's middle than the 370 m by which the fog, the shade and the
+## see-through things told it from the world (Forward+): from 80 m out a great part of it took the fog's colour. Both skies are
+## drawn behind everything now, next to the depth where nothing is, and those three go by that depth alone (the picture of
+## it: aim.tscn -- --only=sky). The camera sees far enough for 3-1's hills from its far corner, and none of them stands over
+## the park any more (by the browser game's numbers its corners could lie under 17 m of slope)
+func _sky_back() -> void:
+	reset_test_state(); seed(1991); var w := World.new(); add_child(w); w.build_stage(1)
+	var skies: Array = [w.sky_mat.shader.code, w.ultra.sky.shader.code]; var told: Array = [Gfx.FOG_SHADER, Gfx.SHOWN_GLSL, AoView.APPLY_SHADER]
+	check("1.99.1: both skies (every stage's, and stage 1's own) are drawn next to the depth where nothing is, behind everything, and the fog, the shade and the see-through things leave alone what is at that depth, never by how far from the map's middle it is",
+		skies.all(func(c: String): return c.count(Gfx.SKY_BACK) == 1) and Gfx.SKY_BACK.contains("at.z = at.w * 0.0000001;") and Gfx.SKY_BACK.contains("at.z = -at.w;") and told.all(func(c: String): return c.contains("0.000001") and not c.contains("370")), [skies.map(func(c: String): return c.count(Gfx.SKY_BACK))])
+	var bad := []; var most := 0.0; var near := INF; var H := 0.0
+	for turn in 12:
+		w.build_stage(7); H = Phys.HALF; var hills: MeshInstance3D = w.find_child("Hills", true, false); var f := hills.mesh.get_faces(); var tops := {}
+		for i in range(0, f.size(), 3):
+			for k in 3:   # (each side of each hill's slope, at the ground: no nearer than the fence)
+				var a: Vector3 = f[i + k]; var b: Vector3 = f[i + (k + 1) % 3]
+				if a.y > 0.0: tops[Vector3i((a * 10.0).round())] = a
+				if a.y > 0.0 or b.y > 0.0: continue
+				for s in 9: var p := a.lerp(b, s / 8.0); near = minf(near, maxf(absf(p.x), absf(p.z)) - H)
+		for t: Vector3 in tops.values():   # (its top, from the corner straight across)
+			most = maxf(most, maxf(maxf(Vector2(t.x - H, t.z - H).length(), Vector2(t.x + H, t.z + H).length()), maxf(Vector2(t.x - H, t.z + H).length(), Vector2(t.x + H, t.z - H).length())))
+		if tops.size() != 30: bad.push_back(["tops", tops.size()])
+	check("1.99.1: 3-1's thirty far hills stand clear of the park (twelve times built, none within its fence, corners and all), and the camera sees the farthest top of them from the corner straight across: its reach is %d m" % int(World.FAR),
+		bad.is_empty() and near > 0.0 and most < World.FAR - 8.0 and most > 500.0, [bad, "nearest to the fence %.1f m" % near, "farthest top %.0f m" % most])
+	w.queue_free(); reset_test_state()
 
 # ---------------- 3인칭 and the hero (1.95.0) ----------------
 ## The owner's (C-3): "지금 게임이 1인칭인데 3인칭으로도 바꿀수있게하고, 주인공 … 3d 모델도 남자,여자 2개 …". The parts on their
