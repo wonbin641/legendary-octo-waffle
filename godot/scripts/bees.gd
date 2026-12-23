@@ -66,9 +66,9 @@ func build_drone(e: Enemies.Foe) -> void:
 
 # ---------------- the queen ----------------
 ## her ways are heard on her rig's clock since (다음 버전) (QueenFx.HEARD). The sounds they had here before each drew its take from the
-## fight's random numbers: drawn still, so that all that follows them comes as it did
+## fight's random numbers (none with the sound off): drawn still, so that all that follows them comes as it did
 func _drew(n: int) -> void:
-	for i in n: randi()
+	if Snd.volume > 0.0: for i in n: randi()
 ## her open hive's mouth where it is now, and the way out of it
 func hole(e: Enemies.Foe) -> Array: return e.art.hole()
 

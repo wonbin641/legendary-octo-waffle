@@ -30,7 +30,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "queen"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -218,6 +218,7 @@ func _only(names: String) -> void:
 			"drone": await _drone_a()   # (stage 4's 드론 A)
 			"elder": await _elder()   # (stage 1's old man)
 			"release": _release_links()   # (where the installer and the myzak ZIP are)
+			"queen": _queen_bee()   # (stage 4-2's queen bee)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -239,6 +240,14 @@ func _hand_font(hand: Font) -> void:
 			if ch >= 0xAC00 and ch <= 0xD7A3 and not ff.has_char(ch): missing[String.chr(ch)] = true
 	check("the hand (Jua, cut down to the game's own letters by tools/make_toy_font.py) has every Korean letter the scripts use; what it has not (the middle dot) the body font draws",
 		missing.is_empty() and ff.has_char("가".unicode_at(0)) and not ff.has_char("·".unicode_at(0)) and (hand as FontFile).fallbacks.size() == 1, "".join(missing.keys()))
+
+## 4-2's queen bee put where she is and drawn, as Enemies does it each frame; and what she holds: her spear's shaft in her right fist, the
+## hive's handle in her left, the hive's hole on top of it
+func _queen_drawn(e: Enemies.Foe, cam: Camera3D, dt := 1.0 / 60.0) -> void: e.g.position = e.pos; e.g.rotation.y = e.yaw; e.art.sync(dt, cam.global_transform)
+func _queen_holds(e: Enemies.Foe) -> bool:
+	if not (e.art is QueenArt.Rig): return false
+	var r: QueenArt.Rig = e.art; var lh := r.out_at(QueenArt.ARM + QueenArt.A_HAND, QueenArt.Rig.GRIP_L); var rh := r.out_at(QueenArt.ARM + QueenArt.A_N + QueenArt.A_HAND, QueenArt.Rig.GRIP_R); var hive := r.out_at(QueenArt.HIVE); var hole: Array = r.hole()
+	return Geometry3D.get_closest_point_to_segment(rh, r.spear_at(-0.9), r.spear_at(1.15)).distance_to(rh) < 0.01 and absf(lh.distance_to(hive) - 0.385 * e.scale) < 0.01 and absf((hole[0] as Vector3).distance_to(hive) - 0.20 * e.scale) < 0.01 and ((hole[0] as Vector3) - hive).normalized().dot(hole[1]) > 0.999
 
 ## the state the checks share put back to a fresh player's: the save and settings (in memory only), the stage's locks on
 ## what you carry, the specks' exposure and colour cache, the sound and music volumes. At the start, and between blocks of
@@ -1437,7 +1446,7 @@ func _ready() -> void:
 	var bz_mb = en.list.filter(func(e): return e.type == "mbee")[0]
 	final_check("4-2: the drone bees (수컷벌 드론) are sized between the little drone and the queen; archers in a great helm (their weak spot) with a bow, an arrow on its string and four wings; the queen with her spear, her hive and its hole",
 		float(bz_R.droneA.r) < float(bz_R.mbee.r) and float(bz_R.mbee.r) < float(bz_R.gdrone.r) * 1.25 and float(bz_R.droneA.h) < float(bz_R.mbee.h) and float(bz_R.mbee.h) < float(bz_R.gdrone.h) * 1.25
-		and bz_mb.name == "수컷벌 드론" and bz_mb.parts[0].weak and bz_mb.k.D.has("bow") and bz_mb.k.D.has("nock") and bz_mb.k.D.wings.size() == 4 and bz_q.k.Q.has("spear") and bz_q.k.Q.has("hive") and bz_q.k.Q.has("hole"),
+		and bz_mb.name == "수컷벌 드론" and bz_mb.parts[0].weak and bz_mb.k.D.has("bow") and bz_mb.k.D.has("nock") and bz_mb.k.D.wings.size() == 4 and _queen_holds(bz_q),
 		[bz_R.mbee.r, bz_R.mbee.h])
 	if final_mode:
 		# an arrow at you hits for 35; one into a wall sticks there for three seconds
@@ -1476,11 +1485,11 @@ func _ready() -> void:
 		bz_B.arrows.clear()
 	# her hive: three drone bees out of its hole, one after another, small at first and growing to their size as they fly out; each counts
 	var bz_n := en.list.size(); var bz_g0: int = gm.goal; var bz_new: Array = []; var bz_s0 := 0.0; var bz_d0 := 99.0
-	bz_q.sealed = false; bz_q.alert = true; bz_q.los = true; bz_q.k.roused = true; bz_q.k.skillT = 1e9; bz_q.k.mode = "call"; bz_q.k.t = 0.0; bz_q.k.left = 3; bz_q.k.next = 0.0; bz_B._set_pose(bz_q, "call")
+	bz_q.sealed = false; bz_q.alert = true; bz_q.los = true; bz_q.k.roused = true; bz_q.k.skillT = 1e9; bz_q.k.mode = "call"; bz_q.k.t = 0.0; bz_q.k.left = 3; bz_q.k.next = 0.0
 	var bz_out_t := []
 	for i in 240:
 		var bz_n1 := en.list.size()
-		bz_B.queen(bz_q, 1.0 / 60.0, 12.0, Vector2(-12.0, 0.0), 0.0)
+		_queen_drawn(bz_q, cam); bz_B.queen(bz_q, 1.0 / 60.0, 12.0, Vector2(-12.0, 0.0), 0.0)
 		if en.list.size() > bz_n1: bz_out_t.push_back(snappedf(float(bz_q.k.t), 0.01))
 		for bz_k in range(bz_n + bz_new.size(), en.list.size()):
 			bz_new.push_back(en.list[bz_k])
@@ -1496,9 +1505,9 @@ func _ready() -> void:
 		bz_B.queen(bz_q, 1.0 / 60.0, 12.0, Vector2(-12.0, 0.0), 0.0)
 		var bz_mode := str(bz_q.k.mode); var bz_hp := []; var bz_aura := false
 		for i in 360:
-			bz_q.k.skillT = 1e9; bz_B.queen(bz_q, 1.0 / 60.0, 12.0, Vector2(-12.0, 0.0), 0.0)
+			bz_q.k.skillT = 1e9; bz_B.queen(bz_q, 1.0 / 60.0, 12.0, Vector2(-12.0, 0.0), 0.0); _queen_drawn(bz_q, cam)
 			if i == 59 or i == 299 or i == 359: bz_hp.push_back(snappedf(bz_q.hp / bz_q.max_hp, 0.001))
-			if i == 200: bz_aura = (bz_q.k.Q.aura as Node3D).visible and float((bz_q.k.Q.mats.flat as ShaderMaterial).get_shader_parameter("aura")) > 0.3
+			if i == 200: bz_aura = float(bz_q.art.skin.get_shader_parameter("aura")) > 0.3 and (bz_q.art.fx as QueenFx).at[QueenFx.AURA].w > 0.5   # (along her edges, and the light behind her)
 		var bz_d := []
 		for bz_k in 2:
 			bz_q.pos = Vector3(78.0, 6.0, -65.0); bz_q.k.mode = "move"; bz_q.k.skillT = 1e9; bz_q.k.buff_t = 10.0 if bz_k == 0 else 0.0; bz_q.strafe = 1.0; bz_q.strafe_t = 1e9
@@ -1506,18 +1515,18 @@ func _ready() -> void:
 			for i in 30: bz_B.queen(bz_q, 1.0 / 60.0, 30.0, Vector2(-30.0, 0.0), 0.0)
 			bz_d.push_back(Vector2(bz_q.pos.x - bz_p0.x, bz_q.pos.z - bz_p0.z).length())
 		bz_q.k.buff_t = 0.5
-		for i in 40: bz_q.k.skillT = 1e9; bz_B.queen(bz_q, 1.0 / 60.0, 30.0, Vector2(-30.0, 0.0), 0.0)
-		var bz_gone: bool = not (bz_q.k.Q.aura as Node3D).visible and float(bz_q.k.buff_t) == 0.0
+		for i in 40: bz_q.k.skillT = 1e9; bz_B.queen(bz_q, 1.0 / 60.0, 30.0, Vector2(-30.0, 0.0), 0.0); _queen_drawn(bz_q, cam)
+		var bz_gone: bool = float(bz_q.art.skin.get_shader_parameter("aura")) == 0.0 and (bz_q.art.fx as QueenFx).at[QueenFx.AURA].w == 0.0 and float(bz_q.k.buff_t) == 0.0
 		final_check("4-2: under 60% the queen drinks the honey from her hive: a tenth of her health back each second for five seconds (half in all), then fifteen seconds 30% quicker with a green aura round her",
 			bz_mode == "honey" and bz_hp == [0.5, 0.9, 0.9] and bz_aura and absf(bz_d[0] / bz_d[1] - float(Bees.QUEEN.buff)) < 0.01 and is_equal_approx(float(Bees.QUEEN.buff), 1.3) and bz_gone, [bz_mode, bz_hp, bz_aura, bz_d])
 		# her charge: the spear couched, a shake as she winds up, then straight at where you stood: 220 and a hard shove
 		pl.invuln = 0.0; pl.hp = 1000.0; pl.pos = Vector3(62.0, 0.0, -56.5); pl.vel = Vector3.ZERO; bz_q.pos = Vector3(74.0, 2.2, -56.5); bz_q.k.buff_t = 0.0
-		bz_q.k.mode = "wind"; bz_q.k.t = 0.0; bz_q.k.dash = {"mode": "wind", "at": Vector3(pl.pos.x, pl.pos.y + 1.2, pl.pos.z), "hit": false, "v": Vector3.ZERO}; bz_B._set_pose(bz_q, "charge")
+		bz_q.k.mode = "wind"; bz_q.k.t = 0.0; bz_q.k.dash = {"mode": "wind", "at": Vector3(pl.pos.x, pl.pos.y + 1.2, pl.pos.z), "hit": false, "v": Vector3.ZERO}
 		var bz_spear := 0.0; var bz_hurt := 0.0; var bz_push := 0.0
 		for i in 200:
 			var bz_to := Vector2(pl.pos.x - bz_q.pos.x, pl.pos.z - bz_q.pos.z); bz_q.k.skillT = 1e9
-			bz_B.queen(bz_q, 1.0 / 60.0, bz_to.length(), bz_to, 0.0)
-			if str(bz_q.k.mode) == "wind": bz_spear = float(bz_q.k.pose.spear)
+			bz_B.queen(bz_q, 1.0 / 60.0, bz_to.length(), bz_to, 0.0); _queen_drawn(bz_q, cam)
+			if str(bz_q.k.mode) == "wind": bz_spear = (bz_q.art.spear_at(1.15) - bz_q.art.spear_at(-0.9)).normalized().dot((bz_q.k.dash.at - bz_q.pos).normalized())   # (1: straight at where you stood)
 			if bz_hurt == 0.0 and pl.hp < 1000.0: bz_hurt = 1000.0 - pl.hp; bz_push = -pl.vel.x   # (she comes from the east)
 		pl.invuln = 1e9; Store.save.items.vest = bz_vest
 		final_check("4-2: the queen's charge: her spear couched as she winds up, then straight at where you stood: 220 and a hard shove",
@@ -1525,7 +1534,7 @@ func _ready() -> void:
 		# her pace (the owner's, 1.32.0: she was too strong): her charge wound up 1.3 s, long enough to step three metres out of its way
 		# at a walk, so it flies past; a stop of 1.5 s after it; and six to eight seconds about you between one way and the next
 		pl.invuln = 0.0; pl.hp = 1000.0; pl.pos = Vector3(62.0, 0.0, -56.5); pl.vel = Vector3.ZERO; bz_q.pos = Vector3(74.0, 2.2, -56.5); bz_q.k.buff_t = 0.0
-		bz_q.k.mode = "wind"; bz_q.k.t = 0.0; bz_q.k.dash = {"mode": "wind", "at": Vector3(pl.pos.x, pl.pos.y + 1.2, pl.pos.z), "hit": false, "v": Vector3.ZERO}; bz_B._set_pose(bz_q, "charge")
+		bz_q.k.mode = "wind"; bz_q.k.t = 0.0; bz_q.k.dash = {"mode": "wind", "at": Vector3(pl.pos.x, pl.pos.y + 1.2, pl.pos.z), "hit": false, "v": Vector3.ZERO}
 		var bz_wind_t := -1.0; var bz_rest_t := -1.0; var bz_stop_t := -1.0; var bz_clock := 0.0; var bz_hp0 := pl.hp
 		for i in 300:
 			if i < 48: pl.pos.z -= 3.0 / 48.0   # (in the first 0.8 s of her wind-up: three metres aside, a walk)
@@ -1543,7 +1552,7 @@ func _ready() -> void:
 			absf(bz_wind_t - float(Bees.QUEEN.wind)) < 0.03 and is_equal_approx(float(Bees.QUEEN.wind), 1.3) and is_equal_approx(float(Bees.QUEEN.dash_speed), 20.0) and bz_missed
 			and bz_rest_t > 0.0 and absf(bz_stop_t - bz_rest_t - float(Bees.QUEEN.rest_t)) < 0.03 and is_equal_approx(float(Bees.QUEEN.rest_t), 1.5)
 			and str(bz_q.k.mode) == "wind" and bz_next >= 6.0 and bz_next <= 8.0 and Bees.QUEEN.gap == [6.0, 8.0] and is_equal_approx(float(Bees.QUEEN.first), 4.0)
-			and is_equal_approx(float(Bees.QUEEN.drink), 2.5) and is_equal_approx(float(Bees.QUEEN.honey_cd), 40.0), [bz_wind_t, bz_missed, bz_rest_t, bz_stop_t, bz_q.k.mode, bz_next])
+			and is_equal_approx(float(Bees.QUEEN.drink), 5.7) and is_equal_approx(float(Bees.QUEEN.sup), 2.5) and is_equal_approx(float(Bees.QUEEN.honey_cd), 40.0), [bz_wind_t, bz_missed, bz_rest_t, bz_stop_t, bz_q.k.mode, bz_next])
 	# her bounds (bug, 1.57.0: "4-2's queen keeps vanishing from the room"): about you she keeps inside the control room, out only
 	# through its door (its west wall) into the corridor's mouth, never more than her own way a frame, never in the gallery's floor.
 	# Until 1.57.0 her bounds were the room's before 1.37.0 turned it round: by the window wall she was put out at z -11..-4, far
@@ -1569,20 +1578,20 @@ func _ready() -> void:
 	if qb_c0: qb_D0.col = s4_sh._door_col(qb_D0)
 	check("4-2: the queen keeps in the control room (bug, 1.57.0: by its window wall she was put out far outside the ship and lost): fifteen seconds about you from six places, by the window, in its corners, at its door, she is always in the room or in the corridor's mouth at its door, never moving more than her own way a frame, never sunk into the gallery's floor",
 		qb_bad.is_empty() and qb_jump < 0.3 and qb_out and qb_wall <= float(qb_Rm[2]) - 2.2 + 1e-3 and qb_wall > float(qb_Rm[2]) - 3.0, [qb_bad.slice(0, 3), qb_jump, qb_out, qb_wall])
-	# her honey's stream (1.76.1, the review's D-3): the golden line from her hive's hole to her mouth hangs in the world, not on her:
-	# shot down as she drinks, it goes with her; left as the stage goes, it goes with the stage (it stayed in the air, stage after stage)
+	# her honey's stream (1.76.1, the review's D-3): the honey in her hive and the thread of it from her lips hang in the world, not on her
+	# (QueenFx since (다음 버전), a golden line until then): shot down as she drinks, they go with her; left as the stage goes, with the stage
 	var hs_got := []
 	for hs_way in ["shot", "stage"]:
 		gm.begin(14); s4_sh = w.ship; bz_q = gm.mid; pl.pos = Vector3(62.0, 0.0, -65.0)
 		bz_q.sealed = false; bz_q.alert = true; bz_q.los = true; bz_q.k.roused = true
 		bz_q.k.mode = "move"; bz_q.k.skillT = 0.0; bz_q.k.honey_cd = 0.0; bz_q.k.last = "call"; bz_q.hp = bz_q.max_hp * 0.4; bz_q.pos = Vector3(76.0, 6.0, -65.0)
 		bz_B.queen(bz_q, 1.0 / 60.0, 12.0, Vector2(-12.0, 0.0), 0.0)
-		for i in 40: bz_q.k.skillT = 1e9; bz_B.queen(bz_q, 1.0 / 60.0, 12.0, Vector2(-12.0, 0.0), 0.0)
-		var hs_n = bz_q.k.get("stream"); var hs_on: bool = str(bz_q.k.mode) == "honey" and hs_n is Node3D and (hs_n as Node3D).visible
+		for i in 140: bz_q.k.skillT = 1e9; bz_B.queen(bz_q, 1.0 / 60.0, 12.0, Vector2(-12.0, 0.0), 0.0); _queen_drawn(bz_q, cam)
+		var hs_fx: QueenFx = bz_B.fx; var hs_n: Array = [hs_fx.pot, hs_fx.thread, hs_fx.petals]; var hs_on: bool = str(bz_q.k.mode) == "honey" and hs_n.all(func(n: MeshInstance3D) -> bool: return n.visible)
 		if hs_way == "shot":
 			var hs_cb: Callable = en.on_kill; en.on_kill = Callable(); en.kill(bz_q, false, null); en.on_kill = hs_cb
 		else: gm.begin(1)
-		hs_got.push_back([hs_way, hs_on, bz_q.k.has("stream"), hs_n is Node and (hs_n as Node).is_queued_for_deletion()])
+		hs_got.push_back([hs_way, hs_on, hs_n.any(func(n: MeshInstance3D) -> bool: return n.visible), hs_fx.song == ""])   # (nor her music asked for any more)
 	final_check("4-2: the queen's honey stream goes with her as she is shot down drinking, and with the stage given up as she drinks (1.76.1, the review's D-3: it stayed in the air, in the next stages too)",
 		hs_got == [["shot", true, false, true], ["stage", true, false, true]], hs_got)
 	# the escort (the owner's, 1.31.0): ten drones in a swarm about her, guarding her, never coming after you
@@ -5428,13 +5437,13 @@ func _ready() -> void:
 	var q4_m2 = q4_t.mine; en.robots.update(q4_m2, 0.1, 80.0, Vector2(1, 0), 0.0)
 	final_check("4: the little drone's four propellers turn (and it flies level when it has not seen you); the spider mine's six legs lie folded while it is buried",
 		q4_d.k.rotors.size() == 4 and is_equal_approx(q4_ro.rotation.y - q4_ry, 4.2) and is_equal_approx(q4_d.g.rotation.x, 0.08) and q4_m2.k.cl.size() == 6 and is_equal_approx((q4_m2.k.cl[0] as Node3D).rotation.z, -0.75))
-	var q4_b = q4_t.gdrone; var q4_w0: Node3D = q4_b.k.wings[0].g; var q4_wr := q4_w0.rotation; en.robots.update(q4_b, 0.05, 80.0, Vector2(1, 0), 0.0)
-	var q4_Q: Dictionary = q4_b.k.Q; var q4_line: ShaderMaterial = q4_Q.mats.line; var q4_out := q4_line.next_pass as ShaderMaterial
-	var q4_body_n: int = (q4_b.g as Node3D).find_children("*", "MeshInstance3D", true, false).filter(func(n): return n.has_meta("body")).size()
-	final_check("4: the queen bee drone as the owner's pictures (1.29.0): a cartoon bee with a crown, her spear in her right hand and a hive in her left, four wings beating; drawn flat with a dark outline that keeps its width on the web renderer too, and the hit flash on her",
-		q4_b.name == "여왕벌드론" and q4_Q.arms.size() == 2 and q4_Q.has("spear") and q4_Q.has("hive") and q4_Q.has("hole") and q4_Q.wings.size() == 4 and not q4_w0.rotation.is_equal_approx(q4_wr)
-		and q4_out != null and q4_out.shader.code.contains("cull_front") and q4_out.shader.code.contains("abs(PROJECTION_MATRIX[1][1])") and q4_line.shader.code.contains("unshaded") and q4_body_n >= 12 and q4_b.no_far,
-		[q4_body_n, q4_wr, q4_w0.rotation])
+	var q4_b = q4_t.gdrone; var q4_w0: Node3D = q4_b.art.wings[0]; var q4_wr := q4_w0.rotation; en.robots.update(q4_b, 0.05, 80.0, Vector2(1, 0), 0.0); _queen_drawn(q4_b, cam, 0.05); var q4_wn := q4_w0.rotation
+	var q4_glow := []
+	for q4_k: String in ["flash", ""]: q4_b.art.glow(q4_k); q4_glow.push_back([q4_b.art.skin.get_shader_parameter("flash"), q4_b.art.fur.get_shader_parameter("flash")])
+	final_check("4: the queen bee drone as the owner's pictures (1.29.0; modelled since (다음 버전), drawn flat until then): a bee with a crown, her spear in her right hand and a hive in her left, four wings beating, and the hit flash on her",
+		q4_b.name == "여왕벌드론" and _queen_holds(q4_b) and q4_b.art.wings.size() == 4 and not q4_wn.is_equal_approx(q4_wr) and q4_b.art.out_at(QueenArt.CROWN).y > q4_b.art.out_at(QueenArt.HEAD, QueenArt.SKULL - QueenArt.rest[QueenArt.HEAD]).y + 0.2
+		and q4_glow == [[1.0, 1.0], [0.0, 0.0]] and q4_b.no_far,
+		[q4_wr, q4_wn, q4_glow])
 	var q4_bs = q4_t.mite; var q4_A: Dictionary = q4_bs.k.art; var q4_gc: PackedVector3Array = MiteArt.robot_mat().get_shader_parameter("glow_col"); var q4_el := MiteArt.EYE.srgb_to_linear()
 	var q4_sp := Node3D.new(); var q4_S := MiteArt.saucer(q4_sp); var q4_M: Dictionary = q4_S.mite
 	final_check("4: 응애's giant robot as the owner's picture (1.39.0): a spiked rusty-bronze dome on eight armoured legs (each an upper and a lower part and a knee), red eyes glowing in its face (its weak spot), spikes along its back; its saucer as the second picture (a glass dome over the mite at its wheel, three jets behind) and the mite as the first (big eyes, cheeks and brows, a mouth for each of its moods, its tears and arms)",
@@ -5476,7 +5485,7 @@ func _ready() -> void:
 		[sd_metal, sd_mite])
 	if final_mode:
 		# ---------------- D10: far away one baked mesh (the browser game's bakeFar and setFar); the moon's shadow as there ----------------
-		final_check("D10: the ship's crew is drawn baked far away, all but 응애 (its parts move each frame) and the queen bee (her cartoon paint and outline whole), the bake drawn with the plating's material",
+		final_check("D10: the ship's crew is drawn baked far away, all but 응애 (its parts move each frame) and the queen bee (she has meshes of her own by distance, (다음 버전)), the bake drawn with the plating's material",
 			q4_bs.far == null and q4_bs.no_far and q4_t.patrol.far != null and q4_t.patrol.far.material_override == en.robots._kit() and q4_t.cctv.far != null and q4_t.gdrone.far == null and q4_t.gdrone.no_far and q4_t.mine.far != null)
 	gm.begin(1); en.phone = false; en.esh = 45.0
 	var d10_px := pl.pos.x; var d10_pz := pl.pos.z
@@ -5670,6 +5679,7 @@ func _ready() -> void:
 	await _drone_a()   # (1.100.0: stage 4's 드론 A, in stages 4-1 and 4-2 of its own)
 	await _elder()   # (1.100.0: stage 1's old man, 24 of the hundred, in a stage 1 of its own)
 	_release_links()   # (1.100.1: the installer and the myzak ZIP on GitHub's releases)
+	_queen_bee()   # ((다음 버전): 4-2's queen bee, in stages 4-2 of its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -17442,10 +17452,23 @@ func _drone_a() -> void:
 	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill; pl.invuln = 1e9
 	_da_model(); _da_files(); _da_crew(gm, en, fxn); _da_queen(gm, en)
 	gm.begin(4); en.clear(); pl.pos = Vector3(-41.75, 0, 20.0); Snd.keep_log = true   # (from here in 4-1's west leg, one drone at a time)
-	_da_target(en); _da_draws(en); _da_flies(en, cam); _da_falls(gm, en, pl); await _da_heard(gm, en)
+	_da_target(en); _da_draws(en); _da_flies(en, cam); _da_falls(gm, en, pl); await _da_heard(gm, en); _da_near(en)
 	Snd.keep_log = false; Snd.played.clear()
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
+
+## where its mesh changes with how far off it is it keeps the one it has ((다음 버전): until then, from each line to 6% past it, the finer one and the lighter one took turns every frame)
+func _da_near(en: Enemies) -> void:
+	var e := _da_new(en); var r: DroneArt.Rig = e.art; var turns := []
+	for line: float in DroneArt.LOD_R:
+		for from: float in [0.9, 1.15]:
+			e.dist = line * from; r.sync(1.0 / 60.0, Transform3D.IDENTITY); var was := r.lod; var n := 0
+			for i in 12:
+				e.dist = line * (1.01 + 0.03 * (i % 2)); r.sync(1.0 / 60.0, Transform3D.IDENTITY)
+				if r.lod != was: was = r.lod; n += 1
+			turns.push_back([line, from, n, r.lod])
+	_da_gone(en, e)
+	check(DRONE + "a hair past each of the lines where a lighter mesh takes over ((다음 버전)) it keeps the one it has, come from inside or from outside: no two of them taking turns", turns.map(func(q: Array) -> int: return q[2]).max() == 0 and turns.map(func(q: Array) -> int: return q[3]) == [0, 1, 1, 2, 2, 3], turns)
 
 ## a drone of its own to be led about by hand, awake and minding you
 func _da_new(en: Enemies, at := Vector3(-41.75, 3.0, 0.0), yaw := 0.3) -> Enemies.Foe:
@@ -17484,8 +17507,10 @@ func _da_wav(name: String) -> PackedFloat32Array:
 			break
 		o += 8 + n + (n & 1)
 	return out
-func _da_files() -> void:
-	var want := {"drone_hum": [2, 4.0], "drone_wail": [1, 2.0], "drone_hit": [3, 0.42], "drone_zap": [2, 0.46], "drone_boom": [4, 2.0], "drone_bits": [4, 0.62]}; var bad := []; var said := {}; var ticks := []
+## our own sounds as they are in the project (want: each one's takes and how long, 0 for as long as it is; loops: those that go round): what is wrong with them, how
+## loud each is, how it is where a loop comes round (least: what is quieter than that all through is as good as silent)
+func _sound_files(want: Dictionary, loops: Array, least := 0.01) -> Array:
+	var bad := []; var said := {}; var ticks := []
 	for n: String in want:
 		var T := Snd.takes(n); var pk := 0.0; var heads := {}
 		if T.size() != want[n][0]: bad.push_back([n, "takes", T.size()])
@@ -17493,8 +17518,8 @@ func _da_files() -> void:
 			var x := _da_wav(n if i == 0 else "%s__%d" % [n, i]); var top := 0.0; var step := 0.0; var sum := 0.0
 			for j in range(1, x.size()): top = maxf(top, absf(x[j])); step = maxf(step, absf(x[j] - x[j - 1])); sum += x[j] * x[j]
 			var rms := sqrt(sum / maxf(1.0, x.size())); pk = maxf(pk, top); heads[snappedf(rms * 1e4 + top, 0.0001)] = true; var w := T[i] as AudioStreamWAV
-			if absf(w.get_length() - float(want[n][1])) > 0.01 or w.stereo or w.mix_rate != 44100 or top > 0.85 or rms < 0.01: bad.push_back([n, i, w.get_length(), w.mix_rate, top, rms])
-			if n in ["drone_hum", "drone_wail"]:   # (round and round: the end runs into the start as any sample into the next)
+			if (float(want[n][1]) > 0.0 and absf(w.get_length() - float(want[n][1])) > 0.01) or w.stereo or w.mix_rate != 44100 or top > 0.85 or rms < least: bad.push_back([n, i, w.get_length(), w.mix_rate, top, rms])
+			if n in loops:   # (round and round: the end runs into the start as any sample into the next)
 				if absf(x[0] - x[x.size() - 1]) > step: bad.push_back([n, i, "its seam", x[0] - x[x.size() - 1], step])
 				var pb := (Snd._round(n)[i] as AudioStreamWAV).instantiate_playback(); pb.start(w.get_length() - 0.2); var hz := AudioServer.get_mix_rate(); var y := pb.mix_audio(1.0, roundi(0.4 * hz)); var c := roundi(0.2 * hz); var bend := func(j: int) -> float: return absf(y[j].x - 0.5 * (y[j - 1].x + y[j + 1].x))
 				var at := func(j: int) -> float: return x[posmod(j, x.size())]
@@ -17504,8 +17529,11 @@ func _da_files() -> void:
 			elif absf(x[x.size() - 1]) > 0.002 or absf(x[0]) > 0.002 or absf(x[1]) > 0.02: bad.push_back([n, i, "its ends", x[0], x[x.size() - 1]])
 		if heads.size() != T.size(): bad.push_back([n, "two takes alike"])
 		said[n] = snappedf(pk, 0.01)
+	return [bad, said, ticks]
+func _da_files() -> void:
+	var got := _sound_files({"drone_hum": [2, 4.0], "drone_wail": [1, 2.0], "drone_hit": [3, 0.42], "drone_zap": [2, 0.46], "drone_boom": [4, 2.0], "drone_bits": [4, 0.62]}, ["drone_hum", "drone_wail"])
 	check(DRONE + "\"윙윙거리는 소리와 … 사운드\": sounds of its own (two hums and an over-revving wail that go round without a seam or a tick, a hit, a crackle, a blast in four takes, the pieces' clatter in four), one channel at 44.1 kHz, each from silence to silence, no louder than the game's own blasts (0.85), no two takes alike",
-		bad.is_empty(), [bad, said, ticks])
+		got[0].is_empty(), got)
 
 ## in 4-1 and 4-2 and nowhere else; as strong, as fast and as big as it was; made ready as its stage begins
 func _da_crew(gm: Game, en: Enemies, fxn: Fx) -> void:
@@ -17515,7 +17543,7 @@ func _da_crew(gm: Game, en: Enemies, fxn: Fx) -> void:
 		if st == 4: ready_ = _da_ready(en, fxn)
 		for e in en.list:
 			if e.type != "droneA":
-				if e.art != null: odd.push_back([st, e.type, "a drone's body"])
+				if e.art != null and e.type != "gdrone": odd.push_back([st, e.type, "a drone's body"])   # (the queen's is her own since (다음 버전): _queen_bee)
 				continue
 			var r = e.art
 			if not (r is DroneArt.Rig) or r.mi.material_override != r.mat or r.mat.shader != DroneArt.shader() or r.dmat.shader != DroneArt.blur_shader() or not e.no_far or e.far != null: odd.push_back([st, "its body"]); break
@@ -17995,3 +18023,335 @@ func _release_links() -> void:
 		said[f] = [page.contains("http-equiv=\"refresh\" content=\"0; url=%s\"" % u), page.contains("<a class=\"main\" href=\"%s\">" % u), page.contains("href=\"../../godot-web/\""), page.count("https://") == page.count(u)]
 	check("the Windows installer and the myzak ZIP are on GitHub's releases: the menu's link asks for the newest one, and the pages at the two old addresses lead on there by themselves, with a button for it and the web version beside it",
 		Ui.LINK_WINDOWS == NEW + "Yarr07-Setup.exe" and said.values().all(func(a): return (a as Array).all(func(b): return b)), [Ui.LINK_WINDOWS, said])
+
+# ---------------- (다음 버전): 4-2's queen bee drone, modelled from the owner's pictures, her two ways as the owner's films (QueenArt, QueenFx, QueenMusic) ----------------
+## The owner's (C-ㄱ-3): "여왕벌이 지금 2d 모델인데 최고화질3d모델로 첨부파일을 이용해 만들고 동영상은 꿀을 먹는 스킬, 창으로 돌진하는 스킬이야. 소리도 반영해.
+## 스킬쓸때 bgm도 동영상처럼 나오게해." Her meshes and what is heard of her; that the fight is as it was (her numbers, where a shot meets her, the random numbers)
+## but for the two ways' own time; how she charges, drinks and calls her bees, led by the fight's own code frame by frame; that her sounds and her music keep to her
+## clock; how she goes down; nothing of her left after. Drawn for real she is aim.tscn's (-- --only=queen). Alone too ("-- --only=queen")
+const QUEEN_BEE := "4-2's queen bee ((다음 버전)): "
+func _queen_bee() -> void:
+	reset_test_state(); seed(4242)
+	var w := World.new(); add_child(w); var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; cam.fov = 74.0; add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill; pl.invuln = 1e9
+	_qb_model(); _qb_files(); _qb_who(gm, en, fxn); Snd.keep_log = true
+	_qb_draws(gm, en, cam); _qb_charge(gm, en, cam); _qb_honey(gm, en, cam); _qb_call(gm, en, cam); _qb_music(gm, en, cam); _qb_aim(gm, en, cam); _qb_down(gm, en, cam); _qb_gone(gm, en, cam)
+	Snd.keep_log = false; Snd.played.clear()
+	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
+	reset_test_state()
+
+## the queen of a stage 4-2 of her own, awake in the air before you, alone (her escort sent off), her next way still to be told her
+func _qb_new(gm: Game, en: Enemies, at := Vector3(76.0, 6.0, -65.0), you := Vector3(64.0, 0.0, -65.0)) -> Enemies.Foe:
+	_qb_hush(); gm.begin(14); gm.world.ship.on_cut = Callable(); var e: Enemies.Foe = gm.mid
+	for i in Fx.WARM_FRAMES + 1: en.robots.bees.tick(1.0 / 60.0)   # (the stage's first frames, her light made ready in them)
+	for o in en.list.duplicate(): if o != e: _da_gone(en, o)
+	e.sealed = false; e.awake = true; e.alert = true; e.los = true; e.lod = 0.0; e.dist = 12.0; e.pos = at; e.yaw = -PI / 2; e.k.roused = true; e.k.skillT = 1e9; en.player.pos = you; en.player.vel = Vector3.ZERO; en.player.hp = Player.MAX_HP; Snd.played.clear(); return e
+## a frame of the fight as the game has it: the music first, by the time that went by; then her ways, where she is drawn and the robots' clock, by no more than
+## a twentieth of a second (main.gd's _process, Enemies.update)
+func _qb_step(en: Enemies, e: Enemies.Foe, cam: Camera3D, frame := 1.0 / 60.0) -> void:
+	Music.queen.step(frame, minf(frame, 0.1)); var dt := minf(frame, 0.05); var to := Vector2(en.player.pos.x - e.pos.x, en.player.pos.z - e.pos.z)
+	en.robots.bees.queen(e, dt, to.length(), to, atan2(to.x, to.y)); _queen_drawn(e, cam, dt); en.robots.tick(dt)
+## her next way begun as she picks it herself: "charge", "honey" or "call"
+func _qb_begin(en: Enemies, e: Enemies.Foe, way: String) -> void:
+	e.k.skillT = 0.0; e.k.last = "dash" if way == "call" else "call"; e.k.honey_cd = 0.0 if way == "honey" else 99.0; e.hp = e.max_hp * (0.5 if way == "honey" else 1.0)
+## nothing of her music left playing
+func _qb_hush() -> void: for i in 4: Music.queen.step(1.0, 1.0)
+
+## her meshes (tools/queen)
+func _qb_model() -> void:
+	QueenArt.ready_made(); var bad := []; var said := {}; var bones := {}
+	for kind: String in ["skin", "fur", "wing"]:
+		var lods: Array = {"skin": QueenArt._skin, "fur": QueenArt._fur, "wing": QueenArt._wing}[kind]; said[kind] = []
+		for l in lods.size():
+			var tris := 0
+			for m: Mesh in (lods[l] if kind == "wing" else [lods[l]]):
+				if m.get_surface_count() != 1: bad.push_back([kind, l, "surfaces", m.get_surface_count()])
+				var a := m.surface_get_arrays(0); var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; tris += (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+				if kind == "wing": continue
+				var at: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var by: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]; var off := 0.0
+				if at.size() != vs.size() * 4 or by.size() != vs.size() * 4: bad.push_back([kind, l, "its bones", at.size(), vs.size()]); continue
+				for i in vs.size():
+					var sum := 0.0
+					for j in 4:
+						var k := by[i * 4 + j]; sum += k
+						if k > 0.001: var b := roundi(at[i * 4 + j]); bones[b] = true; if b < 0 or b >= QueenArt.NB: bad.push_back([kind, l, "bone", b])
+					off = maxf(off, absf(sum - 1.0))
+				if off > 0.02: bad.push_back([kind, l, "its weights", off])
+			said[kind].push_back(tris)
+			if l > 0 and tris * 2 > said[kind][l - 1] * 1.2: bad.push_back([kind, l, "hardly lighter", said[kind]])
+	var hair: Texture2D = load("res://art/queen/fur.webp")
+	check(QUEEN_BEE + "\"최고화질3d모델로\": her meshes, three of each by distance (all that is smooth: %s triangles; her fur: %s, drawn in up to %d layers; her four wings: %s), one surface each, every point held by bones of hers, all %d of them used" % [said.skin, said.fur, QueenArt.FURL, said.wing, QueenArt.NB],
+		bad.is_empty() and said.skin[0] > 50000 and said.fur[0] * QueenArt.FURL > 300000 and bones.size() == QueenArt.NB and hair.get_width() >= 512 and hair.get_image().has_mipmaps(), [said, bones.size(), hair.get_size(), bad])
+
+## what is heard of her, as it is in the project (tools/make_queen_sounds.py, make_queen_music.py)
+func _qb_files() -> void:
+	var want := {"queen_wings": [1, 4.0], "queen_jet": [1, 2.0], "queen_down": [2, 0.0], "queen_spear": [2, 0.0], "queen_pot": [2, 0.0], "queen_crown": [1, 0.0], "queen_fall": [1, 0.0], "queen_drip": [2, 0.0]}; var takes := {"queen_roar": 2, "queen_ha": 2, "queen_yell": 2, "queen_burst": 2, "queen_sip": 4, "queen_pop": 2, "queen_lid": 2, "queen_swing": 2}
+	for way: String in QueenFx.HEARD:
+		for q: Array in QueenFx.HEARD[way]: want[q[1]] = [takes.get(q[1], 1), 0.0]
+	var got := _sound_files(want, ["queen_wings", "queen_jet"], 0.008)
+	check(QUEEN_BEE + "\"소리도 반영해\": sounds of her own (%d of them), one channel at 44.1 kHz, each from silence to silence, none louder than the game's own blasts (0.85), no two takes alike; her wings and the fire she flies on go round without a seam or a tick" % want.size(), got[0].is_empty() and want.size() == 24, got)
+	# their music: decoded as the game plays it, what it does when she is away with her spear and when she sighs
+	var bad := []; var rise := {}
+	for way: String in QueenMusic.SONGS:
+		var ds := Music.queen.decks.filter(func(d: QueenMusic.Deck) -> bool: return d.way == way)
+		if ds.size() != 2: bad.push_back([way, "players", ds.size()]); continue
+		var s: AudioStream = ds[0].p.stream; var long := s.get_length()
+		if not (s is AudioStreamOggVorbis) or (s as AudioStreamOggVorbis).loop or long < float(QueenMusic.LONG[way]) or long > float(QueenMusic.LONG[way]) + 0.6: bad.push_back([way, "its length", long])
+		var pb := s.instantiate_playback(); pb.start(0.0); var hz := AudioServer.get_mix_rate(); var x := pb.mix_audio(1.0, int(long * hz)); var lv := []; var top := 0.0
+		for i in int(long / 0.05):
+			var u := 0.0
+			for j in range(int(i * 0.05 * hz), int((i + 1) * 0.05 * hz), 2): var v: float = (x[j].x + x[j].y) * 0.5; u += v * v; top = maxf(top, maxf(absf(x[j].x), absf(x[j].y)))
+			lv.push_back(u)
+		var from := func(a: float, b: float) -> float: var l := lv.slice(int(a / 0.05), int(b / 0.05)); return 10.0 * log(l.reduce(func(u: float, v: float) -> float: return u + v, 0.0) / l.size() + 1e-9) / log(10.0)
+		rise[way] = [snappedf(from.call(0.0, 0.5), 0.1), snappedf(from.call(1.5, 2.5), 0.1), snappedf(from.call(3.0, 4.0), 0.1), snappedf(from.call(4.5, 5.5), 0.1), snappedf(from.call(long - 0.3, long - 0.05), 0.1), snappedf(top, 0.01)]
+		if top > 0.9 or top < 0.2: bad.push_back([way, "how loud", top])
+	check(QUEEN_BEE + "\"스킬쓸때 bgm도 동영상처럼\": her two pieces of music, each once through and in two players so that it can be let into itself: the charge's grows as she gathers and is loudest as she flies (3 s on), the honey's as she sighs (4.5 s on); both die away to nothing", bad.is_empty() and rise.charge[1] > rise.charge[0] + 1.0 and rise.charge[2] > rise.charge[1] + 1.0 and rise.charge[4] < rise.charge[2] - 15.0 and rise.honey[4] < rise.honey[3] - 15.0, [rise, bad])
+
+## one of her in 4-2 and nobody else like her; as strong, as fast and as big as she was; made ready as the stage begins
+func _qb_who(gm: Game, en: Enemies, fxn: Fx) -> void:
+	var who := {}; var odd := []
+	for st: int in [4, 14, 15]:
+		gm.begin(st); who[Store.STAGE_TAG[st]] = en.list.filter(func(e): return e.art is QueenArt.Rig).size()
+		if st != 14: continue
+		var e: Enemies.Foe = gm.mid; var r: QueenArt.Rig = e.art; var T: Dictionary = Robots.ROBOTS.gdrone
+		if (e.g as Node3D).find_children("*", "GeometryInstance3D", true, false).filter(func(n): return n != r.mi and n != r.hair and not r.stand.has(n) and not r.wings.has(n)).size() > 0: odd.push_back("something else on her")
+		if [T.hp, T.speed, T.r, T.h, T.money, T.sight, T.range] != [5000, 4.2, 1.3, 1.6, 1500, 34.0, 42.0] or e.max_hp != 5000.0 or e.scale != 1.25 or e.R != 1.3 * 1.25 or e.bar_y != 1.6 or not e.fly or not e.no_far or e.far != null: odd.push_back(["her numbers", e.max_hp, e.scale, e.R])
+		if e.parts.map(func(p): return [p.r, p.mult, p.weak]) != [[0.31, 1.0, true], [0.26, 1.0, false], [0.45, 1.0, false]]: odd.push_back(["what a shot meets", e.parts])
+		var Q: Dictionary = Bees.QUEEN
+		if [Q.dash_dmg, Q.dash_speed, Q.wind, Q.go_t, Q.rest_t, Q.call_n, Q.call_at, Q.call_gap, Q.call_t, Q.cap, Q.honey_below, Q.honey_cd, Q.heal, Q.heal_t, Q.buff, Q.buff_t, Q.gap, Q.first] != [220.0, 20.0, 1.3, 1.5, 1.5, 3, 1.0, 0.55, 3.0, 11, 0.6, 40.0, 0.1, 5.0, 1.3, 15.0, [6.0, 8.0], 4.0]: odd.push_back(["her ways' numbers", Q])
+		if not is_equal_approx(float(Q.gather) + float(Q.wind), QueenArt.GO): odd.push_back(["her clock", Q.gather, Q.wind, QueenArt.GO])
+		# the first frames: everything of hers drawn too small to see, then gone
+		var kids: Array = fxn._unseen.get_children(); var seen_ := {}; var fx: QueenFx = r.fx
+		for n in kids:
+			if n is MeshInstance3D: seen_[(n as MeshInstance3D).mesh] = true
+			elif n is MultiMeshInstance3D: seen_[(n as MultiMeshInstance3D).multimesh.mesh] = true
+		var all_: Array = QueenArt._skin + QueenArt._fur + QueenArt._wing[0] + QueenArt._wing[1]; var up := [fx.sq, fx.pq, fx.lq, fx.gq, fx.dome, fx.pot, fx.thread, fx.drop[0], fx.petals, fx.light]
+		en.robots.bees.tick(1.0 / 60.0); var on: int = up.filter(func(n: Node3D) -> bool: return n.visible).size()
+		for i in Fx.WARM_FRAMES + 1: en.robots.bees.tick(1.0 / 60.0)
+		if not all_.all(func(m: Mesh) -> bool: return seen_.has(m)) or on != up.size() or up.any(func(n: Node3D) -> bool: return n.visible): odd.push_back(["made ready", all_.filter(func(m: Mesh) -> bool: return not seen_.has(m)).size(), on, up.map(func(n: Node3D) -> bool: return n.visible)])
+		var eyes := 1 << (Gfx.MAIN_ONLY - 1)
+		if [fx.sq, fx.pq, fx.lq, fx.gq, fx.dome].any(func(n: MeshInstance3D) -> bool: return n.layers != eyes) or fx.find_children("*", "GeometryInstance3D", true, false).any(func(n: GeometryInstance3D) -> bool: return n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF): odd.push_back("her light in the shadow's picture")
+	check(QUEEN_BEE + "she is 4-2's alone, and nothing of the flat one is left on her. Only her looks: 5,000 health, 4.2 m/s, ₩1,500 (ten times that for a middle boss), the three balls a shot meets, her charge's 220 at 20 m/s after a wind-up of 1.3 s, her three bees, her honey's half of her health, all as before; her meshes and her light made ready as the stage begins, drawn for your eyes alone",
+		who == {"4-1": 0, "4-2": 1, "4-3": 0} and odd.is_empty(), [who, odd])
+
+## the fights' random numbers: her ways begin and she goes down with as many drawn as before (one for each of the old sounds, and the old burst's); the rest of her draws none
+func _qb_draws(gm: Game, en: Enemies, cam: Camera3D) -> void:
+	var bad := []; var keep := Snd.volume; var told_ := en.on_kill
+	for vol: float in [0.7, 0.0]:
+		for way: String in ["charge", "honey", "call", "go", "down"]:
+			var e := _qb_new(gm, en); Snd.volume = vol; var n0: int = {"charge": 2, "honey": 2, "call": 1, "go": 1, "down": 0}[way] if vol > 0.0 else 0; var got := []
+			if way == "down":
+				en.on_kill = Callable(); var art = e.art
+				for own in [true, false]:
+					var d: Enemies.Foe = e if own else en.spawn("gdrone", 76.0, -65.0, {"y": 6.0, "scale": 1.25})
+					d.sealed = false; d.alert = true
+					if not own: d.art = null   # (the kill of a robot with no body of its own: the old burst itself)
+					seed(81); en.damage(d, 1e9, d.pos, Vector3(0, 0, 1), false); got.push_back(randi())
+				en.on_kill = told_
+				if art.how != "down": bad.push_back([way, "did not go her own way"])
+			else:
+				if way == "go": e.k.mode = "wind"; e.k.t = float(Bees.QUEEN.wind) - 0.001; e.k.dash = {"mode": "wind", "at": Vector3(64, 1.2, -65), "hit": false, "v": Vector3.ZERO}
+				else: _qb_begin(en, e, way)
+				e.strafe_t = 1e9; seed(81); var to := Vector2(-12.0, 0.0); en.robots.bees.queen(e, 1.0 / 60.0, 12.0, to, -PI / 2); got.push_back(randi()); seed(81)
+				if way == "go": for i in 2: randf_range(-1, 1)
+				else: randf_range(6.0, 8.0)
+				for i in n0: randi()
+				got.push_back(randi())
+				if str(e.k.mode) != {"charge": "wind", "honey": "honey", "call": "call", "go": "go"}[way]: bad.push_back([way, "not begun", e.k.mode])
+			if got[0] != got[1]: bad.push_back([way, vol, got])
+	Snd.volume = keep
+	# ...drawn, lit and heard, she draws nothing, whatever she is at
+	var calm := []
+	for way: String in ["", "wind", "go", "rest", "call", "honey", "down"]:
+		var e := _qb_new(gm, en); e.k.mode = way if way in ["wind", "go", "rest", "call", "honey"] else "move"; e.k.dash = {"mode": "go", "at": Vector3(64, 1.2, -65), "hit": false, "v": Vector3(-1, 0, 0)}; e.k.t = -1.7 if way == "wind" else 0.0
+		if way == "down": e.art.die(false, Vector3.FORWARD)
+		seed(82); var a := randi(); seed(82)
+		for i in 200:
+			e.k.t = float(e.k.t) + 1.0 / 30.0
+			if way == "down": e.dead_t += 1.0 / 30.0; e.art.fall(1.0 / 30.0, cam.global_transform)
+			else: _queen_drawn(e, cam, 1.0 / 30.0); e.art.hit(e.pos + Vector3(0, 0.5, 0), Vector3(1, 0, 0), true, 30.0, en.fx) if i % 20 == 0 else null
+			en.robots.bees.fx.run(1.0 / 30.0); en.robots._hum(1.0 / 30.0)
+		if randi() != a: calm.push_back(way)
+	_qb_hush()
+	check(QUEEN_BEE + "the fights go as they always have: each of her ways begins, she is off with her spear and she goes down with the random numbers where the old ones left them, with the sound on or off; how she looks, moves, sounds and falls draws on numbers of its own", bad.is_empty() and calm.is_empty(), [bad, calm])
+
+## what was heard in a frame, and when: only what is new in Snd.played, on her clock
+func _qb_log(heard: Array, t: float, n0: int) -> int:
+	for i in range(n0, Snd.played.size()): if str(Snd.played[i]).begins_with("queen"): heard.push_back([Snd.played[i], snappedf(t, 0.001)])
+	return Snd.played.size()
+## heard as QueenFx.HEARD has it: each of its sounds within a frame of its time, in its order, nothing else but what is in more
+func _qb_as_told(heard: Array, way: String, more := []) -> Array:
+	var bad := []; var l := heard.filter(func(q: Array) -> bool: return not more.has(q[0])); var want: Array = QueenFx.HEARD[way]
+	if l.map(func(q: Array) -> String: return q[0]) != want.map(func(q: Array) -> String: return q[1]): return [[l, "other than", want]]
+	for i in l.size(): if float(l[i][1]) < float(want[i][0]) - 0.001 or float(l[i][1]) > float(want[i][0]) + 0.018: bad.push_back([l[i], want[i][0]])
+	return bad
+
+## the charge, as the first of the owner's films has it
+func _qb_charge(gm: Game, en: Enemies, cam: Camera3D) -> void:
+	var e := _qb_new(gm, en, Vector3(80.0, 6.0, -65.0), Vector3(62.0, 0.0, -70.0)); var r: QueenArt.Rig = e.art; var fx := r.fx; var pl := en.player; _qb_begin(en, e, "charge"); var heard := []; var n0 := Snd.played.size(); var off := 0.0; var log_ := {"aim": Vector3.INF, "voice": [], "song": {}, "lamp": 0.0, "bolts": 0, "jet": 0.0, "still": 0.0}; var t := 0.0; var from := e.pos; var turned := 0.0; var skill := 0.0
+	var st0 := fx.stars; var bu0 := fx.bursts
+	for i in 640:
+		if float(e.k.t) < 0.0 or i == 0: pl.pos.z += 3.0 / 60.0   # (you walk aside at 3 m/s as she gathers, then stand)
+		_qb_step(en, e, cam); var m := str(e.k.mode); t = i / 60.0
+		if i == 0: skill = float(e.k.skillT)
+		if m == "wind":
+			if float(e.k.t) < 0.0: log_.still = maxf(log_.still, e.pos.distance_to(from)); turned = absf(angle_difference(e.yaw, atan2(pl.pos.x - e.pos.x, pl.pos.z - e.pos.z))) if t > 1.0 else turned
+			elif log_.aim == Vector3.INF: log_.aim = e.k.dash.at
+			log_.bolts = maxi(log_.bolts, fx.ln)
+		if r.act == "charge": n0 = _qb_log(heard, r.T, n0); if r.T >= QueenArt.GO: log_.jet = maxf(log_.jet, fx.glow)
+		var v := r.voice(); if log_.voice.is_empty() or log_.voice[-1][0] != v[0]: log_.voice.push_back([v[0], snappedf(t, 0.01)])
+		for s: String in Music.queen.heard(): log_.song[s] = [log_.song.get(s, [t])[0], t]
+		if Music.queen.cur != null and r.act == "charge": off = maxf(off, absf(Music.queen.cur.at - r.T))
+		if i == roundi(2.0 * 60.0): log_.shown = [fx.stars - st0, fx.dome.visible, float(r.look[QueenArt.FG])]
+		if m == "go" and not log_.has("point"): log_.point = (r.spear_at(1.15) - r.spear_at(-0.9)).normalized().dot(e.k.dash.v); log_.go = t; log_.bursts = fx.bursts - bu0
+		if m == "rest" and not log_.has("rest"): log_.rest = t
+		if m == "move" and i > 0 and not log_.has("done"): log_.done = t; log_.left = float(e.k.skillT); e.k.skillT = 1e9   # (her next way: another time)
+	var said := _qb_as_told(heard, "charge", ["queen_jet"])
+	check(QUEEN_BEE + "\"창으로 돌진하는 스킬\" as the film has it: for %.1f s she gathers light round her where she hangs, turning after you, lightning about her spear and a star on its head; then her aim is fast where you are, the wind-up of %.1f s as ever, a burst as she shouts; and at 3 s she is off with her spear straight along her way, on fire" % [Bees.QUEEN.gather, Bees.QUEEN.wind],
+		log_.still < 0.3 and turned < 0.35 and (log_.aim as Vector3).distance_to(Vector3(pl.pos.x, 1.2, pl.pos.z)) < 0.06 and log_.shown[0] == 1 and log_.bolts >= 3 and log_.shown[2] > 0.5 and log_.bursts == 1 and absf(log_.go - 3.0) < 0.04 and log_.point > 0.97 and log_.jet > 0.5, [log_, turned])
+	check(QUEEN_BEE + "what the film's charge sounds like, each on her clock (%s), and between them her wings, the fire she flies on, her wings again" % ", ".join(QueenFx.HEARD.charge.map(func(q: Array) -> String: return "%s %.2f" % [str(q[1]).trim_prefix("queen_"), q[0]])),
+		said.is_empty() and log_.voice.map(func(q: Array) -> String: return q[0]) == ["queen_wings", "queen_jet", "queen_wings"] and absf(log_.voice[1][1] - 3.0) < 0.04 and log_.voice[2][1] - log_.rest > 0.3, [said, log_.voice])
+	check(QUEEN_BEE + "its music is with her from the first frame, never a twentieth of a second off her clock, so it opens as she flies; it goes on to its last note after her charge is over, and is over itself", log_.song.keys() == ["q_charge"] and log_.song.q_charge[0] < 0.02 and off < 0.05 and absf(log_.song.q_charge[1] - 7.8) < 0.4 and log_.song.q_charge[1] > log_.done, [log_.song, off, log_.done])
+	check(QUEEN_BEE + "the film's %.1f s of gathering is taken off the time to her next way: she comes at you as often as before (%.1f to %.1f s between, of which it is a part)" % [Bees.QUEEN.gather, Bees.QUEEN.gap[0], Bees.QUEEN.gap[1]], skill >= 6.0 and skill <= 8.0 and absf(skill - float(log_.left) - float(Bees.QUEEN.gather)) < 0.06, [skill, log_.left])
+
+## the honey, as the second film has it
+func _qb_honey(gm: Game, en: Enemies, cam: Camera3D) -> void:
+	var e := _qb_new(gm, en); var r: QueenArt.Rig = e.art; var fx := r.fx; _qb_begin(en, e, "honey"); var heard := []; var n0 := Snd.played.size(); var off := 0.0; var L := {"pot": [], "thread": [], "petals": [], "lip": 0.0, "brim": 9.0, "turn": 0.0, "song": {}, "open": 0.0, "voice": {}, "hand": 9.0}; var was := r.body.rotation.y; var hp0 := e.hp; var ends := 0.0; var skill := 0.0
+	for i in 560:
+		_qb_step(en, e, cam); var t := i / 60.0
+		if i == 0: skill = float(e.k.skillT)
+		if r.act == "honey":
+			n0 = _qb_log(heard, r.T, n0); ends = t; L.turn += angle_difference(was, r.body.rotation.y); was = r.body.rotation.y; L.voice[r.voice()[0]] = true
+			for q: Array in [["pot", fx.pot], ["thread", fx.thread], ["petals", fx.petals]]:
+				if (q[1] as Node3D).visible: L[q[0]] = [L[q[0]][0] if L[q[0]].size() > 0 else snappedf(r.T, 0.01), snappedf(r.T, 0.01)]
+			if fx.thread.visible: L.lip = maxf(L.lip, (fx.tm.get_shader_parameter("lip") as Vector3).distance_to(r.lips_out()))
+			if r.T > 2.1 and r.T < 3.3: L.brim = minf(L.brim, r.lips_out().distance_to(r.out_at(QueenArt.HIVE, Vector3(0, 0.186, 0))) - 0.186 * e.scale); L.hand = minf(L.hand, (r.g[QueenArt.HIVE].basis.y).normalized().y)
+			L.open = maxf(L.open, r.row[QueenArt.OPEN])
+			if Music.queen.cur != null: off = maxf(off, absf(Music.queen.cur.at - r.T))
+			if i == roundi(4.9 * 60.0): L.green = [snappedf(r.aura_k, 0.01), fx.at[QueenFx.AURA].w > 0.5]
+		elif not L.has("left"): L.left = float(e.k.skillT); e.k.skillT = 1e9
+		for s: String in Music.queen.heard(): L.song[s] = [L.song.get(s, [t])[0], t]
+	var said := _qb_as_told(heard, "honey", ["queen_drip"]); var drips := heard.filter(func(q: Array) -> bool: return q[0] == "queen_drip").size()
+	check(QUEEN_BEE + "\"꿀을 먹는 스킬\" as the film has it: she turns right round, stands the hive on her palm and opens it, honey wells up to its brim and runs down it (%s s), she drinks from its rim, a thread of it from her very lips as the hive comes down (%s s), petals about her (%s s), and the honey's strength shows green on her; half her health in five seconds as before" % [L.pot, L.thread, L.petals],
+		absf(absf(L.turn) - TAU) < 0.02 and L.open > 1.1 and L.hand > 0.9 and L.pot.size() == 2 and L.pot[0] < 0.8 and L.pot[1] > 5.2 and L.thread.size() == 2 and absf(L.thread[0] - 2.0) < 0.08 and absf(L.thread[1] - 3.95) < 0.08 and L.lip < 0.04 and L.brim < 0.12 and L.petals.size() == 2 and L.green[0] > 0.99 and L.green[1] and absf((e.hp - hp0) / e.max_hp - 0.5) < 0.001 and not fx.pot.visible and not fx.thread.visible and not fx.petals.visible, [L, (e.hp - hp0) / e.max_hp])
+	check(QUEEN_BEE + "what the film's honey sounds like, each on her clock (%s), its drops as they let go; her wings all along" % ", ".join(QueenFx.HEARD.honey.map(func(q: Array) -> String: return "%s %.2f" % [str(q[1]).trim_prefix("queen_"), q[0]])), said.is_empty() and drips == 2 and L.voice.keys() == ["queen_wings"], [said, drips, L.voice])
+	check(QUEEN_BEE + "and its music with her likewise, home as she sighs; she drinks for %.1f s as the film does, what is over the old %.1f s taken off the time to her next way" % [Bees.QUEEN.drink, Bees.QUEEN.sup],
+		L.song.keys() == ["q_honey"] and L.song.q_honey[0] < 0.02 and off < 0.05 and absf(L.song.q_honey[1] - 8.6) < 0.4 and absf(ends - 5.7) < 0.04 and absf(skill - float(L.left) - (float(Bees.QUEEN.drink) - float(Bees.QUEEN.sup))) < 0.06, [L.song, off, ends, skill, L.get("left")])
+
+## her bees: the hive held out on her palm, its lid open while they come out of it (no film of it: her own way as before)
+func _qb_call(gm: Game, en: Enemies, cam: Camera3D) -> void:
+	var e := _qb_new(gm, en); var r: QueenArt.Rig = e.art; _qb_begin(en, e, "call"); var heard := []; var n0 := Snd.played.size(); var out := []; var song := {}
+	for i in 200:
+		var n := en.list.size(); var o: Array = r.hole(); _qb_step(en, e, cam)
+		if en.list.size() > n: var b: Enemies.Foe = en.list[-1]; out.push_back([snappedf(float(e.k.t), 0.01), snappedf(b.pos.distance_to(o[0]), 0.001), snappedf(r.row[QueenArt.OPEN], 0.01), snappedf((o[1] as Vector3).dot(Vector3(sin(e.yaw), 0, cos(e.yaw))), 0.01)])
+		if r.act == "call": n0 = _qb_log(heard, r.T, n0)
+		for s: String in Music.queen.heard(): song[s] = true
+	check(QUEEN_BEE + "her third way: the hive on her palm with its lid open, her three bees one after another up out of it (no film shows it: its times are as they were, and no music of its own); the lid heard as it opens and shuts",
+		out.size() == 3 and out.all(func(q: Array) -> bool: return q[1] < 0.05 and q[2] > 0.9 and q[3] > 0.1) and _qb_as_told(heard, "call").is_empty() and song.is_empty(), [out, heard, song])
+
+## her music when the fight does not run on smoothly
+func _qb_music(gm: Game, en: Enemies, cam: Camera3D) -> void:
+	var M := Music.queen; var DT := 1.0 / 60.0; var got := {}; var run := func(e: Enemies.Foe, n: int) -> void: for i in n: _qb_step(en, e, cam)
+	var e := _qb_new(gm, en); _qb_begin(en, e, "charge"); run.call(e, 110); got.on = M.heard()
+	for i in 10: M.step(DT, DT)   # (paused: nobody asks for it)
+	got.half = [M.heard(), M.decks.any(func(d: QueenMusic.Deck) -> bool: return d.k > 0.2 and d.k < 0.8)]
+	for i in 20: M.step(DT, DT)
+	got.paused = M.heard(); run.call(e, 1); got.again = [M.heard(), absf(M.cur.at - e.art.T) < 0.03]
+	run.call(e, 20); _qb_step(en, e, cam, 0.5); got.held = [absf(M.cur.at - e.art.T) < 0.03, M.heard()]   # (a frame that took half a second: the fight goes on by a twentieth, so what is heard goes back to where she is)
+	run.call(e, 10); got.single = M.heard(); got.level = snappedf(db_to_linear(M.cur.p.volume_db) / (float(QueenMusic.GAIN.charge) * Music.volume * Snd.volume), 0.01); Music.volume = 0.0; run.call(e, 2); got.off = M.cur.p.volume_db < -60.0; Music.volume = 0.7
+	# from one way right into the other (a phase the game never has, but a test or a new way might): one goes as the other comes
+	e.k.mode = "honey"; e.k.t = 0.0; run.call(e, 2); got.both = M.heard(); run.call(e, 30); got.one = M.heard()
+	# shot down as she drinks: it goes with her
+	en.damage(e, 1e9, e.pos, Vector3(1, 0, 0), false); got.fell = str(e.art.fx.song)
+	for i in 30: en.update_dying(DT); en.robots.tick(DT); M.step(DT, DT)
+	got.after = M.heard()
+	# a computer that draws ten frames a second: the fight at half the song's speed
+	e = _qb_new(gm, en); _qb_begin(en, e, "charge"); _qb_step(en, e, cam, 0.1); var back := 0; var ahead := 0.0; var was: float = M.cur.at if M.cur != null else -1.0
+	for i in 70:
+		_qb_step(en, e, cam, 0.1)
+		if e.art.act != "charge" or M.cur == null: break
+		if M.cur.at < was: back += 1
+		was = M.cur.at; ahead = maxf(ahead, was - e.art.T)
+	got.slow = [back, snappedf(ahead, 0.01)]
+	check(QUEEN_BEE + "her music when the fight stops: paused it is gone in a third of a second, and going on it comes in again where she is; a frame that took half a second puts it where she is; as loud as 음량 and 음악 say; one way right into the other, the one goes as the other comes; shot down it goes with her; where only ten frames a second are drawn, and the fight goes at half the song's speed, it is put right no more than once in 1.2 s and is never a second ahead of her",
+		got.on == ["q_charge"] and got.half == [["q_charge"], true] and got.paused == [] and got.again == [["q_charge"], true] and got.held == [true, ["q_charge", "q_charge"]] and got.single == ["q_charge"] and absf(got.level - 1.0) < 0.02 and got.off and got.both == ["q_charge", "q_honey"] and got.one == ["q_honey"] and got.fell == "" and got.after == [] and back >= 3 and back <= 6 and ahead < 1.0, got)
+	_qb_hush()
+
+## where a shot meets her: the three balls go with her as she is drawn, and she is as big a target as she was; which of her meshes is drawn
+func _qb_aim(gm: Game, en: Enemies, cam: Camera3D) -> void:
+	var e := _qb_new(gm, en); var r: QueenArt.Rig = e.art; var bad := []; var area := []
+	for q: Array in [["move", 0.0], ["wind", -0.6], ["wind", 0.9], ["go", 0.4], ["rest", 0.6], ["call", 1.5], ["honey", 1.2], ["honey", 2.8], ["honey", 5.0]]:
+		e.k.mode = q[0]; e.k.t = q[1]; e.k.dash = {"mode": "go", "at": Vector3(64, 1.2, -65), "hit": false, "v": Vector3(-1, 0, 0)}
+		for i in 40: _queen_drawn(e, cam)
+		var at := func(p: Dictionary) -> Vector3: return e.g.global_transform * (p.o as Vector3)
+		var hd: float = at.call(e.parts[0]).distance_to(r.out_at(QueenArt.HEAD, QueenArt.SKULL - QueenArt.rest[QueenArt.HEAD])); var ab: float = at.call(e.parts[2]).distance_to(r.out_at(QueenArt.ABD1, QueenArt.Rig.ABD - QueenArt.rest[QueenArt.ABD1]))
+		if hd > 0.005 or ab > 0.005 or at.call(e.parts[1]).distance_to(r.body.global_position) > 0.005: bad.push_back([q, snappedf(hd, 0.001), snappedf(ab, 0.001)])
+		# a shot at her drawn head finds it, the weak spot
+		var h = en.raycast(cam.global_position, (r.out_at(QueenArt.HEAD, QueenArt.SKULL - QueenArt.rest[QueenArt.HEAD]) - cam.global_position).normalized(), 200.0)
+		if h == null or not h.weak: bad.push_back([q, "her head missed"])
+	e.k.mode = "move"; e.k.t = 0.0
+	for i in 60: _queen_drawn(e, cam)
+	var now := e.parts; var old := [{"o": Vector3(0, 0.62, 0.02), "r": 0.31, "mult": 1.0, "weak": true}, {"o": Vector3.ZERO, "r": 0.26, "mult": 1.0, "weak": false}, {"o": Vector3(0, -0.92, -0.06), "r": 0.45, "mult": 1.0, "weak": false}]; var N := 70; var step := 3.6 / N; var d := Vector3(sin(e.yaw), 0.35, cos(e.yaw)).normalized() * -1.0; d = -d; var s := d.cross(Vector3.UP).normalized(); var u := s.cross(d)
+	for P: Array in [old, now]:
+		e.parts = P; var n := [0, 0]
+		for i in N * N:
+			var h = en.raycast(e.pos - d * 6.0 + s * ((i % N) - N * 0.5 + 0.5) * step + u * (float(i / N) - N * 0.5 + 0.5) * step, d, 20.0)
+			if h != null: n[0] += 1; if h.weak: n[1] += 1
+		area.push_back([snappedf(n[0] * step * step, 0.001), snappedf(n[1] * step * step, 0.001)])
+	e.parts = now
+	check(QUEEN_BEE + "a shot meets her where she is drawn, whatever she is at: the balls of her head and her abdomen lean, dive and turn with her; from below before her she is as big a target as she was (%.2f m² then, %.2f now), her head as big a weak spot (%.2f, %.2f)" % [area[0][0], area[1][0], area[0][1], area[1][1]],
+		bad.is_empty() and absf(area[1][0] / area[0][0] - 1.0) < 0.08 and absf(area[1][1] / area[0][1] - 1.0) < 0.08, [bad, area])
+	var by := []; var ph := []
+	for p in [false, true]:
+		r.phone = p
+		for m: float in [2.0, 5.0, 8.0, 12.0, 20.0, 40.0]: r.near(m); (ph if p else by).push_back([r.lod, r.hairs, r.mi.mesh == QueenArt._skin[r.lod] and r.mm.mesh == QueenArt._fur[r.lod] and r.mm.visible_instance_count == r.hairs and r.wings[0].mesh == QueenArt._wing[mini(r.lod, 1)][0]])
+	r.phone = false; r.near(10.0); var fro := []   # (in from afar and out again, over the line at 6.5 m)
+	for m: float in [6.7, 6.6, 6.4, 6.6, 6.8, 7.2, 7.5]: r.near(m); fro.push_back([r.lod, r.hairs])
+	check(QUEEN_BEE + "the farther off, the lighter: her finest meshes and 24 layers of fur close by, fewer and fewer to four from 26 m; none of the finest on a phone and half the fur; at the line between two she does not flicker from one to the other",
+		by == [[0, 24, true], [0, 18, true], [1, 13, true], [1, 9, true], [2, 6, true], [2, 4, true]] and ph == [[1, 12, true], [1, 9, true], [1, 6, true], [1, 4, true], [2, 4, true], [2, 4, true]] and fro == [[1, 18], [1, 18], [0, 18], [0, 18], [0, 18], [1, 18], [1, 13]], [by, ph, fro])
+	_qb_hush()
+
+## shot down: herself, her spear, her hive and her crown, each falls by itself and comes to rest on what is under it
+func _qb_down(gm: Game, en: Enemies, cam: Camera3D) -> void:
+	var bad := []; var n := 0; var counted := []; var worst := 0.0; var rolls := 0; var keep: Callable = en.on_kill; var ear := Snd.listener
+	for at: Vector3 in [Vector3(76.0, 6.0, -65.0), Vector3(74.0, 9.5, -65.0), Vector3(86.0, 8.6, -65.0), Vector3(62.0, 4.0, -82.5), Vector3(80.0, 9.0, -47.2), Vector3(57.0, 3.0, -65.0), Vector3(66.0, 2.2, -72.0), Vector3(84.0, 12.0, -83.0)]:
+		for way in 2:
+			var e := _qb_new(gm, en, at); var r: QueenArt.Rig = e.art; r.rng.seed = 5000 + n; n += 1; e.k.mode = ["move", "go"][way]; e.k.dash = {"mode": "go", "at": Vector3(64, 1.2, -65), "hit": false, "v": Vector3(-1, 0, 0)}
+			for i in 20: _queen_drawn(e, cam); e.pos.x -= 0.05 * way
+			var k0 := gm.kills; Snd.played.clear(); Snd.listener = at + Vector3(-6, -3, 0); en.robots._hum_of.clear(); en.robots._hum_t = 0.0; en.robots._hum(0.01); var hums := en.robots._hum_of.count(e); en.damage(e, 1e9, e.pos + Vector3(0, 0.4, 0), Vector3(sin(n * 1.3), -0.2, cos(n * 1.3)), way == 0); counted.push_back(gm.kills - k0); var t := 0.0; var gone := -1.0; var g_: Node3D = e.g
+			for i in 330:
+				t += 1.0 / 60.0; en.update_dying(1.0 / 60.0); en.robots.tick(1.0 / 60.0)
+				if not en.dying.has(e): gone = t; break
+				if i == 215:   # (before she goes up in gold dust)
+					for j in 4:
+						var q: QueenArt.Rig.Piece = r.pieces[j]; var under := 9.0   # (how far off the nearest thing is from its balls: under 0 in it)
+						for a: Array in q.pts: under = minf(under, _qb_gap(q.p + q.b * (a[0] as Vector3) * e.scale) - float(a[1]) * e.scale)
+						var going := q.v.length() > 0.4; rolls += 1 if going else 0; if not going or under < 0.0: worst = maxf(worst, absf(under))   # (one still rolling as she goes, now and then)
+						if under < -0.03 or (under > 0.03 and not going) or q.hits < 1 or q.hits > 4 or Ship.room_at(q.p.x, q.p.z).is_empty(): bad.push_back([at, way, j, "at rest", snappedf(under, 0.001), snappedf(q.v.length(), 0.01), q.hits, q.p.snappedf(0.1)])
+			var S := Snd.played.filter(func(s: String) -> bool: return s.begins_with("queen")); var per := ["queen_fall", "queen_down", "queen_spear", "queen_pot", "queen_crown"].map(func(s: String) -> int: return S.count(s))
+			if hums != 1 or en.robots._hum_of.has(e) or per[0] != 1 or per.slice(1).any(func(c: int) -> bool: return c < 1 or c > 4) or gone < 4.7 or gone > 4.9: bad.push_back([at, way, "heard", hums, per, gone])
+	check(QUEEN_BEE + "shot down (%d times, from hovering and from her charge; over the platform, by the windows, the walls and the stairs, over the gallery, in the doorway): her wings stop, she tumbles to the floor, and her spear, her hive and her crown each by itself; every one strikes it with its own sound and lies there, neither in it nor over it nor in a step or a wall; under five seconds on she is gone in gold dust. Counted once" % n,
+		bad.is_empty() and rolls <= 4 and counted.all(func(c: int) -> bool: return c == 1), [bad.slice(0, 6), bad.size(), snappedf(worst, 0.001), rolls, counted])
+	en.on_kill = keep; Snd.listener = ear
+## how far p is from the floor or the nearest box, under 0 in one
+func _qb_gap(p: Vector3) -> float:
+	var d := p.y - Phys.floor_y(p.x, p.z)
+	for b in Phys.query_near(p.x - 1.0, p.z - 1.0, p.x + 1.0, p.z + 1.0):
+		var lo := Vector3(b.minx, b.miny, b.minz); var hi := Vector3(b.maxx, b.maxy, b.maxz); var o := p.distance_to(p.clamp(lo, hi)); d = minf(d, o if o > 0.0 else -minf(minf(minf(p.x - lo.x, hi.x - p.x), minf(p.z - lo.z, hi.z - p.z)), minf(p.y - lo.y, hi.y - p.y)))
+	return d
+
+## a new stage begun in the middle of it: nothing of her left, neither on the screen nor in the ear nor in memory
+func _qb_gone(gm: Game, en: Enemies, cam: Camera3D) -> void:
+	var bad := []
+	for way: String in ["charge", "honey", "down"]:
+		var e := _qb_new(gm, en); var ref: WeakRef = weakref(e); var art: WeakRef = weakref(e.art); var fx: QueenFx = e.art.fx
+		if way == "down": en.damage(e, 1e9, e.pos, Vector3(1, 0, 0), false); for i in 30: en.update_dying(1.0 / 60.0); en.robots.tick(1.0 / 60.0)
+		else: _qb_begin(en, e, way); for i in 150: _qb_step(en, e, cam)
+		var up: bool = fx.sq.visible and Music.queen.heard() == ([] if way == "down" else ["q_" + way]); e = null; en.struck = null; gm.begin(4)
+		for i in 30: Music.queen.step(1.0 / 60.0, 1.0 / 60.0); en.robots.tick(1.0 / 60.0)
+		var left := fx.get_children().filter(func(n: Node3D) -> bool: return n.visible).map(func(n: Node3D) -> String: return n.name)
+		if not up or not left.is_empty() or Music.queen.heard() != [] or ref.get_ref() != null or art.get_ref() != null: bad.push_back([way, up, left, Music.queen.heard(), ref.get_ref() != null, art.get_ref() != null])
+	check(QUEEN_BEE + "a new stage begun as she charges, as she drinks or as she falls: nothing of her left, not her light, her honey or her music, nor herself in memory", bad.is_empty(), bad)

@@ -203,8 +203,8 @@ MADE = {
     'drone_boom': lambda: [boom(4401), boom(4402), boom(4403), boom(4404)], 'drone_bits': lambda: [bits(4501), bits(4502), bits(4503), bits(4504)],
 }
 
-def write(name, x):
-    if not name.startswith(('drone_hum', 'drone_wail')): x = x.copy(); x[:20] *= np.sin(np.linspace(0, np.pi / 2, 20)) ** 2   # (0.45 ms for its first swing: from nothing, not from a step)
+def write(name, x, loop=False):
+    if not loop and not name.startswith(('drone_hum', 'drone_wail')): x = x.copy(); x[:20] *= np.sin(np.linspace(0, np.pi / 2, 20)) ** 2   # (0.45 ms for its first swing: from nothing, not from a step)
     if np.abs(x).max() > 0.98: raise SystemExit('%s: too loud (%.2f)' % (name, np.abs(x).max()))
     with wave.open(os.path.join(OUT, name + '.wav'), 'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(x, -1, 1) * 32767).round().astype('<i2').tobytes())

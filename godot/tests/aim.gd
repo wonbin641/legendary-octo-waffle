@@ -6,7 +6,7 @@ extends Node
 ## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --path godot res://tests/aim.tscn
 ## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/aim.tscn -- --only=title; the input's,
 ## a computer's touch screen and the game pad: -- --only=input; the shop's on a computer's screen: -- --only=shop; 1.74.0's,
-## the skill game-detail-bar's in the whole game: -- --only=skill; 1.93.0's records: -- --only=records; 1.95.0's 3인칭 and the hero: -- --only=view3; stage 4's 드론 A and how it goes up, 1.100.0: -- --only=drone (with --rendering-driver vulkan as the computer draws it); stage 5's room and the toys in your hands, its glare, the
+## the skill game-detail-bar's in the whole game: -- --only=skill; 1.93.0's records: -- --only=records; 1.95.0's 3인칭 and the hero: -- --only=view3; stage 4-2's queen bee, her charge and her honey, (다음 버전): -- --only=queen, and stage 4's 드론 A and how it goes up, 1.100.0: -- --only=drone (with --rendering-driver vulkan as the computer draws it); stage 5's room and the toys in your hands, its glare, the
 ## rubber bands, the water and the ruler's wobble, and 5-1's kitchen's glare: -- --only=toy, 1.81.0; the kitchen, 1.87.0; the sky
 ## from the edges of the wide maps: -- --only=sky, 1.99.1, with this driver and with vulkan). The computer's renderer, Forward+, alone (1.78.0: the smoke
 ## over a wall the muzzle lights; 1.87.0: 5-1's kitchen's glare): ... godot --rendering-driver vulkan ... res://tests/aim.tscn -- --only=fplus (lavapipe will do; --room=kitchen, bath or living after it, or after --only=toy: that room alone, 1.97.0; --room=smoke after it: the smoke alone, 1.99.1)
@@ -40,7 +40,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1 and G-3): an error no check
 ## expected fails the run, as does a run that told no check (an --only that names no block of it) or one that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "drone"]
+const ONLY := ["title", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "drone", "queen"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): told in both modes, not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -97,6 +97,7 @@ func _ready() -> void:
 	if only == "view3": await _view3_check()
 	if only == "sky": await _sky_check()   # (to be run with both renderers: the full run, opengl3, has it too, but the flaw it was made for was Forward+'s)
 	if only == "drone": await _drone_check()
+	if only == "queen": await _queen_check()
 	if only == "fplus":   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's bathroom's, 1.89.0, and 5-3's living room's and its television's light, 1.90.0)
 		if room in ["", "smoke"]: await _fplus_check()   # (--room=smoke: this one alone, 1.99.1; the whole block takes 13 minutes here)
 		await _rooms_glare(room)
@@ -139,6 +140,7 @@ func _ready() -> void:
 	await _view3_check()   # (1.95.0: 3인칭 and the hero)
 	await _sky_check()   # (1.99.1: the sky from the edges of the wide maps)
 	await _drone_check()   # (1.100.0: stage 4's 드론 A drawn, after them all)
+	await _queen_check()   # ((다음 버전): stage 4-2's queen bee drawn, after the drone)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -1251,6 +1253,59 @@ func _drone_check() -> void:
 	check("stage 4's drone (1.100.0) as it is drawn (%s): its body stands before you, the blades' blur over it, the lens in its nose red" % RenderingServer.get_current_rendering_method(), float(look[0]) > 0.05 and float(look[1]) > 0.0004 and float(look[2]) > 0.01, look)
 	check("...and as it goes up: a white flash and its light on the walls, a third of a second on a ball of fire, a second later smoke and pieces; five seconds on nothing of it is left in the air", float(fire[0]) > 0.1 and float(fire[1]) > 0.12 and float(fire[2]) < 0.01 and lit.x > 0.03 and float(left[0]) > 0.01 and float(left[1]) < 0.002, [fire, lit, left])
 	main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
+## (다음 버전) stage 4-2's queen bee as she is drawn, in the whole game, by the renderer it is run with (the owner's: "최고화질3d모델로 … 동영상은 꿀을 먹는 스킬, 창으로 돌진하는
+## 스킬이야"): herself, her fur and her wings; the light she gathers, her burst and the fire she flies on; the honey over the hive's brim, its thread from her lips and the
+## green of its strength; and nothing of her left in the air once she is down and gone
+func _queen_check() -> void:
+	main.command("start 14"); await _frames(4); main.set_process(false); main.view.visible = false; main.ui.visible = false; var hud_: bool = main.hud.visible; main.hud.visible = false
+	var en = main.enemies; var cam: Camera3D = main.cam; var q = main.game.mid; var DT := 1.0 / 60.0; var told_: Callable = en.on_kill; en.on_kill = Callable()
+	for e in en.list: e.g.visible = e == q; e.bar.visible = false
+	var at := Vector3(74.0, 9.5, -65.0); q.pos = at; q.yaw = -PI / 2.0; q.sealed = false; q.alert = true; q.los = true; q.dist = 5.0; q.g.position = at; q.g.rotation = Vector3(0, q.yaw, 0)
+	var eye := at + Vector3(-5.2, -0.35, 0.36); cam.fov = 45.0; cam.position = eye; cam.look_at(at + Vector3(0, -0.15, 0)); var r = q.art; var fx = r.fx
+	var pic := func() -> Image: await _frames(3); return _picture()
+	# (her clock led from one moment of a way of hers to another, as the fight leads it; the camera with her as she flies)
+	var lead := func(way: String, from: float, to: float) -> void:
+		var t := from
+		while t < to - 0.001:
+			t += DT; q.k.dash = {"mode": "go", "at": at + Vector3(-20, 0, 0), "v": Vector3(-1, 0, 0), "hit": false}
+			match way:
+				"": q.k.mode = "move"
+				"charge": q.k.mode = "wind" if t < 3.0 else "go"; q.k.t = t - 1.7 if t < 3.0 else t - 3.0; if t >= 3.0: q.pos.x -= 20.0 * DT; cam.position.x -= 20.0 * DT
+				"honey": q.k.mode = "honey"; q.k.t = t; q.k.buff_t = 10.0
+			q.g.position = q.pos; r.sync(DT, cam.global_transform); en.robots.tick(DT); main.fx.update(DT)
+	var with_and_without := func(n: Node3D) -> Array: var a: Image = await pic.call(); n.visible = false; var b: Image = await pic.call(); n.visible = true; return [a, b]
+	var all := Rect2(0, 0, 1, 1); var mid := Rect2(0.3, 0.1, 0.4, 0.8)
+	lead.call("", 0.0, 1.0); var whole: Image = await pic.call(); r.hair.visible = false; var shorn: Image = await pic.call()
+	for w in r.wings: w.visible = false
+	var bare: Image = await pic.call(); r.mi.visible = false; var none: Image = await pic.call(); r.mi.visible = true; r.hair.visible = true
+	for w in r.wings: w.visible = true
+	var yellow := func(c: Color) -> bool: return c.r > 0.5 and c.g > 0.35 and c.b < c.g * 0.6
+	var bands := 0; var was := ""; var tail := cam.unproject_position(r.out_at(QueenArt.ABD1, QueenArt.Rig.ABD - QueenArt.rest[QueenArt.ABD1]))   # (down the middle of her abdomen: yellow, black, yellow...)
+	for y in range(int(tail.y - 90.0), int(tail.y + 90.0), 2):
+		var c := whole.get_pixel(int(tail.x), y); var k: String = "yellow" if yellow.call(c) else ("black" if c.r + c.g + c.b < 0.45 and none.get_pixel(int(tail.x), y) != c else ""); if k != "" and k != was: bands += 1; was = k
+	var look := [_apart(whole, none, mid), _apart(whole, shorn, mid), _apart(shorn, bare, all), _share(whole, mid, yellow), _share(whole, mid, func(c: Color) -> bool: return minf(c.r, minf(c.g, c.b)) > 0.75), bands]
+	var gold := func(c: Color) -> bool: return c.r > 0.8 and c.g > 0.5 and c.b < c.r * 0.8
+	var hot := func(c: Color) -> bool: return c.r > 0.9 and c.g > 0.45 and c.r > c.b * 1.2
+	var L := {}
+	lead.call("charge", 0.0, 2.2); var a: Array = await with_and_without.call(fx); L.gather = [_apart(a[0], a[1], all), _share(a[0], all, gold) - _share(a[1], all, gold)]
+	lead.call("charge", 2.2, 2.55); a = await with_and_without.call(fx); L.burst = [_apart(a[0], a[1], all), _mean(a[0], a[1], all).snappedf(0.0001)]
+	lead.call("charge", 2.55, 3.3); a = await with_and_without.call(fx); L.fly = [_apart(a[0], a[1], all), _share(a[0], all, hot) - _share(a[1], all, hot)]
+	q.pos = at; cam.position = at + Vector3(-2.9, 0.35, 0.2); lead.call("", 0.0, 2.5)   # (nearer, for the honey)
+	lead.call("honey", 0.0, 1.5); a = await with_and_without.call(fx.pot); L.pot = _apart(a[0], a[1], mid)
+	lead.call("honey", 1.5, 2.8); a = await with_and_without.call(fx.thread); L.thread = _apart(a[0], a[1], mid); a = await with_and_without.call(fx.petals); L.petals = _apart(a[0], a[1], all)
+	lead.call("honey", 2.8, 5.0); var strong: Image = await pic.call(); fx.visible = false; r.aura(0.0); var weak: Image = await pic.call(); fx.visible = true; L.green = _mean(strong, weak, mid).snappedf(0.0001)
+	q.k.buff_t = 0.0; cam.position = eye; lead.call("", 0.0, 2.5); en.damage(q, 1e7, at, Vector3(1, 0, 0), false); var t2 := 0.0; var pics := []
+	for until: float in [0.3, 5.2]:
+		while t2 < until: t2 += DT; en.update_dying(DT); en.robots.tick(DT); main.fx.update(DT)
+		pics.push_back(await pic.call())
+	var left := [_apart(pics[0], none, all), _apart(pics[1], none, all)]; var g: Vector3 = L.green
+	check("stage 4-2's queen bee ((다음 버전)) as she is drawn (%s): she stands before you in yellow and black, her abdomen banded, her gloves white, fur on her and four wings behind her" % RenderingServer.get_current_rendering_method(),
+		float(look[0]) > 0.2 and float(look[1]) > 0.06 and float(look[2]) > 0.005 and float(look[3]) > 0.06 and float(look[4]) > 0.01 and int(look[5]) >= 4, look)
+	check("...her charge: gold about her as she gathers, a burst that lights the whole hall, fire as she flies; her honey: over the hive's brim, a thread of it from her lips, petals, her fur green with its strength; shot down she falls before your eyes, and five seconds on nothing of her is left",
+		float(L.gather[0]) > 0.02 and float(L.gather[1]) > 0.002 and float(L.burst[0]) > 0.12 and (L.burst[1] as Vector3).x > 0.03 and float(L.fly[0]) > 0.02 and float(L.fly[1]) > 0.003
+		and float(L.pot) > 0.002 and float(L.thread) > 0.0003 and float(L.petals) > 0.0015 and g.y > 0.02 and g.y > g.x * 1.25 and g.y > g.z * 1.25 and float(left[0]) > 0.03 and float(left[1]) < 0.002, [L, left])
+	en.on_kill = told_; main.hud.visible = hud_; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
+
 ## how much brighter part of picture a is than b, on the whole (each colour)
 func _mean(a: Image, b: Image, part: Rect2) -> Vector3:
 	var W := a.get_width(); var H := a.get_height(); var s := Vector3.ZERO; var n := 0

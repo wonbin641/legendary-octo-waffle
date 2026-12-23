@@ -424,7 +424,7 @@ class Rig:
 	var body: Node3D; var mi: MeshInstance3D; var hair: MultiMeshInstance3D; var mm: MultiMesh; var skin: ShaderMaterial; var fur: ShaderMaterial; var fur1: ShaderMaterial; var wings: Array[MeshInstance3D] = []; var stand: Array[MeshInstance3D] = []
 	var rng := RandomNumberGenerator.new()   # its own: how she looks never draws on the fights' numbers
 	var lp := PackedVector3Array(); var g: Array[Transform3D] = []; var rows := PackedVector4Array(); var row := PackedFloat32Array(); var to := PackedFloat32Array(); var to_f := PackedFloat32Array()
-	var cur := PackedFloat32Array(); var look := PackedFloat32Array(); var face_now := PackedFloat32Array(); var clock := 0.0; var lod := -1; var hairs := 0; var tick := 0; var phone := false; var flash_on := false; var hall := Vector4.ZERO
+	var cur := PackedFloat32Array(); var look := PackedFloat32Array(); var face_now := PackedFloat32Array(); var clock := 0.0; var lod := -1; var hairs := 0; var hair_n := 0; var tick := 0; var phone := false; var flash_on := false; var hall := Vector4.ZERO
 
 	func setup() -> void:
 		rows.resize(NB * 3); clock = rng.randf() * 40.0
@@ -436,12 +436,12 @@ class Rig:
 	## which mesh, and how many layers of hair, for someone this far off
 	func near(d: float) -> void:
 		var l := 0
-		while l < 2 and d > float(LOD_R[l]) * (1.06 if l < lod else 1.0): l += 1
+		while l < 2 and d > float(LOD_R[l]) * (1.0 if l < lod else 1.06): l += 1   # (the finer one kept till she is 6% past the line: no going to and fro on it)
 		if phone: l = maxi(l, 1)
 		if l != lod: lod = l; mi.mesh = QueenArt._skin[l]; mm.mesh = QueenArt._fur[l]; skin.set_shader_parameter("fine", 1.0 if l == 0 else 0.0); for i in 4: wings[i].mesh = QueenArt._wing[mini(l, 1)][i]
 		var n := 0
-		while d > float(LAYERS[n][0]): n += 1
-		var h: int = LAYERS[n][1]
+		while d > float(LAYERS[n][0]) * (1.0 if n < hair_n else 1.06): n += 1
+		hair_n = n; var h: int = LAYERS[n][1]
 		if phone: h = maxi(4, h / 2)
 		if h != hairs: hairs = h; mm.visible_instance_count = h; fur.set_shader_parameter("layers", float(h))
 	func tiny_fur(i: int) -> Node3D:
@@ -741,7 +741,7 @@ class Rig:
 	# =================================================================================================================
 	var how := ""; var fell_t := 0.0; var floor_hit := 0
 	class Piece:
-		var p := Vector3.ZERO; var b := Basis.IDENTITY; var v := Vector3.ZERO; var w := Vector3.ZERO; var pts: Array = []; var k2 := 0.1; var still := 0.0; var hits := 0; var snd := ""
+		var p := Vector3.ZERO; var b := Basis.IDENTITY; var v := Vector3.ZERO; var w := Vector3.ZERO; var pts: Array = []; var last := PackedVector3Array(); var reach := 1.0; var k2 := 0.1; var still := 0.0; var hits := 0; var snd := ""; var round_ := false   # (pts: balls of it, [where, how big]; last: where they were)
 	var pieces: Array = []   # herself, the spear, the hive, the crown
 
 	func die(_weak: bool, dir) -> bool:
@@ -749,11 +749,11 @@ class Rig:
 		if fx != null: fx.stop()
 		how = "down"; fell_t = 0.0; act = ""; glow(""); var push: Vector3 = (dir as Vector3) if dir != null else Vector3.ZERO; push.y = 0.0; var sc: float = e.scale; var B := body.global_transform; var R := B.basis.orthonormalized(); var c := cos(e.yaw); var s := sin(e.yaw); var v := Vector3(vel.x * c + vel.z * s, vel.y, -vel.x * s + vel.z * c).limit_length(6.0)
 		loose = 7; pieces.clear()
-		var her := Piece.new(); her.p = B.origin; her.b = R; her.v = v * 0.6 + push * 2.6 + Vector3(0, 2.3, 0); her.w = Vector3.UP.cross(push).normalized() * 2.6 + Vector3(0, rng.randf_range(-1.4, 1.4), 0) if push.length() > 0.1 else R.x * -2.4; her.k2 = 0.22 * sc * sc; her.snd = "queen_down"
+		var her := Piece.new(); her.p = B.origin; her.b = R; her.v = v * 0.6 + push * 2.6 + Vector3(0, 2.3, 0); her.w = Vector3.UP.cross(push).normalized() * 2.6 + Vector3(0, rng.randf_range(-1.4, 1.4), 0) if push.length() > 0.1 else R.x * -2.4; her.k2 = 0.22 * sc * sc; her.reach = 1.45 * sc; her.snd = "queen_down"
 		her.pts = [[Vector3.ZERO, 0.32], [Vector3.ZERO, 0.23], [Vector3.ZERO, 0.36], [Vector3.ZERO, 0.24], [Vector3.ZERO, 0.075], [Vector3.ZERO, 0.075]]; pieces.push_back(her); _lies()
 		for i in 3:
-			var t := B * g[[SPEAR, HIVE, CROWN][i]]; var q := Piece.new(); q.p = t.origin; q.b = t.basis.orthonormalized(); q.snd = ["queen_spear", "queen_pot", "queen_crown"][i]; q.v = v * 0.5 + push * [1.2, 1.6, 2.4][i] + Vector3(rng.randf_range(-0.8, 0.8), [2.4, 1.8, 4.2][i], rng.randf_range(-0.8, 0.8)) + R.x * [-1.5, 1.6, 0.0][i]; q.w = Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized() * [3.0, 4.0, 9.0][i]; q.k2 = [0.36, 0.030, 0.020][i] * sc * sc
-			q.pts = [[[Vector3(0, -0.92, 0), 0.03], [Vector3(0, 1.15, 0), 0.03], [Vector3(0.09, 0.80, 0), 0.02], [Vector3(-0.09, 0.80, 0), 0.02], [Vector3(0, 0.1, 0), 0.03]], [[Vector3(0, 0.0, 0), 0.235], [Vector3(0, 0.12, 0), 0.19], [Vector3(0, -0.14, 0), 0.19], [Vector3(0, 0.36, 0), 0.03]], [[Vector3(0.17, 0, 0), 0.02], [Vector3(-0.17, 0, 0), 0.02], [Vector3(0, 0, 0.17), 0.02], [Vector3(0, 0, -0.17), 0.02], [Vector3(0.12, 0.20, 0.1), 0.03], [Vector3(-0.12, 0.20, -0.1), 0.03]]][i]; pieces.push_back(q)
+			var t := B * g[[SPEAR, HIVE, CROWN][i]]; var q := Piece.new(); q.p = t.origin; q.b = t.basis.orthonormalized(); q.snd = ["queen_spear", "queen_pot", "queen_crown"][i]; q.v = v * 0.5 + push * [1.2, 1.6, 2.4][i] + Vector3(rng.randf_range(-0.8, 0.8), [2.4, 1.8, 4.2][i], rng.randf_range(-0.8, 0.8)) + R.x * [-1.5, 1.6, 0.0][i]; q.w = Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized() * [3.0, 4.0, 9.0][i]; q.k2 = [0.36, 0.030, 0.020][i] * sc * sc; q.reach = [1.2, 0.42, 0.28][i] * sc; q.round_ = i > 0
+			q.pts = [[[Vector3(0.09, 0.80, 0), 0.02], [Vector3(-0.09, 0.80, 0), 0.02]] + range(8).map(func(j: int) -> Array: return [Vector3(0, lerpf(-0.92, 1.15, j / 7.0), 0), 0.03]), [[Vector3(0, 0.0, 0), 0.235], [Vector3(0, 0.12, 0), 0.19], [Vector3(0, -0.14, 0), 0.19], [Vector3(0, 0.36, 0), 0.03]], [[Vector3(0.17, 0, 0), 0.02], [Vector3(-0.17, 0, 0), 0.02], [Vector3(0, 0, 0.17), 0.02], [Vector3(0, 0, -0.17), 0.02], [Vector3(0.12, 0.20, 0.1), 0.03], [Vector3(-0.12, 0.20, -0.1), 0.03]]][i]; pieces.push_back(q)
 		Snd.play("queen_fall", 1.0, e.pos, true)
 		if fx != null: fx.fell(self)
 		return true
@@ -762,7 +762,10 @@ class Rig:
 		if how == "": return
 		tick += 1; clock += dt; fell_t += dt; shade(); near(cam.origin.distance_to(pieces[0].p)); var h := clampf(dt, 0.0, 0.06); var sc: float = e.scale; var n := ceili(h / 0.012)
 		_lies()
-		for i in n: for q: Piece in pieces: _drop(q, h / n, sc)
+		for q: Piece in pieces:
+			if q.still > 0.35: continue
+			var by := _by(q, h)
+			for i in n: _drop(q, h / n, sc, by)
 		var end := clampf((float(e.dead_t) - 4.0) / 0.7, 0.0, 1.0); end = end * end * (3.0 - 2.0 * end)   # (at the last she is gone in a glitter)
 		e.g.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * sc), pieces[0].p); var hs := maxf(0.001, 1.0 - end); body.transform = Transform3D(pieces[0].b.scaled(Vector3.ONE * hs), Vector3.ZERO); var inv := body.global_transform.affine_inverse()
 		for i in 3: var q: Piece = pieces[i + 1]; g[[SPEAR, HIVE, CROWN][i]] = inv * Transform3D(q.b.scaled(Vector3.ONE * sc * hs), q.p)
@@ -778,21 +781,38 @@ class Rig:
 	## what of her meets the floor, where her limbs have it now: her head, her chest, the two halves of her abdomen, her hands
 	func _lies() -> void:
 		var P: Array = (pieces[0] as Piece).pts; P[0][0] = g[HEAD] * (SKULL - QueenArt.rest[HEAD]); P[1][0] = g[TORSO].origin; P[2][0] = g[ABD1] * (Vector3(0, -0.72, 0) - QueenArt.rest[ABD1]); P[3][0] = g[ABD2] * (Vector3(0, -1.0, 0) - QueenArt.rest[ABD2]); P[4][0] = g[ARM + A_HAND] * Vector3(0.06, 0, 0); P[5][0] = g[ARM + A_N + A_HAND] * Vector3(-0.06, 0, 0)
-	## one of them falling, h seconds on: it strikes the floor where its lowest point does, and rolls or tips over from there
-	func _drop(q: Piece, h: float, sc: float) -> void:
-		if q.still > 0.35: return
-		q.v.y -= 9.8 * h; q.v *= exp(-0.15 * h); var was := q.p; q.p += q.v * h; var l := q.w.length()
+	## the boxes one of them can come to in the next h seconds
+	func _by(q: Piece, h: float) -> Array:
+		var r := Vector3.ONE * (q.reach + q.v.length() * h + 0.2); var a := q.p - r; var b := q.p + r; var l := []
+		for o in Phys.query_near(a.x, a.z, b.x, b.z):
+			if o.minx < b.x and o.maxx > a.x and o.minz < b.z and o.maxz > a.z and o.miny < b.y and o.maxy > a.y: l.push_back([Vector3(o.minx, o.miny, o.minz), Vector3(o.maxx, o.maxy, o.maxz)])
+		return l
+	## one of them falling, h seconds on: each ball of it against each box and the floor, put out of it the shortest way (a top, a side, an edge), the blow
+	## turning the whole about where it struck: so it rolls, tips over, or comes to lie across a step
+	func _drop(q: Piece, h: float, sc: float, by: Array) -> void:
+		q.v.y -= 9.8 * h; q.v *= exp(-0.15 * h); q.p += q.v * h; var l := q.w.length(); var on := 0
 		if l > 1e-4: q.b = (Basis(q.w / l, l * h) * q.b).orthonormalized()
-		var fl := Phys.ground_at(q.p.x, maxf(q.p.y, was.y) + 0.3, q.p.z, 0.05); var deep := 0.0; var on := false
-		if Vector2(q.p.x - was.x, q.p.z - was.z).length() > 0.001: var m := Phys.move_xz(Vector3(was.x, q.p.y - 0.2, was.z), q.p.x - was.x, q.p.z - was.z, 0.25, 0.5, 0.3); if m[1]: q.p.x = (m[0] as Vector3).x; q.p.z = (m[0] as Vector3).z; q.v.x *= -0.3; q.v.z *= -0.3
-		for a: Array in q.pts:
-			var r := q.b * (a[0] as Vector3) * sc; var y := q.p.y + r.y - float(a[1]) * sc - fl
-			if y > 0.0: continue
-			on = true; deep = maxf(deep, -y); r.y -= float(a[1]) * sc; var vc := q.v + q.w.cross(r)
-			if vc.y < 0.0:
-				var n := r.cross(Vector3.UP); var bounce := 0.28 if vc.y < -0.8 else 0.0; var j := -(1.0 + bounce) * vc.y / (1.0 + n.length_squared() / q.k2); q.v.y += j; q.w += n * (j / q.k2)
-				if vc.y < -1.6 and q.hits < 4: q.hits += 1; Snd.play(q.snd, clampf(-vc.y / 6.0, 0.15, 1.0) * (1.0 if q.hits == 1 else 0.6), q.p, true); if fx != null: fx.thump(q.p + r, -vc.y, q == pieces[0])
-				var t := Vector3(vc.x, 0.0, vc.z); var tl := t.length()
-				if tl > 1e-3: t /= tl; var m := r.cross(t); var f := minf(0.45 * j, tl / (1.0 + m.length_squared() / q.k2)); q.v -= t * f; q.w -= m * (f / q.k2)
-		if on: q.p.y += deep; q.v.x *= exp(-1.6 * h); q.v.z *= exp(-1.6 * h); q.w *= exp(-2.6 * h)
-		q.still = q.still + h if on and q.v.length() < 0.25 and q.w.length() < 0.5 else 0.0
+		if q.last.size() != q.pts.size(): q.last.resize(q.pts.size()); for i in q.pts.size(): q.last[i] = q.p + q.b * (q.pts[i][0] as Vector3) * sc
+		for i in q.pts.size():
+			var r := q.b * (q.pts[i][0] as Vector3) * sc; var big := float(q.pts[i][1]) * sc; var was := q.last[i]; var held := false
+			for j in by.size() + 1:
+				var at := q.p + r; var n := Vector3.UP; var deep := 0.0
+				if j == by.size(): deep = big - at.y + Phys.floor_y(at.x, at.z)
+				else:
+					var lo: Vector3 = by[j][0]; var hi: Vector3 = by[j][1]; var out := at - at.clamp(lo, hi); var o2 := out.length_squared()
+					if o2 >= (big + 0.015) * (big + 0.015): continue
+					if o2 > 1e-8: n = out.normalized(); deep = big - sqrt(o2)
+					elif was.y >= hi.y - 0.03 or (was == was.clamp(lo, hi) and hi.y - at.y < 0.5): deep = big + hi.y - at.y   # (its middle in it: out the way it came)
+					else:
+						var ways := [[at.x - lo.x, Vector3.LEFT], [hi.x - at.x, Vector3.RIGHT], [at.z - lo.z, Vector3.FORWARD], [hi.z - at.z, Vector3.BACK]]; ways.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0]); n = ways[0][1]; deep = big + float(ways[0][0])
+				held = held or (n.y > 0.5 and deep > -0.015)   # (as good as on it)
+				if deep <= 0.0: continue
+				q.p += n * minf(deep, 0.05); var rc := r - n * big; var vc := q.v + q.w.cross(rc); var vn := vc.dot(n)
+				if vn >= 0.0: continue
+				var x := rc.cross(n); var hit := -(1.28 if vn < -0.8 else 1.0) * vn / (1.0 + x.length_squared() / q.k2); q.v += n * hit; q.w += x * (hit / q.k2)
+				if vn < -1.6 and q.hits < 4: q.hits += 1; Snd.play(q.snd, clampf(-vn / 6.0, 0.15, 1.0) * (1.0 if q.hits == 1 else 0.6), q.p, true); if fx != null: fx.thump(q.p + rc, -vn, q == pieces[0])
+				var t := vc - n * vn; var tl := t.length()
+				if tl > 1e-3: t /= tl; var m := rc.cross(t); var f := minf(0.45 * hit, tl / (1.0 + m.length_squared() / q.k2)); q.v -= t * f; q.w -= m * (f / q.k2)
+			q.last[i] = q.p + r; on += 1 if held else 0
+		if on > 0: q.v.x *= exp(-2.2 * h); q.v.z *= exp(-2.2 * h); q.w *= exp(-(3.4 if on > 1 or q.round_ else 0.4) * h)   # (on one end only, she and her spear topple over as they would)
+		q.still = q.still + h if on > (0 if q.round_ else 1) and q.v.length() < 0.25 and q.w.length() < 0.5 else 0.0

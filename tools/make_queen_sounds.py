@@ -322,6 +322,6 @@ def main():
         for i, x in enumerate(f()):
             nm = name if i == 0 else '%s__%d' % (name, i)
             if name not in LOOPS: x = x.copy(); x[:20] *= np.sin(np.linspace(0, np.pi / 2, 20)) ** 2   # (0.45 ms for its first swing)
-            write(nm, x); print('%-16s %.2f s  가장 큰 값 %.2f  평균 %.1f dB  귀에 가장 크게 들리는 0.05초 %.1f dB' % (nm, len(x) / SR, np.abs(x).max(), 20 * np.log10(rms(x)), loudest(x)))
+            write(nm, x, name in LOOPS); print('%-16s %.2f s  가장 큰 값 %.2f  평균 %.1f dB  귀에 가장 크게 들리는 0.05초 %.1f dB' % (nm, len(x) / SR, np.abs(x).max(), 20 * np.log10(rms(x)), loudest(x)))
 
 if __name__ == '__main__': main()
