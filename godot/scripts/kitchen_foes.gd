@@ -29,7 +29,7 @@ static var stats := {}            # (for the checks: what has happened, by name)
 static var _ids := 0
 
 static func owns(type: String) -> bool: return type in KINDS
-static func now() -> float: return WaltzClock.game_t
+static func now() -> float: return LivingFx.play_t()   # the fight's play time (paused time does not count)
 static func note(what: String, n := 1) -> void: stats[what] = int(stats.get(what, 0)) + n
 
 ## the first time you meet each kind: its name and the one thing to know, under the crosshair, once per player (seen "foe_" +
@@ -309,8 +309,7 @@ static func way(e: Enemies.Foe, to: Vector2) -> Vector2:
 ## what goes on beyond any one toy (the magnets' words, the fruit's halves finding each other)
 static func tick(t: ToyFoes, dt: float) -> void:
 	tf = t; LivingFoes.tf = t
-	WaltzClock.tick(dt)
-	if LivingFx.cur != null: LivingFx.cur._tel_tick(dt)
+	if LivingFx.cur != null: LivingFx.cur.tel_turn(dt)
 	KitchenShots.tick(t, dt)
 	KitchenHaze.tick(t, dt)
 	for type: String in KINDS:
@@ -352,7 +351,7 @@ static func put_in(put: Callable, at: Callable, type: String, rects: Array, opts
 
 ## the hundred (put: game.gd's, which spawns and numbers them). The same room every time: the draws are the stage's own
 static func populate(t: ToyFoes, put: Callable, SR: World.Rng) -> void:
-	tf = t; clear(); WaltzClock.reset()
+	tf = t; clear()
 	if t.world.toy != null and t.world.toy.G != null: LivingFx.tel_only(t.world.toy.G)
 	var at := t._spots(SR, [])
 	for type: String in KINDS:

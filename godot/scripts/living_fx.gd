@@ -492,7 +492,7 @@ static func sfx(name: String, gain := 1.0, at = null, pitch := -1.0) -> void:
 static var _sfx_at := {}
 static func sfx_near(name: String, at: Vector3, gain := 1.0, gap := 0.05, pitch := -1.0) -> bool:
 	if at.distance_to(Snd.listener) > ToyBreak.HEAR: return false
-	var now := WaltzClock.game_t
+	var now := play_t()
 	if now - float(_sfx_at.get(name, -9.0)) < gap and now >= float(_sfx_at.get(name, -9.0)): return false
 	_sfx_at[name] = now; sfx(name, gain, at, pitch); return true
 
@@ -553,7 +553,7 @@ static func tv_snow(sec: float) -> void:
 
 static var cur: LivingFx = null        # (the room's: telegraph() reaches it from the toys' static code)
 static var _tel_quad: ArrayMesh = null
-var _tels: Array = []                  # each {id, kind, at, r, to, strike (game_t), shown (dashes lit), n, m, t, air}
+var _tels: Array = []                  # each {id, kind, at, r, to, strike (play_t), shown (dashes lit), n, m, t, air}
 var _tel_pool: Array = []
 var _tel_id := 0
 
@@ -564,10 +564,15 @@ static func hush() -> void:
 	for n: String in LOOPS: Snd.loop(n, 0.0)
 	Snd.sfx_lowpass(20000.0)   # (a frog's bubble round you muffles the room: never left on)
 
+## the play time the warnings and the voices' limits are counted in: the waltz's in the living room, elsewhere the room's own
+static func play_t() -> float: return cur.own_t if cur != null and cur.own else WaltzClock.game_t
+var own := false; var own_t := 0.0
 ## the warnings alone, for a room of its own light and life (다음 버전: 5-1's kitchen, KitchenFoes): telegraph() and the rest reach
-## it as they do the living room's; who asks for it ticks it (_tel_tick)
+## it as they do the living room's; no waltz there, so it has a play time of its own, and who asks for it gives it its turn
+## (tel_turn)
+func tel_turn(dt: float) -> void: own_t += dt; _tel_tick(dt)
 static func tel_only(group: Node3D) -> void:
-	cur = LivingFx.new(); cur.G = group; cur._fx_r.seed = 2042; _r.seed = 2043
+	cur = LivingFx.new(); cur.own = true; cur.G = group; cur._fx_r.seed = 2042; _r.seed = 2043
 	cur.flash_less = bool(Store.settings.get("flashLess", false)); cur.calm = bool(Store.settings.get("motionLess", false))
 
 ## a warning: kind ring (at, reaching r), line (from at to `to`, r wide; in the air when either end is off the floor), cone
@@ -615,7 +620,7 @@ func _tel_add(at: Vector3, r: float, strike_in: float, kind: String, to: Vector3
 	_tel_id += 1
 	var n: MeshInstance3D = _tel_pool.pop_back() if not _tel_pool.is_empty() else _tel_node()
 	var beats := clampi(ceili(strike_in / WaltzClock.BEAT - 0.02), 1, 6)
-	var w := {"id": _tel_id, "kind": kind, "at": at, "r": maxf(r, 0.3), "to": to, "strike": WaltzClock.game_t + strike_in, "span": maxf(strike_in, 0.05),
+	var w := {"id": _tel_id, "kind": kind, "at": at, "r": maxf(r, 0.3), "to": to, "strike": play_t() + strike_in, "span": maxf(strike_in, 0.05),
 		"shown": beats, "slots": beats, "n": n, "m": n.material_override, "t": -1.0}
 	var m: ShaderMaterial = w.m
 	m.set_shader_parameter("kind", int(TEL_KINDS.get(kind, 0))); m.set_shader_parameter("slots", float(beats)); m.set_shader_parameter("dashes", float(beats))
@@ -653,7 +658,7 @@ func _tel_place(w: Dictionary) -> void:
 			n.transform = Transform3D(Basis(x * r, f, y * r), at)
 ## each frame: the beats counting down (a dash out and a tick on each), the strike's flash, gone
 func _tel_tick(dt: float) -> void:
-	var now := WaltzClock.game_t
+	var now := play_t()
 	for i in range(_tels.size() - 1, -1, -1):
 		var w: Dictionary = _tels[i]; var m: ShaderMaterial = w.m
 		if float(w.t) >= 0.0:   # struck: the flash
