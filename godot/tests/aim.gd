@@ -6,7 +6,7 @@ extends Node
 ## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --path godot res://tests/aim.tscn
 ## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/aim.tscn -- --only=title; the input's,
 ## a computer's touch screen and the game pad: -- --only=input; the shop's on a computer's screen: -- --only=shop; 1.74.0's,
-## the skill game-detail-bar's in the whole game: -- --only=skill; 1.93.0's records: -- --only=records; 1.95.0's 3인칭 and the hero: -- --only=view3; stage 4's 드론 A and how it goes up, 1.100.0: -- --only=drone (with --rendering-driver vulkan as the computer draws it); stage 5's room and the toys in your hands, its glare, the
+## the skill game-detail-bar's in the whole game: -- --only=skill; 1.93.0's records: -- --only=records; 1.95.0's 3인칭 and the hero: -- --only=view3; the elf's scope, stage 6's law, (1.101.0): -- --only=law (with --rendering-driver vulkan: --only=law --fplus); stage 4's 드론 A and how it goes up, 1.100.0: -- --only=drone (with --rendering-driver vulkan as the computer draws it); stage 5's room and the toys in your hands, its glare, the
 ## rubber bands, the water and the ruler's wobble, and 5-1's kitchen's glare: -- --only=toy, 1.81.0; the kitchen, 1.87.0; the sky
 ## from the edges of the wide maps: -- --only=sky, 1.99.1, with this driver and with vulkan). The computer's renderer, Forward+, alone (1.78.0: the smoke
 ## over a wall the muzzle lights; 1.87.0: 5-1's kitchen's glare): ... godot --rendering-driver vulkan ... res://tests/aim.tscn -- --only=fplus (lavapipe will do; --room=kitchen, bath or living after it, or after --only=toy: that room alone, 1.97.0; --room=smoke after it: the smoke alone, 1.99.1)
@@ -40,7 +40,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1 and G-3): an error no check
 ## expected fails the run, as does a run that told no check (an --only that names no block of it) or one that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "drone"]
+const ONLY := ["title", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "drone", "law"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): told in both modes, not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -97,6 +97,7 @@ func _ready() -> void:
 	if only == "view3": await _view3_check()
 	if only == "sky": await _sky_check()   # (to be run with both renderers: the full run, opengl3, has it too, but the flaw it was made for was Forward+'s)
 	if only == "drone": await _drone_check()
+	if only == "law": await _law_check()
 	if only == "fplus":   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's bathroom's, 1.89.0, and 5-3's living room's and its television's light, 1.90.0)
 		if room in ["", "smoke"]: await _fplus_check()   # (--room=smoke: this one alone, 1.99.1; the whole block takes 13 minutes here)
 		await _rooms_glare(room)
@@ -139,6 +140,7 @@ func _ready() -> void:
 	await _view3_check()   # (1.95.0: 3인칭 and the hero)
 	await _sky_check()   # (1.99.1: the sky from the edges of the wide maps)
 	await _drone_check()   # (1.100.0: stage 4's 드론 A drawn, after them all)
+	await _law_check()   # (1.101.0: the elf's scope, after them all)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -1265,3 +1267,72 @@ func _share(a: Image, part: Rect2, is_it: Callable) -> float:
 		for x in range(int(part.position.x * W), int(part.end.x * W), 2):
 			n += 1; if is_it.call(a.get_pixel(x, y)): hit += 1
 	return snappedf(float(hit) / maxf(1.0, n), 0.0001)
+## 천리안 조준경 (1.101.0, FarScope; the owner's: "무한사거리와무한줌을가진 조준경. 마우스휠로 확대가능") on a computer, sent as a mouse,
+## a keyboard and a pad send it: on the gun it sits on the right button looks through it and the wheel turns its zoom, a notch at a
+## time, its press back to ×4; + held goes on turning, - a notch back; a pad's shoulders while its trigger aims; with nothing
+## aimed the wheel changes guns as ever. And what is drawn: at sixteen times it is the middle quarter of what is seen at four,
+## and at two hundred that of fifty (there the camera's lens is another kind: FarScope.set_lens), the crosshair's own point
+## staying where it is
+func _law_check() -> void:
+	var G = main.guns; var lens: FarScope = G.lens; var keep: Dictionary = Store.save.duplicate(true)
+	var how := RenderingServer.get_current_rendering_method()   # (asked for Vulkan where there is no driver for it, the engine turns to OpenGL with no more than a line in its log)
+	if "--fplus" in OS.get_cmdline_user_args(): _harness("--fplus: drawn with Forward+ (--rendering-driver vulkan, and a driver for it: mesa-vulkan-drivers)", how == "forward_plus", how)
+	Store.save.law = Law.blank(); Store.save.law.won = ["elf"]; Store.save.law.scope = "rifle"; Store.save.loadout = ["rifle", "pistol", null, null, null, null, null]
+	# (낮음 all through: no finishing pass, whose darker edges are the picture's own and not what is seen in it. And the world drawn
+	# only while a picture of it is taken: the waits go by the game's own time, which a slow window draws out many times over)
+	var gfx := str(Store.settings.gfx); main.command("gfx low"); _draws(false)
+	main.command("start 1"); await _game(0.6); main.player.invuln = 1e9; G.switch_to("rifle"); await _game(0.8)
+	for e in main.enemies.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
+	await _wheel(MOUSE_BUTTON_WHEEL_DOWN); await _game(0.9); var hip := [G.cur, lens.on]; await _wheel(MOUSE_BUTTON_WHEEL_UP); await _game(0.9); hip.push_back(G.cur)
+	_mouse_at(MOUSE_BUTTON_RIGHT, true); await _game(0.9); var look := [lens.on, FarScope.say(lens.now)]
+	for i in 3: await _wheel(MOUSE_BUTTON_WHEEL_UP); await _game(0.25)
+	await _game(0.4); look.push_back(FarScope.say(lens.now)); await _wheel(MOUSE_BUTTON_WHEEL_DOWN); await _game(0.5); look.push_back(FarScope.say(lens.now))
+	_mouse_at(MOUSE_BUTTON_MIDDLE, true); _mouse_at(MOUSE_BUTTON_MIDDLE, false); await _game(0.6); look.push_back(FarScope.say(lens.now)); look.push_back(G.cur)
+	await _key(KEY_EQUAL); await _game(0.4); var keyed := [FarScope.say(lens.now)]; _key_at(KEY_EQUAL, true); await _game(1.6); _key_at(KEY_EQUAL, false); await _game(0.4); var held: float = lens.now; await _game(0.4)
+	keyed.append_array([held > 9.0, is_equal_approx(lens.now, held)]); await _key(KEY_MINUS); await _game(0.4); keyed.push_back(absf(lens.now * FarScope.NOTCH / held - 1.0) < 0.01)
+	check("the elf's scope with a real mouse and keyboard: with nothing aimed the wheel changes guns; the right button looks through it at ×4, each notch of the wheel a quarter nearer (three: ×7.8) and one back, the wheel pressed back to ×4, the gun the same all the while; + a notch, held on and on, - a notch back",
+		hip == ["pistol", false, "rifle"] and look == [true, "×4.0", "×7.8", "×6.2", "×4.0", "rifle"] and keyed == ["×5.0", true, true, true], [hip, look, keyed, held])
+	# ---- what is drawn: the middle of one picture, and the next, four times nearer
+	var seen := {}; main.player.yaw += 0.193
+	for z: float in [4.0, 50.0]: seen[z] = await _nearer(lens, z)
+	check("...and what is seen through it: at ×16 the middle quarter of what is seen at ×4, and at ×200 that of ×50 (where the camera takes a finer lens): the same picture four times as big, about the crosshair, and like no other part of it",
+		seen.values().all(func(q): return q[0] < 0.05 and q[1] > q[0] * 2.0 and q[2] > 0.02), seen)
+	_mouse_at(MOUSE_BUTTON_RIGHT, false); await _game(0.7); var off := [lens.on, main.cam.projection == Camera3D.PROJECTION_PERSPECTIVE, absf(main.cam.fov - main.base_fov) < 0.5, is_equal_approx(main.cam.near, 0.05)]
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0); await _game(0.8); lens.back(); await _game(0.5); await _pad_tap(JOY_BUTTON_RIGHT_SHOULDER); await _game(0.5); var pad := [lens.on, FarScope.say(lens.now)]
+	await _pad_tap(JOY_BUTTON_LEFT_SHOULDER); await _game(0.5); pad.push_back(FarScope.say(lens.now)); pad.push_back(G.cur); _pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0); await _game(0.7); await _pad_tap(JOY_BUTTON_RIGHT_SHOULDER); await _game(0.9); pad.append_array([lens.on, G.cur])
+	check("...let go of, the camera is as it was; a pad's LT looks through it, RB and LB turn it a notch in and out, and change guns again once LT is let go of", off == [false, true, true, true] and pad == [true, "×5.0", "×4.0", "rifle", false, "pistol"], [off, pad])
+	_draws(true); main.to_menu(); Store.save = keep; Store.persist(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
+
+## whether the world is drawn (the HUD over it always is)
+func _draws(on: bool) -> void: main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+## so many seconds of the game's own time (a slow window's frames are capped: Main)
+func _game(t: float) -> void:
+	var t0: float = main.time
+	while main.time - t0 < t: await _frames(1)
+
+func _mouse_at(b: MouseButton, down: bool) -> void:
+	var e := InputEventMouseButton.new(); e.button_index = b; e.pressed = down; e.factor = 1.0; e.position = main.hud.size * 0.5; e.global_position = e.position; Input.parse_input_event(e)
+func _wheel(b: MouseButton) -> void:
+	_mouse_at(b, true); _mouse_at(b, false); await _frames(2)
+## the picture at z times and at four times that (the HUD off it, the fight held still), both made small: how far the second is from
+## the first's middle quarter (0 to 1 a colour), how far from that of its corners, and how much there is to see in it
+func _nearer(lens: FarScope, z: float) -> Array:
+	var pics := []
+	for k: float in [1.0, 4.0]:
+		lens.ask(z * k); await _game(1.0); _draws(true); main.hold = true; main.hud.visible = false; await _frames(4); pics.push_back(_picture()); main.hud.visible = true; main.hold = false; _draws(false); await _frames(2)
+	var a: Image = pics[0]; var b: Image = pics[1]; var s := a.get_size(); var q := s / 4; var small := Vector2i(48, 27)
+	var part := func(at: Vector2i) -> Image: var r := a.get_region(Rect2i(at, q)); r.resize(small.x, small.y, Image.INTERPOLATE_TRILINEAR); return r
+	b.resize(small.x, small.y, Image.INTERPOLATE_TRILINEAR); var mid := _gap(part.call((s - q) / 2), b); var else_ := INF
+	for at: Vector2i in [Vector2i(s.x / 8, (s.y - q.y) / 2), Vector2i(s.x * 5 / 8, (s.y - q.y) / 2), Vector2i((s.x - q.x) / 2, s.y / 8), Vector2i((s.x - q.x) / 2, s.y * 5 / 8)]: else_ = minf(else_, _gap(part.call(at), b))
+	var mean := 0.0; var dev := 0.0
+	for y in small.y:
+		for x in small.x: mean += b.get_pixel(x, y).get_luminance()
+	mean /= small.x * small.y
+	for y in small.y:
+		for x in small.x: dev += absf(b.get_pixel(x, y).get_luminance() - mean)
+	return [snappedf(mid, 0.001), snappedf(else_, 0.001), snappedf(dev / (small.x * small.y), 0.001)]
+func _gap(a: Image, b: Image) -> float:
+	var d := 0.0; var n := 0
+	for y in a.get_height():
+		for x in a.get_width(): var p := a.get_pixel(x, y); var q := b.get_pixel(x, y); d += (absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b)) / 3.0; n += 1
+	return d / maxf(1.0, n)

@@ -201,10 +201,10 @@ func gore_live() -> int:
 func live() -> int:
 	return _glow.p.size() + _smoke.p.size()
 
-func tracer(from: Vector3, to: Vector3) -> void:
+func tracer(from: Vector3, to: Vector3, thin := 1.0) -> void:   # (thin: through the elf's scope, which would show it as a beam, FarScope.thin)
 	var l := from.distance_to(to)
 	if l < 0.5: return
-	var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(0.024, 0.024, l); m.mesh = b; m.material_override = _tmat_s
+	var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(0.024 * thin, 0.024 * thin, l); m.mesh = b; m.material_override = _tmat_s
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.transparency = 0.1; add_child(m)
 	m.look_at_from_position((from + to) / 2, to, Vector3.UP if absf((to - from).normalized().y) < 0.99 else Vector3.RIGHT)
 	_tracers.push_back([m, 0.06, 0.06])
@@ -608,7 +608,8 @@ func _dot(m: int, p: Vector3, w: float, c: Color) -> void:
 	_quad(m, p - hx - hy, p + hx - hy, p + hx + hy, p - hx + hy, c, c, 1)
 ## how wide n pixels are at p, about
 func _px(p: Vector3, n: float) -> float:
-	return _eye.distance_to(p) * PX * n
+	return _eye.distance_to(p) * PX * n / glass
+var glass := 1.0   # by how much the elf's scope magnifies while you look through it (1.101.0, FarScope)
 
 static var _bidx := PackedInt32Array()
 func _show_bursts(mi: MeshInstance3D, m: int) -> void:

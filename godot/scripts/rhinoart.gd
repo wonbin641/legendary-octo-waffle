@@ -313,7 +313,7 @@ class Rig:
 	## how far off it is: 0 close, 1, 2 far; and how finely it is drawn there (a phone never its finest mesh, as the toys')
 	func band() -> int:
 		var s: float = e.scale
-		return 0 if e.dist < NEAR_R * s else (1 if e.dist < MID_R * s else 2)
+		var d: float = e.dist * e.lens; return 0 if d < NEAR_R * s else (1 if d < MID_R * s else 2)
 	func want_lod() -> int: return maxi(band(), 1 if phone else 0)
 
 	## what casts its shadow: the stand-in while it casts at all (Enemies.cast_shadow), its own body never (as ZombieArt.Rig.shade),
@@ -679,7 +679,7 @@ class Rig:
 
 	## the shade on the ground under its trunk and its feet (over: how far it lies on its side, 0..1)
 	func _shade_ground(over: float) -> void:
-		var far: float = float(e.dist) / float(e.scale); var on: bool = far < MID_R and tick > 1
+		var far: float = float(e.dist) * float(e.lens) / float(e.scale); var on: bool = far < MID_R and tick > 1
 		if under.visible != on: under.visible = on
 		if not on: return
 		var a: Vector3 = g[PELVIS].origin; var b: Vector3 = g[CHEST].origin; var m := (a + b) * 0.5

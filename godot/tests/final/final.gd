@@ -1565,7 +1565,7 @@ func _elf_wood(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, c
 	var air_in := w.air_k(); var air_d: float = float(w.fog_mat.get_shader_parameter("density")); var air_c: Vector3 = w.fog_mat.get_shader_parameter("disp")
 	g.shots += 1; _wood_tick(gm, en, pl, g, pr, w, cam, 0.1); var hid_shot := W.hides(pl, 20.0)
 	_wood_tick(gm, en, pl, g, pr, w, cam, 2.2); var hid_again := W.hides(pl, 20.0)
-	var full_hp: float = pl.max_hp   # (6-1 on your own is the swap mode, the elf to start: its own 500 since 1.36.0)
+	var full_hp: float = pl.max_hp   # (6-1 on your own: one of the elf's warriors, its own 500)
 	_wood_hp(gm, pl, full_hp - 5.0); _wood_tick(gm, en, pl, g, pr, w, cam, 1.0); var well_full := pl.hp
 	pl.pos = Vector3(ElfWood.WELL.x + 9.0, 0.0, ElfWood.WELL.z); _wood_hp(gm, pl, 400.0); _wood_tick(gm, en, pl, g, pr, w, cam, 1.0); var well_out := pl.hp; var hid_out := W.hides(pl, 20.0)
 	var air_out := w.air_k(); var mist_out := W.mist; var air_d0: float = float(w.fog_mat.get_shader_parameter("density"))
@@ -1660,7 +1660,7 @@ func _elf_wood(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, c
 		amp_got[0] and absf(float(amp_got[1]) - 81.0) < 0.01 and absf(float(amp_got[2]) - 0.25) < 1e-6 and amp_got[3] and absf(float(amp_got[4]) - 19.5) < 0.01 and absf(float(amp_got[5]) - Folk.ORB.splash * 1.5) < 1e-6
 		and not amp_got[6] and absf(float(amp_got[7]) - 54.0) < 0.01 and amp_got[8] and absf(float(amp_got[9]) - Game.FLASK.splash * 1.5) < 1e-6 and (amp_b.vel as Vector3).length() < 81.1, amp_got)
 	fk.clear(); pr.clear()
-	# ---- the bomb: in 6-1's swap mode, your people's alchemy bomb (the gun solo's alchemist's bomb is 6-B's alone now: _caldera) ----
+	# ---- the bomb: in 6-1 on your own, your people's alchemy bomb (the gun solo's alchemist's bomb: _caldera) ----
 	_wood_alone(en); pl.reset(-60.0, 0.0, -PI / 2.0); _wood_hp(gm, pl, Player.MAX_HP); pl.invuln = 0.0; pl.update(0.0, cam, 0.0); pr.clear(); gm.flask_cd = 0.0
 	var sw: Realm = gm.rm; var sw_me: Realm.Fighter = sw.me
 	var bm_none := [gm.has_flask(), gm.throw_flask(), pr.list.size(), Hud.new()._items(false, gm).any(func(c): return str(c[0]).begins_with("연금술 폭탄"))]
@@ -1669,7 +1669,7 @@ func _elf_wood(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, c
 	var bm_flying: Array = sw.kit.shots.filter(func(q): return str(q.get("kind", "")) == "flask" and q.get("by") == sw_me)
 	var bm_left := [sw_me.bombs, sw_me.bomb_t]
 	for q: Dictionary in bm_flying: sw.look.shot_gone(q); sw.kit.shots.erase(q)   # (it bursts nowhere: the checks after it are not about it)
-	final_check("6-1's swap mode has no alchemist's bomb of the gun solo (6-B's alone now: nothing to throw, no chip for it); G throws your people's alchemy bomb, the one picked on the briefing, and the next is back in the pouch 16 seconds on",
+	final_check("6-1 on your own has no alchemist's bomb of the gun solo (nothing to throw, no chip for it); G throws your people's alchemy bomb, the one picked on the briefing, and the next is back in the pouch 16 seconds on",
 		bm_none == [false, false, 0, false] and bm_was == [[Realm.picked_bomb()], 1] and bm_flying.size() == 1 and str(bm_flying[0].bomb) == Realm.picked_bomb() and int(bm_left[0]) == 0
 		and absf(float(bm_left[1]) - Races.BOMB_CD) < 0.1 and Races.BOMB_CD == 16.0, [bm_none, bm_was, bm_flying.size(), bm_left])
 	# a flask thrown onto the pavilion's roof does nothing to who stands under it
@@ -1887,16 +1887,16 @@ func _caldera(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, ca
 	var all_off := func() -> void:
 		for e in en.list.duplicate(): en.vanish(e)
 		fk.dealt.clear(); fk.sent.clear(); fk.clear(); gm.burn_t = 0.0
-	all_off.call(); pl.reset(-4.5, 25.6, 0.0); pl.pos.y = Caldera.PIT_Y; pl.invuln = 0.0; pl.hp = Player.MAX_HP
-	A._scald = 0.0; _altar_tick(gm, en, pl, g, pr, w, cam, 1.0 / 30.0); var lava_got := [Player.MAX_HP - pl.hp, pl.vel.y > 5.0, gm.burn_t > 0.0]
+	all_off.call(); pl.reset(-4.5, 25.6, 0.0); pl.pos.y = Caldera.PIT_Y; pl.invuln = 0.0; _wood_hp(gm, pl, 500.0)
+	A._scald = 0.0; _altar_tick(gm, en, pl, g, pr, w, cam, 1.0 / 30.0); var lava_got := [500.0 - pl.hp, pl.vel.y > 5.0, gm.burn_t > 0.0]
 	final_check("the lava: whoever is in it is scalded (90 a touch, set alight) and thrown up out of it, toward the stones", absf(float(lava_got[0]) - Caldera.LAVA.hit) < 1.0 and lava_got[1] and lava_got[2], lava_got)
 	var gate: Vector3 = Caldera.GATES.n
-	pl.reset(gate.x, gate.z, 0.0); pl.pos.y = gate.y; pl.hp = 500.0; A._gate_cd = 0.0; gm.burn_t = 0.0; _altar_tick(gm, en, pl, g, pr, w, cam, 0.1); var gate_got := [pl.pos.distance_to(Caldera.GATE_TO.n) < 0.5, pl.hp]
-	pl.reset(gate.x, gate.z, 0.0); pl.pos.y = gate.y; pl.hp = 30.0; A._gate_cd = 0.0; _altar_tick(gm, en, pl, g, pr, w, cam, 0.1); var gate_poor := pl.pos.distance_to(gate) < 0.5
+	pl.reset(gate.x, gate.z, 0.0); pl.pos.y = gate.y; _wood_hp(gm, pl, 500.0); A._gate_cd = 0.0; gm.burn_t = 0.0; _altar_tick(gm, en, pl, g, pr, w, cam, 0.1); var gate_got := [pl.pos.distance_to(Caldera.GATE_TO.n) < 0.5, pl.hp]
+	pl.reset(gate.x, gate.z, 0.0); pl.pos.y = gate.y; _wood_hp(gm, pl, 30.0); A._gate_cd = 0.0; _altar_tick(gm, en, pl, g, pr, w, cam, 0.1); var gate_poor := pl.pos.distance_to(gate) < 0.5
 	final_check("a blood-pact gate in the trench: step into it and give 35 of your health, and you stand on the gallery above it (14 m up); with 35 or less to give it does not open",
 		gate_got[0] and absf(float(gate_got[1]) - 465.0) < 0.01 and gate_poor and pl.hp == 30.0, [gate_got, gate_poor])
 	var ch: Dictionary = A.chains[0]; var ch_at: Vector3 = ch.at
-	pl.reset(ch_at.x, ch_at.z, 0.0); pl.pos.y = Caldera.LOW_Y; pl.hp = Player.MAX_HP; g.reset(["pistol"]); g.cur = "pistol"; g.cooldown = 0.0; var mag0: int = int(g.st().mag)
+	pl.reset(ch_at.x, ch_at.z, 0.0); pl.pos.y = Caldera.LOW_Y; _wood_hp(gm, pl, 500.0); g.reset(["pistol"]); g.cur = "pistol"; g.cooldown = 0.0; var mag0: int = int(g.st().mag)
 	pl.in_up = true; _altar_tick(gm, en, pl, g, pr, w, cam, 0.5); var climbing := A.climbing(); g.fire(Vector3(1, 0, 0)); var fired := int(g.st().mag) != mag0
 	_altar_tick(gm, en, pl, g, pr, w, cam, 1.4); pl.in_up = false; _altar_tick(gm, en, pl, g, pr, w, cam, 0.3)
 	final_check("a soul chain: hold jump by it and you climb it out of the trench on to the ring (7 m); while you climb nothing in your hands fires", climbing and not fired and absf(pl.pos.y - Caldera.MID_Y) < 0.2 and Vector2(pl.pos.x, pl.pos.z).length() > Caldera.RING_R0, [climbing, fired, pl.pos])
@@ -1917,7 +1917,7 @@ func _caldera(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, ca
 	all_off.call()
 	var br: Dictionary = A.braziers[0]; var bat: Vector3 = br.at
 	A.shot_by(bat + Vector3(-10.0, 0.9, 0.0), Vector3(1, 0, 0), 30.0); var br_down := [bool(br.down), A.fires.size(), Phys.colliders.has(br.box)]
-	pl.reset(bat.x + 1.0, bat.z, 0.0); pl.pos.y = bat.y; pl.hp = Player.MAX_HP; pl.invuln = 0.0; gm.burn_t = 0.0; _altar_tick(gm, en, pl, g, pr, w, cam, 1.0); var br_burn := [Player.MAX_HP - pl.hp, gm.burn_t > 0.0]
+	pl.reset(bat.x + 1.0, bat.z, 0.0); pl.pos.y = bat.y; _wood_hp(gm, pl, 500.0); pl.invuln = 0.0; gm.burn_t = 0.0; _altar_tick(gm, en, pl, g, pr, w, cam, 1.0); var br_burn := [500.0 - pl.hp, gm.burn_t > 0.0]
 	pl.pos = Vector3(-39, 7, 0); gm.burn_t = 0.0; _altar_tick(gm, en, pl, g, pr, w, cam, 20.5); var br_back := [bool(br.down), A.fires.size(), Phys.collide_at(bat.x, bat.y + 0.3, bat.z, 0.2, 0.5) != null]
 	final_check("an unstable brimstone brazier: shot, it goes over and its fire spills 4 m round it for five seconds (it burns you there, and sets you alight); twenty seconds on it stands again",
 		br_down == [true, 1, false] and float(br_burn[0]) > 10.0 and br_burn[1] and br_back == [false, 0, true], [br_down, br_burn, br_back])
@@ -1926,8 +1926,8 @@ func _caldera(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, ca
 	_altar_tick(gm, en, pl, g, pr, w, cam, 4.2); var cap_after := A.hides(pl, 20.0); pl.pos = cat + Vector3(6.0, 0, 0); _altar_tick(gm, en, pl, g, pr, w, cam, 14.0); var cap_back := (cap.node as Node3D).visible
 	final_check("an ash-spore cap: burst (shot, trodden on, a blast), it fills 5 m round with ash for four seconds, in which no demon farther off than 4 m sees you; it grows back", cap_got == [true, false, false] and not cap_after and cap_back, [cap_got, cap_after, cap_back])
 	var bri: Dictionary = A.briars[0]; var ba: Vector3 = bri.a; var bb: Vector3 = bri.b
-	pl.reset((ba.x + bb.x) * 0.5, ba.z - signf(ba.z) * 0.6, 0.0); pl.pos.y = Caldera.MID_Y; pl.hp = Player.MAX_HP; pl.invuln = 0.0; A._vine_t = 0.0
-	_altar_tick(gm, en, pl, g, pr, w, cam, 1.0); var bri_got := [pl.slow_mul, Player.MAX_HP - pl.hp]
+	pl.reset((ba.x + bb.x) * 0.5, ba.z - signf(ba.z) * 0.6, 0.0); pl.pos.y = Caldera.MID_Y; _wood_hp(gm, pl, 500.0); pl.invuln = 0.0; A._vine_t = 0.0
+	_altar_tick(gm, en, pl, g, pr, w, cam, 1.0); var bri_got := [pl.slow_mul, 500.0 - pl.hp]
 	var fed := _altar_demon(en, "dm_guard", Vector3((ba.x + bb.x) * 0.5, Caldera.MID_Y, ba.z - signf(ba.z) * 1.5)); fed.T = fed.T.duplicate(); fed.T.sight = 0.0; fed.hp = 100.0
 	pl.reset(-39, 0, 0); pl.pos.y = Caldera.MID_Y; _altar_tick(gm, en, pl, g, pr, w, cam, 2.0); var fed_hp := fed.hp
 	final_check("sanguine briars on the foundries' walls: brush them and you are slowed (85%) and cut (5 a second); a demon by them is fed (4 a second)", absf(float(bri_got[0]) - 0.85) < 1e-6 and float(bri_got[1]) >= 4.0 and float(bri_got[1]) <= 7.0 and absf(fed_hp - 108.0) < 1.5, [bri_got, fed_hp])
@@ -1950,49 +1950,51 @@ func _caldera(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, ca
 	final_check("the six kinds of demon, each the art paper's demon body at its own size (an imp 0.58, a warden 1.38, the inquisitor 1.34) with its own gear, a head to hit, a far-off shape and its name: imp 100, guard 300, adept 200, sniper 160, warden 1,100, the inquisitor 8,000",
 		dm_bad.is_empty() and dm_n == 6 and int(Folk.KINDS.dm_imp.hp) == 100 and int(Folk.KINDS.dm_guard.hp) == 300 and int(Folk.KINDS.dm_adept.hp) == 200 and int(Folk.KINDS.dm_sniper.hp) == 160 and int(Folk.KINDS.dm_warden.hp) == 1100 and int(Folk.KINDS.inquisitor.hp) == 8000
 		and Game.BOSS[16].type == "inquisitor" and int(Game.BOSS[16].hp) == 8000 and Game.boss_pay(Game.BOSS[16]) == 80000, dm_bad)
-	all_off.call(); pl.reset(0.0, -6.0, PI); pl.pos.y = Caldera.MID_Y; pl.hp = Player.MAX_HP; pl.invuln = 0.0
+	all_off.call(); pl.reset(0.0, -6.0, PI); pl.pos.y = Caldera.MID_Y; _wood_hp(gm, pl, 500.0); pl.invuln = 0.0
 	var imp := _altar_demon(en, "dm_imp", Vector3(0.0, Caldera.MID_Y + 3.0, 6.0)); en.alarm(imp)
 	_altar_tick(gm, en, pl, g, pr, w, cam, 6.0); var imp_got := [float(fk.dealt.get("fire", 0.0)) > 0.0, imp.pos.y > A.lava_y + 1.0, imp.fly]
-	all_off.call(); pl.hp = Player.MAX_HP
+	all_off.call(); _wood_hp(gm, pl, 500.0)
 	var gd := _altar_demon(en, "dm_guard", Vector3(0.0, Caldera.MID_Y, -3.6), 0.0); en.alarm(gd); gd.k.cd = 0.0
 	_altar_tick(gm, en, pl, g, pr, w, cam, 1.5); var halb := [float(fk.dealt.get("halberd", 0.0)), pl.launched or pl.pos.distance_to(Vector3(0, Caldera.MID_Y, -6.0)) > 0.5]
-	all_off.call(); pl.reset(0.0, -36.0, PI); pl.pos.y = Caldera.MID_Y; pl.hp = Player.MAX_HP
+	all_off.call(); pl.reset(0.0, -36.0, PI); pl.pos.y = Caldera.MID_Y; _wood_hp(gm, pl, 500.0)
 	var gd2 := _altar_demon(en, "dm_guard", Vector3(0.0, Caldera.MID_Y, -13.0), 0.0); en.alarm(gd2); gd2.k.cd2 = 0.0
 	_altar_tick(gm, en, pl, g, pr, w, cam, 3.0); var spear := [int(fk.sent.get("spear", 0)), float(fk.dealt.get("spear", 0.0))]
 	final_check("an imp darts about you in the air (over the lava, never down in it) with fire bolts; a guard close by sweeps its fire halberd (34, and it throws you back); from afar it throws a burning spear that falls as it flies",
 		imp_got == [true, true, true] and absf(float(halb[0]) - Hellfolk.HALBERD.dmg) < 1.0 and halb[1] and int(spear[0]) >= 1, [imp_got, halb, spear])
-	all_off.call(); pl.reset(0.0, -14.0, PI); pl.pos.y = Caldera.MID_Y; pl.hp = Player.MAX_HP; gm.burn_t = 0.0
+	all_off.call(); pl.reset(0.0, -14.0, PI); pl.pos.y = Caldera.MID_Y; _wood_hp(gm, pl, 500.0); gm.burn_t = 0.0
 	var ad := _altar_demon(en, "dm_adept", Vector3(0.0, Caldera.MID_Y, 6.0), PI); en.alarm(ad); ad.k.cd = 0.0
 	_altar_tick(gm, en, pl, g, pr, w, cam, 2.0); var seal := [float(fk.dealt.get("rune", 0.0)), gm.burn_t > 0.0]
 	_altar_tick(gm, en, pl, g, pr, w, cam, 5.0); var ember := int(fk.sent.get("ember", 0))
 	var ad_at := ad.pos; pl.pos = ad.pos + Vector3(0, 0, -3.0); ad.k.blink = 0.0; _altar_tick(gm, en, pl, g, pr, w, cam, 0.5); var stepped := ad.pos.distance_to(ad_at) > 3.0
 	final_check("a blood-moon adept: a burning seal drawn under you bursts a moment later (40, and sets you alight); a slow ember after you; come too close and it steps away in a burst of flame",
 		absf(float(seal[0]) - Hellfolk.SEAL.dmg) < 1.0 and seal[1] and ember >= 1 and stepped, [seal, ember, stepped])
-	all_off.call(); pl.reset(0.0, -10.0, PI); pl.pos.y = Caldera.MID_Y; pl.hp = Player.MAX_HP
+	all_off.call(); pl.reset(0.0, -10.0, PI); pl.pos.y = Caldera.MID_Y; _wood_hp(gm, pl, 500.0)
 	var sn := _altar_demon(en, "dm_sniper", Vector3(0.0, Caldera.MID_Y, 22.0), PI); en.alarm(sn); sn.k.cd = 0.0
 	_altar_tick(gm, en, pl, g, pr, w, cam, 1.0); var sn_aims := sn.laser != null and sn.laser.visible
 	_altar_tick(gm, en, pl, g, pr, w, cam, 1.5); var lance := float(fk.dealt.get("lance", 0.0))
 	final_check("a brimstone sniper: a red line on you while it aims (1.8 s), then the lance (50, and it knocks you back)", sn_aims and absf(lance - Hellfolk.LANCE.dmg) < 1.0, [sn_aims, lance])
-	all_off.call(); pl.reset(0.0, -14.0, PI); pl.pos.y = Caldera.MID_Y; pl.hp = Player.MAX_HP
+	all_off.call(); pl.reset(0.0, -14.0, PI); pl.pos.y = Caldera.MID_Y; _wood_hp(gm, pl, 500.0)
 	var wd := _altar_demon(en, "dm_warden", Vector3(0.0, Caldera.MID_Y, 6.0), PI); en.alarm(wd); wd.k.cd2 = 0.0; wd.k.cd = 9.0
 	var d0 := pl.pos.distance_to(wd.pos); _altar_tick(gm, en, pl, g, pr, w, cam, 2.0); var hook := [int(fk.sent.get("hook", 0)), float(fk.dealt.get("hook", 0.0)), pl.pos.distance_to(wd.pos) < d0 - 4.0]
 	wd.k.cd = 0.0; pl.pos = wd.pos + Vector3(0, 0, -2.0); pl.vel = Vector3.ZERO; _altar_tick(gm, en, pl, g, pr, w, cam, 1.2); var slam := float(fk.dealt.get("slam", 0.0))
 	final_check("a chain warden (the elite): heavy plates (a shot to the body does three quarters); its hook from afar, a red line on you first, drags you in to it (30); close in, the slam of its mace (55, thrown out)",
 		absf(float(wd.parts[1].mult) - Hellfolk.ARMOUR) < 1e-6 and int(hook[0]) >= 1 and absf(float(hook[1]) - Hellfolk.HOOK.dmg) < 1.0 and hook[2] and absf(slam - Hellfolk.SLAM.dmg) < 1.0, [hook, slam])
-	# ---- the alchemist's bomb: the gun solo's throwable in stage 6 (6-B's alone now that 6-1 is the swap mode) ----
-	all_off.call(); pr.clear(); pl.reset(0.0, -14.0, PI); pl.pos.y = Caldera.MID_Y; pl.hp = Player.MAX_HP; pl.invuln = 0.0; pl.update(0.0, cam, 0.0); gm.flask_cd = 0.0
+	# ---- the alchemist's bomb: the gun solo's throwable in stage 6 (no mode has one since stage 6's law, 1.101.0: 6-B met
+	# here with your guns, as it was until then) ----
+	gm.rm.clear(); gm.rm = null; A.rm = null
+	all_off.call(); pr.clear(); pl.reset(0.0, -14.0, PI); pl.pos.y = Caldera.MID_Y; pl.hp = 500.0; pl.invuln = 0.0; pl.update(0.0, cam, 0.0); gm.flask_cd = 0.0
 	var fl_hit := _altar_demon(en, "dm_sniper", Vector3(0.0, Caldera.MID_Y, 2.0), PI); var fl_side := _altar_demon(en, "dm_adept", Vector3(4.0, Caldera.MID_Y, 2.0), PI)
 	var fl_far := _altar_demon(en, "dm_guard", Vector3(-9.0, Caldera.MID_Y, 2.0), PI)
 	for e: Enemies.Foe in [fl_hit, fl_side, fl_far]: e.T = e.T.duplicate(); e.T.sight = 0.0   # (they only stand there)
 	var fl_first := gm.throw_flask(); var fl_cd := gm.flask_cd; var fl_again := gm.throw_flask(); var fl_n: int = pr.list.size()
 	_altar_tick(gm, en, pl, g, pr, w, cam, 2.0)
-	var fl_got := [fl_hit.alive, fl_side.alive and fl_side.hp < fl_side.max_hp, fl_far.hp == fl_far.max_hp, pl.hp == Player.MAX_HP, pr.list.is_empty()]
+	var fl_got := [fl_hit.alive, fl_side.alive and fl_side.hp < fl_side.max_hp, fl_far.hp == fl_far.max_hp, pl.hp == 500.0, pr.list.is_empty()]
 	all_off.call()
 	_altar_tick(gm, en, pl, g, pr, w, cam, 9.5); var fl_wait := gm.throw_flask(); _altar_tick(gm, en, pl, g, pr, w, cam, 0.6); var fl_ready := gm.flask_cd == 0.0 and gm.throw_flask()
 	var fl_chip := Hud.new()._items(false, gm); var fl_chip_t := Hud.new()._items(true, gm); gm.flask_cd = 0.0; var fl_chip_r := Hud.new()._items(false, gm); pr.clear()
 	gm.begin(1); var fl_s1 := [gm.has_flask(), gm.throw_flask(), Hud.new()._items(false, gm).size()]
-	gm.begin(10); var fl_s61 := [gm.rm != null and gm.rm.mode is ModeSwap, gm.has_flask(), gm.throw_flask()]
-	final_check("the alchemist's bomb (6-B on your own, with your guns): thrown the way you look, it bursts on what it meets: 240 falling off over 5 m (the demon it hit is down, one 4 m off is hurt, one 9 m off is not, you are not); the next is ready 12 seconds after a throw, and your screen says so; none on stage 1, nor in 6-1's swap mode",
+	gm.begin(10); var fl_s61 := [gm.rm != null and gm.rm.mode is ModeLone, gm.has_flask(), gm.throw_flask()]
+	final_check("the alchemist's bomb (6-B on your own with your guns, till stage 6's law): thrown the way you look, it bursts on what it meets: 240 falling off over 5 m (the demon it hit is down, one 4 m off is hurt, one 9 m off is not, you are not); the next is ready 12 seconds after a throw, and your screen says so; none on stage 1, nor in 6-1 on your own",
 		fl_first and fl_cd == Game.FLASK.cd and Game.FLASK.cd == 12.0 and not fl_again and fl_n == 1 and fl_got == [false, true, true, true, true] and not fl_wait and fl_ready
 		and fl_chip.any(func(c): return str(c[0]).begins_with("연금술 폭탄") and str(c[0]).ends_with("초")) and fl_chip_r.any(func(c): return c[0] == "연금술 폭탄 · G") and fl_chip_t.size() == fl_chip.size()
 		and fl_s1 == [false, false, 0] and fl_s61 == [true, false, false], [fl_first, fl_cd, fl_again, fl_got, fl_wait, fl_ready, fl_chip, fl_s1, fl_s61])
@@ -2038,7 +2040,7 @@ func _caldera(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, ca
 	final_check("its map: drawn round, the three tiers named, the gates, the start and the inquisitor marked, a mark for each of the 38; the legend names the five kinds, the boss, the gates, the chains, the hellfire rings, the cooling circle and the troughs",
 		rcB.dots() == 38 and ["상층 · 감시 회랑", "중층 · 심연 제단", "하층 · 유황 협곡", "차원문", "고문관", "시작 · 서쪽 용광로", "N ↑", "20m"].all(func(t): return rcB.texts.has(t))
 		and ["흑요석 임프 · 날아다님", "악마 경비병", "혈월 주술사", "유황 저격병 · 회랑과 첨탑", "사슬 감시자 · 정예", "보스 · 심연의 고문관", "혈약의 차원문 · 체력 35로 회랑까지"].all(func(t): return legB.has(t)), [rcB.dots(), legB])
-	final_check("its briefing: alone with your guns (총을 든 나 혼자); the three team battles on the caldera named and coming in the next update; the boss line says where the inquisitor is",
+	final_check("its briefing: on your own first, then the three team battles on the caldera; the boss line says where the inquisitor is",
 		Ui.ALTAR_MODES.size() == 4 and Ui.ALTAR_MODES[0][0] == "solo" and gm.boss_msg.contains("심연의 고문관") and gm.boss_msg.contains("북쪽 감시 회랑"), gm.boss_msg)
 	var snd_bad := []; var snd_re := RegEx.new(); snd_re.compile("Snd\\.play\\(\"([a-z_0-9]+)\"")
 	for path: String in ["res://scripts/caldera.gd", "res://scripts/hellfolk.gd"]:
@@ -2727,27 +2729,14 @@ func _raid_fights(gm: Game, _en: Enemies, pl: Player, _g: Guns, _pr: Proj, w: Wo
 	var asleep: bool = md.demons().all(func(f): return not f.brain.get("awake", false))
 	final_check("the party: one of each people in the peoples' order (the keys 1 to 4), you the one picked on the briefing (here the dwarf), all at the camp; the demons at their posts and asleep: 15 guards (12 at the gate, 3 on the bridge's landing), 4 snipers on their pillars, the lava beast, 6 tower defenders, Karnok on the balcony, Baal on the altar; ten comebacks for the party",
 		party_ok and kinds == {"guard": 15, "sniper": 4, "beast": 1, "defender": 6, "karnok": 1, "baal": 1} and asleep and md.cp == 0 and md.revives == 10 and rm.all.size() == 32, [races, kinds, asleep])
-	# ---- into another's shoes ----
-	rm.press["switch"] = true; step.call(1.0 / 60.0)
-	var sw1: bool = rm.me == OR and OR.me and not DW.me and not DW.body.is_empty() and OR.body.is_empty() and is_equal_approx(pl.max_hp, OR.max_hp) and pl.pos.distance_to(OR.pos) < 0.05 and is_equal_approx(pl.eye, OR.eye)
-	rm.press["switch_0"] = true; step.call(1.0 / 60.0); var held_back := rm.me == OR   # (not again so soon)
-	step.call(ModeRaid.SWITCH_CD); rm.press["switch_0"] = true; step.call(1.0 / 60.0)
-	var sw2: bool = rm.me == EL and pl.air_max == 1 and is_equal_approx(pl.hp, EL.hp)
-	DW.inv = 0.0; rm.slay(DW, null); step.call(ModeRaid.SWITCH_CD + 0.05); rm.press["switch"] = true; step.call(1.0 / 60.0)
-	var sw3: bool = rm.me == OR   # (the dwarf down: passed over)
-	final_check("Tab (or 1 to 4) puts you into another of the party's shoes: you see from where he stands, with his health, his height and his people's own jumps, and the one you were goes on by himself, seen again; not twice in half a second; one who is down is passed over",
-		sw1 and held_back and sw2 and sw3, [sw1, held_back, sw2, sw3])
-	# ---- falling and coming back ----
+	# ---- falling and coming back ---- (1.101.0: Tab put you into another of the party's shoes until stage 6's law; what a fall
+	# for good is since then: run.gd's _law)
+	rm.ai_off = true; DW.inv = 0.0; rm.slay(DW, null); step.call(0.05)
 	var back0: bool = DW.back_t > ModeRaid.BACK - 1.0 and md.revives == 9 and md.deaths == 1
 	step.call(ModeRaid.BACK + 0.2)
 	var back1: bool = DW.alive and DW.pos.distance_to(DemonRoad.CHECK[0]) < 4.0 and md.revives == 9
-	md.revives = 0; OR.inv = 0.0; rm.slay(OR, null)
-	var none_left: bool = OR.back_t < 0.0 and rm.me == OR
-	step.call(ModeRaid.AUTO_SWITCH + 0.1)
-	var moved_on: bool = rm.me != OR and rm.me.alive and rm.me.me and md.outcome == ""
-	final_check("the party's ten comebacks are shared: a fallen one is back at the last checkpoint 8 s later, one comeback the fewer; with none left he stays down, and if he was you, you are in the shoes of another still standing a moment later",
-		back0 and back1 and none_left and moved_on, [back0, back1, none_left, moved_on, md.revives])
-	md.revives = 10; rm.back(OR); OR.inv = 0.0
+	final_check("the party's ten comebacks are shared: a fallen one is back at the last checkpoint 8 s later, one comeback the fewer", back0 and back1, [back0, back1, md.revives, DW.alive, DW.pos])
+	md.revives = 10; rm.ai_off = false; rm.switch_me(DM)   # (the rest of this is met as the demon, as it was when Tab had come to it here)
 	# ---- the camp ----
 	var you: Realm.Fighter = rm.me; var guard: Realm.Fighter = null
 	for f: Realm.Fighter in md.demons():
@@ -2847,6 +2836,7 @@ func _raid_fights(gm: Game, _en: Enemies, pl: Player, _g: Guns, _pr: Proj, w: Wo
 	final_check("…at half his health he roars and comes down onto the stair's middle; his hook hauls one of the party to his feet and holds him, and 2.2 s later the axe falls on him (an end, whoever it is); 700 into him meanwhile (his chest's red core), or an alchemical bomb bursting on him, stops it and he reels",
 		phase2 and hauled and cut1 and cut2 and axed, [phase2, on_st, hauled, cut1, cut2, axed, v1.pos.distance_to(K.pos) if v1 != null else -1.0, v3 != null])
 	step.call(ModeRaid.BACK + 0.3)
+	if not you.alive: rm.back(you)   # (whom the axe and the fight since took is luck: you are on your feet for what follows)
 	# Karnok down: the top floor's door opens; the corrupted core: the party's ultimates ready, 400 shards each, the altar
 	K.inv = 0.0; rm.slay(K, you); step.call(0.2)
 	var top_open := Phys.collide_at(DemonRoad.TC.x + DemonRoad.T_OUT - 0.4, DemonRoad.T_TOP + 0.05, 0.0, 0.3, 1.6) == null
@@ -2991,19 +2981,7 @@ func _raid_fights(gm: Game, _en: Enemies, pl: Player, _g: Guns, _pr: Proj, w: Wo
 	gm.begin(13); rm = gm.rm; md = rm.mode
 	var H := md.hud()
 	var hud_ok: bool = H.party.size() == 4 and int(H.revives) == 10 and not H.get("roster", true) and not H.has("boss") and str(H.title).contains("숲속 캠프")
-	rm.me.inv = 0.0; rm.slay(rm.me, null)
-	var line := RealmHud.new().prompt(rm, rm.me, false)
-	var tb: Dictionary = load("res://scripts/main.gd").touch_buttons_for(Vector2(1280, 720), [0.0, 0.0, 0.0, 0.0], false, true, true)
-	var tb_short: Dictionary = load("res://scripts/main.gd").touch_buttons_for(Vector2(760, 320), [0.0, 0.0, 0.0, 0.0], false, true, true)
-	var apart := func(bs: Dictionary) -> bool:
-		var ks: Array = bs.keys()
-		for i in ks.size():
-			for j in range(i + 1, ks.size()):
-				if (bs[ks[i]][0] as Vector2).distance_to(bs[ks[j]][0]) < float(bs[ks[i]][1]) + float(bs[ks[j]][1]) - 0.5: return false
-		return true
-	var plain_tb: Dictionary = load("res://scripts/main.gd").touch_buttons_for(Vector2(1280, 720), [0.0, 0.0, 0.0, 0.0], false, true)
-	final_check("6-A's screen: the party's four at the top (no five-a-side roster), the comebacks and the clock, the section's name and what it asks of you; fallen, it says when and where you are back and that Tab puts you into another; on a touch screen a 교대 button beside the others, clear of them (not in the other battles)",
-		hud_ok and line.contains("다시 일어납니다") and line.contains("Tab") and tb.has("switch") and str(tb.switch[2]) == "교대" and apart.call(tb) and tb_short.has("switch") and apart.call(tb_short) and not plain_tb.has("switch"), [hud_ok, line, tb.keys()])
+	final_check("6-A's screen: the party's four at the top (no five-a-side roster), the comebacks and the clock, the section's name and what it asks of you", hud_ok, [H])   # (what it says of a fall, and the 관전 button: run.gd's _law, 1.101.0)
 	var tm := TacMap.new(); tm.game = gm; tm.cam = cam; tm.f_mono = SystemFont.new(); tm.f_bold = SystemFont.new(); tm.setup(13)
 	var rc := MapRec.new(); tm.draw(rc, Vector2(600, 600)); var lg: Array = tm.legend(true).map(func(it): return str(it[1]))
 	var a_w := TacMap.road_at(Vector2.ZERO, 600.0 / (TacMap.ROAD_W + 2.0 * TacMap.PAD), -100.0, 0.0); var a_e := TacMap.road_at(Vector2.ZERO, 600.0 / (TacMap.ROAD_W + 2.0 * TacMap.PAD), 100.0, 0.0)
@@ -3031,7 +3009,7 @@ func _raid_fights(gm: Game, _en: Enemies, pl: Player, _g: Guns, _pr: Proj, w: Wo
 		stack.append_array(nd.get_children())
 	var title: String = fu.br_title.text; var gear: String = fu.br_gear.text; var note: String = fu.br_note.text
 	fu.queue_free()
-	final_check("6-A's briefing: the one of the party you start as and your bomb to pick, no modes; it says the others are played for you and that Tab switches, the road's five parts, the shared comebacks, the lords' tricks and the ranks, and the first win's bonus",
+	final_check("6-A's briefing: the one of the party you are and your bomb to pick, no modes; the road's five parts, the shared comebacks, the lords' tricks and the ranks, and the first win's bonus",
 		Races.ORDER.all(func(r): return picks.has(r)) and Races.BOMBS.all(func(b): return picks.has(b)) and not picks.has("solo") and title == "타락한 마탑의 진격로 · 타락한 마탑 토벌전"
-		and gear.contains("악마로 시작") and gear.contains("Tab") and note.contains("공유 부활 10회") and note.contains("등급 S") and note.contains("첫 승리 보너스"), [picks, title, gear])
+		and gear.contains("악마로 출전") and note.contains("공유 부활 10회") and note.contains("등급 S") and note.contains("첫 승리 보너스"), [picks, title, gear])
 	gm.begin(1)

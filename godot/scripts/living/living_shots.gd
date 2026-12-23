@@ -171,8 +171,10 @@ static func _cork(s: Dictionary, dt: float) -> bool:
 		var p0: Vector3 = s.p; var p1: Vector3 = p0 + (s.v as Vector3) * dt
 		if _wall(p0, p1, CORK.r):
 			s.p = p0 + (p1 - p0).normalized() * maxf(Phys.rh_t - CORK.r, 0.0); _yank(s, true)
-		elif _on_you(p1, CORK.r):
-			s.p = p1; LivingFoes.hit_you(e, float(s.dmg), mz, 2.0); _yank(s, false)
+		elif not s.has("past") and _on_you(p1, CORK.r):
+			s.p = p1
+			if LivingFoes.hit_you(e, float(s.dmg), mz, 2.0): _yank(s, false)
+			else: s.past = true   # (slipped: it goes on past you to the end of its string, as a ball, a bubble and a flower do)
 		else:
 			s.p = p1
 			if (p1 - (s.o as Vector3)).length() >= float(s.get("range", CORK.range)): _yank(s, false)
@@ -204,8 +206,9 @@ static func _ball(s: Dictionary, dt: float) -> bool:
 			v.y = 0.0; var slow := exp(-dt * 1.6); v.x *= slow; v.z *= slow
 	s.v = v; s.p = p1
 	if not s.has("hit") and _on_you(p1, BALL.r) and s.from != null:
-		s.hit = true; LivingFoes.hit_you(s.from, float(s.dmg), p0, 3.0); LivingFx.sfx("toy_mar_clack", 0.6, p1)
-		s.v = Vector3(-v.x * 0.3, absf(v.y) * 0.3 + 1.5, -v.z * 0.3)
+		s.hit = true
+		if LivingFoes.hit_you(s.from, float(s.dmg), p0, 3.0):
+			LivingFx.sfx("toy_mar_clack", 0.6, p1); s.v = Vector3(-v.x * 0.3, absf(v.y) * 0.3 + 1.5, -v.z * 0.3)
 	var hs := Vector2(v.x, v.z).length()
 	if hs > 0.01: (s.n as Node3D).rotate(Vector3(v.z, 0.0, -v.x).normalized(), hs / BALL.r * dt)
 	return float(s.t) > BALL.life or (int(s.bounces) > 0 and hs < 0.35 and absf(v.y) < 0.01)
@@ -219,9 +222,9 @@ static func _bubble(s: Dictionary, dt: float) -> bool:
 	s.v = v
 	if _wall(p0, p1, BUBBLE.r * 0.5) or t > float(s.life): _pop(p0); return true
 	s.p = p1
-	if _on_you(p1, BUBBLE.r * float(s.sz)):
-		if s.from != null: LivingFoes.hit_you(s.from, float(s.dmg), p0, 0.0)
-		_pop(p1); return true
+	if not s.has("past") and _on_you(p1, BUBBLE.r * float(s.sz)):
+		if s.from == null or LivingFoes.hit_you(s.from, float(s.dmg), p0, 0.0): _pop(p1); return true
+		s.past = true
 	return false
 static func _pop(at: Vector3) -> void:
 	LivingFx.sfx("toy_bub_pop", 0.45, at)
@@ -246,7 +249,8 @@ static func _flower(s: Dictionary, dt: float) -> bool:
 		v = v.bounce(Phys.rh_n) * 0.8; p1 = p0; s.t = maxf(t, float(s.out_t)); LivingFx.sfx("toy_lv_hit_lacquer", 0.4, p0, 1.3)
 	s.v = v; s.p = p1
 	if not bool(s.hit) and _on_you(p1, FLOWER.r):
-		s.hit = true; LivingFoes.hit_you(e, float(s.dmg), p0, 3.0); s.t = maxf(t, float(s.out_t))
+		s.hit = true
+		if LivingFoes.hit_you(e, float(s.dmg), p0, 3.0): s.t = maxf(t, float(s.out_t))
 	s.spin = float(s.spin) + dt * 16.0
 	return false
 

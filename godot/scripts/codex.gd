@@ -41,6 +41,7 @@ static func guns() -> Array:
 	var out := []
 	for g: Dictionary in list:
 		var id: String = g.id; var w: Dictionary = g.w; var free := id == "pistol"; var owned: bool = (Store.save.owned as Array).has(id)
+		var far: bool = w.has("far")   # (천리안 조준경 on it, 1.101.0)
 		var rocket: bool = w.get("rocket", false); var grenade: bool = w.get("grenade", false)
 		var price := ("무료 · 총알 무한" if free else (("영구 소유" + (" (보물상자)" if Weapons.PRIZE.has(id) else "") if owned else "대여 " + Store.won(Weapons.rent(id))) + " · " + ("로켓 1발 " if rocket else "총알 100발 ") + Store.won(Weapons.AMMO100[id])))
 		var dmg := (num(w.dmg) + " × " + str(int(w.pellets)) + "발 = " + n(g.shot) + (" · %s m 안 ×%s" % [num(w.close[0]), num(w.close[2])] if w.has("close") else "")) if int(w.pellets) > 1 else (("직격 " + n(w.dmg) + " · 폭발 최대 " + n(w.splashDmg) + " (반경 " + num(w.splash) + " m)") if rocket
@@ -52,11 +53,11 @@ static func guns() -> Array:
 			["DPS", n(g.dps) + " · 재장전 포함 " + n(g.sus), sqrt(g.dps / top.dps)],
 			["탄창", n(w.mag) + "발 · 예비 " + ("무한" if float(w.reserve) == INF else n(w.reserve) + "발") + (" (최대 %s발)" % num(float(w.mag) + float(w.reserve)) if rocket else "")],
 			["재장전", f1(w.reload) + "초"],
-			["사거리", num(w.range) + " m" + ((" · %s~%s m에서 35%%까지 약해짐" % [num(fo[0]), num(fo[1])]) if fo != null else ""), float(w.range) / top.range],
+			["사거리", ("끝이 없음 (천리안 조준경으로 볼 때) · 보통 " if far else "") + num(w.range) + " m" + ((" · %s~%s m에서 35%%까지 약해짐" % [num(fo[0]), num(fo[1])]) if fo != null else ""), 1.0 if far else float(w.range) / top.range],
 			["이동속도", move]]
 		var s := Custom.setup(id)
 		if s.sight != "iron" or s.muzzle != "none" or s.under != "none" or s.paint != "base":
-			var names := []
+			var names := [str(Law.REWARD.elf.part.name)] if far else []
 			for k in Custom.SLOTS:
 				var p := Custom.part_of(k, s[k])
 				if p.id != "iron" and p.id != "none": names.push_back(p.name)
@@ -92,9 +93,11 @@ static func foes() -> Array:
 	var HOT := "화상 (초당 " + num(Game.BURN.dps) + ")"   # (6-B: what burns on you, till it goes out or you wade through a quench trough)
 	var SHARD := func(k: int) -> String: return "마력 파편 +" + str(k) + " (파티 모두)"
 	var toy := func(t: String, o: Dictionary) -> Dictionary:
-		var e := {"st": ["5", "5-1", "5-2"], "name": TY[t].name, "hp": n(TY[t].hp), "speed": ms(TY[t].speed), "pay": TY[t].money}; e.merge(o, true); return e
+		var e := {"st": ["5", "5-2"], "name": TY[t].name, "hp": n(TY[t].hp), "speed": ms(TY[t].speed), "pay": TY[t].money}; e.merge(o, true); return e
 	var pm := func(t: String, id: String) -> String: return "×" + num(LivingFoes.part_mult(t, id))   # (5-3: a part's multiplier, as the kind has it)
 	var LC: Dictionary = LivingFoes.COUNTS; var TB: Dictionary = KsTumbler.BUTT; var TS: Dictionary = KsTumbler.SLAM; var NR: Dictionary = KsNutcracker.ROLES; var SQ: Array = KsNutcracker.SQUAD
+	var km := func(t: String, id: String) -> String: return "×" + num(KitchenFoes.part_mult(t, id))   # (5-1: the same, 1.101.0)
+	var KC: Dictionary = KitchenFoes.COUNTS; var KS: Dictionary = KitchenShots.KINDS
 	var elf := func(t: String, o: Dictionary) -> Dictionary:
 		var e := {"st": ["6-1"], "name": FK[t].name, "hp": n(FK[t].hp), "speed": ms(FK[t].speed), "pay": FK[t].money}; e.merge(o, true); return e
 	var fiend := func(t: String, o: Dictionary) -> Dictionary:
@@ -156,6 +159,48 @@ static func foes() -> Array:
 			"skill": "가까이에서 보이면 달려와 들이받고, 아니면 쉬지 않고 아무 데로나 달림 (빠를수록 크게 돌고 미끄러짐) · 나를 보면 허리를 돌려 " + num(ToyFoes.GUN_R) + " m 안에서 블래스터를 쏨 (초록 광선) · " + num(ToyFoes.POD_NEAR) + "~" + num(ToyFoes.POD_FAR) + " m 안이면 " + num(ToyFoes.POD_GAP.x) + "~" + num(ToyFoes.POD_GAP.y) + "초마다 등에서 미사일 2발 (높이 솟았다가 휘어 내려와 내 양옆에 떨어짐, 내가 움직이면 조금 따라옴) · " + num(ToyFoes.BOMB_NEAR) + "~" + num(ToyFoes.BOMB_FAR) + " m 안이면 " + num(ToyFoes.BOMB_GAP.x) + "~" + num(ToyFoes.BOMB_GAP.y) + "초마다 은색 폭탄을 던짐 · 나를 보기 전에는 달리다 이따금 경례 · 배터리 나눔: " + num(ToyFoes.SHARE_R) + " m 안의 장난감은 " + num(ToyFoes.SHARE_MUL) + "배 빨리 쏨"}),
 		toy.call("brick", {"arms": "권총", "dmg": "한 발 9 · 2~3발씩, 40 m 안에서 1.2~2.0초마다", "trait": "24명 · 블록 다리 위아래, 카펫의 블록 사이, 장난감 통 곁 · 체력이 1/4 줄 때마다 블록이 하나씩 떨어짐 · 체력이 2/3, 1/3 아래로 내려가면 몸통에 금이 감",
 			"skill": "나를 보기 전에는 서서 이따금 손을 흔들고, 고개를 돌려 둘러보거나 끄덕임 · 벽을 곧장 타고 오름 (10 m까지) · 떨어진 블록을 주우면 1/4 회복, 맞지 않고 나를 못 보는 채로 5초가 지나면 다 회복 · 9~14초마다 앞에 블록 벽을 쌓음 (체력 60, 방 전체 " + str(ToyFoes.WALL_MAX) + "개까지)"}),
+		# stage 5-1: the kitchen's ten (1.101.0, the owner's "주방의 적들을 다 다르게"): as the living room's, every number read from the kinds'
+		# own tables, the multipliers from their parts (KitchenFoes.part_mult), how many of each from where they stand (KitchenFoes.COUNTS)
+		toy.call("fruit", {"st": ["5-1"], "hp": n(KkFruit.HP) + " (갈라진 반쪽 " + n(KkFruit.HALF_HP) + " · 다시 붙으면 " + n(KkFruit.JOINED) + ")", "arms": "몸통 박치기",
+			"dmg": "박치기 " + num(KkFruit.RAM.dmg) + " + 밀쳐냄",
+			"trait": str(KC.fruit) + "개 · 생김새가 모두 다름 · 맞으면 찍찍이가 떨어지며 두 쪽으로 갈라짐",
+			"skill": "통통 뛰어와 움츠렸다가 몸을 던짐 · 갈라진 두 쪽은 " + num(KkFruit.APART) + "초 뒤 서로 찾아가 다시 붙음 · 짝을 잃은 반쪽은 다른 과일의 반쪽과도 붙음 · 자로 베면 두 쪽이 한 번에 베임"}),
+		toy.call("candybox", {"st": ["5-1"], "arms": "사탕",
+			"dmg": "사탕 " + num(KS.candy.dmg) + " × " + str(KkCandybox.BURST.n) + " (한 통에 " + str(CandyArt.MAG) + "발)",
+			"trait": str(KC.candybox) + "명 · 동물 머리가 모두 다름 · 머리 " + km.call("candybox", "head") + " · 통에 남은 사탕이 보임",
+			"skill": num(KkCandybox.NEAR) + "~" + num(KkCandybox.FAR) + " m를 지키며 고개를 젖혀 사탕을 쏨 · 다 쏘면 고개를 젖힌 채 통을 채우고, 그동안 ×" + num(KkCandybox.OPEN) + " · 불에 맞으면 사탕이 녹아 " + num(KkCandybox.JAM) + "초 동안 못 쏨"}),
+		toy.call("hangul", {"st": ["5-1"], "arms": "글자 셋이 모여 만드는 낱말",
+			"dmg": "불: 불덩이 " + num(KS.fireball.dmg) + " × " + str(KkHangul.FIRE.n) + " · 물: 물줄기 " + num(KkHangul.JET.dmg) + "씩 + 밀어냄 · 쿵: 충격파 " + num(KkHangul.SLAM.dmg) + " (뛰면 피함) · 펑: 폭발 " + num(KkHangul.POP.dmg) + " (반경 " + num(KkHangul.POP.r) + " m)",
+			"trait": str(KC.hangul) + "개 (ㅂ ㅁ ㅋ ㅍ ㅜ ㅓ ㄹ ㅇ) · 냉장고 문에 붙어 있다가 " + num(KkHangul.AWAKE) + " m 안에 들어가면 떨어져 날아다님",
+			"skill": "낱말은 한 번에 하나 · 모이는 동안 " + num(KkHangul.BREAK) + "만큼 맞히면 흩어져 " + num(KkHangul.APART) + "초 비틀거림 · 부순 글자의 낱말은 다시 못 만듦: ㅜ가 없으면 펑만 남음 · 쓸 낱말이 없는 글자는 혼자 들이받음 (" + num(KkHangul.BUMP.dmg) + ")"}),
+		toy.call("mugsaucer", {"st": ["5-1"], "arms": "완두콩 · 들어 올리는 빛",
+			"dmg": "완두콩 " + num(KS.pea.dmg) + " × " + str(KkMugsaucer.PEAS.n) + " · 떨어뜨린 장난감 " + num(KitchenFoes.DROP.dmg) + " + 기절 " + num(KitchenFoes.DROP.stun) + "초",
+			"trait": str(KC.mugsaucer) + "대 · 접시 위 컵에 완두콩 조종사 · 컵 " + km.call("mugsaucer", "dome"),
+			"skill": "머리 위에 떠서 완두콩을 쏨 · 이따금 다른 장난감을 빛으로 들어 올려 내 위에서 놓음 (바닥의 고리가 떨어질 자리) · 물에 맞으면 미끄러져 " + num(KkMugsaucer.SPIN.t) + "초 뒤 떨어져 깨지고, 깔린 적은 " + num(KkMugsaucer.SPIN.dmg)}),
+		toy.call("panegg", {"st": ["5-1"], "arms": "프라이팬 · 조리 도구",
+			"dmg": "찌르기 " + num(KkPanegg.LANCE.dmg) + " · 프라이팬 " + num(KkPanegg.BASH.dmg) + " + 크게 밀쳐냄",
+			"trait": str(KC.panegg) + "명 · 앞에 든 프라이팬이 총알을 튕김 · 투구 " + km.call("panegg", "helmet"),
+			"skill": "때리는 동안은 프라이팬이 비켜남 · 프라이팬에 불을 " + num(KkPanegg.HOT) + "초 대면 뜨거워서 놓침 · 폭발은 프라이팬을 돌아 들어감 · 부서지면 달걀 프라이"}),
+		toy.call("gummy", {"st": ["5-1"], "arms": "몸에 박힌 총알 · 배치기",
+			"dmg": "뱉은 총알 " + num(KkGummy.SPIT.dmg) + " × " + str(GummyArt.HOLDS) + " · 배치기 " + num(KkGummy.FLOP.dmg) + " (반경 " + num(KkGummy.FLOP.r) + " m)",
+			"trait": str(KC.gummy) + "마리 · 총알이 젤리에 박혀 ×" + num(KkGummy.SOFT) + "만 아픔",
+			"skill": "총알이 " + str(GummyArt.HOLDS) + "발 박히면 부풀었다가 한꺼번에 되돌려 뱉음 · 가까우면 뛰어올라 배로 덮침 · 불에 금방 녹고, 물총과 자는 그대로 먹힘"}),
+		toy.call("pepper", {"st": ["5-1"], "arms": "후추 구름 · 박치기",
+			"dmg": "박치기 " + num(KkPepper.BUTT.dmg) + " + 밀쳐냄 · 터지는 구름 " + num(KitchenHaze.BOOM.you),
+			"trait": str(KC.pepper) + "개 · 뚜껑 " + km.call("pepper", "top") + " · 깨지면 그 자리에 후추가 떠 있음",
+			"skill": "후추를 뿌려 구름을 남김: 안에 있으면 재채기가 나서 조준이 튐 · 구름에 불이 닿으면 터져 적에게 " + num(KitchenHaze.BOOM.dmg) + " (반경 " + num(KitchenHaze.BOOM.r) + " m) · 구름 셋이면 제 재채기에 넘어짐 · 물에 맞으면 " + num(KkPepper.CLOG) + "초 동안 구멍이 막힘"}),
+		toy.call("icepenguin", {"st": ["5-1"], "arms": "배로 미끄러지기",
+			"dmg": "들이받기 " + num(KkIcepenguin.SLIDE.dmg) + " + 밀쳐냄",
+			"trait": str(KC.icepenguin) + "마리 · 냉장고 꼭대기에 두 줄로 서 있음 · 머리 " + km.call("icepenguin", "head"),
+			"skill": "나를 보면 한 줄이 차례로 뛰어내려 배로 미끄러져 옴 · 지나간 자리는 " + num(KitchenHaze.ICE.life) + "초 동안 얼음이라 발이 미끄러짐 · 불에 " + num(KkIcepenguin.MELT) + "배 · 물총에는 다치지 않고 얼어 커짐 (두 번까지, 체력 +" + num(KkIcepenguin.MORE) + ")"}),
+		toy.call("dipbird", {"st": ["5-1"], "speed": "제자리", "arms": "부리 · 컵의 물",
+			"dmg": "내려찍기 " + num(KkDipbird.PECK.dmg) + " + 밀쳐냄 · 물방울 " + num(KkDipbird.FLICK.dmg) + " × " + str(KkDipbird.FLICK.drops),
+			"trait": str(KC.dipbird) + "마리 · 싱크대 곁, 저마다 물컵 앞 · 머리 " + km.call("dipbird", "head") + " · 컵은 " + num(KkDipbird.CUP_HP) + " 맞으면 깨짐",
+			"skill": "빨간 물이 목을 타고 머리까지 차면 목을 늘여 찍음 · 멀리 있으면 컵의 물을 마시고 뿌림 · 컵이 깨지면 흔들리다 멈추고 어디를 맞아도 ×" + num(KkDipbird.DRY)}),
+		toy.call("cooker", {"st": ["5-1"], "boss": 2, "pay": int(TY.cooker.money) * 10, "arms": "주걱 · 입김 · 주먹밥 · 뛰어 찍기 · 김 폭발",
+			"dmg": "주걱 " + num(KkCooker.SMACK.dmg) + " · 입김 " + num(KkCooker.BREATH.dmg) + "씩 · 뛰어 찍기 " + num(KkCooker.STOMP.dmg) + " (반경 " + num(KkCooker.STOMP.r) + " m, 뛰면 피함) · 주먹밥 " + num(KS.rice.dmg) + " · 김 폭발 " + num(KkCooker.BLOW.dmg) + " (반경 " + num(KkCooker.BLOW.r) + " m, 무언가 뒤에 숨으면 피함)",
+			"trait": "중간보스 · 아일랜드 식탁 위에서 잠듦 · 적 " + str(KkCooker.WAKE_KILLS) + "개를 쓰러뜨리거나, 맞히거나, " + num(KkCooker.WAKE_R) + " m 안에 들어가면 깨어남 · 뚜껑이 닫혀 있으면 ×" + num(KkCooker.SHUT) + ", 열리면 속 " + km.call("cooker", "core"),
+			"skill": "맞을수록 압력이 참 (배의 압력계) · 반을 넘어 추가 딸랑거리면 물총 " + str(ceili(float(KkCooker.NEED[0]) / 9.0)) + "~" + str(ceili(float(KkCooker.NEED[-1]) / 9.0)) + "발에 뚜껑이 " + num(KkCooker.OPEN) + "초 열림 · 가득 차면 사방으로 김을 뿜음 · 체력이 " + str(roundi(KkCooker.ANGRY * 100.0)) + "% 아래면 더 빨라짐"}),
 		# stage 5-3: the living room's nine (5-4 till 1.92.0; 1.90.0, the owner's guide 9.2): every number read from the kinds' own tables, the
 		# multipliers from their parts (LivingFoes.part_mult), how many of each from where they stand (LivingFoes.COUNTS)
 		toy.call("tumbler", {"st": ["5-3"], "arms": "박치기 · 내려찍기 · 구르는 몸",
@@ -191,7 +236,7 @@ static func foes() -> Array:
 			"dmg": "방울 " + num(KsBubblefrog.FAN.dmg) + " × " + str(KsBubblefrog.FAN.n) + " · 큰 방울에 갇히면 떠오름 (총 " + str(KsBubblefrog.TRAP.shots) + "발로 터뜨림) · 통이 터지면 혀 " + num(KsBubblefrog.TONGUE.dmg),
 			"trait": str(LC.bubblefrog) + "개 · 울음주머니 " + pm.call("bubblefrog", "sac") + " (부풀 때) · 등의 비눗물 통은 " + num(KsBubblefrog.TANK_HP) + " 맞으면 터짐",
 			"skill": "첫 박에 뛰고 작은 방울을 부채꼴로 · 목이 두 박 부푼 뒤 첫 박에 큰 방울 · 갇혀 떠오른 사람은 떨어질 때 다침"}),
-		toy.call("matryoshka", {"st": ["5-3"], "boss": 2, "hp": n(TY.matryoshka.hp) + " (껍데기 다섯: " + ", ".join(KsMatryoshka.SHELLS.map(func(v: float) -> String: return n(v))) + ")",
+		toy.call("matryoshka", {"st": ["5-3"], "boss": 2, "pay": int(TY.matryoshka.money) * 10, "hp": n(TY.matryoshka.hp) + " (껍데기 다섯: " + ", ".join(KsMatryoshka.SHELLS.map(func(v: float) -> String: return n(v))) + ")",
 			"arms": "내려찍기 · 구르기 · 꽃 부메랑 · 회전 · 야바위 · 도망",
 			"dmg": "내려찍기 " + num(KsMatryoshka.SLAM.dmg) + " (반경 " + num(KsMatryoshka.SLAM.r) + " m, 뛰면 피함) · 구르기 " + num(KsMatryoshka.ROLL.dmg) + " · 꽃 " + num(KsMatryoshka.FLOWERS.dmg) + " × " + str(KsMatryoshka.FLOWERS.n),
 			"trait": "중간보스 · 괘종시계 곁에서 잠듦 · 적 " + str(KsMatryoshka.WAKE.kills) + "개를 쓰러뜨리거나, 그녀를 " + str(KsMatryoshka.WAKE.hits) + "번 맞히거나, " + num(KsMatryoshka.WAKE.near) + " m 안에 들어가거나, 일곱 시 종이 울리면 깨어남 · 깨진 껍데기는 방에 남아 엄폐물이 됨",

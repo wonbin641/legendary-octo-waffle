@@ -87,6 +87,12 @@ func _init() -> void:
 	for id in Weapons.all_ids(): wstate[id] = {"mag": Custom.weapon(id).mag, "reserve": Custom.weapon(id).reserve, "heat": 0.0, "hot": false, "hot_t": 0.0, "cool_t": 0.0, "smoke_t": 0.0}
 
 func w() -> Dictionary: return Custom.weapon(cur)   # the gun as you have built it (parts change its numbers)
+## the elf's scope (1.101.0, FarScope): whether the gun in hand is the one it sits on, whether you are looking through it, by
+## how much it magnifies then (1 else), and how far a shot of that gun goes
+var lens := FarScope.new()
+func far() -> bool: return not toy and w().has("far")
+func glass() -> float: return lens.zoom if lens.on else 1.0
+func reach(W: Dictionary) -> float: return FarScope.REACH if lens.on else float(W.range)
 func st() -> Dictionary: return wstate[cur]
 func _say(c: Callable, a: Array) -> void:
 	if c.is_valid(): c.callv(a)
@@ -129,9 +135,9 @@ func muzzle() -> Vector3:
 ## how hard a pellet strikes at t metres from your eye, as a part of its damage: the browser game's fall-off (1 to falloff[0]
 ## metres, down to 0.35 at falloff[1]), and the shotgun's close (1.79.0, the owner's: "산탄총은 근접했을때 치명적인 피해를 줘야
 ## 하는데 못 주고있어"): close[2] times within close[0] metres, back to 1 by close[1]
-static func reach_mul(W: Dictionary, t: float) -> float:
+static func reach_mul(W: Dictionary, t: float, glass := false) -> float:   # (glass: through the elf's scope, none far off)
 	var m := 1.0
-	if W.has("falloff"): m *= lerpf(1.0, 0.35, clampf((t - float(W.falloff[0])) / (float(W.falloff[1]) - float(W.falloff[0])), 0.0, 1.0))
+	if W.has("falloff") and not glass: m *= lerpf(1.0, 0.35, clampf((t - float(W.falloff[0])) / (float(W.falloff[1]) - float(W.falloff[0])), 0.0, 1.0))
 	if W.has("close"): m *= lerpf(float(W.close[2]), 1.0, clampf((t - float(W.close[0])) / (float(W.close[1]) - float(W.close[0])), 0.0, 1.0))
 	return m
 
@@ -139,17 +145,17 @@ func current_spread() -> float:
 	var W := w(); var mv := clampf(player.speed_xz / 6.0, 0.0, 1.4)
 	var s: float = lerpf(W.spread, W.adsSpread, ads) + bloom + W.moveSpread * mv * (1.0 - ads * 0.6)
 	if not player.grounded: s += 0.03
-	return s
+	return s / glass()   # (through the elf's scope: on the screen what it is to the bare eye)
 
 ## the rocket's lock: the enemy it may lock on to (Enemies.lockable) nearest the middle of the screen, within about 10 degrees,
 ## 200 m and in sight
 func rocket_lock():
-	var f := -cam.global_basis.z; var o := cam.global_position; var best = null; var best_a := 0.18
+	var f := -cam.global_basis.z; var o := cam.global_position; var best = null; var best_a := 0.18 / glass(); var most := FarScope.REACH if lens.on else 200.0
 	for e in enemies.list:
 		if not enemies.lockable(e): continue
 		var c: Vector3 = proj.rocket_centre(e); var v := c - o; var d := v.length()
-		if d < 2.5 or d > 200.0: continue
-		var a := acos(clampf(v.dot(f) / d, -1.0, 1.0))
+		if d < 2.5 or d > most: continue
+		var a := acos(clampf(v.dot(f) / d, -1.0, 1.0)) if not lens.on else maxf(0.0, atan2(v.cross(f).length(), v.dot(f)) - atan(maxf(e.R, e.H * 0.5) / d))   # (through the elf's scope a body is wide: anywhere on it is on it)
 		if a >= best_a or not Phys.line_of_sight(o, c): continue
 		best = e; best_a = a
 	return best
@@ -220,7 +226,7 @@ func _cs_point(e) -> Vector3:
 	return enemies.part_centre(e, best)
 func _cs_sees(e) -> bool:
 	var o := cam.global_position; var c := _cs_point(e); var v := c - o
-	return v.length() <= float(w().range) and v.normalized().dot(-cam.global_basis.z) > cos(deg_to_rad(70.0)) and Phys.line_of_sight(o, c)
+	return v.length() <= reach(w()) and v.normalized().dot(-cam.global_basis.z) > cos(deg_to_rad(70.0)) and Phys.line_of_sight(o, c)
 ## the yaw and pitch that look at the body
 func _cs_aim(e) -> Vector2:
 	if aim_at.is_valid():   # (3인칭, 1.95.0: the camera behind you turned so that its crosshair comes onto the body)
@@ -345,11 +351,11 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 		fuse_t = BottleArt.LAUNCH; Snd.play("toy_shot_rocket"); Snd.play("toy_flint")
 		if auto_reload and s.mag == 0 and s.reserve > 0: _auto_reload_t = BottleArt.LAUNCH + 0.26; _auto_reload_for = cur
 		return
-	var spr := current_spread() if exact == null else 0.0; var muz := muzzle()
+	var spr := current_spread() if exact == null else 0.0; var muz := muzzle(); var far_r := reach(W)
 	var b := cam.global_basis; var f: Vector3 = -b.z if exact == null else exact; var right := b.x; var up := b.y; var o := cam.global_position
 	if exact == null and (look_mode == "touch" or _auto) and not W.get("grenade", false) and not W.get("rocket", false):   # (a finger's shot, or auto-fire's, which fires at what is near the crosshair, not only on it)
 		enemies.skip_calm = true   # (the aim help does not pull your shot onto a zebra, or an animal you have tamed: Enemies.calm)
-		var ad = enemies.assist(o, f, 0.03 if ads > 0.5 else 0.045, W.range)
+		var ad = enemies.assist(o, f, (0.03 if ads > 0.5 else 0.045) / glass(), far_r)
 		enemies.skip_calm = false
 		if ad != null: f = ad
 	var hit_any := false; var killed := false; var head := false
@@ -359,15 +365,16 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 	var pcol := dart_col
 	if W.get("grenade", false):
 		var a := randf() * TAU; var rr := sqrt(randf()) * spr
-		proj.grenade(muz, (f + right * cos(a) * rr + up * (sin(a) * rr + 0.05)).normalized(), W)
+		if lens.on: proj.grenade(muz, ((lens.at - muz).normalized() + right * cos(a) * rr + up * sin(a) * rr).normalized(), W, true)   # (through the elf's scope: straight to what is under its cross)
+		else: proj.grenade(muz, (f + right * cos(a) * rr + up * (sin(a) * rr + 0.05)).normalized(), W)
 	elif W.get("rocket", false):
 		# the rocket takes the enemy nearest the crosshair with it; with nothing marked it flies straight
-		proj.rocket(muz, (f + up * 0.01).normalized(), W, rocket_lock())
+		proj.rocket(muz, (f + up * 0.01).normalized() if not lens.on else (lens.at - muz).normalized(), W, rocket_lock(), lens.on)
 	else:
 		for k in int(W.pellets):   # (shot spreads evenly over its circle; the toy flamethrower's fire is thickest in the middle of its cone)
 			var a := randf() * TAU; var rr := (randf() if W.get("flame", false) else sqrt(randf())) * spr
 			var d := (f + right * cos(a) * rr + up * sin(a) * rr).normalized()
-			var s_hit := Phys.raycast_static(o, d, W.range)
+			var s_hit := Phys.raycast_static(o, d, far_r)
 			var s_t := Phys.rh_t; var s_box := Phys.rh_box; var s_n := Phys.rh_n
 			if W.get("flame", false) and k < Fx.FIRE_PER and fx:   # the toy flamethrower's fire: four balls a shot, one after another, near the middle of the cone (a jet), out as far as it burns or to a wall (on an enemy too); smoke every other shot
 				var fd := (f + (d - f) * 0.35).normalized(); var f_t: float = Phys.rh_t if Phys.raycast_static(o, fd, W.range) else float(W.range)
@@ -377,12 +384,12 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 			if sp_at != null:   # (4-3: one of 응애's spike missiles in the shot's way, nearer than whatever else: it is shot down, 1.40.0)
 				hit_any = true
 				if k < 3 and fx and lz: fx.laser_bolt(muz, sp_at, true)
-				elif k < 3 and fx: fx.tracer(muz, sp_at)
+				elif k < 3 and fx: fx.tracer(muz, sp_at, lens.thin(o.distance_to(sp_at)))
 				continue
 			if eh != null:
 				var at: Vector3 = o + d * eh.t
 				var dmg: float = W.dmg * ((eh.enemy.head_x if eh.enemy.head_x > 0.0 else float(W.head)) if eh.weak else float(eh.mult))
-				dmg *= reach_mul(W, eh.t)   # (the fall-off far off; the shotgun's twice as hard up close, 1.79.0)
+				dmg *= reach_mul(W, eh.t, lens.on)   # (the fall-off far off; the shotgun's twice as hard up close, 1.79.0)
 				var amp := world.altar.amp_ray(o, d, eh.t) if world.altar != null else 1.0   # (6-B: through a hellfire ring: a fifth harder, and it burns)
 				dmg *= amp
 				if (dart or tack or pdart) and not eh.get("bomb", false):   # (the dart or the tack follows it to where its mark has gone; what the shot does there waits for it: _dart_on, _tack_on, _pdart_on)
@@ -401,7 +408,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 				if eh.weak: head = true
 				if toy: hit_snd = _toy_hit(muz, at, k, hit_snd, -d)
 				elif lz: hit_snd = _laser_hit(muz, at, hit_snd, -d)
-				elif k < 3 and fx: fx.tracer(muz, at)
+				elif k < 3 and fx: fx.tracer(muz, at, lens.thin(at.distance_to(o)))
 				if not toy and not lz and not hit_snd and (eh.enemy.zb != null or Blood.of(eh.enemy)): hit_snd = true; Snd.play("zombie_hit" if eh.enemy.zb != null else "beast_hit", 1.0, at, true)   # (stage 2: the wet smack of a bullet into a zombie, once a shot however many pellets land; its own take, 1.84.0. Stage 3's animals theirs, 1.99.0)
 			else:
 				var at := o + d * s_t
@@ -425,7 +432,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 				if toy:
 					if not W.get("flame", false): hit_snd = _toy_hit(muz, at, k, hit_snd if s_hit else true, s_n if s_hit else Vector3.ZERO, s_hit)
 				elif lz: hit_snd = _laser_hit(muz, at, hit_snd if s_hit else true, s_n if s_hit else Vector3.ZERO, s_hit)
-				elif k < 3 and fx: fx.tracer(muz, at)
+				elif k < 3 and fx: fx.tracer(muz, at, lens.thin(at.distance_to(o)))
 		if toy and cur == "shotgun": _water_jet(muz, o, f, W)
 	if hit_any: hits += 1; _say(hitmark, [killed, head])
 	_kick(W)
@@ -449,7 +456,7 @@ static func shot_shake(id: String, W: Dictionary, toy: bool) -> float:
 ## there the view stays where you hold it and does not shake; the gun still kicks in your hands
 func _kick(W: Dictionary) -> void:
 	if calm: return
-	var rk: float = W.recoil * (1.0 - ads * 0.35)
+	var rk: float = W.recoil * (1.0 - ads * 0.35) / glass()
 	player.recoil_pitch += rk; player.pitch += rk * 0.55; player.yaw += randf_range(-1, 1) * rk * 0.35
 
 ## the bottle launcher's rocket off out of its muzzle, its fuse burnt down: where you aim now (the enemy nearest the crosshair
@@ -643,7 +650,7 @@ func update(dt: float) -> void:
 	if auto_fire and not W.get("grenade", false) and not W.get("rocket", false) and not trigger and cooldown <= 0.0 and reload_t <= 0.0 and switch_t <= 0.0 and st().mag > 0 and not player.sprinting \
 			and busy <= 0.0 and not melee_on and not player.out:   # (no looking along the sights while the gun cannot fire anyway)
 		var f := -cam.global_basis.z; var o := cam.global_position
-		var reach: float = W.falloff[1] if W.has("falloff") else minf(W.range, 70.0)
+		var reach: float = 70.0 if lens.on else W.falloff[1] if W.has("falloff") else minf(W.range, 70.0)   # (through the elf's scope the shotgun's too; farther off you fire yourself)
 		# a wooden crate under the crosshair too, but only within 12 m (farther off, the shots woke the area and used rented ammo)
 		var wall := Phys.raycast_static(o, f, reach); var wall_t := Phys.rh_t
 		var crate: bool = wall and Phys.rh_box != null and Phys.rh_box.kind == "wood" and Phys.rh_box.ref != null and not Phys.rh_box.ref.dead and not Phys.rh_box.ref.get("wall", false) and Phys.rh_t <= Weapons.CRATE_AUTO_RANGE
@@ -651,7 +658,7 @@ func update(dt: float) -> void:
 		# of the shot the aim help would bend, holds it)
 		enemies.skip_calm = true
 		var first = enemies.raycast(o, f, wall_t); var held: bool = first != null and enemies.calm(first.enemy)
-		var bent = enemies.assist(o, f, 0.035, reach) if first == null else null
+		var bent = enemies.assist(o, f, 0.035 / glass(), reach) if first == null else null
 		if bent != null: var on = enemies.raycast(o, bent, reach); held = on != null and enemies.calm(on.enemy)
 		var sees: bool = not held and (first != null or bent != null \
 			or (enemies.robots.mite != null and not enemies.robots.mite.spikes.is_empty() and enemies.robots.mite.shoot_spike(o, f, wall_t, false) != null))   # (a spike missile under the crosshair too)
@@ -689,14 +696,15 @@ func update(dt: float) -> void:
 	var sp: float = W.get("adsSpeed", 7.0)  # a light SMG comes up to the eye fast, the heavy machine gun slowly
 	ads = clampf(ads + (dt * sp if want_ads else -dt * sp), 0.0, 1.0)
 	var a := ads * ads * (3.0 - 2.0 * ads)
-	if cam: cam.fov = lerpf(base_fov, W.adsFov * (1.0 if W.get("scope", false) else base_fov / 74.0), a) + player.fov_kick * (1.0 - a)   # (a blast's zoom punch, Player.punch: not through the sights)
+	if cam: cam.fov = lerpf(base_fov, W.adsFov * (1.0 if W.get("scope", false) else base_fov / 74.0) if not far() else base_fov, a) + player.fov_kick * (1.0 - a)   # (a blast's zoom punch, Player.punch: not through the sights; the elf's scope sets its own below)
 	kick_z *= exp(-dt * 14); kick_rot *= exp(-dt * 12)
 	if flash_t > 0.0: flash_t -= dt
 	# what the player's legs and eyes need to know about the gun
 	player.move_mul = W.moveMul; player.ads = ads
-	player.ads_slow = (0.4 if W.get("scope", false) else 0.6) if ads > 0.5 else 1.0
+	player.ads_slow = (0.4 if W.get("scope", false) or far() else 0.6) if ads > 0.5 else 1.0
 	player.sens_mul = ((cam.fov / base_fov if cam else 1.0) if W.get("scope", false) else 0.62) if ads > 0.5 else 1.0
 	player.no_sprint = ads_held or trigger or reload_t > 0.0
+	lens.step(dt, self)   # (천리안 조준경: the zoom, the camera's lens, the hand steadied, the haze thinned; let go of when it is not at the eye)
 
 func scoped() -> bool:
-	return w().get("scope", false) and ads > 0.6
+	return ads > 0.6 and (w().get("scope", false) or far())

@@ -54,8 +54,13 @@ static func fits(id: String, slot: String, pid: String) -> bool:
 	if m is String: return pid == "none" or pid == "laser"
 	return true
 
-## the gun as you have built it: {sight, muzzle, under, paint}
+## the gun as you have built it: {sight, muzzle, under, paint}; its sight "far" with the elf's scope on it for good, whatever
+## was there before (1.101.0, Law.scope_gun; FarScope). `built` is what the save keeps, without that
 static func setup(id: String) -> Dictionary:
+	var s := built(id)
+	if Law.scope_gun() == id: s.sight = "far"
+	return s
+static func built(id: String) -> Dictionary:
 	var all = Store.save.get("custom", {}); var c: Dictionary = all.get(id, {}) if all is Dictionary and all.get(id) is Dictionary else {}
 	var s := {}
 	for slot in SLOTS:
@@ -66,7 +71,7 @@ static func setup(id: String) -> Dictionary:
 
 static func set_part(id: String, slot: String, pid: String) -> void:
 	if not (Store.save.get("custom") is Dictionary): Store.save.custom = {}
-	var cur := setup(id); cur[slot] = pid; Store.save.custom[id] = cur; Store.persist()
+	var cur := built(id); cur[slot] = pid; Store.save.custom[id] = cur; Store.persist()
 
 static func reset(id: String) -> void:
 	if Store.save.get("custom") is Dictionary: Store.save.custom.erase(id); Store.persist()
@@ -82,9 +87,10 @@ static func mods(s: Dictionary) -> Dictionary:
 ## the weapon's numbers with its parts applied: what firing, the shop and the codex read
 static func weapon(id: String) -> Dictionary:
 	if Weapons.EXTRA.has(id): return Weapons.EXTRA[id]
-	var base: Dictionary = Weapons.LIST[id]; var mul := mods(setup(id))
-	if mul.is_empty(): return base
+	var base: Dictionary = Weapons.LIST[id]; var set := setup(id); var mul := mods(set)
+	if mul.is_empty() and set.sight != "far": return base
 	var w := base.duplicate()
+	if set.sight == "far": w.far = true   # (천리안 조준경: Guns.far)
 	for k in MOD_KEYS:
 		if mul.has(k): w[k] = float(base.get(k, 7.0 if k == "adsSpeed" else 0.0)) * float(mul[k])
 	if mul.has("noise"): w.noise = float(mul.noise)
