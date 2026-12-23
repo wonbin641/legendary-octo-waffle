@@ -364,7 +364,8 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   await p.setViewportSize({ width: 480, height: 270 }); await y('dev 1 1'); await y('brief 14');
   await until('the queen\'s two songs to be ready in her briefing', async () => { ready = await held(); return many(ready, 7.6) === 1 && many(ready, 8.4) === 1; }, 60000);
   await y('start 14'); await until('stage 4-2 to be under way', async () => { const st = (await y('state')).state; if (st === 'cutscene') await y('skip'); return st === 'playing'; }, 120000);
-  await y('music on'); await y('at 62 -65 1.5708'); await p.waitForTimeout(500); const q0 = [await music(), await musicHeard()];
+  const onBus = async () => (await music()).filter((n) => n.bus[0] === mbus);   // (on the music's bus only: her drones' hums, whose loops the browser goes round with as it does with the music's, are no music)
+  await y('music on'); await y('at 62 -65 1.5708'); await p.waitForTimeout(500); const q0 = [await onBus(), await musicHeard()];
   // how she stands and her songs' sources, the newest first, looked at between two of the page's frames; apart: how far what is heard is
   // from where the music reckons it (a song begins as the frame that asks for it is done: later by that much)
   const her = async () => {
