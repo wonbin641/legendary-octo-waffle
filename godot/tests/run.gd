@@ -20,7 +20,7 @@ extends Node
 ## zmusic: stage 2's music, the cabins at night and the horde, and what the village tells it (1.94.0), a few seconds;
 ## smusic: stage 3's music, the savanna's song, and what the animals tell it (1.96.0; every set's layers begun in step), a few seconds;
 ## view3: 3인칭 and the hero (1.95.0); rhino: stage 3's rhino, its body, how it moves, its horn, its fall, and a charge in the fight (1.98.0), half a minute; sky: the sky over the wide maps (1.98.0);
-## drone: stage 4's 드론 A, its model, how it flies, how it comes down, its bursts and its sounds (다음 버전), half a minute)
+## drone: stage 4's 드론 A, its model, how it flies, how it comes down, its bursts and its sounds ((다음 버전)), half a minute)
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -5664,7 +5664,7 @@ func _ready() -> void:
 	_sky()   # (1.98.0: the sky over the wide maps)
 	_zebra199()   # (1.99.0: stage 3's zebra, its sculpted body and how it moves, in stages 3, 3-2 and 3-1 of its own)
 	_blood199()   # (1.99.0: what the animals bleed when they are hit)
-	await _drone_a()   # (다음 버전: stage 4's 드론 A, in stages 4-1 and 4-2 of its own)
+	await _drone_a()   # ((다음 버전): stage 4's 드론 A, in stages 4-1 and 4-2 of its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -17394,12 +17394,12 @@ func _blood_wall(S: Dictionary) -> void:
 		none == 0 and wx > 53.5 and wx <= Phys.HALF and wall.size() >= 5 and on and behind == 0 and as_was, [none, wx, m.size(), wall.size(), on, behind, as_was])
 	_rhino_gone(en, e)
 
-# ---------------- (다음 버전) stage 4's 드론 A, modelled from the owner's pictures and film (DroneArt, DroneBoom) ----------------
+# ---------------- (다음 버전): stage 4's 드론 A, modelled from the owner's pictures and film (DroneArt, DroneBoom) ----------------
 ## The owner's (C-ㄱ-1): "이 드론A의 3D모델링을 만들어. 최고화질로. 윙윙거리는 소리와 폭파되는 모션과 사운드, 이펙트도 만들어." Its files,
 ## where it flies, that only its looks and its sounds changed (what it is hit by, what it shoots, the fights' random numbers), how it
 ## leans and looks, how it comes down each way it can be shot, the queen's ten at once, and what is heard of it. Drawn for real it is
 ## aim.tscn's (-- --only=drone). Alone too ("-- --only=drone")
-const DRONE := "stage 4's drone (다음 버전): "
+const DRONE := "stage 4's drone ((다음 버전)): "
 func _drone_a() -> void:
 	reset_test_state(); seed(4040)
 	var w := World.new(); add_child(w); var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; cam.fov = 74.0; add_child(cam)

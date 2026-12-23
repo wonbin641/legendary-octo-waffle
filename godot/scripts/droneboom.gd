@@ -1,6 +1,6 @@
 class_name DroneBoom
 extends Node3D
-## How stage 4's 드론 A goes up (다음 버전, the owner's: "폭파되는 모션과 사운드, 이펙트도 만들어"): the flash, the ball of fire that rolls
+## How stage 4's 드론 A goes up ((다음 버전), the owner's: "폭파되는 모션과 사운드, 이펙트도 만들어"): the flash, the ball of fire that rolls
 ## over into smoke, the shock of it, white-hot sparks that streak out and bounce off the floor, the battery's blue arcs, the
 ## smoke behind what is still falling or burning, the scorch it leaves on the floor and the light of it all on the ship's walls.
 ## Each drone that is shot takes one Shot (a block of places, POOL of them, the oldest given up): two pictures of numbers, a row

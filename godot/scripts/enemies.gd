@@ -530,7 +530,7 @@ func kill(e: Foe, weak: bool, dir) -> void:
 	if fx and fx.blood != null and Blood.of(e): fx.blood.fell(e)   # (1.99.0: a pool under it)
 	if e.type == "mine": robots.mine_blast(e.pos, 0.0 if e.self_det else 0.06)   # a spider mine goes off
 	var poof: bool = e.k.get("poof", false)   # (응애 finished: gone in a puff of sparkles, Mite)
-	var own: bool = e.art is DroneArt.Rig and not poof and e.art.die(weak, dir)   # (stage 4's drone goes down its own way, 다음 버전: DroneArt.Rig.die, fall)
+	var own: bool = e.art is DroneArt.Rig and not poof and e.art.die(weak, dir)   # (stage 4's drone goes down its own way, (다음 버전): DroneArt.Rig.die, fall)
 	if e.robot and not own:
 		e.vanish = true
 		if fx and not poof: var cc := Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.5), e.pos.z); fx.explode(cc, e.boss, [0.6, 0.85, 1.0]); fx.chunks(cc, 18 if e.boss else 8, 0.16 * e.scale, "metal")
