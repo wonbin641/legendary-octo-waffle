@@ -194,7 +194,7 @@ static func foes() -> Array:
 			"dmg": "내려찍기 " + num(KkDipbird.PECK.dmg) + " + 밀쳐냄 · 물방울 " + num(KkDipbird.FLICK.dmg) + " × " + str(KkDipbird.FLICK.drops),
 			"trait": str(KC.dipbird) + "마리 · 싱크대 곁, 저마다 물컵 앞 · 머리 " + km.call("dipbird", "head") + " · 컵은 " + num(KkDipbird.CUP_HP) + " 맞으면 깨짐",
 			"skill": "빨간 물이 목을 타고 머리까지 차면 목을 늘여 찍음 · 멀리 있으면 컵의 물을 마시고 뿌림 · 컵이 깨지면 흔들리다 멈추고 어디를 맞아도 ×" + num(KkDipbird.DRY)}),
-		toy.call("cooker", {"st": ["5-1"], "boss": 2, "arms": "주걱 · 입김 · 주먹밥 · 뛰어 찍기 · 김 폭발",
+		toy.call("cooker", {"st": ["5-1"], "boss": 2, "pay": int(TY.cooker.money) * 10, "arms": "주걱 · 입김 · 주먹밥 · 뛰어 찍기 · 김 폭발",
 			"dmg": "주걱 " + num(KkCooker.SMACK.dmg) + " · 입김 " + num(KkCooker.BREATH.dmg) + "씩 · 뛰어 찍기 " + num(KkCooker.STOMP.dmg) + " (반경 " + num(KkCooker.STOMP.r) + " m, 뛰면 피함) · 주먹밥 " + num(KS.rice.dmg) + " · 김 폭발 " + num(KkCooker.BLOW.dmg) + " (반경 " + num(KkCooker.BLOW.r) + " m, 무언가 뒤에 숨으면 피함)",
 			"trait": "중간보스 · 아일랜드 식탁 위에서 잠듦 · 적 " + str(KkCooker.WAKE_KILLS) + "개를 쓰러뜨리거나, 맞히거나, " + num(KkCooker.WAKE_R) + " m 안에 들어가면 깨어남 · 뚜껑이 닫혀 있으면 ×" + num(KkCooker.SHUT) + ", 열리면 속 " + km.call("cooker", "core"),
 			"skill": "맞을수록 압력이 참 (배의 압력계) · 반을 넘어 추가 딸랑거리면 물총 " + str(ceili(float(KkCooker.NEED[0]) / 9.0)) + "~" + str(ceili(float(KkCooker.NEED[-1]) / 9.0)) + "발에 뚜껑이 " + num(KkCooker.OPEN) + "초 열림 · 가득 차면 사방으로 김을 뿜음 · 체력이 " + str(roundi(KkCooker.ANGRY * 100.0)) + "% 아래면 더 빨라짐"}),

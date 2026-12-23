@@ -18053,7 +18053,12 @@ func _kf_screens(C: Dictionary) -> void:
 		var cd: Dictionary = mine[0]
 		for f: String in ["hp", "speed", "arms", "dmg", "trait", "skill"]:
 			if str(cd.get(f, "")).strip_edges() == "": cd_bad.push_back([t, f, "empty"])
-		if not str(cd.hp).begins_with(Codex.n(ToyFoes.TOYS[t].hp)) or int(cd.get("pay", -1)) != int(ToyFoes.TOYS[t].money) or int(cd.get("boss", 0)) != (2 if t == "cooker" else 0): cd_bad.push_back([t, cd.hp, cd.get("pay"), cd.get("boss", 0)])
+		if not str(cd.hp).begins_with(Codex.n(ToyFoes.TOYS[t].hp)) or int(cd.get("boss", 0)) != (2 if t == "cooker" else 0): cd_bad.push_back([t, cd.hp, cd.get("pay"), cd.get("boss", 0)])
+		# (what the card says is what a kill pays: the king, a middle boss, ten times his table's; the card said a tenth of it till then)
+		var kf: Enemies.Foe = Enemies.Foe.new(); kf.type = t; kf.T = ToyFoes.TOYS[t]; kf.toy = true; kf.name = str(ToyFoes.TOYS[t].name); var was: Array = [gm.stats.duplicate(true), gm.ended, gm.replay, gm.kills, gm.goal, Store.save.money, gm.mid]
+		gm.ended = false; gm.replay = false; gm.goal = 100000; gm.on_kill(kf, false); var got_pay: int = int(gm.stats.earned) - int(was[0].earned)
+		gm.stats = was[0]; gm.ended = was[1]; gm.replay = was[2]; gm.kills = was[3]; gm.goal = was[4]; Store.save.money = was[5]; gm.mid = was[6]
+		if got_pay <= 0 or int(cd.get("pay", -1)) * Store.PAY != got_pay: cd_bad.push_back([t, "pay", cd.get("pay"), got_pay])
 	var cxu := _ui(); add_child(cxu); cxu._build_codex(); cxu.cx_tab = "enemy"; cxu.cx_st = "5-1"; var chip_bad: Array = []; var chip_at := {}
 	for z: Array in sizes:
 		cxu.size = z[0]; cxu.render_codex()
@@ -18063,7 +18068,7 @@ func _kf_screens(C: Dictionary) -> void:
 		if cm.x < 44.0 or cm.y < 44.0 or kinds.filter(func(t): return words.has(str(ToyFoes.TOYS[t].name))).size() != 10: chip_bad.push_back([z[0], cm])
 	cxu.queue_free()
 	var old := ["soldier", "figure", "rc", "brick"].map(func(t): return Codex.foes().filter(func(c): return str(c.name) == str(ToyFoes.TOYS[t].name)).map(func(c): return c.st))
-	check("the enemy book has the kitchen's ten (다음 버전): one card each on its \"5-1\" page and no others there, none with its health, speed, arms, damage, traits or skills empty, its health and pay the kinds' table's, the king the middle boss; the old four's cards say 5 and 5-2 now; the \"5-1\" chip 44 points or more and the ten on its page at the five sizes",
+	check("the enemy book has the kitchen's ten (다음 버전): one card each on its \"5-1\" page and no others there, none with its health, speed, arms, damage, traits or skills empty, its health the kinds' table's and its pay what a kill of it pays, the king the middle boss; the old four's cards say 5 and 5-2 now; the \"5-1\" chip 44 points or more and the ten on its page at the five sizes",
 		cards.size() == 10 and cd_bad.is_empty() and chip_bad.is_empty() and old.all(func(q): return q.size() >= 1 and q.all(func(s): return s == ["5", "5-2"])), [cd_bad, chip_bad, cards.size(), old] if not (cd_bad.is_empty() and chip_bad.is_empty()) else [chip_at, old])
 	# ---- the first-met lines
 	Store.settings = Store.settings0(false); var fm_bad: Array = []; var fe := Enemies.Foe.new()
