@@ -21,7 +21,7 @@ const FRESH := 16.0          # the zoom a look was left at is kept for the next 
 const OPEN := 0.6            # how far up the gun is when you see through it (as the other scopes': Guns.scoped)
 const NOTCH := 1.25          # what a notch of the wheel does; turned on quickly each does more, up to QUICK
 const QUICK := 2.0
-const FAR := 1000.0          # how far the camera draws through it (460 m else: a savanna's far corner is 500 off)
+const FAR := 1000.0          # how far the camera draws through it (World.FAR else)
 const NEAR := 1.5            # its nearest, where nothing is closer (0.05 else): the depth picture's steps far off so much finer
 const LEAST_SIZE := 1.2e-5   # Godot takes no smaller lens than 1e-5 m across at its near end
 
@@ -137,7 +137,7 @@ static func set_lens(cam: Camera3D, half: float, near: float) -> void:
 		cam.projection = Camera3D.PROJECTION_PERSPECTIVE; cam.near = near; cam.far = FAR; cam.fov = deg
 	else: cam.fov = 1.1; cam.set_frustum(maxf(half * near * 2.0, LEAST_SIZE), Vector2.ZERO, near, FAR)
 static func plain(cam: Camera3D) -> void:
-	cam.projection = Camera3D.PROJECTION_PERSPECTIVE; cam.near = 0.05; cam.far = 460.0
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE; cam.near = 0.05; cam.far = World.FAR
 ## a camera's lens given to another that looks as it does (the picture's, the occlusion's, the one behind you)
 static func copy(from: Camera3D, to: Camera3D) -> void:
 	if from.projection == Camera3D.PROJECTION_FRUSTUM: to.fov = from.fov; to.set_frustum(from.size, from.frustum_offset, from.near, from.far)

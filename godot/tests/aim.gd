@@ -7,8 +7,9 @@ extends Node
 ## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/aim.tscn -- --only=title; the input's,
 ## a computer's touch screen and the game pad: -- --only=input; the shop's on a computer's screen: -- --only=shop; 1.74.0's,
 ## the skill game-detail-bar's in the whole game: -- --only=skill; 1.93.0's records: -- --only=records; 1.95.0's 3인칭 and the hero: -- --only=view3; the elf's scope, stage 6's law, (다음 버전): -- --only=law (with --rendering-driver vulkan: --only=law --fplus); stage 5's room and the toys in your hands, its glare, the
-## rubber bands, the water and the ruler's wobble, and 5-1's kitchen's glare: -- --only=toy, 1.81.0; the kitchen, 1.87.0). The computer's renderer, Forward+, alone (1.78.0: the smoke
-## over a wall the muzzle lights; 1.87.0: 5-1's kitchen's glare): ... godot --rendering-driver vulkan ... res://tests/aim.tscn -- --only=fplus (lavapipe will do; --room=kitchen, bath or living after it, or after --only=toy: that room alone, 1.97.0)
+## rubber bands, the water and the ruler's wobble, and 5-1's kitchen's glare: -- --only=toy, 1.81.0; the kitchen, 1.87.0; the sky
+## from the edges of the wide maps: -- --only=sky, 1.99.1, with this driver and with vulkan). The computer's renderer, Forward+, alone (1.78.0: the smoke
+## over a wall the muzzle lights; 1.87.0: 5-1's kitchen's glare): ... godot --rendering-driver vulkan ... res://tests/aim.tscn -- --only=fplus (lavapipe will do; --room=kitchen, bath or living after it, or after --only=toy: that room alone, 1.97.0; --room=smoke after it: the smoke alone, 1.99.1)
 ## Its final checks (run 50 times or more and never failed: final_check) are told only by the final test, which runs only when
 ## the owner says "최종 테스트 돌려" or with the full tests of a version whose middle number is a multiple of 30: the same command with res://tests/final/final_aim.tscn (final/README.md)
 
@@ -39,7 +40,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1 and G-3): an error no check
 ## expected fails the run, as does a run that told no check (an --only that names no block of it) or one that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "input", "shop", "skill", "fplus", "toy", "records", "view3", "law"]
+const ONLY := ["title", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "law"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): told in both modes, not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -86,7 +87,7 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="): only = arg.trim_prefix("--only=")
 		if arg.begins_with("--room="): room = arg.trim_prefix("--room=")   # (1.97.0: with toy or fplus, one room's glare alone: the one whose look was changed)
-	if room != "": _harness("--room names a room of --only=toy and --only=fplus " + str(ROOMS), room in ROOMS and only in ["toy", "fplus"], room)
+	if room != "": _harness("--room names a room of --only=toy and --only=fplus %s, or fplus's smoke" % str(ROOMS), (room in ROOMS and only in ["toy", "fplus"]) or (room == "smoke" and only == "fplus"), room)
 	if only != "": _harness("--only names a block of this test " + str(ONLY), only in ONLY, only)
 	if only == "" or only == "title": await _title_check(); await _title_look_check(); await _brief_check(); await _left_on_check(); await _old_out_check()
 	if only == "input": await _input_check()
@@ -94,9 +95,10 @@ func _ready() -> void:
 	if only == "" or only == "skill": await _skill_check()
 	if only == "records": await _records_check()
 	if only == "view3": await _view3_check()
+	if only == "sky": await _sky_check()   # (to be run with both renderers: the full run, opengl3, has it too, but the flaw it was made for was Forward+'s)
 	if only == "law": await _law_check()
 	if only == "fplus":   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's bathroom's, 1.89.0, and 5-3's living room's and its television's light, 1.90.0)
-		if room == "": await _fplus_check()
+		if room in ["", "smoke"]: await _fplus_check()   # (--room=smoke: this one alone, 1.99.1; the whole block takes 13 minutes here)
 		await _rooms_glare(room)
 	if only == "toy":   # (as the full run has them, the ruler's after the water gun's; 5-1's kitchen, 1.87.0, 5-2's bathroom, 1.89.0, and 5-3's living room and its television's light, 1.90.0, last)
 		if room == "": await _toy_glare_check(); await _gatling_check(); await _water_check(); await _ruler_check()
@@ -134,7 +136,8 @@ func _ready() -> void:
 	await _living_glare_check()   # (1.90.0: after the bathroom's)
 	await _living_tv_check()   # (1.90.0: its television's light, L-15)
 	await _records_check()   # (1.93.0: a clear in the whole game and its records; after them all)
-	await _view3_check()   # (1.95.0: 3인칭 and the hero, last)
+	await _view3_check()   # (1.95.0: 3인칭 and the hero)
+	await _sky_check()   # (1.99.1: the sky from the edges of the wide maps)
 	await _law_check()   # ((다음 버전): the elf's scope, after them all)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
@@ -1042,6 +1045,53 @@ func _fplus_check() -> void:
 	check("Forward+ (1.78.0): the machine gun's smoke over a wall its muzzle lights greys it and never turns it blue: no pixel the smoke made bluer than grey smoke can, a third, two thirds and a whole second into a burst at the wall from a step away and a third of a second after",
 		shots >= 12 and blue == [0, 0, 0, 0] and greyed[3] >= 2000 and range(4).all(func(i): return lamps[i] * 5 <= greyed[i]),
 		{"shots": shots, "bluer": blue, "changed": greyed, "lamp (not judged; a fifth of the changed at most)": lamps})
+	main.to_menu(); await _frames(2)
+
+## 1.99.1: the sky stands behind everything, from the edge of a wide map as from its middle. Forward+ told it from the world by its
+## distance from the map's middle (370 m) while 1.98.0's sky goes with the eye: from more than 80 m out a great round patch of
+## it took the fog's colour in front of whoever looked in (found in a picture of 1.99.0's), and the hills across the savanna,
+## past the sky's 448 m, were hidden by it in both renderers. Each view is drawn as played, then without the fog, the shade
+## and the shadows, then with the sky's own colours changed (which tells its pixels; one with something else within two
+## pixels of it is no pixel of the sky's alone and is not judged): none may differ between the first two. And from 3-1's
+## corner the hills across it stand in the picture's middle. The clock is stopped for each view
+const SKY_VIEWS := [[7, Vector3(-170, 1.7, -170)], [7, Vector3(0, 1.7, 20)], [13, Vector3(0, 9.7, 186)], [11, Vector3(66, 1.7, 66)], [1, Vector3(-55, 1.7, 55)]]
+func _sky_check() -> void:
+	main.command("gfx high"); var w: World = main.world; var seen := []; var over := {}; var last := 0
+	var shot := func() -> Image:
+		for f in 3: await RenderingServer.frame_post_draw
+		var im := _picture(); im.convert(Image.FORMAT_RGB8); return im
+	for q: Array in SKY_VIEWS:
+		if last != q[0]: last = q[0]; main.hold = false; main.command("start %d" % last); await _frames(6)
+		var p: Vector3 = q[1]; main.player.pos = Vector3(p.x, p.y - 1.7, p.z); main.command("cam %f %f %f %f 0.16" % [p.x, p.y, p.z, atan2(p.x, p.z)]); await _frames(2)
+		main.hold = true; Engine.time_scale = 0.0
+		var on := {"grade": main.grade.visible, "fog": w.fog_layer.visible, "ao": w.ao_layer.visible, "shadow": w.shadow_layer.visible}
+		main.grade.visible = false; var a: Image = await shot.call()
+		var hills: Node3D = w.find_child("Hills", true, false) if seen.is_empty() else null
+		if hills != null:   # (3-1's corner: the hills straight across, 540 to 600 m off)
+			hills.visible = false; var bare: Image = await shot.call(); hills.visible = true; var W := a.get_width(); var n := 0; var cols := 0
+			for x in range(int(W * 0.35), int(W * 0.65), 2):
+				cols += 1
+				for y in range(0, a.get_height(), 2):
+					if (a.get_pixel(x, y) - bare.get_pixel(x, y)).v > 0.03 or (bare.get_pixel(x, y) - a.get_pixel(x, y)).v > 0.03: n += 1; break
+			over = {"across": snappedf(float(n) / cols, 0.01)}
+		w.fog_layer.visible = false; w.ao_layer.visible = false; w.shadow_layer.visible = false; var b: Image = await shot.call()
+		var mat: ShaderMaterial = w.dome.material_override; var own := ["horizon", "zenith", "glow"].map(func(k: String): return mat.get_shader_parameter(k))
+		mat.set_shader_parameter("horizon", Vector3(1, 0, 1)); mat.set_shader_parameter("zenith", Vector3(1, 0, 1)); mat.set_shader_parameter("glow", Vector3.ZERO); var c: Image = await shot.call()
+		for i in 3: mat.set_shader_parameter(["horizon", "zenith", "glow"][i], own[i])
+		main.grade.visible = on.grade; w.fog_layer.visible = on.fog; w.ao_layer.visible = on.ao; w.shadow_layer.visible = on.shadow
+		Engine.time_scale = 1.0; main.hold = false
+		var da := a.get_data(); var db := b.get_data(); var dc := c.get_data(); var sky := 0; var off := 0; var all := 0; var worst := 0
+		var row := a.get_width() * 3; var its := func(i: int) -> bool: return absi(dc[i] - db[i]) >= 40 or absi(dc[i + 2] - db[i + 2]) >= 40
+		for y in range(2, a.get_height() - 2, 3):
+			for x in range(2, a.get_width() - 2, 3):
+				var i := y * row + x * 3; all += 1
+				if not (its.call(i) and its.call(i - 6) and its.call(i + 6) and its.call(i - row * 2) and its.call(i + row * 2)): continue
+				sky += 1; var d := maxi(maxi(absi(da[i] - db[i]), absi(da[i + 1] - db[i + 1])), absi(da[i + 2] - db[i + 2]))
+				if d > 3: off += 1
+				worst = maxi(worst, d)
+		seen.push_back([Store.STAGE_TAG[q[0]], str(q[1]), snappedf(float(sky) / all, 0.01), snappedf(float(off) / maxi(sky, 1), 0.0001), worst])
+	check("1.99.1: the sky is behind everything, from the edge of a wide map as from its middle: none of it takes the fog, the shade or a shadow (3-1 from a corner and from its middle, 6-A, 6-2 and stage 1 from their edges), and from 3-1's corner the hills across it stand under it",
+		seen.size() == SKY_VIEWS.size() and seen.all(func(v): return float(v[2]) > 0.05 and float(v[3]) <= 0.0005) and float(over.get("across", 0.0)) > 0.6, [RenderingServer.get_current_rendering_method(), over, seen])
 	main.to_menu(); await _frames(2)
 
 ## [pixels the smoke made bluer than grey smoke can, pixels it changed, lamp pixels] between a picture with the smoke (a) and

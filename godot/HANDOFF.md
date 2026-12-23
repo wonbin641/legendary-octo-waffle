@@ -1,4 +1,4 @@
-# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.99.0 (세션 C) 에서 고친 줄에는 그 번호를 적음
+# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.99.1 (세션 C) 에서 고친 줄에는 그 번호를 적음
 
 <!-- 기계용 인계 요약. 주인: "인간의 언어를 쓰지 않아도 좋아" (B-88).
      우선순위: CLAUDE.md > 이 파일 > README·AUDIO·REVIEW. 숫자와 이름은 1.92.0 코드에서 확인한 것.
@@ -7,7 +7,7 @@
 ## 0 · meta
 
 ```yaml
-version: 1.99.0                  # godot/export_presets.cfg (version/name, file_version, product_version "1.99.0.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
+version: 1.99.1                  # godot/export_presets.cfg (version/name, file_version, product_version "1.99.1.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
 head: "main == demon-maps (ebb2a71 다음의 이 파일 커밋)"
 session_from:
@@ -28,7 +28,7 @@ live:
     title: "Yarr 07 Godot"
     slug: 91540e1a-2863-4929-bd3d-66d61eaccad8
     read: public                 # 올릴 때 shared_live=public, artifact_title="Yarr 07 Godot"
-    version_at_handoff: 1798027994-c0e8   # 1.99.0 (1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
+    version_at_handoff: 1798040496-2190   # 1.99.1 (1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
     url: https://claude.ai/artifact/JwrYiMwk3xpzqHehckcnXq
   apk: "1.81.0 에서 멈춤 (PC 전용 정책; 지우지 않음)"
 ```
@@ -259,7 +259,7 @@ version_rule:                     # CLAUDE.md '어떤 시험을 돌릴지'
   "1.100.0": "대규모 (평소 시험 모두, 웹·계정까지) — 바로 전 판이 대규모였으면 관련만"
   "1.120.0": "대규모 + 최종 (final.tscn, final_aim.tscn, final_touch.tscn)"
   owner_says: "'최종 테스트 돌려' 이면 언제든"
-  last_large: 1.90.0                # 1.91.0 ~ 1.99.0 은 관련 시험만
+  last_large: 1.90.0                # 1.91.0 ~ 1.99.1 은 관련 시험만
 recommend_final: "1.92.0 이 최종 검사 둘의 기대값을 바꿈 (run.gd:600 스테이지 19 / 할 수 있는 18, :607 STAGE_ORDER.slice(14) == [10,11,12,13,16]); 최종 시험에서는 아직 안 돌림 (1.93.0 ~ 1.99.0 도 관련 시험만; 1.99.0 은 얼룩말의 최종 검사 하나를 지우고 둘의 읽는 곳을 바꿈). 1.93.0 의 6줄, 1.95.0 의 31줄, 1.96.0 의 2줄은 최종 시험으로 옮긴 뒤 아직 거기서 안 돌았음"
 counts_1_92_0: {run: 366, aim: 42, aim_fplus: 5, touch: 15, web_sound: 33, final_run: 1296, final_aim: 9, final_touch: 24}
 counts_1_93_0: {run: 375, aim: 44, touch: 17, final_run: 1302}   # 기록과 순위 run 15 · aim 2 · touch 2 더함, run 6 을 최종으로
@@ -270,6 +270,7 @@ counts_1_96_0: {run: 398, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   
 counts_1_97_0: {run: 402, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 5-1 의 씨리얼·싱크대와 5-3 의 책·투석기 run 4 (kitchen 2, living 2) · fight 의 sink (6) 더함; 관련 묶음만 돌림 (402 는 셈으로 낸 수)
 counts_1_98_0: {run: 417, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 스테이지 3 의 코뿔소 run 14 (rhino) 와 하늘 run 1 (sky) 더함; 관련 묶음만 돌림 (417 은 셈으로 낸 수)
 counts_1_99_0: {run: 410, aim: 47, touch: 19, web_sound: 48, final_run: 1364}   # 스테이지 3 의 얼룩말 run 13 (zebra), 동물의 피 run 9 (blood), 코뿔소의 걸음 run 1 (rhino) 더함, 예전 얼룩말의 모양을 보던 최종 1 지움, 50번을 채운 30 (1.77.1 의 화염방사기 1, 1.78.0 의 4-1, 1.80.0 의 코인 등) 을 최종으로 옮김; run 은 통째로 돌림 (410, 12월 23일)
+counts_1_99_1: {run: 410, aim: 48, touch: 19, web_sound: 48, final_run: 1366}   # 하늘과 3-1 의 먼 산 run 2 (sky) · aim 1 (sky; vulkan 으로도 따로) 더함, run 2 (roomlook 1, coin 1) 를 최종으로 옮김; run 과 aim 을 통째로 돌림 (aim 719 s, LIMIT_S 900)
 ledger: "godot/tests/final/ledger.json: 시험이 바꾸면 그 작업 커밋에 넣음; python3 tools/final_tests.py (50번+ 무실패면 move)"
 by_area:
   kitchen: ["run.tscn -- --only=kitchen (22)", 'fight.tscn -- --one="fight 17" (봇 4+)', 'fight.tscn -- --one="sink" (싱크대의 물보라와 소리, 씨리얼; 1.97.0)', "aim.tscn -- --only=toy (compat), --only=fplus (vulkan)", "모양 바꾸면 빛 굽기 --kitchen"]
@@ -281,15 +282,15 @@ by_area:
   rhino: ["run.tscn -- --only=rhino (15, 20 s; 1.98.0)", 'fight 3', 'fight 7', 'fight 8', "소리를 바꾸면 node godot/tests/web_sound.js", "모양·피부를 바꾸면 tools/rhino/build.sh (주인의 사진 다섯 장 필요)"]
   zebra: ["run.tscn -- --only=zebra (13, 20 s; 1.99.0)", 'fight 3', 'fight 7', 'fight 8', "타는 모습이면 fight 'view3 places'", "소리를 바꾸면 node godot/tests/web_sound.js", "모양·줄무늬를 바꾸면 tools/zebra/build.sh (주인의 영상 둘 필요)"]
   blood: ["run.tscn -- --only=blood (9, 20 s; 1.99.0)", 'fight 3', 'fight 7', 'fight 8']
-  sky: "run.tscn -- --only=sky (1; 1.98.0; world.gd SKY_K, _process)"
+  sky: ["run.tscn -- --only=sky (3, 15 s; 1.98.0, 1.99.1)", "aim.tscn -- --only=sky 를 opengl3 와 vulkan 둘 다로 (1, 2~3 min; 1.99.1)", "안개·그늘·반투명한 것의 셰이더 (gfx.gd FOG_SHADER·SHOWN_GLSL·SKY_BACK, aoview.gd) 나 World.FAR 를 바꿀 때도", "Forward+ 의 연기만: aim.tscn -- --only=fplus --room=smoke"]
   view3: ["run.tscn -- --only=view3 (18; 1.95.1)", 'fight.tscn --one="view3 camera" / "view3 hands" / "view3 keys" / "view3 places" / "third 1" "third 2" "third 4" "third 9"', "aim.tscn -- --only=view3 (3)", "touch.tscn -- --only=view3 (2)",
           "총·장난감 총의 모양이나 재장전을 바꾸면 'view3 hands' (손이 총에 붙어 있는지)"]
   room5_look: "run.tscn -- --only=roomlook,toyroom; aim --only=toy"
   march_music: "검사는 run.gd _music() (6403줄부터, Main.music_for 와 Music 상태) — 전용 --only 묶음 없음 → run.tscn 전체 (3 min) 또는 _only 에 묶음을 새로; node godot/tests/web_sound.js 도"
   screen_text: "run.tscn -- --only=font; 스테이지 5 손글씨 글꼴에 없는 글자면 tools/make_toy_font.py"
   always: "build/linux/Yarr07.x86_64 --headless -- --smoke → 'smoke: ok' (스테이지마다 2초씩; 내놓는 판을 export 한 뒤)"
-only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, records, roomlook, ultra, zombie, replay, steps, kitchen, bath, living, lscreens, lmusic, lfoes, zmusic, smusic, view3, rhino, sky, zebra, blood]   # noshop 은 1.93.0 부터 최종 시험에만: final.tscn -- --only=noshop; records 와 view3 는 run·touch·aim 에 (1.93.0, 1.95.0)
-glare_one_room: "aim.tscn -- --only=toy|fplus --room=kitchen|bath|living (1.97.0; fplus 는 방마다 2분쯤, 셋 모두면 10분 넘게)"
+only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, records, roomlook, ultra, zombie, replay, steps, kitchen, bath, living, lscreens, lmusic, lfoes, zmusic, smusic, view3, rhino, sky, zebra, blood]   # noshop 은 1.93.0 부터 최종 시험에만: final.tscn -- --only=noshop; records 와 view3 는 run·touch·aim 에 (1.93.0, 1.95.0); sky 는 run 과 aim 에 (1.99.1; aim 의 것은 opengl3 와 vulkan 둘 다로)
+glare_one_room: "aim.tscn -- --only=toy|fplus --room=kitchen|bath|living (1.97.0; fplus 는 방마다 2분쯤, 셋 모두면 10분 넘게); 연기만은 fplus --room=smoke (1.99.1)"
 glare_rule: "거의 흰 픽셀 (밝기 > 0.92) 화면 3% 미만, 두 렌더러 모두; 평균 밝기 하한 MEAN_*; 칠·플라스틱은 *Art.WHITE_CAP / RoomKit.cap"
 times_min: {run_full: 3, final: 4, touch_full: 7, web_sound: 6, living_bots: 3}
 ```

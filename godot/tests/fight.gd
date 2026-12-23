@@ -1046,7 +1046,7 @@ func _law_run() -> void:
 	var click := func(b: MouseButton, down: bool) -> void: var ev := InputEventMouseButton.new(); ev.button_index = b; ev.pressed = down; ev.factor = 1.0; main._unhandled_input(ev)
 	var wheel := func(n: int, to: MouseButton) -> void:
 		for i in n: click.call(to, true); click.call(to, false)
-	var bare := func() -> Array: return [G.lens.on, cam.projection == Camera3D.PROJECTION_PERSPECTIVE, is_equal_approx(cam.near, 0.05), is_equal_approx(cam.far, 460.0), absf(cam.fov - main.base_fov) < 0.6, main.enemies.glass, pl.steady]
+	var bare := func() -> Array: return [G.lens.on, cam.projection == Camera3D.PROJECTION_PERSPECTIVE, is_equal_approx(cam.near, 0.05), is_equal_approx(cam.far, World.FAR), absf(cam.fov - main.base_fov) < 0.6, main.enemies.glass, pl.steady]
 	var aim_ := func() -> void: hold.call(1); var d: Vector3 = _aim_at(e) - cam.global_position; pl.yaw = atan2(-d.x, -d.z); pl.pitch = atan2(d.y, Vector2(d.x, d.z).length()); pl.recoil_pitch = 0.0; hold.call(1)
 	aim_.call(); var before: Array = bare.call(); e.hp = 1e5; _fire(true); hold.call(1); _fire(false); var hip_hit: float = 1e5 - e.hp; hold.call(20)
 	click.call(MOUSE_BUTTON_RIGHT, true); hold.call(20); var look := [G.lens.on, FarScope.say(G.lens.now), G.cur]
