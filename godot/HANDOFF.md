@@ -1,4 +1,4 @@
-# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.100.0 (세션 C) 에서 고친 줄에는 그 번호를 적음
+# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.100.1 (세션 C) 에서 고친 줄에는 그 번호를 적음
 
 <!-- 기계용 인계 요약. 주인: "인간의 언어를 쓰지 않아도 좋아" (B-88).
      우선순위: CLAUDE.md > 이 파일 > README·AUDIO·REVIEW. 숫자와 이름은 1.92.0 코드에서 확인한 것.
@@ -7,7 +7,7 @@
 ## 0 · meta
 
 ```yaml
-version: 1.100.0                 # godot/export_presets.cfg (version/name, file_version, product_version "1.100.0.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
+version: 1.100.1                 # godot/export_presets.cfg (version/name, file_version, product_version "1.100.1.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
 head: "main == demon-maps (ebb2a71 다음의 이 파일 커밋)"
 session_from:
@@ -23,12 +23,13 @@ session_next:
   label_tool_caveat: "컨테이너가 새로 뜨면 그 뒤 기록만 셈 (B-88 에서 'B-7' 이 나옴) → 대화 요약의 마지막 라벨 + 1 을 믿음"
 live:
   web: https://wonbin641.github.io/legendary-octo-waffle/godot-web/
-  windows: https://wonbin641.github.io/legendary-octo-waffle/download/Yarr07-Setup.exe
+  windows: https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07-Setup.exe   # GitHub 릴리스의 가장 새 버전 (1.100.1 부터; 옛 주소 …github.io/…/download/Yarr07-Setup.exe 의 쪽이 여기로 보냄)
+  myzak_zip: https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07-myzak.zip   # 주인이 마이작에 올리는 묶음
   artifact:
     title: "Yarr 07 Godot"
     slug: 91540e1a-2863-4929-bd3d-66d61eaccad8
     read: public                 # 올릴 때 shared_live=public, artifact_title="Yarr 07 Godot"
-    version_at_handoff: 1798045340-f358   # 1.100.0 (1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
+    version_at_handoff: 1798047500-aeac   # 1.100.1 (1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
     url: https://claude.ai/artifact/JwrYiMwk3xpzqHehckcnXq
   apk: "1.81.0 에서 멈춤 (PC 전용 정책; 지우지 않음)"
 ```
@@ -271,6 +272,7 @@ counts_1_97_0: {run: 402, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   
 counts_1_98_0: {run: 417, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 스테이지 3 의 코뿔소 run 14 (rhino) 와 하늘 run 1 (sky) 더함; 관련 묶음만 돌림 (417 은 셈으로 낸 수)
 counts_1_99_0: {run: 410, aim: 47, touch: 19, web_sound: 48, final_run: 1364}   # 스테이지 3 의 얼룩말 run 13 (zebra), 동물의 피 run 9 (blood), 코뿔소의 걸음 run 1 (rhino) 더함, 예전 얼룩말의 모양을 보던 최종 1 지움, 50번을 채운 30 (1.77.1 의 화염방사기 1, 1.78.0 의 4-1, 1.80.0 의 코인 등) 을 최종으로 옮김; run 은 통째로 돌림 (410, 12월 23일)
 counts_1_99_1: {run: 410, aim: 48, touch: 19, web_sound: 48, final_run: 1366}   # 하늘과 3-1 의 먼 산 run 2 (sky) · aim 1 (sky; vulkan 으로도 따로) 더함, run 2 (roomlook 1, coin 1) 를 최종으로 옮김; run 과 aim 을 통째로 돌림 (aim 719 s, LIMIT_S 900)
+counts_1_100_1: {run: 400, final_run: 1409}   # 관련 시험만 (바로 전 1.100.0 이 대규모): run 통째 (설치 파일의 주소 검사 1 더함, 50번을 채운 거실 적 1 과 ultra 6 을 최종으로 옮김) · web_myzak 18 · 스모크
 counts_1_100_0: {run: 406, aim: 50, touch: 19, fight: 62, web_sound: 51, final_run: 1402}   # 대규모 시험. 드론 A run 18 (drone) · aim 2 (drone; vulkan 으로도 따로) · web_sound 3, 할아버지 조직원 run 14 (elder) 더함, 50번을 채운 run 36 (living 29, ultra 6, 30cm 자 1) 을 최종으로 옮김; aim 은 평소 시험과 나란히 돌려 877 s, touch 는 Vulkan 의 시험과 나란히 871 s: 둘 다 LIMIT_S 900 에 거의 닿으니 다음 대규모 시험에서는 창 시험을 하나씩만 돌리거나 한도를 올릴 것
 ledger: "godot/tests/final/ledger.json: 시험이 바꾸면 그 작업 커밋에 넣음; python3 tools/final_tests.py (50번+ 무실패면 move)"
 by_area:
@@ -292,34 +294,44 @@ by_area:
   march_music: "검사는 run.gd _music() (6403줄부터, Main.music_for 와 Music 상태) — 전용 --only 묶음 없음 → run.tscn 전체 (3 min) 또는 _only 에 묶음을 새로; node godot/tests/web_sound.js 도"
   screen_text: "run.tscn -- --only=font; 스테이지 5 손글씨 글꼴에 없는 글자면 tools/make_toy_font.py"
   always: "build/linux/Yarr07.x86_64 --headless -- --smoke → 'smoke: ok' (스테이지마다 2초씩; 내놓는 판을 export 한 뒤)"
-only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, records, roomlook, ultra, zombie, replay, steps, kitchen, bath, living, lscreens, lmusic, lfoes, zmusic, smusic, view3, rhino, sky, zebra, blood, drone, elder]   # noshop 은 1.93.0 부터 최종 시험에만: final.tscn -- --only=noshop; records 와 view3 는 run·touch·aim 에 (1.93.0, 1.95.0); sky 와 drone 은 run 과 aim 에 (1.99.1, 1.100.0; aim 의 것은 opengl3 와 vulkan 둘 다로)
+only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, records, roomlook, ultra, zombie, replay, steps, kitchen, bath, living, lscreens, lmusic, lfoes, zmusic, smusic, view3, rhino, sky, zebra, blood, drone, elder, release]   # noshop 은 1.93.0 부터 최종 시험에만: final.tscn -- --only=noshop; records 와 view3 는 run·touch·aim 에 (1.93.0, 1.95.0); sky 와 drone 은 run 과 aim 에 (1.99.1, 1.100.0; aim 의 것은 opengl3 와 vulkan 둘 다로)
 glare_one_room: "aim.tscn -- --only=toy|fplus --room=kitchen|bath|living (1.97.0; fplus 는 방마다 2분쯤, 셋 모두면 10분 넘게); 연기만은 fplus --room=smoke (1.99.1)"
 glare_rule: "거의 흰 픽셀 (밝기 > 0.92) 화면 3% 미만, 두 렌더러 모두; 평균 밝기 하한 MEAN_*; 칠·플라스틱은 *Art.WHITE_CAP / RoomKit.cap"
 times_min: {run_full: 6, final: 4, aim_full: 13, touch_full: 7, web_sound: 6, living_bots: 7}   # 1.100.0 에 다른 시험과 나란히 돌려 잰 것 (final 은 1.90.0)
-sizes_1_100_0: {setup_exe: 80601389, index_pck: 58335776, myzak_zip: 65233274, artifact_MiB: 62.4}   # 1.99.1 은 71280373, 48652700, 55789761
-sizes_limit: "GitHub 은 파일 하나가 100 MiB(104,857,600) 를 넘으면 push 를 거절함; 아티팩트는 한 번에 64 MiB 까지 (넘으면 바뀌지 않은 engine.wasm 을 빼거나 두 번에 나눠 올림); 마이작 ZIP 은 100 MB. 아직 안 합친 네 브랜치가 더하는 것은 stage-final 11.5, stage5 4.0, claude/focused-cannon-ue6a4b 2.6, stage6-race 0.2 MB 쯤 (12월 23일에 잼): 다 합치면 Setup.exe 가 99 MB 쯤이니 그전에 줄일 방법을 정할 것. 저장소 전체는 5.2 GB (12월 23일, gh api repos/… .size; GitHub 의 권장은 5 GB 아래, 많아야 10 GB): 내놓을 때마다 Setup.exe·index.pck·myzak ZIP 으로 200 MB 쯤 늘어남. 설치 파일과 ZIP 은 GitHub Releases 로 옮기기로 함 (이 판의 주인이 정함, 1.100.0 뒤(12월 23일), 주인의 말 C-14 '릴리스로 옮기기'; 먼저 고른 '지금처럼 두기' 는 주인이 되돌림). 아직 못 옮김: 이 클라우드 세션은 릴리스를 만들거나 고칠 수 없음 (gh api -X POST repos/…/releases 가 403 'Creating, editing, or deleting releases is not permitted for this session type'). 누가 만들지(GitHub Actions 등) 주인이 정할 때까지 파일과 내려받는 주소는 지금 그대로"
+sizes_1_100_1: {setup_exe: 80601728, index_pck: 58335808, myzak_zip: 65233229, artifact_MiB: 62.4}   # 1.100.0 은 80602124 (릴리스의 것), 58335776, 65233274; 1.99.1 은 71280373, 48652700, 55789761
+sizes_limit: "GitHub 은 파일 하나가 100 MiB(104,857,600) 를 넘으면 push 를 거절함; 아티팩트는 한 번에 64 MiB 까지 (넘으면 바뀌지 않은 engine.wasm 을 빼거나 두 번에 나눠 올림); 마이작 ZIP 은 100 MB. 아직 안 합친 네 브랜치가 더하는 것은 stage-final 11.5, stage5 4.0, claude/focused-cannon-ue6a4b 2.6, stage6-race 0.2 MB 쯤 (12월 23일에 잼): 다 합치면 Setup.exe 가 99 MB, index.pck 가 77 MB, 마이작 ZIP 이 84 MB 쯤. 저장소 전체는 5.2 GB (12월 23일, gh api repos/… .size; GitHub 의 권장은 5 GB 아래, 많아야 10 GB). 설치 파일과 마이작 ZIP 은 1.100.1 부터 저장소에 넣지 않으므로 (아래 releases) 내놓을 때마다 웹판(index.pck)만큼, 60 MB 쯤만 늘어남. Setup.exe 는 릴리스에 있으니 100 MiB 를 넘어도 됨 (릴리스의 파일은 2 GiB 까지); 이제 먼저 차는 것은 index.pck (push 의 100 MiB) 와 마이작 ZIP (100 MB)"
+```
+
+```yaml
+releases:   # 1.100.1 부터 (주인의 말 C-14 '릴리스로 옮기기', C-15 'GitHub이 올리게 하기')
+  what: "Yarr07-Setup.exe 와 Yarr07-myzak.zip 은 GitHub Releases v<버전> 에만; 저장소의 download/ 에는 그 이름의 폴더(옛 주소로 온 사람을 보내는 쪽)만"
+  why_actions: "클라우드 세션은 릴리스를 만들거나 고칠 수 없음 (gh api -X POST repos/…/releases 가 403 'Creating, editing, or deleting releases is not permitted for this session type'). 보고 받는 것(GET)은 됨"
+  how: "main 에 새 version/name 이 올라오면 .github/workflows/release.yml → tools/release/release.sh new·engine·build·check·publish; 시험한 파일(tools/release/sha256.txt)과 바이트까지 같을 때만 냄"
+  same_bytes: "music/*.import 61개를 저장소에 (Godot 가 넣는 uid 난수); main.tscn 의 노드에 unique_id (없으면 내보낼 때마다 난수); SOURCE_DATE_EPOCH = notes.md 첫 줄의 날짜; tools/windows_icon.ico. 새 곡은 .import 도 커밋"
+  look: "tools/release/release.sh status; 안 나왔으면 gh api repos/wonbin641/legendary-octo-waffle/actions/runs/<id>/jobs 와 그 기록"
 ```
 
 ## 7 · release (CLAUDE.md '브랜치와 내놓기' 순서)
 
 ```sh
-# 1 버전: godot/export_presets.cfg (version/name, file_version, product_version "x.y.z.0") + godot/project.godot (config/version)
-GODOT=$(which godot) ./tools/build_godot.sh          # godot-web/, build/godot-artifact/ (12 MB 조각 자동), download/Yarr07-myzak.zip (한도: ZIP 100 MB, 풀어서 300 MB, 파일 2,000)
+# 1 버전: godot/export_presets.cfg (version/name, file_version, product_version "x.y.z.0") + godot/project.godot (config/version) + tools/release/notes.md (첫 줄 "# x.y.z (한국 날짜)", 새로워진 것 두세 줄)
+GODOT=$(which godot) ./tools/build_godot.sh          # godot-web/, build/godot-artifact/ (12 MB 조각 자동), build/Yarr07-myzak.zip (한도: ZIP 100 MB, 풀어서 300 MB, 파일 2,000)
 ./tools/build_windows.sh                             # GODOT 없으면 PATH 의 godot; NSIS 필요; 길면 백그라운드
-cp build/windows/Yarr07-Setup.exe download/Yarr07-Setup.exe
+tools/release/release.sh tested                      # 두 파일의 해시 → tools/release/sha256.txt (notes.md 첫 줄이 이 버전이어야 함)
 godot --headless --path godot --export-release "Linux" "$PWD/build/linux/Yarr07.x86_64"
 build/linux/Yarr07.x86_64 --headless -- --smoke      # smoke: ok
 # 아티팩트: list_files → publish_files (build/godot-artifact 의 파일 모두, base_version = 지금 판, shared_live=public, artifact_title="Yarr 07 Godot", label=x.y.z)
 #   페이지의 <meta name="claude:search"> 는 서버가 바라는 짧은 설명 (tools/build_godot.sh 가 넣음, 1.100.0; 게임이 달라지면 고침)
 python3 tools/make_review_bundle.py                  # 스크립트가 바뀌었으면 download/yarr07-code-review.zip 다시
 git commit -F feature.txt                            # "Stage 5-1: … (x.y.z)" 영어, 본문에 무엇·왜; ledger.json·리뷰 묶음 포함
-git add download/Yarr07-Setup.exe download/Yarr07-myzak.zip godot-web/index.html godot-web/index.pck
+git add tools/release/sha256.txt godot-web/index.html godot-web/index.pck
 git commit -m "Release x.y.z: web and Windows installer"
-git push origin demon-maps:main && git push origin demon-maps   # 50 MB 넘는다는 GitHub 경고(Setup.exe, index.pck)는 평소. 파일 하나 100 MiB 부터는 push 가 거절됨: 위 sizes_limit
+git push origin demon-maps:main && git push origin demon-maps   # 50 MB 넘는다는 GitHub 경고(index.pck)는 평소. 파일 하나 100 MiB 부터는 push 가 거절됨: 위 sizes_limit
 # 세션 브랜치: 그 세션 시스템 프롬프트가 정한 이름. 강제 push 없이:
 #   M=$(git commit-tree 'demon-maps^{tree}' -p origin/<session-branch> -p demon-maps -m "Merge …"); git push origin $M:refs/heads/<session-branch>
 gh api "repos/wonbin641/legendary-octo-waffle/actions/runs?per_page=1" --jq '.workflow_runs[] | [.head_sha[0:7], .status, .conclusion]'
 curl -sI https://wonbin641.github.io/legendary-octo-waffle/godot-web/index.pck   # content-length == godot-web/index.pck 크기
+tools/release/release.sh status                      # push 하고 4분쯤 뒤: 릴리스가 나왔는지, 시험한 파일과 같은지, 받는 주소가 열리는지
 # 커밋 꼬리줄은 그 세션의 지시대로. 그다음 한국어 보고서 (CLAUDE.md '보고서 형식')
 ```
 
@@ -371,6 +383,10 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   code: {drone: "droneart.gd (모습·몸짓·부서지기), droneboom.gd (이펙트), robots.gd, snd.gd (HUM)", elder: "elderart.gd, elderbones.gd, game.gd (어느 초소: ElderArt.is_him), enemies.gd (Foe.elder·el)", make: "tools/drone/, tools/elder/, tools/make_drone_sounds.py"}
   known_weak: ["그래픽 카드 없이 잰 프레임: 드론 열둘 148 → 181 ms, 할아버지 24명 187 → 270 ms (웹 렌더러; 두 세션이 잼)", "할아버지의 흰 신발이 가로등 아래 눈 위에서 거의 안 보임", "드론 소리는 사람 귀로 못 들어 봄"]
   next: "아직 안 합친 브랜치 넷은 만드는 중 (C-ㄴ stage-final, C-ㄷ stage6-race, C-ㄹ stage5, C-ㅂ claude/focused-cannon-ue6a4b): 주인이 합치라고 할 때 하나씩; 크기 한도는 sizes_limit"
+- id: releases_1_100_1
+  what: "C-14·C-15 로 한 일: 설치 파일과 마이작 ZIP 을 저장소에서 GitHub Releases 로 옮기고, 새 버전마다 GitHub Actions 가 만들어 올리게 함 (README '릴리스', 위의 releases)"
+  state: done
+  next: "합칠 브랜치에 새 곡이 있으면 godot/music/*.import 도 커밋됐는지 봄 (없으면 GitHub 이 만든 것이 시험한 것과 달라 릴리스가 멈춤)"
 - id: readme_phase_wording
   what: "README:73 '주방처럼 2단계(BathArt, 모습 100%)까지 했습니다' 와 :65 / :80 '2단계의 방법' ↔ B-87 답 '넷 다 1단계'"
   state: "주인에게 고칠지 물었음 (B-87 끝), 답 없음 → 답이 오면 고침"
