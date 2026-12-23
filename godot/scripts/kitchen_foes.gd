@@ -66,6 +66,7 @@ static func ks(type: String):
 		"pepper": return KkPepper
 		"icepenguin": return KkIcepenguin
 		"dipbird": return KkDipbird
+		"cooker": return KkCooker
 	return null
 
 ## a new fight (ToyFoes.clear): no shots in the air, no clouds, no ice, no words, nobody carried off

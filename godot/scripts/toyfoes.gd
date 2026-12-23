@@ -50,7 +50,7 @@ const TOYS := {
 	"pepper": {"name": "재채기 후추통", "hp": 170, "speed": 2.8, "r": 0.62, "h": 2.5, "money": 900, "sight": 30.0, "mass": 1.4},
 	"icepenguin": {"name": "얼음 펭귄", "hp": 80, "speed": 4.0, "r": 0.5, "h": 1.3, "money": 700, "sight": 46.0},
 	"dipbird": {"name": "물 먹는 새", "hp": 420, "speed": 0.0, "r": 1.0, "h": 4.4, "money": 3000, "sight": 24.0, "mass": 6.0},
-	"cooker": {"name": "압력밥솥 대왕", "hp": 3600, "speed": 1.7, "r": 2.3, "h": 4.6, "money": 5000, "sight": 18.0, "mid": true, "mass": 20.0},
+	"cooker": {"name": "압력밥솥 대왕", "hp": 3600, "speed": 2.4, "r": 2.7, "h": 6.0, "money": 1500, "sight": 18.0, "mid": true, "mass": 20.0},
 }
 const FEET := {"soldier": [-0.4, 0.4, -0.2, 0.52], "figure": [-0.42, 0.42, -0.3, 0.52], "rc": [-0.56, 0.56, -0.66, 0.66], "brick": [-0.42, 0.42, -0.22, 0.5],
 	"tumbler": [-1.1, 1.1, -1.1, 1.1], "jackbox": [-1.2, 1.2, -1.2, 1.2], "spintop": [-0.3, 0.3, -0.3, 0.3], "origami": [-0.2, 0.2, -0.2, 0.2],
