@@ -21,10 +21,12 @@ func save(a: Array, name_: String, flags := 0) -> void:
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, flags); var p := "res://art/saber/%s.res" % name_
 	print(p, " ", error_string(ResourceSaver.save(m, p, ResourceSaver.FLAG_COMPRESS)), " points ", (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), " triangles ", (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3, " box ", m.get_aabb())
 
-## how he moves: a plain resource that carries one long row of numbers (SaberBones says where in it each move is)
+## how he moves: a plain resource that carries one long row of numbers ("d") and where in it each move is ("t": from which number,
+## how many frames; a cut: when it begins, seconds from the blow; a run: how far one round of it goes, how much of it a foot is down)
 func moves(p: String) -> void:
 	if not FileAccess.file_exists(p): print("no moves"); return
-	var r := Resource.new(); r.set_meta("d", FileAccess.get_file_as_bytes(p).to_float32_array()); print("res://art/saber/moves.res ", error_string(ResourceSaver.save(r, "res://art/saber/moves.res", ResourceSaver.FLAG_COMPRESS)), " ", (r.get_meta("d") as PackedFloat32Array).size(), " numbers")
+	var r := Resource.new(); r.set_meta("d", FileAccess.get_file_as_bytes(p).to_float32_array()); r.set_meta("t", JSON.parse_string(FileAccess.get_file_as_string(p.replace(".bin", ".json"))))
+	print("res://art/saber/moves.res ", error_string(ResourceSaver.save(r, "res://art/saber/moves.res", ResourceSaver.FLAG_COMPRESS)), " ", (r.get_meta("d") as PackedFloat32Array).size(), " numbers ", r.get_meta("t"))
 
 func colours(b: PackedByteArray) -> PackedColorArray:
 	var o := PackedColorArray(); o.resize(b.size() / 4)
