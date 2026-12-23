@@ -111,6 +111,7 @@ var on_print: Callable = Callable()   # (1.85.0) a foot comes down: twice to eac
 
 var jump_mul := 1.0     # a mattress gives a little more
 var slow_mul := 1.0     # thumbtacks underfoot
+var grip := 1.0         # how your feet hold (5-1's ice, KitchenHaze: hardly at all; set each frame while you are on it)
 var launched := false   # thrown by a catapult: no steering until you land
 var since_zip := 9.0
 var chute := false      # coming down under a parachute at the start
@@ -201,7 +202,7 @@ func jet_end(msg := "") -> void:
 func reset(x: float, z: float, yaw_: float) -> void:
 	pos = Vector3(x, 0, z); vel = Vector3.ZERO; yaw = yaw_; pitch = 0.0; grounded = true
 	jump_buf = 0.0; sprint_lock = 0.0; shake = 0.0; land_dip = 0.0; recoil_pitch = 0.0; look_dx = 0.0; look_dy = 0.0; kick = Vector3.ZERO; kick_v = Vector3.ZERO; fov_kick = 0.0; fov_v = 0.0; feel_v = Vector3.ZERO; _feel_due = false
-	jump_mul = 1.0; slow_mul = 1.0; launched = false; chute = false; since_zip = 9.0
+	jump_mul = 1.0; slow_mul = 1.0; grip = 1.0; launched = false; chute = false; since_zip = 9.0
 	hp = max_hp; air_n = 0; dash_t = 0.0; _dash_done = false; invuln = 0.0; stun_t = 0.0; fear_t = 0.0; toss_on = false; ads = 0.0; jet_on = false; jet_t = 0.0; jet_last_tap = -9.0; Snd.jet(0.0)
 	out = false; carry_mul = 1.0; held = false; zero_g = false; grav_k = 1.0; touch_t = 9.0
 	step_phase = 0.0; step_dist = 0.0; sprint_blend = 0.0   # (the stride starts afresh: the first step's sound comes as far in as on a first start)
@@ -245,7 +246,7 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	var sy := sin(yaw); var cy := cos(yaw)
 	var tx := (-sy * f + cy * sd) * speed; var tz := (-cy * f - sy * sd) * speed
 	if fear_t > 0.0 and not stunned and not toss_on: tx = fear_x * 8.2; tz = fear_z * 8.2; jump_buf = 0.0
-	var acc := 1.0 - exp(-dt * (11.0 if (grounded or fear_t > 0.0) else 2.2))
+	var acc := 1.0 - exp(-dt * (11.0 if (grounded or fear_t > 0.0) else 2.2) * grip)
 	if not launched: vel.x += (tx - vel.x) * acc; vel.z += (tz - vel.z) * acc
 	if toss_on: vel.x = 0.0; vel.z = 0.0
 	var dash_k := -1.0   # a dash: its own speed for what is left of it (the last frame only a part)

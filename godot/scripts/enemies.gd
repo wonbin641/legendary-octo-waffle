@@ -381,6 +381,10 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 		dmg = LivingFoes.took(self, e, dmg, _at, dir, weak, e.hit_part if e.hit_at == Engine.get_process_frames() else {}); e.hit_part = {}
 		if dmg < 0.0: return false   # (taken up whole, its own sound and sparks made: a sabre's parry, a string cut)
 		if not e.alive: return true
+	elif e.toy and KitchenFoes.owns(e.type):   # (다음 버전) the kitchen's toys: what struck it decides (KitchenFoes.took: a pan, a jelly bear's belly, fire, water)
+		dmg = KitchenFoes.took(self, e, dmg, _at, dir, weak, e.hit_part if e.hit_at == Engine.get_process_frames() else {}); e.hit_part = {}
+		if dmg < 0.0: return false
+		if not e.alive: return true
 	e.hp -= dmg
 	if quiet:   # bleeding: no flinch, no shove
 		if e.hp <= 0.0: kill(e, false, dir); return true

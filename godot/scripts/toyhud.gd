@@ -164,6 +164,10 @@ func splash() -> void:
 		drops.push_back({"p": p, "r": _rng.randf_range(9.0, 21.0), "age": 0.0, "life": _rng.randf_range(2.6, 4.6), "v": _rng.randf_range(0.004, 0.02)})
 	if drops.size() > DROPS: drops = drops.slice(drops.size() - DROPS)
 
+## the pepper pots' pepper (5-1, 다음 버전: KitchenHaze.sneeze): "에취!" jumps out over the crosshair for a moment
+func sneeze() -> void:
+	stickers.push_back({"kind": "word", "word": "에취!", "ang": -PI / 2.0 + _rng.randf_range(-0.25, 0.25), "dist": 74.0, "age": 0.0, "life": 0.9, "rot": _rng.randf_range(-0.12, 0.12), "col": K.INK, "r": 26.0})
+
 func update(dt: float) -> void:
 	t += dt; wet_t = maxf(0.0, wet_t - dt)
 	for i in range(drops.size() - 1, -1, -1):
@@ -855,7 +859,8 @@ func stickers_draw(ci, c: Vector2) -> void:
 	for S: Dictionary in stickers:
 		var f: float = float(S.age) / float(S.life); var pop := minf(1.0, float(S.age) / 0.07); var sc := pop * (1.0 + 0.25 * maxf(0.0, 1.0 - float(S.age) / 0.14)); var a := clampf((1.0 - f) / 0.35, 0.0, 1.0)
 		var p := c + Vector2(cos(S.ang), sin(S.ang)) * (float(S.dist) + 10.0 * f)
-		if S.kind == "ddakji": K.ddakji(ci, p, float(S.r) * sc, K.RED, K.BLUE, float(S.rot) + f * 1.2, a)
+		if S.kind == "word": _at(ci, p, float(S.rot), sc); words(ci, str(S.word), 0.0, -float(S.r) * 0.6, int(S.r), S.col, "center", a); K.at(ci, Transform2D.IDENTITY)
+		elif S.kind == "ddakji": K.ddakji(ci, p, float(S.r) * sc, K.RED, K.BLUE, float(S.rot) + f * 1.2, a)
 		else: K.star(ci, p, float(S.r) * sc, S.col, float(S.rot) + f * 0.8, a)
 
 ## the reload under the crosshair: a yellow ruler filling up

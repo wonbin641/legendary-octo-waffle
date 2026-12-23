@@ -1,0 +1,2 @@
+class_name PepperArt
+extends RefCounted

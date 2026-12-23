@@ -564,6 +564,12 @@ static func hush() -> void:
 	for n: String in LOOPS: Snd.loop(n, 0.0)
 	Snd.sfx_lowpass(20000.0)   # (a frog's bubble round you muffles the room: never left on)
 
+## the warnings alone, for a room of its own light and life (다음 버전: 5-1's kitchen, KitchenFoes): telegraph() and the rest reach
+## it as they do the living room's; who asks for it ticks it (_tel_tick)
+static func tel_only(group: Node3D) -> void:
+	cur = LivingFx.new(); cur.G = group; cur._fx_r.seed = 2042; _r.seed = 2043
+	cur.flash_less = bool(Store.settings.get("flashLess", false)); cur.calm = bool(Store.settings.get("motionLess", false))
+
 ## a warning: kind ring (at, reaching r), line (from at to `to`, r wide; in the air when either end is off the floor), cone
 ## (at, facing `to`, reaching r) or glint (on the toy at `at`, r across). It strikes strike_in seconds from now. Its id
 ## (cancel, tel_move), or -1 outside the living room
