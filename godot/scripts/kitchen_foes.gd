@@ -36,7 +36,7 @@ static func note(what: String, n := 1) -> void: stats[what] = int(stats.get(what
 ## its type: Main.first_met_line, as 5-3's); in the game's own 합니다 tone, at most 40 characters each
 const FIRST_MET := {
 	"fruit": "찍찍이 과일 · 갈라진 두 쪽을 다 부수세요 · 안 그러면 다시 붙습니다",
-	"candybox": "사탕통 병정 · 사탕을 다 쏘고 채울 때가 기회 · 불에는 사탕이 녹습니다",
+	"candybox": "사탕통 병정 · 사탕을 채울 때가 기회 · 불에는 사탕이 녹습니다",
 	"hangul": "한글 자석 · 글자가 모이면 낱말이 일어납니다 · 'ㅜ'부터 쏘세요",
 	"mugsaucer": "설거지 비행접시 · 물총을 맞으면 미끄러져 떨어집니다",
 	"panegg": "달걀 기사 · 앞은 프라이팬이 막습니다 · 뒤나 불을 노리세요",

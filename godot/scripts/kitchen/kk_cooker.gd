@@ -26,6 +26,7 @@ const RICE := {"far": 44.0, "wind": 0.95, "n": 8, "more": 11, "every": 0.075, "r
 const EDGE := Rect2(-18.6, -12.4, 37.2, 22.8)   # its middle keeps to this, on the island
 
 static var me: Enemies.Foe = null
+static var _shown := false         # his name's card seen (a retry: the banner)
 
 static func far_key(_e: Enemies.Foe) -> String: return ""
 static func reset() -> void: me = null
@@ -49,7 +50,7 @@ static func rig(_t: ToyFoes, e: Enemies.Foe, _opts: Dictionary) -> void:
 		(k.mitts as Array).push_back(KeepsakeArt.part(e, el, "kk_ck_mitt%d" % int(s), func(a: ArtKit) -> void: A.mitt(a, -s), Transform3D(Basis.IDENTITY, Vector3(0.0, -A.FORE_ARM, 0.0))))
 		if s > 0.0: k.paddle_mi = KeepsakeArt.part(e, el, "kk_ck_paddle", A.paddle, Transform3D(Basis(Vector3.RIGHT, PI / 2.0 - 0.2), Vector3(0.0, -A.FORE_ARM - 0.5, 0.18)))
 		var lg := KeepsakeArt.joint(k.root, Vector3(s * 0.85, 0.78, 0.0)); (k.legs as Array).push_back(KeepsakeArt.part(e, lg, "kk_ck_leg", A.leg, Transform3D(Basis.IDENTITY, Vector3(0.0, -0.78, 0.0)))); (k.lg as Array).push_back(lg)
-	k.mode = "doze"; k.p = 0.12; k.hot = false; k.cool = 0.0; k.opened = 0; k.lid = 0.0; k.gait = 0.0; k.pace = 0.0; k.last = ""; k.laugh = 0.0; k.swell = 0.0
+	k.mode = "doze"; k.p = 0.12; k.hot = false; k.cool = 0.0; k.opened = 0; k.lid = 0.0; k.gait = 0.0; k.pace = 0.0; k.was = ""; k.laugh = 0.0; k.swell = 0.0
 	e.parts = PARTS.duplicate(true)
 	for q: Dictionary in e.parts: q.o = (q.o as Vector3) * S; q.r = float(q.r) * S
 	(k.nd as Node3D).rotation.z = -lerpf(-A.HAND, A.HAND, float(k.p)); e.parts[3].off = true; e.eye_h = 3.4 * S; e.muzzle = Vector3(0.0, 2.4, 2.4) * S
@@ -64,6 +65,13 @@ static func _wake(t: ToyFoes, e: Enemies.Foe) -> void:
 	var k := e.k
 	if str(k.mode) != "doze": return
 	k.mode = "up"; KitchenFoes.wake(t, e); e.react = 0.0; e.alert = true; KitchenFoes.start(e, "rise", 1.5); LivingFx.sfx_near("toy_k_kingup", e.pos, 1.0); KitchenFoes.note("king up"); k.lid_v = 5.0
+
+## awake: his name (the first time a short look at him, after that a banner), as 5-3's matryoshka
+static func _named(t: ToyFoes, e: Enemies.Foe) -> void:
+	if t.game == null: return
+	if not _shown: t.game.boss_card(str(e.T.name), Color("ff5a3c"), e.pos, e.H)
+	else: t.game.say_banner(str(e.T.name), "김이 차오르면 물로 식혀 뚜껑을 여세요", 1.6)
+	_shown = true
 
 static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
 	var k := e.k; k.pace = 0.0; var now := KitchenFoes.now()
@@ -82,7 +90,7 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 	match str(k.verb):
 		"rise":
 			KitchenFoes.turn(e, face_yaw, 2.5, dt); KitchenFoes.ground(e, 0.0, 0.0, dt)
-			if KitchenFoes.due(e): k.mode = "fight"; KitchenFoes.done(e, 0.6)
+			if KitchenFoes.due(e): k.mode = "fight"; KitchenFoes.done(e, 0.6); _named(t, e)
 			return
 		"blow":
 			KitchenFoes.ground(e, 0.0, 0.0, dt); KitchenFoes.turn(e, face_yaw, 1.6, dt)
@@ -123,9 +131,9 @@ static func _choose(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vect
 	var k := e.k; KitchenFoes.turn(e, face_yaw, 2.4, dt); var p := t.player.pos; var by := on_top(p); var h := hurry(e)
 	if KitchenFoes.able(e) and t.player.hp > 0.0:
 		var r := KitchenFoes.rng.randf(); var pick := ""
-		if by and dist < float(SMACK.far) - 0.6: pick = "smack" if r < 0.6 or str(k.last) == "stomp" else "stomp"
-		elif by and dist < float(BREATH.far) - 1.0: pick = "breath" if r < 0.5 and str(k.last) != "breath" else "stomp"
-		elif by and dist < float(STOMP.far): pick = "stomp" if r < 0.6 and str(k.last) != "stomp" else "rice"
+		if by and dist < float(SMACK.far) - 0.6: pick = "smack" if r < 0.6 or str(k.was) == "stomp" else "stomp"
+		elif by and dist < float(BREATH.far) - 1.0: pick = "breath" if r < 0.5 and str(k.was) != "breath" else "stomp"
+		elif by and dist < float(STOMP.far): pick = "stomp" if r < 0.6 and str(k.was) != "stomp" else "rice"
 		elif dist < float(RICE.far) and (e.los or Phys.line_of_sight(_paddle(e), KitchenFoes.you())): pick = "rice"
 		k.did = false
 		match pick:
@@ -135,7 +143,7 @@ static func _choose(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vect
 				var at := p + t.player.vel * Vector3(0.6, 0.0, 0.6); at.x = clampf(at.x, EDGE.position.x, EDGE.end.x); at.z = clampf(at.z, EDGE.position.y, EDGE.end.y); at.y = Phys.ground_at(at.x, ToyKitchen.COUNTER_Y + 0.6, at.z, 1.0); k.land = at
 				KitchenFoes.start(e, "crouch", STOMP.wind); k.tel = LivingFx.telegraph(at + Vector3(0.0, 0.05, 0.0), STOMP.r, float(STOMP.wind) + float(STOMP.air), "ring")
 			"rice": k.left = int(RICE.more) if h < 1.0 else int(RICE.n); k.next = 0.0; k.thrown = 0; KitchenFoes.start(e, "rice", float(RICE.wind) * lerpf(h, 1.0, 0.5), "glint", _paddle(e), 1.8); LivingFx.sfx_near("toy_k_scoop", e.pos, 0.9)
-		if pick != "": k.last = pick; KitchenFoes.ground(e, 0.0, 0.0, dt); return
+		if pick != "": k.was = pick; KitchenFoes.ground(e, 0.0, 0.0, dt); return
 	var d := to / maxf(dist, 0.01)
 	if by and dist < 5.0: KitchenFoes.ground(e, 0.0, 0.0, dt)
 	else: k.pace = float(e.T.speed) / h; KitchenFoes.walk(e, d, k.pace, dt, 0.6)
@@ -322,6 +330,6 @@ static func boss_ctx() -> Dictionary:
 	if e == null or not is_instance_valid(e.g): return {}
 	if not e.alive or e.k.has("dead"): return {"dead": true}
 	var k := e.k
-	if str(k.mode) == "doze": return {}
+	if str(k.mode) != "fight": return {}   # (asleep, or getting up: after his name's card)
 	var v := str(k.verb)
 	return {"hp": clampf(e.hp / maxf(e.max_hp, 1.0), 0.0, 1.0), "p": float(k.p), "hot": bool(k.hot), "cool": clampf(float(k.cool) / float(need(e)), 0.0, 1.0), "open": 1.0 - KitchenFoes.wound(e) if v == "open" else 0.0, "blow": v == "blow" and not KitchenFoes.due(e)}

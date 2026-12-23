@@ -119,7 +119,7 @@ static func plan(e: Enemies.Foe) -> Dictionary:
 		var key := str(it[1]); uses[key] = int(uses.get(key, 0)) + 1
 		if not counts.has(key): counts[key] = steps(key, it[2]); ks[key] = 0
 		tot += int(counts[key][0])
-	var cap := float(MID_TRIS) * (BIG if e.type == "matryoshka" else 1.0)
+	var cap := float(MID_TRIS) * (BIG if e.type in ["matryoshka", "cooker"] else 1.0)
 	while tot > cap:
 		var best := ""; var most := 0
 		for key: String in ks:
