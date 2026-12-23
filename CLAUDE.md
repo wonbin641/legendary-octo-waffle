@@ -43,9 +43,9 @@
 
 ## 브랜치와 내놓기
 
-- 작업 브랜치는 `demon-maps`입니다.
+- 작업 브랜치는 `demon-maps`입니다(내놓는 세션만. 다른 세션은 아래의 "여러 세션이 함께 일할 때"를 따름).
 - 내놓기는 `main`을 fast-forward 합니다: `git push origin demon-maps:main`.
-- 끝난 작업은 묻지 말고 바로 내놓습니다:
+- 끝난 작업은 묻지 말고 바로 내놓습니다(내놓는 세션만):
   1. 버전 올리기(`godot/export_presets.cfg`의 `version/name`; 기능은 마이너, 고침은 패치)
   2. 웹판: `GODOT=... ./tools/build_godot.sh` → `godot-web/`(GitHub Pages)와 `build/godot-artifact/`, 마이작에 올리는 `download/Yarr07-myzak.zip`(시험: `node godot/tests/web_myzak.js`, 대규모 시험을 돌리는 버전이거나 웹판·마이작 묶음을 바꿨을 때)
   3. Windows: `./tools/build_windows.sh` → `download/Yarr07-Setup.exe`
@@ -55,6 +55,20 @@
   7. 커밋은 지금까지처럼: 기능 커밋 하나("Stage 5: ... (1.48.0)", 영어, 본문에 무엇을 왜), 그다음 "Release x.y.z: web and Windows installer"(1.81.0까지는 그 뒤에 "Release x.y.z: Android app"도 있었음)
 - 기능을 바꾸면 `godot/README.md`의 해당 부분도 함께 고칩니다(버전 번호와 "이 판의 주인이 정함" 같은 출처를 적는 기존 방식 그대로).
 
+### 여러 세션이 함께 일할 때 (이 판의 주인이 정함, 1.97.0 뒤(12월 23일))
+
+- **지금 내놓는 세션: C.** 주인의 말 "현재는세션C만 내놓게하자". 내놓는 세션은 주인만 바꾸고, 바뀌면 이 줄을 고칩니다. C가 끝난 것 같아도 스스로 내놓지 말고 누가 내놓을지 주인에게 묻습니다.
+- 내놓는 세션만 하는 일: `main`과 `demon-maps`에 push, 버전 올리기(`export_presets.cfg`, `project.godot`), 웹판·Windows·마이작·리뷰 묶음 만들기(`godot-web/`, `download/`), 아티팩트 "Yarr 07 Godot" 올리기, 계정 서버 배포, `godot/tests/final/ledger.json`과 `godot/HANDOFF.md` 고치기.
+- **다른 세션**은 자기 브랜치에서 고치고 시험까지만 합니다.
+  - 최신 `main`에서 브랜치를 만들고(예: `stage1`, 클라우드가 정해 준 `claude/…`도 됨) 커밋은 그 브랜치에만 올립니다.
+  - 관련 시험만 돌립니다. 대규모 시험과 최종 시험은 내놓는 세션이 버전 번호에 따라 돌립니다. 시험이 바꾼 장부는 커밋하지 않고 되돌립니다: `git checkout -- godot/tests/final/ledger.json`.
+  - 버전은 내놓을 때 정하므로 커밋 제목에는 적지 않고, 문서의 버전 자리에는 `(다음 버전)`이라고 적습니다.
+  - 새 시험 묶음은 `run.gd` 맨 끝(`_finish()` 바로 앞)에서 부릅니다. 앞에 넣으면 그 뒤 시험들의 난수 차례가 바뀝니다(`BUGS.md` 10번).
+  - 보고서에는 내놓은 링크 대신 브랜치와 커밋을 적고, 아직 내놓지 않았다고 밝힙니다.
+- **내놓는 세션**은 주인이 합치라고 한 브랜치를 하나씩 합칩니다(`git fetch` 뒤 `git merge origin/<브랜치>`). `(다음 버전)`을 번호로 바꾸고, 합친 코드로 시험을 돌린 뒤 위의 차례대로 내놓습니다. `godot-web/`과 `download/`는 합치지 않고 새로 만듭니다.
+- 한 파일에 몰린 일은 두 세션이 함께 하지 않습니다: 배경음악(`music.gd`), 메뉴와 화면(`ui.gd`), 총(`guns.gd`). 맡은 일이 겹치는 것을 알면 먼저 주인에게 알립니다.
+- 동시에 연 세션은 같은 글자(아래 "답의 맨 앞에 라벨 한 번"의 표)를 고를 수 있습니다. 주인이 첫 말에서 정해 준 글자를 쓰고, 없으면 다른 브랜치의 표도 보고 고릅니다.
+
 ## 시험
 
 - **돌린 시험은 모두 통과해야 합니다.** 시험을 지우거나 느슨하게 만들지 않습니다.
@@ -62,7 +76,7 @@
 - 새 기능에는 시험을 더합니다(보통 `godot/tests/run.gd`).
 - **최종 시험 (이 판의 주인이 정함, 1.74.0 뒤; 앞으로도 계속 적용하는 규칙)**: 50번 넘게 돌고 한 번도 실패하지 않은 시험은 `godot/tests/final/`의 최종 시험으로 옮깁니다. 한 번 옮기고 끝나는 것이 아니라 시험이 50번을 채울 때마다 옮깁니다. 최종 시험은 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전에서 대규모 시험을 돌릴 때(아래 "어떤 시험을 돌릴지") 돌리고, 그 밖에는 돌리지 않습니다.
   - 돌리기: `godot --headless --path godot res://tests/final/final.tscn` (1,335개, 4분쯤), 조준 시험의 최종 시험 `xvfb-run ... res://tests/final/final_aim.tscn` (9개, 진짜 창 필요), 손가락 시험의 최종 시험 `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 2400 × 1080 창; 1.90.0). 무엇을 옮겼고 어떻게 셌는지는 `godot/tests/final/README.md`.
-  - 세기: 모든 시험이 끝날 때 검사마다 돈 횟수와 실패를 `godot/tests/final/ledger.json`에 적습니다(`tests/ledger.gd`, `tests/ledger.js`). 시험을 돌려 바뀐 이 파일은 그 작업의 커밋에 함께 넣습니다.
+  - 세기: 모든 시험이 끝날 때 검사마다 돈 횟수와 실패를 `godot/tests/final/ledger.json`에 적습니다(`tests/ledger.gd`, `tests/ledger.js`). 시험을 돌려 바뀐 이 파일은 그 작업의 커밋에 함께 넣습니다(내놓는 세션만).
   - 옮기기: 평소 시험 끝에 `N checks have run 50 times or more and never failed`가 나오면 `python3 tools/final_tests.py`로 보고, `python3 tools/final_tests.py move`로 옮기고, 평소 시험을 다시 돌려 통과를 확인한 뒤 보고서에 적습니다. 최종 시험에서 실패한 최종 검사는 규칙대로 평소 시험으로 되돌립니다(`back`). `run` 말고 다른 시험에서 처음으로 옮길 검사가 생기면 그 시험에도 최종 모드를 만듭니다(`godot/tests/final/README.md`의 "옮기기"). 지금 최종 모드가 있는 시험은 `run`, `aim`, `touch`(1.90.0)입니다.
   - 아래의 "대규모 시험"(모든 시험)과 주요 명령은 평소 시험입니다. `run.tscn`은 평소 검사(`check`)만 알리고, 최종 검사(`final_check`)와 그것에만 필요한 준비(`if final_mode:` 아래, `final.gd`의 함수)는 건너뜁니다. `aim.tscn`과 `touch.tscn`도 최종 검사는 알리지 않습니다(그 일은 평소에도 함).
   - 새 검사는 평소 시험에 `check(...)`로 넣습니다. 최종 검사가 지키는 동작을 바꾸면 보고서에 적고 최종 시험을 권합니다(최종 시험을 돌리는 버전이 아니면 돌리지는 않음).
