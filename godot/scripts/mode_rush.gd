@@ -667,9 +667,9 @@ func hurt(team: String, what: String, dmg: float, at: Vector3) -> void:
 
 ## one of the robots' blows reaches someone: a toy of theirs is hurt as ours hurt it (no pay to you), one of ours loses
 ## health, you take it (harder: you have more to lose)
-func _hit_unit(team: String, u, dmg: float, from: Vector3) -> void:
+func _hit_unit(team: String, u, dmg: float, from: Vector3, sure := false) -> void:
 	if u is Player:
-		if m.player_in(): m.player.hurt(dmg * PLAYER_MUL, from, "body")
+		if m.player_in(): m.player.hurt(dmg * PLAYER_MUL, from, "body", sure)
 		return
 	if not m.alive(u): return
 	var at: Vector3 = u.pos + Vector3(0, 1.0, 0); var dir := at - from; dir.y = 0.0
@@ -1092,7 +1092,7 @@ func _stomp(team: String, r: Dictionary) -> void:
 		var dir := away / maxf(d, 0.01)
 		if u is Player:
 			if p.y - me.y > 0.8: continue   # (in the air: it passes under you)
-			_hit_unit(team, u, float(STAMP.dmg), me); m.player.launch(dir * 9.0 + Vector3(0, 6.5, 0))
+			if not m.player_in() or not m.player.slip(me): _hit_unit(team, u, float(STAMP.dmg), me, true); m.player.launch(dir * 9.0 + Vector3(0, 6.5, 0))
 		else: _hit_unit(team, u, float(STAMP.dmg), me); u.vel += dir * 7.0
 	var pd := Vector2(m.player.pos.x - me.x, m.player.pos.z - me.z).length(); m.player.shake = maxf(m.player.shake, clampf(0.7 - pd * 0.02, 0.0, 0.7))
 

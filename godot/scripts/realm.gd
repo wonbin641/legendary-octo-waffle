@@ -8,7 +8,7 @@ extends RefCounted
 ## wood; RealmLook is what is seen of it all; the mode (ModeSanctum, ModeSiege) is the rules of the match.
 
 const MODES := ["solo", "sanctum", "siege"]
-const NAMES := {"solo": "교대 모드", "sanctum": "성소 각인전", "siege": "비전 핵 공성전", "plain": "네 깃발 평원", "raid": "타락한 마탑 토벌전"}
+const NAMES := {"solo": "단독 모드", "sanctum": "성소 각인전", "siege": "비전 핵 공성전", "plain": "네 깃발 평원", "raid": "타락한 마탑 토벌전"}
 const SIDE := 5
 const SPAWN_SAFE := 2.0            # ours: nothing hurts someone this long after he is back
 const SPAWN_HASTE := 1.25          # ours: the base circle's speed for the first four seconds (the papers give the seconds)
@@ -64,6 +64,7 @@ var mode: RealmMode; var key := ""
 var kit: RealmKit; var ai: RealmAI; var look: RealmLook
 var all: Array = []                # the ten
 var me: Fighter = null
+var watched: Fighter = null       # (6-A, you down for good: the one of the party you look on from behind of, look_on)
 var clock := 0.0
 var press := {}                    # what you pressed since the last frame: skill, bomb, ult, slash, parry, reload
 var stop_t := 0.0                  # a great sword's blow landing: the blow and the struck one hold still this long
@@ -85,24 +86,28 @@ var log_on := false; var log: Array = []   # the checks read what happened: [wha
 
 static func create(k: String, caldera := false) -> Realm:
 	var rm := Realm.new(); rm.key = k
-	if caldera: rm.mode = ModeSiegeCaldera.new() if k == "siege" else (ModePlainCaldera.new() if k == "plain" else ModeSanctumCaldera.new())   # (6-B: the same rules on the caldera)
-	else: rm.mode = ModeSiege.new() if k == "siege" else (ModePlain.new() if k == "plain" else (ModeRaid.new() if k == "raid" else (ModeSwap.new() if k == "solo" else ModeSanctum.new())))   # (solo: 6-1's swap mode since 1.30.0)
+	if k == "solo": var L := ModeLone.new(); L.hell = caldera; rm.mode = L   # (on your own, as your people: 6-1's elves or 6-B's demons, (다음 버전); which, known before its start: the briefing and the record ask)
+	elif caldera: rm.mode = ModeSiegeCaldera.new() if k == "siege" else (ModePlainCaldera.new() if k == "plain" else ModeSanctumCaldera.new())   # (6-B: the same rules on the caldera)
+	else: rm.mode = ModeSiege.new() if k == "siege" else (ModePlain.new() if k == "plain" else (ModeRaid.new() if k == "raid" else ModeSanctum.new()))
 	rm.mode.rm = rm; rm.mode.key = k
 	rm.kit = RealmKit.new(); rm.kit.rm = rm; rm.ai = RealmAI.new(); rm.ai.rm = rm; rm.look = RealmLook.new(); rm.look.rm = rm
 	return rm
 
-## the mode stage 6-1 is set to play (solo: the elves' wood on your own, as the four peoples in turn since 1.30.0: ModeSwap)
+## the mode stage 6-1 is set to play (solo: the elves' wood on your own, as your people: ModeLone)
 static func picked() -> String:
 	var k := str(Store.settings.get("realmMode", "solo"))
 	return k if MODES.has(k) else "solo"
 
-## the battle stage 6-B is set to play: alone with your guns (solo), or one of the team battles on the caldera
+## the battle stage 6-B is set to play: alone as your people (solo; with your guns until the law, (다음 버전)), or one of the team battles on the caldera
 const ALTAR_MODES := ["solo", "sanctum", "siege", "plain"]
 static func picked_altar() -> String:
 	var k := str(Store.settings.get("altarMode", "solo"))
 	return k if ALTAR_MODES.has(k) else "solo"
 
+## the people you take the field as: the one you swore to (stage 6's law, (다음 버전): Law), in every stage of 6 and every mode of
+## it; the setting only while no run is on (the checks; a player is asked to swear before the first sortie)
 static func picked_race() -> String:
+	if Law.race() != "": return Law.race()
 	var k := str(Store.settings.get("realmRace", "elf"))
 	return k if Races.ORDER.has(k) else "elf"
 
@@ -202,7 +207,7 @@ func faces(f: Fighter, at: Vector3) -> bool:
 ## fog (it came through fog or frost), from (where it came from), src (what did it)
 func hurt(v: Fighter, dmg: float, elem: String, by: Fighter, o := {}) -> float:
 	if v == null or not v.alive or dmg <= 0.0 or (game != null and bool(game.ended)) or not mode.fighting(): return 0.0
-	if v.brain.has("proxy"):   # (6-1's swap mode: the blow is on the elf it shadows)
+	if v.brain.has("proxy"):   # (on your own: the blow is on the elf or the demon it shadows, ModeLone)
 		var pd := mode.proxy_hurt(v, dmg, elem, by, o)
 		if pd > 0.0 and by != null and int(o.get("atk", 0)) > 0 and int(o.atk) != by.atk_last: by.atk_last = int(o.atk); by.atk_hits += 1   # (an attack that struck: the result sheet's aim)
 		return pd
@@ -391,11 +396,11 @@ func down(v: Fighter, by: Fighter, o := {}) -> void:
 		if by != null and by.me: game.say_feed(v.name + how); Snd.play("kill"); game.stats.kills += 1; game.kills += 1
 		elif v.me:
 			if not v.alive and not v.recap.is_empty() and mode.recap(): game.say_feed(recap_line(v.recap))   # (the siege: with what, and the blow's worth)
-			elif not v.alive: game.say_feed((by.name if by != null else "전장") + "에게 쓰러졌습니다")   # (6-1's swap mode, the next of the four up: the mode says who fell)
+			elif not v.alive: game.say_feed((by.name + "에게" if by != null else "전장에서") + " 쓰러졌습니다")   # (on your own in the wood, the next of your four up: the mode says who fell)
 		elif by != null: game.say_feed(by.name + " → " + v.name)
-	if v.me and player != null and not v.alive:   # (6-1's swap mode: the next of the four has taken a fallen one's place, on your feet)
+	if v.me and player != null and not v.alive:   # (on your own in the wood: the next of your four has stepped in, on your feet)
 		player.out = true; player.hp = 0.0; player.vel = Vector3.ZERO; player.dash_t = 0.0; guns.trigger = false; guns.ads_held = false
-		if game != null: game.say_banner("쓰러졌습니다", "" if not v.recap.is_empty() else mode.down_line(v), 2.0); Snd.play("thud")   # (the siege's card says when you are back)
+		if game != null and not game.cont_on: game.say_banner("쓰러졌습니다", "" if not v.recap.is_empty() else mode.down_line(v), 2.0); Snd.play("thud")   # (the siege's card says when you are back; over the continue screen, 6-B on your own: nothing)
 
 ## the kill line of how you fell (the siege): "적 오크에게 쓰러졌습니다 · 피의 룬 대검 3타 80", or with no one behind it
 ## "파괴의 연금술 폭탄에 쓰러졌습니다 · 300"
@@ -408,8 +413,9 @@ static func recap_line(R: Dictionary) -> String:
 func astray(f: Fighter) -> void:
 	if f.brain.has("path"): f.brain["path"] = []; f.brain["gat"] = null; f.brain["repath"] = 0.0; f.brain["think"] = 0.0
 
-## you take over another of your side (6-A's party: Tab): the one you were goes on by himself, seen again, and you see
-## through the other's eyes from where he stands, as he is (his health, his weapon, Shift, the bombs, the gauge)
+## you take over another of your side: the one you were goes on by himself, seen again, and you see through the other's eyes
+## from where he stands, as he is (his health, his weapon, Shift, the bombs, the gauge). (6-A's Tab till stage 6's law,
+## (다음 버전): since it you stay the people you swore to, and the checks alone call it)
 func switch_me(to: Fighter) -> bool:
 	if to == null or to == me or not to.alive or me == null or to.team != me.team or to.brain.has("mon"): return false
 	var old := me
@@ -429,6 +435,16 @@ func switch_me(to: Fighter) -> bool:
 	to.vel = Vector3.ZERO
 	note(["switch", old.id, to.id])
 	return true
+
+## you are down for good while others of the party stand (6-A, stage 6's law: you are not one of them): you look on from
+## behind one of them, the view turned as you turn it; null: no longer
+func look_on(f: Fighter) -> void:
+	watched = f
+	if player == null: return
+	player.held = f != null
+	if f == null: player.eye = me.eye if me != null else Player.EYE; return
+	player.pos = f.pos; player.vel = Vector3.ZERO; player.eye = f.eye; player.yaw = atan2(-f.aim.x, -f.aim.z); player.pitch = -0.12
+	note(["watch", f.id])
 
 func by_id(id: int) -> Fighter:
 	for f: Fighter in all:
@@ -486,6 +502,7 @@ func update(dt: float) -> void:
 	var t2 := Time.get_ticks_usec() if prof_on else 0
 	_circles(dt)
 	_you_out(dt)
+	if watched != null and player != null: player.pos = watched.pos; player.vel = Vector3.ZERO   # (looking on: the view goes where he goes)
 	_heat(dt)
 	var t3 := Time.get_ticks_usec() if prof_on else 0
 	look.update(dt)
@@ -544,7 +561,7 @@ func _you_in() -> void:
 
 func _hands() -> Dictionary:
 	var held: bool = mode.held(me) or player.out or bool(game.ended) if game != null else false
-	var hung := altar != null and altar.climb_on   # (6-B: on a soul chain, nothing in your hands but the dagger)
+	var hung := altar != null and (altar.climb_on or altar.climbing())   # (6-B: on a soul chain, nothing in your hands but the dagger)
 	var mv := Vector3.ZERO
 	if player != null:
 		var sy := sin(player.yaw); var cy := cos(player.yaw)
@@ -596,8 +613,9 @@ func _state(f: Fighter, dt: float) -> void:
 
 ## the wood's circles, for everyone: the moonwell mends, the portals carry, the wind path hastens
 func _circles(dt: float) -> void:
+	if not mode.circles(): return   # (on your own: the place's own to run, for one player)
 	if altar != null: CalderaField.turn(altar, self, dt); return
-	if wood == null or not mode.circles(): return
+	if wood == null: return
 	var up := resonant != ""
 	for f: Fighter in all:
 		if not f.alive: continue
@@ -668,5 +686,5 @@ func sell(f: Fighter, slot: String) -> void:
 func clear() -> void:
 	if wood != null: wood.rm = null
 	mode.cleanup(); kit.clear(); look.clear()
-	if player != null: player.max_hp = Player.MAX_HP; player.eye = Player.EYE; player.air_max = 0; player.realm = false; player.out = false
-	all.clear(); me = null
+	if player != null: player.max_hp = Player.MAX_HP; player.eye = Player.EYE; player.air_max = 0; player.realm = false; player.out = false; player.held = false
+	all.clear(); me = null; watched = null

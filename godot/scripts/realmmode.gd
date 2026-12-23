@@ -28,12 +28,13 @@ func altar_ok() -> bool: return phase == "prep"
 func altar_why() -> String: return "룬 제단은 준비 시간에만 열 수 있습니다"
 ## whether the match is five a side from the start (6-2 has you alone and what its landmarks summon)
 func lineup() -> bool: return true
-## the people you take the field as (6-1's swap mode: always the elf first)
+## the people you take the field as
 func first_race() -> String: return Realm.picked_race()
-## whether the realm runs the wood's circles (the well, the portals, the wind path) for everyone: not in 6-1's swap mode,
-## where you are alone and they are the wood's own (ElfWood.update), as they always were for one player
+## whether the realm runs the place's circles (the wood's well, portals and wind path; the caldera's gates and chains) for
+## everyone: not where you are alone (ModeLone) and they are the place's own (ElfWood.update, Caldera.update), as they
+## always were for one player
 func circles() -> bool: return true
-## a blow on a fighter that only shadows something of the stage's own (6-1's swap mode: an elf of the wood), or 0
+## a blow on a fighter that only shadows something of the stage's own (on your own: an elf of the wood, a demon), or 0
 func proxy_hurt(_v: Realm.Fighter, _dmg: float, _elem: String, _by: Realm.Fighter, _o := {}) -> float: return 0.0
 ## whether the mode brings its own waypoints only (RealmAI: not the Silverwood's)
 func own_graph() -> bool: return false

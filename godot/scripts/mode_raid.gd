@@ -1,18 +1,20 @@
 class_name ModeRaid
 extends RealmMode
-## 6-A, 타락한 마탑 토벌전 (the raid on the fallen tower): a party of four, one of each people. You are one of them; the
-## other three are played by the realm's minds (RealmAI), and Tab (or 1 to 4, or the touch button) puts you into another
-## one's shoes: the one you were goes on by himself. The road (DemonRoad) is five sections: the camp (the rune altar, the
+## 6-A, 타락한 마탑 토벌전 (the raid on the fallen tower): a party of four, one of each people. You are the one of the people
+## you swore to, from the camp to Baal (stage 6's law, (다음 버전): Tab went from one of the four to the next until then);
+## the other three are played by the realm's minds (RealmAI). The road (DemonRoad) is five sections: the camp (the rune altar, the
 ## blessing circle, the supply crates), the ruined gate, the chain bridge over the lava, the tower's spiral stair (Karnok,
 ## the chain executioner) and the sky altar (Baal, lord of the abyss). A section's red seal lifts only when every demon in
 ## it is down. The party has ten comebacks between them: a fallen one is back at the last checkpoint 8 s later while any
-## are left. All four down and nobody coming back: the raid is lost; so is it when Baal's eclipse of doom is completed.
+## are left. You down for good and others still standing: you look on from behind one of them (Tab, 1 to 4 or the touch
+## button: another), and what they win is won. All four down and nobody coming back: the raid is lost; so is it when Baal's
+## eclipse of doom is completed.
 ## Baal down: the raid is won, and ranked S to C by the time, the party's falls and how well the bosses' tricks were met.
 
 const REVIVES := 10                 # the party's comebacks, shared (the paper's Normal)
 const BACK := 8.0                   # a fallen one is back at the last checkpoint this long after
-const SWITCH_CD := 0.5              # (a key held down: not a blur of bodies)
-const AUTO_SWITCH := 1.5            # you fell for good: this long after, into one of the others still standing
+const WATCH_CD := 0.3               # (looking on, a key held down: not a blur of bodies)
+const WATCH_AT := 1.5               # you fell for good: this long after, the view goes to one of the others still standing
 const BLESS := {"r": 3.6, "mul": 1.15, "t": 90.0}   # the camp's circle: 15% more from whoever stepped in it, for a minute and a half
 const CRATE := {"r": 2.4, "cd": 20.0}              # a supply crate: the weapon loaded and the bombs back (each of you once every 20 s)
 const CARD_COL := {"karnok": Color("ffb43a"), "baal": Color("ff3b4a")}   # (their names, shown big as they wake: the tower's keeper, the abyss's lord)
@@ -58,7 +60,7 @@ var crate_t := {}; var lift_t := {}; var cool_t := {}
 var gone := {}                      # fighter id -> seconds till a fallen demon is off the field
 var outcome := ""; var rank := ""
 var boss_up: Realm.Fighter = null   # the lord whose bar is at the top of the screen
-var _switch_t := 0.0; var _auto_t := 0.0
+var _watch_cd := 0.0; var _watch_t := 0.0
 var _said := {}                     # what a lord said last, and when (said once in a while, not every frame)
 var _cp_said := 0
 
@@ -109,7 +111,7 @@ func start() -> void:
 		karnok = fiends.make("karnok", kp, 3, {"yaw": atan2(-kd.x, -kd.z), "hp_mul": float(D().hp)})
 		baal = fiends.make("baal", Vector3(DemonRoad.AC.x, DemonRoad.A_Y, DemonRoad.AC.y), 4, {"yaw": PI / 2.0, "hp_mul": float(D().hp)})
 	set_phase("fight")
-	if rm.game != null: rm.game.say_banner("타락한 마탑 토벌전" + ("" if diff == "normal" else " · " + str(D().name)), "Tab: 동료로 교대 · B: 캠프의 룬 제단 · 봉인은 구간의 악마를 모두 쓰러뜨리면 풀립니다", 3.4); Snd.play("rm_prep")
+	if rm.game != null: rm.game.say_banner("타락한 마탑 토벌전" + ("" if diff == "normal" else " · " + str(D().name)), "나는 %s · B: 캠프의 룬 제단 · 봉인은 구간의 악마를 모두 쓰러뜨리면 풀립니다" % str(Races.R[rm.me.race].name), 3.4); Snd.play("rm_prep")
 
 func update(dt: float) -> void:
 	if fiends != null: fiends.tick(dt)
@@ -118,8 +120,8 @@ func update(dt: float) -> void:
 		if phase_t <= 0.0: set_phase("end"); rm.finish(outcome == "won")
 		return
 	if phase != "fight": return
-	clock += dt; _switch_t = maxf(0.0, _switch_t - dt)
-	_keys(dt)
+	clock += dt; _watch_cd = maxf(0.0, _watch_cd - dt)
+	_look_on(dt)
 	for id in gone.keys():   # (a fallen demon's body is gone a moment after: off the field)
 		gone[id] = float(gone[id]) - dt
 		if float(gone[id]) <= 0.0:
@@ -130,30 +132,37 @@ func update(dt: float) -> void:
 	_seals()
 	if outcome == "": _decide()
 
-## Tab: the next of the party standing; 1 to 4: that one (the four peoples' order); fallen for good: the next, by itself
-func _keys(dt: float) -> void:
-	if rm.press.has("switch"): switch_next()
+## you down for good (no comeback left) and others of the party standing: the view goes to one of them, and on to the next as
+## that one falls; Tab: the next one standing, 1 to 4: that one (the four peoples' order). You take over nobody: stage 6's
+## law, you are the people you swore to
+func out_for_good() -> bool: return rm.me != null and not rm.me.alive and rm.me.back_t <= 0.0
+func watching() -> bool: return rm != null and rm.watched != null
+func _look_on(dt: float) -> void:
+	if not out_for_good():
+		_watch_t = 0.0
+		if rm.watched != null: rm.look_on(null)
+		return
+	if rm.watched == null or not rm.watched.alive:
+		_watch_t += dt
+		if _watch_t >= WATCH_AT: _watch_t = 0.0; watch_next()
+		return
+	_watch_t = 0.0
+	if rm.press.has("watch"): watch_next()
 	for i in 4:
-		if rm.press.has("switch_%d" % i):
+		if rm.press.has("watch_%d" % i):
 			var p := party()
-			if i < p.size(): switch_to(p[i])
-	if rm.me != null and not rm.me.alive and rm.me.back_t <= 0.0:
-		_auto_t += dt
-		if _auto_t >= AUTO_SWITCH: _auto_t = 0.0; switch_next()
-	else: _auto_t = 0.0
+			if i < p.size(): watch(p[i])
 
-func switch_next() -> bool:
-	var p := party(); var i := p.find(rm.me)
-	for k in range(1, p.size()):
+func watch_next() -> bool:
+	var p := party(); var i := p.find(rm.watched if rm.watched != null else rm.me)
+	for k in range(1, p.size() + 1):
 		var f: Realm.Fighter = p[(i + k) % p.size()]
-		if f.alive: return switch_to(f)
+		if f.alive: return watch(f)
 	return false
 
-func switch_to(f: Realm.Fighter) -> bool:
-	if f == null or _switch_t > 0.0 or f == rm.me or not f.alive: return false
-	if not rm.switch_me(f): return false
-	_switch_t = SWITCH_CD; Snd.play("rd_switch", 0.9)
-	if rm.game != null: rm.game.say_feed("교대 · " + str(Races.R[f.race].name) + " (" + str(Races.R[f.race].weapon) + ")")
+func watch(f: Realm.Fighter) -> bool:
+	if f == null or _watch_cd > 0.0 or f == rm.watched or f.me or not f.alive or not out_for_good(): return false
+	rm.look_on(f); _watch_cd = WATCH_CD; Snd.play("rd_switch", 0.7)
 	return true
 
 ## where the party has got to (the checkpoint moves on with whoever is farthest along); the lava takes whoever is in it
@@ -361,10 +370,11 @@ func on_down(v: Realm.Fighter, _by: Realm.Fighter) -> void:
 		elif k == "baal": _baal_down(v)
 		return
 	deaths += 1
-	if v.me and rm.game != null and v.back_t <= 0.0 and party().any(func(o: Realm.Fighter) -> bool: return o.alive): rm.game.say_feed("부활 기회가 없습니다 · 남은 동료로 교대합니다")
+	if v.me and rm.game != null and v.back_t <= 0.0 and party().any(func(o: Realm.Fighter) -> bool: return o.alive): rm.game.say_feed("부활 없음 · 동료를 지켜봅니다")
 func down_line(f: Realm.Fighter) -> String:
-	if f.back_t > 0.0: return "%d초 뒤 %s 거점에서 다시 일어납니다 · 남은 부활 %d · Tab: 동료로 교대" % [ceili(f.back_t), str(SECTIONS[cp]), revives]
-	return "부활 기회가 없습니다 · Tab: 남은 동료로 교대"
+	if f.back_t > 0.0: return "%d초 뒤 %s 거점에서 다시 일어납니다 · 남은 부활 %d" % [ceili(f.back_t), str(SECTIONS[cp]), revives]
+	if f.me and rm.watched != null: return "%s 관전 중 · Tab: 다른 동료 · 남은 동료가 이기면 토벌 성공" % str(Races.R[rm.watched.race].name)
+	return "부활 기회가 없습니다 · 남은 동료가 이기면 토벌 성공"
 func back_line() -> String: return str(SECTIONS[cp]) + " 거점"
 func base_of(_team: String) -> Vector3: return DemonRoad.CHECK[cp]
 func spawn_at(f: Realm.Fighter) -> Vector3:
@@ -601,7 +611,7 @@ func _behind_pillar(f: Realm.Fighter) -> Vector3:
 func hud() -> Dictionary:
 	var ps: Array = []
 	for f: Realm.Fighter in party():
-		ps.push_back({"race": f.race, "q": clampf(f.hp / f.max_hp, 0.0, 1.0), "sh": f.shield, "alive": f.alive, "back": f.back_t, "me": f.me, "ult": f.gauge >= float(Races.GAUGE.max), "bless": float(bless.get(f.id, 0.0)) > 0.0})
+		ps.push_back({"race": f.race, "q": clampf(f.hp / f.max_hp, 0.0, 1.0), "sh": f.shield, "alive": f.alive, "back": f.back_t, "me": f.me, "eye": f == rm.watched, "ult": f.gauge >= float(Races.GAUGE.max), "bless": float(bless.get(f.id, 0.0)) > 0.0})
 	var out := {"title": "타락한 마탑 토벌전 · " + ("" if diff == "normal" else str(D().name) + " · ") + str(SECTIONS[cp]), "party": ps, "revives": revives, "clock": clock, "roster": false, "deaths": deaths}
 	var B := boss_up
 	if B != null and B.alive:
@@ -633,9 +643,9 @@ func _aim_line() -> String:
 	var n := left_in(s)
 	return str(AIMS[s]) + (" · 남은 악마 %d" % n if n > 0 else "")
 
-func brief_line() -> String: return "4종족 파티로 마탑을 올라 심연의 대군주 바알을 쓰러뜨리세요 · " + str(Races.R[Realm.picked_race()].name) + "로 시작"
+func brief_line() -> String: return "4종족 파티로 마탑을 올라 심연의 대군주 바알을 쓰러뜨리세요 · 나는 " + str(Races.R[Realm.picked_race()].name)
 func brief() -> Array:
-	return ["엘프·드워프·오크·악마 넷이 한 파티 · 나는 그중 하나를 맡고 나머지 셋은 인공지능이 싸웁니다 · Tab(또는 1~4, 터치 '교대')으로 언제든 다른 동료로 시점이 바뀝니다",
+	return ["엘프·드워프·오크·악마 넷이 한 파티 · 나는 그중 고른 종족 하나로 끝까지 싸우고 나머지 셋은 인공지능이 싸웁니다",
 		"① 숲속 캠프(룬 제단·축복의 마법진·보급 상자) → ② 무너진 외성문 → ③ 용암 사슬 다리 → ④ 탑 나선 계단의 카르녹 → ⑤ 심연의 제단의 바알",
 		"구간의 마법 결계는 그 구간의 악마를 모두 쓰러뜨려야 풀리고, 그때 살아 있는 동료는 체력이 모두 찹니다 · 용암에 떨어지면 즉사",
 		("파티 공유 부활 %d회: 쓰러지면 %d초 뒤 마지막 거점에서 다시 일어납니다 · 넷이 모두 쓰러지면 실패" % [int(D().revives), int(BACK)]) if int(D().revives) > 0 else "부활 없음: 쓰러진 동료는 일어나지 않습니다 · 넷이 모두 쓰러지면 바로 실패",

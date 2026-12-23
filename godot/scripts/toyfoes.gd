@@ -832,8 +832,9 @@ func _rc_drive(e: Enemies.Foe, dt: float, dist: float, to: Vector2) -> void:
 	if float(k.stuck) > 0.3: _rc_back(e, _rc_pick(e, true))
 	# the ram: harder the faster it is going; then it backs off, facing you, and comes again
 	if near and float(k.back_t) <= 0.0 and v > 5.0 and dist < en.stop_dist(e) + 0.5 and absf(player.pos.y - e.pos.y) < 1.5:
-		player.hurt((10.0 + 15.0 * clampf(v / RC_TOP, 0.0, 1.0)) * e.dmg_mul, e.pos, "body"); Snd.play("thud", 1.0, e.pos); Snd.play("metal", 1.0, e.pos)
-		player.vel.x += to.x / dist * (4.0 + v * 0.5); player.vel.z += to.y / dist * (4.0 + v * 0.5)
+		if not player.slip(e.pos):
+			player.hurt((10.0 + 15.0 * clampf(v / RC_TOP, 0.0, 1.0)) * e.dmg_mul, e.pos, "body", true); Snd.play("thud", 1.0, e.pos); Snd.play("metal", 1.0, e.pos)
+			player.vel.x += to.x / dist * (4.0 + v * 0.5); player.vel.z += to.y / dist * (4.0 + v * 0.5)
 		k.v = 0.0; e.vel = Vector3.ZERO; _rc_back(e, atan2(to.x, to.y), 1.5); k.v = 0.0
 	e.g.rotation.z = clampf(-(head.x * cur.y - head.y * cur.x) * 0.02, -0.08, 0.08)   # leaning in the slide (a little: it is tall)
 

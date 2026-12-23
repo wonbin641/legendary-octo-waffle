@@ -54,7 +54,7 @@ var own_lock = null
 
 static func save0() -> Dictionary:
 	return {"v": 4, "money": 0, "cleared": [], "best": {}, "loadout": ["pistol", null, null, null, null, null, null], "rented": [], "owned": [], "items": {"helmet": 0, "vest": 0, "jet": 0, "ivory": 0}, "custom": {},
-		"rec": {}, "raid": RaidLoot.blank(), "mite": ""}   # (rec: the records in their order, 1.93.0: rec_add; 6-A's spoils: the materials, coins, relics, looks and titles; and how 4-3's 응애 was left, "spared"
+		"rec": {}, "raid": RaidLoot.blank(), "law": Law.blank(), "mite": ""}   # (rec: the records in their order, 1.93.0: rec_add; 6-A's spoils: the materials, coins, relics, looks and titles; law: stage 6's law, (다음 버전); and how 4-3's 응애 was left, "spared"
 		# or "killed", for it to come back elsewhere one day: neither in the save code. The toy room's order, toys, is not
 		# here: fix_save puts it in, from what a save of 1.75.0 or before held if it is one, so a save laid over this keeps it)
 
@@ -231,11 +231,12 @@ func fix_save() -> void:
 		for id in save.custom:
 			if Weapons.LIST.has(id) and save.custom[id] is Dictionary: cu[id] = save.custom[id]
 	save.custom = cu
-	for id in cu.keys(): cu[id] = Custom.setup(id)   # only parts that fit the gun
+	for id in cu.keys(): cu[id] = Custom.built(id)   # only parts that fit the gun
 	# the toy room's nine toy guns in the order you put them in 무기 편성 (keys 1-9; 1.76.0: their own, apart from the weapon
 	# layout); not in the save code
 	save.toys = toys_of(save); save.erase("toy_order")
 	save.raid = RaidLoot.fix(save.get("raid"))   # 6-A's spoils: known things only, nothing below nothing
+	save["law"] = Law.fix(save.get("law"))   # stage 6's law: the people sworn to, what was won with it, what finished runs left ((다음 버전))
 	var md = save.get("mode", ""); var mt = save.get("mode_t", 0)   # the mode chosen on the 초기화면 and when (wanted())
 	save.mode = md if (md is String and MODES.has(md)) else ""; save.mode_t = maxi(0, int(mt)) if (mt is float or mt is int) and save.mode != "" else 0
 	# whose progress the save holds at its top, and the other mode's put aside (1.70.0: align). A save from before then has no
@@ -601,7 +602,7 @@ static func rec_before(a: Dictionary, b: Dictionary) -> bool:
 ## a time's key in best (not a rank's, "r13"), of a stage there is
 static func _rec_key(k) -> bool: return k is String and (k as String).begins_with("t") and STAGE_TAG.has((k as String).substr(1).to_int())
 ## whether coins can be used where a record of this key is made (Game.can_continue): on a stage on your own, not in stage 5's team
-## modes, 6-1's swap mode nor the battles
+## modes, 6-1 on your own (its warriors are its lives) nor the battles
 static func rec_coins(key: String) -> bool:
 	var n := key.substr(1)
 	return n.is_valid_int() and STAGE_TAG.has(int(n)) and (realm(int(n)) == "" or int(n) == ST_ALTAR)

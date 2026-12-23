@@ -1856,6 +1856,17 @@ KITCHEN_FOES.update({**takes('toy_k_whoosh', rush, (10120, 0.34, 260, 1250, 1.2)
         + steam(9833, 2.0, 0.85, 0.05, 0.6) + crackle(9836, 1.7, 70.0, 0.4, 0.25, 2400.0) + pieces(9837, 'metal', 5, 0.9, 1.9, 0.75, 0.9, 1.9, 0.9) + [(d + 1.55, w) for d, w in euler(9838, 0.7, 12.0, 60.0, 1.3)],
 })
 SOUNDS.update(KITCHEN_FOES)
+# the elf's scope (FarScope, stage 6's reward): its silver ring turned a notch, a click with a crystal's ring in it (the game
+# plays it higher the nearer it brings things), the ring come to its end, and the scope fixed on a gun for good (the clamp's two
+# screws, then the emerald lighting: a chord of glass)
+LENS = {
+    'lens_tick': lambda: [NO(9300, 0.007, 'highpass', 5200, 3800, 1.0, 0.34), NO(9301, 0.02, 'bandpass', 2900, 2300, 3.0, 0.26), struck(2350, [(1.0, 1.0, 0.03), (2.76, 0.5, 0.016), (5.4, 0.2, 0.008)], 0.12, 0.13)],
+    'lens_end': lambda: [NO(9310, 0.014, 'bandpass', 1500, 900, 1.6, 0.7), T('sine', 210, 120, 0.06, 0.34), struck(1174, [(1.0, 1.0, 0.09), (2.76, 0.45, 0.05), (5.4, 0.16, 0.02)], 0.32, 0.17, 0.004)],
+    'lens_mount': lambda: [NO(9320, 0.016, 'bandpass', 2300, 1500, 1.8, 0.8), T('sine', 240, 130, 0.07, 0.4), NO(9321, 0.02, 'bandpass', 2800, 1700, 1.8, 0.9, 0.2), T('sine', 260, 110, 0.09, 0.5, 0.2),
+        struck(NOTE(76), [(1.0, 1.0, 0.5), (2.76, 0.3, 0.2), (5.4, 0.1, 0.06)], 1.5, 0.2, 0.38), struck(NOTE(83), [(1.0, 1.0, 0.5), (2.76, 0.28, 0.18)], 1.5, 0.17, 0.46), struck(NOTE(88), [(1.0, 1.0, 0.6), (2.76, 0.22, 0.15)], 1.6, 0.15, 0.55),
+        struck(NOTE(95), [(1.0, 1.0, 0.5)], 1.3, 0.09, 0.66), swept(9322, 0.7, 'bandpass', 1.6, lambda t: 3000 + 3600 * (t / 0.7), lambda t: 0.1 * math.sin(math.pi * min(1.0, t / 0.7)), 0.36)],
+}
+SOUNDS.update(LENS)
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]
 for name in only:

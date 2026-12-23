@@ -715,7 +715,7 @@ func update(dt: float, p: Player) -> void:
 	if guns != null:
 		if int(guns.shots) != _shots: _shots = int(guns.shots); _fired = 0.0
 		_fired += dt
-	if rm != null and rm.me != null and _alone(): _fired = minf(_fired, rm.me.fired_t)   # (6-1's swap mode: your people's weapon gives you away as a gun would)
+	if rm != null and rm.me != null and _alone(): _fired = minf(_fired, rm.me.fired_t)   # (your people's weapon gives you away as a gun would)
 	var live: bool = game == null or not game.ended
 	# the wind path: on it, and for a few seconds after, your feet are a third faster
 	if p.pos.x > WIND[0] and p.pos.x < WIND[1] and absf(p.pos.z) < WIND[2] and p.pos.y < 1.0:
@@ -731,7 +731,7 @@ func update(dt: float, p: Player) -> void:
 		well_t += dt; _well_snd -= dt
 		if p.hp < p.max_hp and _alone():
 			var a := 0.0
-			if rm != null and rm.me != null: a = rm.heal(rm.me, WELL_HEAL * dt, rm.me); p.hp = maxf(0.0, rm.me.hp)   # (6-1's swap mode: the health of the people you are now, and no other)
+			if rm != null and rm.me != null: a = rm.heal(rm.me, WELL_HEAL * dt, rm.me); p.hp = maxf(0.0, rm.me.hp)   # (the health of the warrior you are now)
 			elif rm == null: a = minf(p.max_hp, p.hp + WELL_HEAL * dt) - p.hp; p.hp += a
 			if a > 0.0 and _well_snd <= 0.0: _well_snd = 1.4; Snd.play("elf_well", 0.6)   # (drops falling, while it mends you)
 		_tell("well", "생명의 달샘 · 초당 체력 %d 회복 · 5초 머물면 짙은 물안개" % int(WELL_HEAL))
@@ -774,13 +774,13 @@ func update(dt: float, p: Player) -> void:
 	# the racks: pass one and the alchemist's bomb is back in your hand two seconds sooner (the same rack again after five)
 	for r: Dictionary in racks:
 		r.t = maxf(0.0, float(r.t) - dt)
-		var me = rm.me if (rm != null and rm.mode is ModeSwap) else null   # (6-1's swap mode: the bomb is your people's, its wait the fighter's)
+		var me = rm.me if (rm != null and rm.mode is ModeLone) else null   # (as one of the peoples: the bomb is the fighter's, and its wait)
 		var waiting: bool = (game != null and game.flask_cd > 0.0) or (me != null and me.bombs < me.bomb_kinds.size() and me.bomb_t > 0.0)
 		if float(r.t) <= 0.0 and waiting and absf(p.pos.y - float(r.y)) < 2.0 and Vector2(p.pos.x - float(r.x), p.pos.z - float(r.z)).length() < 2.4:
 			r.t = 5.0; game.flask_cd = maxf(0.0, game.flask_cd - float(Game.FLASK.rack)); Snd.play("elf_chime", 0.8, Vector3(r.x, float(r.y) + 1.2, r.z))
 			if me != null: me.bomb_t = maxf(0.0, me.bomb_t - float(Game.FLASK.rack))
 			_tell("rack", "백옥 거치대 · 연금술 폭탄 대기 시간 −2초")
-	# the amplifying circle: whatever flies through it is faster and bursts wider (the elves' too in 6-1's swap mode: yours are the realm's)
+	# the amplifying circle: whatever flies through it is faster and bursts wider (the elves' too: yours are the realm's)
 	if _alone(): _amplify()
 	# the obelisks: an elf within eight metres of one, and its runes go from blue to red and it rings
 	_ob_t -= dt
@@ -816,9 +816,9 @@ func update(dt: float, p: Player) -> void:
 	for q: Dictionary in spinners: (q.n as Node3D).rotate(q.axis, float(q.speed) * dt * (spin if (q.n as Node3D).position.y > T_F3 else 1.0))
 	if books != null: books.rotation.y += dt * 0.12; books.position.y = T_F2 + sin(t * 0.8) * 0.25
 
-## you on your own in the wood (no team battle): the gun solo of old, or 6-1's swap mode, where one player is the four peoples in
-## turn: the well, the portals, the amplifier and the obelisks are the wood's own to run, as they always were for you alone
-func _alone() -> bool: return rm == null or rm.mode is ModeSwap
+## you on your own in the wood (no team battle; ModeLone, as your people since (다음 버전), the four in turn from 1.30.0 till then):
+## the well, the portals, the amplifier and the obelisks are the wood's own to run, as they always were for you alone
+func _alone() -> bool: return rm == null or rm.mode is ModeLone
 
 func cam_near(at: Vector3, r: float) -> bool: return player == null or Vector2(player.pos.x - at.x, player.pos.z - at.z).length() < r
 

@@ -43,6 +43,7 @@ class Foe:
 	var boss := false; var name := ""; var scale := 1.0; var R := 0.35; var H := 1.8; var mass := 1.0
 	var hp := 100.0; var max_hp := 100.0; var dmg_mul := 1.0; var diff := 0.0; var speed := 3.6
 	var alive := true; var alert := false; var awake := false; var dist := 999.0; var lod := 0.0
+	var lens := 1.0   # how far off it looks, as a part of how far it is: 1, or in the elf's scope as much less as that magnifies ((다음 버전), Enemies.lensed)
 	var state := "move"; var los := false; var los_t := 0.0; var no_los := 0.0; var react := 0.0
 	var seen_t := 0.0; var seen0 := 0.0   # the "!" over it as it has just seen you: how long till it acts (its react), of how long (Hud, Tele, 1.74.0)
 	var fire_t := 1.0; var burst := 0; var burst_t := 0.0; var strafe := 1.0; var strafe_t := 1.0
@@ -343,7 +344,7 @@ func assist(o: Vector3, d: Vector3, max_ang: float, max_dist: float):
 			if dist < 0.5 or dist > md: continue
 			var c := v.dot(d) / dist
 			if c < 0.9: continue
-			var score := acos(minf(1.0, c)) - atan(p.r * e.scale / dist)
+			var score := (acos(minf(1.0, c)) if max_ang > 0.01 else atan2(v.cross(d).length(), v.dot(d))) - atan(p.r * e.scale / dist)   # (a hair's breadth, through the elf's scope: an arc cosine is too coarse for it)
 			if score > max_ang or score >= best_score: continue
 			if score <= 0.0: return null
 			if Phys.line_of_sight(o, o + v) and not Throws.smoked(o, o + v): best_score = score; best = v / dist   # (nor through a chalk cloud)
@@ -782,7 +783,12 @@ func _ground_move(e: Foe, vx: float, vz: float, dt: float) -> bool:
 	var sl := Throws.slow_at(e.pos); vx *= sl; vz *= sl   # (stage 5: wading through a soda can's syrup, 1.61.0)
 	var res := Phys.move_xz(e.pos, vx * dt, vz * dt, e.R, e.H, 0.45); e.pos = res[0]
 	var gy := Phys.ground_at(e.pos.x, e.pos.y, e.pos.z, e.R)
-	if e.pos.y > gy: e.vy -= 18.0 * dt; e.pos.y = maxf(gy, e.pos.y + e.vy * dt)
+	if e.pos.y > gy:
+		e.vy -= 18.0 * dt; var y := maxf(gy, e.pos.y + e.vy * dt)
+		if e.folk and e.vy > 0.0:   # (stage 6's leap: their heads stop at what is over them. A blade dancer leaping under the ravine's bridge went up into its deck, and the next step put it out past the deck's far end, behind the wood's walls: (다음 버전))
+			var top := Phys.ceil_at(e.pos.x, e.pos.y, e.pos.z, e.R, e.H)
+			if y + e.H > top: y = maxf(gy, top - e.H - 0.001); e.vy = 0.0
+		e.pos.y = y
 	else: e.pos.y = gy; e.vy = 0.0
 	e.pos.x = clampf(e.pos.x, -Phys.HALF + e.R, Phys.HALF - e.R); e.pos.z = clampf(e.pos.z, -Phys.HALF + e.R, Phys.HALF - e.R)
 	return res[1]
@@ -835,7 +841,7 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 			if e.swing_t > 0.0:
 				e.swing_t -= dt; var arm := e.arm_l if e.swing_l else e.arm_r
 				arm.rotation = Vector3(-2.6 + (0.28 - e.swing_t) * 9.0, 0, 0.4 * (1.0 if e.swing_l else -1.0))
-				if e.swing_t <= 0.0 and dist < sd + 1.3 and dy < 1.8: player.hurt(300.0 * m, e.pos, "head"); Snd.play("saber_hit", 1.0, e.pos)   # an overhead chop
+				if e.swing_t <= 0.0 and dist < sd + 1.3 and dy < 1.8 and not player.slip(e.pos): player.hurt(300.0 * m, e.pos, "head", true); Snd.play("saber_hit", 1.0, e.pos)   # an overhead chop
 				return true
 			if dist < sd + 0.9 and e.swing_cd <= 0.0: e.swing_t = 0.28; e.swing_cd = 0.62 if dual else 1.25; e.swing_l = dual and not e.swing_l; Snd.play("saber_swing", 1.0, e.pos)
 			if e.fire_t <= 0.0:
@@ -849,7 +855,7 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 				e.arm_r.rotation = Vector3(-0.7 + u * 1.2 if u < 0.45 else -0.16 - (u - 0.45) / 0.55 * 1.5, 0, -0.12)
 				if not e.stabbed and u >= 0.6:
 					e.stabbed = true; Snd.play("swoosh", 1.0, e.pos)
-					if dist < sd + 1.0 and dy < 1.7: player.hurt(70.0 * m, e.pos, "body"); Snd.play("squelch", 1.0, e.pos)
+					if dist < sd + 1.0 and dy < 1.7 and not player.slip(e.pos): player.hurt(70.0 * m, e.pos, "body", true); Snd.play("squelch", 1.0, e.pos)
 				return true
 			if dist < sd + 0.8 and e.swing_cd <= 0.0: e.swing_t = 0.32; e.swing_cd = 0.55; e.stabbed = false
 			return false
@@ -861,8 +867,8 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 				else: var w2 := (u - 0.55) / 0.45; e.arm_r.rotation = Vector3(-2.7 + w2 * 1.4, 0, -0.8 + w2 * 1.6)
 				if not e.bat_hit and u >= 0.75:
 					e.bat_hit = true; Snd.play("swoosh", 1.0, e.pos)
-					if dist < sd + 1.25 and dy < 1.8:
-						player.hurt(150.0 * m, e.pos, "head"); Snd.play("bat_hit", 1.0, e.pos)   # swung at head height
+					if dist < sd + 1.25 and dy < 1.8 and not player.slip(e.pos):
+						player.hurt(150.0 * m, e.pos, "head", true); Snd.play("bat_hit", 1.0, e.pos)   # swung at head height
 						player.vel.x += (player.pos.x - e.pos.x) / maxf(dist, 0.001) * 6.0; player.vel.z += (player.pos.z - e.pos.z) / maxf(dist, 0.001) * 6.0
 				return true
 			if dist < sd + 0.9 and e.swing_cd <= 0.0: e.swing_t = 0.55; e.swing_cd = 1.4; e.bat_hit = false
@@ -884,7 +890,9 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 				var c := ((player.pos.x - e.pos.x) * fx_ + (player.pos.z - e.pos.z) * fz) / maxf(dist, 0.001)
 				if dist < 9.5 and c > 0.94 and dy < 2.2:
 					e.flame_acc += 75.0 * m * dt
-					if e.flame_acc >= 15.0: e.flame_acc -= 15.0; player.hurt(15.0, e.pos, "fire")
+					if e.flame_acc >= 15.0:
+						e.flame_acc -= 15.0
+						if not player.slip(e.pos): player.hurt(15.0, e.pos, "fire")   # (his flamethrower is an attack; burning is not)
 				e.flame_snd -= dt
 				if e.flame_snd <= 0.0: e.flame_snd = 0.18; Snd.play("flame", 1.0, mz)
 				return true
@@ -995,6 +1003,14 @@ func lockable(e: Foe) -> bool:
 	if e.toy and toys != null and (toys.gone(e) or (toys.camo(e) and e.dist >= sight_r() * 0.5)): return false
 	return true
 
+## the elf's scope looked through ((다음 버전), FarScope): by how much it magnifies (1: it is not), from where, which way, and
+## half the height of what is seen, a metre off. Whoever is in it is drawn as if they stood that much nearer
+var glass := 1.0; var glass_o := Vector3.ZERO; var glass_f := Vector3.FORWARD; var glass_half := 0.0
+func lensed(e: Foe) -> float:
+	if glass <= 1.0: return 1.0
+	var v := Vector3(e.pos.x, e.pos.y + e.H * 0.5, e.pos.z) - glass_o; var l := v.dot(glass_f)
+	return 1.0 / glass if l > 0.0 and v.cross(glass_f).length() < glass_half * l * 1.1 + e.H + e.R + 1.0 else 1.0
+
 ## after a jump (pictures from a free camera): who is in sight of where you now stand, at once rather than within half a second
 func sight_all() -> void:
 	var vis := sight_r()
@@ -1041,14 +1057,15 @@ func update(dt: float, _time: float) -> void:
 			if e.flash_t > 0.0: e.flash_t -= dt; _glow(e, "flash")
 			else: _glow(e, "rage" if e.rage else "")
 		e.lod -= dt
-		if e.lod <= 0.0:
-			e.lod = 0.3 + randf() * 0.2; e.dist = Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z).length()
-			e.g.visible = e.dist < vis * (1.6 if e.boss else 1.0); e.awake = e.alert or e.angry or e.dist < ACT_R.get(Store.map_of(stage), 60.0)
+		if e.lod <= 0.0 or glass > 1.0:   # (looking through the elf's scope: every step, as it sweeps over them)
+			if e.lod <= 0.0: e.lod = 0.3 + randf() * 0.2
+			e.dist = Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z).length(); e.lens = lensed(e)
+			e.g.visible = e.dist * e.lens < vis * (1.6 if e.boss else 1.0); e.awake = e.alert or e.angry or e.dist < ACT_R.get(Store.map_of(stage), 60.0)
 			if not e.g.visible: e.bar.visible = false
 			if not e.toy:   # as there: past 28 m (a beast 45, in the lab 46, or 18 on a phone; a boss half as far again) the baked mesh; the shadow only near
-				var far := e.dist > far_line(e.animal, e.boss, lab, phone)
+				var far := e.dist * e.lens > far_line(e.animal, e.boss, lab, phone)
 				if e.far != null and e.is_far != far: set_far(e, far)
-				var sh := not phone and e.dist < esh
+				var sh := not phone and e.dist * e.lens < esh
 				if e.casts != (1 if sh else 0): cast_shadow(e, sh)
 			else: toys.lod(e, phone, esh)   # (a toy: one mesh far off and the sun's shadow only near, as they)
 		if e.downed: _update_downed(e, dt); e.g.position = e.pos; continue

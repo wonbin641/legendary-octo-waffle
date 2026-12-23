@@ -55,11 +55,11 @@ func _harness(name: String, ok: bool, info = "") -> void:
 	if not ok: fails += 1
 
 # the pieces, each played in a game of its own: a fight in each stage (9: stage 5, the toy room, in its first mode; 10:
-# stage 6-1, the elves' Silverwood, in its swap mode; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
-# twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, 6-1's swap keys, the toy flamethrower, the toy slingshot's
-# shot, the ruler's swing, falling, the coins' continue screen
+# stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, (다음 버전); the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
+# twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
+# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
-	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "swapkeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink"]
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law"]
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
 # each in a game of its own (1.11.0), most fights pass on all ten (1-2: 7, stage 2: 8, 3-1: 9, 6-2's dwarf: 8), the toy
@@ -96,7 +96,7 @@ func _ready() -> void:
 		"raid": _raid(w[1], float(w[2]))
 		"raidkeys": _raid_keys()
 		"keys": _realm_keys()
-		"swapkeys": _swap_keys()
+		"lonekeys": _lone_keys()
 		"flame": _toy_flame()
 		"sling": _toy_sling()
 		"ruler": _toy_ruler()
@@ -104,6 +104,7 @@ func _ready() -> void:
 		"coin": _coin_flow()
 		"view3": _view3(w[1])
 		"sink": _sink()
+		"law": _law_run()
 		_: check("a piece called " + one, false)
 	var v: Array = watch.verdicts(told)
 	_harness("the piece \"%s\" heard no script error and no engine error that a check did not expect, and told its checks" % one, v[0][1] and v[1][1], "%s; %d checks told" % [watch.said(), told])
@@ -387,43 +388,60 @@ func _raid(race: String, secs: float) -> void:
 		ok, {"seconds": snappedf(ticks * DT, 0.1), "sealed": sealed, "bosses": bosses, "cards": cards, "skill": n.get("skill", 0), "bomb": n.get("bomb", 0), "ult": n.get("ult", 0), "parry": n.get("parry", 0), "state": md.state(), "spoils": (main.game.spoils as Array).map(func(r): return RaidLoot.line(r))})
 	main.command("menu")
 
-## 6-A's keys through the game's own input: Tab into the next of the party, 1 to 4 into that one, B at the camp's altar
+## 6-A's keys through the game's own input. Stage 6's law ((다음 버전)): you are the one of the party you swore to be, and Tab and
+## 1 to 4 (into the next of the party, into that one, until it) do nothing while you stand; B at the camp's altar. Down for good
+## they look on: Tab the next still standing, 1 to 4 that one, the camera with him, and he goes on by himself
 func _raid_keys() -> void:
 	Store.settings.realmRace = "elf"
 	main.command("start 13"); var rm = main.game.rm; var md = rm.mode; rm.ai_off = true
 	main.tick(DT)
-	var p: Array = md.party()
-	_tap(KEY_TAB); main.tick(DT); var tab: bool = rm.me == p[1]
-	for i in 40: main.tick(DT)
-	_tap(KEY_4); main.tick(DT); var four: bool = rm.me == p[3]
-	for i in 40: main.tick(DT)
-	_tap(KEY_1); main.tick(DT); var one: bool = rm.me == p[0] and main.player.air_max == 1
+	var p: Array = md.party(); var me = rm.me; var mine := []
+	for k in [KEY_TAB, KEY_4, KEY_2]:
+		_tap(k)
+		for i in 40: main.tick(DT)
+		mine.push_back(rm.me == me and me == p[0] and rm.watched == null and main.player.air_max == 1)
 	main.player.pos = main.world.road.altar_at + Vector3(0, 0, 1.6); main.tick(DT)
 	_tap(KEY_B); var opened: bool = main.state == "paused" and main.ui.cur == "altar"; _tap(KEY_B); var shut: bool = main.state == "playing"
 	main.player.pos = DemonRoad.CHECK[1]; main.tick(DT); _tap(KEY_B); var refused: bool = main.state == "playing"
-	check("6-A's keys through the game's own input: Tab puts you into the next of the party, 4 and 1 into those; B opens the rune altar beside the camp's (and shuts it), and not out on the road",
-		tab and four and one and opened and shut and refused, [tab, four, one, opened, shut, refused])
+	check("6-A's keys through the game's own input: Tab, 4 and 2 put you into nobody else of the party (stage 6's law: the elf you swore to be, to the end); B opens the rune altar beside the camp's (and shuts it), and not out on the road",
+		mine == [true, true, true] and opened and shut and refused, [mine, opened, shut, refused])
+	for f in p: f.pos = DemonRoad.CHECK[1] + Vector3(0.9 * p.find(f) - 1.35, 0, 0); f.inv = 1e9   # (out there with the bridge's snipers about: none of them falls)
+	md.revives = 0; me.inv = 0.0; rm.slay(me, null)
+	for i in ceili((ModeRaid.WATCH_AT + 0.1) / DT): main.tick(DT)
+	var on := [rm.watched == p[1]]; var cam_at := func(f) -> bool: main.tick(DT); return (main.cam as Camera3D).global_position.distance_to(f.pos + Vector3(0, float(f.eye), 0)) < 0.6
+	on.push_back(cam_at.call(p[1])); var wait := func() -> void:   # (not twice at once: WATCH_CD)
+		for i in ceili(ModeRaid.WATCH_CD / DT) + 1: main.tick(DT)
+	wait.call(); _tap(KEY_TAB); main.tick(DT); on.push_back(rm.watched == p[2]); on.push_back(cam_at.call(p[2]))
+	wait.call(); _tap(KEY_4); main.tick(DT); on.push_back(rm.watched == p[3]); on.push_back(cam_at.call(p[3]))
+	wait.call(); _tap(KEY_1); main.tick(DT); on.push_back(rm.watched == p[3])   # (1: yourself, down)
+	var ammo: int = p[3].ammo; _fire(true)
+	for i in 6: main.tick(DT)
+	_fire(false); _let_go(); on.push_back(p[3].ammo == ammo and rm.me == me and not me.alive)
+	check("...down for good, the same keys look on with those still standing: Tab the next, 4 that one (1, yourself, nobody), the camera at his eyes; the trigger is not his, and you are still who you were",
+		on.all(func(q): return q), on)
 	main.command("menu")
 
-## 6-1's swap mode (1.30.0) through the game's own keys: Tab the next of the four peoples where you stand, 1 to 4 that one
-## (not within a second of the last), each with its own health (1.36.0); B opens no rune altar there
-func _swap_keys() -> void:
-	Store.settings.realmMode = "solo"
-	main.command("start 10"); var rm = main.game.rm; var me = rm.me
+## on your own in stage 6 through the game's own keys (단독 모드, stage 6's law, (다음 버전)): the people picked, one of its
+## warriors with that people's health; Tab and 1 to 4, which changed it for another in the swap mode (1.30.0), do nothing; no rune
+## altar to B; struck down, the next warrior stands there with the same keys in hand
+func _lone_keys() -> void:
+	Store.settings.realmMode = "solo"; Store.settings.realmRace = "elf"
+	main.command("start 10"); var rm = main.game.rm; var me = rm.me; var md = rm.mode; rm.log_on = true
 	main.tick(DT)
-	var start: bool = rm.mode is ModeSwap and me.race == "elf" and main.player.hp == 500.0 and main.player.max_hp == 500.0
-	me.hp = 320.0; main.tick(DT)
-	_tap(KEY_TAB); main.tick(DT); var tab: bool = me.race == "dwarf" and main.player.hp == 800.0 and absf(main.player.eye - float(Races.R.dwarf.eye)) < 1e-6
-	_tap(KEY_3); main.tick(DT); var soon: bool = me.race == "dwarf"   # (within the second: not yet)
-	for i in 32: main.tick(DT)
-	_tap(KEY_3); main.tick(DT); var three: bool = me.race == "orc" and main.player.hp == 1000.0
-	for i in 32: main.tick(DT)
-	_tap(KEY_4); main.tick(DT); var four: bool = me.race == "demon" and main.player.hp == 700.0
-	for i in 32: main.tick(DT)
-	_tap(KEY_1); main.tick(DT); var one: bool = me.race == "elf" and main.player.hp == 320.0 and main.player.max_hp == 500.0
+	var start := [md is ModeLone, me.race, main.player.hp, main.player.max_hp, md.lives]
+	me.hp = 320.0; main.tick(DT); var same := []
+	for k in [KEY_TAB, KEY_1, KEY_2, KEY_3, KEY_4]:
+		_tap(k)
+		for i in 32: main.tick(DT)
+		same.push_back(me.race == "elf" and main.player.hp == 320.0 and main.player.max_hp == 500.0 and absf(main.player.eye - float(Races.R.elf.eye)) < 1e-6)
 	_tap(KEY_B); var no_altar: bool = main.state == "playing" and main.ui.cur != "altar"
-	check("6-1's swap mode through the game's own input: Tab makes you the next people (the dwarf, with its own 800), 3 the orc (1000; not within a second of the last), 4 the demon (700), 1 the elf again with the 320 it was left with (each its own health, 1.36.0); B opens no rune altar",
-		start and tab and soon and three and four and one and no_altar, [start, tab, soon, three, four, one, no_altar, me.race, main.player.hp])
+	var at: Vector3 = me.pos; me.inv = 0.0; rm.hurt(me, 9999.0, "physical", null, {}); main.tick(DT)
+	var next := [rm.me == me, me.alive, me.race, main.player.hp, md.lives, me.pos.distance_to(at) < 1.0, main.state, main.game.ended]
+	rm.log.clear(); _tap(KEY_SHIFT)
+	for i in 4: main.tick(DT)
+	next.push_back(rm.log.filter(func(q): return q[0] == "skill").size())
+	check("on your own in 6-1 through the game's own input (stage 6's law): one of the elf's seven warriors with its 500; Tab and 1 to 4 make you nobody else; B opens no rune altar; struck down, the next warrior stands where it fell, whole, and Shift is its dash at once",
+		start == [true, "elf", 500.0, 500.0, 7] and same == [true, true, true, true, true] and no_altar and next == [true, true, "elf", 500.0, 6, true, "playing", false, 1], [start, same, no_altar, next])
 	main.command("menu")
 
 ## the battle's own keys through the game's input: B opens the rune altar in the preparation (and closes it); then the
@@ -975,3 +993,75 @@ func _v3_places() -> void:
 	Store.settings.realmMode = "solo"
 	check("H in stage 6: each people's own body is seen from behind (not the hero's), its first person's hands and weapon gone; and back", ok6 and peoples.size() == 4, peoples)
 	main.command("menu")
+
+## stage 6's law from one end to the other in the game itself ((다음 버전), the owner's): its four stages begun from the 메인메뉴 as
+## you begin them, the elf sworn to before the first; each won (the battle's own end, brought about: the bots' fights are the
+## pieces before this); what the elf leaves, the scope set on a gun from there; and out on the savanna with it, through the
+## mouse, the keys and a pad: the right button to look, the wheel to bring what is far off near, a shot farther than the gun
+## carries, and all of it let go of
+func _law_run() -> void:
+	var ui = main.ui; var L: LawUi = ui.law_ui; var G = main.guns; var pl = main.player; var cam: Camera3D = main.cam
+	Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.realmRace = "orc"; Store.settings.realmMode = "solo"; Store.settings.altarMode = "solo"; main.to_menu()
+	var go := func(s: int) -> void: ui.show_screen("menu"); ui.sel = s; ui.refresh_menu(); ui.start_now(s)
+	var way := []
+	for s: int in [10, 11, 13, 16]:
+		go.call(s)
+		if s == 10:
+			var asked: String = ui.cur
+			for b in L.names.find_children("*", "Button", true, false):
+				if str(b.get_meta("oath", "")) == "elf": (b as Button).pressed.emit()
+			L.go.pressed.emit(); way.push_back([asked, Law.race()])
+		if main.state == "cutscene": main.cut.skip()
+		for i in 30: main.tick(DT)
+		var rm = main.game.rm; var fought := [s, main.state, rm.me.race, str(rm.mode.get_script().resource_path).get_file()]
+		if rm.mode is ModeLone: main.game.finish()   # (as each comes to its win: the last of them down, and a battle decided)
+		else: rm.finish(true)
+		for i in 120:
+			if main.state == "gameover": break
+			main.tick(DT)
+		fought.append_array([main.state, ui.cur, L.said.text if L.said != null else ""]); way.push_back(fought)
+	check("stage 6's law in the game itself: the first sortie of the 메인메뉴 asks for your people; sworn to the elf, 6-1, 6-2, 6-A and 6-B are each fought as the elf whoever was picked before, the result sheets count them, and the fourth brings what the elf leaves",
+		way == [["oath", "elf"], [10, "playing", "elf", "mode_lone.gd", "gameover", "over", "스테이지 6의 법칙 · 엘프로 1/4 · 남은 곳 6-2, 6-A, 6-B"], [11, "playing", "elf", "mode_plain.gd", "gameover", "over", "스테이지 6의 법칙 · 엘프로 2/4 · 남은 곳 6-A, 6-B"],
+			[13, "playing", "elf", "mode_raid.gd", "gameover", "over", "스테이지 6의 법칙 · 엘프로 3/4 · 남은 곳 6-B"], [16, "playing", "elf", "mode_lone.gd", "gameover", "boon", "엘프로 스테이지 6을 끝까지 깼습니다"]] and Law.won() == ["elf"] and Law.race() == "", [way, Law.won(), Law.race()])
+	L.b_go.pressed.emit(); var shop := [ui.cur, main.state]; ui.cu_gun = "rifle"; ui.render_custom()
+	for b in ui.cu_body.find_children("*", "Button", true, false):
+		if b.has_meta("mount"): (b as Button).pressed.emit(); break
+	shop.push_back(ui.cur); ui.dlg_ok.pressed.emit(); shop.append_array([ui.cur, Law.scope_gun()])
+	# ---- out on the savanna: whoever is farthest off in plain sight, over open ground
+	go.call(7); if main.state == "cutscene": main.cut.skip()
+	main.look_mode = "drag"; G.look_mode = "drag"   # (no window to lock the mouse in)
+	for i in 40: main.tick(DT)
+	_alone(); G.switch_to("rifle")
+	for i in 40: main.tick(DT)
+	var eye: Vector3 = pl.pos + Vector3(0, pl.EYE, 0); var spot := Vector3.ZERO; var far_ := 0.0
+	for a in 72:
+		for m in range(130, 420, 10):
+			var q: Vector3 = pl.pos + Vector3(sin(TAU * a / 72.0), 0, cos(TAU * a / 72.0)) * float(m); q.y = Phys.ground_at(q.x, 60.0, q.z, 0.3)
+			if absf(q.x) > Phys.nav_off - 6.0 or absf(q.z) > Phys.nav_off - 6.0 or not Phys.line_of_sight(eye, q + Vector3(0, 0.8, 0)): break
+			if m > far_: far_ = m; spot = q
+	var e = null
+	for q in main.enemies.list:
+		if e == null and q.alive and not q.boss and not q.fly: e = q
+	e.caged = false; var hold := func(n: int) -> void:
+		for i in n: e.pos = spot; e.alert = false; main.tick(DT)
+	var click := func(b: MouseButton, down: bool) -> void: var ev := InputEventMouseButton.new(); ev.button_index = b; ev.pressed = down; ev.factor = 1.0; main._unhandled_input(ev)
+	var wheel := func(n: int, to: MouseButton) -> void:
+		for i in n: click.call(to, true); click.call(to, false)
+	var bare := func() -> Array: return [G.lens.on, cam.projection == Camera3D.PROJECTION_PERSPECTIVE, is_equal_approx(cam.near, 0.05), is_equal_approx(cam.far, World.FAR), absf(cam.fov - main.base_fov) < 0.6, main.enemies.glass, pl.steady]
+	var aim_ := func() -> void: hold.call(1); var d: Vector3 = _aim_at(e) - cam.global_position; pl.yaw = atan2(-d.x, -d.z); pl.pitch = atan2(d.y, Vector2(d.x, d.z).length()); pl.recoil_pitch = 0.0; hold.call(1)
+	aim_.call(); var before: Array = bare.call(); e.hp = 1e5; _fire(true); hold.call(1); _fire(false); var hip_hit: float = 1e5 - e.hp; hold.call(20)
+	click.call(MOUSE_BUTTON_RIGHT, true); hold.call(20); var look := [G.lens.on, FarScope.say(G.lens.now), G.cur]
+	wheel.call(4, MOUSE_BUTTON_WHEEL_UP); hold.call(20); look.push_back(G.lens.now > 9.7); var z1: float = G.lens.now; wheel.call(1, MOUSE_BUTTON_WHEEL_DOWN); hold.call(20); look.push_back(G.lens.now < z1 and G.cur == "rifle")
+	aim_.call(); var y0: float = pl.yaw; _mouse_move(100.0, 0.0); hold.call(1); var hand: float = absf(wrapf(pl.yaw - y0, -PI, PI)) * G.lens.zoom / (100.0 * 0.0021 * pl.sens)
+	aim_.call(); e.hp = 1e5; G.cooldown = 0.0; _fire(true); hold.call(1); _fire(false); var hit: float = 1e5 - e.hp; var read: float = G.lens.far_m
+	check("...and the scope: from what the elf leaves to 총기 커스텀 and on to the rifle; on the savanna (3-1) the right button looks through it, the wheel brings what is far off nearer and back while the gun stays in hand, the mouse turns you as much less, and a man farther off than the rifle carries is struck through it as from near by, and not from the hip",
+		shop == ["custom", "menu", "dlg", "custom", "rifle"] and far_ > float(Weapons.LIST.rifle.range) and before == [false, true, true, true, true, 1.0, 1.0] and hip_hit == 0.0 and look == [true, "×4.0", "rifle", true, true] and absf(hand - 1.0) < 0.02 and hit >= float(Weapons.LIST.rifle.dmg) - 0.5 and absf(read - far_) < 4.0,
+		[shop, far_, before, hip_hit, look, hand, hit, read])
+	click.call(MOUSE_BUTTON_MIDDLE, true); click.call(MOUSE_BUTTON_MIDDLE, false); hold.call(20); var turned := [FarScope.say(G.lens.now)]; _tap(KEY_EQUAL); hold.call(20); turned.push_back(FarScope.say(G.lens.now)); _tap(KEY_MINUS); hold.call(20); turned.push_back(FarScope.say(G.lens.now))
+	_pad_tap(JOY_BUTTON_RIGHT_SHOULDER); hold.call(20); turned.push_back(FarScope.say(G.lens.now)); _pad_tap(JOY_BUTTON_LEFT_SHOULDER); hold.call(20); turned.push_back(FarScope.say(G.lens.now)); turned.push_back(G.cur)
+	main.v3.choose(true, "man"); hold.call(20); _frames(4); var behind := [G.lens.on, main.vcam == cam, main.v3.hero.visible]
+	click.call(MOUSE_BUTTON_RIGHT, false); hold.call(30); _frames(20); behind.append_array([G.lens.on, main.vcam == main.v3.cam, main.v3.hero.visible]); main.v3.choose(false, "man"); _frames(30); hold.call(10); var after: Array = bare.call()
+	wheel.call(1, MOUSE_BUTTON_WHEEL_DOWN); hold.call(40); var other: String = G.cur; wheel.call(1, MOUSE_BUTTON_WHEEL_UP); hold.call(40)
+	click.call(MOUSE_BUTTON_RIGHT, true); hold.call(20); G.lens.ask(3000.0); hold.call(40); var deep := [FarScope.say(G.lens.now), cam.projection == Camera3D.PROJECTION_FRUSTUM]; _tap(KEY_ESCAPE); deep.push_back(main.state); main.to_menu(); deep.append(bare.call()); click.call(MOUSE_BUTTON_RIGHT, false)
+	check("...the wheel's press goes back to ×4, + and - turn it as the wheel does, and a pad's shoulders; from behind the hero you look through it with your own eyes and are behind him again after; let go of, the camera is as it was, and the wheel changes guns again; left for the 메인메뉴 from the middle of a look at ×3,000, nothing of it is left on",
+		turned == ["×4.0", "×5.0", "×4.0", "×5.0", "×4.0", "rifle"] and behind == [true, true, false, false, true, true] and after == before and other == "pistol" and G.cur == "rifle" and deep == ["×3,000", true, "paused", before], [turned, behind, after, other, G.cur, deep])

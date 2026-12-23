@@ -16,7 +16,7 @@
 - 세션 B가 넘긴 인계 요약은 `godot/HANDOFF.md`(1.92.0, 12월 22일, 주인의 말 B-88)입니다. 스테이지 5 방들, 음악·효과음을 만드는 길, 시험과 내놓기, 남은 일이 기계용 형식으로 있습니다. 스테이지 다듬기나 BGM 작업 전에 읽고, 코드와 다르면 코드를 믿고 그 파일을 고칩니다.
 - 계정 서버는 `server/`(Cloudflare Workers + D1). 비밀값과 서명 키는 저장소에 없고 환경 변수로만 건넵니다.
 
-## 용어 (이 판의 주인이 정함, 1.68.0; 1.70.0과 1.76.0과 1.80.0과 1.86.0과 1.91.0과 1.93.0과 1.95.0에 더함)
+## 용어 (이 판의 주인이 정함, 1.68.0; 1.70.0과 1.76.0과 1.80.0과 1.86.0과 1.91.0과 1.93.0과 1.95.0과 (다음 버전)에 더함)
 
 - **이지 버전**(이지모드): 안드로이드 앱에 있던 **자동 사격**과 **좀비 시체 자동 사격**을 켠 판. 하드모드는 둘 다 끈 판입니다. 휴대폰·PC·웹 어디서든 고를 수 있습니다.
   - 웹판·윈도우판(안드로이드 앱과 태블릿이 아닌 곳): 이지모드의 자동 사격은 끌 수 없고 좀비 시체 자동 사격은 끌 수 있습니다. 하드모드에서는 둘 다 절대 쓸 수 없습니다(1.70.0).
@@ -36,6 +36,12 @@
 - **시점**(1인칭·3인칭)과 **주인공**(남자·여자) (이 판의 주인이 정함, 1.95.0): 주인의 말 "지금 게임이 1인칭인데 3인칭으로도 바꿀수있게하고, 주인공 캐릭터 3d 모델도 남자,여자 2개 만들어놔. 나중에 내가 고화질 사진줄게. 지금은 대충만들어." 싸우는 중에 H 키, 그리고 일시정지·설정·메인메뉴의 "주인공"에서 바꿉니다. 처음은 1인칭과 남자입니다.
   - 두 모델은 주인의 사진이 올 때까지 쓰는 **임시 모델**입니다. 사진을 받으면 `godot/scripts/heroart.gd`의 `LOOKS`를 고치거나 뼈 23개에 맞춘 메시로 바꿉니다. 몸짓(`hero.gd`), 카메라(`view3.gd`), 고르는 화면(`herostage.gd`)은 그대로 씁니다.
   - 3인칭은 그림만 바꿉니다. 이동·총알·적·난이도는 1인칭과 똑같아야 하고(`View3.look`이 눈을 조준선 아래로 돌림), 설정(`view3`, `hero`)은 기기의 것이라 계정 저장에 넣지 않습니다. 자세한 것은 `godot/README.md`의 "시점과 주인공".
+- **스테이지 6의 법칙** (이 판의 주인이 정함, (다음 버전), C-ㄷ-1): 주인의 말 "스테이지6의 법칙은 시작하기전에 네 종족중 하나를 골라서 스테이지 6종류들 끝까지 그 종족으로만플레이하게되는거야. 일단엘프로깨면 패시브스킬 주인공이속10프로 회피율50프로. 그리고총기파츠를얻는데 총기하나에만 장착가능하고 못바꿈. 무한사거리와무한줌을가진 조준경. 마우스휠로 확대가능."
+  - 스테이지 6에 처음 출동할 때 엘프·드워프·오크·악마 중 하나를 고르고, 만들어진 스테이지(6-1, 6-2, 6-A, 6-B; 6-3은 만들면 더해짐)를 그 종족으로만 끝까지 깹니다. 싸우는 도중에 다른 종족으로 바꾸는 것(6-1의 교대 모드, 6-A의 Tab)은 없앴고, 6-1과 6-B를 혼자 하는 것은 **단독 모드**(고른 종족의 전사들이 차례로 싸움)입니다.
+  - 도중에 종족을 바꾸면 진행이 사라지고 처음부터입니다. 끝까지 깨면 보상을 받고 종족을 다시 고릅니다.
+  - 엘프의 보상은 패시브 **바람걸음**(총을 든 주인공의 이동 속도 +10%, 회피 50%)과 총기 파츠 **천리안 조준경**(총 하나에만 달고, 한 번 달면 떼거나 옮길 수 없음; 들여다보는 동안 사거리와 배율에 끝이 없고 마우스 휠로 확대)입니다.
+  - 보상은 "일단" 엘프만 정해져 있습니다. 나머지 셋은 주인이 정하면 `godot/scripts/law.gd`의 `REWARD`에 적습니다(먼저 깬 사람은 그날 받음).
+  - 저장의 `law`이고 모드마다 따로입니다. 자세한 것은 `godot/README.md`의 "스테이지 6의 법칙".
 
 ## 건드리지 않는 것
 
@@ -119,6 +125,7 @@
     - 동물의 피(1.99.0; `blood.gd`, `fx.gd`의 `blood`): `run.tscn -- --only=blood`, 위의 스테이지 3 싸움 셋. 소리를 바꾸면 `node godot/tests/web_sound.js`도.
     - 하늘(돔의 크기와 자리, `world.gd`의 `SKY_K`; 1.98.0)과 안개·그늘·반투명한 것의 셰이더(`gfx.gd`의 `FOG_SHADER`·`SHOWN_GLSL`·`SKY_BACK`, `aoview.gd`), 카메라가 보는 거리(`World.FAR`): `run.tscn -- --only=sky`와 `aim.tscn -- --only=sky`를 두 렌더러로(`opengl3`, `vulkan`; 1.99.1). 대규모 시험에서도 `vulkan`의 `--only=sky`를 `--only=fplus`와 따로 돌립니다. Forward+의 연기만 볼 때는 `--only=fplus --room=smoke`(1.99.1).
     - 스테이지 4의 드론 A(1.100.0; 모습·비행 몸짓·떨어지고 터지는 모션·이펙트·소리, `droneart.gd`·`droneboom.gd`): `run.tscn -- --only=drone`, `aim.tscn -- --only=drone`(두 렌더러 다: opengl3와 vulkan), `fight.tscn -- --one="fight 4"`. 소리를 바꾸면 `node godot/tests/web_sound.js`도. 모양이나 칠을 바꾸면 `tools/drone/build.sh`로 다시 만듭니다(사진 없이도 됨, `tools/drone/README.md`).
+    - 스테이지 6의 법칙(종족 고르기, 진행, 단독 모드, 6-A의 관전, 완주와 보상: `law.gd`, `lawui.gd`, `mode_lone.gd`): `run.tscn -- --only=law`, `fight.tscn`의 `-- --one="lonekeys"`·`"raidkeys"`·`"fight 10"`·`"fight 16"`·`"law"`, `touch.tscn -- --only=realm`((다음 버전)). 엘프의 천리안 조준경(`farscope.gd`, `farart.gd`, `farstage.gd`)을 바꾸면 `run.tscn -- --only=law`, `fight.tscn -- --one=law`, `aim.tscn -- --only=law`(호환 렌더러)와 `--rendering-driver vulkan … aim.tscn -- --only=law --fplus`(Forward+), `touch.tscn -- --only=law`. 저장의 `law`를 바꾸면 `accounts,records`와 `(cd server && GODOT=... node test/game.test.mjs)`도.
     - 3인칭과 주인공(카메라, 두 모델과 몸짓, 손에 든 무기의 자리, 주인공 화면): `run.tscn -- --only=view3`, `fight.tscn`의 `-- --one="view3 camera"`·`"view3 hands"`·`"view3 keys"`·`"view3 places"`와 봇이 3인칭으로 싸우는 `"third 1"`·`"third 2"`·`"third 4"`·`"third 9"`, `aim.tscn -- --only=view3`, `touch.tscn -- --only=view3`(1.95.0). 총이나 장난감 총의 모양·재장전을 바꾸면 `"view3 hands"`(손이 총에 붙어 있는지)도 돌립니다.
     - 스테이지 1·1-1·1-2의 모습과 발자국: `run.tscn -- --only=ultra,steps`(1.85.0). 동료 응애: `run.tscn -- --only=pal`. 결과 화면의 작은 줄: `--only=replay`.
     - 총·조준·사격·게임패드: `aim.tscn`. 터치 화면: `touch.tscn`.
@@ -164,6 +171,7 @@
     | B | 스테이지5 기차 경로 변경 | session_01Kp9ZNhnbGpidhnYuQazbVY | 12월 6일 ~ 12월 22일 |
     | C | 야르07 세번째 세션(완성도 높이기) | session_01Kp9ZNga79SaHbShc4kcPTK | 12월 22일부터 |
     | C-ㄱ (보조) | 드론A 3D 모델 및 폭파 이펙트 | session_01Kp9ZNfsuShovsmupeKmxwa | 12월 23일부터(스테이지 4) |
+    | C-ㄷ | 스테이지6 종족 법칙 | session_01Kp9ZNeseXvMs4QfnjGjxBn | 12월 23일부터 |
     | C-ㅁ | 스테이지 1 야쿠자 할아버지화 | session_01Kp9ZNdHf74jDLKMj9L6gSf | 12월 23일부터 |
     | ㄱ (메타) | GitHub 저장소 점검 | session_01Kp9ZNfzusaBeXQe3GAG6xP | 12월 2일부터(메타 세션은 12월 23일부터) |
     | C-ㄹ | 스테이지 5-1 주방 적 아이디어 | session_01Kp9ZNePqTb2iDNJ8rCkhLJ | 12월 23일부터 |

@@ -560,6 +560,16 @@ func thicken_air(k: float, col: Vector3, density: float) -> void:
 	_set_fog(Vector3(style.fog[0], style.fog[1], style.fog[2]).lerp(col, k), lerpf(float(style.density), density, k))
 func air_k() -> float: return _air_k
 
+## the haze as the elf's scope shows it ((다음 버전), FarScope): the stage's own, `k` as dense (1 again to the bare eye); and on
+## Forward+ the moon's shadow drawn as far out as what is looked at (`far`, metres; on the web its picture goes there: update_world)
+var _thin := 1.0
+func thin_air(k: float, far := 0.0) -> void:
+	if style.is_empty() or style.get("toy", false): return
+	if Gfx.fplus: moon.directional_shadow_max_distance = maxf(float(style.get("shadowFar", 80.0)), minf(far + 40.0, 400.0) if k < 1.0 else 0.0)
+	if absf(k - _thin) < 0.01 * _thin and k != 1.0 or k == _thin: return
+	_thin = k; _set_fog(Vector3(style.fog[0], style.fog[1], style.fog[2]), float(style.density) * k)
+	if _ultra_on and ultra: ultra.water.set_shader_parameter("fog_density", float(style.density) * k)   # (the docks' sea has its own)
+
 func build_stage(stage: int) -> void:
 	dispose(); built = stage; hooks.clear()
 	var key := Store.map_of(stage)
@@ -584,7 +594,7 @@ func build_stage(stage: int) -> void:
 	dome.material_override = ultra.sky if U else sky_mat
 	if U: ultra.tune(S)
 	var fog_scene := Gfx.scene_for(fogc, e)   # three.js mixed the fog colour into the finished picture; this scene colour tone maps to it
-	_air_k = 0.0; _set_fog(fogc, float(S.density))
+	_air_k = 0.0; _thin = 1.0; _set_fog(fogc, float(S.density))
 	var hs := Color(S.hemi[0]); var hg := Color(S.hemi[1]); var hi: float = S.hemi[2]
 	var room: bool = S.get("toy", false)
 	moon.directional_shadow_max_distance = float(S.get("shadowFar", 80.0)); hemi_up.visible = not room; hemi_dn.visible = not room

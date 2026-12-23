@@ -526,7 +526,7 @@ func _ram(u: Enemies.Foe, tg) -> bool:
 	var hit := (10.0 + 15.0 * clampf(v / ToyFoes.RC_TOP, 0.0, 1.0)) * u.dmg_mul; var dir := to / maxf(dist, 0.001); var push := 4.0 + v * 0.5
 	var at := tp + Vector3(0, 1.0, 0)
 	if tg is Player:
-		player.hurt(hit, u.pos, "body"); player.vel.x += dir.x * push; player.vel.z += dir.y * push
+		if not player.slip(u.pos): player.hurt(hit, u.pos, "body", true); player.vel.x += dir.x * push; player.vel.z += dir.y * push
 	elif str(tg.k.team) == "them":
 		tg.k.by_ally = true; en.damage(tg, hit, at, Vector3(dir.x, 0.0, dir.y), false); tg.k.by_ally = false
 		tg.vel.x += dir.x * push; tg.vel.z += dir.y * push

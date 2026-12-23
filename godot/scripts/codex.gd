@@ -41,6 +41,7 @@ static func guns() -> Array:
 	var out := []
 	for g: Dictionary in list:
 		var id: String = g.id; var w: Dictionary = g.w; var free := id == "pistol"; var owned: bool = (Store.save.owned as Array).has(id)
+		var far: bool = w.has("far")   # (천리안 조준경 on it, (다음 버전))
 		var rocket: bool = w.get("rocket", false); var grenade: bool = w.get("grenade", false)
 		var price := ("무료 · 총알 무한" if free else (("영구 소유" + (" (보물상자)" if Weapons.PRIZE.has(id) else "") if owned else "대여 " + Store.won(Weapons.rent(id))) + " · " + ("로켓 1발 " if rocket else "총알 100발 ") + Store.won(Weapons.AMMO100[id])))
 		var dmg := (num(w.dmg) + " × " + str(int(w.pellets)) + "발 = " + n(g.shot) + (" · %s m 안 ×%s" % [num(w.close[0]), num(w.close[2])] if w.has("close") else "")) if int(w.pellets) > 1 else (("직격 " + n(w.dmg) + " · 폭발 최대 " + n(w.splashDmg) + " (반경 " + num(w.splash) + " m)") if rocket
@@ -52,11 +53,11 @@ static func guns() -> Array:
 			["DPS", n(g.dps) + " · 재장전 포함 " + n(g.sus), sqrt(g.dps / top.dps)],
 			["탄창", n(w.mag) + "발 · 예비 " + ("무한" if float(w.reserve) == INF else n(w.reserve) + "발") + (" (최대 %s발)" % num(float(w.mag) + float(w.reserve)) if rocket else "")],
 			["재장전", f1(w.reload) + "초"],
-			["사거리", num(w.range) + " m" + ((" · %s~%s m에서 35%%까지 약해짐" % [num(fo[0]), num(fo[1])]) if fo != null else ""), float(w.range) / top.range],
+			["사거리", ("끝이 없음 (천리안 조준경으로 볼 때) · 보통 " if far else "") + num(w.range) + " m" + ((" · %s~%s m에서 35%%까지 약해짐" % [num(fo[0]), num(fo[1])]) if fo != null else ""), 1.0 if far else float(w.range) / top.range],
 			["이동속도", move]]
 		var s := Custom.setup(id)
 		if s.sight != "iron" or s.muzzle != "none" or s.under != "none" or s.paint != "base":
-			var names := []
+			var names := [str(Law.REWARD.elf.part.name)] if far else []
 			for k in Custom.SLOTS:
 				var p := Custom.part_of(k, s[k])
 				if p.id != "iron" and p.id != "none": names.push_back(p.name)

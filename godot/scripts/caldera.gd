@@ -947,9 +947,9 @@ func puffed(c: Vector3, r := 3.0, by = null) -> void:
 func knock(b: Dictionary, by = null) -> void:
 	b.down = true; b.t = 0.0; var n: Node3D = b.node; n.rotation = Vector3(0, randf() * TAU, 1.35); n.position.y += 0.25
 	(b.flame as Node3D).visible = false; Phys.remove_collider(b.box)
-	if rm != null:
+	if rm != null and (by != null or not _alone()):
 		if by != null: rm.kit.lay("fire", b.at, by, float(BRAZIER.r), float(BRAZIER.t))
-	else: fires.push_back({"at": b.at, "r": float(BRAZIER.r), "t": float(BRAZIER.t)})
+	else: fires.push_back({"at": b.at, "r": float(BRAZIER.r), "t": float(BRAZIER.t)})   # (nobody of the realm's: it burns whoever walks into it, you)
 	Snd.play("rm_ignite", 1.0, b.at); Snd.play("metal", 0.8, b.at)
 	if fx != null: fx.sparks((b.at as Vector3) + Vector3(0, 0.6, 0), 14, [1.0, 0.6, 0.2], 5.0)
 func burst(c: Dictionary) -> void:
@@ -965,8 +965,8 @@ func shatter(c: Dictionary, by = null) -> void:
 	if enemies != null:   # (its shards: whoever stands by it)
 		for e in enemies.list.duplicate():
 			if e.alive and e.folk and e.pos.distance_to(c.at) < float(CACTUS.r): enemies.damage(e, float(CACTUS.dmg), e.pos + Vector3(0, 1.0, 0), Vector3.UP, false)
-	if player != null and rm == null and player.pos.distance_to(c.at) < float(CACTUS.r): player.hurt(float(CACTUS.dmg), c.at)
-	if rm != null:   # (a realm battle: whoever stands by it, of the other side to the one who sent him into it)
+	if player != null and _alone() and player.pos.distance_to(c.at) < float(CACTUS.r): player.hurt(float(CACTUS.dmg), c.at)
+	if not _alone():   # (a realm battle: whoever stands by it, of the other side to the one who sent him into it)
 		for f in rm.all:
 			if f.alive and (by == null or f.team != by.team) and f.pos.distance_to(c.at) < float(CACTUS.r) + f.R:
 				rm.hurt(f, float(CACTUS.dmg), "physical", by, {"fixed": true, "src": "cactus", "from": c.at})
@@ -1005,8 +1005,12 @@ func update(dt: float, p: Player) -> void:
 		if float(b.t) > float(BRAZIER.back):
 			var at: Vector3 = b.at; var n: Node3D = b.node; b.down = false; n.rotation = Vector3.ZERO; n.position = at; (b.flame as Node3D).visible = true
 			b.box = Phys.add_collider(at.x - 0.45, at.y, at.z - 0.45, at.x + 0.45, at.y + 1.2, at.z + 0.45, "metal")
-	if p == null or rm != null: return
+	if p == null or not _alone(): return
 	_you(dt, p)
+
+## you on your own on the caldera (no team battle; ModeLone, as your people since (다음 버전), with your guns till then): the lava,
+## the gates and the chains are the place's own to run, as they always were for you alone
+func _alone() -> bool: return rm == null or rm.mode is ModeLone
 
 ## what the place does to you: the lava, the gates, the chains, the troughs, the briars, the fires, the caps underfoot
 func _you(dt: float, p: Player) -> void:
@@ -1025,7 +1029,9 @@ func _you(dt: float, p: Player) -> void:
 		if _gate_cd > 0.0 or Vector2(feet.x - g.x, feet.z - g.z).length() > 1.1 or absf(feet.y - g.y) > 1.2: continue
 		var god: bool = Store.god()
 		if p.hp > GATE_COST + 0.5 or god:
-			if not god: p.hp -= GATE_COST
+			if not god:
+				p.hp -= GATE_COST
+				if rm != null and rm.me != null: rm.me.hp = p.hp   # (one of the peoples: your fighter's health is the one that counts)
 			if fx != null:
 				for i in 16: fx.glow(feet + Vector3(randf_range(-0.6, 0.6), randf_range(0.0, 1.8), randf_range(-0.6, 0.6)), Vector3(0, 2.0, 0), 0.6, 0.3, 0.04, Color(0.9, 0.08, 0.1, 0.85))
 			p.pos = GATE_TO[side]; p.vel = Vector3.ZERO; _gate_cd = 2.5; Snd.play("elf_portal", 1.0)
