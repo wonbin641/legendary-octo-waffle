@@ -8,7 +8,7 @@
 !art/rhino/*.import
 # (1.99.0) and the zebra's three
 !art/zebra/*.import
-# ((다음 버전)) stage 4's drone's three pictures likewise
+# (1.100.0) stage 4's drone's three pictures likewise
 !art/drone/*.import
-# ((다음 버전)) and stage 1's old man's two
+# (1.100.0) and stage 1's old man's two
 !art/elder/*.import

@@ -1,6 +1,6 @@
 class_name DroneArt
 extends RefCounted
-## Stage 4's 드론 A (4-1's thirty-six, the ten about 4-2's queen bee), modelled ((다음 버전), the owner's: "이 드론A의 3D모델링을
+## Stage 4's 드론 A (4-1's thirty-six, the ten about 4-2's queen bee), modelled (1.100.0, the owner's: "이 드론A의 3D모델링을
 ## 만들어. 최고화질로." and its buzz, how it goes up, the sounds and the effects of that; with a turntable, a sheet of four views and a
 ## film to go by): a quadcopter with two propellers on each arm, 1.12 m across as the boxes it takes the place of were. Its
 ## shape and its paint are tools/drone's (67 thousand triangles; four meshes by distance and three pictures in art/drone).

@@ -53,7 +53,7 @@ const ROLL := 7.0                                     # (...and how fast it turn
 ## (one of our soldiers': it hits the room's toys, and a trap on the train's track)
 var _bullet_box: BoxMesh = null
 ## gun: what fired it, where that shows on whom it hits ("shotgun": stage 5's pump water gun soaks them)
-## seen_at: where its flash and its streak are seen to leave, if not where it sets off from (stage 1's old man ((다음 버전)): the
+## seen_at: where its flash and its streak are seen to leave, if not where it sets off from (stage 1's old man (1.100.0): the
 ## end of the pistol in his hands); the streak is on the round's own way SEEN_ON metres on. Only what is seen: where the round is, and what it hits, stay its own
 const SEEN_ON := 9.0
 func bullet(from: Vector3, target: Vector3, speed: float, dmg: float, spread_r: float, team := "them", gun := "", seen_at = null) -> void:

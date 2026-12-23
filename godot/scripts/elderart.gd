@@ -1,6 +1,6 @@
 class_name ElderArt
 extends ElderBones
-## Stage 1's old man ((다음 버전), the owner's: 24 of its hundred men are to be him; their words are in the README; with four pictures of him,
+## Stage 1's old man (1.100.0, the owner's: 24 of its hundred men are to be him; their words are in the README; with four pictures of him,
 ## from the front, the side, behind and above, and a film of him raising a pistol and firing it): grey hair combed back, a
 ## twisted white and navy cloth round his head, thin gold glasses, a dark brown festival coat (a hanten) with its cream
 ## stripes, crests and lettering, navy shorts, bare legs and white split-toed boots, a big steel pistol in his hand. He is

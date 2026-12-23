@@ -4,6 +4,7 @@
 #   build/godot-artifact/  claude.ai 아티팩트용: 엔진은 gzip으로 눌러 engine.wasm, 게임 데이터도 gzip으로 눌러
 #                          12 MB씩 나눠 game.wasm, game2.wasm … 이라는 이름으로 (아티팩트는 파일 하나에 15 MB까지,
 #                          .pck 형식은 받지 않습니다). 페이지가 받으면서 이어 붙이고 풀어 Godot에 넘깁니다.
+#                          페이지의 claude:search 줄은 아티팩트 서버가 바라는 짧은 설명입니다(1.100.0; 게임이 달라지면 고침)
 #   build/myzak/           마이작(Myzak)에 올리는 판: 아티팩트와 같은 파일에 마이작용 페이지(tools/myzak.html을 틀로)
 #   download/Yarr07-myzak.zip  그 폴더를 묶은 것(index.html이 맨 위). 마이작의 한도(ZIP 100 MB, 풀어서 300 MB, 파일
 #                          2,000개, 설치 파일 안 됨)를 넘으면 멈춥니다. 같은 게임이면 바이트까지 같은 ZIP이 나옵니다.
@@ -31,6 +32,7 @@ CFG=$(grep -o 'const GODOT_CONFIG = {.*};' "$OUT/index.html" || true)
 [ -n "$CFG" ] || { echo "no GODOT_CONFIG in $OUT/index.html (has Godot's web page changed?): the artifact cannot be made"; exit 1; }
 cat > "$ART/index.html" <<HTML
 <title>Yarr 07 Godot</title>
+<meta name="claude:search" content="야르 07 (Yarr 07): a shooting game played in the browser, in Korean, seen from the first or the third person. You choose easy or hard mode and a stage on a map, then fight through a snowy container yard at night, a village of zombies, a savanna, a spaceship of drones and robots, and a house where the toys are the enemies. Guns to buy and fit out, bosses, records, music and sound. Other names: FPS, 3D shooter, action game, 총게임, 슈팅 게임, 1인칭 슈팅, Godot web game.">
 <style>
 :root { --night: #0d1220; --ink: #ece6d8; --sodium: #f2a33a; color-scheme: dark; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --night: #0d1220; --ink: #ece6d8; --sodium: #f2a33a; } }
