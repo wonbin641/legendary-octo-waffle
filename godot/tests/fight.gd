@@ -29,8 +29,8 @@ extends Node
 # lost 0 to 56 of its 1000 (three of the ten were never touched). It emptied the blaster's 270 darts into the bodies (about
 # 29 hits a kill: a body is the wrong answer on purpose, the weak parts are what a person learns) and killed 6 to 8 (7 on
 # its own, 7020): 3 at least. 4-2 (14, (다음 버전)): the bot walks in at the queen's door (her look in skipped); over ten seeds (7014 to
-# 7023) it killed 14 to 20 of her ten drones, five bees and what she calls (18 on its own, 7014) before it fell, 24 to 75 s in (once it
-# never fell): 7 at least; and she comes at it with her spear, to that way's music
+# 7023) it killed 14 to 20 of her ten drones, five bees and what she calls (18 on its own, 7014) before it fell, 24 to 75 s in: 7 at
+# least; and she comes at it with her spear, to that way's music
 const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 3: 3, 7: 4, 8: 6, 4: 2, 14: 7, 9: 1, 10: 7, 16: 4, 17: 4, 19: 3, 20: 3}
 const MOMENTS := {2: ["infected", "antidote"], 3: ["cage"], 7: ["stampede"], 8: ["cage"], 14: ["card", "wind", "go", "charge heard"]}
 const SECONDS := {8: 200.0}   # 3-2 lets its animals out one at a time, the first ones tame: it takes longer to be bitten
