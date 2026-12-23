@@ -30,7 +30,7 @@ func step(v: float, fights: bool) -> void:
 	for k in 2:
 		var q = el.cut[k]
 		if force != "" and q.id != ids[k]: ids[k] = q.id; var l: float = -q.c; var m: Array = SaberArt._t[force]; q.kind = force; q.o = m[0]; q.n = m[1]; q.t0 = m[2]; q.t1 = q.t0 + (q.n - 1) / 60.0; q.c = maxf(q.t0, -l)
-	e.dist = near if fights else 6.0
+	(e.g.get_parent() as Enemies).player.pos = e.pos + Vector3(sin(e.yaw), 0, cos(e.yaw)) * (near if fights else 6.0)   # (you, before him)
 	if fights:
 		e.swing_cd -= DT
 		if e.swing_t > 0.0: e.swing_t -= DT

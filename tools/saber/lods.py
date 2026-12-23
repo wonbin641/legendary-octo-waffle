@@ -36,7 +36,7 @@ def main():
     t = time.time(); o = pickle.load(open(WD + 'dense.pkl', 'rb')); G = {}
     for p in o:
         if p['look'] in ('swatch', 'linen'): continue
-        T, w = tangents(p); W = p['W'].copy(); top = np.argsort(-W, axis=1)[:, :4]; q = np.take_along_axis(W, top, 1); q /= q.sum(1, keepdims=True); by = np.floor(q * 255 + .5).astype(int); by[:, 0] += 255 - by.sum(1); ao = np.clip(p['ao'], 0, 1) * (.50 if p.get('dark') == 2 else .62 if p.get('dark') else 1); c = np.zeros((len(W), 4)); c[:, 0] = ao; c[:, 1] = LOOKS[p['kind']]; c[:, 2] = give(p, o); c[:, 3] = 1 - under(p); G.setdefault(group(p), []).append(dict(at=p.get('at'), V=p['B'], N=p['N'], T=T, w=w, U=p['tex'] / [SW, SH], C=c, b=top, q=by, W=W, F=p['F'], m=(p['mh'][:, 1] < gear.INSIDE) if p['name'] == 'head' else np.full(len(W), p['name'].endswith('upper in'))))
+        T, w = tangents(p); W = p['W'].copy(); top = np.argsort(-W, axis=1)[:, :4]; q = np.take_along_axis(W, top, 1); q /= q.sum(1, keepdims=True); by = np.floor(q * 255 + .5).astype(int); by[:, 0] += 255 - by.sum(1); ao = np.clip(p['ao'], 0, 1); ao = (.45 + .55 * ao if p['look'] in ('lining', 'shorts') and p.get('dark') != 2 else ao) * (.50 if p.get('dark') == 2 else .62 if p.get('dark') else 1); c = np.zeros((len(W), 4)); c[:, 0] = ao; c[:, 1] = LOOKS[p['kind']]; c[:, 2] = give(p, o); c[:, 3] = 1 - under(p); G.setdefault(group(p), []).append(dict(at=p.get('at'), V=p['B'], N=p['N'], T=T, w=w, U=p['tex'] / [SW, SH], C=c, b=top, q=by, W=W, F=p['F'], m=(p['mh'][:, 1] < gear.INSIDE) if p['name'] == 'head' else np.full(len(W), p['name'].endswith('upper in'))))
     out = []
     for lv in range(4):
         A = {k: [] for k in 'VNTwUCbq'}; Fs = []; n = 0; rep = []

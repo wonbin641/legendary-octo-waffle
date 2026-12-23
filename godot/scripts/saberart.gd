@@ -330,7 +330,7 @@ const S_BACK := 0; const S_TURN := 1; const S_ROLL := 2; const S_NOD := 3; const
 
 ## one cut he makes: which recording, and where in it he is (c: seconds from the blow, before it less than 0)
 class Swing:
-	var o := 0; var n := 1; var t0 := 0.0; var t1 := 0.0; var c := 9.0; var on := false; var id := 0; var swung := false; var fore := true; var rest := 9.0; var half := 0.07; var kind := ""
+	var o := 0; var n := 1; var t0 := 0.0; var t1 := 0.0; var c := 9.0; var on := false; var id := 0; var swung := false; var fore := true; var rest := 9.0; var half := 0.07; var kind := ""; var r := 0.0; var to := 0.0   # (r: how fast that clock goes, 1: as it was recorded; to: where it should be)
 
 class Rig:
 	var e = null; var fx = null; var two := false; var phone := false   # (his Enemies.Foe; whether he has a blade in each hand)
@@ -342,11 +342,13 @@ class Rig:
 	var P := PackedVector3Array(); var G: Array[Basis] = []; var rows := PackedVector4Array()   # (each bone: where it is, how it is turned from rest)
 	var sx := PackedFloat32Array(); var sv := PackedFloat32Array()
 	# how he goes
-	var last := Vector3.ZERO; var vel := Vector3.ZERO; var was_vel := Vector3.ZERO; var moving := false; var back := false; var ph := 0.0; var run_k := 0.0; var run_v := 0.0; var pace := 0.0; var hip_y := 0.0; var stood := 0.0; var drop := 0.0
+	var last := Vector3.ZERO; var ro := Vector3.ZERO; var rov := Vector3.ZERO; var went_v := Vector3.ZERO; var ry := 0.0; var ryv := 0.0; var yaw0 := 0.0; var yaw_v := 0.0   # (ro, ry: how far his body is behind the man who fights, in the world, and in turning; rov, ryv: how fast that changes)
+	var vel := Vector3.ZERO; var was_vel := Vector3.ZERO; var moving := false; var back := false; var ph := 0.0; var run_k := 0.0; var run_v := 0.0; var pace := 0.0; var hip_y := 0.0; var stood := 0.0; var drop := 0.0
 	var at: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]; var turned := PackedFloat32Array([0, 0]); var tilt := PackedFloat32Array([0, 0]); var lift := PackedFloat32Array([0, 0]); var on := [true, true]   # (each foot, the left first: where it is in the world, how it is turned, its heel up, how high it is, whether it stands)
-	var put := false; var from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]; var fturn := PackedFloat32Array([0, 0]); var ftilt := PackedFloat32Array([0, 0]); var flift := PackedFloat32Array([0, 0]); var own := PackedFloat32Array([1, 1])   # (where it left the ground; own: how far on it is in the air, 0..1)
+	var put := false; var from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]; var fturn := PackedFloat32Array([0, 0]); var ftilt := PackedFloat32Array([0, 0]); var flift := PackedFloat32Array([0, 0]); var own := PackedFloat32Array([1, 1]); var gait := 0.0; var heel := PackedFloat32Array([0, 0])   # (where it left the ground; own: how far on it is in the air, 0..1; heel: how far a stretched leg lifts its heel)
+	var foot := PackedVector4Array([Vector4.ZERO, Vector4.ZERO]); var fvel := PackedVector4Array([Vector4.ZERO, Vector4.ZERO]); var fE := PackedVector4Array([Vector4.ZERO, Vector4.ZERO]); var fEv := PackedVector4Array([Vector4.ZERO, Vector4.ZERO])   # (each foot: x, z, height, heel, now, and how fast; and what is left of the way it was going before he changed his mind)
 	# what he does: five places and six turns (V: the hips, the right wrist and elbow, the left ones; Q: the hips, the chest, the right collar bone and hand, the left ones)
-	var cut: Array[Swing] = [Swing.new(), Swing.new()]; var src := PackedInt32Array([0, 0, 0]); var al := 0.0; var al_v := 0.0; var cw := 0.0; var cw_v := 0.0; var was_d := 99.0; var near := 0.0
+	var cut: Array[Swing] = [Swing.new(), Swing.new()]; var src := PackedInt32Array([0, 0, 0]); var al := 0.0; var al_v := 0.0; var cw := 0.0; var cw_v := 0.0; var far := 99.0; var was_d := 99.0; var near := 0.0   # (far: how far off you are this moment, was_d: a moment ago, near: how fast that shrinks, m/s)
 	var sV := PackedVector3Array(); var sQ: Array[Quaternion] = []; var V := PackedVector3Array(); var Q: Array[Quaternion] = []
 	var oV := PackedVector3Array(); var dV := PackedVector3Array(); var oQ := PackedVector3Array(); var dQ := PackedVector3Array(); var vV := PackedVector3Array(); var vQ := PackedVector3Array(); var dy := PackedFloat32Array([12, 12, 12])
 	# where he looks, his face
@@ -399,14 +401,15 @@ class Rig:
 	## each frame he is drawn (Enemies.update): his mesh by distance, and his bones (every frame up to 15 m, every other further
 	## off, every third far off; not while he is well behind you)
 	func sync(dt: float, cam: Transform3D) -> void:
-		tick += 1; acc += dt; clock += dt; var to: Vector3 = (e.pos as Vector3) - cam.origin
+		tick += 1; acc += dt; clock += dt; var to: Vector3 = (e.pos as Vector3) - cam.origin; var you: Player = (e.g.get_parent() as Enemies).player
+		far = Vector2(you.pos.x - e.pos.x, you.pos.z - e.pos.z).length()   # (as the fight measures it: e.dist is looked at only now and then, too seldom to see you come)
 		nearer = ElderArt.lens_k(e.g)
 		if nearer < 1.0 and to.dot(-cam.basis.z) < 0.9 * to.length(): nearer = 1.0   # (only whom the scope is on)
 		shade(); _mesh()
 		if tick % maxi(band(), 1) != 0: return
 		if to.dot(-cam.basis.z) < -4.0 and not fresh: return   # (behind you: he waits)
 		var real := acc; acc = 0.0; var st := minf(real, 0.1); fresh = false
-		_feet(st, real); _cuts(st); _springs(st); _pose(st, cam.origin, true); _skin(st)
+		_feet(st, real); _cuts(st); _springs(st); _pose(st, you.pos + Vector3(0.0, Player.EYE, 0.0), true); _skin(st)
 
 	func _mesh() -> void:
 		var lw := want_lod()
@@ -442,8 +445,8 @@ class Rig:
 		if two: return Vector3(0.175, 0, 0.02).lerp(Vector3(0.31, 0, 0.09), al) if i == 0 else Vector3(-0.175, 0, -0.02).lerp(Vector3(-0.31, 0, -0.09), al)
 		return Vector3(0.21, 0, -0.02).lerp(Vector3(0.29, 0, -0.12), al) if i == 0 else Vector3(-0.20, 0, 0.03).lerp(Vector3(-0.24, 0, 0.17), al)
 	func _afresh() -> void:
-		stood = e.yaw; moving = false; vel = Vector3.ZERO; was_vel = Vector3.ZERO; was_d = e.dist
-		for i in 2: at[i] = _world(_stance(i)); turned[i] = e.yaw; tilt[i] = 0.0; lift[i] = 0.0; on[i] = true; own[i] = 1.0; tws[i] = 0.0
+		stood = e.yaw; moving = false; vel = Vector3.ZERO; was_vel = Vector3.ZERO; was_d = far; near = 0.0; ro = Vector3.ZERO; rov = Vector3.ZERO; went_v = Vector3.ZERO; ry = 0.0; ryv = 0.0; yaw0 = e.yaw; yaw_v = 0.0
+		for i in 2: at[i] = _world(_stance(i)); turned[i] = e.yaw; tilt[i] = 0.0; lift[i] = 0.0; on[i] = true; own[i] = 1.0; tws[i] = 0.0; heel[i] = 0.0; foot[i] = Vector4(at[i].x, at[i].z, 0.0, 0.0); fvel[i] = Vector4.ZERO; fE[i] = Vector4.ZERO; fEv[i] = Vector4.ZERO
 		for i in 5: oV[i] = Vector3.ZERO; dV[i] = Vector3.ZERO; vV[i] = Vector3.ZERO
 		for i in 6: oQ[i] = Vector3.ZERO; dQ[i] = Vector3.ZERO; vQ[i] = Vector3.ZERO
 		src = PackedInt32Array([-1, -1, -1]); sz.fill(Vector3.ZERO); sw.fill(0.0); hw.fill(-9.0)
@@ -454,58 +457,85 @@ class Rig:
 		var A := Vector4(d[a], d[a + 1] / r[2], d[a + 2], d[a + 3]).lerp(Vector4(d[a + RROW], d[a + RROW + 1] / r[2], d[a + RROW + 2], d[a + RROW + 3]), t)
 		var B := Vector4(d[b], d[b + 1] / j[2], d[b + 2], d[b + 3]).lerp(Vector4(d[b + RROW], d[b + RROW + 1] / j[2], d[b + RROW + 2], d[b + RROW + 3]), t); return B.lerp(A, f)
 
+	const HALF := 0.095   # (half of what his body is behind by is made up in so long, s)
+	## his body goes after the man who fights: Enemies gives him his whole speed or none from one frame to the next (and both by
+	## turns while you back away from him), and turns him as fast; a body takes that up little by little. False: put down afresh
+	func _after(real: float) -> bool:
+		var g: Vector3 = e.g.position; var d := Vector3(g.x - last.x, 0.0, g.z - last.z); last = g; var yaw: float = e.yaw
+		if not put or d.length_squared() > 2.25 or real > 0.5: put = true; _afresh(); return false   # (just put down, moved in one go, or unseen a while)
+		var v := d / maxf(real, 0.001); rov -= v - went_v; went_v = v; var y := 1.3863 / HALF; var k := exp(-y * real); var b := rov + ro * y; var r0 := ro; ro = ((ro + b * real) * k).limit_length(0.22); rov = (rov - b * y * real) * k
+		var w := wrapf(yaw - yaw0, -PI, PI) / maxf(real, 0.001); yaw0 = yaw; ryv -= w - yaw_v; yaw_v = w; y = 1.3863 / 0.06; k = exp(-y * real); var c := ryv + ry * y; ry = clampf((ry + c * real) * k, -0.35, 0.35); ryv = (ryv - c * y * real) * k
+		was_vel = vel; vel = vel.lerp((d + ro - r0) / maxf(real, 0.001), 1.0 - exp(-real * 24.0)); return true
+
+	## a foot in the air: to where it should be by now (D; D1 a moment on), and what is left of another way it was going, dying away
+	func _air(i: int, D: Vector4, D1: Vector4, new: bool, dt: float) -> void:
+		if new: fE[i] = foot[i] + fvel[i] * dt - D; fEv[i] = fvel[i] - (D1 - D) / dt
+		var y := 27.7; var k := exp(-y * dt); var b := fEv[i] + fE[i] * y
+		if not new: fE[i] = (fE[i] + b * dt) * k; fEv[i] = (fEv[i] - b * y * dt) * k
+		var n := D + fE[i]; fvel[i] = (n - foot[i]) / dt; foot[i] = n; at[i].x = n.x; at[i].z = n.y; lift[i] = maxf(n.z, 0.0); tilt[i] = n.w
+
 	func _feet(dt: float, real: float) -> void:
-		var pos: Vector3 = e.pos; var yaw: float = e.yaw; var sc: float = e.scale; var d := pos - last; last = pos
-		if not put or d.length_squared() > 2.25 or real > 0.5: put = true; _afresh(); return   # (just put down, moved in one go, or unseen a while)
-		was_vel = vel; vel = vel.lerp(Vector3(d.x, 0.0, d.z) / maxf(real, 0.001), 1.0 - exp(-dt * 13.0)); var s := vel.length() / sc; pace = s
+		if not _after(real): return
+		var yaw: float = e.yaw; var sc: float = e.scale; var pos := Vector3(e.g.position.x + ro.x, e.pos.y, e.g.position.z + ro.z); var s := vel.length() / sc; pace = s
 		var went := moving; moving = s > (0.3 if moving else 0.55)
 		var k2 := _to(run_k, run_v, clampf((s - 0.4) / 2.2, 0.0, 1.0) if moving else 0.0, 0.085, dt); run_k = clampf(k2.x, 0.0, 1.0); run_v = k2.y
 		if moving:
 			var wd := vel.normalized(); var w := wrapf(atan2(wd.x, wd.z) - yaw, -PI, PI)   # (the way he goes from the way he faces: + to his left)
 			back = absf(w) > (1.5 if back else 1.85); var t := wrapf(w + PI, -PI, PI) if back else w
 			hip_y = lerpf(hip_y, clampf(t * 0.72, -0.85, 0.85), 1.0 - exp(-dt * 8.0)); stood = yaw
-			var fr := 0.0 if back else SaberArt.fast(s); var rn := 0.0 if back else smoothstep(1.9, 3.1, s); var dt_ := lerpf(SaberArt._t.jog[3], SaberArt._t.run[3], fr); var du := lerpf(lerpf(0.66, 0.54, clampf(s / 2.5, 0.0, 1.0)), dt_, rn)
-			var st := SaberArt.stride(s); var c := du * st; var hy := yaw + hip_y; var left := Basis(Vector3.UP, hy).x; var fw := 0.0 if back else clampf(cos(t), 0.0, 1.0); var a0 := -0.54 * c; var a1 := 0.46 * c; var away := (1.0 - du) * st
-			if not went:   # (off from standing: the foot that is behind goes first)
-				var r := 0 if (at[0] - at[1]).dot(wd) < 0.0 else 1; ph = fposmod(du - 0.02 - 0.5 * r, 1.0)
-			ph = fposmod(ph + s * dt / st, 1.0)
+			gait = lerpf(gait if went else 0.6, s, 1.0 - exp(-dt * 12.0)); var fr := 0.0 if back else SaberArt.fast(gait); var rn := 0.0 if back else smoothstep(1.9, 3.1, gait); var dt_ := lerpf(SaberArt._t.jog[3], SaberArt._t.run[3], fr); var du := lerpf(lerpf(0.66, 0.54, clampf(gait / 2.5, 0.0, 1.0)), dt_, rn)
+			var st := SaberArt.stride(gait); var c := du * st; var hy := yaw + hip_y; var left := Basis(Vector3.UP, hy).x; var fw := 0.0 if back else clampf(cos(t), 0.0, 1.0); var a0 := -0.54 * c; var a1 := 0.46 * c; var away := (1.0 - du) * st
+			var fly := func(i: int, u: float) -> Vector4:   # (x, z, height, heel of a foot so far on in the air)
+				var sg := 1.0 if i == 0 else -1.0; var f := _step(minf(dt_ + u * (1.0 - dt_), 0.9999), fr); var u2 := u * u; var u3 := u2 * u; var along := lerpf(a0, a1, 3.0 * u2 - 2.0 * u3) - away * ((u3 - 2.0 * u2 + u) * 0.5 + (u3 - u2) * 0.55); var gone_ := 1.0 - smoothstep(0.0, 0.7, u)
+				var p := pos + wd * (lerpf(along, f.y * st, rn) * sc) + left * lerpf(0.085 * sg * sc, (f.x + 0.02) * sg * sc, rn) + from[i] * gone_
+				return Vector4(p.x, p.z, lerpf((0.04 + 0.03 * gait) * pow(sin(PI * pow(u, 0.8)), 1.2), f.z, rn), lerpf(ftilt[i], lerpf(lerpf((0.35 + 0.17 * gait) * fw, -0.17 * fw, smoothstep(0.35, 0.95, u)), f.w * fw, rn), smoothstep(0.0, 0.3, u)))
+			var turns := not went
+			if not went:   # (off from standing: a foot in the air already goes on as its step; else the one that is behind goes first)
+				var up := 0 if not on[0] and (on[1] or own[0] > own[1]) else 1
+				if on[up]: var r := 0 if (at[0] - at[1]).dot(wd) < 0.0 else 1; ph = fposmod(du - 0.02 - 0.5 * r, 1.0)
+				else: ph = fposmod(du + (1.0 - du) * 0.35 - 0.5 * up, 1.0)
+				for i in 2:
+					if not on[i]: own[i] = 0.35; from[i] = Vector3.ZERO; ftilt[i] = tilt[i]; fturn[i] = hy + wrapf(turned[i] - hy, -PI, PI) * 2.0
+			var haste := 1.0 + 1.3 * smoothstep(0.05, 0.2, drop) * (1.0 - rn); ph = fposmod(ph + s * dt / st * haste, 1.0)   # (his legs far apart: he takes quick steps till they are under him again)
 			for i in 2:
-				var q := fposmod(ph + 0.5 * i, 1.0); var sg := 1.0 if i == 0 else -1.0; var wide := 0.085 * sg * sc
-				if on[i] and q >= du and q < 0.96:
-					on[i] = false; own[i] = 0.0; var f0 := _step(dt_, fr); from[i] = at[i] - (pos + wd * (lerpf(a0, f0.y * st, rn) * sc) + left * lerpf(wide, (f0.x + 0.02) * sg * sc, rn)); ftilt[i] = tilt[i]; fturn[i] = turned[i]; flift[i] = 0.0
+				var q := fposmod(ph + 0.5 * i, 1.0); var new: bool = turns and not on[i]; var fo := _own(at[i]); var hj := P[B_THL if i == 0 else B_THR]; var out := Vector2(fo.x - hj.x, fo.z - hj.z).length()
+				if on[i] and (on[1 - i] or own[1 - i] > 0.6) and out > maxf(0.42, 0.54 * c + 0.06) and rn < 0.5 and q < du: ph = fposmod(du - 0.5 * i, 1.0); q = du   # (left behind: its step is now, the other one's after it)
+				if on[i] and ((q >= du and q < 0.96) or out > 0.7):   # (its time to go, or left too far behind)
+					on[i] = false; own[i] = 0.0; from[i] = Vector3.ZERO; ftilt[i] = tilt[i] + heel[i]; heel[i] = 0.0; foot[i].w = ftilt[i]; fturn[i] = turned[i]; var f0: Vector4 = fly.call(i, 0.0); from[i] = Vector3(at[i].x - f0.x, 0.0, at[i].z - f0.y); new = true
 				if on[i]:
 					lift[i] = 0.0; at[i].y = pos.y; var g := minf(q / du, 1.0)
 					var a := (0.62 * smoothstep(0.52, 1.0, g) * 0.8 - 0.17 * (1.0 - smoothstep(0.0, 0.22, g))) * fw + (0.3 * (1.0 - smoothstep(0.0, 0.35, g)) if back else 0.0)
-					tilt[i] = lerpf(tilt[i], lerpf(a, _step(g * dt_, fr).w * fw, rn), 1.0 - exp(-dt * 34.0))
+					tilt[i] = lerpf(tilt[i], lerpf(a, _step(g * dt_, fr).w * fw, rn), 1.0 - exp(-dt * 30.0)); foot[i] = Vector4(at[i].x, at[i].z, 0.0, tilt[i]); fvel[i] = Vector4.ZERO
 				else:
-					var rem := (1.0 - q) * st / maxf(s, 0.1) if q >= du else 0.0; var u := minf(1.0, own[i] + maxf(dt * (1.0 - own[i]) / maxf(rem, dt), 0.0 if q >= du else dt * 9.0)); own[i] = u
-					var f := _step(minf(dt_ + u * (1.0 - dt_), 0.9999), fr); var u2 := u * u; var u3 := u2 * u; var along := lerpf(a0, a1, 3.0 * u2 - 2.0 * u3) - away * ((u3 - 2.0 * u2 + u) * 0.5 + (u3 - u2) * 0.55); var gone_ := 1.0 - smoothstep(0.0, 0.7, u)
-					at[i] = pos + wd * (lerpf(along, f.y * st, rn) * sc) + left * lerpf(wide, (f.x + 0.02) * sg * sc, rn) + from[i] * gone_; at[i].y = pos.y
-					lift[i] = lerpf((0.04 + 0.03 * s) * pow(sin(PI * pow(u, 0.8)), 1.2), f.z, rn) + flift[i] * gone_; turned[i] = lerp_angle(fturn[i], hy, smoothstep(0.0, 0.7, u))
-					tilt[i] = lerpf(ftilt[i], lerpf(lerpf((0.35 + 0.17 * s) * fw, -0.17 * fw, smoothstep(0.35, 0.95, u)), f.w * fw, rn), smoothstep(0.0, 0.3, u))
+					var rem := (1.0 - q) * st / (maxf(s, 0.1) * haste) if q >= du * 0.4 else 0.0; var by := minf(dt * (1.0 - own[i]) / maxf(rem, dt), dt * 7.0); var u := minf(1.0, own[i] + by); own[i] = u
+					var D: Vector4 = fly.call(i, u); var D1 := D
+					if new: D1 = fly.call(i, minf(u + by, 1.0)); D1.x += vel.x * dt; D1.y += vel.z * dt
+					_air(i, D, D1, new, dt); at[i].y = pos.y; turned[i] = lerp_angle(fturn[i], hy, smoothstep(0.0, 0.7, u))
 					if u >= 0.999: on[i] = true; lift[i] = 0.0
 			return
 		# standing: the feet stay as he turns, and step round one after the other once he has turned too far for them
-		if absf(wrapf(yaw - stood, -PI, PI)) > 0.5: stood = yaw
+		var other := went
+		if absf(wrapf(yaw - stood, -PI, PI)) > 0.5: stood = yaw; other = true   # (another place for his feet)
 		hip_y = lerpf(hip_y, clampf(wrapf(stood - yaw, -PI, PI), -0.6, 0.6), 1.0 - exp(-dt * 7.0))
 		var c2 := cos(stood); var s2 := sin(stood); var worst := -1; var most := 1.0
 		for i in 2:
-			var q := _stance(i); var to := pos + Vector3(q.x * c2 + q.z * s2, 0.0, -q.x * s2 + q.z * c2) * sc; var ty := stood + (0.10 if i == 0 else -0.10) * al
+			var q := _stance(i); var to := pos + Vector3(q.x * c2 + q.z * s2, 0.0, -q.x * s2 + q.z * c2) * sc; var ty := stood + (0.10 if i == 0 else -0.10) * al; at[i].y = pos.y
 			if not on[i]:   # (in the air: a step taken standing, or the last one of his run)
-				own[i] = minf(1.0, own[i] + dt / 0.22)
-				if went: from[i] = at[i]; fturn[i] = turned[i]; ftilt[i] = tilt[i]; flift[i] = lift[i]; own[i] = minf(own[i], 0.3); from[i] = to + (at[i] - to) / maxf(1.0 - smoothstep(0.0, 1.0, own[i]), 0.2)
-				var k := smoothstep(0.0, 1.0, own[i]); at[i] = from[i].lerp(to, k); at[i].y = pos.y; turned[i] = lerp_angle(fturn[i], ty, k); lift[i] = 0.05 * sin(PI * own[i]) + (1.0 - k) * flift[i]; tilt[i] = ftilt[i] * (1.0 - k) + 0.28 * sin(PI * own[i]); on[i] = own[i] >= 1.0
+				if went: from[i] = at[i]; fturn[i] = turned[i]; ftilt[i] = tilt[i]; flift[i] = lift[i]; own[i] = 0.0
+				var step_ := func(u: float) -> Vector4: var k := smoothstep(0.0, 1.0, u); return Vector4(lerpf(from[i].x, to.x, k), lerpf(from[i].z, to.z, k), 0.05 * sin(PI * u) + (1.0 - k) * flift[i], ftilt[i] * (1.0 - k) + 0.28 * sin(PI * u))
+				var by := dt / 0.20; own[i] = minf(1.0, own[i] + by); var new: bool = other or own[i] <= by; var D: Vector4 = step_.call(own[i]); _air(i, D, step_.call(minf(own[i] + by, 1.0)) if new else D, new, dt)
+				turned[i] = lerp_angle(fturn[i], ty, smoothstep(0.0, 1.0, own[i])); on[i] = own[i] >= 1.0
 			else:
-				tilt[i] = lerpf(tilt[i], 0.0, 1.0 - exp(-dt * 14.0)); lift[i] = 0.0; at[i].y = pos.y
-				var far := Vector2(at[i].x - to.x, at[i].z - to.z).length() / (0.09 * sc) + absf(wrapf(turned[i] - ty, -PI, PI)) / 0.5
-				if far > most: most = far; worst = i
-		if worst >= 0 and on[1 - worst]: own[worst] = 0.0; from[worst] = at[worst]; fturn[worst] = turned[worst]; ftilt[worst] = tilt[worst]; flift[worst] = 0.0; on[worst] = false
+				tilt[i] = lerpf(tilt[i], 0.0, 1.0 - exp(-dt * 14.0)); lift[i] = 0.0; foot[i] = Vector4(at[i].x, at[i].z, 0.0, tilt[i]); fvel[i] = Vector4.ZERO
+				var far_ := Vector2(at[i].x - to.x, at[i].z - to.z).length() / (0.09 * sc) + absf(wrapf(turned[i] - ty, -PI, PI)) / 0.5
+				if far_ > most: most = far_; worst = i
+		if worst >= 0 and (on[1 - worst] or own[1 - worst] > 0.7): own[worst] = 0.0; from[worst] = at[worst]; fturn[worst] = turned[worst]; ftilt[worst] = tilt[worst] + heel[worst]; heel[worst] = 0.0; foot[worst].w = ftilt[worst]; flift[worst] = 0.0; on[worst] = false
 
 	# ---- his cuts ----
 	## Enemies says when he swings and how far a blade reaches (swing_cd, swing_t, stop_dist): he raises it so long before, that
 	## the blow falls as that swing ends; and with nothing to cut he comes back to his guard
 	func _cuts(dt: float) -> void:
-		var d: float = e.dist; near = lerpf(near, clampf((was_d - d) / maxf(dt, 0.001), -4.0, 9.0), 1.0 - exp(-dt * 9.0)); was_d = d
+		var d := far; near = lerpf(near, clampf((was_d - d) / maxf(dt, 0.001), -4.0, 9.0), 1.0 - exp(-dt * 9.0)); was_d = d
 		var swing: float = e.swing_t; var arm := 0; var lead := 9.0; var fights: bool = e.alive and e.alert and e.state == "engage" and float(e.hold_t) <= 0.0
 		if two: arm = (1 if e.swing_l else 0) if swing > 0.0 else (0 if e.swing_l else 1)
 		if swing > 0.0: lead = swing
@@ -516,12 +546,12 @@ class Rig:
 		for k in (2 if two else 1):
 			var q := cut[k]; var l := lead if k == arm else lead + 0.62
 			if q.on and q.c < 0.0:   # going up, or coming down
-				if k == arm and swing > 0.0: q.swung = true; q.c += clampf(-swing - q.c, dt * 0.2, dt * 2.6)
+				if k == arm and swing > 0.0: q.swung = true; _clock(q, -swing, dt)
 				elif q.swung: q.c = maxf(q.c + dt, 0.0)
 				elif l > 1.4: q.on = false; q.rest = 0.0; q.fore = not q.fore   # (you are out of reach again)
-				elif l < -q.t0: q.c = minf(q.c + clampf(-l - q.c, dt * 0.2, dt * 2.6), maxf(q.c, -BLOW - 0.005))
+				else: _clock(q, minf(q.t0 + 0.045 * log(1.0 + exp(clampf((-l - q.t0) / 0.045, -20.0, 20.0))), maxf(q.c, -BLOW - 0.005)), dt)   # (he waits with it raised till it is time)
 			elif q.on:   # (through, and at its end on to where the next one begins, if there is one to come)
-				q.c += dt * lerpf(1.0, 0.5, smoothstep(0.14, q.t1, q.c))
+				q.r = lerpf(1.0, 0.5, smoothstep(0.14, q.t1, q.c)); q.c += dt * q.r
 				if q.c >= q.t1:
 					if l < 1.4: _begin(q, l)
 					else: q.on = false; q.rest = 0.0
@@ -529,10 +559,14 @@ class Rig:
 			if (not q.on or q.c > 0.1) and k == arm and l < BLOW + WIND: _begin(q, l)
 		var k3 := _to(al, al_v, 1.0 if e.alert or cut[0].on or cut[1].on else 0.0, 0.11, dt); al = clampf(k3.x, 0.0, 1.0); al_v = k3.y
 
+	## a cut's clock on to `to`: it neither sets off nor stops from one frame to the next
+	static func _clock(q: Swing, to: float, dt: float) -> void:
+		q.r = lerpf(q.r, clampf(clampf((to - q.to) / dt, 0.0, 1.0) + (to - q.c) * 20.0, 0.0, 2.6), 1.0 - exp(-dt * 40.0)); q.to = to; q.c = minf(q.c + q.r * dt, 0.0) if to < 0.0 else q.c + q.r * dt
+
 	func _begin(q: Swing, lead: float) -> void:
 		if not q.on and q.rest > 0.9: q.fore = true   # (from his guard: from his right)
 		var l: Array = FROM_R if q.fore else FROM_L; q.kind = "kesa" if q.fore and run_k > 0.5 else l[rng.randi() % l.size()]; q.fore = not q.fore
-		var m: Array = SaberArt._t[q.kind]; q.o = m[0]; q.n = m[1]; q.t0 = m[2]; q.t1 = q.t0 + (q.n - 1) / HZ; q.c = maxf(q.t0, -lead); q.on = true; q.swung = false; q.id += 1; q.half = clampf(0.06 + 0.3 * (lead + q.t0), 0.06, 0.15)
+		var m: Array = SaberArt._t[q.kind]; q.o = m[0]; q.n = m[1]; q.t0 = m[2]; q.t1 = q.t0 + (q.n - 1) / HZ; q.c = maxf(q.t0, -lead); q.r = 0.0 if q.c <= q.t0 else 1.0; q.to = q.c; q.on = true; q.swung = false; q.id += 1; q.half = clampf(0.055 + 0.2 * (lead - BLOW), 0.055, 0.16)
 
 	static func rv(d: PackedFloat32Array, a: int, b: int, t: float, m: float) -> Vector3: return Vector3(lerpf(d[a], d[b], t) * m, lerpf(d[a + 1], d[b + 1], t), lerpf(d[a + 2], d[b + 2], t))
 	static func rq(d: PackedFloat32Array, a: int, b: int, t: float, m: float) -> Quaternion:
@@ -556,32 +590,41 @@ class Rig:
 		var l := v.length(); return v * (2.0 * atan2(l, w) / l) if l > 1e-6 else v * 2.0
 	static func _exp(v: Vector3) -> Quaternion: var a := v.length(); return Quaternion(v / a, a) if a > 1e-6 else Quaternion.IDENTITY
 
+	## what a group of him should do now, or a moment ago (sV, sQ). With a cut of each hand under way his body goes over from the
+	## one's to the other's little by little: it winds up for the next while the last still goes through
+	func _source(g: int, ago: float) -> void:
+		var k := g - 1 if two and g > 0 else (1 if two and cut[1].on and not cut[0].on else 0); var q := cut[k]
+		if g > 0 or not (two and cut[0].on and cut[1].on):
+			if q.on: _read(q, q.c - ago * q.r, g, k == 1)
+			else: _stands(g)
+			return
+		var a := q.c - ago * q.r; var b := cut[1].c - ago * cut[1].r; var w := smoothstep(-0.28, 0.28, absf(a) - absf(b))
+		_read(q, a, 0, false); var v := sV[0]; var q0 := sQ[0]; var q1 := sQ[1]; _read(cut[1], b, 0, true); sV[0] = v.lerp(sV[0], w); sQ[0] = q0.slerp(sQ[0], w); sQ[1] = q1.slerp(sQ[1], w)
+
 	## what he does now (V, Q). As he turns to something else, the way he was moving goes on and dies away into it: nothing jumps, nothing stops dead
 	func _settle(dt: float) -> void:
-		var lead := 0
-		if two and cut[1].on and (not cut[0].on or absf(cut[1].c) < absf(cut[0].c)): lead = 1
 		for g in 3:
-			var k := g - 1 if two and g > 0 else (lead if two else 0); var q := cut[k]; var id := (q.id * 2 + k + 1) if q.on else 0; var l := k == 1; var new := id != src[g]
+			var id := 0; var half := 0.13   # (what it follows, and how soon what is left of the last thing is half gone)
+			for k in (2 if two else 1):
+				if cut[k].on and (g == 0 or not two or k == g - 1): id = id * 4096 + cut[k].id * 2 + k + 1; half = cut[k].half if id < 4096 else maxf(half, cut[k].half)
 			var vi: Array = [[0], [1, 2], [3, 4]][g]; var qi: Array = [[0, 1], [2, 3], [4, 5]][g]
-			if new and src[g] >= 0:   # (where it would have been a moment ago, for its speed)
-				if q.on: _read(q, q.c - dt, g, l)
-				else: _stands(g)
+			if id != src[g] and src[g] >= 0:   # (where it would have been a moment ago, for its speed)
+				_source(g, dt)
 				for i: int in vi: oV[i] = V[i] - sV[i]; dV[i] = sV[i]
-				for i: int in qi: oQ[i] = _log(Q[i] * sQ[i].inverse()); vQ[i] = vQ[i].limit_length(22.0); dQ[i] = Vector3(sQ[i].x, sQ[i].y, sQ[i].z)
+				for i: int in qi: oQ[i] = _log(Q[i] * sQ[i].inverse()); vQ[i] = vQ[i].limit_length(22.0)
 				var was: Array[Quaternion] = []
 				for i: int in qi: was.push_back(sQ[i])
-				if q.on: _read(q, q.c, g, l)
+				_source(g, 0.0)
 				for i: int in vi: dV[i] = vV[i].limit_length(12.0) - (sV[i] - dV[i]) / dt
 				for j in qi.size(): var i: int = qi[j]; dQ[i] = vQ[i] - _log(sQ[i] * was[j].inverse()) / dt
-				dy[g] = 1.3863 / (q.half if q.on else 0.13)
-			elif q.on: _read(q, q.c, g, l)
-			else: _stands(g)
+				dy[g] = 1.3863 / half
+			else: _source(g, 0.0)
 			src[g] = id; var y := dy[g]; var ex := exp(-y * dt)
 			for i: int in vi:
 				var b := dV[i] + oV[i] * y; oV[i] = (oV[i] + b * dt) * ex; dV[i] = (dV[i] - b * y * dt) * ex; var n := sV[i] + oV[i]; vV[i] = (n - V[i]) / dt; V[i] = n
 			for i: int in qi:
 				var b := dQ[i] + oQ[i] * y; oQ[i] = (oQ[i] + b * dt) * ex; dQ[i] = (dQ[i] - b * y * dt) * ex; var n := (_exp(oQ[i]) * sQ[i]).normalized(); vQ[i] = _log(n * Q[i].inverse()) / dt; Q[i] = n
-		var k4 := _to(cw, cw_v, 1.0 if cut[lead].on else 0.0, 0.06, dt); cw = clampf(k4.x, 0.0, 1.0); cw_v = k4.y
+		var k4 := _to(cw, cw_v, 1.0 if cut[0].on or cut[1].on else 0.0, 0.06, dt); cw = clampf(k4.x, 0.0, 1.0); cw_v = k4.y
 
 	# ---- every bone, for this moment ----
 	func _on(b: int, turn: Basis) -> void:
@@ -595,6 +638,7 @@ class Rig:
 		if m.y < y0: m = Hero.off_floor(s, m, n, y0); pp = m - s - u * (m - s).dot(u); pp = pp if pp.length_squared() > 1e-6 else pole   # (lying down: the elbow or the knee kept off the ground)
 		P[L[1]] = m; P[L[2]] = n; G[L[0]] = ElderArt.frame(m - s, pp) * _fr[i * 2]; G[L[1]] = ElderArt.frame(n - m, pp) * _fr[i * 2 + 1]
 
+	const SINK := 0.16; const REACH := 0.804   # (so far his feet may pull him down; and so far a leg goes before he does, m: a knee never quite straight, for one that is snaps as it bends)
 	const HEAD := Vector3(0.0, 1.70, 0.02)   # (his head's middle at rest: where the bullets find it, Enemies' ball)
 	static func _soft(x: float, a: float, b: float) -> float: return b * tanh(x / b) if x > 0.0 else a * tanh(x / a)   # (x, eased to a stop at -a and b)
 
@@ -605,23 +649,32 @@ class Rig:
 			var d := SaberArt._d; var fr := SaberArt.fast(pace); var x := ph * 32.0; var i := mini(int(x), 31); var t := x - i; var a: int = SaberArt._t.run[0] + i * RROW; var b: int = SaberArt._t.jog[0] + i * RROW; var k := go * lerpf(0.55, 1.0, smoothstep(1.2, 3.0, pace)) * (0.35 if back else 1.0)
 			var rp := rv(d, b, b + RROW, t, 1.0).lerp(rv(d, a, a + RROW, t, 1.0), fr); rp.z -= 0.075; var hr := rq(d, b + 3, b + 3 + RROW, t, 1.0).slerp(rq(d, a + 3, a + 3 + RROW, t, 1.0), fr); var cr := rq(d, b + 7, b + 7 + RROW, t, 1.0).slerp(rq(d, a + 7, a + 7 + RROW, t, 1.0), fr)
 			hp = hp.lerp(rp, k); hq = hq.slerp(hr, k * (1.0 - 0.4 * cw)); cq = cq.slerp(Quaternion(Vector3.RIGHT, -0.07) * cr, k * (1.0 - 0.8 * cw))
-		var stl := 1.0 - go; hp.x += (f0.x + f1.x) * 0.5 * stl; hp.z += (f0.z + f1.z) * 0.5 * stl; hp += Vector3(0.012 * sin(clock * 0.61), 0.004 * sin(clock * 1.7 + 0.6), 0.010 * sin(clock * 0.47)) * stl * (1.0 - cw)
-		var hb := Basis(Vector3.UP, hip_y) * Basis(hq); var ch := Basis.from_euler(Vector3(-sx[S_BACK] - br, sx[S_TURN], sx[S_ROLL])) * Basis(cq)
+		var yw: float = e.yaw; var rl := Vector3(ro.x * cos(yw) - ro.z * sin(yw), 0.0, ro.x * sin(yw) + ro.z * cos(yw)) / float(e.scale); var rr := Basis(Vector3.UP, ry); hp = rr * hp   # (rl: the way his body is behind)
+		var stl := 1.0 - go; hp.x += ((f0.x + f1.x) * 0.5 - rl.x) * stl; hp.z += ((f0.z + f1.z) * 0.5 - rl.z) * stl; hp += Vector3(0.012 * sin(clock * 0.61), 0.004 * sin(clock * 1.7 + 0.6), 0.010 * sin(clock * 0.47)) * stl * (1.0 - cw)
+		cq = Quaternion(Vector3.RIGHT, -clampf((drop - 0.06) * 1.8, 0.0, 0.2)) * cq   # (lower on his feet he holds himself straighter)
+		var hb := Basis(Vector3.UP, hip_y + ry) * Basis(hq); var ch := rr * Basis.from_euler(Vector3(-sx[S_BACK] - br, sx[S_TURN], sx[S_ROLL])) * Basis(cq)
 		P[B_HIPS] = hp; G[B_HIPS] = hb; P[B_SPINE] = hp + hb * _off[B_SPINE]; G[B_SPINE] = Basis(hb.get_rotation_quaternion().slerp(ch.get_rotation_quaternion(), 0.5)); P[B_CHEST] = P[B_SPINE] + G[B_SPINE] * _off[B_CHEST]; G[B_CHEST] = ch
 		_head(dt, eye, aimed)
 		# his head stays where the bullets meet it: whatever the rest of him does goes round it
-		var o := P[B_HEAD] + G[B_HEAD] * (HEAD - (REST[B_HEAD] as Vector3)) - HEAD; var sh := o - Vector3(_soft(o.x, 0.05, 0.05), _soft(o.y, 0.09, 0.03), _soft(o.z, 0.11, 0.13)); hp -= sh; hp.y -= clampf(sx[S_KNEES], 0.0, 0.14)
+		var o := P[B_HEAD] + G[B_HEAD] * (HEAD - (REST[B_HEAD] as Vector3)) - HEAD; var sh := o - Vector3(_soft(o.x, 0.05, 0.05), _soft(o.y, 0.09, 0.03), _soft(o.z, 0.11, 0.13)); hp += rl - sh; hp.y -= clampf(sx[S_KNEES], 0.0, 0.14)
 		# down as far as a planted leg asks
 		var ank: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]; var need := 0.0
 		for i in 2:
-			var sg := 1.0 if i == 0 else -1.0; var p := f0 if i == 0 else f1; var fy := wrapf(turned[i] - float(e.yaw), -PI, PI) - sg * TOE_OUT * 0.65 * go; var a := tilt[i]; var ca := cos(a); var sa := sin(a); var fd := Basis(Vector3.UP, fy + sg * TOE_OUT).z
+			var sg := 1.0 if i == 0 else -1.0; var p := f0 if i == 0 else f1; var fy := wrapf(turned[i] - float(e.yaw), -PI, PI) - sg * TOE_OUT * 0.65 * go; var a := tilt[i] + heel[i]; var ca := cos(a); var sa := sin(a); var fd := Basis(Vector3.UP, fy + sg * TOE_OUT).z
 			var ahead := BALL - BALL * ca + ANKLE * sa if a > 0.0 else -0.055 + 0.055 * ca + ANKLE * sa; var high := ANKLE * ca + (BALL * sa if a > 0.0 else -0.055 * sa)
 			ank[i] = Vector3(p.x, maxf(p.y, 0.0) + lift[i] + high, p.z) + fd * ahead; var ax := Vector3(cos(sg * TOE_OUT), 0.0, -sin(sg * TOE_OUT))
 			G[B_FTL if i == 0 else B_FTR] = Basis(Vector3.UP, fy) * Basis(ax, a)
-			G[B_TOEL if i == 0 else B_TOER] = Basis(Vector3.UP, fy) * Basis(ax, minf(a, 0.0) + (a * 0.75 if not on[i] and a > 0.0 else 0.0))
-			var j := hp + hb * _off[B_THL if i == 0 else B_THR]; var r2 := 0.8130 * 0.8130 - Vector2(j.x - ank[i].x, j.z - ank[i].z).length_squared()
-			if on[i]: need = maxf(need, j.y - ank[i].y - sqrt(maxf(r2, 0.04)))
-		drop = maxf(need, lerpf(drop, need, 1.0 - exp(-dt * 12.0))); hp.y -= minf(drop, 0.3); var mv := hp - P[B_HIPS]
+			G[B_TOEL if i == 0 else B_TOER] = Basis(Vector3.UP, fy) * Basis(ax, minf(a, 0.0) + (a * 0.75 * clampf(lift[i] / 0.05, 0.0, 1.0) if not on[i] and a > 0.0 else 0.0))
+			var j := hp + hb * _off[B_THL if i == 0 else B_THR]; var out := Vector2(j.x - ank[i].x, j.z - ank[i].z); var lack := j.y - ank[i].y - sqrt(maxf(REACH * REACH - out.length_squared(), 0.04))
+			if lack > SINK and (on[i] or own[i] > 0.9):   # (it can not reach: the foot drags after him)
+				var l := out.length(); var by := Vector3(out.x, 0.0, out.y) * maxf(0.0, 1.0 - sqrt(maxf(REACH * REACH - pow(j.y - SINK - ank[i].y, 2.0), 0.01)) / l); ank[i] += by; at[i] += Vector3(by.x * cos(yw) + by.z * sin(yw), 0.0, -by.x * sin(yw) + by.z * cos(yw)) * float(e.scale); foot[i].x = at[i].x; foot[i].y = at[i].z; lack = SINK
+			need = maxf(need, minf(lack, SINK) * (1.0 if on[i] else smoothstep(0.55, 1.0, own[i])))
+			if not on[i]:   # (in the air a leg comes to its full length little by little)
+				var v := ank[i] - j; var d := v.length(); var a0 := REACH - 0.05
+				if d > a0: ank[i] = j + v * lerpf(1.0, (a0 + 0.05 * (1.0 - exp((a0 - d) / 0.05))) / d, smoothstep(0.0, 0.35, own[i]) * (1.0 - smoothstep(0.65, 1.0, own[i])))
+			# (a leg left behind goes up on the ball of its foot before he sinks for it)
+			if on[i]: heel[i] = lerpf(heel[i], clampf(heel[i] + (lack + 0.01) * 6.0, 0.0, 0.8) * smoothstep(-0.05, 0.25, out.x * fd.x + out.y * fd.z) * stl, 1.0 - exp(-dt * 20.0))
+		drop = maxf(need, lerpf(drop, need, 1.0 - exp(-dt * 12.0))); hp.y -= drop; var mv := hp - P[B_HIPS]
 		for b: int in [B_HIPS, B_SPINE, B_CHEST, B_NECK, B_HEAD]: P[b] += mv
 		_arms(dt); _legs(ank); _sleeves(dt); _cloth(); _face(dt)
 
