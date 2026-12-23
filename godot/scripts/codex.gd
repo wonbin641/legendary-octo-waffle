@@ -233,7 +233,7 @@ static func foes() -> Array:
 			"dmg": "방울 " + num(KsBubblefrog.FAN.dmg) + " × " + str(KsBubblefrog.FAN.n) + " · 큰 방울에 갇히면 떠오름 (총 " + str(KsBubblefrog.TRAP.shots) + "발로 터뜨림) · 통이 터지면 혀 " + num(KsBubblefrog.TONGUE.dmg),
 			"trait": str(LC.bubblefrog) + "개 · 울음주머니 " + pm.call("bubblefrog", "sac") + " (부풀 때) · 등의 비눗물 통은 " + num(KsBubblefrog.TANK_HP) + " 맞으면 터짐",
 			"skill": "첫 박에 뛰고 작은 방울을 부채꼴로 · 목이 두 박 부푼 뒤 첫 박에 큰 방울 · 갇혀 떠오른 사람은 떨어질 때 다침"}),
-		toy.call("matryoshka", {"st": ["5-3"], "boss": 2, "hp": n(TY.matryoshka.hp) + " (껍데기 다섯: " + ", ".join(KsMatryoshka.SHELLS.map(func(v: float) -> String: return n(v))) + ")",
+		toy.call("matryoshka", {"st": ["5-3"], "boss": 2, "pay": int(TY.matryoshka.money) * 10, "hp": n(TY.matryoshka.hp) + " (껍데기 다섯: " + ", ".join(KsMatryoshka.SHELLS.map(func(v: float) -> String: return n(v))) + ")",
 			"arms": "내려찍기 · 구르기 · 꽃 부메랑 · 회전 · 야바위 · 도망",
 			"dmg": "내려찍기 " + num(KsMatryoshka.SLAM.dmg) + " (반경 " + num(KsMatryoshka.SLAM.r) + " m, 뛰면 피함) · 구르기 " + num(KsMatryoshka.ROLL.dmg) + " · 꽃 " + num(KsMatryoshka.FLOWERS.dmg) + " × " + str(KsMatryoshka.FLOWERS.n),
 			"trait": "중간보스 · 괘종시계 곁에서 잠듦 · 적 " + str(KsMatryoshka.WAKE.kills) + "개를 쓰러뜨리거나, 그녀를 " + str(KsMatryoshka.WAKE.hits) + "번 맞히거나, " + num(KsMatryoshka.WAKE.near) + " m 안에 들어가거나, 일곱 시 종이 울리면 깨어남 · 깨진 껍데기는 방에 남아 엄폐물이 됨",

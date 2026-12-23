@@ -13447,7 +13447,7 @@ func _living_screens() -> void:
 		elif t == "matryoshka":
 			if not hp.begins_with(Codex.n(ToyFoes.TOYS[t].hp) + " (") or int(cd.get("boss", 0)) != 2: cd_bad.push_back([t, hp, cd.get("boss", 0)])
 		elif hp != Codex.n(ToyFoes.TOYS[t].hp): cd_bad.push_back([t, hp])
-		if int(cd.get("pay", -1)) != int(ToyFoes.TOYS[t].money): cd_bad.push_back([t, "pay", cd.get("pay", -1)])
+		if int(cd.get("pay", -1)) != int(ToyFoes.TOYS[t].money) * (10 if t == "matryoshka" else 1): cd_bad.push_back([t, "pay", cd.get("pay", -1)])   # (a middle boss pays ten times: _lf_matryoshka sets each beside what a kill pays)
 		if t != "matryoshka" and int(cd.get("boss", 0)) != 0: cd_bad.push_back([t, "boss", cd.get("boss", 0)])
 	var shells := 0.0
 	for v: float in KsMatryoshka.SHELLS: shells += v
@@ -13462,7 +13462,7 @@ func _living_screens() -> void:
 		if cm.x < 44.0 or cm.y < 44.0: chip_bad.push_back([z[0], cm])
 		if on_it != 9: chip_bad.push_back([z[0], "cards on its page", on_it])
 	cxu.queue_free()
-	check("stage 5-3 (1.90.0, the owner's guide): U-02, the enemy book: nine cards of 5-3, one for each kind, none with its arms, damage, traits or skills empty; each one's health the kinds' table's (TOYS; the nutcracker's by his roles, the drummer's the table's; the matryoshka's her 4,900 and her five shells, which make it up), its pay the table's, she the middle boss (boss 2) and none of the rest a boss; the book's \"5-3\" chip 44 points or more and the nine on its page at the five sizes",
+	check("stage 5-3 (1.90.0, the owner's guide): U-02, the enemy book: nine cards of 5-3, one for each kind, none with its arms, damage, traits or skills empty; each one's health the kinds' table's (TOYS; the nutcracker's by his roles, the drummer's the table's; the matryoshka's her 4,900 and her five shells, which make it up), its pay the table's, hers ten times that as a middle boss's is (다음 버전; it said a tenth of what she pays), she the middle boss (boss 2) and none of the rest a boss; the book's \"5-3\" chip 44 points or more and the nine on its page at the five sizes",
 		cards.size() == 9 and cd_bad.is_empty() and is_equal_approx(shells, float(ToyFoes.TOYS.matryoshka.hp)) and chip_bad.is_empty(), [cd_bad, chip_bad, cards.size(), shells] if not (cd_bad.is_empty() and chip_bad.is_empty()) else chip_at)
 	# ---- U-03: the first-met lines: the living room's own table, once each, never in a team match
 	Store.settings = Store.settings0(false); var fm_bad: Array = []; var fm_e := Enemies.Foe.new()
@@ -15157,6 +15157,13 @@ func _lf_matryoshka(C: Dictionary) -> void:
 	check("the matryoshka (L-31): the fight's middle boss (game.mid) and the room's one doll; her 4,900 (ToyFoes) the five shells' shares (1,800 1,300 900 600 300), each shell's floor what is left after it",
 		is_same(gm.mid, m) and is_same(KsMatryoshka._me, m) and one and absf(sum - 4900.0) < 0.001 and int(ToyFoes.TOYS.matryoshka.hp) == 4900 and fl_ok,
 		[gm.mid != null, KsMatryoshka._me != null, one, sum, fl_ok])
+	var paid := {}; var pay_bad: Array = []
+	for t: String in LivingFoes.KINDS:
+		var says: Array = Codex.foes().filter(func(c): return (c.st as Array).has("5-3") and str(c.name) == str(ToyFoes.TOYS[t].name)).map(func(c): return int(c.get("pay", -1)) * Store.PAY)
+		paid[t] = _kill_pays(gm, t)
+		if says != [paid[t]] or int(paid[t]) <= 0: pay_bad.push_back([t, says, paid[t]])
+	check("the enemy book's nine cards of 5-3 say what a kill of each pays, the matryoshka's 40,000 (다음 버전, the owner's: until then hers said 4,000, a tenth)",
+		pay_bad.is_empty() and paid.size() == 9 and int(paid.get("matryoshka", 0)) == 40000 and is_same(gm.mid, m), [pay_bad, paid])
 	# waking: none of the four just short of it, then each of them alone
 	var woke: Array = []; var hits3 := 0
 	for c: String in ["none", "kills", "hits", "near", "seven"]:
@@ -18040,6 +18047,14 @@ func _kf_meshes(C: Dictionary) -> void:
 		if e.casts != int(keep[3]): T.cast(e, int(keep[3]) == 1)
 	check("how finely the kitchen's ten are drawn (다음 버전), as 5-3's: all of it near, at most MID_TRIS triangles together farther off (the king BIG times that) or each part at its last step, past %d m one mesh of at most FAR_TRIS or the parts at their coarsest, never more at each step out, and near again as they were" % int(KitchenFoes.FAR), bad.is_empty() and got.size() == 10, [bad, got] if not bad.is_empty() else got)
 
+## what the game pays for a kill of a toy of this kind (Game.on_kill, a shot to the body, its first clear); all as it was after
+func _kill_pays(gm: Game, type: String) -> int:
+	var e := Enemies.Foe.new(); e.type = type; e.T = ToyFoes.TOYS[type]; e.toy = true; e.name = str(e.T.name)
+	var was: Array = [gm.stats.duplicate(true), gm.ended, gm.replay, gm.kills, gm.goal, Store.save.money, gm.mid]
+	gm.ended = false; gm.replay = false; gm.goal = 100000; gm.on_kill(e, false); var paid: int = int(gm.stats.earned) - int(was[0].earned)
+	gm.stats = was[0]; gm.ended = was[1]; gm.replay = was[2]; gm.kills = was[3]; gm.goal = was[4]; Store.save.money = was[5]; gm.mid = was[6]
+	return paid
+
 ## the kitchen's screens: the enemy book's ten cards, the first-met lines, the map's ten pins and its legend, the king's bar
 func _kf_screens(C: Dictionary) -> void:
 	var keep_save: Dictionary = Store.save; var keep_set: Dictionary = Store.settings.duplicate(true); var mn = load("res://scripts/main.gd"); var en: Enemies = C.en; var gm: Game = C.gm; var kinds: Array = KitchenFoes.KINDS
@@ -18054,10 +18069,7 @@ func _kf_screens(C: Dictionary) -> void:
 		for f: String in ["hp", "speed", "arms", "dmg", "trait", "skill"]:
 			if str(cd.get(f, "")).strip_edges() == "": cd_bad.push_back([t, f, "empty"])
 		if not str(cd.hp).begins_with(Codex.n(ToyFoes.TOYS[t].hp)) or int(cd.get("boss", 0)) != (2 if t == "cooker" else 0): cd_bad.push_back([t, cd.hp, cd.get("pay"), cd.get("boss", 0)])
-		# (what the card says is what a kill pays: the king, a middle boss, ten times his table's; the card said a tenth of it till then)
-		var kf: Enemies.Foe = Enemies.Foe.new(); kf.type = t; kf.T = ToyFoes.TOYS[t]; kf.toy = true; kf.name = str(ToyFoes.TOYS[t].name); var was: Array = [gm.stats.duplicate(true), gm.ended, gm.replay, gm.kills, gm.goal, Store.save.money, gm.mid]
-		gm.ended = false; gm.replay = false; gm.goal = 100000; gm.on_kill(kf, false); var got_pay: int = int(gm.stats.earned) - int(was[0].earned)
-		gm.stats = was[0]; gm.ended = was[1]; gm.replay = was[2]; gm.kills = was[3]; gm.goal = was[4]; Store.save.money = was[5]; gm.mid = was[6]
+		var got_pay := _kill_pays(gm, t)   # (the king, a middle boss, ten times his table's; the card said a tenth of it till then)
 		if got_pay <= 0 or int(cd.get("pay", -1)) * Store.PAY != got_pay: cd_bad.push_back([t, "pay", cd.get("pay"), got_pay])
 	var cxu := _ui(); add_child(cxu); cxu._build_codex(); cxu.cx_tab = "enemy"; cxu.cx_st = "5-1"; var chip_bad: Array = []; var chip_at := {}
 	for z: Array in sizes:
