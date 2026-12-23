@@ -32,7 +32,7 @@ static func meshes() -> Array:
 	if _meshes.is_empty():
 		for i in 3: _meshes.push_back(load("res://art/elder/elder_%d.res" % i))
 		_lens = load("res://art/elder/elder_lens.res")
-		var m := Gfx.unlit(World.lin("2e1c10"), false); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color.a = 0.3; _lens_mat = Gfx.see_through(m)
+		var m := Gfx.unlit(World.lin("2e1c10"), false); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color.a = 0.3; m.render_priority = -1; _lens_mat = Gfx.see_through(m)   # (before the fire and the smoke, which lie between them and you)
 		var c := CylinderMesh.new(); c.top_radius = 0.0062; c.bottom_radius = 0.0062; c.height = 0.031; c.radial_segments = 8; c.rings = 1; _case = c; _case_mat = Gfx.std(World.lin("c8963c"), 0.3, 0.6)
 	return _meshes
 
@@ -173,6 +173,7 @@ const SD := [13.0, 12.0, 12.0, 15.0, 14.0, 15.0, 24.0, 6.0, 6.0, 9.0, 5.5, 5.0]
 const S_BACK := 0; const S_TURN := 1; const S_ROLL := 2; const S_NOD := 3; const S_HTURN := 4; const S_KICK := 5; const S_PUSH := 6; const S_SLV := 7; const S_SLVX := 8; const S_SKIRT := 9; const S_BOW := 10; const S_KNOT := 11
 
 class Rig:
+	const SMOKE := Color(0.66, 0.71, 0.77)   # (as it is seen, by the film)
 	var e = null; var fx = null   # (his Enemies.Foe)
 	var mi: MeshInstance3D; var mat: ShaderMaterial; var stand: MeshInstance3D = null; var lens: MeshInstance3D = null
 	var rng := RandomNumberGenerator.new()   # his own: how he looks never draws on the fights' numbers
@@ -185,7 +186,7 @@ class Rig:
 	var at: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]; var turned := PackedFloat32Array([0, 0]); var tilt := PackedFloat32Array([0, 0]); var lift := PackedFloat32Array([0, 0]); var on := [true, true]   # (each foot, the left first: where it is in the world, its yaw, its heel up, how high it is, whether it stands)
 	var put := false; var from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]; var fturn := PackedFloat32Array([0, 0]); var ftilt := PackedFloat32Array([0, 0]); var own := PackedFloat32Array([1, 1])   # (where it left the ground; own: a step taken standing, 0..1)
 	# what he does with the pistol
-	var up := 0.0; var pitch := 0.0; var side := 0.0; var look := 0.0; var gaze := 0.0; var gaze_t := 0.0; var slide := 0.0; var slide_t := 9.0; var pull := 0.0; var wisp := 0.0; var wisp_n := 0.0; var fire := 0.0; var shots := 0
+	var up := 0.0; var pitch := 0.0; var side := 0.0; var look := 0.0; var gaze := 0.0; var gaze_t := 0.0; var slide := 0.0; var slide_t := 9.0; var pull := 0.0; var wisp := 0.0; var wisp_n := 0.0; var smoke := 0.0; var fire := 0.0; var shots := 0
 	var shell: Array = []; var shell_n := 0
 	# falling
 	var fell := -1.0; var way := -1.0; var over := 0.0; var struck := Vector3.ZERO; var thud := false; var p0 := PackedVector3Array(); var g0: Array[Quaternion] = []; var gun_at := Vector3.ZERO; var gun_v := Vector3.ZERO; var gun_q := Quaternion.IDENTITY; var gun_w := Vector3.ZERO; var loose := false; var gun_down := false
@@ -455,9 +456,18 @@ class Rig:
 			fx.glow(m + d * (0.08 + 0.52 * t) * k + r, d * rng.randf_range(1.2, 3.4) + r * 5.0, rng.randf_range(0.10, 0.21), rng.randf_range(0.18, 0.30) * k, rng.randf_range(0.30, 0.46) * k, Color(1.0, rng.randf_range(0.45, 0.68), 0.16, 0.8), 0.0, 3.0)
 		for j in (3 if few else 9):
 			fx.glow(m + d * 0.2, d * rng.randf_range(4.0, 11.0) + Vector3(rng.randf_range(-2.4, 2.4), rng.randf_range(-1.4, 2.6), rng.randf_range(-2.4, 2.4)), rng.randf_range(0.16, 0.42), 0.035, 0.012, Color(1.0, 0.78, 0.4, 1.0), 7.0, 1.2)
-		for j in (2 if few else 6):
-			var t := rng.randf(); fx.dust(m + d * (0.18 + 0.4 * t) * k, d * rng.randf_range(0.8, 2.7) + Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(0.0, 0.55), rng.randf_range(-0.4, 0.4)), rng.randf_range(0.8, 1.6), 0.15 * k, rng.randf_range(0.55, 0.95) * k, Color(0.52, 0.57, 0.64, 0.26), rng.randf() * TAU, -0.12, 2.4)
+		smoke = 0.075
 		if not phone and e.dist < 14.0: _eject()
+
+	## the smoke the fire leaves as it goes out, grey and a little blue: a ball of it at first, then rolling on ahead and opening
+	## as a ring does, so that from where he aims (your eyes) his face is soon seen through the middle of it
+	func _smoke() -> void:
+		var m := muzzle(); var d := bore(); var k: float = e.scale; var few: bool = phone or e.dist > 24.0
+		var sx := d.cross(Vector3.UP).normalized(); var sy := sx.cross(d); var ns := 4 if few else 13; var turn := rng.randf() * TAU
+		for j in (1 if few else 3): fx.dust(m + d * (0.16 + 0.16 * j) * k, d * rng.randf_range(1.4, 2.4) + Vector3(0, 0.3, 0), rng.randf_range(0.26, 0.4), 0.2 * k, rng.randf_range(0.46, 0.6) * k, Color(SMOKE.r, SMOKE.g, SMOKE.b, 0.5), rng.randf() * TAU, -0.12, 2.6)
+		for j in ns:
+			var a := turn + TAU * (j + rng.randf_range(-0.3, 0.3)) / ns; var r := sx * cos(a) + sy * sin(a)
+			fx.dust(m + (d * rng.randf_range(0.1, 0.5) + r * 0.07) * k, (d * rng.randf_range(0.7, 2.7) + r * rng.randf_range(0.95, 1.7)) * k + Vector3(0, 0.3, 0), rng.randf_range(0.7, 1.3), 0.17 * k, rng.randf_range(0.45, 0.75) * k, Color(SMOKE.r, SMOKE.g, SMOKE.b, 0.55), rng.randf() * TAU, -0.12, 2.6)
 
 	## the spent case: up out of the slide, over to his right, turning as it goes, down on the ground
 	func _eject() -> void:
@@ -477,10 +487,13 @@ class Rig:
 			if q[2] > 1.6: n.visible = false
 		if fire > 0.0:
 			fire = maxf(0.0, fire - dt / 0.17); var p := P[B_GUN] + G[B_GUN] * (MUZZLE + BORE * 0.22 - (REST[B_GUN] as Vector3)); mat.set_shader_parameter("fire", Vector4(p.x, p.y, p.z, 1.5 * fire * fire))
+		if smoke > 0.0:
+			smoke -= dt
+			if smoke <= 0.0 and fx != null: _smoke()
 		if wisp > 0.0 and fx != null:
 			wisp -= dt; wisp_n -= dt
 			if wisp_n <= 0.0 and e.dist < 16.0 and e.g.visible and not loose:
-				wisp_n = 0.075; var a := wisp / 1.5; fx.dust(muzzle(), Vector3(0.10 * sin(clock * 5.0), rng.randf_range(0.32, 0.5), 0.10 * cos(clock * 4.0)), rng.randf_range(0.8, 1.3), 0.03, rng.randf_range(0.12, 0.22), Color(0.6, 0.65, 0.72, 0.30 * a), rng.randf() * TAU, -0.1, 1.0)
+				wisp_n = 0.075; var a := wisp / 1.5; fx.dust(muzzle(), Vector3(0.10 * sin(clock * 5.0), rng.randf_range(0.32, 0.5), 0.10 * cos(clock * 4.0)), rng.randf_range(0.8, 1.3), 0.03, rng.randf_range(0.12, 0.2), Color(SMOKE.r, SMOKE.g, SMOKE.b, 0.5 * a), rng.randf() * TAU, -0.1, 1.0)
 
 	## a shot has struck him (Enemies.damage): he starts away from it, his head thrown back if it was that
 	func hit(p: Vector3, dir: Vector3, weak: bool, dmg: float, _fx) -> void:

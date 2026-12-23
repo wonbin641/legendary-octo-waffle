@@ -17561,14 +17561,25 @@ func _elder_hands(en: Enemies) -> void:
 	check(ELDER + "his pistol, as the film has it: hanging by his right thigh, its muzzle down; seeing you he brings it up into both hands and pushes it out, on you within 5 degrees by 0.45 s (a man fires his first shot 0.29 s after he turns to you at the very soonest, most often after 0.45 s), the barrel at his mouth's height, both arms out and a little bent, the left hand round the grip; then down again",
 		hang[0] < -0.75 and hang[1] < 0.75 and hang[2] < -0.12 and at[27][0] < 5.0 and at[60][0] < 3.0 and at[60][1] > 1.5 and at[60][1] < 1.72 and at[60][2] > 0.65 and hold < 0.045 and arms.min() > 0.75 and arms.max() < 0.96 and down[0] < -0.75 and down[1] < 0.75, [hang, at[17], at[27], at[60], snappedf(hold, 0.001), arms, down])
 
+## how much of his face the smoke hides from you, 6 m before him (0: none, 1: all of it): what is left through every puff in the way
+func _elder_veil(e: Enemies.Foe, fxn: Fx) -> float:
+	var eye := _elder_eye(e).origin; var face: Vector3 = e.pos + Basis(Vector3.UP, e.yaw) * (e.el.P[ElderArt.B_HEAD] + Vector3(0, 0.06, 0)); var w := (face - eye).normalized(); var left := 1.0
+	for s: Array in fxn._dust.p:
+		var o: Vector3 = s[2] - eye; var k: float = 1.0 - s[0] / s[1]; var z: float = lerpf(s[4], s[5], 1.0 - (1.0 - k) * (1.0 - k))
+		if o.dot(w) > 0.0 and (o - w * o.dot(w)).length() < z * 0.33: left *= 1.0 - (s[6] as Color).a * (1.0 - k * k)
+	return 1.0 - left
 ## a shot: the slide, the kick, the fire and smoke, the case; and struck himself
 func _elder_shot(en: Enemies, fxn: Fx) -> void:
-	var e := _elder_new(en, Vector3(-6.0, 0, -6.0), 0.4); var r = e.el; e.alert = true; e.state = "engage"; _elder_run(e, 0.0, 0.0, 1.2); fxn.clear(); var up0: float = r.bore().y; var n0: int = fxn.live(); var d0: int = fxn.dust_live(); r.shot(); var fire: int = fxn.live() - n0; var smoke: int = fxn.dust_live() - d0; var back := 0.0; var kick := 0.0; var lit := 0.0
-	for i in 12: _elder_run(e, 0.0, 0.0, 1.0 / 60.0); back = minf(back, r.slide); kick = maxf(kick, r.bore().y - up0); lit = maxf(lit, (r.mat.get_shader_parameter("fire") as Vector4).w)
-	var shut: float = r.slide; var cases: int = r.shell.filter(func(q: Array) -> bool: return (q[0] as Node3D).visible).size(); _elder_run(e, 0.0, 0.0, 1.0); var still := absf(r.bore().y - up0); _elder_run(e, 0.0, 0.0, 1.0); var swept: bool = r.shell.all(func(q: Array) -> bool: return not (q[0] as Node3D).visible); var dark: float = (r.mat.get_shader_parameter("fire") as Vector4).w
+	var e := _elder_new(en, Vector3(-6.0, 0, -6.0), 0.4); var r = e.el; e.alert = true; e.state = "engage"; _elder_run(e, 0.0, 0.0, 1.2); fxn.clear(); var up0: float = r.bore().y; var n0: int = fxn.live(); var d0: int = fxn.dust_live(); r.shot(); var fire: int = fxn.live() - n0; var smoke: int = fxn.dust_live() - d0; var after := 0; var veil := []; var back := 0.0; var kick := 0.0; var lit := 0.0; var shut := -1.0
+	for i in 30:   # (the smoke: puffs in the air, and how much of his face they take from you, straight before him)
+		_elder_run(e, 0.0, 0.0, 1.0 / 60.0); fxn.update(1.0 / 60.0); after = maxi(after, fxn.dust_live() - d0)
+		if i < 12: back = minf(back, r.slide); kick = maxf(kick, r.bore().y - up0); lit = maxf(lit, (r.mat.get_shader_parameter("fire") as Vector4).w)
+		if i == 12: shut = r.slide
+		if i in [9, 29]: veil.push_back(_elder_veil(e, fxn))
+	var cases: int = r.shell.filter(func(q: Array) -> bool: return (q[0] as Node3D).visible).size(); _elder_run(e, 0.0, 0.0, 1.0); var still := absf(r.bore().y - up0); _elder_run(e, 0.0, 0.0, 1.0); var swept: bool = r.shell.all(func(q: Array) -> bool: return not (q[0] as Node3D).visible); var dark: float = (r.mat.get_shader_parameter("fire") as Vector4).w
 	e.dist = 50.0; fxn.clear(); r.shot(); var off_far: int = fxn.live(); e.dist = 6.0; r.phone = true; fxn.clear(); r.shot(); var few: int = fxn.live(); var ph_case: int = r.shell.filter(func(q: Array) -> bool: return (q[0] as Node3D).visible).size(); r.phone = false
-	check(ELDER + "his shot, as the film has it: the slide goes back 4 cm and shuts within a fifth of a second, the pistol kicks up and settles, a ball of fire with sparks and grey smoke before it that lights him, the brass case out over his right side and gone from the ground after; far off none of that is made, on a phone less of it and no case",
-		back < -0.03 and shut > -0.002 and kick > 0.05 and kick < 0.5 and still < 0.02 and fire >= 15 and smoke >= 5 and lit > 0.5 and cases == 1 and swept and dark < 0.01 and off_far == 0 and few > 0 and few * 2 < fire and ph_case == 0, [back, shut, kick, still, fire, smoke, lit, cases, swept, dark, off_far, few, ph_case])
+	check(ELDER + "his shot, as the film has it: the slide goes back 4 cm and shuts within a fifth of a second, the pistol kicks up and settles, a ball of fire with sparks that lights him, then as it goes out a ball of grey smoke that rolls on and opens, his face clear of it half a second after; the brass case out over his right side and gone from the ground after; far off none of that is made, on a phone less of it and no case",
+		back < -0.03 and shut > -0.002 and kick > 0.05 and kick < 0.5 and still < 0.02 and fire >= 15 and smoke == 0 and after >= 14 and veil[0] > 0.3 and veil[1] < 0.2 and lit > 0.5 and cases == 1 and swept and dark < 0.01 and off_far == 0 and few > 0 and few * 2 < fire and ph_case == 0, [back, shut, kick, still, fire, smoke, after, veil, lit, cases, swept, dark, off_far, few, ph_case])
 	# struck: he starts away from it, his head too if it was that; his own shader's glow
 	_elder_run(e, 0.0, 0.0, 1.5); var c0: Vector3 = r.G[ElderArt.B_CHEST].y; var h0: Vector3 = r.G[ElderArt.B_HEAD].z; var ways := []; var hp0: float = e.hp
 	for q: Array in [[Vector3(0.0, 1.3, 0.2), false], [Vector3(0.0, 1.72, 0.15), true]]:
