@@ -28,9 +28,10 @@ var R := RandomNumberGenerator.new()
 var covers: Array[Thing] = []; var wrecks: Array[Thing] = []
 var fires: Array = []                # [x, y, z, power]
 var plan: Array = []                 # (the map's: [x0, z0, x1, z1, what])
+var posts: Array = []                # what he goes round besides, too small for the map: [x, z, r]
 var ground_mat: ShaderMaterial
 var bolt: MeshInstance3D; var _bolt_t := 0.0
-var _fw := PackedFloat32Array(); var _fl := PackedVector4Array()
+var _fl := PackedVector4Array()
 var _t := 0.0; var _storm := 6.0; var _flash := 0.0; var _fdir := Vector3(-0.4, 0.4, -0.8); var _thunder := -1.0; var _rain: MeshInstance3D; var _moon0 := 0.0
 var giant := Vector4.ZERO            # (x, z, how wide, how tall: his dark in the wet road)
 var body: ColossusArt.Body = null    # him, for the fires to light
@@ -61,7 +62,7 @@ func build(w: World, group: Node3D, S: Dictionary) -> void:
 		var mi: MeshInstance3D = (kits[n] as ArtKit).node(RuinsArt.mat(), G, "Ruins_" + n)
 		if not n.begins_with("far"): MoonShadow.caster(mi)
 	kits.clear(); _crates()
-	Phys.index_colliders(); Phys.nav_mask = walkable; Phys.build_nav()
+	Phys.index_colliders(); Phys.nav_mask = walkable; Phys.build_nav(); _paths(); _breakage()
 	w.start = {"x": START.x, "z": START.z, "yaw": 0.0}; w.spawns.clear(); _moon0 = float(S.moon[1])
 
 ## where the dead may walk (what stands in the way apart): not off the edge of the map; and while you are up on the highway, onto
@@ -240,7 +241,8 @@ func _street() -> void:
 		[-26.0, -3.0, 1.45, 0, 1.5], [-37.0, -11.5, 1.75, 0, 0.0], [25.0, -12.5, 1.5, 1, 0.0], [35.0, -5.5, 1.8, 0, 1.6], [13.6, 21.0, 0.05, 0, 0.0], [-13.9, -35.0, 3.2, 0, 0.0]]: _car(q[0], q[1], q[2], q[3], q[4])
 	# two buses, the one across the avenue as if to stop him
 	for q: Array in [[10.4, 20.5, 1.12, "bus0"], [-19.5, -13.0, 1.62, "bus1"]]:
-		var k := ArtKit.new(); RuinsArt.bus(k, R); var t := _thing(k, q[0], q[1], q[2], "bus", q[3]); t.r = 3.6; t.h = 3.0; t.boxes = turned(q[0], q[1], 10.6, 2.5, 3.0, q[2]); covers.push_back(t)
+		var k := ArtKit.new(); var seed0 := R.randi(); var r2 := RandomNumberGenerator.new(); r2.seed = seed0; RuinsArt.bus(k, r2); var t := _thing(k, q[0], q[1], q[2], "bus", q[3]); t.r = 3.6; t.h = 3.0; t.boxes = turned(q[0], q[1], 10.6, 2.5, 3.0, q[2]); covers.push_back(t)
+		var kf := ArtKit.new(); r2.seed = seed0; RuinsArt.bus(kf, r2); RuinsArt.warp(kf, 0, func(v: Vector3) -> Vector3: var q2 := sin(v.z * 1.9 + v.x) * 0.5 + 0.5; return Vector3(v.x * (1.12 + 0.05 * q2), v.y * (0.24 + 0.16 * q2), v.z)); t.flat = kf.mesh()
 	fires.push_back([12.4, 0.9, 21.4, 1.5])
 	# the tanks: they stay where they are
 	for q: Array in [[-5.2, 37.0, PI - 0.06, 0.1, false], [6.4, -3.5, 2.7, -0.7, true], [-24.0, 7.5, 2.2, 0.5, true]]:
@@ -251,12 +253,12 @@ func _roadblock() -> void:
 	var k := kit("line"); var P := RuinsArt.CONC
 	var prof := PackedVector2Array([Vector2(-0.32, 0), Vector2(0.32, 0), Vector2(0.3, 0.08), Vector2(0.12, 0.3), Vector2(0.1, 0.82), Vector2(-0.1, 0.82), Vector2(-0.12, 0.3), Vector2(-0.3, 0.08)])
 	for q: Array in [[-10.0, 41.0, 1.5], [1.4, 41.6, 1.62], [4.7, 41.4, 1.5], [9.6, 40.4, 1.2], [13.8, 40.6, 1.7], [-13.6, 41.4, 1.4], [-3.4, 55.5, 1.57], [3.2, 56.0, 1.5]]:
-		k.paint(Color("93938d"), 0.0, 0.92, P); k.at(Vector3(q[0], 0, q[1]), Vector3(0, q[2], 0)); k.extrude(prof, 2.9, 0.02, 1); k.pop(); turned(q[0], q[1], 2.9, 0.62, 0.82, q[2], "concrete")
+		k.paint(Color("93938d"), 0.0, 0.92, P); k.at(Vector3(q[0], 0, q[1]), Vector3(0, q[2], 0)); k.extrude(prof, 2.9, 0.02, 1); k.pop(); turned(q[0], q[1], 2.9, 0.62, 0.82, q[2], "concrete"); posts.push_back([q[0], q[1], 1.5])
 	k.paint(Color("5e4a3c"), 0.45, 0.75, RuinsArt.STEEL)   # hedgehogs of beam
 	for q: Array in [[-1.6, 35.5], [8.6, 36.0], [2.6, 34.0], [-10.6, 33.0]]:
 		var p := Vector3(q[0], 0.62, q[1]); var a := R.randf() * 3.0
 		for i in 3: var d := Vector3(cos(a + i * TAU / 3.0), 0.82, sin(a + i * TAU / 3.0)).normalized() * 0.95; RampartArt.ibeam(k, p - d, p + d, 0.16, 0.14)
-		box(q[0] - 0.55, 0, q[1] - 0.55, q[0] + 0.55, 1.15, q[1] + 0.55, "metal")
+		box(q[0] - 0.55, 0, q[1] - 0.55, q[0] + 0.55, 1.15, q[1] + 0.55, "metal"); posts.push_back([q[0], q[1], 0.7])
 	for q: Array in [[-3.6, 44.6, 0.2], [3.4, 44.8, -0.25]]:   # two bends of sandbags
 		for j in 5:
 			for i in 9 - (j % 2):
@@ -268,11 +270,11 @@ func _roadblock() -> void:
 func _poles() -> void:
 	var k := kit("poles"); var last: Array = []
 	for q: Array in [[17.2, 45.5, 0.02, -0.06, 0.1], [17.6, 28.0, -0.1, 0.14, 0.0], [17.0, 2.8, 0.13, -0.2, 0.2], [17.4, -19.5, -0.05, 0.22, -0.1], [17.8, -40.0, 0.16, 0.05, 0.1]]:
-		var e := RuinsArt.pole(k, Vector3(q[0], 0, q[1]), 9.4, Vector2(q[2], q[3]), float(q[4]) + PI / 2.0 * 0.0, R, 3); box(q[0] - 0.17, 0, q[1] - 0.17, q[0] + 0.17, 4.0, q[1] + 0.17, "wood")
+		var e := RuinsArt.pole(k, Vector3(q[0], 0, q[1]), 9.4, Vector2(q[2], q[3]), float(q[4]) + PI / 2.0 * 0.0, R, 3); box(q[0] - 0.17, 0, q[1] - 0.17, q[0] + 0.17, 4.0, q[1] + 0.17, "wood"); posts.push_back([q[0], q[1], 0.3])
 		if not last.is_empty():   # (two of the wires still hang from pole to pole)
 			for i: int in [1, 6]: var a: Vector3 = last[i]; var b: Vector3 = e[i]; k.tube(ArtKit.bezier(a, a.lerp(b, 0.33) - Vector3(0, 2.6, 0), a.lerp(b, 0.66) - Vector3(0, 2.6, 0), b, 12), 0.013, 3, false)
 		last = e
-	for q: Array in [[-12.6, 43.0, 1.0, 0.02], [-12.4, 21.0, 1.0, 0.12], [-12.8, -20.5, 1.0, -0.2], [-12.5, -43.0, 1.0, 0.05]]: RuinsArt.lamp(k, Vector3(q[0], 0, q[1]), 8.2, [q[2]], q[3]); box(q[0] - 0.14, 0, q[1] - 0.14, q[0] + 0.14, 4.0, q[1] + 0.14, "metal")
+	for q: Array in [[-12.6, 43.0, 1.0, 0.02], [-12.4, 21.0, 1.0, 0.12], [-12.8, -20.5, 1.0, -0.2], [-12.5, -43.0, 1.0, 0.05]]: RuinsArt.lamp(k, Vector3(q[0], 0, q[1]), 8.2, [q[2]], q[3]); box(q[0] - 0.14, 0, q[1] - 0.14, q[0] + 0.14, 4.0, q[1] + 0.14, "metal"); posts.push_back([q[0], q[1], 0.3])
 
 ## paper, boards and scraps lying about in the wet (the video's street)
 func _litter() -> void:
@@ -308,7 +310,7 @@ func _far() -> void:
 # ---------------- fire, smoke, rain ----------------
 func _burn(S: Dictionary) -> void:
 	fires.append_array([[-4.0, 0.3, -53.0, 2.4], [52.0, 1.8, -6.0, 2.0]])
-	var fl: Array = []; var sm: Array = []; var fr := RandomNumberGenerator.new(); fr.seed = 99; var ph: bool = enemies != null and enemies.phone
+	var fl: Array = []; var sm: Array = []; var fr := RandomNumberGenerator.new(); fr.seed = 99; var ph: bool = not world.use_ao
 	for f: Array in fires:
 		var x: float = f[0]; var y: float = f[1]; var z: float = f[2]; var p: float = f[3]
 		for i in int(3 + p * 2.6): var s := fr.randf_range(0.7, 1.25) * p; fl.push_back([x + fr.randf_range(-0.55, 0.55) * p, y - 0.15, z + fr.randf_range(-0.55, 0.55) * p, s * 1.05, s * 1.7, fr.randf()])
@@ -317,8 +319,7 @@ func _burn(S: Dictionary) -> void:
 		for i in n: sm.push_back([x + fr.randf_range(-0.4, 0.4), y + p * 1.0, z + fr.randf_range(-0.4, 0.4), 1.7 * p, 1.7 * p, (i + fr.randf() * 0.5) / n])
 		world.lamps.push_back({"x": x, "y": y + 0.9 + p * 0.4, "z": z})
 	world.fire_mats = [RuinsArt.cards(G, sm, RuinsArt.SMOKE, {"rise": 24.0, "life": 11.0, "spread": 1.6, "wind": Vector2(11.0, 5.0), "grow": 3.4}, 2, S), RuinsArt.cards(G, fl, RuinsArt.FLAME, {}, 3, S)]
-	_fw.resize(RuinsArt.FIRES); _fl.resize(RuinsArt.FIRES)
-	for i in RuinsArt.FIRES: _fw[i] = 1.0; _fl[i] = Vector4.ZERO
+	_fl.resize(RuinsArt.FIRES)
 	var roof := PackedVector4Array([Vector4(DX0, DZ0, DX1, RAMP0), Vector4(DX0, RAMP1 + 1.5, DX1, HALF), Vector4(41.5, 6.0, 59.9, 29.0), Vector4.ZERO]); var ry := PackedFloat32Array([DECK, DECK, 3.4, 0.0])
 	_rain = RuinsArt.air(500 if ph else 1500, {"roof": roof, "roof_y": ry}, false, 5); _rain.name = "Rain"; G.add_child(_rain)
 	var sp := RuinsArt.air(60 if ph else 170, {"box": Vector3(38, 16, 38), "vel": Vector3(2.4, 0.7, 1.1), "wide": 0.022, "col": Color(1.0, 0.36, 0.08, 1.0), "swirl": 0.7}, true, 6); sp.name = "Sparks"; G.add_child(sp)
@@ -329,9 +330,148 @@ func _crates() -> void:
 	var list := CRATES.duplicate(); var i := [0]
 	world._place_crates(G, list.size(), func() -> Array: var q: Array = list[i[0] % list.size()]; i[0] += 1; return [q[0], q[1], DECK if q[2] else 0.0], func(_x: float, _z: float, _y: float) -> bool: return i[0] <= list.size(), true)
 
+## the giant at the crossing, a heap of the dead till you come (Colossus), and those of them that stand about him
+func populate(put: Callable, B: Dictionary) -> void:
+	var o := B.duplicate(); o.boss = true; o.yaw = 0.0; var e: Enemies.Foe = put.call(B.type, {"x": HEAP.x, "z": HEAP.y}, o)
+	if e != null: e.big.join(self)
+const HEAP := Vector2(0.0, 2.0)
+
+# ---------------- what he breaks ----------------
+var _rubble: Array = []; var _falling: Array = []; var _holes: Array = []; var _hole_mesh: Array = []; var _lump_mesh: Array = []   # (the shapes, made as the city is; what is coming down; the holes his fists have left)
+var broken := 0
+func _breakage() -> void:
+	var r2 := RandomNumberGenerator.new(); r2.seed = 2230
+	for i in 2: var k := ArtKit.new(); RuinsArt.heap(k, 0, 0, 2.7, 0.62, r2, 34, 0.0, 0.62); _rubble.push_back(k.mesh())
+	for i in 3: var k := ArtKit.new(); RuinsArt.crater(k, r2, 1.7); _hole_mesh.push_back(k.mesh())
+	for i in 2: var k := ArtKit.new(); RuinsArt.lump(k, r2); _lump_mesh.push_back(k.mesh())
+func piece(m: ArrayMesh, at: Vector3, yaw := 0.0, sc := 1.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = RuinsArt.mat(true); mi.position = at; mi.rotation.y = yaw; mi.scale = Vector3.ONE * sc; G.add_child(mi); MoonShadow.caster(mi); return mi
+func _open(t: Thing) -> void:
+	var a := Vector2(INF, INF); var b := Vector2(-INF, -INF)
+	for q: Phys.Box in t.boxes: Phys.remove_collider(q); a = a.min(Vector2(q.minx, q.minz)); b = b.max(Vector2(q.maxx, q.maxz))
+	t.boxes = []
+	if a.x < b.x: Phys.nav_patch(a.x, a.y, b.x, b.y); _paths_patch(a, b)
+	if t.fire >= 0: (fires[t.fire] as Array)[3] = 0.0; _fire_out(t.fire)
+var _out := PackedVector3Array()   # (the fires that have gone out with the car they burned in: x, z, how wide)
+func _fire_out(i: int) -> void:
+	_out.push_back(Vector3(fires[i][0], fires[i][2], 1.9)); var l := _out.duplicate(); l.resize(8)
+	for m: ShaderMaterial in world.fire_mats: m.set_shader_parameter("spent", l)
+## a wall left to hide behind (or a bus) struck by him, or trodden on: down it goes the way `dir` has it, and lies there
+func smash(t: Thing, dir := Vector3.ZERO) -> bool:
+	if t.gone: return false
+	t.gone = true; broken += 1; _open(t); var d := Vector3(dir.x, 0, dir.z)
+	if t.flat != null: _flatten(t); return true
+	_falling.push_back([t.node, 0.0, (d.normalized() if d.length() > 0.1 else Basis(Vector3.UP, t.yaw).z), t.node.transform])
+	var rb := piece(_rubble[broken % _rubble.size()], t.at + Vector3(0, -0.5, 0), t.yaw, t.r / 2.6); _falling.push_back([rb, 0.0, Vector3.ZERO, rb.transform]); _dust(t.at, t.r, 16); Snd.play("cl_debris", 1.0, t.at)
+	if fx != null: fx.chunks(t.at + Vector3(0, 1.4, 0), 9, 0.34, "stone")
+	return true
+## a car trodden flat (or a bus)
+func crush(t: Thing) -> bool:
+	if t.gone: return false
+	t.gone = true; broken += 1; _open(t); _flatten(t); return true
+func _flatten(t: Thing) -> void:
+	t.node.mesh = t.flat; _dust(t.at, t.r * 0.7, 6); Snd.play("cl_car", 1.0, t.at)
+	if fx != null: fx.sparks(t.at + Vector3(0, 0.7, 0), 14, [1.0, 0.7, 0.35], 5.0); fx.chunks(t.at + Vector3(0, 0.8, 0), 8, 0.2, "metal")
+## everything of his within r of a blow of his
+func break_at(at: Vector3, r: float, dir := Vector3.ZERO) -> int:
+	var k := 0
+	for t in covers:
+		if not t.gone and Vector2(t.at.x - at.x, t.at.z - at.z).length() < r + t.r * 0.62 and smash(t, dir if dir != Vector3.ZERO else t.at - at): k += 1
+	for t in wrecks:
+		if not t.gone and at.y < 4.0 and Vector2(t.at.x - at.x, t.at.z - at.z).length() < r + 1.1 and crush(t): k += 1
+	return k
+## a car he takes up: out of the way, its node his to carry
+func take(t: Thing) -> MeshInstance3D: t.gone = true; _open(t); return t.node
+## the hole a blow of his leaves (the oldest goes when there are too many)
+func hole(at: Vector3, r: float) -> void:
+	if _hole_mesh.is_empty(): return
+	_holes.push_back(piece(_hole_mesh[broken % 3], at, randf_like(at) * TAU, r / 1.7)); broken += 1
+	if _holes.size() > 14: (_holes.pop_front() as Node).queue_free()
+static func randf_like(p: Vector3) -> float: return fposmod(p.x * 12.9898 + p.z * 78.233, 1.0)
+func lump() -> MeshInstance3D: return piece(_lump_mesh[broken % 2], Vector3(0, -20, 0))
+func _dust(at: Vector3, r: float, n: int) -> void:
+	if fx == null: return
+	for i in n: var a := TAU * i / n; var o := Vector3(cos(a), 0.0, sin(a)); fx.dust(at + o * r * 0.6 + Vector3(0, 0.5, 0), o * (1.6 + r * 0.5) + Vector3(0, 1.1, 0), 2.2, 1.2, 3.6 + r * 0.4, Color(0.34, 0.335, 0.32, 0.42), a * 3.0)
+func _come_down(dt: float) -> void:
+	for i in range(_falling.size() - 1, -1, -1):
+		var f: Array = _falling[i]; f[1] += dt; var nd: Node3D = f[0]; var t: float = f[1]; var x: Transform3D = f[3]
+		if not is_instance_valid(nd): _falling.remove_at(i); continue
+		if f[2] == Vector3.ZERO:   # (the heap it leaves comes up through the dust)
+			nd.position.y = x.origin.y + 0.5 * smoothstep(0.1, 0.55, t)
+			if t > 0.6: _falling.remove_at(i)
+			continue
+		var k := minf(1.0, t / 0.62); var ax := Vector3.UP.cross(f[2]).normalized(); nd.transform = Transform3D(Basis(ax, k * k * 1.35) * x.basis, x.origin + (f[2] as Vector3) * (k * 0.5) - Vector3(0, k * k * 0.35 + maxf(0.0, t - 0.62) * 2.2, 0))
+		if t > 1.5: nd.visible = false; _falling.remove_at(i)
+
+# ---------------- ways ----------------
+var _his: AStarGrid2D = null; var _theirs: AStarGrid2D = null   # (his, 2 m a square, round only what he cannot break; the dead's, 1 m)
+const HX := -44.0; const HZ := -48.0; const HNX := 42; const HNZ := 48
+func _paths() -> void:
+	_his = AStarGrid2D.new(); _his.region = Rect2i(0, 0, HNX, HNZ); _his.cell_size = Vector2(2, 2); _his.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; _his.update()
+	var stops: Array = []   # [x0, z0, x1, z1, how far his middle keeps from it]
+	for q: Array in plan:
+		match str(q[4]):
+			"deck", "ramp": stops.push_back([q[0], q[1], q[2], q[3], 3.6])
+			"shell", "open": stops.push_back([q[0], q[1], q[2], q[3], 3.6])
+			"tank", "heap": stops.push_back([q[0], q[1], q[2], q[3], 2.3])
+			"pier": stops.push_back([q[0], q[1], q[2], q[3], 3.0])
+	for q: Array in posts: stops.push_back([q[0] - q[2], q[1] - q[2], q[0] + q[2], q[1] + q[2], 2.1])
+	for i in HNX:
+		for j in HNZ:
+			var x := HX + i * 2.0 + 1.0; var z := HZ + j * 2.0 + 1.0; var no := not ROAM.has_point(Vector2(x, z))
+			if not no:
+				for q: Array in stops:
+					var m: float = q[4]
+					if x > q[0] - m and x < q[2] + m and z > q[1] - m and z < q[3] + m: no = true; break
+			if no: _his.set_point_solid(Vector2i(i, j), true)
+	_theirs = AStarGrid2D.new(); _theirs.region = Rect2i(0, 0, Phys.nav_n, Phys.nav_n); _theirs.cell_size = Vector2(Phys.nav_cs, Phys.nav_cs); _theirs.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; _theirs.update()
+	for j in Phys.nav_n:
+		for i in Phys.nav_n:
+			if Phys.nav_blocked[j * Phys.nav_n + i]: _theirs.set_point_solid(Vector2i(i, j), true)
+func _paths_patch(a: Vector2, b: Vector2) -> void:
+	if _theirs == null: return
+	for j in range(Phys.nav_i(a.y - 1.5), Phys.nav_i(b.y + 1.5) + 1):
+		for i in range(Phys.nav_i(a.x - 1.5), Phys.nav_i(b.x + 1.5) + 1): _theirs.set_point_solid(Vector2i(i, j), Phys.nav_blocked[j * Phys.nav_n + i] != 0)
+static func _cell(p: Vector3) -> Vector2i: return Vector2i(clampi(floori((p.x - HX) * 0.5), 0, HNX - 1), clampi(floori((p.z - HZ) * 0.5), 0, HNZ - 1))
+## whether he can stand there; whether the straight way from there to there is free for him
+func free_for_him(p: Vector3) -> bool: return not _his.is_point_solid(_cell(p))
+func straight(a: Vector3, b: Vector3) -> bool:
+	var n := int(ceilf(Vector2(b.x - a.x, b.z - a.z).length()))
+	for i in n + 1:
+		if _his.is_point_solid(_cell(a.lerp(b, float(i) / maxf(1.0, n)))): return false
+	return true
+static func _mid(c: Vector2i) -> Vector3: return Vector3(HX + c.x * 2.0 + 1.0, 0.0, HZ + c.y * 2.0 + 1.0)
+## the open square nearest to there
+func _near_open(c: Vector2i) -> Vector2i:
+	if not _his.is_point_solid(c): return c
+	var best := c; var bd := 1e9
+	for i in HNX:
+		for j in HNZ:
+			var d := Vector2(i - c.x, j - c.y).length_squared()
+			if d < bd and not _his.is_point_solid(Vector2i(i, j)): bd = d; best = Vector2i(i, j)
+	return best
+## where he heads next on his way from a to b: b itself if nothing is in between, or as far along the way round as he sees
+func way(a: Vector3, b: Vector3) -> Vector3:
+	var ca := _cell(a); var cb := _near_open(_cell(b)); var end := b if cb == _cell(b) else _mid(cb)
+	if _his.is_point_solid(ca): return _mid(_near_open(ca))
+	if straight(a, end): return end
+	var l: Array[Vector2i] = _his.get_id_path(ca, cb, true)
+	if l.size() < 2: return a
+	var out := _mid(l[1])
+	for i in range(2, mini(l.size(), 12)):
+		if not straight(a, _mid(l[i])): break
+		out = _mid(l[i])
+	return out
+## the way for one of the dead from a to b, square by square (empty: none)
+func trail(a: Vector3, b: Vector3) -> PackedVector2Array:
+	var n := Phys.nav_n - 1; var ca := Vector2i(clampi(Phys.nav_i(a.x), 0, n), clampi(Phys.nav_i(a.z), 0, n)); var cb := Vector2i(clampi(Phys.nav_i(b.x), 0, n), clampi(Phys.nav_i(b.z), 0, n)); var out := PackedVector2Array()
+	if _theirs.is_point_solid(ca): return out
+	for c: Vector2i in _theirs.get_id_path(ca, cb, true): out.push_back(Vector2((c.x + 0.5) * Phys.nav_cs - Phys.nav_off, (c.y + 0.5) * Phys.nav_cs - Phys.nav_off))
+	return out
+
 # ---------------- as it goes ----------------
 func update(dt: float) -> void:
-	_t += dt; var d := player != null and on_deck(player.pos)
+	_t += dt; _come_down(dt); var d := player != null and on_deck(player.pos)
 	if d != up_there:   # up onto the highway, or down off it: the way after you is another
 		up_there = d; Phys.nav_patch(DX1 - 1.0, -HALF, DX1 + 1.0, RAMP1)
 	show_weather(dt)

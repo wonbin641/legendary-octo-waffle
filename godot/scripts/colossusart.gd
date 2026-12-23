@@ -174,7 +174,7 @@ static func folk_shader(k: String) -> Shader:
 ## his three meshes on a rig of bones (ColossusRig), and what casts his shadow
 class Body:
 	var g: Node3D; var rig: ColossusRig; var part := {}; var mats := {}; var stand: MeshInstance3D = null; var phone := false; var lod := -1; var tick := 0
-	var gone := {"h": PackedFloat32Array(), "a": PackedFloat32Array()}; var _gone := {"h": PackedVector4Array(), "a": PackedVector4Array()}; var _going := {"h": {}, "a": {}}; var _new := {"h": false, "a": false}
+	var gone := {"h": PackedFloat32Array(), "a": PackedFloat32Array()}; var _gone := {"h": PackedVector4Array(), "a": PackedVector4Array()}; var _going := {"h": {}, "a": {}}; var _new := {"h": false, "a": false}; var _back := {"h": {}, "a": {}}; var _tr := Vector3.ZERO
 	var flash := 0.0; var _fl := -1.0; var heat := 1.0; var heed := 1.0; var dist := 20.0; var casts := true
 	func _init(parent: Node3D, on_phone: bool) -> void:
 		phone = on_phone; g = parent; rig = ColossusRig.new(); rig.phone = phone; var box := AABB(Vector3(-10.0, -1.5, -10.0), Vector3(20.0, 17.0, 24.0))
@@ -183,7 +183,7 @@ class Body:
 			m.set_shader_parameter("skin_tex", ColossusArt.picture("skin" if k == "f" else "folk", phone)); m.set_shader_parameter("bump_tex", ColossusArt.picture("bump" if k == "f" else "folkbump", phone)); m.set_shader_parameter("grain_tex", ColossusArt.picture("grain", phone))
 			if k != "f":
 				m.set_shader_parameter("table", ColossusArt.table(k)); var l := ColossusArt.library(k); l.resize(24); m.set_shader_parameter("lib", l)
-				(gone[k] as PackedFloat32Array).resize(FOLK[k]); (_gone[k] as PackedVector4Array).resize(50); m.set_shader_parameter("gone", _gone[k])
+				var g1 := PackedFloat32Array(); g1.resize(FOLK[k]); gone[k] = g1; var g4 := PackedVector4Array(); g4.resize(50); _gone[k] = g4; m.set_shader_parameter("gone", g4)   # (made here and put in: one resized where it lies in a dictionary is a copy)
 			var mi := MeshInstance3D.new(); mi.name = {"f": "Flesh", "h": "Heads", "a": "Arms"}[k]; mi.material_override = m; mi.custom_aabb = box; mi.set_meta("body", true); part[k] = mi; g.add_child(mi)
 			if Gfx.fplus: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		stand = MeshInstance3D.new(); stand.name = "Shade"; stand.mesh = ColossusArt.mesh("f", 2); stand.material_override = mats.f; stand.custom_aabb = box; stand.visible = false; g.add_child(stand)
@@ -203,6 +203,7 @@ class Body:
 		for k: String in ["f", "h", "a"]:
 			if (part[k] as MeshInstance3D).get_layer_mask_value(MoonShadow.CASTER): (part[k] as MeshInstance3D).set_layer_mask_value(MoonShadow.CASTER, false)
 		flash = maxf(0.0, flash - dt); var fl := 1.0 if flash > 0.0 else 0.0
+		_tr = _tr.lerp((Basis(Vector3.UP, -rig.yaw) * rig.vel * (-0.11 / rig.size)).limit_length(0.55), 1.0 - exp(-dt * 5.0)); (mats.f as ShaderMaterial).set_shader_parameter("trail", _tr)   # (his threads and rags hang back as he goes)
 		for k: String in mats:
 			var m: ShaderMaterial = mats[k]; m.set_shader_parameter("bones", rig.rows); m.set_shader_parameter("roar", rig.roar * (rig.roar_k if k != "f" else 1.0)); m.set_shader_parameter("clock", rig.clock)
 			if fl != _fl: m.set_shader_parameter("flash", fl)
@@ -212,10 +213,20 @@ class Body:
 			for i: int in go.keys():
 				var v := minf(1.0, float(go[i]) + dt / 0.09); go[i] = v; gone[k][i] = v; _off(k, i, v)
 				if v >= 1.0: go.erase(i)
+			var bk: Dictionary = _back[k]
+			for i: int in bk.keys():
+				var v := maxf(0.0, float(bk[i]) - dt / 2.4); bk[i] = v; gone[k][i] = v; _off(k, i, v)
+				if v <= 0.0: bk.erase(i)
 			if _new[k]: _new[k] = false; m.set_shader_parameter("gone", _gone[k])
 		_fl = fl
 	func _off(k: String, i: int, v: float) -> void: var q: Vector4 = _gone[k][i / 4]; q[i % 4] = v; _gone[k][i / 4] = q; _new[k] = true
 	## a head or an arm of his is off
 	func lose(k: String, i: int) -> bool:
-		if float(gone[k][i]) > 0.0 or (_going[k] as Dictionary).has(i): return false
+		if (_going[k] as Dictionary).has(i): return false
+		if (_back[k] as Dictionary).has(i): _going[k][i] = _back[k][i]; (_back[k] as Dictionary).erase(i); return true
+		if float(gone[k][i]) > 0.0: return false
 		_going[k][i] = 0.0; return true
+	## and grows again (he has eaten)
+	func regrow(k: String, i: int) -> bool:
+		if float(gone[k][i]) < 1.0 or (_back[k] as Dictionary).has(i): return false
+		_back[k][i] = 1.0; return true

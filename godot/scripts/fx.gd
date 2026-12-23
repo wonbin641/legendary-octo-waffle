@@ -726,9 +726,15 @@ func chunks(p: Vector3, n: int, size: float, kind: String) -> void:
 		_metal_mat = StandardMaterial3D.new(); _metal_mat.albedo_color = World.lin("6a7280"); _metal_mat.roughness = 0.5; _metal_mat.metallic = 0.6
 	for i in n:
 		if _debris.size() >= 48: var old: Array = _debris.pop_front(); (old[0] as Node3D).queue_free()
-		var m := MeshInstance3D.new(); var b := BoxMesh.new(); m.mesh = b; m.material_override = _wood_mat if kind == "wood" else _metal_mat
+		var m := MeshInstance3D.new(); var b := BoxMesh.new(); m.mesh = b; m.material_override = _wood_mat if kind == "wood" else (_stone() if kind == "stone" else _metal_mat)
 		var s := size * randf_range(0.5, 1.2); m.scale = Vector3(s, s * randf_range(0.4, 1.0), s * randf_range(0.6, 1.4)); m.position = p + Vector3(randf_range(-0.3, 0.3), randf_range(-0.2, 0.3), randf_range(-0.3, 0.3)); add_child(m)
 		_debris.push_back([m, Vector3(randf_range(-4, 4), randf_range(3, 8), randf_range(-4, 4)), Vector3(randf_range(-10, 10), randf_range(-10, 10), randf_range(-10, 10)), randf_range(2.5, 4.0)])
+
+## (stage 2-2: broken concrete, (다음 버전))
+var _stone_mat: StandardMaterial3D = null
+func _stone() -> StandardMaterial3D:
+	if _stone_mat == null: _stone_mat = StandardMaterial3D.new(); _stone_mat.albedo_color = World.lin("77736b"); _stone_mat.roughness = 0.95
+	return _stone_mat
 
 ## dust or smoke (FX.puff): soft grey specks that drift up, grow and fade
 ## (seen false: nothing drawn, only the same random numbers used up: a rhino throws up dust of its own now, 1.98.0, and its

@@ -41,6 +41,7 @@ const C_GUTS := Color("e6a2a6"); const C_GUTS_DK := Color("a8485a")
 ## each zombie's own shade of its rags and its rot, by the old body's colours (Enemies.RAGS and ROT, drawn as before)
 const SHIRT_TINT := [Vector3(1.0, 1.0, 1.0), Vector3(0.82, 0.92, 1.05), Vector3(0.7, 0.72, 0.78), Vector3(1.15, 1.1, 1.0), Vector3(0.78, 0.86, 0.92)]
 const SKIN_TINT := [Vector3(1.0, 1.0, 1.0), Vector3(0.9, 1.0, 0.82), Vector3(1.06, 0.96, 1.12), Vector3(0.84, 0.9, 0.78)]
+const CITY_SKIN := Vector3(0.86, 0.35, 9.6)   # (2-2's, in the storm over the city: long dead and grey, as in the owner's film, (다음 버전))
 const DAY_SKIN := Vector3(0.6, 0.48, 1.9)   # over it by day (2-1's horde, (다음 버전)): the drawing's lime is made for the village's night, and glares under a grey sky
 
 # ---- the head: the skull, face and jaw as one surface round its middle ----
@@ -1116,6 +1117,7 @@ class Rig:
 	# lies, where its hands hold (world), and the turn from what it was at before (from, mix: 1 down to 0 in mix_t s)
 	var shirt := 0; var tone := 0; var pants := 1.0; var act := 0; var act_k := 0.0; var sty := 0.0; var lie_v := 0; var hold_l := Vector3.ZERO; var hold_r := Vector3.ZERO
 	var from: Array[Vector3] = []; var from_hip := Vector3.ZERO; var mix := 0.0; var mix_t := 0.25
+	var yell := 0.0   # howling with the giant, this long yet (stage 2-2, (다음 버전)): its head thrown back, its mouth wide
 
 	func setup() -> void:
 		for b in ZombieArt.NB: rot.push_back(Vector3.ZERO); g.push_back(Transform3D.IDENTITY)
@@ -1154,7 +1156,7 @@ class Rig:
 		var lw := want_lod()
 		if lw != lod: lod = lw; mi.mesh = ZombieArt.meshes()[lod] if lod < 3 else ZombieArt.crowd(); mat.set_shader_parameter("near", 1.0 if lod == 0 else 0.0)
 		var every := 1 if lod == 0 else (2 if lod == 1 else 4)
-		if e.mob != null: every = lod + 1 if act != ZombieArt.IDLE else 8   # (the horde runs and climbs: its far ones oftener than those who shamble)
+		if e.mob != null or e.herd != null: every = lod + 1 if act != ZombieArt.IDLE else 8   # (the horde runs and climbs: its far ones oftener than those who shamble)
 		if tick % every != 0: return
 		var to: Vector3 = (e.pos as Vector3) - cam.origin
 		if to.dot(-cam.basis.z) < -3.0 and to.length_squared() > 16.0: return   # (behind you: it waits, its time kept)
@@ -1167,12 +1169,12 @@ class Rig:
 		for k in n:
 			for i in sx.size():
 				sv[i] += (-SK[i] * sx[i] - SD[i] * sv[i]) * h; sx[i] += sv[i] * h
-		kick = maxf(0.0, kick - dt * 4.0); blown = maxf(0.0, blown - dt * 1.7); grunt = maxf(0.0, grunt - dt); moan = maxf(0.0, moan - dt)
+		yell = maxf(0.0, yell - dt); kick = maxf(0.0, kick - dt * 4.0); blown = maxf(0.0, blown - dt * 1.7); grunt = maxf(0.0, grunt - dt); moan = maxf(0.0, moan - dt)
 
 	## every bone's turn for this moment: the old pivots' (the walk, the arms out, the stoop, the lunge), and on top of them
 	## the knees and feet, the head's look, the jaw, the hits' twitches, the guts held, lying down, limp in death
 	func _pose(dt: float, cam: Vector3) -> void:
-		if e.mob != null: _horde(dt, cam); return
+		if e.mob != null or (e.herd != null and e.herd.wild): _horde(dt, cam); return   # (the horde at the wall; the dead that run round the giant)
 		var p: Vector3 = e.pos
 		spd = lerpf(spd, Vector2(p.x - last.x, p.z - last.z).length() / maxf(dt, 0.001), 1.0 - exp(-dt * 8.0)); last = p
 		var amp := clampf(spd / 1.8, 0.0, 1.0)
@@ -1191,6 +1193,7 @@ class Rig:
 		if moan > 0.0: jaw += 0.32 * sin(PI * clampf(1.0 - moan / 1.4, 0.0, 1.0)) * (0.85 + 0.15 * sin(clock * 23.0))
 		if st == "lunge": jaw = 0.6
 		elif st == "dash" or st == "charge" or st == "windup": jaw = 0.55 + 0.05 * sin(clock * 30.0)
+		if yell > 0.0: jaw = 0.62 + 0.05 * sin(clock * 31.0)
 		var bl := blown * blown * (3.0 - 2.0 * blown)
 		hip = Vector3(0.0, -0.02 * amp * (1.0 - cos(2.0 * w)) * 0.5 + 0.06 * bl * sin(PI * blown), 0.0)
 		rot[ZombieArt.HIPS] = Vector3(0.0, 0.06 * sl * amp, 0.045 * sl * amp + limp * 0.04 * amp)
@@ -1200,6 +1203,7 @@ class Rig:
 		rot[ZombieArt.NECK] = Vector3(0.14 - bend * 0.25, look * 0.35, -ul.z * 0.3)
 		rot[ZombieArt.HEAD] = Vector3(-bend * 0.55 - 0.08 + sx[3] + 0.05 * sin(w * 2.0) * amp - 0.4 * bl, look * 0.65, tilt + sx[4] - (rot[1].z + rot[2].z) * 0.5)
 		rot[ZombieArt.JAW] = Vector3(clampf(jaw, 0.0, 0.7), 0.0, 0.0)
+		if yell > 0.0: var yk := minf(1.0, yell * 3.0); rot[ZombieArt.NECK].x -= 0.35 * yk; rot[ZombieArt.HEAD].x -= 0.45 * yk
 		var rl := clampf(-al.x / 1.4, 0.0, 1.0); var rr := clampf(-ar.x / 1.4, 0.0, 1.0)
 		rot[ZombieArt.UA_L] = Vector3(al.x + sx[5] - 1.4 * bl, al.y, al.z + sx[6] - 0.5 * bl)
 		rot[ZombieArt.UA_R] = Vector3(ar.x + sx[7] - 1.4 * bl, ar.y, ar.z + sx[8] + 0.5 * bl)
@@ -1251,8 +1255,8 @@ class Rig:
 		if mix > 0.0: _blend(dt)   # (one of the horde just over the wall: out of what it was at there)
 
 	## its clothes, one of the two hundred's, and its skin by day ((다음 버전))
-	func dress(a: int, b: int, pale: float) -> void:
-		tint = ZombieArt.SKIN_TINT[tone] * ZombieArt.DAY_SKIN; mat.set_shader_parameter("skin_tint", tint)
+	func dress(a: int, b: int, pale: float, skin := ZombieArt.DAY_SKIN) -> void:
+		tint = ZombieArt.SKIN_TINT[tone] * skin; mat.set_shader_parameter("skin_tint", tint)
 		shirt = a; pants = b + pale * 0.5; mat.set_shader_parameter("shirt_tint", ZombieArt.dye(ZombieArt.C_SHIRT, ZombieArt.SHIRTS[a])); mat.set_shader_parameter("pants_tint", ZombieArt.dye(ZombieArt.C_PANTS, ZombieArt.TROUSERS[b]) * pale)
 
 	## what one of the horde is at now ((다음 버전)): from how it was, over t s
@@ -1346,6 +1350,7 @@ class Rig:
 				rot[0] = Vector3(0.0, 0.05 * s, 0.03 * s); rot[1] = Vector3(0.16, -0.04 * s, 0.03 * s); rot[2] = Vector3(0.18, 0.05 * s, -0.02 * s)
 				rot[6] = Vector3(-0.2 + 0.08 * s, 0.0, -0.08); rot[9] = Vector3(-0.12 - 0.08 * s, 0.0, 0.08); rot[7] = Vector3(-0.25, 0.0, 0.0); rot[10] = Vector3(-0.35, 0.0, 0.0); rot[8] = Vector3(0.1, 0.0, 0.0); rot[11] = Vector3(0.1, 0.0, 0.0)
 				rot[12] = Vector3(-0.06, 0.0, -0.05); rot[15] = Vector3(0.05, 0.0, 0.06); rot[13] = Vector3(0.12, 0.0, 0.0); rot[16] = Vector3(0.08, 0.0, 0.0); rot[14] = Vector3(-0.06, 0.0, 0.0); rot[17] = Vector3(-0.12, 0.0, 0.0)
+		if yell > 0.0: jaw = 0.62 + 0.05 * sin(c * 31.0); up += 0.7 * minf(1.0, yell * 3.0)
 		if act != ZombieArt.LIE:
 			rot[3] = Vector3(-up * 0.4, look * 0.4, 0.0); rot[4] = Vector3(-up * 0.6 + 0.07 * q, look * 0.6, tilt); rot[5] = Vector3(clampf(jaw, 0.0, 0.7), 0.0, 0.0)
 		# the hits' twitches
@@ -1391,7 +1396,7 @@ class Rig:
 			var bs := gb.basis; var o := gb.origin - bs * rest; var k := b * 3
 			rows[k] = Vector4(bs.x.x, bs.y.x, bs.z.x, o.x); rows[k + 1] = Vector4(bs.x.y, bs.y.y, bs.z.y, o.y); rows[k + 2] = Vector4(bs.x.z, bs.y.z, bs.z.z, o.z)
 		mat.set_shader_parameter("bones", rows)
-		if e != null and e.mob != null: balls()
+		if e != null and (e.mob != null or (e.herd != null and e.herd.wild)): balls()
 
 	## a shot has struck it (Enemies.damage): the wound, its twitch, a grunt, the blood and the bits
 	func hit(at: Vector3, dir: Vector3, weak: bool, dmg: float, fx) -> void:

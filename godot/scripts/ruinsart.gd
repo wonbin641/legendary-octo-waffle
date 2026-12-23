@@ -298,7 +298,7 @@ shader_type spatial;
 %s
 render_mode unshaded, %s, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, skip_vertex_transform;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
-uniform float ft; uniform float rise = 0.0; uniform float life = 1.0; uniform float spread = 0.0; uniform vec2 wind = vec2(0.0); uniform float grow = 0.0; uniform float fogD; uniform float exposure = 1.0; uniform vec3 air = vec3(0.3);
+uniform float ft; uniform float rise = 0.0; uniform float life = 1.0; uniform float spread = 0.0; uniform vec2 wind = vec2(0.0); uniform float grow = 0.0; uniform float fogD; uniform float exposure = 1.0; uniform vec3 air = vec3(0.3); uniform vec3 spent[8];
 varying vec2 vUv; varying float vSeed; varying float vK; varying float vFog;
 %s
 %s
@@ -308,6 +308,7 @@ void vertex() {
 	vec3 p = VERTEX + vec3(sin(vSeed * 41.0 + ft * 0.31) * spread * k + wind.x * g, k * rise, cos(vSeed * 23.0 + ft * 0.27) * spread * k + wind.y * g);
 	vec4 mv = MODELVIEW_MATRIX * vec4(p, 1.0); vec2 c = (UV - 0.5) * CUSTOM0.xy * (1.0 + grow * k);
 	if (rise > 0.0) { float a = vSeed * 6.28 + ft * 0.05 * (vSeed - 0.5); c = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * c; } else { c.y += CUSTOM0.y * 0.5; }
+	for (int i = 0; i < 8; i++) { if (distance(VERTEX.xz, spent[i].xy) < spent[i].z) c = vec2(0.0); }   // (out: its car taken up, or trodden flat)
 	mv.xy += c; vFog = exp(-pow(fogD * length(mv.xyz), 2.0)); VERTEX = mv.xyz;
 }
 %s
@@ -394,6 +395,72 @@ static func air(n: int, opts: Dictionary, add: bool, order: int) -> MeshInstance
 	for k: String in opts: m.set_shader_parameter(k, opts[k])
 	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 500, 800)); mi.layers = 1 << (Gfx.MAIN_ONLY - 1)
 	return mi
+
+# ---------------- what he does to the road ----------------
+## the road heaving up in a ring as the blow runs out through it: slabs of it, each lifted, tipped outward and let down again as
+## the ring goes by (ring: how far out it is, amp: how high it stands, 0 all of it under the road)
+const WAVES := 96
+const WAVE := """
+shader_type spatial;
+render_mode cull_back, diffuse_burley, specular_schlick_ggx, fog_disabled;
+uniform float ring = 1.0; uniform float amp = 1.0; uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+varying float top;
+%s
+vec3 lin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c)); }
+void vertex() {
+	float a = UV2.x * 6.28319; float r = UV2.y; float r2 = fract(r * 7.31); float out_ = ring + (r - 0.62) * 2.1; float k = amp * (1.0 - 0.75 * smoothstep(0.0, 0.62, 0.62 - r));   // (those behind already sinking)
+	vec3 p = VERTEX * vec3(6.28319 * max(ring, 0.6) / 96.0 * (1.5 + r2), 0.26 + 0.12 * r2, 0.75 + 0.6 * r2); float t = (0.18 + 0.75 * r2) * k; float c = cos(t); float s = sin(t); float t2 = (r2 - 0.5) * 0.7 * k; float c2 = cos(t2); float s2 = sin(t2);
+	p = vec3(p.x, c * p.y + s * p.z, c * p.z - s * p.y); p = vec3(c2 * p.x - s2 * p.y, s2 * p.x + c2 * p.y, p.z); vec3 n = vec3(NORMAL.x, c * NORMAL.y + s * NORMAL.z, c * NORMAL.z - s * NORMAL.y); n = vec3(c2 * n.x - s2 * n.y, s2 * n.x + c2 * n.y, n.z);
+	vec3 d = vec3(sin(a), 0.0, cos(a)); vec3 q = vec3(cos(a), 0.0, -sin(a)); top = NORMAL.y;
+	VERTEX = d * (out_ + p.z) + q * p.x + vec3(0.0, p.y + k * (0.16 + 0.42 * r2) - 0.42 * (1.0 - k) - 0.1, 0.0); NORMAL = normalize(d * n.z + q * n.x + vec3(0.0, n.y, 0.0)); UV = VERTEX.xz * 0.6 + r * 3.0;
+}
+void fragment() {
+	vec4 b = texture(noise_tex, UV * 0.5); vec4 c = texture(noise_tex, UV * 2.3); float up = smoothstep(0.5, 0.9, top);
+	vec3 base = mix(lin(vec3(0.33, 0.315, 0.29)), lin(vec3(0.2, 0.21, 0.22)), up) * (0.6 + 0.6 * b.b + 0.4 * (c.b - 0.5)); ALBEDO = albedo_of(base); ROUGHNESS = mix(0.9, 0.4, up); SPECULAR = 0.4;
+}
+"""
+static var _wave: ArrayMesh = null; static var _wave_sh: Shader = null
+static func wave() -> MeshInstance3D:
+	if _wave == null:
+		var R := RandomNumberGenerator.new(); R.seed = 2217; var vs := PackedVector3Array(); var ns := PackedVector3Array(); var u2 := PackedVector2Array(); var ix := PackedInt32Array()
+		for i in WAVES:
+			var id := Vector2((i + 0.5) / WAVES, R.randf())
+			for f: Array in [[Vector3.UP, Vector3.RIGHT], [Vector3.RIGHT, Vector3.UP], [Vector3.LEFT, Vector3.UP], [Vector3.BACK, Vector3.UP], [Vector3.FORWARD, Vector3.UP]]:
+				var n: Vector3 = f[0]; var a: Vector3 = f[1]; var b := n.cross(a); var o := vs.size()
+				for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]: vs.push_back((n + a * q.x + b * q.y) * 0.5); ns.push_back(n); u2.push_back(id)
+				ix.append_array([o, o + 2, o + 1, o, o + 3, o + 2])
+		var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_TEX_UV] = u2; arr[Mesh.ARRAY_TEX_UV2] = u2; arr[Mesh.ARRAY_INDEX] = ix
+		_wave = ArrayMesh.new(); _wave.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); _wave_sh = Shader.new(); _wave_sh.code = WAVE % Gfx.ALBEDO_GLSL
+	var m := ShaderMaterial.new(); m.shader = _wave_sh; m.set_shader_parameter("noise_tex", RaceArt.noise_tex())
+	var mi := MeshInstance3D.new(); mi.mesh = _wave; mi.material_override = m; mi.custom_aabb = AABB(Vector3(-22, -1, -22), Vector3(44, 4, 44)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return mi
+
+## where a fist of his came down: a hole in the road, its slabs broken and tipped up round it
+static func crater(k: ArtKit, R: RandomNumberGenerator, r := 1.7) -> void:
+	k.paint(Color("0f1012"), 0.0, 0.95, PLAIN); var rim := PackedVector3Array()
+	for i in 22: var a := TAU * i / 22.0; var q := r * _r(R, 0.86, 1.12); rim.push_back(Vector3(cos(a) * q, 0.022, sin(a) * q))
+	k.cap(rim, Vector3.UP)
+	for j in 3:
+		var n: int = [15, 11, 7][j]; var q: float = r * [1.12, 0.74, 0.34][j]; var a0 := R.randf() * TAU
+		for i in n:
+			var a := a0 + TAU * (i + _r(R, -0.22, 0.22)) / n; var w := TAU * q / n * _r(R, 0.72, 1.02) * 0.5; var d := _r(R, 0.26, 0.52) * (1.0 if j < 2 else 0.8); var t := _r(R, 0.2, 0.62) * (1.0 if j == 0 else 0.55)
+			k.paint(Color("3b3e42").darkened(R.randf() * 0.25) if R.randf() < 0.7 else Color("77736b"), 0.0, 0.8, ROAD if R.randf() < 0.7 else RUBBLE)
+			k.push(Transform3D(Basis(Vector3.UP, PI * 0.5 - a) * Basis(Vector3.RIGHT, -t) * Basis(Vector3.BACK, _r(R, -0.16, 0.16)), Vector3(cos(a) * q, 0.02 + sin(t) * d * 0.55, sin(a) * q))); k.slab(-w, -0.13, -d, w, 0.05, d, true); k.pop()
+	for i in 26:   # and what flew out of it
+		var a := R.randf() * TAU; var q := r * _r(R, 1.1, 2.3); var s := _r(R, 0.04, 0.16); k.paint(Color("56544f").darkened(R.randf() * 0.4), 0.0, 0.9, RUBBLE); k.at(Vector3(cos(a) * q, s * 0.4, sin(a) * q), Vector3(_r(R, -0.6, 0.6), R.randf() * TAU, _r(R, -0.6, 0.6))); k.slab(-s, -s * 0.5, -s * 0.7, s, s * 0.5, s * 0.7, true); k.pop()
+
+## a piece of the road as he has it out of the ground: asphalt above, the concrete and earth under it, its iron sticking out
+static func lump(k: ArtKit, R: RandomNumberGenerator, r := 1.15) -> void:
+	k.paint(Color("6f6b64"), 0.0, 0.92, CONC); var rows: Array = []
+	for j in 7:
+		var t := PI * j / 6.0; var row := PackedVector3Array()
+		for i in 11: var a := TAU * i / 11.0; var q := r * _r(R, 0.8, 1.14) * (1.0 if j > 0 and j < 6 else 0.0); row.push_back(Vector3(cos(a) * sin(t) * q, clampf(cos(t) * r * 0.78 * _r(R, 0.85, 1.1), -r, r * 0.52), sin(a) * sin(t) * q * 0.86))
+		rows.push_back(row)
+	k.grid(rows, true, false)
+	k.paint(Color("33363a"), 0.0, 0.7, ROAD); var rim := PackedVector3Array()
+	for i in 13: var a := TAU * i / 13.0; var q := r * _r(R, 0.72, 0.96); rim.push_back(Vector3(cos(a) * q, r * 0.56, sin(a) * q * 0.86))
+	k.cap(rim, Vector3.UP)
+	for i in 9:
+		var a := R.randf() * TAU; var h := _r(R, -0.5, 0.3) * r; var p := Vector3(cos(a) * r * 0.8, h, sin(a) * r * 0.7); var d := Vector3(cos(a), _r(R, -0.4, 0.5), sin(a)) * _r(R, 0.4, 0.9); k.paint(Color("4a3427"), 0.4, 0.8, STEEL); k.tube(PackedVector3Array([p, p + d * 0.6, p + d + Vector3(d.z, -0.2, -d.x) * 0.4]), 0.02, 4, false)
 
 # ---------------- shapes ----------------
 static func _r(R: RandomNumberGenerator, a: float, b: float) -> float: return R.randf_range(a, b)

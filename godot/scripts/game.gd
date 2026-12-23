@@ -32,6 +32,7 @@ const BOSS := {
 	3: {"type": "gorilla", "name": "거대 로랜드고릴라", "josa": "가", "scale": 3.0, "hp": 5200, "dmgMul": 1.0, "kong": true},
 	8: {"type": "gorilla", "name": "거대 로랜드고릴라", "josa": "가", "scale": 3.0, "hp": 5200, "dmgMul": 1.0, "kong": true},
 	15: {"type": "mite", "name": "응애", "josa": "가", "scale": 1.0, "hp": 27000, "dmgMul": 1.0},   # (4-3: in the ship's main hall, 1.39.0; three times its health since 1.40.0, the owner's)
+	22: {"type": "giant", "name": "시체 거인", "josa": "이", "scale": 1.3, "hp": 40000, "dmgMul": 1.0},   # (2-2: Colossus, (다음 버전))
 	5: {"type": "thug", "name": "무장 두목", "josa": "이", "scale": 1.4, "hp": 2600, "dmgMul": 1.0, "kit": "lmg"},
 	10: {"type": "archmage", "name": "대마법사", "josa": "가", "scale": 1.0, "hp": 6500, "dmgMul": 1.0},   # (stood by ElfWood on top of its tower)
 	16: {"type": "inquisitor", "name": "심연의 고문관", "josa": "이", "scale": 1.0, "hp": 8000, "dmgMul": 1.0},   # (stood by Caldera on the north gallery)
@@ -175,6 +176,7 @@ func begin(stage_: int) -> void:
 	player.toss_ceil = Lab.CEIL if world.lab != null else INF
 	if world.lab != null: world.lab.player = player; world.lab.game = self
 	if world.rampart != null: world.rampart.player = player; world.rampart.game = self; world.rampart.enemies = enemies; world.rampart.fx = fx
+	if world.ruins != null: world.ruins.player = player; world.ruins.game = self; world.ruins.enemies = enemies; world.ruins.fx = fx
 	if world.safari != null: world.safari.player = player; world.safari.game = self; world.safari.enemies = enemies; world.safari.fx = fx
 	bonus_guns = []; replay = Store.save.best.has(tm.mode.record_key()) if tm != null else (Store.save.best.has(rm.mode.record_key()) if rm != null else Store.save.cleared.has(stage))   # (a team mode: once won, it pays no more)
 	Store.replay_here = replay; Store.god_run = false   # (where 무적 works without developer mode, and whether it was on: 1.51.0)
@@ -185,7 +187,7 @@ func begin(stage_: int) -> void:
 	player.reset(world.start.x, world.start.z, world.start.yaw); player.invuln = 1.5
 	if Store.is_toy(stage): player.pos.y = 42.0; player.grounded = false; player.chute = true   # you come down into the room (or the kitchen) under a parachute
 	if world.start.has("y"): player.pos.y = float(world.start.y)   # (a start that is not on the ground: 6-1's terrace)
-	infected = false; infect_t = 0.0; poison_t = 0.0; burn_t = 0.0; _heal_due = false; antidotes = 1 if Store.undead(stage) else 0; inject_on = false; inject_t = 0.0; player.stun_t = 0.0; player.no_hp = Store.bodiless(stage)
+	infected = false; infect_t = 0.0; poison_t = 0.0; burn_t = 0.0; _heal_due = false; antidotes = (2 if stage == Store.ST_GIANT else 1) if Store.undead(stage) else 0; inject_on = false; inject_t = 0.0; player.stun_t = 0.0; player.no_hp = Store.bodiless(stage)
 	kills = 0; ended = false; result = ""; _result_t = -1.0; _chest_wait = false; deployed = false; party_t = 0.0
 	cont_on = false; cont_why = ""; conts = 0; safe_t = 0.0; _jet_was = false   # (1.80.0)
 	flask_cd = 0.0; flasks = 0
@@ -206,6 +208,7 @@ func begin(stage_: int) -> void:
 		kinds[e.type] = true   # (the rhinos' and the zebras' shaders and meshes made ready now, not at the first sight of one, 1.98.0, 1.99.0; stage 4's drones' likewise, and their bursts', 1.100.0)
 		if e.type == "droneA": tiny.append_array(DroneArt.warm(e.art)); enemies.robots.boom().warm(e.pos)
 		else: tiny.append_array(ZebraArt.warm(e.art) if e.type == "zebra" else RhinoArt.warm(e.art))
+	if enemies.colossus != null: tiny.append_array(enemies.colossus.warm())   # (2-2's giant: his other meshes, the road's wave and what he breaks, (다음 버전))
 	if enemies.list.any(func(e: Enemies.Foe) -> bool: return Blood.of(e)):   # (1.99.0: and their blood, not at the first shot)
 		var b := fx.blood_ready(enemies); b.stage(world.lab != null, Safari.WATER if world.safari != null else null); tiny.append_array(b.warm())
 	if not tiny.is_empty(): fx.unseen(tiny)
@@ -214,7 +217,7 @@ func begin(stage_: int) -> void:
 		var c = open_spot(Phys.HALF - 6.0, Phys.HALF - 6.0)
 		if c != null: set_drop(c)
 	var B: Dictionary = BOSS.get(stage, {})
-	boss_msg = ("보스 " + B.name + B.josa + (" 10번 우리에 있습니다" if world.lab != null else (" 탑 꼭대기 천문대에 있습니다" if world.wood != null else (" 메인홀에 있습니다" if world.ship != null else (" 북쪽 감시 회랑에서 내려다봅니다" if world.altar != null else " 어딘가에 있습니다")))) + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(boss_pay(B)))) if not B.is_empty() else ""
+	boss_msg = ("보스 " + B.name + B.josa + (" 10번 우리에 있습니다" if world.lab != null else (" 탑 꼭대기 천문대에 있습니다" if world.wood != null else (" 메인홀에 있습니다" if world.ship != null else (" 북쪽 감시 회랑에서 내려다봅니다" if world.altar != null else (" 네거리에 웅크리고 있습니다" if world.ruins != null else " 어딘가에 있습니다"))))) + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(boss_pay(B)))) if not B.is_empty() else ""
 	if B.get("type", "") == "mite": boss_msg = "보스 " + B.name + B.josa + " 메인홀에 있습니다"   # (4-3: what comes of finishing 응애 is not told before, the owner's, 1.41.0)
 	if Store.ship(stage) == "bridge":   # 4-2: the queen bee is what the stage is about (paying as a commander does: ten times a robot)
 		var bee: Dictionary = Robots.ROBOTS.gdrone; boss_msg = str(bee.name) + "이 운전실에 있습니다" + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(int(bee.get("money", 1000)) * 10 * Store.PAY))
@@ -268,6 +271,7 @@ func open_spot(x: float, z: float, level := NAN):
 ## was fought up there (6-1's tower top, 6-B's gallery over the lava): its chest stays where it fell
 func chest_spot(e: Enemies.Foe) -> Vector3:
 	var at := Vector3(e.pos.x, 0.0 if e.kong else e.pos.y, e.pos.z)
+	if e.big != null: return e.big.chest_spot()   # (2-2: beside where he comes down, not under him: (다음 버전))
 	if world.ship == null: return at
 	var gy := Phys.ground_at(at.x, at.y + 0.6, at.z, 0.6)
 	if gy <= 1.0: return at
@@ -299,13 +303,14 @@ func populate() -> void:
 			if stage == 1 and ElderArt.is_him(n[0]): o.elder = true   # (1.100.0, the owner's: 24 of the yard's hundred men are the old man in his pictures)
 			var e := enemies.spawn(type, p.x, p.z, o); e.sid = n[0]; n[0] += 1; return e
 		return null
-	if world.lab != null or world.safari != null or world.ship != null or world.toy != null or world.wood != null or world.plain != null or world.road != null or world.altar != null or world.rampart != null:
+	if world.lab != null or world.safari != null or world.ship != null or world.toy != null or world.wood != null or world.plain != null or world.road != null or world.altar != null or world.rampart != null or world.ruins != null:
 		var swap := rm != null and rm.mode is ModeSwap
 		if swap: world.wood.populate(put); rm.setup()   # (6-1's swap mode: the elves as they always were, and you as the four peoples)
 		elif (world.wood != null or world.plain != null or world.road != null or world.altar != null) and rm != null: rm.setup()   # (a team battle: the two sides, not the wood's own elves; 6-2's landmarks and you)
 		elif world.wood != null: world.wood.populate(put)   # (stage 6-1: the elves at their posts, the Archmage on top of the tower)
 		elif world.altar != null: world.altar.populate(put)   # (stage 6-B: the demons at their posts, the inquisitor on the north gallery)
 		elif world.rampart != null: world.rampart.populate(put, SR)   # (stage 2-1: the two hundred out in the field)
+		elif world.ruins != null: world.ruins.populate(put, BOSS[stage])   # (stage 2-2: the giant at the crossing, the dead about him)
 		elif world.lab != null: world.lab.populate(put, SR, BOSS[stage])
 		elif world.ship != null: world.ship.populate(put, SR, BOSS.get(stage, {}))
 		elif world.toy != null and tm != null: tm.mode.populate()   # (a team mode: the two sides, not the hundred toys)
@@ -315,7 +320,7 @@ func populate() -> void:
 			for e in enemies.list:
 				e.wild = true
 				if e.type == "zebra": e.fury = true; enemies.animals.wake(e); e.bs = "graze"; e.bt = SR.rng(0.5, 4)   # zebras just live their quiet life, and never bolt here
-		goal = enemies.list.size() if (tm == null and (rm == null or swap)) else 0; boss = null; spawned = n[0]
+		goal = (n[0] if world.ruins != null else enemies.list.size()) if (tm == null and (rm == null or swap)) else 0; boss = null; spawned = n[0]   # (2-2: him alone; those who run about him are counted by nobody)
 		for e in enemies.list:
 			if e.boss: boss = e
 			if e.T.get("mid", false): mid = e
@@ -424,6 +429,7 @@ func update(dt: float) -> void:
 	if world.ship != null: world.ship.update(dt, clock)
 	if world.safari != null: world.safari.update(dt)
 	if world.rampart != null: world.rampart.update(dt)
+	if world.ruins != null: world.ruins.update(dt)
 	if enemies.pal != null: enemies.pal.update(dt)
 	enemies.animals.bleed_update(dt); enemies.animals.roar_cd -= dt
 	# the needle: lower the gun, in it goes, and at 0.82 s the antidote takes
@@ -602,7 +608,7 @@ func on_crate(c: Dictionary) -> void:
 	if c.get("puff", false):   # (stage 6-1) a gravity-spore puffball, burst: its spores lift whoever stands there
 		if world.wood != null: world.wood.puffed(c)
 		return
-	loot.drop("anti" if Store.undead(stage) else "hp", c.x, c.z, c.y)
+	loot.drop("anti" if Store.undead(stage) and (Store.bodiless(stage) or antidotes < 2) else "hp", c.x, c.z, c.y)   # (2-2 has both your health and the bites: an antidote while you have fewer than two, else a potion, (다음 버전))
 
 func take_loot(kind: String) -> bool:
 	if kind == "anti": return take_antidote()
