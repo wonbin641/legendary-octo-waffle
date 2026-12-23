@@ -15,3 +15,5 @@
 !art/drone/*.import
 # (1.100.0) and stage 1's old man's two
 !art/elder/*.import
+# (다음 버전) and the five of 5-2's giant of lightning
+!art/giant/*.import
