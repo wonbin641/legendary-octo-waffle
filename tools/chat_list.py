@@ -2,7 +2,9 @@
 """The owner's messages in a Claude Code session, numbered 1, 2, 3... as Markdown (CLAUDE.md, 말투와 진행 방식: an answer's first
 line carries the number of the message it answers, and this list is where those numbers come from). Since 1.78.1 (the owner's
 word) each session about this game has a letter, A, B, C... in the order they began (the table is in CLAUDE.md), and a message's
-number carries it: B-61 is the 61st message of session B. --label gives the letter.
+number carries it: B-61 is the 61st message of session B. Since the 23rd of December (the owner's word) those are the main
+sessions; one that helps beside main session C is C-ㄱ, C-ㄴ... (C-ㄱ-7), and one that looks after them all is ㄱ, ㄴ... (ㄱ-7).
+--label gives the sign.
 
 This file holds no chat. It reads a session's transcript (the newest one under ~/.claude/projects unless one is named) and writes
 the list where it is told. The list has the owner's own words in it, so it goes to the private repository (fps-), never into this
@@ -123,7 +125,8 @@ def build(ev: list, tz: dt.timedelta) -> tuple:
 	return msgs, n
 
 
-LABEL = ''   # the session's letter (--label): 'B' writes B-61; none writes 61번
+LABEL = ''   # the session's sign (--label): 'B' writes B-61, 'C-ㄱ' C-ㄱ-61, 'ㄱ' ㄱ-61; none writes 61번
+SIGN = re.compile(r'[A-Z]{1,2}(-[ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ])?|[ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ]')   # (main, helper; meta)
 
 
 def lab(n: int) -> str: return '%s-%d' % (LABEL, n) if LABEL else '%d번' % n
@@ -199,11 +202,11 @@ def main() -> None:
 	ap.add_argument('-o', '--out', help='write the list here (it has the owner\'s words: a private place)')
 	ap.add_argument('--tz', type=float, default=9.0, help='hours from UTC for the times (9: Korea)')
 	ap.add_argument('--count', action='store_true', help='print only the last message\'s number (B-61 with --label B, else 61)')
-	ap.add_argument('--label', default='', help='the session\'s letter (CLAUDE.md\'s table): its numbers B-1, B-2, ...')
+	ap.add_argument('--label', default='', help='the session\'s sign (CLAUDE.md\'s table), B, C-ㄱ or ㄱ: its numbers B-1, B-2, ...')
 	o = ap.parse_args()
 	global LABEL
 	LABEL = o.label.strip().upper()
-	if LABEL and not re.fullmatch(r'[A-Z]{1,2}', LABEL): sys.exit('--label is a session\'s letter, A to Z (then AA...)')
+	if LABEL and not SIGN.fullmatch(LABEL): sys.exit('--label is a session\'s sign: A to Z (then AA...), C-ㄱ beside a main one, or ㄱ')
 	msgs, n = build(events(o.transcript or newest_transcript()), dt.timedelta(hours=o.tz))
 	if o.count: print(lab(len(msgs)) if LABEL else len(msgs)); return
 	md = markdown(msgs, n)

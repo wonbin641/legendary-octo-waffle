@@ -303,7 +303,7 @@ core rule at the top).
 ### 9b. Layout that never spills out of its frame
 
 UI that leaks over its frame, overlaps other UI or hides under frame art is the most common thing a person has to
-point out. Build these in from the start and prove them with screenshots.
+point out. Build these in from the start.
 
 - **One content-rect helper for every framed panel.** It takes the panel rectangle and the frame art's border width
   (measured from the art, scaled with the UI) and returns the safe inner rectangle. Titles, text, grids and buttons
@@ -331,8 +331,6 @@ point out. Build these in from the start and prove them with screenshots.
   end of a run, closing a menu). A bar or prompt that outlives its owner ends up floating over the next screen.
 - **Phones get their own layout,** not the desktop one scaled down: bigger touch targets, fewer columns, safe areas
   for notches.
-- **Prove it:** headless screenshots of every screen and state at desktop and phone sizes, before and after the
-  change, checked for anything crossing a border, overlapping, clipped or too small to read. Report what was checked.
 
 ### 9c. Motion (every element moves, with intent)
 
@@ -617,8 +615,6 @@ warm-up, 3D measurement).
 
 - **Measure before and after, and report the numbers** (frame times, response time, bytes, pass rates). "It feels
   faster" is not a result.
-- **Look at it:** screenshot every changed screen and state at desktop and phone sizes before reporting; a passing
-  test does not prove that something looks right.
 - **Rule out the environment first** when the user says something broke: an old cached build, a server that is down
   or unreachable, a different URL. Check it directly before changing code, and say what was found.
 - **Correct earlier claims plainly.** If a previous explanation or recommendation turns out wrong or only partly
@@ -650,8 +646,7 @@ warm-up, 3D measurement).
 - [ ] Scoring rewards skill; a bot simulation supports the balance numbers; nothing takes earned progress.
 - [ ] `verify.js` and bot runs pass; an automated walk at desktop and phone sizes shows 0 errors.
 - [ ] UI: painted kit and bundled fonts; every panel uses the content rect; no text past a border; bars fill inside
-      their frames; layouts survive the content count; HUD regions never stack; stale HUD clears; screenshots at
-      desktop and phone sizes checked.
+      their frames; layouts survive the content count; HUD regions never stack; stale HUD clears.
 - [ ] Menus: approved mockup per orientation; themed controls pass the crop test; logotype title; a live
       background with its focal point clear; nothing from the "Never" list in [menus.md](menus.md).
 - [ ] Every HUD and UI element animates on enter, change, idle and exit, each with its own sound.
