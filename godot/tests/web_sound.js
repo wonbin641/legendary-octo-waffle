@@ -11,8 +11,9 @@
 // stage 5's (its bus, its layers looped by
 // the browser itself and started together, the overtime's set taking over, the low-pass under the bed, the tape's sag after a
 // blast); stage 5-3's waltz (1.90.0, 5-4's till the yard went in 1.92.0: its six layers begun together and looped by the browser, heard where the room's clock
-// says; paused, kept going at 0.4 rather than held, and why). The sounds' own checks are made in stage 1 with its theme off
-// ('music off').
+// says; paused, kept going at 0.4 rather than held, and why); and last stage 4's drones ((다음 버전): the hum of the nearest four, each
+// its own loop gone round by the browser, on a bus and a panner of its own). The sounds' own checks are made in stage 1 with its
+// theme off ('music off').
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const DIR = path.resolve(__dirname, '..', '..', 'build', 'godot-web');
@@ -339,6 +340,20 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   await y('menu'); await until('the waltz to stop at the menu', async () => (await music()).length === 0, 20000);
   check('stage 5-3 (1.90.0, the owner\'s guide): back at the menu from the living room: none of its music', (await music()).length === 0, await music());
   noErrors('back at the menu from the living room');
+  // stage 4's drones ((다음 버전), the owner's "윙윙거리는 소리"): you stood four metres from one, and the clock let go again (held since
+  // stage 5's march): they hum as they fly
+  await y('hold 0'); await y('dev 1 1'); await y('start 4'); await until('stage 4 to be under way', async () => (await y('state')).state === 'playing', 120000); await y('music off');
+  const at4 = (await y('state')).pos, near4 = (await y('where droneA')).at.map((d) => [Math.hypot(d[0] - at4[0], d[2] - at4[2]), d]).sort((a, c) => a[0] - c[0])[0][1]; await y(`at ${near4[0]} ${near4[2] + 4} 0 0`);
+  const hums = () => p.evaluate(() => { const S = window.__yarrSnd, A = S.A, out = [];
+    for (const n of A.sampleNodes.values()) { const s = n._source, x = s && s.loop && s.buffer ? s.buffer.getChannelData(0) : null; if (!x || Math.abs(s.buffer.duration - 4) > 0.01) continue; let step = 0; for (let i = 1; i < x.length; i++) step += Math.abs(x[i] - x[i - 1]);
+      const bus = [...n._sampleNodeBuses.keys()][0]; step /= x.length; out.push({ from: s.loopStart, to: s.loopEnd, pitch: +s.playbackRate.value.toFixed(3), seam: +([-3, -2, -1, 0, 1, 2, 3].map((i) => Math.abs(x[(i + x.length) % x.length] - x[(i + 1 + x.length) % x.length])).reduce((a, c) => Math.max(a, c)) / step).toFixed(2), bus: A.buses.indexOf(bus), to_mix: A.buses.indexOf(bus._send) === S.mix, pan: bus.__yarr ? +bus.__yarr.pan.value.toFixed(3) : null }); }
+    return { v: out.sort((a, c) => a.bus - c.bus), mix: S.mix }; });
+  await until('the drones to hum', async () => (await hums()).v.length === 4, 30000); const h4 = await hums(), hL = await loudness();
+  check('stage 4\'s drones ((다음 버전), the owner\'s "윙윙거리는 소리"): the four nearest hum, each its 4 s loop gone round by the browser itself and no louder a step where it comes round than anywhere (its seam, in mean steps), on a bus and a panner of its own after all the rest, through the same mix; heard',
+    h4.v.length === 4 && h4.v.every((n, i) => n.from === 0 && n.to === 0 && n.bus === h4.mix + 14 + i && n.to_mix && n.pan !== null && n.pitch > 0.8 && n.pitch < 1.4 && n.seam < 4) && hL > 0, { ...h4, heard: hL });
+  await y('pause'); await until('the hums to stop as the game is paused', async () => (await hums()).v.length === 0, 10000); const off4 = (await hums()).v.length; await y('resume'); await until('the hums to go on with it', async () => (await hums()).v.length > 0, 20000);
+  check('stage 4\'s drones ((다음 버전)): paused, their hum stops; it goes on with the game', off4 === 0 && (await hums()).v.length > 0, { off4, on: (await hums()).v.length });
+  noErrors('by stage 4\'s drones'); await y('menu'); await y('dev 0');
   await b.close(); server.close();
   ledger.save(); console.log(fails ? fails + ' FAILED' : 'ALL OK'); process.exitCode = fails ? 1 : 0;
 })();
