@@ -108,19 +108,25 @@ static func _lift(t: ToyFoes, e: Enemies.Foe, dt: float, _dist: float) -> void:
 		"light":
 			KitchenFoes.glide(e, c.pos + Vector3(0.0, c.H + 3.0, 0.0), LIFT.speed, dt, 4.0); k.lift = minf(1.0, float(k.lift) + dt * 3.0)
 			if float(k.lt) >= float(LIFT.wind):
-				if KitchenFoes.up(c) or c.k.has("fall") or Vector2(c.pos.x - e.pos.x, c.pos.z - e.pos.z).length() > 2.2: _free_cargo(e); _back(e); return
-				KitchenFoes.cancel(c); c.k.held = int(k.id); c.k.erase("fall"); k.lph = "carry"; k.lt = 0.0; k.gap = e.pos.y - (c.pos.y + c.H); KitchenFoes.note("lifted")
+				if (KitchenFoes.up(c) and c.type != "fruit") or c.k.has("fall") or Vector2(c.pos.x - e.pos.x, c.pos.z - e.pos.z).length() > 2.2: _free_cargo(e); _back(e); return
+				KitchenFoes.cancel(c); c.k.air = false; c.k.held = int(k.id); c.k.erase("fall"); k.lph = "carry"; k.lt = 0.0; k.gap = e.pos.y - (c.pos.y + c.H); KitchenFoes.note("lifted")
 		"carry":
 			var over := Vector3(p.pos.x, maxf(p.pos.y, KitchenFoes.under(p.pos)) + 4.2 + c.H + float(LIFT.up), p.pos.z); var flat := Vector2(over.x - e.pos.x, over.z - e.pos.z).length()
-			KitchenFoes.glide(e, over + Vector3(p.vel.x, 0.0, p.vel.z) * 0.25, LIFT.speed, dt, 3.5)
+			var want := over + Vector3(p.vel.x, 0.0, p.vel.z) * 0.25; var d := Vector2(want.x - c.pos.x, want.z - c.pos.z)
+			if d.length() > 0.5 and _in_way(c, d.normalized()): want = e.pos + Vector3(0.0, 5.0, 0.0)   # (a counter before what hangs under it: up first, then across)
+			KitchenFoes.glide(e, want, LIFT.speed, dt, 3.5)
 			if flat < 1.6 and float(k.lt) > 0.8 and e.pos.y > over.y - 1.4:
 				k.lph = "over"; k.lt = 0.0; k.spot = Vector3(e.pos.x, Phys.ground_at(e.pos.x, c.pos.y, e.pos.z, 0.2), e.pos.z); k.ring = LivingFx.telegraph(k.spot, KitchenFoes.DROP.r, float(LIFT.over) + 0.35, "ring"); LivingFx.sfx_near("toy_k_beam_over", e.pos, 0.9)
 			elif float(k.lt) > float(LIFT.time): _free_cargo(e, Vector3.ZERO); _back(e); return
 		"over":
 			KitchenFoes.glide(e, Vector3((k.spot as Vector3).x, e.pos.y, (k.spot as Vector3).z), 3.0, dt, 5.0)
 			if float(k.lt) >= float(LIFT.over): k.ring = -1; KitchenFoes.note("dropped"); k.sq_v = 6.0; _free_cargo(e, Vector3(0.0, -3.0, 0.0)); _back(e); return
-	if c.k.has("held"):   # (hung in the light, turning)
-		k.gap = lerpf(float(k.gap), LIFT.up, 1.0 - exp(-dt * 2.4)); var hp := Vector3(e.pos.x, e.pos.y - float(k.gap) - c.H, e.pos.z); c.pos = c.pos.lerp(hp, 1.0 - exp(-dt * 12.0)); c.yaw += dt * 1.6; c.vy = 0.0; c.k.held = int(k.id)
+	if c.k.has("held"):   # (hung in the light, turning; not through the side of anything)
+		k.gap = lerpf(float(k.gap), LIFT.up, 1.0 - exp(-dt * 2.4)); var hp := c.pos.lerp(Vector3(e.pos.x, e.pos.y - float(k.gap) - c.H, e.pos.z), 1.0 - exp(-dt * 12.0))
+		var on: Vector3 = Phys.move_xz(c.pos, hp.x - c.pos.x, hp.z - c.pos.z, c.R * 0.8, c.H * 0.8, 0.0)[0]
+		c.pos = Vector3(on.x, maxf(hp.y, Phys.ground_at(on.x, c.pos.y, on.z, c.R * 0.5)), on.z); c.yaw += dt * 1.6; c.vy = 0.0; c.k.held = int(k.id)
+static func _in_way(c: Enemies.Foe, d: Vector2) -> bool:
+	return [0.6, 1.6, 2.8].any(func(f: float) -> bool: return Phys.collide_at(c.pos.x + d.x * f, c.pos.y + 0.05, c.pos.z + d.y * f, c.R, c.H) != null)
 static func _back(e: Enemies.Foe) -> void: e.k.st = "fly"; e.k.lift_t = KitchenFoes.now() + KitchenFoes.rng.randf_range((LIFT.rest as Vector2).x, (LIFT.rest as Vector2).y); KitchenFoes.done(e, 1.2)
 
 ## wet: no hold on the air any more

@@ -249,7 +249,7 @@ static func stroll(e: Enemies.Foe, dt: float, sp := 0.8, far := 4.0) -> void:
 ## round you: nearer than `near` it backs off, past `far` it comes on, between it goes round you one way or the other
 static func circle(e: Enemies.Foe, to: Vector2, dist: float, near: float, far: float, sp: float, dt: float, drop := 0.8) -> void:
 	var k := e.k
-	if now() > float(k.get("cir_t", 0.0)): k.cir_t = now() + rng.randf_range(1.4, 3.4); k.cir = 1.0 if rng.randf() < 0.5 else -1.0
+	if not k.has("cir") or now() > float(k.cir_t): k.cir_t = now() + rng.randf_range(1.4, 3.4); k.cir = 1.0 if rng.randf() < 0.5 else -1.0
 	var f := to / maxf(dist, 0.01); var fwd := 1.0 if dist > far else (-0.8 if dist < near else 0.0)
 	var d := f * fwd + Vector2(-f.y, f.x) * float(k.cir) * (0.55 if fwd == 0.0 else 0.3)
 	if walk(e, d, sp * minf(1.0, d.length() + 0.35), dt, drop) and fwd == 0.0: k.cir = -float(k.cir)
@@ -353,7 +353,7 @@ static func put_in(put: Callable, at: Callable, type: String, rects: Array, opts
 static func populate(t: ToyFoes, put: Callable, SR: World.Rng) -> void:
 	tf = t; clear()
 	if t.world.toy != null and t.world.toy.G != null: LivingFx.tel_only(t.world.toy.G)
-	var at := t._spots(SR, [])
+	var at := t._spots(SR, KkCooker.taken())
 	for type: String in KINDS:
 		var K = ks(type)
 		if K != null: K.place(t, put, at)

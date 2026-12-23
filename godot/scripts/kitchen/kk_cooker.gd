@@ -31,7 +31,10 @@ static var _shown := false         # his name's card seen (a retry: the banner)
 static func far_key(_e: Enemies.Foe) -> String: return ""
 static func reset() -> void: me = null
 static func extras() -> void: KeepsakeArt.mesh("kk_ck_grain", CookerArt.grain, 1)
-static func place(_t: ToyFoes, put: Callable, _at: Callable) -> void: put.call("cooker", {"x": 0.0, "z": 7.0, "y": ToyKitchen.COUNTER_Y}, {"yaw": 0.0})
+const HOME := Vector3(0.0, 15.0, 7.0)   # (ToyKitchen.COUNTER_Y: the island's top)
+static func place(_t: ToyFoes, put: Callable, _at: Callable) -> void: put.call("cooker", {"x": HOME.x, "z": HOME.z, "y": HOME.y}, {"yaw": 0.0})
+## the room he takes on the island, as places already taken (ToyFoes._spots): the others are put down before him, and none in him
+static func taken() -> Array: return [HOME] + range(8).map(func(i: int) -> Vector3: return HOME + Vector3(cos(TAU * i / 8.0), 0.0, sin(TAU * i / 8.0)) * 2.4)
 static func sees(_t: ToyFoes, _e: Enemies.Foe, _dist: float) -> bool: return false   # (it wakes in its own way: _doze)
 
 static func rig(_t: ToyFoes, e: Enemies.Foe, _opts: Dictionary) -> void:

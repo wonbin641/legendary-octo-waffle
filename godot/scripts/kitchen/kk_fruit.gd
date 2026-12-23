@@ -44,7 +44,7 @@ static func _dress(e: Enemies.Foe) -> void:
 		(k.lparts as Array)[s] = [mi, FruitArt.key(i, s == 1), FruitArt.make(i, s == 1)]; cy = maxf(cy, float(FruitArt.look(i).cy))
 		mi.position.x = 0.0 if w else (0.2 if s == 0 else -0.2)
 	k.cy = cy; e.parts = (PARTS if w else HALF_PARTS).duplicate(true)
-	for p: Dictionary in e.parts: p.o.y = cy + 0.02
+	for p: Dictionary in e.parts: p.o.y = cy + 0.02; p.weak = false   # (said again each time: Enemies.raycast reads it, and the shots at a half went through it)
 	k.lod = -1; KeepsakeArt.set_lod(e, maxi(lod, 0))
 	e.R = 0.62 if w else 0.42; e.H = cy + 0.65
 
@@ -104,6 +104,7 @@ static func _air(_t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 		var v: Vector3 = k.v; k.ram = false; KitchenFoes.hit_you(e, float(RAM.dmg) * (1.0 if whole(e) else 0.55), e.pos, RAM.kb); KitchenFoes.note("ram"); LivingFx.sfx_near("toy_k_bonk", e.pos, 0.9)
 		k.v = Vector3(-v.x * 0.45, 4.5, -v.z * 0.45); k.sq_v = -7.0
 	if KitchenFoes.flight(e, dt, HOP_G, 0.35): k.ram = false; k.sq_v = -4.6; LivingFx.sfx_near("toy_k_hop", e.pos, 0.32, 0.06, KitchenFoes.fx_rng.randf_range(0.9, 1.15) * (1.0 if whole(e) else 1.3))
+static func landed(_t: ToyFoes, e: Enemies.Foe) -> void: e.k.ram = false; e.k.sq_v = -8.0   # (let go of by a saucer, down again)
 static func stunned(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 	if KitchenFoes.up(e): _air(t, e, dt)
 	else: KitchenFoes.ground(e, 0.0, 0.0, dt)

@@ -43,11 +43,12 @@ static func burst(b: ToyBreak, at: Vector3, col: Color, n: int, sp := 4.0, size 
 ## broken (Enemies.kill): out of sight it is simply gone; too many breaking at once, a burst of its colours; else its kind's
 ## own way of coming apart (KkX.fell: k.dead its state, KkX.dying its frames)
 static func fell(b: ToyBreak, e: Enemies.Foe, weak: bool, dir, seen := true) -> void:
-	var k := e.k; KitchenFoes.cancel(e); KitchenFoes.kills += 1
+	var k := e.k; KitchenFoes.cancel(e)
 	k.dead = "gone"
 	if e.g == null: return
 	if k.has("stars"): (k.stars as Node3D).visible = false
 	var K = k.ks; K.gone(b.tf, e)
+	if not e.extra: KitchenFoes.kills += 1   # (one of the hundred: of a fruit's two halves the second, KkFruit.gone)
 	if not b.on() or not seen or e.vanish: e.g.visible = false; return
 	var d := Vector3(dir.x, 0.0, dir.z) if dir != null else Vector3.ZERO
 	d = d.normalized() if d.length() > 0.01 else Vector3(-sin(e.yaw), 0.0, -cos(e.yaw))

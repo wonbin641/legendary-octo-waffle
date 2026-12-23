@@ -878,7 +878,8 @@ func legend(live: bool) -> Array:
 		out.push_back(["en", "룬 제단 · 축복의 마법진", Color("8ff7ea"), ""]); out.push_back(["cr", "보급 상자", Color("e0b050"), ""]); out.push_back(["al", "붉은 선 · 아직 닫힌 봉인", Color("ff3a4a"), ""])
 		out.push_back(["en", "냉각진 · 화상 해제", Color(0.42, 0.85, 1.0), ""]); out.push_back(["al", "중력진 · 위로 솟구침", Color("b04aff"), ""])
 		return out
-	if not ((stage == Store.ST_ELF or stage == Store.ST_PLAIN) and game != null and game.team_rm() != null): out.push_back(["lz", lz, SODIUM, "" if (Store.is_toy(stage) or stage == Store.ST_ELF) else _lz_letter(lab)])   # (a realm battle has no one place to start)
+	if stage == Store.ST_TOY_KITCHEN and (game == null or game.tm == null): pass   # (5-1, 다음 버전: its ten kinds need the room beside a low phone's map; the place's name is by its mark on the map itself)
+	elif not ((stage == Store.ST_ELF or stage == Store.ST_PLAIN) and game != null and game.team_rm() != null): out.push_back(["lz", lz, SODIUM, "" if (Store.is_toy(stage) or stage == Store.ST_ELF) else _lz_letter(lab)])   # (a realm battle has no one place to start)
 	if (stage == Store.ST_ELF or stage == Store.ST_PLAIN) and game != null and game.team_rm() != null:   # a realm battle: the two sides and the match's marks
 		out.push_back(["en", "우리 편", Color("5f9cff"), ""]); out.push_back(["en", "적", Color("ff5260"), ""])
 		var seen := {}
