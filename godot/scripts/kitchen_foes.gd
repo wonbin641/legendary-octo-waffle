@@ -63,6 +63,9 @@ static func ks(type: String):
 		"mugsaucer": return KkMugsaucer
 		"panegg": return KkPanegg
 		"gummy": return KkGummy
+		"pepper": return KkPepper
+		"icepenguin": return KkIcepenguin
+		"dipbird": return KkDipbird
 	return null
 
 ## a new fight (ToyFoes.clear): no shots in the air, no clouds, no ice, no words, nobody carried off
@@ -83,6 +86,8 @@ static func build(t: ToyFoes, e: Enemies.Foe, type: String, opts: Dictionary) ->
 	e.k = {"kk": true, "ks": K, "id": _ids, "verb": "", "strike": -1.0, "from": 0.0, "tel": -1, "rest": 0.0, "t": 0.0, "quiet": 9.0, "reveal": 0.0,
 		"flash": 0.0, "lskin": "", "lod": 0, "lparts": [], "opts": opts, "stun": 0.0, "ph": fx_rng.randf_range(0.0, TAU)}
 	K.rig(t, e, opts)
+	for p: Dictionary in e.parts:   # (every part says whether it is a weak spot: Enemies.raycast reads it)
+		if not p.has("weak"): p.weak = false
 	KeepsakeArt.far_of(e, K.far_key(e))
 	t.en.add_bar(e, Enemies.BAR_RED)
 
@@ -122,7 +127,18 @@ static func update(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vecto
 		if not e.alert and K.sees(t, e, dist): wake(t, e)
 		if e.alert: e.react = maxf(0.0, e.react - dt)
 		K.act(t, e, dt, dist, to, face_yaw)
-	if e.alive and (not e.is_far or e.far == null): K.pose(t, e, dt)
+	if e.alive and (not e.is_far or e.far == null): K.pose(t, e, dt); _stars(e)
+
+## knocked silly: three little stars go round over its head (made the first time it needs them)
+static func _stars(e: Enemies.Foe) -> void:
+	var k := e.k; var on := float(k.stun) > 0.2 and not k.has("held")
+	if not k.has("stars"):
+		if not on: return
+		var n := Node3D.new(); e.g.add_child(n); k.stars = n
+		for i in 3: var m := MeshInstance3D.new(); m.mesh = KeepsakeArt.mesh("kk_star", star, 1); m.material_override = KeepsakeArt.mat(); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var a := TAU * i / 3.0; m.position = Vector3(cos(a) * 0.42, 0.05 * i, sin(a) * 0.42); m.rotation.y = -a; n.add_child(m)
+	var s: Node3D = k.stars; s.visible = on
+	if on: s.position = Vector3(0.0, e.H + 0.22, 0.0); s.rotation.y = float(k.t) * 5.0; s.rotation.x = 0.16 * sin(float(k.t) * 3.0)
+static func star(k: ArtKit) -> void: k.at(Vector3.ZERO, Vector3(0.0, PI / 2.0, 0.0)); k.paint("ffd42a", 0.0, 0.3, ArtKit.PLAIN).extrude(SaucerArt.star(0.15, 0.065), 0.05, 0.012, 1); k.pop()
 
 ## it has seen you: the "!" over it for its reaction time (Hud), the toys near it called, its kind taught once (Main)
 static func wake(t: ToyFoes, e: Enemies.Foe) -> void:
@@ -314,9 +330,12 @@ static func _skin(e: Enemies.Foe, dt: float) -> void:
 
 # ---------------- the fire and the water in your hands ----------------
 ## whether the toy flamethrower in your hands is burning now, and from where, which way (its muzzle is your eye, near enough)
-static func your_fire() -> Array:
+static func your_fire() -> Array: return _your("flame", 0.09)
+## ...and the water gun: just now shot
+static func your_water() -> Array: return _your("shotgun", 0.05)
+static func _your(gun: String, within: float) -> Array:
 	var g = tf.game.guns if tf.game != null else null
-	if g == null or str(g.shot_by) != "flame" or float(g.since_shot) > 0.09 or g.cam == null or not g.cam.is_inside_tree(): return []
+	if g == null or str(g.shot_by) != gun or float(g.since_shot) > within or g.cam == null or not g.cam.is_inside_tree(): return []
 	return [g.cam.global_position, -g.cam.global_basis.z]
 
 # ---------------- where they stand at the start ----------------

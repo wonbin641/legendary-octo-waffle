@@ -48,7 +48,7 @@ const TOYS := {
 	"panegg": {"name": "달걀 기사", "hp": 110, "speed": 3.2, "r": 0.6, "h": 1.9, "money": 1200, "sight": 28.0, "mass": 1.6},
 	"gummy": {"name": "젤리 곰", "hp": 260, "speed": 2.6, "r": 0.85, "h": 2.2, "money": 1100, "sight": 26.0, "mass": 2.0},
 	"pepper": {"name": "재채기 후추통", "hp": 170, "speed": 2.8, "r": 0.62, "h": 2.5, "money": 900, "sight": 30.0, "mass": 1.4},
-	"icepenguin": {"name": "얼음 펭귄", "hp": 80, "speed": 4.0, "r": 0.5, "h": 1.3, "money": 700, "sight": 36.0},
+	"icepenguin": {"name": "얼음 펭귄", "hp": 80, "speed": 4.0, "r": 0.5, "h": 1.3, "money": 700, "sight": 46.0},
 	"dipbird": {"name": "물 먹는 새", "hp": 420, "speed": 0.0, "r": 1.0, "h": 4.4, "money": 3000, "sight": 24.0, "mass": 6.0},
 	"cooker": {"name": "압력밥솥 대왕", "hp": 3600, "speed": 1.7, "r": 2.3, "h": 4.6, "money": 5000, "sight": 18.0, "mid": true, "mass": 20.0},
 }

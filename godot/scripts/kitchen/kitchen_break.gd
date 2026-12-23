@@ -9,7 +9,7 @@ const STEP := 1.122               # a whole tone up: a weak spot's knock
 const CHIPS := {"plastic": [Color("f4f1e8"), 5, 0.04, 14.0, 0.6, false], "wood": [Color("c8a06a"), 5, 0.05, 14.0, 0.7, false], "sugar": [Color("fff4f8"), 7, 0.035, 12.0, 0.6, false],
 	"china": [Color("f6f4ee"), 6, 0.04, 15.0, 0.6, false], "metal": [Color("ffd27a"), 7, 0.025, 9.0, 0.25, true], "shell": [Color("fbeedd"), 6, 0.045, 14.0, 0.7, false],
 	"jelly": [Color("ffffff"), 5, 0.05, 11.0, 0.6, false], "ice": [Color("dff4ff"), 7, 0.04, 14.0, 0.6, false], "glass": [Color("e4f6ff"), 7, 0.035, 15.0, 0.6, false],
-	"magnet": [Color("f4f1e8"), 5, 0.045, 14.0, 0.6, false]}
+	"magnet": [Color("f4f1e8"), 5, 0.045, 14.0, 0.6, false], "cloth": [Color("ffffff"), 6, 0.045, 7.0, 0.9, false]}
 
 ## hit, not yet broken (Enemies.damage, after the health came off): its chips and its knock where it struck; the water gun
 ## soaks it (ToyBreak.wet: the shine and the drips); a kind's own extra (KkX.struck)
@@ -46,6 +46,7 @@ static func fell(b: ToyBreak, e: Enemies.Foe, weak: bool, dir, seen := true) -> 
 	var k := e.k; KitchenFoes.cancel(e); KitchenFoes.kills += 1
 	k.dead = "gone"
 	if e.g == null: return
+	if k.has("stars"): (k.stars as Node3D).visible = false
 	var K = k.ks; K.gone(b.tf, e)
 	if not b.on() or not seen or e.vanish: e.g.visible = false; return
 	var d := Vector3(dir.x, 0.0, dir.z) if dir != null else Vector3.ZERO

@@ -4,10 +4,11 @@ extends RefCounted
 ## the penguins' ice. The puffs are one MultiMesh of soft churning blots that face you (one draw for all of them, each lit
 ## by the room), the flames another (added), the ice a third, flat on the floor: nothing is made or freed in a fight.
 ## A pepper cloud makes you sneeze while your head is in it (your view jumps and your aim opens out), and goes off with a
-## bang the moment fire touches it: the flamethrower's, a burning toy's or a fireball's. Ice: your feet hardly grip it
+## bang the moment fire touches it: the flamethrower's, a burning toy's or a fireball's; the water gun washes it down.
+## Ice: your feet hardly grip it; the flamethrower thaws it
 
 const PUFFS := 340; const FLAMES := 160; const ICES := 90
-const CLOUD := {"r": 3.0, "life": 9.0, "puffs": 15, "first": 0.7, "every": 1.7}   # a pepper cloud: how wide, how long, your first sneeze in it, then one every ... s
+const CLOUD := {"r": 3.0, "puffs": 18, "first": 0.7, "every": 1.7}   # a pepper cloud: how wide, how long, your first sneeze in it, then one every ... s
 const BOOM := {"r": 4.8, "dmg": 240.0, "you": 26.0}   # ...going off: what it does to the toys in reach, and to you
 const ICE := {"r": 1.0, "life": 11.0, "fade": 2.0, "grip": 0.11}   # a patch of ice: its size, how long, how much of your feet's grip is left on it
 
@@ -89,7 +90,7 @@ void fragment() {
 	float n = texture(noise_tex, UV * 0.55 + vec2(sd * 3.7, sd * 1.9)).b; float f = texture(noise_tex, UV * 1.3 + vec2(sd, sd * 2.0)).a;
 	float edge = smoothstep(1.0, 0.72, r + (n - 0.5) * 0.7); if (edge * pc.a < 0.01) discard;
 	float crack = smoothstep(0.1, 0.0, f) * 0.7;
-	vec3 c = mix(vec3(0.55, 0.78, 0.92), vec3(0.93, 0.98, 1.0), clamp(n * 1.2 + crack + smoothstep(0.55, 0.95, r) * 0.5, 0.0, 1.0));
+	vec3 c = mix(vec3(0.26, 0.58, 0.82), vec3(0.74, 0.9, 1.0), clamp(n * 1.2 + crack + smoothstep(0.55, 0.95, r) * 0.5, 0.0, 1.0));
 	ALBEDO = albedo_of(c); METALLIC = 0.0; ROUGHNESS = 0.08 + 0.2 * n; SPECULAR = 0.7; EMISSION = albedo_of(c * 0.12);
 	ALPHA = edge * pc.a * (0.5 + 0.3 * crack + 0.18 * n);
 }
@@ -143,13 +144,13 @@ static func thaw(at: Vector3, r: float) -> void:
 	for q: Dictionary in ice:
 		if (q.p as Vector3).distance_to(at) < r + float(q.r): q.t = maxf(float(q.t), ICE.life - ICE.fade)
 
-## a pepper cloud: it hangs where it was shaken
-static func pepper(at: Vector3, r := 3.0) -> Dictionary:
+## a pepper cloud: it hangs where it was shaken, `life` seconds
+static func pepper(at: Vector3, r := 3.0, life := 9.0) -> Dictionary:
 	if not _ready(): return {}
-	_ids += 1; var c := {"id": _ids, "p": at, "r": r, "t": 0.0, "life": CLOUD.life, "lit": -1.0}
+	_ids += 1; var c := {"id": _ids, "p": at, "r": r, "t": 0.0, "life": life, "lit": -1.0}
 	for i in int(CLOUD.puffs):
 		var a := 2.399 * i; var u := sqrt((i + 0.5) / float(CLOUD.puffs)); var o := Vector3(cos(a) * u * r * 0.72, _r(-0.35, 0.5) * r * 0.62, sin(a) * u * r * 0.72); var g := _r(0.34, 0.5)
-		puff(at + o * 0.25, o * 1.5, CLOUD.life * _r(0.82, 1.0), r * 0.35, r * _r(0.95, 1.25), Color(g * 1.12, g, g * 0.84, 0.5), 0.0, 2.0, _ids, 1.0)
+		puff(at + o * 0.25, o * 1.5, life * _r(0.82, 1.0), r * 0.35, r * _r(0.95, 1.25), Color(g * 1.12, g, g * 0.84, 0.6), 0.0, 2.0, _ids, 1.0)
 	clouds.push_back(c); KitchenFoes.note("cloud"); return c
 static func in_pepper(p: Vector3, more := 0.0) -> bool:
 	for c: Dictionary in clouds:
@@ -186,13 +187,16 @@ static func tick(t: ToyFoes, dt: float) -> void:
 
 static func _clouds(t: ToyFoes, dt: float) -> void:
 	if clouds.is_empty(): _in_t = 0.0; return
-	var fire := KitchenFoes.your_fire()
+	var fire := KitchenFoes.your_fire(); var water := KitchenFoes.your_water()
 	for i in range(clouds.size() - 1, -1, -1):
 		var c: Dictionary = clouds[i]; c.t = float(c.t) + dt
 		if float(c.lit) < 0.0:
 			if not fire.is_empty():
 				var o: Vector3 = fire[0]; var d: Vector3 = fire[1]; var u := clampf(((c.p as Vector3) - o).dot(d), 0.0, 13.0)
 				if _inside(c, o + d * u) and not Phys.raycast_static(o, d, maxf(u - float(c.r), 0.1)): c.lit = 0.05
+			if not water.is_empty():   # (washed down)
+				var o: Vector3 = water[0]; var d: Vector3 = water[1]; var u := clampf(((c.p as Vector3) - o).dot(d), 0.0, 20.0)
+				if _inside(c, o + d * u): _wash(c)
 			if float(c.lit) < 0.0:
 				for e in t.en.list:
 					if e.burn_t > 0.0 and e.alive and _inside(c, e.pos + Vector3(0.0, e.H * 0.5, 0.0), 0.3): c.lit = 0.05; break
@@ -207,6 +211,13 @@ static func _clouds(t: ToyFoes, dt: float) -> void:
 		_in_t += dt
 		if _in_t >= _next: _next = _in_t + float(CLOUD.every) * KitchenFoes.rng.randf_range(0.8, 1.2); sneeze(t)
 	else: _in_t = maxf(0.0, _in_t - dt * 2.0)
+
+## a jet of water through a cloud: it comes down in half a second
+static func _wash(c: Dictionary) -> void:
+	c.t = maxf(float(c.t), float(c.life) - 0.35); KitchenFoes.note("washed")
+	for q: Array in _p:
+		if int(q[12]) == int(c.id): q[3] = minf(float(q[3]), float(q[2]) + _r(0.3, 0.7)); q[1] = (q[1] as Vector3) + Vector3(0.0, -2.4, 0.0)
+	LivingFx.sfx_near("toy_k_drip", c.p, 0.6, 0.2)
 
 ## you sneeze: your head goes back and down, your aim jumps and opens out (간편한 이지모드 화면에서는 화면을 흔들지 않고 조준만 벌어짐)
 static func sneeze(t: ToyFoes) -> void:
@@ -225,6 +236,9 @@ static func _aim(a: float, b: float) -> float: return KitchenFoes.rng.randf_rang
 static func _slip(t: ToyFoes, _dt: float) -> void:
 	var p := t.player
 	if p == null: return
+	if not ice.is_empty():
+		var fire := KitchenFoes.your_fire()
+		if not fire.is_empty(): thaw((fire[0] as Vector3) + (fire[1] as Vector3) * (Phys.rh_t if Phys.raycast_static(fire[0], fire[1], 12.0) else 12.0), 1.3)
 	p.grip = ICE.grip if (p.grounded and not ice.is_empty() and on_ice(p.pos)) else 1.0
 
 static func _puffs(dt: float) -> void:
