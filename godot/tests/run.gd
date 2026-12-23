@@ -17986,6 +17986,17 @@ func _kf_chase(C: Dictionary) -> void:
 	for at: Vector3 in [Vector3(58.0, KF_TOP, 28.0), Vector3(60.0, KF_TOP, 20.0)]: _kf_clear(C, KF_AT); var s := _kf_put(C, "mugsaucer", at, 0.0, {"look": 1}, false); _kf_go(C, 0.5); r.look += [s.pos.distance_to(KF_AT) > 58.0, s.alert]   # (the second behind what stands on that counter)
 	check("...the kitchen does not go quiet (다음 버전): with fewer than fourteen of them up and near you the nearest still at home are called, a lot every two and a half seconds from the sixth on, and never the king; and a saucer on the far counter that can see you from there makes you out from sixty metres",
 		r.calls == [0, 0, true, 1, true, 2, false] and r.look == [true, true, true, false], [r.calls, r.look])
+	# ...those who go by him over the island do not shove the king off it, asleep or up
+	r.king = []
+	for up2: bool in [false, true]:
+		_kf_clear(C, Vector3(0.0, 0.0, 26.0)); K = _kf_put(C, "cooker", Vector3(0.0, KF_TOP, 9.0), 0.0, {}, false); var at0 := K.pos
+		if up2: K.k.mode = "fight"; K.k.rest = KitchenFoes.now() + 9.0; K.k.stun = 9.0
+		var by := range(6).map(func(i: int) -> Enemies.Foe: var q := _kf_put(C, "gummy", Vector3(-3.0 + 1.2 * i, KF_TOP, 4.0 - 2.0 * (i % 2)), 0.0, {"look": i}); q.k.stun = 9.0; return q)
+		for i in 240:
+			for q: Enemies.Foe in by: q.pos.z = minf(q.pos.z + 5.0 * KF_DT, K.pos.z - 0.6)   # (six bears leaning on him from behind)
+			_kf_go(C, KF_DT)
+		r.king.push_back([snappedf(K.pos.y, 0.01), snappedf(K.pos.distance_to(at0), 0.1) if not up2 else KkCooker.EDGE.grow(0.6).has_point(Vector2(K.pos.x, K.pos.z))])
+	check("...and those who come over the island after you do not shove the king off it (다음 버전), not asleep and not up: he fell to the floor", r.king == [[KF_TOP, 0.0], [KF_TOP, true]], r.king)
 	# ...what is half in the table's edge comes out of it on that side, and the robot vacuum pushes a toy before it
 	var B: Array = ToyKitchen.TABLE; var edge := KitchenFoes.out_of(Vector3(float(B[2]) + 0.2, on - 0.4, 38.0), 0.6, 1.0); var deep := Vector3(0.0, on - 0.4, 38.0)
 	r.edge = [absf(edge.x - float(B[2]) - 0.602) < 0.01 and edge.z == 38.0, KitchenFoes.out_of(deep, 0.6, 1.0) == deep]

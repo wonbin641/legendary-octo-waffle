@@ -76,15 +76,18 @@ static func _named(t: ToyFoes, e: Enemies.Foe) -> void:
 	else: t.game.say_banner(str(e.T.name), "김이 차오르면 물로 식혀 뚜껑을 여세요", 1.6)
 	_shown = true
 
+## his middle kept on his island, whoever leans on him
+static func _keep(e: Enemies.Foe) -> void: e.pos.x = clampf(e.pos.x, EDGE.position.x, EDGE.end.x); e.pos.z = clampf(e.pos.z, EDGE.position.y, EDGE.end.y)
+static func stunned(_t: ToyFoes, e: Enemies.Foe, dt: float) -> void: KitchenFoes.ground(e, 0.0, 0.0, dt); _keep(e)
 static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
 	var k := e.k; k.pace = 0.0; var now := KitchenFoes.now()
 	if KitchenFoes.up(e): _air(t, e, dt); return
 	if str(k.mode) == "doze":
-		KitchenFoes.ground(e, 0.0, 0.0, dt)
+		var home: Vector3 = k.home; e.pos.x = home.x; e.pos.z = home.z; KitchenFoes.ground(e, 0.0, 0.0, dt)   # (those who come over the island after you shoved it, asleep, off the island's edge)
 		if now > float(k.get("zz", 0.0)): k.zz = now + 2.4; KitchenHaze.steam(_vent(e), Vector3.UP, 1.6, 2, 0.9, 0.35); LivingFx.sfx_near("toy_k_snore", e.pos, 0.7, 0.5)
 		if e.los and dist < WAKE_R and absf(t.player.pos.y - e.pos.y) < 6.0: _wake(t, e)
 		return
-	var w := 1.0 / hurry(e)
+	_keep(e); var w := 1.0 / hurry(e)
 	if str(k.verb) != "open" and str(k.verb) != "blow": k.p = minf(1.0, float(k.p) + CREEP * w * dt)
 	if float(k.p) >= HALF and not bool(k.hot) and str(k.verb) != "open": k.hot = true; k.cool = 0.0; KitchenFoes.note("hot")
 	if bool(k.hot): _rattle(e, dt)
@@ -150,7 +153,7 @@ static func _choose(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vect
 	var d := to / maxf(dist, 0.01)
 	if by and dist < 5.0: KitchenFoes.ground(e, 0.0, 0.0, dt)
 	else: k.pace = float(e.T.speed) / h; KitchenFoes.walk(e, d, k.pace, dt, 0.6)
-	e.pos.x = clampf(e.pos.x, EDGE.position.x, EDGE.end.x); e.pos.z = clampf(e.pos.z, EDGE.position.y, EDGE.end.y)
+	_keep(e)
 	if (by and dist < 5.0) or (Vector2(e.pos.x, e.pos.z) - Vector2(clampf(p.x, EDGE.position.x, EDGE.end.x), clampf(p.z, EDGE.position.y, EDGE.end.y))).length() < 0.3: k.pace = 0.0
 
 static func _vent(e: Enemies.Foe) -> Vector3: return KitchenFoes.world_of(e, Vector3(0.0, 4.55, 0.0) * S)
@@ -186,7 +189,7 @@ static func _breathe(_t: ToyFoes, e: Enemies.Foe, dist: float, to: Vector2) -> v
 static func _air(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 	var k := e.k
 	if not KitchenFoes.flight(e, dt, STOMP.g, 0.0): return
-	e.pos.x = clampf(e.pos.x, EDGE.position.x, EDGE.end.x); e.pos.z = clampf(e.pos.z, EDGE.position.y, EDGE.end.y); kick(k, "sq", -4.0)
+	_keep(e); kick(k, "sq", -4.0)
 	LivingFoes.thud(e.pos, 1.0, 26.0); LivingFx.sfx_near("toy_k_stomp", e.pos, 1.0); KitchenFoes.dust(e.pos, 18, 7.0, 1.5)
 	if str(k.verb) == "open": return   # (its lid flew up while it was in the air: its jump was called off, and the lid stays up)
 	KitchenFoes.note("stomp")

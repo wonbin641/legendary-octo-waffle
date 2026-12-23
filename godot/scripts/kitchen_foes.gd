@@ -382,7 +382,7 @@ static func after(e: Enemies.Foe, to: Vector2, dist: float, sp: float, dt: float
 		var w := way_down(e, d)
 		if not w.is_empty():
 			var at: Vector3 = w[0]
-			if float(w[1]) < 7.0 and able(e): k.land = at; start(e, "crouch", JUMP.wind, "ring", at + Vector3(0.0, 0.05, 0.0), 1.2); return true
+			if float(w[1]) < 7.0 and able(e): k.land = at; start(e, "crouch", JUMP.wind, "ring" if at.distance_to(tf.player.pos) < 40.0 else "", at + Vector3(0.0, 0.05, 0.0), 1.2); return true   # (far off nobody needs the ring)
 			sp *= run(dist); walk(e, Vector2(at.x - e.pos.x, at.z - e.pos.z), sp, dt); k.pace = sp; return true
 	if dist < 7.0 or (dy > 0.0 and dist < 20.0): d = (-d + Vector2(-e.pos.x, 18.0 - e.pos.z) * 0.02).normalized()   # (right under or over you: away from there, to where it can leap)
 	walk(e, d, sp, dt); k.pace = sp; return true

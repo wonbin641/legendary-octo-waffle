@@ -18,15 +18,15 @@ extends Node
 # the least each fight must come to (about half what the bot does now: a fight that kills next to nothing fails), and the
 # moments a stage is built round that it must reach: bitten and an antidote injected, a cage opening, the siege. The ship's
 # doors and key lie past where the bot falls (about 14 s in, at the start passage), so stage 4 counts its kills only. 5-1's
-# kitchen (17; its own ten kinds, 다음 버전): over ten seeds (7017 to 7026) the bot never fell in its 80 s, lost 223 to 573 of
-# its 1000 and killed 19 to 28 (25 on its own, 7017): 9 at least. (With the old room's toys, 1.87.0, it killed 5 to 14
-# before it fell, about 30 s in: 4 at least.) 5-2's bathroom (19, 1.89.0; 5-3 till the yard, 18, went in 1.92.0): over ten seeds (7019 to 7028) it killed 6 to 11 (7 on its own, 7019) before it fell, 16 to 34 s in:
+# kitchen (17; its own ten kinds, 다음 버전, as hard as the old room's toys were there: the owner's "어" to "주방을 예전만큼
+# 어렵게 올릴까요?"): over ten seeds (7017 to 7026) the bot killed 9 to 21 (10 on its own, 7017) before it fell, 24 to 46 s in:
+# 4 at least. (With the old room's toys, 1.99.1, 4 to 16 before it fell, 16 to 47 s in.) 5-2's bathroom (19, 1.89.0; 5-3 till the yard, 18, went in 1.92.0): over ten seeds (7019 to 7028) it killed 6 to 11 (7 on its own, 7019) before it fell, 16 to 34 s in:
 # 3 at least. 5-3's living room (20, 1.90.0; 5-4 till 1.92.0): over ten seeds (7020 to 7029) it never fell in its 80 s. Its toys strike up
 # close, on a beat, after a warning of at least 0.75 bar, and it fights from as far as 26 m, side-stepping every 1.4 s: it
 # lost 0 to 56 of its 1000 (three of the ten were never touched). It emptied the blaster's 270 darts into the bodies (about
 # 29 hits a kill: a body is the wrong answer on purpose, the weak parts are what a person learns) and killed 6 to 8 (7 on
 # its own, 7020): 3 at least
-const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 3: 3, 7: 4, 8: 6, 4: 2, 9: 1, 10: 7, 16: 4, 17: 9, 19: 3, 20: 3}
+const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 3: 3, 7: 4, 8: 6, 4: 2, 9: 1, 10: 7, 16: 4, 17: 4, 19: 3, 20: 3}
 const MOMENTS := {2: ["infected", "antidote"], 3: ["cage"], 7: ["stampede"], 8: ["cage"]}
 const SECONDS := {8: 200.0}   # 3-2 lets its animals out one at a time, the first ones tame: it takes longer to be bitten
 const SECONDS_ELSE := 80.0
