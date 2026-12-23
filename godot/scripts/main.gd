@@ -730,7 +730,7 @@ func _reload_face(c: Vector2, r: float, name: String) -> void:
 # ---------------- states ----------------
 func _set_state(s: String) -> void:
 	state = s
-	if s != "playing": _pad_let_go(); LivingFx.hush(); Horde.hush()   # (out of the fight: nothing the pad held stays held, 1.71.0; the living room's humming toys quiet, 1.90.0; and 2-1's horde, (다음 버전))
+	if s != "playing": _pad_let_go(); LivingFx.hush()   # (out of the fight: nothing the pad held stays held, 1.71.0; the living room's humming toys quiet, 1.90.0)
 	hud.visible = s == "playing" or s == "down" or s == "ask"; touch_ui.visible = s == "playing" and look_mode == "touch"   # (fallen: the screen as it was, the touch controls gone, as there. The continue's count: the HUD stepped back, the count alone over the dimmed world, and slid in again with a coin, 1.80.0)
 	if s != "playing" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	joy = Vector2.ZERO; joy_id = -1; look_id = -1; fire_id = -1; pad_sprint = false

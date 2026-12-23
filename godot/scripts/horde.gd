@@ -58,7 +58,7 @@ var lost := false   # (too few are left to reach the edge: they mill about befor
 var given := 0   # (how often ammunition has come: _supply)
 var limit := BREACH; var warned := 0; var _came := 0; var _told := 0.0   # how many inside it stands (a coin: forgive); what has been said of those who are
 var dead: Corpses
-var _odd := false; var _voice := 0.0; var _slam := 0.0; var _bed := 0.0; var _bed_to := 0.0; var _rocks: Array = []; var _grid := {}; var _zt := 0.0
+var _odd := false; var _voice := 0.0; var _slam := 0.0; var _bed := 0.0; var _bed_to := 0.0; var _bed_c := Vector3(0, 2.5, -3); var _bed_p := _bed_c; var _rocks: Array = []; var _grid := {}; var _zt := 0.0
 
 func setup(w: Rampart, enemies: Enemies, p: Player, fx_: Fx, g) -> void:
 	wall = w; en = enemies; player = p; fx = fx_; game = g; _rocks = w.rocks; R.seed = randi()
@@ -66,7 +66,7 @@ func setup(w: Rampart, enemies: Enemies, p: Player, fx_: Fx, g) -> void:
 	for i in NX * NR: stack[i] = []
 	mound.resize(NX * NR); tops.resize(NX * NR); edge.resize(NX); zx.resize(4); zn.resize(4); high.resize(4); hang.resize(4); still.resize(4); peak.resize(4); drive.resize(4)
 	for i in 4: zx[i] = Rampart.ZONES[i]
-	dead = Corpses.new(); dead.setup(w.G)
+	dead = Corpses.new(); dead.setup(w.G); Snd.hum_ready()
 
 static func col(x: float) -> int: return clampi(floori((x - X0) / CW), 0, NX - 1)
 static func colx(c: int) -> float: return X0 + (c + 0.5) * CW
@@ -147,10 +147,11 @@ func tick(dt: float) -> void:
 	_zt -= dt
 	if _zt <= 0.0:
 		_zt = 0.4; _heaps()
-		var k := 0.0
+		var k := 0.0; var c := Vector3.ZERO
 		for m in mobs:
-			if m.e.alive and m.st != WAIT: k += 1.0 / (1.0 + m.e.dist * 0.09)
+			if m.e.alive and m.st != WAIT: var near := 1.0 / (1.0 + m.e.dist * 0.09); k += near; c += m.e.pos * near
 		_bed_to = clampf(k * 0.075, 0.0, 1.1); _bars()
+		if k > 0.0: _bed_c = c / k
 		if game != null and not game.ended: _within(0.4); _supply()
 	if _odd: _apart()
 	var i := 0
@@ -645,12 +646,13 @@ func bury(m: Mob) -> void:
 		if absf(p.x - zx[i]) < 7.0 and p.z > -9.0: blood[i] = minf(1.0, blood[i] + 0.04)
 
 # ---------------- their voices ----------------
-## out of the fight (main): what they sound like together, stopped; _voices has it going again
-static func hush() -> void: Snd.loop("horde_bed", 0.0)
 func _voices(dt: float) -> void:
 	_voice -= dt; _slam -= dt
-	# what they sound like all together: as loud as there are many of them at it, and near
-	_bed = move_toward(_bed, _bed_to, dt * 0.35); Snd.loop("horde_bed", _bed)
+	# what they sound like all together: as loud as there are many of them at it, and near, from the middle of them. It goes round
+	# as the drones' hum does (Snd.hum, 1.100.0: no tick where it begins again, no gap on the web), on the first of those voices,
+	# and stops by itself when it is no longer asked for: a pause, the fight's end (1.414: a voice in the middle is 0.707 of Snd.loop's)
+	_bed = move_toward(_bed, _bed_to, dt * 0.35); _bed_p = _bed_p.lerp(_bed_c, 1.0 - exp(-dt / 0.5))
+	if _bed > 0.0: Snd.hum(0, "horde_bed", _bed * 1.414, _bed_p)
 	if _voice > 0.0: return
 	_voice = R.randf_range(0.28, 0.8)
 	for k in 6:

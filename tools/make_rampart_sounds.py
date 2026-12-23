@@ -17,6 +17,7 @@ from scipy import signal
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_zombie_sounds as Z
 from make_zombie_sounds import SR, voice
+from make_drone_sounds import quiet_seam
 
 VOW = ['u', 'o', 'a', 'e', 'r']
 
@@ -66,7 +67,7 @@ def bed(seed):
         put(np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.035) * np.minimum(1, t / 0.002) * 2.0 + lp(rng.normal(0, 1, L), 900) * np.exp(-t / 0.02), rng.uniform(0, 8), rng.uniform(0.4, 1.1))
     # the filters run round the seam too: over it three times, the middle kept
     q = hp(lp(np.tile(y, 3), 3000), 60)
-    return q[n:2 * n]
+    return quiet_seam(q[n:2 * n])   # (begun where it is quietest: what the engine or the browser gets wrong for a sample or two there is not heard)
 
 def slam(seed, k=1.0):
     """a body at a run into the wall and those before it: the thud of it on concrete, the slap of hands, the breath knocked out"""
