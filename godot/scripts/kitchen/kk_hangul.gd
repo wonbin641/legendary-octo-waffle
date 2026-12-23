@@ -14,14 +14,14 @@ const WORDS := {
 	"물": {"who": ["ㅁ", "ㅜ", "ㄹ"], "at": [[0.0, 1.12, 1.1, 0.8], [0.0, 0.08, 1.3, 0.78], [0.0, -1.0, 1.1, 0.8]], "hold": 0.85, "col": Color(0.25, 0.6, 1.0)},
 	"쿵": {"who": ["ㅋ", "ㅜ", "ㅇ"], "at": [[0.0, 1.12, 1.1, 0.8], [0.0, 0.08, 1.3, 0.78], [0.0, -1.0, 1.0, 0.8]], "hold": 0.6, "col": Color(1.0, 0.85, 0.35)},
 	"펑": {"who": ["ㅍ", "ㅓ", "ㅇ"], "at": [[-0.52, 0.62, 0.92, 0.95], [0.72, 0.62, 0.85, 1.12], [0.1, -0.86, 1.0, 0.84]], "hold": 0.7, "col": Color(1.0, 0.35, 0.6)}}
-const BIG := 1.25                 # a word's letters are this much bigger than they are loose
+const BIG := 1.4                 # a word's letters are this much bigger than they are loose
 const AWAKE := 34.0; const LEASH := 52.0   # how near you wake them; past this from the door they go home to it
 const GATHER := 3.2               # as long as they may take to come together
 const BREAK := 45.0               # hurt this much while they gather or hold, the word is thrown apart
 const APART := 2.0                # ...and its letters reel this long
 const REST := Vector2(3.0, 4.6)
 const FIRE := {"n": 3, "gap": 0.38, "speed": 17.0}
-const JET := {"t": 1.35, "gap": 0.045, "speed": 23.0, "turn": 0.5, "dmg": 3.0, "push": 2.6}
+const JET := {"t": 1.35, "gap": 0.09, "far": 30.0, "half": 0.45, "turn": 0.42, "dmg": 5.0, "push": 3.2}
 const SLAM := {"up": 2.6, "r": 11.0, "speed": 13.0, "dmg": 22.0}
 const POP := {"r": 4.2, "wind": 1.25, "dmg": 32.0, "kb": 9.0}
 const BUMP := {"wind": 0.55, "speed": 14.0, "dmg": 11.0}
@@ -43,8 +43,8 @@ static func reset() -> void:
 
 static func rig(_t: ToyFoes, e: Enemies.Foe, opts: Dictionary) -> void:
 	var k := e.k; var ch := str(opts.get("ch", "ㅇ")); k.ch = ch
-	k.root = KeepsakeArt.joint(e.g, Vector3(0.0, 0.7, 0.0)); k.body = KeepsakeArt.joint(k.root, Vector3.ZERO)
-	KeepsakeArt.part(e, k.body, HangulArt.key(ch), HangulArt.make(ch))
+	k.root = KeepsakeArt.joint(e.g, Vector3(0.0, 0.7, 0.0)); k.bod = KeepsakeArt.joint(k.root, Vector3.ZERO)
+	KeepsakeArt.part(e, k.bod, HangulArt.key(ch), HangulArt.make(ch))
 	k.halo = RaceArt.sprite(Color(1, 1, 1, 0.5), 2.6, k.root); (k.halo as Node3D).visible = false; (k.halo as Node3D).position.z = -0.2; k.halo_m = (k.halo as MeshInstance3D).material_override
 	k.st = "door"; k.roll = float(opts.get("roll", 0.0)); k.r_now = k.roll; k.sx = 1.0; k.sy = 1.0; k.sq = 0.0; k.fv = Vector3.ZERO; k.orbit = fmod(float(int(k.id)) * 2.399, TAU); k.solo = 0.0; k.glow = 0.0
 	e.fly = true; e.parts = PARTS.duplicate(true); e.eye_h = 0.7; e.muzzle = Vector3(0.0, 0.7, 0.4)
@@ -93,6 +93,9 @@ static func _shy(_t: ToyFoes, e: Enemies.Foe) -> Vector3:
 		if o == e or not o.alive: continue
 		var d := e.pos - o.pos; var l := d.length()
 		if l < 2.2: out += (d / l if l > 0.05 else Vector3.UP) * (2.2 - l) * 1.6
+	if not word.is_empty():   # (and out of the word's place, not to be read with it)
+		var d := e.pos - (word.p as Vector3); var l := d.length()
+		if l < 6.0: out += (d / l if l > 0.05 else Vector3.UP) * (6.0 - l) * 1.8
 	return out
 static func _wake_all(t: ToyFoes) -> void:
 	for ch: String in by: if (by[ch] as Enemies.Foe).alive: t.en.alarm(by[ch])
@@ -203,8 +206,11 @@ static func _happen(t: ToyFoes, dt: float) -> void:
 			var want := (KitchenFoes.you() - c).normalized(); var ax := (word.dir as Vector3).cross(want); var an := (word.dir as Vector3).angle_to(want)
 			if ax.length() > 1e-4: word.dir = (word.dir as Vector3).rotated(ax.normalized(), minf(an, float(JET.turn) * dt))
 			while tt >= float(word.next):
-				word.next = float(word.next) + float(JET.gap); var r := KitchenFoes.fx_rng; var d2 := ((word.dir as Vector3) + Vector3(r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1)) * 0.02).normalized()
-				KitchenShots.fire("jet", from, c + fwd * 0.6 + d2 * r.randf_range(0.0, 0.6), d2 * float(JET.speed), {"dmg": JET.dmg, "push": JET.push})
+				word.next = float(word.next) + float(JET.gap); var d2: Vector3 = word.dir
+				if KitchenShots.jet(t, c + fwd * 0.5, d2, JET.far, JET.half):
+					KitchenFoes.hit_you(from, JET.dmg, c); KitchenFoes.note("jet hit")
+					if not p.held and p.invuln <= 0.0: p.vel += Vector3(d2.x, 0.0, d2.z).normalized() * float(JET.push)
+					if KitchenHaze.on_wet.is_valid(): KitchenHaze.on_wet.call()
 			if int(word.n) == 0: word.n = 1; LivingFx.sfx("toy_k_jet", 1.0, c)
 			if tt > float(JET.t): _disband(0.0)
 		"쿵":
@@ -267,14 +273,14 @@ static func stuff(e: Enemies.Foe, _part: Dictionary) -> Array: return ["magnet",
 static func struck(_b: ToyBreak, e: Enemies.Foe, _at: Vector3, dir: Vector3, _weak: bool, _dmg: float) -> void:
 	kick(e.k, "nod", 3.0); e.k.fv = (e.k.fv as Vector3) + dir * 2.0
 static func pose(_t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
-	var k := e.k; var body: Node3D = k.body; var sq := clampf(spring(k, "sq", 0.0, 24.0, 0.25, dt), -0.4, 0.4); var nod := clampf(spring(k, "nod", 0.0, 18.0, 0.2, dt), -0.5, 0.5); var v: Vector3 = k.fv
+	var k := e.k; var body: Node3D = k.bod; var sq := clampf(spring(k, "sq", 0.0, 24.0, 0.25, dt), -0.4, 0.4); var nod := clampf(spring(k, "nod", 0.0, 18.0, 0.2, dt), -0.5, 0.5); var v: Vector3 = k.fv
 	if word.is_empty() or not (e in word.who): k.glow = maxf(0.0, float(k.glow) - dt * 3.0)
 	body.scale = Vector3(float(k.sx) * (1.0 - sq * 0.5), float(k.sy) * (1.0 + sq), 1.0 + 0.5 * sq); body.rotation = Vector3(-nod, 0.0, float(k.r_now) + clampf(-v.dot(Vector3(cos(e.yaw), 0.0, -sin(e.yaw))) * 0.03, -0.35, 0.35))
 	var h: MeshInstance3D = k.halo; var g := float(k.glow); h.visible = g > 0.01
 	if g > 0.01: var c: Color = WORDS[word.w].col if not word.is_empty() else (Color(HangulArt.COLORS[k.ch]) as Color); (k.halo_m as StandardMaterial3D).albedo_color = Color(c.r, c.g, c.b, 1.0) * Color(1, 1, 1, 0.55 * g * (0.8 + 0.2 * sin(float(k.t) * 22.0)))
 static func gone(_t: ToyFoes, e: Enemies.Foe) -> void: by.erase(e.k.ch); (e.k.halo as Node3D).visible = false
 static func fell(b: ToyBreak, e: Enemies.Foe, _weak: bool, d: Vector3) -> void:
-	var k := e.k; var at := e.pos + Vector3(0.0, 0.7, 0.0); (k.body as Node3D).scale = Vector3.ONE
-	KitchenBreak.burst(b, at, Color(HangulArt.COLORS[k.ch]), 16, 4.0, 0.08); KitchenBreak.piece(b, k.body, KitchenBreak.fling(b, d, 4.0, 3.5, 1.5), KitchenBreak.spin(b, 8.0), "brick")
+	var k := e.k; var at := e.pos + Vector3(0.0, 0.7, 0.0); (k.bod as Node3D).scale = Vector3.ONE
+	KitchenBreak.burst(b, at, Color(HangulArt.COLORS[k.ch]), 16, 4.0, 0.08); KitchenBreak.piece(b, k.bod, KitchenBreak.fling(b, d, 4.0, 3.5, 1.5), KitchenBreak.spin(b, 8.0), "brick")
 	for j in 2: KitchenBreak.piece_mesh(b, KeepsakeArt.mesh("kk_hangul_disc", func(a: ArtKit) -> void: a.paint("1d1c20", 0.3, 0.6).cyl(0.1, 0.1, 0.05, 12), 1), Transform3D(Basis(Vector3.RIGHT, 1.2), at), KitchenBreak.fling(b, d, 2.0, 4.0, 3.0), KitchenBreak.spin(b, 14.0), "metal")
 	LivingFx.sfx_near("toy_k_magnet_break", at, 1.0)

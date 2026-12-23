@@ -29,8 +29,8 @@ static func reset() -> void: halves = 0; _queue.clear(); _pair_t = 0.0; joins = 
 # ---------------- made ----------------
 static func rig(_t: ToyFoes, e: Enemies.Foe, opts: Dictionary) -> void:
 	var k := e.k; var i := int(opts.get("look", 0)); var h := int(opts.get("half", 0))
-	k.root = KeepsakeArt.joint(e.g, Vector3.ZERO); k.body = KeepsakeArt.joint(k.root, Vector3.ZERO)
-	k.hl = KeepsakeArt.part(e, k.body, FruitArt.key(i, false), FruitArt.make(i, false)); k.hr = KeepsakeArt.part(e, k.body, FruitArt.key(i, true), FruitArt.make(i, true))
+	k.root = KeepsakeArt.joint(e.g, Vector3.ZERO); k.bod = KeepsakeArt.joint(k.root, Vector3.ZERO)
+	k.hl = KeepsakeArt.part(e, k.bod, FruitArt.key(i, false), FruitArt.make(i, false)); k.hr = KeepsakeArt.part(e, k.bod, FruitArt.key(i, true), FruitArt.make(i, true))
 	k.l = i if h <= 0 else -1; k.r = i if h >= 0 else -1; k.sq = 0.0; k.tip = 0.0; k.wait = 0.3 * float(int(k.id) % 5); k.side = 1.0 if int(k.id) % 2 == 0 else -1.0
 	k.mate = 0; k.with = null; k.apart = 0.0
 	e.eye_h = 0.75; e.muzzle = Vector3(0.0, 0.6, 0.6); _dress(e)
@@ -168,7 +168,7 @@ static func _join(t: ToyFoes, a: Enemies.Foe, b: Enemies.Foe) -> void:
 
 # ---------------- its pose ----------------
 static func pose(_t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
-	var k := e.k; var root: Node3D = k.root; var body: Node3D = k.body; var w := whole(e)
+	var k := e.k; var root: Node3D = k.root; var body: Node3D = k.bod; var w := whole(e)
 	var rest := 0.0; var tip := 0.0; var roll := 0.0
 	if KitchenFoes.doing(e, "ram"): var u := KitchenFoes.wound(e); rest = -0.34 * smoothstep(0.0, 0.7, u); tip = -0.3 * u
 	elif KitchenFoes.up(e): var v: Vector3 = k.v; tip = clampf(v.y * 0.05, -0.3, 0.3) * (-1.0) + (0.45 if bool(k.get("ram", false)) else 0.0)

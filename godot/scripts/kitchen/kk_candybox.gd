@@ -28,11 +28,11 @@ static func extras() -> void:
 
 static func rig(_t: ToyFoes, e: Enemies.Foe, opts: Dictionary) -> void:
 	var k := e.k; var i := posmod(int(opts.get("look", 0)), CandyArt.N); k.look = i
-	k.root = KeepsakeArt.joint(e.g, Vector3.ZERO); k.body = KeepsakeArt.joint(k.root, Vector3.ZERO)
-	KeepsakeArt.part(e, k.body, CandyArt.key(i) + "_case", func(a: ArtKit) -> void: CandyArt.frame(a, i))
-	var s := _stack(CandyArt.MAG); k.st_mi = KeepsakeArt.part(e, k.body, s[0], s[1]); k.st_at = (k.lparts as Array).size() - 1
-	k.neck = KeepsakeArt.joint(k.body, CandyArt.NECK); k.head_mi = KeepsakeArt.part(e, k.neck, CandyArt.key(i) + "_head", func(a: ArtKit) -> void: CandyArt.head(a, i))
-	k.gl = KeepsakeArt.part(e, k.body, "kk_candy_glass", CandyArt.glass, Transform3D.IDENTITY, false, CandyArt.glass_mat()); (k.gl as MeshInstance3D).set_meta("no_cast", true)
+	k.root = KeepsakeArt.joint(e.g, Vector3.ZERO); k.bod = KeepsakeArt.joint(k.root, Vector3.ZERO)
+	KeepsakeArt.part(e, k.bod, CandyArt.key(i) + "_case", func(a: ArtKit) -> void: CandyArt.frame(a, i))
+	var s := _stack(CandyArt.MAG); k.st_mi = KeepsakeArt.part(e, k.bod, s[0], s[1]); k.st_at = (k.lparts as Array).size() - 1
+	k.neck = KeepsakeArt.joint(k.bod, CandyArt.NECK); k.head_mi = KeepsakeArt.part(e, k.neck, CandyArt.key(i) + "_head", func(a: ArtKit) -> void: CandyArt.head(a, i))
+	k.gl = KeepsakeArt.part(e, k.bod, "kk_candy_glass", CandyArt.glass, Transform3D.IDENTITY, false, CandyArt.glass_mat()); (k.gl as MeshInstance3D).set_meta("no_cast", true)
 	k.mag = CandyArt.MAG; k.jam = 0.0; k.left = 0; k.next = 0.0; k.back = 0.0; k.sq = 0.0; k.gait = 0.0; k.pace = 0.0; k.loading = false
 	e.parts = PARTS.duplicate(true); e.eye_h = 2.2; e.muzzle = Vector3(0.0, 1.78, 0.34)
 static func place(_t: ToyFoes, put: Callable, at: Callable) -> void:
@@ -96,7 +96,7 @@ static func struck(_b: ToyBreak, e: Enemies.Foe, _at: Vector3, _dir: Vector3, we
 
 # ---------------- its pose ----------------
 static func pose(_t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
-	var k := e.k; var body: Node3D = k.body; var neck: Node3D = k.neck; var sp := float(k.pace); var open := 0.0
+	var k := e.k; var body: Node3D = k.bod; var neck: Node3D = k.neck; var sp := float(k.pace); var open := 0.0
 	(k.gl as Node3D).visible = int(k.lod) < 2
 	if KitchenFoes.doing(e, "fire"): open = smoothstep(0.0, 0.6, KitchenFoes.wound(e))
 	elif bool(k.loading): open = 1.15
@@ -116,5 +116,5 @@ static func fell(b: ToyBreak, e: Enemies.Foe, _weak: bool, d: Vector3) -> void:
 		var c := (CandyArt.MAG - int(k.mag) + j) % 6; var at := KitchenFoes.world_of(e, Vector3(0.0, 1.6 - 0.12 * j, 0.0))
 		KitchenBreak.piece_mesh(b, KeepsakeArt.mesh("kk_candy_bit%d" % c, func(a: ArtKit) -> void: a.paint(KitchenShots.CANDY[c], 0.0, 0.6).rbox(Vector3(0.4, 0.095, 0.27), Vector3.ZERO, 0.022, 1), 1), Transform3D(Basis(Vector3.UP, e.yaw), at), KitchenBreak.fling(b, d, 1.6, 3.2, 2.4), KitchenBreak.spin(b, 12.0), "brick")
 	KitchenBreak.burst(b, mid, Color("e8f6ff"), 12, 3.4, 0.04); KitchenBreak.burst(b, mid, Color(CandyArt.HEADS[k.look].case), 6, 3.0, 0.05)
-	KitchenBreak.piece(b, k.body, d * b.rnd(1.0, 2.0) + Vector3(0.0, b.rnd(1.2, 2.2), 0.0), Vector3(b.rnd(-3, 3), b.rnd(-2, 2), b.rnd(-3, 3)), "plastic")
+	KitchenBreak.piece(b, k.bod, d * b.rnd(1.0, 2.0) + Vector3(0.0, b.rnd(1.2, 2.2), 0.0), Vector3(b.rnd(-3, 3), b.rnd(-2, 2), b.rnd(-3, 3)), "plastic")
 	LivingFx.sfx_near("toy_k_candy_break", mid, 1.0, 0.04)

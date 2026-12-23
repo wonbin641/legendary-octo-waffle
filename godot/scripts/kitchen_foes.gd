@@ -60,6 +60,9 @@ static func ks(type: String):
 		"fruit": return KkFruit
 		"candybox": return KkCandybox
 		"hangul": return KkHangul
+		"mugsaucer": return KkMugsaucer
+		"panegg": return KkPanegg
+		"gummy": return KkGummy
 	return null
 
 ## a new fight (ToyFoes.clear): no shots in the air, no clouds, no ice, no words, nobody carried off
