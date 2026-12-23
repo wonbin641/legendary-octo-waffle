@@ -5,9 +5,9 @@ extends KkBase
 ## water at you. It lives on that cup: break it and the bird rocks to a stop, and everything hurts it twice
 
 const PARTS := [{"id": "bulb", "o": Vector3(0.0, 0.78, 0.0), "r": 0.54, "mult": 1.0}, {"id": "neck", "o": Vector3(0.0, 1.9, 0.0), "o2": Vector3(0.0, 3.3, 0.0), "r": 0.2, "mult": 1.0}, {"id": "head", "o": Vector3(0.0, 3.75, 0.05), "r": 0.52, "mult": 2.0, "weak": true}, {"id": "cup", "o": Vector3(0.0, 0.75, 1.72), "r": 0.72, "mult": 1.0}]
-const PECK := {"far": 4.6, "wind": 1.0, "reach": 3.4, "r": 1.7, "dmg": 38.0, "kb": 9.0, "after": 0.75, "rest": 1.2}
-const FLICK := {"far": 26.0, "dip": 1.25, "wind": 0.55, "drops": 5, "dmg": 8.0, "after": 0.4, "rest": 1.5}
-const CUP_HP := 120.0
+const PECK := {"far": 4.6, "wind": 1.0, "reach": 3.4, "r": 1.7, "dmg": 55.0, "kb": 9.0, "after": 0.75, "rest": 1.2}
+const FLICK := {"far": 44.0, "dip": 1.0, "wind": 0.55, "drops": 7, "dmg": 13.0, "after": 0.4, "rest": 1.2}
+const CUP_HP := 150.0
 const DRY := 2.0                  # its cup gone: what every hit does to it
 const TURN := 1.9                 # how fast it goes round on its feet
 

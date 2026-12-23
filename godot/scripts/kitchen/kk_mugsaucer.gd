@@ -7,9 +7,11 @@ extends KkBase
 
 const PARTS := [{"id": "dome", "o": Vector3(0.0, 0.95, 0.0), "r": 0.62, "mult": 1.5, "weak": true}, {"id": "plate", "o": Vector3(-1.05, 0.55, 0.0), "o2": Vector3(1.05, 0.55, 0.0), "r": 0.42, "mult": 1.0}, {"id": "plate2", "o": Vector3(0.0, 0.55, -1.05), "o2": Vector3(0.0, 0.55, 1.05), "r": 0.42, "mult": 1.0}]
 const HIGH := 5.4; const ROUND := 9.5       # it hangs this high over your feet, this far off
-const PEAS := {"n": 3, "gap": 0.2, "speed": 19.0, "wind": 0.5, "rest": Vector2(2.6, 4.4)}
-const LIFT := {"far": 15.0, "wind": 0.9, "up": 1.5, "hang": 1.9, "over": 0.85, "speed": 9.5, "rest": Vector2(6.0, 9.0), "time": 7.5}
-const SPIN := {"t": 1.7, "r": 2.6, "dmg": 90.0, "you": 16.0}   # wet: how long till it is down, what it does to what it comes down on
+const PEAS := {"n": 3, "gap": 0.2, "speed": 22.0, "lead": 0.32, "wind": 0.5, "rest": Vector2(1.5, 2.7)}
+const FLY := 5                    # as many come for you from across the room at once: the next takes off as one goes down (nearer than NIGH they all do)
+const NIGH := 34.0
+const LIFT := {"far": 15.0, "wind": 0.9, "up": 1.5, "hang": 1.9, "over": 0.85, "speed": 9.5, "rest": Vector2(4.0, 7.0), "time": 7.5}
+const SPIN := {"t": 1.7, "r": 2.6, "dmg": 90.0, "you": 22.0}   # wet: how long till it is down, what it does to what it comes down on
 const LIGHT := ["fruit", "candybox", "panegg", "pepper", "icepenguin"]   # what it can lift
 
 static var said := 0
@@ -48,7 +50,9 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 	var k := e.k
 	if str(k.st) == "spin": _slip(t, e, dt); return
 	if not e.alert: return   # (parked)
-	if str(k.st) == "rack": k.st = "up"; k.up_t = 0.0; LivingFx.sfx_near("toy_k_ufo_up", e.pos, 0.8)
+	if str(k.st) == "rack":
+		if dist > NIGH and e.hp >= e.max_hp and _flying(t) >= FLY: return
+		k.st = "up"; k.up_t = 0.0; LivingFx.sfx_near("toy_k_ufo_up", e.pos, 0.8)
 	if str(k.st) == "up":
 		k.up_t = float(k.up_t) + dt; KitchenFoes.glide(e, (k.home as Vector3) + Vector3(0.0, 4.5, 0.0), 6.0, dt)
 		if float(k.up_t) > 0.9: k.st = "fly"
@@ -57,11 +61,11 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 	if str(k.st) == "lift": _lift(t, e, dt, dist); return
 	# round you, over your head
 	var p := t.player; var a := float(k.orbit) + float(k.t) * 0.3 * (1.0 if int(k.id) % 2 == 0 else -1.0); var far := ROUND + 2.0 * sin(float(k.t) * 0.7 + float(k.ph))
-	var away := atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z); var ang := away + 0.9 * sin(a); var want := p.pos + Vector3(sin(ang) * far, HIGH + 0.8 * sin(float(k.t) * 1.1 + float(k.ph)), cos(ang) * far)
-	KitchenFoes.glide(e, want + _shy(t, e), e.speed * (1.6 if dist > 24.0 else 1.0), dt, 2.0)
+	var away := atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z); var ang := KitchenFoes.open_side(e, away + 0.9 * sin(a), far, HIGH); var want := p.pos + Vector3(sin(ang) * far, HIGH + 0.8 * sin(float(k.t) * 1.1 + float(k.ph)), cos(ang) * far)
+	KitchenFoes.glide(e, want + _shy(t, e), e.speed * (2.4 if dist > 24.0 else 1.0), dt, 2.0)
 	if KitchenFoes.doing(e, "peas"):
 		if KitchenFoes.due(e) and KitchenFoes.now() >= float(k.next):
-			k.next = KitchenFoes.now() + float(PEAS.gap); k.left = int(k.left) - 1; var from := KitchenFoes.world_of(e, e.muzzle); var d := (KitchenFoes.you() + Vector3(p.vel.x, 0.0, p.vel.z) * 0.18 - from).normalized()
+			k.next = KitchenFoes.now() + float(PEAS.gap); k.left = int(k.left) - 1; var from := KitchenFoes.world_of(e, e.muzzle); var d := (KitchenFoes.you() + Vector3(p.vel.x, 0.0, p.vel.z) * float(PEAS.lead) - from).normalized()
 			d = (d + Vector3(KitchenFoes.rng.randf_range(-1, 1), KitchenFoes.rng.randf_range(-1, 1), KitchenFoes.rng.randf_range(-1, 1)) * 0.02).normalized()
 			KitchenShots.fire("pea", e, from + d * 0.3, d * float(PEAS.speed)); k.dip_v = -3.0; LivingFx.sfx_near("toy_k_pea", from, 0.6, 0.04)
 			if int(k.left) <= 0: KitchenFoes.done(e, KitchenFoes.rng.randf_range((PEAS.rest as Vector2).x, (PEAS.rest as Vector2).y))
@@ -80,6 +84,7 @@ static func _shy(t: ToyFoes, e: Enemies.Foe) -> Vector3:
 		var d := e.pos - o.pos; var l := d.length()
 		if l < 5.0: out += (d / l if l > 0.05 else Vector3.RIGHT) * (5.0 - l) * 1.5
 	return out
+static func _flying(t: ToyFoes) -> int: return t.en.list.reduce(func(a: int, o: Enemies.Foe) -> int: return a + (1 if o.type == "mugsaucer" and o.alive and str(o.k.st) != "rack" else 0), 0)
 static func _whole(t: ToyFoes) -> int: return t.en.list.reduce(func(a: int, o: Enemies.Foe) -> int: return a + (1 if o.type == "mugsaucer" and o.alive else 0), 0)
 static func _beams(t: ToyFoes) -> int: return t.en.list.reduce(func(a: int, o: Enemies.Foe) -> int: return a + (1 if o.type == "mugsaucer" and o.alive and str(o.k.st) == "lift" else 0), 0)
 ## the toy it would lift: a light one near it, on its feet, nobody else's
@@ -123,7 +128,7 @@ static func _lift(t: ToyFoes, e: Enemies.Foe, dt: float, _dist: float) -> void:
 			if float(k.lt) >= float(LIFT.over): k.ring = -1; KitchenFoes.note("dropped"); k.sq_v = 6.0; _free_cargo(e, Vector3(0.0, -3.0, 0.0)); _back(e); return
 	if c.k.has("held"):   # (hung in the light, turning; not through the side of anything)
 		k.gap = lerpf(float(k.gap), LIFT.up, 1.0 - exp(-dt * 2.4)); var hp := c.pos.lerp(Vector3(e.pos.x, e.pos.y - float(k.gap) - c.H, e.pos.z), 1.0 - exp(-dt * 12.0))
-		var on: Vector3 = Phys.move_xz(c.pos, hp.x - c.pos.x, hp.z - c.pos.z, c.R * 0.8, c.H * 0.8, 0.0)[0]
+		var on: Vector3 = Phys.move_xz(KitchenFoes.out_of(c.pos, c.R * 0.8, c.H * 0.8), hp.x - c.pos.x, hp.z - c.pos.z, c.R * 0.8, c.H * 0.8, 0.0)[0]
 		c.pos = Vector3(on.x, maxf(hp.y, Phys.ground_at(on.x, c.pos.y, on.z, c.R * 0.5)), on.z); c.yaw += dt * 1.6; c.vy = 0.0; c.k.held = int(k.id)
 static func _in_way(c: Enemies.Foe, d: Vector2) -> bool:
 	return [0.6, 1.6, 2.8].any(func(f: float) -> bool: return Phys.collide_at(c.pos.x + d.x * f, c.pos.y + 0.05, c.pos.z + d.y * f, c.R, c.H) != null)

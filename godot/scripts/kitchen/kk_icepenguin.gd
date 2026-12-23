@@ -7,7 +7,8 @@ extends KkBase
 
 const PARTS := [{"id": "body", "o": Vector3(0.0, 0.55, 0.0), "r": 0.44, "mult": 1.0}, {"id": "head", "o": Vector3(0.0, 1.14, 0.02), "r": 0.31, "mult": 2.0, "weak": true}]
 const LYING := [Vector3(0.0, 0.36, 0.05), Vector3(0.0, 0.5, 0.62)]   # ...and where they are when it lies on its belly
-const SLIDE := {"far": 17.0, "wind": 0.55, "sp": 11.5, "secs": 1.7, "turn": 0.8, "dmg": 14.0, "kb": 8.0, "rest": 1.3}
+const SLIDE := {"far": 17.0, "wind": 0.55, "sp": 11.5, "secs": 1.7, "turn": 0.8, "dmg": 28.0, "kb": 8.0, "rest": 1.0}
+const COAST := {"far": 19.0, "till": 14.0, "secs": 1.9, "turn": 2.6, "rest": 0.35, "ice": 30.0}   # farther than its run at you it comes on its belly too, till it is this near: no blow in it, and no ice till it is near
 const LEAP := {"wind": 0.7, "g": 26.0, "over": 2.2, "rest": 1.0}
 const GAP := 0.36                 # from one of a line going to the next
 const SIZES := [1.0, 1.4, 1.8]; const MORE := 60.0   # frozen over: how big, how much more it takes
@@ -15,7 +16,8 @@ const MELT := 4.0                 # what fire does to it, of its full
 
 static var go := {}               # line -> when its first goes
 static var busy := 0              # how many are at it now (AT_ONCE: the rest keep off and wait their turn)
-const AT_ONCE := 3; const NEAR := 6.0; const FAR := 12.0
+const AT_ONCE := 4; const NEAR := 6.0; const FAR := 12.0
+const LATER := 9.0                 # the second line goes this long after the first
 
 static func variants() -> Array:
 	var out: Array = []
@@ -26,7 +28,7 @@ static func reset() -> void: go = {}; busy = 0
 static func room(t: ToyFoes, _dt: float) -> void:
 	busy = 0
 	for e in t.en.list:
-		if e.alive and e.type == "icepenguin" and str(e.k.mode) == "down" and str(e.k.verb) != "": busy += 1
+		if e.alive and e.type == "icepenguin" and str(e.k.mode) == "down" and str(e.k.verb) not in ["", "coast"]: busy += 1
 static func extras() -> void:
 	KeepsakeArt.mesh("kk_peng_puddle", PenguinArt.puddle, 1)
 	for j in 4: KeepsakeArt.mesh("kk_peng_lump%d" % j, func(k: ArtKit) -> void: PenguinArt.lump(k, j), 1)
@@ -59,11 +61,14 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 			if KitchenFoes.due(e): _slide(e)
 			return
 		"slide": _sliding(t, e, dt, to, face_yaw); return
+		"coast": _coasting(e, dt, dist, to); return
 		"crouch":
 			KitchenFoes.turn(e, face_yaw, 7.0, dt); KitchenFoes.ground(e, 0.0, 0.0, dt); k.sq_to = -0.28 * KitchenFoes.wound(e)
 			if KitchenFoes.due(e): _leap(e, k.land, float(LEAP.over)); k.verb = ""; k.rest = KitchenFoes.now() + 0.2
 			return
 	k.lie_to = 0.0; KitchenFoes.turn(e, face_yaw, 4.5, dt); var dy := t.player.pos.y - e.pos.y
+	if KitchenFoes.able(e) and absf(dy) < 1.4 and dist > float(COAST.far):
+		KitchenFoes.start(e, "coast", COAST.secs); k.lie_to = 1.0; LivingFx.sfx_near("toy_k_slide", e.pos, 0.5, 0.06, 1.1 / sqrt(float(k.size))); return
 	if KitchenFoes.able(e) and busy < AT_ONCE:
 		if e.los and absf(dy) < 1.4 and dist < float(SLIDE.far) and (dist > 4.5 or KitchenFoes.now() > float(k.rest) + 2.0):   # (it takes a run at you: from right by you only when it cannot get off)
 			busy += 1; var ln := minf(dist - 1.6, 9.0)   # (the mark on the floor stops short of you: at your feet it would be all you see)
@@ -71,7 +76,9 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 			else: KitchenFoes.start(e, "flop", SLIDE.wind, "glint", KitchenFoes.world_of(e, Vector3(0.0, 1.5 * float(k.size), 0.2)), 0.7)
 			LivingFx.sfx_near("toy_k_squawk", e.pos, 0.7, 0.05, 1.0 / sqrt(float(k.size))); return
 		if absf(dy) >= 1.4 and dist < 26.0 and (dy < 0.0 or Phys.ceil_at(e.pos.x, e.pos.y, e.pos.z, 0.3, e.H) > e.pos.y + dy + 3.4):   # (it need not see you, up there: only the open air over it)
-			busy += 1; k.land = _spot(t, e, to, dist); KitchenFoes.start(e, "crouch", LEAP.wind, "ring", (k.land as Vector3) + Vector3(0.0, 0.05, 0.0), 1.2); return
+			var at = KitchenFoes.beside_you(e, to, dist)
+			if at == null: at = _spot(t, e, to, dist)
+			busy += 1; k.land = at; KitchenFoes.start(e, "crouch", LEAP.wind, "ring", (k.land as Vector3) + Vector3(0.0, 0.05, 0.0), 1.2); return
 	# waddling: your way; from right under you, out to where it can see you to leap
 	var d := KitchenFoes.way(e, to); k.pace = 2.6
 	if dy > 2.0: var out := Vector2(e.pos.x - t.player.pos.x, e.pos.z - t.player.pos.z) + Vector2(-e.pos.x, 18.0 - e.pos.z) * 0.4; d = out.normalized() if out.length() > 0.5 and dist < 20.0 else to / maxf(dist, 0.01)
@@ -96,7 +103,9 @@ static func _perch(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 		if not e.alert:
 			if KitchenFoes.now() > float(k.get("fid", 0.0)): k.fid = KitchenFoes.now() + KitchenFoes.rng.randf_range(1.5, 5.0); k.look_y = KitchenFoes.rng.randf_range(-0.8, 0.8); k.sq_v = 4.0 if KitchenFoes.rng.randf() < 0.3 else 0.0
 			KitchenFoes.turn(e, PI / 2.0 + float(k.get("look_y", 0.0)) * 0.4, 2.0, dt); return
-		go[k.line] = KitchenFoes.now() + maxf(e.react, 0.1) + 0.35; LivingFx.sfx_near("toy_k_squawk", e.pos, 1.0); KitchenFoes.note("line goes")
+		var first := KitchenFoes.now() + maxf(e.react, 0.1) + 0.35
+		for l: int in go: first = maxf(first, float(go[l]) + LATER)
+		go[k.line] = first; LivingFx.sfx_near("toy_k_squawk", e.pos, 1.0); KitchenFoes.note("line goes")
 		for o in t.en.list:
 			if o.alive and o.type == "icepenguin" and str(o.k.mode) == "perch" and int(o.k.line) == int(k.line) and not o.alert: KitchenFoes.wake(t, o)
 	var due := float(go[k.line]) + GAP * int(k.seat); KitchenFoes.turn(e, PI / 2.0, 6.0, dt)
@@ -126,6 +135,13 @@ static func _sliding(_t: ToyFoes, e: Enemies.Foe, dt: float, _to: Vector2, face_
 		k.hit1 = true; KitchenFoes.hit_you(e, float(SLIDE.dmg) * sqrt(float(k.size)), e.pos, SLIDE.kb); KitchenFoes.note("penguin hit"); LivingFx.sfx_near("toy_k_bonk", e.pos, 0.9); KitchenHaze.freeze(_t.player.pos, 1.35); k.strike = clampf(float(k.strike), KitchenFoes.now() + 0.35, KitchenFoes.now() + 0.6)   # (on past you: the ice under your feet)
 	if hit and u > 0.08: k.sq_v = -6.0; LivingFx.sfx_near("toy_k_bonk", e.pos, 0.5, 0.05, 1.2); KitchenFoes.done(e, float(SLIDE.rest) + 0.5); k.lie_to = 0.0; return
 	if KitchenFoes.due(e): KitchenFoes.done(e, float(SLIDE.rest) * KitchenFoes.rng.randf_range(0.8, 1.4)); k.lie_to = 0.0
+## on its belly over the floor to where you are, round what stands between: how it gets about, once down there
+static func _coasting(e: Enemies.Foe, dt: float, dist: float, to: Vector2) -> void:
+	var k := e.k; k.lie_to = 1.0; var u := KitchenFoes.wound(e); var w := KitchenFoes.way(e, to); KitchenFoes.turn(e, atan2(w.x, w.y), float(COAST.turn), dt); var d := Vector2(sin(e.yaw), cos(e.yaw)); var sp := float(SLIDE.sp) * (1.0 - 0.45 * u * u * u)
+	if not KitchenFoes.safe(e, d, 0.8, 0.1): KitchenFoes.cancel(e); KitchenFoes.leap(e, Vector3(d.x * sp, 2.5, d.y * sp)); k.hit1 = true; return
+	var hit := KitchenFoes.ground(e, d.x * sp, d.y * sp, dt)
+	if dist < float(COAST.ice): _trail(e)
+	if KitchenFoes.due(e) or dist < float(COAST.till) or (hit and u > 0.08): KitchenFoes.done(e, float(COAST.rest) + (0.4 if hit else 0.0)); k.lie_to = 0.0
 static func _trail(e: Enemies.Foe) -> void:
 	var k := e.k
 	if (k.trail as Vector3).is_finite() and (k.trail as Vector3).distance_to(e.pos) < 1.05: return

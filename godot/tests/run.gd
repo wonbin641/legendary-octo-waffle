@@ -17463,6 +17463,7 @@ func _kitchen_foes() -> void:
 		_kf_icepenguin(C)
 		_kf_dipbird(C)
 		_kf_cooker(C)
+		_kf_chase(C)
 		_kf_near(C)
 		_kf_aim(C)
 		_kf_guns(C)
@@ -17588,31 +17589,31 @@ func _kf_room(C: Dictionary) -> void:
 func _kf_fruit(C: Dictionary) -> void:
 	var en: Enemies = C.en; var gm: Game = C.gm; var r := {}
 	_kf_clear(C, KF_AT + Vector3(14.0, 0.0, 0.0)); var a := _kf_put(C, "fruit", KF_AT, PI / 2.0, {"look": 3})
-	r.shots = [_kf_hit(C, a, "pistol", 34.0), _kf_hit(C, a, "pistol", 34.0), _kf_hit(C, a, "pistol", 34.0)]; _kf_go(C, 2.0 * KF_DT)
+	r.shots = range(4).map(func(_i): return _kf_hit(C, a, "pistol", 34.0)); _kf_go(C, 2.0 * KF_DT)
 	r.halves = [_kf_n("split"), en.list.map(func(e): return [e.k.l, e.k.r, e.hp]), gm.kills]
 	r.back = _kf_go(C, 14.0, func() -> bool: return en.list.size() == 1)
 	r.whole = [KkFruit.whole(en.list[0]), en.list[0].hp, KkFruit.joins, gm.kills, KitchenFoes.kills]
 	r.cut = [_kf_hit(C, en.list[0], "ruler", 120.0) > 0.0, en.list.size(), gm.kills, _kf_n("split")]
 	# ...one half broken, the other goes about alone, and the two make one of the hundred between them
-	_kf_clear(C, KF_AT + Vector3(14.0, 0.0, 0.0)); a = _kf_put(C, "fruit", KF_AT, PI / 2.0, {"look": 5}); _kf_hit(C, a, "rifle", 100.0); _kf_go(C, 2.0 * KF_DT)
-	var half: Enemies.Foe = en.list[1]; _kf_hit(C, half, "rifle", 42.0); var one := [en.list.size(), gm.kills, KitchenFoes.kills]; _kf_go(C, 6.0); one.push_back(KkFruit.joins); _kf_hit(C, en.list[0], "rifle", 42.0); one += [en.list.size(), gm.kills, KitchenFoes.kills]; r.one = one
+	_kf_clear(C, KF_AT + Vector3(14.0, 0.0, 0.0)); a = _kf_put(C, "fruit", KF_AT, PI / 2.0, {"look": 5}); _kf_hit(C, a, "rifle", 125.0); _kf_go(C, 2.0 * KF_DT)
+	var half: Enemies.Foe = en.list[1]; _kf_hit(C, half, "rifle", 60.0); var one := [en.list.size(), gm.kills, KitchenFoes.kills]; _kf_go(C, 6.0); one.push_back(KkFruit.joins); _kf_hit(C, en.list[0], "rifle", 60.0); one += [en.list.size(), gm.kills, KitchenFoes.kills]; r.one = one
 	# ...two fruit, a half of each broken: what is left of them sticks together, one kind to another
 	_kf_clear(C, KF_AT + Vector3(14.0, 0.0, 0.0)); a = _kf_put(C, "fruit", KF_AT, PI / 2.0, {"look": 1}); var b := _kf_put(C, "fruit", KF_AT + Vector3(0.0, 0.0, 3.0), PI / 2.0, {"look": 2})
-	_kf_hit(C, a, "rifle", 91.0); _kf_hit(C, b, "rifle", 91.0); _kf_go(C, 2.0 * KF_DT)
+	_kf_hit(C, a, "rifle", 116.0); _kf_hit(C, b, "rifle", 116.0); _kf_go(C, 2.0 * KF_DT)
 	for e: Enemies.Foe in en.list.duplicate():
-		if int(e.k.l) == 2 or int(e.k.r) == 1: _kf_hit(C, e, "rifle", 42.0)
+		if int(e.k.l) == 2 or int(e.k.r) == 1: _kf_hit(C, e, "rifle", 60.0)
 	var two := [en.list.size(), gm.kills]; _kf_go(C, 14.0, func() -> bool: return en.list.size() == 1); two += [en.list.map(func(e): return [e.k.l, e.k.r]), KkFruit.mixed]; _kf_hit(C, en.list[0], "ruler", 120.0); two += [en.list.size(), gm.kills]; r.two = two
 	# ...a hit far past what it has breaks it whole; the ruler takes a fresh one in one blow
 	_kf_clear(C, KF_AT + Vector3(14.0, 0.0, 0.0)); a = _kf_put(C, "fruit", KF_AT, PI / 2.0, {"look": 7}); _kf_hit(C, a, "rocket", 500.0); r.rocket = [a.alive, gm.kills, _kf_n("split")]
 	a = _kf_put(C, "fruit", KF_AT, PI / 2.0, {"look": 7}); _kf_hit(C, a, "ruler", 60.0); r.ruler = [a.alive, gm.kills, _kf_n("split")]
-	check("a velcro fruit (다음 버전) shot down comes apart in two halves, what the last shot had over off each (90, three darts of 34: 28 left of 40), neither of them one of the hundred yet; left alone the two find each other and stick after three seconds, whole again with 55; the ruler cuts one clean through in one blow and a rocket leaves nothing of it",
-		_kf_eq(r.shots, [34.0, 34.0, -6.0]) and _kf_eq(r.halves, [1, [[3, -1, 28.0], [-1, 3, 28.0]], 0]) and r.back > KkFruit.APART and r.back < 10.0 and _kf_eq(r.whole, [true, 55.0, 1, 0, 0]) and r.cut == [true, 0, 1, 1] and r.rocket == [false, 1, 0] and r.ruler == [false, 2, 0], r)
+	check("a velcro fruit (다음 버전) shot down comes apart in two halves, what the last shot had over off each (115, four darts of 34: 31 left of 52), neither of them one of the hundred yet; left alone the two find each other and stick after three seconds, whole again with 72; the ruler cuts one clean through in one blow and a rocket leaves nothing of it",
+		_kf_eq(r.shots, [34.0, 34.0, 34.0, -18.0]) and _kf_eq(r.halves, [1, [[3, -1, 31.0], [-1, 3, 31.0]], 0]) and r.back > KkFruit.APART and r.back < 10.0 and _kf_eq(r.whole, [true, 72.0, 1, 0, 0]) and r.cut == [true, 0, 1, 1] and r.rocket == [false, 1, 0] and r.ruler == [false, 2, 0], r)
 	check("...a half whose other half is broken goes about alone; the two of them count for one of the hundred (and for one of the sixty that wake the king); and the left half of one sticks to the right half of another, which is no kill lost and none too many",
 		one == [1, 0, 0, 0, 0, 1, 1] and two == [2, 1, [[1, 2]], 1, 0, 2], [one, two])
 	# ...it rams you
 	_kf_clear(C, KF_AT + Vector3(4.0, 0.0, 0.0)); a = _kf_put(C, "fruit", KF_AT, PI / 2.0, {"look": 0}); var tr := _kf_go(C, 5.0, func() -> bool: return _kf_lost(C) > 0.0); var whole := _kf_lost(C)
 	_kf_clear(C, KF_AT + Vector3(4.0, 0.0, 0.0)); a = _kf_put(C, "fruit", KF_AT, PI / 2.0, {"look": 0, "half": 1}); var th := _kf_go(C, 8.0, func() -> bool: return _kf_lost(C) > 0.0)
-	check("...it hops up to you and rams you for 13 after winding up; a half of it does about half of that", tr > float(KkFruit.RAM.wind) and whole == 13.0 and th > 0.0 and _kf_lost(C) == 7.0, [tr, whole, th, _kf_lost(C)])
+	check("...it hops up to you and rams you for 20 after winding up; a half of it does about half of that", tr > float(KkFruit.RAM.wind) and whole == 20.0 and th > 0.0 and _kf_lost(C) == 11.0, [tr, whole, th, _kf_lost(C)])
 
 ## 2, the candy dispensers: twelve candies in bursts of four, then its head goes back and it is open; fire melts what is in it
 func _kf_candybox(C: Dictionary) -> void:
@@ -17629,8 +17630,8 @@ func _kf_candybox(C: Dictionary) -> void:
 	_kf_go(C, 0.2); r.open = [_kf_hit(C, e, "pistol", 34.0)]; e.hp = e.max_hp; r.open.push_back(_kf_hit(C, e, "pistol", 34.0, "head")); e.hp = e.max_hp
 	var n0 := _kf_n("shot candy"); r.load = snappedf(0.2 + _kf_go(C, 6.0, func() -> bool: return not bool(e.k.loading)), 0.01); r.quiet = _kf_n("shot candy") - n0; r.full = int(e.k.mag)
 	_kf_go(C, 2.0); r.lost = [_kf_lost(C), _kf_n("hit candy")]
-	check("a candy dispenser (다음 버전) shoots its twelve candies four at a time, 6 for each that hits you; empty, its head goes back and it fills again from below in about three seconds, not one shot meanwhile, and all that time it is hurt half as much again (its head, 1.6 times at any time, too)",
-		_kf_eq(r.shut, [34.0, 54.4]) and r.bursts == "...|...|..." and _kf_eq(r.open, [51.0, 81.6]) and r.load > 2.9 and r.load < 3.5 and r.quiet == 0 and r.full == 12 and r.lost[0] > 0.0 and _kf_eq(r.lost[0], 6.0 * r.lost[1]), r)
+	check("a candy dispenser (다음 버전) shoots its twelve candies four at a time, 12 for each that hits you; empty, its head goes back and it fills again from below in about three seconds, not one shot meanwhile, and all that time it is hurt half as much again (its head, 1.6 times at any time, too)",
+		_kf_eq(r.shut, [34.0, 54.4]) and r.bursts == "...|...|..." and _kf_eq(r.open, [51.0, 81.6]) and r.load > 2.9 and r.load < 3.5 and r.quiet == 0 and r.full == 12 and r.lost[0] > 0.0 and _kf_eq(r.lost[0], 12.0 * r.lost[1]), r)
 	# ...fire
 	_kf_clear(C, KF_AT + Vector3(8.0, 0.0, 0.0)); e = _kf_put(C, "candybox", KF_AT - Vector3(8.0, 0.0, 0.0), PI / 2.0, {"look": 4}); _kf_go(C, 1.0); _kf_hit(C, e, "flame", 2.5); n0 = _kf_n("shot candy")
 	var stuck := str((e.k.lparts as Array)[e.k.st_at][1]); _kf_go(C, KkCandybox.JAM - 0.1); var held := _kf_n("shot candy") - n0; var again := _kf_go(C, 4.0, func() -> bool: return _kf_n("shot candy") > n0)
@@ -17646,8 +17647,8 @@ func _kf_hangul(C: Dictionary) -> void:
 			if not KkHangul.word.is_empty(): said[KkHangul.word.phase] = true
 			return _kf_n("word " + w) > 0)
 		_kf_go(C, 3.4); r[w] = [at > 0.0, said.keys(), _kf_lost(C), _kf_n({"불": "hit fireball", "물": "jet hit", "쿵": "slam hit", "펑": "pop hit"}[w])]
-	check("the fridge's magnets (다음 버전) spell: 불 throws three balls of fire (15 each), 물 a jet of water (5 a touch, a shove with it), 쿵 slams down and its ring goes out over the floor (22), 펑 comes over you, swells and bursts (32); each word gathers and is held to be read before it happens",
-		r["불"][0] and r["불"][3] >= 2 and r["불"][2] == 15.0 * r["불"][3] and r["물"][0] and r["물"][3] >= 6 and r["물"][2] == 5.0 * r["물"][3] and r["쿵"] == [true, ["gather", "hold", "act"], 22.0, 1] and r["펑"] == [true, ["gather", "hold", "act"], 32.0, 1] and r["불"][1] == ["gather", "hold", "act"], r)
+	check("the fridge's magnets (다음 버전) spell: 불 throws three balls of fire (25 each), 물 a jet of water (10 a touch, a shove with it), 쿵 slams down and its ring goes out over the floor (38), 펑 comes over you, swells and bursts (50); each word gathers and is held to be read before it happens",
+		r["불"][0] and r["불"][3] >= 2 and r["불"][2] == 25.0 * r["불"][3] and r["물"][0] and r["물"][3] >= 6 and r["물"][2] == 10.0 * r["물"][3] and r["쿵"] == [true, ["gather", "hold", "act"], 38.0, 1] and r["펑"] == [true, ["gather", "hold", "act"], 50.0, 1] and r["불"][1] == ["gather", "hold", "act"], r)
 	# ...what gets you out of each: over 쿵's ring as it comes, out from under 펑
 	_kf_clear(C, KF_AT); letters.call(KkHangul.WORDS["쿵"].who); var ring := [0]; _kf_go(C, 16.0, func() -> bool:
 		if not KkHangul.waves.is_empty(): ring[0] = 1; C.at = KF_AT + Vector3(0.0, 1.1, 0.0)
@@ -17658,13 +17659,13 @@ func _kf_hangul(C: Dictionary) -> void:
 		return _kf_n("word 펑") > 0 and KkHangul.word.is_empty())
 	var out := [_kf_n("word 펑"), _kf_n("pop hit"), _kf_lost(C)]
 	check("...jump over 쿵's ring or run out from under 펑 and neither touches you", over == [1, 0, 0.0] and out == [1, 0, 0.0], [over, out])
-	# ...shot while they gather: 45 in all throws the word apart; with ㅜ gone only 펑 is left; one no word needs comes at you itself
+	# ...shot while they gather: 60 in all throws the word apart; with ㅜ gone only 펑 is left; one no word needs comes at you itself
 	_kf_clear(C, KF_AT); var L: Array = letters.call(["ㅂ", "ㅜ", "ㄹ"]); _kf_go(C, 16.0, func() -> bool: return str(KkHangul.word.get("phase", "")) == "hold")
-	var cut := [_kf_hit(C, L[0], "smg", 19.0), _kf_hit(C, L[2], "smg", 19.0), KkHangul.word.is_empty(), _kf_hit(C, L[0], "smg", 19.0), KkHangul.word.is_empty(), L.map(func(e): return snappedf(e.k.stun, 0.1))]; _kf_go(C, 1.5); cut.push_back(_kf_n("word 불"))
+	var cut := [_kf_hit(C, L[0], "lmg", 28.0), _kf_hit(C, L[2], "lmg", 28.0), KkHangul.word.is_empty(), _kf_hit(C, L[0], "smg", 19.0), KkHangul.word.is_empty(), L.map(func(e): return snappedf(e.k.stun, 0.1))]; _kf_go(C, 1.5); cut.push_back(_kf_n("word 불"))
 	_kf_clear(C, KF_AT); L = letters.call(["ㅂ", "ㅁ", "ㅋ", "ㅍ", "ㅜ", "ㅓ", "ㄹ", "ㅇ"], 1.5); var can := [KkHangul.can()]; _kf_hit(C, L[4], "rocket", 1000.0); can.push_back(KkHangul.can())
 	_kf_clear(C, KF_AT); letters.call(["ㅂ"]); var alone := _kf_go(C, 16.0, func() -> bool: return _kf_n("letter bump") > 0)
-	check("...45 of damage while they gather or hold throws the word apart and leaves its letters reeling; the eight make four words, but with ㅜ broken only 펑; a letter no word needs any more flies at you itself (11)",
-		_kf_eq(cut, [19.0, 19.0, false, 19.0, true, [2.0, 2.0, 2.0], 0]) and can == [["불", "물", "쿵", "펑"], ["펑"]] and alone > 0.0 and _kf_lost(C) == 11.0 and en.list.size() == 1 and pl.hp > 0.0, [cut, can, alone, _kf_lost(C)])
+	check("...60 of damage while they gather or hold throws the word apart and leaves its letters reeling; the eight make four words, but with ㅜ broken only 펑; a letter no word needs any more flies at you itself (22)",
+		_kf_eq(cut, [28.0, 28.0, false, 19.0, true, [2.0, 2.0, 2.0], 0]) and can == [["불", "물", "쿵", "펑"], ["펑"]] and alone > 0.0 and _kf_lost(C) == 22.0 and en.list.size() == 1 and pl.hp > 0.0, [cut, can, alone, _kf_lost(C)])
 
 	# ...the light round them while the word is held, on both renderers: its material is another kind on the computer's, where it
 	# was set as if it were the web's till this check (an error each frame, and the light white)
@@ -17700,7 +17701,7 @@ func _kf_mugsaucer(C: Dictionary) -> void:
 		if _kf_n("dropped on you") > 0: return true
 		C.pl.hp = C.pl.max_hp; return false)   # (what its peas and the fruit itself did to you before that left out)
 	var got := _kf_lost(C); var state := [f.alive, f.k.has("held"), float(f.k.stun) > 0.0]
-	check("...its light lifts a light toy near it, carries it over your head and lets it go: 24 to you where it comes down, and the toy lies stunned, unhurt", up > 0.0 and over > 0.0 and float(high[0]) > 3.0 and got == 24.0 and state == [true, false, true] and f.hp == f.max_hp, [up, over, high, got, state])
+	check("...its light lifts a light toy near it, carries it over your head and lets it go: 34 to you where it comes down, and the toy lies stunned, unhurt", up > 0.0 and over > 0.0 and float(high[0]) > 3.0 and got == 34.0 and state == [true, false, true] and f.hp == f.max_hp, [up, over, high, got, state])
 	# ...broken while it carries one: the toy falls and goes on
 	_kf_clear(C, KF_AT); s = _kf_put(C, "mugsaucer", KF_AT + Vector3(-8.0, 6.0, 0.0), PI / 2.0, {"look": 0}); s.k.st = "fly"; f = _kf_put(C, "candybox", KF_AT + Vector3(-13.0, 0.0, 3.0), 0.0, {"look": 9}, false)
 	_kf_go(C, 20.0, func() -> bool: return f.k.has("held") and f.pos.y > 1.5); var hung := f.pos.y; _kf_hit(C, s, "rocket", 1000.0, "plate"); _kf_go(C, 2.0)
@@ -17728,7 +17729,7 @@ func _kf_panegg(C: Dictionary) -> void:
 	for i in 4: _kf_hit(C, e, "shotgun", 19.5)
 	r.cooled = [h0 > 0.5, snappedf(h0 - float(e.k.heat), 0.01), bool(e.k.pan), e.hp]
 	check("...a second and a bit of fire on the pan makes it too hot to hold: it drops it, dances about blowing on its hands, and then a cap cracks it from the front too; water on the pan cools it again",
-		r.hot > 0.9 and r.hot < 1.5 and r.pan == [false, 110.0, 1, true] and r.then == false and _kf_eq(r.cooled, [true, 0.48, true, 110.0]), r)
+		r.hot > 0.9 and r.hot < 1.5 and r.pan == [false, 150.0, 1, true] and r.then == false and _kf_eq(r.cooled, [true, 0.48, true, 150.0]), r)
 	# ...the ruler on the pan: it reels, and is open
 	e = knight.call(); r.whack = [_kf_hit(C, e, "ruler", 120.0), KkPanegg.guarding(e), float(e.k.stun) > 0.5]; _kf_hit(C, e, "pistol", 34.0); r.whack.push_back(e.alive)
 	_kf_clear(C, KF_AT + Vector3(2.4, 0.0, 0.0)); e = _kf_put(C, "panegg", KF_AT, PI / 2.0, {"look": 3}); var from := [-1.0]
@@ -17736,8 +17737,8 @@ func _kf_panegg(C: Dictionary) -> void:
 		if float(from[0]) < 0.0 and str(e.k.verb) != "": from[0] = KitchenFoes.now()
 		return _kf_n("knight hit") > 0)
 	r.lance = [t > 0.0 and KitchenFoes.now() - float(from[0]) > 0.45, _kf_lost(C)]
-	check("...the ruler on the pan does nothing to the egg but knocks the pan aside for a moment; near you it strikes, its lance 18 or its pan 12, with half a second's warning",
-		_kf_eq(r.whack, [0.0, false, true, false]) and r.lance[0] and r.lance[1] in [18.0, 12.0], [r.whack, r.lance])
+	check("...the ruler on the pan does nothing to the egg but knocks the pan aside for a moment; near you it strikes, its lance 34 or its pan 26, with half a second's warning",
+		_kf_eq(r.whack, [0.0, false, true, false]) and r.lance[0] and r.lance[1] in [34.0, 26.0], [r.whack, r.lance])
 
 ## 6, the jelly bears: the shots you put in it stay in it, till there are ten of them
 func _kf_gummy(C: Dictionary) -> void:
@@ -17746,16 +17747,16 @@ func _kf_gummy(C: Dictionary) -> void:
 	var one: Array = []
 	for i in 11: one.push_back(_kf_hit(C, e, "rifle", 42.0))
 	r.soft = one[0]; r.stuck = [_kf_n("stuck"), e.k.n, (e.k.darts as Array).filter(func(d): return d.visible).size()]
-	r.spit = _kf_go(C, 3.0, func() -> bool: return _kf_n("spat") > 0); _kf_go(C, 1.5); r.back = [_kf_n("spat"), e.k.n, _kf_n("hit back") > 0, _kf_lost(C) == 6.0 * _kf_n("hit back")]
+	r.spit = _kf_go(C, 3.0, func() -> bool: return _kf_n("spat") > 0); _kf_go(C, 1.5); r.back = [_kf_n("spat"), e.k.n, _kf_n("hit back") > 0, _kf_lost(C) == 10.0 * _kf_n("hit back")]
 	r.other = [_kf_hit(C, e, "shotgun", 19.5), _kf_hit(C, e, "ruler", 120.0), _kf_hit(C, e, "flame", 2.5), _kf_hit(C, e, "pistol", 34.0)]; r.kept = [_kf_n("stuck"), e.k.n]
-	check("a jelly bear (다음 버전) takes a shot in: it does it four tenths of what it would and stays there to be seen; the tenth in, it swells up and spits all ten back at you in a fan (6 each); water and the ruler hurt it in full and fire melts it (six tenths), none of them staying in it",
+	check("a jelly bear (다음 버전) takes a shot in: it does it four tenths of what it would and stays there to be seen; the tenth in, it swells up and spits all ten back at you in a fan (10 each); water and the ruler hurt it in full and fire melts it (six tenths), none of them staying in it",
 		_kf_eq(r.soft, 16.8) and r.stuck == [10, 10, 10] and r.spit > 0.7 and r.spit < 1.6 and r.back == [10, 0, true, true] and _kf_eq(r.other, [19.5, 120.0, 1.5, 13.6]) and r.kept == [11, 1], r)
 	_kf_clear(C, KF_AT + Vector3(3.6, 0.0, 0.0)); e = _kf_put(C, "gummy", KF_AT, PI / 2.0, {"look": 1}); var t := _kf_go(C, 8.0, func() -> bool: return _kf_n("flop") > 0); var hit := [_kf_n("flop hit"), _kf_lost(C)]
 	_kf_clear(C, KF_AT + Vector3(3.6, 0.0, 0.0)); e = _kf_put(C, "gummy", KF_AT, PI / 2.0, {"look": 1})
 	_kf_go(C, 8.0, func() -> bool:
 		if str(e.k.verb) == "flying": C.at = KF_AT + Vector3(9.0, 0.0, 0.0)
 		return _kf_n("flop") > 0)
-	check("...near you it jumps and comes down on you on its belly (16, and it throws you back); out of the ring on the floor in time, and it misses", t > 0.5 and hit == [1, 16.0] and _kf_n("flop") == 1 and _kf_n("flop hit") == 0 and _kf_lost(C) == 0.0 and en.list.size() == 1, [t, hit, _kf_n("flop hit"), _kf_lost(C)])
+	check("...near you it jumps and comes down on you on its belly (36, and it throws you back); out of the ring on the floor in time, and it misses", t > 0.5 and hit == [1, 36.0] and _kf_n("flop") == 1 and _kf_n("flop hit") == 0 and _kf_lost(C) == 0.0 and en.list.size() == 1, [t, hit, _kf_n("flop hit"), _kf_lost(C)])
 	# ...drawn alike on both renderers: a Color handed to a shader is turned into light on the computer's and not on the web's
 	# (its bears were half as bright), and a beam mixed in as shown lost its blue there: both looked at side by side, 다음 버전
 	var plain: bool = range(GummyArt.LOOKS.size()).all(func(i: int) -> bool: var jm := GummyArt.mat(i); return jm.get_shader_parameter("col") is Vector4 and (jm.next_pass as ShaderMaterial).get_shader_parameter("col") is Vector4)
@@ -17784,7 +17785,7 @@ func _kf_pepper(C: Dictionary) -> void:
 		r.wet == ["", 1] and r.dry == 0 and r.again > 0.0 and r.wash == [1, true, 0], [r.wet, r.dry, r.again, r.wash])
 	# ...fire: the cloud goes off, on whatever is in reach of it: toys, and you if you stood in it
 	var bang := func(you: Vector3) -> Array:
-		_kf_clear(C, you); var b := _kf_put(C, "gummy", KF_AT + Vector3(-1.5, 0.0, 0.0), 0.0, {"look": 2}, false); var far := _kf_put(C, "gummy", KF_AT + Vector3(-9.0, 0.0, 0.0), 0.0, {"look": 3}, false)
+		_kf_clear(C, you); var b := _kf_put(C, "gummy", KF_AT + Vector3(-1.5, 0.0, 0.0), 0.0, {"look": 2}, false); var far := _kf_put(C, "gummy", KF_AT + Vector3(-9.0, 0.0, 0.0), 0.0, {"look": 3}, false); far.k.stun = 9.0   # (it stays where it is put: it would be in reach of it by then)
 		KitchenHaze.pepper(KF_AT + Vector3(0.0, 1.4, 0.0), 3.0); _kf_go(C, 0.8); (C.cam as Camera3D).look_at(KF_AT + Vector3(0.0, 1.4, 0.0)); g.shot_by = "flame"; g.since_shot = 0.0; var tt := _kf_go(C, 1.0, func() -> bool: return _kf_n("dust bang") > 0); g.since_shot = 9.0
 		return [tt > 0.0 and tt < 0.3, b.max_hp - b.hp > 80.0, far.hp == far.max_hp, _kf_lost(C)]
 	r.bang = [bang.call(KF_AT + Vector3(8.0, 0.0, 0.0)), bang.call(KF_AT + Vector3(2.0, 0.0, 0.0))]
@@ -17814,13 +17815,13 @@ func _kf_icepenguin(C: Dictionary) -> void:
 		grown.push_back([e.k.step, e.hp, snappedf(e.R / float(was[0]), 0.01), snappedf(e.H / float(was[1]), 0.01)]); _kf_go(C, 0.5)
 	r.grown = grown
 	check("...fire melts one four times as fast as anything else would; water does not hurt it at all: it freezes on it, once a shot, 60 more to break and bigger, twice (1.4, then 1.8 times) and no more",
-		r.fire == 10.0 and _kf_eq(r.dart, [10.0, 20.0]) and _kf_eq(grown, [[1, 140.0, 1.4, 1.4], [2, 200.0, 1.8, 1.8], [2, 200.0, 1.8, 1.8], [2, 200.0, 1.8, 1.8]]) and _kf_n("grown") == 2, [r, _kf_n("grown")])
+		r.fire == 10.0 and _kf_eq(r.dart, [10.0, 20.0]) and _kf_eq(grown, [[1, 170.0, 1.4, 1.4], [2, 230.0, 1.8, 1.8], [2, 230.0, 1.8, 1.8], [2, 230.0, 1.8, 1.8]]) and _kf_n("grown") == 2, [r, _kf_n("grown")])
 	# ...its slide, and the ice it leaves
 	_kf_clear(C, KF_AT + Vector3(9.0, 0.0, 0.0)); e = _kf_put(C, "icepenguin", KF_AT - Vector3(3.0, 0.0, 0.0), PI / 2.0, {"look": 1}); var t := _kf_go(C, 8.0, func() -> bool: return _kf_n("penguin hit") > 0); r.slide = [t > 0.6, _kf_lost(C), _kf_n("ice") >= 3]
 	var q: Dictionary = KitchenHaze.ice[0]; en.vanish(e); KitchenHaze.ice = [q]; q.t = 1.0; C.at = q.p; _kf_go(C, 2.0 * KF_DT); var on := pl.grip; C.at = (q.p as Vector3) + Vector3(0.0, 0.0, 5.0); _kf_go(C, 2.0 * KF_DT); r.grip = [on, pl.grip]
 	var g: Guns = C.g; (C.cam as Camera3D).global_position = (q.p as Vector3) + Vector3(0.0, 1.6, 4.0); (C.cam as Camera3D).look_at(q.p); q.t = 1.0; g.shot_by = "flame"; g.since_shot = 0.0; KitchenHaze.tick(C.T, KF_DT); g.since_shot = 9.0; var left := float(KitchenHaze.ICE.life) - float(q.t); q.t = float(KitchenHaze.ICE.life) - 0.01; C.at = q.p; _kf_go(C, 2.0 * KF_DT); r.thaw = [left <= float(KitchenHaze.ICE.fade) + 0.01, KitchenHaze.ice.size(), pl.grip]
-	check("...it takes a run at you on its belly (14) and leaves ice behind it: your feet hold a ninth of what they should on it and all they should off it, till it melts, sooner under the flamethrower",
-		r.slide == [true, 14.0, true] and _kf_eq(r.grip, [KitchenHaze.ICE.grip, 1.0]) and r.thaw == [true, 0, 1.0], r)
+	check("...it takes a run at you on its belly (28) and leaves ice behind it: your feet hold a ninth of what they should on it and all they should off it, till it melts, sooner under the flamethrower",
+		r.slide == [true, 28.0, true] and _kf_eq(r.grip, [KitchenHaze.ICE.grip, 1.0]) and r.thaw == [true, 0, 1.0], r)
 
 ## 9, the dipping birds: red up its neck to its head, and it comes down on you; it lives on its cup of water
 func _kf_dipbird(C: Dictionary) -> void:
@@ -17835,15 +17836,15 @@ func _kf_dipbird(C: Dictionary) -> void:
 		if str(e.k.verb) == "peck" and KitchenFoes.wound(e) > 0.5: C.at = KF_AT + Vector3(3.4, 0.0, 3.5)
 		return _kf_n("peck") > 0)
 	r.stepped = [_kf_n("peck hit"), _kf_lost(C)]
-	_kf_clear(C, KF_AT + Vector3(13.0, 0.0, 0.0)); e = _kf_put(C, "dipbird", KF_AT, PI / 2.0, {"look": 1}); _kf_go(C, 12.0, func() -> bool: return _kf_n("flick") > 0); r.flick = [_kf_n("flick"), _kf_n("shot drop")]; _kf_go(C, 2.0); r.wet = _kf_lost(C) == 8.0 * _kf_n("hit drop")
-	check("a dipping bird (다음 버전), near you, has the red run up its neck to its head for a second, then its beak comes down where you stood (38), and misses you if you have stepped aside; farther off it drinks and flicks five drops at you (8 each)",
-		absf(float(r.peck[0]) - KkDipbird.PECK.wind) < 0.05 and r.peck[1] == 1 and r.peck[2] == 38.0 and r.stepped == [0, 0.0] and r.flick == [1, 5] and r.wet, r)
+	_kf_clear(C, KF_AT + Vector3(13.0, 0.0, 0.0)); e = _kf_put(C, "dipbird", KF_AT, PI / 2.0, {"look": 1}); _kf_go(C, 12.0, func() -> bool: return _kf_n("flick") > 0); r.flick = [_kf_n("flick"), _kf_n("shot drop")]; _kf_go(C, 2.0); r.wet = _kf_lost(C) == 13.0 * _kf_n("hit drop")
+	check("a dipping bird (다음 버전), near you, has the red run up its neck to its head for a second, then its beak comes down where you stood (55), and misses you if you have stepped aside; farther off it drinks and flicks seven drops at you (13 each)",
+		absf(float(r.peck[0]) - KkDipbird.PECK.wind) < 0.05 and r.peck[1] == 1 and r.peck[2] == 55.0 and r.stepped == [0, 0.0] and r.flick == [1, 7] and r.wet, r)
 	# ...its cup
 	_kf_clear(C, KF_AT + Vector3(3.4, 0.0, 0.0)); e = _kf_put(C, "dipbird", KF_AT, PI / 2.0, {"look": 2}); r.before = _kf_hit(C, e, "pistol", 34.0); var cup: Array = []
-	for i in 4: cup.push_back(_kf_hit(C, e, "pistol", 34.0, "cup"))
+	for i in 5: cup.push_back(_kf_hit(C, e, "pistol", 34.0, "cup"))
 	r.cup = [cup, _kf_n("cup broken"), e.k.dry, (e.k.cup as Node3D).visible]; r.after = _kf_hit(C, e, "pistol", 34.0); _kf_go(C, 8.0); r.still = [_kf_n("peck"), _kf_n("flick"), _kf_lost(C), e.alive]
-	check("...its cup broken (120, none of it the bird's own hurt) it has nothing to live on: it never pecks or flicks again, rocks to a stop, and everything hurts it twice as much",
-		r.before == 34.0 and r.cup == [[0.0, 0.0, 0.0, 0.0], 1, true, false] and r.after == 68.0 and r.still == [0, 0, 0.0, true], r)
+	check("...its cup broken (150, none of it the bird's own hurt) it has nothing to live on: it never pecks or flicks again, rocks to a stop, and everything hurts it twice as much",
+		r.before == 34.0 and r.cup == [[0.0, 0.0, 0.0, 0.0, 0.0], 1, true, false] and r.after == 68.0 and r.still == [0, 0, 0.0, true], r)
 
 ## 10, the pressure cooker king: shots fill his gauge; full, he blows; rattling, water opens his lid; and under it is his heart
 func _kf_cooker(C: Dictionary) -> void:
@@ -17908,7 +17909,7 @@ func _kf_aim(C: Dictionary) -> void:
 		_kf_clear(C, you if t != "cooker" else Vector3(-8.0, KF_TOP, 8.0)); var e := _kf_put(C, t, (KF_AT if t != "cooker" else Vector3(4.0, KF_TOP, 8.0)) + (Vector3(0.0, 1.6, 0.0) if t in ["mugsaucer", "hangul"] else Vector3.ZERO), PI / 2.0 if t != "cooker" else -PI / 2.0, {"look": 1} if t != "hangul" else {"ch": "ㄹ"}, false)
 		e.k.stun = 0.5; _kf_go(C, KF_DT); ray.call(e, t)
 		if t == "fruit":
-			_kf_hit(C, e, "rifle", 100.0); _kf_go(C, 2.0 * KF_DT)
+			_kf_hit(C, e, "rifle", 125.0); _kf_go(C, 2.0 * KF_DT)
 			for h: Enemies.Foe in en.list: ray.call(h, "its left half" if int(h.k.l) >= 0 else "its right half")
 			_kf_go(C, 14.0, func() -> bool: return en.list.size() == 1); en.list[0].k.stun = 1.0; ray.call(en.list[0], "a fruit stuck together again")
 		elif t == "icepenguin":
@@ -17944,7 +17945,7 @@ func _kf_aim(C: Dictionary) -> void:
 	x = alone.call("mugsaucer", 7.0, {"look": 2}, 3.0); x.k.st = "fly"; shoot.call("shotgun", x, 0.2, "plate"); did.slip = _kf_n("slipped")
 	x = alone.call("icepenguin", 5.0, {"look": 4}); shoot.call("shotgun", x, 0.2); did.grown = [_kf_n("grown"), x.hp]
 	x = alone.call("gummy", 6.0, {"look": 5}); did.stuck = [shoot.call("rifle", x, 0.05), _kf_n("stuck")]
-	x = alone.call("fruit", 6.0, {"look": 6}); _kf_hit(C, x, "rifle", 100.0); _kf_go(C, 0.6); var both: Array = []
+	x = alone.call("fruit", 6.0, {"look": 6}); _kf_hit(C, x, "rifle", 125.0); _kf_go(C, 0.6); var both: Array = []
 	for h: Enemies.Foe in en.list.duplicate(): h.k.stun = 5.0; both.push_back(shoot.call("rifle", h, 0.05) > 0.0)
 	did.halves = both
 	x = alone.call("dipbird", 7.0, {"look": 0}); KitchenHaze.pepper(KF_AT + Vector3(3.5, 1.3, 0.0), 2.4); _kf_go(C, 0.9); shoot.call("shotgun", x, 0.2, "bulb"); did.washed = _kf_n("washed")
@@ -17952,7 +17953,49 @@ func _kf_aim(C: Dictionary) -> void:
 	_kf_clear(C, Vector3(-4.0, KF_TOP, 8.0)); x = _kf_put(C, "cooker", Vector3(4.0, KF_TOP, 8.0), -PI / 2.0, {}, false); x.k.mode = "fight"; x.k.p = 0.75; x.k.rest = KitchenFoes.now() + 9.0; KkCooker.me = x; _kf_go(C, 2.0 * KF_DT)
 	shoot.call("shotgun", x, 3.0, "pot", func() -> bool: return _kf_n("opened") > 0); did.lid = [_kf_n("opened"), g.shots > 0]; _kf_go(C, 0.6); did.heart = shoot.call("rifle", x, 0.05, "core"); pr.hitmark = keep_mark; pr.clear()
 	check("...and the guns themselves, from their triggers: each of the nine and the ruler hurts one of them; the flamethrower jams a dispenser, heats a pan till it is dropped and sets a cloud of pepper off; the water gun brings a saucer down, freezes on a penguin, washes a cloud down and opens the king's lid; the blaster's darts stay in a jelly bear, hurt both halves of a fruit and the king's heart twice as much",
-		hurt.values().all(func(v): return v > 0.0) and did.jam == 1 and did.pan == 1 and did.slip == 1 and did.grown == [1, 140.0] and did.stuck[1] == 1 and _kf_eq(did.stuck[0], 16.8) and did.halves == [true, true] and did.washed >= 1 and did.bang == 1 and did.lid[0] == 1 and _kf_eq(did.heart, 84.0), [hurt, did])
+		hurt.values().all(func(v): return v > 0.0) and did.jam == 1 and did.pan == 1 and did.slip == 1 and did.grown == [1, 170.0] and did.stuck[1] == 1 and _kf_eq(did.stuck[0], 16.8) and did.halves == [true, true] and did.washed >= 1 and did.bang == 1 and did.lid[0] == 1 and _kf_eq(did.heart, 84.0), [hurt, did])
+
+## the kitchen as hard as it was with the old four (다음 버전, the owner's "어" to "주방을 예전만큼 어렵게 올릴까요?"): it never leaves you alone.
+## Those on another level come down or up to you, the letters by the fridge come round you and spell, the far ones make you out,
+## the next of them are called when it is quiet about you; and on their way the furniture throws none of them across the room
+func _kf_chase(C: Dictionary) -> void:
+	var en: Enemies = C.en; var r := {}; var on := ToyKitchen.TABLE_Y
+	for t: String in ["panegg", "gummy", "pepper"]:
+		_kf_clear(C, KF_AT); var e := _kf_put(C, t, Vector3(-30.0, KF_TOP, -58.0), 0.0, {"look": 1}); var leapt := [-1.0]
+		var down := _kf_go(C, 14.0, func() -> bool:
+			if str(e.k.verb) == "crouch" and float(leapt[0]) < 0.0: leapt[0] = KitchenFoes.now()
+			return e.pos.y < 0.5)
+		r[t] = [down > 0.0, KitchenFoes.now() - float(leapt[0]) > float(KitchenFoes.JUMP.wind)]; var near := e.pos.distance_to(KF_AT); _kf_go(C, 4.0); r[t].push_back(e.pos.distance_to(KF_AT) < near - 16.0)
+		if t == "pepper": continue   # (it shakes its pepper up at you from under the table)
+		_kf_clear(C, Vector3(0.0, on, 38.0)); e = _kf_put(C, t, KF_AT, 0.0, {"look": 2}); r[t].push_back(_kf_go(C, 12.0, func() -> bool: return absf(e.pos.y - on) < 0.05) > 0.0)
+	check("a knight, a bear or a pepper pot up on a counter (다음 버전) comes down after you when you are across the room: it gathers itself with a ring where it will land, leaps off the edge and runs, over four metres a second; and up on the table you have the knights and the bears with you too",
+		r.panegg == [true, true, true, true] and r.gummy == [true, true, true, true] and r.pepper == [true, true, true], r)
+	# ...the magnets, you right by the fridge they hang on: they hung in over its top, out of your sight, and no word came of them
+	_kf_clear(C, Vector3(-34.0, 0.0, -22.0), Vector3(-44.0, 19.0, -22.0)); var L: Array = []
+	KkHangul.place(C.T, func(t: String, p: Dictionary, o: Dictionary) -> void: L.push_back(_kf_put(C, t, Vector3(p.x, p.y, p.z), float(o.yaw), {"ch": o.ch, "roll": o.roll})), Callable())
+	var said := func() -> int: return KkHangul.WORDS.keys().reduce(func(n: int, w: String) -> int: return n + _kf_n("word " + w), 0)
+	var two := _kf_go(C, 45.0, func() -> bool: C.pl.hp = C.pl.max_hp; return said.call() >= 2)
+	r.near = L.map(func(e): return snappedf(e.pos.distance_to(C.at), 0.1))
+	check("...the eight magnets, you standing right by their fridge (다음 버전): they come off its door and round you where you can see them, not in over its top, and spell: two words at least in three quarters of a minute", L.size() == 8 and two > 0.0 and (r.near as Array).max() < KkHangul.NIGH + 6.0, [two, r.near])
+	# ...a room of sleepers far off: nobody till six seconds are gone, then the nearest of those that get about, and those by it; not the king
+	_kf_clear(C, KF_AT); var K := _kf_put(C, "cooker", Vector3(4.0, KF_TOP, 3.0), 0.0, {}, false)
+	for i in 24: _kf_put(C, "fruit", Vector3(-30.0 + 5.0 * (i % 12), 0.0, -46.0 + 4.0 * (i / 12)), 0.0, {"look": i % FruitArt.N}, false)
+	var up := func() -> int: return en.list.filter(func(e: Enemies.Foe) -> bool: return e.alert).size()
+	_kf_go(C, float(KitchenFoes.PRESS.first) - 0.2); r.calls = [up.call(), _kf_n("called")]; _kf_go(C, 0.5); r.calls += [up.call() > 0, _kf_n("called")]; var first: int = up.call(); _kf_go(C, float(KitchenFoes.PRESS.gap) + 0.6); r.calls += [up.call() > first, _kf_n("called"), K.alert]
+	r.look = []
+	for at: Vector3 in [Vector3(58.0, KF_TOP, 28.0), Vector3(60.0, KF_TOP, 20.0)]: _kf_clear(C, KF_AT); var s := _kf_put(C, "mugsaucer", at, 0.0, {"look": 1}, false); _kf_go(C, 0.5); r.look += [s.pos.distance_to(KF_AT) > 58.0, s.alert]   # (the second behind what stands on that counter)
+	check("...the kitchen does not go quiet (다음 버전): with fewer than fourteen of them up and near you the nearest still at home are called, a lot every two and a half seconds from the sixth on, and never the king; and a saucer on the far counter that can see you from there makes you out from sixty metres",
+		r.calls == [0, 0, true, 1, true, 2, false] and r.look == [true, true, true, false], [r.calls, r.look])
+	# ...what is half in the table's edge comes out of it on that side, and the robot vacuum pushes a toy before it
+	var B: Array = ToyKitchen.TABLE; var edge := KitchenFoes.out_of(Vector3(float(B[2]) + 0.2, on - 0.4, 38.0), 0.6, 1.0); var deep := Vector3(0.0, on - 0.4, 38.0)
+	r.edge = [absf(edge.x - float(B[2]) - 0.602) < 0.01 and edge.z == 38.0, KitchenFoes.out_of(deep, 0.6, 1.0) == deep]
+	_kf_clear(C, KF_AT + Vector3(30.0, 0.0, 0.0)); var c := _kf_put(C, "candybox", KF_AT, 0.0, {"look": 1}, false); c.k.stun = 9.0; var box = null; var most := 0.0; var was := c.pos; var H := ToyKitchen.VAC_HALF
+	for i in 120:
+		if box != null: Phys.remove_collider(box)
+		var x := -6.0 + i * ToyKitchen.VAC_SPEED * KF_DT; box = Phys.add_collider(x - H, 0.0, KF_AT.z - H, x + H, ToyKitchen.VAC_TOP, KF_AT.z + H, "metal"); box.step = true
+		_kf_go(C, KF_DT); most = maxf(most, c.pos.distance_to(was)); was = c.pos
+	Phys.remove_collider(box); r.push = [snappedf(most, 0.01), snappedf(c.pos.x, 0.1)]
+	check("...one half in the table's edge comes out on that side of it, not at the table's far end; and the robot vacuum pushes a toy along before it as it does you, never more than its own step at a time", r.edge == [true, true] and most < 0.25 and c.pos.x > 6.0, [r.edge, r.push])
 
 ## every gun you carry there on every kind, at that gun's own rate, till nothing of it is left: the penguins under water alone last for ever
 func _kf_guns(C: Dictionary) -> void:

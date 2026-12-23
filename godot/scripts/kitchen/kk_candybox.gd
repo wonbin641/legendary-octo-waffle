@@ -6,10 +6,10 @@ extends KkBase
 ## much again. Fire melts the candies together: it cannot shoot till they have set and come apart
 
 const PARTS := [{"id": "case", "o": Vector3(0.0, 0.42, 0.0), "o2": Vector3(0.0, 1.5, 0.0), "r": 0.4, "mult": 1.0}, {"id": "head", "o": Vector3(0.0, 2.2, 0.05), "r": 0.5, "mult": 1.6, "weak": true}]
-const BURST := {"wind": 0.55, "n": 4, "gap": 0.13, "speed": 27.0, "spread": 0.022, "rest": Vector2(0.9, 1.7)}
+const BURST := {"wind": 0.55, "n": 4, "gap": 0.13, "speed": 42.0, "lead": Vector2(0.4, 1.1), "spread": 0.02, "rest": Vector2(0.5, 1.0)}
 const LOAD := {"wait": 0.5, "each": 0.24}   # empty: a moment, then a candy every ... s
 const JAM := 5.0; const OPEN := 1.5         # how long melted candies hold it up; how much more it is hurt with its head back, loading
-const NEAR := 9.0; const FAR := 26.0        # it keeps between these from you
+const NEAR := 9.0; const FAR := 32.0        # it keeps between these from you
 
 static func variants() -> Array:
 	var out: Array = []
@@ -36,11 +36,11 @@ static func rig(_t: ToyFoes, e: Enemies.Foe, opts: Dictionary) -> void:
 	k.mag = CandyArt.MAG; k.jam = 0.0; k.left = 0; k.next = 0.0; k.back = 0.0; k.sq = 0.0; k.gait = 0.0; k.pace = 0.0; k.loading = false
 	e.parts = PARTS.duplicate(true); e.eye_h = 2.2; e.muzzle = Vector3(0.0, 1.78, 0.34)
 static func place(_t: ToyFoes, put: Callable, at: Callable) -> void:
-	var C := ToyKitchen.COUNTER_Y; var U := ToyKitchen.UPPER_Y
-	var west := [-68.0, -50.0, 2.0, 22.0, C]; var west2 := [-68.0, -50.0, -12.0, 3.0, C]; var east := [52.0, 68.0, 2.0, 23.0, C]; var east2 := [52.0, 68.0, -51.0, -37.0, C]; var north := [-66.0, -36.0, -69.0, -54.0, C]; var ne := [46.0, 66.0, -58.0, -53.5, C]
-	for i in 16:
-		var where: Array = [[west2, west], [east, east2], [north, west], [east2, east], [west2, north], [ne, east]][i % 6] if i < 10 else [[-44.0, 44.0, -66.0, -59.0, U]]
-		KitchenFoes.put_in(put, at, "candybox", where, {"look": (i * 5) % 16}, 5.0 if i < 10 else 9.0, 0.6)
+	# (as the plastic soldiers stood: some of them wherever you are, from the first floor tile to the cupboards' tops)
+	var C := ToyKitchen.COUNTER_Y; var I: Array = ToyKitchen.ISLAND; var down := [-40.0, 40.0, -44.0, 32.0, 0.0]; var table := [-15.0, 15.0, 31.0, 45.0, ToyKitchen.TABLE_Y]; var isle := [I[0] + 1.5, I[2] - 1.5, I[1] + 1.5, I[3] - 1.5, C]
+	var west := [-68.0, -50.0, -12.0, 22.0, C]; var east := [52.0, 68.0, 2.0, 23.0, C]; var ne := [46.0, 68.0, -58.0, -37.0, C]; var north := [-66.0, -36.0, -69.0, -54.0, C]; var tops := [-44.0, 44.0, -66.0, -59.0, ToyKitchen.UPPER_Y]
+	var at_: Array = [[-34.0, -12.0, 14.0, 32.0, 0.0], [12.0, 34.0, 12.0, 32.0, 0.0], [-34.0, -10.0, -30.0, 6.0, 0.0], [10.0, 40.0, -40.0, -4.0, 0.0], table, table, isle, isle, isle, west, east, ne, north, tops, tops, tops]
+	for i in 16: KitchenFoes.put_in(put, at, "candybox", [at_[i], down], {"look": (i * 5) % 16}, 5.0 if i < 13 else 9.0, 0.6)
 
 ## how many candies show in its case (jammed: the melted lump)
 static func _show(e: Enemies.Foe) -> void:
@@ -68,13 +68,13 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 		if KitchenFoes.due(e) and KitchenFoes.now() >= float(k.next): _shoot(t, e)
 		return
 	if KitchenFoes.able(e) and e.los and dist < float(e.T.sight) and float(k.jam) <= 0.0 and LivingFoes.faces(e, to, 0.35):
-		KitchenFoes.start(e, "fire", BURST.wind, "glint", KitchenFoes.world_of(e, e.muzzle), 0.8); k.left = int(BURST.n); k.next = 0.0; LivingFx.sfx_near("toy_k_candy_cock", e.pos, 0.6); return
+		KitchenFoes.start(e, "fire", BURST.wind, "glint", KitchenFoes.world_of(e, e.muzzle), 0.8); k.left = int(BURST.n); k.next = 0.0; k.lead = KitchenFoes.rng.randf_range((BURST.lead as Vector2).x, (BURST.lead as Vector2).y); LivingFx.sfx_near("toy_k_candy_cock", e.pos, 0.6); return
 	KitchenFoes.circle(e, to, dist, NEAR if float(k.jam) <= 0.0 else NEAR * 1.8, FAR, e.speed, dt)
 
 static func _shoot(t: ToyFoes, e: Enemies.Foe) -> void:
 	var k := e.k; var at := KitchenFoes.world_of(e, e.muzzle); var aim := KitchenFoes.you() - at; var r := KitchenFoes.rng
 	k.next = KitchenFoes.now() + float(BURST.gap); k.left = int(k.left) - 1
-	aim += Vector3(t.player.vel.x, 0.0, t.player.vel.z) * (aim.length() / float(BURST.speed)) * 0.35   # (a little ahead of you)
+	aim += Vector3(t.player.vel.x, 0.0, t.player.vel.z) * (aim.length() / float(BURST.speed)) * float(k.lead)   # (a little ahead of you)
 	var d := aim.normalized(); d = (d + Vector3(r.randf_range(-1, 1), r.randf_range(-0.7, 0.9), r.randf_range(-1, 1)) * float(BURST.spread)).normalized()
 	KitchenShots.fire("candy", e, at + d * 0.2, d * float(BURST.speed), {"col": (CandyArt.MAG - int(k.mag)) % 6, "spin": 9.0})
 	k.mag = int(k.mag) - 1; k.sq_v = -2.2; _show(e); LivingFx.sfx_near("toy_k_candy", at, 0.7, 0.03)

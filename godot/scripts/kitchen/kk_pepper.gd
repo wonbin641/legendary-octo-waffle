@@ -6,12 +6,12 @@ extends KkBase
 ## sneezes itself off its feet and sits there dizzy. Water clogs its holes. Broken, what was in it hangs where it stood
 
 const PARTS := [{"id": "body", "o": Vector3(0.0, 0.85, 0.0), "o2": Vector3(0.0, 1.35, 0.0), "r": 0.52, "mult": 1.0}, {"id": "top", "o": Vector3(0.0, 2.05, 0.0), "r": 0.44, "mult": 1.8, "weak": true}]
-const SHAKE := {"far": 11.0, "wind": 1.0, "pour": 0.55, "r": 3.0, "rest": 2.4}
-const BUTT := {"far": 2.7, "wind": 0.5, "reach": 2.3, "dmg": 12.0, "kb": 7.0, "after": 0.4, "rest": 1.6}
+const SHAKE := {"far": 17.0, "high": 11.0, "wind": 1.0, "pour": 0.55, "r": 3.0, "rest": 1.7}   # (high: how far over or under you it may stand)
+const BUTT := {"far": 2.7, "wind": 0.5, "reach": 2.3, "dmg": 24.0, "kb": 7.0, "after": 0.4, "rest": 1.2}
 const THREE := 3                  # clouds before its own nose goes
 const ITCH := 1.0; const DIZZY := 2.8   # it feels it coming, and how long it sits there after
 const CLOG := 4.5                 # wet, nothing comes out of it this long
-const CLOUDS := 6                 # as many in the room at once
+const CLOUDS := 8                 # as many in the room at once
 const HIPS := 0.36
 
 static func variants() -> Array:
@@ -71,11 +71,12 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 	if KitchenFoes.able(e) and e.los:
 		if dist < float(BUTT.far) and absf(dy) < 1.7: k.hitdone = false; KitchenFoes.start(e, "butt", BUTT.wind, "glint", KitchenFoes.world_of(e, Vector3(0.0, 1.9, 0.5)), 0.8); return
 		var at := t.player.pos + Vector3(0.0, 1.2, 0.0)
-		if dist < float(SHAKE.far) and absf(dy) < 6.0 and float(k.clog) <= 0.0 and KitchenHaze.clouds.size() < CLOUDS and not KitchenHaze.in_pepper(at, 0.5):
+		if dist < float(SHAKE.far) and absf(dy) < float(SHAKE.high) and float(k.clog) <= 0.0 and KitchenHaze.clouds.size() < CLOUDS and not KitchenHaze.in_pepper(at, 0.5):
 			k.aim = at; KitchenFoes.start(e, "shake", SHAKE.wind, "ring", Vector3(at.x, KitchenFoes.under(t.player.pos), at.z), SHAKE.r); LivingFx.sfx_near("toy_k_uncap", e.pos, 0.7); return
+	if KitchenFoes.after(e, to, dist, e.speed, dt): return   # (down off the table, or up on it, after you)
 	var way := KitchenFoes.way(e, to)
 	if e.los or e.pos.y > 1.0: KitchenFoes.circle(e, to, dist, 5.0, 9.0, e.speed, dt)
-	else: KitchenFoes.walk(e, way, e.speed, dt); k.pace = e.speed
+	else: KitchenFoes.walk(e, way, e.speed * KitchenFoes.run(dist), dt); k.pace = e.speed * KitchenFoes.run(dist)
 ## its pepper on its way: a stream of it from its top to where the cloud is to hang
 static func _stream(e: Enemies.Foe, dt: float) -> void:
 	var from := KitchenFoes.world_of(e, Vector3(0.0, 1.5, 1.6)); var d: Vector3 = (e.k.aim as Vector3) - from
@@ -114,6 +115,7 @@ static func pose(_t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 		"pour": tip = 1.5; jig = sin(tt * 44.0); arm = 1.0; lift = 0.5
 		"itch": tip = -0.5 * u * u; itch = u; lift = 0.05 * sin(tt * 50.0) * u * u
 		"butt": tip = -0.45 * u if not KitchenFoes.due(e) else 1.15
+		"crouch": lift = -0.24 * u; tip = 0.14 * u
 	if st: tip = -0.12; lift = -0.2 if not KitchenFoes.up(e) else 0.0
 	k.tip = lerpf(float(k.tip), tip, 1.0 - exp(-dt * (22.0 if tip > 0.9 else 12.0))); k.itch = lerpf(float(k.itch), itch, 1.0 - exp(-dt * 14.0)); k.up_y = lerpf(float(k.get("up_y", 0.0)), lift, 1.0 - exp(-dt * 14.0))
 	var sq := clampf(spring(k, "sq", 0.0, 17.0, 0.25, dt), -0.35, 0.35); var lean := clampf(spring(k, "lean", 0.0, 15.0, 0.22, dt), -0.4, 0.4)

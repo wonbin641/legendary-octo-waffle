@@ -8,9 +8,9 @@ extends KkBase
 
 const PARTS := [{"id": "l", "o": Vector3(-0.27, 0.56, 0.0), "r": 0.44, "mult": 1.0}, {"id": "r", "o": Vector3(0.27, 0.56, 0.0), "r": 0.44, "mult": 1.0}]
 const HALF_PARTS := [{"id": "h", "o": Vector3(0.0, 0.54, 0.0), "r": 0.45, "mult": 1.0}]
-const HP := 90.0; const HALF_HP := 40.0; const JOINED := 55.0   # whole; each half; stuck together again
-const HOP_G := 27.0; const HOP := Vector2(5.6, 6.2)   # a hop: along and up (m/s); 0.46 s in the air, 0.7 m high
-const RAM := {"far": 4.8, "wind": 0.46, "sp": 9.5, "up": 4.3, "dmg": 13.0, "kb": 3.0, "rest": 1.3}
+const HP := 115.0; const HALF_HP := 52.0; const JOINED := 72.0   # whole; each half; stuck together again
+const HOP_G := 27.0; const HOP := Vector2(6.4, 6.2)   # a hop: along and up (m/s); 0.46 s in the air, 0.7 m high
+const RAM := {"far": 4.8, "wind": 0.46, "sp": 9.5, "up": 4.3, "dmg": 20.0, "kb": 3.0, "rest": 0.9}
 const APART := 3.2                # how long its halves are apart before they make for each other
 const DIZZY := 1.2
 
@@ -87,7 +87,7 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 	var way := KitchenFoes.way(e, to); var off := KitchenFoes.rng.randf_range(-0.32, 0.32)
 	if dy > 2.0 and dist < 9.0: off = float(k.side) * 1.5
 	elif bool(k.get("bumped", false)): k.side = -float(k.side); off = float(k.side) * KitchenFoes.rng.randf_range(0.8, 1.7)
-	_hop(e, way.rotated(off), 1.0 if dist > float(RAM.far) else 0.5); k.wait = KitchenFoes.rng.randf_range(0.06, 0.2)
+	_hop(e, way.rotated(off), (0.75 + 0.25 * KitchenFoes.run(dist)) if dist > float(RAM.far) else 0.5); k.wait = KitchenFoes.rng.randf_range(0.06, 0.2)
 
 static func _mate(e: Enemies.Foe) -> Enemies.Foe:
 	var m: Enemies.Foe = e.k.with

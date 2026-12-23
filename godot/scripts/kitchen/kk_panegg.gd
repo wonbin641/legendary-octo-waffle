@@ -9,8 +9,8 @@ const PARTS := [{"id": "egg", "o": Vector3(0.0, 0.85, 0.0), "o2": Vector3(0.0, 1
 const HOLD := Vector3(-0.1, 0.17, 0.6)   # where it holds its pan before it (from its middle): its eyes look over it
 const HALF := 1.25                # the pan guards this far round to either side of where it faces (radians)
 const HOT := 1.15                 # the seconds of flame on the pan before it lets go of it
-const LANCE := {"far": 3.0, "wind": 0.6, "reach": 2.5, "dmg": 18.0, "kb": 4.0, "after": 0.55, "rest": 1.1}
-const BASH := {"far": 2.1, "wind": 0.5, "reach": 1.9, "dmg": 12.0, "kb": 10.0, "after": 0.5, "rest": 1.4}
+const LANCE := {"far": 3.0, "wind": 0.6, "reach": 2.5, "dmg": 34.0, "kb": 4.0, "after": 0.55, "rest": 0.8}
+const BASH := {"far": 2.1, "wind": 0.5, "reach": 1.9, "dmg": 26.0, "kb": 10.0, "after": 0.5, "rest": 1.0}
 const OW := 1.3                   # its hands burnt: it hops about this long
 
 static func variants() -> Array:
@@ -43,6 +43,7 @@ static func place(_t: ToyFoes, put: Callable, at: Callable) -> void:
 # ---------------- its mind ----------------
 static func act(_t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
 	var k := e.k; k.pace = 0.0; k.cool = float(k.cool) + dt
+	if KitchenFoes.up(e): _air(e, dt); return
 	if float(k.cool) > 0.5 and bool(k.pan): k.heat = maxf(0.0, float(k.heat) - dt * 0.35)
 	if float(k.ow) > 0.0:   # (blowing on its hands, hopping)
 		k.ow = float(k.ow) - dt; e.yaw += dt * 5.0 * sin(float(k.t) * 5.0); KitchenFoes.walk(e, Vector2(sin(e.yaw), cos(e.yaw)), 1.6, dt); return
@@ -60,14 +61,20 @@ static func act(_t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2
 		if KitchenFoes.now() >= float(k.after): KitchenFoes.done(e, A.rest); k.hitdone = false
 		return
 	KitchenFoes.turn(e, face_yaw, 3.4 if bool(k.pan) else 6.0, dt)   # (slow to turn behind its pan: go round it)
+	if KitchenFoes.after(e, to, dist, e.speed, dt): return
 	var level := absf(KitchenFoes.tf.player.pos.y - e.pos.y) < 1.6
 	if KitchenFoes.able(e) and level and e.los:
 		if bool(k.pan) and dist < float(BASH.far) and KitchenFoes.rng.randf() < 0.5: k.hitdone = false; KitchenFoes.start(e, "bash", BASH.wind, "glint", KitchenFoes.world_of(e, Vector3(0.0, 1.0, 0.7)), 0.9); return
 		if dist < float(LANCE.far): k.hitdone = false; KitchenFoes.start(e, "lance", LANCE.wind, "glint", KitchenFoes.world_of(e, Vector3(0.4, 0.9, 1.2)), 0.8); return
 	if dist > 2.0:
-		var sp := e.speed * (0.8 if bool(k.pan) else 1.5); k.pace = sp
-		if not level or dist > 24.0: KitchenFoes.stroll(e, dt, 0.8, 5.0); return
-		KitchenFoes.walk(e, to, sp, dt)
+		var sp := e.speed * (0.8 if bool(k.pan) else 1.5) * KitchenFoes.run(dist); k.pace = sp
+		KitchenFoes.walk(e, KitchenFoes.way(e, to), sp, dt)
+	else: KitchenFoes.ground(e, 0.0, 0.0, dt)
+## through the air after you, and down with a clang
+static func _air(e: Enemies.Foe, dt: float) -> void:
+	if KitchenFoes.flight(e, dt, KitchenFoes.JUMP.g, 0.2): LivingFx.sfx_near("toy_k_pan", e.pos, 0.7, 0.05, 1.15); KitchenFoes.dust(e.pos, 6, 2.4, 0.7)
+static func stunned(_t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
+	if KitchenFoes.up(e): _air(e, dt)
 	else: KitchenFoes.ground(e, 0.0, 0.0, dt)
 static func guarding(e: Enemies.Foe) -> bool: return bool(e.k.pan) and float(e.k.guard) > 0.5 and float(e.k.stun) <= 0.0
 ## too hot to hold: the pan goes down, and it dances

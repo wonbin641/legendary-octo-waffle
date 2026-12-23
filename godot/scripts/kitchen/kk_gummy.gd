@@ -6,8 +6,8 @@ extends KkBase
 
 const PARTS := [{"id": "body", "o": Vector3(0.0, 0.55, 0.05), "o2": Vector3(0.0, 1.0, 0.0), "r": 0.62, "mult": 1.0}, {"id": "head", "o": Vector3(0.0, 1.72, 0.05), "r": 0.5, "mult": 1.0}]
 const SOFT := 0.4                 # a shot stuck in it does this much of what it would
-const SPIT := {"wind": 0.8, "speed": 23.0, "fan": 0.3, "dmg": 6.0, "rest": 1.6}
-const FLOP := {"far": 4.6, "wind": 0.5, "up": 8.5, "r": 3.0, "dmg": 16.0, "kb": 7.0, "rest": 2.2}
+const SPIT := {"wind": 0.8, "speed": 23.0, "fan": 0.3, "dmg": 10.0, "rest": 1.6}
+const FLOP := {"far": 5.2, "wind": 0.5, "up": 8.5, "r": 3.0, "dmg": 36.0, "kb": 7.0, "rest": 1.5}
 const FIRE := 0.6                 # what fire does to it, of its full (it is seen to melt)
 const SHOTS := ["pistol", "smg", "lmg", "rifle", "sniper"]   # what sticks in it (the water gun's jet washes over it)
 
@@ -54,6 +54,12 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 		if KitchenFoes.now() > float(k.hop_t): k.hop_t = KitchenFoes.now() + KitchenFoes.rng.randf_range(2.0, 5.0); k.sq_v = -3.0
 		return
 	KitchenFoes.turn(e, face_yaw, 4.5, dt)
+	if absf(t.player.pos.y - e.pos.y) >= 1.6 and float(k.melt) < 0.7 or KitchenFoes.doing(e, "crouch"):   # (up or down to you in one great bounce)
+		var was := str(k.verb)
+		if KitchenFoes.after(e, to, dist, e.speed, dt):
+			if KitchenFoes.up(e): k.sq_v = 7.0
+			elif was != "crouch" and KitchenFoes.doing(e, "crouch"): k.sq_v = -6.0
+			return
 	if KitchenFoes.doing(e, "flop"):
 		if KitchenFoes.due(e):
 			var v := to.normalized() * clampf(dist, 0.0, 5.0) / 0.72; KitchenFoes.leap(e, Vector3(v.x, FLOP.up, v.y)); k.flop = true; k.sq_v = 6.0; k.verb = "flying"; LivingFx.sfx_near("toy_k_boing", e.pos, 0.9, 0.0, 0.8)
@@ -61,11 +67,11 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 	if KitchenFoes.able(e) and dist < float(FLOP.far) and absf(t.player.pos.y - e.pos.y) < 2.0 and e.los:
 		KitchenFoes.start(e, "flop", FLOP.wind, "ring", _aim(e, t, to, dist), FLOP.r); k.sq_v = -5.0; return
 	if KitchenFoes.now() > float(k.hop_t) and float(k.melt) < 0.7:   # (it gets about in small bounces)
-		k.hop_t = KitchenFoes.now() + KitchenFoes.rng.randf_range(0.5, 0.75); var d := to / maxf(dist, 0.01)
-		if dist < 3.4 or absf(t.player.pos.y - e.pos.y) > 3.0 or dist > 26.0: d = Vector2(-d.y, d.x) * (1.0 if int(k.id) % 2 == 0 else -1.0)
+		k.hop_t = KitchenFoes.now() + KitchenFoes.rng.randf_range(0.4, 0.6); var d := KitchenFoes.way(e, to)
+		if dist < 3.4: d = Vector2(-d.y, d.x) * (1.0 if int(k.id) % 2 == 0 else -1.0)
 		for a: float in KitchenFoes.TRY:
 			var q := d.rotated(a)
-			if KitchenFoes.safe(e, q, 0.9, 1.0) and KitchenFoes.safe(e, q, 0.9, 2.2): KitchenFoes.leap(e, Vector3(q.x * e.speed * 1.45, 4.4, q.y * e.speed * 1.45)); k.sq_v = 4.0; break
+			if KitchenFoes.safe(e, q, 0.9, 1.0) and KitchenFoes.safe(e, q, 0.9, 2.2): var sp := e.speed * 1.45 * KitchenFoes.run(dist); KitchenFoes.leap(e, Vector3(q.x * sp, 4.4, q.y * sp)); k.sq_v = 4.0; break
 static func _aim(e: Enemies.Foe, _t: ToyFoes, to: Vector2, dist: float) -> Vector3: var v := to.normalized() * clampf(dist, 0.0, 5.0); return Vector3(e.pos.x + v.x, KitchenFoes.under(e.pos), e.pos.z + v.y)
 static func _landed_flop(t: ToyFoes, e: Enemies.Foe) -> void:
 	e.k.flop = false; e.k.sq_v = -12.0; LivingFoes.thud(e.pos, 0.45); LivingFx.sfx_near("toy_k_flop", e.pos, 1.0); KitchenFoes.dust(e.pos, 9, 4.0); KitchenFoes.note("flop")

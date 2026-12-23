@@ -15,16 +15,17 @@ const WORDS := {
 	"쿵": {"who": ["ㅋ", "ㅜ", "ㅇ"], "at": [[0.0, 1.12, 1.1, 0.8], [0.0, 0.08, 1.3, 0.78], [0.0, -1.0, 1.0, 0.8]], "hold": 0.6, "col": Color(1.0, 0.85, 0.35)},
 	"펑": {"who": ["ㅍ", "ㅓ", "ㅇ"], "at": [[-0.52, 0.62, 0.92, 0.95], [0.72, 0.62, 0.85, 1.12], [0.1, -0.86, 1.0, 0.84]], "hold": 0.7, "col": Color(1.0, 0.35, 0.6)}}
 const BIG := 1.4                 # a word's letters are this much bigger than they are loose
-const AWAKE := 34.0; const LEASH := 52.0   # how near you wake them; past this from the door they go home to it
+const AWAKE := 60.0; const LEASH := 130.0   # how near you wake them; past this from the door they go home to it
+const NIGH := 24.0                # a letter is in a word only once it has come this near you
 const GATHER := 3.2               # as long as they may take to come together
-const BREAK := 45.0               # hurt this much while they gather or hold, the word is thrown apart
+const BREAK := 60.0               # hurt this much while they gather or hold, the word is thrown apart
 const APART := 2.0                # ...and its letters reel this long
-const REST := Vector2(3.0, 4.6)
+const REST := Vector2(1.8, 3.0)
 const FIRE := {"n": 3, "gap": 0.38, "speed": 17.0}
-const JET := {"t": 1.35, "gap": 0.09, "far": 30.0, "half": 0.45, "turn": 0.42, "dmg": 5.0, "push": 3.2}
-const SLAM := {"up": 2.6, "r": 11.0, "speed": 13.0, "dmg": 22.0}
-const POP := {"r": 4.2, "wind": 1.25, "dmg": 32.0, "kb": 9.0}
-const BUMP := {"wind": 0.55, "speed": 14.0, "dmg": 11.0}
+const JET := {"t": 1.35, "gap": 0.09, "far": 30.0, "half": 0.45, "turn": 0.42, "dmg": 10.0, "push": 3.2}
+const SLAM := {"up": 2.6, "r": 11.0, "speed": 13.0, "dmg": 38.0}
+const POP := {"r": 4.2, "wind": 1.25, "dmg": 50.0, "kb": 9.0}
+const BUMP := {"wind": 0.55, "speed": 14.0, "dmg": 22.0, "alone": Vector2(2.6, 4.6), "idle": Vector2(6.0, 11.0)}   # (how long from one to the next: a letter no word needs any more, one that is only waiting for its word)
 
 static var by := {}               # the letters still whole: letter -> its Foe
 static var word := {}             # the word being made: {w, who, phase (gather, hold, act, back), t, p (its middle), yaw, hurt, ...}
@@ -63,9 +64,13 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 	if KitchenFoes.up(e): _tumble(e, dt); return
 	if not e.alert: return   # (on the door)
 	if str(k.st) == "door":
-		k.st = "loose"; k.fv = Vector3(5.0, 2.0, 0.0) + Vector3(0.0, 0.0, KitchenFoes.rng.randf_range(-2.0, 2.0)); k.sq_v = 8.0; LivingFx.sfx_near("toy_k_magnet_off", e.pos, 0.8, 0.02, KitchenFoes.fx_rng.randf_range(0.9, 1.15))
+		k.st = "off"; k.off = 0.0; k.fv = Vector3(5.0, 2.0, 0.0) + Vector3(0.0, 0.0, KitchenFoes.rng.randf_range(-2.0, 2.0)); k.sq_v = 8.0; LivingFx.sfx_near("toy_k_magnet_off", e.pos, 0.8, 0.02, KitchenFoes.fx_rng.randf_range(0.9, 1.15))
 		if next < KitchenFoes.now() + 1.6: next = KitchenFoes.now() + 1.6
 		_wake_all(t); return
+	if str(k.st) == "off":   # (straight out from the door it lay against: half in it, Phys would put it out on the fridge's far side)
+		k.off = float(k.off) + dt; e.pos += (k.fv as Vector3) * dt
+		if float(k.off) > 0.3: k.st = "loose"
+		return
 	if str(k.st) == "word": _to_slot(e, dt); return
 	if str(k.st) == "home": _home(e, dt, dist); return
 	if (k.home as Vector3).distance_to(t.player.pos) > LEASH and str(k.verb) == "": k.st = "home"; return
@@ -81,10 +86,12 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 		return
 	# loose: about you, each on its own round, over your head's height
 	var a := float(k.orbit) + float(k.t) * 0.22 * (1.0 if int(k.id) % 2 == 0 else -1.0); var p := t.player.pos; var away := atan2(e.pos.x - p.x, e.pos.z - p.z)
-	var ang := away + 0.8 * sin(a); var want := p + Vector3(sin(ang) * 11.5, 3.4 + 0.9 * sin(float(k.t) * 1.3 + float(k.ph)), cos(ang) * 11.5)
-	KitchenFoes.glide(e, want + _shy(t, e), e.speed * (1.7 if dist > 22.0 else 1.0), dt)
-	if KitchenFoes.able(e) and _lone(str(k.ch)) and dist < 24.0 and e.los and KitchenFoes.now() > float(k.solo):
-		k.solo = KitchenFoes.now() + KitchenFoes.rng.randf_range(3.5, 6.0); KitchenFoes.start(e, "bump", BUMP.wind, "glint", e.pos + Vector3(0.0, 0.7, 0.0), 1.0); k.sq_v = -4.0
+	var ang := KitchenFoes.open_side(e, away + 0.8 * sin(a), 11.5, 4.0); var want := p + Vector3(sin(ang) * 11.5, 3.4 + 0.9 * sin(float(k.t) * 1.3 + float(k.ph)), cos(ang) * 11.5)
+	KitchenFoes.glide(e, want + _shy(t, e), e.speed * (2.4 if dist > 22.0 else 1.0), dt)
+	if KitchenFoes.able(e) and dist < 24.0 and e.los and KitchenFoes.now() > float(k.solo):
+		var alone := _lone(str(k.ch)); var every: Vector2 = BUMP.alone if alone else BUMP.idle; var first := float(k.solo) == 0.0; k.solo = KitchenFoes.now() + KitchenFoes.rng.randf_range(every.x, every.y)
+		if first and not alone: return   # (not all eight of them as they come)
+		KitchenFoes.start(e, "bump", BUMP.wind, "glint", e.pos + Vector3(0.0, 0.7, 0.0), 1.0); k.sq_v = -4.0
 ## away from the others, not to hang through one another
 static func _shy(_t: ToyFoes, e: Enemies.Foe) -> Vector3:
 	var out := Vector3.ZERO
@@ -123,7 +130,7 @@ static func _lone(ch: String) -> bool:
 	for w: String in can(): if ch in WORDS[w].who: return false
 	return true
 static func _free(ch: String) -> bool:
-	var e: Enemies.Foe = by[ch]; return e.alert and str(e.k.st) == "loose" and float(e.k.stun) <= 0.0 and not e.k.has("held") and not KitchenFoes.up(e) and e.react <= 0.0 and str(e.k.verb) == ""
+	var e: Enemies.Foe = by[ch]; return e.alert and str(e.k.st) == "loose" and float(e.k.stun) <= 0.0 and not e.k.has("held") and not KitchenFoes.up(e) and e.react <= 0.0 and str(e.k.verb) == "" and e.pos.distance_to(KitchenFoes.tf.player.pos) < NIGH
 
 static func room(t: ToyFoes, dt: float) -> void:
 	_rings(t, dt)

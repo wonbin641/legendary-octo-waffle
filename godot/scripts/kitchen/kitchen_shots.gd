@@ -7,12 +7,12 @@ extends RefCounted
 
 ## how each kind flies and hits: r its radius, g how it falls, life, dmg, kb how hard it throws you back; opts of fire() win
 const KINDS := {
-	"candy": {"r": 0.13, "g": 2.0, "life": 2.4, "dmg": 6.0, "kb": 0.0},
-	"pea": {"r": 0.17, "g": 0.0, "life": 3.2, "dmg": 7.0, "kb": 0.0},
-	"fireball": {"r": 0.42, "g": 1.5, "life": 4.5, "dmg": 15.0, "kb": 2.5},
+	"candy": {"r": 0.13, "g": 2.0, "life": 2.4, "dmg": 12.0, "kb": 0.0},
+	"pea": {"r": 0.17, "g": 0.0, "life": 3.2, "dmg": 14.0, "kb": 0.0},
+	"fireball": {"r": 0.42, "g": 1.5, "life": 4.5, "dmg": 25.0, "kb": 2.5},
 	"rice": {"r": 0.5, "g": 15.0, "life": 6.0, "dmg": 18.0, "kb": 3.5},
-	"back": {"r": 0.13, "g": 1.0, "life": 2.6, "dmg": 6.0, "kb": 0.0},
-	"drop": {"r": 0.22, "g": 13.0, "life": 4.0, "dmg": 8.0, "kb": 0.0},
+	"back": {"r": 0.13, "g": 1.0, "life": 2.6, "dmg": 10.0, "kb": 0.0},
+	"drop": {"r": 0.22, "g": 13.0, "life": 4.0, "dmg": 13.0, "kb": 0.0},
 }
 const MAX := 140                  # in the air at once at most (past it a new one is not thrown)
 const CANDY := ["ff7fb2", "ffd545", "84dba0", "8cc4ff", "ffa264", "c9a0ff"]   # the candies' six colours: strawberry, lemon, melon, soda, orange, grape

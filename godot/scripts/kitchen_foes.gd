@@ -17,9 +17,12 @@ const FAR := 22.0; const FAR_PHONE := 18.0   # past this a toy is one mesh, or i
 const NEAR := 8.0                 # nearer than this it is drawn at its finest (a computer)
 const SEE_NEAR := 7.0             # nearer than this it knows you are there, seen or not
 const CALL_R := 12.0              # one that wakes wakes the toys this near it
+## the kinds that come for you from right across the room, and how far off they make you out (the owner's "주방을 예전만큼 어렵게":
+## the old four shot from wherever they stood). Past 60 m of you an enemy sleeps (Enemies.update), so these are looked at here
+const LOOK := {"mugsaucer": 95.0, "icepenguin": 74.0, "hangul": 62.0, "candybox": 62.0}
 const FLASH_T := 0.06             # a hit: its paint 1.25 times as bright this long (as 5-3's)
 const DROP_G := 24.0              # one let go of by a saucer falls at this
-const DROP := {"r": 1.7, "dmg": 24.0, "stun": 1.3}   # ...and what it does where it comes down
+const DROP := {"r": 1.7, "dmg": 34.0, "stun": 1.3}   # ...and what it does where it comes down
 
 static var rng := RandomNumberGenerator.new()      # gameplay choices only: seeded in populate
 static var fx_rng := RandomNumberGenerator.new()   # looks only (wobble phases, sparks, idle fidgets)
@@ -27,6 +30,13 @@ static var tf: ToyFoes = null
 static var kills := 0             # the room's toys broken in this fight
 static var stats := {}            # (for the checks: what has happened, by name)
 static var _ids := 0
+static var _next := 0             # whose turn it is to look for you (LOOK)
+## a noisy kitchen (the owner's "주방을 예전만큼 어렵게": the old four came on and on till the last of them): once the fight is on,
+## whenever fewer than `n` of the kinds that get about are up and within r of you, the nearest one that is still at home wakes,
+## and those by it, and comes; one lot every `gap` s at the soonest, the first of them `first` s after you are down
+const PRESS := {"n": 14, "r": 34.0, "gap": 2.5, "first": 6.0}
+const ROAM := ["fruit", "hangul", "mugsaucer", "panegg", "gummy", "pepper", "icepenguin"]
+static var _press_t := -1.0       # when the next lot may be called (-1: the fight has not begun)
 
 static func owns(type: String) -> bool: return type in KINDS
 static func now() -> float: return LivingFx.play_t()   # the fight's play time (paused time does not count)
@@ -71,7 +81,7 @@ static func ks(type: String):
 
 ## a new fight (ToyFoes.clear): no shots in the air, no clouds, no ice, no words, nobody carried off
 static func clear() -> void:
-	KitchenShots.clear(); KitchenHaze.clear(); kills = 0; _ids = 0; stats = {}
+	KitchenShots.clear(); KitchenHaze.clear(); kills = 0; _ids = 0; _next = 0; _press_t = -1.0; stats = {}
 	for type: String in KINDS:
 		var K = ks(type)
 		if K != null: K.reset()
@@ -215,7 +225,9 @@ static func world_of(e: Enemies.Foe, o: Vector3) -> Vector3: return LivingFoes.w
 static func local_of(e: Enemies.Foe, p: Vector3) -> Vector3: return LivingFoes.local_of(e, p)
 static func you() -> Vector3: return tf.player.pos + Vector3(0.0, 1.2, 0.0)
 static func turn(e: Enemies.Foe, yaw: float, rate: float, dt: float) -> void: tf.en._turn_toward(e, yaw, rate, dt)
-static func ground(e: Enemies.Foe, vx: float, vz: float, dt: float) -> bool: return LivingFoes.ground(e, vx, vz, dt)
+static func ground(e: Enemies.Foe, vx: float, vz: float, dt: float) -> bool:
+	e.pos = out_of(e.pos, e.R, e.H)   # (the robot vacuum running into it pushes it along, as it does you, and does not throw it over to its far side)
+	return LivingFoes.ground(e, vx, vz, dt)
 static func under(p: Vector3, r := 0.1) -> float: return Phys.ground_at(p.x, p.y + 0.3, p.z, r)
 
 # ---------------- getting about ----------------
@@ -235,6 +247,8 @@ static func walk(e: Enemies.Foe, d: Vector2, sp: float, dt: float, drop := 0.8) 
 		if not safe(e, q, drop): continue
 		return ground(e, q.x * sp, q.y * sp, dt) or a != 0.0
 	ground(e, 0.0, 0.0, dt); return true
+## how much quicker those on foot are the farther you are off (they run to you from across the room: 1 within 12 m, as much as 1.9)
+static func run(dist: float) -> float: return lerpf(1.0, 1.9, clampf((dist - 12.0) / 18.0, 0.0, 1.0))
 ## before it has seen you: it stands, turns about now and then, and strolls a little round where it was put
 static func stroll(e: Enemies.Foe, dt: float, sp := 0.8, far := 4.0) -> void:
 	var k := e.k
@@ -251,25 +265,39 @@ static func circle(e: Enemies.Foe, to: Vector2, dist: float, near: float, far: f
 	var k := e.k
 	if not k.has("cir") or now() > float(k.cir_t): k.cir_t = now() + rng.randf_range(1.4, 3.4); k.cir = 1.0 if rng.randf() < 0.5 else -1.0
 	var f := to / maxf(dist, 0.01); var fwd := 1.0 if dist > far else (-0.8 if dist < near else 0.0)
-	var d := f * fwd + Vector2(-f.y, f.x) * float(k.cir) * (0.55 if fwd == 0.0 else 0.3)
+	var d := f * fwd + Vector2(-f.y, f.x) * float(k.cir) * (0.55 if fwd == 0.0 else 0.3); if fwd > 0.0: sp *= run(dist)
 	if walk(e, d, sp * minf(1.0, d.length() + 0.35), dt, drop) and fwd == 0.0: k.cir = -float(k.cir)
 	k.pace = sp * minf(1.0, d.length() + 0.35)
 
 # ---------------- in the air ----------------
+## p out of whatever it is half in, the shortest way: come down past an edge, let go of by a wall, off the fridge's door. Phys.move_xz
+## puts one that is already in a box out at the end it was going from, and that may be the far end of the table: a fruit coming
+## down along the table's edge was across it in a frame (and as wide in the air as on its feet: Enemies._separate shoves it by its
+## full width). One deeper in than `most` is left to it
+static func out_of(p: Vector3, r: float, h: float, most := 1.0) -> Vector3:
+	for i in 3:
+		var b := Phys.collide_at(p.x, p.y, p.z, r, h)
+		if b == null: return p
+		var w := b.minx - r - p.x; var o := b.maxx + r - p.x; var n := b.minz - r - p.z; var s := b.maxz + r - p.z
+		var x := w if -w < o else o; var z := n if -n < s else s
+		if minf(absf(x), absf(z)) > most: return p
+		if absf(x) <= absf(z): p.x += x + signf(x) * 0.002
+		else: p.z += z + signf(z) * 0.002
+	return p
 ## off the ground at v (a hop, a lunge, thrown, let go of): flight() takes it on from here
 static func leap(e: Enemies.Foe, v: Vector3) -> void: e.k.air = true; e.k.v = v; e.vy = 0.0; e.vel = Vector3.ZERO
 static func up(e: Enemies.Foe) -> bool: return bool(e.k.get("air", false))
 ## a frame in the air, falling at g: a wall stops it (throws it back by `bounce`), a ceiling too. True as it comes down
 static func flight(e: Enemies.Foe, dt: float, g := 26.0, bounce := 0.0, foot := 0.6) -> bool:
 	var k := e.k; var v: Vector3 = k.v; var y0 := e.pos.y; var lim := Phys.HALF - e.R
-	var res := Phys.move_xz(e.pos, v.x * dt, v.z * dt, e.R * 0.85, e.H * 0.8, 0.0); e.pos = res[0]; k.bumped = bool(res[1])
+	var res := Phys.move_xz(out_of(e.pos, e.R, e.H), v.x * dt, v.z * dt, e.R, e.H, 0.0); e.pos = res[0]; k.bumped = bool(res[1])
 	if res[1]: v.x *= -bounce; v.z *= -bounce
 	v.y -= g * dt; e.pos.y += v.y * dt
 	var c := Phys.ceil_at(e.pos.x, y0, e.pos.z, e.R * 0.7, e.H)
 	if e.pos.y + e.H > c: e.pos.y = maxf(c - e.H, y0 - 0.5); v.y = minf(v.y, 0.0)
 	e.pos.x = clampf(e.pos.x, -lim, lim); e.pos.z = clampf(e.pos.z, -lim, lim)
 	var gy := Phys.ground_at(e.pos.x, maxf(y0, e.pos.y), e.pos.z, e.R * foot)
-	if v.y <= 0.0 and e.pos.y <= gy: e.pos.y = gy; k.air = false; k.v = Vector3.ZERO; return true
+	if v.y <= 0.0 and e.pos.y <= gy: e.pos.y = gy; e.pos = out_of(e.pos, e.R, e.H); k.air = false; k.v = Vector3.ZERO; return true
 	k.v = v; return false
 
 ## let go of by a saucer (k.fall): where it comes down it hits what is under it (you), and lies stunned a moment
@@ -286,16 +314,89 @@ static func dust(at: Vector3, n := 6, sp := 2.0, size := 0.8) -> void:
 	for i in n:
 		var a := TAU * i / n + fx_rng.randf_range(-0.2, 0.2); KitchenHaze.puff(at + Vector3(cos(a) * 0.4, 0.12, sin(a) * 0.4), Vector3(cos(a) * sp, 0.4, sin(a) * sp), 0.5, 0.22 * size, 0.9 * size, Color(0.84, 0.8, 0.74, 0.32))
 
-## a flyer on its way to `to` at up to sp m/s, slowing as it comes there (`ease`); over what stands in its way. How far it still is
+## a flyer on its way to `to` at up to sp m/s, slowing as it comes there (`ease`); over what stands in its way, or (with a shelf
+## over it) round it. How far it still is
 static func glide(e: Enemies.Foe, to: Vector3, sp: float, dt: float, ease := 3.0) -> float:
 	var k := e.k; var d := to - e.pos; var l := d.length(); var lim := Phys.HALF - e.R
-	if float(k.get("over", 0.0)) > 0.0: k.over = float(k.over) - dt; d.y = maxf(d.y, 4.0)   # (up over it)
+	if float(k.get("over", 0.0)) > 0.0:
+		k.over = float(k.over) - dt; var rd := float(k.get("round", 0.0))
+		if rd == 0.0: d.y = maxf(d.y, 4.0)   # (up over it)
+		else: d = Vector3(-d.z * rd, minf(d.y, 0.0), d.x * rd).normalized() * 6.0; l = maxf(l, 3.0)
 	var want := d.normalized() * minf(sp, l * ease); var v: Vector3 = k.get("fv", Vector3.ZERO); v = v.lerp(want, 1.0 - exp(-dt * 5.0)); k.fv = v
-	var res := Phys.move_xz(e.pos, v.x * dt, v.z * dt, e.R * 0.7, e.H, 0.0); e.pos = res[0]
-	if res[1]: k.over = 0.7
+	var res := Phys.move_xz(out_of(e.pos, e.R * 0.7, e.H), v.x * dt, v.z * dt, e.R * 0.7, e.H, 0.0); e.pos = res[0]
 	e.pos.x = clampf(e.pos.x, -lim, lim); e.pos.z = clampf(e.pos.z, -lim, lim)
 	var g := Phys.ground_at(e.pos.x, e.pos.y + 0.2, e.pos.z, e.R * 0.5); var c := Phys.ceil_at(e.pos.x, e.pos.y, e.pos.z, e.R * 0.5, e.H)
+	if res[1]:
+		var shut := c - e.H < e.pos.y + 0.6
+		if shut: k.round = -float(k.get("round", 0.0)) if float(k.get("round", 0.0)) != 0.0 and float(k.get("over", 0.0)) > 0.0 else (1.0 if int(k.id) % 2 == 0 else -1.0)
+		else: k.round = 0.0
+		k.over = 1.2 if shut else 0.7
 	e.pos.y = clampf(e.pos.y + v.y * dt, g + 0.05, maxf(c - e.H, g + 0.05)); return l
+
+# ---------------- after you, from one level to another ----------------
+const JUMP := {"far": 30.0, "wind": 0.6, "over": 2.2, "g": 26.0, "most": 19.0}   # how near you are before it leaps, how high over the higher of the two levels, how fast along
+## up and over and down at `at`
+static func vault(e: Enemies.Foe, at: Vector3, over: float, g: float, most := 19.0) -> void:
+	var top := maxf(e.pos.y, at.y) + over; var vy := sqrt(2.0 * g * (top - e.pos.y)); var tt := vy / g + sqrt(2.0 * (top - at.y) / g)
+	var v := (Vector2(at.x - e.pos.x, at.z - e.pos.z) / tt).limit_length(most); leap(e, Vector3(v.x, vy, v.y))
+## where it is to come down: short of you on what you stand on, each of them a little to its own side, and under open air (not
+## on the table's or the island's top over your head); or null
+static func beside_you(e: Enemies.Foe, to: Vector2, dist: float):
+	var p := tf.player.pos; var gy := under(p); var d := (to / maxf(dist, 0.01)).rotated(((int(e.k.id) % 5) - 2) * 0.3); var high := maxf(e.pos.y, gy) + 3.0
+	for back: float in [4.0, 2.5, 1.2, 6.0, 9.0, 13.0, 18.0, 24.0]:
+		var x := p.x - d.x * back; var z := p.z - d.y * back; var g := Phys.ground_at(x, gy + 0.4, z, 0.3)
+		if absf(g - gy) < 0.6 and absf(x) < Phys.HALF - 1.0 and absf(z) < Phys.HALF - 1.0 and Phys.ceil_at(x, gy, z, 0.4, e.H) > high: return Vector3(x, g, z)
+	return null
+## the way down off what it stands on, you being lower down and too far off to be leapt at: the nearest place past an edge, your
+## side of it before the others, that lies lower and under open air, and how far that is; [] for none (looked for twice a second)
+static func way_down(e: Enemies.Foe, d: Vector2) -> Array:
+	var k := e.k
+	if now() < float(k.get("down_t", 0.0)): return k.down
+	k.down_t = now() + 0.5; k.down = []; var y := e.pos.y; var eye := e.pos + Vector3(0.0, e.eye_h, 0.0); var least := INF; var lim := Phys.HALF - 1.0
+	for off: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3]:
+		var v := d.rotated(off)
+		for far: float in [3.5, 5.5, 8.0, 12.0, 17.0, 23.0]:
+			var x := e.pos.x + v.x * far; var z := e.pos.z + v.y * far
+			if far + 4.0 * absf(off) >= least or absf(x) > lim or absf(z) > lim: break
+			var g := Phys.ground_at(x, y + 0.2, z, 0.5)
+			if g > y - 1.6 or Phys.ceil_at(x, g, z, 0.5, e.H) < y + 3.0: continue
+			if Phys.line_of_sight(eye, Vector3(x, eye.y, z)): least = far + 4.0 * absf(off); k.down = [Vector3(x, g, z), far]
+			break
+	return k.down
+## one that leaps after you (the knights, the bears, the pepper pots): on another level than you it gets its legs under it and
+## leaps, a ring where it will come down; too far off for that it leaps down off its counter first, and walks on your way. True
+## while it sees to that
+static func after(e: Enemies.Foe, to: Vector2, dist: float, sp: float, dt: float) -> bool:
+	var k := e.k
+	if doing(e, "crouch"):
+		ground(e, 0.0, 0.0, dt)
+		if due(e): k.verb = ""; k.tel = -1; k.rest = now() + 0.25; vault(e, k.land, JUMP.over, JUMP.g, JUMP.most); LivingFx.sfx_near("toy_k_whoosh", e.pos, 0.6, 0.06, 1.1); note(e.type + " leaps")
+		return true
+	var dy := tf.player.pos.y - e.pos.y
+	if absf(dy) < 1.6 or str(k.verb) != "": return false
+	if able(e) and dist < float(JUMP.far) and Phys.ceil_at(e.pos.x, e.pos.y, e.pos.z, 0.3, e.H) > maxf(e.pos.y, e.pos.y + dy) + 3.0:
+		var at = beside_you(e, to, dist)
+		if at != null: k.land = at; start(e, "crouch", JUMP.wind, "ring", (at as Vector3) + Vector3(0.0, 0.05, 0.0), 1.2); return true
+	var d := to / maxf(dist, 0.01)
+	if dy < 0.0:
+		var w := way_down(e, d)
+		if not w.is_empty():
+			var at: Vector3 = w[0]
+			if float(w[1]) < 7.0 and able(e): k.land = at; start(e, "crouch", JUMP.wind, "ring", at + Vector3(0.0, 0.05, 0.0), 1.2); return true
+			sp *= run(dist); walk(e, Vector2(at.x - e.pos.x, at.z - e.pos.z), sp, dt); k.pace = sp; return true
+	if dist < 7.0 or (dy > 0.0 and dist < 20.0): d = (-d + Vector2(-e.pos.x, 18.0 - e.pos.z) * 0.02).normalized()   # (right under or over you: away from there, to where it can leap)
+	walk(e, d, sp, dt); k.pace = sp; return true
+
+## a flyer's side of you: the way off you nearest to `ang` that has nothing between you and it, `far` off and `high` over your
+## feet (looked for twice a second)
+static func open_side(e: Enemies.Foe, ang: float, far: float, high: float) -> float:
+	var k := e.k
+	if now() >= float(k.get("open_t", 0.0)):
+		k.open_t = now() + 0.5; k.open = 0.0; var p := tf.player.pos; var s := 1.0 if int(k.id) % 2 == 0 else -1.0
+		for off: float in [0.0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6]:
+			var a := ang + off * s; var at := p + Vector3(sin(a) * far, high, cos(a) * far)
+			if absf(at.x) < Phys.HALF - 1.5 and absf(at.z) < Phys.HALF - 1.5 and Phys.line_of_sight(p + Vector3(0.0, 1.6, 0.0), at): k.open = off * s; break
+	return ang + float(k.open)
 
 ## the way to you: on the floor round what stands between (Phys' walking grid), anywhere else straight
 static func way(e: Enemies.Foe, to: Vector2) -> Vector2:
@@ -315,6 +416,29 @@ static func tick(t: ToyFoes, dt: float) -> void:
 	for type: String in KINDS:
 		var K = ks(type)
 		if K != null: K.room(t, dt)
+	_look(t); _press(t)
+## the next of them called (PRESS)
+static func _press(t: ToyFoes) -> void:
+	var p := t.player
+	if p.hp <= 0.0 or p.chute or t.en.list.size() < 20: return   # (a check's few are left alone)
+	if _press_t < 0.0: _press_t = now() + float(PRESS.first)
+	if now() < _press_t: return
+	_press_t = now() + 0.5; var n := 0; var best: Enemies.Foe = null; var bd := INF
+	for e: Enemies.Foe in t.en.list:
+		if not e.alive or not (e.type in ROAM): continue
+		var d := e.pos.distance_to(p.pos)
+		if e.alert: n += 1 if d < float(PRESS.r) else 0
+		elif d < bd: bd = d; best = e
+	if n >= int(PRESS.n) or best == null: return
+	wake(t, best); note("called"); _press_t = now() + float(PRESS.gap)
+## those far off (LOOK), three of the room's a frame: one that makes you out wakes, and comes
+static func _look(t: ToyFoes) -> void:
+	var L := t.en.list
+	if L.is_empty() or t.player.hp <= 0.0: return
+	for j in 3:
+		_next = (_next + 1) % L.size(); var e: Enemies.Foe = L[_next]
+		if e.alert or not e.alive or not LOOK.has(e.type) or not e.k.has("kk") or e.k.has("held") or e.k.has("fall"): continue
+		if e.pos.distance_to(t.player.pos) < float(LOOK[e.type]) and Phys.line_of_sight(e.pos + Vector3(0.0, e.eye_h, 0.0), you() + Vector3(0.0, 0.3, 0.0)): wake(t, e)
 
 ## its paint for what is on it now: a hit's flash, wet from the water gun, sticky with soda, scorched: one shared material for
 ## each such state (KeepsakeArt.skin, as 5-3's); the parts in a material of their own by their kind (KkX.skinned)
