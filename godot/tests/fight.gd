@@ -730,7 +730,10 @@ func _landed() -> void:
 		_frames(1)
 	_frames(10)
 
-func _in_wall(p: Vector3) -> bool: return Phys.box_at(p.x, p.z, 0.002, p.y - 0.002, p.y + 0.002)
+func _in_wall(p: Vector3) -> bool:   # (the air over stage 2-1's wall is none: nothing is to be seen there, it stops a body only)
+	for b in Phys.colliders:
+		if not b.air and p.x > b.minx - 0.002 and p.x < b.maxx + 0.002 and p.z > b.minz - 0.002 and p.z < b.maxz + 0.002 and p.y > b.miny - 0.002 and p.y < b.maxy + 0.002: return true
+	return false
 ## the camera itself, or a corner of the picture just before it, in a wall or under the floor
 func _cam_in_wall(c: Camera3D) -> bool:
 	var h := c.near * tan(deg_to_rad(c.fov * 0.5)); var w := h * 1.78
@@ -837,6 +840,18 @@ func _v3_camera() -> void:
 			pl.pos = at - B.z * 1.6; _frames(24); out += 1 if v.up_now and v.k == 1.0 and main.vcam == v.cam else 0
 			break
 	check("3인칭: with your back to a wall the picture goes to your own eye's, and out again behind you a step away from it", tried >= 6 and back == tried and out == tried, [tried, back, out])
+	# up behind stage 2-1's wall ((다음 버전)): turned round from it, at those who have got in, there is only air over it at your back
+	main.command("start 21"); _alone(); _third(true); _landed(); v = main.v3; pl = main.player; var own := RandomNumberGenerator.new(); own.seed = 2101; var at_wire: Array = []; var in_it: Array = []; var near_ := 0; var looked := 0
+	for x: float in [-33.0, -27.0, -24.0, -9.0, -3.0, 3.0, 9.0, 24.0, 27.0, 33.0]:   # (clear of the nests' posts and roofs)
+		for turned: float in [0.0, 0.7, -0.7]:
+			for pitch: float in [-0.35, 0.1]:
+				_stand(Vector3(x, Rampart.DECK, Rampart.THICK + 0.37), PI + turned, pitch); _alone(); _frames(8)
+				if not v.up_now or _cam_in_wall(v.cam) or v.cam.position.z > 0.0 or v.cam.position.y < Rampart.TOP or v.dist < 2.0: at_wire.push_back([x, turned, pitch, v.up_now, v.cam.position.snappedf(0.01), snappedf(v.dist, 0.01)])
+	for at: Vector3 in _spots(own, 90):
+		_stand(at, own.randf_range(-PI, PI), own.randf_range(-0.75, 0.6)); _alone(); _frames(5); looked += 1; near_ += 0 if v.up_now else 1
+		if v.up_now and _cam_in_wall(v.cam): in_it.push_back([at.snappedf(0.1), snappedf(pl.yaw, 0.01), snappedf(pl.pitch, 0.01)])
+	check("(다음 버전) 2-1 in 3인칭: at the wall with your back to it, at those who have got in, you are seen from behind, the camera out over the wall: the air there, which lets nobody jump out, does not stop it (it was your own eye's picture); at 90 places on the step and in the nests, looking any way, the camera is in no wall and hardly ever has no room",
+		at_wire.is_empty() and looked == 90 and in_it.is_empty() and near_ < 9, [at_wire.slice(0, 4), looked, in_it.slice(0, 4), near_])
 	main.command("menu")
 
 ## the weapon in the hero's hands: every gun (stage 1) and every toy (stage 5), him and her: standing, aiming, looking up and

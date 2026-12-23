@@ -10,6 +10,7 @@ extends RefCounted
 const HALF := 118.0
 const TOP := 5.0                    # the wall's top
 const THICK := 0.36
+const AIR := 60.0                   # ...and how high nobody gets over it
 const DECK := 4.5                   # the firing step's boards: the wall stands half a metre over them, the wire on it
 const DECK_Z := 4.0                 # ...its inner edge
 const END := 37.0                   # ...and how far it goes each way
@@ -44,9 +45,10 @@ func kit(n: String) -> ArtKit:
 ## a box drawn and in the way
 func solid(k: ArtKit, x0: float, y0: float, z0: float, x1: float, y1: float, z1: float, kind := "concrete") -> Phys.Box:
 	k.slab(x0, y0, z0, x1, y1, z1, y0 > 0.05); return Phys.add_collider(x0, y0, z0, x1, y1, z1, kind)
-## in nobody's way but a body's: a shot goes through it (a rail, the wire, and the air over the wall: nobody jumps out)
+## in nobody's way but a body's: a shot goes through it (a rail, the wire, and the air over the wall: nobody jumps out; up to
+## AIR there is nothing to be seen of it, so 3인칭's camera is not stopped by it either)
 func bars(x0: float, y0: float, z0: float, x1: float, y1: float, z1: float) -> Phys.Box:
-	var b := Phys.add_collider(x0, y0, z0, x1, y1, z1, "metal"); b.grate = true; b.step = true; return b
+	var b := Phys.add_collider(x0, y0, z0, x1, y1, z1, "metal"); b.grate = true; b.step = true; b.air = y1 >= AIR; return b
 
 func build(w: World, group: Node3D, S: Dictionary) -> void:
 	world = w; G = group; R.seed = int(S.seed)
@@ -158,7 +160,7 @@ func _wall() -> void:
 	for q: Array in [[-HALF, -NESTS[1] - NEST_W, TOP], [-NESTS[1] - NEST_W, -NESTS[1] + NEST_W, DECK], [-NESTS[1] + NEST_W, NESTS[1] - NEST_W, TOP], [NESTS[1] - NEST_W, NESTS[1] + NEST_W, DECK], [NESTS[1] + NEST_W, HALF, TOP]]:
 		var c := Phys.add_collider(q[0], 0, 0, q[1], q[2], THICK, "concrete")
 		if q[2] < TOP: c.step = true
-		else: bars(q[0], TOP, 0.0, q[1], 60.0, THICK)
+		else: bars(q[0], TOP, 0.0, q[1], AIR, THICK)
 	Phys.add_collider(-HALF, 0, -0.72, HALF, 0.24, 0, "concrete"); Phys.add_collider(-HALF, 0.24, -0.44, HALF, 0.92, 0, "concrete")
 	for b: float in BRACES:   # (a brace: for shots, in four pieces down its slope)
 		for j in 4: Phys.add_collider(b - 0.1, 0.2 + j * 0.77, -2.75 + j * 0.525, b + 0.1, 0.97 + j * 0.77, -2.15 + j * 0.525, "metal")
@@ -240,7 +242,7 @@ func _deck() -> void:
 	for s: float in [-1.0, 1.0]:   # shut at both ends by a stack of sandbags
 		var k := kit("deck" + str(int(floorf((s * (END - 1.0) + 200.0) / 20.0))))
 		bags(k, Vector3(s * (END - 0.35), DECK, 0.7), Vector3(s * (END - 0.35), DECK, DECK_Z - 0.35), 8)
-		Phys.add_collider(minf(s * END, s * (END - 0.6)), DECK, THICK, maxf(s * END, s * (END - 0.6)), DECK + 1.3, DECK_Z, "dirt"); bars(minf(s * END, s * (END - 0.6)), DECK + 1.3, THICK, maxf(s * END, s * (END - 0.6)), 60.0, DECK_Z)
+		Phys.add_collider(minf(s * END, s * (END - 0.6)), DECK, THICK, maxf(s * END, s * (END - 0.6)), DECK + 1.3, DECK_Z, "dirt"); bars(minf(s * END, s * (END - 0.6)), DECK + 1.3, THICK, maxf(s * END, s * (END - 0.6)), AIR, DECK_Z)
 	# the rail along its inner edge: open at the landings, low enough to vault
 	var runs := [[-END + 0.6, STAIRS[0][0] + 6.0], [STAIRS[0][0] + 8.0, STAIRS[1][0] - 8.0], [STAIRS[1][0] - 6.0, END - 0.6]]
 	for q: Array in runs: rail(q[0], q[1], DECK_Z - 0.04, DECK)
@@ -279,7 +281,7 @@ func _nests() -> void:
 		k.paint(green, 0.35, 0.65, P)
 		var ry := DECK + NEST_RIM
 		for q: Array in [[x0, NEST_Z, x1, NEST_Z + 0.05], [x0, NEST_Z, x0 + 0.05, 0.02], [x1 - 0.05, NEST_Z, x1, 0.02]]:   # its rim, of steel plate, with bags on it
-			solid(k, q[0], DECK, q[1], q[2], ry, q[3], "metal"); bars(q[0], ry, q[1], q[2], 60.0, q[3])
+			solid(k, q[0], DECK, q[1], q[2], ry, q[3], "metal"); bars(q[0], ry, q[1], q[2], AIR, q[3])
 		for i in 5: k.slab(lerpf(x0, x1, i / 4.0) - 0.03, DECK - 0.3, NEST_Z - 0.05, lerpf(x0, x1, i / 4.0) + 0.03, ry + 0.02, NEST_Z)
 		k.at(Vector3(0, ry - DECK - 0.02, 0)); bags(k, Vector3(x0 + 0.1, DECK, NEST_Z + 0.03), Vector3(x1 - 0.1, DECK, NEST_Z + 0.03), 1, 0.2); k.pop()
 		var fl := Phys.add_collider(x0, DECK - 0.28, NEST_Z, x1, DECK, 0.0, "metal"); fl.step = true
