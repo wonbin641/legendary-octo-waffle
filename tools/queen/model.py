@@ -110,8 +110,9 @@ def mouth(m, q):
     n = max(10, int(40 * q))
     for side in (1, -1):
         P, N, U, I = surface(lambda t, w: lips_at(t, w, side, SMILE), np.linspace(-1, 1, n + 1), np.linspace(0, 1, max(5, int(10 * q)) + 1)); N = N * np.sign((N * [0, 0, 1]).sum(-1).mean()); m.add(P + H, N, U, I, LIP, B['head'], a=(side + 1) / 2, group=0)
-        t, r = np.meshgrid(np.linspace(-1, 1, n + 1), np.linspace(0, 1, 8), indexing='ij'); P = lips_at(t, t * 0 + 0.24, side, SMILE) * [1, 1, 1] - [0, 0, 0.01]; m.add(P + H, np.broadcast_to([0, 0, 1.0], P.shape), np.stack([t, r], -1), quads(n + 1, 8), MOUTH, B['head'], a=(side + 1) / 2, group=0)   # 입안
-        t, r = np.meshgrid(np.linspace(-0.9, 0.9, n + 1), np.linspace(0, 1, 5), indexing='ij'); P = lips_at(t, t * 0 + 0.24, side, SMILE) - [0, 0, 0.012]; m.add(P + H, np.broadcast_to([0, 0, 1.0], P.shape), np.stack([t, r], -1), quads(n + 1, 5), TEETH, B['head'], a=(side + 1) / 2, group=0)   # 이
+        # (입안과 이는 셰이더가 다시 놓아요. 여기 자리는 다문 입에서도 넓이가 있게 벌려 둔 것: 넓이가 없으면 빈 삼각형으로 버려져요)
+        t, r = np.meshgrid(np.linspace(-1, 1, n + 1), np.linspace(0, 1, 8), indexing='ij'); o = np.cos(t * np.pi / 2); P = lips_at(t, t * 0 + 0.24, side, SMILE) - np.stack([t * 0, side * 0.03 * r * o, 0.01 + 0.05 * r * o], -1); m.add(P + H, np.broadcast_to([0, 0, 1.0], P.shape), np.stack([t, r], -1), quads(n + 1, 8), MOUTH, B['head'], a=(side + 1) / 2, group=0)   # 입안
+        t, r = np.meshgrid(np.linspace(-0.9, 0.9, n + 1), np.linspace(0, 1, 5), indexing='ij'); P = lips_at(t, t * 0 + 0.24, side, SMILE) - np.stack([t * 0, side * 0.02 * r, 0.012 + 0.004 * r], -1); m.add(P + H, np.broadcast_to([0, 0, 1.0], P.shape), np.stack([t, r], -1), quads(n + 1, 5), TEETH, B['head'], a=(side + 1) / 2, group=0)   # 이
     P, N, U, I = ball(H + [0.01, -0.19, 0.245], (0.040, 0.0135, 0.070), max(8, int(18 * q)), max(5, int(10 * q))); m.add(P, N, U, I, TONGUE, B['tongue'], group=0)
 
 # ---------------- 왕관과 더듬이 ----------------

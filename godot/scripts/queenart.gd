@@ -76,11 +76,12 @@ float head_z(float x, float y) { float k = hk(y); return 0.335 * k * sqrt(max(1.
 vec3 head_n(float x, float y, float z) { float k = hk(y); return normalize(vec3(x / (0.119025 * k * k), y / 0.0961, z / (0.112225 * k * k))); }
 // along the mouth: s -1..1 (her right, her left): x; the line between the lips; how far the edge of this side's lip is from it
 vec3 mouth_at(float s, float side) { float o = sqrt(max(1.0 - s * s, 0.0)); return vec3(m0.x + s * (s > 0.0 ? m0.z : m0.w), m0.y + (s > 0.0 ? m1.x : m1.y) * s * s, (side > 0.0 ? m1.z : -m1.w) * o); }
+float lip_steep(float s, float o, float side) { float k = (side > 0.0 ? m1.z : m1.w) * s / (max(o, 0.02) * (s > 0.0 ? m0.z : m0.w)); return min(sqrt(1.0 + k * k), 2.6); }   // (as the mouth opens its edges run up to the corners: as thick there across as they are upright)
 vec3 lips(float t, float w, float side) {
 	float s = sin(t * 1.5707963); float o = sqrt(max(1.0 - s * s, 0.0)); vec3 q = mouth_at(s, side);
 	float c = s / 0.13; float h = (abs(s) - 0.28) / 0.16;
 	float T = (side > 0.0 ? m2.x * pow(o + 1e-5, 1.15) * (1.0 - 0.30 * exp(-c * c) + 0.07 * exp(-h * h)) : m2.y * pow(o + 1e-5, 1.2)) + 0.0018;
-	float a = -0.95 + 3.95 * w; float y = q.y + q.z + side * T * (1.0 - cos(a)) * 0.5; float z = head_z(q.x, y);
+	float a = -0.95 + 3.95 * w; float y = q.y + q.z + side * T * lip_steep(s, o, side) * (1.0 - cos(a)) * 0.5; float z = head_z(q.x, y);
 	return vec3(q.x, y, z) + head_n(q.x, y, z) * ((0.60 * T + 0.0025) * sin(a) + 0.004 + m2.z * o);
 }
 """
@@ -113,8 +114,10 @@ void vertex() {
 		n = normalize(cross(a, b)) * s; p += SKULL;
 	} else if (kind == MOUTH || kind == TEETH) {   // inside: from the lips' edges back and in to the middle; the teeth behind each lip
 		float s = COLOR.b > 0.5 ? 1.0 : -1.0; float r = UV.y; p = lips(UV.x, 0.0, s); vec3 q = mouth_at(sin(UV.x * 1.5707963), s); float o = cos(UV.x * 1.5707963);
-		if (kind == MOUTH) { p.y = mix(p.y, q.y + (m1.z - m1.w) * 0.5 * o, r * r); p.z -= 0.010 + 0.11 * sqrt(r) * o; n = normalize(vec3(0.0, -s * (1.0 - r), 0.6)); }
-		else { float h = min((m1.z + m1.w) * 0.62, 0.030) * o * m2.w; p.y -= s * h * r; p.z -= 0.012 + 0.006 * r; n = normalize(vec3(p.x * 3.0, 0.0, 1.0)); }
+		if (kind == MOUTH) { p.y = mix(p.y + s * 0.006 * o, q.y + (m1.z - m1.w) * 0.5 * o, r * r); p.z -= 0.008 + 0.12 * sqrt(r) * o; n = normalize(vec3(0.0, -s * (1.0 - r), 0.6)); }
+		else {   // (the arch of her teeth, narrower than her lips: a band of one height to near the corners)
+			float h = min((m1.z + m1.w) * 0.60, s > 0.0 ? 0.030 : 0.017) * m2.w * pow(o + 1e-4, 0.45); p.x = m0.x + (p.x - m0.x) * 0.93; float e = q.y + q.z; p.y = s > 0.0 ? mix(e + 0.010 * o, e - h, r) : mix(e - 0.010 * o, e + h, r) - 0.030 * (1.0 - min(m2.w * 4.0, 1.0)); p.z = head_z(p.x, clamp(p.y, -0.25, 0.0)) - 0.020 - (s > 0.0 ? 0.0 : 0.007); n = normalize(vec3(p.x * 5.0, 0.0, 1.0));
+		}
 		p += SKULL;
 	}
 	rp = p; rn = n; vec3 t = cross(abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), n);
@@ -166,9 +169,9 @@ void fragment() {
 	else if (kind == BROW) { vec4 z = round3(noise_tex, rp * 11.0, rn); base = vec3(0.0095, 0.0085, 0.0080) * (0.7 + 0.8 * z.g); rough = 0.55; if (fine > 0.5) vn = bumped(NORMAL, VERTEX, (z.g * 0.0011 + z.r * 0.0008) * length(MODEL_MATRIX[0].xyz)); }
 	else if (kind == LIP) { float s = lp.x; vec4 z = texture(noise_tex, vec2(s * 1.6, lp.y * 0.10)); base = mix(lin(vec3(0.300, 0.270, 0.050)), lin(COLOR.b > 0.5 ? vec3(0.500, 0.455, 0.125) : vec3(0.585, 0.540, 0.170)), smoothstep(0.02, 0.24, lp.y)) * (0.92 + 0.12 * z.r); rough = 0.36 + 0.08 * z.r; ao = smoothstep(0.0, 0.16, lp.y) * 0.6 + 0.4; soft = vec3(0.012, 0.010, 0.001);
 		base = mix(base, lin(vec3(0.80, 0.50, 0.05)), wet * 0.5); rough = mix(rough, 0.12, wet); }
-	else if (kind == MOUTH) { base = mix(lin(vec3(0.44, 0.13, 0.12)), lin(vec3(0.10, 0.018, 0.022)), smoothstep(0.0, 0.7, lp.y)); rough = 0.35; ao = 1.0 - 0.75 * lp.y; mirror = 0.2; }
-	else if (kind == TEETH) { base = lin(vec3(0.93, 0.915, 0.87)); rough = 0.2; ao = 0.85; soft = vec3(0.06); }
-	else if (kind == TONGUE) { vec4 z = texture(noise_tex, rp.xz * 9.0); base = lin(vec3(0.84, 0.42, 0.42)) * (0.92 + 0.14 * z.g); rough = 0.30; ao = 0.9; soft = vec3(0.04, 0.006, 0.006); }
+	else if (kind == MOUTH) { base = mix(lin(vec3(0.40, 0.125, 0.105)), lin(vec3(0.085, 0.016, 0.018)), smoothstep(0.0, 0.55, lp.y)); rough = 0.75; spec = 0.1; ao = 1.0 - 0.85 * lp.y; mirror = 0.05; soft = vec3(0.020, 0.003, 0.003) * (1.0 - lp.y); }
+	else if (kind == TEETH) { float s = sin(lp.x * 1.5707963); float g = abs(fract(s * 5.0 + 0.5) - 0.5) * 2.0; base = lin(vec3(0.945, 0.930, 0.890)) * mix(0.86, 1.0, smoothstep(0.02, 0.14, g)) * mix(1.0, 0.50, s * s) * (COLOR.b > 0.5 ? 1.0 : 0.72) * mix(0.55, 1.0, smoothstep(0.1, 0.62, lp.y)); rough = 0.18; ao = 0.9; soft = vec3(0.05); }
+	else if (kind == TONGUE) { vec4 z = texture(noise_tex, rp.xz * 9.0); base = lin(vec3(0.84, 0.42, 0.42)) * (0.92 + 0.14 * z.g) * mix(0.74, 1.0, smoothstep(0.0, 0.010, abs(rp.x - 0.010))); rough = 0.30; ao = 0.9; soft = vec3(0.04, 0.006, 0.006); }
 	else { base = lin(vec3(0.55, 0.31, 0.03)); rough = 0.3; soft = vec3(0.03, 0.014, 0.0); }
 	NORMAL = vn; ALBEDO = albedo_of(base); METALLIC = metal; ROUGHNESS = rough; SPECULAR = spec; AO = ao; AO_LIGHT_AFFECT = 0.4;
 	// the ship in what shines on her (as DroneArt's metal: Godot's own reflections are off everywhere)
@@ -195,7 +198,7 @@ uniform float layers = 16.0;
 uniform vec3 blow = vec3(0.0);           // which way the air lays her fur as she flies (her own frame, 0..1)
 uniform float flash = 0.0;
 uniform vec3 fill = vec3(0.10, 0.12, 0.16);
-uniform vec3 eye_c[2]; uniform mat3 eye_b[2]; uniform vec4 open = vec4(0.54, 0.47, -0.63, -0.63);   // (how high each upper lid stands, and each lower one: nothing of her head between them)
+uniform vec3 eye_c[2]; uniform mat3 eye_b[2]; uniform vec4 open = vec4(0.54, 0.47, -0.63, -0.63); uniform float slant = 0.0;   // (how high each upper lid stands, and each lower one: nothing of her head between them; and how far they are turned)
 $BONES
 $ALBEDO
 $HEAD
@@ -224,11 +227,12 @@ void fragment() {
 	float far = clamp(lod / 5.0, 0.0, 1.0);
 	if (t > 0.001 && (f.r < t * mix(1.0, 0.52, far) || len < 0.0015)) discard;
 	if (way == 1 && rp.z > 0.05) {   // the eyes: nothing of her head between the lids
-		int i = rp.x > 0.0 ? 0 : 1; vec3 q = rp - eye_c[i]; float zf = dot(q, eye_b[i][2]); if (zf > 0.0 && dot(q, q) < 0.0225) { float el = atan(dot(q, eye_b[i][1]), zf); float ac = max(abs(dot(q, eye_b[i][0])) / length(q) - 0.70, 0.0) / 0.205; float k = sqrt(max(1.0 - ac * ac, 0.0)); if (el < open[i] * k - 0.02 && el > open[i + 2] * k + 0.02) discard; }   // (rounded off to the corners)
+		int i = rp.x > 0.0 ? 0 : 1; vec3 q = rp - eye_c[i]; float zf = dot(q, eye_b[i][2]); if (zf > 0.0 && dot(q, q) < 0.0225) { float sl = i == 0 ? -slant : slant; vec3 ea = eye_b[i][0] * cos(sl) + eye_b[i][1] * sin(sl); vec3 eu = eye_b[i][1] * cos(sl) - eye_b[i][0] * sin(sl); float el = atan(dot(q, eu), zf); float ac = max(abs(dot(q, ea)) / length(q) - 0.70, 0.0) / 0.205; float k = sqrt(max(1.0 - ac * ac, 0.0)); if (el < open[i] * k - 0.02 && el > open[i + 2] * k + 0.02) discard; }   // (rounded off to the corners)
 	}
 	if (way == 1 && rp.z > 0.1) {   // the mouth: nothing of her head across it when it opens
 		vec3 q = rp - SKULL; float s = (q.x - m0.x) / (q.x > m0.x ? m0.z : m0.w);
-		if (abs(s) < 1.0) { vec3 a = mouth_at(s, 1.0); vec3 b = mouth_at(s, -1.0); float o = sqrt(1.0 - s * s); float up = a.y + a.z; float dn = b.y + b.z; if (q.y < up + 0.012 * o && q.y > dn - 0.012 * o) { if (t > 0.001 || (q.y < up && q.y > dn && up - dn > 0.004)) discard; } }
+		if (abs(s) < 1.0) { vec3 a = mouth_at(s, 1.0); vec3 b = mouth_at(s, -1.0); float o = sqrt(1.0 - s * s); float up = a.y + a.z; float dn = b.y + b.z; float k = min((up - dn) / 0.015, 1.0); float tu = (m2.x * o + 0.0018) * lip_steep(s, o, 1.0) * 0.45 * k; float tl = (m2.y * o + 0.0018) * lip_steep(s, o, -1.0) * 0.5 * k;   // (to beneath the middle of each lip)
+			if (q.y < up + max(0.012 * o, tu) && q.y > dn - max(0.012 * o, tl)) { if (t > 0.001 || (q.y < up + tu && q.y > dn - tl && up - dn > 0.004)) discard; } }
 	}
 	vec4 z = texture(noise_tex, rp.xy * 1.3 + rp.z * vec2(0.7, 1.1)); float own = f.g - 0.5; float tuft = f.b - 0.5;
 	int c = kind;
@@ -280,71 +284,191 @@ void fragment() {
 # =====================================================================================================================
 # how she holds herself: one row of numbers for the body, one for the face
 # =====================================================================================================================
-## the body: leaning forward, to her left (degrees), the belt's and the abdomen's bend back; the head's nod, turn and tilt and the hands
-## (from the middle of her torso), these in a frame that stays upright however she leans, the spear's way and how far down the shaft she holds it, the hive (leaning, turned,
-## tipped; 0 hung from her fist .. 1 sitting on her palm), her fists, her wings swept back, the hive's lid open, the feelers forward, each elbow's way up (-1 down)
+## the body: leaning forward, to her right (degrees), the belt's and the abdomen's bend back; the head's nod, turn and tilt and the wrists
+## (from the middle of her torso), these in a frame that stays upright however she leans, the spear's way and how far up the shaft she holds it, the hive (leaning, turned,
+## tipped; 0 hung from her fist .. 1 standing on her palm), her fists, her wings swept back, the hive's lid open, the feelers forward, each elbow's way up (-1 down)
 const PITCH := 0; const LEAN := 1; const BEND := 2; const TAIL := 3; const NOD := 4; const TURN := 5; const TILT := 6; const RX := 7; const RY := 8; const RZ := 9; const LX := 10; const LY := 11; const LZ := 12
 const SPX := 13; const SPY := 14; const SPZ := 15; const SPG := 16; const HVX := 17; const HVY := 18; const HVZ := 19; const PALM := 20; const FISTR := 21; const FISTL := 22; const SWEEP := 23; const OPEN := 24; const FEELS := 25; const ELR := 26; const ELL := 27; const NP := 28
-const POSES := {
-	"idle": [53, 0, 3, 2, 3, 38, 8, -0.54, -0.08, 0.36, 0.62, 0.04, -0.25, -0.17, 1.0, 0.15, 0.0, 0, 46, 0, 0, 1, 1, 0, 0, 0, -1, 1]}
+const HOVER := [18, 0, 4, 4, 2, 0, 0, -0.60, -0.15, 0.22, 0.65, -0.23, 0.06, -0.17, 1.0, 0.10, 0.0, 0, 40, 0, 0, 1, 1, 0, 0, 0, -1, 1]
+const POSES := {   # (what is not named: as in HOVER)
+	"hover": {},
+	"picture": {PITCH: 53, BEND: 3, TAIL: 2, NOD: 3, TURN: 38, TILT: 8, RX: -0.54, RY: -0.08, RZ: 0.36, LX: 0.62, LY: 0.04, LZ: -0.25, SPZ: 0.15, HVY: 46},   # the owner's picture of her from her left
+	"calm": {PITCH: 15, RY: -0.20, LY: -0.28, NOD: 5},
+	"proud": {PITCH: 8, NOD: -3, RX: -0.64, RY: -0.02, RZ: 0.20, SPX: -0.10, SPZ: 0.04, TAIL: 8, LX: 0.62, FEELS: 6},
+	# the charge
+	"gather": {PITCH: 12, TAIL: 8, NOD: 7, RX: -0.66, RY: -0.12, RZ: 0.20, SPX: -0.32, SPY: 0.95, SPZ: 0.05, LX: 0.67, LY: -0.20, LZ: 0.05, FEELS: 10},
+	"raise": {PITCH: 6, TAIL: 12, NOD: 2, RX: -0.68, RY: 0.04, RZ: 0.22, SPX: -0.40, SPY: 0.92, SPZ: 0.05, LX: 0.68, LY: -0.16, LZ: 0.06, FEELS: -6, SWEEP: -6},
+	"wheel": {PITCH: 8, TAIL: 10, NOD: 0, RX: -0.50, RY: 0.10, RZ: 0.36, SPX: 0.10, SPY: 1.0, SPZ: 0.20, LX: 0.68, LY: -0.16, LZ: 0.04},
+	"across": {PITCH: 14, LEAN: -5, NOD: 6, TURN: -4, RX: -0.10, RY: -0.04, RZ: 0.46, SPX: 0.90, SPY: 0.43, SPZ: 0.12, LX: 0.66, LY: -0.24, LZ: 0.0, ELR: -0.6},
+	"sweep": {PITCH: 14, LEAN: 2, NOD: 4, RX: -0.58, RY: 0.06, RZ: 0.34, SPX: 0.02, SPY: 0.16, SPZ: 1.0, LX: 0.68, LY: -0.20, LZ: 0.02, ELR: -0.4},
+	"draw": {PITCH: -4, LEAN: 5, BEND: 8, TAIL: 12, NOD: -2, TURN: -4, RX: -0.735, RY: 0.12, RZ: 0.11, SPX: -0.48, SPY: 0.40, SPZ: 0.78, LX: 0.70, LY: -0.12, LZ: 0.12, FEELS: -12, ELR: -0.3},
+	"cry": {PITCH: 2, BEND: 2, TAIL: 4, NOD: -8, RX: -0.76, RY: 0.02, RZ: 0.14, SPX: -0.42, SPY: 0.10, SPZ: 0.90, LX: 0.76, LY: -0.04, LZ: 0.10, SWEEP: -10, FEELS: -18, ELR: -0.5},
+	"couch": {PITCH: 36, BEND: -2, TAIL: -4, NOD: 6, RX: -0.29, RY: -0.02, RZ: -0.04, SPX: 0.04, SPY: 0.03, SPZ: 1.0, SPG: -0.36, LX: 0.46, LY: -0.26, LZ: 0.30, SWEEP: 14, FEELS: -20, ELR: 0.6},
+	"dash": {PITCH: 52, BEND: -6, TAIL: -8, NOD: 5, RX: -0.28, RY: 0.01, RZ: 0.0, SPX: 0.03, SPY: 0.02, SPZ: 1.0, SPG: -0.38, LX: 0.38, LY: -0.28, LZ: 0.30, SWEEP: 26, FEELS: -34, ELR: 0.6},
+	"spent": {PITCH: 27, BEND: 6, TAIL: 10, NOD: 18, TILT: 6, RX: -0.56, RY: -0.27, RZ: 0.24, SPX: -0.14, SPY: 0.92, SPZ: 0.38, LX: 0.58, LY: -0.34, LZ: 0.12, FEELS: 16},
+	# the drone bees out of her hive
+	"hold_out": {PITCH: 14, NOD: 6, TURN: 6, RX: -0.62, RY: 0.12, RZ: 0.16, SPX: -0.14, SPY: 1.0, SPZ: 0.05, LX: 0.42, LY: -0.26, LZ: 0.38, HVX: 6, HVY: -66, PALM: 1, FISTL: 0.42, ELL: -1},
+	"let_out": {PITCH: 20, NOD: 2, TURN: 4, RX: -0.66, RY: 0.08, RZ: 0.26, SPX: 0.14, SPY: 0.08, SPZ: 1.0, SPG: -0.15, LX: 0.42, LY: -0.16, LZ: 0.42, HVX: 30, HVY: -66, PALM: 1, FISTL: 0.42, OPEN: 1.22, ELL: -1, ELR: -0.5},
+	# the honey
+	"catch": {PITCH: 16, NOD: 6, RX: -0.56, RY: -0.10, RZ: 0.20, LX: 0.34, LY: -0.35, LZ: 0.30, HVX: 4, HVY: -66, PALM: 1, FISTL: 0.42, ELL: -1},
+	"see": {PITCH: 13, NOD: 13, TURN: 15, TILT: 4, RX: -0.62, RY: -0.10, RZ: 0.18, LX: 0.33, LY: -0.36, LZ: 0.31, HVX: 4, HVY: -66, HVZ: 6, PALM: 1, FISTL: 0.42, OPEN: 1.25, ELL: -1, FEELS: 10},
+	"lift": {PITCH: 11, NOD: 9, TURN: 15, TILT: 6, RX: -0.64, RY: -0.10, RZ: 0.16, LX: 0.29, LY: -0.30, LZ: 0.33, HVX: 0, HVY: -66, HVZ: 9, PALM: 1, FISTL: 0.42, OPEN: 1.3, ELL: -1, FEELS: 6},
+	"gasp": {PITCH: 6, NOD: 1, TURN: 12, TILT: 6, RX: -0.66, RY: -0.06, RZ: 0.14, LX: 0.27, LY: -0.27, LZ: 0.34, HVX: -3, HVY: -66, HVZ: 11, PALM: 1, FISTL: 0.42, OPEN: 1.3, ELL: -1, FEELS: -10},
+	"sip": {PITCH: 13, NOD: 12, TURN: 14, TILT: 8, RX: -0.64, RY: -0.10, RZ: 0.14, LX: 0.262, LY: -0.262, LZ: 0.285, HVX: -5, HVY: -66, HVZ: 14, PALM: 1, FISTL: 0.42, OPEN: 1.3, ELL: -1, FEELS: 4},
+	"gulp": {PITCH: 8, NOD: 11, TURN: 13, TILT: 10, RX: -0.66, RY: -0.08, RZ: 0.12, LX: 0.258, LY: -0.235, LZ: 0.262, HVX: -8, HVY: -66, HVZ: 20, PALM: 1, FISTL: 0.42, OPEN: 1.3, ELL: -1, FEELS: 10},
+	"lower": {PITCH: 13, NOD: 6, TURN: 4, TILT: 5, RX: -0.62, RY: -0.12, RZ: 0.18, LX: 0.38, LY: -0.35, LZ: 0.29, HVX: 2, HVY: -66, HVZ: 4, PALM: 1, FISTL: 0.42, OPEN: 1.3, ELL: -1, FEELS: 4},
+	"yum": {PITCH: 9, NOD: 8, TURN: -4, TILT: -10, RX: -0.60, RY: -0.10, RZ: 0.18, LX: 0.41, LY: -0.36, LZ: 0.27, HVX: 2, HVY: -66, PALM: 1, FISTL: 0.42, OPEN: 1.3, ELL: -1, FEELS: 14},
+	"sigh": {PITCH: 8, NOD: -9, TURN: 16, TILT: 6, RX: -0.62, RY: -0.10, RZ: 0.18, LX: 0.42, LY: -0.37, LZ: 0.26, HVX: 2, HVY: -66, PALM: 1, FISTL: 0.42, OPEN: 1.1, ELL: -1, FEELS: -6},
+	# struck down
+	"limp": {PITCH: -6, LEAN: 6, BEND: -14, TAIL: -16, NOD: -22, TILT: 14, RX: -0.62, RY: 0.12, RZ: 0.16, LX: 0.62, LY: 0.16, LZ: 0.20, FISTR: 0.35, FISTL: 0.35, SWEEP: 20, FEELS: 20}}
 
 # ---- the face: each upper lid's height and each lower one's (degrees; her left, her right), the brows' inner end, middle and
 # outer end up (mm; left, right), the mouth (its middle x, y; width to her left, right; the corners' lift; the lips parted up,
-# down; how thick; how far out; the teeth), the tongue (how far out, to her left), the pupils, the eyes aglow, honey on her lips
-const FL := 0; const FB := 4; const FM := 10; const FT := 22; const FP := 24; const FG := 25; const FW := 26; const NF := 27
-const FACES := {
-	"smirk": [31, 27, -36, -36, 0, 0, 0, 0, 0, 0, 0.012, -0.170, 0.128, 0.120, 0.056, 0.016, 0.0, 0.0, 0.027, 0.033, 0.0, 0.0, 0, 0, 1.0, 0, 0]}
+# down; how thick; how far out; the teeth), the tongue (how far out, to her left), the pupils, the eyes aglow, honey on her lips,
+# how much she looks at you (0..1; below 0, how much into her hive), where her eyes go otherwise (about, up), and how far her
+# eyes are turned, the inner corners up (degrees: gentler; below 0, fiercer)
+const FL := 0; const FB := 4; const FM := 10; const UP := 16; const DN := 17; const FT := 22; const FP := 24; const FG := 25; const FW := 26; const LK := 27; const GX := 28; const GY := 29; const SL := 30; const NF := 31
+const SMIRK := [31, 27, -36, -36, 0, 0, 0, 0, 0, 0, 0.012, -0.170, 0.128, 0.120, 0.056, 0.016, 0.0, 0.0, 0.027, 0.033, 0.0, 0.0, 0, 0, 1.0, 0, 0, 1, 0, 0, 0]
+const FACES := {   # (as POSES: what is not named is the smirk's)
+	"smirk": {},
+	"calm": {0: 25, 1: 25, 12: 0.110, 13: 0.110, 14: 0.030, 15: 0.030, LK: 0.4, 4: 14, 5: 5, 6: 0, 7: 14, 8: 5, 9: 0, SL: 4},
+	"smile": {0: 35, 1: 35, 2: -33, 3: -33, 12: 0.125, 13: 0.125, 14: 0.056, 15: 0.054, UP: 0.010, DN: 0.018, 21: 1.0, 4: 20, 5: 8, 6: 0, 7: 20, 8: 8, 9: 0, SL: 9},
+	"keen": {0: 29, 1: 28, 4: -20, 5: -9, 6: 8, 7: -20, 8: -9, 9: 8, 12: 0.112, 13: 0.112, 14: 0.022, 15: 0.018, SL: -2},
+	"lit": {0: 33, 1: 32, 4: -22, 5: -10, 6: 9, 7: -22, 8: -10, 9: 9, 12: 0.108, 13: 0.108, 14: 0.016, 15: 0.014, FG: 1.0, SL: -2},
+	"oh": {0: 38, 1: 38, 4: -14, 5: 6, 6: 10, 7: -14, 8: 6, 9: 10, 10: 0.0, 11: -0.176, 12: 0.052, 13: 0.052, 14: 0.0, 15: 0.0, UP: 0.026, DN: 0.046, 18: 0.026, 19: 0.028, 20: 0.012, 22: -2.0, FG: 1.0, SL: 4},
+	"grin": {0: 34, 1: 32, 4: -20, 5: -6, 6: 10, 7: -20, 8: -6, 9: 10, 12: 0.130, 13: 0.128, 14: 0.056, 15: 0.050, UP: 0.018, DN: 0.026, 21: 1.0},
+	"yell": {0: 41, 1: 40, 4: -20, 5: -2, 6: 14, 7: -20, 8: -2, 9: 14, 11: -0.166, 12: 0.118, 13: 0.116, 14: 0.040, 15: 0.036, UP: 0.034, DN: 0.074, 21: 0.8, 22: 0.18, SL: 1},
+	"fierce": {0: 30, 1: 29, 4: -22, 5: -8, 6: 10, 7: -22, 8: -8, 9: 10, 12: 0.128, 13: 0.122, 14: 0.050, 15: 0.036, UP: 0.006, DN: 0.010, 21: 1.0, FG: 0.55, LK: 0.7, SL: -3},
+	"spent": {0: 6, 1: 3, 2: -35, 3: -35, 12: 0.070, 13: 0.070, 14: -0.004, 15: -0.004, UP: 0.010, DN: 0.030, 21: 0.4, LK: 0.3, GX: 0.1, GY: -0.2, 4: 26, 5: 4, 6: -14, 7: 26, 8: 4, 9: -14, SL: 8},
+	"order": {0: 33, 1: 32, 4: -18, 5: -4, 6: 10, 7: -18, 8: -4, 9: 10, 12: 0.105, 13: 0.105, 14: 0.034, 15: 0.030, UP: 0.024, DN: 0.048, 21: 0.9, 22: 0.1},
+	"hum": {0: -27, 1: -27, 2: -30, 3: -30, 12: 0.128, 13: 0.126, 14: 0.060, 15: 0.058, LK: 0, 4: 26, 5: 12, 6: -2, 7: 26, 8: 12, 9: -2, SL: 8},
+	"look_in": {0: 20, 1: 20, 12: 0.122, 13: 0.118, 14: 0.050, 15: 0.044, UP: 0.004, DN: 0.008, 21: 1.0, LK: -1, GX: 0.20, GY: -0.28, 4: 24, 5: 10, 6: -2, 7: 24, 8: 10, 9: -2, SL: 8},
+	"wide": {0: 44, 1: 44, 2: -40, 3: -40, 11: -0.166, 12: 0.108, 13: 0.106, 14: 0.042, 15: 0.040, UP: 0.030, DN: 0.068, 21: 0.8, 22: 0.16, FP: 1.16, LK: 0.45, GX: 0.10, GY: -0.10, 4: 38, 5: 24, 6: 8, 7: 38, 8: 24, 9: 8, SL: 11},
+	"sip": {0: 24, 1: 24, 10: 0.022, 11: -0.172, 12: 0.078, 13: 0.074, 14: 0.022, 15: 0.020, UP: 0.006, DN: 0.012, 20: 0.016, 21: 0.7, FW: 0.6, LK: -0.8, GX: 0.12, GY: -0.24, 4: 28, 5: 14, 6: 0, 7: 28, 8: 14, 9: 0, SL: 9},
+	"gulp": {0: -28, 1: -28, 2: -30, 3: -30, 10: 0.022, 11: -0.172, 12: 0.076, 13: 0.072, 14: 0.026, 15: 0.024, UP: 0.005, DN: 0.012, 20: 0.018, 21: 0.5, FW: 1.0, LK: 0, 4: 30, 5: 16, 6: -2, 7: 30, 8: 16, 9: -2, SL: 9},
+	"sated": {0: 13, 1: 13, 2: -34, 3: -34, 12: 0.110, 13: 0.106, 14: 0.040, 15: 0.032, FW: 1.0, 4: 18, 5: 8, 6: -4, 7: 18, 8: 8, 9: -4, SL: 8},
+	"lick": {0: 24, 1: 22, 2: -34, 3: -34, 10: 0.020, 12: 0.120, 13: 0.100, 14: 0.050, 15: 0.030, UP: 0.010, DN: 0.022, 21: 0.6, 22: 1.0, 23: 1.0, FW: 0.7, 4: 14, 5: 12, 6: 4, 7: 20, 8: 6, 9: -4, SL: 7},
+	"content": {0: 27, 1: 26, 2: -32, 3: -32, 12: 0.120, 13: 0.116, 14: 0.056, 15: 0.044, FW: 0.25, LK: 0, GX: 0.30, GY: 0.22, 4: 30, 5: 16, 6: 2, 7: 30, 8: 16, 9: 2, SL: 10},
+	"hurt": {0: -12, 1: -12, 2: -16, 3: -16, 4: -16, 5: -10, 6: 2, 7: -16, 8: -10, 9: 2, 12: 0.110, 13: 0.110, 14: 0.010, 15: 0.010, UP: 0.018, DN: 0.034, 21: 1.0, LK: 0, SL: -4},
+	"faint": {0: -27, 1: -26, 2: -32, 3: -32, 11: -0.168, 12: 0.074, 13: 0.074, 14: -0.006, 15: -0.006, UP: 0.012, DN: 0.034, 21: 0.4, LK: 0, 4: 28, 5: 6, 6: -12, 7: 28, 8: 6, 9: -12, SL: 7}}
 
 static var _pose := {}; static var _face := {}
+static func _row(base: Array, over: Dictionary) -> PackedFloat32Array:
+	var r := PackedFloat32Array(base)
+	for i: int in over: r[i] = over[i]
+	return r
 static func pose(name: String) -> PackedFloat32Array:
-	if not _pose.has(name): _pose[name] = PackedFloat32Array(POSES[name])
+	if not _pose.has(name): _pose[name] = _row(HOVER, POSES[name])
 	return _pose[name]
 static func face(name: String) -> PackedFloat32Array:
-	if not _face.has(name): _face[name] = PackedFloat32Array(FACES[name])
+	if not _face.has(name): _face[name] = _row(SMIRK, FACES[name])
 	return _face[name]
+
+# ---- her ways, as the films show them: [seconds from the start, the pose, the face], eased from one to the next ----
+const GO := 3.0      # she is away with her spear (Bees.QUEEN's gather and wind)
+const CHARGE := [[0.0, "hover", "smirk"], [0.40, "gather", "keen"], [0.85, "gather", "lit"], [1.30, "raise", "lit"], [1.54, "raise", "lit"], [1.66, "wheel", "lit"], [1.84, "across", "lit"], [1.96, "across", "lit"], [2.12, "sweep", "lit"], [2.28, "draw", "oh"], [2.38, "draw", "grin"],
+	[2.47, "cry", "yell"], [2.76, "cry", "yell"], [2.94, "couch", "fierce"], [3.06, "dash", "fierce"], [9.0, "dash", "fierce"]]
+const SPENT := [[0.0, "dash", "hurt"], [0.22, "spent", "spent"], [1.15, "spent", "spent"], [1.5, "hover", "keen"]]
+const CALL := [[0.0, "hover", "smirk"], [0.40, "hold_out", "smirk"], [0.62, "hold_out", "keen"], [0.88, "let_out", "order"], [2.25, "let_out", "order"], [2.55, "hold_out", "smirk"], [2.70, "hold_out", "smirk"], [3.0, "hover", "smirk"]]
+const HONEY := [[0.0, "hover", "smile"], [0.10, "hover", "hum"], [0.52, "catch", "hum"], [0.70, "see", "look_in"], [1.05, "see", "look_in"], [1.42, "lift", "look_in"], [1.60, "gasp", "wide"], [1.78, "gasp", "wide"], [2.05, "sip", "sip"], [2.32, "gulp", "gulp"], [3.36, "gulp", "gulp"],
+	[3.68, "lower", "sated"], [3.88, "lower", "sated"], [4.06, "lower", "lick"], [4.36, "lower", "lick"], [4.56, "yum", "hum"], [4.92, "yum", "hum"], [5.16, "sigh", "content"], [5.42, "sigh", "content"], [5.75, "hover", "smile"]]
+const TWIRL := Vector2(0.06, 0.60)   # (the honey begins with a turn right round)
 
 # =====================================================================================================================
 # one queen
 # =====================================================================================================================
-static func make(root: Node3D) -> Rig:
-	ready_made(); var r := Rig.new(); _made += 1; r.rng.seed = 73009 + _made * 7919
+static func make(root: Node3D, e = null, crew_: Robots = null) -> Rig:
+	ready_made(); var r := Rig.new(); _made += 1; r.rng.seed = 73009 + _made * 7919; r.e = e; r.crew = crew_
 	r.body = Node3D.new(); r.body.name = "Queen"; root.add_child(r.body); var room := AABB(Vector3(-2.6, -2.2, -2.6), Vector3(5.2, 4.6, 5.2))   # (what the bones, the spear and the wings can reach)
-	r.skin = ShaderMaterial.new(); r.skin.shader = shader("skin"); r.fur = ShaderMaterial.new(); r.fur.shader = shader("fur")
-	for m: ShaderMaterial in [r.skin, r.fur]: m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); m.set_shader_parameter("fur_tex", load("res://art/queen/fur.webp")); m.set_shader_parameter("eye_c", PackedVector3Array(eye_c)); m.set_shader_parameter("eye_b", eye_b)
+	r.skin = ShaderMaterial.new(); r.skin.shader = shader("skin"); r.fur = ShaderMaterial.new(); r.fur.shader = shader("fur"); r.fur1 = ShaderMaterial.new(); r.fur1.shader = r.fur.shader
+	for m: ShaderMaterial in [r.skin, r.fur, r.fur1]: m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); m.set_shader_parameter("fur_tex", load("res://art/queen/fur.webp")); m.set_shader_parameter("eye_c", PackedVector3Array(eye_c)); m.set_shader_parameter("eye_b", eye_b)
+	r.fur1.set_shader_parameter("layers", 1.0)
 	r.mi = MeshInstance3D.new(); r.mi.name = "QueenBody"; r.mi.mesh = _skin[2]; r.mi.material_override = r.skin; r.mi.custom_aabb = room; r.mi.set_meta("body", true); r.body.add_child(r.mi)
 	r.mm = MultiMesh.new(); r.mm.transform_format = MultiMesh.TRANSFORM_3D; r.mm.use_custom_data = true; r.mm.use_colors = true; r.mm.mesh = _fur[2]; r.mm.instance_count = FURL
 	for i in FURL: r.mm.set_instance_transform(i, Transform3D.IDENTITY); r.mm.set_instance_color(i, Color.WHITE); r.mm.set_instance_custom_data(i, Color(i / 64.0, 0, 0, 0))
 	r.hair = MultiMeshInstance3D.new(); r.hair.name = "QueenFur"; r.hair.multimesh = r.mm; r.hair.material_override = r.fur; r.hair.custom_aabb = room; r.hair.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.body.add_child(r.hair)
+	# her shadow is cast from the lightest meshes, moved by the same numbers (as DroneArt's)
+	for i in 2:
+		var q := MeshInstance3D.new(); q.name = "QueenShade%d" % i; q.mesh = [_skin[2], _fur[2]][i]; q.material_override = [r.skin, r.fur1][i]; q.custom_aabb = room; q.visible = false; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if Gfx.fplus else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.body.add_child(q); r.stand.push_back(q)
+	if Gfx.fplus: r.mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in 4:
 		var g := MeshInstance3D.new(); g.name = "Wing%d" % i; g.mesh = _wing[1][i]; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var m := ShaderMaterial.new(); m.shader = shader("wing"); m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); g.material_override = m; r.body.add_child(g); r.wings.push_back(g)
 	r.setup(); return r
 
+## the shaders and meshes made ready as the stage begins, not at the first sight of her (as DroneArt.warm); the rest of what her ways show: QueenFx.warm
+static func warm(r: Rig) -> Array:
+	var shade := 1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1); var what := []
+	for i in 3: what.push_back([_skin[i], r.mi, r.mi.layers])
+	for i in 2:
+		what.push_back([[_skin[2], _fur[2]][i], r.stand[i], shade])
+		for w in 4: what.push_back([_wing[i][w], r.wings[w], r.wings[w].layers])
+	var l := RhinoArt.tiny(what)
+	for i in 3: l.push_back(r.tiny_fur(i))   # (her fur is drawn in layers: its own way of drawing)
+	Snd.hum_ready(); return l
+
 class Rig:
-	var body: Node3D; var mi: MeshInstance3D; var hair: MultiMeshInstance3D; var mm: MultiMesh; var skin: ShaderMaterial; var fur: ShaderMaterial; var wings: Array[MeshInstance3D] = []
+	var _ew: WeakRef = null   # (her Enemies.Foe holds her: a weak way back, so the two never keep each other alive, as DroneArt.Rig's)
+	var e:
+		get: return _ew.get_ref() if _ew != null else null
+		set(v): _ew = weakref(v) if v != null else null
+	var crew: Robots = null
+	var body: Node3D; var mi: MeshInstance3D; var hair: MultiMeshInstance3D; var mm: MultiMesh; var skin: ShaderMaterial; var fur: ShaderMaterial; var fur1: ShaderMaterial; var wings: Array[MeshInstance3D] = []; var stand: Array[MeshInstance3D] = []
 	var rng := RandomNumberGenerator.new()   # its own: how she looks never draws on the fights' numbers
-	var lp := PackedVector3Array(); var g: Array[Transform3D] = []; var rows := PackedVector4Array(); var rot: Array[Basis] = []; var mov := PackedVector3Array()
-	var cur := PackedFloat32Array(); var look := PackedFloat32Array(); var gaze := Vector2.ZERO; var clock := 0.0; var lod := -1; var hairs := 0
+	var lp := PackedVector3Array(); var g: Array[Transform3D] = []; var rows := PackedVector4Array(); var row := PackedFloat32Array(); var to := PackedFloat32Array(); var to_f := PackedFloat32Array()
+	var cur := PackedFloat32Array(); var look := PackedFloat32Array(); var face_now := PackedFloat32Array(); var clock := 0.0; var lod := -1; var hairs := 0; var tick := 0; var phone := false; var flash_on := false; var hall := Vector4.ZERO
 
 	func setup() -> void:
-		rows.resize(NB * 3); mov.resize(NB)
-		for b in NB: g.push_back(Transform3D.IDENTITY); rot.push_back(Basis.IDENTITY); lp.push_back(QueenArt.rest[b] if QueenArt.parent[b] < 0 else QueenArt.rest[b] - QueenArt.rest[QueenArt.parent[b]])
-		cur = QueenArt.pose("idle").duplicate(); look = QueenArt.face("smirk").duplicate(); put(); show_face()
+		rows.resize(NB * 3); clock = rng.randf() * 40.0
+		for b in NB: g.push_back(Transform3D.IDENTITY); lp.push_back(QueenArt.rest[b] if QueenArt.parent[b] < 0 else QueenArt.rest[b] - QueenArt.rest[QueenArt.parent[b]])
+		hold("hover", "calm"); _hall(true)
+	## held just so (the studio's; and how she is first seen)
+	func hold(p: String, f: String) -> void: cur = QueenArt.pose(p).duplicate(); look = QueenArt.face(f).duplicate(); row = cur.duplicate(); face_now = look.duplicate(); to = cur.duplicate(); to_f = look.duplicate(); put(); show_face()
 
 	## which mesh, and how many layers of hair, for someone this far off
 	func near(d: float) -> void:
 		var l := 0
 		while l < 2 and d > float(LOD_R[l]) * (1.06 if l < lod else 1.0): l += 1
+		if phone: l = maxi(l, 1)
 		if l != lod: lod = l; mi.mesh = QueenArt._skin[l]; mm.mesh = QueenArt._fur[l]; skin.set_shader_parameter("fine", 1.0 if l == 0 else 0.0); for i in 4: wings[i].mesh = QueenArt._wing[mini(l, 1)][i]
 		var n := 0
 		while d > float(LAYERS[n][0]): n += 1
 		var h: int = LAYERS[n][1]
+		if phone: h = maxi(4, h / 2)
 		if h != hairs: hairs = h; mm.visible_instance_count = h; fur.set_shader_parameter("layers", float(h))
+	func tiny_fur(i: int) -> Node3D:
+		var m := MultiMesh.new(); m.transform_format = MultiMesh.TRANSFORM_3D; m.use_custom_data = true; m.use_colors = true; m.mesh = QueenArt._fur[i]; m.instance_count = 2; var n := MultiMeshInstance3D.new(); n.multimesh = m; n.material_override = fur; n.layers = hair.layers; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.custom_aabb = AABB(Vector3.ONE * -0.5, Vector3.ONE); n.scale = Vector3.ONE * 0.0001
+		for j in 2: m.set_instance_transform(j, Transform3D.IDENTITY); m.set_instance_color(j, Color.WHITE); m.set_instance_custom_data(j, Color(0, 0, 0, 0))
+		return n
+
+	## what casts her shadow: the stand-ins while she casts at all (Enemies.cast_shadow), her own body never (as DroneArt.Rig.shade)
+	func shade() -> void:
+		if e == null: return
+		var on: bool = e.casts == 1 and tick > 1
+		for n: GeometryInstance3D in [mi, hair] + wings:
+			if n.get_layer_mask_value(MoonShadow.CASTER): n.set_layer_mask_value(MoonShadow.CASTER, false)
+		var want := (1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1)) if on else 0
+		for n in stand:
+			if n.layers != want: n.layers = want
+			if n.visible != on: n.visible = on
+	func glow(kind: String) -> void:
+		var f := kind == "flash"
+		if f != flash_on:
+			flash_on = f
+			for m: ShaderMaterial in [skin, fur]: m.set_shader_parameter("flash", 1.0 if f else 0.0)
+
+	## where she is in the ship, for what shines on her (DroneArt.HALL_GLSL), and the light from all round
+	func _hall(first := false) -> void:
+		var p: Vector3 = e.pos if e != null else Vector3(74, 6, -65); var h := Vector4(1.0, -65.0, 16.0, 0.0); var w := Vector2(20.0, 1.6)
+		if p.x < 57.0: h = Vector4(1.0, -65.0, 5.97, 2.0) if p.z < -60.0 else Vector4(0.0, -41.75, 5.97, 2.0); w = Vector2(5.0, 1.0)
+		if h == hall and not first: return
+		hall = h
+		for m: ShaderMaterial in [skin, wings[0].material_override, wings[1].material_override, wings[2].material_override, wings[3].material_override]: m.set_shader_parameter("hall", h); m.set_shader_parameter("hall_w", w)
 
 	# ---- the bones ----
 	func _bone(b: int, r: Basis, m := Vector3.ZERO) -> void:
 		g[b] = g[QueenArt.parent[b]] * Transform3D(r, lp[b] + m)
-	func _free(b: int, t: Transform3D) -> void: g[b] = t
 	static func _x(d: float) -> Basis: return Basis(Vector3.RIGHT, deg_to_rad(d))
+	static func _z(d: float) -> Basis: return Basis(Vector3(0, 0, 1), deg_to_rad(d))
 	## the least turn that lays a on b
 	static func _arc(a: Vector3, b: Vector3) -> Basis:
 		var c := a.dot(b)
@@ -352,62 +476,71 @@ class Rig:
 		if c < -0.99999: return Basis(Vector3.UP, PI)
 		return Basis(a.cross(b).normalized(), acos(c))
 	## an arm (0 her left, 1 her right): the wrist at h, the elbow out along pole, the hand turned so (all upright, as she stands). What
-	## she holds runs along the hand's z, and the hand rolls about it as far as the wrist needs so that it never bends past WRIST
-	func _arm(i: int, h: Vector3, pole: Vector3, hand: Basis, curl: float) -> void:
+	## she holds runs along the hand's z, and the hand rolls about it as far as the wrist needs so that it never bends past WRIST (flat:
+	## 1 when something stands on her palm: it does not roll)
+	func _arm(i: int, h: Vector3, pole: Vector3, hand: Basis, curl: float, flat := 0.0) -> void:
 		var o := ARM + i * A_N; var s := 1.0 if i == 0 else -1.0; var sh := g[TORSO] * lp[o]; var d := h - sh; var l := minf(d.length(), LONG * 1.985); var u := d.normalized(); var w := sh + u * l
-		var p := (pole - u * pole.dot(u)).normalized(); var e := sh + u * (l * 0.5) + p * sqrt(maxf(LONG * LONG - l * l * 0.25, 0.0)); var ax := g[TORSO].basis * Vector3(s, 0, 0)
-		var au := (e - sh).normalized(); var af := (w - e).normalized(); var ru := _arc(ax, au) * g[TORSO].basis; var rf := _arc(au, af) * ru
-		var flat := af - hand.z * af.dot(hand.z)
-		if flat.length() > 0.2: var a := hand.x * s; var off := a.signed_angle_to(flat.normalized(), hand.z); hand = Basis(hand.z, off - clampf(off, -WRIST, WRIST)) * hand
+		var p := (pole - u * pole.dot(u)).normalized(); var el := sh + u * (l * 0.5) + p * sqrt(maxf(LONG * LONG - l * l * 0.25, 0.0)); var ax := g[TORSO].basis * Vector3(s, 0, 0)
+		var au := (el - sh).normalized(); var af := (w - el).normalized(); var ru := _arc(ax, au) * g[TORSO].basis; var rf := _arc(au, af) * ru
+		var fl := af - hand.z * af.dot(hand.z)
+		if fl.length() > 0.2: var a := hand.x * s; var off := a.signed_angle_to(fl.normalized(), hand.z); hand = Basis(hand.z, (off - clampf(off, -WRIST, WRIST)) * (1.0 - flat)) * hand
 		var hx := hand.x * s; var over := hx.angle_to(af) - WRIST   # (and the hive's handle, being an arch, lets the fist lean on it)
-		if over > 0.0 and GIVE[i] > 0.0: hand = Basis(hx.cross(af).normalized(), minf(over, GIVE[i])) * hand
+		if over > 0.0 and GIVE[i] > 0.0 and flat < 1.0: hand = Basis(hx.cross(af).normalized(), minf(over, GIVE[i]) * (1.0 - flat)) * hand
 		var tw := atan2(af.dot(rf.z.cross(hand.z)), rf.z.dot(hand.z) - af.dot(rf.z) * af.dot(hand.z)); ru = Basis(au, tw) * ru; rf = Basis(af, tw) * rf   # (the whole arm turned about itself with the hand, so the glove's cuff is never wrung)
 		var half := Basis(ru.get_rotation_quaternion().slerp(rf.get_rotation_quaternion(), 0.5))
-		g[o] = Transform3D(ru, sh); g[o + A_ELB] = Transform3D(half, e); g[o + A_FORE] = Transform3D(rf, e); var H := Transform3D(hand, w); g[o + A_HAND] = H; var k := clampf(curl, 0.0, 1.0)
+		g[o] = Transform3D(ru, sh); g[o + A_ELB] = Transform3D(half, el); g[o + A_FORE] = Transform3D(rf, el); var H := Transform3D(hand, w); g[o + A_HAND] = H; var k := clampf(curl, 0.0, 1.0); var sh_k := k * (1.0 - flat)
 		for f in 3:   # (each finger's three joints bent and the finger a little longer the tighter it shuts, side by side)
-			var q := o + A_FING + f * 3; var R := H.basis; var S := Basis(Vector3.UP, s * deg_to_rad(float(SPREAD[f]) * k)); var at := H * lp[q]
+			var q := o + A_FING + f * 3; var R := H.basis; var S := Basis(Vector3.UP, s * deg_to_rad(float(SPREAD[f]) * sh_k)); var at := H * lp[q]
 			for j in 3:
 				R = R * Basis(Vector3(0, 0, 1), -s * deg_to_rad(curl * float(GRIP[i][j]))); var a := lp[q + j + 1].normalized() if j < 2 else Basis(Vector3(0, 0, 1), -s * 0.35) * lp[q + 2].normalized()
-				g[q + j] = Transform3D(R * S * _stretch(a, lerpf(1.0, REACH[i], k)), at)
+				g[q + j] = Transform3D(R * S * _stretch(a, lerpf(1.0, REACH[i], sh_k)), at)
 				if j < 2: at = g[q + j] * lp[q + j + 1]
 		for j in 2:   # (the thumb, longer too as it reaches over her fingers)
-			var a := _mir(THUMB[j], s); var r := Basis.IDENTITY.slerp(_arc(a, _mir(THUMB_ON[j], s)), k); var at := H * lp[o + A_THUMB] if j == 0 else g[o + A_THUMB] * lp[o + A_THUMB + 1]; g[o + A_THUMB + j] = Transform3D(H.basis * r * _stretch(a, lerpf(1.0, 1.30, k)), at)
+			var a := _mir(THUMB[j], s); var r := Basis.IDENTITY.slerp(_arc(a, _mir(THUMB_ON[j], s)), sh_k); var at := H * lp[o + A_THUMB] if j == 0 else g[o + A_THUMB] * lp[o + A_THUMB + 1]; g[o + A_THUMB + j] = Transform3D(H.basis * r * _stretch(a, lerpf(1.0, 1.30, sh_k)), at)
 	const WRIST := 0.60; const GIVE := [0.30, 0.0]; const GRIP := [[39.5, 65.8, 44.0], [37.2, 57.2, 40.0]]; const REACH := [1.10, 1.22]; const SPREAD := [4.5, 0.0, -5.0]   # (degrees more than at rest: her left shut on the hive's handle, her right on the shaft)
 	const THUMB := [Vector3(0.58, -0.30, 0.76), Vector3(0.80, -0.38, 0.45)]; const THUMB_ON := [Vector3(0.06, -0.86, 0.50), Vector3(0.30, -0.72, -0.62)]   # (her left thumb's two halves at rest, and shut over her fingers)
 	static func _mir(v: Vector3, s: float) -> Vector3: return Vector3(v.x * s, v.y, v.z).normalized()
 	static func _stretch(a: Vector3, k: float) -> Basis: var q := a * (k - 1.0); return Basis(Vector3(1, 0, 0) + q * a.x, Vector3(0, 1, 0) + q * a.y, Vector3(0, 0, 1) + q * a.z)
 
-	## every bone from the rows of numbers
+	## every bone from the row of numbers
 	func put() -> void:
-		var c := cur; var T := Transform3D(_x(c[PITCH]) * Basis(Vector3(0, 0, 1), deg_to_rad(c[LEAN])), Vector3.ZERO); g[TORSO] = T
-		var hd := Basis(Vector3.UP, deg_to_rad(c[TURN])) * _x(c[NOD]) * Basis(Vector3(0, 0, 1), deg_to_rad(c[TILT]))   # (her head turns in the upright frame, and her neck halfway)
+		var c := row; var T := Transform3D(_x(c[PITCH]) * _z(c[LEAN]), Vector3.ZERO); g[TORSO] = T
+		var hd := Basis(Vector3.UP, deg_to_rad(c[TURN])) * _x(c[NOD]) * _z(c[TILT])   # (her head turns in the upright frame, and her neck halfway)
 		g[NECK] = Transform3D(Basis(T.basis.get_rotation_quaternion().slerp(hd.get_rotation_quaternion(), 0.45)), T * (lp[NECK] + Vector3(0, -0.045, 0))); g[HEAD] = Transform3D(hd, g[NECK] * lp[HEAD])
-		_bone(BELT, _x(c[BEND])); _bone(ABD1, _x(c[TAIL])); _bone(ABD2, _x(c[TAIL] * 0.9)); _bone(CROWN, Basis.IDENTITY)
-		for i in 6: _bone(FEEL + i, _x(c[FEELS]))
-		# her hands and what they hold: the spear stands in her right fist, the hive hangs from her left
+		_bone(BELT, _x(c[BEND]) * _z(sway.y * 0.4)); _bone(ABD1, _x(c[TAIL]) * _z(sway.y)); _bone(ABD2, _x(c[TAIL] * 0.9) * _z(sway.y * 0.8))
+		if loose & 4 == 0: _bone(CROWN, Basis.IDENTITY)
+		for i in 6: _bone(FEEL + i, _x(c[FEELS] * (1.0 if i % 3 > 0 else 0.6) + feel.x) * _z(feel.y * (1.0 if i % 3 > 0 else 0.6)))
+		# her hands and what they hold: the spear stands in her right fist, the hive hangs from her left or stands on its palm
 		var way := Vector3(c[SPX], c[SPY], c[SPZ]).normalized(); var rh := Vector3(c[RX], c[RY], c[RZ]); var out := rh - T * lp[ARM + A_N]; out = (out - way * way.dot(out)).normalized()
 		_arm(1, rh, Vector3(-0.35, c[ELR], -0.3), Basis(-out, way.cross(-out), way), c[FISTR])   # (the fingers out along the arm, round the shaft; the thumb up it)
-		var rw := g[ARM + A_N + A_HAND]; g[SPEAR] = Transform3D(Basis(out, way, out.cross(way)), rw * GRIP_R - way * c[SPG])
-		var hb := Basis.from_euler(Vector3(deg_to_rad(c[HVX]), deg_to_rad(c[HVY]), deg_to_rad(c[HVZ]))); var bar := Basis(Vector3.UP, deg_to_rad(c[HVY])).x
-		_arm(0, Vector3(c[LX], c[LY], c[LZ]), Vector3(0.3, c[ELL], 0.1), Basis(Vector3(0, -1, 0), Vector3(0, -1, 0).cross(bar), -bar), c[FISTL])
-		g[HIVE] = Transform3D(hb, g[ARM + A_HAND] * GRIP_L - hb * Vector3(0, 0.385, 0)); _bone(HLID, _x(-c[OPEN] * 100.0)); _bone(HANDLE, Basis.IDENTITY)
+		var rw := g[ARM + A_N + A_HAND]
+		if loose & 1 == 0: g[SPEAR] = Transform3D(Basis(out, way, out.cross(way)), rw * GRIP_R - way * c[SPG])
+		var pk := clampf(c[PALM], 0.0, 1.0); var hb := Basis.from_euler(Vector3(deg_to_rad(c[HVX]) + swing.x * (1.0 - pk), deg_to_rad(c[HVY]), deg_to_rad(c[HVZ]) + swing.y * (1.0 - pk))); var bar := Basis(Vector3.UP, deg_to_rad(c[HVY])).x
+		var hold_b := Basis(Vector3(0, -1, 0), Vector3(0, -1, 0).cross(bar), -bar)
+		if pk > 0.0: var up := hb.y; var f := Vector3(0.30, 0, 0.95); f = (f - up * f.dot(up)).normalized(); hold_b = Basis(hold_b.get_rotation_quaternion().slerp(Basis(f, -up, f.cross(-up)).get_rotation_quaternion(), pk))
+		_arm(0, Vector3(c[LX], c[LY], c[LZ]), Vector3(0.3, c[ELL], 0.1), hold_b, c[FISTL], pk); var lh := g[ARM + A_HAND]
+		if loose & 2 == 0:
+			var hung := lh * GRIP_L - hb * Vector3(0, 0.385, 0); g[HIVE] = Transform3D(hb, hung if pk <= 0.0 else hung.lerp(lh * PALM_AT + hb.y * 0.268, pk) + Vector3(0, 0.13 * sin(pk * PI), 0.05 * sin(pk * PI)))   # (tossed up a little from the one to the other)
+		_bone(HLID, _x(-c[OPEN] * 100.0)); _bone(HANDLE, _x(-14.0 * minf(c[OPEN], 1.0)))
 		_face_bones(); _rows(); _wings()
-	const GRIP_R := Vector3(-0.128, -0.073, 0.0); const GRIP_L := Vector3(0.1333, -0.057, 0.0)
+	const GRIP_R := Vector3(-0.128, -0.073, 0.0); const GRIP_L := Vector3(0.1333, -0.057, 0.0); const PALM_AT := Vector3(0.112, -0.052, 0.0)
 	func _rows() -> void:
 		for b in NB:
 			var t := g[b]; var o := t.origin - t.basis * QueenArt.rest[b]; var B := t.basis; var k := b * 3
 			rows[k] = Vector4(B.x.x, B.y.x, B.z.x, o.x); rows[k + 1] = Vector4(B.x.y, B.y.y, B.z.y, o.y); rows[k + 2] = Vector4(B.x.z, B.y.z, B.z.z, o.z)
 		skin.set_shader_parameter("bones", rows); fur.set_shader_parameter("bones", rows)
+		if stand[1].visible: fur1.set_shader_parameter("bones", rows)
 
 	# ---- the face ----
 	func _face_bones() -> void:
-		var f := look
+		var f := face_now
 		for i in 2:
-			var ax: Vector3 = QueenArt.eye_b[i].x; _bone(LID + i * 2, Basis(ax, -deg_to_rad(f[FL + i]))); _bone(LID + i * 2 + 1, Basis(ax, -deg_to_rad(f[FL + 2 + i])))
+			var ax: Vector3 = QueenArt.eye_b[i].x; var sl := Basis(QueenArt.eye_b[i].z, deg_to_rad(-f[SL] if i == 0 else f[SL])); _bone(LID + i * 2, sl * Basis(ax, -deg_to_rad(f[FL + i]))); _bone(LID + i * 2 + 1, sl * Basis(ax, -deg_to_rad(f[FL + 2 + i])))
 			for j in 3: _bone(BROW + i * 3 + j, Basis.IDENTITY, Vector3(0, f[FB + i * 3 + j] * 0.001, 0))
-		_bone(TONGUE, Basis(Vector3.UP, deg_to_rad(f[FT + 1] * 30.0)), Vector3(0.02 * f[FT + 1], -0.012 * f[FT], 0.085 * f[FT] - 0.05))
+		var o := f[FT]; var l := f[FT + 1]; var jaw := f[DN] * (1.0 - clampf(o, 0.0, 1.0))   # (down with the jaw as the mouth opens, or out and round to the corner of her lips)
+		_bone(TONGUE, Basis(Vector3.UP, deg_to_rad(l * 42.0)) * _x(-l * 20.0 - jaw * 160.0), Vector3(0.021 * l, 0.023 * l - 0.012 * o - jaw * 0.6, 0.085 * o - 0.05 - 0.003 * l - jaw * 0.35))
 	func show_face() -> void:
-		fur.set_shader_parameter("open", Vector4(deg_to_rad(look[FL]), deg_to_rad(look[FL + 1]), deg_to_rad(look[FL + 2]), deg_to_rad(look[FL + 3]))); var f := look; var a := Vector4(f[FM], f[FM + 1], f[FM + 2], f[FM + 3]); var b := Vector4(f[FM + 4], f[FM + 5], f[FM + 6], f[FM + 7]); var c := Vector4(f[FM + 8], f[FM + 9], f[FM + 10], f[FM + 11])
+		var f := face_now; fur.set_shader_parameter("open", Vector4(deg_to_rad(f[FL]), deg_to_rad(f[FL + 1]), deg_to_rad(f[FL + 2]), deg_to_rad(f[FL + 3]))); fur.set_shader_parameter("slant", deg_to_rad(f[SL])); var a := Vector4(f[FM], f[FM + 1], f[FM + 2], f[FM + 3]); var b := Vector4(f[FM + 4], f[FM + 5], f[FM + 6], f[FM + 7]); var c := Vector4(f[FM + 8], f[FM + 9], f[FM + 10], f[FM + 11])
 		for m: ShaderMaterial in [skin, fur]: m.set_shader_parameter("m0", a); m.set_shader_parameter("m1", b); m.set_shader_parameter("m2", c)
 		skin.set_shader_parameter("eyes", Vector4(f[FP], f[FG], deg_to_rad(f[FL]), deg_to_rad(f[FL + 1]))); skin.set_shader_parameter("wet", f[FW])
 	func see(l: Vector2, r: Vector2) -> void: skin.set_shader_parameter("gaze", Vector4(l.x, l.y, r.x, r.y))
@@ -418,11 +551,221 @@ class Rig:
 		return o
 
 	# ---- the wings ----
-	const WING_AT := [Vector3(0.075, 0.17, -0.205), Vector3(-0.075, 0.17, -0.205), Vector3(0.070, 0.10, -0.215), Vector3(-0.070, 0.10, -0.215)]; const WING_UP := [10.0, 10.0, -27.0, -27.0]
+	const WING_AT := [Vector3(0.075, 0.17, -0.205), Vector3(-0.075, 0.17, -0.205), Vector3(0.070, 0.10, -0.215), Vector3(-0.070, 0.10, -0.215)]; const WING_UP := [10.0, 10.0, -27.0, -27.0]; const RISE := [24.0, 24.0, 19.0, 19.0]
 	var beat := PackedFloat32Array([0, 0, 0, 0])
 	func _wings() -> void:
+		var up := clampf(1.0 - row[PITCH] / 53.0, 0.0, 1.15)   # (held higher the more upright she stands: they stay where they are in the air)
 		for i in 4:
-			var s := 1.0 if i % 2 == 0 else -1.0; var w := wings[i]; var sw := deg_to_rad(50.0 + cur[SWEEP])
+			var s := 1.0 if i % 2 == 0 else -1.0; var w := wings[i]; var sw := deg_to_rad(50.0 - 8.0 * up + row[SWEEP])
 			# (along the wing: out, up by its own slope, swept back; beating about the body's own long axis)
-			var b := Basis(Vector3(0, 0, 1), s * deg_to_rad(WING_UP[i])); b = Basis(Vector3.UP, s * (sw + beat[i])) * b
+			var b := Basis(Vector3(0, 0, 1), s * deg_to_rad(float(WING_UP[i]) + float(RISE[i]) * up)); b = Basis(Vector3.UP, s * (sw + beat[i])) * b
 			w.transform = g[TORSO] * Transform3D(b, WING_AT[i])
+
+	# =================================================================================================================
+	# how she moves in the fight
+	# =================================================================================================================
+	var act := ""; var T := 0.0         # which of her ways she is at (Bees' own modes), and how long since it began
+	var mood := -1.0                    # (a scene's own: 0 calm .. 1 her eyes on you, proud)
+	var last := Vector3.INF; var vel := Vector3.ZERO; var acc := Vector3.ZERO; var shown := Vector3.INF   # how she goes (own axes: x her left, z her front)
+	var lean := Vector2.ZERO; var lean_v := Vector2.ZERO; var tail := Vector2.ZERO; var tail_v := Vector2.ZERO; var swing := Vector2.ZERO; var swing_v := Vector2.ZERO; var feel := Vector2.ZERO; var feel_v := Vector2.ZERO; var sway := Vector2.ZERO   # the springs: her body, her abdomen, the hive on its handle, her feelers
+	var turn := Vector2.ZERO; var gaze := [Vector2.ZERO, Vector2.ZERO]; var dart := Vector2.ZERO; var dart_t := 0.0; var blink := 0.0; var blink_t := 2.0; var ouch := 0.0; var beat_t := 0.0; var beat_k := 1.0
+	var fx: QueenFx = null; var loose := 0   # (what has left her hands: 1 the spear, 2 the hive, 4 the crown)
+
+	static func _spring(x: Vector2, v: Vector2, want: Vector2, w: float, z: float, h: float) -> Array:
+		var n := ceili(h / 0.012)
+		for i in n: v += ((want - x) * w * w - v * 2.0 * z * w) * (h / n); x += v * (h / n)
+		return [x, v]
+
+	## which of her ways she is at, and where in it (from the fight's own words: Bees.queen)
+	func _doing() -> Array:
+		var k: Dictionary = e.k
+		match str(k.get("mode", "move")):
+			"wind": return ["charge", float(k.t) + float(Bees.QUEEN.gather)]
+			"go": return ["charge", GO + float(k.t)]
+			"rest": return ["spent", float(k.t)]
+			"call": return ["call", float(k.t)]
+			"honey": return ["honey", float(k.t)]
+		return ["", 0.0]
+	func _keyed(K: Array, t: float) -> void:
+		var i := 0
+		while i < K.size() - 2 and t >= float(K[i + 1][0]): i += 1
+		var k := clampf((t - float(K[i][0])) / maxf(float(K[i + 1][0]) - float(K[i][0]), 0.001), 0.0, 1.0); k = k * k * (3.0 - 2.0 * k)
+		var a := QueenArt.pose(K[i][1]); var b := QueenArt.pose(K[i + 1][1]); var c := QueenArt.face(K[i][2]); var d := QueenArt.face(K[i + 1][2])
+		for n in NP: to[n] = lerpf(a[n], b[n], k)
+		for n in NF: to_f[n] = lerpf(c[n], d[n], k)
+	func _mix(p: String, f: String, k: float) -> void:   # (what she is going to, some of the way to another pose and face)
+		if k <= 0.0: return
+		var a := QueenArt.pose(p); var b := QueenArt.face(f)
+		for n in NP: to[n] = lerpf(to[n], a[n], k)
+		for n in NF: to_f[n] = lerpf(to_f[n], b[n], k)
+
+	## each frame she is drawn (Enemies.update; in the scenes, Cutscene)
+	func sync(dt: float, cam: Transform3D) -> void:
+		if e == null: return
+		tick += 1; clock += dt; shade(); var h := clampf(dt, 0.0, 0.1); var p: Vector3 = e.pos; var yaw: float = e.yaw; var c := cos(yaw); var s := sin(yaw); near(cam.origin.distance_to(p) * (crew.near if crew != null else 1.0))
+		if tick % 24 == 1: _hall()
+		var d := (p - last) / maxf(dt, 0.001) if last.is_finite() else Vector3.ZERO
+		if d.length_squared() > 1600.0: d = Vector3.ZERO; shown = p   # (moved in one go)
+		last = p; var v := vel; vel = vel.lerp(Vector3(d.x * c - d.z * s, d.y, d.x * s + d.z * c), 1.0 - exp(-h * 8.0)); if h > 0.0: acc = acc.lerp((vel - v) / h, 1.0 - exp(-h * 10.0))
+		var q := _doing(); var new: bool = q[0] != act; act = q[0]; T = q[1]
+		# what she is going to
+		var free := 1.0; var rate := 9.0
+		match act:
+			"charge": _keyed(CHARGE, T); rate = 26.0; free = 0.15 if T > 1.5 else 0.5
+			"spent": _keyed(SPENT, T); rate = 14.0; free = 0.4
+			"call": _keyed(CALL, T); rate = 20.0; free = 0.5
+			"honey": _keyed(HONEY, T); rate = 22.0; free = 0.35
+			_:
+				var calm: bool = not e.alert and mood < 0.0; _keyed(HOVER_K, 0.0)
+				if calm: _mix("calm", "calm", 1.0)
+				elif e.hp < e.max_hp * 0.35: _mix("hover", "keen", 0.7)
+				if mood >= 0.0: _mix("calm", "calm", 1.0 - mood); _mix("proud", "keen", clampf(mood * 1.4 - 0.2, 0.0, 1.0)); to_f[FG] = 0.55 * clampf(mood * 2.0 - 1.0, 0.0, 1.0)
+				to[RY] += sin(clock * 1.7) * 0.018; to[RX] += sin(clock * 1.1 + 1.0) * 0.012; to[LY] += sin(clock * 1.5 + 2.0) * 0.016; to[LZ] += clampf(vel.z * 0.012, -0.05, 0.08); to[FEELS] += sin(clock * 0.9) * 5.0
+		if new and act != "" and T < 0.3 and act != "spent": rate = 14.0
+		var k := 1.0 - exp(-h * rate)
+		for n in NP: cur[n] += (to[n] - cur[n]) * k
+		k = 1.0 - exp(-h * (rate if act != "" else 12.0))
+		for n in NF: look[n] += (to_f[n] - look[n]) * k
+		_springs(h, free); _turns(h, cam); _beats(h); _small(h)
+		# where she is drawn: a little behind the trembling of the wind-up, bobbing; turned right round as the honey begins
+		shown = shown.lerp(p, 1.0 - exp(-h * (60.0 if act == "charge" and T > GO else 22.0))) if shown.is_finite() else p
+		var off := (shown - p).limit_length(0.25); body.position = Vector3(off.x * c - off.z * s, off.y, off.x * s + off.z * c) / float(e.scale) + Vector3(sin(clock * 1.3) * 0.012, sin(clock * 2.7) * 0.022, sin(clock * 1.9 + 1.0) * 0.010) * (1.0 if act == "" else 0.5)
+		var tw := smoothstep(TWIRL.x, TWIRL.y, T) * TAU if act == "honey" else 0.0; var dy := 0.0
+		if act == "charge" and T > GO - 0.35: var w: Vector3 = (e.k.dash.at - p).normalized() if T < GO else e.k.dash.v; dy = -asin(clampf(w.y, -0.9, 0.9)) * smoothstep(GO - 0.35, GO, T)   # (her spear along the way she goes)
+		pit = lerpf(pit, dy, 1.0 - exp(-h * 14.0)); body.rotation = Vector3(pit, tw, 0.0)
+		put(); show_face(); _balls()
+		if fx != null: fx.step(dt, self, cam)
+	const HOVER_K := [[0.0, "hover", "smirk"], [1.0, "hover", "smirk"]]
+	var pit := 0.0
+
+	## leaning into the way she goes, her abdomen, the hive and her feelers after her
+	func _springs(h: float, free: float) -> void:
+		if h <= 0.0: return
+		var q := _spring(lean, lean_v, Vector2(clampf(vel.z * 4.6, -13.0, 24.0) + sin(clock * 1.9) * 1.3, clampf(-vel.x * 3.6, -16.0, 16.0) + sin(clock * 1.3) * 1.2) * free, 7.0, 0.55, h); lean = q[0]; lean_v = q[1]
+		q = _spring(tail, tail_v, Vector2(clampf(vel.z * 2.6 + acc.z * 0.5 - vel.y * 1.5, -16.0, 20.0) * free - lean.x * 0.35 + sin(clock * 2.7 + 0.8) * 2.0, clampf(vel.x * 3.0 + acc.x * 0.4, -16.0, 16.0) - lean.y * 0.5), 6.0, 0.38, h); tail = q[0]; tail_v = q[1]; sway = Vector2(0.0, tail.y * 0.55)
+		q = _spring(swing, swing_v, Vector2(clampf(vel.z * 0.055 + acc.z * 0.028, -0.9, 1.05), clampf(-vel.x * 0.05 - acc.x * 0.026, -0.8, 0.8)), 6.4, 0.16, h); swing = q[0]; swing_v = q[1]
+		q = _spring(feel, feel_v, Vector2(clampf(-vel.z * 2.2 - acc.z * 0.6, -22.0, 16.0), clampf(vel.x * 2.0 + acc.x * 0.5, -14.0, 14.0)), 11.0, 0.24, h); feel = q[0]; feel_v = q[1]
+
+	## her head and her eyes on you; now and then a glance aside, a blink
+	func _turns(h: float, cam: Transform3D) -> void:
+		var eye := body.global_transform.affine_inverse() * cam.origin; var hd := g[HEAD] * (SKULL - QueenArt.rest[HEAD]); var q := eye - hd; var lk := maxf(look[LK], 0.0); var into := maxf(-look[LK], 0.0)
+		var want := Vector2(clampf(rad_to_deg(atan2(q.x, q.z)) * 0.85, -58.0, 58.0), clampf(-rad_to_deg(atan2(q.y, Vector2(q.x, q.z).length())) * 0.75, -26.0, 34.0))
+		if act == "honey" and T < TWIRL.y + 0.1: want = Vector2.ZERO
+		if mood < 0.0 and not e.alert: want = Vector2(sin(clock * 0.5) * 34.0, 4.0 + sin(clock * 0.37) * 6.0)
+		turn = turn.lerp(want, 1.0 - exp(-h * (9.0 if e.alert or mood >= 0.0 else 2.0)))
+		for n in NP: row[n] = cur[n]
+		row[TURN] = cur[TURN] * (1.0 - lk) + (cur[TURN] * 0.3 + turn.x) * lk; row[NOD] = cur[NOD] + turn.y * lk; row[TILT] = cur[TILT] + lean.y * 0.25 + 3.0 * sin(clock * 0.7) * lk
+		row[PITCH] = cur[PITCH] + lean.x; row[LEAN] = cur[LEAN] + lean.y; row[TAIL] = cur[TAIL] + tail.x; row[SWEEP] = cur[SWEEP] + clampf(vel.z * 2.0, -8.0, 10.0)
+		dart_t -= h
+		if dart_t <= 0.0: dart_t = rng.randf_range(0.5, 1.9); dart = Vector2(rng.randf_range(-0.05, 0.05), rng.randf_range(-0.03, 0.03)) * (1.0 if rng.randf() < 0.8 else 2.6)
+		var to_you := toward(eye) if mood >= 0.0 or e.alert else [Vector2(turn.x * 0.006, -0.05), Vector2(turn.x * 0.006, -0.05)]; var g_k := 1.0 - exp(-h * 26.0); var own := toward(g[HEAD] * (SKULL - QueenArt.rest[HEAD] + Vector3(sin(look[GX]) * cos(look[GY]), sin(look[GY]), cos(look[GX]) * cos(look[GY])) * 1.4)); var pot := toward(g[HIVE] * Vector3(0, 0.16, 0.02)) if into > 0.0 else own
+		for i in 2: gaze[i] = (gaze[i] as Vector2).lerp((own[i] as Vector2).lerp(to_you[i], lk).lerp(pot[i], into) + dart, g_k)
+		see(gaze[0], gaze[1]); blink_t -= h
+		if blink_t <= 0.0: blink_t = rng.randf_range(1.8, 4.8) if rng.randf() < 0.85 else 0.24; blink = 1.0
+		blink = maxf(0.0, blink - h / 0.17); ouch = maxf(0.0, ouch - h / 0.30); var b := sin(blink * PI) if look[FG] < 0.3 else 0.0
+		for n in NF: face_now[n] = look[n]
+		if ouch > 0.0 and act != "honey": var o := QueenArt.face("hurt"); var u := minf(1.0, ouch * 2.0) * 0.9; for n in FG: face_now[n] = lerpf(look[n], o[n], u)
+		if b > 0.0: for i in 2: face_now[FL + i] = lerpf(face_now[FL + i], face_now[FL + 2 + i] + 2.0, b)
+
+	## her wings: two pairs, the lower a little behind the upper, their tips after them, harder as she climbs or charges
+	func _beats(h: float) -> void:
+		var hard := 1.0
+		match act:
+			"charge": hard = 1.45 if T > GO else 1.0 + 0.25 * smoothstep(0.8, 2.4, T)
+			"spent": hard = 0.75
+			"honey": hard = 0.8
+			"": hard = 0.85 + clampf(vel.length() * 0.05 + vel.y * 0.08, 0.0, 0.4) if e.alert else 0.75
+		beat_k = lerpf(beat_k, hard, 1.0 - exp(-h * 6.0)); beat_t = fmod(beat_t + h * 13.0 * beat_k * TAU, TAU * 64.0); var am := 0.40 * lerpf(1.0, 0.7, clampf(beat_k - 1.0, 0.0, 1.0))
+		for i in 4:
+			var ph := beat_t - (0.75 if i > 1 else 0.0); beat[i] = sin(ph) * am * (1.0 if i < 2 else 0.8); var sp := cos(ph); var m: ShaderMaterial = wings[i].material_override
+			m.set_shader_parameter("bend", Vector4(-sp * 0.10, -sin(ph) * 0.05, 0, 0)); m.set_shader_parameter("ghost", 0.34 * absf(sp))
+
+	## what is too small for a key: how she trembles with what she gathers, swallows, hums, wobbles when it is spent
+	func _small(_h: float) -> void:
+		match act:
+			"charge":
+				if T < GO: var u := smoothstep(0.7, 2.3, T) * (1.0 - smoothstep(2.46, 2.6, T)); row[PITCH] += sin(clock * 83.0) * 0.8 * u; row[LEAN] += sin(clock * 71.0 + 1.0) * 0.8 * u; row[RY] += sin(clock * 97.0) * 0.004 * u; row[LY] += sin(clock * 89.0 + 2.0) * 0.004 * u; row[NOD] += sin(clock * 67.0) * 0.5 * u; feel.x += sin(clock * 61.0) * 1.2 * u
+				else: row[LEAN] += sin(clock * 9.0) * 2.0; row[TAIL] += sin(clock * 21.0) * 2.0; row[SPX] += sin(clock * 47.0) * 0.004; row[SPY] += sin(clock * 53.0) * 0.004
+			"spent": var u := 1.0 - smoothstep(0.8, 1.4, T); row[TILT] += sin(T * 7.0) * 9.0 * u; row[LEAN] += sin(T * 5.2) * 6.0 * u
+			"honey":
+				if T > 2.2 and T < 3.4: var u := smoothstep(2.2, 2.4, T) * (1.0 - smoothstep(3.25, 3.4, T)); var w := maxf(0.0, sin((T - 2.30) * TAU / GULP)); row[NOD] -= 4.5 * w * u; row[HVZ] += 4.0 * w * u; row[LY] += 0.012 * w * u; row[PITCH] -= 1.5 * w * u; face_now[DN] += 0.007 * w * u; face_now[20] += 0.006 * w * u
+				elif T > 4.45 and T < 5.1: var u := sin(clampf((T - 4.45) / 0.65, 0.0, 1.0) * PI); row[TILT] += sin(T * 11.0) * 4.0 * u; row[LEAN] += sin(T * 11.0) * 3.0 * u; row[RY] += 0.03 * u
+	const GULP := 0.34   # (from one swallow to the next)
+
+	## the balls a shot meets go with her head and her abdomen as she leans (their sizes as they always were)
+	const ABD := Vector3(0.0, -0.86, 0.0)
+	func _balls() -> void:
+		var P: Array = e.parts
+		if P.size() < 3 or how != "": return
+		var B := body.basis; P[0].o = body.position + B * (g[HEAD] * (SKULL - QueenArt.rest[HEAD])); P[1].o = body.position; P[2].o = body.position + B * (g[ABD1] * (ABD - QueenArt.rest[ABD1]))
+
+	## a shot struck her: she rocks with it, her eyes shut on it. Gives back where on her it was (as the others')
+	func hit(at: Vector3, dir, weak: bool, dmg: float, _fx) -> Vector3:
+		var k := clampf(dmg / 60.0, 0.35, 2.2); ouch = 1.0; var w: Vector3 = dir if dir != null else Vector3.ZERO; var c := cos(e.yaw); var s := sin(e.yaw); var l := Vector3(w.x * c - w.z * s, w.y, w.x * s + w.z * c); var high := 1.0 if at.y > e.pos.y else -1.0
+		lean_v += Vector2(l.z * 46.0 * high, -l.x * 40.0 * high) * k; tail_v += Vector2(-l.z * 60.0, l.x * 40.0) * k * (0.4 if high > 0.0 else 1.0); swing_v += Vector2(l.z, -l.x) * 1.6 * k; feel_v += Vector2(rng.randf_range(-90, 90), rng.randf_range(-60, 60)) * (2.0 if weak else 1.0)
+		return at
+	func fired() -> void: pass
+
+	## a point of hers (a bone's own frame, by where it lies at rest) out in the world; the spearhead; the hive's mouth and the way out of it; her lips
+	func out_at(b: int, p := Vector3.ZERO) -> Vector3: return body.global_transform * (g[b] * p)
+	func spear_at(y: float) -> Vector3: return body.global_transform * (g[SPEAR] * Vector3(0, y, 0))
+	func hole() -> Array: var t := body.global_transform * g[HIVE]; return [t * Vector3(0, 0.20, 0), t.basis.y.normalized()]
+	func lips_out() -> Vector3: return body.global_transform * (g[HEAD] * (SKULL - QueenArt.rest[HEAD] + Vector3(look[FM], look[FM + 1], 0.325 + look[20])))
+
+	# =================================================================================================================
+	# how she falls: shot down, her wings stop; she goes over with the shot and tumbles to the floor, and her spear, her hive and
+	# her crown fall each by itself
+	# =================================================================================================================
+	var how := ""; var fell_t := 0.0; var floor_hit := 0
+	class Piece:
+		var p := Vector3.ZERO; var b := Basis.IDENTITY; var v := Vector3.ZERO; var w := Vector3.ZERO; var pts: Array = []; var k2 := 0.1; var still := 0.0; var hits := 0; var snd := ""
+	var pieces: Array = []   # herself, the spear, the hive, the crown
+
+	func die(_weak: bool, dir) -> bool:
+		if crew != null: DroneArt.spend(crew.fx)
+		if fx != null: fx.stop()
+		how = "down"; fell_t = 0.0; act = ""; glow(""); var push: Vector3 = (dir as Vector3) if dir != null else Vector3.ZERO; push.y = 0.0; var sc: float = e.scale; var B := body.global_transform; var R := B.basis.orthonormalized(); var c := cos(e.yaw); var s := sin(e.yaw); var v := Vector3(vel.x * c + vel.z * s, vel.y, -vel.x * s + vel.z * c).limit_length(6.0)
+		loose = 7; pieces.clear()
+		var her := Piece.new(); her.p = B.origin; her.b = R; her.v = v * 0.6 + push * 2.6 + Vector3(0, 2.3, 0); her.w = Vector3.UP.cross(push).normalized() * 2.6 + Vector3(0, rng.randf_range(-1.4, 1.4), 0) if push.length() > 0.1 else R.x * -2.4; her.k2 = 0.22 * sc * sc; her.snd = "queen_down"
+		her.pts = [[Vector3(0, 0.60, 0.05), 0.33], [Vector3(0, 0.0, 0), 0.20], [Vector3(0, -0.72, 0), 0.37], [Vector3(0.58, 0.0, 0.1), 0.06], [Vector3(-0.58, 0.0, 0.1), 0.06]]; pieces.push_back(her)
+		for i in 3:
+			var t := B * g[[SPEAR, HIVE, CROWN][i]]; var q := Piece.new(); q.p = t.origin; q.b = t.basis.orthonormalized(); q.snd = ["queen_spear", "queen_pot", "queen_crown"][i]; q.v = v * 0.5 + push * [1.2, 1.6, 2.4][i] + Vector3(rng.randf_range(-0.8, 0.8), [2.4, 1.8, 4.2][i], rng.randf_range(-0.8, 0.8)) + R.x * [-1.5, 1.6, 0.0][i]; q.w = Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized() * [3.0, 4.0, 9.0][i]; q.k2 = [0.36, 0.030, 0.020][i] * sc * sc
+			q.pts = [[[Vector3(0, -0.92, 0), 0.03], [Vector3(0, 1.15, 0), 0.03], [Vector3(0.09, 0.80, 0), 0.02], [Vector3(-0.09, 0.80, 0), 0.02], [Vector3(0, 0.1, 0), 0.03]], [[Vector3(0, 0.0, 0), 0.235], [Vector3(0, 0.12, 0), 0.19], [Vector3(0, -0.14, 0), 0.19], [Vector3(0, 0.36, 0), 0.03]], [[Vector3(0.17, 0, 0), 0.02], [Vector3(-0.17, 0, 0), 0.02], [Vector3(0, 0, 0.17), 0.02], [Vector3(0, 0, -0.17), 0.02], [Vector3(0.12, 0.20, 0.1), 0.03], [Vector3(-0.12, 0.20, -0.1), 0.03]]][i]; pieces.push_back(q)
+		Snd.play("queen_fall", 1.0, e.pos, true)
+		if fx != null: fx.fell(self)
+		return true
+	## each frame once she is down (Enemies.update_dying)
+	func fall(dt: float, cam: Transform3D) -> void:
+		if how == "": return
+		tick += 1; clock += dt; fell_t += dt; shade(); near(cam.origin.distance_to(pieces[0].p)); var h := clampf(dt, 0.0, 0.06); var sc: float = e.scale; var n := ceili(h / 0.012)
+		for i in n: for q: Piece in pieces: _drop(q, h / n, sc)
+		var end := clampf((float(e.dead_t) - 4.0) / 0.7, 0.0, 1.0); end = end * end * (3.0 - 2.0 * end)   # (at the last she is gone in a glitter)
+		e.g.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * sc), pieces[0].p); var hs := maxf(0.001, 1.0 - end); body.transform = Transform3D(pieces[0].b.scaled(Vector3.ONE * hs), Vector3.ZERO); var inv := body.global_transform.affine_inverse()
+		for i in 3: var q: Piece = pieces[i + 1]; g[[SPEAR, HIVE, CROWN][i]] = inv * Transform3D(q.b.scaled(Vector3.ONE * sc * hs), q.p)
+		var L := QueenArt.pose("limp"); var F := QueenArt.face("faint" if fell_t > 0.35 else "hurt"); var k := 1.0 - exp(-h * 7.0); var fl := clampf(her_speed() * 0.10, 0.0, 1.0)
+		for j in NP: cur[j] += (L[j] - cur[j]) * k; row[j] = cur[j]
+		for j in NF: look[j] += (F[j] - look[j]) * (1.0 - exp(-h * 14.0)); face_now[j] = look[j]
+		row[RY] += sin(clock * 9.0) * 0.12 * fl; row[LY] += sin(clock * 8.0 + 1.0) * 0.12 * fl; row[TAIL] += sin(clock * 7.0) * 8.0 * fl; row[NOD] += sin(clock * 6.0 + 2.0) * 8.0 * fl; lean *= exp(-h * 5.0); swing = Vector2.ZERO; feel = feel.lerp(Vector2(sin(clock * 11.0) * 12.0 * fl, 0.0), 1.0 - exp(-h * 9.0))
+		beat_k *= exp(-h * 3.4); beat_t += h * 13.0 * beat_k * TAU
+		for i in 4: beat[i] = lerpf(0.45, sin(beat_t - (0.75 if i > 1 else 0.0)) * 0.4, clampf(beat_k, 0.0, 1.0)); var m: ShaderMaterial = wings[i].material_override; m.set_shader_parameter("ghost", 0.2 * beat_k); m.set_shader_parameter("bend", Vector4.ZERO)
+		see(Vector2.ZERO, Vector2.ZERO); put(); show_face()
+		if fx != null: fx.step(dt, self, cam)
+	func her_speed() -> float: return (pieces[0] as Piece).v.length()
+	## one of them falling, h seconds on: it strikes the floor where its lowest point does, and rolls or tips over from there
+	func _drop(q: Piece, h: float, sc: float) -> void:
+		if q.still > 0.35: return
+		q.v.y -= 9.8 * h; q.v *= exp(-0.15 * h); var was := q.p; q.p += q.v * h; var l := q.w.length()
+		if l > 1e-4: q.b = (Basis(q.w / l, l * h) * q.b).orthonormalized()
+		var fl := Phys.ground_at(q.p.x, maxf(q.p.y, was.y) + 0.3, q.p.z, 0.05); var deep := 0.0; var on := false
+		if Vector2(q.p.x - was.x, q.p.z - was.z).length() > 0.001: var m := Phys.move_xz(Vector3(was.x, q.p.y - 0.2, was.z), q.p.x - was.x, q.p.z - was.z, 0.25, 0.5, 0.3); if m[1]: q.p.x = (m[0] as Vector3).x; q.p.z = (m[0] as Vector3).z; q.v.x *= -0.3; q.v.z *= -0.3
+		for a: Array in q.pts:
+			var r := q.b * (a[0] as Vector3) * sc; var y := q.p.y + r.y - float(a[1]) * sc - fl
+			if y > 0.0: continue
+			on = true; deep = maxf(deep, -y); r.y -= float(a[1]) * sc; var vc := q.v + q.w.cross(r)
+			if vc.y < 0.0:
+				var n := r.cross(Vector3.UP); var bounce := 0.28 if vc.y < -0.8 else 0.0; var j := -(1.0 + bounce) * vc.y / (1.0 + n.length_squared() / q.k2); q.v.y += j; q.w += n * (j / q.k2)
+				if vc.y < -1.6 and q.hits < 4: q.hits += 1; Snd.play(q.snd, clampf(-vc.y / 6.0, 0.15, 1.0) * (1.0 if q.hits == 1 else 0.6), q.p, true); if fx != null: fx.thump(q.p + r, -vc.y, q == pieces[0])
+				var t := Vector3(vc.x, 0.0, vc.z); var tl := t.length()
+				if tl > 1e-3: t /= tl; var m := r.cross(t); var f := minf(0.45 * j, tl / (1.0 + m.length_squared() / q.k2)); q.v -= t * f; q.w -= m * (f / q.k2)
+		if on: q.p.y += deep; q.v.x *= exp(-1.6 * h); q.v.z *= exp(-1.6 * h); q.w *= exp(-2.6 * h)
+		q.still = q.still + h if on and q.v.length() < 0.25 and q.w.length() < 0.5 else 0.0

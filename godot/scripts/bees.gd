@@ -19,7 +19,7 @@ extends RefCounted
 ## the first drone bee comes out (was 0.55 s), call_gap: between them (was 0.32 s), call_t: the least the call lasts (was 2 s);
 ## drink: the honey drunk (was 1.6 s), honey_cd (was 30 s); gap: how long she moves about between two ways (was 3.5 to 5 s),
 ## first: before her first (was 3 s). cap: three more drone bees only while that keeps them at 11 or fewer
-const QUEEN := {"dash_dmg": 220.0, "dash_speed": 20.0, "wind": 1.3, "go_t": 1.5, "rest_t": 1.5, "call_n": 3, "call_at": 1.0, "call_gap": 0.55, "call_t": 3.0,
+const QUEEN := {"dash_dmg": 220.0, "dash_speed": 20.0, "gather": 1.7, "wind": 1.3, "go_t": 1.5, "rest_t": 1.5, "call_n": 3, "call_at": 1.0, "call_gap": 0.55, "call_t": 3.0,
 	"cap": 11, "grow": 0.9, "honey_below": 0.6, "honey_cd": 40.0, "heal": 0.1, "heal_t": 5.0, "buff": 1.3, "buff_t": 15.0, "drink": 2.5,
 	"gap": [6.0, 8.0], "first": 4.0}
 const DRONE := {"draw": 0.9, "loose": 0.18, "reach": 0.55, "rest": [1.2, 2.0], "near": 11.0, "far": 22.0}

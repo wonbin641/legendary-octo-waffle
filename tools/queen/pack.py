@@ -24,7 +24,7 @@ def main(out):
     for q in LEVELS:
         a, b = M.build(q); T = np.concatenate([a['P'][a['I']][~np.isin(a['C'][a['I'][:, 0], 0], (M.LIP, M.MOUTH, M.TEETH, M.TONGUE))], b['P'][b['I']]])
         for m in (a, b): m['C'][:, 1] = shade(m['P'], m['N'], T)
-        a['C'][np.isin(a['C'][:, 0], (M.EYE, M.LIDS, M.LINER, M.LIP)), 1] = 1.0   # (눈과 눈꺼풀, 입술의 그늘은 지금 어떻게 떴는지에 따라 셰이더가 그려요)
+        a['C'][np.isin(a['C'][:, 0], (M.EYE, M.LIDS, M.LINER, M.LIP, M.MOUTH, M.TEETH, M.TONGUE)), 1] = 1.0   # (눈과 눈꺼풀, 입과 입안의 그늘은 지금 어떻게 떴는지에 따라 셰이더가 그려요)
         for m in (a, b): print(q, len(m['P']), 'points', len(m['I']), 'triangles, shade', m['C'][:, 1].min().round(2), m['C'][:, 1].mean().round(2))
         write(f, a, False); write(f, b, True)
     for q in WINGS:
