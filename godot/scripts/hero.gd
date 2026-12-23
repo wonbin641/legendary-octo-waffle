@@ -26,6 +26,8 @@ var grips: Array = [null, null]   # left, right: [the palm's place, the way the 
 var saddle := Vector3.ZERO     # riding: where the hips are, how wide the animal is there, and which way it goes (yaw)
 var saddle_w := 0.35
 var saddle_yaw := 0.0
+var _seat := Vector3.ZERO; var _seat_t := -1.0   # where the saddle was a frame ago, and when that was
+var irons: Array[Vector3] = []  # ...and its stirrups, where it has them (left, right: under the ball of each foot; the zebra's, 1.99.0)
 var floor_at := Callable()     # (x, y, z) -> how high the ground is there
 var nap_at := Callable()       # (x, z) -> how high a rug's pile is drawn over that (its feet sink into it; what lies under them does not)
 var on_land := Callable()      # a running foot comes down: (0 left / 1 right, where, its yaw)
@@ -379,10 +381,13 @@ func _ride(dt: float) -> void:
 	run_k = lerpf(run_k, 0.0, 1.0 - exp(-dt * 6.0)); moving = false; stood = yaw; low = 0.0
 	var e := 1.0 - exp(-dt * 12.0); var to := wrapf(saddle_yaw - yaw, -PI, PI); hip_y = lerpf(hip_y, clampf(to, -1.25, 1.25), 1.0 - exp(-dt * 8.0))
 	var B := Basis(Vector3.UP, yaw).transposed(); P[HIPS] = P[HIPS].lerp(B * (saddle - at), 1.0 - exp(-dt * 20.0)); G[HIPS] = Basis(Vector3.UP, hip_y) * Basis(Vector3.RIGHT, 0.12)
-	var H := Basis(Vector3.UP, yaw + to)
+	var H := Basis(Vector3.UP, yaw + to); var by := saddle - _seat if clock - _seat_t < 0.2 else Vector3.ZERO; _seat = saddle; _seat_t = clock
+	if by.length_squared() > 4.0: by = Vector3.ZERO
 	for f in ft:
-		f.on = false; f.u = 1.0; var g := saddle + H * Vector3(f.sx * (saddle_w + 0.12), -0.66 * float(L.k), -0.02 + 0.03 * sin(clock * 3.0 + f.sx))
-		f.p = f.p.lerp(g, 1.0 - exp(-dt * 20.0)); f.y = lerp_angle(f.y, yaw + to - f.sx * 0.3, e); f.tilt = lerpf(f.tilt, -0.2, e)
+		f.p += by   # (carried along with the saddle: at a run they trailed a hand's breadth and more behind it, 1.99.0)
+		f.on = false; f.u = 1.0; var g := saddle + H * Vector3(f.sx * (saddle_w + 0.12), -0.66 * float(L.k), -0.02 + 0.03 * sin(clock * 3.0 + f.sx)); var out := 0.3
+		if not irons.is_empty(): out = 0.16; g = irons[0 if f.sx < 0.0 else 1] + Basis(Vector3.UP, yaw + to - f.sx * out) * Vector3(0, -0.01, 0.12 * float(L.foot))   # (the ball of the foot on it, the heel a little lower)
+		f.p = f.p.lerp(g, 1.0 - exp(-dt * (20.0 if irons.is_empty() else 34.0))); f.y = lerp_angle(f.y, yaw + to - f.sx * out, e); f.tilt = lerpf(f.tilt, -0.2, e)
 
 ## off its feet for long: floating, under a parachute, in the big hand: the legs hanging loose behind the way it goes
 func _hang(dt: float) -> void:

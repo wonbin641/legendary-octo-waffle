@@ -76,7 +76,8 @@ class Foe:
 	var hold_t := 0.0; var hold0 := 0.0; var held_big := false   # a coin's burst (1.80.0): thrown back reeling, or (a boss) held still, this long more (of hold0)
 	var hit_part := {}; var hit_at := -1   # (1.90.0) the part the last ray met, and in which frame ({} or another frame's: the body, as a splash's, a fire's, a bleed's): LivingFoes.took reads it, damage() clears it
 	var zb = null   # stage 2's zombie: its sculpted body (ZombieArt.Rig, 1.84.0); its five pivots above are empty then, posed as ever, and the body follows them
-	var art = null  # stage 3's rhino: its sculpted body (RhinoArt.Rig, 1.98.0); its old pivots above are empty then, turned as ever
+	var art = null  # stage 3's rhino: its sculpted body (RhinoArt.Rig, 1.98.0), and its zebra (ZebraArt.Rig, 1.99.0); the old pivots above are empty then, turned as ever
+	var was := Vector3.INF; var go := Vector3.ZERO   # an animal: where it was a frame ago, how fast it goes (its blood goes with it: Blood, 1.99.0)
 
 var list: Array[Foe] = []
 var dying: Array[Foe] = []
@@ -393,11 +394,14 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 	e.flinch = 1.0
 	if e.robot: Snd.play("metal", 1.0, _at)   # (as the browser game's damage: a robot rings of metal when it is hit)
 	if not e.robot and not e.toy: e.flash_t = 0.08   # (a beast shows it only while you ride it, as there)
+	var red := Blood.of(e)   # (1.99.0) an animal bleeds: no pale sparks and dust off it, but blood (Blood.hit)
 	if fx:
-		fx.sparks(_at, 8 if weak else 4, ([1.0, 0.68, 0.28] if e.zb != null else [0.6, 0.8, 0.45]) if e.type == "zombie" else ([1.0, 0.85, 0.45] if e.robot else [0.9, 0.8, 0.7]), 4.0 if e.robot else 2.5)   # (1.84.0: a zombie's are the hit's orange star, as the owner's pictures)
-		fx.puff(_at, 1, 0.25 if e.type == "zombie" else 0.4, 0.25)
+		fx.sparks(_at, 8 if weak else 4, ([1.0, 0.68, 0.28] if e.zb != null else [0.6, 0.8, 0.45]) if e.type == "zombie" else ([1.0, 0.85, 0.45] if e.robot else [0.9, 0.8, 0.7]), 4.0 if e.robot else 2.5, not red)   # (1.84.0: a zombie's are the hit's orange star, as the owner's pictures)
+		fx.puff(_at, 1, 0.25 if e.type == "zombie" else 0.4, 0.25, not red)
 	if e.zb != null: e.zb.hit(_at, dir, weak, dmg, fx)   # (where it went in: the wound, its twitch, the blood, a grunt)
-	if e.art != null: e.art.hit(_at, dir, weak, dmg, fx)   # (a rhino starts, 1.98.0)
+	var on := _at
+	if e.art != null: on = e.art.hit(_at, dir, weak, dmg, fx)   # (a rhino or a zebra starts, 1.98.0; and where on its hide it was)
+	if red and fx: fx.blood_ready(self).hit(e, on, dir, weak, dmg)
 	var shove := 0.18 if e.type == "soldier" else 0.9   # one piece of plastic: blasts barely move it
 	if e.toy and e.mass > 1.0: shove /= e.mass   # (1.90.0: the living room's heavy toys, its tumbler 4, its nutcrackers 2, the matryoshka 20)
 	if not e.boss and not e.ridden: e.vel.x += dir.x * shove; e.vel.z += dir.z * shove
@@ -527,6 +531,7 @@ func kill(e: Foe, weak: bool, dir) -> void:
 	if e.type == "rc": toys.rc_burst(e)   # its battery bursts in sparks
 	if e.toy: toys.brk.fell(e, weak, dir, seen)   # (stage 5: each kind of toy falls its own way)
 	if e.folk: folk.fell(e)   # (6-B: a demon goes up in embers and ash)
+	if fx and fx.blood != null and Blood.of(e): fx.blood.fell(e)   # (1.99.0: a pool under it)
 	if e.type == "mine": robots.mine_blast(e.pos, 0.0 if e.self_det else 0.06)   # a spider mine goes off
 	var poof: bool = e.k.get("poof", false)   # (응애 finished: gone in a puff of sparkles, Mite)
 	if e.robot:
@@ -1159,6 +1164,7 @@ func update(dt: float, _time: float) -> void:
 	for e in list:   # stage 2's zombies: their bones to the pose just set (ZombieArt: near every frame, further off less often)
 		if e.zb != null and e.g.visible: e.zb.sync(dt, cxf)
 		if e.art != null and e.g.visible: e.art.phone = phone; e.art.sync(dt, cxf)   # (and the rhinos' to where they go and what they are at, 1.98.0)
+		if e.animal: e.go = (e.pos - e.was) / dt if dt > 0.0 and e.was.distance_squared_to(e.pos) < 1.0 else Vector3.ZERO; e.was = e.pos
 	update_dying(dt)
 
 ## the camera the picture is drawn from: your eye, or in 3인칭 the one behind you (View3.pick, 1.95.0)

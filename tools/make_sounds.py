@@ -1525,7 +1525,60 @@ RHINO = {
     'rhino_fall': lambda: topple(8940, 0.55),
 }
 SOUNDS.update(RHINO)
-# ---- stage 5-1's ten kinds (다음 버전, KitchenFoes: from the Velcro fruit to the pressure cooker king; seeds 9000-9999, each sound's noise
+# ---- stage 3's zebra (1.99.0, ZebraArt), after the owner's two films (C-9): on the savanna its hoof is a dull thump more
+# than a clack (measured in the film of it ridden at a walk: 35 % of each beat between 100 and 200 Hz, 14 % under that, the
+# dry grit under the hoof 17 % above 2.2 kHz, little between); in the film of it grazing the grass tears at 3.5 to 6 kHz.
+# Only on the laboratory's hard floor does the hoof ring. And a shot going into an animal, any of them (Blood, 1.99.0) ----
+def hoof(seed, g, hi=1.0):
+    """a zebra's hoof coming down on dry ground: the thump, the hollow of the hoof under it, grit ground against the earth"""
+    return [T('sine', 178 * hi, 98 * hi, 0.085, 1.0 * g), T('sine', 112 * hi, 66 * hi, 0.11, 0.5 * g), NO(seed, 0.05, 'lowpass', 620 * hi, 180, 0.8, 1.9 * g),
+            struck(1.0, [(270 * hi, 1.0, 0.018), (560 * hi, 0.4, 0.009), (1190 * hi, 0.16, 0.004)], 0.07, 0.4 * g, 0.0, 0.001),
+            swept(seed + 1, 0.13, 'bandpass', 0.7, lambda t: (4600 - 9000 * t) * hi, lambda t: 0.62 * g * min(1.0, t / 0.008) * math.exp(-t / 0.028) * min(1.0, (0.13 - t) / 0.03), 0.006)] + crackle(seed + 2, 0.1, 95.0, 0.34 * g, 0.012, 3400.0)
+def clop(seed, g, hi=1.0):
+    """a hoof on a hard floor: the click, the horn's hollow ring, the floor under it"""
+    return [NO(seed, 0.004, 'highpass', 3300, 2200, 0.7, 1.2 * g), struck(1.0, [(640 * hi, 1.0, 0.017), (1180 * hi, 0.8, 0.011), (1990 * hi, 0.42, 0.006), (3300 * hi, 0.2, 0.003)], 0.11, 0.85 * g, 0.0, 0.0006),
+            T('sine', 215 * hi, 140 * hi, 0.055, 0.55 * g), NO(seed + 1, 0.03, 'bandpass', 1450 * hi, 850, 1.0, 0.7 * g)]
+def crumple(seed, g):
+    """a zebra going down on its side: shoulder and ribs, then the hips and the head, the legs knocking the ground, dry grass"""
+    out = [T('sine', 98, 44, 0.42, 0.8 * g), NO(seed, 0.38, 'lowpass', 820, 100, 0.8, 2.9 * g), NO(seed + 1, 0.13, 'bandpass', 640, 260, 0.8, 2.2 * g),
+           T('sine', 86, 46, 0.28, 0.45 * g, 0.13), NO(seed + 2, 0.24, 'lowpass', 700, 120, 0.8, 1.9 * g, 0.13), NO(seed + 3, 0.1, 'bandpass', 600, 270, 0.9, 1.3 * g, 0.25), T('sine', 104, 60, 0.14, 0.3 * g, 0.25),
+           swept(seed + 4, 0.6, 'bandpass', 0.7, lambda t: 3600 - 1500 * t, lambda t: 0.4 * g * min(1.0, t / 0.07) * math.exp(-t / 0.2) * min(1.0, (0.6 - t) / 0.1), 0.04)]
+    return out + hoof(seed + 10, 0.34 * g, 1.1)[:4] + [(d + w, l) for w, h in ((0.2, 1.05), (0.33, 0.9)) for d, l in hoof(seed + 20 + int(w * 100), 0.36 * g, h)[:4]] + crackle(seed + 6, 0.5, 46.0, 0.2 * g, 0.12, 3000.0)
+def blow(seed, g, hi=1.0, n=1):
+    """a zebra blowing through its lips and nostrils: softer and higher than a rhino's, the lips slapping at 23 Hz"""
+    out = []
+    for k in range(n):
+        a = g * 0.66 ** k; d = 0.3 * k; fl = 23.0 * hi
+        env = lambda t, a=a: a * min(1.0, t / 0.03) * math.exp(-max(0.0, t - 0.09) / 0.11) * min(1.0, (0.46 - t) / 0.08)
+        lips = lambda t: 1.0 - 0.75 * (0.5 - 0.5 * math.cos(2 * math.pi * fl * t)) ** 0.7 * min(1.0, t / 0.05)
+        out += [swept(seed + 10 * k, 0.46, 'bandpass', 0.9, lambda t: (900 + 900 * math.exp(-t / 0.07)) * hi, lambda t, e=env: 1.5 * e(t) * lips(t), d),
+                swept(seed + 10 * k + 1, 0.46, 'bandpass', 1.2, lambda t: 460 * hi, lambda t, e=env: 1.9 * e(t) * lips(t), d),
+                swept(seed + 10 * k + 2, 0.4, 'highpass', 0.7, lambda t: 3600, lambda t, a=a: 0.16 * a * min(1.0, t / 0.02) * math.exp(-t / 0.09) * min(1.0, (0.4 - t) / 0.06), d)]
+    return out
+def browse(seed, g, hi=1.0):
+    """grass torn off: the lips gathering it, the tear (two pulls), stalks snapping, then a grinding of teeth"""
+    rng = random.Random(seed); rag = [rng.uniform(0.25, 1.0) for _ in range(64)]
+    def rough(t): u = t * 85.0; k = min(int(u), 62); return rag[k] + (rag[k + 1] - rag[k]) * (u - k)
+    pull = lambda t: math.exp(-((t - 0.09) / 0.04) ** 2) + 0.8 * math.exp(-((t - 0.21) / 0.035) ** 2)
+    return [swept(seed + 1, 0.34, 'bandpass', 0.8, lambda t: (3300 + 5200 * t) * hi, lambda t: 1.0 * g * pull(t) * rough(t)), swept(seed + 2, 0.34, 'bandpass', 1.0, lambda t: 1250 * hi, lambda t: 0.4 * g * pull(t) * rough(t + 0.2)),
+            NO(seed + 3, 0.09, 'bandpass', 420 * hi, 260, 1.0, 0.7 * g, 0.42), swept(seed + 4, 0.12, 'bandpass', 0.9, lambda t: 2100 * hi, lambda t: 0.3 * g * math.sin(math.pi * min(1.0, t / 0.12)) * rough(t), 0.41)] + crackle(seed + 5, 0.22, 60.0, 0.5 * g, 0.05, 3800.0)
+def flesh(seed, g, hi=1.0, n=22):
+    """a shot into an animal: the slap on its hide, the dull thump of the big body behind it, the wet of it, drops flung off"""
+    rng = random.Random(seed); rag = [rng.uniform(0.2, 1.0) for _ in range(40)]
+    def rough(t): u = t * 110.0; k = min(int(u), 38); return rag[k] + (rag[k + 1] - rag[k]) * (u - k)
+    return [NO(seed + 1, 0.008, 'highpass', 2500 * hi, 1500, 0.7, 1.0 * g), NO(seed + 2, 0.055, 'bandpass', 1200 * hi, 480, 0.9, 3.4 * g), T('sine', 182 * hi, 56 * hi, 0.11, 0.85 * g), NO(seed + 3, 0.075, 'lowpass', 430 * hi, 120, 0.8, 1.7 * g),
+            swept(seed + 4, 0.22, 'bandpass', 2.4, lambda t: (400 + 950 * math.exp(-t / 0.045)) * hi, lambda t: 4.6 * g * min(1.0, t / 0.006) * math.exp(-t / 0.055) * rough(t) * min(1.0, (0.22 - t) / 0.04), 0.006),
+            bubbles(seed + 5, n, lambda r: 0.02 + 0.2 * r.random() ** 1.5, 0.9, 3.4, 0.55 * g)]
+ZEBRA = {
+    'zebra_step': lambda: hoof(9000, 0.3), 'zebra_step__1': lambda: hoof(9010, 0.29, 1.08), 'zebra_step__2': lambda: hoof(9020, 0.31, 0.93), 'zebra_step__3': lambda: hoof(9030, 0.29, 1.14),
+    'zebra_clop': lambda: clop(9040, 0.3), 'zebra_clop__1': lambda: clop(9044, 0.28, 1.07), 'zebra_clop__2': lambda: clop(9048, 0.31, 0.94), 'zebra_clop__3': lambda: clop(9052, 0.29, 1.13),
+    'zebra_fall': lambda: crumple(9060, 0.5),
+    'zebra_blow': lambda: blow(9120, 0.34), 'zebra_blow__1': lambda: blow(9150, 0.31, 1.1, 2), 'zebra_blow__2': lambda: blow(9180, 0.35, 0.92),
+    'zebra_browse': lambda: browse(9200, 0.3), 'zebra_browse__1': lambda: browse(9210, 0.28, 1.08), 'zebra_browse__2': lambda: browse(9220, 0.31, 0.93),
+    'beast_hit': lambda: flesh(9240, 0.56), 'beast_hit__1': lambda: flesh(9250, 0.54, 1.1), 'beast_hit__2': lambda: flesh(9260, 0.58, 0.9, 28), 'beast_hit__3': lambda: flesh(9270, 0.55, 1.03, 16),
+}
+SOUNDS.update(ZEBRA)
+# ---- stage 5-1's ten kinds (다음 버전, KitchenFoes: from the Velcro fruit to the pressure cooker king; seeds 9300-9999 and 10000-10399, each sound's noise
 # its own). The kitchen's things, each by what it is made of: hard plastic, sugar, crockery, pressed steel, eggshell, jelly, ice, thin glass
 def sung(dur, f, a, parts=((1.0, 1.0),), d=0.0):
     """a tone whose pitch f(t) and loudness a(t) follow the time, with overtones (ratio, loudness)"""
@@ -1666,30 +1719,30 @@ def takes(name, make, *hows):
     return {name if k == 0 else '%s__%d' % (name, k): (lambda h=h: make(*h)) for k, h in enumerate(hows)}
 KITCHEN_FOES = {}
 for _k, _s in enumerate(['plastic', 'wood', 'sugar', 'china', 'metal', 'shell', 'jelly', 'ice', 'glass', 'magnet', 'cloth']):   # every hit: a knock of what it is made of
-    KITCHEN_FOES.update(takes('toy_k_hit_' + _s, jolt, *[(9000 + 10 * _k + 3 * _j, {'metal': 0.62, 'china': 0.8, 'glass': 0.7, 'jelly': 0.56, 'cloth': 0.62, 'sugar': 0.85, 'ice': 0.8, 'shell': 1.0}.get(_s, 0.95), _s, _h) for _j, _h in enumerate((1.0, 0.92, 1.09))]))
-KITCHEN_FOES.update({**takes('toy_k_whoosh', rush, (9120, 0.34, 260, 1250, 1.2), (9122, 0.31, 300, 1400, 1.15), (9124, 0.37, 240, 1120, 1.25)),
-    **takes('toy_k_bonk', bonk, (9130, 0.75), (9132, 0.75, 0.9), (9134, 0.72, 1.12)), **takes('toy_k_boing', boing, (9140, 0.7, 520, 190, 0.34), (9142, 0.7, 470, 175, 0.38, 22.0)),
-    **takes('toy_k_sizzle', sizzle, (9150, 0.62), (9160, 0.6, 0.5), (9170, 0.62, 0.4)), **takes('toy_k_splat', splat, (9180, 0.8), (9186, 0.78, 1.12), (9192, 0.82, 0.9)),
-    **takes('toy_k_drip', drops, (9200, 0.5, ((0.0, 1.0, 720), (0.09, 0.6, 930))), (9204, 0.5, ((0.0, 0.9, 850), (0.07, 0.7, 640), (0.16, 0.4, 1050))), (9208, 0.5, ((0.0, 1.0, 610), (0.12, 0.5, 880)))),
+    KITCHEN_FOES.update(takes('toy_k_hit_' + _s, jolt, *[(10000 + 10 * _k + 3 * _j, {'metal': 0.62, 'china': 0.8, 'glass': 0.7, 'jelly': 0.56, 'cloth': 0.62, 'sugar': 0.85, 'ice': 0.8, 'shell': 1.0}.get(_s, 0.95), _s, _h) for _j, _h in enumerate((1.0, 0.92, 1.09))]))
+KITCHEN_FOES.update({**takes('toy_k_whoosh', rush, (10120, 0.34, 260, 1250, 1.2), (10122, 0.31, 300, 1400, 1.15), (10124, 0.37, 240, 1120, 1.25)),
+    **takes('toy_k_bonk', bonk, (10130, 0.75), (10132, 0.75, 0.9), (10134, 0.72, 1.12)), **takes('toy_k_boing', boing, (10140, 0.7, 520, 190, 0.34), (10142, 0.7, 470, 175, 0.38, 22.0)),
+    **takes('toy_k_sizzle', sizzle, (10150, 0.62), (10160, 0.6, 0.5), (10170, 0.62, 0.4)), **takes('toy_k_splat', splat, (10180, 0.8), (10186, 0.78, 1.12), (10192, 0.82, 0.9)),
+    **takes('toy_k_drip', drops, (10200, 0.5, ((0.0, 1.0, 720), (0.09, 0.6, 930))), (10204, 0.5, ((0.0, 0.9, 850), (0.07, 0.7, 640), (0.16, 0.4, 1050))), (10208, 0.5, ((0.0, 1.0, 610), (0.12, 0.5, 880)))),
     # a toy blown up from inside, or an arm drawn back: rubber stretching, air going in; tight at the end
     'toy_k_swell': lambda: [sung(0.95, lambda t: 170 * 3.1 ** (t / 0.95) * (1.0 + 0.03 * math.sin(2 * math.pi * (9 + 14 * t) * t)), lambda t: 0.34 * (0.25 + 0.75 * t / 0.95) * min(1.0, t / 0.05, (0.95 - t) / 0.03), ((1.0, 1.0), (2.0, 0.35), (3.0, 0.15))),
-                            swept(9210, 0.95, 'bandpass', 1.0, lambda t: 700 + 1500 * t, lambda t: 0.5 * (0.2 + 0.8 * t / 0.95) * min(1.0, t / 0.06, (0.95 - t) / 0.03))] + creak(26, 95, 0.9, 0.2, 0.03, ((720.0, 1.0, 0.004), (1650.0, 0.5, 0.002))),
+                            swept(10210, 0.95, 'bandpass', 1.0, lambda t: 700 + 1500 * t, lambda t: 0.5 * (0.2 + 0.8 * t / 0.95) * min(1.0, t / 0.06, (0.95 - t) / 0.03))] + creak(26, 95, 0.9, 0.2, 0.03, ((720.0, 1.0, 0.004), (1650.0, 0.5, 0.002))),
     # let go of from above: its weight, and what it is made of rattling in it
-    'toy_k_drop': lambda: thud(9220, 0.6, 120, 58, 0.16) + knock(9222, 0.7, of('plastic', 0.7)) + knock(9223, 0.35, of('plastic', 0.9), d=0.1) + knock(9224, 0.2, of('plastic', 1.0), d=0.17),
-    'toy_k_achoo': lambda: sneeze(9230, 0.62), 'toy_k_sniff': lambda: sniff(9236, 0.5) + sniff(9238, 0.62, 0.22, 0.2),
+    'toy_k_drop': lambda: thud(10220, 0.6, 120, 58, 0.16) + knock(10222, 0.7, of('plastic', 0.7)) + knock(10223, 0.35, of('plastic', 0.9), d=0.1) + knock(10224, 0.2, of('plastic', 1.0), d=0.17),
+    'toy_k_achoo': lambda: sneeze(10230, 0.62), 'toy_k_sniff': lambda: sniff(10236, 0.5) + sniff(10238, 0.62, 0.22, 0.2),
     # ---- 1 the Velcro fruit ----
-    **takes('toy_k_hop', lambda s, h: [T('sine', 250 * h, 470 * h, 0.05, 0.3), NO(s, 0.03, 'lowpass', 900, 260, 0.8, 0.8), NO(s + 1, 0.02, 'bandpass', 2300, 1700, 0.9, 0.16)], (9240, 1.0), (9242, 1.13), (9244, 0.89)),
+    **takes('toy_k_hop', lambda s, h: [T('sine', 250 * h, 470 * h, 0.05, 0.3), NO(s, 0.03, 'lowpass', 900, 260, 0.8, 0.8), NO(s + 1, 0.02, 'bandpass', 2300, 1700, 0.9, 0.16)], (10390, 1.0), (10302, 1.13), (10340, 0.89)),
     # wound up to ram: a rubber toy squeezed
-    'toy_k_squeak': lambda: [voice(0.24, lambda t: 720 + 760 * math.sin(math.pi * min(1.0, t / 0.26)) ** 1.4, fade(0.24, 0.01, 0.2, 0.1, 0.05), lambda t: [(1500.0, 420.0, 0.34), (3100.0, 500.0, 0.17)], 0.0, 0.5, 8000.0), NO(9246, 0.2, 'highpass', 4200, 3600, 0.8, 0.09)],
-    'toy_k_rip': lambda: velcro(9250, 0.36, 1.0, 1700, 3900, 420.0) + [T('sine', 260, 130, 0.05, 0.4, 0.345), NO(9253, 0.02, 'bandpass', 1500, 900, 0.9, 0.9, 0.345)],
+    'toy_k_squeak': lambda: [voice(0.24, lambda t: 720 + 760 * math.sin(math.pi * min(1.0, t / 0.26)) ** 1.4, fade(0.24, 0.01, 0.2, 0.1, 0.05), lambda t: [(1500.0, 420.0, 0.34), (3100.0, 500.0, 0.17)], 0.0, 0.5, 8000.0), NO(10246, 0.2, 'highpass', 4200, 3600, 0.8, 0.09)],
+    'toy_k_rip': lambda: velcro(10250, 0.36, 1.0, 1700, 3900, 420.0) + [T('sine', 260, 130, 0.05, 0.4, 0.345), NO(10253, 0.02, 'bandpass', 1500, 900, 0.9, 0.9, 0.345)],
     # its halves pressed together again: the clap of them, the hooks taking hold
-    'toy_k_stick': lambda: bonk(9256, 0.6, 1.15) + velcro(9260, 0.13, 0.75, 3600, 2200, 520.0, False),
+    'toy_k_stick': lambda: bonk(10256, 0.6, 1.15) + velcro(10260, 0.13, 0.75, 3600, 2200, 520.0, False),
     **takes('toy_k_slice', lambda s, h: [swept(s, 0.1, 'highpass', 0.8, lambda t: 2200 + 42000 * t, lambda t: 1.1 * min(1.0, t / 0.02) * math.exp(-max(0.0, t - 0.05) / 0.015) * min(1.0, (0.1 - t) / 0.01)), NO(s + 1, 0.05, 'bandpass', 1700 * h, 900, 0.9, 1.4, 0.075),
-        bubbles(s + 2, 40, lambda r: 0.08 + r.expovariate(1 / 0.05), 0.8, 3.5, 0.2)] + knock(s + 3, 0.6, of('wood', 0.75 * h), d=0.2) + knock(s + 4, 0.42, of('wood', 0.86 * h), d=0.27) + [NO(s + 5, 0.05, 'lowpass', 600, 180, 0.8, 0.8, 0.2)], (9264, 1.0), (9272, 1.1)),
+        bubbles(s + 2, 40, lambda r: 0.08 + r.expovariate(1 / 0.05), 0.8, 3.5, 0.2)] + knock(s + 3, 0.6, of('wood', 0.75 * h), d=0.2) + knock(s + 4, 0.42, of('wood', 0.86 * h), d=0.27) + [NO(s + 5, 0.05, 'lowpass', 600, 180, 0.8, 0.8, 0.2)], (10264, 1.0), (10272, 1.1)),
     # ---- 2 the candy dispenser ----
-    **takes('toy_k_candy_load', lambda s, h: knock(s, 0.75, of('sugar', 0.8 * h)) + knock(s + 1, 0.55, of('plastic', 1.2 * h), d=0.018) + knock(s + 2, 0.25, of('sugar', 0.9 * h), d=0.06), (9280, 1.0), (9284, 1.12), (9288, 0.93)),
+    **takes('toy_k_candy_load', lambda s, h: knock(s, 0.75, of('sugar', 0.8 * h)) + knock(s + 1, 0.55, of('plastic', 1.2 * h), d=0.018) + knock(s + 2, 0.25, of('sugar', 0.9 * h), d=0.06), (10280, 1.0), (10284, 1.12), (10288, 0.93)),
     # its head tips back on its spring to fire: a ratchet of four teeth, the catch
-    'toy_k_candy_cock': lambda: [x for k in range(4) for x in knock(9292 + k, 0.45 + 0.1 * k, of('plastic', 1.25 + 0.08 * k), d=0.055 * k)] + knock(9297, 0.95, of('plastic', 0.85), d=0.25) + [T('sine', 640, 820, 0.2, 0.14, 0.26)],
+    'toy_k_candy_cock': lambda: [x for k in range(4) for x in knock(10292 + k, 0.45 + 0.1 * k, of('plastic', 1.25 + 0.08 * k), d=0.055 * k)] + knock(10297, 0.95, of('plastic', 0.85), d=0.25) + [T('sine', 640, 820, 0.2, 0.14, 0.26)],
     **takes('toy_k_candy', lambda s, h: [T('sine', 720 * h, 260 * h, 0.055, 0.85), NO(s, 0.012, 'bandpass', 2600 * h, 1500, 1.0, 1.1), NO(s + 1, 0.07, 'highpass', 3600, 2600, 0.7, 0.18, 0.006), struck(1.0, [(1450.0 * h, 1.0, 0.012), (2900.0 * h, 0.4, 0.006)], 0.06, 0.22, 0.004, 0.0006)],
         (9300, 1.0), (9302, 1.08), (9304, 0.93)),
     # its tube splits and what was in it goes all over
