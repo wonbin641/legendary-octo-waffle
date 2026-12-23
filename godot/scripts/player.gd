@@ -162,7 +162,7 @@ var jet_last_tap := -9.0
 var in_up := false
 var in_down := false
 
-## (다음 버전, the owner's: "주인공이속10프로 회피율50프로") 바람걸음, what stage 6 finished as the elf leaves the 주인공 (Law.REWARD): a
+## ((다음 버전), the owner's: "주인공이속10프로 회피율50프로") 바람걸음, what stage 6 finished as the elf leaves the 주인공 (Law.REWARD): a
 ## tenth faster on their feet (update), and of what is thrown at them half is slipped: one throw of the coin to each attack
 ## (a round, a cut, a bite, a charge, a blast of theirs) as it lands, and a slipped one does nothing at all: no harm, none of
 ## what comes with it (a wound, a stun, a shove, a poison), the helmet and the vest unspent. Not for what is nobody's attack: a

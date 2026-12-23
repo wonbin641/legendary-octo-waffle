@@ -690,6 +690,7 @@ func _law_check() -> void:
 	ui.open_sub("settings"); await wait.call(0.3); var says: bool = _has_words(ui.screens.settings, "천리안 조준경으로 보는 중 · + - 버튼 확대·축소 (누르고 있으면 계속)") or ui.screens.settings.find_children("*", "Label", true, false).any(func(l): return (l as Label).text.begins_with("천리안 조준경으로 보는 중 · + -"))
 	check("the elf's scope on the phone: in 총기 커스텀 its button tapped asks first, 이 총에 달기 tapped there sets it on and the button is gone; nothing off the screen, squeezed, smaller than a finger or on another; the settings say how a finger turns it",
 		big.y >= 44.0 and issues.is_empty() and asked == ["dlg", "AR-7 돌격소총에 달까요?", "", "custom", "rifle", null] and says, [big, issues, asked, says])
+	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED   # (nothing here looks at the world itself: undrawn, the waits, by the game's own time, are as long as they say)
 	Store.save.loadout = ["rifle", "pistol", null, null, null, null, null]; main.command("touch"); main.command("start 1"); main.player.invuln = 1e9; await game_.call(0.8); await _tap(Vector2(450, 200)); await game_.call(0.3)
 	if G.cur != "rifle": G.switch_to("rifle"); await game_.call(0.8)
 	var before: Array = main._touch_buttons().keys(); await _tap(main._touch_buttons().ads[0]); await game_.call(0.8)
@@ -699,4 +700,4 @@ func _law_check() -> void:
 	await _tap(main._touch_buttons().ads[0]); await game_.call(0.7); var after: Array = [lens.on, main._touch_buttons().keys() == before]
 	check("...in a fight 조준 tapped looks through it, and ＋ and － are there beside the arrows (a finger's size, on the screen and clear of every other button and the arrows): a tap a notch in or out, held on it goes on till it is lifted; gone once 조준 is tapped again",
 		with == ["zin", "zout"] and clash.is_empty() and look == [true, "×4.0", true, "×5.0", "×4.0", true, true, "rifle"] and after == [false, true], [with, clash, look, held, after])
-	main.to_menu(); Store.save = keep; Store.persist(); main.apply_settings(); await _frames(2)
+	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; main.to_menu(); Store.save = keep; Store.persist(); main.apply_settings(); await _frames(2)
