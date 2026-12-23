@@ -19,9 +19,9 @@ CAP = 480_000   # bytes in one part file at most: about 133k tokens by the estim
 # each part: its file name after partNN_, its title after "N · ", what it holds (for the reviewer), its files. The numbers come from the order
 PARTS = [
     ('platform_build_save_audio', '플랫폼·빌드·저장·소리',
-     '세 버전(웹·다운로드·앱)이 갈리는 곳: 프로젝트와 내보내기 설정, 빌드 스크립트 넷과 마이작 페이지의 틀(myzak.html). 그리고 설정·저장(Store), 계정(Cloud와 server/의 계정 서버; 1.86.0부터 코인 상점 server/src/shop.js: 토스페이먼츠 결제와 산 코인), 저장 코드, 상점 규칙, 총 수치, 효과음(Snd, 웹판의 WEB_MIX 포함)과 배경 음악(Music: 스테이지 1의 테마곡, 스테이지 5의 행진곡, 종족 전투와 6-2의 음악).',
+     '세 버전(웹·다운로드·앱)이 갈리는 곳: 프로젝트와 내보내기 설정, 빌드 스크립트 넷과 마이작 페이지의 틀(myzak.html), 새 버전마다 GitHub의 컴퓨터가 설치 파일과 마이작 ZIP을 만들어 릴리스에 올리는 스크립트와 그 자동 작업(release.sh, release.yml; 1.100.1). 그리고 설정·저장(Store), 계정(Cloud와 server/의 계정 서버; 1.86.0부터 코인 상점 server/src/shop.js: 토스페이먼츠 결제와 산 코인), 저장 코드, 상점 규칙, 총 수치, 효과음(Snd, 웹판의 WEB_MIX 포함)과 배경 음악(Music: 스테이지 1의 테마곡, 스테이지 5의 행진곡, 종족 전투와 6-2의 음악).',
      ['godot/project.godot', 'godot/export_presets.cfg', 'godot/main.tscn', 'tools/build_godot.sh', 'tools/myzak.html', 'tools/build_windows.sh', 'tools/windows_installer.nsi',
-      'tools/build_android.sh', 'server/src/index.js', 'server/src/shop.js', 'server/schema.sql', 'server/wrangler.toml', S + 'store.gd', S + 'cloud.gd', S + 'savecode.gd', S + 'meta.gd', S + 'weapons.gd', S + 'custom.gd', S + 'snd.gd', S + 'music.gd']),
+      'tools/build_android.sh', 'tools/release/release.sh', '.github/workflows/release.yml', 'server/src/index.js', 'server/src/shop.js', 'server/schema.sql', 'server/wrangler.toml', S + 'store.gd', S + 'cloud.gd', S + 'savecode.gd', S + 'meta.gd', S + 'weapons.gd', S + 'custom.gd', S + 'snd.gd', S + 'music.gd']),
     ('loop_combat', '게임 루프와 전투',
      '화면 상태·입력·터치·프레임(main.gd, 앱판의 뒤로 버튼과 안전 영역 포함), 게임패드(pad.gd), 스테이지 진행과 처치·돈·결과(game.gd), 플레이어, 총, 날아가는 것, 전리품, 충돌과 길 찾기, 3D 뷰포트, 보스 상자에서 나온 새 총과 6-A의 전리품을 크게 보여 주는 카드(reward.gd), 스크립트 오류를 지켜보는 errorwatch.gd(1.74.0).',
      [S + 'main.gd', S + 'pad.gd', S + 'game.gd', S + 'player.gd', S + 'guns.gd', S + 'proj.gd', S + 'loot.gd', S + 'phys.gd', S + 'picture.gd', S + 'reward.gd', S + 'errorwatch.gd']),
@@ -90,8 +90,8 @@ EXTRA = ['godot/README.md', 'godot/REVIEW.md', 'godot/BUGS.md', 'godot/AUDIO.md'
          'godot/tests/final/final.tscn', 'godot/tests/final/final_aim.tscn', 'godot/tests/final/final_touch.tscn', 'godot/tests/living_bots.tscn', 'godot/tests/room_light_bake.tscn', 'godot/tests/final/README.md', 'godot/tests/final/ledger.json',
          'godot/tests/reference_stage1.json', 'godot/tests/balance_overrides.json', 'server/README.md', 'server/package.json']   # in the zip only
 WATCH = ['godot/scripts/*.gd', 'godot/scripts/living/*.gd', 'godot/tests/*', 'godot/tests/final/*', 'tools/*', 'server/src/*', 'server/test/*']   # every file here is in PARTS, EXTRA or SKIP
-SKIP = ['tools/make_review_bundle.py', 'tools/chat_list.py', 'tools/build.sh', 'tools/build_app.sh', 'tools/build_site.sh', 'tools/subset_fonts.py']   # this script; the session's list of the owner's messages (no game in it, 1.78.1); the browser game's (src/): its build, its old app (android/) and that app's font cutter, its Pages site
-LANG = {'.gd': 'gdscript', '.py': 'python', '.js': 'javascript', '.mjs': 'javascript', '.sql': 'sql', '.toml': 'toml', '.sh': 'bash', '.nsi': 'nsis', '.cfg': 'ini', '.godot': 'ini', '.tscn': 'ini', '.md': 'markdown', '.json': 'json', '.html': 'html'}
+SKIP = ['tools/windows_icon.ico', 'tools/make_review_bundle.py', 'tools/chat_list.py', 'tools/build.sh', 'tools/build_app.sh', 'tools/build_site.sh', 'tools/subset_fonts.py']   # this script; the session's list of the owner's messages (no game in it, 1.78.1); the browser game's (src/): its build, its old app (android/) and that app's font cutter, its Pages site
+LANG = {'.gd': 'gdscript', '.py': 'python', '.js': 'javascript', '.mjs': 'javascript', '.sql': 'sql', '.toml': 'toml', '.sh': 'bash', '.nsi': 'nsis', '.cfg': 'ini', '.godot': 'ini', '.tscn': 'ini', '.md': 'markdown', '.json': 'json', '.html': 'html', '.yml': 'yaml'}
 DECL = re.compile(r'(static func|func|class) ')
 
 @functools.lru_cache(maxsize=None)

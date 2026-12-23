@@ -1,0 +1,3 @@
+# 1.100.1
+d653cb271dc78c81c5696cccd026e44bb5cd66bd0532c24a066afb93aacd5450  build/windows/Yarr07-Setup.exe
+ff9cd7bacac6bfd2d68bc0dd714a17b143bd8cc38e540f7ab2ffc2f2eff5e993  build/Yarr07-myzak.zip

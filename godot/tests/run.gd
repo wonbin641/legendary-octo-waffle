@@ -31,7 +31,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "law"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "law"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -218,6 +218,7 @@ func _only(names: String) -> void:
 			"blood": _blood199()   # (what the animals bleed)
 			"drone": await _drone_a()   # (stage 4's 드론 A)
 			"elder": await _elder()   # (stage 1's old man)
+			"release": _release_links()   # (where the installer and the myzak ZIP are)
 			"law": await _law()   # (stage 6's law)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
@@ -5670,6 +5671,7 @@ func _ready() -> void:
 	_sky_back()   # (1.99.1: the sky behind everything, and 3-1's hills)
 	await _drone_a()   # (1.100.0: stage 4's 드론 A, in stages 4-1 and 4-2 of its own)
 	await _elder()   # (1.100.0: stage 1's old man, 24 of the hundred, in a stage 1 of its own)
+	_release_links()   # (1.100.1: the installer and the myzak ZIP on GitHub's releases)
 	await _law()   # ((다음 버전): stage 6's law, one people to the end; its rules, its battles, its screens, on a docks of its own)
 	_finish()
 
@@ -6879,7 +6881,7 @@ func _menu_links() -> void:
 	var opened := []; au.opener = func(u: String) -> void: opened.push_back(u)
 	var web: Array = Ui.menu_links(true); var app: Array = Ui.menu_links(false)
 	var lists_ok: bool = web.size() == 2 and str(web[0][2]) == Ui.LINK_WINDOWS and str(web[1][2]) == Ui.LINK_POST and app.size() == 1 and str(app[0][2]) == Ui.LINK_POST
-	var addr_ok := Ui.LINK_POST == "https://www.fmkorea.com/10589972531" and Ui.LINK_WINDOWS == "https://wonbin641.github.io/legendary-octo-waffle/download/Yarr07-Setup.exe"
+	var addr_ok := Ui.LINK_POST == "https://www.fmkorea.com/10589972531" and Ui.LINK_WINDOWS == "https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07-Setup.exe"   # (1.100.1, the owner's word: the installer went from the repository to GitHub's releases)
 	au.show_screen("menu"); au.size = Vector2(1280, 720); au._layout_menu()
 	var top: Array = au.strip_links
 	var top_ok: bool = top.size() == 1 and str((top[0] as Button).get_meta("url")) == Ui.LINK_POST and (top[0] as Button).is_visible_in_tree() and (top[0] as Button).text.contains("에펨코리아")
@@ -12330,7 +12332,7 @@ func _ultra() -> void:
 	var u_style: bool = S.get("ultra", false) and S.mood == "snow" and S.exposure == 1.18 and S.density == 0.0152 \
 		and S.ao == [0.92, 1.4, 48.0, 50.0, 0.85] and S.post == {"threshold": 0.68, "knee": 0.18, "strength": 0.62, "vig": 0.52, "sat": 1.12, "split": 1.0, "curve": 0.18}
 	var gr := Grade.new(); add_child(gr); gr.tune(S); var gr1: Dictionary = gr._tuned.duplicate(); gr.tune(World.BROWSER_DOCKS[5]); var gr5: Dictionary = gr._tuned.duplicate(); gr.queue_free()
-	check("stage 1's style is the owner's file's snowy night (its fog, exposure 1.18, occlusion and finishing pass with its split toning and curve); the browser game's docks have its own night's finishing pass",
+	final_check("stage 1's style is the owner's file's snowy night (its fog, exposure 1.18, occlusion and finishing pass with its split toning and curve); the browser game's docks have its own night's finishing pass",
 		u_style and gr1 == S.post and gr5 == {"threshold": 0.76, "knee": 0.14, "strength": 0.55, "vig": 0.6, "sat": 1.07}, [gr1, gr5])
 	# (1.83.0) the three docks' moods, number for number as the owner's file has them (read from the file itself)
 	var fm := _file_moods(); var S6: Dictionary = World.STAGE_STYLE[6]; var S5: Dictionary = World.STAGE_STYLE[5]
@@ -12397,12 +12399,12 @@ func _ultra() -> void:
 		grp.call(func(n: Node): return n is MultiMeshInstance3D and n.material_override is ShaderMaterial and (n.material_override as ShaderMaterial).shader.code == YardUltra.JERSEY_SHADER).size(),
 		w._air.size(), w.group.find_child("UltraCones", false, false) != null]
 	World.browser_docks = false; w.build_stage(1); var again := w.ultra == u and u.root.visible and w._ultra_on
-	check("stage 1 draws as the owner's file, built the first time it is played and kept: its own night (the browser game's hidden) and sky, ten lamp lights with the file's falloff, the occlusion multiplied into what shows; the browser game's docks (1-2 as it drew them) have its night, sky and six lamps back",
+	final_check("stage 1 draws as the owner's file, built the first time it is played and kept: its own night (the browser game's hidden) and sky, ten lamp lights with the file's falloff, the occlusion multiplied into what shows; the browser game's docks (1-2 as it drew them) have its night, sky and six lamps back",
 		seen1 == [true, true, false, true, 1.0] and lit1 == [YardUltra.LIGHTS, YardUltra.LIGHTS, true] and seen5 == [false, false, true, true, 0.0] and lit5 == [6, true] and again, [seen1, lit1, seen5, lit5, again])
 	final_check("stage 1's occlusion is the file's (radius 0.92, intensity 1.4, reach 48 m and 50 px, strength 0.85), worked out at half the window's size even where the picture is drawn at twice it (the file's pixel ratio is the screen's at most); elsewhere at half the picture's own",
 		ao_t == [0.92, 1.4, 48.0, 50.0, 0.85] and ao1 == win and ao5 == pc.render_size() and pc.render_size() == win * 2, [ao_t, ao1, ao5, win, pc.render_size()])
-	check("stage 1's see-through things are told the occlusion's strength while it is on (0 when off, and 0 on the browser game's docks)", is_equal_approx(am_on, 0.85) and am_off == 0.0 and am5 == 0.0, [am_on, am_off, am5])
-	check("stage 1 is made of the file's things: the snowy ground with its bump, barriers of the file's own concrete material, container sides with bump and roughness maps, the stenciled 07, two layers of snow (1,100 and 1,500 flakes), cones and pools of lamplight; the browser game's docks keep its own",
+	final_check("stage 1's see-through things are told the occlusion's strength while it is on (0 when off, and 0 on the browser game's docks)", is_equal_approx(am_on, 0.85) and am_off == 0.0 and am5 == 0.0, [am_on, am_off, am5])
+	final_check("stage 1 is made of the file's things: the snowy ground with its bump, barriers of the file's own concrete material, container sides with bump and roughness maps, the stenciled 07, two layers of snow (1,100 and 1,500 flakes), cones and pools of lamplight; the browser game's docks keep its own",
 		made1 == [true, 1, true, true, [1100, 1500], true, true] and made5 == [true, 0, 0, false], [made1, made5])
 	# the barrier as the file's: its concrete picture held at its edges (only its bump repeats), its texture coordinates as
 	# three.js's ExtrudeGeometry gives them and three.js reads a picture (turned upside down as it takes it in)
@@ -12438,7 +12440,7 @@ func _ultra() -> void:
 	for st: int in [6, 5]:
 		World.browser_docks = true; w.build_stage(st); var was: Array = lay.call(); World.browser_docks = false; w.build_stage(st)
 		lay_same.push_back([st, was[0].size(), was[1].size(), was == lay.call()])
-	check("1-1 and 1-2 are laid out as before (1.83.0): the same colliders, crates, spawn points, navigation and start in the owner's file's moods as in the browser game's look",
+	final_check("1-1 and 1-2 are laid out as before (1.83.0): the same colliders, crates, spawn points, navigation and start in the owner's file's moods as in the browser game's look",
 		lay_same.all(func(x: Array): return x[1] > 100 and x[2] == 40 and x[3]), lay_same)
 	# 1-1 and 1-2 on the plain night (1.85.0; at dawn and after the rain from 1.83.0): drawn as stage 1 is, in their mood
 	var look := {}
@@ -12493,7 +12495,7 @@ func _ultra() -> void:
 	mo.free()
 	# the 07 over the ground it lies on
 	var fp_s := Gfx.fplus; Gfx.fplus = true; var st_snow := YardUltra.stencil(true) as ShaderMaterial; var st_wet := YardUltra.stencil(false) as ShaderMaterial; Gfx.fplus = fp_s
-	check("the 07's paint is mixed over the ground it lies on, as that ground's own picture there (1.83.0): the snow's, 16 times across, on stage 1; the wet asphalt's, 22 times, on 1-1 and 1-2",
+	final_check("the 07's paint is mixed over the ground it lies on, as that ground's own picture there (1.83.0): the snow's, 16 times across, on stage 1; the wet asphalt's, 22 times, on 1-1 and 1-2",
 		st_snow != null and st_wet != null and st_snow.get_shader_parameter("ground") == YardUltra.tex("snow_color.webp") and st_snow.get_shader_parameter("ground_rep") == 16.0
 		and st_wet.get_shader_parameter("ground") == YardUltra.tex("asphalt_color.webp") and st_wet.get_shader_parameter("ground_rep") == 22.0)
 	World.browser_docks = false; w.queue_free(); pc.queue_free(); cam.queue_free()
@@ -14487,7 +14489,7 @@ func _lf_spintop(C: Dictionary) -> void:
 	var cl := [float(e.k.spin), float(e2.k.spin), float(e.k.clash_t), e.vel.x < -1.0 and e2.vel.x > 1.0]
 	KsSpintop.tops_tick(T, LF_DT)
 	cl.push_back(float(e.k.spin)); cl.push_back(float(e2.k.spin))
-	check("the battle top (L-25, L-22): S runs down 1.2 a second in the fight; below 35 it goes to the stadium's bowl, over the rim, and spins up there 12 a second (10.8 with the fight's 1.2) till 95; on its ring at S 35 or more a round takes x0.15 and glances off a mirror's way, the same for the same shot whatever the effects' dice; from above its sticker x2, from the side its ring's edge; under 35 x1.6; each point costs S (a water hit 8 more); its dash on a downbeat after its gold line (0.75 bar at least), off within a frame of it, 30 to you; two meeting both lose 10 and fly apart, once",
+	final_check("the battle top (L-25, L-22): S runs down 1.2 a second in the fight; below 35 it goes to the stadium's bowl, over the rim, and spins up there 12 a second (10.8 with the fight's 1.2) till 95; on its ring at S 35 or more a round takes x0.15 and glances off a mirror's way, the same for the same shot whatever the effects' dice; from above its sticker x2, from the side its ring's edge; under 35 x1.6; each point costs S (a water hit 8 more); its dash on a downbeat after its gold line (0.75 bar at least), off within a frame of it, 30 to you; two meeting both lose 10 and fly apart, once",
 		absf(decay - 6.0) < 0.001 and str(bowl.verb) == "fuel" and float(bowl.in_t) >= 0.0 and float(bowl.in_t) < 6.0 and absf(float(bowl.gain) - 10.8) < 0.001
 		and float(bowl.full_s) >= KsSpintop.S_FULL and float(bowl.full_s) < KsSpintop.S_FULL + 0.2
 		and hits_ok and parts_hit == ["ring", "sticker"] and gl_ok and dash_ok
@@ -17955,6 +17957,18 @@ func _elder_gone(gm: Game, en: Enemies) -> void:
 	for i in 3: await get_tree().process_frame
 	var left: int = refs.filter(func(q: Array) -> bool: return q.any(func(x: WeakRef) -> bool: return x.get_ref() != null)).size()
 	check(ELDER + "the stage begun again, the 24 of before are gone from memory, body and all", refs.size() == 24 and left == 0, [refs.size(), left])
+
+# ---------------- the installer and the myzak ZIP on GitHub's releases (1.100.1) ----------------
+## The owner's word after 1.100.0: the two files go to GitHub's releases in place of the repository. The menu's link and the pages at
+## the two old addresses (the menus of older copies and old posts still call those) lead to the newest release's own files
+func _release_links() -> void:
+	const NEW := "https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/"
+	var root: String = ProjectSettings.globalize_path("res://").path_join("..").simplify_path(); var said := {}
+	for f: String in ["Yarr07-Setup.exe", "Yarr07-myzak.zip"]:
+		var page: String = FileAccess.get_file_as_string(root.path_join("download/%s/index.html" % f)); var u: String = NEW + f
+		said[f] = [page.contains("http-equiv=\"refresh\" content=\"0; url=%s\"" % u), page.contains("<a class=\"main\" href=\"%s\">" % u), page.contains("href=\"../../godot-web/\""), page.count("https://") == page.count(u)]
+	check("the Windows installer and the myzak ZIP are on GitHub's releases: the menu's link asks for the newest one, and the pages at the two old addresses lead on there by themselves, with a button for it and the web version beside it",
+		Ui.LINK_WINDOWS == NEW + "Yarr07-Setup.exe" and said.values().all(func(a): return (a as Array).all(func(b): return b)), [Ui.LINK_WINDOWS, said])
 
 # ---------------- stage 6's law ((다음 버전), C-ㄷ-1: the owner's words are in scripts/law.gd) ----------------
 ## Before the first sortie of stage 6 one of the four peoples is sworn to, and every stage of 6 is fought to the end as that

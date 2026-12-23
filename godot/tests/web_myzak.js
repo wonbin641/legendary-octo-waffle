@@ -1,5 +1,5 @@
 // The Myzak (마이작) build (run after tools/build_godot.sh): node godot/tests/web_myzak.js [folder for pictures]
-// The ZIP as it is uploaded (download/Yarr07-myzak.zip): within Myzak's limits (a ZIP up to 100 MB, 300 MB unpacked,
+// The ZIP as it is uploaded (build/Yarr07-myzak.zip; GitHub's releases hold the same file since 1.100.1): within Myzak's limits (a ZIP up to 100 MB, 300 MB unpacked,
 // 2,000 files, no installers), index.html at its top and nothing called by a path from a site's root. Then unpacked and
 // served as a site would, from a folder under its root on an origin of its own (.wasm as plain bytes, no special
 // headers), and started in a frame on another site's page: it starts with no page errors and asks for nothing outside
@@ -10,7 +10,7 @@
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..', '..');
-const ZIP = path.join(ROOT, 'download', 'Yarr07-myzak.zip');
+const ZIP = path.join(ROOT, 'build', 'Yarr07-myzak.zip');
 const SHOTS = process.argv[2] || '';
 let fails = 0;
 const { Ledger } = require('./ledger.js');

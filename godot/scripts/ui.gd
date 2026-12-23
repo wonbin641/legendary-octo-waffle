@@ -118,7 +118,7 @@ func btn(text: String, kind := "ghost", cb: Callable = Callable()) -> Button:   
 
 ## the pages the menu links to: on the web the Windows version's installer, and in every build (the web, the Windows
 ## and Linux versions, the Android app) the game's post on FM Korea. [label, short label, address]
-const LINK_WINDOWS := "https://wonbin641.github.io/legendary-octo-waffle/download/Yarr07-Setup.exe"
+const LINK_WINDOWS := "https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07-Setup.exe"   # (GitHub's releases: the newest version's; until 1.100.1 the repository's download/)
 const LINK_POST := "https://www.fmkorea.com/10589972531"
 static func menu_links(web: bool) -> Array:
 	var l: Array = []
