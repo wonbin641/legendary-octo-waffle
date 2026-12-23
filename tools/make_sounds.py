@@ -1525,6 +1525,59 @@ RHINO = {
     'rhino_fall': lambda: topple(8940, 0.55),
 }
 SOUNDS.update(RHINO)
+# ---- stage 3's zebra (1.99.0, ZebraArt), after the owner's two films (C-9): on the savanna its hoof is a dull thump more
+# than a clack (measured in the film of it ridden at a walk: 35 % of each beat between 100 and 200 Hz, 14 % under that, the
+# dry grit under the hoof 17 % above 2.2 kHz, little between); in the film of it grazing the grass tears at 3.5 to 6 kHz.
+# Only on the laboratory's hard floor does the hoof ring. And a shot going into an animal, any of them (Blood, 1.99.0) ----
+def hoof(seed, g, hi=1.0):
+    """a zebra's hoof coming down on dry ground: the thump, the hollow of the hoof under it, grit ground against the earth"""
+    return [T('sine', 178 * hi, 98 * hi, 0.085, 1.0 * g), T('sine', 112 * hi, 66 * hi, 0.11, 0.5 * g), NO(seed, 0.05, 'lowpass', 620 * hi, 180, 0.8, 1.9 * g),
+            struck(1.0, [(270 * hi, 1.0, 0.018), (560 * hi, 0.4, 0.009), (1190 * hi, 0.16, 0.004)], 0.07, 0.4 * g, 0.0, 0.001),
+            swept(seed + 1, 0.13, 'bandpass', 0.7, lambda t: (4600 - 9000 * t) * hi, lambda t: 0.62 * g * min(1.0, t / 0.008) * math.exp(-t / 0.028) * min(1.0, (0.13 - t) / 0.03), 0.006)] + crackle(seed + 2, 0.1, 95.0, 0.34 * g, 0.012, 3400.0)
+def clop(seed, g, hi=1.0):
+    """a hoof on a hard floor: the click, the horn's hollow ring, the floor under it"""
+    return [NO(seed, 0.004, 'highpass', 3300, 2200, 0.7, 1.2 * g), struck(1.0, [(640 * hi, 1.0, 0.017), (1180 * hi, 0.8, 0.011), (1990 * hi, 0.42, 0.006), (3300 * hi, 0.2, 0.003)], 0.11, 0.85 * g, 0.0, 0.0006),
+            T('sine', 215 * hi, 140 * hi, 0.055, 0.55 * g), NO(seed + 1, 0.03, 'bandpass', 1450 * hi, 850, 1.0, 0.7 * g)]
+def crumple(seed, g):
+    """a zebra going down on its side: shoulder and ribs, then the hips and the head, the legs knocking the ground, dry grass"""
+    out = [T('sine', 98, 44, 0.42, 0.8 * g), NO(seed, 0.38, 'lowpass', 820, 100, 0.8, 2.9 * g), NO(seed + 1, 0.13, 'bandpass', 640, 260, 0.8, 2.2 * g),
+           T('sine', 86, 46, 0.28, 0.45 * g, 0.13), NO(seed + 2, 0.24, 'lowpass', 700, 120, 0.8, 1.9 * g, 0.13), NO(seed + 3, 0.1, 'bandpass', 600, 270, 0.9, 1.3 * g, 0.25), T('sine', 104, 60, 0.14, 0.3 * g, 0.25),
+           swept(seed + 4, 0.6, 'bandpass', 0.7, lambda t: 3600 - 1500 * t, lambda t: 0.4 * g * min(1.0, t / 0.07) * math.exp(-t / 0.2) * min(1.0, (0.6 - t) / 0.1), 0.04)]
+    return out + hoof(seed + 10, 0.34 * g, 1.1)[:4] + [(d + w, l) for w, h in ((0.2, 1.05), (0.33, 0.9)) for d, l in hoof(seed + 20 + int(w * 100), 0.36 * g, h)[:4]] + crackle(seed + 6, 0.5, 46.0, 0.2 * g, 0.12, 3000.0)
+def blow(seed, g, hi=1.0, n=1):
+    """a zebra blowing through its lips and nostrils: softer and higher than a rhino's, the lips slapping at 23 Hz"""
+    out = []
+    for k in range(n):
+        a = g * 0.66 ** k; d = 0.3 * k; fl = 23.0 * hi
+        env = lambda t, a=a: a * min(1.0, t / 0.03) * math.exp(-max(0.0, t - 0.09) / 0.11) * min(1.0, (0.46 - t) / 0.08)
+        lips = lambda t: 1.0 - 0.75 * (0.5 - 0.5 * math.cos(2 * math.pi * fl * t)) ** 0.7 * min(1.0, t / 0.05)
+        out += [swept(seed + 10 * k, 0.46, 'bandpass', 0.9, lambda t: (900 + 900 * math.exp(-t / 0.07)) * hi, lambda t, e=env: 1.5 * e(t) * lips(t), d),
+                swept(seed + 10 * k + 1, 0.46, 'bandpass', 1.2, lambda t: 460 * hi, lambda t, e=env: 1.9 * e(t) * lips(t), d),
+                swept(seed + 10 * k + 2, 0.4, 'highpass', 0.7, lambda t: 3600, lambda t, a=a: 0.16 * a * min(1.0, t / 0.02) * math.exp(-t / 0.09) * min(1.0, (0.4 - t) / 0.06), d)]
+    return out
+def browse(seed, g, hi=1.0):
+    """grass torn off: the lips gathering it, the tear (two pulls), stalks snapping, then a grinding of teeth"""
+    rng = random.Random(seed); rag = [rng.uniform(0.25, 1.0) for _ in range(64)]
+    def rough(t): u = t * 85.0; k = min(int(u), 62); return rag[k] + (rag[k + 1] - rag[k]) * (u - k)
+    pull = lambda t: math.exp(-((t - 0.09) / 0.04) ** 2) + 0.8 * math.exp(-((t - 0.21) / 0.035) ** 2)
+    return [swept(seed + 1, 0.34, 'bandpass', 0.8, lambda t: (3300 + 5200 * t) * hi, lambda t: 1.0 * g * pull(t) * rough(t)), swept(seed + 2, 0.34, 'bandpass', 1.0, lambda t: 1250 * hi, lambda t: 0.4 * g * pull(t) * rough(t + 0.2)),
+            NO(seed + 3, 0.09, 'bandpass', 420 * hi, 260, 1.0, 0.7 * g, 0.42), swept(seed + 4, 0.12, 'bandpass', 0.9, lambda t: 2100 * hi, lambda t: 0.3 * g * math.sin(math.pi * min(1.0, t / 0.12)) * rough(t), 0.41)] + crackle(seed + 5, 0.22, 60.0, 0.5 * g, 0.05, 3800.0)
+def flesh(seed, g, hi=1.0, n=22):
+    """a shot into an animal: the slap on its hide, the dull thump of the big body behind it, the wet of it, drops flung off"""
+    rng = random.Random(seed); rag = [rng.uniform(0.2, 1.0) for _ in range(40)]
+    def rough(t): u = t * 110.0; k = min(int(u), 38); return rag[k] + (rag[k + 1] - rag[k]) * (u - k)
+    return [NO(seed + 1, 0.008, 'highpass', 2500 * hi, 1500, 0.7, 1.0 * g), NO(seed + 2, 0.055, 'bandpass', 1200 * hi, 480, 0.9, 3.4 * g), T('sine', 182 * hi, 56 * hi, 0.11, 0.85 * g), NO(seed + 3, 0.075, 'lowpass', 430 * hi, 120, 0.8, 1.7 * g),
+            swept(seed + 4, 0.22, 'bandpass', 2.4, lambda t: (400 + 950 * math.exp(-t / 0.045)) * hi, lambda t: 4.6 * g * min(1.0, t / 0.006) * math.exp(-t / 0.055) * rough(t) * min(1.0, (0.22 - t) / 0.04), 0.006),
+            bubbles(seed + 5, n, lambda r: 0.02 + 0.2 * r.random() ** 1.5, 0.9, 3.4, 0.55 * g)]
+ZEBRA = {
+    'zebra_step': lambda: hoof(9000, 0.3), 'zebra_step__1': lambda: hoof(9010, 0.29, 1.08), 'zebra_step__2': lambda: hoof(9020, 0.31, 0.93), 'zebra_step__3': lambda: hoof(9030, 0.29, 1.14),
+    'zebra_clop': lambda: clop(9040, 0.3), 'zebra_clop__1': lambda: clop(9044, 0.28, 1.07), 'zebra_clop__2': lambda: clop(9048, 0.31, 0.94), 'zebra_clop__3': lambda: clop(9052, 0.29, 1.13),
+    'zebra_fall': lambda: crumple(9060, 0.5),
+    'zebra_blow': lambda: blow(9120, 0.34), 'zebra_blow__1': lambda: blow(9150, 0.31, 1.1, 2), 'zebra_blow__2': lambda: blow(9180, 0.35, 0.92),
+    'zebra_browse': lambda: browse(9200, 0.3), 'zebra_browse__1': lambda: browse(9210, 0.28, 1.08), 'zebra_browse__2': lambda: browse(9220, 0.31, 0.93),
+    'beast_hit': lambda: flesh(9240, 0.56), 'beast_hit__1': lambda: flesh(9250, 0.54, 1.1), 'beast_hit__2': lambda: flesh(9260, 0.58, 0.9, 28), 'beast_hit__3': lambda: flesh(9270, 0.55, 1.03, 16),
+}
+SOUNDS.update(ZEBRA)
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]
 for name in only:

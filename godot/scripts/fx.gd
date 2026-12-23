@@ -11,6 +11,7 @@ var _glow: Pool
 var _smoke: Pool
 var _gore: Pool = null   # stage 2's zombies hit: blood and bits (ZombieArt.gore), laid over as the smoke; made the first time
 var _dust: Pool = null   # what a rhino's feet throw up (RhinoArt, 1.98.0); made with the first rhino
+var blood: Blood = null  # what an animal bleeds when it is hit (1.99.0); made with the first animal
 var _dot_t: Texture2D
 var _boom: OmniLight3D   # one light for every blast, moved to the newest (the browser game's boomLight)
 var _boom_t := 0.0
@@ -162,6 +163,11 @@ func gore(at: Vector3, vel: Vector3, life: float, s0: float, s1: float, col: Col
 ## pool, laid over, so it never crowds out the smoke; nothing drawn from the game's random numbers here
 func dust(at: Vector3, vel: Vector3, life: float, s0: float, s1: float, col: Color, ang: float, grav := -0.25, drag := 2.2) -> void:
 	dust_ready(); _dust.emit(at, vel, life, s0, s1, col, grav, drag, false, ang)
+
+## the animals' blood (Blood), made once an animal is there
+func blood_ready(en) -> Blood:
+	if blood == null: blood = Blood.new(en, self); add_child(blood); blood.ready_made(); dust_ready()
+	return blood
 
 func dust_live() -> int:
 	return _dust.p.size() if _dust != null else 0
@@ -371,7 +377,7 @@ func warm() -> void:
 	warm_rocket.visible = true; _warm_n = WARM_FRAMES
 
 ## things drawn for a stage's first frames too small to see: their shaders and meshes are made ready then, not when the first
-## of them comes into sight (a rhino's: RhinoArt.warm, 1.98.0)
+## of them comes into sight (a rhino's: RhinoArt.warm, 1.98.0; a zebra's, 1.99.0)
 var _unseen: Node3D = null; var _unseen_n := 0
 func unseen(things: Array) -> void:
 	_drop_unseen(); _unseen = Node3D.new(); add_child(_unseen); _unseen_n = WARM_FRAMES
@@ -698,10 +704,12 @@ func burn(at: Vector3, nrm: Vector3, mark := true, lite := false) -> void:
 	if mark: decal(at, n)
 
 ## sparks (FX.sparks): bright specks thrown out, falling and slowing; colour as [r, g, b]
-func sparks(p: Vector3, n: int, col: Array, speed: float) -> void:
+## (seen false: nothing drawn, only the same random numbers used up: an animal bleeds instead, 1.99.0, and its fights stay as they were)
+func sparks(p: Vector3, n: int, col: Array, speed: float, seen := true) -> void:
 	var c := Color(col[0], col[1], col[2], 1.0)
 	for i in n:
-		_glow.emit(p, Vector3(randf_range(-1, 1) * speed, randf_range(-0.3, 1.2) * speed, randf_range(-1, 1) * speed), randf_range(0.18, 0.45), randf_range(0.05, 0.1), 0.01, c, 9.0, 2.5)
+		var v := Vector3(randf_range(-1, 1) * speed, randf_range(-0.3, 1.2) * speed, randf_range(-1, 1) * speed); var life := randf_range(0.18, 0.45); var s0 := randf_range(0.05, 0.1)
+		if seen: _glow.emit(p, v, life, s0, 0.01, c, 9.0, 2.5)
 
 ## debris (FX.chunks): splinters of wood or bits of metal that fly, bounce on the ground, tumble and shrink away
 var _debris: Array = []
@@ -767,6 +775,7 @@ func update(dt: float) -> void:
 	var cb := cam.global_transform.basis if cam != null else Basis.IDENTITY
 	_glow.step(dt, cb); _smoke.step(dt, cb)
 	if _gore != null: _gore.step(dt, cb)
+	if blood != null: blood.update(dt)   # (before the dust: its mist is let go into that)
 	if _dust != null: _dust.step(dt, cb)
 	if _boom_t > 0.0:
 		_boom_t -= dt; _boom.light_energy *= exp(-dt * 9.0)
@@ -804,6 +813,7 @@ func clear() -> void:
 	_glow.reset(); _smoke.reset()
 	if _gore != null: _gore.reset()
 	if _dust != null: _dust.reset()
+	if blood != null: blood.clear()
 	_boom_t = 0.0; _boom.light_energy = 0.0; _boom.visible = false
 	_hole_n = 0; hole_xf.clear()
 	if _holes != null: _holes.clear_surfaces()

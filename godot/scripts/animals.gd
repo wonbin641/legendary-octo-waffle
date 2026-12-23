@@ -26,7 +26,7 @@ const FEET := {"zebra": [-0.371726, 0.371726, -1.184722, 1.679817], "buffalo": [
 const MASS := {"zebra": 2.5, "puma": 1.4, "lion": 2.2, "tiger": 2.4, "buffalo": 4.0, "gorilla": 3.0, "hippo": 7.0, "rhino": 7.0, "elephant": 12.0, "cheetah": 1.5, "giraffe": 5.0, "lionM": 2.5}
 # where bullets land: [x, y, z, radius, weak, multiplier]
 const HITS := {
-	"zebra": [[0, 1.85, 1.35, 0.25, true], [0, 1.1, 0.5, 0.45], [0, 1.1, -0.5, 0.45], [0, 0.45, 0, 0.4, false, 0.7]],
+	"zebra": [[0, 1.45, 1.21, 0.25, true], [0, 1.15, 0.38, 0.45], [0, 1.1, -0.63, 0.45], [0, 0.45, -0.12, 0.4, false, 0.7]],   # (on the sculpted body since 1.99.0: as many and as wide as ever, lower and a little further back; the head's goes with the head, ZebraArt)
 	"cheetah": [[0, 1.06, 1.0, 0.22, true], [0, 0.88, 0.4, 0.34], [0, 0.88, -0.45, 0.34], [0, 0.38, 0, 0.3, false, 0.7]],
 	"giraffe": [[0, 4.6, 1.6, 0.32, true], [0, 3.55, 1.0, 0.36], [0, 2.4, 0.5, 0.55], [0, 2.35, -0.5, 0.55], [0, 1.0, 0, 0.45, false, 0.7]],
 	"buffalo": [[0, 1.15, 1.3, 0.34, true], [0, 1.25, 0.55, 0.6], [0, 1.2, -0.6, 0.58], [0, 0.45, 0, 0.45, false, 0.7]],
@@ -122,7 +122,6 @@ static func kit_tex(type: String) -> ImageTexture:
 	if not _tx.has(type):
 		match type:
 			"tiger": _tx[type] = _stripe_tex("d9822b", "1c1410", 4)
-			"zebra": _tx[type] = _stripe_tex("f0ede4", "151515", 6)
 			"cheetah": _tx[type] = _spots_tex("d9a85a", "1a1510")
 			"giraffe": _tx[type] = _patches_tex("b8692a", "efe2c4")
 			_: return null
@@ -134,14 +133,9 @@ static func _p(a: Array, plain: bool) -> Array:
 ## a kind's model, part for part as the browser game's AnimalKit.quad: the body, parts on pivots of their own (a head, a jaw),
 ## and the legs [x, z, length, thickness, colour]
 static func quad_spec(type: String, mane := false) -> Dictionary:
-	var plain: bool = type in ["tiger", "zebra", "cheetah", "giraffe"]
+	var plain: bool = type in ["tiger", "cheetah", "giraffe"]
 	var P := []; var subs := []; var legs := []
 	match type:
-		"zebra":
-			P = [[0.66, 0.84, 1.95, 0, 1.08, 0, "ffffff", null, true, true], [0.26, 0.75, 0.32, 0, 1.55, 0.95, "ffffff", [-0.6, 0, 0], false, true],
-				[0.26, 0.28, 0.6, 0, 1.85, 1.3, "ffffff", [0.35, 0, 0], false, true], [0.08, 0.5, 0.5, 0, 1.75, 1.0, "151515", [-0.6, 0, 0]],
-				[0.06, 0.55, 0.06, 0, 1.0, -1.0, "151515", [0.4, 0, 0]], [0.07, 0.16, 0.06, -0.1, 2.05, 1.2, "151515"], [0.07, 0.16, 0.06, 0.1, 2.05, 1.2, "151515"]]
-			for q in [[0.2, 0.75], [-0.2, 0.75], [0.2, -0.75], [-0.2, -0.75]]: legs.push_back([q[0], q[1], 0.75, 0.13, "f0ede4"])
 		"cheetah":
 			P = [[0.48, 0.56, 1.7, 0, 0.88, 0, "ffffff", null, true, true], [0.34, 0.32, 0.38, 0, 1.06, 0.98, "ffffff", null, true, true], [0.18, 0.12, 0.14, 0, 0.98, 1.2, "e8d2a8"],
 				[0.03, 0.16, 0.02, -0.07, 1.0, 1.17, "151515"], [0.03, 0.16, 0.02, 0.07, 1.0, 1.17, "151515"],
@@ -281,7 +275,7 @@ func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 	e.animal = true; e.kong = opts.get("kong", false); e.minion = opts.get("minion", false)
 	e.g = Node3D.new(); e.g.rotation_order = EULER_ORDER_YXZ; en.add_child(e.g)
 	if opts.get("kong", false): kong_build(e, opts.get("boss", false)); _bar(e); return
-	if type == "rhino": _rhino_build(e); _bar(e); return   # (sculpted: RhinoArt, 1.98.0)
+	if type == "rhino" or type == "zebra": _art_build(e); _bar(e); return   # (sculpted: RhinoArt, 1.98.0; ZebraArt, 1.99.0)
 	var mane := type == "lion" and randf() < 0.55   # (some lions have a mane)
 	var spec := quad_spec(type, mane); var tex := kit_tex(type)
 	var mat: Material = en._mat
@@ -306,12 +300,13 @@ func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 
 ## stage 3's rhino (1.98.0, the owner's photographs and films): one sculpted body, skinned (RhinoArt), that moves by where the
 ## fight takes it and what it is at; the old body's joints kept, empty, for the fight's code to turn. Its balls for the bullets
-## (HITS) sit on the new body, no bigger in all than they were: the head's goes with the head (RhinoArt.Rig.sync)
-func _rhino_build(e: Enemies.Foe) -> void:
-	e.body = en._pivot(e.g, Vector3.ZERO); e.head = en._pivot(e.body, Vector3(0, 1.16, 0.95)); e.legs.clear()
-	e.parts = HITS.rhino.map(func(h): return {"o": Vector3(h[0], h[1], h[2]), "r": h[3], "mult": h[5] if h.size() > 5 else 1.0, "weak": h.size() > 4 and h[4], "bomb": false})
-	e.head_x = ANIMALS.rhino.get("headX", 0.0)
-	e.art = RhinoArt.make(e, e.g, fx, bool(World.STAGE_STYLE.get(en.stage, {}).get("lab", false))); e.art.phone = en.phone; e.no_far = true   # (its own three meshes by distance)
+## (HITS) sit on the new body, no bigger in all than they were: the head's goes with the head (RhinoArt.Rig.sync). Its zebra
+## (1.99.0, the owner's two films) the same way: ZebraArt
+func _art_build(e: Enemies.Foe) -> void:
+	var zeb := e.type == "zebra"; e.body = en._pivot(e.g, Vector3.ZERO); e.head = en._pivot(e.body, Vector3(0, 1.4, 0.5) if zeb else Vector3(0, 1.16, 0.95)); e.legs.clear()
+	e.parts = HITS[e.type].map(func(h): return {"o": Vector3(h[0], h[1], h[2]), "r": h[3], "mult": h[5] if h.size() > 5 else 1.0, "weak": h.size() > 4 and h[4], "bomb": false})
+	e.head_x = ANIMALS[e.type].get("headX", 0.0); var lab := bool(World.STAGE_STYLE.get(en.stage, {}).get("lab", false))
+	e.art = ZebraArt.make(e, e.g, fx, lab) if zeb else RhinoArt.make(e, e.g, fx, lab); e.art.phone = en.phone; e.no_far = true   # (its own three meshes by distance)
 
 func _bar(e: Enemies.Foe) -> void:   # the health bar above it
 	en.add_bar(e, Enemies.BAR_AMBER); e.bar.base = 1.2   # (a beast's a little bigger, as it always was)

@@ -51,6 +51,7 @@ const PACE := [
 	[19.0, 1.17, 0.155, 0.52, 1.24, 0.14, 1.0]]
 ## a foot's two ends from its fetlock (the toe it rolls over, how high the fetlock stands), and where it lands beside the middle
 const TOE := [0.2, 0.165]; const ANKLE := 0.12
+const GLIDE := 0.05                                                 # (m) how far a shoulder blade or a hip goes after a foot its leg is a little short of (1.99.0)
 const SWING_H := [[0.09, 0.19, 0.34], [0.07, 0.13, 0.27]]          # how high the fetlock goes in the air: walking, trotting, galloping (fore, hind)
 const FOLD := [[0.75, 1.2, 1.85], [0.35, 0.6, 0.95]]               # how far the knee and the hock fold then
 
@@ -85,6 +86,11 @@ const TOSS := [
 	[0.82, 0.5, 0, -0.02, 0, 0, 0, 4, 3, 0, 1, 0.7, 0.3, 0, 0, 0],
 	[1.20, 0, 0, -0.01, 0, 0, 0, 3, 2, 0, 0, 0.6, 0.1, 0, 0, 0]]
 const RAKE_T := 0.95   # one rake of the forefoot
+## its flesh, for a shot's line to meet (Blood.meet, 1.99.0): each bone's at rest, from, to, how thick; the left's of a pair
+const FLESH := [[PELVIS, Vector3(0, 1.18, -1.05), Vector3(0, 1.18, -0.8), 0.46], [LOIN, Vector3(0, 1.2, -0.62), Vector3(0, 1.18, -0.2), 0.5], [CHEST, Vector3(0, 1.12, 0.1), Vector3(0, 1.12, 0.66), 0.49],
+	[NECK1, Vector3(0, 1.2, 0.8), Vector3(0, 1.2, 0.95), 0.41], [NECK2, Vector3(0, 1.2, 0.98), Vector3(0, 1.2, 1.12), 0.34], [HEAD, Vector3(0, 1.14, 1.3), Vector3(0, 0.68, 1.78), 0.2],
+	[HUM, Vector3(0.4, 0.95, 0.5), Vector3(0.38, 0.7, 0.55), 0.16], [FORE, Vector3(0.29, 0.62, 0.45), Vector3(0.24, 0.42, 0.47), 0.12], [CAN, Vector3(0.23, 0.36, 0.5), Vector3(0.24, 0.1, 0.54), 0.095],
+	[THIGH, Vector3(0.3, 1.0, -0.95), Vector3(0.33, 0.72, -0.92), 0.22], [SHANK, Vector3(0.25, 0.68, -1.0), Vector3(0.18, 0.36, -1.17), 0.12], [META, Vector3(0.17, 0.34, -1.2), Vector3(0.19, 0.1, -1.13), 0.095]]
 ## springs (each a push that settles): the trunk's nod, roll, up, on and turn; the head's nod and turn; the belly; the ears; the tail's side and lift
 const SK := [90.0, 80.0, 170.0, 130.0, 90.0, 150.0, 120.0, 260.0, 190.0, 34.0, 40.0]
 const SD := [11.0, 9.0, 14.0, 14.0, 11.0, 12.0, 10.0, 8.5, 9.0, 3.4, 4.4]
@@ -133,7 +139,7 @@ static func toss_at(t: float, out: PackedFloat32Array) -> void:
 # =====================================================================================================================
 static func shader() -> Shader:
 	if _shader == null:
-		_shader = Shader.new(); _shader.code = BODY_SHADER % Gfx.ALBEDO_GLSL
+		_shader = Shader.new(); _shader.code = BODY_SHADER % [Gfx.ALBEDO_GLSL, Blood.WOUND_GLSL]
 	return _shader
 
 const BODY_SHADER := """
@@ -150,10 +156,12 @@ uniform float mud = 0.5;
 uniform float breath = 0.0;        // its ribs, out (m)
 uniform float flash = 0.0;         // a hit's warm glow
 varying vec3 rp;
+varying vec3 rn;
+%s
 %s
 vec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), s)); }
 void vertex() {
-	rp = VERTEX;
+	rp = VERTEX; rn = NORMAL;
 	float bw = dot(cross(NORMAL, TANGENT), BINORMAL) < 0.0 ? -1.0 : 1.0;
 	vec3 n = NORMAL; vec3 t = TANGENT;
 	float rib = smoothstep(0.62, 0.9, VERTEX.y) * smoothstep(1.62, 1.3, VERTEX.y) * smoothstep(-0.85, -0.35, VERTEX.z) * smoothstep(0.55, 0.05, VERTEX.z);
@@ -182,6 +190,7 @@ void fragment() {
 		base *= mix(vec3(1.0), vec3(0.42, 0.36, 0.34), wet);   // (wet: darker; the photographs' own glints on it go with it)
 		rough = mix(0.88 - lum * 0.35, 0.46, horn); rough = mix(rough, 0.42, wet); spec = mix(0.3, 0.5, max(horn, wet));
 		BACKLIGHT = vec3(0.07, 0.026, 0.016) * COLOR.a;   // (the ears let the sun through)
+		wounds(rp, rn, 0.0, nz, base, rough, spec);   // (1.99.0: where the shots went in)
 	} else if (COLOR.r < 0.75) {   // hair: the ears' fringe, the lashes, the tail's tuft
 		base = lin(mix(vec3(0.13, 0.1, 0.075), vec3(0.5, 0.4, 0.29), COLOR.g)) * (0.75 + 0.5 * COLOR.b); rough = 0.62; spec = 0.35; BACKLIGHT = base * 0.4;
 	} else {   // the eyes: a wide dark pupil, a brown iris darker at its rim, the wet over it
@@ -249,17 +258,21 @@ static func make(e, parent: Node3D, fx_, lab: bool) -> Rig:
 ## as a stage with rhinos in it begins: each thing a rhino is drawn with, too small to see, for the first frames (Fx.unseen),
 ## once within every lamp's reach and once where none reaches (the engine makes a shader for each). Without it the frame in
 ## which the first of them came into sight took 0.9 s more on the desktop's renderer here
-static func warm(r: Rig, fx_) -> void:
-	var l: Array = []; var shade := 1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1); var M := meshes()
+static func warm(r: Rig) -> Array:
+	var shade := 1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1); var M := meshes()
 	var what := [[M[0], r.mi, r.mi.layers], [M[1], r.mi, r.mi.layers], [M[2], r.mi, r.mi.layers], [M[1], r.stand, shade], [M[2], r.stand, shade], [_patch, r.under, r.under.layers]]
 	if r.phone: what = what.filter(func(q: Array) -> bool: return q[0] != M[0] and q[1] != r.stand)   # (a phone draws neither the finest nor a shadow)
+	return tiny(what)
+## [mesh, like what it is drawn, its layers] each, too small to see (the zebra's too: ZebraArt.warm, 1.99.0)
+static func tiny(what: Array) -> Array:
+	var l: Array = []
 	for lit: bool in [true, false]:
 		for q: Array in what:
 			var like: MeshInstance3D = q[1]; var m := MeshInstance3D.new(); m.mesh = q[0]; m.material_override = like.material_override; m.layers = q[2]; m.cast_shadow = like.cast_shadow; m.scale = Vector3.ONE * 0.001
 			if lit: m.extra_cull_margin = 16384.0
 			else: m.position.y = -600.0; RenderingServer.instance_set_ignore_culling(m.get_instance(), true)
 			l.push_back(m)
-	fx_.unseen(l)
+	return l
 
 class Rig:
 	var e = null   # (its Enemies.Foe)
@@ -272,10 +285,12 @@ class Rig:
 	# the bones
 	var lp := RhinoArt._lp   # (each joint from its parent's, at rest)
 	var rot := PackedVector3Array(); var mov := PackedVector3Array(); var g: Array[Transform3D] = []; var rows := PackedVector4Array()
+	var wound := Blood.Wounds.new()   # where the shots went in (1.99.0)
 	# how it goes
 	var last := Vector3.ZERO; var last_yaw := 0.0; var pace := 0.0; var fwd := 0.0; var push := 0.0; var turn := 0.0; var ph := 0.0
 	var print_at: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]; var print_yaw := PackedFloat32Array([0, 0, 0, 0]); var down := PackedFloat32Array([0, 0, 0, 0])   # (each foot's print, and how long it has stood, of a stride)
 	var air := PackedFloat32Array([0, 0, 0, 0]); var air0 := PackedFloat32Array([1, 1, 1, 1]); var from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]   # (what is left of its swing, of a stride; where it left the ground)
+	var gap := PackedFloat32Array([0, 0, 0, 0])   # (how far each leg is short of its foot)
 	var foot: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]; var heel := PackedFloat32Array([0, 0, 0, 0]); var fold := PackedFloat32Array([0, 0, 0, 0]); var hang := PackedFloat32Array([0, 0, 0, 0])
 	# what it is at
 	var cur := PackedFloat32Array(); var tmp := PackedFloat32Array(); var mode := "stand"; var was_bs := ""; var was_st := ""; var was_wind := 0.0
@@ -327,7 +342,7 @@ class Rig:
 		if to.dot(-cam.basis.z) < -5.0 and not fresh: return   # (behind you: it waits)
 		fresh = false
 		var real := acc; acc = 0.0; var st := minf(real, 0.1)
-		_go(st, real); _mind(st, cam.origin); _springs(st); _put(st); _skin(); _shade_ground(0.0)
+		_go(st, real); _mind(st, cam.origin); _springs(st); _put(st); _skin(); _shade_ground(0.0); wound.age(mat, st)
 
 	# ---- how it goes: the prints of its feet, and the feet in the air ----
 	## where a foot stands beside the middle at this pace: nearer the middle line the faster it goes, and the hind feet under
@@ -403,9 +418,11 @@ class Rig:
 			if air[i] <= 0.0:
 				var own := _to_own(print_at[i]); down[i] += dph
 				var off := Vector2(own.x - u.x, own.z - u.y); var pr := fposmod(ph - lerpf(A[3 + i], B[3 + i], t), 1.0)
-				var due := pr >= share and pr < 0.97 and down[i] > share * 0.45 and (moving or off.length() > 0.05)
-				if due or off.length() > reach * 0.72:
-					air[i] = clampf(1.0 - pr, 0.12, 1.0) if due else maxf(0.12, (1.0 - share) * 0.7); air0[i] = air[i]; from[i] = foot[i]
+				if not moving: down[i] = maxf(down[i], 0.5)   # (stood a while: it may go as soon as its turn comes)
+				var due := pr >= share and pr < 0.97 and (down[i] > share * 0.45 or pr > 0.8 and down[i] > share * 0.15) and (moving or off.length() > 0.05)
+				var short := moving and gap[i] > 0.03 and own.z < u.y - 0.2   # (left so far behind that its leg does not reach it: it comes up, 1.99.0)
+				if due or short or off.length() > reach * 0.72:   # (in the air till it is its turn to come down; much too early for that, a quick step, and the next one finds its turn: before 1.99.0 some never did)
+					air[i] = clampf(1.0 - pr, 0.12, 1.0) if due or 1.0 - pr < (1.0 - share) * 1.6 else maxf(0.12, (1.0 - share) * 0.7); air0[i] = air[i]; from[i] = foot[i]
 				else:   # standing: over its flat sole, then up over the toe as the leg goes behind
 					var st := clampf(down[i] / maxf(share, 0.05), 0.0, 1.0) if moving else 0.0
 					var a := smoothstep(0.55, 1.0, st) * lerpf(0.5, 0.95, gal) * clampf((u.y - own.z) / (reach * 0.4), 0.0, 1.0)
@@ -624,7 +641,7 @@ class Rig:
 	func _leg(i: int) -> void:
 		var hind := i >= 2; var o := RIGHT * (i % 2); var F := foot[i]; var k := fold[i]
 		var top: int; var mid: int; var low: int; var ft: int; var h1: int; var h2: int; var base: Transform3D
-		if hind: top = THIGH + o; mid = SHANK + o; low = META + o; ft = HFOOT + o; h1 = STIF + o; h2 = HOCK + o; base = g[PELVIS]
+		if hind: top = THIGH + o; mid = SHANK + o; low = META + o; ft = HFOOT + o; h1 = STIF + o; h2 = HOCK + o; base = g[PELVIS]; mov[top] = Vector3.ZERO
 		else:
 			top = HUM + o; mid = FORE + o; low = CAN + o; ft = FFOOT + o; h1 = ELB + o; h2 = CAR + o
 			var sc := SCAP + o; var z := F.z - 0.515   # the shoulder blade swings with the leg, and rides up over a foot that stands
@@ -634,7 +651,12 @@ class Rig:
 		var rx := A.x + B.x + C.x; var dx := d.x - rx; var y := -sqrt(d.y * d.y + dx * dx); var z2 := d.z
 		if hind: k = -k
 		var ck := cos(k); var sk := sin(k); var by := B.y + C.y * ck - C.z * sk; var bz := B.z + C.y * sk + C.z * ck
-		var l1 := sqrt(A.y * A.y + A.z * A.z); var l2 := sqrt(by * by + bz * bz); var t := clampf(sqrt(y * y + z2 * z2), absf(l1 - l2) + 0.02, (l1 + l2) * 0.998)
+		var l1 := sqrt(A.y * A.y + A.z * A.z); var l2 := sqrt(by * by + bz * bz); var short := sqrt(y * y + z2 * z2) - (l1 + l2) * 0.998
+		if short > 0.0 and cur[KNEEL] < 0.03:   # (a leg a little short of its foot: the shoulder blade, or the hip, goes after it, 1.99.0)
+			var jo := top if hind else SCAP + o; mov[jo] += (g[PELVIS if hind else CHEST].basis.inverse() * (F - base * lp[top])).normalized() * minf(short, GLIDE)
+			if not hind: _b(jo); base = g[jo]
+			d = base.affine_inverse() * F - lp[top] - mov[top]; dx = d.x - rx; y = -sqrt(d.y * d.y + dx * dx); z2 = d.z
+		var t := clampf(sqrt(y * y + z2 * z2), absf(l1 - l2) + 0.02, (l1 + l2) * 0.998)
 		var gam := acos(clampf((t * t - l1 * l1 - l2 * l2) / (2.0 * l1 * l2), -1.0, 1.0)) * (1.0 if hind else -1.0)
 		var up_a := atan2(A.z, A.y); var th2 := wrapf(up_a + gam - atan2(bz, by), -PI, PI)
 		var c2 := cos(th2); var s2 := sin(th2); var ey := A.y + by * c2 - bz * s2; var ez := A.z + by * s2 + bz * c2
@@ -644,7 +666,7 @@ class Rig:
 		# the foot: flat on the ground as it stands (rolling up over its toe), hanging back from the leg in the air
 		var bb := g[low].basis; var lean := atan2(-bb.z.y, bb.z.z); var turned := clampf(wrapf(print_yaw[i] - last_yaw, -PI, PI), -0.5, 0.5) if air[i] <= 0.0 else 0.0
 		var droop := 0.42 - 0.25 * k if hind else lerpf(0.42 + 0.25 * k, wrapf(2.6 - lean, -PI, PI), cur[KNEEL])   # (knelt: the foot laid back on its front, the sole up)
-		rot[ft] = Vector3(lerpf(wrapf(heel[i] - lean, -PI, PI), droop, hang[i]), turned, 0.0); _b(ft)
+		rot[ft] = Vector3(lerpf(wrapf(heel[i] - lean, -PI, PI), droop, hang[i]), turned, 0.0); _b(ft); gap[i] = g[ft].origin.distance_to(F)
 
 	## the bones' matrices out to the shader, and the bullets' ball for its head to where the head is
 	func _skin() -> void:
@@ -668,18 +690,26 @@ class Rig:
 		umat.set_shader_parameter("at", spots); umat.set_shader_parameter("dark", 1.0 - smoothstep(MID_R * 0.72, MID_R, far))
 
 	## a shot has struck it (Enemies.damage): it starts, its head jerks away, the skin shivers
-	func hit(at: Vector3, dir: Vector3, weak: bool, dmg: float, _fx) -> void:
+	## (1.99.0: and the wound where the shot's line meets its hide; gives back where that is, in the world: the blood leaves it there)
+	func hit(at: Vector3, dir: Vector3, weak: bool, dmg: float, _fx) -> Vector3:
 		var k := clampf(dmg / 60.0, 0.25, 1.0); var own := _to_own(at); var c := cos(last_yaw); var s := sin(last_yaw); var dl := dir.x * c - dir.z * s; var df := dir.x * s + dir.z * c
 		struck = Vector3(dl, 0.0, df)
 		sv[S_ROLL] += -dl * 0.5 * k; sv[S_TURN] += dl * signf(own.z) * 0.45 * k; sv[S_ON] += df * 0.3 * k; sv[S_BELLY] += rng.randf_range(-0.7, 0.7) * k; sv[S_EAR] += rng.randf_range(-3.0, 3.0) * k
 		if weak or own.z > 1.0: sv[S_HEAD] -= 2.6 * k; sv[S_HYAW] += dl * 3.4 * k; blink = 0.0
 		else: sv[S_HEAD] -= 0.9 * k
+		var way := Vector3(dl, dir.y, df)
+		if way.length_squared() < 0.5: return at
+		var q := Blood.meet(FLESH, EAR, RIGHT, REST, g, own - way * 1.6, way)
+		if q.is_empty(): return at
+		var b: int = q[0]; var inv: Transform3D = g[b].affine_inverse()
+		wound.add(mat, inv * (q[1] as Vector3) + (REST[b] as Vector3), (inv.basis * way).normalized(), clampf(0.026 + 0.0004 * dmg, 0.03, 0.058))
+		return _to_world(q[1])
 
 	# ---- its death ----
 	## it goes down on its side (Enemies.update_dying, each frame): its forelegs give, it ploughs on if it was running, rolls
 	## over away from the shot, its head last; and lies there till it sinks
 	func fall(dt: float, cam: Transform3D) -> void:
-		clock += dt; tick += 1; shade()
+		clock += dt; tick += 1; shade(); wound.age(mat, dt)
 		if fell < 0.0:
 			fell = 0.0; rake = -1.0; hook = -1.0; thud = false
 			side = -signf(struck.x) if absf(struck.x) > 0.25 else (1.0 if rng.randf() < 0.5 else -1.0)   # (+: down on its right side, its left up)
