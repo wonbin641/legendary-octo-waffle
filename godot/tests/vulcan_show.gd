@@ -5,7 +5,7 @@ extends Node3D
 ## (--rendering-driver opengl3 for the web's renderer). --pose=turn:30,elev:45,lid0:100,door:-110,front:90,lift:0.3,spin:10
 ## --cam=x,y,z,x,y,z,mm (an eye, what it looks at, the lens on 36 mm) --film=<frames> --from=<n> --step=<n> (the moving parts, one
 ## after another) --stage=7 (in a stage of the game's, in its own light) --sun=x,y,z --time (how long a frame takes, with it and without)
-## --holes (all black but magenta where the inside of something shows: a gap) --lod=<px> (how far the lighter meshes may stray on the screen: 1 is the engine's own; more shows them close to)
+## --holes (all black but magenta where the inside of something shows: a gap; Forward+ only) --lod=<px> (how far the lighter meshes may stray on the screen: 1 is the engine's own; more shows them close to)
 
 const CAMS := {
 	"p1": [2.7, 3.0, 3.0, 0.25, 0.62, 0.05, 40], "left": [5.6, 1.5, 0.6, 0.1, 0.60, 0.5, 40], "right": [-5.6, 1.5, 0.6, -0.1, 0.60, 0.5, 40], "front": [0.7, 1.55, 6.0, 0.0, 0.62, 0.0, 42],
@@ -52,8 +52,14 @@ const HOLES := """
 shader_type spatial;
 render_mode cull_disabled, unshaded;
 uniform vec4 bones[144];
-void vertex() { int b = (int(CUSTOM0.x + 0.5) & 63) * 3; vec4 v = vec4(VERTEX, 1.0); VERTEX = vec3(dot(bones[b], v), dot(bones[b + 1], v), dot(bones[b + 2], v)); }
-void fragment() { ALBEDO = FRONT_FACING ? vec3(0.02) : vec3(1.0, 0.0, 1.0); }
+varying flat int mat;
+void vertex() { int c = int(CUSTOM0.x + 0.5); int b = (c & 63) * 3; mat = (c >> 6) & 63; vec4 v = vec4(VERTEX, 1.0); VERTEX = vec3(dot(bones[b], v), dot(bones[b + 1], v), dot(bones[b + 2], v)); }
+// an inside is drawn 12 mm further off than it is, so a face right behind it (the lining of a thin sheet) covers it: that is no gap. The lettering is left out
+void fragment() {
+	if (mat >= %d) discard;
+	vec4 c = PROJECTION_MATRIX * vec4(VERTEX + (FRONT_FACING ? vec3(0.0) : normalize(VERTEX) * 0.012), 1.0);
+	DEPTH = c.z / c.w; ALBEDO = FRONT_FACING ? vec3(0.02) : vec3(1.0, 0.0, 1.0);
+}
 """
 var args := {}
 var rig: VulcanArt.Rig; var cam: Camera3D; var world: World = null
@@ -105,7 +111,7 @@ func _go(at: Vector3) -> void:
 	var out: String = args.get("out", "."); DirAccess.make_dir_recursive_absolute(out)
 	if args.has("lod"): get_viewport().mesh_lod_threshold = float(args.lod)
 	if args.has("pose"): _pose(args.pose)
-	if args.has("holes"): var hm := ShaderMaterial.new(); hm.shader = Shader.new(); hm.shader.code = HOLES; rig.mi.material_override = hm; rig.smat = hm; rig.pose(); get_viewport().msaa_3d = Viewport.MSAA_DISABLED; rig.under.visible = false
+	if args.has("holes"): var hm := ShaderMaterial.new(); hm.shader = Shader.new(); hm.shader.code = HOLES % VulcanArt.MATS.keys().find("label"); rig.mi.material_override = hm; rig.smat = hm; rig.pose(); get_viewport().msaa_3d = Viewport.MSAA_DISABLED; rig.under.visible = false
 	for k: String in ["dust", "worn", "wet", "heat", "lamps", "eased"]:
 		if args.has(k): rig.mat.set_shader_parameter(k, float(args[k]))
 	if world != null: world.update_world(0.016, 0.0, at.x, at.z)

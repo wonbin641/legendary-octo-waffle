@@ -463,18 +463,22 @@ def round2(poly, r, k=4):
     return out
 
 
-def loft(rings, caps=True, smooth=35.0, closed=True):
-    """점의 수가 같은 고리들을 이어 붙입니다."""
-    m = len(rings[0])
+def loft(rings, caps=True, smooth=35.0, closed=True, loop=False):
+    """점의 수가 같은 고리들을 이어 붙입니다. loop: 끝 고리를 첫 고리에 이어(고리가 열린 줄이면 두 끝의 테두리도 막아) 벽 속이 보이지 않게 닫음."""
+    m, n = len(rings[0]), len(rings)
     co = [c for r in rings for c in r]
     fs = []
-    for i in range(len(rings) - 1):
+    for i in range(n if loop else n - 1):
+        j = (i + 1) % n
         for a in range(m if closed else m - 1):
             b = (a + 1) % m
-            fs.append((i * m + a, i * m + b, (i + 1) * m + b, (i + 1) * m + a))
+            fs.append((i * m + a, i * m + b, j * m + b, j * m + a))
     if caps:
         fs.append(tuple(range(m - 1, -1, -1)))
-        fs.append(tuple((len(rings) - 1) * m + a for a in range(m)))
+        fs.append(tuple((n - 1) * m + a for a in range(m)))
+    if loop and not closed:
+        fs.append(tuple(i * m for i in range(n)))
+        fs.append(tuple(i * m + m - 1 for i in range(n - 1, -1, -1)))
     p = Piece(co, fs, smooth)
     bm = _bm(p)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)

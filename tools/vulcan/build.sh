@@ -1,5 +1,5 @@
 #!/bin/bash
-# 최종장의 모형 발칸을 처음부터 게임 파일까지 한 번에 (3분쯤): 조각 -> 펼치기 -> 그늘 굽기 -> 때 칠하기 -> 묶기 -> 그림 -> godot/art/vulcan
+# 최종장의 모형 발칸을 처음부터 게임 파일까지 한 번에 (4분쯤): 조각 -> 펼치기 -> 그늘 굽기 -> 때 칠하기 -> 묶기 -> 그림 -> godot/art/vulcan
 #   PY=<파이썬> GODOT=<고도> ./tools/vulcan/build.sh [어디부터: mesh uv bake paint pack pictures game]
 #   중간 결과는 VULCAN_WORK(기본 build/vulcan)에. 자세한 것은 README.md
 set -e; cd "$(dirname "$0")"; R="$(cd ../.. && pwd)"; PY="${PY:-python3}"; GODOT="${GODOT:-godot}"; W="$(realpath -m "${VULCAN_WORK:-$R/build/vulcan}")"; A="$R/godot/art/vulcan"; mkdir -p "$W" "$A"; from="${1:-mesh}"; on=; steps=()

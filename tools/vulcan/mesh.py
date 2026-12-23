@@ -205,6 +205,105 @@ def _open_job(a):
     return seen
 
 
+# ---------------------------------------------------------------- 사람이 설 만한 자리에서 바라보기
+def eyes(n, seed=0.0):
+    """둘러보는 자리와 보는 곳: 1.3 m부터 5 m까지 여러 높이에서, 그리고 사수 자리 둘레에서."""
+    out = []
+    for i in range(n):
+        a, q = i * 2.399963 + seed, (i * 0.7548777 + seed) % 1
+        r = 1.5 + 3.5 * ((i * 0.5698403 + seed) % 1) ** 1.5
+        out.append((np.array([np.sin(a) * r * 0.85, 0.35 + 2.9 * q, 0.35 + np.cos(a) * r]), np.array([0.0, 0.45 + 0.75 * ((i * 0.3819660) % 1), 0.35 * np.cos(a)])))
+    for i in range(n // 4):
+        a = i * 2.399963 + seed
+        out.append((np.array([0.35 * np.sin(a), 1.25 + 0.5 * ((i * 0.618) % 1), -0.75 + 0.3 * np.cos(a)]), np.array([0.25 * np.sin(a * 1.7), 1.0 + 0.3 * np.cos(a * 1.3), 0.35])))
+    return out
+
+
+def rays(e, t, n):
+    """눈 e에서 t 쪽으로 n x n 광선(60도)."""
+    f = (t - e) / np.linalg.norm(t - e)
+    q = np.cross(f, [0.0, 1.0, 0.0])
+    q /= np.linalg.norm(q)
+    x, y = np.meshgrid(*[(np.arange(n) + 0.5) / n * 2 - 1] * 2)
+    d = f + (x.reshape(-1, 1) * q + y.reshape(-1, 1) * np.cross(q, f)) * 0.575
+    return (d / np.linalg.norm(d, axis=1)[:, None]).astype(np.float32)
+
+
+def shoot(s, o, d):
+    """광선마다 처음 맞은 삼각형(없으면 -1)과 거리. o는 점 하나이거나 광선마다의 점."""
+    r = s.run(np.broadcast_to(np.asarray(o, np.float32), d.shape).copy(), d, query='INTERSECT', output=True)
+    return np.asarray(r['primID']).astype(np.int64), np.asarray(r['tfar'])
+
+
+def facing(co, tri):
+    return np.cross(co[tri[:, 1]] - co[tri[:, 0]], co[tri[:, 2]] - co[tri[:, 0]])
+
+
+def outside(s, n, e):
+    """눈이 조각 속에 들거나 14 cm 안에 닿지 않았는지(거기서는 누구나 안쪽을 봄). s, n: 걷어 내기 전의 메시와 그 법선."""
+    d = sphere_dirs(600).astype(np.float32)
+    h, x = shoot(s, e, d)
+    k = h >= 0
+    return not k.any() or (x[k].min() > 0.14 and (np.einsum('nc,nc->n', n[h[k]], d[k]) > 0).mean() < 0.02)
+
+
+def _look_job(a):
+    """한 자세를 자리마다 보고, 삼각형마다 앞면과 뒷면이 보인 점의 수."""
+    co, tri, es, n = a
+    s, nn = scene(co, tri), facing(co, tri)
+    front, back = np.zeros(len(tri), np.int64), np.zeros(len(tri), np.int64)
+    for e, t in es:
+        if not outside(s, nn, e):
+            continue
+        d = rays(e, t, n)
+        h = shoot(s, e, d)[0]
+        k = h >= 0
+        b = np.einsum('nc,nc->n', nn[h[k]], d[k]) > 0
+        front += np.bincount(h[k][~b], minlength=len(tri))
+        back += np.bincount(h[k][b], minlength=len(tri))
+    return front, back
+
+
+def looked(co, tri, items, poses, n=200, px=420, procs=4):
+    """자세마다 (앞면, 뒷면)이 보인 점의 수: 두 배열 (자세, 삼각형)."""
+    import rig
+    rest, E = rig.pose(), eyes(n)
+    jobs = []
+    for o in poses:
+        c = posed(dict(co=co), items, o, rest)
+        jobs += [(c, tri, E[i::2], px) for i in range(2)]
+    with mp.get_context('fork').Pool(procs) as pool:
+        r = pool.map(_look_job, jobs, chunksize=1)
+    return [np.array([r[i][k] + r[i + 1][k] for i in range(0, len(r), 2)]) for k in (0, 1)]
+
+
+def is_open(co, t):
+    """가장자리가 열린 조각인지(삼각형 하나만 쓰는 모서리가 있음)."""
+    w = np.unique(np.round(co[t.reshape(-1)] * 1e5), axis=0, return_inverse=True)[1].reshape(-1, 3)
+    e = np.sort(w[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1)
+    return bool((np.unique(e, axis=0, return_counts=True)[1] == 1).any())
+
+
+def line(items, g, back):
+    """두께 없이 열린 조각 가운데 뒷면이 보인 것에 안쪽 면을 덧댑니다(0.5 mm 안쪽). 덧댄 삼각형들의 원래 번호를 차례대로 돌려줍니다."""
+    from kit import Piece
+    out = []
+    for i in np.nonzero(np.bincount(g['piece'], back, minlength=len(items)) > 2)[0]:
+        k = np.nonzero(g['piece'] == i)[0]
+        t = g['tri'][k]
+        if items[i].get('uv') is not None or not is_open(g['co'], t):
+            continue
+        v, idx = np.unique(t, return_inverse=True)
+        idx = idx.reshape(-1, 3)
+        n, m = facing(g['co'], t), np.zeros((len(v), 3))
+        for c in range(3):
+            np.add.at(m, idx[:, c], n)
+        m /= np.maximum(np.linalg.norm(m, axis=1), 1e-20)[:, None]
+        items.append(dict(p=Piece(g['co'][v] - m * 0.0005, [f[::-1] for f in idx.tolist()], items[i]['p'].smooth), mat=items[i]['mat'], bone=items[i]['bone'], share=None, tag=items[i]['tag'], uv=None, lining=True))
+        out.append(k)
+    return np.concatenate(out) if out else np.zeros(0, int)
+
+
 def visible(g, items, poses, rays=96, procs=4):
     """자세들 가운데 어디서든 밖에서 보이는 삼각형. 보이는 첫 자세의 번호(없으면 -1)."""
     import rig

@@ -169,10 +169,12 @@ def canopy(b):
     """포 위를 덮는 접은 철판: 앞은 ∧ 모양으로 파이고 뒤는 비스듬히 꺾임."""
     sec = [(-0.268, 1.060), (-0.268, 1.185), (-0.206, 1.287), (0.206, 1.287), (0.268, 1.185), (0.268, 1.060)]
     ins = [(-0.2645, 1.060), (-0.2645, 1.186), (-0.2042, 1.2835), (0.2042, 1.2835), (0.2645, 1.186), (0.2645, 1.060)]
-    rear = [(-0.262, 1.060), (-0.262, 1.120), (-0.210, 1.175), (0.210, 1.175), (0.262, 1.120), (0.262, 1.060)]
-    ri = [(x * 0.987, y - 0.003) for x, y in rear]
+    # (뒤 단면의 비스듬한 변은 앞 단면의 것과 나란히: 비틀린 면이면 안팎의 판이 서로 뚫고 나옴)
+    slant = lambda s, x, y, h: [(-x, 1.060), (-x, y), (-x + h * (s[2][0] - s[1][0]) / (s[2][1] - s[1][1]), y + h)]
+    both = lambda a: a + [(-x, y) for x, y in a[::-1]]
+    rear, ri = both(slant(sec, 0.262, 1.120, 0.055)), both(slant(ins, 0.2586, 1.117, 0.055))
     zf, zr, ze = 0.560, -0.085, -0.190
-    out = loft([[(x, y, zf) for x, y in sec], [(x, y, zr) for x, y in sec], [(x, y, ze) for x, y in rear], [(x, y, ze) for x, y in ri], [(x, y, zr + 0.003) for x, y in ins], [(x, y, zf) for x, y in ins], [(x, y, zf) for x, y in sec]], caps=False, closed=False, smooth=20)
+    out = loft([[(x, y, zf) for x, y in sec], [(x, y, zr) for x, y in sec], [(x, y, ze) for x, y in rear], [(x, y, ze) for x, y in ri], [(x, y, zr + 0.003) for x, y in ins], [(x, y, zf) for x, y in ins]], caps=False, closed=False, smooth=20, loop=True)
     # ∧ 모양으로 앞을 파냄
     v = prism([(0.60, -0.170), (0.60, 0.170), (0.235, 0.0)], 0.5, b=0.0, axis='y').at(y=1.35)
     out = boolean(out, v)
@@ -206,7 +208,7 @@ def chute(b):
     def duct(w, h, l, t, taper=0.0):
         o = [[(x, y, 0.0) for x, y in rrect(w, h, 0.006, 2)], [(x * (1 + taper), y * (1 + taper), l) for x, y in rrect(w, h, 0.006, 2)]]
         i = [[(x, y, l) for x, y in rrect(w * (1 + taper) - t, h * (1 + taper) - t, 0.005, 2)], [(x, y, 0.004) for x, y in rrect(w - t, h - t, 0.005, 2)]]
-        return loft(o + i, caps=False, smooth=30)
+        return loft(o + i, caps=False, smooth=30, loop=True)
     d = np.array([-0.84, -0.42, 0.05])
     R = look(d, (0, 1, 0))
     # look의 x가 앞뒤 쪽이 되도록 맞춤

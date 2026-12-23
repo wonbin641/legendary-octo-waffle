@@ -16968,7 +16968,7 @@ func _vulcan() -> void:
 		"eqin_l": VA.EQIN, "eqout_l": VA.EQOUT, "sight": VA.SIGHT, "link_l": VA.LINK, "radar": VA.RADAR, "belt_00": VA.BELT}
 	for k: String in order: if names[order[k]] != k: bad.push_back([k, names[order[k]]])
 	for k: String in mats: if not VA.MATS.has(k): bad.push_back("no stuff " + k)
-	check(VULCAN + "its mesh of some 280,000 triangles in one surface (one call), three lighter ones by distance in it (the last under 75,000), and the light one that casts its shadow; every corner on one of the 48 bones and of one of the stuffs in MATS, the shader's tables as long; 4.8 m from the pads to the towing eye, 3.7 m across its legs, its tyres and pads on the ground",
+	check(VULCAN + "its mesh of some 300,000 triangles in one surface (one call), three lighter ones by distance in it (the last under 75,000), and the light one that casts its shadow; every corner on one of the 48 bones and of one of the stuffs in MATS, the shader's tables as long; 4.8 m from the pads to the towing eye, 3.7 m across its legs, its tyres and pads on the ground",
 		bad.is_empty() and names.size() == VA.NB and rode.size() == VA.NB and used.size() >= mats.size() - 3 and mats.size() <= 40 and tri.size() == 4 and int(tri[0]) > 240000 and int(tri[0]) < 300000 and int(tri[1]) < int(tri[0]) * 0.65 and int(tri[3]) < 75000 and int(said["vulcan_shade.res"][1]) < 75000
 		and VA.BODY_SHADER.contains("uniform vec4 bones[%d];" % (VA.NB * 3)) and VA.SHADE_SHADER.contains("uniform vec4 bones[%d];" % (VA.NB * 3)) and VA.BODY_SHADER.contains("uniform vec4 mat_a[40];")
 		and absf(m.get_aabb().size.z - 4.81) < 0.08 and absf(m.get_aabb().size.x - 3.74) < 0.08 and absf(m.get_aabb().position.y + 0.025) < 0.01, [bad, said, used.size(), mats.size()])

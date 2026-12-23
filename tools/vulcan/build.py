@@ -44,7 +44,27 @@ def step_mesh(D):
     if k:
         g = mesh.triangulate(items)
         say('안팎을 바로잡은 조각', k, '남은 것', mesh.orient(items, g))
-    first = mesh.visible(g, items, poses())
+    # 사람이 설 만한 자리에서 본 것: 뒷면이 보이는 얇은 판에는 안쪽 면을 덧대고, 좁은 틈으로만 보이는 면도 남김
+    ps = poses()
+    fr, bk = mesh.looked(g['co'], g['tri'], items, ps)
+    n0 = len(items)
+    src = mesh.line(items, g, bk.sum(0))
+    old = len(g['tri'])
+    g = mesh.triangulate(items)
+    assert len(g['tri']) == old + len(src)
+    say('안쪽 면을 덧댄 조각', len(items) - n0, '삼각형', len(src))
+    first = mesh.visible(g, items, ps)
+    few = np.concatenate([fr, bk[:, src]], 1) > 0
+    k, w = first < 0, few.argmax(0)
+    bare = np.array([it['uv'] is None and mesh.is_open(g['co'], t) for it, t in zip(items, np.split(g['tri'], np.cumsum(np.bincount(g['piece'], minlength=len(items)))[:-1]))])[g['piece']]
+    w = np.where(k, w, first)
+    seen = np.where(k, few.any(0), bare)
+    for j in range(len(ps) - 1, -1, -1):                              # (그 이웃까지: 광선 사이로 빠진 것. 열린 조각은 보이는 면의 이웃도 모두: 가장자리가 사라지면 틈이 됨)
+        v = np.zeros(len(g['co']), bool)
+        v[g['tri'][seen & (w == j)]] = True
+        first[k & v[g['tri']].any(1)] = j
+    say('틈으로만 보이는 삼각형', int((k & few.any(0)).sum()), '이웃까지', int((k & (first >= 0)).sum()))
+    late = k & (first >= 0)
     # 얇은 이름표는 언제나 남김
     lab = np.array([it['uv'] is not None for it in items])[g['piece']]
     first[lab & (first < 0)] = 0
@@ -58,7 +78,7 @@ def step_mesh(D):
             uvl[start[i]:start[i + 1]] = it['uv']
     rep, flip, vao = mesh.groups(items)
     np.savez(D + '/mesh.npz', co=g['co'], tri=g['tri'][k], piece=g['piece'][k], nor=g['nor'][k].astype(np.float32), first=first[k], start=start, rep=rep, flip=flip, vao=vao, uvl=uvl,
-             bone=np.array([rig.IDX[it['bone']] for it in items]), mat=np.array([MATS.index(it['mat']) for it in items]), smooth=np.array([float(it['p'].smooth) for it in items]), label=np.array([it['uv'] is not None for it in items]), feed=np.array([it['tag'] == 'belt' for it in items]), one=np.array([it['tag'] == 'one' for it in items]),
+             bone=np.array([rig.IDX[it['bone']] for it in items]), mat=np.array([MATS.index(it['mat']) for it in items]), smooth=np.array([float(it['p'].smooth) for it in items]), label=np.array([it['uv'] is not None for it in items]), near=late[k] | np.array(['lining' in it for it in items])[g['piece'][k]], feed=np.array([it['tag'] == 'belt' for it in items]), one=np.array([it['tag'] == 'one' for it in items]),
              full=g['tri'], fullpiece=g['piece'])
 
 
@@ -352,11 +372,13 @@ def step_pack(D):
     R = co[vi].astype(np.float32)
     A = np.column_stack([nor.reshape(-1, 3)[at], U, col[:, :3]]).astype(np.float32)
     wt = [0.003] * 3 + [1.2] * 2 + [0.002] * 3
-    l0 = slim(idx, R, A, wt, 0.0002)
+    l0 = slim(idx, R, A, wt, 0.00025)
     say('0단계', len(l0) // 3)
     lods = []
+    only = np.ones(len(P), bool)                                      # 틈으로만 보이는 면과 덧댄 안쪽 면만 쓰는 점: 가장 먼 단계에서는 뺌(거기서는 틈이 한 픽셀보다 작음)
+    only[idx.reshape(-1, 3)[~m['near']]] = False
     for e in FAR:
-        lods.append(slim(l0, R, A, wt, e))
+        lods.append(slim(l0[np.repeat(~only[l0.reshape(-1, 3)].any(1), 3)] if e == FAR[-1] else l0, R, A, wt, e))
         say('어긋남 %.1f mm' % (e * 1000), len(lods[-1]) // 3)
     # 그림자 메시: 자리만 남기고(꺾인 모서리와 그림의 이음매를 붙여서) 더 줄임. 이름표는 뺌
     sh = slim(tri[~lab].reshape(-1).astype(np.uint32), co.astype(np.float32), np.zeros((len(co), 1), np.float32), [0.0], SHADE)
