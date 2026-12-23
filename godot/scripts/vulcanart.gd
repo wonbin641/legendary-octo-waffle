@@ -50,8 +50,11 @@ static func shader() -> Shader:
 
 const LIGHT_GLSL := """// the game's sky light is two lamps without gloss, one from above and one (taking away) from below: the shade in the corners
 // shuts those out as it does the engine's own ambient light, and the sun and the lamps hardly
+#ifndef LET_IN
+#define LET_IN 1.0   // (how much of the sun and the lamps gets to a place at all: An2Art's cabin has walls round it)
+#endif
 void light() {
-	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0); float o = SPECULAR_AMOUNT < 0.001 ? occ : mix(1.0, occ, 0.30);
+	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0); float o = SPECULAR_AMOUNT < 0.001 ? occ : mix(1.0, occ, 0.30) * LET_IN;
 	DIFFUSE_LIGHT += nl * ATTENUATION * LIGHT_COLOR * o / PI;
 	if (SPECULAR_AMOUNT > 0.0 && nl > 0.0) {
 		vec3 h = normalize(VIEW + LIGHT); float nh = clamp(dot(NORMAL, h), 0.0, 1.0); float lh = clamp(dot(LIGHT, h), 0.0, 1.0); float nv = max(abs(dot(NORMAL, VIEW)), 1e-3);

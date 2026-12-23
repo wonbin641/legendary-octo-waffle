@@ -17502,9 +17502,9 @@ func _an2() -> void:
 	for k: ArrayMesh in [m, sh, pn]:
 		var a := k.surface_get_arrays(0); var c0: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var n: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(); var off := 0
 		for c in c0:
-			var q := int(c)
-			if c != floorf(c) or (q & 63) >= AA.NB or (q >> 6) >= mats.size() or (k != m and q >= 64): off += 1
-			rode[q & 63] = true; if k == m: used[q >> 6] = true
+			var q := int(c)   # (its bone, its stuff, and whether it is in the cabin)
+			if c != floorf(c) or (q & 63) >= AA.NB or ((q >> 6) & 63) >= mats.size() or q >= 8192 or (k != m and q >= 64): off += 1
+			rode[q & 63] = true; if k == m: used[(q >> 6) & 63] = true
 		if off > 0 or c0.size() != n or k.get_surface_count() != 1 or (k.surface_get_format(0) >> Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK != Mesh.ARRAY_CUSTOM_R_FLOAT: bad.push_back([off, c0.size(), n])
 		said[k.resource_path.get_file()] = [n, (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3]
 	var lods: Array = (m.get("_surfaces")[0] as Dictionary).get("lods", []); var tri := [said["an2.res"][1]]; var idx: int = 4 if int(said["an2.res"][0]) > 65535 else 2
@@ -17613,7 +17613,27 @@ func _an2() -> void:
 				hits += int(hit)
 		return [hits, out]
 	var shut: Array = shot.call(0.0); var open: Array = shot.call(1.0); var sill := r.sill()
-	check(AN2 + "its door shut closes the whole doorway; open, it has gone inside and nothing stands in the way out (where two men with their parachutes are to jump), and the sill (sill()) is at its foot, just outside", shut[0] == 20 and open[0] == 0 and open[1] <= shut[1] + 0.02 and absf(sill.x - 0.97) < 0.01 and sill.y < D[2] + 0.1 and sill.z < D[0] and sill.z > D[1], [shut, open, sill, D]); r.door = 0.0
+	check(AN2 + "its door shut closes the whole doorway; open, it has gone inside and nothing stands in the way out (where two men with their parachutes are to jump), and the sill (sill()) is at its foot, just outside", shut[0] == 20 and open[0] == 0 and open[1] <= shut[1] + 0.02 and absf(sill.x - 0.97) < 0.01 and sill.y < D[2] + 0.1 and sill.z < D[0] and sill.z > D[1], [shut, open, sill, D])
+	# ---- what is seen in the open doorway from outside, square on, from below ahead and from below behind (the eye moved, not the plane: all leans with the way in): a face that looks back at the eye, with the lighter meshes too
+	r.door = 1.0; r.pose(); var pz := PackedVector3Array(); pz.resize(vs.size()); var room := 0; var astray := 0; var clear := {}
+	for i in vs.size():
+		pz[i] = r.g[int(cs[i]) & 63] * vs[i]
+		if int(cs[i]) >= 4096: room += 1; astray += int(absf(vs[i].x) > 0.93 or vs[i].z > 0.62 or vs[i].z < -3.66 or (AA.MATS[mats[(int(cs[i]) >> 6) & 63]] as Array)[5] == AA.SKIN)
+	for l in range(3, lods.size(), 2):
+		var lx := (lods[l] as PackedByteArray).to_int32_array(); var way_in := [{}, {}, {}]
+		for t in range(0, lx.size(), 3):
+			var A := pz[lx[t]]; var B := pz[lx[t + 1]]; var C := pz[lx[t + 2]]
+			if minf(A.x, minf(B.x, C.x)) > 0.93 or maxf(A.x, maxf(B.x, C.x)) < -0.97 or minf(A.z, minf(B.z, C.z)) > 0.7 or maxf(A.z, maxf(B.z, C.z)) < -4.2: continue
+			for see in 3:
+				var k: Vector2 = [Vector2.ZERO, Vector2(-0.5, 0.45), Vector2(-0.5, -0.75)][see]; var a2 := Vector2(A.y, A.z) - k * (A.x - 0.93); var b2 := Vector2(B.y, B.z) - k * (B.x - 0.93); var c2 := Vector2(C.y, C.z) - k * (C.x - 0.93)
+				if (b2 - a2).cross(c2 - a2) >= 0.0: continue   # (its back)
+				for iy in 6:
+					for iz in 4:
+						var o := Vector2(lerpf(D[2] + 0.14, D[3] - 0.14, iy / 5.0), lerpf(D[1] + 0.12, D[0] - 0.12, iz / 3.0))
+						if (b2 - a2).cross(o - a2) <= 0.0 and (c2 - b2).cross(o - b2) <= 0.0 and (a2 - c2).cross(o - c2) <= 0.0: way_in[see][iy * 4 + iz] = true
+		for see in 3: clear[[l / 2 + 1, see]] = 24 - (way_in[see] as Dictionary).size()
+	check(AN2 + "from outside its open doorway shows the cabin, never the sky behind the plane, with the three lighter meshes that are drawn from some way off, square on and from below, ahead and behind; what is in the cabin is told to its shader, which lets the sun in by the open door alone (the game's shadows end 80 m off, the web's draws none)",
+		clear.size() == 9 and clear.values().all(func(q: int) -> bool: return q == 0) and room > 20000 and astray == 0 and AA.BODY_SHADER.contains("#define LET_IN") and VulcanArt.LIGHT_GLSL.contains("* LET_IN") and r.mat.get_shader_parameter("open") == 1.0 and (r.mat.get_shader_parameter("doorway") as Vector4).is_equal_approx(Vector4((D[2] + D[3]) / 2.0, (D[0] + D[1]) / 2.0, absf(D[3] - D[2]) / 2.0, absf(D[0] - D[1]) / 2.0)), [clear, room, astray]); r.door = 0.0
 	# ---- its side guns: one out of each side, aimed about their mounts, kicking back
 	r.pose(); var m0 := [r.mouth(0), r.mouth(1), r.aim(0), r.aim(1)]; r.gun = [Vector3(40, 20, 0), Vector3(-30, -25, 0)]; r.pose(); var m1 := [r.mouth(0), r.mouth(1), r.aim(0), r.aim(1)]; r.gun = [Vector3(0, 0, 0.04), Vector3.ZERO]; r.pose(); var kick := (r.mouth(0) - (m0[0] as Vector3)).length(); r.gun = [Vector3.ZERO, Vector3.ZERO]; r.pose()
 	check(AN2 + "it carries two guns, one looking out of each side, each other's mirror, their mouths well outside its skin; each is swung on its own round toward the tail or the nose, up or down, and jolts back as it fires",

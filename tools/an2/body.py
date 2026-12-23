@@ -261,6 +261,17 @@ def cabin(b):
         r = form.ring(z, 97, 0.060)[2:84]
         P = np.vstack([(r * [-1, 1, 1])[::-1], r])
         b.add(sweep(P, rrect(0.026, 0.050, 0.004, 1), up=(0, 0, 1), smooth=30), 'lining', 'body', tag='one')
+    # 문 맞은편의 고리 둘(왼쪽은 문 위에서 끝남)과, 고리들을 잇는 세로 보강재
+    wall = lambda z, y, d: float(np.interp(-y, -form.ring(z, 193, d)[:, 1], form.ring(z, 193, d)[:, 0]))
+    for z in (-2.34, -2.70):
+        r = form.ring(z, 97, 0.060)[:84]
+        P = np.vstack([(r[1:] * [-1, 1, 1])[::-1], r[r[:, 1] > 0.88]])
+        b.add(sweep(P, rrect(0.026, 0.050, 0.004, 1), up=(0, 0, 1), smooth=30), 'lining', 'body', tag='one')
+    for y in (1.16, 1.02, 0.88, 0.30, -0.36):
+        for sd in (1, -1):
+            for za, zb in ((0.52, -3.56),) if y > 0.8 else ((-1.45, -3.56),) if y > 0 and sd < 0 else ((0.52, -3.56),) if sd < 0 else ((0.52, DOOR[0] + 0.12), (DOOR[1] - 0.12, -3.56)) if y < 0 else ():
+                P = [(sd * wall(z, y, 0.064), y, z) for z in np.linspace(za, zb, max(3, int((za - zb) / 0.25)))]
+                b.add(sweep(P, rrect(0.020, 0.018, 0.003, 1), up=(0, 1, 0), smooth=30), 'lining', 'body', tag='one')
     F = [(form.half(z, FLOOR - 0.015) - 0.062, z) for z in np.linspace(REAR - 0.04, -3.60, 14)]
     P = np.array([[(x * s, FLOOR, z) for s in (1, 0.5, 0, -0.5, -1)] for x, z in F])
     b.add(sheet(P, True), 'floor', 'body', tag='one')

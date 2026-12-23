@@ -26,7 +26,7 @@ PY=$PWD/build/vulcan/venv/bin/python GODOT=godot ./tools/an2/build.sh
 | mesh | `build.py` | 삼각형으로 나누고, 뒤집힌 조각을 바로잡고, 뒷면이 보이는 얇은 판에 안쪽 면을 덧대고, 밖에서 보이지 않는 삼각형을 걷어 내고, 겉면 지도에서의 자리(UV2)를 줍니다 |
 | uv | `build.py` | 4096 그림 한 장에 펼칩니다(1 m에 200픽셀쯤) |
 | bake, paint | `build.py` `wear.py` | 구석의 그늘과 볼록한 모서리 / 흙, 기름, 빗물, 벗겨진 곳 |
-| pack | `build.py` | 거리마다의 가벼운 단계 넷과 그림자용 메시까지 `an2.bin`으로 |
+| pack | `build.py` | 거리마다의 가벼운 단계 넷과 그림자용 메시까지 `an2.bin`으로. 객실 안의 점에는 표시를 붙입니다(`room`: 게임이 해를 열린 문으로만 들임) |
 | pictures | `pictures.py` `skin.py` `marks.py` `camo.py` | 때 그림, 이음매와 리벳의 지도, 표식과 글씨, 위장 무늬의 지도를 webp로 |
 | game | `pack.gd` | 메시 셋(전체, 그림자용, 유리)을 Godot의 `.res`로(뼈의 축과 표식의 자리도 그 안에) |
 
@@ -46,7 +46,7 @@ PY=$PWD/build/vulcan/venv/bin/python GODOT=godot ./tools/an2/build.sh
 - `python prev.py 나올곳.png body,wings side`: 짓는 중의 모양을 블렌더로 찍어 봅니다.
 - `python fit.py 그림폴더 나올곳.jpg`: 이 판의 주인의 그림에 모델의 윤곽을 겹쳐 봅니다(그림이 있어야 함).
 - 게임의 빛에서 보려면 `godot/tests/an2_show.tscn`을 씁니다(쓰는 법은 `an2_show.gd` 첫머리).
-- `python holes.py build/an2`(20초쯤): 게임은 뒷면을 그리지 않아 틈으로 조각의 안쪽이 보이면 그 자리로 뒤가 비칩니다. `an2_show.gd`의 스물여섯 자리에서(쉬는 자세와 다 연 자세) 그런 점을 세고, 어느 조각의 안쪽인지 많은 차례로 적습니다(지금은 본 점 1,059만 개 가운데 1,238개). 게임 화면에서는 `an2_show.tscn`의 `--holes`가 그런 점을 분홍으로 칠합니다.
+- `python holes.py build/an2`(20초쯤): 게임은 뒷면을 그리지 않아 틈으로 조각의 안쪽이 보이면 그 자리로 뒤가 비칩니다. `an2_show.gd`의 스물여섯 자리에서(쉬는 자세와 다 연 자세) 그런 점을 세고, 어느 조각의 안쪽인지 많은 차례로 적습니다(지금은 본 점 1,059만 개 가운데 1,289개). 게임 화면에서는 `an2_show.tscn`의 `--holes`가 그런 점을 분홍으로 칠합니다.
 
 ## 틀
 

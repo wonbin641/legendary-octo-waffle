@@ -90,16 +90,26 @@ uniform float lamps = 0.0;      // its lamps, lit
 uniform float blur = 0.0;       // its propeller too fast to be seen: at 1 the blades are gone (An2Art.WHIRL is drawn for them)
 uniform float eased = 0.0;      // how much of its corners' shade is left to the game's occlusion, where that falls on it as well (the web's)
 uniform vec3 tint = vec3(1.0);
+uniform float gloom = 0.30;     // how much of the light from all round gets into its cabin, behind the cockpit
+uniform vec4 doorway;           // the way out of its left side: the middle of it (y, z), half its height and width; and how far open its door is
+uniform float open = 0.0;
 const vec2 CHART = vec2(30.72, 15.36); const float CELL = 0.015;   // the chart's size and its cell (m)
 varying vec3 rp; varying vec3 rn; varying vec3 bx; varying vec3 by; varying flat int mt;
-varying float occ; varying vec3 f0;
+varying float occ; varying vec3 f0; varying flat int cabin; varying vec3 here;
 %s
 """ + ROUND_GLSL + """
+// its cabin is lit by its open door alone: the sun's way in from a place there, back along the light (all in the plane's own frame). The game's
+// shadows end some way off and the web draws none, and from there the doorway is to be a dark hole too, not a pale wall in the sun
+float let_in(vec3 at, vec3 l) {
+	if (l.x < 0.02) { return 0.0; }
+	vec2 q = abs(at.yz + l.yz * ((0.93 - at.x) / l.x) - doorway.xy) - doorway.zw; vec2 e = smoothstep(vec2(0.025), vec2(-0.025), q); return e.x * e.y * open;
+}
+#define LET_IN (cabin == 0 ? 1.0 : let_in(here, LIGHT * mat3(VIEW_MATRIX * MODEL_MATRIX)))
 void vertex() {
-	int code = int(CUSTOM0.x + 0.5); int b = (code & 63) * 3; mt = (code >> 6) & 63;
+	int code = int(CUSTOM0.x + 0.5); int b = (code & 63) * 3; mt = (code >> 6) & 63; cabin = code >> 12;
 	vec4 r0 = bones[b]; vec4 r1 = bones[b + 1]; vec4 r2 = bones[b + 2];
 	rp = VERTEX; rn = NORMAL; vec4 v = vec4(VERTEX, 1.0); vec3 n = NORMAL;
-	VERTEX = vec3(dot(r0, v), dot(r1, v), dot(r2, v));
+	VERTEX = vec3(dot(r0, v), dot(r1, v), dot(r2, v)); here = VERTEX;
 	NORMAL = normalize(vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)));
 	if (blur > 0.995 && int(mat_b[mt].w + 0.5) == 8) VERTEX = vec3(0.0, 0.0, 3.9);
 	bx = (MODELVIEW_MATRIX * vec4(r0.x, r1.x, r2.x, 0.0)).xyz; by = (MODELVIEW_MATRIX * vec4(r0.y, r1.y, r2.y, 0.0)).xyz;   // (which way its own x and y go, seen from the eye)
@@ -110,7 +120,7 @@ void fragment() {
 	vec3 base = A.rgb; float rough = A.a; float metal = B.x; float spec = 0.5; vec3 emis = vec3(0.0);
 	vec3 k = texture(mask_tex, UV).rgb;
 	// (held in: at an edge drawn in part a colour can run past its ends, and the power of a number under nothing is a black dot)
-	float shade = pow(clamp(k.r * COLOR.r, 0.0, 1.0), 1.0 - eased); float wear = max(k.g, COLOR.b); float dirt = k.b + COLOR.g - 0.5;
+	float shade = pow(clamp(k.r * COLOR.r, 0.0, 1.0), 1.0 - eased) * (cabin == 0 ? 1.0 : gloom); float wear = max(k.g, COLOR.b); float dirt = k.b + COLOR.g - 0.5;
 
 	// the grain, laid on from the side of the box this point looks out of (from two of them where it turns from one to the other)
 	vec3 nr = normalize(rn); vec3 dx = dFdx(rp); vec3 dy = dFdy(rp); vec3 w8 = nr * nr; w8 *= w8; w8 *= w8; w8 = max(w8 - max(w8.x, max(w8.y, w8.z)) * 0.05, vec3(0.0)); w8 /= w8.x + w8.y + w8.z;
@@ -299,6 +309,7 @@ static func make(parent: Node3D, where := Transform3D.IDENTITY) -> Rig:
 	r.mi = MeshInstance3D.new(); r.mi.name = "Body"; r.mi.mesh = mesh(); r.mi.custom_aabb = box
 	r.mat = ShaderMaterial.new(); r.mat.shader = shader(); var t := _rows(); for k: String in t: r.mat.set_shader_parameter(k, t[k])
 	for k: String in ["mask", "camo", "lines", "index", "mark"]: r.mat.set_shader_parameter(k + "_tex", load(DIR + "an2_%s.webp" % k))
+	var way: PackedFloat32Array = mesh().get_meta("door"); r.mat.set_shader_parameter("doorway", Vector4((way[2] + way[3]) / 2.0, (way[0] + way[1]) / 2.0, absf(way[3] - way[2]) / 2.0, absf(way[0] - way[1]) / 2.0))
 	r.mat.set_shader_parameter("grain_tex", grain); if not Gfx.fplus: r.mat.set_shader_parameter("eased", 0.6)
 	r.mi.material_override = r.mat; r.root.add_child(r.mi)
 	# its shadow from the light mesh, posed by the same bones: on the computer the engine's own, on the web for the game's picture of what the sun is kept from (MoonShadow)
@@ -369,7 +380,7 @@ class Rig:
 			var x := g[b]; var s := x.basis; var c := x.origin; var w := b * 3
 			rows[w] = Vector4(s.x.x, s.y.x, s.z.x, c.x); rows[w + 1] = Vector4(s.x.y, s.y.y, s.z.y, c.y); rows[w + 2] = Vector4(s.x.z, s.y.z, s.z.z, c.z)
 		for m: ShaderMaterial in [mat, smat, pmat]: m.set_shader_parameter("bones", rows)
-		mat.set_shader_parameter("blur", blur); whirl.visible = blur > 0.02; wmat.set_shader_parameter("blur", blur); wmat.set_shader_parameter("turn", deg_to_rad(spin))
+		mat.set_shader_parameter("blur", blur); mat.set_shader_parameter("open", door); whirl.visible = blur > 0.02; wmat.set_shader_parameter("blur", blur); wmat.set_shader_parameter("turn", deg_to_rad(spin))
 
 	## a place given at rest, where it is now (in the world)
 	func at(bone: int, p: Vector3) -> Vector3: return root.global_transform * (g[bone] * p)

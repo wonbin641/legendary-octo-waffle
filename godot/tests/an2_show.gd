@@ -79,7 +79,7 @@ func _film(out: String, _at: Vector3) -> void:
 			var a := deg_to_rad(28.0 + 200.0 * smoothstep(-1.0, 10.0, t)); var r := 15.5 - 2.5 * smoothstep(5.0, 8.0, t); e = Vector3(sin(a) * r, 2.3 + 1.6 * smoothstep(3.0, 7.0, t), -0.8 + cos(a) * r); o = Vector3(0, 1.9, -0.8)
 		else:
 			var k := (t - 9.0) / 7.0; var f := plane.root.transform; e = f * Vector3(lerpf(9.0, 12.0, k), lerpf(-7.5, -3.0, k), lerpf(17.0, -12.5, k)); o = f * Vector3(0.0, 0.2, lerpf(0.6, -1.6, k)); mm = 32.0
-		cam.fov = rad_to_deg(2.0 * atan(18.0 / mm)); cam.look_at_from_position(e, o, Vector3.UP)
+		cam.fov = rad_to_deg(2.0 * atan(18.0 / mm)); cam.look_at_from_position(e, o, Vector3.UP); sun.directional_shadow_max_distance = 60.0
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/f%04d.png" % [out, i]); i += st
 	print("filmed")

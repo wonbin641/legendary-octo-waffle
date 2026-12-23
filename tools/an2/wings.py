@@ -30,11 +30,21 @@ def stations(name, a, b):
     return np.array([a] + [v for v in x if a + 0.012 < v < b - 0.012] + [b])
 
 
-def panel(name, xs, z0, z1, n=17, k=1.0):
-    """날개 한 구간의 닫힌 덩어리: 자리 x마다 zeta z0(None이면 앞전)부터 z1(None이면 뒷전)까지."""
+def meet(w, z, side):
+    """뿌리의 첫 단면이 끝나는 x: 동체의 굽은 옆면보다 28 mm 안쪽(평평하게 자르면 동체 속으로 10 cm 넘게 들어와 열린 문으로 보임)."""
+    x = np.full(len(z), w.x0)
+    for _ in range(3):
+        x = np.array([max(w.x0, form.half(Z, y) - 0.028) for _, y, Z in w.at(x, z, side)])
+    return x
+
+
+def panel(name, xs, z0, z1, n=17, k=1.0, root=False):
+    """날개 한 구간의 닫힌 덩어리: 자리 x마다 zeta z0(None이면 앞전)부터 z1(None이면 뒷전)까지. root: 첫 단면은 동체의 옆면을 따라 끝남."""
     w = form.WINGS[name]
     R = []
-    for x in xs:
+    if root:
+        xs = np.concatenate([xs[:1], xs[xs > 0.97]])
+    for i, x in enumerate(xs):
         a, e = w.edges(x)
         a = a if z0 is None else z0
         e = e if z1 is None else min(z1, e)
@@ -43,8 +53,13 @@ def panel(name, xs, z0, z1, n=17, k=1.0):
         else:
             t = np.linspace(0, 1, max(4, n // 2))
         z = a + (e - a) * t
-        up = w.at(x, z, 1, -sag(name, x, z, k))
-        lo = w.at(x, z, -1, -sag(name, x, z, k))
+        if root and i == 0:
+            up, lo = w.at(meet(w, z, 1), z, 1), w.at(meet(w, z, -1), z, -1)
+            if z0 is None:
+                up[0] = lo[0]                                         # (앞전의 한 점)
+        else:
+            up = w.at(x, z, 1, -sag(name, x, z, k))
+            lo = w.at(x, z, -1, -sag(name, x, z, k))
         R.append(np.vstack([up[::-1], lo[1:] if z0 is None else lo]))
     return loft(R, smooth=32)
 
@@ -100,8 +115,8 @@ def surfaces(b):
     for name, w in (('UP', UP), ('LO', LO)):
         a, m, e = FLAP[name]
         H = HINGE[name]
-        b.both(panel(name, stations(name, w.x0, e), None, H), 'skin', 'body', skin=name)
-        b.both(panel(name, stations(name, w.x0, a), H, None, 12, 0.0), 'skin', 'body', skin=name)
+        b.both(panel(name, stations(name, w.x0, e), None, H, root=True), 'skin', 'body', skin=name)
+        b.both(panel(name, stations(name, w.x0, a), H, None, 12, 0.0, root=True), 'skin', 'body', skin=name)
         tip = np.concatenate([stations(name, e, w.x1 - 0.40), w.x1 - 0.40 * (1 - np.sin(np.linspace(0, math.pi / 2, 13)[1:])) - 0.0004])
         b.both(panel(name, np.unique(np.round(tip, 5)), None, None, 24, 0.0), 'skin', 'body', skin=name)
         lips(b, name, stations(name, a + 0.002, e - 0.002), 1)

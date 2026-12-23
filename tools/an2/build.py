@@ -360,6 +360,19 @@ def lift(a, inside):
     return a / (1 - r * (1 - a)) * (1 - 0.10 * inside) + 0.10 * inside
 
 
+def room(m, vp, N):
+    """점마다 객실 안(조종석 칸막이의 뒤)인지. 게임은 이 표시를 보고 하늘빛을 덜고 해는 열린 문으로만 들임(an2art.gd의 let_in): 그림자가 닿지 않는 먼 곳에서도, 그림자가 없는 웹판에서도 문 안이 어두움."""
+    co, st = m['co'], m['start']
+    zs, ys = np.linspace(-3.70, 0.66, 219), np.linspace(-1.0, 1.5, 251)
+    T = np.array([np.interp(-ys, -r[:, 1], r[:, 0], left=0, right=0) for r in (form.ring(z, 193) for z in zs)])
+    i, j = (np.clip(np.round((co[:, k] - a[0]) / (a[1] - a[0])).astype(int), 0, len(a) - 1) for k, a in ((2, zs), (1, ys)))
+    deep = np.where((co[:, 2] > zs[0]) & (co[:, 2] < zs[-1]), T[i, j] - np.abs(co[:, 0]), -1.0)      # (동체의 겉에서 안으로 들어온 깊이)
+    lo = np.minimum.reduceat(deep, st[:-1])
+    z = (np.minimum.reduceat(co[:, 2], st[:-1]) + np.maximum.reduceat(co[:, 2], st[:-1])) / 2
+    k = (m['inside'] | np.isin(m['bone'], [rig.NAMES.index(n) for n in ('gunp_l', 'gunp_r')])) & (lo > 0.02)
+    return (k & (z < 0.55))[vp] | ((k & (z >= 0.55) & (z < 0.62))[vp] & (N[:, 2] < -0.5))             # (칸막이는 뒤를 보는 면만)
+
+
 def step_bake(D):
     from scipy.ndimage import distance_transform_edt
     import cv2
@@ -536,7 +549,9 @@ def step_pack(D):
     col[own, 2] = w
     col[:, 3] = rng.random(len(m['start']))[vp]
     say('점마다의 그늘', int(own.sum()))
-    code = (bn + 64 * vm).astype(np.float32)
+    cab = room(m, vp, N)
+    say('객실 안의 점', int(cab.sum()), '조각', len(np.unique(vp[cab])))
+    code = (bn + 64 * vm + 4096 * cab).astype(np.float32)
     R = P.astype(np.float32)
     A = np.column_stack([N, U, U2 * MAPM, col[:, :3]]).astype(np.float32)
     wt = [0.006] * 3 + [2.4] * 2 + [0.35] * 2 + [0.004] * 3
@@ -546,6 +561,9 @@ def step_pack(D):
     only = np.ones(len(P), bool)                                      # 틈으로만 보이는 면: 먼 두 단계에서는 뺌
     only[idx.reshape(-1, 3)[~m['near']]] = False
     ins = m['inside'][vp]
+    area = np.bincount(piece, np.linalg.norm(np.cross(co[tri[:, 1]] - co[tri[:, 0]], co[tri[:, 2]] - co[tri[:, 0]]), axis=1) / 2, len(m['start']))
+    wall = m['inside'][vp] & (area[vp] > np.where(cab, 1.5, 0.10))     # (객실의 벽과 바닥, 조종석의 벽과 조종사의 몸: 가장 먼 단계에도 남김. 빼면 열린 문과 유리로 하늘이 비침)
+    only, ins = only & ~wall, ins & ~wall
     flat = m['flat'][vp]                                              # (면 위에 놓인 얇은 띠: 가까운 단계에서는 줄이지 않음)
     for i, e in enumerate(FAR):
         s = l0
