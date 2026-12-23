@@ -105,7 +105,7 @@ var stun_t := 0.0       # knocked out by a charge: no moving, the view swims
 var no_hp := false      # the zombie village has no health at all: only bites and poison finish you, on a timer
 var since_hurt := 0.0
 var on_hurt: Callable = Callable()
-var realm_hurt: Callable = Callable()   # (6-1's swap mode: a blow of the wood's on you, for your fighter: ModeSwap)
+var realm_hurt: Callable = Callable()   # (stage 6 on your own: a blow of the stage's on you, for your fighter: ModeLone)
 var on_step: Callable = Callable()
 var on_print: Callable = Callable()   # (1.85.0) a foot comes down: twice to each step's sound (main lays stage 1's boot prints, BootPrints)
 
@@ -154,7 +154,7 @@ var in_down := false
 ## dmg from a point; zone: 'head' (shots to the head, overhead blows), 'body' (everything else that hits you), 'fire' (flames)
 func hurt(dmg: float, from: Vector3, zone := "body") -> void:
 	if Store.god(): return   # invincibility: developer mode's, or (1.51.0) in a stage or mode won before
-	if realm:   # (Realm.hurt does its own sums; 6-1's swap mode: what the wood's elves do to you goes to your fighter)
+	if realm:   # (Realm.hurt does its own sums; on your own: what the stage's elves or demons do to you goes to your fighter)
 		if realm_hurt.is_valid() and invuln <= 0.0 and hp > 0.0: realm_hurt.call(dmg, from, zone)
 		return
 	if invuln > 0.0 or hp <= 0.0: return

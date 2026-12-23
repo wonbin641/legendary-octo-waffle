@@ -764,7 +764,12 @@ func _ground_move(e: Foe, vx: float, vz: float, dt: float) -> bool:
 	var sl := Throws.slow_at(e.pos); vx *= sl; vz *= sl   # (stage 5: wading through a soda can's syrup, 1.61.0)
 	var res := Phys.move_xz(e.pos, vx * dt, vz * dt, e.R, e.H, 0.45); e.pos = res[0]
 	var gy := Phys.ground_at(e.pos.x, e.pos.y, e.pos.z, e.R)
-	if e.pos.y > gy: e.vy -= 18.0 * dt; e.pos.y = maxf(gy, e.pos.y + e.vy * dt)
+	if e.pos.y > gy:
+		e.vy -= 18.0 * dt; var y := maxf(gy, e.pos.y + e.vy * dt)
+		if e.folk and e.vy > 0.0:   # (stage 6's leap: their heads stop at what is over them. A blade dancer leaping under the ravine's bridge went up into its deck, and the next step put it out past the deck's far end, behind the wood's walls: (다음 버전))
+			var top := Phys.ceil_at(e.pos.x, e.pos.y, e.pos.z, e.R, e.H)
+			if y + e.H > top: y = maxf(gy, top - e.H - 0.001); e.vy = 0.0
+		e.pos.y = y
 	else: e.pos.y = gy; e.vy = 0.0
 	e.pos.x = clampf(e.pos.x, -Phys.HALF + e.R, Phys.HALF - e.R); e.pos.z = clampf(e.pos.z, -Phys.HALF + e.R, Phys.HALF - e.R)
 	return res[1]

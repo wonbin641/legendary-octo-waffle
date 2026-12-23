@@ -602,12 +602,15 @@ static func insets_of(safe: Rect2, win: Vector2, scale: float) -> Array:
 ## down in the siege, waiting with the card of how you fell (RealmHud.recap_on) in place of the controls
 func down_card() -> bool: return game.rm != null and game.rm.me != null and hudd.realm.recap_on(game.rm, game.rm.me)
 
+## whether the arrows are yours: not in 6-A while you are down for good and look on with an ally (nowhere for you to walk, (다음 버전))
+func on_foot() -> bool: return game.rm == null or game.rm.watched == null
+
 ## the round buttons on the right: [centre, radius, label] (a little smaller and closer on a very short screen)
 func _touch_buttons() -> Dictionary:
-	var b := touch_buttons_for(hud.size, safe_in, player.jet_on, game.rm != null, game.rm != null and (game.rm.mode is ModeRaid or game.rm.mode is ModeSwap), guns.throws.on)
+	var b := touch_buttons_for(hud.size, safe_in, player.jet_on, game.rm != null, game.rm != null and game.rm.mode is ModeRaid and (game.rm.mode as ModeRaid).watching(), guns.throws.on)
 	if guns.throws.on:   # (stage 5's things to throw: how many of each you have)
 		for k: String in Throws.KINDS: b[k][2] = "%s %d" % [Throws.NAME[k], int(guns.throws.left[k])]
-	if game.rm != null and game.rm.me != null:   # (a realm battle: what is not ready shows its seconds)
+	if game.rm != null and game.rm.me != null and b.has("skill"):   # (a realm battle: what is not ready shows its seconds)
 		var q: Array = hudd.realm.chips(game.rm, game.rm.me)
 		for it: Array in [["skill", 1, "이동기"], ["bomb", 2, "폭탄"], ["swap", 4, "튕기기"], ["ult", 5, "비기"]]:
 			if float(q[it[1]][2]) < 1.0 or it[0] == "ult": b[it[0]][2] = str(it[2]) + " " + str(q[it[1]][3])
@@ -627,7 +630,7 @@ static func touch_buttons_for(s: Vector2, ins: Array, jet: bool, realm := false,
 		b.fire[2] = "공격"; b.ads[2] = "특수"; b.melee[2] = "단검"; b.swap[2] = "튕기기"
 		if short: b.merge({"skill": [at.call(180, 28, 50), 25.0, "이동기"], "bomb": [at.call(180, 90, 50), 25.0, "폭탄"], "ult": [at.call(180, 152, 50), 25.0, "비기"]})
 		else: b.merge({"skill": [at.call(198, 30, 54), 27.0, "이동기"], "bomb": [at.call(198, 100, 54), 27.0, "폭탄"], "ult": [at.call(198, 170, 54), 27.0, "비기"]})
-		if party: b["switch"] = [at.call(180, 214, 50), 25.0, "교대"] if short else [at.call(198, 240, 54), 27.0, "교대"]   # (6-A: into the next one of the party)
+		if party: return {"watch": [b.fire[0], b.fire[1], "관전"]}   # (6-A, you down for good, (다음 버전): nothing left to press but on to the next one of the party, to look on from)
 	if throws:   # stage 5's things to throw (1.61.0): a column of their own beside the six, where a realm battle has its three
 		if short: b.merge({"snap": [at.call(180, 152, 50), 25.0, "콩알탄"], "soda": [at.call(180, 90, 50), 25.0, "캔폭탄"], "chalk": [at.call(180, 28, 50), 25.0, "지우개"]})
 		else: b.merge({"snap": [at.call(198, 170, 54), 27.0, "콩알탄"], "soda": [at.call(198, 100, 54), 27.0, "캔폭탄"], "chalk": [at.call(198, 30, 54), 27.0, "지우개"]})
@@ -660,8 +663,8 @@ func _draw_touch() -> void:
 	var r := _touch_rects(); var p: Rect2 = r.pad; var o := p.position; var key_line := Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.32); var arrow := Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.88)
 	if not down_card():   # (down in the siege with the card of how you fell: the controls only the living use step aside till you are back, as they go when you fall elsewhere)
 		# the D-pad: four keys round a hub; a pressed arrow lights up, and ▲ turns solid while running
-		touch_ui.draw_style_box(_sbox(Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.28), Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.14), 8, 1.0), Rect2(o + Vector2(52, 52), Vector2(52, 52)))
-		for k in [["up", Vector2(52, 0), Vector2(0, -1)], ["down", Vector2(52, 104), Vector2(0, 1)], ["left", Vector2(0, 52), Vector2(-1, 0)], ["right", Vector2(104, 52), Vector2(1, 0)]]:
+		if on_foot(): touch_ui.draw_style_box(_sbox(Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.28), Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.14), 8, 1.0), Rect2(o + Vector2(52, 52), Vector2(52, 52)))
+		for k in ([["up", Vector2(52, 0), Vector2(0, -1)], ["down", Vector2(52, 104), Vector2(0, 1)], ["left", Vector2(0, 52), Vector2(-1, 0)], ["right", Vector2(104, 52), Vector2(1, 0)]] if on_foot() else []):
 			var d: Vector2 = k[2]; var on := (d.x != 0 and signf(joy.x) == d.x) or (d.y != 0 and signf(joy.y) == d.y)
 			var bg := SODIUM if (k[0] == "up" and pad_sprint) else (Color(SODIUM, 0.5) if on else Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.42))
 			var kr := Rect2(o + k[1], Vector2(52, 52)); touch_ui.draw_style_box(_sbox(bg, SODIUM if on else key_line, 10), kr)
@@ -779,7 +782,7 @@ func enter_play(intro := false) -> void:
 	if world.ship != null: world.ship.on_cut = _boss_cut
 	if intro and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null:   # (the toy room has its own way in: you come down under a parachute; stage 6 begins where you stand)
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_intro(game.stage, _go_play)
-	elif intro and (world.road != null or (world.altar != null and game.rm == null)):   # (6-A, and 6-B alone: a look over the place first)
+	elif intro and (world.road != null or (world.altar != null and game.team_rm() == null)):   # (6-A, and 6-B on your own: a look over the place first)
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_tour(game.stage, cut.road_shots() if world.road != null else cut.caldera_shots(), _go_play)
 	else: _go_play()
 
@@ -828,7 +831,7 @@ static func map_tip_text(touch: bool, toy: bool, by: String) -> String:
 const STUCK_T := 60.0
 var _stuck_t := 0.0; var _stuck_kills := 0
 func _coach(dt: float) -> void:
-	var r := stuck_after(_stuck_t, dt, game.kills != _stuck_kills, not game.ended and game.rm == null and game.tm == null and world.lab == null, game.goal - game.kills - game.calm)
+	var r := stuck_after(_stuck_t, dt, game.kills != _stuck_kills, not game.ended and game.team_rm() == null and game.tm == null and world.lab == null, game.goal - game.kills - game.calm)
 	_stuck_kills = game.kills; _stuck_t = r[0]
 	if r[1]: map_tip()
 ## [the time with no enemy down after dt more, whether the hint is due now]: a kill (killed) or a fight it is not for (a
@@ -1100,7 +1103,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				"melee":
 					if game.rm != null: game.rm.press["slash"] = true
 					else: guns.melee_start()
-				"skill", "bomb", "ult", "switch":
+				"skill", "bomb", "ult", "watch":
 					if game.rm != null: game.rm.press[hit] = true
 				"altar": open_altar()
 				"anti": game.use_antidote()
@@ -1114,7 +1117,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				"snap", "soda", "chalk": guns.throw_start(hit)
 			if tb.has(hit): btn_down[hit] = e.index; btn_tap[hit] = time   # (drawn pressed while the finger is on it)
 			if hit != "": touch_ui.queue_redraw(); return
-			if joy_id < 0 and not quiet and (r.pad as Rect2).grow(12).has_point(p):
+			if joy_id < 0 and not quiet and on_foot() and (r.pad as Rect2).grow(12).has_point(p):
 				joy_id = e.index; _pad_steer(p)
 				pad_sprint = joy.y < 0 and joy.x == 0 and time - pad_last_up < 0.32  # a second tap on the up arrow, held: run
 			elif look_id < 0: look_id = e.index
@@ -1360,12 +1363,12 @@ func realm_key(k: int) -> bool:
 			rm.press["bomb"] = true
 		KEY_X: rm.press["ult"] = true
 		KEY_B: open_altar()
-		KEY_TAB:   # (6-A's party: the next one of you; 6-1's swap mode: the next people)
-			if not (rm.mode is ModeRaid or rm.mode is ModeSwap): return false
-			rm.press["switch"] = true
-		KEY_1, KEY_2, KEY_3, KEY_4:   # (6-A: that one of the party, in the peoples' order; 6-1's swap mode: that people)
-			if not (rm.mode is ModeRaid or rm.mode is ModeSwap): return false
-			rm.press["switch_%d" % (k - KEY_1)] = true
+		KEY_TAB:   # (6-A, once you are down for good: the next one of the party still standing, to look on from; you stay your people, stage 6's law)
+			if not rm.mode is ModeRaid: return false
+			rm.press["watch"] = true
+		KEY_1, KEY_2, KEY_3, KEY_4:   # (...or that one of the party, in the peoples' order)
+			if not rm.mode is ModeRaid: return false
+			rm.press["watch_%d" % (k - KEY_1)] = true
 		_: return false
 	return true
 
@@ -1387,8 +1390,8 @@ func music_ctx(dt: float) -> Dictionary:
 		var rc: Dictionary = game.rm.music(); rc.paused = st == "paused"
 		if game.ended: rc.what = ""
 		return rc
-	if st == "brief" and ui.sel == Store.ST_ELF: return {"warm": "rt" if Realm.picked() == "siege" else "rf"}   # (its stems made ready on the web; the swap mode plays the wood's set too)
-	if st == "brief" and ui.sel == Store.ST_ALTAR and Realm.picked_altar() != "solo": return {"warm": "rt"}   # (6-B's team battles: the tower's set)
+	if st == "brief" and ui.sel == Store.ST_ELF: return {"warm": "rt" if Realm.picked() == "siege" else "rf"}   # (its stems made ready on the web; on your own the wood's set too)
+	if st == "brief" and ui.sel == Store.ST_ALTAR: return {"warm": "rt"}   # (6-B's battles: the tower's set, on your own too since (다음 버전))
 	if st == "brief" and ui.sel == Store.ST_PLAIN and game.rm != null: return {"warm": game.rm.mode.music_set()}
 	var lc = living_for(state, ui.sel, game.stage, game.ended, game.result == "clear", _living_music())
 	if lc != null: return lc

@@ -5,7 +5,7 @@ extends Node
 ## box, and on the fire button in a fight. It needs a real window (a phone's size cannot be had headless):
 ## xvfb-run -a -s "-screen 0 2400x1080x24" godot --rendering-driver opengl3 --resolution 2400x1080 --path godot res://tests/touch.tscn
 ## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/touch.tscn -- --only=title; 1.74.0's,
-## the skill game-detail-bar's on the phone: -- --only=skill, after the 초기화면's; 1.93.0's records: -- --only=records, after them too; 1.95.0's 3인칭 and the hero: -- --only=view3, the same)
+## the skill game-detail-bar's on the phone: -- --only=skill, after the 초기화면's; 1.93.0's records: -- --only=records, after them too; 1.95.0's 3인칭 and the hero: -- --only=view3, the same; stage 6: -- --only=realm, the same)
 ## Its final checks (run 50 times or more and never failed: final_check, 1.90.0) are told only by the final test, which runs only when
 ## the owner says "최종 테스트 돌려" or with the full tests of a version whose middle number is a multiple of 30: the same command with res://tests/final/final_touch.tscn (final/README.md)
 
@@ -36,7 +36,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): an error no check expected
 ## fails the run, as does a run that told no check, an --only that names no block of it, or a run that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "skill", "records", "view3"]
+const ONLY := ["title", "skill", "records", "view3", "realm"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -174,10 +174,11 @@ func _ready() -> void:
 		oo_q == ["dlg", "old_out"] and oo_issues.is_empty() and oo_btns.all(func(r): return (r as Rect2).size.x >= 44.0 and (r as Rect2).size.y >= 44.0) and oo_kept == ["menu", 500, false],
 		[oo_q, oo_issues, oo_btns, oo_kept])
 	Store.save = oo_keep; Store.persist()
-	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args() or "--only=records" in OS.get_cmdline_user_args() or "--only=view3" in OS.get_cmdline_user_args():   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: here the 초기화면's, or 1.74.0's or 1.93.0's after them)
+	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args() or "--only=records" in OS.get_cmdline_user_args() or "--only=view3" in OS.get_cmdline_user_args() or "--only=realm" in OS.get_cmdline_user_args():   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: here the 초기화면's, or 1.74.0's or 1.93.0's after them)
 		if "--only=skill" in OS.get_cmdline_user_args(): await _skill_check()
 		if "--only=records" in OS.get_cmdline_user_args(): await _records_check()
 		if "--only=view3" in OS.get_cmdline_user_args(): await _view3_check()
+		if "--only=realm" in OS.get_cmdline_user_args(): await _realm_check()
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		_end(); return
 	# the weapon layout from the menu
@@ -348,138 +349,7 @@ func _ready() -> void:
 	check("stage 5's things to throw on the phone (1.61.0): three round buttons of their own, each saying how many are left (%s); a tap on 콩알탄 throws a snap (its whoosh heard) and its button counts one fewer (%s)" % [", ".join(thr_words), thr_word1],
 		thr_words == ["콩알탄 4", "캔폭탄 2", "지우개 2"] and thr_kind == Throws.SNAP and thr_left1 == thr_left0 - 1 and thr_word1 == "콩알탄 %d" % (thr_left0 - 1) and thr_heard,
 		[thr_words, thr_kind, thr_left0, thr_left1, thr_word1, thr_heard])
-	# stage 6 with your guns (6-B on your own; 6-1 has been the swap mode since 1.30.0): the alchemist's bomb is a pill low in the
-	# middle of the screen; a tap throws one, and the pill counts the seconds to the next
-	Store.settings.altarMode = "solo"
-	main.command("start 16"); await get_tree().create_timer(0.8).timeout; await _tap(Vector2(450, 200)); await get_tree().create_timer(0.2).timeout
-	var fp: Dictionary = main._touch_pills(); var f_has := fp.has("flask"); var f_rect: Rect2 = fp.flask[0] if f_has else Rect2(); var f_word := str(fp.flask[1]) if f_has else ""
-	var f_clear := not f_rect.intersects(main._touch_rects().pad as Rect2); var fb: Dictionary = main._touch_buttons()
-	for k in fb:
-		if f_rect.grow(float(fb[k][1])).has_point(fb[k][0]): f_clear = false   # (under none of the round buttons)
-	await _tap(f_rect.get_center()); await get_tree().create_timer(0.2).timeout
-	var f_after := str(main._touch_pills().get("flask", [null, ""])[1]); var f_thrown: int = main.game.flasks; var f_cd: float = main.game.flask_cd
-	await _tap(f_rect.get_center()); await _frames(4)
-	final_check("on stage 6-B on your own (with your guns) the alchemist's bomb is a button low in the middle of the phone's screen, under none of the other controls: a tap throws one, then it counts the seconds to the next and a tap does nothing",
-		f_has and f_word == "연금술 폭탄" and f_clear and f_rect.size.y >= 44.0 and f_thrown == 1 and f_cd > 11.0 and f_after == "연금술 폭탄 12초" and main.game.flasks == 1, [f_rect, f_word, f_clear, f_thrown, f_cd, f_after])
-	# the machine gun's heat bar on the phone (1.34.0): while it is warm in your hands, low in the middle (here lifted over the
-	# alchemist's bomb's pill), its words with it, under none of the touch controls
-	var hb_g = main.guns; var hb_cur: String = hb_g.cur; hb_g.cur = "lmg"; await _frames(2)
-	hb_g.wstate.lmg.heat = 0.5; hb_g.wstate.lmg.cool_t = 99.0; await get_tree().create_timer(0.3).timeout
-	var hb_s: Vector2 = main.hud.size; var hb_r: Rect2 = main.hudd.heat_where(hb_s, true); var hb_foot := Rect2(hb_r.position.x, hb_r.position.y - 26.0, hb_r.size.x + 52.0, hb_r.size.y + 26.0)
-	var hb_under := []; var hb_p: Dictionary = main._touch_pills(); var hb_tr: Dictionary = main._touch_rects(); var hb_tb: Dictionary = main._touch_buttons()
-	for k in hb_p:
-		if (hb_p[k][0] as Rect2).intersects(hb_foot): hb_under.push_back(k)
-	for k in ["pad", "pause", "map"]:
-		if (hb_tr[k] as Rect2).intersects(hb_foot): hb_under.push_back(k)
-	for k in hb_tb:
-		if Rect2(hb_tb[k][0] - Vector2.ONE * float(hb_tb[k][1]), Vector2.ONE * float(hb_tb[k][1]) * 2.0).intersects(hb_foot): hb_under.push_back(k)
-	final_check("the machine gun's heat bar on the phone: shown while it is warm in your hands, a third of the screen wide low in the middle (here over the alchemist's bomb's pill), under none of the touch controls",
-		main.hudd.heat_a > 0.9 and absf(hb_r.size.x - hb_s.x / 3.0) < 0.01 and absf(hb_r.get_center().x - hb_s.x / 2.0) < 0.01 and hb_r.position.y > hb_s.y * 0.6 and hb_under.is_empty() and hb_p.has("flask"),
-		[hb_r, hb_under, main.hudd.heat_a, hb_p.keys()])
-	hb_g.wstate.lmg.heat = 0.0; hb_g.wstate.lmg.cool_t = 0.0; hb_g.cur = hb_cur
-	# 6-1's swap mode on the phone: no alchemist's bomb pill (your people's bomb is a round button); the round '교대' button
-	# makes you the next of the four
-	Store.settings.realmMode = "solo"
-	main.command("start 10"); await get_tree().create_timer(0.8).timeout; await _tap(Vector2(450, 200)); await get_tree().create_timer(0.2).timeout
-	var sw_rm = main.game.rm; var sw_p: Dictionary = main._touch_pills(); var sw_b: Dictionary = main._touch_buttons(); var sw_scr := Rect2(Vector2.ZERO, main.hud.size); var sw_clash := []
-	var sw_race0: String = sw_rm.me.race if sw_rm != null and sw_rm.me != null else ""
-	if sw_b.has("switch"):
-		var sp1: Vector2 = sw_b.switch[0]; var sr1: float = sw_b.switch[1]
-		if not sw_scr.grow(-2.0).encloses(Rect2(sp1 - Vector2.ONE * sr1, Vector2.ONE * sr1 * 2.0)): sw_clash.push_back("off")
-		if (main._touch_rects().pad as Rect2).grow(sr1).has_point(sp1): sw_clash.push_back("pad")
-		for k in sw_b:
-			if k != "switch" and sp1.distance_to(sw_b[k][0]) < sr1 + float(sw_b[k][1]) + 2.0: sw_clash.push_back(k)
-		await _tap(sp1); await _frames(4)
-	var sw_race1: String = sw_rm.me.race if sw_rm != null and sw_rm.me != null else ""
-	final_check("6-1's swap mode on the phone: no alchemist's bomb pill (your people's bomb is a round button); the round '교대' button, on the screen and clear of the others, makes you the next people (the elf, then the dwarf)",
-		sw_rm != null and sw_rm.mode is ModeSwap and not sw_p.has("flask") and sw_b.has("switch") and str(sw_b.switch[2]) == "교대" and sw_b.has("bomb") and sw_race0 == "elf" and sw_race1 == "dwarf" and sw_clash.is_empty(),
-		[sw_p.keys(), sw_b.keys(), sw_race0, sw_race1, sw_clash])
-	# stage 6-1's team battles on the phone: the altar is a button while the round is made ready; the round buttons are the
-	# people's own (attack, special, Shift, bomb, ultimate, dagger, parry) and lie clear of one another and of the arrows
-	Store.settings.realmMode = "sanctum"; Store.settings.realmRace = "orc"
-	main.command("start 10"); await get_tree().create_timer(0.8).timeout; await _tap(Vector2(450, 200)); await get_tree().create_timer(0.2).timeout
-	var rmt = main.game.rm; var rme = rmt.me; rmt.log_on = true
-	var ap: Dictionary = main._touch_pills(); var a_has := ap.has("altar")
-	if a_has: await _tap((ap.altar[0] as Rect2).get_center()); await _frames(4)
-	var alt_open: bool = ui.cur == "altar"
-	if alt_open: main.close_altar(); await _frames()
-	rmt.mode.set_phase("fight"); rmt.ai_off = true; rmt.look.base_shield(false); await _frames(2)
-	var rb: Dictionary = main._touch_buttons(); var scr := Rect2(Vector2.ZERO, main.hud.size); var clash := []
-	var names: Array = rb.keys()
-	for i in names.size():
-		var bp1: Vector2 = rb[names[i]][0]; var br1: float = rb[names[i]][1]
-		if not scr.grow(-2.0).encloses(Rect2(bp1 - Vector2.ONE * br1, Vector2.ONE * br1 * 2.0)): clash.push_back([names[i], "off"])
-		if (main._touch_rects().pad as Rect2).grow(br1).has_point(bp1): clash.push_back([names[i], "pad"])
-		for j in range(i + 1, names.size()):
-			if bp1.distance_to(rb[names[j]][0]) < br1 + float(rb[names[j]][1]) + 2.0: clash.push_back([names[i], names[j]])
-	var labels := [str(rb.fire[2]), str(rb.ads[2]), str(rb.melee[2]), str(rb.swap[2])]
-	var noted := func(w: String) -> int: return rmt.log.filter(func(q): return q[0] == w).size()
-	rmt.log.clear()
-	await _tap(rb.skill[0]); await _frames(4); var t_skill: int = noted.call("skill")
-	await _tap(rb.bomb[0]); await _frames(2); var t_bomb: int = noted.call("bomb")
-	await _tap(rb.melee[0]); await _frames(2); var t_cut: bool = rme.dag_t > 0.0
-	await _tap(rb.swap[0]); await _frames(2); var t_parry: bool = rme.parry_t > 0.0 or rme.parry_cd > 9.0
-	await _press(rb.ads[0]); await _frames(3); var t_alt: bool = rme.alt_cd > 0.0; await _lift(rb.ads[0])
-	await _press(rb.fire[0]); await get_tree().create_timer(0.5).timeout; var t_swing: int = noted.call("swing"); await _lift(rb.fire[0])
-	rme.gauge = 1000.0; await _frames(2); var ult_word := str(main._touch_buttons().ult[2]); await _tap(rb.ult[0]); await _frames(2); var t_ult: int = noted.call("ult")
-	final_check("stage 6-1's team battle on the phone: while the round is made ready a button opens the rune altar; then the round buttons are the people's own (attack, special, Shift, bomb, ultimate, dagger, parry, jump, load), all on the screen and clear of one another and of the arrows, and each does what it says",
-		a_has and alt_open and names.size() == 9 and clash.is_empty() and labels == ["공격", "특수", "단검", "튕기기"] and t_skill == 1 and t_bomb == 1 and t_cut and t_parry and t_alt and t_swing >= 1 and ult_word.begins_with("비기") and t_ult == 1,
-		[a_has, alt_open, names, clash, labels, t_skill, t_bomb, t_cut, t_parry, t_alt, t_swing, ult_word, t_ult])
-	# stage 6-2 on the phone: the same round buttons; the rune altar's button while you get ready, and in the fight only by
-	# your own people's landmark
-	Store.settings.realmRace = "elf"
-	main.command("start 11"); await get_tree().create_timer(0.8).timeout; await _tap(Vector2(450, 200)); await get_tree().create_timer(0.2).timeout
-	var pm = main.game.rm; var pme = pm.me
-	var p_prep: bool = main._touch_pills().has("altar")
-	pm.mode.set_phase("fight"); pm.ai_off = true; await _frames(2)
-	var p_home: bool = main._touch_pills().has("altar")
-	main.player.pos = Vector3(0.0, 0.0, -30.0); pme.pos = main.player.pos; await _frames(2)
-	var p_away: bool = main._touch_pills().has("altar")
-	var pb: Dictionary = main._touch_buttons()
-	final_check("stage 6-2 on the phone: the same nine round buttons as the team battles; the rune altar's button while you get ready, and in the fight only by your own landmark",
-		p_prep and p_home and not p_away and pb.size() == 9, [p_prep, p_home, p_away, pb.keys()])
-	# stage 6-A on the phone: the same round buttons and a tenth, 교대, clear of the rest: a tap puts you into the next of the
-	# party; the rune altar's button by the camp's altar only
-	Store.settings.realmRace = "elf"
-	main.command("start 13"); await get_tree().create_timer(0.8).timeout; await _tap(Vector2(450, 200)); await get_tree().create_timer(0.2).timeout
-	var qm = main.game.rm; qm.ai_off = true; await _frames(2)
-	var qb: Dictionary = main._touch_buttons(); var q_clash := []; var q_names: Array = qb.keys()
-	for i in q_names.size():
-		var bq1: Vector2 = qb[q_names[i]][0]; var bqr: float = qb[q_names[i]][1]
-		if not Rect2(Vector2.ZERO, main.hud.size).grow(-2.0).encloses(Rect2(bq1 - Vector2.ONE * bqr, Vector2.ONE * bqr * 2.0)): q_clash.push_back([q_names[i], "off"])
-		if (main._touch_rects().pad as Rect2).grow(bqr).has_point(bq1): q_clash.push_back([q_names[i], "pad"])
-		for j in range(i + 1, q_names.size()):
-			if bq1.distance_to(qb[q_names[j]][0]) < bqr + float(qb[q_names[j]][1]) + 2.0: q_clash.push_back([q_names[i], q_names[j]])
-	var q_first = qm.me
-	if qb.has("switch"): await _tap(qb.switch[0]); await _frames(3)
-	var q_switched: bool = qm.me != q_first and qm.me == qm.mode.party()[1]
-	main.player.pos = main.world.road.altar_at + Vector3(0, 0, 1.6); qm.me.pos = main.player.pos; await _frames(2)
-	var q_altar: bool = main._touch_pills().has("altar")
-	main.player.pos = DemonRoad.CHECK[1]; qm.me.pos = main.player.pos; await _frames(2)
-	var q_road: bool = main._touch_pills().has("altar")
-	final_check("stage 6-A on the phone: the same round buttons and a tenth, 교대, all on the screen and clear of one another and of the arrows; a tap on it puts you into the next of the party; the rune altar's button by the camp's altar, not out on the road",
-		qb.size() == 10 and qb.has("switch") and str(qb.switch[2]) == "교대" and q_clash.is_empty() and q_switched and q_altar and not q_road, [q_names, q_clash, q_switched, q_altar, q_road])
-	# 6-1's siege on the phone, struck down (1.43.2): while the card of how you fell is up, the controls only the living use
-	# step aside, as they go when you fall elsewhere: the round buttons and the arrows take no finger, the map button still
-	# opens the map; back on your feet they answer again
-	Store.settings.realmMode = "siege"; Store.settings.realmRace = "elf"
-	main.command("start 10"); await get_tree().create_timer(0.8).timeout; await _tap(Vector2(450, 200)); await get_tree().create_timer(0.2).timeout
-	var sg = main.game.rm; var sge = sg.me; sg.ai_off = true; sg.mode.set_phase("fight"); await _frames(2)
-	var sgb: Dictionary = main._touch_buttons(); var sg_pad: Vector2 = (main._touch_rects().pad as Rect2).get_center() + Vector2(0, -52)
-	var sg_foe = sg.all.filter(func(f): return f.team == "them" and f.alive)[0]; var sg_up0: bool = main.down_card()
-	sge.inv = 0.0; sg.hurt(sge, 99999.0, "physical", sg_foe, {"melee": true, "src": "sword3"}); await _frames(2)
-	var sg_up: bool = main.down_card() and not sge.alive
-	await _press(sgb.fire[0]); var sg_fire: bool = main.guns.trigger; await _lift(sgb.fire[0])
-	await _press(sgb.ads[0]); var sg_alt: bool = main.guns.ads_held; await _lift(sgb.ads[0])
-	await _press(sg_pad); var sg_joy: Vector2 = main.joy; await _lift(sg_pad)
-	await _tap((main._touch_rects().map as Rect2).get_center()); await _frames(4); var sg_map: bool = ui.cur == "map"
-	if sg_map: main.close_map(); await _frames()
-	sge.back_t = 0.05; await get_tree().create_timer(0.3).timeout; var sg_back: bool = sge.alive and not main.down_card()
-	await _press(sgb.fire[0]); var sg_fire2: bool = main.guns.trigger; await _lift(sgb.fire[0])
-	await _press(sg_pad); var sg_joy2: Vector2 = main.joy; await _lift(sg_pad)
-	final_check("6-1's siege on the phone, struck down: while the card of how you fell is up the round buttons and the arrows take no finger (as the controls go when you fall elsewhere), the map button still opens the map; back on your feet they answer again",
-		not sg_up0 and sg_up and not sg_fire and not sg_alt and sg_joy == Vector2.ZERO and sg_map and sg_back and sg_fire2 and sg_joy2 != Vector2.ZERO,
-		[sg_up0, sg_up, sg_fire, sg_alt, sg_joy, sg_map, sg_back, sg_fire2, sg_joy2])
+	await _realm_check()
 	Store.settings.realmMode = "solo"
 	# the board on the phone (the owner's, 1.57.0): a tap on a stage's little dot starts it at once, past its briefing; a tap on the
 	# label box under the dot only picks it (the menu stays, its details beside the board); a locked stage's dot only picks it
@@ -524,6 +394,150 @@ func _ready() -> void:
 	await _view3_check()   # (1.95.0: 3인칭 and the hero, after them all)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
+
+## stage 6 on the phone (a block of its own since (다음 버전), run in its place among the rest; alone: -- --only=realm): the
+## heat bar over a pill, on your own in 6-1 and 6-B, 6-1's team battle, 6-2, 6-A and 6-1's siege struck down
+func _realm_check() -> void:
+	var ui = main.ui
+	# the machine gun's heat bar on the phone (1.34.0): while it is warm in your hands, low in the middle (here lifted over the pill
+	# for riding: on the savanna, beside a zebra; over the alchemist's bomb's of stage 6 with your guns till stage 6's law), its words
+	# with it, under none of the touch controls
+	main.command("start 3"); await get_tree().create_timer(0.8).timeout; await _tap(Vector2(450, 200)); await get_tree().create_timer(0.2).timeout
+	main.player.invuln = 1e9; var hb_z: Array = main.enemies.list.filter(func(e): return e.alive and e.type == "zebra"); var hb_e = hb_z[0] if not hb_z.is_empty() else null
+	if hb_e != null: hb_e.caged = false; hb_e.release_t = 0.0
+	var hb_g = main.guns; var hb_cur: String = hb_g.cur; hb_g.cur = "lmg"; await _frames(2)
+	hb_g.wstate.lmg.heat = 0.5; hb_g.wstate.lmg.cool_t = 99.0
+	for i in 200:   # (till the bar is full up, the zebra kept beside: it walks off)
+		if hb_e != null: main.player.pos = hb_e.pos + Vector3(1.4, 0, 0); main.player.yaw = PI * 0.5
+		await _frames(1)
+		if main.hudd.heat_a > 0.95 and main._touch_pills().has("car"): break
+	var hb_s: Vector2 = main.hud.size; var hb_r: Rect2 = main.hudd.heat_where(hb_s, true); var hb_foot := Rect2(hb_r.position.x, hb_r.position.y - 26.0, hb_r.size.x + 52.0, hb_r.size.y + 26.0)
+	var hb_under := []; var hb_p: Dictionary = main._touch_pills(); var hb_tr: Dictionary = main._touch_rects(); var hb_tb: Dictionary = main._touch_buttons()
+	for k in hb_p:
+		if (hb_p[k][0] as Rect2).intersects(hb_foot): hb_under.push_back(k)
+	for k in ["pad", "pause", "map"]:
+		if (hb_tr[k] as Rect2).intersects(hb_foot): hb_under.push_back(k)
+	for k in hb_tb:
+		if Rect2(hb_tb[k][0] - Vector2.ONE * float(hb_tb[k][1]), Vector2.ONE * float(hb_tb[k][1]) * 2.0).intersects(hb_foot): hb_under.push_back(k)
+	var hb_free: Rect2 = Hud.heat_rect(hb_s, true)   # (where it would lie with nothing there)
+	check("the machine gun's heat bar on the phone: shown while it is warm in your hands, a third of the screen wide low in the middle (here over the pill for riding a zebra), under none of the touch controls",
+		main.hudd.heat_a > 0.9 and absf(hb_r.size.x - hb_s.x / 3.0) < 0.01 and absf(hb_r.get_center().x - hb_s.x / 2.0) < 0.01 and hb_r.position.y > hb_s.y * 0.6 and hb_under.is_empty() and hb_p.has("car") and hb_r.position.y < hb_free.position.y,
+		[hb_r, hb_free, hb_under, main.hudd.heat_a, hb_p.keys()])
+	hb_g.wstate.lmg.heat = 0.0; hb_g.wstate.lmg.cool_t = 0.0; hb_g.cur = hb_cur; main.player.invuln = 0.0
+	# on your own on the phone, 6-1 and 6-B alike (단독 모드, stage 6's law, (다음 버전); 6-1 went by the round button 교대 from one people to
+	# the next until it, and 6-B was your guns' with a pill for the alchemist's bomb): the people picked, its own nine round buttons
+	# and no more, all on the screen and clear of one another and of the arrows; its bomb is one of them, and counts how many are left
+	Store.settings.realmMode = "solo"; Store.settings.altarMode = "solo"; Store.settings.realmRace = "dwarf"; var lo_seen := {}
+	for lo_s: int in [10, 16]:
+		main.command("start %d" % lo_s); await get_tree().create_timer(0.8).timeout; await _tap(Vector2(450, 200)); await get_tree().create_timer(0.2).timeout
+		var lo_rm = main.game.rm; var lo_me = lo_rm.me; lo_rm.log_on = true; lo_me.inv = 1e9
+		var lo_b: Dictionary = main._touch_buttons(); var lo_clash := _apart(lo_b)
+		var lo_w0 := str(lo_b.bomb[2]) if lo_b.has("bomb") else ""; var lo_n0: int = lo_me.bombs; await _tap(lo_b.bomb[0]); await _frames(2)
+		lo_seen[lo_s] = [lo_rm.mode is ModeLone, lo_me.race, main._touch_pills().keys(), lo_b.keys().size(), lo_b.has("switch"), lo_clash, lo_me.bombs == lo_n0 - 1, lo_w0 != str(main._touch_buttons().bomb[2]), lo_rm.log.filter(func(q): return q[0] == "bomb").size()]
+	check("on your own on the phone, 6-1 and 6-B alike (단독 모드): the people picked (the dwarf) with its own nine round buttons, on the screen and clear of one another and of the arrows, no button to change it for another and no pill of the gun battle's alchemist's bomb; a tap on its bomb's button throws one, and the button counts",
+		lo_seen.values().all(func(q): return q == [true, "dwarf", [], 9, false, [], true, true, 1]), lo_seen)
+	# stage 6-1's team battles on the phone: the altar is a button while the round is made ready; the round buttons are the
+	# people's own (attack, special, Shift, bomb, ultimate, dagger, parry) and lie clear of one another and of the arrows
+	Store.settings.realmMode = "sanctum"; Store.settings.realmRace = "orc"
+	main.command("start 10"); await get_tree().create_timer(0.8).timeout; await _tap(Vector2(450, 200)); await get_tree().create_timer(0.2).timeout
+	var rmt = main.game.rm; var rme = rmt.me; rmt.log_on = true
+	var ap: Dictionary = main._touch_pills(); var a_has := ap.has("altar")
+	if a_has: await _tap((ap.altar[0] as Rect2).get_center()); await _frames(4)
+	var alt_open: bool = ui.cur == "altar"
+	if alt_open: main.close_altar(); await _frames()
+	rmt.mode.set_phase("fight"); rmt.ai_off = true; rmt.look.base_shield(false); await _frames(2)
+	var rb: Dictionary = main._touch_buttons(); var scr := Rect2(Vector2.ZERO, main.hud.size); var clash := []
+	var names: Array = rb.keys()
+	for i in names.size():
+		var bp1: Vector2 = rb[names[i]][0]; var br1: float = rb[names[i]][1]
+		if not scr.grow(-2.0).encloses(Rect2(bp1 - Vector2.ONE * br1, Vector2.ONE * br1 * 2.0)): clash.push_back([names[i], "off"])
+		if (main._touch_rects().pad as Rect2).grow(br1).has_point(bp1): clash.push_back([names[i], "pad"])
+		for j in range(i + 1, names.size()):
+			if bp1.distance_to(rb[names[j]][0]) < br1 + float(rb[names[j]][1]) + 2.0: clash.push_back([names[i], names[j]])
+	var labels := [str(rb.fire[2]), str(rb.ads[2]), str(rb.melee[2]), str(rb.swap[2])]
+	var noted := func(w: String) -> int: return rmt.log.filter(func(q): return q[0] == w).size()
+	rmt.log.clear()
+	await _tap(rb.skill[0]); await _frames(4); var t_skill: int = noted.call("skill")
+	await _tap(rb.bomb[0]); await _frames(2); var t_bomb: int = noted.call("bomb")
+	await _tap(rb.melee[0]); await _frames(2); var t_cut: bool = rme.dag_t > 0.0
+	await _tap(rb.swap[0]); await _frames(2); var t_parry: bool = rme.parry_t > 0.0 or rme.parry_cd > 9.0
+	await _press(rb.ads[0]); await _frames(3); var t_alt: bool = rme.alt_cd > 0.0; await _lift(rb.ads[0])
+	await _press(rb.fire[0]); await get_tree().create_timer(0.5).timeout; var t_swing: int = noted.call("swing"); await _lift(rb.fire[0])
+	rme.gauge = 1000.0; await _frames(2); var ult_word := str(main._touch_buttons().ult[2]); await _tap(rb.ult[0]); await _frames(2); var t_ult: int = noted.call("ult")
+	final_check("stage 6-1's team battle on the phone: while the round is made ready a button opens the rune altar; then the round buttons are the people's own (attack, special, Shift, bomb, ultimate, dagger, parry, jump, load), all on the screen and clear of one another and of the arrows, and each does what it says",
+		a_has and alt_open and names.size() == 9 and clash.is_empty() and labels == ["공격", "특수", "단검", "튕기기"] and t_skill == 1 and t_bomb == 1 and t_cut and t_parry and t_alt and t_swing >= 1 and ult_word.begins_with("비기") and t_ult == 1,
+		[a_has, alt_open, names, clash, labels, t_skill, t_bomb, t_cut, t_parry, t_alt, t_swing, ult_word, t_ult])
+	# stage 6-2 on the phone: the same round buttons; the rune altar's button while you get ready, and in the fight only by
+	# your own people's landmark
+	Store.settings.realmRace = "elf"
+	main.command("start 11"); await get_tree().create_timer(0.8).timeout; await _tap(Vector2(450, 200)); await get_tree().create_timer(0.2).timeout
+	var pm = main.game.rm; var pme = pm.me
+	var p_prep: bool = main._touch_pills().has("altar")
+	pm.mode.set_phase("fight"); pm.ai_off = true; await _frames(2)
+	var p_home: bool = main._touch_pills().has("altar")
+	main.player.pos = Vector3(0.0, 0.0, -30.0); pme.pos = main.player.pos; await _frames(2)
+	var p_away: bool = main._touch_pills().has("altar")
+	var pb: Dictionary = main._touch_buttons()
+	final_check("stage 6-2 on the phone: the same nine round buttons as the team battles; the rune altar's button while you get ready, and in the fight only by your own landmark",
+		p_prep and p_home and not p_away and pb.size() == 9, [p_prep, p_home, p_away, pb.keys()])
+	# stage 6-A on the phone (stage 6's law, (다음 버전): a tenth button, 교대, went from one of the party to the next until it): the
+	# same nine; the rune altar's button by the camp's altar only; down for good, one button, 관전, big enough for a finger, where
+	# the round buttons were, a tap on which looks on with the next of those still standing; the arrows take no finger then
+	Store.settings.realmRace = "elf"
+	main.command("start 13"); await get_tree().create_timer(0.8).timeout; await _tap(Vector2(450, 200)); await get_tree().create_timer(0.2).timeout
+	var qm = main.game.rm; qm.ai_off = true; await _frames(2)
+	var qb: Dictionary = main._touch_buttons(); var q_clash := _apart(qb); var q_first = qm.me
+	main.player.pos = main.world.road.altar_at + Vector3(0, 0, 1.6); qm.me.pos = main.player.pos; await _frames(2)
+	var q_altar: bool = main._touch_pills().has("altar")
+	main.player.pos = DemonRoad.CHECK[1]; qm.me.pos = main.player.pos; await _frames(2)
+	var q_road: bool = main._touch_pills().has("altar")
+	check("stage 6-A on the phone: the same nine round buttons (none to go into another of the party, stage 6's law), all on the screen and clear of one another and of the arrows; the rune altar's button by the camp's altar, not out on the road",
+		qb.size() == 9 and not qb.has("switch") and q_clash.is_empty() and q_altar and not q_road, [qb.keys(), q_clash, q_altar, q_road])
+	qm.mode.revives = 0; qm.me.inv = 0.0; qm.slay(qm.me, null)
+	for i in 600:   # (by the game's own clock, which a slow computer's frames hold back)
+		await _frames(1)
+		if qm.watched != null: break
+	await _frames(int(ceilf(ModeRaid.WATCH_CD * 60.0)))
+	var qw: Dictionary = main._touch_buttons(); var qw_on = qm.watched; var qw_clash := _apart(qw); var qw_pad: Vector2 = (main._touch_rects().pad as Rect2).get_center() + Vector2(0, -52)
+	await _press(qw_pad); var qw_joy: Vector2 = main.joy; await _lift(qw_pad)
+	if qw.has("watch"): await _tap(qw.watch[0]); await _frames(3)
+	var qw_next = qm.watched
+	check("...down for good, one round button, 관전, on the screen and big enough for a finger; the view is an ally's still standing, and a tap on the button gives the next one's; you are still who you were, and the arrows take no finger",
+		qw.keys() == ["watch"] and str(qw.watch[2]) == "관전" and float(qw.watch[1]) * 2.0 >= 44.0 and qw_clash.is_empty() and qw_on != null and qw_on.alive and qw_next != null and qw_next != qw_on and qw_next.alive and qm.me == q_first and not q_first.alive and qw_joy == Vector2.ZERO,
+		[qw.keys(), qw_clash, qw_on.race if qw_on != null else "", qw_next.race if qw_next != null else "", qw_joy])
+	# 6-1's siege on the phone, struck down (1.43.2): while the card of how you fell is up, the controls only the living use
+	# step aside, as they go when you fall elsewhere: the round buttons and the arrows take no finger, the map button still
+	# opens the map; back on your feet they answer again
+	Store.settings.realmMode = "siege"; Store.settings.realmRace = "elf"
+	main.command("start 10"); await get_tree().create_timer(0.8).timeout; await _tap(Vector2(450, 200)); await get_tree().create_timer(0.2).timeout
+	var sg = main.game.rm; var sge = sg.me; sg.ai_off = true; sg.mode.set_phase("fight"); await _frames(2)
+	var sgb: Dictionary = main._touch_buttons(); var sg_pad: Vector2 = (main._touch_rects().pad as Rect2).get_center() + Vector2(0, -52)
+	var sg_foe = sg.all.filter(func(f): return f.team == "them" and f.alive)[0]; var sg_up0: bool = main.down_card()
+	sge.inv = 0.0; sg.hurt(sge, 99999.0, "physical", sg_foe, {"melee": true, "src": "sword3"}); await _frames(2)
+	var sg_up: bool = main.down_card() and not sge.alive
+	await _press(sgb.fire[0]); var sg_fire: bool = main.guns.trigger; await _lift(sgb.fire[0])
+	await _press(sgb.ads[0]); var sg_alt: bool = main.guns.ads_held; await _lift(sgb.ads[0])
+	await _press(sg_pad); var sg_joy: Vector2 = main.joy; await _lift(sg_pad)
+	await _tap((main._touch_rects().map as Rect2).get_center()); await _frames(4); var sg_map: bool = ui.cur == "map"
+	if sg_map: main.close_map(); await _frames()
+	sge.back_t = 0.05; await get_tree().create_timer(0.3).timeout; var sg_back: bool = sge.alive and not main.down_card()
+	await _press(sgb.fire[0]); var sg_fire2: bool = main.guns.trigger; await _lift(sgb.fire[0])
+	await _press(sg_pad); var sg_joy2: Vector2 = main.joy; await _lift(sg_pad)
+	final_check("6-1's siege on the phone, struck down: while the card of how you fell is up the round buttons and the arrows take no finger (as the controls go when you fall elsewhere), the map button still opens the map; back on your feet they answer again",
+		not sg_up0 and sg_up and not sg_fire and not sg_alt and sg_joy == Vector2.ZERO and sg_map and sg_back and sg_fire2 and sg_joy2 != Vector2.ZERO,
+		[sg_up0, sg_up, sg_fire, sg_alt, sg_joy, sg_map, sg_back, sg_fire2, sg_joy2])
+	Store.settings.realmMode = "solo"; Store.settings.realmRace = "elf"
+
+## round buttons off the screen, on one another or on the arrows
+func _apart(b: Dictionary) -> Array:
+	var out := []; var names := b.keys()
+	for i in names.size():
+		var p: Vector2 = b[names[i]][0]; var r: float = b[names[i]][1]
+		if not Rect2(Vector2.ZERO, main.hud.size).grow(-2.0).encloses(Rect2(p - Vector2.ONE * r, Vector2.ONE * r * 2.0)): out.push_back([names[i], "off"])
+		if (main._touch_rects().pad as Rect2).grow(r).has_point(p): out.push_back([names[i], "pad"])
+		for j in range(i + 1, names.size()):
+			if p.distance_to(b[names[j]][0]) < r + float(b[names[j]][1]) + 2.0: out.push_back([names[i], names[j]])
+	return out
 
 ## a button on a screen by its words (shown ones only)
 func _named(root: Node, text: String) -> Button:

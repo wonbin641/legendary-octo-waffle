@@ -164,9 +164,12 @@ func _cramped(dt: float, at: Vector3, pl: Player) -> void:
 	_tight_t += dt
 	if _tight_t > (0.3 if _tight else 0.07): _tight = t; _tight_t = 0.0
 
+## 6-A, you down for good: the view is of one of the party still standing, from behind (Realm.look_on), whichever view you play in
+func watching() -> bool: return m.game != null and m.game.rm != null and m.game.rm.watched != null
+
 ## one view going over into the other; a scope is looked through with your own eye, so aiming one goes in to it
 func _go(dt: float) -> void:
-	var to := 1.0 if on and not _tight else 0.0
+	var to := 1.0 if (on and not _tight) or watching() else 0.0
 	k = to if m.calm_ui else move_toward(k, to, dt / GO)
 	if k > 0.0 and m.guns.w().get("scope", false): k = minf(k, 1.0 - clampf(m.guns.ads / 0.55, 0.0, 1.0))
 

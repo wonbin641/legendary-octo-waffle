@@ -298,7 +298,7 @@ func draw(ci, size: Vector2) -> void:
 				var mp := Vector2(X.call(float(q.x)), Z.call(float(q.z))); var mc := Color(str(q.c)); var mr := maxf(float(q.r) * k, 5.0 * u)
 				ci.draw_circle(mp, mr, Color(mc, 0.3)); ci.draw_arc(mp, mr, 0, TAU, 28, mc, 2.2 * u); _tag(ci, str(q.label), mp.x, mp.y - mr - 7.0 * u, u, mc)
 			for f in game.rm.all:
-				if f.brain.has("proxy"): continue   # (6-1's swap mode: the elves are drawn as themselves)
+				if f.brain.has("proxy"): continue   # (on your own: the stage's enemies are drawn as themselves)
 				if f.me or not f.alive: continue
 				var fp := Vector2(X.call(f.pos.x), Z.call(f.pos.z))
 				ci.draw_circle(fp, 3.4 * u, Color("5f9cff") if f.team == "us" else Color("ff5260")); ci.draw_arc(fp, 3.4 * u, 0, TAU, 16, Color(0.05, 0.08, 0.15, 0.9), 1.0 * u)
@@ -579,7 +579,7 @@ func _draw_strip(ci, r: Rect2) -> void:
 	ci.draw_arc(at.call(ElfWood.AMP.x, ElfWood.AMP.z), maxf(ElfWood.AMP_R * k, 4.0 * u), 0, TAU, 24, Color("ffd66b"), 1.6 * u)
 	# where you start
 	var s0: Dictionary = w.start; var sq := at.call(float(s0.x), float(s0.z)) as Vector2
-	if game.team_rm() == null:   # (on your own: the swap mode too)
+	if game.team_rm() == null:   # (on your own)
 		ci.draw_circle(sq, 11.0 * u, Color(242 / 255.0, 163 / 255.0, 58 / 255.0, 0.18)); ci.draw_arc(sq, 11.0 * u, 0, TAU, 40, SODIUM, 2.0 * u)
 		_tag(ci, "시작하는 곳", sq.x + 15.0 * u, sq.y + 0.5 * u, u, SODIUM, "left")
 	else:   # a realm battle: what the match is about, and everyone of both sides
@@ -587,7 +587,7 @@ func _draw_strip(ci, r: Rect2) -> void:
 			var mp := at.call(float(q.x), float(q.z)) as Vector2; var mc := Color(str(q.c)); var mr := maxf(float(q.r) * k, 5.0 * u)
 			ci.draw_circle(mp, mr, Color(mc, 0.16)); ci.draw_arc(mp, mr, 0, TAU, 28, mc, 1.8 * u); _tag(ci, str(q.label), mp.x, mp.y - mr - 7.0 * u, u, mc)
 		for f in game.rm.all:
-			if f.brain.has("proxy"): continue   # (6-1's swap mode: the elves are drawn as themselves)
+			if f.brain.has("proxy"): continue   # (on your own: the stage's enemies are drawn as themselves)
 			if f.me or not f.alive: continue
 			var fp := at.call(f.pos.x, f.pos.z) as Vector2
 			ci.draw_circle(fp, 3.4 * u, Color("5f9cff") if f.team == "us" else Color("ff5260")); ci.draw_arc(fp, 3.4 * u, 0, TAU, 16, Color(0.05, 0.08, 0.15, 0.9), 1.0 * u)
@@ -701,7 +701,7 @@ func _draw_road(ci, r: Rect2) -> void:
 			var mp := at.call(float(q.x), float(q.z)) as Vector2; var mc := Color(str(q.c)); var mr := maxf(float(q.r) * k, 4.0 * u)
 			ci.draw_circle(mp, mr, Color(mc, 0.18)); ci.draw_arc(mp, mr, 0, TAU, 24, mc, 1.6 * u); _tag(ci, str(q.label), mp.x, mp.y + mr + 7.0 * u, u, mc)
 		for f in game.rm.all:
-			if f.brain.has("proxy"): continue   # (6-1's swap mode: the elves are drawn as themselves)
+			if f.brain.has("proxy"): continue   # (on your own: the stage's enemies are drawn as themselves)
 			if f.me or not f.alive: continue
 			var fp := at.call(f.pos.x, f.pos.z) as Vector2
 			ci.draw_circle(fp, 3.0 * u, Color("5f9cff") if f.team == "us" else Color("ff5260")); ci.draw_arc(fp, 3.0 * u, 0, TAU, 14, Color(0.05, 0.08, 0.15, 0.9), 1.0 * u)
@@ -792,17 +792,17 @@ func _draw_caldera(ci, r: Rect2) -> void:
 	ci.draw_rect(Rect2(sc_x, o.y + S - edge - 30.0 * u, bw2, 30.0 * u), CHIP); ci.draw_rect(Rect2(sc_x + bw2 - 8.0 * u - bar * k, o.y + S - edge - 9.0 * u, bar * k, 2.5 * u), INKC)
 	_text(ci, f_mono, "%dm" % int(bar), sc_x + bw2 - 8.0 * u, o.y + S - edge - 19.0 * u, roundi(11.0 * u), INKC, "right")
 	if not live: return
-	if game.rm != null:   # a team battle on the caldera: the match's marks, the two sides (blue ours, red theirs)
+	if game.team_rm() != null:   # a team battle on the caldera: the match's marks, the two sides (blue ours, red theirs)
 		for q: Dictionary in game.rm.mode.tac():
 			var mp := at.call(float(q.x), float(q.z)) as Vector2; var mc := Color(str(q.c)); var mr := maxf(float(q.r) * k, 4.0 * u)
 			ci.draw_circle(mp, mr, Color(mc, 0.18)); ci.draw_arc(mp, mr, 0, TAU, 24, mc, 1.6 * u); _tag(ci, str(q.label), mp.x, mp.y + mr + 7.0 * u, u, mc)
 		for f in game.rm.all:
-			if f.brain.has("proxy"): continue   # (6-1's swap mode: the elves are drawn as themselves)
+			if f.brain.has("proxy"): continue   # (on your own: the stage's enemies are drawn as themselves)
 			if f.me or not f.alive: continue
 			var fp := at.call(f.pos.x, f.pos.z) as Vector2
 			ci.draw_circle(fp, 3.2 * u, Color("5f9cff") if f.team == "us" else Color("ff5260")); ci.draw_arc(fp, 3.2 * u, 0, TAU, 14, Color(0.05, 0.08, 0.15, 0.9), 1.0 * u)
 	var s0: Dictionary = w.start; var spp := at.call(s0.x, s0.z) as Vector2
-	if game.rm == null:
+	if game.team_rm() == null:
 		ci.draw_circle(spp, 9.0 * u, Color(242 / 255.0, 163 / 255.0, 58 / 255.0, 0.18)); ci.draw_arc(spp, 9.0 * u, 0, TAU, 32, SODIUM, 2.0 * u)
 		_tag(ci, "시작 · 서쪽 용광로", spp.x, spp.y + 16.0 * u, u, SODIUM)
 	for e: Enemies.Foe in game.enemies.list:
@@ -830,7 +830,7 @@ func legend(live: bool) -> Array:
 	out.push_back(["me", "나 · 바라보는 방향", ME, ""])
 	var lz := "출입문 · 시작하는 곳" if lab else (str(SHIP_LZ.get(part, "")) if stage == 4 else ("헬기에서 내리는 곳 · 오른쪽 아래 구석" if stage == Store.ST_ARMED else ("내리는 곳" if Store.is_toy(stage) else "헬기에서 내리는 곳")))
 	if stage == Store.ST_ELF: lz = "시작하는 곳 · 서쪽 끝 (위 줄 왼쪽에서 아래 줄 오른쪽으로)"
-	if stage == Store.ST_ALTAR and game != null and game.rm != null:   # 6-B's team battles: the two sides, the match's marks, what the place does
+	if stage == Store.ST_ALTAR and game != null and game.team_rm() != null:   # 6-B's team battles: the two sides, the match's marks, what the place does
 		out.push_back(["en", "우리 편", Color("5f9cff"), ""]); out.push_back(["en", "적", Color("ff5260"), ""])
 		var seen := {}
 		for q: Dictionary in game.rm.mode.tac():
@@ -846,7 +846,7 @@ func legend(live: bool) -> Array:
 		for kd: Array in KINDS[16]: out.push_back(["en", kd[2], Color(str(kd[1])), ""])
 		out.push_back(["bo", "보스 · 심연의 고문관", Color("ff2d3d"), ""])
 		out.push_back(["en", "혈약의 차원문 · 체력 35로 회랑까지", Color("ff2630"), ""]); out.push_back(["en", "영혼 포집 쇠사슬 · 점프 유지로 등반", Color("c9c2b8"), ""])
-		out.push_back(["al", "지옥불 증폭 화로 · 통과한 총알 +20%·화염", Color("ffb347"), ""]); out.push_back(["en", "냉각진 · 기관총 열 1.5배 빨리 식음", Color(0.42, 0.85, 1.0), ""])
+		out.push_back(["al", "지옥불 증폭 화로 · 통과한 투사체 +20%·화염", Color("ffb347"), ""]); out.push_back(["en", "냉각진 · 악마 스태프 열 1.5배 빨리 식음", Color(0.42, 0.85, 1.0), ""])
 		out.push_back(["cr", "냉각 수조 · 화상 해제", Color("3ad0ff"), ""])
 		if live: out.push_back(["al", "흰 테두리 · 나를 쫓는 중", Color.WHITE, ""])
 		return out

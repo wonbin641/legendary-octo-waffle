@@ -593,7 +593,7 @@ func _dmgdir(ci, c: Vector2, pl: Player) -> void:
 func aims(g: Game) -> Array:
 	var out := []
 	if g.tm != null: return [] if (g.ended or m.player.out) else g.tm.mode.aims()   # stage 5's team modes: batteries, home, the train, traps
-	if g.rm != null: return []   # (a realm battle marks its own things over the view)
+	if g.team_rm() != null: return []   # (a realm battle marks its own things over the view; on your own the last of them and the chest are pointed at as ever)
 	var chest = m.loot.pending() if g._chest_wait else null
 	if chest != null: out.push_back([Vector2(chest.x, chest.z), 0.95])
 	else:

@@ -54,11 +54,11 @@ func _harness(name: String, ok: bool, info = "") -> void:
 	if not ok: fails += 1
 
 # the pieces, each played in a game of its own: a fight in each stage (9: stage 5, the toy room, in its first mode; 10:
-# stage 6-1, the elves' Silverwood, in its swap mode; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
-# twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, 6-1's swap keys, the toy flamethrower, the toy slingshot's
+# stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, (다음 버전); the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
+# twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
 # shot, the ruler's swing, falling, the coins' continue screen
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
-	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "swapkeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink"]
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink"]
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
 # each in a game of its own (1.11.0), most fights pass on all ten (1-2: 7, stage 2: 8, 3-1: 9, 6-2's dwarf: 8), the toy
@@ -95,7 +95,7 @@ func _ready() -> void:
 		"raid": _raid(w[1], float(w[2]))
 		"raidkeys": _raid_keys()
 		"keys": _realm_keys()
-		"swapkeys": _swap_keys()
+		"lonekeys": _lone_keys()
 		"flame": _toy_flame()
 		"sling": _toy_sling()
 		"ruler": _toy_ruler()
@@ -386,43 +386,60 @@ func _raid(race: String, secs: float) -> void:
 		ok, {"seconds": snappedf(ticks * DT, 0.1), "sealed": sealed, "bosses": bosses, "cards": cards, "skill": n.get("skill", 0), "bomb": n.get("bomb", 0), "ult": n.get("ult", 0), "parry": n.get("parry", 0), "state": md.state(), "spoils": (main.game.spoils as Array).map(func(r): return RaidLoot.line(r))})
 	main.command("menu")
 
-## 6-A's keys through the game's own input: Tab into the next of the party, 1 to 4 into that one, B at the camp's altar
+## 6-A's keys through the game's own input. Stage 6's law ((다음 버전)): you are the one of the party you swore to be, and Tab and
+## 1 to 4 (into the next of the party, into that one, until it) do nothing while you stand; B at the camp's altar. Down for good
+## they look on: Tab the next still standing, 1 to 4 that one, the camera with him, and he goes on by himself
 func _raid_keys() -> void:
 	Store.settings.realmRace = "elf"
 	main.command("start 13"); var rm = main.game.rm; var md = rm.mode; rm.ai_off = true
 	main.tick(DT)
-	var p: Array = md.party()
-	_tap(KEY_TAB); main.tick(DT); var tab: bool = rm.me == p[1]
-	for i in 40: main.tick(DT)
-	_tap(KEY_4); main.tick(DT); var four: bool = rm.me == p[3]
-	for i in 40: main.tick(DT)
-	_tap(KEY_1); main.tick(DT); var one: bool = rm.me == p[0] and main.player.air_max == 1
+	var p: Array = md.party(); var me = rm.me; var mine := []
+	for k in [KEY_TAB, KEY_4, KEY_2]:
+		_tap(k)
+		for i in 40: main.tick(DT)
+		mine.push_back(rm.me == me and me == p[0] and rm.watched == null and main.player.air_max == 1)
 	main.player.pos = main.world.road.altar_at + Vector3(0, 0, 1.6); main.tick(DT)
 	_tap(KEY_B); var opened: bool = main.state == "paused" and main.ui.cur == "altar"; _tap(KEY_B); var shut: bool = main.state == "playing"
 	main.player.pos = DemonRoad.CHECK[1]; main.tick(DT); _tap(KEY_B); var refused: bool = main.state == "playing"
-	check("6-A's keys through the game's own input: Tab puts you into the next of the party, 4 and 1 into those; B opens the rune altar beside the camp's (and shuts it), and not out on the road",
-		tab and four and one and opened and shut and refused, [tab, four, one, opened, shut, refused])
+	check("6-A's keys through the game's own input: Tab, 4 and 2 put you into nobody else of the party (stage 6's law: the elf you swore to be, to the end); B opens the rune altar beside the camp's (and shuts it), and not out on the road",
+		mine == [true, true, true] and opened and shut and refused, [mine, opened, shut, refused])
+	for f in p: f.pos = DemonRoad.CHECK[1] + Vector3(0.9 * p.find(f) - 1.35, 0, 0); f.inv = 1e9   # (out there with the bridge's snipers about: none of them falls)
+	md.revives = 0; me.inv = 0.0; rm.slay(me, null)
+	for i in ceili((ModeRaid.WATCH_AT + 0.1) / DT): main.tick(DT)
+	var on := [rm.watched == p[1]]; var cam_at := func(f) -> bool: main.tick(DT); return (main.cam as Camera3D).global_position.distance_to(f.pos + Vector3(0, float(f.eye), 0)) < 0.6
+	on.push_back(cam_at.call(p[1])); var wait := func() -> void:   # (not twice at once: WATCH_CD)
+		for i in ceili(ModeRaid.WATCH_CD / DT) + 1: main.tick(DT)
+	wait.call(); _tap(KEY_TAB); main.tick(DT); on.push_back(rm.watched == p[2]); on.push_back(cam_at.call(p[2]))
+	wait.call(); _tap(KEY_4); main.tick(DT); on.push_back(rm.watched == p[3]); on.push_back(cam_at.call(p[3]))
+	wait.call(); _tap(KEY_1); main.tick(DT); on.push_back(rm.watched == p[3])   # (1: yourself, down)
+	var ammo: int = p[3].ammo; _fire(true)
+	for i in 6: main.tick(DT)
+	_fire(false); _let_go(); on.push_back(p[3].ammo == ammo and rm.me == me and not me.alive)
+	check("...down for good, the same keys look on with those still standing: Tab the next, 4 that one (1, yourself, nobody), the camera at his eyes; the trigger is not his, and you are still who you were",
+		on.all(func(q): return q), on)
 	main.command("menu")
 
-## 6-1's swap mode (1.30.0) through the game's own keys: Tab the next of the four peoples where you stand, 1 to 4 that one
-## (not within a second of the last), each with its own health (1.36.0); B opens no rune altar there
-func _swap_keys() -> void:
-	Store.settings.realmMode = "solo"
-	main.command("start 10"); var rm = main.game.rm; var me = rm.me
+## on your own in stage 6 through the game's own keys (단독 모드, stage 6's law, (다음 버전)): the people picked, one of its
+## warriors with that people's health; Tab and 1 to 4, which changed it for another in the swap mode (1.30.0), do nothing; no rune
+## altar to B; struck down, the next warrior stands there with the same keys in hand
+func _lone_keys() -> void:
+	Store.settings.realmMode = "solo"; Store.settings.realmRace = "elf"
+	main.command("start 10"); var rm = main.game.rm; var me = rm.me; var md = rm.mode; rm.log_on = true
 	main.tick(DT)
-	var start: bool = rm.mode is ModeSwap and me.race == "elf" and main.player.hp == 500.0 and main.player.max_hp == 500.0
-	me.hp = 320.0; main.tick(DT)
-	_tap(KEY_TAB); main.tick(DT); var tab: bool = me.race == "dwarf" and main.player.hp == 800.0 and absf(main.player.eye - float(Races.R.dwarf.eye)) < 1e-6
-	_tap(KEY_3); main.tick(DT); var soon: bool = me.race == "dwarf"   # (within the second: not yet)
-	for i in 32: main.tick(DT)
-	_tap(KEY_3); main.tick(DT); var three: bool = me.race == "orc" and main.player.hp == 1000.0
-	for i in 32: main.tick(DT)
-	_tap(KEY_4); main.tick(DT); var four: bool = me.race == "demon" and main.player.hp == 700.0
-	for i in 32: main.tick(DT)
-	_tap(KEY_1); main.tick(DT); var one: bool = me.race == "elf" and main.player.hp == 320.0 and main.player.max_hp == 500.0
+	var start := [md is ModeLone, me.race, main.player.hp, main.player.max_hp, md.lives]
+	me.hp = 320.0; main.tick(DT); var same := []
+	for k in [KEY_TAB, KEY_1, KEY_2, KEY_3, KEY_4]:
+		_tap(k)
+		for i in 32: main.tick(DT)
+		same.push_back(me.race == "elf" and main.player.hp == 320.0 and main.player.max_hp == 500.0 and absf(main.player.eye - float(Races.R.elf.eye)) < 1e-6)
 	_tap(KEY_B); var no_altar: bool = main.state == "playing" and main.ui.cur != "altar"
-	check("6-1's swap mode through the game's own input: Tab makes you the next people (the dwarf, with its own 800), 3 the orc (1000; not within a second of the last), 4 the demon (700), 1 the elf again with the 320 it was left with (each its own health, 1.36.0); B opens no rune altar",
-		start and tab and soon and three and four and one and no_altar, [start, tab, soon, three, four, one, no_altar, me.race, main.player.hp])
+	var at: Vector3 = me.pos; me.inv = 0.0; rm.hurt(me, 9999.0, "physical", null, {}); main.tick(DT)
+	var next := [rm.me == me, me.alive, me.race, main.player.hp, md.lives, me.pos.distance_to(at) < 1.0, main.state, main.game.ended]
+	rm.log.clear(); _tap(KEY_SHIFT)
+	for i in 4: main.tick(DT)
+	next.push_back(rm.log.filter(func(q): return q[0] == "skill").size())
+	check("on your own in 6-1 through the game's own input (stage 6's law): one of the elf's seven warriors with its 500; Tab and 1 to 4 make you nobody else; B opens no rune altar; struck down, the next warrior stands where it fell, whole, and Shift is its dash at once",
+		start == [true, "elf", 500.0, 500.0, 7] and same == [true, true, true, true, true] and no_altar and next == [true, true, "elf", 500.0, 6, true, "playing", false, 1], [start, same, no_altar, next])
 	main.command("menu")
 
 ## the battle's own keys through the game's input: B opens the rune altar in the preparation (and closes it); then the
