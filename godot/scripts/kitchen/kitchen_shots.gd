@@ -110,13 +110,13 @@ static func _give(key: String, n) -> void:
 
 # ---------------- thrown ----------------
 ## a shot of `kind` from `from` (the toy that throws it) at `at`, flying at `vel`. opts: col (a candy's colour), dmg, kb, g,
-## life, r, scale, spin (radians a second), land (Callable(at): it met the room or its time ran out)
+## life, r, scale, spin (radians a second)
 static func fire(kind: String, from: Enemies.Foe, at: Vector3, vel: Vector3, opts := {}) -> Dictionary:
 	if list.size() >= MAX: return {}
 	var K: Dictionary = KINDS[kind]
 	var s := {"k": kind, "key": kind if kind != "candy" else "candy%d" % posmod(int(opts.get("col", 0)), CANDY.size()), "p": at, "v": vel, "t": 0.0, "from": from, "mul": from.dmg_mul if from != null else 1.0,
 		"r": float(opts.get("r", K.r)), "g": float(opts.get("g", K.g)), "life": float(opts.get("life", K.life)), "dmg": float(opts.get("dmg", K.dmg)), "kb": float(opts.get("kb", K.kb)),
-		"sc": float(opts.get("scale", 1.0)), "spin": float(opts.get("spin", 0.0)), "a": KitchenFoes.fx_rng.randf_range(0.0, TAU), "land": opts.get("land", Callable())}
+		"sc": float(opts.get("scale", 1.0)), "spin": float(opts.get("spin", 0.0)), "a": KitchenFoes.fx_rng.randf_range(0.0, TAU)}
 	s.n = _take(str(s.key)); list.push_back(s); _place(s); KitchenFoes.note("shot " + kind)
 	return s
 ## how fast to throw something that falls at g from a so that it comes down on b in t seconds
@@ -187,7 +187,7 @@ static func _meets_you(t: ToyFoes, a: Vector3, b: Vector3, r: float) -> float:
 
 ## it is over: on you, or on what it met (n: the way that faces)
 static func _end(t: ToyFoes, s: Dictionary, at: Vector3, n: Vector3, on_you: bool) -> void:
-	var b := t.brk; var land: Callable = s.land
+	var b := t.brk
 	match str(s.k):
 		"candy":
 			KitchenBreak.burst(b, at, Color(CANDY[posmod(int(str(s.key).substr(5)), CANDY.size())]), 3, 2.6, 0.035); LivingFx.sfx_near("toy_k_hit_sugar", at, 0.35, 0.04)
@@ -198,11 +198,11 @@ static func _end(t: ToyFoes, s: Dictionary, at: Vector3, n: Vector3, on_you: boo
 			LivingFx.sfx_near("toy_k_fire_hit", at, 0.7, 0.05); KitchenHaze.spark(at, 1.2)
 		"rice":
 			KitchenBreak.burst(b, at, Color("fbf9f0"), 12, 3.2, 0.055); LivingFx.sfx_near("toy_k_splat", at, 0.7, 0.05)
+			if s.from != null: KkCooker.splat(s.from, at)
 		"back": KitchenBreak.burst(b, at, Color("ffd6e2"), 3, 2.0, 0.04); LivingFx.sfx_near("toy_k_hit_plastic", at, 0.3, 0.05, 1.3)
 		"drop":
 			KitchenBreak.burst(b, at, Color(0.62, 0.84, 1.0), 6, 2.6, 0.04); LivingFx.sfx_near("toy_k_drip", at, 0.5, 0.05)
-			if on_you and KitchenHaze.on_wet.is_valid(): KitchenHaze.on_wet.call()
-	if land.is_valid(): land.call(at)
+			if on_you: KitchenHaze.wet(t)
 
 static func _place(s: Dictionary) -> void:
 	var n: Node3D = s.n; var v: Vector3 = s.v; var sc := float(s.sc)

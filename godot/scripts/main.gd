@@ -121,7 +121,7 @@ func _ready() -> void:
 	player.on_print = func() -> void:   # (1.85.0, the owner's: your boot prints in stage 1's snow, BootPrints)
 		if world.prints != null and not v3.steps(): world.prints.step(player.pos, player.yaw)
 	proj.on_wet = func() -> void: hudd.toy.splash()
-	KitchenHaze.on_wet = proj.on_wet; KitchenHaze.on_sneeze = func() -> void: hudd.toy.sneeze()   # (다음 버전: 5-1's splashes, its pepper)
+	player.on_sneeze = func() -> void: hudd.toy.sneeze()   # (다음 버전: 5-1's pepper)
 	player.say = func(t: String) -> void: feed(t, 0)
 	world.build_stage(1)
 	_build_guns(); v3 = View3.new(); add_child(v3); v3.setup(self); _build_hud()

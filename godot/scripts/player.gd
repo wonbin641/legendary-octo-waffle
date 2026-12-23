@@ -108,6 +108,7 @@ var on_hurt: Callable = Callable()
 var realm_hurt: Callable = Callable()   # (6-1's swap mode: a blow of the wood's on you, for your fighter: ModeSwap)
 var on_step: Callable = Callable()
 var on_print: Callable = Callable()   # (1.85.0) a foot comes down: twice to each step's sound (main lays stage 1's boot prints, BootPrints)
+var on_sneeze: Callable = Callable()   # (다음 버전) pepper up your nose in 5-1's kitchen (KitchenHaze.sneeze; the HUD's "에취!")
 
 var jump_mul := 1.0     # a mattress gives a little more
 var slow_mul := 1.0     # thumbtacks underfoot

@@ -201,9 +201,10 @@ static func _throw(t: ToyFoes, e: Enemies.Foe) -> void:
 	k.next = now + float(RICE.every); k.left = int(k.left) - 1; var j := int(k.thrown); k.thrown = j + 1; var from := _paddle(e); var p := t.player.pos; var T := clampf(from.distance_to(p) / 17.0, 0.95, 2.1)
 	var o := Vector2.ZERO if j == 0 else Vector2.from_angle(2.399 * j + KitchenFoes.rng.randf_range(-0.3, 0.3)) * (1.6 + 0.62 * j); var at := p + t.player.vel * Vector3(0.7, 0.0, 0.7) + Vector3(o.x, 0.0, o.y); at.y = Phys.ground_at(at.x, p.y + 0.5, at.z, 0.2)
 	if at.y < p.y - 3.0: at = p + Vector3(o.x, 0.0, o.y) * 0.4; at.y = KitchenFoes.under(p)   # (off an edge: nearer you)
-	LivingFx.telegraph(at + Vector3(0.0, 0.05, 0.0), RICE.r, T, "ring"); KitchenShots.fire("rice", e, from, KitchenShots.lob(from, at + Vector3(0.0, 0.35, 0.0), T, float(KitchenShots.KINDS.rice.g)), {"spin": 7.0, "land": func(q: Vector3) -> void: _splat(e, q)})
+	LivingFx.telegraph(at + Vector3(0.0, 0.05, 0.0), RICE.r, T, "ring"); KitchenShots.fire("rice", e, from, KitchenShots.lob(from, at + Vector3(0.0, 0.35, 0.0), T, float(KitchenShots.KINDS.rice.g)), {"spin": 7.0})
 	LivingFx.sfx_near("toy_k_ricethrow", from, 0.8, 0.05, 0.95 + 0.03 * j); k.flick = 1.0
-static func _splat(e: Enemies.Foe, q: Vector3) -> void:
+## one of them down at q (KitchenShots._end): it bursts on who stands by it
+static func splat(e: Enemies.Foe, q: Vector3) -> void:
 	if e.alive and KitchenFoes.reaches(q - Vector3(0.0, 0.3, 0.0), RICE.r, 1.5) and KitchenFoes.now() > float(e.k.get("spl", 0.0)): e.k.spl = KitchenFoes.now() + 0.25; KitchenFoes.hit_you(e, RICE.near, q, 2.0); KitchenFoes.note("rice near")
 
 # ---------------- hit ----------------

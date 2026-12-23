@@ -210,7 +210,7 @@ static func _happen(t: ToyFoes, dt: float) -> void:
 				if KitchenShots.jet(t, c + fwd * 0.5, d2, JET.far, JET.half):
 					KitchenFoes.hit_you(from, JET.dmg, c); KitchenFoes.note("jet hit")
 					if not p.held and p.invuln <= 0.0: p.vel += Vector3(d2.x, 0.0, d2.z).normalized() * float(JET.push)
-					if KitchenHaze.on_wet.is_valid(): KitchenHaze.on_wet.call()
+					KitchenHaze.wet(t)
 			if int(word.n) == 0: word.n = 1; LivingFx.sfx("toy_k_jet", 1.0, c)
 			if tt > float(JET.t): _disband(0.0)
 		"쿵":
@@ -277,7 +277,7 @@ static func pose(_t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 	if word.is_empty() or not (e in word.who): k.glow = maxf(0.0, float(k.glow) - dt * 3.0)
 	body.scale = Vector3(float(k.sx) * (1.0 - sq * 0.5), float(k.sy) * (1.0 + sq), 1.0 + 0.5 * sq); body.rotation = Vector3(-nod, 0.0, float(k.r_now) + clampf(-v.dot(Vector3(cos(e.yaw), 0.0, -sin(e.yaw))) * 0.03, -0.35, 0.35))
 	var h: MeshInstance3D = k.halo; var g := float(k.glow); h.visible = g > 0.01
-	if g > 0.01: var c: Color = WORDS[word.w].col if not word.is_empty() else (Color(HangulArt.COLORS[k.ch]) as Color); (k.halo_m as StandardMaterial3D).albedo_color = Color(c.r, c.g, c.b, 1.0) * Color(1, 1, 1, 0.55 * g * (0.8 + 0.2 * sin(float(k.t) * 22.0)))
+	if g > 0.01: var c: Color = WORDS[word.w].col if not word.is_empty() else (Color(HangulArt.COLORS[k.ch]) as Color); Gfx.tint(k.halo_m, Color(c.r, c.g, c.b, 0.55 * g * (0.8 + 0.2 * sin(float(k.t) * 22.0))))   # (either renderer's kind of material: Gfx.see_through)
 static func gone(_t: ToyFoes, e: Enemies.Foe) -> void: by.erase(e.k.ch); (e.k.halo as Node3D).visible = false
 static func fell(b: ToyBreak, e: Enemies.Foe, _weak: bool, d: Vector3) -> void:
 	var k := e.k; var at := e.pos + Vector3(0.0, 0.7, 0.0); (k.bod as Node3D).scale = Vector3.ONE

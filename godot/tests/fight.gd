@@ -780,7 +780,7 @@ func _sink() -> void:
 	# a shot into it, a bouncy ball into it, a toy into it
 	_stand(Vector3(54.0, C, -26.0), -PI / 2.0, -0.45); _frames(90); heard.call(); var r0 := W.rips.size(); _fire(true); _frames(3); _fire(false); _frames(4); var shot: Dictionary = heard.call(); var spurt := W.rips.size() - r0; var thin: bool = W.crowns.size() == 1 and float(W.crowns[0][5]) < 0.3 and W.air.visible
 	_frames(240); heard.call(); main.proj.grenade(Vector3(59.0, 17.0, -24.0), Vector3(0.0, -0.4, 0.0), {"dmg": 1.0, "splash": 1.0}); _frames(14); var ball: Dictionary = heard.call(); var mid: bool = W.crowns.size() == 1 and float(W.crowns[0][5]) == 0.5
-	_frames(240); heard.call(); var f = main.enemies.list.filter(func(e) -> bool: return e.type == "soldier" and e.alive)[0]; f.pos = Vector3(63.0, 12.4, -30.0); f.vy = 0.0; var n3 := W.falls; _frames(20); var toy: Dictionary = heard.call(); f.pos = Vector3(500, 0, 500); _frames(2)
+	_frames(240); heard.call(); var f = main.enemies.list.filter(func(e) -> bool: return e.type == "candybox" and e.alive)[0]; f.pos = Vector3(63.0, 12.4, -30.0); f.vy = 0.0; var n3 := W.falls; _frames(20); var toy: Dictionary = heard.call(); f.pos = Vector3(500, 0, 500); _frames(2)
 	check("what else goes in splashes too: a shot into it a thin spurt and a plop, a bouncy ball a bigger one and a plop, a toy soldier the slap (each once; none of them on your glass)",
 		thin and mid and spurt >= 1 and int(shot.get("toy_plop", 0)) >= 1 and int(ball.get("toy_plop", 0)) == 1 and int(toy.get("toy_plunge", 0)) == 1 and W.falls == n3 and glass.drops.is_empty(), [spurt, thin, shot, ball, mid, toy, W.falls - n3])
 	# the cereal in the bowl on the table crunches underfoot

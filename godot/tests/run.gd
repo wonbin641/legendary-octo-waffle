@@ -16837,7 +16837,7 @@ func _v3_sight(en: Enemies) -> void:
 			differ += 1
 			if first.is_empty(): first = [o, d, a, b, r.enemy.type if r != null else ""]
 	check("3인칭: what the crosshair lies on is found (Enemies.sight, every frame) just where a shot's own ray would meet it, on every kind of enemy there is (1,500 rays, the great mite's legs and the living room's toys among them), and nobody is marked as hit by it",
-		differ == 0 and marked == 0 and hits > 600 and types.size() == 35, [types.size(), hits, differ, marked, first])
+		differ == 0 and marked == 0 and hits > 600 and types.size() == 45, [types.size(), hits, differ, marked, first])   # (다음 버전: 45 kinds, 5-1's ten among them; 35 before it)
 
 func _v3_sums() -> void:
 	# the view turned so that a place comes under the middle of the picture taken from beside and over the shoulder
@@ -17601,6 +17601,17 @@ func _kf_hangul(C: Dictionary) -> void:
 	_kf_clear(C, KF_AT); letters.call(["ㅂ"]); var alone := _kf_go(C, 16.0, func() -> bool: return _kf_n("letter bump") > 0)
 	check("...45 of damage while they gather or hold throws the word apart and leaves its letters reeling; the eight make four words, but with ㅜ broken only 펑; a letter no word needs any more flies at you itself (11)",
 		_kf_eq(cut, [19.0, 19.0, false, 19.0, true, [2.0, 2.0, 2.0], 0]) and can == [["불", "물", "쿵", "펑"], ["펑"]] and alone > 0.0 and _kf_lost(C) == 11.0 and en.list.size() == 1 and pl.hp > 0.0, [cut, can, alone, _kf_lost(C)])
+
+	# ...the light round them while the word is held, on both renderers: its material is another kind on the computer's, where it
+	# was set as if it were the web's till this check (an error each frame, and the light white)
+	var lit := []; var web := Gfx.fplus
+	for fp: bool in [false, true]:
+		Gfx.fplus = fp; _kf_clear(C, KF_AT); L = letters.call(["ㅁ", "ㅜ", "ㄹ"]); var before: bool = L.any(func(e): return (e.k.halo as Node3D).visible)
+		_kf_go(C, 16.0, func() -> bool: return str(KkHangul.word.get("phase", "")) == "hold" and float(KkHangul.word.t) > 0.4); var hues: Array = L.map(func(e): return Gfx.get_tint(e.k.halo_m)); var on: bool = L.all(func(e): return (e.k.halo as Node3D).visible)
+		var want: Color = KkHangul.WORDS["물"].col; lit.push_back([before, on, hues.all(func(h: Color) -> bool: return absf(h.r - want.r) + absf(h.g - want.g) + absf(h.b - want.b) < 0.02 and h.a > 0.2), hues[0], (L[0].k.halo_m as Material).get_class()])
+	Gfx.fplus = web
+	check("...round the letters of a word that is held there is a light of its colour, on the web's renderer and on the computer's",
+		lit.all(func(q: Array) -> bool: return q.slice(0, 3) == [false, true, true]) and lit[0][4] == "StandardMaterial3D" and lit[1][4] == "ShaderMaterial", lit)
 
 ## 4, the dish saucers: soap and water, and up there it has no hold on anything; its light lifts a toy and drops it on you
 func _kf_mugsaucer(C: Dictionary) -> void:

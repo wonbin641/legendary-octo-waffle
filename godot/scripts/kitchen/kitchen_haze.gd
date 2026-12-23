@@ -23,8 +23,6 @@ static var _ice_dirty := false
 static var _in_t := 0.0           # how long your head has been in pepper
 static var _next := 0.0
 static var sneezes := 0
-static var on_sneeze: Callable = Callable()   # (the HUD: "에취!")
-static var on_wet: Callable = Callable()      # (the HUD: water on the glass)
 
 static func clear() -> void:
 	_p.clear(); _f.clear(); ice.clear(); clouds.clear(); _in_t = 0.0; _next = 0.0; sneezes = 0; _ice_dirty = false
@@ -219,6 +217,11 @@ static func _wash(c: Dictionary) -> void:
 		if int(q[12]) == int(c.id): q[3] = minf(float(q[3]), float(q[2]) + _r(0.3, 0.7)); q[1] = (q[1] as Vector3) + Vector3(0.0, -2.4, 0.0)
 	LivingFx.sfx_near("toy_k_drip", c.p, 0.6, 0.2)
 
+## water on you: drops on the HUD's glass (Main's word for it is the projectiles', Proj.on_wet. No Callable is kept in a static
+## of this file: one of Main's kept there till the game quit broke the engine's memory as it did)
+static func wet(t: ToyFoes) -> void:
+	if t.en.proj != null and t.en.proj.on_wet.is_valid(): t.en.proj.on_wet.call()
+
 ## you sneeze: your head goes back and down, your aim jumps and opens out (간편한 이지모드 화면에서는 화면을 흔들지 않고 조준만 벌어짐)
 static func sneeze(t: ToyFoes) -> void:
 	sneezes += 1; KitchenFoes.note("sneeze"); LivingFx.sfx("toy_k_achoo", 0.9)
@@ -227,7 +230,7 @@ static func sneeze(t: ToyFoes) -> void:
 	p.pitch = clampf(p.pitch - _aim(0.10, 0.17) * k, -1.5, 1.5); p.yaw += _aim(-0.13, 0.13) * k
 	if not calm: p.shake = maxf(p.shake, 0.4)
 	if g != null: g.bloom = maxf(g.bloom, 0.05)
-	if on_sneeze.is_valid(): on_sneeze.call()
+	if p.on_sneeze.is_valid(): p.on_sneeze.call()
 	var f := Vector3(-sin(p.yaw), 0.0, -cos(p.yaw))
 	for i in 5: puff(p.pos + Vector3(0.0, 1.5, 0.0) + f * 0.7, f * _r(3.0, 5.0) + Vector3(_r(-0.6, 0.6), _r(-0.3, 0.5), _r(-0.6, 0.6)), 0.5, 0.15, 0.6, Color(0.92, 0.95, 1.0, 0.28))
 static func _aim(a: float, b: float) -> float: return KitchenFoes.rng.randf_range(a, b)
