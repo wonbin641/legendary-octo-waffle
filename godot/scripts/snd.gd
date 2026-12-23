@@ -367,6 +367,49 @@ func loop(name: String, gain: float, pitch := 1.0) -> void:
 		p.play()
 		if keep_log: played.push_back(name)
 
+## (다음 버전) what hums as it flies (stage 4's drones: Robots asks for the nearest of them, DroneArt.Rig.voice): HUM voices of their
+## own, so that the twelve of play are never taken, each with a bus and a panner after all the rest (made as the stage begins:
+## hum_ready). A voice keeps going round at a level, a pitch and a place for as long as it is asked for each frame, and is gone in
+## a tenth of a second once it is not: a pause, the fight's end or a drone's needs nothing to stop it
+const HUM := 4
+class Hum:
+	var p: AudioStreamPlayer; var pan: AudioEffectPanner; var bus := -1; var name := ""; var k := 0.0; var want := 0.0; var out := 1.0; var frame := -9
+var _hums: Array[Hum] = []
+var _rounds := {}   # a loop's takes, going round
+func hum_ready() -> void:
+	if not _hums.is_empty(): return
+	var b := AudioServer.bus_count; AudioServer.bus_count = b + HUM   # (all at once, after the last: see _ready)
+	for i in HUM:
+		var h := Hum.new(); h.bus = b + i; AudioServer.set_bus_name(h.bus, "Hum%d" % i); AudioServer.set_bus_send(h.bus, "Mix"); h.pan = AudioEffectPanner.new(); AudioServer.add_bus_effect(h.bus, h.pan)
+		h.p = AudioStreamPlayer.new(); h.p.bus = "Hum%d" % i; add_child(h.p); _hums.push_back(h)
+func _round(name: String) -> Array:
+	if not _rounds.has(name):
+		_rounds[name] = takes(name).map(func(s: AudioStreamWAV) -> AudioStreamWAV: var w := s.duplicate() as AudioStreamWAV; w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_begin = 0; w.loop_end = roundi(w.get_length() * w.mix_rate); return w)
+		music_loops(_rounds[name])   # (the browser goes round them itself, without a gap)
+	return _rounds[name]
+## voice i: name at this level (gain: with how far off it is already in it), from there, at this pitch
+func hum(i: int, name: String, gain: float, at: Vector3, pitch := 1.0) -> void:
+	hum_ready(); var h := _hums[i]; h.frame = Engine.get_process_frames(); h.want = gain if volume > 0.0 and sfx > 0.0 else 0.0
+	if h.want <= 0.0 and not h.p.playing: return
+	if h.name != name or not h.p.playing:
+		var t := _round(name)
+		if t.is_empty(): return
+		if not h.p.playing: h.k = 0.0
+		h.name = name; h.p.stream = t[i % t.size()]; h.p.volume_db = -80.0 if h.k <= 0.0 else h.p.volume_db
+		if _web != null: _web.ready()
+		h.p.play(h.p.stream.get_length() * fmod(0.37 * i, 1.0))   # (each from a place of its own in the loop: two of them are never one, louder)
+		if keep_log: played.push_back(name)
+	var pn := place(at).y
+	if _web != null and _web.pan(h.bus, pn, true): h.out = 1.0
+	else: var w := pan_as_web(pn); h.pan.pan = w.x; h.out = w.y
+	h.p.pitch_scale = clampf(pitch, 0.25, 4.0)
+func _process(dt: float) -> void:
+	for h in _hums:
+		if not h.p.playing: continue
+		var w := h.want if Engine.get_process_frames() - h.frame <= 2 else 0.0; h.k += (w - h.k) * (1.0 - exp(-dt / 0.045))
+		if w <= 0.0 and h.k < 0.002: h.p.stop(); h.k = 0.0
+		else: h.p.volume_db = linear_to_db(maxf(0.0001, h.k * h.out * volume * sfx / SCALE))
+
 ## the jetpack (the browser game's jet: band-passed noise, louder and brighter with thrust: 0.8 as it lights, 0.45 hovering,
 ## 0.85 climbing, 0 off), made of its two takes at those levels and eased as there (a tenth of a second). Between 0.45 and 0.65
 ## (only 4-3's flight without gravity asks for those, 1.57.0) the one take fades into the other, never louder than either

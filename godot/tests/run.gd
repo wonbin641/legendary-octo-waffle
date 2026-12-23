@@ -19,7 +19,8 @@ extends Node
 ## (lscreens alone), its waltz (lmusic alone) and its toys on the waltz's clock (lfoes alone, several minutes) (1.90.0);
 ## zmusic: stage 2's music, the cabins at night and the horde, and what the village tells it (1.94.0), a few seconds;
 ## smusic: stage 3's music, the savanna's song, and what the animals tell it (1.96.0; every set's layers begun in step), a few seconds;
-## view3: 3인칭 and the hero (1.95.0); rhino: stage 3's rhino, its body, how it moves, its horn, its fall, and a charge in the fight (1.98.0), half a minute; sky: the sky over the wide maps (1.98.0))
+## view3: 3인칭 and the hero (1.95.0); rhino: stage 3's rhino, its body, how it moves, its horn, its fall, and a charge in the fight (1.98.0), half a minute; sky: the sky over the wide maps (1.98.0);
+## drone: stage 4's 드론 A, its model, how it flies, how it comes down, its bursts and its sounds (다음 버전), half a minute)
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -29,7 +30,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "drone"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -212,6 +213,7 @@ func _only(names: String) -> void:
 			"view3": await _view3()   # (3인칭 and the hero)
 			"rhino": _rhino198()   # (stage 3's rhino)
 			"sky": _sky()   # (the sky over the wide maps)
+			"drone": await _drone_a()   # (stage 4's 드론 A)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -5665,6 +5667,7 @@ func _ready() -> void:
 	await _view3()   # (1.95.0: 3인칭 and the hero, the parts on their own; the whole game seen from behind is fight.tscn's)
 	_rhino198()   # (1.98.0: stage 3's rhino, its sculpted body and how it moves, in stages 3, 3-2 and 3-1 of its own)
 	_sky()   # (1.98.0: the sky over the wide maps)
+	await _drone_a()   # (다음 버전: stage 4's 드론 A, in stages 4-1 and 4-2 of its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -16942,3 +16945,282 @@ func _v3_screens(gm: Game) -> void:
 	check("주인공, 설정, the pause menu and the 메인메뉴 with its nine rows at every size the touch rules name (a phone 915 x 412, a Galaxy 780 x 360, a low phone 740 x 320, one held upright 412 x 915, a tablet zoomed 915 x 572, a computer 1280 x 720, a camera hole 32 left and 24 right): nothing off the screen, squeezed, cut short, one on another or under 44 px to press; the picture of the two 150 px tall or more",
 		bad.is_empty() and tall.size() == 7 and tall.min() >= 150, [bad, tall])
 	u.free(); await get_tree().process_frame
+
+# ---------------- (다음 버전) stage 4's 드론 A, modelled from the owner's pictures and film (DroneArt, DroneBoom) ----------------
+## The owner's (C-ㄱ-1): "이 드론A의 3D모델링을 만들어. 최고화질로. 윙윙거리는 소리와 폭파되는 모션과 사운드, 이펙트도 만들어." Its files,
+## where it flies, that only its looks and its sounds changed (what it is hit by, what it shoots, the fights' random numbers), how it
+## leans and looks, how it comes down each way it can be shot, the queen's ten at once, and what is heard of it. Drawn for real it is
+## aim.tscn's (-- --only=drone). Alone too ("-- --only=drone")
+const DRONE := "stage 4's drone (다음 버전): "
+func _drone_a() -> void:
+	reset_test_state(); seed(4040)
+	var w := World.new(); add_child(w); var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; cam.fov = 74.0; add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill; pl.invuln = 1e9
+	_da_model(); _da_files(); _da_crew(gm, en, fxn); _da_queen(gm, en)
+	gm.begin(4); en.clear(); pl.pos = Vector3(-41.75, 0, 20.0); Snd.keep_log = true   # (from here in 4-1's west leg, one drone at a time)
+	_da_target(en); _da_draws(en); _da_flies(en, cam); _da_falls(gm, en, pl); await _da_heard(gm, en)
+	Snd.keep_log = false; Snd.played.clear()
+	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
+	reset_test_state()
+
+## a drone of its own to be led about by hand, awake and minding you
+func _da_new(en: Enemies, at := Vector3(-41.75, 3.0, 0.0), yaw := 0.3) -> Enemies.Foe:
+	var e: Enemies.Foe = en.spawn("droneA", at.x, at.z, {"y": at.y, "yaw": yaw}); e.awake = true; e.alert = true; e.los = true; e.dist = 4.0; e.lod = 1e9; e.g.position = at; e.g.visible = true; return e
+func _da_gone(en: Enemies, e: Enemies.Foe) -> void: en.list.erase(e); en.dying.erase(e); e.g.queue_free(); e.bar.queue_free()
+## a point of its own on it (x its left, z its front), in the world
+func _da_at(e: Enemies.Foe, p: Vector3) -> Vector3: return e.pos + Basis(Vector3.UP, e.yaw) * p
+
+## the four meshes and the three pictures (tools/drone)
+func _da_model() -> void:
+	var said := []; var bad := []; var hull := DroneArt.hull()
+	for m: ArrayMesh in DroneArt.meshes():
+		var a := m.surface_get_arrays(0); var c: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var lo := {}; var hi := {}; var blades := 0; var lv := said.size()
+		for i in vs.size():
+			var b := roundi(c[i * 4]); lo[b] = (lo.get(b, vs[i]) as Vector3).min(vs[i]); hi[b] = (hi.get(b, vs[i]) as Vector3).max(vs[i])
+			if c[i * 4 + 3] > 0.5: blades += 1; if b < DroneArt.PROP or b >= DroneArt.PROP + 8: bad.push_back("a blade on part %d" % b)
+		for b: int in lo:   # (what it strikes the floor with is as big as the part itself; its middle lies in it)
+			var h0: Vector3 = hull[b][0]; var h1 := h0
+			for q: Vector3 in hull[b]: h0 = h0.min(q); h1 = h1.max(q)
+			var u: Vector3 = lo[b] - h0; var v: Vector3 = h1 - hi[b]
+			if u[u.min_axis_index()] < -0.006 or v[v.min_axis_index()] < -0.006 or (lv == 0 and (u[u.max_axis_index()] > 0.0001 or v[v.max_axis_index()] > 0.0001 or not AABB(h0, h1 - h0).grow(0.002).has_point(DroneArt.MID[b]))): bad.push_back([lv, b, "its outermost points", u, v])
+		var bx := m.get_aabb(); said.push_back([(a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3, lo.size(), snappedf(bx.size.x, 0.01), snappedf(bx.size.z, 0.01)])
+		if lo.size() != (DroneArt.NB if lv < 3 else DroneArt.NB - 3) or blades == 0 or not m.surface_get_format(0) & Mesh.ARRAY_FORMAT_TANGENT or absf(bx.size.x - 1.04) > 0.01 or absf(bx.get_center().x) > 0.01: bad.push_back([lv, lo.size(), blades, bx])
+	var pics := ["col", "nrm", "mat"].map(func(n: String) -> Array: var t: Texture2D = load("res://art/drone/drone_%s.webp" % n); return [t.get_width(), t.get_height(), t.get_image().has_mipmaps()])
+	check(DRONE + "the owner's \"이 드론A의 3D모델링을 만들어. 최고화질로.\": its model in four meshes by distance (%d, %d, %d and %d triangles), one surface each, every point told which of its 23 parts it is of (the frame, four arms, eight propellers, the lens and the battery on top, the skids, the camera's yoke and ball, the aerial, the boxes; the three small boxes not in the farthest), and each part's outermost points, for when it falls on its own; its paint and its surface 2048 across, what is metal and what glows 1024, all with mipmaps" % said.map(func(q): return q[0]),
+		bad.is_empty() and int(said[0][0]) > 60000 and int(said[1][0]) < 16000 and int(said[2][0]) < 4000 and int(said[3][0]) < 1700 and pics == [[2048, 2048, true], [2048, 2048, true], [1024, 1024, true]], [said, pics, bad])
+
+## its recordings-to-be (tools/make_drone_sounds.py), read as they are in the project
+func _da_wav(name: String) -> PackedFloat32Array:
+	var b := FileAccess.get_file_as_bytes("res://sounds/%s.wav" % name); var o := 12; var out := PackedFloat32Array()
+	while o + 8 <= b.size():
+		var n := b.decode_u32(o + 4)
+		if b.slice(o, o + 4).get_string_from_ascii() == "data":
+			out.resize(n / 2)
+			for i in n / 2: out[i] = b.decode_s16(o + 8 + i * 2) / 32768.0
+			break
+		o += 8 + n + (n & 1)
+	return out
+func _da_files() -> void:
+	var want := {"drone_hum": [2, 4.0], "drone_wail": [1, 2.0], "drone_hit": [3, 0.42], "drone_zap": [2, 0.46], "drone_boom": [4, 2.0], "drone_bits": [4, 0.62]}; var bad := []; var said := {}
+	for n: String in want:
+		var T := Snd.takes(n); var pk := 0.0; var heads := {}
+		if T.size() != want[n][0]: bad.push_back([n, "takes", T.size()])
+		for i in T.size():
+			var x := _da_wav(n if i == 0 else "%s__%d" % [n, i]); var top := 0.0; var step := 0.0; var sum := 0.0
+			for j in range(1, x.size()): top = maxf(top, absf(x[j])); step = maxf(step, absf(x[j] - x[j - 1])); sum += x[j] * x[j]
+			var rms := sqrt(sum / maxf(1.0, x.size())); pk = maxf(pk, top); heads[snappedf(rms * 1e4 + top, 0.0001)] = true; var w := T[i] as AudioStreamWAV
+			if absf(w.get_length() - float(want[n][1])) > 0.01 or w.stereo or w.mix_rate != 44100 or top > 0.85 or rms < 0.01: bad.push_back([n, i, w.get_length(), w.mix_rate, top, rms])
+			if n in ["drone_hum", "drone_wail"]:   # (round and round: the end runs into the start as any sample into the next)
+				if absf(x[0] - x[x.size() - 1]) > step: bad.push_back([n, i, "its seam", x[0] - x[x.size() - 1], step])
+			elif absf(x[x.size() - 1]) > 0.002 or absf(x[0]) > 0.002 or absf(x[1]) > 0.02: bad.push_back([n, i, "its ends", x[0], x[x.size() - 1]])
+		if heads.size() != T.size(): bad.push_back([n, "two takes alike"])
+		said[n] = snappedf(pk, 0.01)
+	check(DRONE + "\"윙윙거리는 소리와 … 사운드\": sounds of its own (two hums and an over-revving wail that go round without a seam, a hit, a crackle, a blast in four takes, the pieces' clatter in four), one channel at 44.1 kHz, each from silence to silence, no louder than the game's own blasts (0.85), no two takes alike",
+		bad.is_empty(), [bad, said])
+
+## in 4-1 and 4-2 and nowhere else; as strong, as fast and as big as it was; made ready as its stage begins
+func _da_crew(gm: Game, en: Enemies, fxn: Fx) -> void:
+	gm.begin(1); var bare: bool = fxn._unseen == null and en.robots._boom == null; var who := {}; var odd := []; var ready_ := []
+	for st: int in [4, 14, 15]:
+		gm.begin(st); who[Store.STAGE_TAG[st]] = en.list.filter(func(e): return e.type == "droneA").size()
+		if st == 4: ready_ = _da_ready(en, fxn)
+		for e in en.list:
+			if e.type != "droneA":
+				if e.art != null: odd.push_back([st, e.type, "a drone's body"])
+				continue
+			var r = e.art
+			if not (r is DroneArt.Rig) or r.mi.material_override != r.mat or r.mat.shader != DroneArt.shader() or r.dmat.shader != DroneArt.blur_shader() or not e.no_far or e.far != null: odd.push_back([st, "its body"]); break
+			if (e.g as Node3D).find_children("*", "MeshInstance3D", true, false) != [r.mi, r.disc, r.stand] or e.k.rotors.size() != 4: odd.push_back([st, "some of the old body"]); break
+			if e.max_hp != 1.0 or e.R != 0.45 or e.H != 0.35 or e.foot != {"x0": -0.56, "x1": 0.56, "z0": -0.56, "z1": 0.56} or e.muzzle != Vector3(0, -0.16, 0.28) or not e.fly or e.eye_h != 0.0 or e.bar_y != 0.5: odd.push_back([st, "its numbers"]); break
+	var T: Dictionary = Robots.ROBOTS.droneA
+	check(DRONE + "4-1's thirty-six and the ten about 4-2's queen are this one model and no other enemy is; none of the old boxes left, no baked mesh for far off. Only its looks: 1 health, 5.5 m/s, ₩800, its two or three bolts of 5 from under its nose, 0.45 m round and its outline for you all as before",
+		who == {"4-1": 36, "4-2": 10, "4-3": 0} and odd.is_empty() and T.hp == 1 and T.speed == 5.5 and T.money == 800 and T.sight == 36.0 and T.range == 40.0 and T.shot == [2, 3, 0.16, 5.0, 1.1, 1.9], [who, odd])
+	check(DRONE + "made ready as its stage begins, so the game does not stop at the first sight of one or at the first blast: its four meshes, its shadow's and the propellers' blur drawn too small to see for the first three frames, lit and unlit, with a burst's fire, sparks, light and scorch; its four voices there; then all gone (a phone: only what it draws); not in a stage without drones",
+		bare and ready_ == [true, true, [true, true, true, true, false, false], [true, true, true, false, false, false], DroneBoom.POOL, true], [bare, ready_])
+func _da_ready(en: Enemies, fxn: Fx) -> Array:
+	var M := DroneArt.meshes(); var one: DroneArt.Rig = en.list.filter(func(e): return e.type == "droneA")[0].art; var like := func(l: Array) -> Array: return l.map(func(m: MeshInstance3D): return [M.find(m.mesh) if m.mesh != DroneArt.discs() else 9, m.scale.x < 0.0011, m.extra_cull_margin > 0.0])
+	var full := []; var small := []
+	for lit in [true, false]:
+		for k in [0, 1, 2, 3, 3, 9]: full.push_back([k, true, lit])
+		for k in [1, 2, 3, 9]: small.push_back([k, true, lit])
+	var got: bool = like.call(fxn._unseen.get_children()) == full; var bm := en.robots.boom(); var up := []; var blast := []
+	for i in 6:
+		up.push_back(fxn._unseen != null and i < 4); fxn.update(1.0 / 60.0); bm.step(1.0 / 60.0)
+		var s := bm.shots[0]; blast.push_back(s.light.visible and bm.scorch.visible); if i == 5: for j in 40: bm.step(1.0 / 60.0)
+	one.phone = true; DroneArt.warm(one, fxn); var ph: bool = like.call(fxn._unseen.get_children()) == small; fxn._drop_unseen(); one.phone = false
+	return [got, ph and not bm.shots.any(func(s): return s.on or s.mix.visible or s.add.visible or s.light.visible), up, blast, bm.shots.size(), Snd._hums.size() == Snd.HUM]
+
+## how big a target it is from where you stand, against the two balls it was hit by before; each motor of its own
+func _da_target(en: Enemies) -> void:
+	var e := _da_new(en, Vector3(-41.75, 3.0, 0.0), 0.0); var now := e.parts; var old := [{"o": Vector3.ZERO, "r": 0.34, "mult": 1.0, "weak": false}, {"o": Vector3(0, -0.12, 0.2), "r": 0.1, "mult": 1.0, "weak": true}]
+	var sum := [[0, 0], [0, 0]]; var N := 90; var step := 1.4 / N
+	for q: Vector2 in [Vector2(5, 0), Vector2(15, 30), Vector2(30, 15)]:   # (how far below it you are, how far to its side; degrees)
+		var el := deg_to_rad(q.x); var az := deg_to_rad(q.y); var d := Vector3(-sin(az) * cos(el), sin(el), -cos(az) * cos(el)); var r := d.cross(Vector3.UP).normalized(); var u := r.cross(d)
+		for k in 2:
+			e.parts = old if k == 0 else now
+			for i in N * N:
+				var h = en.raycast(e.pos - d * 6.0 + r * ((i % N) - N * 0.5 + 0.5) * step + u * (float(i / N) - N * 0.5 + 0.5) * step, d, 20.0)
+				if h != null: sum[k][0] += 1; if h.weak: sum[k][1] += 1
+	e.parts = now; var A := sum.map(func(s): return [snappedf(s[0] * step * step / 3.0, 0.001), snappedf(s[1] * step * step / 3.0, 0.0001)]); var arms := []
+	for i in 4:
+		var o: Vector3 = DroneArt.HUB[i] * 1.12; var h = en.raycast(e.pos + o + Vector3(0, -6, 0), Vector3.UP, 20.0); arms.push_back(-1 if h == null else int(h.part.get("arm", -1)))
+	_da_gone(en, e)
+	check(DRONE + "as big a target as before from where you stand (%.3f m² then, %.3f now) and its weak spot too, the camera under its nose now (%.4f, %.4f); each of its four motors is hit for itself" % [A[0][0], A[1][0], A[0][1], A[1][1]],
+		absf(float(A[1][0]) / float(A[0][0]) - 1.0) < 0.05 and float(A[1][1]) / float(A[0][1]) > 0.9 and float(A[1][1]) / float(A[0][1]) < 1.25 and arms == [0, 1, 2, 3], [A, arms])
+
+## the fights' random numbers: after one has been shot they are where the old burst left them, however it was hit, sound on or off
+func _da_draws(en: Enemies) -> void:
+	var bad := []; var keep := Snd.volume; var told_ := en.on_kill; en.on_kill = Callable(); var n := 0
+	for vol: float in [0.7, 0.0]:
+		Snd.volume = vol
+		for way: String in ["camera", "body", "arm", "blast", "queen"]:
+			var got := []
+			for own in [true, false]:
+				var e := _da_new(en); var art = e.art
+				if not own: e.art = null   # (the kill of a robot with no body of its own: the old burst itself, Enemies.kill)
+				seed(600 + n); _da_shoot(en, e, way); got.push_back([randi(), randi()]); if own and (art.how == "" or e.vanish): bad.push_back([way, "did not go its own way"])
+				if not own and not e.vanish: bad.push_back([way, "not the old way"])
+				_da_gone(en, e)
+			n += 1; if got[0] != got[1]: bad.push_back([way, vol, got])
+	# ...and flying, looking, shooting, sounding and falling draw nothing
+	Snd.volume = keep; var e2 := _da_new(en); seed(77); var a := randi(); seed(77); _da_fly(e2, Vector3(3, 0, 2), 1.0, Transform3D(Basis.IDENTITY, Vector3(-41.75, 1.6, 6.0))); e2.art.fired(); en.robots._hum(0.2)
+	var calm := randi() == a; e2.art.die(false, Vector3.FORWARD); seed(78); a = randi(); seed(78); e2.dead_t = 0.0
+	for i in 200: e2.dead_t += 1.0 / 60.0; e2.art.fall(1.0 / 60.0, Transform3D.IDENTITY); en.robots.boom().step(1.0 / 60.0); en.robots._hum(1.0 / 60.0)
+	calm = calm and randi() == a and e2.art.gone_t >= 0.0; _da_gone(en, e2); en.robots.clear(); en.on_kill = told_
+	check(DRONE + "the fights go as they always have: shot in the camera, the body or an arm, by a blast or with its queen, with the sound on or off, the random numbers after it are the ones the old burst left; how it flies, sounds and falls draws on numbers of its own", bad.is_empty() and calm, [bad, calm])
+## shot one of the ways it can be
+func _da_shoot(en: Enemies, e: Enemies.Foe, way: String, arm := 1) -> void:
+	match way:
+		"camera": en.damage(e, 30.0, _da_at(e, Vector3(0, -0.135, 0.26)), Vector3(0, 0.1, -1).normalized(), true)
+		"body": en.damage(e, 30.0, _da_at(e, Vector3(0.05, 0.03, -0.12)), Vector3(0, 0.1, -1).normalized(), false)
+		"arm": en.damage(e, 30.0, _da_at(e, DroneArt.HUB[arm]), Vector3(0, 0.1, -1).normalized(), false)
+		"blast": en.splash(e.pos + Vector3(0.3, 0.4, 0.3), 0.9, 60.0)   # (a blast is measured to a metre over what it reaches: Enemies.splash)
+		"queen": e.bee_fall = true; en.damage(e, 1e6, e.pos, Vector3(0, -1, 0), false, true)
+
+## led along at v (m/s, in the world) for sec, as the game does it frame by frame
+func _da_fly(e: Enemies.Foe, v: Vector3, sec: float, cam: Transform3D) -> void:
+	for i in roundi(sec * 60.0): e.pos += v / 60.0; e.g.position = e.pos; e.art.sync(1.0 / 60.0, cam)
+
+func _da_flies(en: Enemies, cam: Camera3D) -> void:
+	var you := Transform3D(Basis.IDENTITY, Vector3(-41.75, 1.62, 8.0)); var e := _da_new(en, Vector3(-41.75, 3.0, 0.0), 0.0); var r: DroneArt.Rig = e.art; var up := func() -> Vector3: return (r.tilt.basis as Basis).y
+	var turn0: float = e.k.rotors[0].rotation.y; e.alert = false; e.los = false; en.robots.update(e, 0.1, 80.0, Vector2(1, 0), 0.0); var idle := [snappedf(e.k.rotors[0].rotation.y - turn0, 0.01), snappedf(e.g.rotation.x, 0.001)]; e.alert = true; e.pos = Vector3(-41.75, 3.0, 0.0); e.g.rotation = Vector3.ZERO; e.yaw = 0.0
+	_da_fly(e, Vector3.ZERO, 2.0, you); var still := []
+	for i in 60: _da_fly(e, Vector3.ZERO, 1.0 / 60.0, you); still.push_back(up.call())
+	var sway := still.map(func(u: Vector3) -> float: return Vector2(u.x, u.z).length()); var hover := [sway.max() < 0.07, sway.max() - sway.min() > 0.004]
+	_da_fly(e, Vector3(4.5, 0, 0), 0.8, you); var left: Vector3 = up.call(); _da_fly(e, Vector3(-4.5, 0, 0), 1.2, you); var right: Vector3 = up.call(); e.pos.x = -41.75; _da_fly(e, Vector3.ZERO, 0.1, you); _da_fly(e, Vector3(0, 0, 5.0), 0.9, you); var ahead: Vector3 = up.call()
+	check(DRONE + "it leans the way it goes: over to its left or its right as it slides that way, its nose down as it comes at you, and hovering it is never quite still; its flying is Robots' own as ever (not having seen you it noses down 0.08, its rotors' pivots turn 42 a second)",
+		left.x > 0.15 and right.x < -0.15 and ahead.z > 0.05 and hover == [true, true] and idle == [4.2, 0.08], [left, right, ahead, sway.max(), sway.min(), idle])
+	# its camera on you, its lens and its rocking back as it shoots
+	e.pos = Vector3(-41.75, 3.0, 0.0); var off := []
+	for at: Vector3 in [Vector3(-41.75, 1.62, 5.0), Vector3(-39.0, 1.62, 3.0), Vector3(-44.5, 1.62, 1.5)]:
+		var c := Transform3D(Basis.IDENTITY, at); _da_fly(e, Vector3.ZERO, 1.2, c); var L: Vector4 = r.mat.get_shader_parameter("look"); var p := L.y + DroneArt.LOOK_DOWN; var see := r.tilt.global_transform.basis * Vector3(sin(L.x) * cos(p), -sin(p), cos(L.x) * cos(p))
+		off.push_back(rad_to_deg(see.angle_to(at - r.tilt.global_transform * DroneArt.BALL_AT)))
+	var calm_eye: float = r.eye; r.fired(); _da_fly(e, Vector3.ZERO, 0.02, you); var lit: float = r.eye; var back: float = r.tilt.position.z; _da_fly(e, Vector3.ZERO, 0.07, you); var nose: float = (up.call() as Vector3).z; _da_fly(e, Vector3.ZERO, 0.6, you); var after: float = r.eye
+	check(DRONE + "the camera ball under its nose turns to look at you wherever you are (within %.1f degrees); as it lets a bolt go its red lens blinks bright and it rocks back" % off.max(),
+		off.max() < 4.0 and calm_eye > 0.3 and calm_eye < 0.8 and lit > 2.0 and back < -0.015 and nose < -0.015 and after < 0.8, [off, calm_eye, lit, back, nose, after])
+	# its mesh by how big it looks
+	var lods := []; var R := en.robots; cam.fov = 74.0; R.tick(1.0 / 60.0)
+	for d: float in [3.0, 8.0, 20.0, 40.0]: e.dist = d; r.sync(1.0 / 60.0, you); lods.push_back([r.lod, DroneArt.meshes().find(r.mi.mesh)])
+	cam.fov = 18.0; R.tick(1.0 / 60.0); e.dist = 20.0; r.sync(1.0 / 60.0, you); var scoped := r.lod; cam.fov = 74.0; R.tick(1.0 / 60.0); r.phone = true; e.dist = 3.0; r.sync(1.0 / 60.0, you); var phone_ := r.lod
+	e.casts = 1; r.shade(); var sh := [r.stand.visible, r.mi.get_layer_mask_value(MoonShadow.CASTER)]; e.casts = 0; r.shade(); sh.push_back(r.stand.visible); _da_gone(en, e)
+	check(DRONE + "the finest mesh within 5 m, the next ones past 5, 13 and 26; through a sight that brings it near, the finer one; a phone never the finest; its shadow cast by the lightest mesh, near you only",
+		lods == [[0, 0], [1, 1], [2, 2], [3, 3]] and scoped <= 1 and phone_ == 1 and sh == [true, false, false], [lods, scoped, phone_, sh])
+
+## how far above the floor the lowest point of a piece is (all that goes with root), by the model's own points
+var _da_pts := {}
+func _da_low(r: DroneArt.Rig, root: int) -> float:
+	if _da_pts.is_empty():
+		var a := DroneArt.meshes()[1].surface_get_arrays(0) as Array; var c: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		for i in vs.size():
+			var b := roundi(c[i * 4])
+			if not _da_pts.has(b): _da_pts[b] = {}
+			_da_pts[b][vs[i].snappedf(0.004)] = true
+	var low := INF; var B := r.pb[root]; var up := Vector3(B.x.y, B.y.y, B.z.y)
+	for i: int in r.kids[root]:
+		for q: Vector3 in _da_pts[i]: low = minf(low, up.dot(q - (DroneArt.MID[root] as Vector3)))
+	var c := r.pp[root]; return c.y + low - Phys.ground_at(c.x, c.y + low + 0.2, c.z, 0.03)
+## one shot down and followed to its end: how it went, and what was wrong with it
+func _da_down(gm: Game, en: Enemies, e: Enemies.Foe, way: String, arm := 1) -> Dictionary:
+	var r: DroneArt.Rig = e.art; var bm := en.robots.boom(); var b0 := bm.bursts; var k0 := gm.kills; var s := {"bad": []}; Snd.played.clear(); var room := Ship.room_at(e.pos.x, e.pos.z)
+	_da_shoot(en, e, way, arm); s.how = r.how; s.arm = r.arm; s.counted = not e.alive and gm.kills == k0 + 1 and en.dying.has(e) and not en.list.has(e); var t := 0.0; var up := -INF
+	while en.dying.has(e) and t < 6.0:
+		t += 1.0 / 60.0; en.update_dying(1.0 / 60.0); en.robots.tick(1.0 / 60.0)
+		for q: int in r.kids:
+			if q == DroneArt.BATT and r.how == "gone": continue   # (the battery is what went up: nothing left of it)
+			var p := r.pp[q]; up = maxf(up, p.y)
+			if p.x < room[0] - 0.01 or p.x > room[2] + 0.01 or p.z < room[1] - 0.01 or p.z > room[3] + 0.01: s.bad.push_back("part %d through a wall at %.2f s" % [q, t]); break
+		if absf(t - 4.05) < 0.009:
+			s.moving = r.kids.keys().filter(func(q: int) -> bool: return r.rest[q] >= 0.0).size(); s.pieces = r.kids.size() - 1; var lows: Array = r.kids.keys().filter(func(q: int) -> bool: return q != DroneArt.BATT).map(func(q: int) -> float: return _da_low(r, q)); s.low = lows.min(); s.high = lows.max()
+	s.t = snappedf(r.gone_t, 0.01); s.gone = snappedf(t, 0.01); s.bursts = bm.bursts - b0; s.up = up; s.clinks = r.clinks; s.booms = Snd.played.count("drone_boom"); s.hits = Snd.played.count("drone_hit"); s.old = Snd.played.count("boom_small") + Snd.played.count("thud")
+	if not s.counted or s.gone < 4.7 or s.gone > 4.9 or s.bursts != 1 or s.booms != 1 or s.old != 0 or s.hits != (0 if way == "queen" else 1) or int(s.get("moving", 9)) > 2 or absf(float(s.get("low", 9.0))) > 0.02 or absf(float(s.get("high", 9.0))) > 0.02 or up > float(room[4]) or s.clinks > 4 or int(s.get("pieces", 0)) < 3 or r.how != "gone": var c := s.duplicate(); c.erase("bad"); s.bad.push_back(c)
+	return s
+
+func _da_falls(gm: Game, en: Enemies, pl: Player) -> void:
+	pl.invuln = 0.0; pl.hp = Player.MAX_HP; pl.vel = Vector3.ZERO; var bad := []; var said := {}; var n := 0; var rolling := 0; var pieces := 0; var other := _da_new(en, Vector3(-43.0, 2.6, 1.2)); var bot: Enemies.Foe = en.spawn("patrol", -40.6, 0.6, {"yaw": 0.0}); var hp0 := [other.hp, bot.hp]
+	var where := [Vector3(-41.75, 3.0, 0.0), Vector3(-46.0, 3.4, -20.0), Vector3(-37.5, 5.3, -31.0), Vector3(-42.0, 1.9, -8.0)]   # (in the open, by the left wall (one that drifts into it goes up there), by the right one under the ceiling, low)
+	for way: String in ["camera", "blast", "body", "arm", "queen"]:
+		for k in 8:
+			var e := _da_new(en, where[k % 4], 0.4 + k); var r: DroneArt.Rig = e.art; r.rng.seed = 9000 + n; n += 1; pl.pos = Vector3(e.pos.x, 0, e.pos.z) + Vector3(0.4, 0, 1.4); r.vel = Vector3(k % 3 - 1, 0, 1) * 2.0; var s := _da_down(gm, en, e, way, k % 4); rolling += int(s.get("moving", 0)); pieces += int(s.get("pieces", 0))
+			said[way] = said.get(way, []) + [[s.how, s.t]]
+			var fine: bool = {"camera": s.t == 0.0, "blast": s.t == 0.0, "body": (s.how == "short" and s.t > 0.1 and s.t < 0.4) or (s.how == "spin" and s.t > 0.4 and s.t < 2.0), "arm": s.how == "spin" and s.arm == k % 4 and s.t > (0.2 if k % 4 == 1 else 0.4) and s.t < 2.0, "queen": s.how == "drop" and s.t > 0.4 and s.t < 2.2}[way]
+			if not fine or not s.bad.is_empty(): bad.push_back([way, k, s])
+	check(DRONE + "\"폭파되는 모션\": hit in its camera or by a blast it bursts there and then; in the body it stutters and sparks for a moment first, or loses an arm; in an arm that arm's two propellers fly off and it goes round and down, smoking, to burst where it strikes; its queen dead its motors run down and it drops. Forty of them, by the walls, under the ceiling and low: the kill counts at the shot, each goes up once and is heard once, its pieces lie on the floor four seconds on (by the model's own points, to 2 cm; no more than two of a drone's still rolling), none through a wall or the ceiling, and are gone at 4.8",
+		bad.is_empty() and n == 40 and rolling * 25 < pieces and (said.body as Array).any(func(q): return q[0] == "short"), [bad.slice(0, 3), said, rolling, pieces])
+	check(DRONE + "nobody is hurt or pushed by any of it: you a step and a half away, another drone and a patrol beside them", pl.hp == Player.MAX_HP and pl.vel == Vector3.ZERO and [other.hp, bot.hp] == hp0 and other.alive and bot.alive, [pl.hp, pl.vel, other.hp, bot.hp])
+	# ---- nothing of it left: not in memory, nor on the floor of the next stage
+	var e3 := _da_new(en); var ref: WeakRef = weakref(e3); var ref_art: WeakRef = weakref(e3.art); var bm := en.robots.boom(); _da_shoot(en, e3, "arm"); for i in 60: en.update_dying(1.0 / 60.0); en.robots.tick(1.0 / 60.0)
+	var seen_ := bm.shots.any(func(q): return q.mix.visible); var marks := bm.scorches; e3 = null; en.struck = null; gm.begin(4)
+	var clean := not bm.shots.any(func(q): return q.boom_t >= 0.0 and q.on) and en.robots._hum_of.is_empty() and ref.get_ref() == null and ref_art.get_ref() == null
+	check(DRONE + "a new stage begun with one still falling: nothing of it left, not its smoke, its scorch or its hum, nor itself in memory; those that burst on the floor had left scorches there (%d)" % marks, seen_ and clean and marks > 4 and bm.sc_until < 0.0, [seen_, clean, marks, ref.get_ref() == null, ref_art.get_ref() == null, bm.sc_until])
+	en.clear(); pl.pos = Vector3(-41.75, 0, 20.0); pl.invuln = 1e9
+
+## 4-2: the queen's ten fall with her
+func _da_queen(gm: Game, en: Enemies) -> void:
+	gm.begin(14); var ds := en.list.filter(func(e): return e.type == "droneA"); var bm := en.robots.boom(); var b0 := bm.bursts; var k0 := gm.kills; var money: int = Store.save.money
+	for e in en.list: e.sealed = false; e.awake = true; e.alert = true
+	en.damage(gm.mid, 1e9, gm.mid.pos + Vector3(0, 1, 0), Vector3(1, 0, 0), false); var how := ds.map(func(e): return e.art.how); var blocks := {}; var lights := 0; var low := 0; var per := {}; var kills := gm.kills - k0
+	for e in ds: blocks[e.art.shot] = true
+	for i in 300:
+		en.update_dying(1.0 / 60.0); var b1 := bm.bursts; en.robots.tick(1.0 / 60.0); lights = maxi(lights, bm.shots.filter(func(s): return s.light.visible).size())
+	var when := ds.map(func(e): return snappedf(e.art.gone_t, 0.01)); when.sort()
+	check(DRONE + "4-2's queen dead, her ten drop with her as before (counted, unpaid): their motors run down and one after another (from %.2f s to %.2f) they strike the deck and go up, each with a burst of its own (%d blocks for them), no more than three lights of it at once" % [when[0], when[-1], DroneBoom.POOL],
+		how.size() == 10 and how.all(func(h): return h == "drop") and blocks.size() == 10 and kills == 16 and bm.bursts - b0 == 10 and lights > 0 and lights <= DroneBoom.LIGHTS and float(when[0]) > 0.8 and float(when[-1]) < 2.6 and float(when[-1]) - float(when[0]) > 0.25 and en.dying.is_empty(), [how, blocks.size(), kills, bm.bursts - b0, lights, when, en.dying.size()])
+
+## what is heard of them: a voice each for the four loudest, none of it taken from the twelve of play
+func _da_heard(gm: Game, en: Enemies) -> void:
+	en.clear(); await get_tree().process_frame; await get_tree().process_frame; Snd._process(1.0)
+	var names := range(AudioServer.bus_count).map(func(i: int) -> String: return AudioServer.get_bus_name(i)); var h0 := names.find("Hum0"); var routes: bool = h0 > names.find("Music") and h0 > names.find("Voice11") and range(Snd.HUM).all(func(i: int) -> bool: return names[h0 + i] == "Hum%d" % i and AudioServer.get_bus_send(h0 + i) == "Mix" and AudioServer.get_bus_effect(h0 + i, 0) is AudioEffectPanner)
+	for p: AudioStreamPlayer in Snd._players: p.stop()
+	Snd.listener = Vector3(-41.75, 1.62, 10.0); Snd.listener_yaw = 0.0; Snd.volume = 0.7; var R := en.robots; var l := []
+	for q: Array in [[-1.0, 3.0], [1.0, 5.0], [-3.0, 8.0], [3.0, 11.0], [0.0, 16.0], [0.0, 45.0]]: l.push_back(_da_new(en, Vector3(-41.75 + q[0], 3.0, 10.0 - q[1])))
+	var turn := func(n: int, dt := 1.0 / 60.0) -> void:
+		for i in n: R._hum(dt); Snd._process(dt)
+	var who := func() -> Array: return R._hum_of.map(func(e): return l.find(e))
+	var on := func() -> Array: return Snd._hums.map(func(h): return h.p.playing)
+	R._hum_t = 0.0; turn.call(20); var first: Array = [who.call(), on.call(), Snd.spare()]; var k: Array = Snd._hums.map(func(h): return h.k); var pans: Array = Snd._hums.map(func(h): return signf(h.pan.pan)); var streams := {}
+	for h in Snd._hums: streams[h.p.get_playback_position() > 0.0 or h.p.stream != null] = true
+	var loops: bool = Snd._hums.all(func(h): return h.p.stream is AudioStreamWAV and (h.p.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD and h.p.bus == "Hum%d" % Snd._hums.find(h))
+	# through a wall it is duller; coming at you higher, going away lower
+	var open_: float = Snd._hums[0].k; l[0].los = false; turn.call(60); var walled: float = Snd._hums[0].k; l[0].los = true; turn.call(60); var pit := []
+	for v: float in [6.0, -6.0]:
+		l[1].pos = Vector3(-41.75, 1.62, 2.0 if v > 0.0 else 7.0); turn.call(2)
+		for i in 12: l[1].pos.z += v / 60.0; turn.call(1)
+		pit.push_back(snappedf(Snd._hums[R._hum_of.find(l[1])].p.pitch_scale, 0.001))
+	# one shot: its hum turns to the wail of what is left, stops as it bursts, and the next nearest is heard
+	l[1].pos = Vector3(-40.75, 3.0, 5.0); Snd.played.clear(); _da_shoot(en, l[1], "arm"); turn.call(8); var vi := R._hum_of.find(l[1]); var wail: String = Snd._hums[vi].name if vi >= 0 else ""; var heard: Array = Snd.played.duplicate()
+	for i in 150: en.update_dying(1.0 / 60.0); R.tick(1.0 / 60.0); Snd._process(1.0 / 60.0)
+	var next_: Array = who.call(); var spare_: int = (on.call() as Array).count(true)
+	# the fight stopped (nobody asks any more): silent in a moment
+	for i in 4: await get_tree().process_frame
+	for i in 30: Snd._process(1.0 / 60.0)
+	var hush: Array = on.call(); turn.call(20); var again: Array = on.call(); Snd.volume = 0.0; turn.call(30); var mute: Array = on.call(); Snd.volume = 0.7; turn.call(12); var back: Array = on.call(); en.clear(); var none_ := R._hum_of.is_empty()
+	for i in 4: await get_tree().process_frame
+	for i in 30: Snd._process(1.0 / 60.0)
+	check(DRONE + "\"윙윙거리는 소리\": the four loudest of them hum, each on a voice of its own that goes round without a gap, from where it is, louder the nearer; the twelve voices of play all still free; the voices' buses (Hum0 to 3) after all the rest, through the same mix",
+		routes and first == [[0, 1, 2, 3], [true, true, true, true], Snd._players.size()] and k[0] > k[1] and k[1] > k[2] and k[2] > k[3] and k[3] > 0.01 and pans == [-1.0, 1.0, -1.0, 1.0] and loops, [routes, first, k, pans, loops])
+	check(DRONE + "its hum is duller through a wall (%.2f to %.2f), higher as it comes at you and lower as it goes (%s); shot in an arm it wails till it bursts, then the next nearest is heard" % [open_, walled, pit],
+		walled < open_ * 0.5 and walled > open_ * 0.3 and pit[0] > pit[1] + 0.03 and wail == "drone_wail" and heard.has("drone_hit") and next_.has(4) and not next_.has(1) and spare_ == 4, [open_, walled, pit, wail, heard, next_, spare_])
+	check(DRONE + "the hums stop in a moment once the fight does (nothing has to stop them), with the sound turned off, and with a new stage; and are there again when it goes on", hush == [false, false, false, false] and again == [true, true, true, true] and mute == [false, false, false, false] and back == [true, true, true, true] and none_ and on.call() == [false, false, false, false], [hush, again, mute, back, none_, on.call()])

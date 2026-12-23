@@ -525,13 +525,16 @@ func kill(e: Foe, weak: bool, dir) -> void:
 	if e.folk: folk.fell(e)   # (6-B: a demon goes up in embers and ash)
 	if e.type == "mine": robots.mine_blast(e.pos, 0.0 if e.self_det else 0.06)   # a spider mine goes off
 	var poof: bool = e.k.get("poof", false)   # (응애 finished: gone in a puff of sparkles, Mite)
-	if e.robot:
+	var own: bool = e.art is DroneArt.Rig and not poof and e.art.die(weak, dir)   # (stage 4's drone goes down its own way, 다음 버전: DroneArt.Rig.die, fall)
+	if e.robot and not own:
 		e.vanish = true
 		if fx and not poof: var cc := Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.5), e.pos.z); fx.explode(cc, e.boss, [0.6, 0.85, 1.0]); fx.chunks(cc, 18 if e.boss else 8, 0.16 * e.scale, "metal")
 		if not poof: Snd.play("boom" if e.boss else "boom_small", 1.0, Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.5), e.pos.z))
 	if dir != null: e.fall_dir = 1.0 if sin(e.yaw) * dir.x + cos(e.yaw) * dir.z > 0.0 else -1.0
 	list.erase(e); dying.push_back(e)
-	if not poof:
+	if own:
+		if Snd.volume > 0.0: randi()   # (its thud's take, drawn all the same: the numbers after it as they were)
+	elif not poof:
 		Snd.play("thud", 1.0, e.pos)
 		if e.boss: Snd.play("boom_small", 1.0, e.pos)
 	if on_kill.is_valid(): on_kill.call(e, weak)
