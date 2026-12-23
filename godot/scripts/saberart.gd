@@ -125,7 +125,7 @@ void vertex() {
 	if (w.z > 0.0) { r0 += bones[b.z] * w.z; r1 += bones[b.z + 1] * w.z; r2 += bones[b.z + 2] * w.z; }
 	if (w.w > 0.0) { r0 += bones[b.w] * w.w; r1 += bones[b.w + 1] * w.w; r2 += bones[b.w + 2] * w.w; }
 	VERTEX = vec3(dot(r0, v), dot(r1, v), dot(r2, v));
-	NORMAL = normalize(vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)));
+	NORMAL = normalize(vec3(dot(cross(r1.xyz, r2.xyz), n), dot(cross(r2.xyz, r0.xyz), n), dot(cross(r0.xyz, r1.xyz), n)));   // (right for cloth that is squeezed too)
 	TANGENT = normalize(vec3(dot(r0.xyz, t), dot(r1.xyz, t), dot(r2.xyz, t)));
 	BINORMAL = cross(NORMAL, TANGENT) * bw;
 	a0 = vec4((MODELVIEW_MATRIX * vec4(seg[0].xyz, 1.0)).xyz, seg[0].w); b0 = MODELVIEW_MATRIX * vec4(seg[1].xyz, 1.0);
@@ -199,7 +199,7 @@ void fragment() {
 	float side = dot(o, cross(u, v)) < 0.0 ? -d : d;
 	for (int j = 0; j < 2; j++) {   // (threads of lightning, here and there along it, never two moments the same)
 		float tk = floor(TIME * 21.0 + float(j) * 0.5) + seed; float y = t * 13.0 + float(j) * 31.0; float at = (n1(y + tk * 7.3) - 0.5) * 0.12 + (n1(y * 2.9 + tk * 3.1) - 0.5) * 0.05;
-		c += mix(hue, vec3(1.0), 0.5) * smoothstep(0.52, 0.8, n1(t * 3.1 + tk * 1.7 + float(j) * 9.0)) * (1.0 - smoothstep(0.0, 0.0042 + px * 0.8, abs(side - at))) * 0.85;
+		c += mix(hue, vec3(1.0), 0.5) * smoothstep(0.52, 0.8, n1(t * 3.1 + tk * 1.7 + float(j) * 9.0)) * smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(L - 0.05, L - 0.005, t)) * (1.0 - smoothstep(0.0, 0.0042 + px * 0.8, abs(side - at))) * 0.85;
 	}
 	c *= v_on * smoothstep(0.10, 0.42, s) * exp(-s * s * haze * haze);
 	if (max(c.r, max(c.g, c.b)) < 0.003) discard;
@@ -225,7 +225,7 @@ void fragment() {
 	float x = v_at.x; float age = v_at.y; float edge = smoothstep(0.0, 0.05, x) * (1.0 - smoothstep(0.985, 1.0, x));
 	float hot = exp(-pow(age / 0.017, 2.0)) * edge; float body = exp(-age / 0.034) * mix(0.25, 1.0, x * x) * edge;
 	float n = n1(x * 23.0 + 4.0 * float(UV2.x > 0.5)) * 0.65 + n1(x * 61.0) * 0.35; float arcs = smoothstep(0.52, 0.86, n) * exp(-age / 0.062) * (0.3 + 0.7 * x) * edge; float rim = exp(-pow((x - 0.972) / 0.013, 2.0)) * exp(-age / 0.075);
-	vec3 c = (vec3(1.0) * hot * 0.9 + hue * (body * 0.62 + arcs * 0.75 + rim * 0.95) + vec3(0.30) * rim * exp(-age / 0.03)) * v_at.z * smoothstep(0.12, 0.5, v_far);
+	vec3 c = (mix(hue, vec3(1.0), 0.82) * hot * 0.85 + hue * (body * 0.62 + arcs * 0.75 + rim * 0.95) + vec3(0.30) * rim * exp(-age / 0.03)) * v_at.z * smoothstep(0.12, 0.5, v_far);
 	if (max(c.r, max(c.g, c.b)) < 0.004) discard;
 	ADD(c)
 }
@@ -303,7 +303,7 @@ const S_BACK := 0; const S_TURN := 1; const S_ROLL := 2; const S_NOD := 3; const
 
 ## one cut he makes: which recording, and where in it he is (c: seconds from the blow, before it less than 0)
 class Swing:
-	var o := 0; var n := 1; var t0 := 0.0; var t1 := 0.0; var c := 9.0; var on := false; var id := 0; var swung := false; var fore := true; var rest := 9.0; var kind := ""
+	var o := 0; var n := 1; var t0 := 0.0; var t1 := 0.0; var c := 9.0; var on := false; var id := 0; var swung := false; var fore := true; var rest := 9.0; var half := 0.07; var kind := ""
 
 class Rig:
 	var e = null; var fx = null; var two := false; var phone := false   # (his Enemies.Foe; whether he has a blade in each hand)
@@ -491,11 +491,13 @@ class Rig:
 			if q.on and q.c < 0.0:   # going up, or coming down
 				if k == arm and swing > 0.0: q.swung = true; q.c += clampf(-swing - q.c, dt * 0.2, dt * 2.6)
 				elif q.swung: q.c = maxf(q.c + dt, 0.0)
-				elif l > 1.1: q.on = false; q.rest = 0.0; q.fore = not q.fore   # (you are out of reach again)
-				else: q.c = minf(q.c + clampf(-l - q.c, dt * 0.2, dt * 2.6), maxf(q.c, -BLOW - 0.005))
-			elif q.on:
-				q.c = minf(q.c + dt * lerpf(1.0, 0.4, smoothstep(0.14, q.t1, q.c)), q.t1)
-				if q.c >= q.t1 and l > BLOW + WIND + 0.2: q.on = false; q.rest = 0.0
+				elif l > 1.4: q.on = false; q.rest = 0.0; q.fore = not q.fore   # (you are out of reach again)
+				elif l < -q.t0: q.c = minf(q.c + clampf(-l - q.c, dt * 0.2, dt * 2.6), maxf(q.c, -BLOW - 0.005))
+			elif q.on:   # (through, and at its end on to where the next one begins, if there is one to come)
+				q.c += dt * lerpf(1.0, 0.5, smoothstep(0.14, q.t1, q.c))
+				if q.c >= q.t1:
+					if l < 1.4: _begin(q, l)
+					else: q.on = false; q.rest = 0.0
 			else: q.rest += dt
 			if (not q.on or q.c > 0.1) and k == arm and l < BLOW + WIND: _begin(q, l)
 		var k3 := _to(al, al_v, 1.0 if e.alert or cut[0].on or cut[1].on else 0.0, 0.11, dt); al = clampf(k3.x, 0.0, 1.0); al_v = k3.y
@@ -503,7 +505,7 @@ class Rig:
 	func _begin(q: Swing, lead: float) -> void:
 		if not q.on and q.rest > 0.9: q.fore = true   # (from his guard: from his right)
 		var l: Array = FROM_R if q.fore else FROM_L; q.kind = "kesa" if q.fore and run_k > 0.5 else l[rng.randi() % l.size()]; q.fore = not q.fore
-		var m: Array = SaberArt._t[q.kind]; q.o = m[0]; q.n = m[1]; q.t0 = m[2]; q.t1 = q.t0 + (q.n - 1) / HZ; q.c = maxf(q.t0, -lead); q.on = true; q.swung = false; q.id += 1
+		var m: Array = SaberArt._t[q.kind]; q.o = m[0]; q.n = m[1]; q.t0 = m[2]; q.t1 = q.t0 + (q.n - 1) / HZ; q.c = maxf(q.t0, -lead); q.on = true; q.swung = false; q.id += 1; q.half = clampf(0.06 + 0.3 * (lead + q.t0), 0.06, 0.15)
 
 	static func rv(d: PackedFloat32Array, a: int, b: int, t: float, m: float) -> Vector3: return Vector3(lerpf(d[a], d[b], t) * m, lerpf(d[a + 1], d[b + 1], t), lerpf(d[a + 2], d[b + 2], t))
 	static func rq(d: PackedFloat32Array, a: int, b: int, t: float, m: float) -> Quaternion:
@@ -544,7 +546,7 @@ class Rig:
 				if q.on: _read(q, q.c, g, l)
 				for i: int in vi: dV[i] = vV[i].limit_length(12.0) - (sV[i] - dV[i]) / dt
 				for j in qi.size(): var i: int = qi[j]; dQ[i] = vQ[i] - _log(sQ[i] * was[j].inverse()) / dt
-				dy[g] = 1.3863 / (0.065 if q.on else 0.13)
+				dy[g] = 1.3863 / (q.half if q.on else 0.13)
 			elif q.on: _read(q, q.c, g, l)
 			else: _stands(g)
 			src[g] = id; var y := dy[g]; var ex := exp(-y * dt)
@@ -632,12 +634,11 @@ class Rig:
 	## what goes with an arm: its shoulder's cap half way, the forearm's twist, and the sleeve, whose under side hangs from it as a
 	## weight does (a pendulum round the arm), left behind as the arm goes
 	func _sleeves(dt: float) -> void:
-		var yw: float = e.yaw; var me := Vector3(vel.x * cos(yw) - vel.z * sin(yw), 0.0, vel.x * sin(yw) + vel.z * cos(yw)) / float(e.scale); var n := int(ceil(dt / 0.017)); var h := dt / n
+		var yw: float = e.yaw; var me := Vector3(vel.x * cos(yw) - vel.z * sin(yw), 0.0, vel.x * sin(yw) + vel.z * cos(yw)) / float(e.scale); var n := int(ceil(dt / 0.017)); var h := dt / n; var ds := PackedVector3Array([Vector3.ZERO, Vector3.ZERO]); var zs := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 		for i in 2:
 			var sg := 1.0 if i == 0 else -1.0; var L: Array = LIMBS[i]; var c := B_CLAVL if i == 0 else B_CLAVR; var add := 0 if i == 0 else B_CLAVR - B_CLAVL
 			for k in 2:
-				var b: int = L[k]; var j := i * 2 + k; var a := P[b]; var z1 := P[L[k + 1]]; var d := (z1 - a).normalized(); var x0 := ((REST[L[k + 1]] as Vector3) - (REST[b] as Vector3)).normalized(); var F := G[b]
-				var mid := a.lerp(z1, 0.6); var going := (mid - smid[j]) / dt + me if sz[j] != Vector3.ZERO else Vector3.ZERO; smid[j] = mid; sgo[j] = sgo[j].lerp(going.limit_length(9.0), 1.0 - exp(-dt * 22.0))
+				var j := i * 2 + k; var a := P[L[k]]; var z1 := P[L[k + 1]]; var d := (z1 - a).normalized(); var mid := a.lerp(z1, 0.6); var going := (mid - smid[j]) / dt + me if sz[j] != Vector3.ZERO else Vector3.ZERO; smid[j] = mid; sgo[j] = sgo[j].lerp(going.limit_length(9.0), 1.0 - exp(-dt * 22.0))
 				var pole := SaberArt.up_side(d, sg) + sgo[j] * 0.09
 				if flat > 0.0: pole = pole.lerp(d.cross(Vector3.UP) * (sg * 1.0) + Vector3(0.0, 0.25, 0.0), flat)   # (lying: spread on the ground beside it)
 				var z := sz[j]
@@ -645,7 +646,14 @@ class Rig:
 				z -= d * z.dot(d); z = z.normalized() if z.length_squared() > 1e-6 else ElderArt.frame(d, pole).z
 				var p := pole - d * pole.dot(d); var pl := minf(p.length(), 1.4); var w := sw[j]
 				for m in n: w += (130.0 * pl * clampf(atan2(z.cross(p).dot(d), z.dot(p)), -1.2, 1.2) - 13.0 * w) * h; w = clampf(w, -22.0, 22.0); z = z.rotated(d, w * h)
-				sz[j] = z; sw[j] = w; var H := Basis(d, z.cross(d), z) * _slv0[j]; var tw := _twist(H, F, x0, 0.0); G[b] = H * Basis(x0, tw * 0.25)
+				sz[j] = z; sw[j] = w; ds[k] = d; zs[k] = z
+			# the sleeve turns from the shoulder to the elbow little by little, not all of it in the bend; and a wide one falls flat under an arm that is raised or bent
+			var bend := ds[0].dot(ds[1])
+			if bend > -0.98: var zt := Quaternion(ds[1], ds[0]) * zs[1]; var t := atan2(zs[0].cross(zt).dot(ds[0]), zs[0].dot(zt)); zs[0] = zs[0].rotated(ds[0], t * 0.55 * (1.0 - smoothstep(2.2, 3.1, absf(t))))
+			var thin := lerpf(1.0, 0.46, smoothstep(0.10, 0.62, maxf(1.0 - bend, 1.0 + ds[0].y) * (1.0 - flat)))
+			for k in 2:
+				var b: int = L[k]; var j := i * 2 + k; var a := P[b]; var d := ds[k]; var z := zs[k]; var x0 := ((REST[L[k + 1]] as Vector3) - (REST[b] as Vector3)).normalized(); var F := G[b]
+				var H0 := Basis(d, z.cross(d), z) * _slv0[j]; var H := Basis(d, z.cross(d) * thin, z) * _slv0[j]; var tw := _twist(H0, F, x0, 0.0); G[b] = H0 * Basis(x0, tw * 0.25)
 				if k == 0:
 					var u := G[c] * x0; var sq := Quaternion(u, d) if u.dot(d) > -0.98 else Quaternion.IDENTITY
 					P[B_SHOL + add] = a; G[B_SHOL + add] = Basis(Quaternion.IDENTITY.slerp(sq, 0.5)) * G[c]; P[B_UATL + add] = a + F * _off[B_UATL + add]; G[B_UATL + add] = F
@@ -653,7 +661,7 @@ class Rig:
 					var pit := B_PITL + add; var C := G[B_CHEST]; var was := x0; var now := C.transposed() * d; P[pit] = P[B_CHEST] + C * (_off[pit] + (now - was) * Vector3(0.020, 0.045, 0.030)); G[pit] = Basis(Quaternion.IDENTITY.slerp(sq, 0.22)) * C
 				else:
 					tws[i] = _twist(F, G[L[2]], x0, tws[i]); P[B_FATL + add] = a + F * _off[B_FATL + add]; G[B_FATL + add] = F * Basis(x0, tws[i] * 0.5)
-					P[B_SLVL + add] = a; G[B_SLVL + add] = H; P[B_CUFL + add] = a + F * _off[B_CUFL + add]; G[B_CUFL + add] = Basis(d, clampf(-w * 0.03, -0.4, 0.4)) * H
+					P[B_SLVL + add] = a; G[B_SLVL + add] = H; P[B_CUFL + add] = a + F * _off[B_CUFL + add]; G[B_CUFL + add] = Basis(d, clampf(-sw[j] * 0.03, -0.4, 0.4)) * H
 
 	func _legs(ank: Array[Vector3]) -> void:
 		for i in 2:
