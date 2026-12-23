@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """다른 AI(또는 사람)에게 코드 리뷰를 맡길 묶음을 build/review/ 에 만듭니다. 파이썬 표준 라이브러리만 씁니다.
   00_REVIEW.md                    안내 (godot/REVIEW.md: 세 버전이 한 코드라는 것, 버전마다 다른 곳, 읽는 법, 부탁할 점)
-  part00_....md ~ part20_....md   분야별 코드 묶음 (파일마다 경로와 코드 블록; AI에게 하나씩 올리기 좋은 크기)
+  part00_....md ~ part21_....md   분야별 코드 묶음 (파일마다 경로와 코드 블록; AI에게 하나씩 올리기 좋은 크기)
                                   CAP보다 큰 묶음은 함수의 경계에서 잘라 part16_tests_1of4.md처럼 나눕니다
   yarr07-code-review.zip          위의 것들과 소스 트리 (godot/의 코드·장면·설정·시험, tools/의 빌드·소리 도구; 소리·음악·글꼴 같은 바이너리는 뺌)
                                   download/에도 같은 것을 씁니다: GitHub Pages에서 내려받는 주소(README.md)
@@ -58,8 +58,8 @@ PARTS = [
      '팀전의 뼈대(match.gd: 두 편의 장난감, 쓰러지면 다시 나옴)와 모드의 바탕(toymode.gd), 모드 세 가지(AA 배터리 쟁탈전, 장난감 기차 호위전, 취침 시간 술래잡기). 그리고 스테이지 5에서 싸울 때의 화면(toyhud.gd: 책상 위 물건을 화면 구석에 붙인 HUD, 그 조각은 toykit.gd).',
      [S + 'match.gd', S + 'toymode.gd', S + 'mode_rush.gd', S + 'mode_escort.gd', S + 'mode_freeze.gd', S + 'toyhud.gd', S + 'toykit.gd']),
     ('stage6_realm', '스테이지 6: 네 종족의 팀전',
-     '스테이지 6(Godot판에만 있음)의 다섯 대 다섯 종족 전투: 판의 진행(realm.gd), 모드의 바탕(realmmode.gd), 네 종족의 수치(races.gd), 무기·Shift·룬 단검·연금 폭탄·궁극기(realmkit.gd), 나머지 아홉의 길 찾기와 싸움(realmai.gd), 보이는 것(realmlook.gd), 화면(realmhud.gd). 모드는 6-1의 교대 모드, 성소 각인전, 비전 핵 공성전과 6-2의 네 깃발 평원.',
-     [S + 'realm.gd', S + 'realmmode.gd', S + 'races.gd', S + 'realmkit.gd', S + 'realmai.gd', S + 'realmlook.gd', S + 'realmhud.gd', S + 'mode_swap.gd', S + 'mode_sanctum.gd', S + 'mode_siege.gd', S + 'mode_plain.gd']),
+     '스테이지 6(Godot판에만 있음)의 다섯 대 다섯 종족 전투: 판의 진행(realm.gd), 모드의 바탕(realmmode.gd), 네 종족의 수치(races.gd), 무기·Shift·룬 단검·연금 폭탄·궁극기(realmkit.gd), 나머지 아홉의 길 찾기와 싸움(realmai.gd), 보이는 것(realmlook.gd), 화면(realmhud.gd). 모드는 6-1과 6-B의 단독 모드(mode_lone.gd, 1.101.0), 성소 각인전, 비전 핵 공성전과 6-2의 네 깃발 평원. 스테이지 6의 법칙(고른 종족 하나로 끝까지, 1.101.0: law.gd, 그 화면 lawui.gd·racestage.gd)과 엘프로 끝까지 깬 보상인 천리안 조준경(farscope.gd, 모델 farart.gd, 받는 화면의 그림 farstage.gd).',
+     [S + 'realm.gd', S + 'realmmode.gd', S + 'races.gd', S + 'realmkit.gd', S + 'realmai.gd', S + 'realmlook.gd', S + 'realmhud.gd', S + 'law.gd', S + 'lawui.gd', S + 'racestage.gd', S + 'farscope.gd', S + 'farart.gd', S + 'farstage.gd', S + 'mode_lone.gd', S + 'mode_sanctum.gd', S + 'mode_siege.gd', S + 'mode_plain.gd']),
     ('stage6_peoples_places', '스테이지 6: 종족의 모습과 6-1·6-2',
      '네 종족의 모습(raceart.gd, 원화 설정대로), 6-1에서 싸우는 엘프(folk.gd: 석궁병·바람검사·저격수 들, 스테이지 6의 종족이 적으로 나올 때의 바탕), 6-1 은빛 경계림과 대마법사의 탑(elfwood.gd), 6-2 네 깃발 평원(plain.gd).',
      [S + 'raceart.gd', S + 'folk.gd', S + 'elfwood.gd', S + 'plain.gd']),
@@ -80,16 +80,23 @@ PARTS = [
      [S + 'view3.gd', S + 'hero.gd', S + 'heroart.gd', S + 'herostage.gd']),
     ('tests', '시험',
      '자동 시험(run.gd, 브라우저판에서 뽑은 기준 자료와 비교하는 것 포함; 50번 넘게 돌고 한 번도 실패하지 않은 검사는 주인이 부탁할 때만 도는 최종 시험(final/final.gd와 run.gd의 final_check, 조준 시험은 final/final_aim.gd와 aim.gd의 final_check)으로 옮김; 모든 시험이 검사마다 돈 횟수와 실패를 final/ledger.json에 적고(ledger.gd·ledger.js), tools/final_tests.py가 옮길 것을 알려 줌; 1.76.1부터 watch.gd가 엔진의 기록을 들어, 검사가 알리지 않은 스크립트·엔진 오류나 검사를 하나도 알리지 않은 실행을 실패로 함), 스테이지마다 봇이 싸우는 자동 플레이(fight.gd), 휴대폰 크기 창에서 손가락으로 메뉴를 써 보는 시험(touch.gd), 정조준한 총이 조준점을 가리지 않는지 보는 시험(aim.gd), 게임의 계정 코드를 서버에 붙여 보는 것(cloud.gd), 빌드된 웹판의 소리·음악(web_sound.js), 마이작 묶음(web_myzak.js), 터치 판단(web_touch.js) 시험, 계정 서버의 시험(server/test/). run.gd가 커서 이 묶음은 여러 파일로 나뉩니다.',
-     ['godot/tests/run.gd', 'godot/tests/final/final.gd', 'tools/final_tests.py', 'godot/tests/ledger.gd', 'godot/tests/ledger.js', 'godot/tests/watch.gd', 'godot/tests/fight.gd', 'godot/tests/touch.gd', 'godot/tests/aim.gd', 'godot/tests/final/final_aim.gd', 'godot/tests/final/final_touch.gd', 'godot/tests/cloud.gd', 'godot/tests/web_sound.js', 'godot/tests/web_myzak.js', 'godot/tests/web_touch.js',
+     ['godot/tests/run.gd', 'godot/tests/final/final.gd', 'tools/final_tests.py', 'godot/tests/ledger.gd', 'godot/tests/ledger.js', 'godot/tests/watch.gd', 'godot/tests/fight.gd', 'godot/tests/touch.gd', 'godot/tests/aim.gd', 'godot/tests/final/final_aim.gd', 'godot/tests/final/final_touch.gd', 'godot/tests/final/final_fight.gd', 'godot/tests/cloud.gd', 'godot/tests/web_sound.js', 'godot/tests/web_myzak.js', 'godot/tests/web_touch.js',
       'server/test/server.test.mjs', 'server/test/shop.test.mjs', 'server/test/game.test.mjs', 'server/test/web.test.mjs', 'server/test/live.py']),
     ('audio_font_tools', '소리·음악·글꼴을 만드는 도구',
      '배경 음악을 만드는 도구 일곱(make_music.py: 스테이지 5의 행진곡, make_yard_music.py: 스테이지 1의 테마곡, make_realm_music.py: 종족 전투와 6-2의 음악, make_queen_music.py: 4-2 여왕벌드론의 스킬 BGM 두 곡; (다음 버전), make_living_music.py: 5-3 거실의 「괘종시계 왈츠」와 대모의 단조 세트; 1.90.0, make_village_music.py: 스테이지 2의 「문 두드리는 밤」; 1.94.0, make_savanna_music.py: 스테이지 3·3-1·3-2의 「사바나의 난감한 조련사」; 1.96.0)과 뒤의 셋을 소리 파일 그대로 검사하는 check_living_music.py·check_village_music.py·check_savanna_music.py, 효과음(make_sounds.py: 장난감·종족·화면의 소리, render_sounds.js: 브라우저판 Sound 코드로 굽기, make_zombie_sounds.py: 스테이지 2 좀비의 신음·끙 소리·총알이 박히는 소리, make_drone_sounds.py: 스테이지 4 드론 A의 윙윙 소리·폭발·조각이 떨어지는 소리, 1.100.0, make_queen_sounds.py: 4-2 여왕벌드론의 스킬·목소리·날갯짓, (다음 버전)), 스테이지 5의 손글씨 글꼴을 쓰는 글자만 남기는 도구(make_toy_font.py). 소리를 만드는 법과 화면 소리의 목록은 압축 파일의 godot/AUDIO.md에 있습니다.',
      ['tools/make_music.py', 'tools/make_yard_music.py', 'tools/make_realm_music.py', 'tools/make_living_music.py', 'tools/check_living_music.py', 'tools/make_village_music.py', 'tools/check_village_music.py', 'tools/make_savanna_music.py', 'tools/check_savanna_music.py', 'tools/make_sounds.py', 'tools/render_sounds.js', 'tools/make_zombie_sounds.py', 'tools/make_drone_sounds.py', 'tools/make_queen_sounds.py', 'tools/make_queen_music.py', 'tools/make_toy_font.py']),
+    ('stage5_kitchen_foes', '스테이지 5-1: 주방의 적',
+     '주방에만 나오는 장난감 적 열 종(1.101.0; 찍찍이 과일, 사탕통 병정, 한글 자석, 설거지 비행접시, 달걀 기사, 젤리 곰, 재채기 후추통, 얼음 펭귄, 물 먹는 새, 중간 보스 압력밥솥 대왕): 불(장난감 화염방사기)과 물(펌프 물총)이 종류마다 다르게 듣는 싸움. 열 종의 공통 틀·배치·예고·뛰기와 날기(kitchen_foes.gd), 종류마다 갖추는 함수의 바탕(kitchen/kk_base.gd), 종류마다의 규칙과 움직임(kitchen/kk_*.gd)과 모습(kitchen/*_art.gd; 메시 줄이기는 거실의 living/keepsake_art.gd를 함께 씀), 쏘는 것(kitchen/kitchen_shots.gd), 김·불꽃·얼음·후추(kitchen/kitchen_haze.gd), 부서짐(kitchen/kitchen_break.gd), 대왕의 체력과 압력을 보이는 띠(kitchen/king_bar.gd). 싸움터는 스테이지 5의 묶음에 있는 toy_kitchen.gd입니다.',
+     [S + 'kitchen_foes.gd', S + 'kitchen/kk_base.gd', S + 'kitchen/kk_fruit.gd', S + 'kitchen/kk_candybox.gd', S + 'kitchen/kk_hangul.gd', S + 'kitchen/kk_mugsaucer.gd',
+      S + 'kitchen/kk_panegg.gd', S + 'kitchen/kk_gummy.gd', S + 'kitchen/kk_pepper.gd', S + 'kitchen/kk_icepenguin.gd', S + 'kitchen/kk_dipbird.gd', S + 'kitchen/kk_cooker.gd',
+      S + 'kitchen/fruit_art.gd', S + 'kitchen/candy_art.gd', S + 'kitchen/hangul_art.gd', S + 'kitchen/saucer_art.gd', S + 'kitchen/egg_art.gd',
+      S + 'kitchen/gummy_art.gd', S + 'kitchen/pepper_art.gd', S + 'kitchen/penguin_art.gd', S + 'kitchen/dip_art.gd', S + 'kitchen/cooker_art.gd',
+      S + 'kitchen/kitchen_shots.gd', S + 'kitchen/kitchen_haze.gd', S + 'kitchen/kitchen_break.gd', S + 'kitchen/king_bar.gd']),
 ]
 EXTRA = ['godot/README.md', 'godot/REVIEW.md', 'godot/BUGS.md', 'godot/AUDIO.md', 'godot/tests/run.tscn', 'godot/tests/fight.tscn', 'godot/tests/touch.tscn', 'godot/tests/aim.tscn', 'godot/tests/cloud.tscn',
-         'godot/tests/final/final.tscn', 'godot/tests/final/final_aim.tscn', 'godot/tests/final/final_touch.tscn', 'godot/tests/living_bots.tscn', 'godot/tests/room_light_bake.tscn', 'godot/tests/final/README.md', 'godot/tests/final/ledger.json',
+         'godot/tests/final/final.tscn', 'godot/tests/final/final_aim.tscn', 'godot/tests/final/final_touch.tscn', 'godot/tests/final/final_fight.tscn', 'godot/tests/living_bots.tscn', 'godot/tests/room_light_bake.tscn', 'godot/tests/final/README.md', 'godot/tests/final/ledger.json',
          'godot/tests/reference_stage1.json', 'godot/tests/balance_overrides.json', 'server/README.md', 'server/package.json']   # in the zip only
-WATCH = ['godot/scripts/*.gd', 'godot/scripts/living/*.gd', 'godot/tests/*', 'godot/tests/final/*', 'tools/*', 'server/src/*', 'server/test/*']   # every file here is in PARTS, EXTRA or SKIP
+WATCH = ['godot/scripts/*.gd', 'godot/scripts/living/*.gd', 'godot/scripts/kitchen/*.gd', 'godot/tests/*', 'godot/tests/final/*', 'tools/*', 'server/src/*', 'server/test/*']   # every file here is in PARTS, EXTRA or SKIP
 SKIP = ['tools/windows_icon.ico', 'tools/make_review_bundle.py', 'tools/chat_list.py', 'tools/build.sh', 'tools/build_app.sh', 'tools/build_site.sh', 'tools/subset_fonts.py']   # this script; the session's list of the owner's messages (no game in it, 1.78.1); the browser game's (src/): its build, its old app (android/) and that app's font cutter, its Pages site
 LANG = {'.gd': 'gdscript', '.py': 'python', '.js': 'javascript', '.mjs': 'javascript', '.sql': 'sql', '.toml': 'toml', '.sh': 'bash', '.nsi': 'nsis', '.cfg': 'ini', '.godot': 'ini', '.tscn': 'ini', '.md': 'markdown', '.json': 'json', '.html': 'html', '.yml': 'yaml'}
 DECL = re.compile(r'(static func|func|class) ')

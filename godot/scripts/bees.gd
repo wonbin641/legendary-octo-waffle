@@ -110,8 +110,10 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 			if absf(e.pos.y - gy) > 1e-4: res[1] = true   # (down onto the gallery's floor, or up under it: as into a wall)
 			var pdx := player.pos.x - e.pos.x; var pdz := player.pos.z - e.pos.z; var py := clampf(e.pos.y, player.pos.y + 0.3, player.pos.y + Player.HEIGHT - 0.2)
 			if not k.dash.hit and Vector3(pdx, e.pos.y - py, pdz).length() < e.R + 0.7:
-				k.dash.hit = true; player.hurt(float(QUEEN.dash_dmg), e.pos, "body"); Snd.play("thud", 1.0, player.pos); Snd.play("metal", 1.0, player.pos); Snd.buzz(160)
-				var l := maxf(sqrt(pdx * pdx + pdz * pdz), 0.001); player.vel.x += pdx / l * 13.0; player.vel.z += pdz / l * 13.0; player.vel.y = 4.5; player.grounded = false; player.shake = maxf(player.shake, 0.7)
+				k.dash.hit = true
+				if not player.slip(e.pos):
+					player.hurt(float(QUEEN.dash_dmg), e.pos, "body", true); Snd.play("thud", 1.0, player.pos); Snd.play("metal", 1.0, player.pos); Snd.buzz(160)
+					var l := maxf(sqrt(pdx * pdx + pdz * pdz), 0.001); player.vel.x += pdx / l * 13.0; player.vel.z += pdz / l * 13.0; player.vel.y = 4.5; player.grounded = false; player.shake = maxf(player.shake, 0.7)
 			if res[1] or k.dash.hit or float(k.t) > float(QUEEN.go_t):
 				k.mode = "rest"; k.dash.mode = "rest"; k.t = 0.0
 				if res[1]:
@@ -287,8 +289,9 @@ func tick(dt: float) -> void:
 		var step := v * dt; var L := step.length(); var dir := step / L
 		# you: the arrow's path past the line from your ankles to the top of your head
 		var c := _seg_near(p, p + step, Vector3(foot.x, foot.y + 0.25, foot.z), Vector3(foot.x, foot.y + Player.HEIGHT - 0.1, foot.z))
-		if c < 0.42 and not R.game.ended:
-			player.hurt(float(a.dmg), p, "body"); Snd.play("hit", 0.8, player.pos); arrows.remove_at(i); continue
+		if c < 0.42 and not R.game.ended and not a.has("past"):
+			if player.slip(p): a["past"] = true   # (slipped: it flies on past you)
+			else: player.hurt(float(a.dmg), p, "body", true); Snd.play("hit", 0.8, player.pos); arrows.remove_at(i); continue
 		if not a.whiz and c < 2.2: a.whiz = true; Snd.play("whiz", 0.8, p)
 		if Phys.raycast_static(p, dir, L):   # into a wall or the floor: it stays there, quivering, a few seconds
 			var lo := 0.0; var hi := L

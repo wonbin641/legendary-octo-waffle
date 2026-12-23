@@ -15,6 +15,12 @@ rm -rf "$OUT" "$ART"; mkdir -p "$OUT" "$ART" "$SITE"
 # the game's own version (the error card's details, 1.74.0) kept as the export's: export_presets.cfg's version/name
 V=$(sed -n 's/^version\/name="\(.*\)"$/\1/p' "$ROOT/godot/export_presets.cfg" | head -1)
 [ -n "$V" ] && sed -i "s/^config\/version=.*/config\/version=\"$V\"/" "$ROOT/godot/project.godot"
+# every file taken in anew, as in a fresh clone (1.101.0): Godot makes a file's number (uid) from what is in it the first time and keeps
+# it when the file changes, but GitHub's machine sees the changed one for the first time and would make another pack, so no release
+# (tools/release/release.sh). Only the .import files git leaves out: those in the repository say their own numbers. Godot's own store
+# (godot/.godot, which it makes again) goes with them: it remembers the numbers, and a file taken in anew would get yet another one
+(cd "$ROOT" && git ls-files -z -o -i --exclude-standard -- 'godot/*.import' 2> /dev/null | xargs -0 -r rm -f) || true
+rm -rf "$ROOT/godot/.godot"
 "$G" --headless --path "$ROOT/godot" --import > /dev/null 2>&1 || true
 "$G" --headless --path "$ROOT/godot" --export-release Web "$OUT/index.html" > "$ROOT/build/godot-export.log" 2>&1
 [ -s "$OUT/index.pck" ] && [ -s "$OUT/index.wasm" ] || { echo "export failed, see build/godot-export.log"; exit 1; }
@@ -32,7 +38,7 @@ CFG=$(grep -o 'const GODOT_CONFIG = {.*};' "$OUT/index.html" || true)
 [ -n "$CFG" ] || { echo "no GODOT_CONFIG in $OUT/index.html (has Godot's web page changed?): the artifact cannot be made"; exit 1; }
 cat > "$ART/index.html" <<HTML
 <title>Yarr 07 Godot</title>
-<meta name="claude:search" content="야르 07 (Yarr 07): a shooting game played in the browser, in Korean, seen from the first or the third person. You choose easy or hard mode and a stage on a map, then fight through a snowy container yard at night, a village of zombies, a savanna, a spaceship of drones and robots, and a house where the toys are the enemies. Guns to buy and fit out, bosses, records, music and sound. Other names: FPS, 3D shooter, action game, 총게임, 슈팅 게임, 1인칭 슈팅, Godot web game.">
+<meta name="claude:search" content="야르 07 (Yarr 07): a shooting game played in the browser, in Korean, seen from the first or the third person. You choose easy or hard mode and a stage on a map, then fight through a snowy container yard at night, a village of zombies, a savanna, a spaceship of drones and robots, a house where the toys are the enemies, and a world of elves, dwarves, orcs and demons. Guns to buy and fit out, bosses, records, music and sound. Other names: FPS, 3D shooter, action game, 총게임, 슈팅 게임, 1인칭 슈팅, Godot web game.">
 <style>
 :root { --night: #0d1220; --ink: #ece6d8; --sodium: #f2a33a; color-scheme: dark; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --night: #0d1220; --ink: #ece6d8; --sodium: #f2a33a; } }

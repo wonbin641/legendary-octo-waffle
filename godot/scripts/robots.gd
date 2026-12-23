@@ -248,7 +248,7 @@ func _patrol(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: floa
 		e.arm_r.rotation = Vector3(-0.6 - u * 4.6 if u < 0.5 else -2.9 + (u - 0.5) * 4.4, 0, -0.15)   # up over its head, then down hard
 		if not e.hit_done and u >= 0.62:
 			e.hit_done = true; Snd.play("swoosh", 1.0, e.pos)
-			if dist < sd + 1.2 and absf(player.pos.y - e.pos.y) < 1.8: player.hurt(T.dmg * e.dmg_mul, e.pos, "body"); Snd.play("bat_hit", 1.0, e.pos); player.vel.x += to.x / dist * 4.0; player.vel.z += to.y / dist * 4.0
+			if dist < sd + 1.2 and absf(player.pos.y - e.pos.y) < 1.8 and not player.slip(e.pos): player.hurt(T.dmg * e.dmg_mul, e.pos, "body", true); Snd.play("bat_hit", 1.0, e.pos); player.vel.x += to.x / dist * 4.0; player.vel.z += to.y / dist * 4.0
 	elif dist < sd + 0.8 and e.swing_cd <= 0.0: e.swing_t = 0.5; e.swing_cd = 1.15; e.hit_done = false
 	_turn(e, face_yaw if dist < 10.0 else atan2(d.x, d.y), 7.0, dt)
 	e.vel *= exp(-dt * 6.0); en._ground_move(e, d.x * sp2 + e.vel.x, d.y * sp2 + e.vel.z, dt)

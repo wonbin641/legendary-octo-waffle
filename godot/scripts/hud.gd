@@ -44,11 +44,29 @@ func reset() -> void:
 	feed.clear(); pops.clear(); hit_t = 0.0; hurt_t = 0.0; hint_t = 0.0; banner_t = 0.0; banner_a = 0.0; ghost = 1.0; toy.reset(); heal_t = 0.0; _hp_f = 1.0
 	banner_quit = false; banner_out = 0.35; seg_n = 0; seg_t = 0.0
 	for A in arcs: A[0] = 0.0
+	slip_t = 0.0
 
 # ---------------- what the game tells it ----------------
 func hurt(dmg: float, from) -> void:
 	hurt_t = maxf(hurt_t, minf(0.6, 0.2 + dmg * 0.012))   # (the bigger hit's red stays: a graze after a blow no longer cut it short, 1.74.0)
 	if from is Vector3: arcs[arc_i] = [1.2, from]; arc_i = (arc_i + 1) % arcs.size()
+
+## an attack slipped (바람걸음, Player.slip, 1.101.0): a thin arc towards where it came from and the word, in the elves' light, gone
+## in half a second. true: it is to be heard as well (not again within SLIP_SND of the last: a machine gun's rounds are no drum roll)
+const SLIP := 0.5; const SLIP_SND := 0.14
+var slip_t := 0.0; var slip_at := Vector3.ZERO
+func slip(from: Vector3) -> bool:
+	var loud := slip_t < SLIP - SLIP_SND; slip_t = SLIP; slip_at = from; return loud
+func _slipped(ci, c: Vector2, pl: Player, toy_on: bool) -> void:
+	if slip_t <= 0.0: return
+	var a := clampf(slip_t / SLIP * 1.7, 0.0, 1.0); var up := 0.0 if calm() else 5.0 * (1.0 - slip_t / SLIP); var y := c.y + 80.0 - up
+	var d := Vector2(slip_at.x - pl.pos.x, slip_at.z - pl.pos.z)
+	if d.length() > 0.2:
+		var rot := atan2(d.x * cos(pl.yaw) - d.y * sin(pl.yaw), -d.x * sin(pl.yaw) - d.y * cos(pl.yaw))
+		for w: Array in [[6.0, 0.25], [2.5, 0.9]]: ci.draw_arc(c, 60.0, -PI * 0.5 - 0.5 + rot, -PI * 0.5 + 0.5 + rot, 20, Color(LawUi.GIFT, a * float(w[1])), float(w[0]))
+	var x: float = c.x + (_w(m.f_bold, "회피", 14) * 0.5 + 10.0 if m.v3.up_now else 0.0)   # (3인칭: off the hero, as the hint over it)
+	if toy_on: toy.words(ci, "회피", x, y, 15)
+	else: _t(ci, m.f_bold, "회피", x, y, 14, Color(LawUi.GIFT, a), "center")
 
 func hitmark(kill: bool, head: bool) -> void:
 	hit_t = 0.35 if kill else (0.26 if head else 0.16); hit_kill = kill; hit_head = head
@@ -80,7 +98,7 @@ static func slide_k(t: float) -> float:
 func hint(text: String, sec := 1.6, at := "") -> void: hint_text = text; hint_t = sec; hint_at = at
 
 func update(dt: float) -> void:
-	hit_t = maxf(0.0, hit_t - dt); hurt_t = maxf(0.0, hurt_t - dt)
+	hit_t = maxf(0.0, hit_t - dt); hurt_t = maxf(0.0, hurt_t - dt); slip_t = maxf(0.0, slip_t - dt)
 	for A in arcs: A[0] = maxf(0.0, A[0] - dt)
 	for i in range(pops.size() - 1, -1, -1):
 		pops[i][1] += dt
@@ -204,7 +222,7 @@ func draw(ci) -> void:
 	if g.tm != null and g.tm.key == "freeze" and str(g.tm.mode.phase) in ["open", "look"]: _glow(ci, "watch", 0.6 + 0.4 * sin(t * 5.0))
 	if g.stage == Store.ST_TOY_LIVING and LivingFoes.blind > 0.0: _blind(ci, s)   # (5-3: a ballerina's mirror in your eyes)
 	_scope_and_cross(ci, s, c, W, guns, pl)
-	_dmgdir(ci, c, pl)
+	_dmgdir(ci, c, pl); _slipped(ci, c, pl, toy_on)
 	if g.tm != null: _friends(ci, g)
 	_targets(ci, c, g, pl)
 	_dangers(ci, c, pl)
@@ -224,7 +242,8 @@ func draw(ci) -> void:
 	if ht == "" and int(st.mag) == 0 and float(st.reserve) > 0.0 and guns.reload_t <= 0.0: ht = "장전 버튼을 누르세요" if touch else m.press_by("reload") + " 재장전"
 	if ht == "" and not touch: ht = m.key_hint()
 	var hx: float = c.x + (_w(f_mono, ht, 13) * 0.5 + 10.0 if ht != "" and m.v3.up_now else 0.0)   # (3인칭, 1.95.0: to the right of the crosshair, off the hero)
-	if ht != "" and toy_on: toy.words(ci, ht, hx, c.y + 58, 13)
+	if ht != "" and toy_on and touch: toy.line(ci, ht, s, m.v3.up_now, m._touch_rects().pad, m._touch_buttons())
+	elif ht != "" and toy_on: toy.words(ci, ht, hx, c.y + 58, 13)
 	elif ht != "": _t(ci, f_mono, ht, hx, c.y + 58, 12, SODIUM, "center")
 	# the banner a quarter of the way down; the status line over it; infection's countdown under it
 	if banner_a > 0.0 and banner_big != "":
@@ -593,7 +612,7 @@ func _dmgdir(ci, c: Vector2, pl: Player) -> void:
 func aims(g: Game) -> Array:
 	var out := []
 	if g.tm != null: return [] if (g.ended or m.player.out) else g.tm.mode.aims()   # stage 5's team modes: batteries, home, the train, traps
-	if g.rm != null: return []   # (a realm battle marks its own things over the view)
+	if g.team_rm() != null: return []   # (a realm battle marks its own things over the view; on your own the last of them and the chest are pointed at as ever)
 	var chest = m.loot.pending() if g._chest_wait else null
 	if chest != null: out.push_back([Vector2(chest.x, chest.z), 0.95])
 	else:
@@ -732,6 +751,7 @@ func _scope_and_cross(ci, s: Vector2, c: Vector2, W: Dictionary, guns: Guns, pl:
 	var aim := ads_ink()   # (the aim's own mark once aimed: one colour for every gun, 총기 커스텀)
 	if guns.scoped():   # through the scope: black all round a circle, a fine cross in the aim's colour
 		var r := minf(s.x, s.y) * 0.42
+		if guns.lens.on: guns.lens.draw(ci, self, s, c, r, aim); return   # (the elf's scope, whatever gun it is on: its own glass, 1.101.0)
 		if guns.cur == "sniper" and Store.is_toy(m.game.stage): _xbow_sight(ci, s, c, r, aim); return   # (stage 5's tack crossbow: through its big ring sight)
 		ci.draw_arc(c, r + s.length(), 0, TAU, 96, Color.BLACK, s.length() * 2.0); ci.draw_arc(c, r, 0, TAU, 96, Color.BLACK, 4.0)
 		if guns.cur == "laser": _laser_scope(ci, s, c, r); return   # (응애's laser pointer rifle: its own scope, as the film's)

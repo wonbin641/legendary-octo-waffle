@@ -2,7 +2,7 @@
 
 다른 AI(또는 사람)에게 코드 리뷰를 맡길 때 함께 주는 안내입니다. 코드는 GitHub에 공개되어 있고
 (<https://github.com/wonbin641/legendary-octo-waffle/tree/main/godot>), `python3 tools/make_review_bundle.py`로
-올리기 좋은 묶음(이 안내, 분야별 코드 묶음 21개, 압축 파일 하나)을 `build/review/`에 만듭니다. 압축 파일은 `download/yarr07-code-review.zip`에도 써서
+올리기 좋은 묶음(이 안내, 분야별 코드 묶음 22개, 압축 파일 하나)을 `build/review/`에 만듭니다. 압축 파일은 `download/yarr07-code-review.zip`에도 써서
 <https://wonbin641.github.io/legendary-octo-waffle/download/yarr07-code-review.zip>에서 바로 내려받을 수 있습니다(만든 때의 코드).
 스테이지 1(부두)의 맵만 떼어 다른 AI가 다시 만들어 보게 한 묶음은 `download/stage1-map.md`입니다
 (<https://wonbin641.github.io/legendary-octo-waffle/download/stage1-map.md>). three.js r128 HTML 보기 프로그램과 Godot 독립 프로젝트의
@@ -19,8 +19,8 @@
 - **웹판, 다운로드판(Windows), 앱판(Android)은 코드가 하나입니다.** 셋 다 `godot/`의 같은 GDScript를 Godot의 내보내기
   설정(`godot/export_presets.cfg`)만 바꿔 만듭니다. 버전마다 다른 것은 렌더러, 빌드 스크립트, 그리고
   `OS.has_feature(...)`와 `Gfx.fplus`로 갈리는 몇 군데뿐입니다(아래 표).
-- 크기: GDScript 121개 파일 약 64,800줄(4.8 MB), 시험 약 16,000줄(그중 `tests/run.gd`가 10,000줄, 최종 시험 `tests/final/final.gd`가 3,000줄). 한 번에 다 넣기
-  어려우면 아래 묶음 0~20을 차례로 봅니다.
+- 크기(1.101.0): GDScript 196개 파일 약 102,600줄(7.7 MB), 시험 약 26,400줄(그중 `tests/run.gd`가 19,400줄, 최종 시험 `tests/final/final.gd`가 3,000줄). 한 번에 다 넣기
+  어려우면 아래 묶음 0~21을 차례로 봅니다.
 
 ## 세 버전
 
@@ -42,7 +42,7 @@
 ## 코드 묶음
 
 묶음 하나는 AI와의 대화 하나에 올리기 좋게 약 130k 토큰(470 KB)을 넘지 않습니다. 그보다 큰 묶음은 스크립트가 함수의 경계에서
-잘라 `part19_tests_1of7.md`, `part19_tests_2of7.md`처럼 나눕니다(지금은 시험 묶음이 일곱, 적의 움직임·장난감 방·거실의 적·화면 묶음이 둘로 나뉩니다). 묶음은 서로 기대지
+잘라 `part19_tests_1of7.md`, `part19_tests_2of7.md`처럼 나눕니다(지금은 시험 묶음이 일곱, 적과 AI·장난감 방·거실의 적·화면·소리 도구 묶음이 둘로 나뉩니다). 묶음은 서로 기대지
 않으니 필요한 것만 골라 봐도 됩니다.
 
 0. **플랫폼·빌드·저장·소리**: `project.godot`, `export_presets.cfg`, `main.tscn`, 빌드 스크립트 넷(`tools/build_godot.sh`,
@@ -64,7 +64,7 @@
 10. **스테이지 5: 장난감 총 모델 2**: `laserart.gd`(레이저 포인터 라이플), `gatlingart.gd`(고무줄 개틀링건), `bottleart.gd`(병로켓 발사기), `torchart.gd`(장난감 화염방사기)
 11. **스테이지 5: 팀전과 싸울 때의 화면**: `match.gd`(팀전 뼈대), `toymode.gd`(모드의 바탕), `mode_rush.gd`, `mode_escort.gd`, `mode_freeze.gd`, `toyhud.gd`·`toykit.gd`(스테이지 5의 HUD와 그 조각)
 12. **스테이지 6: 네 종족의 팀전**: `realm.gd`(판의 진행), `realmmode.gd`(모드의 바탕), `races.gd`(네 종족의 수치), `realmkit.gd`(무기·Shift·룬 단검·연금 폭탄·궁극기), `realmai.gd`(나머지 아홉),
-    `realmlook.gd`(보이는 것), `realmhud.gd`, `mode_swap.gd`(6-1 교대 모드), `mode_sanctum.gd`(성소 각인전), `mode_siege.gd`(비전 핵 공성전), `mode_plain.gd`(6-2 네 깃발 평원)
+    `realmlook.gd`(보이는 것), `realmhud.gd`, `law.gd`·`lawui.gd`·`racestage.gd`(스테이지 6의 법칙: 고른 종족 하나로 끝까지, 그 화면들과 보상; 1.101.0), `farscope.gd`·`farart.gd`·`farstage.gd`(엘프 보상 천리안 조준경: 배율과 사거리·렌즈 화면, 모델, 완주 화면의 그림; 1.101.0), `mode_lone.gd`(6-1과 6-B의 단독 모드), `mode_sanctum.gd`(성소 각인전), `mode_siege.gd`(비전 핵 공성전), `mode_plain.gd`(6-2 네 깃발 평원)
 13. **스테이지 6: 종족의 모습과 6-1·6-2**: `raceart.gd`(네 종족의 모습), `folk.gd`(6-1에서 싸우는 엘프), `elfwood.gd`(6-1 은빛 경계림과 대마법사의 탑), `plain.gd`(6-2 네 깃발 평원)
 14. **스테이지 6: 악마의 땅 6-A·6-B**: `demonroad.gd`·`fiends.gd`·`mode_raid.gd`·`raidloot.gd`(6-A 타락한 마탑의 진격로, 그곳의 악마, 토벌전과 전리품), `caldera.gd`·`calderafield.gd`·`hellfolk.gd`(6-B 심연의 흑요석 제단,
     그곳의 팀전, 혼자 싸울 때의 악마), `mode_plain_caldera.gd`·`mode_sanctum_caldera.gd`·`mode_siege_caldera.gd`(칼데라판 모드)
@@ -74,10 +74,11 @@
 17. **손에 든 총 모델: 스테이지 1~4**: `gunmodels.gd`, `pistolart.gd`, `sgart.gd`, `m4art.gd`, `smgart.gd`, `sniperart.gd`, `glart.gd`, `lmgart.gd`, `rocketart.gd`,
     `gunsmoke.gd`(총 둘레의 연기), `muzzleflash.gd`(총구 불꽃)
 18. **3인칭과 주인공**(1.95.0): `view3.gd`(등 뒤의 카메라, 조준선 아래로 눈을 돌리기, 무기를 주인공의 손에), `hero.gd`(몸짓: 발·손·쓰러지기를 계산으로), `heroart.gd`(남자와 여자 모델; 주인의 사진이 올 때까지의 임시 모델), `herostage.gd`(메인메뉴의 주인공 화면에 서는 그림)
-19. **시험**: `tests/run.gd`(자동 시험), `tests/final/final.gd`(최종 시험: 50번 넘게 돌고 한 번도 실패하지 않은 검사, 1.74.0 뒤)와 `tests/final/final_aim.gd`(조준 시험의 최종 시험)·`tests/final/final_touch.gd`(터치 시험의 것, 1.90.0), `tests/ledger.gd`·`tests/ledger.js`와 `tools/final_tests.py`(검사마다 돈 횟수와 실패를 `tests/final/ledger.json`에 적는 기록 장치와, 그것으로 최종 시험에 옮기고 되돌리는 도구), `tests/watch.gd`(엔진의 기록을 듣고, 검사가 알리지 않은 스크립트·엔진 오류나 검사를 하나도 알리지 않은 실행을 실패로 함, 1.76.1), `tests/fight.gd`(스테이지마다 봇이 싸우는 자동 플레이), `tests/touch.gd`(휴대폰 크기 창의 손가락), `tests/aim.gd`(정조준),
+19. **시험**: `tests/run.gd`(자동 시험), `tests/final/final.gd`(최종 시험: 50번 넘게 돌고 한 번도 실패하지 않은 검사, 1.74.0 뒤)와 `tests/final/final_aim.gd`(조준 시험의 최종 시험)·`tests/final/final_touch.gd`(터치 시험의 것, 1.90.0)·`tests/final/final_fight.gd`(자동 플레이의 것, 1.101.0), `tests/ledger.gd`·`tests/ledger.js`와 `tools/final_tests.py`(검사마다 돈 횟수와 실패를 `tests/final/ledger.json`에 적는 기록 장치와, 그것으로 최종 시험에 옮기고 되돌리는 도구), `tests/watch.gd`(엔진의 기록을 듣고, 검사가 알리지 않은 스크립트·엔진 오류나 검사를 하나도 알리지 않은 실행을 실패로 함, 1.76.1), `tests/fight.gd`(스테이지마다 봇이 싸우는 자동 플레이), `tests/touch.gd`(휴대폰 크기 창의 손가락), `tests/aim.gd`(정조준),
     `tests/cloud.gd`(게임의 계정 코드), `tests/web_sound.js`·`web_myzak.js`·`web_touch.js`(빌드된 웹판), `server/test/`(계정 서버). 커서 여러 파일로 나뉩니다.
 20. **소리·음악·글꼴을 만드는 도구**: `tools/make_music.py`(스테이지 5), `tools/make_yard_music.py`(스테이지 1), `tools/make_realm_music.py`(종족 전투와 6-2), `tools/make_living_music.py`·`check_living_music.py`(5-3 거실의 「괘종시계 왈츠」를 만들고 소리 파일 그대로 검사, 1.90.0), `tools/make_village_music.py`·`check_village_music.py`(스테이지 2의 「문 두드리는 밤」, 1.94.0), `tools/make_savanna_music.py`·`check_savanna_music.py`(스테이지 3의 「사바나의 난감한 조련사」, 1.96.0), `tools/make_sounds.py`,
     `tools/render_sounds.js`, `tools/make_zombie_sounds.py`(스테이지 2 좀비의 신음·끙 소리·총알이 박히는 소리, 1.84.0), `tools/make_toy_font.py`(스테이지 5의 손글씨 글꼴) (소리를 만드는 법과 화면 소리의 목록은 `godot/AUDIO.md`, 1.74.0)
+21. **스테이지 5-1: 주방의 적**(1.101.0; 앞 묶음의 번호가 바뀌지 않게 맨 뒤에 둠): `kitchen_foes.gd`(주방에만 나오는 장난감 적 열 종의 공통 틀: `toyfoes.gd`에서 넘겨받아 종류마다 나눠 주기, 배치, 맞은 부위, 예고, 뛰기와 날기, 멀리서 깨어나고 쫓아오기, 처음 만날 때의 한 줄), `kitchen/kk_base.gd`(종류마다 갖추는 함수의 바탕), `kitchen/kk_*.gd`(찍찍이 과일·사탕통 병정·한글 자석·설거지 비행접시·달걀 기사·젤리 곰·재채기 후추통·얼음 펭귄·물 먹는 새·압력밥솥 대왕의 규칙과 움직임)와 `kitchen/*_art.gd`(그 모습; 메시 줄이기는 거실의 `living/keepsake_art.gd`를 함께 씀), `kitchen/kitchen_shots.gd`(쏘는 것), `kitchen/kitchen_haze.gd`(김·불꽃·얼음·후추), `kitchen/kitchen_break.gd`(부서짐), `kitchen/king_bar.gd`(대왕의 띠)
 
 ## 읽을 때 알아 둘 것
 
@@ -124,9 +125,9 @@
   1인칭의 손은 3인칭에서도 보이지 않게 움직이며 주인공의 손이 갈 자리를 알려 줍니다(`View3.grips`). 설정 `view3`·`hero`는 기기의 것이고 계정 저장에 없습니다.
 - 시험: 모든 시험(대규모 시험)은 가운데 숫자가 10의 배수인 버전에서만(바로 전 버전이 돌렸으면 그 버전도 관련 시험만), 그 밖에는 바꾼 것에 관련된 시험만 돌립니다(1.78.1 뒤; 저장소 맨 위 `CLAUDE.md`의 "시험").
   최종 시험(`tests/final/`, 1.74.0 뒤)은 주인이 "최종 테스트 돌려"라고 할 때와 가운데 숫자가 30의 배수인 버전의 대규모 시험에서 돌립니다. 50번 넘게 돌고 한 번도 실패하지 않은 검사는 그때마다
-  최종 시험으로 옮깁니다(앞으로도 계속 적용하는 규칙; 모든 시험이 `tests/final/ledger.json`에 횟수를 적고, `python3 tools/final_tests.py move`·`back`). `run.gd`·`aim.gd`·`touch.gd`(1.90.0)의 `final_check(...)`와 `run.gd`의 `if final_mode:` 아래는
+  최종 시험으로 옮깁니다(앞으로도 계속 적용하는 규칙; 모든 시험이 `tests/final/ledger.json`에 횟수를 적고, `python3 tools/final_tests.py move`·`back`). `run.gd`·`aim.gd`·`touch.gd`(1.90.0)·`fight.gd`(1.101.0)의 `final_check(...)`와 `run.gd`의 `if final_mode:` 아래는
   최종 시험의 것입니다: 평소 시험은 그 검사를 알리지 않고 그 준비를 건너뛰며, 최종 시험은 `_ready`를 그대로 다 돌립니다(`tests/final/README.md`).
-  묶음만 돌리는 선택지는 `run.tscn -- --only=accounts`(그 밖에 `font`, `ladder`, `toyroom`, `skill`, `toyorder`, `noshop`, `steady`, `pal`, `coin`, `coinshop`, `coinlog`, `records`(1.93.0), `roomlook`, `ultra`, `zombie`, `replay`, `steps`, `kitchen`, `bath`, `living`·`lscreens`·`lmusic`·`lfoes`, `zmusic`(1.94.0), `smusic`(1.96.0), `view3`(1.95.0), `rhino`·`sky`(1.98.0), `zebra`·`blood`(1.99.0)), `aim.tscn`·`touch.tscn`의 `-- --only=title`(1.74.0의 것은 `--only=skill`; `aim.tscn`의 `--only=sky`는 넓은 지도에서 본 하늘이고 두 렌더러 모두로 돌림, 1.99.1), `fight.tscn`의 `-- --one=...`입니다.
+  묶음만 돌리는 선택지는 `run.tscn -- --only=accounts`(그 밖에 `font`, `ladder`, `toyroom`, `skill`, `toyorder`, `noshop`, `steady`, `pal`, `coin`, `coinshop`, `coinlog`, `records`(1.93.0), `roomlook`, `ultra`, `zombie`, `replay`, `steps`, `kitchen`·`kfoes`(주방의 적 열 종, 1.101.0), `bath`, `living`·`lscreens`·`lmusic`·`lfoes`, `zmusic`(1.94.0), `smusic`(1.96.0), `view3`(1.95.0), `rhino`·`sky`(1.98.0), `zebra`·`blood`(1.99.0), `drone`·`elder`(1.100.0), `release`(1.100.1), `law`(스테이지 6의 법칙과 엘프의 두 보상, 1.101.0)), `aim.tscn`·`touch.tscn`의 `-- --only=title`(1.74.0의 것은 `--only=skill`; `aim.tscn`의 `--only=sky`는 넓은 지도에서 본 하늘이고 두 렌더러 모두로 돌림, 1.99.1), `fight.tscn`의 `-- --one=...`입니다.
 - 1.74.0(스킬 `game-detail-bar` 적용): 설정은 저장과 따로 두고 읽을 때 `Store.fix_settings`가 종류와 범위를 확인합니다. 저장은 옆 파일에 쓰고 옮기며(`Store._put`), 바꾸기 전 것을 `save.bak`로 남기고, 못 읽으면 `Store.load_save`가 백업을 읽습니다. 스크립트 오류는 `ErrorWatch`(엔진의 기록을 지켜보는 Logger)가 잡아 `main`이 게임을 멈추고 오류 카드(`Ui.show_error`)를 띄웁니다. 화면 흔들림·시선 밀림·줌 펀치는 `Player`(`shake_k`, `hit_kick`, `punch`; 흔들림과 밀림은 한 단계가 끝난 뒤 그림에만 얹는 `feel_view`), 위험 알림은 `Tele`와 `Hud._dangers`·`Hud._noticed`입니다.
 - 단위는 미터와 초, y가 위입니다. 스테이지는 안쪽 번호(1, 6 = 1-1, 5 = 1-2, 2, 3, 7 = 3-1, 8 = 3-2, 4 = 4-1, 14 = 4-2, 15 = 4-3,
   9 = 5, 17 = 5-1, 19 = 5-2, 20 = 5-3(1.92.0부터; 18은 지운 마당), 10 = 6-1, 11 = 6-2, 12 = 6-3(아직 없음), 13 = 6-A, 16 = 6-B)로 다루고 화면에는 `Store.STAGE_TAG`로 나옵니다.
@@ -137,7 +138,7 @@
 - 묶음에 없는 것: 소리(`sounds/*.wav`)·음악(`music/*.ogg`)·글꼴·아이콘 같은 바이너리(만드는 도구는 묶음 20), 브라우저판 원본(`src/`)과
   그 빌드 도구, 예전 웹뷰 앱(`android/`), 서명 키(저장소에도 없음). 시험의 기준 자료(`tests/reference_stage1.json`,
   `tests/balance_overrides.json`), 시험 기록(`tests/final/ledger.json`)과 문서(`godot/README.md`, `godot/BUGS.md`, `godot/AUDIO.md`)는 압축 파일에만 있습니다.
-- 돌려 보기: `godot --headless --path godot res://tests/run.tscn`(자동 시험의 평소 시험; 최종 시험은 `res://tests/final/final.tscn`, 조준 시험의 것은 `res://tests/final/final_aim.tscn`, 터치 시험의 것은 `res://tests/final/final_touch.tscn`),
+- 돌려 보기: `godot --headless --path godot res://tests/run.tscn`(자동 시험의 평소 시험; 최종 시험은 `res://tests/final/final.tscn`, 조준 시험의 것은 `res://tests/final/final_aim.tscn`, 터치 시험의 것은 `res://tests/final/final_touch.tscn`, 자동 플레이의 것은 `res://tests/final/final_fight.tscn`),
   `godot --headless --path godot res://tests/fight.tscn`(자동 플레이), 웹 빌드 뒤 `node godot/tests/web_sound.js`. 전체 프로젝트(바이너리 포함)는 GitHub에 있습니다.
 
 ## 리뷰를 부탁할 점 (제안)
