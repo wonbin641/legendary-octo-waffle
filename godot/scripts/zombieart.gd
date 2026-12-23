@@ -41,6 +41,7 @@ const C_GUTS := Color("e6a2a6"); const C_GUTS_DK := Color("a8485a")
 ## each zombie's own shade of its rags and its rot, by the old body's colours (Enemies.RAGS and ROT, drawn as before)
 const SHIRT_TINT := [Vector3(1.0, 1.0, 1.0), Vector3(0.82, 0.92, 1.05), Vector3(0.7, 0.72, 0.78), Vector3(1.15, 1.1, 1.0), Vector3(0.78, 0.86, 0.92)]
 const SKIN_TINT := [Vector3(1.0, 1.0, 1.0), Vector3(0.9, 1.0, 0.82), Vector3(1.06, 0.96, 1.12), Vector3(0.84, 0.9, 0.78)]
+const DAY_SKIN := Vector3(0.6, 0.48, 1.9)   # over it by day (2-1's horde, (다음 버전)): the drawing's lime is made for the village's night, and glares under a grey sky
 
 # ---- the head: the skull, face and jaw as one surface round its middle ----
 const HC := Vector3(0, 1.712, 0.005)
@@ -910,16 +911,16 @@ void fragment() {
 			float raw = r == 0 ? (FRONT_FACING ? smoothstep(0.35, 0.6, nf.b) * 0.8 : 1.0) : 0.0;
 			base = mix(base, vec3(0.2, 0.009, 0.005) * (0.7 + 0.6 * nf.b), raw);
 			if (r == 6) base = mix(base, vec3(0.24, 0.012, 0.006), smoothstep(0.42, 0.62, nz.b + (nf.r - 0.5) * 0.4) * 0.85);
-			rough = mix(rough, 0.16, max(raw, 0.6)); wt = 1.0;
+			rough = mix(rough, 0.2, max(raw, 0.6)); wt = 1.0; spec = 0.2;
 		} else {
 			float ang = atan(rp.x, rp.z + 0.0125);
 			float st = texture(noise_tex, vec2(ang * 0.55 + seed.x, 0.31 + rp.y * 0.12)).b;   // (streaks: the same all the way down, near enough)
 			float low = mix(1.46, 1.3 - 0.34 * smoothstep(0.45, 0.75, st), run);   // how far down it has run
 			float soak = smoothstep(low - 0.02, low + 0.035, rp.y + (nz.g - 0.5) * 0.05 + (nf.r - 0.5) * 0.03) * (grp > 1.5 ? 0.8 : 0.92);
-			base = mix(base, vec3(0.115, 0.005, 0.003), soak); rough = mix(rough, 0.2, soak); wt = max(wt, soak);
+			base = mix(base, vec3(0.115, 0.005, 0.003), soak); rough = mix(rough, 0.42, soak); wt = max(wt, soak); spec = mix(spec, 0.1, soak);   // (soaked, not glassy: a lamp behind the one lying there drew a white band along its collar)
 			if (grp > 1.5) {
 				float raw = smoothstep(CUT - 0.013, CUT - 0.003, rp.y + (nf.r - 0.5) * 0.016);
-				base = mix(base, vec3(0.27, 0.013, 0.007) * (0.55 + 0.9 * nf.b), raw); rough = mix(rough, 0.14, raw); h += (nf.b - 0.5) * 0.003 * raw;
+				base = mix(base, vec3(0.27, 0.013, 0.007) * (0.55 + 0.9 * nf.b), raw); rough = mix(rough, 0.2, raw); spec = mix(spec, 0.2, raw); h += (nf.b - 0.5) * 0.003 * raw;
 			}
 		}
 	}
@@ -979,7 +980,7 @@ static func dead_mat(headless: bool) -> ShaderMaterial:
 	var c := BODY_SHADER; var tints := ""
 	for q: String in ["skin_tint", "shirt_tint", "pants_tint"]: c = c.replace("uniform vec3 %s = vec3(1.0);" % q, "varying flat vec3 %s;" % q)
 	c = c.replace("uniform vec3 seed = vec3(0.0);", "varying flat vec3 seed;").replace("uniform vec4 bones[54];", "")
-	for q: Array in [["x", "shirt_tint", SHIRTS.map(func(h: String) -> Vector3: return dye(C_SHIRT, h))], ["y", "skin_tint", SKIN_TINT], ["w", "pants_tint", TROUSERS.map(func(h: String) -> Vector3: return dye(C_PANTS, h))]]:
+	for q: Array in [["x", "shirt_tint", SHIRTS.map(func(h: String) -> Vector3: return dye(C_SHIRT, h))], ["y", "skin_tint", SKIN_TINT.map(func(t: Vector3) -> Vector3: return t * DAY_SKIN)], ["w", "pants_tint", TROUSERS.map(func(h: String) -> Vector3: return dye(C_PANTS, h))]]:
 		for i in (q[2] as Array).size(): var t: Vector3 = q[2][i]; tints += "	if (abs(floor(INSTANCE_CUSTOM.%s + 0.01) - %d.0) < 0.5) %s = vec3(%f, %f, %f);\n" % [q[0], i, q[1], t.x, t.y, t.z]
 	var a := c.find("void vertex() {"); var b := c.find("void fragment() {")
 	c = c.substr(0, a) + """void vertex() {
@@ -1249,8 +1250,9 @@ class Rig:
 			hip = hip.lerp(Vector3.ZERO, k2)
 		if mix > 0.0: _blend(dt)   # (one of the horde just over the wall: out of what it was at there)
 
-	## its clothes, one of the two hundred's ((다음 버전))
+	## its clothes, one of the two hundred's, and its skin by day ((다음 버전))
 	func dress(a: int, b: int, pale: float) -> void:
+		tint = ZombieArt.SKIN_TINT[tone] * ZombieArt.DAY_SKIN; mat.set_shader_parameter("skin_tint", tint)
 		shirt = a; pants = b + pale * 0.5; mat.set_shader_parameter("shirt_tint", ZombieArt.dye(ZombieArt.C_SHIRT, ZombieArt.SHIRTS[a])); mat.set_shader_parameter("pants_tint", ZombieArt.dye(ZombieArt.C_PANTS, ZombieArt.TROUSERS[b]) * pale)
 
 	## what one of the horde is at now ((다음 버전)): from how it was, over t s

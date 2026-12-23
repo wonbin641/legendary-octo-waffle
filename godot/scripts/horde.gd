@@ -220,7 +220,7 @@ func _bars() -> void:
 func _within(dt: float) -> void:
 	var k := inside(); _told -= dt
 	if _came > 0 and _told <= 0.0:
-		_told = 2.4; game.say_red("좀비%s 벽을 넘었습니다 · 벽 안 %d / %d" % [" %d마리가" % _came if _came > 1 else "가", k, limit]); _came = 0
+		_told = 2.4; game.say_red("좀비%s 넘어왔습니다" % (" %d마리가" % _came if _came > 1 else "가")); _came = 0   # (how many are in by now: at the top of the screen)
 	if k <= limit - 13: warned = 0
 	elif warned < 2 and k >= limit - [10, 5][warned]:
 		warned += 1; Snd.play("wall_siren", 1.0, null, true)

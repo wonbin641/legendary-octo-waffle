@@ -24,6 +24,7 @@ var feed: Array = []    # kill lines: [text, pay, age, red]
 var banner_big := ""; var banner_small := ""; var banner_t := 0.0; var banner_a := 0.0
 var hint_text := ""; var hint_t := 0.0; var hint_at := ""   # (hint_at "map": a touch screen shows it beside the map button)
 var top_y := 0.0   # a touch screen: the bottom of the box at the top and its lines as last drawn (the banner goes under them)
+var wall_x := INF  # ...and the left end of 2-1's plate under it, which the notices end short of ((다음 버전))
 var ghost := 1.0        # the red behind the health bar, catching up after a hit
 var ghost_wait := 0.0
 var wind_k := 0.0; var wind: Array = []
@@ -258,7 +259,7 @@ func draw(ci) -> void:
 	if kin < 1.0: ci.draw_set_transform(Vector2(0.0, -(1.0 - kin) * 90.0))
 	top_y = _topbox(ci, s, c, g, f_mono, f_bold, f_title, touch)
 	if touch:   # (1.65.0: health at the top left, the kill lines under it; the gun's rounds and name are on its buttons)
-		_feed(ci, s, touch, f_body, f_mono, _vitals_touch(ci, g, pl, pct), (m._touch_rects().pad as Rect2).position.y - 4.0)
+		_feed(ci, s, touch, f_body, f_mono, _vitals_touch(ci, g, pl, pct), (m._touch_rects().pad as Rect2).position.y - 4.0, wall_x - 6.0)
 		if kin < 1.0: ci.draw_set_transform(Vector2.ZERO)
 		return
 	_feed(ci, s, touch, f_body, f_mono)
@@ -361,7 +362,8 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 	if touch: cells.remove_at(0)   # (a touch screen, 1.65.0: the stage is on the banner and the pause; the box narrower)
 	if g.tm != null: cells = g.tm.mode.hud_cells()   # stage 5's team modes: their own cells
 	var ws := []; var total := 0.0; var lf := 11 if touch else 10
-	for q in cells: var w: float = maxf(74.0, maxf(_w(f_mono, q[0], lf), _w(f_mono, q[1], 18)) + 28.0); ws.push_back(w); total += w
+	var hd: Horde = m.world.rampart.horde if m.world.rampart != null and not g.ended else null
+	for q in cells: var w: float = maxf(74.0 if hd == null else 236.0 / cells.size(), maxf(_w(f_mono, q[0], lf), _w(f_mono, q[1], 18)) + 28.0); ws.push_back(w); total += w
 	var x0 := c.x - total / 2.0; var y0 := 14.0; var h := BOX_H
 	_panel(ci, Rect2(x0, y0, total, h), Color(NIGHT, 0.88) if touch else PANEL)
 	var x := x0; var kill_i := (0 if touch else 1) if g.tm == null else -1   # (the kill cell: its track inside it, 1.71.0)
@@ -374,6 +376,8 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 	if g.tm != null:   # (a team mode's own bar under the whole box, as before)
 		var bar: Array = g.tm.mode.hud_bar()
 		ci.draw_rect(Rect2(x0, y, total, 4), Color(INK, 0.14)); ci.draw_rect(Rect2(x0, y, total * clampf(float(bar[0]), 0.0, 1.0), 4), bar[1]); y += 7.0
+	wall_x = INF
+	if hd != null: y = _wall_rows(ci, x0, y, total, hd, touch, 1.0 - (banner_a if touch and s.y < 360.0 else 0.0))
 	var pop_y := y
 	# the safari: the time to the stampede, then how many are left. the lab: the next cage and its countdown
 	var sf: Safari = m.world.safari; var lab: Lab = m.world.lab; var lb := ""; var txt := ""; var sec := ""; var soon := false; var dial := -1.0
@@ -391,16 +395,13 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 			lb = "다음 우리"; txt = "%d번 · %s" % [nc.n, ("보스 " + Game.BOSS[3].name) if nc.boss else "%s %d마리" % [Animals.ANIMALS[nc.type].name, alive]]
 			sec = (("버튼을 누르는 중" if lab.reach == nc else "앞 우리 %d마리 남음" % mini(99, lab.wait_left(nc))) if nc.held else "%d초" % ceili(maxf(0.0, nc.open_at - lab.t)))
 			soon = not nc.held and nc.open_at - lab.t <= 3.0
-	var hd: Horde = m.world.rampart.horde if m.world.rampart != null and not g.ended else null
-	if hd != null: lb = "벽 안"; txt = "좀비"; sec = "%d / %d" % [hd.inside(), hd.limit]; soon = hd.inside() >= hd.limit / 2   # (2-1, (다음 버전): how many have got in, and how many it takes for the wall to fall)
 	var lines: Array = [[lb, txt, sec, soon, dial]] if lb != "" else []
 	if g.tm != null and not g.ended: lines = g.tm.mode.hud_lines()
 	for L: Array in lines:
 		y += 4.0; var pulse := 1.0 + (0.06 * (0.5 + 0.5 * sin(m.time * PI / 0.35)) if L[3] else 0.0); var dx := 0.0
 		if L.size() > 4 and float(L[4]) >= 0.0: _dial(ci, Vector2(x0 + 11.0, y + 9.0), 9.0 * pulse, float(L[4]), L[3]); dx = 26.0   # (the savanna's time to the stampede: a dial, 1.71.0)
-		var lx := _t(ci, f_mono, L[0], x0 + dx, y + 5, 10 if hd == null else lf, SODIUM); var tx := _t(ci, f_bold, L[1], x0 + dx + lx + 8, y + 1, 13, INK)
+		var lx := _t(ci, f_mono, L[0], x0 + dx, y + 5, 10, SODIUM); var tx := _t(ci, f_bold, L[1], x0 + dx + lx + 8, y + 1, 13, INK)
 		_t(ci, f_mono, L[2], x0 + dx + lx + tx + 16, y - 2, int(18 * pulse), ALARM if L[3] else SODIUM); y += 22.0
-	if hd != null: y = _heaped(ci, x0, maxf(total, 230.0), y, hd, lf)
 	var an: Animals = m.enemies.animals
 	if an.bleed_t > 0.0:   # bleeding: how many wounds and how long they keep going
 		y += 4.0; var bt := "출혈 ×%d" % an.bleed_n; var bw := _w(f_bold, bt, 12) + 10.0
@@ -418,25 +419,38 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 		var k: float = p[1] / 1.2; _t(ci, f_mono, p[0], x0 + total - 4, pop_y + 6 + 24.0 * k, 13, Color(SODIUM, 1.0 - k), "right")
 	return y
 
-## 2-1 ((다음 버전)): how high they stand against the wall all along it, as you would see it from behind: left to right, the wall's
-## top the line over the strip. White till they near the top, red from there on, one that hangs from the edge right up to it
-## and beating; the mark under it is where you are along the wall
-const HEAP_H := 20.0
-func _heaped(ci, x0: float, w: float, y: float, hd: Horde, fs: int) -> float:
-	var lw := _t(ci, m.f_mono, "벽 앞 높이", x0, y + 8, fs, STEEL); var r := Rect2(x0 + lw + 8.0, y + 5.0, w - lw - 8.0, HEAP_H)
-	ci.draw_rect(r, Color(NIGHT, 0.72)); var a := PackedVector2Array(); var col := PackedColorArray(); var b := int((Horde.NX - 2.0 * Rampart.END / Horde.CW) * 0.5); var n := Horde.NX - b * 2
+## 2-1 ((다음 버전)): how it stands at the wall, on a plate under the box and as wide (the field behind it is busy): how many have got
+## in, of how many that bring the wall down, and how high they stand against it all along. Two rows on a computer. On a phone one:
+## two would have brought the banners down over the crosshair, and a low phone's one gives way to a banner while it is up (a: how
+## much of the plate is seen; the banner has its place from the first)
+func _wall_rows(ci, x: float, y: float, w: float, hd: Horde, touch: bool, a: float) -> float:
+	if a <= 0.0: return y
+	var fm: Font = m.f_mono; var k := hd.inside(); var soon := k >= hd.limit / 2; var hot := Color(ALARM if soon else SODIUM, a); var lx := x + 9.0; var h := 26.0 if touch else 62.0
+	var fs := int((16 if touch else 18) * (1.0 + (0.06 * (0.5 + 0.5 * sin(m.time * PI / 0.35)) if soon else 0.0))); wall_x = x
+	_panel(ci, Rect2(x, y, w, h), Color(NIGHT, 0.88 * a) if touch else Color(PANEL, PANEL.a * a), Color(LINE, LINE.a * a))
+	if touch:
+		lx += _t(ci, fm, "벽 안", lx, y + 7, 11, Color(SODIUM, a), "left", false) + 7.0; _t(ci, fm, "%d/%d" % [k, hd.limit], lx, y + 2, fs, hot, "left", false); lx += _w(fm, "00/00", 16) + 11.0
+		lx += _t(ci, fm, "벽 앞", lx, y + 7, 11, Color(STEEL, a), "left", false) + 7.0; _heaped(ci, Rect2(lx, y + 4.0, x + w - 9.0 - lx, 14.0), hd, a)
+	else:
+		lx += _t(ci, fm, "벽 안", lx, y + 9, 10, Color(SODIUM, a), "left", false) + 8.0; lx += _t(ci, m.f_bold, "좀비", lx, y + 5, 13, Color(INK, a), "left", false) + 8.0; _t(ci, fm, "%d / %d" % [k, hd.limit], lx, y + 2, fs, hot, "left", false)
+		lx = x + 9.0; lx += _t(ci, fm, "벽 앞 높이", lx, y + 34, 10, Color(STEEL, a), "left", false) + 8.0; _heaped(ci, Rect2(lx, y + 31.0, x + w - 9.0 - lx, 20.0), hd, a)
+	return y + h if a >= 1.0 else y
+## how high they stand all along the wall, as you would see it from behind: left to right, the wall's top the line over the strip.
+## White till they near the top, red from there on, one that hangs from the edge right up to it and beating; the mark under it
+## is where you are along the wall
+func _heaped(ci, r: Rect2, hd: Horde, al: float) -> void:
+	ci.draw_rect(r, Color(NIGHT, 0.72 * al)); var a := PackedVector2Array(); var col := PackedColorArray(); var b := int((Horde.NX - 2.0 * Rampart.END / Horde.CW) * 0.5); var n := Horde.NX - b * 2
 	var beat := 0.7 + 0.3 * sin(m.time * PI / 0.25)
 	for i in n:
 		var c := i + b; var h := maxf(hd.tops[c], hd.tops[Horde.NX + c]) / Rampart.TOP; var up: bool = hd.edge[c] != 0
 		if up: h = 1.0
 		if h < 0.02: continue
 		var x := r.position.x + (i + 0.5) * r.size.x / n; a.push_back(Vector2(x, r.end.y)); a.push_back(Vector2(x, r.end.y - r.size.y * minf(h, 1.0)))
-		col.push_back(Color(ALARM, beat) if up else Color(INK, 0.8).lerp(ALARM, clampf((h - 0.5) / 0.3, 0.0, 1.0)))
+		var q := Color(ALARM, beat) if up else Color(INK, 0.8).lerp(ALARM, clampf((h - 0.5) / 0.3, 0.0, 1.0)); q.a *= al; col.push_back(q)
 	if not a.is_empty(): ci.draw_multiline_colors(a, col, r.size.x / n + 0.3)
-	ci.draw_line(r.position, Vector2(r.end.x, r.position.y), Color(INK, 0.75), 1.5); ci.draw_line(Vector2(r.position.x, r.end.y), r.end, LINE, 1.0)
+	ci.draw_line(r.position, Vector2(r.end.x, r.position.y), Color(INK, 0.75 * al), 1.5); ci.draw_line(Vector2(r.position.x, r.end.y), r.end, Color(LINE, LINE.a * al), 1.0)
 	var px: float = r.position.x + r.size.x * clampf((m.player.pos.x + Rampart.END) / (2.0 * Rampart.END), 0.0, 1.0)
-	ci.draw_colored_polygon(PackedVector2Array([Vector2(px, r.end.y + 1.0), Vector2(px + 4.5, r.end.y + 7.0), Vector2(px - 4.5, r.end.y + 7.0)]), INK)
-	return r.end.y + 9.0
+	ci.draw_colored_polygon(PackedVector2Array([Vector2(px, r.end.y + 1.0), Vector2(px + 4.5, r.end.y + 7.0), Vector2(px - 4.5, r.end.y + 7.0)]), Color(INK, al))
 
 ## the kill track (1.71.0, from the bar under the whole box): ten cells along the bottom of the kill cell, under its number, each a
 ## tenth of the goal and filling as you go; the cell just filled flashes white a pixel taller for SEG_FLASH (the skill's
@@ -458,18 +472,22 @@ func _dial(ci, at: Vector2, r: float, left: float, soon: bool) -> void:
 
 ## kill lines: top right (top left after the pause button on a phone), the newest on top, fading after 2.4 s
 ## y: where the lines start (a touch screen: under the health panel and its chips, 1.65.0); y_max: as many lines as end above it
-## (a touch screen: the arrows' top), the newest always
-func _feed(ci, s: Vector2, touch: bool, f_body: Font, f_mono: Font, y := 14.0, y_max := INF) -> void:
+## (a touch screen: the arrows' top), the newest always; x_max: what a line on the left ends short of, cut with … (2-1's plate)
+func _feed(ci, s: Vector2, touch: bool, f_body: Font, f_mono: Font, y := 14.0, y_max := INF, x_max := INF) -> void:
 	var fs := 12 if touch else 13; var n := 0
 	if touch: y += 6.0
 	for L: Array in feed:
 		if n > 0 and y + fs + 12.0 > y_max: break
 		n += 1
 		var a := 1.0 - clampf((float(L[2]) - 2.4) / 0.45, 0.0, 1.0); var tw := _w(f_body, L[0], fs); var mw := (_w(f_mono, "+" + Store.won(L[1]), fs) + 8.0) if int(L[1]) > 0 else 0.0
-		var w := tw + mw + 20.0; var x: float = (70.0 + float(m.safe_in[0])) if touch else s.x - 16.0 - w; var r := Rect2(x, y, w, fs + 12.0)
+		var words: String = L[0]; var x := 70.0 + float(m.safe_in[0]); var room := x_max - x - mw - 20.0
+		if touch and tw > room:
+			while words.length() > 1 and _w(f_body, words + "…", fs) > room: words = words.left(-1)
+			words = words.strip_edges() + "…"; tw = _w(f_body, words, fs)
+		var w := tw + mw + 20.0; var r := Rect2(x if touch else s.x - 16.0 - w, y, w, fs + 12.0); x = r.position.x
 		ci.draw_rect(r, Color(PANEL, PANEL.a * a)); var edge := Color(ALARM if L[3] else SODIUM, a)
 		ci.draw_rect(Rect2(x if touch else x + w - 3.0, y, 3, r.size.y), edge)
-		_t(ci, f_body, L[0], x + 10 + (3 if touch else 0), y + 4, fs, Color(INK, a), "left", false)
+		_t(ci, f_body, words, x + 10 + (3 if touch else 0), y + 4, fs, Color(INK, a), "left", false)
 		if mw > 0.0: _t(ci, f_mono, "+" + Store.won(L[1]), x + 10 + tw + 8 + (3 if touch else 0), y + 4, fs, Color(SODIUM, a), "left", false)
 		y += r.size.y + 4.0
 

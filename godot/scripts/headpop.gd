@@ -240,7 +240,7 @@ void vertex() {
 }
 void fragment() {
 	ALBEDO = albedo_of(mix(vec3(0.105, 0.004, 0.003), vec3(0.042, 0.003, 0.002), dry));
-	ROUGHNESS = mix(0.16, 0.55, dry); SPECULAR = mix(0.5, 0.25, dry);
+	ROUGHNESS = mix(0.1, 0.6, dry); SPECULAR = mix(0.24, 0.08, smoothstep(0.0, 0.3, dry));   // (any glossier, or duller with the same gloss, and one between you and the campfire shone pale all over, seen low)
 }
 """
 

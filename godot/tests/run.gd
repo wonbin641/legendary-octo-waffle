@@ -17145,6 +17145,22 @@ func _rampart() -> void:
 		if c.is_equal_approx(Color(Hud.ALARM, c.a)): reds += 1
 	check("the box at the top: 벽 안 · 좀비 · how many are in of the fifteen that bring the wall down, and under it how high they stand all along the wall (red where one is up at the edge); on a phone no letter of it under 11 pixels",
 		words.has("벽 안") and words.has("좀비") and words.has("%d / 15" % h.inside()) and words.has("벽 앞 높이") and (strip[0] as PackedVector2Array).size() >= 20 and reds >= hung and small.is_empty(), [words, (strip[0] as PackedVector2Array).size(), hung, reds, small])
+	# (phones, in the game's own fonts: the plate where nothing else is; what is said beside it; a banner under it)
+	M.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf"); M.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf"); M.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); var amiss := []; var plates := []; var MainGd = load("res://scripts/main.gd")
+	for q: Array in [[Vector2(915, 412), 0.0, 0.0], [Vector2(780, 360), 0.0, 0.0], [Vector2(780, 360), 32.0, 24.0], [Vector2(740, 320), 0.0, 0.0]]:
+		var s: Vector2 = q[0]; var ins := [q[1], 0.0, q[2], 0.0]; M.safe_in = ins; var rec := DrawRec.new(); rec.size = s; hud.banner_a = 0.0; hud.banner_big = "좀비 떼가 더 몰려옵니다"; var end := hud._topbox(rec, s, s / 2.0, gm, M.f_mono, M.f_bold, M.f_title, true)
+		var box: Rect2 = rec.rects[0][0]; var at := rec.rects.map(func(r): return r[0]).filter(func(r: Rect2) -> bool: return absf(r.position.y - box.end.y - 3.0) < 0.1 and r.size.x > 100.0); var plate: Rect2 = at[0] if not at.is_empty() else Rect2(); plates.push_back(plate)
+		if not is_equal_approx(plate.position.x, box.position.x) or not is_equal_approx(plate.size.x, box.size.x) or plate.end.y != end or not rec.texts.map(func(t): return t[0]).has("%d/15" % h.inside()): amiss.push_back([s, "plate", box, plate, end])
+		var touch: Array = (MainGd.touch_rects_for(s, ins) as Dictionary).values() + [Hud.vitals_rect(ins)]; var bt: Dictionary = MainGd.touch_buttons_for(s, ins, false)
+		for k in bt: touch.push_back(Rect2(bt[k][0] - Vector2.ONE * float(bt[k][1]), Vector2.ONE * float(bt[k][1]) * 2.0))
+		if touch.any(func(r: Rect2) -> bool: return r.grow(4.0).intersects(plate)): amiss.push_back([s, "a button", plate])
+		for words_: String in ["좀비가 넘어왔습니다", "좀비 2마리가 넘어왔습니다", "중독 · 8초 안에 해독약을 주사하세요"]:
+			var fr := DrawRec.new(); fr.size = s; hud.feed = [[words_, 0, 0.0, true]]; hud._feed(fr, s, true, M.f_body, M.f_mono, Hud.vitals_rect(ins).end.y, s.y / 2.0 - 82.0, hud.wall_x - 6.0)
+			if (fr.rects[0][0] as Rect2).end.x > plate.position.x - 5.0 or (words_.begins_with("좀비") and fr.texts[0][0] != words_): amiss.push_back([s, fr.texts[0][0], fr.rects[0][0]])
+		hud.banner_a = 1.0; var up := DrawRec.new(); up.size = s; var bb := Hud.banner_box(s, true, hud._topbox(up, s, s / 2.0, gm, M.f_mono, M.f_bold, M.f_title, true)); hud.banner_a = 0.0
+		if bb.x + bb.y * 1.15 + 6.0 + 16.0 > s.y / 2.0 - 20.0: amiss.push_back([s, "the banner", bb])
+	check("on phones (915 × 412, 780 × 360 with and without a camera hole, 740 × 320): the two in one row on a plate as wide as the box and right under it, clear of every button and of your health; what is said on the left ends short of it (those over the wall in full); a banner under it still clear above the crosshair",
+		amiss.is_empty() and plates.size() == 4, [amiss, plates])
 	var tm := TacMap.new(); tm.game = gm; tm.cam = cam; tm.f_mono = M.f_mono; tm.f_bold = M.f_bold; var rc := MapRec.new(); tm.setup(ST); tm.draw(rc, Vector2(600, 600))
 	var out_n: int = en.list.filter(func(e): return e.alive and not (e.mob != null and e.mob.st in Horde.HEAPED)).size(); var frame := Rect2(-1, -1, 602, 602); var off := rc.rects.filter(func(q): return not frame.encloses(q[0])).size()
 	check("the map: a dot for each of them but those heaped at the wall, who are drawn as the heap, how high it is by each (\"3.1 m\"); nothing past its edge",
@@ -17199,9 +17215,9 @@ func _rampart() -> void:
 		h._told = 0.0; h._within(0.4); steps.push_back([h.inside(), Snd.played.count("wall_siren"), gm.ended])
 	for n: int in [4, 1, 5, 4, 1]: let_in.call(n)   # (each time that many more)
 	var why: String = gm.cont_why; var held := [gm.cont_on, downs.duplicate()]; var told_in := lines.duplicate(); var told_big := said.duplicate(); gm.revive(); var after := [gm.ended, h.limit]; let_in.call(4); let_in.call(1); let_in.call(4); let_in.call(1)
-	check("fifteen of them alive inside at once and the wall has fallen (the continue screen comes up); each that gets in is told of (벽 안 n / 15), a siren and a banner at five and at ten. A coin has you up again and the wall holds till ten more than those are in",
+	check("fifteen of them alive inside at once and the wall has fallen (the continue screen comes up); each that gets in is told of, with a siren and a banner at five and at ten. A coin has you up again and the wall holds till ten more than those are in",
 		steps == [[4, 0, false], [5, 1, false], [10, 2, false], [14, 2, false], [15, 2, true], [19, 3, false], [20, 4, false], [24, 4, false], [25, 4, true]] and why == "breach" and held == [true, [1, "breach"]] and after == [false, 25]
-		and told_in.has("좀비 4마리가 벽을 넘었습니다 · 벽 안 4 / 15") and told_in.has("좀비가 벽을 넘었습니다 · 벽 안 5 / 15") and told_big == ["벽 안에 좀비 5마리 / 15마리가 되면 방벽이 무너집니다 · 들어온 좀비부터 잡으세요", "벽 안에 좀비 10마리 / 15마리가 되면 방벽이 무너집니다 · 들어온 좀비부터 잡으세요"], [steps, why, held, after, told_in, told_big])
+		and told_in.has("좀비 4마리가 넘어왔습니다") and told_in.has("좀비가 넘어왔습니다") and told_big == ["벽 안에 좀비 5마리 / 15마리가 되면 방벽이 무너집니다 · 들어온 좀비부터 잡으세요", "벽 안에 좀비 10마리 / 15마리가 되면 방벽이 무너집니다 · 들어온 좀비부터 잡으세요"], [steps, why, held, after, told_in, told_big])
 	# ---- those inside find you wherever you are: down the stairs, into the yard
 	Store.settings.dev = true; Store.settings.god = true; gm.begin(ST); h = en.horde; var six: Array = []
 	for i in 6: six.push_back(h.mobs[i])
