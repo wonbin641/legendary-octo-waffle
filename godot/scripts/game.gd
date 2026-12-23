@@ -193,6 +193,7 @@ func begin(stage_: int) -> void:
 	populate()
 	if MitePal.joins(stage): enemies.pal = MitePal.make(self)   # (응애 at your side: spared in 4-3, stages 1 to 4 but 4-3, 1.77.0, the owner's)
 	if world.toy != null: enemies.toys.warm()   # (the wind-up robots' poses and faces made now, not at the first sight of each)
+	if Store.undead(stage): fx.heads_ready()   # (the heads' bursting: its pieces, its splats and their shaders made ready now, not at the first shot to a head, (다음 버전))
 	if world.toy != null: fx.warm()   # (the bottle rockets' smoke, sparks and peonies: their layers and shaders made ready now, not at the first rocket)
 	for e in enemies.list:
 		if e.art != null: RhinoArt.warm(e.art, fx); break   # (the rhinos' shaders and meshes made ready now, not at the first sight of one, 1.98.0)

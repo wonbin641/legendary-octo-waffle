@@ -29,7 +29,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "headpop"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -212,6 +212,7 @@ func _only(names: String) -> void:
 			"view3": await _view3()   # (3인칭 and the hero)
 			"rhino": _rhino198()   # (stage 3's rhino)
 			"sky": _sky()   # (the sky over the wide maps)
+			"headpop": _headpop()   # (a zombie's head bursting)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -5665,6 +5666,7 @@ func _ready() -> void:
 	await _view3()   # (1.95.0: 3인칭 and the hero, the parts on their own; the whole game seen from behind is fight.tscn's)
 	_rhino198()   # (1.98.0: stage 3's rhino, its sculpted body and how it moves, in stages 3, 3-2 and 3-1 of its own)
 	_sky()   # (1.98.0: the sky over the wide maps)
+	_headpop()   # ((다음 버전): a zombie's head bursting as a shot to it kills, in a stage 2 of its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -12711,6 +12713,110 @@ func _zombie184() -> void:
 	check("its sounds, four takes of each (one drawn a time): the moan (1.2 to 1.75 s), the grunt as it is shot (0.38 to 0.55 s), the smack of a bullet going in (0.34 s)",
 		(tk.moan as Array).size() == 4 and (tk.zombie_hurt as Array).size() == 4 and (tk.zombie_hit as Array).size() == 4 and (tk.moan as Array).all(func(t): return t >= 1.15 and t <= 1.8)
 		and (tk.zombie_hurt as Array).all(func(t): return t >= 0.35 and t <= 0.6) and (tk.zombie_hit as Array).all(func(t): return t >= 0.3 and t <= 0.4), tk)
+	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free(); reset_test_state()
+
+# ---------------- a zombie's head bursting ((다음 버전), C-ㅂ-1: the owner's "좀비를 헤드샷해서 죽이면 머리가 터지는 연출을
+# 추가해") ----------------
+## a shot to the head that takes a zombie's last health bursts its head and it is dead at once, no getting up again; in the body
+## it drops and gets up as before; one on the ground shot in the head lies on without it. The body's own mesh has the torn neck
+## inside it (ZombieArt), what flies off is HeadPop's: how much of it at once, where it comes down, when it is gone. A stage 2 of
+## its own; alone too ("-- --only=headpop")
+func _headpop() -> void:
+	reset_test_state(); seed(1990)
+	var w := World.new(); add_child(w)
+	var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false
+	pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
+	gm.begin(2); pl.invuln = 1e9
+	var hp: HeadPop = fxn.heads; var ready := [hp != null, hp != null and hp.live() == [0, 0], fxn._unseen != null and fxn._unseen.get_child_count() == 4]
+	# ---- the body's mesh: the head's own corners marked, the torn neck's kept inside it, nothing else as high as the head
+	var M: Array = ZombieArt.meshes(); var parts := []
+	for m: ArrayMesh in M:
+		var a: Array = m.surface_get_arrays(0); var v3: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var u1: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var u2: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+		var n := [0, 0, 0]; var over := 0; var far := 0
+		for i in v3.size():
+			var pt := roundi(u2[i].y); n[pt] += 1
+			if pt == 0 and v3[i].y > ZombieArt.CUT + 0.03 and roundi(u1[i].y) != 2: over += 1   # (left floating where the head was)
+			if pt == 2 and v3[i].distance_to(ZombieArt.STUMP_C) > 0.16: far += 1
+		parts.push_back([n[0] > 0 and n[1] > 0 and n[2] > 0, over, far])
+	var code: String = ZombieArt.BODY_SHADER
+	check("(다음 버전) (the owner's: \"좀비를 헤드샷해서 죽이면 머리가 터지는 연출을 추가해\"): a zombie's one mesh knows its head from the rest of it, near and far, and has a torn neck tucked away inside (spine, windpipe, strips of skin); with its head gone nothing of it is left hanging in the air, the neck folded in over where it tore",
+		parts.all(func(p): return p == [true, 0, 0]) and code.contains("const float CUT = %.3f;" % ZombieArt.CUT) and code.contains("const vec3 STUMP_C = vec3(0.0, 1.5, -0.0135);") and ZombieArt.STUMP_C == Vector3(0, 1.5, -0.0135)
+		and code.contains("if (part > 0.5) v0 = STUMP_C;") and code.contains("if (popped < 0.5) v0 = STUMP_C;"), parts)
+	# ---- the kill: at once and for good, and what it pays
+	var zs: Array = en.list.filter(func(e): return not e.boss); var za: Enemies.Foe = zs[0]; var zb: Enemies.Foe = zs[1]; var zc: Enemies.Foe = zs[2]; var zd: Enemies.Foe = zs[3]
+	var head := func(e: Enemies.Foe) -> Vector3: return e.g.global_transform * ((e.parts[0] as Dictionary).o as Vector3)
+	var fwd := Vector3(sin(za.yaw), 0, cos(za.yaw)); var dir := -fwd; cam.global_position = za.pos + fwd * 5.0 + Vector3(0, 1.6, 0); cam.look_at(za.pos + Vector3(0, 1.2, 0)); cam.make_current(); pl.pos = za.pos + fwd * 40.0
+	var step := func(sec: float) -> void:
+		for i in roundi(sec * 60.0): en.update_dying(1.0 / 60.0); fxn.update(1.0 / 60.0)
+	fxn.clear(); Snd.keep_log = true; Snd.played.clear(); var m0: int = Store.save.money; var k0 := gm.kills
+	za.g.position = za.pos; za.hp = 60.0
+	var first := en.damage(za, 30.0, head.call(za), dir, true); var not_yet := [first, za.beheaded, hp.count, float(za.zb.popped)]
+	var killed := en.damage(za, 90.0, head.call(za), dir, true); var stood := [za.dead_t < -0.15, za.g.visible]; var snd1: Array = Snd.played.duplicate(); var gore1: int = fxn.gore_live(); var live1: Array = hp.live()
+	check("a shot to the head that leaves it alive does nothing of the kind; the one that takes its last health bursts it (the pieces off at once, the blood of it, some 90 specks, its sound) and it is dead there and then, not down for 3 seconds: the kill counted, 1,000 x 1.5 for the head x 1.5 as it never rose, doubled",
+		not_yet == [false, false, 0, 0.0] and killed and not za.alive and not za.downed and za.beheaded and za in en.dying and not za in en.list and hp.count == 1 and live1[0] == 1 and gore1 >= 70 and gore1 <= 130
+		and snd1.count("zombie_pop") == 1 and not snd1.has("squelch") and gm.kills == k0 + 1 and Store.save.money == m0 + 2250 * Store.PAY and float(za.zb.mat.get_shader_parameter("popped")) == 1.0, [not_yet, killed, gore1, live1, snd1, Store.save.money - m0])
+	# ---- the body stands a moment, bleeds from the neck, drops, and a pool spreads under it
+	Snd.played.clear(); step.call(0.12); var up: Vector3 = za.g.global_transform.basis.y; fxn._gore.reset(); step.call(0.15); var spurts: int = fxn.gore_live()
+	step.call(1.0); var fell: Vector3 = za.g.global_transform.basis.y; var thuds := Snd.played.count("thud"); step.call(0.7)
+	var pool: MeshInstance3D = za.zb.pool; var neck: Vector3 = za.g.global_transform * za.zb.g[ZombieArt.NECK].origin; var p_off := 99.0
+	if pool != null: p_off = Vector2(pool.global_position.x - neck.x, pool.global_position.z - neck.z).length()
+	var pool_on: bool = pool != null and pool.visible; var ran: float = za.zb.popped; step.call(2.2)
+	check("its body is left standing a moment, blood pumping out of its neck, then drops as the dead do (its thud as it lands, once), the blood run down over its shirt and a pool of it spreading under the neck; gone with the rest of the dead, and it never gets up",
+		stood == [true, true] and up.y > 0.95 and spurts >= 6 and fell.y < 0.35 and thuds == 1 and pool_on and p_off < 0.4 and ran == 2.0 and not za in en.dying and not za in en.list, [stood, up.y, spurts, fell.y, thuds, pool_on, p_off, ran])
+	# ---- in the body: down, and up again after 3 seconds, as before; shot again in the body where it lies: gone as before
+	fxn.clear(); Snd.played.clear(); en.damage(zb, 500.0, zb.pos + Vector3(0, 1.2, 0), dir, false); var body1 := [zb.alive, zb.downed, zb.beheaded, zb.zb.popped]
+	pl.pos = zb.pos + Vector3(60, 0, 0)
+	for i in 240: en._update_downed(zb, 1.0 / 60.0)
+	var rose := [zb.alive, zb.downed, zb.hp == zb.max_hp]; en.damage(zb, 500.0, zb.pos + Vector3(0, 1.2, 0), dir, false); en.damage(zb, 1.0, zb.pos + Vector3(0, 0.2, 0), dir, false)
+	check("killed by a shot to the body it drops and gets up again after 3 seconds, as before, its head on; shot again in the body where it lies it goes as before too, no head bursting",
+		body1 == [true, true, false, 0.0] and rose == [true, false, true] and not zb.alive and zb.vanish and not zb.beheaded and hp.count == 0 and Snd.played.has("squelch") and not Snd.played.has("zombie_pop"), [body1, rose, hp.count])
+	# ---- down, and then in the head: it stays lying as it lay, without it
+	en.damage(zc, 500.0, zc.pos + Vector3(0, 1.2, 0), dir, false)
+	for i in 90: en._update_downed(zc, 1.0 / 60.0)
+	var lay: Basis = zc.g.global_transform.basis; Snd.played.clear(); var fin := en.damage(zc, 1.0, head.call(zc), dir, true); en.update_dying(1.0 / 60.0); var lay2: Basis = zc.g.global_transform.basis; var fin_snd: Array = Snd.played.duplicate(); step.call(1.0)
+	var lay3: Basis = zc.g.global_transform.basis
+	check("shot in the head where it lies, that bursts too and the body stays lying there as it lay, not shrinking away",
+		fin and zc.beheaded and not zc.vanish and hp.count == 1 and fin_snd.has("zombie_pop") and not fin_snd.has("squelch") and lay.y.angle_to(lay2.y) < 0.06 and lay.y.angle_to(lay3.y) < 0.06 and zc.g.scale.y > 0.9, [fin, lay.y, lay2.y, lay3.y, fin_snd])
+	# ---- the giant
+	var bz: Enemies.Foe = gm.boss; bz.hp = 40.0; fxn.clear(); cam.global_position = bz.pos + Vector3(0, 2.0, 8.0); var bk := en.damage(bz, 90.0, head.call(bz), dir, true); var bsz: float = hp.bursts.back()[1].get_shader_parameter("size")
+	check("the giant's head bursts as well, its pieces as big as it is", bk and bz.beheaded and hp.count == 1 and absf(bsz - bz.scale) < 1e-4 and bz.scale > 1.5, [bk, bsz, bz.scale])
+	# ---- the pieces: twenty in one mesh, each to the ground about it and none through a wall, gone in some seconds; so many at once
+	var pm: ArrayMesh = HeadPop.pieces_mesh(); var seen := {}
+	for u: Vector2 in (pm.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2] as PackedVector2Array): seen[roundi(u.x)] = true
+	fxn.clear(); var hc := Vector3(200.0, 1.7, 200.0); var rn := RandomNumberGenerator.new(); rn.seed = 5; var wb = Phys.add_collider(200.9, -1.0, 195.0, 201.4, 6.0, 205.0, "wall")   # (off the village: open ground, and a wall 0.9 m behind the head)
+	hp.burst(hc, Basis.IDENTITY, 1.0, Vector3(1, 0, 0), Vector3.ONE, rn, fxn); var b0: Array = hp.bursts.back(); var bad := []; var h0: PackedVector4Array = (b0[1] as ShaderMaterial).get_shader_parameter("h0")
+	for i in HeadPop.N:
+		var p: Vector4 = b0[4][i]; var land := HeadPop.piece_at(p, b0[5][i], 99.0); var end := land + Vector3(h0[i].x, 0, h0[i].z) * h0[i].w
+		if absf(land.y - Phys.floor_y(land.x, land.z) - float(HeadPop.REST_H[i])) > 0.02 or end.x > 200.9 or p.w <= 0.0 or p.w > 2.5 or Vector2(end.x - 200.0, end.z - 200.0).length() > 6.5: bad.push_back([i, land, end, p.w])
+	for i in 4: hp.step(0.05, fxn)
+	var on_wall: Array = hp.splats.filter(func(s): return s[3] and (s[0] as MeshInstance3D).visible); var on_floor: Array = hp.splats.filter(func(s): return not s[3] and float(s[2]) > -0.5 and (s[0] as MeshInstance3D).visible)
+	for i in 10: hp.step(0.05, fxn)
+	on_floor = hp.splats.filter(func(s): return not s[3] and (s[0] as MeshInstance3D).visible)
+	var wall_ok: bool = on_wall.size() == 1 and absf((on_wall[0][0] as Node3D).global_position.x - 200.9) < 0.03 and absf((on_wall[0][0] as Node3D).global_transform.basis.y.normalized().x + 1.0) < 1e-3
+	check("the pieces are one mesh of twenty (eyes, jaw, shards of skull, brain, ears, hair, chips of bone), one draw a head; each comes down on the ground within some metres and lies there, none through the wall close behind; blood on that wall and on the ground",
+		seen.size() == HeadPop.N and bad.is_empty() and wall_ok and on_floor.size() == 1, [seen.size(), bad, on_wall.size(), on_floor.size()])
+	Phys.remove_collider(wb)
+	for i in 40: hp.burst(hc + Vector3(i % 5, 0, i / 5) * 3.0, Basis.IDENTITY, 1.0, Vector3(1, 0, 0), Vector3.ONE, rn, fxn); hp.step(0.1, fxn)
+	var most: Array = hp.live(); var nodes := hp.get_child_count()
+	for i in 80: hp.step(0.1, fxn)
+	var later: Array = hp.live()
+	for i in 100: hp.step(0.1, fxn)
+	var gone: Array = hp.live(); hp.burst(hc, Basis.IDENTITY, 1.0, Vector3(1, 0, 0), Vector3.ONE, rn, fxn); fxn.clear(); var cleared: Array = hp.live()
+	hp.burst(hc, Basis.IDENTITY, 1.0, Vector3(1, 0, 0), Vector3.ONE, rn, fxn, hc + Vector3(60, 0, 0)); var off: Array = hp.live()
+	check("however many heads burst, at most ten are drawn and twenty-two splats, the oldest giving its place (their nodes used again); the pieces gone within 8 seconds, the splats within 16, all with the stage; none 55 m off or more",
+		most[0] == HeadPop.LIVE and most[1] <= HeadPop.SPLATS and most[1] >= 15 and nodes <= HeadPop.LIVE + HeadPop.SPLATS and later[0] == 0 and gone == [0, 0] and cleared == [0, 0] and off == [0, 0], [most, nodes, later, gone, cleared, off])
+	# ---- none of it on the fight's own random numbers, and ready before the first
+	seed(4243); var r_ref := randi(); seed(4243); zd.zb.pop(dir, fxn, cam.global_position)
+	for i in 60: zd.zb.sync(1.0 / 30.0, cam.global_transform); fxn.update(1.0 / 30.0)
+	var r_now := randi()
+	check("the bursting draws nothing from the fight's random numbers (the zombie's own, and the sounds' own for its take); the pieces, the splats and their shaders are made ready as the stage begins",
+		r_now == r_ref and ready == [true, true, true], [r_ref, r_now, ready])
+	var tk: Array = Snd.takes("zombie_pop").map(func(s: AudioStream) -> float: return snappedf(s.get_length(), 0.01)); Snd.keep_log = false
+	check("its sound, four takes of it (the skull's crack, the burst, the wet splash and what comes down after: just under a second)", tk.size() == 4 and tk.all(func(t): return t >= 0.85 and t <= 1.05), tk)
 	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free(); reset_test_state()
 
 # ---------------- a replay's result sheet (1.85.0, B-73: the owner's "스테이지3에서 클리어한번하고 다시클리어했을때 돈을

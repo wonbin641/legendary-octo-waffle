@@ -4,6 +4,8 @@
   입 모양이 다릅니다. 게임이 고르는 방식(게임의 난수로 넷 가운데 하나)은 그대로라 싸움의 난수가 바뀌지 않습니다.
 - zombie_hit(.wav, __1~3): 총알이 좀비 몸에 박히는 소리 (탁 하는 충격, 퍽 하는 몸의 울림, 철퍽, 피 튀는 방울).
 - zombie_hurt(.wav, __1~3): 맞고 내는 짧은 신음 ("으억").
+- zombie_pop(.wav, __1~3): 머리를 맞고 죽을 때 머리가 터지는 소리 ((다음 버전), 이 판의 주인의 말 "좀비를 헤드샷해서 죽이면 머리가
+  터지는 연출을 추가해"): 두개골이 쪼개지는 딱 소리, 속이 빈 것이 터지는 퍽, 넓게 퍼지는 젖은 소리, 뒤이어 떨어지는 조각과 방울.
 목소리는 성대의 떨림(한 번 한 번 조금씩 다른 길이와 세기, 끝에는 긁는 소리)을 입 모양(모음의 공명)에 통과시켜 만들고,
 그르렁거림(목소리를 1/2 높이와 30 Hz 안팎으로 흔듦)과 목에서 끓는 소리를 얹습니다. 난수는 소리마다 정해진 시드라
 돌릴 때마다 같은 소리가 나옵니다. 44.1 kHz 모노 16비트, render_sounds.js와 같이 절반 크기(SCALE)로 적습니다.
@@ -132,6 +134,45 @@ def hit(seed, scale=1.0):
     y = crack + thump + sq + drops
     return signal.lfilter(*signal.butter(2, 40 / (SR / 2), 'high'), y)
 
+def pop(seed, scale=1.0):
+    """a head bursting: the skull's cracks (a few within a hundredth of a second, each a knock on a hollow bone), the burst's
+    hollow thump, a wide wet splash, then the bits and the drops coming down around it"""
+    rng = np.random.default_rng(seed); dur = 0.95; n = int(dur * SR); t = np.arange(n) / SR
+    y = np.zeros(n)
+    for at in np.concatenate([[0.0], np.sort(rng.uniform(0.002, 0.016, 3))]):   # (the cracks)
+        s = int(at * SR); L = int(0.03 * SR); tt = np.arange(L) / SR
+        c = signal.lfilter(*signal.butter(2, 2100 / (SR / 2), 'high'), rng.normal(0, 1, L)) * np.exp(-tt / 0.0016) * 1.1
+        for f, tau, g in ((980, 0.006, 0.55), (1640, 0.0045, 0.4), (2630, 0.003, 0.25)):   # (the bone's own ring, short and dry)
+            c += np.sin(2 * np.pi * f * scale * rng.uniform(0.92, 1.08) * tt + rng.uniform(0, 6.28)) * np.exp(-tt / tau) * g
+        y[s:s + L] += c * rng.uniform(0.55, 1.0)
+    f = 210.0 * scale * np.exp(-t / 0.028) + 58.0 * scale   # (the burst: a hollow knock dropping fast, some air in it)
+    y += np.tanh(2.6 * np.sin(2 * np.pi * np.cumsum(f) / SR)) * np.exp(-t / 0.062) * np.minimum(1.0, t / 0.001) * 1.15
+    air = signal.lfilter(*signal.butter(2, [240 / (SR / 2), 900 / (SR / 2)], 'band'), rng.normal(0, 1, n))
+    y += air * np.exp(-t / 0.03) * np.minimum(1.0, t / 0.002) * 1.3
+    def wet(at, f0, f1, tau, bw, g):   # (a band of noise sweeping down, its loudness jittering: something wet)
+        x = rng.normal(0, 1, n); out = np.zeros(n); zi = np.zeros(2); blk = 64; u = np.maximum(t - at, 0.0)
+        for s in range(0, n, blk):
+            fc = (f1 + (f0 - f1) * np.exp(-u[s] / tau)) * scale; r = np.exp(-np.pi * bw / SR); b1 = 2 * r * np.cos(2 * np.pi * fc / SR); b2 = -r * r
+            seg, zi = signal.lfilter([1 - b1 - b2], [1.0, -b1, -b2], x[s:s + blk], zi=zi); out[s:s + blk] = seg
+        jig = signal.lfilter(*signal.butter(1, 70 / (SR / 2), 'low'), np.abs(rng.normal(0, 1, n)))
+        return out * np.exp(-u / (tau * 1.7)) * np.minimum(1.0, u / 0.005) * (0.4 + 2.6 * jig) * g
+    y += wet(0.004, 1500, 420, 0.07, 300.0, 3.4) + wet(0.012, 3200, 900, 0.085, 900.0, 0.95) + wet(0.05, 700, 260, 0.09, 220.0, 1.7)
+    y += signal.lfilter(*signal.butter(2, [2600 / (SR / 2), 9000 / (SR / 2)], 'band'), rng.normal(0, 1, n)) * np.exp(-np.maximum(t - 0.006, 0) / 0.05) * np.minimum(1.0, t / 0.006) * 0.35   # (the spray)
+    for _ in range(int(rng.integers(5, 8))):   # (the bits landing: soft wet slaps)
+        s = int(rng.uniform(0.2, 0.72) * SR); L = int(0.075 * SR)
+        if s + L >= n: continue
+        tt = np.arange(L) / SR; g = rng.uniform(0.12, 0.34) * (1.0 - 0.6 * s / n)
+        sl = np.sin(2 * np.pi * np.cumsum(rng.uniform(110, 190) * np.exp(-tt / 0.03) + 60) / SR) * np.exp(-tt / 0.018)
+        sl += signal.lfilter(*signal.butter(2, [500 / (SR / 2), 2400 / (SR / 2)], 'band'), rng.normal(0, 1, L)) * np.exp(-tt / 0.014) * 1.1
+        y[s:s + L] += sl * np.minimum(1.0, tt / 0.001) * g
+    for _ in range(int(rng.integers(12, 19))):   # (the drops)
+        s = int((0.06 + 0.8 * rng.random() ** 1.3) * SR); L = int(0.013 * SR)
+        if s + L >= n: continue
+        tt = np.arange(L) / SR; fr = rng.uniform(800, 2700) * (1 + 0.7 * tt / tt[-1])
+        y[s:s + L] += np.sin(2 * np.pi * np.cumsum(fr) / SR) * np.exp(-tt / rng.uniform(0.002, 0.0045)) * rng.uniform(0.06, 0.2)
+    y = signal.lfilter(*signal.butter(2, 45 / (SR / 2), 'high'), y)
+    return y * np.minimum(1.0, (dur - t) / 0.12)
+
 # ---- the takes ----
 def moans():
     out = []
@@ -163,8 +204,11 @@ def hurts():
 def hits():
     return [hit(8421, 1.0), hit(8422, 0.88), hit(8423, 1.12), hit(8424, 0.95)]
 
+def pops():
+    return [pop(8431, 1.0), pop(8432, 0.88), pop(8433, 1.13), pop(8434, 0.95)]
+
 # loudness (RMS as stored, half level): the old moan's 0.022; a bullet's smack a little over the old hit's 0.017
-TARGET = {'moan': (0.024, 0.32), 'zombie_hurt': (0.022, 0.3), 'zombie_hit': (0.04, 0.42)}
+TARGET = {'moan': (0.024, 0.32), 'zombie_hurt': (0.022, 0.3), 'zombie_hit': (0.04, 0.42), 'zombie_pop': (0.05, 0.46)}
 
 def write(name, y):
     rms_t, peak_t = TARGET[name.split('__')[0]]
@@ -178,7 +222,7 @@ def write(name, y):
 
 if __name__ == '__main__':
     only = sys.argv[1:]
-    for base, takes in (('moan', moans), ('zombie_hit', hits), ('zombie_hurt', hurts)):
+    for base, takes in (('moan', moans), ('zombie_hit', hits), ('zombie_hurt', hurts), ('zombie_pop', pops)):
         if only and not any(base.startswith(o) for o in only): continue
         for k, y in enumerate(takes()):
             name = base if k == 0 else '%s__%d' % (base, k)

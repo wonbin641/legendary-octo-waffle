@@ -49,6 +49,7 @@ class Foe:
 	var at_pal := false   # this burst goes at 응애 at your side, not at you (MitePal.lure, 1.77.0)
 	var walk := 0.0; var flinch := 0.0; var idle_t := 0.0; var idle_yaw := 0.0; var has_idle_yaw := false
 	var dead_t := 0.0; var fall_dir := -1.0; var vanish := false; var sid := -1
+	var beheaded := false; var stand := 0.0   # a zombie killed by a shot to the head: its head has burst, and how long the body stands before it drops ((다음 버전))
 	var foot := {}; var foot_r := 0.0; var parts: Array = []; var muzzle := Vector3(0.2, 1.42, 0.62)
 	var extra := false; var self_det := false; var no_pay := false
 	var fly := false; var head_x := 0.0
@@ -373,6 +374,8 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 		if dmg <= 0.0: Snd.play("metal", 1.0, _at); _fx_sparks(_at, 6, [0.6, 0.85, 1.0], 3.0); alarm(e); return false
 	if weak and e.helmet: _knock_helmet(e, dir); return false   # a helmet takes the first shot to the head and flies off
 	# a zombie lying on the ground: one more hit and the body is gone for good
+	if e.downed and weak and e.zb != null:   # ((다음 버전): to the head, and that bursts, the body left lying there)
+		e.zb.hit(_at, dir, weak, dmg, fx); _behead(e, dir); return true
 	if e.downed:
 		if fx: fx.puff(_at, 6, 0.9 if e.zb == null else 0.32, 0.6); fx.sparks(_at, 10, [0.55, 0.85, 0.4] if e.zb == null else [0.85, 0.3, 0.12], 3.0)   # (1.84.0: a dark spray, red sparks)
 		if e.zb != null: e.zb.burst(_at, dir, fx)   # (and it bursts: blood, bits of it and its rags)
@@ -407,9 +410,23 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 		for o in list:
 			if Vector2(o.pos.x - e.pos.x, o.pos.z - e.pos.z).length() < 18.0: alarm(o)
 	if e.hp <= 0.0:
+		if weak and e.zb != null: _behead(e, dir); return true
 		if e.type == "zombie": _down(e, dir); return false
 		kill(e, weak, dir); return true
 	return false
+
+## ((다음 버전), the owner's: "좀비를 헤드샷해서 죽이면 머리가 터지는 연출을 추가해") a shot to the head that takes the last of a zombie's
+## health: its head bursts (ZombieArt.Rig.pop, HeadPop) and it is dead at once, for good: with no head it does not get up
+## again after 3 seconds, as one shot in the body does (_down). The body stands a moment, blood pumping out of its neck, and
+## drops; one already lying on the ground stays as it lies
+func _behead(e: Foe, dir: Vector3) -> void:
+	var lies := -1.0; var way := e.fall_dir
+	if e.downed:   # (how far down it is, as the dead fall: update_dying)
+		var t := e.down_t; lies = 0.5 * (minf(1.0, t / 0.45) if t < REVIVE else 1.0 - clampf((t - REVIVE) / 0.7, 0.0, 1.0))
+	e.beheaded = true; kill(e, true, dir)
+	if lies >= 0.0: e.dead_t = lies; e.fall_dir = way
+	else: e.stand = e.zb.rng.randf_range(0.2, 0.42); e.dead_t = -e.stand
+	e.zb.pop(dir, fx, _cam_xf().origin)
 
 ## zombies do not stay dead: they drop, and unless shot again within 3 seconds they get back up at full health
 func _down(e: Foe, dir) -> void:
@@ -422,7 +439,7 @@ func _down(e: Foe, dir) -> void:
 	e.bar.set_color(BAR_AMBER); e.bar.reset(); HpBar.forget(e.bar)
 	Snd.play("thud", 1.0, e.pos); Snd.play("moan", 1.0, e.pos)
 	if e.zb != null: e.zb.say(1.2)
-	if not down_hint and say.is_valid(): down_hint = true; say.call("쓰러진 좀비는 3초 안에 한 번 더 쏴야 사라집니다 · 안 그러면 다시 일어납니다")
+	if not down_hint and say.is_valid(): down_hint = true; say.call("쓰러진 좀비는 3초 뒤 다시 일어납니다 · 그 안에 한 번 더 쏘거나, 머리를 맞혀 잡으면 끝")
 
 func _update_downed(e: Foe, dt: float) -> void:
 	e.down_t += dt; var t := e.down_t
@@ -532,7 +549,7 @@ func kill(e: Foe, weak: bool, dir) -> void:
 	if dir != null: e.fall_dir = 1.0 if sin(e.yaw) * dir.x + cos(e.yaw) * dir.z > 0.0 else -1.0
 	list.erase(e); dying.push_back(e)
 	if not poof:
-		Snd.play("thud", 1.0, e.pos)
+		if not e.beheaded: Snd.play("thud", 1.0, e.pos)   # (a headless one's as it lands: update_dying)
 		if e.boss: Snd.play("boom_small", 1.0, e.pos)
 	if on_kill.is_valid(): on_kill.call(e, weak)
 
@@ -1181,7 +1198,8 @@ func update_dying(dt: float) -> void:
 				e.bar.queue_free(); dying.remove_at(i)
 				if e.laser: e.laser.queue_free()
 			continue
-		var t := minf(1.0, e.dead_t / 0.5); var ease := t * t * (3.0 - 2.0 * t)
+		var t := clampf(e.dead_t / 0.5, 0.0, 1.0); var ease := t * t * (3.0 - 2.0 * t)
+		if e.beheaded and e.dead_t >= 0.42 and e.dead_t - dt < 0.42: Snd.play("thud", 1.0, e.pos, true)   # (it stood a moment, Foe.stand; now it lands)
 		if e.art != null and not e.vanish:   # a rhino goes down on its side, its own way (RhinoArt.Rig.fall, 1.98.0), and sinks deeper: it is a big one
 			if e.dead_t > 3.2: e.pos.y -= dt * 0.95
 			e.art.fall(dt, _cam_xf())

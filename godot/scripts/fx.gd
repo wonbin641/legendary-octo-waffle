@@ -11,6 +11,7 @@ var _glow: Pool
 var _smoke: Pool
 var _gore: Pool = null   # stage 2's zombies hit: blood and bits (ZombieArt.gore), laid over as the smoke; made the first time
 var _dust: Pool = null   # what a rhino's feet throw up (RhinoArt, 1.98.0); made with the first rhino
+var heads: HeadPop = null   # stage 2's heads bursting: the pieces and the splats (HeadPop, (다음 버전)); made as a stage with zombies begins
 var _dot_t: Texture2D
 var _boom: OmniLight3D   # one light for every blast, moved to the newest (the browser game's boomLight)
 var _boom_t := 0.0
@@ -180,6 +181,11 @@ static func _puff_tex() -> ImageTexture:
 			img.set_pixel(x, y, Color(1, 1, 1, smoothstep(0.5, 0.06, d + (0.5 - n) * 0.5 * smoothstep(0.02, 0.2, d)) * clampf(0.35 + 1.1 * n, 0.0, 1.0) * smoothstep(0.5, 0.42, d)))
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
+
+## the heads' pieces and splats made ready ((다음 버전): as a stage with zombies is built, so not at the first one in a fight)
+func heads_ready() -> HeadPop:
+	if heads == null: heads = HeadPop.new(); heads.name = "Heads"; add_child(heads); heads.warm(self)
+	return heads
 
 ## blood and bits in flight
 func gore_live() -> int:
@@ -768,6 +774,7 @@ func update(dt: float) -> void:
 	_glow.step(dt, cb); _smoke.step(dt, cb)
 	if _gore != null: _gore.step(dt, cb)
 	if _dust != null: _dust.step(dt, cb)
+	if heads != null: heads.step(dt, self)
 	if _boom_t > 0.0:
 		_boom_t -= dt; _boom.light_energy *= exp(-dt * 9.0)
 		if _boom_t <= 0.0: _boom.light_energy = 0.0; _boom.visible = false
@@ -804,6 +811,7 @@ func clear() -> void:
 	_glow.reset(); _smoke.reset()
 	if _gore != null: _gore.reset()
 	if _dust != null: _dust.reset()
+	if heads != null: heads.clear()
 	_boom_t = 0.0; _boom.light_energy = 0.0; _boom.visible = false
 	_hole_n = 0; hole_xf.clear()
 	if _holes != null: _holes.clear_surfaces()

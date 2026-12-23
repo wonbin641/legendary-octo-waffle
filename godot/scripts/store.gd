@@ -30,6 +30,8 @@ const SHIP := {4: "corr", 14: "bridge", 15: "hall"}
 static func ship(n: int) -> String: return str(SHIP.get(n, ""))
 ## the stage whose place (map, look, tables) a stage is played on: 4-2 and 4-3 are on 4-1's ship
 static func map_of(n: int) -> int: return 4 if SHIP.has(n) else n
+## the stages of the zombies: no health there but a bite's infection and the antidotes for it, and the dead that get up again
+static func undead(n: int) -> bool: return n == 2
 ## stage 6 is the places of the peoples' world: the elves' wood (6-1), the plain where all four peoples meet (6-2), the orcs'
 ## (6-3, to come) and the demons' two (6-A the road up to their lord's altar, 6-B their caldera, where the battles are fought
 ## too). "Stage 6" means all of them. No crate there holds a health potion

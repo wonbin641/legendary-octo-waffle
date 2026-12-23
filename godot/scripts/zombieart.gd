@@ -9,6 +9,10 @@ extends RefCounted
 ## it what the shots leave: holes with blood running from them, the cloth torn round them, the belly torn open. What it
 ## does as it is hit (the blood, the bits, the sounds, the twitches) draws on its own random numbers: nothing the fights
 ## draw on changes.
+## (다음 버전), the owner's "좀비를 헤드샷해서 죽이면 머리가 터지는 연출을 추가해": a shot to the head that takes the last of its
+## health bursts it (Rig.pop, from Enemies._behead): the shader folds the head away and shows the torn neck, which was tucked
+## inside it all along (the mesh's UV2.y: the body, the head, the stump); blood pumps out of it as the body reels and drops;
+## what flies off is HeadPop's.
 
 # ---- the bones: where each is at rest, in the zombie's own frame (+z its front, the side of Enemies' arm_l at -x) ----
 const HIPS := 0; const SPINE := 1; const CHEST := 2; const NECK := 3; const HEAD := 4; const JAW := 5
@@ -62,6 +66,9 @@ const EYE_R := 0.033
 const MOUTH_Y := 1.626   # the jaw's line: below it the face goes with the jaw
 const MOUTH_EL := -0.677   # (the mouth's height seen from the head's middle, as an angle)
 const GUT_C := Vector3(0.01, 1.03, 0.07)   # where the guts are tucked away to nothing until they spill
+const CUT := 1.522                          # where its neck tears as its head bursts ((다음 버전)); the shader's CUT
+const STUMP_C := Vector3(0, 1.5, -0.0135)   # where the head is folded away to then, and the stump's own bits until then
+const SPURT := 1.7                          # how long the blood pumps out of it (seconds)
 
 const SHIRT := [   # the shirt from its hem to its neck: height, half its width, half its depth, its middle (z), how square
 	[0.855, 0.201, 0.132, 0.004, 2.6], [0.895, 0.197, 0.128, 0.002, 2.6], [0.95, 0.192, 0.124, 0.0, 2.6], [1.02, 0.189, 0.122, -0.001, 2.6],
@@ -116,6 +123,7 @@ class Build:
 	var bones := PackedByteArray(); var wts := PackedByteArray(); var idx := PackedInt32Array(); var tops := PackedByteArray()
 	var q := 1.0
 	var region := 0; var col := Color.WHITE; var wet := 0.0; var hs := false   # (hs: grown as the head is, ZombieArt.grown)
+	var part := 0.0   # (UV2.y: 0 the body, 1 the head, all that hs grows, gone once it bursts; 2 the stump's bits, seen only then)
 	var paint := Callable()   # (point, normal) -> its colour, with how wet it is in alpha; or none: col and wet
 	var weigh := Callable()   # (point) -> {bone: weight}
 
@@ -125,7 +133,7 @@ class Build:
 		var c := col; var w := wet
 		if paint.is_valid():
 			var pc: Color = paint.call(p, nr); c = Color(pc.r, pc.g, pc.b); w = pc.a
-		vs.push_back(ZombieArt.grown(p) if hs else p); ns.push_back(nr.normalized()); cs.push_back(Color(c.r, c.g, c.b, 1.0)); uv2.push_back(Vector2(w, 0.0))
+		vs.push_back(ZombieArt.grown(p) if hs else p); ns.push_back(nr.normalized()); cs.push_back(Color(c.r, c.g, c.b, 1.0)); uv2.push_back(Vector2(w, 1.0 if hs else part))
 		_weights(weigh.call(p))
 		return vs.size() - 1
 
@@ -214,6 +222,7 @@ class Build:
 	## the shade the body casts on itself, into each corner's alpha (1: open, less: in the body's shade)
 	func shade() -> void:
 		for i in vs.size():
+			if uv2[i].y > 1.5: var c0 := cs[i]; c0.a = 0.95; cs[i] = c0; continue   # (the stump's bits: seen once the head over them is gone)
 			var p := vs[i]; var nr := ns[i]; var open := 1.0; var ws: Array = ZombieArt.AO_W[ZombieArt.KIND[tops[i]]]
 			for bn in ZombieArt.AO_BALLS.size():
 				var wk: float = ws[ZombieArt.AO_KIND[bn]]
@@ -249,7 +258,7 @@ static func _make(q: float) -> ArrayMesh:
 	for sx: float in [-1.0, 1.0]: _hand(b, sx)
 	_pants(b); _shins(b)
 	for sx: float in [-1.0, 1.0]: _foot(b, sx)
-	_guts(b)
+	_guts(b); _stump(b)
 	b.shade()
 	return b.mesh()
 
@@ -670,6 +679,33 @@ static func _guts(b: Build) -> void:
 	b.tube(path, func(t: float, _d: Vector3, _c: Vector3) -> float: return 0.017 * (1.0 + 0.15 * sin(t * tot * 75.0)) * smoothstep(0.0, 0.03, t) * (1.0 - smoothstep(0.97, 1.0, t)) + 0.002, b.n(10, 4), Vector3(0, 1, 0))
 	b.paint = Callable(); b.wet = 0.0
 
+## what shows once its head is gone ((다음 버전)), tucked away inside the neck until then: the end of the spine, the windpipe,
+## strips of skin hanging off the torn rim and a few veins (far off: the spine and the strips alone)
+static func _stump(b: Build) -> void:
+	var rr := RandomNumberGenerator.new(); rr.seed = 8409; var c := Vector3(0, CUT, -0.0125)
+	b.part = 2.0; b.wet = 1.0; b.weigh = func(_p: Vector3) -> Dictionary: return {NECK: 1.0}
+	b.region = R_TOOTH; b.col = Color("e2d6b2")
+	var sp := PackedVector3Array([c + Vector3(0, -0.03, -0.014), c + Vector3(0, -0.004, -0.0145), c + Vector3(0.001, 0.01, -0.015), c + Vector3(0.002, 0.021, -0.016), c + Vector3(0.003, 0.034, -0.018), c + Vector3(0.003, 0.03, -0.018)])
+	var spr := [0.012, 0.0125, 0.0155, 0.0115, 0.0135, 0.0005]
+	b.tube(sp, func(_t: float, _d: Vector3, q: Vector3) -> float: return spr[maxi(0, sp.find(q))], b.n(10, 5), Vector3(0, 0, 1), func(t: float, j: int) -> float: return 0.006 * sin(j * 2.6) if t > 0.8 else 0.0)
+	b.region = R_SKIN; var strips := b.n(8, 4)
+	for i in strips:
+		var a := TAU * (i + rr.randf_range(-0.25, 0.25)) / strips; var out := Vector3(sin(a), 0.0, cos(a)); var side := Vector3(out.z, 0.0, -out.x)
+		var ln := rr.randf_range(0.6, 1.25); var wd := rr.randf_range(0.009, 0.016) * (8.0 / strips if strips < 8 else 1.0); var rows: Array = []; var refs: Array = []
+		for k in 4:
+			var t := k / 3.0; var mid := c + out * (0.041 + 0.032 * t * ln) + Vector3(0, 0.017 * sin(PI * minf(1.0, t * 1.15)) * ln - 0.034 * t * t * ln - 0.002, 0); var w := wd * (1.0 - 0.8 * t * t)
+			rows.push_back(PackedVector3Array([mid - side * w, mid + out * 0.003, mid + side * w])); refs.push_back(mid - out * 0.03 - Vector3(0, 0.05, 0))
+		b.col = C_SKIN.lerp(C_SKIN_DK, rr.randf_range(0.1, 0.6)); b.grid(rows, false, refs)
+	if b.q > 0.3:
+		b.region = R_MOUTH; b.col = Color("b0584c")   # the windpipe, open
+		b.tube(PackedVector3Array([c + Vector3(0, -0.03, 0.013), c + Vector3(0, 0.0, 0.0145), c + Vector3(0, 0.017, 0.0165)]), func(t: float, _d: Vector3, _q: Vector3) -> float: return 0.0105 + 0.002 * t, b.n(12, 5), Vector3(0, 0, 1), func(t: float, j: int) -> float: return 0.004 * sin(j * 1.9) if t > 0.8 else 0.0)
+		b.col = Color("6e1512")   # veins over the rim
+		for i in 5:
+			var a := TAU * (i + rr.randf_range(-0.3, 0.3)) / 5.0; var out := Vector3(sin(a), 0.0, cos(a)); var ln := rr.randf_range(0.02, 0.06)
+			var path := ArtKit.spline([c + out * 0.022 + Vector3(0, -0.006, 0), c + out * 0.038 + Vector3(0, 0.014, 0), c + out * 0.053 + Vector3(0, 0.002, 0), c + out * 0.052 + Vector3(0, -ln, 0)], b.n(3, 2))
+			b.tube(path, func(t: float, _d: Vector3, _q: Vector3) -> float: return 0.0036 * (1.0 - 0.45 * t) if t < 0.99 else 0.0004, b.n(6, 3))
+	b.part = 0.0; b.wet = 0.0
+
 # =====================================================================================================================
 # the shader
 # =====================================================================================================================
@@ -692,6 +728,7 @@ uniform vec4 wpos[8];          // the shots' wounds: a point on the shot's line 
 uniform vec4 wdir[8];          // ...the way the shot went (at rest), and how long ago
 uniform vec4 holes[6];         // its rags' own holes: a point on the cloth (at rest) and how big (0: none)
 uniform float guts = 0.0;      // the guts out (0..1)
+uniform float popped = 0.0;    // its head burst (1), and the blood run down from it (on to 2)
 uniform float flash = 0.0;     // a hit's warm glow
 uniform float rage = 0.0;      // the boss's red
 uniform float near = 1.0;      // up close: the fine patterns drawn
@@ -701,33 +738,47 @@ varying flat float reg;
 varying flat float grp;
 varying float ao;
 varying float wet;
+varying flat float part;
 %s
 const vec3 GUT_C = vec3(0.01, 1.03, 0.07);
+const vec3 STUMP_C = vec3(0.0, 1.5, -0.0135);
+const float CUT = 1.522;
 vec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), s)); }
 vec4 tri(vec3 p, vec3 n) {
 	vec3 w = pow(abs(n), vec3(4.0)); w /= (w.x + w.y + w.z + 1e-5);
 	return texture(noise_tex, p.yz) * w.x + texture(noise_tex, p.xz + 0.37) * w.y + texture(noise_tex, p.xy + 0.71) * w.z;
 }
 void vertex() {
-	rp = VERTEX; rn = NORMAL; reg = UV.x; grp = UV.y; ao = COLOR.a; wet = UV2.x;
-	vec3 v0 = VERTEX;
+	rp = VERTEX; rn = NORMAL; reg = UV.x; grp = UV.y; ao = COLOR.a; wet = UV2.x; part = UV2.y;
+	vec3 v0 = VERTEX; vec3 n0 = NORMAL;
 	if (reg > 7.5) v0 = mix(GUT_C, v0, guts);
+	if (part > 1.5) { if (popped < 0.5) v0 = STUMP_C; }   // the stump's bits: tucked away till its head is gone
+	else if (popped > 0.5) {
+		if (part > 0.5) v0 = STUMP_C;   // the head: gone (every corner of it in one point: nothing drawn)
+		else if (abs(grp - 2.0) < 0.5 && v0.y > CUT) {   // the neck above the tear, folded in over it: a ragged rim, hollow inside
+			float t = clamp((v0.y - CUT) / 0.098, 0.0, 1.0);
+			vec2 q = normalize(v0.xz + vec2(1e-5, 0.0125)) * 0.0435; float a = atan(q.x, q.y); float k = 1.0 - smoothstep(0.12, 1.0, t);
+			float jag = 0.007 + 0.007 * sin(a * 3.0 + seed.x) + 0.006 * sin(a * 7.0 + seed.y);
+			v0 = vec3(q.x * k, CUT + jag * (1.0 - smoothstep(0.05, 0.6, t)) - 0.014 * smoothstep(0.1, 0.55, t), q.y * k - 0.0125);
+			n0 = normalize(mix(n0, vec3(0.0, 1.0, 0.0), smoothstep(0.05, 0.4, t)));
+		}
+	}
 	vec4 v = vec4(v0, 1.0);
 	ivec4 b = ivec4(CUSTOM0 + 0.5) * 3;
 	vec4 w = CUSTOM1;
 	vec3 p = w.x * vec3(dot(bones[b.x], v), dot(bones[b.x + 1], v), dot(bones[b.x + 2], v));
-	vec3 n = w.x * vec3(dot(bones[b.x].xyz, NORMAL), dot(bones[b.x + 1].xyz, NORMAL), dot(bones[b.x + 2].xyz, NORMAL));
+	vec3 n = w.x * vec3(dot(bones[b.x].xyz, n0), dot(bones[b.x + 1].xyz, n0), dot(bones[b.x + 2].xyz, n0));
 	if (w.y > 0.0) {
 		p += w.y * vec3(dot(bones[b.y], v), dot(bones[b.y + 1], v), dot(bones[b.y + 2], v));
-		n += w.y * vec3(dot(bones[b.y].xyz, NORMAL), dot(bones[b.y + 1].xyz, NORMAL), dot(bones[b.y + 2].xyz, NORMAL));
+		n += w.y * vec3(dot(bones[b.y].xyz, n0), dot(bones[b.y + 1].xyz, n0), dot(bones[b.y + 2].xyz, n0));
 	}
 	if (w.z > 0.0) {
 		p += w.z * vec3(dot(bones[b.z], v), dot(bones[b.z + 1], v), dot(bones[b.z + 2], v));
-		n += w.z * vec3(dot(bones[b.z].xyz, NORMAL), dot(bones[b.z + 1].xyz, NORMAL), dot(bones[b.z + 2].xyz, NORMAL));
+		n += w.z * vec3(dot(bones[b.z].xyz, n0), dot(bones[b.z + 1].xyz, n0), dot(bones[b.z + 2].xyz, n0));
 	}
 	if (w.w > 0.0) {
 		p += w.w * vec3(dot(bones[b.w], v), dot(bones[b.w + 1], v), dot(bones[b.w + 2], v));
-		n += w.w * vec3(dot(bones[b.w].xyz, NORMAL), dot(bones[b.w + 1].xyz, NORMAL), dot(bones[b.w + 2].xyz, NORMAL));
+		n += w.w * vec3(dot(bones[b.w].xyz, n0), dot(bones[b.w + 1].xyz, n0), dot(bones[b.w + 2].xyz, n0));
 	}
 	VERTEX = p; NORMAL = normalize(n);
 }
@@ -822,6 +873,25 @@ void fragment() {
 		float bo = (1.0 - smoothstep(0.05, 0.072, bd + (nf.r - 0.5) * 0.02)) * guts * step(0.0, rp.z);
 		base = mix(base, vec3(0.16, 0.006, 0.004), bo); rough = mix(rough, 0.2, bo);
 	}
+	if (popped > 0.5 && grp < 2.5) {   // its head gone: raw where it tore, and the blood run down over the neck, the shoulders and the shirt
+		float run = popped - 1.0;
+		if (part > 1.5) {
+			float raw = r == 0 ? (FRONT_FACING ? smoothstep(0.35, 0.6, nf.b) * 0.8 : 1.0) : 0.0;
+			base = mix(base, vec3(0.2, 0.009, 0.005) * (0.7 + 0.6 * nf.b), raw);
+			if (r == 6) base = mix(base, vec3(0.24, 0.012, 0.006), smoothstep(0.42, 0.62, nz.b + (nf.r - 0.5) * 0.4) * 0.85);
+			rough = mix(rough, 0.16, max(raw, 0.6)); wt = 1.0;
+		} else {
+			float ang = atan(rp.x, rp.z + 0.0125);
+			float st = texture(noise_tex, vec2(ang * 0.55 + seed.x, 0.31 + rp.y * 0.12)).b;   // (streaks: the same all the way down, near enough)
+			float low = mix(1.46, 1.3 - 0.34 * smoothstep(0.45, 0.75, st), run);   // how far down it has run
+			float soak = smoothstep(low - 0.02, low + 0.035, rp.y + (nz.g - 0.5) * 0.05 + (nf.r - 0.5) * 0.03) * (grp > 1.5 ? 0.8 : 0.92);
+			base = mix(base, vec3(0.115, 0.005, 0.003), soak); rough = mix(rough, 0.2, soak); wt = max(wt, soak);
+			if (grp > 1.5) {
+				float raw = smoothstep(CUT - 0.013, CUT - 0.003, rp.y + (nf.r - 0.5) * 0.016);
+				base = mix(base, vec3(0.27, 0.013, 0.007) * (0.55 + 0.9 * nf.b), raw); rough = mix(rough, 0.14, raw); h += (nf.b - 0.5) * 0.003 * raw;
+			}
+		}
+	}
 	if (!FRONT_FACING) base *= cloth ? 0.5 : 0.6;   // inside the shirt and trousers
 	base = mix(base, base * vec3(1.0, 0.4, 0.36), rage);
 	// the little bumps of skin and cloth (from how the bump height changes across the screen)
@@ -888,7 +958,7 @@ static func make(e, parent: Node3D, rag: int, rot: int) -> Rig:
 	r.mat.set_shader_parameter("noise_tex", RaceArt.noise_tex())
 	r.mat.set_shader_parameter("shirt_tint", SHIRT_TINT[clampi(rag, 0, SHIRT_TINT.size() - 1)])
 	r.mat.set_shader_parameter("pants_tint", Vector3(1.0, 1.0, 1.0) * r.rng.randf_range(0.8, 1.15))
-	r.mat.set_shader_parameter("skin_tint", SKIN_TINT[clampi(rot, 0, SKIN_TINT.size() - 1)])
+	r.tint = SKIN_TINT[clampi(rot, 0, SKIN_TINT.size() - 1)]; r.mat.set_shader_parameter("skin_tint", r.tint)
 	r.mat.set_shader_parameter("seed", Vector3(r.rng.randf() * 10.0, r.rng.randf() * 10.0, r.rng.randf() * 10.0))
 	r.mat.set_shader_parameter("holes", holes(r.rng))
 	r.mi.material_override = r.mat
@@ -954,6 +1024,7 @@ class Rig:
 	var wp := PackedVector4Array(); var wd := PackedVector4Array(); var wn := 0; var aging := false
 	var pool: MeshInstance3D = null; var pool_mat: ShaderMaterial = null; var pool_k := 0.0; var pool_a := 0.0; var pool_n := 0; var pool_at := Vector3.ZERO
 	var flash_on := false; var rage_on := false
+	var tint := Vector3.ONE; var popped := 0.0; var spurt := 0.0; var gush := 0.0; var pop_fx = null   # (its head burst: (다음 버전))
 
 	func setup() -> void:
 		for b in ZombieArt.NB: rot.push_back(Vector3.ZERO); g.push_back(Transform3D.IDENTITY)
@@ -996,6 +1067,7 @@ class Rig:
 		if to.dot(-cam.basis.z) < -3.0 and to.length_squared() > 16.0: return   # (behind you: it waits, its time kept)
 		var st := minf(acc, 0.12); acc = 0.0
 		_springs(st); _pose(st, cam.origin); _skin(); _wounds_age(st); _pool(st)
+		if popped > 0.0: _bleed(st)
 
 	func _springs(dt: float) -> void:
 		var n := int(ceil(dt / 0.02)); var h := dt / maxf(1.0, n)
@@ -1071,6 +1143,7 @@ class Rig:
 			var t: float = e.down_t
 			dk = minf(1.0, t / 0.45) if t < Enemies.REVIVE else 1.0 - clampf((t - Enemies.REVIVE) / 0.7, 0.0, 1.0)
 		down = dk
+		if popped > 0.0 and not e.alive: _reel(dk)
 		if dk > 0.0:
 			var k2 := dk * dk * (3.0 - 2.0 * dk); var tw := 0.0
 			if e.downed and float(e.down_t) > Enemies.REVIVE - 1.0 and float(e.down_t) < Enemies.REVIVE: tw = 1.0   # (it twitches before it gets up)
@@ -1082,6 +1155,20 @@ class Rig:
 				if tw > 0.0 and b >= ZombieArt.UA_L: target += Vector3(sin(clock * 31.0 + b), 0.0, cos(clock * 27.0 + b * 1.7)) * 0.09
 				rot[b] = rot[b].lerp(target, k2)
 			hip = hip.lerp(Vector3.ZERO, k2)
+
+	## its head gone ((다음 버전)): the body left standing a moment (Foe.stand) reels, its arms coming down from where the shot threw
+	## them, clawing at nothing, and its knees give; then it drops as the dead do (the head's bones go with the neck: the stump's)
+	func _reel(dk: float) -> void:
+		var t := float(e.dead_t); var up := clampf(-t / maxf(float(e.stand), 0.01), 0.0, 1.0) if e.stand > 0.0 else 0.0   # (1 as it bursts, 0 as it starts to drop)
+		var give := (1.0 - up) * (1.0 - dk * dk); var sh := (0.35 + 0.65 * up) * (1.0 - dk)
+		rot[ZombieArt.HEAD] = Vector3.ZERO; rot[ZombieArt.JAW] = Vector3.ZERO
+		rot[ZombieArt.NECK].x += -0.25 * sh + 0.1 * sin(clock * 34.0) * sh
+		rot[ZombieArt.SPINE] += Vector3(0.05 * sin(clock * 21.0), 0.0, 0.09 * sin(clock * 9.0 + phase)) * sh
+		rot[ZombieArt.UA_L] += Vector3(0.5 * give, 0.0, -0.35 * sh + 0.16 * sin(clock * 26.0)) * (1.0 - dk)
+		rot[ZombieArt.UA_R] += Vector3(0.5 * give, 0.0, 0.35 * sh + 0.16 * sin(clock * 23.0 + 1.0)) * (1.0 - dk)
+		rot[ZombieArt.FA_L].x -= 0.5 * sh + 0.2 * sin(clock * 29.0) * sh; rot[ZombieArt.FA_R].x -= 0.5 * sh + 0.2 * sin(clock * 31.0 + 2.0) * sh
+		for q: int in [ZombieArt.TH_L, ZombieArt.TH_R]: rot[q].x -= 0.62 * give; rot[q + 1].x += 1.15 * give; rot[q + 2].x -= 0.5 * give   # (the knees)
+		hip.y -= 0.12 * give
 
 	## the bones' matrices from their turns, out to the shader
 	func _skin() -> void:
@@ -1120,6 +1207,31 @@ class Rig:
 	func burst(at: Vector3, dir: Vector3, fx) -> void:
 		if fx != null: ZombieArt.gore(fx, rng, at, dir, 1.6, false, 1, true)
 
+	## the shot that killed it struck its head: the head bursts ((다음 버전), Enemies._behead). from: where you look from (HeadPop.SEEN)
+	func pop(dir: Vector3, fx, from := Vector3.INF) -> void:
+		if popped > 0.0: return
+		popped = 1.0; spurt = ZombieArt.SPURT; pop_fx = fx; mat.set_shader_parameter("popped", 1.0)
+		blown = maxf(blown, 0.75); moan = 0.0; sv[0] -= 5.0; sv[1] += rng.randf_range(-4.0, 4.0); sv[2] += rng.randf_range(-6.0, 6.0)
+		var gt: Transform3D = e.g.global_transform; var hg: Transform3D = g[ZombieArt.HEAD]
+		var hc: Vector3 = gt * (hg * (ZombieArt.grown(ZombieArt.HC) - (ZombieArt.REST[ZombieArt.HEAD] as Vector3)))
+		if fx != null: fx.heads_ready().burst(hc, (gt.basis * hg.basis).orthonormalized(), float(e.scale), dir, tint, rng, fx, from)
+		Snd.play("zombie_pop", 1.0, hc, true)
+
+	## ...and the blood pumps out of its neck, a heartbeat at a time, weaker and weaker, wherever the neck points as the body drops
+	func _bleed(dt: float) -> void:
+		if popped < 2.0: popped = minf(2.0, popped + dt / 1.1); mat.set_shader_parameter("popped", popped)
+		if spurt <= 0.0: return
+		var t := ZombieArt.SPURT - spurt; spurt -= dt
+		if pop_fx == null: return
+		var k := exp(-fmod(t * 2.6, 1.0) * 2.8) * (1.0 - t / ZombieArt.SPURT); gush += 105.0 * k * dt
+		if gush < 1.0: return
+		var gt: Transform3D = e.g.global_transform; var ng: Transform3D = g[ZombieArt.NECK]; var sc: float = e.scale
+		var at: Vector3 = gt * (ng * (ZombieArt.STUMP_C + Vector3(0, 0.03, 0) - (ZombieArt.REST[ZombieArt.NECK] as Vector3))); var up := (gt.basis * ng.basis.y).normalized()
+		while gush >= 1.0:
+			gush -= 1.0
+			var o := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1))
+			pop_fx.gore(at + o * 0.014 * sc, up * (0.9 + 2.9 * k) * rng.randf_range(0.7, 1.15) * sqrt(sc) + o * 0.42, rng.randf_range(0.4, 0.8), rng.randf_range(0.034, 0.06) * sc, 0.014, Color(0.36, 0.013, 0.009, 0.97), 9.8, 0.5)
+
 	## it moans (its mouth opens with the sound, Enemies: alarm, _down, _zombie)
 	func say(t := 1.4) -> void: moan = maxf(moan, t)
 
@@ -1142,15 +1254,18 @@ class Rig:
 	## the pool of blood that spreads under its head while it lies there, and dries away after. It starts as the body comes
 	## to rest (its fall takes 0.45 s, Enemies._update_downed), where the head lies then, and stays there: not dragged along
 	## under the head as it falls, nor shaken by its twitches before it gets up, nor moved as it rises
+	## ((다음 버전): under the neck of one whose head has burst too, faster and until it sinks away; not up on something it lies over)
 	func _pool(dt: float) -> void:
-		var lying: bool = e.downed and not e.rising and float(e.down_t) >= 0.45
-		if lying and pool_n != int(e.down_n):   # (down again: a fresh pool, where its head lies now)
-			pool_n = e.down_n; pool_k = 0.0
+		var bled: bool = popped > 0.0 and not e.alive and not e.vanish and float(e.dead_t) >= 0.45
+		var lying: bool = (e.downed and not e.rising and float(e.down_t) >= 0.45) or (bled and float(e.dead_t) < 2.4)
+		if bled and e.pos.y > Phys.floor_y(e.pos.x, e.pos.z) + 0.2: lying = false
+		if lying and ((not bled and pool_n != int(e.down_n)) or (bled and pool_n >= 0 and pool_a <= 0.0)):   # (down again: a fresh pool, where its head lies now)
+			pool_n = -1 if bled else int(e.down_n); pool_k = 0.0
 			var hc: Vector3 = g[ZombieArt.HEAD].origin + g[ZombieArt.HEAD].basis * (ZombieArt.grown(ZombieArt.HC) - (ZombieArt.REST[ZombieArt.HEAD] as Vector3))
 			var at: Vector3 = e.g.global_transform * hc.lerp(g[ZombieArt.CHEST].origin, 0.3)   # (round the head and the shoulders)
 			pool_at = Vector3(at.x, Phys.floor_y(at.x, at.z) + 0.02, at.z)
-		if lying: pool_k = minf(1.0, pool_k + dt / 2.4); pool_a = 1.0
-		elif pool_a > 0.0: pool_a = maxf(0.0, pool_a - dt * 0.7)
+		if lying: pool_k = minf(1.0, pool_k + dt / (1.5 if bled else 2.4)); pool_a = 1.0
+		elif pool_a > 0.0: pool_a = maxf(0.0, pool_a - dt * (1.05 if popped > 0.0 else 0.7))
 		if pool_a <= 0.0:
 			if pool != null and pool.visible: pool.visible = false; pool_k = 0.0
 			return
