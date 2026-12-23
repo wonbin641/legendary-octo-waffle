@@ -6,7 +6,7 @@ extends Node
 ## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --path godot res://tests/aim.tscn
 ## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/aim.tscn -- --only=title; the input's,
 ## a computer's touch screen and the game pad: -- --only=input; the shop's on a computer's screen: -- --only=shop; 1.74.0's,
-## the skill game-detail-bar's in the whole game: -- --only=skill; 1.93.0's records: -- --only=records; 1.95.0's 3인칭 and the hero: -- --only=view3; the elf's scope, stage 6's law, (다음 버전): -- --only=law (with --rendering-driver vulkan: --only=law --fplus); stage 4's 드론 A and how it goes up, 1.100.0: -- --only=drone (with --rendering-driver vulkan as the computer draws it); stage 5's room and the toys in your hands, its glare, the
+## the skill game-detail-bar's in the whole game: -- --only=skill; 1.93.0's records: -- --only=records; 1.95.0's 3인칭 and the hero: -- --only=view3; the elf's scope, stage 6's law, (1.101.0): -- --only=law (with --rendering-driver vulkan: --only=law --fplus); stage 4's 드론 A and how it goes up, 1.100.0: -- --only=drone (with --rendering-driver vulkan as the computer draws it); stage 5's room and the toys in your hands, its glare, the
 ## rubber bands, the water and the ruler's wobble, and 5-1's kitchen's glare: -- --only=toy, 1.81.0; the kitchen, 1.87.0; the sky
 ## from the edges of the wide maps: -- --only=sky, 1.99.1, with this driver and with vulkan). The computer's renderer, Forward+, alone (1.78.0: the smoke
 ## over a wall the muzzle lights; 1.87.0: 5-1's kitchen's glare): ... godot --rendering-driver vulkan ... res://tests/aim.tscn -- --only=fplus (lavapipe will do; --room=kitchen, bath or living after it, or after --only=toy: that room alone, 1.97.0; --room=smoke after it: the smoke alone, 1.99.1)
@@ -140,7 +140,7 @@ func _ready() -> void:
 	await _view3_check()   # (1.95.0: 3인칭 and the hero)
 	await _sky_check()   # (1.99.1: the sky from the edges of the wide maps)
 	await _drone_check()   # (1.100.0: stage 4's 드론 A drawn, after them all)
-	await _law_check()   # ((다음 버전): the elf's scope, after them all)
+	await _law_check()   # (1.101.0: the elf's scope, after them all)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -1266,7 +1266,7 @@ func _share(a: Image, part: Rect2, is_it: Callable) -> float:
 		for x in range(int(part.position.x * W), int(part.end.x * W), 2):
 			n += 1; if is_it.call(a.get_pixel(x, y)): hit += 1
 	return snappedf(float(hit) / maxf(1.0, n), 0.0001)
-## 천리안 조준경 ((다음 버전), FarScope; the owner's: "무한사거리와무한줌을가진 조준경. 마우스휠로 확대가능") on a computer, sent as a mouse,
+## 천리안 조준경 (1.101.0, FarScope; the owner's: "무한사거리와무한줌을가진 조준경. 마우스휠로 확대가능") on a computer, sent as a mouse,
 ## a keyboard and a pad send it: on the gun it sits on the right button looks through it and the wheel turns its zoom, a notch at a
 ## time, its press back to ×4; + held goes on turning, - a notch back; a pad's shoulders while its trigger aims; with nothing
 ## aimed the wheel changes guns as ever. And what is drawn: at sixteen times it is the middle quarter of what is seen at four,

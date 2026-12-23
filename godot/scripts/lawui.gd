@@ -1,6 +1,6 @@
 class_name LawUi
 extends RefCounted
-## The screens of stage 6's law ((다음 버전), Law), hung on the menus (Ui) by a few lines there:
+## The screens of stage 6's law (1.101.0, Law), hung on the menus (Ui) by a few lines there:
 ##   oath    before the first sortie of stage 6: the four peoples side by side (RaceStage), what the one looked at is and
 ##           carries, what finishing with it leaves the 주인공, and the button that swears to it. While a run is on it is where
 ##           the run is read (which stages are won), and where it can be thrown away for another people, asked first

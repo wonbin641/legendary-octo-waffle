@@ -51,7 +51,7 @@ func hurt(dmg: float, from) -> void:
 	hurt_t = maxf(hurt_t, minf(0.6, 0.2 + dmg * 0.012))   # (the bigger hit's red stays: a graze after a blow no longer cut it short, 1.74.0)
 	if from is Vector3: arcs[arc_i] = [1.2, from]; arc_i = (arc_i + 1) % arcs.size()
 
-## an attack slipped (바람걸음, Player.slip, (다음 버전)): a thin arc towards where it came from and the word, in the elves' light, gone
+## an attack slipped (바람걸음, Player.slip, 1.101.0): a thin arc towards where it came from and the word, in the elves' light, gone
 ## in half a second. true: it is to be heard as well (not again within SLIP_SND of the last: a machine gun's rounds are no drum roll)
 const SLIP := 0.5; const SLIP_SND := 0.14
 var slip_t := 0.0; var slip_at := Vector3.ZERO
@@ -751,7 +751,7 @@ func _scope_and_cross(ci, s: Vector2, c: Vector2, W: Dictionary, guns: Guns, pl:
 	var aim := ads_ink()   # (the aim's own mark once aimed: one colour for every gun, 총기 커스텀)
 	if guns.scoped():   # through the scope: black all round a circle, a fine cross in the aim's colour
 		var r := minf(s.x, s.y) * 0.42
-		if guns.lens.on: guns.lens.draw(ci, self, s, c, r, aim); return   # (the elf's scope, whatever gun it is on: its own glass, (다음 버전))
+		if guns.lens.on: guns.lens.draw(ci, self, s, c, r, aim); return   # (the elf's scope, whatever gun it is on: its own glass, 1.101.0)
 		if guns.cur == "sniper" and Store.is_toy(m.game.stage): _xbow_sight(ci, s, c, r, aim); return   # (stage 5's tack crossbow: through its big ring sight)
 		ci.draw_arc(c, r + s.length(), 0, TAU, 96, Color.BLACK, s.length() * 2.0); ci.draw_arc(c, r, 0, TAU, 96, Color.BLACK, 4.0)
 		if guns.cur == "laser": _laser_scope(ci, s, c, r); return   # (응애's laser pointer rifle: its own scope, as the film's)

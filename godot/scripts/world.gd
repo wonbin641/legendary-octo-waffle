@@ -560,7 +560,7 @@ func thicken_air(k: float, col: Vector3, density: float) -> void:
 	_set_fog(Vector3(style.fog[0], style.fog[1], style.fog[2]).lerp(col, k), lerpf(float(style.density), density, k))
 func air_k() -> float: return _air_k
 
-## the haze as the elf's scope shows it ((다음 버전), FarScope): the stage's own, `k` as dense (1 again to the bare eye); and on
+## the haze as the elf's scope shows it (1.101.0, FarScope): the stage's own, `k` as dense (1 again to the bare eye); and on
 ## Forward+ the moon's shadow drawn as far out as what is looked at (`far`, metres; on the web its picture goes there: update_world)
 var _thin := 1.0
 func thin_air(k: float, far := 0.0) -> void:

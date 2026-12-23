@@ -1,6 +1,6 @@
 class_name CookerArt
 extends RefCounted
-## The kitchen's pressure cooker king (다음 버전): a steel pot on two legs in three-striped slippers, its lid its upper jaw with
+## The kitchen's pressure cooker king (1.101.0): a steel pot on two legs in three-striped slippers, its lid its upper jaw with
 ## a row of teeth round it, a moustache and two eyes under heavy brows, a gold crown round the weight that rattles, an
 ## ermine cape, two hoses for arms in oven gloves with a rice paddle for a sceptre; on its belly a pressure gauge whose hand
 ## shows how near it is to blowing. Under the lid: rice with beans in it, and in the rice its soft glowing heart

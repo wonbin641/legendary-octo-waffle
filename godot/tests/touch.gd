@@ -393,11 +393,11 @@ func _ready() -> void:
 	await _skill_check()
 	await _records_check()   # (1.93.0: last, so no check before it sees anything else)
 	await _view3_check()   # (1.95.0: 3인칭 and the hero, after them all)
-	await _law_check()   # ((다음 버전): the elf's scope)
+	await _law_check()   # (1.101.0: the elf's scope)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
-## stage 6 on the phone (a block of its own since (다음 버전), run in its place among the rest; alone: -- --only=realm): the
+## stage 6 on the phone (a block of its own since 1.101.0, run in its place among the rest; alone: -- --only=realm): the
 ## heat bar over a pill, on your own in 6-1 and 6-B, 6-1's team battle, 6-2, 6-A and 6-1's siege struck down
 func _realm_check() -> void:
 	var ui = main.ui
@@ -426,7 +426,7 @@ func _realm_check() -> void:
 		main.hudd.heat_a > 0.9 and absf(hb_r.size.x - hb_s.x / 3.0) < 0.01 and absf(hb_r.get_center().x - hb_s.x / 2.0) < 0.01 and hb_r.position.y > hb_s.y * 0.6 and hb_under.is_empty() and hb_p.has("car") and hb_r.position.y < hb_free.position.y,
 		[hb_r, hb_free, hb_under, main.hudd.heat_a, hb_p.keys()])
 	hb_g.wstate.lmg.heat = 0.0; hb_g.wstate.lmg.cool_t = 0.0; hb_g.cur = hb_cur; main.player.invuln = 0.0
-	# on your own on the phone, 6-1 and 6-B alike (단독 모드, stage 6's law, (다음 버전); 6-1 went by the round button 교대 from one people to
+	# on your own on the phone, 6-1 and 6-B alike (단독 모드, stage 6's law, 1.101.0; 6-1 went by the round button 교대 from one people to
 	# the next until it, and 6-B was your guns' with a pill for the alchemist's bomb): the people picked, its own nine round buttons
 	# and no more, all on the screen and clear of one another and of the arrows; its bomb is one of them, and counts how many are left
 	Store.settings.realmMode = "solo"; Store.settings.altarMode = "solo"; Store.settings.realmRace = "dwarf"; var lo_seen := {}
@@ -482,7 +482,7 @@ func _realm_check() -> void:
 	var pb: Dictionary = main._touch_buttons()
 	final_check("stage 6-2 on the phone: the same nine round buttons as the team battles; the rune altar's button while you get ready, and in the fight only by your own landmark",
 		p_prep and p_home and not p_away and pb.size() == 9, [p_prep, p_home, p_away, pb.keys()])
-	# stage 6-A on the phone (stage 6's law, (다음 버전): a tenth button, 교대, went from one of the party to the next until it): the
+	# stage 6-A on the phone (stage 6's law, 1.101.0: a tenth button, 교대, went from one of the party to the next until it): the
 	# same nine; the rune altar's button by the camp's altar only; down for good, one button, 관전, big enough for a finger, where
 	# the round buttons were, a tap on which looks on with the next of those still standing; the arrows take no finger then
 	Store.settings.realmRace = "elf"
@@ -675,7 +675,7 @@ func _view3_check() -> void:
 		in_fight == [[true, true, true, "woman"], ["paused", "playing", false, true, false], ["paused", "playing", true, true, true]] and p_issues.is_empty() and shot >= 1 and round_ < -0.05, [in_fight, p_issues, shot, round_])
 	main.to_menu(); Store.save = keep; Store.settings = set_; Store.persist(); Store.persist_settings(); main.apply_settings(); ui.sel = 1; ui.refresh_menu(); await _frames(2)
 
-## 천리안 조준경 ((다음 버전), the elf's; FarScope) by a finger: in 총기 커스텀 its card's button set on the gun, asked first and 이 총에
+## 천리안 조준경 (1.101.0, the elf's; FarScope) by a finger: in 총기 커스텀 its card's button set on the gun, asked first and 이 총에
 ## 달기 tapped; in a fight 조준 tapped looks through it, and only then there are ＋ and － beside the arrows, a finger's size and
 ## clear of everything else; a tap is a notch, a finger held on goes on; nothing of it once 조준 is tapped again
 func _law_check() -> void:

@@ -1,6 +1,6 @@
 class_name PenguinArt
 extends RefCounted
-## The kitchen's ice penguins (다음 버전): ten, cut out of ice (cracks and frost seen in it, its facets catching the light), each
+## The kitchen's ice penguins (1.101.0): ten, cut out of ice (cracks and frost seen in it, its facets catching the light), each
 ## with one thing of its own on: a scarf, ear muffs, a bobble hat, goggles, a bow tie, a top hat, a swim ring, a captain's
 ## cap, headphones, an ice-cream cone. Frozen over by the water gun they grow, and spikes of ice stand out of them
 

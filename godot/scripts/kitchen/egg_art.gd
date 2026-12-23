@@ -1,6 +1,6 @@
 class_name EggArt
 extends RefCounted
-## The kitchen's egg knights (다음 버전): eight eggs in boots, each its own shell, a helmet out of the kitchen's drawers, a
+## The kitchen's egg knights (1.101.0): eight eggs in boots, each its own shell, a helmet out of the kitchen's drawers, a
 ## utensil for a lance, a cape cut from a dish cloth, and a frying pan of its own colour for a shield
 
 const N := 8

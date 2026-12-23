@@ -816,7 +816,7 @@ func update(dt: float, p: Player) -> void:
 	for q: Dictionary in spinners: (q.n as Node3D).rotate(q.axis, float(q.speed) * dt * (spin if (q.n as Node3D).position.y > T_F3 else 1.0))
 	if books != null: books.rotation.y += dt * 0.12; books.position.y = T_F2 + sin(t * 0.8) * 0.25
 
-## you on your own in the wood (no team battle; ModeLone, as your people since (다음 버전), the four in turn from 1.30.0 till then):
+## you on your own in the wood (no team battle; ModeLone, as your people since 1.101.0, the four in turn from 1.30.0 till then):
 ## the well, the portals, the amplifier and the obelisks are the wood's own to run, as they always were for you alone
 func _alone() -> bool: return rm == null or rm.mode is ModeLone
 

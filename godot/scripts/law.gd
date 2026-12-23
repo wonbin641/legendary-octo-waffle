@@ -1,6 +1,6 @@
 class_name Law
 extends RefCounted
-## Stage 6's law ((다음 버전), the owner's, C-ㄷ-1: "스테이지6의 법칙은 시작하기전에 네 종족중 하나를 골라서 스테이지 6종류들
+## Stage 6's law (1.101.0, the owner's, C-ㄷ-1: "스테이지6의 법칙은 시작하기전에 네 종족중 하나를 골라서 스테이지 6종류들
 ## 끝까지 그 종족으로만플레이하게되는거야"): before the first sortie of stage 6 you swear to one of the four peoples, and you
 ## fight every stage of it (6-1, 6-2, 6-A, 6-B; 6-3 once it is made), in any of its modes, as that people alone, until each
 ## of them has been won so. Then the people's run is done: what it leaves the 주인공 (REWARD) is yours for good, the oath is

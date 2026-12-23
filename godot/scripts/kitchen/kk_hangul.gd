@@ -1,6 +1,6 @@
 class_name KkHangul
 extends KkBase
-## The kitchen's Hangul magnets (다음 버전): eight letters on the freezer's door. Come near and they peel off it and fly about you,
+## The kitchen's Hangul magnets (1.101.0): eight letters on the freezer's door. Come near and they peel off it and fly about you,
 ## and three of them put themselves together before you into a word, and the word happens: 불 throws fire, 물 a jet of water
 ## that pushes you back, 쿵 comes down and shakes the floor all round (jump over it), 펑 comes at you and blows up. One word
 ## at a time. A letter shot hard while they are gathering throws the whole word apart. Broken letters stay out of every word

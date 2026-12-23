@@ -1,6 +1,6 @@
 class_name PepperArt
 extends RefCounted
-## The kitchen's pepper pots (다음 버전): eight shakers and mills off a table, each on hose legs in shoes of its own, with gloves,
+## The kitchen's pepper pots (1.101.0): eight shakers and mills off a table, each on hose legs in shoes of its own, with gloves,
 ## cross eyes and a nose red from its own pepper: a turned walnut mill, a striped tower, a glass mill, a diner's shaker, a
 ## painted china pot, a brass mill with a crank, a little china cook and a spice tin
 

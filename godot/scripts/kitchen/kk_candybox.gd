@@ -1,6 +1,6 @@
 class_name KkCandybox
 extends KkBase
-## The kitchen's candy dispenser soldiers (다음 버전): sixteen, an animal's head on each (CandyArt). It keeps its distance, throws
+## The kitchen's candy dispenser soldiers (1.101.0): sixteen, an animal's head on each (CandyArt). It keeps its distance, throws
 ## its head back and shoots four candies from its neck, then four more: twelve to a case, and through the case's clear front
 ## and sides you see how many are left. Empty, it stands with its head back while the case fills: then it is hurt half as
 ## much again. Fire melts the candies together: it cannot shoot till they have set and come apart

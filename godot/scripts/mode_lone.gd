@@ -1,6 +1,6 @@
 class_name ModeLone
 extends RealmMode
-## Stage 6 fought on your own (단독 모드, (다음 버전), its law: Law): you, as the people you swore to and no other, against a
+## Stage 6 fought on your own (단독 모드, 1.101.0, its law: Law): you, as the people you swore to and no other, against a
 ## stage's own enemies as they always were: 6-1's elves and their Archmage in the Silverwood, 6-B's demons and their
 ## Inquisitor on the caldera. Until the law came 6-1 was the swap mode (교대 모드, the owner's, 1.30.0: the four peoples in
 ## turn, Tab from one to the next) and 6-B was fought alone with your guns; neither can be under it.

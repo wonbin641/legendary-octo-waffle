@@ -1,6 +1,6 @@
 class_name KkBase
 extends RefCounted
-## What every kind of the kitchen's toys has (KitchenFoes: 다음 버전), as each would be if it did nothing of its own. A kind is a
+## What every kind of the kitchen's toys has (KitchenFoes: 1.101.0), as each would be if it did nothing of its own. A kind is a
 ## set of static functions, never an object: KkFruit and the rest take these over and write the ones they need. Each has
 ## its own PARTS (its hit spheres: id, o where, r how big, mult and weak: what a hit there is worth)
 

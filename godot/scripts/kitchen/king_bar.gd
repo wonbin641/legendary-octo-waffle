@@ -1,6 +1,6 @@
 class_name KingBar
 extends RefCounted
-## The pressure cooker king's bar (5-1, 다음 버전), in the place and the measure of 5-3's (ToyHud: under the top group's clock, up
+## The pressure cooker king's bar (5-1, 1.101.0), in the place and the measure of 5-3's (ToyHud: under the top group's clock, up
 ## behind it while a banner shows). His health in crimson in a gold rim, the chunk just lost white, then drained; at its left end the
 ## gauge on his belly, the same dial, its hand where his is; from half way his name gives way to what to do about it, and a
 ## line of water fills along the bottom as you cool him; the lid up, the time it stays up drains there instead. Never by

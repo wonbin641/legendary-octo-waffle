@@ -229,7 +229,7 @@ class Rig:
 		tick += 1; acc += dt; clock += dt; var to: Vector3 = (e.pos as Vector3) - cam.origin
 		nearer = ElderArt.lens_k(e.g)
 		if nearer < 1.0 and to.dot(-cam.basis.z) < 0.9 * to.length(): nearer = 1.0   # (only whom the scope is on)
-		if e.lens < 1.0: nearer = e.lens   # (in the elf's scope, as near as it brings him: Enemies.lensed, (다음 버전))
+		if e.lens < 1.0: nearer = e.lens   # (in the elf's scope, as near as it brings him: Enemies.lensed, 1.101.0)
 		shade(); _mesh(); _bits(dt)
 		if tick % (band() + 1) != 0: return
 		if to.dot(-cam.basis.z) < -4.0 and not fresh: return   # (behind you: he waits)

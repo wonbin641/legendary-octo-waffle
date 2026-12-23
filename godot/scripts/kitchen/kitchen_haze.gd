@@ -1,6 +1,6 @@
 class_name KitchenHaze
 extends RefCounted
-## What hangs in the kitchen's air and lies on its floor (다음 버전): steam, smoke, tongues of fire, the pepper pots' clouds and
+## What hangs in the kitchen's air and lies on its floor (1.101.0): steam, smoke, tongues of fire, the pepper pots' clouds and
 ## the penguins' ice. The puffs are one MultiMesh of soft churning blots that face you (one draw for all of them, each lit
 ## by the room), the flames another (added), the ice a third, flat on the floor: nothing is made or freed in a fight.
 ## A pepper cloud makes you sneeze while your head is in it (your view jumps and your aim opens out), and goes off with a

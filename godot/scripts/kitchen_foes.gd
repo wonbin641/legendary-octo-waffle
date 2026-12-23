@@ -1,6 +1,6 @@
 class_name KitchenFoes
 extends RefCounted
-## Stage 5-1's kitchen's ten kinds of toys (다음 버전, the owner's "스테이지5-1 주방의 적들을 다 다르게할거야"): the kitchen is the
+## Stage 5-1's kitchen's ten kinds of toys (1.101.0, the owner's "스테이지5-1 주방의 적들을 다 다르게할거야"): the kitchen is the
 ## room you fight with fire and water, and what anyone knows of a kitchen is how each is beaten. Velcro fruit that come
 ## apart when shot and stick together again, candy dispensers with animals' heads, Hangul fridge magnets that spell a word
 ## and the word happens, a plate and a mug flown by a pea, egg knights behind a frying pan, jelly bears that keep your shots
@@ -424,7 +424,7 @@ static func _press(t: ToyFoes) -> void:
 	if p.hp <= 0.0 or p.chute or t.en.list.size() < 20: return   # (a check's few are left alone)
 	if _press_t < 0.0: _press_t = now() + float(PRESS.first)
 	if now() < _press_t: return
-	_press_t = now() + 0.5; var n := 0; var best: Enemies.Foe = null; var bd := INF
+	_press_t = now() + 0.5; var n := 0; var best: Enemies.Foe = null; var bd := 250.0   # (from one corner of the room to the other is 200 m: whoever is farther has been sent out of it, as the checks of an empty room do)
 	for e: Enemies.Foe in t.en.list:
 		if not e.alive or not (e.type in ROAM): continue
 		var d := e.pos.distance_to(p.pos)

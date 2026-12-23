@@ -1,6 +1,6 @@
 class_name DipArt
 extends RefCounted
-## The kitchen's dipping birds (다음 버전): the glass toy that nods into its cup, as tall as a house to you: a red draught in a
+## The kitchen's dipping birds (1.101.0): the glass toy that nods into its cup, as tall as a house to you: a red draught in a
 ## glass bulb and neck, a felt head with a long beak and a hat, hung on an axle between two legs, and its cup before it.
 ## Three: a top hat, a straw boater, a party hat
 

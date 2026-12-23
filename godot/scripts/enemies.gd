@@ -43,7 +43,7 @@ class Foe:
 	var boss := false; var name := ""; var scale := 1.0; var R := 0.35; var H := 1.8; var mass := 1.0
 	var hp := 100.0; var max_hp := 100.0; var dmg_mul := 1.0; var diff := 0.0; var speed := 3.6
 	var alive := true; var alert := false; var awake := false; var dist := 999.0; var lod := 0.0
-	var lens := 1.0   # how far off it looks, as a part of how far it is: 1, or in the elf's scope as much less as that magnifies ((다음 버전), Enemies.lensed)
+	var lens := 1.0   # how far off it looks, as a part of how far it is: 1, or in the elf's scope as much less as that magnifies (1.101.0, Enemies.lensed)
 	var state := "move"; var los := false; var los_t := 0.0; var no_los := 0.0; var react := 0.0
 	var seen_t := 0.0; var seen0 := 0.0   # the "!" over it as it has just seen you: how long till it acts (its react), of how long (Hud, Tele, 1.74.0)
 	var fire_t := 1.0; var burst := 0; var burst_t := 0.0; var strafe := 1.0; var strafe_t := 1.0
@@ -386,7 +386,7 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 		dmg = LivingFoes.took(self, e, dmg, _at, dir, weak, e.hit_part if e.hit_at == Engine.get_process_frames() else {}); e.hit_part = {}
 		if dmg < 0.0: return false   # (taken up whole, its own sound and sparks made: a sabre's parry, a string cut)
 		if not e.alive: return true
-	elif e.toy and KitchenFoes.owns(e.type):   # (다음 버전) the kitchen's toys: what struck it decides (KitchenFoes.took: a pan, a jelly bear's belly, fire, water)
+	elif e.toy and KitchenFoes.owns(e.type):   # (1.101.0) the kitchen's toys: what struck it decides (KitchenFoes.took: a pan, a jelly bear's belly, fire, water)
 		dmg = KitchenFoes.took(self, e, dmg, _at, dir, weak, e.hit_part if e.hit_at == Engine.get_process_frames() else {}); e.hit_part = {}
 		if dmg < 0.0: return false
 		if not e.alive: return true
@@ -785,7 +785,7 @@ func _ground_move(e: Foe, vx: float, vz: float, dt: float) -> bool:
 	var gy := Phys.ground_at(e.pos.x, e.pos.y, e.pos.z, e.R)
 	if e.pos.y > gy:
 		e.vy -= 18.0 * dt; var y := maxf(gy, e.pos.y + e.vy * dt)
-		if e.folk and e.vy > 0.0:   # (stage 6's leap: their heads stop at what is over them. A blade dancer leaping under the ravine's bridge went up into its deck, and the next step put it out past the deck's far end, behind the wood's walls: (다음 버전))
+		if e.folk and e.vy > 0.0:   # (stage 6's leap: their heads stop at what is over them. A blade dancer leaping under the ravine's bridge went up into its deck, and the next step put it out past the deck's far end, behind the wood's walls: 1.101.0)
 			var top := Phys.ceil_at(e.pos.x, e.pos.y, e.pos.z, e.R, e.H)
 			if y + e.H > top: y = maxf(gy, top - e.H - 0.001); e.vy = 0.0
 		e.pos.y = y
@@ -1003,7 +1003,7 @@ func lockable(e: Foe) -> bool:
 	if e.toy and toys != null and (toys.gone(e) or (toys.camo(e) and e.dist >= sight_r() * 0.5)): return false
 	return true
 
-## the elf's scope looked through ((다음 버전), FarScope): by how much it magnifies (1: it is not), from where, which way, and
+## the elf's scope looked through (1.101.0, FarScope): by how much it magnifies (1: it is not), from where, which way, and
 ## half the height of what is seen, a metre off. Whoever is in it is drawn as if they stood that much nearer
 var glass := 1.0; var glass_o := Vector3.ZERO; var glass_f := Vector3.FORWARD; var glass_half := 0.0
 func lensed(e: Foe) -> float:

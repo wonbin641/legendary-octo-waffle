@@ -7,7 +7,7 @@ extends RefCounted
 ##   looks       four mythic weapon skins, the eclipse elimination, the obsidian HUD frame, Karnok's miniature mace (a charm);
 ##               worn in every battle of the four peoples (they change nothing of the fight)
 ##   titles      「일식을 부순 자」 (the first S), 「심연을 길들인 대마법사」 (an S on the Abyssal)
-## The party is all yours (you are one of the four, stage 6's law, (다음 버전); each by turns till then), so what the paper gives
+## The party is all yours (you are one of the four, stage 6's law, 1.101.0; each by turns till then), so what the paper gives
 ## "each of the party" is yours four times over where it is something each of them carries (a relic is his people's: another
 ## people's waits for the day you swear to it), once where it is the party's (the materials).
 

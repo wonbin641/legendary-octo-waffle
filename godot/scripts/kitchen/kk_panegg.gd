@@ -1,6 +1,6 @@
 class_name KkPanegg
 extends KkBase
-## The kitchen's egg knights (다음 버전): eight, on the counter by the hob. It comes at you behind a frying pan that turns every
+## The kitchen's egg knights (1.101.0): eight, on the counter by the hob. It comes at you behind a frying pan that turns every
 ## shot from the front, and strikes with its utensil or with the pan itself: as it strikes the pan is out of the way. From
 ## behind, or with the pan down, one hit cracks it. Fire on the pan for a moment makes it too hot to hold: it lets go of it.
 ## A blast goes round a pan. Broken it is a fried egg

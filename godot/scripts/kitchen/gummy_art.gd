@@ -1,6 +1,6 @@
 class_name GummyArt
 extends RefCounted
-## The kitchen's jelly bears (다음 버전): eight colours of see-through jelly in the shape a sweet's mould gives a bear, small
+## The kitchen's jelly bears (1.101.0): eight colours of see-through jelly in the shape a sweet's mould gives a bear, small
 ## ears, short thick arms on its belly, soles to the front. What is shot into one is seen inside it. Its paint is a jelly
 ## of its own: light goes in at its thin edges and comes out there, its middle is deeper, and it shines wet
 

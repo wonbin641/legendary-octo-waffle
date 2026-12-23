@@ -715,7 +715,7 @@ func _parts(id: String, M: Dictionary) -> void:
 		_cyl(p, 0.0155, 0.075, tube_m, 0, ys, z0, true); _cyl(p, 0.0185, 0.014, tube_m, 0, ys, z0 + 0.04, true); _cyl(p, 0.0185, 0.014, tube_m, 0, ys, z0 - 0.04, true)
 		disc.call(p, 0.015, Vector3(0, ys, z0 - 0.0375)); _box(p, 0.028, 0.0006, 0.0006, dk, 0, ys, z0 - 0.037); _box(p, 0.0006, 0.028, 0.0006, dk, 0, ys, z0 - 0.037); dot.call(p, 0.0007, Vector3(0, ys, z0 - 0.0368))
 
-## 천리안 조준경 on this gun ((다음 버전), FarArt): made the first time it is asked for (one gun alone ever carries it), where the
+## 천리안 조준경 on this gun (1.101.0, FarArt): made the first time it is asked for (one gun alone ever carries it), where the
 ## gun's optics go: low on its rail (the gun is not drawn while you look through it, so nothing has to be seen over); in the
 ## place of the sniper rifle's own scope, and of the launcher's day sight and its straps
 func _far(id: String, M: Dictionary) -> void:

@@ -1,6 +1,6 @@
 class_name KkDipbird
 extends KkBase
-## The kitchen's dipping birds (다음 버전): three, by the sink, each before its cup. Its red draught climbs its neck; when it is
+## The kitchen's dipping birds (1.101.0): three, by the sink, each before its cup. Its red draught climbs its neck; when it is
 ## up at its head it comes down on you, its neck stretching, beak first. Farther off it turns to its cup, drinks and flings the
 ## water at you. It lives on that cup: break it and the bird rocks to a stop, and everything hurts it twice
 

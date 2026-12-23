@@ -1979,7 +1979,7 @@ func _caldera(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: World, ca
 	wd.k.cd = 0.0; pl.pos = wd.pos + Vector3(0, 0, -2.0); pl.vel = Vector3.ZERO; _altar_tick(gm, en, pl, g, pr, w, cam, 1.2); var slam := float(fk.dealt.get("slam", 0.0))
 	final_check("a chain warden (the elite): heavy plates (a shot to the body does three quarters); its hook from afar, a red line on you first, drags you in to it (30); close in, the slam of its mace (55, thrown out)",
 		absf(float(wd.parts[1].mult) - Hellfolk.ARMOUR) < 1e-6 and int(hook[0]) >= 1 and absf(float(hook[1]) - Hellfolk.HOOK.dmg) < 1.0 and hook[2] and absf(slam - Hellfolk.SLAM.dmg) < 1.0, [hook, slam])
-	# ---- the alchemist's bomb: the gun solo's throwable in stage 6 (no mode has one since stage 6's law, (다음 버전): 6-B met
+	# ---- the alchemist's bomb: the gun solo's throwable in stage 6 (no mode has one since stage 6's law, 1.101.0: 6-B met
 	# here with your guns, as it was until then) ----
 	gm.rm.clear(); gm.rm = null; A.rm = null
 	all_off.call(); pr.clear(); pl.reset(0.0, -14.0, PI); pl.pos.y = Caldera.MID_Y; pl.hp = 500.0; pl.invuln = 0.0; pl.update(0.0, cam, 0.0); gm.flask_cd = 0.0
@@ -2729,7 +2729,7 @@ func _raid_fights(gm: Game, _en: Enemies, pl: Player, _g: Guns, _pr: Proj, w: Wo
 	var asleep: bool = md.demons().all(func(f): return not f.brain.get("awake", false))
 	final_check("the party: one of each people in the peoples' order (the keys 1 to 4), you the one picked on the briefing (here the dwarf), all at the camp; the demons at their posts and asleep: 15 guards (12 at the gate, 3 on the bridge's landing), 4 snipers on their pillars, the lava beast, 6 tower defenders, Karnok on the balcony, Baal on the altar; ten comebacks for the party",
 		party_ok and kinds == {"guard": 15, "sniper": 4, "beast": 1, "defender": 6, "karnok": 1, "baal": 1} and asleep and md.cp == 0 and md.revives == 10 and rm.all.size() == 32, [races, kinds, asleep])
-	# ---- falling and coming back ---- ((다음 버전): Tab put you into another of the party's shoes until stage 6's law; what a fall
+	# ---- falling and coming back ---- (1.101.0: Tab put you into another of the party's shoes until stage 6's law; what a fall
 	# for good is since then: run.gd's _law)
 	rm.ai_off = true; DW.inv = 0.0; rm.slay(DW, null); step.call(0.05)
 	var back0: bool = DW.back_t > ModeRaid.BACK - 1.0 and md.revives == 9 and md.deaths == 1
@@ -2981,7 +2981,7 @@ func _raid_fights(gm: Game, _en: Enemies, pl: Player, _g: Guns, _pr: Proj, w: Wo
 	gm.begin(13); rm = gm.rm; md = rm.mode
 	var H := md.hud()
 	var hud_ok: bool = H.party.size() == 4 and int(H.revives) == 10 and not H.get("roster", true) and not H.has("boss") and str(H.title).contains("숲속 캠프")
-	final_check("6-A's screen: the party's four at the top (no five-a-side roster), the comebacks and the clock, the section's name and what it asks of you", hud_ok, [H])   # (what it says of a fall, and the 관전 button: run.gd's _law, (다음 버전))
+	final_check("6-A's screen: the party's four at the top (no five-a-side roster), the comebacks and the clock, the section's name and what it asks of you", hud_ok, [H])   # (what it says of a fall, and the 관전 button: run.gd's _law, 1.101.0)
 	var tm := TacMap.new(); tm.game = gm; tm.cam = cam; tm.f_mono = SystemFont.new(); tm.f_bold = SystemFont.new(); tm.setup(13)
 	var rc := MapRec.new(); tm.draw(rc, Vector2(600, 600)); var lg: Array = tm.legend(true).map(func(it): return str(it[1]))
 	var a_w := TacMap.road_at(Vector2.ZERO, 600.0 / (TacMap.ROAD_W + 2.0 * TacMap.PAD), -100.0, 0.0); var a_e := TacMap.road_at(Vector2.ZERO, 600.0 / (TacMap.ROAD_W + 2.0 * TacMap.PAD), 100.0, 0.0)

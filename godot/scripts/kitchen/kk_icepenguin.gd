@@ -1,6 +1,6 @@
 class_name KkIcepenguin
 extends KkBase
-## The kitchen's ice penguins (다음 버전): ten, in two lines on top of the fridge. When one line sees you it goes, one after the
+## The kitchen's ice penguins (1.101.0): ten, in two lines on top of the fridge. When one line sees you it goes, one after the
 ## other, on their bellies over the edge and down at you, and what they slide over is ice (KitchenHaze: your feet hardly
 ## hold on it). Down, each flops onto its belly and slides at you again and again; where you stand higher or lower it leaps
 ## there. Fire melts one at once. The water gun freezes over it: bigger, tougher, twice at most

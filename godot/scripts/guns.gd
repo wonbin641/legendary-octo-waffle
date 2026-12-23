@@ -87,7 +87,7 @@ func _init() -> void:
 	for id in Weapons.all_ids(): wstate[id] = {"mag": Custom.weapon(id).mag, "reserve": Custom.weapon(id).reserve, "heat": 0.0, "hot": false, "hot_t": 0.0, "cool_t": 0.0, "smoke_t": 0.0}
 
 func w() -> Dictionary: return Custom.weapon(cur)   # the gun as you have built it (parts change its numbers)
-## the elf's scope ((다음 버전), FarScope): whether the gun in hand is the one it sits on, whether you are looking through it, by
+## the elf's scope (1.101.0, FarScope): whether the gun in hand is the one it sits on, whether you are looking through it, by
 ## how much it magnifies then (1 else), and how far a shot of that gun goes
 var lens := FarScope.new()
 func far() -> bool: return not toy and w().has("far")

@@ -13,7 +13,7 @@ const STAGES := {
 	9: {"name": "장난감 방", "enemy": "toy", "goal": 100, "unit": "개", "label": "장난감", "intro": "아이 방 전체가 싸움터 · 침대, 책상, 블록 다리, 책장 꼭대기 · 플라스틱 군인 42, 액션 피규어 22, 태엽·RC 유닛 12, 조립 블록 피규어 24"},
 	10: {"name": "은빛 경계림", "enemy": "elf", "goal": 61, "unit": "명", "label": "엘프", "intro": "서쪽 숲 경계에서 동쪽 끝 대마법사의 나선형 탑까지 · 지하 수로, 뿌리 길, 수관 다리 세 층 · 회복은 달샘에서 · 탑 꼭대기의 대마법사를 쓰러뜨리면 끝"},
 	11: {"name": "네 깃발 평원", "enemy": "realm", "goal": 0, "unit": "명", "label": "종족", "intro": "정사각형 평원의 네 모서리에 엘프·드워프·오크·악마의 상징 건물 · 고른 종족의 건물은 아군을, 나머지 셋은 적을 소환합니다 · 적 건물 셋과 남은 적을 모두 쓰러뜨리면 끝"},
-	17: {"name": "주방", "enemy": "toy", "goal": 100, "unit": "개", "label": "장난감", "intro": "부엌 전체가 싸움터 · 가스레인지 불판, 냉장고 꼭대기, 아일랜드 식탁 밑 굴, 싱크대 · 로봇 청소기가 바닥을 돎 · 불과 물로 싸우는 방: 찍찍이 과일 28, 사탕통 병정 16, 한글 자석 8, 설거지 비행접시 10, 달걀 기사 8, 젤리 곰 8, 후추통 8, 얼음 펭귄 10, 물 먹는 새 3, 그리고 식탁 위에서 잠든 압력밥솥 대왕"},   # (5-1, 1.87.0: the owner's guide; 다음 버전: its own ten kinds)
+	17: {"name": "주방", "enemy": "toy", "goal": 100, "unit": "개", "label": "장난감", "intro": "부엌 전체가 싸움터 · 가스레인지 불판, 냉장고 꼭대기, 아일랜드 식탁 밑 굴, 싱크대 · 로봇 청소기가 바닥을 돎 · 불과 물로 싸우는 방: 찍찍이 과일 28, 사탕통 병정 16, 한글 자석 8, 설거지 비행접시 10, 달걀 기사 8, 젤리 곰 8, 후추통 8, 얼음 펭귄 10, 물 먹는 새 3, 그리고 식탁 위에서 잠든 압력밥솥 대왕"},   # (5-1, 1.87.0: the owner's guide; 1.101.0: its own ten kinds)
 	19: {"name": "욕실", "enemy": "toy", "goal": 100, "unit": "개", "label": "장난감", "intro": "욕실 전체가 싸움터 · 세면대와 거울 선반, 샤워 부스와 타일 벤치, 김 오르는 욕조, 변기 벽과 세탁기 · 고무 오리 보트가 욕조를 돎 · 플라스틱 군인 44, 액션 피규어 26, 태엽·RC 유닛 16, 조립 블록 피규어 14"},   # (5-3, 1.89.0: the owner's guide)
 	20: {"name": "거실", "enemy": "toy", "goal": 100, "unit": "개", "label": "장난감", "intro": "거실 전체가 싸움터 · 해 질 녘, 괘종시계의 왈츠에 맞춰 집안의 추억이 깨어납니다 · 오뚝이 10, 깜짝 상자 8, 배틀 팽이 14, 종이학 24, 호두까기 인형 18, 꼭두각시 곡예사 8, 오르골 발레리나 5, 비눗방울 개구리 12, 그리고 일곱 시에 깨어나는 마트료시카 대모"},   # (5-3, 1.90.0: the owner's guide)
 	12: {"name": "오크", "enemy": "orc", "goal": 0, "unit": "명", "label": "오크", "intro": "준비 중"},
@@ -58,7 +58,7 @@ var boss: Enemies.Foe = null
 var boss_msg := ""
 ## stage 6's shared throwable: the alchemist's bomb. One in the hand; FLASK.cd seconds after a throw the next is ready (a rack
 ## of white jade takes FLASK.rack seconds off the wait as you pass it: ElfWood.update). For stage 6 with your guns, which nothing
-## is any more since its law ((다음 버전), Law: every stage of it is fought as one of the peoples, whose own bombs those are)
+## is any more since its law (1.101.0, Law: every stage of it is fought as one of the peoples, whose own bombs those are)
 const FLASK := {"cd": 12.0, "dmg": 240.0, "splash": 5.0, "rack": 2.0, "speed": 17.0}
 var flask_cd := 0.0; var flasks := 0   # the wait left; how many you have thrown this stage
 var stats := {"shots": 0, "hits": 0, "kills": 0, "heads": 0, "earned": 0, "time": 0.0}
@@ -153,11 +153,11 @@ func begin(stage_: int) -> void:
 	if ToyMatch.offered(stage) and ToyMatch.picked() != "sweep":   # a team mode in the toy room: its things are built with the room (only the room's yet: 1.87.0)
 		tm = ToyMatch.create(ToyMatch.picked(), Store.toy_map(stage)); tm.game = self; tm.world = world; tm.en = enemies; tm.toys = tf; tm.player = player; tm.guns = guns; tm.proj = proj; tm.fx = fx
 	world.toy_tm = tm; tf.tm = tm; proj.tm = tm; enemies.vis_r = 160.0 if tm != null else 0.0
-	if stage == Store.ST_ELF:   # a team battle on the Silverwood, or on your own as your people ((다음 버전); the four in turn from 1.30.0 till then)
+	if stage == Store.ST_ELF:   # a team battle on the Silverwood, or on your own as your people (1.101.0; the four in turn from 1.30.0 till then)
 		rm = Realm.create(Realm.picked()); rm.game = self; rm.world = world; rm.en = enemies; rm.player = player; rm.guns = guns; rm.fx = fx
 	elif stage == Store.ST_PLAIN:   # 6-2: you, one of the four peoples, against the other three's landmarks
 		rm = Realm.create("plain"); rm.game = self; rm.world = world; rm.en = enemies; rm.player = player; rm.guns = guns; rm.fx = fx
-	elif stage == Store.ST_ALTAR:   # 6-B: a team battle on the caldera (the same rules as the wood's), or on your own as your people ((다음 버전): with your guns till then)
+	elif stage == Store.ST_ALTAR:   # 6-B: a team battle on the caldera (the same rules as the wood's), or on your own as your people (1.101.0: with your guns till then)
 		rm = Realm.create(Realm.picked_altar(), true); rm.game = self; rm.world = world; rm.en = enemies; rm.player = player; rm.guns = guns; rm.fx = fx
 	elif stage == Store.ST_ROAD:   # 6-A: a party of four, one of each people, up the road to the demons' lord
 		rm = Realm.create("raid"); rm.game = self; rm.world = world; rm.en = enemies; rm.player = player; rm.guns = guns; rm.fx = fx
@@ -219,7 +219,7 @@ func begin(stage_: int) -> void:
 	Phys.update_flow(player.pos.x, player.pos.z); flow_t = 0.3
 
 ## stage 6 needs nothing the earlier stages gave (the owner's wish, 1.30.0): its battles are the peoples' own, 6-B on your
-## own too since the law ((다음 버전))
+## own too since the law (1.101.0)
 const ST6_GEAR := "스테이지 6에는 보스전에서 얻은 총이나 헬멧·방탄복·제트팩 같은 아이템이 전혀 필요 없습니다"
 static func st6_gear(_stage: int) -> String: return ST6_GEAR + " · 종족의 무기와 기술로 싸웁니다"
 
@@ -568,7 +568,7 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 	elif e.T.get("mid", false) and world.toy is ToyLiving:   # (5-3's matryoshka: the baby broken, the last of her five, 1.90.0)
 		_say(feed, [e.name + " 처치", pay, true])
 		_say(banner, [e.name + " 처치" + (" · +" + Store.won(pay) if pay > 0 else ""), "다섯 껍데기를 모두 깨뜨렸습니다", 2.6]); mid = null
-	elif e.T.get("mid", false) and world.toy is ToyKitchen:   # (5-1's pressure cooker, 다음 버전)
+	elif e.T.get("mid", false) and world.toy is ToyKitchen:   # (5-1's pressure cooker, 1.101.0)
 		_say(feed, [e.name + " 처치", pay, true])
 		_say(banner, [e.name + " 처치" + (" · +" + Store.won(pay) if pay > 0 else ""), "마지막 김까지 다 빠졌습니다", 2.6]); mid = null
 	elif e.T.get("mid", false):
@@ -682,7 +682,7 @@ func _keep_record(key: String) -> void:
 	stats.rec = key; stats.coins = conts; stats.rank = -1 if Store.no_record() else Store.rec_add(key, conts, int(stats.time))
 	stats.record = had and int(stats.rank) == 0
 
-## a stage of 6 won: one more of the run's, if it was won as the people sworn to (stage 6's law, (다음 버전): Law; not with 무적 on
+## a stage of 6 won: one more of the run's, if it was won as the people sworn to (stage 6's law, 1.101.0: Law; not with 무적 on
 ## without developer mode, which keeps no record either). For the result sheet, stats.law: {race, done, of, end: the run is done}
 func _law_win() -> void:
 	if rm == null or rm.me == null or Store.no_record() or Law.race() == "" or not Law.stages().has(stage): return

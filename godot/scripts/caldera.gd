@@ -1008,7 +1008,7 @@ func update(dt: float, p: Player) -> void:
 	if p == null or not _alone(): return
 	_you(dt, p)
 
-## you on your own on the caldera (no team battle; ModeLone, as your people since (다음 버전), with your guns till then): the lava,
+## you on your own on the caldera (no team battle; ModeLone, as your people since 1.101.0, with your guns till then): the lava,
 ## the gates and the chains are the place's own to run, as they always were for you alone
 func _alone() -> bool: return rm == null or rm.mode is ModeLone
 

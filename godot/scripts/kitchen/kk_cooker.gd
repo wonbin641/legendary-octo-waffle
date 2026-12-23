@@ -1,6 +1,6 @@
 class_name KkCooker
 extends KkBase
-## The kitchen's pressure cooker king (다음 버전), the room's middle boss: asleep on the island till you come near, hurt it or
+## The kitchen's pressure cooker king (1.101.0), the room's middle boss: asleep on the island till you come near, hurt it or
 ## have broken WAKE_KILLS toys. Whatever hits it puts its pressure up (the gauge on its belly; the HUD's), and it creeps up by
 ## itself. From half way the weight on its lid rattles, and from then on water cools it: enough, and the lid flies open on its
 ## soft heart, a few seconds worth twice as much. Left to fill, it blows: steam all round, stopped only by what you stand

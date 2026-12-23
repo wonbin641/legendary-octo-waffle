@@ -44,7 +44,7 @@ var boss_ghost := 1.0      # ...and the chunk just lost: it flashes, holds GHOST
 var boss_hold := 0.0; var boss_from := 1.0
 var boss_found := false    # the fourth shell: the real one hit once
 var boss_crack := 0.0      # a shell just broken: its gold flash, fading
-var king := KingBar.new()  # 5-1's, in the same place (다음 버전): the pressure cooker's health and gauge; boss_v and boss_up are its coming and going too
+var king := KingBar.new()  # 5-1's, in the same place (1.101.0): the pressure cooker's health and gauge; boss_v and boss_up are its coming and going too
 
 const CELLS := 10
 const LOW := 20.0          # per cent: from here down the cells are red and blink, and the sticker is on
@@ -165,7 +165,7 @@ func splash() -> void:
 		drops.push_back({"p": p, "r": _rng.randf_range(9.0, 21.0), "age": 0.0, "life": _rng.randf_range(2.6, 4.6), "v": _rng.randf_range(0.004, 0.02)})
 	if drops.size() > DROPS: drops = drops.slice(drops.size() - DROPS)
 
-## the pepper pots' pepper (5-1, 다음 버전: KitchenHaze.sneeze): "에취!" jumps out over the crosshair for a moment
+## the pepper pots' pepper (5-1, 1.101.0: KitchenHaze.sneeze): "에취!" jumps out over the crosshair for a moment
 func sneeze() -> void:
 	stickers.push_back({"kind": "word", "word": "에취!", "ang": -PI / 2.0 + _rng.randf_range(-0.25, 0.25), "dist": 74.0, "age": 0.0, "life": 0.9, "rot": _rng.randf_range(-0.12, 0.12), "col": K.INK, "r": 26.0})
 
@@ -298,7 +298,7 @@ func words(ci, s: String, x: float, y: float, fs: int, col := K.INK, align := "c
 	K.text(ci, s, x, y, fs, Color(col, a), align, maxi(3, fs / 5), Color(1, 1, 1, 0.92 * a))
 
 ## the line under the crosshair on a touch screen (a first meeting's, what to press): in as few rows as keep it off the arrows
-## and the round buttons, broken at its dots, else between words, and a little lower if that saves one (다음 버전: a meeting's
+## and the round buttons, broken at its dots, else between words, and a little lower if that saves one (1.101.0: a meeting's
 ## 40 letters ran under the things to throw on a small phone). behind: 3인칭, to the right of the crosshair, off the hero
 const LINE_FS := 13; const LINE_ROW := 16.0; const LINE_AT := 58.0
 var _line := []   # (worked out once for a line: [what it was worked out for, its rows])

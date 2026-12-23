@@ -1,6 +1,6 @@
 class_name FarArt
 extends RefCounted
-## 천리안 조준경 to look at ((다음 버전), FarScope): the elves' work, as their things of stage 6 are. A silver tube that swells in
+## 천리안 조준경 to look at (1.101.0, FarScope): the elves' work, as their things of stage 6 are. A silver tube that swells in
 ## its middle, bound there in green enamel, and opens like a flower round its front glass; two vines wind along it with their
 ## leaves; emeralds, lit from within, on its top and its side, and its glass at both ends the same green; crossing stems hold it
 ## on the gun. Made for the gun it is set on, where that gun's own optic would be (GunModels._far: on the machine gun's rail as

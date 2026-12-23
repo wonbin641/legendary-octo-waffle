@@ -1,6 +1,6 @@
 class_name KkFruit
 extends KkBase
-## The kitchen's velcro fruit (다음 버전): 28 of them, no two alike (FruitArt), the room's plain foot soldiers. They come at you
+## The kitchen's velcro fruit (1.101.0): 28 of them, no two alike (FruitArt), the room's plain foot soldiers. They come at you
 ## in hops, squash down and throw themselves at you. Shot, one comes apart at its velcro into its two halves, each hopping
 ## about on its own with one eye: unless both are broken they find each other and stick together again, and a half whose
 ## other half is gone sticks to any that fits (an apple's left on a carrot's right). A cut of the ruler goes through both

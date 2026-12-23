@@ -1,6 +1,6 @@
 class_name RaceStage
 extends Control
-## The picture on stage 6's oath ((다음 버전), LawUi): the four peoples side by side in a little world of their own, the very
+## The picture on stage 6's oath (1.101.0, LawUi): the four peoples side by side in a little world of their own, the very
 ## bodies the battles show (RaceArt.body) at their own sizes, each standing over its own button. The one looked at has come
 ## a step forward onto a ring that is lit, its people's colour rising behind it, and shows what it carries as it is picked; the
 ## others wait behind in less light. Drawn over sideways (a mouse or a finger) they turn round; a press on one picks it. Made

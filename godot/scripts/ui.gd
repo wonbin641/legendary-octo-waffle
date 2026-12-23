@@ -79,7 +79,7 @@ var mp_box: BoxContainer; var mp_map: Control; var mp_side: VBoxContainer; var m
 var do_map: Callable; var do_map_close: Callable
 var map_short := false   # a short landscape screen: the map on the left, the rest beside it
 var pa_note: Label; var pa_body: VBoxContainer
-var law_ui: LawUi = null:   # stage 6's law: its own screens ((다음 버전)), there whichever of the menus are built (the checks build a few)
+var law_ui: LawUi = null:   # stage 6's law: its own screens (1.101.0), there whichever of the menus are built (the checks build a few)
 	get:
 		if law_ui == null: law_ui = LawUi.new(self)
 		return law_ui
@@ -216,7 +216,7 @@ func show_screen(key: String) -> void:
 		"coinlog": render_coinlog()
 		"records": render_records()
 		"hero": render_hero()
-		"oath": law_ui.render()   # (stage 6's law, (다음 버전))
+		"oath": law_ui.render()   # (stage 6's law, 1.101.0)
 		"boon": law_ui.render_boon()
 		"pause": render_pause()
 		"brief": _brief_gear()   # (back from the layout or the shop: the guns to deploy with, the kit, whether 출동 can be pressed)
@@ -925,7 +925,7 @@ func _stage_press(s: int) -> void:
 ## there is nothing to fight with, the briefing stays up to say so
 func start_now(s: int) -> void:
 	if not Store.stage_open(s) or not BUILT.has(s): return
-	if law_ui.asks(s, start_now.bind(s)): return   # (stage 6: a people is chosen first, (다음 버전))
+	if law_ui.asks(s, start_now.bind(s)): return   # (stage 6: a people is chosen first, 1.101.0)
 	_brief(s); _deploy()
 
 ## a finger (or the mouse) drawn sideways over the board turns its page (more than 40 points); one that moved sideways at all picks no
@@ -1276,7 +1276,7 @@ func _to_brief() -> void:
 ## and the back button goes to the menu, as from the results' 다시 하기; 1.76.1, the review's E-1: from the menu's 출동 the game
 ## stayed in the menu's state, the music silent and Android's back going to the 초기화면)
 func _brief(s: int) -> void:
-	if law_ui.asks(s, _brief.bind(s)): return   # (stage 6: a people is chosen first, (다음 버전))
+	if law_ui.asks(s, _brief.bind(s)): return   # (stage 6: a people is chosen first, 1.101.0)
 	if do_again.is_valid(): do_again.call(s)
 	else: open_brief(s)
 
@@ -1664,7 +1664,7 @@ func render_custom() -> void:
 	if not ids.has(cu_gun): cu_gun = "pistol"
 	var names: Array = ids.map(func(id): return Weapons.LIST[id].name + " " + Weapons.LIST[id].model)
 	cu_body.add_child(_option(names, ids.find(cu_gun), func(ix: int) -> void: cu_gun = ids[ix]; render_custom()))
-	law_ui.scope_row(cu_body)   # (천리안 조준경, once it is yours: LawUi, (다음 버전))
+	law_ui.scope_row(cu_body)   # (천리안 조준경, once it is yours: LawUi, 1.101.0)
 	var set := Custom.setup(cu_gun)
 	for slot in Custom.SLOTS:
 		var P: Dictionary = Custom.PARTS[slot]; var fit: Array = P.list.filter(func(p): return Custom.fits(cu_gun, slot, p.id))
@@ -2008,7 +2008,7 @@ func render_hero() -> void:
 	clear(hero_two); hero_pic.calm = calm; _layout_hero()
 	_two_row(hero_two, "주인공", HEROES, str(Store.settings.get("hero", "man")), func(v) -> void: set_hero(str(v)))
 	_two_row(hero_two, "시점", VIEWS, bool(Store.settings.get("view3", false)), func(v) -> void: set_view(bool(v)))
-	law_ui.gift_rows(hero_two)   # (what stage 6's law left them, (다음 버전))
+	law_ui.gift_rows(hero_two)   # (what stage 6's law left them, 1.101.0)
 	hero_two.add_child(lbl(view_note() + " · 그림을 옆으로 끌면 돌려 볼 수 있습니다", f_body, 12, STEEL, true))
 	hero_pic.open(str(Store.settings.get("hero", "man")))
 ## their picture over the buttons, as tall as those leave; on a low screen (a phone's) beside them, in a wider window
@@ -2102,7 +2102,7 @@ func _danger(b: Button, on: bool) -> void:
 		var sb := (b.get_theme_stylebox(st) as StyleBoxFlat).duplicate() as StyleBoxFlat
 		sb.bg_color = (ALARM if st == "normal" else ALARM.lightened(0.15)) if on else (SODIUM if st == "normal" else SODIUM.lightened(0.15)); b.add_theme_stylebox_override(st, sb)
 
-## a question another screen asks ((다음 버전), LawUi): {head, title, text, ok, no, danger, then: what the answer does}; as with
+## a question another screen asks (1.101.0, LawUi): {head, title, text, ok, no, danger, then: what the answer does}; as with
 ## the reset, the first key answers no
 var dlg_ask := {}
 func ask(q: Dictionary) -> void: dlg_ask = q; open_dialog("ask")
@@ -2947,7 +2947,7 @@ func _account_changed(what: String) -> void:
 # ================= the briefing =================
 func _build_brief() -> void:
 	var s := sheet("brief", "작전 브리핑 · 위에서 본 지도", "스테이지 1", 760.0); br_body = s[1]; br_code = s[0].get_meta("code")
-	br_title = lbl("", f_title, 36, INK, true); br_body.add_child(br_title)   # (wrapped, (다음 버전): 6-A's long one pushed the window off a narrow screen)
+	br_title = lbl("", f_title, 36, INK, true); br_body.add_child(br_title)   # (wrapped, 1.101.0: 6-A's long one pushed the window off a narrow screen)
 	br_box = BoxContainer.new(); br_box.vertical = true; br_box.add_theme_constant_override("separation", 14); br_body.add_child(br_box)
 	br_map = Control.new(); br_map.custom_minimum_size = Vector2(260, 260); br_map.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; br_box.add_child(br_map)
 	br_map.draw.connect(func() -> void: tac.draw(br_map, br_map.size))
@@ -2992,7 +2992,7 @@ func _brief_god() -> void:
 	var where := "이긴 난이도라" if raid else ("이 종족으로 깬 판이라" if plain else ("이긴 모드라" if (game.tm != null or game.team_rm() != null) else "깬 스테이지라"))
 	br_god_note.text = where + " 개발자 모드가 아니어도 무적을 켤 수 있습니다 · 무적을 켠 판은 " + ("등급 기록과 토벌 보상을 남기지 않습니다" if raid else
 		("최고 기록을 남기지 않습니다" if (game.tm != null or game.team_rm() != null) else "최고 기록을 남기지 않고, 보물상자도 새 총을 주지 않습니다"))
-	if Law.race() != "" and Law.left().has(sel): br_god_note.text += " · 법칙의 진행에도 넣지 않습니다"   # (stage 6's law, (다음 버전): Game._law_win)
+	if Law.race() != "" and Law.left().has(sel): br_god_note.text += " · 법칙의 진행에도 넣지 않습니다"   # (stage 6's law, 1.101.0: Game._law_win)
 
 ## a button that is a picture: `paint` draws it (it is handed the button), a press calls `cb`
 func _pack(min_size: Vector2, paint: Callable, cb: Callable = Callable()) -> Button:
@@ -3039,7 +3039,7 @@ func _pick_mode(k: String) -> void:
 	Store.settings.toyMode = k; Store.persist_settings(); Snd.play("toy_rip"); _torn = k; open_brief(sel)
 
 func _brief_gear() -> void:
-	if Store.realm(sel) != "":   # (stage 6: your people's own arms, not the layout; on your own too since (다음 버전))
+	if Store.realm(sel) != "":   # (stage 6: your people's own arms, not the layout; on your own too since 1.101.0)
 		var R: Dictionary = Races.R[Realm.picked_race()]
 		br_gear.text = "%s · %s · 룬 단검 · 연금술 폭탄\n좌클릭 공격 · 우클릭 특수 · Shift 이동기 · Q(또는 G) 폭탄 · V 단검 · F 튕겨내기 · X 비전 비기 · B 룬 제단(%s)" % [str(R.name), str(R.weapon), "준비 시간이나 우리 건물 곁" if sel == Store.ST_PLAIN else ("캠프와 탑 꼭대기의 제단 곁" if sel == Store.ST_ROAD else "준비 시간")]
 		if sel == Store.ST_ROAD: br_gear.text = "%s 출전 · 나머지 세 종족은 인공지능 동료\n" % Races.josa(str(R.name), "으로") + br_gear.text.get_slice("\n", 1)
@@ -3135,7 +3135,7 @@ func _realm_buttons(modes := true) -> void:
 func _realm_rows(box: VBoxContainer, row: Callable) -> void:
 	var race := Realm.picked_race(); var bomb := Realm.picked_bomb()
 	row.call("종족", Races.ORDER.map(func(r): return [r, Races.R[r].name]), race, func(r: String) -> void: _pick_setting("realmRace", r))
-	law_ui.bind_row(box)   # (stage 6's law: the people sworn to alone, (다음 버전))
+	law_ui.bind_row(box)   # (stage 6's law: the people sworn to alone, 1.101.0)
 	var R: Dictionary = Races.R[race]
 	var alone: bool = (Realm.picked() if sel == Store.ST_ELF else (Realm.picked_altar() if sel == Store.ST_ALTAR else "")) == "solo"   # (on your own a warrior's health is its own)
 	box.add_child(lbl("%s · 체력 %d · 이동 %.1f m/s · 교전 거리 %s\n무기 %s · 패시브 %s · 이동기 %s · 비전 비기 %s" % [str(R.role), int(ModeLone.HP[race] if alone else R.hp), float(R.speed), str(R.range), str(R.weapon), str(R.passive), str(R.skill), str(R.ult)], f_body, 12, INK, true))
@@ -3154,7 +3154,7 @@ func _realm_rows(box: VBoxContainer, row: Callable) -> void:
 			b.disabled = not open; b.set_meta("pick", k); f.add_child(b)
 		box.add_child(lbl(ModeRaid.diff_line(dk), f_body, 12, INK, true))
 
-## stage 6-B's choices on the briefing: on your own as your people (with your guns until the law came, (다음 버전)), or one of the
+## stage 6-B's choices on the briefing: on your own as your people (with your guns until the law came, 1.101.0), or one of the
 ## battles on the caldera (the same rules as 6-1's and 6-2's: your people and your bomb picked as there)
 const ALTAR_MODES := [["solo", "단독 모드"], ["sanctum", "성소 각인전 (5:5)"], ["siege", "비전 핵 공성전 (5:5)"], ["plain", "건물 소환전"]]
 func _altar_buttons() -> void:
@@ -3208,7 +3208,7 @@ func render_altar() -> void:
 	if rm.mode is ModePlain:   # (6-2 and the caldera's 건물 소환전: the people picked on the briefing is your landmark's, and its record and
 		# first win's are kept for it; changed here, a win as an elf went down as the orcs', 1.76.1, the review's C-3)
 		al_body.add_child(lbl("출전한 종족 · %s (%s) · 우리 건물이 이 종족의 것이라 브리핑에서만 고릅니다" % [str(Races.R[f.race].name), str(Races.R[f.race].weapon)], f_body, 13, INK, true))
-	elif Law.race() != "":   # (stage 6's law: the people sworn to, whatever the battle, (다음 버전))
+	elif Law.race() != "":   # (stage 6's law: the people sworn to, whatever the battle, 1.101.0)
 		al_body.add_child(lbl("고른 종족 · %s (%s) · 스테이지 6의 법칙이라 끝까지 바꾸지 못합니다" % [str(Races.R[f.race].name), str(Races.R[f.race].weapon)], f_body, 13, INK, true))
 	elif not (rm.mode is ModeRaid):   # (6-A's party is one of each people: each keeps his own)
 		row.call("종족 (다른 종족의 각인은 값을 돌려받습니다)", Races.ORDER.map(func(r): return [r, Races.R[r].name]), [f.race], func(r) -> void:
@@ -3462,7 +3462,7 @@ func show_result(kind: String) -> void:
 		(ov.loot as Label).text = "토벌 보상 · " + " · ".join(PackedStringArray(game.spoils.map(func(r): return RaidLoot.line(r)))) + "\n보관 중 · " + " · ".join(PackedStringArray(have)) + " · 명성 주화 %d · 연금술 공방에서 연성과 외형" % int(d.coins)
 	if clear_ and Weapons.LIST.has(str(st.get("prize", ""))):   # a boss's chest gave you a new gun: said first
 		var PW: Dictionary = Weapons.LIST[str(st.prize)]; ov.best_head = "보물상자 · 새 총 %s %s 획득 · " % [PW.model, PW.name] + str(ov.best_head)
-	var law: Dictionary = st.get("law", {}) if clear_ else {}; law_ui.on_result(law)   # (stage 6's law: how far its run is, a line of its own there only when it has something to say, (다음 버전))
+	var law: Dictionary = st.get("law", {}) if clear_ else {}; law_ui.on_result(law)   # (stage 6's law: how far its run is, a line of its own there only when it has something to say, 1.101.0)
 	ov.clear = clear_; _over_recs(); _layout_over()
 	back_stack.clear(); show_screen("over")   # (which writes the bag on the last line: _over_money)
 	if bool(law.get("end", false)): law_ui.boon(str(law.race))   # (the last of the run's stages: what it leaves, over this)

@@ -343,7 +343,7 @@ func _raid(ci, s: Vector2, c: Vector2, rm: Realm, H: Dictionary, x0: float, y0: 
 		h._t(ci, ft, "종말의 일식 %.1f" % maxf(0.0, e), c.x, y0 + hh + 12, 26, Color(1.0, 0.3, 0.2, a), "center")
 		ci.draw_rect(Rect2(c.x - 140, y0 + hh + 48, 280, 6), Color(1, 1, 1, 0.12)); ci.draw_rect(Rect2(c.x - 140, y0 + hh + 48, 280.0 * clampf(e / float(H.get("eclipse_max", Fiends.BAAL.eclipse_t)), 0.0, 1.0), 6), RED)
 
-## on your own ((다음 버전): ModeLone), the top: the boss's bar once he is awake (or the place's name and your people), how many
+## on your own (1.101.0: ModeLone), the top: the boss's bar once he is awake (or the place's name and your people), how many
 ## of them are left under it; your warriors to its left, all of the people you swore to: the fallen crossed out, the one you
 ## are lit and edged white with its health under it, the ones still to come whole; the warriors left and the clock to its
 ## right. A touch screen has its pause and map buttons there: a small square for each warrior and the clock in the panel's

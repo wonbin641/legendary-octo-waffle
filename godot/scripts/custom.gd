@@ -55,7 +55,7 @@ static func fits(id: String, slot: String, pid: String) -> bool:
 	return true
 
 ## the gun as you have built it: {sight, muzzle, under, paint}; its sight "far" with the elf's scope on it for good, whatever
-## was there before ((다음 버전), Law.scope_gun; FarScope). `built` is what the save keeps, without that
+## was there before (1.101.0, Law.scope_gun; FarScope). `built` is what the save keeps, without that
 static func setup(id: String) -> Dictionary:
 	var s := built(id)
 	if Law.scope_gun() == id: s.sight = "far"

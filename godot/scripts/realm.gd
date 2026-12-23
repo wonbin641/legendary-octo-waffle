@@ -86,7 +86,7 @@ var log_on := false; var log: Array = []   # the checks read what happened: [wha
 
 static func create(k: String, caldera := false) -> Realm:
 	var rm := Realm.new(); rm.key = k
-	if k == "solo": var L := ModeLone.new(); L.hell = caldera; rm.mode = L   # (on your own, as your people: 6-1's elves or 6-B's demons, (다음 버전); which, known before its start: the briefing and the record ask)
+	if k == "solo": var L := ModeLone.new(); L.hell = caldera; rm.mode = L   # (on your own, as your people: 6-1's elves or 6-B's demons, 1.101.0; which, known before its start: the briefing and the record ask)
 	elif caldera: rm.mode = ModeSiegeCaldera.new() if k == "siege" else (ModePlainCaldera.new() if k == "plain" else ModeSanctumCaldera.new())   # (6-B: the same rules on the caldera)
 	else: rm.mode = ModeSiege.new() if k == "siege" else (ModePlain.new() if k == "plain" else (ModeRaid.new() if k == "raid" else ModeSanctum.new()))
 	rm.mode.rm = rm; rm.mode.key = k
@@ -98,13 +98,13 @@ static func picked() -> String:
 	var k := str(Store.settings.get("realmMode", "solo"))
 	return k if MODES.has(k) else "solo"
 
-## the battle stage 6-B is set to play: alone as your people (solo; with your guns until the law, (다음 버전)), or one of the team battles on the caldera
+## the battle stage 6-B is set to play: alone as your people (solo; with your guns until the law, 1.101.0), or one of the team battles on the caldera
 const ALTAR_MODES := ["solo", "sanctum", "siege", "plain"]
 static func picked_altar() -> String:
 	var k := str(Store.settings.get("altarMode", "solo"))
 	return k if ALTAR_MODES.has(k) else "solo"
 
-## the people you take the field as: the one you swore to (stage 6's law, (다음 버전): Law), in every stage of 6 and every mode of
+## the people you take the field as: the one you swore to (stage 6's law, 1.101.0: Law), in every stage of 6 and every mode of
 ## it; the setting only while no run is on (the checks; a player is asked to swear before the first sortie)
 static func picked_race() -> String:
 	if Law.race() != "": return Law.race()
@@ -415,7 +415,7 @@ func astray(f: Fighter) -> void:
 
 ## you take over another of your side: the one you were goes on by himself, seen again, and you see through the other's eyes
 ## from where he stands, as he is (his health, his weapon, Shift, the bombs, the gauge). (6-A's Tab till stage 6's law,
-## (다음 버전): since it you stay the people you swore to, and the checks alone call it)
+## (1.101.0): since it you stay the people you swore to, and the checks alone call it)
 func switch_me(to: Fighter) -> bool:
 	if to == null or to == me or not to.alive or me == null or to.team != me.team or to.brain.has("mon"): return false
 	var old := me

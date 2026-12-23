@@ -1,6 +1,6 @@
 class_name KitchenShots
 extends RefCounted
-## The kitchen's toys' shots (다음 버전): a candy dispenser's candies, a saucer's peas, the word 불's fireballs, the cooker's rice
+## The kitchen's toys' shots (1.101.0): a candy dispenser's candies, a saucer's peas, the word 불's fireballs, the cooker's rice
 ## balls, what a jelly bear spits back and the drops a dipping bird splashes. As the living room's (LivingShots): each flies
 ## slow enough to watch and to step out of, is a mesh made once and kept in a pool (none made or freed in a fight), hits you
 ## once, is stopped by the room's walls and furniture, and goes with the fight

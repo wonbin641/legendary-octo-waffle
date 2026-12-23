@@ -1,6 +1,6 @@
 class_name FarScope
 extends RefCounted
-## The elf's gift to the 주인공 ((다음 버전), Law.REWARD; the owner's, C-ㄷ-1: "무한사거리와무한줌을가진 조준경. 마우스휠로
+## The elf's gift to the 주인공 (1.101.0, Law.REWARD; the owner's, C-ㄷ-1: "무한사거리와무한줌을가진 조준경. 마우스휠로
 ## 확대가능"): 천리안 조준경. It sits on one gun of yours for good (Law.mount; Custom.weapon says "far" of that gun) and does its
 ## work while you look through it (the aim held, the gun up at the eye); from the hip the gun is as it was.
 ##   the reach has no end   a shot goes on till it meets something (REACH: past every stage's farthest corner) and strikes there

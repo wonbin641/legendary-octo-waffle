@@ -1,6 +1,6 @@
 class_name KkPepper
 extends KkBase
-## The kitchen's pepper pots (다음 버전): eight, on the table and the floor. One tips up and shakes its pepper out at where you
+## The kitchen's pepper pots (1.101.0): eight, on the table and the floor. One tips up and shakes its pepper out at where you
 ## stand: a cloud that hangs there, and in it you sneeze and your aim jumps (KitchenHaze). Fire in a cloud sets it off, on
 ## whoever stands in it: yours to use when they crowd round. Its pepper gets up its own nose too: after three clouds it
 ## sneezes itself off its feet and sits there dizzy. Water clogs its holes. Broken, what was in it hangs where it stood

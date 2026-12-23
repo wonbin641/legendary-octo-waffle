@@ -39,7 +39,7 @@ const KINDS := {
 	8: [["cat", "ff7a3a", "치타 · 호랑이 · 숫사자"], ["big", "ffc061", "물소 · 하마 · 코뿔소 · 기린 · 코끼리"], ["prey", "f0ede4", "얼룩말"], ["gorilla", "c58bff", "고릴라 졸개"], ["tame", "5ed6b0", "길들인 동물"]],
 	7: [["cat", "ff7a3a", "치타 · 호랑이 · 숫사자"], ["big", "ffc061", "물소 · 하마 · 코뿔소 · 기린 · 코끼리"], ["prey", "f0ede4", "얼룩말"], ["gorilla", "c58bff", "로랜드고릴라"], ["tame", "5ed6b0", "길들인 동물"]],
 	9: [["soldier", "7fc96b", "플라스틱 군인"], ["figure", "ff7a3a", "액션 피규어"], ["rc", "4f8cff", "태엽·RC 유닛"], ["brick", "ffd23a", "조립 블록 피규어"]],
-	# (다음 버전) the kitchen's ten, none of the four either
+	# (1.101.0) the kitchen's ten, none of the four either
 	17: [["fruit", "ff9a4a", "찍찍이 과일"], ["candybox", "ff6fc0", "사탕통 병정"], ["hangul", "ffd23a", "한글 자석"], ["mugsaucer", "6fa8ff", "설거지 비행접시"], ["panegg", "fff1c0", "달걀 기사"],
 		["gummy", "8be04e", "젤리 곰"], ["pepper", "c08f62", "재채기 후추통"], ["icepenguin", "62f0ea", "얼음 펭귄"], ["dipbird", "b98bff", "물 먹는 새"], ["cooker", "ff5260", "압력밥솥 대왕"]],
 	19: [["soldier", "7fc96b", "플라스틱 군인"], ["figure", "ff7a3a", "액션 피규어"], ["rc", "4f8cff", "태엽·RC 유닛"], ["brick", "ffd23a", "조립 블록 피규어"]],
@@ -66,7 +66,7 @@ var H := 68.0; var CX := 0.0; var CZ := 0.0
 
 static func _colors() -> Dictionary:
 	if COLOR.is_empty():
-		for st in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 16, 17, 20]:   # (17: the kitchen's ten, 다음 버전; 20: the living room's nine, 1.90.0)
+		for st in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 16, 17, 20]:   # (17: the kitchen's ten, 1.101.0; 20: the living room's nine, 1.90.0)
 			for k: Array in KINDS[st]: COLOR[k[0]] = Color(str(k[1]))
 	return COLOR
 
@@ -324,7 +324,7 @@ func draw(ci, size: Vector2) -> void:
 			var col := enemy_color(e)
 			if e.toy and game.enemies.toys != null and game.enemies.toys.camo(e): col.a = 0.45   # a soldier gone still: fainter
 			if e.toy and stage == Store.ST_TOY_LIVING and LivingFoes.owns(e.type): living_pin(ci, e.type, ep, rr, col, u)   # (5-3's nine, 1.90.0: each a pin of its own shape round its dot)
-			if e.toy and stage == Store.ST_TOY_KITCHEN and KitchenFoes.owns(e.type): kitchen_pin(ci, e.type, ep, rr, col, u)   # (5-1's ten, 다음 버전)
+			if e.toy and stage == Store.ST_TOY_KITCHEN and KitchenFoes.owns(e.type): kitchen_pin(ci, e.type, ep, rr, col, u)   # (5-1's ten, 1.101.0)
 			ci.draw_circle(ep, rr, col)
 			if e.alert or e.angry: ci.draw_arc(ep, rr + 2.0 * u, 0, TAU, 24, Color.WHITE, 1.2 * u)
 	if Store.is_toy(stage) and game.tm != null:   # stage 5's team modes: the mode's own marks, and our blue soldiers
@@ -472,7 +472,7 @@ static func living_pin(ci, type: String, p: Vector2, r: float, col: Color, u: fl
 		ci.draw_colored_polygon(q, fill); var e := q.duplicate(); e.push_back(q[0]); ci.draw_polyline(e, ink, w)
 	if type == "nutcracker": ci.draw_line(p + Vector2(-1.0, -1.0) * r, p + Vector2(1.0, -1.0) * r, ink, w)   # (his hat's brim)
 
-## stage 5-1's ten, each a pin of its own shape as 5-3's (다음 버전), under the dot every foe is on a map: the fruit's leaf, the
+## stage 5-1's ten, each a pin of its own shape as 5-3's (1.101.0), under the dot every foe is on a map: the fruit's leaf, the
 ## candy dispenser's tall case, the magnets' ㄱ, the saucer's wide plate, the pan's handle, the bear's two ears, the pepper
 ## pot's skirt, the penguin's block of ice, the dipping bird's top hat, the king's crown
 static func kitchen_pin(ci, type: String, p: Vector2, r: float, col: Color, u: float) -> void:
@@ -878,7 +878,7 @@ func legend(live: bool) -> Array:
 		out.push_back(["en", "룬 제단 · 축복의 마법진", Color("8ff7ea"), ""]); out.push_back(["cr", "보급 상자", Color("e0b050"), ""]); out.push_back(["al", "붉은 선 · 아직 닫힌 봉인", Color("ff3a4a"), ""])
 		out.push_back(["en", "냉각진 · 화상 해제", Color(0.42, 0.85, 1.0), ""]); out.push_back(["al", "중력진 · 위로 솟구침", Color("b04aff"), ""])
 		return out
-	if stage == Store.ST_TOY_KITCHEN and (game == null or game.tm == null): pass   # (5-1, 다음 버전: its ten kinds need the room beside a low phone's map; the place's name is by its mark on the map itself)
+	if stage == Store.ST_TOY_KITCHEN and (game == null or game.tm == null): pass   # (5-1, 1.101.0: its ten kinds need the room beside a low phone's map; the place's name is by its mark on the map itself)
 	elif not ((stage == Store.ST_ELF or stage == Store.ST_PLAIN) and game != null and game.team_rm() != null): out.push_back(["lz", lz, SODIUM, "" if (Store.is_toy(stage) or stage == Store.ST_ELF) else _lz_letter(lab)])   # (a realm battle has no one place to start)
 	if (stage == Store.ST_ELF or stage == Store.ST_PLAIN) and game != null and game.team_rm() != null:   # a realm battle: the two sides and the match's marks
 		out.push_back(["en", "우리 편", Color("5f9cff"), ""]); out.push_back(["en", "적", Color("ff5260"), ""])
@@ -893,7 +893,7 @@ func legend(live: bool) -> Array:
 		if not toy_track().is_empty(): out.push_back(["rail", "장난감 기차 · 선로", RAIL, ""])
 		out.push_back(["cr", "나무 상자", Color("a7804e"), ""])
 		return out
-	var pins := stage in [Store.ST_TOY_LIVING, Store.ST_TOY_KITCHEN]   # (5-3's nine: each its own pin, as on the map, 1.90.0; 5-1's ten, 다음 버전)
+	var pins := stage in [Store.ST_TOY_LIVING, Store.ST_TOY_KITCHEN]   # (5-3's nine: each its own pin, as on the map, 1.90.0; 5-1's ten, 1.101.0)
 	for kd: Array in _kinds(): out.push_back(["pin" if pins else "en", kd[2], Color(str(kd[1])), str(kd[0]) if pins else ""])
 	if not toy_track().is_empty() and stage == Store.ST_TOY_LIVING: out.push_back(["ship", "장난감 비행선 · 올라타면 함께 돎", Color(str(THEME[stage].wall)), ""])
 	elif not toy_track().is_empty() and stage == Store.ST_TOY_KITCHEN: out.push_back(["en", "로봇 청소기 · 올라타면 함께 돎", VACUUM, ""])

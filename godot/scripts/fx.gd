@@ -603,7 +603,7 @@ func _dot(m: int, p: Vector3, w: float, c: Color) -> void:
 ## how wide n pixels are at p, about
 func _px(p: Vector3, n: float) -> float:
 	return _eye.distance_to(p) * PX * n / glass
-var glass := 1.0   # by how much the elf's scope magnifies while you look through it ((다음 버전), FarScope)
+var glass := 1.0   # by how much the elf's scope magnifies while you look through it (1.101.0, FarScope)
 
 static var _bidx := PackedInt32Array()
 func _show_bursts(mi: MeshInstance3D, m: int) -> void:

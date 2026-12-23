@@ -14,11 +14,14 @@ extends Node
 ## the textures painted once and kept, which take random numbers only the first time) shifted the seeded numbers, so a
 ## change to one stage turned the fights after it out otherwise.
 ## Run: godot --headless --path godot res://tests/fight.tscn   (one piece: ... res://tests/fight.tscn -- --one="fight 5")
+## Its final checks (run 50 times or more and never failed: final_check, 1.101.0) are told only by the final test, which runs only when
+## the owner says "최종 테스트 돌려" or with the full tests of a version whose middle number is a multiple of 30: the same command with
+## res://tests/final/final_fight.tscn, which plays only the pieces that have one (FINAL_PIECES; final/README.md)
 
 # the least each fight must come to (about half what the bot does now: a fight that kills next to nothing fails), and the
 # moments a stage is built round that it must reach: bitten and an antidote injected, a cage opening, the siege. The ship's
 # doors and key lie past where the bot falls (about 14 s in, at the start passage), so stage 4 counts its kills only. 5-1's
-# kitchen (17; its own ten kinds, 다음 버전, as hard as the old room's toys were there: the owner's "어" to "주방을 예전만큼
+# kitchen (17; its own ten kinds, 1.101.0, as hard as the old room's toys were there: the owner's "어" to "주방을 예전만큼
 # 어렵게 올릴까요?"): over ten seeds (7017 to 7026) the bot killed 9 to 21 (10 on its own, 7017) before it fell, 24 to 46 s in:
 # 4 at least. (With the old room's toys, 1.99.1, 4 to 16 before it fell, 16 to 47 s in.) 5-2's bathroom (19, 1.89.0; 5-3 till the yard, 18, went in 1.92.0): over ten seeds (7019 to 7028) it killed 6 to 11 (7 on its own, 7019) before it fell, 16 to 34 s in:
 # 3 at least. 5-3's living room (20, 1.90.0; 5-4 till 1.92.0): over ten seeds (7020 to 7029) it never fell in its 80 s. Its toys strike up
@@ -38,12 +41,21 @@ var main
 var ledger = preload("res://tests/ledger.gd").new("fight")
 var keys := {}   # keycode -> held
 
+## the final test's (final/final_fight.gd sets it, 1.101.0): then the final checks are told and the everyday ones not
+var final_mode := false
 func check(name: String, ok: bool, info = "") -> void:
+	if not final_mode: _tell(name, ok, info)
+## a final check (it ran 50 times or more and never failed): told in the final test only
+func final_check(name: String, ok: bool, info = "") -> void:
+	if final_mode: _tell(name, ok, info)
+	else: left += 1
+func _tell(name: String, ok: bool, info = "") -> void:
 	print(("ok   " if ok else "FAIL ") + name + ((" " + str(info)) if str(info) != "" else ""))
 	told += 1
 	if not ok: fails += 1
 	ledger.note(name, ok)
 var told := 0   # the checks told in this game
+var left := 0   # the final checks the everyday test passed over in it: a piece with none but such is still played, for what it may hear
 
 ## the engine's log, heard while the game plays (tests/watch.gd; 1.76.1, the code review's G-1): each piece's game hears its
 ## own and says at its end whether an error came that no check expected (a fight cut off half way by a script error said
@@ -55,11 +67,12 @@ func _harness(name: String, ok: bool, info = "") -> void:
 	if not ok: fails += 1
 
 # the pieces, each played in a game of its own: a fight in each stage (9: stage 5, the toy room, in its first mode; 10:
-# stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, (다음 버전); the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
+# stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, 1.101.0; the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
 # shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
 	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law"]
+const FINAL_PIECES := ["flame", "sling"]   # those with a final check in them (final_check): all that the final test plays
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
 # each in a game of its own (1.11.0), most fights pass on all ten (1-2: 7, stage 2: 8, 3-1: 9, 6-2's dwarf: 8), the toy
@@ -105,10 +118,10 @@ func _ready() -> void:
 		"view3": _view3(w[1])
 		"sink": _sink()
 		"law": _law_run()
-		_: check("a piece called " + one, false)
-	var v: Array = watch.verdicts(told)
-	_harness("the piece \"%s\" heard no script error and no engine error that a check did not expect, and told its checks" % one, v[0][1] and v[1][1], "%s; %d checks told" % [watch.said(), told])
-	ledger.save()
+		_: _tell("a piece called " + one, false)
+	var v: Array = watch.verdicts(told + left)
+	_harness("the piece \"%s\" heard no script error and no engine error that a check did not expect, and told its checks" % one, v[0][1] and v[1][1], "%s; %d checks told%s" % [watch.said(), told, ", %d left to the final test" % left if left > 0 else ""])
+	ledger.save(final_mode)
 	get_tree().quit(1 if fails > 0 else 0)
 
 ## every piece, a few games at once (one fewer than the computer's cores, at most four), their lines in the pieces' order
@@ -119,7 +132,7 @@ func _all() -> void:
 	var jobs := clampi(OS.get_processor_count() - 1, 1, 4); var th: Array[Thread] = []
 	for j in jobs: var t := Thread.new(); t.start(_worker); th.push_back(t)
 	for t in th: t.wait_to_finish()
-	for p: String in PIECES:
+	for p: String in _pieces():
 		var r: Array = _out[p]; var code: int = r[0]; var lines := 0; var failed := 0
 		for line: String in str(r[1]).split("\n"):
 			if ledger.take(line): continue
@@ -128,19 +141,20 @@ func _all() -> void:
 				if line.begins_with("FAIL "): failed += 1
 		fails += failed
 		if lines == 0 or (code != 0 and failed == 0):   # (its game stopped before it said how it went)
-			check("the piece \"%s\" played to its end in its own game (exit %d)" % [p, code], false, str(r[1]).right(600))
+			_tell("the piece \"%s\" played to its end in its own game (exit %d)" % [p, code], false, str(r[1]).right(600))
 	_harness("the run heard no script error and no engine error (its pieces' games each heard their own)", watch.clean(), watch.said())
-	ledger.save()
+	ledger.save(final_mode)
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
 
+func _pieces() -> Array: return FINAL_PIECES if final_mode else PIECES
 func _worker() -> void:
-	var exe := OS.get_executable_path(); var dir := ProjectSettings.globalize_path("res://")
+	var exe := OS.get_executable_path(); var dir := ProjectSettings.globalize_path("res://"); var L := _pieces(); var at := "res://tests/final/final_fight.tscn" if final_mode else "res://tests/fight.tscn"
 	while true:
 		_lock.lock(); var i := _next; _next += 1; _lock.unlock()
-		if i >= PIECES.size(): return
-		var out := []; var code := OS.execute(exe, ["--headless", "--path", dir, "res://tests/fight.tscn", "--", "--one=" + str(PIECES[i]), "--relay"], out, true)
-		_lock.lock(); _out[PIECES[i]] = [code, "\n".join(out)]; _lock.unlock()
+		if i >= L.size(): return
+		var out := []; var code := OS.execute(exe, ["--headless", "--path", dir, at, "--", "--one=" + str(L[i]), "--relay"], out, true)
+		_lock.lock(); _out[L[i]] = [code, "\n".join(out)]; _lock.unlock()
 
 # ---- the hands: walking keys through Input (as the keyboard would; the game reads them each frame), the other keys and the
 # mouse through the game's own input handler ----
@@ -388,7 +402,7 @@ func _raid(race: String, secs: float) -> void:
 		ok, {"seconds": snappedf(ticks * DT, 0.1), "sealed": sealed, "bosses": bosses, "cards": cards, "skill": n.get("skill", 0), "bomb": n.get("bomb", 0), "ult": n.get("ult", 0), "parry": n.get("parry", 0), "state": md.state(), "spoils": (main.game.spoils as Array).map(func(r): return RaidLoot.line(r))})
 	main.command("menu")
 
-## 6-A's keys through the game's own input. Stage 6's law ((다음 버전)): you are the one of the party you swore to be, and Tab and
+## 6-A's keys through the game's own input. Stage 6's law (1.101.0): you are the one of the party you swore to be, and Tab and
 ## 1 to 4 (into the next of the party, into that one, until it) do nothing while you stand; B at the camp's altar. Down for good
 ## they look on: Tab the next still standing, 1 to 4 that one, the camera with him, and he goes on by himself
 func _raid_keys() -> void:
@@ -421,7 +435,7 @@ func _raid_keys() -> void:
 		on.all(func(q): return q), on)
 	main.command("menu")
 
-## on your own in stage 6 through the game's own keys (단독 모드, stage 6's law, (다음 버전)): the people picked, one of its
+## on your own in stage 6 through the game's own keys (단독 모드, stage 6's law, 1.101.0): the people picked, one of its
 ## warriors with that people's health; Tab and 1 to 4, which changed it for another in the swap mode (1.30.0), do nothing; no rune
 ## altar to B; struck down, the next warrior stands there with the same keys in hand
 func _lone_keys() -> void:
@@ -505,7 +519,7 @@ func _toy_flame() -> void:
 	var g = main.guns; g.switch_slot(g.slots.find("flame"))
 	for i in 30: main.tick(DT); main._pose_gun(DT)
 	var others: Array = main.toy_models.keys().filter(func(k): return k != "flame" and (main.toy_models[k] as Node3D).visible)
-	check("stage 5: the spray-can flamethrower in hand is the toy drawn, and no other", g.cur == "flame" and (main.toy_models.flame as Node3D).visible and others.is_empty(), [g.cur, others])
+	final_check("stage 5: the spray-can flamethrower in hand is the toy drawn, and no other", g.cur == "flame" and (main.toy_models.flame as Node3D).visible and others.is_empty(), [g.cur, others])
 	var burner: Vector3 = TorchArt.shot_from(main.cam.global_position, (main.toy_models.flame as Node3D).global_transform)
 	check("stage 5: the flamethrower's fire goes off out of its burner, its posing run through to its end (from 1.74.0 till 1.76.1 it stopped each frame at the flash's light, the toy looked up in the eight guns' list, and the fire went off from where the last gun's had)",
 		g.muzzle_at.is_finite() and g.muzzle_at.distance_to(burner) < 0.001, [g.muzzle_at, burner])
@@ -528,7 +542,7 @@ func _toy_sling() -> void:
 		var from_gap: bool = not ball.is_empty() and (ball.src as Vector3).is_equal_approx(muz) and ball.has("trail") and (ball.trail.hist[0][0] as Vector3).is_equal_approx(muz)
 		seen.push_back([aim, g.ads, on_line, from_gap, eye.distance_to(muz)]); ok = ok and on_line and from_gap
 	g.ads_held = false
-	check("stage 5: the bouncy-ball slingshot's ball goes off between its fork's heads (on the line from your eye to the gap, %.1f m out, as any shot starts), at the hip and aimed, its rainbow from there with it" % SlingArt.SHOT_OUT, ok, seen)
+	final_check("stage 5: the bouncy-ball slingshot's ball goes off between its fork's heads (on the line from your eye to the gap, %.1f m out, as any shot starts), at the hip and aimed, its rainbow from there with it" % SlingArt.SHOT_OUT, ok, seen)
 	main.command("menu")
 
 ## stage 5's jab (1.58.0): the toy in your hands goes and the 30 cm ruler is swung across the view in your fist, posed as
@@ -994,7 +1008,7 @@ func _v3_places() -> void:
 	check("H in stage 6: each people's own body is seen from behind (not the hero's), its first person's hands and weapon gone; and back", ok6 and peoples.size() == 4, peoples)
 	main.command("menu")
 
-## stage 6's law from one end to the other in the game itself ((다음 버전), the owner's): its four stages begun from the 메인메뉴 as
+## stage 6's law from one end to the other in the game itself (1.101.0, the owner's): its four stages begun from the 메인메뉴 as
 ## you begin them, the elf sworn to before the first; each won (the battle's own end, brought about: the bots' fights are the
 ## pieces before this); what the elf leaves, the scope set on a gun from there; and out on the savanna with it, through the
 ## mouse, the keys and a pad: the right button to look, the wheel to bring what is far off near, a shot farther than the gun

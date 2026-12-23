@@ -21,7 +21,7 @@ extends Node
 ## smusic: stage 3's music, the savanna's song, and what the animals tell it (1.96.0; every set's layers begun in step), a few seconds;
 ## view3: 3인칭 and the hero (1.95.0); rhino: stage 3's rhino, its body, how it moves, its horn, its fall, and a charge in the fight (1.98.0), half a minute; sky: the sky over the wide maps (1.98.0);
 ## drone: stage 4's 드론 A, its model, how it flies, how it comes down, its bursts and its sounds (1.100.0), half a minute;
-## law: stage 6's law, one people to the end, and what finishing with the elf leaves ((다음 버전)), a minute or so)
+## law: stage 6's law, one people to the end, and what finishing with the elf leaves (1.101.0), a minute or so)
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -5673,8 +5673,8 @@ func _ready() -> void:
 	await _drone_a()   # (1.100.0: stage 4's 드론 A, in stages 4-1 and 4-2 of its own)
 	await _elder()   # (1.100.0: stage 1's old man, 24 of the hundred, in a stage 1 of its own)
 	_release_links()   # (1.100.1: the installer and the myzak ZIP on GitHub's releases)
-	await _kitchen_foes()   # (다음 버전: stage 5-1's ten kinds, each one's own rule, in a kitchen of its own)
-	await _law()   # ((다음 버전): stage 6's law, one people to the end; its rules, its battles, its screens, on a docks of its own)
+	await _kitchen_foes()   # (1.101.0: stage 5-1's ten kinds, each one's own rule, in a kitchen of its own)
+	await _law()   # (1.101.0: stage 6's law, one people to the end; its rules, its battles, its screens, on a docks of its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -7775,7 +7775,7 @@ func _accounts_guest(au: Ui, srv, events: Array, progress: Callable) -> void:
 	await au._account_out()
 	var g_out: Array = [int(Store.save.money), (Store.save.cleared as Array).duplicate(), Store.coins(), Store.mode()]
 	var gk = Store._read("account_check_guest")
-	check("1.85.1 (the owner's, asked again): signed in to an account that has cleared stages and signed out, the device starts again as a new player's, no stage cleared in any mode, the account's on the account; the coins as they were (none given back) and the mode played kept; the account's screen says so before and after, and nothing is kept for a guest to bring back",
+	final_check("1.85.1 (the owner's, asked again): signed in to an account that has cleared stages and signed out, the device starts again as a new player's, no stage cleared in any mode, the account's on the account; the coins as they were (none given back) and the mode played kept; the account's screen says so before and after, and nothing is kept for a guest to bring back",
 		took and up_in and g_out == [0, [], coins_in, mode_in] and none_cleared.call() and int(wk.call().data.money) == 88500 and (wk.call().data.cleared as Array).size() == 5 and not C.signed_in() and events.has("guest")
 		and au.ac_msg.text.contains("이 기기는 처음부터 시작합니다") and me_note and au.account_badge() == "게스트" and (gk == null or (gk is Dictionary and (gk as Dictionary).is_empty())),
 		[took, up_in, g_out, coins_in, mode_in, wk.call().data.money, events, au.ac_msg.text, me_note, gk])
@@ -7793,7 +7793,7 @@ func _accounts_guest(au: Ui, srv, events: Array, progress: Callable) -> void:
 	Store._write("account_check_guest", left_84)   # (what 1.85.0 would have kept aside as the guest's on that device)
 	await C.sign_out(); var gk85 = Store._read("account_check_guest")
 	var out_85: Array = [int(Store.save.money), (Store.save.cleared as Array).duplicate(), none_cleared.call()]
-	check("1.85.1 (B-74, the owner's word again): a device signed out before 1.85.0, the account's progress still on it as 1.84.0 left it (five stages cleared), signs in and out again: it starts as a new player's, no stage cleared (1.85.0 kept that progress as the guest's own and brought it back); and a guest's progress 1.85.0 kept aside is not brought back, and is let go",
+	final_check("1.85.1 (B-74, the owner's word again): a device signed out before 1.85.0, the account's progress still on it as 1.84.0 left it (five stages cleared), signs in and out again: it starts as a new player's, no stage cleared (1.85.0 kept that progress as the guest's own and brought it back); and a guest's progress 1.85.0 kept aside is not brought back, and is let go",
 		shown_84 and had_84 and out_84 == [0, [], true, true] and out_85 == [0, [], true] and gk85 is Dictionary and (gk85 as Dictionary).is_empty() and int(wk.call().data.money) == 88500,
 		[shown_84, had_84, out_84, out_85, gk85 is Dictionary])
 	# and a device signed out by an earlier version, opened again (1.85.1): the account's progress may still be on it as its own
@@ -7849,7 +7849,7 @@ func _accounts_guest(au: Ui, srv, events: Array, progress: Callable) -> void:
 	await C.sign_out(); var back2: Array = [int(Store.save.money), (Store.save.cleared as Array).duplicate()]
 	progress.call(400, [1]); await C.sign_in("won_kid", "won pass 12"); var asked3: bool = C.asking(); Store.save.money = 444; Store.persist()
 	var back3: bool = await C.sign_out(); var stay3: Array = [int(Store.save.money), (Store.save.cleared as Array).duplicate(), C.asking(), back3]
-	check("1.85.1: a guest with progress of its own takes the account's (asked, the answer 'the account's'; its own kept aside on the device as account_before), and signing out leaves the device a new player's, nothing cleared (1.85.0 brought its own back); signed out with the question still standing, nothing of the account's was ever here and the device's own stays",
+	final_check("1.85.1: a guest with progress of its own takes the account's (asked, the answer 'the account's'; its own kept aside on the device as account_before), and signing out leaves the device a new player's, nothing cleared (1.85.0 brought its own back); signed out with the question still standing, nothing of the account's was ever here and the device's own stays",
 		asked_g and took2 and before2 is Dictionary and int((before2 as Dictionary).get("money", -1)) == 333 and back2 == [0, []] and asked3 and stay3 == [444, [1], false, false] and int(wk.call().data.money) == 88500,
 		[asked_g, took2, before2 is Dictionary, back2, asked3, stay3])
 	# what had not gone up (no server to reach) is kept aside for the account as it signs out, and goes up as it signs in here again
@@ -7863,7 +7863,7 @@ func _accounts_guest(au: Ui, srv, events: Array, progress: Callable) -> void:
 	var went_g: bool = int(wk.call().data.money) == 90000 and int(wk.call().rev) == r_g + 1 and not C.asking() and not C.dirty and int(Store.save.money) == 90000
 	var left_after = Store._read("account_check_left")
 	await C.sign_out()
-	check("1.85.0: what had not gone up to the account (no server to reach) is kept aside for it as it signs out, the device a new player's (1.85.1); signed in here again, it goes up with nobody asked (nobody had written since), and the device a new player's after again",
+	final_check("1.85.0: what had not gone up to the account (no server to reach) is kept aside for it as it signs out, the device a new player's (1.85.1); signed in here again, it goes up with nobody asked (nobody had written since), and the device a new player's after again",
 		off_g and aside_g and went_g and left_after is Dictionary and not (left_after as Dictionary).has("won_kid") and int(Store.save.money) == 0 and none_cleared.call(), [off_g, aside_g, went_g, Store.save.money])
 	# signed out by the server under a stage in play: nothing moves till the menu; there the device starts again as a new player's,
 	# and the account's (with what the stage brought) goes aside for it, kept through a restart too
@@ -7883,7 +7883,7 @@ func _accounts_guest(au: Ui, srv, events: Array, progress: Callable) -> void:
 	var r_d := int(wk.call().rev); await C.sign_in("won_kid", "won pass 12")
 	var up_d: bool = int(wk.call().data.money) == 91500 and int(wk.call().rev) == r_d + 1 and not C.asking()
 	await C.sign_out()
-	check("1.85.0: signed out by the server under a stage in play, the device goes on with what it has till the menu (and remembers so through a restart); there it starts again as a new player's (1.85.1) and the account's, with what the stage brought, is kept aside for it; signed in again, it goes up",
+	final_check("1.85.0: signed out by the server under a stage in play, the device goes on with what it has till the menu (and remembers so through a restart); there it starts again as a new player's (1.85.1) and the account's, with what the stage brought, is kept aside for it; signed in again, it goes up",
 		mid and restart_due and still_mid and home and up_d and int(Store.save.money) == 0 and C.status_text().begins_with("게스트"), [mid, restart_due, still_mid, home, up_d, Store.save.money, re_due, kept_d])
 	au.do_title.call()   # (the 초기화면 again, as the checks after this have it)
 
@@ -9307,7 +9307,7 @@ func _own_mount(gm: Game, en: Enemies, pl: Player, pr: Proj, w: World) -> void:
 		{"rays": [om_on, om_free], "bent": om_bent, "blast": om_blast, "rocket": om_rk, "hp": om_m.hp})
 	om_an.ride_off(false); pr.clear(); reset_test_state(); gm.begin(1)
 
-## stage 6-1 on your own (단독 모드, (다음 버전), stage 6's law: scripts/mode_lone.gd, law.gd; the swap mode, 1.30.0, until then):
+## stage 6-1 on your own (단독 모드, 1.101.0, stage 6's law: scripts/mode_lone.gd, law.gd; the swap mode, 1.30.0, until then):
 ## you as the people picked and no other, several warriors of it in turn, each with the health its people had in the swap mode
 ## (1.36.0, the owner's: the elf 500, the dwarf 800, the orc 1000, the demon 700), the next stepping in whole where one falls,
 ## the last of them down and the stage is lost; the elves struck through their shadows; the wood's well, portals and puffballs
@@ -9457,7 +9457,7 @@ func _realm_fights(gm: Game, en: Enemies, pl: Player, g: Guns, pr: Proj, w: Worl
 	var save0: Dictionary = Store.save; var E := -PI / 2.0
 	gm.begin(10); var sw0: Realm = gm.rm
 	var sw0_us: int = sw0.all.filter(func(f): return f.team == "us").size() if sw0 != null else -1; var sw0_px: int = sw0.all.filter(func(f): return f.brain.has("proxy")).size() if sw0 != null else -1
-	check("stage 6-1 is fought on your own unless a team battle is picked on the briefing ((다음 버전): the lone mode, the swap mode till then): you alone on your side, as the people picked (the elf till another is), with one of its warriors' 500 health; the wood's 61 elves (each shadowed by a fighter of theirs with no body of its own); no gun of yours",
+	check("stage 6-1 is fought on your own unless a team battle is picked on the briefing (1.101.0: the lone mode, the swap mode till then): you alone on your side, as the people picked (the elf till another is), with one of its warriors' 500 health; the wood's 61 elves (each shadowed by a fighter of theirs with no body of its own); no gun of yours",
 		sw0 != null and sw0.mode is ModeLone and Realm.picked() == "solo" and en.list.size() == 61 and sw0.me != null and sw0.me.race == "elf" and sw0.me.hp == float(ModeLone.HP.elf) and float(ModeLone.HP.elf) == 500.0
 		and pl.max_hp == float(ModeLone.HP.elf) and pl.realm and sw0_us == 1 and sw0_px == 61, [Realm.picked(), en.list.size(), sw0 != null, sw0_us, sw0_px])
 	Store.settings.realmMode = "sanctum"; Store.settings.realmRace = "elf"; Store.settings.realmBomb = "oil"
@@ -12218,7 +12218,7 @@ func _records() -> void:
 	var guns: Array = Weapons.LIST.keys().filter(func(id): return id != "pistol")
 	var big: Dictionary = Store.save0(); big.money = 999999999; big.cleared = Array(Store.STAGE_ORDER).duplicate(); big.owned = guns.duplicate(); big.rented = guns.duplicate(); big.loadout = ["pistol"] + guns.slice(0, 6); big.items = {"helmet": 1, "vest": 10, "jet": 1, "ivory": 63}; big.mite = "spared"
 	for id in Weapons.LIST: big.custom[id] = {"sight": Custom.PARTS.sight.list[-1].id, "muzzle": Custom.PARTS.muzzle.list[-1].id, "under": Custom.PARTS.under.list[-1].id, "paint": Custom.PAINTS[-1].id}
-	big.law = {"race": "demon", "done": Law.stages().slice(1), "won": Races.ORDER.duplicate(), "scope": "shotgun"}   # (stage 6's law, (다음 버전))
+	big.law = {"race": "demon", "done": Law.stages().slice(1), "won": Races.ORDER.duplicate(), "scope": "shotgun"}   # (stage 6's law, 1.101.0)
 	big.raid = {"mat": {"heart": 99999, "shard": 99999, "sulfur": 99999}, "coins": 9999999, "relics": RaidLoot.RELICS.keys(), "looks": RaidLoot.LOOKS.keys(), "wear": RaidLoot.LOOKS.keys(), "boxes": 99,
 		"titles": RaidLoot.TITLES.keys(), "title": RaidLoot.TITLES.keys()[0], "cleared": RaidLoot.DIFF.keys(), "feats": RaidLoot.FEATS.keys() + RaidLoot.TITLES.keys(), "runs": 99999, "ward": "dwarf"}
 	for k: String in all_keys: big.rec[k] = ";".join(PackedStringArray(range(5).map(func(i): return "%d,%d,%d" % [10 + i, 5990 + i, 3650 + i]))); big.best[k] = 5990   # (ten coins and more, over an hour and a half, ten years on)
@@ -12544,14 +12544,14 @@ func _zombie184() -> void:
 		for piv: Node3D in [e.upper, e.leg_l, e.leg_r, e.arm_l, e.arm_r]: boxes += piv.find_children("*", "MeshInstance3D", true, false).size()
 		if e.type == "zombie" and e.zb != null and e.zb.mi.get_parent() == e.g and e.zb.mi.material_override == e.zb.mat and e.zb.mat.shader == ZombieArt.shader() and e.no_far and e.far == null \
 			and e.parts == PERSON and e.max_hp == (2200.0 if e.boss else 180.0): bodies += 1
-	check("1.84.0 (the owner's: \"스테이지2의 좀비 최고화질 3D 모델링으로 만들어\"): every zombie of stage 2 is one sculpted body of the owner's pictures on bones of its own (ZombieArt), none of the old boxes under its pivots and no baked mesh for far off (its own three by distance); shot where a person is (the same four spheres), as strong as before (180, the giant 2200)",
+	final_check("1.84.0 (the owner's: \"스테이지2의 좀비 최고화질 3D 모델링으로 만들어\"): every zombie of stage 2 is one sculpted body of the owner's pictures on bones of its own (ZombieArt), none of the old boxes under its pivots and no baked mesh for far off (its own three by distance); shot where a person is (the same four spheres), as strong as before (180, the giant 2200)",
 		zs.size() > 10 and bodies == zs.size() and boxes == 0 and gm.boss != null and gm.boss.zb != null, [zs.size(), bodies, boxes])
 	var M: Array = ZombieArt.meshes(); var regs := {}
 	for u: Vector2 in ((M[0] as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_TEX_UV] as PackedVector2Array): regs[roundi(u.x)] = true
 	var rk: Array = regs.keys(); rk.sort()
 	var tris: Array = M.map(func(m: ArrayMesh) -> int: return (m.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3)
 	var fmt: int = (M[0] as ArrayMesh).surface_get_format(0); var bones_n: int = (zs[0].zb.mat.get_shader_parameter("bones") as PackedVector4Array).size()
-	check("the body as the pictures draw it, in one mesh: green skin, a torn shirt and torn trousers, spiky hair, two big eyes, a mouth with its buck teeth, claws, and the guts tucked away till they spill (nine kinds of surface); three meshes, each under half as fine as the one before (close, middle, far), skinned on 18 bones in one uniform (no Skeleton3D: one draw a zombie)",
+	final_check("the body as the pictures draw it, in one mesh: green skin, a torn shirt and torn trousers, spiky hair, two big eyes, a mouth with its buck teeth, claws, and the guts tucked away till they spill (nine kinds of surface); three meshes, each under half as fine as the one before (close, middle, far), skinned on 18 bones in one uniform (no Skeleton3D: one draw a zombie)",
 		rk == range(9) and M.size() == 3 and int(tris[1]) * 2 < int(tris[0]) and int(tris[2]) * 2 < int(tris[1]) and (fmt & Mesh.ARRAY_FORMAT_CUSTOM0) != 0 and (fmt & Mesh.ARRAY_FORMAT_CUSTOM1) != 0
 		and bones_n == ZombieArt.NB * 3 and zs.all(func(e): return e.zb.mi.get_child_count() == 0), [rk, tris, bones_n])
 	# ---- its bones and weights as the web's renderer reads them: floats (bytes were misread there: a stiff body torn into streaks)
@@ -12574,7 +12574,7 @@ func _zombie184() -> void:
 	var bz = gm.boss; pl.pos = Vector3(bz.pos.x, 0, bz.pos.z + 12.0); bz.yaw = 0.0
 	bz.lod = 0.0; en.damage(bz, 1200.0, bz.pos, Vector3(0, 0, 1), false); en.update(0.02, 0.0)
 	var rage_v := [bz.rage, bz.zb.rage_on, float(bz.zb.mat.get_shader_parameter("rage")), float(bz.zb.mat.get_shader_parameter("flash"))]
-	check("the giant at half health rages red as the browser game's, in its own shader now (its colours times 1, 0.4, 0.36, and a red glow that pulses about 0.3 over them), and a hit's warm glow there too: no second material laid over it",
+	final_check("the giant at half health rages red as the browser game's, in its own shader now (its colours times 1, 0.4, 0.36, and a red glow that pulses about 0.3 over them), and a hit's warm glow there too: no second material laid over it",
 		rage_v == [true, true, 1.0, 1.0] and bz.zb.mi.material_overlay == null and bz.zb.mi.material_override == bz.zb.mat
 		and ZombieArt.BODY_SHADER.contains("base = mix(base, base * vec3(1.0, 0.4, 0.36), rage);") and ZombieArt.BODY_SHADER.contains("emis += vec3(0.3 + 0.14 * sin(TIME * 9.0), 0.02, 0.01) * rage;"), rage_v)
 	# ---- what it does draws nothing from the fight's random numbers: its own generator (the same fight as before it had them)
@@ -12588,14 +12588,14 @@ func _zombie184() -> void:
 	for i in 40: rig.sync(1.0 / 30.0, cxf)
 	rig.burst(za.pos + Vector3(0, 0.4, 0), Vector3(0, 0, -1), fxn)
 	var r_now := randi(); hold.queue_free()
-	check("1.84.0: a zombie's looks, its twitches and grunts, its blood and bits draw nothing from the fight's random numbers (its own generator, and the sounds' own for their takes): the same fight, shot for shot, as before it had them",
+	final_check("1.84.0: a zombie's looks, its twitches and grunts, its blood and bits draw nothing from the fight's random numbers (its own generator, and the sounds' own for their takes): the same fight, shot for shot, as before it had them",
 		r_now == r_ref, [r_ref, r_now])
 	# ---- drawn by distance
 	var lods := []
 	for d: float in [5.0, 18.0, 40.0]:
 		za.dist = d; zb_a.sync(1.0 / 60.0, cxf); lods.push_back([zb_a.lod, zb_a.mi.mesh == M[zb_a.lod], float(zb_a.mat.get_shader_parameter("near"))])
 	bz.dist = 15.0
-	check("drawn by distance: the finest mesh within 11 m (its fine patterns too), the middle one to 26 m, the plainest beyond; the giant's as much further as it is bigger (15 m off it is still drawn close)",
+	final_check("drawn by distance: the finest mesh within 11 m (its fine patterns too), the middle one to 26 m, the plainest beyond; the giant's as much further as it is bigger (15 m off it is still drawn close)",
 		lods == [[0, true, 1.0], [1, true, 0.0], [2, true, 0.0]] and bz.zb.want_lod() == 0, [lods, bz.zb.want_lod()])
 	# ---- its moon shadow: cast by a stand-in, the plainest mesh on the same bones; the body itself casts none
 	var sh_v := []
@@ -12617,7 +12617,7 @@ func _zombie184() -> void:
 	var hl: Vector3 = zb_a.g[ZombieArt.HA_L].origin; var hr: Vector3 = zb_a.g[ZombieArt.HA_R].origin; var jaw0: float = zb_a.rot[ZombieArt.JAW].x
 	Snd.keep_log = true; Snd.played.clear(); en.alarm(za); var moaned: bool = Snd.played.has("moan"); var jaw1 := 0.0
 	for i in 90: zb_a.sync(1.0 / 60.0, cxf); jaw1 = maxf(jaw1, zb_a.rot[ZombieArt.JAW].x)
-	check("it shambles as the pictures draw it, arms out in front (both hands well ahead of it at chest height); it moans as it sees you, its mouth opening wide with it",
+	final_check("it shambles as the pictures draw it, arms out in front (both hands well ahead of it at chest height); it moans as it sees you, its mouth opening wide with it",
 		hl.z > 0.35 and hr.z > 0.35 and hl.y > 1.0 and hr.y > 1.0 and moaned and jaw0 < 0.15 and jaw1 > 0.25, [hl, hr, jaw0, jaw1])
 	# ---- a shot: the wound where it went in, a twitch that settles, red mist and bits
 	var fwd := Vector3(sin(za.yaw), 0.0, cos(za.yaw)); var at := za.pos + Vector3(0, 1.25, 0) + fwd * 0.15; var dir := -fwd
@@ -12628,7 +12628,7 @@ func _zombie184() -> void:
 	var settled := true
 	for i in zb_a.sx.size(): settled = settled and absf(zb_a.sx[i]) < 0.02 and absf(zb_a.sv[i]) < 0.2
 	for i in 100: zb_a.sync(1.0 / 60.0, cxf)
-	check("a shot in the chest leaves its wound there (on the shirt where it went in, the way it went), throws the body back in a twitch that settles within two seconds, and sprays red mist and bits of it and its rags (the pictures' blood, not the old green specks)",
+	final_check("a shot in the chest leaves its wound there (on the shirt where it went in, the way it went), throws the body back in a twitch that settles within two seconds, and sprays red mist and bits of it and its rags (the pictures' blood, not the old green specks)",
 		zb_a.wn == 1 and int(w0.w) == 1 and absf(w0.y - 1.25) < 0.12 and kick0 < -0.5 and settled and gore1 >= 8 and zb_a.wd[0].w >= 3.0 and not zb_a.aging, [w0, kick0, settled, gore1, zb_a.wd[0]])
 	# ---- its grunt: about two shots in three, never twice at once, never on the shot that drops it
 	zb_a.rng.seed = 1840; var grunts := 0
@@ -12642,10 +12642,10 @@ func _zombie184() -> void:
 	for i in 40: zb_a.sync(1.0 / 60.0, cxf)
 	var belly: Vector3 = zb_a.g[ZombieArt.SPINE] * (Vector3(-0.06, 1.0, 0.19) - (ZombieArt.REST[ZombieArt.SPINE] as Vector3))
 	var hand_off: float = zb_a.g[ZombieArt.HA_L].origin.distance_to(belly)
-	check("at 30% health its guts come out (the pictures' pink guts, out in a third of a second) and its left hand goes to hold them; not before",
+	final_check("at 30% health its guts come out (the pictures' pink guts, out in a third of a second) and its left hand goes to hold them; not before",
 		not spilt0 and zb_a.spill and zb_a.gut == 1.0 and float(zb_a.mat.get_shader_parameter("guts")) == 1.0 and zb_a.hold == 1.0 and hand_off < 0.08, [spilt0, zb_a.gut, zb_a.hold, hand_off])
 	Snd.played.clear(); en.damage(za, 500.0, at, dir, false); var drop_snd: Array = Snd.played.duplicate()
-	check("1.84.0 (the owner's: \"좀비 신음소리, 총 맞는효과음도 만들어\"): a zombie shot grunts about two times in three (zombie_hurt), never twice within a second, and not on the shot that drops it: that one has the thud and its moan",
+	final_check("1.84.0 (the owner's: \"좀비 신음소리, 총 맞는효과음도 만들어\"): a zombie shot grunts about two times in three (zombie_hurt), never twice within a second, and not on the shot that drops it: that one has the thud and its moan",
 		grunts >= 50 and grunts <= 80 and close_n == 1 and za.downed and not drop_snd.has("zombie_hurt") and drop_snd.has("thud") and drop_snd.has("moan"), [grunts, close_n, drop_snd])
 	# ---- down: on its back, arms flung out, a pool of blood spreading under its head and shoulders; it dries once it is up
 	for i in 20: en._update_downed(za, 1.0 / 60.0); zb_a.sync(1.0 / 60.0, cxf)   # (a third of a second: still falling)
@@ -12663,12 +12663,12 @@ func _zombie184() -> void:
 	for i in 240:
 		if za.downed: en._update_downed(za, 1.0 / 60.0)
 		zb_a.sync(1.0 / 60.0, cxf)
-	check("down, it lies on its back with its arms flung out, and a pool of blood spreads under its head and shoulders (none while it falls; out to some 0.7 m, just above the earth, casting no shadow); it stays where it began through the twitches and as the zombie gets up, and dries away after",
+	final_check("down, it lies on its back with its arms flung out, and a pool of blood spreads under its head and shoulders (none while it falls; out to some 0.7 m, just above the earth, casting no shadow); it stays where it began through the twitches and as the zombie gets up, and dries away after",
 		falling_bare and lying == [true, true] and pool_r > 0.6 and pool_off < 0.3 and absf(pool_y - 0.02) < 0.005 and flung > 0.5 and stays and not za.downed and not pool.visible, [falling_bare, lying, pool_r, pool_off, pool_y, flung, stays])
 	# ---- finished off where it lies: it bursts
 	var zc: Enemies.Foe = zs.filter(func(e): return not e.boss)[1]; en.damage(zc, 500.0, zc.pos + Vector3(0, 1.2, 0), dir, false)
 	fxn.clear(); ZombieArt._gore_frame = -1; Snd.played.clear(); en.damage(zc, 1.0, zc.pos + Vector3(0, 0.2, 0), dir, false)
-	check("shot again on the ground it bursts: a spray of blood and bits of it and its rags (40 or so), and the squelch", not zc.alive and fxn.gore_live() >= 40 and Snd.played.has("squelch"), fxn.gore_live())
+	final_check("shot again on the ground it bursts: a spray of blood and bits of it and its rags (40 or so), and the squelch", not zc.alive and fxn.gore_live() >= 40 and Snd.played.has("squelch"), fxn.gore_live())
 	# ---- the smack of a bullet: once a shot, however many of the shotgun's pellets strike
 	for e0 in en.list.duplicate(): en.vanish(e0)
 	for i in 10: pl.update(1.0 / 30.0, cam, 0.0)
@@ -12685,11 +12685,11 @@ func _zombie184() -> void:
 	var sg_hits: int = zh.zb.wn; var sg_snd := Snd.played.count("zombie_hit")
 	g.reset(["pistol", null, null, null, null, null, null]); Snd.played.clear(); g.fire((en.part_centre(zh, zh.parts[1]) - cam.global_position).normalized())
 	var ps_snd := Snd.played.count("zombie_hit"); Snd.keep_log = false
-	check("1.84.0 (the owner's: \"총 맞는효과음도 만들어\"): a bullet into a zombie smacks wetly (zombie_hit), once a shot however many of the shotgun's nine pellets strike it",
+	final_check("1.84.0 (the owner's: \"총 맞는효과음도 만들어\"): a bullet into a zombie smacks wetly (zombie_hit), once a shot however many of the shotgun's nine pellets strike it",
 		spot != Vector3.INF and sg_hits >= 2 and sg_snd == 1 and ps_snd == 1 and zh.zb.wn == sg_hits + 1, [sg_hits, sg_snd, ps_snd, zh.zb.wn])
 	var tk := {}
 	for n: String in ["moan", "zombie_hurt", "zombie_hit"]: tk[n] = Snd.takes(n).map(func(s: AudioStream) -> float: return snappedf(s.get_length(), 0.01))
-	check("its sounds, four takes of each (one drawn a time): the moan (1.2 to 1.75 s), the grunt as it is shot (0.38 to 0.55 s), the smack of a bullet going in (0.34 s)",
+	final_check("its sounds, four takes of each (one drawn a time): the moan (1.2 to 1.75 s), the grunt as it is shot (0.38 to 0.55 s), the smack of a bullet going in (0.34 s)",
 		(tk.moan as Array).size() == 4 and (tk.zombie_hurt as Array).size() == 4 and (tk.zombie_hit as Array).size() == 4 and (tk.moan as Array).all(func(t): return t >= 1.15 and t <= 1.8)
 		and (tk.zombie_hurt as Array).all(func(t): return t >= 0.35 and t <= 0.6) and (tk.zombie_hit as Array).all(func(t): return t >= 0.3 and t <= 0.4), tk)
 	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free(); reset_test_state()
@@ -12847,7 +12847,7 @@ func _kitchen() -> void:
 	check("5-1 is played in the kitchen (ToyKitchen), the sweep of its hundred toys alone (no team mode offered there yet, the room set to one or not): drawn as the kitchen (RoomArt's and RoomLight's map the kitchen's), no rug in it (its hiding place is under the island), more than 200 things in the way",
 		K != null and K.tm == null and gm.tm == null and not ToyMatch.offered(17) and ToyMatch.offered(9) and RoomArt.map == "kitchen" and RoomLight.map == "kitchen" and not ToyRoom.rug_on and Phys.colliders.size() > 200 and gm.goal == 100,
 		["%d ms" % build_ms, Phys.colliders.size(), K, gm.tm, RoomArt.map, RoomLight.map, ToyRoom.rug_on, gm.goal])
-	# ---- its hundred toys, ten kinds of its own (다음 버전, the owner's "주방의 적들을 다 다르게": _kitchen_foes looks at each of
+	# ---- its hundred toys, ten kinds of its own (1.101.0, the owner's "주방의 적들을 다 다르게": _kitchen_foes looks at each of
 	# them; the guide's mix before that, 50 plastic soldiers, 20 action figures, 10 RC units and 20 brick figures); on every
 	# level, none near where you come down, none on a burner
 	var kinds := {}; var near_start := 0; var on_hob := 0; var bands := {}
@@ -12858,7 +12858,7 @@ func _kitchen() -> void:
 			if absf(e.pos.y - ToyKitchen.COUNTER_Y) < 1.0 and Vector2(e.pos.x - b.x, e.pos.z - b.y).length() < ToyKitchen.BURNER_R + 0.5: on_hob += 1
 		var band := "floor" if e.pos.y < 1.0 else ("table" if e.pos.y < 12.0 else ("counter" if e.pos.y < 20.0 else "high"))
 		bands[band] = int(bands.get(band, 0)) + 1
-	check("its hundred toys are ten kinds of its own (다음 버전, the owner's \"주방의 적들을 다 다르게\"; KitchenFoes.COUNTS), as many of each as the owner was told; on the floor, the table, the counters and up high, none within 16 m of where you come down, none on a burner",
+	check("its hundred toys are ten kinds of its own (1.101.0, the owner's \"주방의 적들을 다 다르게\"; KitchenFoes.COUNTS), as many of each as the owner was told; on the floor, the table, the counters and up high, none within 16 m of where you come down, none on a burner",
 		en.list.size() == 100 and kinds == KitchenFoes.COUNTS and near_start == 0 and on_hob == 0
 		and int(bands.get("floor", 0)) >= 20 and int(bands.get("counter", 0)) >= 30 and int(bands.get("table", 0)) >= 3 and int(bands.get("high", 0)) >= 10, [en.list.size(), kinds, near_start, on_hob, bands])
 	# ---- its potion boxes: on its levels, none on a burner, on the vacuum's round or where you come down
@@ -13443,7 +13443,7 @@ func _living_screens() -> void:
 		if cm.x < 44.0 or cm.y < 44.0: chip_bad.push_back([z[0], cm])
 		if on_it != 9: chip_bad.push_back([z[0], "cards on its page", on_it])
 	cxu.queue_free()
-	check("stage 5-3 (1.90.0, the owner's guide): U-02, the enemy book: nine cards of 5-3, one for each kind, none with its arms, damage, traits or skills empty; each one's health the kinds' table's (TOYS; the nutcracker's by his roles, the drummer's the table's; the matryoshka's her 4,900 and her five shells, which make it up), its pay the table's, hers ten times that as a middle boss's is (다음 버전; it said a tenth of what she pays), she the middle boss (boss 2) and none of the rest a boss; the book's \"5-3\" chip 44 points or more and the nine on its page at the five sizes",
+	check("stage 5-3 (1.90.0, the owner's guide): U-02, the enemy book: nine cards of 5-3, one for each kind, none with its arms, damage, traits or skills empty; each one's health the kinds' table's (TOYS; the nutcracker's by his roles, the drummer's the table's; the matryoshka's her 4,900 and her five shells, which make it up), its pay the table's, hers ten times that as a middle boss's is (1.101.0; it said a tenth of what she pays), she the middle boss (boss 2) and none of the rest a boss; the book's \"5-3\" chip 44 points or more and the nine on its page at the five sizes",
 		cards.size() == 9 and cd_bad.is_empty() and is_equal_approx(shells, float(ToyFoes.TOYS.matryoshka.hp)) and chip_bad.is_empty(), [cd_bad, chip_bad, cards.size(), shells] if not (cd_bad.is_empty() and chip_bad.is_empty()) else chip_at)
 	# ---- U-03: the first-met lines: the living room's own table, once each, never in a team match
 	Store.settings = Store.settings0(false); var fm_bad: Array = []; var fm_e := Enemies.Foe.new()
@@ -14814,7 +14814,7 @@ func _lf_marionette(C: Dictionary) -> void:
 	cuts.push_back(KsMarionette.took(T, e, 10.0, en.part_centre(e, strings[4]), Vector3.DOWN, false, strings[4], "rifle"))
 	var offs_r: Array = []
 	for o: Vector2 in offs: offs_r.push_back([snappedf(o.x, 0.0001), snappedf(o.y, 0.0001)])
-	check("the marionettes (L-28, L-22): a shot within 0.12 of a string cuts it (0.14 misses), one shot each and never its health; a hand's string a ball fewer (both: no juggling); its head's, its lobs land three times as wide; a knee's, its drop 1.5 m off (both, 3 m); all five cut, it falls; its body and head x0.6",
+	final_check("the marionettes (L-28, L-22): a shot within 0.12 of a string cuts it (0.14 misses), one shot each and never its health; a hand's string a ball fewer (both: no juggling); its head's, its lobs land three times as wide; a knee's, its drop 1.5 m off (both, 3 m); all five cut, it falls; its body and head x0.6",
 		reach == [true, false] and mults == [0.6, 0.6] and cuts == [-1.0, -1.0, -1.0, -1.0, 0.0] and again == -1.0 and alive4 and lob_ok and juggled and balls == [2, 0] and no_juggle
 		and absf(float(drops[0]) - KsMarionette.FOOT_OFF) < 0.01 and absf(float(drops[1]) - 2.0 * KsMarionette.FOOT_OFF) < 0.01 and not e.alive and e2.alive,
 		[reach, mults, cuts, again, offs_r, juggled, balls, no_juggle, drops, e.alive])
@@ -14919,7 +14919,7 @@ func _lf_ballerina(C: Dictionary) -> void:
 	LivingFoes.blind_at = -99.0; WaltzClock.game_t = 260.0
 	var gap := [LivingFoes.dazzle(1.2)]; WaltzClock.game_t = 262.9; gap.push_back(LivingFoes.dazzle(1.2)); WaltzClock.game_t = 263.0; gap.push_back(LivingFoes.dazzle(1.2))
 	LivingFoes.blind = 0.0; LivingFoes.blind_at = -99.0; LivingFoes.cancel(b)
-	check("the ballerina (L-29): a toy 10.8 m from her (on the floor plan) x1.25 and resting a fifth less, one 17 m from every one of them not, its warnings still 0.75 bar at least; 60 within a second shuts her lid till a downbeat 2 bars on (59 does not, nor 60 over more than a second), shut her dancer out of reach, her box x0.1, no glint, open within a frame of that downbeat; three hits on her key wind her down 4 bars (her music off, no glint, x2), then she winds up again; her mirror on a downbeat after its gold glint (0.75 bar at least, glints 2 bars apart at least) dazzles you looking within 40 degrees of her (30 yes, 50 no), never two within 3 s",
+	final_check("the ballerina (L-29): a toy 10.8 m from her (on the floor plan) x1.25 and resting a fifth less, one 17 m from every one of them not, its warnings still 0.75 bar at least; 60 within a second shuts her lid till a downbeat 2 bars on (59 does not, nor 60 over more than a second), shut her dancer out of reach, her box x0.1, no glint, open within a frame of that downbeat; three hits on her key wind her down 4 bars (her music off, no glint, x2), then she winds up again; her mirror on a downbeat after its gold glint (0.75 bar at least, glints 2 bars apart at least) dazzles you looking within 40 degrees of her (30 yes, 50 no), never two within 3 s",
 		aura_ok and lid_ok and key_ok and gl_ok and gap == [true, false, true],
 		[buffs, rests, probe, lid, shut_at, mid, snappedf(open_t, 0.0001), snappedf(wound_until, 0.0001), x2, aura_off, snappedf(up_t, 0.0001), gl, daz, gap])
 
@@ -15143,7 +15143,7 @@ func _lf_matryoshka(C: Dictionary) -> void:
 		var says: Array = Codex.foes().filter(func(c): return (c.st as Array).has("5-3") and str(c.name) == str(ToyFoes.TOYS[t].name)).map(func(c): return int(c.get("pay", -1)) * Store.PAY)
 		paid[t] = _kill_pays(gm, t)
 		if says != [paid[t]] or int(paid[t]) <= 0: pay_bad.push_back([t, says, paid[t]])
-	check("the enemy book's nine cards of 5-3 say what a kill of each pays, the matryoshka's 40,000 (다음 버전, the owner's: until then hers said 4,000, a tenth)",
+	check("the enemy book's nine cards of 5-3 say what a kill of each pays, the matryoshka's 40,000 (1.101.0, the owner's: until then hers said 4,000, a tenth)",
 		pay_bad.is_empty() and paid.size() == 9 and int(paid.get("matryoshka", 0)) == 40000 and is_same(gm.mid, m), [pay_bad, paid])
 	# waking: none of the four just short of it, then each of them alone
 	var woke: Array = []; var hits3 := 0
@@ -15610,7 +15610,7 @@ func _living_music() -> void:
 	var liv := {"what": "living", "hold": false, "clear": false, "near": 0, "cover": false, "box_d": INF, "box_n": 5, "seven": false, "boss": "", "shots": 0, "hp": 1000.0}
 	M.update(dt, liv, dt); var s0: Dictionary = M.status(); var now0 := WaltzClock.now()
 	var l_all: bool = Music.L_LAYERS.all(func(k: String) -> bool: return M._l.l[k].playing); var lb_off: bool = Music.L_LAYERS.all(func(k: String) -> bool: return not M._l.lb[k].playing)
-	check("stage 5-3 (1.90.0, the owner's guide): M-02 going in: the needle's lead-in, and with it in the one frame the waltz's six layers, silent, three bars before bar 1 (29 s into their 32: where the room's clock stands that frame, the frame's time before them not theirs); the matryoshka's six not yet",
+	final_check("stage 5-3 (1.90.0, the owner's guide): M-02 going in: the needle's lead-in, and with it in the one frame the waltz's six layers, silent, three bars before bar 1 (29 s into their 32: where the room's clock stands that frame, the frame's time before them not theirs); the matryoshka's six not yet",
 		s0.what == "living" and s0.l_on and l_all and lb_off and M._l_lead.playing and absf(float(s0.l_time) - (Music.L_LOOP - Music.L_LEADIN)) < 1e-9 and M.log.count("living") == 1
 		and Music.L_LAYERS.all(func(k: String) -> bool: return float(s0.l_level[k]) == 0.0) and M._l.l.war.volume_db < -80.0 and s0.l_set == "l" and s0.l_state == "spawn" and int(s0.l_shell) == 0,
 		s0)
@@ -16854,7 +16854,7 @@ func _v3_sight(en: Enemies) -> void:
 			differ += 1
 			if first.is_empty(): first = [o, d, a, b, r.enemy.type if r != null else ""]
 	check("3인칭: what the crosshair lies on is found (Enemies.sight, every frame) just where a shot's own ray would meet it, on every kind of enemy there is (1,500 rays, the great mite's legs and the living room's toys among them), and nobody is marked as hit by it",
-		differ == 0 and marked == 0 and hits > 600 and types.size() == 45, [types.size(), hits, differ, marked, first])   # (다음 버전: 45 kinds, 5-1's ten among them; 35 before it)
+		differ == 0 and marked == 0 and hits > 600 and types.size() == 45, [types.size(), hits, differ, marked, first])   # (1.101.0: 45 kinds, 5-1's ten among them; 35 before it)
 
 func _v3_sums() -> void:
 	# the view turned so that a place comes under the middle of the picture taken from beside and over the shoulder
@@ -17979,7 +17979,7 @@ func _release_links() -> void:
 	check("the Windows installer and the myzak ZIP are on GitHub's releases: the menu's link asks for the newest one, and the pages at the two old addresses lead on there by themselves, with a button for it and the web version beside it",
 		Ui.LINK_WINDOWS == NEW + "Yarr07-Setup.exe" and said.values().all(func(a): return (a as Array).all(func(b): return b)), [Ui.LINK_WINDOWS, said])
 
-# ---------------- stage 5-1's toys (다음 버전, the owner's "스테이지5-1 주방의 적들을 다 다르게할거야") ----------------
+# ---------------- stage 5-1's toys (1.101.0, the owner's "스테이지5-1 주방의 적들을 다 다르게할거야") ----------------
 const KF_DT := 1.0 / 60.0
 const KF_AT := Vector3(0.0, 0.0, 22.0)   # the floor between the island and the table: fifteen metres wide, eighty long, nothing in the way
 const KF_TOP := 15.0                     # the top of the island (ToyKitchen.COUNTER_Y)
@@ -18103,7 +18103,7 @@ func _kf_near(C: Dictionary) -> void:
 					if not hit.is_empty(): d = minf(d, (x * (hit.position as Vector3)).distance_to(eye))
 		gap[t] = snappedf(d, 0.01)
 		if d < 0.3 or d > 4.0: bad.push_back([t, gap[t], pl.pos - e.pos])
-	check("right up against each of the kitchen's eight that walk (다음 버전) your eye is 30 cm at least from anything of it: the king holds you off past the gauge on his belly", bad.is_empty() and gap.size() == 8, bad if not bad.is_empty() else gap)
+	check("right up against each of the kitchen's eight that walk (1.101.0) your eye is 30 cm at least from anything of it: the king holds you off past the gauge on his belly", bad.is_empty() and gap.size() == 8, bad if not bad.is_empty() else gap)
 	_kf_clear(C, KF_AT + Vector3(9.0, 0.0, 0.0)); var bd := _kf_put(C, "dipbird", KF_AT, 0.0); bd.k.front = 0.0; var cup := KkDipbird.cup_at(bd); var off := []
 	for broken: bool in [false, true]:
 		if broken: _kf_hit(C, bd, "rifle", KkDipbird.CUP_HP + 5.0, "cup")
@@ -18133,7 +18133,7 @@ func _kf_room(C: Dictionary) -> void:
 		var seen := {}
 		for r: Dictionary in rows[t]: seen[str(r)] = true; seen["id " + str(r.id)] = true
 		if seen.size() != 2 * int(KitchenFoes.COUNTS[t]): bad.push_back(["alike", t, seen.size()])
-	check("stage 5-1 (다음 버전, the owner's \"주방의 적들을 다 다르게\"): the kitchen's hundred are ten kinds of its own (28 velcro fruit, 16 candy dispensers, 8 Hangul magnets, 10 dish saucers, 8 egg knights, 8 jelly bears, 8 pepper pots, 10 ice penguins, 3 dipping birds and the pressure cooker), none of the old four; no two of a kind look the same; each stands on something, none in another",
+	check("stage 5-1 (1.101.0, the owner's \"주방의 적들을 다 다르게\"): the kitchen's hundred are ten kinds of its own (28 velcro fruit, 16 candy dispensers, 8 Hangul magnets, 10 dish saucers, 8 egg knights, 8 jelly bears, 8 pepper pots, 10 ice penguins, 3 dipping birds and the pressure cooker), none of the old four; no two of a kind look the same; each stands on something, none in another",
 		by == KitchenFoes.COUNTS and keys == KitchenFoes.COUNTS and KitchenFoes.KINDS == KitchenFoes.COUNTS.keys() and bad.is_empty() and KitchenFoes.COUNTS.values().reduce(func(a, b): return a + b) == 100, [by, keys, bad])
 	check("...each where its kind belongs: the magnets and the penguins up on the fridge, the king on the island, the knights and the bears and the birds on the counters, the pepper pots and the fruit on the floor and the table",
 		where.hangul == {"high": 8} and where.icepenguin == {"high": 10} and where.cooker == {"counter": 1} and where.panegg == {"counter": 8} and where.gummy == {"counter": 8} and where.dipbird == {"counter": 3} and int(where.pepper.get("floor", 0)) == 5 and int(where.pepper.get("table", 0)) == 3 and int(where.fruit.get("floor", 0)) >= 12, where)
@@ -18159,7 +18159,7 @@ func _kf_fruit(C: Dictionary) -> void:
 	# ...a hit far past what it has breaks it whole; the ruler takes a fresh one in one blow
 	_kf_clear(C, KF_AT + Vector3(14.0, 0.0, 0.0)); a = _kf_put(C, "fruit", KF_AT, PI / 2.0, {"look": 7}); _kf_hit(C, a, "rocket", 500.0); r.rocket = [a.alive, gm.kills, _kf_n("split")]
 	a = _kf_put(C, "fruit", KF_AT, PI / 2.0, {"look": 7}); _kf_hit(C, a, "ruler", 60.0); r.ruler = [a.alive, gm.kills, _kf_n("split")]
-	check("a velcro fruit (다음 버전) shot down comes apart in two halves, what the last shot had over off each (115, four darts of 34: 31 left of 52), neither of them one of the hundred yet; left alone the two find each other and stick after three seconds, whole again with 72; the ruler cuts one clean through in one blow and a rocket leaves nothing of it",
+	check("a velcro fruit (1.101.0) shot down comes apart in two halves, what the last shot had over off each (115, four darts of 34: 31 left of 52), neither of them one of the hundred yet; left alone the two find each other and stick after three seconds, whole again with 72; the ruler cuts one clean through in one blow and a rocket leaves nothing of it",
 		_kf_eq(r.shots, [34.0, 34.0, 34.0, -18.0]) and _kf_eq(r.halves, [1, [[3, -1, 31.0], [-1, 3, 31.0]], 0]) and r.back > KkFruit.APART and r.back < 10.0 and _kf_eq(r.whole, [true, 72.0, 1, 0, 0]) and r.cut == [true, 0, 1, 1] and r.rocket == [false, 1, 0] and r.ruler == [false, 2, 0], r)
 	check("...a half whose other half is broken goes about alone; the two of them count for one of the hundred (and for one of the sixty that wake the king); and the left half of one sticks to the right half of another, which is no kill lost and none too many",
 		one == [1, 0, 0, 0, 0, 1, 1] and two == [2, 1, [[1, 2]], 1, 0, 2], [one, two])
@@ -18183,7 +18183,7 @@ func _kf_candybox(C: Dictionary) -> void:
 	_kf_go(C, 0.2); r.open = [_kf_hit(C, e, "pistol", 34.0)]; e.hp = e.max_hp; r.open.push_back(_kf_hit(C, e, "pistol", 34.0, "head")); e.hp = e.max_hp
 	var n0 := _kf_n("shot candy"); r.load = snappedf(0.2 + _kf_go(C, 6.0, func() -> bool: return not bool(e.k.loading)), 0.01); r.quiet = _kf_n("shot candy") - n0; r.full = int(e.k.mag)
 	_kf_go(C, 2.0); r.lost = [_kf_lost(C), _kf_n("hit candy")]
-	check("a candy dispenser (다음 버전) shoots its twelve candies four at a time, 12 for each that hits you; empty, its head goes back and it fills again from below in about three seconds, not one shot meanwhile, and all that time it is hurt half as much again (its head, 1.6 times at any time, too)",
+	check("a candy dispenser (1.101.0) shoots its twelve candies four at a time, 12 for each that hits you; empty, its head goes back and it fills again from below in about three seconds, not one shot meanwhile, and all that time it is hurt half as much again (its head, 1.6 times at any time, too)",
 		_kf_eq(r.shut, [34.0, 54.4]) and r.bursts == "...|...|..." and _kf_eq(r.open, [51.0, 81.6]) and r.load > 2.9 and r.load < 3.5 and r.quiet == 0 and r.full == 12 and r.lost[0] > 0.0 and _kf_eq(r.lost[0], 12.0 * r.lost[1]), r)
 	# ...fire
 	_kf_clear(C, KF_AT + Vector3(8.0, 0.0, 0.0)); e = _kf_put(C, "candybox", KF_AT - Vector3(8.0, 0.0, 0.0), PI / 2.0, {"look": 4}); _kf_go(C, 1.0); _kf_hit(C, e, "flame", 2.5); n0 = _kf_n("shot candy")
@@ -18200,7 +18200,7 @@ func _kf_hangul(C: Dictionary) -> void:
 			if not KkHangul.word.is_empty(): said[KkHangul.word.phase] = true
 			return _kf_n("word " + w) > 0)
 		_kf_go(C, 3.4); r[w] = [at > 0.0, said.keys(), _kf_lost(C), _kf_n({"불": "hit fireball", "물": "jet hit", "쿵": "slam hit", "펑": "pop hit"}[w])]
-	check("the fridge's magnets (다음 버전) spell: 불 throws three balls of fire (25 each), 물 a jet of water (10 a touch, a shove with it), 쿵 slams down and its ring goes out over the floor (38), 펑 comes over you, swells and bursts (50); each word gathers and is held to be read before it happens",
+	check("the fridge's magnets (1.101.0) spell: 불 throws three balls of fire (25 each), 물 a jet of water (10 a touch, a shove with it), 쿵 slams down and its ring goes out over the floor (38), 펑 comes over you, swells and bursts (50); each word gathers and is held to be read before it happens",
 		r["불"][0] and r["불"][3] >= 2 and r["불"][2] == 25.0 * r["불"][3] and r["물"][0] and r["물"][3] >= 6 and r["물"][2] == 10.0 * r["물"][3] and r["쿵"] == [true, ["gather", "hold", "act"], 38.0, 1] and r["펑"] == [true, ["gather", "hold", "act"], 50.0, 1] and r["불"][1] == ["gather", "hold", "act"], r)
 	# ...what gets you out of each: over 쿵's ring as it comes, out from under 펑
 	_kf_clear(C, KF_AT); letters.call(KkHangul.WORDS["쿵"].who); var ring := [0]; _kf_go(C, 16.0, func() -> bool:
@@ -18245,7 +18245,7 @@ func _kf_mugsaucer(C: Dictionary) -> void:
 		if absf(d - (KkMugsaucer.SPIN.r + b.R)) < 0.25: continue
 		if (d < KkMugsaucer.SPIN.r + b.R) != (lost > 0.0) or (lost > 0.0 and absf(lost - 90.0) > 0.01): bad.push_back([snappedf(d, 0.01), lost])
 		if lost > 0.0: under += 1
-	check("a dish saucer (다음 버전) hit by the water gun, one drop of it, slips on the air: it spins down in a second or three and breaks where it comes down, one of the hundred, 90 to every toy under it and none to the ones beyond; a dart only hurts it",
+	check("a dish saucer (1.101.0) hit by the water gun, one drop of it, slips on the air: it spins down in a second or three and breaks where it comes down, one of the hundred, 90 to every toy under it and none to the ones beyond; a dart only hurts it",
 		r.dry == [34.0, "fly"] and r.wet == [true, "spin", true] and r.down > 0.8 and r.down < 3.5 and r.end == [false, 1, 1] and bad.is_empty() and under > 0, [r, bad, under])
 	# ...its light: a candy dispenser lifted (it keeps its distance from you: a fruit would be at you before), carried over you and let go
 	_kf_clear(C, KF_AT); s = _kf_put(C, "mugsaucer", KF_AT + Vector3(-8.0, 6.0, 0.0), PI / 2.0, {"look": 0}); s.k.st = "fly"; var f := _kf_put(C, "candybox", KF_AT + Vector3(-13.0, 0.0, 3.0), 0.0, {"look": 9}, false)
@@ -18270,7 +18270,7 @@ func _kf_panegg(C: Dictionary) -> void:
 		var k: Enemies.Foe = knight.call(); front.push_back(_kf_hit(C, k, g, guns[g])); _kf_hit(C, k, g, guns[g], "", Vector3(1.0, 0.0, 0.0)); back.push_back(k.alive)
 	r.front = front; r.behind = back
 	var e: Enemies.Foe = knight.call(); en.cause = "gl"; en.splash(e.pos + Vector3(1.4, 0.8, 0.0), 5.0, 170.0); en.cause = ""; r.blast = e.alive
-	check("an egg knight's frying pan (다음 버전) turns everything shot at it from the front (dart, cap gun, blaster, crossbow, gatling, water); from behind one hit of any of them cracks it, and a blast goes round the pan",
+	check("an egg knight's frying pan (1.101.0) turns everything shot at it from the front (dart, cap gun, blaster, crossbow, gatling, water); from behind one hit of any of them cracks it, and a blast goes round the pan",
 		front == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0] and back == [false, false, false, false, false, false] and r.blast == false, r)
 	# ...the flamethrower on the pan: eight licks of 2.5 every twentieth of a second, its whole flame
 	e = knight.call(); var burn := func(k: Enemies.Foe, secs: float) -> float: return _kf_go(C, secs, func() -> bool:
@@ -18302,7 +18302,7 @@ func _kf_gummy(C: Dictionary) -> void:
 	r.soft = one[0]; r.stuck = [_kf_n("stuck"), e.k.n, (e.k.darts as Array).filter(func(d): return d.visible).size()]
 	r.spit = _kf_go(C, 3.0, func() -> bool: return _kf_n("spat") > 0); _kf_go(C, 1.5); r.back = [_kf_n("spat"), e.k.n, _kf_n("hit back") > 0, _kf_lost(C) == 10.0 * _kf_n("hit back")]
 	r.other = [_kf_hit(C, e, "shotgun", 19.5), _kf_hit(C, e, "ruler", 120.0), _kf_hit(C, e, "flame", 2.5), _kf_hit(C, e, "pistol", 34.0)]; r.kept = [_kf_n("stuck"), e.k.n]
-	check("a jelly bear (다음 버전) takes a shot in: it does it four tenths of what it would and stays there to be seen; the tenth in, it swells up and spits all ten back at you in a fan (10 each); water and the ruler hurt it in full and fire melts it (six tenths), none of them staying in it",
+	check("a jelly bear (1.101.0) takes a shot in: it does it four tenths of what it would and stays there to be seen; the tenth in, it swells up and spits all ten back at you in a fan (10 each); water and the ruler hurt it in full and fire melts it (six tenths), none of them staying in it",
 		_kf_eq(r.soft, 16.8) and r.stuck == [10, 10, 10] and r.spit > 0.7 and r.spit < 1.6 and r.back == [10, 0, true, true] and _kf_eq(r.other, [19.5, 120.0, 1.5, 13.6]) and r.kept == [11, 1], r)
 	_kf_clear(C, KF_AT + Vector3(3.6, 0.0, 0.0)); e = _kf_put(C, "gummy", KF_AT, PI / 2.0, {"look": 1}); var t := _kf_go(C, 8.0, func() -> bool: return _kf_n("flop") > 0); var hit := [_kf_n("flop hit"), _kf_lost(C)]
 	_kf_clear(C, KF_AT + Vector3(3.6, 0.0, 0.0)); e = _kf_put(C, "gummy", KF_AT, PI / 2.0, {"look": 1})
@@ -18311,7 +18311,7 @@ func _kf_gummy(C: Dictionary) -> void:
 		return _kf_n("flop") > 0)
 	check("...near you it jumps and comes down on you on its belly (36, and it throws you back); out of the ring on the floor in time, and it misses", t > 0.5 and hit == [1, 36.0] and _kf_n("flop") == 1 and _kf_n("flop hit") == 0 and _kf_lost(C) == 0.0 and en.list.size() == 1, [t, hit, _kf_n("flop hit"), _kf_lost(C)])
 	# ...drawn alike on both renderers: a Color handed to a shader is turned into light on the computer's and not on the web's
-	# (its bears were half as bright), and a beam mixed in as shown lost its blue there: both looked at side by side, 다음 버전
+	# (its bears were half as bright), and a beam mixed in as shown lost its blue there: both looked at side by side, 1.101.0
 	var plain: bool = range(GummyArt.LOOKS.size()).all(func(i: int) -> bool: var jm := GummyArt.mat(i); return jm.get_shader_parameter("col") is Vector4 and (jm.next_pass as ShaderMaterial).get_shader_parameter("col") is Vector4)
 	var web := Gfx.fplus; var kept: Material = SaucerArt._beam_m; var beams := []
 	for fp: bool in [false, true]: Gfx.fplus = fp; SaucerArt._beam_m = null; var bm := SaucerArt.beam_mat() as BaseMaterial3D; beams.push_back(bm != null and bm.blend_mode == BaseMaterial3D.BLEND_MODE_ADD)
@@ -18328,7 +18328,7 @@ func _kf_pepper(C: Dictionary) -> void:
 		if _kf_n("cloud") > 0 and not KitchenHaze.clouds.is_empty() and float(KitchenHaze.clouds[0].t) > 0.8: KitchenHaze.clouds.clear()
 		return _kf_n("own sneeze") > 0)
 	r.own = [own > 0.0, _kf_n("cloud"), snappedf(e.k.stun, 0.1)]; _kf_go(C, 0.6); r.dizzy = _kf_hit(C, e, "pistol", 34.0); e.hp = e.max_hp; _kf_go(C, 3.0); r.up = [float(e.k.stun) <= 0.0, _kf_hit(C, e, "pistol", 34.0), _kf_hit(C, e, "pistol", 34.0, "top")]
-	check("a pepper pot (다음 버전) shakes a cloud of pepper out round you: you sneeze in it (your aim jumps; it does not hurt); after its third cloud its own nose goes, it sneezes itself over backward and sits there dizzy for near three seconds, hurt 1.6 times as much; its top is its weak spot (1.8)",
+	check("a pepper pot (1.101.0) shakes a cloud of pepper out round you: you sneeze in it (your aim jumps; it does not hurt); after its third cloud its own nose goes, it sneezes itself over backward and sits there dizzy for near three seconds, hurt 1.6 times as much; its top is its weak spot (1.8)",
 		r.cloud > 1.5 and r.you_in and r.sneeze > 0.4 and r.sneeze < 1.6 and r.harm == 0.0 and _kf_eq(r.own, [true, 3, 2.8]) and _kf_eq(r.dizzy, 54.4) and _kf_eq(r.up, [true, 34.0, 61.2]), r)
 	# ...water: nothing comes out of it for a while, what it was about to do called off; and a jet through a cloud brings it down
 	_kf_clear(C, KF_AT + Vector3(5.0, 0.0, 0.0)); e = _kf_put(C, "pepper", KF_AT - Vector3(2.5, 0.0, 0.0), PI / 2.0, {"look": 2}); _kf_go(C, 8.0, func() -> bool: return str(e.k.verb) == "shake" and KitchenFoes.wound(e) > 0.5)
@@ -18358,7 +18358,7 @@ func _kf_icepenguin(C: Dictionary) -> void:
 		return off.size() == 5)
 	var order: Array = off.keys(); var gaps: Array = range(1, off.size()).map(func(i): return snappedf(float(off.get(i, 0.0)) - float(off.get(i - 1, 0.0)), 0.01)); r.order = order
 	r.gaps = gaps.all(func(q): return absf(q - KkIcepenguin.GAP) < 0.05); r.down = _kf_go(C, 8.0, func() -> bool: return L.all(func(e): return e.pos.y < 1.0 and not KitchenFoes.up(e))); r.all = [L.all(func(e): return e.alive), _kf_n("line goes")]
-	check("the ice penguins (다음 버전) stand in two lines up on the fridge; one of a line sees you and the five of it go one after another, a third of a second apart, along the top on their bellies, off the edge and down to the floor after you",
+	check("the ice penguins (1.101.0) stand in two lines up on the fridge; one of a line sees you and the five of it go one after another, a third of a second apart, along the top on their bellies, off the edge and down to the floor after you",
 		r.order == [0, 1, 2, 3, 4] and r.gaps and r.down > 0.0 and r.all == [true, 1], [r, gaps])
 	# ...fire, water
 	_kf_clear(C, KF_AT + Vector3(30.0, 0.0, 0.0)); var e := _kf_put(C, "icepenguin", KF_AT, PI / 2.0, {"look": 0}); var was := [e.R, e.H]
@@ -18390,7 +18390,7 @@ func _kf_dipbird(C: Dictionary) -> void:
 		return _kf_n("peck") > 0)
 	r.stepped = [_kf_n("peck hit"), _kf_lost(C)]
 	_kf_clear(C, KF_AT + Vector3(13.0, 0.0, 0.0)); e = _kf_put(C, "dipbird", KF_AT, PI / 2.0, {"look": 1}); _kf_go(C, 12.0, func() -> bool: return _kf_n("flick") > 0); r.flick = [_kf_n("flick"), _kf_n("shot drop")]; _kf_go(C, 2.0); r.wet = _kf_lost(C) == 13.0 * _kf_n("hit drop")
-	check("a dipping bird (다음 버전), near you, has the red run up its neck to its head for a second, then its beak comes down where you stood (55), and misses you if you have stepped aside; farther off it drinks and flicks seven drops at you (13 each)",
+	check("a dipping bird (1.101.0), near you, has the red run up its neck to its head for a second, then its beak comes down where you stood (55), and misses you if you have stepped aside; farther off it drinks and flicks seven drops at you (13 each)",
 		absf(float(r.peck[0]) - KkDipbird.PECK.wind) < 0.05 and r.peck[1] == 1 and r.peck[2] == 55.0 and r.stepped == [0, 0.0] and r.flick == [1, 7] and r.wet, r)
 	# ...its cup
 	_kf_clear(C, KF_AT + Vector3(3.4, 0.0, 0.0)); e = _kf_put(C, "dipbird", KF_AT, PI / 2.0, {"look": 2}); r.before = _kf_hit(C, e, "pistol", 34.0); var cup: Array = []
@@ -18410,7 +18410,7 @@ func _kf_cooker(C: Dictionary) -> void:
 	KkCooker._shown = false; var K: Enemies.Foe = king.call(top.call(0.0, 7.0), top.call(-19.0, -10.0), false); _kf_go(C, 3.0); var doze := [str(K.k.mode)]; C.at = top.call(-10.0, 7.0); _kf_go(C, 1.0); doze.push_back(str(K.k.mode))
 	K = king.call(top.call(0.0, 7.0), Vector3(40.0, 0.0, 22.0), false); _kf_go(C, 1.0); doze.push_back(str(K.k.mode)); _kf_hit(C, K, "rifle", 42.0); doze.push_back(str(K.k.mode))
 	K = king.call(top.call(0.0, 7.0), Vector3(40.0, 0.0, 22.0), false); KitchenFoes.kills = 59; _kf_go(C, 0.5); doze.push_back(str(K.k.mode)); KitchenFoes.kills = 60; _kf_go(C, 3.0); doze.push_back(str(K.k.mode)); r.doze = doze
-	check("the pressure cooker king (다음 버전) dozes on the island till you come within 16 m of him, hit him, or have broken sixty of the room's toys; then he is up and at you", doze == ["doze", "up", "doze", "up", "doze", "fight"], doze)
+	check("the pressure cooker king (1.101.0) dozes on the island till you come within 16 m of him, hit him, or have broken sixty of the room's toys; then he is up and at you", doze == ["doze", "up", "doze", "up", "doze", "fight"], doze)
 	# his lid shut: a little over half gets through and fills his gauge, by itself it creeps
 	K = king.call(top.call(4.0, 8.0), top.call(-18.0, 8.0)); K.k.rest = KitchenFoes.now() + 99.0; var p0 := float(K.k.p); r.shut = _kf_hit(C, K, "rifle", 42.0); r.fills = [snappedf(float(K.k.p) - p0, 0.001), 0.0]; p0 = float(K.k.p); _kf_hit(C, K, "flame", 20.0); r.fills[1] = snappedf(float(K.k.p) - p0, 0.001)
 	p0 = float(K.k.p); _kf_go(C, 5.0); r.creep = snappedf(float(K.k.p) - p0, 0.01); r.core_off = [bool(K.parts[3].off), str(K.parts[3].id)]
@@ -18472,7 +18472,7 @@ func _kf_aim(C: Dictionary) -> void:
 			e.k.stun = 0.0; e.k.mode = "fight"; e.k.p = 0.7; e.k.rest = KitchenFoes.now() + 9.0; KkCooker.me = e; _kf_go(C, 2.0 * KF_DT)
 			for i in 14: _kf_hit(C, e, "shotgun", 19.5)
 			_kf_go(C, 1.0); ray.call(e, "the king open")
-	check("a line of fire meets every part of each of the kitchen's ten kinds (다음 버전), and of a fruit's halves, a fruit stuck together again, a penguin grown or on its belly, the king with his lid up (his heart, from where you stand on the island)",
+	check("a line of fire meets every part of each of the kitchen's ten kinds (1.101.0), and of a fruit's halves, a fruit stuck together again, a penguin grown or on its belly, the king with his lid up (his heart, from where you stand on the island)",
 		bad.is_empty() and met.get("the king open core") == "core" and met.get("candybox head") == "head" and met.get("icepenguin head") == "head" and met.get("pepper top") == "top" and met.get("dipbird cup") == "cup" and met.has("its left half h") and met.has("its right half h"), [bad, met])
 	# ---- the guns themselves, from the trigger to the toy
 	var shoot := func(gun: String, e: Enemies.Foe, secs: float, part := "", till := Callable()) -> float:
@@ -18508,7 +18508,7 @@ func _kf_aim(C: Dictionary) -> void:
 	check("...and the guns themselves, from their triggers: each of the nine and the ruler hurts one of them; the flamethrower jams a dispenser, heats a pan till it is dropped and sets a cloud of pepper off; the water gun brings a saucer down, freezes on a penguin, washes a cloud down and opens the king's lid; the blaster's darts stay in a jelly bear, hurt both halves of a fruit and the king's heart twice as much",
 		hurt.values().all(func(v): return v > 0.0) and did.jam == 1 and did.pan == 1 and did.slip == 1 and did.grown == [1, 170.0] and did.stuck[1] == 1 and _kf_eq(did.stuck[0], 16.8) and did.halves == [true, true] and did.washed >= 1 and did.bang == 1 and did.lid[0] == 1 and _kf_eq(did.heart, 84.0), [hurt, did])
 
-## the kitchen as hard as it was with the old four (다음 버전, the owner's "어" to "주방을 예전만큼 어렵게 올릴까요?"): it never leaves you alone.
+## the kitchen as hard as it was with the old four (1.101.0, the owner's "어" to "주방을 예전만큼 어렵게 올릴까요?"): it never leaves you alone.
 ## Those on another level come down or up to you, the letters by the fridge come round you and spell, the far ones make you out,
 ## the next of them are called when it is quiet about you; and on their way the furniture throws none of them across the room
 func _kf_chase(C: Dictionary) -> void:
@@ -18521,7 +18521,7 @@ func _kf_chase(C: Dictionary) -> void:
 		r[t] = [down > 0.0, KitchenFoes.now() - float(leapt[0]) > float(KitchenFoes.JUMP.wind)]; var near := e.pos.distance_to(KF_AT); _kf_go(C, 4.0); r[t].push_back(e.pos.distance_to(KF_AT) < near - 16.0)
 		if t == "pepper": continue   # (it shakes its pepper up at you from under the table)
 		_kf_clear(C, Vector3(0.0, on, 38.0)); e = _kf_put(C, t, KF_AT, 0.0, {"look": 2}); r[t].push_back(_kf_go(C, 12.0, func() -> bool: return absf(e.pos.y - on) < 0.05) > 0.0)
-	check("a knight, a bear or a pepper pot up on a counter (다음 버전) comes down after you when you are across the room: it gathers itself with a ring where it will land, leaps off the edge and runs, over four metres a second; and up on the table you have the knights and the bears with you too",
+	check("a knight, a bear or a pepper pot up on a counter (1.101.0) comes down after you when you are across the room: it gathers itself with a ring where it will land, leaps off the edge and runs, over four metres a second; and up on the table you have the knights and the bears with you too",
 		r.panegg == [true, true, true, true] and r.gummy == [true, true, true, true] and r.pepper == [true, true, true], r)
 	# ...the magnets, you right by the fridge they hang on: they hung in over its top, out of your sight, and no word came of them
 	_kf_clear(C, Vector3(-34.0, 0.0, -22.0), Vector3(-44.0, 19.0, -22.0)); var L: Array = []
@@ -18529,7 +18529,7 @@ func _kf_chase(C: Dictionary) -> void:
 	var said := func() -> int: return KkHangul.WORDS.keys().reduce(func(n: int, w: String) -> int: return n + _kf_n("word " + w), 0)
 	var two := _kf_go(C, 45.0, func() -> bool: C.pl.hp = C.pl.max_hp; return said.call() >= 2)
 	r.near = L.map(func(e): return snappedf(e.pos.distance_to(C.at), 0.1))
-	check("...the eight magnets, you standing right by their fridge (다음 버전): they come off its door and round you where you can see them, not in over its top, and spell: two words at least in three quarters of a minute", L.size() == 8 and two > 0.0 and (r.near as Array).max() < KkHangul.NIGH + 6.0, [two, r.near])
+	check("...the eight magnets, you standing right by their fridge (1.101.0): they come off its door and round you where you can see them, not in over its top, and spell: two words at least in three quarters of a minute", L.size() == 8 and two > 0.0 and (r.near as Array).max() < KkHangul.NIGH + 6.0, [two, r.near])
 	# ...a room of sleepers far off: nobody till six seconds are gone, then the nearest of those that get about, and those by it; not the king
 	_kf_clear(C, KF_AT); var K := _kf_put(C, "cooker", Vector3(4.0, KF_TOP, 3.0), 0.0, {}, false)
 	for i in 24: _kf_put(C, "fruit", Vector3(-30.0 + 5.0 * (i % 12), 0.0, -46.0 + 4.0 * (i / 12)), 0.0, {"look": i % FruitArt.N}, false)
@@ -18537,7 +18537,7 @@ func _kf_chase(C: Dictionary) -> void:
 	_kf_go(C, float(KitchenFoes.PRESS.first) - 0.2); r.calls = [up.call(), _kf_n("called")]; _kf_go(C, 0.5); r.calls += [up.call() > 0, _kf_n("called")]; var first: int = up.call(); _kf_go(C, float(KitchenFoes.PRESS.gap) + 0.6); r.calls += [up.call() > first, _kf_n("called"), K.alert]
 	r.look = []
 	for at: Vector3 in [Vector3(58.0, KF_TOP, 28.0), Vector3(60.0, KF_TOP, 20.0)]: _kf_clear(C, KF_AT); var s := _kf_put(C, "mugsaucer", at, 0.0, {"look": 1}, false); _kf_go(C, 0.5); r.look += [s.pos.distance_to(KF_AT) > 58.0, s.alert]   # (the second behind what stands on that counter)
-	check("...the kitchen does not go quiet (다음 버전): with fewer than fourteen of them up and near you the nearest still at home are called, a lot every two and a half seconds from the sixth on, and never the king; and a saucer on the far counter that can see you from there makes you out from sixty metres",
+	check("...the kitchen does not go quiet (1.101.0): with fewer than fourteen of them up and near you the nearest still at home are called, a lot every two and a half seconds from the sixth on, and never the king; and a saucer on the far counter that can see you from there makes you out from sixty metres",
 		r.calls == [0, 0, true, 1, true, 2, false] and r.look == [true, true, true, false], [r.calls, r.look])
 	# ...those who go by him over the island do not shove the king off it, asleep or up
 	r.king = []
@@ -18549,7 +18549,7 @@ func _kf_chase(C: Dictionary) -> void:
 			for q: Enemies.Foe in by: q.pos.z = minf(q.pos.z + 5.0 * KF_DT, K.pos.z - 0.6)   # (six bears leaning on him from behind)
 			_kf_go(C, KF_DT)
 		r.king.push_back([snappedf(K.pos.y, 0.01), snappedf(K.pos.distance_to(at0), 0.1) if not up2 else KkCooker.EDGE.grow(0.6).has_point(Vector2(K.pos.x, K.pos.z))])
-	check("...and those who come over the island after you do not shove the king off it (다음 버전), not asleep and not up: he fell to the floor", r.king == [[KF_TOP, 0.0], [KF_TOP, true]], r.king)
+	check("...and those who come over the island after you do not shove the king off it (1.101.0), not asleep and not up: he fell to the floor", r.king == [[KF_TOP, 0.0], [KF_TOP, true]], r.king)
 	# ...what is half in the table's edge comes out of it on that side, and the robot vacuum pushes a toy before it
 	var B: Array = ToyKitchen.TABLE; var edge := KitchenFoes.out_of(Vector3(float(B[2]) + 0.2, on - 0.4, 38.0), 0.6, 1.0); var deep := Vector3(0.0, on - 0.4, 38.0)
 	r.edge = [absf(edge.x - float(B[2]) - 0.602) < 0.01 and edge.z == 38.0, KitchenFoes.out_of(deep, 0.6, 1.0) == deep]
@@ -18586,7 +18586,7 @@ func _kf_guns(C: Dictionary) -> void:
 		if t == "cooker": continue
 		for g: String in secs[t]:
 			if t != "icepenguin" or g != "shotgun": longest = maxf(longest, float(secs[t][g]))
-	check("every one of the nine toy guns and the ruler breaks every kind of the kitchen's (다음 버전; the knights from behind, the penguins with anything but water), each kill one of the hundred, in at most eight seconds of that gun's own fire (the king apart): fire and water make it quicker, nothing makes you need them",
+	check("every one of the nine toy guns and the ruler breaks every kind of the kitchen's (1.101.0; the knights from behind, the penguins with anything but water), each kill one of the hundred, in at most eight seconds of that gun's own fire (the king apart): fire and water make it quicker, nothing makes you need them",
 		bad.is_empty() and longest <= 8.0, [bad, longest, secs])
 
 ## each kind breaks its own way: in its own pieces, thrown about, lying a while and gone; nothing of it left behind
@@ -18603,7 +18603,7 @@ func _kf_breaks(C: Dictionary) -> void:
 			if gone >= 0.0 and b.pieces.is_empty(): clean = f * KF_DT; break
 		got[t] = [str(e.k.get("dead", "")), most - n0, snappedf(gone, 0.01), snappedf(clean, 0.1)]
 		if gone < 0.0 or gone > 4.0 or clean < 0.0 or most - n0 < 1 or (is_instance_valid(g) and not g.is_queued_for_deletion()): bad.push_back(t)
-	check("each of the kitchen's ten (다음 버전) comes apart in pieces of its own; what comes off it lies about a while and is gone, and nothing is left of it in the room", bad.is_empty() and got.size() == 10, [bad, got])
+	check("each of the kitchen's ten (1.101.0) comes apart in pieces of its own; what comes off it lies about a while and is gone, and nothing is left of it in the room", bad.is_empty() and got.size() == 10, [bad, got])
 
 ## their sounds: every one the room's code calls for is a file, and no file lies there uncalled; the ones that warn of a blow last as
 ## long as its wind-up
@@ -18623,7 +18623,7 @@ func _kf_sounds() -> void:
 			var e := Enemies.Foe.new(); e.type = t; e.k = {"look": int(o.get("look", 0)), "l": int(o.get("look", 0)), "r": int(o.get("look", 0)), "ch": str(o.get("ch", "ㅂ")), "verb": "", "pan": true}; stuffs[str(KitchenFoes.ks(t).stuff(e, {})[0])] = true
 	var dumb: Array = stuffs.keys().filter(func(s): return not files.has("toy_k_hit_" + s)); var long := {}
 	for q: Array in [["toy_k_gurgle", KkDipbird.PECK.wind], ["toy_k_whistle", KkCooker.BLOW.wind], ["toy_k_suck", KkCooker.BREATH.wind]]: var x := _wav("res://sounds/%s.wav" % q[0]); long[q[0]] = [snappedf((x[0] as PackedFloat32Array).size() / float(x[1]), 0.01), q[1]]
-	check("the kitchen's sounds (다음 버전; tools/make_sounds.py, godot/AUDIO.md): each of the 84 its code calls for is there, none lies there uncalled, what each kind is made of rings its own way when hit; the bird's gurgle, the king's whistle and his breath drawn in last as long as the wind-ups they warn of",
+	check("the kitchen's sounds (1.101.0; tools/make_sounds.py, godot/AUDIO.md): each of the 84 its code calls for is there, none lies there uncalled, what each kind is made of rings its own way when hit; the bird's gurgle, the king's whistle and his breath drawn in last as long as the wind-ups they warn of",
 		files.size() == 84 and none.is_empty() and idle.is_empty() and dumb.is_empty() and stuffs.size() >= 8 and long.values().all(func(q): return float(q[0]) >= float(q[1]) - 0.02 and float(q[0]) <= float(q[1]) + 0.2), [files.size(), none, idle, dumb, stuffs.keys(), long])
 
 ## how finely they are drawn, near, farther off, far off and near again (KitchenFoes.lod, KeepsakeArt), as 5-3's (_lf_meshes)
@@ -18652,7 +18652,7 @@ func _kf_meshes(C: Dictionary) -> void:
 		e.dist = float(keep[0]); KeepsakeArt.set_lod(e, int(keep[1]))
 		if e.is_far != bool(keep[2]): e.is_far = bool(keep[2]); T.show(e)
 		if e.casts != int(keep[3]): T.cast(e, int(keep[3]) == 1)
-	check("how finely the kitchen's ten are drawn (다음 버전), as 5-3's: all of it near, at most MID_TRIS triangles together farther off (the king BIG times that) or each part at its last step, past %d m one mesh of at most FAR_TRIS or the parts at their coarsest, never more at each step out, and near again as they were" % int(KitchenFoes.FAR), bad.is_empty() and got.size() == 10, [bad, got] if not bad.is_empty() else got)
+	check("how finely the kitchen's ten are drawn (1.101.0), as 5-3's: all of it near, at most MID_TRIS triangles together farther off (the king BIG times that) or each part at its last step, past %d m one mesh of at most FAR_TRIS or the parts at their coarsest, never more at each step out, and near again as they were" % int(KitchenFoes.FAR), bad.is_empty() and got.size() == 10, [bad, got] if not bad.is_empty() else got)
 
 ## what the game pays for a kill of a toy of this kind (Game.on_kill, a shot to the body, its first clear); all as it was after
 func _kill_pays(gm: Game, type: String) -> int:
@@ -18687,7 +18687,7 @@ func _kf_screens(C: Dictionary) -> void:
 		if cm.x < 44.0 or cm.y < 44.0 or kinds.filter(func(t): return words.has(str(ToyFoes.TOYS[t].name))).size() != 10: chip_bad.push_back([z[0], cm])
 	cxu.queue_free()
 	var old := ["soldier", "figure", "rc", "brick"].map(func(t): return Codex.foes().filter(func(c): return str(c.name) == str(ToyFoes.TOYS[t].name)).map(func(c): return c.st))
-	check("the enemy book has the kitchen's ten (다음 버전): one card each on its \"5-1\" page and no others there, none with its health, speed, arms, damage, traits or skills empty, its health the kinds' table's and its pay what a kill of it pays, the king the middle boss; the old four's cards say 5 and 5-2 now; the \"5-1\" chip 44 points or more and the ten on its page at the five sizes",
+	check("the enemy book has the kitchen's ten (1.101.0): one card each on its \"5-1\" page and no others there, none with its health, speed, arms, damage, traits or skills empty, its health the kinds' table's and its pay what a kill of it pays, the king the middle boss; the old four's cards say 5 and 5-2 now; the \"5-1\" chip 44 points or more and the ten on its page at the five sizes",
 		cards.size() == 10 and cd_bad.is_empty() and chip_bad.is_empty() and old.all(func(q): return q.size() >= 1 and q.all(func(s): return s == ["5", "5-2"])), [cd_bad, chip_bad, cards.size(), old] if not (cd_bad.is_empty() and chip_bad.is_empty()) else [chip_at, old])
 	# ---- the first-met lines
 	Store.settings = Store.settings0(false); var fm_bad: Array = []; var fe := Enemies.Foe.new()
@@ -18695,7 +18695,7 @@ func _kf_screens(C: Dictionary) -> void:
 		var line := str(KitchenFoes.FIRST_MET.get(t, "")); fe.type = t; var team: String = mn.first_met_line(fe, true); var once: String = mn.first_met_line(fe, false); var twice: String = mn.first_met_line(fe, false)
 		if line == "" or line.length() > 40 or team != "" or once != "처음 보는 적 · " + line or twice != "" or not mn.seen("foe_" + t): fm_bad.push_back([t, line.length(), team, once, twice])
 	Store.settings = keep_set.duplicate(true)
-	check("the first of each kind you meet (다음 버전) is told in one line of its own, what it is and what beats it, 40 letters at most, once and never again, never in a team match", fm_bad.is_empty() and KitchenFoes.FIRST_MET.size() == 10, fm_bad)
+	check("the first of each kind you meet (1.101.0) is told in one line of its own, what it is and what beats it, 40 letters at most, once and never again, never in a team match", fm_bad.is_empty() and KitchenFoes.FIRST_MET.size() == 10, fm_bad)
 	# ...the living room's nine too: on a touch screen in rows between the arrows and the round buttons, with a jetpack's one more there as well
 	var row_bad: Array = []; var most := {}; var bare := func(q: String) -> String: return q.replace(" ", "").replace("·", "")
 	for z: Array in [[Vector2(915, 412), 0], [Vector2(780, 360), 0], [Vector2(740, 320), 0], [Vector2(915, 572), 0], [Vector2(915, 412), 1], [Vector2(740, 320), 1], [Vector2(412, 915), 0]]:
@@ -18709,7 +18709,7 @@ func _kf_screens(C: Dictionary) -> void:
 					for r: Array in rows:
 						var rw := ToyKit.width(r[0], ToyHud.LINE_FS); var bx := Rect2(float(r[1]) - rw / 2.0 - 3.0, float(r[2]), rw + 6.0, ToyHud.LINE_ROW)
 						if not Rect2(Vector2.ZERO, z[0]).encloses(bx) or bx.intersects(pad) or bt.values().any(func(b): return (b[0] as Vector2).distance_to((b[0] as Vector2).clamp(bx.position, bx.end)) < float(b[1])): row_bad.push_back([z[0], jet, behind, r, bx])
-	check("...on a touch screen (다음 버전) that line, the living room's nine too, stands in rows clear of the arrows and of every round button, nothing of it lost, inside the screen: at the phones' sizes, a tablet's, held upright, with a camera hole, with a jetpack's button, in 1인칭 and 3인칭", row_bad.is_empty() and ToyHud.LINE_FS >= 11 and int(most[false]) <= 4, row_bad.slice(0, 6) if not row_bad.is_empty() else most)
+	check("...on a touch screen (1.101.0) that line, the living room's nine too, stands in rows clear of the arrows and of every round button, nothing of it lost, inside the screen: at the phones' sizes, a tablet's, held upright, with a camera hole, with a jetpack's button, in 1인칭 and 3인칭", row_bad.is_empty() and ToyHud.LINE_FS >= 11 and int(most[false]) <= 4, row_bad.slice(0, 6) if not row_bad.is_empty() else most)
 	# ---- the map: its colours, its pins, its legend
 	_kf_clear(C, KF_AT); var at := 0
 	for t: String in kinds: _kf_put(C, t, KF_AT + Vector3(-36.0 + 8.0 * at, 0.0, 0.0) if t != "cooker" else Vector3(0.0, KF_TOP, 7.0), 0.0, {}, false); at += 1
@@ -18729,7 +18729,7 @@ func _kf_screens(C: Dictionary) -> void:
 		var room := (lu.mp_box.get_parent().get_parent() as ScrollContainer).get_global_rect(); var box: Control = lu.mp_leg_v if lu.map_short else lu.mp_leg_h; var lr := box.get_global_rect(); leg_at[str(z[0])] = ["beside" if lu.map_short else "under", lr.size.round(), room.size.round()]
 		if not box.visible or lr.end.y > room.end.y + 0.5 or lr.end.x > room.end.x + 0.5 or lr.position.x < room.position.x - 0.5: leg_bad.push_back([z[0], lr, room])
 	lu.queue_free()
-	check("the kitchen on the tactical map (다음 버전): its ten kinds each in a colour and with a pin of its own shape, a dot for every toy; the legend tells the ten by their names, whole and inside its place at the five sizes",
+	check("the kitchen on the tactical map (1.101.0): its ten kinds each in a colour and with a pin of its own shape, a dot for every toy; the legend tells the ten by their names, whole and inside its place at the five sizes",
 		KD.size() == 10 and col_bad.is_empty() and rc.dots() == en.list.size() and en.list.size() == 10 and sigs.size() == 10 and cols.size() == 10 and leg_ok and leg_bad.is_empty(), [col_bad, rc.dots(), sigs.size(), cols.size(), leg_ok, leg_bad, leg_at])
 	# ---- the king's bar: where it lies and what it says, at the five sizes and with a camera hole
 	var bad: Array = []; var at_seen := {}; var says: Array = [str(ToyFoes.TOYS.cooker.name)] + KingBar.SAY.values()
@@ -18762,7 +18762,7 @@ func _kf_screens(C: Dictionary) -> void:
 	K.k.hot = true; K.k.p = 0.7; K.k.cool = 7.0; tick.call(0.1); play.push_back([words.call(), roundi(TH.king.cool * 100.0)]); K.k.verb = "blow"; K.k.from = KitchenFoes.now(); K.k.strike = KitchenFoes.now() + 1.6; tick.call(0.1); play.push_back(words.call())
 	K.k.hot = false; K.k.verb = "open"; tick.call(0.1); play.push_back(words.call()); KitchenFoes.cancel(K); en.kill(K, false, Vector3(1, 0, 0)); tick.call(0.1); play.push_back([roundi(TH.king.hp * 100.0), TH.king.on]); H.banner_a = 0.0; tick.call(1.5); play.push_back(TH.boss_v)
 	var nm := str(says[0])
-	check("the pressure cooker's bar (다음 버전), in 5-3's place under the clock: at the five sizes and with a camera hole on the screen, clear of the arrows, the pause, every round button, the map, the battery and the tray, 40 points and more from the crosshair, his name and what to do about him whole and 11 points or more; none while he sleeps or a banner shows; his health drained with the chunk just lost held white; \"%s\" once he rattles, \"%s\" as he is about to blow, \"%s\" with his lid up; gone when he is" % [KingBar.SAY.hot, KingBar.SAY.blow, KingBar.SAY.open],
+	check("the pressure cooker's bar (1.101.0), in 5-3's place under the clock: at the five sizes and with a camera hole on the screen, clear of the arrows, the pause, every round button, the map, the battery and the tray, 40 points and more from the crosshair, his name and what to do about him whole and 11 points or more; none while he sleeps or a banner shows; his health drained with the chunk just lost held white; \"%s\" once he rattles, \"%s\" as he is about to blow, \"%s\" with his lid up; gone when he is" % [KingBar.SAY.hot, KingBar.SAY.blow, KingBar.SAY.open],
 		bad.is_empty() and play == [[0.0, []], [0.0, []], [1.0, [nm]], [80, 100], [80, 80], [[str(KingBar.SAY.hot)], 50], [str(KingBar.SAY.blow)], [str(KingBar.SAY.open)], [0, false], 0.0], [bad, play, at_seen])
 	HM.hud = null; H.m = null; Store.save = keep_save; Store.settings = keep_set
 
@@ -18812,7 +18812,7 @@ func _kf_fight(C: Dictionary) -> void:
 	var first := ""
 	for i in mini((runs[0] as Array).size(), (runs[1] as Array).size()):
 		if runs[0][i] != runs[1][i]: first = "#%d %s / %s" % [i, str(runs[0][i]).left(300), str(runs[1][i]).left(300)]; break
-	check("the kitchen's hundred awake together (다음 버전), fifteen seconds of it on the floor, on the king's island and by the sink, hit with everything: none of them out of the room, under a floor or lost (whole fruit and halves, broken and not, still make a hundred); all of them broken, a hundred kills and the stage is won",
+	check("the kitchen's hundred awake together (1.101.0), fifteen seconds of it on the floor, on the king's island and by the sink, hit with everything: none of them out of the room, under a floor or lost (whole fruit and halves, broken and not, still make a hundred); all of them broken, a hundred kills and the stage is won",
 		bad.is_empty() and int(info[0]["halves of the hundred"]) == 200 and int(info[0].hits) > 5 and int(info[0].kills) > 5 and won[0] == 0 and won[1] == 100 and won[2] == true, [bad.slice(0, 6), info, won])
 	check("...the same kitchen from the same seeds, every toy where it was; and the looks' numbers from another seed change nothing of the fight: every toy where it was, what it was doing, its health, every blow on you", fills[0] == fills[1] and (fills[0] as Array).size() == 100 and runs[0] == runs[1], first)
 
@@ -18905,7 +18905,7 @@ func _kf_slip(C: Dictionary) -> void:
 
 
 
-# ---------------- stage 6's law ((다음 버전), C-ㄷ-1: the owner's words are in scripts/law.gd) ----------------
+# ---------------- stage 6's law (1.101.0, C-ㄷ-1: the owner's words are in scripts/law.gd) ----------------
 ## Before the first sortie of stage 6 one of the four peoples is sworn to, and every stage of 6 is fought to the end as that
 ## one: the rules (scripts/law.gd), what the save keeps, the battles (nobody takes the field as another; what counts as won;
 ## 6-B on your own with its coins; 6-A looked on at once you are down for good), and the screens (scripts/lawui.gd: the oath
@@ -18995,7 +18995,7 @@ func _law_fields(gm: Game) -> void:
 		and god_on and Law.race() == "" and Law.won() == ["orc"], [res, god_on, Law.race(), Law.won()])
 	Store.settings.god = false; Store.god_run = false
 
-## an elf's leap stops at what is over its head ((다음 버전)): a blade dancer in the ravine of 6-1, whose wind step took her up into the
+## an elf's leap stops at what is over its head (1.101.0): a blade dancer in the ravine of 6-1, whose wind step took her up into the
 ## crystal bridge's deck and out past its far end, behind the wood's walls, where nothing of yours could reach her
 func _law_deck(gm: Game, en: Enemies) -> void:
 	gm.begin(10); _wood_alone(en); var out := []

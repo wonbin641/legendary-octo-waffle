@@ -123,7 +123,7 @@ func _ready() -> void:
 	player.on_print = func() -> void:   # (1.85.0, the owner's: your boot prints in stage 1's snow, BootPrints)
 		if world.prints != null and not v3.steps(): world.prints.step(player.pos, player.yaw)
 	proj.on_wet = func() -> void: hudd.toy.splash()
-	player.on_sneeze = func() -> void: hudd.toy.sneeze()   # (다음 버전: 5-1's pepper)
+	player.on_sneeze = func() -> void: hudd.toy.sneeze()   # (1.101.0: 5-1's pepper)
 	player.say = func(t: String) -> void: feed(t, 0)
 	world.build_stage(1)
 	_build_guns(); v3 = View3.new(); add_child(v3); v3.setup(self); _build_hud()
@@ -199,7 +199,7 @@ func apply_settings() -> void:
 	guns.corpse_shot = easy and bool(Store.settings.get("easyCorpse", true))
 	guns.auto_jab = look_mode == "touch"; guns.calm = easy and look_mode != "touch"
 	for id in Weapons.ORDER: gm_models.apply_look(id, Custom.setup(id))   # parts and paint
-	FarArt.on_laser(gun_models.laser, Law.scope_gun() == "laser")   # (the elf's scope on the one gun with no parts of its own, (다음 버전))
+	FarArt.on_laser(gun_models.laser, Law.scope_gun() == "laser")   # (the elf's scope on the one gun with no parts of its own, 1.101.0)
 	v3.choose(bool(Store.settings.get("view3", false)), str(Store.settings.get("hero", "man")))   # (시점 and 주인공, 1.95.0)
 	if ui and ui.cur == "menu": ui.refresh_menu()
 
@@ -606,15 +606,15 @@ static func insets_of(safe: Rect2, win: Vector2, scale: float) -> Array:
 ## down in the siege, waiting with the card of how you fell (RealmHud.recap_on) in place of the controls
 func down_card() -> bool: return game.rm != null and game.rm.me != null and hudd.realm.recap_on(game.rm, game.rm.me)
 
-## whether the arrows are yours: not in 6-A while you are down for good and look on with an ally (nowhere for you to walk, (다음 버전))
+## whether the arrows are yours: not in 6-A while you are down for good and look on with an ally (nowhere for you to walk, 1.101.0)
 func on_foot() -> bool: return game.rm == null or game.rm.watched == null
 
 ## the round buttons on the right: [centre, radius, label] (a little smaller and closer on a very short screen)
 func _touch_buttons() -> Dictionary:
-	if zooming():   # (the elf's scope at the eye: its ＋ and － beside the arrows, (다음 버전))
+	if zooming():   # (the elf's scope at the eye: its ＋ and － beside the arrows, 1.101.0)
 		var z := _touch_buttons_all(); z.merge(zoom_buttons_for(hud.size, safe_in)); return z
 	return _touch_buttons_all()
-## whether you look, or are about to look, through the elf's scope ((다음 버전), FarScope): the wheel, ＋ and －, a pad's shoulders
+## whether you look, or are about to look, through the elf's scope (1.101.0, FarScope): the wheel, ＋ and －, a pad's shoulders
 ## and the two touch buttons turn its zoom then, not your guns
 func zooming() -> bool: return game.rm == null and guns.far() and (guns.ads_held or guns.ads > 0.3)
 static func zoom_buttons_for(s: Vector2, ins: Array) -> Dictionary:   # (one over the other; farther apart where the lens's ring would come under them: a camera hole on the left, a tablet)
@@ -645,7 +645,7 @@ static func touch_buttons_for(s: Vector2, ins: Array, jet: bool, realm := false,
 		b.fire[2] = "공격"; b.ads[2] = "특수"; b.melee[2] = "단검"; b.swap[2] = "튕기기"
 		if short: b.merge({"skill": [at.call(180, 28, 50), 25.0, "이동기"], "bomb": [at.call(180, 90, 50), 25.0, "폭탄"], "ult": [at.call(180, 152, 50), 25.0, "비기"]})
 		else: b.merge({"skill": [at.call(198, 30, 54), 27.0, "이동기"], "bomb": [at.call(198, 100, 54), 27.0, "폭탄"], "ult": [at.call(198, 170, 54), 27.0, "비기"]})
-		if party: return {"watch": [b.fire[0], b.fire[1], "관전"]}   # (6-A, you down for good, (다음 버전): nothing left to press but on to the next one of the party, to look on from)
+		if party: return {"watch": [b.fire[0], b.fire[1], "관전"]}   # (6-A, you down for good, 1.101.0: nothing left to press but on to the next one of the party, to look on from)
 	if throws:   # stage 5's things to throw (1.61.0): a column of their own beside the six, where a realm battle has its three
 		if short: b.merge({"snap": [at.call(180, 152, 50), 25.0, "콩알탄"], "soda": [at.call(180, 90, 50), 25.0, "캔폭탄"], "chalk": [at.call(180, 28, 50), 25.0, "지우개"]})
 		else: b.merge({"snap": [at.call(198, 170, 54), 27.0, "콩알탄"], "soda": [at.call(198, 100, 54), 27.0, "캔폭탄"], "chalk": [at.call(198, 30, 54), 27.0, "지우개"]})
@@ -889,7 +889,7 @@ static func first_met_line(e: Enemies.Foe, team: bool) -> String:
 	if LivingFoes.owns(e.type):   # 1.90.0: the living room's nine, from their own table (seen "foe_" + its type)
 		if team or not LivingFoes.FIRST_MET.has(e.type) or seen("foe_" + e.type): return ""
 		mark_seen("foe_" + e.type); return "처음 보는 적 · " + str(LivingFoes.FIRST_MET[e.type])
-	if KitchenFoes.owns(e.type):   # (다음 버전) the kitchen's ten, the same
+	if KitchenFoes.owns(e.type):   # (1.101.0) the kitchen's ten, the same
 		if team or not KitchenFoes.FIRST_MET.has(e.type) or seen("foe_" + e.type): return ""
 		mark_seen("foe_" + e.type); return "처음 보는 적 · " + str(KitchenFoes.FIRST_MET[e.type])
 	var key: String = "helmet" if e.helmet else e.kit
@@ -1098,7 +1098,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			else: guns.melee_start()
 		elif e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			var in_ := 1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1
-			if zooming(): guns.lens.turn(in_ * (clampf(e.factor, 0.1, 2.0) if e.factor > 0.0 else 1.0))   # (through the elf's scope: its zoom, (다음 버전))
+			if zooming(): guns.lens.turn(in_ * (clampf(e.factor, 0.1, 2.0) if e.factor > 0.0 else 1.0))   # (through the elf's scope: its zoom, 1.101.0)
 			else: guns.cycle(-in_)
 		elif e.pressed and e.button_index == MOUSE_BUTTON_MIDDLE and zooming(): guns.lens.back()
 	if e is InputEventScreenTouch:
@@ -1429,7 +1429,7 @@ func music_ctx(dt: float) -> Dictionary:
 		if game.ended: rc.what = ""
 		return rc
 	if st == "brief" and ui.sel == Store.ST_ELF: return {"warm": "rt" if Realm.picked() == "siege" else "rf"}   # (its stems made ready on the web; on your own the wood's set too)
-	if st == "brief" and ui.sel == Store.ST_ALTAR: return {"warm": "rt"}   # (6-B's battles: the tower's set, on your own too since (다음 버전))
+	if st == "brief" and ui.sel == Store.ST_ALTAR: return {"warm": "rt"}   # (6-B's battles: the tower's set, on your own too since 1.101.0)
 	if st == "brief" and ui.sel == Store.ST_PLAIN and game.rm != null: return {"warm": game.rm.mode.music_set()}
 	var lc = living_for(state, ui.sel, game.stage, game.ended, game.result == "clear", _living_music())
 	if lc != null: return lc

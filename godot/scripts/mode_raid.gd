@@ -1,7 +1,7 @@
 class_name ModeRaid
 extends RealmMode
 ## 6-A, 타락한 마탑 토벌전 (the raid on the fallen tower): a party of four, one of each people. You are the one of the people
-## you swore to, from the camp to Baal (stage 6's law, (다음 버전): Tab went from one of the four to the next until then);
+## you swore to, from the camp to Baal (stage 6's law, 1.101.0: Tab went from one of the four to the next until then);
 ## the other three are played by the realm's minds (RealmAI). The road (DemonRoad) is five sections: the camp (the rune altar, the
 ## blessing circle, the supply crates), the ruined gate, the chain bridge over the lava, the tower's spiral stair (Karnok,
 ## the chain executioner) and the sky altar (Baal, lord of the abyss). A section's red seal lifts only when every demon in

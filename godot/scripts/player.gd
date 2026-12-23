@@ -94,7 +94,7 @@ var move_mul := 1.0    # the weapon in hand (WEAPONS[..].moveMul)
 var ads := 0.0         # 0 at the hip .. 1 aiming down the sights
 var ads_slow := 1.0    # walking speed while aiming (0.6, or 0.4 through a scope)
 var sens_mul := 1.0    # the mouse is slower while aiming
-var steady := 1.0      # looking through the elf's scope the step's bob, a landing's dip and the view's shake as much smaller as it magnifies ((다음 버전), FarScope)
+var steady := 1.0      # looking through the elf's scope the step's bob, a landing's dip and the view's shake as much smaller as it magnifies (1.101.0, FarScope)
 var no_sprint := false # aiming, shooting or reloading: no running
 var hp := 1000.0
 const MAX_HP := 1000.0
@@ -119,7 +119,7 @@ var on_hurt: Callable = Callable()
 var realm_hurt: Callable = Callable()   # (stage 6 on your own: a blow of the stage's on you, for your fighter: ModeLone)
 var on_step: Callable = Callable()
 var on_print: Callable = Callable()   # (1.85.0) a foot comes down: twice to each step's sound (main lays stage 1's boot prints, BootPrints)
-var on_sneeze: Callable = Callable()   # (다음 버전) pepper up your nose in 5-1's kitchen (KitchenHaze.sneeze; the HUD's "에취!")
+var on_sneeze: Callable = Callable()   # (1.101.0) pepper up your nose in 5-1's kitchen (KitchenHaze.sneeze; the HUD's "에취!")
 
 var jump_mul := 1.0     # a mattress gives a little more
 var slow_mul := 1.0     # thumbtacks underfoot
@@ -164,7 +164,7 @@ var jet_last_tap := -9.0
 var in_up := false
 var in_down := false
 
-## ((다음 버전), the owner's: "주인공이속10프로 회피율50프로") 바람걸음, what stage 6 finished as the elf leaves the 주인공 (Law.REWARD): a
+## (1.101.0, the owner's: "주인공이속10프로 회피율50프로") 바람걸음, what stage 6 finished as the elf leaves the 주인공 (Law.REWARD): a
 ## tenth faster on their feet (update), and of what is thrown at them half is slipped: one throw of the coin to each attack
 ## (a round, a cut, a bite, a charge, a blast of theirs) as it lands, and a slipped one does nothing at all: no harm, none of
 ## what comes with it (a wound, a stun, a shove, a poison), the helmet and the vest unspent. Not for what is nobody's attack: a

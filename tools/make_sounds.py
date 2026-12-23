@@ -1578,7 +1578,7 @@ ZEBRA = {
     'beast_hit': lambda: flesh(9240, 0.56), 'beast_hit__1': lambda: flesh(9250, 0.54, 1.1), 'beast_hit__2': lambda: flesh(9260, 0.58, 0.9, 28), 'beast_hit__3': lambda: flesh(9270, 0.55, 1.03, 16),
 }
 SOUNDS.update(ZEBRA)
-# ---- stage 5-1's ten kinds (다음 버전, KitchenFoes: from the Velcro fruit to the pressure cooker king; seeds 9300-9999 and 10000-10399, each sound's noise
+# ---- stage 5-1's ten kinds (1.101.0, KitchenFoes: from the Velcro fruit to the pressure cooker king; seeds 9300-9999 and 10000-10399, each sound's noise
 # its own). The kitchen's things, each by what it is made of: hard plastic, sugar, crockery, pressed steel, eggshell, jelly, ice, thin glass
 def sung(dur, f, a, parts=((1.0, 1.0),), d=0.0):
     """a tone whose pitch f(t) and loudness a(t) follow the time, with overtones (ratio, loudness)"""

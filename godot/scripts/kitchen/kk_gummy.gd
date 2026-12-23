@@ -1,6 +1,6 @@
 class_name KkGummy
 extends KkBase
-## The kitchen's jelly bears (다음 버전): eight, round the cookie jar. A shot sticks in its jelly and does it little harm, and you
+## The kitchen's jelly bears (1.101.0): eight, round the cookie jar. A shot sticks in its jelly and does it little harm, and you
 ## see it there; when it has ten it swells and spits them all back at you at once. Near you it leaps and comes down belly
 ## first (a ring: jump away). Fire melts it, a blast shakes it, the ruler cuts it
 
