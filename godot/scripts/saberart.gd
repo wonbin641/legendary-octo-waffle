@@ -171,7 +171,7 @@ void fragment() {
 	float e = 0.0;
 	if (a0.w > 0.0) e += line_light(VERTEX, NORMAL, a0, b0);
 	if (a1.w > 0.0) e += line_light(VERTEX, NORMAL, a1, b1);
-	e *= 1.1 / (1.0 + 0.24 * e);   // (a blade right before his face must not burn it away)
+	e *= 1.1 * e / ((1.0 + 0.24 * e) * (e + 0.3));   // (it stays near the blade, so that the coat is grey a little way off; and right before his face it must not burn it away)
 	vec3 glint = vec3(0.0);
 	if (wet > 0.0 && a0.w > 0.0) {   // (the blade seen again in what is wet: the point of it nearest the way the light leaves for the eye)
 		vec3 r = reflect(normalize(VERTEX), NORMAL); vec3 ab = b0.xyz - a0.xyz; vec3 l0 = a0.xyz - VERTEX; float rl = dot(r, ab); float q = clamp((dot(r, l0) * rl - dot(l0, ab)) / max(dot(ab, ab) - rl * rl, 1e-4), 0.0, 1.0);

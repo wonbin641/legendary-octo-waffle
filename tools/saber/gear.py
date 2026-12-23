@@ -78,9 +78,9 @@ def mouth():
 # ---- his hair: a short crop, black, its sides cut away to the skin, the top combed forward and to his left from the crown
 CROWN = np.array([-.004, 1.800, -.066])
 def around(p): return np.arctan2(p[..., 2], np.abs(p[..., 0]))      # (pi/2 before, 0 the side, -pi/2 behind)
-_lo = Pc([-1.60, -1.10, -.80, -.62, -.50, -.10, .02, .10, .26, .41, .54, .66, .77, .88, 1.00, 1.27, 1.60], [1.598, 1.600, 1.612, 1.640, 1.686, 1.690, 1.672, 1.652, 1.652, 1.657, 1.677, 1.700, 1.723, 1.754, 1.767, 1.775, 1.773])
+_lo = Pc([-1.60, -1.10, -.80, -.62, -.50, -.10, .02, .10, .26, .41, .54, .66, .77, .88, 1.00, 1.27, 1.60], [1.598, 1.600, 1.612, 1.640, 1.686, 1.690, 1.672, 1.652, 1.652, 1.657, 1.677, 1.698, 1.717, 1.740, 1.760, 1.774, 1.773])
 def line(p): return p[..., 1] - _lo(np.clip(around(p), -1.6, 1.6))      # (how far inside the hair a place of the head is, metres up from its lower edge)
-_full = Pc([-1.60, -.90, -.55, .0, .35, .60, .77, .90, 1.10, 1.60], [1.668, 1.694, 1.732, 1.748, 1.756, 1.757, 1.765, 1.773, 1.787, 1.787])
+_full = Pc([-1.60, -.90, -.55, .0, .35, .60, .77, .90, 1.10, 1.60], [1.688, 1.706, 1.734, 1.742, 1.726, 1.730, 1.749, 1.768, 1.784, 1.786])
 def thick(p): return ss(0, 1, (p[..., 1] - _lo(np.clip(around(p), -1.6, 1.6))) / np.maximum(_full(np.clip(around(p), -1.6, 1.6)) - _lo(np.clip(around(p), -1.6, 1.6)), .004))      # (0 at the edge, 1 where it is as dense as on top: how the clippers left it)
 def long_(p):
     """how long it is there (m)"""
