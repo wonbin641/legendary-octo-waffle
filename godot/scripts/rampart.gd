@@ -75,7 +75,7 @@ func walkable(x: float, z: float) -> bool:
 	if z < 3.0: return absf(x) < END
 	var st := stair_at(x, z)
 	if z < DECK_Z: return st == 2
-	if z < 7.0 and st == 0 and absf(x) < 18.0 and absf(x) > 9.0: return false   # (beside a stair)
+	if z < 7.0 and st == 0 and absf(x) < 17.0 and absf(x) > 8.0: return false   # (under a stair, and past its landing's end: a rail there, and the yard far below it)
 	if st > 0: return z < 6.0
 	return absf(x) < YARD_X and z < YARD_Z
 

@@ -71,6 +71,7 @@ static func _colors() -> Dictionary:
 	return COLOR
 
 static func half_of(st: int) -> float:
+	if st == Store.ST_WALL: return 75.0   # (2-1: from your yard to where they all come from)
 	if st == Store.ST_ELF: return ElfWood.HALF   # (its map is folded in two: see _draw_strip)
 	if st == Store.ST_PLAIN: return BannerPlain.HALF
 	if st == Store.ST_ROAD: return DemonRoad.X1   # (folded in two as 6-1's: see _draw_road)
@@ -80,7 +81,7 @@ static func half_of(st: int) -> float:
 func setup(st: int) -> void:
 	part = Store.ship(st); st = Store.map_of(st)
 	stage = st; H = half_of(st); CX = 0.0; CZ = 0.0
-	if st == Store.ST_WALL: CZ = -38.0   # (2-1: the wall low on the map, the field they come across over it)
+	if st == Store.ST_WALL: CZ = -44.0   # (2-1: the wall low on the map, the field they come across over it)
 	if st == 4: CX = Ship.MAP.cx; CZ = Ship.MAP.cz   # (the ship, the same frame for its three parts: the airlock in the south, the main hall in the north)
 
 ## where you start on the ship: 4-1 in the airlock, 4-2 in the corridor by the control room's door, 4-3 in the passage by the hall's
@@ -199,7 +200,9 @@ func draw(ci, size: Vector2) -> void:
 		var col: String = T.blockHi if b.maxy > 5.0 else T.block
 		if toy: col = T.wall if b.maxy > 12.0 else col
 		elif b.maxy >= 10.0 and (bw > 40.0 or bd > 40.0): col = T.wall   # the perimeter
-		ci.draw_rect(Rect2(X.call(b.minx), Z.call(b.minz), maxf(1.5 * kb, bw * k), maxf(1.5 * kb, bd * k)), Color(col))
+		var br := Rect2(X.call(b.minx), Z.call(b.minz), maxf(1.5 * kb, bw * k), maxf(1.5 * kb, bd * k))
+		if stage == Store.ST_WALL: br = br.intersection(Rect2(X.call(CX - H), Z.call(CZ - H), 2.0 * H * k, 2.0 * H * k))   # (its walls run on past the map's edges)
+		if br.size.x > 0.0: ci.draw_rect(br, Color(col))
 	if live and stage == 4 and w.ship != null:   # the ship's doors (a bar across a shut one, a faint one across an open one) and its rooms' names
 		for D: Dictionary in w.ship.doors:
 			var dm := Ship.door_mid(D); var dh := Ship.door_half(D); var across := Vector2(0, 1) if str(D.get("ax", "x")) == "x" else Vector2(1, 0)
@@ -316,6 +319,7 @@ func draw(ci, size: Vector2) -> void:
 	for e: Enemies.Foe in game.enemies.list:
 		if not e.alive or e.ridden: continue   # the one you ride is under your arrow
 		if e.type == "mine" and (e.bs == "hidden" or e.bs == ""): continue   # buried mines stay hidden, even here
+		if e.mob != null and e.mob.st in Horde.HEAPED: continue   # (2-1's, up against the wall: they are the heap, below)
 		var ep := Vector2(X.call(e.pos.x), Z.call(e.pos.z))
 		if e.boss:
 			ci.draw_circle(ep, 7.0 * u, Color("ff2d3d")); ci.draw_arc(ep, 7.0 * u, 0, TAU, 28, Color.WHITE, 1.6 * u)
@@ -326,7 +330,8 @@ func draw(ci, size: Vector2) -> void:
 			if e.toy and game.enemies.toys != null and game.enemies.toys.camo(e): col.a = 0.45   # a soldier gone still: fainter
 			if e.toy and stage == Store.ST_TOY_LIVING and LivingFoes.owns(e.type): living_pin(ci, e.type, ep, rr, col, u)   # (5-3's nine, 1.90.0: each a pin of its own shape round its dot)
 			ci.draw_circle(ep, rr, col)
-			if e.alert or e.angry: ci.draw_arc(ep, rr + 2.0 * u, 0, TAU, 24, Color.WHITE, 1.2 * u)
+			if (e.alert or e.angry) and e.mob == null: ci.draw_arc(ep, rr + 2.0 * u, 0, TAU, 24, Color.WHITE, 1.2 * u)   # (2-1's all come for you: a ring only round those inside)
+	if w.rampart != null: _heaps(ci, w.rampart.horde, X, Z, k, u)
 	if Store.is_toy(stage) and game.tm != null:   # stage 5's team modes: the mode's own marks, and our blue soldiers
 		game.tm.mode.tac(ci, X, Z, k, u)
 		for a in game.tm.allies:
@@ -343,19 +348,24 @@ func draw(ci, size: Vector2) -> void:
 	var arrow := PackedVector2Array([rot.call(Vector2(11, 0)), rot.call(Vector2(-7, 7)), rot.call(Vector2(-3, 0)), rot.call(Vector2(-7, -7))])
 	ci.draw_colored_polygon(arrow, ME); arrow.push_back(arrow[0]); ci.draw_polyline(arrow, Color("0d1220"), 1.5 * u)
 
-## 2-1 ((다음 버전)): the deck you stand on along the wall and its two nests, the wall itself, and before it how high they have
-## heaped up: the higher at a place, the further out and the redder
-const HEAP_LOW := Color("c9b48c"); const HEAP_HIGH := Color("ff3a2e")
+## 2-1 ((다음 버전)): the deck you stand on along the wall and its two nests, and the wall itself
 func _rampart(ci, rp: Rampart, X: Callable, Z: Callable, k: float, u: float) -> void:
 	for d: Array in rp.deck_rects: ci.draw_rect(Rect2(X.call(d[0]), Z.call(d[1]), (float(d[2]) - float(d[0])) * k, (float(d[3]) - float(d[1])) * k), Color("9aa3ad"))
-	var h: Horde = rp.horde
-	if h != null and h.tops.size() == Horde.NX:
-		for i in Horde.NX:
-			var t := clampf(h.tops[i] / Rampart.TOP, 0.0, 1.0)
-			if t < 0.12: continue
-			var x := (i - Horde.NX * 0.5) * Horde.CW; var d2 := (1.0 + 6.0 * t) * k
-			ci.draw_rect(Rect2(X.call(x), Z.call(0.0) - d2, Horde.CW * k + 0.5, d2), Color(HEAP_LOW.lerp(HEAP_HIGH, smoothstep(0.35, 0.95, t)), 0.75))
 	ci.draw_line(Vector2(X.call(CX - H), Z.call(0.18)), Vector2(X.call(CX + H), Z.call(0.18)), Color("e8ecf0"), maxf(2.0, 3.4 * u))
+
+## ...and before it how high they have heaped up: the higher at a place, the further out and the redder, and how many metres at
+## each heap's top (5 m is the wall's)
+const HEAP_LOW := Color("c9b48c"); const HEAP_HIGH := Color("ff3a2e")
+func _heaps(ci, h: Horde, X: Callable, Z: Callable, k: float, u: float) -> void:
+	if h == null or h.tops.size() < Horde.NX: return
+	for i in Horde.NX:
+		var t := clampf(maxf(h.tops[i], h.tops[Horde.NX + i]) / Rampart.TOP, 0.0, 1.0)
+		if t < 0.1: continue
+		var d2 := (1.5 + 7.0 * t) * k
+		ci.draw_rect(Rect2(X.call((i - Horde.NX * 0.5) * Horde.CW), Z.call(0.0) - d2, Horde.CW * k + 0.5, d2), HEAP_LOW.lerp(HEAP_HIGH, smoothstep(0.35, 0.95, t)))
+	for i in 4:
+		if h.zn[i] < 1 or h.high[i] < 0.6: continue
+		_tag(ci, "%.1f m" % minf(h.high[i], Rampart.TOP), X.call(h.zx[i]), Z.call(-9.0) - 7.0 * u, u, HEAP_HIGH.lightened(0.25) if h.high[i] > 3.9 else Color.WHITE)
 
 ## a label with a dark edge round it, so it reads over anything
 func _tag(ci, text: String, x: float, y: float, u: float, color: Color, align := "center") -> void:

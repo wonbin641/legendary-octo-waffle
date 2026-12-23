@@ -398,9 +398,9 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 	for L: Array in lines:
 		y += 4.0; var pulse := 1.0 + (0.06 * (0.5 + 0.5 * sin(m.time * PI / 0.35)) if L[3] else 0.0); var dx := 0.0
 		if L.size() > 4 and float(L[4]) >= 0.0: _dial(ci, Vector2(x0 + 11.0, y + 9.0), 9.0 * pulse, float(L[4]), L[3]); dx = 26.0   # (the savanna's time to the stampede: a dial, 1.71.0)
-		var lx := _t(ci, f_mono, L[0], x0 + dx, y + 5, 10, SODIUM); var tx := _t(ci, f_bold, L[1], x0 + dx + lx + 8, y + 1, 13, INK)
+		var lx := _t(ci, f_mono, L[0], x0 + dx, y + 5, 10 if hd == null else lf, SODIUM); var tx := _t(ci, f_bold, L[1], x0 + dx + lx + 8, y + 1, 13, INK)
 		_t(ci, f_mono, L[2], x0 + dx + lx + tx + 16, y - 2, int(18 * pulse), ALARM if L[3] else SODIUM); y += 22.0
-	if hd != null: y = _heaped(ci, x0, maxf(total, 230.0), y, hd)
+	if hd != null: y = _heaped(ci, x0, maxf(total, 230.0), y, hd, lf)
 	var an: Animals = m.enemies.animals
 	if an.bleed_t > 0.0:   # bleeding: how many wounds and how long they keep going
 		y += 4.0; var bt := "출혈 ×%d" % an.bleed_n; var bw := _w(f_bold, bt, 12) + 10.0
@@ -422,8 +422,8 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 ## top the line over the strip. White till they near the top, red from there on, one that hangs from the edge right up to it
 ## and beating; the mark under it is where you are along the wall
 const HEAP_H := 20.0
-func _heaped(ci, x0: float, w: float, y: float, hd: Horde) -> float:
-	var lw := _t(ci, m.f_mono, "벽 앞 높이", x0, y + 8, 10, STEEL); var r := Rect2(x0 + lw + 8.0, y + 5.0, w - lw - 8.0, HEAP_H)
+func _heaped(ci, x0: float, w: float, y: float, hd: Horde, fs: int) -> float:
+	var lw := _t(ci, m.f_mono, "벽 앞 높이", x0, y + 8, fs, STEEL); var r := Rect2(x0 + lw + 8.0, y + 5.0, w - lw - 8.0, HEAP_H)
 	ci.draw_rect(r, Color(NIGHT, 0.72)); var a := PackedVector2Array(); var col := PackedColorArray(); var b := int((Horde.NX - 2.0 * Rampart.END / Horde.CW) * 0.5); var n := Horde.NX - b * 2
 	var beat := 0.7 + 0.3 * sin(m.time * PI / 0.25)
 	for i in n:

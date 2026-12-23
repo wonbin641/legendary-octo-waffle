@@ -911,8 +911,8 @@ func _on_result(kind: String) -> void:
 
 ## you have fallen (not in a team mode): as the browser game's, the fight stops there and then (no one walks or shoots, no
 ## chest is opened, no key taken), and the result follows when the game's second is up (_fallen_step, Game.result_tick)
-func _on_down(_kind: String) -> void:
-	if game.cont_on: _cont_open(); return   # (on your own: the continue screen first, 1.80.0)
+func _on_down(kind: String) -> void:
+	if game.cont_on: _cont_open("방벽이 뚫렸습니다 · 벽 안에 좀비 %d마리 · 일어나면 %d마리 더 버팁니다" % [world.rampart.horde.inside(), Horde.MORE] if kind == "breach" else ""); return   # (on your own: the continue screen first, 1.80.0)
 	_set_state("down")
 
 ## the continue screen (1.80.0, the owner's coin: "죽으면 10초를 세고 그안에 코인을 쓰지않으면 죽는거지"): fallen on your own, ten
@@ -925,10 +925,10 @@ const CONT_GUARD := 0.5
 const RISE_T := 0.35   # up again: the fallen view comes back up to your eyes (none with 움직임 줄이기)
 var cont_t := 0.0; var cont_age := 0.0; var cont_hold := false; var _cont_n := 0
 var _rise_t := 0.0; var _rise_from := Vector2.ZERO
-func _cont_open() -> void:
+func _cont_open(why := "") -> void:
 	_set_state("cont"); cont_t = Game.CONT_T; cont_age = 0.0; _cont_n = ceili(cont_t)
 	hudd.banner_t = 0.0; hudd.banner_a = 0.0; hudd.hint_t = 0.0   # (the stage's opening banner and a hint, if still up: not through the count, nor after it)
-	ui.show_cont(Store.coins(), _cont_n, cont_use, cont_give_up); Snd.play("coin_tick", 1.0, null, true)
+	ui.show_cont(Store.coins(), _cont_n, cont_use, cont_give_up, why); Snd.play("coin_tick", 1.0, null, true)
 func _cont_step(dt: float) -> void:
 	_fallen_step(dt); cont_age += dt
 	if cont_hold: return

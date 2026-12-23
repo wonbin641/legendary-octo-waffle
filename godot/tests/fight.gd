@@ -24,9 +24,11 @@ extends Node
 # close, on a beat, after a warning of at least 0.75 bar, and it fights from as far as 26 m, side-stepping every 1.4 s: it
 # lost 0 to 56 of its 1000 (three of the ten were never touched). It emptied the blaster's 270 darts into the bodies (about
 # 29 hits a kill: a body is the wrong answer on purpose, the weak parts are what a person learns) and killed 6 to 8 (7 on
-# its own, 7020): 3 at least
-const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 21: 20, 3: 3, 7: 4, 8: 6, 4: 2, 9: 1, 10: 7, 16: 4, 17: 4, 19: 3, 20: 3}
-const MOMENTS := {2: ["infected", "antidote"], 3: ["cage"], 7: ["stampede"], 8: ["cage"]}
+# its own, 7020): 3 at least. 2-1's wall (21, (다음 버전)): over ten seeds (7021 to 7030) the bot, which walks about and fires at
+# whoever is nearest instead of holding the wall, killed 6 to 18 of the two hundred (13 on its own, 7021) before the infection
+# or the poison had it, 40 to 70 s in, bitten and an antidote injected in every one of the ten: 5 at least
+const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 21: 5, 3: 3, 7: 4, 8: 6, 4: 2, 9: 1, 10: 7, 16: 4, 17: 4, 19: 3, 20: 3}
+const MOMENTS := {2: ["infected", "antidote"], 21: ["infected", "antidote"], 3: ["cage"], 7: ["stampede"], 8: ["cage"]}
 const SECONDS := {8: 200.0}   # 3-2 lets its animals out one at a time, the first ones tame: it takes longer to be bitten
 const SECONDS_ELSE := 80.0
 const DT := 1.0 / 30.0
@@ -57,7 +59,7 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # stage 6-1, the elves' Silverwood, in its swap mode; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, 6-1's swap keys, the toy flamethrower, the toy slingshot's
 # shot, the ruler's swing, falling, the coins' continue screen
-const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
+const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 21", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
 	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "swapkeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink"]
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,

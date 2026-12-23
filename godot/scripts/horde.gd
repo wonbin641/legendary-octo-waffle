@@ -16,6 +16,7 @@ const HP := 84.0           # (stage 2's have 180: here they are many, and one ro
 const BREACH := 15         # so many of them over the wall and alive at once, and it has fallen...
 const MORE := 10           # ...and so many more than are in by then, once a coin has you up again
 enum { WAIT, RUN, HOLD, STEP, GRAB, HAUL, LAND, FALL, LIE, GONE }
+const HEAPED := [HOLD, STEP, GRAB, HAUL]   # (up against the wall)
 
 # the cells: along the wall, and out from it
 const CW := 0.62; const CD := 0.6; const NX := 124; const NR := 9
@@ -89,11 +90,20 @@ func populate(put: Callable, _SR: World.Rng) -> void:
 			var cx := gate + R.randf_range(-5.0, 5.0); var cz := R.randf_range(-109.0, -101.0)
 			if w == 0: cx = Rampart.ZONES[zone] * 1.3 + R.randf_range(-13.0, 13.0); cz = R.randf_range(-88.0, -58.0)   # (the first are already on their way)
 			for j in many:
-				var x := cx + R.randfn(0.0, 3.2); var z := cz + R.randfn(0.0, 3.0)
-				if w > 0: z = clampf(z, -115.0, -97.6)
-				var e: Enemies.Foe = put.call("zombie", {"x": clampf(x, -72.0, 72.0), "z": z}, {"hp": HP, "yaw": R.randf_range(-0.5, 0.5)})
+				var at := _beside(clampf(cx + R.randfn(0.0, 3.2), -72.0, 72.0), cz + R.randfn(0.0, 3.0))
+				at.y = clampf(at.y, -115.0, -97.6) if w > 0 else maxf(at.y, -95.0)   # (either side of the low wall, not in it)
+				var e: Enemies.Foe = put.call("zombie", {"x": at.x, "z": at.y}, {"hp": HP, "yaw": R.randf_range(-0.5, 0.5)})
 				if e != null: _take(e, w, zone, gate)
 			i += many
+
+## a place to stand, or the nearest one clear of what is out there (a car, a hut, a hedgehog)
+func _beside(x: float, z: float) -> Vector2:
+	var p := Vector2(x, z)
+	for i in 3:
+		for q: Array in _rocks:
+			var c := Vector2(q[0], q[1]); var r := float(q[2]) + 0.9; var d := p.distance_to(c)
+			if d < r: p = c + (Vector2.DOWN if d < 0.01 else (p - c) / d) * r
+	return p
 
 ## one of them made the Horde's
 func _take(e: Enemies.Foe, w: int, zone: int, gate: float) -> Mob:
@@ -515,8 +525,8 @@ func tumble(m: Mob, v: Vector3) -> void:
 	m.spin = Vector3(-R.randf_range(1.5, 4.5) * (1.0 if v.z < 0.3 else -1.0), R.randf_range(-1.5, 1.5), R.randf_range(-2.5, 2.5)); _act(m, ZombieArt.FLAIL if m.e.alive and not m.e.downed else ZombieArt.LIE, 0.25)
 
 func _falling(m: Mob, dt: float) -> void:
-	var e := m.e; m.t += dt; m.v.y -= 9.8 * dt; var c := m.cc + m.v * dt; var lim := -0.62 if c.y > 1.0 else -(Z0 + 0.1)
-	if c.z > lim and c.z < 0.6: c.z = lim; m.v.z = minf(-absf(m.v.z) * 0.3, -0.5)
+	var e := m.e; m.t += dt; m.v.y -= 9.8 * dt; var c := m.cc + m.v * dt; var lim := -0.3 - 0.95 * absf(e.g.basis.y.z) if c.y > 1.0 else -(Z0 + 0.1)   # (off the wall by as far as its head and feet reach that way)
+	if c.z > lim and c.z < 0.6: c.z = maxf(lim, minf(c.z - 3.0 * dt, -0.4)); m.v.z = minf(-absf(m.v.z) * 0.3, -0.5)
 	var h := pile(c.x, c.z); var on := h - bed(c.x, c.z) > 0.1; var b: Basis = e.g.basis
 	if c.y < h + 0.22:
 		if m.v.y < -2.6:   # it lands: on one of them, and maybe takes it along

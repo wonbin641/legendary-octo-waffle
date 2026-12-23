@@ -219,10 +219,10 @@ func fix_save() -> void:
 	var cl := []
 	for n in (save.cleared if save.get("cleared") is Array else []):
 		if STAGE_ORDER.has(int(n)) and not cl.has(int(n)): cl.push_back(int(n))
-	# (1.87.0) a stage the 1.81.0 phone app does not know (5-1 on) is dropped from 'cleared' when that app loads the account's
+	# (1.87.0) a stage the 1.81.0 phone app does not know (5-1 on, and 2-1: (다음 버전)) is dropped from 'cleared' when that app loads the account's
 	# save, and could go back up so; its time in 'best', which that app keeps as it is, says it was cleared
 	var bt: Dictionary = save.best if save.get("best") is Dictionary else {}
-	for n in [ST_TOY_KITCHEN, ST_TOY_BATH, ST_TOY_LIVING]:
+	for n in [ST_TOY_KITCHEN, ST_TOY_BATH, ST_TOY_LIVING, ST_WALL]:
 		if STAGE_ORDER.has(n) and not cl.has(n) and bt.has("t%d" % n): cl.push_back(n)
 	cl.sort(); save.cleared = cl
 	var it: Dictionary = save.items if save.get("items") is Dictionary else {}

@@ -3597,6 +3597,7 @@ const CONT_RED := [Color("fff0f0"), Color("ffb0a0"), Color("a01818"), Color("ff5
 const CONT_SILVER := [Color("ffffff"), Color("dfe6f0"), Color("5a6478"), Color("c4ccd8"), Color("8f9bb0"), Color("141a26")]
 var cont_root: Control; var cont_dim: Control; var cont_box: VBoxContainer; var cont_head: ChromeText; var cont_num: ChromeText
 var cont_sub: Label; var cont_icon: Control; var cont_coins: Label; var cont_use_btn: Button; var cont_quit_btn: Button; var cont_wait: Label
+const CONT_SUB := "코인 1개로 이 자리에서 다시 일어납니다 · 체력·탄약 가득"
 var _cont_use_cb: Callable; var _cont_quit_cb: Callable; var _cont_pop: Tween; var _cont_a := 0.0; var _cont_red := false; var _cont_have := 0
 func _build_cont() -> void:
 	rv_fx = Control.new(); rv_fx.name = "Revive"; rv_fx.set_anchors_preset(Control.PRESET_FULL_RECT); rv_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE; rv_fx.visible = false; add_child(rv_fx)
@@ -3606,7 +3607,7 @@ func _build_cont() -> void:
 	cont_box = vbox(10); cont_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; cont_box.mouse_filter = Control.MOUSE_FILTER_IGNORE; cont_root.add_child(cont_box)
 	cont_head = ChromeText.new(); cont_head.font = f_title; cont_head.ink = 0.77; cont_head.wide = "이어하기?"; cont_head.set_look("이어하기?", CONT_SILVER); cont_head.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; cont_box.add_child(cont_head)
 	cont_num = ChromeText.new(); cont_num.font = f_title; cont_num.ink = 0.655; cont_num.wide = "10"; cont_num.set_look("10", CONT_GOLD); cont_num.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; cont_box.add_child(cont_num)
-	cont_sub = lbl("코인 1개로 이 자리에서 다시 일어납니다 · 체력·탄약 가득", f_body, 14, Color(INK, 0.9), true); cont_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; cont_sub.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	cont_sub = lbl(CONT_SUB, f_body, 14, Color(INK, 0.9), true); cont_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; cont_sub.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	cont_sub.add_theme_color_override("font_outline_color", Color(NIGHT, 0.9)); cont_sub.add_theme_constant_override("outline_size", 4); cont_box.add_child(cont_sub)
 	var row := hbox(8); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; cont_box.add_child(row)
 	cont_icon = Control.new(); cont_icon.custom_minimum_size = Vector2(30, 30); cont_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.add_child(cont_icon)
@@ -3619,7 +3620,8 @@ func _build_cont() -> void:
 	cont_wait = lbl("", f_body, 13, STEEL); cont_wait.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; cont_wait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	cont_wait.add_theme_color_override("font_outline_color", Color(NIGHT, 0.9)); cont_wait.add_theme_constant_override("outline_size", 4); cont_box.add_child(cont_wait)
 ## the screen up: the coins in hand (have), the count's first figure (n), what its two buttons call
-func show_cont(have: int, n: int, use_cb: Callable, quit_cb: Callable) -> void:
+## (why: a line over it, when it is not you who fell: 2-1's wall, (다음 버전))
+func show_cont(have: int, n: int, use_cb: Callable, quit_cb: Callable, why := "") -> void:
 	_cont_use_cb = use_cb; _cont_quit_cb = quit_cb; _cont_have = have; _cont_a = 0.0; _cont_red = false
 	var keys := not is_touch or key_mode or pad
 	var a_key := ("[%s]" % Pad.label(JOY_BUTTON_A, pad_ps).trim_suffix(" 버튼")) if pad else "[Space]"
@@ -3627,6 +3629,7 @@ func show_cont(have: int, n: int, use_cb: Callable, quit_cb: Callable) -> void:
 	cont_use_btn.disabled = have <= 0
 	cont_use_btn.text = ("코인 사용" + ("  " + a_key if keys else "")) if have > 0 else "코인 없음"
 	cont_quit_btn.text = "포기" + ("  " + b_key if keys else "")
+	cont_sub.text = (why + "\n" if why != "" else "") + CONT_SUB
 	cont_coins.text = "× %d" % have
 	cont_wait.visible = have <= 0
 	if have <= 0: cont_wait.text = "다음 무료 코인까지 " + wait_text(Store.coin_wait())
