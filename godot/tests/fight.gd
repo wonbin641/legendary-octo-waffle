@@ -56,9 +56,9 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # the pieces, each played in a game of its own: a fight in each stage (9: stage 5, the toy room, in its first mode; 10:
 # stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, (다음 버전); the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
-# shot, the ruler's swing, falling, the coins' continue screen
+# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
-	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink"]
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law"]
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
 # each in a game of its own (1.11.0), most fights pass on all ten (1-2: 7, stage 2: 8, 3-1: 9, 6-2's dwarf: 8), the toy
@@ -103,6 +103,7 @@ func _ready() -> void:
 		"coin": _coin_flow()
 		"view3": _view3(w[1])
 		"sink": _sink()
+		"law": _law_run()
 		_: check("a piece called " + one, false)
 	var v: Array = watch.verdicts(told)
 	_harness("the piece \"%s\" heard no script error and no engine error that a check did not expect, and told its checks" % one, v[0][1] and v[1][1], "%s; %d checks told" % [watch.said(), told])
@@ -991,3 +992,75 @@ func _v3_places() -> void:
 	Store.settings.realmMode = "solo"
 	check("H in stage 6: each people's own body is seen from behind (not the hero's), its first person's hands and weapon gone; and back", ok6 and peoples.size() == 4, peoples)
 	main.command("menu")
+
+## stage 6's law from one end to the other in the game itself ((다음 버전), the owner's): its four stages begun from the 메인메뉴 as
+## you begin them, the elf sworn to before the first; each won (the battle's own end, brought about: the bots' fights are the
+## pieces before this); what the elf leaves, the scope set on a gun from there; and out on the savanna with it, through the
+## mouse, the keys and a pad: the right button to look, the wheel to bring what is far off near, a shot farther than the gun
+## carries, and all of it let go of
+func _law_run() -> void:
+	var ui = main.ui; var L: LawUi = ui.law_ui; var G = main.guns; var pl = main.player; var cam: Camera3D = main.cam
+	Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.realmRace = "orc"; Store.settings.realmMode = "solo"; Store.settings.altarMode = "solo"; main.to_menu()
+	var go := func(s: int) -> void: ui.show_screen("menu"); ui.sel = s; ui.refresh_menu(); ui.start_now(s)
+	var way := []
+	for s: int in [10, 11, 13, 16]:
+		go.call(s)
+		if s == 10:
+			var asked: String = ui.cur
+			for b in L.names.find_children("*", "Button", true, false):
+				if str(b.get_meta("oath", "")) == "elf": (b as Button).pressed.emit()
+			L.go.pressed.emit(); way.push_back([asked, Law.race()])
+		if main.state == "cutscene": main.cut.skip()
+		for i in 30: main.tick(DT)
+		var rm = main.game.rm; var fought := [s, main.state, rm.me.race, str(rm.mode.get_script().resource_path).get_file()]
+		if rm.mode is ModeLone: main.game.finish()   # (as each comes to its win: the last of them down, and a battle decided)
+		else: rm.finish(true)
+		for i in 120:
+			if main.state == "gameover": break
+			main.tick(DT)
+		fought.append_array([main.state, ui.cur, L.said.text if L.said != null else ""]); way.push_back(fought)
+	check("stage 6's law in the game itself: the first sortie of the 메인메뉴 asks for your people; sworn to the elf, 6-1, 6-2, 6-A and 6-B are each fought as the elf whoever was picked before, the result sheets count them, and the fourth brings what the elf leaves",
+		way == [["oath", "elf"], [10, "playing", "elf", "mode_lone.gd", "gameover", "over", "스테이지 6의 법칙 · 엘프로 1/4 · 남은 곳 6-2, 6-A, 6-B"], [11, "playing", "elf", "mode_plain.gd", "gameover", "over", "스테이지 6의 법칙 · 엘프로 2/4 · 남은 곳 6-A, 6-B"],
+			[13, "playing", "elf", "mode_raid.gd", "gameover", "over", "스테이지 6의 법칙 · 엘프로 3/4 · 남은 곳 6-B"], [16, "playing", "elf", "mode_lone.gd", "gameover", "boon", "엘프로 스테이지 6을 끝까지 깼습니다"]] and Law.won() == ["elf"] and Law.race() == "", [way, Law.won(), Law.race()])
+	L.b_go.pressed.emit(); var shop := [ui.cur, main.state]; ui.cu_gun = "rifle"; ui.render_custom()
+	for b in ui.cu_body.find_children("*", "Button", true, false):
+		if b.has_meta("mount"): (b as Button).pressed.emit(); break
+	shop.push_back(ui.cur); ui.dlg_ok.pressed.emit(); shop.append_array([ui.cur, Law.scope_gun()])
+	# ---- out on the savanna: whoever is farthest off in plain sight, over open ground
+	go.call(7); if main.state == "cutscene": main.cut.skip()
+	main.look_mode = "drag"; G.look_mode = "drag"   # (no window to lock the mouse in)
+	for i in 40: main.tick(DT)
+	_alone(); G.switch_to("rifle")
+	for i in 40: main.tick(DT)
+	var eye: Vector3 = pl.pos + Vector3(0, pl.EYE, 0); var spot := Vector3.ZERO; var far_ := 0.0
+	for a in 72:
+		for m in range(130, 420, 10):
+			var q: Vector3 = pl.pos + Vector3(sin(TAU * a / 72.0), 0, cos(TAU * a / 72.0)) * float(m); q.y = Phys.ground_at(q.x, 60.0, q.z, 0.3)
+			if absf(q.x) > Phys.nav_off - 6.0 or absf(q.z) > Phys.nav_off - 6.0 or not Phys.line_of_sight(eye, q + Vector3(0, 0.8, 0)): break
+			if m > far_: far_ = m; spot = q
+	var e = null
+	for q in main.enemies.list:
+		if e == null and q.alive and not q.boss and not q.fly: e = q
+	e.caged = false; var hold := func(n: int) -> void:
+		for i in n: e.pos = spot; e.alert = false; main.tick(DT)
+	var click := func(b: MouseButton, down: bool) -> void: var ev := InputEventMouseButton.new(); ev.button_index = b; ev.pressed = down; ev.factor = 1.0; main._unhandled_input(ev)
+	var wheel := func(n: int, to: MouseButton) -> void:
+		for i in n: click.call(to, true); click.call(to, false)
+	var bare := func() -> Array: return [G.lens.on, cam.projection == Camera3D.PROJECTION_PERSPECTIVE, is_equal_approx(cam.near, 0.05), is_equal_approx(cam.far, 460.0), absf(cam.fov - main.base_fov) < 0.6, main.enemies.glass, pl.steady]
+	var aim_ := func() -> void: hold.call(1); var d: Vector3 = _aim_at(e) - cam.global_position; pl.yaw = atan2(-d.x, -d.z); pl.pitch = atan2(d.y, Vector2(d.x, d.z).length()); pl.recoil_pitch = 0.0; hold.call(1)
+	aim_.call(); var before: Array = bare.call(); e.hp = 1e5; _fire(true); hold.call(1); _fire(false); var hip_hit: float = 1e5 - e.hp; hold.call(20)
+	click.call(MOUSE_BUTTON_RIGHT, true); hold.call(20); var look := [G.lens.on, FarScope.say(G.lens.now), G.cur]
+	wheel.call(4, MOUSE_BUTTON_WHEEL_UP); hold.call(20); look.push_back(G.lens.now > 9.7); var z1: float = G.lens.now; wheel.call(1, MOUSE_BUTTON_WHEEL_DOWN); hold.call(20); look.push_back(G.lens.now < z1 and G.cur == "rifle")
+	aim_.call(); var y0: float = pl.yaw; _mouse_move(100.0, 0.0); hold.call(1); var hand: float = absf(wrapf(pl.yaw - y0, -PI, PI)) * G.lens.zoom / (100.0 * 0.0021 * pl.sens)
+	aim_.call(); e.hp = 1e5; G.cooldown = 0.0; _fire(true); hold.call(1); _fire(false); var hit: float = 1e5 - e.hp; var read: float = G.lens.far_m
+	check("...and the scope: from what the elf leaves to 총기 커스텀 and on to the rifle; on the savanna (3-1) the right button looks through it, the wheel brings what is far off nearer and back while the gun stays in hand, the mouse turns you as much less, and a man farther off than the rifle carries is struck through it as from near by, and not from the hip",
+		shop == ["custom", "menu", "dlg", "custom", "rifle"] and far_ > float(Weapons.LIST.rifle.range) and before == [false, true, true, true, true, 1.0, 1.0] and hip_hit == 0.0 and look == [true, "×4.0", "rifle", true, true] and absf(hand - 1.0) < 0.02 and hit >= float(Weapons.LIST.rifle.dmg) - 0.5 and absf(read - far_) < 4.0,
+		[shop, far_, before, hip_hit, look, hand, hit, read])
+	click.call(MOUSE_BUTTON_MIDDLE, true); click.call(MOUSE_BUTTON_MIDDLE, false); hold.call(20); var turned := [FarScope.say(G.lens.now)]; _tap(KEY_EQUAL); hold.call(20); turned.push_back(FarScope.say(G.lens.now)); _tap(KEY_MINUS); hold.call(20); turned.push_back(FarScope.say(G.lens.now))
+	_pad_tap(JOY_BUTTON_RIGHT_SHOULDER); hold.call(20); turned.push_back(FarScope.say(G.lens.now)); _pad_tap(JOY_BUTTON_LEFT_SHOULDER); hold.call(20); turned.push_back(FarScope.say(G.lens.now)); turned.push_back(G.cur)
+	main.v3.choose(true, "man"); hold.call(20); _frames(4); var behind := [G.lens.on, main.vcam == cam, main.v3.hero.visible]
+	click.call(MOUSE_BUTTON_RIGHT, false); hold.call(30); _frames(20); behind.append_array([G.lens.on, main.vcam == main.v3.cam, main.v3.hero.visible]); main.v3.choose(false, "man"); _frames(30); hold.call(10); var after: Array = bare.call()
+	wheel.call(1, MOUSE_BUTTON_WHEEL_DOWN); hold.call(40); var other: String = G.cur; wheel.call(1, MOUSE_BUTTON_WHEEL_UP); hold.call(40)
+	click.call(MOUSE_BUTTON_RIGHT, true); hold.call(20); G.lens.ask(3000.0); hold.call(40); var deep := [FarScope.say(G.lens.now), cam.projection == Camera3D.PROJECTION_FRUSTUM]; _tap(KEY_ESCAPE); deep.push_back(main.state); main.to_menu(); deep.append(bare.call()); click.call(MOUSE_BUTTON_RIGHT, false)
+	check("...the wheel's press goes back to ×4, + and - turn it as the wheel does, and a pad's shoulders; from behind the hero you look through it with your own eyes and are behind him again after; let go of, the camera is as it was, and the wheel changes guns again; left for the 메인메뉴 from the middle of a look at ×3,000, nothing of it is left on",
+		turned == ["×4.0", "×5.0", "×4.0", "×5.0", "×4.0", "rifle"] and behind == [true, true, false, false, true, true] and after == before and other == "pistol" and G.cur == "rifle" and deep == ["×3,000", true, "paused", before], [turned, behind, after, other, G.cur, deep])

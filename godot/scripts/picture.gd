@@ -47,6 +47,6 @@ func _sync() -> void:
 	var win := Vector2(get_viewport().size); var s := fine_share(share, win.x)
 	var want := Vector2i(maxi(1, roundi(win.x * s)), maxi(1, roundi(win.y * s)))
 	if scene_vp.size != want: scene_vp.size = want
-	scene_cam.global_transform = follow.global_transform; scene_cam.fov = follow.fov; scene_cam.near = follow.near; scene_cam.far = follow.far
-	scene_cam.cull_mask = follow.cull_mask; scene_cam.keep_aspect = follow.keep_aspect; scene_cam.projection = follow.projection
+	scene_cam.global_transform = follow.global_transform; scene_cam.keep_aspect = follow.keep_aspect; FarScope.copy(follow, scene_cam)
+	scene_cam.cull_mask = follow.cull_mask
 	scene_cam.h_offset = follow.h_offset; scene_cam.v_offset = follow.v_offset; scene_cam.environment = follow.environment; scene_cam.attributes = follow.attributes

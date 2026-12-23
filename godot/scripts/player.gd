@@ -72,7 +72,13 @@ var feel_v := Vector3.ZERO; var _feel_due := false
 func feel_view(cam: Camera3D) -> void:
 	if not _feel_due or cam == null: return
 	_feel_due = false
-	cam.position += Vector3(cos(yaw) * feel_v.y, feel_v.x, -sin(yaw) * feel_v.y); cam.rotation.z += feel_v.z
+	cam.position += Vector3(cos(yaw) * feel_v.y, feel_v.x, -sin(yaw) * feel_v.y) * steady
+	if steady >= 1.0: cam.rotation.z += feel_v.z   # (not through the elf's scope: the way it looks is kept finer than a rotation read back would leave it, _turn)
+
+## the camera turned: as its rotation, or, through the elf's scope, worked out in full (FarScope.turned)
+func _turn(cam: Camera3D, p: float, y: float, r: float) -> void:
+	if steady < 1.0: cam.basis = FarScope.turned(p, y, r)
+	else: cam.rotation = Vector3(p, y, r)
 var jump_buf := 0.0
 
 # what the input code sets each frame
@@ -88,6 +94,7 @@ var move_mul := 1.0    # the weapon in hand (WEAPONS[..].moveMul)
 var ads := 0.0         # 0 at the hip .. 1 aiming down the sights
 var ads_slow := 1.0    # walking speed while aiming (0.6, or 0.4 through a scope)
 var sens_mul := 1.0    # the mouse is slower while aiming
+var steady := 1.0      # looking through the elf's scope the step's bob, a landing's dip and the view's shake as much smaller as it magnifies ((다음 버전), FarScope)
 var no_sprint := false # aiming, shooting or reloading: no running
 var hp := 1000.0
 const MAX_HP := 1000.0
@@ -255,7 +262,7 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 			var sw0 := clampf(stun_t, 0.0, 1.0) if stunned else 0.0
 			randf_range(-1, 1); randf_range(-1, 1)   # (the shake's two numbers, drawn each frame until 1.74.0: still drawn, the fights' random numbers as they were)
 			feel_v = feel(dt, time, rs); _feel_due = true
-			cam.position = rider.ride_cam(dt); cam.rotation = Vector3(pitch + recoil_pitch * 0.5 - 0.12 * sw0, yaw, sin(time * 3.1) * 0.09 * sw0)
+			cam.position = rider.ride_cam(dt); _turn(cam, pitch + recoil_pitch * 0.5 - 0.12 * sw0, yaw, sin(time * 3.1) * 0.09 * sw0)
 		return
 	if toss_on: f = 0.0; sd = 0.0; jump_buf = 0.0
 	var m := sqrt(f * f + sd * sd)
@@ -319,11 +326,11 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	if cam == null: return
 	var bob := absf(sin(step_phase)) * 0.045 * clampf(speed_xz / 6.0, 0.0, 1.3) * (1.0 - ads * 0.7) if grounded else 0.0
 	var sh := shake; shake *= exp(-dt * 7)
-	cam.position = Vector3(pos.x, pos.y + (0.45 if out else eye) - bob - land_dip, pos.z)   # (down: the view lies on the floor)
+	cam.position = Vector3(pos.x, pos.y + (0.45 if out else eye) - (bob + land_dip) * steady, pos.z)   # (down: the view lies on the floor)
 	var sw := clampf(stun_t, 0.0, 1.0) if stunned else 0.0   # knocked out: the view sags and swims
 	randf_range(-1, 1); randf_range(-1, 1)   # (the shake's two numbers, drawn each frame until 1.74.0: still drawn, the fights' random numbers as they were)
 	feel_v = feel(dt, time, sh); _feel_due = true
-	cam.rotation = Vector3(pitch + recoil_pitch * 0.5 + sin(time * 2.3) * 0.07 * sw - 0.12 * sw, yaw + sin(time * 1.7) * 0.05 * sw,
+	_turn(cam, pitch + recoil_pitch * 0.5 + sin(time * 2.3) * 0.07 * sw - 0.12 * sw, yaw + sin(time * 1.7) * 0.05 * sw,
 		sin(step_phase * 0.5) * 0.004 * clampf(speed_xz / 6.0, 0.0, 1.0) + sin(time * 3.1) * 0.09 * sw)
 
 ## floating (4-3 without gravity): moved only by your guns' kick (push) and by kicking off what you touch, drifting on, a little
@@ -367,4 +374,4 @@ func _float(dt: float, cam: Camera3D, time: float) -> void:
 	cam.position = Vector3(pos.x, pos.y + eye, pos.z)
 	randf_range(-1, 1); randf_range(-1, 1)   # (as update's)
 	feel_v = feel(dt, time, sh); _feel_due = true
-	cam.rotation = Vector3(pitch + recoil_pitch * 0.5, yaw, sin(time * 0.7) * 0.012)
+	_turn(cam, pitch + recoil_pitch * 0.5, yaw, sin(time * 0.7) * 0.012)

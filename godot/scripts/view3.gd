@@ -171,7 +171,7 @@ func watching() -> bool: return m.game != null and m.game.rm != null and m.game.
 func _go(dt: float) -> void:
 	var to := 1.0 if (on and not _tight) or watching() else 0.0
 	k = to if m.calm_ui else move_toward(k, to, dt / GO)
-	if k > 0.0 and m.guns.w().get("scope", false): k = minf(k, 1.0 - clampf(m.guns.ads / 0.55, 0.0, 1.0))
+	if k > 0.0 and (m.guns.w().get("scope", false) or m.guns.far()): k = minf(k, 1.0 - clampf(m.guns.ads / 0.55, 0.0, 1.0))
 
 ## the camera put behind you, and your eye turned to what is under its middle: after your step (Player.update has put the
 ## eye where it is and turned it the way you look), before the guns'

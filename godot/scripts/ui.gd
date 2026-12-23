@@ -1660,13 +1660,17 @@ func _list_font(ob: OptionButton) -> void:
 
 func render_custom() -> void:
 	clear(cu_body)
-	var names: Array = Weapons.ORDER.map(func(id): return Weapons.LIST[id].name + " " + Weapons.LIST[id].model)
-	cu_body.add_child(_option(names, Weapons.ORDER.find(cu_gun), func(ix: int) -> void: cu_gun = Weapons.ORDER[ix]; render_custom()))
+	var ids: Array = law_ui.fitted_guns()   # (the eight; and 응애's laser rifle while the elf's scope can go on it, or sits on it)
+	if not ids.has(cu_gun): cu_gun = "pistol"
+	var names: Array = ids.map(func(id): return Weapons.LIST[id].name + " " + Weapons.LIST[id].model)
+	cu_body.add_child(_option(names, ids.find(cu_gun), func(ix: int) -> void: cu_gun = ids[ix]; render_custom()))
+	law_ui.scope_row(cu_body)   # (천리안 조준경, once it is yours: LawUi, (다음 버전))
 	var set := Custom.setup(cu_gun)
 	for slot in Custom.SLOTS:
 		var P: Dictionary = Custom.PARTS[slot]; var fit: Array = P.list.filter(func(p): return Custom.fits(cu_gun, slot, p.id))
 		var row := hbox(10); cu_body.add_child(row); var k := lbl(P.name, f_bold, 14, SODIUM); k.custom_minimum_size = Vector2(60, 0); row.add_child(k)
 		var col := vbox(2); row.add_child(col)
+		if slot == "sight" and set.sight == "far": law_ui.scope_slot(col); continue
 		if fit.size() < 2: col.add_child(lbl("이 총에는 달 수 없습니다", f_body, 13, STEEL)); continue
 		var ix := 0
 		for i in fit.size():
@@ -2061,7 +2065,7 @@ func render_settings() -> void:
 	set_body.add_child(_head("조작법"))
 	set_body.add_child(lbl("왼쪽 방향 패드 이동 (▲ 두 번 눌러 달리기) · 화면을 밀어 조준 · 발사 · 조준 · 장전 · 근접 · 던지기(스테이지 5) · 무기 · 점프" if is_touch else
 		"WASD 이동 · Shift 달리기 · Space 점프 · 마우스 조준 · 좌클릭 발사 · 우클릭 조준 · R 재장전 · V 근접 · G·T·Z 던지기(스테이지 5) · 1-7 무기 · 휠 무기 바꾸기 · H 시점(1인칭·3인칭) · Esc 일시정지 · 상점 · F3 FPS 표시", f_body, 13, INK, true))
-	set_body.add_child(lbl(pad_help(pad_ps), f_body, 13, INK, true))
+	set_body.add_child(lbl(pad_help(pad_ps), f_body, 13, INK, true)); law_ui.keys_line(set_body)
 	set_body.add_child(_head("링크"))
 	var lk := HFlowContainer.new(); lk.add_theme_constant_override("h_separation", 8); lk.add_theme_constant_override("v_separation", 8); set_body.add_child(lk)
 	for k: Array in menu_links(OS.has_feature("web")):
@@ -2072,7 +2076,7 @@ func render_settings() -> void:
 var dlg_cancel: Button; var dlg_head: Label; var mail_box: VBoxContainer; var mail_in: LineEdit; var dlg_code: Label
 func _build_dialog() -> void:
 	var s := sheet("dlg", "진행 상황", "YRD-SAVE", 560.0); var body: VBoxContainer = s[1]; dlg_msg = s[3]; dlg_head = s[0].get_meta("title")
-	dlg_title = lbl("", f_title, 30, INK); body.add_child(dlg_title); dlg_text = lbl("", f_body, 13, INK, true); body.add_child(dlg_text)
+	dlg_title = lbl("", f_title, 30, INK, true); body.add_child(dlg_title); dlg_text = lbl("", f_body, 13, INK, true); body.add_child(dlg_text)
 	dlg_in = LineEdit.new(); dlg_in.custom_minimum_size = Vector2(0, 46); dlg_in.add_theme_font_override("font", f_mono); dlg_in.add_theme_font_size_override("font_size", 15); body.add_child(dlg_in)
 	dlg_in.text_submitted.connect(func(_t: String) -> void: _dialog_ok())
 	# the code to keep: in a box of its own, wrapped, all of it in sight

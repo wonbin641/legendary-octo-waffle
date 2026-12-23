@@ -17379,7 +17379,7 @@ func _law() -> void:
 	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; pr.player = pl; pr.world = w; pr.enemies = en
 	var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl
 	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
-	_law_fields(gm); _law_deck(gm, en); _law_lone(gm, pl, w, cam); _law_party(gm, pl, w, cam); _law_gift(gm, pl, en, pr, cam); await _law_screens(gm)
+	_law_fields(gm); _law_deck(gm, en); _law_lone(gm, pl, w, cam); _law_party(gm, pl, w, cam); _law_gift(gm, pl, en, pr, cam); _law_scope(gm, pl, en, pr, w, cam); _law_lens(gm, pl, en, cam); await _law_screens(gm)
 	gm.begin(1)
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
@@ -17572,7 +17572,7 @@ func _law_gift(gm: Game, pl: Player, en: Enemies, pr: Proj, cam: Camera3D) -> vo
 		pl.hp = 1000.0; pl.invuln = 0.0; pl.vel = Vector3.ZERO; pl.stun_t = 0.0; pl.toss_on = false; pl.launched = false; an.bleed_stop(); gm.infected = false; gm.infect_t = 0.0; gm.poison_t = 0.0; pl.pos = by.pos + Vector3(2.0, 0, 0)
 	var blows := {"bite": func(): gm.bitten(by), "poison": func(): gm.poison(by), "stun": func(): gm.stun(by, 2.0, 30.0), "toss": func(): an.toss(by), "gore": func(): an.hit(by, "gore"), "neck": func(): an.hit(by, "neck"), "claw": func(): an.hit(by, "bite"), "maul": func(): an.hit(by, "maul"),
 		"strike": func(): an.strike(by, 20.0, 1.0, 0.0, 9.0), "round": func(): pl.hurt(30.0, F, "head"), "toy": func(): LivingFoes.hit_you(by, 10.0, by.pos, 5.0)}
-	var tf0 := LivingFoes.tf; if LivingFoes.tf == null: LivingFoes.tf = ToyFoes.new(); LivingFoes.tf.player = pl
+	var tf0 := LivingFoes.tf; LivingFoes.tf = ToyFoes.new(); LivingFoes.tf.player = pl   # (one left by an earlier check has a player of its own)
 	var whole := {}
 	for k: String in blows:
 		var n := [0, 0, 0]   # (slipped, landed, neither the one nor the other)
@@ -17585,7 +17585,7 @@ func _law_gift(gm: Game, pl: Player, en: Enemies, pr: Proj, cam: Camera3D) -> vo
 		seen.clear(); gm.slam(by); ends[0 if seen.size() == 1 and still.call() else (1 if seen.is_empty() and gm.ended else 2)] += 1
 		if gm.ended or gm.cont_on or pl.hp <= 0.0: gm.begin(3); by = en.list[0]; calm_.call()
 	whole["slam"] = ends
-	if tf0 == null: LivingFoes.tf = null
+	LivingFoes.tf = tf0
 	check("...with all that comes with them: a bite's infection, a zombie's poison, a charge's stun, the horn's toss, a claw's bleeding, a shove, the giant gorilla's leap: each slipped whole or landed whole", whole.size() == 12 and whole.values().all(func(n): return n[2] == 0 and n[0] > 0 and n[1] > 0), whole)
 	# a round slipped flies on past you, and is not thrown for again
 	gm.begin(1); var past := [0, 0, 0]
@@ -17620,6 +17620,117 @@ func _law_gift(gm: Game, pl: Player, en: Enemies, pr: Proj, cam: Camera3D) -> vo
 		for k in rr: if word.intersects(rr[k]): on_btn.push_back([q[0], k])
 	check("...and said so: 회피 and a thin arc towards where it came from, half a second, clear of a phone's round buttons and pad; its breath of wind once for a burst, not for each round of it", said == [0, true, false, false, true, 2, 2, true, 0] and on_btn.is_empty(), [said, on_btn])
 	pl.on_slip = Callable(); Store.save.law.won = []
+
+## 천리안 조준경 (scripts/farscope.gd; the owner's: "총기하나에만 장착가능하고 못바꿈. 무한사거리와무한줌을가진 조준경. 마우스휠로 확대가능"):
+## the one gun it sits on, looked through and turned up without end, let go of, and shot through as far off as there is anything
+## to hit
+func _law_scope(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.save.owned = ["rifle", "laser"]; Store.save.law.won = ["elf"]
+	var g: Guns = gm.guns; var L := g.lens; var dt := 1.0 / 60.0; var AR := str(Weapons.LIST.rifle.name)
+	# ---- the gun it sits on: the sight it had is kept under it in the save; the rest of it, its numbers too, as before
+	Custom.set_part("rifle", "muzzle", "sup"); var bare: Dictionary = Custom.weapon("rifle").duplicate(); Custom.set_part("rifle", "sight", "holo")
+	var fit := [LawUi.fitted_guns().has("laser"), Custom.weapon("rifle").has("far"), Law.mount("rifle"), LawUi.fitted_guns().has("laser")]; var built := Custom.setup("rifle"); var num: Dictionary = Custom.weapon("rifle").duplicate(); var says: bool = num.get("far", false); num.erase("far")
+	Custom.set_part("rifle", "sight", "dot"); var stays := [Custom.setup("rifle").sight]; Store.fix_save(); var kept := JSON.stringify(Store.save.custom); Custom.reset("rifle"); stays.append_array([Custom.setup("rifle").sight, Custom.setup("smg").sight, Custom.weapon("smg").has("far")])
+	var book := {}
+	for c: Dictionary in Codex.guns():
+		for r: Array in c.rows:
+			if r[0] in ["사거리", "부속"]: book["%s %s" % [c.name, r[0]]] = str(r[1])
+	check("천리안 조준경 is on the one gun it was set on whatever is done to that gun's parts after (another sight, all of it as it came): the save keeps the sight under it, the gun's own numbers and its other parts are as they were; the codex says its reach has no end and what sits on it, of no other gun",
+		fit == [true, false, true, false] and built == {"sight": "far", "muzzle": "sup", "under": "none", "paint": "base"} and says and num == bare and stays == ["far", "far", "iron", false] and kept.contains("dot") and not kept.contains("far")
+		and str(book[AR + " 사거리"]).begins_with("끝이 없음") and str(book[AR + " 부속"]).begins_with("천리안 조준경") and book.keys().filter(func(k): return str(book[k]).contains("끝이 없음") or str(book[k]).contains("천리안")).size() == 2, [fit, built, says, stays, kept, book])
+	# ---- looked through
+	gm.begin(1); g.reset(["pistol", "rifle"]); g.cur = "rifle"; pl.reset(0.0, 6.0, 0.0); pl.pitch = 0.0; var h := tan(deg_to_rad(g.base_fov) * 0.5)
+	cam.near = 0.05; cam.far = 460.0; pr.hitmark = func(_fell: bool, _head: bool) -> void: pass   # (as Main has them)
+	var step := func(t: float) -> void:
+		for i in roundi(t / dt): pl.update(dt, cam, 0.0); g.update(dt)
+	var seen := func() -> float: return h * cam.get_camera_projection().y.y   # (how many times as big as to the bare eye: half the picture's height a metre off, one over the other)
+	var haze := func() -> float: return float(w.fog_mat.get_shader_parameter("density"))
+	step.call(0.2); var haze0: float = haze.call()
+	var plain := func() -> Array: return [L.on, g.scoped(), cam.projection == Camera3D.PROJECTION_PERSPECTIVE, is_equal_approx(cam.near, 0.05), is_equal_approx(cam.far, 460.0), absf(seen.call() - 1.0) < 0.001, pl.steady, pl.sens_mul, en.glass, g.fx.glass if g.fx != null else 1.0, is_equal_approx(haze.call(), haze0), L.focus(pl.pos, cam) == pl.pos]
+	var hip: Array = plain.call(); g.ads_held = true; step.call(1.0); var first := [L.on, g.scoped(), FarScope.say(L.now), snappedf(seen.call(), 0.01)]
+	L.turn(1.0); step.call(0.5); first.push_back(snappedf(seen.call(), 0.01)); L.turn(-1.0); step.call(0.5); first.push_back(snappedf(seen.call(), 0.01))
+	check("...looked through as the gun comes up to the eye, and only then: at ×4 to begin with, each notch of the wheel a quarter nearer, back a notch the same again", hip == [false, false, true, true, true, true, 1.0, 1.0, 1.0, 1.0, true, true] and first == [true, true, "×4.0", 4.0, 5.0, 4.0], [hip, first])
+	var zooms := []; var off := []; var hand := []; var thin := []
+	for z: float in [1.0, 2.5, 16.0, 100.0, 1000.0, 10000.0, 50000.0, 1e9]:
+		L.ask(z); step.call(1.4); var real: float = minf(z, FarScope.MOST); zooms.push_back(FarScope.say(L.now)); off.push_back(absf(seen.call() / real - 1.0)); hand.push_back(maxf(absf(pl.steady * real - 1.0), absf(pl.sens_mul * real - 1.0))); thin.push_back(haze.call() / haze0)
+	L.back(); var slow := 0; var fast := 0   # (from the ×4 of a first look: a notch now and then, and the wheel spun)
+	while L.want < FarScope.MOST and slow < 200: L._since = 1.0; L.turn(1.0); slow += 1
+	L.back(); L._since = 1.0
+	while L.want < FarScope.MOST and fast < 200: L.turn(1.0); fast += 1
+	Snd.keep_log = true; Snd.played.clear(); L.bump = 0.0; L.turn(1.0); var end := [L.want == FarScope.MOST, L.bump, Snd.played.has("toy:lens_end") or Snd.played.has("lens_end")]; Snd.keep_log = false
+	check("...and turned up without end (\"무한줌\"): what is seen is as many times nearer as the scope says, from the bare eye to ×50,000 and on to its ∞, ×100,000 (past that a picture is only its own numbers trembling), the hand as much steadier and the haze thinner the nearer it is brought; 46 notches from ×4 to its end turned slowly, no more than 20 spun; there it knocks, and goes no further",
+		zooms == ["×1.0", "×2.5", "×16", "×100", "×1,000", "×10,000", "×50,000", "×∞"] and off.all(func(q): return q < 0.004) and hand.all(func(q): return q < 0.004) and range(1, 8).all(func(i): return thin[i] < thin[i - 1]) and slow in [45, 46] and fast <= 20 and end[0] and end[1] == 1.0 and end[2], [zooms, off, hand, thin, slow, fast, end])
+	# a look let go of: everything as it was; the next begins where the last was left, but no nearer than ×16. In the middle of one a reload: it goes on where it was
+	L.ask(300.0); step.call(0.8); g.st().mag = 3; g.start_reload(); step.call(0.5); var mid := [L.on, g.reload_t > 0.0]; step.call(3.0); mid.append_array([L.on, FarScope.say(L.now)])
+	g.ads_held = false; step.call(1.0); var gone: Array = plain.call(); g.ads_held = true; step.call(1.0); var again := [FarScope.say(L.now)]; L.ask(2.5); g.ads_held = false; step.call(1.0); g.ads_held = true; step.call(1.0); again.push_back(FarScope.say(L.now))
+	g.cur = "pistol"; step.call(0.6); var other := [L.on, g.scoped(), g.far()]; g.cur = "rifle"; g.ads_held = false; step.call(1.0)
+	check("...let go of, the camera, the hand, the haze, the enemies and the sparks are to the bare eye again as they were; the next look begins where the last was left, a far one at ×16; a reload in the middle of a look, and it goes on where it was; another gun in hand has none of it",
+		gone == hip and again == ["×16", "×2.5"] and mid[0] == false and mid[1] and mid[2] and mid[3] == "×300" and other == [false, false, false], [gone, again, mid, other])
+	# ---- shot through it: one man, 420 m off over the docks, farther than any gun of yours carries
+	var e: Enemies.Foe = null
+	for q in en.list.duplicate():
+		if e == null and q.type == "thug" and not q.boss: e = q
+		else: en.vanish(q)
+	pl.reset(0.0, 0.0, 0.0); pl.pos = Vector3(0.0, 60.0, 0.0); pl.grounded = true; pl.speed_xz = 0.0; cam.position = Vector3(0.0, 61.7, 0.0); e.pos = Vector3(3.0, 60.0, -420.0); e.g.visible = true
+	var turn_to := func(at: Vector3) -> void: cam.look_at(at); pl.grounded = true
+	var hold := func(t: float) -> void:
+		for i in roundi(t / dt): pl.grounded = true; g.update(dt)
+	var far_ := {}; var near_ := {}; var full := true
+	for id: String in ["pistol", "shotgun", "rifle", "smg", "sniper", "lmg", "laser"]:
+		var hurt := []
+		Store.save.law.scope = id; g.reset([id]); turn_to.call(en.part_centre(e, e.parts[1]))
+		e.hp = 1e6; g.fire(-cam.global_basis.z); hurt.push_back(1e6 - e.hp)   # (from the hip, sent exactly at him)
+		g.ads_held = true; hold.call(1.0); L.ask(600.0); hold.call(1.0); g.cooldown = 0.0; e.hp = 1e6; g.fire(); hurt.push_back(1e6 - e.hp); g.ads_held = false; hold.call(0.8)
+		far_[id] = hurt; var W := Custom.weapon(id); near_[id] = float(W.dmg) * float(W.pellets); full = full and hurt[0] == 0.0 and absf(hurt[1] - near_[id]) < 0.6
+	check("...and shot through as far as there is anything to hit (\"무한사거리\"): a man 420 m off, whom none of the seven guns reaches from the hip however well it is aimed, is struck through it by each as hard as close by (the shotgun with all nine of its pellets, the submachine gun without its fall-off)", full, [far_, near_])
+	Store.save.law.scope = "gl"; g.reset(["gl"]); turn_to.call(en.part_centre(e, e.parts[1])); var fly := func(t: float) -> float:
+		e.hp = 1e6; e.alive = true; g.cooldown = 0.0; g.fire(); var n := 0
+		while not pr.list.is_empty() and n < roundi(t / dt): pr.update(dt); n += 1
+		pr.clear() if pr.has_method("clear") else pr.list.clear(); return 1e6 - e.hp
+	var shell := [fly.call(9.0)]; g.ads_held = true; hold.call(1.0); L.ask(600.0); hold.call(1.0); shell.push_back(fly.call(9.0)); g.ads_held = false; hold.call(0.8)
+	Store.save.law.scope = "rocket"; g.reset(["rocket"]); turn_to.call(pr.rocket_centre(e)); var lock := [g.rocket_lock() == e]; g.ads_held = true; hold.call(1.0); L.ask(100.0); hold.call(1.0); lock.push_back(g.rocket_lock() == e); shell.push_back(fly.call(12.0)); g.ads_held = false; hold.call(0.8)
+	check("...a shell flies straight to what is under its cross, 420 m off, and a rocket locks on there and goes all the way (from the hip the shell falls short, and nothing is locked on past 200 m)", shell[0] == 0.0 and shell[1] > 20.0 and shell[2] > 100.0 and lock == [false, true], [shell, lock])
+	# 이지모드's auto-fire: through it as from the hip, no farther than 70 m; from there on you fire
+	Store.save.law.scope = "rifle"; g.reset(["rifle"]); g.auto_fire = true; g.ads_held = true; var auto := []
+	for m: float in [60.0, 100.0]: e.pos = Vector3(0.0, 60.0, -m); turn_to.call(en.part_centre(e, e.parts[1])); e.hp = 1e6; hold.call(1.0); L.ask(8.0); g.st().mag = 30; var n := g.shots; hold.call(1.0); auto.push_back(g.shots > n)
+	g.auto_fire = false; g.ads_held = false; hold.call(0.8); check("...이지모드's gun fires by itself through it at a man 60 m off as ever, and not at one 100 m off: that shot is yours to make", auto == [true, false], [auto])
+	gm.begin(1)
+
+## what is seen of it over the fight (FarScope.draw), the two buttons a finger turns it with, and the sounds it makes
+func _law_lens(gm: Game, pl: Player, en: Enemies, cam: Camera3D) -> void:
+	Store.save.law.scope = "rifle"; var g: Guns = gm.guns; var L := g.lens; var dt := 1.0 / 60.0; gm.begin(1); g.reset(["rifle"]); pl.reset(0.0, 6.0, 0.0)
+	var hu := Hud.new(); var hm := HudMain.new(); hm.game = gm; hm.player = pl; hm.guns = g; hm.enemies = en; hm.cam = cam; hu.m = hm; hm.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); hm.f_mono = hm.f_bold; hm.f_body = hm.f_bold; hm.f_title = hm.f_bold
+	L.back(); L.used = false; L._told = 0.0; g.ads_held = true
+	for i in 70: pl.update(dt, cam, 0.0); g.update(dt)
+	var told := []; var words := func(mode: String, s := Vector2(1280, 720)) -> DrawRec:
+		hm.look_mode = mode; var rc := DrawRec.new(); rc.size = s; hu._scope_and_cross(rc, s, s * 0.5, g.w(), g, pl); return rc
+	var a: DrawRec = words.call("lock"); var b: DrawRec = words.call("touch"); L.ask(4500.0)
+	for i in 160: pl.update(dt, cam, 0.0); g.update(dt)
+	var c: DrawRec = words.call("lock"); var small := []
+	for s: Vector2 in [Vector2(915, 412), Vector2(780, 360), Vector2(740, 320), Vector2(1280, 720)]:
+		for t: Array in (words.call("touch", s) as DrawRec).texts:
+			if t[2] < 11: small.push_back([s, t[0]])
+	told = [a.has("×4.0"), a.has("휠을 돌리면 확대·축소"), b.has("+ - 버튼으로 확대·축소"), a.has("∞"), a.has("거리"), a.has("배율"), a.texts.any(func(t): return str(t[0]).ends_with(" m")), c.has("×4,500"), c.has("휠을 돌리면 확대·축소")]
+	check("the scope's own glass over the fight: how far off what is under its cross is, how many times nearer it is brought, its scale up to ∞, and how it is turned (a wheel, or a finger's two buttons) until it has been; every word 11 or more on a phone too",
+		told == [true, true, true, true, true, true, true, true, false] and small.is_empty(), [told, small])
+	g.ads_held = false
+	for i in 60: pl.update(dt, cam, 0.0); g.update(dt)
+	# ＋ and －: a finger's size, clear of the others, of the arrows, of the health and of the lens
+	var M = load("res://scripts/main.gd"); var bad := []
+	for q: Array in [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0]], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0]], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0]], [Vector2(915, 572), [0.0, 0.0, 0.0, 0.0]], [Vector2(780, 360), [32.0, 0.0, 24.0, 0.0]], [Vector2(740, 320), [32.0, 0.0, 24.0, 0.0]], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0]]]:
+		var s: Vector2 = q[0]; var z: Dictionary = M.zoom_buttons_for(s, q[1]); var o: Dictionary = M.touch_buttons_for(s, q[1], false); var rr: Dictionary = M.touch_rects_for(s, q[1])
+		rr["health"] = Rect2(70.0 + q[1][0], 14.0, 150.0, 46.0)
+		for k: String in z:
+			var p: Vector2 = z[k][0]; var r: float = z[k][1]
+			if r < 22.0 or not Rect2(Vector2.ZERO, s).encloses(Rect2(p - Vector2.ONE * r, Vector2.ONE * r * 2.0)): bad.push_back([q, k, "size or off the screen"])
+			if p.distance_to(s * 0.5) - r < minf(s.x, s.y) * 0.42 - 2.0: bad.push_back([q, k, "over the lens", p.distance_to(s * 0.5) - r])
+			for n: String in o:
+				if p.distance_to(o[n][0]) < r + float(o[n][1]) + 4.0: bad.push_back([q, k, n])
+			for n: String in rr:
+				if (rr[n] as Rect2).grow(r - 1.0).has_point(p) and (p.clamp((rr[n] as Rect2).position, (rr[n] as Rect2).end)).distance_to(p) < r: bad.push_back([q, k, n])
+		if (z.zin[0] as Vector2).distance_to(z.zout[0]) < 60.0: bad.push_back([q, "too close"])
+	check("...＋ and － for a finger at every size of phone and tablet, beside a camera hole too: 48 across, clear of the arrows, the other buttons, the health and the lens", bad.is_empty(), bad)
+	check("...and its sounds: a tick for each notch, a knock at the end of its scale, and the click of it set on a gun", ["lens_tick", "lens_end", "lens_mount"].all(func(n): return ResourceLoader.exists("res://sounds/%s.wav" % n) and (load("res://sounds/%s.wav" % n) as AudioStream).get_length() > 0.02), "")
 
 ## the law's screens, and what the others say of it
 func _law_screens(gm: Game) -> void:
@@ -17669,6 +17780,20 @@ func _law_screens(gm: Game) -> void:
 	check("a stage of 6 won on the way, the result sheet says how the run stands (a fall says nothing of it); the last of them won, what the run leaves is shown over it with a fanfare, and the way to the gun the scope is to sit on (gone once it sits on one); the 메인메뉴 has the people finished, and the next run is to be chosen",
 		on_way == ["over", true, "스테이지 6의 법칙 · 엘프로 1/4 · 남은 곳 6-2, 6-A, 6-B", false] and boon == ["boon", true, "조준경 달러 가기", true, "over", "엘프로 스테이지 6을 끝까지 깼습니다", "custom", false, true]
 		and ["완주", "바람걸음", "천리안 조준경", "총기 커스텀"].all(func(t): return boon_says.contains(t)), [on_way, boon, boon_says])
+	# ---- the scope set on its gun, in 총기 커스텀
+	var set_on := func() -> Array: return u.cu_body.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("mount"))
+	var sight_of := func() -> Array: return u.cu_body.find_children("*", "OptionButton", true, false).map(func(o): return (o as OptionButton).item_count)
+	Store.save.owned = ["rifle"]; Store.save.law = Law.blank(); u.back_stack.clear(); u.show_screen("menu"); u.cu_gun = "rifle"; u.open_sub("custom"); var none_yet := [set_on.call().size(), _words(u.cu_body).contains("천리안"), sight_of.call().size()]
+	Store.save.law.won = ["elf"]; u.render_custom(); var offered := [set_on.call().size(), _words(u.cu_body).contains("총 하나에만 달 수 있고, 한 번 달면 바꾸거나 뗄 수 없습니다"), sight_of.call().size()]
+	(set_on.call()[0] as Button).pressed.emit(); await get_tree().process_frame; var q1 := [u.cur, u.dlg_title.text, u.dlg_text.text.contains("한 번 달면 떼거나 다른 총으로 옮길 수 없습니다"), u.dlg_ok.text, u.dlg_cancel.text, Law.scope_gun()]; u.dlg_cancel.pressed.emit(); var no_ := [u.cur, Law.scope_gun(), Custom.setup("rifle").sight]
+	Snd.keep_log = true; Snd.played.clear(); (set_on.call()[0] as Button).pressed.emit(); u.dlg_ok.pressed.emit(); await get_tree().process_frame; var yes_ := [u.cur, Law.scope_gun(), Custom.setup("rifle").sight, set_on.call().size(), sight_of.call().size(), _words(u.cu_body).contains("떼거나 바꿀 수 없습니다"), Snd.played.has("lens_mount")]; Snd.keep_log = false
+	u.cu_gun = "smg"; u.render_custom(); var elsewhere := [set_on.call().size(), _words(u.cu_body).contains("천리안 조준경 · AR-7 돌격소총에 달려 있습니다 (옮길 수 없음)"), sight_of.call().size(), Law.mount("smg"), Law.scope_gun()]
+	for b in (u.screens.custom as Control).find_children("*", "Button", true, false):
+		if (b as Button).text == "이 총 기본으로": u.cu_gun = "rifle"; (b as Button).pressed.emit()
+	elsewhere.append_array([Law.scope_gun(), Custom.setup("rifle").sight]); u.open_sub("settings"); var keys_ := _words(u.set_body).contains("마우스 휠 또는 + - 확대·축소"); Store.save.law = Law.blank(); u.render_settings(); var keys0 := _words(u.set_body).contains("천리안")
+	check("the scope is set on a gun in 총기 커스텀, once the elf's run is finished and not before: a card with what it is and a button, a question first (it is for good), no and nothing is changed; yes, and that gun's sight is no longer a list to choose from, no other gun has the button any more but says which one it sits on, and 이 총 기본으로 leaves it where it is; the settings list its keys once it is yours",
+		none_yet == [0, false, 6] and offered == [1, true, 6] and q1 == ["dlg", "AR-7 돌격소총에 달까요?", true, "이 총에 달기", "더 생각하기", ""] and no_ == ["custom", "", "iron"] and yes_ == ["custom", "rifle", "far", 0, 5, true, true]
+		and elsewhere == [0, true, 6, false, "rifle", "rifle", "far"] and keys_ and not keys0, [none_yet, offered, q1, no_, yes_, elsewhere, keys_, keys0])
 	# ---- at every size the touch rules name, and a phone held upright
 	var sizes := [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(412, 915), [0.0, 0.0, 0.0, 0.0], true, 1.0],
 		[Vector2(915, 572), [0.0, 0.0, 0.0, 0.0], true, 1.4], [Vector2(1280, 720), [0.0, 0.0, 0.0, 0.0], false, 1.0], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0], true, 1.0]]
@@ -17678,8 +17803,9 @@ func _law_screens(gm: Game) -> void:
 		if key == "brief": a = a.filter(func(t): return not str(t).begins_with("cut-out"))   # (every stage's briefing is as wide as a phone: its foot's first button begins beside a camera hole, as it always has)
 		if u.cur != key: a.push_back("not up: " + u.cur)
 		for l: Label in u.screens[key].find_children("*", "Label", true, false):
-			var fs := l.get_theme_font_size("font_size")
-			if l.is_visible_in_tree() and l.text != "" and (fs < 11 or (l.autowrap_mode == TextServer.AUTOWRAP_OFF and not l.clip_text and u._tw(l.get_theme_font("font"), l.text, fs) > l.size.x + 1.0)): a.push_back("small or cut " + u._who(l))
+			var fs := l.get_theme_font_size("font_size"); var wide := 0.0
+			for line in l.text.split("\n"): wide = maxf(wide, u._tw(l.get_theme_font("font"), line, fs))
+			if l.is_visible_in_tree() and l.text != "" and (fs < 11 or (l.autowrap_mode == TextServer.AUTOWRAP_OFF and not l.clip_text and wide > l.size.x + 1.0)): a.push_back("small or cut " + u._who(l))
 		if not a.is_empty(): bad.push_back([z[0], z[1], what, a])
 	for z: Array in sizes:
 		u.size = z[0]; u.safe = z[1]; u.is_touch = z[2]; u.zoom = z[3]; u.back_stack.clear(); u.show_screen("menu"); u.layout()
@@ -17689,7 +17815,9 @@ func _law_screens(gm: Game) -> void:
 		for s: int in [10, 13, 16]: gm.begin(s); u.back_stack.clear(); u.open_brief(s); await look_at.call(z, "brief", "briefing %d" % s)
 		for s: int in [11, 13, 16]: Law.win(s, "elf")
 		gm.begin(16); gm.stats.law = {"race": "elf", "done": 4, "of": 4, "end": true}; u.show_result("clear"); await look_at.call(z, "boon", "boon"); u.back(); await look_at.call(z, "over", "result")
+		u.back_stack.clear(); u.show_screen("menu"); u.cu_gun = "rocket"; u.open_sub("custom"); await look_at.call(z, "custom", "the scope to be set on a gun"); (set_on.call()[0] as Button).pressed.emit(); await look_at.call(z, "dlg", "asked of the gun"); u.dlg_ok.pressed.emit(); await look_at.call(z, "custom", "on it")
+		u.cu_gun = "smg"; u.render_custom(); await look_at.call(z, "custom", "on another"); u.open_sub("settings"); await look_at.call(z, "settings", "its keys")
 		u.back_stack.clear(); u.show_screen("menu")
-	check("the law's screens at every size the touch rules name and on a phone held upright (the oath with each people, on the way and on another; the question; 6-1's, 6-A's and 6-B's briefings; a finished run and the result sheet under it): nothing off the screen, over another or squeezed, every button a finger's size, every word whole and 11 or more (84 looks)",
-		bad.is_empty() and looks.size() == 12 * 7, [bad, looks.size()])
+	check("the law's screens at every size the touch rules name and on a phone held upright (the oath with each people, on the way and on another; the question; 6-1's, 6-A's and 6-B's briefings; a finished run and the result sheet under it; the scope to be set on a gun, asked, on it, on another; its keys in the settings): nothing off the screen, over another or squeezed, every button a finger's size, every word whole and 11 or more (119 looks)",
+		bad.is_empty() and looks.size() == 17 * 7, [bad, looks.size()])
 	u.free(); await get_tree().process_frame

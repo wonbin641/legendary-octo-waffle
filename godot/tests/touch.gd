@@ -5,7 +5,7 @@ extends Node
 ## box, and on the fire button in a fight. It needs a real window (a phone's size cannot be had headless):
 ## xvfb-run -a -s "-screen 0 2400x1080x24" godot --rendering-driver opengl3 --resolution 2400x1080 --path godot res://tests/touch.tscn
 ## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/touch.tscn -- --only=title; 1.74.0's,
-## the skill game-detail-bar's on the phone: -- --only=skill, after the 초기화면's; 1.93.0's records: -- --only=records, after them too; 1.95.0's 3인칭 and the hero: -- --only=view3, the same; stage 6: -- --only=realm, the same)
+## the skill game-detail-bar's on the phone: -- --only=skill, after the 초기화면's; 1.93.0's records: -- --only=records, after them too; 1.95.0's 3인칭 and the hero: -- --only=view3, the same; stage 6: -- --only=realm, the same; the elf's scope, stage 6's law: -- --only=law, the same)
 ## Its final checks (run 50 times or more and never failed: final_check, 1.90.0) are told only by the final test, which runs only when
 ## the owner says "최종 테스트 돌려" or with the full tests of a version whose middle number is a multiple of 30: the same command with res://tests/final/final_touch.tscn (final/README.md)
 
@@ -36,7 +36,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): an error no check expected
 ## fails the run, as does a run that told no check, an --only that names no block of it, or a run that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "skill", "records", "view3", "realm"]
+const ONLY := ["title", "skill", "records", "view3", "realm", "law"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -174,11 +174,12 @@ func _ready() -> void:
 		oo_q == ["dlg", "old_out"] and oo_issues.is_empty() and oo_btns.all(func(r): return (r as Rect2).size.x >= 44.0 and (r as Rect2).size.y >= 44.0) and oo_kept == ["menu", 500, false],
 		[oo_q, oo_issues, oo_btns, oo_kept])
 	Store.save = oo_keep; Store.persist()
-	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args() or "--only=records" in OS.get_cmdline_user_args() or "--only=view3" in OS.get_cmdline_user_args() or "--only=realm" in OS.get_cmdline_user_args():   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: here the 초기화면's, or 1.74.0's or 1.93.0's after them)
+	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args() or "--only=records" in OS.get_cmdline_user_args() or "--only=view3" in OS.get_cmdline_user_args() or "--only=realm" in OS.get_cmdline_user_args() or "--only=law" in OS.get_cmdline_user_args():   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: here the 초기화면's, or 1.74.0's or 1.93.0's after them)
 		if "--only=skill" in OS.get_cmdline_user_args(): await _skill_check()
 		if "--only=records" in OS.get_cmdline_user_args(): await _records_check()
 		if "--only=view3" in OS.get_cmdline_user_args(): await _view3_check()
 		if "--only=realm" in OS.get_cmdline_user_args(): await _realm_check()
+		if "--only=law" in OS.get_cmdline_user_args(): await _law_check()
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		_end(); return
 	# the weapon layout from the menu
@@ -392,6 +393,7 @@ func _ready() -> void:
 	await _skill_check()
 	await _records_check()   # (1.93.0: last, so no check before it sees anything else)
 	await _view3_check()   # (1.95.0: 3인칭 and the hero, after them all)
+	await _law_check()   # ((다음 버전): the elf's scope)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -672,3 +674,29 @@ func _view3_check() -> void:
 	check("1.95.0 on the phone: the fight then is seen from behind her; the pause's 시점 (its list drawn up by the finger; nothing off the screen, squeezed, small or on another) to 1인칭 and back to 3인칭; from behind too the fire button fires while held and a finger drawn over the screen turns the view",
 		in_fight == [[true, true, true, "woman"], ["paused", "playing", false, true, false], ["paused", "playing", true, true, true]] and p_issues.is_empty() and shot >= 1 and round_ < -0.05, [in_fight, p_issues, shot, round_])
 	main.to_menu(); Store.save = keep; Store.settings = set_; Store.persist(); Store.persist_settings(); main.apply_settings(); ui.sel = 1; ui.refresh_menu(); await _frames(2)
+
+## 천리안 조준경 ((다음 버전), the elf's; FarScope) by a finger: in 총기 커스텀 its card's button set on the gun, asked first and 이 총에
+## 달기 tapped; in a fight 조준 tapped looks through it, and only then there are ＋ and － beside the arrows, a finger's size and
+## clear of everything else; a tap is a notch, a finger held on goes on; nothing of it once 조준 is tapped again
+func _law_check() -> void:
+	var ui = main.ui; var G = main.guns; var lens: FarScope = G.lens; var wait := func(t: float) -> void: await get_tree().create_timer(t).timeout
+	var game_ := func(t: float) -> void:   # (so many seconds of the game's own time: a slow window's frames are capped)
+		var t0: float = main.time
+		while main.time - t0 < t: await _frames(1)
+	main.to_menu(); await _frames(2); var keep: Dictionary = Store.save.duplicate(true)
+	Store.save.owned = ["rifle"]; Store.save.law = Law.blank(); Store.save.law.won = ["elf"]; ui.cu_gun = "rifle"; ui.open_sub("custom"); await wait.call(0.5)
+	var on_: Button = _named(ui.screens.custom, "이 총에 달기"); var issues: Array = ui.audit(); await _bring(on_); issues.append_array(ui.audit()); var big := on_.get_global_rect().size; await _tap(on_.get_global_rect().get_center()); await wait.call(0.4)
+	var asked := [ui.cur, ui.dlg_title.text, Law.scope_gun()]; issues.append_array(ui.audit()); await _tap(ui.dlg_ok.get_global_rect().get_center()); await wait.call(0.4); asked.append_array([ui.cur, Law.scope_gun(), _named(ui.screens.custom, "이 총에 달기")])
+	ui.open_sub("settings"); await wait.call(0.3); var says: bool = _has_words(ui.screens.settings, "천리안 조준경으로 보는 중 · + - 버튼 확대·축소 (누르고 있으면 계속)") or ui.screens.settings.find_children("*", "Label", true, false).any(func(l): return (l as Label).text.begins_with("천리안 조준경으로 보는 중 · + -"))
+	check("the elf's scope on the phone: in 총기 커스텀 its button tapped asks first, 이 총에 달기 tapped there sets it on and the button is gone; nothing off the screen, squeezed, smaller than a finger or on another; the settings say how a finger turns it",
+		big.y >= 44.0 and issues.is_empty() and asked == ["dlg", "AR-7 돌격소총에 달까요?", "", "custom", "rifle", null] and says, [big, issues, asked, says])
+	Store.save.loadout = ["rifle", "pistol", null, null, null, null, null]; main.command("touch"); main.command("start 1"); main.player.invuln = 1e9; await game_.call(0.8); await _tap(Vector2(450, 200)); await game_.call(0.3)
+	if G.cur != "rifle": G.switch_to("rifle"); await game_.call(0.8)
+	var before: Array = main._touch_buttons().keys(); await _tap(main._touch_buttons().ads[0]); await game_.call(0.8)
+	var b: Dictionary = main._touch_buttons(); var with := b.keys().filter(func(k): return not before.has(k)); var clash := _apart(b); var look := [lens.on, FarScope.say(lens.now), float(b.zin[1]) * 2.0 >= 44.0]
+	await _tap(b.zin[0]); await game_.call(0.5); look.push_back(FarScope.say(lens.now)); await _tap(b.zout[0]); await game_.call(0.5); look.push_back(FarScope.say(lens.now))
+	await _press(b.zin[0]); await game_.call(1.6); await _lift(b.zin[0]); await game_.call(0.4); var held: float = lens.now; await game_.call(0.3); look.append_array([held > 9.0, is_equal_approx(lens.now, held), G.cur])
+	await _tap(main._touch_buttons().ads[0]); await game_.call(0.7); var after: Array = [lens.on, main._touch_buttons().keys() == before]
+	check("...in a fight 조준 tapped looks through it, and ＋ and － are there beside the arrows (a finger's size, on the screen and clear of every other button and the arrows): a tap a notch in or out, held on it goes on till it is lifted; gone once 조준 is tapped again",
+		with == ["zin", "zout"] and clash.is_empty() and look == [true, "×4.0", true, "×5.0", "×4.0", true, true, "rifle"] and after == [false, true], [with, clash, look, held, after])
+	main.to_menu(); Store.save = keep; Store.persist(); main.apply_settings(); await _frames(2)

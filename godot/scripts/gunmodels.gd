@@ -715,10 +715,30 @@ func _parts(id: String, M: Dictionary) -> void:
 		_cyl(p, 0.0155, 0.075, tube_m, 0, ys, z0, true); _cyl(p, 0.0185, 0.014, tube_m, 0, ys, z0 + 0.04, true); _cyl(p, 0.0185, 0.014, tube_m, 0, ys, z0 - 0.04, true)
 		disc.call(p, 0.015, Vector3(0, ys, z0 - 0.0375)); _box(p, 0.028, 0.0006, 0.0006, dk, 0, ys, z0 - 0.037); _box(p, 0.0006, 0.028, 0.0006, dk, 0, ys, z0 - 0.037); dot.call(p, 0.0007, Vector3(0, ys, z0 - 0.0368))
 
+## 천리안 조준경 on this gun ((다음 버전), FarArt): made the first time it is asked for (one gun alone ever carries it), where the
+## gun's optics go: low on its rail (the gun is not drawn while you look through it, so nothing has to be seen over); in the
+## place of the sniper rifle's own scope, and of the launcher's day sight and its straps
+func _far(id: String, M: Dictionary) -> void:
+	var g: Node3D = M.g; var spec := _art_spec(id); var pre: String = spec.pre; var q: Node3D
+	match id:
+		"sniper":
+			M.own_sight = [g.get_node("sn_scope"), g.get_node("sn_rings")]
+			q = FarArt.build("sn_far", SniperArt.SCOPE_Y, SniperArt.zp(2040.0), SniperArt.zp(1290.0), 0.0138, SniperArt.RAIL_TOP, [[SniperArt.RING_Z[0], 0.02], [SniperArt.RING_Z[1], 0.02]])
+		"rocket":
+			M.own_sight = [g.get_node("rk_sight"), g.get_node("rk_straps")]
+			q = FarArt.build("rk_far", RocketArt.SIGHT_Y, RocketArt.zp(1060.0), RocketArt.zp(470.0), 0.0165, RocketArt.yp(486.0), [[RocketArt.zp(690.0), 0.026], [RocketArt.zp(860.0), 0.026]])
+		_:
+			var k: float = spec.get("optic_scale", 1.0); var rail: float = spec.rail; var z: float = spec.sight_z
+			var ys := rail + 0.029 * k; M.lift_sight["far"] = ys - float(MUZZLE[id][2])
+			q = FarArt.build(pre + "far", ys, z + 0.064 * k, z - 0.064 * k, 0.0145 * k, rail, [[z, 0.021 * k]])
+	q.visible = false; g.add_child(q); M.parts.sight["far"] = q
+
 ## the gun's look: which parts show, the iron sights under an optic, the muzzle flash at the end of whatever is on the muzzle, and the paint
 ## (the receiver takes the colour, the furniture a darker shade of it; silver and gold are shinier)
 func apply_look(id: String, s: Dictionary) -> void:
 	var M: Dictionary = models[id]
+	if s.sight == "far" and not (M.parts.sight as Dictionary).has("far"): _far(id, M)
+	for o: Node3D in M.get("own_sight", []): o.visible = s.sight != "far"
 	for slot in ["sight", "muzzle", "under"]:
 		for k in M.parts[slot]: (M.parts[slot][k] as Node3D).visible = s[slot] == k
 	for o in M.iron: (o as Node3D).visible = s.sight == "iron"

@@ -18,6 +18,7 @@ var look := "elf"               # the people looked at
 var pic: RaceStage; var cols: BoxContainer; var left: VBoxContainer; var side: VBoxContainer; var names: HBoxContainer
 var go: Button; var shut: Button; var root: Control
 var b_race := "elf"; var b_body: VBoxContainer; var b_go: Button; var b_no: Button   # (the boon's: whose run is done)
+var b_root: Control; var b_cols: BoxContainer; var b_pic: FarStage   # (...the scope turning on it, beside the words on a low screen)
 
 func _init(u: Ui) -> void: ui = u
 
@@ -90,8 +91,10 @@ func _reward(r: String, head := "") -> Control:
 		var g: Dictionary = q[1]
 		if g.is_empty(): continue
 		var row := ui.hbox(8); v.add_child(row); row.add_child(ui.lbl(str(g.name), ui.f_bold, 15, GIFT)); var k := ui.lbl(str(q[0]), ui.f_mono, 11, Ui.STEEL); k.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(k)
-		v.add_child(ui.lbl(str(g.text), ui.f_body, 12, Ui.INK, true))
+		v.add_child(ui.lbl(_turned(str(g.text)), ui.f_body, 12, Ui.INK, true))
 	return p
+## the scope's words for the screen in hand: a mouse's wheel, or the two buttons a finger has for it (Main.zoom_buttons_for)
+func _turned(t: String) -> String: return t.replace("마우스 휠로", "+ - 버튼으로") if ui.is_touch else t
 const NIGHT_UP := Color("16203a"); const GIFT := Color("7be3cf")   # (the card's ground; a gift's name, in the elves' light)
 
 ## how far the run is: each stage of 6 and whether it is won
@@ -128,12 +131,19 @@ func layout() -> void:
 	if cols == null: return
 	var s := ui.size; var two: bool = s.x >= 640.0; cols.vertical = not two; cols.add_theme_constant_override("separation", 16 if two else 10)
 	(root.get_meta("panel") as Control).set_meta("max_w", minf(W2 if two else W, s.x - 16.0 - 2.0 * maxf(float(ui.safe[0]), float(ui.safe[2]))))   # (clear of a camera hole on either side)
+	var low := s.y < 520.0 and s.x >= 640.0; b_cols.vertical = not low; b_cols.add_theme_constant_override("separation", 14)   # (the boon: its picture over its words, beside them on a low screen)
+	(b_root.get_meta("panel") as Control).set_meta("max_w", minf(900.0 if low else 620.0, s.x - 16.0 - 2.0 * maxf(float(ui.safe[0]), float(ui.safe[2]))))
+	b_pic.custom_minimum_size = Vector2(0, clampf(s.y - 160.0, 120.0, 260.0) if low else clampf(s.y - 480.0, 130.0, 250.0)); b_pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; b_body.size_flags_stretch_ratio = 1.5 if low else 1.0; ui._size_panel(b_root)
 	pic.custom_minimum_size = Vector2(0, clampf(minf(s.y - 192.0, minf(s.x - 16.0, W2) * 0.42), 120.0, 440.0) if two else clampf(minf(s.y - 470.0, s.x * 0.62), 170.0, 460.0)); left.size_flags_stretch_ratio = 1.15 if two else 1.0
 	ui._size_panel(root)
 
 # ---------------- a run finished ----------------
 func _build_boon() -> void:
-	var s := ui.sheet("boon", "스테이지 6의 법칙 · 완주", "스테이지 6", 620.0); b_body = s[1]
+	var s := ui.sheet("boon", "스테이지 6의 법칙 · 완주", "스테이지 6", 620.0); b_root = s[0]
+	b_cols = BoxContainer.new(); b_cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s[1].add_child(b_cols)
+	b_pic = FarStage.new(); b_pic.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b_cols.add_child(b_pic)
+	b_body = ui.vbox(10); b_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b_cols.add_child(b_body)
+	b_root.visibility_changed.connect(func() -> void: if not b_root.visible: b_pic.close())
 	b_go = ui.btn("조준경 달러 가기", "primary", _to_guns); b_no = ui.btn("확인", "ghost", ui.close_sub); _feet(s, b_go, b_no)
 
 func boon(r: String) -> void:
@@ -146,6 +156,9 @@ func render_boon() -> void:
 	b_body.add_child(_reward(b_race, "주인공에게 남은 것"))
 	b_body.add_child(ui.lbl(("조준경은 메인 메뉴의 총기 커스텀에서 총 하나를 골라 답니다 · 한 번 달면 옮길 수 없으니 천천히 고르세요\n" if free else "") + "이제 종족을 다시 골라 스테이지 6을 처음부터 깰 수 있습니다", ui.f_body, 13, Ui.INK, true))
 	b_go.visible = free; (b_go if free else b_no).set_meta("first", true); (b_no if free else b_go).remove_meta("first")
+	b_pic.visible = not ((Law.REWARD.get(b_race, {}) as Dictionary).get("part", {}) as Dictionary).is_empty(); b_pic.calm = Ui.calm; layout()
+	if b_pic.visible: b_pic.open()
+	else: b_pic.close()
 
 ## to the guns: by way of the 메인메뉴, where that screen belongs (the gun turning beside it)
 func _to_guns() -> void:
@@ -176,6 +189,42 @@ func gift_rows(into: Container) -> void:
 		var r := ui.hbox(8); r.set_meta("gift", str(p.name)); into.add_child(r)
 		var l := ui.lbl("패시브", ui.f_body, 14, Ui.INK); l.custom_minimum_size = Vector2(96, 0); r.add_child(l)
 		var t := ui.lbl("%s · 이동 속도 +%d%% · 회피율 %d%%" % [p.name, roundi((float(p.speed) - 1.0) * 100.0), roundi(float(p.dodge) * 100.0)], ui.f_bold, 14, GIFT, true); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(t)
+
+## the customise screen's (Ui.render_custom) guns to fit out: the eight, and the laser rifle, which takes nothing else, while
+## 천리안 조준경 may still go on it or once it sits on it
+static func fitted_guns() -> Array:
+	var on := Law.scope_gun()
+	return Weapons.ORDER + Weapons.PRIZE.filter(func(id): return on == id or on == "" and Law.has_part("farscope") and (Store.save.owned as Array).has(id))
+static func gun_name(id: String) -> String: return "%s %s" % [Weapons.LIST[id].model, Weapons.LIST[id].name]
+## ...and its card for 천리안 조준경, under the gun's name: nothing until it is yours; then what it is and the button that sets it
+## on the gun shown (asked first: it is for good); on a gun, a line on which
+func scope_row(into: Container) -> void:
+	if not Law.has_part("farscope"): return
+	var on := Law.scope_gun(); var here := ui.cu_gun; var P: Dictionary = Law.REWARD.elf.part
+	if on != "":
+		if on != here: var l := ui.lbl("%s · %s에 달려 있습니다 (옮길 수 없음)" % [P.name, gun_name(on)], ui.f_body, 12, GIFT, true); l.set_meta("scope", on); into.add_child(l)
+		return
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", ui._box(Color(NIGHT_UP, 0.75), Color(GIFT, 0.5), 1, 12)); p.set_meta("scope", ""); into.add_child(p)
+	var v := ui.vbox(6); p.add_child(v); var h := ui.hbox(8); v.add_child(h)
+	h.add_child(ui.lbl(str(P.name), ui.f_bold, 15, GIFT)); var k := ui.lbl("엘프로 완주한 보상", ui.f_mono, 11, Ui.STEEL); k.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(k)
+	v.add_child(ui.lbl("사거리와 배율에 끝이 없습니다 · 총 하나에만 달 수 있고, 한 번 달면 바꾸거나 뗄 수 없습니다", ui.f_body, 12, Ui.INK, true))
+	var b := ui.btn("이 총에 달기", "primary", func() -> void:
+		var nm := gun_name(here); var own: bool = here == "pistol" or (Store.save.owned as Array).has(here)
+		ui.ask({"head": "천리안 조준경", "code": "YRD-GUN", "title": "%s에 달까요?" % nm, "ok": "이 총에 달기", "no": "더 생각하기", "danger": true, "then": _mount.bind(here),
+			"text": "한 번 달면 떼거나 다른 총으로 옮길 수 없습니다. 지금 달려 있는 조준기 자리에 계속 남습니다." + ("" if own else " 이 총은 아직 가지고 있지 않아서 사거나 빌려야 쓸 수 있습니다.")}))
+	b.set_meta("mount", here); v.add_child(b)
+func _mount(gun: String) -> void:
+	if Law.mount(gun): Snd.toy("lens_mount", 1.0)
+	ui.render_custom()
+## what its sight's row says on the gun it sits on
+func scope_slot(col: Container) -> void:
+	var l := ui.lbl(str(Law.REWARD.elf.part.name), ui.f_bold, 14, GIFT); l.set_meta("scope", ui.cu_gun); col.add_child(l)
+	col.add_child(ui.lbl(_turned("사거리와 배율에 끝이 없음 · 조준 중 마우스 휠로 확대 · 떼거나 바꿀 수 없습니다"), ui.f_body, 12, Ui.STEEL, true))
+## the settings' list of keys: the scope's own, once it is yours
+func keys_line(into: Container) -> void:
+	if not Law.has_part("farscope"): return
+	into.add_child(ui.lbl("천리안 조준경으로 보는 중 · + - 버튼 확대·축소 (누르고 있으면 계속)" if ui.is_touch else
+		"천리안 조준경으로 보는 중 · 마우스 휠 또는 + - 확대·축소 · 휠 누르기 ×4로 되돌리기 · 패드 %s 확대 %s 축소" % (["R1", "L1"] if ui.pad_ps else ["RB", "LB"]), ui.f_body, 13, Ui.INK, true))
 
 ## the result sheet's, a stage of 6 won under the law: a line of its own under the last of the sheet's words, and none otherwise
 var said: Label = null

@@ -107,7 +107,7 @@ func follow(main_cam: Camera3D, window: Vector2i) -> void:
 		size = s
 		if blur_h:
 			blur_h.size = s; blur_v.size = s; _bh.set_shader_parameter("dir", Vector2(1.0 / s.x, 0.0)); _bv.set_shader_parameter("dir", Vector2(0.0, 1.0 / s.y))
-	cam.global_transform = main_cam.global_transform; cam.fov = main_cam.fov; cam.near = main_cam.near; cam.far = main_cam.far; cam.keep_aspect = main_cam.keep_aspect
+	cam.global_transform = main_cam.global_transform; cam.keep_aspect = main_cam.keep_aspect; FarScope.copy(main_cam, cam)
 
 ## the browser game's Post.tune for the occlusion: daylight and the white lab reach a little further and press less
 ## (1.82.0) stage 1 as the owner's file draws it brings that file's own (its style's "ao": radius, intensity, how far off it

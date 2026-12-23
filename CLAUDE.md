@@ -39,6 +39,7 @@
 - **스테이지 6의 법칙** (이 판의 주인이 정함, (다음 버전), C-ㄷ-1): 주인의 말 "스테이지6의 법칙은 시작하기전에 네 종족중 하나를 골라서 스테이지 6종류들 끝까지 그 종족으로만플레이하게되는거야. 일단엘프로깨면 패시브스킬 주인공이속10프로 회피율50프로. 그리고총기파츠를얻는데 총기하나에만 장착가능하고 못바꿈. 무한사거리와무한줌을가진 조준경. 마우스휠로 확대가능."
   - 스테이지 6에 처음 출동할 때 엘프·드워프·오크·악마 중 하나를 고르고, 만들어진 스테이지(6-1, 6-2, 6-A, 6-B; 6-3은 만들면 더해짐)를 그 종족으로만 끝까지 깹니다. 싸우는 도중에 다른 종족으로 바꾸는 것(6-1의 교대 모드, 6-A의 Tab)은 없앴고, 6-1과 6-B를 혼자 하는 것은 **단독 모드**(고른 종족의 전사들이 차례로 싸움)입니다.
   - 도중에 종족을 바꾸면 진행이 사라지고 처음부터입니다. 끝까지 깨면 보상을 받고 종족을 다시 고릅니다.
+  - 엘프의 보상은 패시브 **바람걸음**(총을 든 주인공의 이동 속도 +10%, 회피 50%)과 총기 파츠 **천리안 조준경**(총 하나에만 달고, 한 번 달면 떼거나 옮길 수 없음; 들여다보는 동안 사거리와 배율에 끝이 없고 마우스 휠로 확대)입니다.
   - 보상은 "일단" 엘프만 정해져 있습니다. 나머지 셋은 주인이 정하면 `godot/scripts/law.gd`의 `REWARD`에 적습니다(먼저 깬 사람은 그날 받음).
   - 저장의 `law`이고 모드마다 따로입니다. 자세한 것은 `godot/README.md`의 "스테이지 6의 법칙".
 
@@ -117,7 +118,7 @@
     - 스테이지 3·3-1·3-2의 얼룩말(1.99.0; 모습·걸음·몸짓·안장·소리·맞는 공, `zebraart.gd`): `run.tscn -- --only=zebra`, `fight.tscn`의 `-- --one="fight 3"`·`"fight 7"`·`"fight 8"`, 타는 모습을 바꾸면 `"view3 places"`도. 코뿔소와 함께 쓰는 것(`RhinoArt`의 셰이더 조각, 그늘, `tiny`)을 바꾸면 `--only=rhino,zebra,blood`. 모양이나 줄무늬를 바꾸면 `tools/zebra/build.sh`로 다시 만듭니다(주인의 영상 둘이 있어야 함, `tools/zebra/README.md`).
     - 동물의 피(1.99.0; `blood.gd`, `fx.gd`의 `blood`): `run.tscn -- --only=blood`, 위의 스테이지 3 싸움 셋. 소리를 바꾸면 `node godot/tests/web_sound.js`도.
     - 하늘(돔의 크기와 자리, `world.gd`의 `SKY_K`): `run.tscn -- --only=sky`(1.98.0).
-    - 스테이지 6의 법칙(종족 고르기, 진행, 단독 모드, 6-A의 관전, 완주와 보상: `law.gd`, `lawui.gd`, `mode_lone.gd`): `run.tscn -- --only=law`, `fight.tscn`의 `-- --one="lonekeys"`·`"raidkeys"`·`"fight 10"`·`"fight 16"`, `touch.tscn -- --only=realm`((다음 버전)). 저장의 `law`를 바꾸면 `accounts,records`와 `(cd server && GODOT=... node test/game.test.mjs)`도.
+    - 스테이지 6의 법칙(종족 고르기, 진행, 단독 모드, 6-A의 관전, 완주와 보상: `law.gd`, `lawui.gd`, `mode_lone.gd`): `run.tscn -- --only=law`, `fight.tscn`의 `-- --one="lonekeys"`·`"raidkeys"`·`"fight 10"`·`"fight 16"`·`"law"`, `touch.tscn -- --only=realm`((다음 버전)). 엘프의 천리안 조준경(`farscope.gd`, `farart.gd`, `farstage.gd`)을 바꾸면 `run.tscn -- --only=law`, `fight.tscn -- --one=law`, `aim.tscn -- --only=law`(호환 렌더러)와 `--rendering-driver vulkan … aim.tscn -- --only=law --fplus`(Forward+), `touch.tscn -- --only=law`. 저장의 `law`를 바꾸면 `accounts,records`와 `(cd server && GODOT=... node test/game.test.mjs)`도.
     - 3인칭과 주인공(카메라, 두 모델과 몸짓, 손에 든 무기의 자리, 주인공 화면): `run.tscn -- --only=view3`, `fight.tscn`의 `-- --one="view3 camera"`·`"view3 hands"`·`"view3 keys"`·`"view3 places"`와 봇이 3인칭으로 싸우는 `"third 1"`·`"third 2"`·`"third 4"`·`"third 9"`, `aim.tscn -- --only=view3`, `touch.tscn -- --only=view3`(1.95.0). 총이나 장난감 총의 모양·재장전을 바꾸면 `"view3 hands"`(손이 총에 붙어 있는지)도 돌립니다.
     - 스테이지 1·1-1·1-2의 모습과 발자국: `run.tscn -- --only=ultra,steps`(1.85.0). 동료 응애: `run.tscn -- --only=pal`. 결과 화면의 작은 줄: `--only=replay`.
     - 총·조준·사격·게임패드: `aim.tscn`. 터치 화면: `touch.tscn`.

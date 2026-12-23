@@ -231,7 +231,7 @@ func fix_save() -> void:
 		for id in save.custom:
 			if Weapons.LIST.has(id) and save.custom[id] is Dictionary: cu[id] = save.custom[id]
 	save.custom = cu
-	for id in cu.keys(): cu[id] = Custom.setup(id)   # only parts that fit the gun
+	for id in cu.keys(): cu[id] = Custom.built(id)   # only parts that fit the gun
 	# the toy room's nine toy guns in the order you put them in 무기 편성 (keys 1-9; 1.76.0: their own, apart from the weapon
 	# layout); not in the save code
 	save.toys = toys_of(save); save.erase("toy_order")
