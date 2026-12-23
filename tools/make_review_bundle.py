@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """다른 AI(또는 사람)에게 코드 리뷰를 맡길 묶음을 build/review/ 에 만듭니다. 파이썬 표준 라이브러리만 씁니다.
   00_REVIEW.md                    안내 (godot/REVIEW.md: 세 버전이 한 코드라는 것, 버전마다 다른 곳, 읽는 법, 부탁할 점)
-  part00_....md ~ part20_....md   분야별 코드 묶음 (파일마다 경로와 코드 블록; AI에게 하나씩 올리기 좋은 크기)
+  part00_....md ~ part21_....md   분야별 코드 묶음 (파일마다 경로와 코드 블록; AI에게 하나씩 올리기 좋은 크기)
                                   CAP보다 큰 묶음은 함수의 경계에서 잘라 part16_tests_1of4.md처럼 나눕니다
   yarr07-code-review.zip          위의 것들과 소스 트리 (godot/의 코드·장면·설정·시험, tools/의 빌드·소리 도구; 소리·음악·글꼴 같은 바이너리는 뺌)
                                   download/에도 같은 것을 씁니다: GitHub Pages에서 내려받는 주소(README.md)
@@ -85,9 +85,12 @@ PARTS = [
     ('audio_font_tools', '소리·음악·글꼴을 만드는 도구',
      '배경 음악을 만드는 도구 여섯(make_music.py: 스테이지 5의 행진곡, make_yard_music.py: 스테이지 1의 테마곡, make_realm_music.py: 종족 전투와 6-2의 음악, make_living_music.py: 5-3 거실의 「괘종시계 왈츠」와 대모의 단조 세트; 1.90.0, make_village_music.py: 스테이지 2의 「문 두드리는 밤」; 1.94.0, make_savanna_music.py: 스테이지 3·3-1·3-2의 「사바나의 난감한 조련사」; 1.96.0)과 뒤의 셋을 소리 파일 그대로 검사하는 check_living_music.py·check_village_music.py·check_savanna_music.py, 효과음(make_sounds.py: 장난감·종족·화면의 소리, render_sounds.js: 브라우저판 Sound 코드로 굽기, make_zombie_sounds.py: 스테이지 2 좀비의 신음·끙 소리·총알이 박히는 소리), 스테이지 5의 손글씨 글꼴을 쓰는 글자만 남기는 도구(make_toy_font.py). 소리를 만드는 법과 화면 소리의 목록은 압축 파일의 godot/AUDIO.md에 있습니다.',
      ['tools/make_music.py', 'tools/make_yard_music.py', 'tools/make_realm_music.py', 'tools/make_living_music.py', 'tools/check_living_music.py', 'tools/make_village_music.py', 'tools/check_village_music.py', 'tools/make_savanna_music.py', 'tools/check_savanna_music.py', 'tools/make_sounds.py', 'tools/render_sounds.js', 'tools/make_zombie_sounds.py', 'tools/make_toy_font.py']),
+    ('final_chapter', '스테이지 최종장',
+     '최종장의 견인 발칸((다음 버전), 이 판의 주인이 준 사진을 보고 눈으로 비율을 맞춘 모형; 아직 스테이지에는 서 있지 않음): 메시 하나와 뼈 48개, 재질과 셰이더, 움직이는 부위(vulcanart.gd). 그것을 낮의 빛이나 게임의 스테이지에 세워 찍어 보는 장면(vulcan_show.gd). 메시와 그림을 만드는 도구는 저장소의 tools/vulcan/에 있습니다.',
+     [S + 'vulcanart.gd', 'godot/tests/vulcan_show.gd']),
 ]
 EXTRA = ['godot/README.md', 'godot/REVIEW.md', 'godot/BUGS.md', 'godot/AUDIO.md', 'godot/tests/run.tscn', 'godot/tests/fight.tscn', 'godot/tests/touch.tscn', 'godot/tests/aim.tscn', 'godot/tests/cloud.tscn',
-         'godot/tests/final/final.tscn', 'godot/tests/final/final_aim.tscn', 'godot/tests/final/final_touch.tscn', 'godot/tests/living_bots.tscn', 'godot/tests/room_light_bake.tscn', 'godot/tests/final/README.md', 'godot/tests/final/ledger.json',
+         'godot/tests/final/final.tscn', 'godot/tests/final/final_aim.tscn', 'godot/tests/final/final_touch.tscn', 'godot/tests/living_bots.tscn', 'godot/tests/room_light_bake.tscn', 'godot/tests/vulcan_show.tscn', 'godot/tests/final/README.md', 'godot/tests/final/ledger.json',
          'godot/tests/reference_stage1.json', 'godot/tests/balance_overrides.json', 'server/README.md', 'server/package.json']   # in the zip only
 WATCH = ['godot/scripts/*.gd', 'godot/scripts/living/*.gd', 'godot/tests/*', 'godot/tests/final/*', 'tools/*', 'server/src/*', 'server/test/*']   # every file here is in PARTS, EXTRA or SKIP
 SKIP = ['tools/make_review_bundle.py', 'tools/chat_list.py', 'tools/build.sh', 'tools/build_app.sh', 'tools/build_site.sh', 'tools/subset_fonts.py']   # this script; the session's list of the owner's messages (no game in it, 1.78.1); the browser game's (src/): its build, its old app (android/) and that app's font cutter, its Pages site

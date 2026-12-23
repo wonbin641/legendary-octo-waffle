@@ -2,7 +2,7 @@
 
 다른 AI(또는 사람)에게 코드 리뷰를 맡길 때 함께 주는 안내입니다. 코드는 GitHub에 공개되어 있고
 (<https://github.com/wonbin641/legendary-octo-waffle/tree/main/godot>), `python3 tools/make_review_bundle.py`로
-올리기 좋은 묶음(이 안내, 분야별 코드 묶음 21개, 압축 파일 하나)을 `build/review/`에 만듭니다. 압축 파일은 `download/yarr07-code-review.zip`에도 써서
+올리기 좋은 묶음(이 안내, 분야별 코드 묶음 22개, 압축 파일 하나)을 `build/review/`에 만듭니다. 압축 파일은 `download/yarr07-code-review.zip`에도 써서
 <https://wonbin641.github.io/legendary-octo-waffle/download/yarr07-code-review.zip>에서 바로 내려받을 수 있습니다(만든 때의 코드).
 스테이지 1(부두)의 맵만 떼어 다른 AI가 다시 만들어 보게 한 묶음은 `download/stage1-map.md`입니다
 (<https://wonbin641.github.io/legendary-octo-waffle/download/stage1-map.md>). three.js r128 HTML 보기 프로그램과 Godot 독립 프로젝트의
@@ -20,7 +20,7 @@
   설정(`godot/export_presets.cfg`)만 바꿔 만듭니다. 버전마다 다른 것은 렌더러, 빌드 스크립트, 그리고
   `OS.has_feature(...)`와 `Gfx.fplus`로 갈리는 몇 군데뿐입니다(아래 표).
 - 크기: GDScript 121개 파일 약 64,800줄(4.8 MB), 시험 약 16,000줄(그중 `tests/run.gd`가 10,000줄, 최종 시험 `tests/final/final.gd`가 3,000줄). 한 번에 다 넣기
-  어려우면 아래 묶음 0~20을 차례로 봅니다.
+  어려우면 아래 묶음 0~21을 차례로 봅니다.
 
 ## 세 버전
 
@@ -78,6 +78,7 @@
     `tests/cloud.gd`(게임의 계정 코드), `tests/web_sound.js`·`web_myzak.js`·`web_touch.js`(빌드된 웹판), `server/test/`(계정 서버). 커서 여러 파일로 나뉩니다.
 20. **소리·음악·글꼴을 만드는 도구**: `tools/make_music.py`(스테이지 5), `tools/make_yard_music.py`(스테이지 1), `tools/make_realm_music.py`(종족 전투와 6-2), `tools/make_living_music.py`·`check_living_music.py`(5-3 거실의 「괘종시계 왈츠」를 만들고 소리 파일 그대로 검사, 1.90.0), `tools/make_village_music.py`·`check_village_music.py`(스테이지 2의 「문 두드리는 밤」, 1.94.0), `tools/make_savanna_music.py`·`check_savanna_music.py`(스테이지 3의 「사바나의 난감한 조련사」, 1.96.0), `tools/make_sounds.py`,
     `tools/render_sounds.js`, `tools/make_zombie_sounds.py`(스테이지 2 좀비의 신음·끙 소리·총알이 박히는 소리, 1.84.0), `tools/make_toy_font.py`(스테이지 5의 손글씨 글꼴) (소리를 만드는 법과 화면 소리의 목록은 `godot/AUDIO.md`, 1.74.0)
+21. **스테이지 최종장**: `vulcanart.gd`(최종장의 견인 발칸의 모습과 움직이는 부위, (다음 버전): 주인의 사진을 보고 눈으로 비율을 맞춘 모형, 메시 하나에 뼈 48개, 재질 36가지를 셰이더 하나로; 아직 스테이지에는 서 있지 않음; 메시와 그림은 `art/vulcan/`, 만드는 도구는 `tools/vulcan/`), `tests/vulcan_show.gd`(세워 놓고 찍어 보는 장면; 시험이 아님)
 
 ## 읽을 때 알아 둘 것
 

@@ -19,7 +19,8 @@ extends Node
 ## (lscreens alone), its waltz (lmusic alone) and its toys on the waltz's clock (lfoes alone, several minutes) (1.90.0);
 ## zmusic: stage 2's music, the cabins at night and the horde, and what the village tells it (1.94.0), a few seconds;
 ## smusic: stage 3's music, the savanna's song, and what the animals tell it (1.96.0; every set's layers begun in step), a few seconds;
-## view3: 3인칭 and the hero (1.95.0); rhino: stage 3's rhino, its body, how it moves, its horn, its fall, and a charge in the fight (1.98.0), half a minute; sky: the sky over the wide maps (1.98.0))
+## view3: 3인칭 and the hero (1.95.0); rhino: stage 3's rhino, its body, how it moves, its horn, its fall, and a charge in the fight (1.98.0), half a minute; sky: the sky over the wide maps (1.98.0);
+## vulcan: the final chapter's Vulcan, its mesh, its pictures and how its parts move (다음 버전), a few seconds)
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -29,7 +30,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "vulcan"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -212,6 +213,7 @@ func _only(names: String) -> void:
 			"view3": await _view3()   # (3인칭 and the hero)
 			"rhino": _rhino198()   # (stage 3's rhino)
 			"sky": _sky()   # (the sky over the wide maps)
+			"vulcan": _vulcan()   # (the final chapter's Vulcan)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -5665,6 +5667,7 @@ func _ready() -> void:
 	await _view3()   # (1.95.0: 3인칭 and the hero, the parts on their own; the whole game seen from behind is fight.tscn's)
 	_rhino198()   # (1.98.0: stage 3's rhino, its sculpted body and how it moves, in stages 3, 3-2 and 3-1 of its own)
 	_sky()   # (1.98.0: the sky over the wide maps)
+	_vulcan()   # (다음 버전: the final chapter's Vulcan, on its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -16942,3 +16945,99 @@ func _v3_screens(gm: Game) -> void:
 	check("주인공, 설정, the pause menu and the 메인메뉴 with its nine rows at every size the touch rules name (a phone 915 x 412, a Galaxy 780 x 360, a low phone 740 x 320, one held upright 412 x 915, a tablet zoomed 915 x 572, a computer 1280 x 720, a camera hole 32 left and 24 right): nothing off the screen, squeezed, cut short, one on another or under 44 px to press; the picture of the two 150 px tall or more",
 		bad.is_empty() and tall.size() == 7 and tall.min() >= 150, [bad, tall])
 	u.free(); await get_tree().process_frame
+
+# ---- the final chapter's towed Vulcan (다음 버전; VulcanArt, tools/vulcan): the model the owner asked for first ("일단  모형
+# 발칸을 최고화질 3D모델링으로만들어. 최대한 현실과 근접하게말이야."): its mesh and pictures, and how its parts move
+const VULCAN := "the final chapter's Vulcan (다음 버전): "
+func _vulcan() -> void:
+	var VA := VulcanArt; var m := VA.mesh(); var sh := VA.shade_mesh(); var was := Gfx.fplus
+	# ---- its meshes: every corner on a bone and of a stuff that are there, one surface, lighter by distance
+	var bad := []; var said := {}; var mats: PackedStringArray = m.get_meta("mats"); var names: PackedStringArray = m.get_meta("names"); var used := {}; var rode := {}
+	for k: ArrayMesh in [m, sh]:
+		var a := k.surface_get_arrays(0); var c0: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var n: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(); var off := 0
+		for c in c0:
+			var q := int(c); var b := q & 63; var fed := q >= 4096
+			if c != floorf(c) or b >= VA.NB or ((q >> 6) & 63) >= mats.size() or (fed and (b < VA.BELT or b + 1 >= VA.NB)): off += 1
+			used[(q >> 6) & 63] = true; rode[b] = true
+		if off > 0 or c0.size() != n or k.get_surface_count() != 1 or (k.surface_get_format(0) >> Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK != Mesh.ARRAY_CUSTOM_R_FLOAT: bad.push_back([off, c0.size(), n])
+		said[k.resource_path.get_file()] = [n, (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3]
+	var lods: Array = (m.get("_surfaces")[0] as Dictionary).get("lods", []); var tri := [said["vulcan.res"][1]]; var idx: int = 4 if int(said["vulcan.res"][0]) > 65535 else 2
+	for i in range(1, lods.size(), 2): tri.push_back((lods[i] as PackedByteArray).size() / idx / 3)
+	said["by distance"] = tri; said["box"] = [m.get_aabb().size.snapped(Vector3.ONE * 0.01), snappedf(m.get_aabb().position.y, 0.001)]
+	var order := {"base": VA.BASE, "leg_l": VA.LEG, "foot_l": VA.FOOT, "axle_l": VA.AXLE, "wheel_l": VA.WHEEL, "turn": VA.TURN, "lid_0": VA.LID, "door": VA.DOOR, "front": VA.FRONT, "grip": VA.GRIP, "cradle": VA.CRADLE, "rotor": VA.ROTOR,
+		"eqin_l": VA.EQIN, "eqout_l": VA.EQOUT, "sight": VA.SIGHT, "link_l": VA.LINK, "radar": VA.RADAR, "belt_00": VA.BELT}
+	for k: String in order: if names[order[k]] != k: bad.push_back([k, names[order[k]]])
+	for k: String in mats: if not VA.MATS.has(k): bad.push_back("no stuff " + k)
+	check(VULCAN + "its mesh of some 280,000 triangles in one surface (one call), three lighter ones by distance in it (the last under 75,000), and the light one that casts its shadow; every corner on one of the 48 bones and of one of the stuffs in MATS, the shader's tables as long; 4.8 m from the pads to the towing eye, 3.7 m across its legs, its tyres and pads on the ground",
+		bad.is_empty() and names.size() == VA.NB and rode.size() == VA.NB and used.size() >= mats.size() - 3 and mats.size() <= 40 and tri.size() == 4 and int(tri[0]) > 240000 and int(tri[0]) < 300000 and int(tri[1]) < int(tri[0]) * 0.65 and int(tri[3]) < 75000 and int(said["vulcan_shade.res"][1]) < 75000
+		and VA.BODY_SHADER.contains("uniform vec4 bones[%d];" % (VA.NB * 3)) and VA.SHADE_SHADER.contains("uniform vec4 bones[%d];" % (VA.NB * 3)) and VA.BODY_SHADER.contains("uniform vec4 mat_a[40];")
+		and absf(m.get_aabb().size.z - 4.81) < 0.08 and absf(m.get_aabb().size.x - 3.74) < 0.08 and absf(m.get_aabb().position.y + 0.025) < 0.01, [bad, said, used.size(), mats.size()])
+	var pics := []; var kb := 0
+	for q: String in ["mask", "grain", "label", "ground"]:
+		var t: Texture2D = load(VA.DIR + "vulcan_%s.webp" % q); pics.push_back([t.get_width(), t.get_height(), t.get_image().has_mipmaps()])
+	var im: Image = (load(VA.DIR + "vulcan_ground.webp") as Texture2D).get_image(); im.decompress(); var mid := im.get_pixel(im.get_width() / 2, int(im.get_height() * (0.0 - VA.GROUND.position.y) / VA.GROUND.size.y)).r; var rim := im.get_pixel(2, 2).r
+	for q: String in ["vulcan.res", "vulcan_shade.res", "vulcan_mask.webp", "vulcan_grain.webp", "vulcan_label.webp", "vulcan_ground.webp"]: kb += FileAccess.open(VA.DIR + q, FileAccess.READ).get_length() / 1000
+	check(VULCAN + "its pictures (the shade, wear and dirt of the whole of it 4096 pixels square, a grain that repeats, the words stuck on it, its shade on the ground) shrink without shimmering, dark under it and nothing at the rim; all it is made of comes to less than 12 MB",
+		pics == [[4096, 4096, true], [1024, 1024, true], [2048, 1024, true], [256, 317, true]] and mid > 0.6 and rim < 0.03 and kb < 12000, [pics, snappedf(mid, 0.01), snappedf(rim, 0.01), kb])
+	# ---- its parts where the maker's own rig puts them (tools/vulcan/rig.py worked these three stances out)
+	var root := Node3D.new(); add_child(root); var far := []; var r: VulcanArt.Rig
+	for q: Dictionary in m.get_meta("ref"):
+		r = VA.make(root)
+		for k: String in q.at: r.set(k, PackedFloat32Array(q.at[k]) if k == "lids" else q.at[k])
+		r.pose(); var w: PackedFloat32Array = q.rows; var d := 0.0; var worst := ""
+		for i in VA.NB * 3:
+			var e := (r.rows[i] - Vector4(w[i * 4], w[i * 4 + 1], w[i * 4 + 2], w[i * 4 + 3])).abs(); var x := maxf(maxf(e.x, e.y), maxf(e.z, e.w))
+			if x > d: d = x; worst = names[i / 3]
+		far.push_back([snappedf(d, 0.00001), worst]); r.root.free()
+	check(VULCAN + "in three stances (at rest; turned, raised, its lids and door open, half lifted; turned back, the gun low, lifted to be towed) all 48 of its parts stand where the maker's rig puts them, within a fifth of a millimetre", far.size() == 3 and far.all(func(q: Array) -> bool: return q[0] < 0.0002), far)
+	# ---- how it moves: the gun no lower and no higher than it goes, the radar's dish stopping before it, the struts whole, the wheels on the ground
+	r = VA.make(root, Vector3(3, 0, -5), 0.6); var P: PackedVector3Array = m.get_meta("pivots"); var mouth := Vector3(0, P[VA.ROTOR].y, 2.10); var ends := []; var odd := []
+	for e: float in [-60.0, 200.0]: r.elev = e; r.pose(); ends.push_back(r.elev)
+	var arr := sh.surface_get_arrays(0); var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var cs: PackedFloat32Array = arr[Mesh.ARRAY_CUSTOM0]
+	var last := -9.0; var gap := 0.0; var strut := [9.0, 0.0]; var pins := (P[VA.EQOUT] - P[VA.EQIN]).normalized(); var rod := -9.0; var tube := 9.0   # (how far the rod reaches from its pin, and the tube back from its own)
+	for i in vs.size():
+		var b := int(cs[i]) & 63
+		if b == VA.EQIN: rod = maxf(rod, (vs[i] - P[b]).dot(pins))
+		elif b == VA.EQOUT: tube = minf(tube, (vs[i] - P[b]).dot(pins))
+	for e in range(-5, 81):
+		r.elev = e; r.pose(); var y: float = r.at(VA.ROTOR, mouth).y
+		if y <= last: odd.push_back(["the mouth", e, y])
+		last = y; var t := r.g[VA.TURN].affine_inverse(); var B := P[VA.EQIN]; var A := P[VA.EQOUT]; var a2: Vector3 = t * (r.g[VA.EQOUT] * A); var way: Vector3 = (t * r.g[VA.EQIN]).basis * (A - B); var held: Vector3 = t * (r.g[VA.CRADLE] * A)
+		gap = maxf(gap, maxf((a2 - B).normalized().angle_to(way.normalized()), Vector2(a2.y - held.y, a2.z - held.z).length())); strut = [minf(strut[0], Vector2(a2.y - B.y, a2.z - B.z).length()), maxf(strut[1], Vector2(a2.y - B.y, a2.z - B.z).length())]
+		var dish := rad_to_deg((t * r.g[VA.RADAR]).basis.get_rotation_quaternion().get_angle())
+		if absf(dish - absf(minf(e, r.radar_top))) > 0.05: odd.push_back(["the dish", e, dish])
+	var road := []
+	for l: float in [0.0, 0.1, 0.2, 0.3]:
+		r.elev = 0.0; r.lift = l; r.pose(); road.push_back([snappedf(r.at(VA.WHEEL, P[VA.WHEEL]).y - P[VA.WHEEL].y, 0.0001), snappedf(r.at(VA.BASE, Vector3.ZERO).y, 0.0001)])
+	r.lift = 0.0; r.turn = 90.0; r.pose(); var side := r.root.transform.affine_inverse() * r.at(VA.ROTOR, mouth); var still := r.g[VA.BASE].is_equal_approx(Transform3D.IDENTITY) and r.g[VA.WHEEL].is_equal_approx(Transform3D.IDENTITY)
+	check(VULCAN + "the gun goes from 5 degrees below level to 80 above and no further, its mouth higher at every degree; the radar's dish follows it to 60; the two struts under it stay on both their pins, the rod still in its tube at their longest; lifted to be towed it rises on its wheels and they stay where they roll; turned, the turret goes round and the carriage stays",
+		ends == [-5.0, 80.0] and odd.is_empty() and gap < 0.001 and strut[1] + tube < rod - 0.01 and road.all(func(q: Array) -> bool: return absf(q[0]) < 0.0005) and road.map(func(q: Array) -> float: return q[1]) == [0.0, 0.1, 0.2, 0.3] and absf(side.x - 2.10) < 0.01 and absf(side.z) < 0.01 and still, [ends, odd.slice(0, 4), snappedf(gap, 0.00001), strut, [rod, tube], road, side])
+	# ---- the belt: from the box to the gun without a break, whatever the gun's height, and never a jump
+	r.turn = 0.0; var rest := []; var was_at := []; var lap := [9.0, 0.0]; var jump := 0.0; var slip := 0.0; var in0 := Vector3.ZERO; var out0 := Vector3.ZERO
+	for i in range(-20, 321):
+		r.elev = i * 0.25; r.pose(); var now := []
+		for j in VA.SEGS: now.push_back(r.g[VA.BELT + j].origin)
+		if i == -20: rest = now; in0 = now[0]; out0 = r.g[VA.CRADLE].affine_inverse() * (now[-1] as Vector3)
+		for j in VA.SEGS:
+			if j > 0: var d: float = (now[j] as Vector3).distance_to(now[j - 1]); lap = [minf(lap[0], d), maxf(lap[1], d)]
+			if not was_at.is_empty(): jump = maxf(jump, (now[j] as Vector3).distance_to(was_at[j]))
+		slip = maxf(slip, maxf((now[0] as Vector3).distance_to(in0), (r.g[VA.CRADLE].affine_inverse() * (now[-1] as Vector3)).distance_to(out0))); was_at = now
+	check(VULCAN + "the belt of 22 rounds hangs together from the box to the gun at any height (its rounds as far apart as ever, within a third), its two ends where they are fed, and a quarter of a degree moves no round more than a centimetre", lap[1] < lap[0] * 1.5 and lap[0] > 0.02 and jump < 0.01 and slip < 0.004, [lap, snappedf(jump, 0.0001), snappedf(slip, 0.0001)])
+	# ---- nothing of it under the ground, however it stands
+	var low := []
+	for q: Dictionary in [{"elev": -5.0}, {"elev": -5.0, "turn": 180.0}, {"elev": 80.0, "turn": 60.0}, {"elev": 0.0, "lift": 0.3}]:
+		r.elev = 0.0; r.turn = 0.0; r.lift = 0.0
+		for k: String in q: r.set(k, q[k])
+		r.pose(); var y := 9.0
+		for i in vs.size(): var b := int(cs[i]) & 63; var o: Vector4 = r.rows[b * 3 + 1]; var v := vs[i]; y = minf(y, o.x * v.x + o.y * v.y + o.z * v.z + o.w)
+		low.push_back(snappedf(y, 0.001))
+	check(VULCAN + "nothing of what casts its shadow goes under the ground, the gun low over the tow bar or over the legs, high, or lifted on its wheels", low.all(func(y: float) -> bool: return y > -0.005 and y < 0.02), low)
+	# ---- how it is drawn: by two renderers, a body that casts nothing and the light mesh that does
+	var way := []
+	for f: bool in [true, false]:
+		Gfx.fplus = f; VulcanArt._shader = null; var q := VA.make(root); var mark := "stencil_mode write, compare_always, %d;" % MoonShadow.HAND in q.mat.shader.code
+		way.push_back([q.mi.cast_shadow, q.stand.cast_shadow, q.stand.layers, q.root.get_child_count(), mark, float(q.mat.get_shader_parameter("eased") if q.mat.get_shader_parameter("eased") != null else 0.0)]); q.root.free()
+	Gfx.fplus = was; VulcanArt._shader = null
+	check(VULCAN + "three things to draw: its body, the light mesh that casts its shadow (on the computer the engine's own shadow, on the web in the layer the game's own shadow picture is taken from) and its shade on the ground; and the game's occlusion does not darken its corners twice: on the computer it passes the body by, on the web the body's own shade is eased",
+		way == [[GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, 1 << (MoonShadow.CASTER - 1), 3, true, 0.0], [GeometryInstance3D.SHADOW_CASTING_SETTING_ON, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 1 << (Gfx.STAND_IN - 1), 3, false, 0.6]], way)
+	root.free()

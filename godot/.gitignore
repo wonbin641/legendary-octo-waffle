@@ -6,3 +6,5 @@
 !art/stage1/*.import
 # (1.98.0) the rhino's two pictures likewise: lossy, with mipmaps
 !art/rhino/*.import
+# (다음 버전) the Vulcan's pictures likewise
+!art/vulcan/*.import
