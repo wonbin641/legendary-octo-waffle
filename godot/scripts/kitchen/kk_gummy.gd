@@ -75,7 +75,7 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 static func _aim(e: Enemies.Foe, _t: ToyFoes, to: Vector2, dist: float) -> Vector3: var v := to.normalized() * clampf(dist, 0.0, 5.0); return Vector3(e.pos.x + v.x, KitchenFoes.under(e.pos), e.pos.z + v.y)
 static func _landed_flop(t: ToyFoes, e: Enemies.Foe) -> void:
 	e.k.flop = false; e.k.sq_v = -12.0; LivingFoes.thud(e.pos, 0.45); LivingFx.sfx_near("toy_k_flop", e.pos, 1.0); KitchenFoes.dust(e.pos, 9, 4.0); KitchenFoes.note("flop")
-	if KitchenFoes.reaches(e.pos, FLOP.r, 1.0) and t.player.grounded: KitchenFoes.hit_you(e, FLOP.dmg, e.pos, FLOP.kb); KitchenFoes.note("flop hit")
+	if KitchenFoes.reaches(e.pos, FLOP.r, 1.0) and t.player.grounded and KitchenFoes.hit_you(e, FLOP.dmg, e.pos, FLOP.kb): KitchenFoes.note("flop hit")
 	KitchenFoes.done(e, FLOP.rest)
 ## all it has taken in, back at you in a fan
 static func _spit(_t: ToyFoes, e: Enemies.Foe) -> void:

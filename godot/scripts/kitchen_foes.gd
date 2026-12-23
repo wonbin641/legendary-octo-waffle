@@ -218,7 +218,8 @@ static func cancel(e: Enemies.Foe) -> void:
 static func stun(e: Enemies.Foe, secs: float) -> void: cancel(e); e.k.stun = maxf(float(e.k.stun), secs)
 
 # ---------------- what it does to you (LivingFoes': the damage, the knock back, reaching, facing) ----------------
-static func hit_you(e: Enemies.Foe, dmg: float, from: Vector3, kb := 0.0, zone := "body") -> void: LivingFoes.hit_you(e, dmg, from, kb, zone)
+## false: you slipped it (바람걸음): what goes with a blow landing (its knock, his laugh, ice under your feet) goes with that too
+static func hit_you(e: Enemies.Foe, dmg: float, from: Vector3, kb := 0.0, zone := "body", sure := false) -> bool: return LivingFoes.hit_you(e, dmg, from, kb, zone, sure)
 static func reaches(at: Vector3, r: float, h := 3.0) -> bool: return LivingFoes.reaches(at, r, h)
 static func faces(e: Enemies.Foe, to: Vector2, half: float) -> bool: return LivingFoes.faces(e, to, half)
 static func world_of(e: Enemies.Foe, o: Vector3) -> Vector3: return LivingFoes.world_of(e, o)
@@ -305,7 +306,7 @@ static func _falling(e: Enemies.Foe, dt: float) -> void:
 	var k := e.k
 	if not flight(e, dt, DROP_G): return
 	k.erase("fall"); k.stun = DROP.stun
-	if reaches(e.pos, DROP.r, e.H): hit_you(e, DROP.dmg, e.pos + Vector3(0.0, 2.0, 0.0), 5.0, "head"); note("dropped on you")
+	if reaches(e.pos, DROP.r, e.H) and hit_you(e, DROP.dmg, e.pos + Vector3(0.0, 2.0, 0.0), 5.0, "head"): note("dropped on you")
 	LivingFoes.thud(e.pos, 0.35); LivingFx.sfx_near("toy_k_drop", e.pos, 0.9); dust(e.pos, 8, 3.0)
 	k.ks.landed(tf, e)
 static func drop(e: Enemies.Foe, v: Vector3) -> void: e.k.erase("held"); e.k.fall = true; leap(e, v)

@@ -63,7 +63,7 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 			if not KitchenFoes.due(e): KitchenFoes.turn(e, face_yaw, 5.0, dt); KitchenFoes.ground(e, 0.0, 0.0, dt); return
 			if not bool(k.get("hitdone", false)):
 				k.hitdone = true; LivingFx.sfx_near("toy_k_whoosh", e.pos, 0.7, 0.03, 0.8)
-				if dist < float(BUTT.reach) + Player.R and LivingFoes.faces(e, to, 0.8) and absf(t.player.pos.y - e.pos.y) < 1.7: KitchenFoes.hit_you(e, BUTT.dmg, e.pos, BUTT.kb); KitchenFoes.note("butt"); LivingFx.sfx_near("toy_k_bonk", e.pos, 0.9)
+				if dist < float(BUTT.reach) + Player.R and LivingFoes.faces(e, to, 0.8) and absf(t.player.pos.y - e.pos.y) < 1.7 and KitchenFoes.hit_you(e, BUTT.dmg, e.pos, BUTT.kb): KitchenFoes.note("butt"); LivingFx.sfx_near("toy_k_bonk", e.pos, 0.9)
 			KitchenFoes.walk(e, Vector2(sin(e.yaw), cos(e.yaw)), 3.0 if KitchenFoes.now() < float(k.strike) + 0.12 else 0.0, dt, 0.6)
 			if KitchenFoes.now() > float(k.strike) + float(BUTT.after): KitchenFoes.done(e, BUTT.rest); k.hitdone = false
 			return

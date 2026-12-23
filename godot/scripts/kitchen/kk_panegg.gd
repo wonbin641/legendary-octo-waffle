@@ -54,8 +54,9 @@ static func act(_t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2
 		if not bool(k.get("hitdone", false)):   # (the strike: a step in, its reach before it)
 			k.hitdone = true; k.after = KitchenFoes.now() + float(A.after); LivingFx.sfx_near("toy_k_whoosh", e.pos, 0.7, 0.03, 1.0 if A == LANCE else 0.8)
 			if dist < float(A.reach) + Player.R and LivingFoes.faces(e, to, 0.75) and absf(KitchenFoes.tf.player.pos.y - e.pos.y) < 1.6:
-				KitchenFoes.hit_you(e, A.dmg, e.pos, A.kb); KitchenFoes.note("knight hit")
-				if A == BASH: LivingFx.sfx_near("toy_k_pan", e.pos, 1.0, 0.03)
+				if KitchenFoes.hit_you(e, A.dmg, e.pos, A.kb):
+					KitchenFoes.note("knight hit")
+					if A == BASH: LivingFx.sfx_near("toy_k_pan", e.pos, 1.0, 0.03)
 		var u := (KitchenFoes.now() - float(k.strike)) / float(A.after)
 		KitchenFoes.walk(e, Vector2(sin(e.yaw), cos(e.yaw)), 5.0 * maxf(0.0, 1.0 - u * 3.0), dt, 0.6)
 		if KitchenFoes.now() >= float(k.after): KitchenFoes.done(e, A.rest); k.hitdone = false

@@ -210,11 +210,11 @@ static func new_beat(e: Enemies.Foe) -> bool:
 
 # ---------------- what it does to you ----------------
 ## it hits you: the damage (its own multiplier: a harder level's), and thrown back from `from` at kb m/s (and up). false: you
-## slipped it (바람걸음, Player.slip), and what came at you goes on past you
-static func hit_you(e: Enemies.Foe, dmg: float, from: Vector3, kb := 0.0, zone := "body") -> bool:
+## slipped it (바람걸음, Player.slip), and what came at you goes on past you. sure: it has you already, and is not to be slipped
+static func hit_you(e: Enemies.Foe, dmg: float, from: Vector3, kb := 0.0, zone := "body", sure := false) -> bool:
 	var p := tf.player
 	if p == null or p.hp <= 0.0: return true
-	if p.slip(from): return false
+	if not sure and p.slip(from): return false
 	p.hurt(dmg * e.dmg_mul, from, zone, true)
 	if kb > 0.0 and not p.held and p.invuln <= 0.0:
 		var d := Vector3(p.pos.x - from.x, 0.0, p.pos.z - from.z)

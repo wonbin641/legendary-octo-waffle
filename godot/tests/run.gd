@@ -18023,6 +18023,7 @@ func _kitchen_foes() -> void:
 		_kf_sounds()
 		await _kf_screens(C)
 		_kf_fight(C)   # (last: it begins the fight twice more, the room built anew)
+		_kf_slip(C)
 	else: check("the kitchen's ten kinds: the kitchen built for them", false, w.toy)
 	Snd.played.clear()
 	Music.l_on = keep[0]; Snd.listener = keep[1]; Snd.keep_log = keep[2]; KkCooker._shown = keep[3]
@@ -18814,6 +18815,94 @@ func _kf_fight(C: Dictionary) -> void:
 	check("the kitchen's hundred awake together (다음 버전), fifteen seconds of it on the floor, on the king's island and by the sink, hit with everything: none of them out of the room, under a floor or lost (whole fruit and halves, broken and not, still make a hundred); all of them broken, a hundred kills and the stage is won",
 		bad.is_empty() and int(info[0]["halves of the hundred"]) == 200 and int(info[0].hits) > 5 and int(info[0].kills) > 5 and won[0] == 0 and won[1] == 100 and won[2] == true, [bad.slice(0, 6), info, won])
 	check("...the same kitchen from the same seeds, every toy where it was; and the looks' numbers from another seed change nothing of the fight: every toy where it was, what it was doing, its health, every blow on you", fills[0] == fills[1] and (fills[0] as Array).size() == 100 and runs[0] == runs[1], first)
+
+## what they do to you while 바람걸음 is yours (what stage 6's law leaves an elf: Player.slip, 1.101.0): each of the twenty ways they
+## have of striking you is slipped whole or lands whole, with its knock, its shove, the king's laugh and all; what is slipped goes
+## on past you and is not thrown for again, and so does each thing they throw, from one that stands or from nobody
+func _kf_slip(C: Dictionary) -> void:
+	var T: ToyFoes = C.T; var pl: Player = C.pl; var was: Array = Law.won().duplicate(); var X := Vector3(1.0, 0.0, 0.0); var isle := Vector3(8.0, KF_TOP, 8.0)
+	for cr: Dictionary in (C.w as World).crates: Phys.remove_collider(cr.b)
+	seed(5117); Store.save.law.won = ["elf"]; var seen := [0]; pl.on_slip = func(_from: Vector3) -> void: seen[0] += 1
+	var on := [true]   # (whether it went on its way after it, as something that has met nothing does)
+	var put := func(type: String, at: Vector3, verb := "", opts := {}) -> Enemies.Foe:
+		var e := _kf_put(C, type, at, PI / 2.0, opts); e.k.hitdone = false; e.k.hit1 = false
+		if verb != "": e.k.verb = verb; e.k.from = KitchenFoes.now() - 0.3; e.k.strike = KitchenFoes.now() - 0.01
+		return e
+	var king := func(at: Vector3, verb := "") -> Enemies.Foe:
+		var e: Enemies.Foe = put.call("cooker", at, verb); e.k.mode = "fight"; e.k.did = false; e.k.p = 0.1; e.k.laugh = 0.0; KkCooker.me = e; return e
+	var word := func(w: String, at: Vector3, t: float, more: Dictionary) -> void:
+		var e: Enemies.Foe = put.call("hangul", at, "", {"ch": KkHangul.WORDS[w].who[0]}); var q := {"w": w, "phase": "act", "t": t, "p": at, "hurt": 0.0, "who": [e], "n": 1, "next": 0.0, "tel": -1, "yaw": PI / 2.0}; q.merge(more); KkHangul.word = q
+		KkHangul._happen(T, 0.01); KkHangul.word = {}
+	var blows := {
+		"ram": ["ram", KF_AT, func(me: Vector3) -> void: var e: Enemies.Foe = put.call("fruit", me - X * 0.9); e.k.ram = true; KitchenFoes.leap(e, X * 6.0 + Vector3.UP); KkFruit._air(T, e, 0.01); on[0] = (e.k.v as Vector3).x > 0.0],
+		"letter": ["letter bump", KF_AT, func(me: Vector3) -> void:
+			var e: Enemies.Foe = put.call("hangul", me - X * 0.8 + Vector3(0.0, 0.3, 0.0), "dash", {"ch": "ㅂ"}); e.k.st = "loose"; e.k.dash = X; e.k.dash_t = 0.0
+			for i in 4: KkHangul.act(T, e, 0.01, 0.8, Vector2(0.8, 0.0), PI / 2.0)
+			on[0] = str(e.k.verb) == "dash"],
+		"jet": ["jet hit", KF_AT, func(me: Vector3) -> void: word.call("물", me - X * 6.0 + Vector3(0.0, 1.2, 0.0), 0.05, {"dir": X})],
+		"slam": ["slam hit", KF_AT, func(me: Vector3) -> void:
+			var e: Enemies.Foe = put.call("hangul", me - X * 5.0, "", {"ch": "ㅋ"}); KkHangul.waves.push_back({"p": me - X * 5.0, "r": 4.9, "hit": false, "n": KkHangul._ring_node(), "from": e})
+			for i in 3: KkHangul._rings(T, 0.02)
+			for q: Dictionary in KkHangul.waves: (q.n as Node).queue_free()
+			KkHangul.waves.clear()],
+		"pop": ["pop hit", KF_AT, func(me: Vector3) -> void: word.call("펑", me + Vector3(0.0, 3.0, 0.0), float(KkHangul.POP.wind) + 0.01, {"a": me - X * 3.0, "to": me})],
+		"crash": ["", KF_AT, func(me: Vector3) -> void: var e: Enemies.Foe = put.call("mugsaucer", me + X * 0.8, "", {"look": 2}); e.k.st = "spin"; e.k.sp_t = 5.1; e.k.wsp = 9.0; e.k.v = Vector3.ZERO; KkMugsaucer._slip(T, e, 0.01)],
+		"lance": ["knight hit", KF_AT, func(me: Vector3) -> void:
+			var e: Enemies.Foe = put.call("panegg", me - X * 1.4, "lance")
+			for i in 3: KkPanegg.act(T, e, 0.01, 1.4, Vector2(1.4, 0.0), PI / 2.0)],
+		"bash": ["knight hit", KF_AT, func(me: Vector3) -> void:
+			var e: Enemies.Foe = put.call("panegg", me - X * 1.2, "bash")
+			for i in 3: KkPanegg.act(T, e, 0.01, 1.2, Vector2(1.2, 0.0), PI / 2.0)],
+		"flop": ["flop hit", KF_AT, func(me: Vector3) -> void: KkGummy._landed_flop(T, put.call("gummy", me - X * 0.8))],
+		"butt": ["butt", KF_AT, func(me: Vector3) -> void:
+			var e: Enemies.Foe = put.call("pepper", me - X, "butt")
+			for i in 3: KkPepper.act(T, e, 0.01, 1.0, Vector2(1.0, 0.0), PI / 2.0)],
+		"dive": ["penguin hit", KF_AT, func(me: Vector3) -> void:
+			var e: Enemies.Foe = put.call("icepenguin", me - X); KitchenFoes.leap(e, X * 6.0 + Vector3.UP)
+			for i in 3: KkIcepenguin._air(T, e, 0.01)],
+		"slide": ["penguin hit", KF_AT, func(me: Vector3) -> void:
+			var e: Enemies.Foe = put.call("icepenguin", me - X); KkIcepenguin._slide(e)
+			for i in 3: KkIcepenguin._sliding(T, e, 0.01, Vector2(1.0, 0.0), PI / 2.0)],
+		"peck": ["peck hit", KF_AT, func(me: Vector3) -> void: var e: Enemies.Foe = put.call("dipbird", me - X * 4.0); e.k.spot = me; KkDipbird._down(T, e)],
+		"smack": ["smacked", isle, func(me: Vector3) -> void:
+			var e: Enemies.Foe = king.call(me - X * 3.0, "smack")
+			for i in 3: KkCooker.act(T, e, 0.01, 3.0, Vector2(3.0, 0.0), PI / 2.0)
+			on[0] = float(e.k.laugh) <= 0.0],
+		"blow": ["scalded", isle, func(me: Vector3) -> void: var e: Enemies.Foe = king.call(me - X * 5.0); KkCooker._blow(T, e); on[0] = float(e.k.laugh) <= 0.0],
+		"breath": ["breathed on", isle, func(me: Vector3) -> void: var e: Enemies.Foe = king.call(me - X * 4.0, "breath"); e.k.next = 0.01; e.k.puffs = roundi(float(KkCooker.BREATH.every) / 0.05) - 1; KkCooker._breathe(T, e, 4.0, Vector2(4.0, 0.0))],
+		"stomp": ["stomped", isle, func(me: Vector3) -> void: var e: Enemies.Foe = king.call(me - X * 3.0); KitchenFoes.leap(e, Vector3(0.0, -6.0, 0.0)); KkCooker._air(T, e, 0.02)],
+		"rice by you": ["rice near", isle, func(me: Vector3) -> void:
+			var e: Enemies.Foe = king.call(me - X * 8.0)
+			for i in 2: KkCooker.splat(e, me + Vector3(0.5, 0.3, 0.0))],
+		"dropped": ["dropped on you", KF_AT, func(me: Vector3) -> void: var e: Enemies.Foe = put.call("candybox", me); KitchenFoes.leap(e, Vector3(0.0, -6.0, 0.0)); e.k.fall = true; KitchenFoes._falling(e, 0.02)],
+		"cloud": ["", KF_AT, func(me: Vector3) -> void: var c := KitchenHaze.pepper(me + Vector3(0.0, 1.0, 0.0)); KitchenHaze.clouds.erase(c); KitchenHaze._bang(T, c)]}
+	var whole := {}
+	for b: String in blows:
+		var n := [0, 0, 0]; var q: Array = blows[b]   # (slipped, landed, neither the one nor the other)
+		for i in 24:
+			_kf_clear(C, q[1]); seen[0] = 0; on[0] = null; (q[2] as Callable).call(q[1]); var told := _kf_n(q[0]) if q[0] != "" else -1
+			if seen[0] == 1 and pl.hp == 1000.0 and pl.vel == Vector3.ZERO and not pl.launched and told < 1 and on[0] != false: n[0] += 1
+			elif seen[0] == 0 and pl.hp < 1000.0 and told != 0 and on[0] != true: n[1] += 1
+			else: n[2] += 1
+		whole[b] = n
+	check("바람걸음 (the elf's gift, stage 6's law) among the kitchen's toys (1.101.0): each of their twenty ways of striking you, a ram and a word of the magnets', a toy dropped on you and the king's steam, is slipped whole, its knock, its shove and his laugh with it, or lands whole; one throw of the coin to each",
+		whole.size() == 20 and whole.values().all(func(n: Array) -> bool: return n[2] == 0 and n[0] >= 4 and n[1] >= 4), whole)
+	var flew := {}
+	for kind: String in KitchenShots.KINDS:
+		var n := [0, 0, 0]
+		for i in 24:
+			_kf_clear(C, KF_AT); KitchenShots.clear(); seen[0] = 0; var by: Enemies.Foe = put.call("candybox", KF_AT - X * 5.0) if i % 2 == 0 else null; var far := -99.0
+			var s := KitchenShots.fire(kind, by, KF_AT + Vector3(-3.0, 1.2, 0.0), X * 16.0)
+			for j in 36:
+				if KitchenShots.list.has(s): far = maxf(far, (s.p as Vector3).x - KF_AT.x)
+				KitchenShots.tick(T, 1.0 / 60.0)
+			if seen[0] == 1 and pl.hp == 1000.0 and pl.vel == Vector3.ZERO and far > 1.5 and _kf_n("hit " + kind) == 0: n[0] += 1
+			elif seen[0] == 0 and pl.hp < 1000.0 and far < 1.0 and _kf_n("hit " + kind) == 1: n[1] += 1
+			else: n[2] += 1
+		flew[kind] = n
+	KitchenShots.clear(); pl.on_slip = Callable(); Store.save.law.won = was
+	check("...and each of the six things they throw, slipped, flies on past you and does nothing more (a rice ball's burst neither), or hits you and goes no further, whether whoever threw it still stands or not", flew.size() == 6 and flew.values().all(func(n: Array) -> bool: return n[2] == 0 and n[0] >= 4 and n[1] >= 4), flew)
+
 
 
 # ---------------- stage 6's law ((다음 버전), C-ㄷ-1: the owner's words are in scripts/law.gd) ----------------

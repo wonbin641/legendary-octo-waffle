@@ -76,12 +76,14 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 	if (k.home as Vector3).distance_to(t.player.pos) > LEASH and str(k.verb) == "": k.st = "home"; return
 	KitchenFoes.turn(e, face_yaw, 5.0, dt); k.r_now = lerpf(float(k.r_now), 0.12 * sin(float(k.t) * 1.7 + float(k.ph)), 1.0 - exp(-dt * 4.0)); k.sx = lerpf(float(k.sx), 1.0, 1.0 - exp(-dt * 6.0)); k.sy = lerpf(float(k.sy), 1.0, 1.0 - exp(-dt * 6.0))
 	if KitchenFoes.doing(e, "bump"):
-		if KitchenFoes.due(e): k.verb = "dash"; k.tel = -1; k.dash = (KitchenFoes.you() - e.pos - Vector3(0.0, 0.7, 0.0)).normalized(); k.dash_t = 0.0; LivingFx.sfx_near("toy_k_whoosh", e.pos, 0.6)
+		if KitchenFoes.due(e): k.verb = "dash"; k.tel = -1; k.erase("past"); k.dash = (KitchenFoes.you() - e.pos - Vector3(0.0, 0.7, 0.0)).normalized(); k.dash_t = 0.0; LivingFx.sfx_near("toy_k_whoosh", e.pos, 0.6)
 		else: KitchenFoes.glide(e, e.pos - Vector3(to.x, 0.0, to.y) / maxf(dist, 0.1) * 0.6, 3.0, dt)
 		return
 	if KitchenFoes.doing(e, "dash"):
 		k.dash_t = float(k.dash_t) + dt; KitchenFoes.glide(e, e.pos + (k.dash as Vector3) * 10.0, BUMP.speed, dt, 9.0)
-		if KitchenFoes.reaches(e.pos, 1.0, 1.7): KitchenFoes.hit_you(e, BUMP.dmg, e.pos, 3.0); LivingFx.sfx_near("toy_k_bonk", e.pos, 0.8); KitchenFoes.note("letter bump"); KitchenFoes.done(e, 3.0); k.fv = -(k.dash as Vector3) * 7.0 + Vector3(0.0, 3.0, 0.0)
+		if not k.has("past") and KitchenFoes.reaches(e.pos, 1.0, 1.7):
+			if KitchenFoes.hit_you(e, BUMP.dmg, e.pos, 3.0): LivingFx.sfx_near("toy_k_bonk", e.pos, 0.8); KitchenFoes.note("letter bump"); KitchenFoes.done(e, 3.0); k.fv = -(k.dash as Vector3) * 7.0 + Vector3(0.0, 3.0, 0.0)
+			else: k.past = true   # (slipped: on past you to the end of its dash)
 		elif float(k.dash_t) > 0.9: KitchenFoes.done(e, 2.4)
 		return
 	# loose: about you, each on its own round, over your head's height
@@ -214,8 +216,8 @@ static func _happen(t: ToyFoes, dt: float) -> void:
 			if ax.length() > 1e-4: word.dir = (word.dir as Vector3).rotated(ax.normalized(), minf(an, float(JET.turn) * dt))
 			while tt >= float(word.next):
 				word.next = float(word.next) + float(JET.gap); var d2: Vector3 = word.dir
-				if KitchenShots.jet(t, c + fwd * 0.5, d2, JET.far, JET.half):
-					KitchenFoes.hit_you(from, JET.dmg, c); KitchenFoes.note("jet hit")
+				if KitchenShots.jet(t, c + fwd * 0.5, d2, JET.far, JET.half) and KitchenFoes.hit_you(from, JET.dmg, c):
+					KitchenFoes.note("jet hit")
 					if not p.held and p.invuln <= 0.0: p.vel += Vector3(d2.x, 0.0, d2.z).normalized() * float(JET.push)
 					KitchenHaze.wet(t)
 			if int(word.n) == 0: word.n = 1; LivingFx.sfx("toy_k_jet", 1.0, c)
@@ -234,7 +236,7 @@ static func _happen(t: ToyFoes, dt: float) -> void:
 			var u := clampf(tt / float(POP.wind), 0.0, 1.0); var b: Vector3 = (word.to as Vector3) + Vector3(0.0, 2.6, 0.0); word.p = (word.a as Vector3).lerp(b, smoothstep(0.0, 1.0, u)) + Vector3(0.0, 1.6 * sin(u * PI), 0.0); word.swell = 1.0 + 0.45 * u * u + 0.04 * sin(tt * 40.0) * u
 			if u >= 1.0:
 				var at: Vector3 = word.p - Vector3(0.0, 1.4, 0.0); t.fx.explode(at, true, [1.0, 0.5, 0.75]); LivingFx.sfx("toy_k_pop", 1.0, at); LivingFoes.thud(at, 0.9, 20.0); KitchenHaze.spark(at, 3.0)
-				if KitchenFoes.reaches(word.to, POP.r, 4.0): KitchenFoes.hit_you(from, POP.dmg, word.to, POP.kb); KitchenFoes.note("pop hit")
+				if KitchenFoes.reaches(word.to, POP.r, 4.0) and KitchenFoes.hit_you(from, POP.dmg, word.to, POP.kb): KitchenFoes.note("pop hit")
 				for e: Enemies.Foe in word.who: _throw(e, (e.pos - at).normalized() * 8.0, 1.3)
 				word.tel = -1; _disband(0.0)
 ## the word is over: its letters loose again (after `stay` s more of standing together)
@@ -267,7 +269,9 @@ static func _rings(t: ToyFoes, dt: float) -> void:
 		(w.n as Node3D).transform = Transform3D(Basis.from_scale(Vector3(r, 1.0 + 3.0 * (1.0 - r / float(SLAM.r)), r)), at + Vector3(0.0, 0.1, 0.0))
 		for j in 3: var a := KitchenFoes.fx_rng.randf_range(0.0, TAU); KitchenHaze.puff(at + Vector3(cos(a) * r, 0.15, sin(a) * r), Vector3(cos(a) * 3.0, 1.2, sin(a) * 3.0), 0.5, 0.3, 1.1, Color(0.86, 0.8, 0.68, 0.3))
 		var d := Vector2(p.pos.x - at.x, p.pos.z - at.z).length()
-		if not bool(w.hit) and d >= r0 - Player.R and d <= r + Player.R and p.pos.y - at.y < 0.45 and p.pos.y > at.y - 0.6: w.hit = true; KitchenFoes.hit_you(w.from, SLAM.dmg, at, 4.0); KitchenFoes.note("slam hit")
+		if not bool(w.hit) and d >= r0 - Player.R and d <= r + Player.R and p.pos.y - at.y < 0.45 and p.pos.y > at.y - 0.6:
+			w.hit = true
+			if KitchenFoes.hit_you(w.from, SLAM.dmg, at, 4.0): KitchenFoes.note("slam hit")
 		if r > float(SLAM.r): (w.n as Node).queue_free(); waves.remove_at(i)
 
 # ---------------- hit, posed, broken ----------------

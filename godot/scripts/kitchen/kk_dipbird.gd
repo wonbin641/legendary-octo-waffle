@@ -80,7 +80,7 @@ static func aim(far: float) -> Vector2:
 	return Vector2((a + b) * 0.5, clampf(ln, 1.2, 4.6))
 static func _down(_t: ToyFoes, e: Enemies.Foe) -> void:
 	var at: Vector3 = e.k.spot; LivingFoes.thud(at, 0.6); LivingFx.sfx_near("toy_k_peck", at, 1.0, 0.03); KitchenFoes.dust(at, 9, 3.6); KitchenFoes.note("peck")
-	if KitchenFoes.reaches(at, PECK.r, 1.6): KitchenFoes.hit_you(e, PECK.dmg, e.pos, PECK.kb, "head"); KitchenFoes.note("peck hit")
+	if KitchenFoes.reaches(at, PECK.r, 1.6) and KitchenFoes.hit_you(e, PECK.dmg, e.pos, PECK.kb, "head"): KitchenFoes.note("peck hit")
 ## the water off its beak at you, in drops
 static func _fling(t: ToyFoes, e: Enemies.Foe) -> void:
 	var from := KitchenFoes.world_of(e, Vector3(0.0, 3.5, 1.1)); var at := t.player.pos + Vector3(0.0, 1.0, 0.0) + t.player.vel * Vector3(0.45, 0.0, 0.45); LivingFx.sfx_near("toy_k_flick", from, 1.0); KitchenFoes.note("flick")
