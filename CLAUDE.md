@@ -108,7 +108,7 @@
     - 스테이지·적·싸움: 그 판만 `fight.tscn -- --one="fight 5"`처럼.
     - 스테이지 5 방의 모습(빛·재질·모양): `run.tscn -- --only=roomlook,toyroom`, `aim.tscn -- --only=toy`(눈부심 기준 포함; 1.81.0).
     - 5-1·5-2·5-3의 눈부심은 방 하나만 볼 수 있습니다: `--only=toy`나 `--only=fplus` 뒤에 `--room=kitchen`(`bath`, `living`)(1.97.0; Forward+는 이 컨테이너에서 방마다 2분쯤).
-    - 스테이지 5-1 주방: `run.tscn -- --only=kitchen`, `fight.tscn -- --one="fight 17"`, 싱크대의 물과 씨리얼은 `fight.tscn -- --one="sink"`(1.97.0), `aim.tscn -- --only=toy`와 `--only=fplus`(둘 다 주방의 눈부심; 1.87.0). 주방의 모양을 바꾸면 빛을 다시 굽습니다(`room_light_bake.tscn -- --kitchen`).
+    - 스테이지 5-1 주방: `run.tscn -- --only=kitchen,kfoes`(`kfoes`는 적 열 종, (다음 버전); 적만 바꾸면 그것만), `fight.tscn -- --one="fight 17"`, 싱크대의 물과 씨리얼은 `fight.tscn -- --one="sink"`(1.97.0), `aim.tscn -- --only=toy`와 `--only=fplus`(둘 다 주방의 눈부심; 1.87.0). 주방의 모양을 바꾸면 빛을 다시 굽습니다(`room_light_bake.tscn -- --kitchen`).
     - 스테이지 5-2 욕실(1.92.0까지 5-3; 5-2였던 마당은 1.92.0에 지움): `run.tscn -- --only=bath`, `fight.tscn -- --one="fight 19"`, `aim.tscn -- --only=toy`와 `--only=fplus`(둘 다 욕실의 눈부심; 1.89.0). 욕실의 모양을 바꾸면 빛을 다시 굽습니다(`room_light_bake.tscn -- --bathroom`; 색만 바꾸면 굽지 않아도 됨). 작전 판의 칸을 바꾸면 `--only=bath,kitchen`(다섯 줄의 판을 다섯 크기로 봄).
     - 스테이지 5-3 거실(1.92.0까지 5-4): `run.tscn -- --only=living`(곳·적·화면·음악 모두; 화면만 `--only=lscreens`, 음악만 `--only=lmusic`, 적만 `--only=lfoes`), `fight.tscn -- --one="fight 20"`, 균형 봇 셋 `living_bots.tscn`(3분쯤; 적의 수치·배치를 바꾸면), `aim.tscn -- --only=toy`와 `--only=fplus`(둘 다 거실의 눈부심; 1.90.0). 거실의 모양을 바꾸면 빛을 다시 굽습니다(`room_light_bake.tscn -- --living`; 색만 바꾸면 굽지 않아도 됨). 음악을 바꾸면 `python3 tools/check_living_music.py`와 `node godot/tests/web_sound.js`.
     - 스테이지 2의 음악(1.94.0): `run.tscn -- --only=zmusic`, `fight.tscn -- --one="fight 2"`, `node godot/tests/web_sound.js`. 음악을 다시 만들면 `python3 tools/check_village_music.py`도.
@@ -166,6 +166,7 @@
     | C-ㄱ (보조) | 드론A 3D 모델 및 폭파 이펙트 | session_01Kp9ZNfsuShovsmupeKmxwa | 12월 23일부터(스테이지 4) |
     | C-ㅁ | 스테이지 1 야쿠자 할아버지화 | session_01Kp9ZNdHf74jDLKMj9L6gSf | 12월 23일부터 |
     | ㄱ (메타) | GitHub 저장소 점검 | session_01Kp9ZNfzusaBeXQe3GAG6xP | 12월 2일부터(메타 세션은 12월 23일부터) |
+    | C-ㄹ | 스테이지 5-1 주방 적 아이디어 | session_01Kp9ZNePqTb2iDNJ8rCkhLJ | 12월 23일부터 |
 
   - 새 세션은 첫 답을 쓰기 전에 기호를 받아 이 표에 자기 줄을 더합니다(제목과 id는 `get_session`으로 봄; 그 세션의 첫 커밋에 넣음).
   - 지금 말의 라벨은 `python3 tools/chat_list.py --label B --count`로 봅니다(B 대신 그 세션의 기호: C, C-ㄱ, ㄱ).

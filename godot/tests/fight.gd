@@ -18,8 +18,9 @@ extends Node
 # the least each fight must come to (about half what the bot does now: a fight that kills next to nothing fails), and the
 # moments a stage is built round that it must reach: bitten and an antidote injected, a cage opening, the siege. The ship's
 # doors and key lie past where the bot falls (about 14 s in, at the start passage), so stage 4 counts its kills only. 5-1's
-# kitchen (17, 1.87.0): over ten seeds (7017 to 7026) the bot killed 5 to 14 (11 on its own, 7017) before it fell, about
-# 30 s in: 4 at least. 5-2's bathroom (19, 1.89.0; 5-3 till the yard, 18, went in 1.92.0): over ten seeds (7019 to 7028) it killed 6 to 11 (7 on its own, 7019) before it fell, 16 to 34 s in:
+# kitchen (17; its own ten kinds, 다음 버전, as hard as the old room's toys were there: the owner's "어" to "주방을 예전만큼
+# 어렵게 올릴까요?"): over ten seeds (7017 to 7026) the bot killed 9 to 21 (10 on its own, 7017) before it fell, 24 to 46 s in:
+# 4 at least. (With the old room's toys, 1.99.1, 4 to 16 before it fell, 16 to 47 s in.) 5-2's bathroom (19, 1.89.0; 5-3 till the yard, 18, went in 1.92.0): over ten seeds (7019 to 7028) it killed 6 to 11 (7 on its own, 7019) before it fell, 16 to 34 s in:
 # 3 at least. 5-3's living room (20, 1.90.0; 5-4 till 1.92.0): over ten seeds (7020 to 7029) it never fell in its 80 s. Its toys strike up
 # close, on a beat, after a warning of at least 0.75 bar, and it fights from as far as 26 m, side-stepping every 1.4 s: it
 # lost 0 to 56 of its 1000 (three of the ten were never touched). It emptied the blaster's 270 darts into the bodies (about
@@ -780,7 +781,7 @@ func _sink() -> void:
 	# a shot into it, a bouncy ball into it, a toy into it
 	_stand(Vector3(54.0, C, -26.0), -PI / 2.0, -0.45); _frames(90); heard.call(); var r0 := W.rips.size(); _fire(true); _frames(3); _fire(false); _frames(4); var shot: Dictionary = heard.call(); var spurt := W.rips.size() - r0; var thin: bool = W.crowns.size() == 1 and float(W.crowns[0][5]) < 0.3 and W.air.visible
 	_frames(240); heard.call(); main.proj.grenade(Vector3(59.0, 17.0, -24.0), Vector3(0.0, -0.4, 0.0), {"dmg": 1.0, "splash": 1.0}); _frames(14); var ball: Dictionary = heard.call(); var mid: bool = W.crowns.size() == 1 and float(W.crowns[0][5]) == 0.5
-	_frames(240); heard.call(); var f = main.enemies.list.filter(func(e) -> bool: return e.type == "soldier" and e.alive)[0]; f.pos = Vector3(63.0, 12.4, -30.0); f.vy = 0.0; var n3 := W.falls; _frames(20); var toy: Dictionary = heard.call(); f.pos = Vector3(500, 0, 500); _frames(2)
+	_frames(240); heard.call(); var f = main.enemies.list.filter(func(e) -> bool: return e.type == "candybox" and e.alive)[0]; f.pos = Vector3(63.0, 12.4, -30.0); f.vy = 0.0; var n3 := W.falls; _frames(20); var toy: Dictionary = heard.call(); f.pos = Vector3(500, 0, 500); _frames(2)
 	check("what else goes in splashes too: a shot into it a thin spurt and a plop, a bouncy ball a bigger one and a plop, a toy soldier the slap (each once; none of them on your glass)",
 		thin and mid and spurt >= 1 and int(shot.get("toy_plop", 0)) >= 1 and int(ball.get("toy_plop", 0)) == 1 and int(toy.get("toy_plunge", 0)) == 1 and W.falls == n3 and glass.drops.is_empty(), [spurt, thin, shot, ball, mid, toy, W.falls - n3])
 	# the cereal in the bowl on the table crunches underfoot

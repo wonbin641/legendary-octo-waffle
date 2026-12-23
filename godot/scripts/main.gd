@@ -121,6 +121,7 @@ func _ready() -> void:
 	player.on_print = func() -> void:   # (1.85.0, the owner's: your boot prints in stage 1's snow, BootPrints)
 		if world.prints != null and not v3.steps(): world.prints.step(player.pos, player.yaw)
 	proj.on_wet = func() -> void: hudd.toy.splash()
+	player.on_sneeze = func() -> void: hudd.toy.sneeze()   # (다음 버전: 5-1's pepper)
 	player.say = func(t: String) -> void: feed(t, 0)
 	world.build_stage(1)
 	_build_guns(); v3 = View3.new(); add_child(v3); v3.setup(self); _build_hud()
@@ -865,6 +866,9 @@ static func first_met_line(e: Enemies.Foe, team: bool) -> String:
 	if LivingFoes.owns(e.type):   # 1.90.0: the living room's nine, from their own table (seen "foe_" + its type)
 		if team or not LivingFoes.FIRST_MET.has(e.type) or seen("foe_" + e.type): return ""
 		mark_seen("foe_" + e.type); return "처음 보는 적 · " + str(LivingFoes.FIRST_MET[e.type])
+	if KitchenFoes.owns(e.type):   # (다음 버전) the kitchen's ten, the same
+		if team or not KitchenFoes.FIRST_MET.has(e.type) or seen("foe_" + e.type): return ""
+		mark_seen("foe_" + e.type); return "처음 보는 적 · " + str(KitchenFoes.FIRST_MET[e.type])
 	var key: String = "helmet" if e.helmet else e.kit
 	if not FIRST_MET.has(key) or team or seen("foe_" + key): return ""
 	mark_seen("foe_" + key); return "처음 보는 적 · " + str(FIRST_MET[key])

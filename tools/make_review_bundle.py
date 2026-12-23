@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """다른 AI(또는 사람)에게 코드 리뷰를 맡길 묶음을 build/review/ 에 만듭니다. 파이썬 표준 라이브러리만 씁니다.
   00_REVIEW.md                    안내 (godot/REVIEW.md: 세 버전이 한 코드라는 것, 버전마다 다른 곳, 읽는 법, 부탁할 점)
-  part00_....md ~ part20_....md   분야별 코드 묶음 (파일마다 경로와 코드 블록; AI에게 하나씩 올리기 좋은 크기)
+  part00_....md ~ part21_....md   분야별 코드 묶음 (파일마다 경로와 코드 블록; AI에게 하나씩 올리기 좋은 크기)
                                   CAP보다 큰 묶음은 함수의 경계에서 잘라 part16_tests_1of4.md처럼 나눕니다
   yarr07-code-review.zip          위의 것들과 소스 트리 (godot/의 코드·장면·설정·시험, tools/의 빌드·소리 도구; 소리·음악·글꼴 같은 바이너리는 뺌)
                                   download/에도 같은 것을 씁니다: GitHub Pages에서 내려받는 주소(README.md)
@@ -85,11 +85,18 @@ PARTS = [
     ('audio_font_tools', '소리·음악·글꼴을 만드는 도구',
      '배경 음악을 만드는 도구 여섯(make_music.py: 스테이지 5의 행진곡, make_yard_music.py: 스테이지 1의 테마곡, make_realm_music.py: 종족 전투와 6-2의 음악, make_living_music.py: 5-3 거실의 「괘종시계 왈츠」와 대모의 단조 세트; 1.90.0, make_village_music.py: 스테이지 2의 「문 두드리는 밤」; 1.94.0, make_savanna_music.py: 스테이지 3·3-1·3-2의 「사바나의 난감한 조련사」; 1.96.0)과 뒤의 셋을 소리 파일 그대로 검사하는 check_living_music.py·check_village_music.py·check_savanna_music.py, 효과음(make_sounds.py: 장난감·종족·화면의 소리, render_sounds.js: 브라우저판 Sound 코드로 굽기, make_zombie_sounds.py: 스테이지 2 좀비의 신음·끙 소리·총알이 박히는 소리, make_drone_sounds.py: 스테이지 4 드론 A의 윙윙 소리·폭발·조각이 떨어지는 소리, 1.100.0), 스테이지 5의 손글씨 글꼴을 쓰는 글자만 남기는 도구(make_toy_font.py). 소리를 만드는 법과 화면 소리의 목록은 압축 파일의 godot/AUDIO.md에 있습니다.',
      ['tools/make_music.py', 'tools/make_yard_music.py', 'tools/make_realm_music.py', 'tools/make_living_music.py', 'tools/check_living_music.py', 'tools/make_village_music.py', 'tools/check_village_music.py', 'tools/make_savanna_music.py', 'tools/check_savanna_music.py', 'tools/make_sounds.py', 'tools/render_sounds.js', 'tools/make_zombie_sounds.py', 'tools/make_drone_sounds.py', 'tools/make_toy_font.py']),
+    ('stage5_kitchen_foes', '스테이지 5-1: 주방의 적',
+     '주방에만 나오는 장난감 적 열 종((다음 버전); 찍찍이 과일, 사탕통 병정, 한글 자석, 설거지 비행접시, 달걀 기사, 젤리 곰, 재채기 후추통, 얼음 펭귄, 물 먹는 새, 중간 보스 압력밥솥 대왕): 불(장난감 화염방사기)과 물(펌프 물총)이 종류마다 다르게 듣는 싸움. 열 종의 공통 틀·배치·예고·뛰기와 날기(kitchen_foes.gd), 종류마다 갖추는 함수의 바탕(kitchen/kk_base.gd), 종류마다의 규칙과 움직임(kitchen/kk_*.gd)과 모습(kitchen/*_art.gd; 메시 줄이기는 거실의 living/keepsake_art.gd를 함께 씀), 쏘는 것(kitchen/kitchen_shots.gd), 김·불꽃·얼음·후추(kitchen/kitchen_haze.gd), 부서짐(kitchen/kitchen_break.gd), 대왕의 체력과 압력을 보이는 띠(kitchen/king_bar.gd). 싸움터는 스테이지 5의 묶음에 있는 toy_kitchen.gd입니다.',
+     [S + 'kitchen_foes.gd', S + 'kitchen/kk_base.gd', S + 'kitchen/kk_fruit.gd', S + 'kitchen/kk_candybox.gd', S + 'kitchen/kk_hangul.gd', S + 'kitchen/kk_mugsaucer.gd',
+      S + 'kitchen/kk_panegg.gd', S + 'kitchen/kk_gummy.gd', S + 'kitchen/kk_pepper.gd', S + 'kitchen/kk_icepenguin.gd', S + 'kitchen/kk_dipbird.gd', S + 'kitchen/kk_cooker.gd',
+      S + 'kitchen/fruit_art.gd', S + 'kitchen/candy_art.gd', S + 'kitchen/hangul_art.gd', S + 'kitchen/saucer_art.gd', S + 'kitchen/egg_art.gd',
+      S + 'kitchen/gummy_art.gd', S + 'kitchen/pepper_art.gd', S + 'kitchen/penguin_art.gd', S + 'kitchen/dip_art.gd', S + 'kitchen/cooker_art.gd',
+      S + 'kitchen/kitchen_shots.gd', S + 'kitchen/kitchen_haze.gd', S + 'kitchen/kitchen_break.gd', S + 'kitchen/king_bar.gd']),
 ]
 EXTRA = ['godot/README.md', 'godot/REVIEW.md', 'godot/BUGS.md', 'godot/AUDIO.md', 'godot/tests/run.tscn', 'godot/tests/fight.tscn', 'godot/tests/touch.tscn', 'godot/tests/aim.tscn', 'godot/tests/cloud.tscn',
          'godot/tests/final/final.tscn', 'godot/tests/final/final_aim.tscn', 'godot/tests/final/final_touch.tscn', 'godot/tests/living_bots.tscn', 'godot/tests/room_light_bake.tscn', 'godot/tests/final/README.md', 'godot/tests/final/ledger.json',
          'godot/tests/reference_stage1.json', 'godot/tests/balance_overrides.json', 'server/README.md', 'server/package.json']   # in the zip only
-WATCH = ['godot/scripts/*.gd', 'godot/scripts/living/*.gd', 'godot/tests/*', 'godot/tests/final/*', 'tools/*', 'server/src/*', 'server/test/*']   # every file here is in PARTS, EXTRA or SKIP
+WATCH = ['godot/scripts/*.gd', 'godot/scripts/living/*.gd', 'godot/scripts/kitchen/*.gd', 'godot/tests/*', 'godot/tests/final/*', 'tools/*', 'server/src/*', 'server/test/*']   # every file here is in PARTS, EXTRA or SKIP
 SKIP = ['tools/windows_icon.ico', 'tools/make_review_bundle.py', 'tools/chat_list.py', 'tools/build.sh', 'tools/build_app.sh', 'tools/build_site.sh', 'tools/subset_fonts.py']   # this script; the session's list of the owner's messages (no game in it, 1.78.1); the browser game's (src/): its build, its old app (android/) and that app's font cutter, its Pages site
 LANG = {'.gd': 'gdscript', '.py': 'python', '.js': 'javascript', '.mjs': 'javascript', '.sql': 'sql', '.toml': 'toml', '.sh': 'bash', '.nsi': 'nsis', '.cfg': 'ini', '.godot': 'ini', '.tscn': 'ini', '.md': 'markdown', '.json': 'json', '.html': 'html', '.yml': 'yaml'}
 DECL = re.compile(r'(static func|func|class) ')

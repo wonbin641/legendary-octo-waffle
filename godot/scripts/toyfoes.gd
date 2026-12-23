@@ -40,11 +40,24 @@ const TOYS := {
 	"ballerina": {"name": "오르골 발레리나", "hp": 280, "speed": 0.0, "r": 1.4, "h": 4.2, "money": 2000, "sight": 24.0},
 	"bubblefrog": {"name": "비눗방울 개구리", "hp": 200, "speed": 3.0, "r": 1.0, "h": 1.6, "money": 1200, "sight": 26.0},
 	"matryoshka": {"name": "마트료시카 대모", "hp": 4900, "speed": 1.6, "r": 3.2, "h": 9.0, "money": 2000, "sight": 40.0, "mid": true, "mass": 20.0},
+	# (다음 버전, the owner's "주방의 적들을 다 다르게") 5-1's kitchen's ten, nowhere else: KitchenFoes and its kinds (scripts/kitchen/)
+	"fruit": {"name": "찍찍이 과일", "hp": 115, "speed": 5.2, "r": 0.62, "h": 1.3, "money": 500, "sight": 40.0},
+	"candybox": {"name": "사탕통 병정", "hp": 170, "speed": 3.2, "r": 0.5, "h": 2.5, "money": 900, "sight": 62.0},
+	"hangul": {"name": "한글 자석", "hp": 190, "speed": 5.0, "r": 0.7, "h": 1.4, "money": 1100, "sight": 60.0, "fly": true},
+	"mugsaucer": {"name": "설거지 비행접시", "hp": 190, "speed": 6.0, "r": 1.5, "h": 1.7, "money": 1200, "sight": 48.0, "fly": true, "mass": 1.6},
+	"panegg": {"name": "달걀 기사", "hp": 150, "speed": 4.2, "r": 0.6, "h": 1.9, "money": 1200, "sight": 44.0, "mass": 1.6},
+	"gummy": {"name": "젤리 곰", "hp": 300, "speed": 3.6, "r": 0.85, "h": 2.2, "money": 1100, "sight": 44.0, "mass": 2.0},
+	"pepper": {"name": "재채기 후추통", "hp": 210, "speed": 3.8, "r": 0.62, "h": 2.5, "money": 900, "sight": 44.0, "mass": 1.4},
+	"icepenguin": {"name": "얼음 펭귄", "hp": 110, "speed": 4.0, "r": 0.5, "h": 1.3, "money": 700, "sight": 46.0},
+	"dipbird": {"name": "물 먹는 새", "hp": 520, "speed": 0.0, "r": 1.0, "h": 4.4, "money": 3000, "sight": 46.0, "mass": 6.0},
+	"cooker": {"name": "압력밥솥 대왕", "hp": 3600, "speed": 2.4, "r": 2.7, "h": 6.0, "money": 1500, "sight": 18.0, "mid": true, "mass": 20.0},
 }
 const FEET := {"soldier": [-0.4, 0.4, -0.2, 0.52], "figure": [-0.42, 0.42, -0.3, 0.52], "rc": [-0.56, 0.56, -0.66, 0.66], "brick": [-0.42, 0.42, -0.22, 0.5],
 	"tumbler": [-1.1, 1.1, -1.1, 1.1], "jackbox": [-1.2, 1.2, -1.2, 1.2], "spintop": [-0.3, 0.3, -0.3, 0.3], "origami": [-0.2, 0.2, -0.2, 0.2],
 	"nutcracker": [-0.55, 0.55, -0.4, 0.6], "marionette": [-0.3, 0.3, -0.3, 0.3], "ballerina": [-1.4, 1.4, -1.0, 1.0],
-	"bubblefrog": [-0.8, 0.8, -1.1, 1.1], "matryoshka": [-3.0, 3.0, -3.0, 3.0]}
+	"bubblefrog": [-0.8, 0.8, -1.1, 1.1], "matryoshka": [-3.0, 3.0, -3.0, 3.0],
+	"fruit": [-0.5, 0.5, -0.5, 0.5], "candybox": [-0.42, 0.42, -0.34, 0.5], "hangul": [-0.3, 0.3, -0.3, 0.3], "mugsaucer": [-0.4, 0.4, -0.4, 0.4], "panegg": [-0.6, 0.6, -0.5, 0.9],
+	"gummy": [-0.8, 0.8, -0.6, 0.7], "pepper": [-0.55, 0.55, -0.55, 0.55], "icepenguin": [-0.45, 0.45, -0.4, 0.5], "dipbird": [-1.0, 1.0, -0.8, 1.2], "cooker": [-2.5, 2.5, -2.5, 3.0]}   # (the king's in front past the gauge on its belly: right up against it your eye was in the gauge)
 const CAMO_AFTER := 2.0      # seconds a soldier must keep still before it fades
 const CAMO_ALPHA := 0.0       # ...out of sight for a second, back for a second, while it keeps still
 const CAMO_BLINK := 1.0
@@ -120,6 +133,7 @@ func clear() -> void:
 		if is_instance_valid(c.node): (c.node as Node3D).queue_free()
 	bricks.clear(); walls.clear(); brk.clear(); arng.seed = 1044; brng.seed = 1064
 	LivingFoes.clear()   # (1.90.0: the living room's shots, flocks, squads and traps)
+	KitchenFoes.clear()   # (다음 버전: the kitchen's shots, clouds, ice and words)
 
 # ---- the parts a hit can knock off: each body is made with or without them (a mesh for each, made once) ----
 # (a plastic soldier is ToyArt's: scripts/toyart.gd)
@@ -145,6 +159,7 @@ static func side_of(opts: Dictionary) -> Dictionary:
 
 func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 	if LivingFoes.owns(type): LivingFoes.build(self, e, type, opts); return   # (1.90.0: the living room's nine)
+	if KitchenFoes.owns(type): KitchenFoes.build(self, e, type, opts); return   # (다음 버전: the kitchen's ten)
 	e.toy = true; e.g = Node3D.new(); e.g.rotation_order = EULER_ORDER_YXZ; en.add_child(e.g)
 	var role: String = opts.get("role", "")
 	e.k = {"role": role, "still": 0.0, "reveal": 0.0, "post": Vector3.ZERO, "move_t": 0.0, "jumps": 0, "glide": false, "v": 0.0, "heading": 0.0, "quiet": 9.0, "shed": 0, "wall_cd": rnd(4, 9), "climb": false, "back_t": 0.0}
@@ -183,7 +198,7 @@ func _spots(SR: World.Rng, placed: Array) -> Callable:
 
 ## a hundred toys about the room, each kind where it fights best. the same every time
 func populate(put: Callable, SR: World.Rng) -> void:
-	if world.toy is ToyKitchen: populate_kitchen(put, SR); return
+	if world.toy is ToyKitchen: KitchenFoes.populate(self, put, SR); return   # (다음 버전: its own ten kinds; until then soldiers, figures, robots and brick figures)
 	if world.toy is ToyBathroom: populate_bathroom(put, SR); return
 	if world.toy is ToyLiving: populate_living(put, SR); return
 	var at := _spots(SR, [])
@@ -218,53 +233,6 @@ func populate(put: Callable, SR: World.Rng) -> void:
 	n = en.list.size()
 	while n < 100:
 		var p = at.call(12.0, 47.0, -28.0, 28.0, B, 2.0)
-		if p == null: break
-		put.call("soldier", p, {"role": "trooper", "tint": n % 2}); n += 1
-
-## (1.87.0, B-80: the owner's guide) 5-1's hundred, about the kitchen: plastic soldiers 50 (30 holding its parts, 10 on
-## guard by the wind-up cars, 10 snipers up on the shelf and the fridge), action figures 20 (the island, the counters, the
-## table), wind-up and RC units 10 (under the island in its dark, and out on the floor), brick figures 20 (under the
-## island, on the floor north of it by the catapult and the brick steps, by the table, on the west counter). Nobody on the
-## hob (its burners), none within 16 m of where you come down; the same every time
-func populate_kitchen(put: Callable, SR: World.Rng) -> void:
-	var at := _spots(SR, [])
-	var C := ToyKitchen.COUNTER_Y; var T := ToyKitchen.TABLE_Y; var U := ToyKitchen.UPPER_Y
-	var I: Array = ToyKitchen.ISLAND; var ix0: float = I[0] + 1.0; var iz0: float = I[1] + 1.0; var ix1: float = I[2] - 1.0; var iz1: float = I[3] - 1.0
-	var counters := [[-68.0, -12.0, -69.0, -53.0], [12.0, 68.0, -69.0, -53.0], [-69.0, -49.0, -13.0, 23.0], [51.0, 69.0, -51.0, 23.0]]   # the north counter either side of the hob, the west, the east
-	# plastic soldiers: troopers holding the counters, the island's top, the table, the floor north of the island
-	for i in 8: put.call("soldier", at.call(counters[i % 2][0], counters[i % 2][1], counters[i % 2][2], counters[i % 2][3], C, 3.0), {"role": "trooper", "tint": i % 2})
-	for i in 5: put.call("soldier", at.call(-69.0, -49.0, -13.0, 23.0, C, 3.0), {"role": "trooper", "tint": i % 2})
-	for i in 5: put.call("soldier", at.call(51.0, 69.0, -51.0, 23.0, C, 3.0), {"role": "trooper", "tint": i % 2})
-	for i in 6: put.call("soldier", at.call(ix0, ix1, iz0, iz1, C, 3.0), {"role": "trooper", "tint": i % 2})
-	for i in 3: put.call("soldier", at.call(-15.0, 15.0, 31.0, 42.0, T, 3.0), {"role": "trooper", "tint": i % 2})
-	for i in 3: put.call("soldier", at.call(-40.0, 40.0, -48.0, -20.0, 0.0, 4.0), {"role": "trooper", "tint": i % 2})
-	# snipers up high: the shelf along the north wall (the hood's ledge between its halves), the fridge's top
-	for i in 6: put.call("soldier", at.call(-45.0, 45.0, -69.0, -59.0, U, 8.0), {"role": "sniper", "tint": i % 2})
-	for i in 4: put.call("soldier", at.call(-63.0, -45.0, -35.0, -15.0, U, 5.0), {"role": "sniper", "tint": 0})
-	# action figures: the island's top, the counters, the table
-	for i in 5: put.call("figure", at.call(ix0, ix1, iz0, iz1, C, 4.0), {"role": "smg" if i % 2 else "shotgun", "tint": i})
-	for i in 5: put.call("figure", at.call(counters[i % 2][0], counters[i % 2][1], counters[i % 2][2], counters[i % 2][3], C, 4.0), {"role": "shotgun" if i % 2 else "smg", "tint": i + 1})
-	for i in 4: put.call("figure", at.call(51.0, 69.0, -51.0, 23.0, C, 4.0), {"role": "smg" if i % 2 else "shotgun", "tint": i + 2})
-	for i in 3: put.call("figure", at.call(-69.0, -49.0, -13.0, 23.0, C, 4.0), {"role": "shotgun" if i % 2 else "smg", "tint": i + 3})
-	for i in 3: put.call("figure", at.call(-15.0, 15.0, 31.0, 42.0, T, 4.0), {"role": "smg" if i % 2 else "shotgun", "tint": i + 4})
-	# wind-up and RC units under the island and out on the floor, a plastic soldier on guard by each
-	for i in 10:
-		var p = at.call(ix0 + 1.0, ix1 - 1.0, iz0 + 1.0, iz1 - 1.0, 0.0, 5.0, 0.8) if i < 5 else at.call(-44.0, 44.0, 16.0, 44.0, 0.0, 6.0, 0.8)
-		if p == null: continue
-		var unit = put.call("rc", p, {"tint": i if i < 5 else i - 4})
-		if unit == null: continue
-		var gx: float = p.x; var gz: float = p.z; var guard = at.call(gx - 3.5, gx + 3.5, gz - 3.5, gz + 3.5, 0.0, 1.6, 0.6)
-		if guard != null: put.call("soldier", guard, {"role": "guard", "tint": i % 2})
-	# brick figures: under the island, the floor north of it (by the catapult and the brick steps), by the table, the west counter
-	for i in 6: put.call("brick", at.call(ix0, ix1, iz0, iz1, 0.0, 3.0), {"tint": i})
-	for i in 6: put.call("brick", at.call(-40.0, 42.0, -48.0, -20.0, 0.0, 3.0), {"tint": i + 1})
-	for i in 5: put.call("brick", at.call(-44.0, 44.0, 16.0, 48.0, 0.0, 3.0), {"tint": i + 2})
-	for i in 3: put.call("brick", at.call(-69.0, -49.0, -13.0, 23.0, C, 2.5), {"tint": i + 3})
-	# anyone who found no room in their own corner goes on the island's top
-	var n := en.list.size()
-	while n < 100:
-		var p = at.call(ix0, ix1, iz0, iz1, C, 2.0)
-		if p == null: p = at.call(-44.0, 44.0, -48.0, 48.0, 0.0, 2.0)
 		if p == null: break
 		put.call("soldier", p, {"role": "trooper", "tint": n % 2}); n += 1
 
@@ -366,6 +334,7 @@ func _burst(e: Enemies.Foe, dt: float, a: int, b: int, gap: float, p0: float, p1
 
 func _walk(e: Enemies.Foe, sp: float, dt: float, aim: bool, at = null) -> void:
 	if LivingFoes.owns(e.type): LivingFoes.walk(self, e, sp, dt, aim, at); return
+	if KitchenFoes.owns(e.type): return   # (posed by its own file)
 	if e.k.has("rig"): _pose(e, sp, dt, aim, at); return
 	if e.k.has("fig"): _fig_pose(e, sp, dt, aim, at); return
 	if e.k.has("blk"): _blk_pose(e, sp, dt, aim, at); return
@@ -378,6 +347,7 @@ func _walk(e: Enemies.Foe, sp: float, dt: float, aim: bool, at = null) -> void:
 
 func update(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
 	if LivingFoes.owns(e.type): LivingFoes.update(self, e, dt, dist, to, face_yaw); return
+	if KitchenFoes.owns(e.type): KitchenFoes.update(self, e, dt, dist, to, face_yaw); return
 	var T := e.T; var k := e.k
 	k.reveal = maxf(0.0, float(k.reveal) - dt); k.quiet = float(k.quiet) + dt
 	k.share_t = float(k.get("share_t", 0.0)) - dt
@@ -536,7 +506,7 @@ func _fade(e: Enemies.Foe, want: float, dt: float) -> void:
 func gone(e: Enemies.Foe) -> bool: return e.type == "soldier" and bool(e.k.get("gone", false))
 ## no health bar over it: a soldier gone in its blink, and 5-3's matryoshka (1.90.0: her health is the HUD's, as a middle boss;
 ## a bar over the real doll would give her shell game away)
-func barless(e: Enemies.Foe) -> bool: return gone(e) or e.type == "matryoshka"
+func barless(e: Enemies.Foe) -> bool: return gone(e) or e.type in ["matryoshka", "cooker"]   # (다음 버전: nor over the pressure cooker, whose health is the HUD's too)
 
 # ---------------- far off, and the sun's shadow ----------------
 ## Far off a toy is drawn as one mesh, its parts merged as they stood (made with the toy, and again when what is on it
@@ -548,6 +518,7 @@ const FAR := 28.0; const FAR_PHONE := 18.0
 ## looked at a few times a second (Enemies.update's own look at each enemy; the match's at ours)
 func lod(e: Enemies.Foe, phone: bool, esh: float) -> void:
 	if LivingFoes.owns(e.type): LivingFoes.lod(self, e, phone, esh); return
+	if KitchenFoes.owns(e.type): KitchenFoes.lod(self, e, phone, esh); return
 	var far := e.far != null and e.alive and not e.k.has("dead") and e.dist > (FAR_PHONE if phone else FAR)
 	if far != e.is_far:
 		e.is_far = far
@@ -581,6 +552,7 @@ func near(e: Enemies.Foe) -> void:
 ## what is on a toy has changed (a helmet shot off, a hat back on): the far mesh made again
 func rebake(e: Enemies.Foe) -> void:
 	if LivingFoes.owns(e.type): LivingFoes.rebake(self, e); return
+	if KitchenFoes.owns(e.type): return   # (its far mesh is its kind's: nothing comes off it far off)
 	if e.far == null or not e.alive: return
 	if e.k.has("rig"): e.k.far_key = ""; _far_pose(e, _far_key(e)); return   # (a soldier: his far mesh for what he has on him now)
 	if e.k.has("bot") or e.k.has("fig") or e.k.has("blk"): return   # (a robot's far meshes are its poses', and nothing comes off it; nor off a figure, nor a brick figure, until it bursts)
@@ -947,6 +919,7 @@ func warm() -> void:
 			ToyArt.corners(nm); RaceArt.arrays(ToyArt.part(nm, 1))
 		for nm: String in ["helmet", "canteen"]: ToyArt.part(nm, 0); ToyArt.part(nm, 1)   # (as they fly off him)
 	LivingFoes.warm(self)   # (1.90.0: the living room's nine, every kind's meshes and shaders made now, behind the loading card)
+	KitchenFoes.warm(self)   # (다음 버전: the kitchen's ten, the same)
 
 ## far off: its upper body's one mesh for what it is doing now (ToyBot.pose_of's names), turned on its waist as the rig's is
 func _bot_far(e: Enemies.Foe) -> void:
@@ -1229,6 +1202,7 @@ func _build_wall(e: Enemies.Foe, f: Vector2) -> void:
 ## hurt: at every quarter of its health gone a brick drops off and lies where it fell
 func on_hurt(e: Enemies.Foe) -> void:
 	if LivingFoes.owns(e.type): LivingFoes.on_hurt(self, e); return
+	if KitchenFoes.owns(e.type): KitchenFoes.on_hurt(self, e); return
 	e.k.quiet = 0.0; e.k.reveal = maxf(float(e.k.reveal), 1.0)
 	if e.type == "soldier": e.k.still = 0.0
 	if e.type != "brick" or not e.alive or e.hp <= 0.0: return
@@ -1244,6 +1218,7 @@ func on_hurt(e: Enemies.Foe) -> void:
 func tick(dt: float) -> void:
 	brk.tick(dt)
 	if world.toy is ToyLiving: LivingFoes.tick(self, dt)   # (1.90.0: its flocks, its squads, its shots, its traps)
+	if world.toy is ToyKitchen: KitchenFoes.tick(self, dt)   # (다음 버전: its warnings, its shots, its clouds and ice, its words)
 	for i in range(bricks.size() - 1, -1, -1):
 		var b: Dictionary = bricks[i]; b.t += dt
 		if (b.pos as Vector3).distance_to(player.pos) < 0.9 or b.t > 40.0: (b.n as Node3D).queue_free(); bricks.remove_at(i)
