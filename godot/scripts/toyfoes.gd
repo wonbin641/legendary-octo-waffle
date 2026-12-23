@@ -57,7 +57,7 @@ const FEET := {"soldier": [-0.4, 0.4, -0.2, 0.52], "figure": [-0.42, 0.42, -0.3,
 	"nutcracker": [-0.55, 0.55, -0.4, 0.6], "marionette": [-0.3, 0.3, -0.3, 0.3], "ballerina": [-1.4, 1.4, -1.0, 1.0],
 	"bubblefrog": [-0.8, 0.8, -1.1, 1.1], "matryoshka": [-3.0, 3.0, -3.0, 3.0],
 	"fruit": [-0.5, 0.5, -0.5, 0.5], "candybox": [-0.42, 0.42, -0.34, 0.5], "hangul": [-0.3, 0.3, -0.3, 0.3], "mugsaucer": [-0.4, 0.4, -0.4, 0.4], "panegg": [-0.6, 0.6, -0.5, 0.9],
-	"gummy": [-0.8, 0.8, -0.6, 0.7], "pepper": [-0.55, 0.55, -0.55, 0.55], "icepenguin": [-0.45, 0.45, -0.4, 0.5], "dipbird": [-1.0, 1.0, -0.8, 1.2], "cooker": [-2.2, 2.2, -2.2, 2.2]}
+	"gummy": [-0.8, 0.8, -0.6, 0.7], "pepper": [-0.55, 0.55, -0.55, 0.55], "icepenguin": [-0.45, 0.45, -0.4, 0.5], "dipbird": [-1.0, 1.0, -0.8, 1.2], "cooker": [-2.5, 2.5, -2.5, 3.0]}   # (the king's in front past the gauge on its belly: right up against it your eye was in the gauge)
 const CAMO_AFTER := 2.0      # seconds a soldier must keep still before it fades
 const CAMO_ALPHA := 0.0       # ...out of sight for a second, back for a second, while it keeps still
 const CAMO_BLINK := 1.0

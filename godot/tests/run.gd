@@ -17429,6 +17429,7 @@ func _kitchen_foes() -> void:
 		_kf_icepenguin(C)
 		_kf_dipbird(C)
 		_kf_cooker(C)
+		_kf_near(C)
 		_kf_aim(C)
 		_kf_guns(C)
 		_kf_breaks(C)
@@ -17491,6 +17492,35 @@ func _kf_eq(a, b) -> bool:
 func _kf_n(what: String) -> int: return int(KitchenFoes.stats.get(what, 0))
 ## what you have lost since you were whole
 func _kf_lost(C: Dictionary) -> float: return (C.pl as Player).max_hp - (C.pl as Player).hp
+
+## right up against each of them that walks: your eye comes into none (the king's gauge stood out past where he held you off, and
+## filled the picture from inside), and nobody stands in a bird's cup of water
+func _kf_near(C: Dictionary) -> void:
+	var en: Enemies = C.en; var pl: Player = C.pl; var gap := {}; var bad: Array = []
+	for t: String in KitchenFoes.KINDS:
+		if bool(ToyFoes.TOYS[t].get("fly", false)): continue
+		var at := Vector3(4.0, KF_TOP, 3.0) if t == "cooker" else KF_AT; _kf_clear(C, at + Vector3(0.0, 0.0, 9.0), at); var e := _kf_put(C, t, at, 0.0)
+		if t == "cooker": e.k.mode = "fight"
+		if t == "dipbird": e.k.front = PI   # (its cup on its other side)
+		KitchenFoes.done(e, 9.0); _kf_go(C, 0.2); e.pos = at; e.yaw = 0.0; e.g.position = at; e.g.rotation.y = 0.0; pl.pos = at + Vector3(0.02, 0.0, 0.6)
+		for i in 3: en._keep_out(e)
+		var eye := pl.pos + Vector3(0.0, Player.EYE, 0.0) - e.pos; var d := 99.0
+		for mi: MeshInstance3D in e.g.find_children("*", "MeshInstance3D", true, false):
+			if not mi.is_visible_in_tree() or mi.mesh == null: continue
+			var x := e.g.global_transform.affine_inverse() * mi.global_transform; var tm := mi.mesh.generate_triangle_mesh()
+			if tm == null: continue
+			for a in range(-2, 3):
+				for b in range(-2, 3):   # (what is before you, 40 degrees to either side, up and down)
+					var ray := Basis(Vector3.UP, a * 0.35) * Basis(Vector3.RIGHT, b * 0.35) * Vector3(0.0, 0.0, -1.0); var hit := tm.intersect_ray(x.affine_inverse() * eye, (x.basis.inverse() * ray).normalized())
+					if not hit.is_empty(): d = minf(d, (x * (hit.position as Vector3)).distance_to(eye))
+		gap[t] = snappedf(d, 0.01)
+		if d < 0.3 or d > 4.0: bad.push_back([t, gap[t], pl.pos - e.pos])
+	check("right up against each of the kitchen's eight that walk (다음 버전) your eye is 30 cm at least from anything of it: the king holds you off past the gauge on his belly", bad.is_empty() and gap.size() == 8, bad if not bad.is_empty() else gap)
+	_kf_clear(C, KF_AT + Vector3(9.0, 0.0, 0.0)); var bd := _kf_put(C, "dipbird", KF_AT, 0.0); bd.k.front = 0.0; var cup := KkDipbird.cup_at(bd); var off := []
+	for broken: bool in [false, true]:
+		if broken: _kf_hit(C, bd, "rifle", KkDipbird.CUP_HP + 5.0, "cup")
+		pl.pos = Vector3(cup.x + 0.1, 0.0, cup.z + 0.05); pl.vel = Vector3.ZERO; C.t = float(C.t) + KF_DT; en.update(KF_DT, C.t); off.push_back(snappedf(Vector2(pl.pos.x - cup.x, pl.pos.z - cup.z).length(), 0.01))
+	check("...and nobody stands in a dipping bird's cup: put there you are out of it the next moment, till it is broken", off[0] >= DipArt.CUP_R + Player.R and off[1] < 0.3 and bool(bd.k.dry), off)
 
 ## how the kitchen is filled: the ten kinds as many as the owner was told, no two of a kind alike, none of the old four; each
 ## where its kind belongs, on something, none inside another
@@ -18015,6 +18045,20 @@ func _kf_screens(C: Dictionary) -> void:
 		if line == "" or line.length() > 40 or team != "" or once != "처음 보는 적 · " + line or twice != "" or not mn.seen("foe_" + t): fm_bad.push_back([t, line.length(), team, once, twice])
 	Store.settings = keep_set.duplicate(true)
 	check("the first of each kind you meet (다음 버전) is told in one line of its own, what it is and what beats it, 40 letters at most, once and never again, never in a team match", fm_bad.is_empty() and KitchenFoes.FIRST_MET.size() == 10, fm_bad)
+	# ...the living room's nine too: on a touch screen in rows between the arrows and the round buttons, with a jetpack's one more there as well
+	var row_bad: Array = []; var most := {}; var bare := func(q: String) -> String: return q.replace(" ", "").replace("·", "")
+	for z: Array in [[Vector2(915, 412), 0], [Vector2(780, 360), 0], [Vector2(740, 320), 0], [Vector2(915, 572), 0], [Vector2(915, 412), 1], [Vector2(740, 320), 1], [Vector2(412, 915), 0]]:
+		var ins: Array = [32.0, 0.0, 24.0, 0.0] if z[1] == 1 else [0.0, 0.0, 0.0, 0.0]; var pad: Rect2 = mn.touch_rects_for(z[0], ins, true).pad
+		for jet: bool in [false, true]:
+			var bt: Dictionary = mn.touch_buttons_for(z[0], ins, jet, false, false, true)
+			for line: String in KitchenFoes.FIRST_MET.values() + LivingFoes.FIRST_MET.values():
+				for behind: bool in [false, true]:
+					var said := "처음 보는 적 · " + line; var rows := ToyHud.line_rows(said, z[0], behind, pad, bt); most[behind] = maxi(int(most.get(behind, 0)), rows.size())
+					if bare.call("".join(rows.map(func(q): return q[0]))) != bare.call(said): row_bad.push_back([z[0], line, rows])
+					for r: Array in rows:
+						var rw := ToyKit.width(r[0], ToyHud.LINE_FS); var bx := Rect2(float(r[1]) - rw / 2.0 - 3.0, float(r[2]), rw + 6.0, ToyHud.LINE_ROW)
+						if not Rect2(Vector2.ZERO, z[0]).encloses(bx) or bx.intersects(pad) or bt.values().any(func(b): return (b[0] as Vector2).distance_to((b[0] as Vector2).clamp(bx.position, bx.end)) < float(b[1])): row_bad.push_back([z[0], jet, behind, r, bx])
+	check("...on a touch screen (다음 버전) that line, the living room's nine too, stands in rows clear of the arrows and of every round button, nothing of it lost, inside the screen: at the phones' sizes, a tablet's, held upright, with a camera hole, with a jetpack's button, in 1인칭 and 3인칭", row_bad.is_empty() and ToyHud.LINE_FS >= 11 and int(most[false]) <= 4, row_bad.slice(0, 6) if not row_bad.is_empty() else most)
 	# ---- the map: its colours, its pins, its legend
 	_kf_clear(C, KF_AT); var at := 0
 	for t: String in kinds: _kf_put(C, t, KF_AT + Vector3(-36.0 + 8.0 * at, 0.0, 0.0) if t != "cooker" else Vector3(0.0, KF_TOP, 7.0), 0.0, {}, false); at += 1

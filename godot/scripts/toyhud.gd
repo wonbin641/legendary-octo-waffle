@@ -297,6 +297,45 @@ func _at(ci, pos: Vector2, rot := 0.0, k := 1.0) -> void: K.at(ci, Transform2D(r
 func words(ci, s: String, x: float, y: float, fs: int, col := K.INK, align := "center", a := 1.0) -> void:
 	K.text(ci, s, x, y, fs, Color(col, a), align, maxi(3, fs / 5), Color(1, 1, 1, 0.92 * a))
 
+## the line under the crosshair on a touch screen (a first meeting's, what to press): in as few rows as keep it off the arrows
+## and the round buttons, broken at its dots, else between words, and a little lower if that saves one (다음 버전: a meeting's
+## 40 letters ran under the things to throw on a small phone). behind: 3인칭, to the right of the crosshair, off the hero
+const LINE_FS := 13; const LINE_ROW := 16.0; const LINE_AT := 58.0
+var _line := []   # (worked out once for a line: [what it was worked out for, its rows])
+func line(ci, text: String, s: Vector2, behind: bool, pad: Rect2, buttons: Dictionary) -> void:
+	var key := [text, s, behind, pad, buttons.size()]
+	if _line.is_empty() or _line[0] != key: _line = [key, line_rows(text, s, behind, pad, buttons)]
+	for r: Array in _line[1]: words(ci, r[0], r[1], r[2], LINE_FS)
+## [[row, its middle, its top]]
+static func line_rows(text: String, s: Vector2, behind: bool, pad: Rect2, buttons: Dictionary) -> Array:
+	var c := s / 2.0; var best: Array = []; var top := 0.0
+	for low in range(0, 41, 4):
+		var rows: Array = []; var y := c.y + LINE_AT + low
+		for n in range(1, 9):   # (the room beside n rows: enough if it takes no more than that)
+			var left := 8.0; var right := s.x - 8.0; var foot := y + LINE_ROW * n
+			if pad.position.y < foot and pad.end.y > y: left = pad.end.x + 8.0
+			for b: Array in buttons.values():
+				var at: Vector2 = b[0]; var r := float(b[1])
+				if at.y - r < foot and at.y + r > y and at.x > c.x: right = minf(right, at.x - r - 8.0)
+			rows = broken(text, right - c.x - 10.0 if behind else 2.0 * minf(c.x - left, right - c.x))
+			if rows.size() <= n: break
+		if y + LINE_ROW * rows.size() <= s.y - 4.0 and (best.is_empty() or rows.size() < best.size()): best = rows; top = y
+	if best.is_empty() and behind: return line_rows(text, s, false, pad, buttons)   # (no room beside the hero: in the middle after all)
+	if best.is_empty(): best = [text]; top = c.y + LINE_AT
+	return range(best.size()).map(func(i: int) -> Array: return [best[i], c.x + 10.0 + K.width(best[i], LINE_FS) * 0.5 if behind else c.x, top + LINE_ROW * i])
+## a line broken into rows no wider than `room`: at its dots, and inside what stands between two of them only if it must
+static func broken(text: String, room: float) -> Array:
+	var rows := [""]
+	for part: String in text.split(" · "):
+		var more: String = part if rows[-1] == "" else str(rows[-1]) + " · " + part
+		if K.width(more, LINE_FS) <= room: rows[-1] = more; continue
+		if rows[-1] != "": rows.push_back("")
+		for w: String in part.split(" "):
+			var on: String = w if rows[-1] == "" else str(rows[-1]) + " " + w
+			if rows[-1] == "" or K.width(on, LINE_FS) <= room: rows[-1] = on
+			else: rows.push_back(w)
+	return rows
+
 # ---- health, bottom left ----
 ## the battery and what you carry above it, from its bottom left corner
 func draw_battery(ci, items: Array) -> void:

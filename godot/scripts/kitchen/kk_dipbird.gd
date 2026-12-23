@@ -35,7 +35,7 @@ static func place(_t: ToyFoes, put: Callable, at: Callable) -> void:
 
 # ---------------- its mind ----------------
 static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
-	var k := e.k; var home: Vector3 = k.home; e.pos.x = home.x; e.pos.z = home.z; KitchenFoes.ground(e, 0.0, 0.0, dt); k.th_to = 0.1; k.len_to = DipArt.LONG; var now := KitchenFoes.now()
+	var k := e.k; var home: Vector3 = k.home; e.pos.x = home.x; e.pos.z = home.z; KitchenFoes.ground(e, 0.0, 0.0, dt); _cup_out(t.player, e); k.th_to = 0.1; k.len_to = DipArt.LONG; var now := KitchenFoes.now()
 	if bool(k.dry): k.rock = maxf(0.0, float(k.rock) - dt * 0.4); k.fill = move_toward(float(k.fill), 0.0, dt * 0.5); return   # (rocking to a stop)
 	match str(k.verb):
 		"peck":
@@ -89,6 +89,13 @@ static func _fling(t: ToyFoes, e: Enemies.Foe) -> void:
 		KitchenShots.fire("drop", e, from + Vector3(o.x, 0.0, o.z) * 0.15, KitchenShots.lob(from, q, clampf(from.distance_to(q) / 17.0, 0.35, 1.5), 13.0), {"dmg": FLICK.dmg})
 	KitchenBreak.burst(t.brk, from, Color(0.7, 0.88, 1.0), 10, 3.4, 0.05)
 static func cup_at(e: Enemies.Foe) -> Vector3: var y := float(e.k.front); return e.pos + Vector3(sin(y) * DipArt.CUP_AT, 0.75, cos(y) * DipArt.CUP_AT)
+## you do not stand in its cup, which stays where it is whichever way the bird has turned (Enemies._keep_out: out of the bird)
+static func _cup_out(pl: Player, e: Enemies.Foe) -> void:
+	if bool(e.k.dry) or pl.pos.y > e.pos.y + DipArt.CUP_H * 0.92 or pl.pos.y + Player.HEIGHT < e.pos.y: return
+	var c := cup_at(e); var d := Vector2(pl.pos.x - c.x, pl.pos.z - c.z); var r := DipArt.CUP_R + Player.R + Enemies.KEEP_PAD
+	if d.length() >= r: return
+	var out := (d.normalized() if d.length() > 0.01 else Vector2(sin(float(e.k.front)), cos(float(e.k.front)))) * (r - d.length())
+	pl.pos = Phys.move_xz(pl.pos, out.x, out.y, Player.R, Player.HEIGHT, 0.0)[0]
 static func _ripple(e: Enemies.Foe) -> void: KitchenBreak.burst(KitchenFoes.tf.brk, cup_at(e) + Vector3(0.0, 0.5, 0.0), Color(0.7, 0.88, 1.0), 6, 2.0, 0.04)
 ## its cup goes: water and glass over the counter, and it has nothing to live on
 static func _smash(e: Enemies.Foe) -> void:

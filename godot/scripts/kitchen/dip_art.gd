@@ -13,7 +13,7 @@ const P := 1.9                    # how high its axle is
 const LONG := 1.75                # its neck, from the axle to its head
 const BEAK := 0.95                # its beak's tip, from the middle of its head
 const BULB := -1.12               # its bulb, below the axle
-const CUP_AT := 1.72; const CUP_H := 1.45
+const CUP_AT := 1.72; const CUP_H := 1.45; const CUP_R := 0.64
 const RED := "e8122a"
 
 static func key(i: int) -> String: return "kk_dip_" + str(LOOKS[posmod(i, N)].id)

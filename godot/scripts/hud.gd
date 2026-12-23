@@ -224,7 +224,8 @@ func draw(ci) -> void:
 	if ht == "" and int(st.mag) == 0 and float(st.reserve) > 0.0 and guns.reload_t <= 0.0: ht = "장전 버튼을 누르세요" if touch else m.press_by("reload") + " 재장전"
 	if ht == "" and not touch: ht = m.key_hint()
 	var hx: float = c.x + (_w(f_mono, ht, 13) * 0.5 + 10.0 if ht != "" and m.v3.up_now else 0.0)   # (3인칭, 1.95.0: to the right of the crosshair, off the hero)
-	if ht != "" and toy_on: toy.words(ci, ht, hx, c.y + 58, 13)
+	if ht != "" and toy_on and touch: toy.line(ci, ht, s, m.v3.up_now, m._touch_rects().pad, m._touch_buttons())
+	elif ht != "" and toy_on: toy.words(ci, ht, hx, c.y + 58, 13)
 	elif ht != "": _t(ci, f_mono, ht, hx, c.y + 58, 12, SODIUM, "center")
 	# the banner a quarter of the way down; the status line over it; infection's countdown under it
 	if banner_a > 0.0 and banner_big != "":
