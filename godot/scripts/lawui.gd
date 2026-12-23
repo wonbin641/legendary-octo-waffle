@@ -87,7 +87,7 @@ func _reward(r: String, head := "") -> Control:
 	v.add_child(ui.lbl(head if head != "" else "%s 끝까지 깨면 · 주인공에게 남는 것%s" % [nm, " (받음)" if had else ""], ui.f_mono, 11, Ui.VITAL if had else Ui.STEEL, true))
 	var Q: Dictionary = Law.REWARD.get(r, {})
 	if Q.is_empty(): v.add_child(ui.lbl("보상은 아직 준비 중입니다 · 먼저 깨 두면 보상이 정해지는 날 바로 받습니다", ui.f_body, 13, Ui.INK, true)); return p
-	for q: Array in [["패시브", Q.get("passive", {})], ["총기 부품", Q.get("part", {})]]:
+	for q: Array in [["패시브", Q.get("passive", {})], ["총기 파츠", Q.get("part", {})]]:
 		var g: Dictionary = q[1]
 		if g.is_empty(): continue
 		var row := ui.hbox(8); v.add_child(row); row.add_child(ui.lbl(str(g.name), ui.f_bold, 15, GIFT)); var k := ui.lbl(str(q[0]), ui.f_mono, 11, Ui.STEEL); k.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(k)

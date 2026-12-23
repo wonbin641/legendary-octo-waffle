@@ -1239,6 +1239,9 @@ func _law_check() -> void:
 	var how := RenderingServer.get_current_rendering_method()   # (asked for Vulkan where there is no driver for it, the engine turns to OpenGL with no more than a line in its log)
 	if "--fplus" in OS.get_cmdline_user_args(): _harness("--fplus: drawn with Forward+ (--rendering-driver vulkan, and a driver for it: mesa-vulkan-drivers)", how == "forward_plus", how)
 	Store.save.law = Law.blank(); Store.save.law.won = ["elf"]; Store.save.law.scope = "rifle"; Store.save.loadout = ["rifle", "pistol", null, null, null, null, null]
+	# (낮음 all through: no finishing pass, whose darker edges are the picture's own and not what is seen in it. And the world drawn
+	# only while a picture of it is taken: the waits go by the game's own time, which a slow window draws out many times over)
+	var gfx := str(Store.settings.gfx); main.command("gfx low"); _draws(false)
 	main.command("start 1"); await _game(0.6); main.player.invuln = 1e9; G.switch_to("rifle"); await _game(0.8)
 	for e in main.enemies.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
 	await _wheel(MOUSE_BUTTON_WHEEL_DOWN); await _game(0.9); var hip := [G.cur, lens.on]; await _wheel(MOUSE_BUTTON_WHEEL_UP); await _game(0.9); hip.push_back(G.cur)
@@ -1259,8 +1262,10 @@ func _law_check() -> void:
 	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0); await _game(0.8); lens.back(); await _game(0.5); await _pad_tap(JOY_BUTTON_RIGHT_SHOULDER); await _game(0.5); var pad := [lens.on, FarScope.say(lens.now)]
 	await _pad_tap(JOY_BUTTON_LEFT_SHOULDER); await _game(0.5); pad.push_back(FarScope.say(lens.now)); pad.push_back(G.cur); _pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0); await _game(0.7); await _pad_tap(JOY_BUTTON_RIGHT_SHOULDER); await _game(0.9); pad.append_array([lens.on, G.cur])
 	check("...let go of, the camera is as it was; a pad's LT looks through it, RB and LB turn it a notch in and out, and change guns again once LT is let go of", off == [false, true, true, true] and pad == [true, "×5.0", "×4.0", "rifle", false, "pistol"], [off, pad])
-	main.to_menu(); Store.save = keep; Store.persist(); main.apply_settings(); await _frames(2)
+	_draws(true); main.to_menu(); Store.save = keep; Store.persist(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
 
+## whether the world is drawn (the HUD over it always is)
+func _draws(on: bool) -> void: main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 ## so many seconds of the game's own time (a slow window's frames are capped: Main)
 func _game(t: float) -> void:
 	var t0: float = main.time
@@ -1275,7 +1280,7 @@ func _wheel(b: MouseButton) -> void:
 func _nearer(lens: FarScope, z: float) -> Array:
 	var pics := []
 	for k: float in [1.0, 4.0]:
-		lens.ask(z * k); await _game(1.0); main.hold = true; main.hud.visible = false; await _frames(3); pics.push_back(_picture()); main.hud.visible = true; main.hold = false; await _frames(2)
+		lens.ask(z * k); await _game(1.0); _draws(true); main.hold = true; main.hud.visible = false; await _frames(4); pics.push_back(_picture()); main.hud.visible = true; main.hold = false; _draws(false); await _frames(2)
 	var a: Image = pics[0]; var b: Image = pics[1]; var s := a.get_size(); var q := s / 4; var small := Vector2i(48, 27)
 	var part := func(at: Vector2i) -> Image: var r := a.get_region(Rect2i(at, q)); r.resize(small.x, small.y, Image.INTERPOLATE_TRILINEAR); return r
 	b.resize(small.x, small.y, Image.INTERPOLATE_TRILINEAR); var mid := _gap(part.call((s - q) / 2), b); var else_ := INF
