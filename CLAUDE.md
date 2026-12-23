@@ -113,6 +113,7 @@
     - 동물의 피(1.99.0; `blood.gd`, `fx.gd`의 `blood`): `run.tscn -- --only=blood`, 위의 스테이지 3 싸움 셋. 소리를 바꾸면 `node godot/tests/web_sound.js`도.
     - 하늘(돔의 크기와 자리, `world.gd`의 `SKY_K`): `run.tscn -- --only=sky`(1.98.0).
     - 최종장의 모형 발칸((다음 버전); 모습과 움직이는 부위, `vulcanart.gd`): `run.tscn -- --only=vulcan`. 눈으로 볼 때는 `vulcan_show.tscn`(쓰는 법은 그 스크립트의 첫머리). 모양·때·글씨를 바꾸면 `tools/vulcan/build.sh`로 다시 만듭니다(`tools/vulcan/README.md`; 색만 바꾸면 만들지 않아도 됨).
+    - 최종장 1의 적 복엽기 AN-2((다음 버전); 모습과 움직이는 부위, `an2art.gd`): `run.tscn -- --only=an2`. 눈으로 볼 때는 `an2_show.tscn`(쓰는 법은 그 스크립트의 첫머리). 모양·무늬·때·글씨를 바꾸면 `tools/an2/build.sh`로 다시 만듭니다(`tools/an2/README.md`; 색만 바꾸면 만들지 않아도 됨). 발칸과 함께 쓰는 것(`VulcanArt.LIGHT_GLSL`, 결 그림, `vulcan_show.gd`, `tools/vulcan/`의 `kit.py`·`mesh.py`·`bake.py`·`noise.py`·`build.py`)을 바꾸면 `--only=vulcan,an2`.
     - 3인칭과 주인공(카메라, 두 모델과 몸짓, 손에 든 무기의 자리, 주인공 화면): `run.tscn -- --only=view3`, `fight.tscn`의 `-- --one="view3 camera"`·`"view3 hands"`·`"view3 keys"`·`"view3 places"`와 봇이 3인칭으로 싸우는 `"third 1"`·`"third 2"`·`"third 4"`·`"third 9"`, `aim.tscn -- --only=view3`, `touch.tscn -- --only=view3`(1.95.0). 총이나 장난감 총의 모양·재장전을 바꾸면 `"view3 hands"`(손이 총에 붙어 있는지)도 돌립니다.
     - 스테이지 1·1-1·1-2의 모습과 발자국: `run.tscn -- --only=ultra,steps`(1.85.0). 동료 응애: `run.tscn -- --only=pal`. 결과 화면의 작은 줄: `--only=replay`.
     - 총·조준·사격·게임패드: `aim.tscn`. 터치 화면: `touch.tscn`.

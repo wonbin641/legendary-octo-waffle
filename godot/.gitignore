@@ -10,3 +10,5 @@
 !art/zebra/*.import
 # (다음 버전) the Vulcan's pictures likewise
 !art/vulcan/*.import
+# (다음 버전) the AN-2's likewise: its charts must not be mixed down (no mipmaps, lossless)
+!art/an2/*.import

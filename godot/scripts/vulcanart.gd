@@ -48,6 +48,19 @@ static func shader() -> Shader:
 	if _shader == null: _shader = Shader.new(); _shader.code = BODY_SHADER % ["stencil_mode write, compare_always, %d;" % MoonShadow.HAND if Gfx.fplus else "", Gfx.ALBEDO_GLSL]
 	return _shader
 
+const LIGHT_GLSL := """// the game's sky light is two lamps without gloss, one from above and one (taking away) from below: the shade in the corners
+// shuts those out as it does the engine's own ambient light, and the sun and the lamps hardly
+void light() {
+	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0); float o = SPECULAR_AMOUNT < 0.001 ? occ : mix(1.0, occ, 0.30);
+	DIFFUSE_LIGHT += nl * ATTENUATION * LIGHT_COLOR * o / PI;
+	if (SPECULAR_AMOUNT > 0.0 && nl > 0.0) {
+		vec3 h = normalize(VIEW + LIGHT); float nh = clamp(dot(NORMAL, h), 0.0, 1.0); float lh = clamp(dot(LIGHT, h), 0.0, 1.0); float nv = max(abs(dot(NORMAL, VIEW)), 1e-3);
+		float a = max(ROUGHNESS * ROUGHNESS, 0.0025); float d = (nh * a * a - nh) * nh + 1.0;
+		vec3 F = f0 + (clamp(50.0 * f0.g, 0.0, 1.0) - f0) * pow(1.0 - lh, 5.0);
+		SPECULAR_LIGHT += F * (nl * (a * a / (PI * d * d)) * (0.5 / max(mix(2.0 * nl * nv, nl + nv, a), 1e-4))) * ATTENUATION * LIGHT_COLOR * SPECULAR_AMOUNT * o;
+	}
+}
+"""   # (the AN-2 is lit by it as well: An2Art)
 const BODY_SHADER := """
 shader_type spatial;
 render_mode cull_back;
@@ -155,19 +168,7 @@ void fragment() {
 	emis += rad * (f0 * ab.x + ab.y * clamp(50.0 * f0.g, 0.0, 1.0)) * so;
 	ALBEDO = albedo_of(base); METALLIC = metal; ROUGHNESS = rough; SPECULAR = spec; AO = shade; AO_LIGHT_AFFECT = 0.0; EMISSION = albedo_of(emis);
 }
-// the game's sky light is two lamps without gloss, one from above and one (taking away) from below: the shade in the corners
-// shuts those out as it does the engine's own ambient light, and the sun and the lamps hardly
-void light() {
-	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0); float o = SPECULAR_AMOUNT < 0.001 ? occ : mix(1.0, occ, 0.30);
-	DIFFUSE_LIGHT += nl * ATTENUATION * LIGHT_COLOR * o / PI;
-	if (SPECULAR_AMOUNT > 0.0 && nl > 0.0) {
-		vec3 h = normalize(VIEW + LIGHT); float nh = clamp(dot(NORMAL, h), 0.0, 1.0); float lh = clamp(dot(LIGHT, h), 0.0, 1.0); float nv = max(abs(dot(NORMAL, VIEW)), 1e-3);
-		float a = max(ROUGHNESS * ROUGHNESS, 0.0025); float d = (nh * a * a - nh) * nh + 1.0;
-		vec3 F = f0 + (clamp(50.0 * f0.g, 0.0, 1.0) - f0) * pow(1.0 - lh, 5.0);
-		SPECULAR_LIGHT += F * (nl * (a * a / (PI * d * d)) * (0.5 / max(mix(2.0 * nl * nv, nl + nv, a), 1e-4))) * ATTENUATION * LIGHT_COLOR * SPECULAR_AMOUNT * o;
-	}
-}
-"""
+""" + LIGHT_GLSL
 
 ## what casts its shadow: places alone, by the same bones
 const SHADE_SHADER := """

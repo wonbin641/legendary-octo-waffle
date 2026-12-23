@@ -30,7 +30,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "vulcan"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "vulcan", "an2"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -216,6 +216,7 @@ func _only(names: String) -> void:
 			"zebra": _zebra199()   # (stage 3's zebra)
 			"blood": _blood199()   # (what the animals bleed)
 			"vulcan": _vulcan()   # (the final chapter's Vulcan)
+			"an2": _an2()         # (the final chapter's AN-2)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -5665,6 +5666,7 @@ func _ready() -> void:
 	_zebra199()   # (1.99.0: stage 3's zebra, its sculpted body and how it moves, in stages 3, 3-2 and 3-1 of its own)
 	_blood199()   # (1.99.0: what the animals bleed when they are hit)
 	_vulcan()   # (다음 버전: the final chapter's Vulcan, on its own)
+	_an2()      # (다음 버전: and its AN-2)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -17487,4 +17489,141 @@ func _vulcan() -> void:
 	Gfx.fplus = was; VulcanArt._shader = null
 	check(VULCAN + "three things to draw: its body, the light mesh that casts its shadow (on the computer the engine's own shadow, on the web in the layer the game's own shadow picture is taken from) and its shade on the ground; and the game's occlusion does not darken its corners twice: on the computer it passes the body by, on the web the body's own shade is eased",
 		way == [[GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, 1 << (MoonShadow.CASTER - 1), 3, true, 0.0], [GeometryInstance3D.SHADOW_CASTING_SETTING_ON, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 1 << (Gfx.STAND_IN - 1), 3, false, 0.6]], way)
+	root.free()
+
+# ---- the final chapter's AN-2 (다음 버전; An2Art, tools/an2): the biplane the owner asked for next ("일단 이 복엽기인 AN-2기
+# 최고화질로 3D모델링부터 만들어."): its meshes and pictures, how its parts move, and what the stage will ask of it (its door,
+# its two side guns, how it sits on the ground)
+const AN2 := "the final chapter's AN-2 (다음 버전): "
+func _an2() -> void:
+	var AA := An2Art; var m := AA.mesh(); var sh := AA.shade_mesh(); var pn := AA.pane_mesh(); var was := Gfx.fplus
+	# ---- its meshes: every corner on a bone and of a stuff that are there, one surface each, lighter by distance
+	var bad := []; var said := {}; var mats: PackedStringArray = m.get_meta("mats"); var names: PackedStringArray = m.get_meta("names"); var used := {}; var rode := {}
+	for k: ArrayMesh in [m, sh, pn]:
+		var a := k.surface_get_arrays(0); var c0: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var n: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(); var off := 0
+		for c in c0:
+			var q := int(c)
+			if c != floorf(c) or (q & 63) >= AA.NB or (q >> 6) >= mats.size() or (k != m and q >= 64): off += 1
+			rode[q & 63] = true; if k == m: used[q >> 6] = true
+		if off > 0 or c0.size() != n or k.get_surface_count() != 1 or (k.surface_get_format(0) >> Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK != Mesh.ARRAY_CUSTOM_R_FLOAT: bad.push_back([off, c0.size(), n])
+		said[k.resource_path.get_file()] = [n, (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3]
+	var lods: Array = (m.get("_surfaces")[0] as Dictionary).get("lods", []); var tri := [said["an2.res"][1]]; var idx: int = 4 if int(said["an2.res"][0]) > 65535 else 2
+	for i in range(1, lods.size(), 2): tri.push_back((lods[i] as PackedByteArray).size() / idx / 3)
+	said["by distance"] = tri; said["box"] = [m.get_aabb().size.snapped(Vector3.ONE * 0.01), m.get_aabb().position.snapped(Vector3.ONE * 0.01)]
+	var order := {"body": AA.BODY, "prop": AA.PROP, "rudder": AA.RUDDER, "elev_l": AA.ELEV, "ail_l": AA.AIL, "flapu_l": AA.FLAPU, "flapl_l": AA.FLAPL, "slat_l": AA.SLAT, "leg_l": AA.LEG, "oleo_l": AA.OLEO, "rod_l": AA.ROD, "wheel_l": AA.WHEEL,
+		"tfork": AA.TFORK, "twheel": AA.TWHEEL, "door": AA.DOOR, "guny_l": AA.GUNY, "gunp_l": AA.GUNP, "head_l": AA.HEAD}
+	for k: String in order: if names[order[k]] != k: bad.push_back([k, names[order[k]]])
+	for k: String in mats: if not AA.MATS.has(k): bad.push_back("no stuff " + k)
+	check(AN2 + "its mesh of some 400,000 triangles in one surface (one call), four lighter ones by distance in it (half of that from a little way off, the last under 40,000), its panes and the light one that casts its shadow; every corner on one of the 30 bones and of one of the stuffs in MATS, the shaders' tables as long; as big as the real one: 18.2 m across its wings, 12.7 m long",
+		bad.is_empty() and names.size() == AA.NB and rode.size() == AA.NB and used.size() >= mats.size() - 2 and mats.size() <= 52 and tri.size() == 5 and int(tri[0]) > 300000 and int(tri[0]) < 450000 and int(tri[1]) < int(tri[0]) * 0.55 and int(tri[4]) < 40000 and int(said["an2_shade.res"][1]) < 25000 and int(said["an2_pane.res"][1]) < 1500
+		and [AA.BODY_SHADER, AA.PANE_SHADER, AA.SHADE_SHADER].all(func(c: String) -> bool: return c.contains("uniform vec4 bones[%d];" % (AA.NB * 3))) and AA.BODY_SHADER.contains("uniform vec4 mat_a[52];")
+		and absf(m.get_aabb().size.x - 18.2) < 0.1 and absf(m.get_aabb().size.z - 12.7) < 0.1, [bad, said, used.size(), mats.size()])
+	# ---- its pictures, and the chart its skin is drawn from: whole numbers, never mixed with their neighbours
+	var pics := []; var kb := 0; var im := {}
+	for q: String in ["mask", "camo", "lines", "index", "mark"]:
+		var t: Texture2D = load(AA.DIR + "an2_%s.webp" % q); im[q] = t.get_image(); pics.push_back([t.get_width(), t.get_height(), (im[q] as Image).has_mipmaps()])
+	for q: String in ["an2.res", "an2_shade.res", "an2_pane.res", "an2_mask.webp", "an2_camo.webp", "an2_lines.webp", "an2_index.webp", "an2_mark.webp"]: kb += FileAccess.open(AA.DIR + q, FileAccess.READ).get_length() / 1000
+	var marks: PackedFloat32Array = m.get_meta("marks"); var spot := {}; var kinds := {}; var lost := 0; var li: Image = im.lines; var ii: Image = im.index; li.convert(Image.FORMAT_RGBA8); ii.convert(Image.FORMAT_RGBA8); var ld := li.get_data(); var id := ii.get_data()
+	for y in range(0, 1024):
+		for x in range(0, 2048, 2):
+			var o := (y * 2048 + x) * 4; var b := ld[o + 2]
+			if b > 0: kinds[b & 15] = true; kinds[b >> 4] = true; if ((b & 15) > 0) != (ld[o] > 0) or (b >> 4 > 0) != (ld[o + 1] > 0): lost += 1   # (a kind of line where there is a line, and none where there is none)
+			if id[o] > 0: var v: Vector3 = spot.get(id[o], Vector3.ZERO); spot[id[o]] = v + Vector3(x + 0.5, y + 0.5, 1.0)
+	kinds.erase(0); check(AN2 + "its pictures: the shade, wear and dirt of the whole of it 4096 pixels square, its camouflage and its markings shrinking without shimmering, and the two charts of where its seams, rivets, ribs and markings lie kept as they are written (no smaller ones mixed from them); eight kinds of line, thirty markings; all it is made of comes to less than 14 MB",
+		pics == [[4096, 4096, true], [2048, 1024, true], [2048, 1024, false], [2048, 1024, false], [2048, 1024, true]] and kinds.size() == 7 and kinds.keys().max() == 8 and lost == 0 and marks.size() == 30 * 7 and spot.size() == 30 and spot.keys().max() == 30 and kb < 14000, [pics, kinds.keys(), lost, marks.size() / 7, spot.size(), kb])
+	# ---- its markings where the owner's pictures have them: found on the skin by the chart
+	var arr := m.surface_get_arrays(0); var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]; var u2: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]; var cs: PackedFloat32Array = arr[Mesh.ARRAY_CUSTOM0]; var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var middle := {}; var by_cell := {}; var size := Vector2(30.72, 15.36)   # (the chart in metres: 15 mm to a dot)
+	for i: int in spot: middle[i] = Vector2(spot[i].x, spot[i].y) / spot[i].z * 0.015; by_cell[Vector2i((middle[i] * 4.0).floor())] = []
+	for t in range(0, ix.size(), 3):
+		if int(cs[ix[t]]) >> 6 != 0: continue
+		var a := u2[ix[t]] * size * 4.0; var b := u2[ix[t + 1]] * size * 4.0; var c := u2[ix[t + 2]] * size * 4.0; var k0 := Vector2i(a.min(b).min(c).floor()); var k1 := Vector2i(a.max(b).max(c).floor())
+		for y in range(k0.y, k1.y + 1):
+			for x in range(k0.x, k1.x + 1): var k := Vector2i(x, y); if by_cell.has(k): (by_cell[k] as Array).push_back(t)
+	var on_skin := func(at: Vector2) -> Array:   # (where a place on the chart is on the skin, and which way the skin faces there)
+		for t: int in by_cell[Vector2i((at * 4.0).floor())]:
+			var a := u2[ix[t]] * size; var ab := u2[ix[t + 1]] * size - a; var ac := u2[ix[t + 2]] * size - a; var w := ab.cross(ac); if absf(w) < 1e-9: continue
+			var q := (at - a).cross(ac) / w; var r := ab.cross(at - a) / w; if q < 0.0 or r < 0.0 or q + r > 1.0: continue
+			return [vs[ix[t]] * (1.0 - q - r) + vs[ix[t + 1]] * q + vs[ix[t + 2]] * r, ns[ix[t]]]
+		return [Vector3.ZERO, Vector3.ZERO]
+	var stars := []; var number := []; var place := func(i: int, uv: Vector2) -> Vector2:   # (where on a marking's own ground, in metres, a place in the picture lies)
+		var o := (i - 1) * 7; return Transform2D(Vector2(marks[o], marks[o + 2]), Vector2(marks[o + 1], marks[o + 3]), Vector2(marks[o + 4], marks[o + 5])).affine_inverse() * uv
+	for i: int in spot:
+		var c: Vector2 = middle[i]; var side: float = marks[(i - 1) * 7 + 6]; var q: Array = on_skin.call(c); var p: Vector3 = q[0]
+		var mid := func(uv: Vector2) -> bool: return (place.call(i, uv) as Vector2).distance_to(Vector2(p.z, p.y) if side != 0.0 else c) < 0.12
+		if mid.call(Vector2(0.195, 0.39)): stars.push_back([p.snapped(Vector3.ONE * 0.1), signf((q[1] as Vector3).y) if absf((q[1] as Vector3).y) > 0.8 else 0.0, signf((q[1] as Vector3).x) if absf((q[1] as Vector3).x) > 0.8 else 0.0, side])
+		elif mid.call(Vector2(0.635, 0.32)): number.push_back([signf(p.x), side, snappedf((place.call(i, Vector2(0.835, 0.32)) as Vector2).x - (place.call(i, Vector2(0.435, 0.32)) as Vector2).x, 0.1)])   # (the number: which way it is read, from outside)
+	var top := stars.filter(func(q: Array) -> bool: return q[1] == 1.0 and absf(absf(q[0].x) - 7.2) < 0.25 and q[0].y > 1.2); var under := stars.filter(func(q: Array) -> bool: return q[1] == -1.0 and absf(absf(q[0].x) - 5.3) < 0.25 and q[0].y < 0.0); var flank := stars.filter(func(q: Array) -> bool: return q[2] == signf(q[0].x) and absf(q[0].z + 5.6) < 0.2)
+	check(AN2 + "the markings are where the owner's pictures have them: the star on top of both upper wings, under both lower ones and on both flanks, and its number on both flanks, read from left to right from either side",
+		stars.size() == 6 and [top, under, flank].all(func(q: Array) -> bool: return q.size() == 2 and signf(q[0][0].x) != signf(q[1][0].x)) and flank.all(func(q: Array) -> bool: return q[3] == q[2]) and number.size() == 2 and number.all(func(q: Array) -> bool: return q[1] == q[0] and q[2] * q[0] < -0.5) and number[0][0] != number[1][0], [stars, number])
+	# ---- its parts where the maker's own rig puts them (tools/an2/rig.py worked these three stances out)
+	var root := Node3D.new(); add_child(root); var far := []; var r: An2Art.Rig
+	for q: Dictionary in m.get_meta("ref"):
+		r = AA.make(root)
+		for k: String in q.at:
+			var v: Variant = q.at[k]
+			if k == "gun": for i in 2: r.gun[i] = Vector3(v[i][0], v[i][1], v[i][2])
+			else: r.set(k, Vector2(v[0], v[1]) if v is Array else v)
+		r.pose(); var w: PackedFloat32Array = q.rows; var d := 0.0; var worst := ""
+		for i in AA.NB * 3:
+			var e := (r.rows[i] - Vector4(w[i * 4], w[i * 4 + 1], w[i * 4 + 2], w[i * 4 + 3])).abs(); var x := maxf(maxf(e.x, e.y), maxf(e.z, e.w))
+			if x > d: d = x; worst = names[i / 3]
+		far.push_back([snappedf(d, 0.00001), worst]); r.root.free()
+	check(AN2 + "in three stances (at rest; every part of it moved one way; and the other) all 30 of its parts stand where the maker's rig puts them, within a fifth of a millimetre", far.size() == 3 and far.all(func(q: Array) -> bool: return q[0] < 0.0002), far)
+	# ---- on the ground: nose up, on its three wheels, nothing under the ground
+	r = AA.make(root, AA.stand(Vector3(4, 0.5, -3), 0.7)); var sa := sh.surface_get_arrays(0); var sv: PackedVector3Array = sa[Mesh.ARRAY_VERTEX]; var sb: PackedFloat32Array = sa[Mesh.ARRAY_CUSTOM0]; var si: PackedInt32Array = sa[Mesh.ARRAY_INDEX]; var low := {}
+	for i in sv.size(): var b := int(sb[i]); low[b] = minf(low.get(b, 9.0), (r.root.transform * (r.g[b] * sv[i])).y - 0.5)
+	var rest := low.keys().filter(func(b: int) -> bool: return not b in [AA.WHEEL, AA.WHEEL + 1, AA.TWHEEL]); var least := 9.0; for b: int in rest: least = minf(least, low[b])
+	var nose := rad_to_deg(asin((r.root.transform.basis.z).y)); var tips := (r.root.transform * AA.HUB).y - 0.5 - AA.BLADES * cos(deg_to_rad(nose))
+	check(AN2 + "stood on the ground (stand()) it sits some ten degrees nose up with its two wheels and its tail wheel on it, nothing else within 15 cm of it, and its propeller clears it by half a metre",
+		[AA.WHEEL, AA.WHEEL + 1, AA.TWHEEL].all(func(b: int) -> bool: return absf(low[b]) < 0.015) and least > 0.15 and nose > 9.0 and nose < 11.0 and tips > 0.4 and r.root.transform.origin.x == 4.0, [low[AA.WHEEL], low[AA.WHEEL + 1], low[AA.TWHEEL], snappedf(least, 0.01), snappedf(nose, 0.1), snappedf(tips, 0.01)]); r.root.free()
+	# ---- its legs: a wheel comes up by as much as is asked, and the strut stays whole
+	r = AA.make(root); var q: Dictionary = m.get_meta("gear"); var whl: Vector3 = q.wheel; var pin: Vector3 = q.top; var foot: Vector3 = q.low; var way := (foot - pin).normalized(); var tube := 0.0; var rod := 0.0; var odd := []
+	for i in sv.size():
+		if int(sb[i]) == AA.OLEO: tube = maxf(tube, (sv[i] - pin).dot(way))
+		elif int(sb[i]) == AA.ROD: rod = maxf(rod, (foot - sv[i]).dot(way))
+	for i in range(-10, 21):
+		r.squat = Vector2(i, 10 - i) * 0.01; r.pose()
+		for s in 2:
+			var mir := Vector3(1.0 - 2.0 * s, 1, 1); var w: Vector3 = r.g[AA.WHEEL + s] * (whl * mir); var a: Vector3 = r.g[AA.OLEO + s] * (pin * mir); var b: Vector3 = r.g[AA.ROD + s] * (foot * mir); var held: Vector3 = r.g[AA.LEG + s] * (foot * mir); var line: Vector3 = (r.g[AA.OLEO + s].basis * (way * mir)).normalized()
+			if absf(w.y - whl.y - r.squat[s]) > 0.0005 or a.distance_to(pin * mir) > 0.0005 or b.distance_to(held) > 0.0005 or line.angle_to((b - a).normalized()) > 0.001 or tube + rod - a.distance_to(b) < 0.03: odd.push_back([i, s, w.y - whl.y, tube + rod - a.distance_to(b)])
+	check(AN2 + "a leg pressed in (or hanging) by so much brings its wheel up (or down) by just that, each side for itself, from ten centimetres down to twenty up; its strut stays on both its pins, straight, the rod still in its tube", odd.is_empty() and tube > 0.4 and rod > 0.3, [odd.slice(0, 4), snappedf(tube, 0.01), snappedf(rod, 0.01)]); r.squat = Vector2.ZERO
+	# ---- what steers it: each trailing edge the way it says, about its hinge
+	var back := {}; var lead := {}
+	for i in sv.size():
+		var b := int(sb[i])
+		if not back.has(b) or sv[i].z < (back[b] as Vector3).z: back[b] = sv[i]
+	var move := func(k: String, v: float, bones: Array) -> Array: r.set(k, v); r.pose(); var out := bones.map(func(b: int) -> Vector3: return r.g[b] * (back[b] as Vector3) - (back[b] as Vector3)); r.set(k, 0.0); r.pose(); return out
+	var ru: Array = move.call("rud", 20.0, [AA.RUDDER, AA.ELEV]); var el: Array = move.call("elev", 20.0, [AA.ELEV, AA.ELEV + 1, AA.RUDDER]); var ai: Array = move.call("ail", 15.0, [AA.AIL, AA.AIL + 1, AA.FLAPU]); var fl: Array = move.call("flap", 40.0, [AA.FLAPU, AA.FLAPU + 1, AA.FLAPL, AA.FLAPL + 1, AA.AIL, AA.AIL + 1]); var sl: Array = move.call("slat", 1.0, [AA.SLAT, AA.SLAT + 1])
+	check(AN2 + "what steers it goes the way it says: the rudder to its right, the elevators down, the left aileron down and the right one up, all four flaps down with the ailerons a little after them, the slats out ahead of the wing; each side the other's mirror, and nothing else with them",
+		ru[0].x < -0.2 and ru[1] == Vector3.ZERO and el[0].y < -0.2 and absf(el[0].y - el[1].y) < 0.001 and el[2] == Vector3.ZERO and ai[0].y < -0.08 and ai[1].y > 0.08 and ai[2] == Vector3.ZERO and fl.slice(0, 4).all(func(v: Vector3) -> bool: return v.y < -0.2) and fl[4].y < -0.08 and fl[4].y > fl[0].y and absf(fl[4].y - fl[5].y) < 0.001 and sl[0].z > 0.05 and absf(sl[0].z - sl[1].z) < 0.001 and absf(sl[0].x + sl[1].x) < 0.001, [ru, el, ai, fl, sl])
+	# ---- its door: inward, and the way out of it clear (its round window's glass is one of the panes)
+	var pa := pn.surface_get_arrays(0); var pi: PackedInt32Array = pa[Mesh.ARRAY_INDEX]; for i in pi.size(): si.push_back(pi[i] + sv.size())
+	sv.append_array(pa[Mesh.ARRAY_VERTEX]); sb.append_array(pa[Mesh.ARRAY_CUSTOM0])
+	var D: PackedFloat32Array = m.get_meta("door"); var shot := func(open: float) -> Array:
+		r.door = open; r.pose(); var hits := 0; var out := -9.0; var p := PackedVector3Array(); p.resize(sv.size())
+		for i in sv.size(): var b := int(sb[i]); p[i] = r.g[b] * sv[i]; if b == AA.DOOR: out = maxf(out, p[i].x)
+		for iy in 5:
+			for iz in 4:
+				var o := Vector3(0.55, lerpf(D[2] + 0.12, D[3] - 0.12, iy / 4.0), lerpf(D[1] + 0.10, D[0] - 0.10, iz / 3.0)); var hit := false
+				for t in range(0, si.size(), 3):
+					var A := p[si[t]]; var B := p[si[t + 1]]; var C := p[si[t + 2]]
+					if minf(A.z, minf(B.z, C.z)) > o.z or maxf(A.z, maxf(B.z, C.z)) < o.z or minf(A.y, minf(B.y, C.y)) > o.y or maxf(A.y, maxf(B.y, C.y)) < o.y or maxf(A.x, maxf(B.x, C.x)) < 0.55 or minf(A.x, minf(B.x, C.x)) > 1.6: continue
+					if Geometry3D.segment_intersects_triangle(o, o + Vector3(1.05, 0, 0), A, B, C) != null or Geometry3D.segment_intersects_triangle(o + Vector3(1.05, 0, 0), o, A, B, C) != null: hit = true; break
+				hits += int(hit)
+		return [hits, out]
+	var shut: Array = shot.call(0.0); var open: Array = shot.call(1.0); var sill := r.sill()
+	check(AN2 + "its door shut closes the whole doorway; open, it has gone inside and nothing stands in the way out (where two men with their parachutes are to jump), and the sill (sill()) is at its foot, just outside", shut[0] == 20 and open[0] == 0 and open[1] <= shut[1] + 0.02 and absf(sill.x - 0.97) < 0.01 and sill.y < D[2] + 0.1 and sill.z < D[0] and sill.z > D[1], [shut, open, sill, D]); r.door = 0.0
+	# ---- its side guns: one out of each side, aimed about their mounts, kicking back
+	r.pose(); var m0 := [r.mouth(0), r.mouth(1), r.aim(0), r.aim(1)]; r.gun = [Vector3(40, 20, 0), Vector3(-30, -25, 0)]; r.pose(); var m1 := [r.mouth(0), r.mouth(1), r.aim(0), r.aim(1)]; r.gun = [Vector3(0, 0, 0.04), Vector3.ZERO]; r.pose(); var kick := (r.mouth(0) - (m0[0] as Vector3)).length(); r.gun = [Vector3.ZERO, Vector3.ZERO]; r.pose()
+	check(AN2 + "it carries two guns, one looking out of each side, each other's mirror, their mouths well outside its skin; each is swung on its own round toward the tail or the nose, up or down, and jolts back as it fires",
+		m0[2].is_equal_approx(Vector3.RIGHT) and m0[3].is_equal_approx(Vector3.LEFT) and absf(m0[0].x + m0[1].x) < 0.001 and m0[0].x > 1.6 and absf(m0[0].y - m0[1].y) < 0.001 and m1[2].z < -0.55 and m1[2].y > 0.3 and m1[3].z > 0.4 and m1[3].y < -0.35 and absf(kick - 0.04) < 0.001, [m0, m1, kick])
+	# ---- its propeller, and how it is drawn: by two renderers, a body that casts nothing and the light mesh that does
+	var disc := [r.whirl.visible]; r.blur = 1.0; r.pose(); disc.append_array([r.whirl.visible, r.mat.get_shader_parameter("blur"), r.wmat.get_shader_parameter("blur"), r.whirl.position == AA.HUB]); r.root.free(); var draw := []
+	for f: bool in [true, false]:
+		Gfx.fplus = f; An2Art._shader = null; var a := AA.make(root); var mark := "stencil_mode write, compare_always, %d;" % MoonShadow.HAND in a.mat.shader.code
+		draw.push_back([a.mi.cast_shadow, a.stand.cast_shadow, a.stand.layers, a.panes.cast_shadow, a.root.get_child_count(), mark, float(a.mat.get_shader_parameter("eased") if a.mat.get_shader_parameter("eased") != null else 0.0)]); a.root.free()
+	Gfx.fplus = was; An2Art._shader = null
+	check(AN2 + "its propeller turns into a disc when it is too fast to be seen; and it is drawn as the Vulcan is: a body that casts nothing, the light mesh that casts its shadow (on the computer the engine's own shadow, on the web in the layer the game's own shadow picture is taken from), its panes; the game's occlusion does not darken its corners twice",
+		disc == [false, true, 1.0, 1.0, true] and draw == [[GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, 1 << (MoonShadow.CASTER - 1), GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 4, true, 0.0], [GeometryInstance3D.SHADOW_CASTING_SETTING_ON, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 1 << (Gfx.STAND_IN - 1), GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 4, false, 0.6]], [disc, draw])
 	root.free()

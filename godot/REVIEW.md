@@ -78,7 +78,8 @@
     `tests/cloud.gd`(게임의 계정 코드), `tests/web_sound.js`·`web_myzak.js`·`web_touch.js`(빌드된 웹판), `server/test/`(계정 서버). 커서 여러 파일로 나뉩니다.
 20. **소리·음악·글꼴을 만드는 도구**: `tools/make_music.py`(스테이지 5), `tools/make_yard_music.py`(스테이지 1), `tools/make_realm_music.py`(종족 전투와 6-2), `tools/make_living_music.py`·`check_living_music.py`(5-3 거실의 「괘종시계 왈츠」를 만들고 소리 파일 그대로 검사, 1.90.0), `tools/make_village_music.py`·`check_village_music.py`(스테이지 2의 「문 두드리는 밤」, 1.94.0), `tools/make_savanna_music.py`·`check_savanna_music.py`(스테이지 3의 「사바나의 난감한 조련사」, 1.96.0), `tools/make_sounds.py`,
     `tools/render_sounds.js`, `tools/make_zombie_sounds.py`(스테이지 2 좀비의 신음·끙 소리·총알이 박히는 소리, 1.84.0), `tools/make_toy_font.py`(스테이지 5의 손글씨 글꼴) (소리를 만드는 법과 화면 소리의 목록은 `godot/AUDIO.md`, 1.74.0)
-21. **스테이지 최종장**: `vulcanart.gd`(최종장의 견인 발칸의 모습과 움직이는 부위, (다음 버전): 주인의 사진을 보고 눈으로 비율을 맞춘 모형, 메시 하나에 뼈 48개, 재질 36가지를 셰이더 하나로; 아직 스테이지에는 서 있지 않음; 메시와 그림은 `art/vulcan/`, 만드는 도구는 `tools/vulcan/`), `tests/vulcan_show.gd`(세워 놓고 찍어 보는 장면; 시험이 아님)
+21. **스테이지 최종장**: `vulcanart.gd`(최종장의 견인 발칸의 모습과 움직이는 부위, (다음 버전): 주인의 사진을 보고 눈으로 비율을 맞춘 모형, 메시 하나에 뼈 48개, 재질 36가지를 셰이더 하나로; 아직 스테이지에는 서 있지 않음; 메시와 그림은 `art/vulcan/`, 만드는 도구는 `tools/vulcan/`), `tests/vulcan_show.gd`(세워 놓고 찍어 보는 장면; 시험이 아님),
+    `an2art.gd`(최종장 1의 적 복엽기 AN-2의 모습과 움직이는 부위, (다음 버전): 주인의 그림과 사진에 맞춘 모형, 메시 하나에 뼈 30개, 겉면은 색 그림 없이 무늬·이음매·표식의 지도를 셰이더가 읽어 그 자리에서 그림; 아직 어느 스테이지에도 없음; 메시와 그림은 `art/an2/`, 만드는 도구는 `tools/an2/`), `tests/an2_show.gd`(땅에 세우거나 하늘에 띄워 찍어 보는 장면; 시험이 아님)
 
 ## 읽을 때 알아 둘 것
 

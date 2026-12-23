@@ -293,8 +293,8 @@ FAR = (0.0014, 0.0050, 0.0160)      # 멀리서 쓸 단계마다 어긋나도 �
 SHADE = 0.0030                               # 그림자만 만드는 가벼운 메시
 
 
-def slim(idx, co, at, wt, err, prune=True):
-    """err m 안에서 삼각형을 줄임."""
+def slim(idx, co, at, wt, err, prune=True, rims=False):
+    """err m 안에서 삼각형을 줄임. rims: 열린 가장자리의 점은 그대로 둠(판과 판의 사이가 벌어지지 않게)."""
     import meshoptimizer as mo
     from meshoptimizer.simplifier import lib
     # (이 묶음은 이 함수의 인자 꼴을 적어 두지 않아 큰 수가 깨짐: 여기서 적음)
@@ -303,7 +303,7 @@ def slim(idx, co, at, wt, err, prune=True):
     lib.meshopt_simplifyWithAttributes.restype = Z
     out = np.zeros(len(idx), np.uint32)
     ex = float(np.ptp(co, axis=0).max())
-    n = mo.simplify_with_attributes(out, idx, co, at, (np.asarray(wt) / ex).astype(np.float32), target_index_count=0, target_error=err, options=mo.SIMPLIFY_ERROR_ABSOLUTE | (mo.SIMPLIFY_PRUNE if prune else 0))
+    n = mo.simplify_with_attributes(out, idx, co, at, (np.asarray(wt) / ex).astype(np.float32), target_index_count=0, target_error=err, options=mo.SIMPLIFY_ERROR_ABSOLUTE | (mo.SIMPLIFY_PRUNE if prune else 0) | (mo.SIMPLIFY_LOCK_BORDER if rims else 0))
     return out[:n].copy()
 
 

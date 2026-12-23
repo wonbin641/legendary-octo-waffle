@@ -8,6 +8,7 @@ from numba import njit, prange
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 PARTS = ('carriage', 'turret', 'gun', 'sight', 'radar', 'labels')
+UNDER = (-0.60, -0.72)               # 이보다 아래로는 보지 않음(땅속에서 올려다보는 일은 없음). 나는 것은 (-2, -2)로 바꿔 씀
 
 
 def gather(parts=PARTS):
@@ -91,7 +92,7 @@ def orient(items, g):
     for d in sphere_dirs(40, 0.7):
         for j, sg in enumerate((1, -1)):
             w = np.nonzero((nn @ d) * sg > 0.05)[0]
-            if d[1] > -0.6 and len(w):
+            if d[1] > UNDER[0] and len(w):
                 h = np.asarray(s.run((m[w] + sg * nn[w] * 4e-4).astype(np.float32), np.tile(d, (len(w), 1)).astype(np.float32), query='OCCLUDED')) < 0
                 see[j] += np.bincount(pc[t[w[h]]], a[w[h]], minlength=n)
     bad |= open_ & (see[1] > see[0] * 1.5) & (see[1] > 0.002)
@@ -185,7 +186,7 @@ def _open_job(a):
     n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
     n /= np.maximum(np.linalg.norm(n, axis=1), 1e-20)[:, None]
     D = sphere_dirs(nr, seed)
-    D = D[D[:, 1] > -0.72]                 # 땅속에서 올려다보는 일은 없음
+    D = D[D[:, 1] > UNDER[1]]
     seen = np.zeros(len(idx), bool)
     W = np.array([[1 / 3, 1 / 3, 1 / 3], [0.8, 0.1, 0.1], [0.1, 0.8, 0.1], [0.1, 0.1, 0.8]])
     for w in W:
