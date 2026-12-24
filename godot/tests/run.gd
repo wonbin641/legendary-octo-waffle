@@ -22688,6 +22688,15 @@ func _ab_look() -> void:
 	Gfx.fplus = true; w._set_fog(fogc, float(S.density)); var pc: float = layer.call(); Gfx.fplus = was; w._set_fog(fogc, float(S.density))
 	check(AB + "its haze: the stage's fog layer lays it on the web; on the computer, where a layer reads the depth of an edge against the sky as a mile (a white line round every wing), the layer is off there and every solid thing further off than sixty metres mixes the same haze in itself",
 		is_equal_approx(web, float(S.density)) and web > 0.0 and pc == 0.0 and hazed >= 40 and bare.is_empty(), [web, pc, hazed, bare])
+	# what is seen only once something happens, made ready as the stage begins (a shader first met in the middle of the fight holds that frame up)
+	var early := r.warm(); var kinds := {}
+	for n in early:
+		if n is GeometryInstance3D and n.material_override is ShaderMaterial: kinds[(n.material_override as ShaderMaterial).shader] = true
+	for n in early: n.free()
+	var late := []
+	for q: Array in [["the 샛별-9's missile's fire", SaetbyolArt._flame], ["the Singung's", SingungArt._flame], ["the swarms", (r.crowds.dart.mi.material_override as ShaderMaterial).shader], ["the 샛별-9", r.spares.s9[0].mat.shader], ["the AN-2", r.spares.an2[0].mat.shader]]:
+		if q[1] == null or not kinds.has(q[1]): late.push_back(q[0])
+	check(AB + "nothing of the raid is drawn for the first time in the middle of the fight: the swarms, the AN-2, the big drones and the fires that a missile and the Singung's round fly on are all made ready, out of sight, as it begins", late.is_empty() and early.size() >= 20, [late, early.size()])
 	# the smoke and the flashes round you
 	var B: AirBoom = ab.boom; var gleams := []; var soft: String = B.mats[0].shader.code; var puffs := func() -> Array: return [int(B._i.soft), int(B._i.glow), int(B._i.clod)]
 	for less: bool in [true, false]: Store.settings.flashLess = less; B.step(0.01); gleams.push_back(B.mats.map(func(q: ShaderMaterial): return q.get_shader_parameter("gleam")))

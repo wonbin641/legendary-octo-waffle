@@ -112,7 +112,9 @@ func warm() -> Array:
 		if spares[k].is_empty(): continue
 		var r = spares[k][0]
 		for m: MeshInstance3D in [r.mi, r.stand, r.whirl] + ([r.panes] if k == "an2" else []): what.push_back([m.mesh, m, m.layers])
-	what.append_array([[SaetbyolArt.round_mesh(), spares.s9[0].mi, spares.s9[0].mi.layers], [SingungArt.round_mesh(), ab.crew.mi, ab.crew.mi.layers]]); out = RhinoArt.tiny(what)
+	what.append_array([[SaetbyolArt.round_mesh(), spares.s9[0].mi, spares.s9[0].mi.layers], [SingungArt.round_mesh(), ab.crew.mi, ab.crew.mi.layers]])
+	for r in [SaetbyolArt.missile(ab.G), SingungArt.missile(ab.G)]: what.push_back([r.flame.mesh, r.flame, r.flame.layers]); r.root.queue_free()     # (and the fire each flies on: lit only as one is let go, which held that frame up)
+	out = RhinoArt.tiny(what)
 	for k: String in crowds:      # (the swarms: one of each, too small to see)
 		var c: RaidArt.Crowd = crowds[k]; var mm := RaidArt.many(c.mm.mesh, 1, c.mm.use_custom_data); mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3.ZERO))
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = c.mi.material_override; mi.layers = c.mi.layers; mi.custom_aabb = AABB(Vector3.ONE * -3000.0, Vector3.ONE * 6000.0); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; out.push_back(mi)
