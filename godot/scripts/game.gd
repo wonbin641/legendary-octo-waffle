@@ -14,7 +14,7 @@ const STAGES := {
 	10: {"name": "은빛 경계림", "enemy": "elf", "goal": 61, "unit": "명", "label": "엘프", "intro": "서쪽 숲 경계에서 동쪽 끝 대마법사의 나선형 탑까지 · 지하 수로, 뿌리 길, 수관 다리 세 층 · 회복은 달샘에서 · 탑 꼭대기의 대마법사를 쓰러뜨리면 끝"},
 	11: {"name": "네 깃발 평원", "enemy": "realm", "goal": 0, "unit": "명", "label": "종족", "intro": "정사각형 평원의 네 모서리에 엘프·드워프·오크·악마의 상징 건물 · 고른 종족의 건물은 아군을, 나머지 셋은 적을 소환합니다 · 적 건물 셋과 남은 적을 모두 쓰러뜨리면 끝"},
 	17: {"name": "주방", "enemy": "toy", "goal": 100, "unit": "개", "label": "장난감", "intro": "부엌 전체가 싸움터 · 가스레인지 불판, 냉장고 꼭대기, 아일랜드 식탁 밑 굴, 싱크대 · 로봇 청소기가 바닥을 돎 · 불과 물로 싸우는 방: 찍찍이 과일 28, 사탕통 병정 16, 한글 자석 8, 설거지 비행접시 10, 달걀 기사 8, 젤리 곰 8, 후추통 8, 얼음 펭귄 10, 물 먹는 새 3, 그리고 식탁 위에서 잠든 압력밥솥 대왕"},   # (5-1, 1.87.0: the owner's guide; 1.101.0: its own ten kinds)
-	19: {"name": "욕실", "enemy": "toy", "goal": 100, "unit": "개", "label": "장난감", "intro": "욕실 전체가 싸움터 · 세면대와 거울 선반, 샤워 부스와 타일 벤치, 김 오르는 욕조, 변기 벽과 세탁기 · 고무 오리 보트가 욕조를 돎 · 플라스틱 군인 44, 액션 피규어 26, 태엽·RC 유닛 16, 조립 블록 피규어 14"},   # (5-3, 1.89.0: the owner's guide)
+	19: {"name": "욕실", "enemy": "toy", "goal": 1, "unit": "명", "label": "보스", "intro": "보스 전격의 거인 · 두 팔, 두 다리, 몸통, 머리에 저마다 체력이 있음 · 몸통을 노리면 두 팔을 X자로 막음 · 팔은 절반이 깎이면 팔꿈치 아래가, 다리는 무릎 아래가 사라짐 · 몸통이나 머리의 체력을 다 깎으면 끝"},   # ((다음 버전), the owner's boss; its hundred toys till then; 5-3, 1.89.0: the owner's guide)
 	20: {"name": "거실", "enemy": "toy", "goal": 100, "unit": "개", "label": "장난감", "intro": "거실 전체가 싸움터 · 해 질 녘, 괘종시계의 왈츠에 맞춰 집안의 추억이 깨어납니다 · 오뚝이 10, 깜짝 상자 8, 배틀 팽이 14, 종이학 24, 호두까기 인형 18, 꼭두각시 곡예사 8, 오르골 발레리나 5, 비눗방울 개구리 12, 그리고 일곱 시에 깨어나는 마트료시카 대모"},   # (5-3, 1.90.0: the owner's guide)
 	12: {"name": "오크", "enemy": "orc", "goal": 0, "unit": "명", "label": "오크", "intro": "준비 중"},
 	13: {"name": "타락한 마탑의 진격로", "enemy": "demon", "goal": 0, "unit": "명", "label": "악마", "intro": "숲속 캠프 → 무너진 외성문의 경비병 → 용암 칼데라 위 사슬 다리의 정예병 → 탑 안 나선 계단의 중간 수호자 → 꼭대기 심연의 제단 · 심연의 대군주 바알을 쓰러뜨리면 끝"},
@@ -32,6 +32,7 @@ const BOSS := {
 	15: {"type": "mite", "name": "응애", "josa": "가", "scale": 1.0, "hp": 27000, "dmgMul": 1.0},   # (4-3: in the ship's main hall, 1.39.0; three times its health since 1.40.0, the owner's)
 	5: {"type": "thug", "name": "무장 두목", "josa": "이", "scale": 1.4, "hp": 2600, "dmgMul": 1.0, "kit": "lmg"},
 	10: {"type": "archmage", "name": "대마법사", "josa": "가", "scale": 1.0, "hp": 6500, "dmgMul": 1.0},   # (stood by ElfWood on top of its tower)
+	19: {"type": "giant", "name": "전격의 거인", "josa": "이", "scale": 1.0, "hp": 12000, "dmgMul": 1.0},   # (5-2, (다음 버전), the owner's: his arms, his legs, his body and his head each with its own health, GiantBoss)
 	16: {"type": "inquisitor", "name": "심연의 고문관", "josa": "이", "scale": 1.0, "hp": 8000, "dmgMul": 1.0},   # (stood by Caldera on the north gallery)
 }
 
@@ -204,6 +205,7 @@ func begin(stage_: int) -> void:
 		else: tiny.append_array(ZebraArt.warm(e.art) if e.type == "zebra" else RhinoArt.warm(e.art))
 	if enemies.list.any(func(e: Enemies.Foe) -> bool: return Blood.of(e)):   # (1.99.0: and their blood, not at the first shot)
 		var b := fx.blood_ready(enemies); b.stage(world.lab != null, Safari.WATER if world.safari != null else null); tiny.append_array(b.warm())
+	tiny.append_array(GiantBoss.warm())   # (5-2's giant: his ash, his lightning's marks, the water, (다음 버전))
 	if not tiny.is_empty(): fx.unseen(tiny)
 	if world.village != null: world.village.drop_ghosts()   # (stage 2: the crates out in the village only kept the zombies where the browser game puts them)
 	if stage == Store.ST_ARMED:
@@ -211,6 +213,7 @@ func begin(stage_: int) -> void:
 		if c != null: set_drop(c)
 	var B: Dictionary = BOSS.get(stage, {})
 	boss_msg = ("보스 " + B.name + B.josa + (" 10번 우리에 있습니다" if world.lab != null else (" 탑 꼭대기 천문대에 있습니다" if world.wood != null else (" 메인홀에 있습니다" if world.ship != null else (" 북쪽 감시 회랑에서 내려다봅니다" if world.altar != null else " 어딘가에 있습니다")))) + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(boss_pay(B)))) if not B.is_empty() else ""
+	if B.get("type", "") == "giant": boss_msg = "보스 " + B.name + B.josa + " 기다리고 있습니다" + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(boss_pay(B)))   # (5-2, (다음 버전))
 	if B.get("type", "") == "mite": boss_msg = "보스 " + B.name + B.josa + " 메인홀에 있습니다"   # (4-3: what comes of finishing 응애 is not told before, the owner's, 1.41.0)
 	if Store.ship(stage) == "bridge":   # 4-2: the queen bee is what the stage is about (paying as a commander does: ten times a robot)
 		var bee: Dictionary = Robots.ROBOTS.gdrone; boss_msg = str(bee.name) + "이 운전실에 있습니다" + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(int(bee.get("money", 1000)) * 10 * Store.PAY))
@@ -261,6 +264,7 @@ func open_spot(x: float, z: float, level := NAN):
 ## to the nearest open floor seen level from up there, as the browser game's (1.76.1, the bug notes' 1). Anywhere else a boss up high
 ## was fought up there (6-1's tower top, 6-B's gallery over the lava): its chest stays where it fell
 func chest_spot(e: Enemies.Foe) -> Vector3:
+	if e.k.has("chest_at"): return e.k.chest_at   # (5-2's giant, (다음 버전): out before him, on your side, not under what falls of him)
 	var at := Vector3(e.pos.x, 0.0 if e.kong else e.pos.y, e.pos.z)
 	if world.ship == null: return at
 	var gy := Phys.ground_at(at.x, at.y + 0.6, at.z, 0.6)

@@ -23,14 +23,17 @@ extends Node
 # doors and key lie past where the bot falls (about 14 s in, at the start passage), so stage 4 counts its kills only. 5-1's
 # kitchen (17; its own ten kinds, 1.101.0, as hard as the old room's toys were there: the owner's "어" to "주방을 예전만큼
 # 어렵게 올릴까요?"): over ten seeds (7017 to 7026) the bot killed 9 to 21 (10 on its own, 7017) before it fell, 24 to 46 s in:
-# 4 at least. (With the old room's toys, 1.99.1, 4 to 16 before it fell, 16 to 47 s in.) 5-2's bathroom (19, 1.89.0; 5-3 till the yard, 18, went in 1.92.0): over ten seeds (7019 to 7028) it killed 6 to 11 (7 on its own, 7019) before it fell, 16 to 34 s in:
-# 3 at least. 5-3's living room (20, 1.90.0; 5-4 till 1.92.0): over ten seeds (7020 to 7029) it never fell in its 80 s. Its toys strike up
+# 4 at least. (With the old room's toys, 1.99.1, 4 to 16 before it fell, 16 to 47 s in.) 5-2's bathroom (19, 1.89.0; 5-3 till the yard, 18, went in 1.92.0)
+# is the giant of lightning's alone ((다음 버전)): a bot that shoots at the middle of him and steps out of nothing does not bring
+# him down (tests/giant_bots.tscn plays those who can): over ten seeds (7019 to 7028) it fell 34 to 47 s in, 6,000 to 8,700
+# of his 47,000 off him by then. So no kill is asked of it, but that he has crossed his arms before him and is 3,000 down.
+# 5-3's living room (20, 1.90.0; 5-4 till 1.92.0): over ten seeds (7020 to 7029) it never fell in its 80 s. Its toys strike up
 # close, on a beat, after a warning of at least 0.75 bar, and it fights from as far as 26 m, side-stepping every 1.4 s: it
 # lost 0 to 56 of its 1000 (three of the ten were never touched). It emptied the blaster's 270 darts into the bodies (about
 # 29 hits a kill: a body is the wrong answer on purpose, the weak parts are what a person learns) and killed 6 to 8 (7 on
 # its own, 7020): 3 at least
-const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 3: 3, 7: 4, 8: 6, 4: 2, 9: 1, 10: 7, 16: 4, 17: 4, 19: 3, 20: 3}
-const MOMENTS := {2: ["infected", "antidote"], 3: ["cage"], 7: ["stampede"], 8: ["cage"]}
+const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 3: 3, 7: 4, 8: 6, 4: 2, 9: 1, 10: 7, 16: 4, 17: 4, 19: 0, 20: 3}
+const MOMENTS := {2: ["infected", "antidote"], 3: ["cage"], 7: ["stampede"], 8: ["cage"], 19: ["guard", "3000 off him"]}
 const SECONDS := {8: 200.0}   # 3-2 lets its animals out one at a time, the first ones tame: it takes longer to be bitten
 const SECONDS_ELSE := 80.0
 const DT := 1.0 / 30.0
@@ -512,6 +515,11 @@ func _note_moments(st: int, m: Dictionary) -> void:
 	if g.inject_on: m["antidote"] = true
 	if g.infected or g.poison_t > 0.0: m["infected"] = true
 	if g.tm != null: m["match"] = true
+	if GiantBoss.me != null:   # (5-2, (다음 버전): he has crossed his arms before his body; so much of his six healths is gone)
+		var b := GiantBoss.me; var off_ := 0.0
+		for i in 6: off_ += b.full[i] - b.hp[i]
+		if b.stats.has("guards"): m["guard"] = true
+		if off_ >= 3000.0: m["3000 off him"] = true
 
 ## stage 5's spray-can flamethrower (key 9) in hand: drawn, and no other toy gun (it once stopped the gun's posing every
 ## frame on a missing table entry, and the dart pistol stayed in your hands)
@@ -1082,8 +1090,8 @@ func _law_run() -> void:
 		turned == ["×4.0", "×5.0", "×4.0", "×5.0", "×4.0", "rifle"] and behind == [true, true, false, false, true, true] and after == before and other == "pistol" and G.cur == "rifle" and deep == ["×3,000", true, "paused", before], [turned, behind, after, other, G.cur, deep])
 
 ## 5-2 from the 메인메뉴 as a player goes there ((다음 버전)): the film of the giant of lightning comes first; the key that sent you out, pressed
-## again at once, leaves it on; a key after that, a click or the menu ends it, and the bathroom is as it is without it: lit, its
-## hundred toys in sight, in the same places, and fighting
+## again at once, leaves it on; a key after that, a click or the menu ends it, and the bathroom is as it is without it: lit, he
+## in sight, where he always stands, and the fight on
 func _giant_film() -> void:
 	Store.save.cleared = [9, 17]; Store.fix_save(); main.to_menu(); var ui = main.ui; var world: World = main.world
 	var sight := func() -> Array: var e := world.env; return [world.group.visible, world.dome.visible, main.enemies.visible, main.cut.film == null, snappedf(e.tonemap_exposure, 0.001), snappedf(world.moon.light_energy, 0.001), snappedf(world.fill.light_energy, 0.001), world.fill.visible, e.adjustment_enabled, main.enemies.list.size()]
@@ -1098,7 +1106,15 @@ func _giant_film() -> void:
 	main.to_menu(); out.call(); go.call(6.0); _fire(true); _fire(false); after.push_back(main.state); after.push_back(sight.call() == plain)
 	main.to_menu(); out.call(); go.call(20.0); var in_room: bool = main.cut.film.room.root.visible; main.to_menu(); var gone := [in_room, main.state, main.cut.active(), main.cut.film == null, world.group.visible, world.dome.visible]
 	main.command("start 17"); var kitchen := [main.state, main.cut.film == null, RoomArt.map]
-	check("5-2 from the 메인메뉴 begins with the film of the giant of lightning, in the game itself: the press that sent you out, made again at once, leaves it on; a key later, or a click, ends it, and the fight begins as it does without it: the bathroom lit and in sight, its hundred toys where they always stand, moving; left for the 메인메뉴 half way nothing of it stays, and the next stage has its own room",
-		begun == ["cutscene", "giant", true] and kept == "cutscene" and midway == [true, "거인은 장난감 방을 만들고, 그 안에서 혼자 놀았습니다", false] and same and there and after == ["playing", "", "playing", 100, true, "playing", true] and plain.slice(0, 4) == [true, true, true, true] and plain[9] == 100
+	check("5-2 from the 메인메뉴 begins with the film of the giant of lightning, in the game itself: the press that sent you out, made again at once, leaves it on; a key later, or a click, ends it, and the fight begins as it does without it: the bathroom lit and in sight, the giant alone in it where he always stands, breathing; left for the 메인메뉴 half way nothing of it stays, and the next stage has its own room",
+		begun == ["cutscene", "giant", true] and kept == "cutscene" and midway == [true, "거인은 장난감 방을 만들고, 그 안에서 혼자 놀았습니다", false] and same and there and after == ["playing", "", "playing", 1, true, "playing", true] and plain.slice(0, 4) == [true, true, true, true] and plain[9] == 1 and stood == [["giant", Vector3(4, 0, 8)]]
 		and gone == [true, "menu", false, true, true, true] and kitchen == ["playing", true, "kitchen"], [begun, kept, midway, same, there, after, gone, kitchen, plain])
+	# ---- the fight's own song (GiantSong), a frame at a time as Main._process has it
+	var hear := func(sec: float) -> Array:
+		for i in roundi(sec / DT): GiantSong.follow(main, DT); if main.state == "playing": main.tick(DT)
+		return [GiantSong.me != null and GiantSong.me.playing, snappedf(db_to_linear(GiantSong.me.volume_db) / (GiantSong.GAIN * Music.volume * Snd.volume), 0.01) if GiantSong.me != null else 0.0, main.music_ctx(DT).is_empty()]
+	var tune := {"the kitchen": hear.call(0.2)}; main.to_menu(); main.command("start 19"); tune["you jump"] = hear.call(0.6); _tap(KEY_ESCAPE); tune["paused"] = hear.call(0.2); _tap(KEY_ESCAPE)
+	tune["on"] = hear.call(0.2); GiantBoss.me.dead = true; tune["he has fallen"] = hear.call(1.6); GiantBoss.me.dead = false; tune["again"] = hear.call(0.6); main.to_menu(); tune["the menu"] = hear.call(1.6)
+	check("5-2's fight has a song of its own ((다음 버전), GiantSong): from your jump, held low while you are paused, gone in a second and a half once he has fallen or you have left; the stage's other music keeps still for it, and no other stage has it",
+		tune == {"the kitchen": [false, 0.0, false], "you jump": [true, 1.0, true], "paused": [true, 0.4, true], "on": [true, 1.0, true], "he has fallen": [false, 0.0, true], "again": [true, 1.0, true], "the menu": [false, 0.0, true]}, tune)   # (the 메인메뉴 has no music at all)
 	main.command("menu")

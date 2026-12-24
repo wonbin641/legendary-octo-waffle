@@ -9,7 +9,7 @@ const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵�
 	2: "불타는 오두막 마을 · 좀비 100마리 · 체력 없이 감염과 중독만 · 해독약 상자는 오두막 안에만", 7: "넓은 사파리 · 5분 뒤 동물 93마리가 가운데 감시탑으로 습격 · 탑 체력 10,000", 8: "우리를 하나씩 · 앞 우리 동물을 다 잡아야 원숭이 박사가 다음 우리를 엶 · 모든 우리 방탄유리",
 	9: "아이 방 전체가 싸움터 · 장난감 100개 · 플라스틱 군인, 액션 피규어, 태엽·RC 유닛, 조립 블록 피규어",
 	17: "부엌 전체가 싸움터 · 장난감 100개 · 가스레인지 불판, 냉장고 꼭대기, 아일랜드 식탁 밑 굴, 싱크대 · 바닥을 도는 로봇 청소기 · 토스터 발사대",
-	19: "욕실 전체가 싸움터 · 장난감 100개 · 거울 선반의 저격수, 세면대 밑 굴, 샤워 부스와 타일 벤치, 김 오르는 욕조 · 욕조를 도는 고무 오리 보트 · 비누 펌프와 배수구 물줄기 발판",
+	19: "보스 전격의 거인 · 두 팔, 두 다리, 몸통, 머리의 체력이 따로 · 몸통을 쏘면 두 팔을 X자로 막음 · 팔다리는 절반이 깎이면 사라짐 · 바닥에 퍼지는 전격은 뛰어넘고, 물에 전기가 흐르면 스펀지나 높은 곳으로",
 	20: "거실 전체가 싸움터 · 장난감 100개 · 처음 보는 적 아홉 · 벽난로와 괘종시계, 책장의 책 계단, 소파 뒤 · 샹들리에를 도는 장난감 비행선 · 꼬마전구 줄과 풀무 발판 · 모든 공격은 왈츠의 박자에 떨어집니다",
 	3: "우리 10개가 차례로 열리는 연구소 · 얼룩말·기린·코끼리를 타고 싸움 · 보스 고릴라는 방탄유리 우리에",
 	4: "우주선 에어록과 ┌자로 꺾인 복도 · 로봇 100대: CCTV 포탑, 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자·회복 물약 없음 · 복도 끝 운전실 문 앞까지 가면 클리어(경비 로봇 넷이 지킴), 로봇을 모두 처치해도 클리어 · 문 너머가 운전실(4-2)",
@@ -2972,7 +2972,7 @@ func open_brief(stage: int) -> void:
 	sel = stage; game.begin(stage); tac.setup(stage); back_stack.clear(); show_screen("brief"); _legend(br_leg_h, br_leg_v, false)
 	br_code.text = "스테이지 " + Store.STAGE_TAG[stage]; br_title.text = Game.STAGES[stage].name + (" · " + ToyMatch.SHORT[game.tm.key] if game.tm != null else (" · " + game.rm.mode.mode_name() if game.rm != null else ""))
 	if game.rm != null and game.rm.key == "plain": br_title.text = Game.STAGES[stage].name + " · " + str(Races.R[Realm.picked_race()].name) + "로 출전"
-	br_note.text = Game.STAGES[stage].intro + (("\n동물 %d마리 · 감시탑 체력 10,000" % game.goal if stage == 7 else ("\n" + game.boss_msg if Store.ship(stage) == "bridge" else ("\n적 %d%s" % [game.goal, Game.STAGES[stage].unit] if game.boss == null else "\n" + game.boss_msg + "\n적 %d · 보스 1" % (game.goal - 1)))) if game.goal > 0 else "")   # (4-2: the gold bee alone)
+	br_note.text = Game.STAGES[stage].intro + (("\n동물 %d마리 · 감시탑 체력 10,000" % game.goal if stage == 7 else ("\n" + game.boss_msg if Store.ship(stage) == "bridge" else ("\n적 %d%s" % [game.goal, Game.STAGES[stage].unit] if game.boss == null else "\n" + game.boss_msg + ("\n적 %d · 보스 1" % (game.goal - 1) if game.goal > 1 else "")))) if game.goal > 0 else "")   # (4-2: the gold bee alone)
 	if game.tm != null: br_note.text = game.tm.mode.brief() + ("\n이미 이긴 모드라 다시 하기 보상은 없습니다" if game.replay else "\n첫 승리 보너스 " + Store.won(game.tm.mode.bonus()))
 	if game.team_rm() != null: br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + ("\n이미 이긴 모드라 다시 하기 보상은 없습니다" if game.replay else "\n첫 승리 보너스 " + Store.won(game.rm.mode.bonus()))
 	elif game.lone(): br_note.text += "\n" + "\n".join(PackedStringArray(game.rm.mode.brief()))   # (on your own: the stage as it was, fought as your people)

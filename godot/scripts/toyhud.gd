@@ -45,6 +45,7 @@ var boss_hold := 0.0; var boss_from := 1.0
 var boss_found := false    # the fourth shell: the real one hit once
 var boss_crack := 0.0      # a shell just broken: its gold flash, fading
 var king := KingBar.new()  # 5-1's, in the same place (1.101.0): the pressure cooker's health and gauge; boss_v and boss_up are its coming and going too
+var giant := GiantBar.new()  # 5-2's, there as well ((다음 버전)): the giant of lightning's six healths
 
 const CELLS := 10
 const LOW := 20.0          # per cent: from here down the cells are red and blink, and the sticker is on
@@ -55,7 +56,7 @@ const DROPS := 26          # drops on the glass at once
 
 func reset() -> void:
 	boards.clear(); stickers.clear(); sigs.clear(); tray_gun = ""; tray_mag = -1; tray_kick = 0.0; dial_full = 0.0; ringing = false; _rang = false; drops.clear(); wet_t = 0.0
-	boss_v = 0.0; boss_up = false; boss_t = 0.0; boss_lit = 0; boss_woke = false; boss_shell = -1; boss_hp = 1.0; boss_ghost = 1.0; boss_hold = 0.0; boss_from = 1.0; boss_found = false; boss_crack = 0.0; king.reset()
+	boss_v = 0.0; boss_up = false; boss_t = 0.0; boss_lit = 0; boss_woke = false; boss_shell = -1; boss_hp = 1.0; boss_ghost = 1.0; boss_hold = 0.0; boss_from = 1.0; boss_found = false; boss_crack = 0.0; king.reset(); giant.reset()
 	if hud != null and hud.is_toy(): K.sheet(); plan_tex(_which())   # (the toy room is starting: its pictures made now, not in the fight)
 
 # ---------------- what there is to show ----------------
@@ -137,6 +138,10 @@ static func layout(s: Vector2, touch: bool, ins: Array = NONE) -> Dictionary:
 	var o: Vector2 = L.top; var q := float(L.top_k); var bw := BOSS_W
 	if touch and s.y <= 340.0: bw = clampf(2.0 * (s.x - float(ins[2]) - LOW_COLUMN - BOSS_CLEAR - o.x) / q, BOSS_MIN_W, BOSS_W)   # (a low phone's third column of round buttons)
 	L.boss_w = bw; L.boss = Rect2(o + Vector2(-bw / 2.0, BOSS_Y) * q, Vector2(bw, BOSS_H) * q)
+	L.giant_low = o.y + (BOSS_Y + GiantBar.TALL) * q > s.y / 2.0 - 40.0   # (5-2's, (다음 버전): in the same place and nearly twice as tall, but on a phone too low for that)
+	var gw := bw
+	if touch and not L.giant_low and o.y + (BOSS_Y + GiantBar.TALL) * q > s.y - float(ins[3]) - SIDE_COLUMN.y: gw = clampf(2.0 * (s.x - float(ins[2]) - SIDE_COLUMN.x - BOSS_CLEAR - o.x) / q, BOSS_MIN_W, bw)   # (as low as the top of the third column of round buttons: a 780 x 360 phone with a camera hole on the right)
+	L.giant_w = gw; L.giant = Rect2(o + Vector2(-gw / 2.0, BOSS_Y) * q, Vector2(gw, GiantBar.LOW if L.giant_low else GiantBar.TALL) * q); L.giant_man = Rect2(o + GiantBar.MAN_BOX.position * q, GiantBar.MAN_BOX.size * q)
 	L.beat = Rect2(o + BEAT_BOX.position * q, BEAT_BOX.size * q)
 	return L
 
@@ -214,7 +219,7 @@ func show(on: bool) -> void:
 	for k in ["glass", "map", "top", "feed", "battery", "tray", "over"]:
 		if nodes.has(k) and (nodes[k] as Control).visible != on: (nodes[k] as Control).visible = on
 	if not on:
-		for k in ["boss", "beat", "king"]:
+		for k in ["boss", "beat", "king", "giant"]:
 			if nodes.has(k): (nodes[k] as Control).visible = false
 
 ## 5-3's two pieces, made the first time the living room is played (not before: the other rooms' screens are as they were):
@@ -230,6 +235,12 @@ func _kitchen_nodes() -> void:
 	if nodes.has("king"): return
 	var top: Control = nodes.top; var parent := top.get_parent()
 	_node("king", parent, func(n: Control) -> void: king.draw(n, _layout(), calm(), hud.flash_k)); parent.move_child(nodes.king, top.get_index())
+
+## 5-2's own, made the first time its fight is played ((다음 버전)): the giant's bar, under the top group as the others
+func _bath_nodes() -> void:
+	if nodes.has("giant"): return
+	var top: Control = nodes.top; var parent := top.get_parent()
+	_node("giant", parent, func(n: Control) -> void: giant.draw(n, _layout(), hud.flash_k)); parent.move_child(nodes.giant, top.get_index())
 
 ## a piece is drawn again when what it shows is no longer what it showed
 func _mark(name: String, sig) -> void:
@@ -287,6 +298,13 @@ func _sync() -> void:
 		var kn: Control = nodes.king; var tk2 := float(L.top_k); kn.visible = kt and boss_v > 0.0
 		kn.position = L.top + Vector2(0.0, boss_slide()) * tk2; kn.scale = Vector2.ONE * tk2; kn.modulate.a = boss_alpha()
 		if kn.visible: _mark("king", king.sig(L, calm()))
+	# (5-2) the giant's, the same way ((다음 버전))
+	var bt := _which() == "bathroom"
+	if bt: _bath_nodes()
+	if nodes.has("giant"):
+		var gn: Control = nodes.giant; var tk3 := float(L.top_k); gn.visible = bt and boss_v > 0.0
+		gn.position = L.top + Vector2(0.0, boss_slide() * GiantBar.UP) * tk3; gn.scale = Vector2.ONE * tk3; gn.modulate.a = boss_alpha()
+		if gn.visible: _mark("giant", giant.sig(L))
 
 # ---------------- drawing ----------------
 ## the sway of a piece stuck on the glass: a fraction of a degree, each piece in its own time
@@ -606,6 +624,7 @@ const IN_TIME := 0.25         # it slides down from under the top group with a s
 const LOW_COLUMN := 230.0
 const BOSS_CLEAR := 8.0
 const BOSS_MIN_W := 160.0
+const SIDE_COLUMN := Vector2(252.0, 228.0)   # (that column on the phones not so low: how far in from the right it begins, how far up from the bottom its top is; 5-2's plate, (다음 버전))
 const FILL_GAP := 0.03        # come in, its segments light one by one this far apart, each with a tick
 const HIDE_UP := 76.0         # up this far it is behind the top group (its bottom at the boards' bottom)
 const CRIMSON := Color("c0242c"); const GILT := Color("e0b040"); const BRASS := Color("c8a050")
@@ -634,6 +653,7 @@ func boss_now() -> Dictionary:
 ## lost (white, held GHOST_HOLD, then drained), a shell broken (a gold flash on the world's own break sound: none of its own)
 func _boss_tick(dt: float) -> void:
 	if _which() == "kitchen": _king_tick(dt); return
+	if _which() == "bathroom": _giant_tick(dt); return
 	var B := boss_now(); var g: Game = m.game
 	if B.has("dead") and boss_shell >= 0 and boss_shell < KsMatryoshka.SHELLS.size(): boss_shell = KsMatryoshka.SHELLS.size(); boss_crack = 1.0   # (broken: all of it cracked as it goes up)
 	boss_up = B.has("shell") and not g.ended and hud.banner_a <= 0.0
@@ -657,6 +677,11 @@ func _boss_tick(dt: float) -> void:
 ## 5-1's king: in once he is up and his name's card is gone, away while a banner shows and when he is done
 func _king_tick(dt: float) -> void:
 	king.tick(KkCooker.boss_ctx(), dt); boss_up = king.on and not m.game.ended and hud.banner_a <= 0.0
+	boss_v = move_toward(boss_v, 1.0 if boss_up else 0.0, dt / IN_TIME)
+
+## 5-2's giant: in as he roars at you, away while a banner shows and when he has fallen ((다음 버전))
+func _giant_tick(dt: float) -> void:
+	giant.tick(GiantBoss.bar_ctx(), dt); boss_up = giant.on and not m.game.ended and hud.banner_a <= 0.0
 	boss_v = move_toward(boss_v, 1.0 if boss_up else 0.0, dt / IN_TIME)
 
 ## 움직임 줄이기 (motionLess): no swing, no pulse, no overshoot
@@ -757,6 +782,7 @@ func draw_beat(ci, a := 1.0) -> void:
 func boss(ci, s: Vector2, touch: bool) -> void:
 	_size = s; _touch = touch
 	if boss_v > 0.0 and _which() == "kitchen": var L5 := _layout(); _at(ci, L5.top + Vector2(0.0, boss_slide()) * float(L5.top_k), 0.0, float(L5.top_k)); K.hold = true; king.draw(ci, L5, calm(), hud.flash_k if hud != null else 1.0, boss_alpha()); K.flush(ci); K.at(ci, Transform2D.IDENTITY)
+	if boss_v > 0.0 and _which() == "bathroom": var L2 := _layout(); _at(ci, L2.top + Vector2(0.0, boss_slide() * GiantBar.UP) * float(L2.top_k), 0.0, float(L2.top_k)); K.hold = true; giant.draw(ci, L2, hud.flash_k if hud != null else 1.0, boss_alpha()); K.flush(ci); K.at(ci, Transform2D.IDENTITY)
 	if boss_v <= 0.0 or _which() != "living": return
 	var L := _layout(); var tk := float(L.top_k)
 	_at(ci, L.top + Vector2(0.0, boss_slide()) * tk, 0.0, tk); K.hold = true; draw_boss(ci, boss_alpha()); K.flush(ci); K.at(ci, Transform2D.IDENTITY)
@@ -851,7 +877,7 @@ func draw_map(ci, S: float, touch: bool) -> void:
 	if g.tm != null: g.tm.mode.tac(ci, X, Z, k, u, true)   # the mode's own marks: bases, the track, batteries
 	var pr := maxf(2.2, 3.0 * u)
 	for e: Enemies.Foe in m.enemies.list:   # theirs: red pins (a soldier keeping still under his camouflage, fainter; a team mode's robot, a bigger pin)
-		if e.alive: K.pin(ci, Vector2(X.call(e.pos.x), Z.call(e.pos.z)), pr * (1.35 if e.type == "rc" and e.k.has("team") else 1.0), K.RED, 0.45 if (e.toy and m.enemies.toys != null and m.enemies.toys.camo(e)) else 1.0)
+		if e.alive: K.pin(ci, Vector2(X.call(e.pos.x), Z.call(e.pos.z)), pr * (2.0 if e.giant else 1.35 if e.type == "rc" and e.k.has("team") else 1.0), K.RED, 0.45 if (e.toy and m.enemies.toys != null and m.enemies.toys.camo(e)) else 1.0)
 	if g.tm != null:
 		for a in g.tm.allies:   # ours: blue pins (a robot's bigger)
 			if a.alive and not bool(a.k.get("gone", false)): K.pin(ci, Vector2(X.call(a.pos.x), Z.call(a.pos.z)), pr * (1.35 if a.type == "rc" else 1.0), K.US)

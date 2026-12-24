@@ -51,13 +51,15 @@ const TOYS := {
 	"icepenguin": {"name": "얼음 펭귄", "hp": 110, "speed": 4.0, "r": 0.5, "h": 1.3, "money": 700, "sight": 46.0},
 	"dipbird": {"name": "물 먹는 새", "hp": 520, "speed": 0.0, "r": 1.0, "h": 4.4, "money": 3000, "sight": 46.0, "mass": 6.0},
 	"cooker": {"name": "압력밥솥 대왕", "hp": 3600, "speed": 2.4, "r": 2.7, "h": 6.0, "money": 1500, "sight": 18.0, "mid": true, "mass": 20.0},
+	# ((다음 버전), the owner's) 5-2's bathroom's one: the giant of lightning, its boss (GiantBoss, scripts/giant/; his six healths are GiantBoss.HP)
+	"giant": {"name": "전격의 거인", "hp": 12000, "speed": 6.0, "r": 4.0, "h": 43.4, "money": 6000, "sight": 200.0, "mass": 900.0},
 }
 const FEET := {"soldier": [-0.4, 0.4, -0.2, 0.52], "figure": [-0.42, 0.42, -0.3, 0.52], "rc": [-0.56, 0.56, -0.66, 0.66], "brick": [-0.42, 0.42, -0.22, 0.5],
 	"tumbler": [-1.1, 1.1, -1.1, 1.1], "jackbox": [-1.2, 1.2, -1.2, 1.2], "spintop": [-0.3, 0.3, -0.3, 0.3], "origami": [-0.2, 0.2, -0.2, 0.2],
 	"nutcracker": [-0.55, 0.55, -0.4, 0.6], "marionette": [-0.3, 0.3, -0.3, 0.3], "ballerina": [-1.4, 1.4, -1.0, 1.0],
 	"bubblefrog": [-0.8, 0.8, -1.1, 1.1], "matryoshka": [-3.0, 3.0, -3.0, 3.0],
 	"fruit": [-0.5, 0.5, -0.5, 0.5], "candybox": [-0.42, 0.42, -0.34, 0.5], "hangul": [-0.3, 0.3, -0.3, 0.3], "mugsaucer": [-0.4, 0.4, -0.4, 0.4], "panegg": [-0.6, 0.6, -0.5, 0.9],
-	"gummy": [-0.8, 0.8, -0.6, 0.7], "pepper": [-0.55, 0.55, -0.55, 0.55], "icepenguin": [-0.45, 0.45, -0.4, 0.5], "dipbird": [-1.0, 1.0, -0.8, 1.2], "cooker": [-2.5, 2.5, -2.5, 3.0]}   # (the king's in front past the gauge on its belly: right up against it your eye was in the gauge)
+	"gummy": [-0.8, 0.8, -0.6, 0.7], "pepper": [-0.55, 0.55, -0.55, 0.55], "icepenguin": [-0.45, 0.45, -0.4, 0.5], "dipbird": [-1.0, 1.0, -0.8, 1.2], "cooker": [-2.5, 2.5, -2.5, 3.0], "giant": [-4.0, 4.0, -4.0, 4.0]}   # (the king's in front past the gauge on its belly: right up against it your eye was in the gauge)
 const CAMO_AFTER := 2.0      # seconds a soldier must keep still before it fades
 const CAMO_ALPHA := 0.0       # ...out of sight for a second, back for a second, while it keeps still
 const CAMO_BLINK := 1.0
@@ -134,6 +136,7 @@ func clear() -> void:
 	bricks.clear(); walls.clear(); brk.clear(); arng.seed = 1044; brng.seed = 1064
 	LivingFoes.clear()   # (1.90.0: the living room's shots, flocks, squads and traps)
 	KitchenFoes.clear()   # (1.101.0: the kitchen's shots, clouds, ice and words)
+	GiantBoss.clear()   # ((다음 버전): the giant, his lightning, the water on the floor)
 
 # ---- the parts a hit can knock off: each body is made with or without them (a mesh for each, made once) ----
 # (a plastic soldier is ToyArt's: scripts/toyart.gd)
@@ -160,6 +163,7 @@ static func side_of(opts: Dictionary) -> Dictionary:
 func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 	if LivingFoes.owns(type): LivingFoes.build(self, e, type, opts); return   # (1.90.0: the living room's nine)
 	if KitchenFoes.owns(type): KitchenFoes.build(self, e, type, opts); return   # (1.101.0: the kitchen's ten)
+	if GiantBoss.owns(type): GiantBoss.build(self, e, opts); return   # ((다음 버전): the giant of lightning)
 	e.toy = true; e.g = Node3D.new(); e.g.rotation_order = EULER_ORDER_YXZ; en.add_child(e.g)
 	var role: String = opts.get("role", "")
 	e.k = {"role": role, "still": 0.0, "reveal": 0.0, "post": Vector3.ZERO, "move_t": 0.0, "jumps": 0, "glide": false, "v": 0.0, "heading": 0.0, "quiet": 9.0, "shed": 0, "wall_cd": rnd(4, 9), "climb": false, "back_t": 0.0}
@@ -199,7 +203,7 @@ func _spots(SR: World.Rng, placed: Array) -> Callable:
 ## a hundred toys about the room, each kind where it fights best. the same every time
 func populate(put: Callable, SR: World.Rng) -> void:
 	if world.toy is ToyKitchen: KitchenFoes.populate(self, put, SR); return   # (1.101.0: its own ten kinds; until then soldiers, figures, robots and brick figures)
-	if world.toy is ToyBathroom: populate_bathroom(put, SR); return
+	if world.toy is ToyBathroom: GiantBoss.populate(self, put); return   # ((다음 버전), the owner's: the giant of lightning, alone; until then a hundred soldiers, figures, robots and brick figures)
 	if world.toy is ToyLiving: populate_living(put, SR); return
 	var at := _spots(SR, [])
 	var B := ToyRoom.BED_Y; var D := ToyRoom.DESK_Y; var U := ToyRoom.BUNK_Y; var S := ToyRoom.SHELF_Y; var W := ToyRoom.WARD_Y
@@ -334,7 +338,7 @@ func _burst(e: Enemies.Foe, dt: float, a: int, b: int, gap: float, p0: float, p1
 
 func _walk(e: Enemies.Foe, sp: float, dt: float, aim: bool, at = null) -> void:
 	if LivingFoes.owns(e.type): LivingFoes.walk(self, e, sp, dt, aim, at); return
-	if KitchenFoes.owns(e.type): return   # (posed by its own file)
+	if KitchenFoes.owns(e.type) or GiantBoss.owns(e.type): return   # (posed by its own file)
 	if e.k.has("rig"): _pose(e, sp, dt, aim, at); return
 	if e.k.has("fig"): _fig_pose(e, sp, dt, aim, at); return
 	if e.k.has("blk"): _blk_pose(e, sp, dt, aim, at); return
@@ -348,6 +352,7 @@ func _walk(e: Enemies.Foe, sp: float, dt: float, aim: bool, at = null) -> void:
 func update(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
 	if LivingFoes.owns(e.type): LivingFoes.update(self, e, dt, dist, to, face_yaw); return
 	if KitchenFoes.owns(e.type): KitchenFoes.update(self, e, dt, dist, to, face_yaw); return
+	if GiantBoss.owns(e.type): GiantBoss.update(e, dt); return
 	var T := e.T; var k := e.k
 	k.reveal = maxf(0.0, float(k.reveal) - dt); k.quiet = float(k.quiet) + dt
 	k.share_t = float(k.get("share_t", 0.0)) - dt
@@ -506,7 +511,7 @@ func _fade(e: Enemies.Foe, want: float, dt: float) -> void:
 func gone(e: Enemies.Foe) -> bool: return e.type == "soldier" and bool(e.k.get("gone", false))
 ## no health bar over it: a soldier gone in its blink, and 5-3's matryoshka (1.90.0: her health is the HUD's, as a middle boss;
 ## a bar over the real doll would give her shell game away)
-func barless(e: Enemies.Foe) -> bool: return gone(e) or e.type in ["matryoshka", "cooker"]   # (1.101.0: nor over the pressure cooker, whose health is the HUD's too)
+func barless(e: Enemies.Foe) -> bool: return gone(e) or e.type in ["matryoshka", "cooker", "giant"]   # (1.101.0: nor over the pressure cooker, whose health is the HUD's too; nor over the giant, who has six)
 
 # ---------------- far off, and the sun's shadow ----------------
 ## Far off a toy is drawn as one mesh, its parts merged as they stood (made with the toy, and again when what is on it
@@ -519,6 +524,7 @@ const FAR := 28.0; const FAR_PHONE := 18.0
 func lod(e: Enemies.Foe, phone: bool, esh: float) -> void:
 	if LivingFoes.owns(e.type): LivingFoes.lod(self, e, phone, esh); return
 	if KitchenFoes.owns(e.type): KitchenFoes.lod(self, e, phone, esh); return
+	if GiantBoss.owns(e.type): GiantBoss.lod(e, phone, esh); return
 	var far := e.far != null and e.alive and not e.k.has("dead") and e.dist > (FAR_PHONE if phone else FAR)
 	if far != e.is_far:
 		e.is_far = far
@@ -552,7 +558,7 @@ func near(e: Enemies.Foe) -> void:
 ## what is on a toy has changed (a helmet shot off, a hat back on): the far mesh made again
 func rebake(e: Enemies.Foe) -> void:
 	if LivingFoes.owns(e.type): LivingFoes.rebake(self, e); return
-	if KitchenFoes.owns(e.type): return   # (its far mesh is its kind's: nothing comes off it far off)
+	if KitchenFoes.owns(e.type) or GiantBoss.owns(e.type): return   # (its far mesh is its kind's: nothing comes off it far off)
 	if e.far == null or not e.alive: return
 	if e.k.has("rig"): e.k.far_key = ""; _far_pose(e, _far_key(e)); return   # (a soldier: his far mesh for what he has on him now)
 	if e.k.has("bot") or e.k.has("fig") or e.k.has("blk"): return   # (a robot's far meshes are its poses', and nothing comes off it; nor off a figure, nor a brick figure, until it bursts)
@@ -1204,6 +1210,7 @@ func _build_wall(e: Enemies.Foe, f: Vector2) -> void:
 func on_hurt(e: Enemies.Foe) -> void:
 	if LivingFoes.owns(e.type): LivingFoes.on_hurt(self, e); return
 	if KitchenFoes.owns(e.type): KitchenFoes.on_hurt(self, e); return
+	if GiantBoss.owns(e.type): return   # (GiantBoss.took has seen to it)
 	e.k.quiet = 0.0; e.k.reveal = maxf(float(e.k.reveal), 1.0)
 	if e.type == "soldier": e.k.still = 0.0
 	if e.type != "brick" or not e.alive or e.hp <= 0.0: return
@@ -1220,6 +1227,7 @@ func tick(dt: float) -> void:
 	brk.tick(dt)
 	if world.toy is ToyLiving: LivingFoes.tick(self, dt)   # (1.90.0: its flocks, its squads, its shots, its traps)
 	if world.toy is ToyKitchen: KitchenFoes.tick(self, dt)   # (1.101.0: its warnings, its shots, its clouds and ice, its words)
+	GiantBoss.tick(dt)   # ((다음 버전): the giant's clouds and lightning)
 	for i in range(bricks.size() - 1, -1, -1):
 		var b: Dictionary = bricks[i]; b.t += dt
 		if (b.pos as Vector3).distance_to(player.pos) < 0.9 or b.t > 40.0: (b.n as Node3D).queue_free(); bricks.remove_at(i)

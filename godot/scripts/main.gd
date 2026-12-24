@@ -855,7 +855,7 @@ static func map_tip_text(touch: bool, toy: bool, by: String) -> String:
 const STUCK_T := 60.0
 var _stuck_t := 0.0; var _stuck_kills := 0
 func _coach(dt: float) -> void:
-	var r := stuck_after(_stuck_t, dt, game.kills != _stuck_kills, not game.ended and game.team_rm() == null and game.tm == null and world.lab == null, game.goal - game.kills - game.calm)
+	var r := stuck_after(_stuck_t, dt, game.kills != _stuck_kills, not game.ended and game.team_rm() == null and game.tm == null and world.lab == null and GiantBoss.me == null, game.goal - game.kills - game.calm)   # (nor 5-2's boss fight, (다음 버전): he needs no looking for on a map)
 	_stuck_kills = game.kills; _stuck_t = r[0]
 	if r[1]: map_tip()
 ## [the time with no enemy down after dt more, whether the hint is due now]: a kill (killed) or a fight it is not for (a
@@ -895,6 +895,9 @@ static func first_met_line(e: Enemies.Foe, team: bool) -> String:
 	if KitchenFoes.owns(e.type):   # (1.101.0) the kitchen's ten, the same
 		if team or not KitchenFoes.FIRST_MET.has(e.type) or seen("foe_" + e.type): return ""
 		mark_seen("foe_" + e.type); return "처음 보는 적 · " + str(KitchenFoes.FIRST_MET[e.type])
+	if GiantBoss.owns(e.type):   # ((다음 버전)) 5-2's giant, the same
+		if team or seen("foe_" + e.type): return ""
+		mark_seen("foe_" + e.type); return "처음 보는 적 · " + GiantSays.FIRST
 	var key: String = "helmet" if e.helmet else e.kit
 	if not FIRST_MET.has(key) or team or seen("foe_" + key): return ""
 	mark_seen("foe_" + key); return "처음 보는 적 · " + str(FIRST_MET[key])
@@ -1446,6 +1449,7 @@ func music_ctx(dt: float) -> Dictionary:
 	if sc != null:
 		if sc.get("what", "") == "savanna": sc.merge(_savanna_music(dt))
 		return sc
+	if GiantSong.his(self): return {}   # (5-2's boss fight, (다음 버전): a song of its own, scripts/giant/giant_song.gd)
 	if world.toy == null or (st != "playing" and st != "paused"): return music_for(st, world.toy != null, null, false, Vector3.ZERO, false, 0, 0, 0.0)
 	_near_t -= dt
 	if _near_t <= 0.0:
@@ -1569,6 +1573,7 @@ func _process(delta: float) -> void:
 	var cpu0 := Time.get_ticks_usec()   # (the frame's own work, as the browser game's readout counts it)
 	_errors_check()
 	Music.update(minf(delta, 0.1), music_ctx(minf(delta, 0.1)))
+	GiantSong.follow(self, delta)
 	if not is_touch and state == "playing": world.govern(delta)   # (the browser game's ladder runs while you play)
 	enemies.esh = Enemies.ESH[world.gfx_level]   # (how far enemies still cast the moon's shadow, by the quality level)
 	var dt := minf(delta, 0.05)

@@ -618,7 +618,7 @@ func aims(g: Game) -> Array:
 	else:
 		var left := g.goal - g.kills - g.calm
 		if left > 0 and left <= 10 and not g.ended and Store.ship(g.stage) in ["", "corr"]:
-			var near: Array = m.enemies.list.filter(func(e): return e.alive and not e.tamed and not e.extra)
+			var near: Array = m.enemies.list.filter(func(e): return e.alive and not e.tamed and not e.extra and not GiantBoss.plain(e, m.player.yaw))   # (5-2's giant only while he is behind you, (다음 버전))
 			near.sort_custom(func(a, b): return a.dist < b.dist)
 			for i in mini(3, near.size()): out.push_back([Vector2(near[i].pos.x, near[i].pos.z), 0.95 if i == 0 else 0.55])
 	return out

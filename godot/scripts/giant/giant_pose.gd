@@ -8,6 +8,8 @@ var root := REST[B_HIPS] as Vector3          # the hips' middle
 var L: Array[Quaternion] = []                # each bone turned from its parent
 var P := PackedVector3Array(); var G: Array[Basis] = []   # solved: where each is, how it is turned from rest
 var foot: Array[Transform3D] = [Transform3D(), Transform3D()]; var knee: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]   # where the feet are (ankle; turned from rest) and which way the knees point: held exactly
+var gone: Array[bool] = [false, false, false, false]   # the limbs that end at the elbow or the knee (left and right arm, left and right leg); such a leg stands on its knee, and `foot` is where that is
+var close := 0.0   # how near to its shoulder a wrist may come at the least (the fight: between two of its poses an elbow never folds past what its skin was made for)
 var turned := {}                             # how far each limb is turned about itself (its first bone)
 static var _off := PackedVector3Array(); static var _fr: Array[Basis] = []; static var _len := PackedFloat32Array(); static var _hand: Array[Basis] = []; static var _pole: Array[Vector3] = []; static var _hinge: Array[Vector3] = []
 const N := 57
@@ -36,7 +38,7 @@ static func frame(d: Vector3, pole: Vector3) -> Basis:
 static func turn(v: Vector3) -> Quaternion: return Quaternion.from_euler(v)   # (x: forward, y: to his left, z: over to his right)
 
 func copy() -> GiantPose:
-	var o := GiantPose.new(); o.root = root; o.L = L.duplicate(); o.foot = foot.duplicate(); o.knee = knee.duplicate(); return o
+	var o := GiantPose.new(); o.root = root; o.L = L.duplicate(); o.foot = foot.duplicate(); o.knee = knee.duplicate(); o.gone = gone.duplicate(); return o
 
 ## his bones from the root down (only those from `from` on, when only a limb has moved)
 func chain(bs: Array) -> void:
@@ -75,14 +77,22 @@ func flex() -> PackedFloat32Array:
 func bent(i: int) -> float: var q := L[LIMB[i][1]]; return maxf(wrapf(2.0 * atan2(Vector3(q.x, q.y, q.z).dot(_hinge[i]), q.w), -PI, PI), 0.0)
 ## a limb of two bones laid from where it hangs to `w`, bent toward `pole`; the turns kept in L
 func _limb(i: int, w: Vector3, pole: Vector3) -> void:
-	var b: Array = LIMB[i]; var a := P[b[0]]; var l1 := _len[i * 2]; var l2 := _len[i * 2 + 1]; var d := w - a; var r := clampf(d.length(), absf(l1 - l2) + 0.3, (l1 + l2) * 0.9985); d = d.normalized(); w = a + d * r
+	var b: Array = LIMB[i]; var a := P[b[0]]; var l1 := _len[i * 2]; var l2 := _len[i * 2 + 1]; var d := w - a; var r := clampf(d.length(), maxf(absf(l1 - l2) + 0.3, close if i < 2 else 0.0), (l1 + l2) * 0.9985); d = d.normalized(); w = a + d * r
 	var q := pole - d * pole.dot(d)
 	if q.length_squared() < 1e-5: q = Vector3.BACK - d * d.z
 	q = q.normalized(); var c := (l1 * l1 + r * r - l2 * l2) / (2.0 * r); var m := a + d * c + q * sqrt(maxf(l1 * l1 - c * c, 0.0))
 	G[b[0]] = frame(m - a, q) * _fr[i * 2]; G[b[1]] = frame(w - m, q) * _fr[i * 2 + 1]; P[b[1]] = m; P[b[2]] = w
 	L[b[0]] = (G[PARENT[b[0]]].transposed() * G[b[0]]).get_rotation_quaternion(); L[b[1]] = (G[b[0]].transposed() * G[b[1]]).get_rotation_quaternion()
 func _leg(s: int) -> void:
+	if gone[2 + s]: _stump(s); return
 	_limb(2 + s, foot[s].origin, knee[s]); var f: int = LIMB[2 + s][2]; G[f] = foot[s].basis; L[f] = (G[f - 1].transposed() * G[f]).get_rotation_quaternion(); P[f + 1] = P[f] + G[f] * _off[f + 1]; G[f + 1] = G[f] * Basis(L[f + 1])
+## a leg that ends at its knee: the thigh down to where that stands, what is left past it bent back a little
+const STUMP_BENT := 0.85
+func _stump(s: int) -> void:
+	var th: int = LIMB[2 + s][0]; var sh: int = th + 1; var i := (2 + s) * 2; var d := (foot[s].origin - P[th]).normalized(); var q := knee[s] - d * knee[s].dot(d)
+	if q.length_squared() < 1e-5: q = Vector3.BACK - d * d.z
+	q = q.normalized(); G[th] = frame(d, q) * _fr[i]; P[sh] = P[th] + d * _len[i]; G[sh] = frame(d * cos(STUMP_BENT) - q * sin(STUMP_BENT), q) * _fr[i + 1]
+	L[th] = (G[PARENT[th]].transposed() * G[th]).get_rotation_quaternion(); L[sh] = (G[th].transposed() * G[sh]).get_rotation_quaternion(); L[sh + 1] = Quaternion.IDENTITY; L[sh + 2] = Quaternion.IDENTITY; chain([sh + 1, sh + 2])
 ## the hand turned so that its knuckles lie along f and its palm faces p; half of its twist taken by the forearm
 func _palm(s: int, f: Vector3, p: Vector3) -> void:
 	var h: int = LIMB[s][2]; var fa: int = LIMB[s][1]; var g := frame(f, p) * _hand[s]; var ax := ((REST[h] as Vector3) - (REST[fa] as Vector3)).normalized(); var r := (G[fa].transposed() * g).get_rotation_quaternion(); var tw := twist(r, ax)

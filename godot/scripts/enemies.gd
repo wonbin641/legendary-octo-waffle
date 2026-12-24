@@ -340,7 +340,9 @@ func assist(o: Vector3, d: Vector3, max_ang: float, max_dist: float):
 		var md := max_dist * (0.5 if (e.toy and toys.camo(e)) else 1.0)   # a plastic soldier gone still: aim help reaches half as far
 		for p in (e.down_parts if e.downed else e.parts):
 			if p.get("off", false): continue   # (1.90.0: a part that is not there now: a jester shut in its box, a frog's throat at rest)
-			var v := part_centre(e, p) - o; var dist := v.length()
+			var v := part_centre(e, p) - o
+			if p.has("o2") and e.giant: v = Geometry3D.get_closest_points_between_segments(o, o + d * md, part_centre(e, p), part_end(e, p))[1] - o   # ((다음 버전): a limb ten metres long: to where along it you are pointing, not to its one end)
+			var dist := v.length()
 			if dist < 0.5 or dist > md: continue
 			var c := v.dot(d) / dist
 			if c < 0.9: continue
@@ -390,6 +392,9 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 		dmg = KitchenFoes.took(self, e, dmg, _at, dir, weak, e.hit_part if e.hit_at == Engine.get_process_frames() else {}); e.hit_part = {}
 		if dmg < 0.0: return false
 		if not e.alive: return true
+	elif e.toy and GiantBoss.owns(e.type):   # ((다음 버전)) the giant of lightning: which of his six healths it comes off, his arms before his body (GiantBoss.took)
+		dmg = GiantBoss.took(self, e, dmg, _at, dir, weak, e.hit_part if e.hit_at == Engine.get_process_frames() else {}); e.hit_part = {}
+		if dmg < 0.0: return false
 	e.hp -= dmg
 	if quiet:   # bleeding: no flinch, no shove
 		if e.hp <= 0.0: kill(e, false, dir); return true
@@ -700,6 +705,9 @@ func _splash(c: Vector3, radius: float, dmg: float, skip) -> void:
 	var mine := yours; yours = false; var best: Foe = null; var bk := -1.0   # (yours: the number shows over the one nearest the blast)
 	for e in list.duplicate():
 		if e == skip or e.ridden: continue   # (nor your own mount: your rocket 5 m ahead killed it, and paid you for it, 1.76.1, the bug notes' 3)
+		if e.toy and GiantBoss.owns(e.type):   # ((다음 버전): the giant: the part of him nearest the blast, by how near it is)
+			if GiantBoss.blast(self, e, c, radius, dmg) and mine and e.alive: best = e; bk = 1.0
+			continue
 		var d := Vector3(e.pos.x - c.x, e.pos.y + 1.0 - c.y, e.pos.z - c.z).length()
 		if d > radius + e.R: continue
 		var mid := Vector3(e.pos.x, e.pos.y + e.H * 0.6, e.pos.z)
@@ -805,6 +813,7 @@ func coin_push(at: Vector3, r: float, reel: float, stun: float) -> Array:
 	for e in list:
 		if not e.alive or e.downed or e.ridden or e.tamed or e.caged or e.airborne or e.tossed: continue
 		var d := Vector2(e.pos.x - at.x, e.pos.z - at.z); var l := d.length()
+		if e.toy and GiantBoss.owns(e.type) and l < r + GiantBoss.REACH: e.hold_t = maxf(e.hold_t, stun); e.hold0 = e.hold_t; e.held_big = true; held += 1; continue   # ((다음 버전): the giant: wherever he had you before him, not only with his feet in the burst)
 		if l > r + e.R or absf(e.pos.y - at.y) > 6.0: continue
 		if not Phys.line_of_sight(eye, Vector3(e.pos.x, e.pos.y + minf(e.H, 2.0) * 0.6, e.pos.z)): continue
 		if e.boss or bool(e.T.get("mid", false)) or e.giant:
@@ -1037,6 +1046,10 @@ func _burns(dt: float) -> void:
 		if not e.alive: e.burn_t = 0.0; continue
 		e.burn_t = maxf(0.0, e.burn_t - dt); e.burn_tick -= dt
 		if e.toy: toys.brk.burning(e, dt)   # (stage 5: the plastic scorches, and smokes)
+		if e.toy and GiantBoss.owns(e.type):   # ((다음 버전): where it caught him, not somewhere in the 43 m of him)
+			var bite: bool = e.burn_tick <= 1e-4
+			if bite: e.burn_tick += BURN_EVERY
+			GiantBoss.burning(self, e, BURN_DMG if bite else 0.0); continue
 		if fx and e.g.visible and randf() < 0.7:
 			fx.glow(Vector3(e.pos.x + randf_range(-e.R, e.R), e.pos.y + randf() * e.H, e.pos.z + randf_range(-e.R, e.R)), Vector3(randf_range(-0.2, 0.2), randf_range(0.9, 1.7), randf_range(-0.2, 0.2)),
 				randf_range(0.25, 0.45), 0.2, 0.05, BURN_COLS[randi() % 2], -1.0, 1.5)

@@ -11,6 +11,7 @@ var eye := Vector3.ZERO                    # where the camera is
 var sun := Vector3(0.42, 0.80, 0.42)       # where the light on the clouds comes from
 var lit := Vector3(1.02, 0.97, 0.90); var dim := Vector3(0.40, 0.37, 0.36)   # the clouds' two sides
 var top := 1000.0                          # the ceiling over them
+var slim := 0.0                            # (the fight: a bolt nearer to the eye than this is drawn as thin as it is there, and does not fill the screen)
 var clock := 0.0
 var clouds: Clouds; var sparks: Sparks; var bits := {}
 var _bolts: Array = []; var _bolt_mi: MeshInstance3D; var _bolt_t := 0.0
@@ -162,6 +163,7 @@ func _ribbon(pts: PackedVector3Array, w0: float, w1: float, al: float, vs: Packe
 	var m := pts.size(); var o := vs.size()
 	for i in m:
 		var d := pts[mini(i + 1, m - 1)] - pts[maxi(i - 1, 0)]; var s := d.cross(pts[i] - eye).normalized() * lerpf(w0, w1, float(i) / (m - 1))
+		if slim > 0.0: s *= clampf(pts[i].distance_to(eye) / slim, 0.05, 1.0)
 		for e in [-1.0, 1.0]: vs.push_back(pts[i] + s * e); uv.push_back(Vector2(e, 0)); cs.push_back(Color(1, 1, 1, al))
 		if i > 0: var q := o + i * 2; ix.append_array(PackedInt32Array([q - 2, q - 1, q, q - 1, q + 1, q]))
 

@@ -42,7 +42,7 @@ const KINDS := {
 	# (1.101.0) the kitchen's ten, none of the four either
 	17: [["fruit", "ff9a4a", "찍찍이 과일"], ["candybox", "ff6fc0", "사탕통 병정"], ["hangul", "ffd23a", "한글 자석"], ["mugsaucer", "6fa8ff", "설거지 비행접시"], ["panegg", "fff1c0", "달걀 기사"],
 		["gummy", "8be04e", "젤리 곰"], ["pepper", "c08f62", "재채기 후추통"], ["icepenguin", "62f0ea", "얼음 펭귄"], ["dipbird", "b98bff", "물 먹는 새"], ["cooker", "ff5260", "압력밥솥 대왕"]],
-	19: [["soldier", "7fc96b", "플라스틱 군인"], ["figure", "ff7a3a", "액션 피규어"], ["rc", "4f8cff", "태엽·RC 유닛"], ["brick", "ffd23a", "조립 블록 피규어"]],
+	19: [["giant", "ff2d3d", "보스 · 전격의 거인"]],   # ((다음 버전): he alone; till then the toy room's four kinds)
 	# (1.90.0) the living room's nine, none of the four above: their body colours from the guide, a little lighter on the dark map
 	20: [["tumbler", "f07a1e", "오뚝이"], ["jackbox", "f2c230", "깜짝 상자"], ["spintop", "3ec7c0", "배틀 팽이"], ["origami", "9fd3f0", "종이학"], ["nutcracker", "4f7ff0", "호두까기 인형"],
 		["marionette", "c08a5a", "꼭두각시 곡예사"], ["ballerina", "f3a6c0", "오르골 발레리나"], ["bubblefrog", "a6e22e", "비눗방울 개구리"], ["matryoshka", "ff5260", "마트료시카 대모"]],
@@ -105,6 +105,7 @@ const RAIL := Color("d9dee6"); const SLEEPER := Color("b48a5c"); const TRAIN_CAR
 ## 5-1's robot vacuum (1.87.0): its round as a dashed line, the vacuum a charcoal disc with a light rim
 const VACUUM := Color("3a3f47"); const VACUUM_PATH := Color(0.85, 0.88, 0.92, 0.55)
 const DUCK := Color("f6c623"); const DUCK_BEAK := Color("f07a1c")   # (5-2's rubber duck boat, 1.89.0: its yellow, its beak)
+const SPONGE := Color("f2b04a")   # (5-2's bath sponges, (다음 버전): dry when the water is live)
 ## 5-3's toy airship (1.90.0, the guide's 9.4): its round a dotted loop (dashes 6 long, gaps as long) in the room's wall
 ## colour on a dark line, its gondola a small ellipse where it is now, cream as its envelope's gores seen from above, edged
 ## in the wine of the narrow ones between them (LivingArt.WINE_C)
@@ -191,6 +192,7 @@ func draw(ci, size: Vector2) -> void:
 	if toy:   # the toy room: the floor and the room's walls left out, the furniture in the order of its height so the tops show
 		list = list.filter(func(b: Phys.Box) -> bool: return b.maxy > 0.05 and b.maxy - b.miny <= 30.0 and not cars.has(b))   # (the train's cars: on their track, below)
 		list.sort_custom(func(a: Phys.Box, b: Phys.Box) -> bool: return a.maxy < b.maxy)
+	var dry := live and stage == Store.ST_TOY_BATH and GiantBoss.me != null   # (5-2's bath sponges, (다음 버전): the dry places when the water comes)
 	for b: Phys.Box in list:
 		if b.kind == "wood" and b.ref != null: continue
 		if not toy and (b.grate or b.tower or b.door or b.step or b.miny > 3.0): continue
@@ -199,7 +201,7 @@ func draw(ci, size: Vector2) -> void:
 		var col: String = T.blockHi if b.maxy > 5.0 else T.block
 		if toy: col = T.wall if b.maxy > 12.0 else col
 		elif b.maxy >= 10.0 and (bw > 40.0 or bd > 40.0): col = T.wall   # the perimeter
-		ci.draw_rect(Rect2(X.call(b.minx), Z.call(b.minz), maxf(1.5 * kb, bw * k), maxf(1.5 * kb, bd * k)), Color(col))
+		ci.draw_rect(Rect2(X.call(b.minx), Z.call(b.minz), maxf(1.5 * kb, bw * k), maxf(1.5 * kb, bd * k)), Color(col) if not (dry and GiantBoss.me.dry.boxes.has(b)) else SPONGE)
 	if live and stage == 4 and w.ship != null:   # the ship's doors (a bar across a shut one, a faint one across an open one) and its rooms' names
 		for D: Dictionary in w.ship.doors:
 			var dm := Ship.door_mid(D); var dh := Ship.door_half(D); var across := Vector2(0, 1) if str(D.get("ax", "x")) == "x" else Vector2(1, 0)
@@ -894,10 +896,10 @@ func legend(live: bool) -> Array:
 		out.push_back(["cr", "나무 상자", Color("a7804e"), ""])
 		return out
 	var pins := stage in [Store.ST_TOY_LIVING, Store.ST_TOY_KITCHEN]   # (5-3's nine: each its own pin, as on the map, 1.90.0; 5-1's ten, 1.101.0)
-	for kd: Array in _kinds(): out.push_back(["pin" if pins else "en", kd[2], Color(str(kd[1])), str(kd[0]) if pins else ""])
+	for kd: Array in _kinds(): out.push_back(["pin" if pins else ("bo" if kd[0] == "giant" else "en"), kd[2], Color(str(kd[1])), str(kd[0]) if pins else ""])
 	if not toy_track().is_empty() and stage == Store.ST_TOY_LIVING: out.push_back(["ship", "장난감 비행선 · 올라타면 함께 돎", Color(str(THEME[stage].wall)), ""])
 	elif not toy_track().is_empty() and stage == Store.ST_TOY_KITCHEN: out.push_back(["en", "로봇 청소기 · 올라타면 함께 돎", VACUUM, ""])
-	elif not toy_track().is_empty() and stage == Store.ST_TOY_BATH: out.push_back(["en", "고무 오리 보트 · 올라타면 함께 돎", DUCK, ""])
+	elif not toy_track().is_empty() and stage == Store.ST_TOY_BATH: out.push_back(["cr", "목욕 스펀지 · 물에 전기가 흐르면 이 위로", SPONGE, ""]); out.push_back(["en", "고무 오리 보트 · 올라타면 함께 돎", DUCK, ""])
 	elif not toy_track().is_empty(): out.push_back(["rail", "장난감 기차 · 선로", RAIL, ""])
 	if stage == 7: out.push_back(["tw", "감시탑 · 체력", Color("8a6440"), ""])
 	elif not Store.is_toy(stage) and part != "corr" and part != "bridge": out.push_back(["bo", "보스 · 대마법사" if stage == Store.ST_ELF else "보스", Color("ff2d3d"), ""])

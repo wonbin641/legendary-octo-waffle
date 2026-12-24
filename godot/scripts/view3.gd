@@ -440,7 +440,7 @@ func _clear_way(look_: bool) -> void:
 	if look_:
 		for L: Array in [m.enemies.list, m.enemies.dying]:
 			for e in L:
-				if e.g != null and absf(e.pos.x - c.x) < far and absf(e.pos.z - c.z) < far and not e.ridden and in_way(c, f3, me, e.pos, e.R, e.H, _hid.has(e.g)): at[e.g] = true
+				if e.g != null and absf(e.pos.x - c.x) < far and absf(e.pos.z - c.z) < far and not e.ridden and not (e.toy and GiantBoss.owns(e.type)) and in_way(c, f3, me, e.pos, e.R, e.H, _hid.has(e.g)): at[e.g] = true
 		if m.game.rm != null:
 			for f in m.game.rm.all:
 				if not f.me and f.body.has("g") and is_instance_valid(f.body.g) and in_way(c, f3, me, f.pos, f.R, f.H, _hid.has(f.body.g)): at[f.body.g] = true

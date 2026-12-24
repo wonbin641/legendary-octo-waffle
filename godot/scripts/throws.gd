@@ -299,6 +299,9 @@ func _roll(a: Dictionary, dt: float) -> void:
 func _foe_at(p: Vector3, r: float):
 	for e in enemies.list:
 		if not e.alive or e.ridden: continue
+		if e.toy and GiantBoss.owns(e.type):   # ((다음 버전))
+			if GiantBoss.gap(e, p) < r: return e
+			continue
 		if e.fly:
 			if (e.pos as Vector3).distance_to(p) < e.R + r + 0.1: return e
 			continue
