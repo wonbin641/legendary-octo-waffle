@@ -32,7 +32,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "vulcan", "an2"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "vulcan", "an2", "saetbyol"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -224,6 +224,7 @@ func _only(names: String) -> void:
 			"law": await _law()   # (stage 6's law)
 			"vulcan": _vulcan()   # (the final chapter's Vulcan)
 			"an2": _an2()         # (the final chapter's AN-2)
+			"saetbyol": await _saetbyol()   # (its two drones)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -5680,6 +5681,7 @@ func _ready() -> void:
 	await _law()   # (1.101.0: stage 6's law, one people to the end; its rules, its battles, its screens, on a docks of its own)
 	_vulcan()   # (다음 버전: the final chapter's Vulcan, on its own)
 	_an2()      # (다음 버전: and its AN-2)
+	await _saetbyol()   # (다음 버전: and its two drones)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -19649,3 +19651,148 @@ func _an2() -> void:
 	check(AN2 + "its propeller turns into a disc when it is too fast to be seen; and it is drawn as the Vulcan is: a body that casts nothing, the light mesh that casts its shadow (on the computer the engine's own shadow, on the web in the layer the game's own shadow picture is taken from), its panes; the game's occlusion does not darken its corners twice",
 		disc == [false, true, 1.0, 1.0, true] and draw == [[GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, 1 << (MoonShadow.CASTER - 1), GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 4, true, 0.0], [GeometryInstance3D.SHADOW_CASTING_SETTING_ON, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 1 << (Gfx.STAND_IN - 1), GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 4, false, 0.6]], [disc, draw])
 	root.free()
+
+# ---- the final chapter's two drones (다음 버전; SaetbyolArt and JetVoice, tools/saetbyol): the owner's "이건 북한의 샛별-4 드론이야. 최고화질 3d 모델을 만들고
+# 비행하는 소리도 만들어." and "이건 북한의 샛별-9드론이야. … 얘는 공대지 미사일 총 8발을 발사할 수 있지.": their meshes and pictures, how their parts move, the
+# second's eight missiles, and what is heard of the first as it goes over
+const SAETBYOL := "the final chapter's drones (다음 버전): "
+func _saetbyol() -> void:
+	var SA := SaetbyolArt; var was := Gfx.fplus; var root := Node3D.new(); add_child(root); var bad := []; var said := {}; var arrays := {}; var kb := 0
+	# ---- the meshes: every corner on a bone and of a stuff that are there, one surface each, lighter by distance
+	var all: Array[ArrayMesh] = [SA.mesh(0), SA.shade_mesh(0), SA.mesh(1), SA.shade_mesh(1), SA.round_mesh(), SA.round_shade()]
+	for k in all:
+		var a := k.surface_get_arrays(0); var c0: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var n: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(); var off := 0; var used := {}; var rode := {}; var f := k.resource_path.get_file().get_basename()
+		for c in c0:
+			var q := int(c); var st := (q >> 6) & 63; rode[q & 63] = true; used[st] = true   # (its bone, its stuff, and how dark it is with the wheels down: a door's skin alone)
+			if c != floorf(c) or (q & 63) >= SA.NBONE or st >= SA.NMAT or (f.contains("shade") and q >= 64) or (f.contains("round") and (q & 63) != 0) or (q >> 12 != 0 and not (k.get_meta("names")[q & 63] as String).contains("door") and not (k.get_meta("names")[q & 63] as String).contains("mfold")): off += 1
+		var lods: Array = (k.get("_surfaces")[0] as Dictionary).get("lods", []); var tri := [(a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3]; for i in range(1, lods.size(), 2): tri.push_back((lods[i] as PackedByteArray).size() / (4 if n > 65535 else 2) / 3)
+		if off > 0 or c0.size() != n or k.get_surface_count() != 1 or (k.surface_get_format(0) >> Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK != Mesh.ARRAY_CUSTOM_R_FLOAT: bad.push_back([f, off, c0.size(), n])
+		arrays[f] = a; said[f] = {"tri": tri, "bones": rode.size(), "stuffs": used.size(), "size": k.get_aabb().size.snapped(Vector3.ONE * 0.01)}; kb += FileAccess.open(k.resource_path, FileAccess.READ).get_length() / 1000
+	var names := [all[0].get_meta("names"), all[2].get_meta("names")]; var mats := [all[0].get_meta("mats"), all[2].get_meta("mats")]
+	for i in 2: for q: String in mats[i]: if not SA.MATS.has(q): bad.push_back("no stuff " + q)
+	var many := func(f: String, lo: int, hi: int) -> bool: var t: Array = said[f].tri; return int(t[0]) > lo and int(t[0]) < hi and t.size() >= 6 and int(t[1]) < int(t[0]) * 0.65 and int(t[-1]) < int(t[0]) * 0.11
+	check(SAETBYOL + "their meshes of more than 200,000 triangles each in one surface (one call), five lighter ones by distance in each (the last a tenth of it or less), a missile by itself, and the light ones that cast their shadows; every corner on one of its bones and of one of the stuffs in MATS, the shaders' tables as long; the first 28.4 m across its wings and 13.9 m long, the second 20.8 and 11.1, a missile 1.8",
+		bad.is_empty() and many.call("s4", 200000, 330000) and many.call("s9", 200000, 330000) and int(said.s9_round.tri[0]) > 3500 and said.s4_shade.tri[0] < 15000 and said.s9_shade.tri[0] < 15000 and said.s9_round_shade.tri[0] < 1000 and said.s4.bones == names[0].size() and said.s9.bones == names[1].size()
+		and SA.BODY_SHADER.contains("uniform vec4 mat_a[%d];" % SA.NMAT) and SA.BODY_SHADER.contains("uniform vec4 mark_c[%d];" % SA.NMARK) and SA.BONES_GLSL.contains("uniform vec4 bones[%d];" % (SA.NBONE * 3)) and mats[0].size() <= SA.NMAT and mats[1].size() <= SA.NMAT
+		and (said.s4.size as Vector3).distance_to(Vector3(28.4, 4.73, 13.86)) < 0.1 and (said.s9.size as Vector3).distance_to(Vector3(20.82, 4.03, 11.14)) < 0.1 and absf(said.s9_round.size.z - 1.78) < 0.05 and maxf(said.s9_round.size.x, said.s9_round.size.y) < 0.36, [bad, said, mats[0].size(), mats[1].size()])
+	# ---- their pictures, and the charts their skins are drawn from: whole numbers, never mixed with their neighbours; and the markings, each to be read from outside, the right way up
+	var pics := []; var lost := 0; var kinds := {}; var read := []; var askew := []; var flags := []
+	for q: String in ["s4_mask", "s4_lines", "s9_mask", "s9_lines", "mark"]:
+		var t: Texture2D = load(SA.DIR + q + ".webp"); var im := t.get_image(); pics.push_back([t.get_width(), t.get_height(), im.has_mipmaps()]); kb += FileAccess.open(SA.DIR + q + ".webp", FileAccess.READ).get_length() / 1000
+	for kind in 2:
+		var im := (load(SA.DIR + ["s4", "s9"][kind] + "_lines.webp") as Texture2D).get_image(); im.convert(Image.FORMAT_RGBA8); var ld := im.get_data(); var wide := im.get_width(); var spot := {}; var chart: Vector2 = all[kind * 2].get_meta("chart"); var marks: PackedFloat32Array = all[kind * 2].get_meta("marks")
+		for y in im.get_height():
+			for x in wide:
+				var o := (y * wide + x) * 4; var b := ld[o + 2]; var id := ld[o + 3] & 31
+				if b > 0: kinds[b & 15] = true; kinds[b >> 4] = true; if ((b & 15) > 0) != (ld[o] > 0) or (b >> 4 > 0) != (ld[o + 1] > 0): lost += 1   # (a kind of line where there is a line, and none where there is none)
+				if id > 0: spot[id] = true
+		if absf(chart.x / wide - 0.015) > 1e-5 or marks.size() != spot.size() * 11 or spot.keys().max() != spot.size(): lost += 1
+		var a: Array = arrays[["s4", "s9"][kind]]; var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var u2: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]; var cs: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var by := {}; var ask := []   # (where on the chart each marking's middle lies, and a quarter of it to the right and down)
+		for i in spot.size():
+			var o := i * 11; var back := Transform2D(Vector2(marks[o], marks[o + 2]), Vector2(marks[o + 1], marks[o + 3]), Vector2(marks[o + 4], marks[o + 5])).affine_inverse(); var c := Vector2(marks[o + 7], marks[o + 8]); var w := Vector2(marks[o + 9], marks[o + 10])
+			ask.push_back([back * c, back * (c + Vector2(w.x * 0.25, 0)), back * (c + Vector2(0, w.y * 0.25))]); for q: Vector2 in ask[-1]: by[Vector2i((q * 4.0).floor())] = []
+		for t in range(0, ix.size(), 3):
+			var p := u2[ix[t]] * chart * 4.0; var q := u2[ix[t + 1]] * chart * 4.0; var r := u2[ix[t + 2]] * chart * 4.0; var k0 := Vector2i(p.min(q).min(r).floor()); var k1 := Vector2i(p.max(q).max(r).floor())
+			if (k1.x - k0.x) * (k1.y - k0.y) > 60: continue   # (what has no place on the chart)
+			for y in range(k0.y, k1.y + 1): for x in range(k0.x, k1.x + 1): if by.has(Vector2i(x, y)): (by[Vector2i(x, y)] as Array).push_back(t)
+		for i in ask.size():
+			var at := []
+			for q: Vector2 in ask[i]:
+				var best := []; var far := -1e9   # (of all that lies at that place of the chart what is outermost, and then what is nearest to that)
+				for t: int in by[Vector2i((q * 4.0).floor())]:
+					if int((SA.MATS[mats[kind][(int(cs[ix[t]]) >> 6) & 63]] as Array)[5]) > 1: continue
+					var p := u2[ix[t]] * chart; var ab := u2[ix[t + 1]] * chart - p; var ac := u2[ix[t + 2]] * chart - p; var w := ab.cross(ac); if absf(w) < 1e-9: continue
+					var e := (q - p).cross(ac) / w; var g := ab.cross(q - p) / w; if e < -0.001 or g < -0.001 or e + g > 1.001: continue
+					var c := vs[ix[t]] * (1.0 - e - g) + vs[ix[t + 1]] * e + vs[ix[t + 2]] * g; var k := Vector2(c.x, c.y).length() if at.is_empty() else -c.distance_to(at[0][0]); if k > far: far = k; best = [c, ns[ix[t]]]
+				if not best.is_empty(): at.push_back(best)
+			if at.size() < 3: askew.push_back([kind, i, "not on it"]); continue
+			var n: Vector3 = at[0][1]; var right: Vector3 = at[1][0] - at[0][0]; var down: Vector3 = at[2][0] - at[0][0]; read.push_back([kind, (at[0][0] as Vector3).snapped(Vector3.ONE * 0.1), snappedf(right.length() * 4.0, 0.01)])
+			if right.cross(-down).dot(n) <= 0.0 and right.z < 0.0: flags.push_back([kind, i, (at[0][0] as Vector3).snapped(Vector3.ONE * 0.1)])   # (seen in a mirror: the flag alone, on their right, so that its staff is to the fore on both sides)
+			elif right.cross(-down).dot(n) <= 0.0 or (absf(n.x) > 0.85 and down.y > 0.0): askew.push_back([kind, i, at[0][0], right, down, n])
+	kinds.erase(0); var pair := func(kind: int, x: float, z: float, w: float) -> bool: return read.filter(func(q: Array) -> bool: return q[0] == kind and absf(absf(q[1].x) - x) < 0.25 and absf(q[1].z - z) < 0.25 and absf(q[2] - w) < 0.12).size() == 2   # (one on either side)
+	check(SAETBYOL + "their pictures: the shade, wear and dirt of the whole of each 2048 pixels square, their markings in one picture shrinking without shimmering, the two charts of where the seams, rivets and markings lie kept as they are written (no smaller ones mixed from them); every marking lies on the skin and is read from outside, the right way up on both flanks: the number, the badge, 조선인민군공군 and the flag of each (this alone in a mirror on their right, its staff to the fore); all of it comes to less than 14 MB",
+		pics == [[2048, 2048, true], [2048, 1024, false], [2048, 2048, true], [1024, 1024, false], [2048, 1024, true]] and lost == 0 and kinds.size() >= 5 and askew.is_empty() and flags.map(func(q: Array) -> int: return q[0]) == [0, 1] and (flags[0][2] as Vector3).distance_to(Vector3(-0.8, 1.0, -3.0)) < 0.01 and (flags[1][2] as Vector3).distance_to(Vector3(-0.6, 0.2, -2.6)) < 0.01 and pair.call(0, 0.85, 3.2, 1.1) and pair.call(0, 0.85, -0.35, 1.7) and pair.call(1, 0.55, 3.4, 0.66) and pair.call(1, 0.5, 1.3, 1.02) and kb < 14000, [pics, lost, kinds.keys(), askew, flags, read, kb])
+	# ---- their parts where the maker's own rigs put them (tools/saetbyol/s4_rig.py and s9_rig.py worked these stances out)
+	var far := []; var r: SaetbyolArt.Rig
+	for kind in 2:
+		for q: Dictionary in all[kind * 2].get_meta("ref"):
+			r = SA.make(root, kind); for k: String in q.at: r.set("spin" if k == "fan" else k, q.at[k])
+			r.pose(); var w: PackedFloat32Array = q.rows; var d := 0.0; var worst := ""
+			for i in w.size() / 4:
+				var e := (r.rows[i] - Vector4(w[i * 4], w[i * 4 + 1], w[i * 4 + 2], w[i * 4 + 3])).abs(); var x := maxf(maxf(e.x, e.y), maxf(e.z, e.w)); if x > d: d = x; worst = names[kind][i / 3]
+			far.push_back([kind, snappedf(d, 0.00001), worst, w.size() / 12]); r.root.free()
+	check(SAETBYOL + "in every stance their maker's rigs worked out (at rest, wheels away, halfway, every part moved) all 33 and 34 parts stand where those put them, within a fifth of a millimetre", far.size() >= 6 and far.all(func(q: Array) -> bool: return q[1] < 0.0002 and q[3] == names[q[0]].size()), far)
+	# ---- on the ground: on all their wheels, nothing under it; in the air: the wheels away inside, the doors shut over them
+	var stood := []; var away := []
+	for kind in 2:
+		var a: Array = arrays[["s4_shade", "s9_shade"][kind]]; var sv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var sb: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]
+		r = SA.make(root, kind, SA.stand(kind, Vector3(4, 0.5, -3), 0.7)); var low := {}; for i in sv.size(): var b := int(sb[i]); low[b] = minf(low.get(b, 9.0), (r.root.transform * (r.g[b] * sv[i])).y - 0.5)
+		var whl := [r.bone("nwheel"), r.bone("mwheel_l"), r.bone("mwheel_r")]; var least := 9.0; var who := ""; for b: int in low: if not b in whl and low[b] < least: least = low[b]; who = names[kind][b]
+		stood.push_back([whl.map(func(b: int) -> float: return snappedf(low[b], 0.001)), snappedf(least, 0.01), who, snappedf(rad_to_deg(asin(r.root.transform.basis.z.y)), 0.1)])
+		a = arrays[["s4", "s9"][kind]]; sv = a[Mesh.ARRAY_VERTEX]; sb = a[Mesh.ARRAY_CUSTOM0]; r.gear = 0.0; r.pose(); var box := {}
+		for i in sv.size(): var b := int(sb[i]) & 63; if b >= int(r.limber.x): var p := r.g[b] * sv[i]; box[b] = (box[b] as AABB).expand(p) if box.has(b) else AABB(p, Vector3.ZERO)
+		var under := func(n: String) -> float: return (box[r.bone(n)] as AABB).position.y
+		var fold := [under.call("nwheel") - under.call("ndoor_l"), under.call("mwheel_l") - under.call("mdoor_l"), under.call("mwheel_r") - under.call("mdoor_r"), under.call("nleg") - under.call("ndoor_l"), under.call("mleg_l") - under.call("mdoor_l")]; away.push_back(fold.map(func(v: float) -> float: return snappedf(v, 0.001))); r.root.free()
+	check(SAETBYOL + "stood on the ground (stand()) each has its nose wheel and both main wheels on it and nothing else within ten centimetres of it, close to level; its wheels folded, each is up behind its shut doors", stood.all(func(q: Array) -> bool: return q[0].all(func(v: float) -> bool: return absf(v) < 0.015) and q[1] > 0.10 and absf(q[3]) < 3.0) and away.all(func(q: Array) -> bool: return q.all(func(v: float) -> bool: return v > -0.005)), [stood, away])
+	# ---- what steers them: each trailing edge the way it says
+	var steer := []
+	for kind in 2:
+		var a: Array = arrays[["s4_shade", "s9_shade"][kind]]; var sv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var sb: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var back := {}; r = SA.make(root, kind)
+		for i in sv.size(): var b := int(sb[i]); if not back.has(b) or sv[i].z < (back[b] as Vector3).z: back[b] = sv[i]
+		var move := func(k: String, v: float, on: Array) -> Array: r.set(k, v); r.pose(); var out := on.map(func(n: String) -> Vector3: var b := r.bone(n); return r.g[b] * (back[b] as Vector3) - (back[b] as Vector3)); r.set(k, 0.0); r.pose(); return out
+		var ai: Array = move.call("ail", 12.0, ["ail_l", "ail_r", "flap_l"]); var fl: Array = move.call("flap", 25.0, ["flap_l", "flap_r", "ail_l"]); var pi: Array = move.call("pitch", 12.0, ["rud_l", "rud_r"]); var ya: Array = move.call("yaw", 12.0, ["rud_l", "rud_r"]); r.steer = 20.0; r.pose(); var more := (r.g[r.bone("nfork")].basis * Vector3.BACK).x > 0.3; r.steer = 0.0
+		if kind == 0: var sp: Array = move.call("spoil", 40.0, ["spoil_l", "spoil_r"]); more = more and sp[0].y > 0.1 and absf(sp[0].y - sp[1].y) < 0.001
+		else: var v: Array = move.call("yaw", 12.0, ["vrud"]); more = more and v[0].x > 0.03
+		steer.push_back(ai[0].y > 0.02 and ai[1].y < -0.02 and ai[2] == Vector3.ZERO and fl[0].y < -0.1 and absf(fl[0].y - fl[1].y) < 0.001 and fl[2] == Vector3.ZERO and pi[0].y > 0.02 and absf(pi[0].y - pi[1].y) < 0.001 and absf(pi[0].x + pi[1].x) < 0.001 and ya[0].x > 0.02 and ya[1].x > 0.02 and absf(ya[0].x - ya[1].x) < 0.001 and more); said["steer%d" % kind] = [ai, fl, pi, ya]; r.root.free()
+	check(SAETBYOL + "what steers them goes the way it says: to roll left the left aileron up and the right one down; the flaps down together; to lift the nose both tail planes' edges up; to turn it left both of them, the second's lower fin and the nose wheel to the left; the first's spoilers up", steer == [true, true], [said.steer0, said.steer1])
+	# ---- the second's eight missiles: each a part of its own, let go one at a time, the outermost first, left and right by turns
+	r = SA.make(root, SA.S9, Transform3D(Basis(Vector3.UP, 0.8), Vector3(5, 60, 2))); r.gear = 0.0; r.flex = 0.35; r.pose(); var full: Array = arrays.s9; var fv: PackedVector3Array = full[Mesh.ARRAY_VERTEX]; var fc: PackedFloat32Array = full[Mesh.ARRAY_CUSTOM0]; var box := {}; var out := []; var held := []
+	for i in fv.size(): var b := int(fc[i]) & 63; if b >= 6 and b < 14: box[b] = (box[b] as AABB).expand(fv[i]) if box.has(b) else AABB(fv[i], Vector3.ZERO)
+	for i in SA.ROUNDS:
+		var h := r.hung(i); var c := (box[6 + i] as AABB).get_center(); held.push_back([snappedf(c.x, 0.001), snappedf(h.origin.x - c.x, 0.001), snappedf(h.origin.z - c.z, 0.01), (box[6 + i] as AABB).size.snapped(Vector3.ONE * 0.01)])
+	for i in SA.ROUNDS + 1:
+		var n := r.next(); var l := r.left(); var m := r.launch(root); if m == null: out.push_back([n, l, "none"]); continue
+		var hid := range(SA.ROUNDS).filter(func(j: int) -> bool: return r.rows[(6 + j) * 3] == Vector4.ZERO and r.rows[(6 + j) * 3 + 1] == Vector4.ZERO and r.rows[(6 + j) * 3 + 2] == Vector4.ZERO)
+		out.push_back([n, l, hid.size(), r.left(), snappedf(m.root.global_position.distance_to(r.root.global_transform * r.hung(i).origin), 0.001), snappedf(m.root.global_transform.basis.z.dot(r.root.global_transform.basis.z), 0.001), m.flame.visible]); m.burn(1.0); if not m.flame.visible: out.push_back("no fire")
+	var spent := range(12).map(func(k: int) -> float: return (r.rows[(6 + SA.ROUNDS) * 3 + k % 3] as Vector4).length()); r.reload(); var again := r.left()
+	check(SAETBYOL + "the second carries eight air-to-ground missiles, four under each wing, each a part of its own in its own place: launch() lets them go one at a time, from the outermost in, left and right by turns, each from where it hung and the way it hung, and that one alone is gone from under the wing; the ninth is none; reload() hangs all eight again",
+		held.all(func(q: Array) -> bool: return absf(q[1]) < 0.02 and absf(q[2]) < 0.05 and absf(q[3].z - 1.78) < 0.06 and q[3].x < 0.36) and range(8).all(func(i: int) -> bool: return signf(held[i][0]) == (1.0 if i % 2 == 0 else -1.0) and (i < 2 or absf(held[i][0]) < absf(held[i - 2][0]) - 0.2) and absf(held[i][0] + held[i ^ 1][0]) < 0.002)
+		and out.size() == 9 and range(8).all(func(i: int) -> bool: return out[i] == [i, 8 - i, i + 1, 7 - i, 0.0, 1.0, false]) and out[8] == [-1, 0, "none"] and again == 8 and spent.min() > 0.9 and SA.ROUNDS == 8, [held, out, again]); r.root.free()
+	for c in root.get_children(): c.free()
+	# ---- its camera looks round and down; what turns too fast to be seen is drawn as a disc; the wings bend and what hangs on them goes with them; how they are drawn by two renderers
+	r = SA.make(root, SA.S9)
+	var eye := func() -> Vector3: return (r.g[r.bone("eye")].basis * Vector3.BACK).normalized()
+	var e0: Vector3 = eye.call(); r.pan = 90.0; r.pose(); var e1: Vector3 = eye.call(); r.tilt = 40.0; r.pose(); var e2: Vector3 = eye.call(); var tip := r.on("wing_l", Vector3(10.4, 0.3, 0)).y; r.flex = 0.35; r.pose(); tip = r.on("wing_l", Vector3(10.4, 0.3, 0)).y - tip
+	var disc := [r.whirl.visible]; r.blur = 1.0; r.pose(); disc.append_array([r.whirl.visible, r.mat.get_shader_parameter("blur"), r.wmat.get_shader_parameter("blur"), r.hung(0).origin.y > r.hung(6).origin.y - 0.2]); r.root.free(); var draw := []
+	for f: bool in [true, false]:
+		Gfx.fplus = f; SA._shader = null
+		for kind in 2: var a := SA.make(root, kind); var mark := "stencil_mode write, compare_always, %d;" % MoonShadow.HAND in a.mat.shader.code; draw.push_back([a.mi.cast_shadow, a.stand.cast_shadow, a.stand.layers, a.root.get_child_count(), mark, float(a.mat.get_shader_parameter("eased") if a.mat.get_shader_parameter("eased") != null else 0.0)]); a.root.free()
+	Gfx.fplus = was; SA._shader = null; var way := [GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, 1 << (MoonShadow.CASTER - 1), 3, true, 0.0]; var web := [GeometryInstance3D.SHADOW_CASTING_SETTING_ON, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 1 << (Gfx.STAND_IN - 1), 3, false, 0.6]
+	check(SAETBYOL + "the second's camera looks round to its left and down; a propeller or fan too fast to be seen turns into a disc; the wings' tips rise by what is asked and the missiles with the wing; and they are drawn as the Vulcan is: a body that casts nothing, the light mesh that casts its shadow (the engine's own on the computer, in the layer of the game's own shadow picture on the web), the game's occlusion not darkening their corners twice",
+		e0.dot(Vector3.BACK) > 0.98 and e1.dot(Vector3.RIGHT) > 0.98 and e2.y < -0.55 and absf(tip - 0.35) < 0.01 and disc == [false, true, 1.0, 1.0, true] and draw == [way, way, web, web], [e0, e1, e2, tip, disc, draw])
+	root.free()
+	# ---- what is heard of the first: its three loops, each going round without a seam
+	var loops := []; var seams := []
+	for q: String in JetVoice.LOOPS:
+		var w := (Snd._round(q) as Array)[0] as AudioStreamWAV; var f := FileAccess.get_file_as_bytes("res://sounds/%s.wav" % q); var o := 12; while f.slice(o, o + 4).get_string_from_ascii() != "data": o += 8 + f.decode_u32(o + 4)
+		var d := f.slice(o + 8, o + 8 + f.decode_u32(o + 4)); var n := d.size() / 2; var peak := 0; var jump := absi(d.decode_s16(0) - d.decode_s16((n - 1) * 2)); var step := 0; var sum := 0.0
+		for i in range(0, n - 1): var v := d.decode_s16(i * 2); peak = maxi(peak, absi(v)); sum += float(v) * v; if i % 7 == 0: step = maxi(step, absi(d.decode_s16(i * 2 + 2) - v))
+		loops.push_back([q, snappedf(w.get_length(), 0.1), w.mix_rate, w.loop_mode, w.loop_end, n, snappedf(linear_to_db(sqrt(sum / n) / 32768.0), 0.1), peak]); seams.push_back(jump <= step)
+	check(SAETBYOL + "the first's engine is three loops of five to eight seconds (the whine of its fan, the roar of its exhaust, the low of it from far off), each going round and round without a click, none of them cut off at its loudest", loops.all(func(q: Array) -> bool: return q[1] >= 4.9 and q[1] <= 8.1 and q[3] == AudioStreamWAV.LOOP_FORWARD and q[4] == q[5] - 1 and q[6] > -27.0 and q[6] < -18.0 and q[7] < 30000) and seams.all(func(b: bool) -> bool: return b), [loops, seams])
+	# ---- as it goes over at 160 m/s and 130 m up, told at uneven frames: when, from where, how high, how much of each
+	var v := JetVoice.new(0); var rng := RandomNumberGenerator.new(); rng.seed = 5; var t := 0.0; var ear := Vector3(40, 1.7, 0); var heard := []; var tremble := 0.0; var late := 0.0; var came := 0.0
+	while t < 15.0:
+		var dt := rng.randf_range(0.006, 0.034); t += dt; var at := Vector3(0, 130, 160.0 * (t - 8.0)); v.tell(dt, at, Vector3.BACK, 0.9); var h := v.hear(ear); if t < 3.0: continue
+		var ago: float = h.late; var from := Vector3(0, 130, 160.0 * (t - ago - 8.0)); late = maxf(late, absf(ago - from.distance_to(ear) / 340.0)); came = maxf(came, (h.from as Vector3).distance_to(from))
+		var wd := (ear - from).normalized().z; var want := 1.0 / (1.0 - 160.0 * wd / 340.0) * (0.86 + 0.14 * 0.9); tremble = maxf(tremble, absf(float(h.pitch) / want - 1.0)); heard.push_back([t, h.pitch, h.loud, h.mix, h.far, (h.from as Vector3).z - at.z])
+	var near := heard.filter(func(q: Array) -> bool: return absf(q[0] - 3.2) < 0.02)[0] as Array; var gone := heard[-1] as Array; var fore := heard.filter(func(q: Array) -> bool: return q[4] < 300.0)[0] as Array; var aft := heard.filter(func(q: Array) -> bool: return q[4] < 300.0)[-1] as Array; var over := heard.reduce(func(a: Array, b: Array) -> Array: return b if b[2] > a[2] else a) as Array; var before := v._late; for i in 5: v.tell(0.2, Vector3(0, 130, 1120), Vector3.BACK, 0.9)
+	check(SAETBYOL + "as it goes over, what is heard is what left it when it was there: from behind where it is seen by as long as sound takes, high as it comes (its note 1.8 times what it is) and low as it goes (0.7), true to within a hundredth however uneven the frames; loudest a little after it has passed overhead; its whine from before it, its roar from behind, from far off the low of it",
+		late < 0.002 and came < 0.5 and tremble < 0.012 and near[1] > 1.7 and near[1] < 1.9 and gone[1] > 0.66 and gone[1] < 0.72 and over[0] > 8.2 and over[0] < 8.8 and near[5] < -200.0 and fore[3].x > aft[3].x * 3.0 and aft[3].y > fore[3].y * 2.0 and gone[3].y > gone[3].x * 6.0 and gone[3].z > gone[3].y * 2.0 and near[3].z > 0.4 and JetVoice.level(30.0) == 1.0 and JetVoice.level(3000.0) < 0.05 and JetVoice.mix(1.0, 60.0, 0.9).x > JetVoice.mix(-1.0, 60.0, 0.9).x * 5.0 and JetVoice.mix(-0.77, 60.0, 0.9).y > JetVoice.mix(1.0, 60.0, 0.9).y * 2.0, [late, came, tremble, near, fore, over, aft, gone])
+	# ---- and played: on three of the four voices kept for what hums as it flies, from the first asked for; not told, it is gone
+	var vol := [Snd.volume, Snd.sfx, Snd.listener, Snd.listener_yaw]; Snd.volume = 0.7; Snd.sfx = 1.0; Snd.listener = Vector3.ZERO; Snd.listener_yaw = 0.0; v = JetVoice.new(1); var on := []
+	for i in 12: v.fly(1.0 / 60.0, Transform3D(Basis.IDENTITY, Vector3(-30, 60, 10)), 1.0); await get_tree().process_frame
+	for h: Variant in Snd._hums: on.push_back([h.name if h.p.playing else "", h.want > 0.02, h.pan.pan < -0.05, h.p.volume_db > -45.0])
+	for i in 90: await get_tree().process_frame; if not Snd._hums.any(func(h: Variant) -> bool: return h.p.playing): break
+	var quiet := Snd._hums.map(func(h: Variant) -> bool: return h.p.playing); Snd.volume = vol[0]; Snd.sfx = vol[1]; Snd.listener = vol[2]; Snd.listener_yaw = vol[3]
+	check(SAETBYOL + "it is played on three of the four voices the game keeps for what hums as it flies, from the one it is given on, each from the side it is on; and once it is not told of any more it falls silent by itself", on.slice(1) == [["s4_whine", true, true, true], ["s4_roar", true, true, true], ["s4_far", on[3][1], true, on[3][3]]] and on[0][0] == "" and quiet == [false, false, false, false], [on, quiet])

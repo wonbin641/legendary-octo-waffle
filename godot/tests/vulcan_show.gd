@@ -26,7 +26,9 @@ void fragment() {   // an old concrete apron, stained and joined, dry grass roun
 	vec2 j = 2.5 - abs(fract(wp.xz / 5.0 + 0.35) - 0.5) * 5.0; vec2 fw = max(fwidth(wp.xz), vec2(0.004)); vec2 hw = max(vec2(0.014), fw * 0.7); vec2 ln = smoothstep(hw + fw * 0.7, hw - fw * 0.7, j) * 0.014 / hw; float seam = max(ln.x, ln.y);   // (thin with the distance, not broken)
 	vec2 sl = floor(wp.xz / 5.0 + 0.85); float slab = fract(sin(dot(sl, vec2(12.99, 78.23))) * 437.6);
 	vec3 con = vec3(0.265, 0.258, 0.238) * (0.80 + 0.20 * a.b + 0.14 * b.b + 0.12 * c.b) * (0.93 + 0.12 * slab); con *= 1.0 - 0.22 * smoothstep(0.55, 0.85, a.b * 0.5 + b.b * 0.5); con = mix(con, vec3(0.045, 0.044, 0.036), seam * 0.85);
-	float grass = smoothstep(15.5, 16.5, far + (b.b - 0.5) * 1.6); vec3 gr = mix(vec3(0.076, 0.069, 0.036), vec3(0.050, 0.053, 0.026), smoothstep(0.25, 0.8, texture(noise_tex, wp.xz * 0.013).b)) * (0.72 + 0.36 * c.b * smoothstep(60.0, 10.0, far) + 0.20 * b.b + 0.14 * a.b);
+	float grass = smoothstep(15.5, 16.5, far + (b.b - 0.5) * 1.6); float away = length(wp - CAMERA_POSITION_WORLD); float near = smoothstep(90.0, 15.0, away); vec2 q = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * wp.xz;
+	vec3 gr = mix(vec3(0.076, 0.069, 0.036), vec3(0.050, 0.053, 0.026), smoothstep(0.30, 0.72, texture(noise_tex, wp.xz * 0.0041).b * 0.55 + texture(noise_tex, q * 0.0127).b * 0.45)) * (0.72 + 0.36 * c.b * near + (0.20 * b.b + 0.14 * a.b) * mix(0.5, 1.0, near) + 0.08 * (1.0 - near));
+	gr = mix(gr, vec3(0.080, 0.094, 0.078), 0.75 * smoothstep(60.0, 1100.0, away));   // (the haze over far grass; two sizes of patches at a slant, or the picture's repeat is seen from the air)
 	ALBEDO = albedo_of(mix(con, gr, grass)); ROUGHNESS = 0.95; SPECULAR = 0.2;
 }
 """

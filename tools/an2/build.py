@@ -26,6 +26,7 @@ _s.loader.exec_module(tool)                  # (줄이기와 차례 바꾸기는
 
 SIZE = 4096                                  # 그림 한 변
 PADDING = 3
+FILL = 0.62                                  # 펼친 조각들이 그림에서 차지하는 넓이의 첫 어림(맞을 때까지 고쳐 감)
 RAYS = 40
 PARTS = ('body', 'nose', 'wings', 'tail', 'gear', 'crew')
 MATS = ['skin', 'skin_edge', 'skin_rivet', 'skin_green', 'skin_dark', 'frame', 'blue', 'olive', 'olive_green', 'tstrut', 'mast', 'pod', 'grey', 'ochre', 'lining', 'floor', 'lamp', 'gap', 'wire', 'propeller', 'yellow', 'engine', 'enblue',
@@ -298,7 +299,7 @@ def step_uv(D):
     c = xatlas.ChartOptions()
     c.max_cost, c.normal_deviation_weight, c.roundness_weight, c.straightness_weight, c.normal_seam_weight, c.max_iterations = 6.0, 1.0, 0.01, 2.0, 0.5, 2
     A2 = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1).sum() / 2
-    tpu = math.sqrt(SIZE * SIZE * 0.62 / A2)
+    tpu = math.sqrt(SIZE * SIZE * FILL / A2)
     best = None
     for k in range(9):
         at = xatlas.Atlas()
