@@ -36,7 +36,7 @@ const KINDS := {
 	5: [["thug", "ff5260", "총 · 수류탄 · 화염"], ["dagger", "ff9a3a", "단검"], ["saber", "4f8cff", "파란 광선검"], ["saber2", "ff5ad8", "쌍광선검"], ["bat", "cfd4dc", "야구방망이"], ["bomber", "ffd23a", "자폭맨"]],
 	2: [["zombie", "9be88f", "좀비"]],
 	21: [["zombie", "9be88f", "좀비"]],
-	22: [["zombie", "9be88f", "좀비"]],
+	22: [["zombie", "9be88f", "거인을 따르는 좀비"]],
 	4: [["cctv", "ffd23a", "CCTV 포탑"], ["patrol", "b8ff4a", "순찰 로봇"], ["droneA", "c58bff", "드론"], ["mine", "ff5a3a", "스파이더 마인 (움직일 때만)"], ["mbee", "ff7ad9", "수컷벌 드론 · 화살"], ["midboss", "ffb020", "여왕벌드론 · 4-2의 상대"]],
 	6: [["thug", "ff5260", "오토바이 헬멧 조직원"]],
 	3: [["cat", "ff7a3a", "치타 · 호랑이 · 숫사자"], ["big", "ffc061", "물소 · 하마 · 코뿔소 · 기린 · 코끼리"], ["prey", "f0ede4", "얼룩말"], ["gorilla", "c58bff", "고릴라 졸개"], ["tame", "5ed6b0", "길들인 동물"]],
@@ -89,8 +89,8 @@ func setup(st: int) -> void:
 	if st == 4: CX = Ship.MAP.cx; CZ = Ship.MAP.cz   # (the ship, the same frame for its three parts: the airlock in the south, the main hall in the north)
 
 ## where you start on the ship: 4-1 in the airlock, 4-2 in the corridor by the control room's door, 4-3 in the passage by the hall's
-func _lz_letter(lab: bool) -> String: return "문" if lab else (("A" if part == "corr" else "S") if stage == 4 else "H")
-func _lz_tag(lab: bool) -> String: return "방어 위치" if stage == Store.ST_WALL else "출입문" if lab else ((("에어록" if part == "corr" else "시작하는 곳")) if stage == 4 else "내리는 곳")
+func _lz_letter(lab: bool) -> String: return "문" if lab else (("A" if part == "corr" else "S") if stage == 4 else ("S" if stage == Store.ST_WALL or stage == Store.ST_GIANT else "H"))   # (2-1 and 2-2: no helicopter brings you there, (다음 버전))
+func _lz_tag(lab: bool) -> String: return "방어 위치" if stage == Store.ST_WALL else "시작하는 곳" if stage == Store.ST_GIANT else "출입문" if lab else ((("에어록" if part == "corr" else "시작하는 곳")) if stage == 4 else "내리는 곳")
 ## the kinds of enemy this stage has: on the ship only those of the part played
 func _kinds() -> Array:
 	var ks: Array = KINDS[stage]
@@ -172,6 +172,7 @@ func draw(ci, size: Vector2) -> void:
 	while v <= CX + H: ci.draw_line(Vector2(X.call(v), Z.call(CZ - H)), Vector2(X.call(v), Z.call(CZ + H)), gc, gw); v += step
 	v = ceilf((CZ - H) / step) * step
 	while v <= CZ + H: ci.draw_line(Vector2(X.call(CX - H), Z.call(v)), Vector2(X.call(CX + H), Z.call(v)), gc, gw); v += step
+	if live and w.ruins != null: _streets(ci, w.ruins, X, Z, k, u)
 	# the ship: the main hall's stepped pit (open from the start), each step a shade darker, the landings picked out, the depths marked
 	if live and stage == 4 and w.ship != null and w.ship.pit_open:
 		var cx: float = Ship.REACTOR.x; var cz: float = Ship.REACTOR.z
@@ -262,6 +263,7 @@ func draw(ci, size: Vector2) -> void:
 			var rr := (2.0 + float(q[3]) * 2.5) * k
 			_radial(ci, Vector2(X.call(q[0]), Z.call(q[2])), rr, [[0.0, Color(1.0, 170 / 255.0, 60 / 255.0, 0.95)], [0.4, Color(1.0, 90 / 255.0, 20 / 255.0, 0.6)], [1.0, Color(1.0, 60 / 255.0, 10 / 255.0, 0.0)]])
 	if live and w.rampart != null: _rampart(ci, w.rampart, X, Z, k, u)
+	if live and w.ruins != null: _ruins(ci, w.ruins, X, Z, k, u)
 	if live and stage == 7 and w.safari != null:
 		for q: Array in w.safari.trees: ci.draw_circle(Vector2(X.call(q[0]), Z.call(q[1])), float(q[3]) * k, Color(58 / 255.0, 74 / 255.0, 34 / 255.0, 0.85))
 	ci.draw_rect(Rect2(X.call(CX - H), Z.call(CZ - H), 2.0 * H * k, 2.0 * H * k), Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.5), false, 2.0 * kb)
@@ -327,8 +329,9 @@ func draw(ci, size: Vector2) -> void:
 		if e.mob != null and e.mob.st in Horde.HEAPED: continue   # (2-1's, up against the wall: they are the heap, below)
 		var ep := Vector2(X.call(e.pos.x), Z.call(e.pos.z))
 		if e.boss:
-			ci.draw_circle(ep, 7.0 * u, Color("ff2d3d")); ci.draw_arc(ep, 7.0 * u, 0, TAU, 28, Color.WHITE, 1.6 * u)
-			_tag(ci, "보스", ep.x, ep.y - 13.0 * u, u, Color.WHITE)
+			var br := 7.0 * u if e.big == null else maxf(9.0 * u, 3.6 * k)   # (2-2's giant: as wide as he stands, (다음 버전))
+			ci.draw_circle(ep, br, Color("ff2d3d")); ci.draw_arc(ep, br, 0, TAU, 28, Color.WHITE, 1.6 * u)
+			_tag(ci, "보스", ep.x, ep.y - br - 6.0 * u, u, Color.WHITE)
 		else:
 			var rr := (5.5 if e.T.get("mid", false) else (4.2 if (e.animal and e.R > 0.9) or (e.type == "rc" and e.k.has("team")) else 3.2)) * u
 			var col := enemy_color(e)
@@ -358,6 +361,29 @@ func draw(ci, size: Vector2) -> void:
 func _rampart(ci, rp: Rampart, X: Callable, Z: Callable, k: float, u: float) -> void:
 	for d: Array in rp.deck_rects: ci.draw_rect(Rect2(X.call(d[0]), Z.call(d[1]), (float(d[2]) - float(d[0])) * k, (float(d[3]) - float(d[1])) * k), Color("9aa3ad"))
 	ci.draw_line(Vector2(X.call(CX - H), Z.call(0.18)), Vector2(X.call(CX + H), Z.call(0.18)), Color("e8ecf0"), maxf(2.0, 3.4 * u))
+
+## 2-2 ((다음 버전)): the avenue and the street across it, wet and dark, with their yellow lines...
+const ASPHALT := Color("343d44"); const PAINT := Color(0.86, 0.72, 0.28, 0.55); const ROADWAY := Color(0.56, 0.6, 0.62, 0.92)
+func _streets(ci, ru: Ruins, X: Callable, Z: Callable, k: float, u: float) -> void:
+	for q: Array in Ruins.STREETS: ci.draw_rect(Rect2(X.call(q[0]), Z.call(q[1]), (float(q[2]) - float(q[0])) * k, (float(q[3]) - float(q[1])) * k), ASPHALT)
+	var a: Array = Ruins.STREETS[0]; var b: Array = Ruins.STREETS[1]; var x := (float(a[0]) + float(a[2])) * 0.5; var z := (float(b[1]) + float(b[3])) * 0.5; var w := maxf(1.0, 0.9 * u)
+	for q: Array in [[x, a[1], x, b[1]], [x, b[3], x, a[3]], [b[0], z, a[0], z], [a[2], z, b[2], z]]: ci.draw_line(Vector2(X.call(q[0]), Z.call(q[1])), Vector2(X.call(q[2]), Z.call(q[3])), PAINT, w)
+	for s in 2:   # (the crossings, of both streets)
+		for i in 9: var t := -8.0 + 2.0 * i; ci.draw_rect(Rect2(X.call(x + t - 0.5), Z.call(z + (10.0 if s == 0 else -13.0)), 1.0 * k, 3.0 * k), Color(1, 1, 1, 0.16))
+## ...and over them the highway along the west with its fallen span leaning down to the street (the way up), and what burns
+func _ruins(ci, ru: Ruins, X: Callable, Z: Callable, k: float, u: float) -> void:
+	for q: Array in ru.plan:
+		if q[4] != "deck" and q[4] != "ramp": continue
+		var z0 := maxf(q[1], CZ - H); var z1 := minf(q[3], CZ + H); var r := Rect2(X.call(q[0]), Z.call(z0), (float(q[2]) - float(q[0])) * k, (z1 - z0) * k)
+		if q[4] == "deck": ci.draw_rect(r, ROADWAY)
+		else:
+			for i in 8: ci.draw_rect(Rect2(r.position + Vector2(0, r.size.y * i / 8.0), Vector2(r.size.x, r.size.y / 8.0 + 0.5)), Color(ROADWAY, 0.92 - 0.09 * i))   # (fainter as it comes down)
+			var c := Vector2(r.get_center().x, r.position.y + r.size.y * 0.62); var s := 5.0 * u; ci.draw_polyline(PackedVector2Array([c + Vector2(-s, s * 0.7), c + Vector2(0, -s * 0.3), c + Vector2(s, s * 0.7)]), INKC, 1.8 * u)
+		for x: float in [r.position.x, r.end.x]: ci.draw_line(Vector2(x, r.position.y), Vector2(x, r.end.y), Color("d5dadc"), maxf(1.0, 1.1 * u))
+	_tag(ci, "고가도로", X.call((Ruins.DX0 + Ruins.DX1) * 0.5) + 8.0 * u, Z.call(-22.0), u, INKC)
+	for q: Array in ru.fires:
+		if float(q[3]) <= 0.0: continue
+		_radial(ci, Vector2(X.call(q[0]), Z.call(q[2])), (1.6 + float(q[3]) * 1.5) * k, [[0.0, Color(1.0, 0.68, 0.26, 0.95)], [0.4, Color(1.0, 0.36, 0.08, 0.55)], [1.0, Color(1.0, 0.24, 0.04, 0.0)]])
 
 ## ...and before it how high they have heaped up: the higher at a place, the further out and the redder, and how many metres at
 ## each heap's top (5 m is the wall's)
@@ -881,7 +907,7 @@ func _draw_caldera(ci, r: Rect2) -> void:
 func legend(live: bool) -> Array:
 	var lab := stage == 3 or stage == 8; var out := []
 	out.push_back(["me", "나 · 바라보는 방향", ME, ""])
-	var lz := "출입문 · 시작하는 곳" if lab else (str(SHIP_LZ.get(part, "")) if stage == 4 else ("헬기에서 내리는 곳 · 오른쪽 아래 구석" if stage == Store.ST_ARMED else ("내리는 곳" if Store.is_toy(stage) else ("시작하는 곳 · 방벽 위 발판" if stage == Store.ST_WALL else "헬기에서 내리는 곳"))))
+	var lz := "출입문 · 시작하는 곳" if lab else (str(SHIP_LZ.get(part, "")) if stage == 4 else ("헬기에서 내리는 곳 · 오른쪽 아래 구석" if stage == Store.ST_ARMED else ("내리는 곳" if Store.is_toy(stage) else ("시작하는 곳 · 방벽 위 발판" if stage == Store.ST_WALL else ("시작하는 곳 · 군의 저지선 뒤" if stage == Store.ST_GIANT else "헬기에서 내리는 곳")))))
 	if stage == Store.ST_ELF: lz = "시작하는 곳 · 서쪽 끝 (위 줄 왼쪽에서 아래 줄 오른쪽으로)"
 	if stage == Store.ST_ALTAR and game != null and game.team_rm() != null:   # 6-B's team battles: the two sides, the match's marks, what the place does
 		out.push_back(["en", "우리 편", Color("5f9cff"), ""]); out.push_back(["en", "적", Color("ff5260"), ""])

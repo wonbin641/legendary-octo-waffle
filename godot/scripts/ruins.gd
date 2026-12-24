@@ -15,6 +15,7 @@ const PIERS := [-54.0, -34.0, -14.0, 6.0, 20.0, 47.0]
 ## where the dead come in from: [x, z]
 const GATES := [[0.0, -57.0], [57.0, -8.0], [-53.2, -8.0], [57.0, 33.0], [-41.5, 46.0], [57.0, -31.0], [-43.0, -46.5], [-53.2, 12.0]]
 const START := Vector3(0.0, 0.0, 46.0)
+const STREETS := [[-11.0, -62.0, 11.0, 62.0], [-62.0, -17.0, 62.0, 1.0]]   # (the avenue, the street across it, as RuinsArt.ground paints them: for the map)
 
 ## something that can be broken: its node, its boxes, where it is and how far across; hp counts his blows and yours
 class Thing:

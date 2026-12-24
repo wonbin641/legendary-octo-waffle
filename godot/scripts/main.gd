@@ -1474,7 +1474,7 @@ static func village_for(st: String, sel: int, stage: int, toy: bool, ended: bool
 var _vil_t := 0.0; var _vil := {}
 func _village_music(dt: float) -> Dictionary:
 	_vil_t -= dt
-	if _vil_t <= 0.0 or _vil.is_empty(): _vil_t = 0.2; _vil = world.rampart.horde.near_you() if world.rampart != null else village_now(enemies.list, player.pos, world.village.huts if world.village != null else [], game.boss)   # (2-1: how it stands at the wall, (다음 버전))
+	if _vil_t <= 0.0 or _vil.is_empty(): _vil_t = 0.2; _vil = world.rampart.horde.near_you() if world.rampart != null else enemies.colossus.near_you() if enemies.colossus != null else village_now(enemies.list, player.pos, world.village.huts if world.village != null else [], game.boss)   # (2-1: how it stands at the wall; 2-2: the giant and the dead round him, (다음 버전))
 	return {"close": _vil.close, "dist": _vil.dist, "breach": bool(_vil.worst) or game.infected or game.poison_t > 0.0, "shots": guns.shots}
 
 ## the zombies about you. close: the woken within 12 m; dist: to the nearest one woken, or unaware but within 12 m (INF: none);

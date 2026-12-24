@@ -4,7 +4,7 @@ extends Node3D
 ## Animals and robots join with their stages.
 
 const ETYPES := {"thug": {"hp": 100, "speed": 3.6, "r": 0.35, "h": 1.8, "name": "조직원"}, "zombie": {"hp": 180, "speed": 1.6, "r": 0.35, "h": 1.8, "name": "좀비"},
-	"giant": {"hp": 40000, "speed": 4.5, "r": 2.4, "h": 12.4, "name": "시체 거인"}}   # (giant: stage 2-2's boss, Colossus, (다음 버전))
+	"giant": {"hp": 40000, "speed": 4.5, "r": 2.4, "h": 12.4, "name": "시체 거인", "money": 5000}}   # (giant: stage 2-2's boss, Colossus, (다음 버전); what he pays for is the stage: as much as the village's hundred)
 const ROT := ["7d8f6a", "6f7f63", "8a9a7a", "75806a"]
 const RAGS := ["3b3a35", "4a4038", "2f3536", "534a3f", "3e4a4c"]
 const REVIVE := 3.0   # a zombie that drops gets back up after this long unless it is shot again

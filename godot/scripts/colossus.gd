@@ -47,6 +47,7 @@ var herd: Array[Dead] = []; var hand: Array[Dead] = []; var meal := Vector3.ZERO
 var rings: Array = []; var fly: Array = []; var bleeds: Array = []
 var held_car = null; var car_xf := Transform3D.IDENTITY; var aim := Vector3.ZERO; var run_way := Vector3.ZERO; var ran := 0.0; var struck_ := false; var arm0: Array = []
 var _roar_t := 0.0; var _roar_sum := 0.0; var _mist := 0.0; var told := {}; var _pops := 0; var _pop_f := -1; var _slowed := false; var _mur := 0.0; var _hurt_snd := 0.0; var _cam := Transform3D.IDENTITY; var _in_blast := false; var _spare := 0.0
+var blow := ""                                      # (what of his struck you last: the line on the sheet when you have fallen, Ui.GIANT_TIP)
 
 # ---------------- made ----------------
 func build(enemies: Enemies, foe: Enemies.Foe) -> void:
@@ -280,6 +281,18 @@ func card_view(eye: Vector3) -> Vector3:
 			if k < bk and Phys.collide_at(p.x, p.y - 0.4, p.z, 0.45, 0.9) == null and Phys.line_of_sight(p, mark()) and Phys.line_of_sight(p, rig.world_of(Vector3(0, 3.0, 0))): bk = k; best = p
 	return best
 func _murmur(_dt: float) -> void: Snd.hum(2, "cl_murmur", (0.9 if mode != "heap" else 0.6) * Snd.place(mark()).x * (0.35 + 0.65 * float(left) / ColossusArt.HEADS), mark(), 1.0)   # (what is left of them on him)
+## what stage 2's music is told of it, five times a second (main._village_music): asleep, no more than that something is there; up,
+## the dead near you and he himself (three of them, at least), and the worst of it from his second phase on, while he roars, and with him over you
+func near_you() -> Dictionary:
+	if player == null or mode == "dead": return {"close": 0, "dist": INF, "worst": false}
+	var d := maxf(0.0, Vector2(player.pos.x - rig.pos.x, player.pos.z - rig.pos.z).length() - 4.0)
+	if mode == "heap": return {"close": 0, "dist": d, "worst": false}
+	var c := 3; var least := d
+	for q in herd:
+		if not q.e.alive or q.held(): continue
+		var r := Vector2(player.pos.x - q.e.pos.x, player.pos.z - q.e.pos.z).length(); least = minf(least, r)
+		if r < 12.0: c += 1
+	return {"close": c, "dist": least, "worst": phase >= 1 or rig.act == "roar" or d < 6.0}
 func _eye() -> Vector3: return player.pos + Vector3(0, player.eye, 0) if player != null else Vector3(0, 1.6, 40)
 static func _at(t0: float, t1: float, x: float) -> bool: return t0 < x and x <= t1
 func _show(dt: float) -> void:
@@ -440,9 +453,9 @@ func _dust_round(at: Vector3, r: float, c: int) -> void:
 	if fx == null: return
 	for i in c: var a := TAU * (i + R.randf() * 0.6) / c; var o := Vector3(cos(a), 0, sin(a)); fx.dust(at + o * r * R.randf_range(0.3, 0.7) + Vector3(0, 0.35, 0), o * R.randf_range(2.2, 5.0) + Vector3(0, R.randf_range(0.6, 2.2), 0), R.randf_range(1.3, 2.4), 1.1, R.randf_range(2.6, 4.4), Color(0.33, 0.325, 0.31, 0.4), R.randf() * TAU, -0.2, 2.4)
 ## what a blow does to you; true if it did (from: where it came from; toss: how hard you are thrown)
-func _hit_you(dmg: float, from: Vector3, toss: float, lift := 4.0) -> bool:
+func _hit_you(dmg: float, from: Vector3, toss: float, lift := 4.0, by := "") -> bool:
 	if player == null or player.hp <= 0.0 or player.invuln > 0.0 or dmg <= 0.0 or _spare > 0.0: return false
-	_spare = 0.55   # (one blow at a time: his foot does not come down on you in the same moment as his shoulder)
+	_spare = 0.55; blow = by if by != "" else rig.act   # (one blow at a time: his foot does not come down on you in the same moment as his shoulder)
 	player.hurt(dmg, from, "body"); var d := Vector3(player.pos.x - from.x, 0, player.pos.z - from.z); d = d.normalized() if d.length() > 0.05 else Vector3(0, 0, 1)
 	if toss > 0.0 and player.rider.m == null: player.launch(d * toss + Vector3(0, lift, 0))
 	return true
@@ -471,7 +484,7 @@ func _rings(dt: float) -> void:
 		if player != null and not q[5] and float(q[4]) > 0.0:
 			var d := Vector2(player.pos.x - c.x, player.pos.z - c.z).length()
 			if d < float(q[2]) + 0.35 and d > was - 0.75 and d > 2.4:
-				if player.pos.y > c.y - 0.6 and player.pos.y < c.y + 0.5 and (player.grounded or player.pos.y < c.y + 0.32): q[5] = true; _hit_you(float(q[4]) * (1.0 - 0.45 * d / float(q[3])), c, 4.0, 4.6)
+				if player.pos.y > c.y - 0.6 and player.pos.y < c.y + 0.5 and (player.grounded or player.pos.y < c.y + 0.32): q[5] = true; _hit_you(float(q[4]) * (1.0 - 0.45 * d / float(q[3])), c, 4.0, 4.6, "ring")
 		if float(q[2]) >= float(q[3]): (q[0] as Node).queue_free(); rings.remove_at(i)
 
 func _sweep(t0: float, t1: float, dt: float, yaw_to: float) -> void:
@@ -561,7 +574,7 @@ func _flights(dt: float) -> void:
 		f.t += dt; var p := nd.global_position; (f.v as Vector3); f.v = (f.v as Vector3) - Vector3(0, float(f.g) * dt, 0); var q: Vector3 = p + (f.v as Vector3) * dt; var w: Vector3 = f.w
 		if w.length() > 0.01: nd.global_basis = Basis(w.normalized(), w.length() * dt) * nd.global_basis
 		var land := false; var d := q - p; var l := d.length()
-		if player != null and not f.hit and (player.pos + Vector3(0, 0.9, 0)).distance_to(q) < 2.0: f.hit = true; _hit_you(CAR[0], p, 9.0, 5.0); land = true
+		if player != null and not f.hit and (player.pos + Vector3(0, 0.9, 0)).distance_to(q) < 2.0: f.hit = true; _hit_you(CAR[0], p, 9.0, 5.0, "car"); land = true
 		if l > 0.001 and f.t > 0.12 and Phys.raycast_static(p, d / l, l + 0.7): q = p + d / l * maxf(0.0, Phys.rh_t - 0.5); land = true
 		var gy := Phys.ground_at(q.x, p.y + 0.2, q.z, 0.4)
 		if q.y < gy + 0.6: q.y = gy + 0.6; land = true
@@ -572,7 +585,7 @@ func _crash(f: Dictionary, at: Vector3) -> void:
 	var car: bool = f.kind == "car"; var nd: MeshInstance3D = f.node; var gy := Phys.ground_at(at.x, at.y + 0.3, at.z, 0.4); en.animals.unwarn()
 	if player != null and not f.hit:
 		var d := player.pos.distance_to(Vector3(at.x, gy, at.z))
-		if d < float(CAR[2]) and Phys.line_of_sight(at + Vector3(0, 0.5, 0), player.pos + Vector3(0, 1.0, 0)): _hit_you(260.0 * (1.0 - 0.6 * d / float(CAR[2])), at, 7.0, 4.5)
+		if d < float(CAR[2]) and Phys.line_of_sight(at + Vector3(0, 0.5, 0), player.pos + Vector3(0, 1.0, 0)): _hit_you(260.0 * (1.0 - 0.6 * d / float(CAR[2])), at, 7.0, 4.5, "car")
 	for q: Dead in herd.duplicate():
 		if not q.held() and q.e.alive and q.e.pos.distance_to(at) < 2.4: en.damage(q.e, 999.0, q.e.pos + Vector3(0, 1.0, 0), (q.e.pos - at).normalized(), false, true)
 	_shake(0.7, 34.0, at); _dust_round(Vector3(at.x, gy, at.z), 2.8, 16); Snd.play("cl_slam", 0.8, at, true)
@@ -636,7 +649,7 @@ func _roar(t0: float, t1: float, dt: float, yaw_to: float) -> void:
 	var eye := _eye(); var d := eye.distance_to(m); var open := d < ROAR_R and in_the_open(player.pos); player.shake = maxf(player.shake, (0.34 if open else 0.13) * clampf(1.25 - d / ROAR_R, 0.3, 1.0)); _slow(0.6 if open else 1.0)
 	if not open or not told.has("roar"): return   # (his first, his name over it, holds you but does you no harm: you learn what it is)
 	var a := Vector3(player.pos.x - rig.pos.x, 0, player.pos.z - rig.pos.z).normalized(); var far := 1.0 - 0.5 * smoothstep(16.0, ROAR_R, d); player.vel += a * 7.0 * k * far * dt; _roar_t += dt
-	if _roar_t >= 0.25: _roar_t -= 0.25; var x := ROAR_DPS * 0.25 * k * far; _roar_sum += x; player.hurt(x, rig.pos, "sound")
+	if _roar_t >= 0.25: _roar_t -= 0.25; var x := ROAR_DPS * 0.25 * k * far; _roar_sum += x; blow = "roar"; player.hurt(x, rig.pos, "sound")
 ## a place to hear them from: as far off as he is (at most 14 m), so much to one side of him
 func _aside(k: float) -> Vector3:
 	var a := mark() - Snd.listener; var d := minf(Vector2(a.x, a.z).length(), 14.0); var y := atan2(a.x, a.z) - k * 0.95; return Snd.listener + Vector3(sin(y) * d, 3.0, cos(y) * d)
@@ -881,7 +894,7 @@ func _run(d: Dead, dt: float) -> void:
 func _air(d: Dead, dt: float) -> void:
 	var f := d.e; d.t += dt; d.v.y -= 14.0 * dt; var p := f.g.global_position; var v := d.v * dt; var l := v.length(); var q := p + v; var mid := p + f.g.global_basis.y * 0.9
 	if l > 0.0001 and Phys.raycast_static(mid, v / l, l + 0.3): d.v = Vector3(-d.v.x * 0.2, minf(d.v.y, 0.0), -d.v.z * 0.2); q = p
-	if player != null and not d.hit and f.alive and (player.pos + Vector3(0, 0.9, 0)).distance_to(q + f.g.global_basis.y * 0.9) < 1.25: d.hit = true; _hit_you(TORN, p, 5.0, 3.0)
+	if player != null and not d.hit and f.alive and (player.pos + Vector3(0, 0.9, 0)).distance_to(q + f.g.global_basis.y * 0.9) < 1.25: d.hit = true; _hit_you(TORN, p, 5.0, 3.0, "torn")
 	var w := d.spin; var gb := f.g.global_basis.orthonormalized(); gb = (Basis(w.normalized(), w.length() * dt) * gb if w.length() > 0.01 else gb); d.grown = move_toward(d.grown, 1.0, dt * 1.2); f.g.global_basis = gb.scaled_local(Vector3.ONE * f.scale * d.grown); f.g.global_position = q; f.pos = q; f.yaw = 0.0; var gy := Phys.ground_at(q.x, q.y + 0.6, q.z, 0.3)
 	if q.y > gy + 0.25 and d.t < 6.0: return
 	f.pos = Vector3(clampf(q.x, -Phys.HALF + 1.0, Phys.HALF - 1.0), gy, clampf(q.z, -Phys.HALF + 1.0, Phys.HALF - 1.0)); f.yaw = atan2(d.v.x, d.v.z); f.fall_dir = 1.0; f.g.global_transform = Transform3D(Basis.from_euler(Vector3(1.45, f.yaw, 0), EULER_ORDER_YXZ).scaled_local(Vector3.ONE * f.scale), f.pos); f.vy = 0.0; Snd.play("thud", 0.9, f.pos, true); _dust_round(f.pos, 0.7, 3)
@@ -892,7 +905,7 @@ func _air(d: Dead, dt: float) -> void:
 func _stepped(i: int, at: Vector3, hard: float) -> void:
 	var k := clampf(hard, 0.3, 1.0); _shake(0.16 + 0.28 * k, 26.0 + 12.0 * k, at); Snd.play("cl_step", 0.45 + 0.5 * k, at, true); _dust_round(at, 1.3, 5)
 	if ruins != null: ruins.break_at(at, 0.35, Basis(Vector3.UP, rig.yaw).z)
-	if player != null and player.pos.y < 1.6 and Vector2(player.pos.x - at.x, player.pos.z - at.z).length() < 1.5: _hit_you(TREAD * k, at, 6.0, 3.5)
+	if player != null and player.pos.y < 1.6 and Vector2(player.pos.x - at.x, player.pos.z - at.z).length() < 1.5: _hit_you(TREAD * k, at, 6.0, 3.5, "stomp")
 	for q: Dead in herd.duplicate():
 		if q.e.alive and not q.held() and not q.e.downed and Vector2(q.e.pos.x - at.x, q.e.pos.z - at.z).length() < 0.9: en.damage(q.e, 999.0, q.e.pos + Vector3(0, 1.0, 0), Vector3(0, -1, 0), false, true)
 ## nobody stands inside his legs, or in his hands on the ground, or in him as he lies there
