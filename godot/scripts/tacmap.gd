@@ -31,7 +31,7 @@ const THEME := {
 ## what each dot colour means, per stage; the legend under the map is built from the same table
 const KINDS := {
 	1: [["thug", "ff5260", "조직원"]],
-	5: [["thug", "ff5260", "총 · 수류탄 · 화염"], ["dagger", "ff9a3a", "단검"], ["saber", "4f8cff", "파란 광선검"], ["saber2", "ff5ad8", "쌍광선검"], ["bat", "cfd4dc", "야구방망이"], ["bomber", "ffd23a", "자폭맨"]],
+	5: [["thug", "ff5260", "총 · 수류탄 · 화염"], ["dagger", "ff9a3a", "단검"], ["saber", "ff5ad8", "빨간 광선검"], ["saber2", "4f8cff", "파란 쌍광선검"], ["bat", "cfd4dc", "야구방망이"], ["bomber", "ffd23a", "자폭맨"]],
 	2: [["zombie", "9be88f", "좀비"]],
 	4: [["cctv", "ffd23a", "CCTV 포탑"], ["patrol", "b8ff4a", "순찰 로봇"], ["droneA", "c58bff", "드론"], ["mine", "ff5a3a", "스파이더 마인 (움직일 때만)"], ["mbee", "ff7ad9", "수컷벌 드론 · 화살"], ["midboss", "ffb020", "여왕벌드론 · 4-2의 상대"]],
 	6: [["thug", "ff5260", "오토바이 헬멧 조직원"]],

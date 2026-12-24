@@ -26,3 +26,5 @@
 !art/an2/*.import
 # (다음 버전) and the two drones' likewise
 !art/saetbyol/*.import
+# ((다음 버전)) and stage 1-2's light-saber men's two
+!art/saber/*.import
