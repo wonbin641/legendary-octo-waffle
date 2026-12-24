@@ -7,8 +7,8 @@ const GunCover := preload("res://tests/gun_cover.gd")
 ## and calls the Singung for the big ones. --pace=<k> tries the waves k times as far apart. In a window, --shots=<s,s,…> --out=<folder> writes what is on the screen at those times (--nogun: without the gun,
 ## --touch: a phone's controls). --screens --out=<folder>: the board with the stage picked, its briefing, its pages of the codex, the
 ## pause and both ends, a picture of each (and what Ui.audit finds). --cover: how much of the screen the gun takes, in numbers.
-## --movie [--secs=<s>] [--nofilm] with Godot's own --write-movie <dir>/x.png --fixed-fps 30: the opening film and so much of the fight, a picture and
-## its sound for every frame. --gfx=high: at that picture quality. Printed: every wave's end, and how it came out.
+## --movie [--secs=<s>] [--since=<s>] [--nofilm] with Godot's own --write-movie <dir>/x.png --fixed-fps 30: the opening film and so much of the fight, a picture and
+## its sound for every frame (--since: only from then on; the picture it begins with is told). --gfx=high: at that picture quality. --late=<m>: it leaves the big ones alone till they are so near. Printed: every wave's end, and how it came out.
 var args := {}; var main; var R := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -27,7 +27,7 @@ func _go() -> void:
 	if args.has("screens"): await _screens(); get_tree().quit(); return
 	if args.has("cover"): _cover(); get_tree().quit(); return
 	const DT := 1.0 / 30.0; var last := -1; var target = null; var react := 0.0; var notice := 0.0; var off := Vector2.ZERO; var was := Vector2.ZERO; var was_on = null; var rate := Vector2.ZERO; var worst := 0.0; var work := 0.0; var n := 0; var t1 := Time.get_ticks_msec(); var shots0 := 0
-	var film := args.has("movie"); var told := 0; if film: main.world.airbase.gun.root.visible = not args.has("nogun")
+	var film := args.has("movie"); var told := 0; var late := float(args.get("late", "1900")); var since := float(args.get("since", "0")); if film: main.world.airbase.gun.root.visible = not args.has("nogun")
 	while film and not args.has("nofilm") and main.state == "cutscene": main._process(DT); await get_tree().process_frame
 	if main.state != "playing": main.cut.finish() if main.state == "cutscene" else main._go_play()
 	var shots: Array = str(args.get("shots", "")).split(",", false); if args.has("touch"): main.touch_ui.visible = true
@@ -45,7 +45,7 @@ func _go() -> void:
 			react = 0.9; var best = null; var b := 1e9
 			for f in raid.list:
 				if not f.live: continue
-				var d: float = f.at.distance_to(pl.pos); if d > 1500.0: continue
+				var d: float = f.at.distance_to(pl.pos); if d > (late if f.heavy else 1500.0): continue
 				var s: float = d * (0.45 if f.kind == "msl" else (0.6 if f.state == "dive" else (1.6 if f.heavy else (1.4 if f.kind == "man" else 1.0)))) * (0.75 if f == target else 1.0)
 				if s < b: b = s; best = f
 			if best != target:   # (somebody has to see it first: longer where it is not before them)
@@ -59,11 +59,12 @@ func _go() -> void:
 			was = at; was_on = target; var hand := lerpf(0.12, 0.3, skill); var ahead := rate.limit_length(1.2) * ((1.0 - hand) / hand * DT) * minf(1.0, skill + 0.15); var wy := at.x + off.x + ahead.x; var wp := at.y + off.y + ahead.y; var sp := lerpf(1.6, 4.2, skill) * DT
 			pl.yaw += clampf(wrapf(wy - pl.yaw, -PI, PI) * hand, -sp, sp); pl.pitch += clampf((wp - pl.pitch) * hand, -sp, sp)   # (a hand that comes after the mark, and leads it by most of what it is behind)
 			fire = seat.lead_on != null and seat.near() < lerpf(0.05, 0.03, skill) and seat.heat < 0.9 and target.at.distance_to(pl.pos) < 1300.0
-			if (target.heavy or raid.pointed() != null) and raid.can_call(): raid.call_crew()
+			if (target.heavy or raid.pointed() != null) and raid.can_call() and raid.pointed().at.distance_to(pl.pos) < late: raid.call_crew()
 		guns.trigger = fire; guns.ads_held = args.has("zoom"); var q := Time.get_ticks_usec(); main._process(DT) if film else main.tick(DT); var ms := (Time.get_ticks_usec() - q) / 1000.0; worst = maxf(worst, ms); work += ms; n += 1
 		if not film: main.hudd.update(DT)      # (what the screen says goes by its own clock)
-		if film and g.kills != told: told = g.kills; print("at %.1f s kill %d: %s" % [g.stats.time, told, str(raid.downed)])
-		if film or n % 400 == 0: await get_tree().process_frame
+		if film and g.kills != told: told = g.kills; print("at %.1f s kill %d: %s, %d men out" % [g.stats.time, told, str(raid.downed), raid.list.filter(func(f) -> bool: return f.kind == "man").size()])
+		if film and since > 0.0 and g.stats.time >= since: since = 0.0; print("from picture %d" % Engine.get_process_frames())
+		if (film and since <= 0.0) or n % 400 == 0: await get_tree().process_frame
 	print("END %s mode %s skill %.2f: %.0f s, wave %d, kills %d/%d, passed %d, guard %.0f, hp %.0f, earned %d, shots %d hits %d | downed %s | %.2f ms a tick, %.1f worst" % [g.result if g.result != "" else "(still on)", mode, skill, g.stats.time, raid.wave, g.kills, g.goal, raid.passed, raid.guard, pl.hp, g.stats.earned, guns.shots, guns.hits, str(raid.downed), work / maxi(1, n), worst])
 	get_tree().quit()
 
