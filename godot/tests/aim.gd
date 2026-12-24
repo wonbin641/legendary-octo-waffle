@@ -40,7 +40,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1 and G-3): an error no check
 ## expected fails the run, as does a run that told no check (an --only that names no block of it) or one that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "drone", "law", "queen"]
+const ONLY := ["title", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "drone", "law", "queen", "ship"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): told in both modes, not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -99,6 +99,7 @@ func _ready() -> void:
 	if only == "drone": await _drone_check()
 	if only == "law": await _law_check()
 	if only == "queen": await _queen_check()
+	if only == "ship": await _ship_check()
 	if only == "fplus":   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's bathroom's, 1.89.0, and 5-3's living room's and its television's light, 1.90.0)
 		if room in ["", "smoke"]: await _fplus_check()   # (--room=smoke: this one alone, 1.99.1; the whole block takes 13 minutes here)
 		await _rooms_glare(room)
@@ -143,6 +144,7 @@ func _ready() -> void:
 	await _drone_check()   # (1.100.0: stage 4's 드론 A drawn, after them all)
 	await _law_check()   # (1.101.0: the elf's scope, after them all)
 	await _queen_check()   # ((다음 버전): stage 4-2's queen bee drawn, after them all)
+	await _ship_check()   # ((다음 버전): stage 4's ship drawn, after them all)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -1307,6 +1309,49 @@ func _queen_check() -> void:
 		float(L.gather[0]) > 0.02 and float(L.gather[1]) > 0.002 and float(L.burst[0]) > 0.12 and (L.burst[1] as Vector3).x > 0.03 and float(L.fly[0]) > 0.02 and float(L.fly[1]) > 0.003
 		and float(L.pot) > 0.002 and float(L.thread) > 0.0003 and float(L.petals) > 0.0015 and g.y > 0.02 and g.y > g.x * 1.25 and g.y > g.z * 1.25 and float(left[0]) > 0.03 and float(left[1]) < 0.002, [L, left])
 	en.on_kill = told_; main.hud.visible = hud_; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
+
+## (다음 버전) stage 4's ship as it is drawn, in the whole game, by the renderer it is run with (the owner's, with a corridor of their own: "전체적으로 우주선 내부를 이런 테마로 바꿔.
+## 스테이지4,4-1,4-2도"): in every part of it gold between dark ribs in warm light, nothing blown out and nothing left black; stars beyond its windows and a blue world beyond the control
+## room's; a shot's flash on its walls, though their own light is a picture of it; at 낮음 the same room, plainer; and the gravity device wrecked, the hall dim and red
+func _ship_check() -> void:
+	var gfx := str(Store.settings.gfx); var hud_: bool = main.hud.visible; var cam: Camera3D = main.cam; var out := {}
+	var stand := func(stage: int) -> void:
+		main.command("start %d" % stage); await _frames(3); main.set_process(false); main.view.visible = false; main.ui.visible = false; main.hud.visible = false; for e in main.enemies.list: e.g.visible = false; e.bar.visible = false
+		if main.cut != null and main.cut.has_method("skip"): main.cut.skip()
+	var look := func(eye: Vector3, at: Vector3, fov := 74.0) -> Image: cam.fov = fov; cam.global_position = eye; cam.look_at(at); await _frames(4); cam.global_position = eye; cam.look_at(at); await _frames(2); return _picture()
+	var gold := func(c: Color) -> bool: return c.r > 0.35 and c.g > c.r * 0.35 and c.g < c.r * 0.85 and c.b < c.r * 0.45
+	var dark := func(c: Color) -> bool: return maxf(c.r, maxf(c.g, c.b)) < 0.16
+	var white := func(c: Color) -> bool: return minf(c.r, minf(c.g, c.b)) > 0.93
+	var blue := func(c: Color) -> bool: return c.b > 0.3 and c.b > c.r * 1.3
+	var all := Rect2(0, 0, 1, 1)
+	var tell := func(a: Image) -> Array:   # how bright; how much of it gold, dark, burnt out; how much redder than it is blue
+		var v := Vector3.ZERO; var n := 0
+		for y in range(0, a.get_height(), 4):
+			for x in range(0, a.get_width(), 4): var c := a.get_pixel(x, y); v += Vector3(c.r, c.g, c.b); n += 1
+		v /= n; return [snappedf((v.x + v.y + v.z) / 3.0, 0.001), _share(a, all, gold), _share(a, all, dark), _share(a, all, white), snappedf(v.x / maxf(v.z, 1e-3), 0.01)]
+	main.command("gfx good"); await stand.call(4); var a: Image = await look.call(Vector3(-41.75, 1.62, 22.6), Vector3(-41.75, 1.9, 0.0)); out.corridor = tell.call(a)
+	main.world.ship.door_open = 0.0; main.world.ship.closing = false; main.world.ship.anim_door(0.0); var back: Image = await look.call(Vector3(-41.75, 2.25, 17.0), Vector3(-41.75, 2.25, 25.0), 36.0); var door := Rect2(0.36, 0.2, 0.28, 0.6)   # (the airlock's door, looked back at)
+	var lock := [_share(back, door, func(c: Color) -> bool: return c.r > 0.55 and c.g < c.r * 0.3 and c.b < c.r * 0.3), _share(back, door, gold), _share(back, door, dark)]
+	var turn: Image = await look.call(Vector3(-41.75, 1.62, -55.0), Vector3(-36.0, 2.4, -69.0)); out.turn = tell.call(turn); var glass: Image = await look.call(Vector3(-43.6, 1.9, -65.0), Vector3(-47.0, 2.4, -65.0), 40.0)
+	var stars := 0; var mid := Rect2(0.35, 0.3, 0.3, 0.4); var sky := _share(glass, mid, dark)
+	for y in range(int(glass.get_height() * 0.3), int(glass.get_height() * 0.7)):
+		for x in range(int(glass.get_width() * 0.35), int(glass.get_width() * 0.65)): var c := glass.get_pixel(x, y); stars += 1 if c.get_luminance() > 0.35 else 0
+	# a flash by the wall: a light of the game's own kind, as a gun's or an explosion's
+	var dim: Image = await look.call(Vector3(-41.75, 1.62, -8.0), Vector3(-46.5, 1.8, -8.0)); var fl := OmniLight3D.new(); fl.light_color = Color(1.0, 0.8, 0.5); fl.light_energy = 3.0; fl.omni_range = 7.0; fl.position = Vector3(-44.4, 1.8, -8.0); main.world.add_child(fl)
+	var lit: Image = await look.call(Vector3(-41.75, 1.62, -8.0), Vector3(-46.5, 1.8, -8.0)); fl.queue_free(); var flash := _mean(lit, dim, Rect2(0.3, 0.3, 0.4, 0.4)).snappedf(0.001)
+	main.command("gfx low"); for i in 3: main.world.ship._look()
+	var low: Image = await look.call(Vector3(-41.75, 1.62, 22.6), Vector3(-41.75, 1.9, 0.0)); out.low = tell.call(low); var part := _mean(a, low, all).snappedf(0.001); main.command("gfx good")
+	await stand.call(14); a = await look.call(Vector3(60.5, 1.62, -65.0), Vector3(89.0, 5.0, -65.0)); out.control = tell.call(a); var world_ := _share(a, Rect2(0.3, 0.2, 0.4, 0.4), blue); a = await look.call(Vector3(71.5, 1.62, -87.5), Vector3(71.5, 2.0, -99.5)); out.passage = tell.call(a)
+	await stand.call(15); a = await look.call(Vector3(71.5, 1.62, -102.5), Vector3(66.5, 4.0, -150.0)); out.hall = tell.call(a); var sh: Ship = main.world.ship; sh.break_gravity(); main.player.zero_g = false
+	for i in 300: sh.update(1.0 / 30.0, 1.0 + i / 30.0)
+	sh.update(0.0, TAU * 0.75 / 5.5); var gone: Image = await look.call(Vector3(71.5, 1.62, -102.5), Vector3(66.5, 4.0, -150.0)); out.wrecked = tell.call(gone); sh.update(0.0, TAU * 0.25 / 5.5); var red: Image = await look.call(Vector3(71.5, 1.62, -102.5), Vector3(66.5, 4.0, -150.0)); out.alarm = tell.call(red); var beat := _mean(red, gone, all).snappedf(0.001)
+	var ok := true
+	for k: String in ["corridor", "turn", "low", "control", "passage", "hall"]: var q: Array = out[k]; ok = ok and q[0] > 0.10 and q[0] < 0.45 and q[1] > 0.18 and q[2] < 0.70 and q[3] < 0.07 and q[4] > 1.4
+	check("stage 4's ship ((다음 버전)) as it is drawn (%s): the corridor and its turn, the control room, the passage and the main hall in gold and brown, warm, neither black nor burnt out; the airlock's door, looked back at, gold with its red name; stars in the corner's window, a blue world beyond the control room's" % RenderingServer.get_current_rendering_method(),
+		ok and lock[0] > 0.015 and lock[1] > 0.25 and lock[2] < 0.6 and sky > 0.6 and stars > 12 and world_ > 0.03, [out, lock, sky, stars, world_])
+	check("...a flash by its wall lights it up; at 낮음 the same corridor, as bright and as warm; the gravity device wrecked, the hall is dimmer, and goes red with each turn of the warning lights",
+		flash.x > 0.05 and absf(part.x) < 0.04 and absf(part.y) < 0.04 and absf(part.z) < 0.04 and out.wrecked[0] < out.hall[0] * 0.9 and beat.x > 0.025 and beat.x > beat.y * 2.0 and beat.x > beat.z * 2.0, [flash, part, out.hall, out.wrecked, out.alarm, beat])
+	main.command("gfx " + gfx); main.apply_settings(); main.hud.visible = hud_; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
 
 ## how much brighter part of picture a is than b, on the whole (each colour)
 func _mean(a: Image, b: Image, part: Rect2) -> Vector3:

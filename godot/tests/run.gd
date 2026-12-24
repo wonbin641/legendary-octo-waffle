@@ -31,7 +31,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "ship"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -223,6 +223,7 @@ func _only(names: String) -> void:
 			"law": await _law()   # (stage 6's law)
 			"queen": _queen_bee()   # (stage 4-2's queen bee)
 			"saucer": _mite_saucer()   # (응애's saucer in 4-3: its rifle, its stars)
+			"ship": _ship_look()   # (stage 4's ship: the owner's corridor all through it)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -1434,8 +1435,8 @@ func _ready() -> void:
 	var ud_sign: MeshInstance3D = null
 	for ud_n in w.group.find_children("*", "MeshInstance3D", true, false):
 		var ud_m := ud_n as MeshInstance3D
-		if ud_m.mesh is QuadMesh and (ud_m.mesh as QuadMesh).size.is_equal_approx(Vector2(4.4, 4.4 * 0.3125)) and absf(ud_m.position.x - one_lm.x) < 0.01 and absf(ud_m.position.z - ud_BR.z0) < 0.1: ud_sign = ud_m
-	var ud_sign_ok: bool = ud_sign != null and (ud_sign.material_override as StandardMaterial3D).albedo_texture == Ship.sign_tex("메인홀", "down", Color("5ed6b0")) and ud_sign.position.y - 4.4 * 0.3125 / 2.0 > ud_BR.gy + 0.8
+		if ud_m.mesh is QuadMesh and (ud_m.mesh as QuadMesh).size.is_equal_approx(Vector2(4.4, 4.4 * 0.3125)) and absf(ud_m.position.x - one_lm.x) < 0.21 and absf(ud_m.position.z - ud_BR.z0) < 0.37: ud_sign = ud_m   # (on a board of its own since (다음 버전), off the wall and clear of the rib beside it)
+	var ud_sign_ok: bool = ud_sign != null and (ud_sign.material_override as StandardMaterial3D).albedo_texture == Ship.sign_tex("메인홀", "down", Color("ffd98a")) and ud_sign.position.y - 4.4 * 0.3125 / 2.0 > ud_BR.gy + 0.8
 	final_check("4-2: the way under the left stair (the owner's, 1.57.0): its top seven steps on a roof 3.8 m up (the lower nine solid to the floor), nothing in the way from the room's floor to the door under it, the door 3.5 m high with the wall over it up to the passage's ceiling, a lamp in it, its sign high on the wall over the stair pointing down",
 		ud_roof and ud_low and not ud_blocked and ud_walk.z < ud_BR.z0 + 0.8 and is_equal_approx(float(one_LD.h), 3.5) and is_equal_approx(float(ud_U.top), 3.8) and is_equal_approx(float(ud_U.x0), ud_BR.stairLo + (int(ud_U.k) - 1) * ud_run)
 		and is_equal_approx(float(ud_U.x1), ud_BR.stairHi) and float(one_LD.x0) >= float(ud_U.x0) and float(one_LD.x1) <= float(ud_U.x1) and float(one_LD.x1) - float(one_LD.x0) >= 4.0 and ud_wall == [3.4, 3.4, 3.4] and ud_lamp and ud_sign_ok,
@@ -1912,7 +1913,7 @@ func _ready() -> void:
 	var m4_rise: Array = [str(boss4.k.form), str(boss4.k.mode), boss4.fly, boss4.hp]
 	en.damage(boss4, 300.0, boss4.pos, Vector3(0, 0, 1), false); var m4_hp_rise: float = boss4.hp
 	Store.save.items.jet = 1; pl.jet_tap(50.0); pl.jet_tap(50.1); var m4_jet := pl.jet_on; pl.jet_end(); Store.save.items.jet = 0   # (lit there since 1.57.0: below)
-	var m4_core: Color = s4_sh.core_mat.albedo_color
+	var m4_core: Color = s4_sh.core_now
 	final_check("4-3: at 30% 응애 (a stomp under way finished first) falters, turns on the gravity device, rears up and brings both front feet down on its dais either side of its column, and blows up with it: the device goes out (its column a dull red), its shocks die with the floor's gravity, the hall loses its gravity and you float off the floor (the jetpack lights there: since 1.57.0 it flies you every way, the owner's); its saucer comes up out of the wreck, nothing getting through while it rises",
 		m4_modes == ["stomp", "walk", "smash", "blowup", "rise"] and m4_smashed and m4_rings_pre > 0 and m4_rings_p2 == 0 and m4_rise == ["saucer", "rise", true, 8100.0] and m4_hp_rise == 8100.0 and s4_sh.gravity_broken and s4_sh.zero_g and pl.zero_g and pl.vel.y > 0.0 and m4_jet and m4_core.r > m4_core.b * 2.0,
 		[m4_modes, m4_feet_dev, m4_rings_pre, m4_rings_p2, m4_rise, m4_hp_rise, s4_sh.zero_g, pl.zero_g, m4_jet, m4_core])
@@ -5346,86 +5347,15 @@ func _ready() -> void:
 	if final_mode:
 		gm.begin(1); var sv_night := not w.sun_spr.visible; gm.begin(7); gm.begin(9); var sv_toyroom := not w.sun_spr.visible; gm.begin(1)
 		final_check("the sun is for the day: gone again by night, and not in stage 5's room", sv_night and sv_toyroom)
-	# ---- E 4: the ship and its crew, as the browser game draws them (the one ship of all three parts since 1.37.0; 4-1 played on it after) ----
-	gm.begin(14); var e4_find := func(nm: String) -> Node: return w.group.find_child(nm, true, false)
-	var e4_w := []
-	for t: ImageTexture in [Ship.plate_tex(), Ship.hall_tex(), Ship.panel_tex(), Ship.grate_tex(), Ship.carpet_tex(), Ship.ceil_tex(), Ship.step_tex(), Ship.space_tex(0.62), Ship.shaft_tex()]: e4_w.push_back(t.get_width())
-	var e4_pn := Ship.panel_tex().get_image(); var e4_yl := e4_pn.get_pixel(128, 249); var e4_sp := Ship.space_tex(0.62).get_image(); var e4_pl := e4_sp.get_pixel(int(1024 * 0.62), 250)
-	final_check("4: the ship's pictures at the browser game's sizes, the wall panels with their yellow line near the foot, space with a blue planet rising",
-		e4_w == [512, 512, 256, 128, 256, 256, 256, 1024, 4] and e4_yl.r > e4_yl.b + 0.1 and e4_yl.g > e4_yl.b and e4_pl.b > 0.45 and e4_pl.b > e4_pl.r and Ship.grate_tex().get_image().get_pixel(1, 1).is_equal_approx(Color("4a5260")), [e4_w, e4_yl, e4_pl])
-	# the doors as the owner of this port drew them: a blue seam down the middle that crosses the black ring in the middle in an S;
-	# the bridge's and the hall's two leaves part along it
-	var dr_w := 10.0; var dr_h := 6.0; var dr_R := Ship.RING_R * dr_h
-	var dr_s := [Ship.seam_u(dr_h * 0.5 + dr_R * 0.5, dr_w, dr_h) - dr_w * 0.5, Ship.seam_u(dr_h * 0.5 - dr_R * 0.5, dr_w, dr_h) - dr_w * 0.5, Ship.seam_u(dr_h * 0.9, dr_w, dr_h) - dr_w * 0.5]
-	var dr_img: Image = (Ship.door_face(dr_w, dr_h)[0] as ImageTexture).get_image(); var dr_pw := dr_img.get_width(); var dr_ph := dr_img.get_height()
-	var dr_top := dr_img.get_pixel(dr_pw / 2, int(dr_ph * 0.15)); var dr_ring := dr_img.get_pixel(dr_pw / 2 + roundi(dr_ph * Ship.RING_R), dr_ph / 2); var dr_panel := dr_img.get_pixel(int(dr_pw * 0.25), int(dr_ph * 0.3))
-	var dr_D: Dictionary = w.ship.doors[0]; var dr_o0: float = dr_D.open; dr_D.open = 1.0; w.ship._slide(dr_D); var dr_gap: float = (dr_D.b as Node3D).position.z - (dr_D.a as Node3D).position.z
-	dr_D.open = dr_o0; w.ship._slide(dr_D)
-	var al_img: Image = Ship.airlock_tex().get_image(); var al_mat = (w.ship.air_door as MeshInstance3D).material_override
-	var al_foot := al_img.get_pixel(5, 250); var al_red := 0
-	for al_y in range(95, 112):
-		for al_x in range(70, 186): var al_c := al_img.get_pixel(al_x, al_y); al_red += 1 if al_c.r > 0.8 and al_c.g < 0.4 and al_c.b < 0.35 else 0
-	final_check("4: the door you start at (the airlock's inner door) wears its own face again, as before 1.2.0 (the owner's wish): striped yellow at its foot, 에어록 in red; the others keep the drawn face",
-		al_mat is StandardMaterial3D and (al_mat as StandardMaterial3D).albedo_texture == Ship.airlock_tex() and al_img.get_width() == 256 and al_foot.r > 0.8 and al_foot.g > 0.6 and al_foot.b < 0.4 and al_red > 150
-		and (dr_D.a as MeshInstance3D).material_override != al_mat, [al_foot, al_red])
-	final_check("4: the doors as drawn: a blue seam down the middle, crossing the black ring in the middle in an S; the bridge's and the hall's two leaves part along it, all the way",
-		dr_s[0] > 0.2 and dr_s[1] < -0.2 and absf(dr_s[2]) < 1e-6 and dr_pw == 640 and dr_top.b > dr_top.r + 0.3 and dr_ring.r < 0.1 and dr_ring.b < 0.1 and absf(dr_panel.r - Color("434a5a").r) < 0.02
-		and absf(dr_gap - dr_w) < 0.01 and (dr_D.a as MeshInstance3D).mesh.get_faces().size() > 100, [dr_s, dr_top, dr_ring, dr_panel, dr_gap])
+	# ---- E 4: the ship's crew, as the browser game draws them (the one ship of all three parts since 1.37.0; 4-1 played on it after) ----
+	# (the ship itself, drawn until (다음 버전) as the browser game draws it, is the owner's corridor all through since then: _ship_look at the end of this file has what stood here)
+	gm.begin(14)
 	var e4_sg := Ship.sign_tex("운전실", "up", Color("f2a33a")).get_image(); var e4_or := 0
 	for e4_y in range(70, 260, 3):
 		for e4_x in range(100, 640, 3): var e4_c := e4_sg.get_pixel(e4_x, e4_y); e4_or += 1 if e4_c.r > 0.8 and e4_c.g > 0.5 and e4_c.b < 0.4 else 0
 	var e4_ar := e4_sg.get_pixel(836, 110); var e4_fr := e4_sg.get_pixel(20, 160)
 	final_check("4: the signs in the browser game's letters (its own six-letter font), framed, with a block arrow", e4_or > 400 and e4_ar.r > 0.8 and e4_ar.b < 0.4 and e4_fr.r > 0.8 and e4_fr.b < 0.4, [e4_or, e4_ar, e4_fr])
-	var e4_wm: MeshInstance3D = e4_find.call("Walls"); var e4_wa: Array = e4_wm.mesh.surface_get_arrays(0); var e4_uv_ok := true
-	for e4_i in range(0, (e4_wa[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), 97):
-		var e4_v: Vector3 = e4_wa[Mesh.ARRAY_VERTEX][e4_i]; var e4_n: Vector3 = e4_wa[Mesh.ARRAY_NORMAL][e4_i]; var e4_u: Vector2 = e4_wa[Mesh.ARRAY_TEX_UV][e4_i]
-		var e4_want := Vector2(e4_v.z, e4_v.y) if absf(e4_n.x) > 0.5 else (Vector2(e4_v.x, e4_v.z) if absf(e4_n.y) > 0.5 else Vector2(e4_v.x, e4_v.y))
-		e4_uv_ok = e4_uv_ok and e4_u.distance_to(Vector2(e4_want.x / 3.0, 1.0 - e4_want.y / 3.0)) < 1e-4
-	var e4_fc: MeshInstance3D = e4_find.call("Floor_corr")
-	final_check("4: walls in panels laid by the metre (3 m a picture on every face, as uvBox), the corridor's floor in plates, the passage's a grating, the control room carpeted",
-		e4_uv_ok and (e4_wm.material_override as StandardMaterial3D).albedo_texture == Ship.panel_tex() and (e4_fc.material_override as StandardMaterial3D).albedo_texture == Ship.plate_tex()
-		and ((e4_find.call("Floor_pass") as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.grate_tex() and ((e4_find.call("Floor_bridge") as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.carpet_tex())
-	var e4_pm: MeshInstance3D = e4_find.call("Pipes"); var e4_pmat := e4_pm.material_override as StandardMaterial3D; var e4_gl: MeshInstance3D = e4_find.call("Glow")
-	final_check("4: pipes along the corridor and the passage (from the west leg's wall, x -46.4), the control room's railings with posts (to x 84.0, its gallery before the windows), rings up the reactor's column from the bottom of the pit to 40 m (steel, no shadow on them); the glowing strips unlit and unshadowed",
-		absf(e4_pm.mesh.get_aabb().position.x + 46.36) < 0.01 and absf(e4_pm.mesh.get_aabb().end.x - 84.04) < 0.01 and absf(e4_pm.mesh.get_aabb().position.y + 9.254) < 0.01 and absf(e4_pm.mesh.get_aabb().end.y - 40.454) < 0.01 and e4_pmat.albedo_color.is_equal_approx(World.lin("59627a")) and is_equal_approx(e4_pmat.roughness, 0.45) and is_equal_approx(e4_pmat.metallic, 0.6)
-		and e4_pmat.stencil_reference == MoonShadow.UNSHADOWED and (e4_gl.material_override as StandardMaterial3D).shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and (e4_gl.material_override as StandardMaterial3D).stencil_reference == MoonShadow.UNSHADOWED,
-		e4_pm.mesh.get_aabb())
-	var e4_bw: MeshInstance3D = e4_find.call("BridgeWindow"); var e4_hw: MeshInstance3D = e4_find.call("HallWindow"); var e4_signs := 0
-	for e4_n2 in w.group.find_children("*", "MeshInstance3D", true, false):
-		var e4_q = (e4_n2 as MeshInstance3D).mesh
-		if e4_q is QuadMesh and ((e4_q as QuadMesh).size.is_equal_approx(Vector2(4.3, 4.3 * 0.3125)) or (e4_q as QuadMesh).size.is_equal_approx(Vector2(4.4, 4.4 * 0.3125))): e4_signs += 1
-	var e4_hwW: MeshInstance3D = e4_find.call("HallWindowW"); var e4_hwE: MeshInstance3D = e4_find.call("HallWindowE"); var e4_HR: Array = Ship.ROOMS[2]
-	final_check("4: windows onto space across the control room's far end (27 x 11) and on three sides of the hall (46 x 10 across from its door, 40 x 7 west and east), four signs (one at the top of the corridor's west leg, one hung before each of the two doors you go in at, one over the control room's left door), six red lamps blinking (four along the corridor, two before the hall's door)",
-		(e4_bw.mesh as QuadMesh).size == Vector2(27, 11) and (e4_hw.mesh as QuadMesh).size == Vector2(46, 10) and (e4_hwW.mesh as QuadMesh).size == Vector2(40, 7) and (e4_hwE.mesh as QuadMesh).size == Vector2(40, 7) and (e4_bw.material_override as StandardMaterial3D).albedo_texture == Ship.space_tex(0.62)
-		and absf(e4_bw.position.x - (Ship.BRIDGE.x1 - 0.03)) < 1e-4 and absf(e4_hw.position.z - (e4_HR[1] + 0.03)) < 1e-4 and absf(e4_hwW.position.x - (e4_HR[0] + 0.03)) < 1e-4 and absf(e4_hwE.position.x - (e4_HR[2] - 0.03)) < 1e-4
-		and e4_signs == 4 and w.blink.size() == 6, [e4_signs, w.blink.size()])
-	var e4_sh: Ship = w.ship; e4_sh.update(0.01, 0.3); var e4_k := 0.85 + 0.15 * sin(4.3 * 0.3); var e4_ry0: float = e4_sh.ring.rotation.y; var e4_ry2: float = e4_sh.ring2.rotation.y; e4_sh.update(0.5, 0.8)
-	var e4_rt: TorusMesh = (e4_sh.ring as MeshInstance3D).mesh; var e4_rt2: TorusMesh = (e4_sh.ring2 as MeshInstance3D).mesh
-	final_check("4: the control room's screens flicker, two rings of light over the reactor (9 and 3.6 m round, 31.7 and 41 m up, lamps on them) turn slowly opposite ways, the key is a gold bow and shaft with an added glow",
-		e4_sh.screens_mat.albedo_color.is_equal_approx(World.lin(Color(0.85 + 0.15 * sin(4.3 * 0.8), 0.85 + 0.15 * sin(4.3 * 0.8), 0.85 + 0.15 * sin(4.3 * 0.8)))) and e4_k > 0.0
-		and is_equal_approx(e4_sh.ring.rotation.y - e4_ry0, 0.5 * 0.35) and is_equal_approx(e4_sh.ring2.rotation.y - e4_ry2, -0.5 * 0.6) and is_equal_approx(e4_rt.outer_radius, 9.2) and is_equal_approx(e4_rt2.outer_radius, 3.8)
-		and e4_sh.ring.position.distance_to(Vector3(Ship.HALL_C.x, 31.7, Ship.HALL_C.y)) < 1e-4 and e4_sh.ring2.position.distance_to(Vector3(Ship.HALL_C.x, 41, Ship.HALL_C.y)) < 1e-4 and e4_sh.ring.get_child_count() == 12 and e4_sh.ring2.get_child_count() == 6
-		and e4_sh.key_obj.get_child(0).mesh is TorusMesh and (e4_sh.key_glow.material_override as StandardMaterial3D).blend_mode == BaseMaterial3D.BLEND_MODE_ADD)
-	var e4_pit: Array = ["PitSteps", "PitLandings", "PitFloor", "Roof", "Core"].map(func(nm: String): return e4_find.call(nm))
-	var e4_rf: MeshInstance3D = e4_pit[3]; var e4_rfa: Array = e4_rf.mesh.surface_get_arrays(0); var e4_rfm := e4_rf.material_override as ShaderMaterial
-	e4_sh.open_hatch(0); e4_sh.open_hatch(7); e4_sh.update(1.0, 2.0); var e4_h0: Dictionary = e4_sh.hatches[0]; var e4_h7: Dictionary = e4_sh.hatches[7]
-	final_check("4: the hall's pit shown from the start (its steps, landings and floor), the reactor's column of light from its dais at the bottom to the roof, the pyramid roof's four faces of glass in a lattice with space beyond them (1.39.0: stars and planets, drawn after the fog, in no shadow), facing down into the hall; an open hatch stands up a column of red light, at the bottom of the pit too",
-		e4_pit.all(func(n): return n != null and (n as Node3D).visible) and absf((e4_pit[4] as MeshInstance3D).get_aabb().size.y - 56.05) < 1e-3 and (e4_rfa[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() == 12
-		and Array(e4_rfa[Mesh.ARRAY_NORMAL]).all(func(nv: Vector3): return nv.y < -0.8) and e4_rfm != null and e4_rfm.shader == Ship.roof_shader() and e4_rfm.shader.code.contains("cull_disabled") and e4_rfm.render_priority == Gfx.PRIO_BACKDROP and e4_rfm.get_shader_parameter("noise_tex") == RaceArt.noise_tex() and e4_rf.layers == 1 << (Gfx.MAIN_ONLY - 1)
-		and (e4_h0.shaft as Node3D).visible and (e4_h0.shaft as Node3D).scale.y > 0.5 and ((e4_h0.shaft as MeshInstance3D).mesh as CylinderMesh).cap_top == false and e4_sh.hatches.size() == 8
-		and float(e4_h7.y) == -12.0 and (e4_h7.shaft as Node3D).visible and absf((e4_h7.shaft as Node3D).position.y - (-12.0 + 1.7 * (e4_h7.shaft as Node3D).scale.y)) < 1e-4)
-	# 4-1 played on the same ship (1.37.0; a ship of its own from 1.27.0): the ┌ corridor from the airlock, the control room behind the door at its end, the hall beyond
-	gm.begin(4); var e41_signs := []
-	var e41_find := func(nm: String) -> Node: return w.group.find_child(nm, true, false)
-	for e4_n4 in w.group.find_children("*", "MeshInstance3D", true, false):
-		var e4_q4 = (e4_n4 as MeshInstance3D).mesh
-		if e4_q4 is QuadMesh and ((e4_q4 as QuadMesh).size.is_equal_approx(Vector2(4.3, 4.3 * 0.3125)) or (e4_q4 as QuadMesh).size.is_equal_approx(Vector2(4.4, 4.4 * 0.3125))): e41_signs.push_back(e4_n4)
-	var e41_fl := [e41_find.call("Floor_corr"), e41_find.call("Floor_lock"), e41_find.call("Floor_bridge")]
-	var e41_right: bool = e41_signs.any(func(n): return ((n as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.sign_tex("운전실", "right", Color("f2a33a")))
-	final_check("4-1's ship is the whole ship: plates down its corridor, the airlock's grating, carpet in the control room behind the door at its end with its window onto space, the hall and its pit beyond; the same four signs (at the top of the west leg the control room to the right) and six red lamps; the key unseen, no crates",
-		e41_fl.all(func(n): return n != null) and ((e41_fl[0] as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.plate_tex() and ((e41_fl[1] as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.grate_tex()
-		and ((e41_fl[2] as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.carpet_tex() and e41_find.call("BeeWindow") == null and e41_signs.size() == 4 and e41_right and w.blink.size() == 6
-		and e41_find.call("BridgeWindow") != null and e41_find.call("HallWindow") != null and e41_find.call("PitSteps") != null and w.ship.hatches.size() == 8 and not w.ship.key_obj.visible and w.crate_mmi == null, [e41_signs.size(), e41_right, w.blink.size()])
+	var e4_sh: Ship = w.ship; e4_sh.update(0.01, 0.3); e4_sh.update(0.5, 0.8); e4_sh.open_hatch(0); e4_sh.open_hatch(7); e4_sh.update(1.0, 2.0); gm.begin(4)
 	# the crew (4-1's corridor has neither the bee nor the boss: those two are put on board here to be looked at, as 4-2 and 4-3 put them)
 	var q4_t := {}
 	for q4_e in en.list:
@@ -5687,6 +5617,7 @@ func _ready() -> void:
 	await _law()   # (1.101.0: stage 6's law, one people to the end; its rules, its battles, its screens, on a docks of its own)
 	_queen_bee()   # ((다음 버전): 4-2's queen bee, in stages 4-2 of its own)
 	_mite_saucer()   # ((다음 버전): 응애's saucer in 4-3, its laser rifle and its stars against the hall, in stages 4-3 of its own)
+	_ship_look()   # ((다음 버전): the spaceship's insides in the owner's corridor's manner, in all three parts of it)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -17670,7 +17601,7 @@ func _da_down(gm: Game, en: Enemies, e: Enemies.Foe, way: String, arm := 1) -> D
 
 func _da_falls(gm: Game, en: Enemies, pl: Player) -> void:
 	pl.invuln = 0.0; pl.hp = Player.MAX_HP; pl.vel = Vector3.ZERO; var bad := []; var said := {}; var n := 0; var rolling := 0; var pieces := 0; var other := _da_new(en, Vector3(-43.0, 2.6, 1.2)); var bot: Enemies.Foe = en.spawn("patrol", -40.6, 0.6, {"yaw": 0.0}); var hp0 := [other.hp, bot.hp]
-	var where := [Vector3(-41.75, 3.0, 0.0), Vector3(-46.0, 3.4, -20.0), Vector3(-37.5, 5.3, -31.0), Vector3(-42.0, 1.9, -8.0)]   # (in the open, by the left wall (one that drifts into it goes up there), by the right one under the ceiling, low)
+	var where := [Vector3(-41.75, 3.0, 0.0), Vector3(-46.0, 3.4, -20.0), Vector3(-38.1, 5.3, -31.0), Vector3(-42.0, 1.9, -8.0)]   # (in the open, by the left wall (one that drifts into it goes up there), by the right one under the ceiling (clear of the cut there since (다음 버전)), low)
 	for way: String in ["camera", "blast", "body", "arm", "queen"]:
 		for k in 8:
 			var e := _da_new(en, where[k % 4], 0.4 + k); var r: DroneArt.Rig = e.art; r.rng.seed = 9000 + n; n += 1; pl.pos = Vector3(e.pos.x, 0, e.pos.z) + Vector3(0.4, 0, 1.4); r.vel = Vector3(k % 3 - 1, 0, 1) * 2.0; var s := _da_down(gm, en, e, way, k % 4); rolling += int(s.get("moving", 0)); pieces += int(s.get("pieces", 0))
@@ -19931,3 +19862,220 @@ func _ms_ends(gm: Game, cam: Camera3D) -> void:
 	Store.save.mite = ""; gm.on_ask = Callable()
 	check(SAUCER + "its saucer broken in the middle of its aiming, the rifle floats off, its arms its own again to beg with, the beam gone; finished, the rifle goes as it does (its chest has it); spared, it flies back into its hands as it comes to your side",
 		out[0][1] == [true, true, true, true] and out[1][1] == out[0][1] and out[0][2] == "ask" and out[1][2] == "ask" and out[0][3] >= 0 and out[1][3] >= 0 and not out[0][5] and out[1][5] and out[1][4] < 0.4 and not out[0][6] and not out[1][6], out)
+
+# ================= (다음 버전): the spaceship's insides, the owner's corridor all through it (ShipArt; tools/ship makes what it draws) =================
+## The owner's (C-ㄱ-7), with a corridor of their own: "전체적으로 우주선 내부를 이런 테마로 바꿔. 스테이지4,4-1,4-2도". That you walk, hide and shoot in it as you did; that
+## what is drawn has no hole in it and nothing you could see is left out; where a shot leaves its mark; its doors, signs, windows, lamps and screens; the gravity device's
+## light over the hall; that it is lighter at a lower picture quality; that it is let go of as you leave. Seen for real it is aim.tscn's (-- --only=ship). Alone too
+## ("-- --only=ship")
+const SHIP_LOOK := "stage 4's ship ((다음 버전), the owner's corridor all through it): "
+func _ship_look() -> void:
+	reset_test_state(); seed(4747); var fp := Gfx.fplus; Gfx.fplus = false   # (as the web draws it, whatever ran before; the computer's renderer sees it in aim.tscn)
+	var w := World.new(); add_child(w); var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; cam.fov = 74.0; add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill; pl.invuln = 1e9
+	_sl_boxes(gm); _sl_seen(gm); _sl_marks(gm); _sl_flown(gm); _sl_doors(gm); _sl_fittings(gm); _sl_device(gm); _sl_lighter(gm); _sl_let_go(gm)
+	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
+	Gfx.fplus = fp; reset_test_state()
+
+## what you walk on, hide behind and shoot at (a sum of every box in its order, as 1.101.0's ship gave it)
+func _sl_boxes(gm: Game) -> void:
+	var was := {4: [400, 464022714], 14: [428, 974262001], 15: [418, 570097305]}; var got := {}; var cuts := []; var cut_ok := true
+	for s: int in was:
+		gm.begin(s); var n := 0; var sum := 0; var past := 0
+		for b: Phys.Box in Phys.colliders:
+			if n == int(was[s][0]): past += 1; cut_ok = cut_ok and b.grate and b.maxy == float(Ship.room_at((b.minx + b.maxx) / 2.0, (b.minz + b.maxz) / 2.0)[4]) and b.miny > 5.0; continue
+			n += 1
+			for v: float in [b.minx, b.miny, b.minz, b.maxx, b.maxy, b.maxz, 1.0 if b.grate else 0.0, 1.0 if b.door else 0.0, 1.0 if b.step else 0.0]: sum = (sum * 31 + roundi(v * 1000.0) + 1000003) % 1000000007
+		got[s] = [n, sum]; cuts.push_back(past)
+	check(SHIP_LOOK + "you walk, hide and shoot in it as before: every wall, step, door, console, barricade, crate and pillar where 1.101.0 had it, in all three parts (400, 428 and 418 boxes); new are only twenty under its cut ceilings, for bodies alone",
+		got == was and cuts == [20, 20, 20] and cut_ok, [got, cuts])
+
+## a mesh's triangles, sorted for a line to find: at its finest, or its lightest
+static var _sl_tm := {}
+static func _sl_faces(m: Mesh, light: bool) -> TriangleMesh:
+	if light: return ShipArt._faces_of(m)
+	if not _sl_tm.has(m): var t := TriangleMesh.new(); t.create_from_faces(m.get_faces()); _sl_tm[m] = t
+	return _sl_tm[m]
+## the ship's pieces as they stand now: [into it from the world, what it fills, its mesh, it]
+static func _sl_stand() -> Array:
+	return ShipArt._skins.map(func(q: Dictionary) -> Array: var xf: Transform3D = (q.n as Node3D).global_transform * (q.at as Transform3D); return [xf.affine_inverse(), (xf * (q.m as Mesh).get_aabb()).grow(0.01), q.m, q.n])
+## the first of them that a line from a to b meets: how far on, and it (seen: only of those drawn now)
+static func _sl_first(list: Array, a: Vector3, b: Vector3, light := false, seen := false) -> Array:
+	var best := INF; var who: Node3D = null
+	for q: Array in list:
+		if not (q[1] as AABB).intersects_segment(a, b) or (seen and not (q[3] as Node3D).is_visible_in_tree()): continue
+		var into: Transform3D = q[0]; var h: Dictionary = _sl_faces(q[2], light).intersect_segment(into * a, into * b)
+		if h.is_empty(): continue
+		var l := (into.affine_inverse() * (h.position as Vector3)).distance_to(a)
+		if l < best: best = l; who = q[3]
+	return [best, who]
+## somewhere in the ship an eye can be
+static func _sl_eye(rng: RandomNumberGenerator) -> Vector3:
+	for i in 200:
+		var R: Array = Ship.ROOMS[rng.randi() % Ship.ROOMS.size()]; var o := Vector3(rng.randf_range(R[0] + 0.3, R[2] - 0.3), 0, rng.randf_range(R[1] + 0.3, R[3] - 0.3)); o.y = Ship.hall_floor(o.x, o.z) if R[5] == "hall" else 0.0
+		o.y += rng.randf_range(0.5, 2.4) if rng.randf() < 0.7 else rng.randf_range(0.5, float(R[4]) - 0.4)
+		if Phys.collide_at(o.x, o.y - 0.15, o.z, 0.25, 0.3) == null: return o
+	return Vector3.INF
+
+## no holes, nothing left out (the walls once stopped 23 cm short of the passage's doors, and through it you saw the stars)
+func _sl_seen(gm: Game) -> void:
+	gm.begin(4); var sh: Ship = gm.world.ship; var rng := RandomNumberGenerator.new(); rng.seed = 31; var holes := []; var gone := []; var n := 0; var out := 0; var eyes := 0; var many := ShipArt.pieces().size()
+	for open: float in [0.0, 1.0]:
+		for D: Dictionary in sh.doors: D.open = open; sh._slide(D)
+		var list := _sl_stand()
+		for k in 150:
+			var o := _sl_eye(rng); var light := k % 2 == 1; sh._seen_key = []; sh.see(o); eyes += 1; out += sh._seen.filter(func(q: Dictionary) -> bool: return not (q.n as Node3D).is_visible_in_tree()).size()
+			for j in 24:
+				var d := Vector3(rng.randfn(), rng.randfn() * 0.8, rng.randfn()).normalized(); var got := _sl_first(list, o, o + d * 260.0, light, true); var all := _sl_first(list, o, o + d * 260.0, light); n += 1
+				if got[1] == null: holes.push_back([o.snappedf(0.01), d.snappedf(0.001)])
+				elif float(all[0]) < float(got[0]) - 0.01: gone.push_back([o.snappedf(0.01), d.snappedf(0.001), (all[1] as Node).name])
+	for D: Dictionary in sh.doors: D.open = 0.0; sh._slide(D)
+	sh._seen_key = []; sh.see(Vector3(0, 90, 0)); var whole: bool = sh._seen.all(func(q: Dictionary) -> bool: return (q.n as Node3D).is_visible_in_tree())
+	sh.see(Vector3(-41.75, 1.6, 0.0)); var hall_off: bool = sh._seen.all(func(q: Dictionary) -> bool: return int(q.a) < 3 or not (q.n as Node3D).is_visible_in_tree()); sh.doors[0].open = 1.0; sh.see(Vector3(40.0, 1.6, -65.0)); var room_on: bool = (sh.key_obj.get_parent().find_child("BridgeWindow", true, false) as Node3D).is_visible_in_tree(); sh.doors[0].open = 0.0
+	check(SHIP_LOOK + "no hole in it: %d lines from %d places all over it, its doors shut and open, its meshes at their finest and their lightest, and each meets something drawn; nor is what it meets left out of the picture (only what can be seen from where you are is drawn: %d of its %d pieces a view left out; the control room there once its door opens, all of it from outside)" % [n, eyes, out / maxi(eyes, 1), many],
+		n >= 7000 and holes.is_empty() and gone.is_empty() and out > eyes * 60 and whole and hall_off and room_on, [holes.size(), holes.slice(0, 5), gone.size(), gone.slice(0, 5), whole, hall_off, room_on])
+
+## a shot's mark, on what is drawn where it went: a window's pane lies half a metre behind the flat wall that stops you, a rib or the slope at a wall's foot before it
+func _sl_marks(gm: Game) -> void:
+	gm.begin(14); var sh: Ship = gm.world.ship; var rng := RandomNumberGenerator.new(); rng.seed = 77; var list := _sl_stand(); var n := 0; var off := []; var back := 0; var crates := 0
+	for k in 1500:
+		var o := _sl_eye(rng); var d := Vector3(rng.randfn(), rng.randfn() * 0.6, rng.randfn()).normalized()
+		if not Phys.raycast_static(o, d, 150.0): continue
+		var t := Phys.rh_t; var b := Phys.rh_box; var was := Phys.rh_n; var at := sh.struck(o, d, t, was, b); var l := (at - o).dot(d)
+		if b != null and b.ref != null: crates += 1; back += 1 if absf(l - t) > 1e-4 or Phys.rh_n != was else 0; continue
+		if Phys.rh_n.dot(d) >= 0.0 or absf(Phys.rh_n.length() - 1.0) > 0.01: back += 1
+		var from := maxf(0.02, t - 1.5); var real := float(_sl_first(list, o + d * from, o + d * (t + 1.0))[0]); n += 1; off.push_back(absf(from + real - l) if real < INF else absf(l - t))
+	off.sort(); var near_: float = off[int(off.size() * 0.95)]; var P := gm.player; var g := gm.guns; g.cur = "rifle"; var marks := {}; var ribz := 22.0 - 4.0 * 5 + 2.0
+	for q: Array in [["pane", Vector3(-41.75, 1.8, 14.0), Vector3(1, 0, 0)], ["rib", Vector3(-41.75, 2.6, ribz), Vector3(1, 0, 0)], ["slope", Vector3(-41.75, 0.2, 5.9), Vector3(-1, 0, 0)], ["cut", Vector3(-41.75, 1.6, 12.9), Vector3(1.0, 0.93, 0.0).normalized()], ["floor", Vector3(-41.75, 1.6, 12.9), Vector3(0, -1, 0)]]:
+		P.pos = q[1] - Vector3(0, Player.EYE, 0); g.cam.global_position = q[1]; g.cam.rotation = Vector3.ZERO; g.busy = 0.0; g.cooldown = 0.0; g.switch_t = 0.0; g.reload_t = 0.0; g.st().mag = 30; gm.fx.hole_xf.clear(); gm.fx._hole_n = 0; g.fire(q[2])
+		marks[q[0]] = Vector3.INF if gm.fx.hole_xf.is_empty() else ((gm.fx.hole_xf[0] as Transform3D).origin - (gm.fx.hole_xf[0] as Transform3D).basis.z.normalized() * 0.02).snappedf(0.001)
+	var m_ok: bool = absf(marks.pane.x + 36.525) < 0.01 and marks.rib.x > -37.20 and marks.rib.x < -37.10 and marks.slope.x > -46.35 and marks.slope.x < -46.15 and absf(marks.floor.y) < 0.03 and absf((-37.0 - marks.cut.x) / 0.95 + 6.0 - marks.cut.y - 1.3) < 0.1
+	check(SHIP_LOOK + "a shot's mark lies on what is drawn where it went: on a window's pane half a metre past the wall that stops you, on a rib before it, on the slope at its foot, on the cut under the ceiling; 95 in 100 of %d shots all over it within %.1f cm of its finest shape, every one facing you; a crate's where it was" % [n, near_ * 100.0],
+		n > 1000 and near_ < 0.025 and back == 0 and crates > 3 and m_ok, [snappedf(near_, 0.001), snappedf(off[-1], 0.01), back, crates, marks])
+
+## its ceilings are cut off along the walls: nobody flies in there, no camera hangs in there, a shot does go there
+func _sl_flown(gm: Game) -> void:
+	gm.begin(4); var rng := RandomNumberGenerator.new(); rng.seed = 5; var n := 0; var bad := []; var stopped := 0; var deep := 9.0
+	for q: Array in [[Ship.LEG_W, 6.0, 1.3, "x"], [Ship.LEG_E, 6.0, 1.3, "z"], [Ship.PASS, 6.0, 0.72, "x"], [0, 16.0, 2.6, "z"]]:   # (a room, its ceiling, how much is cut off, across which way)
+		var R: Array = Ship.ROOMS[q[0]]; var hi: float = q[1]; var cut: float = q[2]; var ax: bool = q[3] == "x"
+		for k in 500:
+			var side := -1.0 if k % 2 == 0 else 1.0; var u := rng.randf_range(Player.R, cut + 0.6); var y := hi - Player.HEIGHT - rng.randf_range(0.0, cut + 0.3); var along := rng.randf_range(R[1] + 12.0, R[3] - 2.0) if ax else rng.randf_range(R[0] + 12.0, R[2] - 2.0)   # (past the corner)
+			var x: float = ((R[0] + u) if side < 0.0 else (R[2] - u)) if ax else along; var z: float = along if ax else ((R[1] + u) if side < 0.0 else (R[3] - u))
+			if Phys.collide_at(x, y, z, Player.R, Player.HEIGHT) != null: stopped += 1; continue
+			n += 1; var over := u + (hi - (y + Player.EYE)) - cut; deep = minf(deep, over)   # (how far his eyes are before the cut)
+			if over < 0.12: bad.push_back([q[0], snappedf(u, 0.01), snappedf(y, 0.01)])
+	var shot: bool = Phys.raycast_static(Vector3(-41.75, 3.0, -10.0), Vector3(4.6, 2.5, 0.0).normalized(), 20.0) and absf((Vector3(-41.75, 3.0, -10.0) + Vector3(4.6, 2.5, 0.0).normalized() * Phys.rh_t).x + 37.0) < 0.01
+	var cams: Array = gm.enemies.list.filter(func(e: Enemies.Foe) -> bool: return e.type == "cctv"); var hung: bool = cams.size() == 20 and cams.all(func(e: Enemies.Foe) -> bool: var R := Ship.room_at(e.pos.x, e.pos.z); return minf(minf(e.pos.x - R[0], R[2] - e.pos.x) if int(Ship.ROOMS.find(R)) == Ship.LEG_W else 9.0, minf(e.pos.z - R[1], R[3] - e.pos.z) if int(Ship.ROOMS.find(R)) == Ship.LEG_E else 9.0) > 1.5)
+	check(SHIP_LOOK + "nobody flies in behind the cut under its ceilings (%d places a body has room in, its eyes %d cm before the cut at the least), a shot goes there; the corridor's twenty cameras hang from the flat of its ceiling" % [n, roundi(deep * 100.0)],
+		n > 400 and stopped > 200 and bad.is_empty() and shot and hung, [n, stopped, bad.size(), bad.slice(0, 4), snappedf(deep, 0.01), shot, hung, cams.size()])
+
+## its doors as their owner drew them: a ring in the middle, the seam of light down the middle crossing it in an S; the leaves part along it
+func _sl_doors(gm: Game) -> void:
+	gm.begin(14); var sh: Ship = gm.world.ship; var out := []; var ok := true
+	for i in 3:
+		var D: Dictionary = sh.doors[i]; var h: float = D.h; var half := Ship.door_half(D); var R := 0.215 * h; var row := []   # (the ring's radius)
+		for y: float in [h * 0.5 + R * 0.5, h * 0.5 - R * 0.5, h * 0.85]:   # where the two leaves meet: in the ring's upper half, its lower, over it
+			var meet := []
+			for nm: String in ["a", "b"]:
+				var e := -INF; var f: PackedVector3Array = ShipArt.mesh("d%d%s_out" % [i, nm]).get_faces()
+				for j in f.size():   # (a leaf's edges at that height)
+					var p := f[j]; var q := f[j + 1 if j % 3 < 2 else j - 2]
+					if (p.y - y) * (q.y - y) < 0.0: var z := lerpf(p.z, q.z, (y - p.y) / (q.y - p.y)); e = maxf(e, z if nm == "a" else -z)
+				meet.push_back(e if nm == "a" else -e)
+			row.push_back(meet.map(func(x: float) -> float: return snappedf(x / R, 0.01)))
+		var o0: float = D.open; D.open = 1.0; sh._slide(D); var gap := (D.b as Node3D).position - (D.a as Node3D).position; D.open = o0; sh._slide(D); var shut := (D.b as Node3D).position.distance_to((D.a as Node3D).position)
+		out.push_back([row, snappedf(gap.length(), 0.01), shut]); ok = ok and row[0][0] * row[1][0] < 0.0 and absf(row[0][0]) > 0.15 and absf(row[1][0]) > 0.15 and absf(row[2][0]) < 0.03 and row.all(func(m: Array) -> bool: return absf(float(m[0]) - float(m[1])) < 0.12) and absf(gap.length() - half * 2.0) < 0.01 and shut < 0.001
+	var pic: Image = Ship.airlock_tex().get_image(); var wide := pic.get_width(); var foot := pic.get_pixel(roundi(wide * 0.10), roundi(wide * 0.94)); var red := 0; var gold := 0
+	for y in range(int(wide * 0.36), int(wide * 0.48), 4):
+		for x in range(int(wide * 0.27), int(wide * 0.73), 4): var c := pic.get_pixel(x, y); red += 1 if c.a > 0.5 and c.r > 0.8 and c.g < 0.4 and c.b < 0.35 else 0
+	for x in range(int(wide * 0.06), int(wide * 0.94), 4): var c := pic.get_pixel(x, int(wide * 0.93)); gold += 1 if c.a > 0.5 and c.r > 0.8 and c.g > 0.5 and c.b < 0.4 else 0
+	var faces: Array = sh.air_door.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and (n as MeshInstance3D).mesh is QuadMesh and ((n as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.airlock_tex()); var y0 := sh.air_door.position.y; sh.door_open = 1.0; sh.closing = false; sh.anim_door(0.0); var y1 := sh.air_door.position.y; sh.door_open = 0.0; sh.anim_door(0.0)
+	var sealed := 0
+	for n: Node in sh.key_obj.get_parent().find_child("Corridor", true, false).get_children(): if n is MeshInstance3D and ((n as MeshInstance3D).mesh == ShipArt.mesh("left_d") or (n as MeshInstance3D).mesh == ShipArt.mesh("right_d")): sealed += 1
+	var list := _sl_stand(); var before := []   # (each looked at from both its sides: what stands in the way of it? the airlock's was once behind the backing of the wall about it, all black from the corridor)
+	for q: Array in [[sh.doors[0].a, sh.doors[0].b, Ship.door_mid(sh.doors[0]), Ship.door_in(sh.doors[0]), Ship.door_half(sh.doors[0]), sh.doors[0].h], [sh.doors[1].a, sh.doors[1].b, Ship.door_mid(sh.doors[1]), Ship.door_in(sh.doors[1]), Ship.door_half(sh.doors[1]), sh.doors[1].h], [sh.doors[2].a, sh.doors[2].b, Ship.door_mid(sh.doors[2]), Ship.door_in(sh.doors[2]), Ship.door_half(sh.doors[2]), sh.doors[2].h], [sh.air_door, sh.air_door, Vector2(-41.75, Ship.DOOR_Z), Vector2(0, 1), 2.25, 4.5]]:
+		for side: float in [-1.0, 1.0]:
+			var eye := Vector3(q[2].x + q[3].x * 3.0 * side, 1.62, q[2].y + q[3].y * 3.0 * side)
+			for i in 25:
+				var u: float = (i % 5 - 2) * 0.4 * q[4]; var p := Vector3(q[2].x + q[3].y * u, float(q[5]) * (0.14 + 0.18 * (i / 5)), q[2].y + q[3].x * u); var n = _sl_first(list, eye, eye + (p - eye) * 1.3)[1]
+				if n == null or not (n == q[0] or n == q[1] or (q[0] as Node).is_ancestor_of(n) or (q[1] as Node).is_ancestor_of(n)): before.push_back([p.snappedf(0.1), side, "nothing" if n == null else str((n as Node).name)])
+	check(SHIP_LOOK + "its doors as their owner drew them: a ring in the middle, which the seam between the two leaves crosses in an S; they part along it, all the way; eight sealed ones along the corridor with the same face. The airlock's keeps its own: 에어록 in red, yellow stripes at its foot, on both its sides, and it rises in one piece. Nothing stands before any of them, from either side",
+		before.is_empty() and ok and sealed == 8 and faces.size() == 2 and red > 60 and gold > 60 and foot.a >= 0.0 and is_equal_approx(y0, 2.25) and is_equal_approx(y1, 2.25 + 4.3), [out, sealed, faces.size(), red, gold, y0, y1, before.size(), before.slice(0, 6)])
+
+## its signs, lamps, windows, screens, rings, key, pit and hatches, whichever part is played
+func _sl_fittings(gm: Game) -> void:
+	var bad := []; var many := []
+	for s: int in [4, 14, 15]:
+		gm.begin(s); var sh: Ship = gm.world.ship; var G: Node3D = sh.key_obj.get_parent(); var signs := {}; var find := func(nm: String) -> Node3D: return G.find_child(nm, true, false) as Node3D
+		for n: Node in G.find_children("*", "MeshInstance3D", true, false):
+			var q := (n as MeshInstance3D).mesh as QuadMesh
+			if q != null and (q.size.is_equal_approx(Vector2(4.3, 4.3 * 0.3125)) or q.size.is_equal_approx(Vector2(4.4, 4.4 * 0.3125))): signs[((n as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture] = (n as Node3D).global_position.snappedf(0.1)
+		if signs.size() != 4 or not signs.has(Ship.sign_tex("운전실", "right", Color("f2a33a"))) or not signs.has(Ship.sign_tex("운전실", "up", Color("f2a33a"))) or not signs.has(Ship.sign_tex("메인홀", "down", Color("ffd98a"))) or not signs.has(Ship.sign_tex("메인홀", "up", Color("ffd98a"))): bad.push_back([s, "signs", signs.values()])
+		if gm.world.blink.size() != 6: bad.push_back([s, "red lamps", gm.world.blink.size()])
+		for nm: String in ["WindowsW", "WindowsE", "CornerWindow", "HatchWindow", "BridgeWindow", "HallWindowN", "HallWindowW", "HallWindowE"]:
+			var p := find.call(nm) as MeshInstance3D
+			if p == null or not (p.material_override as ShaderMaterial).shader.code.contains("stars("): bad.push_back([s, nm])
+		var worlds: Array = ["BridgeWindow", "HallWindowN", "HallWindowW", "HallWindowE", "WindowsW"].map(func(nm: String) -> float: return ((find.call(nm) as MeshInstance3D).material_override as ShaderMaterial).get_shader_parameter("globe").w)
+		if not (worlds.slice(0, 4).all(func(r: float) -> bool: return r > 0.1) and worlds[4] == 0.0): bad.push_back([s, "worlds beyond its windows", worlds])
+		var odd := []; var maps := {}
+		for q: Dictionary in ShipArt._skins:
+			var n := q.n as GeometryInstance3D; var m := n.material_override
+			var bar: bool = q.m == ShipArt.mesh("bar"); var apart: bool = n.name in ["Roof", "Core"]   # (a barricade stands in the way of the light on whoever hides behind it)
+			var lit := (not n.get_layer_mask_value(1) and n.get_layer_mask_value(Gfx.BAKED) and n.get_layer_mask_value(MoonShadow.CASTER)) if bar else (apart or n.layers == 1 << (Gfx.BAKED - 1))
+			if not lit or (n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) != bar: odd.push_back([n.name, n.layers, n.cast_shadow, (q.m as Mesh).resource_path])
+			if m is ShaderMaterial and (m as ShaderMaterial).get_shader_parameter("light_map") != null: maps[(m as ShaderMaterial).get_shader_parameter("light_map")] = true
+		if not odd.is_empty() or maps.size() != 4: bad.push_back([s, "its own light", odd.slice(0, 4), maps.size()])
+		many.push_back(ShipArt.pieces().size()); sh.update(0.01, 0.3); var a0 := sh.ring.rotation.y; var b0 := sh.ring2.rotation.y; sh.update(0.5, 0.8); var k := float((ShipArt.mat(ShipArt.BRIDGE, "bridge") as ShaderMaterial).get_shader_parameter("screens"))
+		if not is_equal_approx(k, 0.93 + 0.07 * sin(0.8 * 4.3)): bad.push_back([s, "its screens' flicker", k])
+		if not (is_equal_approx(sh.ring.rotation.y - a0, 0.175) and is_equal_approx(sh.ring2.rotation.y - b0, -0.3) and sh.ring.position.distance_to(Vector3(Ship.HALL_C.x, 31.7, Ship.HALL_C.y)) < 0.01 and sh.ring2.position.distance_to(Vector3(Ship.HALL_C.x, 41.0, Ship.HALL_C.y)) < 0.01): bad.push_back([s, "the rings", sh.ring.position, sh.ring2.position])
+		if not (sh.key_obj.visible == (s == 14) and (sh.key_obj.get_child(0) as MeshInstance3D).mesh is TorusMesh and (sh.key_glow.material_override as StandardMaterial3D).blend_mode == BaseMaterial3D.BLEND_MODE_ADD): bad.push_back([s, "the key"])
+		sh.open_hatch(0); sh.open_hatch(7); sh.update(1.0, 2.0); var h7: Dictionary = sh.hatches[7]
+		if not (sh.hatches.size() == 8 and (h7.shaft as Node3D).visible and absf((h7.shaft as Node3D).position.y - (-12.0 + 1.7 * (h7.shaft as Node3D).scale.y)) < 1e-4 and absf((h7.b as Node3D).position.x - (h7.a as Node3D).position.x - 1.2 - 2.0 * h7.k * 1.15) < 1e-4 and not (sh.hatches[1].shaft as Node3D).visible): bad.push_back([s, "the hatches", h7.k])
+		var roof := find.call("Roof") as MeshInstance3D; var core := find.call("Core") as MeshInstance3D; var ra: Array = roof.mesh.surface_get_arrays(0)
+		if not ((ra[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() == 12 and Array(ra[Mesh.ARRAY_NORMAL]).all(func(nv: Vector3) -> bool: return nv.y < -0.8) and (roof.material_override as ShaderMaterial).shader == Ship.roof_shader() and roof.material_override.render_priority == Gfx.PRIO_BACKDROP and absf(core.get_aabb().size.y - 56.05) < 1e-3): bad.push_back([s, "the hall's roof and column"])
+	check(SHIP_LOOK + "the same in all three parts (%d pieces, each lit by its own picture of light, not by the stage's lamps): four signs, six red lamps, windows onto space on every side with a world beyond the control room's and the hall's, screens that flicker, two rings of light turning opposite ways over the hall, its glass roof and column, eight hatches; the key on its console in 4-2" % int(many[0]),
+		bad.is_empty() and many[0] == many[2] and many[1] == many[0] + 4, [bad.slice(0, 8), many])
+
+## the gravity device lights the hall: warm while it runs; broken, its lamps falter and stay low and the red lights go over everything
+func _sl_device(gm: Game) -> void:
+	gm.begin(15); var sh: Ship = gm.world.ship; var m: ShaderMaterial = ShipArt.mat(ShipArt.HALL, "hall"); var now := func() -> Array: return [sh.core_now, m.get_shader_parameter("core_col"), m.get_shader_parameter("lamps"), sh.strobe_mat.albedo_color]
+	sh.update(0.02, 1.0); var on: Array = now.call(); var plain := (ShipArt.mat(ShipArt.BRIDGE, "bridge") as ShaderMaterial).shader.code.contains("core_col"); sh.break_gravity(); var low := 9.0; var red := 0.0; var flash := 0.0
+	for i in 400:
+		sh.update(0.02, 1.0 + i * 0.02)
+		if i > 200: var q: Array = now.call(); low = minf(low, float(q[2])); red = maxf(red, (q[1] as Vector3).x / maxf((q[1] as Vector3).z, 1e-4)); flash = maxf(flash, (q[3] as Color).r)
+	var off: Array = now.call(); gm.player.zero_g = false
+	check(SHIP_LOOK + "the gravity device's light on everything in the hall, warm while it runs; once it is broken the lamps falter and stay at two thirds, its column goes dark red and the red lights turning go over it all",
+		on[0].r > on[0].b * 2.0 and on[0].b > on[0].r * 0.2 and float(on[2]) == 1.0 and (on[1] as Vector3).x > 0.8 and (on[3] as Color).srgb_to_linear().r < 0.05 and not plain and absf(low - 0.66) < 0.01 and off[0].r > off[0].b * 8.0 and off[0].r < on[0].r * 0.4 and red > 12.0 and flash > 0.6, [on, off, low, red, flash])
+
+## the lower the picture quality, the lighter: simpler shaders, the lighter meshes from nearer by; and all of it drawn once for a moment as it changes (its shaders made ready then, not as
+## a door opens)
+func _sl_lighter(gm: Game) -> void:
+	gm.begin(15); var w := gm.world; var sh: Ship = w.ship; var cam := gm.guns.cam; cam.current = true; cam.global_position = Vector3(66.5, 1.6, -104.0); var rows := []; var keep := [w.gfx_level, w.gfx_under]; var none := true
+	var tris := func(near_: float, d: float) -> int:   # (as drawn from d metres off, 1080 points high: World's own rule for which of a mesh's levels)
+		var n := 0
+		for nm: String in ["bay_w", "bay_s", "turn", "br_shell", "br_console", "hl_a", "hl_dais", "hl_pil1"]:
+			var s := RenderingServer.mesh_get_surface(ShipArt.mesh(nm).get_rid(), 0); var ni := int(s.index_count); var two := 2 if int(s.vertex_count) <= 65535 else 4
+			for l: Dictionary in s.get("lods", []): if float(l.edge_length) * 717.0 * near_ / d < 1.0: ni = (l.index_data as PackedByteArray).size() / two
+			n += ni / 3
+		return n
+	for q: Array in [[0, 1], [0, 0], [1, 0], [2, 0], [5, 0], [7, 0]]:   # (level, how far under it)
+		w.gfx_level = q[0]; w.gfx_under = q[1]; for i in 5: sh._look()
+		var m: ShaderMaterial = ShipArt.mat(ShipArt.HALL, "hall"); var kit: ShaderMaterial = ShipArt.mat(ShipArt.WEST, "kit"); var part := sh._seen.filter(func(p: Dictionary) -> bool: return not (p.n as Node3D).visible).size(); none = none and part > 60
+		rows.push_back([ShipArt.fine, m.shader.code.contains("const int FINE = %d;" % ShipArt.fine) and kit.shader.code.contains("const int FINE = %d;" % ShipArt.fine), snappedf((ShipArt.pieces()[0] as GeometryInstance3D).lod_bias, 0.01), [4.0, 12.0, 40.0].map(func(d: float) -> int: return tris.call((ShipArt.pieces()[0] as GeometryInstance3D).lod_bias, d))])
+	var soot := []   # (the occlusion of the top qualities: not aboard, where the light has its own; on elsewhere)
+	for st: int in [15, 1]: gm.begin(st); w.gfx_apply(World.TOP); soot.push_back(w.ao_layer.visible); w.gfx_apply(2); soot.push_back(w.ao_layer.visible)
+	gm.begin(15); sh = w.ship; cam.global_position = Vector3(66.5, 1.6, -104.0); w.gfx_level = 1; w.gfx_under = 0; for i in 5: sh._look()
+	w.gfx_level = 0; w.gfx_under = 0; sh._look(); var all_now: bool = sh._seen.all(func(p: Dictionary) -> bool: return (p.n as Node3D).visible); w.gfx_level = keep[0]; w.gfx_under = keep[1]; for i in 5: sh._look()
+	var down := true
+	for i in range(1, rows.size()): for k in 3: down = down and int(rows[i - 1][3][k]) <= int(rows[i][3][k])
+	check(SHIP_LOOK + "lighter at a lower picture quality: at 낮음 no relief and nothing mirrored, at 보통 both more simply, all of it from 높음 up; the lighter meshes from nearer by (some of its pieces 12 m off: %d triangles at 낮음, %d at 보통, %d from 높음 up, never more at a step than at the one above it); as it changes all of it is drawn for a moment, then again only what can be seen; and none of the top qualities' occlusion aboard, whose light has every nook's dark in it" % [rows[1][3][1], rows[2][3][1], rows[3][3][1]],
+		rows.map(func(r: Array) -> int: return r[0]) == [0, 0, 1, 2, 2, 2] and rows.all(func(r: Array) -> bool: return r[1]) and rows[0][2] == 0.3 and rows[2][2] == 0.6 and rows[3][2] == 1.0 and down and int(rows[1][3][1]) < int(rows[3][3][1]) * 0.75 and all_now and none and soot == [false, false, true, false], [rows, all_now, none, soot])
+
+## none of it kept once you are elsewhere (its pictures and meshes are some 80 MB)
+func _sl_let_go(gm: Game) -> void:
+	gm.begin(14); var had := [ShipArt._mats.size(), ShipArt._tx.size(), ShipArt._res.size(), ShipArt._skins.size()]; var tx: Resource = ShipArt._tx.mats; gm.begin(15); var same := is_same(ShipArt._tx.get("mats"), tx) and ShipArt._skins.size() == int(had[3]) - 4; tx = null
+	gm.begin(2); check(SHIP_LOOK + "its pictures and meshes are kept while you go from one of its parts to the next, and let go of once you are elsewhere",
+		had.all(func(n: int) -> bool: return n > 0) and same and ShipArt._mats.is_empty() and ShipArt._tx.is_empty() and ShipArt._res.is_empty() and ShipArt._skins.is_empty() and ShipArt._faces.is_empty() and Ship._tx.is_empty(), [had, same]); _sl_tm.clear()

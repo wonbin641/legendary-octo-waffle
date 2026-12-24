@@ -77,8 +77,9 @@ const STAGE_STYLE := {
 	# the village: deep blue night, a big moon, fires flickering orange
 	2: {"fog": [0.018, 0.024, 0.04], "density": 0.019, "zenith": [0.004, 0.007, 0.02], "glow": [0.07, 0.03, 0.008], "hemi": ["4c5c86", "1a1914", 0.42], "moon": ["c4d6ff", 0.62], "lamp": ["ff7a30", 2.6],
 		"seed": 23, "crates": 46, "fire": true, "sunOff": [-40, 49, -49]},
-	# inside the spaceship: dark plating, cold blue-white light
-	4: {"indoor": true, "ship": true, "fog": [0.012, 0.016, 0.026], "density": 0.011, "zenith": [0.004, 0.006, 0.012], "glow": [0.02, 0.03, 0.05], "hemi": ["8aa0d0", "34363e", 0.85], "moon": ["e2ecff", 0.75], "lamp": ["9fd4ff", 1.5],
+	# inside the spaceship: gold and brass in warm lamplight ((다음 버전), the owner's corridor; until then dark plating in a cold blue-white
+	# light). These light what moves there and the crates; the ship itself is lit by its own maps (ShipArt)
+	4: {"indoor": true, "ship": true, "fog": [0.030, 0.017, 0.007], "density": 0.0075, "zenith": [0.004, 0.006, 0.012], "glow": [0.02, 0.03, 0.05], "hemi": ["dcb27c", "5a3c22", 0.85], "moon": ["ffe6c0", 0.75], "lamp": ["ffc478", 1.5],
 		"seed": 61, "crates": 24, "sunOff": [-18, 70, 22], "exposure": 1.12},
 	# the sealed lab: cold fluorescent light from above, a pale tiled floor
 	3: {"indoor": true, "lab": true, "ride": true, "fog": [0.02, 0.026, 0.032], "density": 0.008, "zenith": [0.004, 0.006, 0.01], "glow": [0.02, 0.03, 0.04], "hemi": ["dfe8f0", "5a6066", 0.95], "moon": ["f4f8ff", 0.95], "lamp": ["e6f2ff", 2.2],
@@ -244,10 +245,13 @@ func _ready() -> void:
 	ao_layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ao_layer.extra_cull_margin = 16384.0; add_child(ao_layer)
 	# the full-screen layers and the sky are for the main camera only (the shadow and occlusion cameras would run them too)
 	for n: VisualInstance3D in [shadow_layer, fog_layer, ao_layer, dome]: n.layers = 1 << (Gfx.MAIN_ONLY - 1)
+	# ((다음 버전)) none of these is for the ship's insides, whose light was traced beforehand (ShipArt); on Forward+ the moon is, for the
+	# shade of what moves under it
+	for l: DirectionalLight3D in [hemi_up, hemi_dn, fill] + ([] if Gfx.fplus else [moon]): l.light_cull_mask = 0xFFFFF ^ (1 << (Gfx.BAKED - 1))
 	# the lamps: three.js point lights reaching 30 m with (1 - d/30)^2; Godot's falloff fitted to it from 6 to 30 m (within 0.035, 0.012 past 8 m).
 	# Six of them go to the six lamps nearest you; stage 1 as the owner's file draws it has ten (1.82.0: YardUltra.LAMP)
 	for i in YardUltra.LIGHTS:
-		var l := OmniLight3D.new(); l.omni_range = LAMP_RANGE; l.omni_attenuation = LAMP_ATTEN; l.light_energy = 0.0; l.shadow_enabled = false; l.light_specular = 0.5; add_child(l); lights.push_back(l)   # (gloss 0.5 is the physical amount for a point light, doubled inside; 1.0 for the moon)
+		var l := OmniLight3D.new(); l.omni_range = LAMP_RANGE; l.omni_attenuation = LAMP_ATTEN; l.light_energy = 0.0; l.shadow_enabled = false; l.light_specular = 0.5; l.light_cull_mask = 0xFFFFF ^ (1 << (Gfx.BAKED - 1)); add_child(l); lights.push_back(l)   # (gloss 0.5 is the physical amount for a point light, doubled inside; 1.0 for the moon)
 	get_tree().node_added.connect(_on_node_added)
 	_tex.asphalt = Gfx.asphalt_tex(); _tex.concrete = Gfx.concrete_tex(); _tex.crate = Gfx.crate_tex()
 	_tex.pool = Gfx.glow_tex(Color(1, 0.784, 0.549, 0.5), Color(1, 0.627, 0.314, 0.16))
@@ -344,7 +348,7 @@ var filter_asks := 0
 func gfx_apply(l: int) -> void:
 	var f := gfx_fixed()
 	gfx_level = f if f >= 0 else clampi(l, 0, gfx_max()); var L: Dictionary = GFX_LEVELS[gfx_level]; gfx_under = 0
-	set_shadow_size(int(L.shadow)); use_ao = L.ao; set_ao(use_ao and toy == null)
+	set_shadow_size(int(L.shadow)); use_ao = L.ao; set_ao(use_ao and _ao_fits())
 	if int(L.filter) != filter_q:
 		filter_q = int(L.filter); filter_asks += 1
 		if Gfx.fplus:   # (Forward+: the moon's own shadow, filtered more finely up the ladder)
@@ -410,9 +414,12 @@ func _ao_base() -> Vector2i:
 	var win: Vector2i = get_viewport().size
 	return Vector2i(mini(rs.x, win.x), mini(rs.y, win.y))
 
-## the computer's ambient occlusion on or off (phones, stage 5's own room, or a frame rate that cannot carry it)
+## the computer's ambient occlusion on or off (phones, stage 5's own room, stage 4's ship, or a frame rate that cannot carry it)
 func set_ao(on: bool) -> void:
 	ao_layer.visible = on; ao.blur_on(on)
+## stage 5's rooms and (since (다음 버전)) stage 4's ship go without: their light was worked out beforehand with every nook's own dark in it (put over that, it left soot round each rib,
+## screen and lamp)
+func _ao_fits() -> bool: return toy == null and not style.get("ship", false)
 
 func _on_node_added(n: Node) -> void:
 	if n is GeometryInstance3D:
@@ -534,7 +541,7 @@ static func forget_textures(keep: String) -> void:
 	if keep != "docks": Gfx.forget_cached(["side:", "door:"]); YardUltra.forget()   # (the yard's ground, walls and crates are every stage's: kept)
 	if keep != "lab": Lab._tx.clear()
 	if keep != "safari": Safari._tx.clear()
-	if keep != "ship": Ship._tx.clear()
+	if keep != "ship": Ship._tx.clear(); ShipArt.forget()
 
 func dispose() -> void:
 	if group: group.queue_free(); group = null
@@ -619,7 +626,7 @@ func build_stage(stage: int) -> void:
 	if Gfx.fplus:   # Forward+ lights a shadowed moon in the main pass, as three.js does: its own shadow, cast only by what casts there
 		moon.shadow_enabled = true; moon.shadow_caster_mask = 1 << (MoonShadow.CASTER - 1); shadow_layer.visible = false; moon_shadow.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	else: moon.shadow_enabled = false; shadow_layer.visible = true; moon_shadow.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_ao_strength = ao.tune(S); ao_mat.set_shader_parameter("strength", _ao_strength); ao_mat.set_shader_parameter("exposure", Gfx.exposure(e)); set_ao(use_ao)
+	_ao_strength = ao.tune(S); ao_mat.set_shader_parameter("strength", _ao_strength); ao_mat.set_shader_parameter("exposure", Gfx.exposure(e)); set_ao(use_ao and _ao_fits())
 	ao_mat.set_shader_parameter("shown_mul", 1.0 if U else 0.0)   # (stage 1: multiplied into what shows, as the owner's file does)
 	_lamp_n = YardUltra.LIGHTS if U else 6; _lamp_fit = YardUltra.LAMP if U else [LAMP_K, LAMP_RANGE, LAMP_ATTEN]
 	for i in lights.size():   # (stage 5 has no lamps: its lights are not there to be looked up for every thing drawn; nor the four stage 1 alone uses)

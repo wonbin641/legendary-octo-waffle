@@ -20,3 +20,5 @@
 !art/elder/*.import
 # ((다음 버전)) and the queen bee's picture of hairs
 !art/queen/*.import
+# ((다음 버전)) and stage 4's ship's: its materials go in as one picture of eight layers, its light maps without mipmaps
+!art/ship/*.import

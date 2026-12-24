@@ -476,7 +476,7 @@ stencil_mode write, compare_always, 2;
 uniform int part = 0; uniform float now = 0.0; uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform float full = 0.0; uniform float over = 0.0; uniform vec2 runs[5];   // how high it stands in the pot (1: to the brim), how far it is over the brim; each run's angle round the pot, and how far down it has come
 uniform vec3 lip = vec3(0.0); uniform vec3 brim = vec3(0.0); uniform float wide = 0.0; uniform float sag = 0.0;
-uniform vec3 fill = vec3(0.10, 0.12, 0.16);
+uniform vec3 fill = vec3(0.165, 0.118, 0.062);
 $ALBEDO
 $HALL
 varying float deep; varying vec3 wp; varying float show;

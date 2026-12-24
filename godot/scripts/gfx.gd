@@ -444,6 +444,7 @@ const PRIO_POOL := -101      # (1.85.0) stage 1's pools of lamplight on the grou
                              # after those layers, under all the rest (until 1.84.0 among them at 0: the boot prints, after them, showed)
 const PRIO_PRINTS := -100    # (1.85.0) then the boot prints in stage 1's snow (BootPrints): they darken the pools' light, and nothing in the air
 const MAIN_ONLY := 19        # render layer of the full-screen layers: drawn for the main camera alone
+const BAKED := 15        # render layer of the ship's insides ((다음 버전), ShipArt): lit by light traced beforehand, so the stage's lamps pass them by
 const IN_HAND := 18          # render layer of the gun in hand: not in the occlusion's depth picture
 const STAND_IN := 16         # render layer of what stands in for a body in the moon's shadow picture alone (MoonShadow's camera;
                              # the main camera leaves it out): stage 2's zombie casts its shadow from its plain mesh (ZombieArt, 1.84.0)
