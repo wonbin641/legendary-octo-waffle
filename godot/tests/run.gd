@@ -33,7 +33,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "gfight"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "gfight", "potion", "secret"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -243,6 +243,8 @@ func _only(names: String) -> void:
 			"torn": await _torn_pack()   # (a mode's package torn open on stage 5's briefing)
 			"tame": await _tame104()   # (the green line round the animals you have tamed)
 			"gfight": await _giant_fight()   # (5-2's boss fight)
+			"potion": await _potions()   # (작아지는 약 and 돌아오는 약)
+			"secret": await _secret_film()   # (the film once 5-2 is cleared: his medicine store)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -5709,6 +5711,8 @@ func _ready() -> void:
 	await _closing()   # (1.103.0: what the engine forgot to part from the lamps, and stopped at as the game was closed in 4-2; and what a stage left in memory)
 	await _tame104()   # (1.104.0: the green line round the animals you have tamed: whose, when, round what)
 	await _giant_fight()   # ((다음 버전): the fight with him, stage 5-2's, in a bathroom of its own)
+	await _potions()   # ((다음 버전): 작아지는 약 and 돌아오는 약, yours once 5-2 is cleared)
+	await _secret_film()   # ((다음 버전): the film once 5-2 is cleared: the door in the bathroom's wall, his medicine store, and what he did with it)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -22109,7 +22113,7 @@ func _giant() -> void:
 		o.push_back(get_children().filter(func(n: Node) -> bool: return n is GiantFilm and not n.is_queued_for_deletion()).size()); return o
 	var go := func(sec: float) -> void: for i in roundi(sec * 30.0): if ct.active(): ct.update(1.0 / 30.0)
 	var was: Array = stage.call(); Snd.keep_log = true
-	ct.start_giant(end); var made := ct.film; ct.skip(); var at_once := [made == null and ct.film == null, done[0], ct.active(), stage.call() == was]
+	ct.start_giant(end); var made = ct.film; ct.skip(); var at_once := [made == null and ct.film == null, done[0], ct.active(), stage.call() == was]
 	ct.start_giant(end); go.call(0.5); var up := [ct.film != null, w.group.visible, w.dome.visible, en.visible, ct.veil.visible, ct.veil.color.a > 0.5 and ct.veil.color.r == 0.0]; ct.press(); var early := ct.active(); go.call(4.0); var mid := [ct.active(), ct.say.text == GF_LINES[0], ct.film.t > 3.0]; ct.press()
 	var pressed := [early, done[0], ct.active(), ct.film == null, ct.veil.visible, ct.say.visible, stage.call() == was, ct.fade.color.a if ct.fade != null else 1.0]
 	ct.start_giant(end); go.call(3.0); ct.abort(); var left_ := [done[0], ct.active(), ct.film == null, stage.call() == was]
@@ -22874,3 +22878,286 @@ func _tame_after(S: Dictionary, T: TameLine) -> void:
 		specks.size() >= 3 and bits_of.keys() == [bits] and shown == [true, true, true, true, true, true, false] and was == 1 and gone and T._ones.is_empty() and _tame_off(T)
 		and T.cam.cull_mask == bits and pic.layers == bits and T._over.layers == 1 << (Gfx.MAIN_ONLY - 1) and AoView.SOLID & bits == 0 and main_.contains("cam.set_cull_mask_value(TameLine.LAYER, false)") and one.size() == layers.size()
 		and T._draw.render_priority == Gfx.PRIO_LINE and Gfx.PRIO_LINE < Gfx.PRIO_HAND and T._draw.shader.code.contains("stencil_mode write, compare_always, %d;" % MoonShadow.HAND), [specks.size(), bits_of, shown, was, gone, T._ones.size(), T.cam.cull_mask, one.size()])
+
+# ---------------- 작아지는 약 and 돌아오는 약 ((다음 버전)) ----------------
+## what the 주인공 brings out of the giant's medicine store (scripts/potion.gd): when the two are theirs, how long a change takes and
+## what it holds up, what of you becomes a tenth and what stays as it was (the owner's: "변신하는 시간5초가 걸리고 체력은 변하지
+## 않는다. 피격판정만 작아질 뿐이다"), the room it takes to grow, what the screen says. Alone too ("-- --only=potion"); with the game's
+## own keys, in both views, it is fight.tscn's "potion"
+func _potions() -> void:
+	reset_test_state(); seed(5220); var keep := Snd.keep_log; Store.save.cleared = [Store.ST_TOY_BATH]; Store.fix_save()
+	var w := World.new(); add_child(w); w.build_stage(1); var cam := Camera3D.new(); add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl; var said := []
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill; lt.open_chest = gm.open_chest; gm.potion_how = func() -> String: return "B 키로"
+	gm.hint = func(t: String, _s: float) -> void: said.push_back(t)
+	var C := {"w": w, "cam": cam, "pl": pl, "en": en, "pr": pr, "g": g, "gm": gm, "said": said, "t": 0.0, "at": Vector3.ZERO, "boxes": []}
+	_pt_yours(C); _pt_drunk(C); _pt_body(C); _pt_hit(C); _pt_room(C); _pt_ends(C); _pt_screen(C)
+	Snd.played.clear(); Snd.keep_log = keep; gm.begin(1); Player.wear(1.0)
+	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
+	await get_tree().process_frame; reset_test_state()
+## stage 1 anew with nobody in it, you at your full size on open ground, so many metres of it clear all round
+func _pt_new(C: Dictionary) -> Potion:
+	var gm: Game = C.gm; var pl: Player = C.pl
+	for b: Phys.Box in C.boxes: Phys.remove_collider(b)
+	C.boxes = []
+	if gm.stage != 1 or gm.potion == null or gm.ended or gm.cont_on: gm.begin(1); C.at = Vector3.ZERO
+	(C.en as Enemies).clear(); (C.pr as Proj).clear(); (C.said as Array).clear()
+	if C.at == Vector3.ZERO:
+		for x in range(-60, 61, 4): for z in range(-60, 61, 4): if C.at == Vector3.ZERO and Phys.collide_at(x, 0.05, z, 7.0, 6.0) == null and absf(Phys.ground_at(x, 0.5, z, 0.3)) < 0.02: C.at = Vector3(x, 0.0, z)
+	if gm.potion.on: gm.potion._over()
+	gm.potion._want = 0.0; gm.potion.stuck = 0.0; pl.reset(C.at.x, C.at.z, 0.0); pl.pos = C.at; pl.set_size(1.0); pl.hp = pl.max_hp; pl.invuln = 0.0; pl.vel = Vector3.ZERO; pl.grounded = true; pl.in_f = 0.0; pl.in_s = 0.0; pl.in_run = false; pl.pitch = 0.0; pl.stun_t = 0.0; pl.chute = false
+	var g: Guns = C.g; g.trigger = false; g.reload_t = 0.0; g.switch_t = 0.0; g.busy = 0.0; g.fuse_t = 0.0; g.melee_on = false; g.refill(); _pt_go(C, 0.05); return gm.potion
+## the game moved on, a frame at a time as Main moves it (nobody else in it), each of them looked at
+func _pt_go(C: Dictionary, secs: float, each := Callable(), dt := 1.0 / 60.0) -> void:
+	for i in roundi(secs / dt):
+		C.t = float(C.t) + dt; (C.pl as Player).update(dt, C.cam, C.t); (C.g as Guns).update(dt); (C.pr as Proj).update(dt); (C.gm as Game).update(dt)
+		if each.is_valid(): each.call()
+func _pt_box(C: Dictionary, a: Vector3, b: Vector3) -> void: var o: Vector3 = C.at; (C.boxes as Array).push_back(Phys.add_collider(o.x + a.x, o.y + a.y, o.z + a.z, o.x + b.x, o.y + b.y, o.z + b.z, "concrete"))
+func _pt_small(C: Dictionary) -> Potion: var p := _pt_new(C); (C.pl as Player).set_size(Potion.TINY); _pt_go(C, 0.05); return p
+
+func _pt_yours(C: Dictionary) -> void:
+	var gm: Game = C.gm; var got := {}; var save := Store.save.cleared as Array
+	for q: Array in [["nothing cleared", [], 1, ""], ["up to 5-1", Store.playable().filter(func(id: int) -> bool: return id != Store.ST_TOY_BATH), 1, ""], ["5-2", [19], 1, ""], ["the zombies'", [19], 2, ""], ["5's rush", [19], 9, "rush"], ["stage 6", Store.playable(), 10, ""]]:
+		Store.save.cleared = Array(q[1]).duplicate(); Store.settings.toyMode = q[3] if q[3] != "" else "sweep"
+		if q[2] == 10: Law.swear("elf"); Store.settings.realmMode = "solo"
+		gm.begin(q[2]); got[q[0]] = [Potion.has(), gm.potion != null, gm.tm != null, gm.rm != null, (C.pl as Player).size]
+	Store.save.cleared = save; Store.settings.toyMode = "sweep"; gm.begin(1)
+	check("작아지는 약 and 돌아오는 약 (the owner's) are yours once 5-2 is cleared, and by that alone: in the other stages, in stage 5's team modes; not in stage 6, where you are one of the peoples",
+		got == {"nothing cleared": [false, false, false, false, 1.0], "up to 5-1": [false, false, false, false, 1.0], "5-2": [true, true, false, false, 1.0], "the zombies'": [true, true, false, false, 1.0], "5's rush": [true, true, true, false, 1.0], "stage 6": [true, false, false, true, 1.0]}, got)
+	var mine := Store.save.duplicate(true); var other: Dictionary = Store.save0(); Store.save = other; var no := Potion.has(); Store.save = mine
+	check("...each of the two modes by itself, with nothing new in the save for it: what they rest on is the stage's own clear", not no and Potion.has() and not Store.save0().keys().any(func(k: String) -> bool: return k.contains("potion") or k.contains("tiny")), [no, Potion.has()])
+
+func _pt_drunk(C: Dictionary) -> void:
+	var gm: Game = C.gm; var pl: Player = C.pl; var g: Guns = C.g; var out := []
+	for blue: bool in [true, false]:
+		var p := _pt_new(C) if blue else _pt_small(C); Snd.keep_log = true; Snd.played.clear(); pl.hp = 640.0; var o := {"sizes": {}, "over": -1.0, "falls": true, "hp": [], "shots": g.shots, "slot": g.cur, "busy": true, "run": 0.0, "step": 0.0, "heard": [], "far": pl.pos, "said": []}; var st := {"t": 0.0, "last": pl.size, "n": 0}
+		g.st().mag = 3; pl.in_f = 1.0; pl.in_run = true; var began := p.press(); g.trigger = true; g.trigger_edge = true
+		_pt_go(C, 5.6, func() -> void:
+			st.t = float(st.t) + 1.0 / 60.0; st.n = int(st.n) + 1; pl.yaw += 2.0 / 60.0   # (round and round: there is not so much open ground straight on)
+			for at: float in [2.35, 3.5, 4.65]: if absf(float(st.t) - at) < 0.005: o.sizes[at] = snappedf(pl.size, 0.001)
+			if (pl.size > float(st.last) + 1e-6) == blue and absf(pl.size - float(st.last)) > 1e-6: o.falls = false
+			st.last = pl.size
+			for k in range((o.heard as Array).size(), Snd.played.size()): (o.heard as Array).push_back([snappedf(st.t, 0.01), Snd.played[k]])
+			if p.on:
+				if not (o.said as Array).has(p.said()): (o.said as Array).push_back(p.said())
+				o.run = maxf(o.run, Vector2(pl.vel.x, pl.vel.z).length())
+				if int(st.n) == 60: pl.hurt(40.0, pl.pos + Vector3(3, 1, 0), "body", true); g.start_reload(); g.switch_slot(1); g.melee_start(); gm.antidotes = 1; gm.cure()
+				if g.reload_t > 0.0 or g.melee_on or gm.inject_on or g.shots != int(o.shots) or g.cur != o.slot: o.busy = false
+			elif float(o.over) < 0.0: o.over = snappedf(st.t, 0.01); o.hp = [pl.hp, pl.max_hp]; g.trigger = false; pl.in_run = false)
+		o.began = began; o.far = snappedf((o.far as Vector3).distance_to(pl.pos), 0.1); var before := g.shots; pl.in_f = 0.0; g.trigger = true; g.trigger_edge = true; _pt_go(C, 0.3); g.trigger = false; o.after = g.shots > before; o.step = p.turned; out.push_back(o)
+	var a: Dictionary = out[0]; var b: Dictionary = out[1]; var names := func(o: Dictionary) -> Array: return (o.heard as Array).map(func(q: Array) -> String: return q[1]).filter(func(n: String) -> bool: return n.begins_with("pot_"))
+	check("a change takes five seconds from the bottle to your gun up again, and your body as many times smaller in each moment as in the one before it: whole till 2.4 s, about a third half way, a tenth from 4.6 s; the gold bottle the same way back",
+		a.began and b.began and absf(a.over - 5.0) < 0.04 and absf(b.over - 5.0) < 0.04 and a.falls and b.falls and a.sizes == {2.35: 1.0, 3.5: 0.316, 4.65: 0.1} and b.sizes == {2.35: 0.1, 3.5: 0.316, 4.65: 1.0}, [a.over, b.over, a.sizes, b.sizes, a.falls, b.falls])
+	check("...with both hands taken: no shot with the trigger held, no reload, no other gun, no blow, no antidote, and your gun again after it; you walk on meanwhile but do not run; a wound does not stop it, and the health it leaves you is what you had less the wound",
+		a.busy and b.busy and a.after and b.after and a.run > 5.0 and a.run < 5.5 and b.run < 5.5 and a.hp == [600.0, 1000.0] and b.hp == [600.0, 1000.0], [a.busy, b.busy, a.after, b.after, a.run, b.run, a.hp, b.hp, a.shots, g.shots])
+	var kinds := ["pot_pop", "pot_gulp", "pot_set", "pot_shrink", "pot_grow"].filter(func(n: String) -> bool: return Snd.takes(n).is_empty())
+	check("...heard as it goes: the cork, three mouthfuls, the bottle put down, the change; and said on the screen from the bottle to the end", kinds.is_empty() and names.call(a) == ["pot_pop", "pot_gulp", "pot_gulp", "pot_gulp", "pot_set", "pot_shrink"] and names.call(b) == ["pot_pop", "pot_gulp", "pot_gulp", "pot_gulp", "pot_set", "pot_grow"]
+		and a.said == ["작아지는 약을 마시는 중", "몸이 작아지는 중", "키가 10분의 1이 되었습니다"] and b.said == ["돌아오는 약을 마시는 중", "몸이 돌아오는 중", "원래 키로 돌아왔습니다"], [kinds, names.call(a), names.call(b), a.said, b.said])
+
+## the owner's: "체력은 변하지 않는다. 피격판정만 작아질 뿐이다": what you can do, whole and small
+func _pt_body(C: Dictionary) -> void:
+	var pl: Player = C.pl; var en: Enemies = C.en; var g: Guns = C.g; var got := []
+	for k: float in [1.0, Potion.TINY]:
+		_pt_new(C); pl.set_size(k); _pt_go(C, 0.05); var o := [snappedf(Player.HEIGHT, 0.001), snappedf(Player.R, 0.001), pl.max_hp, pl.hp]; var from := pl.pos; pl.in_f = 1.0; _pt_go(C, 0.8); o.push_back(snappedf(from.distance_to(pl.pos), 0.01))
+		pl.pos = C.at; pl.in_run = true; from = pl.pos; _pt_go(C, 0.7); o.push_back(snappedf(from.distance_to(pl.pos), 0.01)); pl.in_f = 0.0; pl.in_run = false
+		pl.pos = C.at; pl.vel = Vector3.ZERO; _pt_go(C, 0.2); pl.jump_buf = 0.1; var hi := {"y": 0.0}; _pt_go(C, 1.2, func() -> void: hi.y = maxf(hi.y, pl.pos.y)); o.push_back(snappedf(hi.y, 0.01))
+		# a step as high as your legs take at your full size, and one that is not
+		for h: float in [0.48, 0.62]: _pt_box(C, Vector3(-2, 0, -4.0), Vector3(2, h, -1.0)); pl.pos = C.at; pl.vel = Vector3.ZERO; pl.in_f = 1.0; _pt_go(C, 0.45); pl.in_f = 0.0; o.push_back(absf(pl.pos.y - h) < 0.02); Phys.remove_collider(C.boxes.pop_back())
+		# a shot at a man twenty metres off
+		pl.pos = C.at; pl.vel = Vector3.ZERO; g.switch_to("rifle"); _pt_go(C, 1.2); en.spawn("thug", pl.pos.x, pl.pos.z - 6.5, {"kit": "pistol"}); var e: Enemies.Foe = en.list[-1]; e.pos = pl.pos + Vector3(0, 0, -6.5); e.g.position = e.pos; var hp := e.hp; pl.update(0.0001, C.cam, C.t); g.fire((e.pos + Vector3(0, 1.1, 0) - (C.cam as Camera3D).global_position).normalized()); o.push_back(snappedf(hp - e.hp, 0.1)); en.clear(); got.push_back(o)
+	var a: Array = got[0]; var b: Array = got[1]
+	var like := func(q: Array, h: float, wide: float) -> bool: return is_equal_approx(q[0], h) and is_equal_approx(q[1], wide)
+	check("small you are a tenth as high and as wide, and only that: your health stays the number it was, you walk, run and jump as far as before, get onto a step your legs would take (and not onto a higher one), and your gun does what it did",
+		like.call(a, 1.7, 0.36) and like.call(b, 0.17, 0.036) and a[2] == b[2] and a[3] == b[3] and absf(a[4] - b[4]) < 0.05 and a[4] > 3.0 and absf(a[5] - b[5]) < 0.05 and a[5] > a[4] and absf(a[6] - b[6]) < 0.02 and a[6] > 0.8 and a[7] and b[7] and not a[8] and not b[8] and a[9] == b[9] and a[9] > 0.0, got)
+
+## what comes at you: shots past your head and beside you, at your feet; the blasts; and where they aim now
+func _pt_hit(C: Dictionary) -> void:
+	var pl: Player = C.pl; var pr: Proj = C.pr; var en: Enemies = C.en; var got := {}
+	var shot := func(k: float, up: float, side: float, dt: float) -> float:
+		_pt_new(C); pl.set_size(k); _pt_go(C, 0.05); var o: Vector3 = pl.pos; pl.hp = 1000.0; pr.bullet(o + Vector3(side, up, -5.0), o + Vector3(side, up, 0.0), 110.0, 30.0, 0.0); _pt_go(C, 0.3, Callable(), dt); return 1000.0 - pl.hp
+	for q: Array in [["the chest", 1.3, 0.0], ["the knee", 0.45, 0.0], ["a hand's breadth beside, low", 0.10, 0.15], ["the floor", 0.10, 0.0]]:
+		got[q[0]] = [shot.call(1.0, q[1], q[2], 1.0 / 60.0), shot.call(Potion.TINY, q[1], q[2], 1.0 / 60.0), shot.call(Potion.TINY, q[1], q[2], 1.0 / 15.0)]
+	var head := []   # (a motorcycle helmet takes one blow to the head and is gone: what is the head, whole and small)
+	for q: Array in [[1.0, 1.55], [1.0, 1.2], [Potion.TINY, 0.155], [Potion.TINY, 0.12]]: Store.save.items.helmet = 1; head.append_array([shot.call(q[0], q[1], 0.0, 1.0 / 60.0), int(Store.save.items.helmet)])
+	Store.save.items.helmet = 0
+	check("what a shot can hit is as small as you: one at the chest, the knee or a hand's breadth beside you hits you whole and goes by you small; one that does meet you takes what it took, to the body and to the head, on a slow computer too",
+		got == {"the chest": [30.0, 0.0, 0.0], "the knee": [30.0, 0.0, 0.0], "a hand's breadth beside, low": [30.0, 0.0, 0.0], "the floor": [30.0, 30.0, 30.0]} and head == [0.0, 0, 30.0, 1, 0.0, 0, 30.0, 1], [got, head])
+	var blow := []
+	for k: float in [1.0, Potion.TINY]: _pt_new(C); pl.set_size(k); _pt_go(C, 0.05); pl.hp = 1000.0; pr.blast(pl.pos + Vector3(1.5, 0.9 * k, 0), 4.0, 200.0, false); blow.push_back(roundi(1000.0 - pl.hp))
+	# three gunmen for fifteen seconds, you standing before them: where their shots go, and how many meet you
+	var aims := []
+	for k: float in [1.0, Potion.TINY]:
+		_pt_new(C); pl.set_size(k); seed(77); var hits := {"n": 0, "low": [], "of": 0}
+		for x: float in [-4.0, 0.0, 4.0]: en.spawn("thug", pl.pos.x + x, pl.pos.z - 6.0, {"kit": "pistol"}); var e: Enemies.Foe = en.list[-1]; e.pos = pl.pos + Vector3(x, 0, -6.0); e.alert = true
+		var known := {}
+		for i in 900:
+			var was := pl.hp; pl.hp = 1000.0; pl.invuln = 0.0; pl.pos = C.at; en.update(1.0 / 60.0, i / 60.0); _pt_go(C, 1.0 / 60.0)
+			if pl.hp < 1000.0: hits.n = int(hits.n) + 1
+			for p: Dictionary in pr.list:
+				if p.kind != "bullet" or known.has(p.m): continue
+				known[p.m] = true; hits.of = int(hits.of) + 1; var v: Vector3 = p.vel; var d := Vector2(pl.pos.x - p.src.x, pl.pos.z - p.src.z).length() / maxf(Vector2(v.x, v.z).length(), 0.01); (hits.low as Array).push_back(float(p.src.y) + v.y * d - pl.pos.y)
+		var L: Array = hits.low; L.sort(); aims.push_back([hits.of, snappedf(L[L.size() / 2] if not L.is_empty() else 9.0, 0.01), hits.n]); en.clear()
+	check("a blast beside you reaches you as it did; whoever shoots at you aims at what there is of you now, and far fewer of the shots meet it: three gunmen, fifteen seconds",
+		absf(blow[0] - blow[1]) < 12 and blow[0] > 60 and aims[0][0] > 12 and aims[1][0] > 12 and absf(aims[0][1] - 1.25) < 0.35 and absf(aims[1][1] - 0.125) < 0.2 and aims[1][2] * 2 < aims[0][2], [blow, aims])
+
+func _pt_room(C: Dictionary) -> void:
+	var pl: Player = C.pl; var said: Array = C.said; var o := {}
+	# a shelf over you: refused; begun in the open and walked under it: held, then small again
+	var p := _pt_small(C); _pt_box(C, Vector3(-3, 0.6, -3), Vector3(3, 0.8, 3)); o.under = [p.press(), p.on, said.duplicate()]
+	p = _pt_small(C); _pt_box(C, Vector3(-3, 0.6, -4.4), Vector3(3, 0.8, -1.4)); var ok := p.press(); pl.in_f = 1.0; _pt_go(C, 0.55); pl.in_f = 0.0; said.clear(); var most := {"k": 0.0}; _pt_go(C, 6.5, func() -> void: most.k = maxf(most.k, pl.size)); o.stuck = [ok, p.on, snappedf(pl.size, 0.001), most.k < 0.36, said.size() > 1 and said.any(func(t: String) -> bool: return t.begins_with("공간이 좁아 다시 작아집니다"))]
+	pl.in_f = -1.0; _pt_go(C, 1.0); pl.in_f = 0.0; ok = p.press(); _pt_go(C, 5.2); o.out = [ok, pl.size]
+	# into a corner, against a wall: pushed off it, never into it
+	p = _pt_small(C); _pt_box(C, Vector3(0.05, 0, -3), Vector3(0.5, 3, 3)); _pt_box(C, Vector3(-3, 0, -0.5), Vector3(0.5, 3, -0.05)); ok = p.press(); _pt_go(C, 5.2); var stands := Phys.collide_at(pl.pos.x, pl.pos.y, pl.pos.z, Player.R0, Player.HEIGHT0) == null; o.corner = [ok, pl.size, stands, pl.pos.x < C.at.x + 0.05 - 0.35, pl.pos.z > C.at.z - 0.05 + 0.35]
+	check("growing needs room: under a shelf it is refused with a word of why; begun in the open and walked under one it waits, and lets you be small again; out from under it all is well; in a corner it moves you off the walls and leaves you in none of them",
+		o.under[0] == false and o.under[1] == false and o.under[2].any(func(t: String) -> bool: return t.begins_with("여기는 좁아서 커질 수 없습니다")) and o.stuck == [true, false, 0.1, true, true] and o.out == [true, 1.0] and o.corner == [true, 1.0, true, true, true], o)
+	# through nothing: a board two centimetres thick run at from all sides, at a frame's length and at a slow computer's
+	var through := []
+	for dt: float in [1.0 / 60.0, 1.0 / 20.0]:
+		for yaw: float in [0.0, 0.6, PI / 4.0]:
+			_pt_small(C); _pt_box(C, Vector3(-9, 0, -1.02), Vector3(9, 2, -1.0)); pl.yaw = yaw; pl.in_f = 1.0; pl.in_run = true; _pt_go(C, 1.2, Callable(), dt); pl.in_f = 0.0; pl.in_run = false; through.push_back(snappedf(pl.pos.z - (C.at.z - 1.0), 0.001))
+	check("...and small you go through no wall, however thin, at a run, on a slow computer: you come to stand a body's breadth before it", through.all(func(d: float) -> bool: return d > 0.03 and d < 0.08), through)
+
+func _pt_ends(C: Dictionary) -> void:
+	var gm: Game = C.gm; var pl: Player = C.pl; var o := {}
+	# what keeps you from it
+	var why := {}; var p := _pt_new(C)
+	for q: Array in [["on the way down", func() -> void: pl.chute = true], ["with the battery", func() -> void: pl.carry_mul = 0.7], ["stunned", func() -> void: pl.stun_t = 1.0], ["held", func() -> void: pl.held = true], ["fallen", func() -> void: pl.hp = 0.0], ["the needle", func() -> void: gm.inject_on = true], ["free", func() -> void: pass]]:
+		(q[1] as Callable).call(); why[q[0]] = p.why(); pl.chute = false; pl.carry_mul = 1.0; pl.stun_t = 0.0; pl.held = false; pl.hp = 1000.0; gm.inject_on = false
+	check("not on the way down, with the battery in your arms, stunned, held, fallen or at the needle; each that you can do something about says what", why == {"on the way down": "땅에 내려선 뒤에 마실 수 있습니다", "with the battery": "배터리를 들고서는 마실 수 없습니다", "stunned": "-", "held": "-", "fallen": "-", "the needle": "-", "free": ""}, why)
+	# asked for in the middle of a blow: as soon as the hand is free
+	p = _pt_new(C); (C.g as Guns).melee_start(); var at_once := p.press(); _pt_go(C, 0.45); o.after_blow = [at_once, p.on]
+	# fallen in the middle: as it was, or done, by how far along it is; up again with a coin the size you had
+	for q: Array in [["early", 3.0], ["late", 4.0]]: p = _pt_new(C); p.press(); _pt_go(C, q[1]); p.settle(); o[q[0]] = [snappedf(pl.size, 0.001), p.on, snappedf(Player.HEIGHT, 0.001)]
+	p = _pt_small(C); pl.invuln = 0.0; pl.hurt(5000.0, pl.pos + Vector3(0, 0, -3), "body", true); _pt_go(C, 0.1); var fell := gm.cont_on; gm.revive(); o.coin = [fell, snappedf(pl.size, 0.001), pl.hp]
+	p = _pt_small(C); p.press(); _pt_go(C, 3.0); gm.begin(1); o.next = [pl.size, gm.potion != null and gm.potion != p, gm.potion.on, Player.HEIGHT, Player.R]
+	check("fallen in the middle of a change it is as if you had not drunk, or, past 3.5 s of it, done; up again with a coin you are the size you were, your health whole; the next stage begins at your full size; asked for in the middle of a blow it comes once the hand is free",
+		o.after_blow == [false, true] and o.early == [1.0, false, 1.7] and o.late == [0.1, false, 0.17] and o.coin == [true, 0.1, 1000.0] and o.next == [1.0, true, false, 1.7, 0.36], o)
+
+func _pt_screen(C: Dictionary) -> void:
+	var gm: Game = C.gm; var p := _pt_new(C); var hu := Hud.new(); var hm := HudMain.new(); hm.game = gm; hm.player = C.pl; hm.guns = gm.guns; hm.enemies = C.en; hm.world = C.w; hm.cam = C.cam; hm.loot = gm.loot; hm.proj = gm.proj; hu.m = hm; hm.hud = hu
+	var row := func(touch: bool) -> Array: return hu._items(touch, gm).map(func(q: Array) -> String: return str(q[0])).filter(func(t: String) -> bool: return t.contains("약") or t.contains("변신"))
+	var says := [row.call(false), row.call(true)]
+	p.press(); _pt_go(C, 1.2); says.append_array([row.call(false), row.call(true)]); _pt_go(C, 4.0); says.append_array([row.call(false), row.call(true)])
+	check("the fight's screen says which of the two you have in hand and its key, amber while you are small, and counts a change down; a touch screen's button says so itself", says == [["작아지는 약 · potion"], [], ["변신 중 4초"], [], ["돌아오는 약 · potion"], []], says)
+	var M = load("res://scripts/main.gd"); var bad := []; var n := 0; var cans: float = (load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf") as Font).get_string_size("탄산 캔 12", HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 44.0
+	for q: Array in [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0]], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0]], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0]], [Vector2(915, 572), [0.0, 0.0, 0.0, 0.0]], [Vector2(412, 915), [0.0, 0.0, 0.0, 0.0]], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0]], [Vector2(780, 360), [32.0, 0.0, 24.0, 0.0]], [Vector2(740, 320), [32.0, 0.0, 24.0, 0.0]]]:
+		for throws: bool in [false, true]:
+			for jet: bool in [false, true]:
+				for tower: bool in [false, true]:
+					var s: Vector2 = q[0]; var b: Dictionary = M.touch_buttons_for(s, q[1], jet, false, false, throws, tower, true); var was: Dictionary = M.touch_buttons_for(s, q[1], jet, false, false, throws, tower); var c: Vector2 = b.potion[0]; var r: float = b.potion[1]; n += 1
+					if b.size() != was.size() + 1 or was.keys().any(func(k: String) -> bool: return b[k] != was[k]): bad.push_back([q, throws, jet, tower, "the others moved"])
+					if r * 2.0 < 44.0 or not Rect2(Vector2.ZERO, s).encloses(Rect2(c - Vector2.ONE * r, Vector2.ONE * r * 2.0)): bad.push_back([q, throws, jet, tower, "size or off the screen"])
+					for k: String in was: if c.distance_to(was[k][0]) < r + float(was[k][1]) + 2.0: bad.push_back([s, q[1][0], throws, jet, tower, k, c.distance_to(was[k][0]) - r - float(was[k][1])])
+					var rr: Dictionary = M.touch_rects_for(s, q[1], throws); rr["words"] = Rect2(s * 0.5 + Vector2(-60.0, 40.0), Vector2(120.0, 76.0)); rr["cross"] = Rect2(s * 0.5 - Vector2.ONE * 30.0, Vector2.ONE * 60.0)
+					if throws: rr["cans"] = Rect2(16.0 + q[1][0], s.y / 2.0 + 218.0, cans, 46.0) if s.y > s.x * 1.1 else Rect2((s.x + q[1][0] - q[1][2] - cans) / 2.0, s.y - 62.0, cans, 46.0)   # (stage 5's bedtime: 탄산 캔 12, Main._touch_pills)
+					for k: String in rr: if c.clamp((rr[k] as Rect2).position, (rr[k] as Rect2).end).distance_to(c) < r: bad.push_back([s, q[1][0], throws, jet, tower, k])
+	check("...and that button, 약: 50 across and more, at every size of phone and tablet, clear of all the others (the turret's, the jetpack's way down, stage 5's things to throw), of the arrows, the map, the words under the crosshair and bedtime's cans; none of them moved for it", bad.is_empty() and n == 64, [bad.slice(0, 12), bad.size(), n])
+
+# ---------------- the film once 5-2 is cleared ((다음 버전)) ----------------
+const SF_LINES := ["거인이 쓰러지자, 욕실 벽의 거대한 문이 열렸습니다", "문 너머는 거인의 약 보관소였습니다", "거인은 사실 작아지는 약을 마시고", "작아진 몸으로 장난감 집에 들어가", "그 안에서 지내고, 놀기도 했던 것입니다", "그리고 돌아오는 약을 마시면, 다시 원래의 크기로 돌아왔습니다", "보관소에는 사람 크기에 맞는 약도 있었습니다"]
+const SF_SHOTS := ["door", "enter", "board", "drink", "shrink", "walk", "sofa", "bath", "bricks", "grow", "find", "yours"]
+## the huge door in the bathroom's wall, the giant's medicine store behind it, and what he did with it (scripts/giant/: GiantSecret, GiantDoor,
+## GiantVault, GiantDen; Cut.start_secret): the film told in its order, its bottles at his lips and in the hands, what is heard, the stage as
+## it was however it ends. Alone too ("-- --only=secret"); from the real fight's end, with the game's own keys, it is fight.tscn's "secret"
+func _secret_film() -> void:
+	reset_test_state(); var keep := [Snd.keep_log, Snd.listener, Snd.listener_yaw]
+	var a := _sf_run(1.0 / 30.0); await get_tree().create_timer(0.6).timeout   # (its loop gone quiet, so that the second begins its own)
+	var b := _sf_run(1.0 / 9.0, true)
+	check("5-2 cleared, a film of 50 seconds (the owner's story): the huge door in the bathroom's wall opens, his medicine store, what is on its blackboard; he drinks the blue one, shrinks, goes into the toy house, his sofa, his bath, his bricks; the gold one, and himself again; and the two the size for you. Seven lines tell it, each up long enough to be read, and what they are called comes last",
+		absf(GiantSecret.length() - 50.25) < 0.01 and a.shots == SF_SHOTS and a.lines == SF_LINES and a.hasty == [] and a.tell > 44.6 and a.tell < 44.75 and b.shots == a.shots and b.lines == a.lines, [GiantSecret.length(), a.shots, a.lines, a.hasty, a.tell, b.shots, b.lines])
+	check("it is built in the black before it (eight frames), begins and ends in black, and is black in between only where one place gives way to another",
+		a.built == 8 and b.built == 8 and a.first == 1.0 and a.last > 0.9 and a.dark == b.dark and a.dark == ["door", "board", "drink", "grow", "find", "yours"], [a.built, a.first, a.last, a.dark, b.dark])
+	check("he is himself, then a tenth of it, then himself again (never a moment bigger on his way down, nor smaller on his way up), small all the while he is in the house; his soles never in the ground; no part of him comes to no number",
+		a.size == {"drink": [1.0, 1.0], "shrink": [1.0, 0.1], "walk": [0.1, 0.1], "sofa": [0.1, 0.1], "bath": [0.1, 0.1], "bricks": [0.1, 0.1], "grow": [0.1, 1.0]} and b.size == a.size and a.even and b.even and a.low > -0.6 and a.sound and b.sound, [a.size, b.size, a.even, a.low])
+	check("the flask is at his lips as he swallows (three times), the little bottle too (twice), and stands on the ground once he has put it down; his arms lie along the sofa's back and the bath's rim; the last of his bricks goes from his hand onto the castle as it is heard; the flask and the bottle lie in the 주인공's own hands",
+		a.lips.size() == 5 and a.lips.all(func(d: float) -> bool: return d < 1.0) and a.floor.all(func(d: float) -> bool: return d < 0.01) and a.arms.size() == 4 and a.arms.all(func(d: float) -> bool: return d < 1.2) and a.brick[0] > 1.0 and a.brick[1] < 0.05 and a.hands.all(func(d: float) -> bool: return d < 0.09), [a.lips, a.floor, a.arms, a.brick, a.hands])
+	check("the leaf swings wide after its lever has gone down, and stands open as you go in", a.door[0] == 0.0 and a.door[1] > 0.55 and a.door[2] > 1.5 and absf(a.door[3] - GiantSecret.WIDE) < 0.001, a.door)
+	var all := Array(GiantSecret.heard()); var none := all.filter(func(nm: String) -> bool: return Snd.takes(nm).is_empty()); var plan := {}; var got := [{}, {}]
+	for k: String in GiantSecret.EVENTS: for e: Array in GiantSecret.EVENTS[k]: if e[1] in ["hear", "score"] and e[2] != "step": plan[e[2]] = int(plan.get(e[2], 0)) + 1
+	for i in 2: for nm: String in [a, b][i].heard: if nm != "step" and nm != "vault_air": got[i][nm] = int(got[i].get(nm, 0)) + 1
+	check("what is heard goes with what happens, on a slow computer too: every sound of it is there, each played as often as it is written, and nothing else; feet, and the storage's own hum",
+		none.is_empty() and got[0] == plan and got[1] == plan and a.heard.count("step") > 8 and a.heard.has("vault_air") and b.heard.has("vault_air"), [none, plan, got, a.heard.count("step")])
+	check("it leaves the camera, the picture's settings and both lights as they were, and nothing of itself behind; a phone's giant is his middle mesh",
+		a.back == [] and b.back == [] and a.gone and b.gone and a.least == 0 and b.least == 1, [a.back, b.back, a.gone, b.gone, a.least, b.least])
+	# ---- in the stage itself
+	var w := World.new(); add_child(w); w.build_stage(1); var cam := Camera3D.new(); add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam; pr.player = pl; pr.world = w; pr.enemies = en
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill; gm.begin(19); en.clear()
+	gm.potion_how = func() -> String: return "B 키로"
+	var ct := Cut.new(); add_child(ct); ct.cam = cam; ct.player = pl; ct.game = gm; ct.world = w; ct.enemies = en; ct.fx = fxn; var glass := Control.new(); add_child(glass); ct.build_overlay(glass, ThemeDB.fallback_font, ThemeDB.fallback_font)
+	var room: Dictionary = (w.toy as ToyBathroom).art.drawn; var done := [0]; var end := func() -> void: done[0] += 1
+	var stage := func() -> Array:
+		var e := w.env; var o := [w.group.visible, w.dome.visible, en.visible, lt.visible, pr.visible, RoomArt.map, RoomLight.map, cam.fov, cam.near, cam.far, e.tonemap_exposure, e.tonemap_white, e.ambient_light_energy, e.ambient_light_color, e.adjustment_enabled, e.adjustment_saturation, e.adjustment_contrast, e.fog_enabled, e.background_color]
+		for l: DirectionalLight3D in [w.moon, w.fill]: o.append_array([l.visible, l.light_energy, l.light_color, l.light_specular, l.shadow_enabled, l.global_transform])
+		for k: String in room: var mi: MeshInstance3D = room[k]; o.append_array([mi.visible, mi.transform, mi.material_override, mi.material_overlay])
+		o.push_back(get_children().filter(func(n: Node) -> bool: return n is GiantSecret and not n.is_queued_for_deletion()).size()); return o
+	var go := func(sec: float) -> void: for i in roundi(sec * 30.0): if ct.active(): ct.update(1.0 / 30.0)
+	var was: Array = stage.call(); Snd.keep_log = true
+	ct.start_secret(end); var made = ct.film; ct.skip(); var at_once := [made == null and ct.film == null, done[0], ct.active(), stage.call() == was]
+	ct.start_secret(end); go.call(1.0); var up := [ct.film != null, w.group.visible, en.visible, ct.veil.visible]; ct.press(); go.call(1.3); ct.press(); var early := ct.active(); go.call(2.5); var leaf: MeshInstance3D = room[room.keys().filter(func(k: String) -> bool: return k.begins_with("door|"))[0]]
+	var mid := [ct.active(), ct.say.text == SF_LINES[0], leaf.transform != Transform3D.IDENTITY, stage.call() != was]; ct.press(); var pressed := [early, done[0], ct.active(), ct.film == null, ct.veil.visible, ct.say.visible, stage.call() == was, ct.fade.color.a if ct.fade != null else 1.0]
+	ct.start_secret(end); go.call(20.0); var far := [w.group.visible]; ct.abort(); var left_ := [done[0], ct.active(), ct.film == null, stage.call() == was]
+	check("in the stage: skipped before its first frame nothing of it is built; a press in its first two and a half seconds (you may be shooting still) does not skip it, one after that does; left for the menu nothing more happens; each time the bathroom is as it was: its door shut and in its own paint, its lights, its picture's settings",
+		at_once == [true, 1, false, true] and up == [true, true, false, true] and mid == [true, true, true, true] and pressed == [true, 2, false, true, false, false, true, 1.0] and far == [false] and left_ == [2, false, true, true], [at_once, up, mid, pressed, far, left_])
+	seed(4711); var draw0 := randi(); seed(4711); ct.start_secret(end); var said := []; var card := []; var t0 := Time.get_ticks_msec(); var steps := 0
+	while ct.active() and steps < 1700:
+		ct.update(1.0 / 30.0); steps += 1
+		if ct.film == null: break
+		if ct.say.text != "" and not said.has(ct.say.text): said.push_back(ct.say.text)
+		if ct.cap_title.visible and card.is_empty(): card = [ct.cap_title.text, ct.cap_sub.text]
+	var draw1 := randi(); var ms := (Time.get_ticks_msec() - t0) / maxf(steps, 1)
+	check("watched to its end it says its seven lines in the lower bar, and under the last of it what the two are called and how to drink them; the stage is as it was, and the game's random numbers are not touched",
+		said == SF_LINES and card == ["작아지는 약 · 돌아오는 약", "B 키로 마시면 5초 뒤 키가 10분의 1로 · 다시 마시면 돌아옵니다"] and done[0] == 3 and not ct.active() and stage.call() == was and draw0 == draw1, [said, card, done[0], stage.call() == was, draw0 == draw1, "%d steps, %d ms each" % [steps, ms]])
+	await get_tree().create_timer(0.6).timeout
+	check("the storage's hum fades by itself once the film is over", Snd._hums.all(func(h) -> bool: return not h.p.playing), Snd._hums.map(func(h) -> Array: return [h.name, h.p.playing]))
+	Snd.played.clear(); Snd.keep_log = keep[0]; Snd.listener = keep[1]; Snd.listener_yaw = keep[2]
+	for n: Node in [w, cam, en, pr, fxn, lt, ct, glass]: n.queue_free()
+	reset_test_state()
+## the film run through by itself at a frame's length (no bathroom round it), what was seen and heard of it written down
+func _sf_run(dt: float, phone := false) -> Dictionary:
+	var hold := Node3D.new(); add_child(hold); var cam := Camera3D.new(); hold.add_child(cam); cam.fov = 71.0; var env := Environment.new(); env.tonemap_exposure = 0.77; env.fog_enabled = true; env.background_color = Color.TEAL
+	var sun := DirectionalLight3D.new(); hold.add_child(sun); sun.light_energy = 0.33; var fill := DirectionalLight3D.new(); hold.add_child(fill); fill.visible = false
+	var state := func() -> Array: return [cam.fov, cam.near, cam.far, cam.global_transform, env.tonemap_exposure, env.tonemap_white, env.fog_enabled, env.background_color, env.adjustment_enabled, env.ambient_light_energy, sun.light_energy, sun.global_transform, sun.shadow_enabled, fill.visible, fill.light_energy, fill.light_color]
+	var was: Array = state.call(); var film := GiantSecret.new(); film.phone = phone; hold.add_child(film); Snd.keep_log = true; Snd.played.clear(); film.begin({"cam": cam, "env": env, "sun": sun, "fill": fill, "kind": "man"})
+	var o := {"shots": [], "lines": [], "hasty": [], "tell": -1.0, "built": 0, "first": -1.0, "last": -1.0, "dark": [], "size": {}, "even": true, "low": 99.0, "sound": true, "lips": [], "floor": [], "arms": [], "brick": [], "hands": [], "door": []}
+	var shot := -1; var line := ""; var line_t := 0.0; var k0 := 1.0; var gulps := {}
+	while not film.step(dt):
+		if film.shot < 0: o.built += 1; continue
+		if o.first < 0.0: o.first = film.black
+		var S: Dictionary = film.SHOTS[film.shot]; var nm: String = S.name; var ct := film.ct
+		if film.shot != shot: shot = film.shot; o.shots.push_back(nm)
+		if film.line != line:
+			if line != "" and film.t - line_t < 0.6 + 0.085 * line.length(): o.hasty.push_back([line, film.t - line_t])
+			line = film.line; line_t = film.t
+			if line != "": o.lines.push_back(line)
+		if film.tell and o.tell < 0.0: o.tell = film.t
+		if film.black > 0.5 and (o.dark.is_empty() or o.dark[-1] != nm): o.dark.push_back(nm)
+		o.last = film.black
+		if nm in ["door", "enter"]:
+			if o.door.is_empty(): o.door = [film.door.open, 0.0, 0.0, 0.0]
+			if nm == "door": o.door[1] = maxf(o.door[1], GiantSecret.lever_at(ct)); o.door[2] = film.door.open
+			else: o.door[3] = film.door.open
+		if nm == "find" and ct > 4.0 or nm == "yours": for i in 2: o.hands.push_back(snappedf(film.hero.palm(1 - i).origin.distance_to((film.mine[i] as Node3D).global_position), 0.001))
+		if S.clip == "": continue
+		var P := film.rig.pose.P; var X := film.rig.root.transform; var k := X.basis.get_scale().y
+		for v: Vector3 in P: if not v.is_finite(): o.sound = false
+		if not o.size.has(nm): o.size[nm] = [snappedf(k, 0.001), 0.0]; k0 = k
+		o.size[nm][1] = snappedf(k, 0.001)
+		if (nm == "shrink" and k > k0 + 1e-6) or (nm == "grow" and k < k0 - 1e-6): o.even = false
+		k0 = k
+		if S.clip in ["drink", "walk", "grow"]: o.low = minf(o.low, minf(P[GiantBones.B_TOEL].y, P[GiantBones.B_TOER].y) - (GiantBones.REST[GiantBones.B_TOEL] as Vector3).y)
+		for q: Array in [["drink", 2.10], ["drink", 2.48], ["drink", 2.86], ["grow", 1.12], ["grow", 1.46]]:
+			if S.clip != q[0] or ct < q[1] or gulps.has(q): continue
+			gulps[q] = true; var flask: bool = q[0] == "drink"; var mouth: Vector3 = (film.flask if flask else film.bottle).global_transform * Vector3(0, PotionArt.TOP if flask else PotionArt.G_TOP, 0); o.lips.push_back(snappedf((X.affine_inverse() * mouth).distance_to(film.lips()), 0.01))
+		if nm == "shrink" and ct > 4.3: o.floor.push_back(absf(film.flask.global_position.y - PotionArt.FOOT * GiantSecret.BLUE_K))
+		if nm in ["sofa", "bath"] and ct > 0.9 and o.arms.size() < (2 if nm == "sofa" else 4):
+			for h: String in ["hand_l", "hand_r"]: o.arms.push_back(snappedf(P[GiantBones.B_HANDL if h == "hand_l" else GiantBones.B_HANDR].distance_to(GiantSecret.CLIPS[nm][h][0][1].w), 0.01))
+		if nm == "bricks":
+			var off: float = film.den.last.position.distance_to(GiantDen.block_at(GiantRoom.CASTLE.size() - 1))
+			if o.brick.is_empty(): o.brick = [off, 99.0]
+			if ct >= 2.70: o.brick[1] = minf(o.brick[1], off)
+	o.heard = Snd.played.duplicate(); Snd.played.clear(); Snd.keep_log = false; o.least = film.rig.least; film.end(); var now: Array = state.call(); o.back = range(was.size()).filter(func(i: int) -> bool: return now[i] != was[i]); o.gone = film.is_queued_for_deletion()
+	hold.queue_free(); return o

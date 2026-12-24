@@ -671,8 +671,9 @@ static func touch_buttons_for(s: Vector2, ins: Array, jet: bool, realm := false,
 		else: b.merge({"snap": [at.call(198, 170, 54), 27.0, "콩알탄"], "soda": [at.call(198, 100, 54), 27.0, "캔폭탄"], "chalk": [at.call(198, 30, 54), 27.0, "지우개"]})
 	if turret:   # 거대 룬 포탑, once yours (1.102.0, HeroTower): at the top of the next column, where stage 6 has the ultimate; clear of the jetpack's way down under it
 		b["turret"] = [at.call(244 if throws else 180, 160, 50), 25.0, "포탑"] if short else [at.call(268 if throws else 198, 170, 54), 27.0, "포탑"]
-	if potion:   # 작아지는 약 and 돌아오는 약, once yours ((다음 버전), Potion): at the foot of the same column, under the jetpack's way down
-		b["potion"] = [at.call(236 if throws else 180, 28, 50), 25.0, "약"] if short else [at.call(268 if throws else 198, 30, 54), 27.0, "약"]
+	if potion:   # 작아지는 약 and 돌아오는 약, once yours ((다음 버전), Potion): at the foot of the same column, under the jetpack's way down (stage 5: lower and a little smaller, clear of the words under the crosshair and of bedtime's cans)
+		if throws: b["potion"] = [at.call(232, 12, 50) if short else at.call(256, 14, 50), 25.0, "약"]
+		else: b["potion"] = [at.call(180, 28, 50), 25.0, "약"] if short else [at.call(198, 30, 54), 27.0, "약"]
 	return b
 
 ## the pill buttons low in the middle: the antidote (while infected or poisoned), getting on or the hall's key, getting off.
@@ -782,7 +783,7 @@ func _potion_face(c: Vector2, r: float) -> void:
 	if p.on:
 		touch_ui.draw_arc(c, r - 3.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(p.t / Potion.T, 0.0, 1.0), 40, col, 3.0)
 		_two_line(c, r, "%d초" % ceili(Potion.T - p.t), "작아짐" if blue else "커짐", col, 13); return
-	PotionArt.icon(touch_ui, c + Vector2(0, -6), 15.0, blue); _tlabel(c + Vector2(-r, 17), "작아지기" if blue else "돌아오기", r * 2.0, 10)
+	PotionArt.icon(touch_ui, c + Vector2(0, -6), 15.0, blue); _tlabel(c + Vector2(-r, 18), "작아지기" if blue else "돌아오기", r * 2.0, 11)
 ## the reload button's face: the rounds in reserve over its name (∞: the pistol's never run out); reloading, an arc goes round as
 ## the reload does; the magazine nearly empty with rounds to put in, an amber ring asks for it
 func _reload_face(c: Vector2, r: float, name: String) -> void:
@@ -989,6 +990,8 @@ func _card_cut(title: String, col: Color, at: Vector3, h: float) -> void:
 func _on_result(kind: String) -> void:
 	if kind == "clear" and state == "playing" and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null:   # out by helicopter (the lab's door, the ship's airlock), then the result
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_outro(func() -> void: _show_result("clear")); return
+	if kind == "clear" and state == "playing" and world.toy is ToyBathroom and game.tm == null:   # (5-2: his storage of medicines found, (다음 버전))
+		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_secret(func() -> void: _show_result("clear")); return
 	_show_result(kind)
 
 ## you have fallen (not in a team mode): as the browser game's, the fight stops there and then (no one walks or shoots, no

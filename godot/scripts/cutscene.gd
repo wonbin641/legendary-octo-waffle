@@ -8,7 +8,8 @@ extends Node3D
 ## wall slides open on the passage to the main hall (1.37.0); 4-3 leaves by the airlock, which shuts behind you. At the ship's two
 ## sealed doors, a second and a half inside before the door locks behind you. Stage 6: 6-A and 6-B (alone) open with a look
 ## over the place, and their lords show their names as they wake. 5-2 opens with the film of the giant of lightning (1.102.0,
-## GiantFilm). Space, Esc, Enter, E, a click or a tap skips; skipped or not, it ends in the same state.
+## GiantFilm), and ends with that of his storage of medicines ((다음 버전), GiantSecret). Space, Esc, Enter, E, a click or a tap skips;
+## skipped or not, it ends in the same state.
 
 const OLIVE := "4a5236"; const DARK := "2a2d31"; const GLASS := "1d3448"; const STRIPE := "d6a12e"; const FLOOR := "3a3d38"
 
@@ -22,8 +23,8 @@ var fig: Node3D; var arm_l: Node3D; var arm_r: Node3D
 var overlay: Control; var cap: VBoxContainer; var cap_title: Label; var cap_sub: Label; var skip_lbl: Label; var card: Label; var fade: ColorRect
 var fade_to := 0.0
 var cap_t := 0.0; var card_t := 0.0
-# the film (5-2's): itself while it is on; over its picture, under the bars, its own black and its flashes; and what is said, in the lower bar
-var film: GiantFilm; var veil: ColorRect; var say: Label
+# the film (5-2's two: GiantFilm, GiantSecret): itself while it is on; over its picture, under the bars, its own black and its flashes; and what is said, in the lower bar
+var film; var veil: ColorRect; var say: Label
 var say_t := 0.0
 
 func active() -> bool: return not C.is_empty()
@@ -500,23 +501,35 @@ func _look_from(from: Vector3, to: Vector3) -> void:
 ## (the tests') builds nothing. What it says stands in the lower bar for as long as it takes to read; his name as he roars at you
 const GIANT_NAME := "전격의 거인"; const GIANT_COL := Color("bfe4ff")
 func start_giant(on_done: Callable) -> void:
-	C = {"kind": "giant", "t": 0.0, "dur": GiantFilm.length(), "done": on_done, "hid": []}
+	_film_on("giant", GiantFilm.length(), on_done)
+## (the owner's, (다음 버전)) 5-2 cleared: the huge door in the bathroom's wall opens on his storage of medicines (GiantSecret), in the
+## bathroom itself; the two medicines that are yours from then on have their names and how to drink them under the last of it
+const MINE := "작아지는 약 · 돌아오는 약"
+func start_secret(on_done: Callable) -> void:
+	_film_on("secret", GiantSecret.length(), on_done)
+func mine_how() -> String: return "%s 마시면 5초 뒤 키가 10분의 1로 · 다시 마시면 돌아옵니다" % str(game.potion_how.call())
+func _film_on(k: String, dur: float, on_done: Callable) -> void:
+	C = {"kind": k, "t": 0.0, "dur": dur, "done": on_done, "hid": []}
 	heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
 	_show("", ""); set_fade(0.0, 0.0); say_t = 99.0
 	if veil != null: veil.color = Color.BLACK; veil.visible = true; say.text = ""; say.visible = true
 
 func _giant(dt: float) -> void:
+	var after := kind() == "secret"
 	if film == null:
 		for n: Node3D in [world.group, world.dome, enemies, game.loot, game.proj]:
-			if n != null and n.visible: n.visible = false; (C.hid as Array).push_back(n)
-		film = GiantFilm.new(); film.phone = touch; film.flash_k = 0.4 if bool(Store.settings.get("flashLess", false)) else 1.0; film.shake_k = player.shake_k * player.calm_k
-		get_parent().add_child(film); film.begin(cam, world.env, world.moon, world.fill)   # (beside this, not under it: what is under it casts the moon's shadow its own way, World._flush_fresh)
-	var over := film.step(dt)
+			if n != null and n.visible and not (after and n == world.group): n.visible = false; (C.hid as Array).push_back(n)
+		film = GiantSecret.new() if after else GiantFilm.new(); film.phone = touch; film.flash_k = 0.4 if bool(Store.settings.get("flashLess", false)) else 1.0; film.shake_k = player.shake_k * player.calm_k
+		get_parent().add_child(film)
+		if after: film.begin({"cam": cam, "env": world.env, "sun": world.moon, "fill": world.fill, "room": world.group, "drawn": world.toy.art.drawn if world.toy is ToyBathroom else {}, "kind": str(Store.settings.get("hero", "man"))})
+		else: film.begin(cam, world.env, world.moon, world.fill)   # (beside this, not under it: what is under it casts the moon's shadow its own way, World._flush_fresh)
+	var over: bool = film.step(dt)
 	if veil != null:
 		veil.color = Color(0, 0, 0, film.black) if film.black > 0.0 else Color(1.0, 0.97, 0.90, film.white)
 		if film.line != str(C.get("line", "")): C.line = film.line; say_t = 0.0; if film.line != "": say.text = film.line; C.long = say_long(film.line)
 		say_t += dt; var on := clampf(say_t / 0.35, 0.0, 1.0) * clampf((float(C.get("long", 0.0)) - say_t) / 0.35, 0.0, 1.0)
 		say.modulate.a = on if film.line != "" else maxf(say.modulate.a - dt / 0.15, 0.0)
+		if after and film.tell and not cap_title.visible: _show(MINE, mine_how())
 		if film.card and not card.visible: card.text = GIANT_NAME; card.add_theme_color_override("font_color", GIANT_COL); card.visible = true; card_t = 0.0
 	if over: finish()
 ## how long a line stands: long enough to be read twice over by most
@@ -530,7 +543,7 @@ func end_film() -> void:
 ## a press while a scene is on: it is skipped. (The film's first moments, black while it is built, take none: the press that sent you out,
 ## made twice, would skip it unseen)
 func press() -> void:
-	if kind() == "giant" and float(C.t) < 0.7: return
+	if (kind() == "giant" and float(C.t) < 0.7) or (kind() == "secret" and float(C.t) < 2.5): return   # (his last seconds: you may be shooting still)
 	skip()
 
 # ---------------- every frame, and the end ----------------
@@ -549,7 +562,7 @@ func update(dt: float) -> void:
 		"leftdoor": _left_door(dt, t)
 		"tour": _tour(dt, t)
 		"card": _card(dt, t)
-		"giant": _giant(dt)
+		"giant", "secret": _giant(dt)
 		"in": _heli_in(dt, t)
 		"out": _heli_out(dt, t)
 	if not C.is_empty() and (C.kind == "in" or C.kind == "out"): _wash(dt)
@@ -633,6 +646,7 @@ func finish() -> void:
 		var be: Enemies.Foe = C.e
 		if be != null and is_instance_valid(be.bar): be.bar.visible = bool(C.get("bar", false)) and be.alive
 	if k == "giant": end_film(); set_fade(1.0, 0.0)   # (from black into the bathroom)
+	if k == "secret": end_film(); set_fade(1.0, 1.0)   # (black: the result sheet comes up over it, as after the helicopter)
 	C = {}; heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
 	if overlay != null: overlay.visible = false; card.visible = false
 	Snd.loop("rotor", 0.0)

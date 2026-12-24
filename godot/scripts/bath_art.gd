@@ -1273,24 +1273,26 @@ func bath_mat(x0: float, z0: float, x1: float, z1: float) -> void:
 	_plate(k("towel"), c, (x1 - x0) * 0.5 - 1.0, (z1 - z0) * 0.5 - 1.0, 0.5, 0.2, 0.24, col.lightened(0.12), 0.04)
 
 ## the door in the south wall, x0..x1 and up to h (shut): its painted jambs and head, its four-panelled leaf, its casing, its
-## lever and the lock's turn, its hinges, a robe on its hook
+## lever and the lock's turn, its hinges, a robe on its hook. The leaf with all that is on it is drawn by itself (region "door"),
+## and so is the dark behind it ("doordark"): once the giant is beaten the film swings it open (GiantSecret, (다음 버전))
+const DOOR_Z := HALF + 0.6           # the leaf's near face
 func door(x0: float, x1: float, h: float) -> void:
 	if not live(): return
-	var kp := k("paint"); var D := 1.4; var lz := HALF + 0.6
+	var kp := k("paint"); var D := 1.4; var lz := DOOR_Z; var here := region
 	_rect(kp, 0, x0, HALF, HALF + D, 0.0, h, 1.0, TRIM_C.darkened(0.12)); _rect(kp, 0, x1, HALF, HALF + D, 0.0, h, -1.0, TRIM_C.darkened(0.12))
 	kp.quad(Vector3(x0, h, HALF), Vector3(x1, h, HALF), Vector3(x1, h, HALF + D), Vector3(x0, h, HALF + D), Vector3.DOWN, TRIM_C.darkened(0.18))
-	var ks := k("satin"); var L := TRIM_C.darkened(0.03)
-	ks.box(Vector3(x0 + 0.1, 0.15, lz), Vector3(x1 - 0.1, h - 0.1, lz + 0.45), L.darkened(0.04), 0, 0.05)
 	k("marble").box(Vector3(x0, 0.0, HALF - 0.3), Vector3(x1, 0.1, HALF + D), Color(1, 1, 1), 0, 0.03)   # (its threshold)
-	k("metal").quad(Vector3(x0, 0.0, HALF + D), Vector3(x1, 0.0, HALF + D), Vector3(x1, h, HALF + D), Vector3(x0, h, HALF + D), Vector3.FORWARD, Color("2c2a27"))   # (behind it: dark)
-	for b: Array in [[x0 + 0.1, x0 + 2.1, 0.15, h - 0.1], [x1 - 2.1, x1 - 0.1, 0.15, h - 0.1], [x0 + 2.1, x1 - 2.1, h - 2.1, h - 0.1], [x0 + 2.1, x1 - 2.1, 14.6, 16.6], [x0 + 2.1, x1 - 2.1, 0.15, 3.4], [-1.0, 1.0, 3.4, 14.6], [-1.0, 1.0, 16.6, h - 2.1]]:
-		ks.box(Vector3(b[0], b[2], lz - 0.12), Vector3(b[1], b[3], lz), L, 0, 0.05)
 	for b: Array in [[x0 - 1.5, x0, 0.0, h + 1.5], [x1, x1 + 1.5, 0.0, h + 1.5], [x0, x1, h, h + 1.5]]:
 		kp.box(Vector3(b[0], b[2], HALF - 0.25), Vector3(b[1], b[3], HALF), TRIM_C, 0, 0.08)
+	region = "doordark"; k("metal").quad(Vector3(x0, 0.0, HALF + D), Vector3(x1, 0.0, HALF + D), Vector3(x1, h, HALF + D), Vector3(x0, h, HALF + D), Vector3.FORWARD, Color("2c2a27"))   # (behind it: dark)
+	region = "door"; var ks := k("satin"); var L := TRIM_C.darkened(0.03)
+	ks.box(Vector3(x0 + 0.1, 0.15, lz), Vector3(x1 - 0.1, h - 0.1, lz + 0.45), L.darkened(0.04), 0, 0.05)
+	for b: Array in [[x0 + 0.1, x0 + 2.1, 0.15, h - 0.1], [x1 - 2.1, x1 - 0.1, 0.15, h - 0.1], [x0 + 2.1, x1 - 2.1, h - 2.1, h - 0.1], [x0 + 2.1, x1 - 2.1, 14.6, 16.6], [x0 + 2.1, x1 - 2.1, 0.15, 3.4], [-1.0, 1.0, 3.4, 14.6], [-1.0, 1.0, 16.6, h - 2.1]]:
+		ks.box(Vector3(b[0], b[2], lz - 0.12), Vector3(b[1], b[3], lz), L, 0, 0.05)
 	var kc := k("chrome"); var hx := x1 - 1.1
 	for y: float in [15.5, 17.6]:
 		_olathe("chrome", Vector3(hx, y, lz - 0.12), Vector3.FORWARD, PackedVector2Array([Vector2(0.5, 0.0), Vector2(0.5, 0.1), Vector2(0.3, 0.18), Vector2(0.2, 0.45), Vector2(0.0, 0.47)]), CHROME, 16)
-	beam(Vector3(hx + 0.2, 15.5, lz - 0.55), Vector3(hx - 2.2, 15.4, lz - 0.62), 0.28, 0.3, CHROME, "chrome")
+	region = "lever"; beam(Vector3(hx + 0.2, 15.5, lz - 0.55), Vector3(hx - 2.2, 15.4, lz - 0.62), 0.28, 0.3, CHROME, "chrome"); region = "door"   # (by itself too: it is pressed down)
 	kc.box(Vector3(hx - 0.07, 17.4, lz - 0.75), Vector3(hx + 0.07, 17.8, lz - 0.5), CHROME, 0, 0.03)
 	for y: float in [4.0, 16.0, 28.0]:
 		kc.cyl(Vector3(x0 + 0.12, y - 0.8, lz - 0.05), 0.2, 0.2, 1.6, CHROME.darkened(0.1), 10, true, true)
@@ -1308,6 +1310,7 @@ func door(x0: float, x1: float, h: float) -> void:
 	k("towel").grid(rows, func(r: int, _c: int) -> Color: return rc.darkened(0.14) if r == 7 else rc, [], true)
 	for s: float in [-1.0, 1.0]:
 		k("towel").tube(_curve([Vector3(0.6 * s, 18.6, lz - 1.0), Vector3(0.9 * s, 17.4, lz - 0.95), Vector3(0.8 * s, 15.6, lz - 0.85), Vector3(1.0 * s, 14.0 + 0.6 * s, lz - 0.8)], 3), 0.2, rc.darkened(0.1), 8, true)
+	region = here
 
 # ---------------- the two lines ----------------
 ## the shower's hose: from the mixer's outlet up the cupboard's face (behind the towel rail), over its edge, round the post on

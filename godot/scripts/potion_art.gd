@@ -73,6 +73,9 @@ void fragment() {
 		float f = float(i); vec3 p = (lp - v * (0.06 + 0.26 * f)) * (3.6 + 1.5 * f) + own * 17.0; vec3 id = floor(p); vec3 q = hash3(id + f * 7.0); float d = length(fract(p) - 0.5 - (q - 0.5) * 0.56);
 		st += (1.0 - smoothstep(0.015, 0.13, d)) * step(0.42, q.z) * (0.45 + 0.55 * sin(clock * (1.5 + 5.0 * q.x) + q.y * 40.0)) * (1.0 - 0.17 * f);
 	}
+#ifdef MANY
+	st *= 1.0 - smoothstep(20.0, 70.0, -VERTEX.z); c *= 1.28;   // (far down the shelves they would only flicker)
+#endif
 	c += high * st * 1.25;
 	if (!FRONT_FACING) c = mix(mix(mid, high, 0.30), c, 0.35);   // (its top, seen into)
 	c += high * (1.0 - smoothstep(0.0, 0.045 * unit, -h)) * 0.35;
