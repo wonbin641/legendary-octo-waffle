@@ -146,7 +146,8 @@ func update(dt: float) -> void:
 		if feed[i][2] > 2.85: feed.remove_at(i)
 	if banner_t > 0.0: banner_t -= dt
 	banner_age += dt; in_t += dt
-	banner_a = move_toward(banner_a, 1.0 if banner_t > banner_out else 0.0, dt / banner_out)
+	var sick: bool = m != null and m.game != null and (m.game.infected or m.game.poison_t > 0.0)   # (the antidote's countdown stands where a banner's big letters do, and is the one to read: the banner steps aside while it runs, (다음 버전))
+	banner_a = move_toward(banner_a, 1.0 if banner_t > banner_out and not sick else 0.0, dt / (minf(0.12, banner_out) if sick else banner_out))
 	if m != null and m.game != null:   # the kill track: a cell as it fills flashes (1.71.0)
 		var el := waves(); var kf := clampf(float(m.game.kills + m.game.calm) / maxf(1.0, float(m.game.goal)), 0.0, 1.0) if el == null else el.done(); var full := int(floorf(kf * 10.0 + 1e-4))
 		if full > seg_n: seg_t = SEG_FLASH
@@ -295,14 +296,20 @@ func draw(ci) -> void:
 		if g.tm != null and (pl.out or stt == "움직이지 마세요!"): toy.words(ci, stt, c.x, s.y * 0.36, int(clampf(s.x * 0.05, 24, 40)), ToyKit.RED if stt == "움직이지 마세요!" else ToyKit.INK)
 		else: toy.words(ci, stt, c.x, status_y(s, touch), int(clampf(s.x * 0.036, 15, 20)), ToyKit.INK)
 	elif stt != "":
-		if pl.stun_t > 0.0: _t(ci, f_title, stt, c.x, s.y * 0.23, int(clampf(s.x * 0.08, 30, 52)), Color.WHITE, "center")
+		var sy := maxf(s.y * 0.23, top_y + 4.0) if touch else s.y * 0.23   # (a phone's box at the top with a row under it, 2-1's and 2-N's, comes down past it: under that, (다음 버전))
+		if pl.stun_t > 0.0: _t(ci, f_title, stt, c.x, sy, int(clampf(s.x * 0.08, 30, 52)), Color.WHITE, "center")
 		elif g.tm != null and (pl.out or stt == "움직이지 마세요!"): _t(ci, f_title, stt, c.x, s.y * 0.36, int(clampf(s.x * 0.05, 24, 40)), ALARM if stt == "움직이지 마세요!" else INK, "center")
-		else: _t(ci, f_bold, stt, c.x, s.y * 0.23, int(clampf(s.x * 0.036, 15, 20)), Color("b9f5a8"), "center")
+		else: _t(ci, f_bold, stt, c.x, sy, int(clampf(s.x * 0.036, 15, 20)), Color("b9f5a8"), "center")
 	if inf or poi:
 		var what := "감염 + 중독" if (inf and poi) else ("감염됨" if inf else "중독됨"); var pulse := 1.0 + 0.06 * (0.5 + 0.5 * sin(t * PI * 2.0))
 		var msg := (what + (" · 해독약 버튼을 누르세요" if touch else " · F 키로 해독약 사용")) if g.antidotes > 0 else what + " · 해독약이 없습니다! 상자를 부수세요"
-		var bfs := int(clampf(s.x * 0.12, 48, 84) * pulse)
-		_t(ci, f_title, "%.1f" % maxf(0.0, T), c.x, s.y * 0.30, bfs, Color("9be88f"), "center"); _t(ci, f_mono, msg, c.x, s.y * 0.30 + bfs * 1.1, 13, Color("d9f5d2"), "center")
+		var left := "%.1f" % maxf(0.0, T); var pill: Rect2 = m.anti_pill(g.inject_on) if touch and s.x >= s.y else Rect2()
+		if pill.size.x > 0.0:   # (a phone on its side, (다음 버전): in the middle, as on a computer, they lay over the crosshair and under the antidote's pill; the seconds stand beside the pill now, what it is right under it)
+			var ps := int(46.0 * pulse); _t(ci, f_title, left, pill.position.x - 10.0, pill.get_center().y - ps * 0.79, ps, Color("9be88f"), "right")
+			if ht == "" or absf(pill.end.y + 5.0 - c.y - 58.0) > 15.0: _t(ci, f_mono, msg, pill.get_center().x, pill.end.y + 5.0, 13, Color("d9f5d2"), "center")   # (a hint said there goes first)
+		else:
+			var bfs := int(clampf(s.x * 0.12, 48, 84) * pulse)
+			_t(ci, f_title, left, c.x, s.y * 0.30, bfs, Color("9be88f"), "center"); _t(ci, f_mono, msg, c.x, s.y * 0.30 + bfs * 1.1, 13, Color("d9f5d2"), "center")
 	if g.burn_t > 0.0:   # (6-B) what burns on you, and how long it has left
 		_t(ci, f_bold, "화상 %.1f초 · 냉각 수조를 지나면 꺼집니다" % g.burn_t, c.x, c.y + 78, 13, Color("ffb070"), "center")
 	if g.rm == null: heat_bar(ci, s, touch, guns, t)   # (the machine gun's heat: the toy room's rubber-band gatling's too)
@@ -515,19 +522,19 @@ func _giant_rows(ci, x: float, y: float, w: float, C: Colossus, touch: bool) -> 
 	return y
 
 ## 2-1 (1.102.0): how it stands at the wall, on a plate under the box and as wide (the field behind it is busy): how many have got
-## in, of how many that bring the wall down, and how high they stand against it all along. Two rows on a computer. On a phone one:
+## in (in 2-N of how many that bring the wall down), and how high they stand against it all along. Two rows on a computer. On a phone one:
 ## two would have brought the banners down over the crosshair, and a low phone's one gives way to a banner while it is up (a: how
 ## much of the plate is seen; the banner has its place from the first)
 func _wall_rows(ci, x: float, y: float, w: float, hd: Horde, touch: bool, a: float) -> float:
 	if a <= 0.0: return y
-	var fm: Font = m.f_mono; var k := hd.inside(); var soon := k >= hd.limit / 2; var hot := Color(ALARM if soon else SODIUM, a); var lx := x + 9.0; var gt: Gates = hd.wall.gates; var h := 26.0 if touch else (62.0 if gt == null else 82.0)
+	var fm: Font = m.f_mono; var k := hd.inside(); var soon: bool = k >= (hd.limit / 2 if hd.limit > 0 else int(Horde.ALARM[0])); var said := ("%d/%d" if touch else "%d / %d") % [k, hd.limit] if hd.limit > 0 else str(k); var hot := Color(ALARM if soon else SODIUM, a); var lx := x + 9.0; var gt: Gates = hd.wall.gates; var h := 26.0 if touch else (62.0 if gt == null else 82.0)
 	var fs := int((16 if touch else 18) * (1.0 + (0.06 * (0.5 + 0.5 * sin(m.time * PI / 0.35)) if soon else 0.0))); wall_x = x
 	_panel(ci, Rect2(x, y, w, h), Color(NIGHT, 0.88 * a) if touch else Color(PANEL, PANEL.a * a), Color(LINE, LINE.a * a))
 	if touch:
-		lx += _t(ci, fm, "벽 안", lx, y + 7, 11, Color(SODIUM, a), "left", false) + 7.0; _t(ci, fm, "%d/%d" % [k, hd.limit], lx, y + 2, fs, hot, "left", false); lx += _w(fm, "00/00", 16) + 11.0
+		lx += _t(ci, fm, "벽 안", lx, y + 7, 11, Color(SODIUM, a), "left", false) + 7.0; _t(ci, fm, said, lx, y + 2, fs, hot, "left", false); lx += _w(fm, "00/00" if hd.limit > 0 else "00", 16) + 11.0
 		lx += _t(ci, fm, "벽 앞", lx, y + 7, 11, Color(STEEL, a), "left", false) + 7.0; _heaped(ci, Rect2(lx, y + 4.0, x + w - 9.0 - lx, 14.0), hd, a)
 	else:
-		lx += _t(ci, fm, "벽 안", lx, y + 9, 10, Color(SODIUM, a), "left", false) + 8.0; lx += _t(ci, m.f_bold, "좀비", lx, y + 5, 13, Color(INK, a), "left", false) + 8.0; _t(ci, fm, "%d / %d" % [k, hd.limit], lx, y + 2, fs, hot, "left", false)
+		lx += _t(ci, fm, "벽 안", lx, y + 9, 10, Color(SODIUM, a), "left", false) + 8.0; lx += _t(ci, m.f_bold, "좀비", lx, y + 5, 13, Color(INK, a), "left", false) + 8.0; _t(ci, fm, said, lx, y + 2, fs, hot, "left", false)
 		lx = x + 9.0; lx += _t(ci, fm, "벽 앞 높이", lx, y + 34, 10, Color(STEEL, a), "left", false) + 8.0; _heaped(ci, Rect2(lx, y + 31.0, x + w - 9.0 - lx, 20.0), hd, a)
 		if gt != null: _gate_row(ci, x + 9.0, y + 62.0, w - 18.0, gt, a)
 	return y + h if a >= 1.0 else y

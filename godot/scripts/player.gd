@@ -114,6 +114,7 @@ var on_toss_land: Callable = Callable()
 var rider = null         # Animals: the animal you may be sitting on
 var stun_t := 0.0       # knocked out by a charge: no moving, the view swims
 var no_hp := false      # the zombie village has no health at all: only bites and poison finish you, on a timer
+var undead := false     # in one of the zombies' stages (Store.undead): 룬 갑주 is as good as not worn (ward_max, immune)
 var since_hurt := 0.0
 var on_hurt: Callable = Callable()
 var realm_hurt: Callable = Callable()   # (stage 6 on your own: a blow of the stage's on you, for your fighter: ModeLone)
@@ -185,14 +186,15 @@ func slip(from: Vector3) -> bool:
 ## what stage 6 finished as the dwarf leaves the 주인공 (Law.REWARD). ward: a shield of 200 once nothing has struck them for five
 ## seconds; what strikes them (whatever would take their health, a fall and flames as well) is taken by it first, before the
 ## helmet and the vest, what it cannot hold goes on to them, and the five seconds start again with every blow, held or not. A
-## slipped attack is no blow. A stage begins without it, five seconds before the first. None in stage 2, where there is no
-## health to spare. immune: what takes hold of a body does not take hold of theirs: a stun, a fire, a bleeding wound, a bite's
-## infection, a poison, a fright, tacks and ice underfoot, a bubble, a light in the eyes, pepper up the nose. The blow itself
-## still hurts. Neither for one of stage 6's peoples
+## slipped attack is no blow. A stage begins without it, five seconds before the first. immune: what takes hold of a body does
+## not take hold of theirs: a stun, a fire, a bleeding wound, a fright, tacks and ice underfoot, a bubble, a light in the eyes,
+## pepper up the nose. The blow itself still hurts. Neither for one of stage 6's peoples, nor in the zombies' stages ((다음 버전),
+## the owner's: "드워프도 감염과 중독을 막지 못해. 좀비스테이지에서는 패시브가 없는것과 똑같아"): there a bite infects them, a dash
+## poisons and stuns them, and no shield comes, as if they had never finished as the dwarf
 var ward := 0.0; var ward_t := 0.0   # what is left of it; how long since the last blow
 var on_ward: Callable = Callable()   # (what: "up" it is there again, "hit" it held a blow, "gone" broken by one; from): seen and heard (Main)
-func ward_max() -> float: return 0.0 if realm or no_hp else Law.ward()
-func immune() -> bool: return not realm and Law.immune()
+func ward_max() -> float: return 0.0 if realm else Law.ward(undead)
+func immune() -> bool: return not realm and Law.immune(undead)
 ## something of theirs would take hold of you now (what: its name, for the word on the screen): true when it does not
 var on_resist: Callable = Callable()   # (what): Main
 func resists(what: String) -> bool:

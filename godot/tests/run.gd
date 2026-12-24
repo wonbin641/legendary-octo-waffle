@@ -36,7 +36,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "endless"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "endless", "undead"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -139,7 +139,9 @@ class HudMain:
 	var f_title: Font; var f_body: Font; var f_bold: Font; var f_mono: Font
 	func key_hint() -> String: return ""
 	func press_by(what: String) -> String: return {"turret": "X 키로"}.get(what, what)   # (Main.press_by's words on a keyboard)
-	func _touch_rects() -> Dictionary: return load("res://scripts/main.gd").touch_rects_for(Vector2(915, 412), safe_in)   # (a phone's)
+	var page := Vector2(915, 412)   # (a phone's)
+	func _touch_rects() -> Dictionary: return load("res://scripts/main.gd").touch_rects_for(page, safe_in)
+	func anti_pill(held := false) -> Rect2: return load("res://scripts/main.gd").anti_pill_for(page, safe_in, f_bold.get_string_size("해독약 사용 (2)" if game.antidotes > 0 or held else "해독약 없음", HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x)
 	func get_process_delta_time() -> float: return 1.0 / 60.0
 
 ## an everyday check: told in an everyday run, not in the final test
@@ -240,6 +242,7 @@ func _only(names: String) -> void:
 			"saber": await _saber()   # (stage 1-2's light-saber men)
 			"headpop": _headpop()   # (a zombie's head bursting)
 			"rampart": await _rampart()   # (stage 2-1: the wall and the two hundred)
+			"undead": await _undead_rules()   # (how the zombies' stages are lost, and the dwarf's passive in them)
 			"colossus": await _colossus()   # (stage 2-2: the giant and his city)
 			"packs": _packs()   # (what the builds leave out, and the models' files)
 			"giant": await _giant()   # (the giant of lightning and 5-2's film)
@@ -5711,6 +5714,7 @@ func _ready() -> void:
 	_lion103()   # (1.103.0: stage 3's lion, sculpted, its roar after the owner's film)
 	await _closing()   # (1.103.0: what the engine forgot to part from the lamps, and stopped at as the game was closed in 4-2; and what a stage left in memory)
 	await _endless()   # ((다음 버전): stage 2-N, the dead without end, the guns that stay where they are and the gates, on a wall of its own)
+	await _undead_rules()   # ((다음 버전): 2-1 lost as stage 2 is, and the dwarf's passive worth nothing in the zombies' stages, in stages of its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -19789,7 +19793,7 @@ func _law_ward(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) -> vo
 	var told := heard.duplicate(); pl.hurt(50.0, F, "fire"); pl.hurt(50.0, F, "fall"); run.push_back(now.call())
 	check("룬 갑주, what the dwarf's run leaves the 주인공 (the owner's: \"5초간 안맞으면 방어막 200이 생성돼\"): five seconds without a blow and a shield of 200 is there, no more of it however long; it takes a blow before their health does (a fall and flames too), what it cannot hold goes on to them, and every blow starts the five seconds again, held or not; without the reward none of it",
 		bare == [850.0, 0.0, 0.0, false, 0] and run == [[1000.0, 0.0], [1000.0, 200.0], [1000.0, 200.0], [1000.0, 50.0], [1000.0, 50.0], [950.0, 0.0], [940.0, 0.0], [940.0, 0.0], [940.0, 200.0], [940.0, 100.0]] and told == ["up", "hit", "gone", "up"], [bare, run, told])
-	# before the vest and the helmet; none in stage 2, nor for one of stage 6's peoples; an attack slipped (the elf's gift, both runs done) is no blow
+	# before the vest and the helmet; none of it in stage 2 (as in every stage of the dead: _undead_rules), nor for one of stage 6's peoples; an attack slipped (the elf's gift, both runs done) is no blow
 	gm.begin(1); go.call(5.1); Store.save.items.vest = 10; Store.save.items.helmet = 1; pl.hurt(60.0, F); pl.hurt(60.0, F, "head"); var worn := [pl.hp, pl.ward, int(Store.save.items.vest), int(Store.save.items.helmet)]
 	pl.hurt(100.0, F); worn.append_array([pl.hp, pl.ward, int(Store.save.items.vest)]); Store.save.items.vest = 0; Store.save.items.helmet = 0
 	gm.begin(2); go.call(6.0); var two := [pl.ward, pl.ward_max(), pl.immune()]; gm.begin(1); pl.realm = true; two.append_array([pl.ward_max(), pl.immune()]); pl.realm = false
@@ -19799,8 +19803,8 @@ func _law_ward(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) -> vo
 		pl.hp = 1000.0; pl.ward = 0.0; pl.ward_t = 3.0; slips[0] = 0; pl.hurt(10.0, F)
 		both[0 if slips[0] == 1 and pl.ward_t == 3.0 and pl.hp == 1000.0 else (1 if slips[0] == 0 and pl.ward_t == 0.0 and pl.hp == 990.0 else 2)] += 1
 	pl.on_slip = Callable(); both.append_array([Law.speed_mul(), Law.dodge(), Law.ward(), Law.has_part("farscope"), Law.has_active("tower")])
-	check("...outermost: what it holds wears down neither the vest nor the helmet; none in stage 2, where there is no health to spare, and none for one of stage 6's peoples; with the elf's run done too the 주인공 has both, and an attack slipped is no blow",
-		worn == [1000.0, 80.0, 10, 1, 990.0, 0.0, 9] and two == [0.0, 0.0, true, 0.0, false] and both[2] == 0 and both[0] > 60 and both[1] > 60 and both.slice(3) == [1.1, 0.5, 200.0, true, true], [worn, two, both])
+	check("...outermost: what it holds wears down neither the vest nor the helmet; none of it in stage 2 (neither shield nor immunity, (다음 버전), the owner's: \"좀비스테이지에서는 패시브가 없는것과 똑같아\"), and none for one of stage 6's peoples; with the elf's run done too the 주인공 has both, and an attack slipped is no blow",
+		worn == [1000.0, 80.0, 10, 1, 990.0, 0.0, 9] and two == [0.0, 0.0, false, 0.0, false] and both[2] == 0 and both[0] > 60 and both[1] > 60 and both.slice(3) == [1.1, 0.5, 200.0, true, true], [worn, two, both])
 	# ---- what takes hold of a body, each as it comes in the game: whether it did, without the reward and with it, and the word for it on the screen
 	gm.begin(3); var an: Animals = en.animals; var by: Enemies.Foe = null; var said := []; pl.on_resist = func(what: String) -> void: said.push_back(what)
 	for e in en.list:
@@ -19830,9 +19834,11 @@ func _law_ward(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) -> vo
 		for won: Array in [[], ["dwarf"]]:
 			Store.save.law.won = won; calm_.call(); (ails[k][0] as Callable).call(); q.append_array([(ails[k][1] as Callable).call(), said.duplicate(), pl.hp, pl.vel != Vector3.ZERO])
 		got[k] = q
-	calm_.call(); frog.g.queue_free(); LivingFoes.tf = tf0; KitchenFoes.tf = tf1
-	check("...and nothing that takes hold of a body takes hold of theirs (the owner's: \"상태이상을 안당해. 기절, 화상, 출혈 등등\"): a charge's stun, a fire, a bleeding wound, a bite's infection, a poison, a roar's fright, a light in the eyes, a frog's bubble, pepper up the nose: each does without the reward and does not with it, and says so; the blow it came with still hurts, and still throws them back",
-		got.size() == 9 and got.keys().all(func(k): return got[k][0] == true and got[k][1] == [] and got[k][4] == false and (got[k][5] as Array).size() >= 1 and (got[k][5] as Array).all(func(t): return t == k) and got[k][2] == got[k][6] and got[k][3] == got[k][7]) and got["기절"][6] == 970.0 and got["기절"][7] and got["감염"][7], got)
+	calm_.call(); frog.g.queue_free(); LivingFoes.tf = tf0; KitchenFoes.tf = tf1; var ill := ["감염", "중독"]
+	check("...and nothing that takes hold of a body takes hold of theirs (the owner's: \"상태이상을 안당해. 기절, 화상, 출혈 등등\"): a charge's stun, a fire, a bleeding wound, a roar's fright, a light in the eyes, a frog's bubble, pepper up the nose: each does without the reward and does not with it, and says so; the blow it came with still hurts, and still throws them back",
+		got.size() == 9 and got.keys().all(func(k): return ill.has(k) or got[k][0] == true and got[k][1] == [] and got[k][4] == false and (got[k][5] as Array).size() >= 1 and (got[k][5] as Array).all(func(t): return t == k) and got[k][2] == got[k][6] and got[k][3] == got[k][7]) and got["기절"][6] == 970.0 and got["기절"][7], got)
+	check("(다음 버전) ...but for a zombie's bite and its poison (the owner's: \"드워프도 감염과 중독을 막지 못해\"): those take hold of the dwarf's 주인공 as of anyone, and nothing says otherwise",
+		ill.all(func(k): return got[k] == [true, [], got[k][2], got[k][3], true, [], got[k][2], got[k][3]]) and got["감염"][3] and got["감염"][7], [got["감염"], got["중독"]])
 	pl.on_resist = Callable(); pl.on_ward = Callable()
 	# ---- underfoot, in stage 5's rooms: tacks, a burner, hot water and bristles, a fire and a cactus; and the penguins' ice
 	var feet := {}
@@ -21442,14 +21448,14 @@ func _rampart() -> void:
 	var hung := Array(h.edge).count(1); var reds := 0
 	for c: Color in strip[1]:
 		if c.is_equal_approx(Color(Hud.ALARM, c.a)): reds += 1
-	check("the box at the top: 벽 안 · 좀비 · how many are in of the fifteen that bring the wall down, and under it how high they stand all along the wall (red where one is up at the edge); on a phone no letter of it under 11 pixels",
-		words.has("벽 안") and words.has("좀비") and words.has("%d / 15" % h.inside()) and words.has("벽 앞 높이") and (strip[0] as PackedVector2Array).size() >= 20 and reds >= hung and small.is_empty(), [words, (strip[0] as PackedVector2Array).size(), hung, reds, small])
+	check("the box at the top: 벽 안 · 좀비 · how many are in (of no number: none ends it, (다음 버전)), and under it how high they stand all along the wall (red where one is up at the edge); on a phone no letter of it under 11 pixels",
+		words.has("벽 안") and words.has("좀비") and words.has(str(h.inside())) and words.filter(func(q: String) -> bool: return q.contains(" / ")) == ["%d / 200" % gm.kills] and words.has("벽 앞 높이") and (strip[0] as PackedVector2Array).size() >= 20 and reds >= hung and small.is_empty(), [words, (strip[0] as PackedVector2Array).size(), hung, reds, small])
 	# (phones, in the game's own fonts: the plate where nothing else is; what is said beside it; a banner under it)
 	M.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf"); M.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf"); M.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); var amiss := []; var plates := []; var MainGd = load("res://scripts/main.gd")
 	for q: Array in [[Vector2(915, 412), 0.0, 0.0], [Vector2(780, 360), 0.0, 0.0], [Vector2(780, 360), 32.0, 24.0], [Vector2(740, 320), 0.0, 0.0]]:
 		var s: Vector2 = q[0]; var ins := [q[1], 0.0, q[2], 0.0]; M.safe_in = ins; var rec := DrawRec.new(); rec.size = s; hud.banner_a = 0.0; hud.banner_big = "좀비 떼가 더 몰려옵니다"; var end := hud._topbox(rec, s, s / 2.0, gm, M.f_mono, M.f_bold, M.f_title, true)
 		var box: Rect2 = rec.rects[0][0]; var at := rec.rects.map(func(r): return r[0]).filter(func(r: Rect2) -> bool: return absf(r.position.y - box.end.y - 3.0) < 0.1 and r.size.x > 100.0); var plate: Rect2 = at[0] if not at.is_empty() else Rect2(); plates.push_back(plate)
-		if not is_equal_approx(plate.position.x, box.position.x) or not is_equal_approx(plate.size.x, box.size.x) or plate.end.y != end or not rec.texts.map(func(t): return t[0]).has("%d/15" % h.inside()): amiss.push_back([s, "plate", box, plate, end])
+		if not is_equal_approx(plate.position.x, box.position.x) or not is_equal_approx(plate.size.x, box.size.x) or plate.end.y != end or not rec.texts.map(func(t): return t[0]).has(str(h.inside())): amiss.push_back([s, "plate", box, plate, end])
 		var touch: Array = (MainGd.touch_rects_for(s, ins) as Dictionary).values() + [Hud.vitals_rect(ins)]; var bt: Dictionary = MainGd.touch_buttons_for(s, ins, false)
 		for k in bt: touch.push_back(Rect2(bt[k][0] - Vector2.ONE * float(bt[k][1]), Vector2.ONE * float(bt[k][1]) * 2.0))
 		if touch.any(func(r: Rect2) -> bool: return r.grow(4.0).intersects(plate)): amiss.push_back([s, "a button", plate])
@@ -21506,17 +21512,20 @@ func _rampart() -> void:
 		if h.zn[i] > bn: bn = h.zn[i]; bx = h.zx[i]
 	var near_ := h.mobs.filter(func(m): return m.e.alive and m.st in Horde.HEAPED and m.e.pos.distance_to(Vector3(bx, 0.6, -1.4)) < 3.0); h.blast(Vector3(bx, 0.6, -1.4), 5.0)
 	check("a blast in a heap throws all of them round it off", near_.size() >= 6 and near_.all(func(m): return m.st == Horde.FALL), [bn, near_.size(), near_.filter(func(m): return m.st != Horde.FALL).size()])
-	# ---- how it is lost: fifteen of them alive inside at once; told as they come in, the siren at five and at ten; a coin has it hold for ten more
+	# ---- how many are in: told as they come in, with the siren at five and at ten; no number of them ends it ((다음 버전), the owner's: "스테이지 2와
+	# 같은 규칙을 적용하라는거였어"; fifteen had until then), only what ends stage 2 does (_undead_rules)
 	Store.settings.god = false; Store.settings.dev = false; gm.begin(ST); h = en.horde; said.clear(); lines.clear(); Snd.played.clear(); downs[0] = 0; var steps := []
 	var let_in := func(n: int) -> void:
 		for i in n:
 			var m = h.mobs.filter(func(q): return q.st != Horde.GONE and q.e.mob != null)[0]; m.e.pos = Vector3(-24.0 + 3.0 * (h.over.size() % 17), Rampart.DECK, 2.0); h._free(m); h.mobs.erase(m)
 		h._told = 0.0; h._within(0.4); steps.push_back([h.inside(), Snd.played.count("wall_siren"), gm.ended])
-	for n: int in [4, 1, 5, 4, 1]: let_in.call(n)   # (each time that many more)
-	var why: String = gm.cont_why; var held := [gm.cont_on, downs.duplicate()]; var told_in := lines.duplicate(); var told_big := said.duplicate(); gm.revive(); var after := [gm.ended, h.limit]; let_in.call(4); let_in.call(1); let_in.call(4); let_in.call(1)
-	check("fifteen of them alive inside at once and the wall has fallen (the continue screen comes up); each that gets in is told of, with a siren and a banner at five and at ten. A coin has you up again and the wall holds till ten more than those are in",
-		steps == [[4, 0, false], [5, 1, false], [10, 2, false], [14, 2, false], [15, 2, true], [19, 3, false], [20, 4, false], [24, 4, false], [25, 4, true]] and why == "breach" and held == [true, [1, "breach"]] and after == [false, 25]
-		and told_in.has("좀비 4마리가 넘어왔습니다") and told_in.has("좀비가 넘어왔습니다") and told_big == ["벽 안에 좀비 5마리 / 15마리가 되면 방벽이 무너집니다 · 들어온 좀비부터 잡으세요", "벽 안에 좀비 10마리 / 15마리가 되면 방벽이 무너집니다 · 들어온 좀비부터 잡으세요"], [steps, why, held, after, told_in, told_big])
+	for n: int in [4, 1, 5, 4, 1, 45]: let_in.call(n)   # (each time that many more)
+	var told_in := lines.duplicate(); var told_big := said.duplicate(); var alone := [gm.cont_why, downs[0], h.limit]
+	for e: Enemies.Foe in h.over.slice(2): en.vanish(e); h.over.erase(e)
+	let_in.call(0); let_in.call(3)
+	check("however many of them are inside, that does not end 2-1 (the owner's: \"스테이지 2와 같은 규칙\"; until then fifteen did): sixty of them in, and the fight goes on. Each that gets in is told of, with a siren and a banner at five and at ten, which say what does end it; cleared out and let in again, the siren again",
+		steps == [[4, 0, false], [5, 1, false], [10, 2, false], [14, 2, false], [15, 2, false], [60, 2, false], [2, 2, false], [5, 3, false]] and alone == ["", 0, 0]
+		and told_in.has("좀비 4마리가 넘어왔습니다") and told_in.has("좀비가 넘어왔습니다") and told_big == ["벽 안에 좀비 5마리 / 들어온 좀비부터 잡으세요 · 물리면 5초 안에 해독약", "벽 안에 좀비 10마리 / 들어온 좀비부터 잡으세요 · 물리면 5초 안에 해독약"], [steps, alone, told_in, told_big])
 	# ---- those inside find you wherever you are: down the stairs, into the yard
 	Store.settings.dev = true; Store.settings.god = true; gm.begin(ST); h = en.horde; var six: Array = []
 	for i in 6: six.push_back(h.mobs[i])
@@ -21583,12 +21592,12 @@ func _rampart() -> void:
 		if Phys.collide_at(cam.global_position.x, cam.global_position.y - 0.25, cam.global_position.z, 0.2, 0.5) != null: c_in += 1
 	var subs := shots.map(func(q): return str(q.sub))
 	check("it opens with a look over the place: the two hundred out across the field, the wall from its foot, then down to your eyes; the camera in no wall; its lines with the numbers the fight has",
-		done[0] == 1 and shots.size() == 3 and c_dur < 10.0 and c_in == 0 and cam.global_position.distance_to(eye) < 0.02 and str(subs[0]).contains("좀비 200마리") and str(subs[1]).contains("5m") and str(subs[2]).contains("15마리"), [done, c_dur, c_n, c_in, cam.global_position, eye, subs])
+		done[0] == 1 and shots.size() == 3 and c_dur < 10.0 and c_in == 0 and cam.global_position.distance_to(eye) < 0.02 and str(subs[0]).contains("좀비 200마리") and str(subs[1]).contains("5m") and str(subs[2]).contains("물리면 5초 안에 해독약") and not str(subs).contains("15마리"), [done, c_dur, c_n, c_in, cam.global_position, eye, subs])
 	ct.queue_free(); c_ov.queue_free()
 	# ---- what the menu, the book and the continue screen say of it is what it is
 	var note: String = Ui.NOTE[ST]; var card: Array = Codex.foes().filter(func(q): return q.get("st", []) == ["2-1"]); var txt := str(card)
-	check("what the menu and the book say of it is so: 200 of them, four waves, a wall of 5 m, fifteen inside and it is lost, ammunition for each fifty, 84 health; the book has a button for 2-1",
-		["5 m", "200마리", "네 번", "두 곳", "15마리", "50마리"].all(func(q): return note.contains(q)) and str(S.intro).contains("200마리") and card.size() == 1 and txt.contains("몰려오는 좀비") and str(card[0].hp) == "84" and txt.contains("200마리") and txt.contains("4번") and txt.contains("5 m") and Codex.CHIPS.has(["2-1", "2-1"]), [note, S.intro, txt])
+	check("what the menu and the book say of it is so: 200 of them, four waves, a wall of 5 m, lost as stage 2 is, by infection and poison and by no number inside, ammunition for each fifty, 84 health; the book has a button for 2-1",
+		["5 m", "200마리", "네 번", "두 곳", "스테이지 2처럼 체력 없이 감염과 중독만", "50마리"].all(func(q): return note.contains(q)) and not [note, str(S.intro), txt].any(func(q: String) -> bool: return q.contains("15마리") or q.contains("패배")) and txt.contains("물리면 감염 (5초 안에 해독약)") and str(S.intro).contains("200마리") and card.size() == 1 and txt.contains("몰려오는 좀비") and str(card[0].hp) == "84" and txt.contains("200마리") and txt.contains("4번") and txt.contains("5 m") and Codex.CHIPS.has(["2-1", "2-1"]), [note, S.intro, txt])
 	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free(); Snd.keep_log = false
 	for i in 4: await get_tree().process_frame
 	for i in 30: Snd._process(1.0 / 60.0)
@@ -21598,12 +21607,12 @@ func _rampart() -> void:
 	for sz: Array in [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0], true], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0], true], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0], true], [Vector2(915, 572), [0.0, 0.0, 0.0, 0.0], true], [Vector2(1280, 720), [0.0, 0.0, 0.0, 0.0], false], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0], true]]:
 		u.size = sz[0]; u.safe = sz[1]; u.is_touch = sz[2]
 		for have: int in [3, 0]:
-			u.show_cont(have, 10, Callable(), Callable(), "방벽이 뚫렸습니다 · 벽 안에 좀비 25마리 · 일어나면 10마리 더 버팁니다"); await get_tree().process_frame; await get_tree().process_frame
+			u.show_cont(have, 10, Callable(), Callable(), "방벽이 뚫렸습니다 · 벽 안에 좀비 30마리 · 일어나면 10마리 더 버팁니다"); await get_tree().process_frame; await get_tree().process_frame
 			u._cont_settle(); u._layout_cont(); await get_tree().process_frame
 			var ou := []; var pr_ := []; var vp: Vector2 = sz[0]; var sf: Array = sz[1]; u._audit_walk(u.cont_root, vp, ou, pr_, false, Rect2(Vector2.ZERO, vp))
 			if not ou.is_empty() or not Rect2(sf[0], sf[1], vp.x - sf[0] - sf[2], vp.y - sf[1] - sf[3]).encloses(u.cont_box.get_global_rect()) or not u.cont_sub.text.begins_with("방벽이 뚫렸습니다"): bad_at.push_back([sz[0], sf, have, ou, u.cont_box.get_global_rect()])
 	u.show_cont(3, 10, Callable(), Callable()); var plain := u.cont_sub.text == Ui.CONT_SUB
-	check("the continue screen says why, when it is the wall that has fallen (you may be unhurt), at every size the touch rules name, nothing off it or squeezed; in any other fall the line is not there", bad_at.is_empty() and plain, [bad_at, plain])
+	check("the continue screen says why, when it is the wall that has fallen (2-N's; you may be unhurt), at every size the touch rules name, nothing off it or squeezed; in any other fall the line is not there", bad_at.is_empty() and plain, [bad_at, plain])
 	u.free(); reset_test_state()
 
 # ---------------- stage 2-2 (1.102.0, the owner's: "이 거대 좀비 보스가 스테이지2-2의 보스이고 굉장히 세. 최고화질 3d모델링으로
@@ -22592,5 +22601,102 @@ func _endless() -> void:
 			if at.size() < 2: never.push_back([st_, spot, at, two_.map(func(e) -> Vector3: return e.pos.snappedf(0.1))])
 	check("(다음 버전) in 2-1 and in 2-N alike those who are in the yard or up on the step find their way to you wherever you stand: in a nest hung on the wall, at the step's inner edge and its ends, in the yard's corners", never.is_empty() and ways == 32 and longest < 50.0, [never, ways, snappedf(longest, 0.1)])
 	Snd.keep_log = false; en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free()
+	for i in 4: await get_tree().process_frame
+	reset_test_state()
+
+# ---------------- the zombies' stages: how they are lost ((다음 버전), the owner's: "아 스테이지 2와 같은 규칙을 적용하라는거였어. 그리고
+# 드워프도 감염과 중독을 막지 못해. 좀비스테이지에서는 패시브가 없는것과 똑같아") ----------------
+## stage 2-1 by stage 2's own rules, step for step: a bite's five seconds, a dash's eight, the antidote, the coin; and 룬 갑주, what the
+## dwarf's run leaves, as good as not worn in 2, 2-1, 2-2 and 2-N. Alone too ("-- --only=undead"). (That no number inside ends 2-1:
+## _rampart; the whole game played so: fight.tscn's "fight 21")
+func _undead_rules() -> void:
+	reset_test_state(); seed(2102)
+	var w := World.new(); add_child(w)
+	var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; add_child(cam); cam.make_current()
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; g.calm = true
+	pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; gm.flow_budget = -1
+	en.on_kill = gm.on_kill; en.on_bite = gm.bitten; en.on_poison = gm.poison; en.on_stun = gm.stun
+	var lines: Array = []; var hints: Array = []; var downs: Array = []; var said: Array = []
+	gm.feed = func(a: String, _a = 0, _b = false) -> void: lines.push_back(a)
+	gm.hint = func(a: String, _s = 0.0) -> void: hints.push_back(a)
+	gm.on_down = func(k: String) -> void: downs.push_back(k)
+	pl.on_resist = func(what: String) -> void: said.push_back(what)
+	const DT := 1.0 / 30.0; var F := Vector3(6, 1, 0); Store.settings.dev = false; Store.settings.god = false; Store.save.cleared = [2]
+	var begin := func(st: int) -> void: gm.begin(st); pl.invuln = 0.0; gm.safe_t = 0.0; gm.antidotes = 1; lines.clear(); hints.clear(); downs.clear(); said.clear()
+	var wait := func(sec: float) -> void:   # (your own time and the game's go by, and nobody else moves)
+		for i in roundi(sec / DT):
+			if not gm.ended: pl.update(DT, cam, 0.0); gm.update(DT)
+	var now := func() -> Array: return [gm.infected, snappedf(gm.infect_t, 0.1), snappedf(gm.poison_t, 0.1), gm.antidotes, gm.ended, gm.cont_why]
+	# ---- 2-1 is lost as stage 2 is: each step of it in the one and in the other
+	var how := {}
+	for st: int in [2, Store.ST_WALL]:
+		var q := []; var e: Enemies.Foe
+		begin.call(st); e = en.list[0]; gm.use_antidote(); q.push_back([now.call(), hints.duplicate()])   # (nothing to cure)
+		gm.bitten(e); q.push_back([now.call(), lines.duplicate()]); wait.call(1.0); gm.bitten(e); q.push_back(now.call()); gm.use_antidote(); wait.call(1.6); q.push_back(now.call())   # (bitten; again a second later; the antidote)
+		gm.bitten(e); wait.call(4.8); q.push_back(now.call()); wait.call(0.4); q.append_array([now.call(), downs.duplicate()])   # (none left)
+		gm.revive(); q.push_back([gm.ended, gm.infected]); gm.safe_t = 0.0; pl.invuln = 0.0; gm.bitten(e); q.push_back(now.call())   # (a coin, and the next bite)
+		begin.call(st); e = en.list[0]; gm.poison(e); q.push_back(now.call()); gm.use_antidote(); wait.call(1.6); q.push_back(now.call()); gm.poison(e); wait.call(7.8); q.push_back(now.call()); wait.call(0.4); q.append_array([now.call(), downs.duplicate()])
+		how[st] = q
+	check("(다음 버전) 2-1 is lost as stage 2 is (the owner's: \"스테이지 2와 같은 규칙을 적용하라는거였어\"): bitten there are five seconds for the antidote, a second less with another bite; a dash's poison, eight; with none in time it is the end, and a coin has you up again free of it. Step for step the same in both",
+		how[2] == how[Store.ST_WALL] and how[2] == [[[false, 0.0, 0.0, 1, false, ""], ["감염되지도 중독되지도 않았습니다 · 해독약 1개"]], [[true, 5.0, 0.0, 1, false, ""], ["좀비에게 물렸습니다 · 5초"]], [true, 3.0, 0.0, 1, false, ""], [false, 0.0, 0.0, 0, false, ""],
+			[true, 0.2, 0.0, 0, false, ""], [true, 0.0, 0.0, 0, true, "zombie"], ["zombie"], [false, false], [true, 5.0, 0.0, 0, false, "zombie"], [false, 0.0, 8.0, 1, false, ""], [false, 0.0, 0.0, 0, false, ""], [false, 0.0, 0.2, 0, false, ""], [false, 0.0, 0.0, 0, true, "poison"], ["poison"]], how)
+	# ---- 룬 갑주 in each of them, against a 주인공 who never finished as the dwarf; and in a stage with none of the dead, where it holds
+	var worn := {}
+	for st: int in [2, Store.ST_WALL, Store.ST_GIANT, Store.ST_ENDLESS, 1]:
+		for won: Array in [[], ["dwarf"]]:
+			Store.save.law.won = won; begin.call(st); wait.call(5.2) if st == 1 else pl._ward_step(6.0); var e: Enemies.Foe = en.list[0]; var q := [pl.ward, pl.ward_max(), pl.immune()]
+			pl.hurt(150.0, F); q.push_back(pl.hp); pl.hp = pl.max_hp; gm.stun(e, 2.0, 30.0); q.append_array([snappedf(pl.stun_t, 0.1), said.duplicate()]); pl.stun_t = 0.0
+			gm.bitten(e); q.push_back(gm.infected); gm.poison(e); q.append_array([gm.poison_t, said.size()]); worn[[st, won.size()]] = q
+	Store.save.law.won = []; var dead := [2, Store.ST_WALL, Store.ST_GIANT, Store.ST_ENDLESS]
+	check("(다음 버전) in every stage of the dead (2, 2-1, 2-2, 2-N) 룬 갑주 is as good as not worn (the owner's: \"드워프도 감염과 중독을 막지 못해. 좀비스테이지에서는 패시브가 없는것과 똑같아\"): infected by a bite, poisoned, knocked out, with no shield (nor in 2-2, which has health to shield), and nothing said of an immunity; elsewhere (stage 1) the shield and the immunity hold",
+		dead.all(func(st: int) -> bool: return worn[[st, 1]] == worn[[st, 0]] and worn[[st, 1]].slice(0, 3) == [0.0, 0.0, false] and worn[[st, 1]].slice(4) == [2.0, [], true, 8.0, 0]) and worn[[Store.ST_GIANT, 1]][3] == worn[[1, 0]][3]
+		and worn[[1, 1]].slice(0, 3) == [200.0, 200.0, true] and worn[[1, 1]][3] == 1000.0 and worn[[1, 1]][4] == 0.0 and worn[[1, 1]][5] == ["기절"] and Store.playable().filter(func(q: int) -> bool: return Store.undead(q)) == dead, worn)
+	var line := LawUi.gift_line(Law.REWARD.dwarf.passive); var elf := LawUi.gift_line(Law.REWARD.elf.passive)
+	check("(다음 버전) ...and its card and the 주인공 screen say so; the elf's 바람걸음 is as it was, there too",
+		str(Law.REWARD.dwarf.passive.text).ends_with("좀비 스테이지에서는 효과 없음") and line.ends_with("상태 이상 면역 · 좀비 스테이지 제외") and not elf.contains("좀비"), [line, elf])
+	# ---- the countdown and a banner, both big letters in the middle of the screen: never the one over the other
+	var HM := HudMain.new(); HM.game = gm; HM.player = pl; HM.guns = g; HM.enemies = en; HM.world = w; HM.cam = cam; HM.loot = lt; HM.proj = pr; HM.f_title = ThemeDB.fallback_font; HM.f_body = HM.f_title; HM.f_bold = HM.f_title; HM.f_mono = HM.f_title
+	var hud := Hud.new(); hud.m = HM; var B := "벽 안에 좀비 5마리"; var ways := []
+	for touch: bool in [false, true]:
+		HM.look_mode = "touch" if touch else "mouse"; begin.call(Store.ST_WALL); hud.reset(); hud.banner(B, "", 2.6); var q := []
+		for step: Array in [[0.4, func() -> void: pass], [0.13, func() -> void: gm.bitten(en.list[0])], [0.4, func() -> void: gm.infected = false], [0.13, func() -> void: gm.poison(en.list[0])], [3.0, func() -> void: gm.poison_t = 0.0]]:
+			(step[1] as Callable).call()
+			for i in ceili(float(step[0]) / DT): hud.update(DT)
+			var rec := DrawRec.new(); rec.size = Vector2(915, 412) if touch else Vector2(1280, 720); hud.draw(rec); q.push_back([rec.has(B), rec.has("5.0") or rec.has("8.0")])
+		ways.push_back(q)
+	check("(다음 버전) bitten or poisoned with a banner up (the siren's: five are in), the banner is off within 0.13 s and the countdown for the antidote stands clear, on a computer and on a phone; cured, the banner has the rest of its time",
+		ways[0] == [[true, false], [false, true], [true, false], [false, true], [false, false]] and ways[1] == ways[0], ways)
+	# ---- on phones, in the game's own letters: the seconds beside the antidote's pill, what it is under it (in the middle, as on a computer, they lay over the crosshair and under the pill)
+	HM.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); HM.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf"); HM.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); HM.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf")
+	var MainGd = load("res://scripts/main.gd"); var amiss := []; var looked := 0
+	for q: Array in [[Vector2(915, 412), 0.0, 0.0], [Vector2(780, 360), 0.0, 0.0], [Vector2(780, 360), 32.0, 24.0], [Vector2(740, 320), 0.0, 0.0], [Vector2(915, 572), 0.0, 0.0]]:   # (the last: a tablet's 1280 × 800 as Main.touch_zoom has it)
+		var s: Vector2 = q[0]; var ins := [q[1], 0.0, q[2], 0.0]; HM.page = s; HM.safe_in = ins
+		var theirs: Dictionary = MainGd.touch_rects_for(s, ins); theirs["health"] = Hud.vitals_rect(ins); theirs["crosshair"] = Rect2(s / 2.0 - Vector2(16, 16), Vector2(32, 32)); var bt: Dictionary = MainGd.touch_buttons_for(s, ins, false, false, false, false, true)
+		for k: String in bt: theirs[k] = Rect2(bt[k][0] - Vector2.ONE * float(bt[k][1]), Vector2.ONE * float(bt[k][1]) * 2.0)
+		for st: int in dead:
+			for have: int in [2, 0]:
+				begin.call(st); hud.reset(); gm.poison(en.list[0]); gm.bitten(en.list[0]); gm.antidotes = have; var line_ := "감염 + 중독 · 해독약 버튼을 누르세요" if have > 0 else "감염 + 중독 · 해독약이 없습니다! 상자를 부수세요"
+				var seen := func(words: Array) -> Dictionary:   # (where their letters are; drawn twice, as the box's foot is the last picture's)
+					var rec: DrawRec; var out := {}
+					for i in 2: rec = DrawRec.new(); rec.size = s; hud.draw(rec)
+					for t: Array in rec.texts:
+						if words.has(t[0]): var at: Vector2 = rec.spots[t[0]]; out[t[0]] = Rect2(at.x, at.y - int(t[2]) * 0.8, (t[1] as Font).get_string_size(t[0], HORIZONTAL_ALIGNMENT_LEFT, -1, t[2]).x, int(t[2]) * 0.84)
+					return out
+				var at_: Dictionary = seen.call(["5.0", line_]); theirs["pill"] = HM.anti_pill()
+				if at_.size() != 2: amiss.push_back([s, st, have, "not said", at_])
+				for k: String in at_:
+					looked += 1; var r: Rect2 = at_[k]
+					if not Rect2(Vector2.ZERO, s).grow(-4.0).encloses(r): amiss.push_back([s, st, k, r, "off the screen"])
+					for n: String in theirs:
+						if (theirs[n] as Rect2).intersects(r): amiss.push_back([s, st, k, r, n, theirs[n]])
+				if have > 0:   # (and as the needle goes in, the pill gone: the word for it under the box at the top, clear of the seconds)
+					gm.use_antidote(); var in_: Dictionary = seen.call(["5.0", "해독약 주사 중"]); looked += 1
+					if in_.size() != 2 or (in_["해독약 주사 중"] as Rect2).position.y < hud.top_y or in_["해독약 주사 중"].intersects(in_["5.0"]) or in_["해독약 주사 중"].intersects(theirs.crosshair) or absf(in_["5.0"].position.x - at_["5.0"].position.x) > 1.0: amiss.push_back([s, st, "the needle in", in_, hud.top_y])
+	check("(다음 버전) on phones (915 × 412, 780 × 360 with and without a camera hole, 740 × 320) and a tablet, in every stage of the dead, with antidotes and with none: the seconds left stand beside the antidote's pill and what it is right under it, over neither the crosshair nor the pill, the arrows, a button or your health; while the needle goes in they stay there, the word for it clear of the box at the top",
+		amiss.is_empty() and looked == 5 * 4 * 5, [amiss.slice(0, 6), amiss.size(), looked])
+	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free()
 	for i in 4: await get_tree().process_frame
 	reset_test_state()

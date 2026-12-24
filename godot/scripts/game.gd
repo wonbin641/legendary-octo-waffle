@@ -190,7 +190,7 @@ func begin(stage_: int) -> void:
 	player.reset(world.start.x, world.start.z, world.start.yaw); player.invuln = 1.5
 	if Store.is_toy(stage): player.pos.y = 42.0; player.grounded = false; player.chute = true   # you come down into the room (or the kitchen) under a parachute
 	if world.start.has("y"): player.pos.y = float(world.start.y)   # (a start that is not on the ground: 6-1's terrace)
-	infected = false; infect_t = 0.0; poison_t = 0.0; burn_t = 0.0; _heal_due = false; antidotes = (2 if stage == Store.ST_GIANT else 1) if Store.undead(stage) else 0; inject_on = false; inject_t = 0.0; player.stun_t = 0.0; player.no_hp = Store.bodiless(stage)
+	infected = false; infect_t = 0.0; poison_t = 0.0; burn_t = 0.0; _heal_due = false; antidotes = (2 if stage == Store.ST_GIANT else 1) if Store.undead(stage) else 0; inject_on = false; inject_t = 0.0; player.stun_t = 0.0; player.no_hp = Store.bodiless(stage); player.undead = Store.undead(stage)
 	kills = 0; ended = false; result = ""; _result_t = -1.0; _chest_wait = false; deployed = false; party_t = 0.0
 	cont_on = false; cont_why = ""; conts = 0; safe_t = 0.0; _jet_was = false   # (1.80.0)
 	flask_cd = 0.0; flasks = 0
@@ -478,7 +478,6 @@ func bitten(e: Enemies.Foe) -> void:
 	var d := Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z); var l := maxf(d.length(), 0.001)
 	player.vel.x += d.x / l * 6.0; player.vel.z += d.y / l * 6.0
 	Snd.play("bite")
-	if player.resists("감염"): return   # (룬 갑주: the bite throws you back, and no more: Law.REWARD)
 	if infected: infect_t = maxf(0.6, infect_t - 1.0); return
 	infected = true; infect_t = 5.0
 	_say(feed, ["좀비에게 물렸습니다 · 5초", 0])
@@ -489,7 +488,6 @@ func poison(e: Enemies.Foe) -> void:
 	if ended or _god() or safe_t > 0.0 or player.slip(e.pos): return
 	if guns.post != null: guns.post.leave(true)
 	Snd.play("bite"); Snd.buzz(120); _say(on_flash, [30.0, e.pos]); player.shake = maxf(player.shake, 0.35)
-	if player.resists("중독"): return
 	if poison_t > 0.0: poison_t = maxf(0.6, poison_t - 1.5); _say(feed, ["또 중독 · 남은 시간이 줄었습니다", 0, true]); return
 	poison_t = 8.0
 	_say(feed, ["중독 · 8초 안에 해독약을 주사하세요", 0, true])
@@ -850,7 +848,7 @@ func revive() -> void:
 	_jet_was = false
 	var feet := player.pos
 	enemies.coin_push(feet, CONT_PUSH, CONT_REEL, CONT_STUN)
-	if cont_why == "breach" and world.rampart != null: world.rampart.horde.forgive()   # (2-1: the wall had fallen; it holds a while longer, 1.102.0)
+	if cont_why == "breach" and world.rampart != null: world.rampart.horde.forgive()   # (2-N: the wall had fallen; it holds a while longer)
 	fx.revive_burst(feet, 0.45 if bool(Store.settings.get("flashLess", false)) else 1.0)   # (번쩍임 줄이기: its light dimmer, as the screen's flashes are)
 	Snd.play("coin_revive", 1.0, null, true); Snd.buzz(160); player.shake = maxf(player.shake, 0.25)
 	_say(feed, ["코인 사용 · 남은 코인 %d개" % Store.coins(), 0])

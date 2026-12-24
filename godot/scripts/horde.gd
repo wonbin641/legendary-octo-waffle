@@ -13,8 +13,8 @@ extends RefCounted
 
 const COUNT := 200
 const HP := 84.0           # (stage 2's have 180: here they are many, and one round to the head is enough, the pistol's too, or two of the rifle's to the chest)
-const BREACH := 15         # so many of them over the wall and alive at once, and it has fallen...
-const MORE := 10           # ...and so many more than are in by then, once a coin has you up again
+const ALARM := [5, 10]     # so many of them over the wall and alive at once: the siren, and a banner. No number of them ends 2-1: it is lost as stage 2 is, by a bite's infection or a dash's poison alone (the owner's, (다음 버전): "스테이지 2와 같은 규칙을 적용하라는거였어"; until then fifteen inside had lost it too)
+const MORE := 10           # (2-N, where so many inside do end it, limit: so many more than are in by then, once a coin has you up again)
 enum { WAIT, RUN, HOLD, STEP, GRAB, HAUL, LAND, FALL, LIE, GONE }
 const HEAPED := [HOLD, STEP, GRAB, HAUL]   # (up against the wall)
 
@@ -57,7 +57,7 @@ var clock := 0.0; var wave := 0; var blood := Vector4.ZERO; var crossed := 0
 var still := PackedFloat32Array(); var peak := PackedFloat32Array(); var drive := PackedFloat32Array()   # how long each heap has got no higher, the height it had got to, and how hard they press on for it (0 to 1: _heaps)
 var lost := false   # (too few are left to reach the edge: they mill about before the wall, where you can see them)
 var given := 0   # (how often ammunition has come: _supply)
-var limit := BREACH; var warned := 0; var _came := 0; var _told := 0.0   # how many inside it stands (a coin: forgive); what has been said of those who are
+var limit := 0; var warned := 0; var _came := 0; var _told := 0.0   # how many inside end it (0: none do, 2-1; 2-N's thirty, and a coin's more: forgive); what has been said of those who are
 var dead: Corpses
 var _odd := false; var _voice := 0.0; var _slam := 0.0; var _bed := 0.0; var _bed_to := 0.0; var _bed_c := Vector3(0, 2.5, -3); var _bed_p := _bed_c; var _rocks: Array = []; var _grid := {}; var _zt := 0.0
 
@@ -131,7 +131,7 @@ func soak() -> Vector4: return blood
 
 ## what the music is told of it, five times a second, as the village tells of its own (main._village_music): the front of those
 ## running in as the nearest (at half its distance: the field is wide), those at the wall as so many close to you, and the
-## worst: four of them hanging from its edge at once, or half of BREACH inside
+## worst: four of them hanging from its edge at once, or seven inside
 func near_you() -> Dictionary:
 	var at := 0; var hung := 0; var d := INF; var k := inside()
 	for m in mobs:
@@ -139,7 +139,7 @@ func near_you() -> Dictionary:
 		if m.st == RUN: d = minf(d, -m.e.pos.z * 0.5)
 		elif m.st == GRAB or m.st == HAUL: hung += 1
 		else: at += 1
-	return {"close": at / 6 + hung * 2 + k * 2, "dist": minf(d, 4.0 if at + k > 0 else INF), "worst": hung >= 4 or k >= BREACH / 2, "hung": hung}
+	return {"close": at / 6 + hung * 2 + k * 2, "dist": minf(d, 4.0 if at + k > 0 else INF), "worst": hung >= 4 or k >= 7, "hung": hung}
 
 # ---------------- each frame ----------------
 func tick(dt: float) -> void:
@@ -218,22 +218,24 @@ func _bars() -> void:
 	if d.size() > TELL: d.sort_custom(func(a: Mob, b: Mob) -> bool: return a.e.dist < b.e.dist)
 	for i in mini(TELL, d.size()): d[i].tell = true
 
-## how it stands inside: each one over the wall told of, the alarm at ten and at five short of the limit, and at that the wall has fallen
+## how it stands inside: each one over the wall told of, and the alarm at ALARM's; where so many end it (2-N), at ten and at five
+## short of that, and at that the wall has fallen
 func _within(dt: float) -> void:
 	var k := inside(); _told -= dt
 	if _came > 0 and _told <= 0.0:
 		_told = 2.4; game.say_red("좀비%s 넘어왔습니다" % (" %d마리가" % _came if _came > 1 else "가")); _came = 0   # (how many are in by now: at the top of the screen)
-	if k <= limit - 13: warned = 0
-	elif warned < 2 and k >= limit - [10, 5][warned]:
+	var at: Array = [limit - 10, limit - 5] if limit > 0 else ALARM
+	if k <= at[0] - 3: warned = 0
+	elif warned < 2 and k >= at[warned]:
 		warned += 1; Snd.play("wall_siren", 1.0, null, true)
-		if en.banner.is_valid(): en.banner.call("벽 안에 좀비 %d마리" % k, "%d마리가 되면 방벽이 무너집니다 · 들어온 좀비부터 잡으세요" % limit, 2.6)
-	if k >= limit: game.over("breach")
+		if en.banner.is_valid(): en.banner.call("벽 안에 좀비 %d마리" % k, "%d마리가 되면 방벽이 무너집니다 · 들어온 좀비부터 잡으세요" % limit if limit > 0 else "들어온 좀비부터 잡으세요 · 물리면 5초 안에 해독약", 2.6)
+	if limit > 0 and k >= limit: game.over("breach")
 ## for every SUPPLY_AT of them you have killed: ammunition for all your guns
 func _supply() -> void:
 	if game.guns == null or game.kills < (given + 1) * SUPPLY_AT or game.kills >= COUNT: return
 	given += 1; game.guns.supply(SUPPLY); Snd.play("pickup_ammo", 1.0, null, true)
 	if en.banner.is_valid(): en.banner.call("탄약 보급", "좀비 %d마리 처치 · 모든 총의 예비탄 1/3" % (given * SUPPLY_AT), 2.4)
-## a coin has you up again after the wall fell (Game.revive): it holds till MORE than are in now are
+## (2-N) a coin has you up again after the wall fell (Game.revive): it holds till MORE than are in now are
 func forgive() -> void: limit = maxi(limit, inside() + MORE); warned = 0
 
 ## every now and then: where each heap's middle is, how many are at it, how high it stands. A heap that grows no higher does not

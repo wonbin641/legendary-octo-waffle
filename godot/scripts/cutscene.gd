@@ -463,7 +463,7 @@ func wall_shots() -> Array:
 	return [
 		{"dur": 3.4, "from0": Vector3(-15.0, 6.4, -119.0), "from1": Vector3(-8.0, 4.6, -113.5), "at0": Vector3(-6.0, 1.2, -96.0), "at1": Vector3(2.0, 3.6, -40.0), "sub": "들판 건너편에 좀비 %d마리" % Horde.COUNT},
 		{"dur": 3.0, "from0": Vector3(-35.0, 1.5, -8.5), "from1": Vector3(-25.0, 1.9, -7.0), "at0": Vector3(-8.0, 3.4, -0.4), "at1": Vector3(4.0, 3.8, -0.2), "sub": "높이 5m 콘크리트 방벽 · 서로를 밟고 쌓아 올라옵니다"},
-		_home(2.6, 9.0, 4.0, "벽 위에서 막으세요 · 벽 안에 %d마리가 들어오면 방벽이 무너집니다" % Horde.BREACH)]
+		_home(2.6, 9.0, 4.0, "벽 위에서 막으세요 · 물리면 5초 안에 해독약을 맞아야 합니다")]
 
 ## 2-N ((다음 버전)): the first wave out at dusk; the guns up on the wall; the yard behind it, its nests and its twin guns before
 ## the three gates; and down to you. how: what takes hold of a gun here ("E 키로")

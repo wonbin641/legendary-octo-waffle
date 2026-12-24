@@ -711,16 +711,21 @@ static func touch_buttons_for(s: Vector2, ins: Array, jet: bool, realm := false,
 		b["turret"] = [at.call(244 if throws else 180, 160, 50), 25.0, "포탑"] if short else [at.call(268 if throws else 198, 170, 54), 27.0, "포탑"]
 	return b
 
+static func pill_for(s: Vector2, ins: Array, w: float, bottom: float, h: float, tall_y: float) -> Rect2:
+	return Rect2(16.0 + ins[0], tall_y, w, h) if s.y > s.x * 1.1 else Rect2((s.x + ins[0] - ins[2]) / 2.0 - w / 2.0, s.y - bottom - ins[3] - h, w, h)
+## the antidote's: where it is, or was while the needle is in (held: as if there were one still; the HUD puts the seconds left beside it, (다음 버전))
+func anti_pill(held := false) -> Rect2: return anti_pill_for(hud.size, safe_in, f_bold.get_string_size(_anti_word(held), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x)
+static func anti_pill_for(s: Vector2, ins: Array, word_w: float) -> Rect2: return pill_for(s, ins, word_w + 48.0, 150.0, 54.0, s.y / 2.0 + 102.0)
+func _anti_word(held := false) -> String: return "해독약 사용 (%d)" % game.antidotes if game.antidotes > 0 or held else "해독약 없음"
+
 ## the pill buttons low in the middle: the antidote (while infected or poisoned), getting on or the hall's key, getting off.
 ## On a tall screen the round buttons fill the bottom right, so the pills go down the left under the arrows instead
 ## (the browser game puts a control deck there). all: every pill with its longest words, to check the layout
 func _touch_pills(all := false) -> Dictionary:
-	var s := hud.size; var p := {}; var tall := s.y > s.x * 1.1; var row := s.y / 2.0 + 78.0 + 24.0
+	var s := hud.size; var p := {}; var row := s.y / 2.0 + 78.0 + 24.0
 	var pill := func(text: String, bottom: float, h: float, pad: float, fs: int, tall_y: float) -> Rect2:
-		var w := f_bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + pad * 2.0
-		return Rect2(16.0 + safe_in[0], tall_y, w, h) if tall else Rect2((s.x + safe_in[0] - safe_in[2]) / 2.0 - w / 2.0, s.y - bottom - safe_in[3] - h, w, h)
-	if all or ((game.infected or game.poison_t > 0.0) and not game.inject_on):
-		var at := "해독약 사용 (%d)" % game.antidotes if game.antidotes > 0 or all else "해독약 없음"; p["anti"] = [pill.call(at, 150, 54, 24, 15, row), at]
+		return pill_for(s, safe_in, f_bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + pad * 2.0, bottom, h, tall_y)
+	if all or ((game.infected or game.poison_t > 0.0) and not game.inject_on): p["anti"] = [anti_pill(all), _anti_word(all)]
 	var act := "코끼리로 옮겨 타기" if all else _ride_act()   # (all: every pill at once, the longest of its words)
 	if act != "": p["car"] = [pill.call(act, 16, 50, 26, 15, row + 116.0), act]
 	var pa := _post_act(); var wa := _wave_act()   # (2-N: its guns, and the next wave called)

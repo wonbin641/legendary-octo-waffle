@@ -638,13 +638,14 @@ func _glow(e: Foe, kind: String) -> void:
 
 ## bodies do not stand inside each other: each pair in the browser game's order, but only those whose 10 m squares touch and
 ## with someone awake in them (it passes over a pair more than 5 m apart either way, or with nobody awake, and nobody is
-## shoved 5 m in one frame), not all five thousand
+## shoved 5 m in one frame), not all five thousand. At the wall of 2-1 and 2-N, where a hundred can press round you at once (no
+## number inside ends 2-1 any more, (다음 버전)), squares of 1.4 m: two near enough to shove each other are in ones that touch
 func _separate() -> void:
-	var count := list.size(); var squares := {}; var sq_key := PackedInt32Array(); sq_key.resize(count)
+	var count := list.size(); var squares := {}; var sq_key := PackedInt32Array(); sq_key.resize(count); var per := 0.1 if horde == null else 0.7
 	for i in count:
 		var a := list[i]
 		if a.downed or a.fly or a.giant or a.mob != null or (a.herd != null and a.herd.held()): sq_key[i] = -1; continue
-		var k := (floori(a.pos.x * 0.1) + 512) * 1024 + floori(a.pos.z * 0.1) + 512; sq_key[i] = k
+		var k := (floori(a.pos.x * per) + 512) * 1024 + floori(a.pos.z * per) + 512; sq_key[i] = k
 		if squares.has(k): (squares[k] as Array).push_back(i)
 		else: squares[k] = [i]
 	# a pair counts only with someone awake in it: gather them round the awake, then go through them in the old order
