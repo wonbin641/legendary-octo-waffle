@@ -4,7 +4,8 @@ extends Node
 ## skill: how fast the bot turns and how near the mark it holds the crosshair (1: a sure hand; 0.4: somebody new to it). It
 ## looks at what is nearest to doing harm, turns onto the mark (Flak.lead) and with it as it moves, fires while it is near it, lets the barrels cool
 ## and calls the Singung for the big ones. In a window, --shots=<s,s,…> --out=<folder> writes what is on the screen at those times (--nogun: without the gun,
-## --touch: a phone's controls). Printed: every wave's end, and how it came out.
+## --touch: a phone's controls). --screens --out=<folder>: the board with the stage picked, its briefing, its pages of the codex, the
+## pause and both ends, a picture of each (and what Ui.audit finds). Printed: every wave's end, and how it came out.
 var args := {}; var main; var R := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -14,12 +15,14 @@ func _ready() -> void:
 
 func _go() -> void:
 	var mode := str(args.get("mode", "easy")); if mode != Store.mode(): Store.set_mode(mode)
+	if args.has("touch"): main.look_mode = "touch"; main.is_touch = true; main.ui.is_touch = true; main.guns.look_mode = "touch"; main.apply_settings(); main._zoom_touch()
 	seed(int(args.get("seed", "1"))); R.seed = int(args.get("seed", "1")); var t0 := Time.get_ticks_msec(); main.command("start 23"); print("built in %d ms, state %s" % [Time.get_ticks_msec() - t0, main.state])
 	var raid: AirRaid = main.world.airbase.raid; var seat := raid.seat; var pl: Player = main.player; var g: Game = main.game; var guns: Guns = main.guns; var skill := float(args.get("skill", "0.7")); raid.R.seed = 2307 + int(args.get("seed", "1"))
 	if args.has("from"): raid.wave = int(args.from)
+	if args.has("screens"): await _screens(); get_tree().quit(); return
 	const DT := 1.0 / 30.0; var last := -1; var target = null; var react := 0.0; var off := Vector2.ZERO; var was := Vector2.ZERO; var was_on = null; var rate := Vector2.ZERO; var worst := 0.0; var work := 0.0; var n := 0; var t1 := Time.get_ticks_msec(); var shots0 := 0
 	if main.state != "playing": main.cut.finish() if main.state == "cutscene" else main._go_play()
-	var shots: Array = str(args.get("shots", "")).split(",", false); if args.has("touch"): main.look_mode = "touch"; main.is_touch = true; main.ui.is_touch = true; guns.look_mode = "touch"; main.apply_settings(); main.touch_ui.visible = true; main._zoom_touch()
+	var shots: Array = str(args.get("shots", "")).split(",", false); if args.has("touch"): main.touch_ui.visible = true
 	while Time.get_ticks_msec() - t1 < int(args.get("ms", "100000")):
 		while not shots.is_empty() and g.stats.time >= float(shots[0]):
 			var at: String = shots.pop_front(); raid.ab.gun.root.visible = not args.has("nogun"); main.hudd.in_t = 9.0; main.hud.queue_redraw(); main.touch_ui.queue_redraw()
@@ -51,3 +54,24 @@ func _go() -> void:
 		if n % 400 == 0: await get_tree().process_frame
 	print("END %s mode %s skill %.2f: %.0f s, wave %d, kills %d/%d, passed %d, guard %.0f, hp %.0f, earned %d, shots %d hits %d | downed %s | %.2f ms a tick, %.1f worst" % [g.result if g.result != "" else "(still on)", mode, skill, g.stats.time, raid.wave, g.kills, g.goal, raid.passed, raid.guard, pl.hp, g.stats.earned, guns.shots, guns.hits, str(raid.downed), work / maxi(1, n), worst])
 	get_tree().quit()
+
+## the menus that show the stage, one after the other
+func _screens() -> void:
+	var ui = main.ui; var out := str(args.get("out", "/tmp")); var raid: AirRaid = main.world.airbase.raid; main.world.airbase.gun.root.visible = false
+	if args.has("notch"): ui.safe = [32.0, 24.0, 0.0, 0.0]; main.safe_in = ui.safe
+	var snap := func(n: String) -> void:
+		await _on(1.2)
+		get_viewport().get_texture().get_image().save_png(out.path_join(n + ".png")); print("screen %s: %s" % [n, ui.audit()])
+	main.pause_game(); await snap.call("pause"); main.resume_game(); await get_tree().process_frame
+	raid.guard = 74.0; main.game.kills = 93; main.game.finish(); main.game.stats.time = 372.0
+	await _on(8.0)
+	await snap.call("won"); main.to_menu(); await get_tree().process_frame; main.command("select 23"); await snap.call("board")
+	main.command("brief 23"); await snap.call("brief"); ui.back(); await get_tree().process_frame; ui.cx_tab = "enemy"; ui.cx_st = Store.STAGE_TAG[23]; ui.open_sub("codex"); await snap.call("codex"); ui.back()
+	main.command("start 23"); main._go_play() if main.state != "playing" else null; main.world.airbase.gun.root.visible = false; await get_tree().process_frame
+	main.player.hp = 500.0; main.world.airbase.raid._cost(200.0, Vector3(80, 0, 0), 0.0); main.game.kills = 41; main.game.conts = 0; main.game.give_up() if main.game.cont_on else null
+	await _on(14.0)
+	await snap.call("lost")
+## so many seconds gone by without drawing them, then a few frames drawn
+func _on(s: float) -> void:
+	for i in int(s * 30.0): main._process(1.0 / 30.0)
+	for i in 4: await get_tree().process_frame
