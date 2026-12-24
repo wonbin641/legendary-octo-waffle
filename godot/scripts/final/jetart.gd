@@ -1,7 +1,7 @@
 class_name JetArt
-## The jets of 최종장1 ((다음 버전)), all of them seen from afar: the light fighters parked on the apron, whole and burnt out;
-## the twin-engined bombers and delta fighters that come over the sea in the film, and what falls from them. Outward shapes by
-## eye. +z the nose, +x its left, y up; parked ones stand with their wheels at 0. AirbaseArt.solid(true) is what they wear.
+## The jets of 최종장1 ((다음 버전)) that are seen from afar: the twin-engined bombers and delta fighters that come over the sea in
+## the film, what falls from them, and what is left of a fighter on the apron (whole, near by: JetNear). Outward shapes by eye.
+## +z the nose, +x its left, y up. AirbaseArt.solid(true) is what they wear.
 
 const P := AirbaseArt.PLAIN; const ST := AirbaseArt.STEEL; const CH := AirbaseArt.CHAR; const GL := AirbaseArt.GLASS
 static var _m := {}
@@ -37,27 +37,7 @@ static func star(k: ArtKit, c: Vector3, r: float, n: Vector3) -> void:
 		var a := TAU * i / 5.0; var p := up + (x * cos(a) + y * sin(a)) * r; var l := up + (x * cos(a + 0.628) + y * sin(a + 0.628)) * r * 0.4; var q := up + (x * cos(a - 0.628) + y * sin(a - 0.628)) * r * 0.4
 		k._tri(k._v(up, n), k._v(p, n), k._v(l, n)); k._tri(k._v(up, n), k._v(p, n), k._v(q, n))
 
-## the light fighter of the base, standing on the apron
-static func friend() -> ArrayMesh:
-	if _m.has("friend"): return _m.friend
-	var k := ArtKit.new(); var up := Color("7b858c"); var dn := Color("a7afb3"); k.at(Vector3(0, 1.62, 0))
-	body(k, [[7.4, -0.05, 0.02, 0.02], [7.0, -0.05, 0.11, 0.10], [6.0, -0.02, 0.28, 0.27], [4.6, 0.04, 0.44, 0.45], [3.4, 0.10, 0.52, 0.60], [2.0, 0.08, 0.62, 0.64, 2.4], [0.6, 0.04, 0.86, 0.60, 2.8], [-1.4, 0.02, 0.92, 0.56, 3.0], [-3.6, 0.04, 0.86, 0.54, 2.8], [-5.4, 0.06, 0.74, 0.48, 2.4], [-6.6, 0.08, 0.62, 0.38, 2.4]], up, dn)
-	for s: float in [-1.0, 1.0]:
-		body(k, [[2.35, 0.0, 0.20, 0.34, 3.0], [1.6, 0.0, 0.24, 0.40, 3.0], [-0.6, 0.0, 0.18, 0.40, 3.0]].map(func(q: Array) -> Array: return [q[0], q[1], q[2], q[3], q[4]]), up, dn, 14); k.paint("15181a", 0.0, 0.9, P)
-		wing(k, [Vector3(s * 0.8, -0.18, 1.0), 3.5, 0.17], [Vector3(s * 4.05, -0.20, -0.75), 0.95, 0.05], up, dn); wing(k, [Vector3(s * 0.7, -0.17, 3.1), 2.2, 0.06], [Vector3(s * 1.35, -0.18, 0.9), 0.3, 0.03], up, dn)
-		wing(k, [Vector3(s * 0.7, -0.02, -4.7), 1.9, 0.10], [Vector3(s * 2.15, -0.06, -5.9), 0.75, 0.04], up, dn); body(k, [[0.5, -0.21, 0.02, 0.02], [0.1, -0.21, 0.07, 0.07], [-1.9, -0.21, 0.07, 0.07], [-2.6, -0.21, 0.02, 0.02]].map(func(q: Array) -> Array: return q), Color("d8d8d4"), Color("d8d8d4"), 8)
-		k.paint("2a2c2e", 0.6, 0.45, ST); k.at(Vector3(s * 0.34, 0.08, -6.6), Vector3(PI / 2, 0, 0)); k.lathe(PackedVector2Array([Vector2(0.20, -0.5), Vector2(0.28, 0.0)]), 12); k.pop()
-		k.paint("b9bcbc", 0.5, 0.4, ST); BaseKit.rod(k, Vector3(s * 0.9, -0.3, -0.7), Vector3(s * 1.35, -1.32, -0.75), 0.055); k.paint("17181a", 0.0, 0.85, P); k.at(Vector3(s * 1.38, -1.34, -0.75), Vector3(0, 0, PI / 2)); k.cyl(0.27, 0.27, 0.16, 14); k.pop()
-	wing(k, [Vector3(0, 0.55, -2.9), 3.2, 0.15], [Vector3(0, 2.42, -5.0), 1.15, 0.05], up, up, Vector3.RIGHT)
-	k.paint("b9bcbc", 0.5, 0.4, ST); BaseKit.rod(k, Vector3(0, -0.4, 4.2), Vector3(0, -1.36, 4.4), 0.05); k.paint("17181a", 0.0, 0.85, P); k.at(Vector3(-0.06, -1.40, 4.4), Vector3(0, 0, PI / 2)); k.cyl(0.20, 0.20, 0.12, 12); k.pop()
-	k.paint("1c2429", 0.1, 0.10, P); var rings: Array = []      # the canopy
-	for q: Array in [[4.75, 0.42, 0.03, 0.03], [4.2, 0.50, 0.26, 0.22], [3.4, 0.62, 0.34, 0.38], [2.5, 0.66, 0.34, 0.36], [1.7, 0.62, 0.24, 0.18], [1.1, 0.58, 0.05, 0.05]]:
-		var r := PackedVector3Array(); for j in 14: var a := TAU * j / 14.0; r.push_back(Vector3(cos(a) * q[2], q[1] + sin(a) * q[3], q[0]))
-		rings.push_back(r)
-	k.grid(rings, true, true)
-	for s: float in [-1.0, 1.0]: disc(k, Vector3(s * 2.6, -0.105, -0.55), 0.40, Vector3.UP, Color("d9d9d2")); disc(k, Vector3(s * 2.6, -0.095, -0.55), 0.26, Vector3.UP, Color("a8322c") if s > 0 else Color("2c4f86"))
-	k.pop(); _m.friend = k.mesh(); return _m.friend
-## ...and burnt where it stood
+## a light fighter of the base burnt where it stood on the apron (whole: JetNear)
 static func wreck() -> ArrayMesh:
 	if _m.has("wreck"): return _m.wreck
 	var k := ArtKit.new(); var R := RandomNumberGenerator.new(); R.seed = 11; var a := Color("39352f"); var b := Color("211e1b")

@@ -22697,6 +22697,21 @@ func _ab_look() -> void:
 	for q: Array in [["the 샛별-9's missile's fire", SaetbyolArt._flame], ["the Singung's", SingungArt._flame], ["the swarms", (r.crowds.dart.mi.material_override as ShaderMaterial).shader], ["the 샛별-9", r.spares.s9[0].mat.shader], ["the AN-2", r.spares.an2[0].mat.shader]]:
 		if q[1] == null or not kinds.has(q[1]): late.push_back(q[0])
 	check(AB + "nothing of the raid is drawn for the first time in the middle of the fight: the swarms, the AN-2, the big drones and the fires that a missile and the Singung's round fly on are all made ready, out of sight, as it begins", late.is_empty() and early.size() >= 20, [late, early.size()])
+	# the aeroplanes on the apron
+	var odd := []; var least := INF; var img := JetNear.shade().get_image(); var rim := 0; var dark := 0
+	for j: Dictionary in ab.jets:
+		var parts: Array = [j.near]; parts.append_array(j.near.get_children()); least = minf(least, ((j.whole as Node3D).global_transform * JetNear.BOX.get_center()).distance_to(eye)); var fits: bool = parts.size() == 3 and j.whole.visibility_range_begin == JetNear.FAR and j.whole.custom_aabb == JetNear.BOX
+		for q: GeometryInstance3D in parts: fits = fits and q.visibility_range_end == JetNear.FAR and q.custom_aabb == JetNear.BOX
+		if not fits or j.near.visible == j.down or j.whole.visible == j.down or j.ruin.visible != j.down: odd.push_back(j.at)
+	for y in img.get_height():
+		for x in img.get_width():
+			if img.get_pixel(x, y).r < 0.5: continue
+			dark += 1
+			if x == 0 or y == 0 or x == img.get_width() - 1 or y == img.get_height() - 1: rim += 1
+	var faces := func(q: ArrayMesh) -> int: return q.surface_get_array_index_len(0) / 3
+	var fine: int = faces.call(JetNear.mesh()); var rough: int = faces.call(JetNear.plain()); var part := float(dark) / (img.get_width() * img.get_height())
+	check(AB + "the light fighters on the apron: in the film, near by, with everything on them; further off plainly made, the one going just as the other comes, and from your seat only that; burnt, neither; each one's shade in its own shape, none of it cut off",
+		ab.jets.size() == 8 and odd.is_empty() and least > JetNear.FAR + 2.0 and fine in range(12000, 20001) and rough < 2600 and part > 0.15 and part < 0.45 and rim == 0, [ab.jets.size(), odd, least, fine, rough, part, rim])
 	# the smoke and the flashes round you
 	var B: AirBoom = ab.boom; var gleams := []; var soft: String = B.mats[0].shader.code; var puffs := func() -> Array: return [int(B._i.soft), int(B._i.glow), int(B._i.clod)]
 	for less: bool in [true, false]: Store.settings.flashLess = less; B.step(0.01); gleams.push_back(B.mats.map(func(q: ShaderMaterial): return q.get_shader_parameter("gleam")))
