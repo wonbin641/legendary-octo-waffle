@@ -5,7 +5,7 @@ extends Node
 ## box, and on the fire button in a fight. It needs a real window (a phone's size cannot be had headless):
 ## xvfb-run -a -s "-screen 0 2400x1080x24" godot --rendering-driver opengl3 --resolution 2400x1080 --path godot res://tests/touch.tscn
 ## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/touch.tscn -- --only=title; 1.74.0's,
-## the skill game-detail-bar's on the phone: -- --only=skill, after the 초기화면's; 1.93.0's records: -- --only=records, after them too; 1.95.0's 3인칭 and the hero: -- --only=view3, the same; stage 6: -- --only=realm, the same; the elf's scope, stage 6's law: -- --only=law, the same)
+## the skill game-detail-bar's on the phone: -- --only=skill, after the 초기화면's; 1.93.0's records: -- --only=records, after them too; 1.95.0's 3인칭 and the hero: -- --only=view3, the same; stage 6: -- --only=realm, the same; the elf's scope, stage 6's law: -- --only=law, the same; 작아지는 약's button: -- --only=potion, the same, (다음 버전))
 ## Its final checks (run 50 times or more and never failed: final_check, 1.90.0) are told only by the final test, which runs only when
 ## the owner says "최종 테스트 돌려" or with the full tests of a version whose middle number is a multiple of 30: the same command with res://tests/final/final_touch.tscn (final/README.md)
 
@@ -36,7 +36,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): an error no check expected
 ## fails the run, as does a run that told no check, an --only that names no block of it, or a run that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "skill", "records", "view3", "realm", "law"]
+const ONLY := ["title", "skill", "records", "view3", "realm", "law", "potion"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -62,12 +62,12 @@ func _process(_dt: float) -> void: _nth += 1; unseen.draw(main, _nth % 30 == 1)
 
 func _frames(n := 2) -> void:
 	for i in n: await get_tree().process_frame
-func _press(p: Vector2) -> void:
-	var e := InputEventScreenTouch.new(); e.position = p * K; e.pressed = true; Input.parse_input_event(e); await _frames()
-func _lift(p: Vector2) -> void:
-	var e := InputEventScreenTouch.new(); e.position = p * K; e.pressed = false; Input.parse_input_event(e); await _frames()
-func _tap(p: Vector2) -> void:
-	await _press(p); await _lift(p)
+func _press(p: Vector2, finger := 0) -> void:
+	var e := InputEventScreenTouch.new(); e.index = finger; e.position = p * K; e.pressed = true; Input.parse_input_event(e); await _frames()
+func _lift(p: Vector2, finger := 0) -> void:
+	var e := InputEventScreenTouch.new(); e.index = finger; e.position = p * K; e.pressed = false; Input.parse_input_event(e); await _frames()
+func _tap(p: Vector2, finger := 0) -> void:
+	await _press(p, finger); await _lift(p, finger)
 ## the Esc key pressed and let go, as a keyboard sends it
 func _esc() -> void:
 	for down in [true, false]:
@@ -181,12 +181,13 @@ func _ready() -> void:
 		oo_q == ["dlg", "old_out"] and oo_issues.is_empty() and oo_btns.all(func(r): return (r as Rect2).size.x >= 44.0 and (r as Rect2).size.y >= 44.0) and oo_kept == ["menu", 500, false],
 		[oo_q, oo_issues, oo_btns, oo_kept])
 	Store.save = oo_keep; Store.persist()
-	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args() or "--only=records" in OS.get_cmdline_user_args() or "--only=view3" in OS.get_cmdline_user_args() or "--only=realm" in OS.get_cmdline_user_args() or "--only=law" in OS.get_cmdline_user_args():   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: here the 초기화면's, or 1.74.0's or 1.93.0's after them)
+	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args() or "--only=records" in OS.get_cmdline_user_args() or "--only=view3" in OS.get_cmdline_user_args() or "--only=realm" in OS.get_cmdline_user_args() or "--only=law" in OS.get_cmdline_user_args() or "--only=potion" in OS.get_cmdline_user_args():   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: here the 초기화면's, or 1.74.0's or 1.93.0's after them)
 		if "--only=skill" in OS.get_cmdline_user_args(): await _skill_check()
 		if "--only=records" in OS.get_cmdline_user_args(): await _records_check()
 		if "--only=view3" in OS.get_cmdline_user_args(): await _view3_check()
 		if "--only=realm" in OS.get_cmdline_user_args(): await _realm_check()
 		if "--only=law" in OS.get_cmdline_user_args(): await _law_check(); await _forge_check()
+		if "--only=potion" in OS.get_cmdline_user_args(): await _potion_check()
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		_end(); return
 	# the weapon layout from the menu
@@ -402,6 +403,7 @@ func _ready() -> void:
 	await _view3_check()   # (1.95.0: 3인칭 and the hero, after them all)
 	await _law_check()   # (1.101.0: the elf's scope)
 	await _forge_check()   # (1.102.0: the dwarf's giant turret)
+	await _potion_check()   # ((다음 버전): 작아지는 약 and 돌아오는 약)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -731,4 +733,27 @@ func _forge_check() -> void:
 	await _drag(Vector2(main.hud.size.x * 0.62, main.hud.size.y * 0.35), Vector2(90, 0)); await _frames(3); var turned := wrapf(P.yaw - yaw0, -PI, PI) < -0.05
 	check("the dwarf's giant turret on the phone: a button more in a fight once it is yours, a finger's size and clear of every other and the arrows; tapped at 64 % it says so and builds nothing, tapped full it sets the turret up; before the turret 근접 is 망치 and a tap of it gives the turret 300 of its health; a finger drawn over the screen still turns the view",
 		names == [false, true] and clash.is_empty() and sizes[0] >= 44.0 and sizes[1] == "근접" and did.slice(0, 2) == [false, "거대 룬 포탑 · 게이지 64%"] and did.slice(2) == [true, 0.0, "망치", 1300.0] and turned, [names, clash, sizes, did, turned])
+	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; main.to_menu(); Store.save = keep; Store.persist(); main.apply_settings(); await _frames(2)
+
+## 작아지는 약 and 돌아오는 약 by a finger ((다음 버전), C-ㄹ-11; Potion): with 5-2 cleared there is a button more in a fight, in the toys'
+## rooms too, a finger's size and clear of everything; a tap drinks the blue one, and while it lasts the arrows still walk you and 사격 does
+## nothing; small, the same button is the gold one
+func _potion_check() -> void:
+	var game_ := func(t: float) -> void:   # (so many seconds of the game's own time)
+		var t0: float = main.time
+		while main.time - t0 < t: await _frames(1)
+	main.to_menu(); await _frames(2); var keep: Dictionary = Store.save.duplicate(true); main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var names := []; var clash := []; var sizes := []
+	for q: Array in [[[1, 9], 1], [[1, 9, Store.ST_TOY_BATH], Store.ST_TOY], [[1, 9, Store.ST_TOY_BATH], 1]]:
+		Store.save.cleared = q[0].duplicate(); Store.save.loadout = ["pistol", null, null, null, null, null, null]; main.command("touch"); main.command("start %d" % q[1]); main.player.invuln = 1e9; await game_.call(0.8); await _tap(Vector2(450, 200)); await game_.call(0.3)
+		var b: Dictionary = main._touch_buttons(); names.push_back(b.has("potion")); clash.append_array(_apart(b))
+		if b.has("potion"): sizes.push_back(float(b.potion[1]) * 2.0)
+	for e in main.enemies.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
+	var P: Player = main.player; var pt: Potion = main.game.potion; P.pos = Vector3(0.0, 0.0, 6.0); P.yaw = 0.0; P.pitch = 0.0; P.hp = 700.0; await game_.call(0.2); var at: Vector2 = main._touch_buttons().potion[0]; var shots: int = main.game.stats.shots
+	await _tap(at); await game_.call(0.4); var did := [pt.on, pt.to_small, pt.drunk]; var from := P.pos; var pad: Rect2 = main._touch_rects().pad; var ahead := pad.position + Vector2(pad.size.x * 0.5, pad.size.y * 0.14)
+	await _press(ahead); await _tap(main._touch_buttons().fire[0], 1); await _tap(at, 1); await game_.call(1.2); await _lift(ahead)   # (one thumb on the arrows, the other tapping)
+	did.append_array([P.pos.distance_to(from) > 1.0, main.game.stats.shots - shots, pt.drunk]); await game_.call(4.0); did.append_array([pt.on, snappedf(P.size, 0.001), P.hp]); clash.append_array(_apart(main._touch_buttons()))
+	await _tap(main._touch_buttons().fire[0]); await game_.call(0.4); did.push_back(main.game.stats.shots > shots); await _tap(at); await game_.call(0.4); did.append_array([pt.on, pt.to_small]); await game_.call(5.0); did.append_array([pt.on, P.size, P.hp])
+	check("작아지는 약 on the phone: a button more in a fight once 5-2 is cleared, in the toys' room too, a finger's size and clear of every other and the arrows; tapped it drinks the blue one, and for its five seconds the arrows walk you, 사격 shoots nothing and another tap is no second bottle; a tenth of your height with the same health, you shoot, and the same button brings you back",
+		names == [false, true, true] and clash.is_empty() and sizes.all(func(d: float) -> bool: return d >= 44.0) and did == [true, true, 1, true, 0, 1, false, 0.1, 700.0, true, true, false, false, 1.0, 700.0], [names, clash, sizes, did])
 	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; main.to_menu(); Store.save = keep; Store.persist(); main.apply_settings(); await _frames(2)

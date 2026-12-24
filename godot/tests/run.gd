@@ -22893,7 +22893,7 @@ func _potions() -> void:
 	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill; lt.open_chest = gm.open_chest; gm.potion_how = func() -> String: return "B 키로"
 	gm.hint = func(t: String, _s: float) -> void: said.push_back(t)
 	var C := {"w": w, "cam": cam, "pl": pl, "en": en, "pr": pr, "g": g, "gm": gm, "said": said, "t": 0.0, "at": Vector3.ZERO, "boxes": []}
-	_pt_yours(C); _pt_drunk(C); _pt_body(C); _pt_hit(C); _pt_room(C); _pt_ends(C); _pt_screen(C)
+	_pt_yours(C); _pt_drunk(C); _pt_body(C); _pt_hit(C); _pt_room(C); _pt_ends(C); _pt_screen(C); await _pt_told(C)
 	Snd.played.clear(); Snd.keep_log = keep; gm.begin(1); Player.wear(1.0)
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	await get_tree().process_frame; reset_test_state()
@@ -23054,6 +23054,24 @@ func _pt_screen(C: Dictionary) -> void:
 					if throws: rr["cans"] = Rect2(16.0 + q[1][0], s.y / 2.0 + 218.0, cans, 46.0) if s.y > s.x * 1.1 else Rect2((s.x + q[1][0] - q[1][2] - cans) / 2.0, s.y - 62.0, cans, 46.0)   # (stage 5's bedtime: 탄산 캔 12, Main._touch_pills)
 					for k: String in rr: if c.clamp((rr[k] as Rect2).position, (rr[k] as Rect2).end).distance_to(c) < r: bad.push_back([s, q[1][0], throws, jet, tower, k])
 	check("...and that button, 약: 50 across and more, at every size of phone and tablet, clear of all the others (the turret's, the jetpack's way down, stage 5's things to throw), of the arrows, the map, the words under the crosshair and bedtime's cans; none of them moved for it", bad.is_empty() and n == 64, [bad.slice(0, 12), bad.size(), n])
+
+## what tells you of them besides the film, which may be skipped: the result sheet of the clear that gave you them, the settings' keys, the codex
+func _pt_told(C: Dictionary) -> void:
+	var gm: Game = C.gm; var had: Array = (Store.save.cleared as Array).duplicate(); Store.save.cleared = []; gm.begin(19); (C.en as Enemies).clear(); var u := _ui(); u.game = gm; u.guns = gm.guns; u.on_settings = func() -> void: pass
+	add_child(u); u.build(); u.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT); u.size = Vector2(1280, 720); u.safe = [0.0, 0.0, 0.0, 0.0]; u.is_touch = false; var L: LawUi = u.law_ui
+	var look := func(touch: bool) -> Array:
+		u.is_touch = touch; u.back_stack.clear(); u.show_screen("menu"); u.open_sub("settings"); var t := _words(u.set_body); u.back(); u.is_touch = false; return [t.contains("작아지는 약 · 돌아오는 약 · 약 버튼 마시기"), t.contains("작아지는 약 · 돌아오는 약 · B 마시기"), Codex.guns().filter(func(c: Dictionary) -> bool: return str(c.name) == "작아지는 약").size()]
+	var o := [look.call(false), look.call(true)]; Store.save.cleared = [Store.ST_TOY_BATH]; gm.result = "clear"; var bad := []
+	for q: Array in [[Vector2(1280, 720), [0.0, 0.0, 0.0, 0.0]], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0]], [Vector2(780, 360), [32.0, 0.0, 24.0, 0.0]], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0]], [Vector2(412, 915), [0.0, 0.0, 0.0, 0.0]]]:
+		u.size = q[0]; u.safe = q[1]; u.is_touch = q[0].x < 1000.0; u.layout(); u.back_stack.clear(); u.show_result("clear"); await get_tree().process_frame; await get_tree().process_frame; for t: String in _cs_look(u, q[0], q[1], "over"): bad.push_back([q[0], t])
+		if L.said == null or not L.said.is_inside_tree() or L.said.get_theme_font_size("font_size") < 11: bad.push_back([q[0], "not said"])
+		for page: String in (["settings", "codex"] if q[1][0] == 0.0 else ["settings"]): u.cx_tab = "gun"; u.back_stack.clear(); u.show_screen("menu"); u.open_sub(page); await get_tree().process_frame; await get_tree().process_frame; for t: String in _cs_look(u, q[0], q[1], page): bad.push_back([q[0], page, t])   # (the codex's window has always begun beside a camera hole: looked at without one)
+	u.back_stack.clear(); u.show_result("clear")
+	u.is_touch = false; u.size = Vector2(1280, 720); u.safe = [0.0, 0.0, 0.0, 0.0]; u.layout(); o.append_array([u.cur, L.said.text if L.said != null else ""]); gm.result = "dead"; u.show_result("dead"); o.push_back(L.said != null)
+	gm.begin(19); (C.en as Enemies).clear(); gm.result = "clear"; u.show_result("clear"); o.push_back(L.said != null); gm.result = ""; o.append_array([look.call(false), look.call(true)]); var card: Dictionary = Codex.guns()[-1]; var rows := " / ".join((card.rows as Array).map(func(q: Array) -> String: return "%s %s" % [q[0], q[1]]))
+	check("the clear that gives you the two says so on its result sheet too, and how to drink them (whoever skipped the film knows), at every size of screen; not a fall, nor a clear with them yours already; from then on they are among the settings' keys, a finger's button on a touch screen, and in the codex with their numbers",
+		o == [[false, false, 0], [false, false, 0], "over", "작아지는 약과 돌아오는 약을 얻었습니다 · 다음 싸움부터 B 키로 마십니다", false, false, [false, true, 1], [true, false, 1]] and bad.is_empty() and ["10분의 1", "5초", "체력 · 이동속도", "스테이지 1부터 5까지"].all(func(t: String) -> bool: return rows.contains(t)), [o, bad, rows])
+	u.queue_free(); Store.save.cleared = had; gm.begin(1)
 
 # ---------------- the film once 5-2 is cleared ((다음 버전)) ----------------
 const SF_LINES := ["거인이 쓰러지자, 욕실 벽의 거대한 문이 열렸습니다", "문 너머는 거인의 약 보관소였습니다", "거인은 사실 작아지는 약을 마시고", "작아진 몸으로 장난감 집에 들어가", "그 안에서 지내고, 놀기도 했던 것입니다", "그리고 돌아오는 약을 마시면, 다시 원래의 크기로 돌아왔습니다", "보관소에는 사람 크기에 맞는 약도 있었습니다"]

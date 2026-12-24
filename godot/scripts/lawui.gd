@@ -240,8 +240,10 @@ func _mount(gun: String) -> void:
 func scope_slot(col: Container) -> void:
 	var l := ui.lbl(str(Law.REWARD.elf.part.name), ui.f_bold, 14, GIFT); l.set_meta("scope", ui.cu_gun); col.add_child(l)
 	col.add_child(ui.lbl(_turned("사거리와 배율에 끝이 없음 · 조준 중 마우스 휠로 확대 · 떼거나 바꿀 수 없습니다"), ui.f_body, 12, Ui.STEEL, true))
-## the settings' list of keys: the turret's and the scope's own, once they are yours
+## the settings' list of keys: the turret's and the scope's own, once they are yours; and how the medicines of 5-2's store are drunk ((다음 버전), Potion)
 func keys_line(into: Container) -> void:
+	if Potion.has(): into.add_child(ui.lbl("작아지는 약 · 돌아오는 약 · 약 버튼 마시기 (5초 뒤 키가 10분의 1로, 다시 마시면 원래대로)" if ui.is_touch else
+		"작아지는 약 · 돌아오는 약 · B 마시기 (5초 뒤 키가 10분의 1로, 다시 마시면 원래대로) · 패드 십자 ↑ (스테이지 3은 십자 →)", ui.f_body, 13, Ui.INK, true))
 	if Law.has_active("tower"):
 		into.add_child(ui.lbl("거대 룬 포탑 · 게이지가 가득 차면 포탑 버튼 세우기 · 포탑 앞에서 근접 버튼 망치질" if ui.is_touch else
 			"거대 룬 포탑 · 게이지가 가득 차면 X 세우기 · 포탑 앞에서 V 망치질 · 패드 오른쪽 스틱 누르기 세우기 %s 망치질" % ("○" if ui.pad_ps else "B"), ui.f_body, 13, Ui.INK, true))
@@ -249,11 +251,16 @@ func keys_line(into: Container) -> void:
 	into.add_child(ui.lbl("천리안 조준경으로 보는 중 · + - 버튼 확대·축소 (누르고 있으면 계속)" if ui.is_touch else
 		"천리안 조준경으로 보는 중 · 마우스 휠 또는 + - 확대·축소 · 휠 누르기 ×4로 되돌리기 · 패드 %s 확대 %s 축소" % (["R1", "L1"] if ui.pad_ps else ["RB", "LB"]), ui.f_body, 13, Ui.INK, true))
 
-## the result sheet's, a stage of 6 won under the law: a line of its own under the last of the sheet's words, and none otherwise
+## the result sheet's, a stage of 6 won under the law: a line of its own under the last of the sheet's words, and none otherwise; and
+## 5-2 cleared for the first time ((다음 버전)): what the giant's store has given you, for whoever has skipped the film of it
 var said: Label = null
 func on_result(q: Dictionary) -> void:
 	if said != null: said.get_parent().remove_child(said); said.queue_free(); said = null
-	if q.is_empty() or not ui.ov.has("body"): return
-	said = ui.lbl(result_line(q), ui.f_bold, 13, GIFT, true); (ui.ov.body as Node).add_child(said); (ui.ov.body as Node).move_child(said, (ui.ov.best as Node).get_index() + 1)
+	var t := result_line(q) if not q.is_empty() else potion_line(ui.game)
+	if t == "" or not ui.ov.has("body"): return
+	said = ui.lbl(t, ui.f_bold, 13, GIFT, true); (ui.ov.body as Node).add_child(said); (ui.ov.body as Node).move_child(said, (ui.ov.best as Node).get_index() + 1)
+static func potion_line(g: Game) -> String:
+	if g == null or g.result != "clear" or g.stage != Store.ST_TOY_BATH or g.potion != null or not Potion.has(): return ""
+	return "작아지는 약과 돌아오는 약을 얻었습니다 · 다음 싸움부터 %s 마십니다" % (str(g.potion_how.call()) if g.potion_how.is_valid() else "B 키로")
 static func result_line(q: Dictionary) -> String:
 	return "%s 스테이지 6을 끝까지 깼습니다" % Races.josa(str(Races.R[q.race].name), "으로") if bool(q.end) else "스테이지 6의 법칙 · " + Law.line()

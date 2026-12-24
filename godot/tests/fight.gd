@@ -79,9 +79,9 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # the pieces, each played in a game of its own: a fight in each stage (9: stage 5, the toy room, in its first mode; 10:
 # stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, 1.101.0; the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
-# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, and the film 5-2 begins with (1.102.0)
+# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, the film 5-2 begins with (1.102.0), the one it ends with, and the medicines it gives you ((다음 버전))
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 21", "fight 22", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
-	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant"]
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant", "secret", "potion"]
 const FINAL_PIECES := ["flame", "sling", "keys", "cplain elf 700 end", "cplain dwarf 260 part", "raid elf 700"]   # those with a final check in them (final_check): all that the final test plays
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
@@ -130,6 +130,8 @@ func _ready() -> void:
 		"law": _law_run()
 		"forge": _forge_run()
 		"giant": _giant_film()
+		"secret": _secret_run()
+		"potion": _potion_run()
 		_: _tell("a piece called " + one, false)
 	var v: Array = watch.verdicts(told + left)
 	_harness("the piece \"%s\" heard no script error and no engine error that a check did not expect, and told its checks" % one, v[0][1] and v[1][1], "%s; %d checks told%s" % [watch.said(), told, ", %d left to the final test" % left if left > 0 else ""])
@@ -1210,4 +1212,93 @@ func _giant_film() -> void:
 	tune["on"] = hear.call(0.2); GiantBoss.me.dead = true; tune["he has fallen"] = hear.call(1.6); GiantBoss.me.dead = false; tune["again"] = hear.call(0.6); main.to_menu(); tune["the menu"] = hear.call(1.6)
 	check("5-2's fight has a song of its own ((다음 버전), GiantSong): from your jump, held low while you are paused, gone in a second and a half once he has fallen or you have left; the stage's other music keeps still for it, and no other stage has it",
 		tune == {"the kitchen": [false, 0.0, false], "you jump": [true, 1.0, true], "paused": [true, 0.4, true], "on": [true, 1.0, true], "he has fallen": [false, 0.0, true], "again": [true, 1.0, true], "the menu": [false, 0.0, true]}, tune)   # (the 메인메뉴 has no music at all)
+	main.command("menu")
+
+## 5-2 cleared, as a player clears it ((다음 버전), C-ㄹ-11): the giant of lightning down and the chest he leaves opened, the film of
+## his medicine store (GiantSecret) comes before the result sheet. The shots and keys of the fight's last seconds leave it on; a key later
+## ends it, and the sheet says what is yours. Cleared once more it plays again, played out or left by a click, and nothing is given
+## twice; left for the 메인메뉴 half way, or by a fall instead of a clear, there is none of it
+func _secret_run() -> void:
+	Store.save.cleared = [9, 17]; Store.fix_save(); main.to_menu(); var ui = main.ui; var L: LawUi = ui.law_ui; var world: World = main.world
+	var sight := func() -> Array: var e := world.env; return [world.group.visible, world.dome.visible, main.enemies.visible, main.cut.film == null, snappedf(e.tonemap_exposure, 0.001), snappedf(world.moon.light_energy, 0.001), snappedf(world.fill.light_energy, 0.001), world.fill.visible, e.adjustment_enabled]
+	var go := func(sec: float) -> void: for i in roundi(sec / DT): if main.state == "cutscene": main._cut_step(DT); main.cut.tick_fade(DT)
+	var shut := func() -> void:   # (the black the sheet comes up over, gone)
+		for i in 90: main._process(DT)
+	# the fight from its beginning to the last blow, and the chest: [the seconds from his fall to the film, what is on then]
+	var win := func() -> Array:
+		main.command("start 19"); main.game.flow_budget = -1; _frames(20); var b = GiantBoss.me; for i in b.hp.size(): b.hp[i] = 1.0
+		for k in 12: if not b.dead: main.enemies.damage(b.e, 1e6, b.rig.pose.P[GiantBones.B_HEAD], Vector3(0, 0, -1), false)
+		var n := 0; var chest := false
+		while main.state == "playing" and n < 1500:
+			_frames(1); n += 1; var c = main.game.loot.pending()
+			if c != null and n % 30 == 0: chest = true; main.player.pos = Vector3(c.x, c.y, c.z + 0.6)
+		return [b.dead, chest, n < 1500, main.state, main.cut.kind()]
+	seed(1911); main.command("start 19"); _frames(1); var plain: Array = sight.call(); main.to_menu()
+	var won: Array = win.call(); var mine := [Potion.has(), main.game.potion == null]; go.call(0.5); _fire(true); _fire(false); _tap(KEY_SPACE); _pad_tap(JOY_BUTTON_A); var kept: String = main.state; go.call(12.0)
+	var midway := [main.cut.film != null and main.cut.film.t > 12.0, main.cut.say.text, world.group.visible]; _tap(KEY_SPACE); shut.call()
+	var after := [main.state, main.cut.kind(), main.cut.film == null, ui.cur, L.said.text if L.said != null else "", ui.screens.over.visible, sight.call() == plain, main.player.size, main.enemies.list.filter(func(e) -> bool: return e.alive).size()]
+	# ---- again: played to its end; again: left by a click
+	main.to_menu(); var twice: Array = win.call(); var t0 := 0.0
+	while main.state == "cutscene" and t0 < 70.0: go.call(0.5); t0 += 0.5
+	shut.call(); twice.append_array([main.state, ui.cur, L.said == null, main.game.potion != null, sight.call() == plain]); main.to_menu(); win.call(); go.call(2.6); _fire(true); _fire(false); twice.append_array([main.state, ui.cur])
+	# ---- left for the 메인메뉴 half way (the window's own way out); a fall
+	main.to_menu(); win.call(); go.call(33.0); var inside: bool = main.cut.film != null; main.to_menu(); _frames(2); var gone := [inside, main.state, main.cut.active(), main.cut.film == null, world.group.visible, world.dome.visible, main.player.size]
+	main.command("start 19"); _frames(20); main.player.invuln = 0.0; main.player.hp = 0.0; var seen := []
+	for i in 1500:
+		_frames(1)
+		if main.state == "cont": _tap(KEY_ESCAPE)
+		if not seen.has(main.state): seen.push_back(main.state)
+		if main.state == "gameover": break
+	seen.push_back(ui.cur)
+	check("5-2 cleared in the game itself: the giant down and his chest opened, the film of his medicine store comes before the result sheet; a shot, a key and the pad's button in its first seconds leave it on, a key later ends it: the sheet, which says what is yours and how to drink it, and the bathroom as it was; cleared again it plays again, to its end or to a click, and nothing is given twice; left for the 메인메뉴 in the middle nothing of it stays, and a fall shows none of it",
+		won == [true, true, true, "cutscene", "secret"] and mine == [true, true] and kept == "cutscene" and midway[0] and not str(midway[1]).is_empty() and not midway[2] and after == ["gameover", "", true, "over", "작아지는 약과 돌아오는 약을 얻었습니다 · 다음 싸움부터 B 키로 마십니다", true, true, 1.0, 0]
+		and twice == [true, true, true, "cutscene", "secret", "gameover", "over", true, true, true, "gameover", "over"] and absf(t0 - GiantSecret.length()) < 0.8 and gone == [true, "menu", false, true, true, true, 1.0] and not seen.has("cutscene") and seen[-1] == "over", [won, mine, kept, midway, after, twice, t0, gone, seen, plain])
+
+## 작아지는 약 and 돌아오는 약 as a player drinks them ((다음 버전), C-ㄹ-11; what they do is run.gd's _potions): nothing by B before 5-2 is
+## cleared; then five seconds with the hands full, from your own eye and from behind, by the key and by the pad (its D-pad up, in the
+## savanna its right, which the animals leave free), the gun up again and shooting; small, a gunman's fire goes over you; back to your
+## own size; the next stage, the 메인메뉴 in the middle of it and a fall leave nothing half done
+func _potion_run() -> void:
+	var pl = main.player; var G = main.guns; Store.save.cleared = [1, 2, 3, 9, 17]; Store.fix_save(); Store.save.items.vest = 0; Store.save.items.helmet = 0
+	var go := func(s: int) -> void: main.command("start %d" % s); main.look_mode = "drag"; G.look_mode = "drag"; _alone(); _frames(3)
+	var gun := func() -> bool: return (main.gun_models[G.cur] as Node3D).visible
+	var till := func() -> float:   # (to the end of a change: how long it has taken)
+		var n := 0
+		while main.game.potion.on and n < 600: _frames(1); n += 1
+		_frames(2); return n * DT
+	# ---- not yours yet
+	go.call(1); _tap(KEY_B); _frames(30); var none := [main.game.potion == null, pl.size, main.potion_art == null]
+	(Store.save.cleared as Array).push_back(Store.ST_TOY_BATH); go.call(1); var pt: Potion = main.game.potion; var way := _open_way(); _stand(way[0], way[1], 0.0); _frames(2)
+	# ---- the blue one, from your own eye: what the hands would do is refused meanwhile, and you walk
+	pl.hp = 640.0; var shots: int = main.game.stats.shots; var held := [gun.call()]; var g0: String = G.cur; G.st().mag -= 3; var mag: int = G.st().mag; _tap(KEY_B); _frames(30)
+	held.append_array([pt.on, gun.call(), main.potion_art.fp.visible, main.potion_art.flask.visible, main.potion_art.bottle.visible]); var from: Vector3 = pl.pos
+	_key(KEY_W, true); _fire(true); _tap(KEY_R); _tap(KEY_2); _tap(KEY_V); _frames(60); _fire(false); _key(KEY_W, false); held.append_array([main.game.stats.shots - shots, G.cur == g0, G.melee_on, G.reload_t > 0.0, G.st().mag == mag]); var walked: float = pl.pos.distance_to(from)
+	_tap(KEY_B); _frames(2); held.append_array([pt.drunk, pt.on]); var took: float = 92.0 * DT + till.call(); var eye := func() -> float: return snappedf(main.cam.global_position.y - pl.pos.y, 0.01)
+	_frames(20); var small := [snappedf(pl.size, 0.001), pl.hp, gun.call(), main.potion_art.fp.visible, eye.call()]; _fire(true); _frames(4); _fire(false); _frames(20); small.push_back(main.game.stats.shots > shots)
+	check("작아지는 약 in the game itself: nothing at all by B until 5-2 is cleared; then B, and it is five seconds with the flask before you and the gun away, in which you walk but no shot, loading, change of guns or jab comes of the keys, nor a second bottle; after them you are a tenth of your height with the health you had, the gun up and shooting",
+		none == [true, 1.0, true] and held == [true, true, false, true, true, false, 0, true, false, false, true, 1, true] and walked > 1.5 and absf(took - Potion.T) < 0.1 and small == [0.1, 640.0, true, false, 0.16, true], [none, held, snappedf(walked, 0.01), snappedf(took, 0.01), small])
+	# ---- small: a gunman's fire, against what it does to you whole, and yours at him
+	Store.settings.god = false; Store.settings.dev = false; var e = null; var B := View3.turn(way[1], 0.0)
+	for q in main.enemies.list:
+		if e == null and q.alive and not q.boss and not q.fly and q.type == "thug": e = q
+	var lost := func(k: float) -> float:   # (twenty seconds before him, seven metres off)
+		pl.set_size(k); _stand(way[0], way[1], 0.0); e.pos = pl.pos - B.z * 7.0; e.hp = 4000.0; e.max_hp = 4000.0; e.alert = true; pl.hp = pl.max_hp; pl.invuln = 0.0; seed(77); _frames(600); return pl.max_hp - pl.hp
+	var hurt := [lost.call(1.0), lost.call(Potion.TINY)]; var d := Vector3(e.pos.x - pl.pos.x, e.pos.y + 1.0 - pl.pos.y - Player.EYE0 * Potion.TINY, e.pos.z - pl.pos.z); pl.yaw = atan2(-d.x, -d.z); pl.pitch = atan2(d.y, Vector2(d.x, d.z).length()); _frames(1)
+	var hits: int = main.game.stats.hits; var hp1: float = e.hp; _fire(true); _frames(3); _fire(false); _frames(6); var mine := [main.game.stats.hits > hits, e.hp < hp1]
+	# ---- the gold one by the pad, from behind the hero: his palms on the bottle, and he is himself again
+	_alone(); _tap(KEY_H); _frames(16); _stand(way[0], way[1], 0.0); _frames(2); _pad_tap(JOY_BUTTON_DPAD_UP); _frames(40); var h: Hero = main.v3.hero; var palms := 0.0
+	for i in 2: palms = maxf(palms, h._in(h.palm(i).origin).distance_to(h.grips[i][0]))
+	var behind := [main.v3.up_now, pt.on, pt.to_small, main.potion_art.prop[1].visible, main.potion_art.prop[0].visible, str(h.grips[0][3]), str(h.grips[1][3])]; var back: float = 40.0 * DT + till.call(); behind.append_array([pl.size, h.size, gun.call() or main.v3.up_now, str(h.grips[1][3]) != "potion"]); _tap(KEY_H); _frames(16)
+	check("...small, a gunman's fire from seven metres goes over you (whole it does not), and yours finds him as it did; the pad's D-pad up is the gold bottle, seen from behind with both his palms on it, and in five seconds the hero is his own size with the weapon back in his hands",
+		hurt[0] >= 60.0 and hurt[1] <= hurt[0] * 0.25 and mine == [true, true] and behind == [true, true, false, true, false, "potion", "potion", 1.0, 1.0, true, true] and palms < 0.06 and absf(back - Potion.T) < 0.1, [hurt, mine, behind, snappedf(palms, 0.001), snappedf(back, 0.01)])
+	# ---- the savanna: a pad's D-pad right; small as the next stage begins; a change under way as you leave for the 메인메뉴, and as you fall
+	go.call(3); pt = main.game.potion; _pad_tap(JOY_BUTTON_DPAD_UP); _frames(2); var pads := [pt.on]; _pad_tap(JOY_BUTTON_DPAD_RIGHT); _frames(2); pads.append_array([pt.on, pt.to_small]); till.call(); pads.push_back(pl.size)
+	go.call(1); pt = main.game.potion; pads.append_array([pt.on, pl.size, G.busy > 0.0, main.potion_art.fp.visible]); _tap(KEY_B); _frames(100); var half := [pl.size < 0.9 and pl.size > 0.1, main.potion_art.fp.visible, main.potion_art.veil.visible]
+	main.to_menu(); _frames(2); half.append_array([main.state, pl.size, main.potion_art.fp.visible, main.potion_art.veil.visible, main.potion_art.fx.visible])
+	go.call(1); pt = main.game.potion; Store.save.coin = {"d0": Store.today(), "use": {}}; Store.fix_save(); Store.settings.god = false; Store.settings.dev = false; var fell := []
+	for part: int in [100, 118]:   # (before the change is as good as done, and after)
+		if pl.size < 1.0: pl.set_size(1.0)
+		_tap(KEY_B); _frames(part); fell.push_back(pl.size < 0.9 and pl.size > 0.1); pl.invuln = 0.0; pl.hp = 0.0; _frames(60); fell.append_array([main.state, pt.on, snappedf(pl.size, 0.001)]); _tap(KEY_SPACE); _frames(30); fell.append_array([main.state, snappedf(pl.size, 0.001), pl.hp == pl.max_hp, gun.call()])
+	check("...where there are animals to ride it is the D-pad's right; the next stage begins with you whole, and leaving for the 메인메뉴 in the middle of a change leaves nothing of it on the screen; fallen in the middle you are one size or the other, whole while it is short of done and small after that, and stay it when a coin has you up, the gun in your hands",
+		pads == [false, true, true, 0.1, false, 1.0, false, false] and half == [true, true, true, "menu", 1.0, false, false, false] and fell == [true, "cont", false, 1.0, "playing", 1.0, true, true, true, "cont", false, 0.1, "playing", 0.1, true, true], [pads, half, fell])
 	main.command("menu")

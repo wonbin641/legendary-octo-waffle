@@ -76,6 +76,11 @@ static func guns() -> Array:
 				["사거리", num(U.reach) + " m"], ["서 있는 시간", num(U.t) + "초"], ["증기 방벽", "반경 " + num(U.r) + " m · 안의 적 이동 -%d%% · 밖에서 오는 피해 -%d%% · 방어막 초당 %d" % [roundi((1.0 - float(U.slow)) * 100.0), roundi((1.0 - float(U.cut)) * 100.0), roundi(float(U.shield) * K)]],
 				["게이지", "처치 하나에 %d%% · 준 피해 %s마다 1%% · 가만히 있어도 %s초마다 1%%" % [roundi(float(G.kill) / float(G.max) * 100.0), n(float(G.max) * 0.01 * K / float(G.dmg)), num(float(G.max) * 0.01 / float(G.sec))]]],
 			"note": "드워프의 궁극기를 그대로 씁니다. 스테이지 1부터 5까지 싸우면 게이지가 차고, 적은 포탑도 노립니다."})
+	if Potion.has():   # (out of the giant's medicine store, 5-2: (다음 버전), Potion)
+		var small := "%d분의 1" % roundi(1.0 / Potion.TINY)
+		out.push_back({"name": "작아지는 약", "sub": "아이템 · 돌아오는 약과 한 쌍 · B 키", "tag": "5-2를 깬 보상", "own": true,
+			"rows": [["키", small + " · 돌아오는 약을 마시면 원래대로"], ["변신하는 시간", num(Potion.T) + "초 · 그동안 걷기와 점프만"], ["피격 판정", "키와 너비 모두 " + small], ["그대로인 것", "체력 · 이동속도 · 점프 · 총의 데미지와 사거리"], ["개수", "제한 없음"], ["쓰는 곳", "스테이지 1부터 5까지"]],
+			"note": "변신하는 동안 맞아도 끊기지 않습니다. 커지려면 머리 위와 둘레에 자리가 있어야 합니다."})
 	return out
 
 # ---------------- enemies ----------------
