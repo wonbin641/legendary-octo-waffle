@@ -101,11 +101,17 @@ func _bullet_mat() -> Material:
 	return _bmat
 
 ## enemy grenades: 'gl' rounds burst on impact, thrown 'nade's bounce and go off after a fuse
-## (seen_at: where it is seen to leave him, when that is not where it is reckoned from, as `bullet`'s: his hand)
+## (seen_at: where it is seen to leave him, when that is not where it is reckoned from, as `bullet`'s: the hand of a sculpted
+## man, whose own grenade it is then, turning over as it flies and growing to SEEN_BIG, about as big as the plain one is. Its way
+## is its own SEEN_FOR seconds on, long before it comes down)
+const SEEN_FOR := 0.45; const SEEN_BIG := 1.8
 func egrenade(from: Vector3, target: Vector3, mode: String, seen_at = null) -> void:
 	var dx := target.x - from.x; var dz := target.z - from.z; var d := sqrt(dx * dx + dz * dz); var T := 0.55 + d / 30.0 if mode == "gl" else 0.8 + d / 20.0
 	list.push_back({"kind": "egren", "mode": mode, "pos": from, "src": from, "vel": Vector3(dx / T, (target.y - from.y + 0.5 * 9.8 * T * T) / T, dz / T), "life": 6.0 if mode == "gl" else 2.7, "fuse": 2.6, "beeps": 0,
 		"m": _mesh(Vector3.ONE * (0.07 if mode == "gl" else 0.09), "4a5236")})
+	if seen_at != null:
+		var p: Dictionary = list[-1]; var m: MeshInstance3D = p.m; p.seen = (seen_at as Vector3) - from; p.seen_k = 1.0; m.position = seen_at
+		if mode == "nade": m.mesh = ArmsArt.mesh("grenade"); m.material_override = ArmsArt.mat(); m.scale = Vector3.ONE; p.spin = Vector3(dz, 0.0, -dx).normalized() * 11.0
 	Snd.play("thump", 1.0, from)
 
 ## a plastic soldier's grenade (stage 5, the film's): the pineapple he held, of his own plastic, thrown in an arc at where
@@ -310,7 +316,11 @@ func update(dt: float) -> void:
 				if p.mode == "toy": toy_blast(p.pos, float(p.radius), float(p.dmg), [0.5, 1.0, 0.4], str(p.get("team", "them")))
 				else: blast(p.pos, 5.5, 120.0 if p.mode == "gl" else 100.0, false)
 				dead = true
-			if not dead: (p.m as MeshInstance3D).position = p.pos
+			if not dead:
+				(p.m as MeshInstance3D).position = p.pos
+				if p.has("seen"): p.seen_k = maxf(0.0, p.seen_k - dt / SEEN_FOR); (p.m as MeshInstance3D).position += (p.seen as Vector3) * smoothstep(0.0, 1.0, float(p.seen_k))
+				if p.has("spin"):   # (it rolls out as it comes to rest)
+					var w: Vector3 = p.spin; var m: MeshInstance3D = p.m; var at := m.position; m.transform = Transform3D(Basis(w.normalized(), w.length() * dt * clampf((p.vel as Vector3).length() / 8.0, 0.0, 1.0)) * m.basis.orthonormalized(), at); m.scale = Vector3.ONE * lerpf(SEEN_BIG, 1.0, smoothstep(0.0, 1.0, float(p.seen_k)))
 		elif p.kind == "bullet":
 			# small steps so fast rounds cannot skip past you between checks
 			var hy0 := player.pos.y + 0.1; var hy1 := player.pos.y + Player.HEIGHT

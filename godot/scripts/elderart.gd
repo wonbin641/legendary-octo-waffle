@@ -216,6 +216,7 @@ class Rig extends ManRig:
 		var s: float = e.scale; var d: float = e.dist * nearer
 		return 0 if d < NEAR_R * s else (1 if d < MID_R * s else 2)
 	func want_lod() -> int: return maxi(band(), 1 if phone else 0)
+	func _skull() -> Array: return [Vector3(0.0, 1.692, 0.008), [B_HEAD], [B_KNOT]]
 	## how far off he looks, for what is only drawn from near by: as far as he is, or in the elf's scope as much nearer as it brings him
 	func _away() -> float: return e.dist * e.lens
 
@@ -247,7 +248,7 @@ class Rig extends ManRig:
 	func _mesh() -> void:
 		var lw := want_lod()
 		if lw != lod: lod = lw; mi.mesh = ElderArt.meshes()[lod]
-		var seen: bool = _away() < LENS_R * float(e.scale) and not phone
+		var seen: bool = _away() < LENS_R * float(e.scale) and not phone and hat == null
 		if lens.visible != seen: lens.visible = seen
 
 	func _springs(dt: float) -> void:

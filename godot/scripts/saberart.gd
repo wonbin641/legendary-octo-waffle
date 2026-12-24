@@ -408,6 +408,7 @@ class Rig extends ManRig:
 	func want_lod() -> int: return maxi(band(), 1 if phone else 0)
 
 	## what casts his shadow: the stand-in while he casts at all (Enemies.cast_shadow), nothing else of him (as ZombieArt.Rig.shade)
+	func _skull() -> Array: return [Vector3(0.0, 1.675, 0.028), [B_HEAD, B_JAW, B_EYEL, B_EYER, B_LIDS, B_BROW], []]
 	func shade() -> void:
 		var cast: bool = e.casts == 1 and tick > 1
 		if mi.get_layer_mask_value(MoonShadow.CASTER):   # (MoonShadow.caster has just put all of him there: his blades, their trail and the light on the ground too)
@@ -478,12 +479,30 @@ class Rig extends ManRig:
 		var A := Vector4(d[a], d[a + 1] / r[2], d[a + 2], d[a + 3]).lerp(Vector4(d[a + RROW], d[a + RROW + 1] / r[2], d[a + RROW + 2], d[a + RROW + 3]), t)
 		var B := Vector4(d[b], d[b + 1] / j[2], d[b + 2], d[b + 3]).lerp(Vector4(d[b + RROW], d[b + RROW + 1] / j[2], d[b + RROW + 2], d[b + RROW + 3]), t); return B.lerp(A, f)
 
+	## come upon as he runs (ManRig.going, unseen till now): in the middle of a stride, his guard up, as if you had seen him come all the way
+	func _going() -> bool:
+		al = 1.0 if e.alert else 0.0; al_v = 0.0; hg.clear(); run_k = 0.0; run_v = 0.0; hip_y = 0.0
+		var v := Vector3(going.x, 0.0, going.z); var sc: float = e.scale; var s := v.length() / sc
+		if s < 0.6: return false
+		vel = v; was_vel = v; went_v = v; moving = true; run_k = clampf((s - 0.4) / 2.2, 0.0, 1.0); gait = s; ph = rng.randf(); var wd := v.normalized(); var w := wrapf(atan2(wd.x, wd.z) - float(e.yaw), -PI, PI); back = absf(w) > 1.85
+		var t := wrapf(w + PI, -PI, PI) if back else w; hip_y = clampf(t * 0.72, -0.85, 0.85); var hy: float = e.yaw + hip_y; var left := Basis(Vector3.UP, hy).x; var c := _round(s, back)
+		for i in 2:
+			var q := fposmod(ph + 0.5 * i, 1.0); var sg := 1.0 if i == 0 else -1.0; turned[i] = hy; fturn[i] = hy; from[i] = Vector3.ZERO; ftilt[i] = 0.3
+			if q >= float(c[0]): on[i] = false; own[i] = (q - float(c[0])) / (1.0 - float(c[0])); continue
+			var f := _step(q / float(c[0]) * float(c[1]), c[2]); var p := (e.g.position as Vector3) + (wd * lerpf(lerpf(0.46, -0.54, q / float(c[0])) * float(c[0]) * float(c[4]), f.y * float(c[4]), c[3]) + left * lerpf(0.085, f.x + 0.02, c[3]) * sg) * sc
+			at[i] = Vector3(p.x, e.pos.y, p.z); foot[i] = Vector4(p.x, p.z, 0.0, 0.0)
+		return true
+	## a round of his legs at s m/s: [how much of it a foot is down (0..1), the same in the recordings, how much of the fast one, how much a run at all, how far a round takes him (m)]
+	static func _round(s: float, back_: bool) -> Array:
+		var fr := 0.0 if back_ else SaberArt.fast(s); var rn := 0.0 if back_ else smoothstep(1.9, 3.1, s); var dt_ := lerpf(SaberArt._t.jog[3], SaberArt._t.run[3], fr)
+		return [lerpf(lerpf(0.66, 0.54, clampf(s / 2.5, 0.0, 1.0)), dt_, rn), dt_, fr, rn, SaberArt.stride(s)]
+
 	const HALF := 0.095   # (half of what his body is behind by is made up in so long, s)
 	## his body goes after the man who fights: Enemies gives him his whole speed or none from one frame to the next (and both by
 	## turns while you back away from him), and turns him as fast; a body takes that up little by little. False: put down afresh
 	func _after(real: float) -> bool:
 		var g: Vector3 = e.g.position; var d := Vector3(g.x - last.x, 0.0, g.z - last.z); last = g; var yaw: float = e.yaw
-		if not put or d.length_squared() > 2.25 or real > 0.5: put = true; _afresh(); return false   # (just put down, moved in one go, or unseen a while)
+		if not put or d.length_squared() > 2.25 or real > 0.5: put = true; _afresh(); return _going()   # (just put down, moved in one go, or unseen a while)
 		var v := d / maxf(real, 0.001); rov -= v - went_v; went_v = v; var y := 1.3863 / HALF; var k := exp(-y * real); var b := rov + ro * y; var r0 := ro; ro = ((ro + b * real) * k).limit_length(0.22); rov = (rov - b * y * real) * k
 		var w := wrapf(yaw - yaw0, -PI, PI) / maxf(real, 0.001); yaw0 = yaw; ryv -= w - yaw_v; yaw_v = w; y = 1.3863 / 0.06; k = exp(-y * real); var c := ryv + ry * y; ry = clampf((ry + c * real) * k, -0.35, 0.35); ryv = (ryv - c * y * real) * k
 		was_vel = vel; vel = vel.lerp((d + ro - r0) / maxf(real, 0.001), 1.0 - exp(-real * 24.0)); return true
@@ -504,8 +523,8 @@ class Rig extends ManRig:
 			var wd := vel.normalized(); var w := wrapf(atan2(wd.x, wd.z) - yaw, -PI, PI)   # (the way he goes from the way he faces: + to his left)
 			back = absf(w) > (1.5 if back else 1.85); var t := wrapf(w + PI, -PI, PI) if back else w
 			hip_y = lerpf(hip_y, clampf(t * 0.72, -0.85, 0.85), 1.0 - exp(-dt * 8.0)); stood = yaw
-			gait = lerpf(gait if went else 0.6, s, 1.0 - exp(-dt * 12.0)); var fr := 0.0 if back else SaberArt.fast(gait); var rn := 0.0 if back else smoothstep(1.9, 3.1, gait); var dt_ := lerpf(SaberArt._t.jog[3], SaberArt._t.run[3], fr); var du := lerpf(lerpf(0.66, 0.54, clampf(gait / 2.5, 0.0, 1.0)), dt_, rn)
-			var st := SaberArt.stride(gait); var c := du * st; var hy := yaw + hip_y; var left := Basis(Vector3.UP, hy).x; var fw := 0.0 if back else clampf(cos(t), 0.0, 1.0); var a0 := -0.54 * c; var a1 := 0.46 * c; var away := (1.0 - du) * st
+			gait = lerpf(gait if went else 0.6, s, 1.0 - exp(-dt * 12.0)); var R := _round(gait, back); var du: float = R[0]; var dt_: float = R[1]; var fr: float = R[2]; var rn: float = R[3]
+			var st: float = R[4]; var c := du * st; var hy := yaw + hip_y; var left := Basis(Vector3.UP, hy).x; var fw := 0.0 if back else clampf(cos(t), 0.0, 1.0); var a0 := -0.54 * c; var a1 := 0.46 * c; var away := (1.0 - du) * st
 			var fly := func(i: int, u: float) -> Vector4:   # (x, z, height, heel of a foot so far on in the air)
 				var sg := 1.0 if i == 0 else -1.0; var f := _step(minf(dt_ + u * (1.0 - dt_), 0.9999), fr); var u2 := u * u; var u3 := u2 * u; var along := lerpf(a0, a1, 3.0 * u2 - 2.0 * u3) - away * ((u3 - 2.0 * u2 + u) * 0.5 + (u3 - u2) * 0.55); var gone_ := 1.0 - smoothstep(0.0, 0.7, u)
 				var p := pos + wd * (lerpf(along, f.y * st, rn) * sc) + left * lerpf(0.085 * sg * sc, (f.x + 0.02) * sg * sc, rn) + from[i] * gone_

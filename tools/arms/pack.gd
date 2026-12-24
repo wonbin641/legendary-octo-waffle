@@ -257,7 +257,7 @@ func pouch() -> void:
 ## a full-face motorcycle helmet, glossy black: the shell with its chin bar, the dark visor, its pivots, the vents
 func helmet() -> void:
 	var out := func(a: float, e: float) -> Vector3:   # (the shell, that way: a round from its front, e up)
-		var d := Vector3(sin(a) * cos(e), sin(e), cos(a) * cos(e)); var r := 1.0 / sqrt(pow(d.x / 0.132, 2.0) + pow(d.y / 0.150, 2.0) + pow(d.z / (0.160 if d.z > 0.0 else 0.168), 2.0))
+		a = wrapf(a, -PI, PI); var d := Vector3(sin(a) * cos(e), sin(e), cos(a) * cos(e)); var r := 1.0 / sqrt(pow(d.x / 0.132, 2.0) + pow(d.y / 0.150, 2.0) + pow(d.z / (0.160 if d.z > 0.0 else 0.168), 2.0))
 		r += 0.026 * exp(-pow(a / 0.62, 4.0)) * exp(-pow((e + 0.62) / 0.34, 2.0)) - 0.007 * exp(-pow(a / 0.95, 6.0)) * exp(-pow((e - 0.09) / 0.30, 6.0)); return d * r
 	var rows: Array = []; var A := 56; var E := 30; var e0 := -0.98
 	for j in E + 1:
@@ -274,20 +274,29 @@ func helmet() -> void:
 		for i in A: var p: Vector3 = rows[0][i]; ring.push_back(Vector3(p.x * q.x, p.y + q.y, p.z * q.x))
 		neck.push_back(ring)
 	k.paint("0a0a0b", 0.0, 0.95); k.grid(neck, true, true, [], PackedFloat32Array(), false); k.cap(neck[2], Vector3(0, 1, 0))
-	var vis: Array = []; var W := 30; var H := 10; var edge := 0.0   # (the visor: a sheet proud of the shell, its rim turned in)
-	for j in H + 1:
+	var vis: Array = []; var us := [[-1.0, -0.005], [-0.99, 0.0042], [-0.965, 0.0062]]; var vs := us.duplicate()   # (the visor: a sheet proud of the shell, its rim turned in: [how far out, how high])
+	for i in 25: us.push_back([lerpf(-0.93, 0.93, i / 24.0), 0.0068])
+	for i in 9: vs.push_back([lerpf(-0.90, 0.90, i / 8.0), 0.0068])
+	for l: Array in [us, vs]: l.append_array([[0.965, 0.0062], [0.99, 0.0042], [1.0, -0.005]])
+	for q: Array in vs:
 		var row := PackedVector3Array()
-		for i in W + 1:
-			var u := float(i) / W * 2.0 - 1.0; var v := float(j) / H * 2.0 - 1.0; var a := u * 1.20; var e := 0.085 + v * (0.285 - 0.085 * u * u) - 0.03 * u * u; edge = maxf(absf(u), absf(v)); var p: Vector3 = out.call(a, e); row.push_back(p + p.normalized() * (0.0065 if edge < 0.99 else -0.002))
+		for w: Array in us: var u: float = w[0]; var p: Vector3 = out.call(u * 1.20, 0.085 + float(q[0]) * (0.285 - 0.085 * u * u) - 0.03 * u * u); row.push_back(p + p.normalized() * minf(q[1], w[1]))
 		vis.push_back(row)
 	k.paint("16202b", 0.35, 0.06); k.grid(vis, false, true, [], PackedFloat32Array(), false, Vector3.BACK)
 	k.paint("2a2c30", 0.35, 0.35, POLY)
 	for sx: float in [-1.0, 1.0]:
 		var p: Vector3 = out.call(1.33 * sx, 0.10); k.toward(p + p.normalized() * 0.002, -p.normalized()); k.at(Vector3.ZERO, Vector3(-PI / 2.0, 0, 0)); k.pop(); k.push(Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3.ZERO)); k.lathe(outline([[0.0205, -0.004], [0.0200, 0.004], [0.0160, 0.0065], [0.0060, 0.0070], [0.0, 0.0070]]), 20); k.pop(); k.pop()
-	k.paint("08090a", 0.0, 0.7)   # (the vents: two slots in the chin bar, two scoops on the brow, a lip behind)
-	for q: Array in [[-0.17, -0.56, 0.030, 0.0085], [0.17, -0.56, 0.030, 0.0085], [0.0, -0.74, 0.044, 0.0065]]: patch(out, q[0], q[1], q[2], q[3], 0.0012)
-	k.paint("1b1d21", 0.1, 0.3, POLY)
-	for sx: float in [-1.0, 1.0]: patch(out, 0.26 * sx, 0.80, 0.030, 0.030, 0.0065)
-	patch(out, PI, 0.36, 0.110, 0.012, 0.0085)
-func patch(out: Callable, a: float, e: float, w: float, h: float, lift: float) -> void:   # (a small raised plate on the shell)
-	var p: Vector3 = out.call(a, e); var n := p.normalized(); k.toward(p, -n, Vector3.UP); k.at(Vector3(0, 0, lift * 0.5 - 0.002)); k.extrude(ArtKit.rrect(w, h, minf(w, h) * 0.4), lift + 0.004, minf(0.002, lift * 0.4), 2); k.pop(); k.pop()
+	# the vents: three slots in the chin bar, two scoops on the brow, each with its mouth, a lip behind
+	k.paint("08090a", 0.0, 0.7)
+	for q: Array in [[-0.20, -0.50, 0.075, 0.026], [0.20, -0.50, 0.075, 0.026], [0.0, -0.66, 0.13, 0.020]]: patch(out, q[0], q[1], q[2], q[3], 0.0009)
+	for sx: float in [-1.0, 1.0]:
+		k.paint("0d0e10", 0.0, 0.14); patch(out, 0.42 * sx, 0.84, 0.15, 0.17, 0.0062); k.paint("08090a", 0.0, 0.7); patch(out, 0.42 * sx, 0.715, 0.095, 0.030, 0.0068)
+	k.paint("0d0e10", 0.0, 0.14); patch(out, PI, 0.42, 0.52, 0.050, 0.0075); k.paint("08090a", 0.0, 0.7); patch(out, PI, 0.385, 0.42, 0.016, 0.0072)
+func patch(out: Callable, a: float, e: float, da: float, de: float, lift: float) -> void:   # (a raised place on the shell, as it is bent: so far to each side and up and down, rounded)
+	var rings: Array = []
+	for q: Array in [[0.02, 1.0], [0.5, 1.0], [0.86, 0.96], [0.95, 0.7], [1.0, -0.4]]:
+		var ring := PackedVector3Array()
+		for i in 28:
+			var t := TAU * i / 28; var c := cos(t); var sn := sin(t); var p: Vector3 = out.call(a + da * q[0] * signf(c) * pow(absf(c), 0.7), e + de * q[0] * signf(sn) * pow(absf(sn), 0.7)); ring.push_back(p + p.normalized() * (lift * q[1] - (0.003 if q[1] < 0.0 else 0.0)))
+		rings.push_back(ring)
+	k.grid(rings, true, true, [], PackedFloat32Array(), false, (out.call(a, e) as Vector3).normalized())

@@ -212,7 +212,9 @@ func spawn(type: String, x: float, z: float, opts := {}) -> Foe:
 	elif fk: folk.build(e, type, opts)
 	else: e.look = "" if type == "zombie" else str(opts.get("look", "saber" if e.K.get("blade", false) else "")); _build(e)   # (a light-saber is his alone)
 	if opts.get("helmet", false):   # a full-face motorcycle helmet: the first shot to the head knocks it off
-		e.helmet = true; e.helmet_node = _helmet(); e.upper.add_child(e.helmet_node)
+		e.helmet = true
+		if e.el != null: e.helmet_node = e.el.hat_on(ArmsArt.mesh("helmet"), ArmsArt.hat_mat())   # (on a sculpted head: ManRig)
+		else: e.helmet_node = _helmet(); e.upper.add_child(e.helmet_node)
 	if not tk:   # as the browser game builds them: the baked mesh for far away (helmet and all), the moon's shadow as its build sets it
 		if not e.no_far: bake_far(e)
 		cast_shadow(e, not phone); e.bar.set_meta("shadow", false)
@@ -720,14 +722,31 @@ var _helmet_mat: StandardMaterial3D
 
 func _knock_helmet(e: Foe, dir: Vector3) -> void:
 	e.helmet = false
-	var n := e.helmet_node; e.helmet_node = null; var at := n.global_position; e.upper.remove_child(n); add_child(n); n.global_position = at; n.rotation.y = e.yaw; n.scale = Vector3.ONE * e.scale
+	var n := e.helmet_node; e.helmet_node = null; var at := n.global_position; var sat := n.global_transform; n.get_parent().remove_child(n); add_child(n)
+	if e.el != null: n.global_transform = sat; e.el.hat_off()   # (as it sat on his head)
+	else: n.global_position = at; n.rotation.y = e.yaw; n.scale = Vector3.ONE * e.scale
 	n.set_meta("shadow", not phone); MoonShadow.caster(n, not phone)   # (the tumbling helmet casts the moon's shadow, as there, but not on a phone)
 	if e.far != null: bake_far(e); set_far(e, e.is_far)   # the far mesh baked again without it (as there: drawn whole until the next look)
 	flying.push_back([n, Vector3(dir.x * 3.0 + randf_range(-1, 1), randf_range(3, 4.5), dir.z * 3.0 + randf_range(-1, 1)), 0.0])
+	if e.el != null: flying[-1].push_back(Vector3(dir.z, 0.0, -dir.x) * 11.0 + Vector3(e.el.rng.randf_range(-3, 3), e.el.rng.randf_range(-6, 6), e.el.rng.randf_range(-3, 3)))   # (how it turns over: _tumble)
 	Snd.play("ping", 1.0, e.pos); e.flinch = 1.0; e.flash_t = 0.05; _fx_sparks(at, 10, [1.0, 0.9, 0.6], 3.5)
 	if hitmark.is_valid(): hitmark.call(false, false)
 	if not helmet_hint and say.is_valid(): helmet_hint = true; say.call("헬멧이 벗겨졌습니다 · 한 번 더 머리를 쏘세요")
 	alarm(e)
+
+## a sculpted man's helmet on its way (f: [it, its velocity, its age, how it turns]): it bounces, rolls on as far as it still
+## goes, lies there on the side it has down, and sinks away at the last
+const HAT_BOX := Vector3(0.136, 0.144, 0.162)   # (half its width, height, length)
+func _tumble(f: Array, dt: float) -> void:
+	var n: Node3D = f[0]; var v: Vector3 = f[1]; var w: Vector3 = f[3]; var s := n.basis.get_scale().x
+	if f[2] > 3.6: n.position.y -= 0.9 * s * dt; return
+	n.position += v * dt; var B := n.basis.orthonormalized(); var sp := w.length()
+	if sp > 0.01: B = Basis(w / sp, sp * dt) * B
+	var r := ((B.transposed() * Vector3.UP) * HAT_BOX).length() * s; var low := Phys.ground_at(n.position.x, n.position.y + 0.3, n.position.z, 0.05) + r   # (how far its middle is over its lowest side, as it is turned)
+	if n.position.y <= low:
+		n.position.y = low; var hit := v.y < -1.0; var k := 0.6 if hit else exp(-dt * 2.6); v = Vector3(v.x * k, -v.y * 0.28 if hit else 0.0, v.z * k)
+		w = w.lerp(Vector3(v.z, 0.0, -v.x) / r, 0.5 if hit else 1.0 - exp(-dt * 9.0))   # (rolling as it goes)
+	n.basis = B.scaled(Vector3.ONE * s); f[1] = v; f[3] = w
 
 func clear() -> void:
 	for e in list + dying:
@@ -1206,8 +1225,10 @@ func _cam_xf() -> Transform3D:
 func update_dying(dt: float) -> void:
 	for i in range(flying.size() - 1, -1, -1):   # helmets tumbling away
 		var f: Array = flying[i]; f[2] += dt; f[1].y -= 12.0 * dt; var n: Node3D = f[0]
-		n.position += (f[1] as Vector3) * dt; n.rotation.x += 10.0 * dt
-		if n.position.y <= 0.2: n.position.y = 0.2; f[1] = Vector3(f[1].x * 0.6, absf(f[1].y) * 0.25, f[1].z * 0.6)
+		if f.size() > 3: _tumble(f, dt)
+		else:
+			n.position += (f[1] as Vector3) * dt; n.rotation.x += 10.0 * dt
+			if n.position.y <= 0.2: n.position.y = 0.2; f[1] = Vector3(f[1].x * 0.6, absf(f[1].y) * 0.25, f[1].z * 0.6)
 		if f[2] > 4.0: n.queue_free(); flying.remove_at(i)
 	for i in range(dying.size() - 1, -1, -1):
 		var e := dying[i]; e.dead_t += dt

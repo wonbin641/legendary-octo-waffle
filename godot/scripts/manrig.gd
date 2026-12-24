@@ -35,6 +35,7 @@ func due(dt: float, seen: bool) -> bool:
 func _mix(k: float, dt: float) -> void:
 	if k != mixed: mixed = k; mat.set_shader_parameter("mixed", k)
 	_between(dt)
+	if hat != null: hat.transform = hat1 if k >= 1.0 else hat0.interpolate_with(hat1, k)
 ## each frame he is seen, so far (mixed) on from his last pose to the newest: what his body's shader does not take along (what he holds)
 func _between(_dt: float) -> void: pass
 
@@ -42,6 +43,27 @@ func _between(_dt: float) -> void: pass
 ## real: how long since the one before
 func send(rows: PackedVector4Array, real: float) -> void:
 	var straight := fresh or every < 0.02 or before.size() != rows.size(); fresh = false
+	if hat != null: _in_hat(rows)
 	if not straight: mat.set_shader_parameter("was", before)
 	mat.set_shader_parameter("bones", rows); before = rows; span = real; _mix(1.0 if straight else 0.0, real)
 	every = move_toward(every, _wait(), 0.018)   # (little by little, so that how far behind he is never changes with a jerk)
+
+# ---- a helmet on him (stage 1-1's men and their boss: the first shot to the head knocks it off) ----
+const IN_HAT := 0.78   # (his head in it, of its own size: no hair, headband or glasses through the shell)
+var hat: MeshInstance3D = null; var hat1 := Transform3D.IDENTITY; var hat0 := Transform3D.IDENTITY   # (where it is, and was a pose ago, his own space)
+## what a helmet goes over, each body's own: [his head's middle at rest, the bones that are his head, those folded away in it]
+func _skull() -> Array: return [Vector3(0.0, 1.69, 0.01), [4], []]
+## (m: made round the middle of a head, +z its front: ArmsArt's)
+func hat_on(m: Mesh, mt: Material) -> Node3D:
+	hat = MeshInstance3D.new(); hat.name = "Helmet"; hat.mesh = m; hat.material_override = mt; (e.g as Node3D).add_child(hat)
+	if not before.is_empty(): send(before, 0.0)
+	fresh = true; return hat
+func hat_off() -> void: hat = null; fresh = true
+## his head's bones drawn in, so much smaller round his head's middle; the helmet where his head has it
+func _in_hat(rows: PackedVector4Array) -> void:
+	var S := _skull(); var h: int = (S[1][0] as int) * 3; var a := rows[h]; var b := rows[h + 1]; var c := rows[h + 2]
+	var T := Transform3D(Basis(Vector3(a.x, b.x, c.x), Vector3(a.y, b.y, c.y), Vector3(a.z, b.z, c.z)), Vector3(a.w, b.w, c.w)); hat0 = hat1; hat1 = Transform3D(T.basis, T * (S[0] as Vector3)); var o := hat1.origin
+	for g in 2:
+		var k := IN_HAT if g == 0 else 0.002
+		for n: int in S[g + 1]:
+			for i in 3: var r := rows[n * 3 + i]; rows[n * 3 + i] = Vector4(r.x * k, r.y * k, r.z * k, r.w * k + o[i] * (1.0 - k))

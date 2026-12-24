@@ -18,6 +18,12 @@ static func mat(kit := "") -> ShaderMaterial:
 	if kit == "deagle": M4Art.set_paint(m, {"c": "d9a531", "metal": 0.95, "rough": 0.2}); m.set_shader_parameter("env_k", 0.75)
 	return m
 
+static var _hat: ShaderMaterial = null
+## a helmet's (stage 1-1): one for all of them
+static func hat_mat() -> ShaderMaterial:
+	if _hat == null: _hat = mat(); _hat.set_shader_parameter("env_k", 0.6)
+	return _hat
+
 ## the flamethrower's hose, from the tanks on his back to the gun in his hands: a tube bent between two places, each with a way to go
 const HOSE := """
 shader_type spatial;
@@ -179,6 +185,8 @@ class Rig extends SaberArt.Rig:
 		elif kit == "nade": _throws(dt, fights); hi = smoothstep(0.42, 0.70, empty) * (1.0 - smoothstep(1.00, 1.25, empty))
 		else: super(dt)
 		var u := _to(up, up_v, hi, 0.075, dt); up = clampf(u.x, 0.0, 1.0); up_v = u.y
+	func _going() -> bool:   # (come upon as he fights: his gun is on you already)
+		var g := super(); aim = 1.0 if gun and e.alive and e.alert and e.state == "engage" and float(e.hold_t) <= 0.0 and float(e.no_los) < 1.2 else 0.0; aim_v = 0.0; on_you = false; up = 0.0; up_v = 0.0; return g
 	func _alert(dt: float) -> void: var k := _to(al, al_v, 1.0 if e.alert or cut[0].on else 0.0, 0.11, dt); al = clampf(k.x, 0.0, 1.0); al_v = k.y
 
 	## a grenade: both hands to it, drawn back as his next throw comes due (Enemies: fire_t), and it is gone from his hand as that throws (shot)
