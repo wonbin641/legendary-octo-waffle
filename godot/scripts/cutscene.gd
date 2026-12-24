@@ -24,9 +24,12 @@ var fade_to := 0.0
 var cap_t := 0.0; var card_t := 0.0
 # the film (5-2's): itself while it is on; over its picture, under the bars, its own black and its flashes; and what is said, in the lower bar
 var film: GiantFilm; var veil: ColorRect; var say: Label
+var final_film: FinalFilm = null   # 최종장1's ((다음 버전))
 var say_t := 0.0
 
 func active() -> bool: return not C.is_empty()
+## how far 최종장's film has got, for its music (FinalMusic); under 0 when it is not on
+func final_at() -> float: return final_film.t if kind() == "final" and final_film != null and final_film.shot >= 0 else -1.0
 func kind() -> String: return str(C.get("kind", ""))
 
 static func ease_(t: float) -> float: return t * t * (3.0 - 2.0 * t)
@@ -512,13 +515,18 @@ func _giant(dt: float) -> void:
 		film = GiantFilm.new(); film.phone = touch; film.flash_k = 0.4 if bool(Store.settings.get("flashLess", false)) else 1.0; film.shake_k = player.shake_k * player.calm_k
 		get_parent().add_child(film); film.begin(cam, world.env, world.moon, world.fill)   # (beside this, not under it: what is under it casts the moon's shadow its own way, World._flush_fresh)
 	var over := film.step(dt)
-	if veil != null:
-		veil.color = Color(0, 0, 0, film.black) if film.black > 0.0 else Color(1.0, 0.97, 0.90, film.white)
-		if film.line != str(C.get("line", "")): C.line = film.line; say_t = 0.0; if film.line != "": say.text = film.line; C.long = say_long(film.line)
-		say_t += dt; var on := clampf(say_t / 0.35, 0.0, 1.0) * clampf((float(C.get("long", 0.0)) - say_t) / 0.35, 0.0, 1.0)
-		say.modulate.a = on if film.line != "" else maxf(say.modulate.a - dt / 0.15, 0.0)
-		if film.card and not card.visible: card.text = GIANT_NAME; card.add_theme_color_override("font_color", GIANT_COL); card.visible = true; card_t = 0.0
+	_film_screen(dt, film.black, film.white, film.line)
+	if veil != null and film.card and not card.visible: card.text = GIANT_NAME; card.add_theme_color_override("font_color", GIANT_COL); card.visible = true; card_t = 0.0
 	if over: finish()
+## what a film has over its picture: how black, how white, and what is said
+func _film_screen(dt: float, black: float, white: float, line: String) -> void:
+	if veil == null: return
+	veil.color = Color(0, 0, 0, black) if black > 0.0 else Color(1.0, 0.97, 0.90, white)
+	if line != str(C.get("line", "")):
+		C.line = line; say_t = 0.0
+		if line != "": say.text = line; C.long = say_long(line)
+	say_t += dt; var on := clampf(say_t / 0.35, 0.0, 1.0) * clampf((float(C.get("long", 0.0)) - say_t) / 0.35, 0.0, 1.0)
+	say.modulate.a = on if line != "" else maxf(say.modulate.a - dt / 0.15, 0.0)
 ## how long a line stands: long enough to be read twice over by most
 static func say_long(line: String) -> float: return maxf(2.8, 1.2 + line.length() * 0.115)
 ## the film put away and the stage back in sight (over, skipped, or left for the menu)
@@ -526,11 +534,29 @@ func end_film() -> void:
 	if veil != null: veil.visible = false; say.visible = false
 	for n in C.get("hid", []): if is_instance_valid(n): (n as Node3D).visible = true
 	if film != null: film.end(); film = null
+	if final_film != null: final_film.end(); final_film = null
+
+# ---------------- the first morning of the war (최종장1) ----------------
+## ((다음 버전), the owner's) half a minute before the fight at the Vulcan (FinalFilm), in the stage itself. Its first frames make what is its
+## own, under the black: a sortie skipped at once makes nothing. The stage's name stands over its first shot
+func start_final(on_done: Callable) -> void:
+	C = {"kind": "final", "t": 0.0, "dur": FinalFilm.length(), "done": on_done}
+	heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
+	_show(_title(game.stage), FinalFilm.SUB); set_fade(0.0, 0.0); say_t = 99.0
+	if veil != null: veil.color = Color.BLACK; veil.visible = true; say.text = ""; say.visible = true
+func _final(dt: float) -> void:
+	if final_film == null:
+		final_film = FinalFilm.new(); final_film.phone = touch; final_film.flash_k = 0.4 if bool(Store.settings.get("flashLess", false)) else 1.0; final_film.shake_k = player.shake_k * player.calm_k
+		get_parent().add_child(final_film); final_film.begin(world.airbase, cam, player)
+		if veil != null: veil.add_child(final_film.lens)
+	var over := final_film.step(dt); _film_screen(dt, final_film.black, final_film.white, final_film.line)
+	if final_film.shot > 0 and cap_title != null and cap_title.visible: _show("", "")
+	if over: finish()
 
 ## a press while a scene is on: it is skipped. (The film's first moments, black while it is built, take none: the press that sent you out,
 ## made twice, would skip it unseen)
 func press() -> void:
-	if kind() == "giant" and float(C.t) < 0.7: return
+	if kind() in ["giant", "final"] and float(C.t) < 0.7: return
 	skip()
 
 # ---------------- every frame, and the end ----------------
@@ -550,6 +576,7 @@ func update(dt: float) -> void:
 		"tour": _tour(dt, t)
 		"card": _card(dt, t)
 		"giant": _giant(dt)
+		"final": _final(dt)
 		"in": _heli_in(dt, t)
 		"out": _heli_out(dt, t)
 	if not C.is_empty() and (C.kind == "in" or C.kind == "out"): _wash(dt)
@@ -632,7 +659,7 @@ func finish() -> void:
 	if k == "boss":
 		var be: Enemies.Foe = C.e
 		if be != null and is_instance_valid(be.bar): be.bar.visible = bool(C.get("bar", false)) and be.alive
-	if k == "giant": end_film(); set_fade(1.0, 0.0)   # (from black into the bathroom)
+	if k == "giant" or k == "final": end_film(); set_fade(1.0, 0.0)   # (from black into the bathroom; into the seat)
 	C = {}; heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
 	if overlay != null: overlay.visible = false; card.visible = false
 	Snd.loop("rotor", 0.0)

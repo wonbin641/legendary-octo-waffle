@@ -116,6 +116,7 @@ var _shots := -1; var _hp := -1.0; var _out := false
 var _n := {}; var _o := {}   # layer -> its player, the march's and the overtime's ("alarm" in the overtime only)
 var _lobby: AudioStreamPlayer; var _leadin: AudioStreamPlayer; var _shot: Array[AudioStreamPlayer] = []; var _next_shot := 0
 var queen := QueenMusic.new()   # 4-2's queen bee: her ways' own music (queenmusic.gd, 1.102.0)
+var final := FinalMusic.new()   # 최종장's: its film's, its fight's three stems, its ends' (final/finalmusic.gd, (다음 버전))
 var _streams := {}
 var _db := {}                # player -> the volume last set (fewer calls into the web's audio)
 var _pitch_set := 1.0
@@ -364,7 +365,7 @@ func _warm_step() -> void:
 
 ## a stage's set made ready while its briefing is open, a file a frame; the sets of the stages played before it let go of
 ## first (1.96.0): decoded, one is 40 to 150 MB of the page's memory, and they were all kept until the page was closed
-const WARM := ["rf", "rt", "rp", "yard", "village", "savanna", "living", "march", "queen"]
+const WARM := ["rf", "rt", "rp", "yard", "village", "savanna", "living", "march", "queen", "final"]
 var _warm_is := ""; var _letting: Array = []
 func _set_of(wm: String) -> Array:
 	match wm:
@@ -374,6 +375,7 @@ func _set_of(wm: String) -> Array:
 		"living": return _l.l.values() + _l.lb.values() + [_l_lead, "l_chime", "l_strike", "l_end"]
 		"march": return [_leadin] + _n.values() + _o.values()
 		"queen": return queen.players()
+		"final": return final.players(_warm_is == "final")
 	return _r.get(wm, [])
 func _warm_set(wm: String, list := []) -> void:   # (list: only these of it, for now)
 	if _warm_is != wm:
@@ -414,6 +416,7 @@ func update(_frame_dt: float, ctx: Dictionary, dt := -1.0) -> void:
 	elif want == "village" and what != "village": _start_village()
 	elif want == "savanna" and what != "savanna": _start_savanna()
 	elif want == "living" and what != "living": _start_living()
+	elif want == "final" and what != "final": _say("final"); what = "final"   # ((다음 버전): FinalMusic takes it from there)
 	elif want == "" and what != "": _say("stop"); what = ""
 	if what == "lobby": _lobby_to(str(ctx.get("lobby", "lobby")))
 	_l_after(dt, ctx)
@@ -471,6 +474,7 @@ func update(_frame_dt: float, ctx: Dictionary, dt := -1.0) -> void:
 		if s_fade <= 0.0: _stop_savanna()
 	if s_on: _s_mix(S_GAIN * volume * Snd.volume * s_fade * (0.4 if paused else 1.0))
 	if not off: queen.step(dt, env_dt)
+	final.step(dt, env_dt, ctx if what == "final" else {})
 	var m2 := master * fade * (0.4 if paused else 1.0)
 	_tape(env_dt)
 	for k in LAYERS:
@@ -1308,7 +1312,7 @@ func status() -> Dictionary:
 		if q[1].playing: on.push_back(q[0])
 		if q[1].stream != null: ids[q[0]] = str(q[1].stream.get_instance_id())
 	if _l_lead.playing: on.push_back("l_leadin")
-	on.append_array(queen.heard())
+	on.append_array(queen.heard()); on.append_array(final.heard())
 	if _l_hum.playing: on.push_back("l_hum")
 	for p: AudioStreamPlayer in _l_one:
 		if p.playing and p.stream != null: on.push_back(p.stream.resource_path.get_file().get_basename())
