@@ -9,7 +9,8 @@
 #   build     웹판(마이작 ZIP의 재료)과 Windows판
 #   check     두 파일이 시험한 것과 바이트까지 같은지(sha256.txt), 게임이 켜지는지(Linux 스모크 시험). 다르면 올리지 않음
 #             (1.101.0에 처음 다르게 나옴: 글자를 더한 글꼴의 고유 번호가 새 폴더에서는 새로 매겨짐. 그래서 글꼴의 .import도
-#             저장소에 넣고, 웹판을 만들 때 나머지 .import를 지우고 새로 만듦. 다를 때 찾는 법은 godot/README.md의 "릴리스")
+#             저장소에 넣고, 웹판을 만들 때 나머지 .import를 지우고 새로 만듦. 1.102.0에도 다르게 나옴: 묶음 안에서 파일이
+#             놓이는 자리와 번호 목록이 디스크가 파일을 늘어놓는 차례를 따름. 그래서 pack.py가 이름 순으로 다시 놓음. 다를 때 찾는 법은 godot/README.md의 "릴리스")
 #   publish   릴리스 v<버전>을 만들고 두 파일을 올림 (DRY=1 이면 무엇을 할지만 적음)
 # 메인 세션이 부르는 것:
 #   tested    두 빌드를 만들고 시험한 뒤: 두 파일의 해시를 sha256.txt에 적음 (내놓는 커밋에 함께 넣음)
@@ -59,11 +60,12 @@ check() {
 	if git diff --quiet HEAD -- godot-web; then echo "the web version: as it is in the repository"
 	else   # (which files of the pack came out otherwise, and on what machine: 1.102.0)
 		echo "the web version differs from the repository's godot-web/: $(git diff --name-only HEAD -- godot-web | tr '\n' ' ')"; grep -m1 "model name" /proc/cpuinfo || true
-		git show HEAD:godot-web/index.pck > build/tested.pck; python3 -I "$HERE/pckdiff.py" build/tested.pck build/godot-web/index.pck || true
+		git show HEAD:godot-web/index.pck > build/tested.pck; python3 -I "$HERE/pack.py" diff build/tested.pck build/godot-web/index.pck || true
 	fi
 	tail -n +2 "$HERE/sha256.txt" | sha256sum -c - || { echo "not the files that were tested: no release"; exit 1; }
 	mkdir -p build/linux
 	"$G" --headless --path godot --export-release Linux "$ROOT/build/linux/Yarr07.x86_64" > build/godot-linux-export.log 2>&1
+	python3 -I "$HERE/pack.py" sort build/linux/Yarr07.x86_64   # (as the other two)
 	build/linux/Yarr07.x86_64 --headless -- --smoke > build/smoke.log 2>&1 || true
 	tail -3 build/smoke.log; grep -q "^smoke: ok" build/smoke.log && ! grep "SCRIPT ERROR" build/smoke.log || { echo "the game did not start as it should: no release"; exit 1; }
 }
