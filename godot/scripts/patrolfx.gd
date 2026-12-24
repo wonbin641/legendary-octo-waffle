@@ -12,7 +12,7 @@ extends Node3D
 
 const SPARKS := 560; const DUST := 224; const MARKS := 72; const EYES := 48   # (each kind's places, the oldest given up; the eyes: two for each robot, by its number)
 const TRAILS := 8; const STRANDS := 7; const PLACES := 26; const SEG := 40    # (so many feet at once; the strands of a trail; how many places of the foot it goes by, how finely it is drawn)
-const TRAIL_T := 0.46                 # how long a strand glows at the most
+const TRAIL_T := 0.52                 # how long a strand glows at the most
 # the colours of light, as they have to be for the game's tone curve to show them so (measured on the film): the sparks' orange and gold, a flash's middle, the current's blue
 const ORANGE := Vector3(1.0, 0.40, 0.10); const GOLD := Vector3(1.0, 0.62, 0.26); const WHITE := Vector3(1.0, 0.86, 0.62); const BLUE := Vector3(0.40, 0.70, 1.0); const PALE := Vector3(0.36, 0.38, 0.41)
 
@@ -140,13 +140,9 @@ func feed(t: Trail, heel: Vector3, toe: Vector3, smoke := 1.0) -> void:
 ## each frame of the fight (Robots.tick)
 func step(dt: float) -> void:
 	now += dt; var any := false
-	for i in TRAILS:
-		var t := trails[i]; var on := t.until > now and t.n > 1; info[i] = Vector4(t.n if on else 0, t.own, 1.0, 0.0); any = any or on
-		if not on and t.by != null and t.until <= now: t.by = null
-	if any:
-		var all := PackedFloat32Array()
-		for t in trails: all.append_array(t.heel); all.append_array(t.toe)
-		ti.set_data(PLACES * 2, TRAILS, false, Image.FORMAT_RGBAF, all.to_byte_array()); tt.update(ti); tm.set_shader_parameter("info", info); tm.set_shader_parameter("now", now)
+	for t in trails:
+		any = any or (t.until > now and t.n > 1)
+		if t.by != null and t.until <= now: t.by = null
 	tq.visible = any or warm_n > 0
 	if s_new: si.set_data(4, SPARKS, false, Image.FORMAT_RGBAF, sd.to_byte_array()); st.update(si); s_new = false
 	if d_new: di.set_data(4, DUST, false, Image.FORMAT_RGBAF, dd.to_byte_array()); dt_.update(di); d_new = false
@@ -158,6 +154,14 @@ func step(dt: float) -> void:
 		lamp_t[i] += dt; var on := lamp_t[i] < 0.5 and lamp_e[i] > 0.0; lamps[i].visible = on or warm_n > 0
 		if on: lamps[i].light_energy = lamp_e[i] * (exp(-lamp_t[i] / 0.07) + 0.25 * exp(-lamp_t[i] / 0.20)) * smoothstep(0.5, 0.3, lamp_t[i])
 	if warm_n > 0: warm_n -= 1; if warm_n == 0: clear()
+## the trails, once the frame's poses are put (it stands below the game, so its turn comes after): a strand begins at the foot as it
+## is drawn now, not where it was the frame before, a hand's breadth short of it
+func _process(_dt: float) -> void:
+	if not tq.visible: return
+	var all := PackedFloat32Array()
+	for i in TRAILS: var t := trails[i]; info[i] = Vector4(t.n if t.until > now and t.n > 1 else 0, t.own, 1.0, 0.0); all.append_array(t.heel); all.append_array(t.toe)
+	ti.set_data(PLACES * 2, TRAILS, false, Image.FORMAT_RGBAF, all.to_byte_array()); tt.update(ti); tm.set_shader_parameter("info", info); tm.set_shader_parameter("now", now)
+## the floor there
 func floor_at(y: float) -> void: for m: ShaderMaterial in [sm, dm, mm]: m.set_shader_parameter("floor_y", y)
 ## how much of it is let go at a step of the computer's quality ladder (the owner's: lighter as the picture's quality goes down; phone: as at the lowest)
 func level(gfx: int, phone: bool) -> void:
@@ -187,9 +191,9 @@ static func _strips() -> ArrayMesh:
 static var _shaders := {}
 static func shader(kind: String) -> Shader:
 	if not _shaders.has(kind):
-		var add := kind == "trail"; var s := Shader.new()
-		s.code = ({"dust": DUST_SHADER, "mark": MARK_SHADER, "trail": TRAIL_SHADER}[kind] as String).replace("$LIGHT", QueenFx.LIGHT_GLSL).replace("$PLACES", str(PLACES)).replace("$TRAILS", str(TRAILS)).replace("$STRANDS", str(STRANDS)).replace("$GLOW", "%.3f" % TRAIL_T) \
-			.replace("$ALBEDO", Gfx.ALBEDO_GLSL).replace("$SHOWN", ("#define SHOWN_ADD\n" if add else "") + Gfx.SHOWN_GLSL); _shaders[kind] = s
+		var s := Shader.new()
+		s.code = ({"dust": DUST_SHADER, "mark": MARK_SHADER, "trail": TRAIL_SHADER}[kind] as String).replace("$PLACES", str(PLACES)).replace("$TRAILS", str(TRAILS)).replace("$STRANDS", str(STRANDS)).replace("$GLOW", "%.3f" % TRAIL_T) \
+			.replace("$ALBEDO", Gfx.ALBEDO_GLSL).replace("$SHOWN", Gfx.SHOWN_GLSL); _shaders[kind] = s
 	return _shaders[kind]
 
 ## the dust, the smoke, the steam: a ball of billows, lit from above by the ship's lamps, that rolls out, thins and comes apart
@@ -272,35 +276,49 @@ void fragment() {
 }
 """
 
-## the strands a kicking foot draws after it: white gold at the foot, gold, then brown and gone; the seventh a haze between them
+## the strands a kicking foot draws after it, as on the film: fine soft lines of pale gold with a thin sheet of the same drawn
+## out between them from heel to toe; the gold no longer than a tenth of a second behind the foot, then pale, then grey wisps.
+## Laid over what is behind them, not added to it: added, pale gold over the ship's orange walls showed a flat, loud yellow
 const TRAIL_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, skip_vertex_transform;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, skip_vertex_transform;
 uniform sampler2D data : filter_nearest, repeat_disable;         // for each trail: where its heel was, the newest first, and when; then its toes
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform vec4 info[$TRAILS]; uniform float now = 0.0;             // how many places it has, its own number
 $ALBEDO
 $SHOWN
-const float ALONG[$STRANDS] = {0.02, 0.24, 0.46, 0.68, 0.86, 1.0, 0.5};
-varying float side; varying float core; varying float wide; varying float lit; varying float age; varying float own; varying float way;
+const float ALONG[$STRANDS] = {0.0, 0.17, 0.42, 0.66, 0.86, 1.0, 0.5};
+varying float side; varying float core; varying float wide; varying float lit; varying float age; varying float own; varying float way; varying float sheet;
 vec4 dat(int t, int i) { return texelFetch(data, ivec2(i, t), 0); }
 void vertex() {
-	int l = int(VERTEX.x + 0.5); int t = l / $STRANDS; int m = l - t * $STRANDS; float n = info[t].x; side = VERTEX.z; own = fract(info[t].y + float(m) * 0.618034); float f = ALONG[m] + (own - 0.5) * 0.06; int last = max(int(n + 0.5) - 1, 1);
+	int l = int(VERTEX.x + 0.5); int t = l / $STRANDS; int m = l - t * $STRANDS; float n = info[t].x; side = VERTEX.z; own = fract(info[t].y + float(m) * 0.618034); int last = max(int(n + 0.5) - 1, 1); bool flat_ = m == $STRANDS - 1; sheet = flat_ ? 1.0 : 0.0;
+	float f = flat_ ? 0.5 + 0.54 * side : ALONG[m] + (own - 0.5) * 0.06;   // (between heel and toe: the sheet all of it)
 	float x = VERTEX.y * float(last); int i = min(int(floor(x)), last - 1); float u = x - float(i); ivec4 j = clamp(ivec4(i - 1, i, i + 1, i + 2), ivec4(0), ivec4(last)); vec3 p[4]; float tm_[2];
 	for (int s = 0; s < 4; s++) { vec4 h = dat(t, j[s]); p[s] = mix(h.xyz, dat(t, j[s] + $PLACES).xyz, f); if (s == 1) tm_[0] = h.w; if (s == 2) tm_[1] = h.w; }
 	vec3 c1 = p[2] - p[0]; vec3 c2 = 2.0 * p[0] - 5.0 * p[1] + 4.0 * p[2] - p[3]; vec3 c3 = 3.0 * p[1] - p[0] - 3.0 * p[2] + p[3]; vec3 at = 0.5 * (2.0 * p[1] + (c1 + (c2 + c3 * u) * u) * u); vec3 al = 0.5 * (c1 + (2.0 * c2 + 3.0 * c3 * u) * u);
-	age = now - mix(tm_[0], tm_[1], u); float sp = length(p[2] - p[1]) / max(tm_[0] - tm_[1], 0.004); way = age * 3.1 + own * 7.0;
-	vec3 w = textureLod(noise, vec2(own * 3.7, way * 0.11), 0.0).rgb - 0.5; at += (w * 0.20 + vec3(0.0, 0.10, 0.0)) * smoothstep(0.06, 0.5, age);   // (the air takes them as they fade)
-	vec3 br = cross(dat(t, i + $PLACES).xyz - dat(t, i).xyz, al); if (dot(br, br) > 1e-14) at += normalize(br) * (fract(own * 7.0) - 0.5) * 0.075;   // (side by side over its breadth, too)
-	vec3 eye = INV_VIEW_MATRIX[3].xyz; float d = distance(eye, at); float px = 2.0 * d / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y); bool haze = m == $STRANDS - 1; float thick = haze ? 0.055 : 0.0042 + 0.0060 * own * own; float grow = 1.0 + 1.6 * smoothstep(0.05, 0.4, age);
-	core = max(thick * grow, px * 0.7); wide = haze ? core * 2.2 : max(core * 4.5, 0.022); lit = min(1.0, thick * grow / (px * 0.7) + 0.3) * smoothstep(1.3, 4.6, sp) * smoothstep(0.22, 0.7, d) * (haze ? 0.13 : mix(0.5, 0.95, own)) * smoothstep(0.0, 0.03, VERTEX.y + 0.02);
+	float born = mix(tm_[0], tm_[1], u); age = now - born; float sp = length(p[2] - p[1]) / max(tm_[0] - tm_[1], 0.004); way = fract(born * 0.031) * 100.0 + own * 7.0;
+	vec3 w = textureLod(noise, vec2(own * 3.7, way * 0.11), 0.0).rgb - 0.5; at += (w * 0.13 + vec3(0.0, 0.10, 0.0)) * smoothstep(0.08, 0.5, age);   // (the air takes them as they fade)
+	vec3 br = cross(dat(t, i + $PLACES).xyz - dat(t, i).xyz, al); if (dot(br, br) > 1e-14) at += normalize(br) * (flat_ ? 0.0 : (fract(own * 7.0) - 0.5) * 0.070);   // (side by side over its breadth, too)
+	vec3 eye = INV_VIEW_MATRIX[3].xyz; float d = distance(eye, at); float px = 2.0 * d / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y); float thick = 0.0052 + 0.0060 * own * own; float grow = 1.0 + 1.8 * smoothstep(0.05, 0.4, age);
+	core = max(thick * grow, px * 0.7); wide = max(core * 4.5, 0.026); lit = (flat_ ? 1.0 : min(1.0, thick * grow / (px * 0.7) + 0.3) * mix(0.55, 1.0, own)) * smoothstep(1.3, 4.6, sp) * smoothstep(0.22, 0.7, d) * smoothstep(0.0, 0.03, VERTEX.y + 0.02);
 	lit *= smoothstep(0.4, 2.2, d) * mix(0.04, 1.0, sqrt(clamp(1.0 - pow(dot(normalize(al + vec3(1e-6, 0.0, 0.0)), (eye - at) / max(d, 1e-4)), 2.0), 0.0, 1.0)));   // (seen end on, a whole length of it lies over one spot)
-	vec3 across = cross(al, eye - at); across = dot(across, across) > 1e-14 ? normalize(across) : INV_VIEW_MATRIX[0].xyz; at += across * side * wide; VERTEX = n > 1.5 && age < $GLOW ? (VIEW_MATRIX * vec4(at, 1.0)).xyz : vec3(0.0, 0.0, 2.0);
+	vec3 across = cross(al, eye - at); across = dot(across, across) > 1e-14 ? normalize(across) : INV_VIEW_MATRIX[0].xyz; if (!flat_) at += across * side * wide; VERTEX = n > 1.5 && age < $GLOW ? (VIEW_MATRIX * vec4(at, 1.0)).xyz : vec3(0.0, 0.0, 2.0);
 }
 void fragment() {
-	float x = abs(side) * wide; float in_ = exp(-x * x / (core * core) * 1.1); float out_ = exp(-x / (wide * 0.30)) * (1.0 - side * side); float g = clamp(age / $GLOW, 0.0, 1.0); float n = texture(noise, vec2(way * 0.55, own * 5.0)).r;
-	vec3 hot = mix(vec3(2.9, 1.35, 0.36), vec3(1.9, 0.62, 0.10), smoothstep(0.02, 0.20, g)); hot = mix(hot, vec3(0.55, 0.19, 0.05), smoothstep(0.28, 0.80, g)); vec3 c = mix(hot * 0.55, hot, in_);
-	float a = (in_ + out_ * 0.42) * lit * pow(1.0 - g, 1.5) * mix(1.0, smoothstep(0.25, 0.75, n) * 1.3, smoothstep(0.10, 0.6, g));
-	$LIGHT
+	float g = clamp(age / $GLOW, 0.0, 1.0); vec3 c; float a;
+	if (sheet > 0.5) {   // the sheet: fine streaks along the way it went, thin where it is old
+		float s1 = texture(noise, vec2(side * 0.21 + own, way * 0.020), 1.0).r; float s2 = texture(noise, vec2(side * 0.47 - own, way * 0.043)).b; float s = smoothstep(0.22, 0.78, s1 * 0.55 + s2 * 0.45);
+		a = lit * smoothstep(1.0, 0.86, abs(side)) * (0.30 + 0.95 * s) * mix(0.58, 0.26, smoothstep(0.0, 0.34, g)) * (1.0 - smoothstep(0.40, 1.0, g)); c = mix(vec3(0.98, 0.62, 0.30), vec3(0.42, 0.385, 0.34), smoothstep(0.06, 0.38, g));
+	} else {
+		float x = abs(side) * wide; float in_ = exp(-x * x / (core * core) * 1.1); float out_ = exp(-x / (wide * 0.30)) * (1.0 - side * side); float n = texture(noise, vec2(way * 0.55, own * 5.0)).r;
+		vec3 hot = mix(vec3(1.0, 0.93, 0.70), vec3(1.0, 0.74, 0.40), smoothstep(0.03, 0.20, g)); hot = mix(hot, vec3(0.47, 0.43, 0.375), smoothstep(0.20, 0.52, g)); vec3 warm = mix(vec3(1.0, 0.50, 0.15), vec3(0.42, 0.36, 0.29), smoothstep(0.12, 0.45, g)); c = mix(warm, hot, in_);
+		a = (in_ * 0.96 + out_ * 0.55 * (1.0 - in_)) * lit * pow(1.0 - g, 1.25) * mix(1.0, smoothstep(0.25, 0.75, n) * 1.3, smoothstep(0.10, 0.6, g));
+	}
+	a = clamp(a, 0.0, 1.0); if (a < 0.004) discard;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALBEDO = albedo_of(c); ALPHA = a;
+#else
+	vec4 s = shown(sh_show(c), a, SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX); ALBEDO = s.rgb; ALPHA = s.a;
+#endif
 }
 """

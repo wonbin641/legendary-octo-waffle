@@ -22918,7 +22918,7 @@ func _pb_balls(S: Dictionary) -> void:
 func _pb_shows(S: Dictionary) -> void:
 	var en: Enemies = S.en; var log_ := {}; var fx := en.robots.kicks(); en.gfx = 6; fx.level(6, false); var share0 := fx.share; fx.clear()
 	for what: String in ["combo", "leap"]:
-		var e := _pb_new(S, 1.7 if what == "combo" else 9.0); S.pl.invuln = 0.0; var r: PatrolArt.Rig = e.art; r.tick = 9; var had := [fx.bursts, fx.rings, fx.lands]; var l := []; var drawn := {}; var smoke := [0]; var hot := [0.0]
+		var e := _pb_new(S, 1.7 if what == "combo" else 9.0); S.pl.invuln = 0.0; var r: PatrolArt.Rig = e.art; r.tick = 9; var had := [fx.bursts, fx.rings, fx.lands]; var l := []; var drawn := {}; var smoke := [0]; var hot := [0.0]; var sweep := {}; var off := [0.0, 0.0, 0]; var was := {}
 		_pb_run(S, 7.0, func() -> bool:
 			if e.k.mode != what: return not l.is_empty() and e.k.mode == "" and float(e.k.rest) > 0.0
 			var now := [fx.bursts, fx.rings, fx.lands]; var t: float = e.k.t
@@ -22926,13 +22926,23 @@ func _pb_shows(S: Dictionary) -> void:
 			hot[0] = maxf(hot[0], r.row[PatrolArt.EYES])
 			for tr in fx.trails: if tr.by == r and tr.fed == fx.now or (tr.by == r and fx.now - tr.fed < 0.02): var q: Array = drawn.get(tr.side, [t, t]); drawn[tr.side] = [q[0], t]
 			if r.row[PatrolArt.HOT] > 0.2: smoke[0] += 1
+			var own := r.body.global_transform.affine_inverse() * _pb_foot(r, 1)   # (the side kick's foot in the robot's own axes; and the trails' picture as the frame about to be drawn has it)
+			for k: float in [2.86, 3.02, 3.10, 3.20]: if t >= k and not sweep.has(k): sweep[k] = own.snappedf(0.01)
+			fx._process(1.0 / 60.0)
+			for i in fx.trails.size():
+				var tr = fx.trails[i]; if tr.by != r or tr.fed != fx.now or not fx.tq.visible or fx.info[i].x < 2.0: continue
+				var c0 := fx.ti.get_pixel(0, i); var foot := r.heel(tr.side); off[0] = maxf(off[0], Vector3(c0.r, c0.g, c0.b).distance_to(foot)); off[1] = maxf(off[1], foot.distance_to(was.get(tr.side, foot))); off[2] += 1; was[tr.side] = foot
 			return false)
+		log_[what + " feet"] = [sweep, off]
 		log_[what] = [l, drawn.keys(), drawn.values().map(func(q: Array) -> Array: return q.map(func(v: float) -> float: return snappedf(v, 0.01))), smoke[0], snappedf(hot[0], 0.01)]
 	var c: Array = log_.combo; var f: Array = log_.leap; var when := func(l: Array, n: String) -> Array: return l.filter(func(q: Array) -> bool: return q[0] == n).map(func(q: Array) -> float: return q[2])
 	check(PATROL + "\"동영상처럼 이펙트가 나게 해\", the string: golden trails after the left foot from its lifting to the front kick's top and after the right through the side kick, a ring of shaken air as the front kick lands (1.6 s), a burst of sparks as the turning leg swings and one with its ring as the side kick lands (3.2 s)",
 		c[1].has(0) and c[1].has(1) and when.call(c[0], "burst").size() == 2 and absf(when.call(c[0], "burst")[1] - 3.20) < 0.04 and when.call(c[0], "ring").any(func(t: float) -> bool: return absf(t - 1.60) < 0.04) and when.call(c[0], "ring").any(func(t: float) -> bool: return absf(t - 3.20) < 0.04) and when.call(c[0], "land").is_empty(), c)
 	check(PATROL + "the flying kick: the trail after the foot that leads, the great burst as it strikes with its two rings, then the ring that runs out over the floor and the dust as it comes down on three points (0.72 s), its eyes flaring up and steam off its neck as it stays down",
 		f[1] == [0] and when.call(f[0], "burst").size() == 1 and when.call(f[0], "burst")[0] > 0.2 and when.call(f[0], "burst")[0] < 0.47 and f[0].any(func(q: Array) -> bool: return q[0] == "ring" and q[1] == 2) and when.call(f[0], "land").size() == 1 and absf(when.call(f[0], "land")[0] - 0.73) < 0.03 and f[3] > 20 and f[4] > 1.8, f)
+	var sw: Dictionary = log_["combo feet"][0]; var gaps := [log_["combo feet"][1], log_["leap feet"][1]]
+	check(PATROL + "the side kick sweeps up as on the film, low over the floor and round to you, not knee first: its foot %.2f m up and %.2f m ahead 0.18 s before it lands, %.2f m up and %.2f m ahead as it does; and a strand begins at the foot as it is drawn that very frame, however fast (up to %.2f m a frame)" % [sw[3.02].y, sw[3.02].z, sw[3.20].y, sw[3.20].z, maxf(gaps[0][1], gaps[1][1])],
+		sw[2.86].z < 0.0 and sw[3.02].y < 0.55 and sw[3.02].z > 0.35 and sw[3.10].y < sw[3.20].y - 0.25 and sw[3.10].z > 0.60 and sw[3.20].y > 1.15 and sw[3.20].z > 0.85 and gaps.all(func(q: Array) -> bool: return q[2] > 15 and q[0] < 0.002 and q[1] > 0.06), [sw, gaps])
 	# ---- fewer of them as the quality goes down
 	var n := {}
 	for g: int in [-1, 0, 1, 2, 7]:

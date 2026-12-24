@@ -1488,6 +1488,11 @@ func _patrol_check() -> void:
 	# ---- its kicks, from the side; and by another light, the floor before it
 	var L := {}; stand.call(Vector3(2.9, 1.25, 1.1), Vector3(0, 1.0, 0.75), 58.0); var floor_ := Rect2(0.2, 0.8, 0.5, 0.18)
 	lead.call("combo", 1.0, 1.60); var a: Array = await with_and_without.call(fx); L.trail = [_apart(a[0], a[1], all), snappedf(_share(a[0], all, gold) - _share(a[1], all, gold), 0.0001)]
+	a = await with_and_without.call(fx.tq); var more := Vector3.ZERO; L.pale = [0, 0.0]   # (the strands alone, where they lighten what is behind them: at how many points, and how much more blue they bring for each green)
+	for y in range(0, a[0].get_height(), 2):
+		for x in range(0, a[0].get_width(), 2):
+			var c: Color = a[0].get_pixel(x, y); var b: Color = a[1].get_pixel(x, y); if c.r + c.g + c.b > b.r + b.g + b.b + 0.15: L.pale[0] += 1; more += Vector3(c.r - b.r, c.g - b.g, c.b - b.b)
+	L.pale[1] = snappedf(more.z / maxf(more.y, 0.01), 0.001)
 	lead.call("combo", 1.60, 1.70); a = await with_and_without.call(fx); L.front = [_apart(a[0], a[1], all), snappedf(_share(a[0], all, gold) - _share(a[1], all, gold), 0.0001)]
 	lead.call("combo", 1.70, 2.42); a = await with_and_without.call(fx.dq); L.dust = _apart(a[0], a[1], all)
 	lead.call("combo", 2.42, 3.24); a = await with_and_without.call(fx); L.side = [_apart(a[0], a[1], all), snappedf(_share(a[0], all, gold) - _share(a[1], all, gold), 0.0001), _mean(a[0], a[1], floor_).snappedf(0.001)]
@@ -1501,6 +1506,7 @@ func _patrol_check() -> void:
 		var p: Image = await pic.call(); down.push_back(tell.call(p, bare)); if until < 5.0: down.push_back(_share(p, all, blue)); down.push_back(_apart(p, bare, Rect2(0.0, 0.0, 1.0, 0.42)))
 	check("stage 4's fighting patrol robot ((다음 버전)) as it is drawn (%s): it stands before you with its fists up, white shells over dark joints, its two eyes alight blue, nothing of it burnt out; a bullet leaves a dark mark on its chest; at 낮음 the same robot from the same place, as big and as bright" % RenderingServer.get_current_rendering_method(),
 		look[0] > 9000 and look[1] > 0.12 and look[2] > 0.15 and look[3] < 0.015 and eye > 0.004 and mark.x < -0.04 and mark.y < -0.04 and absf(float(plain[0]) / float(look[0]) - 1.0) < 0.12 and (plain[4] - look[4] as Vector3).length() < 0.08 and plain[3] < 0.015 and plain_eye > 0.003, [look, eye, mark, plain, plain_eye])
+	check("...the strands pale gold going over into smoke, as on the film: before the ship's orange walls they bring as much blue as green, or near it, and so stay pale, not a loud yellow", L.pale[0] > 300 and L.pale[1] > 0.9, L.pale)
 	check("...its kicks as in the owner's film: gold strands after its foot, a burst of sparks at the top of the front kick, a bigger one with a flash on the floor for the side kick and the flying one, dust as its foot stamps down; all gone two seconds after; shot down it lies on the floor, its eyes out, and five seconds on nothing of it is left",
 		L.trail[0] > 0.004 and L.trail[1] > 0.0008 and L.front[0] > 0.008 and L.front[1] > 0.0015 and L.dust > 0.004 and L.side[0] > 0.02 and L.side[1] > 0.003 and (L.side[2] as Vector3).x > 0.01 and L.fly[0] > 0.02 and L.fly[1] > 0.003 and (L.fly[2] as Vector3).x > 0.01 and L.after < 0.002
 		and up[0] > 6000 and down[0][0] > 1500 and down[1] < 0.0005 and down[2] < 0.01 and down[3][0] < 200, [L, up, down])
