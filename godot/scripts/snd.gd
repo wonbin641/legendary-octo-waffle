@@ -336,6 +336,11 @@ func play(name: String, gain := 1.0, at = null, own := false) -> void:
 	_panners[i].pan = pn; p.bus = "Voice%d" % i
 	last_pitch = _pitch(name); p.volume_db = linear_to_db(maxf(0.0001, level)); p.pitch_scale = last_pitch; p.play()
 
+## a family of sounds stopped at once, whichever of them are still heard ((다음 버전): the film of the giant, left in the middle of a blow)
+func hush(family: String) -> void:
+	for p in _players: if p.playing and p.stream != null and p.stream.resource_path.get_file().begins_with(family): p.stop()
+	for h in _hums: if h.name.begins_with(family): h.want = 0.0
+
 ## one of stage 5's sounds at a pitch the caller picks, its first take: nothing is drawn from the game's random numbers
 ## (the breakages' sounds: ToyBreak, which keeps the fights as they were)
 func toy(name: String, gain := 1.0, at = null, pitch := 1.0) -> void:

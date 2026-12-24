@@ -69,9 +69,9 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # the pieces, each played in a game of its own: a fight in each stage (9: stage 5, the toy room, in its first mode; 10:
 # stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, 1.101.0; the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
-# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope
+# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, the film 5-2 begins with ((다음 버전))
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
-	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law"]
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law", "giant"]
 const FINAL_PIECES := ["flame", "sling"]   # those with a final check in them (final_check): all that the final test plays
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
@@ -118,6 +118,7 @@ func _ready() -> void:
 		"view3": _view3(w[1])
 		"sink": _sink()
 		"law": _law_run()
+		"giant": _giant_film()
 		_: _tell("a piece called " + one, false)
 	var v: Array = watch.verdicts(told + left)
 	_harness("the piece \"%s\" heard no script error and no engine error that a check did not expect, and told its checks" % one, v[0][1] and v[1][1], "%s; %d checks told%s" % [watch.said(), told, ", %d left to the final test" % left if left > 0 else ""])
@@ -1079,3 +1080,25 @@ func _law_run() -> void:
 	click.call(MOUSE_BUTTON_RIGHT, true); hold.call(20); G.lens.ask(3000.0); hold.call(40); var deep := [FarScope.say(G.lens.now), cam.projection == Camera3D.PROJECTION_FRUSTUM]; _tap(KEY_ESCAPE); deep.push_back(main.state); main.to_menu(); deep.append(bare.call()); click.call(MOUSE_BUTTON_RIGHT, false)
 	check("...the wheel's press goes back to ×4, + and - turn it as the wheel does, and a pad's shoulders; from behind the hero you look through it with your own eyes and are behind him again after; let go of, the camera is as it was, and the wheel changes guns again; left for the 메인메뉴 from the middle of a look at ×3,000, nothing of it is left on",
 		turned == ["×4.0", "×5.0", "×4.0", "×5.0", "×4.0", "rifle"] and behind == [true, true, false, false, true, true] and after == before and other == "pistol" and G.cur == "rifle" and deep == ["×3,000", true, "paused", before], [turned, behind, after, other, G.cur, deep])
+
+## 5-2 from the 메인메뉴 as a player goes there ((다음 버전)): the film of the giant of lightning comes first; the key that sent you out, pressed
+## again at once, leaves it on; a key after that, a click or the menu ends it, and the bathroom is as it is without it: lit, its
+## hundred toys in sight, in the same places, and fighting
+func _giant_film() -> void:
+	Store.save.cleared = [9, 17]; Store.fix_save(); main.to_menu(); var ui = main.ui; var world: World = main.world
+	var sight := func() -> Array: var e := world.env; return [world.group.visible, world.dome.visible, main.enemies.visible, main.cut.film == null, snappedf(e.tonemap_exposure, 0.001), snappedf(world.moon.light_energy, 0.001), snappedf(world.fill.light_energy, 0.001), world.fill.visible, e.adjustment_enabled, main.enemies.list.size()]
+	var go := func(sec: float) -> void: for i in roundi(sec / DT): if main.state == "cutscene": main._cut_step(DT); main.cut.tick_fade(DT)
+	var toys := func() -> Array: return main.enemies.list.map(func(e) -> Array: return [e.type, e.pos.snappedf(0.01)])
+	seed(519); main.command("start 19"); var plain: Array = sight.call(); var stood: Array = toys.call(); main.to_menu()
+	var out := func() -> void: seed(519); ui.show_screen("menu"); ui.sel = 19; ui.refresh_menu(); ui.start_now(19)
+	out.call(); var begun := [main.state, main.cut.kind(), ui.in_stage]; go.call(0.4); _tap(KEY_SPACE); var kept: String = main.state; go.call(12.0)
+	var midway := [main.cut.film.t > 11.0, main.cut.say.text, world.group.visible]; _tap(KEY_SPACE); var after := [main.state, main.cut.kind()]; var same: bool = sight.call() == plain; var there: bool = toys.call() == stood
+	for i in 90: main.tick(DT)
+	after.append_array([main.state, main.enemies.list.size(), main.player.hp > 0.0])
+	main.to_menu(); out.call(); go.call(6.0); _fire(true); _fire(false); after.push_back(main.state); after.push_back(sight.call() == plain)
+	main.to_menu(); out.call(); go.call(20.0); var in_room: bool = main.cut.film.room.root.visible; main.to_menu(); var gone := [in_room, main.state, main.cut.active(), main.cut.film == null, world.group.visible, world.dome.visible]
+	main.command("start 17"); var kitchen := [main.state, main.cut.film == null, RoomArt.map]
+	check("5-2 from the 메인메뉴 begins with the film of the giant of lightning, in the game itself: the press that sent you out, made again at once, leaves it on; a key later, or a click, ends it, and the fight begins as it does without it: the bathroom lit and in sight, its hundred toys where they always stand, moving; left for the 메인메뉴 half way nothing of it stays, and the next stage has its own room",
+		begun == ["cutscene", "giant", true] and kept == "cutscene" and midway == [true, "거인은 장난감 방을 만들고, 그 안에서 혼자 놀았습니다", false] and same and there and after == ["playing", "", "playing", 100, true, "playing", true] and plain.slice(0, 4) == [true, true, true, true] and plain[9] == 100
+		and gone == [true, "menu", false, true, true, true] and kitchen == ["playing", true, "kitchen"], [begun, kept, midway, same, there, after, gone, kitchen, plain])
+	main.command("menu")
