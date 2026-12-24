@@ -855,7 +855,7 @@ func clear() -> void:
 	if whisper != null and is_instance_valid(whisper): whisper.leave(); whisper.queue_free()
 	if wind != null and is_instance_valid(wind): wind.leave(); wind.queue_free()
 	if cry != null and is_instance_valid(cry): cry.leave(); cry.queue_free()
-	pal = null; tower = null; turret = null; wind = null; cry = null; wings = null; horde = null
+	pal = null; tower = null; turret = null; wind = null; cry = null; wings = null; whisper = null; horde = null
 	if colossus != null: colossus.clear(); colossus = null
 	struck = null
 	if animals.player != null: animals.reset()

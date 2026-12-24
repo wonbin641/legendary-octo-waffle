@@ -199,7 +199,7 @@ func _gather(all: bool, dt: float) -> int:
 			if not all and (s.has("past") or s.from == null or (s.get("hit") is bool and bool(s.hit)) or bool(s.get("back", false)) or not _comes(s.p, s.v, 0.0, c, dt)): continue
 			S.remove_at(i)
 			if s.has("str"): LivingShots._give("string", s.str)   # (a cork's string snaps)
-			_send({"p": s.p, "v": s.v, "n": s.n, "give": [kit, str(s.key)], "by": s.from, "src": s.p, "side": "them", "dmg": float(s.dmg) * float(s.get("mul", (s.from as Enemies.Foe).dmg_mul if s.from != null else 1.0)), "nose": 0.0 if str(s.k) in ["ball", "bubble", "flower", "rice"] else 1.0, "spin": Vector3(5, 9, 0) if str(s.k) in ["ball", "flower", "rice"] else Vector3.ZERO, "fire": str(s.k) == "fireball"}, all, c)
+			_send({"p": s.p, "v": s.v, "n": s.n, "give": [kit, str(s.key)], "by": s.from, "src": s.p, "side": "them", "dmg": (float(s.dmg) + (float(KkCooker.RICE.near) if str(s.k) == "rice" else 0.0)) * float(s.get("mul", (s.from as Enemies.Foe).dmg_mul if s.from != null else 1.0)), "nose": 0.0 if str(s.k) in ["ball", "bubble", "flower", "rice"] else 1.0, "spin": Vector3(5, 9, 0) if str(s.k) in ["ball", "flower", "rice"] else Vector3.ZERO, "fire": str(s.k) == "fireball"}, all, c)
 	if game.tm != null and game.tm.key in ["rush", "freeze"]:
 		var F: Array = game.tm.mode.flying; var rush: bool = game.tm.key == "rush"
 		for i in range(F.size() - 1, -1, -1):

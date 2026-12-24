@@ -76,9 +76,9 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # the pieces, each played in a game of its own: a fight in each stage (9: stage 5, the toy room, in its first mode; 10:
 # stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, 1.101.0; the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
-# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, the film 5-2 begins with (1.102.0), and the elf's and the orc's skills ((다음 버전))
+# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, the film 5-2 begins with (1.102.0), the elf's and the orc's skills, and the demon's wings and whisper ((다음 버전))
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 21", "fight 22", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
-	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant", "skills"]
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant", "skills", "demon"]
 const FINAL_PIECES := ["flame", "sling"]   # those with a final check in them (final_check): all that the final test plays
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
@@ -128,6 +128,7 @@ func _ready() -> void:
 		"forge": _forge_run()
 		"giant": _giant_film()
 		"skills": _skills_run()
+		"demon": _demon_run()
 		_: _tell("a piece called " + one, false)
 	var v: Array = watch.verdicts(told + left)
 	_harness("the piece \"%s\" heard no script error and no engine error that a check did not expect, and told its checks" % one, v[0][1] and v[1][1], "%s; %d checks told%s" % [watch.said(), told, ", %d left to the final test" % left if left > 0 else ""])
@@ -1261,3 +1262,70 @@ func _skills_run() -> void:
 	go.call(1); _alone(); _pad_tap(JOY_BUTTON_DPAD_DOWN); _frames(12); pad.append_array([en.wind.on, main.press_by("wind")]); gone.append_array([Snd.quiet, glass.call() > 5]); main.to_menu(); _frames(2)
 	gone.append_array([Snd.quiet, glass.call(), en.wind == null, pl.swift])
 	check("...a pad's cross: down for 바람걸음, right for the roar and up for it in stage 5, where the right is the chalk eraser; left for the 메인메뉴 from the middle of either, nothing of it stays: your sounds, your gun's look, your feet", pad[0] and str(pad[1]).contains("으로") and pad[2] and pad[3] and str(pad[4]).contains("으로") and gone == [true, false, 1.0, true, true, false, 0, true, 1.0], [pad, gone])
+
+## what the demon's run leaves the 주인공 ((다음 버전), the owner's, C-ㄷ-8: "악마는 패시브 스킬은 상시 날아다니는거야. 끌 수도 있고 … 두 방식 각각
+## 토글식으로 만들어봐"), as a player meets it: the last stage won, the sheet; then stage 1 with real keys: in the air from the first
+## moment, Space up, C down, W forward; B, and you walk and jump as anybody, the next stage too; B again; one of the gang who shoots at
+## you for five seconds, without the ball and with it (N here, where Q and E turn you), J the other way and its wave; shot out of the
+## air, down you come, and up again with a coin; a pad's cross and its B, held and pressed; stage 5's glide down; for the 메인메뉴 from
+## the middle of it all, nothing is left; not in stage 6
+func _demon_run() -> void:
+	seed(7600); var ui = main.ui; var L: LawUi = ui.law_ui; var G = main.guns; var pl = main.player; var en = main.enemies; var pr = main.proj
+	Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.altarMode = "solo"; Law.swear("demon"); main.to_menu()
+	for s: int in [10, 11, 13]: Law.win(s, "demon")
+	var go := func(s: int, down := true) -> void:
+		ui.show_screen("menu"); ui.sel = s; ui.refresh_menu(); ui.start_now(s)
+		if main.state == "cutscene": main.cut.skip()
+		main.look_mode = "drag"; G.look_mode = "drag"; pl.chute = pl.chute and not down; _frames(3)   # (no window to lock the mouse in)
+	go.call(16); var end := [en.wings == null and en.whisper == null and not pl.wings]; main.game.finish()
+	for i in 120:
+		if main.state == "gameover": break
+		main.tick(DT)
+	end.append_array([ui.cur, L.said.text if L.said != null else "", L.b_pic.what, Law.has_active("whisper"), Law.has_passive("wings")]); L.b_no.pressed.emit(); end.push_back(ui.cur)
+	# ---- the wings, by the keys
+	var hold := func(code: Key, secs: float) -> void:   # (a key held so long, as the game itself reads it)
+		for down: bool in [true, false]:
+			var e := InputEventKey.new(); e.physical_keycode = code; e.keycode = code; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events(); _frames(roundi(secs / DT) if down else 1)
+	var over := func() -> float: return pl.pos.y - Phys.ground_at(pl.pos.x, pl.pos.y, pl.pos.z, Player.R)
+	(Store.save.cleared as Array).erase(1); go.call(1); _alone(); var fed: String = str(main.hudd.feed[0][0]) if not main.hudd.feed.is_empty() else ""; var way := _open_way(); _stand(way[0], way[1], 0.0); G.switch_to("rifle"); _frames(roundi(1.0 / DT))
+	var fly := [fed, pl.wings, over.call()]; hold.call(KEY_SPACE, 1.0); _frames(20); fly.push_back(over.call()); _frames(30); fly.push_back(over.call()); var at: Vector3 = pl.pos; hold.call(KEY_W, 1.0); fly.push_back(Vector2(pl.pos.x - at.x, pl.pos.z - at.z).length())
+	hold.call(KEY_C, 1.6); fly.append_array([over.call(), pl.grounded]); hold.call(KEY_SPACE, 0.6); fly.push_back(over.call()); var walk := []; _tap(KEY_B); _frames(45); walk.append_array([en.wings.on, pl.wings, pl.grounded, over.call()]); hold.call(KEY_SPACE, 0.1); _frames(4); walk.push_back(over.call()); _frames(40); walk.push_back(over.call())
+	go.call(6); _alone(); walk.append_array([en.wings.on, pl.wings, str(main.hudd.feed[0][0]) if not main.hudd.feed.is_empty() else ""]); _tap(KEY_B); _frames(40); walk.append_array([pl.wings, over.call(), Store.settings.wings])
+	check("what the demon's run leaves, in the game itself: the last stage won as the demon brings the sheet; in stage 1 you are in the air from the first moment, which says how; Space held carries you up and there you stay, W carries you on as fast as on foot, C brings you down onto your feet and Space up again; B, and you walk and jump as anybody, in the next stage too, which says so; B, and you fly",
+		end == [true, "boon", "악마로 스테이지 6을 끝까지 깼습니다", "whisper", true, true, "over"] and fly[0] == "악마의 날개 켜짐 · Space 위로 · C 아래로" and fly[1] and absf(fly[2] - 0.45) < 0.05 and fly[3] > 4.5 and fly[3] < 6.5 and absf(fly[4] - fly[3]) < 0.15 and fly[5] > 4.6 and fly[5] < 6.2 and fly[6] == 0.0 and fly[7] and fly[8] > 1.5
+		and walk.slice(0, 4) == [false, false, true, 0.0] and walk[4] > 0.2 and walk[5] == 0.0 and walk.slice(6, 9) == [false, false, "악마의 날개 꺼짐 · B 키로 다시 켜기"] and walk[9] and absf(walk[10] - 0.45) < 0.05 and walk[11], [end, fly, walk])
+	# ---- 악마의 속삭임, both ways, against one who shoots at you
+	go.call(1); _alone(); way = _open_way(); var ahead := Vector3(-sin(way[1]), 0, -cos(way[1])); var e = null
+	for q in en.list:
+		if q.alive and not q.boss and not q.fly and not q.helmet and q.type == "thug": e = q; break
+	for q in en.list.duplicate(): if q != e: en.vanish(q)   # (he alone: the others would come back to the noise of it)
+	e.hp = 5000.0; e.max_hp = 5000.0; e.pos = way[0] + ahead * 12.0; e.pos.y = Phys.ground_at(e.pos.x, e.pos.y + 1.0, e.pos.z, 0.3); Store.settings.god = false; Store.settings.dev = false; Store.save.items.helmet = 0; Store.save.items.vest = 0
+	var stands := func(secs: float, till := Callable()) -> void:   # (you stay where you are, and he shoots)
+		for i in roundi(secs / DT):
+			if till.is_valid() and till.call(): return
+			e.alert = true; pl.pos = way[0]; pl.vel = Vector3.ZERO; pl.yaw = way[1]; _frames(1)
+	var W = en.whisper; var K := Whisper.K(); var keys_ := [main.skill_key("whisper") == KEY_N, Whisper.way()]; stands.call(3.0); pl.hp = 1000.0; stands.call(5.0); var bare := [1000.0 - pl.hp, 5000.0 - e.hp]
+	pl.hp = 1000.0; _tap(KEY_N); var ball := [W.on, main.hudd._skill_line()]; stands.call(2.0); _tap(KEY_J); ball.append_array([Whisper.way(), str(main.hudd.hint_text)]); stands.call(2.9); ball.append_array([1000.0 - pl.hp, W.n > 2, 5000.0 - e.hp > 20.0]); stands.call(0.4); ball.append_array([W.on, W.cd > 39.0]); _tap(KEY_N); ball.push_back(W.on)
+	stands.call(1.0); _tap(KEY_J); var all_ := [Whisper.way(), str(main.hudd.feed[-1][0]) if not main.hudd.feed.is_empty() else "", main.hudd.feed.any(func(q): return q[0] == "악마의 속삭임 방식 2 · 전체 되돌리기")]; W.cd = 0.0
+	var air := func() -> int: return pr.list.filter(func(p): return Whisper.side_of(p) == "them" and (p.pos as Vector3).distance_to(pl.pos + Vector3(0, 1.0, 0)) > 3.0).size()
+	stands.call(6.0, func() -> bool: return air.call() > 0); var hp0: float = e.hp; var mine: float = pl.hp; var up_ := int(air.call()); _tap(KEY_N); all_.append_array([up_ > 0, W.n >= up_, pr.list.is_empty(), W.cd > 39.9]); stands.call(1.0, func() -> bool: return W.turned.is_empty()); all_.append_array([pl.hp == mine, hp0 - e.hp > 5.0])
+	check("악마의 속삭임 in the game itself, against one of the gang twelve metres before you who shoots at you: five seconds of him cost you; by the key (Q; N where Q turns you) the ball stands five seconds, said by the crosshair, nothing of his is yours and he is hit by his own; J does not change the way of it while it is up, then it does, and says so; the other way at the moment his shot is in the air: it is his; neither before its time is round",
+		keys_ == [true, "ball"] and bare[0] > 0.0 and bare[1] == 0.0 and ball == [true, "악마의 속삭임 5초", "ball", "악마의 속삭임 · 끝난 뒤에 바꿀 수 있습니다", 0.0, true, true, false, true, false] and all_[0] == "all" and all_[2] and all_.slice(3) == [true, true, true, true, true, true], [keys_, bare, ball, all_])
+	# ---- shot out of the air, up again with a coin; 3인칭
+	_alone(); Store.settings.god = false; Store.settings.dev = false; _tap(KEY_J); W.cd = 0.0; hold.call(KEY_SPACE, 1.2); _tap(KEY_N); var fell := [Whisper.way(), W.on, over.call() > 4.0]; Store.save.coin = {"d0": Store.today(), "use": {}}; Store.fix_save(); var t0: float = W.left; pl.hp = 0.0; _frames(75); fell.append_array([main.state, over.call(), pl.wings, absf(W.left - t0) < 0.1]); _tap(KEY_SPACE); _frames(45); fell.append_array([main.state, W.on, pl.wings, over.call() > 0.3])
+	_tap(KEY_H); _frames(16); fell.append_array([main.v3.up_now, main.v3.hero != null and main.v3.hero.wings != null and main.v3.hero.wings.visible]); _tap(KEY_H); _frames(4)
+	# ---- a pad: its cross, its A and B
+	var stick := func(b: JoyButton, secs: float) -> void:   # (a button held so long, as the game itself reads it)
+		for down: bool in [true, false]:
+			var ev := InputEventJoypadButton.new(); ev.device = 0; ev.button_index = b; ev.pressed = down; Input.parse_input_event(ev); Input.flush_buffered_events(); _frames(maxi(1, roundi(secs / DT)) if down else 1)
+	go.call(1); _alone(); way = _open_way(); _stand(way[0], way[1], 0.0); _pad_tap(JOY_BUTTON_DPAD_DOWN); _frames(2); var pad := [en.whisper.on]; _pad_tap(JOY_BUTTON_DPAD_RIGHT); _frames(30); pad.append_array([en.wings.on, pl.grounded]); _pad_tap(JOY_BUTTON_DPAD_RIGHT); _frames(30); pad.append_array([en.wings.on, pl.wings])
+	stick.call(JOY_BUTTON_A, 1.0); _frames(15); var high: float = over.call(); G.melee_t = 0.0; stick.call(JOY_BUTTON_B, 0.08); pad.append_array([high > 3.5, G.melee_on, absf(over.call() - high) < 0.4]); _frames(40); stick.call(JOY_BUTTON_B, 0.6); pad.push_back(over.call() < high - 1.5); main._pad_turn(false)
+	# ---- stage 5: gliding down; the pad's cross up there; and off to the 메인메뉴 from the middle of it
+	go.call(9, false); _alone(); var glide := [en.wings.drop, pl.wings, over.call() > 15.0]; var least := 0.0
+	for i in 400:
+		if not en.wings.drop: break
+		_frames(1); least = minf(least, pl.vel.y)
+	_frames(40); glide.append_array([least > -7.6 and least < -5.0, pl.chute, pl.wings, over.call() > 0.3]); _pad_tap(JOY_BUTTON_DPAD_UP); _frames(20); glide.push_back(en.wings.on); _pad_tap(JOY_BUTTON_DPAD_UP); main._pad_turn(false); _frames(10); _tap(KEY_N); glide.append_array([en.wings.on, en.whisper.on])
+	main.to_menu(); _frames(2); var gone := [en.wings == null, en.whisper == null, pl.wings, pl.sway, en.get_children().any(func(q): return (q is Whisper or q is Wings) and not q.is_queued_for_deletion())]
+	check("...shot out of the air you come down, the ball's time waiting, and up again with a coin you fly under it; in 3인칭 the hero has the wings; a pad's cross for both, A up, B held down and pressed quickly the jab; into stage 5's room down on the wings, no faster than by a parachute, and the cross up there; left for the 메인메뉴 from the middle of it nothing stays",
+		fell == ["ball", true, true, "cont", 0.0, false, true, "playing", true, true, true, true, true] and pad == [true, false, true, true, true, true, true, true, true] and glide == [true, false, true, true, false, true, true, false, true, true] and gone == [true, true, false, 0.0, false], [fell, pad, high, glide, least, gone])

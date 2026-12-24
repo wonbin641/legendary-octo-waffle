@@ -948,9 +948,10 @@ func _air(d: Dead, dt: float) -> void:
 	if d.back: _home(d)
 	var f := d.e; d.t += dt; d.v.y -= 14.0 * dt; var p := f.g.global_position; var v := d.v * dt; var l := v.length(); var q := p + v; var mid := p + f.g.global_basis.y * 0.9
 	if l > 0.0001 and Phys.raycast_static(mid, v / l, l + 0.3): d.v = Vector3(-d.v.x * 0.2, minf(d.v.y, 0.0), -d.v.z * 0.2); q = p
+	if d.back: q.y = maxf(q.y, Phys.ground_at(q.x, q.y + 0.6, q.z, 0.3) + 0.3)   # (on his way back he skims the ground, he does not lie down on it)
 	if player != null and not d.hit and f.alive and (player.pos + Vector3(0, 0.9, 0)).distance_to(q + f.g.global_basis.y * 0.9) < 1.25: d.hit = true; _hit_you(TORN, p, 5.0, 3.0, "torn")
 	var w := d.spin; var gb := f.g.global_basis.orthonormalized(); gb = (Basis(w.normalized(), w.length() * dt) * gb if w.length() > 0.01 else gb); d.grown = move_toward(d.grown, 1.0, dt * 1.2); f.g.global_basis = gb.scaled_local(Vector3.ONE * f.scale * d.grown); f.g.global_position = q; f.pos = q; f.yaw = 0.0; var gy := Phys.ground_at(q.x, q.y + 0.6, q.z, 0.3)
-	if q.y > gy + 0.25 and d.t < 6.0: return
+	if (d.back or q.y > gy + 0.25) and d.t < 6.0: return
 	f.pos = Vector3(clampf(q.x, -Phys.HALF + 1.0, Phys.HALF - 1.0), gy, clampf(q.z, -Phys.HALF + 1.0, Phys.HALF - 1.0)); f.yaw = atan2(d.v.x, d.v.z); f.fall_dir = 1.0; f.g.global_transform = Transform3D(Basis.from_euler(Vector3(1.45, f.yaw, 0), EULER_ORDER_YXZ).scaled_local(Vector3.ONE * f.scale), f.pos); f.vy = 0.0; Snd.play("thud", 0.9, f.pos, true); _dust_round(f.pos, 0.7, 3)
 	d.st = LIE; d.t = R.randf_range(0.7, 1.4); f.zb.turn(ZombieArt.LIE, 0.15)
 	if not f.alive: herd.erase(d); f.herd = null; f.dead_t = 0.5; d.wild = false

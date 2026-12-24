@@ -52,6 +52,7 @@ static func side(kd: String) -> float: return -1.0 if kd == "man" else 1.0
 func open(kd: String) -> void:
 	if vp == null: _make()
 	kind = kd; turn = 0.0; spin = 0.0; _hold = false; _salute.clear()
+	for k: String in men: (men[k] as Hero).wear_wings(Law.has_passive("wings"))   # (the demon's run may have been won, or another people tried, since they stood here)
 	_stand(kd); _put(); set_process(true); vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; _fit()
 
 func close() -> void:

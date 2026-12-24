@@ -38,7 +38,7 @@ func _init() -> void:
 		l.alpha_cut = Label3D.ALPHA_CUT_DISABLED; l.no_depth_test = false; l.render_priority = 2; l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ring.add_child(l); signs.push_back(l)
 
 # ---------------- the letters' fonts ----------------
-static var _brush: Font = null; static var _told := false
+static var _brush: Font = null; static var _lent: Array = []   # (_lent: the body's two, kept: let go of they would be loaded again without what is put to them here)
 ## the four letters as a brush writes them, for where they stand large
 static func brush() -> Font:
 	if _brush == null: _brush = load("res://fonts/yarrhanja_brush.ttf")
@@ -46,9 +46,9 @@ static func brush() -> Font:
 ## ...and for lines of text: none of the game's fonts has them, so the body's two fall back to a small one that does (the others fall
 ## back to the body's: Main, ToyKit.hand)
 static func lettered() -> void:
-	if _told: return
-	_told = true; var small: Font = load("res://fonts/yarrhanja_text.ttf")
-	for f: String in ["Regular", "SemiBold"]: (load("res://fonts/ibmplexsanskr_IBMPlexSansKR-%s.ttf" % f) as FontFile).fallbacks = [small]
+	if not _lent.is_empty(): return
+	var small: Font = load("res://fonts/yarrhanja_text.ttf")
+	for q: String in ["Regular", "SemiBold"]: var f: FontFile = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-%s.ttf" % q); f.fallbacks = [small]; _lent.push_back(f)
 
 # ---------------- the ball ----------------
 ## where it is: c its middle, r how wide, up how far it has closed over you (0 .. 1), k how strongly it is seen, eye: the camera
@@ -97,7 +97,7 @@ static func _ribbon() -> ArrayMesh:
 static var _shaders := {}
 ## each mixed into the picture as it is shown, on either renderer (Gfx.SHOWN_GLSL): not added, which over snow and the toy rooms' bright floors was only white
 static func _shader(key: String, body: String) -> Shader:
-	if not _shaders.has(key): var sh := Shader.new(); sh.code = HEAD + (Gfx.SHOWN_GLSL if Gfx.fplus else "") + body.replace("$OUT", OUT); _shaders[key] = sh
+	if not _shaders.has(key): var sh := Shader.new(); sh.code = HEAD + Gfx.SHOWN_GLSL + body.replace("$OUT", OUT); _shaders[key] = sh
 	return _shaders[key]
 const HEAD := "shader_type spatial;\nrender_mode unshaded, blend_mix, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;\n"
 const OUT := """

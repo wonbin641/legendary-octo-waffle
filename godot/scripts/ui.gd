@@ -1961,7 +1961,7 @@ func _pal_row(into: VBoxContainer) -> void:
 func _demon_rows(into: VBoxContainer) -> void:
 	var en: Enemies = game.enemies if in_stage and game != null else null; var w: Wings = en.wings if en != null else null
 	if en.whisper != null if en != null else Law.has_active("whisper"):
-		_two_row(into, "악마의 속삭임", Whisper.WAYS.keys().map(func(k): return [k, " · ".join(Whisper.WAYS[k])]), Whisper.way(), func(v) -> void: Whisper.pick(str(v)))
+		_two_row(into, "악마의 속삭임", Whisper.WAYS.keys().map(func(k): return [k, "%s · %s" % [Whisper.WAYS[k][0], str(Whisper.WAYS[k][1]).get_slice(" ", 0)]]), Whisper.way(), func(v) -> void: Whisper.pick(str(v)))
 		into.add_child(lbl(Whisper.note() + ("" if is_touch or pad else " · 싸우는 중에 J 키로도 바꿈"), f_body, 12, STEEL, true))
 	if w != null if en != null else Law.has_passive("wings"):
 		_two_row(into, "악마의 날개", [[true, "켜기"], [false, "끄기"]], bool(Store.settings.get("wings", true)), func(v) -> void:
