@@ -271,7 +271,7 @@ void fragment() {
 		fl += vec3(1.0, 0.43, 0.12) * exp(-lat * lat - up * up) * (0.9 + 0.3 * fire[i].y) * (0.5 + 0.35 / w);
 	}
 	EMISSION = albedo_of((back * 1.15 + fl * flick * 1.5) * fr * gloss + col * warm(wp, n));
-	ALBEDO = albedo_of(col); ROUGHNESS = rough; SPECULAR = 0.5;
+	ALBEDO = albedo_of(col); ROUGHNESS = rough; SPECULAR = 0.09;   // (the sky it gives back is drawn above: the light's own glare on top of it made snow of the road toward the hole in the clouds)
 }
 """
 static func ground() -> ShaderMaterial:
@@ -416,7 +416,8 @@ void vertex() {
 }
 void fragment() {
 	vec4 b = texture(noise_tex, UV * 0.5); vec4 c = texture(noise_tex, UV * 2.3); float up = smoothstep(0.5, 0.9, top);
-	vec3 base = mix(lin(vec3(0.33, 0.315, 0.29)), lin(vec3(0.2, 0.21, 0.22)), up) * (0.6 + 0.6 * b.b + 0.4 * (c.b - 0.5)); ALBEDO = albedo_of(base); ROUGHNESS = mix(0.9, 0.4, up); SPECULAR = 0.4;
+	vec3 base = mix(lin(vec3(0.52, 0.49, 0.44)), lin(vec3(0.25, 0.26, 0.27)), up) * (0.6 + 0.6 * b.b + 0.4 * (c.b - 0.5));   // (pale where it is broken: that is what is seen of it coming at you)
+	 ALBEDO = albedo_of(base); ROUGHNESS = mix(0.9, 0.4, up); SPECULAR = 0.4;
 }
 """
 static var _wave: ArrayMesh = null; static var _wave_sh: Shader = null
@@ -450,7 +451,7 @@ static func crater(k: ArtKit, R: RandomNumberGenerator, r := 1.7) -> void:
 
 ## a piece of the road as he has it out of the ground: asphalt above, the concrete and earth under it, its iron sticking out
 static func lump(k: ArtKit, R: RandomNumberGenerator, r := 1.15) -> void:
-	k.paint(Color("6f6b64"), 0.0, 0.92, CONC); var rows: Array = []
+	k.paint(Color("5a564f"), 0.0, 0.92, RUBBLE); var rows: Array = []
 	for j in 7:
 		var t := PI * j / 6.0; var row := PackedVector3Array()
 		for i in 11: var a := TAU * i / 11.0; var q := r * _r(R, 0.8, 1.14) * (1.0 if j > 0 and j < 6 else 0.0); row.push_back(Vector3(cos(a) * sin(t) * q, clampf(cos(t) * r * 0.78 * _r(R, 0.85, 1.1), -r, r * 0.52), sin(a) * sin(t) * q * 0.86))

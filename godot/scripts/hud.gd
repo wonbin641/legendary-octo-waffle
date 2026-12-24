@@ -212,7 +212,7 @@ func draw(ci) -> void:
 	# ---- over the view ----
 	_wind(ci, s, c)
 	_glow(ci, "hurt", hurt_t * 2.2 * flash_k)
-	if not Store.undead(g.stage) and pct < 35.0 and not (g.rm != null and pl.out): _glow(ci, "low", (0.55 + sin(t * 6.0) * 0.25 * flash_k) * (1.0 - pct / 35.0) + 0.2)
+	if not Store.bodiless(g.stage) and pct < 35.0 and not (g.rm != null and pl.out): _glow(ci, "low", (0.55 + sin(t * 6.0) * 0.25 * flash_k) * (1.0 - pct / 35.0) + 0.2)
 	var inf := g.infected; var poi := g.poison_t > 0.0; var T := 0.0
 	if inf or poi:
 		T = minf(g.infect_t, g.poison_t) if (inf and poi) else (g.infect_t if inf else g.poison_t)
@@ -289,7 +289,7 @@ func draw(ci) -> void:
 	var bottom := 12.0 if touch else 18.0; var vw := minf(200.0, s.x * 0.4) if touch else minf(280.0, s.x * 0.42); var vx := 16.0
 	var items := _items(touch, g); var iy := s.y - bottom
 	if not items.is_empty(): iy -= 20.0
-	if Store.undead(g.stage):   # the village has no health (nor has the wall, (다음 버전)): the antidotes you carry
+	if Store.bodiless(g.stage):   # the village has no health (nor has the wall, (다음 버전)): the antidotes you carry
 		var y0 := iy - 34.0
 		var lw := _t(ci, f_mono, "해독약", vx, y0 + 18, 10, STEEL); var nw := _t(ci, f_mono, str(g.antidotes), vx + lw + 8, y0, 34, Color("9be88f")); _t(ci, f_mono, "개", vx + lw + nw + 16, y0 + 18, 10, STEEL)
 	else:
@@ -378,6 +378,8 @@ func heat_bar(ci, s: Vector2, touch: bool, guns: Guns, t: float) -> void:
 func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_title: Font, touch := false) -> float:
 	var done := g.kills + g.calm
 	var cells := [["스테이지", Store.STAGE_TAG[g.stage], SODIUM], ["처치", "%d / %d" % [done, g.goal], INK], ["가방", Store.won(Store.save.money), INK]]
+	var big: Colossus = g.boss.big if g.boss != null else null
+	if big != null: cells[1] = ["거인에게 붙은 머리" if not touch else "붙은 머리", "%d / %d" % [big.left, ColossusArt.HEADS], INK]   # (2-2: one to kill, and he is under the box: how much of the pack is left on him instead)
 	if touch: cells.remove_at(0)   # (a touch screen, 1.65.0: the stage is on the banner and the pause; the box narrower)
 	if g.tm != null: cells = g.tm.mode.hud_cells()   # stage 5's team modes: their own cells
 	var ws := []; var total := 0.0; var lf := 11 if touch else 10
@@ -389,7 +391,7 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 	for i in cells.size():
 		if i > 0: ci.draw_line(Vector2(x, y0), Vector2(x, y0 + h), LINE, 1.0)
 		_t(ci, f_mono, cells[i][0], x + ws[i] / 2.0, y0 + 5, lf, STEEL, "center", false); _t(ci, f_mono, cells[i][1], x + ws[i] / 2.0, y0 + 20, 18, cells[i][2], "center", false)
-		if i == kill_i: _kill_track(ci, kill_track_rect(x, ws[i], y0, h), clampf(float(done) / maxf(1.0, g.goal), 0.0, 1.0))
+		if i == kill_i: _kill_track(ci, kill_track_rect(x, ws[i], y0, h), clampf(float(done) / maxf(1.0, g.goal), 0.0, 1.0) if big == null else float(big.left) / ColossusArt.HEADS)
 		x += ws[i]
 	var y := y0 + h + 3.0
 	if g.tm != null:   # (a team mode's own bar under the whole box, as before)
@@ -429,13 +431,35 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 	# the boss, once it has noticed you (4-2's, the gold commander: the bee)
 	var B: Enemies.Foe = g.boss
 	if g.mid != null and g.mid.alive and g.mid.alert and (B == null or not B.alive or not B.alert or g.mid.dist < B.dist): B = g.mid
-	if B != null and B.alive and (B.alert or B.angry or B.hp < B.max_hp) and B.dist < 110.0:
+	if B != null and B.big != null: y = _giant_rows(ci, x0, y, total, B.big, touch)
+	elif B != null and B.alive and (B.alert or B.angry or B.hp < B.max_hp) and B.dist < 110.0:
 		y += 4.0; var nm := "보스 · " + B.name + (" · " + str(MITE_FORM.get(str(B.k.get("form", "")), "")) if B.type == "mite" else "")
 		var nw := _t(ci, f_title, nm, x0, y, 13, Color("ffb3a8")); var bx := x0 + nw + 8.0; var bwid := maxf(120.0, x0 + total - bx)
 		ci.draw_rect(Rect2(bx, y + 4, bwid, 7), Color(NIGHT, 0.7)); ci.draw_rect(Rect2(bx, y + 4, bwid * clampf(B.hp / B.max_hp, 0.0, 1.0), 7), ALARM); ci.draw_rect(Rect2(bx, y + 4, bwid, 7), Color(ALARM, 0.5), false, 1.0); y += 18.0
 	if touch: y = _hbars(ci, x0, maxf(total, 230.0), y, g)   # (the animal under you and the watchtower: rows here, not tall bars over the buttons)
 	for p: Array in pops:   # money from a kill drops out under the box and fades
 		var k: float = p[1] / 1.2; _t(ci, f_mono, p[0], x0 + total - 4, pop_y + 6 + 24.0 * k, 13, Color(SODIUM, 1.0 - k), "right")
+	return y
+
+## 2-2's giant ((다음 버전)): his health, with the two lines he is never mended above again; what he has just eaten himself back to, in
+## green with its number; under it how near his sores have him to going down on a knee; and while he has the dead in his hand, how
+## near he is to dropping them
+const MEND := Color("6fe08a")
+func _giant_rows(ci, x: float, y: float, w: float, C: Colossus, touch: bool) -> float:
+	var e := C.e
+	if not e.alive or C.mode == "heap": return y
+	var f := clampf(e.hp / e.max_hp, 0.0, 1.0); var k := clampf(C.mend_t / 0.6, 0.0, 1.0); y += 4.0
+	var nw := _t(ci, m.f_title, "보스 · " + e.name, x, y, 13, Color("ffb3a8")); var r := Rect2(x + nw + 8.0, y + 3.0, maxf(130.0, x + w - x - nw - 8.0), 9.0); var bw := r.size.x
+	ci.draw_rect(r, Color(NIGHT, 0.75)); ci.draw_rect(Rect2(r.position, Vector2(bw * f, 9.0)), ALARM)
+	if k > 0.0:
+		var g0 := maxf(0.0, f - C.mend / e.max_hp); ci.draw_rect(Rect2(r.position + Vector2(bw * g0, 0), Vector2(bw * (f - g0), 9.0)), Color(MEND, k)); ci.draw_rect(Rect2(r.position + Vector2(bw * f - 1.5, -3.0), Vector2(3.0, 15.0)), Color(Color.WHITE, k * 0.9))
+		_t(ci, m.f_mono, "+" + Store.won(int(C.mend)).trim_suffix("원"), r.end.x + 8.0, y - 1.0, 14, Color(MEND, k))
+	for i in [1, 2]: var lx := r.position.x + bw * float(Colossus.LINES[i]); ci.draw_line(Vector2(lx, y + 3.0), Vector2(lx, y + 12.0), Color(NIGHT, 0.9), 2.0)
+	ci.draw_rect(r, Color(MEND.lerp(ALARM, 1.0 - k), 0.55), false, 1.0)
+	var p := clampf(C.poise / C.need(), 0.0, 1.0); ci.draw_rect(Rect2(r.position.x, y + 14.0, bw, 3.0), Color(NIGHT, 0.6)); ci.draw_rect(Rect2(r.position.x, y + 14.0, bw * p, 3.0), SODIUM); y += 20.0
+	if C.rig.act == "eat" and not C.hand.is_empty() and C.rig.act_t > 1.1 and C.rig.act_t < 3.45:   # (a row more while it lasts)
+		var q := clampf(C.choke / Colossus.CHOKE, 0.0, 1.0); var tw := _t(ci, m.f_bold, "먹는 중 · 입이나 손을 쏘세요", x, y - 1.0, 12, Color(INK, 0.88 + 0.12 * sin(m.time * 14.0) * (0.0 if calm() else 1.0)))
+		var b := Rect2(x + tw + 8.0, y + 4.0, maxf(60.0, x + w - x - tw - 8.0), 6.0); ci.draw_rect(b, Color(NIGHT, 0.75)); ci.draw_rect(Rect2(b.position, Vector2(b.size.x * q, 6.0)), SODIUM); ci.draw_rect(b, Color(SODIUM, 0.6), false, 1.0); y += 17.0
 	return y
 
 ## 2-1 ((다음 버전)): how it stands at the wall, on a plate under the box and as wide (the field behind it is busy): how many have got
@@ -557,7 +581,7 @@ static func vitals_rect(ins: Array) -> Rect2: return Rect2(70.0 + float(ins[0]),
 func _vitals_touch(ci, g: Game, pl: Player, pct: float) -> float:
 	var r := vitals_rect(m.safe_in); var f_mono: Font = m.f_mono; var f_bold: Font = m.f_bold; var x0 := r.position.x + 10.0
 	ci.draw_style_box(_round_box(), r)
-	if Store.undead(g.stage):
+	if Store.bodiless(g.stage):
 		var nw := _t(ci, f_mono, str(g.antidotes), x0, r.position.y + 3, 20, Color("9be88f"), "left", false); _t(ci, f_mono, "해독약", x0 + nw + 6, r.position.y + 12, 11, STEEL, "left", false)
 		_t(ci, f_bold, "상자를 부수면 나옵니다" if g.antidotes == 0 else "감염되면 쓰세요", x0, r.position.y + 28, 11, STEEL, "left", false)
 	else:
@@ -602,6 +626,7 @@ func _items(touch: bool, g: Game = null) -> Array:
 	var it: Dictionary = Store.save.items; var chips := []
 	if Store.god(): chips.push_back(["무적 · 개발자 모드" if Store.settings.dev else "무적 · 기록·보상 없음", "jet"])   # (1.51.0: on a replay without developer mode too)
 	if g != null and g.has_flask(): chips.push_back([("연금술 폭탄 준비" if touch else "연금술 폭탄 · G") if g.flask_cd <= 0.0 else "연금술 폭탄 %d초" % ceili(g.flask_cd), "jet" if g.flask_cd <= 0.0 else ""])
+	if g != null and Store.undead(g.stage) and not Store.bodiless(g.stage): chips.push_back(["해독약 %d개" % g.antidotes, "low" if g.antidotes == 0 else ""])   # (2-2, (다음 버전): your health, and what is for the bites)
 	if int(it.helmet) > 0: chips.push_back(["헬멧", ""])
 	if int(it.vest) > 0: chips.push_back(["조끼 %d/10" % int(it.vest), "low" if int(it.vest) <= 3 else ""])
 	if int(it.jet) > 0: chips.push_back(["제트팩 · 점프 두 번" if touch else "제트팩 · Space 두 번", "jet"])

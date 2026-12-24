@@ -129,6 +129,7 @@ static func spot(_cam: Camera3D, P: Player) -> Vector3:
 
 ## the middle of an enemy's body, where it aims
 static func aim_at(e: Enemies.Foe) -> Vector3:
+	if e.big != null: return e.big.mark()
 	return Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.55), e.pos.z)
 
 ## a bolt's chance to hit someone d m off: HIT.x at HIT_NEAR and nearer, down to HIT.y at its reach (never over 50 %)

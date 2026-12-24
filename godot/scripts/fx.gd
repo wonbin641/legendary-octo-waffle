@@ -734,7 +734,7 @@ func chunks(p: Vector3, n: int, size: float, kind: String) -> void:
 ## (stage 2-2: broken concrete, (다음 버전))
 var _stone_mat: StandardMaterial3D = null
 func _stone() -> StandardMaterial3D:
-	if _stone_mat == null: _stone_mat = StandardMaterial3D.new(); _stone_mat.albedo_color = World.lin("77736b"); _stone_mat.roughness = 0.95
+	if _stone_mat == null: _stone_mat = StandardMaterial3D.new(); _stone_mat.albedo_color = World.lin("4d4943"); _stone_mat.roughness = 0.95
 	return _stone_mat
 
 ## dust or smoke (FX.puff): soft grey specks that drift up, grow and fade

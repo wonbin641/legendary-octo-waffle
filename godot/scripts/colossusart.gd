@@ -65,9 +65,11 @@ void rows_of(vec4 k, out vec4 r0, out vec4 r1, out vec4 r2) {   // (k: four bone
 uniform vec4 blaze[3];         // the fires nearest him: where, and how strong (0: one of the game's own lamps stands there)
 // what they were, all of it gone grey and wet: the blood left red, what lies deep in him black
 vec3 dead(vec3 b, float red, float cav) {
-	float g = dot(b, vec3(0.3, 0.59, 0.11)); b = mix(b, g * vec3(0.98, 1.02, 0.88), 0.7 * (1.0 - red)); b = mix(b, b * vec3(0.92, 0.62, 0.62), red);
-	return b * mix(0.26, 0.74, smoothstep(0.15, 0.95, cav));
+	float g = dot(b, vec3(0.3, 0.59, 0.11)); b = mix(b, g * vec3(1.03, 0.98, 0.84), 0.66 * (1.0 - red)); b = mix(b, b * vec3(0.92, 0.60, 0.60), red);
+	return b * mix(0.11, 0.49, smoothstep(0.12, 0.97, cav));
 }
+// the light comes down on him through the hole in the clouds: what faces the road is in his own shade
+float shaded(float up) { return mix(0.50, 1.12, smoothstep(-0.75, 0.70, up)); }
 vec3 lit_by(vec3 at, vec3 n) {
 	vec3 s = vec3(0.0);
 	for (int i = 0; i < 3; i++) { vec3 l = blaze[i].xyz - at; float d2 = dot(l, l); s += blaze[i].w * max(dot(n, l) / sqrt(d2 + 0.01) * 0.8 + 0.2, 0.0) / (1.0 + d2 * 0.05); }
@@ -103,12 +105,12 @@ void vertex() {
 	BINORMAL = cross(NORMAL, TANGENT) * bw;
 }
 void fragment() {
-	vec3 k = texture(bump_tex, UV).rgb; vec3 fine = texture(grain_tex, UV * 34.0).rgb; vec2 s = k.rg * 2.0 - 1.0 + (fine.rg * 2.0 - 1.0) * 0.55; s *= min(1.0, 0.97 / max(length(s), 0.001)); float z = sqrt(max(0.0, 1.0 - dot(s, s)));
+	vec3 k = texture(bump_tex, UV).rgb; vec3 fine = texture(grain_tex, UV * 34.0).rgb; vec2 s = k.rg * 2.0 - 1.0 + (fine.rg * 2.0 - 1.0) * 0.40; s *= min(1.0, 0.97 / max(length(s), 0.001)); float z = sqrt(max(0.0, 1.0 - dot(s, s)));
 	NORMAL = normalize(NORMAL * z + TANGENT * s.x + BINORMAL * s.y);
-	vec3 base = lin(texture(skin_tex, UV).rgb) * (0.42 + 1.16 * fine.b); float red = clamp((base.r - base.g * 1.45) * 7.0, 0.0, 1.0); float wet = mix(red, 0.35, how.y);
-	base = dead(base, red, k.b); ALBEDO = albedo_of(base); ROUGHNESS = mix(0.54, 0.27, wet); SPECULAR = mix(0.4, 0.6, wet); AO = mix(0.35, 1.0, k.b); AO_LIGHT_AFFECT = 0.5;
+	vec3 base = lin(texture(skin_tex, UV).rgb) * (0.70 + 0.60 * fine.b); float red = clamp((base.r - base.g * 1.45) * 7.0, 0.0, 1.0); float wet = mix(red, 0.35, how.y);
+	vec3 nn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; base = dead(base, red, k.b) * shaded(nn.y); ALBEDO = albedo_of(base); ROUGHNESS = mix(0.50, 0.25, wet); SPECULAR = mix(0.4, 0.6, wet); AO = mix(0.35, 1.0, k.b); AO_LIGHT_AFFECT = 0.5;
 	float deep = 1.0 - k.b; vec3 ember = vec3(1.0, 0.055, 0.02) * how.x * how.x * heat * (0.10 + 1.6 * red * (0.35 + deep));
-	vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; vec3 nn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	EMISSION = albedo_of(vec3(0.6, 0.35, 0.2) * flash + ember + base * lit_by(at, nn)); BACKLIGHT = vec3(0.05, 0.010, 0.006) * red;
 }
 """
@@ -157,9 +159,9 @@ void vertex() {
 void fragment() {
 	vec3 k = texture(bump_tex, UV).rgb; vec3 fine = texture(grain_tex, UV * 13.0).rgb; vec3 base = lin(texture(skin_tex, UV).rgb); float eye = how.y * smoothstep(0.62, 0.80, base.g); vec2 s = k.rg * 2.0 - 1.0 + (fine.rg * 2.0 - 1.0) * 0.45 * (1.0 - eye); s *= min(1.0, 0.97 / max(length(s), 0.001)); float z = sqrt(max(0.0, 1.0 - dot(s, s)));
 	NORMAL = normalize(NORMAL * z + TANGENT * s.x + BINORMAL * s.y);
-	float red = clamp((base.r - base.g * 1.45) * 7.0, 0.0, 1.0); base *= mix(0.42 + 1.16 * fine.b, 1.0, eye);
-	float shade = how.x; base *= mix(0.42, 1.0, shade); base = mix(dead(base, red, k.b), base, eye); ALBEDO = albedo_of(base); ROUGHNESS = mix(mix(0.5, 0.28, red), 0.12, eye); SPECULAR = mix(0.4, 0.6, red); AO = mix(0.35, 1.0, k.b) * (0.3 + 0.7 * shade); AO_LIGHT_AFFECT = 0.5;
-	vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; vec3 nn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	float red = clamp((base.r - base.g * 1.45) * 7.0, 0.0, 1.0); base *= mix(0.70 + 0.60 * fine.b, 1.0, eye);
+	float shade = how.x; base *= mix(0.42, 1.0, shade); vec3 nn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; base = mix(dead(base, red, k.b) * shaded(nn.y), base, eye); ALBEDO = albedo_of(base); ROUGHNESS = mix(mix(0.5, 0.28, red), 0.12, eye); SPECULAR = mix(0.4, 0.6, red); AO = mix(0.35, 1.0, k.b) * (0.3 + 0.7 * shade); AO_LIGHT_AFFECT = 0.5;
+	vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	EMISSION = albedo_of(vec3(0.6, 0.35, 0.2) * flash + vec3(0.62, 0.60, 0.52) * eye * (0.16 + 0.5 * roar) + base * lit_by(at, nn)); BACKLIGHT = vec3(0.05, 0.010, 0.006) * red;
 }
 """

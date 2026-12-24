@@ -8,12 +8,12 @@ extends RefCounted
 
 const HALF := 62.0
 const DECK := 7.2                                   # the highway's road...
-const DX0 := -58.0; const DX1 := -47.0              # ...how far across it goes, its parapets within
+const DX0 := -54.5; const DX1 := -47.0; const HW := 3.75   # ...how far across it goes, its parapets within (HW: half of it)
 const DZ0 := -62.0; const RAMP0 := 22.0; const RAMP1 := 43.0   # ...and along: whole to RAMP0, where the fallen span leans down to RAMP1
-const ROAM := Rect2(-37.0, -45.0, 74.0, 88.0)       # where he walks
+const ROAM := Rect2(-43.4, -57.0, 100.4, 114.0)     # where he walks: everywhere you do, or near enough to reach you there (what he could not reach is stopped up: _stop_up)
 const PIERS := [-54.0, -34.0, -14.0, 6.0, 20.0, 47.0]
 ## where the dead come in from: [x, z]
-const GATES := [[0.0, -57.0], [-52.5, -57.0], [54.0, -8.0], [-55.0, -8.0], [55.0, 32.5], [-52.5, 55.0], [43.5, -30.0], [-43.0, -47.0]]
+const GATES := [[0.0, -57.0], [57.0, -8.0], [-53.2, -8.0], [57.0, 33.0], [-41.5, 46.0], [57.0, -31.0], [-43.0, -46.5], [-53.2, 12.0]]
 const START := Vector3(0.0, 0.0, 46.0)
 
 ## something that can be broken: its node, its boxes, where it is and how far across; hp counts his blows and yours
@@ -32,7 +32,7 @@ var posts: Array = []                # what he goes round besides, too small for
 var ground_mat: ShaderMaterial
 var bolt: MeshInstance3D; var _bolt_t := 0.0
 var _fl := PackedVector4Array()
-var _t := 0.0; var _storm := 6.0; var _flash := 0.0; var _fdir := Vector3(-0.4, 0.4, -0.8); var _thunder := -1.0; var _rain: MeshInstance3D; var _moon0 := 0.0
+var _t := 0.0; var _storm := 6.0; var _flash := 0.0; var _fdir := Vector3(-0.4, 0.4, -0.8); var _thunder := -1.0; var _close := false; var _rain: MeshInstance3D; var _moon0 := 0.0
 var giant := Vector4.ZERO            # (x, z, how wide, how tall: his dark in the wet road)
 var body: ColossusArt.Body = null    # him, for the fires to light
 
@@ -51,12 +51,12 @@ func turned(x: float, z: float, l: float, w: float, h: float, yaw: float, kind :
 	return out
 
 func build(w: World, group: Node3D, S: Dictionary) -> void:
-	world = w; G = group; R.seed = int(S.seed); Phys.set_world_size(HALF); Phys.set_nav(130, 1.0)
+	world = w; G = group; R.seed = int(S.seed); Phys.set_world_size(HALF); Phys.set_nav(130, 1.0); Snd.hum_ready()
 	RuinsArt.weather(S); ground_mat = RuinsArt.ground()
 	var gm := PlaneMesh.new(); gm.size = Vector2(620, 620); gm.subdivide_width = 7; gm.subdivide_depth = 7
 	var ground := MeshInstance3D.new(); ground.mesh = gm; ground.material_override = ground_mat; ground.name = "Street"; G.add_child(ground)
 	for q: Array in [[-HALF - 1, -HALF - 1, HALF + 1, -HALF + 0.5], [-HALF - 1, HALF - 0.5, HALF + 1, HALF + 1], [-HALF - 1, -HALF, -HALF + 0.5, HALF], [HALF - 0.5, -HALF, HALF + 1, HALF]]: box(q[0], 0, q[1], q[2], 40, q[3])
-	_highway(); _shells(); _blocks(); _street(); _roadblock(); _poles(); _litter(); _far(); _burn(S)
+	_highway(); _shells(); _stop_up(); _blocks(); _street(); _roadblock(); _poles(); _litter(); _far(); _burn(S)
 	for n: String in kits:
 		if (kits[n] as ArtKit).is_empty(): continue
 		var mi: MeshInstance3D = (kits[n] as ArtKit).node(RuinsArt.mat(), G, "Ruins_" + n)
@@ -75,7 +75,7 @@ func walkable(x: float, z: float) -> bool:
 static func on_deck(p: Vector3) -> bool: return p.y > 5.0 and p.x < DX1 + 0.5
 
 # ---------------- the highway ----------------
-const PROFILE := [[-5.5, 0.9], [-5.16, 0.9], [-5.05, 0.0], [5.05, 0.0], [5.16, 0.9], [5.5, 0.9], [5.5, -0.42], [4.3, -0.62], [3.9, -1.25], [-3.9, -1.25], [-4.3, -0.62], [-5.5, -0.42]]
+const PROFILE := [[-HW, 0.9], [-HW + 0.34, 0.9], [-HW + 0.45, 0.0], [HW - 0.45, 0.0], [HW - 0.34, 0.9], [HW, 0.9], [HW, -0.42], [HW - 1.0, -0.62], [HW - 1.35, -1.25], [-HW + 1.35, -1.25], [-HW + 1.0, -0.62], [-HW, -0.42]]
 func _span(k: ArtKit, a: Vector3, b: Vector3, ragged := 0) -> void:
 	var d := b - a; k.paint(Color("77797a"), 0.0, 0.9, RuinsArt.CONC); k.toward((a + b) * 0.5, -d.normalized())
 	var L := d.length() * 0.5; var rows: Array = []
@@ -88,18 +88,18 @@ func _span(k: ArtKit, a: Vector3, b: Vector3, ragged := 0) -> void:
 		var f := PackedVector2Array()
 		for q: Array in PROFILE: f.push_back(Vector2(q[0], q[1]))
 		k.cap(e[0], Vector3(0, 0, float(e[1]) * 0.0), f)
-	k.paint(Color("33363a"), 0.0, 0.5, RuinsArt.ROAD); k.quad(Vector3(-5.05, 0.012, -L), Vector3(5.05, 0.012, -L), Vector3(5.05, 0.012, L), Vector3(-5.05, 0.012, L), Vector3.UP)
+	k.paint(Color("33363a"), 0.0, 0.5, RuinsArt.ROAD); k.quad(Vector3(-HW + 0.45, 0.012, -L), Vector3(HW - 0.45, 0.012, -L), Vector3(HW - 0.45, 0.012, L), Vector3(-HW + 0.45, 0.012, L), Vector3.UP)
 	k.paint(Color("8c8a78"), 0.0, 0.7)
 	for i in int(L * 2.0 / 6.0): var z := -L + 1.5 + i * 6.0; k.quad(Vector3(-0.07, 0.02, z), Vector3(0.07, 0.02, z), Vector3(0.07, 0.02, z + 2.4), Vector3(-0.07, 0.02, z + 2.4), Vector3.UP)
-	for x: float in [-4.7, 4.7]: k.quad(Vector3(x - 0.06, 0.02, -L), Vector3(x + 0.06, 0.02, -L), Vector3(x + 0.06, 0.02, L), Vector3(x - 0.06, 0.02, L), Vector3.UP)
+	for x: float in [-HW + 0.8, HW - 0.8]: k.quad(Vector3(x - 0.06, 0.02, -L), Vector3(x + 0.06, 0.02, -L), Vector3(x + 0.06, 0.02, L), Vector3(x - 0.06, 0.02, L), Vector3.UP)
 	k.paint(Color("6d7376"), 0.6, 0.45, RuinsArt.STEEL)
-	for x: float in [-5.33, 5.33]:
+	for x: float in [-HW + 0.17, HW - 0.17]:
 		for h: float in [1.02, 1.2]: k.tube(PackedVector3Array([Vector3(x, h, -L + 0.1), Vector3(x, h, L - 0.1)]), 0.035, 5, false)
 		for i in int(L) + 1: var z := -L + 0.15 + i * (2.0 * L - 0.3) / int(L); RuinsArt.bar(k, Vector3(x, 0.88, z), Vector3(x, 1.22, z), 0.05)
 	for bits: Array in [[1, -L, -1.0], [2, L, 1.0]]:
 		if not (ragged & int(bits[0])): continue
 		k.paint(Color("4a3427"), 0.4, 0.8, RuinsArt.STEEL)
-		for i in 26: var p := Vector3(rf(-5.2, 5.2), rf(-1.1, 0.0), float(bits[1]) - float(bits[2]) * 0.6); var o := Vector3(rf(-0.2, 0.2), rf(-0.5, 0.1), float(bits[2]) * rf(0.9, 2.1)); k.tube(PackedVector3Array([p, p + o * 0.6, p + o + Vector3(0, -0.25, 0)]), 0.018, 4, false)
+		for i in 20: var p := Vector3(rf(-HW + 0.3, HW - 0.3), rf(-1.1, 0.0), float(bits[1]) - float(bits[2]) * 0.6); var o := Vector3(rf(-0.2, 0.2), rf(-0.5, 0.1), float(bits[2]) * rf(0.9, 2.1)); k.tube(PackedVector3Array([p, p + o * 0.6, p + o + Vector3(0, -0.25, 0)]), 0.018, 4, false)
 	k.pop()
 
 func _highway() -> void:
@@ -110,8 +110,8 @@ func _highway() -> void:
 	for q: Array in [[DZ0 - 60.0, DZ0, "farw"], [HALF, HALF + 50.0, "farw"]]: _span(kit(q[2]), Vector3(cx, y, q[0]), Vector3(cx, y, q[1]))
 	for z: float in PIERS + [-74.0, -94.0, -114.0, 68.0, 88.0]:   # the piers, a hammer's head on each
 		var k := kit("w0" if z < -34.0 and z > DZ0 else ("w1" if z < -6.0 and z > DZ0 else ("w2" if z < RAMP0 and z > DZ0 else ("w3" if absf(z) < HALF else "farw")))); k.paint(Color("74767a").darkened(0.05), 0.0, 0.9, RuinsArt.CONC)
-		k.at(Vector3(cx, 0, z)); k.extrude(PackedVector2Array([Vector2(-1.15, 0.0), Vector2(1.15, 0.0), Vector2(1.15, 4.3), Vector2(4.6, 5.3), Vector2(4.6, 5.95), Vector2(-4.6, 5.95), Vector2(-4.6, 5.3), Vector2(-1.15, 4.3)]), 1.5, 0.06, 1); k.pop()
-		if absf(z) < HALF: box(cx - 1.15, 0, z - 0.75, cx + 1.15, 5.95, z + 0.75); box(cx - 4.6, 4.9, z - 0.75, cx + 4.6, 5.95, z + 0.75); plan.push_back([cx - 1.15, z - 0.75, cx + 1.15, z + 0.75, "pier"])
+		k.at(Vector3(cx, 0, z)); k.extrude(PackedVector2Array([Vector2(-1.15, 0.0), Vector2(1.15, 0.0), Vector2(1.15, 4.3), Vector2(HW - 0.7, 5.3), Vector2(HW - 0.7, 5.95), Vector2(-HW + 0.7, 5.95), Vector2(-HW + 0.7, 5.3), Vector2(-1.15, 4.3)]), 1.5, 0.06, 1); k.pop()
+		if absf(z) < HALF: box(cx - 1.15, 0, z - 0.75, cx + 1.15, 5.95, z + 0.75); box(cx - HW + 0.7, 4.9, z - 0.75, cx + HW - 0.7, 5.95, z + 0.75); plan.push_back([cx - 1.15, z - 0.75, cx + 1.15, z + 0.75, "pier"])
 	for q: Array in [[DZ0, RAMP0], [RAMP1 + 1.5, HALF]]:
 		var d := box(DX0, DECK - 1.25, q[0], DX1, DECK, q[1]); d.step = true; plan.push_back([DX0, q[0], DX1, q[1], "deck"])
 		for s: Array in [[DX0, DX0 + 0.42], [DX1 - 0.42, DX1]]: box(s[0], DECK, q[0], s[1], DECK + 1.2, q[1]).step = true
@@ -123,19 +123,21 @@ func _highway() -> void:
 		var h := DECK * (1.0 - (i + 0.5) / n); var z0 := RAMP0 + i * dz; var st := box(DX0 + 0.4, maxf(0.0, h - 1.4), z0, DX1 - 0.4, h, z0 + dz); st.step = true
 		for s: Array in [[DX0, DX0 + 0.42], [DX1 - 0.42, DX1]]: box(s[0], maxf(0.0, h - 1.4), z0, s[1], h + 1.1, z0 + dz)
 	box(DX0 + 0.4, 0, RAMP0 + 1.0, DX1 - 0.4, 3.4, RAMP0 + 10.0)   # (under its high end: closed by what fell)
-	RuinsArt.heap(kit("w3"), cx, RAMP0 + 5.0, 6.0, 3.6, R, 40, 0.0, 0.9); RuinsArt.heap(kit("w3"), cx + 1.0, RAMP1 + 1.0, 3.6, 1.0, R, 26)
+	RuinsArt.heap(kit("w3"), cx, RAMP0 + 5.0, 4.6, 3.6, R, 34, 0.0, 0.9); RuinsArt.heap(kit("w3"), cx + 0.6, RAMP1 + 1.0, 2.8, 0.8, R, 22)
 	plan.push_back([DX0, RAMP0, DX1, RAMP1, "ramp"])
 	# on it: a lorry, wrecks, its lamps, the signs over it
-	var k2 := kit("w1"); k2.at(Vector3(cx + 2.3, DECK, -14.0), Vector3(0, 0.07, 0)); RuinsArt.lorry(k2, R); k2.pop(); turned(cx + 2.3, -14.0, 7.8, 2.4, 3.3, 0.0, "metal", DECK)
-	for q: Array in [[cx - 2.4, 13.0, 0.25, "w2"], [cx + 2.2, 1.5, 3.4, "w2"], [cx - 2.0, -27.5, 0.1, "w1"], [cx + 1.6, -44.0, 2.7, "w0"]]:
+	var k2 := kit("w1"); k2.at(Vector3(cx + 1.75, DECK, -14.0), Vector3(0, 0.05, 0)); RuinsArt.lorry(k2, R); k2.pop(); turned(cx + 1.75, -14.0, 7.8, 2.4, 3.3, 0.0, "metal", DECK)
+	var k3 := kit("w0"); k3.at(Vector3(cx + 0.4, DECK, -48.6), Vector3(0, PI * 0.5 + 0.06, 0)); RuinsArt.lorry(k3, R); k3.pop()   # (another across all of it: the way up here ends at it)
+	Phys.add_collider(DX0, DECK, DZ0, DX1, 40, -47.3, "metal").step = true; plan.push_back([cx - 3.6, -49.8, cx + 3.6, -47.4, "tank"])
+	for q: Array in [[cx - 1.8, 13.0, 0.18, "w2"], [cx + 1.8, 1.5, 3.3, "w2"], [cx - 1.8, -27.5, 0.1, "w1"], [cx + 1.5, -40.0, 2.8, "w0"]]:
 		var kk := kit(q[3]); kk.at(Vector3(q[0], DECK, q[1]), Vector3(0, q[2], 0)); RuinsArt.car(kk, R, R.randi() % 2); kk.pop(); turned(q[0], q[1], 4.5, 1.8, 1.42, q[2], "metal", DECK)
-	fires.push_back([cx - 2.4, DECK + 0.5, 13.2, 1.5])
+	fires.push_back([cx - 1.8, DECK + 0.5, 13.2, 1.5])
 	for z: float in [-56.0, -36.0, -4.0, 16.0]: RuinsArt.lamp(kit("w0" if z < -34.0 else ("w1" if z < -6.0 else "w2")), Vector3(cx, DECK, z), 7.6, [1.0, -1.0], rf(-0.05, 0.05))
 	var g := kit("w1"); g.paint(Color("4a5054"), 0.55, 0.5, RuinsArt.STEEL)   # the gantry with the road's signs
 	for x: float in [DX0 + 0.3, DX1 - 0.3]: RuinsArt.bar(g, Vector3(x, DECK, -22.0), Vector3(x, DECK + 6.4, -22.0), 0.26)
 	for h: float in [5.6, 6.4]: RuinsArt.bar(g, Vector3(DX0 + 0.3, DECK + h, -22.0), Vector3(DX1 - 0.3, DECK + h, -22.0), 0.14)
-	for i in 9: RuinsArt.bar(g, Vector3(DX0 + 0.3 + i * 1.15, DECK + 5.6 + 0.8 * (i % 2), -22.0), Vector3(DX0 + 1.45 + i * 1.15, DECK + 5.6 + 0.8 * ((i + 1) % 2), -22.0), 0.08)
-	g.paint(Color("2f5a4a"), 0.3, 0.6, RuinsArt.STEEL); g.at(Vector3(cx - 2.6, DECK + 5.7, -21.8), Vector3(0, 0, -0.03)); g.slab(-2.2, -0.9, 0, 2.2, 0.9, 0.06, true); g.pop(); g.at(Vector3(cx + 2.4, DECK + 5.3, -21.8), Vector3(0, 0, 0.16)); g.slab(-1.9, -0.8, 0, 1.9, 0.8, 0.06, true); g.pop()
+	for i in 6: RuinsArt.bar(g, Vector3(DX0 + 0.3 + i * 1.15, DECK + 5.6 + 0.8 * (i % 2), -22.0), Vector3(DX0 + 1.45 + i * 1.15, DECK + 5.6 + 0.8 * ((i + 1) % 2), -22.0), 0.08)
+	g.paint(Color("2f5a4a"), 0.3, 0.6, RuinsArt.STEEL); g.at(Vector3(cx - 1.4, DECK + 5.7, -21.8), Vector3(0, 0, -0.03)); g.slab(-1.8, -0.8, 0, 1.8, 0.8, 0.06, true); g.pop(); g.at(Vector3(cx + 2.0, DECK + 5.3, -21.8), Vector3(0, 0, 0.16)); g.slab(-1.3, -0.65, 0, 1.3, 0.65, 0.06, true); g.pop()
 
 # ---------------- the shells round the edge ----------------
 ## one: its bays (bay m each way) and floors, the look of its walls; in: how much of it still stands toward each corner
@@ -194,9 +196,19 @@ func _shells() -> void:
 	_shell("s", 16.5, 51.5, 5, 2, 7, 4.8, grey, RuinsArt.CONC, "nw", func(u: float, _v: float) -> float: return 0.6 + 0.4 * sin(u * 3.0))
 	fires.append_array([[48.0, 3.5, 18.0, 2.3], [50.0, 24.0, -44.0, 2.4]])
 	# where they came down: heaps against them; and the ends of the streets, stopped up
-	for q: Array in [[44.0, -36.0, 4.5, 2.6, "ne"], [41.0, -52.0, 4.0, 2.2, "ne"], [39.6, 28.5, 3.6, 1.7, "e"], [41.5, 40.0, 4.0, 2.4, "se"], [-17.0, -46.0, 4.6, 2.3, "nw"], [-36.0, -45.6, 3.6, 1.8, "nw"], [18.0, -45.5, 4.4, 2.5, "n"], [35.0, -45.0, 3.8, 1.9, "n"], [-20.0, 49.5, 3.8, 1.9, "sw"], [34.0, 49.6, 3.6, 1.8, "s"]]: _heap(q[4], q[0], q[1], q[2], q[3])
+	for q: Array in [[44.0, -36.0, 4.5, 2.6, "ne"], [41.0, -52.0, 4.0, 2.2, "ne"], [39.4, 25.6, 3.4, 1.6, "e"], [42.4, 41.4, 3.6, 2.2, "se"], [-17.0, -46.0, 4.6, 2.3, "nw"], [-36.0, -45.6, 3.6, 1.8, "nw"], [18.0, -45.5, 4.4, 2.5, "n"], [35.0, -45.0, 3.8, 1.9, "n"], [-20.0, 49.5, 3.8, 1.9, "sw"], [34.0, 49.6, 3.6, 1.8, "s"]]: _heap(q[4], q[0], q[1], q[2], q[3])
 	for q: Array in [[0.0, -61.5, 11.0, 4.2, 1.0, "n"], [60.0, -8.0, 9.0, 4.6, 1.2, "e"], [-60.5, -8.0, 5.0, 2.4, 1.6, "w1"]]: RuinsArt.heap(kit(q[5]), q[0], q[1], q[2], q[3], R, 90, 0.0, q[4])
 
+## what he could not reach you in, closed: the ground on the far side of the highway, the slits between the shells, the back of
+## the one you can get into. Rubble too steep to climb lies in each
+func _stop_up() -> void:
+	for i in 11: RuinsArt.heap(kit("w0" if i < 3 else ("w1" if i < 5 else ("w2" if i < 8 else "w3"))), DX0 - 4.4 + rf(-0.6, 0.6), -56.0 + i * 11.4, 6.2, rf(3.4, 5.4), R, 20, 0.0, 1.35)   # (all along its far side)
+	for q: Array in [[-HALF, -HALF, DX0 - 0.6, HALF], [-HALF, -HALF, -40.0, -49.5], [-HALF, 48.5, -39.0, HALF], [40.4, -HALF, 45.6, -39.8], [40.4, 50.6, 45.2, HALF], [59.4, 4.6, HALF, 38.4]]:
+		box(q[0], 0, q[1], q[2], DECK - 1.3 if q[0] < -50.0 else 14.0, q[3])
+		plan.push_back([q[0], q[1], q[2], q[3], "heap"])
+	box(48.6, 0, 6.0, 60.0, 3.1, 29.0)
+	for q: Array in [[-43.4, -53.6, 5.0, 3.6, "nw"], [-51.0, -54.0, 5.2, 3.2, "w0"], [-43.0, 52.6, 5.2, 3.4, "sw"], [-51.2, 52.4, 5.0, 3.0, "w3"], [43.0, -43.6, 4.6, 3.6, "ne"], [42.8, 54.4, 4.6, 3.2, "se"], [52.6, 12.0, 5.2, 2.7, "e"], [52.4, 21.0, 5.4, 2.9, "e"], [51.6, 26.4, 3.6, 2.6, "e"]]:
+		RuinsArt.heap(kit(q[4]), q[0], q[1], q[2], q[3], R, 34)
 func _heap(name: String, x: float, z: float, r: float, h: float) -> void:
 	RuinsArt.heap(kit(name), x, z, r, h, R, int(18 + r * 9.0)); plan.push_back([x - r * 0.7, z - r * 0.7, x + r * 0.7, z + r * 0.7, "heap"])
 	for q: Array in [[0.74, 0.3], [0.5, 0.62], [0.26, 0.88]]: box(x - r * q[0], 0, z - r * q[0] * 0.9, x + r * q[0], h * q[1], z + r * q[0] * 0.9, "dirt")
@@ -405,7 +417,7 @@ func _come_down(dt: float) -> void:
 
 # ---------------- ways ----------------
 var _his: AStarGrid2D = null; var _theirs: AStarGrid2D = null   # (his, 2 m a square, round only what he cannot break; the dead's, 1 m)
-const HX := -44.0; const HZ := -48.0; const HNX := 42; const HNZ := 48
+const HX := -44.0; const HZ := -58.0; const HNX := 52; const HNZ := 58
 func _paths() -> void:
 	_his = AStarGrid2D.new(); _his.region = Rect2i(0, 0, HNX, HNZ); _his.cell_size = Vector2(2, 2); _his.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; _his.update()
 	var stops: Array = []   # [x0, z0, x1, z1, how far his middle keeps from it]
@@ -415,7 +427,8 @@ func _paths() -> void:
 			"shell", "open": stops.push_back([q[0], q[1], q[2], q[3], 3.6])
 			"tank", "heap": stops.push_back([q[0], q[1], q[2], q[3], 2.3])
 			"pier": stops.push_back([q[0], q[1], q[2], q[3], 3.0])
-	for q: Array in posts: stops.push_back([q[0] - q[2], q[1] - q[2], q[0] + q[2], q[1] + q[2], 2.1])
+	for q: Array in posts:   # (what is waist high he steps over: the army's line does not hold him)
+		if q[2] < 0.5: stops.push_back([q[0] - q[2], q[1] - q[2], q[0] + q[2], q[1] + q[2], 2.1])
 	for i in HNX:
 		for j in HNZ:
 			var x := HX + i * 2.0 + 1.0; var z := HZ + j * 2.0 + 1.0; var no := not ROAM.has_point(Vector2(x, z))
@@ -488,6 +501,7 @@ func show_weather(dt: float) -> void:
 		_fl[i] = Vector4(f[0], float(f[1]) + 0.7, f[2], w * float(f[3]) * 0.55 * smoothstep(0.0, 0.2, w + 0.001))
 	if body != null: _light_him()
 	RuinsArt.fires(_fl, 0.86 + 0.09 * sin(_t * 12.0) + 0.05 * sin(_t * 31.0)); ground_mat.set_shader_parameter("giant", giant)
+	Snd.hum(3, "cl_rain", 0.8, Snd.listener)   # (all round you: a voice that is gone by itself once this is not asked for: Snd.hum)
 	_storm -= dt
 	if _storm <= 0.0: _storm = randf_range(9.0, 19.0); strike(Vector3(randf_range(-1.0, 1.0), 0.32, randf_range(-1.0, 0.4)).normalized(), randf_range(0.5, 1.0))
 	if _flash > 0.0:
@@ -496,7 +510,7 @@ func show_weather(dt: float) -> void:
 		_bolt_t -= dt
 	if _thunder > 0.0:
 		_thunder -= dt
-		if _thunder <= 0.0: Snd.play("cl_thunder" + str(1 + randi() % 2), randf_range(0.6, 1.0))
+		if _thunder <= 0.0: Snd.play("cl_thunder2" if _close else "cl_thunder1", 0.65 if _close else randf_range(0.55, 1.0), null, true)
 ## the three fires nearest him, on him (but for those the game's lamps are at: they light him themselves)
 func _light_him() -> void:
 	var best: Array = []
@@ -508,7 +522,7 @@ func _light_him() -> void:
 static func _flick(t: float) -> float: var q := 0.62 - t; return clampf((1.0 - q / 0.62) * (0.35 + 0.65 * absf(sin(q * 34.0))) * (1.0 if q > 0.06 else q / 0.06), 0.0, 1.0)
 ## lightning over the city there (near: right behind it, with its bolt), its thunder after it
 func strike(dir: Vector3, k := 1.0, near := false) -> void:
-	_fdir = dir; _flash = 0.62 * clampf(k, 0.6, 1.0); _thunder = 0.12 if near else randf_range(0.7, 2.4); _bolt_t = 0.3
+	_fdir = dir; _close = near; _flash = 0.62 * clampf(k, 0.6, 1.0); _thunder = 0.12 if near else randf_range(0.7, 2.4); _bolt_t = 0.3
 	if near or k > 0.8: _make_bolt(dir)
 func _make_bolt(dir: Vector3) -> void:
 	if bolt != null and is_instance_valid(bolt): bolt.queue_free()
