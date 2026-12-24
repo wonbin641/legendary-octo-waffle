@@ -125,6 +125,9 @@
     - 스테이지 3·3-1·3-2의 코뿔소(1.98.0; 모습·몸짓·먼지·소리·맞는 공, `rhinoart.gd`): `run.tscn -- --only=rhino`, `fight.tscn`의 `-- --one="fight 3"`·`"fight 7"`·`"fight 8"`. 소리를 바꾸면 `node godot/tests/web_sound.js`도. 모양이나 피부를 바꾸면 `tools/rhino/build.sh`로 다시 만듭니다(주인의 사진 다섯 장이 있어야 함, `tools/rhino/README.md`).
     - 스테이지 3·3-1·3-2의 얼룩말(1.99.0; 모습·걸음·몸짓·안장·소리·맞는 공, `zebraart.gd`): `run.tscn -- --only=zebra`, `fight.tscn`의 `-- --one="fight 3"`·`"fight 7"`·`"fight 8"`, 타는 모습을 바꾸면 `"view3 places"`도. 코뿔소와 함께 쓰는 것(`RhinoArt`의 셰이더 조각, 그늘, `tiny`)을 바꾸면 `--only=rhino,zebra,blood`. 모양이나 줄무늬를 바꾸면 `tools/zebra/build.sh`로 다시 만듭니다(주인의 영상 둘이 있어야 함, `tools/zebra/README.md`).
     - 동물의 피(1.99.0; `blood.gd`, `fx.gd`의 `blood`): `run.tscn -- --only=blood`, 위의 스테이지 3 싸움 셋. 소리를 바꾸면 `node godot/tests/web_sound.js`도.
+    - 스테이지 2 좀비의 머리가 터지는 연출((다음 버전); `Enemies._behead`, `ZombieArt.Rig.pop`, `headpop.gd`): `run.tscn -- --only=headpop,zombie`, `fight.tscn -- --one="fight 2"`.
+    - 스테이지 2-1 방벽((다음 버전); `rampart.gd`, `rampartart.gd`, `horde.gd`): `run.tscn -- --only=rampart`(30초쯤), `fight.tscn -- --one="fight 21"`. 좀비의 수·체력·떼의 시각(`Horde.WAVES`, `HP`, `BREACH`)을 바꾸면 브리핑과 도감의 숫자(`ui.gd`의 `NOTE[21]`, `codex.gd`)도 고칩니다(시험이 견줌). 벽 위나 초소의 모양·막이를 바꾸면 `fight.tscn -- --one="view3 camera"`(3인칭의 카메라)도. 소리를 바꾸면 `node godot/tests/web_sound.js`도.
+    - 스테이지 2-2 시체 거인((다음 버전); `colossus.gd`, `colossusrig.gd`, `colossusart.gd`, `ruins.gd`, `ruinsart.gd`): `run.tscn -- --only=colossus`(1분 30초쯤), `fight.tscn -- --one="fight 22"`. 벽·차·건물을 옮기면 숨을 곳과 거인이 갈 수 있는 곳을 `--only=colossus`가 다시 잽니다. 재질·안개·비·불의 셰이더를 바꾸면 `--only=sky`(아래)를 두 렌더러로. 소리를 바꾸면 `node godot/tests/web_sound.js`도. 모양이나 칠을 바꾸면 `tools/colossus/build.sh`로 다시 만듭니다(그림 없이도 됨, `tools/colossus/README.md`).
     - 하늘(돔의 크기와 자리, `world.gd`의 `SKY_K`; 1.98.0)과 안개·그늘·반투명한 것의 셰이더(`gfx.gd`의 `FOG_SHADER`·`SHOWN_GLSL`·`SKY_BACK`, `aoview.gd`), 카메라가 보는 거리(`World.FAR`): `run.tscn -- --only=sky`와 `aim.tscn -- --only=sky`를 두 렌더러로(`opengl3`, `vulkan`; 1.99.1). 대규모 시험에서도 `vulkan`의 `--only=sky`를 `--only=fplus`와 따로 돌립니다. Forward+의 연기만 볼 때는 `--only=fplus --room=smoke`(1.99.1).
     - 스테이지 4의 드론 A(1.100.0; 모습·비행 몸짓·떨어지고 터지는 모션·이펙트·소리, `droneart.gd`·`droneboom.gd`): `run.tscn -- --only=drone`, `aim.tscn -- --only=drone`(두 렌더러 다: opengl3와 vulkan), `fight.tscn -- --one="fight 4"`. 소리를 바꾸면 `node godot/tests/web_sound.js`도. 모양이나 칠을 바꾸면 `tools/drone/build.sh`로 다시 만듭니다(사진 없이도 됨, `tools/drone/README.md`).
     - 스테이지 4-2의 여왕벌드론((다음 버전); 모습·표정·비행 몸짓·두 스킬의 모션과 이펙트·소리·스킬 BGM·쓰러지기, `queenart.gd`·`queenfx.gd`·`queenmusic.gd`): `run.tscn -- --only=queen`, `aim.tscn -- --only=queen`(두 렌더러 다: opengl3와 vulkan), `fight.tscn`의 `-- --one="fight 4"`·`"fight 14"`. 드론 A와 함께 쓰는 것(`DroneArt.HALL_GLSL`, `DroneBoom`의 셰이더, `Robots._hum`)을 바꾸면 `--only=drone,queen`. 소리나 음악을 바꾸면 `node godot/tests/web_sound.js`도(소리는 `tools/make_queen_sounds.py`, 음악은 `tools/make_queen_music.py`로 다시 만듦). 모양을 바꾸면 `tools/queen/build.sh`로 다시 만듭니다(그림 없이도 됨, `tools/queen/README.md`).
@@ -180,6 +183,7 @@
     | C-ㄴ (보조) | KM167A3 발칸포 3D 모델 | session_01Kp9ZNg1SP5oJzwkzksveti | 12월 23일부터(스테이지 최종장) |
     | C-ㄷ | 스테이지6 종족 법칙 | session_01Kp9ZNeseXvMs4QfnjGjxBn | 12월 23일부터 |
     | C-ㅁ | 스테이지 1 야쿠자 할아버지화 | session_01Kp9ZNdHf74jDLKMj9L6gSf | 12월 23일부터 |
+    | C-ㅂ | 스테이지 2 좀비 게임플레이 | session_01Kp9ZNeo6SS2yJDfdnbezJo | 12월 23일부터 |
     | ㄱ (메타) | GitHub 저장소 점검 | session_01Kp9ZNfzusaBeXQe3GAG6xP | 12월 2일부터(메타 세션은 12월 23일부터) |
     | C-ㄹ | 스테이지 5-1 주방 적 아이디어 | session_01Kp9ZNePqTb2iDNJ8rCkhLJ | 12월 23일부터 |
 

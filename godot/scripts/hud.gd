@@ -24,6 +24,7 @@ var feed: Array = []    # kill lines: [text, pay, age, red]
 var banner_big := ""; var banner_small := ""; var banner_t := 0.0; var banner_a := 0.0
 var hint_text := ""; var hint_t := 0.0; var hint_at := ""   # (hint_at "map": a touch screen shows it beside the map button)
 var top_y := 0.0   # a touch screen: the bottom of the box at the top and its lines as last drawn (the banner goes under them)
+var wall_x := INF  # ...and the left end of 2-1's plate under it, which the notices end short of ((다음 버전))
 var ghost := 1.0        # the red behind the health bar, catching up after a hit
 var ghost_wait := 0.0
 var wind_k := 0.0; var wind: Array = []
@@ -248,7 +249,7 @@ func draw(ci) -> void:
 	# ---- over the view ----
 	_wind(ci, s, c)
 	_glow(ci, "hurt", hurt_t * 2.2 * flash_k)
-	if g.stage != 2 and pct < 35.0 and not (g.rm != null and pl.out): _glow(ci, "low", (0.55 + sin(t * 6.0) * 0.25 * flash_k) * (1.0 - pct / 35.0) + 0.2)
+	if not Store.bodiless(g.stage) and pct < 35.0 and not (g.rm != null and pl.out): _glow(ci, "low", (0.55 + sin(t * 6.0) * 0.25 * flash_k) * (1.0 - pct / 35.0) + 0.2)
 	var inf := g.infected; var poi := g.poison_t > 0.0; var T := 0.0
 	if inf or poi:
 		T = minf(g.infect_t, g.poison_t) if (inf and poi) else (g.infect_t if inf else g.poison_t)
@@ -314,7 +315,7 @@ func draw(ci) -> void:
 	if kin < 1.0: ci.draw_set_transform(Vector2(0.0, -(1.0 - kin) * 90.0))
 	top_y = _topbox(ci, s, c, g, f_mono, f_bold, f_title, touch)
 	if touch:   # (1.65.0: health at the top left, the kill lines under it; the gun's rounds and name are on its buttons)
-		_feed(ci, s, touch, f_body, f_mono, _vitals_touch(ci, g, pl, pct), (m._touch_rects().pad as Rect2).position.y - 4.0)
+		_feed(ci, s, touch, f_body, f_mono, _vitals_touch(ci, g, pl, pct), (m._touch_rects().pad as Rect2).position.y - 4.0, wall_x - 6.0)
 		if kin < 1.0: ci.draw_set_transform(Vector2.ZERO)
 		return
 	_feed(ci, s, touch, f_body, f_mono)
@@ -325,7 +326,7 @@ func draw(ci) -> void:
 	var bottom := 12.0 if touch else 18.0; var vw := minf(200.0, s.x * 0.4) if touch else minf(280.0, s.x * 0.42); var vx := 16.0
 	var items := _items(touch, g); var iy := s.y - bottom
 	if not items.is_empty(): iy -= 20.0
-	if g.stage == 2:   # the village has no health: the antidotes you carry
+	if Store.bodiless(g.stage):   # the village has no health (nor has the wall, (다음 버전)): the antidotes you carry
 		var y0 := iy - 34.0
 		var lw := _t(ci, f_mono, "해독약", vx, y0 + 18, 10, STEEL); var nw := _t(ci, f_mono, str(g.antidotes), vx + lw + 8, y0, 34, Color("9be88f")); _t(ci, f_mono, "개", vx + lw + nw + 16, y0 + 18, 10, STEEL)
 	else:
@@ -417,22 +418,27 @@ func heat_bar(ci, s: Vector2, touch: bool, guns: Guns, t: float) -> void:
 func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_title: Font, touch := false) -> float:
 	var done := g.kills + g.calm
 	var cells := [["스테이지", Store.STAGE_TAG[g.stage], SODIUM], ["처치", "%d / %d" % [done, g.goal], INK], ["가방", Store.won(Store.save.money), INK]]
+	var big: Colossus = g.boss.big if g.boss != null else null
+	if big != null: cells[1] = ["거인에게 붙은 머리" if not touch else "붙은 머리", "%d / %d" % [big.left, ColossusArt.HEADS], INK]   # (2-2: one to kill, and he is under the box: how much of the pack is left on him instead)
 	if touch: cells.remove_at(0)   # (a touch screen, 1.65.0: the stage is on the banner and the pause; the box narrower)
 	if g.tm != null: cells = g.tm.mode.hud_cells()   # stage 5's team modes: their own cells
 	var ws := []; var total := 0.0; var lf := 11 if touch else 10
-	for q in cells: var w: float = maxf(74.0, maxf(_w(f_mono, q[0], lf), _w(f_mono, q[1], 18)) + 28.0); ws.push_back(w); total += w
+	var hd: Horde = m.world.rampart.horde if m.world.rampart != null and not g.ended else null
+	for q in cells: var w: float = maxf(74.0 if hd == null else 236.0 / cells.size(), maxf(_w(f_mono, q[0], lf), _w(f_mono, q[1], 18)) + 28.0); ws.push_back(w); total += w
 	var x0 := c.x - total / 2.0; var y0 := 14.0; var h := BOX_H
 	_panel(ci, Rect2(x0, y0, total, h), Color(NIGHT, 0.88) if touch else PANEL)
 	var x := x0; var kill_i := (0 if touch else 1) if g.tm == null else -1   # (the kill cell: its track inside it, 1.71.0)
 	for i in cells.size():
 		if i > 0: ci.draw_line(Vector2(x, y0), Vector2(x, y0 + h), LINE, 1.0)
 		_t(ci, f_mono, cells[i][0], x + ws[i] / 2.0, y0 + 5, lf, STEEL, "center", false); _t(ci, f_mono, cells[i][1], x + ws[i] / 2.0, y0 + 20, 18, cells[i][2], "center", false)
-		if i == kill_i: _kill_track(ci, kill_track_rect(x, ws[i], y0, h), clampf(float(done) / maxf(1.0, g.goal), 0.0, 1.0))
+		if i == kill_i: _kill_track(ci, kill_track_rect(x, ws[i], y0, h), clampf(float(done) / maxf(1.0, g.goal), 0.0, 1.0) if big == null else float(big.left) / ColossusArt.HEADS)
 		x += ws[i]
 	var y := y0 + h + 3.0
 	if g.tm != null:   # (a team mode's own bar under the whole box, as before)
 		var bar: Array = g.tm.mode.hud_bar()
 		ci.draw_rect(Rect2(x0, y, total, 4), Color(INK, 0.14)); ci.draw_rect(Rect2(x0, y, total * clampf(float(bar[0]), 0.0, 1.0), 4), bar[1]); y += 7.0
+	wall_x = INF
+	if hd != null: y = _wall_rows(ci, x0, y, total, hd, touch, 1.0 - (banner_a if touch and s.y < 360.0 else 0.0))
 	var pop_y := y
 	# the safari: the time to the stampede, then how many are left. the lab: the next cage and its countdown
 	var sf: Safari = m.world.safari; var lab: Lab = m.world.lab; var lb := ""; var txt := ""; var sec := ""; var soon := false; var dial := -1.0
@@ -465,7 +471,8 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 	# the boss, once it has noticed you (4-2's, the gold commander: the bee)
 	var B: Enemies.Foe = g.boss
 	if g.mid != null and g.mid.alive and g.mid.alert and (B == null or not B.alive or not B.alert or g.mid.dist < B.dist): B = g.mid
-	if B != null and B.alive and (B.alert or B.angry or B.hp < B.max_hp) and B.dist < 110.0:
+	if B != null and B.big != null: y = _giant_rows(ci, x0, y, total, B.big, touch)
+	elif B != null and B.alive and (B.alert or B.angry or B.hp < B.max_hp) and B.dist < 110.0:
 		y += 4.0; var nm := "보스 · " + B.name + (" · " + str(MITE_FORM.get(str(B.k.get("form", "")), "")) if B.type == "mite" else "")
 		var nw := _t(ci, f_title, nm, x0, y, 13, Color("ffb3a8")); var bx := x0 + nw + 8.0; var bwid := maxf(120.0, x0 + total - bx)
 		ci.draw_rect(Rect2(bx, y + 4, bwid, 7), Color(NIGHT, 0.7)); ci.draw_rect(Rect2(bx, y + 4, bwid * clampf(B.hp / B.max_hp, 0.0, 1.0), 7), ALARM); ci.draw_rect(Rect2(bx, y + 4, bwid, 7), Color(ALARM, 0.5), false, 1.0); y += 18.0
@@ -473,6 +480,60 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 	for p: Array in pops:   # money from a kill drops out under the box and fades
 		var k: float = p[1] / 1.2; _t(ci, f_mono, p[0], x0 + total - 4, pop_y + 6 + 24.0 * k, 13, Color(SODIUM, 1.0 - k), "right")
 	return y
+
+## 2-2's giant ((다음 버전)): his health, with the two lines he is never mended above again; what he has just eaten himself back to, in
+## green with its number; under it how near his sores have him to going down on a knee; and while he has the dead in his hand, how
+## near he is to dropping them
+const MEND := Color("6fe08a")
+func _giant_rows(ci, x: float, y: float, w: float, C: Colossus, touch: bool) -> float:
+	var e := C.e
+	if not e.alive or C.mode == "heap": return y
+	var f := clampf(e.hp / e.max_hp, 0.0, 1.0); var k := clampf(C.mend_t / 0.6, 0.0, 1.0); y += 4.0
+	var nw := _t(ci, m.f_title, "보스 · " + e.name, x, y, 13, Color("ffb3a8")); var r := Rect2(x + nw + 8.0, y + 3.0, maxf(130.0, x + w - x - nw - 8.0), 9.0); var bw := r.size.x
+	ci.draw_rect(r, Color(NIGHT, 0.75)); ci.draw_rect(Rect2(r.position, Vector2(bw * f, 9.0)), ALARM)
+	if k > 0.0:
+		var g0 := maxf(0.0, f - C.mend / e.max_hp); ci.draw_rect(Rect2(r.position + Vector2(bw * g0, 0), Vector2(bw * (f - g0), 9.0)), Color(MEND, k)); ci.draw_rect(Rect2(r.position + Vector2(bw * f - 1.5, -3.0), Vector2(3.0, 15.0)), Color(Color.WHITE, k * 0.9))
+		_t(ci, m.f_mono, "+" + Store.won(int(C.mend)).trim_suffix("원"), r.end.x + 8.0, y - 1.0, 14, Color(MEND, k))
+	for i in [1, 2]: var lx := r.position.x + bw * float(Colossus.LINES[i]); ci.draw_line(Vector2(lx, y + 3.0), Vector2(lx, y + 12.0), Color(NIGHT, 0.9), 2.0)
+	ci.draw_rect(r, Color(MEND.lerp(ALARM, 1.0 - k), 0.55), false, 1.0)
+	var p := clampf(C.poise / C.need(), 0.0, 1.0); ci.draw_rect(Rect2(r.position.x, y + 14.0, bw, 3.0), Color(NIGHT, 0.6)); ci.draw_rect(Rect2(r.position.x, y + 14.0, bw * p, 3.0), SODIUM); y += 20.0
+	if C.rig.act == "eat" and not C.hand.is_empty() and C.rig.act_t > 1.1 and C.rig.act_t < 3.45:   # (a row more while it lasts)
+		var q := clampf(C.choke / Colossus.CHOKE, 0.0, 1.0); var tw := _t(ci, m.f_bold, "먹는 중 · 입이나 손을 쏘세요", x, y - 1.0, 12, Color(INK, 0.88 + 0.12 * sin(m.time * 14.0) * (0.0 if calm() else 1.0)))
+		var b := Rect2(x + tw + 8.0, y + 4.0, maxf(60.0, x + w - x - tw - 8.0), 6.0); ci.draw_rect(b, Color(NIGHT, 0.75)); ci.draw_rect(Rect2(b.position, Vector2(b.size.x * q, 6.0)), SODIUM); ci.draw_rect(b, Color(SODIUM, 0.6), false, 1.0); y += 17.0
+	return y
+
+## 2-1 ((다음 버전)): how it stands at the wall, on a plate under the box and as wide (the field behind it is busy): how many have got
+## in, of how many that bring the wall down, and how high they stand against it all along. Two rows on a computer. On a phone one:
+## two would have brought the banners down over the crosshair, and a low phone's one gives way to a banner while it is up (a: how
+## much of the plate is seen; the banner has its place from the first)
+func _wall_rows(ci, x: float, y: float, w: float, hd: Horde, touch: bool, a: float) -> float:
+	if a <= 0.0: return y
+	var fm: Font = m.f_mono; var k := hd.inside(); var soon := k >= hd.limit / 2; var hot := Color(ALARM if soon else SODIUM, a); var lx := x + 9.0; var h := 26.0 if touch else 62.0
+	var fs := int((16 if touch else 18) * (1.0 + (0.06 * (0.5 + 0.5 * sin(m.time * PI / 0.35)) if soon else 0.0))); wall_x = x
+	_panel(ci, Rect2(x, y, w, h), Color(NIGHT, 0.88 * a) if touch else Color(PANEL, PANEL.a * a), Color(LINE, LINE.a * a))
+	if touch:
+		lx += _t(ci, fm, "벽 안", lx, y + 7, 11, Color(SODIUM, a), "left", false) + 7.0; _t(ci, fm, "%d/%d" % [k, hd.limit], lx, y + 2, fs, hot, "left", false); lx += _w(fm, "00/00", 16) + 11.0
+		lx += _t(ci, fm, "벽 앞", lx, y + 7, 11, Color(STEEL, a), "left", false) + 7.0; _heaped(ci, Rect2(lx, y + 4.0, x + w - 9.0 - lx, 14.0), hd, a)
+	else:
+		lx += _t(ci, fm, "벽 안", lx, y + 9, 10, Color(SODIUM, a), "left", false) + 8.0; lx += _t(ci, m.f_bold, "좀비", lx, y + 5, 13, Color(INK, a), "left", false) + 8.0; _t(ci, fm, "%d / %d" % [k, hd.limit], lx, y + 2, fs, hot, "left", false)
+		lx = x + 9.0; lx += _t(ci, fm, "벽 앞 높이", lx, y + 34, 10, Color(STEEL, a), "left", false) + 8.0; _heaped(ci, Rect2(lx, y + 31.0, x + w - 9.0 - lx, 20.0), hd, a)
+	return y + h if a >= 1.0 else y
+## how high they stand all along the wall, as you would see it from behind: left to right, the wall's top the line over the strip.
+## White till they near the top, red from there on, one that hangs from the edge right up to it and beating; the mark under it
+## is where you are along the wall
+func _heaped(ci, r: Rect2, hd: Horde, al: float) -> void:
+	ci.draw_rect(r, Color(NIGHT, 0.72 * al)); var a := PackedVector2Array(); var col := PackedColorArray(); var b := int((Horde.NX - 2.0 * Rampart.END / Horde.CW) * 0.5); var n := Horde.NX - b * 2
+	var beat := 0.7 + 0.3 * sin(m.time * PI / 0.25)
+	for i in n:
+		var c := i + b; var h := maxf(hd.tops[c], hd.tops[Horde.NX + c]) / Rampart.TOP; var up: bool = hd.edge[c] != 0
+		if up: h = 1.0
+		if h < 0.02: continue
+		var x := r.position.x + (i + 0.5) * r.size.x / n; a.push_back(Vector2(x, r.end.y)); a.push_back(Vector2(x, r.end.y - r.size.y * minf(h, 1.0)))
+		var q := Color(ALARM, beat) if up else Color(INK, 0.8).lerp(ALARM, clampf((h - 0.5) / 0.3, 0.0, 1.0)); q.a *= al; col.push_back(q)
+	if not a.is_empty(): ci.draw_multiline_colors(a, col, r.size.x / n + 0.3)
+	ci.draw_line(r.position, Vector2(r.end.x, r.position.y), Color(INK, 0.75 * al), 1.5); ci.draw_line(Vector2(r.position.x, r.end.y), r.end, Color(LINE, LINE.a * al), 1.0)
+	var px: float = r.position.x + r.size.x * clampf((m.player.pos.x + Rampart.END) / (2.0 * Rampart.END), 0.0, 1.0)
+	ci.draw_colored_polygon(PackedVector2Array([Vector2(px, r.end.y + 1.0), Vector2(px + 4.5, r.end.y + 7.0), Vector2(px - 4.5, r.end.y + 7.0)]), Color(INK, al))
 
 ## the kill track (1.71.0, from the bar under the whole box): ten cells along the bottom of the kill cell, under its number, each a
 ## tenth of the goal and filling as you go; the cell just filled flashes white a pixel taller for SEG_FLASH (the skill's
@@ -494,18 +555,22 @@ func _dial(ci, at: Vector2, r: float, left: float, soon: bool) -> void:
 
 ## kill lines: top right (top left after the pause button on a phone), the newest on top, fading after 2.4 s
 ## y: where the lines start (a touch screen: under the health panel and its chips, 1.65.0); y_max: as many lines as end above it
-## (a touch screen: the arrows' top), the newest always
-func _feed(ci, s: Vector2, touch: bool, f_body: Font, f_mono: Font, y := 14.0, y_max := INF) -> void:
+## (a touch screen: the arrows' top), the newest always; x_max: what a line on the left ends short of, cut with … (2-1's plate)
+func _feed(ci, s: Vector2, touch: bool, f_body: Font, f_mono: Font, y := 14.0, y_max := INF, x_max := INF) -> void:
 	var fs := 12 if touch else 13; var n := 0
 	if touch: y += 6.0
 	for L: Array in feed:
 		if n > 0 and y + fs + 12.0 > y_max: break
 		n += 1
 		var a := 1.0 - clampf((float(L[2]) - 2.4) / 0.45, 0.0, 1.0); var tw := _w(f_body, L[0], fs); var mw := (_w(f_mono, "+" + Store.won(L[1]), fs) + 8.0) if int(L[1]) > 0 else 0.0
-		var w := tw + mw + 20.0; var x: float = (70.0 + float(m.safe_in[0])) if touch else s.x - 16.0 - w; var r := Rect2(x, y, w, fs + 12.0)
+		var words: String = L[0]; var x := 70.0 + float(m.safe_in[0]); var room := x_max - x - mw - 20.0
+		if touch and tw > room:
+			while words.length() > 1 and _w(f_body, words + "…", fs) > room: words = words.left(-1)
+			words = words.strip_edges() + "…"; tw = _w(f_body, words, fs)
+		var w := tw + mw + 20.0; var r := Rect2(x if touch else s.x - 16.0 - w, y, w, fs + 12.0); x = r.position.x
 		ci.draw_rect(r, Color(PANEL, PANEL.a * a)); var edge := Color(ALARM if L[3] else SODIUM, a)
 		ci.draw_rect(Rect2(x if touch else x + w - 3.0, y, 3, r.size.y), edge)
-		_t(ci, f_body, L[0], x + 10 + (3 if touch else 0), y + 4, fs, Color(INK, a), "left", false)
+		_t(ci, f_body, words, x + 10 + (3 if touch else 0), y + 4, fs, Color(INK, a), "left", false)
 		if mw > 0.0: _t(ci, f_mono, "+" + Store.won(L[1]), x + 10 + tw + 8 + (3 if touch else 0), y + 4, fs, Color(SODIUM, a), "left", false)
 		y += r.size.y + 4.0
 
@@ -556,7 +621,7 @@ static func vitals_rect(ins: Array) -> Rect2: return Rect2(70.0 + float(ins[0]),
 func _vitals_touch(ci, g: Game, pl: Player, pct: float) -> float:
 	var r := vitals_rect(m.safe_in); var f_mono: Font = m.f_mono; var f_bold: Font = m.f_bold; var x0 := r.position.x + 10.0
 	ci.draw_style_box(_round_box(), r)
-	if g.stage == 2:
+	if Store.bodiless(g.stage):
 		var nw := _t(ci, f_mono, str(g.antidotes), x0, r.position.y + 3, 20, Color("9be88f"), "left", false); _t(ci, f_mono, "해독약", x0 + nw + 6, r.position.y + 12, 11, STEEL, "left", false)
 		_t(ci, f_bold, "상자를 부수면 나옵니다" if g.antidotes == 0 else "감염되면 쓰세요", x0, r.position.y + 28, 11, STEEL, "left", false)
 	else:
@@ -607,6 +672,7 @@ func _items(touch: bool, g: Game = null) -> Array:
 	if tw != null and tw.up(): chips.push_back([("포탑 체력 %d%%" % ceili(tw.health() * 100.0)) if touch else "룬 포탑 %d초 · 체력 %d%%" % [ceili(tw.left), ceili(tw.health() * 100.0)], "low" if tw.health() <= 0.3 else ""])
 	elif tw != null and not touch: chips.push_back(["룬 포탑 준비 · " + m.press_by("turret").trim_suffix(" 키로").trim_suffix("으로") if tw.ready() else "룬 포탑 %d%%" % tw.pct(), "jet" if tw.ready() else ""])
 	if g != null and g.has_flask(): chips.push_back([("연금술 폭탄 준비" if touch else "연금술 폭탄 · G") if g.flask_cd <= 0.0 else "연금술 폭탄 %d초" % ceili(g.flask_cd), "jet" if g.flask_cd <= 0.0 else ""])
+	if g != null and Store.undead(g.stage) and not Store.bodiless(g.stage): chips.push_back(["해독약 %d개" % g.antidotes, "low" if g.antidotes == 0 else ""])   # (2-2, (다음 버전): your health, and what is for the bites)
 	if int(it.helmet) > 0: chips.push_back(["헬멧", ""])
 	if int(it.vest) > 0: chips.push_back(["조끼 %d/10" % int(it.vest), "low" if int(it.vest) <= 3 else ""])
 	if int(it.jet) > 0: chips.push_back(["제트팩 · 점프 두 번" if touch else "제트팩 · Space 두 번", "jet"])

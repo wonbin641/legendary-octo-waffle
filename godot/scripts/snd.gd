@@ -297,7 +297,7 @@ static func pan_as_web(pan: float) -> Vector2:
 ## left out is still drawn for as it was (its take) and logged
 const PER_FRAME := 3
 const JITTER := 0.03
-const NO_JIT := ["clear", "reward_fanfare", "horn", "siren", "alarm", "laser_siren1", "laser_siren2", "laser_siren3", "heart", "ring", "rotor", "jet_hi", "jet_lo", "saber_hum",
+const NO_JIT := ["clear", "reward_fanfare", "horn", "siren", "wall_siren", "alarm", "laser_siren1", "laser_siren2", "laser_siren3", "heart", "ring", "rotor", "jet_hi", "jet_lo", "saber_hum",
 	"queen_shimmer", "queen_star", "queen_twirl", "queen_heal"]   # (the queen bee's: in tune with her music, (다음 버전))
 var _jit := RandomNumberGenerator.new()
 var _frame_of := {}; var _frame_n := {}

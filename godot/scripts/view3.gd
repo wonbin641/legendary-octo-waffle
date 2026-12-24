@@ -435,14 +435,15 @@ func _near() -> float:
 	return cam.position.distance_to(Geometry3D.get_closest_point_to_segment(cam.position, a, b))
 
 ## whoever stands at the camera itself, or between it and you, would fill the picture: their meshes are left out of it while they
-## do (of the picture only: they are hit as ever, and the moon's shadow of them, on its own layer, stays)
+## do (of the picture only: they are hit as ever, and the moon's shadow of them, on its own layer, stays; 2-2's giant never: the
+## camera inside his leg looks out through it, as it is drawn from outside alone)
 var _hid := {}                 # the body left out -> its meshes that were
 func _clear_way(look_: bool) -> void:
 	var c := cam.position; var at := {}; var f3 := -cam.basis.z; var me: Vector3 = m.player.pos if m != null else Vector3.ZERO; var far := dist + 2.5
 	if look_:
 		for L: Array in [m.enemies.list, m.enemies.dying]:
 			for e in L:
-				if e.g != null and absf(e.pos.x - c.x) < far and absf(e.pos.z - c.z) < far and not e.ridden and in_way(c, f3, me, e.pos, e.R, e.H, _hid.has(e.g)): at[e.g] = true
+				if e.g != null and e.big == null and absf(e.pos.x - c.x) < far and absf(e.pos.z - c.z) < far and not e.ridden and in_way(c, f3, me, e.pos, e.R, e.H, _hid.has(e.g)): at[e.g] = true
 		if m.game.rm != null:
 			for f in m.game.rm.all:
 				if not f.me and f.body.has("g") and is_instance_valid(f.body.g) and in_way(c, f3, me, f.pos, f.R, f.H, _hid.has(f.body.g)): at[f.body.g] = true

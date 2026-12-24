@@ -154,7 +154,7 @@ func _ready() -> void:
 
 ## a check of a built copy of the game (... --headless -- --smoke): every stage started and played two seconds, then out
 func _smoke() -> void:
-	for st in ["1", "6", "5", "2", "3", "8", "7", "4", "14", "15", "9", "17", "19", "20", "10", "16"]:   # (16: 6-B, the caldera alone with your guns; 17: 5-1, the kitchen; 19: 5-2, the bathroom; 20: 5-3, the living room; 1.92.0: the yard, 18, gone)
+	for st in ["1", "6", "5", "2", "21", "22", "3", "8", "7", "4", "14", "15", "9", "17", "19", "20", "10", "16"]:   # (16: 6-B, the caldera alone with your guns; 17: 5-1, the kitchen; 19: 5-2, the bathroom; 20: 5-3, the living room; 1.92.0: the yard, 18, gone; 21: 2-1, the wall, (다음 버전))
 		command("start " + st); command("sim 2")
 		print("smoke: stage %s %s, %d enemies" % [Store.STAGE_TAG.get(int(st), st), state, enemies.list.size()])
 	var was := ToyMatch.picked()
@@ -827,10 +827,10 @@ func enter_play(intro := false) -> void:
 	if cu_light != null: cu_light.visible = false
 	guns.look_mode = look_mode; apply_settings(); hudd.reset(); reward.stop(); ui.in_stage = true
 	if world.ship != null: world.ship.on_cut = _boss_cut
-	if intro and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null:   # (the toy room has its own way in: you come down under a parachute; stage 6 begins where you stand)
+	if intro and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null and world.rampart == null and world.ruins == null:   # (the toy room has its own way in: you come down under a parachute; stage 6 begins where you stand)
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_intro(game.stage, _go_play)
-	elif intro and (world.road != null or (world.altar != null and game.team_rm() == null)):   # (6-A, and 6-B on your own: a look over the place first)
-		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_tour(game.stage, cut.road_shots() if world.road != null else cut.caldera_shots(), _go_play)
+	elif intro and (world.road != null or (world.altar != null and game.team_rm() == null) or world.rampart != null or world.ruins != null):   # (6-A, 6-B on your own, 2-1's wall and 2-2's city: a look over the place first)
+		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_tour(game.stage, cut.road_shots() if world.road != null else (cut.wall_shots() if world.rampart != null else (cut.ruins_shots() if world.ruins != null else cut.caldera_shots())), _go_play)
 	elif intro and world.toy is ToyBathroom and game.tm == null:   # ((다음 버전), the owner's: 5-2 on your own opens with the giant of lightning's film)
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_giant(_go_play)
 	else: _go_play()
@@ -956,6 +956,7 @@ func _card_cut(title: String, col: Color, at: Vector3, h: float) -> void:
 	for i in 8:
 		if Phys.line_of_sight(from, mid) and Phys.collide_at(from.x, from.y - 0.4, from.z, 0.35, 0.8) == null: break
 		from = from.lerp(eye, 0.3)
+	if enemies.colossus != null: from = enemies.colossus.card_view(eye); mid = enemies.colossus.mark()   # (2-2's giant, sixteen metres of him: from low in the street before him, (다음 버전))
 	_set_state("cutscene"); player.jet_end(); cut.touch = look_mode == "touch"
 	cut.start_card(title, col, mid, from, _back_to_play)
 
@@ -966,8 +967,8 @@ func _on_result(kind: String) -> void:
 
 ## you have fallen (not in a team mode): as the browser game's, the fight stops there and then (no one walks or shoots, no
 ## chest is opened, no key taken), and the result follows when the game's second is up (_fallen_step, Game.result_tick)
-func _on_down(_kind: String) -> void:
-	if game.cont_on: _cont_open(); return   # (on your own: the continue screen first, 1.80.0)
+func _on_down(kind: String) -> void:
+	if game.cont_on: _cont_open("방벽이 뚫렸습니다 · 벽 안에 좀비 %d마리 · 일어나면 %d마리 더 버팁니다" % [world.rampart.horde.inside(), Horde.MORE] if kind == "breach" else ""); return   # (on your own: the continue screen first, 1.80.0)
 	_set_state("down")
 
 ## the continue screen (1.80.0, the owner's coin: "죽으면 10초를 세고 그안에 코인을 쓰지않으면 죽는거지"): fallen on your own, ten
@@ -980,10 +981,10 @@ const CONT_GUARD := 0.5
 const RISE_T := 0.35   # up again: the fallen view comes back up to your eyes (none with 움직임 줄이기)
 var cont_t := 0.0; var cont_age := 0.0; var cont_hold := false; var _cont_n := 0
 var _rise_t := 0.0; var _rise_from := Vector2.ZERO
-func _cont_open() -> void:
+func _cont_open(why := "") -> void:
 	_set_state("cont"); cont_t = Game.CONT_T; cont_age = 0.0; _cont_n = ceili(cont_t)
 	hudd.banner_t = 0.0; hudd.banner_a = 0.0; hudd.hint_t = 0.0   # (the stage's opening banner and a hint, if still up: not through the count, nor after it)
-	ui.show_cont(Store.coins(), _cont_n, cont_use, cont_give_up); Snd.play("coin_tick", 1.0, null, true)
+	ui.show_cont(Store.coins(), _cont_n, cont_use, cont_give_up, why); Snd.play("coin_tick", 1.0, null, true)
 func _cont_step(dt: float) -> void:
 	_fallen_step(dt); cont_age += dt
 	if cont_hold: return
@@ -1494,8 +1495,8 @@ static func yard_for(st: String, sel: int, stage: int, toy: bool, ended: bool):
 ## stage 2's music (scripts/music.gd's village set, 1.94.0, the owner's guide): made ready in the briefing; the cabins' night and
 ## the horde while you play, told how near they are (_village_music); gone as the stage is won or lost. null: not stage 2's to say
 static func village_for(st: String, sel: int, stage: int, toy: bool, ended: bool):
-	if st == "brief": return {"warm": "village"} if sel == 2 else null
-	if stage != 2 or toy or not (st == "playing" or st == "paused" or st == "down" or st == "cutscene"): return null
+	if st == "brief": return {"warm": "village"} if Store.undead(sel) else null   # (2-1's too, (다음 버전): the same horde, by day)
+	if not Store.undead(stage) or toy or not (st == "playing" or st == "paused" or st == "down" or st == "cutscene"): return null
 	if ended: return {}
 	return {"what": "village", "paused": st == "paused"}
 
@@ -1505,7 +1506,7 @@ static func village_for(st: String, sel: int, stage: int, toy: bool, ended: bool
 var _vil_t := 0.0; var _vil := {}
 func _village_music(dt: float) -> Dictionary:
 	_vil_t -= dt
-	if _vil_t <= 0.0 or _vil.is_empty(): _vil_t = 0.2; _vil = village_now(enemies.list, player.pos, world.village.huts if world.village != null else [], game.boss)
+	if _vil_t <= 0.0 or _vil.is_empty(): _vil_t = 0.2; _vil = world.rampart.horde.near_you() if world.rampart != null else enemies.colossus.near_you() if enemies.colossus != null else village_now(enemies.list, player.pos, world.village.huts if world.village != null else [], game.boss)   # (2-1: how it stands at the wall; 2-2: the giant and the dead round him, (다음 버전))
 	return {"close": _vil.close, "dist": _vil.dist, "breach": bool(_vil.worst) or game.infected or game.poison_t > 0.0, "shots": guns.shots}
 
 ## the zombies about you. close: the woken within 12 m; dist: to the nearest one woken, or unaware but within 12 m (INF: none);

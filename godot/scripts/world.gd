@@ -77,6 +77,15 @@ const STAGE_STYLE := {
 	# the village: deep blue night, a big moon, fires flickering orange
 	2: {"fog": [0.018, 0.024, 0.04], "density": 0.019, "zenith": [0.004, 0.007, 0.02], "glow": [0.07, 0.03, 0.008], "hemi": ["4c5c86", "1a1914", 0.42], "moon": ["c4d6ff", 0.62], "lamp": ["ff7a30", 2.6],
 		"seed": 23, "crates": 46, "fire": true, "sunOff": [-40, 49, -49]},
+	# 2-1, the wall ((다음 버전), the owner's video of it): an overcast day, its haze over the field; the sun behind the thin cloud
+	# at your back, so that the wall's outer face and what heaps up at it stand in shade and the open ground lies pale before you
+	21: {"day": true, "rampart": true, "fog": [0.54, 0.56, 0.55], "density": 0.0064, "horizon": [0.60, 0.62, 0.60], "zenith": [0.33, 0.37, 0.41], "glow": [0.30, 0.27, 0.20], "hemi": ["d3dce2", "8b7c62", 0.9], "moon": ["fff0d6", 0.72], "exposure": 0.9,
+		"lamp": ["ffffff", 0.0], "seed": 211, "sunOff": [22, 52, 40]},
+	# 2-2, the ruined city ((다음 버전), the owner's picture of him over it and the video of him in its street): a storm at dusk, its
+	# one bright hole in the north-west behind him (RuinsArt.PATCH: the light comes from there, so what faces you is lit by the
+	# grey sky and the fires), the towers gone in the haze, rain, lightning
+	22: {"day": true, "ruins": true, "fire": true, "fog": [0.225, 0.268, 0.282], "density": 0.0118, "horizon": [0.225, 0.268, 0.282], "zenith": [0.03, 0.04, 0.05], "glow": [0.1, 0.1, 0.08], "hemi": ["93a5b2", "37342f", 0.85], "moon": ["c3d6de", 0.8], "exposure": 1.1,
+		"lamp": ["ff8a3c", 1.9], "seed": 227, "sunOff": [-34, 42, -60]},
 	# inside the spaceship: dark plating, cold blue-white light
 	4: {"indoor": true, "ship": true, "fog": [0.012, 0.016, 0.026], "density": 0.011, "zenith": [0.004, 0.006, 0.012], "glow": [0.02, 0.03, 0.05], "hemi": ["8aa0d0", "34363e", 0.85], "moon": ["e2ecff", 0.75], "lamp": ["9fd4ff", 1.5],
 		"seed": 61, "crates": 24, "sunOff": [-18, 70, 22], "exposure": 1.12},
@@ -174,6 +183,8 @@ var road: DemonRoad = null      # stage 6-A: the road to the fallen tower
 var altar: Caldera = null       # stage 6-B: the obsidian altar of the abyss
 const TOY_FPLUS_SUN := 3.0   # (the toy room's sun on Forward+: see build_stage)
 var village: Village = null
+var rampart: Rampart = null   # stage 2-1's wall ((다음 버전))
+var ruins: Ruins = null       # stage 2-2's ruined city ((다음 버전))
 var lab: Lab = null
 var ship: Ship = null
 var safari: Safari = null
@@ -247,7 +258,7 @@ func _ready() -> void:
 	# the lamps: three.js point lights reaching 30 m with (1 - d/30)^2; Godot's falloff fitted to it from 6 to 30 m (within 0.035, 0.012 past 8 m).
 	# Six of them go to the six lamps nearest you; stage 1 as the owner's file draws it has ten (1.82.0: YardUltra.LAMP)
 	for i in YardUltra.LIGHTS:
-		var l := OmniLight3D.new(); l.omni_range = LAMP_RANGE; l.omni_attenuation = LAMP_ATTEN; l.light_energy = 0.0; l.shadow_enabled = false; l.light_specular = 0.5; add_child(l); lights.push_back(l)   # (gloss 0.5 is the physical amount for a point light, doubled inside; 1.0 for the moon)
+		var l := OmniLight3D.new(); l.omni_range = LAMP_RANGE; l.omni_attenuation = LAMP_ATTEN; l.light_energy = 0.0; l.shadow_enabled = false; l.light_specular = 0.5; l.light_cull_mask = 0xFFFFF ^ (1 << (Gfx.LAMPLESS - 1)); add_child(l); lights.push_back(l)   # (gloss 0.5 is the physical amount for a point light, doubled inside; 1.0 for the moon)
 	get_tree().node_added.connect(_on_node_added)
 	_tex.asphalt = Gfx.asphalt_tex(); _tex.concrete = Gfx.concrete_tex(); _tex.crate = Gfx.crate_tex()
 	_tex.pool = Gfx.glow_tex(Color(1, 0.784, 0.549, 0.5), Color(1, 0.627, 0.314, 0.16))
@@ -525,6 +536,8 @@ static func stage_kind(stage: int) -> String:
 	if S.get("plain", false): return "plain"
 	if S.get("road", false): return "road"
 	if S.get("altar", false): return "altar"
+	if S.get("rampart", false): return "rampart"
+	if S.get("ruins", false): return "ruins"
 	return "village" if stage == 2 else "docks"
 
 ## the painted textures the other kinds keep are let go once a stage of another kind is built (the one played again, as after
@@ -538,7 +551,7 @@ static func forget_textures(keep: String) -> void:
 
 func dispose() -> void:
 	if group: group.queue_free(); group = null
-	Phys.clear(); crates.clear(); lamps.clear(); _air.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; LivingFx.cur = null; wood = null; plain = null; road = null; altar = null; village = null; lab = null; safari = null; ship = null; fire_mats.clear()
+	Phys.clear(); crates.clear(); lamps.clear(); _air.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; LivingFx.cur = null; wood = null; plain = null; road = null; altar = null; village = null; rampart = null; ruins = null; lab = null; safari = null; ship = null; fire_mats.clear()
 
 ## the stage's fog, its colour as shown (`fogc`) and its density: the fog layer over everything solid, Godot's own for what is
 ## see-through, and the globals Forward+'s see-through layers read
@@ -666,6 +679,10 @@ func build_stage(stage: int) -> void:
 	if S.get("ship", false): Phys.set_world_size(200.0); Phys.set_nav(404, 1.0); ship = Ship.new(); ship.part = Store.ship(stage); ship.build(self, G, S, R); return   # (the one ship, airlock to main hall: z 30 to -194)
 	if S.get("lab", false): Phys.set_world_size(Lab.HALF + 1); Phys.set_nav(int(2 * Lab.HALF + 8), 1.0); lab = Lab.new(); lab.build(self, G, S, R); return
 	if S.get("savanna", false): Phys.set_world_size(178.0); Phys.set_nav(180, 2.0); safari = Safari.new(); safari.build(self, G, S, R); return
+	if S.get("rampart", false):   # (2-1: its own sky of cloud, and no sun to be seen in it)
+		dome.material_override = RampartArt.sky(S); sun_spr.visible = false; rampart = Rampart.new(); rampart.build(self, G, S); return
+	if S.get("ruins", false):   # (2-2: the storm over the city, no sun in it either)
+		dome.material_override = RuinsArt.sky(S); sun_spr.visible = false; ruins = Ruins.new(); ruins.build(self, G, S); return
 	Phys.set_world_size(66.0); Phys.set_nav(140, 1.0)
 	if stage == 2: village = Village.new(); village.build(self, G, S, R); return
 

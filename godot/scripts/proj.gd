@@ -187,6 +187,7 @@ func _meets(x: float, y: float, z: float, r: float, h: float) -> Phys.Box:
 	var top := b.maxy; b.maxy = -INF; var o := Phys.collide_at(x, y, z, r, h); b.maxy = top; return o   # (whatever else is there)
 
 func rocket_centre(e) -> Vector3:
+	if e.big != null: return e.big.mark()   # (2-2's giant: his breast, wherever he has it now)
 	return Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.55), e.pos.z)
 
 func _crates_near(c: Vector3, radius: float) -> void:
@@ -251,6 +252,9 @@ func update(dt: float) -> void:
 				p.pos += p.vel * (dt / steps); var hit_e = null
 				for e in enemies.list:
 					if not e.alive or e.ridden: continue   # (never the one you ride, as the grenades', 1.76.1, the bug notes' 3)
+					if e.big != null:   # (the giant: his flesh itself, limb by limb)
+						if float(e.big.near(p.pos)[0]) < 0.3: hit_e = e; break
+						continue
 					if e.fly:
 						if (e.pos as Vector3).distance_to(p.pos) < e.R + 0.3: hit_e = e; break
 						continue
@@ -367,6 +371,9 @@ func update(dt: float) -> void:
 				if not impact:   # an enemy's body: as the rocket finds it (its height and girth; a flier round its middle), never the one you ride
 					for e in enemies.list:
 						if not e.alive or e.ridden: continue
+						if e.big != null:
+							if float(e.big.near(p.pos)[0]) < 0.25: impact = true; break
+							continue
 						if e.fly:
 							if (e.pos as Vector3).distance_to(p.pos) < e.R + 0.3: impact = true; break
 							continue

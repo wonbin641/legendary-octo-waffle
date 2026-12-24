@@ -118,6 +118,12 @@ func refill() -> void:
 		wstate[id].heat = 0.0; wstate[id].hot = false; wstate[id].hot_t = 0.0; wstate[id].cool_t = 0.0
 	busy = 0.0; reload_t = 0.0; _reload_buf = 0.0; _auto_reload_t = -1.0; _reload_f = 0.0
 
+## every gun's reserve filled by this part of it, never past full (2-1's supply for every fifty killed: Horde._supply, (다음 버전))
+func supply(part: float) -> void:
+	for id in Weapons.all_ids():
+		var full := float(Custom.weapon(id).reserve)
+		if is_finite(full): wstate[id].reserve = int(minf(full, float(wstate[id].reserve) + ceilf(full * part)))
+
 ## where a shot's tracer and smoke start: the gun in your hands' own muzzle, where its view knows it (the machine gun's,
 ## turned in at the hip: main sets muzzle_at), else a point ahead of you, out to the right as the browser game's
 var muzzle_at := Vector3.INF
@@ -185,7 +191,7 @@ var aim_at := Callable()   # (a place) -> the yaw and pitch that put the crossha
 var _cs = null; var _cs_phase := ""; var _cs_t := 0.0; var _cs_from := Vector2.ZERO; var _cs_home := Vector2.ZERO   # (yaw, pitch)
 const CS_TURN := 0.16; const CS_BACK := 0.18
 func _corpse_shot(dt: float) -> void:
-	if not corpse_shot or stage != 2: enemies.downs.clear(); _cs_phase = ""; _cs = null; return
+	if not corpse_shot or not Store.undead(stage): enemies.downs.clear(); _cs_phase = ""; _cs = null; return
 	match _cs_phase:
 		"":
 			enemies.downs = enemies.downs.filter(func(e): return _cs_lying(e))
@@ -409,7 +415,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 				if toy: hit_snd = _toy_hit(muz, at, k, hit_snd, -d)
 				elif lz: hit_snd = _laser_hit(muz, at, hit_snd, -d)
 				elif k < 3 and fx: fx.tracer(muz, at, lens.thin(at.distance_to(o)))
-				if not toy and not lz and not hit_snd and (eh.enemy.zb != null or Blood.of(eh.enemy)): hit_snd = true; Snd.play("zombie_hit" if eh.enemy.zb != null else "beast_hit", 1.0, at, true)   # (stage 2: the wet smack of a bullet into a zombie, once a shot however many pellets land; its own take, 1.84.0. Stage 3's animals theirs, 1.99.0)
+				if not toy and not lz and not hit_snd and (eh.enemy.zb != null or eh.enemy.big != null or Blood.of(eh.enemy)): hit_snd = true; Snd.play("zombie_hit" if eh.enemy.zb != null or eh.enemy.big != null else "beast_hit", 1.0, at, true)   # (stage 2: the wet smack of a bullet into a zombie, once a shot however many pellets land; its own take, 1.84.0. Stage 3's animals theirs, 1.99.0)
 			else:
 				var at := o + d * s_t
 				if k == 0 and world.wood != null: world.wood.shot_by(o, d, s_t)   # (stage 6-1: a shot that misses sets the lanterns by its way swinging)
