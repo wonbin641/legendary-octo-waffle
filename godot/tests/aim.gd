@@ -1443,7 +1443,7 @@ func _ship_check() -> void:
 		ok and lock[0] > 0.015 and lock[1] > 0.25 and lock[2] < 0.6 and sky > 0.6 and stars > 12 and world_ > 0.03, [out, lock, sky, stars, world_])
 	check("...a flash by its wall lights it up; at 낮음 the same corridor, as bright and as warm; the gravity device wrecked, the hall is dimmer, and goes red with each turn of the warning lights; what is said under the crosshair is amber on a dark plate, not on the gold",
 		read[0] > 0.5 and read[1] > 0.55 and read[2] > 0.06 and flash.x > 0.05 and absf(part.x) < 0.04 and absf(part.y) < 0.04 and absf(part.z) < 0.04 and out.wrecked[0] < out.hall[0] * 0.9 and beat.x > 0.025 and beat.x > beat.y * 2.0 and beat.x > beat.z * 2.0, [read, flash, part, out.hall, out.wrecked, out.alarm, beat])
-	check("4-3 ((다음 버전), the owner's \"비행접시 흰 몸통도 번지지 않게 고쳐\"): the saucer's white hull keeps its shape in the hall's lamplight, light and shade on it, only its highlight burnt out", hull.all(func(q: Array) -> bool: return q[0] > 1500 and q[1] > 0.6 and q[1] < 0.88 and q[2] < 0.12), hull)
+	check("4-3 ((다음 버전), the owner's \"비행접시 흰 몸통도 번지지 않게 고쳐\"): the saucer's white hull keeps its shape in the hall's lamplight, light and shade on it, only its highlight burnt out, and is white, not grey", hull.all(func(q: Array) -> bool: return q[0] > 1500 and q[1] > 0.78 and q[1] < 0.88 and q[2] < 0.12), hull)
 	main.command("gfx " + gfx); main.apply_settings(); main.hud.visible = hud_; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
 
 ## (다음 버전) stage 4's 격투 순찰 로봇 as it is drawn, in the whole game, by the renderer it is run with (the owner's: "사진을 최고화질로 3D모델로 만들고 동영상처럼
