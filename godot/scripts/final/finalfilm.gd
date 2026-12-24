@@ -186,7 +186,7 @@ func _events(was: float, now: float) -> void:
 		if b[4] or d < 160.0: ab.boom.bomb(p, big)
 		else: ab.boom.far_bomb(p, big)
 		_jolt(clampf(46.0 * big / maxf(d, 20.0), 0.0, 0.9))
-		if b[4] or i % 2 == 0: ab.raid.voice.far("f1_boom", big * (0.66 if b[4] else 0.42), p)      # (thirty of them in nine seconds: any louder and they tear, all together)
+		if b[4] or i % 2 == 0: ab.raid.voice.far("f1_boom", big * (0.48 if b[4] else 0.32), p)      # (thirty of them in nine seconds: any louder and they tear, all together)
 	for i in 14:
 		if _once(13.0 + i * 0.58, was, now): var q := AirbaseArt.A(lerpf(-420, 380, fposmod(i * 0.618, 1.0)), [-250.0, -190.0, -140.0][i % 3], 12.0); ab.boom.soft_at(q, Vector3(R.randf_range(-3, 3), 2.5, R.randf_range(-3, 3)), 15.0, R.randf_range(26, 38), 0.8, AirBoom.PALL)
 	Snd.loop("f1_amb", 0.6 if now < RAIN[0] or now > 25.0 else 0.3)
