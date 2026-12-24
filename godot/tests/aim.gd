@@ -1189,6 +1189,13 @@ func _apart(a: Image, b: Image, part: Rect2) -> float:
 			n += 1; var p := a.get_pixel(x, y); var q := b.get_pixel(x, y)
 			if absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b) > 0.08: hit += 1
 	return snappedf(float(hit) / maxf(1.0, n), 0.0001)
+## the same of what was not so in another picture of the place ((다음 버전): stage 4's walls are gold, as bright and warm as a fire before them)
+func _share_new(a: Image, b: Image, part: Rect2, is_it: Callable) -> float:
+	var W := a.get_width(); var H := a.get_height(); var n := 0; var hit := 0
+	for y in range(int(part.position.y * H), int(part.end.y * H), 2):
+		for x in range(int(part.position.x * W), int(part.end.x * W), 2):
+			n += 1; if is_it.call(a.get_pixel(x, y)) and not is_it.call(b.get_pixel(x, y)): hit += 1
+	return snappedf(float(hit) / maxf(1.0, n), 0.0001)
 func _picture() -> Image: return get_viewport().get_texture().get_image()
 ## a click at a point of the screen
 func _click_at(at: Vector2) -> void:
@@ -1272,7 +1279,7 @@ func _drone_check() -> void:
 		await _frames(3); pics[until] = _picture()
 	var hot := func(c: Color) -> bool: return c.r > 0.75 and c.r > c.b * 1.15 and c.r >= c.g
 	var wall := Rect2(0.02, 0.5, 0.1, 0.4)   # (the wall to the left, out of the fire's reach: what its light does)
-	var fire := [_share(pics[0.05], mid, func(c: Color) -> bool: return c.r + c.g + c.b > 2.5), _share(pics[0.35], mid, hot), _share(pics[1.3], mid, hot)]; var lit := _mean(pics[0.05], none, wall); var left := [_apart(pics[1.3], none, all), _apart(pics[5.2], none, all)]
+	var fire := [_share_new(pics[0.05], none, mid, func(c: Color) -> bool: return c.r + c.g + c.b > 2.5), _share_new(pics[0.35], none, mid, hot), _share_new(pics[1.3], none, mid, hot)]; var lit := _mean(pics[0.05], none, wall); var left := [_apart(pics[1.3], none, all), _apart(pics[5.2], none, all)]
 	check("stage 4's drone (1.100.0) as it is drawn (%s): its body stands before you, the blades' blur over it, the lens in its nose red" % RenderingServer.get_current_rendering_method(), float(look[0]) > 0.05 and float(look[1]) > 0.0004 and float(look[2]) > 0.01, look)
 	check("...and as it goes up: a white flash and its light on the walls, a third of a second on a ball of fire, a second later smoke and pieces; five seconds on nothing of it is left in the air", float(fire[0]) > 0.1 and float(fire[1]) > 0.12 and float(fire[2]) < 0.01 and lit.x > 0.03 and float(left[0]) > 0.01 and float(left[1]) < 0.002, [fire, lit, left])
 	main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
@@ -1359,6 +1366,10 @@ func _ship_check() -> void:
 	# a flash by the wall: a light of the game's own kind, as a gun's or an explosion's
 	var dim: Image = await look.call(Vector3(-41.75, 1.62, -8.0), Vector3(-46.5, 1.8, -8.0)); var fl := OmniLight3D.new(); fl.light_color = Color(1.0, 0.8, 0.5); fl.light_energy = 3.0; fl.omni_range = 7.0; fl.position = Vector3(-44.4, 1.8, -8.0); main.world.add_child(fl)
 	var lit: Image = await look.call(Vector3(-41.75, 1.62, -8.0), Vector3(-46.5, 1.8, -8.0)); fl.queue_free(); var flash := _mean(lit, dim, Rect2(0.3, 0.3, 0.4, 0.4)).snappedf(0.001)
+	# what is said under the crosshair, before that wall: as amber as it, so on a dark plate
+	var room: Vector2 = main.hud.size; var words := "M 키로 작전 지도를 볼 수 있습니다"; var wide: float = main.hudd._w(main.f_mono, words, 12); var line := Rect2(0.5 - wide * 0.5 / room.x, 0.5 + 56.0 / room.y, wide / room.x, 20.0 / room.y)
+	dim = await look.call(Vector3(-41.75, 1.62, 6.0), Vector3(-46.5, 1.2, 6.0)); main.hudd.hint(words, 9.0); main.hud.visible = true; main.hud.queue_redraw(); var said: Image = await look.call(Vector3(-41.75, 1.62, 6.0), Vector3(-46.5, 1.2, 6.0)); main.hud.visible = false; main.hudd.hint("", 0.0)
+	var read := [_share(dim, line, func(c: Color) -> bool: return c.get_luminance() > 0.35), _share(said, line, func(c: Color) -> bool: return c.get_luminance() < 0.3), _share(said, line, func(c: Color) -> bool: return c.r > 0.75 and c.g > c.r * 0.5 and c.b < c.r * 0.5)]
 	main.command("gfx low"); for i in 3: main.world.ship._look()
 	var low: Image = await look.call(Vector3(-41.75, 1.62, 22.6), Vector3(-41.75, 1.9, 0.0)); out.low = tell.call(low); var part := _mean(a, low, all).snappedf(0.001); main.command("gfx good")
 	await stand.call(14); a = await look.call(Vector3(60.5, 1.62, -65.0), Vector3(89.0, 5.0, -65.0)); out.control = tell.call(a); var world_ := _share(a, Rect2(0.3, 0.2, 0.4, 0.4), blue); a = await look.call(Vector3(71.5, 1.62, -87.5), Vector3(71.5, 2.0, -99.5)); out.passage = tell.call(a)
@@ -1369,8 +1380,8 @@ func _ship_check() -> void:
 	for k: String in ["corridor", "turn", "low", "control", "passage", "hall"]: var q: Array = out[k]; ok = ok and q[0] > 0.10 and q[0] < 0.45 and q[1] > 0.18 and q[2] < 0.70 and q[3] < 0.07 and q[4] > 1.4
 	check("stage 4's ship ((다음 버전)) as it is drawn (%s): the corridor and its turn, the control room, the passage and the main hall in gold and brown, warm, neither black nor burnt out; the airlock's door, looked back at, gold with its red name; stars in the corner's window, a blue world beyond the control room's" % RenderingServer.get_current_rendering_method(),
 		ok and lock[0] > 0.015 and lock[1] > 0.25 and lock[2] < 0.6 and sky > 0.6 and stars > 12 and world_ > 0.03, [out, lock, sky, stars, world_])
-	check("...a flash by its wall lights it up; at 낮음 the same corridor, as bright and as warm; the gravity device wrecked, the hall is dimmer, and goes red with each turn of the warning lights",
-		flash.x > 0.05 and absf(part.x) < 0.04 and absf(part.y) < 0.04 and absf(part.z) < 0.04 and out.wrecked[0] < out.hall[0] * 0.9 and beat.x > 0.025 and beat.x > beat.y * 2.0 and beat.x > beat.z * 2.0, [flash, part, out.hall, out.wrecked, out.alarm, beat])
+	check("...a flash by its wall lights it up; at 낮음 the same corridor, as bright and as warm; the gravity device wrecked, the hall is dimmer, and goes red with each turn of the warning lights; what is said under the crosshair is amber on a dark plate, not on the gold",
+		read[0] > 0.5 and read[1] > 0.55 and read[2] > 0.06 and flash.x > 0.05 and absf(part.x) < 0.04 and absf(part.y) < 0.04 and absf(part.z) < 0.04 and out.wrecked[0] < out.hall[0] * 0.9 and beat.x > 0.025 and beat.x > beat.y * 2.0 and beat.x > beat.z * 2.0, [read, flash, part, out.hall, out.wrecked, out.alarm, beat])
 	main.command("gfx " + gfx); main.apply_settings(); main.hud.visible = hud_; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
 
 ## how much brighter part of picture a is than b, on the whole (each colour); with a third picture, only where b is another than that (what stands before it)

@@ -22248,6 +22248,23 @@ static func _sl_faces(m: Mesh, light: bool) -> TriangleMesh:
 	if light: return ShipArt._faces_of(m)
 	if not _sl_tm.has(m): var t := TriangleMesh.new(); t.create_from_faces(m.get_faces()); _sl_tm[m] = t
 	return _sl_tm[m]
+## how far on a line from a to b meets a side of something that is turned to it (a face is drawn from its front alone, you look through its back); INF: nowhere
+static var _sl_tri := {}
+static func _sl_front(list: Array, a: Vector3, b: Vector3) -> float:
+	var d := (b - a).normalized(); var from := a
+	for i in 24:
+		var best := INF; var front := false
+		for q: Array in list:
+			if not (q[1] as AABB).intersects_segment(from, b): continue
+			var into: Transform3D = q[0]; var m: Mesh = q[2]; var h: Dictionary = _sl_faces(m, false).intersect_segment(into * from, into * b)
+			if h.is_empty(): continue
+			var l := (into.affine_inverse() * (h.position as Vector3)).distance_to(a)
+			if l >= best: continue
+			if not _sl_tri.has(m): _sl_tri[m] = m.get_faces()
+			var f: PackedVector3Array = _sl_tri[m]; var j := int(h.face_index) * 3; best = l; front = (into.basis.transposed() * (f[j] - f[j + 2]).cross(f[j] - f[j + 1])).dot(d) < 0.0
+		if best == INF or front: return best
+		from = a + d * (best + 0.0003)
+	return INF
 ## the ship's pieces as they stand now: [into it from the world, what it fills, its mesh, it]
 static func _sl_stand() -> Array:
 	return ShipArt._skins.map(func(q: Dictionary) -> Array: var xf: Transform3D = (q.n as Node3D).global_transform * (q.at as Transform3D); return [xf.affine_inverse(), (xf * (q.m as Mesh).get_aabb()).grow(0.01), q.m, q.n])
@@ -22351,8 +22368,23 @@ func _sl_doors(gm: Game) -> void:
 			for i in 25:
 				var u: float = (i % 5 - 2) * 0.4 * q[4]; var p := Vector3(q[2].x + q[3].y * u, float(q[5]) * (0.14 + 0.18 * (i / 5)), q[2].y + q[3].x * u); var n = _sl_first(list, eye, eye + (p - eye) * 1.3)[1]
 				if n == null or not (n == q[0] or n == q[1] or (q[0] as Node).is_ancestor_of(n) or (q[1] as Node).is_ancestor_of(n)): before.push_back([p.snappedf(0.1), side, "nothing" if n == null else str((n as Node).name)])
-	check(SHIP_LOOK + "its doors as their owner drew them: a ring in the middle, which the seam between the two leaves crosses in an S; they part along it, all the way; eight sealed ones along the corridor with the same face. The airlock's keeps its own: 에어록 in red, yellow stripes at its foot, on both its sides, and it rises in one piece. Nothing stands before any of them, from either side",
-		before.is_empty() and ok and sealed == 8 and faces.size() == 2 and red > 60 and gold > 60 and foot.a >= 0.0 and is_equal_approx(y0, 2.25) and is_equal_approx(y1, 2.25 + 4.3), [out, sealed, faces.size(), red, gold, y0, y1, before.size(), before.slice(0, 6)])
+	var slits := []; var lines := 0   # (and the slots they slide into: through a gap 6 to 36 mm wide behind an open leaf's edge the void once shone, a blue thread; so too at a joint of the threshold)
+	for D: Dictionary in sh.doors: D.open = 1.0; sh._slide(D)
+	list = _sl_stand()
+	for i in 3:
+		var c := Ship.door_mid(sh.doors[i]); var inw := Ship.door_in(sh.doors[i]); var into := Vector3(inw.x, 0, inw.y); var across := Vector3(inw.y, 0, inw.x)
+		for k in 141:   # (4 mm apart, through the wall's thickness: to either side, up, down and at the corners)
+			var o := Vector3(c.x, 1.6, c.y) + into * (k - 70) * 0.004
+			for to: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(-1, -0.35), Vector2(1, -0.35), Vector2(-1, 1), Vector2(1, 1), Vector2(-1, 2.2), Vector2(1, 2.2), Vector2(0, 1), Vector2(0, -1)]:
+				lines += 1
+				if _sl_front(list, o, o + (across * to.x + Vector3.UP * to.y).normalized() * 9.0) == INF: slits.push_back([i, (o - Vector3(c.x, 0, c.y)).snappedf(0.001), to])
+		for k in 700:   # (2 mm apart, on the threshold, from before it and from behind)
+			for side: float in [-1.0, 1.0]:
+				var p := Vector3(c.x, 0, c.y) + across * 0.43 + into * (k - 350) * 0.002; lines += 1
+				if _sl_front(list, p + into * side * 0.9 + Vector3.UP * 0.7, p - into * side * 0.45 + Vector3.DOWN * 0.35) == INF: slits.push_back([i, p.snappedf(0.001), side])
+	for D: Dictionary in sh.doors: D.open = 0.0; sh._slide(D)
+	check(SHIP_LOOK + "its doors as their owner drew them: a ring in the middle, which the seam between the two leaves crosses in an S; they part along it, all the way; eight sealed ones along the corridor with the same face. The airlock's keeps its own: 에어록 in red, yellow stripes at its foot, on both its sides, and it rises in one piece. Nothing stands before any of them, from either side; past the edge of an open one you look into its slot, shut and dark, not out of the ship (%d lines)" % lines,
+		slits.is_empty() and before.is_empty() and ok and sealed == 8 and faces.size() == 2 and red > 60 and gold > 60 and foot.a >= 0.0 and is_equal_approx(y0, 2.25) and is_equal_approx(y1, 2.25 + 4.3), [out, sealed, faces.size(), red, gold, y0, y1, before.size(), before.slice(0, 6), slits.size(), slits.slice(0, 6)])
 
 ## its signs, lamps, windows, screens, rings, key, pit and hatches, whichever part is played
 func _sl_fittings(gm: Game) -> void:

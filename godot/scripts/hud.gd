@@ -235,6 +235,10 @@ func _t(ci, font: Font, text: String, x: float, y: float, fs: int, col: Color, a
 	if shadow: ci.draw_string(font, Vector2(px + 1, py + 1.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.75 * col.a))
 	ci.draw_string(font, Vector2(px, py), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col); return w
 
+## (다음 버전) stage 4's ship is gold inside, as the owner's corridor is, and so is what is said under the crosshair: aboard it a dark plate
+## lies behind that, as behind the rest of the display. Nowhere else
+func _dark(ci, g: Game, r: Rect2, a := 1.0) -> void:
+	if Store.ship(g.stage) != "": _panel(ci, r, Color(PANEL, PANEL.a * a), Color(LINE, LINE.a * a))
 func _panel(ci, r: Rect2, bg := PANEL, line := LINE) -> void:
 	ci.draw_rect(r, bg); ci.draw_rect(r, line, false, 1.0)
 
@@ -273,6 +277,7 @@ func draw(ci) -> void:
 		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]: ci.draw_line(c + d.normalized() * 2.0 * sc, c + d.normalized() * 16.0 * sc, hc, 2.0)
 	if guns.reload_t > 0.0 and toy_on: toy.reload_bar(ci, c, 1.0 - guns.reload_t / float(W.reload))
 	elif guns.reload_t > 0.0:
+		_dark(ci, g, Rect2(c.x - 63, c.y + 41, 126, 10))
 		ci.draw_rect(Rect2(c.x - 60, c.y + 44, 120, 4), Color(233 / 255.0, 228 / 255.0, 216 / 255.0, 0.15)); ci.draw_rect(Rect2(c.x - 60, c.y + 44, 120.0 * (1.0 - guns.reload_t / float(W.reload)), 4), SODIUM)
 	# the hint under the crosshair: what was said, or what to press now
 	var ht := hint_text if hint_t > 0.0 else ""
@@ -282,13 +287,14 @@ func draw(ci) -> void:
 	var hx: float = c.x + (_w(f_mono, ht, 13) * 0.5 + 10.0 if ht != "" and m.v3.up_now else 0.0)   # (3인칭, 1.95.0: to the right of the crosshair, off the hero)
 	if ht != "" and toy_on and touch: toy.line(ci, ht, s, m.v3.up_now, m._touch_rects().pad, m._touch_buttons())
 	elif ht != "" and toy_on: toy.words(ci, ht, hx, c.y + 58, 13)
-	elif ht != "": _t(ci, f_mono, ht, hx, c.y + 58, 12, SODIUM, "center")
+	elif ht != "": _dark(ci, g, Rect2(hx - _w(f_mono, ht, 12) * 0.5 - 9.0, c.y + 55, _w(f_mono, ht, 12) + 18.0, 22)); _t(ci, f_mono, ht, hx, c.y + 58, 12, SODIUM, "center")
 	# the banner a quarter of the way down; the status line over it; infection's countdown under it
 	if banner_a > 0.0 and banner_big != "":
 		var bf := int(clampf(s.x * 0.09, 40, 92)); var bc := INK; bc.a = banner_a; var sc2 := SODIUM; sc2.a = banner_a
 		if toy_on: ToyKit.text(ci, banner_big, c.x, s.y * 0.24, bf, Color(1, 1, 1, banner_a), "center", maxi(4, bf / 7), Color(ToyKit.INK, banner_a)); toy.words(ci, banner_small, c.x, s.y * 0.24 + bf * 1.15 + 6, 15, ToyKit.INK, "center", banner_a)
 		else:
 			var b2 := banner_box(s, touch and g.rm == null, top_y)
+			if banner_small != "": _dark(ci, g, Rect2(c.x - _w(f_mono, banner_small, 13) * 0.5 - 10.0, b2.x + b2.y * 1.15 + 2, _w(f_mono, banner_small, 13) + 20.0, 25), banner_a)
 			_t(ci, f_title, banner_big, c.x, b2.x, int(b2.y), bc, "center"); _t(ci, f_mono, banner_small, c.x, b2.x + b2.y * 1.15 + 6, 13, sc2, "center")
 	var stt := _status(pl, g, touch)
 	if stt != "" and toy_on:
@@ -297,7 +303,9 @@ func draw(ci) -> void:
 	elif stt != "":
 		if pl.stun_t > 0.0: _t(ci, f_title, stt, c.x, s.y * 0.23, int(clampf(s.x * 0.08, 30, 52)), Color.WHITE, "center")
 		elif g.tm != null and (pl.out or stt == "움직이지 마세요!"): _t(ci, f_title, stt, c.x, s.y * 0.36, int(clampf(s.x * 0.05, 24, 40)), ALARM if stt == "움직이지 마세요!" else INK, "center")
-		else: _t(ci, f_bold, stt, c.x, s.y * 0.23, int(clampf(s.x * 0.036, 15, 20)), Color("b9f5a8"), "center")
+		else:
+			var sf := int(clampf(s.x * 0.036, 15, 20)); var sw := _w(f_bold, stt, sf); if banner_a <= 0.0: _dark(ci, g, Rect2(c.x - sw * 0.5 - 10.0, s.y * 0.23 - 3.0, sw + 20.0, sf * 1.5 + 6.0))
+			_t(ci, f_bold, stt, c.x, s.y * 0.23, sf, Color("b9f5a8"), "center")
 	if inf or poi:
 		var what := "감염 + 중독" if (inf and poi) else ("감염됨" if inf else "중독됨"); var pulse := 1.0 + 0.06 * (0.5 + 0.5 * sin(t * PI * 2.0))
 		var msg := (what + (" · 해독약 버튼을 누르세요" if touch else " · F 키로 해독약 사용")) if g.antidotes > 0 else what + " · 해독약이 없습니다! 상자를 부수세요"
@@ -348,6 +356,7 @@ func draw(ci) -> void:
 	var mag := str(int(st.mag)); var res := "/ " + ("∞" if float(st.reserve) == INF else str(int(st.reserve)))
 	var rw := _w(f_mono, res, 18); _t(ci, f_mono, res, ax, ay - 22, 18, STEEL, "right"); _t(ci, f_mono, mag, ax - rw - 8, ay - 40, 40, ALARM if int(st.mag) <= ceili(float(W.mag) * 0.25) else INK, "right")
 	var wn: String = Toys.NAMES[guns.cur] if Store.is_toy(g.stage) else str(W.model) + " " + str(W.name) + (" · 이동 -%d%%" % roundi((1.0 - float(W.moveMul)) * 100.0) if W.get("heavy", false) else "") + (" · 과열" if (W.get("heat", false) and st.get("hot", false)) else "")
+	_dark(ci, g, Rect2(ax - _w(f_title, wn, 18) - 7.0, ay - 40 - 6 - 24, _w(f_title, wn, 18) + 14.0, 27))
 	_t(ci, f_title, wn, ax, ay - 40 - 6 - 22, 18, SODIUM, "right")
 	if not touch:
 		var x := ax; var sy := s.y - 96.0 - 18.0
@@ -741,6 +750,7 @@ func _targets(ci, c: Vector2, g: Game, pl: Player) -> void:
 		var p: Vector2 = a[0]; var dx := p.x - pl.pos.x; var dz := p.y - pl.pos.z; var rot := atan2(dx * cy - dz * sy, -dx * sy - dz * cy)
 		var tri := PackedVector2Array([Vector2(0, -96), Vector2(7, -83), Vector2(-7, -83)])
 		for i in 3: tri[i] = c + tri[i].rotated(rot)
+		if Store.ship(g.stage) != "": ci.draw_circle(c + Vector2(0, -88.0).rotated(rot), 13.0, Color(PANEL, PANEL.a * a[1]))
 		ci.draw_colored_polygon(PackedVector2Array([tri[0] + Vector2(1, 1.5), tri[1] + Vector2(1, 1.5), tri[2] + Vector2(1, 1.5)]), Color(0, 0, 0, 0.5 * a[1]))
 		ci.draw_colored_polygon(tri, Color(a[2] if a.size() > 2 else SODIUM, a[1]))
 

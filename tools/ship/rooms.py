@@ -115,7 +115,7 @@ def end(K):
     y = H - 0.27
     for x, rr, m in [(-0.62, 0.075, COPPER), (0.0, 0.1, BRASS), (0.62, 0.075, COPPER)]: pipe(K, x, y, -1.2, BAY / 2, rr, m); clamp(K, x, y, 0.6, rr, H, FRAME if m == COPPER else BRASS)
     side(K, (-W, 0, 0), (0, 0, -1), -IN, 1.24, 'store'); side(K, (W, 0, 0), (0, 0, 1), -1.24, IN, 'screen')
-    doorway(K, W, H, SLOPE, CHAM, -1.22, -1.53)
+    doorway(K, W, H, SLOPE, CHAM, -1.22, -1.53); slot(K, W, H, 4.80, 5.80, 1.18, -1.52, -1.872)
 def doorway(K, w, h, sl, ch, z0, z1, lamp=True, k=0.7, face=1.0):
     """the great frame about a door that fills the way: from the way's own octagon to its walls, z0 (near you) to z1 (the leaves); lamps up its sides"""
     f = F((0, 0, z0), (1, 0, 0), (0, 1, 0)) if face > 0 else F((0, 0, z0), (-1, 0, 0), (0, 1, 0)); t = 0.34; q = t * 0.42
@@ -126,6 +126,16 @@ def doorway(K, w, h, sl, ch, z0, z1, lamp=True, k=0.7, face=1.0):
         for s in (-1, 1): u = s * (w - t * 0.33); K.bar(f, u - 0.035, sl + 0.55, u + 0.035, h - ch - 0.35, 0.02, SEAM, 0.0, 0.008, 0.02, shed=0.8)
     for s in (-1, 1):
         for v in np.linspace(sl + 0.3, h - ch - 0.1, 6): K.bolt(f, s * (w - t * 0.80), v, 0.0, c, 0.02, 0.01)
+
+def slot(K, w, h, a, b, c, z0, z1):
+    """what a door's leaves go into, dark all round, behind the frames before and after it (z0 > z1): past the edge of an open leaf you
+    look into this, not out of the ship. Its mouth: a to either side, b high, its upper corners cut by c, a little more than the frames'"""
+    x = w + 0.5; t = h + 0.25; y = -0.1; m = (z0 + z1) / 2; d = (z0 - z1) / 2; k = 0.08
+    for f in (F((0, 0, z0), (-1, 0, 0), (0, 1, 0)), F((0, 0, z1), (1, 0, 0), (0, 1, 0))):
+        for q in [(-x, y, -a, t), (a, y, x, t), (-a, b, a, t)]: K.quad(f, *q, DARK, k=k)
+        for s in (-1, 1): K.plate(f, poly([(s * a, b - c), (s * a, b), (s * (a - c), b)][::s]), 0.0, DARK, 0.0, 0.0, k=k, side=False)
+    for s in (-1, 1): K.quad(wall((s * x, 0, m), (0, 0, s)), -d, y, d, t, DARK, k=k)
+    K.quad(under((0, t, m)), -x, -d, x, d, DARK, k=k); K.quad(flat((0, -0.05, m)), -x, -d - 0.5, x, d + 0.5, DARK, k=k)   # (its floor: under the joints of the threshold too)
 
 # ---- the airlock: its middle at the origin (the ship's -41.75, 27.25), 4.5 x 4.5 x 4.5 m, its inner door to the north (z -2.25); and the
 # corridor's south end: 1 m of it (z -3.25 to -2.25) and the wall about that door
@@ -181,6 +191,7 @@ def passage(K):
     for x, mm in [(-0.86, COPPER), (0.86, BRASS)]: pipe(K, x, H - 0.24, z1, z0, 0.075, mm)
     for i in range(6): u = -1.35 + i * 0.5; K.plate(f, poly([(u, 5.35), (u + 0.22, 5.35), (u + 0.34, 5.65), (u + 0.12, 5.65)]), 0.0016, CREAM, 0.0, 0.0, host=c, tint=0.8, side=False)
     doorway(K, PW, H, PS, PC, z1 - 0.0, z1 - 0.13)   # the hall's door
+    slot(K, PW, H, 1.78, 5.80, 0.72, z1 - 0.12, z1 - 0.452); slot(K, PW, 3.5, 1.88, 3.46, 0.30, z0 + 0.46, z0 + 0.12)   # (its own, and the control room's)
     # the control room's left door, lower: the wall over it, its frame
     q = F((0, 0, z0), (-1, 0, 0), (0, 1, 0)); cb = K.field(q, -PW, 0.0, PW, H); h = 3.5; m = 0.26; K.quad(q, -PW, 3.4, PW, H, DARK, -0.03, host=cb)
     K.plate(q, rect(-PW + 0.006, h + 0.12, PW - 0.006, H - 0.01), 0.02, GOLD, -0.03, 0.009, host=cb); K.rim(q, cham(-PW, -0.02, PW, h + m, [0, 0, 0.02, 0.02]), cham(-PW + 0.2, -0.01, PW - 0.2, h - 0.1, [0, 0, 0.3, 0.3]), 0.08, FRAME, 0.0, -0.13, 0.02, host=cb); K.bar(q, -1.2, h + m + 0.08, 1.2, h + m + 0.15, 0.05, SEAM, 0.02, 0.01, 0.03, shed=1.0)
