@@ -3,8 +3,8 @@ const GunCover := preload("res://tests/gun_cover.gd")
 ## 최종장1 ((다음 버전)) played through by a bot at the Vulcan, to see how hard it is. Not a test. Headless, in a minute or two:
 ## godot --headless --path godot res://tests/raid_bot.tscn -- --mode=easy|hard --skill=0..1 --seed=1 [--from=<wave>] [--quiet]
 ## skill: how fast the bot turns and how near the mark it holds the crosshair (1: a sure hand; 0.4: somebody new to it). It
-## looks at what is nearest to doing harm, turns onto the mark (Flak.lead) and with it as it moves, fires while it is near it, lets the barrels cool
-## and calls the Singung for the big ones. In a window, --shots=<s,s,…> --out=<folder> writes what is on the screen at those times (--nogun: without the gun,
+## looks at what is nearest to doing harm, takes a moment to see it, turns onto the mark (Flak.lead) and with it as it moves, fires while it is near it, lets the barrels cool
+## and calls the Singung for the big ones. --pace=<k> tries the waves k times as far apart. In a window, --shots=<s,s,…> --out=<folder> writes what is on the screen at those times (--nogun: without the gun,
 ## --touch: a phone's controls). --screens --out=<folder>: the board with the stage picked, its briefing, its pages of the codex, the
 ## pause and both ends, a picture of each (and what Ui.audit finds). --cover: how much of the screen the gun takes, in numbers.
 ## --movie [--secs=<s>] [--nofilm] with Godot's own --write-movie <dir>/x.png --fixed-fps 30: the opening film and so much of the fight, a picture and
@@ -22,9 +22,10 @@ func _go() -> void:
 	seed(int(args.get("seed", "1"))); R.seed = int(args.get("seed", "1")); var t0 := Time.get_ticks_msec(); main.command("start 23 intro" if args.has("movie") else "start 23"); print("built in %d ms, state %s" % [Time.get_ticks_msec() - t0, main.state])
 	var raid: AirRaid = main.world.airbase.raid; var seat := raid.seat; var pl: Player = main.player; var g: Game = main.game; var guns: Guns = main.guns; var skill := float(args.get("skill", "0.7")); raid.R.seed = 2307 + int(args.get("seed", "1"))
 	if args.has("from"): raid.wave = int(args.from)
+	if args.has("pace"): raid.pace = float(args.pace)
 	if args.has("screens"): await _screens(); get_tree().quit(); return
 	if args.has("cover"): _cover(); get_tree().quit(); return
-	const DT := 1.0 / 30.0; var last := -1; var target = null; var react := 0.0; var off := Vector2.ZERO; var was := Vector2.ZERO; var was_on = null; var rate := Vector2.ZERO; var worst := 0.0; var work := 0.0; var n := 0; var t1 := Time.get_ticks_msec(); var shots0 := 0
+	const DT := 1.0 / 30.0; var last := -1; var target = null; var react := 0.0; var notice := 0.0; var off := Vector2.ZERO; var was := Vector2.ZERO; var was_on = null; var rate := Vector2.ZERO; var worst := 0.0; var work := 0.0; var n := 0; var t1 := Time.get_ticks_msec(); var shots0 := 0
 	var film := args.has("movie"); if film: main.world.airbase.gun.root.visible = not args.has("nogun")
 	while film and not args.has("nofilm") and main.state == "cutscene": main._process(DT); await get_tree().process_frame
 	if main.state != "playing": main.cut.finish() if main.state == "cutscene" else main._go_play()
@@ -46,14 +47,16 @@ func _go() -> void:
 				var d: float = f.at.distance_to(pl.pos); if d > 1500.0: continue
 				var s: float = d * (0.45 if f.kind == "msl" else (0.6 if f.state == "dive" else (1.6 if f.heavy else (1.4 if f.kind == "man" else 1.0)))) * (0.75 if f == target else 1.0)
 				if s < b: b = s; best = f
-			if best != target: off = Vector2(R.randf_range(-1, 1), R.randf_range(-1, 1)) * lerpf(0.16, 0.05, skill); target = best
-		off *= exp(-DT * lerpf(1.6, 4.0, skill)); var fire := false
-		if target != null:
+			if best != target:   # (somebody has to see it first: longer where it is not before them)
+				off = Vector2(R.randf_range(-1, 1), R.randf_range(-1, 1)) * lerpf(0.16, 0.05, skill); target = best
+				if best != null: notice = lerpf(1.1, 0.2, skill) * (1.0 if seat.dir(pl.yaw, pl.pitch).angle_to((best.at - seat.eye()).normalized()) > 0.7 else 0.4)
+		off *= exp(-DT * lerpf(1.6, 4.0, skill)); var fire := false; notice -= DT
+		if target != null and notice <= 0.0:
 			var to: Vector3 = seat.lead if seat.lead_on == target else target.at; var d := (to - seat.eye()).normalized(); var at := Vector2(atan2(-d.x, -d.z), asin(clampf(d.y, -1, 1)))
 			if was_on == target: rate = rate.lerp(Vector2(wrapf(at.x - was.x, -PI, PI), at.y - was.y) / DT, 0.2)
 			else: rate = Vector2.ZERO
-			was = at; was_on = target; var ahead := rate.limit_length(1.2) * 0.2 * minf(1.0, skill + 0.15); var wy := at.x + off.x + ahead.x; var wp := at.y + off.y + ahead.y; var sp := lerpf(1.6, 4.2, skill) * DT
-			pl.yaw += clampf(wrapf(wy - pl.yaw, -PI, PI) * lerpf(0.12, 0.3, skill), -sp, sp); pl.pitch += clampf((wp - pl.pitch) * lerpf(0.12, 0.3, skill), -sp, sp)
+			was = at; was_on = target; var hand := lerpf(0.12, 0.3, skill); var ahead := rate.limit_length(1.2) * ((1.0 - hand) / hand * DT) * minf(1.0, skill + 0.15); var wy := at.x + off.x + ahead.x; var wp := at.y + off.y + ahead.y; var sp := lerpf(1.6, 4.2, skill) * DT
+			pl.yaw += clampf(wrapf(wy - pl.yaw, -PI, PI) * hand, -sp, sp); pl.pitch += clampf((wp - pl.pitch) * hand, -sp, sp)   # (a hand that comes after the mark, and leads it by most of what it is behind)
 			fire = seat.lead_on != null and seat.near() < lerpf(0.05, 0.03, skill) and seat.heat < 0.9 and target.at.distance_to(pl.pos) < 1300.0
 			if (target.heavy or raid.pointed() != null) and raid.can_call(): raid.call_crew()
 		guns.trigger = fire; guns.ads_held = args.has("zoom"); var q := Time.get_ticks_usec(); main._process(DT) if film else main.tick(DT); var ms := (Time.get_ticks_usec() - q) / 1000.0; worst = maxf(worst, ms); work += ms; n += 1

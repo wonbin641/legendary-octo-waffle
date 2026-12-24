@@ -807,6 +807,7 @@ func to_menu(screen := "menu") -> void:
 	game.return_rentals(); Store.money_lock = null; Store.ivory_lock = null; Store.own_lock = null
 	if Store.align(): Store.persist(); apply_settings()   # (a mode the account brought while a stage was on: its progress now, 1.70.0)
 	enemies.clear(); proj.clear(); loot.clear(); fx.clear(); player.jet_end()
+	if world.airbase != null: world.airbase.raid.clear()   # (최종장1: nothing left hanging in the sky behind the menu, (다음 버전))
 	if world.prints != null: world.prints.reset(world.prints.on)   # (the stage's boot prints gone with it, 1.85.0)
 	# the 초기화면 before the crane in the yard of stage 1 (1.75.0): the world built again where a stage played since has left another
 	if screen == "title" and world.built != 1: world.build_stage(1)
