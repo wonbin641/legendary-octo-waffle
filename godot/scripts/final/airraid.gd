@@ -14,14 +14,15 @@ const KINDS := {
 	"an2": {"name": "AN-2", "hp": 150, "r": 5.6, "v": 47.0, "from": 1250.0, "guard": 0.0, "pay": 9000, "big": 3.2, "heavy": true},
 	"s9": {"name": "샛별-9", "hp": 110, "r": 5.0, "v": 78.0, "from": 1650.0, "guard": 0.0, "pay": 12000, "big": 3.0, "heavy": true},
 	"s4": {"name": "샛별-4", "hp": 170, "r": 8.5, "v": 95.0, "from": 1900.0, "guard": 0.0, "pay": 30000, "big": 5.0, "heavy": true},
-	"msl": {"name": "공대지 미사일", "hp": 1, "r": 1.7, "v": 150.0, "guard": 6.0, "dmg": 220.0, "asset": 45.0, "pay": 400, "big": 1.0},
+	"msl": {"name": "공대지 미사일", "hp": 1, "r": 1.7, "v": 130.0, "guard": 6.0, "dmg": 220.0, "asset": 45.0, "pay": 400, "big": 1.0},
 	"man": {"name": "낙하산병", "hp": 1, "r": 1.5, "v": 5.4, "guard": 7.0, "asset": 45.0, "pay": 500, "big": 0.0}}
 ## each wave: its name, what is said of it, and who comes: [when (s), what, how many, how far apart (s), from where (degrees round from
-## the sea, + to the right), how widely spread]. The drones, planes and 샛별 of all five are a hundred
+## the sea, + to the right), how widely spread]. The drones, planes and 샛별 of all five are a hundred. (The third in small parties, its AN-2s
+## sent the four seconds before their time that they take to come within reach: in a few big ones a good hand had nobody there for 28 of its 64 s)
 const WAVES := [
 	{"name": "1파 · 자폭 드론", "sub": "바다 쪽에서 낮게 들어옵니다 · 노란 표시를 겨누면 맞습니다", "list": [[0.0, "dart", 3, 1.8, 0.0, 40.0], [10.0, "dart", 3, 1.5, -40.0, 24.0], [19.0, "cross", 3, 1.8, 28.0, 30.0], [28.0, "dart", 4, 1.2, 0.0, 90.0], [38.0, "cross", 3, 1.1, -20.0, 60.0]]},
 	{"name": "2파 · 폭탄 투하 드론", "sub": "건물 위에 떠서 폭탄을 떨굽니다", "list": [[0.0, "hexa", 3, 2.0, 0.0, 70.0], [8.0, "dart", 3, 1.4, 35.0, 30.0], [18.0, "hexa", 3, 1.8, -45.0, 40.0], [24.0, "cross", 4, 1.2, 10.0, 60.0], [36.0, "hexa", 2, 1.2, 70.0, 20.0], [40.0, "dart", 4, 1.0, -30.0, 70.0]]},
-	{"name": "3파 · AN-2 강하", "sub": "낙하산병을 두 명씩 떨굽니다 · 큰 표적은 신궁에 맡길 수 있습니다", "list": [[0.0, "an2", 1, 0.0, 0.0, 0.0], [14.0, "dart", 3, 1.4, 20.0, 50.0], [22.0, "an2", 1, 0.0, 0.0, 0.0], [32.0, "cross", 3, 1.2, -50.0, 40.0], [44.0, "an2", 1, 0.0, 0.0, 0.0], [50.0, "dart", 4, 1.1, 0.0, 100.0]]},
+	{"name": "3파 · AN-2 강하", "sub": "낙하산병을 두 명씩 떨굽니다 · 큰 표적은 신궁에 맡길 수 있습니다", "list": [[0.0, "an2", 1, 0.0, 0.0, 0.0], [7.0, "dart", 2, 1.6, 20.0, 40.0], [14.0, "cross", 2, 1.4, -50.0, 30.0], [18.0, "an2", 1, 0.0, 0.0, 0.0], [28.0, "dart", 2, 1.6, -15.0, 60.0], [35.0, "cross", 1, 0.0, 45.0, 0.0], [36.4, "dart", 1, 0.0, 25.0, 0.0], [39.0, "an2", 1, 0.0, 0.0, 0.0], [50.0, "dart", 2, 2.4, 0.0, 90.0]]},
 	{"name": "4파 · 샛별-9", "sub": "공대지 미사일을 여덟 발씩 달고 있습니다 · 미사일도 쏘아 떨어뜨릴 수 있습니다", "list": [[0.0, "s9", 1, 0.0, -25.0, 0.0], [6.0, "dart", 4, 1.3, 10.0, 60.0], [20.0, "s9", 1, 0.0, 40.0, 0.0], [26.0, "hexa", 3, 1.6, -20.0, 60.0], [40.0, "cross", 4, 1.0, 50.0, 40.0], [52.0, "dart", 4, 1.0, -10.0, 110.0]]},
 	{"name": "5파 · 총공세", "sub": "높이 뜬 샛별-4가 공격을 이끕니다 · 신궁과 함께 떨어뜨리세요", "list": [[0.0, "s4", 1, 0.0, 15.0, 0.0], [7.0, "dart", 5, 1.2, 0.0, 80.0], [18.0, "an2", 1, 0.0, 0.0, 0.0], [22.0, "cross", 5, 1.0, -40.0, 60.0], [34.0, "hexa", 4, 1.2, 20.0, 90.0], [42.0, "dart", 6, 0.9, 0.0, 120.0], [54.0, "s9", 1, 0.0, -30.0, 0.0], [60.0, "cross", 6, 0.8, 30.0, 90.0], [72.0, "dart", 6, 0.7, 0.0, 140.0]]}]
 const MEN := 6; const STRAFE := 18.0      # the men aboard each AN-2; what one round of its side guns costs you
@@ -30,6 +31,7 @@ const RICH := 0.6        # how full the explosions of what gets through are (Air
 const HELP := 0.034      # how near its mark (radians) the gun finds the rest of the way itself, where it helps
 const REST := 5.0; const CREW_T := 15.0; const CREW_DMG := 45.0; const GUARD := 100.0
 const WIND := Vector3(1.6, 0.0, 1.1)
+const ROUND_S9 := 1400.0      # how far out the 샛별-9 goes to turn for its next run (out of the gun's reach for seven seconds or so)
 const ROUND := 760.0      # how far out the 샛별-4 goes round: with its height just inside the gun's reach, the Singung's an easy one
 
 class Flyer:
@@ -276,8 +278,8 @@ func _s9(f: Flyer, dt: float) -> void:
 	f.vel = Vector3(sin(head), clampf((f.alt - f.at.y) * 0.03, -0.12, 0.12), cos(head)) * v; f.at += f.vel * dt; f.roll = lerpf(f.roll, turn * 2.4, 1.0 - exp(-dt * 1.4)); f.b = facing(f.vel, -f.roll)
 	if f.state == "run":
 		if flat < 1080.0 and flat > 640.0 and absf(d) < 0.45: f.burst -= dt; if f.burst <= 0.0 and f.n > 0: f.burst = 2.0; _loose(f)
-		if flat < 640.0: f.go("out"); f.goal_at = (Vector3(f.at.x, 0, f.at.z).normalized().rotated(Vector3.UP, f.side * R.randf_range(0.7, 1.3)) * 1750.0) + Vector3(0, f.alt, 0)
-	elif flat < 320.0 or f.at.length() > 1700.0:
+		if flat < 640.0: f.go("out"); f.goal_at = (Vector3(f.at.x, 0, f.at.z).normalized().rotated(Vector3.UP, f.side * R.randf_range(0.7, 1.3)) * ROUND_S9) + Vector3(0, f.alt, 0)
+	elif flat < 320.0 or f.at.length() > ROUND_S9 - 50.0:
 		if f.n > 0: f.go("run"); f.goal_at = Vector3(0, f.alt, 0); f.burst = 0.0
 		elif f.state != "leave": f.go("leave"); f.goal_at = f.at.normalized() * 6000.0; f.goal_at.y = f.alt
 		elif f.at.length() > 2400.0: f.live = false; f.gone = true; passed += 1; _put_back(f); game.say_red("샛별-9가 빠져나갔습니다"); return

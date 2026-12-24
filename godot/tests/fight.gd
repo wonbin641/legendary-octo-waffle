@@ -37,7 +37,8 @@ extends Node
 # nothing there counts but the giant himself, whom this bot, with one rifle and no notion of getting out of his way, does not
 # bring down: that it wounds him, wakes him, hears him roar and is hurt by him is what is asked. 최종장1 (23, (다음 버전)) is fought from
 # a seat, by a piece of its own (_seat_fight): over nine seeds (7023 to 7031) the bot, whose hand is surer than anybody's, brought
-# down 52 to 55 of the 58 to 65 sent in its three minutes, and the base was not touched till it took its hands off: 25 at least
+# down 53 to 56 of the 58 to 65 sent in its three minutes, and the base was not touched till it took its hands off: 25 at least; and somebody was in the gun's reach for 71 to
+# 85% of every wave: two thirds at least
 const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 21: 5, 22: 0, 3: 3, 7: 4, 8: 6, 4: 2, 14: 7, 9: 1, 10: 7, 16: 4, 17: 4, 19: 3, 20: 3, 23: 25}
 const MOMENTS := {2: ["infected", "antidote"], 21: ["infected", "antidote"], 22: ["card", "roar", "wound", "herd"], 3: ["cage"], 7: ["stampede"], 8: ["cage"], 14: ["card", "wind", "go", "charge heard"]}
 const SECONDS := {8: 200.0}   # 3-2 lets its animals out one at a time, the first ones tame: it takes longer to be bitten
@@ -1203,7 +1204,8 @@ func _giant_film() -> void:
 ## 최종장1 ((다음 버전)), from the 메인메뉴 as a player comes to it: what is its own read in behind its window, its film (the press that sent
 ## you out does not end it, a key later does), and you are at the grips of the Vulcan. Then the fight, through the game's own mouse and
 ## keys: the crosshair laid on the yellow mark of whoever is nearest, the left button held while it is there and let go as the barrels
-## heat, R for a fresh belt, F for the Singung as soon as its two can. Three minutes and more of it, in 하드모드: the first two waves and the third with its AN-2s
+## heat, R for a fresh belt, F for the Singung as soon as its two can. Three minutes and more of it, in 하드모드: the first two waves and the third with its AN-2s.
+## Of each wave it sees to the end it counts how long nobody is in the gun's reach (a hand surer than anybody's: whoever is slower has less of it to wait through)
 func _seat_fight() -> void:
 	Store.set_mode("hard"); seed(7023 + off); Store.save.cleared = []; Store.fix_save(); main.to_menu(); var ui = main.ui; ui.show_screen("menu"); ui.sel = 23; ui.refresh_menu(); ui.start_now(23); var way := [ui.cur, main.state]; var n := 0
 	while main.state != "cutscene" and n < 6000: n += 1; await get_tree().process_frame
@@ -1211,10 +1213,11 @@ func _seat_fight() -> void:
 	for i in 100: main._cut_step(DT)
 	_tap(KEY_SPACE); way.push_back(main.state); main.look_mode = "drag"; main.guns.look_mode = "drag"      # (no window to lock the mouse in)
 	var pl = main.player; var g = main.game; var raid: AirRaid = main.world.airbase.raid; var seat: Flak = pl.seat; way.append_array([seat != null, main.guns.none, raid.guard]); raid.R.seed = 2307 + off; main.tick(DT)
-	var ticks := 0; var shots := 0; var called := 0; var belts := 0; var hot := false; var err := 0.0; var err_n := 0; var shot_down := 0
+	var ticks := 0; var shots := 0; var called := 0; var belts := 0; var hot := false; var err := 0.0; var err_n := 0; var shot_down := 0; var calm := {}
 	for i in int(190.0 / DT):
 		if g.ended or main.state != "playing": break
-		ticks += 1; var best = null; var near := 1e9
+		ticks += 1; var best = null; var near := 1e9; if not calm.has(raid.wave): calm[raid.wave] = [0, 0]
+		calm[raid.wave][1] += 1; calm[raid.wave][0] += int(not raid.list.any(func(f) -> bool: return f.live and f.at.distance_to(pl.pos) < Flak.V * Flak.LIFE * 0.97))
 		for f in raid.list:
 			if f.live and f.at.distance_to(pl.pos) * (0.5 if f.kind == "msl" or f.state == "dive" else 1.0) < near: near = f.at.distance_to(pl.pos) * (0.5 if f.kind == "msl" or f.state == "dive" else 1.0); best = f
 		if best != null:
@@ -1224,14 +1227,14 @@ func _seat_fight() -> void:
 		if seat.belt < 60 and seat.reload_t <= 0.0: _tap(KEY_R); belts += int(seat.reload_t > 0.0)
 		if raid.can_call(): _tap(KEY_F); called += int(raid.crew_on != null)
 		var had: int = seat.belt; main.tick(DT); shots += maxi(0, had - seat.belt)
-	_fire(false); shot_down = g.kills; var wave: int = raid.wave; var down: int = main.guns.hits; var held := [raid.guard, pl.hp]
+	_fire(false); shot_down = g.kills; var wave: int = raid.wave; var down: int = main.guns.hits; var held := [raid.guard, pl.hp]; var idle := calm.keys().filter(func(k: int) -> bool: return k < wave).map(func(k: int) -> float: return snappedf(float(calm[k][0]) / calm[k][1], 0.01))
 	for i in int(40.0 / DT):      # (and then its hands in its lap)
 		if g.ended or main.state != "playing" or (raid.guard < held[0] and pl.hp < held[1]): break
 		main.tick(DT)
 	var there: bool = Vector2(pl.pos.x, pl.pos.z).length() < 1.2; var state: String = main.state
-	print("   stage 최종장1: %.0f s, shots %d, hits %d, kills %d of %d sent, wave %d, the base %.0f, health %.0f, belts %d, the Singung %d times, off the mark by %.3f rad; then nobody firing: the base %.0f, health %.0f" % [ticks * DT, main.guns.shots, down, shot_down, raid.sent, wave + 1, held[0], held[1], belts, called, err / maxi(1, err_n), raid.guard, pl.hp])
-	check("stage 최종장1 from the 메인메뉴: its own files read in behind their window, its film, the press that sent you out leaving it on and a key ending it, and you are at the grips of the Vulcan; there the bot lays the crosshair on the yellow mark, fires, changes the belt, calls the Singung and brings down %d at least with the game's own mouse and keys; with its hands in its lap the base is hurt within forty seconds; and it has not left its seat, which goes round with the gun" % MIN_KILLS[23],
-		way == ["getting", "menu", "cutscene", "final", true, "cutscene", "playing", true, true, 100.0] and shots > 400 and down > 0 and shot_down >= int(MIN_KILLS[23]) and called > 0 and belts > 0 and raid.guard < held[0] and there and wave >= 2, [way, shots, down, shot_down, called, belts, held, raid.guard, pl.hp, there, wave, state])
+	print("   stage 최종장1: %.0f s, shots %d, hits %d, kills %d of %d sent, wave %d, the base %.0f, health %.0f, belts %d, the Singung %d times, off the mark by %.3f rad, nobody in reach %s of each wave; then nobody firing: the base %.0f, health %.0f" % [ticks * DT, main.guns.shots, down, shot_down, raid.sent, wave + 1, held[0], held[1], belts, called, err / maxi(1, err_n), str(idle), raid.guard, pl.hp])
+	check("stage 최종장1 from the 메인메뉴: its own files read in behind their window, its film, the press that sent you out leaving it on and a key ending it, and you are at the grips of the Vulcan; there the bot lays the crosshair on the yellow mark, fires, changes the belt, calls the Singung and brings down %d at least with the game's own mouse and keys, somebody in the gun's reach for two thirds of every wave at least; with its hands in its lap the base is hurt within forty seconds; and it has not left its seat, which goes round with the gun" % MIN_KILLS[23],
+		way == ["getting", "menu", "cutscene", "final", true, "cutscene", "playing", true, true, 100.0] and shots > 400 and down > 0 and shot_down >= int(MIN_KILLS[23]) and called > 0 and belts > 0 and raid.guard < held[0] and there and wave >= 2 and idle.size() == wave and idle.all(func(q: float) -> bool: return q <= 0.34), [way, shots, down, shot_down, called, belts, held, raid.guard, pl.hp, there, wave, state, idle])
 	main.to_menu(); var sky: int = raid.list.size(); var loud: bool = Snd._loops.keys().any(func(k: String) -> bool: return k.begins_with("f1_") and Snd._loops[k] != null and Snd._loops[k].playing); var left_: String = main.state
 	main.command("start 1")
 	for i in 30: main.tick(DT)

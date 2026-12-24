@@ -8,7 +8,7 @@ const GunCover := preload("res://tests/gun_cover.gd")
 ## --touch: a phone's controls). --screens --out=<folder>: the board with the stage picked, its briefing, its pages of the codex, the
 ## pause and both ends, a picture of each (and what Ui.audit finds). --cover: how much of the screen the gun takes, in numbers.
 ## --movie [--secs=<s>] [--since=<s>] [--nofilm] with Godot's own --write-movie <dir>/x.png --fixed-fps 30: the opening film and so much of the fight, a picture and
-## its sound for every frame (--since: only from then on; the picture it begins with is told). --gfx=high: at that picture quality. --late=<m>: it leaves the big ones alone till they are so near. Printed: every wave's end, and how it came out.
+## its sound for every frame (--since: only from then on; the picture it begins with is told). --gfx=high: at that picture quality. --late=<m>: it leaves the big ones alone till they are so near. Printed: every wave's end, for how much of each nobody was in the gun's reach, and how it came out.
 var args := {}; var main; var R := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -27,7 +27,7 @@ func _go() -> void:
 	if args.has("screens"): await _screens(); get_tree().quit(); return
 	if args.has("cover"): _cover(); get_tree().quit(); return
 	const DT := 1.0 / 30.0; var last := -1; var target = null; var react := 0.0; var notice := 0.0; var off := Vector2.ZERO; var was := Vector2.ZERO; var was_on = null; var rate := Vector2.ZERO; var worst := 0.0; var work := 0.0; var n := 0; var t1 := Time.get_ticks_msec(); var shots0 := 0
-	var film := args.has("movie"); var told := 0; var late := float(args.get("late", "1900")); var since := float(args.get("since", "0")); if film: main.world.airbase.gun.root.visible = not args.has("nogun")
+	var idle := {}; var gap := 0.0; var film := args.has("movie"); var told := 0; var late := float(args.get("late", "1900")); var since := float(args.get("since", "0")); if film: main.world.airbase.gun.root.visible = not args.has("nogun")
 	while film and not args.has("nofilm") and main.state == "cutscene": main._process(DT); await get_tree().process_frame
 	if main.state != "playing": main.cut.finish() if main.state == "cutscene" else main._go_play()
 	var shots: Array = str(args.get("shots", "")).split(",", false); if args.has("touch"): main.touch_ui.visible = true
@@ -62,9 +62,16 @@ func _go() -> void:
 			if (target.heavy or raid.pointed() != null) and raid.can_call() and raid.pointed().at.distance_to(pl.pos) < late: raid.call_crew()
 		guns.trigger = fire; guns.ads_held = args.has("zoom"); var q := Time.get_ticks_usec(); main._process(DT) if film else main.tick(DT); var ms := (Time.get_ticks_usec() - q) / 1000.0; worst = maxf(worst, ms); work += ms; n += 1
 		if not film: main.hudd.update(DT)      # (what the screen says goes by its own clock)
+		# with nothing to shoot at (all of it out of the gun's reach, or nobody there): how long, and the longest without a break, by the wave
+		if not idle.has(raid.wave): idle[raid.wave] = [0.0, 0.0, 0.0, 0.0, 0.0]; gap = 0.0
+		var Q: Array = idle[raid.wave]; Q[2] += DT; gap = 0.0 if raid.list.any(func(f) -> bool: return f.live and f.at.distance_to(pl.pos) < Flak.V * Flak.LIFE * 0.97) else gap + DT
+		if gap > 0.0:
+			Q[0] += DT; if gap > Q[1]: Q[1] = gap; Q[4] = Q[2] - gap
+		if not raid.list.any(func(f) -> bool: return f.live): Q[3] += DT
 		if film and g.kills != told: told = g.kills; print("at %.1f s kill %d: %s, %d men out" % [g.stats.time, told, str(raid.downed), raid.list.filter(func(f) -> bool: return f.kind == "man").size()])
 		if film and since > 0.0 and g.stats.time >= since: since = 0.0; print("from picture %d" % Engine.get_process_frames())
 		if (film and since <= 0.0) or n % 400 == 0: await get_tree().process_frame
+	print("IDLE by the wave (nothing in reach s of s, the longest and when in the wave; nobody at all): " + ", ".join(idle.keys().map(func(k) -> String: return "%d: %.0f of %.0f, %.0f at %.0f; %.0f" % [k, idle[k][0], idle[k][2], idle[k][1], idle[k][4], idle[k][3]])))
 	print("END %s mode %s skill %.2f: %.0f s, wave %d, kills %d/%d, passed %d, guard %.0f, hp %.0f, earned %d, shots %d hits %d | downed %s | %.2f ms a tick, %.1f worst" % [g.result if g.result != "" else "(still on)", mode, skill, g.stats.time, raid.wave, g.kills, g.goal, raid.passed, raid.guard, pl.hp, g.stats.earned, guns.shots, guns.hits, str(raid.downed), work / maxi(1, n), worst])
 	get_tree().quit()
 
