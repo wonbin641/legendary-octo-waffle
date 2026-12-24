@@ -87,6 +87,7 @@ func how() -> String: return str(game.turret_how.call()) if game.turret_how.is_v
 ## asked for: set up where you look, if it may be now
 func press() -> bool:
 	if game.ended or you.hp <= 0.0 or you.out or you.held or you.chute or you.stun_t > 0.0 or you.toss_on or en.animals.m != null: return false
+	if game.guns.post != null: game.say_hint("기관총을 놓고 세우세요", 1.2); return false   # (2-N, at one of its guns)
 	if body != null: game.say_hint("거대 룬 포탑 · %d초 남음" % ceili(left), 1.0); return false
 	if gauge < full(): game.say_hint("거대 룬 포탑 · 게이지 %d%%" % pct(), 1.0); Snd.play("empty", 0.5); return false
 	_build(); return true

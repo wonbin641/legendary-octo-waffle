@@ -97,6 +97,13 @@ static func mat() -> ShaderMaterial:
 		var sh := Shader.new(); sh.code = SOLID % ["", Gfx.ALBEDO_GLSL]
 		_mat = ShaderMaterial.new(); _mat.shader = sh; _mat.set_shader_parameter("noise_tex", RaceArt.noise_tex())
 	return _mat
+## the same for what moves (2-N's gates, (다음 버전)): its patterns are its own, not the place's, so they go with it
+static var _own: ShaderMaterial = null
+static func own_mat() -> ShaderMaterial:
+	if _own == null:
+		var sh := Shader.new(); sh.code = (SOLID % ["", Gfx.ALBEDO_GLSL]).replace("wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);", "wp = VERTEX; wn = NORMAL;")
+		_own = ShaderMaterial.new(); _own.shader = sh; _own.set_shader_parameter("noise_tex", RaceArt.noise_tex())
+	return _own
 
 ## the earth of the field (north of the wall, z below 0): tan and trampled, wheel ruts, dry grass in patches, stones, dark and
 ## damp along the wall's foot, and the blood that soaks into it where they fall (soak: one for each place they heap up at);

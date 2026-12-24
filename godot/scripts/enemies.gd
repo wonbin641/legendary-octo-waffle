@@ -34,8 +34,8 @@ const SKIN := ["c99a7a", "a8775a", "e0b895", "7d5a44"]
 const KEEP_PAD := 0.14
 const NEAR9 := [-1025, -1024, -1023, -1, 0, 1, 1023, 1024, 1025]   # a 10 m square's key and its eight neighbours'
 const FAR_SHOT := {"deagle": "far_deagle", "smg": "far_smg", "rifle": "far_rifle", "lmg": "far_rifle", "shotgun": "far_shotgun", "sniper": "far_sniper"}
-const ACT_R := {1: 55.0, 6: 55.0, 5: 55.0, 2: 45.0, 3: 95.0, 8: 95.0, 7: 95.0, 4: 55.0, 10: 75.0, 21: 60.0, 22: 60.0}   # (21: stage 2-1's, once over the wall: 1.102.0)
-const VIS_R := {1: 85.0, 6: 85.0, 5: 85.0, 2: 72.0, 3: 165.0, 8: 165.0, 7: 150.0, 4: 90.0, 10: 140.0, 21: 175.0, 22: 130.0}
+const ACT_R := {1: 55.0, 6: 55.0, 5: 55.0, 2: 45.0, 3: 95.0, 8: 95.0, 7: 95.0, 4: 55.0, 10: 75.0, 21: 60.0, 22: 60.0, 23: 60.0}   # (21: stage 2-1's, once over the wall: 1.102.0)
+const VIS_R := {1: 85.0, 6: 85.0, 5: 85.0, 2: 72.0, 3: 165.0, 8: 165.0, 7: 150.0, 4: 90.0, 10: 140.0, 21: 175.0, 22: 130.0, 23: 175.0}
 
 class Foe:
 	var type := "thug"; var T: Dictionary; var K: Dictionary; var kit := "pistol"
@@ -373,6 +373,7 @@ func noise(at: Vector3, r: float) -> void:
 		if e.animal: animals.hear(e, d)
 		else: alarm(e)
 
+var sure := false   # (a round of 2-N's heavy guns: a zombie it fells does not get up again, (다음 버전))
 func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet := false) -> bool:
 	if not e.alive: return false
 	if e.big != null: return e.big.hurt(dmg, _at, dir, weak, quiet)   # (stage 2-2's giant, 1.102.0)
@@ -429,7 +430,7 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 			if Vector2(o.pos.x - e.pos.x, o.pos.z - e.pos.z).length() < 18.0: alarm(o)
 	if e.hp <= 0.0:
 		if weak and e.zb != null: _behead(e, dir); return true
-		if e.type == "zombie" and not (horde != null and e.revived) and not (e.herd != null and e.herd.held()): _down(e, dir); return false   # (stage 2-1's get up again but once; one in the giant's hand does not: 1.102.0)
+		if e.type == "zombie" and not sure and not (horde != null and e.revived) and not (e.herd != null and e.herd.held()): _down(e, dir); return false   # (stage 2-1's get up again but once; one in the giant's hand does not: 1.102.0)
 		kill(e, weak, dir); return true
 	if e.mob != null: horde.on_hit(e, dmg, dir)
 	return false

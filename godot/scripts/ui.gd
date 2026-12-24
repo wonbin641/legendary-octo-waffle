@@ -5,7 +5,7 @@ extends Control
 
 const NIGHT := Color("0d1220"); const INK := Color("ece6d8"); const STEEL := Color("8f9bb0"); const SODIUM := Color("f2a33a")
 const ALARM := Color("ff5260"); const VITAL := Color("5ed6b0"); const LINE := Color(0.56, 0.61, 0.69, 0.35)
-const NOTE := {22: "폭풍 속의 폐허 도시 · 좀비 수백 마리가 한 덩어리로 뭉친 16 m 거인 · 주변 좀비를 움켜쥐어 먹고 체력을 회복 · 온몸의 머리가 함께 울부짖으면 벽이나 차 바로 뒤로 · 빨간 상처를 맞혀 무릎 꿇리기 · 체력 1,000에 감염과 중독까지 · 해독약은 쓰러뜨린 좀비에게서", 21: "벌판과 5 m 방벽 · 좀비 200마리가 네 번에 나눠 몰려와 서로를 밟고 쌓아 올라옴 · 벽 위 난간과 튀어나온 초소 두 곳에서 막기 · 벽 안에 15마리가 들어오면 패배 · 50마리를 잡을 때마다 탄약 보급 · 체력 없이 감염과 중독만 · 벽 위 상자에 해독약", 1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵니다", 6: "오토바이 헬멧 쓴 조직원 100명 · 헬멧은 헤드샷 한 번에 벗겨짐", 5: "단검 20 · 빨간 광선검 10 · 쌍광선검 · 야구방망이 · 자폭맨 · 저격 · 보스는 기관총 · 오른쪽 아래 구석에서 시작",
+const NOTE := {23: "해 질 녘의 방벽 · 좀비가 웨이브마다 더 많이, 더 질기고 빠르게 끝없이 몰려옴 · 고정 기관총 포대 6곳과 엎드려서 쏘는 진지 3곳 · 관문 셋이 부서지면 마당으로 들어옴 · 벽 안에 살아 있는 좀비가 30마리면 끝 · 웨이브를 막을 때마다 번 돈을 챙기고 탄약·해독약 보급과 수리 · 가장 많이 막은 웨이브가 기록", 22: "폭풍 속의 폐허 도시 · 좀비 수백 마리가 한 덩어리로 뭉친 16 m 거인 · 주변 좀비를 움켜쥐어 먹고 체력을 회복 · 온몸의 머리가 함께 울부짖으면 벽이나 차 바로 뒤로 · 빨간 상처를 맞혀 무릎 꿇리기 · 체력 1,000에 감염과 중독까지 · 해독약은 쓰러뜨린 좀비에게서", 21: "벌판과 5 m 방벽 · 좀비 200마리가 네 번에 나눠 몰려와 서로를 밟고 쌓아 올라옴 · 벽 위 난간과 튀어나온 초소 두 곳에서 막기 · 벽 안에 15마리가 들어오면 패배 · 50마리를 잡을 때마다 탄약 보급 · 체력 없이 감염과 중독만 · 벽 위 상자에 해독약", 1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵니다", 6: "오토바이 헬멧 쓴 조직원 100명 · 헬멧은 헤드샷 한 번에 벗겨짐", 5: "단검 20 · 빨간 광선검 10 · 쌍광선검 · 야구방망이 · 자폭맨 · 저격 · 보스는 기관총 · 오른쪽 아래 구석에서 시작",
 	2: "불타는 오두막 마을 · 좀비 100마리 · 체력 없이 감염과 중독만 · 해독약 상자는 오두막 안에만", 7: "넓은 사파리 · 5분 뒤 동물 93마리가 가운데 감시탑으로 습격 · 탑 체력 10,000", 8: "우리를 하나씩 · 앞 우리 동물을 다 잡아야 원숭이 박사가 다음 우리를 엶 · 모든 우리 방탄유리",
 	9: "아이 방 전체가 싸움터 · 장난감 100개 · 플라스틱 군인, 액션 피규어, 태엽·RC 유닛, 조립 블록 피규어",
 	17: "부엌 전체가 싸움터 · 장난감 100개 · 가스레인지 불판, 냉장고 꼭대기, 아일랜드 식탁 밑 굴, 싱크대 · 바닥을 도는 로봇 청소기 · 토스터 발사대",
@@ -29,11 +29,11 @@ const NOTE := {22: "폭풍 속의 폐허 도시 · 좀비 수백 마리가 한 �
 # of 5-3, under 4-3 in its column (no track between them): still five rows, 6-A and 6-B where they were. 1.92.0: the yard gone,
 # 5-2 (the bathroom) and 5-3 (the living room) under 5-1 in its column, as 5-1 to 5-3 were in 1.89.0: still five rows, 6-A
 # under 5-3 and 6-B to its left where they were; under 4-3 empty again. 1.102.0: 2-1 (the wall) under 2, in the one column
-# that had no row under its first)
+# that had no row under its first; 2-2 under 2-1; 2-N under 2-2, its track from 2-1 (which opens it) down the gap beside 2-2: track_way, (다음 버전))
 const NODE_AT := {1: [0, 0], 2: [1, 0], 3: [2, 0], 4: [3, 0], 9: [4, 0], 10: [5, 0],
-	6: [0, 1], 5: [0, 2], 21: [1, 1], 22: [1, 2], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 19: [4, 2], 20: [4, 3], 11: [5, 2], 12: [5, 3], 13: [4, 4], 16: [3, 4]}
-const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [2, 21], [21, 22], [3, 7], [7, 8], [4, 14], [14, 15], [9, 17], [17, 19], [19, 20], [10, 11], [11, 12], [11, 13], [13, 16]]
-const BUILT := [1, 6, 5, 2, 21, 22, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 13, 16]   # stages the Godot version can play so far
+	6: [0, 1], 5: [0, 2], 21: [1, 1], 22: [1, 2], 23: [1, 3], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 19: [4, 2], 20: [4, 3], 11: [5, 2], 12: [5, 3], 13: [4, 4], 16: [3, 4]}
+const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [2, 21], [21, 22], [21, 23], [3, 7], [7, 8], [4, 14], [14, 15], [9, 17], [17, 19], [19, 20], [10, 11], [11, 12], [11, 13], [13, 16]]
+const BUILT := [1, 6, 5, 2, 21, 22, 23, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 13, 16]   # stages the Godot version can play so far
 static var _rows := 0
 ## the board's rows: as many as NODE_AT uses (four since 1.87.0, five since 1.89.0)
 static func board_rows() -> int:
@@ -995,6 +995,12 @@ static func track_pts(A: Vector2, B: Vector2) -> PackedVector2Array:
 	if absf(A.x - B.x) < 0.5 or absf(A.y - B.y) < 0.5: return PackedVector2Array([A, B])
 	var mx := roundf((A.x + B.x) / 2.0)
 	return PackedVector2Array([A, Vector2(mx, A.y), Vector2(mx, B.y), B])
+## ...and a track's as it is drawn: the same, but where another stage stands between its two in their column (2-1 to 2-N, past 2-2;
+## (다음 버전)) out to the gap at the column's right, down it and back, for the same reason
+func track_way(a: int, b: int) -> PackedVector2Array:
+	var A := _node_pos(a); var B := _node_pos(b); var ca: Array = NODE_AT[a]; var cb: Array = NODE_AT[b]
+	if int(ca[0]) != int(cb[0]) or absi(int(ca[1]) - int(cb[1])) < 2: return track_pts(A, B)
+	var x := roundf(A.x + float(geo.pitch) * 0.5); return PackedVector2Array([A, Vector2(x, A.y), Vector2(x, B.y), B])
 
 ## the board's tracks and stages on the page shown
 func _draw_view() -> void:
@@ -1010,7 +1016,7 @@ func _draw_view() -> void:
 			if on_a: B = Vector2(ex, inside.y)
 			else: A = Vector2(ex, inside.y)
 			var sg := signf(ex - inside.x); head = PackedVector2Array([Vector2(ex, inside.y), Vector2(ex - sg * 8.0, inside.y - 6.0), Vector2(ex - sg * 8.0, inside.y + 6.0)])
-		var pts := track_pts(A, B) if on_a and on_b else PackedVector2Array([A, B])
+		var pts := track_way(a, b) if on_a and on_b else PackedVector2Array([A, B])
 		if Store.stage_open(b): view.draw_polyline(pts, ink, 4.0 if pc else 3.0)   # (open: the console's ink, as the amber was until 1.66.0)
 		else:
 			for i in pts.size() - 1: view.draw_dashed_line(pts[i], pts[i + 1], Color(INK, 0.3), 3.0 if pc else 2.0, 6.0)
@@ -1076,6 +1082,7 @@ func _status(s: int) -> Array:   # [state, line]
 	if not open: return ["locked", "잠김 · %s 클리어 후" % Store.STAGE_TAG[Store.NEEDS[s]]] if Store.NEEDS.has(s) else ["locked", "잠김"]
 	if done and s == Store.ST_PLAIN: return ["done", "클리어 · 종족 %d/4" % ModePlain.cleared_by().size()]
 	if done: return ["done", "클리어" + (" " + Store.fmt_time(best) if best > 0 else "")]
+	if s == Store.ST_ENDLESS and Store.runs_best() > 0: return ["open", "최고 웨이브 %d" % Store.runs_best()]   # (2-N, (다음 버전): never cleared, always there to do better in)
 	return ["open", "도전 가능"]
 
 ## the board's page arrows (‹ ›: 44 points square); past the last page a press shakes

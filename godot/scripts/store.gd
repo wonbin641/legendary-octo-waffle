@@ -6,6 +6,7 @@ const ST_ARMED := 5   # the inner number of stage 1-2 (the armed docks)
 const ST_TOY := 9     # the inner number of stage 5 (the toy room)
 const ST_WALL := 21   # the inner number of stage 2-1 (the wall, 1.102.0)
 const ST_GIANT := 22  # the inner number of stage 2-2 (the ruined city and the giant made of the dead, 1.102.0)
+const ST_ENDLESS := 23   # the inner number of stage 2-N (the wall again, and wave after wave without end, (다음 버전)): never "cleared"; runs keeps how far you have held
 ## (1.87.0, the owner's guide "장난감 세계 신규 맵": three more places of the toys' world after the room, each its own stage: 5-1 the
 ## kitchen, 5-2 the yard (1.88.0), 5-3 the bathroom (1.89.0); 1.90.0, the owner's guide for 5-4: the living room at dusk.
 ## 1.92.0 (B-87, the owner's "마당 스테이지 완전히 삭제하고 스테이지숫자 다시맞춰"): the yard (18) gone, all of it; the bathroom (19)
@@ -22,9 +23,9 @@ const ST_ELF := 10    # the inner number of stage 6-1 (the elves' Silverwood); 6
 const ST_PLAIN := 11  # the inner number of stage 6-2 (the plain of the four banners)
 const ST_ROAD := 13   # the inner number of stage 6-A (the road to the fallen tower, the demons': alone, to their lord)
 const ST_ALTAR := 16  # the inner number of stage 6-B (the obsidian altar of the abyss, the demons' caldera: alone, or a battle)
-const STAGE_ORDER := [1, 6, 5, 2, 21, 22, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 12, 13, 16]   # 4, 14, 15 are stage 4 (4-1 to 4-3); 9 is stage 5, the toy room, 17 its kitchen (5-1, 1.87.0), 19 its bathroom (5-2; 5-3 from 1.89.0 till the yard, 18, went in 1.92.0) and 20 its living room (5-3; 5-4 from 1.90.0 till 1.92.0); 10 to 13 and 16 are stage 6 (6-1, 6-2, 6-3, 6-A, 6-B)
-const STAGE_TAG := {1: "1", 6: "1-1", 5: "1-2", 2: "2", 21: "2-1", 22: "2-2", 3: "3", 7: "3-1", 8: "3-2", 4: "4-1", 14: "4-2", 15: "4-3", 9: "5", 17: "5-1", 19: "5-2", 20: "5-3", 10: "6-1", 11: "6-2", 12: "6-3", 13: "6-A", 16: "6-B"}
-const NEXT := {1: [2, 6], 6: [5], 5: [2], 2: [3, 21], 21: [22], 22: [3], 3: [4, 7], 7: [8], 8: [4], 4: [14], 14: [15], 15: [9], 9: [10, 17], 17: [19], 19: [20], 20: [], 10: [11], 11: [13, 12], 12: [], 13: [16], 16: []}
+const STAGE_ORDER := [1, 6, 5, 2, 21, 22, 23, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 12, 13, 16]   # 4, 14, 15 are stage 4 (4-1 to 4-3); 9 is stage 5, the toy room, 17 its kitchen (5-1, 1.87.0), 19 its bathroom (5-2; 5-3 from 1.89.0 till the yard, 18, went in 1.92.0) and 20 its living room (5-3; 5-4 from 1.90.0 till 1.92.0); 10 to 13 and 16 are stage 6 (6-1, 6-2, 6-3, 6-A, 6-B)
+const STAGE_TAG := {1: "1", 6: "1-1", 5: "1-2", 2: "2", 21: "2-1", 22: "2-2", 23: "2-N", 3: "3", 7: "3-1", 8: "3-2", 4: "4-1", 14: "4-2", 15: "4-3", 9: "5", 17: "5-1", 19: "5-2", 20: "5-3", 10: "6-1", 11: "6-2", 12: "6-3", 13: "6-A", 16: "6-B"}
+const NEXT := {1: [2, 6], 6: [5], 5: [2], 2: [3, 21], 21: [22, 23], 22: [3], 23: [], 3: [4, 7], 7: [8], 8: [4], 4: [14], 14: [15], 15: [9], 9: [10, 17], 17: [19], 19: [20], 20: [], 10: [11], 11: [13, 12], 12: [], 13: [16], 16: []}
 ## stage 4 is the ship, played in three parts on the one ship: 4-1 the airlock, the passage and the long corridor (cleared when
 ## every robot there is down), 4-2 the bridge at its west end (the gold bee), 4-3 the main hall at its east end (the boss drone
 ## and its chest). "Stage 4" means all three; 4-1 keeps stage 4's inner number, so a stage 4 cleared before the split is 4-1's
@@ -33,9 +34,9 @@ static func ship(n: int) -> String: return str(SHIP.get(n, ""))
 ## the stage whose place (map, look, tables) a stage is played on: 4-2 and 4-3 are on 4-1's ship
 static func map_of(n: int) -> int: return 4 if SHIP.has(n) else n
 ## the stages of the zombies: no health there but a bite's infection and the antidotes for it, and the dead that get up again
-static func undead(n: int) -> bool: return n == 2 or n == ST_WALL or n == ST_GIANT
+static func undead(n: int) -> bool: return n == 2 or n == ST_WALL or n == ST_GIANT or n == ST_ENDLESS
 ## (and those of them where you have no health at all: 2-2 has both, health for the giant's blows and the bites' infection, 1.102.0)
-static func bodiless(n: int) -> bool: return n == 2 or n == ST_WALL
+static func bodiless(n: int) -> bool: return n == 2 or n == ST_WALL or n == ST_ENDLESS
 ## stage 6 is the places of the peoples' world: the elves' wood (6-1), the plain where all four peoples meet (6-2), the orcs'
 ## (6-3, to come) and the demons' two (6-A the road up to their lord's altar, 6-B their caldera, where the battles are fought
 ## too). "Stage 6" means all of them. No crate there holds a health potion
@@ -60,7 +61,7 @@ var own_lock = null
 
 static func save0() -> Dictionary:
 	return {"v": 4, "money": 0, "cleared": [], "best": {}, "loadout": ["pistol", null, null, null, null, null, null], "rented": [], "owned": [], "items": {"helmet": 0, "vest": 0, "jet": 0, "ivory": 0}, "custom": {},
-		"rec": {}, "raid": RaidLoot.blank(), "law": Law.blank(), "mite": ""}   # (rec: the records in their order, 1.93.0: rec_add; 6-A's spoils: the materials, coins, relics, looks and titles; law: stage 6's law, 1.101.0; and how 4-3's 응애 was left, "spared"
+		"rec": {}, "raid": RaidLoot.blank(), "law": Law.blank(), "mite": "", "runs": ""}   # (rec: the records in their order, 1.93.0: rec_add; 6-A's spoils: the materials, coins, relics, looks and titles; law: stage 6's law, 1.101.0; and how 4-3's 응애 was left, "spared"
 		# or "killed", for it to come back elsewhere one day: neither in the save code. The toy room's order, toys, is not
 		# here: fix_save puts it in, from what a save of 1.75.0 or before held if it is one, so a save laid over this keeps it)
 
@@ -258,6 +259,7 @@ func fix_save() -> void:
 	save.coin = coin_fix(save.get("coin"), today())   # (the coins: 1.80.0; a save from before has none, and its player gets COIN_START today)
 	if c_new: save.coin["t0"] = int(floor(now_unix()))   # (when they began, to the second: the coin history's, 1.91.0)
 	_rec_fix()   # (the records, 1.93.0: once whose progress this is and the coins used are known)
+	save["runs"] = runs_text(runs_read(save.get("runs")))   # (2-N's, (다음 버전))
 	save.v = 4
 
 ## the toy room's nine toy guns in key order (1-9), as you put them in 무기 편성 (1.76.0, the owner's: "무기 편성에서 직접
@@ -649,6 +651,33 @@ func _no_coin_in(key: String) -> bool:
 	if coin_used(c) + _sum(c.get("spent")) + _sum(c.get("tspent")) > lg.size(): return false
 	var st := key.substr(1).to_int(); var m := "h" if mode() == "hard" else "e"
 	return not lg.any(func(e: Array) -> bool: return (int(e[1]) == st or int(e[1]) == 0) and str(e[2]).ends_with(m))
+# ---------------- 2-N's runs ((다음 버전)) ----------------
+## Nobody clears 2-N: how far you held is what is kept, the best REC_KEEP runs of each mode, in a line of the save of their own
+## (runs: "waves,coins,killed,seconds,when it began;..."; the 1.81.0 phone app keeps it as it is). The most waves held first;
+## as many, the fewest coins (the owner's rule for the records, 1.93.0); and then the most killed
+static func runs_read(v) -> Array:
+	var out: Array = []
+	for part: String in (v as String).split(";", false) if v is String else PackedStringArray():
+		var q := part.split(",")
+		if q.size() != 5 or not Array(q).all(func(x: String) -> bool: return x.is_valid_int() and int(x) >= 0): continue
+		out.push_back({"w": int(q[0]), "c": int(q[1]), "k": int(q[2]), "t": int(q[3]), "s": int(q[4])})
+	out.sort_custom(run_before)
+	return out.slice(0, REC_KEEP)
+static func runs_text(L: Array) -> String: return ";".join(L.map(func(e: Dictionary) -> String: return "%d,%d,%d,%d,%d" % [e.w, e.c, e.k, e.t, e.s]))
+static func run_before(a: Dictionary, b: Dictionary) -> bool:
+	if int(a.w) != int(b.w): return int(a.w) > int(b.w)
+	if int(a.c) != int(b.c): return int(a.c) < int(b.c)
+	return int(a.k) > int(b.k) or (int(a.k) == int(b.k) and int(a.s) < int(b.s))
+func runs() -> Array: return runs_read(save.get("runs"))
+func runs_best() -> int: var L := runs(); return int(L[0].w) if not L.is_empty() else 0
+## a run as it stands (s: the second it began, which tells it from the others: put again as it goes on): its place, 0 the best; -1
+## not among those kept
+func run_put(one: Dictionary) -> int:
+	var L := runs().filter(func(e: Dictionary) -> bool: return int(e.s) != int(one.s)); var at := 0
+	while at < L.size() and not run_before(one, L[at]): at += 1
+	if at >= REC_KEEP: return -1
+	L.insert(at, one); save["runs"] = runs_text(L.slice(0, REC_KEEP)); return at
+
 ## a mode's progress as it is compared (by_mode): the coins of a clear from before the records kept them as not known, for two
 ## devices on one account can have made different things of it (_no_coin_in, by what each knew of the coins then), and that alone
 ## is nothing to ask the player about (Cloud.same)
@@ -696,7 +725,7 @@ func won_any() -> bool: return not (save.get("cleared", []) as Array).is_empty()
 ## cleared: 1-1 after 1, 1-2 after 1-1, 3-1 after 3, 3-2 after 3-1. New side stages follow the same rule. Developer mode opens
 ## them all, and a stage once cleared stays open (every stage used to be open from the start). NEXT only says which stages follow
 ## on the stage tree
-const NEEDS := {6: 1, 5: 6, 21: 2, 22: 21, 7: 3, 8: 7, 14: 4, 15: 14, 11: 10, 12: 11, 13: 11, 16: 13, 17: 9, 19: 17, 20: 19}   # (stages 4 and 6: the first part open as a main stage is, each of the rest after the one before; 5-1 after the room, 1.87.0; 5-2 (the bathroom) after 5-1 and 5-3 (the living room) after 5-2, 1.92.0, when the yard went)
+const NEEDS := {6: 1, 5: 6, 21: 2, 22: 21, 23: 21, 7: 3, 8: 7, 14: 4, 15: 14, 11: 10, 12: 11, 13: 11, 16: 13, 17: 9, 19: 17, 20: 19}   # (stages 4 and 6: the first part open as a main stage is, each of the rest after the one before; 5-1 after the room, 1.87.0; 5-2 (the bathroom) after 5-1 and 5-3 (the living room) after 5-2, 1.92.0, when the yard went)
 const PAY := 2   # every way of earning pays twice what the browser game pays (kills, bosses, ivory, stage 5's team modes): the owner's rule
 func stage_open(n: int) -> bool:
 	if not STAGE_TAG.has(n) or SOON.has(n): return false

@@ -21249,7 +21249,7 @@ func _rampart() -> void:
 	gm.begin(ST); Store.settings.god = false; Store.settings.dev = false; Store.save.cleared = [2]; var res := [""]; gm.on_result = func(k: String) -> void: res[0] = k
 	for e: Enemies.Foe in en.list.duplicate(): en.damage(e, 500.0, e.pos + Vector3(0, 1.7, 0), Vector3(0, 0, -1), true)
 	for i in 240: gm.update(DT); en.update_dying(DT)
-	check("the two hundredth down and it is won, with no boss and no chest to wait for; 2-2 is next, and after it stage 3", gm.kills == 200 and gm.ended and gm.result == "clear" and res[0] == "clear" and Store.save.cleared.has(ST) and Store.next_stages(ST) == [Store.ST_GIANT] and Store.next_stages(Store.ST_GIANT) == [3], [gm.kills, gm.ended, gm.result, res, Store.save.cleared, Store.next_stages(ST)])
+	check("the two hundredth down and it is won, with no boss and no chest to wait for; 2-2 and the endless 2-N are next, and after 2-2 stage 3", gm.kills == 200 and gm.ended and gm.result == "clear" and res[0] == "clear" and Store.save.cleared.has(ST) and Store.next_stages(ST) == [Store.ST_GIANT, Store.ST_ENDLESS] and Store.next_stages(Store.ST_GIANT) == [3] and Store.next_stages(Store.ST_ENDLESS) == [], [gm.kills, gm.ended, gm.result, res, Store.save.cleared, Store.next_stages(ST)])
 	# ---- the opening: a look over the place, down to your eyes
 	gm.begin(ST); var ct := Cut.new(); add_child(ct); ct.cam = cam; ct.player = pl; ct.game = gm; ct.world = w; ct.enemies = en; ct.fx = fxn; var c_ov := Control.new(); c_ov.size = Vector2(1280, 720); add_child(c_ov); ct.build_overlay(c_ov, ThemeDB.fallback_font, ThemeDB.fallback_font)
 	var shots: Array = ct.wall_shots(); var done := [0]; var c_dur := 0.0; var c_in := 0; var eye := pl.pos + Vector3(0, pl.eye, 0); var c_n := 0

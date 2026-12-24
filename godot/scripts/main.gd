@@ -345,6 +345,7 @@ static func sway_next(sw: Vector2, d: Vector2, dt: float) -> Vector2:
 	return sw * exp(-dt * SWAY_BACK)
 
 func _pose_gun(dt: float) -> void:
+	if guns.post != null: _pose_post(dt); return
 	var W := guns.w(); var a := guns.ads * guns.ads * (3.0 - 2.0 * guns.ads); var d: Array = GUN_SHAPE.get(guns.cur, [0.5, 0.07, 0.05])   # (the toy room's own flamethrower has no plain shape: a toy's length is set below)
 	var toy := Store.is_toy(game.stage); var shown: bool = not guns.scoped() and not guns.none and not player.out
 	var lzg: bool = not toy and guns.cur == "laser"   # 응애's laser pointer rifle (1.54.0): modelled in full by its own art and posed as the toys are
@@ -495,6 +496,27 @@ func _pose_gun(dt: float) -> void:
 		else: laser_dot.visible = false
 	else: laser_dot.visible = false
 
+## at one of 2-N's guns ((다음 버전), GunPosts): what you carry is put away, and the gun there, out in the world and not in this
+## view, is the one you see and shoot: its tracers start at its muzzle, its flash lights what is about it, its barrel smokes
+var _post_shots := 0; var _post_puff := 0.0
+func _pose_post(dt: float) -> void:
+	var gp := guns.post; var p := gp.on; var W := guns.w(); var hot: bool = p.st.hot
+	for id in gun_models: (gun_models[id] as Node3D).visible = false
+	for nd: Node3D in [ruler, hammer.root, needle, flash, laser, laser_body, beam_dot, laser_dot]: nd.visible = false
+	if carry_view != null: carry_view.visible = false
+	fx.bolt_eye = Vector3.INF; _sway_step(dt); gp.pose(dt, v3.k < 0.5)
+	var at := gp.muzzle(); var ahead := -(p.rig.tip.global_basis.z).normalized(); guns.muzzle_at = at
+	flash_light.position = cam.global_transform.affine_inverse() * (at + ahead * 0.14)
+	flash_light.light_energy = float(W.flash) * flash_k if guns.flash_t > 0.0 else flash_light.light_energy * exp(-dt * 30)
+	if guns.flash_t > 0.0: flash_light.light_color = Color(1, 0.8, 0.5)
+	var L := gun_smoke._lens().affine_inverse(); var n := p.n - _post_shots; _post_shots = p.n; var see := 1.0 - guns.ads * 0.7
+	if n > 0 and p.n % 2 == 0: gun_smoke.emit(L * at, L.basis * (ahead * randf_range(0.6, 1.5) + Vector3(randf_range(-0.2, 0.2), randf_range(0.10, 0.32), randf_range(-0.2, 0.2))), randf_range(0.9, 1.4), 0.10, randf_range(0.42, 0.62), 0.26 * see, "shot", 0.35)
+	_post_puff -= dt
+	if _post_puff <= 0.0 and (hot or (float(p.st.heat) > 0.35 and guns.since_shot > 0.12)):   # (off the barrel, all along it while it is too hot to fire)
+		_post_puff = 0.05 if hot else 0.09
+		gun_smoke.emit(L * (at - ahead * randf_range(0.02, 0.55 if hot else 0.10)), L.basis * Vector3(randf_range(-0.03, 0.03), randf_range(0.10, 0.22), randf_range(-0.03, 0.03)), randf_range(1.0, 1.7), 0.03, 0.17, (0.5 if hot else 0.30 * float(p.st.heat)) * see, "hot", 0.08)
+	gun_smoke.step(dt)
+
 # ---------------- the HUD ----------------
 func _label(text: String, font: Font, size: int, color: Color) -> Label:
 	var l := Label.new(); l.text = text; l.add_theme_font_override("font", font); l.add_theme_font_size_override("font_size", size); l.add_theme_color_override("font_color", color)
@@ -583,10 +605,31 @@ func _draw_hud() -> void:
 ## what the keys would do now, for the hint under the crosshair: mend your turret, get on, change over, get off
 func key_hint() -> String:
 	if enemies.turret != null and enemies.turret.within() and enemies.turret.health() < 0.999: return press_by("melee") + " 망치질 · 포탑 체력 +%d%%" % roundi(float(Races.HAMMER.mend) * 100.0)
+	if world.rampart != null and world.rampart.more: return _post_hint()
 	if int(guns.st().mag) <= 0 or not world.style.get("ride", false): return ""
 	var an := enemies.animals; var act := _ride_act()
 	if act == "": return ""
 	return press_by("ride") + " " + act + ((" · " + press_by("off") + " 내리기") if (an.m != null and act != "내리기") else "")
+
+## 2-N ((다음 버전)): what E, the pad's up or the pill would do about a gun that stays where it is: take hold of the one you stand
+## by, or let go; and between two waves, how to call the next one at once
+func _post_act() -> String:
+	if world.rampart == null or world.rampart.posts == null: return ""
+	var gp := world.rampart.posts
+	if gp.on != null: return "기관총 놓기" if not gp.on.prone() else "일어나기"
+	var p := gp.near()
+	return "" if p == null else ("엎드려서 기관총 잡기" if p.prone() else "%s 잡기" % str(Weapons.EXTRA[p.id].name))
+func _wave_act() -> String:
+	var h: Endless = world.rampart.horde as Endless if world.rampart != null and world.rampart.more else null
+	return "%s 시작" % ("첫 웨이브" if h.n == 0 else "다음 웨이브") if h != null and h.can_call() else ""
+func _post_hint() -> String:
+	var act := _post_act(); var gp := world.rampart.posts; var on := gp.on != null
+	if act != "" and (not on or gp.t < 4.0 or not gp.on.ready() or gp.on.st.hot): return press_by("ride") + " " + act + ((" · 남은 총알이 없습니다") if on and not gp.on.ready() else "")
+	var w := _wave_act()
+	return press_by("wave") + " " + w if w != "" and not on and guns.since_shot > 2.0 else ""
+func _post_press() -> bool: return world.rampart != null and world.rampart.posts != null and world.rampart.posts.press()
+func _wave_press() -> void:
+	if _wave_act() != "": (world.rampart.horde as Endless).call_now()
 
 func banner(title: String, sub: String, sec: float, quits := false) -> void: hudd.banner(title, sub, sec, quits)
 func hint(text: String, sec: float) -> void: hudd.hint(text, sec)
@@ -618,7 +661,8 @@ static func insets_of(safe: Rect2, win: Vector2, scale: float) -> Array:
 func down_card() -> bool: return game.rm != null and game.rm.me != null and hudd.realm.recap_on(game.rm, game.rm.me)
 
 ## whether the arrows are yours: not in 6-A while you are down for good and look on with an ally (nowhere for you to walk, 1.101.0)
-func on_foot() -> bool: return game.rm == null or game.rm.watched == null
+## (nor at one of 2-N's guns, (다음 버전))
+func on_foot() -> bool: return guns.post == null and (game.rm == null or game.rm.watched == null)
 
 ## the round buttons on the right: [centre, radius, label] (a little smaller and closer on a very short screen)
 func _touch_buttons() -> Dictionary:
@@ -679,6 +723,9 @@ func _touch_pills(all := false) -> Dictionary:
 		var at := "해독약 사용 (%d)" % game.antidotes if game.antidotes > 0 or all else "해독약 없음"; p["anti"] = [pill.call(at, 150, 54, 24, 15, row), at]
 	var act := "코끼리로 옮겨 타기" if all else _ride_act()   # (all: every pill at once, the longest of its words)
 	if act != "": p["car"] = [pill.call(act, 16, 50, 26, 15, row + 116.0), act]
+	var pa := _post_act(); var wa := _wave_act()   # (2-N: its guns, and the next wave called)
+	if pa != "" and not all: p["post"] = [pill.call(pa, 16, 50, 26, 15, row + 116.0), pa]
+	if wa != "" and not all: p["wave"] = [pill.call(wa, 78, 44, 22, 14, row + 58.0), wa]
 	if all or (enemies.animals.m != null and enemies.animals.target != null): p["off"] = [pill.call("내리기", 76, 40, 18, 13, row + 64.0), "내리기"]
 	if game.tm != null and game.tm.key == "freeze" and not all:   # bedtime: the soda cans left
 		var ct := "탄산 캔 %d" % game.tm.mode.cans; p["can"] = [pill.call(ct, 16, 46, 22, 15, row + 116.0), ct]
@@ -721,10 +768,10 @@ func _draw_touch() -> void:
 		var pills := _touch_pills()
 		for k in pills:
 			var q: Array = pills[k]; var pr: Rect2 = q[0]
-			var bg := Color(242 / 255.0, 163 / 255.0, 58 / 255.0, 0.9) if k == "car" else (Color(94 / 255.0, 214 / 255.0, 176 / 255.0, 0.4) if k == "anti" else Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.55))
-			var ln := SODIUM if k == "car" else (VITAL if k == "anti" else Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.35))
+			var bg := Color(242 / 255.0, 163 / 255.0, 58 / 255.0, 0.9) if k == "car" or k == "post" else (Color(94 / 255.0, 214 / 255.0, 176 / 255.0, 0.4) if k == "anti" else Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.55))
+			var ln := SODIUM if k == "car" or k == "post" else (VITAL if k == "anti" else Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.35))
 			touch_ui.draw_style_box(_sbox(bg, ln, int(pr.size.y / 2.0)), pr)
-			touch_ui.draw_string(f_bold, Vector2(pr.position.x, pr.get_center().y + 5), q[1], HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 13 if k == "off" else 15, NIGHT if k == "car" else INK)
+			touch_ui.draw_string(f_bold, Vector2(pr.position.x, pr.get_center().y + 5), q[1], HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 13 if k == "off" else 15, NIGHT if k == "car" or k == "post" else INK)
 	var q2: Rect2 = r.pause; touch_ui.draw_style_box(_sbox(Color(NIGHT, 0.6), Color(INK, 0.35), 6), q2)
 	_tlabel(Vector2(q2.position.x, q2.get_center().y + 5), "II", q2.size.x, 14)
 	if Store.is_toy(game.stage): return   # (the toy room's paper map is the map button: ToyHud draws it)
@@ -1164,6 +1211,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				"altar": open_altar()
 				"anti": game.use_antidote()
 				"car": enemies.animals.ride_toggle()
+				"post": _post_press()
+				"wave": _wave_press()
 				"off": enemies.animals.ride_off(false)
 				"swap":
 					if game.rm != null: game.rm.press["parry"] = true
@@ -1216,7 +1265,8 @@ func press_key(k: int) -> void:
 		elif k == KEY_G and game.has_flask(): game.throw_flask()   # (stage 6: the alchemist's bomb)
 		elif k == KEY_G and guns.throws.on: guns.throw_start(Throws.SNAP)   # (stage 5: a snap, 1.61.0)
 		elif (k == KEY_E and look_mode != "drag") or k == KEY_G:
-			enemies.animals.ride_toggle()
+			if not _post_press(): enemies.animals.ride_toggle()   # (2-N: a gun that stays where it is taken hold of, or let go, (다음 버전))
+		if k == KEY_N or k == KEY_Z: _wave_press()   # (...and the next wave called at once; a pad's D-pad right)
 		if k == KEY_X and enemies.animals.m != null: enemies.animals.ride_off(false)
 		elif k == KEY_X and enemies.turret != null: enemies.turret.press()   # (stages 1 to 5: 거대 룬 포탑, once yours, 1.102.0; a pad's right stick pressed too)
 		if k == KEY_T and guns.throws.on: guns.throw_start(Throws.SODA)   # (stage 5: the soda can)
@@ -1300,8 +1350,8 @@ func _pad_let_go() -> void:
 	_pad_rt = false; _pad_lt = false; pad_run = false; _pad_up = false; _pad_down = false
 
 ## how to do it now, for the hints: "R 키로", "X 버튼으로" (the pad last used: its names), "□ 버튼으로" (a PlayStation pad)
-const PRESS_KEY := {"reload": "R", "map": "M", "ride": "E", "off": "X", "throw": "G", "pal": "T", "turret": "X", "melee": "V"}
-const PRESS_PAD := {"reload": JOY_BUTTON_X, "map": JOY_BUTTON_BACK, "ride": JOY_BUTTON_DPAD_UP, "off": JOY_BUTTON_DPAD_RIGHT, "throw": JOY_BUTTON_Y, "pal": JOY_BUTTON_DPAD_LEFT, "turret": JOY_BUTTON_RIGHT_STICK, "melee": JOY_BUTTON_B}
+const PRESS_KEY := {"wave": "N", "reload": "R", "map": "M", "ride": "E", "off": "X", "throw": "G", "pal": "T", "turret": "X", "melee": "V"}
+const PRESS_PAD := {"wave": JOY_BUTTON_DPAD_RIGHT, "reload": JOY_BUTTON_X, "map": JOY_BUTTON_BACK, "ride": JOY_BUTTON_DPAD_UP, "off": JOY_BUTTON_DPAD_RIGHT, "throw": JOY_BUTTON_Y, "pal": JOY_BUTTON_DPAD_LEFT, "turret": JOY_BUTTON_RIGHT_STICK, "melee": JOY_BUTTON_B}
 func press_by(act: String) -> String:
 	return Pad.label(PRESS_PAD[act], pad_ps) + "으로" if pad_on else str(PRESS_KEY[act]) + " 키로"
 

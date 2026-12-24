@@ -130,6 +130,8 @@ var chute := false      # coming down under a parachute at the start
 var out := false        # stage 5's team modes: down (or in the toy box) till you are back at your base: no moving, no shooting
 var carry_mul := 1.0    # stage 5's battery in your arms: a little slower
 var held := false       # stage 5's bedtime: in the owner's hand (it moves you; you can only look about)
+var post = null         # (2-N, (다음 버전)) GunPosts, while you are at one of its guns: it holds you there, and you look within its arc
+var view_at := Vector3.ZERO; var view_off := Vector3.ZERO   # (where your eye was at it; and what is left of the way back up from it)
 var say: Callable = Callable()       # a line for the feed (helmet broken, vest worn out, jetpack)
 # the jetpack: double-tap jump to lift off; jump goes up, Ctrl or C down; 10 seconds, one use
 ## (4-3, 1.39.0, the owner's) the hall without gravity: you float (_float), moved only by your guns' kick, each shot pushing you
@@ -273,7 +275,7 @@ func reset(x: float, z: float, yaw_: float) -> void:
 	jump_buf = 0.0; sprint_lock = 0.0; shake = 0.0; land_dip = 0.0; recoil_pitch = 0.0; look_dx = 0.0; look_dy = 0.0; kick = Vector3.ZERO; kick_v = Vector3.ZERO; fov_kick = 0.0; fov_v = 0.0; feel_v = Vector3.ZERO; _feel_due = false
 	jump_mul = 1.0; slow_mul = 1.0; grip = 1.0; launched = false; chute = false; since_zip = 9.0
 	hp = max_hp; ward = 0.0; ward_t = 0.0; air_n = 0; dash_t = 0.0; _dash_done = false; invuln = 0.0; stun_t = 0.0; fear_t = 0.0; toss_on = false; ads = 0.0; jet_on = false; jet_t = 0.0; jet_last_tap = -9.0; Snd.jet(0.0)
-	out = false; carry_mul = 1.0; held = false; zero_g = false; grav_k = 1.0; touch_t = 9.0
+	out = false; carry_mul = 1.0; held = false; zero_g = false; grav_k = 1.0; touch_t = 9.0; post = null; view_off = Vector3.ZERO
 	step_phase = 0.0; step_dist = 0.0; sprint_blend = 0.0   # (the stride starts afresh: the first step's sound comes as far in as on a first start)
 
 func update(dt: float, cam: Camera3D, time: float) -> void:
@@ -286,6 +288,7 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	pitch -= look_dy * s
 	look_dx = 0.0; look_dy = 0.0
 	pitch = clampf(pitch + in_pitch * 1.6 * dt, -1.5, 1.5)
+	if post != null: post.hold(self, dt, cam, time); return
 	if held:   # carried by the hand: whatever holds you puts you where you are; you look about
 		vel = Vector3.ZERO; grounded = false; speed_xz = 0.0; sprinting = false; _ward_step(dt)
 		if cam != null: cam.position = Vector3(pos.x, pos.y + EYE, pos.z); cam.rotation = Vector3(pitch, yaw, 0.0)
@@ -369,6 +372,9 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	var bob := absf(sin(step_phase)) * 0.045 * clampf(speed_xz / 6.0, 0.0, 1.3) * (1.0 - ads * 0.7) if grounded else 0.0
 	var sh := shake; shake *= exp(-dt * 7)
 	cam.position = Vector3(pos.x, pos.y + (0.45 if out else eye) - (bob + land_dip) * steady, pos.z)   # (down: the view lies on the floor)
+	if view_off != Vector3.ZERO:   # (up from a gun you were at, 2-N)
+		cam.position += view_off; view_off *= exp(-dt * 9.0)
+		if view_off.length_squared() < 1e-6: view_off = Vector3.ZERO
 	var sw := clampf(stun_t, 0.0, 1.0) if stunned else 0.0   # knocked out: the view sags and swims
 	randf_range(-1, 1); randf_range(-1, 1)   # (the shake's two numbers, drawn each frame until 1.74.0: still drawn, the fights' random numbers as they were)
 	feel_v = feel(dt, time, sh); _feel_due = true
